@@ -146,6 +146,36 @@ local ShelfOpen = {
 		PersonalFactor = 3,
 		PersonalMinutes = 30,
 	},
+
+	-- L-441, L-538 (Cantin 28/11, variante B de docs/claude/notes/proposition-luck-zones.md) : échelle d'AFFICHAGE de la
+	-- luck et de la cote de l'ouverture d'un colis de rayon de magasin PNJ (Shared/ZoneLuckScale ; Features.ZoneLuckScale,
+	-- ZoneLuckScaleDev). Purement visuel : le tirage ne change pas. Plage [bas, haut] par zone (1 à 6), ×100 à chaque
+	-- zone, le bas d'une zone = le haut de la précédente ; suffixes K, M, B, T (Shared/LuckTiers.Suffixes,
+	-- UnboxPlan.formatOdds). Restent aux vraies valeurs : caisse exclusive et sa scène, roue, cadeaux, camion, Fortune
+	-- Tower, rayons d'événement (aucune zone envoyée), socle de l'objet le plus rare.
+	ZoneDisplay = {
+		-- Luck affichée : bas × (haut / bas)^(ln s / ln LuckRef) × luck achetée (non remise à l'échelle).
+		LuckBounds = {
+			{ 1, 100 },
+			{ 100, 10_000 },
+			{ 10_000, 1_000_000 },
+			{ 1_000_000, 100_000_000 },
+			{ 100_000_000, 10_000_000_000 },
+			{ 10_000_000_000, 1_000_000_000_000 },
+		} :: { { number } },
+		-- Cote « 1 IN N » affichée : bas × (haut / bas)^(ln N / ln OddsRef).
+		OddsBounds = {
+			{ 2, 50 },
+			{ 50, 5_000 },
+			{ 5_000, 500_000 },
+			{ 500_000, 50_000_000 },
+			{ 50_000_000, 5_000_000_000 },
+			{ 5_000_000_000, 500_000_000_000 },
+		} :: { { number } },
+		LuckRef = 40, -- la plus forte luck montrée sans achat (×10 tiré × 4 avec les gains des coups) : le haut de la zone
+		OddsRef = 1e9, -- cote réelle qui touche le haut de la zone ; fixe : changer le catalogue ne décale pas l'échelle
+		Ease = 2, -- montée : bas × (final / bas)^(1 − (1 − t)^Ease), t = part de l'ouverture faite (0,44 à 25 %, 0,75 à 50 %)
+	},
 }
 
 export type ShelfOpenConfig = typeof(ShelfOpen)

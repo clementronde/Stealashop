@@ -31,6 +31,9 @@
 -- a462 (L-376, UnboxPlan.luckClimbs) : pendant les coups, BB_UnboxOdds.Odds montre la chance de l'ouvreur (« ×N LUCK », de
 -- ×1 à plan.Luck, un pas par Impact) ; à l'éclatement, la cote prend sa place à Start et monte sur les silhouettes seules.
 -- a462 (L-356 Q4, UnboxPlan.boxClimbs) : le colis montré prend le modèle BOX_<Rareté> de la rareté montrée.
+-- L-441, L-538 (Cantin 28/11, variante B ; ctx.Scale, Features.ZoneLuckScale) : pour un colis de rayon de magasin PNJ, la
+-- luck et la cote sont montrées à l'échelle de la zone (UnboxPlan.scaledLuck, scaledOdds : du bas de la zone à la valeur
+-- finale, vite puis lentement) ; la scène fait toujours défiler les vraies valeurs (state.odds), seul le texte change.
 -- Tout élément de Clément est facultatif : effet, outil, objet jeté ou billboard absent = rien (BB_UnboxOdds : un
 -- billboard du code aux mêmes noms).
 
@@ -140,6 +143,9 @@ export type Context = {
 	ItemScale: number, -- taille de départ de l'objet (comme à sa révélation)
 	ItemFinalScale: number?, -- a536 (L-504) : taille de l'objet à la fin de sa croissance (payload.Scale) ; nil : ItemScale
 	Plan: UnboxPlan.Plan,
+	-- L-441, L-538 (variante B) : échelle d'affichage de la zone (UnboxPlan.scaleOf : RevealStarted.scaleZone d'un colis de
+	-- rayon de magasin PNJ, luck achetée de l'ouvreur) ; nil : les vraies valeurs, comme avant.
+	Scale: UnboxPlan.Scale?,
 	LowEnd: boolean,
 	Folder: Instance, -- où poser ce qui est créé (Workspace/_RevealFX)
 	Hide: (part: BasePart) -> (), -- cache une pièce en local jusqu'à la fin de la scène (remise par RevealController)
@@ -945,12 +951,17 @@ local function showOdds(state: State, value: number)
 			local shown = if plan.Hits ~= nil or ShelfLogic == nil
 				then value
 				else ShelfLogic.displayLuck(value, luck, ShelfLogic.finalLuck(luck, 0, state.ctx.Id .. "|" .. state.ctx.ItemId))
+			if state.ctx.Scale ~= nil then
+				-- L-538 (variante B) : à l'échelle de la zone, du bas de la zone à la luck finale (visuel seulement).
+				shown = UnboxPlan.scaledLuck(plan, value, state.ctx.Scale)
+			end
 			text.Text = UnboxPlan.luckText(shown)
 			if state.tierStyle then
 				LuckTierStyle.Set(state.tierStyle, shown) -- a523 (L-442) : palier de la chance affichée
 			end
 		else
-			text.Text = UnboxPlan.oddsText(value)
+			-- L-538 : sans échelle (ctx.Scale nil : caisse exclusive, roue, cadeaux, interrupteur coupé), la vraie cote.
+			text.Text = UnboxPlan.oddsText(UnboxPlan.scaledOdds(plan, value, state.ctx.Scale))
 		end
 	end
 end

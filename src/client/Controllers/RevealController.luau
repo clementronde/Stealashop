@@ -77,6 +77,37 @@ local UnboxPlan: any = if unboxModule and planModule then require(planModule) el
 -- a517 : étiquette « ZONE N » du colis (Shared/BoxZoneTag), facultative (absente d'un faux arbre de banc : rien).
 local boxZoneModule = Shared:FindFirstChild("BoxZoneTag")
 local BoxZoneTag: any = if boxZoneModule then require(boxZoneModule) else nil
+-- L-441, L-538 (Cantin 28/11, variante B) : luck achetée de l'ouvreur (Shared/OpenLuck.Bought : Server Luck, ×3 Luck, arbre),
+-- qui multiplie la luck affichée à l'échelle de la zone sans être remise à l'échelle ; absent (bancs) ou en erreur : ×1.
+local OpenLuck: any = (function(): any
+	local module = Shared:FindFirstChild("OpenLuck")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
+
+-- L-538 : échelle d'affichage de la scène (UnboxPlan.scaleOf) : la zone envoyée par le serveur pour un colis de rayon de
+-- magasin PNJ (RevealStarted.scaleZone) ; nil sans elle (caisse exclusive, roue, cadeaux) ou interrupteur coupé.
+local function scaleOf(payload: Payload): any
+	if UnboxPlan == nil or payload.ScaleZone == nil then
+		return nil
+	end
+	local bought = 1
+	local opener = payload.Opener
+	if OpenLuck and opener then
+		local ok, value = pcall(function(): number
+			return OpenLuck.Bought({
+				Server = Workspace:GetAttribute("ServerLuck"),
+				Skill = OpenLuck.SkillFactorOf(opener),
+				Personal = OpenLuck.PersonalFactorOf(opener),
+			})
+		end)
+		bought = if ok and type(value) == "number" then value else 1
+	end
+	return UnboxPlan.scaleOf(payload.ScaleZone, bought)
+end
 
 type Payload = Logic.Payload
 type SizeClass = Logic.SizeClass
@@ -886,7 +917,8 @@ local function showBoard(scene: Scene)
 	setText(board, "Weight", if payload.Weight > 0 then Logic.formatWeight(payload.Weight) else nil, nil)
 	setText(board, "Mutation", if payload.Mutation then string.upper(payload.Mutation) else nil, nil)
 	-- a287 : la vraie cote du plan du serveur (la même que la dernière de BB_UnboxOdds), cachée sans plan ; le revenu.
-	setText(board, "Odds", if UnboxPlan then UnboxPlan.finalOddsText(payload.Plan) else nil, nil)
+	-- L-538 : à l'échelle de la zone pour un colis de rayon de magasin PNJ (scaleOf), la même fonction que BB_UnboxOdds.
+	setText(board, "Odds", if UnboxPlan then UnboxPlan.finalOddsText(payload.Plan, scaleOf(payload)) else nil, nil)
 	setText(board, "Income", incomeText(payload), nil)
 	board.Name = "RevealBoard"
 	board.Adornee = adornee
@@ -1365,6 +1397,7 @@ local function beginUnbox(scene: Scene, slotFrame: CFrame, aisleDir: Vector3)
 		ItemScale = scene.startScale,
 		ItemFinalScale = payload.Scale, -- a536 (L-504) : la place de fin du perso suit la taille finale de l'objet
 		Plan = plan,
+		Scale = scaleOf(payload), -- L-538 (variante B) : échelle d'affichage de la zone ; nil : les vraies valeurs
 		LowEnd = lowEnd(),
 		Folder = fxFolder(),
 		Hide = function(part: BasePart)

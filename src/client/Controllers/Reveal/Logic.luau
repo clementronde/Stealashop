@@ -20,6 +20,7 @@ export type Payload = {
 	Plan: string?, -- vague 73 (a251, L-236) : plan de la nouvelle ouverture (Shared/UnboxPlan), absent : cinématique d'avant
 	Income: number?, -- a493 : $/s de l'objet calculé par le serveur (celui de la boutique) ; absent : calcul du client
 	BoxZone: number?, -- a517 : zone écrite « ZONE N » sur le colis offert (Shared/BoxZoneTag) ; absent : aucune
+	ScaleZone: number?, -- L-538 : zone de l'échelle d'affichage (colis de rayon de magasin PNJ, Shared/ZoneLuckScale) ; absent : vraies valeurs
 }
 
 local function finite(value: any, default: number): number
@@ -65,6 +66,7 @@ function Logic.parse(first: any, ...: any): Payload?
 			Plan = rest[10],
 			Income = rest[11],
 			BoxZone = rest[12],
+			ScaleZone = rest[13],
 		}
 	end
 	local revealId, itemId, shopId = t.RevealId, t.ItemId, t.ShopId
@@ -99,6 +101,7 @@ function Logic.parse(first: any, ...: any): Payload?
 			then t.Income
 			else nil,
 		BoxZone = if type(t.BoxZone) == "number" and t.BoxZone >= 1 and t.BoxZone < math.huge then math.floor(t.BoxZone) else nil,
+		ScaleZone = if type(t.ScaleZone) == "number" and t.ScaleZone >= 1 and t.ScaleZone < math.huge then math.floor(t.ScaleZone) else nil,
 	}
 end
 

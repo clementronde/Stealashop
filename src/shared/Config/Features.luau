@@ -713,6 +713,15 @@ local Features = {
 	TreadmillCasino = false,
 	-- L-539 : la même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
 	TreadmillCasinoDev = true,
+	-- L-441, L-538 (Cantin 28/11, variante B) : à l'ouverture d'un colis de rayon de magasin PNJ, la luck (« ×N LUCK ») et
+	-- la cote (« 1 IN N », BB_UnboxOdds puis BB_Reveal.Odds) sont AFFICHÉES à l'échelle de la zone (Z1 1–100 … Z6 10B–1T ;
+	-- cotes Z1 2–50 … Z6 5B–500B ; Config/ShelfOpen.ZoneDisplay, Shared/ZoneLuckScale) : purement visuel, le tirage ne
+	-- change pas. Le serveur envoie la zone (RevealStarted.scaleZone, StoreHeistService.startReveal seul) ; caisse
+	-- exclusive, roue, cadeaux et socle de l'objet le plus rare gardent les vraies valeurs. Interrupteur PROD (partout) :
+	-- false (règle C2 : pas encore de test humain) ; false = l'affichage d'avant, exactement.
+	ZoneLuckScale = false,
+	-- La même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev), comme les autres nouveautés.
+	ZoneLuckScaleDev = true,
 }
 
 export type Features = typeof(Features)
