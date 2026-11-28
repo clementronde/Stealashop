@@ -121,11 +121,37 @@ local TreadmillVariants: { string } = {
 	"Void",
 }
 
+-- L-539 (Clément, 28/11) : tapis Casino, à la fin (V0 de la liaison), derrière Features.TreadmillCasino (partout) ou
+-- TreadmillCasinoDev (jeu DEV et TEST, ProductIds.IsDev) ; coupé : les 11 tapis ci-dessus, exactement. Modules lus s'ils
+-- sont là (bancs à liste de modules fixe : coupé), comme Config/TreadmillFX. Au palier suivant Void : avec la table 1
+-- (MaxLevel 19, niveau affiché 20 au plus), jamais atteint ; avec la table 2 (MaxLevel 24), niveaux affichés 22 à 25.
+local function optional(name: string): any
+	local found, module = pcall(function(): any
+		return script.Parent:FindFirstChild(name)
+	end)
+	if found and module ~= nil then
+		local ok, result = pcall(require, module :: any)
+		if ok and type(result) == "table" then
+			return result
+		end
+	end
+	return {}
+end
+local Features: any = optional("Features")
+local ProductIds: any = optional("ProductIds")
+local TreadmillCasino = Features.TreadmillCasino == true
+	or (Features.TreadmillCasinoDev == true and ProductIds.IsDev == true)
+if TreadmillCasino then
+	table.insert(TreadmillVariants, "Casino")
+end
+
 local Upgrades = {
 	List = List,
 	ById = ById,
 	TreadmillTierEvery = TreadmillTierEvery,
 	TreadmillVariants = TreadmillVariants,
+	-- L-539 : vrai quand le tapis Casino est dans TreadmillVariants sur ce serveur (bancs, outils).
+	TreadmillCasino = TreadmillCasino,
 }
 
 export type Upgrades = typeof(Upgrades)

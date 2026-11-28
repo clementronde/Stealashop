@@ -127,6 +127,29 @@ local TreadmillFX = {
 		MaxVoices = 3, -- V0 : au plus 3 copies en même temps ; au-delà, l'apparition reste muette
 		PitchJitter = 0.06, -- V0 : hauteur × (1 ± PitchJitter)
 	},
+	-- L-539 (Clément, 28/11) : tapis Casino (Features.TreadmillCasino / TreadmillCasinoDev). Noms relevés par le chef 3D
+	-- (journal de Studio, 28/11) : chaque rouleau (Model de 7 MeshParts) tourne d'un bloc autour de l'axe X de son pivot ;
+	-- le levier (3 MeshParts, pivot à sa base) s'abaisse autour de son X à chaque gain de vitesse (attribut Speed du
+	-- coureur qui monte), puis remonte avec un petit rebond ; Casino_glow_gold (Neon) pulse comme GoldGlow. Toutes les
+	-- valeurs sont des V0 de la liaison. Signe d'une vitesse ou d'un angle : le sens de rotation.
+	Casino = {
+		Reels = {
+			{ Name = "CasinoReelLeft", Speed = 8 }, -- rad/s en course
+			{ Name = "CasinoReelCenter", Speed = 9.5 },
+			{ Name = "CasinoReelRight", Speed = 11 },
+		},
+		IdleReelSpeed = 1, -- rad/s au repos (tapis sans coureur, près de la caméra, comme IdleBeltSpeed) ; 0 = immobiles
+		Lever = {
+			Name = "CasinoLever",
+			Angle = math.rad(-35), -- abaissé
+			Down = 0.12, -- s pour descendre (sinus sortant)
+			Up = 0.35, -- s pour remonter, avec le rebond
+			Back = 1.70158, -- rebond « back out » : environ 10 % de l'angle au-dessus du repos ; 0 = sans rebond
+		},
+		Glow = "Casino_glow_gold",
+		GlowTint = 0.3, -- comme Gold : vers le blanc de 0,3·p
+		GlowOmega = 3,
+	},
 	Fire = {
 		Brazier = { Base = 2, Amplitude = 0.7 }, -- f = 0,5·sin 11t + 0,3·sin 23t + 0,2·sin 5t
 		EmberFrom = Color3.fromHex("FF5A17"),

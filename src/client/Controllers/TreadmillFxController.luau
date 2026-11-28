@@ -25,11 +25,15 @@
 --     un Popper au hasard éclate, RunPops et RunPuff allumés, RunTrail copié ;
 --   - Fire : RunBurst, braseros qui vacillent, EmberGlow ;
 --   - Void : RunBurst allumé (sous Belt/RunBurstPoint, VoidFX ou ailleurs ; VoidFX tourne seul) ;
+--   - Casino (L-539) : RunBurst allumé, CasinoReelLeft, CasinoReelCenter et CasinoReelRight tournent d'un bloc autour
+--     de l'axe X de leur pivot, CasinoLever s'abaisse puis remonte avec un rebond à chaque hausse de l'attribut Speed
+--     du coureur, Casino_glow_gold pulse (Config/TreadmillFX.Casino) ;
 --   - Base, Silver (et toute variante inconnue) : la bande seule.
 -- Au repos (L-106 point 7) : la bande des tapis sans coureur, à moins de ActiveDistance, défile à
--- IdleBeltSpeed (3 studs/s) ; rien d'autre ne bouge. IsIdling(model) pour les bancs.
--- La variante se reconnaît à son dossier d'effets (GoldFX, PoliceFX…) : le modèle posé s'appelle
--- toujours « Treadmill ». Une pièce absente est sautée, sans erreur.
+-- IdleBeltSpeed (3 studs/s) ; seuls les rouleaux du Casino tournent aussi, à Casino.IdleReelSpeed (pas à
+-- VISUAL EFFECTS OFF ; laissés où ils s'arrêtent). IsIdling(model) pour les bancs.
+-- La variante se reconnaît à son dossier d'effets (GoldFX, PoliceFX…), le Casino à l'un de ses groupes (Casino,
+-- rouleaux, levier) : le modèle posé s'appelle toujours « Treadmill ». Une pièce absente est sautée, sans erreur.
 --
 -- VISUAL EFFECTS sur OFF (VfxEnabled = false, Config/Settings) : la bande défile seule, tout le reste
 -- est coupé (gyrophares, gerbes, trails, lumières).
@@ -79,9 +83,14 @@ type Anim = {
 
 local TreadmillFxController = {}
 
+-- L-539 : groupe qui tourne d'un bloc (rouleau, levier du Casino) : son pivot et la place de chaque pièce dans son repère.
+type Group = { pivot: CFrame, parts: { { part: BasePart, rel: CFrame } } }
+type IdleReel = { group: Group, angle: number }
+
 local localPlayer = Players.LocalPlayer
 local anims: { [Instance]: Anim } = {}
-local idles: { [Instance]: { texture: Texture, direction: number } } = {} -- tapis au repos (L-106 point 7)
+-- Tapis au repos (L-106 point 7) ; L-539 : texture absente possible quand seuls des rouleaux tournent.
+local idles: { [Instance]: { texture: Texture?, direction: number, reels: { IdleReel } } } = {}
 local activeCount = 0
 local random = Random.new()
 local refreshQueued = false
@@ -175,6 +184,39 @@ local function spinY(anim: Anim, inst: Instance?, speed: number)
 		addStep(anim, function(_dt: number, t: number)
 			part.CFrame = CFrame.new(base.Position) * CFrame.Angles(0, speed * t, 0) * base.Rotation
 		end)
+	end
+end
+
+-- L-539 : `inst` (Model ou pièce) et ses pièces, à faire tourner d'un bloc autour de son pivot ; nil sans pièce.
+-- Avec `anim`, chaque CFrame est notée pour être rendue à l'arrêt.
+local function groupOf(anim: Anim?, inst: Instance?): Group?
+	if inst == nil or not (inst:IsA("Model") or inst:IsA("BasePart")) then
+		return nil
+	end
+	local pivot = (inst :: any):GetPivot() :: CFrame
+	local parts = {}
+	local list = inst:GetDescendants()
+	table.insert(list, 1, inst)
+	for _, item in list do
+		if item:IsA("BasePart") then
+			local part = item :: BasePart
+			if anim ~= nil then
+				save(anim, part, "CFrame")
+			end
+			table.insert(parts, { part = part, rel = pivot:ToObjectSpace(part.CFrame) })
+		end
+	end
+	if #parts == 0 then
+		return nil
+	end
+	return { pivot = pivot, parts = parts }
+end
+
+-- Le groupe tourné de `angle` (radians) autour de l'axe X de son pivot.
+local function turnX(group: Group, angle: number)
+	local turned = group.pivot * CFrame.Angles(angle, 0, 0)
+	for _, entry in group.parts do
+		entry.part.CFrame = turned * entry.rel
 	end
 end
 
@@ -495,6 +537,66 @@ local function fire(anim: Anim, model: Instance, fx: Instance)
 	end
 end
 
+-- L-539 : angle du levier du Casino `since` secondes après un gain, parti de `from` (radians) : descente jusqu'à
+-- spec.Angle en spec.Down s (sinus sortant), puis remontée à 0 en spec.Up s avec un rebond « back out » (spec.Back).
+local function leverAngle(since: number, from: number, spec: any): number
+	if since < spec.Down then
+		return from + (spec.Angle - from) * math.sin(since / spec.Down * math.pi / 2)
+	end
+	local v = math.clamp((since - spec.Down) / spec.Up, 0, 1) - 1
+	return spec.Angle * (1 - (1 + (spec.Back + 1) * v ^ 3 + spec.Back * v ^ 2))
+end
+
+local function casino(anim: Anim, model: Instance, _fx: Instance)
+	local c = FX.Casino
+	emitterOn(anim, find(model, "Belt/RunBurstPoint/RunBurst"))
+	for _, reel in c.Reels do
+		local group = groupOf(anim, model:FindFirstChild(reel.Name, true))
+		if group ~= nil then
+			local g = group :: Group
+			addStep(anim, function(_dt: number, t: number)
+				turnX(g, reel.Speed * t)
+			end)
+		end
+	end
+	local lever = groupOf(anim, model:FindFirstChild(c.Lever.Name, true))
+	if lever ~= nil then
+		local g = lever :: Group
+		local runner = anim.runner
+		local last = runner:GetAttribute("Speed")
+		local angle, from, since = 0, 0, math.huge -- math.huge : levier au repos
+		table.insert(
+			anim.conns,
+			runner:GetAttributeChangedSignal("Speed"):Connect(function()
+				local speed = runner:GetAttribute("Speed")
+				if type(speed) == "number" and type(last) == "number" and speed > last then
+					from, since = angle, 0
+				end
+				last = speed
+			end)
+		)
+		addStep(anim, function(dt: number)
+			if since == math.huge then
+				return
+			end
+			since += dt
+			if since >= c.Lever.Down + c.Lever.Up then
+				angle, since = 0, math.huge
+			else
+				angle = leverAngle(since, from, c.Lever)
+			end
+			turnX(g, angle)
+		end)
+	end
+	for _, item in model:GetDescendants() do
+		if item.Name == c.Glow then
+			colorStep(anim, item, Color3.new(1, 1, 1), function(t: number): number
+				return c.GlowTint * pulse(c.GlowOmega, t)
+			end)
+		end
+	end
+end
+
 -- Allume pendant la course `inst` et ce qu'il contient, s'il est éteint : émetteurs, lumières, Beam,
 -- Trail (RunBurst de Void : émetteur seul ou dossier d'effets, selon ce que Clément a posé).
 local function switchOn(anim: Anim, inst: Instance?)
@@ -523,7 +625,13 @@ local function void(anim: Anim, model: Instance, fx: Instance)
 end
 
 -- Dossier d'effets → animation de la variante. Sans dossier connu : la bande seule.
+-- L-539 : le Casino n'a pas de dossier d'effets ; il se reconnaît à l'un de ses groupes, cherchés d'abord.
 local VARIANTS: { { folder: string, build: (Anim, Instance, Instance) -> () } } = {
+	{ folder = "Casino", build = casino },
+	{ folder = "CasinoReelLeft", build = casino },
+	{ folder = "CasinoReelCenter", build = casino },
+	{ folder = "CasinoReelRight", build = casino },
+	{ folder = "CasinoLever", build = casino },
 	{ folder = "GoldFX", build = gold },
 	{ folder = "CashFX", build = cashRegister },
 	{ folder = "PoliceFX", build = police },
@@ -636,13 +744,26 @@ local function refreshIdle(wanted: { [Instance]: Player })
 		for _, model in CollectionService:GetTagged(TREADMILL_TAG) do
 			local runner: Player? = wanted[model]
 			if model:IsA("Model") and runner == nil and model:IsDescendantOf(Workspace) and isNear(model) then
-				local texture = find(model, "Belt/BeltTexture")
-				if texture ~= nil and texture:IsA("Texture") then
+				local found = find(model, "Belt/BeltTexture")
+				local texture: Texture? = if found ~= nil and found:IsA("Texture") then found :: Texture else nil
+				local entry = idles[model]
+				if entry ~= nil and entry.texture == texture then
 					keep[model] = true
-					local entry = idles[model]
-					if entry == nil or entry.texture ~= texture then
+				else
+					-- L-539 : rouleaux du Casino au repos (pas à VISUAL EFFECTS OFF), pris où ils sont.
+					local reels: { IdleReel } = {}
+					if (FX.Casino.IdleReelSpeed or 0) ~= 0 and not Settings.VfxReduced(localPlayer) then
+						for _, reel in FX.Casino.Reels do
+							local group = groupOf(nil, model:FindFirstChild(reel.Name, true))
+							if group ~= nil then
+								table.insert(reels, { group = group :: Group, angle = 0 })
+							end
+						end
+					end
+					if texture ~= nil or #reels > 0 then
+						keep[model] = true
 						local reversed = model:FindFirstChild("CandyFX") ~= nil -- Candy : comme en course
-						idles[model] = { texture = texture :: Texture, direction = if reversed then -1 else 1 }
+						idles[model] = { texture = texture, direction = if reversed then -1 else 1, reels = reels }
 					end
 				end
 			end
@@ -657,10 +778,17 @@ end
 
 local function stepIdle(dt: number)
 	local speed = FX.IdleBeltSpeed or 0
+	local reelSpeed = FX.Casino.IdleReelSpeed or 0
 	for _, entry in idles do
 		local tex = entry.texture
-		local tile = if tex.StudsPerTileV > 0 then tex.StudsPerTileV else 1
-		tex.OffsetStudsV = (tex.OffsetStudsV + entry.direction * speed * dt) % tile
+		if tex ~= nil then
+			local tile = if tex.StudsPerTileV > 0 then tex.StudsPerTileV else 1
+			tex.OffsetStudsV = (tex.OffsetStudsV + entry.direction * speed * dt) % tile
+		end
+		for _, reel in entry.reels do
+			reel.angle += reelSpeed * dt
+			turnX(reel.group, reel.angle)
+		end
 	end
 end
 
@@ -731,6 +859,7 @@ function TreadmillFxController.Start()
 	-- VISUAL EFFECTS : tout repart avec le nouveau réglage.
 	localPlayer:GetAttributeChangedSignal(Settings.VfxAttribute):Connect(function()
 		stopAll()
+		table.clear(idles) -- L-539 : rouleaux du Casino au repos repris avec le nouveau réglage
 		refresh()
 	end)
 

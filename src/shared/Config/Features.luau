@@ -666,6 +666,14 @@ local Features = {
 	AdminForceUnbox = false,
 	-- a527 : la même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
 	AdminForceUnboxDev = true,
+	-- L-539 (Clément, 28/11 : « Oui, validé ») : tapis Casino, PLOT_Treadmill_Casino, ajouté à la fin de
+	-- Config/Upgrades.TreadmillVariants (MachineVariantService), avec ses rouleaux, son levier et sa lueur en course
+	-- (Config/TreadmillFX.Casino, TreadmillFxController). Lu au chargement de Config/Upgrades : pris au prochain serveur.
+	-- Interrupteur PROD (partout) : false (règle C2 : pas encore de test humain, T-496) ; false = la liste des 11 tapis
+	-- d'avant, exactement.
+	TreadmillCasino = false,
+	-- L-539 : la même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
+	TreadmillCasinoDev = true,
 }
 
 export type Features = typeof(Features)
