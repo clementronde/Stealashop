@@ -304,6 +304,9 @@ type Session = {
 	outroWhy: string,
 	-- Vague 60 (a197) : l'étape 14 passée (Skip) : jusqu'au retour à l'étape 12, la poursuite du bot ne ramène plus à 14.
 	chaseSkipped: boolean,
+	-- L-453 (28/11) : tuto relancé par le crochet de test TutorialReset (Studio) : jamais fini d'office comme périmé
+	-- (staleTutorial), le crochet rejoue exprès le braquage sur un profil avancé.
+	forced: boolean,
 }
 
 local IS_STUDIO = RunService:IsStudio()
@@ -830,6 +833,26 @@ local function hasPlayed(data: Data): string?
 	local upgrades = data.Upgrades
 	if upgrades.Treadmill > 0 or upgrades.Bench > 0 or upgrades.DisplaySlots > 0 or upgrades.UnboxBenches > 0 then
 		return "améliorations"
+	end
+	return nil
+end
+
+-- L-453 (Clément 26/11, Cantin 28/11 : « la flèche du tuto mène à ma boutique dès que je prends un objet, tuto fini
+-- depuis longtemps ») : un tuto resté ouvert (Done = false) aux étapes 1 à 4 sur un profil qui a déjà exposé un objet,
+-- volé un joueur ou fait une renaissance est périmé : le joueur joue hors du tuto (profil remis à zéro puis rempli au
+-- panneau admin, vieux tuto jamais fini...). Sans cette règle, chaque objet porté, de n'importe quel magasin, faisait
+-- passer à l'étape 4 (transition) et rallumait la flèche vers sa boutique, et le rangement la ramenait à l'étape 2.
+-- Impossible dans un vrai tuto : on n'expose qu'à l'étape 5, le vol du bot est à l'étape 11. Raison, ou nil.
+local function staleTutorial(session: Session, data: Data): string?
+	if session.forced or session.step > STEP_PLACE then
+		return nil
+	end
+	if next(data.Display) ~= nil then
+		return "objet déjà exposé"
+	elseif data.Lifetime.Steals > 0 then
+		return "vols entre joueurs déjà faits"
+	elseif type(data.Rebirths) == "number" and data.Rebirths > 0 then
+		return "renaissance déjà faite"
 	end
 	return nil
 end
@@ -1474,6 +1497,11 @@ local function evaluate(session: Session)
 		finish(session, nil, "profil déjà marqué fini")
 		return
 	end
+	local stale = staleTutorial(session, data)
+	if stale then
+		finish(session, data, `tuto périmé ({stale}), fini sans message`) -- L-453 : Done = true, plus de flèche
+		return
+	end
 	local root = rootOf(player)
 	local position = if root then root.Position else nil
 	local carrying = npcPayload(player) ~= nil
@@ -1550,6 +1578,7 @@ local function newSession(player: Player, step: number): Session
 		outroUntil = 0,
 		outroWhy = "",
 		chaseSkipped = false,
+		forced = false,
 	}
 end
 
@@ -1895,6 +1924,7 @@ local function resetPlayer(player: Player): boolean
 	data.Tutorial.Step = STEP_ARRIVE
 	data.Tutorial.Done = false
 	local session = newSession(player, STEP_ARRIVE)
+	session.forced = true -- L-453 : jamais fini d'office comme périmé
 	sessions[player] = session
 	funnels[player] = {}
 	log(`{player.Name} : tuto relancé depuis l'étape 1 (crochet de test)`)
