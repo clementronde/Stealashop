@@ -27,8 +27,11 @@ local Training = {
 	Treadmill = {
 		GainPerSecond = 1, -- Cantin, 2026-11-14 : le niveau 1 rapporte 1 de Vitesse par seconde…
 		GainGrowth = 2, -- … multiplié par 2 à chaque niveau du tapis
-		TapBonus = 0.5, -- taper l'écran donne +50 % de gain
-		TapBonusWindow = 1, -- V0 proposé, absent du doc : durée du bonus après un tap
+		-- Cantin, 28/11 (bug « chaque clic donne un ×2 ») : plus de bonus au tap, un clic sur le tapis ne rapporte rien
+		-- de plus ; le seul multiplicateur au clic est une bulle ×N que le serveur a créée (BubbleService). Avant : 0.5
+		-- (+50 % sur la seconde qui suit un TrainTap). Remettre 0.5 rallume l'ancien bonus.
+		TapBonus = 0,
+		TapBonusWindow = 1, -- V0 proposé, absent du doc : durée du bonus après un tap (sans effet à TapBonus = 0)
 		MaxTapsPerSecond = 6, -- TrainTap au tapis (9.4)
 		-- a180 (Cantin, 2026-11-15) : on ne monte qu'arrivé sur la bande par un de ses grands côtés (passer
 		-- devant ou derrière ne déclenche rien ; Shared/TrainingZone.track). Interrupteur : false = règle
