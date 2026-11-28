@@ -3254,8 +3254,14 @@ local function chaseStep(guard: Guard, now: number)
 	local seenAt: Vector3? = if GuardService._ClientView and GuardService._ClientView.Active(targetRoot)
 		then GuardService._ClientView.Seen(guard.root, player, now)
 		else nil
+	-- 28/11 (Chase.ClientView.ContactReach ; Cantin : capture seulement au contact) : voleur que les vigiles traversent,
+	-- portée de contact (au plus catchDistance) pour la capture « vue », le croisement V3 et l'arrêt Imminent ; la capture
+	-- « coincé » et la règle d'avant gardent catchDistance (un vigile bloqué par un mur ou par le corps du voleur).
+	-- ContactReach nil (Features.ChaseContactReach éteint, règle C2) : catchDistance partout, comme avant.
+	local contactCfg = Chase.ClientView.ContactReach
+	local contactReach = if seenAt and isPositiveNumber(contactCfg) then math.min(contactCfg :: number, catchDistance) else catchDistance
 	if seenAt then
-		if CatchReach.InRange(seenAt, targetRoot.Position, catchDistance) then
+		if CatchReach.InRange(seenAt, targetRoot.Position, contactReach) then
 			touch, how = CatchReach.CanTouch(seenAt, targetRoot, rayParams)
 		end
 	elseif CatchReach.InRange(guard.root.Position, targetAt, catchDistance)
@@ -3279,7 +3285,7 @@ local function chaseStep(guard: Guard, now: number)
 	-- leur vitesse ; et la règle Announced d'a420 (pas de capture au passage) ne s'applique plus : un voleur qui croise le
 	-- vigile est attrapé. Chez lui, le client retient sa marche dès le contact (Chase.V3.ContactHold).
 	local law = guard.chasePhase == "Law"
-	if law and seenAt and GuardService._LawCross(guard, seenAt, targetRoot, catchDistance, now) and not touch then
+	if law and seenAt and GuardService._LawCross(guard, seenAt, targetRoot, contactReach, now) and not touch then
 		touch, how = true, "croisé"
 	end
 	local announced = 0
@@ -3323,7 +3329,7 @@ local function chaseStep(guard: Guard, now: number)
 	-- portée, 16 s durant (banc a443, « rapide »). Il garde sa vitesse jusqu'au contact ; la capture puis
 	-- l'éjection viennent avant qu'il passe le joueur. Voleur arrêté : rien ne change (arrêt à StandOff studs).
 	local lawMoving = GuardService._LawMoving(guard, targetRoot)
-	if seenAt and not lawMoving and GuardService._ClientView.Imminent(guard.root, player, targetRoot, targetHumanoid, targetAt, now, catchDistance, rayParams) then
+	if seenAt and not lawMoving and GuardService._ClientView.Imminent(guard.root, player, targetRoot, targetHumanoid, targetAt, now, contactReach, rayParams) then
 		-- a416 : capture attendue dans un instant si le voleur continue tout droit : le vigile s'arrête déjà (élan coupé
 		-- par Guard/ClientView), pour que ce joueur le voie s'arrêter quand il est immobilisé, pas le dépasser.
 		stop(guard)

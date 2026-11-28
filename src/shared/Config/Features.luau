@@ -38,6 +38,14 @@ local Features = {
 	ChaseV3 = false,
 	-- a443 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev), comme les autres nouveautés.
 	ChaseV3Dev = true,
+	-- 28/11 (Cantin : « le vigile court sur le joueur environ 1 seconde puis l'attrape, même s'il n'est pas encore tout
+	-- près » ; capture seulement au contact) : portée de contact de la capture vue par le joueur (Chase.ClientView.
+	-- ContactReach, 3 au lieu de 4 ; GuardService) et écarts resserrés (StandOff, AnnounceMax, Display.MinGap,
+	-- V3.ContactHold.Reach), lus au chargement de Config/Chase. Interrupteur PROD (partout) : false tant qu'un test humain
+	-- ne l'a pas validé (décision C2) ; false = la capture d'avant (portée du vigile, 4 studs).
+	ChaseContactReach = false,
+	-- La même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
+	ChaseContactReachDev = true,
 	-- a443 (Cantin, 24/11 : « qu'on ne puisse pas être ralenti ») : dès que le stick (manette, stick virtuel du téléphone)
 	-- sort de la zone morte, le personnage marche à sa pleine vitesse, comme au clavier (Shared/FullStick,
 	-- FullStickController, Config/Gamepad.FullStick). Interrupteur PROD (partout) : false tant qu'un test humain ne l'a pas
