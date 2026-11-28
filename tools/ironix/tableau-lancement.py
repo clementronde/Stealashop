@@ -122,10 +122,18 @@ TITRES = {
     'D': "D. Éteintes partout (DEV compris)",
     'A': "A. Déjà allumées en PROD",
 }
+# Choix déjà écrits à la main (colonnes « Au lancement ? » et « Remarque ») : gardés quand on relance le script.
+prev = {}
+if os.path.exists('docs/claude/liste-lancement.md'):
+    for ln in rd('docs/claude/liste-lancement.md').splitlines():
+        m = re.match(r'\|([^|]*)\| `([A-Za-z0-9_]+)`', ln)
+        if m:
+            cells = [c.strip() for c in ln.strip().strip('|').split('|')]
+            prev[m.group(2)] = (cells[0], cells[8] if len(cells) > 8 else '')
 out = []
 w = out.append
 w('# Liste de lancement : tableau des fonctions\n')
-w(f"Généré par `tools/ironix/tableau-lancement.py` sur le commit `{head}` ; ne pas éditer à la main, relancer le script.\n")
+w(f"Généré par `tools/ironix/tableau-lancement.py` sur le commit `{head}`. On ne remplit à la main que les colonnes **Au lancement ?** (`oui`, `non` ou `?`) et **Remarque** : le script les garde quand on le relance ; tout le reste est recalculé.\n")
 w('## Comment lire\n')
 w(f"- **{len(rows)} fonctions** = les {len(entries)} lignes de `src/shared/Config/Features.luau`, une paire `X` / `XDev` comptant pour une fonction.")
 w("- **Groupes exclusifs** : chaque fonction est dans un seul groupe, choisi dans cet ordre : allumée en PROD → A ; éteinte partout → D ; sinon (éteinte en PROD, allumée en DEV) : un test ouvert → C, des tests reliés mais tous hors liste → B, aucun test relié → E.")
@@ -137,18 +145,19 @@ w("- **Hors liste** : un T- relié qui n'est plus dans « Tests à faire » : pa
 w("- **Règle C2** : en PROD, seul ce qui a passé un test humain s'allume. Cocher une fonction = la vouloir au lancement ; ses tests ouverts passent alors en priorité.\n")
 
 def table(rs):
-    w('| Au lancement ? | Fonction | Ce que ça fait | PROD | DEV | Tests ouverts | Hors liste | Lignes L- |')
-    w('| --- | --- | --- | --- | --- | --- | --- | --- |')
+    w('| Au lancement ? | Fonction | Ce que ça fait | PROD | DEV | Tests ouverts | Hors liste | Lignes L- | Remarque |')
+    w('| --- | --- | --- | --- | --- | --- | --- | --- | --- |')
     for r in rs:
         nm = f"`{r['base']}`" + (f" (+ `{r['dev']}`)" if r['dev'] else '')
         to = ', '.join(r['ouverts']) or '—'
         if r['lien2'] and r['ouverts']:
             to += ' (lien indirect)'
-        w('|  | %s | %s | %s | %s | %s | %s | %s |' % (nm, r['desc'], 'oui' if r['prod'] else 'non',
-          'oui' if r['devs'] else 'non', to, ', '.join(r['fermes']) or '—', ', '.join(r['Ls']) or '—'))
+        ch, rem = prev.get(r['base'], ('', ''))
+        w('| %s | %s | %s | %s | %s | %s | %s | %s | %s |' % (ch, nm, r['desc'], 'oui' if r['prod'] else 'non',
+          'oui' if r['devs'] else 'non', to, ', '.join(r['fermes']) or '—', ', '.join(r['Ls']) or '—', rem))
 
-w('# Partie 1 — Les fonctions sur lesquelles Cantin décide\n')
-w("Éteintes en PROD aujourd'hui. Pour chacune : la veux-tu allumée au lancement ?\n")
+w('# Partie 1 — Les fonctions à choisir pour la V1\n')
+w("Éteintes en PROD aujourd'hui. Pour chacune : allumée au lancement de la V1 ? Clément propose, Cantin décide.\n")
 for k in 'CBE':
     rs = [r for r in rows if r['cat'] == k]
     if not rs:
