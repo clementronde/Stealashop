@@ -13,9 +13,9 @@
 --                   PV / dégâts = temps × MaxHitsPerSecond / (1 + RegenPerSecond × temps)
 --                               = 6,5 × 5 / 1,195 = 27,197 : un joueur seul au niveau du panneau casse en
 --                   6,5 s, à 5 coups/s, régénération de 3 %/s comprise (27, 272, 8 159, 271 967, 8 702 929) ;
---                   dernière zone : × 2 joueurs, soit 54,393 × (meilleure arme × meilleure aura) = 108 786 611 :
---                   deux joueurs au panneau cassent en 6,5 s, un joueur seul jamais dans le chrono de 8 s
---                   (16,2 s ; 9,3 s avec la potion de force ×1,5)
+--                   dernière zone (28/11 : en 6 s au lieu de 6,5) : × 2 joueurs, 6 × 5 × 2 / 1,18 = 50,847 ×
+--                   (meilleure arme × meilleure aura) = 101 694 915 : deux joueurs au panneau cassent en 6 s, un
+--                   joueur seul jamais dans le chrono de 8 s (14,6 s ; 8,5 s avec la potion de force ×1,5)
 --   GuardSpeed    = 0,9 × AdvisedSpeed + 1, arrondi à 0,1 (20.8, 26.2, 31.5, 37, 42.3) : au seuil du panneau,
 --                   le vigile reprend 1 stud par seconde au porteur (−10 % avec un colis). Zone 1 : 13,4 gardé
 --                   (zone du tuto : 0,9 × 16 − 1).
@@ -175,7 +175,7 @@ local function hpPerDamage(players: number, seconds: number): number
 end
 local rule = Balance.WindowHP
 local SOLO_HP_PER_DAMAGE = hpPerDamage(1, rule.SoloBreakTime) -- zones 1 à 5 : 27,197
--- Dernière zone : jamais seul (Cantin, 2026-11-14) : 54,393. Seul avec la potion de force : 9,3 s pour 8.
+-- Dernière zone : jamais seul (Cantin, 2026-11-14) : 50,847 (28/11). Seul avec la potion de force : 8,5 s pour 8.
 local LAST_HP_PER_DAMAGE = hpPerDamage(rule.LastZoneTeamSize, rule.LastZoneBreakTime)
 -- Vigile de jour (note 4.1) : 0,9 × marche conseillée + 1, arrondi à 0,1.
 local GUARD_MARGIN = 1

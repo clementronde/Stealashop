@@ -215,6 +215,10 @@ local Unbox = {
 		EndStandMin = 4.5, -- V0 (L-504)
 		EndStandGap = 2.0, -- V0 (L-504)
 		EndStandMinGap = 1.0, -- V0 (L-504)
+		-- Cantin 28/11, variante A (Features.HugeWeightSize) : D au plus EndStandMax studs du centre de l'objet (un objet
+		-- de 10 000 kg fait environ 400 studs : sinon le perso irait à plus de 100 studs, hors du magasin, et le saut
+		-- dépasserait AntiCheat.TeleportDistance) ; un objet géant n'a pas de collision, le perso se tient dedans.
+		EndStandMax = 20, -- V0 (Cantin 28/11, variante A)
 		AnimEndFade = 0.3, -- V0 (f70c4) : s ; la dernière action (la masse) n'est pas arrêtée à son coup : elle finit en
 		-- fondu vers la pose d'attente du perso au lieu de s'arrêter net à sa dernière image
 		Camera = {
@@ -274,6 +278,18 @@ local Unbox = {
 		OddsTickSound = "Unbox_OddsTick", -- L-386 (Clément, 25/11 : plus de « bulles ») : les tics du compteur, à la hauteur du son de Clément (avant : UI_Click, L-229)
 		OddsTickPitch = 0, -- L-386 : plus de montée par tic (avant : 0,06, + 6 % par tic) ; 0 = le PlaybackSpeed du son de Clément gardé
 		OddsPop = 1.25, -- V0 : le texte gonfle à cette échelle au moment fort (créé : UIScale « UnboxPop »)
+		-- L-537 (Clément 28/11 : « juste l'UI avec le trèfle », « des petits smooth pop ») : avec les gains des coups
+		-- (HitLuck, plus bas), la chance ne se montre que dans le compteur « ×N LUCK » ; à chaque tic qui monte :
+		-- Unbox_OddsTick et un petit pop doux (UIScale « UnboxPop » de BB_UnboxOdds.Odds, From → 1 en Time s, Quad Out,
+		-- sans rebond), comme la bulle de BB_ShelfOpen.Row (ShelfOpen/Logic.RowPopFrom 1,12, RowPopTime 0,1 s).
+		-- Passage d'un palier (L-442, Controllers/ShelfOpen/LuckTierStyle) adouci : le rebond Pop de Tier_NN est
+		-- ramené entre 1 / TierMax et TierMax, revient à 1 en TierTime s, Quad Out (avant : Pop tel quel, 0,35 s Back Out).
+		LuckPop = {
+			From = 1.12,
+			Time = 0.1, -- s
+			TierMax = 1.08,
+			TierTime = 0.3, -- s
+		},
 		FinalOddsAbove = 1.6, -- V0 : à la révélation, la cote finale se place à cette hauteur (studs) au-dessus de BB_Reveal
 		FinalOddsHold = 1.6, -- V0 : … et y reste ce temps
 		-- a287 (2026-11-21, Cantin en jeu : la chance qui augmente au-dessus de la boîte à chaque coup, puis pendant le
@@ -373,15 +389,28 @@ local Unbox = {
 			SuperChance = 0.04, -- V0 : chance d'un « SUPER LUCK! » à chaque coup (un seul par ouverture)
 			SuperGain = 2, -- V0 (fiche : « +2.0 ») : gain du « SUPER LUCK! », en part de la base
 			MaxBonus = 3, -- V0 : total des gains ≤ 3 × la base (chance finale ≤ 4 × la base)
-			GainBoard = "BB_UnboxLuckGain", -- L-462 (nom proposé, Figma page 44) : Amount, Streak, SuperLuck (Label, Gain, Total)
-			GainText = "+%s LUCK",
-			StreakText = "x%d STREAK",
-			SuperText = "SUPER LUCK!",
-			GainShow = 0.8, -- V0 : s, durée d'affichage d'un gain (SUPER LUCK! : deux fois plus)
-			GainRise = 1.5, -- V0 : studs, montée du billboard pendant qu'il est affiché
-			SuperFx = "FX_Unbox_SuperLuck", -- L-462 (chef VFX, v1263)
-			SuperSound = "Unbox_SuperLuck", -- L-462 : absent tant que Clément n'a pas choisi (muet)
+			-- L-537 (Clément 28/11) : les gains ne se montrent que dans le compteur (LuckPop, plus haut) ; plus de
+			-- BB_UnboxLuckGain (« +0.2 LUCK », « x2 STREAK », « SUPER LUCK! »), de FX_Unbox_SuperLuck ni de son à part.
 		},
+	},
+
+	-- Bug de Cantin du 28/11 (Features.RevealSpotOutside / RevealSpotOutsideDev ; server/Services/Reveal/Spot) :
+	-- l'ouverture d'un colis offert (récompenses, roue) ou de la caisse exclusive se joue devant le perso (le colis à
+	-- environ 8,5 studs devant lui, RevealController.frameOf puis Reveal/Unbox.place). Réclamée dans le gros cadeau
+	-- (pièce RewardsZone de ENV_Hub_FreeGift), elle se jouait DANS son modèle, invisible. Avant l'ouverture, le serveur
+	-- regarde la bande devant le perso ; si elle touche le modèle d'une zone RewardsZone ou une pièce qui bloque, il
+	-- pose le perso sur un sol libre hors du modèle (devant le cadeau, selon son orientation, puis vers le perso, puis
+	-- les autres côtés), tourné vers l'extérieur. Valeurs : V0 proposé (28/11).
+	RevealSpot = {
+		Gap = 3, -- V0 : studs entre le bord du modèle du cadeau et le perso posé dehors
+		Ahead = 13, -- V0 : longueur (studs) de la bande libre devant le perso (colis à ~8,5 studs, objet grossi compris)
+		Width = 9, -- V0 : largeur (studs) de la bande (le perso se met à côté du colis, StandSide / StandFaceGap)
+		Height = 7, -- V0 : hauteur (studs) de la bande, au-dessus du sol
+		Lift = 0.5, -- V0 : la bande commence à cette hauteur au-dessus du sol (le sol lui-même ne la bouche pas)
+		FloorProbe = 10, -- V0 : le sol est cherché jusqu'à cette distance au-dessus et au-dessous du point essayé
+		FloorMinNormalY = 0.7, -- V0 : pente la plus forte acceptée comme sol
+		MaxShift = 25, -- V0 : déplacement le plus long du perso (sous AntiCheat.TeleportDistance, 30 studs)
+		AllowSeconds = 1, -- V0 : AntiCheatService.Allow autour du déplacement
 	},
 }
 

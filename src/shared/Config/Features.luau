@@ -38,6 +38,14 @@ local Features = {
 	ChaseV3 = false,
 	-- a443 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev), comme les autres nouveautés.
 	ChaseV3Dev = true,
+	-- 28/11 (Cantin : « le vigile court sur le joueur environ 1 seconde puis l'attrape, même s'il n'est pas encore tout
+	-- près » ; capture seulement au contact) : portée de contact de la capture vue par le joueur (Chase.ClientView.
+	-- ContactReach, 3 au lieu de 4 ; GuardService) et écarts resserrés (StandOff, AnnounceMax, Display.MinGap,
+	-- V3.ContactHold.Reach), lus au chargement de Config/Chase. Interrupteur PROD (partout) : false tant qu'un test humain
+	-- ne l'a pas validé (décision C2) ; false = la capture d'avant (portée du vigile, 4 studs).
+	ChaseContactReach = false,
+	-- La même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
+	ChaseContactReachDev = true,
 	-- a443 (Cantin, 24/11 : « qu'on ne puisse pas être ralenti ») : dès que le stick (manette, stick virtuel du téléphone)
 	-- sort de la zone morte, le personnage marche à sa pleine vitesse, comme au clavier (Shared/FullStick,
 	-- FullStickController, Config/Gamepad.FullStick). Interrupteur PROD (partout) : false tant qu'un test humain ne l'a pas
@@ -432,6 +440,21 @@ local Features = {
 	WeightTail = false,
 	-- a528 : la même chose allumée dans le jeu DEV et le jeu TEST seulement (Config/GameEnv.IsDevLike).
 	WeightTailDev = true,
+	-- Cantin 28/11, variante A : la courbe de la taille Config/Weight.ScaleCurve passe à ×5 à 100 kg, ×12 à 500 kg, ×20 à
+	-- 1 000 kg, ×40 à 2 500 kg, ×80 à 5 000 kg, ×160 à 10 000 kg (environ 400 studs ; MaxVisualScale ×160), et ce qui
+	-- suit la grande taille hors de l'ouverture. L'objet porté et le même objet tombé au sol gardent leur taille de l'ouverture
+	-- (Weight.CarryMaxScale ×160 au lieu de ×16, CarryService) ; l'invite « Grab » d'un objet tombé est posée au sol, à
+	-- son pivot (BatController), et plus au centre de sa pièce principale (à 200 studs de haut pour 10 000 kg) ; la place
+	-- de fin de l'ouverture est bornée (Config/Unbox.New.EndStandMax, Reveal/Unbox) pour que le perso ne soit pas
+	-- envoyé hors du magasin ni pris pour une téléportation (AntiCheat.TeleportDistance). Plafonds inchangés : présentoir
+	-- (×16 et FitSize ; grossissement DisplaySize sur la courbe d'avant), au sol de la boutique (×16), en main
+	-- (HeldMaxScale, ×16 avec RaritySizeEverywhere) ; sous ces plafonds, la taille suit la nouvelle courbe. Revenu
+	-- inchangé (IncomeExponent). Lu par Config/Weight (Weight.HugeSize), CarryService, BatController et Reveal/Unbox.
+	-- Interrupteur PROD : false (règle C2) ; false = tout comme avant (courbe ×16, porté au plus ×16, invite au centre,
+	-- place de fin d'avant).
+	HugeWeightSize = false,
+	-- Cantin 28/11 : la même chose allumée dans le jeu DEV et le jeu TEST seulement (Config/GameEnv.IsDevLike).
+	HugeWeightSizeDev = true,
 	-- a513 (Cantin, 27/11, « tout V0 ») : les bonus de chance s'additionnent comme le joueur les lit (×3 et ×2 donnent
 	-- ×5 : la somme des bonus actifs, ×1 sans aucun) au lieu de se multiplier : arbre (BoxLuck), chance du serveur (×2, ×4, ×8),
 	-- chance personnelle (×3 Luck) ; la chance tirée à l'ouverture (×1 à ×10) multiplie ensuite ce total (×4 tiré avec
@@ -476,6 +499,14 @@ local Features = {
 	UnboxSpacingV2 = false,
 	-- a536 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
 	UnboxSpacingV2Dev = true,
+	-- Bug de Cantin du 28/11 (server/Services/Reveal/Spot, Config/Unbox.RevealSpot) : l'ouverture d'un colis offert
+	-- (récompenses, roue) ou de la caisse exclusive ne se joue plus dans le gros cadeau (RewardsZone) ni dans un mur :
+	-- avant l'ouverture, le serveur pose le perso sur un sol libre hors du modèle, tourné vers l'extérieur. Lu à chaque
+	-- ouverture (Config/LiveFeatures.Hot). Interrupteur PROD (partout) : false (règle C2 : pas encore de test humain) ;
+	-- false = l'ouverture part de là où est le perso, comme avant.
+	RevealSpotOutside = false,
+	-- La même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
+	RevealSpotOutsideDev = true,
 	-- a536 (L-508, Controllers/Reveal/Unbox.takeTool et poseTool) : un TOOL_Unbox_* livré en Tool est posé dans la main
 	-- avec son Grip (Handle = RightGripAttachment × Grip⁻¹, comme Roblox pour un Tool en main). Interrupteur PROD
 	-- (partout) : false (règle C2) ; false = un Tool n'est pas posé (seuls les Model et les pièces le sont), comme avant.
@@ -638,6 +669,14 @@ local Features = {
 	HeldItemLevel = false,
 	-- a531 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
 	HeldItemLevelDev = true,
+	-- Cantin 28/11 (objets tenus qui flottent devant la main : glace arc-en-ciel, axolotl) : la main prend un petit objet
+	-- de l'inventaire par le bas (Config/HeldItem.GripHeight et GripDepth) au lieu de le poser devant elle (Forward), et
+	-- la boîte de l'objet ignore ses pièces invisibles (Transparency = 1) ; HeldItemService.measure et gripOf. Gros objets,
+	-- outils TOOL_* et armes inchangés. Interrupteur PROD (partout) : false (règle C2 : pas encore de test humain) ;
+	-- false = Tool.Grip et poignée exactement comme avant.
+	HeldItemHandGrip = false,
+	-- La même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
+	HeldItemHandGripDev = true,
 	-- a524 (L-447, Clément 26/11, repasse point 11) : les billets d'un gain ponctuel (récompense, prime de l'index) et
 	-- des gains hors ligne réclamés s'écartent d'abord (Config/HeistFeel.BillFly.SpreadTime, Quad Out) puis volent au
 	-- compteur ; à l'arrivée du premier, CashRow.CashIcon rebondit (BillFly.IconPop) avec le sursaut du nombre
@@ -666,6 +705,23 @@ local Features = {
 	AdminForceUnbox = false,
 	-- a527 : la même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
 	AdminForceUnboxDev = true,
+	-- L-539 (Clément, 28/11 : « Oui, validé ») : tapis Casino, PLOT_Treadmill_Casino, ajouté à la fin de
+	-- Config/Upgrades.TreadmillVariants (MachineVariantService), avec ses rouleaux, son levier et sa lueur en course
+	-- (Config/TreadmillFX.Casino, TreadmillFxController). Lu au chargement de Config/Upgrades : pris au prochain serveur.
+	-- Interrupteur PROD (partout) : false (règle C2 : pas encore de test humain, T-496) ; false = la liste des 11 tapis
+	-- d'avant, exactement.
+	TreadmillCasino = false,
+	-- L-539 : la même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
+	TreadmillCasinoDev = true,
+	-- L-441, L-538 (Cantin 28/11, variante B) : à l'ouverture d'un colis de rayon de magasin PNJ, la luck (« ×N LUCK ») et
+	-- la cote (« 1 IN N », BB_UnboxOdds puis BB_Reveal.Odds) sont AFFICHÉES à l'échelle de la zone (Z1 1–100 … Z6 10B–1T ;
+	-- cotes Z1 2–50 … Z6 5B–500B ; Config/ShelfOpen.ZoneDisplay, Shared/ZoneLuckScale) : purement visuel, le tirage ne
+	-- change pas. Le serveur envoie la zone (RevealStarted.scaleZone, StoreHeistService.startReveal seul) ; caisse
+	-- exclusive, roue, cadeaux et socle de l'objet le plus rare gardent les vraies valeurs. Interrupteur PROD (partout) :
+	-- false (règle C2 : pas encore de test humain) ; false = l'affichage d'avant, exactement.
+	ZoneLuckScale = false,
+	-- La même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev), comme les autres nouveautés.
+	ZoneLuckScaleDev = true,
 }
 
 export type Features = typeof(Features)

@@ -804,6 +804,10 @@ local List: { RemoteDef } = {
 			-- a517 (Cantin, 27/11) : zone écrite « ZONE N » sur le colis offert (Shared/BoxZoneTag, plus haute que la meilleure zone
 			-- du joueur) ; absent : aucune étiquette (le colis d'un rayon la lit dans son attribut BoxZone).
 			{ Name = "boxZone", Kind = "number", Min = 1, Max = 99, Optional = true },
+			-- L-441, L-538 (Cantin 28/11, variante B) : zone du magasin PNJ (1 à 6) d'un colis de rayon, pour l'échelle
+			-- d'AFFICHAGE de la luck et de la cote (Shared/ZoneLuckScale) ; posée par StoreHeistService.startReveal seul,
+			-- Features.ZoneLuckScale allumé ; absente : les vraies valeurs (caisse exclusive, roue, cadeaux).
+			{ Name = "scaleZone", Kind = "number", Min = 1, Max = 6, Optional = true },
 		},
 	},
 	{

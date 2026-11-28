@@ -60,6 +60,35 @@ end)()
 
 local K = Balance.Stats.RealSpeedScale
 
+-- 28/11 (Cantin : « le vigile court sur le joueur environ 1 seconde puis l'attrape, même s'il n'est pas encore tout
+-- près » ; la capture seulement au contact) : portée de contact ClientView.ContactReach et écarts resserrés (StandOff,
+-- Contact.AnnounceMax, Display.MinGap, V3.ContactHold.Reach), allumés par Features.ChaseContactReach (partout) ou
+-- Features.ChaseContactReachDev (jeu DEV seulement, Config/ProductIds.IsDev) ; décision C2 : éteint en PROD tant qu'un
+-- test humain ne l'a pas validé. Lu une fois, au chargement de ce module (serveur et client : la même réponse ; un
+-- changement par ConfigService est pris au prochain serveur). Éteint : les valeurs d'avant, rien d'autre ne change.
+-- Modules chargés s'ils sont là (bancs à liste de modules fixe, comme Config/Rebirths) ; sans eux, éteint.
+local CONTACT: boolean = (function(): boolean
+	local function optional(name: string): any
+		local found, module = pcall(function(): any
+			return script.Parent:FindFirstChild(name)
+		end)
+		if not found or module == nil then
+			found, module = pcall(function(): any
+				return (script.Parent :: any)[name]
+			end)
+		end
+		if found and module ~= nil then
+			local ok, result = pcall(require, module :: any)
+			if ok and type(result) == "table" then
+				return result
+			end
+		end
+		return {}
+	end
+	local features, ids = optional("Features"), optional("ProductIds")
+	return features.ChaseContactReach == true or (features.ChaseContactReachDev == true and ids.IsDev == true)
+end)()
+
 export type AboveRequired = "Hold" | "Gain"
 
 local Chase = {
@@ -179,7 +208,18 @@ local Chase = {
 		DisplaySeconds = 0.12,
 		MaxSeconds = 0.6, -- V0 proposé (Cantin, 23/11), à confirmer : plafond du retard compensé (s), ping compris
 		WallMargin = 1, -- V0 proposé (Cantin, 23/11), à confirmer (studs)
-		StandOff = 3, -- V0 proposé (Cantin, 23/11), à confirmer (studs ; sous la portée de capture, 4)
+		StandOff = 3, -- V0 proposé (Cantin, 23/11), à confirmer (studs ; sous la portée de capture, 4) ; ChaseContactReach : 2
+		-- 28/11 (Features.ChaseContactReach ; Cantin : « le vigile court sur le joueur environ 1 seconde puis l'attrape,
+		-- même s'il n'est pas encore tout près » ; la capture seulement au contact) : portée de la capture d'un voleur que
+		-- les vigiles traversent (règle ci-dessus : entre la position reçue du voleur et la place où il voyait le vigile ;
+		-- capture « croisé » de la V3 et arrêt Imminent compris). Avant : Balance.Guard.CatchDistance (4) ou
+		-- Night.CatchDistance (4), qui se voyait à 3 à 5 studs à l'écran (l'image tenue à Display.MinGap = 3), soit 1,75 à
+		-- 3,75 studs d'air devant un vigile 1,5 fois plus grand (Guards.Scale) ; le ragdoll seul (a537), qui part à la
+		-- décision sans plan de capture, le montrait tel quel. Au plus la portée du vigile (min des deux). Inchangés : la
+		-- capture « coincé » (StuckCatch, un vigile bloqué derrière un mur ou un rayon reste à ≈ 3,1 studs), la règle
+		-- d'avant (vigiles qui heurtent le voleur) et le reste. nil (interrupteur éteint) : la portée du vigile. Valeurs
+		-- posées en fin de fichier, avec les écarts resserrés.
+		ContactReach = nil :: number?,
 		StillSpeed = 2, -- V0 proposé (Cantin, 23/11), à confirmer : voleur « à l'arrêt » sous cette vitesse reçue (studs/s)
 		SettleSeconds = 0.4, -- V0 proposé (Cantin, 23/11), à confirmer (s)
 		SettleSpeed = 16 * K, -- V0 proposé (Cantin, 23/11), à confirmer (studs/s : la marche d'un joueur neuf, × k)
@@ -205,7 +245,7 @@ local Chase = {
 		-- Enabled = false : la règle d'a416 telle quelle.
 		Contact = {
 			Enabled = true, -- V0 proposé (Cantin, 24/11)
-			AnnounceMax = 5, -- V0 proposé (Cantin, 24/11) : studs à l'écran du joueur quand la capture lui arrive, au plus
+			AnnounceMax = 5, -- V0 proposé (Cantin, 24/11) : studs à l'écran du joueur quand la capture lui arrive, au plus ; ChaseContactReach : 4
 		},
 		-- a433 (Cantin, 24/11 : oui à la refonte, « freiner l'image du vigile côté client ») : ce qui restait du défaut 1
 		-- d'a420. Le serveur n'apprend l'arrêt net qu'un retard plus tard ; à l'écran du joueur, le vigile le dépassait de
@@ -232,7 +272,7 @@ local Chase = {
 		-- Play avant a443.
 		Display = {
 			Enabled = true, -- V0 proposé (Cantin, 24/11)
-			MinGap = 3, -- V0 proposé (Cantin, 24/11) : studs, à plat (= StandOff ; la capture se voit entre 3 et 5 studs)
+			MinGap = 3, -- V0 proposé (Cantin, 24/11) : studs, à plat (= StandOff ; la capture se voit entre 3 et 5 studs) ; ChaseContactReach : 2
 			HeightMax = 6, -- V0 proposé (Cantin, 24/11) : studs d'écart de hauteur au plus (au-delà : un autre étage, image libre)
 			SideRange = 8, -- V0 proposé (Cantin, 24/11) : studs ; plus près du joueur, l'image ne passe pas devant lui
 			ReturnSpeed = 24, -- V0 proposé (Cantin, 24/11) : studs/s réels, en plus du mouvement du vigile
@@ -309,7 +349,7 @@ local Chase = {
 		-- attrapé quand même (au croisement), il voit seulement la capture arriver plus loin.
 		ContactHold = {
 			Enabled = true, -- V0 proposé (Cantin, 24/11) ; false : rien n'est retenu
-			Reach = 3.25, -- V0 proposé (Cantin, 24/11) : studs (l'image s'arrête à Display.MinGap = 3 du joueur)
+			Reach = 3.25, -- V0 proposé (Cantin, 24/11) : studs (l'image s'arrête à Display.MinGap = 3 du joueur) ; ChaseContactReach : 2,25
 			Seconds = 0.6, -- V0 proposé (Cantin, 24/11) : retenue au plus (s ; le retard compensé est plafonné à 0,6 s)
 			Cooldown = 1, -- V0 proposé (Cantin, 24/11) : s avant une nouvelle retenue quand la capture n'est pas venue
 		},
@@ -548,6 +588,18 @@ local Chase = {
 if ECO ~= nil then
 	assert(type(ECO.Zone1SpeedRequired) == "number", "Config/Chase : Zone1SpeedRequired absent de Config/Economy")
 	Chase.Zone1SpeedRequired = ECO.Zone1SpeedRequired
+end
+
+-- 28/11 (Features.ChaseContactReach, ou ChaseContactReachDev dans le jeu DEV ; CONTACT plus haut) : capture seulement au
+-- contact. V0 de Cantin (28/11), à confirmer en Play. Remplacé ici, après coup : les lignes plus haut restent les
+-- valeurs de l'interrupteur éteint.
+if CONTACT then
+	local view = Chase.ClientView
+	view.ContactReach = 3 -- studs : capture « vue », croisement V3 et arrêt Imminent (au plus la portée du vigile, 4)
+	view.StandOff = 2 -- studs : sous ContactReach
+	view.Contact.AnnounceMax = 4 -- studs à l'écran du joueur quand la capture lui arrive, au plus
+	view.Display.MinGap = 2 -- studs (= StandOff ; la capture se voit entre 2 et 3 studs, ContactReach)
+	Chase.V3.ContactHold.Reach = 2.25 -- studs (l'image s'arrête à Display.MinGap = 2 du joueur)
 end
 
 export type Chase = typeof(Chase)

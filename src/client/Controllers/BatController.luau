@@ -41,6 +41,14 @@ local Bat = require(Config:WaitForChild("Bat"))
 local Items = require(Config:WaitForChild("Items"))
 local Mutations = require(Config:WaitForChild("Mutations"))
 local PvP = require(Config:WaitForChild("PvP"))
+-- Cantin 28/11, variante A : Config/Weight.HugeSize (Features.HugeWeightSize / HugeWeightSizeDev) ; illisible : coupé.
+local HUGE_SIZE: boolean = (function(): boolean
+	local ok, on = pcall(function(): boolean
+		local module = Config:FindFirstChild("Weight")
+		return module ~= nil and (require(module :: any) :: any).HugeSize == true
+	end)
+	return ok and on == true
+end)()
 local MarkerSounds = require(Shared:WaitForChild("Anim"):WaitForChild("MarkerSounds"))
 
 -- Ce que ce contrôleur utilise d'AnimationController (a09).
@@ -341,7 +349,19 @@ local function trackDrop(instance: Instance)
 		Net.Client.GrabDropped:Fire(dropId, "End") -- fin du maintien
 		play(GRAB_ANIMATION)
 	end)
-	prompt.Parent = part
+	-- Cantin 28/11, variante A (Weight.HugeSize) : invite au pivot du modèle (au sol, contrat 10.1), pas au centre de sa
+	-- pièce principale, à 200 studs de haut pour un objet de 10 000 kg (hors de MaxActivationDistance). Échec : la pièce.
+	local holder: Instance = part
+	if HUGE_SIZE then
+		pcall(function()
+			local point = Instance.new("Attachment")
+			point.Name = `{PROMPT_NAME}Point`
+			point.Position = part.CFrame:PointToObjectSpace(model:GetPivot().Position)
+			point.Parent = part
+			holder = point
+		end)
+	end
+	prompt.Parent = holder
 	watch.Prompt = prompt
 	refreshPrompt(watch)
 end

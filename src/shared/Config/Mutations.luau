@@ -232,8 +232,10 @@ end
 -- Échelle du modèle exposé : celle de la taille, 1 sinon.
 -- Vague 62 (a203) : avec le poids, ItemWeight.ScaleFor(weight) (même repli que IncomeMultiplier), au plus
 -- Config/Weight.DisplayMaxScale.
-function Mutations.Scale(mutation: any, weight: number?): number
-	return ItemWeight.CappedScale(ItemWeight.Effective(weight, rawSizeId(mutation)), Weight.DisplayMaxScale)
+-- Cantin 28/11, variante A : `cap` (facultatif) remplace ce plafond (CarryService, Weight.CarryMaxScale avec
+-- Weight.HugeSize) ; absent : Weight.DisplayMaxScale, comme avant.
+function Mutations.Scale(mutation: any, weight: number?, cap: number?): number
+	return ItemWeight.CappedScale(ItemWeight.Effective(weight, rawSizeId(mutation)), cap or Weight.DisplayMaxScale)
 end
 
 -- Étiquette en capitales (BB_Box, champ Mutation de BB_Item ou BB_Carry s'il existe) : « BIG · GOLD »,

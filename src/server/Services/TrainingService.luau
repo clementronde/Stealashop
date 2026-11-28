@@ -43,6 +43,8 @@
 --   si un TrainTap a été accepté dans la TapBonusWindow (1 s) qui précède son crédit.
 --   Il suffit donc de taper au moins une fois par seconde ; taper plus vite ne donne rien
 --   de plus, et au-delà de 6 taps/s Net refuse l'appel (Definitions, TrainTap).
+--   Cantin, 28/11 : TapBonus = 0 (Config/Training) : un tap ne rapporte plus rien ; seule une bulle de BubbleService
+--   multiplie un gain au clic.
 --
 -- Attributs du Player :
 --   TrainingMachine  "Treadmill" ou nil (pas sur le tapis) : AnimationController joue TreadmillRun tant
@@ -551,7 +553,7 @@ local function onTap(player: Player)
 	if session == nil then
 		return -- pas sur une machine : tap ignoré
 	end
-	session.lastTap = os.clock() -- bonus de +50 % sur la seconde qui suit (Training.Treadmill.TapBonus)
+	session.lastTap = os.clock() -- bonus × (1 + Training.Treadmill.TapBonus) sur la seconde qui suit (0 depuis le 28/11)
 end
 
 -- TrainLeave (a115) : le joueur a bougé (touche de déplacement ou joystick) au tapis, il en descend.

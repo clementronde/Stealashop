@@ -44,6 +44,13 @@ function Scale.Apply(model: Model, night: boolean): boolean
 	local ok, err = pcall(function(): any
 		local before = model:GetScale()
 		if math.abs(before - target) >= 1e-3 then
+			-- L-540 (chef animation, 28/11) : l'échelle automatique du Humanoid regrandissait les accessoires après ScaleTo
+			-- (vêtements ≈ 1,46 fois trop gros). Coupée sur la copie, par prudence (déjà coupée dans les modèles, v1587).
+			if humanoid then
+				pcall(function()
+					(humanoid :: any).AutomaticScalingEnabled = false
+				end)
+			end
 			model:ScaleTo(target)
 			-- ScaleTo met la HipHeight à l'échelle ; sinon (anciennes versions, faux Roblox) elle est corrigée ici.
 			if humanoid and before > 0 and math.abs(humanoid.HipHeight - hipBefore) < 1e-4 then

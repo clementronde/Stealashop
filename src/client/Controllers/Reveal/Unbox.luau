@@ -31,6 +31,9 @@
 -- a462 (L-376, UnboxPlan.luckClimbs) : pendant les coups, BB_UnboxOdds.Odds montre la chance de l'ouvreur (« ×N LUCK », de
 -- ×1 à plan.Luck, un pas par Impact) ; à l'éclatement, la cote prend sa place à Start et monte sur les silhouettes seules.
 -- a462 (L-356 Q4, UnboxPlan.boxClimbs) : le colis montré prend le modèle BOX_<Rareté> de la rareté montrée.
+-- L-441, L-538 (Cantin 28/11, variante B ; ctx.Scale, Features.ZoneLuckScale) : pour un colis de rayon de magasin PNJ, la
+-- luck et la cote sont montrées à l'échelle de la zone (UnboxPlan.scaledLuck, scaledOdds : du bas de la zone à la valeur
+-- finale, vite puis lentement) ; la scène fait toujours défiler les vraies valeurs (state.odds), seul le texte change.
 -- Tout élément de Clément est facultatif : effet, outil, objet jeté ou billboard absent = rien (BB_UnboxOdds : un
 -- billboard du code aux mêmes noms).
 
@@ -108,6 +111,15 @@ local function featureOn(name: string): boolean
 end
 
 local New = UnboxConfig.New
+-- Cantin 28/11, variante A : place de fin bornée (New.EndStandMax), avec Config/Weight.HugeSize (le même interrupteur
+-- que la courbe, jeu DEV et jeu TEST compris) ; illisible : coupé.
+local HUGE_SIZE: boolean = (function(): boolean
+	local ok, on = pcall(function(): boolean
+		local module = Config:FindFirstChild("Weight")
+		return module ~= nil and (require(module :: any) :: any).HugeSize == true
+	end)
+	return ok and on == true
+end)()
 local REACT = New.React
 local SOUNDS = New.Sounds -- vague 75 (a259, L-261)
 local CAM = New.Camera
@@ -131,6 +143,9 @@ export type Context = {
 	ItemScale: number, -- taille de départ de l'objet (comme à sa révélation)
 	ItemFinalScale: number?, -- a536 (L-504) : taille de l'objet à la fin de sa croissance (payload.Scale) ; nil : ItemScale
 	Plan: UnboxPlan.Plan,
+	-- L-441, L-538 (variante B) : échelle d'affichage de la zone (UnboxPlan.scaleOf : RevealStarted.scaleZone d'un colis de
+	-- rayon de magasin PNJ, luck achetée de l'ouvreur) ; nil : les vraies valeurs, comme avant.
+	Scale: UnboxPlan.Scale?,
 	LowEnd: boolean,
 	Folder: Instance, -- où poser ce qui est créé (Workspace/_RevealFX)
 	Hide: (part: BasePart) -> (), -- cache une pièce en local jusqu'à la fin de la scène (remise par RevealController)
@@ -194,11 +209,12 @@ export type State = {
 	oddsT: number, -- avancement du défilement, < 0 : aucun
 	luckShown: boolean, -- a462 (L-376) : BB_UnboxOdds.Odds montre la chance (« ×N LUCK »), pas la cote
 	-- a523 (L-462) : gains des coups (plan.Hits) montrés, Impacts avant le coup final, Impacts des actions passées,
-	-- billboards BB_UnboxLuckGain qui montent ; a523 (L-442) : style du palier du compteur, rebond de la cote.
+	-- a523 (L-442) : style du palier du compteur, rebond de la cote ; L-537 : temps depuis le dernier petit pop du
+	-- compteur avec les gains des coups (< 0 : aucun).
 	hitsShown: number,
 	hitImpacts: number,
 	hitOffset: number,
-	gains: { { board: BillboardGui, t: number, from: Vector3 } },
+	tickPop: number,
 	tierStyle: any,
 	oddsPop: number,
 	oddsTicks: number,
@@ -935,12 +951,17 @@ local function showOdds(state: State, value: number)
 			local shown = if plan.Hits ~= nil or ShelfLogic == nil
 				then value
 				else ShelfLogic.displayLuck(value, luck, ShelfLogic.finalLuck(luck, 0, state.ctx.Id .. "|" .. state.ctx.ItemId))
+			if state.ctx.Scale ~= nil then
+				-- L-538 (variante B) : à l'échelle de la zone, du bas de la zone à la luck finale (visuel seulement).
+				shown = UnboxPlan.scaledLuck(plan, value, state.ctx.Scale)
+			end
 			text.Text = UnboxPlan.luckText(shown)
 			if state.tierStyle then
 				LuckTierStyle.Set(state.tierStyle, shown) -- a523 (L-442) : palier de la chance affichée
 			end
 		else
-			text.Text = UnboxPlan.oddsText(value)
+			-- L-538 : sans échelle (ctx.Scale nil : caisse exclusive, roue, cadeaux, interrupteur coupé), la vraie cote.
+			text.Text = UnboxPlan.oddsText(UnboxPlan.scaledOdds(plan, value, state.ctx.Scale))
 		end
 	end
 end
@@ -1006,87 +1027,10 @@ end
 
 -- a523 (L-462) : gains des coups -------------------------------------------------------------------------------------
 
-local HIT = New.HitLuck
-
--- Billboard du code aux noms proposés à Clément (BB_UnboxLuckGain : Amount, Streak, SuperLuck avec Label, Gain, Total).
-local function v0GainBoard(): BillboardGui
-	local board = Instance.new("BillboardGui")
-	board.Size = UDim2.fromScale(5, 2.4)
-	board.AlwaysOnTop = true
-	board.LightInfluence = 0
-	local function text(name: string, parent: Instance, y: number, h: number, color: Color3): TextLabel
-		local made = Instance.new("TextLabel")
-		made.Name = name
-		made.BackgroundTransparency = 1
-		made.Size = UDim2.fromScale(1, h)
-		made.Position = UDim2.fromScale(0, y)
-		made.TextScaled = true
-		made.Font = Enum.Font.GothamBlack
-		made.TextColor3 = color
-		made.TextStrokeTransparency = 0
-		made.Text = ""
-		made.Parent = parent
-		return made
-	end
-	text("Amount", board, 0.6, 0.4, Color3.fromRGB(120, 255, 140))
-	text("Streak", board, 0.3, 0.3, Color3.fromRGB(255, 200, 60)).Visible = false
-	local super = Instance.new("Frame")
-	super.Name = "SuperLuck"
-	super.BackgroundTransparency = 1
-	super.Size = UDim2.fromScale(1, 1)
-	super.Visible = false
-	super.Parent = board
-	text("Label", super, 0, 0.4, Color3.fromRGB(255, 220, 60)).Rotation = -3
-	text("Gain", super, 0.4, 0.3, Color3.fromRGB(120, 255, 140))
-	text("Total", super, 0.7, 0.3, WHITE)
-	return board
-end
-
-local function setLabel(root: Instance, name: string, value: string?)
-	local found = Find.path(root, name)
-	if found and found:IsA("TextLabel") then
-		found.Visible = value ~= nil
-		if value then
-			found.Text = value
-		end
-	end
-end
-
--- « +0.2 LUCK », « x2 STREAK » et, pour un SUPER LUCK!, son cadre (« +2.0 », « ×3.40 »), FX_Unbox_SuperLuck et son son.
-local function showGain(state: State, amount: number, streak: number, super: boolean, total: number)
-	local board = billboard(HIT.GainBoard) or v0GainBoard()
-	board.Name = "UnboxLuckGain"
-	board.Adornee = state.anchor
-	local from = state.boardFrom + Vector3.new(0, 1.2, 0)
-	board.StudsOffsetWorldSpace = from
-	local gain = UnboxPlan.gainText(amount)
-	local found = Find.path(board, "SuperLuck")
-	local frame = if found and found:IsA("GuiObject") then found else nil
-	-- Sans cadre SuperLuck (billboard de Clément sans lui) : « SUPER LUCK! +2.0 » dans Amount.
-	setLabel(board, "Amount", if super and frame then nil elseif super then `{HIT.SuperText} +{gain}` else string.format(HIT.GainText, gain))
-	setLabel(board, "Streak", if streak >= 2 and not super then string.format(HIT.StreakText, streak) else nil)
-	if frame then
-		frame.Visible = super
-		if super then
-			setLabel(frame, "Label", HIT.SuperText)
-			setLabel(frame, "Gain", "+" .. gain)
-			setLabel(frame, "Total", "×" .. UnboxPlan.luckNumber(total))
-		end
-	end
-	board.Parent = state.ctx.Folder
-	table.insert(state.created, board)
-	local timed: Timed = { inst = board :: Instance, left = HIT.GainShow * (if super then 2 else 1) }
-	table.insert(state.timed, timed)
-	table.insert(state.gains, { board = board, t = 0, from = from })
-	if super then
-		local top = boxTop(state)
-		spawnFx(state, HIT.SuperFx, CFrame.new((state.floor.Position + top) / 2), nil, nil, true)
-		sound(state, HIT.SuperSound)
-	end
-end
-
 -- Les gains du plan à montrer une fois passé l'Impact `impact` de la scène (UnboxPlan.hitsUpTo) : ceux qui tombent ici
--- sont montrés ensemble, et la chance défile jusqu'à base × (1 + gains montrés).
+-- sont montrés ensemble, et la chance défile jusqu'à base × (1 + gains montrés). L-537 (Clément 28/11 : « juste l'UI
+-- avec le trèfle ») : seulement dans le compteur, qui fait un petit pop doux à chaque tic qui monte (stepOdds) ; plus de
+-- BB_UnboxLuckGain (« +0.2 LUCK », « x2 STREAK », « SUPER LUCK! ») ni de FX_Unbox_SuperLuck au-dessus du colis.
 local function showHits(state: State, impact: number)
 	local plan = state.ctx.Plan
 	local hits = plan.Hits
@@ -1097,33 +1041,8 @@ local function showHits(state: State, impact: number)
 	if upTo <= state.hitsShown then
 		return
 	end
-	local base = plan.Luck or 1
-	local sum, streak, super = 0, 0, false
-	for index = state.hitsShown + 1, upTo do
-		local kind = hits[index]
-		sum += UnboxPlan.hitFactor(kind)
-		super = super or kind == "S"
-		streak = math.max(streak, tonumber(kind) or 0)
-	end
 	state.hitsShown = upTo
-	local total = UnboxPlan.hitsFinal(base, hits, upTo)
-	rollLuck(state, total)
-	if sum > 0 then
-		showGain(state, base * sum, streak, super, total)
-	end
-end
-
-local function stepGains(state: State, dt: number)
-	for index = #state.gains, 1, -1 do
-		local entry = state.gains[index]
-		entry.t += dt
-		if entry.board.Parent == nil then
-			table.remove(state.gains, index)
-		else
-			local f = math.min(entry.t / HIT.GainShow, 1)
-			entry.board.StudsOffsetWorldSpace = entry.from + Vector3.new(0, HIT.GainRise * (1 - (1 - f) * (1 - f)), 0)
-		end
-	end
+	rollLuck(state, UnboxPlan.hitsFinal(plan.Luck or 1, hits, upTo))
 end
 
 local function dropMark(state: State)
@@ -1459,9 +1378,15 @@ local function burst(state: State)
 	if state.luckShown then
 		-- a462 (L-376) : la chance laisse la place à la cote, qui part de Start et monte sur les silhouettes.
 		state.luckShown = false
+		local styled = state.tierStyle ~= nil
 		if state.tierStyle then
 			LuckTierStyle.Clear(state.tierStyle) -- a523 (L-442) : la cote reprend le style d'avant
 			state.tierStyle = nil
+		end
+		if styled or state.ctx.Plan.Hits ~= nil then
+			-- a523, L-537 : le pop en cours s'arrête là, la cote repart de 1.
+			state.tickPop = -1
+			state.oddsPop = 1
 			if state.oddsScale then
 				state.oddsScale.Scale = 1
 			end
@@ -1897,6 +1822,12 @@ local function endStand(state: State): CFrame
 	local function room(direction: Vector3): number
 		local hit = raycast(probe, direction * (want + 0.5), exclude, true)
 		return if hit then (hit.Position - probe).Magnitude - 0.5 else want
+	end
+	-- Cantin 28/11, variante A (Features.HugeWeightSize) : au plus EndStandMax studs, même pour un objet géant.
+	local cap = New.EndStandMax
+	if HUGE_SIZE and type(cap) == "number" and cap > 0 then
+		want = math.min(want, math.max(cap, New.EndStandMin))
+		half = math.min(half, want - New.EndStandMinGap)
 	end
 	local direction = state.side0
 	local distance = want
@@ -2350,7 +2281,7 @@ function Unbox.Begin(ctx: Context): State
 		hitsShown = 0,
 		hitImpacts = 0,
 		hitOffset = 0,
-		gains = {},
+		tickPop = -1,
 		tierStyle = nil,
 		oddsPop = 1,
 		oddsTicks = 0,
@@ -2454,26 +2385,46 @@ function Unbox.Begin(ctx: Context): State
 end
 
 local function stepOdds(state: State, dt: number)
+	-- L-537 (Clément 28/11 : « des petits smooth pop ») : avec les gains des coups (plan.Hits), un petit pop doux à chaque
+	-- tic qui monte (LuckPop), au lieu du gonflement d'un défilement entier (OddsPop).
+	local hitPops = state.luckShown and state.ctx.Plan.Hits ~= nil
 	if state.oddsT >= 0 then
 		state.oddsT += dt
 		local f = math.min(state.oddsT / New.OddsRoll, 1)
 		local ticks = math.floor(state.oddsT / New.OddsTick)
 		if ticks > state.oddsTicks or f >= 1 then
 			state.oddsTicks = ticks
+			local before = state.odds
 			showOdds(state, state.oddsFrom * (state.oddsTo / state.oddsFrom) ^ f)
-			if state.ctx.Opener then
+			local rose = state.odds > before + 1e-9
+			if hitPops and rose then
+				state.tickPop = 0
+			end
+			if state.ctx.Opener and (rose or not hitPops) then
 				-- a462 (L-386) : OddsTickPitch à 0, aucune hauteur imposée (le PlaybackSpeed 0,8 du son de Clément reste).
 				sound(state, New.OddsTickSound, if New.OddsTickPitch ~= 0 then 1 + New.OddsTickPitch * ticks else nil)
 			end
 		end
-		local scale = state.oddsScale
-		state.oddsPop = 1 + (New.OddsPop - 1) * math.sin(math.pi * f)
-		if scale then
-			scale.Scale = state.oddsPop
+		if not hitPops then
+			state.oddsPop = 1 + (New.OddsPop - 1) * math.sin(math.pi * f)
+			if state.oddsScale then
+				(state.oddsScale :: UIScale).Scale = state.oddsPop
+			end
 		end
 		if f >= 1 then
 			state.oddsT = -1
-			state.oddsPop = 1
+			if not hitPops then
+				state.oddsPop = 1
+			end
+		end
+	end
+	if hitPops then
+		-- From → 1 en Time s, Quad Out : ni rebond ni retombée sous 1.
+		local q = if state.tickPop >= 0 then math.min(state.tickPop / New.LuckPop.Time, 1) else 1
+		state.oddsPop = New.LuckPop.From + (1 - New.LuckPop.From) * (1 - (1 - q) * (1 - q))
+		state.tickPop = if q < 1 then state.tickPop + dt else -1
+		if state.oddsScale then
+			(state.oddsScale :: UIScale).Scale = state.oddsPop
 		end
 	end
 	local styler = state.tierStyle
@@ -2485,7 +2436,6 @@ local function stepOdds(state: State, dt: number)
 			scale.Scale = state.oddsPop * LuckTierStyle.Scale(styler)
 		end
 	end
-	stepGains(state, dt) -- a523 (L-462)
 	if state.upgradeLeft > 0 then
 		state.upgradeLeft -= dt
 		local upgrade = state.upgradeLabel
@@ -2832,7 +2782,7 @@ function Unbox.GetState(state: State): { [string]: any }
 		LuckShown = state.luckShown, -- a462 (L-376)
 		HitsShown = state.hitsShown, -- a523 (L-462)
 		HitImpacts = state.hitImpacts,
-		Gains = #state.gains,
+		OddsScale = if state.oddsScale then state.oddsScale.Scale else nil, -- L-537
 		LuckTier = if state.tierStyle then state.tierStyle.index else nil, -- a523 (L-442)
 		RarityText = if rarityText and rarityText.Visible then rarityText.Text else nil,
 		Upgrade = upgrade ~= nil and upgrade.Visible,
