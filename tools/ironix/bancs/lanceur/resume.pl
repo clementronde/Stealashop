@@ -33,6 +33,7 @@ print "Commit testé : " . ($meta{commit} // '?') . ($meta{src_modifie} ? " (src
 print "Dépôt : " . ($meta{depot} // '?') . "\n";
 print "Lanceur : " . ($meta{lanceur} // '?') . " (sha256 " . substr($meta{lanceur_sha256} // '?', 0, 16) . "…, copie : lanceur.sh)\n";
 print "Début : " . ($meta{debut} // '?') . (@fin > 1 ? " ; $fin[1]" : '') . "\n";
+print "SIMULATION : $meta{simulation}\n" if $meta{simulation};
 print "Plan : $n scénario(s) (plan.txt, plan.tsv ; sélection : " . ($meta{selection} || 'toutes les entrées') . ")\n";
 print "Verdicts : " . join(', ', map { "$_ " . ($compte{$_} // 0) } qw(SUCCES ECHEC_JEU ERREUR_LANCEUR INCOMPLET)) . "\n";
 if (@nonSucces) {

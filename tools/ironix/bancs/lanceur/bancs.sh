@@ -188,6 +188,18 @@ exit "$rc"
 EOF
 done
 chmod +x "$b_cales/bash" "$b_cales/perl" "$b_cales/sed"
+# SIMULATION (démo, jamais par défaut) : BANCS_SIMULER_DIRNAME_VIDE=<fin du chemin d'un script> fait rater « dirname » pour
+# ce script (sortie vide, code 1), comme un fork raté sous charge (finale du 28/11 : « cd: null directory » dans
+# a262-banc/corrige.sh, puis perl "/patch.pl"). Notée dans meta.txt.
+if [ -n "${BANCS_SIMULER_DIRNAME_VIDE:-}" ]; then
+	echo "simulation: dirname vide pour *${BANCS_SIMULER_DIRNAME_VIDE} (BANCS_SIMULER_DIRNAME_VIDE)" >> "$b_run/meta.txt"
+	cat > "$b_cales/dirname" <<EOF
+#!/usr/bin/bash
+case "\${1:-}" in *"${BANCS_SIMULER_DIRNAME_VIDE}") exit 1 ;; esac
+exec /usr/bin/dirname "\$@"
+EOF
+	chmod +x "$b_cales/dirname"
+fi
 b_signal() {
 	trap '' INT TERM
 	echo "interrompu par un signal le $(date '+%Y-%m-%d %H:%M:%S')" > "$b_run/fin.txt"

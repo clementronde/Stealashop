@@ -3,10 +3,10 @@
 # fichier temporaire puis le renomme : un reçu présent est toujours complet).
 #   perl recu.pl <dossier du lancement> <clé> <id> <script> <argument> <code de sortie> <début s> <fin s> <dossier du lanceur>
 # Verdicts :
-#   ERREUR_LANCEUR : la préparation du banc a raté : script introuvable (code 127), correctif qui s'arrête ou qui
-#                    annonce « pas appliqué » / « introuvable », ou correctif (.pl, .sed d'un banc) qui n'a rien substitué
-#                    dans aucun des fichiers qu'il a reçus (sa cible n'existe plus). Les comptes du banc ne sont pas
-#                    retenus ; les assertions ont pu tourner (les cales observent, elles n'arrêtent pas le banc).
+#   ERREUR_LANCEUR : la préparation du banc a échoué : script introuvable ou illisible (code 127, « Can't open perl
+#                    script »), correctif arrêté (code non nul), message du lanceur « pas appliqué » / « introuvable ».
+#                    Motif = la ligne d'erreur. Les comptes du banc ne sont pas retenus. Un correctif sans effet n'est
+#                    qu'une « info ».
 #   ECHEC_JEU      : une assertion du banc est fausse (règle du lanceur a291 : toutes les lignes de comptes, scénario
 #                    arrêté avant la fin = échec, pas de résumé = échec, délai dépassé = échec).
 #   SUCCES         : sinon (un banc « SAUTÉ » ou à 0 vérification est un SUCCES signalé comme tel dans le motif).
@@ -31,8 +31,8 @@ for (@tr) {
 	next if $c[2] =~ m{/r1-outils/jeton\.sh$};
 	push @chemin, rel($c[2]) unless $cv{ $c[2] }++;
 }
-# Correctifs vus : par fichier de correctif, cibles et nombre de fichiers changés.
-my (%corr, @ordreCorr, @le);
+# Correctifs vus : par fichier de correctif, cibles et nombre de fichiers changés (info seulement).
+my (%corr, @ordreCorr, @leTrace, @leJournal);
 for (@tr) {
 	my @c = split /\t/;
 	next unless $c[0] eq 'correctif';
@@ -42,29 +42,22 @@ for (@tr) {
 	$corr{$f}{chg}++ if $chg eq '1';
 	$corr{$f}{tete}++ if $chg eq '2';
 	push @{ $corr{$f}{sans} }, base($cible) . ($chg eq '2' ? ' (en-tête seul)' : '') unless $chg eq '1';
-	push @{ $corr{$f}{cibles} }, base($cible);
-	if ($code ne '0') { push @le, "correctif " . rel($f) . " arrêté (code $code) sur " . base($cible); }
+	if ($code ne '0') { push @leTrace, "correctif " . rel($f) . " arrêté (code $code) sur " . base($cible); }
 }
-# Règle de cette livraison : un correctif propre au banc (pas un global du lanceur) qui ne substitue rien dans AUCUN des
-# fichiers qu'il reçoit n'a plus de cible. « Rien » = fichier inchangé, ou seulement du texte ajouté en tête (le fichier
-# d'avant intact à la fin : par exemple a262-banc/patch.pl qui pose son prélude même sans aucune lecture de Tier).
-# Un correctif sans effet sur une partie seulement des fichiers est noté en « info » (il peut ne viser qu'un scénario).
-for my $f (@ordreCorr) {
-	next if $glob{$f} || $f !~ /\.(pl|sed)$/;
-	if (!$corr{$f}{chg}) {
-		my %u; my @c = grep { !$u{$_}++ } @{ $corr{$f}{cibles} };
-		my $quoi = $corr{$f}{tete} ? "seulement son en-tête ajouté, aucune substitution" : "aucun changement";
-		push @le, "préparation impossible pour $id (" . join(', ', @c) . ") : correctif " . rel($f) . " sans cible ($quoi dans ses $corr{$f}{n} fichier(s)) : substitution requise absente";
-	}
-}
+# ERREUR_LANCEUR = le correctif ou la préparation ÉCHOUE (code non nul, script introuvable ou illisible, message du
+# lanceur « pas appliqué », « motif … introuvable »). Un correctif qui tourne sans erreur et ne change rien n'est PAS une
+# erreur (ex. a262-banc/patch.pl pour a126 : ni lecture de Tier ni patches/a126.pl, rien à faire ; il s'arrête de
+# lui-même quand un motif requis manque) : c'est noté en « info ».
 for (@out) {
-	if (/^ÉCHEC \S+ : .*(correctif|pas appliqué|introuvable|illisible)/ || /patch\.pl : .*(introuvable|illisible)/ || /\.sh: No such file or directory/) {
-		(my $l = $_) =~ s/^\s+//; push @le, "journal : " . substr($l, 0, 300);
+	if (/^ÉCHEC \S+ : .*(correctif|pas appliqué|introuvable|illisible)/ || /patch\.pl : .*(introuvable|illisible)/
+		|| /Can't open perl script/ || /: cd: null directory/ || /\.(sh|pl|sed): No such file or directory/) {
+		(my $l = $_) =~ s/^\s+//; push @leJournal, substr($l, 0, 300);
 	}
 }
-push @le, "script de l'entrée introuvable : " . rel($script) if !-f $script;
-push @le, "commande introuvable (code 127)" if $rc eq '127' && -f $script;
-my %u; @le = grep { !$u{$_}++ } @le;
+push @leJournal, "script de l'entrée introuvable : " . rel($script) if !-f $script;
+push @leJournal, "commande introuvable (code 127)" if $rc eq '127' && -f $script;
+# Motif = les lignes d'erreur du journal ; à défaut, les codes non nuls relevés par les cales.
+my %u; my @le = grep { !$u{$_}++ } (@leJournal ? @leJournal : @leTrace);
 my @comptes = grep { /vérification\(s\)|réussi\(s\)/ } @out;
 my @enfants = grep { /^\s*\S.*? : \d+ (contrôles|vérification\(s\)|réussi\(s\))/ && !/^banc / } @out;
 my $tv = 0;
@@ -92,7 +85,7 @@ if (@le) {
 my @infos;
 for my $f (@ordreCorr) {
 	next if $glob{$f};
-	if ($corr{$f}{chg} && @{ $corr{$f}{sans} || [] }) { push @infos, "correctif " . rel($f) . " sans effet sur " . join(', ', @{ $corr{$f}{sans} }); }
+	if (@{ $corr{$f}{sans} || [] }) { push @infos, "correctif " . rel($f) . " sans substitution (pas une erreur) sur " . join(', ', @{ $corr{$f}{sans} }); }
 }
 my $fmt = sub { my @t = localtime(shift); sprintf('%04d-%02d-%02d %02d:%02d:%02d', $t[5] + 1900, $t[4] + 1, @t[3, 2, 1, 0]); };
 print "id: $id\n";
