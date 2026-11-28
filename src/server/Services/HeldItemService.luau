@@ -200,12 +200,17 @@ end
 -- Le Tool
 ------------------------------------------------------------------------------
 
--- Boîte des pièces du modèle (sans le halo) dans le repère de `frame` : centre et taille.
-local function measure(model: Model, frame: CFrame): (Vector3, Vector3)
+-- Boîte des pièces du modèle (sans le halo) dans le repère de `frame` : centre et taille. `visibleOnly` (HandGrip) :
+-- sans les pièces invisibles (Transparency = 1) ; aucune pièce visible : toutes, comme avant.
+local function measure(model: Model, frame: CFrame, visibleOnly: boolean?): (Vector3, Vector3)
 	local lo: Vector3? = nil
 	local hi: Vector3? = nil
 	for _, descendant in model:GetDescendants() do
-		if descendant:IsA("BasePart") and descendant.Name ~= RarityHalo.DisplayPart then
+		if
+			descendant:IsA("BasePart")
+			and descendant.Name ~= RarityHalo.DisplayPart
+			and not (visibleOnly == true and (descendant :: BasePart).Transparency >= 1)
+		then
 			local part = descendant :: BasePart
 			local half = part.Size / 2
 			for _, sx in { -1, 1 } do
@@ -224,6 +229,9 @@ local function measure(model: Model, frame: CFrame): (Vector3, Vector3)
 	local low: Vector3? = lo
 	local high: Vector3? = hi
 	if low == nil or high == nil then
+		if visibleOnly == true then
+			return measure(model, frame, false)
+		end
 		return Vector3.zero, Vector3.zero
 	end
 	return (low + high) / 2, high - low
@@ -237,6 +245,11 @@ local function gripOf(size: Vector3): CFrame
 		if large then size.Y / 2 - HeldItem.LargeBelowHand else 0,
 		-(size.Z / 2 + HeldItem.Forward)
 	)
+	if HeldItem.HandGrip and not large then
+		-- Cantin 28/11 : la main dans l'objet, à GripHeight de sa hauteur depuis le bas et GripDepth de sa profondeur
+		-- depuis l'arrière (avant : centre à hauteur de main, face arrière Forward devant elle, l'objet flottait).
+		offset = Vector3.new(0, size.Y * (0.5 - HeldItem.GripHeight), -size.Z * (0.5 - HeldItem.GripDepth))
+	end
 	local yaw = CFrame.Angles(0, math.rad(HeldItem.Yaw), 0)
 	if HeldItem.Level then
 		-- a531 (L-500) : même place, objet tourné sur son centre de Pitch (axe X de la main) puis de Roll (axe -Z).
@@ -280,7 +293,7 @@ local function buildTool(player: Player, uid: string, entry: ItemEntry): Tool?
 	end
 	CollectionService:AddTag(model, HeldItem.CarriedTag)
 	local pivot = model:GetPivot()
-	local center, size = measure(model, pivot)
+	local center, size = measure(model, pivot, HeldItem.HandGrip)
 
 	local handle = Instance.new("Part")
 	handle.Name = HANDLE_NAME
