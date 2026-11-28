@@ -646,6 +646,14 @@ local Features = {
 	HeldItemLevel = false,
 	-- a531 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
 	HeldItemLevelDev = true,
+	-- Cantin 28/11 (objets tenus qui flottent devant la main : glace arc-en-ciel, axolotl) : la main prend un petit objet
+	-- de l'inventaire par le bas (Config/HeldItem.GripHeight et GripDepth) au lieu de le poser devant elle (Forward), et
+	-- la boîte de l'objet ignore ses pièces invisibles (Transparency = 1) ; HeldItemService.measure et gripOf. Gros objets,
+	-- outils TOOL_* et armes inchangés. Interrupteur PROD (partout) : false (règle C2 : pas encore de test humain) ;
+	-- false = Tool.Grip et poignée exactement comme avant.
+	HeldItemHandGrip = false,
+	-- La même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
+	HeldItemHandGripDev = true,
 	-- a524 (L-447, Clément 26/11, repasse point 11) : les billets d'un gain ponctuel (récompense, prime de l'index) et
 	-- des gains hors ligne réclamés s'écartent d'abord (Config/HeistFeel.BillFly.SpreadTime, Quad Out) puis volent au
 	-- compteur ; à l'arrivée du premier, CashRow.CashIcon rebondit (BillFly.IconPop) avec le sursaut du nombre

@@ -82,6 +82,16 @@ local HeldItem = {
 	IncomeAttribute = "HeldIncome", -- sur le Tool : $/s de l'objet (nombre), écrit par le serveur seul
 	-- a531 : inclinaison Pitch et Roll appliquée (Features.HeldItemLevel partout, HeldItemLevelDev dans le jeu DEV).
 	Level = Features.HeldItemLevel == true or (Features.HeldItemLevelDev == true and ProductIds.IsDev == true),
+	-- Cantin 28/11 (objet qui flotte devant la main) : la main prend un petit objet (plus grand côté ≤ LargeSize) par le
+	-- bas au lieu de le poser devant elle. Allumé partout (Features.HeldItemHandGrip) ou dans le jeu DEV seulement
+	-- (HeldItemHandGripDev et ProductIds.IsDev) ; coupé : Forward et la boîte de toutes les pièces, comme avant.
+	-- Allumé, la boîte de l'objet ignore aussi ses pièces invisibles (Transparency = 1 : socle, zone de clic…), sauf si
+	-- toutes le sont. Gros objets inchangés (LargeBelowHand, LargeCenterShift, Forward).
+	HandGrip = Features.HeldItemHandGrip == true or (Features.HeldItemHandGripDev == true and ProductIds.IsDev == true),
+	-- Hauteur de la main dans l'objet, en part de sa hauteur depuis son bas (0 = bas, 0,5 = milieu).
+	GripHeight = 0.2, -- V0 proposé (Cantin 28/11 : « vers 20 % de la hauteur »), absent du doc
+	-- Profondeur de la main dans l'objet, en part de sa profondeur depuis sa face arrière (0 = face arrière, 0,5 = centre).
+	GripDepth = 0.25, -- V0 proposé (entre l'arrière et le centre), absent du doc
 }
 
 export type HeldItem = typeof(HeldItem)
