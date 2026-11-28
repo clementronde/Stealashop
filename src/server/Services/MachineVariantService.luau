@@ -14,7 +14,8 @@
 --   - la copie prend le pivot du tapis de la parcelle (les variantes ont le même pivot, L-082), le nom
 --     `Treadmill`, le tag `Treadmill` et les attributs du tapis de la parcelle qu'elle n'a pas ; elle est
 --     rangée au même endroit (même parent). Le tapis de la parcelle est mis de côté (Parent = nil, gardé
---     en mémoire, jamais détruit) et revient tel quel au palier « Base » ;
+--     en mémoire, jamais détruit) et revient tel quel au palier « Base » ; l'UpgradePoint de la copie prend
+--     l'orientation de celui du tapis de la parcelle (panneau d'amélioration tourné pareil à tous les paliers) ;
 --   - une variante absente des Assets, qui n'est pas un Model ou qui n'a pas d'Attachment UsePoint
 --     (contrat 10.4) : le tapis actuel reste, une ligne dans la sortie (une fois par variante). Une
 --     variante sans Belt ou sans UpgradePoint est posée quand même, avec une ligne : TrainingService
@@ -168,6 +169,32 @@ local function track(plot: Model)
 	warnOnce(plot:GetFullName(), `{plot:GetFullName()} : pas de tapis (Model taggé {TREADMILL_TAG}) : pas de variante`)
 end
 
+-- Panneau d'amélioration à l'envers (bug de Cantin du 28/11) : SignPose tourne le panneau comme le LookVector
+-- de l'UpgradePoint ; celui de PLOT_Treadmill_Gold regarde vers −Z (vers la console) quand celui de tous les
+-- autres tapis regarde vers +Z : aux niveaux du palier Gold, le panneau tournait le dos au joueur. La copie
+-- garde la position de son UpgradePoint mais prend l'orientation de celui du tapis de la parcelle (dans le
+-- repère du tapis) : le panneau a la même orientation à tous les paliers, quel que soit le modèle.
+local function alignUpgradePoint(state: PlotState, copy: Model)
+	local reference = state.base:FindFirstChild(UPGRADE_POINT, true)
+	local point = copy:FindFirstChild(UPGRADE_POINT, true)
+	if reference == nil or point == nil or not reference:IsA("Attachment") or not point:IsA("Attachment") then
+		return
+	end
+	if not state.base:IsA("PVInstance") then
+		return
+	end
+	local base = state.base :: PVInstance
+	local attachment = point :: Attachment
+	-- pcall : un échec ici (moteur ou faux Roblox des bancs) laisse le point de la variante tel quel, rien d'autre.
+	local ok, err = pcall(function()
+		local baseRotation = base:GetPivot():ToObjectSpace((reference :: Attachment).WorldCFrame).Rotation
+		attachment.WorldCFrame = CFrame.new(attachment.WorldPosition) * copy:GetPivot().Rotation * baseRotation
+	end)
+	if not ok then
+		warnOnce(copy.Name .. "Align", `{UPGRADE_POINT} non réorienté : {err}`)
+	end
+end
+
 -- Pose la copie de `template` à la place du tapis en place.
 local function swap(state: PlotState, template: Model, variant: string)
 	local copy = template:Clone()
@@ -181,6 +208,7 @@ local function swap(state: PlotState, template: Model, variant: string)
 		CollectionService:AddTag(copy, TREADMILL_TAG)
 	end
 	copy:PivotTo(state.pivot)
+	alignUpgradePoint(state, copy)
 	local old = state.current
 	copy.Parent = state.parent
 	if old == state.base then
