@@ -40,7 +40,7 @@
 - Comparaison : worktrees `agents/base-11cf` (`11cf7dc3`) et `agents/main-ec9f` (`ec9f88ea`).
 - Arrêter un banc : l'arrêt d'une tâche ne tue pas ses processus ; tuer l'arbre de processus, puis seulement les `luau.exe` dont la ligne de commande contient le chemin du worktree. Jamais d'arrêt global de `luau.exe`.
 
-**Play et push : les règles validées, leur portée et l'accord qui les fonde** (une note plus récente n'a pas priorité par sa date : seul compte ce que Cantin a validé ; changer `CLAUDE.md` demande l'accord de Clément et de Cantin) :
+**Play et push : les règles validées, leur portée et l'accord qui les fonde** (une note plus récente n'a pas priorité par sa date : seul compte ce que Cantin a validé. **Règle de Cantin, 28/11 soir : quand `CLAUDE.md` et une décision validée se contredisent, appliquer la dernière décision prise.** `CLAUDE.md` lui-même ne se réécrit qu'avec l'accord de Clément et de Cantin, à son tour dans la liste « à arbitrer avec Clément ») :
 - **Play**
   - *14/11, Cantin* : « toi tu testes tout ce que tu peux tester, tu nous laisses ce que nous on doit tester ». Portée : toutes les sessions Claude ; écrit dans `CLAUDE.md` et le mode d'emploi de la liaison (accord des deux côtés). **Reste la règle des sessions de Clément.**
   - *24/11, Cantin* : Claude peut aussi jouer les tests « humains », avec copie avant et remise exacte après. Portée : côté code. Mémoire `feedback-tests-par-claude.md`.
