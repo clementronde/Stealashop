@@ -150,8 +150,6 @@ local Upgrades = {
 	ById = ById,
 	TreadmillTierEvery = TreadmillTierEvery,
 	TreadmillVariants = TreadmillVariants,
-	-- L-539 : vrai quand le tapis Casino est dans TreadmillVariants sur ce serveur (bancs, outils).
-	TreadmillCasino = TreadmillCasino,
 }
 
 export type Upgrades = typeof(Upgrades)
