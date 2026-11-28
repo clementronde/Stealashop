@@ -44,6 +44,8 @@ local LiveFeatures = {
 		GuardCatchRagdollDev = true,
 		GuardCatchRagdollOnly = true, -- a537 : GuardService et Guard/CatchRagdoll, à chaque capture en ragdoll (L-501)
 		GuardCatchRagdollOnlyDev = true,
+		RevealSpotOutside = true, -- MonetizationService (Reveal/Spot), à chaque ouverture d'un colis offert ou de la caisse
+		RevealSpotOutsideDev = true,
 	} ::{ [string]: boolean },
 	-- Qui peut se servir de la commande d'admin : la même règle que le panneau admin (AdminService.IsAdmin, réglée
 	-- dans Config/Admin : tout le monde en Studio, Admin.UserIds, rang Admin.MinGroupRank du groupe du studio) ; pas

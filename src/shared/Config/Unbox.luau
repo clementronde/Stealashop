@@ -383,6 +383,25 @@ local Unbox = {
 			SuperSound = "Unbox_SuperLuck", -- L-462 : absent tant que Clément n'a pas choisi (muet)
 		},
 	},
+
+	-- Bug de Cantin du 28/11 (Features.RevealSpotOutside / RevealSpotOutsideDev ; server/Services/Reveal/Spot) :
+	-- l'ouverture d'un colis offert (récompenses, roue) ou de la caisse exclusive se joue devant le perso (le colis à
+	-- environ 8,5 studs devant lui, RevealController.frameOf puis Reveal/Unbox.place). Réclamée dans le gros cadeau
+	-- (pièce RewardsZone de ENV_Hub_FreeGift), elle se jouait DANS son modèle, invisible. Avant l'ouverture, le serveur
+	-- regarde la bande devant le perso ; si elle touche le modèle d'une zone RewardsZone ou une pièce qui bloque, il
+	-- pose le perso sur un sol libre hors du modèle (devant le cadeau, selon son orientation, puis vers le perso, puis
+	-- les autres côtés), tourné vers l'extérieur. Valeurs : V0 proposé (28/11).
+	RevealSpot = {
+		Gap = 3, -- V0 : studs entre le bord du modèle du cadeau et le perso posé dehors
+		Ahead = 13, -- V0 : longueur (studs) de la bande libre devant le perso (colis à ~8,5 studs, objet grossi compris)
+		Width = 9, -- V0 : largeur (studs) de la bande (le perso se met à côté du colis, StandSide / StandFaceGap)
+		Height = 7, -- V0 : hauteur (studs) de la bande, au-dessus du sol
+		Lift = 0.5, -- V0 : la bande commence à cette hauteur au-dessus du sol (le sol lui-même ne la bouche pas)
+		FloorProbe = 10, -- V0 : le sol est cherché jusqu'à cette distance au-dessus et au-dessous du point essayé
+		FloorMinNormalY = 0.7, -- V0 : pente la plus forte acceptée comme sol
+		MaxShift = 25, -- V0 : déplacement le plus long du perso (sous AntiCheat.TeleportDistance, 30 studs)
+		AllowSeconds = 1, -- V0 : AntiCheatService.Allow autour du déplacement
+	},
 }
 
 export type Unbox = typeof(Unbox)

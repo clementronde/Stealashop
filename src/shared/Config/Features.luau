@@ -476,6 +476,14 @@ local Features = {
 	UnboxSpacingV2 = false,
 	-- a536 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
 	UnboxSpacingV2Dev = true,
+	-- Bug de Cantin du 28/11 (server/Services/Reveal/Spot, Config/Unbox.RevealSpot) : l'ouverture d'un colis offert
+	-- (récompenses, roue) ou de la caisse exclusive ne se joue plus dans le gros cadeau (RewardsZone) ni dans un mur :
+	-- avant l'ouverture, le serveur pose le perso sur un sol libre hors du modèle, tourné vers l'extérieur. Lu à chaque
+	-- ouverture (Config/LiveFeatures.Hot). Interrupteur PROD (partout) : false (règle C2 : pas encore de test humain) ;
+	-- false = l'ouverture part de là où est le perso, comme avant.
+	RevealSpotOutside = false,
+	-- La même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
+	RevealSpotOutsideDev = true,
 	-- a536 (L-508, Controllers/Reveal/Unbox.takeTool et poseTool) : un TOOL_Unbox_* livré en Tool est posé dans la main
 	-- avec son Grip (Handle = RightGripAttachment × Grip⁻¹, comme Roblox pour un Tool en main). Interrupteur PROD
 	-- (partout) : false (règle C2) ; false = un Tool n'est pas posé (seuls les Model et les pièces le sont), comme avant.

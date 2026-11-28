@@ -901,6 +901,15 @@ local function startReveal(
 	if previous then
 		finishCrateReveal(previous, if kind == "Crate" then "nouvelle caisse" else "nouveau colis offert")
 	end
+	-- Bug de Cantin du 28/11 (Features.RevealSpotOutside / RevealSpotOutsideDev) : le colis sort devant le perso ;
+	-- réclamé dans le gros cadeau (RewardsZone) ou face à un mur, le perso va d'abord sur un sol libre dehors.
+	local spot = lazy("RevealSpot", script.Parent:FindFirstChild("Reveal"), "Spot")
+	if spot and type(spot.Prepare) == "function" then
+		local okSpot, err = pcall(spot.Prepare, player)
+		if not okSpot then
+			warn(`[MonetizationService] Reveal/Spot.Prepare({player.Name}) : {err}`)
+		end
+	end
 	local weightModule = lazy("ItemWeight", Shared, "ItemWeight")
 	local weight = if weightModule then weightModule.Effective(nil, nil) else 10
 	local scale = if weightModule then weightModule.ScaleFor(weight) else 1
