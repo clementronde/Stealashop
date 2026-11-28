@@ -145,11 +145,14 @@ function DisplaySize.GrowthFor(rarityId: any, kg: any): number
 	end
 	local weight = if type(kg) == "number" and kg == kg then kg else Weight.Reference
 	weight = math.clamp(weight, Weight.Min, Weight.Max)
-	local low, high = Weight.ScaleAt(Weight.Min), Weight.ScaleAt(Weight.Max)
+	-- Cantin 28/11, variante A : la forme de la courbe d'avant (Weight.DisplayScaleAt), pour que rien ne change sur un
+	-- présentoir.
+	local scaleAt = Weight.DisplayScaleAt
+	local low, high = scaleAt(Weight.Min), scaleAt(Weight.Max)
 	if not (low > 0 and high > low) then
 		return 1
 	end
-	local t = math.clamp(math.log(Weight.ScaleAt(weight) / low) / math.log(high / low), 0, 1)
+	local t = math.clamp(math.log(scaleAt(weight) / low) / math.log(high / low), 0, 1)
 	return top ^ t
 end
 

@@ -12,7 +12,8 @@
 --   - mouvement (Motion, MotionPeriod) comme MutationFxController : Shine (Offset X du dégradé de −1 à 1 en
 --     MutationFx.ShineTime s, toutes les MotionPeriod s), Pulse (transparence des contours 0 ↔ 0,4), Spin (Rotation du
 --     dégradé, un tour en MotionPeriod s) ;
---   - passage d'un palier, en montée seulement (jamais au premier affichage) : rebond Pop → 1 en PopTime s (Back Out) et
+--   - passage d'un palier, en montée seulement (jamais au premier affichage) : rebond Pop → 1, adouci (L-537 : ramené
+--     entre 1 / TierMax et TierMax de Config/Unbox.New.LuckPop, retour en TierTime s, Quad Out, sans rebond) et
 --     FX_LuckTier_<BurstLevel> (BurstLevel 0 : rien) posé où l'appelant le dit (Emit(EmitCount), lumière éteinte en
 --     FadeTime, copie détruite après Duration ; deux éclats peuvent vivre ensemble) ;
 --   - animations réduites (Settings.VfxReduced ou « Réduire les mouvements » de Roblox) : couleurs et tailles seulement.
@@ -33,7 +34,10 @@ local LuckTierStyle = {}
 
 LuckTierStyle.Folder = { "Assets", "UI", "LuckTiers" } -- L-442 (Clément)
 LuckTierStyle.FxPrefix = "FX_LuckTier_" -- L-442 : FX_LuckTier_1 à _6 dans Assets/FX
-LuckTierStyle.PopTime = 0.35 -- L-442 : Pop → 1 en 0,35 s, Back Out
+-- L-537 (Clément 28/11 : « des petits smooth pop ») : passage de palier adouci, réglages dans Config/Unbox.New.LuckPop
+-- (avant : Pop tel quel → 1 en 0,35 s, Back Out).
+local SOFT = require(Config:WaitForChild("Unbox")).New.LuckPop
+LuckTierStyle.PopTime = SOFT.TierTime
 LuckTierStyle.RaysSpeed = 40 -- L-442 : degrés par seconde
 LuckTierStyle.GradientName = "LuckTierGradient"
 LuckTierStyle.IconScaleName = "TierScale"
@@ -155,10 +159,9 @@ function LuckTierStyle.Reduced(): boolean
 	return ok and value == true
 end
 
-local function backOut(t: number): number
-	local x = math.clamp(t, 0, 1) - 1
-	local c1 = 1.70158
-	return 1 + (c1 + 1) * x * x * x + c1 * x * x
+local function quadOut(t: number): number
+	local x = 1 - math.clamp(t, 0, 1)
+	return 1 - x * x
 end
 
 -- Éclat d'un palier, comme VfxController.burst : émetteurs à Rate 0 lancés une fois (EmitCount), lumières allumées
@@ -333,7 +336,7 @@ function LuckTierStyle.Set(styler: Styler, value: number)
 	apply(styler, tier)
 	if rising and not LuckTierStyle.Reduced() then
 		if tier.Pop ~= 1 then
-			styler.popFrom = tier.Pop
+			styler.popFrom = math.clamp(tier.Pop, 1 / SOFT.TierMax, SOFT.TierMax) -- L-537 : adouci
 			styler.popT = 0
 		end
 		local at = if styler.burstAt then styler.burstAt() else nil
@@ -351,7 +354,7 @@ function LuckTierStyle.Scale(styler: Styler): number
 	end
 	local pop = 1
 	if styler.popT < LuckTierStyle.PopTime then
-		pop = styler.popFrom + (1 - styler.popFrom) * backOut(styler.popT / LuckTierStyle.PopTime)
+		pop = styler.popFrom + (1 - styler.popFrom) * quadOut(styler.popT / LuckTierStyle.PopTime)
 	end
 	return tier.TextScale * pop
 end
