@@ -2425,7 +2425,6 @@ local function stepOdds(state: State, dt: number)
 			scale.Scale = state.oddsPop * LuckTierStyle.Scale(styler)
 		end
 	end
-	stepGains(state, dt) -- a523 (L-462)
 	if state.upgradeLeft > 0 then
 		state.upgradeLeft -= dt
 		local upgrade = state.upgradeLabel
