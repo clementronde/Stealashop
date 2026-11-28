@@ -117,13 +117,17 @@ local Balance = {
 	--   PV = dégâts du panneau (arme × aura du kit de la zone) × joueurs × temps × Hit.MaxHitsPerSecond
 	--        / (1 + Window.RegenPerSecond × temps)
 	--   zones 1 à 5 : 1 joueur, SoloBreakTime        → 27,197 × dégâts (27, 272, 3 264, 40 795, 543 933)
-	--   dernière zone : LastZoneTeamSize joueurs, LastZoneBreakTime → 54,393 × dégâts (108 786 611)
-	--   (passe 2, chrono de 13 s : 11 s partout, soit 41,35 et 82,7 × dégâts : 41, 414, 4 962, 62 030, 827 068, 165.4M)
+	--   dernière zone : LastZoneTeamSize joueurs, LastZoneBreakTime → 50,847 × dégâts (101 694 915)
+	--   (avant le 28/11 : 6,5 s, soit 54,393 × dégâts, 108 786 611 ; passe 2, chrono de 13 s : 11 s partout, soit
+	--   41,35 et 82,7 × dégâts : 41, 414, 4 962, 62 030, 827 068, 165.4M)
 	-- À garder vrai : un joueur seul au panneau ne casse pas la dernière zone dans le chrono de police
-	-- (Window.BreakTimer, 8 s en passe 3), même avec la potion de force : 16,2 s seul, 9,3 s avec la potion.
+	-- (Window.BreakTimer, 8 s en passe 3), même avec la potion de force : 14,6 s seul, 8,5 s avec la potion
+	-- (43 coups à 3M, pour 41 au plus en 8 s avec la réserve du remote HitWindow).
 	WindowHP = {
 		SoloBreakTime = 6.5, -- s : zones 1 à 5, un joueur seul au niveau du panneau casse en ce temps
-		LastZoneBreakTime = 6.5, -- s : dernière zone, l'équipe au niveau du panneau casse en ce temps
+		-- Cantin, 28/11 : « très, très juste » à deux en zone 6 ; 6,5 → 6 s (environ 2 s de marge sur le chrono de 8 s
+		-- au lieu de 1,5). Pas en dessous de 6 sans toucher à la potion : à 5,7 s, seul avec la potion casse en 8 s.
+		LastZoneBreakTime = 6, -- s : dernière zone, l'équipe au niveau du panneau casse en ce temps
 		LastZoneTeamSize = 2, -- joueurs de cette équipe (jamais seul)
 	},
 
