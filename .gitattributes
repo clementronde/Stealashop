@@ -1,2 +1,4 @@
 # Les scripts shell doivent garder des fins de ligne LF (sinon bash échoue sous Windows)
 *.sh text eol=lf
+# Outillage des bancs (lanceur, 28/11) : scripts perl lus sous Git Bash
+tools/ironix/bancs/lanceur/*.pl text eol=lf
