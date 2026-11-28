@@ -215,6 +215,10 @@ local Unbox = {
 		EndStandMin = 4.5, -- V0 (L-504)
 		EndStandGap = 2.0, -- V0 (L-504)
 		EndStandMinGap = 1.0, -- V0 (L-504)
+		-- Cantin 28/11, variante A (Features.HugeWeightSize) : D au plus EndStandMax studs du centre de l'objet (un objet
+		-- de 10 000 kg fait environ 400 studs : sinon le perso irait à plus de 100 studs, hors du magasin, et le saut
+		-- dépasserait AntiCheat.TeleportDistance) ; un objet géant n'a pas de collision, le perso se tient dedans.
+		EndStandMax = 20, -- V0 (Cantin 28/11, variante A)
 		AnimEndFade = 0.3, -- V0 (f70c4) : s ; la dernière action (la masse) n'est pas arrêtée à son coup : elle finit en
 		-- fondu vers la pose d'attente du perso au lieu de s'arrêter net à sa dernière image
 		Camera = {

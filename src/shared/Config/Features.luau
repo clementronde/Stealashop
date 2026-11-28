@@ -432,6 +432,21 @@ local Features = {
 	WeightTail = false,
 	-- a528 : la même chose allumée dans le jeu DEV et le jeu TEST seulement (Config/GameEnv.IsDevLike).
 	WeightTailDev = true,
+	-- Cantin 28/11, variante A : la courbe de la taille Config/Weight.ScaleCurve passe à ×5 à 100 kg, ×12 à 500 kg, ×20 à
+	-- 1 000 kg, ×40 à 2 500 kg, ×80 à 5 000 kg, ×160 à 10 000 kg (environ 400 studs ; MaxVisualScale ×160), et ce qui
+	-- suit la grande taille hors de l'ouverture. L'objet porté et le même objet tombé au sol gardent leur taille de l'ouverture
+	-- (Weight.CarryMaxScale ×160 au lieu de ×16, CarryService) ; l'invite « Grab » d'un objet tombé est posée au sol, à
+	-- son pivot (BatController), et plus au centre de sa pièce principale (à 200 studs de haut pour 10 000 kg) ; la place
+	-- de fin de l'ouverture est bornée (Config/Unbox.New.EndStandMax, Reveal/Unbox) pour que le perso ne soit pas
+	-- envoyé hors du magasin ni pris pour une téléportation (AntiCheat.TeleportDistance). Plafonds inchangés : présentoir
+	-- (×16 et FitSize ; grossissement DisplaySize sur la courbe d'avant), au sol de la boutique (×16), en main
+	-- (HeldMaxScale, ×16 avec RaritySizeEverywhere) ; sous ces plafonds, la taille suit la nouvelle courbe. Revenu
+	-- inchangé (IncomeExponent). Lu par Config/Weight (Weight.HugeSize), CarryService, BatController et Reveal/Unbox.
+	-- Interrupteur PROD : false (règle C2) ; false = tout comme avant (courbe ×16, porté au plus ×16, invite au centre,
+	-- place de fin d'avant).
+	HugeWeightSize = false,
+	-- Cantin 28/11 : la même chose allumée dans le jeu DEV et le jeu TEST seulement (Config/GameEnv.IsDevLike).
+	HugeWeightSizeDev = true,
 	-- a513 (Cantin, 27/11, « tout V0 ») : les bonus de chance s'additionnent comme le joueur les lit (×3 et ×2 donnent
 	-- ×5 : la somme des bonus actifs, ×1 sans aucun) au lieu de se multiplier : arbre (BoxLuck), chance du serveur (×2, ×4, ×8),
 	-- chance personnelle (×3 Luck) ; la chance tirée à l'ouverture (×1 à ×10) multiplie ensuite ce total (×4 tiré avec

@@ -687,7 +687,10 @@ end
 -- Weight.CarryMaxScale (1 = l'ancien rendu, taille du catalogue). Mise à l'échelle autour du pivot, avant les soudures ;
 -- renvoie le point d'accroche `offset` (espace de la pièce d'accroche) à la nouvelle échelle. Échec : taille normale.
 local function scaleVisual(model: Model, offset: CFrame, payload: Payload): CFrame
-	local ok, value = pcall(Mutations.Scale, payload.Mutation, payload.Weight)
+	-- Cantin 28/11, variante A (Weight.HugeSize, Features.HugeWeightSize / HugeWeightSizeDev) : plafond CarryMaxScale
+	-- (×160) au lieu de DisplayMaxScale (×16) : l'objet porté et tombé au sol garde sa taille de l'ouverture. Coupé : comme avant.
+	local cap: number? = if WeightConfig.HugeSize then WeightConfig.CarryMaxScale else nil
+	local ok, value = pcall(Mutations.Scale, payload.Mutation, payload.Weight, cap)
 	local scale = if ok and type(value) == "number" and value == value and value > 0 and value < math.huge then value else 1
 	-- a496 (Cantin, 26/11 ; DisplaySize.Everywhere) : la plus grande de la taille par rareté (DisplayService.SizeScale, la
 	-- formule du présentoir sans la place physique) et de celle du poids, sans plafond CarryMaxScale. Coupé : comme avant.

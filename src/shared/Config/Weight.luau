@@ -29,23 +29,40 @@ export type ScalePoint = {
 -- a234 (V0) : courbe poids → taille (voir ScaleCurve dans la table).
 -- a418 (décision de Cantin 23/11, variante A2, docs/references/Taille-Objet-De-Base.md) : petits objets × 2, gros
 -- inchangés ; seuls les points de 1, 10 et 100 kg bougent (avant : 0.1 ^ (1/3), 1 et 2.6).
-local SCALE_CURVE: { ScalePoint } = {
+-- Cantin 28/11, variante A : un objet de 10 000 kg environ 10 fois plus gros (×16 → ×160, environ 400 studs pour un
+-- objet de 2,5 studs) ; rien ne change de 1 à 10 kg ; points de 1 000, 2 500 et 5 000 kg ajoutés. Avant : 100 kg ×4,2,
+-- 500 kg ×7, 10 000 kg ×16 (1 000 kg ≈ ×8,5, 2 500 kg ≈ ×10,9, 5 000 kg ≈ ×13,2 sur la droite).
+-- Seulement avec Features.HugeWeightSize / HugeWeightSizeDev (Weight.HugeSize, plus bas) ; coupé : LEGACY_SCALE_CURVE.
+local HUGE_SCALE_CURVE: { ScalePoint } = {
 	{ Kg = 1, Scale = 2 * 0.1 ^ (1 / 3) }, -- décision de Cantin 23/11, variante A2 (≈ ×0,93)
 	{ Kg = 10, Scale = 2 }, -- décision de Cantin 23/11, variante A2
-	{ Kg = 100, Scale = 4.2 }, -- décision de Cantin 23/11, variante A2 (sur la droite de 10 à 500 kg)
+	{ Kg = 100, Scale = 5 }, -- Cantin 28/11, variante A (avant : 4.2)
+	{ Kg = 500, Scale = 12 }, -- Cantin 28/11, variante A (avant : 7)
+	{ Kg = 1000, Scale = 20 }, -- Cantin 28/11, variante A (point ajouté ; avant ≈ 8,5)
+	{ Kg = 2500, Scale = 40 }, -- Cantin 28/11, variante A (point ajouté ; avant ≈ 10,9)
+	{ Kg = 5000, Scale = 80 }, -- Cantin 28/11, variante A (point ajouté ; avant ≈ 13,2)
+	{ Kg = 10000, Scale = 160 }, -- Cantin 28/11, variante A (avant : 16)
+}
+
+-- Cantin 28/11, variante A : la courbe d'avant (a418). Courbe de la taille quand HugeSize est coupé (tout comme
+-- avant) ; toujours celle du grossissement des présentoirs (Config/DisplaySize.GrowthFor, par DisplayScaleAt).
+local LEGACY_SCALE_CURVE: { ScalePoint } = {
+	{ Kg = 1, Scale = 2 * 0.1 ^ (1 / 3) },
+	{ Kg = 10, Scale = 2 },
+	{ Kg = 100, Scale = 4.2 },
 	{ Kg = 500, Scale = 7 },
 	{ Kg = 10000, Scale = 16 },
 }
 
--- Échelle de `kg` sur SCALE_CURVE : droite entre les deux points voisins en échelle logarithmique (une puissance du
+-- Échelle de `kg` sur `curve` : droite entre les deux points voisins en échelle logarithmique (une puissance du
 -- poids entre deux points) ; avant le premier point ou après le dernier, la pente du segment le plus proche.
-local function scaleAt(kg: number): number
-	local count = #SCALE_CURVE
+local function scaleOn(curve: { ScalePoint }, kg: number): number
+	local count = #curve
 	local index = 1
-	while index < count - 1 and kg > SCALE_CURVE[index + 1].Kg do
+	while index < count - 1 and kg > curve[index + 1].Kg do
 		index += 1
 	end
-	local a, b = SCALE_CURVE[index], SCALE_CURVE[index + 1]
+	local a, b = curve[index], curve[index + 1]
 	if kg == a.Kg or kg == b.Kg then
 		return if kg == a.Kg then a.Scale else b.Scale -- valeur exacte sur un point (10 kg = ×2 tout juste)
 	end
@@ -91,17 +108,32 @@ end
 
 -- a528 (Cantin, 28/11) : poids au-dessus de 10 000 kg, Features.WeightTail (partout) ou WeightTailDev (jeu DEV et jeu
 -- TEST, Config/GameEnv.IsDevLike). Coupé, ou sans Features (bancs à liste de modules fixe) : tout comme avant.
-local WEIGHT_TAIL: boolean = (function(): boolean
+local function devFlag(name: string): boolean
 	local features = optional("Features")
 	if features == nil then
 		return false
 	end
-	if features.WeightTail == true then
+	if features[name] == true then
 		return true
 	end
 	local env = optional("GameEnv")
-	return features.WeightTailDev == true and env ~= nil and env.IsDevLike == true
-end)()
+	return features[name .. "Dev"] == true and env ~= nil and env.IsDevLike == true
+end
+local WEIGHT_TAIL: boolean = devFlag("WeightTail")
+-- Cantin 28/11, variante A : objets énormes, Features.HugeWeightSize (partout) ou HugeWeightSizeDev (jeu DEV et jeu
+-- TEST, Config/GameEnv.IsDevLike). Coupé, ou sans Features (bancs à liste de modules fixe) : comme avant.
+local HUGE_WEIGHT_SIZE: boolean = devFlag("HugeWeightSize")
+
+-- Courbe de la taille de ce serveur : la nouvelle (×160 à 10 000 kg) avec HugeSize, celle d'avant (×16) sinon.
+local SCALE_CURVE: { ScalePoint } = if HUGE_WEIGHT_SIZE then HUGE_SCALE_CURVE else LEGACY_SCALE_CURVE
+
+local function scaleAt(kg: number): number
+	return scaleOn(SCALE_CURVE, kg)
+end
+
+local function displayScaleAt(kg: number): number
+	return scaleOn(LEGACY_SCALE_CURVE, kg)
+end
 
 -- a513 : poids V2 allumé par Config/Economy.WeightIncomeV2 (Features.WeightIncomeV2 ou WeightIncomeV2Dev, avec la table 2
 -- seulement). Allumé : Tiers = TiersV2 et IncomeExponent = IncomeExponentV2 (fin du fichier) ; coupé, ou sans
@@ -165,6 +197,10 @@ local Weight = {
 	-- FitSize (DisplayService) ; socle « BEST ITEM » : au plus RarestMaxScale. Points rangés par poids croissant.
 	ScaleCurve = SCALE_CURVE,
 	ScaleAt = scaleAt, -- (kg) -> échelle ; appelé par Shared/ItemWeight.ScaleFor, poids déjà ramené à Min…Max
+	-- Cantin 28/11, variante A : la courbe d'avant (×16 à 10 000 kg), pour le seul grossissement des présentoirs
+	-- (Config/DisplaySize.GrowthFor) : sur un présentoir, rien ne change.
+	DisplayScaleCurve = LEGACY_SCALE_CURVE,
+	DisplayScaleAt = displayScaleAt,
 	-- Revenu (Cantin : le poids change directement le revenu) : (kg / Reference) ^ IncomeExponent. V0 : la même
 	-- racine cubique que la taille (10 000 kg = ×10, comme l'ancien Colossal ; 1 kg ≈ ×0,46) ; moyenne
 	-- ×1,22 à ×1, ×1,30 avec la chance tirée dans ShelfOpen.LuckTable, comme les anciennes tailles (×1,30 ; rapport
@@ -188,6 +224,7 @@ local Weight = {
 	-- haut de ScaleCurve) ; un Titan ou un Cosmic n'est pas plus grand. Cantin et Clément peuvent la changer ici :
 	-- plus haut, les objets de plus de 10 000 kg grandissent encore (pente du dernier segment de ScaleCurve) ; plus
 	-- bas, les plus gros Colossal rapetissent aussi.
+	-- Cantin 28/11, variante A, avec HugeSize : HugeMaxVisualScale à la place (fin du fichier).
 	MaxVisualScale = 16,
 	-- a528 (V0), avec Tail : à partir de ce poids, il s'écrit en K, M, B (Shared/Format.short : « 10K kg », « 1M kg ») ;
 	-- en dessous, comme avant (« 1,250 kg »).
@@ -213,12 +250,22 @@ local Weight = {
 	-- RarestMaxScale (a234, L-220 : vraie taille sur le socle, sans FitSize, avec une limite pour ne pas couvrir le hub) :
 	-- ×6, soit 9,6 à 12 studs pour un objet de 1,6 à 2 studs, sous LabelPoint (11 studs au-dessus du plateau) ; avant ×3.
 	-- a418 (variante A2) : DisplayMaxScale, CarryMaxScale et RarestMaxScale inchangés (le haut de la courbe ne bouge pas).
+	-- Cantin 28/11, variante A : DisplayMaxScale reste à ×16 (plafond de Mutations.Scale : en main, au sol de la
+	-- boutique, présentoir) ; seul CarryMaxScale suit le nouveau haut de ScaleCurve, avec HugeSize (plus bas).
 	DisplayMaxScale = 16,
 	-- a418, V0 (décision de Cantin 23/11, variante A2) : 3,4 plafonne les mêmes objets qu'avant (≥ 52 kg ; ×2 avant, ≥ 53 kg) ;
 	-- au plus 5,4 studs en main pour un objet de 1,6 stud.
 	HeldMaxScale = 3.4,
 	RarestMaxScale = 6,
+	-- Cantin 28/11, variante A, avec HugeSize : HugeCarryMaxScale à la place (fin du fichier) ; l'objet porté et tombé
+	-- au sol garde sa taille de l'ouverture (CarryService lit ce plafond à la place de DisplayMaxScale).
 	CarryMaxScale = 16,
+	-- Cantin 28/11, variante A : Features.HugeWeightSize / HugeWeightSizeDev (courbe ×160 à 10 000 kg, porté et tombé
+	-- au sol à sa taille jusqu'à ×160, invite de l'objet tombé posée au sol, place de fin de l'ouverture bornée à
+	-- Unbox.New.EndStandMax). Coupé : ScaleCurve, MaxVisualScale et CarryMaxScale d'avant.
+	HugeSize = HUGE_WEIGHT_SIZE,
+	HugeMaxVisualScale = 160, -- Cantin 28/11, variante A : Titan et Cosmic restent à la taille de 10 000 kg
+	HugeCarryMaxScale = 160, -- Cantin 28/11, variante A : le haut de la nouvelle ScaleCurve
 	-- a220 (V0) : chez le porteur seulement (CarryController), un objet porté à partir de cette échelle devient
 	-- translucide (LocalTransparencyModifier CarryFade) pour qu'il voie encore son perso et la rue ; les autres le voient
 	-- plein. CarryFade = 0 : jamais.
@@ -250,6 +297,12 @@ local Weight = {
 if WEIGHT_V2 then
 	Weight.Tiers = Weight.TiersV2
 	Weight.IncomeExponent = Weight.IncomeExponentV2
+end
+
+-- Cantin 28/11, variante A : les objets énormes relèvent les plafonds de la taille (coupé : rien ne change).
+if HUGE_WEIGHT_SIZE then
+	Weight.MaxVisualScale = Weight.HugeMaxVisualScale
+	Weight.CarryMaxScale = Weight.HugeCarryMaxScale
 end
 
 export type WeightConfig = typeof(Weight)

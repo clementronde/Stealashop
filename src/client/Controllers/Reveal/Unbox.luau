@@ -108,6 +108,15 @@ local function featureOn(name: string): boolean
 end
 
 local New = UnboxConfig.New
+-- Cantin 28/11, variante A : place de fin bornée (New.EndStandMax), avec Config/Weight.HugeSize (le même interrupteur
+-- que la courbe, jeu DEV et jeu TEST compris) ; illisible : coupé.
+local HUGE_SIZE: boolean = (function(): boolean
+	local ok, on = pcall(function(): boolean
+		local module = Config:FindFirstChild("Weight")
+		return module ~= nil and (require(module :: any) :: any).HugeSize == true
+	end)
+	return ok and on == true
+end)()
 local REACT = New.React
 local SOUNDS = New.Sounds -- vague 75 (a259, L-261)
 local CAM = New.Camera
@@ -1897,6 +1906,12 @@ local function endStand(state: State): CFrame
 	local function room(direction: Vector3): number
 		local hit = raycast(probe, direction * (want + 0.5), exclude, true)
 		return if hit then (hit.Position - probe).Magnitude - 0.5 else want
+	end
+	-- Cantin 28/11, variante A (Features.HugeWeightSize) : au plus EndStandMax studs, même pour un objet géant.
+	local cap = New.EndStandMax
+	if HUGE_SIZE and type(cap) == "number" and cap > 0 then
+		want = math.min(want, math.max(cap, New.EndStandMin))
+		half = math.min(half, want - New.EndStandMinGap)
 	end
 	local direction = state.side0
 	local distance = want
