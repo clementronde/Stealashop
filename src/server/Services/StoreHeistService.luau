@@ -3409,7 +3409,26 @@ local function startReveal(player: Player, slot: Slot, box: ShelfBox)
 			warnOnce("unbox.plan", `plan de la nouvelle ouverture impossible ({text}) : cinématique d'avant`)
 		end
 	end
-	fireReveal("RevealStarted", player, store.Id, slot.Name, final.ItemId, final.Rarity, effect, math.min(weight, 1_000_000), math.min(scale, 100), sizeClass, id, plan, revealIncome(final))
+	-- L-441, L-538 (Cantin 28/11, variante B ; Shared/ZoneLuckScale, Features.ZoneLuckScale) : la zone du magasin, pour que
+	-- le client AFFICHE la luck et la cote à l'échelle de la zone. Seulement ici (colis de rayon de magasin PNJ, avec un
+	-- plan) : caisse exclusive, roue et cadeaux n'en envoient pas. Rien d'autre : le tirage au-dessus est déjà fait, et ni
+	-- `luck`, ni la cote du plan, ni les journaux ne changent.
+	local scaleZone: number? = nil
+	local scaleModule: any = Shared:FindFirstChild("ZoneLuckScale")
+	if plan ~= nil and scaleModule then
+		local ok, zone = pcall(function(): any
+			local ZoneLuckScale = require(scaleModule) :: any
+			return if ZoneLuckScale.on() then ZoneLuckScale.zone(store.Zone) else nil
+		end)
+		scaleZone = if ok and type(zone) == "number" then zone else nil
+	end
+	if scaleZone ~= nil then
+		-- boxZone (13e) : rien sur un colis de rayon (le client lit son attribut BoxZone, a517).
+		fireReveal("RevealStarted", player, store.Id, slot.Name, final.ItemId, final.Rarity, effect, math.min(weight, 1_000_000), math.min(scale, 100), sizeClass, id, plan, revealIncome(final), nil, scaleZone)
+	else
+		-- Interrupteur coupé : l'envoi d'avant, à l'identique.
+		fireReveal("RevealStarted", player, store.Id, slot.Name, final.ItemId, final.Rarity, effect, math.min(weight, 1_000_000), math.min(scale, 100), sizeClass, id, plan, revealIncome(final))
+	end
 	task.delay(maxSeconds, function()
 		finishReveal(session, "plafond de temps")
 	end)

@@ -22,6 +22,7 @@ export type Action = Unbox.Action
 export type Step = { Action: Action, Rarity: string }
 export type Plan = { Steps: { Step }, Odds: number, Luck: number?, Hits: { string }? } -- Luck : a462 (L-376) ; Hits : a523 (L-462)
 export type Move = { Action: Action, Place: string, Teleport: boolean } -- vague 74 (a257, L-258)
+export type Scale = { Zone: number, Bought: number } -- L-538 : échelle d'affichage par zone (UnboxPlan.scaleOf)
 
 UnboxPlan.MaxSteps = 12
 UnboxPlan.MaxLength = 256 -- longueur du texte (Net/Definitions, RevealStarted.plan)
@@ -492,13 +493,77 @@ function UnboxPlan.startOdds(plan: Plan): number
 	return if UnboxPlan.climbs() then UnboxPlan.climb(plan, 0) else UnboxPlan.oddsAt(plan, 0)
 end
 
+-- L-441, L-538 (Cantin 28/11, variante B ; Shared/ZoneLuckScale, Config/ShelfOpen.ZoneDisplay) : échelle d'affichage par
+-- zone, seulement pour un colis de rayon de magasin PNJ (RevealStarted.scaleZone, posé par StoreHeistService.startReveal
+-- seul). Purement visuel : `value` reste la valeur réelle que la scène fait défiler (Controllers/Reveal/Unbox, state.odds),
+-- seul le nombre montré change. Module absent (faux arbres des bancs) ou interrupteur coupé : aucune échelle.
+local zoneScale: any = (function(): any
+	local found, module = pcall(function(): any
+		return script.Parent:FindFirstChild("ZoneLuckScale")
+	end)
+	if not found or module == nil then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
+
+-- Échelle d'une scène : la zone envoyée par le serveur (1 à 6) et la luck achetée de l'ouvreur (OpenLuck.Bought, ×1
+-- sans achat), si Features.ZoneLuckScale (ou ZoneLuckScaleDev en DEV) est allumé ; nil sinon (caisse exclusive, roue,
+-- cadeaux : aucune zone envoyée), l'affichage d'avant.
+function UnboxPlan.scaleOf(zone: any, bought: any): Scale?
+	if zoneScale == nil or not zoneScale.on() then
+		return nil
+	end
+	local z = zoneScale.zone(zone)
+	if z == nil then
+		return nil
+	end
+	local b = if type(bought) == "number" and bought == bought and bought >= 1 and bought < math.huge then bought else 1
+	return { Zone = z, Bought = b }
+end
+
+-- Luck montrée pour la luck réelle `value` de la montée : du bas de la zone (départ) à luck(zone, s, achetée) (fin), s =
+-- la luck finale réelle sans la luck achetée ; part de la montée : gains des coups (plan.Hits) comptés en écart depuis
+-- la base, sinon en rapport de ×1 à plan.Luck (L-376). Sans `scale` : `value`.
+function UnboxPlan.scaledLuck(plan: Plan, value: number, scale: Scale?): number
+	if scale == nil or zoneScale == nil then
+		return value
+	end
+	local hits = plan.Hits
+	local from = if hits ~= nil then plan.Luck or 1 else 1
+	local to = if hits ~= nil then UnboxPlan.hitsFinal(from, hits) else plan.Luck or 1
+	local t = zoneScale.progress(value, from, to, hits ~= nil)
+	local final = zoneScale.luck(scale.Zone, to / scale.Bought, scale.Bought)
+	return zoneScale.rise(scale.Zone, "Luck", final, t)
+end
+
+-- Cote montrée pour la cote réelle `value` de la montée : du bas de la zone (départ, UnboxPlan.startOdds) à
+-- odds(zone, plan.Odds) (révélation). Avec New.OddsClimb, la part de la montée est celle de UnboxPlan.climb (Offset
+-- compris). Sans `scale` : `value`.
+function UnboxPlan.scaledOdds(plan: Plan, value: number, scale: Scale?): number
+	if scale == nil or zoneScale == nil then
+		return value
+	end
+	local offset = 0
+	if UnboxPlan.climbs() then
+		local o = New.OddsClimb.Offset
+		offset = if o == o then math.max(o, 0) else 0
+	end
+	local t = zoneScale.progress(value + offset, UnboxPlan.startOdds(plan) + offset, math.max(plan.Odds, 1) + offset, false)
+	return zoneScale.rise(scale.Zone, "Odds", zoneScale.odds(scale.Zone, plan.Odds), t)
+end
+
 local function trim(text: string): string
 	return (string.gsub(text, "%.0$", ""))
 end
 
--- « 2.4 », « 37 », « 1.2K », « 60K », « 1.5M ». Vague 76 : « 23B » au-delà du milliard.
+-- « 2.4 », « 37 », « 1.2K », « 60K », « 1.5M ». Vague 76 : « 23B » au-delà du milliard. L-538 (variante B) : « 1.2T » au-delà
+-- du millier de milliards (cotes à l'échelle de la zone, Shared/ZoneLuckScale).
 function UnboxPlan.formatOdds(value: number): string
-	if value >= 999_500_000 then
+	if value >= 999_500_000_000 then
+		return trim(string.format("%.1f", value / 1_000_000_000_000)) .. "T"
+	elseif value >= 999_500_000 then
 		return trim(string.format("%.1f", value / 1_000_000_000)) .. "B"
 	elseif value >= 999_500 then
 		return trim(string.format("%.1f", value / 1_000_000)) .. "M"
@@ -520,10 +585,11 @@ function UnboxPlan.oddsText(value: number): string
 end
 
 -- a287 (2026-11-21) : texte de BB_Reveal.Odds, la cote finale du plan envoyé par le serveur (« 1 IN 37 ») ; nil sans
--- plan lisible (la ligne est cachée).
-function UnboxPlan.finalOddsText(text: any): string?
+-- plan lisible (la ligne est cachée). L-538 : avec `scale` (UnboxPlan.scaleOf), la cote finale à l'échelle de la zone,
+-- la même que la dernière de BB_UnboxOdds (UnboxPlan.scaledOdds) ; sans : la vraie cote.
+function UnboxPlan.finalOddsText(text: any, scale: Scale?): string?
 	local plan = UnboxPlan.parse(text)
-	return if plan then UnboxPlan.oddsText(plan.Odds) else nil
+	return if plan then UnboxPlan.oddsText(UnboxPlan.scaledOdds(plan, plan.Odds, scale)) else nil
 end
 
 -- Durée d'une action en repli codé, et la pause entre deux actions.
