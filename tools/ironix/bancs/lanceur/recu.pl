@@ -8,7 +8,8 @@
 #                    Motif = la ligne d'erreur. Les comptes du banc ne sont pas retenus. Un correctif sans effet n'est
 #                    qu'une « info ».
 #   ECHEC_JEU      : une assertion du banc est fausse (règle du lanceur a291 : toutes les lignes de comptes, scénario
-#                    arrêté avant la fin = échec, pas de résumé = échec, délai dépassé = échec).
+#                    arrêté avant la fin = échec, pas de résumé = échec, délai dépassé = échec, code de sortie non
+#                    nul = échec même avec des comptes sans échec).
 #   SUCCES         : sinon (un banc « SAUTÉ » ou à 0 vérification est un SUCCES signalé comme tel dans le motif).
 # INCOMPLET n'est jamais écrit dans un reçu : c'est l'absence de reçu (voir resume.pl).
 use strict;
@@ -59,6 +60,19 @@ push @leJournal, "commande introuvable (code 127)" if $rc eq '127' && -f $script
 # Motif = les lignes d'erreur du journal ; à défaut, les codes non nuls relevés par les cales.
 my %u; my @le = grep { !$u{$_}++ } (@leJournal ? @leJournal : @leTrace);
 my @comptes = grep { /vérification\(s\)|réussi\(s\)/ } @out;
+# Autres formats de résumé (chef code, 28/11), ramenés à « N vérification(s), M échec(s) » :
+#   « a539 : 9 OK, 0 KO »  (OK + KO vérifications, KO échecs) ;
+#   « a540-banc OK »       (dernière ligne du journal, code 0, aucune ligne « KO … » : succès sans nombre, 0 vérification).
+# Sans ligne de comptes reconnue, toujours pas un succès.
+my $sansNombre;
+for (@out) {
+	push @comptes, "$1 : " . ($2 + $3) . " vérification(s), $3 échec(s) (résumé « $2 OK, $3 KO »)" if /^\s*(\S.*?) : (\d+) OK, (\d+) KO\s*$/;
+}
+my ($derniere) = grep { /\S/ } reverse @out;
+if (defined $derniere && $derniere =~ /^(\S+) OK\s*$/ && $rc eq '0' && !grep { /^\s*KO\b/ } @out) {
+	$sansNombre = $1;
+	push @comptes, "$1 : 0 vérification(s), 0 échec(s) (résumé « $1 OK » sans nombre)";
+}
 my @enfants = grep { /^\s*\S.*? : \d+ (contrôles|vérification\(s\)|réussi\(s\))/ && !/^banc / } @out;
 my $tv = 0;
 for (@comptes) { $tv += $1 while /(\d+) (?:vérification|réussi)\(s\)/g; }
@@ -78,9 +92,16 @@ if (@le) {
 	$motif = "assertion fausse : $resumeComptes" . (@f ? " ; " . join(' | ', map { substr(s/^\s+//r, 0, 160) } @f[0 .. ($#f < 2 ? $#f : 2)]) : '');
 } elsif (grep { /arrêtée? avant la fin/ } @out) {
 	$verdict = 'ECHEC_JEU'; $motif = "scénario arrêté avant la fin (erreur Luau) ; $resumeComptes";
+} elsif ($rc ne '0') {
+	# chef code (28/11) : un code de sortie non nul n'est jamais un succès, même avec des comptes sans échec (ex. a31 :
+	# erreur Luau après son résumé).
+	my ($err) = grep { /^\S+\.luau:\d+: / || /^stacktrace:/ } @out;
+	$verdict = 'ECHEC_JEU';
+	$motif = "code de sortie $rc malgré des comptes sans échec ; $resumeComptes" . (defined $err ? " ; " . substr($err, 0, 200) : '');
 } else {
 	$verdict = 'SUCCES';
-	$motif = $tv == 0 ? '0 vérification' . ((grep { /SAUTÉ/ } @out) ? ' (banc SAUTÉ)' : '') : '';
+	$motif = defined $sansNombre ? "résumé sans nombre (« $sansNombre OK »)"
+		: $tv == 0 ? '0 vérification' . ((grep { /SAUTÉ/ } @out) ? ' (banc SAUTÉ)' : (grep { /remplacé par le banc/ } @out) ? ' (banc remplacé)' : '') : '';
 }
 my @infos;
 for my $f (@ordreCorr) {
