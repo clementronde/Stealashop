@@ -36,7 +36,8 @@ local PvP = {
 	BreakerMargin = 2,
 	-- a177 : panneau de repérage (PvPController) posé devant la porte, côté rue, à ce nombre de studs du plan de la
 	-- vitre (avant : dans le plan de la porte, donc dans le linteau). V0 :
-	ShopPanelForward = 3,
+	-- Cantin 29/11 (« les UI devant le magasin sont trop collées, on ne les voit pas bien ») : 3 → 6, V0 à juger par Clément.
+	ShopPanelForward = 6,
 
 	-- 6.1 : voler un joueur
 	ScoutDistance = 15, -- panneau propriétaire, valeur exposée, PV de la vitrine
