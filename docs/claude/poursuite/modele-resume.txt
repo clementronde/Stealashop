@@ -1,0 +1,13 @@
+zone 3 : panneau Speed 1.6e+06 ; marche au panneau (sans objet) 55.94, avec l'objet 50.35 ; GuardSpeed 52.40 ; ReturnDistance 300
+  zone 3, 0.5x (Speed 8e+05) : porteur 48.75 studs/s, vigile 52.40, D 24.4 ; fin d'approche 3.45 s (écart 25.3) ; écart ensuite -3.65 studs/s ; capture 9.58 s ; zone safe (300 studs) à 6.15 s, écart 15.4 ; vigile au plus 130.3 studs/s
+  zone 3, 1x (Speed 1.6e+06) : porteur 50.35 studs/s, vigile 52.40, D 25.2 ; fin d'approche 3.62 s (écart 26.2) ; écart ensuite -2.05 studs/s ; capture 14.90 s ; zone safe (300 studs) à 5.96 s, écart 21.3 ; vigile au plus 133.1 studs/s
+  zone 3, 2x (Speed 3.2e+06) : porteur 51.95 studs/s, vigile 52.40, D 26.0 ; fin d'approche 3.65 s (écart 27.0) ; écart ensuite -0.48 studs/s ; capture non ; zone safe (300 studs) à 5.78 s, écart 25.6 ; vigile au plus 135.9 studs/s
+zone 1 : panneau Speed 0 ; marche au panneau (sans objet) 32.00, avec l'objet 28.80 ; GuardSpeed 26.80 ; ReturnDistance 75
+  zone 1, 0.5x (Speed 0) : porteur 28.80 studs/s, vigile 26.80, D 24.0 ; fin d'approche 3.35 s (écart 25.0) ; écart ensuite -0.00 studs/s ; capture non ; zone safe (75 studs) à 2.60 s, écart 27.0 ; vigile au plus 81.0 studs/s
+  zone 1, 1x (Speed 0) : porteur 28.80 studs/s, vigile 26.80, D 24.0 ; fin d'approche 3.35 s (écart 25.0) ; écart ensuite -0.00 studs/s ; capture non ; zone safe (75 studs) à 2.60 s, écart 27.0 ; vigile au plus 81.0 studs/s
+  zone 1, 2x (Speed 0) : porteur 28.80 studs/s, vigile 26.80, D 24.0 ; fin d'approche 3.35 s (écart 25.0) ; écart ensuite -0.00 studs/s ; capture non ; zone safe (75 studs) à 2.60 s, écart 27.0 ; vigile au plus 81.0 studs/s
+  zone 1, Zone1SpeedRequired (Speed 60) : porteur 29.62 studs/s, vigile 26.80, D 24.0 ; fin d'approche 3.35 s (écart 25.0) ; écart ensuite -0.00 studs/s ; capture non ; zone safe (75 studs) à 2.53 s, écart 27.5 ; vigile au plus 83.1 studs/s
+zone 6 : panneau Speed 3e+13 ; marche au panneau (sans objet) 98.85, avec l'objet 88.97 ; GuardSpeed 91.00 ; ReturnDistance 825
+  zone 6, 0.5x (Speed 1.5e+13) : porteur 87.37 studs/s, vigile 91.00, D 43.7 ; fin d'approche 3.65 s (écart 44.6) ; écart ensuite -3.63 studs/s ; capture 15.13 s ; zone safe (825 studs) à 9.44 s, écart 23.6 ; vigile au plus 197.9 studs/s
+  zone 6, 1x (Speed 3e+13) : porteur 88.97 studs/s, vigile 91.00, D 44.5 ; fin d'approche 3.82 s (écart 45.5) ; écart ensuite -2.05 studs/s ; capture non ; zone safe (825 studs) à 9.27 s, écart 34.3 ; vigile au plus 200.7 studs/s
+  zone 6, 2x (Speed 6e+13) : porteur 90.57 studs/s, vigile 91.00, D 45.3 ; fin d'approche 3.85 s (écart 46.3) ; écart ensuite -0.47 studs/s ; capture non ; zone safe (825 studs) à 9.11 s, écart 43.5 ; vigile au plus 203.5 studs/s
