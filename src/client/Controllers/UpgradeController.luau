@@ -12,7 +12,8 @@
 --   - posés ici, côté client, sur chaque parcelle qui a un propriétaire présent : tous les joueurs
 --     voient les panneaux d'une boutique (niveau et prix de son propriétaire), seul le propriétaire
 --     peut acheter. Copie rangée dans un dossier local du Workspace (SIGN_FOLDER), hors des
---     parcelles : le streaming d'une parcelle ne la détruit pas, elle suit son point ;
+--     parcelles : le streaming d'une parcelle ne la détruit pas, elle suit son point. L-550 (Features.OwnSignsOnly /
+--     OwnSignsOnlyDev) : allumé, seulement sur la parcelle du joueur local, aucun chez les autres ni sur les libres ;
 --   - points de pose (Attachment) : UpgradePoint du tapis (tag Treadmill) et du banc (tag Bench), à
 --     défaut un point créé ici au-dessus de la machine ; DisplayUpgradePoint de la parcelle pour les
 --     présentoirs (le plus proche du prochain présentoir verrouillé s'il y en a plusieurs), à défaut
@@ -87,6 +88,8 @@ local SignPose = require(Shared:WaitForChild("SignPose"))
 local ShopFloor = require(Shared:WaitForChild("ShopFloor")) -- a280 : 2e étage
 local ShopBuild = require(Config:WaitForChild("ShopBuild")) -- a406 : panneau caché pendant la construction
 local Gamepad = require(Shared:WaitForChild("Gamepad")) -- a419 : invite du panneau à la manette
+local Features = require(Config:WaitForChild("Features")) -- L-550 : OwnSignsOnly / OwnSignsOnlyDev
+local ProductIds = require(Config:WaitForChild("ProductIds"))
 
 type Kind = "Machine" | "Stand"
 
@@ -174,6 +177,12 @@ local signFolder: Folder? = nil
 local boards: { [BasePart]: { offer: Offer, entry: Entry } } = {} -- Board d'un panneau → son achat
 local refreshQueued = false
 local fallbackSaid = false
+
+-- L-550 (Features.OwnSignsOnly / OwnSignsOnlyDev) : allumé, panneaux (et invites de repli) sur la seule parcelle du
+-- joueur local ; ceux d'une parcelle qui change de propriétaire suivent (refreshAll). Lu à chaque passage.
+local function ownSignsOnly(): boolean
+	return Features.OwnSignsOnly == true or (Features.OwnSignsOnlyDev == true and ProductIds.IsDev == true)
+end
 
 local offers: { Offer } = {
 	{ id = "Treadmill", kind = "Machine", tag = "Treadmill", pendingUntil = 0 },
@@ -778,8 +787,8 @@ local function refreshAll()
 		for _, offer in offers do
 			local entry = byId[offer.id]
 			local level = if owner then levelOf(owner, offer.id) else nil
-			if owner == nil or level == nil then
-				clearEntry(entry) -- profil pas encore chargé
+			if owner == nil or level == nil or (owner ~= localPlayer and ownSignsOnly()) then
+				clearEntry(entry) -- profil pas encore chargé ; L-550 : parcelle d'un autre joueur
 			elseif template then
 				clearPrompt(entry)
 				showSign(offer, entry, template, plotModel, owner, level, costOf(offer, owner, level))

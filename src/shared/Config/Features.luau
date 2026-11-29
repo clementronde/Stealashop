@@ -722,6 +722,20 @@ local Features = {
 	ZoneLuckScale = false,
 	-- La même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev), comme les autres nouveautés.
 	ZoneLuckScaleDev = true,
+	-- L-546 (Clément, 28/11 : « Antivol c'est top ») : sur un objet sous antivol posé au sol, le badge de magasin
+	-- ReplicatedStorage/Assets/FX/FX_AntiTheft/Tag à la place des chaînes (Unbox/AntiTheftChains : pose, clignotement de
+	-- Light d'après UnlockAt, saut de 0,65 s à « UNLOCKED! »). Interrupteur PROD (partout) : false (règle C2 : pas encore
+	-- de test humain) ; false, ou Tag absent du kit = les chaînes et le cadenas d'avant, exactement.
+	AntiTheftTag = false,
+	-- L-546 : la même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
+	AntiTheftTagDev = true,
+	-- L-550 (Clément, 29/11 : « on ne voit que nos panneaux d'amélioration, pas les autres ») : UpgradeController ne pose
+	-- les panneaux UpgradeSign que sur la parcelle du joueur local (OwnerUserId) ; aucun sur les parcelles des autres ni
+	-- les libres (l'achat reste réservé au propriétaire côté serveur, inchangé). Interrupteur PROD (partout) : false
+	-- (règle C2) ; false = les panneaux de toutes les parcelles occupées, comme avant.
+	OwnSignsOnly = false,
+	-- L-550 : la même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
+	OwnSignsOnlyDev = true,
 }
 
 export type Features = typeof(Features)
