@@ -411,6 +411,14 @@ local Monetization = {
 		-- V0 proposé, absent du doc : attente (s) du profil d'un joueur qui vient d'arriver avant de
 		-- répondre NotProcessedYet (Roblox rappelle le reçu plus tard).
 		ProfileWait = 30,
+		-- 29/11 (don raté), V0 proposés, absents du doc : un don qui lève une erreur (ex. AddCash refusé) est gardé dans
+		-- PendingGrants du profil et redonné PendingFirstDelay s après le chargement du profil (les autres services ont
+		-- posé la boutique : le revenu d'un pack d'argent est le bon), puis toutes les PendingRetry s tant que le joueur
+		-- est là ; au plus PendingMaxTries essais ratés, le premier (celui du reçu) compris ; au-delà, l'entrée reste
+		-- (à compenser à la main, un avertissement à chaque chargement).
+		PendingFirstDelay = 5,
+		PendingRetry = 60,
+		PendingMaxTries = 5,
 	},
 
 	-- V0 proposé, absent du doc : lecture de la possession des gamepasses à l'arrivée
