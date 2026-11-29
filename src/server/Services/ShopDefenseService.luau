@@ -1032,7 +1032,12 @@ function ShopDefenseService.Init()
 	log(`agents : Bodyguards {onOff("Bodyguards")}, DoorGuard {onOff("DoorGuard")}, radar des caméras {onOff("CameraRadar")}`)
 end
 
+-- Inerte quand Bodyguards et DoorGuard sont coupés au démarrage (retirés de la V1, L-488) : aucune boucle. Une clé
+-- Feature_* posée plus tard ne vaut qu'au prochain serveur, comme les autres interrupteurs hors Hot.
 function ShopDefenseService.Start()
+	if not (enabled("Body") or enabled("Door")) then
+		return
+	end
 	while true do
 		local dt = task.wait(ShopDefense.Tick)
 		sinceSync += dt

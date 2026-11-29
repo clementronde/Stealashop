@@ -200,7 +200,12 @@ function CrossServerAnnounce.GetState(): { Sent: number, Received: number, Shown
 	return { Sent = counts.Sent, Received = counts.Received, Shown = counts.Shown }
 end
 
+-- Inerte quand l'interrupteur est coupé au démarrage : ni abonnement MessagingService (quota du serveur), ni accroche
+-- de fin de portage. Une clé Feature_CrossServerAnnounce posée plus tard vaut au prochain serveur.
 function CrossServerAnnounce.Start()
+	if not SecuredTier.On("CrossServerAnnounce") then
+		return
+	end
 	CarryService.OnCarryEnded(function(player: Player, payload: any, result: string)
 		local ok, err = pcall(onEnded :: any, player, payload, result)
 		if not ok then

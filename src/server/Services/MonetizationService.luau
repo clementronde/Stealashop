@@ -21,8 +21,15 @@
 --     (Roblox rappelle le reçu plus tard, au retour du joueur) ;
 --   - PurchaseId déjà dans Purchases du profil : rien n'est redonné ;
 --   - sinon l'achat est donné, puis le PurchaseId noté dans Purchases (= os.time()), dans la même
---     exécution, sans yield. Une erreur pendant le don est écrite dans la sortie (avec le PurchaseId,
---     pour compenser à la main) et le PurchaseId est noté quand même : jamais deux fois le même don ;
+--     exécution, sans yield. Une erreur pendant le don : le PurchaseId est noté quand même (jamais deux fois le
+--     même don), avec un don à refaire dans PendingGrants du profil ({ ProductId, Key, At, Tries = 1 }), sauvegardé
+--     avec lui ; le joueur lit MESSAGES.PurchasePending, la télémétrie reçoit PurchasePending (Stage Failed) ;
+--   - dons à refaire (29/11) : redonnés Receipts.PendingFirstDelay s après le chargement du profil, puis toutes les
+--     Receipts.PendingRetry s tant que le joueur est là (retryPending) ; un don réussi retire son entrée dans la même
+--     exécution, sans yield, puis demande une sauvegarde. Produit pas vendu sur ce serveur ou cannotGrant : essai
+--     remis, pas compté. Au plus Receipts.PendingMaxTries essais ratés : au-delà, l'entrée reste (jamais retirée sans
+--     don), un avertissement « à compenser à la main » à chaque chargement. Un don réussi du premier coup ne passe
+--     par rien de tout ça (aucun interrupteur : le chemin normal ne change pas) ;
 --   - dans ces deux derniers cas, PurchaseGranted seulement quand la sauvegarde contient le
 --     PurchaseId (DataService.SaveAsync, Profile.LastSavedData : la façon de faire de ProfileStore) ;
 --     profil fermé avant (joueur parti) : NotProcessedYet, et le reçu rappelé au retour trouvera le
@@ -211,7 +218,11 @@ type State = {
 	boostUntil: number?, -- os.clock() de fin du boost ×2 argent
 	boostEndsAt: number?, -- heure serveur de fin du boost (attribut CashBoostEndsAt)
 	starterEndsAt: number?, -- heure serveur de fin de l'offre (attribut StarterPackEndsAt)
+	pendingAt: number?, -- 29/11 : os.clock() du prochain essai des dons à refaire (PendingGrants) ; nil avant le profil
+	pendingLoad: boolean?, -- 29/11 : true jusqu'au 1er essai après le chargement du profil
 }
+
+type PendingGrant = ProfileTypes.PendingGrant
 
 local IS_STUDIO = RunService:IsStudio()
 
@@ -249,6 +260,8 @@ local MESSAGES = {
 	ExtraStandsFloor = "Buy your shop's 2nd floor first!",
 	-- a489 : dose de chance personnelle Luck3 donnée (facteur, minutes). V0 proposé, absent du doc.
 	PersonalLuck = "×%s Luck for %s min: rarer boxes!",
+	-- 29/11 (don raté) : achat payé dont le don a échoué, gardé dans PendingGrants et redonné plus tard. V0 proposé.
+	PurchasePending = "Your purchase will be delivered shortly.",
 }
 
 -- a489 (décision de Cantin, a479) : dose de chance personnelle du produit Luck3 (Config/ShelfOpen.LuckV2). Don seulement
@@ -1328,30 +1341,54 @@ local function prune(purchases: { [string]: any }, keep: string)
 	end
 end
 
--- Un achat de `sale` par `player` (profil chargé), identifié par `purchaseId` : idempotent (voir
+-- 29/11 (don raté) : dons à refaire du profil (PendingGrants), créés vides s'ils manquent ou sont abîmés.
+local function pendingOf(data: Data): { [string]: PendingGrant }
+	local profile: any = data
+	if type(profile.PendingGrants) ~= "table" then
+		profile.PendingGrants = {}
+	end
+	return profile.PendingGrants
+end
+
+-- 29/11 : télémétrie d'un don à refaire (jamais d'erreur : le don n'en dépend pas).
+local function logPending(player: Player, key: string, stage: string, tries: number)
+	local ok, err = pcall(TelemetryService.LogEvent, player, "PurchasePending", { `Product - {key}`, `Stage - {stage}` }, tries)
+	if not ok then
+		warn(`[MonetizationService] télémétrie PurchasePending : {err}`)
+	end
+end
+
+-- Un achat de `sale` (produit `productId`) par `player` (profil chargé), identifié par `purchaseId` : idempotent (voir
 -- l'en-tête). Yield (attente de la sauvegarde).
-local function processSale(player: Player, data: Data, sale: Sale, purchaseId: string): Enum.ProductPurchaseDecision
+local function processSale(player: Player, data: Data, sale: Sale, productId: number, purchaseId: string): Enum.ProductPurchaseDecision
 	local purchases = (data :: any).Purchases
 	if type(purchases) ~= "table" then
 		warn(`[MonetizationService] {player.Name} : Purchases illisible dans le profil, reçu {purchaseId} pas traité`)
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
 	local key = sale.product.Key
-	if purchases[purchaseId] == nil then
+	local pending = pendingOf(data)
+	if purchases[purchaseId] == nil and pending[purchaseId] == nil then
 		local problem = cannotGrant(player, data, sale)
 		if problem then
 			warn(`[MonetizationService] {player.Name} : {key} pas donné ({problem}), reçu {purchaseId} laissé pour plus tard`)
 			return Enum.ProductPurchaseDecision.NotProcessedYet
 		end
-		-- D'un seul tenant, sans yield : le don et le PurchaseId sont sauvegardés ensemble.
+		-- D'un seul tenant, sans yield : le don (ou le don à refaire) et le PurchaseId sont sauvegardés ensemble.
 		local ok, detail = pcall(grant, player, data, sale)
 		purchases[purchaseId] = os.time()
 		prune(purchases, purchaseId)
 		if ok then
 			log(`{player.Name} : {key} donné, reçu {purchaseId} : {detail}`)
 		else
-			warn(`[MonetizationService] {player.Name} : don de {key} en erreur ({detail}) ; reçu {purchaseId} noté quand même, à compenser à la main`)
+			-- 29/11 : le joueur a payé : la dette reste dans le profil (Roblox ne rappellera plus le reçu accepté).
+			pending[purchaseId] = { ProductId = productId, Key = key, At = os.time(), Tries = 1 }
+			warn(`[MonetizationService] {player.Name} : don de {key} en erreur ({detail}) ; reçu {purchaseId} noté, don à refaire gardé dans PendingGrants (essai 1/{Monetization.Receipts.PendingMaxTries})`)
+			notify(player, MESSAGES.PurchasePending)
+			logPending(player, key, "Failed", 1)
 		end
+	elseif pending[purchaseId] ~= nil then
+		log(`{player.Name} : reçu {purchaseId} ({key}) déjà noté, don à refaire en attente (PendingGrants), rien de plus`)
 	else
 		log(`{player.Name} : reçu {purchaseId} ({key}) déjà donné, rien de plus`)
 	end
@@ -1402,7 +1439,68 @@ local function handleReceipt(receipt: { [string]: any }): Enum.ProductPurchaseDe
 		log(`{player.Name} : reçu {purchaseId} ({sale.product.Key}) : profil pas chargé, NotProcessedYet`)
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
-	return processSale(player, data, sale, purchaseId)
+	return processSale(player, data, sale, productId, purchaseId)
+end
+
+-- 29/11 (don raté) : redonne les dons à refaire du profil de `player` (voir l'en-tête), chacun une seule fois avec
+-- succès : le don et le retrait de son entrée dans la même exécution, sans yield. `onLoad` : 1er passage après le
+-- chargement du profil (avertit aussi des entrées au plafond). Sans yield.
+local function retryPending(player: Player, onLoad: boolean)
+	local data = DataService.Get(player)
+	if data == nil or player.Parent ~= Players then
+		return
+	end
+	local pending = (data :: any).PendingGrants
+	if type(pending) ~= "table" or next(pending) == nil then
+		return
+	end
+	local maxTries = Monetization.Receipts.PendingMaxTries
+	local delivered = 0
+	for purchaseId, entry in pending :: { [string]: any } do
+		if type(entry) ~= "table" then
+			if onLoad then
+				warn(`[MonetizationService] {player.Name} : don à refaire {purchaseId} illisible ({tostring(entry)}), gardé : à compenser à la main`)
+			end
+			continue
+		end
+		local tries = finite(entry.Tries)
+		local key = tostring(entry.Key)
+		if tries >= maxTries then
+			if onLoad then
+				warn(`[MonetizationService] {player.Name} : don de {key} (reçu {purchaseId}) toujours en erreur après {tries} essais, gardé dans PendingGrants : à compenser à la main`)
+			end
+			continue
+		end
+		local sale = if type(entry.ProductId) == "number" then salesById[entry.ProductId] else nil
+		if sale == nil or not sale.product.Ready then
+			log(`{player.Name} : don à refaire {key} (reçu {purchaseId}) : produit pas vendu sur ce serveur, gardé pour plus tard`)
+			continue
+		end
+		local problem = cannotGrant(player, data, sale)
+		if problem then
+			log(`{player.Name} : don à refaire {key} (reçu {purchaseId}) : pas possible maintenant ({problem}), gardé pour plus tard`)
+			continue
+		end
+		local ok, detail = pcall(grant, player, data, sale)
+		if ok then
+			pending[purchaseId] = nil
+			delivered += 1
+			print(`[MonetizationService] {player.Name} : don à refaire de {key} (reçu {purchaseId}) donné au {tries + 1}e essai : {detail}`)
+			logPending(player, key, "Delivered", tries)
+		else
+			tries += 1
+			entry.Tries = tries
+			if tries >= maxTries then
+				warn(`[MonetizationService] {player.Name} : don de {key} (reçu {purchaseId}) en erreur ({detail}), plafond de {maxTries} essais atteint : gardé dans PendingGrants, à compenser à la main`)
+				logPending(player, key, "Capped", tries)
+			else
+				warn(`[MonetizationService] {player.Name} : don à refaire de {key} (reçu {purchaseId}) encore en erreur ({detail}), essai {tries}/{maxTries}`)
+			end
+		end
+	end
+	if delivered > 0 then
+		DataService.Save(player)
+	end
 end
 
 local function processReceipt(receipt: { [string]: any }): Enum.ProductPurchaseDecision
@@ -1506,7 +1604,7 @@ local function onPlayerAdded(player: Player)
 	if states[player] then
 		return
 	end
-	states[player] = { known = {}, owned = {}, bought = {}, sessionStart = nil, boostUntil = nil, boostEndsAt = nil, starterEndsAt = nil }
+	states[player] = { known = {}, owned = {}, bought = {}, sessionStart = nil, boostUntil = nil, boostEndsAt = nil, starterEndsAt = nil, pendingAt = nil, pendingLoad = nil }
 	if enabled then
 		task.spawn(checkPasses, player)
 	end
@@ -1522,6 +1620,10 @@ local function onProfileLoaded(player: Player)
 		return
 	end
 	state.sessionStart = os.time()
+	-- 29/11 (don raté) : dons à refaire essayés PendingFirstDelay s après le chargement (boutique posée), puis toutes les
+	-- PendingRetry s (suivi du Heartbeat, plus bas).
+	state.pendingAt = os.clock() + Monetization.Receipts.PendingFirstDelay
+	state.pendingLoad = true
 	-- Réponses de Roblox arrivées avant le profil : elles l'emportent sur le cache.
 	for key in state.known do
 		writeCache(player, key, state.owned[key] == true)
@@ -1657,8 +1759,10 @@ local function onTestAttribute()
 	end
 	local purchaseId = `STUDIO-{testSession}-{testCount}`
 	local testSale = sale :: Sale
+	-- 29/11 : Id du produit, pour un don à refaire (PendingGrants) ; 0 si l'offre n'est pas créée (jamais redonné ici).
+	local testProductId = if testSale.pack then testSale.pack.Id elseif testSale.tier then testSale.tier.Id else testSale.product.Id
 	task.spawn(function()
-		local decision = processSale(player, data, testSale, purchaseId)
+		local decision = processSale(player, data, testSale, testProductId, purchaseId)
 		print(`[MonetizationService] test : {key} pour {player.Name} (reçu {purchaseId}) → {decision.Name}`)
 	end)
 end
@@ -1887,6 +1991,17 @@ function MonetizationService.Init()
 			local ok, err = pcall(tickPlayer :: any, player, state) -- :: any : sans lui, l'ancien solveur croit que pcall ne renvoie qu'une valeur
 			if not ok then
 				warn(`[MonetizationService] suivi de {player.Name} : {err}`)
+			end
+			-- 29/11 (don raté) : dons à refaire (PendingGrants), boutique coupée comprise (lots de la caisse).
+			local pendingAt = state.pendingAt
+			if pendingAt and os.clock() >= pendingAt then
+				local onLoad = state.pendingLoad == true
+				state.pendingAt = os.clock() + Monetization.Receipts.PendingRetry
+				state.pendingLoad = nil
+				local pendingOk, pendingErr = pcall(retryPending :: any, player, onLoad)
+				if not pendingOk then
+					warn(`[MonetizationService] dons à refaire de {player.Name} : {pendingErr}`)
+				end
 			end
 		end
 	end)

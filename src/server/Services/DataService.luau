@@ -224,6 +224,7 @@ local TEMPLATE: Data = {
 	Tutorial = { Step = 0, Done = false, Gifts = {} }, -- Gifts : vague 61 (a199), dons du tuto déjà versés
 	Lifetime = { Heists = 0, Steals = 0, Defenses = 0, PlaySeconds = 0, BestIncome = 0 }, -- BestIncome : vague 50 (a161), LeaderboardService
 	Purchases = {}, -- [PurchaseId] = os.time() du don (MonetizationService)
+	PendingGrants = {}, -- 29/11 : [PurchaseId] = don payé à refaire (MonetizationService), sans changement de version
 	Monetization = { Passes = {}, StarterPack = false, OpenNowCredit = 0 }, -- v3
 	Boosts = { Cash = 0 }, -- v3
 	Index = {}, -- v4 : [ItemId] = os.time() de la découverte (IndexService)

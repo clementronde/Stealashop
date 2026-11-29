@@ -100,6 +100,9 @@ local Events: { [string]: string } = {
 	HighRarityOpened = "HighRarityOpened", -- objet de rareté haute (HighRarities) sorti d'un colis et porté ; champs Rarity, Zone, Source
 	ItemSold = "ItemSold", -- vente au receleur ou depuis l'écran Display (PawnShopService) ; valeur = objets vendus ; champs Rarity (Bulk si plusieurs), Items
 	LoadingTime = "LoadingTime", -- fin de l'écran de chargement (FunnelService, une fois par session) ; valeur = secondes depuis le lancement du client
+	-- 29/11 (don raté, MonetizationService) : don d'un achat Robux en erreur, gardé dans PendingGrants ; valeur = essais ratés ;
+	-- champs Product (clé du produit), Stage (Failed : 1er don raté ; Delivered : redonné ; Capped : plafond d'essais atteint)
+	PurchasePending = "PurchasePending",
 }
 
 local Telemetry = {

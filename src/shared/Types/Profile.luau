@@ -129,6 +129,14 @@ export type Monetization = {
 	OpenNowCredit: number, -- secondes d'« Ouvrir maintenant » payées sans colis à ouvrir, retirées des prochains colis posés
 }
 
+-- 29/11 (don raté) : un achat Robux payé dont le don a levé une erreur, à redonner (MonetizationService, PendingGrants).
+export type PendingGrant = {
+	ProductId: number, -- Id du produit développeur du reçu (celui du jeu où le profil vit)
+	Key: string, -- clé du produit (Config/Monetization), pour la sortie
+	At: number, -- os.time() du reçu
+	Tries: number, -- essais de don ratés, celui du reçu compris
+}
+
 -- Boosts temporaires (v3) : secondes restantes, comptées seulement pendant le jeu.
 export type Boosts = {
 	Cash: number, -- boost ×2 argent (pack de départ ; récompenses plus tard)
@@ -312,6 +320,10 @@ export type Data = {
 	-- un retour exact (Shared/EconomyProfile). Sans changement de version.
 	DefensesRetired: boolean?, -- a515 (Cantin, 27/11) : true quand DataService a retiré Bodyguards et DoorGuard de
 	-- SkillTree (profils DEV et TEST seulement, une fois) ; false dans le gabarit. Sans changement de version.
+	PendingGrants: { [string]: PendingGrant }?, -- 29/11 (don raté) : [PurchaseId] = achat Robux payé dont le don a levé
+	-- une erreur (MonetizationService) ; noté dans Purchases quand même (jamais deux dons du reçu), redonné plus tard et
+	-- retiré dans la même exécution que le don réussi. Champ facultatif, sans changement de version : {} dans le gabarit
+	-- (absent = aucun don à refaire). Jamais retiré sans don : au-delà de Receipts.PendingMaxTries essais, il reste.
 	-- Partie 2 : Defenses, Rebirths, ajoutés par migration (Version = 9 et suivantes : la v2 est prise
 	-- par le catalogue d'objets v2, la v3 par la boutique Robux, la v4 par l'index, la v5 par les colis
 	-- sur les présentoirs, la v6 par les gains hors ligne, la v7 par les colis dans l'inventaire, la v8
