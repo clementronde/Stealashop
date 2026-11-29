@@ -9,6 +9,7 @@
 --   odds(zone, n)          bas × (haut / bas)^v, v = ln(n) / ln(OddsRef) borné à [0, 1] ; n = la vraie cote du plan ;
 --   ease(t)                1 − (1 − t)^Ease : montée rapide puis lente (Ease = 2 : 0,44 à 25 %, 0,75 à 50 %) ;
 --   rise(zone, kind, final, t)  valeur montrée à la part t de l'ouverture : bas × (final / bas)^ease(t), de bas à final ;
+--                          pour la luck, bas = 1 (Cantin 29/11 : le premier multiplicateur vu est toujours ×1) ;
 --   progress(value, from, to, linear)  part de la montée faite (0 à 1) d'une valeur réelle entre from et to.
 -- Toutes croissantes : un meilleur tirage ou un objet plus rare donne toujours un plus grand nombre ; le bas d'une zone
 -- est le haut de la précédente (aucune valeur d'une zone sous une valeur de la zone d'en dessous).
@@ -103,8 +104,10 @@ function ZoneLuckScale.ease(t: number): number
 	return 1 - (1 - x) ^ math.max(power or 1, 0.01)
 end
 
+-- Cantin 29/11 (bug « on rentre dans une boutique et on voit tout de suite ×100 ») : la luck montrée part toujours de ×1
+-- au début de l'ouverture, puis monte jusqu'à la valeur de la zone ; la cote garde son départ au bas de la zone.
 function ZoneLuckScale.rise(zone: number, kind: Kind, final: number, t: number): number
-	local lo = boundsOf(kind, zone)
+	local lo = if kind == "Luck" then 1 else boundsOf(kind, zone)
 	local top = math.max(finite(final) or lo, lo)
 	return lo * (top / lo) ^ ZoneLuckScale.ease(t)
 end
