@@ -722,6 +722,13 @@ local Features = {
 	ZoneLuckScale = false,
 	-- La même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev), comme les autres nouveautés.
 	ZoneLuckScaleDev = true,
+	-- 29/11 (Cantin : Grab part au Triggered, avant la réponse du serveur) : prise d'un objet du rayon refusée par le
+	-- serveur (pas d'attribut Carrying après l'attente de HeistController, ≈ 0,35 s + l'aller-retour réseau, 1,2 s au
+	-- plus) : le geste Grab s'arrête en fondu court (HeistController) ; aucune boucle de portage ni colis en main, comme
+	-- avant. Interrupteur PROD (partout) : false (règle C2 : pas encore de test humain) ; false = Grab joue jusqu'au bout.
+	GrabRefusedStop = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GrabRefusedStopDev = true,
 }
 
 export type Features = typeof(Features)
