@@ -6,6 +6,9 @@
 --   TEST  « Steal a shop [TEST] »  GameId 10778712931, copie du DEV pour les testeurs : traité comme le DEV
 --         (Config/ProductIds.IsDev, Config/Economy.IsDev, variantes …Dev), mais achats
 --         Robux et badges coupés (ProductIds.IsTest, ProductIds.PurchasesDisabled : les Ids du DEV n'y existent pas)
+--   LAB   « 11292026_1 » (groupe du studio)  GameId 10779757060, place 97573431489081 (29/11, Cantin) : place d'essais
+--         isolée (ses propres DataStores) pour les Plays automatiques ; traitée exactement comme le jeu TEST (IsTestFor
+--         vrai : comme le DEV, achats Robux et badges coupés)
 --   PROD  tout autre jeu : la PROD (GameId 10774998269), Studio hors ligne (GameId 0), les bancs
 --
 -- Le réglage « Auto / Dev / Prod » reste Config/ProductIds.Environment.
@@ -23,6 +26,7 @@
 local DEV_GAME_ID = 10774974820
 local TEST_GAME_ID = 10778712931
 local PROD_GAME_ID = 10774998269
+local LAB_GAME_ID = 10779757060
 
 -- a501 (26/11, Cantin) : reset du TEST = changer TestStoreName et republier la place TEST.
 -- Le jeu TEST a ses propres DataStores : les profils dans TestStoreName, les classements (tous et de la semaine) avec
@@ -40,7 +44,7 @@ local function isDevFor(gameId: number?): boolean
 end
 
 local function isTestFor(gameId: number?): boolean
-	return known(gameId) and gameId == TEST_GAME_ID
+	return known(gameId) and (gameId == TEST_GAME_ID or gameId == LAB_GAME_ID)
 end
 
 local function isDevLikeFor(gameId: number?): boolean
@@ -60,6 +64,8 @@ local GameEnv = {
 	DevGameId = DEV_GAME_ID,
 	TestGameId = TEST_GAME_ID,
 	ProdGameId = PROD_GAME_ID,
+	LabGameId = LAB_GAME_ID,
+	IsLab = GAME_ID == LAB_GAME_ID,
 	TestStoreName = TEST_STORE_NAME,
 	TestDataSuffix = TEST_DATA_SUFFIX,
 	IsDevFor = isDevFor,
