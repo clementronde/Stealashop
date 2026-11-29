@@ -71,5 +71,25 @@ local text = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("S
 if text then
 	each(text, PETIT, "petits")
 end
+-- Panneaux du couloir (réglés par surfacegui_distance.luau à 150) qui se lisent depuis la place du hub et le point
+-- d'apparition, à 151-152 studs : vu à l'avant/après du 29/11 (le « WELCOME » disparaissait de la place). GRAND.
+local signs = workspace:FindFirstChild("Map")
+signs = signs and signs:FindFirstChild("Zone_1")
+signs = signs and signs:FindFirstChild("Street_Zone1")
+signs = signs and signs:FindFirstChild("Signs")
+for _, name in { "WelcomeSign", "TownMap" } do
+	local m = signs and signs:FindFirstChild(name)
+	if m then
+		for _, g in m:GetDescendants() do
+			if g:IsA("SurfaceGui") and not inWorkFolder(g) then
+				if g:GetAttribute("MaxDistanceAvant") == nil then
+					g:SetAttribute("MaxDistanceAvant", g.MaxDistance)
+				end
+				g.MaxDistance = GRAND
+				counts.grands += 1
+			end
+		end
+	end
+end
 return string.format("%d parcelles, %d gabarits, %d arches et mur de nuit, %d texte de la zone safe",
 	counts.parcelles, counts.gabarits, counts.grands, counts.petits)
