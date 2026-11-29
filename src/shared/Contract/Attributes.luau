@@ -100,6 +100,7 @@ local Attributes = {
 		{ Name = "RarityColor", On = "palier Assets/UI/ShopCardBg/<Rareté> (avec BorderColor, IconScale…)", By = "Shared/ShopCardTier" },
 		-- Posé par le code, lu par le client
 		{ Name = "BoxZone", On = "Model d'un colis (tag ShelfBox), posé par le serveur : zone écrite « ZONE N » (a517)", By = "Shared/BoxZoneTag, BoxZoneTagController, RevealController" },
+		{ Name = "GuardStunned", On = "Player attrapé, pendant l'étourdissement de capture (booléen, GuardService ; seulement Features.NoHitWhenCaught allumé, 29/11)", By = "HitController, ShatterController" },
 	} :: { { Name: string, On: string, By: string } },
 }
 

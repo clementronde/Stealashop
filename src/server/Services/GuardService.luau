@@ -713,6 +713,14 @@ GuardService._CatchRagdoll = (function(): any
 	end)
 	return if ok and type(result) == "table" then result else nil
 end)() :: any
+-- 29/11 (règle de Cantin, Features.NoHitWhenCaught / NoHitWhenCaughtDev) : Guard/Switch, pour l'attribut GuardStunned
+-- (stun, plus bas). Absent (faux arbres des bancs plus anciens) : coupé, aucun attribut.
+GuardService._Switch = (function(): any
+	local ok, result = pcall(function(): any
+		return require((script.Parent :: any).Guard.Switch)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)() :: any
 
 local guards: { Guard } = {} -- vigiles de jour
 -- Heure (os.clock) où le dernier vigile de jour d'un magasin est parti (rentré, effacé…) : la vitrine
@@ -2389,15 +2397,33 @@ end
 
 -- Capture ---------------------------------------------------------------------------------
 
+-- 29/11 (Features.NoHitWhenCaught) : attribut du Player posé pendant l'étourdissement de capture (stunTokens), lu par
+-- HitController et ShatterController (même nom) : un coup engagé dont le marqueur Impact n'est pas encore passé s'arrête,
+-- sans HitWindow ni retour local. Seulement règle allumée (coupée : aucun attribut, comme avant). WindowService refuse le
+-- coup de son côté (IsStunned), attribut ou non. Champs et non locales : le module est à la limite de 200 locales du
+-- compilateur Luau (au niveau du fichier).
+GuardService._StunnedAttribute = "GuardStunned"
+GuardService._NoHitWhenCaught = function(): boolean
+	local switch = GuardService._Switch
+	return switch ~= nil and switch.On("NoHitWhenCaught") == true
+end
+
 -- Immobilise le joueur `duration` s ; un nouvel appel remplace le précédent.
 local function stun(player: Player, duration: number)
 	local token = (stunTokens[player] or 0) + 1
 	stunTokens[player] = token
 	StatsService.SetSpeedModifier(player, STUN_KEY, 0)
+	local attribute = GuardService._StunnedAttribute
+	if GuardService._NoHitWhenCaught() then
+		player:SetAttribute(attribute, true)
+	end
 	task.delay(duration, function()
 		if stunTokens[player] == token then
 			stunTokens[player] = nil
 			StatsService.SetSpeedModifier(player, STUN_KEY, nil)
+			if player:GetAttribute(attribute) ~= nil then
+				player:SetAttribute(attribute, nil)
+			end
 		end
 	end)
 end

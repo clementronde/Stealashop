@@ -32,6 +32,12 @@
 -- serveur l'aurait refusé). WindowService ne change pas : il mesure la portée à la réception,
 -- donc au moment où le coup touche.
 --
+-- Attrapé (29/11, règle de Cantin, Features.NoHitWhenCaught : attribut GuardStunned du Player, posé par GuardService
+-- pendant l'étourdissement de capture, seulement règle allumée) : un coup engagé dont le HitWindow n'est pas encore parti
+-- est interrompu dès que l'attribut arrive (piste du coup arrêtée, fondu de CAUGHT_FADE s ; ni HitWindow ni retour local :
+-- ShatterController ne joue pas son impact non plus) ; un clic pendant l'étourdissement ne lance rien. Un coup déjà parti
+-- garde ses effets. Sans l'attribut (règle coupée) : comme avant.
+--
 -- Cible d'événement (camion de l'événement, liaison L-049) : un modèle taggé HitTarget par
 -- WindowService, visé comme une vitrine (même portée, même « devant lui », même coup au marqueur
 -- Impact, même HitWindow), la boîte du modèle tenant lieu de vitre. Seule différence : pas de retour
@@ -102,6 +108,8 @@ local WINDOW_TAGS = { "NPCStore", PLOT_TAG } -- contrat 2.1
 local HIT_TARGET_TAG = "HitTarget" -- posé par WindowService sur une cible d'événement (hors contrat 2.1)
 local DEFAULT_ANIMATION = "HitWindow"
 local IMPACT_MARKER = "Impact" -- marqueur de HitWindow et HitWindowHeavy (2.4)
+local CAUGHT_ATTRIBUTE = "GuardStunned" -- posé par GuardService sur le Player (même nom dans ShatterController)
+local CAUGHT_FADE = 0.1 -- fondu de la piste du coup interrompu par la capture
 
 local MIN_INTERVAL = 1 / Balance.Hit.MaxHitsPerSecond
 -- Attente max du marqueur Impact : la même que le retour local (ShatterController), pour que le
@@ -122,6 +130,7 @@ type PendingHit = {
 	Character: Model,
 	Sent: boolean, -- déjà parti (ou abandonné) : plus rien ne le renvoie
 	Connection: RBXScriptConnection?, -- marqueur Impact de la piste jouée pour ce clic
+	Track: AnimationTrack?, -- piste du coup (arrêtée si la capture l'interrompt)
 }
 
 local HitController = {}
@@ -256,8 +265,13 @@ local function strike(windowId: string, point: Vector3, isWindow: boolean)
 	end
 end
 
+-- 29/11 : le joueur local est attrapé (attribut GuardStunned, règle NoHitWhenCaught allumée).
+local function isCaught(): boolean
+	return player:GetAttribute(CAUGHT_ATTRIBUTE) ~= nil
+end
+
 -- Envoie le coup en attente `hit`, une seule fois, quel que soit celui qui l'appelle en premier
--- (marqueur, délai max, clic suivant).
+-- (marqueur, délai max, clic suivant). Attrapé entre-temps : interrompu (piste arrêtée, rien d'envoyé).
 local function sendHit(hit: PendingHit)
 	if hit.Sent then
 		return
@@ -270,6 +284,15 @@ local function sendHit(hit: PendingHit)
 	end
 	if pending == hit then
 		pending = nil
+	end
+	if isCaught() then
+		local track = hit.Track
+		if track then
+			pcall(function()
+				track:Stop(CAUGHT_FADE)
+			end)
+		end
+		return
 	end
 	if canStrike(hit.Tool, hit.Character) then
 		strike(hit.WindowId, hit.Point, hit.IsWindow)
@@ -301,6 +324,7 @@ local function deferHit(
 		Character = character,
 		Sent = false,
 		Connection = nil,
+		Track = track,
 	}
 	pending = hit
 	-- Branché après le Play de ce clic : un marqueur de la lecture précédente ne peut pas l'atteindre.
@@ -338,6 +362,9 @@ local function onActivated(tool: Tool, due: boolean?)
 	local root = character:FindFirstChild("HumanoidRootPart")
 	if humanoid == nil or humanoid.Health <= 0 or root == nil or not root:IsA("BasePart") then
 		return
+	end
+	if isCaught() then
+		return -- 29/11 : attrapé, aucun coup lancé (le serveur le refuserait)
 	end
 	-- Rythme tenu sur la durée : un coup parti à peine en retard sur son heure prévue (une image, le délai du
 	-- clic gardé : un quart de période au plus) ne retarde pas le suivant, dû MIN_INTERVAL après cette heure
@@ -405,6 +432,13 @@ function HitController.Start()
 			truck = result :: any
 		end
 	end
+	-- 29/11 : la capture interrompt tout de suite le coup en attente (sans attendre son marqueur Impact).
+	player:GetAttributeChangedSignal(CAUGHT_ATTRIBUTE):Connect(function()
+		local hit = pending
+		if hit and isCaught() then
+			sendHit(hit)
+		end
+	end)
 	player.CharacterAdded:Connect(watchCharacter)
 	if player.Character then
 		watchCharacter(player.Character)
