@@ -13,7 +13,7 @@ Réserve commune à tous les contrôles de portée : la position du personnage v
 
 ### Ce que le client peut obtenir en affirmant seul (par priorité)
 
-1. **`ClaimBubble` : le serveur ne sait pas qu'un humain a cliqué, et chaque bulle prise donne de la Speed.**
+1. **`ClaimBubble` : le serveur ne sait pas qu'un humain a cliqué, et chaque bulle prise donne de la Speed.** **Décision de Cantin (29/11) : on laisse** (un script ne gagne pas plus qu'un joueur attentif : +60 % au plus, bulles tirées et plafonnées par le serveur).
    - Ce que le serveur observe : il fait naître chaque bulle (une toutes les 4 à 6 s, 2 au plus, `Config/Bubbles`), vérifie qu'elle est au joueur, qu'il est sur le tapis, et qu'elle a au moins 0,4 s (`ClaimMinAge`) et au plus 6 s.
    - Le trou : le clic lui-même n'est qu'une affirmation. `BubbleSpawn` donne l'id au client, qui peut tout prendre automatiquement à 0,4 s (`src/server/Services/BubbleService.luau:131-176`).
    - Ce que ça rapporte : le multiplicateur moyen des chances est d'environ 3,05. Un auto-clic gagne donc environ +60 % de Speed par rapport au tapis AFK (lui-même autorisé), sans aucune présence.
