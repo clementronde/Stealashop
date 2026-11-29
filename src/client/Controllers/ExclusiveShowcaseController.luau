@@ -110,6 +110,20 @@ local function notForSale(pack: CratePack?): string?
 	return nil
 end
 
+-- a290 (L-270) : signal de clic de Controllers/UI/Motion.Activated (relâché dans le bord du bouton écrasé par
+-- Press = Squash compris, un seul clic par appui), comme les autres contrôleurs ; sans Motion (banc), l'Activated de Roblox.
+local function clicked(button: GuiButton): RBXScriptSignal
+	local ui = script.Parent:FindFirstChild("UI")
+	local module = if ui then ui:FindFirstChild("Motion") else nil
+	if module and module:IsA("ModuleScript") then
+		local ok, motion = pcall(require, module)
+		if ok and type(motion) == "table" and type((motion :: any).Activated) == "function" then
+			return (motion :: any).Activated(button)
+		end
+	end
+	return button.Activated
+end
+
 local function buy()
 	local pack = packOf()
 	local reason = notForSale(pack)
@@ -191,7 +205,7 @@ local function makeBillboard(showcase: Showcase, adornee: Instance)
 	paintBillboard(billboard)
 	local button = Find.path(billboard, SHOWCASE.BuyButton)
 	if button and button:IsA("GuiButton") then
-		(button :: GuiButton).Activated:Connect(buy)
+		clicked(button :: GuiButton):Connect(buy)
 	elseif button and button:IsA("GuiObject") then
 		(button :: GuiObject).InputBegan:Connect(function(input: InputObject)
 			local kind = input.UserInputType
