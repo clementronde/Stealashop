@@ -144,6 +144,7 @@
 -- branché (DEV-101, les
 -- récompenses quotidiennes et de temps de jeu le donnent, Partie 2, 3.3) : temps restant gardé dans
 -- Boosts.Cash, compté seulement en jeu, attribut CashBoostEndsAt, ×2 dans DisplayService.GetIncomeMultiplier.
+-- 29/11 : son suivi (Heartbeat) n'est branché que pendant un boost en cours (« Suivi des boosts, à la demande »).
 --
 -- Crochet de test, STUDIO SEULEMENT (Ids encore à 0 : aucun achat réel possible) :
 -- workspace:SetAttribute("MonetizationTest", "<joueur> <Clé>") (barre de commande serveur ; joueur =
@@ -306,6 +307,9 @@ local crateRandom = Random.new()
 type LuckSlice = { multiplier: number, remaining: number, by: string }
 local luckQueue: { LuckSlice } = {}
 local luckClock: number? = nil -- os.clock() du dernier décompte ; nil file vide
+-- 29/11 (boucle à la demande) : branche le suivi des boosts s'il ne tourne pas (voir « Suivi des boosts », plus bas).
+-- Appelé au départ d'un boost ×2 argent, d'une chance personnelle ou du serveur et au chargement d'un profil qui en a un.
+local startBoostLoop: () -> () = function() end
 
 ------------------------------------------------------------------------------
 -- Outils
@@ -511,6 +515,7 @@ local function addBoost(player: Player, seconds: number): boolean
 	boosts.Cash = left
 	state.boostEndsAt = serverNow() + left
 	setAttribute(player, BOOST_ATTRIBUTE, state.boostEndsAt)
+	startBoostLoop()
 	return true
 end
 
@@ -1166,6 +1171,7 @@ local function grantServerLuck(player: Player, product: Product): string
 	table.insert(luckQueue, { multiplier = multiplier, remaining = minutes * 60, by = player.DisplayName })
 	luckClock = luckClock or os.clock()
 	publishLuck()
+	startBoostLoop()
 	local label, length = `×{multiplier}`, `{minutes} min`
 	local message = if running and running > multiplier
 		then string.format(config.Messages.Queued, player.DisplayName, label, length, `×{running}`)
@@ -1184,6 +1190,7 @@ local function grantPersonalLuck(player: Player, data: Data): string
 	local endsAt = now + minutes * 60
 	boosts.PersonalLuckEndsAt = endsAt
 	publishPersonalLuck(player, factor, endsAt)
+	startBoostLoop()
 	notify(player, string.format(MESSAGES.PersonalLuck, tostring(factor), tostring(minutes)))
 	return `chance personnelle ×{factor} {minutes} min{if before > 0 then ` (dose en cours, {duration(before)} restantes : repart à {minutes} min)` else ""}`
 end
@@ -1621,7 +1628,7 @@ local function onProfileLoaded(player: Player)
 	end
 	state.sessionStart = os.time()
 	-- 29/11 (don raté) : dons à refaire essayés PendingFirstDelay s après le chargement (boutique posée), puis toutes les
-	-- PendingRetry s (suivi du Heartbeat, plus bas).
+	-- PendingRetry s (pendingStep, plus bas).
 	state.pendingAt = os.clock() + Monetization.Receipts.PendingFirstDelay
 	state.pendingLoad = true
 	-- Réponses de Roblox arrivées avant le profil : elles l'emportent sur le cache.
@@ -1639,11 +1646,13 @@ local function onProfileLoaded(player: Player)
 		state.boostUntil = os.clock() + saved
 		state.boostEndsAt = serverNow() + saved
 		setAttribute(player, BOOST_ATTRIBUTE, state.boostEndsAt)
+		startBoostLoop()
 	end
 	-- a489 : dose Luck3 encore en cours (heure serveur) : attributs remis ; finie ou modèle R2 coupé : rien.
 	local luckEndsAt = if boosts then finite(boosts.PersonalLuckEndsAt) else 0
 	if OpenLuck.V2 and luckEndsAt > serverNow() then
 		publishPersonalLuck(player, LUCK_V2.PersonalFactor, luckEndsAt)
+		startBoostLoop()
 		log(`{player.Name} : chance personnelle ×{LUCK_V2.PersonalFactor} encore {duration(luckEndsAt - serverNow())}`)
 	end
 	local left = if enabled then starterLeft(data, state) else 0
@@ -1926,6 +1935,89 @@ local function installHooks()
 	end
 end
 
+------------------------------------------------------------------------------
+-- Suivi des boosts, à la demande (29/11)
+------------------------------------------------------------------------------
+
+-- Règle de sortie : une fonction éteinte ne fait ni minuteur ni écriture de profil. Boutique coupée, le suivi (boost ×2
+-- argent des récompenses, gardé exprès (DEV-101), chance personnelle, chance du serveur) n'est branché que pendant un
+-- boost en cours (startBoostLoop) et se débranche au tour où plus rien ne tourne. Boutique allumée : toujours branché
+-- (offre du pack de départ, Ouvrir maintenant, +4 Displays). Mêmes tours de TICK s qu'avant, donc mêmes fins.
+local boostConnection: RBXScriptConnection? = nil
+local boostElapsed = 0
+
+local function boostsRunning(): boolean
+	if enabled or luckClock ~= nil then
+		return true
+	end
+	for player, state in states do
+		if state.boostUntil ~= nil or type(player:GetAttribute(LUCK_V2.PersonalEndsAtAttribute)) == "number" then
+			return true
+		end
+	end
+	return false
+end
+
+local function boostStep(dt: number)
+	boostElapsed += dt
+	if boostElapsed < TICK then
+		return
+	end
+	boostElapsed = 0
+	if luckClock ~= nil then -- vague 72 : chance du serveur en cours
+		local ok, err = pcall(function()
+			advanceLuck()
+			publishLuck()
+		end)
+		if not ok then
+			warn(`[MonetizationService] chance du serveur : {err}`)
+		end
+	end
+	for player, state in states do
+		local ok, err = pcall(tickPlayer :: any, player, state) -- :: any : sans lui, l'ancien solveur croit que pcall ne renvoie qu'une valeur
+		if not ok then
+			warn(`[MonetizationService] suivi de {player.Name} : {err}`)
+		end
+	end
+	local connection = boostConnection
+	if connection and not boostsRunning() then
+		connection:Disconnect()
+		boostConnection = nil
+		log("suivi des boosts débranché : plus aucun boost en cours")
+	end
+end
+
+startBoostLoop = function()
+	if boostConnection == nil then
+		boostElapsed = 0
+		boostConnection = RunService.Heartbeat:Connect(boostStep)
+	end
+end
+
+-- 29/11 (don raté) : dons à refaire (PendingGrants), boutique coupée comprise (lots de la caisse). Toujours branché,
+-- règles inchangées (sorti de la boucle du suivi des boosts, qui ne tourne plus qu'à la demande).
+local pendingElapsed = 0
+
+local function pendingStep(dt: number)
+	pendingElapsed += dt
+	if pendingElapsed < TICK then
+		return
+	end
+	pendingElapsed = 0
+	for player, state in states do
+		local pendingAt = state.pendingAt
+		if pendingAt and os.clock() >= pendingAt then
+			local onLoad = state.pendingLoad == true
+			state.pendingAt = os.clock() + Monetization.Receipts.PendingRetry
+			state.pendingLoad = nil
+			local pendingOk, pendingErr = pcall(retryPending :: any, player, onLoad)
+			if not pendingOk then
+				warn(`[MonetizationService] dons à refaire de {player.Name} : {pendingErr}`)
+			end
+		end
+	end
+end
+
 function MonetizationService.Init()
 	enabled = Features.RobuxShop == true
 	if enabled then
@@ -1971,40 +2063,12 @@ function MonetizationService.Init()
 		end)
 	end
 
-	local elapsed = 0
-	RunService.Heartbeat:Connect(function(dt: number)
-		elapsed += dt
-		if elapsed < TICK then
-			return
-		end
-		elapsed = 0
-		if luckClock ~= nil then -- vague 72 : chance du serveur en cours
-			local ok, err = pcall(function()
-				advanceLuck()
-				publishLuck()
-			end)
-			if not ok then
-				warn(`[MonetizationService] chance du serveur : {err}`)
-			end
-		end
-		for player, state in states do
-			local ok, err = pcall(tickPlayer :: any, player, state) -- :: any : sans lui, l'ancien solveur croit que pcall ne renvoie qu'une valeur
-			if not ok then
-				warn(`[MonetizationService] suivi de {player.Name} : {err}`)
-			end
-			-- 29/11 (don raté) : dons à refaire (PendingGrants), boutique coupée comprise (lots de la caisse).
-			local pendingAt = state.pendingAt
-			if pendingAt and os.clock() >= pendingAt then
-				local onLoad = state.pendingLoad == true
-				state.pendingAt = os.clock() + Monetization.Receipts.PendingRetry
-				state.pendingLoad = nil
-				local pendingOk, pendingErr = pcall(retryPending :: any, player, onLoad)
-				if not pendingOk then
-					warn(`[MonetizationService] dons à refaire de {player.Name} : {pendingErr}`)
-				end
-			end
-		end
-	end)
+	-- 29/11 (boucle à la demande) : boutique allumée, le suivi tourne toujours ; coupée, seulement pendant un boost
+	-- (startBoostLoop, déjà appelé ici si un profil chargé plus haut en a un). Les dons à refaire ont leur boucle.
+	if enabled then
+		startBoostLoop()
+	end
+	RunService.Heartbeat:Connect(pendingStep)
 
 	if not enabled then
 		print("[MonetizationService] Features.RobuxShop = false : boutique Robux coupée (ni gamepass, ni bonus de revenus) ; seul le boost ×2 argent des récompenses reste")

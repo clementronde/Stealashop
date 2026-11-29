@@ -843,11 +843,15 @@ end
 -- panneau admin, vieux tuto jamais fini...). Sans cette règle, chaque objet porté, de n'importe quel magasin, faisait
 -- passer à l'étape 4 (transition) et rallumait la flèche vers sa boutique, et le rangement la ramenait à l'étape 2.
 -- Impossible dans un vrai tuto : on n'expose qu'à l'étape 5, le vol du bot est à l'étape 11. Raison, ou nil.
+-- 29/11 (suite de L-453) : à l'étape 5 et après (tapis, comptoirs, zone 2, bot), même règle avec les deux signaux qui
+-- restent impossibles dans un vrai tuto : un vol à un vrai joueur (le vol au bot des étapes 11 à 14 ne compte pas dans
+-- Lifetime.Steals, PvPService) ou une renaissance. L'objet exposé ne compte plus : c'est l'étape 5 du tuto elle-même.
+-- L'argent, les braquages et le temps de jeu ne comptent pas non plus (comme hasPlayed) : un vrai nouveau joueur en a.
 local function staleTutorial(session: Session, data: Data): string?
-	if session.forced or session.step > STEP_PLACE then
+	if session.forced then
 		return nil
 	end
-	if next(data.Display) ~= nil then
+	if session.step <= STEP_PLACE and next(data.Display) ~= nil then
 		return "objet déjà exposé"
 	elseif data.Lifetime.Steals > 0 then
 		return "vols entre joueurs déjà faits"
