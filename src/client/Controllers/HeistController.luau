@@ -56,6 +56,7 @@ local ShelfOpenState = require(Shared:WaitForChild("ShelfOpenState"))
 -- Ce que ce contrôleur utilise d'AnimationController (a09).
 type AnimationApi = {
 	PlayPlayer: (name: string) -> AnimationTrack?,
+	StopPlayer: ((name: string, fadeTime: number?) -> ())?, -- prise refusée (GrabRefusedStop) ; absent : Grab joue jusqu'au bout
 }
 
 type TimerListener = (storeId: string, endsAt: number, police: boolean) -> () -- police : vague 40
@@ -106,6 +107,16 @@ local ITEM_ACTION_TEXT = "Steal"
 local ITEM_PROMPT_NAME = "ShelfItemPrompt"
 local OPEN_PENDING_TIME = 1
 
+-- Prise refusée (29/11, Cantin : pour la V1, Grab part tout de suite au Triggered, avant la réponse du serveur ;
+-- Features.GrabRefusedStop / GrabRefusedStopDev). Le serveur ne répond rien à un refus : le client le sait à l'absence
+-- de l'attribut Carrying (CarryService) à la fin d'une attente (grabRefusalDelay), et arrête alors Grab en fondu court.
+-- Rien d'autre à remettre : la boucle CarryIdle/CarryRun, le colis tenu et sa pose ne partent qu'à l'arrivée de
+-- Carrying (CarryController, AnimationController.SetCarrying). Prise acceptée mais Carrying arrivé après l'attente : le
+-- portage part quand même, directement en boucle (AfterGrab sans Grab en cours). V0 proposés, absents du doc :
+local GRAB_REFUSAL_WAIT = 0.35 -- s, avant l'aller-retour réseau
+local GRAB_REFUSAL_MAX = 1.2 -- s, attente la plus longue
+local GRAB_REFUSAL_FADE = 0.15 -- s, fondu de l'arrêt de Grab
+
 local IS_STUDIO = RunService:IsStudio()
 
 local localPlayer = Players.LocalPlayer
@@ -123,6 +134,7 @@ local rarityBySlot: { [string]: string } = {} -- SlotId → rareté du dernier c
 local itemPrompts: { [Model]: ProximityPrompt } = {} -- objets sortis (tag ShelfItem) → leur invite
 local itemLandedConnections: { [Model]: RBXScriptConnection } = {} -- a264 : objet sorti → suivi de Landed
 local saidItemSlot = false
+local grabToken = 0 -- Grab lancés par une prise (attente de Carrying de la prise refusée)
 
 local function inside(part: BasePart, point: Vector3): boolean
 	local p = part.CFrame:PointToObjectSpace(point)
@@ -248,10 +260,55 @@ local function refreshAll()
 	refreshItems()
 end
 
+-- Interrupteur `name` de Config/Features allumé partout, ou `name`Dev allumé dans le jeu DEV (Config/ProductIds.IsDev).
+-- Module absent ou en erreur (bancs) : éteint.
+local function featureOn(name: string): boolean
+	local ok, on = pcall(function(): boolean
+		local config = Shared:WaitForChild("Config")
+		local Features = require(config:WaitForChild("Features")) :: any
+		if Features[name] == true then
+			return true
+		end
+		if Features[name .. "Dev"] ~= true then
+			return false
+		end
+		local ProductIds = require(config:WaitForChild("ProductIds")) :: any
+		return ProductIds.IsDev == true
+	end)
+	return ok and on == true
+end
+
+-- Délai d'attente de Carrying après l'appui : GRAB_REFUSAL_WAIT + deux fois GetNetworkPing (aller-retour, quelle que
+-- soit sa définition), au plus GRAB_REFUSAL_MAX.
+local function grabRefusalDelay(): number
+	local ok, ping = pcall(function(): number
+		return localPlayer:GetNetworkPing()
+	end)
+	local latency = if ok and type(ping) == "number" and ping > 0 then ping else 0
+	return math.min(GRAB_REFUSAL_WAIT + 2 * latency, GRAB_REFUSAL_MAX)
+end
+
+-- Grab n° `token` : toujours sans Carrying à la fin de l'attente = prise refusée, le geste s'arrête en fondu court.
+-- Un Grab plus récent (autre appui) a sa propre attente.
+local function stopGrabIfRefused(token: number)
+	if token ~= grabToken or localPlayer:GetAttribute(CARRYING_ATTRIBUTE) ~= nil then
+		return
+	end
+	local api = animation
+	local stop = if api then api.StopPlayer else nil
+	if stop then
+		pcall(stop, GRAB_ANIMATION, GRAB_REFUSAL_FADE)
+	end
+end
+
 local function playGrab()
 	local api = animation
 	if api then
 		pcall(api.PlayPlayer, GRAB_ANIMATION)
+		if featureOn("GrabRefusedStop") then
+			grabToken += 1
+			task.delay(grabRefusalDelay(), stopGrabIfRefused, grabToken)
+		end
 	end
 end
 

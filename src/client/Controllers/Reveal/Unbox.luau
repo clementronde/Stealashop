@@ -1335,6 +1335,34 @@ end
 
 -- Actions ----------------------------------------------------------------------------------------------------------
 
+-- Pistes Unbox_* (29/11, mesuré au LAB : chaque LoadAnimation garde ≈ 3,8 Ko, qu'un Destroy ne rend pas ; jusqu'à 12
+-- actions par colis) : chaque animation est chargée une seule fois par Animator puis rejouée, comme AnimPlayer. Le cache
+-- suit un seul Animator : un autre (réapparition, nouveau personnage) le vide, une piste d'un ancien Animator ne rejoue
+-- jamais. Un AnimationId remplacé (mise à jour de Clément, contrat 2.4) recharge la piste. Les branchements des marqueurs
+-- restent par action (stopTrack les débranche).
+type CachedTrack = { id: string, track: AnimationTrack }
+local trackCache: { animator: Animator?, tracks: { [Animation]: CachedTrack } } = { animator = nil, tracks = {} }
+
+local function trackOf(animator: Animator, animation: Animation): AnimationTrack?
+	if trackCache.animator ~= animator then
+		trackCache.animator = animator
+		table.clear(trackCache.tracks)
+	end
+	local cached = trackCache.tracks[animation]
+	if cached and cached.id == animation.AnimationId then
+		return cached.track
+	end
+	local ok, loaded = pcall(function(): AnimationTrack
+		return animator:LoadAnimation(animation)
+	end)
+	if not ok then
+		return nil
+	end
+	local track = loaded :: AnimationTrack
+	trackCache.tracks[animation] = { id = animation.AnimationId, track = track }
+	return track
+end
+
 local function stopTrack(state: State, fade: number)
 	for _, connection in state.connections do
 		connection:Disconnect()
@@ -1583,13 +1611,10 @@ local function startAction(state: State, index: number)
 		return
 	end
 	local found: Animation = animation
-	local ok, loaded = pcall(function(): AnimationTrack
-		return animator:LoadAnimation(found)
-	end)
-	if not ok then
+	local track = trackOf(animator, found)
+	if track == nil then
 		return
 	end
-	local track = loaded :: AnimationTrack
 	table.insert(state.connections, track:GetMarkerReachedSignal("Impact"):Connect(function()
 		if state.track == track and not state.destroyed then
 			if strikeFeel then
@@ -1605,7 +1630,8 @@ local function startAction(state: State, index: number)
 		end
 	end))
 	table.insert(state.connections, track.Stopped:Connect(function()
-		if state.track == track then
+		-- Piste réutilisée : un Stopped en retard d'un Stop d'avant ne finit pas l'action qui la rejoue.
+		if state.track == track and not track.IsPlaying then
 			state.trackStopped = true
 		end
 	end))
@@ -1613,6 +1639,7 @@ local function startAction(state: State, index: number)
 	state.mode = "Anim"
 	pcall(function()
 		track:Play(if strikeFeel then strikeFeel.fade(action.Anim, 0.1) else 0.1)
+		track.TimePosition = 0 -- piste réutilisée : toujours du début, comme une piste neuve
 		track:AdjustSpeed(math.max(New.ActionSpeed, 0.1))
 	end)
 end

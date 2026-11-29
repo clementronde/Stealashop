@@ -188,6 +188,11 @@ end)
 local Ragdoll: any = optional(function(): Instance?
 	return Shared:FindFirstChild("Ragdoll")
 end)
+-- Cantin 29/11 (bug 4, Config/Weight.HugeSize) : un gros objet tombé se ramasse à la distance de sa boîte
+-- (Shared/HugeItems.GrabDistance, CarryService.GetDropBox) ; absent ou coupé : à son pied, comme avant.
+local HugeItems: any = optional(function(): Instance?
+	return Shared:FindFirstChild("HugeItems")
+end)
 
 local AntiCheatService = require(script.Parent.AntiCheatService)
 local CarryService = require(script.Parent.CarryService)
@@ -960,6 +965,16 @@ local function grabRefusal(player: Player, dropId: string, lenient: boolean): st
 		return "en zone safe"
 	end
 	local distance = (root.Position - position).Magnitude
+	if HugeItems ~= nil then
+		local from = root.Position
+		local ok, d = pcall(function(): number
+			local cf, size = (CarryService :: any).GetDropBox(dropId) -- absent (faux CarryService d'un banc) : erreur, pied
+			return HugeItems.GrabDistance(from, position, cf, size)
+		end)
+		if ok and type(d) == "number" and d == d then
+			distance = d
+		end
+	end
 	if distance > Bat.DroppedGrabMaxDistance + (if lenient then reachPad(player, humanoid) else 0) then
 		return `trop loin ({math.round(distance * 10) / 10} studs)`
 	end

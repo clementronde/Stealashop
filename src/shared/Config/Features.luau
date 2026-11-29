@@ -450,6 +450,13 @@ local Features = {
 	-- (×16 et FitSize ; grossissement DisplaySize sur la courbe d'avant), au sol de la boutique (×16), en main
 	-- (HeldMaxScale, ×16 avec RaritySizeEverywhere) ; sous ces plafonds, la taille suit la nouvelle courbe. Revenu
 	-- inchangé (IncomeExponent). Lu par Config/Weight (Weight.HugeSize), CarryService, BatController et Reveal/Unbox.
+	-- Cantin 29/11 (4 bugs, Shared/HugeItems ; valeurs dans Config/Weight) : (1) en main, l'objet garde sa taille du porté
+	-- (au plus ×160 : ni HeldMaxScale, ni ×16, même sans RaritySizeEverywhere) ; (2) la pose au sol de sa boutique se
+	-- décide par l'emplacement cliqué : dans sa boutique, plus de portée ; pris = un présentoir proche, un objet déjà posé
+	-- (son pied ou l'emprise au sol de sa boîte), le décor solide, mais plus un objet exposé qui déborde ; (3) un objet
+	-- posé au sol (et un objet exposé sur un présentoir sans FitSize) garde son haut sous le plafond direct au-dessus de
+	-- lui, ×16 gardé s'il est plus petit ; (4) un gros objet (un côté ≥ Weight.GrabBoxFrom) se prend à la distance de sa
+	-- boîte (tombé au sol, posé au sol : reprise et vol), invite au point de la boîte le plus proche du perso.
 	-- Interrupteur PROD : false (règle C2) ; false = tout comme avant (courbe ×16, porté au plus ×16, invite au centre,
 	-- place de fin d'avant).
 	HugeWeightSize = false,
@@ -625,6 +632,14 @@ local Features = {
 	HitVariants = false,
 	-- a538 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
 	HitVariantsDev = true,
+	-- Règle de Cantin (29/11) : une fois la capture confirmée par le serveur (vigile de jour ou de nuit, policier, conducteur :
+	-- GuardService.IsStunned, posé dans la même image que la capture et tenu jusqu'à la fin de l'étourdissement), les coups
+	-- HitWindow suivants ne font plus de dégâts (vitrines, portes de boutique, cibles d'événement : refus de WindowService à
+	-- la réception, lu à chaque coup). Interrupteur PROD (partout) : false (règle C2) ; false = un joueur attrapé frappe
+	-- encore, comme avant.
+	NoHitWhenCaught = false,
+	-- La même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
+	NoHitWhenCaughtDev = true,
 	-- a520 (L-410, Clément 25/11 : « skip le temps en cliquant sur E ») : E sur son objet posé encore sous antivol ouvre
 	-- la fenêtre d'achat d'Open Now (palier choisi par le serveur selon l'attente de CET objet, qui reçoit le temps
 	-- payé) au lieu de ne rien proposer (UnboxController, UnboxService.OfferSkip, MonetizationService). Seulement avec la
@@ -722,6 +737,42 @@ local Features = {
 	ZoneLuckScale = false,
 	-- La même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev), comme les autres nouveautés.
 	ZoneLuckScaleDev = true,
+	-- L-546 (Clément, 28/11 : « Antivol c'est top ») : sur un objet sous antivol posé au sol, le badge de magasin
+	-- ReplicatedStorage/Assets/FX/FX_AntiTheft/Tag à la place des chaînes (Unbox/AntiTheftChains : pose, clignotement de
+	-- Light d'après UnlockAt, saut de 0,65 s à « UNLOCKED! »). Interrupteur PROD (partout) : false (règle C2 : pas encore
+	-- de test humain) ; false, ou Tag absent du kit = les chaînes et le cadenas d'avant, exactement.
+	AntiTheftTag = false,
+	-- L-546 : la même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
+	AntiTheftTagDev = true,
+	-- L-550 (Clément, 29/11 : « on ne voit que nos panneaux d'amélioration, pas les autres ») : UpgradeController ne pose
+	-- les panneaux UpgradeSign que sur la parcelle du joueur local (OwnerUserId) ; aucun sur les parcelles des autres ni
+	-- les libres (l'achat reste réservé au propriétaire côté serveur, inchangé). Interrupteur PROD (partout) : false
+	-- (règle C2) ; false = les panneaux de toutes les parcelles occupées, comme avant.
+	OwnSignsOnly = false,
+	-- L-550 : la même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
+	OwnSignsOnlyDev = true,
+	-- L-548 (Clément, 28/11) : caisse exclusive du hub (ENV_Hub_ExclusiveShowcase, ExclusiveShowcaseController) : billboard
+	-- BB_ExclusiveShowcase (prix du lot de 3 et chances de Config/Monetization.Crate), achat du lot de 3 en marchant sur
+	-- PromptPart (même fenêtre d'achat et même reçu que la boutique Robux), ExclusiveCrate qui tourne et flotte (client).
+	-- Interrupteur PROD (partout) : false (règle C2 : pas encore de test humain) ; false = la caisse posée par Clément,
+	-- immobile, sans billboard ni achat, exactement comme avant.
+	ExclusiveShowcase = false,
+	-- L-548 : la même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
+	ExclusiveShowcaseDev = true,
+	-- L-549 (Clément, 28/11) : UI_Rewards, DailyPage : le vrai gain dans DayN.RewardName (jour d'argent : montant calculé par
+	-- RewardService, attribut RewardDayCash<N> ; boost : « ×2 Cash 15m » ; une boîte garde son nom) et StreakLine
+	-- (« Day 7 in N days! », cachée le jour 7). Interrupteur PROD (partout) : false (règle C2 : pas encore de test humain) ;
+	-- false = aucun attribut RewardDayCash, textes et StreakLine de Clément, exactement comme avant.
+	RewardsRealGain = false,
+	-- L-549 : la même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
+	RewardsRealGainDev = true,
+	-- 29/11 (Cantin : Grab part au Triggered, avant la réponse du serveur) : prise d'un objet du rayon refusée par le
+	-- serveur (pas d'attribut Carrying après l'attente de HeistController, ≈ 0,35 s + l'aller-retour réseau, 1,2 s au
+	-- plus) : le geste Grab s'arrête en fondu court (HeistController) ; aucune boucle de portage ni colis en main, comme
+	-- avant. Interrupteur PROD (partout) : false (règle C2 : pas encore de test humain) ; false = Grab joue jusqu'au bout.
+	GrabRefusedStop = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GrabRefusedStopDev = true,
 }
 
 export type Features = typeof(Features)

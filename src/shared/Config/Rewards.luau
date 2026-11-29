@@ -171,6 +171,10 @@ local Rewards = {
 		WeekEndsAt = "RewardWeekEndsAt", -- heure serveur (GetServerTimeNow) du prochain lundi 00:00 UTC
 		-- a286 (L-224 point 3, DailyAfterTutorial) : true tant que le tuto n'est pas fini (récompense du jour bloquée).
 		DailyLocked = "RewardDailyLocked",
+		-- L-549 (Features.RewardsRealGain / RewardsRealGainDev) : préfixe, suivi du numéro d'un jour d'argent de Daily
+		-- (RewardDayCash1, 3, 6) : la somme que ClaimDaily verserait maintenant pour ce jour (RewardService.cashAmount, le
+		-- calcul du versement), remise à jour à chaque compte (Tick). Absents (nil) quand l'interrupteur est coupé.
+		DayCash = "RewardDayCash",
 	},
 
 	-- Studio seulement (RewardService) : workspace:SetAttribute(TestAttribute, …), barre de commande serveur :
@@ -214,6 +218,11 @@ local Rewards = {
 		} :: { [string]: string },
 		BoxFloor = "%s+ item", -- BoxRarity ou MinRarity : %s = la rareté plancher (Rarities DisplayName), « Epic+ item »
 		BoxDefault = "Random item",
+		-- L-549 (Features.RewardsRealGain / RewardsRealGainDev), V0 proposés (2026-11-29) : DailyPage de UI_Rewards. Un jour
+		-- d'argent écrit sa somme (Format.money, « $12.4K ») ; un jour de boîte garde le texte de Clément.
+		DayBoost = "×2 Cash %dm", -- DayN.RewardName d'un jour de boost : %d = minutes du boost (texte de L-549)
+		Streak = "Day 7 in %d days!", -- StreakLine : %d = 7 − jours déjà pris dans ce cycle (texte de L-549)
+		StreakOne = "Day 7 in 1 day!", -- StreakLine quand il ne reste qu'un jour (V0 : singulier)
 		-- Icône facultative : ImageLabel RewardIcon du Template, image prise dans le Decal de ce nom sous
 		-- ReplicatedStorage/Assets (Texture non vide). Montrée seulement si les deux existent, sinon RewardIcon caché.
 		Icons = {

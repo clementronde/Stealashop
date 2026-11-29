@@ -13,7 +13,7 @@ export type Anim = {
 	Loop: boolean,
 	Priority: string,
 	Marker: string?,
-	UpperBodyOnly: boolean?, -- n'anime que le haut du corps
+	UpperBodyOnly: boolean?, -- n'anime que le haut du corps (ContractChecker : rouge si une Pose de jambe a un poids > 0)
 }
 
 local Animations = {}

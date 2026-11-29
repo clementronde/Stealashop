@@ -47,6 +47,28 @@ local Hub = {
 		OnScreenOnly = true, -- V0 proposé (Cantin, 23/11)
 	},
 
+	-- L-548 (Clément, 28/11 ; Features.ExclusiveShowcase / ExclusiveShowcaseDev) : caisse exclusive du hub, lue par
+	-- ExclusiveShowcaseController (client). Noms posés par Clément (place v1663) ; valeurs V0 de L-548.
+	Showcase = {
+		Model = "ENV_Hub_ExclusiveShowcase", -- le modèle, dans la map jouée (Find.inMap)
+		Billboard = "BB_ExclusiveShowcase", -- gabarit sous ReplicatedStorage/Assets (UI), cloné dans le PlayerGui
+		LabelPoint = "Root.LabelPoint", -- Adornee du billboard
+		Price = "Root.BuyButton.Content.Price", -- prix du lot (Robux), dans le billboard
+		BuyButton = "Root.BuyButton", -- clic : même achat que PromptPart
+		Odd = "Root.Odds.Odd_%d.Chance", -- chance de la case n (Monetization.Crate.Odds), comme la boutique
+		PromptPart = "PromptPart", -- y marcher ouvre l'achat, une fois par approche (règles de zone de HubZone)
+		Display = "CrateDisplay", -- son pivot donne l'axe vertical de la rotation ; FxAnchor y reste fixe
+		Crate = "CrateDisplay.ExclusiveCrate", -- tourne et flotte, en local
+		PackCount = 3, -- le lot vendu ici (Clément : « Mets par 3 alors »), un des Monetization.Crate.Packs
+		AnimDistance = 80, -- studs : la caisse ne bouge qu'à moins de cette distance de la caméra
+		SpinPeriod = 8, -- s pour un tour autour de la verticale
+		FloatHeight = 0.3, -- studs, de part et d'autre de la pose de Clément (le haut reste sous y 11,5)
+		FloatPeriod = 2.4, -- s, période du sinus
+		-- Textes du prix quand le lot ne se vend pas (en anglais, L-036), comme les cartes de la boutique Robux.
+		SoonText = "Soon",
+		TestText = "Not available in test",
+	},
+
 	-- Noob (V0 proposé) : Wave au plus une fois toutes les WaveCooldown s, quand un joueur entre dans sa zone.
 	Noob = {
 		WaveCooldown = 4,

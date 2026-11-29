@@ -1,0 +1,394 @@
+--!strict
+-- ExclusiveShowcaseController (L-548, Clément 28/11 ; client) : la caisse exclusive du hub, ENV_Hub_ExclusiveShowcase
+-- posé par Clément (place v1663). Noms et valeurs : Config/Hub.Showcase ; lot et chances : Config/Monetization.Crate.
+-- Seulement avec Features.ExclusiveShowcase (partout) ou ExclusiveShowcaseDev dans le jeu DEV (Config/ProductIds.IsDev) ;
+-- coupé : Start ne branche rien, la caisse reste immobile, sans billboard ni achat.
+--
+--   - billboard : BB_ExclusiveShowcase (gabarit de Clément sous ReplicatedStorage/Assets) cloné dans le PlayerGui (un
+--     billboard du Workspace ne reçoit pas les clics), Adornee = Root.LabelPoint du modèle. Montré seulement quand la caisse
+--     se vend ici comme dans la boutique Robux : Monetization.Crate.Live, des chances, et PolicyService qui permet les
+--     objets payants au hasard pour ce joueur (lu une fois ; erreur : caché). Prix du lot de Showcase.PackCount
+--     (Monetization.Crate.Packs) dans Root.BuyButton.Content.Price, chances dans Root.Odds.Odd_n.Chance, écrites comme
+--     la boutique ; lot pas en vente (Crate.Ready faux, Id à 0 dans ce jeu) : « Soon » ; jeu TEST : « Not available in
+--     test » ;
+--   - achat : marcher sur PromptPart (entrée dans sa boîte, règles de Shared/HubZone : une fois par approche ; un
+--     personnage qui apparaît dedans n'ouvre rien) ou cliquer Root.BuyButton ouvre la fenêtre d'achat de Roblox du
+--     produit de ce lot (MarketplaceService:PromptProductPurchase), le chemin même des cartes de la caisse dans la
+--     boutique : le reçu est celui de MonetizationService (Crate<Count>), aucun nouveau remote, rien d'autre n'est
+--     envoyé. Lot pas en vente : pas de fenêtre, une ligne dans la sortie (une fois par raison) ;
+--   - mouvement : à moins de Showcase.AnimDistance studs de la caméra, CrateDisplay.ExclusiveCrate tourne autour de la
+--     verticale du pivot de CrateDisplay (un tour en SpinPeriod s) et flotte de ± FloatHeight (sinus de FloatPeriod s),
+--     en gardant sa pente : PivotTo depuis la pose de Clément lue une fois (rien ne s'accumule). FxAnchor ne bouge pas.
+-- Seuls sont touchés : la copie du billboard (Adornee, Active, ResetOnSpawn, textes du prix et des chances) et le pivot
+-- local de la caisse ; jamais un modèle ni une UI de Clément. Avec StreamingEnabled, le modèle et ses pièces arrivent et
+-- repartent : relus à chaque pas.
+--
+-- API (client) :
+--   ExclusiveShowcaseController.GetState() -> { Showcases: number, Billboards: number, Prompts: number }   pour un test
+
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = Shared:WaitForChild("Config")
+local Features = require(Config:WaitForChild("Features"))
+local Hub = require(Config:WaitForChild("Hub"))
+local Monetization = require(Config:WaitForChild("Monetization"))
+local ProductIds = require(Config:WaitForChild("ProductIds"))
+local HubZone = require(Shared:WaitForChild("HubZone"))
+local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
+
+type CratePack = Monetization.CratePack
+
+type Showcase = {
+	model: Instance, -- Model (ou Folder)
+	crate: Instance?, -- Model ou pièce
+	rel: CFrame?, -- pose de Clément dans le repère de l'axe (lue une fois)
+	axis: Vector3?, -- point de l'axe vertical (pivot de CrateDisplay)
+	billboard: BillboardGui?,
+	adornee: Instance?,
+	promptPart: BasePart?,
+	inside: boolean,
+}
+
+local SHOWCASE = Hub.Showcase
+local CRATE = Monetization.Crate
+local ASSETS = "Assets"
+
+local localPlayer = Players.LocalPlayer
+local showcases: { [Instance]: Showcase } = {}
+local policy: "unknown" | "allowed" | "restricted" = "unknown"
+local stateRoot: BasePart? = nil
+local clock = 0
+local prompts = 0 -- fenêtres d'achat ouvertes (GetState)
+local said: { [string]: boolean } = {}
+
+local ExclusiveShowcaseController = {}
+
+local function sayOnce(key: string, message: string)
+	if not said[key] then
+		said[key] = true
+		warn(`[ExclusiveShowcase] {message}`)
+	end
+end
+
+local function enabled(): boolean
+	return Features.ExclusiveShowcase == true or (Features.ExclusiveShowcaseDev == true and ProductIds.IsDev == true)
+end
+
+-- Le lot vendu ici, ou nil s'il n'est pas dans Monetization.Crate.Packs.
+local function packOf(): CratePack?
+	for _, pack in CRATE.Packs do
+		if pack.Count == SHOWCASE.PackCount then
+			return pack
+		end
+	end
+	return nil
+end
+
+-- La caisse se montre ici : comme la section Crate de la boutique Robux.
+local function shown(): boolean
+	return CRATE.Live == true and #CRATE.Odds > 0 and policy == "allowed"
+end
+
+-- Raison pour laquelle le lot ne se vend pas maintenant, ou nil.
+local function notForSale(pack: CratePack?): string?
+	if not shown() then
+		return "caisse cachée (Monetization.Crate.Live, chances ou PolicyService)"
+	elseif Monetization.PurchasesDisabled == true then
+		return "jeu TEST (Config/ProductIds.PurchasesDisabled)"
+	elseif pack == nil then
+		return `aucun lot de {SHOWCASE.PackCount} dans Monetization.Crate.Packs`
+	elseif CRATE.Ready ~= true then
+		return "don pas encore codé (Monetization.Crate.Ready = false)"
+	elseif pack.Id == 0 then
+		return `produit Crate{pack.Count} à l'Id 0 dans ce jeu (Config/ProductIds : pas encore créé sur le Creator Hub)`
+	end
+	return nil
+end
+
+-- a290 (L-270) : signal de clic de Controllers/UI/Motion.Activated (relâché dans le bord du bouton écrasé par
+-- Press = Squash compris, un seul clic par appui), comme les autres contrôleurs ; sans Motion (banc), l'Activated de Roblox.
+local function clicked(button: GuiButton): RBXScriptSignal
+	local ui = script.Parent:FindFirstChild("UI")
+	local module = if ui then ui:FindFirstChild("Motion") else nil
+	if module and module:IsA("ModuleScript") then
+		local ok, motion = pcall(require, module)
+		if ok and type(motion) == "table" and type((motion :: any).Activated) == "function" then
+			return (motion :: any).Activated(button)
+		end
+	end
+	return button.Activated
+end
+
+local function buy()
+	local pack = packOf()
+	local reason = notForSale(pack)
+	if reason ~= nil or pack == nil then
+		sayOnce(`buy:{reason}`, `pas de fenêtre d'achat du lot de {SHOWCASE.PackCount} : {reason}`)
+		return
+	end
+	local id = pack.Id
+	local ok, err = pcall(function()
+		MarketplaceService:PromptProductPurchase(localPlayer, id)
+	end)
+	if ok then
+		prompts += 1
+	else
+		sayOnce(`prompt:{err}`, `fenêtre d'achat du lot de {pack.Count} ({id}) : {err}`)
+	end
+end
+
+------------------------------------------------------------------------------
+-- Billboard
+------------------------------------------------------------------------------
+
+local function textHolder(element: Instance?): Instance?
+	if element == nil then
+		return nil
+	end
+	if element:IsA("TextLabel") or element:IsA("TextButton") or element:IsA("TextBox") then
+		return element
+	end
+	return element:FindFirstChildWhichIsA("TextLabel", true)
+end
+
+local function setText(root: Instance, path: string, text: string)
+	local holder = textHolder(Find.path(root, path))
+	if holder and (holder :: any).Text ~= text then
+		(holder :: any).Text = text
+	end
+end
+
+local function paintBillboard(billboard: BillboardGui)
+	local pack = packOf()
+	local price = if Monetization.PurchasesDisabled == true
+		then SHOWCASE.TestText
+		elseif notForSale(pack) ~= nil or pack == nil then SHOWCASE.SoonText
+		else tostring(math.floor(pack.Price))
+	setText(billboard, SHOWCASE.Price, price)
+	for index, chance in CRATE.Odds do
+		local text = if chance == math.floor(chance) then string.format("%d%%", chance) else string.format("%.1f%%", chance)
+		setText(billboard, string.format(SHOWCASE.Odd, index), text)
+	end
+end
+
+local function dropBillboard(showcase: Showcase)
+	local billboard = showcase.billboard
+	if billboard then
+		billboard:Destroy()
+	end
+	showcase.billboard = nil
+	showcase.adornee = nil
+end
+
+local function makeBillboard(showcase: Showcase, adornee: Instance)
+	showcase.adornee = adornee -- noté même sans gabarit : pas de nouvelle recherche dans Assets à chaque pas
+	local assets = ReplicatedStorage:FindFirstChild(ASSETS)
+	local template = if assets then Find.path(assets, SHOWCASE.Billboard) else nil
+	local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
+	if template == nil or not template:IsA("BillboardGui") then
+		sayOnce("template", `ReplicatedStorage/{ASSETS}/…/{SHOWCASE.Billboard} introuvable ou pas un BillboardGui : pas de billboard`)
+		return
+	end
+	if playerGui == nil then
+		showcase.adornee = nil -- réessayé au pas suivant
+		return
+	end
+	local billboard = (template :: BillboardGui):Clone()
+	billboard.Adornee = adornee
+	billboard.Active = true -- le bouton reçoit les clics
+	billboard.ResetOnSpawn = false
+	paintBillboard(billboard)
+	local button = Find.path(billboard, SHOWCASE.BuyButton)
+	if button and button:IsA("GuiButton") then
+		clicked(button :: GuiButton):Connect(buy)
+	elseif button and button:IsA("GuiObject") then
+		(button :: GuiObject).InputBegan:Connect(function(input: InputObject)
+			local kind = input.UserInputType
+			if kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch then
+				buy()
+			end
+		end)
+	end
+	billboard.Parent = playerGui
+	showcase.billboard = billboard
+end
+
+------------------------------------------------------------------------------
+-- Modèle (relu à chaque pas : streaming)
+------------------------------------------------------------------------------
+
+local function pivotOf(target: Instance): CFrame?
+	if target:IsA("Model") then
+		return (target :: Model):GetPivot()
+	elseif target:IsA("BasePart") then
+		return (target :: BasePart).CFrame
+	end
+	return nil
+end
+
+local function refreshShowcase(showcase: Showcase)
+	local model = showcase.model
+	-- Caisse : pose de Clément lue une fois, dans le repère de l'axe vertical du pivot de CrateDisplay.
+	local crate = showcase.crate
+	if crate == nil or crate.Parent == nil then
+		crate = Find.path(model, SHOWCASE.Crate)
+		local base = if crate then pivotOf(crate) else nil
+		if crate and base then
+			local display = Find.path(model, SHOWCASE.Display)
+			local displayPivot = if display then pivotOf(display) else nil
+			local axis = if displayPivot then displayPivot.Position else base.Position
+			showcase.crate = crate
+			showcase.axis = axis
+			showcase.rel = CFrame.new(axis):Inverse() * base
+		else
+			showcase.crate = nil
+		end
+	end
+	-- Billboard : seulement quand la caisse se montre ici, sur un LabelPoint présent.
+	local adornee = if shown() then Find.path(model, SHOWCASE.LabelPoint) else nil
+	if adornee ~= showcase.adornee or (showcase.billboard ~= nil and showcase.billboard.Parent == nil) then
+		dropBillboard(showcase)
+		if adornee then
+			makeBillboard(showcase, adornee)
+		end
+	end
+	local part = showcase.promptPart
+	if part == nil or part.Parent == nil then
+		local found = Find.path(model, SHOWCASE.PromptPart)
+		showcase.promptPart = if found and found:IsA("BasePart") then found :: BasePart else nil
+		showcase.inside = false
+	end
+end
+
+local function considerModel(instance: Instance)
+	if instance.Name ~= SHOWCASE.Model or not (instance:IsA("Model") or instance:IsA("Folder")) or showcases[instance] ~= nil then
+		return
+	end
+	if not Find.inMap(instance) then
+		return -- copie de travail (_SHOWROOM…, _PREVIEW…) : jamais lue
+	end
+	local showcase: Showcase = { model = instance, inside = false }
+	showcases[instance] = showcase
+	refreshShowcase(showcase)
+end
+
+local function rootPart(): BasePart?
+	local character = localPlayer.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if humanoid == nil or root == nil or not root:IsA("BasePart") then
+		return nil
+	end
+	local health = (humanoid :: any).Health
+	if type(health) == "number" and health <= 0 then
+		return nil
+	end
+	return root :: BasePart
+end
+
+-- Toutes les Hub.Tick s : modèles relus, entrée sur PromptPart.
+local function step()
+	local root = rootPart()
+	local position = if root then root.Position else nil
+	local prime = root ~= nil and root ~= stateRoot -- nouveau personnage : l'état est posé sans rien ouvrir
+	stateRoot = root
+	for model, showcase in showcases do
+		if not model:IsDescendantOf(Workspace) then
+			dropBillboard(showcase)
+			showcases[model] = nil
+			continue
+		end
+		refreshShowcase(showcase)
+		local part = showcase.promptPart
+		if part then
+			local isIn, entered = HubZone.step(showcase.inside, part.CFrame, part.Size, position)
+			showcase.inside = isIn
+			if entered and not prime then
+				buy()
+			end
+		end
+	end
+end
+
+-- Chaque image : la caisse tourne et flotte, à moins de AnimDistance studs de la caméra.
+local function animate(dt: number)
+	clock += dt
+	local camera = Workspace.CurrentCamera
+	local angle = 2 * math.pi * clock / math.max(SHOWCASE.SpinPeriod, 0.1)
+	local lift = SHOWCASE.FloatHeight * math.sin(2 * math.pi * clock / math.max(SHOWCASE.FloatPeriod, 0.1))
+	for _, showcase in showcases do
+		local crate, rel, axis = showcase.crate, showcase.rel, showcase.axis
+		if crate == nil or rel == nil or axis == nil or crate.Parent == nil then
+			continue
+		end
+		if camera ~= nil and (camera.CFrame.Position - axis).Magnitude > SHOWCASE.AnimDistance then
+			continue
+		end
+		local cframe = CFrame.new(axis.X, axis.Y + lift, axis.Z) * CFrame.Angles(0, angle, 0) * rel
+		if crate:IsA("Model") then
+			(crate :: Model):PivotTo(cframe)
+		elseif crate:IsA("BasePart") then
+			(crate :: BasePart).CFrame = cframe
+		end
+	end
+end
+
+-- PolicyService (règle Roblox des objets payants au hasard), lu une fois ; une erreur garde la caisse cachée.
+local function readPolicy()
+	if CRATE.Live ~= true then
+		return
+	end
+	task.spawn(function()
+		local ok, info = pcall(function(): any
+			return game:GetService("PolicyService"):GetPolicyInfoForPlayerAsync(localPlayer)
+		end)
+		if ok and type(info) == "table" and type(info.ArePaidRandomItemsRestricted) == "boolean" then
+			policy = if info.ArePaidRandomItemsRestricted then "restricted" else "allowed"
+		else
+			policy = "restricted"
+			sayOnce("policy", `PolicyService pas lu ({if ok then "réponse inattendue" else tostring(info)}) : caisse cachée`)
+		end
+	end)
+end
+
+function ExclusiveShowcaseController.GetState(): { Showcases: number, Billboards: number, Prompts: number }
+	local count, billboards = 0, 0
+	for _, showcase in showcases do
+		count += 1
+		if showcase.billboard ~= nil then
+			billboards += 1
+		end
+	end
+	return { Showcases = count, Billboards = billboards, Prompts = prompts }
+end
+
+function ExclusiveShowcaseController.Start()
+	if not enabled() then
+		return -- coupé : rien n'est branché
+	end
+	readPolicy()
+	Workspace.DescendantAdded:Connect(considerModel)
+	for _, instance in Workspace:GetDescendants() do
+		considerModel(instance)
+	end
+	RunService.Heartbeat:Connect(animate)
+	local elapsed = 0
+	RunService.Heartbeat:Connect(function(dt: number)
+		elapsed += dt
+		if elapsed < Hub.Tick then
+			return
+		end
+		elapsed = 0
+		local ok, err = pcall(step :: any) -- :: any : sans lui, l'ancien solveur croit que pcall ne renvoie qu'une valeur
+		if not ok then
+			sayOnce("step", `pas de la caisse du hub : {err}`)
+		end
+	end)
+end
+
+return ExclusiveShowcaseController

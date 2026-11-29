@@ -68,6 +68,10 @@
 -- et chaque seconde s'ils changent.
 -- a286 (L-224 point 3, Rewards.DailyAfterTutorial) : RewardDailyLocked = true tant que le tuto n'est pas fini (profil
 -- Tutorial.Done) ; ClaimDaily est alors refusé (Notify Messages.TutorialFirst), rien n'est versé.
+-- L-549 (Features.RewardsRealGain / RewardsRealGainDev) : RewardDayCash<N> pour chaque jour d'argent N du calendrier =
+-- cashAmount (la fonction du versement) au revenu du compte en cours ; le client l'écrit tel quel dans DayN.RewardName.
+-- Le versement ne change pas : ClaimDaily recalcule cashAmount à la réclamation (même somme, sauf si le revenu a bougé
+-- depuis le dernier compte, au plus Rewards.Tick s avant). Coupé : aucun de ces attributs.
 --
 -- API (côté serveur) :
 --   RewardService.GetDay() -> number
@@ -95,6 +99,7 @@ local Cosmetics = require(Shared.Config.Cosmetics)
 local Features = require(Shared.Config.Features)
 local Items = require(Shared.Config.Items)
 local Mutations = require(Shared.Config.Mutations)
+local ProductIds = require(Shared.Config.ProductIds) -- L-549 : IsDev (Features.RewardsRealGainDev)
 local Rarities = require(Shared.Config.Rarities)
 local Rewards = require(Shared.Config.Rewards)
 local Zones = require(Shared.Config.Zones)
@@ -321,6 +326,18 @@ local function dailyLocked(data: Data?): boolean
 	return type(tutorial) == "table" and tutorial.Done ~= true
 end
 
+-- « X min de revenus » (V0 3.3) : revenu actuel bonus compris, au moins MinCashPerMinute $ par minute.
+local function cashAmount(player: Player, minutes: number): number
+	local income = finite(DisplayService.GetIncome(player)) * finite(DisplayService.GetGlobalMultiplier(player))
+	return math.floor(math.max(math.max(income, 0) * 60 * minutes, Rewards.MinCashPerMinute * minutes))
+end
+
+-- L-549 (Features.RewardsRealGain / RewardsRealGainDev) : vrai gain des jours d'argent dans UI_Rewards (attributs
+-- RewardDayCash<N>, publish).
+local function realGainOn(): boolean
+	return Features.RewardsRealGain == true or (Features.RewardsRealGainDev == true and ProductIds.IsDev == true)
+end
+
 -- Remet les attributs du joueur d'accord avec son profil.
 local function publish(player: Player)
 	local rewards = rewardsOf(player, DataService.Get(player))
@@ -334,6 +351,14 @@ local function publish(player: Player)
 	setAttribute(player, ATTRIBUTES.Day, calendarDay)
 	setAttribute(player, ATTRIBUTES.DailyClaimed, claimed)
 	setAttribute(player, ATTRIBUTES.DailyLocked, if dailyLocked(DataService.Get(player)) then true else nil) -- a286
+	-- L-549 : la somme de chaque jour d'argent par cashAmount, le calcul même du versement (give), au revenu de ce compte ;
+	-- coupé : aucun attribut.
+	local realGain = realGainOn()
+	for index, reward in Rewards.Daily do
+		if reward.Kind == "Cash" then
+			setAttribute(player, ATTRIBUTES.DayCash .. index, if realGain then cashAmount(player, reward.Minutes or 0) else nil)
+		end
+	end
 	setTime(player, ATTRIBUTES.DayEndsAt, serverNow + (DAY - now() % DAY))
 	setTime(player, ATTRIBUTES.PlayStart, serverNow - finite(rewards.Playtime.Seconds))
 	local list: { string } = {}
@@ -371,12 +396,6 @@ local function bestZone(data: Data): number
 		end
 	end
 	return best
-end
-
--- « X min de revenus » (V0 3.3) : revenu actuel bonus compris, au moins MinCashPerMinute $ par minute.
-local function cashAmount(player: Player, minutes: number): number
-	local income = finite(DisplayService.GetIncome(player)) * finite(DisplayService.GetGlobalMultiplier(player))
-	return math.floor(math.max(math.max(income, 0) * 60 * minutes, Rewards.MinCashPerMinute * minutes))
 end
 
 ------------------------------------------------------------------------------
