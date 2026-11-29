@@ -2,7 +2,8 @@
 -- ombres_remettre.luau — remet CastShadow = true sur les pièces coupées par ombres_map.luau,
 -- d'après les chemins rangés dans ServerStorage/MapBackups/Map_ombres_coupees_2026-11-29 (StringValues Liste_NNN).
 -- Un chemin peut désigner plusieurs pièces de même nom sous le même parent : toutes reprennent leur ombre.
-local f = game.ServerStorage.MapBackups:FindFirstChild("Map_ombres_coupees_2026-11-29")
+-- _G.OMBRES_LISTE = "Map_ombres_hub_passe2_2026-11-29" pour remettre une autre liste (par défaut, la 1re passe)
+local f = game.ServerStorage.MapBackups:FindFirstChild(_G.OMBRES_LISTE or "Map_ombres_coupees_2026-11-29")
 if not f then return "pas de liste" end
 local done, missing = 0, 0
 for _, sv in f:GetChildren() do
