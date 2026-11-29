@@ -10,9 +10,16 @@
 --   2. execute_luau côté CLIENT avec ce fichier : il arme le coureur (Humanoid:Move continu) et rend la main tout de suite.
 --   3. execute_luau côté SERVEUR avec ce fichier : il pose un Script temporaire dans ServerScriptService (seul moyen de
 --      toucher les vrais services : execute_luau a sa propre copie des modules) et rend la main tout de suite.
---   4. Attendre la fin (ligne « LABS,FIN » dans la sortie) : environ 3 × (DUREE + 15) s, soit ~75 s avec les réglages
---      par défaut. Lire la sortie (get_console_output) : lignes « LABS, » (serveur) et « LABC, » (client), en CSV.
---   5. Stop. Pour une autre zone : changer ZONE plus bas et refaire 1 à 4 (les deux exécutions).
+--   4. Attendre la fin (ligne « LABS,FIN » dans la sortie) : environ 7 × (DUREE + 6) s, soit ~2 min 30 avec les réglages
+--      par défaut. Lire la sortie (get_console_output) : lignes « LABS, » (serveur) et « LABC, » (client), en CSV. Lire
+--      d'abord « LABS,CONFIG,… » : la configuration effectivement chargée par ce serveur au moment de l'essai.
+--   5. Stop. Pour une autre zone : changer ZONE plus bas et refaire 1 à 4 (les deux exécutions). Zone 6 : SENS = "hub"
+--      (pas de rue au-delà) ; zone 1 : cas à part (panneau 0, voir COURSES).
+-- Ce qu'il mesure (option A de Cantin, 29/11, vigile de magasin de jour en V3, base = marche d'un porteur au panneau,
+-- objet compris) : par course, la fin de l'approche, puis la pente de l'écart (studs/s) et l'écart 5 s et 10 s après.
+-- Attendu : 0,5 × et 0,9 × le panneau, l'écart baisse (base − marche) ; 1 ×, 1,1 × et 2 ×, il reste à D ; arrêt net ou
+-- demi-tour à MANOEUVRE_A s, au panneau : capture. Zone 1 (panneau 0) : Speed 0 (marche = base, écart stable) et
+-- Chase.Zone1SpeedRequired (écart stable), plus l'arrêt net et le demi-tour à Speed 0.
 -- Il s'arrête tout seul (sans rien toucher) si GameEnv.IsLab est faux, s'il n'y a pas exactement un joueur, ou si le
 -- joueur porte déjà quelque chose.
 --
@@ -38,11 +45,18 @@
 --     ecart_vu_racine : chez le joueur, son HumanoidRootPart → celui du vigile répliqué ; ecart_vu_corps : → la tête du
 --                       vigile (l'image freinée de GuardViewController décale le corps, pas la racine) ;
 --     v_porteur_reelle : dérivée de ses positions (vitesse parcourue) ; move : 1 si le coureur pousse encore.
---   LABS,RESUME,... : une ligne par course (fin d'approche, pente de l'écart ensuite, capture).
+--   LABS,RESUME,... : une ligne par course (marche, base, D, fin d'approche, pente de l'écart ensuite, écart à fin + 5 s
+--     et + 10 s, manœuvre et capture).
+--   LABS,CONFIG,... : en tête, lu sur le serveur testé au moment de l'essai (Features vivantes, attribut ChaseV3Test,
+--     économie, Chase.V3, base du vigile de la zone, distances, portée de capture).
 
 local ZONE = 3 -- zone du magasin (1 à 6)
-local MULTIPLES = { 0.5, 1, 2 } -- Speed affichée = multiple × panneau de la zone (Zones[ZONE].SpeedRequired)
-local DUREE = 10 -- s de course au plus par essai (le vigile part Chase.StartDelay s après la prise)
+-- Courses : { multiple du panneau, manœuvre (nil, "arret" ou "demitour") }. Speed affichée = multiple × panneau
+-- (Zones[ZONE].SpeedRequired). Zone 1 (panneau 0) : remplacées plus bas par Speed 0, Chase.Zone1SpeedRequired, et
+-- l'arrêt net et le demi-tour à Speed 0.
+local COURSES = { { 0.5 }, { 0.9 }, { 1 }, { 1.1 }, { 2 }, { 1, "arret" }, { 1, "demitour" } }
+local MANOEUVRE_A = 6 -- s après la prise de l'objet : arrêt net ou demi-tour (droit sur le vigile)
+local DUREE = 15 -- s de course au plus par essai (le vigile part Chase.StartDelay s après la prise) : fin d'approche + 10 s
 local SENS = "fond" -- "fond" : vers la zone 6 (ligne droite plus longue, pas de zone safe) ; "hub" : vers la zone safe
 
 local LAB_GAME_ID = 10779757060
@@ -129,7 +143,7 @@ end
 -------------------------------------------------------------------------------------------------- côté SERVEUR
 -- Le vrai travail tourne dans un Script temporaire (les vrais modules du jeu, pas la copie d'execute_luau).
 local SOURCE = [==========[
-local ZONE, MULTIPLES, DUREE, SENS = __ZONE__, __MULTIPLES__, __DUREE__, "__SENS__"
+local ZONE, COURSES, MANOEUVRE_A, DUREE, SENS = __ZONE__, __COURSES__, __MANOEUVRE__, __DUREE__, "__SENS__"
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -146,6 +160,9 @@ local Zones = require(Shared.Config.Zones)
 local Chase = require(Shared.Config.Chase)
 local Economy = require(Shared.Config.Economy)
 local Items = require(Shared.Config.Items)
+local Features = require(Shared.Config.Features)
+local Balance = require(Shared.Config.Balance)
+local Formulas = require(Shared.Config.Formulas)
 local ChaseV3 = require(Shared.ChaseV3)
 local CarryService = require(Services.CarryService)
 local StatsService = require(Services.StatsService)
@@ -213,8 +230,39 @@ item = item or Items.List[1]
 local originalSpeed = data.Stats.Speed
 local trail = StatsService.GetTrailMultiplier(player)
 if type(trail) ~= "number" or trail <= 0 then trail = 1 end
-say(string.format("INFO,zone %d,panneau %s,GuardSpeed %.2f,economie table %d,ChaseV3 %s,Speed d'origine %s,trail %.3g,objet %s,sens %s,StartDelay %s,portee %s",
-	ZONE, tostring(zone.SpeedRequired), zone.GuardSpeed, Economy.Version, tostring(ChaseV3.Enabled()), tostring(originalSpeed), trail, item.Id, SENS, tostring(Chase.StartDelay), tostring(Chase.ClientView.ContactReach)))
+-- Configuration effectivement chargée par CE serveur, au moment de l'essai : Features vivantes (Shared/LiveFeatures :
+-- surcharges ConfigService ou admin comprises), attribut de Studio ChaseV3Test, modules déjà chargés par le jeu (même
+-- VM : ce Script lit les mêmes tables que GuardService).
+local function feat(name) return tostring((Features :: any)[name]) end
+local panelBase = V3.PanelBase == true and zone.PanelCarrySpeed ~= nil
+local base = if panelBase then zone.PanelCarrySpeed else zone.GuardSpeed
+local panelWalk = math.min(Formulas.WalkSpeed(zone.SpeedRequired, 1) * Balance.Carry.NPCBoxSpeedMultiplier, Formulas.MaxWalkSpeed())
+say(string.format("CONFIG,place %d,jeu %d,ChaseV3 %s,ChaseV3Dev %s,ChaseV3Test %s,ChaseV3.Enabled %s,ChaseContactReach %s,ChaseContactReachDev %s,economie table %s,Economy.IsDev %s",
+	game.PlaceId, game.GameId, feat("ChaseV3"), feat("ChaseV3Dev"), tostring(Workspace:GetAttribute("ChaseV3Test")), tostring(ChaseV3.Enabled()),
+	feat("ChaseContactReach"), feat("ChaseContactReachDev"), tostring(Economy.Version), tostring(Economy.IsDev)))
+say(string.format("CONFIG,zone %d,panneau Speed %s,Chase.V3.PanelBase %s,base du vigile %.4f (%s),GuardSpeed %.4f,PanelCarrySpeed %s,marche au panneau avec l'objet %.4f,objet x %s,MaxWalkSpeed %s",
+	ZONE, tostring(zone.SpeedRequired), tostring(V3.PanelBase), base, if panelBase then "PanelCarrySpeed, option A" else "GuardSpeed", zone.GuardSpeed,
+	if zone.PanelCarrySpeed then string.format("%.4f", zone.PanelCarrySpeed) else "absent", panelWalk, tostring(Balance.Carry.NPCBoxSpeedMultiplier), tostring(Formulas.MaxWalkSpeed())))
+say(string.format("CONFIG,D = max(%s; %s s x marche),ReturnGain %s,ReturnSurplusFactor %s,FleeLow %s,FleeHigh %s,AimLeadSeconds %s,StartDelay %s,HoldMinSpeed %s,portee %s,CatchDistance %s,BaseSeconds %s,Zone1SpeedRequired %s",
+	tostring(V3.HoldDistance), tostring(V3.HoldSeconds), tostring(V3.ReturnGain), tostring(V3.ReturnSurplusFactor), tostring(V3.FleeLow), tostring(V3.FleeHigh),
+	tostring(V3.AimLeadSeconds), tostring(Chase.StartDelay), tostring(Chase.HoldMinSpeed), tostring(Chase.ClientView.ContactReach), tostring(Balance.Guard.CatchDistance),
+	tostring(Chase.ClientView.BaseSeconds), tostring(Chase.Zone1SpeedRequired)))
+say(string.format("CONFIG,Speed d'origine %s,trail %.3g,objet %s,sens %s,courses %d,manoeuvre a %s s,duree %s s",
+	tostring(originalSpeed), trail, item.Id, SENS, #COURSES, tostring(MANOEUVRE_A), tostring(DUREE)))
+if not ChaseV3.Enabled() then
+	warn("[LAB poursuite] la poursuite V3 n'est PAS allumée sur ce serveur : l'essai mesure la poursuite d'avant")
+end
+-- Zone 1 (panneau 0) : cas à part, Speed absolues (0 × panneau = 0 pour tous les multiples).
+local plan = {}
+if zone.SpeedRequired <= 0 then
+	plan = { { speed = 0, label = "z1_speed0" }, { speed = Chase.Zone1SpeedRequired, label = "z1_speed" .. tostring(Chase.Zone1SpeedRequired) },
+		{ speed = 0, maneuver = "arret", label = "z1_speed0_arret" }, { speed = 0, maneuver = "demitour", label = "z1_speed0_demitour" } }
+else
+	for _, c in COURSES do
+		table.insert(plan, { speed = c[1] * zone.SpeedRequired, maneuver = c[2],
+			label = string.format("z%d_x%s%s", ZONE, tostring(c[1]), if c[2] then "_" .. c[2] else "") })
+	end
+end
 say("course,t,phase,ecart_recu,ecart_estime,D,ws_vigile,v_vigile_reelle,ws_porteur,v_porteur_recue,lag_s,ping_serveur_s")
 
 local function guardOf()
@@ -234,15 +282,15 @@ local function groundAt(x, z, y0)
 	return if hit then hit.Position.Y else y0
 end
 
-for index, multiple in MULTIPLES do
+for index, entry in plan do
 	local store = stores[(index - 1) % #stores + 1]
-	local course = string.format("z%d_x%s", ZONE, tostring(multiple))
+	local course = entry.label
 	-- Attendre que plus aucun vigile ne vise le joueur (essai précédent), 30 s au plus.
 	local waited = os.clock()
 	while guardOf() ~= nil and os.clock() - waited < 30 do task.wait(0.5) end
 	task.wait(1)
 	-- Speed : multiple × panneau (Speed affichée = Speed × trail).
-	data.Stats.Speed = multiple * zone.SpeedRequired / trail
+	data.Stats.Speed = entry.speed / trail
 	StatsService.Refresh(player)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -275,20 +323,28 @@ for index, multiple in MULTIPLES do
 	local lastG, lastP, lastT = nil, nil, nil
 	local moved, approachEnd, approachGap, endReason = false, nil, nil, nil
 	local cruise = {}
+	local gap5, gap10, maneuverAt, maneuverGap, endAt = nil, nil, nil, nil, nil
+	local carryWalk = nil -- marche du porteur, objet en main (lue au premier relevé)
 	while Workspace:GetServerTimeNow() - t0 < DUREE + Chase.StartDelay do
 		task.wait(0.1)
 		local now = Workspace:GetServerTimeNow()
+		-- Manœuvre au panneau : arrêt net (direction nulle) ou demi-tour (droit sur le vigile, sens opposé à la course).
+		if entry.maneuver and maneuverAt == nil and now - t0 >= MANOEUVRE_A then
+			maneuverAt = now - t0
+			player:SetAttribute("LabDir", if entry.maneuver == "arret" then Vector3.zero else -dir)
+		end
 		if guard == nil or guard.Parent == nil then
 			guard = guardOf()
 			guardRoot = guard and guard:FindFirstChild("HumanoidRootPart")
 			guardHum = guard and guard:FindFirstChildOfClass("Humanoid")
 		end
-		if not CarryService.IsCarrying(player) then endReason = "plus de portage (capture ou zone safe)" break end
-		if humanoid.WalkSpeed == 0 then endReason = "porteur immobilisé (capture)" break end
+		if not CarryService.IsCarrying(player) then endReason = "plus de portage (capture ou zone safe)" endAt = now - t0 break end
+		if humanoid.WalkSpeed == 0 then endReason = "porteur immobilisé (capture)" endAt = now - t0 break end
 		if guardRoot == nil then continue end
 		local gpos, ppos = flat(guardRoot.Position), flat(root.Position)
 		local gap = (ppos - gpos).Magnitude
 		local walk = humanoid.WalkSpeed
+		carryWalk = carryWalk or walk
 		local lag = ClientView.Lag(player)
 		local vel = flat(root.AssemblyLinearVelocity)
 		if vel.Magnitude > walk and vel.Magnitude > 0 then vel = vel.Unit * walk end
@@ -311,7 +367,14 @@ for index, multiple in MULTIPLES do
 			elseif math.abs(gapEst - D) <= 1 then phase = "croisiere"
 			elseif gapEst < D then phase = "rapprochement"
 			else phase = "ecart_croissant" end
-			if approachEnd then table.insert(cruise, { now - t0, gapEst }) end
+			if maneuverAt ~= nil then phase = entry.maneuver end
+			-- Pente et écarts à fin + 5 s / + 10 s : course tout droit seulement (avant la manœuvre).
+			if approachEnd and maneuverAt == nil then
+				table.insert(cruise, { now - t0, gapEst })
+				if gap5 == nil and now - t0 >= approachEnd + 5 then gap5 = gapEst end
+				if gap10 == nil and now - t0 >= approachEnd + 10 then gap10 = gapEst end
+			end
+			if maneuverAt ~= nil and maneuverGap == nil then maneuverGap = gapEst end
 		end
 		local okPing, ping = pcall(function() return player:GetNetworkPing() end)
 		say(string.format("%s,%.3f,%s,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.3f,%.3f", course, now, phase, gap, gapEst, D,
@@ -330,9 +393,19 @@ for index, multiple in MULTIPLES do
 		end
 	end
 	local slope = if n >= 5 then (n * sxy - sx * sy) / (n * sxx - sx * sx) else nil
-	say(string.format("RESUME,%s,magasin %s,porteur %.2f studs/s,fin d'approche %s,pente ensuite %s,fin : %s",
-		course, store.Name, humanoid.WalkSpeed, if approachEnd then string.format("%.2f s (écart %.1f)", approachEnd, approachGap) else "jamais",
-		if slope then string.format("%.2f studs/s", slope) else "—", endReason or "durée écoulée"))
+	local w = carryWalk or humanoid.WalkSpeed
+	local maneuverText = "aucune"
+	if entry.maneuver then
+		maneuverText = string.format("%s à %s s (écart %s) : %s", entry.maneuver, if maneuverAt then string.format("%.2f", maneuverAt) else "jamais",
+			if maneuverGap then string.format("%.1f", maneuverGap) else "—",
+			if endAt and maneuverAt and endAt >= maneuverAt then string.format("fin %.2f s après", endAt - maneuverAt) else "PAS DE FIN (pas pris ?)")
+	end
+	say(string.format("RESUME,%s,magasin %s,Speed %s,porteur %.3f studs/s,base du vigile %.3f (marche - base %+.3f),D %.1f,fin d'approche %s,pente ensuite %s,écart à fin+5 s %s,à fin+10 s %s,manoeuvre %s,fin : %s",
+		course, store.Name, tostring(entry.speed), w, base, w - base, math.max(V3.HoldDistance, V3.HoldSeconds * w),
+		if approachEnd then string.format("%.2f s (écart %.1f)", approachEnd, approachGap) else "jamais",
+		if slope then string.format("%.3f studs/s", slope) else "—",
+		if gap5 then string.format("%.2f", gap5) else "—", if gap10 then string.format("%.2f", gap10) else "—",
+		maneuverText, (endReason or "durée écoulée") .. (if endAt then string.format(" à %.2f s", endAt) else "")))
 end
 
 data.Stats.Speed = originalSpeed
@@ -342,13 +415,15 @@ say("FIN")
 script:Destroy()
 ]==========]
 
-local list = {}
-for i, m in MULTIPLES do
-	list[i] = tostring(m)
+local list, text = {}, {}
+for i, c in COURSES do
+	list[i] = if c[2] then string.format("{ %s, %q }", tostring(c[1]), c[2]) else string.format("{ %s }", tostring(c[1]))
+	text[i] = tostring(c[1]) .. (if c[2] then "/" .. c[2] else "")
 end
 local source = SOURCE
 	:gsub("__ZONE__", tostring(ZONE))
-	:gsub("__MULTIPLES__", "{ " .. table.concat(list, ", ") .. " }")
+	:gsub("__COURSES__", function() return "{ " .. table.concat(list, ", ") .. " }" end)
+	:gsub("__MANOEUVRE__", tostring(MANOEUVRE_A))
 	:gsub("__DUREE__", tostring(DUREE))
 	:gsub("__SENS__", SENS)
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -360,5 +435,5 @@ local runner = Instance.new("Script")
 runner.Name = "_LAB_PoursuiteCourse"
 runner.Source = source
 runner.Parent = ServerScriptService
-print(`[LAB poursuite] serveur lancé : zone {ZONE}, multiples {table.concat(list, " ")}, {DUREE} s par course, sens {SENS}`)
+print(`[LAB poursuite] serveur lancé : zone {ZONE}, courses {table.concat(text, " ")}, {DUREE} s par course, sens {SENS}`)
 return "serveur lancé"

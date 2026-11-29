@@ -68,6 +68,10 @@ export type Zone = {
 	AdvisedDamage: number, -- dégâts par coup conseillés = arme × aura du kit (calculé)
 	AdvisedSpeed: number, -- WalkSpeed que donne SpeedRequired (calculé)
 	GuardSpeed: number, -- WalkSpeed du vigile de jour (calculé, sauf la zone 1)
+	-- Option A (Cantin, 29/11) : marche d'un porteur exactement au panneau, objet compris (calculé). Lue seulement par la
+	-- poursuite V3 du vigile de magasin de jour (GuardService._LawSpeed, Chase.V3.PanelBase) ; la V2 et les autres
+	-- poursuivants gardent GuardSpeed.
+	PanelCarrySpeed: number,
 	ReturnDistance: number, -- studs jusqu'à la zone safe (zones ×1,25 de Clément, 2026-11-08, liaison L-071)
 	BaseIncome: number, -- $/s d'un objet Commun de la zone (R zone, section 7.1) ; vague 76 : plus lu par Formulas.ItemIncome (Rarities.Income)
 }
@@ -218,6 +222,12 @@ for index, base in List do
 		-- Calculée à l'échelle 1 (arrondi à 0,1 comme avant), puis × RealSpeedScale (vague 61).
 		GuardSpeed = SPEED_SCALE
 			* (base.GuardSpeed or math.round((Balance.Carry.NPCBoxSpeedMultiplier * walk + GUARD_MARGIN) * 10) / 10),
+		-- Option A (Cantin, 29/11) : base de la poursuite V3 du vigile de magasin = marche d'un porteur au panneau, objet
+		-- compris, calculée comme StatsService.Refresh (Formulas.WalkSpeed à trail 1, × Carry.NPCBoxSpeedMultiplier une
+		-- fois, puis plafond Formulas.MaxWalkSpeed), dans le même ordre (même nombre au bit près), sans marge ni arrondi.
+		-- Zone 1 (panneau 0) : la marche d'un porteur à Speed 0 (16 × 2 × 0,9 = 28,8). Au panneau, le vigile tient son
+		-- écart ; sous le panneau, il le réduit (base − marche) ; au-dessus, il le tient (le retour de Guard/ChaseLaw).
+		PanelCarrySpeed = math.min(SPEED_SCALE * walk * Balance.Carry.NPCBoxSpeedMultiplier, stats.MaxWalkSpeed * SPEED_SCALE),
 		ReturnDistance = base.ReturnDistance,
 		BaseIncome = base.BaseIncome,
 	}
