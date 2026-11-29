@@ -1523,6 +1523,8 @@ local function onStealItem(player: Player, plotIndex: number, slotIndex: number,
 			holds[player] = nil
 			grant(player, victim, plot, slotIndex, uid)
 		else
+			-- Comme a263 (StoreHeistService) : maintien vidé, sinon un nouvel « End » passait sans nouvel appui.
+			holds[player] = nil
 			refuse(player, what, `maintien trop court ({math.round(elapsed * 100) / 100} s sur {PvP.StealGrabTime} s)`)
 		end
 		return
@@ -1577,6 +1579,8 @@ local function onStealFloorItem(player: Player, plotIndex: number, itemUid: stri
 			holds[player] = nil
 			grantFloor(player, victim, plot, itemUid)
 		else
+			-- Comme a263 (StoreHeistService) : maintien vidé, sinon un nouvel « End » passait sans nouvel appui.
+			holds[player] = nil
 			refuse(player, what, `maintien trop court ({math.round(elapsed * 100) / 100} s sur {PvP.StealGrabTime} s)`)
 		end
 		return

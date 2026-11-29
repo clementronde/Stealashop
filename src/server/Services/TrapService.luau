@@ -617,8 +617,34 @@ function TrapService.Init()
 		effectTokens[player] = nil
 		immuneUntil[player] = nil
 	end)
+	-- Inerte quand les pièges sont coupés : aucun Heartbeat (Sync de toutes les parcelles et Step). Branché au démarrage
+	-- si Traps est allumé (une clé Feature_Traps posée plus tard vaut au prochain serveur), ou en Studio dès que
+	-- l'attribut TrapsTest est posé.
+	local heartbeat: RBXScriptConnection? = nil
+	local function startLoop()
+		if heartbeat ~= nil or not TrapService.IsEnabled() then
+			return
+		end
+		local sinceCheck = 0
+		local sinceSync = 0
+		heartbeat = RunService.Heartbeat:Connect(function(dt: number)
+			sinceCheck += dt
+			sinceSync += dt
+			if sinceSync >= Traps.SyncInterval then
+				sinceSync = 0
+				for _, plot in PlotService.GetPlots() do
+					TrapService.Sync(plot)
+				end
+			end
+			if sinceCheck >= Traps.CheckInterval then
+				sinceCheck = 0
+				TrapService.Step()
+			end
+		end)
+	end
 	if IS_STUDIO then
 		local function syncAll()
+			startLoop()
 			for _, plot in PlotService.GetPlots() do
 				TrapService.Sync(plot)
 			end
@@ -626,22 +652,7 @@ function TrapService.Init()
 		Workspace:GetAttributeChangedSignal(TEST_ATTRIBUTE):Connect(syncAll)
 		Workspace:GetAttributeChangedSignal(NEW_TEST_ATTRIBUTE):Connect(syncAll) -- a286
 	end
-	local sinceCheck = 0
-	local sinceSync = 0
-	RunService.Heartbeat:Connect(function(dt: number)
-		sinceCheck += dt
-		sinceSync += dt
-		if sinceSync >= Traps.SyncInterval then
-			sinceSync = 0
-			for _, plot in PlotService.GetPlots() do
-				TrapService.Sync(plot)
-			end
-		end
-		if sinceCheck >= Traps.CheckInterval then
-			sinceCheck = 0
-			TrapService.Step()
-		end
-	end)
+	startLoop()
 	log(`pièges {if TrapService.IsEnabled() then "allumés" else "coupés (Features.Traps, TrapsDev)"}, {#Traps.List} genres, disposition {table.concat(slotLayout(), ", ")}`)
 end
 
