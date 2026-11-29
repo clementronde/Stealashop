@@ -52,6 +52,15 @@ local Unbox = require(Config:WaitForChild("Unbox"))
 local HeldItem = require(Config:WaitForChild("HeldItem"))
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local UI = require(Shared:WaitForChild("Contract"):WaitForChild("UI"))
+-- Cantin 29/11 (bug 4) : Shared/HugeItems, protégé (absent : comme avant).
+local HugeItems: any = (function(): any
+	local found = Shared:FindFirstChild("HugeItems")
+	if found == nil then
+		return nil
+	end
+	local ok, module = pcall(require, found :: any)
+	return if ok and type(module) == "table" and type(module.FollowPoint) == "function" then module else nil
+end)()
 -- a520 (L-410) : Open Now sur E pendant l'antivol (Monetization.LockedSkipTier) ; absent (faux arbres des bancs) :
 -- jamais proposé, « Take » caché pendant l'antivol comme avant.
 local LockedSkip: any = (function(): any
@@ -397,6 +406,25 @@ local function addFloorView(inst: Instance)
 			print("[UnboxController] FX_AntiTheft pas encore livré (ReplicatedStorage/Assets/FX) : pas de chaînes sur les objets sous antivol")
 		end
 	end
+	-- Cantin 29/11 (bug 4, Shared/HugeItems) : un gros objet garde ses invites au point de sa boîte le plus proche du
+	-- perso (le serveur mesure la même distance, à la boîte) ; un petit objet, sur sa pièce comme avant.
+	local promptParent: Instance = part
+	if HugeItems ~= nil then
+		local point = Instance.new("Attachment")
+		point.Name = "PromptPoint"
+		point.Parent = part
+		local follow = HugeItems.FollowPoint(point, model, function(): BasePart?
+			local character = localPlayer.Character
+			local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+			return if root and root:IsA("BasePart") then root else nil
+		end)
+		if follow then
+			promptParent = point
+			table.insert(view.connections, follow)
+		else
+			point:Destroy()
+		end
+	end
 	if mine then
 		-- Propriétaire : « Take » une fois l'antivol fini (OpenBox : le serveur le reprend, en main ou dans l'inventaire).
 		local prompt = Instance.new("ProximityPrompt")
@@ -415,7 +443,7 @@ local function addFloorView(inst: Instance)
 				end
 			end)
 		)
-		prompt.Parent = part
+		prompt.Parent = promptParent
 		view.ownerPrompt = prompt
 	else
 		-- Autre joueur : « Steal » pendant l'antivol, boutique ouverte au vol (StealFloorItem en deux appels).
@@ -461,7 +489,7 @@ local function addFloorView(inst: Instance)
 				playAnimation("Grab")
 			end)
 		)
-		prompt.Parent = part
+		prompt.Parent = promptParent
 		view.stealPrompt = prompt
 	end
 	table.insert(

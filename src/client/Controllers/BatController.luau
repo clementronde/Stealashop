@@ -49,6 +49,15 @@ local HUGE_SIZE: boolean = (function(): boolean
 	end)
 	return ok and on == true
 end)()
+-- Cantin 29/11 (bug 4) : Shared/HugeItems, protégé (absent : comme avant).
+local HugeItems: any = (function(): any
+	local found = Shared:FindFirstChild("HugeItems")
+	if found == nil then
+		return nil
+	end
+	local ok, module = pcall(require, found :: any)
+	return if ok and type(module) == "table" and type(module.FollowPoint) == "function" then module else nil
+end)()
 local MarkerSounds = require(Shared:WaitForChild("Anim"):WaitForChild("MarkerSounds"))
 
 -- Ce que ce contrôleur utilise d'AnimationController (a09).
@@ -290,6 +299,13 @@ local function anchorOf(model: Model): BasePart?
 	return if part then part :: BasePart else nil
 end
 
+-- HumanoidRootPart du joueur local, ou nil (bug 4 : invite d'un gros objet).
+local function localRoot(): BasePart?
+	local character = player.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	return if root and root:IsA("BasePart") then root else nil
+end
+
 local function refreshPrompt(watch: DropWatch)
 	local prompt = watch.Prompt
 	if prompt then
@@ -359,6 +375,14 @@ local function trackDrop(instance: Instance)
 			point.Position = part.CFrame:PointToObjectSpace(model:GetPivot().Position)
 			point.Parent = part
 			holder = point
+			-- Cantin 29/11 (bug 4, Shared/HugeItems) : un gros objet garde son invite au point de sa boîte le plus proche du
+			-- perso (le serveur mesure la même distance, à la boîte) ; un petit objet, au pivot comme avant.
+			local follow = if HugeItems then HugeItems.FollowPoint(point, model, localRoot) else nil
+			if follow then
+				prompt.Destroying:Connect(function()
+					follow:Disconnect()
+				end)
+			end
 		end)
 	end
 	prompt.Parent = holder

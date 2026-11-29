@@ -65,7 +65,7 @@ type ItemEntry = ProfileTypes.Item
 
 -- Ce que ce service utilise de DisplayService (chargé au premier appel : pas de require croisé au chargement).
 type DisplayApi = {
-	BuildFloorItem: (ownerUserId: number, pivot: CFrame, itemUid: string, entry: ItemEntry) -> Model?,
+	BuildFloorItem: (ownerUserId: number, pivot: CFrame, itemUid: string, entry: ItemEntry, held: boolean?) -> Model?, -- held : Cantin 29/11 (bug 1)
 	IsHeld: (player: Player, itemUid: string) -> boolean,
 	RaritySizeEverywhere: (() -> boolean)?, -- a496 (absent dans les bancs plus anciens : comme avant)
 }
@@ -264,7 +264,7 @@ local function buildTool(player: Player, uid: string, entry: ItemEntry): Tool?
 	if api == nil then
 		return nil
 	end
-	local model = api.BuildFloorItem(player.UserId, buildPivot(player), uid, entry)
+	local model = api.BuildFloorItem(player.UserId, buildPivot(player), uid, entry, true)
 	if model == nil then
 		return nil
 	end
@@ -276,7 +276,9 @@ local function buildTool(player: Player, uid: string, entry: ItemEntry): Tool?
 	-- a496 (Cantin, 26/11 ; DisplaySize.Everywhere) : plus aucun plafond en main ; l'objet garde la taille de BuildFloorItem
 	-- (la plus grande de sa taille par rareté et de celle de son poids).
 	local everywhere = api.RaritySizeEverywhere
-	local uncapped = type(everywhere) == "function" and everywhere() == true
+	-- Cantin 29/11 (bug 1, Config/Weight.HugeSize) : en main, la vraie taille, comme porté, sans HeldMaxScale (BuildFloorItem
+	-- avec `held` : au plus Weight.CarryMaxScale, la taille du modèle à 10 000 kg). Coupé : comme avant.
+	local uncapped = WeightConfig.HugeSize or (type(everywhere) == "function" and everywhere() == true)
 	local okBase, base = pcall(model.GetAttribute, model, WeightConfig.BaseScaleAttribute)
 	local cap = WeightConfig.HeldMaxScale * (if okBase and type(base) == "number" and base > 0 and base < math.huge then base else 1)
 	if not uncapped and model:GetScale() > cap then

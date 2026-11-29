@@ -1173,6 +1173,21 @@ function CarryService.GetDrop(dropId: string): (Payload?, Vector3?)
 	return drop.payload, drop.position
 end
 
+-- Cantin 29/11 (bug 4) : boîte (CFrame, taille) du modèle d'un objet au sol, nil s'il n'y est plus ; un gros objet se
+-- ramasse à la distance de sa boîte (BatService, Shared/HugeItems.GrabDistance).
+function CarryService.GetDropBox(dropId: string): (CFrame?, Vector3?)
+	local drop = if type(dropId) == "string" then drops[dropId] else nil
+	local model = if drop then drop.visual.model else nil
+	if model == nil or model.Parent == nil then
+		return nil, nil
+	end
+	local ok, cf, size = pcall(model.GetBoundingBox, model)
+	if ok and typeof(cf) == "CFrame" and typeof(size) == "Vector3" then
+		return cf :: CFrame, size :: Vector3
+	end
+	return nil, nil
+end
+
 function CarryService.PlaceItemDrop(payload: Payload, position: Vector3, lifetime: number): (string?, Model?)
 	local problem = invalidReason(payload)
 	if problem == nil and payload.Kind ~= "NPCItem" then

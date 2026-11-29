@@ -266,6 +266,19 @@ local Weight = {
 	HugeSize = HUGE_WEIGHT_SIZE,
 	HugeMaxVisualScale = 160, -- Cantin 28/11, variante A : Titan et Cosmic restent à la taille de 10 000 kg
 	HugeCarryMaxScale = 160, -- Cantin 28/11, variante A : le haut de la nouvelle ScaleCurve
+	-- Cantin 29/11, avec HugeSize seulement (Shared/HugeItems) :
+	-- bug 1 : en main, l'objet suit sa vraie taille comme porté (au plus CarryMaxScale, ×160) : ni HeldMaxScale, ni le
+	-- plafond ×16 de l'objet au sol (HeldItemService, DisplayService.BuildFloorItem avec `held`).
+	-- bug 3 : un objet posé au sol de sa boutique (sous antivol), ou exposé sur un présentoir sans FitSize, garde son haut
+	-- sous le plafond direct au-dessus de lui (rayon vers le haut depuis son pied, dans sa boutique), moins CeilingMargin
+	-- studs ; un « plafond » à moins de CeilingMinHeight studs du pied (tapis, étagère basse) n'en est pas un ; rayon de
+	-- CeilingRayLength studs au plus. Le plafond ×16 (DisplayMaxScale) reste s'il est plus petit.
+	CeilingMargin = 0.5, -- V0
+	CeilingMinHeight = 6, -- V0 : un peu plus que le perso (5 studs)
+	CeilingRayLength = 1000, -- V0 : plus haut que l'objet le plus grand (×160)
+	-- bug 4 : un objet dont la boîte a un côté d'au moins GrabBoxFrom studs se prend à la distance de sa boîte (son point le
+	-- plus proche), pas de son pied ni de son invite, côté serveur comme côté client ; plus petit : comme avant.
+	GrabBoxFrom = 8, -- V0 : la portée de prise (Bat.DroppedGrabMaxDistance, PvP.StealMaxDistance : 8 studs)
 	-- a220 (V0) : chez le porteur seulement (CarryController), un objet porté à partir de cette échelle devient
 	-- translucide (LocalTransparencyModifier CarryFade) pour qu'il voie encore son perso et la rue ; les autres le voient
 	-- plein. CarryFade = 0 : jamais.

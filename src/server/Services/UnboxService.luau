@@ -159,6 +159,18 @@ local BoxZoneTag: any = (function(): any
 	return if ok then module else nil
 end)()
 local Find = require(Shared.Contract.Find)
+-- Cantin 29/11 (objets énormes, Config/Weight.HugeSize ; Shared/HugeItems) : pose décidée par l'emplacement cliqué (bug 2),
+-- objet posé sous le plafond direct (bug 3), reprise à la distance de la boîte (bug 4). Protégé : absent (faux arbre d'un
+-- banc) ou coupé, tout comme avant.
+local HugeItems: any = (function(): any
+	local ok, module = pcall(function(): any
+		return require(Shared.HugeItems)
+	end)
+	return if ok and type(module) == "table" and type(module.On) == "function" then module else nil
+end)()
+local function hugeOn(): boolean
+	return HugeItems ~= nil and HugeItems.On() == true
+end
 
 local Net = require(Shared.Net.Net)
 local ProfileTypes = require(Shared.Types.Profile)
@@ -216,6 +228,9 @@ export type FloorItem = {
 	Rarity: string,
 	Income: number, -- $/s de l'objet, mutation comprise, sans bonus (BB_Carry du voleur)
 	Position: Vector3, -- pied de l'objet, au sol
+	-- Cantin 29/11 (bug 4) : boîte du modèle posé (nil sans modèle) : un gros objet se vole à la distance de sa boîte.
+	BoxCFrame: CFrame?,
+	BoxSize: Vector3?,
 	UnlockAt: number, -- heure serveur de la fin de l'antivol
 }
 
@@ -405,6 +420,32 @@ local function inReach(player: Player, position: Vector3): boolean
 		return false
 	end
 	return (root.Position - position).Magnitude <= REACH
+end
+
+-- Boîte (CFrame, taille) d'un modèle posé, ou nil.
+local function boxOfModel(model: Model?): (CFrame?, Vector3?)
+	if model == nil or model.Parent == nil then
+		return nil, nil
+	end
+	local ok, cf, size = pcall(model.GetBoundingBox, model)
+	if ok and typeof(cf) == "CFrame" and typeof(size) == "Vector3" then
+		return cf :: CFrame, size :: Vector3
+	end
+	return nil, nil
+end
+
+-- Cantin 29/11 (bug 4, Weight.HugeSize) : à portée d'un objet posé dont le pied est en `position` : distance de prise
+-- de HugeItems (gros objet : à sa boîte ; petit : à son pied). Coupé, ou sans modèle : inReach, comme avant.
+local function reachesItem(player: Player, position: Vector3, model: Model?): boolean
+	if not hugeOn() then
+		return inReach(player, position)
+	end
+	local root = rootOf(player)
+	if root == nil then
+		return false
+	end
+	local cf, size = boxOfModel(model)
+	return HugeItems.GrabDistance(root.Position, position, cf, size) <= REACH
 end
 
 -- État d'un présentoir selon DisplayService (voir DisplayApi), vide s'il ne répond pas.
@@ -771,6 +812,11 @@ local function showItem(player: Player, session: Session, itemUid: string, entry
 	clearShownItem(session, itemUid)
 	local base = floorFrame(session.plot, worldOf(session.plot, spot))
 	local model = buildFloorItemModel(player, itemUid, entry, base, unlockAt)
+	-- Cantin 29/11 (bug 3, Weight.HugeSize) : le haut de l'objet posé reste sous le plafond direct au-dessus de lui (au
+	-- rez-de-chaussée, celui du rez-de-chaussée), mesuré avant de le ranger dans la parcelle. Coupé : rien.
+	if hugeOn() then
+		HugeItems.FitUnderCeiling(model, base, session.plot)
+	end
 	session.items[itemUid] = {
 		model = model,
 		base = base,
@@ -826,7 +872,13 @@ local function findFloor(player: Player, session: Session, aim: Vector3): (Vecto
 		return nil, "NotFloor"
 	end
 	local point = result.Position
-	if not inReach(player, point) then
+	-- Cantin 29/11 (bug 2, Weight.HugeSize) : la pose se décide par l'emplacement cliqué, pas par la taille de l'objet :
+	-- un objet énorme tenu en main cache le sol autour du perso, on clique plus loin. Le joueur qui est dans sa boutique
+	-- (pied dans l'emprise de Bounds) pose où il clique ; dehors, la portée d'avant. Coupé : la portée d'avant.
+	local huge = hugeOn()
+	local root = if huge then rootOf(player) else nil
+	local inShop = root ~= nil and insideFootprint(bounds, root.Position, 0)
+	if not inShop and not inReach(player, point) then
 		return nil, "TooFar"
 	end
 	if nearStand(session, point) then
@@ -836,14 +888,31 @@ local function findFloor(player: Player, session: Session, aim: Vector3): (Vecto
 		if (shown.base.Position - point).Magnitude < Unbox.BoxSpacing then
 			return nil, "Blocked"
 		end
+		-- Bug 2 (HugeSize) : l'emplacement est pris s'il est sous un objet déjà posé (dans l'emprise au sol de sa boîte),
+		-- quelle que soit la taille de l'objet qu'on pose.
+		local model = shown.model
+		if huge and model ~= nil and model.Parent ~= nil then
+			local ok, boxCFrame, boxSize = pcall(model.GetBoundingBox, model)
+			if ok and typeof(boxCFrame) == "CFrame" and typeof(boxSize) == "Vector3" then
+				local p = (boxCFrame :: CFrame):PointToObjectSpace(point)
+				local half = (boxSize :: Vector3) / 2
+				if math.abs(p.X) <= half.X and math.abs(p.Z) <= half.Z then
+					return nil, "Blocked"
+				end
+			end
+		end
 	end
 	local overlap = OverlapParams.new()
 	overlap.FilterType = Enum.RaycastFilterType.Include
 	overlap.FilterDescendantsInstances = { plot }
 	overlap.RespectCanCollide = true
 	local center = floorFrame(plot, point) * CFrame.new(0, FOOTPRINT_LIFT + footprint.Y / 2, 0)
-	if #Workspace:GetPartBoundsInBox(center, footprint, overlap) > 0 then
-		return nil, "Blocked"
+	for _, part in Workspace:GetPartBoundsInBox(center, footprint, overlap) do
+		-- Bug 2 (HugeSize) : un objet exposé qui déborde de son présentoir n'occupe pas l'emplacement ; seuls le décor
+		-- solide (mur, meuble, présentoir), un présentoir proche et un objet déjà posé au sol (plus haut) le prennent.
+		if not (huge and HugeItems.IsItemPart(part)) then
+			return nil, "Blocked"
+		end
 	end
 	return point, nil
 end
@@ -1181,7 +1250,9 @@ local function takeFloorItem(player: Player, session: Session, itemUid: string, 
 		return
 	end
 	local where = shown.base.Position
-	if not inReach(player, where) then
+	-- Cantin 29/11 (bug 4, Weight.HugeSize) : un gros objet se reprend à la distance de sa boîte (HugeItems.GrabDistance) ;
+	-- petit objet, ou coupé : à son pied, comme avant.
+	if not reachesItem(player, where, shown.model) then
 		log(`{player.Name} : {what} refusé : trop loin (plus de {REACH} studs)`)
 		return
 	end
@@ -1307,12 +1378,15 @@ local function floorItemOf(owner: Player, itemUid: string): FloorItem?
 	if def == nil then
 		return nil
 	end
+	local boxCFrame, boxSize = boxOfModel(shown.model)
 	return {
 		Uid = itemUid,
 		ItemId = def.Id,
 		Rarity = def.Rarity :: string,
 		Income = itemIncomeOf(entry),
 		Position = shown.base.Position,
+		BoxCFrame = boxCFrame,
+		BoxSize = boxSize,
 		UnlockAt = shown.unlockAt,
 	}
 end
