@@ -27,7 +27,7 @@ Réserve commune à tous les contrôles de portée : la position du personnage v
    - Conséquence : « Begin », puis « End » trop tôt (refusé), puis un nouvel « End » passe dès que le temps est écoulé, sans nouvel appui.
    - Faible : la durée reste mesurée par l'horloge du serveur depuis « Begin », et la portée stricte est revérifiée à la fin. Mais le serveur ne voit de toute façon jamais un appui continu (« Cancel » n'est envoyé que par un client honnête) ; le maintien n'est qu'un écart de temps entre deux appels.
 4. **`BuyItem` et `BuySkill` : aucune distance à la boutique.** Le serveur vérifie le prix, l'argent et les prérequis (renaissances lues dans un attribut que seul le serveur pose). L'achat se fait de n'importe où (`ShopService.luau:448-466`, `SkillTreeService.luau:252-294`). Faible : le joueur paie avec son propre argent ; c'est un confort d'UI, pas un gain.
-5. **`RedeemCode` : `Config/Codes` est dans `ReplicatedStorage/Shared`.** Un client lit tous les codes, y compris ceux qui ne sont pas encore commencés (`StartsAt`). Ce n'est pas un trou de confiance (le serveur vérifie dates et usage unique, `CodeService.luau:105-150`), mais un code « surprise » est connu d'avance.
+5. ~~`RedeemCode` : codes lisibles par le client~~ **Faux, vérifié le 29/11** : la liste des codes est côté serveur depuis a274 (`src/server/Services/Code/GiftCodes.luau`) ; le client (`CodeController`) ne lit que le compte à rebours et les messages. Banc a162 (C1 à C4) : aucun code dans les sources répliquées.
 
 **Aucun remote dont l'effet persistant repose sur ce que le client affirme, en dehors de `ClaimBubble`** : un clic suffit à payer, et seul le rythme des bulles, fixé par le serveur, le borne. Partout ailleurs, l'effet vient d'un état, d'une horloge ou d'un tirage du serveur. `HitWindow` reste à part : l'auto-clic tient le plafond du débit, sans gagner plus que lui.
 
@@ -47,7 +47,7 @@ Pour chaque remote, l'effet persistant, puis l'observation du serveur qui le jus
 | `ClaimIndexReward` | récompense de zone complète | objets découverts notés par le serveur (`discover`), `zone` bornée à `Index.ZoneCount` (`IndexService.luau:309`) | sûr |
 | `ClaimQuest` | lot de quête | progression ajoutée seulement par des événements du serveur : braquage, colis, argent gagné, tapis, vol, vitrine (`QuestService.luau:239-300`, `:466-482`) | sûr |
 | `SpinWheel` | lot de la roue | tour gratuit (`FreeDay`) ou `Extra` du profil, tirage du serveur (`WheelService.luau:218`) | sûr |
-| `RedeemCode` | lot d'un code | liste du serveur, dates du serveur, `data.Codes` (usage unique) | sûr (codes lisibles, trou n° 5) |
+| `RedeemCode` | lot d'un code | liste du serveur, dates du serveur, `data.Codes` (usage unique) | sûr (liste côté serveur, a274) |
 | `Rebirth` | renaissance | `level` doit valoir le compte du profil + 1 ; argent, objet demandé, rien de volé ni au sol (`RebirthService.luau:433-480`) | sûr |
 | `TutorialSkip` | étape du tuto ; dons d'argent du tuto | dons une seule fois par profil (`Tutorial.Gifts`), seulement s'il manque l'argent (`TutorialService.luau:793-816`) ; passer ne donne rien de plus | sûr |
 | `BuyItem` | outil, amélioration, aura ou trail | prix de `Config`, `SpendCash` | sûr (pas de distance, trou n° 4) |
