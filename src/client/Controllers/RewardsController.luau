@@ -21,6 +21,11 @@
 --     de Clément (DayLabel, RewardName) ne sont pas touchés. DailyClaimButton : envoie ClaimDaily quand le
 --     jour n'est pas réclamé ; ClaimLabel « CLAIM » (le texte de Clément), puis « CLAIMED » (un clic ne
 --     fait alors rien) ;
+--     L-549 (Features.RewardsRealGain / RewardsRealGainDev) : RewardName de chaque jour dit le vrai gain : jour d'argent,
+--     la somme posée par RewardService (attribut RewardDayCash<N>, son calcul du versement), « $12.4K », suivie écran
+--     ouvert ; boost « ×2 Cash 15m » (Rewards.Texts.DayBoost) ; une boîte garde le texte de Clément. DailyPage.StreakLine
+--     (facultatif) : « Day 7 in N days! », N = 7 − jours déjà pris, cachée le jour 7. Coupé : textes et visibilité de
+--     Clément, comme avant ;
 --   - Playtime : une ligne par palier de Config/Rewards.Playtime, clonée depuis List.Template et nommée
 --     Tier_<minutes> (LayoutOrder = rang). RewardName « Gift at 5 min » (le format du Template de
 --     Clément), Icon gardée telle quelle ; si la ligne d'exemple Preview_<rang> de Clément existe, son
@@ -89,6 +94,8 @@ type Row = {
 type DayFrame = {
 	today: GuiObject?,
 	claimed: GuiObject?,
+	name: Instance?, -- L-549 : RewardName (facultatif)
+	nameText: string, -- L-549 : son texte posé par Clément, remis tel quel interrupteur coupé
 }
 
 -- a508 (L-474) : dégradé gris d'un bouton réclamé, et l'Enabled d'origine des dégradés qu'il remplace.
@@ -117,6 +124,9 @@ type Screen = {
 	weeklyLabel: Instance?,
 	weeklyClaimText: string,
 	weeklyButton: Instance?, -- WeeklyChest.WeeklyClaimButton (vague 80 : sans lui, pas de pastille du coffre)
+	streakLine: GuiObject?, -- L-549 : DailyPage.StreakLine (facultatif)
+	streakVisible: boolean, -- L-549 : Visible et texte posés par Clément, remis tels quels interrupteur coupé
+	streakText: string,
 }
 
 local SCREEN = "UI_Rewards"
@@ -206,14 +216,10 @@ end
 -- voisins (même parent) s'éteignent ; pas réclamé : chacun reprend l'Enabled relevé au branchement. Rien d'autre.
 local CLAIMED_GRADIENT = "ClaimedGradient"
 
-local claimedGreyOn = (function(): boolean
-	local features = require(Config:WaitForChild("Features")) :: any
-	if features.RewardsClaimedGrey == true then
-		return true
-	end
-	if features.RewardsClaimedGreyDev ~= true then
-		return false
-	end
+local features = require(Config:WaitForChild("Features")) :: any
+
+-- Jeu DEV (Config/ProductIds.IsDev) : variantes …Dev des interrupteurs. Module absent ou en erreur : non.
+local isDevGame = (function(): boolean
 	local module = Config:FindFirstChild("ProductIds")
 	if module == nil or not module:IsA("ModuleScript") then
 		return false
@@ -221,6 +227,14 @@ local claimedGreyOn = (function(): boolean
 	local ok, result = pcall(require, module :: any)
 	return ok and type(result) == "table" and (result :: any).IsDev == true
 end)()
+
+local claimedGreyOn = features.RewardsClaimedGrey == true or (features.RewardsClaimedGreyDev == true and isDevGame)
+
+-- L-549 (Features.RewardsRealGain / RewardsRealGainDev) : vrai gain dans DayN.RewardName et DailyPage.StreakLine ; lu à
+-- chaque peinture.
+local function realGainOn(): boolean
+	return features.RewardsRealGain == true or (features.RewardsRealGainDev == true and isDevGame)
+end
 
 -- Le dégradé gris d'un bouton et l'état d'origine de chaque dégradé qu'il remplace, ou nil.
 local function greyOf(button: Instance?): Grey?
@@ -334,6 +348,22 @@ local function describe(reward: Rewards.Reward): string
 	return ""
 end
 
+-- L-549 : texte de DayN.RewardName pour le jour `index`, ou nil pour garder celui de Clément (boîte, somme pas encore
+-- posée). Argent : la somme du serveur (attribut RewardDayCash<N>, RewardService.cashAmount), jamais recalculée ici.
+local function dayGain(index: number): string?
+	local reward = Rewards.Daily[index]
+	if reward == nil then
+		return nil
+	end
+	if reward.Kind == "Cash" then
+		local amount = localPlayer:GetAttribute(ATTRIBUTES.DayCash .. index)
+		return if type(amount) == "number" and amount == amount and amount < math.huge then Format.money(amount) else nil
+	elseif reward.Kind == "Boost" then
+		return string.format(TEXTS.DayBoost, reward.Minutes or 0)
+	end
+	return nil
+end
+
 ------------------------------------------------------------------------------
 -- État lu sur les attributs de RewardService
 ------------------------------------------------------------------------------
@@ -427,6 +457,26 @@ local function paintDaily(current: Screen, status: Status)
 	-- a286 : « LOCKED » tant que le tuto n'est pas fini (le clic part quand même : le serveur répond par un Notify).
 	setText(current.claimLabel, if status.dailyClaimed then CLAIMED_TEXT elseif status.dailyLocked then LOCKED_TEXT else current.claimText)
 	paintGrey(current.dailyGrey, status.dailyClaimed) -- a508
+	-- L-549 : vrai gain de chaque jour et « Day 7 in N days! » (N = 7 − jours déjà pris), cachée le jour 7 ; coupé (ou
+	-- état pas encore connu) : textes et visibilité de Clément.
+	local realGain = realGainOn()
+	for index, dayFrame in current.days do
+		if dayFrame.name then
+			setText(dayFrame.name, (if realGain then dayGain(index) else nil) or dayFrame.nameText)
+		end
+	end
+	local line = current.streakLine
+	if line then
+		local last = #Rewards.Daily
+		if realGain and status.known then
+			local left = last - (if status.dailyClaimed then status.day else status.day - 1)
+			setVisible(line, status.day < last)
+			setText(line, if left == 1 then TEXTS.StreakOne else string.format(TEXTS.Streak, left))
+		else
+			setVisible(line, current.streakVisible)
+			setText(line, current.streakText)
+		end
+	end
 end
 
 -- a303 : gain du palier dans RewardDesc, sinon dans RewardName (« 5 min: $1.2K cash ») ; setText n'écrit que s'il change.
@@ -632,6 +682,8 @@ local function bind(gui: ScreenGui)
 	local weekly = guiObject(gui, "WeeklyChest")
 	local weeklyButton = if weekly then Find.path(weekly, "WeeklyClaimButton") else nil
 	local weeklyLabel = if weeklyButton then Find.path(weeklyButton, "ClaimLabel") else nil
+	local streakLine = guiObject(dailyPage, "StreakLine") -- L-549 (facultatif)
+	local streakHolder = textHolder(streakLine)
 	local current: Screen = {
 		gui = gui,
 		dailyPage = dailyPage,
@@ -654,6 +706,9 @@ local function bind(gui: ScreenGui)
 		weeklyButton = weeklyButton,
 		dailyGrey = greyOf(claimButton), -- a508
 		weeklyGrey = greyOf(weeklyButton), -- a508
+		streakLine = streakLine, -- L-549
+		streakVisible = if streakLine then streakLine.Visible else false,
+		streakText = if streakHolder then (streakHolder :: any).Text else "",
 	}
 	for index = 1, WEEKLY.DaysNeeded do
 		current.weeklyDays[index] = if weekly then guiObject(weekly, `WeekDays.Day{index}.Done`) else nil
@@ -669,7 +724,14 @@ local function bind(gui: ScreenGui)
 		if dayFrame == nil then
 			reportOnce(`day:{index}`, `{SCREEN}.DailyPage.Streak.Day{index} introuvable`)
 		end
-		current.days[index] = { today = guiObject(dayFrame, "Today"), claimed = guiObject(dayFrame, "Claimed") }
+		local name = if dayFrame then Find.path(dayFrame, "RewardName") else nil -- L-549
+		local holder = textHolder(name)
+		current.days[index] = {
+			today = guiObject(dayFrame, "Today"),
+			claimed = guiObject(dayFrame, "Claimed"),
+			name = if holder then name else nil,
+			nameText = if holder then (holder :: any).Text else "",
+		}
 	end
 	if claimButton == nil then
 		reportOnce("dailyClaim", `{SCREEN}.DailyPage.DailyClaimButton introuvable : le jour ne se réclame pas`)

@@ -722,6 +722,21 @@ local Features = {
 	ZoneLuckScale = false,
 	-- La même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev), comme les autres nouveautés.
 	ZoneLuckScaleDev = true,
+	-- L-548 (Clément, 28/11) : caisse exclusive du hub (ENV_Hub_ExclusiveShowcase, ExclusiveShowcaseController) : billboard
+	-- BB_ExclusiveShowcase (prix du lot de 3 et chances de Config/Monetization.Crate), achat du lot de 3 en marchant sur
+	-- PromptPart (même fenêtre d'achat et même reçu que la boutique Robux), ExclusiveCrate qui tourne et flotte (client).
+	-- Interrupteur PROD (partout) : false (règle C2 : pas encore de test humain) ; false = la caisse posée par Clément,
+	-- immobile, sans billboard ni achat, exactement comme avant.
+	ExclusiveShowcase = false,
+	-- L-548 : la même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
+	ExclusiveShowcaseDev = true,
+	-- L-549 (Clément, 28/11) : UI_Rewards, DailyPage : le vrai gain dans DayN.RewardName (jour d'argent : montant calculé par
+	-- RewardService, attribut RewardDayCash<N> ; boost : « ×2 Cash 15m » ; une boîte garde son nom) et StreakLine
+	-- (« Day 7 in N days! », cachée le jour 7). Interrupteur PROD (partout) : false (règle C2 : pas encore de test humain) ;
+	-- false = aucun attribut RewardDayCash, textes et StreakLine de Clément, exactement comme avant.
+	RewardsRealGain = false,
+	-- L-549 : la même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
+	RewardsRealGainDev = true,
 }
 
 export type Features = typeof(Features)
