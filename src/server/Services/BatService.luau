@@ -1015,6 +1015,8 @@ local function onGrabDropped(player: Player, dropId: string, phase: string?)
 			holds[player] = nil
 			grant(player, dropId)
 		else
+			-- Comme a263 (StoreHeistService) : maintien vidé, sinon un nouvel « End » passait sans nouvel appui.
+			holds[player] = nil
 			refuse(player, `GrabDropped sur « {dropId} » refusé : maintien trop court ({math.round(elapsed * 100) / 100} s sur {Bat.DroppedGrabTime} s)`)
 		end
 		return
