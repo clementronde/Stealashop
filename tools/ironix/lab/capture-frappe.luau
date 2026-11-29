@@ -12,11 +12,16 @@
 --   DEV    ChaseV3 vrai, GuardCatchRagdoll vrai, GuardCatchRagdollOnly vrai, NoHitWhenCaught vrai
 --   OFF    comme PROD, NoHitWhenCaught faux (la règle d'avant)
 -- un vigile du magasin de zone 1 le plus proche poursuit le joueur immobile (GuardService.ChaseIntruder, comme un intrus
--- resté dedans à la fin du chrono) ; à la capture, trois coups sur une cible d'événement LAB_CaptureFrappe (même remote
--- et même chaîne de contrôles qu'une vitrine : WindowService._Hit), le joueur reposé à 3 studs d'elle, outil de casse en
--- main : C1 dans l'image de la capture (l'impact d'un coup lancé avant elle), C2 1 s après, C3 à la fin de
--- l'étourdissement. Pour chacun : PV de la cible avant et après (attribut HP, écrit au tick). Attendu : PROD et DEV, C1
--- et C2 sans dégât, C3 compté ; OFF, les trois comptés.
+-- resté dedans à la fin du chrono ; sans objet, il tient son outil, un porteur non). Le joueur, outil de casse en main, à
+-- 3 studs d'une cible d'événement LAB_CaptureFrappe (même remote et même chaîne de contrôles qu'une vitrine :
+-- WindowService._Hit), frappe à chaque image pendant que le vigile vient. Décision de Cantin (29/11) : l'ordre des
+-- événements côté serveur tranche.
+--   C0 le dernier coup dont le serveur a validé l'impact avant la capture : compté ;
+--   C1 le premier coup reçu après la capture (task.defer depuis GuardService.OnCatch, même image) : aucun dégât ;
+--   C2 1 s après : aucun dégât ; C3 à la fin de l'étourdissement : compté.
+-- Ordre réel tel que le serveur l'a vu : chaque coup validé (WindowService.OnHit) et la capture (GuardService.OnCatch)
+-- sont numérotés et horodatés (os.clock du serveur), avec les PV de la cible avant et après (1e6 moins les dégâts reçus).
+-- Attendu : PROD et DEV, C0 compté, C1 et C2 sans dégât, C3 compté ; OFF, C1 à C3 comptés.
 -- Cible d'événement et non la vitrine du magasin : une vitrine de zone 1 a 4 PV, un coup compté l'aurait cassée et ouvert
 -- un braquage au milieu de l'essai.
 
@@ -24,6 +29,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local CollectionService = game:GetService("CollectionService")
+local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local TAG = "[LAB capture-frappe]"
@@ -138,22 +144,45 @@ if targetId == nil then
 end
 local hitPoint = box.Position + Vector3.new(0, 0, side * 3)
 
-local function hpNow(): number
-	task.wait(0.15) -- PV écrits au tick (10 par seconde)
-	return target:GetAttribute("HP")
+-- Journal du serveur : coups validés sur la cible (OnHit) et capture du joueur (OnCatch), numérotés dans l'ordre vu.
+local seq = 0
+local log = {}
+local hp = 1e6 -- PV de la cible : 1e6 moins les dégâts reçus (cible d'événement : ni régénération ni reconstruction)
+local function record(kind: string, damage: number?)
+	seq += 1
+	local before = hp
+	if damage then
+		hp -= damage
+	end
+	local event = { kind = kind, seq = seq, t = os.clock(), damage = damage, before = before, after = hp }
+	table.insert(log, event)
+	return event
+end
+WindowService.OnHit(function(_p, id, _kind, _model, damage)
+	if id == targetId then
+		record("coup", damage)
+	end
+end)
+
+local function describe(event, origin: number): string
+	if event.kind == "capture" then
+		return string.format("n° %d capture, t = %+.3f s", event.seq, event.t - origin)
+	end
+	return string.format("n° %d coup validé, t = %+.3f s, PV %d → %d (%d de dégâts)", event.seq, event.t - origin,
+		event.before, event.after, event.damage)
 end
 
 -- Un coup : joueur reposé à 3 studs de la cible, outil en main, puis HitWindow par la chaîne de WindowService.
 local function strike(label: string, caughtAt: number)
-	local before = target:GetAttribute("HP")
 	placeAt(hitPoint, -side * Vector3.zAxis)
 	local equipped = equipTool()
+	local before, count = hp, #log
 	local at = os.clock() - caughtAt
 	WindowService._Hit(player, targetId)
-	local after = hpNow()
-	say(string.format("    %s, %.3f s après la capture (étourdi : %s, outil en main : %s) : PV %s → %s (%s)",
-		label, at, tostring(GuardService.IsStunned(player)), tostring(equipped), tostring(before), tostring(after),
-		if after < before then `{before - after} de dégâts` else "aucun dégât"))
+	local event = if #log > count then log[#log] else nil
+	say(string.format("    %s, %+.3f s après la capture (étourdi : %s, outil en main : %s) : %s",
+		label, at, tostring(GuardService.IsStunned(player)), tostring(equipped),
+		if event then describe(event, caughtAt) else `refusé, aucun dégât (PV {before} → {hp})`))
 end
 
 local previousV3 = Workspace:GetAttribute("ChaseV3Test")
@@ -171,17 +200,23 @@ for _, config in CONFIGS do
 	say(string.format("%s : ChaseV3 %s, GuardCatchRagdoll %s, GuardCatchRagdollOnly %s, NoHitWhenCaught %s (lus : ChaseV3.Enabled %s, CatchRagdoll.On %s, LiveFeatures.On NoHitWhenCaught %s)",
 		config.Name, tostring(config.V3), tostring(config.Ragdoll), tostring(config.Ragdoll), tostring(config.Rule),
 		tostring(ChaseV3.Enabled()), tostring(CatchRagdoll.On()), tostring(LiveFeatures.On("NoHitWhenCaught"))))
-	placeAt(spot, -side * Vector3.zAxis)
+	placeAt(hitPoint, -side * Vector3.zAxis)
+	equipTool()
 	task.wait(0.5)
-	local caughtAt: number? = nil
+	local first = #log + 1
+	local catchEvent = nil
 	local c1Done = false
+	local hitting: RBXScriptConnection? = nil
 	local stop = GuardService.OnCatch(function(caught)
-		if caught == player and caughtAt == nil then
-			local at = os.clock()
-			caughtAt = at
-			-- C1 : juste après la capture, dans la même image (task.defer : une fois la capture du vigile finie).
+		if caught == player and catchEvent == nil then
+			catchEvent = record("capture")
+			if hitting then
+				hitting:Disconnect()
+			end
+			-- C1 : capture d'abord, le coup reçu juste après, dans la même image (une fois la capture du vigile finie).
+			local at = catchEvent.t
 			task.defer(function()
-				strike("C1 coup dans l'image de la capture", at)
+				strike("C1 capture d'abord, coup reçu juste après", at)
 				c1Done = true
 			end)
 		end
@@ -191,28 +226,51 @@ for _, config in CONFIGS do
 		stop()
 		continue
 	end
+	-- C0 : un coup à chaque image tant que la capture n'est pas venue (le dernier validé avant elle est C0).
+	hitting = RunService.Heartbeat:Connect(function()
+		if catchEvent == nil then
+			WindowService._Hit(player, targetId)
+		end
+	end)
 	local t0 = os.clock()
-	while caughtAt == nil and os.clock() - t0 < 25 do
+	while catchEvent == nil and os.clock() - t0 < 25 do
 		task.wait()
 	end
+	if hitting then
+		hitting:Disconnect()
+	end
 	stop()
-	if caughtAt == nil then
+	if catchEvent == nil then
 		say(`{config.Name} : pas de capture en 25 s : essai sauté`)
 		continue
 	end
 	say(`{config.Name} : capturé (ragdoll : {tostring(CatchRagdoll.IsDown(player))})`)
-	while not c1Done and os.clock() - caughtAt < 3 do
+	while not c1Done and os.clock() - catchEvent.t < 3 do
 		task.wait()
 	end
-	task.wait(math.max(1 - (os.clock() - caughtAt), 0))
-	strike("C2 coup 1 s après", caughtAt)
+	local c0 = nil
+	for i = first, #log do
+		if log[i].kind == "coup" and log[i].seq < catchEvent.seq then
+			c0 = log[i]
+		end
+	end
+	say(`    ordre vu par le serveur (t compté depuis la capture) :`)
+	say(`      C0 impact validé avant la capture : {if c0 then describe(c0, catchEvent.t) else "aucun (le joueur n'a rien validé avant)"}`)
+	say(`      {describe(catchEvent, catchEvent.t)}`)
+	for i = first, #log do
+		if log[i].seq > catchEvent.seq then
+			say(`      après : {describe(log[i], catchEvent.t)}`)
+		end
+	end
+	task.wait(math.max(1 - (os.clock() - catchEvent.t), 0))
+	strike("C2 coup 1 s après", catchEvent.t)
 	local t1 = os.clock()
 	while GuardService.IsStunned(player) and os.clock() - t1 < 10 do
 		task.wait()
 	end
-	say(string.format("%s : étourdi jusqu'à %.2f s après la capture", config.Name, os.clock() - caughtAt))
+	say(string.format("%s : étourdi jusqu'à %.2f s après la capture", config.Name, os.clock() - catchEvent.t))
 	task.wait(0.3)
-	strike("C3 coup après l'étourdissement", caughtAt)
+	strike("C3 coup après l'étourdissement", catchEvent.t)
 end
 
 Workspace:SetAttribute("ChaseV3Test", previousV3)
