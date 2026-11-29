@@ -100,6 +100,9 @@ local CHECK_ANIMATION_CONTENT = true
 local CLIP_TIMEOUT = 20 -- secondes d'attente au plus pour lire toutes les animations
 local LIST_MAX = 6 -- noms affichés au plus dans une liste « pas encore livrés »
 local MISSING_PER_LINE = 3 -- au-delà, les manques d'un même modèle tiennent sur une ligne
+-- Règle des jambes (29/11) : une animation UpperBodyOnly au contrat 2.4 (CarryIdle, CarryRun, HoldItem) n'a aucune Pose
+-- de jambe de poids > 0. Ordre du rapport : celui-ci.
+local LEG_JOINTS = { "LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "RightUpperLeg", "RightLowerLeg", "RightFoot" }
 
 -- Reconnaître un vendeur d'un vigile : nom du modèle, sinon place sous une boutique.
 local VENDOR_WORDS = { "vendeur", "vendor", "seller", "shopkeeper", "noob" } -- noob du hub (a160) : Idle et Wave, comme un vendeur
@@ -120,6 +123,12 @@ local lines: { [string]: { Line } } = {}
 local counts: { [string]: number } = { problem = 0, warning = 0, pending = 0, note = 0 }
 local indexCache: { [Instance]: { [string]: { Instance } } } = {}
 local contractModels: { [Instance]: boolean } = {}
+-- Clips déjà lus dans cette session (ce serveur de Play), par AnimationId : un 2e passage du vérificateur ne relit pas un
+-- Id déjà lu. Seulement les lectures réussies et non vides (une 1re lecture rend parfois une animation vide). Pas remis à
+-- zéro par run(). Une nouvelle version d'une animation = un nouvel AnimationId (contrat 2.4), donc un clip relu. Cache de
+-- session et non attribut sur l'objet Animation : un attribut posé en Play disparaît à l'arrêt du Play (la place jouée
+-- est une copie), et l'objet est à Clément (Assets) ; ni l'un ni l'autre ne survit d'un Play à l'autre.
+local clipCache: { [string]: ClipResult } = {}
 local assetRoots: { Instance } = {}
 local inbox: Instance? = nil
 local sandbox: Instance? = nil
@@ -1570,6 +1579,48 @@ local function isEmptyClip(clip: any): boolean
 	return instance:IsA("KeyframeSequence") and #instance:GetChildren() == 0
 end
 
+-- Règle des jambes : true pour une animation UpperBodyOnly au contrat.
+local function upperBodyOnly(job: Job): boolean
+	return (job.spec :: any).UpperBodyOnly == true
+end
+
+-- Clip pas lu (délai, erreur, contenu vide) ou en courbes : règle des jambes non vérifiée, sans rouge de plus.
+local function legsUnchecked(job: Job, why: string)
+	if upperBodyOnly(job) then
+		note("Animations", `{job.shown} : {why} ; règle du haut du corps (aucune clé sur les jambes) non vérifiée`)
+	end
+end
+
+-- Règle des jambes sur un clip lu (KeyframeSequence) : rouge, avec le clip et chaque articulation, dès qu'une Pose d'une
+-- jambe a un poids > 0. Le clip est celui déjà lu pour boucle, priorité et marqueur : rien de plus n'est chargé.
+local function checkLegs(job: Job, clip: AnimationClip)
+	if not upperBodyOnly(job) then
+		return
+	end
+	if not clip:IsA("KeyframeSequence") then
+		legsUnchecked(job, "animation en courbes")
+		return
+	end
+	local keyed: { [string]: boolean } = {}
+	for _, descendant in clip:GetDescendants() do
+		if descendant:IsA("Pose") and (descendant :: Pose).Weight > 0 then
+			keyed[descendant.Name] = true
+		end
+	end
+	local legs: { string } = {}
+	for _, joint in LEG_JOINTS do
+		if keyed[joint] then
+			table.insert(legs, joint)
+		end
+	end
+	if #legs > 0 then
+		problem(
+			"Animations",
+			`{job.shown} (clip {clip.Name}) : clé sur {table.concat(legs, ", ")} (poids > 0) ; n'anime que le haut du corps, aucune pose de jambe (2.4)`
+		)
+	end
+end
+
 local function compareClip(job: Job, clip: AnimationClip)
 	local spec = job.spec
 	if clip.Loop ~= spec.Loop then
@@ -1580,6 +1631,7 @@ local function compareClip(job: Job, clip: AnimationClip)
 	if clip.Priority.Name ~= spec.Priority then
 		problem("Animations", `{job.shown} : priorité {clip.Priority.Name}, attendu {spec.Priority} (2.4)`)
 	end
+	checkLegs(job, clip)
 	local marker = spec.Marker
 	if marker == nil then
 		return
@@ -1619,6 +1671,11 @@ local function checkClips(jobs: { Job })
 		local id = job.id
 		if not started[id] then
 			started[id] = true
+			local cached = clipCache[id]
+			if cached then
+				results[id] = cached -- déjà lu dans cette session : pas relu
+				continue
+			end
 			remaining += 1
 			task.spawn(function()
 				local result = readClip(id)
@@ -1626,6 +1683,9 @@ local function checkClips(jobs: { Job })
 					result = readClip(id) -- une 1re lecture rend parfois une animation vide
 				end
 				results[id] = result
+				if result.ok and not isEmptyClip(result.value) then
+					clipCache[id] = result
+				end
 				remaining -= 1
 			end)
 		end
@@ -1639,14 +1699,17 @@ local function checkClips(jobs: { Job })
 		local result = results[job.id]
 		if result == nil then
 			note("Animations", `{job.shown} : contenu non lu en {CLIP_TIMEOUT} s ; boucle, priorité et marqueur non vérifiés`)
+			legsUnchecked(job, "contenu non lu")
 		elseif not result.ok then
 			local reason = string.match(tostring(result.value), "[^\n]+") or "erreur inconnue"
 			problem(
 				"Animations",
 				`{job.shown} : animation illisible ({reason}) ; ID faux, ou publiée sur un compte perso au lieu du groupe (2.4)`
 			)
+			legsUnchecked(job, "animation illisible")
 		elseif isEmptyClip(result.value) then
 			note("Animations", `{job.shown} : contenu vide à la lecture ; boucle, priorité et marqueur non vérifiés`)
+			legsUnchecked(job, "contenu vide")
 		else
 			compareClip(job, result.value)
 		end

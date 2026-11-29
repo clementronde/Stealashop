@@ -226,6 +226,9 @@ local IS_STUDIO = RunService:IsStudio()
 
 local player = Players.LocalPlayer
 local rng = Random.new()
+-- 29/11 : posé par GuardService sur le Player attrapé (Features.NoHitWhenCaught ; même nom dans HitController) : un coup
+-- dont l'impact local n'est pas encore joué ne le joue plus.
+local CAUGHT_ATTRIBUTE = "GuardStunned"
 
 local ShatterController = {}
 
@@ -1896,6 +1899,14 @@ local function playPending(windowId: string, pending: Pending)
 	end
 	if pendings[windowId] == pending then
 		pendings[windowId] = nil
+	end
+	if player:GetAttribute(CAUGHT_ATTRIBUTE) ~= nil then
+		-- 29/11 (Features.NoHitWhenCaught) : attrapé avant l'impact, le coup est interrompu (HitController) : ni creux,
+		-- ni effet, ni secousse. Ce que le serveur a déjà validé (After) se joue quand même.
+		for _, callback in pending.After do
+			safe(callback)
+		end
+		return
 	end
 	if not brokenWindows[windowId] then
 		safe(carveHit, windowId, pending.Point)
