@@ -264,7 +264,10 @@ local function buildTool(player: Player, uid: string, entry: ItemEntry): Tool?
 	if api == nil then
 		return nil
 	end
-	local model = api.BuildFloorItem(player.UserId, buildPivot(player), uid, entry, true)
+	-- Cantin 29/11 (bug 1, Config/Weight.HugeSize) : `held` = true, la taille du porté (au plus Weight.CarryMaxScale).
+	local model = if WeightConfig.HugeSize
+		then api.BuildFloorItem(player.UserId, buildPivot(player), uid, entry, true)
+		else api.BuildFloorItem(player.UserId, buildPivot(player), uid, entry)
 	if model == nil then
 		return nil
 	end
@@ -278,7 +281,8 @@ local function buildTool(player: Player, uid: string, entry: ItemEntry): Tool?
 	local everywhere = api.RaritySizeEverywhere
 	-- Cantin 29/11 (bug 1, Config/Weight.HugeSize) : en main, la vraie taille, comme porté, sans HeldMaxScale (BuildFloorItem
 	-- avec `held` : au plus Weight.CarryMaxScale, la taille du modèle à 10 000 kg). Coupé : comme avant.
-	local uncapped = WeightConfig.HugeSize or (type(everywhere) == "function" and everywhere() == true)
+	local uncapped = type(everywhere) == "function" and everywhere() == true
+	uncapped = uncapped or WeightConfig.HugeSize
 	local okBase, base = pcall(model.GetAttribute, model, WeightConfig.BaseScaleAttribute)
 	local cap = WeightConfig.HeldMaxScale * (if okBase and type(base) == "number" and base > 0 and base < math.huge then base else 1)
 	if not uncapped and model:GetScale() > cap then

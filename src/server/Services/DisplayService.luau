@@ -1693,7 +1693,10 @@ local function buildItemModel(
 	-- Vague 62 (a203) : poids de l'objet (Items[uid].Weight ; absent : celui de son ancienne taille, ItemWeight.Effective).
 	local rawMutation = entry.Mutation
 	local weight = ItemWeight.Effective(entry.Weight, if rawMutation then rawMutation.Size else nil)
-	local scale = Mutations.Scale(mutation, weight, cap)
+	local scale = Mutations.Scale(mutation, weight)
+	if cap ~= nil then
+		scale = Mutations.Scale(mutation, weight, cap) -- Cantin 29/11 (bug 1) : objet en main
+	end
 	-- a491 (L-429 point 3, Features.BiggerTrophies) : sur un présentoir, au moins DisplaySize.Trophies.BaseHeight de haut à
 	-- ×1 (trophyFactor, mesuré avant toute mise à l'échelle). Plancher de la taille par rareté (plus bas), sinon taille.
 	if TROPHIES and billboard then
@@ -3149,7 +3152,12 @@ function DisplayService.BuildFloorItem(ownerUserId: number, pivot: CFrame, itemU
 	end
 	-- Cantin 29/11 (bug 1) : en main, la taille du porté (Weight.CarryMaxScale, ×160 avec HugeSize), pas le ×16 du sol.
 	local cap: number? = if held == true and WeightConfig.HugeSize then WeightConfig.CarryMaxScale else nil
-	local ok, model = pcall(buildItemModel :: any, ownerUserId, pivot, FLOOR_ITEM_NAME, itemUid, entry, def, false, nil, nil, cap) -- :: any : idem
+	local ok: boolean, model: any
+	if cap ~= nil then
+		ok, model = pcall(buildItemModel :: any, ownerUserId, pivot, FLOOR_ITEM_NAME, itemUid, entry, def, false, nil, nil, cap) -- :: any : idem
+	else
+		ok, model = pcall(buildItemModel :: any, ownerUserId, pivot, FLOOR_ITEM_NAME, itemUid, entry, def, false) -- :: any : idem
+	end
 	if not ok then
 		reportOnce(`floor:{def.Id}`, `[DisplayService] objet au sol {def.Id} non construit : {model}`, "warn")
 		return nil
