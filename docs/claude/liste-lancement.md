@@ -1,6 +1,6 @@
 # Liste de lancement : tableau des fonctions
 
-Généré par `tools/ironix/tableau-lancement.py` sur le commit `86fe5a03`. On ne remplit à la main que les colonnes **Au lancement ?** (`oui`, `non` ou `?`) et **Remarque** : le script les garde quand on le relance ; tout le reste est recalculé.
+Généré par `tools/ironix/tableau-lancement.py` sur le commit `7c4ecb79`. On ne remplit à la main que les colonnes **Au lancement ?** (`oui`, `non` ou `?`) et **Remarque** : le script les garde quand on le relance ; tout le reste est recalculé.
 
 ## Comment lire
 
@@ -84,10 +84,10 @@ Généré par `tools/ironix/tableau-lancement.py` sur le commit `86fe5a03`. On n
 
 | Au lancement ? | Fonction | Ce que ça fait | PROD | DEV | Tests ouverts | Hors liste | Lignes L- | Remarque |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-|  | `ItemsV3` (+ `ItemsV3Dev`) | Catalogue d'objets v3 (objets drôles, boucles animées) ; les objets des profils sont renommés | non | oui | T-321, T-350 | — | L-327, L-339 |  |
+| oui | `ItemsV3` (+ `ItemsV3Dev`) | Catalogue d'objets v3 (objets drôles, boucles animées) ; les objets des profils sont renommés | non | oui | T-321, T-350 | — | L-327, L-339, L-554 | Cantin 29/11 : le nouveau catalogue à la sortie |
 |  | `SkillOfflineTime` (+ `SkillOfflineTimeDev`) | Deux tuiles de l'arbre : +30 min de gains hors ligne chacune | non | oui | T-356, T-371, T-444 (lien indirect) | — | — |  |
 |  | `SkillBoxLuck` (+ `SkillBoxLuckDev`) | Tuile « chance des colis » de l'arbre achetable | non | oui | T-214, T-356 | — | L-374 |  |
-|  | `EconomyBT` (+ `EconomyBTDev`) | Nouvelle économie « B/T » (table 2 : prix, raretés, tapis, classements à part) ; les profils sont convertis | non | oui | T-054, T-241, T-243, T-365 (lien indirect) | — | L-424, L-544 |  |
+| oui | `EconomyBT` (+ `EconomyBTDev`) | Nouvelle économie « B/T » (table 2 : prix, raretés, tapis, classements à part) ; les profils sont convertis | non | oui | T-054, T-241, T-243, T-365 (lien indirect) | — | L-424, L-544, L-554 | Cantin 29/11 : la nouvelle économie à la sortie (demandée récemment, on la fait avant la sortie) |
 |  | `LuckModelV2` (+ `LuckModelV2Dev`) | Nouveau calcul de la chance (achetée × arbre × serveur, sans plafond) | non | oui | T-054, T-214, T-241, T-243, T-356, T-365, T-366 (lien indirect) | — | L-401, L-414, L-424 |  |
 |  | `WeeklyNoPrivate` (+ `WeeklyNoPrivateDev`) | Les serveurs privés payants ne comptent pas dans les classements de la semaine | non | oui | T-360, T-361 | — | L-351 |  |
 
@@ -155,11 +155,11 @@ Généré par `tools/ironix/tableau-lancement.py` sur le commit `86fe5a03`. On n
 
 | Au lancement ? | Fonction | Ce que ça fait | PROD | DEV | Tests ouverts | Hors liste | Lignes L- | Remarque |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-|  | `RobuxShop` | Boutique Robux ouverte (gamepasses, produits, leurs effets) | non | non | T-214, T-319, T-325, T-348, T-360, T-407 (lien indirect) | — | L-015, L-050, L-066, L-067, L-071, L-165, L-305, L-369, L-383, L-399, L-467 |  |
+| ? | `RobuxShop` | Boutique Robux ouverte (gamepasses, produits, leurs effets) | non | non | T-214, T-319, T-325, T-348, T-360, T-407 (lien indirect) | — | L-015, L-050, L-066, L-067, L-071, L-165, L-305, L-369, L-383, L-399, L-467, L-554 | Cantin 29/11 : il crée lui-même les produits et gamepasses (prix compris) ; reste à faire chez Cantin |
 |  | `PlayerCollision` | `true` = les joueurs se bousculent comme avant ; `false` = ils se traversent (contre le « fling ») | non | non | T-273 (lien indirect) | — | — |  |
 |  | `Bodyguards` (+ `BodyguardsDev`) | Agent de sécurité qui poursuit le voleur | non | non | T-059, T-247, T-285, T-356, T-358, T-371, T-444 | T-026, T-028 | L-137, L-163, L-373 |  |
 |  | `DoorGuard` (+ `DoorGuardDev`) | Garde à la porte qui repousse le voleur | non | non | T-059, T-285, T-356, T-358, T-371, T-444 | T-026, T-028 | L-137, L-163, L-366, L-373 |  |
-|  | `RebirthBT` | Renaissance permise avec la nouvelle économie | non | non | T-054, T-241, T-243, T-364, T-365 (lien indirect) | — | L-424, L-544 |  |
+| ? | `RebirthBT` | Renaissance permise avec la nouvelle économie | non | non | T-054, T-241, T-243, T-364, T-365 (lien indirect) | — | L-424, L-544, L-554 | Cantin 29/11 : la renaissance se décide dans ce tableau (L-545 mis de côté) |
 
 # Partie 2 — Pour information
 
@@ -172,7 +172,7 @@ Rien à décider sauf si tu veux en éteindre une.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 |  | `RobuxShopPreview` | Bouton Shop et boutique en vitrine, sans achat, tant que la boutique est éteinte | oui | oui | — | — | L-071 |  |
 |  | `Index` | Index des objets | oui | oui | — | — | L-071 |  |
-|  | `Rebirth` | Renaissance (voir le piège plus bas : coupée sur DEV et TEST par la nouvelle économie) | oui | oui | T-189, T-190, T-195, T-212, T-213, T-271 | T-097 | L-168, L-173, L-187, L-216, L-229, L-231 |  |
+| ? | `Rebirth` | Renaissance (voir le piège plus bas : coupée sur DEV et TEST par la nouvelle économie) | oui | oui | T-189, T-190, T-195, T-212, T-213, T-271 | T-097 | L-168, L-173, L-187, L-216, L-229, L-231, L-554 | Cantin 29/11 : la renaissance se décide dans ce tableau (L-545 mis de côté) |
 |  | `NightCycle` | Cycle jour / nuit (mur du couloir, vigiles de nuit, ciel) | oui | oui | T-390 (lien indirect) | — | L-450 |  |
 |  | `AntiCheat` | Contrôle des déplacements (anti-triche) | oui | oui | — | — | — |  |
 |  | `TruckEvent` | Événement du camion | oui | oui | — | — | L-049 |  |
