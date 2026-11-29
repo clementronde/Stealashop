@@ -361,6 +361,13 @@ local Chase = {
 			Up = 22, -- V0 proposé (Cantin, 24/11) : studs/s vers le haut
 			Seconds = 0.2, -- V0 proposé (Cantin, 24/11) : durée de la poussée (s)
 		},
+		-- Option A (Cantin, 29/11) : la base du vigile de magasin de jour en V3 est Zones[zone].PanelCarrySpeed, la marche
+		-- d'un porteur exactement au panneau, objet compris (zone 1 : à Speed 0), au lieu de Zones[zone].GuardSpeed (0,9 ×
+		-- marche au panneau + 1, arrondi ; zone 1 : 26,8). En ligne droite, à pleine allure, avec l'objet : sous le panneau,
+		-- il réduit l'écart (base − marche) ; au panneau et au-dessus, il le tient (D, le retour de Guard/ChaseLaw) ; arrêt
+		-- ou demi-tour : capture (inchangé). Seulement la V3 du vigile de magasin : la V2 (PROD), le vigile de nuit, le
+		-- policier, le conducteur, le témoin et le tutoriel ne changent pas. false : GuardSpeed comme avant.
+		PanelBase = true,
 		-- Qui suit la V3 (false : sa règle d'avant, Apply plus bas).
 		Apply = {
 			StoreGuard = true, -- vigile de jour d'un magasin PNJ

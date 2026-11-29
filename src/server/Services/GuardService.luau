@@ -2026,6 +2026,9 @@ end
 
 -- a443 (Cantin, 24/11, refonte ; Chase.V3, Guard/ChaseLaw) : vitesse du poursuivant en poursuite V3, à chaque image.
 --   base : vigile de magasin, sa vitesse de zone (guard.speed = Zones[zone].GuardSpeed, sans autre multiplicateur) ;
+--          option A (Cantin, 29/11, Chase.V3.PanelBase) : Zones[zone].PanelCarrySpeed, la marche d'un porteur au
+--          panneau, objet compris (au panneau il tient l'écart, sous le panneau il le réduit) ; guard.speed (la V2, la
+--          ronde, l'animation) ne change pas ;
 --          vigile de nuit et policier, la marche du voleur + leur rapprochement (closingSpeed : ils attrapent toujours) ;
 --   marche : Humanoid.WalkSpeed du voleur, posée par le serveur ; écart : à plat jusqu'à `targetAt` (position estimée) ;
 --   fuite : la part de sa vitesse reçue (bornée à sa marche) qui l'éloigne du vigile ; 0 s'il n'avance plus (coincé).
@@ -2036,7 +2039,10 @@ GuardService._LawSpeed = function(guard: Guard, player: Player, targetAt: Vector
 	if not isPositiveNumber(walk) then
 		walk = 0
 	end
-	local base = if ruleKindOf(guard) == "Store" then guard.speed else walk + math.max(closingSpeed(guard, player), 0)
+	local base = if ruleKindOf(guard) ~= "Store"
+		then walk + math.max(closingSpeed(guard, player), 0)
+		elseif Chase.V3.PanelBase == true and Zones[guard.zone] ~= nil then Zones[guard.zone].PanelCarrySpeed -- option A, 29/11
+		else guard.speed
 	local offset = flat(targetAt - guard.root.Position)
 	local gap = offset.Magnitude
 	local away = 0
