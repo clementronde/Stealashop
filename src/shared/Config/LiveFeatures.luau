@@ -44,6 +44,8 @@ local LiveFeatures = {
 		GuardCatchRagdollDev = true,
 		GuardCatchRagdollOnly = true, -- a537 : GuardService et Guard/CatchRagdoll, à chaque capture en ragdoll (L-501)
 		GuardCatchRagdollOnlyDev = true,
+		NoHitWhenCaught = true, -- 29/11 : WindowService, à chaque coup HitWindow (joueur attrapé : aucun dégât)
+		NoHitWhenCaughtDev = true,
 		RevealSpotOutside = true, -- MonetizationService (Reveal/Spot), à chaque ouverture d'un colis offert ou de la caisse
 		RevealSpotOutsideDev = true,
 	} ::{ [string]: boolean },

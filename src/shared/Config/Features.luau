@@ -625,6 +625,14 @@ local Features = {
 	HitVariants = false,
 	-- a538 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
 	HitVariantsDev = true,
+	-- Règle de Cantin (29/11) : une fois la capture confirmée par le serveur (vigile de jour ou de nuit, policier, conducteur :
+	-- GuardService.IsStunned, posé dans la même image que la capture et tenu jusqu'à la fin de l'étourdissement), les coups
+	-- HitWindow suivants ne font plus de dégâts (vitrines, portes de boutique, cibles d'événement : refus de WindowService à
+	-- la réception, lu à chaque coup). Interrupteur PROD (partout) : false (règle C2) ; false = un joueur attrapé frappe
+	-- encore, comme avant.
+	NoHitWhenCaught = false,
+	-- La même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
+	NoHitWhenCaughtDev = true,
 	-- a520 (L-410, Clément 25/11 : « skip le temps en cliquant sur E ») : E sur son objet posé encore sous antivol ouvre
 	-- la fenêtre d'achat d'Open Now (palier choisi par le serveur selon l'attente de CET objet, qui reçoit le temps
 	-- payé) au lieu de ne rien proposer (UnboxController, UnboxService.OfferSkip, MonetizationService). Seulement avec la

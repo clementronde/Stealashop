@@ -40,7 +40,11 @@
 --     message à la fin), et un coup sur une vitrine PNJ depuis la zone safe est refusé.
 --   - HitWindow(windowId) (9.4), ignoré si : vitrine inconnue, cassée ou incassable ; vitrine
 --     du joueur lui-même ; outil de casse pas en main ; plus de 10 studs entre le joueur et
---     le point le plus proche de la vitre (Balance.Hit.ServerMaxDistance) ; CanBeHit refuse.
+--     le point le plus proche de la vitre (Balance.Hit.ServerMaxDistance) ; CanBeHit refuse ; joueur attrapé (29/11,
+--     règle de Cantin, Features.NoHitWhenCaught ou NoHitWhenCaughtDev dans le jeu DEV, lu à chaque coup) : capture
+--     confirmée par le serveur et étourdissement pas fini (GuardService.IsStunned : vigile de jour ou de nuit, policier,
+--     conducteur), y compris un coup lancé avant la capture dont le HitWindow arrive après (refus à la réception).
+--     Vaut pour toute cible de HitWindow (vitrines PNJ, portes de boutique, cibles d'événement).
 --     Le débit (≤ 5 coups/s depuis le 2026-11-14, Balance.Hit.MaxHitsPerSecond) est déjà limité par Net. Dégâts = ToolService.GetHitDamage (porte de boutique : 1, L-163).
 --   - Chaque coup validé, celui qui casse compris : WindowHit(windowId, point de frappe, frappeur,
 --     dégâts), non fiable, au frappeur et aux joueurs à moins de Config.Shatter.HitBroadcastRadius
@@ -146,6 +150,19 @@ local Net = require(Shared.Net.Net)
 local SafeZone = require(Shared.SafeZone)
 
 local ToolService = require(script.Parent.ToolService)
+
+-- 29/11 (règle de Cantin) : Features.NoHitWhenCaught / NoHitWhenCaughtDev et Config/ProductIds.IsDev ; absents (faux arbres
+-- des bancs plus anciens) : coupé, comme avant.
+local function optionalConfig(name: string): any
+	local module = Shared.Config:FindFirstChild(name)
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok then result else nil
+end
+local Features: any = optionalConfig("Features")
+local ProductIds: any = optionalConfig("ProductIds")
 
 export type WindowKind = "NPC" | "Plot" | "Event"
 
@@ -542,6 +559,42 @@ local function canBeHit(player: Player, windowId: string): boolean
 	return false
 end
 
+-- 29/11 : la règle « attrapé, plus de dégâts » allumée (Features.NoHitWhenCaught, ou NoHitWhenCaughtDev dans le jeu DEV).
+local function noHitWhenCaught(): boolean
+	local features = Features
+	if features == nil then
+		return false
+	end
+	return features.NoHitWhenCaught == true
+		or (features.NoHitWhenCaughtDev == true and ProductIds ~= nil and ProductIds.IsDev == true)
+end
+
+-- GuardService, cherché au premier coup (il requiert WindowService : pas de require au chargement) ; false = absent.
+local guardService: any = nil
+
+-- 29/11 : `player` attrapé (capture confirmée par le serveur, étourdissement pas fini : GuardService.IsStunned), règle
+-- allumée. GuardService absent ou en erreur : false (le coup passe, comme avant).
+local function caught(player: Player): boolean
+	if not noHitWhenCaught() then
+		return false
+	end
+	if guardService == nil then
+		local parent = script.Parent
+		local module = if parent then parent:FindFirstChild("GuardService") else nil
+		local ok, result = false, nil
+		if module and module:IsA("ModuleScript") then
+			ok, result = pcall(require, module :: any)
+		end
+		guardService = if ok and type(result) == "table" then result else false
+	end
+	local fn = if guardService then guardService.IsStunned else nil
+	if type(fn) ~= "function" then
+		return false
+	end
+	local ok, value = pcall(fn, player)
+	return ok and value == true
+end
+
 -- Points d'accroche (AddHitGate) : false si l'un refuse le coup ; une erreur le laisse passer.
 local function gatesAllow(player: Player, window: Window): boolean
 	for _, gate in hitGates do
@@ -569,6 +622,10 @@ local function onHitWindow(player: Player, windowId: string)
 	end
 	if window.Kind == "Plot" and window.OwnerUserId == player.UserId then
 		return -- sa propre vitrine
+	end
+	if caught(player) then
+		refuse(player, windowId, "joueur attrapé (NoHitWhenCaught)") -- 29/11 : aucun dégât, rien d'envoyé
+		return
 	end
 	if not ToolService.IsHoldingTool(player) then
 		refuse(player, windowId, "outil de casse pas en main")
@@ -657,6 +714,11 @@ local function onHitWindow(player: Player, windowId: string)
 		breakWindow(window, player, impactPoint)
 	end
 end
+
+-- 29/11 : pour les essais du LAB seulement (tools/ironix/lab/capture-frappe.luau, Script serveur posé pendant un Play) : un
+-- HitWindow reçu de `player`, par la même chaîne de contrôles (sans le débit ni la vérification des arguments de Net).
+-- Champ et non locale ; jamais appelé par le jeu.
+WindowService._Hit = onHitWindow
 
 -- Un tick (10 par seconde) : PV max des parcelles, régénération, envoi des PV changés.
 local function step(dt: number)
