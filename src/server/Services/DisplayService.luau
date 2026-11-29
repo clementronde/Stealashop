@@ -202,7 +202,9 @@
 --       `plot`, construit comme un objet de joueur (modèle ITM_ ou bloc V0, halo, BB_Item, tag DisplayItem et
 --       attributs, OwnerUserId = 0 ; revenu de sa zone au catalogue). Ni profil, ni plaque, ni revenu : à
 --       l'appelant de le ranger et de le détruire. nil si le présentoir manque ou si l'objet est inconnu.
---   DisplayService.BuildFloorItem(ownerUserId, pivot, itemUid, entry) -> Model?
+--   DisplayService.BuildFloorItem(ownerUserId, pivot, itemUid, entry, held?) -> Model?
+--       Cantin 29/11 (bug 1, Config/Weight.HugeSize) : `held` = l'objet tenu en main (HeldItemService) : plafond de la
+--       taille Weight.CarryMaxScale (×160, comme porté) au lieu de DisplayMaxScale (×16). Absent, ou coupé : comme avant.
 --       Vague 31 (L-112, UnboxService) : l'objet `entry` (Items[uid]) sous antivol, posé au sol en `pivot`,
 --       construit comme un objet exposé (modèle ITM_ ou bloc V0, mutation de taille, halo, attributs), sans
 --       BB_Item (BB_AntiTheft le remplace, côté client), sans tag DisplayItem ni DisplaySlot (ni invite de vol
@@ -290,6 +292,16 @@ local TROPHIES: boolean = DisplaySize ~= nil
 	and type(DisplaySize.TrophyFactor) == "function"
 -- a496 (Cantin, 26/11 ; Features.RaritySizeEverywhere / RaritySizeEverywhereDev) : minimum par rareté hors présentoir.
 local EVERYWHERE: boolean = DisplaySize ~= nil and DisplaySize.Everywhere == true
+-- Cantin 29/11 (bug 3, Config/Weight.HugeSize) : Shared/HugeItems, chargé protégé (bancs à liste de modules fixe :
+-- absent, tout comme avant).
+local HugeItems: any = (function(): any
+	local module = ReplicatedStorage.Shared:FindFirstChild("HugeItems")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: ModuleScript)
+	return if ok and type(result) == "table" and type((result :: any).FitUnderCeiling) == "function" then result else nil
+end)()
 local UI = require(ReplicatedStorage.Shared.Contract.UI)
 local Net = require(ReplicatedStorage.Shared.Net.Net)
 local ProfileTypes = require(ReplicatedStorage.Shared.Types.Profile)
@@ -1662,7 +1674,8 @@ local function buildItemModel(
 	def: ItemDef,
 	billboard: boolean,
 	fitSize: Vector3?,
-	neighbors: Vector3? -- a459b : largeur (X) et profondeur (Z) libres jusqu'aux présentoirs voisins (neighborRoom)
+	neighbors: Vector3?, -- a459b : largeur (X) et profondeur (Z) libres jusqu'aux présentoirs voisins (neighborRoom)
+	cap: number? -- Cantin 29/11 (bug 1) : plafond de Mutations.Scale (objet en main) ; nil : DisplayMaxScale, comme avant
 ): (Model, number)
 	local rarity = Rarities.ById[def.Rarity]
 	local income = itemIncome(def, entry, uid)
@@ -1681,6 +1694,9 @@ local function buildItemModel(
 	local rawMutation = entry.Mutation
 	local weight = ItemWeight.Effective(entry.Weight, if rawMutation then rawMutation.Size else nil)
 	local scale = Mutations.Scale(mutation, weight)
+	if cap ~= nil then
+		scale = Mutations.Scale(mutation, weight, cap) -- Cantin 29/11 (bug 1) : objet en main
+	end
 	-- a491 (L-429 point 3, Features.BiggerTrophies) : sur un présentoir, au moins DisplaySize.Trophies.BaseHeight de haut à
 	-- ×1 (trophyFactor, mesuré avant toute mise à l'échelle). Plancher de la taille par rareté (plus bas), sinon taille.
 	if TROPHIES and billboard then
@@ -1786,6 +1802,12 @@ local function buildVisual(ownerUserId: number, refs: PlotRefs, slot: number, ui
 	local fitSize = fitSizeOf(attachment)
 	local room = if RARITY_SIZE then neighborRoom(refs.slots, slot, fitSize) else nil
 	local display, income = buildItemModel(ownerUserId, pivot, string.format(MODEL_FORMAT, slot), uid, entry, def, true, fitSize, room)
+	-- Cantin 29/11 (bug 3, Weight.HugeSize) : présentoir sans FitSize (FitSize borne déjà la hauteur au plancher du dessus) :
+	-- le haut de l'objet reste sous le plafond direct au-dessus du présentoir, flottement compris. Coupé : rien.
+	if HugeItems ~= nil and fitSize == nil and HugeItems.On() then
+		local float = if FLOAT and type(DisplayMotion.Headroom) == "number" then DisplayMotion.Headroom else 0
+		HugeItems.FitUnderCeiling(display, pivot, refs.plot, float)
+	end
 	display:SetAttribute("DisplaySlot", slot)
 	CollectionService:AddTag(display, DISPLAY_TAG)
 	return { model = display, uid = uid, itemId = def.Id, income = income }
@@ -3123,12 +3145,19 @@ function DisplayService.SizeScale(model: Model, rarityId: string, weight: number
 	return sizeScale(model, rarityId, weight, floor)
 end
 
-function DisplayService.BuildFloorItem(ownerUserId: number, pivot: CFrame, itemUid: string, entry: ItemEntry): Model?
+function DisplayService.BuildFloorItem(ownerUserId: number, pivot: CFrame, itemUid: string, entry: ItemEntry, held: boolean?): Model?
 	local def = if type(entry) == "table" then ItemsConfig.ById[entry.Id] else nil
 	if def == nil or Rarities.ById[def.Rarity] == nil then
 		return nil
 	end
-	local ok, model = pcall(buildItemModel :: any, ownerUserId, pivot, FLOOR_ITEM_NAME, itemUid, entry, def, false) -- :: any : idem
+	-- Cantin 29/11 (bug 1) : en main, la taille du porté (Weight.CarryMaxScale, ×160 avec HugeSize), pas le ×16 du sol.
+	local cap: number? = if held == true and WeightConfig.HugeSize then WeightConfig.CarryMaxScale else nil
+	local ok: boolean, model: any
+	if cap ~= nil then
+		ok, model = pcall(buildItemModel :: any, ownerUserId, pivot, FLOOR_ITEM_NAME, itemUid, entry, def, false, nil, nil, cap) -- :: any : idem
+	else
+		ok, model = pcall(buildItemModel :: any, ownerUserId, pivot, FLOOR_ITEM_NAME, itemUid, entry, def, false) -- :: any : idem
+	end
 	if not ok then
 		reportOnce(`floor:{def.Id}`, `[DisplayService] objet au sol {def.Id} non construit : {model}`, "warn")
 		return nil

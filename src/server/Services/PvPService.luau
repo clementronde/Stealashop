@@ -371,6 +371,8 @@ type FloorItem = {
 	Rarity: string,
 	Income: number,
 	Position: Vector3,
+	BoxCFrame: CFrame?, -- Cantin 29/11 (bug 4) : boîte du modèle posé (UnboxService)
+	BoxSize: Vector3?,
 	UnlockAt: number,
 }
 type FloorApi = {
@@ -534,6 +536,14 @@ end
 -- cassée) = Shared/ShopInside : dans Bounds et, sous Features.ShopInsideBackWall / …Dev, devant le mur du fond posé.
 -- `inside` (Bounds seul) reste pour le dépôt chez soi.
 local ShopInside = require(Shared.ShopInside)
+-- Cantin 29/11 (bug 4, Config/Weight.HugeSize) : un gros objet posé au sol se vole à la distance de sa boîte
+-- (Shared/HugeItems.GrabDistance) ; protégé : absent (faux arbre d'un banc) ou coupé, à son pied comme avant.
+local HugeItems: any = (function(): any
+	local ok, module = pcall(function(): any
+		return require(Shared.HugeItems)
+	end)
+	return if ok and type(module) == "table" and type(module.GrabDistance) == "function" then module else nil
+end)()
 
 -- Dans l'emprise au sol de la pièce (sa hauteur n'est pas lue) : la DepositZone « couvre tout le sol
 -- intérieur » (relevé Studio), sa hauteur exacte ne compte pas ; le volume Bounds dit qu'on est dedans.
@@ -1337,6 +1347,12 @@ local function floorRefusal(player: Player, plot: Model, uid: string): (string?,
 	end
 	local root = rootOf(player) :: BasePart
 	local distance = (root.Position - item.Position).Magnitude
+	if HugeItems ~= nil then
+		local ok, d = pcall(HugeItems.GrabDistance, root.Position, item.Position, item.BoxCFrame, item.BoxSize)
+		if ok and type(d) == "number" and d == d then
+			distance = d
+		end
+	end
 	if distance > PvP.StealMaxDistance then
 		return `trop loin ({math.round(distance * 10) / 10} studs)`, nil, nil
 	end

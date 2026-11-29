@@ -153,6 +153,14 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
+-- Cantin 29/11 (bug 2) : Config/Weight.HugeSize (Features.HugeWeightSize / HugeWeightSizeDev) ; illisible : coupé.
+local HUGE_SIZE: boolean = (function(): boolean
+	local ok, on = pcall(function(): boolean
+		local module = Config:FindFirstChild("Weight")
+		return module ~= nil and (require(module :: any) :: any).HugeSize == true
+	end)
+	return ok and on == true
+end)()
 local Balance = require(Config:WaitForChild("Balance"))
 local Bat = require(Config:WaitForChild("Bat"))
 -- a478 : textes de vente, groupe « Menu » (facultatif : bancs à liste de modules fixe).
@@ -844,6 +852,14 @@ local function looksValid(point: Vector3, normal: Vector3): boolean
 	local bottom = bounds.CFrame:PointToWorldSpace(Vector3.new(p.X, -half.Y, p.Z))
 	if normal.Y < Unbox.FloorMinNormalY or math.abs(point.Y - bottom.Y) > Unbox.FloorTolerance then
 		return false
+	end
+	-- Cantin 29/11 (bug 2, Config/Weight.HugeSize ; même règle qu'UnboxService.findFloor) : dans sa boutique, on pose où
+	-- on clique, sans la portée.
+	if HUGE_SIZE then
+		local r = bounds.CFrame:PointToObjectSpace((root :: BasePart).Position)
+		if math.abs(r.X) <= half.X and math.abs(r.Z) <= half.Z then
+			return true
+		end
 	end
 	return ((root :: BasePart).Position - point).Magnitude <= REACH
 end

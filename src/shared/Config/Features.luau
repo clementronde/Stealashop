@@ -450,6 +450,13 @@ local Features = {
 	-- (×16 et FitSize ; grossissement DisplaySize sur la courbe d'avant), au sol de la boutique (×16), en main
 	-- (HeldMaxScale, ×16 avec RaritySizeEverywhere) ; sous ces plafonds, la taille suit la nouvelle courbe. Revenu
 	-- inchangé (IncomeExponent). Lu par Config/Weight (Weight.HugeSize), CarryService, BatController et Reveal/Unbox.
+	-- Cantin 29/11 (4 bugs, Shared/HugeItems ; valeurs dans Config/Weight) : (1) en main, l'objet garde sa taille du porté
+	-- (au plus ×160 : ni HeldMaxScale, ni ×16, même sans RaritySizeEverywhere) ; (2) la pose au sol de sa boutique se
+	-- décide par l'emplacement cliqué : dans sa boutique, plus de portée ; pris = un présentoir proche, un objet déjà posé
+	-- (son pied ou l'emprise au sol de sa boîte), le décor solide, mais plus un objet exposé qui déborde ; (3) un objet
+	-- posé au sol (et un objet exposé sur un présentoir sans FitSize) garde son haut sous le plafond direct au-dessus de
+	-- lui, ×16 gardé s'il est plus petit ; (4) un gros objet (un côté ≥ Weight.GrabBoxFrom) se prend à la distance de sa
+	-- boîte (tombé au sol, posé au sol : reprise et vol), invite au point de la boîte le plus proche du perso.
 	-- Interrupteur PROD : false (règle C2) ; false = tout comme avant (courbe ×16, porté au plus ×16, invite au centre,
 	-- place de fin d'avant).
 	HugeWeightSize = false,
