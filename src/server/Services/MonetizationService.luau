@@ -1341,7 +1341,6 @@ local function prune(purchases: { [string]: any }, keep: string)
 	end
 end
 
--- Un achat de `sale` par `player` (profil chargé), identifié par `purchaseId` : idempotent (voir
 -- 29/11 (don raté) : dons à refaire du profil (PendingGrants), créés vides s'ils manquent ou sont abîmés.
 local function pendingOf(data: Data): { [string]: PendingGrant }
 	local profile: any = data
