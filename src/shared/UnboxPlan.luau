@@ -523,18 +523,23 @@ function UnboxPlan.scaleOf(zone: any, bought: any): Scale?
 	return { Zone = z, Bought = b }
 end
 
--- Luck montrée pour la luck réelle `value` de la montée : du bas de la zone (départ) à luck(zone, s, achetée) (fin), s =
--- la luck finale réelle sans la luck achetée ; part de la montée : gains des coups (plan.Hits) comptés en écart depuis
--- la base, sinon en rapport de ×1 à plan.Luck (L-376). Sans `scale` : `value`.
+-- Luck montrée pour la luck réelle `value` de la montée : de ×1 (départ) à luck(zone, plan.Luck) (fin). 01/12 (Cantin :
+-- « à zone identique, une meilleure luck réellement appliquée par le serveur donne toujours un meilleur score final ») :
+-- le point d'arrivée ne dépend que de la zone et de la vraie luck du plan (plan.Luck : la chance que le serveur a
+-- appliquée au tirage, luck achetée et événement compris) ; les gains des coups (plan.Hits) ne règlent plus que les
+-- étapes et le rythme de la montée (part de la montée = gains montrés ÷ gains tirés). Avant, l'arrivée suivait la luck
+-- gonflée par les gains (jusqu'à ×4, tirés au hasard) : une vraie ×2 pouvait finir au-dessus d'une vraie ×6. Sans gains,
+-- part de la montée en rapport de ×1 à plan.Luck (L-376). Sans `scale` : `value`.
 function UnboxPlan.scaledLuck(plan: Plan, value: number, scale: Scale?): number
 	if scale == nil or zoneScale == nil then
 		return value
 	end
 	local hits = plan.Hits
-	local from = if hits ~= nil then plan.Luck or 1 else 1
-	local to = if hits ~= nil then UnboxPlan.hitsFinal(from, hits) else plan.Luck or 1
+	local real = math.max(plan.Luck or 1, 1)
+	local from = if hits ~= nil then real else 1
+	local to = if hits ~= nil then UnboxPlan.hitsFinal(from, hits) else real
 	local t = zoneScale.progress(value, from, to, hits ~= nil)
-	local final = zoneScale.luck(scale.Zone, to / scale.Bought, scale.Bought)
+	local final = zoneScale.luck(scale.Zone, real, 1)
 	return zoneScale.rise(scale.Zone, "Luck", final, t)
 end
 
