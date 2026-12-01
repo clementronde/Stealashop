@@ -16,7 +16,7 @@
 2. **Mais la différence entre 0,5 × et 1 × le panneau est minuscule** : avec l'économie du DEV (table 2), la marche suit le logarithme de la Speed. Diviser la Speed par deux n'enlève que 1,6 stud/s (3 %). Sur le trajet réel de la zone 3 (~265 studs, ~7 s), un joueur à 0,5 × le panneau ne perd qu'environ 4 studs d'écart : il arrive en zone safe sans être attrapé.
 3. Côté serveur, le vigile se tient à ~8 studs de la copie du porteur (écart reçu), soit ~25 studs (D) de la position estimée chez le joueur (copie + vitesse × 0,34 s).
 
-**Fichiers** : relevés `mesure-2026-12-01-DEV-zone3.csv` (n1 en entier à 10 Hz, n2 à n4 allégés, un relevé sur 2 à 4 en croisière ; colonnes : t depuis la prise, phase, écart reçu, écart estimé, D, marche demandée au vigile, vitesse réelle du vigile, marche du porteur, vitesse reçue du porteur, retard, distance à plat jusqu'à la zone safe).
+**Fichiers** : relevés `mesure-2026-12-01-DEV-zone3.csv` (les 4 vols en entier à 10 Hz ; colonnes : t depuis la prise, phase, écart reçu, écart estimé, D, marche demandée au vigile, vitesse réelle du vigile, marche du porteur, vitesse reçue du porteur, retard, distance à plat jusqu'à la zone safe).
 
 ## Analyse et simulation (01/12, proposition, rien dans le jeu)
 
