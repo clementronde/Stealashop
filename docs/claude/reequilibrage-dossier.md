@@ -285,6 +285,18 @@ Les prix de la table 2 suivent la règle « un prix garde sa valeur comptée en 
 
 Prix : sections 1.2 et 2. Règle de la table 2 (a497, Cantin 26/11) : **le kit d'une zone coûte ce qu'il faut pour que la force arrive en même temps que la vitesse** (avant a497, la force de la zone 6 arrivait à 7 h 30 et la vitesse à 20 h). Le kit de la zone 2 (Wrench + Shine) reste payé par les **dons du tutoriel** (étapes 7 et 8, `src/shared/Config/Tutorial.luau:78-79`).
 
+**Armes de Clément, 21 au lieu de 7 (01/12, L-578, L-579, L-586 ; décisions de Cantin)** : 12 armes intermédiaires entre les armes des kits (puissance par interpolation géométrique entre voisines, prix sur la même position) et deux armes de fin de jeu après l'Angle Grinder, dans l'ordre de Clément. Les kits des zones, donc les PV des vitrines, ne changent pas ; l'Angle Grinder reste le kit de référence de la zone 6 (et du simulateur, qui lit les kits par identifiant). Interrupteur `WeaponsV2` (DEV seulement au 01/12).
+
+Prix retenus pour l'économie V1 testée (table 2 poids V2) des deux armes de fin de jeu, et règle V1 de la zone 6 :
+
+| Arme | Puissance | Prix retenu | Ce qu'elle permet en zone 6 (Royal, chrono 8 s) |
+| --- | --- | --- | --- |
+| Angle Grinder (kit) | 100 000 | 6 Qa | à deux au niveau du panneau ; seul, 8,5 s avec la potion : échoue |
+| Chainsaw | 140 000 | **23 Qa** | seul avec la potion de force (5,67 s) ; sans potion 9,3 s : échoue |
+| Magma Hammer | 200 000 | **90 Qa** | seul sans potion (6,00 s) |
+
+Délai simulé entre l'achat de l'Angle Grinder et la première casse solo de la vitrine Z6 (joueur moyen seul, 101 parties, jeu du 01/12) : **4 h 18** [1 h 05 – 6 h 11] avec la Chainsaw et la potion, **12 h 15** [5 h 48 – 15 h 51] en économisant pour le Magma Hammer. Délais simulés **hors cadeaux** (récompenses, roue) et en supposant **une potion de force disponible** pour la Chainsaw (elles apparaissent dans le couloir, 5 en stock). Prochain signal pour revoir ces prix : le **temps réellement joué** entre l'achat de l'Angle Grinder et la première casse solo de Z6. Détail et commandes : rapport `armes-simulation.md` des notes du chef code.
+
 ### 1.11 La renaissance
 
 `src/shared/Config/Rebirths.luau`, `src/server/Services/RebirthService.luau` (en-tête, lignes 1-60). Conditions : un montant d'argent **et** un objet précis, remis. Gain : **+50 % de revenus permanents** par renaissance, additionnés (×1,5, ×2, ×2,5…), l'ouverture de tuiles de l'arbre et un titre. Remis à zéro : argent, Speed, tapis, présentoirs, armes, auras, trails, hors ligne en attente, tous les objets sauf les **3 qui rapportent le plus**. Gardés : index, arbre, achats Robux, récompenses, etc.

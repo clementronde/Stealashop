@@ -108,8 +108,9 @@ local List: { Tool } = {
 -- Chainsaw (140 000) et Magma Hammer (200 000), après Angle Grinder (décision de Cantin, 01/12, ordre de Clément) : en V1,
 -- la zone 6 se casse seul avec l'équipement de fin de jeu. Angle Grinder reste le kit de la zone 6 (PV inchangés) ; avec
 -- Royal, la vitrine casse seul dans le chrono de 8 s dès 157 600 de puissance (105 100 avec la potion de force) : Magma
--- Hammer seul, Chainsaw avec la potion. Prix V0 extrapolés depuis Fire Axe → Angle Grinder (à figer après le temps
--- d'épargne).
+-- Hammer seul, Chainsaw avec la potion. Prix extrapolés depuis Fire Axe → Angle Grinder ; retenus par Cantin le 01/12 pour
+-- l'économie V1 testée (table 2 poids V2 : 23 Qa et 90 Qa ; première casse solo simulée 4 h 18 après l'Angle Grinder avec
+-- la Chainsaw et la potion, 12 h 15 avec le Magma Hammer ; docs/claude/reequilibrage-dossier.md, 1.10).
 local WEAPONS_V2 = (function(): boolean
 	local function optional(name: string): any
 		local found, module = pcall(function(): any
