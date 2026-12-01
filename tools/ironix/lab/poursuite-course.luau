@@ -395,16 +395,17 @@ end
 
 -- Trajet du vol : départ devant la porte → zone safe la plus proche. Renvoie points, méthode, zone safe visée.
 local function routeOf(store, lift)
-	local door = store:FindFirstChild("Door", true)
-	-- 01/12 : la porte est un modèle sur le DEV (sans ce cas, le départ tombait au milieu du magasin).
-	local anchor = if door and door:IsA("BasePart") then door.Position
-		elseif door and door:IsA("Model") then door:GetPivot().Position
-		else store:GetPivot().Position
+	-- 01/12 (Cantin, après trois essais où le vigile restait coincé) : le processus normal. Vitrine cassée, le porteur
+	-- est DANS le magasin, DEPART_PORTE studs derrière la vitrine, y prend l'objet et sort par la vitrine. Avant, il
+	-- partait de devant la porte sans être entré : à la fin du chrono, le braquage se fermait (rideau baissé) et le
+	-- vigile restait coincé derrière.
+	local window = store:FindFirstChild("Window", true)
+	local anchor = if window and window:IsA("BasePart") then window.Position else store:GetPivot().Position
 	local street = onAxis(anchor)
 	local out = flat(street - anchor)
 	if out.Magnitude < 1 then out = flat(store:GetPivot().LookVector) end
 	out = out.Unit
-	local s0 = anchor + out * DEPART_PORTE
+	local s0 = anchor - out * DEPART_PORTE
 	local start = Vector3.new(s0.X, groundAt(s0.X, s0.Z, anchor.Y) + lift, s0.Z)
 	local safe, best = nil, math.huge
 	for _, s in safes do
