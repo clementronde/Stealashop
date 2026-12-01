@@ -1,0 +1,24 @@
+# Rampe sous le panneau, 15 × (1 − r) : simulation des zones 2 à 6 (01/12/2026, proposition)
+
+Référence gardée : 15 en zone 3 sur le DEV (décision de Cantin, 01/12). Script : `py -I -X utf8 tools/ironix/poursuite/rampe-zones.py` (loi V3 de Guard/ChaseLaw, déclenchement et rampe de Guard/ChaseRamp, capture à 3 studs d'écart vu ; valeurs de zone lues dans `Config/Zones` du DEV, table 2).
+
+**Calage sur les vols de zone 3** (trajet réel ≈ 300 studs parcourus pour 264 à vol d'oiseau : +36 studs de détour, ajoutés partout) : 0,75 × refait, simulé safe avec 13,9 studs d'avance (mesuré 17,2) ; 0,5 × sans rampe, 19,4 (mesuré 21,3) ; 0,5 × avec rampe, capture à 6,50 s (mesurée à 6,01 s). La simulation est un peu plus dure à 0,75 × (~3 studs) et un peu plus tardive pour la capture (~0,5 s).
+
+**Longueurs de trajet V1** (L-576, décision de Clément du 29/11) : zones de 200, 255, 314, 368, 427, 500 studs, magasin au milieu de sa zone, soit 364, 648, 989, 1 386 et 1 850 studs parcourus pour les zones 2 à 6 (avec les +36). **Toutes provisoires** : « à confirmer après le pilote » ; seul le pilote de la zone 1 existe (200 et 240 studs, choix ouvert), rien n'est construit pour les zones 2 à 6 ; le détour de +36 n'est mesuré qu'en zone 3 ; L-576 pose aussi la question de relever les vitesses par zone, ce qui changerait tout.
+
+Vigile parti à 30 ou 60 studs (les vols du 01/12 : 28 à 65).
+
+| Zone | Trajet | 0,75 × | 0,5 × |
+| --- | --- | --- | --- |
+| 2 V1 | 364 | attrapé à 54 / 28 studs de la safe | attrapé à 180 / 154 |
+| 3 V1 | 648 | attrapé à 238 / 208 | attrapé à 405 / 375 |
+| 4 V1 | 989 | attrapé à 410 / 368 | attrapé à 657 / 616 |
+| 5 V1 | 1 386 | attrapé à 611 / 553 | attrapé à 953 / 896 |
+| 6 V1 | 1 850 | attrapé à 718 / 623 | attrapé à 1 240 / 1 147 |
+| 2 actuel | 181 | safe, avance 15,3 / 17,9 studs | safe, avance 3,5 / 8,5 |
+| 3 actuel | 300 | safe, avance 11,3 / 13,6 | attrapé à 57 / 27 |
+| 4 actuel | 455 | safe, avance 10,7 / 13,3 | attrapé à 123 / 82 |
+| 5 actuel | 631 | safe, avance 10,6 / 13,6 | attrapé à 197 / 141 |
+| 6 actuel | 831 | safe, avance 15,8 / 19,8 | attrapé à 221 / 128 |
+
+**Lecture** : le rapprochement est un nombre de studs par seconde ; plus le trajet est long, plus le vigile gagne de terrain. Sur la carte actuelle, le coefficient 15 donne à peu près la sensation visée partout (0,75 × arrive avec 10 à 20 studs d'avance ; 0,5 × attrapé), sauf la zone 2, trop courte (0,5 × arrive en safe) et les zones 5 et 6, où 0,5 × est attrapé loin de la safe. Avec les longueurs V1, 0,75 × est attrapé dans toutes les zones, et de plus en plus loin de la safe (zone 6 : à environ un tiers du trajet restant). Écart le plus fort à la sensation visée : zone 6 en V1.
