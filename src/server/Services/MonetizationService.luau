@@ -136,6 +136,9 @@
 --       si le profil n'est pas chargé ou la durée invalide. Sans yield.
 --   MonetizationService.StartGiftReveal(player, itemId, startRarity?, chance?, effect?, boxZone?) -> boolean
 --       a517 : boxZone = zone écrite « ZONE N » sur le colis (UnboxService.GiveZoneBoxItem, TagZone), sinon nil
+--   MonetizationService.StartWheelReveal(player, itemId, startRarity?, chance?, effect?, boxZone?, show?) -> boolean
+--       Cantin 29/11 (WheelStoreReveal) : la même pour le colis de la roue, show = GiftShow (luck du compteur, zone de
+--       l'échelle) ; show nil : exactement StartGiftReveal
 --       a309 (Cantin, 22/11) : la scène d'ouverture de la caisse exclusive (Crate.Reveal, mêmes règles) pour un
 --       colis offert déjà donné (paliers de temps de jeu, RewardService) ; true si elle est lancée. Sans yield.
 --
@@ -712,6 +715,9 @@ type CrateReveal = {
 	got: { string },
 	of: string, -- a309 : « de la caisse » ou « du colis offert » (sortie)
 }
+-- Cantin 29/11 (WheelStoreReveal) : ce que l'ouverture du colis de la roue montre en plus (visuel seulement) : Luck = base
+-- du compteur « ×N LUCK » (luck achetée de l'ouvreur), ScaleZone = zone de l'objet tiré (RevealStarted.scaleZone).
+export type GiftShow = { Luck: number?, ScaleZone: number? }
 local crateReveals: { [string]: CrateReveal } = {} -- [RevealId]
 local crateRevealOf: { [Player]: CrateReveal } = {}
 local crateRevealCount = 0
@@ -857,7 +863,8 @@ local function startReveal(
 	odds: number?,
 	effect: string?,
 	kind: string, -- "Crate" ou "Gift"
-	boxZone: number? -- a517 : étiquette « ZONE N » du colis offert (RevealStarted.boxZone), nil : aucune
+	boxZone: number?, -- a517 : étiquette « ZONE N » du colis offert (RevealStarted.boxZone), nil : aucune
+	show: GiftShow? -- Cantin 29/11 (WheelStoreReveal) : luck et échelle de zone du colis de la roue ; nil : comme avant
 ): string?
 	local config = CRATE.Reveal
 	if config.Enabled ~= true then
@@ -901,9 +908,32 @@ local function startReveal(
 			local to = Rarities.ById[def.Rarity]
 			upgrades = if from and to then math.max(to.Order - from.Order, 0) else 0
 		end
+		-- Cantin 29/11 (WheelStoreReveal, colis de la roue) : le compteur « ×N LUCK » comme un colis de rayon
+		-- (StoreHeistService.startReveal) : la base `show.Luck` (luck achetée de l'ouvreur) avec UnboxLuckClimb, plus les
+		-- gains des coups avec UnboxHitLuck, tirés APRÈS l'objet (déjà donné) : visuels seulement, rien d'autre ne change.
+		local planLuck: number? = nil
+		local hits: { string }? = nil
+		local base = if show then show.Luck else nil
+		if type(base) == "number" and base >= 1 and base < 1e6 then
+			-- Protégé : un Shared/UnboxPlan sans ces fonctions (faux arbre de banc) laisse le plan sans luck, comme avant.
+			local okLuck, err = pcall(function()
+				if plans.hitLuck() == true then
+					hits = plans.hitsDraw(function(): number
+						return crateRandom:NextNumber()
+					end)
+					planLuck = plans.planLuck(base)
+				elseif plans.luckClimbs() == true then
+					planLuck = base
+				end
+			end)
+			if not okLuck then
+				hits, planLuck = nil, nil
+				warn(`[MonetizationService] luck du colis de la roue impossible ({err}) : plan sans luck`)
+			end
+		end
 		plan = plans.draw(def.Rarity, function(n: number): number
 			return 1 + math.floor(crateRandom:NextNumber() * n)
-		end, start, upgrades, odds, climb)
+		end, start, upgrades, odds, climb, planLuck, hits)
 		local parsed = plans.parse(plan)
 		if parsed == nil then
 			why = "plan impossible"
@@ -959,22 +989,29 @@ local function startReveal(
 			(humanoid :: Humanoid):UnequipTools()
 		end)
 	end
-	fireRevealRemote(
-		"RevealStarted",
-		player,
-		config.ShopId,
-		config.SlotName,
-		itemId,
-		def.Rarity,
-		string.sub(effect or "", 1, 32),
-		math.clamp(weight, 0, 1_000_000),
-		math.clamp(scale, 0, 100),
-		"Small",
-		reveal.id,
-		plan,
-		revealIncomeOf(itemId, effect, weight), -- a512 : revenu du serveur, comme le colis du rayon (a493)
-		boxZone -- a517
-	)
+	-- Cantin 29/11 (WheelStoreReveal) : zone de l'objet de la roue (RevealStarted.scaleZone), luck et cote affichées à
+	-- l'échelle de cette zone (Shared/ZoneLuckScale) ; absente : l'envoi d'avant, à l'identique.
+	local scaleZone = if show then show.ScaleZone else nil
+	if scaleZone ~= nil then
+		fireRevealRemote("RevealStarted", player, config.ShopId, config.SlotName, itemId, def.Rarity, string.sub(effect or "", 1, 32), math.clamp(weight, 0, 1_000_000), math.clamp(scale, 0, 100), "Small", reveal.id, plan, revealIncomeOf(itemId, effect, weight), boxZone, scaleZone)
+	else
+		fireRevealRemote(
+			"RevealStarted",
+			player,
+			config.ShopId,
+			config.SlotName,
+			itemId,
+			def.Rarity,
+			string.sub(effect or "", 1, 32),
+			math.clamp(weight, 0, 1_000_000),
+			math.clamp(scale, 0, 100),
+			"Small",
+			reveal.id,
+			plan,
+			revealIncomeOf(itemId, effect, weight), -- a512 : revenu du serveur, comme le colis du rayon (a493)
+			boxZone -- a517
+		)
+	end
 	task.delay(maxSeconds, function()
 		finishCrateReveal(reveal, "plafond de temps")
 	end)
@@ -1820,19 +1857,30 @@ end
 -- règles que la caisse exclusive (Crate.Reveal : coupée, zone safe seulement, autre cinématique, personnage mort ;
 -- boutique coupée comprise) ; colis montré en `startRarity`, cote finale 1 / `chance` (pour cent, Formulas.UnboxOdds).
 -- true si l'ouverture est lancée (l'objet montré n'a alors pas de message), false sinon (rien n'est joué). Sans yield.
-function MonetizationService.StartGiftReveal(player: Player, itemId: string, startRarity: string?, chance: number?, effect: string?, boxZone: number?): boolean
+-- Cantin 29/11 (WheelStoreReveal) : `show` (colis de la roue, StartWheelReveal) = { Luck = base du compteur « ×N LUCK »,
+-- ScaleZone = zone de l'échelle d'affichage } ; nil : comme avant.
+local function giftReveal(player: Player, itemId: string, startRarity: string?, chance: number?, effect: string?, boxZone: number?, show: GiftShow?): boolean
 	local odds: number? = nil
 	local formulas = lazy("Formulas", Shared.Config, "Formulas")
 	local value = finite(chance)
 	if formulas and type(formulas.UnboxOdds) == "function" and value > 0 then
 		odds = (formulas.UnboxOdds :: any)(math.min(value / 100, 1))
 	end
-	local ok, why = pcall(startReveal, player, { itemId }, itemId, startRarity, odds, effect, "Gift", boxZone)
+	local ok, why = pcall(startReveal, player, { itemId }, itemId, startRarity, odds, effect, "Gift", boxZone, show)
 	if not ok then
 		warn(`[MonetizationService] {player.Name} : ouverture du colis offert impossible ({why}), objet donné quand même`)
 		return false
 	end
 	return why == nil
+end
+
+function MonetizationService.StartGiftReveal(player: Player, itemId: string, startRarity: string?, chance: number?, effect: string?, boxZone: number?): boolean
+	return giftReveal(player, itemId, startRarity, chance, effect, boxZone, nil)
+end
+
+-- Cantin 29/11 (WheelStoreReveal) : le colis gagné à la roue (WheelService), comme StartGiftReveal, avec `show`.
+function MonetizationService.StartWheelReveal(player: Player, itemId: string, startRarity: string?, chance: number?, effect: string?, boxZone: number?, show: GiftShow?): boolean
+	return giftReveal(player, itemId, startRarity, chance, effect, boxZone, show)
 end
 
 ------------------------------------------------------------------------------
