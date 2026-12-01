@@ -16,8 +16,8 @@
 -- (Cantin) ; chaque résumé donne aussi la position de départ du vigile, le début de la rampe (attribut ChaseRampAt du
 -- vigile, posé par le serveur) et le lieu de capture.
 
-local ZONE_MULTIPLES = 3
-local MULTIPLES = { 0.75, 0.5, 1 }
+local ZONE_MULTIPLES = 6 -- 01/12 : Play ciblé de la zone 6 (zone 3 : 0,75 / 0,5 / 1)
+local MULTIPLES = { 0.5 }
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

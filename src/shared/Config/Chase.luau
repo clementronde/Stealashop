@@ -375,7 +375,7 @@ local Chase = {
 		-- monte alors en Seconds s jusqu'à la marche du porteur + Gain × (1 − r) (0,5 × : + 7,5 studs/s). Valeurs de
 		-- l'essai, à trancher après (valeur et autres zones) ; simulation : tools/ironix/poursuite/traces-zone3.py.
 		Ramp = {
-			Zones = { [3] = true }, -- essai : zone 3 seulement
+			Zones = { [3] = true, [6] = true }, -- zone 3 : référence (Cantin, 01/12) ; zone 6 : Play ciblé de la carte actuelle (01/12)
 			Gain = 15, -- studs/s de rapprochement total à r = 0 (0,5 × : 7,5 ; 0,75 × : 3,75 ; 0,9 × : 1,5)
 			Seconds = 1, -- montée de la rampe (s)
 			LawSlack = 1.5, -- studs/s au-dessus de la base du vigile, au plus, pour le déclenchement
