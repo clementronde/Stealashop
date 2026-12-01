@@ -787,8 +787,9 @@ local Features = {
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	GrabRefusedStopDev = true,
 	-- Cantin 29/11 (« la luck manque sur le colis de la roue ») : l'ouverture du colis gagné à la roue (BOX, RARE BOX ;
-	-- WheelService, MonetizationService.StartWheelReveal) montre le compteur « ×N LUCK » comme un colis de rayon (base = la
-	-- luck achetée de l'ouvreur, OpenLuck.Bought, gains des coups visuels : UnboxLuckClimb, UnboxHitLuck) et, avec
+	-- WheelService, MonetizationService.StartWheelReveal) montre le compteur « ×N LUCK » comme un colis de rayon (base = ×1 :
+	-- 01/12, son contenu est tiré à chances fixes, la luck achetée n'y joue pas ; gains des coups visuels : UnboxLuckClimb,
+	-- UnboxHitLuck) et, avec
 	-- ZoneLuckScale, luck et cote « 1 IN N » à l'échelle de la zone de l'objet tiré (RevealStarted.scaleZone). Purement
 	-- visuel : le tirage du lot et celui de l'objet ne changent pas ; l'écran des chances de la roue (WheelController,
 	-- Config/Wheel.LuckyWeights) garde les vraies probabilités. Interrupteur PROD (partout) : false (règle C2 : pas encore

@@ -238,19 +238,12 @@ local function giftShow(player: Player, gift: Grant.Reveal): MonetizationService
 	if not storeReveal() then
 		return nil
 	end
+	-- 01/12 (Cantin : « si une caisse a des probabilités fixes, son animation ne doit pas laisser entendre qu'un boost acheté
+	-- améliore son contenu ») : le contenu du colis de la roue est tiré à chances fixes (Shared/ZoneBoxOdds, sans luck ; la
+	-- luck achetée ne joue que sur le secteur gagné, Wheel.LuckyWeights). Le compteur part donc de la vraie luck de ce
+	-- tirage, ×1, pour tous : avec l'échelle de zone, il finit au bas de la zone de l'objet (Shared/ZoneLuckScale).
+	-- Avant : la luck achetée de l'ouvreur (OpenLuck.Bought), qui n'agit pas sur ce contenu.
 	local luck = 1
-	if OpenLuck ~= nil then
-		local ok, value = pcall(function(): any
-			return OpenLuck.Bought({
-				Server = Workspace:GetAttribute("ServerLuck"),
-				Skill = OpenLuck.SkillFactorOf(player),
-				Personal = OpenLuck.PersonalFactorOf(player),
-			})
-		end)
-		if ok and type(value) == "number" and value >= 1 and value < 1e6 then
-			luck = value
-		end
-	end
 	local zone: number? = nil
 	local module = Shared:FindFirstChild("ZoneLuckScale")
 	if module then
