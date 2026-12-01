@@ -124,6 +124,7 @@ Le détail est dans la note de l'audit. L'essentiel :
     - l'inventaire des remotes ;
     - les fonctions éteintes, qui doivent rester inertes ;
     - la vérification de « rallumable sans republier » sur un serveur déjà démarré.
+    - avant d'ouvrir les ventes de boosts de luck et de tours de roue (Cantin, 01/12 ; L-583) : la vue « Détails des chances » (vrais % avant la dépense, données de `src/shared/ChanceDetails.luau`) accessible avant l'achat ; le refus par le SERVEUR des comptes que Roblox restreint (PolicyService) pour la roue payante et les boosts de luck (aujourd'hui : seul le client cache le bouton de la roue et de la caisse) ; le produit ×3 Luck à brancher.
 13. **Choix des modèles** : un script pour le déterministe, Haiku ou Sonnet à l'essai pour le simple et le borné, Opus ou Fable pour l'ambigu.
 
 ## 3. Points encore à arbitrer
