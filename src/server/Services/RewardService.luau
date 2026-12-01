@@ -403,7 +403,27 @@ end
 ------------------------------------------------------------------------------
 
 -- a309 : l'ouverture d'un colis de zone offert, lancée après la note de la réclamation (claim).
-type Reveal = { itemId: string, startRarity: string, chance: number, effect: string?, tagZone: number? } -- a517 : tagZone
+-- 01/12 (Cantin : « les colis [offerts], ça soit exactement comme dans la zone où est le colis » ; Features.GiftStoreReveal,
+-- ou GiftStoreRevealDev dans le jeu DEV) : l'ouverture du colis de zone offert montre « ×N LUCK » et « 1 IN N » à l'échelle
+-- de la zone de son tirage (Shared/ZoneLuckScale), comme un colis de rayon de cette zone ; luck de départ ×1 (contenu à
+-- chances fixes, Shared/ZoneBoxOdds), comme le colis de la roue (WheelService.giftShow). Coupé, ou échelle coupée : nil.
+local function giftShow(zone: number?): any
+	if not (Features.GiftStoreReveal == true or (Features.GiftStoreRevealDev == true and ProductIds.IsDev == true)) then
+		return nil
+	end
+	local scaleZone: number? = nil
+	local module = Shared:FindFirstChild("ZoneLuckScale")
+	if module and zone ~= nil then
+		local ok, value = pcall(function(): any
+			local ZoneLuckScale = require(module :: any) :: any
+			return if ZoneLuckScale.on() then ZoneLuckScale.zone(zone) else nil
+		end)
+		scaleZone = if ok and type(value) == "number" then value else nil
+	end
+	return { Luck = 1, ScaleZone = scaleZone }
+end
+
+type Reveal = { itemId: string, startRarity: string, chance: number, effect: string?, tagZone: number?, zone: number? } -- a517 : tagZone ; 01/12 : zone du tirage
 
 -- Donne `reward`. Renvoie (true, message, somme d'argent ou 0, ouverture à lancer ou nil) si c'est donné, (false,
 -- raison) si rien n'est donné (la réclamation n'est alors pas notée). Sans yield.
@@ -449,7 +469,7 @@ local function give(player: Player, data: Data, reward: Reward): (boolean, strin
 		local def = Items.ById[itemId]
 		local rarity = if def then Rarities.ById[def.Rarity] else nil
 		local name = if def then Mutations.ItemName(def.DisplayName, mutation) else tostring(itemId)
-		local reveal: Reveal = { itemId = itemId, startRarity = gift.StartRarity, chance = gift.Chance, effect = gift.Effect, tagZone = gift.TagZone }
+		local reveal: Reveal = { itemId = itemId, startRarity = gift.StartRarity, chance = gift.Chance, effect = gift.Effect, tagZone = gift.TagZone, zone = gift.Zone }
 		return true, string.format(MESSAGES.Item, if rarity then rarity.DisplayName else "", name), 0, reveal
 	elseif kind == "Boost" then
 		local minutes = reward.Minutes or 0
@@ -506,7 +526,8 @@ local function claim(player: Player, data: Data, reward: Reward, source: Source,
 		-- message (a297) ; pas de scène (hors zone safe, coupée…) : le message tout de suite.
 		local shown: Reveal = reveal
 		task.defer(function()
-			local ok2, started = pcall(MonetizationService.StartGiftReveal, player, shown.itemId, shown.startRarity, shown.chance, shown.effect, shown.tagZone)
+			local show = giftShow(shown.zone) -- 01/12 (Features.GiftStoreReveal) : nil, coupé : l'ouverture d'avant
+			local ok2, started = pcall(MonetizationService.StartGiftReveal, player, shown.itemId, shown.startRarity, shown.chance, shown.effect, shown.tagZone, show)
 			if not (ok2 and started == true) then
 				notify(player, message, "Info")
 			end

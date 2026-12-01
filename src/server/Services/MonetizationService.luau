@@ -2059,8 +2059,9 @@ function MonetizationService.GetHeldReceipts(player: Player): { [string]: any }
 	return out
 end
 
-function MonetizationService.StartGiftReveal(player: Player, itemId: string, startRarity: string?, chance: number?, effect: string?, boxZone: number?): boolean
-	return giftReveal(player, itemId, startRarity, chance, effect, boxZone, nil)
+-- 01/12 (Features.GiftStoreReveal) : `show` facultatif, comme StartWheelReveal (RewardService : échelle de la zone du colis).
+function MonetizationService.StartGiftReveal(player: Player, itemId: string, startRarity: string?, chance: number?, effect: string?, boxZone: number?, show: GiftShow?): boolean
+	return giftReveal(player, itemId, startRarity, chance, effect, boxZone, show)
 end
 
 -- Cantin 29/11 (WheelStoreReveal) : le colis gagné à la roue (WheelService), comme StartGiftReveal, avec `show`.

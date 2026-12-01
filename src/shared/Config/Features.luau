@@ -797,6 +797,14 @@ local Features = {
 	WheelStoreReveal = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	WheelStoreRevealDev = true,
+	-- 01/12 (Cantin : « les colis [offerts], ça soit exactement comme dans la zone où est le colis ») : l'ouverture d'un colis
+	-- de zone offert (récompenses du jour, de la semaine et du temps de jeu, RewardService) montre le compteur « ×N LUCK » et
+	-- la cote « 1 IN N » à l'échelle de la zone du colis (celle de son tirage, Shared/ZoneLuckScale), comme un colis de rayon
+	-- de cette zone ; luck de départ ×1 (contenu à chances fixes, la luck achetée n'y joue pas), comme le colis de la roue.
+	-- Purement visuel. Éteint : l'ouverture d'avant, sans échelle. Éteint en PROD (décision C2).
+	GiftStoreReveal = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GiftStoreRevealDev = true,
 }
 
 export type Features = typeof(Features)
