@@ -7,7 +7,7 @@
 --   - PROTO_Passant_Marche : passant de la zone 1 (marché), casquette ; il pousse ENV_Z1_Caddie ;
 --   - ENV_Z1_Caddie : le caddie, modèle à part (sans socle), poignée « HandleBar » avec deux Attachments LeftGrip et
 --     RightGrip ; un Attachment CartAnchor dans CartRoot marque la place du HumanoidRootPart du passant (le code soude le
---     caddie au HumanoidRootPart en alignant CartAnchor sur lui) ; ici, il est déjà soudé pour l'aperçu ;
+--     caddie au HumanoidRootPart en alignant CartAnchor sur lui) ; ici, CartRoot est ancré à sa place, sans soudure ;
 --   - PROTO_Passant_Pirate : bandana, marinière, gilet, ceinture rouge, barbe courte, boucle d'oreille ;
 --   - PROTO_Guard_Pirate : nom de prototype en attendant Guard_Z2 (ordre des zones à confirmer) ; tricorne à tête de mort,
 --     cache-oeil, barbe, manteau marine à galons, épaulettes, baudrier, ceinture, basques, sabre ; JAMBE DE BOIS à gauche :
@@ -237,12 +237,10 @@ do
 		end
 	end
 	cart.Parent = F
-	-- aperçu seulement : soudé au HumanoidRootPart du passant
-	local w = Instance.new("WeldConstraint")
-	w.Name = "PreviewWeldToHRP"
-	w.Part0 = hrp
-	w.Part1 = root
-	w.Parent = root
+	-- aperçu : CartRoot ancré à sa place, sans soudure vers le passant. Une soudure « PreviewWeldToHRP » vers le
+	-- HumanoidRootPart faisait qu'une copie du caddie, déplacée, emmenait le passant d'origine (01/12 : le passant
+	-- d'origine, en pose de repos, se superposait à la copie posée du chef anim : les « bras doublés » vus par Clément).
+	root.Anchored = true
 	local n = 0
 	for _, p in cart:GetChildren() do if p:IsA("BasePart") then n += 1 end end
 	table.insert(out, ("ENV_Z1_Caddie : %d pièces"):format(n))
