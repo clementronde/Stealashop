@@ -417,6 +417,7 @@ type Guard = {
 	holdSince: number?, -- fin de la ruée (conducteur du camion : sa vitesse grandit depuis)
 	rushStepAt: number?, -- a168 : dernier pas de la ruée (durée d'image, pour anticiper sa fin)
 	holdTarget: number?, -- a173 : distance prévue de la poursuite à distance (studs), rappel vers elle
+	rampAt: number?, -- 01/12 (Guard/ChaseRamp) : os.clock du déclenchement de la rampe sous le panneau, nil sinon
 	holdStepAt: number?, -- a173 : dernier pas de la poursuite à distance
 	stuckFrom: Vector3?, -- a249 (Chase.StuckCatch) : position de la cible sur le serveur quand elle a bougé pour la dernière fois
 	stuckSince: number?, -- a249 : depuis quand elle n'a pas bougé de Chase.StuckMoveMax studs à l'horizontale
@@ -718,6 +719,14 @@ end)() :: any
 GuardService._Switch = (function(): any
 	local ok, result = pcall(function(): any
 		return require((script.Parent :: any).Guard.Switch)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)() :: any
+-- 01/12 (Features.ChaseRamp / ChaseRampDev, Chase.V3.Ramp) : rampe de rapprochement sous le panneau (Guard/ChaseRamp).
+-- Absent (faux arbres des bancs plus anciens) : coupé, la loi V3 seule.
+GuardService._ChaseRamp = (function(): any
+	local ok, result = pcall(function(): any
+		return require((script.Parent :: any).Guard.ChaseRamp)
 	end)
 	return if ok and type(result) == "table" then result else nil
 end)() :: any
@@ -1366,6 +1375,8 @@ local function setState(guard: Guard, state: GuardState)
 		guard.model:SetAttribute("ChaseLaw", nil)
 	end
 	guard.chasePhase = nil
+	guard.rampAt = nil
+	guard.model:SetAttribute("ChaseRampAt", nil)
 	guard.lawCrossOffset = nil
 	guard.lawCrossAt = nil
 	guard.holdSince = nil
@@ -2054,6 +2065,24 @@ GuardService._LawSpeed = function(guard: Guard, player: Player, targetAt: Vector
 	end
 	local speed, distance = GuardService._ChaseLaw.Speed(Chase.V3, base, walk, gap, away)
 	guard.holdTarget = distance
+	-- 01/12 (Features.ChaseRamp / ChaseRampDev, Chase.V3.Ramp, Guard/ChaseRamp) : sous le panneau, rampe de rapprochement
+	-- après le début de la croisière stable ; au panneau et au-dessus, rien ne change (option A).
+	local ramp = GuardService._ChaseRamp
+	if ramp and ruleKindOf(guard) == "Store" and Chase.V3.Ramp ~= nil and Zones[guard.zone] ~= nil
+		and GuardService._Switch and GuardService._Switch.On("ChaseRamp")
+	then
+		local panel = Zones[guard.zone].SpeedRequired
+		local ratio = if isPositiveNumber(panel) then effectiveSpeed(player) / panel else math.huge
+		local flee = GuardService._ChaseLaw.Flee(Chase.V3, walk, away)
+		local ground = flat(guard.root.AssemblyLinearVelocity).Magnitude
+		local started
+		speed, started = ramp.Step(guard, Chase.V3.Ramp, guard.zone, ratio, speed, base, walk, ground, flee, os.clock())
+		if started then
+			guard.model:SetAttribute("ChaseRampAt", Workspace:GetServerTimeNow())
+			log(string.format("%s : rampe sous le panneau pour %s (r = %.3f, rapprochement visé %.2f studs/s, écart %.1f studs)",
+				guard.label, player.Name, ratio, Chase.V3.Ramp.Gain * (1 - ratio), gap))
+		end
+	end
 	-- `:: any` : _LawMoving est défini plus bas dans ce fichier (champ, lu à l'exécution).
 	if GuardService._ClientView and (GuardService :: any)._LawMoving(guard, targetRoot) == true then
 		-- a487 (Chase.V3.AimLeadSeconds, Guard/ChaseLaw.Approach) : depuis qu'il vise au-delà du voleur (_LawAim), plus
@@ -2154,6 +2183,8 @@ local function startChase(guard: Guard, now: number)
 	guard.standingStill = nil
 	guard.seenStill = nil
 	guard.stillCap = nil
+	guard.rampAt = nil -- 01/12 (Guard/ChaseRamp) : une rampe par poursuite
+	guard.model:SetAttribute("ChaseRampAt", nil)
 	guard.blockedFrom = nil
 	guard.blockedSince = nil
 	guard.blockedTrail = nil

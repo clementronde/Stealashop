@@ -46,6 +46,13 @@ local Features = {
 	ChaseContactReach = false,
 	-- La même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
 	ChaseContactReachDev = true,
+	-- 01/12 (Cantin et le conseiller : essai DEV en zone 3 ; Chase.V3.Ramp, Guard/ChaseRamp) : sous le panneau, rampe de
+	-- rapprochement du vigile de magasin de jour en V3, après le début de la croisière stable (Gain × (1 − r) à pleine
+	-- course, r = Speed affichée ÷ panneau ; 0,5 × : 7,5 studs/s). Au panneau et au-dessus, rien ne change (option A).
+	-- Proposition à trancher par Cantin après l'essai : éteint en PROD (décision C2).
+	ChaseRamp = false,
+	-- La même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
+	ChaseRampDev = true,
 	-- a443 (Cantin, 24/11 : « qu'on ne puisse pas être ralenti ») : dès que le stick (manette, stick virtuel du téléphone)
 	-- sort de la zone morte, le personnage marche à sa pleine vitesse, comme au clavier (Shared/FullStick,
 	-- FullStickController, Config/Gamepad.FullStick). Interrupteur PROD (partout) : false tant qu'un test humain ne l'a pas

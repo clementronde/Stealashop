@@ -29,7 +29,7 @@ C'est **la seule liste des tests en jeu**, pour les deux Claude. Elle remplace l
 
 Avant de commencer, relance le Play : un Play déjà lancé garde l'ancien code. À deux joueurs : dans Studio, onglet Test > Clients and Servers, 2 joueurs (Clément peut être le 2e). Sur téléphone : Test > Device, un téléphone, puis Play ; ensuite, sur un vrai téléphone.
 
-Prochain numéro : **T-532**.
+Prochain numéro : **T-533**.
 
 - T-003 | Ironix, à deux | Vigile qui garde l'objet : le 2e joueur reprend l'objet tombé → le vigile poursuit celui qui l'a pris. Pas joué par Claude (14/11) : il faut deux vrais joueurs. Vu seul : quand le voleur reprend lui-même le colis tombé, le vigile change de cible et le poursuit aussitôt ; reste à toi : le même cas avec le 2e joueur.
 - T-004 | Ironix, seul | HEIST et RUN! : casse une vitrine → « HEIST: 13s » en haut au centre. Prends un objet → « RUN! » s'affiche et « HEIST » disparaît : jamais les deux en même temps. Vu par Claude (14/11) : « HEIST: 13s » à la casse, « RUN! » à la prise, « HEIST » caché ensuite pour tout le vol ; mais « HEIST » reste affiché pendant son fondu de sortie, 0,1 à 0,17 s en même temps que « RUN! ». Reste à toi : dire si on voit les deux ensemble à ce moment.
@@ -448,6 +448,7 @@ Prochain numéro : **T-532**.
 - T-529 (L-580) Clément, PC, jeu DEV, après le code de Cantin : avec la masse puis la hache d'incendie, frappe une vitrine 8 fois, de près, vue de côté. Le manche ne traverse ni l'avant-bras gauche ni le bras droit, et la main gauche tient le manche plus bas que la droite. Vu par Claude : l'écart outil-bras mesuré à chaque image avant et après, la vidéo. Pas encore vu : en jeu.
 - T-530 | Cantin, PC, jeu DEV | Colis gagné à la roue (6778acb2 ; `WheelStoreRevealDev`) : gagne une BOX puis une RARE BOX à la roue (panneau admin si besoin) et ouvre-les → pendant la charge, le compteur « ×N LUCK » s'affiche et part de ×1 (ou de ta luck achetée) ; la cote affichée est à l'échelle de la zone de l'objet qui sort ; l'écran des chances de la roue montre toujours les vraies chances. Déjà vérifié par Claude : suite complète des bancs verte sur 08bf1c7e (376 + a171 seul).
 - T-531 | Clément, PC, jeu DEV | Colis gagné à la roue (6778acb2) : ouvre une BOX gagnée à la roue → le compteur de luck et la cote ont le même rendu que pour un colis pris sur un rayon (place, taille, couleurs), sans saut ni texte coupé.
+- T-532 | Cantin, PC, jeu DEV (Claude pose le relevé `tools/ironix/lab/poursuite-mesure.luau` pendant ton Play) | Rampe sous le panneau (`ChaseRampDev`, `Chase.V3.Ramp`, zone 3 seulement ; proposition) : 3 vrais vols en zone 3, la Speed posée par le relevé à 0,75 ×, puis 0,5 ×, puis 1 × le panneau → à 0,75 ×, le vigile se rapproche nettement mais tu atteins la safe sur une bonne ligne ; à 0,5 ×, il te rattrape vers la fin du trajet ; à 1 ×, il reste à distance comme avant (option A). Dis si la pression est juste. Déjà vérifié par Claude : déclenchement de la rampe rejoué sur les 4 traces du 01/12 (3,64 s au vol 1, comme le calcul), simulation (`tools/ironix/poursuite/traces-zone3.py`), bancs de la poursuite.
 
 ## 1. Attentes ouvertes
 

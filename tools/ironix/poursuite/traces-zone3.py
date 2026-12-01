@@ -81,3 +81,32 @@ for sname, (g0, rest) in SCEN.items():
             else:
                 out = f"arrive en safe après {T:.2f} s, écart restant {g:.1f}"
             print(f"    {m:>4} × : marche {w:.2f} (−{BASE - w:.2f}), rapprochement {c:.2f} stud/s → {out}")
+
+# ---- Vérification du déclenchement codé (Guard/ChaseRamp, Chase.V3.Ramp) sur les traces ----
+# Déclenchement : porteur à pleine course (vitesse reçue ≥ 0,9 × sa marche : Flee = 1), marche demandée au vigile (loi)
+# ≤ base + 1,5, vitesse au sol du vigile ≥ marche du porteur − 5, après le départ du vigile.
+print("\n== Déclenchement de la rampe sur les traces ==")
+for name, rs in rows.items():
+    start = next(r for r in rs if r['v_vigile_reelle'] > 1)
+    hit = next((r for r in rs if r['t'] >= start['t'] and r['v_porteur_recue'] >= 0.9 * r['ws_porteur']
+                and 0 < r['ws_vigile'] <= 50.348 + 1.5 and r['v_vigile_reelle'] >= r['ws_porteur'] - 5), None)
+    print(f"{name}: " + (f"déclenchée à {hit['t']:.2f} s (écart estimé {hit['ecart_estime']:.1f}, {hit['reste_safe']:.1f} studs avant la safe)" if hit else "jamais"))
+
+# ---- Formule exacte du jeu : vitesse = max(loi, marche + Gain(1 − r) k) ; loi ≈ base sous le panneau ----
+print("\n== Formule du jeu (rapprochement total = max(base − marche, 15 (1 − r) k), k sur 1 s) ==")
+for sname, (g0, rest) in SCEN.items():
+    print(f"Scénario {sname}")
+    for m in (1.0, 0.9, 0.75, 0.5):
+        w = walk(m)
+        c = 15 * (1 - m) if m < 1 else 0
+        T = rest / w
+        g, t, dt, caught = g0, 0.0, 0.001, None
+        while t < T:
+            g -= max(BASE - w, c * min(t / RAMP, 1)) * dt
+            t += dt
+            if g <= REACH:
+                caught = t
+                break
+        out = (f"ATTRAPÉ à {caught:.2f} s après la rampe, {rest - w * caught:.0f} studs avant la safe" if caught is not None
+               else f"arrive en safe après {T:.2f} s, écart restant {g:.1f}")
+        print(f"   {m:>4} × : rapprochement visé {c:.2f} → {out}")

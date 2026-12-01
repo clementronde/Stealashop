@@ -368,6 +368,19 @@ local Chase = {
 		-- ou demi-tour : capture (inchangé). Seulement la V3 du vigile de magasin : la V2 (PROD), le vigile de nuit, le
 		-- policier, le conducteur, le témoin et le tutoriel ne changent pas. false : GuardSpeed comme avant.
 		PanelBase = true,
+		-- 01/12 (Cantin et le conseiller ; essai DEV, Features.ChaseRamp / ChaseRampDev, Guard/ChaseRamp) : sous le panneau
+		-- seulement (r = Speed affichée ÷ panneau < 1, zones de Zones, jamais la zone 1), le vigile de magasin de jour
+		-- ajoute une rampe de rapprochement après le début de la croisière stable : porteur à pleine course (Flee = 1), loi
+		-- à LawSlack studs/s au plus au-dessus de sa base, vigile lancé (vitesse au sol ≥ marche − SpeedSlack). Sa vitesse
+		-- monte alors en Seconds s jusqu'à la marche du porteur + Gain × (1 − r) (0,5 × : + 7,5 studs/s). Valeurs de
+		-- l'essai, à trancher après (valeur et autres zones) ; simulation : tools/ironix/poursuite/traces-zone3.py.
+		Ramp = {
+			Zones = { [3] = true }, -- essai : zone 3 seulement
+			Gain = 15, -- studs/s de rapprochement total à r = 0 (0,5 × : 7,5 ; 0,75 × : 3,75 ; 0,9 × : 1,5)
+			Seconds = 1, -- montée de la rampe (s)
+			LawSlack = 1.5, -- studs/s au-dessus de la base du vigile, au plus, pour le déclenchement
+			SpeedSlack = 5, -- studs/s sous la marche du porteur, au plus, pour la vitesse au sol du vigile
+		},
 		-- Qui suit la V3 (false : sa règle d'avant, Apply plus bas).
 		Apply = {
 			StoreGuard = true, -- vigile de jour d'un magasin PNJ

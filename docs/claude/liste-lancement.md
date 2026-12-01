@@ -1,12 +1,12 @@
 # Liste de lancement : tableau des fonctions
 
-Généré par `tools/ironix/tableau-lancement.py` sur le commit `7c4ecb79`. On ne remplit à la main que les colonnes **Au lancement ?** (`oui`, `non` ou `?`) et **Remarque** : le script les garde quand on le relance ; tout le reste est recalculé.
+Généré par `tools/ironix/tableau-lancement.py` sur le commit `190710bb`. On ne remplit à la main que les colonnes **Au lancement ?** (`oui`, `non` ou `?`) et **Remarque** : le script les garde quand on le relance ; tout le reste est recalculé.
 
 ## Comment lire
 
-- **114 fonctions** = les 198 lignes de `src/shared/Config/Features.luau`, une paire `X` / `XDev` comptant pour une fonction.
+- **122 fonctions** = les 214 lignes de `src/shared/Config/Features.luau`, une paire `X` / `XDev` comptant pour une fonction.
 - **Groupes exclusifs** : chaque fonction est dans un seul groupe, choisi dans cet ordre : allumée en PROD → A ; éteinte partout → D ; sinon (éteinte en PROD, allumée en DEV) : un test ouvert → C, des tests reliés mais tous hors liste → B, aucun test relié → E.
-- Compte : A 27 + C 80 + B 0 + E 2 + D 5 = 114.
+- Compte : A 27 + C 87 + B 0 + E 3 + D 5 = 122.
 - **PROD / DEV** : valeur du fichier (`X` pour la PROD ; `X` ou `XDev` pour DEV et TEST). Les clés `Feature_*` posées dans les Configs du Creator Hub du jeu PROD ne sont pas lues ici : elles peuvent changer la valeur réelle.
 - **Test relié** : (1) un T- cité dans le commentaire de l'interrupteur ou dans une ligne L- qu'il cite ; (2) le nom de l'interrupteur, entre accents graves ou écrit `Features.X` / `Feature_X`, cité dans une ligne de test ouverte ou dans une ligne L- (liaison ou historique) ; (3) le numéro d'agent (aNNN) du commentaire cité dans une ligne de test ouverte. Les cas (2) et (3) seuls sont marqués « (lien indirect) » : à relire, un test peut y être relié à tort.
 - **« Aucun test relié automatiquement »** veut dire que ces trois recherches ne trouvent rien. Ce n'est **pas** une couverture vérifiée comme absente : un test peut exister sous un autre nom, et les bancs ne sont pas comptés.
@@ -18,7 +18,7 @@ Généré par `tools/ironix/tableau-lancement.py` sur le commit `7c4ecb79`. On n
 Éteintes en PROD aujourd'hui. Pour chacune : allumée au lancement de la V1 ? Clément propose, Cantin décide.
 
 
-## C. Éteintes en PROD, allumées en DEV, au moins un test humain encore ouvert — 80
+## C. Éteintes en PROD, allumées en DEV, au moins un test humain encore ouvert — 87
 
 
 ### Boutique Robux
@@ -60,7 +60,7 @@ Généré par `tools/ironix/tableau-lancement.py` sur le commit `7c4ecb79`. On n
 |  | `UnboxBoxClimb` (+ `UnboxBoxClimbDev`) | Caisse exclusive : le colis monte d'une rareté à chaque coup, avec le bon modèle de colis | non | oui | T-335, T-357 | — | L-281, L-356 |  |
 |  | `UnboxLuckClimb` (+ `UnboxLuckClimbDev`) | Pendant les coups sur un colis, c'est le « ×N LUCK » qui monte ; le « 1 IN N » vient à la fin | non | oui | T-222, T-335, T-357 | — | L-376 |  |
 |  | `UnboxClimbMatchesItem` (+ `UnboxClimbMatchesItemDev`) | La montée de rareté d'un colis de rayon suit l'objet tiré | non | oui | T-335, T-357 (lien indirect) | — | — |  |
-|  | `ZoneBoxEverywhere` (+ `ZoneBoxEverywhereDev`) | Colis de zone partout (camion, cadeaux, codes, Fortune Tower), plus de Standard / Premium / Luxe | non | oui | T-362 (lien indirect) | — | L-362 |  |
+|  | `ZoneBoxEverywhere` (+ `ZoneBoxEverywhereDev`) | Colis de zone partout (camion, cadeaux, codes, Fortune Tower), plus de Standard / Premium / Luxe | non | oui | T-362 (lien indirect) | — | L-362, L-577 |  |
 |  | `BatFreePvP` (+ `BatFreePvPDev`) | Batte libre dans le couloir : tout le monde frappe tout le monde, ragdoll, plus d'immunité | non | oui | T-435 (lien indirect) | — | L-485 |  |
 
 ### Déplacements et contrôles
@@ -73,8 +73,8 @@ Généré par `tools/ironix/tableau-lancement.py` sur le commit `7c4ecb79`. On n
 
 | Au lancement ? | Fonction | Ce que ça fait | PROD | DEV | Tests ouverts | Hors liste | Lignes L- | Remarque |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-|  | `BdOutlines` (+ `BdOutlinesDev`) | Contours « façon BD » sur ce qui est interactif | non | oui | T-307, T-325, T-383 | — | L-305, L-344, L-369, L-443 |  |
-|  | `BdOutlinesHub` (+ `BdOutlinesHubDev`) | Ces contours toujours visibles dans le hub et sa boutique ; demande `BdOutlinesDev` allumé | non | oui | T-325, T-383 | — | L-305, L-369, L-443 |  |
+|  | `BdOutlines` (+ `BdOutlinesDev`) | Contours « façon BD » sur ce qui est interactif | non | oui | T-307, T-325, T-383 | — | L-305, L-344, L-369, L-443, L-557 |  |
+|  | `BdOutlinesHub` (+ `BdOutlinesHubDev`) | Ces contours toujours visibles dans le hub et sa boutique ; demande `BdOutlinesDev` allumé | non | oui | T-325, T-383 | — | L-305, L-369, L-443, L-557 |  |
 |  | `TreadmillGainPops` (+ `TreadmillGainPopsDev`) | Gain du tapis affiché en 3D autour du joueur, avec un son | non | oui | T-150, T-353 (lien indirect) | — | L-433 |  |
 |  | `PadPredict` (+ `PadPredictDev`) | Son et flash des plaques d'argent joués tout de suite, sans attendre le serveur | non | oui | T-331 | — | L-365 |  |
 |  | `InventoryScreen` (+ `InventoryScreenDev`) | Le bouton du sac ouvre l'inventaire au lieu des objets exposés | non | oui | T-330, T-346 | — | L-364, L-380 |  |
@@ -102,15 +102,15 @@ Généré par `tools/ironix/tableau-lancement.py` sur le commit `7c4ecb79`. On n
 |  | `ArmoredVanV2` (+ `ArmoredVanV2Dev`) | a516 (décision de Cantin, 27/11) : fourgon V2, jauge en 6 paliers de 25 s (zone 6 au départ, zone 1 à la fin), seuils de dégâts fixes, 12 colis de la … | non | oui | T-397, T-445, T-465 (lien indirect) | — | L-457, L-489 |  |
 |  | `LoadingReal` (+ `LoadingRealDev`) | a532 (Cantin, 28/11) : vrai écran de chargement (ReplicatedFirst/First/LoadingScreen et LoadingFlow) : on entre dans le jeu quand le jeu, le profil, l… | non | oui | T-474 (lien indirect) | — | L-517 |  |
 |  | `ShopBackPieceOffset` (+ `ShopBackPieceOffsetDev`) | a540 (L-509, Clément 27/11) : boutique coupée, les pièces fines du fond (ShopStageService) sont posées ShopGrowth.BackPieceOffset derrière le nouveau … | non | oui | T-456 | — | L-509 |  |
-|  | `AuraCarryMode` (+ `AuraCarryModeDev`) | a541 (L-511, piste A, Clément 28/11) : pendant qu'un joueur porte (attribut Carrying du Player, CarryService), chez tous les joueurs, chaque Attachmen… | non | oui | T-461 | — | L-511 |  |
+|  | `AuraCarryMode` (+ `AuraCarryModeDev`) | a541 (L-511, piste A, Clément 28/11) : pendant qu'un joueur porte (attribut Carrying du Player, CarryService), chez tous les joueurs, chaque Attachmen… | non | oui | T-461 | — | L-511, L-551 |  |
 |  | `SecuredCardV2` (+ `SecuredCardV2Dev`) | a521 (L-405, Clément 25 et 26/11) : carte ITEM SECURED spectaculaire (Controllers/Escape/SecuredCard, réglages Config/SecuredCard) : l'objet en 3D dan… | non | oui | T-368, T-423, T-449 | — | L-396, L-405 |  |
 |  | `SafeLineFlash` (+ `SafeLineFlashDev`) | a521 (L-465, Clément 26/11) : à l'arrivée en zone safe, UI_Escape.Flash plein sur 2 images puis effacé en 0,15 s, à la couleur de la rareté de l'objet… | non | oui | T-405, T-449 | — | L-465 |  |
 |  | `CrossServerAnnounce` (+ `CrossServerAnnounceDev`) | a521 (L-405, Clément 25/11 : « oui les plus grosses ») : un objet ramené de très grande valeur (ou un Secret) est annoncé sur les autres serveurs (Mes… | non | oui | T-368, T-423, T-449, T-467 | — | L-405, L-495 |  |
 |  | `UnboxHitLuck` (+ `UnboxHitLuckDev`) | a523 (L-462, Clément 26/11 : « chaque coup de l'animation fait monter la luck ») : pendant l'ouverture d'un colis de rayon, la chance tirée est la bas… | non | oui | T-335, T-402, T-451, T-495 | — | L-376, L-462, L-537 |  |
-|  | `LuckTiers` (+ `LuckTiersDev`) | a523 (L-442, Clément 27/11 : « plein de versions en fonction des paliers de luck ») : le compteur « ×N LUCK » (BB_ShelfOpen.Row.Luck, BB_UnboxOdds.Odd… | non | oui | T-382, T-451, T-495 | — | L-442, L-537 |  |
+|  | `LuckTiers` (+ `LuckTiersDev`) | a523 (L-442, Clément 27/11 : « plein de versions en fonction des paliers de luck ») : le compteur « ×N LUCK » (BB_ShelfOpen.Row.Luck, BB_UnboxOdds.Odd… | non | oui | T-382, T-451, T-495, T-524, T-525 | — | L-442, L-537, L-567, L-568 |  |
 |  | `WeightIncomeV2` (+ `WeightIncomeV2Dev`) | a513 (Cantin, 27/11 ; liaison L-444 b) : poids → revenu proportionnel (10 kg ×1, 100 kg ×10, 10 000 kg ×1 000 : Config/Weight.IncomeExponentV2), palie… | non | oui | T-371, T-373, T-384, T-441, T-442 | — | L-444 |  |
 |  | `WeightTail` (+ `WeightTailDev`) | a528 (Cantin, 28/11) : poids sans limite au-dessus de 10 000 kg. a528a : étiquettes Titan (Weight.TitanFrom) et Cosmic (Weight.CosmicFrom) au-dessus d… | non | oui | T-493, T-505 (lien indirect) | — | L-536 |  |
-|  | `HugeWeightSize` (+ `HugeWeightSizeDev`) | Cantin 28/11, variante A : la courbe de la taille Config/Weight.ScaleCurve passe à ×5 à 100 kg, ×12 à 500 kg, ×20 à 1 000 kg, ×40 à 2 500 kg, ×80 à 5 … | non | oui | T-505 (lien indirect) | — | — |  |
+|  | `HugeWeightSize` (+ `HugeWeightSizeDev`) | Cantin 28/11, variante A : la courbe de la taille Config/Weight.ScaleCurve passe à ×5 à 100 kg, ×12 à 500 kg, ×20 à 1 000 kg, ×40 à 2 500 kg, ×80 à 5 … | non | oui | T-505, T-521 (lien indirect) | — | — |  |
 |  | `LuckAdditive` (+ `LuckAdditiveDev`) | a513 (Cantin, 27/11, « tout V0 ») : les bonus de chance s'additionnent comme le joueur les lit (×3 et ×2 donnent ×5 : la somme des bonus actifs, ×1 sa… | non | oui | T-371, T-373, T-384, T-441, T-442 (lien indirect) | — | L-444 |  |
 |  | `UnboxSpacingV2` (+ `UnboxSpacingV2Dev`) | a536 (L-502 et L-504, recette du chef animation du 28/11 ; Config/Unbox.New StandFaceGap à EndStandMinGap, Controllers/Reveal/Unbox) : espacement v2 d… | non | oui | T-458, T-459 | — | L-502, L-504 |  |
 |  | `UnboxToolGrip` (+ `UnboxToolGripDev`) | a536 (L-508, Controllers/Reveal/Unbox.takeTool et poseTool) : un TOOL_Unbox_* livré en Tool est posé dans la main avec son Grip (Handle = RightGripAtt… | non | oui | T-455 | — | L-508 |  |
@@ -122,7 +122,8 @@ Généré par `tools/ironix/tableau-lancement.py` sur le commit `7c4ecb79`. On n
 |  | `GuardCatchRagdoll` (+ `GuardCatchRagdollDev`) | a518 (L-426, Clément 25/11 et 26/11) : attrapé par un vigile de magasin, le voleur part en ragdoll assez loin (Guard/CatchRagdoll, Config/Guards.Catch… | non | oui | T-446 | — | L-426 |  |
 |  | `GuardCatchRagdollOnly` (+ `GuardCatchRagdollOnlyDev`) | a537 (L-501, Clément 28/11 : « Ragdoll seul ») : à la capture de jour en ragdoll (GuardCatchRagdoll ci-dessus), seul le ragdoll se joue : plus de Knoc… | non | oui | T-457 | — | L-501 |  |
 |  | `StrikeFeel` (+ `StrikeFeelDev`) | a519 (L-448, Clément 26/11, repasse animation point 12) : coups plus secs et course portée calée, sur le joueur local (Shared/Anim/StrikeFeel, valeurs… | non | oui | T-388, T-447 | — | L-448 |  |
-|  | `HitVariants` (+ `HitVariantsDev`) | a538 (L-505, Clément 27/11) : coups variés, une série de Hit_* par arme (Config/Tools.HitAnimations), tirée au hasard à chaque frappe de vitrine, jama… | non | oui | T-452 | — | L-505 |  |
+|  | `HitVariants` (+ `HitVariantsDev`) | a538 (L-505, Clément 27/11) : coups variés, une série de Hit_* par arme (Config/Tools.HitAnimations), tirée au hasard à chaque frappe de vitrine, jama… | non | oui | T-452, T-514, T-517, T-527 | — | L-505, L-562, L-573 |  |
+|  | `NoHitWhenCaught` (+ `NoHitWhenCaughtDev`) | Règle de Cantin (29/11) : une fois la capture confirmée par le serveur (vigile de jour ou de nuit, policier, conducteur : GuardService.IsStunned, posé… | non | oui | T-522 (lien indirect) | — | — |  |
 |  | `OpenNowOnLocked` (+ `OpenNowOnLockedDev`) | a520 (L-410, Clément 25/11 : « skip le temps en cliquant sur E ») : E sur son objet posé encore sous antivol ouvre la fenêtre d'achat d'Open Now (pali… | non | oui | T-407, T-448 | — | L-410, L-467 |  |
 |  | `DawnBoxAnnounce` (+ `DawnBoxAnnounceDev`) | a457 (L-335 point 2, Clément 24/11) : l'annonce des caisses rares part au lever du jour (fin de la nuit), une seule phrase « A LEGENDARY box is in Zon… | non | oui | T-299, T-343, T-395 | — | L-335 |  |
 |  | `ShopInfoSafeZone` (+ `ShopInfoSafeZoneDev`) | a457 (L-335 point 3, Clément 24/11) : les panneaux BB_ShopInfo des boutiques des autres s'allument dès que le joueur local est dans une zone `SafeZone… | non | oui | T-299, T-343, T-395 | — | L-335 |  |
@@ -135,17 +136,24 @@ Généré par `tools/ironix/tableau-lancement.py` sur le commit `7c4ecb79`. On n
 |  | `AdminForceUnbox` (+ `AdminForceUnboxDev`) | a527 (Cantin, 28/11, pour une vidéo) : commande d'admin ForceNextUnbox (Config/Admin, AdminService) : l'admin choisit l'objet, le poids et la mutation… | non | oui | T-451, T-492 (lien indirect) | — | — |  |
 |  | `TreadmillCasino` (+ `TreadmillCasinoDev`) | L-539 (Clément, 28/11 : « Oui, validé ») : tapis Casino, PLOT_Treadmill_Casino, ajouté à la fin de Config/Upgrades.TreadmillVariants (MachineVariantSe… | non | oui | T-496 | — | L-539 |  |
 |  | `ZoneLuckScale` (+ `ZoneLuckScaleDev`) | L-441, L-538 (Cantin 28/11, variante B) : à l'ouverture d'un colis de rayon de magasin PNJ, la luck (« ×N LUCK ») et la cote (« 1 IN N », BB_UnboxOdds… | non | oui | T-382, T-495 | — | L-441, L-538 |  |
+|  | `AntiTheftTag` (+ `AntiTheftTagDev`) | L-546 (Clément, 28/11 : « Antivol c'est top ») : sur un objet sous antivol posé au sol, le badge de magasin ReplicatedStorage/Assets/FX/FX_AntiTheft/T… | non | oui | T-517, T-522 | — | L-546 |  |
+|  | `OwnSignsOnly` (+ `OwnSignsOnlyDev`) | L-550 (Clément, 29/11 : « on ne voit que nos panneaux d'amélioration, pas les autres ») : UpgradeController ne pose les panneaux UpgradeSign que sur l… | non | oui | T-517, T-518, T-522 | — | L-550 |  |
+|  | `ExclusiveShowcase` (+ `ExclusiveShowcaseDev`) | L-548 (Clément, 28/11) : caisse exclusive du hub (ENV_Hub_ExclusiveShowcase, ExclusiveShowcaseController) : billboard BB_ExclusiveShowcase (prix du lo… | non | oui | T-407, T-517, T-519, T-522 | — | L-467, L-548 |  |
+|  | `RewardsRealGain` (+ `RewardsRealGainDev`) | L-549 (Clément, 28/11) : UI_Rewards, DailyPage : le vrai gain dans DayN.RewardName (jour d'argent : montant calculé par RewardService, attribut Reward… | non | oui | T-517, T-520, T-522 | — | L-549 |  |
+|  | `GrabRefusedStop` (+ `GrabRefusedStopDev`) | 29/11 (Cantin : Grab part au Triggered, avant la réponse du serveur) : prise d'un objet du rayon refusée par le serveur (pas d'attribut Carrying après… | non | oui | T-522 (lien indirect) | — | — |  |
+|  | `WheelStoreReveal` (+ `WheelStoreRevealDev`) | Cantin 29/11 (« la luck manque sur le colis de la roue ») : l'ouverture du colis gagné à la roue (BOX, RARE BOX ; WheelService, MonetizationService.St… | non | oui | T-530 (lien indirect) | — | — |  |
 
 ## B. Éteintes en PROD, allumées en DEV, tests reliés tous hors de la liste (passés ou retirés) — 0
 
 
-## E. Éteintes en PROD, allumées en DEV, aucun test relié automatiquement — 2
+## E. Éteintes en PROD, allumées en DEV, aucun test relié automatiquement — 3
 
 
 ### Autres (absentes de la fiche du 27/11)
 
 | Au lancement ? | Fonction | Ce que ça fait | PROD | DEV | Tests ouverts | Hors liste | Lignes L- | Remarque |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+|  | `ChaseRamp` (+ `ChaseRampDev`) | 01/12 (Cantin et le conseiller : essai DEV en zone 3 ; Chase.V3.Ramp, Guard/ChaseRamp) : sous le panneau, rampe de rapprochement du vigile de magasin … | non | oui | — | — | — |  |
 |  | `RevealSpotOutside` (+ `RevealSpotOutsideDev`) | Bug de Cantin du 28/11 (server/Services/Reveal/Spot, Config/Unbox.RevealSpot) : l'ouverture d'un colis offert (récompenses, roue) ou de la caisse excl… | non | oui | — | — | — |  |
 |  | `HeldItemLevel` (+ `HeldItemLevelDev`) | a531 (L-500, Cantin 28/11) : objet de l'inventaire tenu en main redressé (Config/HeldItem.Pitch et Roll : il tourne sur lui-même, à la même place deva… | non | oui | — | — | L-500 |  |
 

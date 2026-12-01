@@ -12,9 +12,12 @@
 -- est posée à multiple × panneau (MULTIPLES, à tour de rôle), en mémoire, puis rendue dès la fin du portage (capture,
 -- zone safe, dépôt…). Ne pas couper le Play pendant un portage (la sauvegarde pourrait garder la Speed de l'essai).
 -- Les autres zones : mesure à la Speed du joueur, sans rien changer.
+-- 01/12 soir (essai de la rampe sous le panneau, Features.ChaseRampDev, Chase.V3.Ramp) : ordre 0,75 ×, 0,5 ×, 1 ×
+-- (Cantin) ; chaque résumé donne aussi la position de départ du vigile, le début de la rampe (attribut ChaseRampAt du
+-- vigile, posé par le serveur) et le lieu de capture.
 
 local ZONE_MULTIPLES = 3
-local MULTIPLES = { 0.5, 0.9, 1, 1.1 }
+local MULTIPLES = { 0.75, 0.5, 1 }
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -97,10 +100,22 @@ local function guardOf(player: Player): Model?
 	return nil
 end
 
-keep(samplesV, "course,t,phase,ecart_recu,ecart_estime,D,ws_vigile,v_vigile_reelle,ws_porteur,v_porteur_recue,lag_s,reste_safe")
+keep(samplesV, "course,t,phase,ecart_recu,ecart_estime,D,ws_vigile,v_vigile_reelle,ws_porteur,v_porteur_recue,lag_s,reste_safe,rampe")
 say(string.format("CONFIG,place %d,jeu %d,ChaseV3.Enabled %s,PanelBase %s,D = max(%s; %s s x marche),StartDelay %s,CatchDistance %s,multiples en zone %d : %s",
 	game.PlaceId, game.GameId, tostring(ChaseV3.Enabled()), tostring(V3.PanelBase), tostring(V3.HoldDistance), tostring(V3.HoldSeconds),
 	tostring(Chase.StartDelay), tostring(require(Shared.Config.Balance).Guard.CatchDistance), ZONE_MULTIPLES, table.concat(MULTIPLES, " ")))
+
+do
+	local okSwitch, Switch = pcall(require, Services.Guard.Switch)
+	local ramp = (V3 :: any).Ramp
+	local zones = {}
+	for z, on in (if ramp then ramp.Zones else {}) do
+		if on then table.insert(zones, tostring(z)) end
+	end
+	say(string.format("CONFIG,rampe sous le panneau : interrupteur %s,Gain %s,montée %s s,zones %s,LawSlack %s,SpeedSlack %s",
+		if okSwitch then tostring(Switch.On("ChaseRamp")) else "module absent", tostring(ramp and ramp.Gain), tostring(ramp and ramp.Seconds),
+		table.concat(zones, " "), tostring(ramp and ramp.LawSlack), tostring(ramp and ramp.SpeedSlack)))
+end
 
 local count = 0
 local nextMultiple = 1
@@ -134,9 +149,15 @@ local function finish(player: Player, kind: string)
 	end
 	table.sort(ph)
 	local base = run.base
-	say(string.format("RESUME,%s,zone %d,magasin %s,multiple %s,Speed affichée %.4g,porteur %.3f studs/s,base du vigile %.3f (marche - base %+.3f),D %.1f,fin d'approche %s,écart mini après l'approche %s,écart moyen des 3 dernières s %s,phases %s,FIN %s à %.2f s,%.1f studs de la zone safe",
+	local where = if run.guardStart then string.format("vigile vu à %.2f s en (%.0f, %.0f, %.0f), %.1f studs du porteur (écart estimé %.1f), parti à %s",
+		run.guardStart.t, run.guardStart.pos.X, run.guardStart.pos.Y, run.guardStart.pos.Z, run.guardStart.gap, run.guardStart.est,
+		if run.guardMoved then string.format("%.2f s", run.guardMoved) else "jamais") else "vigile jamais vu"
+	local rampText = if run.ramp then string.format("rampe à %.2f s (écart estimé %.1f, %.1f studs avant la safe, rapprochement visé %.2f)",
+		run.ramp.t, run.ramp.est, run.ramp.rest, run.ramp.target) else "pas de rampe"
+	local lastPos = run.lastPos
+	say(string.format("RESUME,%s,zone %d,magasin %s,multiple %s,Speed affichée %.4g,porteur %.3f studs/s,base du vigile %.3f (marche - base %+.3f),D %.1f,%s,%s,fin d'approche %s,écart mini après l'approche %s,écart moyen des 3 dernières s %s,phases %s,FIN %s à %.2f s,%.1f studs de la zone safe,porteur en %s",
 		run.label, run.zone, run.store, run.multiple or "sa Speed", run.shown, run.walk or -1, base, (run.walk or 0) - base,
-		run.D or -1, if run.approachEnd then string.format("%.2f s (écart %.1f)", run.approachEnd, run.approachGap) else "jamais",
+		run.D or -1, where, rampText, if run.approachEnd then string.format("%.2f s (écart %.1f)", run.approachEnd, run.approachGap) else "jamais",
 		if run.minGap < math.huge then string.format("%.1f", run.minGap) else "—",
 		if #run.last > 0 then string.format("%.1f", (function()
 			local sum = 0
@@ -145,7 +166,8 @@ local function finish(player: Player, kind: string)
 			end
 			return sum / #run.last
 		end)()) else "—",
-		table.concat(ph, " / "), kind, now - run.t0, run.rest or -1))
+		table.concat(ph, " / "), kind, now - run.t0, run.rest or -1,
+		if lastPos then string.format("(%.0f, %.0f, %.0f)", lastPos.X, lastPos.Y, lastPos.Z) else "?"))
 	restore(player)
 end
 
@@ -214,6 +236,7 @@ local heartbeat = RunService.Heartbeat:Connect(function()
 			continue
 		end
 		local ppos = root.Position
+		run.lastPos = ppos
 		run.rest = toSafe(ppos)
 		if run.rest <= 0 then
 			finish(player, "ZONE SAFE")
@@ -235,6 +258,16 @@ local heartbeat = RunService.Heartbeat:Connect(function()
 		end
 		local gap = (fpos - gpos).Magnitude
 		local gapEst = (fpos + vel * lag - gpos).Magnitude
+		if run.guardStart == nil then
+			run.guardStart = { t = now - run.t0, pos = groot.Position, gap = gap, est = gapEst }
+		end
+		local rampAt = guard:GetAttribute("ChaseRampAt")
+		if run.ramp == nil and type(rampAt) == "number" and rampAt >= run.t0 then
+			local zoneCfg = Zones[run.zone]
+			local ratio = if run.shown > 0 and zoneCfg.SpeedRequired > 0 then run.shown / zoneCfg.SpeedRequired else 1
+			local rampCfg = (V3 :: any).Ramp
+			run.ramp = { t = rampAt - run.t0, est = gapEst, rest = run.rest, target = if rampCfg then rampCfg.Gain * math.max(1 - ratio, 0) else 0 }
+		end
 		local D = math.max(V3.HoldDistance, V3.HoldSeconds * walk)
 		run.D = D
 		local vg, vp = 0, 0
@@ -244,6 +277,9 @@ local heartbeat = RunService.Heartbeat:Connect(function()
 		end
 		run.lastG, run.lastP, run.lastT = gpos, fpos, now
 		if vg > 1 and now - run.t0 >= Chase.StartDelay then
+			if not run.moved then
+				run.guardMoved = now - run.t0
+			end
 			run.moved = true
 		end
 		local phase
@@ -271,8 +307,8 @@ local heartbeat = RunService.Heartbeat:Connect(function()
 				end
 			end
 		end
-		keep(samplesV, string.format("%s,%.2f,%s,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.3f,%.1f", run.label, now - run.t0, phase, gap, gapEst, D,
-			ghum and ghum.WalkSpeed or -1, vg, walk, vp, lag, run.rest))
+		keep(samplesV, string.format("%s,%.2f,%s,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.3f,%.1f,%d", run.label, now - run.t0, phase, gap, gapEst, D,
+			ghum and ghum.WalkSpeed or -1, vg, walk, vp, lag, run.rest, if run.ramp then 1 else 0))
 	end
 end)
 
