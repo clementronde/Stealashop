@@ -18,8 +18,9 @@ zones = OrderedDict()
 for r in rows:
     zones.setdefault(r["zone"], OrderedDict()).setdefault(r["course"], []).append(r)
 
-LABELS = {"0.5x": "0,5 × panneau", "1x": "1 × panneau", "2x": "2 × panneau", "Zone1SpeedRequired": "Speed 60 (Zone1SpeedRequired)"}
-W, H = 860, 470
+LABELS = {"0.5x": "0,5 × panneau", "1x": "1 × panneau", "0.9x": "0,9 × panneau", "1.1x": "1,1 × panneau", "2x": "2 × panneau", "arret6": "Arrêt net à 6 s", "demitour6": "Demi-tour à 6 s", "Zone1SpeedRequired": "Speed 60 (Zone1SpeedRequired)"}
+DASHED = {"arret6", "demitour6"}  # manœuvres au panneau : trait tireté
+W, H = 860, 520
 L, R, T, B = 64, 200, 96, 58
 PW, PH = W - L - R, H - T - B
 
@@ -37,7 +38,7 @@ for zone, courses in zones.items():
     note = ""
     if zone == "1":
         # Panneau à 0 : 0,5 × 0 = 1 × 0 = 2 × 0, les trois courses sont la même : une seule courbe.
-        series = [(k, v) for k, v in series if k in ("1x", "Zone1SpeedRequired")]
+        series = [(k, v) for k, v in series if k in ("1x", "arret6", "demitour6", "Zone1SpeedRequired")]
         note = "Panneau à 0 : les courses à 0,5 ×, 1 × et 2 × sont identiques (Speed 0), une seule courbe."
     tmax = max(float(r["t_s"]) for _, v in series for r in v)
     gmax = max(float(r["ecart_studs"]) for _, v in series for r in v)
@@ -54,8 +55,8 @@ for zone, courses in zones.items():
     out = []
     out.append(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" font-family="system-ui, -apple-system, Segoe UI, sans-serif">')
     out.append("""<style>
-svg { --surface:#fcfcfb; --ink:#0b0b0b; --ink2:#52514e; --muted:#8a8984; --grid:#e6e5e1; --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; }
-@media (prefers-color-scheme: dark) { svg { --surface:#1a1a19; --ink:#f0efec; --ink2:#c3c2b7; --muted:#8f8e86; --grid:#33322f; --s1:#3987e5; --s2:#d95926; --s3:#199e70; } }
+svg { --surface:#fcfcfb; --ink:#0b0b0b; --ink2:#52514e; --muted:#8a8984; --grid:#e6e5e1; --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#8b5cf6; --s5:#d1365f; --s6:#b8860b; --s7:#0e7490; }
+@media (prefers-color-scheme: dark) { svg { --surface:#1a1a19; --ink:#f0efec; --ink2:#c3c2b7; --muted:#8f8e86; --grid:#33322f; --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#9f7aea; --s5:#e0567a; --s6:#d4a72c; --s7:#22a3c4; } }
 .bg { fill: var(--surface); } .t1 { fill: var(--ink); font-size: 17px; font-weight: 600; } .t2 { fill: var(--ink2); font-size: 12.5px; }
 .ax { fill: var(--ink2); font-size: 12px; } .grid { stroke: var(--grid); stroke-width: 1; } .base { stroke: var(--muted); stroke-width: 1; }
 .lab { font-size: 12.5px; fill: var(--ink); } .lab2 { font-size: 11.5px; fill: var(--ink2); }
@@ -86,12 +87,13 @@ svg { --surface:#fcfcfb; --ink:#0b0b0b; --ink2:#52514e; --muted:#8a8984; --grid:
         out.append(f'<line x1="{L}" x2="{L + PW}" y1="{Y(D):.1f}" y2="{Y(D):.1f}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="6 4"/>')
         out.append(f'<text class="lab2" x="{L + PW - 4}" y="{Y(D) - 5:.1f}" text-anchor="end">D au panneau ≈ {num(D)} studs</text>')
     # Courbes
-    colors = ["var(--s1)", "var(--s2)", "var(--s3)"]
+    colors = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)", "var(--s5)", "var(--s6)", "var(--s7)", "var(--muted)"]
     ends = []
     for i, (name, pts) in enumerate(series):
-        c = colors[i % 3]
+        c = colors[i % len(colors)]
+        dash = ' stroke-dasharray="7 4"' if name in DASHED else ""
         d = " ".join(("M" if j == 0 else "L") + f"{X(float(p['t_s'])):.1f},{Y(float(p['ecart_studs'])):.1f}" for j, p in enumerate(pts))
-        out.append(f'<path d="{d}" fill="none" stroke="{c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>')
+        out.append(f'<path d="{d}" fill="none" stroke="{c}" stroke-width="2"{dash} stroke-linejoin="round" stroke-linecap="round"/>')
         a = next((p for p in pts if p["phase"] not in ("attente", "approche")), None)
         if a:
             ax, ay = X(float(a["t_s"])), Y(float(a["ecart_studs"]))
