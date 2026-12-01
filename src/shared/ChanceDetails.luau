@@ -23,7 +23,16 @@
 --   ChanceDetails.Box(zone, boxRarity, parts) -> { Rarities: { Line }, Items: { Line } }?
 --        Line = { Id: string, Rarity: string?, Percent: number } ; triés du plus rare au plus commun, puis par Id
 --   ChanceDetails.Shelf(zone, parts) -> { { Box: string, BoxPercent: number, Rarities: { Line }, Items: { Line } } }
---        chaque caisse que la zone met en rayon (ShelfBoxes.ZoneOdds[zone]) avec sa part de rayon
+--        chaque caisse que la zone met en rayon (ShelfBoxes.ZoneOdds[zone]) avec sa part de rayon DE BASE (sans bonus ; la
+--        part réelle des prochains colis mis en rayon : ShelfStock)
+--   ChanceDetails.ShelfStock(zone, serverLuck?) -> { Line }   01/12 (L-583, Cantin : les rayons gardent la Server Luck) :
+--        probabilité que le PROCHAIN colis mis en rayon dans cette zone soit de chaque rareté, avec les règles de
+--        StoreHeistService.drawRarity (ShelfBoxes.ZoneOdds, OpenLuck.StockOdds avec la chance du serveur en V2) ;
+--        serverLuck = facteur de Server Luck (nil : aucun). Les colis déjà en rayon gardent leur rareté. Stock commun du
+--        serveur : le même pour tous les joueurs (comptes restreints compris).
+--   ChanceDetails.ServerLuckNow() -> number?                  le facteur de Server Luck en cours (attribut du Workspace)
+--   ChanceDetails.ServerLuckAfter(factor) -> number           celui qui tournera juste après l'achat d'un facteur : la file
+--        de MonetizationService fait tourner le plus fort (un ×2 acheté pendant un ×8 attend la fin du ×8)
 --   ChanceDetails.Wheel(parts, bestZone) -> { { Index: number, Label: string, Percent: number, Items: { Line }? } }
 --        Items : pour un secteur colis, P(objet) sur un tour complet (déjà multipliée par la chance du secteur)
 --   ChanceDetails.ItemPercent(zone, boxRarity, itemId, parts) -> number?   un objet d'une caisse, toutes versions
@@ -235,6 +244,45 @@ function ChanceDetails.Shelf(zone: number, parts: Parts?): { any }
 		return orderOf(a.Box) > orderOf(b.Box)
 	end)
 	return out
+end
+
+function ChanceDetails.ShelfStock(zone: number, serverLuck: number?): { Line }
+	local out: { Line } = {}
+	local base = ShelfBoxes.ZoneOdds[zone]
+	if base == nil then
+		return out
+	end
+	local odds = base
+	-- Comme StoreHeistService.drawRarity.
+	local multiplier = if OpenLuck.V2 then OpenLuck.Bought({ Server = serverLuck }) else 1
+	if type(multiplier) == "number" and multiplier > 1 then
+		odds = OpenLuck.StockOdds(odds, Rarities.List, multiplier)
+	end
+	local total = 0
+	for _, rarity in Rarities.List do
+		total += math.max(odds[rarity.Id] or 0, 0)
+	end
+	if total <= 0 then
+		return out
+	end
+	for _, rarity in Rarities.List do
+		-- Les raretés que la zone met en rayon sans bonus, même tombées à 0 % (maintenant et après l'achat : mêmes lignes).
+		local weight = math.max(odds[rarity.Id] or 0, 0)
+		if weight > 0 or (base[rarity.Id] or 0) > 0 then
+			table.insert(out, { Id = rarity.Id, Rarity = rarity.Id, Percent = 100 * weight / total })
+		end
+	end
+	sortLines(out)
+	return out
+end
+
+function ChanceDetails.ServerLuckNow(): number?
+	local value = (workspace :: any):GetAttribute("ServerLuck")
+	return if type(value) == "number" and value == value and value > 1 then value else nil
+end
+
+function ChanceDetails.ServerLuckAfter(factor: number): number
+	return math.max(ChanceDetails.ServerLuckNow() or 1, factor)
 end
 
 function ChanceDetails.Wheel(parts: Parts?, bestZone: number): { any }
