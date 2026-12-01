@@ -48,6 +48,8 @@ export type ToolId =
 	| "FireAxe"
 	| "ObsidianAxe"
 	| "AngleGrinder"
+	| "Chainsaw"
+	| "MagmaHammer"
 
 export type Tool = {
 	Id: ToolId,
@@ -93,6 +95,8 @@ local List: { Tool } = {
 	{ Id = "FireAxe", Order = 17, DisplayName = "Fire Axe", Power = 60_000, Price = 9_900_000, TargetZones = { 5, 5 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Heavy_Overhead", "Hit_Heavy_Side", "Hit_Heavy_Rising" }, Asset = "TOOL_HacheDIncendie" }, -- V0 proposé (Cantin, 20/11), avant : 1_000_000_000
 	{ Id = "ObsidianAxe", Order = 18, DisplayName = "Obsidian Axe", Power = 77_000, Price = 26_000_000, TargetZones = { 5, 5 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Heavy_Overhead", "Hit_Heavy_Side", "Hit_Heavy_Rising" }, Asset = "TOOL_HacheObsidienne", New = true },
 	{ Id = "AngleGrinder", Order = 19, DisplayName = "Angle Grinder", Power = 100_000, Price = 69_000_000, TargetZones = { 6, 6 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Grinder_Cut", "Hit_Grinder_Sweep" }, Asset = "TOOL_Disqueuse" }, -- V0 proposé (Cantin, 20/11), avant : 7_000_000_000
+	{ Id = "Chainsaw", Order = 20, DisplayName = "Chainsaw", Power = 140_000, Price = 250_000_000, TargetZones = { 6, 6 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Chainsaw_Cut", "Hit_Chainsaw_Sweep", "Hit_Chainsaw_Rise" }, Asset = "TOOL_Tronconneuse", New = true },
+	{ Id = "MagmaHammer", Order = 21, DisplayName = "Magma Hammer", Power = 200_000, Price = 960_000_000, TargetZones = { 6, 6 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Heavy_Overhead", "Hit_Heavy_Side", "Hit_Heavy_Rising" }, Asset = "TOOL_MarteauDeLave", New = true },
 }
 
 -- 01/12 (L-578, L-579, L-581 ; Clément passe de 7 à 21 armes, liste de L-579) : 12 armes intermédiaires (New), entre les
@@ -100,9 +104,12 @@ local List: { Tool } = {
 -- les armes voisines de la liste (Crowbar 100 → Shovel 180 → Cactus Club 330 → Pickaxe 600 → Ship Oar 1 100 → Hammer
 -- 2 000 : environ +80 % par palier) ; prix des trois tables sur la même position (log de la puissance), arrondis à 2
 -- chiffres. Les kits des zones (Config/Zones.Kit) et donc les PV des vitrines ne changent pas. TargetZones : la zone où
--- l'arme sert (bande de puissance), pas le thème du modèle (Ship Oar, pirate, sert avant le Hammer). Chainsaw et Magma
--- Hammer (au-delà d'Angle Grinder) attendent un arbitrage : au-dessus d'environ 105 000, un joueur seul avec Royal et la
--- potion de force casse la zone 6 dans le chrono (157 600 sans potion), la règle « jamais seul » saute.
+-- l'arme sert (bande de puissance), pas le thème du modèle (Ship Oar, pirate, sert avant le Hammer).
+-- Chainsaw (140 000) et Magma Hammer (200 000), après Angle Grinder (décision de Cantin, 01/12, ordre de Clément) : en V1,
+-- la zone 6 se casse seul avec l'équipement de fin de jeu. Angle Grinder reste le kit de la zone 6 (PV inchangés) ; avec
+-- Royal, la vitrine casse seul dans le chrono de 8 s dès 157 600 de puissance (105 100 avec la potion de force) : Magma
+-- Hammer seul, Chainsaw avec la potion. Prix V0 extrapolés depuis Fire Axe → Angle Grinder (à figer après le temps
+-- d'épargne).
 local WEAPONS_V2 = (function(): boolean
 	local function optional(name: string): any
 		local found, module = pcall(function(): any

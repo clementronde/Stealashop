@@ -179,7 +179,8 @@ local function hpPerDamage(players: number, seconds: number): number
 end
 local rule = Balance.WindowHP
 local SOLO_HP_PER_DAMAGE = hpPerDamage(1, rule.SoloBreakTime) -- zones 1 à 5 : 27,197
--- Dernière zone : jamais seul (Cantin, 2026-11-14) : 50,847 (28/11). Seul avec la potion de force : 8,5 s pour 8.
+-- Dernière zone : à deux au kit du panneau (Cantin, 2026-11-14) : 50,847 (28/11). Seul avec la potion de force : 8,5 s pour 8.
+-- 01/12 (Cantin, V1) : seul possible avec l'équipement de fin de jeu (Chainsaw avec la potion, Magma Hammer sans), PV inchangés.
 local LAST_HP_PER_DAMAGE = hpPerDamage(rule.LastZoneTeamSize, rule.LastZoneBreakTime)
 -- Vigile de jour (note 4.1) : 0,9 × marche conseillée + 1, arrondi à 0,1.
 local GUARD_MARGIN = 1

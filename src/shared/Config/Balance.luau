@@ -128,7 +128,7 @@ local Balance = {
 		-- Cantin, 28/11 : « très, très juste » à deux en zone 6 ; 6,5 → 6 s (environ 2 s de marge sur le chrono de 8 s
 		-- au lieu de 1,5). Pas en dessous de 6 sans toucher à la potion : à 5,7 s, seul avec la potion casse en 8 s.
 		LastZoneBreakTime = 6, -- s : dernière zone, l'équipe au niveau du panneau casse en ce temps
-		LastZoneTeamSize = 2, -- joueurs de cette équipe (jamais seul)
+		LastZoneTeamSize = 2, -- joueurs de cette équipe au kit du panneau ; 01/12 (Cantin, V1) : seul possible avec Chainsaw ou Magma Hammer (Config/Tools)
 	},
 
 	-- 5.3 : panneau au-dessus de la vitrine. Vert si le joueur atteint la valeur

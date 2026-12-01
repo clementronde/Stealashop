@@ -126,7 +126,9 @@ local TABLE_1: Table = {
 	ToolPrices = { Fists = 0, Wrench = 300, Crowbar = 3_100, Hammer = 88_000, Sledgehammer = 1_200_000, FireAxe = 9_900_000, AngleGrinder = 69_000_000,
 		-- 01/12 (L-579) : les 12 armes intermédiaires (Config/Tools, New), prix V0 sur la même position que leur puissance.
 		Plunger = 81, FryingPan = 140, Machete = 550, TikiClub = 950, StoneAxe = 1_700, Shovel = 6_000, CactusClub = 12_000, Pickaxe = 23_000,
-		ShipOar = 45_000, Anchor = 210_000, IcePick = 510_000, ObsidianAxe = 26_000_000 },
+		ShipOar = 45_000, Anchor = 210_000, IcePick = 510_000, ObsidianAxe = 26_000_000,
+		-- 01/12 (Cantin) : après Angle Grinder, prix V0 extrapolés (pente Fire Axe → Angle Grinder), à figer.
+		Chainsaw = 250_000_000, MagmaHammer = 960_000_000 },
 	CosmeticPrices = {
 		-- Les 8 auras de Clément.
 		Shine = 100,
@@ -209,7 +211,8 @@ local TABLE_2: Table = {
 	ToolPrices = { Fists = 0, Wrench = 400, Crowbar = 550_000, Hammer = 250_000_000, Sledgehammer = 350e9, FireAxe = 160e12, AngleGrinder = 1.2e15,
 		-- 01/12 (L-579) : les 12 armes intermédiaires, prix V0 sur la même position que leur puissance.
 		Plunger = 110, FryingPan = 190, Machete = 2_700, TikiClub = 14_000, StoneAxe = 89_000, Shovel = 1_800_000, CactusClub = 6_300_000,
-		Pickaxe = 21_000_000, ShipOar = 74_000_000, Anchor = 2.8e9, IcePick = 33e9, ObsidianAxe = 430e12 },
+		Pickaxe = 21_000_000, ShipOar = 74_000_000, Anchor = 2.8e9, IcePick = 33e9, ObsidianAxe = 430e12,
+		Chainsaw = 4.5e15, MagmaHammer = 18e15 }, -- 01/12 (Cantin) : V0 extrapolés, à figer
 	CosmeticPrices = {
 		Shine = 130,
 		Fire = 320_000,
@@ -286,7 +289,8 @@ local WEIGHT_V2_PRICES = {
 	ToolPrices = { Fists = 0, Wrench = 400, Crowbar = 1_900_000, Hammer = 210_000_000, Sledgehammer = 1.1e12, FireAxe = 800e12, AngleGrinder = 6e15,
 		-- 01/12 (L-579) : les 12 armes intermédiaires, règle a513 v1 puis v2 appliquée à leur prix de la table 2 (comme les autres).
 		Plunger = 110, FryingPan = 190, Machete = 2_700, TikiClub = 28_000, StoneAxe = 210_000, Shovel = 2_200_000, CactusClub = 7_600_000,
-		Pickaxe = 18_000_000, ShipOar = 62_000_000, Anchor = 7.1e9, IcePick = 84e9, ObsidianAxe = 2.2e15 },
+		Pickaxe = 18_000_000, ShipOar = 62_000_000, Anchor = 7.1e9, IcePick = 84e9, ObsidianAxe = 2.2e15,
+		Chainsaw = 23e15, MagmaHammer = 90e15 }, -- 01/12 (Cantin) : règle a513 sur la table 2, V0 à figer
 	CosmeticPrices = {
 		Shine = 130,
 		Fire = 1_100_000,
