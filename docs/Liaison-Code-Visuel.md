@@ -29,7 +29,7 @@ C'est **la seule liste des tests en jeu**, pour les deux Claude. Elle remplace l
 
 Avant de commencer, relance le Play : un Play déjà lancé garde l'ancien code. À deux joueurs : dans Studio, onglet Test > Clients and Servers, 2 joueurs (Clément peut être le 2e). Sur téléphone : Test > Device, un téléphone, puis Play ; ensuite, sur un vrai téléphone.
 
-Prochain numéro : **T-534**.
+Prochain numéro : **T-536**.
 
 - T-003 | Ironix, à deux | Vigile qui garde l'objet : le 2e joueur reprend l'objet tombé → le vigile poursuit celui qui l'a pris. Pas joué par Claude (14/11) : il faut deux vrais joueurs. Vu seul : quand le voleur reprend lui-même le colis tombé, le vigile change de cible et le poursuit aussitôt ; reste à toi : le même cas avec le 2e joueur.
 - T-004 | Ironix, seul | HEIST et RUN! : casse une vitrine → « HEIST: 13s » en haut au centre. Prends un objet → « RUN! » s'affiche et « HEIST » disparaît : jamais les deux en même temps. Vu par Claude (14/11) : « HEIST: 13s » à la casse, « RUN! » à la prise, « HEIST » caché ensuite pour tout le vol ; mais « HEIST » reste affiché pendant son fondu de sortie, 0,1 à 0,17 s en même temps que « RUN! ». Reste à toi : dire si on voit les deux ensemble à ce moment.
@@ -449,6 +449,8 @@ Prochain numéro : **T-534**.
 - T-530 | Cantin, PC, jeu DEV | Colis gagné à la roue (6778acb2 ; `WheelStoreRevealDev`) : gagne une BOX puis une RARE BOX à la roue (panneau admin si besoin) et ouvre-les → pendant la charge, le compteur « ×N LUCK » s'affiche et part de ×1 (ou de ta luck achetée) ; la cote affichée est à l'échelle de la zone de l'objet qui sort ; l'écran des chances de la roue montre toujours les vraies chances. Déjà vérifié par Claude : suite complète des bancs verte sur 08bf1c7e (376 + a171 seul).
 - T-531 | Clément, PC, jeu DEV | Colis gagné à la roue (6778acb2) : ouvre une BOX gagnée à la roue → le compteur de luck et la cote ont le même rendu que pour un colis pris sur un rayon (place, taille, couleurs), sans saut ni texte coupé.
 - T-534 (L-581) Clément, PC, jeu DEV, après le code de Cantin : dans la boutique d'armes, les 14 nouvelles armes ont leur icône. Prends-en au moins une par famille (Ventouse, Massue tiki, Pioche, Tronçonneuse) et frappe une vitrine : l'arme se tient dans le bon sens, la frappe part du bon côté, et l'outil ne traverse ni la tête ni le buste ; avec la tronçonneuse, la main gauche tient la poignée de côté. Vu par Claude : les 28 assets « Approved », l'orientation (maillage publié identique à l'aperçu), le contrat des outils, le contrôle des coups sur les vrais sommets, les captures dans le DEV.
+- T-534 | Cantin, PC, jeu DEV | Témoins traversables (`WitnessGhostDev`) : cours à pleine vitesse dans le couloir, droit sur les PNJ qui se promènent → tu passes à travers, sans choc ni arrêt ; les vigiles et les vitrines bloquent comme avant. Déjà vérifié par Claude : typecheck, 14 bancs des témoins et des collisions.
+- T-535 | Cantin, PC, jeu DEV | Luck affichée à l'échelle de la zone (`ZoneLuckScaleDev`) : ouvre un colis de rayon sans luck achetée, puis avec une luck achetée (Server Luck ou ×3 Luck) → avec la luck achetée, le « ×N LUCK » final est plus grand ; un meilleur tirage donne toujours un plus grand nombre. Déjà vérifié par Claude : la luck affichée ne dépend plus que de la vraie luck totale (tirée × achetée) et monte toujours avec elle (banc a526, contrôle Z19b ; a309).
 
 ## 1. Attentes ouvertes
 

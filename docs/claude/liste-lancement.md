@@ -1,12 +1,12 @@
 # Liste de lancement : tableau des fonctions
 
-Généré par `tools/ironix/tableau-lancement.py` sur le commit `190710bb`. On ne remplit à la main que les colonnes **Au lancement ?** (`oui`, `non` ou `?`) et **Remarque** : le script les garde quand on le relance ; tout le reste est recalculé.
+Généré par `tools/ironix/tableau-lancement.py` sur le commit `7b2fd9a4`. On ne remplit à la main que les colonnes **Au lancement ?** (`oui`, `non` ou `?`) et **Remarque** : le script les garde quand on le relance ; tout le reste est recalculé.
 
 ## Comment lire
 
-- **122 fonctions** = les 214 lignes de `src/shared/Config/Features.luau`, une paire `X` / `XDev` comptant pour une fonction.
+- **123 fonctions** = les 216 lignes de `src/shared/Config/Features.luau`, une paire `X` / `XDev` comptant pour une fonction.
 - **Groupes exclusifs** : chaque fonction est dans un seul groupe, choisi dans cet ordre : allumée en PROD → A ; éteinte partout → D ; sinon (éteinte en PROD, allumée en DEV) : un test ouvert → C, des tests reliés mais tous hors liste → B, aucun test relié → E.
-- Compte : A 27 + C 87 + B 0 + E 3 + D 5 = 122.
+- Compte : A 27 + C 88 + B 0 + E 3 + D 5 = 123.
 - **PROD / DEV** : valeur du fichier (`X` pour la PROD ; `X` ou `XDev` pour DEV et TEST). Les clés `Feature_*` posées dans les Configs du Creator Hub du jeu PROD ne sont pas lues ici : elles peuvent changer la valeur réelle.
 - **Test relié** : (1) un T- cité dans le commentaire de l'interrupteur ou dans une ligne L- qu'il cite ; (2) le nom de l'interrupteur, entre accents graves ou écrit `Features.X` / `Feature_X`, cité dans une ligne de test ouverte ou dans une ligne L- (liaison ou historique) ; (3) le numéro d'agent (aNNN) du commentaire cité dans une ligne de test ouverte. Les cas (2) et (3) seuls sont marqués « (lien indirect) » : à relire, un test peut y être relié à tort.
 - **« Aucun test relié automatiquement »** veut dire que ces trois recherches ne trouvent rien. Ce n'est **pas** une couverture vérifiée comme absente : un test peut exister sous un autre nom, et les bancs ne sont pas comptés.
@@ -18,7 +18,7 @@ Généré par `tools/ironix/tableau-lancement.py` sur le commit `190710bb`. On n
 Éteintes en PROD aujourd'hui. Pour chacune : allumée au lancement de la V1 ? Clément propose, Cantin décide.
 
 
-## C. Éteintes en PROD, allumées en DEV, au moins un test humain encore ouvert — 87
+## C. Éteintes en PROD, allumées en DEV, au moins un test humain encore ouvert — 88
 
 
 ### Boutique Robux
@@ -96,6 +96,7 @@ Généré par `tools/ironix/tableau-lancement.py` sur le commit `190710bb`. On n
 | Au lancement ? | Fonction | Ce que ça fait | PROD | DEV | Tests ouverts | Hors liste | Lignes L- | Remarque |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 |  | `ChaseContactReach` (+ `ChaseContactReachDev`) | 28/11 (Cantin : « le vigile court sur le joueur environ 1 seconde puis l'attrape, même s'il n'est pas encore tout près » ; capture seulement au contac… | non | oui | T-500 (lien indirect) | — | — |  |
+|  | `WitnessGhost` (+ `WitnessGhostDev`) | 01/12 (Cantin : « enlève la collision des bots qui se baladent dans la map ») : les joueurs traversent les témoins (PNJ qui se promènent dans le coulo… | non | oui | T-534 (lien indirect) | — | — |  |
 |  | `BotWalk` (+ `BotWalkDev`) | a539 (L-506) : le robot de la boutique (BotService) joue Walk en revenant à sa place, au lieu de Run ; T-453 pas encore passé (C2) : false en PROD, al… | non | oui | T-453 | — | L-506 |  |
 |  | `MutationTextureTint` (+ `MutationTextureTintDev`) | a542 (L-512, Clément 28/11 : « l'effet diamant, tout est bleu ») : sur les objets texturés, une mutation dont FX_Mutation_<Id> porte TextureMode = "Ti… | non | oui | T-462 | — | L-512 |  |
 |  | `ArmoredVanBurst` (+ `ArmoredVanBurstDev`) | a509 (L-457, Clément 26/11) : à la casse du fourgon, le colis de chaque casseur récompensé jaillit derrière lui et s'ouvre sur place comme ceux du cam… | non | oui | T-397, T-445 | — | L-457 |  |
@@ -106,7 +107,7 @@ Généré par `tools/ironix/tableau-lancement.py` sur le commit `190710bb`. On n
 |  | `SecuredCardV2` (+ `SecuredCardV2Dev`) | a521 (L-405, Clément 25 et 26/11) : carte ITEM SECURED spectaculaire (Controllers/Escape/SecuredCard, réglages Config/SecuredCard) : l'objet en 3D dan… | non | oui | T-368, T-423, T-449 | — | L-396, L-405 |  |
 |  | `SafeLineFlash` (+ `SafeLineFlashDev`) | a521 (L-465, Clément 26/11) : à l'arrivée en zone safe, UI_Escape.Flash plein sur 2 images puis effacé en 0,15 s, à la couleur de la rareté de l'objet… | non | oui | T-405, T-449 | — | L-465 |  |
 |  | `CrossServerAnnounce` (+ `CrossServerAnnounceDev`) | a521 (L-405, Clément 25/11 : « oui les plus grosses ») : un objet ramené de très grande valeur (ou un Secret) est annoncé sur les autres serveurs (Mes… | non | oui | T-368, T-423, T-449, T-467 | — | L-405, L-495 |  |
-|  | `UnboxHitLuck` (+ `UnboxHitLuckDev`) | a523 (L-462, Clément 26/11 : « chaque coup de l'animation fait monter la luck ») : pendant l'ouverture d'un colis de rayon, la chance tirée est la bas… | non | oui | T-335, T-402, T-451, T-495 | — | L-376, L-462, L-537 |  |
+|  | `UnboxHitLuck` (+ `UnboxHitLuckDev`) | a523 (L-462, Clément 26/11 : « chaque coup de l'animation fait monter la luck ») : pendant l'ouverture d'un colis de rayon, la chance tirée est la bas… | non | oui | T-335, T-402, T-451, T-495, T-535 | — | L-376, L-462, L-537 |  |
 |  | `LuckTiers` (+ `LuckTiersDev`) | a523 (L-442, Clément 27/11 : « plein de versions en fonction des paliers de luck ») : le compteur « ×N LUCK » (BB_ShelfOpen.Row.Luck, BB_UnboxOdds.Odd… | non | oui | T-382, T-451, T-495, T-524, T-525 | — | L-442, L-537, L-567, L-568 |  |
 |  | `WeightIncomeV2` (+ `WeightIncomeV2Dev`) | a513 (Cantin, 27/11 ; liaison L-444 b) : poids → revenu proportionnel (10 kg ×1, 100 kg ×10, 10 000 kg ×1 000 : Config/Weight.IncomeExponentV2), palie… | non | oui | T-371, T-373, T-384, T-441, T-442 | — | L-444 |  |
 |  | `WeightTail` (+ `WeightTailDev`) | a528 (Cantin, 28/11) : poids sans limite au-dessus de 10 000 kg. a528a : étiquettes Titan (Weight.TitanFrom) et Cosmic (Weight.CosmicFrom) au-dessus d… | non | oui | T-493, T-505 (lien indirect) | — | L-536 |  |
@@ -135,7 +136,7 @@ Généré par `tools/ironix/tableau-lancement.py` sur le commit `190710bb`. On n
 |  | `BoxZoneTag` (+ `BoxZoneTagDev`) | a517 (demande de Cantin, 27/11) : étiquette « ZONE N » sur un colis d'une zone plus haute que celle de l'endroit (rayon d'événement du camion ou du fo… | non | oui | T-469, T-494 (lien indirect) | — | L-498 |  |
 |  | `AdminForceUnbox` (+ `AdminForceUnboxDev`) | a527 (Cantin, 28/11, pour une vidéo) : commande d'admin ForceNextUnbox (Config/Admin, AdminService) : l'admin choisit l'objet, le poids et la mutation… | non | oui | T-451, T-492 (lien indirect) | — | — |  |
 |  | `TreadmillCasino` (+ `TreadmillCasinoDev`) | L-539 (Clément, 28/11 : « Oui, validé ») : tapis Casino, PLOT_Treadmill_Casino, ajouté à la fin de Config/Upgrades.TreadmillVariants (MachineVariantSe… | non | oui | T-496 | — | L-539 |  |
-|  | `ZoneLuckScale` (+ `ZoneLuckScaleDev`) | L-441, L-538 (Cantin 28/11, variante B) : à l'ouverture d'un colis de rayon de magasin PNJ, la luck (« ×N LUCK ») et la cote (« 1 IN N », BB_UnboxOdds… | non | oui | T-382, T-495 | — | L-441, L-538 |  |
+|  | `ZoneLuckScale` (+ `ZoneLuckScaleDev`) | L-441, L-538 (Cantin 28/11, variante B) : à l'ouverture d'un colis de rayon de magasin PNJ, la luck (« ×N LUCK ») et la cote (« 1 IN N », BB_UnboxOdds… | non | oui | T-382, T-495, T-535 | — | L-441, L-538 |  |
 |  | `AntiTheftTag` (+ `AntiTheftTagDev`) | L-546 (Clément, 28/11 : « Antivol c'est top ») : sur un objet sous antivol posé au sol, le badge de magasin ReplicatedStorage/Assets/FX/FX_AntiTheft/T… | non | oui | T-517, T-522 | — | L-546 |  |
 |  | `OwnSignsOnly` (+ `OwnSignsOnlyDev`) | L-550 (Clément, 29/11 : « on ne voit que nos panneaux d'amélioration, pas les autres ») : UpgradeController ne pose les panneaux UpgradeSign que sur l… | non | oui | T-517, T-518, T-522 | — | L-550 |  |
 |  | `ExclusiveShowcase` (+ `ExclusiveShowcaseDev`) | L-548 (Clément, 28/11) : caisse exclusive du hub (ENV_Hub_ExclusiveShowcase, ExclusiveShowcaseController) : billboard BB_ExclusiveShowcase (prix du lo… | non | oui | T-407, T-517, T-519, T-522 | — | L-467, L-548 |  |
