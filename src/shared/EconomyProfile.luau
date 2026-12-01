@@ -52,18 +52,9 @@ local function weaponAnchors(tableData: Table, order: { string }): { number }
 	return list
 end
 
-local WEAPON_ORDER: { string } = {}
-do
-	local first: Table = Economy.Tables[1]
-	for id, price in first.ToolPrices do
-		if type(price) == "number" and price > 0 then
-			table.insert(WEAPON_ORDER, id)
-		end
-	end
-	table.sort(WEAPON_ORDER, function(a: string, b: string): boolean
-		return first.ToolPrices[a] < first.ToolPrices[b]
-	end)
-end
+-- 01/12 (L-579 : 12 armes intermédiaires ajoutées aux tables) : les repères sont nommés, pour que la conversion des
+-- anciens profils ne bouge pas quand une arme s'ajoute au catalogue (avant : toutes les armes payantes de la table 1).
+local WEAPON_ORDER: { string } = { "Wrench", "Crowbar", "Hammer", "Sledgehammer", "FireAxe", "AngleGrinder" }
 
 local MONEY: { [number]: { number } } = {}
 local SPEED: { [number]: { number } } = {}

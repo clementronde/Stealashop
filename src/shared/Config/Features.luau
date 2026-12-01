@@ -644,6 +644,11 @@ local Features = {
 	HitVariants = false,
 	-- a538 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
 	HitVariantsDev = true,
+	-- 01/12 (L-578, L-579, L-581, Clément : 21 armes au lieu de 7) : les 12 armes intermédiaires de Config/Tools (New) dans
+	-- la boutique d'armes. Éteint : les 7 armes d'avant. Éteint en PROD (décision C2).
+	WeaponsV2 = false,
+	-- La même chose allumée dans le jeu DEV et TEST seulement (Config/GameEnv.IsDevLike).
+	WeaponsV2Dev = true,
 	-- Règle de Cantin (29/11) : une fois la capture confirmée par le serveur (vigile de jour ou de nuit, policier, conducteur :
 	-- GuardService.IsStunned, posé dans la même image que la capture et tenu jusqu'à la fin de l'étourdissement), les coups
 	-- HitWindow suivants ne font plus de dégâts (vitrines, portes de boutique, cibles d'événement : refus de WindowService à

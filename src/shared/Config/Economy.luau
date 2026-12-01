@@ -123,7 +123,10 @@ local TABLE_1: Table = {
 	DisplaySlotCosts = { 500, 1_300, 1_600, 2_100, 2_800, 3_600, 4_800, 9_800, 20_000, 42_000, 72_000, 120_000, 300_000, 750_000, 1_800_000, 4_300_000 },
 	Floor2Cost = 2_800,
 	Floor2Costs = { 3_600, 4_800, 9_800, 20_000, 42_000, 72_000, 120_000, 300_000 },
-	ToolPrices = { Fists = 0, Wrench = 300, Crowbar = 3_100, Hammer = 88_000, Sledgehammer = 1_200_000, FireAxe = 9_900_000, AngleGrinder = 69_000_000 },
+	ToolPrices = { Fists = 0, Wrench = 300, Crowbar = 3_100, Hammer = 88_000, Sledgehammer = 1_200_000, FireAxe = 9_900_000, AngleGrinder = 69_000_000,
+		-- 01/12 (L-579) : les 12 armes intermédiaires (Config/Tools, New), prix V0 sur la même position que leur puissance.
+		Plunger = 81, FryingPan = 140, Machete = 550, TikiClub = 950, StoneAxe = 1_700, Shovel = 6_000, CactusClub = 12_000, Pickaxe = 23_000,
+		ShipOar = 45_000, Anchor = 210_000, IcePick = 510_000, ObsidianAxe = 26_000_000 },
 	CosmeticPrices = {
 		-- Les 8 auras de Clément.
 		Shine = 100,
@@ -203,7 +206,10 @@ local TABLE_2: Table = {
 	Floor2Costs = { 5_200_000, 8_300_000, 3.3e9, 7.4e9, 15e9, 650e9, 1.6e12, 5.5e12 },
 	-- Les puissances ne changent pas. a497 : le kit d'une zone (arme et aura de Config/Zones.Kit) coûte ce qu'il faut pour
 	-- que sa force arrive en même temps que sa vitesse ; Wrench et Shine (zone 2) restent payés par les dons du tuto.
-	ToolPrices = { Fists = 0, Wrench = 400, Crowbar = 550_000, Hammer = 250_000_000, Sledgehammer = 350e9, FireAxe = 160e12, AngleGrinder = 1.2e15 },
+	ToolPrices = { Fists = 0, Wrench = 400, Crowbar = 550_000, Hammer = 250_000_000, Sledgehammer = 350e9, FireAxe = 160e12, AngleGrinder = 1.2e15,
+		-- 01/12 (L-579) : les 12 armes intermédiaires, prix V0 sur la même position que leur puissance.
+		Plunger = 110, FryingPan = 190, Machete = 2_700, TikiClub = 14_000, StoneAxe = 89_000, Shovel = 1_800_000, CactusClub = 6_300_000,
+		Pickaxe = 21_000_000, ShipOar = 74_000_000, Anchor = 2.8e9, IcePick = 33e9, ObsidianAxe = 430e12 },
 	CosmeticPrices = {
 		Shine = 130,
 		Fire = 320_000,
@@ -277,7 +283,10 @@ local WEIGHT_V2_PRICES = {
 	DisplaySlotCosts = { 600, 1_600, 34_000, 68_000, 3_700_000, 6_200_000, 7_000_000, 8.4e9, 19e9, 38e9, 3.3e12, 8e12, 28e12, 60e12, 150e12, 380e12 },
 	Floor2Cost = 3_700_000,
 	Floor2Costs = { 6_200_000, 7_000_000, 8.4e9, 19e9, 38e9, 3.3e12, 8e12, 28e12 },
-	ToolPrices = { Fists = 0, Wrench = 400, Crowbar = 1_900_000, Hammer = 210_000_000, Sledgehammer = 1.1e12, FireAxe = 800e12, AngleGrinder = 6e15 },
+	ToolPrices = { Fists = 0, Wrench = 400, Crowbar = 1_900_000, Hammer = 210_000_000, Sledgehammer = 1.1e12, FireAxe = 800e12, AngleGrinder = 6e15,
+		-- 01/12 (L-579) : les 12 armes intermédiaires, règle a513 v1 puis v2 appliquée à leur prix de la table 2 (comme les autres).
+		Plunger = 110, FryingPan = 190, Machete = 2_700, TikiClub = 28_000, StoneAxe = 210_000, Shovel = 2_200_000, CactusClub = 7_600_000,
+		Pickaxe = 18_000_000, ShipOar = 62_000_000, Anchor = 7.1e9, IcePick = 84e9, ObsidianAxe = 2.2e15 },
 	CosmeticPrices = {
 		Shine = 130,
 		Fire = 1_100_000,

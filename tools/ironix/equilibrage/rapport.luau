@@ -146,7 +146,7 @@ print("« Vigile : écart par seconde » : studs que le porteur gagne (+) ou per
 ---------------------------------------------------------------------------------------------- 3. stats à entraîner
 
 titre("3. Stats à entraîner pour un panneau vert, avec le kit d'entrée de la zone")
-print("Kit d'entrée : le premier outil, la première aura et le premier trail dont les zones visées (doc 7.2 et 7.4) couvrent la zone.")
+print("Kit d'entrée : l'arme et l'aura de Config/Zones.Kit ; le premier trail dont les zones visées (doc 7.4) couvrent la zone.")
 print("")
 local vert = { Coups = 4, Vert = true, CasseMax = 0.95 * Balance.Window.BreakTimer }
 for _, eco in ecos do
@@ -155,8 +155,8 @@ for _, eco in ecos do
 	entete({ "Zone", "Kit (outil, aura, trail)", "Prix du kit", "Vitesse entraînée", "Force entraînée", "Temps de tapis au niveau 0, avec taps", "Niveau de tapis pour le faire en 5 min" })
 	for index = 2, #eco.Zones do
 		local zone = eco.Zones[index]
-		local tool = eco.Tools[math.max(1, Modele.KitIndex(eco.Tools, index))]
-		local aura = eco.Auras[Modele.KitIndex(eco.Auras, index)]
+		local tool = eco.Tools[Modele.KitTool(eco, index)] -- 01/12 : kit de Config/Zones.Kit, par identifiant
+		local aura = eco.Auras[Modele.KitAura(eco, index)]
 		local trail = eco.Trails[Modele.KitIndex(eco.Trails, index)]
 		local needSpeed = Modele.Smallest(function(x)
 			return eco.WalkSpeed(x, trail.Multiplier) >= zone.AdvisedSpeed * 0.999

@@ -114,7 +114,9 @@ function Modele.EcoActuelle()
 	eco.Tools = Tools.List
 	eco.Auras = Cosmetics.Auras
 	eco.Trails = Cosmetics.Trails
-	eco.BestDamage = Tools.List[#Tools.List].Power * Cosmetics.Auras[#Cosmetics.Auras].Multiplier
+	-- 01/12 (L-579) : meilleurs dégâts = kit de la zone 6 (Config/Zones.Kit), et non plus la dernière arme × la dernière aura de
+	-- la liste (une arme ou une aura ajoutée en fin de liste ne déplace plus la référence).
+	eco.BestDamage = eco.Tools[Modele.KitTool(eco, #Zones)].Power * Modele.AuraMultiplierOf(eco, Modele.KitAura(eco, #Zones))
 	eco.DoorHP = Formulas.PlayerWindowHP
 	eco.Glass = SkillTree.ById.GlassThickness.Effects
 	eco.Walls = SkillTree.ById.Walls.Effects
@@ -200,8 +202,31 @@ local function smallest(ok)
 end
 Modele.Smallest = smallest
 
--- Kit d'entrée d'une zone : pour chaque famille, le premier article (du moins cher au plus cher) dont
--- les zones visées (TargetZones du doc, 7.2 et 7.4) couvrent cette zone. 0 = rien (zone 1, ou pas d'article).
+-- Kit d'entrée d'une zone, arme et aura : lus par identifiant dans Config/Zones.Kit (Kit[1] arme, Kit[2] aura traduite
+-- par Cosmetics.Current), comme Outil/economie_bt. 01/12 (L-579) : avant, le premier article dont TargetZones couvrait
+-- la zone ; une arme intermédiaire de la même zone, moins chère, passait alors devant l'arme du kit.
+-- Index dans la liste de l'économie ; 0 = sans aura.
+local function indexById(list, id)
+	for index, entry in list do
+		if entry.Id == id then
+			return index
+		end
+	end
+	error(`Outil/modele : {id} (Config/Zones.Kit) absent de la liste de l'économie`)
+end
+function Modele.KitTool(eco, zone)
+	return indexById(eco.Tools, Zones[zone].Kit[1])
+end
+function Modele.KitAura(eco, zone)
+	local aura = Zones[zone].Kit[2]
+	return if aura then indexById(eco.Auras, Cosmetics.Current(aura)) else 0
+end
+function Modele.AuraMultiplierOf(eco, index)
+	return if index > 0 then eco.Auras[index].Multiplier else 1
+end
+
+-- Trails : le premier article (du moins cher au plus cher) dont les zones visées (TargetZones du doc, 7.2 et 7.4)
+-- couvrent cette zone. 0 = rien (zone 1, ou pas d'article).
 local function kitIndex(list, zone)
 	if zone <= 1 then
 		return 0
@@ -494,8 +519,8 @@ function Modele.Jouer(eco, profil, seed, maxSeconds, options)
 	-- qu'il a, ou le kit d'entrée de la zone s'il est meilleur) et prix des articles du kit à acheter.
 	local needCache = {}
 	local function needs(zone)
-		local tool = math.max(s.tool, kitIndex(eco.Tools, zone))
-		local aura = math.max(s.aura, kitIndex(eco.Auras, zone))
+		local tool = math.max(s.tool, Modele.KitTool(eco, zone))
+		local aura = math.max(s.aura, Modele.KitAura(eco, zone))
 		local trail = math.max(s.trail, kitIndex(eco.Trails, zone))
 		local key = `{zone}/{tool}/{aura}/{trail}`
 		local stat = needCache[key]
