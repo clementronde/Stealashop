@@ -15,15 +15,25 @@
 --   le dessus quand elle donne plus (porteur qui s'arrête, demi-tour). Rapprochement total visé à pleine course :
 --   Gain × (1 − r) studs/s (0,5 × : 7,5).
 --
+-- Zones de Ramp.Margin (01/12, zone 6, Cantin : « le panneau doit représenter le minimum pratique pour réussir une
+-- fuite propre ») : à la place du rapprochement fixe, le vigile vise un écart de M(r) studs au bord de la zone safe :
+-- rapprochement = (écart − M(r)) ÷ (distance restante jusqu'à la safe ÷ marche), recalculé à chaque pas (il se rattrape
+-- s'il a pris du retard), monté en Seconds s, jamais négatif ; M(r) = AtPanel − Slope × (1 − r), pour tout r (au panneau,
+-- une bonne fuite arrive de justesse ; dessous, M négatif = capture avant la safe ; au-dessus, la marge grandit).
+--
 -- API :
---   ChaseRamp.Step(state, cfg, zone, ratio, lawSpeed, base, walk, groundSpeed, flee, now) -> (number, boolean)
+--   ChaseRamp.Step(state, cfg, zone, ratio, lawSpeed, base, walk, groundSpeed, flee, now, gap?, rest?) -> (number, boolean)
 --       Vitesse du vigile, et vrai à l'image où la rampe se déclenche. `state.rampAt` (os.clock du déclenchement) est
---       tenu par l'appelant, remis à nil à chaque nouvelle poursuite.
+--       tenu par l'appelant, remis à nil à chaque nouvelle poursuite. `gap` (écart à plat jusqu'à la position estimée du
+--       voleur) et `rest` (distance à plat jusqu'à la zone safe) : seulement pour les zones de Ramp.Margin.
 
 local ChaseRamp = {}
 
+export type Margin = { AtPanel: number, Slope: number }
+
 export type Config = {
 	Zones: { [number]: boolean },
+	Margin: { [number]: Margin }?,
 	Gain: number,
 	Seconds: number,
 	LawSlack: number,
@@ -46,17 +56,26 @@ function ChaseRamp.Step(
 	walk: number,
 	groundSpeed: number,
 	flee: number,
-	now: number
+	now: number,
+	gap: number?,
+	rest: number?
 ): (number, boolean)
 	if cfg == nil or type(cfg.Zones) ~= "table" or cfg.Zones[zone] ~= true or zone == 1 then
 		return lawSpeed, false
 	end
-	if not (finite(ratio) and ratio >= 0 and ratio < 1) or not (finite(walk) and walk > 0) or not finite(lawSpeed) then
+	local margin: Margin? = if type(cfg.Margin) == "table" then (cfg.Margin :: { [number]: Margin })[zone] else nil
+	if margin ~= nil and not (finite(margin.AtPanel) and finite(margin.Slope) and finite(gap) and finite(rest)) then
+		margin = nil -- marge visée illisible ou sans écart ni distance : la rampe fixe
+	end
+	local underPanel = finite(ratio) and ratio >= 0 and ratio < 1
+	if not (finite(ratio) and ratio >= 0) or (margin == nil and not underPanel) or not (finite(walk) and walk > 0)
+		or not finite(lawSpeed)
+	then
 		return lawSpeed, false
 	end
 	local started = false
 	if state.rampAt == nil then
-		if flee >= 1 and lawSpeed <= base + cfg.LawSlack and groundSpeed >= walk - cfg.SpeedSlack then
+		if flee >= 1 and lawSpeed <= math.max(base, walk) + cfg.LawSlack and groundSpeed >= walk - cfg.SpeedSlack then
 			state.rampAt = now
 			started = true
 		else
@@ -65,7 +84,15 @@ function ChaseRamp.Step(
 	end
 	local seconds = if finite(cfg.Seconds) and cfg.Seconds > 0 then cfg.Seconds else 1
 	local k = math.clamp((now - (state.rampAt :: number)) / seconds, 0, 1)
-	local target = walk + cfg.Gain * (1 - ratio) * k * math.clamp(flee, 0, 1)
+	local closing
+	if margin ~= nil then
+		local aim = margin.AtPanel - margin.Slope * (1 - ratio)
+		local timeLeft = math.max((rest :: number) / walk, 0.5)
+		closing = math.max(((gap :: number) - aim) / timeLeft, 0)
+	else
+		closing = cfg.Gain * (1 - ratio)
+	end
+	local target = walk + closing * k * math.clamp(flee, 0, 1)
 	return math.max(lawSpeed, target), started
 end
 

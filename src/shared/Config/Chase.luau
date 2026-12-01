@@ -380,6 +380,15 @@ local Chase = {
 			Seconds = 1, -- montée de la rampe (s)
 			LawSlack = 1.5, -- studs/s au-dessus de la base du vigile, au plus, pour le déclenchement
 			SpeedSlack = 5, -- studs/s sous la marche du porteur, au plus, pour la vitesse au sol du vigile
+			-- 01/12 (Cantin, zone 6 du DEV : « le panneau doit représenter le minimum pratique pour réussir une fuite
+			-- propre ») : marge visée au lieu du rapprochement fixe (Guard/ChaseRamp). Le vigile règle son rapprochement
+			-- pour arriver à AtPanel − Slope × (1 − r) studs d'écart au bord de la safe (r = Speed affichée ÷ panneau, tous
+			-- les r) : au panneau, la safe de justesse (~5 à 6 studs d'écart, 2 à 3 au-delà de la portée de capture,
+			-- simulé) ; 0,75 × et 0,5 × attrapés avant. Valeurs d'essai (rapport : docs/claude/poursuite/
+			-- rampe-zones-simulation.md, tools/ironix/poursuite/rampe-zone6.py), à trancher par Cantin après un Play.
+			Margin = {
+				[6] = { AtPanel = 3.8, Slope = 120 },
+			},
 		},
 		-- Qui suit la V3 (false : sa règle d'avant, Apply plus bas).
 		Apply = {

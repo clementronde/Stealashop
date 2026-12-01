@@ -32,3 +32,21 @@ Rampe activée en zones 3 et 6 sur le DEV (e21ceea2, Gain 15). Vitrines de la zo
 - **Capture** : à 7,83 s, après 612,5 studs de course, à **229,5 studs de la safe** à vol d'oiseau (~73 % du trajet fait).
 - **Modèle** : 221 studs (vigile à 30) et 128 (à 60) annoncés. Avec le départ réel (15,5), il donne 146 ou 401 studs selon l'instant où le porteur démarre (0,8 ou 1,1 s) : très sensible quand le vigile part dans D. Rapprochement réel : l'écart estimé baisse de 41,0 à 1,7 en 6,6 s, **≈ 6 studs/s pour 7,5 visés** (même écart en zone 3 : ≈ 6) ; le porteur court un peu plus vite que sa marche (vitesse reçue 86 à 92 pour 87,4), le modèle surestime donc le rapprochement d'environ 20 %.
 - Écart à la sensation visée (0,5 × attrapé près de la safe) : capture à ~230 studs de la safe, environ 2,6 s avant l'arrivée.
+
+## Zone 6 : le panneau = minimum d'une fuite propre (décision de Cantin, 01/12, soir ; sans nouveau Play)
+
+Décision : à 1 ×, une bonne fuite atteint la safe pendant que le vigile revient progressivement, tout près de capturer ; à 0,75 ×, capture avant la safe ; à 0,5 ×, capture nettement plus tôt que le vol de référence (229,5 studs). Zone 3 inchangée (rampe fixe 15 × (1 − r)).
+
+**Pourquoi pas un rapprochement fixe** : calé à 1 × sur le vol de référence, il dépend presque entièrement de l'endroit où le vigile apparaît (vigile à 15,5 : capture ; à 30 : +8 à +15 studs ; à 60 : +13 à +19). **Réglage d'essai retenu : marge visée** (`Chase.V3.Ramp.Margin[6] = { AtPanel = 3.8, Slope = 120 }`, Guard/ChaseRamp, `SafeZone.Distance`) : après le déclenchement, le vigile règle son rapprochement pour arriver à 3,8 − 120 × (1 − r) studs d'écart au bord de la safe, recalculé à chaque pas.
+
+**Simulation** (`py -I -X utf8 tools/ironix/poursuite/rampe-zone6.py` ; trajet du vol de référence, 842 studs ; vigile parti à 15,5 (le vol), 30 ou 60 studs ; porteur parti à 0,8 ou 1,1 s ; rapprochement réel = 0,8 × visé, mesuré en zones 3 et 6). Équipement de zone 6 pour le tapis : niveau 25 (6 × 2^24 = 100,7 M de Speed par seconde, table 2) et trail Hyperspace × 12, sans potion ni bulles.
+
+| Cas | Départ du vol de référence (vigile à 15,5) | Tous les départs simulés |
+| --- | --- | --- |
+| 0,5 × | attrapé à 463 studs de la safe | attrapé à 297 à 463 |
+| 0,75 × | attrapé à 313 studs | attrapé à 185 à 313 |
+| 1 × | safe, écart 5,2 (2,2 au-delà de la portée 3) | safe, 5,2 à 6,2 |
+| 1 × + 30 s de tapis (r = 1,0012) | safe, 5,3 | safe, 5,3 à 6,4 |
+| 1 × + 60 s de tapis (r = 1,0024) | safe, 5,5 | safe, 5,5 à 6,5 |
+
+**À signaler avant de toucher à l'économie** : une minute de tapis au niveau 25 avec Hyperspace ne donne que +0,24 % de Speed au panneau de zone 6 (3×10^13), soit +0,006 stud/s de marche ; la marge à 1 × ne bouge que de ~0,3 stud (par la pente au-dessus du panneau), pas par la marche.

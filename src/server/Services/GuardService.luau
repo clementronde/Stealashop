@@ -2076,11 +2076,16 @@ GuardService._LawSpeed = function(guard: Guard, player: Player, targetAt: Vector
 		local flee = GuardService._ChaseLaw.Flee(Chase.V3, walk, away)
 		local ground = flat(guard.root.AssemblyLinearVelocity).Magnitude
 		local started
-		speed, started = ramp.Step(guard, Chase.V3.Ramp, guard.zone, ratio, speed, base, walk, ground, flee, os.clock())
+		speed, started = ramp.Step(guard, Chase.V3.Ramp, guard.zone, ratio, speed, base, walk, ground, flee, os.clock(), gap,
+			SafeZone.Distance(targetRoot.Position))
 		if started then
 			guard.model:SetAttribute("ChaseRampAt", Workspace:GetServerTimeNow())
-			log(string.format("%s : rampe sous le panneau pour %s (r = %.3f, rapprochement visé %.2f studs/s, écart %.1f studs)",
-				guard.label, player.Name, ratio, Chase.V3.Ramp.Gain * (1 - ratio), gap))
+			local margin = Chase.V3.Ramp.Margin and Chase.V3.Ramp.Margin[guard.zone]
+			log(if margin
+				then string.format("%s : rampe pour %s (r = %.3f, écart visé au bord de la safe %.1f studs, écart %.1f studs)",
+					guard.label, player.Name, ratio, margin.AtPanel - margin.Slope * (1 - ratio), gap)
+				else string.format("%s : rampe sous le panneau pour %s (r = %.3f, rapprochement visé %.2f studs/s, écart %.1f studs)",
+					guard.label, player.Name, ratio, Chase.V3.Ramp.Gain * (1 - ratio), gap))
 		end
 	end
 	-- `:: any` : _LawMoving est défini plus bas dans ce fichier (champ, lu à l'exécution).

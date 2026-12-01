@@ -10,6 +10,8 @@
 --   SafeZone.Contains(position) -> boolean        `position` est dans une zone safe
 --   SafeZone.ContainsPlayer(player) -> boolean    son HumanoidRootPart (personnage vivant) est dans une zone safe
 --   SafeZone.Shares(a, b) -> boolean              a194 : une même zone safe contient `a` et `b`
+--   SafeZone.Distance(position) -> number         01/12 (Guard/ChaseRamp, zone 6) : distance à plat jusqu'au bord de la
+--                                                 zone safe la plus proche (0 dedans, math.huge sans zone safe)
 
 local CollectionService = game:GetService("CollectionService")
 local Workspace = game:GetService("Workspace")
@@ -168,6 +170,49 @@ function SafeZone.Shares(a: Vector3, b: Vector3): boolean
 		end
 	end
 	return false
+end
+
+-- 01/12 (Guard/ChaseRamp, marge visée de la zone 6) : distance à plat (X, Z du volume) jusqu'au bord du volume le plus
+-- proche ; même volume que `inside` (la pièce, son enfant Bounds, sinon la boîte englobante du modèle).
+local function flatDistance(inst: Instance, position: Vector3): number
+	local cframe: CFrame, size: Vector3
+	local part: Instance? = if inst:IsA("BasePart") then inst else inst:FindFirstChild(BOUNDS)
+	if part and part:IsA("BasePart") then
+		cframe, size = (part :: BasePart).CFrame, (part :: BasePart).Size
+	elseif inst:IsA("Model") then
+		local cached = boxCache[inst]
+		if cached == nil then
+			local boxFrame, boxSize = (inst :: Model):GetBoundingBox()
+			cached = { cframe = boxFrame, size = boxSize }
+			boxCache[inst] = cached
+		end
+		cframe, size = cached.cframe, cached.size
+	else
+		return math.huge
+	end
+	local p = cframe:PointToObjectSpace(position)
+	local dx = math.max(math.abs(p.X) - size.X / 2, 0)
+	local dz = math.max(math.abs(p.Z) - size.Z / 2, 0)
+	return math.sqrt(dx * dx + dz * dz)
+end
+
+function SafeZone.Distance(position: Vector3): number
+	local best = math.huge
+	local list = cachedZones()
+	if list then
+		for inst, state in list do
+			if zoneInMap(inst, state) then
+				best = math.min(best, flatDistance(inst, position))
+			end
+		end
+		return best
+	end
+	for _, inst in CollectionService:GetTagged(TAG) do
+		if inMap(inst) then
+			best = math.min(best, flatDistance(inst, position))
+		end
+	end
+	return best
 end
 
 function SafeZone.ContainsPlayer(player: Player): boolean
