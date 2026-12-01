@@ -807,6 +807,8 @@ local List: { RemoteDef } = {
 			-- L-441, L-538 (Cantin 28/11, variante B) : zone du magasin PNJ (1 à 6) d'un colis de rayon, pour l'échelle
 			-- d'AFFICHAGE de la luck et de la cote (Shared/ZoneLuckScale) ; posée par StoreHeistService.startReveal seul,
 			-- Features.ZoneLuckScale allumé ; absente : les vraies valeurs (caisse exclusive, roue, cadeaux).
+			-- Cantin 29/11 (Features.WheelStoreReveal) : aussi pour le colis de la roue (MonetizationService.startReveal),
+			-- zone de l'objet tiré.
 			{ Name = "scaleZone", Kind = "number", Min = 1, Max = 6, Optional = true },
 		},
 	},

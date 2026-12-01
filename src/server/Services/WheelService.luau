@@ -215,6 +215,54 @@ local function drawLucky(player: Player): number?
 	return #Wheel.Sectors
 end
 
+-- Cantin 29/11 (« la luck manque sur le colis de la roue » ; Features.WheelStoreReveal, ou WheelStoreRevealDev dans le jeu
+-- DEV) : l'ouverture du colis gagné (BOX, RARE BOX) montre le compteur « ×N LUCK » comme un colis de rayon, base = la luck
+-- achetée de l'ouvreur (OpenLuck.Bought : Server Luck, arbre, potion ; ×1 sans), et, avec Features.ZoneLuckScale, luck et
+-- cote à l'échelle de la zone de l'objet tiré (Grant.Reveal.Zone, celle du tirage du colis de zone). Purement visuel : le
+-- secteur, le lot et l'objet sont déjà tirés et donnés ; les chances affichées avant le tour (WheelController,
+-- Config/Wheel.LuckyWeights) restent les vraies. Coupé : nil, l'ouverture d'avant.
+local IS_DEV: boolean = (function(): boolean
+	local ok, isDev = pcall(function(): any
+		local module = Shared.Config:FindFirstChild("ProductIds")
+		return if module then (require(module :: any) :: any).IsDev else false
+	end)
+	return ok and isDev == true
+end)()
+
+local function storeReveal(): boolean
+	local features = Features :: any
+	return features.WheelStoreReveal == true or (features.WheelStoreRevealDev == true and IS_DEV)
+end
+
+local function giftShow(player: Player, gift: Grant.Reveal): MonetizationService.GiftShow?
+	if not storeReveal() then
+		return nil
+	end
+	local luck = 1
+	if OpenLuck ~= nil then
+		local ok, value = pcall(function(): any
+			return OpenLuck.Bought({
+				Server = Workspace:GetAttribute("ServerLuck"),
+				Skill = OpenLuck.SkillFactorOf(player),
+				Personal = OpenLuck.PersonalFactorOf(player),
+			})
+		end)
+		if ok and type(value) == "number" and value >= 1 and value < 1e6 then
+			luck = value
+		end
+	end
+	local zone: number? = nil
+	local module = Shared:FindFirstChild("ZoneLuckScale")
+	if module then
+		local ok, value = pcall(function(): any
+			local ZoneLuckScale = require(module :: any) :: any
+			return if ZoneLuckScale.on() then ZoneLuckScale.zone(gift.Zone) else nil
+		end)
+		zone = if ok and type(value) == "number" then value else nil
+	end
+	return { Luck = luck, ScaleZone = zone }
+end
+
 local function onSpinWheel(player: Player)
 	if not on() or not present[player] then
 		return
@@ -281,7 +329,8 @@ local function onSpinWheel(player: Player)
 		local gift: Grant.Reveal = shown
 		local text: string = message
 		task.delay(Wheel.SpinSeconds, function()
-			local okReveal, started = pcall(MonetizationService.StartGiftReveal, player, gift.ItemId, gift.StartRarity, gift.Chance, gift.Effect, gift.TagZone)
+			local show = giftShow(player, gift) -- Cantin 29/11 : nil, interrupteur coupé : l'appel d'avant
+			local okReveal, started = pcall(MonetizationService.StartWheelReveal, player, gift.ItemId, gift.StartRarity, gift.Chance, gift.Effect, gift.TagZone, show)
 			if not (okReveal and started == true) and player.Parent == Players then
 				notify(player, text, "Info")
 			end
