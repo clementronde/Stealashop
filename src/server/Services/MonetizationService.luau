@@ -134,6 +134,7 @@
 --   MonetizationService.AddCashBoost(player, seconds) -> boolean
 --       Boost ×2 argent : prolonge celui en cours de `seconds` (pour les récompenses, DEV-101) ; false
 --       si le profil n'est pas chargé ou la durée invalide. Sans yield.
+--   MonetizationService.GetHeldReceipts(player) -> { [PurchaseId]: trace }   01/12 : reçus gardés pour restriction
 --   MonetizationService.PaidRandomPolicy(player) -> "allowed" | "restricted" | "unavailable"
 --       01/12 (L-583) : règle Roblox des objets payants au hasard pour ce joueur, lue par le SERVEUR (voir « Objets
 --       payants au hasard » plus bas). Yield au 1er appel d'un joueur ; ensuite gardée pour la session, sans yield.
@@ -271,6 +272,8 @@ local MESSAGES = {
 	PurchasePending = "Your purchase will be delivered shortly.",
 	-- 01/12 (L-583) : V0 proposés. Reçu d'un objet payant au hasard tant que la règle du compte n'a pas pu être lue.
 	PaidRandomRetry = "We couldn't check your account yet. Your purchase is on hold, try again in a moment.",
+	-- 01/12 (L-583) : V0 proposé. Reçu payé, restriction du compte confirmée : rien donné ; %s = code d'aide (heldCode).
+	PaidRandomHeld = "This item isn't available on your account, so it wasn't delivered. You won't need to buy it again: contact us with support code %s.",
 }
 
 -- a489 (décision de Cantin, a479) : dose de chance personnelle du produit Luck3 (Config/ShelfOpen.LuckV2). Don seulement
@@ -1418,6 +1421,13 @@ end
 -- boost par ce joueur) ; les tours de roue achetés (WheelService, au moment de les jouer). Un reçu concerné tout neuf
 -- n'est donné qu'avec « allowed » : « restricted » ou « unavailable » répondent NotProcessedYet (rien donné, rien noté,
 -- Roblox rappelle le reçu plus tard : nouvel essai). Un reçu déjà noté (Purchases ou PendingGrants) n'est jamais bloqué.
+-- Deux cas distincts dans le suivi (sortie, télémétrie PurchaseHeld, profil) :
+--   règle temporairement illisible (« unavailable ») : avertissement « règle illisible », Stage PolicyUnreadable,
+--     message d'attente ; rien dans le profil (Roblox rappelle le reçu, il passera quand la règle sera lue) ;
+--   reçu payé, restriction confirmée (« restricted ») : avertissement « RESTRICTION CONFIRMÉE » avec le PurchaseId et le
+--     code d'aide, Stage Restricted, message au joueur avec le code, et une trace dans le profil : HeldReceipts[PurchaseId]
+--     = { ProductId, Key, Code, First, Last, Seen } (au plus HELD_MAX, les plus anciennes partent). La trace part quand le
+--     reçu est enfin donné (restriction levée). Procédure de prise en charge : passation, risque 12.
 -- Pas tranché (passation, risque 12) : un joueur restreint profite de la Server Luck achetée par un autre joueur.
 local POLICY_ATTRIBUTE = "PaidRandomItems"
 local POLICY_RETRIES = 3 -- V0 proposé (01/12) : relectures au départ du joueur après une erreur
@@ -1459,6 +1469,68 @@ local function primePolicy(player: Player)
 	end
 end
 
+local HELD_MAX = 20 -- V0 proposé (01/12) : traces HeldReceipts gardées au plus par profil
+
+-- Code d'aide d'un reçu : ses 8 derniers caractères alphanumériques, en majuscules (le PurchaseId entier reste la clé).
+local function heldCode(purchaseId: string): string
+	local stripped = string.gsub(purchaseId, "[^%w]", "")
+	local clean = string.upper(stripped)
+	return if #clean > 8 then string.sub(clean, -8) else clean
+end
+
+-- HeldReceipts du profil, créé vide s'il manque ou est abîmé.
+local function heldOf(data: Data): { [string]: any }
+	local profile: any = data
+	if type(profile.HeldReceipts) ~= "table" then
+		profile.HeldReceipts = {}
+	end
+	return profile.HeldReceipts
+end
+
+-- Télémétrie d'un reçu gardé en attente (jamais d'erreur).
+local function logHeld(player: Player, key: string, stage: string, seen: number)
+	local ok, err = pcall(TelemetryService.LogEvent, player, "PurchaseHeld", { `Product - {key}`, `Stage - {stage}` }, seen)
+	if not ok then
+		warn(`[MonetizationService] télémétrie PurchaseHeld : {err}`)
+	end
+end
+
+-- Reçu payé, restriction confirmée : trace dans le profil (sans yield), puis sortie, télémétrie et message.
+local function holdRestricted(player: Player, data: Data, sale: Sale, productId: number, purchaseId: string)
+	local held = heldOf(data)
+	local now = os.time()
+	local entry = held[purchaseId]
+	if type(entry) ~= "table" then
+		entry = { ProductId = productId, Key = sale.product.Key, Code = heldCode(purchaseId), First = now, Last = now, Seen = 0 }
+		held[purchaseId] = entry
+	end
+	entry.Seen = finite(entry.Seen) + 1
+	entry.Last = now
+	type HeldAt = { id: string, at: number }
+	local list: { HeldAt } = {}
+	for id, other in held do
+		table.insert(list, { id = id, at = if type(other) == "table" then finite(other.Last) else 0 })
+	end
+	if #list > HELD_MAX then
+		table.sort(list, function(a: HeldAt, b: HeldAt): boolean
+			if a.at ~= b.at then
+				return a.at < b.at
+			end
+			return a.id < b.id
+		end)
+		for index = 1, #list - HELD_MAX do
+			if list[index].id ~= purchaseId then
+				held[list[index].id] = nil
+			end
+		end
+	end
+	warn(`[MonetizationService] {player.Name} ({player.UserId}) : reçu {purchaseId} ({sale.product.Key}) PAYÉ, RESTRICTION CONFIRMÉE (objets payants au hasard) : rien donné, NotProcessedYet ; trace HeldReceipts, code d'aide {entry.Code}, vu {entry.Seen} fois`)
+	logHeld(player, sale.product.Key, "Restricted", entry.Seen)
+	if player.Parent == Players then
+		notify(player, string.format(MESSAGES.PaidRandomHeld, entry.Code))
+	end
+end
+
 local function isPaidRandom(sale: Sale): boolean
 	local key = sale.product.Key
 	return key == "Crate" or key == PERSONAL_LUCK_KEY or sale.product.Luck ~= nil
@@ -1478,15 +1550,24 @@ local function processSale(player: Player, data: Data, sale: Sale, productId: nu
 	-- seul tenant ; le reçu est relu ensuite).
 	if isPaidRandom(sale) and purchases[purchaseId] == nil and pending[purchaseId] == nil then
 		local verdict = paidRandomPolicy(player)
-		if verdict ~= "allowed" then
-			warn(`[MonetizationService] {player.Name} : {key} pas donné (objets payants au hasard : {verdict}), reçu {purchaseId} laissé pour plus tard (NotProcessedYet)`)
-			if verdict == "unavailable" and player.Parent == Players then
+		if verdict == "restricted" then
+			holdRestricted(player, data, sale, productId, purchaseId)
+			return Enum.ProductPurchaseDecision.NotProcessedYet
+		elseif verdict ~= "allowed" then
+			warn(`[MonetizationService] {player.Name} ({player.UserId}) : reçu {purchaseId} ({key}) en attente, règle illisible (temporaire) : rien donné, NotProcessedYet, rappelé plus tard`)
+			logHeld(player, key, "PolicyUnreadable", 1)
+			if player.Parent == Players then
 				notify(player, MESSAGES.PaidRandomRetry)
 			end
 			return Enum.ProductPurchaseDecision.NotProcessedYet
 		end
 		if player.Parent ~= Players then
 			return Enum.ProductPurchaseDecision.NotProcessedYet
+		end
+		local held = (data :: any).HeldReceipts
+		if type(held) == "table" and held[purchaseId] ~= nil then
+			log(`{player.Name} : reçu {purchaseId} ({key}) gardé pour restriction, maintenant permis : trace HeldReceipts retirée, don`)
+			held[purchaseId] = nil
 		end
 	end
 	if purchases[purchaseId] == nil and pending[purchaseId] == nil then
@@ -1955,6 +2036,20 @@ end
 -- 01/12 (L-583) : voir « Objets payants au hasard ». Yield au 1er appel d'un joueur.
 function MonetizationService.PaidRandomPolicy(player: Player): string
 	return paidRandomPolicy(player)
+end
+
+-- 01/12 (L-583) : reçus payés gardés pour restriction confirmée (copie de HeldReceipts, [PurchaseId] = trace), pour
+-- l'aide au joueur (panneau admin, barre de commande) ; {} sans profil. Sans yield.
+function MonetizationService.GetHeldReceipts(player: Player): { [string]: any }
+	local data = DataService.Get(player)
+	local held = if data then (data :: any).HeldReceipts else nil
+	local out = {}
+	if type(held) == "table" then
+		for id, entry in held do
+			out[id] = if type(entry) == "table" then table.clone(entry) else entry
+		end
+	end
+	return out
 end
 
 function MonetizationService.StartGiftReveal(player: Player, itemId: string, startRarity: string?, chance: number?, effect: string?, boxZone: number?): boolean

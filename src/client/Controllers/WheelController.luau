@@ -247,10 +247,12 @@ local function chancesShown(current: Screen): boolean
 end
 
 -- a511 (L-481) : un tour en plus peut être proposé à l'achat (produit créé, PolicyService d'accord, chances affichées).
+-- 01/12 (L-583) : et la règle lue par le SERVEUR le permet (attribut PaidRandomItems de MonetizationService = « allowed »).
 local function canBuySpins(current: Screen?): boolean
 	return Features.Wheel == true
 		and Wheel.ExtraSpin.ProductId ~= 0
 		and spinPolicy == "allowed"
+		and localPlayer:GetAttribute("PaidRandomItems") == "allowed"
 		and current ~= nil
 		and chancesShown(current)
 end
@@ -620,6 +622,7 @@ function WheelController.Start()
 	net.Client.WheelResult:Connect(onWheelResult)
 	-- a511 (L-481) : PolicyService lu une fois, seulement quand un produit de tours existe ; erreur : achat caché.
 	if Wheel.ExtraSpin.ProductId ~= 0 then
+		localPlayer:GetAttributeChangedSignal("PaidRandomItems"):Connect(refresh) -- 01/12 (L-583) : règle du serveur
 		task.spawn(function()
 			local ok, info = pcall(function(): any
 				return game:GetService("PolicyService"):GetPolicyInfoForPlayerAsync(localPlayer)

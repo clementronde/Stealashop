@@ -455,9 +455,11 @@ local function starterOffered(): boolean
 	return endsAt ~= nil and endsAt > serverNow()
 end
 
--- Vague 63 : caisse montrée (interrupteur, chances décidées, règle Roblox du pays du joueur).
+-- Vague 63 : caisse montrée (interrupteur, chances décidées, règle Roblox du pays du joueur). 01/12 (L-583) : la règle
+-- lue par le SERVEUR doit aussi la permettre (attribut PaidRandomItems = « allowed » ; carte cachée sinon, revue à son
+-- changement).
 local function crateShown(): boolean
-	return CRATE_FEATURE and #Monetization.Crate.Odds > 0 and cratePolicy == "allowed"
+	return CRATE_FEATURE and #Monetization.Crate.Odds > 0 and cratePolicy == "allowed" and localPlayer:GetAttribute("PaidRandomItems") == "allowed"
 end
 
 local function owns(offer: Offer): boolean
@@ -1780,7 +1782,7 @@ function RobuxShopController.Start()
 		end)
 	end
 
-	local watched = { INCOME_ATTRIBUTE, STARTER_ATTRIBUTE, OPEN_NOW_ATTRIBUTE, Monetization.ExtraStands.Attribute } -- a485
+	local watched = { INCOME_ATTRIBUTE, STARTER_ATTRIBUTE, OPEN_NOW_ATTRIBUTE, Monetization.ExtraStands.Attribute, "PaidRandomItems" } -- a485 ; 01/12 (L-583) : règle du serveur
 	for _, pass in Monetization.Passes do
 		table.insert(watched, PASS_ATTRIBUTE_PREFIX .. pass.Key)
 	end

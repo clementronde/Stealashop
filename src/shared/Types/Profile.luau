@@ -321,6 +321,10 @@ export type Data = {
 	-- un retour exact (Shared/EconomyProfile). Sans changement de version.
 	DefensesRetired: boolean?, -- a515 (Cantin, 27/11) : true quand DataService a retiré Bodyguards et DoorGuard de
 	-- SkillTree (profils DEV et TEST seulement, une fois) ; false dans le gabarit. Sans changement de version.
+	-- 01/12 (L-583) : [PurchaseId] = reçu payé d'un objet payant au hasard, gardé (NotProcessedYet) parce que Roblox
+	-- restreint ce compte : { ProductId, Key, Code (code d'aide montré au joueur), First, Last (os.time()), Seen } ;
+	-- retiré quand le reçu est enfin donné. Champ facultatif, sans changement de version (MonetizationService.heldOf).
+	HeldReceipts: { [string]: any }?,
 	PendingGrants: { [string]: PendingGrant }?, -- 29/11 (don raté) : [PurchaseId] = achat Robux payé dont le don a levé
 	-- une erreur (MonetizationService) ; noté dans Purchases quand même (jamais deux dons du reçu), redonné plus tard et
 	-- retiré dans la même exécution que le don réussi. Champ facultatif, sans changement de version : {} dans le gabarit

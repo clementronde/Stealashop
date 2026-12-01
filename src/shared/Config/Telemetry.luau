@@ -103,6 +103,10 @@ local Events: { [string]: string } = {
 	-- 29/11 (don raté, MonetizationService) : don d'un achat Robux en erreur, gardé dans PendingGrants ; valeur = essais ratés ;
 	-- champs Product (clé du produit), Stage (Failed : 1er don raté ; Delivered : redonné ; Capped : plafond d'essais atteint)
 	PurchasePending = "PurchasePending",
+	-- 01/12 (L-583, MonetizationService) : reçu d'un objet payant au hasard gardé en attente (NotProcessedYet) ; valeur =
+	-- fois où ce reçu a été refusé ; champs Product (clé du produit), Stage (PolicyUnreadable : règle du compte illisible,
+	-- temporaire ; Restricted : reçu payé, restriction confirmée, trace HeldReceipts dans le profil)
+	PurchaseHeld = "PurchaseHeld",
 }
 
 local Telemetry = {

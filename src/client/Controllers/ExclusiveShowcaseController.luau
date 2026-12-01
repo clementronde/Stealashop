@@ -89,15 +89,17 @@ local function packOf(): CratePack?
 	return nil
 end
 
--- La caisse se montre ici : comme la section Crate de la boutique Robux.
+-- La caisse se montre ici : comme la section Crate de la boutique Robux. 01/12 (L-583) : et seulement si le SERVEUR a
+-- lu la règle Roblox du compte et qu'elle permet les objets payants au hasard (attribut PaidRandomItems de
+-- MonetizationService = « allowed » ; relu à chaque pas de la caisse, Hub.Tick).
 local function shown(): boolean
-	return CRATE.Live == true and #CRATE.Odds > 0 and policy == "allowed"
+	return CRATE.Live == true and #CRATE.Odds > 0 and policy == "allowed" and localPlayer:GetAttribute("PaidRandomItems") == "allowed"
 end
 
 -- Raison pour laquelle le lot ne se vend pas maintenant, ou nil.
 local function notForSale(pack: CratePack?): string?
 	if not shown() then
-		return "caisse cachée (Monetization.Crate.Live, chances ou PolicyService)"
+		return "caisse cachée (Monetization.Crate.Live, chances, PolicyService ou règle du serveur PaidRandomItems)"
 	elseif Monetization.PurchasesDisabled == true then
 		return "jeu TEST (Config/ProductIds.PurchasesDisabled)"
 	elseif pack == nil then
