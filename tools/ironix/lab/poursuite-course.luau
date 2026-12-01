@@ -75,6 +75,7 @@ local DEPART_PORTE = 5 -- studs devant la porte du magasin
 local DANS_SAFE = 4 -- studs à l'intérieur de la zone safe pour le dernier point
 
 local LAB_GAME_ID = 10779757060
+local DEV_GAME_ID = 10774974820 -- 01/12 : le LAB est l'atelier de Clément ; Cantin a autorisé ces essais sur le DEV
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
@@ -82,8 +83,10 @@ local Players = game:GetService("Players")
 local okEnv, GameEnv = pcall(function()
 	return require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("GameEnv"))
 end)
-if not okEnv or type(GameEnv) ~= "table" or GameEnv.IsLab ~= true or game.GameId ~= LAB_GAME_ID then
-	warn(`[LAB poursuite] ARRÊT : ce n'est pas la place LAB (GameId {game.GameId}, GameEnv.IsLab {if okEnv and type(GameEnv) == "table" then tostring(GameEnv.IsLab) else "illisible"})`)
+if not okEnv or type(GameEnv) ~= "table"
+	or not ((GameEnv.IsLab == true and game.GameId == LAB_GAME_ID) or (GameEnv.IsDev == true and game.GameId == DEV_GAME_ID))
+then
+	warn(`[LAB poursuite] ARRÊT : ni la place LAB ni la place DEV (GameId {game.GameId}, GameEnv.IsLab {if okEnv and type(GameEnv) == "table" then tostring(GameEnv.IsLab) else "illisible"})`)
 	return "pas LAB"
 end
 
@@ -210,8 +213,8 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage.Shared
 local Services = ServerScriptService.Server.Services
 local GameEnv = require(Shared.Config.GameEnv)
-if GameEnv.IsLab ~= true then
-	warn("[LAB poursuite] ARRÊT : GameEnv.IsLab faux")
+if GameEnv.IsLab ~= true and not (GameEnv.IsDev == true and game.GameId == 10774974820) then
+	warn("[LAB poursuite] ARRÊT : ni LAB ni DEV")
 	return
 end
 local Zones = require(Shared.Config.Zones)
@@ -227,6 +230,8 @@ local StatsService = require(Services.StatsService)
 local DataService = require(Services.DataService)
 local AntiCheatService = require(Services.AntiCheatService)
 local ClientView = require(Services.Guard.ClientView)
+local WindowService = require(Services.WindowService)
+local NightCycleService = require(Services.NightCycleService)
 
 local function say(line) print("LABS," .. line) end
 local function flat(v) return Vector3.new(v.X, 0, v.Z) end
@@ -365,6 +370,9 @@ else
 		table.insert(plan, { speed = zone.SpeedRequired, maneuver = "demitour", label = string.format("z%d_x1_demitour", ZONE) })
 	end
 end
+-- 01/12 (deuxième essai sur le DEV) : la nuit est tombée au milieu des courses (joueur renvoyé chez lui). Jour forcé
+-- 10 min (NightCycleService.SkipTo, Studio seulement) ; le cycle reprend ensuite tout seul.
+say(`CONFIG,jour forcé 600 s : {tostring(NightCycleService.SkipTo("Day", 600))}`)
 say("course,t,phase,ecart_recu,ecart_estime,D,ws_vigile,v_vigile_reelle,ws_porteur,v_porteur_recue,lag_s,ping_serveur_s,reste_safe")
 
 local function guardOf()
@@ -380,14 +388,18 @@ local function groundAt(x, z, y0)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { player.Character, Workspace:FindFirstChild("ActiveGuards") }
-	local hit = Workspace:Raycast(Vector3.new(x, y0 + 40, z), Vector3.new(0, -200, 0), params)
+	-- 01/12 : de y0 + 4 et non + 40 (sur le DEV, le rayon tombait sur la marquise au-dessus du trottoir, à y 22).
+	local hit = Workspace:Raycast(Vector3.new(x, y0 + 4, z), Vector3.new(0, -200, 0), params)
 	return if hit then hit.Position.Y else y0
 end
 
 -- Trajet du vol : départ devant la porte → zone safe la plus proche. Renvoie points, méthode, zone safe visée.
 local function routeOf(store, lift)
 	local door = store:FindFirstChild("Door", true)
-	local anchor = if door and door:IsA("BasePart") then door.Position else store:GetPivot().Position
+	-- 01/12 : la porte est un modèle sur le DEV (sans ce cas, le départ tombait au milieu du magasin).
+	local anchor = if door and door:IsA("BasePart") then door.Position
+		elseif door and door:IsA("Model") then door:GetPivot().Position
+		else store:GetPivot().Position
 	local street = onAxis(anchor)
 	local out = flat(street - anchor)
 	if out.Magnitude < 1 then out = flat(store:GetPivot().LookVector) end
@@ -420,6 +432,48 @@ local function routeOf(store, lift)
 	end
 	-- Le dernier point est dans la zone safe ; on l'y prolonge un peu (le client garde la direction après le dernier).
 	return start, points, method, safe, edge
+end
+
+-- 01/12 (premier essai sur le DEV) : vitrine et porte fermées, le vigile reste enfermé dans le magasin. Comme dans un
+-- vrai vol, la vitrine est cassée d'abord (vraie chaîne WindowService._Hit, joueur posé devant, outil en main) ; elle
+-- reste ouverte la durée du braquage puis se reconstruit.
+local function breakWindow(store, lift)
+	local id = WindowService.GetWindowId(store)
+	local win = store:FindFirstChild("Window", true)
+	if type(id) ~= "string" or not (win and win:IsA("BasePart")) then
+		say(`FENETRE,{store.Name},pas de vitrine reconnue : pas de casse`)
+		return
+	end
+	local front = win.Position
+	local out = flat(onAxis(front) - front)
+	out = if out.Magnitude > 1e-3 then out.Unit else flat(store:GetPivot().LookVector).Unit
+	local spot = front + out * 4
+	spot = Vector3.new(spot.X, groundAt(spot.X, spot.Z, front.Y) + lift, spot.Z)
+	local tries = 0
+	while not WindowService.IsBroken(id) and tries < 40 do
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			AntiCheatService.Allow(player, 1, "LAB poursuite : casse de la vitrine")
+			character:PivotTo(CFrame.lookAt(spot, Vector3.new(front.X, spot.Y, front.Z)))
+			for _, container in { character, player:FindFirstChild("Backpack") } do
+				for _, child in (if container then container:GetChildren() else {}) do
+					if child:IsA("Tool") and child:GetAttribute("ToolId") ~= nil and child.Parent ~= character then
+						humanoid:EquipTool(child)
+					end
+				end
+			end
+			WindowService._Hit(player, id)
+		end
+		tries += 1
+		task.wait(0.25)
+	end
+	say(`FENETRE,{store.Name},cassée {tostring(WindowService.IsBroken(id))},{tries} coup(s)`)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid:UnequipTools()
+	end
 end
 
 -- Studs de trajet restant depuis `p` jusqu'au dernier point (projection sur le segment le plus proche).
@@ -459,6 +513,7 @@ for index, entry in plan do
 		warn("[LAB poursuite] personnage absent : essai sauté")
 		continue
 	end
+	breakWindow(store, humanoid.HipHeight + root.Size.Y / 2)
 	local start, points, method, safe, edge = routeOf(store, humanoid.HipHeight + root.Size.Y / 2)
 	-- Longueur du trajet jusqu'au bord de la zone safe (le dernier point est DANS_SAFE studs plus loin, dedans).
 	local total = remainingOf(points, start)

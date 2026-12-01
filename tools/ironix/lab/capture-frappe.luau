@@ -20,7 +20,7 @@
 --   C1 le premier coup reçu après la capture (task.defer depuis GuardService.OnCatch, même image) : aucun dégât ;
 --   C2 1 s après : aucun dégât ; C3 à la fin de l'étourdissement : compté.
 -- Ordre réel tel que le serveur l'a vu : chaque coup validé (WindowService.OnHit) et la capture (GuardService.OnCatch)
--- sont numérotés et horodatés (os.clock du serveur), avec les PV de la cible avant et après (1e6 moins les dégâts reçus).
+-- sont numérotés et horodatés (os.clock du serveur), avec les PV de la cible avant et après (1e12 moins les dégâts reçus ; 01/12 : 1e6 cassait la cible en 24 coups avec une sauvegarde entraînée).
 -- Attendu : PROD et DEV, C0 compté, C1 et C2 sans dégât, C3 compté ; OFF, C1 à C3 comptés.
 -- Cible d'événement et non la vitrine du magasin : une vitrine de zone 1 a 4 PV, un coup compté l'aurait cassée et ouvert
 -- un braquage au milieu de l'essai.
@@ -40,7 +40,8 @@ end
 local Shared = ReplicatedStorage.Shared
 local Services = ServerScriptService.Server.Services
 local GameEnv = require(Shared.Config.GameEnv)
-if GameEnv.IsLab ~= true then
+-- 01/12 : le LAB est l'atelier de Clément ; Cantin a autorisé ces essais sur le DEV (jeu 10774974820).
+if GameEnv.IsLab ~= true and not (GameEnv.IsDev == true and game.GameId == 10774974820) then
 	warn(`{TAG} pas le jeu LAB (GameId {game.GameId}) : rien fait`)
 	return
 end
@@ -122,10 +123,15 @@ if store == nil then
 	warn(`{TAG} aucun magasin PNJ de zone 1 dans la map`)
 	return
 end
--- Point d'essai : 18 studs devant le magasin, côté rue (z = 0), hors du volume Bounds.
+-- Point d'essai : 6 studs devant la vitrine, côté rue (LookVector du magasin), vitrine cassée avant chaque configuration
+-- (breakWindow). 01/12, essais sur le DEV : 18 studs du pivot tombait dans le magasin, d'où le joueur est sorti (refus
+-- « trop loin ») ; vitrine et porte fermées, le vigile restait bloqué contre la vitre, à 8 studs du joueur.
 local storeAt = store:GetPivot().Position
-local side = if storeAt.Z > 0 then -1 else 1
-local spot = Vector3.new(storeAt.X, storeAt.Y + 3, storeAt.Z + side * 18)
+local out = store:GetPivot().LookVector * Vector3.new(1, 0, 1)
+out = if out.Magnitude > 0.01 then out.Unit else Vector3.zAxis
+local window = store:FindFirstChild("Window", true)
+local front = if window and window:IsA("BasePart") then window.Position else storeAt
+local spot = Vector3.new(front.X, storeAt.Y + 3, front.Z) + out * 6
 local target = Instance.new("Model")
 target.Name = "LAB_CaptureFrappe"
 local box = Instance.new("Part")
@@ -133,21 +139,21 @@ box.Name = "Box"
 box.Anchored = true
 box.CanCollide = false
 box.Size = Vector3.new(4, 4, 4)
-box.CFrame = CFrame.new(spot + Vector3.new(6, 0, 0))
+box.CFrame = CFrame.new(spot + out * 4)
 box.Parent = target
 target.Parent = Workspace
-local targetId = WindowService.AddTarget(target, 1e6)
+local targetId = WindowService.AddTarget(target, 1e12)
 if targetId == nil then
 	warn(`{TAG} AddTarget refusé`)
 	target:Destroy()
 	return
 end
-local hitPoint = box.Position + Vector3.new(0, 0, side * 3)
+local hitPoint = spot
 
 -- Journal du serveur : coups validés sur la cible (OnHit) et capture du joueur (OnCatch), numérotés dans l'ordre vu.
 local seq = 0
 local log = {}
-local hp = 1e6 -- PV de la cible : 1e6 moins les dégâts reçus (cible d'événement : ni régénération ni reconstruction)
+local hp = 1e12 -- PV de la cible : 1e12 moins les dégâts reçus (cible d'événement : ni régénération ni reconstruction)
 local function record(kind: string, damage: number?)
 	seq += 1
 	local before = hp
@@ -173,9 +179,18 @@ local function describe(event, origin: number): string
 end
 
 -- Un coup : joueur reposé à 3 studs de la cible, outil en main, puis HitWindow par la chaîne de WindowService.
+-- 01/12 : la cible suit le joueur (4 studs devant lui, côté rue), pour que la distance ne refuse jamais un coup.
+local function follow()
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if root then
+		box.CFrame = CFrame.new(root.Position + out * 4)
+	end
+end
+
 local function strike(label: string, caughtAt: number)
-	placeAt(hitPoint, -side * Vector3.zAxis)
+	placeAt(hitPoint, out)
 	local equipped = equipTool()
+	follow()
 	local before, count = hp, #log
 	local at = os.clock() - caughtAt
 	WindowService._Hit(player, targetId)
@@ -185,7 +200,41 @@ local function strike(label: string, caughtAt: number)
 		if event then describe(event, caughtAt) else `refusé, aucun dégât (PV {before} → {hp})`))
 end
 
+-- 01/12 : le vigile sort par la vitrine cassée (vitrine et porte fermées, il reste dedans). Casse par la vraie chaîne
+-- (WindowService._Hit, joueur posé devant, outil en main) ; elle reste ouverte la durée du braquage puis se reconstruit.
+local function breakWindow()
+	local windowId = WindowService.GetWindowId(store)
+	if type(windowId) ~= "string" then
+		say("vitrine du magasin sans WindowId : pas de casse")
+		return
+	end
+	local tries = 0
+	while not WindowService.IsBroken(windowId) and tries < 40 do
+		placeAt(hitPoint, out)
+		equipTool()
+		WindowService._Hit(player, windowId)
+		tries += 1
+		task.wait(0.25)
+	end
+	say(`vitrine cassée : {tostring(WindowService.IsBroken(windowId))} ({tries} coup(s))`)
+end
+
 local previousV3 = Workspace:GetAttribute("ChaseV3Test")
+-- 01/12 : la poursuite règle l'écart sur la marche du voleur (WalkSpeed), pas sur sa vitesse réelle : avec la marche
+-- d'une sauvegarde entraînée (106 sur le DEV), le vigile se tient à distance d'un joueur immobile et abandonne l'intrus
+-- au bout de 10 s. Marche d'un joueur neuf (16) imposée pendant l'essai (StatsService.SetFixedSpeed), rendue à la fin.
+local StatsService = require(Services.StatsService)
+StatsService.SetFixedSpeed(player, 16)
+-- Et le rapprochement du vigile se calcule sur la Speed de la sauvegarde (Chase.ClosingSpeedMax × (1 − Speed / SpeedRequired)) :
+-- nul au-dessus du minimum de la zone, le vigile se tient alors à HoldDistance d'un joueur immobile. Speed lue à 0 pour ce
+-- joueur pendant l'essai (en mémoire seulement, la sauvegarde n'est pas touchée), rendue à la fin.
+local realGetSpeed = StatsService.GetSpeed
+StatsService.GetSpeed = function(who: Player): number
+	if who == player then
+		return 0
+	end
+	return realGetSpeed(who)
+end
 for _, config in CONFIGS do
 	-- Plus attrapé ni poursuivi (essai précédent fini).
 	local waited = 0
@@ -193,6 +242,7 @@ for _, config in CONFIGS do
 		task.wait(0.5)
 		waited += 0.5
 	end
+	breakWindow()
 	Workspace:SetAttribute("ChaseV3Test", config.V3)
 	setSwitch("GuardCatchRagdoll", config.Ragdoll)
 	setSwitch("GuardCatchRagdollOnly", config.Ragdoll)
@@ -200,9 +250,14 @@ for _, config in CONFIGS do
 	say(string.format("%s : ChaseV3 %s, GuardCatchRagdoll %s, GuardCatchRagdollOnly %s, NoHitWhenCaught %s (lus : ChaseV3.Enabled %s, CatchRagdoll.On %s, LiveFeatures.On NoHitWhenCaught %s)",
 		config.Name, tostring(config.V3), tostring(config.Ragdoll), tostring(config.Ragdoll), tostring(config.Rule),
 		tostring(ChaseV3.Enabled()), tostring(CatchRagdoll.On()), tostring(LiveFeatures.On("NoHitWhenCaught"))))
-	placeAt(hitPoint, -side * Vector3.zAxis)
+	placeAt(hitPoint, out)
 	equipTool()
 	task.wait(0.5)
+	do
+		local root = player.Character:FindFirstChild("HumanoidRootPart")
+		say(string.format("%s : joueur à (%.0f, %.0f, %.0f), %.1f studs du point d'essai", config.Name, root.Position.X,
+			root.Position.Y, root.Position.Z, (root.Position - hitPoint).Magnitude))
+	end
 	local first = #log + 1
 	local catchEvent = nil
 	local c1Done = false
@@ -229,6 +284,7 @@ for _, config in CONFIGS do
 	-- C0 : un coup à chaque image tant que la capture n'est pas venue (le dernier validé avant elle est C0).
 	hitting = RunService.Heartbeat:Connect(function()
 		if catchEvent == nil then
+			follow()
 			WindowService._Hit(player, targetId)
 		end
 	end)
@@ -274,6 +330,8 @@ for _, config in CONFIGS do
 end
 
 Workspace:SetAttribute("ChaseV3Test", previousV3)
+StatsService.GetSpeed = realGetSpeed
+StatsService.SetFixedSpeed(player, nil)
 for _, name in SWITCHES do
 	setSwitch(name, nil)
 end
