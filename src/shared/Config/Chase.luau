@@ -384,8 +384,8 @@ local Chase = {
 			-- propre ») : marge visée au lieu du rapprochement fixe (Guard/ChaseRamp). Le vigile règle son rapprochement
 			-- pour arriver à AtPanel − Slope × (1 − r) studs d'écart au bord de la safe (r = Speed affichée ÷ panneau, tous
 			-- les r) : au panneau, la safe de justesse (~5 à 6 studs d'écart, 2 à 3 au-delà de la portée de capture,
-			-- simulé) ; 0,75 × et 0,5 × attrapés avant. Valeurs d'essai (rapport : docs/claude/poursuite/
-			-- rampe-zones-simulation.md, tools/ironix/poursuite/rampe-zone6.py), à trancher par Cantin après un Play.
+			-- simulé) ; 0,75 × et 0,5 × attrapés avant. Réglage gardé par Cantin le 01/12 (DEV ; PROD à décider ; rapport : docs/claude/poursuite/
+			-- rampe-zones-simulation.md, tools/ironix/poursuite/rampe-zone6.py).
 			Margin = {
 				[6] = { AtPanel = 3.8, Slope = 120 },
 			},
