@@ -22,7 +22,7 @@ local Animations = {}
 Animations.FolderName = "Animations"
 Animations.PlayerFolder = { "Assets", "Animations", "Player" }
 
--- 40 animations du joueur (les 14 Hit_* de L-505, a538 ; 15 avant le retrait d'Unbox et de Celebrate, vague 52 ; BenchLift et BenchIdle
+-- 52 animations du joueur (01/12 : + les 12 coups de L-584 ; les 14 Hit_* de L-505, a538 ; 15 avant le retrait d'Unbox et de Celebrate, vague 52 ; BenchLift et BenchIdle
 -- retirés en v2 ; HoldItem ajoutée en vague 56 ; TrapStuck et TrapNetted en vague 72 ; les 7 Unbox_* de L-237 ;
 -- Unbox_Stomp et Unbox_Slam en vague 74 ; TrapSlip, a286).
 Animations.Player = {
@@ -45,6 +45,19 @@ Animations.Player = {
 	{ Name = "Hit_Heavy_Overhead", Loop = false, Priority = "Action", Marker = "Impact" },
 	{ Name = "Hit_Heavy_Side", Loop = false, Priority = "Action", Marker = "Impact" },
 	{ Name = "Hit_Heavy_Rising", Loop = false, Priority = "Action", Marker = "Impact" },
+	-- 01/12 (L-584, Clément) : coups sur la vitre de 4 armes nouvelles de L-579 (ventouse, poêle, ancre, tronçonneuse), joués comme les autres (Config/Tools.HitAnimations) ; Action, sans boucle, haut du corps seul, Impact à 0,133 s (0,267 s pour l'ancre). Marqueurs en plus, posés par Clément et pas encore lus par le code : SwingStart et SwingEnd (traînée de L-580, pas validée), Stick (0,167 s) et Release (0,267 s) sur Hit_Plunger_Stick, pour un son ou un effet seulement.
+	{ Name = "Hit_Plunger_Stick", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Plunger_Jab", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Plunger_Swat", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Pan_Flat", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Pan_Overhead", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Pan_Backhand", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Anchor_Overhead", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Anchor_Side", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Anchor_Rising", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Chainsaw_Cut", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Chainsaw_Sweep", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Chainsaw_Rise", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
 	{ Name = "Grab", Loop = false, Priority = "Action", Marker = "Grab" },
 	{ Name = "CarryIdle", Loop = true, Priority = "Action", UpperBodyOnly = true },
 	{ Name = "CarryRun", Loop = true, Priority = "Action", UpperBodyOnly = true },
