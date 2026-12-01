@@ -22,3 +22,13 @@ Vigile parti à 30 ou 60 studs (les vols du 01/12 : 28 à 65).
 | 6 actuel | 831 | safe, avance 15,8 / 19,8 | attrapé à 221 / 128 |
 
 **Lecture** : le rapprochement est un nombre de studs par seconde ; plus le trajet est long, plus le vigile gagne de terrain. Sur la carte actuelle, le coefficient 15 donne à peu près la sensation visée partout (0,75 × arrive avec 10 à 20 studs d'avance ; 0,5 × attrapé), sauf la zone 2, trop courte (0,5 × arrive en safe) et les zones 5 et 6, où 0,5 × est attrapé loin de la safe. Avec les longueurs V1, 0,75 × est attrapé dans toutes les zones, et de plus en plus loin de la safe (zone 6 : à environ un tiers du trajet restant). Écart le plus fort à la sensation visée : zone 6 en V1.
+
+## Play ciblé, zone 6 de la carte actuelle, 0,5 × (01/12, soir)
+
+Rampe activée en zones 3 et 6 sur le DEV (e21ceea2, Gain 15). Vitrines de la zone 6 ramenées à 1 PV pour ce seul Play (attribut `LiveEventWindowHealth`, retiré après), Speed posée à 0,5 × par le relevé puis rendue. Relevés : `mesure-2026-12-01-DEV-zone6-rampe.csv` (un relevé sur trois, et les derniers).
+
+- **Départ du vigile** : à **15,5 studs** du porteur (plus près que les 30 et 60 simulés), parti à 1,08 s.
+- **Rampe** : à 1,13 s, écart estimé 41,0 (D = 43,7), après 33,6 studs de course, 789 studs de la safe à vol d'oiseau ; vigile à 94,87 = marche 87,37 + 7,5 (exact).
+- **Capture** : à 7,83 s, après 612,5 studs de course, à **229,5 studs de la safe** à vol d'oiseau (~73 % du trajet fait).
+- **Modèle** : 221 studs (vigile à 30) et 128 (à 60) annoncés. Avec le départ réel (15,5), il donne 146 ou 401 studs selon l'instant où le porteur démarre (0,8 ou 1,1 s) : très sensible quand le vigile part dans D. Rapprochement réel : l'écart estimé baisse de 41,0 à 1,7 en 6,6 s, **≈ 6 studs/s pour 7,5 visés** (même écart en zone 3 : ≈ 6) ; le porteur court un peu plus vite que sa marche (vitesse reçue 86 à 92 pour 87,4), le modèle surestime donc le rapprochement d'environ 20 %.
+- Écart à la sensation visée (0,5 × attrapé près de la safe) : capture à ~230 studs de la safe, environ 2,6 s avant l'arrivée.
