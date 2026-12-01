@@ -271,12 +271,13 @@ accessory(pir, "ACC_Pirate_Barbe", "Head", "FaceFrontAttachment", {
 	-- la tête est arrondie en bas : au menton, sa face avant recule vers z -0,5 ; pas de favoris (des plaques de profil)
 	P("Beard", 0.92, 0.26, 0.12, 0, -0.44, -0.53, "#5A3520"), -- devant à -0,59 : pas dans le plan du visage (-0,58)
 	-- contrôle des traversées : le menton entrait de 0,08 dans le haut du torse (la tête et le torse se chevauchent au cou)
-	P("Chin", 0.6, 0.1, 0.12, 0, -0.55, -0.47, "#5A3520"),
+	P("Chin", 0.6, 0.1, 0.12, 0, -0.52, -0.47, "#5A3520"),
 	P("Earring", 0.14, 0.14, 0.14, 0.62, -0.02, 0, "#FFC21A", 0, 0, 0, Enum.PartType.Ball),
 })
 accessory(pir, "ACC_Pirate_Ceinture", "LowerTorso", "WaistCenterAttachment", {
 	P("Sash", 2.0, 0.26, 1.04, 0, 0.08, 0, "#B3262D"), -- 2,0 : pas plus large que LowerTorso (1,99), sinon dans les bras
-	P("Knot", 0.3, 0.3, 0.08, 0.6, 0.02, -0.55, "#8E1C22"),
+	-- nœud derrière la hanche droite : devant, le genou montait dedans en course (-0,45, mesure du chef anim)
+	P("Knot", 0.3, 0.3, 0.08, 0.6, 0.02, 0.55, "#8E1C22"),
 })
 accessory(pir, "ACC_Pirate_Mariniere", "UpperTorso", "BodyFrontAttachment", {
 	-- 1,95 : UpperTorso fait 1,94 et les bras commencent à ±0,97 (à 1,98, les rayures entraient dans les bras)
@@ -358,7 +359,7 @@ accessory(guard, "ACC_Pirate_CacheOeil", "Head", "FaceFrontAttachment", {
 	strap("StrapA", Vector2.new(0.08, 0.42), Vector2.new(-0.56, 0.5), -0.59),
 	strap("StrapB", Vector2.new(0.36, 0.36), Vector2.new(0.56, 0.42), -0.59),
 	P("Beard", 0.96, 0.3, 0.12, 0, -0.43, -0.53, "#3A2215"),
-	P("Chin", 0.7, 0.1, 0.12, 0, -0.55, -0.46, "#3A2215"), -- il entrait de 0,11 dans le haut du torse
+	P("Chin", 0.7, 0.1, 0.12, 0, -0.52, -0.46, "#3A2215"), -- il entrait de 0,11 dans le haut du torse
 	-- la bouche du visage par défaut est vers y -0,35 (mesuré de face) : la moustache coiffe le haut de la barbe
 	P("Moustache", 0.66, 0.1, 0.1, 0, -0.25, -0.55, "#3A2215"),
 })
@@ -381,20 +382,23 @@ accessory(guard, "ACC_Pirate_Ceinture", "LowerTorso", "WaistCenterAttachment", {
 	P("Buckle", 0.36, 0.2, 0.05, 0, 0, -0.53, "#FFC21A"),
 	-- repasse 8 angles : le sabre passait dans la main gauche (x -1,08 sur la hanche) ; il pend derrière la hanche gauche,
 	-- hors de la jambe (face extérieure -0,995) et derrière le bras (z > 0,5), par-dessus les basques
-	P("Scabbard", 0.14, 1.3, 0.22, -1.07, -0.72, 0.78, "#3A2E2E"),
-	P("Tip", 0.16, 0.08, 0.24, -1.07, -1.4, 0.78, "#D9A93A"),
+	-- fourreau raccourci de 0,05 : son bout touchait le manchon du pilon en marche (1 à 2 cm, mesure du chef anim)
+	P("Scabbard", 0.14, 1.25, 0.22, -1.07, -0.695, 0.78, "#3A2E2E"),
+	P("Tip", 0.16, 0.08, 0.24, -1.07, -1.35, 0.78, "#D9A93A"),
 	P("Guard", 0.3, 0.1, 0.32, -1.07, 0.0, 0.78, "#FFC21A"),
 	P("Grip", 0.12, 0.32, 0.12, -1.07, 0.21, 0.78, "#4A2A16"),
 	P("Pommel", 0.16, 0.16, 0.16, -1.07, 0.42, 0.78, "#FFC21A", 0, 0, 0, Enum.PartType.Ball),
 })
 accessory(guard, "ACC_Pirate_Basques", "LowerTorso", "WaistBackAttachment", {
-	-- contrôle des traversées (01/12) : les pans de côté entraient dans les mains (-0,10) et le pan arrière, qui
-	-- descendait au genou, prenait la cuisse et le pilon quand la jambe part en arrière (mesures du chef anim). Plus de
-	-- pans de côté ; un seul pan arrière plus court (0,75) qui s'évase : il part de la ceinture (z 0,52) et s'écarte
-	-- vers le bas (z 0,88, incliné de 27°), comme une queue de manteau ; galon au bas.
+	-- contrôle des traversées (01/12) : les pans de côté entraient dans les mains (-0,10) et dans les cuisses, et le pan
+	-- arrière, qui descendait au genou, prenait la cuisse et le pilon quand la jambe part en arrière (mesures du chef anim).
+	-- Plus de pans de côté ; un seul pan arrière, plus court et plus loin du corps.
 	-- en Fabric : incliné vers le ciel, le plastique lisse renvoyait le ciel et le pan virait au mauve de dos
-	P("Tail", 1.96, 0.75, 0.08, 0, -0.57, 0.70, GN, -27, 0, 0, nil, Enum.Material.Fabric),
-	P("Hem", 1.98, 0.08, 0.1, 0, -0.9, 0.87, "#D9A93A", -27, 0, 0),
+	-- cotes du chef anim (simulées sur toutes les animations du vigile) : pan droit en z 0,85, 0,75 de haut, centre y -0,57 ;
+	-- un empiècement (Yoke) le relie à la ceinture pour qu'il ne flotte pas
+	P("Tail", 1.96, 0.75, 0.08, 0, -0.57, 0.85, GN, 0, 0, 0, nil, Enum.Material.Fabric),
+	P("Yoke", 1.96, 0.06, 0.37, 0, -0.18, 0.69, GN, 0, 0, 0, nil, Enum.Material.Fabric),
+	P("Hem", 1.98, 0.08, 0.1, 0, -0.92, 0.85, "#D9A93A"),
 })
 do -- jambe de bois : du genou à la semelle, la longueur exacte de LeftLowerLeg + LeftFoot
 	local ll = need(guard, "LeftLowerLeg") :: BasePart
