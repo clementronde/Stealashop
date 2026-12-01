@@ -210,7 +210,8 @@ local function boughtLuck(): number
 		return 1
 	end
 	local ok, luck = pcall(function(): any
-		return OpenLuck.Bought({ Server = Workspace:GetAttribute("ServerLuck"), Personal = OpenLuck.PersonalFactorOf(localPlayer) })
+		-- 01/12 (L-583) : comme le serveur (OpenLuck.ServerLuckFor : rien pour un compte restreint ou inconnu).
+		return OpenLuck.Bought({ Server = OpenLuck.ServerLuckFor(localPlayer), Personal = OpenLuck.PersonalFactorOf(localPlayer) })
 	end)
 	return if ok and type(luck) == "number" then luck else 1
 end

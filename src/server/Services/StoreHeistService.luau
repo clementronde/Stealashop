@@ -939,6 +939,8 @@ local function drawRarity(zone: number): string?
 	end
 	-- a486 (chance « R2 », OpenLuck.V2) : avec la chance du serveur, les raretés au-dessus de la plus basse de la zone
 	-- sont multipliées par elle, prises sur la plus basse (note d'a479, 5.0 point 4) ; sans V2 ni chance : rien ne change.
+	-- 01/12 (L-583) : stock commun du serveur, sans ouvreur : la chance du serveur entière (OpenLuck.ServerLuckFor(nil)) ;
+	-- le contenu tiré à l'ouverture, lui, suit la chance de l'ouvreur (rien pour un compte restreint).
 	local serverLuck = if OpenLuck.V2 then OpenLuck.Bought({ Server = Workspace:GetAttribute("ServerLuck") }) else 1
 	if serverLuck > 1 then
 		odds = OpenLuck.StockOdds(odds, Rarities.List, serverLuck)
@@ -975,14 +977,15 @@ end
 -- Mutation d'un objet sorti (DEV-131, L-084 point 3), tirée à la sortie (vague 32), jamais pour un objet
 -- TutorialOnly (qu'aucun tirage ne donne : garde-fou). L'ancien tirage du contenu à la mise en rayon
 -- (drawContent) est parti avec Features.ShelfOpen (vague 53).
-local function drawMutation(itemId: string): Mutations.Mutation?
+local function drawMutation(itemId: string, opener: Player?): Mutations.Mutation?
 	local item = Items.ById[itemId]
 	if item == nil or item.TutorialOnly then
 		return nil
 	end
 	-- a486 (chance « R2 », OpenLuck.V2) : les mutations d'effet × la chance du serveur (Config/Mutations.Roll).
 	if OpenLuck.V2 then
-		local serverLuck = OpenLuck.Bought({ Server = Workspace:GetAttribute("ServerLuck") })
+		-- 01/12 (L-583) : celle qui pèse sur l'ouvreur (OpenLuck.ServerLuckFor : rien pour un compte restreint).
+		local serverLuck = OpenLuck.Bought({ Server = OpenLuck.ServerLuckFor(opener) })
 		if serverLuck > 1 then
 			return Mutations.Roll(random, serverLuck)
 		end
@@ -2553,7 +2556,7 @@ end
 -- et par le bonus d'événement `event` (nil : ×1). `tableOn` = false : ×N = 1 (Config/ShelfOpen.Reveal.TableLuck).
 local function drawLuckV2(player: Player, tableOn: boolean, event: any): number
 	local personal = OpenLuck.PersonalFactorOf(player)
-	local server = Workspace:GetAttribute("ServerLuck")
+	local server = OpenLuck.ServerLuckFor(player) -- 01/12 (L-583) : rien pour un compte restreint ou inconnu
 	local skill = OpenLuck.SkillFactorOf(player)
 	local drawn = 1
 	local bought = OpenLuck.Bought({ Server = server, Skill = skill, Personal = personal })
@@ -2696,7 +2699,8 @@ local function drawShelfContent(
 	zones: { number }?,
 	floor: boolean?,
 	sizeOdds: { [string]: number }?,
-	zonesOnly: boolean? -- vague 56 (a181) : rareté absente de `zones` (hors Secret, Divine) : la rareté en dessous
+	zonesOnly: boolean?, -- vague 56 (a181) : rareté absente de `zones` (hors Secret, Divine) : la rareté en dessous
+	opener: Player? -- 01/12 (L-583) : l'ouvreur, pour la chance du serveur des mutations (nil : celle du serveur)
 ): (Content?, string)
 	-- Vague 76 (Cantin et Clément, 19/11) : sur un rayon de magasin (pas d'événement, `floor` absent), l'objet n'est
 	-- jamais d'une rareté absente de la zone (ShelfBoxes.ContentWeights limitée à `zone`).
@@ -2713,7 +2717,7 @@ local function drawShelfContent(
 			if order < info.Order and not zonesOnly then
 				warnOnce(`nowhere.{wanted}`, `aucun objet {wanted} tirable dans aucune zone (Config/Items) : un objet {rarityId} sort à la place`)
 			end
-			local mutation = drawMutation(itemId)
+			local mutation = drawMutation(itemId, opener)
 			if sizeOdds then
 				local total, size = 0, nil
 				for _, entry in Mutations.Sizes do
@@ -2814,7 +2818,7 @@ local function reveal(slot: Slot, box: ShelfBox, luck: number)
 		if box.Zone then
 			zones = { box.Zone }
 		end
-		final, drawnRarity = drawShelfContent(box.Rarity, itemZone, luck, zones, store.Event, store.SizeOdds, nextChance ~= nil or box.Zone ~= nil)
+		final, drawnRarity = drawShelfContent(box.Rarity, itemZone, luck, zones, store.Event, store.SizeOdds, nextChance ~= nil or box.Zone ~= nil, opener)
 	end
 	box.Model:SetAttribute(ShelfOpenState.StateAttribute, "Revealed")
 	discard(box)
@@ -2856,7 +2860,7 @@ local function startOpening(player: Player, slot: Slot, box: ShelfBox)
 	local luck = OpenLuck.Combine({
 		Table = drawLuck(),
 		Event = Workspace:GetAttribute("LiveEventShelfLuck"),
-		Server = Workspace:GetAttribute("ServerLuck"),
+		Server = OpenLuck.ServerLuckFor(player), -- 01/12 (L-583) : rien pour un compte restreint ou inconnu
 		Skill = OpenLuck.SkillFactorOf(player),
 	})
 	-- a486 : modèle de chance R2 (OpenLuck.V2) à la place, chance personnelle comprise ; coupé : la ligne d'au-dessus.
@@ -3212,7 +3216,7 @@ local function startReveal(player: Player, slot: Slot, box: ShelfBox)
 	local luck = OpenLuck.Combine({
 		Table = if config.TableLuck then drawLuck() else 1,
 		Event = if config.EventLuck then Workspace:GetAttribute("LiveEventShelfLuck") else nil,
-		Server = Workspace:GetAttribute("ServerLuck"),
+		Server = OpenLuck.ServerLuckFor(player), -- 01/12 (L-583) : rien pour un compte restreint ou inconnu
 		Skill = OpenLuck.SkillFactorOf(player),
 	})
 	-- a486 : modèle de chance R2 (OpenLuck.V2) à la place, chance personnelle comprise ; coupé : la ligne d'au-dessus.
@@ -3250,7 +3254,7 @@ local function startReveal(player: Player, slot: Slot, box: ShelfBox)
 		-- Contenu imposé par le tuto, sans tirage : ni mutation, ni poids tiré.
 		content = { Rarity = given.Rarity, ItemId = given.ItemId, Mutation = nil, Weight = config.TutorialWeight }
 	else
-		local drawn, wanted = drawShelfContent(box.Rarity, store.Zone, luck)
+		local drawn, wanted = drawShelfContent(box.Rarity, store.Zone, luck, nil, nil, nil, nil, player)
 		drawnRarity = wanted
 		if drawn then
 			local weight = rollWeight(luck)

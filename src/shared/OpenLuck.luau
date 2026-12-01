@@ -39,6 +39,10 @@
 --   OpenLuck.PersonalFactor(value, endsAt, now) -> number    value si finie ≥ 1 et endsAt > now ; 1 sinon
 --   OpenLuck.PersonalFactorOf(player) -> number              PersonalFactor des attributs du joueur (0 sans V2 : ×1)
 --   OpenLuck.Bought(parts) -> number                         Personal × Skill × Server (chaque facteur ≥ 1)
+--   OpenLuck.ServerLuckFor(player?) -> any                   01/12 (L-583) : la chance du serveur qui pèse sur ce joueur
+--        (attribut ServerLuck du Workspace) seulement si la règle Roblox de son compte, lue par le serveur, permet les
+--        objets payants au hasard (attribut PaidRandomItems = « allowed ») ; restreint ou règle encore inconnue : nil
+--        (chances gratuites). Sans joueur (rayons mis en stock, pluie d'objets) : la chance du serveur.
 --   OpenLuck.Shift(weights, base, isRare, factor) -> { number }
 --        poids relatifs : ceux d'indice isRare(i) × factor, la hausse prise sur weights[base] (jamais sous 0) ; le
 --        tirage ramène le total à 100 %. factor ≤ 1 ou illisible : une copie inchangée.
@@ -118,6 +122,18 @@ end
 
 function OpenLuck.Bought(parts: { Server: any, Skill: any, Personal: any? }): number
 	return stack(parts.Server, parts.Skill, parts.Personal)
+end
+
+-- 01/12 (Cantin, avant l'ouverture de la Server Luck : « conserver les probabilités gratuites pour un joueur restreint ou
+-- dont la règle est encore inconnue ») : Roblox classe les boosts de luck parmi les modificateurs payants de
+-- probabilités ; un joueur restreint ne profite pas de la Server Luck achetée par un autre. Lu par le serveur (tirages)
+-- et par le client (chances affichées) : les deux voient la même chose.
+function OpenLuck.ServerLuckFor(player: Player?): any
+	local value = (workspace :: any):GetAttribute("ServerLuck")
+	if player == nil then
+		return value
+	end
+	return if player:GetAttribute("PaidRandomItems") == "allowed" then value else nil
 end
 
 function OpenLuck.PersonalFactor(value: any, endsAt: any, now: number): number

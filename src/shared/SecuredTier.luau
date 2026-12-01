@@ -98,7 +98,7 @@ function SecuredTier.LuckyFor(player: Player, itemId: string, mutation: any): bo
 	end
 	local okBought, bought = pcall(function(): number
 		return OpenLuck.Bought({
-			Server = Workspace:GetAttribute("ServerLuck"),
+			Server = OpenLuck.ServerLuckFor(player), -- 01/12 (L-583)
 			Skill = OpenLuck.SkillFactorOf(player),
 			Personal = OpenLuck.PersonalFactorOf(player),
 		})

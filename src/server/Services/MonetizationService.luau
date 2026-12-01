@@ -273,7 +273,8 @@ local MESSAGES = {
 	-- 01/12 (L-583) : V0 proposés. Reçu d'un objet payant au hasard tant que la règle du compte n'a pas pu être lue.
 	PaidRandomRetry = "We couldn't check your account yet. Your purchase is on hold, try again in a moment.",
 	-- 01/12 (L-583) : V0 proposé. Reçu payé, restriction du compte confirmée : rien donné ; %s = code d'aide (heldCode).
-	PaidRandomHeld = "This item isn't available on your account, so it wasn't delivered. You won't need to buy it again: contact us with support code %s.",
+	-- 01/12 (Cantin) : V1, aide par le groupe Roblox du jeu ; le joueur garde son code et ne rachète rien.
+	PaidRandomHeld = "This item isn't available on your account, so it wasn't delivered. Don't buy it again: keep your support code %s and ask for help in our Roblox group.",
 }
 
 -- a489 (décision de Cantin, a479) : dose de chance personnelle du produit Luck3 (Config/ShelfOpen.LuckV2). Don seulement
@@ -1428,7 +1429,8 @@ end
 --     code d'aide, Stage Restricted, message au joueur avec le code, et une trace dans le profil : HeldReceipts[PurchaseId]
 --     = { ProductId, Key, Code, First, Last, Seen } (au plus HELD_MAX, les plus anciennes partent). La trace part quand le
 --     reçu est enfin donné (restriction levée). Procédure de prise en charge : passation, risque 12.
--- Pas tranché (passation, risque 12) : un joueur restreint profite de la Server Luck achetée par un autre joueur.
+-- Server Luck achetée par un autre joueur (Cantin, 01/12) : un compte restreint ou dont la règle est encore inconnue garde
+-- les chances gratuites (OpenLuck.ServerLuckFor, lu au tirage et à l'affichage).
 local POLICY_ATTRIBUTE = "PaidRandomItems"
 local POLICY_RETRIES = 3 -- V0 proposé (01/12) : relectures au départ du joueur après une erreur
 local POLICY_RETRY_SECONDS = 20 -- V0 proposé (01/12)

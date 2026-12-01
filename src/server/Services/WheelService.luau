@@ -195,7 +195,8 @@ local function drawLucky(player: Player): number?
 	if OpenLuck == nil or OpenLuck.V2 ~= true then
 		return nil
 	end
-	local luck = OpenLuck.Bought({ Server = Workspace:GetAttribute("ServerLuck"), Personal = OpenLuck.PersonalFactorOf(player) })
+	-- 01/12 (L-583) : chance du serveur seulement pour un compte permis (OpenLuck.ServerLuckFor).
+	local luck = OpenLuck.Bought({ Server = OpenLuck.ServerLuckFor(player), Personal = OpenLuck.PersonalFactorOf(player) })
 	local rareMax = (Wheel :: any).LuckRareMaxWeight
 	if luck <= 1 or type(rareMax) ~= "number" then
 		return nil

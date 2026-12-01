@@ -27,6 +27,9 @@
 --   ChanceDetails.Wheel(parts, bestZone) -> { { Index: number, Label: string, Percent: number, Items: { Line }? } }
 --        Items : pour un secteur colis, P(objet) sur un tour complet (déjà multipliée par la chance du secteur)
 --   ChanceDetails.ItemPercent(zone, boxRarity, itemId, parts) -> number?   un objet d'une caisse, toutes versions
+--   ChanceDetails.PartsOf(player) -> Parts   01/12 (L-583) : les bonus qui pèsent VRAIMENT sur ce joueur, comme le serveur
+--        les lit (Server : OpenLuck.ServerLuckFor, rien pour un compte restreint ou inconnu ; Skill ; Personal ; Event :
+--        LiveEventShelfLuck) ; pour « après l'achat », le facteur envisagé se pose ensuite dans Parts.
 
 local Shared = script.Parent
 local Config = Shared:WaitForChild("Config")
@@ -186,6 +189,15 @@ function ChanceDetails.Box(zone: number, boxRarity: string, parts: Parts?): { Ra
 	sortLines(rarityLines)
 	sortLines(itemLines)
 	return { Rarities = rarityLines, Items = itemLines }
+end
+
+function ChanceDetails.PartsOf(player: Player): Parts
+	return {
+		Server = OpenLuck.ServerLuckFor(player),
+		Skill = OpenLuck.SkillFactorOf(player),
+		Personal = OpenLuck.PersonalFactorOf(player),
+		Event = (workspace :: any):GetAttribute("LiveEventShelfLuck"),
+	}
 end
 
 function ChanceDetails.ItemPercent(zone: number, boxRarity: string, itemId: string, parts: Parts?): number?

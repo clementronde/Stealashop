@@ -99,7 +99,7 @@ local function scaleOf(payload: Payload): any
 	if OpenLuck and opener then
 		local ok, value = pcall(function(): number
 			return OpenLuck.Bought({
-				Server = Workspace:GetAttribute("ServerLuck"),
+				Server = OpenLuck.ServerLuckFor(opener), -- 01/12 (L-583) : comme le serveur
 				Skill = OpenLuck.SkillFactorOf(opener),
 				Personal = OpenLuck.PersonalFactorOf(opener),
 			})

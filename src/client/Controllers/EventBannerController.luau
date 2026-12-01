@@ -111,6 +111,11 @@ local function currentContent(): Content?
 	if not LUCK.Enabled then
 		return nil
 	end
+	-- 01/12 (L-583) : la chance du serveur ne compte pas pour un compte restreint ou dont la règle est encore inconnue
+	-- (OpenLuck.ServerLuckFor) : pas de bannière qui la promet.
+	if Players.LocalPlayer:GetAttribute("PaidRandomItems") ~= "allowed" then
+		return nil
+	end
 	local factor = Workspace:GetAttribute(LUCK.Attribute)
 	local left = untilAttribute(LUCK.EndsAtAttribute)
 	if type(factor) ~= "number" or factor ~= factor or factor <= 1 or left <= 0 then
