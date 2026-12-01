@@ -17,3 +17,12 @@
 3. Côté serveur, le vigile se tient à ~8 studs de la copie du porteur (écart reçu), soit ~25 studs (D) de la position estimée chez le joueur (copie + vitesse × 0,34 s).
 
 **Fichiers** : relevés `mesure-2026-12-01-DEV-zone3.csv` (n1 en entier à 10 Hz, n2 à n4 allégés, un relevé sur 2 à 4 en croisière ; colonnes : t depuis la prise, phase, écart reçu, écart estimé, D, marche demandée au vigile, vitesse réelle du vigile, marche du porteur, vitesse reçue du porteur, retard, distance à plat jusqu'à la zone safe).
+
+## Analyse et simulation (01/12, proposition, rien dans le jeu)
+
+Script : `py -I -X utf8 tools/ironix/poursuite/traces-zone3.py` (lit ce CSV ; relevés complets des 4 vols depuis cette version).
+
+- **Capture (code)** : en V3 avec ClientView (DEV), capture quand la place du vigile **vue par le joueur** (sa position 0,34 s plus tôt, `ClientView.Seen`) est à **3 studs** au plus (`Chase.ClientView.ContactReach`, DEV ; 4 en PROD) de la copie reçue du porteur, avec ligne de vue (`CatchReach.CanTouch`) ; ou quand ils se croisent à portée (`_LawCross`) ; ou porteur coincé (`StuckCatch`). En ligne droite, cet écart vu ≈ l'**écart estimé** (≈ 25 studs en croisière), pas l'écart reçu côté serveur (≈ 8).
+- **Vol 2 à 1,45 s** : écart reçu 2,7, estimé 19,3. Le vigile est parti à 11,6 studs d'un porteur encore presque arrêté ; le porteur accélère (52 studs/s reçus), sa copie sur le serveur a 0,34 s de retard, donc sur son écran il est ~17,7 studs devant elle. Le vigile vu (0,34 s plus tôt) est à ~19 studs : pas de capture, c'est voulu (a416).
+- **1re arrivée à D et croisière stable** : vol 1 : croisière stable (vigile à sa base) dès 3,64 s, écart 26,4, puis l'écart passe sous D+1 à 4,40 s sans changement de régime ; vol 2 : vigile parti dans D, croisière à 2,01 s ; vol 3 : les deux à 3,11 s ; vol 4 : D atteinte à 1,45 s, puis le vigile ralentit en sortant du magasin (4,7 studs/s à 1,80 s), l'écart rouvre à 39,7, croisière stable seulement à 3,76 s.
+- **Simulation** (après le début de la croisière stable, rapprochement monté en 1 s, capture à 3 studs d'écart vu) : actuel, personne n'est attrapé, même à 0,25 ×. Variante linéaire 15 × (1 − r) ou quadratique 30 × (1 − r)², r = Speed affichée / panneau, sous 1 × et hors zone 1 : 0,9 × arrive en safe (écart restant 19,5 à 25,5) ; 0,5 × attrapé à 6 studs de la safe (croisière tardive) ou 72 studs avant (croisière tôt). Valeur à arbitrer après essai.
