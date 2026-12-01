@@ -1190,14 +1190,19 @@ local function publishLuck()
 		Workspace:SetAttribute(config.Attribute, nil)
 		Workspace:SetAttribute(config.EndsAtAttribute, nil)
 		Workspace:SetAttribute(config.ByAttribute, nil)
+		Workspace:SetAttribute(config.QueuedMaxAttribute, nil)
 		return
 	end
 	local left = 0
+	local queuedMax: number? = nil -- 01/12 (L-583) : plus fort facteur en attente derrière celui qui tourne
 	for _, other in luckQueue do
 		if other.multiplier == slice.multiplier then
 			left += other.remaining
+		elseif queuedMax == nil or other.multiplier > queuedMax then
+			queuedMax = other.multiplier
 		end
 	end
+	Workspace:SetAttribute(config.QueuedMaxAttribute, queuedMax)
 	local endsAt = serverNow() + left
 	local shown = Workspace:GetAttribute(config.EndsAtAttribute)
 	if Workspace:GetAttribute(config.Attribute) ~= slice.multiplier or type(shown) ~= "number" or math.abs(shown - endsAt) > 0.5 then

@@ -482,6 +482,9 @@ local Monetization = {
 		Attribute = "ServerLuck",
 		EndsAtAttribute = "ServerLuckEndsAt",
 		ByAttribute = "ServerLuckBy",
+		-- 01/12 (L-583) : plus fort facteur des tranches en attente derrière le facteur qui tourne (les tranches de même
+		-- facteur que lui le prolongent et n'y comptent pas) ; absent : aucune. Lu par ChanceDetails.ServerLuckQueue.
+		QueuedMaxAttribute = "ServerLuckQueuedMax",
 		AnnounceKind = "Announce", -- Notify à tous, comme l'annonce d'un objet Légendaire (Config/Unbox.AnnounceKind)
 		-- Textes V0 (anglais) : acheteur, « ×8 », durée ; Queued ajoute le facteur en cours.
 		Messages = {

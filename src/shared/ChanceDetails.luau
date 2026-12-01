@@ -33,6 +33,11 @@
 --   ChanceDetails.ServerLuckNow() -> number?                  le facteur de Server Luck en cours (attribut du Workspace)
 --   ChanceDetails.ServerLuckAfter(factor) -> number           celui qui tournera juste après l'achat d'un facteur : la file
 --        de MonetizationService fait tourner le plus fort (un ×2 acheté pendant un ×8 attend la fin du ×8)
+--   ChanceDetails.ServerLuckQueue(factor) -> "Active" | "Next" | "Queued"   01/12 (L-583) : où irait ce facteur acheté
+--        maintenant : Active (aucun bonus, ou au moins aussi fort que celui qui tourne : il tourne ou le prolonge), Next
+--        (il prendra le relais : aucune tranche en attente au moins aussi forte, la plus ancienne passant d'abord à
+--        égalité), Queued (sinon). Lit ServerLuck et ServerLuckQueuedMax du Workspace (MonetizationService). Les chances
+--        « quand il sera actif » : le facteur lui-même.
 --   ChanceDetails.Wheel(parts, bestZone) -> { { Index: number, Label: string, Percent: number, Items: { Line }? } }
 --        Items : pour un secteur colis, P(objet) sur un tour complet (déjà multipliée par la chance du secteur)
 --   ChanceDetails.ItemPercent(zone, boxRarity, itemId, parts) -> number?   un objet d'une caisse, toutes versions
@@ -49,6 +54,7 @@ local ShelfBoxes = require(Config:WaitForChild("ShelfBoxes")) :: any
 local Zones = require(Config:WaitForChild("Zones")) :: any
 local Wheel = require(Config:WaitForChild("Wheel")) :: any
 local Rewards = require(Config:WaitForChild("Rewards")) :: any
+local Monetization = require(Config:WaitForChild("Monetization")) :: any
 local OpenLuck = require(Shared:WaitForChild("OpenLuck")) :: any
 local ZoneBoxOdds = require(Shared:WaitForChild("ZoneBoxOdds")) :: any
 
@@ -283,6 +289,16 @@ end
 
 function ChanceDetails.ServerLuckAfter(factor: number): number
 	return math.max(ChanceDetails.ServerLuckNow() or 1, factor)
+end
+
+function ChanceDetails.ServerLuckQueue(factor: number): string
+	local now = ChanceDetails.ServerLuckNow()
+	if now == nil or factor >= now then
+		return "Active"
+	end
+	local queued = (workspace :: any):GetAttribute(Monetization.ServerLuck.QueuedMaxAttribute)
+	local waiting = if type(queued) == "number" and queued == queued then queued else 0
+	return if waiting < factor then "Next" else "Queued"
 end
 
 function ChanceDetails.Wheel(parts: Parts?, bestZone: number): { any }
