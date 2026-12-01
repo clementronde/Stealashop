@@ -53,13 +53,27 @@ RefMT.__index = function(self, key)
 	if key == "FindFirstChild" or key == "WaitForChild" then
 		return function(_, name)
 			local child = if path == "" then name else path .. "/" .. name
-			return if SOURCES[child] ~= nil then ref(child) else nil
+			if SOURCES[child] ~= nil then
+				return ref(child)
+			end
+			-- Un dossier (Config) : présent si un module des sources est dedans.
+			for key in SOURCES do
+				if string.sub(key, 1, #child + 1) == child .. "/" then
+					return ref(child)
+				end
+			end
+			return nil
 		end
 	end
 	return ref(if path == "" then key else path .. "/" .. key)
 end
 
 local loaded = {}
+-- Oublie les modules déjà chargés : l'outil qui change SOURCES en mémoire (sim-v1 : interrupteurs, arme ajoutée)
+-- recharge ensuite les modules à neuf. Sans appel, rien ne change.
+function oublieModules()
+	table.clear(loaded)
+end
 function charge(path)
 	if loaded[path] ~= nil then
 		return loaded[path]
