@@ -50,3 +50,15 @@ Décision : à 1 ×, une bonne fuite atteint la safe pendant que le vigile revie
 | 1 × + 60 s de tapis (r = 1,0024) | safe, 5,5 | safe, 5,5 à 6,5 |
 
 **À signaler avant de toucher à l'économie** : une minute de tapis au niveau 25 avec Hyperspace ne donne que +0,24 % de Speed au panneau de zone 6 (3×10^13), soit +0,006 stud/s de marche ; la marge à 1 × ne bouge que de ~0,3 stud (par la pente au-dessus du panneau), pas par la marche.
+
+### Play de Cantin, zone 6, réglage gardé (01/12, soir) — ressenti « nickel »
+
+Vrais vols (vitrines à 1 PV pour ce Play, Speed posée par le relevé, rendue après chaque vol ; lignes `LABM` de la sortie de Studio).
+
+| Vol | Départ du vigile | Rampe | Fin | Simulé |
+| --- | --- | --- | --- | --- |
+| 1 × | à 24,1 studs, parti à 1,06 s | 1,19 s, écart estimé 30,5, 799 studs de la safe | **safe à 10,55 s**, écart estimé mini 5,4 (2,4 au-delà de la portée) | 5,2 à 6,2 |
+| 0,75 × | à 38,4 studs, parti à 1,07 s | 1,87 s, écart 35,7, 797 studs | **attrapé à 346 studs de la safe** (7,56 s) | 185 à 313 |
+| 0,5 × | à 53,1 studs, parti à 1,12 s | 4,40 s (approche longue), écart 45,6, 521 studs | **attrapé à 244 studs de la safe** (7,61 s) | 297 à 463 |
+
+À noter : à 0,5 ×, la rampe n'a démarré qu'à 4,40 s (vigile parti loin, 310 studs déjà courus) ; capture à 244 studs, à peine plus tôt que le vol de référence (229,5). Le reste colle à la simulation (1 × de justesse, 0,75 × attrapé avant).
