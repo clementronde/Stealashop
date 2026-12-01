@@ -134,6 +134,9 @@
 --   MonetizationService.AddCashBoost(player, seconds) -> boolean
 --       Boost ×2 argent : prolonge celui en cours de `seconds` (pour les récompenses, DEV-101) ; false
 --       si le profil n'est pas chargé ou la durée invalide. Sans yield.
+--   MonetizationService.PaidRandomPolicy(player) -> "allowed" | "restricted" | "unavailable"
+--       01/12 (L-583) : règle Roblox des objets payants au hasard pour ce joueur, lue par le SERVEUR (voir « Objets
+--       payants au hasard » plus bas). Yield au 1er appel d'un joueur ; ensuite gardée pour la session, sans yield.
 --   MonetizationService.StartGiftReveal(player, itemId, startRarity?, chance?, effect?, boxZone?) -> boolean
 --       a517 : boxZone = zone écrite « ZONE N » sur le colis (UnboxService.GiveZoneBoxItem, TagZone), sinon nil
 --   MonetizationService.StartWheelReveal(player, itemId, startRarity?, chance?, effect?, boxZone?, show?) -> boolean
@@ -266,6 +269,8 @@ local MESSAGES = {
 	PersonalLuck = "×%s Luck for %s min: rarer boxes!",
 	-- 29/11 (don raté) : achat payé dont le don a échoué, gardé dans PendingGrants et redonné plus tard. V0 proposé.
 	PurchasePending = "Your purchase will be delivered shortly.",
+	-- 01/12 (L-583) : V0 proposés. Reçu d'un objet payant au hasard tant que la règle du compte n'a pas pu être lue.
+	PaidRandomRetry = "We couldn't check your account yet. Your purchase is on hold, try again in a moment.",
 }
 
 -- a489 (décision de Cantin, a479) : dose de chance personnelle du produit Luck3 (Config/ShelfOpen.LuckV2). Don seulement
@@ -1402,8 +1407,65 @@ local function logPending(player: Player, key: string, stage: string, tries: num
 	end
 end
 
+-- Objets payants au hasard (01/12, L-583 ; Cantin : « vérifie ArePaidRandomItemsRestricted côté serveur avant de
+-- proposer l'achat concerné et avant de consommer un tour ou un ticket payant ») ---------------------------------------
+-- Règle Roblox (create.roblox.com/docs/production/monetization/paid-random-items) : PolicyService
+-- :GetPolicyInfoForPlayerAsync(player).ArePaidRandomItemsRestricted, lu ici par le serveur. Réponse claire gardée pour
+-- la session (« allowed » ou « restricted ») et publiée dans l'attribut du Player PaidRandomItems, que le client lit
+-- avant de proposer un achat (RobuxShopController : cartes de chance) ; erreur ou réponse inattendue : « unavailable »,
+-- rien de gardé ni publié, relu au prochain besoin (et POLICY_RETRIES fois au départ du joueur).
+-- Concernés (isPaidRandom) : les lots de la caisse exclusive, la dose Luck3 et les tranches de Server Luck (l'achat du
+-- boost par ce joueur) ; les tours de roue achetés (WheelService, au moment de les jouer). Un reçu concerné tout neuf
+-- n'est donné qu'avec « allowed » : « restricted » ou « unavailable » répondent NotProcessedYet (rien donné, rien noté,
+-- Roblox rappelle le reçu plus tard : nouvel essai). Un reçu déjà noté (Purchases ou PendingGrants) n'est jamais bloqué.
+-- Pas tranché (passation, risque 12) : un joueur restreint profite de la Server Luck achetée par un autre joueur.
+local POLICY_ATTRIBUTE = "PaidRandomItems"
+local POLICY_RETRIES = 3 -- V0 proposé (01/12) : relectures au départ du joueur après une erreur
+local POLICY_RETRY_SECONDS = 20 -- V0 proposé (01/12)
+local policies: { [Player]: string } = {}
+
+local function paidRandomPolicy(player: Player): string
+	local known = policies[player]
+	if known ~= nil then
+		return known
+	end
+	local ok, info = pcall(function(): any
+		return (game:GetService("PolicyService") :: any):GetPolicyInfoForPlayerAsync(player)
+	end)
+	if ok and type(info) == "table" and type(info.ArePaidRandomItemsRestricted) == "boolean" then
+		local verdict = if info.ArePaidRandomItemsRestricted then "restricted" else "allowed"
+		if player.Parent == Players then
+			policies[player] = verdict
+			player:SetAttribute(POLICY_ATTRIBUTE, verdict)
+		end
+		return verdict
+	end
+	log(`{player.Name} : PolicyService pas lu ({if ok then "réponse inattendue" else tostring(info)}) : objets payants au hasard en attente`)
+	return "unavailable"
+end
+
+-- Lecture au départ du joueur, pour que le client sache tout de suite s'il peut proposer ces achats. Yield.
+local function primePolicy(player: Player)
+	for attempt = 0, POLICY_RETRIES do
+		if attempt > 0 then
+			task.wait(POLICY_RETRY_SECONDS)
+		end
+		if player.Parent ~= Players or policies[player] ~= nil then
+			return
+		end
+		if paidRandomPolicy(player) ~= "unavailable" then
+			return
+		end
+	end
+end
+
+local function isPaidRandom(sale: Sale): boolean
+	local key = sale.product.Key
+	return key == "Crate" or key == PERSONAL_LUCK_KEY or sale.product.Luck ~= nil
+end
+
 -- Un achat de `sale` (produit `productId`) par `player` (profil chargé), identifié par `purchaseId` : idempotent (voir
--- l'en-tête). Yield (attente de la sauvegarde).
+-- l'en-tête). Yield (attente de la sauvegarde ; 01/12 : lecture de la règle des objets payants au hasard).
 local function processSale(player: Player, data: Data, sale: Sale, productId: number, purchaseId: string): Enum.ProductPurchaseDecision
 	local purchases = (data :: any).Purchases
 	if type(purchases) ~= "table" then
@@ -1412,6 +1474,21 @@ local function processSale(player: Player, data: Data, sale: Sale, productId: nu
 	end
 	local key = sale.product.Key
 	local pending = pendingOf(data)
+	-- 01/12 (L-583) : objet payant au hasard tout neuf : la règle du compte d'abord (yield possible, avant le don d'un
+	-- seul tenant ; le reçu est relu ensuite).
+	if isPaidRandom(sale) and purchases[purchaseId] == nil and pending[purchaseId] == nil then
+		local verdict = paidRandomPolicy(player)
+		if verdict ~= "allowed" then
+			warn(`[MonetizationService] {player.Name} : {key} pas donné (objets payants au hasard : {verdict}), reçu {purchaseId} laissé pour plus tard (NotProcessedYet)`)
+			if verdict == "unavailable" and player.Parent == Players then
+				notify(player, MESSAGES.PaidRandomRetry)
+			end
+			return Enum.ProductPurchaseDecision.NotProcessedYet
+		end
+		if player.Parent ~= Players then
+			return Enum.ProductPurchaseDecision.NotProcessedYet
+		end
+	end
 	if purchases[purchaseId] == nil and pending[purchaseId] == nil then
 		local problem = cannotGrant(player, data, sale)
 		if problem then
@@ -1652,6 +1729,7 @@ local function onPlayerAdded(player: Player)
 	if enabled then
 		task.spawn(checkPasses, player)
 	end
+	task.spawn(primePolicy, player) -- 01/12 (L-583) : règle des objets payants au hasard (attribut PaidRandomItems)
 end
 
 local function onProfileLoaded(player: Player)
@@ -1874,6 +1952,11 @@ local function giftReveal(player: Player, itemId: string, startRarity: string?, 
 	return why == nil
 end
 
+-- 01/12 (L-583) : voir « Objets payants au hasard ». Yield au 1er appel d'un joueur.
+function MonetizationService.PaidRandomPolicy(player: Player): string
+	return paidRandomPolicy(player)
+end
+
 function MonetizationService.StartGiftReveal(player: Player, itemId: string, startRarity: string?, chance: number?, effect: string?, boxZone: number?): boolean
 	return giftReveal(player, itemId, startRarity, chance, effect, boxZone, nil)
 end
@@ -2084,6 +2167,7 @@ function MonetizationService.Init()
 			states[player] = nil
 		end)
 		skipTargets[player] = nil -- a520 : un reçu plus tard (autre serveur) va à l'objet qui attend le plus
+		policies[player] = nil -- 01/12 (L-583) : relue au prochain serveur
 		local reveal = crateRevealOf[player] -- a294 : son ouverture de caisse en cours, finie (RevealEnded pour les autres)
 		if reveal then
 			reveal.pending = {} -- a297 : joueur parti, aucun message (Parent vaut encore Players pendant PlayerRemoving)

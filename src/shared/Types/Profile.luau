@@ -210,7 +210,8 @@ export type Quests = {
 -- Roue de la fortune (vague 80, a266). Écrit par WheelService seulement.
 export type Wheel = {
 	FreeDay: number, -- jour UTC du dernier tour gratuit (0 = jamais)
-	Extra: number, -- tours en plus gardés (Robux, pas encore en vente)
+	Extra: number, -- tours en plus gardés (Robux, pas encore en vente) ; 01/12 (L-583) : tours ACHETÉS seulement (un tour
+	-- gagné en jouant aurait besoin de son propre compteur : WheelService contrôle les tours en plus comme payants)
 }
 
 -- GC6 (a409, MAJ 6, DEV-140) : classements hebdomadaires. Écrit par WeeklyLeaderboardService seulement.

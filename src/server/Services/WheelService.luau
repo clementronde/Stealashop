@@ -20,6 +20,11 @@
 -- Tours en plus en Robux : coupés tant que Config/Wheel.ExtraSpin.ProductId = 0 ; WheelService.AddSpins est prêt
 -- pour le jour où MonetizationService aura un produit (rien n'est branché). a511 (L-481) : un tour payant est un objet
 -- payant au hasard pour Roblox : l'achat ne s'ouvre que si WheelController.CanBuySpins() (PolicyService, chances affichées).
+-- 01/12 (L-583) : le serveur le vérifie aussi avant de JOUER un tour acheté : le tour gratuit du jour (FreeDay, gagné en
+-- jouant) part toujours en premier et sans contrôle ; un tour en plus (Extra : tours ACHETÉS seulement, jamais un tour
+-- gagné en jouant, qui aurait besoin de son propre compteur) n'est joué qu'avec MonetizationService.PaidRandomPolicy =
+-- « allowed ». « restricted » : refusé (message) ; « unavailable » (règle pas encore lue) : refusé sans rien débiter,
+-- message pour réessayer (la règle est relue au clic suivant).
 --
 -- Télémétrie : argent gagné en économie (genre WheelReward, SKU Wheel_<secteur>) ; chaque tour en événement WheelSpin
 -- (champs Sector, Gift, Spin = Free ou Extra).
@@ -260,16 +265,45 @@ local function onSpinWheel(player: Player)
 	if not on() or not present[player] then
 		return
 	end
-	local wheel = wheelOf(player)
-	if wheel == nil then
+	local found = wheelOf(player)
+	if found == nil then
 		return
 	end
+	local wheel: WheelData = found
 	local day = today()
 	local free = freeReady(wheel)
 	if not free and wheel.Extra <= 0 then
 		notify(player, MESSAGES.NoSpin, "Warning")
 		publish(player)
 		return
+	end
+	if not free then
+		-- 01/12 (L-583) : tour acheté : règle Roblox des objets payants au hasard, lue par le serveur (yield au 1er
+		-- appel seulement), puis tout est relu avant le tour d'un seul tenant.
+		local policyOf = (MonetizationService :: any).PaidRandomPolicy
+		local okPolicy, verdict = pcall(policyOf, player)
+		if not okPolicy or verdict ~= "allowed" then
+			local restricted = okPolicy and verdict == "restricted"
+			log(`{player.Name} : tour acheté pas joué ({if okPolicy then tostring(verdict) else `erreur : {verdict}`}), rien débité`)
+			notify(player, if restricted then MESSAGES.PaidSpinRestricted else MESSAGES.PaidSpinRetry, "Warning")
+			publish(player)
+			return
+		end
+		if not on() or not present[player] then
+			return
+		end
+		local again = wheelOf(player)
+		if again == nil then
+			return
+		end
+		wheel = again
+		day = today()
+		free = freeReady(wheel)
+		if not free and wheel.Extra <= 0 then
+			notify(player, MESSAGES.NoSpin, "Warning")
+			publish(player)
+			return
+		end
 	end
 	-- a486 : tirage avec la chance R2 (drawLucky), sauf secteur imposé par un banc ; nil : le tirage d'avant.
 	if forced == nil then

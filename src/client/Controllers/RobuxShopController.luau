@@ -295,6 +295,9 @@ local REFRESH_INTERVAL = 1
 -- V0 proposé, absent du doc (L-071) : texte écrit à la place du prix quand on clique sur une offre
 -- qu'on ne peut pas encore acheter (vitrine, ou Id à 0), en anglais (L-036), et durée (s) de ce texte.
 local SOON_TEXT = "Soon"
+-- 01/12 (L-583) : V0 proposés, à la place du prix un instant (showSoon) quand le serveur refuse ou n'a pas encore lu la
+-- règle Roblox des objets payants au hasard pour ce compte.
+local POLICY_TEXT = { Restricted = "Unavailable", Retry = "Try again" }
 local SOON_DURATION = 2
 -- Vague 72 (a247, L-229) : son d'un achat Robux réussi.
 local BUY_SOUND = "Shop_Buy"
@@ -901,6 +904,17 @@ local function buy(card: Card)
 		reportOnce(`id0:{offer.key}`, `[RobuxShop] {offer.key} : Id à 0 dans Config/Monetization (pas encore créé sur le Creator Hub) : pas d'achat`)
 		showSoon(card)
 		return
+	end
+	-- 01/12 (L-583) : chance du serveur et dose Luck3 (elles changent les chances d'objets au hasard) : fenêtre d'achat
+	-- seulement si le SERVEUR a lu la règle Roblox du compte et qu'elle les permet (attribut PaidRandomItems de
+	-- MonetizationService ; absent : pas encore lue, on réessaie au clic suivant).
+	if product and (product.Luck ~= nil or offer.key == "Luck3") then
+		local policy = localPlayer:GetAttribute("PaidRandomItems")
+		if policy ~= "allowed" then
+			reportOnce(`policy:{offer.key}:{tostring(policy)}`, `[RobuxShop] {offer.key} : règle des objets payants au hasard « {tostring(policy)} » (serveur) : pas d'achat`)
+			showSoon(card, if policy == "restricted" then POLICY_TEXT.Restricted else POLICY_TEXT.Retry)
+			return
+		end
 	end
 	-- a485 (L-351, Cantin le 25/11) : +4 Displays avec Monetization.ExtraStands.Gate, fenêtre d'achat ouverte par le
 	-- serveur, qui la refuse tant que l'étage de la boutique n'est pas acheté (MonetizationService, remote

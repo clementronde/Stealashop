@@ -124,7 +124,7 @@ Le détail est dans la note de l'audit. L'essentiel :
     - l'inventaire des remotes ;
     - les fonctions éteintes, qui doivent rester inertes ;
     - la vérification de « rallumable sans republier » sur un serveur déjà démarré.
-    - avant d'ouvrir les ventes de boosts de luck et de tours de roue (Cantin, 01/12 ; L-583) : la vue « Détails des chances » (vrais % avant la dépense, données de `src/shared/ChanceDetails.luau`) accessible avant l'achat ; le refus par le SERVEUR des comptes que Roblox restreint (PolicyService) pour la roue payante et les boosts de luck (aujourd'hui : seul le client cache le bouton de la roue et de la caisse) ; le produit ×3 Luck à brancher.
+    - avant d'ouvrir les ventes de boosts de luck et de tours de roue (Cantin, 01/12 ; L-583) : la vue « Détails des chances » (vrais % avant la dépense, données de `src/shared/ChanceDetails.luau`) accessible avant l'achat ; le refus par le SERVEUR des comptes que Roblox restreint est fait (01/12, `MonetizationService.PaidRandomPolicy`, banc a584 : reçus de la caisse, de ×3 Luck et de la Server Luck, tours de roue achetés ; tour gratuit ouvert à tous ; `Wheel.Extra` = tours ACHETÉS seulement : un tour gagné en jouant aurait besoin de son propre compteur) ; restent le produit ×3 Luck à brancher (étape séparée de l'ouverture des ventes), le futur produit de tours de roue (ExtraSpin.ProductId = 0) à brancher par `WheelService.AddSpins` dans le reçu, et une décision : un compte restreint profite-t-il de la Server Luck achetée par un autre joueur (non tranché par la doc de Roblox) ?
 13. **Choix des modèles** : un script pour le déterministe, Haiku ou Sonnet à l'essai pour le simple et le borné, Opus ou Fable pour l'ambigu.
 
 ## 3. Points encore à arbitrer
