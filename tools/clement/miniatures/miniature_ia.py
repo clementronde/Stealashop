@@ -15,6 +15,8 @@
 #                                                ETIQUETTE_TAILLES="54,40,40,96;54,40,40,128", ETIQUETTE_ARC_EN_CIEL="0;1"
 # Autres ajouts facultatifs :
 #   EXCLAMATION="1000,500,150,-8"               « !! » de la bulle du vigile (BB_GuardShout) : centre x, y, corps, angle
+#   QUESTION="1010,460,400"                      « ? » blanc sur un objet en silhouette noire : centre du signe x, y, corps ;
+#                                                contour de la couleur de la silhouette (#060612), sans halo gris
 #   FLECHE="905,170,1085,200,835,318,24"        flèche rouge courbe : départ, point de contrôle, pointe, épaisseur
 #   FLECHE_ARC="250,280,125,-105,-260,30"       flèche rouge en arc de cercle : centre, rayon, angle de départ et
 #                                                d'arrivée (degrés, 0 = droite, 90 = bas), épaisseur ; trait plein,
@@ -208,6 +210,19 @@ def fleche(img):
     return img
 
 
+def question(img):
+    """« ? » blanc Montserrat Black centré sur (x, y), pour un objet mystère en silhouette noire : le contour reprend
+    le noir de la silhouette, pour que le signe reste net sans faire de tache grise autour."""
+    cx, cy, taille = (float(v) for v in os.environ["QUESTION"].split(","))
+    police = font("Montserrat-Black.ttf", int(taille))
+    d = ImageDraw.Draw(img)
+    g, t, dr, b = d.textbbox((0, 0), "?", font=police)
+    x, y = cx - (g + dr) / 2, cy - (t + b) / 2
+    d.text((x, y), "?", font=police, fill=(255, 255, 255), stroke_width=max(4, int(taille * 0.05)), stroke_fill=(6, 6, 18))
+    print("question", (int(cx), int(cy)), "corps", int(taille))
+    return img
+
+
 def main():
     source, dossier, texte, coin, nom = sys.argv[1:6]
     taille = int(sys.argv[6]) if len(sys.argv) > 6 else 150
@@ -242,6 +257,8 @@ def main():
         img = etiquette(img)
     if os.environ.get("EXCLAMATION"):
         img = exclamation(img)
+    if os.environ.get("QUESTION"):
+        img = question(img)
     chemin = os.path.join(dossier, nom)
     img.save(chemin, optimize=True)
     poids = os.path.getsize(chemin)

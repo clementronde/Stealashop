@@ -1,0 +1,15 @@
+Image 1: the item's icon, use it ONLY for the shape of the silhouette. (Prompt: prompt_miniatures.md, voleur générique, mode Chat, 29/11.)
+
+The thief sneaks on tiptoe toward a huge mysterious item, inside a fancy store at night with soft blue lighting and one warm spotlight. He comes from the left, three-quarter view, facing right, crouched low, one finger on his lips ("shh"), the other hand holding his loot sack over his shoulder, a cheeky greedy grin, wide shining eyes.
+On the right, on a marble and gold museum plinth (the request asks for this plinth), stands the item from Image 1, but rendered as a PURE BLACK SILHOUETTE: one solid flat black shape (#060612) with no inner detail at all, only its outline is recognizable. A thin glowing rainbow rim light runs along its edges (red, gold, green, blue, purple) and rainbow sparkles float around it. The silhouette is clearly taller than the thief, about 55 % of the image height. Keep the middle of the silhouette plain black: we add a big white question mark on it afterwards.
+The faces and the rainbow glow stay bright and warm on the deep blue night. In the foreground, a few colorful chunky Roblox blocks with studs on the floor, slightly out of focus.
+Leave the upper right corner (about 45 % of the width and a quarter of the height, starting a little below the top edge) empty of faces and of the silhouette: we add a big text there afterwards. Also leave a little empty space just above the top of the silhouette, for two red exclamation marks we add afterwards.
+No text, no symbols, no question mark, no exclamation mark in the image.
+
+Retouche envoyée ensuite (même conversation) :
+PREVIOUS OUTPUT is the canvas. Corrections:
+- Make the black silhouette on the plinth much bigger: about 1.6 times its current size, so it is clearly taller and wider than the thief (about 65 % of the image height). Keep the same shape, the same pure black, the same rainbow rim light and sparkles.
+- Make the plinth under it a little wider to fit, at the same place.
+- Keep the upper right corner (about 45 % of the width and a quarter of the height, starting a little below the top edge) as empty wall and night window, without the silhouette.
+- Keep the thief identical: same pose, same size, same place.
+Nothing else changes.

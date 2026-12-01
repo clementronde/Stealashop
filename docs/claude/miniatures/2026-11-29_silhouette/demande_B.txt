@@ -1,0 +1,8 @@
+Image 1: the item's icon, use it ONLY for the shape of the silhouette. (Prompt: prompt_miniatures.md, voleur générique, mode Chat, 29/11.)
+
+Inside a store, on a wooden shelf, a mystery crate has just burst open: rainbow light beams shoot up from it (red, gold, green, blue, purple). Rising out of the crate is the item from Image 1, rendered as a PURE BLACK SILHOUETTE: one solid flat black shape (#060612) with no inner detail, only its outline is recognizable, with a thin glowing rainbow rim light along its edges. The silhouette is clearly taller than the thief, about 55 % of the image height, on the right half. Keep the middle of the silhouette plain black: we add a big white question mark on it afterwards.
+The thief sneaks toward it on tiptoe from the left, three-quarter view, facing right, crouched low, both hands reaching out, his loot sack on his back, a sly greedy grin, wide shining eyes catching the rainbow light.
+Far in the background, small and out of focus, a shop guard in a blue uniform has his back turned and does not see him.
+Store: simple clean shelves, warm light, a few colorful chunky Roblox blocks with studs in the foreground, slightly out of focus.
+Leave the upper right corner (about 45 % of the width and a quarter of the height, starting a little below the top edge) empty of faces and of the silhouette: we add a big text there afterwards. Also leave a little empty space just above the top of the silhouette, for two red exclamation marks we add afterwards.
+No text, no symbols, no question mark, no exclamation mark in the image.
