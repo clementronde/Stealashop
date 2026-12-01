@@ -3,9 +3,14 @@
 -- d'AFFICHAGE de la luck (« ×N LUCK ») et de la cote (« 1 IN N ») de l'ouverture d'un colis de rayon de magasin PNJ, par
 -- zone ; réglages : Config/ShelfOpen.ZoneDisplay. Purement visuel : le tirage, les vrais nombres des journaux et de la
 -- télémétrie et Formulas.UnboxOdds ne changent pas. Sans Roblox (module pur, commun au serveur et au client).
---   luck(zone, s, bought)  bas × (haut / bas)^u × bought, u = ln(s) / ln(LuckRef) borné à [0, 1] ; s = la chance tirée
---                          avec les gains des coups, SANS la luck achetée ; bought (Server Luck, ×3 Luck, arbre) multiplie
---                          le nombre affiché sans remise à l'échelle (seule façon de dépasser le haut de la zone) ;
+--   luck(zone, s, bought)  L = s × bought, la vraie luck totale (s = la chance tirée avec les gains des coups, SANS la
+--                          luck achetée ; bought = Server Luck, ×3 Luck, arbre) ; affiché : bas × (haut / bas)^u ×
+--                          max(L / LuckRef, 1), u = ln(L) / ln(LuckRef) borné à [0, 1]. 01/12 (Cantin : « plus le
+--                          multiplicateur de chance derrière est grand, plus le nombre doit être grand ») : fonction de L
+--                          seule, strictement croissante dès L ≥ 1 et continue en LuckRef ; avant, la luck achetée
+--                          multipliait à part (×8 acheté montrait ×8, ×6 tiré montrait ×9,4) et la chance tirée plafonnait à
+--                          LuckRef (×80 montrait comme ×40). Au-delà de LuckRef (achats, événement), le haut de la zone
+--                          est dépassé en proportion ;
 --   odds(zone, n)          bas × (haut / bas)^v, v = ln(n) / ln(OddsRef) borné à [0, 1] ; n = la vraie cote du plan ;
 --   ease(t)                1 − (1 − t)^Ease : montée rapide puis lente (Ease = 2 : 0,44 à 25 %, 0,75 à 50 %) ;
 --   rise(zone, kind, final, t)  valeur montrée à la part t de l'ouverture : bas × (final / bas)^ease(t), de bas à final ;
@@ -15,7 +20,8 @@
 -- est le haut de la précédente (aucune valeur d'une zone sous une valeur de la zone d'en dessous).
 -- Interrupteur Features.ZoneLuckScale (partout) ou ZoneLuckScaleDev (jeu DEV seulement, Config/ProductIds.IsDev) ;
 -- coupé, module ou réglages absents : on() = false, l'affichage d'avant. En variante B, le plus grand nombre affiché
--- vaut 1T (10^12) × la luck achetée, sous 2^53 : entier exact, jamais réutilisé dans un calcul.
+-- vaut 1T (10^12) × la vraie luck ÷ LuckRef au-delà de LuckRef : sous 2^53 tant que L < 360 000 ; jamais réutilisé dans
+-- un calcul.
 
 local ZoneLuckScale = {}
 
@@ -89,8 +95,10 @@ end
 
 function ZoneLuckScale.luck(zone: number, s: number, bought: number?): number
 	local lo, hi = boundsOf("Luck", zone)
-	local b = finite(bought) or 1
-	return lo * (hi / lo) ^ position(s, if DISPLAY then DISPLAY.LuckRef else nil) * math.max(b, 1)
+	local total = math.max(finite(s) or 1, 0) * math.max(finite(bought) or 1, 1)
+	local ref = if DISPLAY then finite(DISPLAY.LuckRef) else nil
+	local beyond = if ref ~= nil and ref > 1 then math.max(total / ref, 1) else 1
+	return lo * (hi / lo) ^ position(total, ref) * beyond
 end
 
 function ZoneLuckScale.odds(zone: number, n: number): number
