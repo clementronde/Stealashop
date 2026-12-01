@@ -48,6 +48,10 @@
 --   NpcAvoid.PlayerAhead(root, goal, speed) -> boolean   un joueur vient sur sa ligne, tout près (a269b)
 --   NpcAvoid.GuardAim(guard, position) -> Vector3 pour GuardService.moveTo (états Patrol, Return, Follow ; sinon suivi seul)
 --   NpcAvoid.Collide(model)                       met les pièces d'un témoin dans le groupe Avoid.Group
+-- 01/12 (Cantin : « enlève la collision des bots qui se baladent dans la map […] quand tu vas hyper vite, tu te prends
+-- plein de bots » ; Features.WitnessGhost / WitnessGhostDev) : le groupe Avoid.Group ne touche plus non plus les joueurs
+-- (groupes « Players » de PlayerCollisionService et « NightPass » du passage de nuit) : on traverse les témoins. Coupé :
+-- le contact d'avant.
 --   NpcAvoid.GetState(root) -> { Avoiding: boolean, Tracked: number, Other: BasePart? }   pour un test
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -57,6 +61,24 @@ local Witness = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("C
 
 local GUARD_GROUP = "Guards" -- le groupe de collision des vigiles (GuardService GUARD_GROUP)
 local DEFAULT_GROUP = "Default"
+-- 01/12 (Features.WitnessGhost) : mêmes noms que PLAYERS_GROUP et NIGHT_PASS_GROUP de PlayerCollisionService.
+local PLAYER_GROUPS = { "Players", "NightPass" }
+
+-- Features.WitnessGhost, ou WitnessGhostDev dans le jeu DEV et TEST (Config/ProductIds.IsDev), lu une fois.
+local ghostOn = (function(): boolean
+	local ok, on = pcall(function(): boolean
+		local config = (ReplicatedStorage :: any).Shared.Config
+		local features = require(config.Features) :: any
+		local ids = config:FindFirstChild("ProductIds")
+		local isDev = false
+		if ids ~= nil then
+			local okIds, result = pcall(require, ids :: any)
+			isDev = okIds and type(result) == "table" and (result :: any).IsDev == true
+		end
+		return features.WitnessGhost == true or (isDev and features.WitnessGhostDev == true)
+	end)
+	return ok and on == true
+end)()
 
 type Walker = {
 	root: BasePart,
@@ -487,6 +509,14 @@ local function groups(group: string): boolean
 			end
 			physics:CollisionGroupSetCollidable(group, group, false)
 			physics:CollisionGroupSetCollidable(group, GUARD_GROUP, false)
+			if ghostOn then
+				for _, name in PLAYER_GROUPS do
+					if not physics:IsCollisionGroupRegistered(name) then
+						physics:RegisterCollisionGroup(name)
+					end
+					physics:CollisionGroupSetCollidable(group, name, false)
+				end
+			end
 		end)
 		groupsReady = ok
 		if not ok then
