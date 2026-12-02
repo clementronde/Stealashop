@@ -80,6 +80,7 @@
 --   BotService.OnChanged(listener) -> déconnexion
 --       listener(plot?) à l'arrivée du bot (sa boutique) et à son départ (nil).
 --   BotService.IsChasing(player) -> boolean     vague 37 : le bot poursuit `player` (bulle du tuto)
+--   BotService.GetAvatar() -> Model?           a599 : l'avatar du bot en jeu (PvPChaseFeelService), nil sans lui
 --   BotService.IsGentle(player) -> boolean
 --       Point d'accroche (comme BatService.IsIntruder) : poursuite plus douce pour `player` ? false par défaut ;
 --       TutorialService le remplace (tuto en cours). Appelé sans yield, dans un pcall.
@@ -1262,6 +1263,12 @@ end
 function BotService.GetBotPlot(): Model?
 	local current = state
 	return if current then current.Plot else nil
+end
+
+-- a599 (Features.PvPChaseFeel, PvPChaseFeelService) : l'avatar du bot en jeu, nil s'il n'est pas (encore) posé.
+function BotService.GetAvatar(): Model?
+	local current = state
+	return if current then current.Avatar else nil
 end
 
 function BotService.IsBotPlot(plot: Model): boolean

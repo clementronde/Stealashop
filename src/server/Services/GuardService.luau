@@ -280,6 +280,12 @@
 --       conducteur, sans personnage, modèle sans Humanoid ou HumanoidRootPart). Voir plus bas.
 --   GuardService.IsInSafeZone(position) -> boolean        dans une zone safe (tag SafeZone)
 --   GuardService.FindGuardModel(name) -> Model?           un modèle du dossier Guards de Clément
+--   GuardService.SetFeelChaser(player, model?)
+--       a599 (Features.PvPChaseFeel) : poursuivant hors vigile annoncé par ChaseState tant qu'aucun vigile ne poursuit
+--       `player` (vol chez un joueur, PvPChaseFeelService) ; nil : retiré.
+-- a599 (02/12, Cantin), chacun derrière son interrupteur (X en PROD, XDev en DEV) : GuardThroughShutter (Guard/ShutterPass :
+-- rideau et porte des magasins PNJ dans un groupe de collision que « Guards » traverse) ; SingleChaser (_SingleChaser :
+-- un seul vigile de jour par magasin, celui qui rentre fait demi-tour au lieu qu'un nouveau sorte).
 --
 -- Conducteurs du camion (kind « Driver », L-083 point 3) : même poursuite, même capture et même coup
 -- que le vigile de jour (chemin, ligne de vue, Balance.Guard.CatchDistance, poussée au marqueur Impact
@@ -737,6 +743,17 @@ GuardService._ChaseRamp = (function(): any
 	end)
 	return if ok and type(result) == "table" then result else nil
 end)() :: any
+-- a599 (02/12, Features.GuardThroughShutter / …Dev) : rideau et porte des magasins PNJ traversés par les vigiles
+-- (Guard/ShutterPass, lancé par Start). Absent (faux arbres des bancs plus anciens) : comme avant.
+GuardService._ShutterPass = (function(): any
+	local ok, result = pcall(function(): any
+		return require((script.Parent :: any).Guard.ShutterPass)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)() :: any
+-- a599 (Features.PvPChaseFeel / …Dev, PvPChaseFeelService) : poursuivant « de ressenti » annoncé par ChaseState à un
+-- voleur chez un joueur quand aucun vigile ne le poursuit (SetFeelChaser) ; par joueur, le Model montré.
+GuardService._FeelChasers = setmetatable({}, { __mode = "k" }) :: any
 
 local guards: { Guard } = {} -- vigiles de jour
 -- Heure (os.clock) où le dernier vigile de jour d'un magasin est parti (rentré, effacé…) : la vitrine
@@ -1412,6 +1429,9 @@ local function refreshChaseState(player: Player)
 	end
 	local guard = chasedBy[player] or driverChasedBy[player] or nightChasedBy[player]
 	local model = if guard then guard.model else nil
+	if model == nil then
+		model = GuardService._FeelChasers[player] -- a599 (PvPChaseFeel) : nil hors vol chez un joueur, comme avant
+	end
 	if model == chaseSent[player] then
 		return
 	end
@@ -4171,6 +4191,11 @@ local function spawnGuard(player: Player?, store: Model, zone: number, template:
 		if chasedBy[player] ~= nil then
 			return nil -- un vigile par voleur (Balance.Guard.PerThief)
 		end
+		-- a599 (Features.SingleChaser / …Dev) : un seul vigile par magasin, toujours le même (_SingleChaser, plus bas).
+		local handled, reused = GuardService._SingleChaser(player, store, zone, intruder)
+		if handled then
+			return reused
+		end
 		if countChasing(store) >= Balance.Guard.MaxPerStore then
 			log(`{store.Name} : déjà {Balance.Guard.MaxPerStore} vigiles en poursuite, pas de vigile pour {player.Name}`)
 			return nil
@@ -5175,6 +5200,73 @@ function GuardService.FindGuardModel(name: string): Model?
 	return findGuardModel(name)
 end
 
+-- a599 (Cantin, 02/12, Features.SingleChaser / SingleChaserDev) : un seul vigile de jour par magasin poursuit, et c'est
+-- toujours le même. Appelé par spawnGuard pour un voleur pas encore poursuivi (prise sur le rayon, intrus de L-118, objet
+-- lié repris alors que son vigile est parti ou occupé). Renvoie (traité, vigile) : traité = false, la règle d'avant
+-- (réveil du vigile de ronde, ou un vigile sort du GuardSpawn dans les plafonds de 9.7).
+--   - un vigile de jour de ce magasin poursuit, attend de partir, attrape ou garde un objet au sol (Wait, Chase, Catch,
+--     Follow) : aucun second vigile (traité, nil) ;
+--   - sinon un vigile de ce magasin rentre (Tired, Return) : il fait demi-tour pour ce voleur (retarget, comme un objet
+--     lié repris : Chase.StartDelay puis poursuite), devient le sien (owner : son ancien voleur reçoit OnGuardGone,
+--     le magasin se rouvre pour lui) ;
+--   - sinon (ronde, fondu, aucun) : la règle d'avant.
+-- Coupé : (false, nil), exactement comme avant.
+GuardService._SingleChaser = function(player: Player, store: Model, zone: number, intruder: boolean?): (boolean, Guard?)
+	local switch = GuardService._Switch
+	if switch == nil or switch.On("SingleChaser") ~= true then
+		return false, nil
+	end
+	local busy: Guard? = nil
+	local back: Guard? = nil
+	for _, other in guards do
+		if other.alive and other.store == store and other.kind == "Day" and other.driver == nil then
+			local state = other.state
+			if state == "Wait" or state == "Chase" or state == "Catch" or state == "Follow" then
+				busy = other
+			elseif (state == "Tired" or state == "Return") and back == nil then
+				back = other
+			end
+		end
+	end
+	if busy then
+		log(`{store.Name} : {busy.label} est déjà sorti (SingleChaser), pas de second vigile pour {player.Name}`)
+		return true, nil
+	end
+	if back == nil then
+		return false, nil
+	end
+	local guard = back :: Guard
+	local body = bodyOf(player)
+	if body and isInSafeZone(body.Position) then
+		return true, nil
+	end
+	local previous = guard.owner
+	guard.owner = player
+	guard.intruder = intruder == true
+	guard.intruderUntil = nil
+	guard.zone = zone
+	guard.spawnedAt = os.clock()
+	if previous and previous ~= player then
+		for _, listener in table.clone(goneListeners) do
+			task.spawn(listener, previous, store)
+		end
+	end
+	log(`{guard.label} : fait demi-tour pour {player.Name} (SingleChaser : le même vigile, pas un nouveau)`)
+	retarget(guard, player)
+	return true, if guard.target == player then guard else nil
+end
+
+-- a599 (Features.PvPChaseFeel, PvPChaseFeelService) : `model` (un poursuivant hors vigile : garde du corps, avatar du bot,
+-- personnage du propriétaire volé) est annoncé à `player` par ChaseState(true, model) tant qu'aucun vigile ne le
+-- poursuit ; nil : retiré (ChaseState(false) si aucun vigile non plus). Un vigile passe toujours avant.
+function GuardService.SetFeelChaser(player: Player, model: Model?)
+	if GuardService._FeelChasers[player] == model then
+		return
+	end
+	GuardService._FeelChasers[player] = model
+	refreshChaseState(player)
+end
+
 function GuardService.StopNightPatrol(): number
 	nightToken += 1
 	nightHooks = nil
@@ -5249,6 +5341,9 @@ function GuardService.Start()
 	end
 	if GuardService._PathAvoid then
 		GuardService._PathAvoid.Start() -- f70c3 : modificateurs sur les présentoirs bas des magasins PNJ
+	end
+	if GuardService._ShutterPass then
+		GuardService._ShutterPass.Start() -- a599 : rideau et porte traversés par les vigiles (GuardThroughShutter)
 	end
 	CarryService.OnCarryStarted(onCarryStarted)
 	CarryService.OnCarryEnded(onCarryEnded)

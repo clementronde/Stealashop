@@ -934,6 +934,30 @@ local Features = {
 	RewardsV2 = false,
 	-- L-577 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	RewardsV2Dev = true,
+	-- a599 (Cantin, 02/12 : « les vigiles restent parfois bloqués ») : le rideau (`Shutter`) et la porte (`Door`) de chaque
+	-- magasin PNJ passent dans le groupe de collision GuardShutter (Guard/ShutterPass), qui touche tout comme « Default »
+	-- sauf le groupe « Guards » : vigiles de jour, de nuit, policiers et conducteurs les traversent, rideau baissé ou non ;
+	-- les joueurs restent bloqués comme avant. Revu toutes les 2 s (rallumable sans republier). Éteint en PROD (décision
+	-- C2) ; false = pièces rendues à « Default », exactement comme avant.
+	GuardThroughShutter = false,
+	-- a599 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GuardThroughShutterDev = true,
+	-- a599 (Cantin, 02/12 : « un seul vigile qui poursuit, toujours le même ») : un seul vigile de jour par magasin PNJ en
+	-- poursuite (au lieu de Balance.Guard.MaxPerStore) ; un vol, un intrus (L-118) ou un objet lié repris pendant qu'il
+	-- rentre (Tired, Return) le fait repartir lui (demi-tour) au lieu d'en sortir un neuf ; occupé (poursuite, capture,
+	-- garde d'un objet au sol) : personne d'autre ne sort. Seul un magasin sans aucun vigile de jour en jeu en fait sortir
+	-- un (ou réveille celui de la ronde, GuardDayPatrol). Éteint en PROD (décision C2) ; false = comme avant.
+	SingleChaser = false,
+	-- a599 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	SingleChaserDev = true,
+	-- a599 (Cantin, 02/12 : « même ressenti quand on vole chez un joueur ») : pendant le portage d'un objet volé dans une
+	-- boutique (joueur ou bot, payload PlayerItem), le voleur reçoit ChaseState(true, poursuivant) comme pour un vigile
+	-- (PvPChaseFeelService) : UI_Chase, MUS_Chase, sons du départ, bulle, contour rouge, HUD masqué, jauge et battements
+	-- de cœur. Poursuivant montré : le garde du corps (Bodyguards) qui le poursuit, sinon l'avatar du bot volé, sinon le
+	-- personnage du propriétaire volé. Aucune règle de jeu ne change. Éteint en PROD (décision C2) ; false = comme avant.
+	PvPChaseFeel = false,
+	-- a599 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	PvPChaseFeelDev = true,
 }
 
 export type Features = typeof(Features)
