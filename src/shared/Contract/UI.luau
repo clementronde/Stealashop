@@ -1244,6 +1244,8 @@ table.insert(UI.Billboards, {
 		-- a287 (2026-11-21) : la vraie cote « 1 IN N » (cachée sans plan) et le revenu « +$X/s » de l'objet révélé.
 		{ Path = "Odds", Class = "TextLabel", Optional = true, Note = "la cote finale n'est pas écrite sous l'objet" },
 		{ Path = "Income", Class = "TextLabel", Optional = true, Note = "le revenu de l'objet n'est pas écrit" },
+		-- L-568 (Features.RevealCardV2) : « NEW! », montré seulement à la première obtention de l'objet (Index de l'ouvreur).
+		{ Path = "NewBadge", Class = "TextLabel", Optional = true, Note = "pas de « NEW! » à la première obtention" },
 	} :: { Element },
 })
 

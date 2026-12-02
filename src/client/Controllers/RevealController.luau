@@ -34,6 +34,11 @@
 --      puis tout ce qui a été créé est détruit et tout ce qui a été caché est remis. Ouvreur parti : fin.
 -- Deux cinématiques en même temps (deux magasins) : deux scènes, chacune la sienne ; la caméra n'est prise que pour
 -- la sienne.
+-- L-568 (Features.RevealCardV2 / RevealCardV2Dev, Reveal/Card, Config/Reveal.Card) : les lignes de BB_Reveal apparaissent
+-- une par une (RevealOrder, RevealStagger, RevealPop) ; NewBadge montré seulement si l'objet n'était pas dans l'Index de
+-- l'ouvreur au début de la scène ; chez l'ouvreur, au Reveal, HUD caché (HudMask, clé Card.FocusKey) pendant
+-- Card.FocusSeconds[rareté] s à partir de Rare, jamais pendant une poursuite ; carte au haut de l'objet + la moitié de sa
+-- hauteur. Coupé : comme avant.
 --
 -- API (client, pour un banc ou la barre de commande) :
 --   RevealController.Play(payload)  joue une scène comme RevealStarted (payload = table aux noms du contrat)
@@ -64,6 +69,23 @@ local RevealFolder = script.Parent:WaitForChild("Reveal")
 local Logic = require(RevealFolder:WaitForChild("Logic"))
 local Ceiling = require(RevealFolder:WaitForChild("Ceiling"))
 local Shelf = require(RevealFolder:WaitForChild("Shelf")) -- a220 : le meuble casse sous un objet trop gros
+-- L-568 (Features.RevealCardV2 / RevealCardV2Dev) : BB_Reveal lu dans l'ordre, NEW!, HUD caché au moment fort, carte posée
+-- sur le haut de l'objet (Reveal/Card, Config/Reveal.Card). Module absent (arbre d'un banc) ou interrupteur coupé : comme avant.
+local Card: any = (function(): any
+	local module = RevealFolder:FindFirstChild("Card")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
+local function cardV2(): boolean
+	if Card == nil then
+		return false
+	end
+	local ok, on = pcall(Card.Enabled)
+	return ok and on == true
+end
 -- Vague 73 (a251, L-236) : la nouvelle ouverture du colis (Reveal/Unbox, Config/Unbox.New, Shared/UnboxPlan). Quand le
 -- serveur envoie un plan (RevealStarted.plan), l'étape Open<Rareté> est remplacée par l'étape « Unbox » : le colis au
 -- sol de l'allée, les actions du perso, les silhouettes ; son évènement « Burst » tire le marqueur Open, « Reveal » le
@@ -163,6 +185,11 @@ type Scene = {
 	holdT: number,
 	unbox: any, -- vague 73 : état de Reveal/Unbox (nil : cinématique d'avant)
 	maxT: number, -- plafond client de la scène (s)
+	v2: boolean, -- L-568 : Features.RevealCardV2, lu au début de la scène (gardé jusqu'à sa fin)
+	isNew: boolean, -- L-568 : objet absent de l'Index de l'ouvreur au début de la scène (NEW!)
+	card: any, -- L-568 : Reveal/Card.State des lignes de BB_Reveal qui apparaissent (nil : rien en cours)
+	cardLift: number?, -- L-568 : studs entre le haut de l'objet et le centre de la carte (nil : BoardOffset)
+	focusLeft: number?, -- L-568 : secondes de HUD caché qui restent (masque Reveal.Card.FocusKey posé)
 }
 
 local RevealController = {}
@@ -742,6 +769,51 @@ local function startReturn(scene: Scene, fade: any)
 	RunService:BindToRenderStep(RETURN_AFTER, Enum.RenderPriority.Camera.Value + 1, returnAfter)
 end
 
+-- L-568 : le joueur local est poursuivi (ChaseController.IsChased) ; contrôleur absent ou en erreur : non.
+local function chased(): boolean
+	local chase = sibling("ChaseController")
+	if chase == nil or type(chase.IsChased) ~= "function" then
+		return false
+	end
+	local ok, result = pcall(chase.IsChased)
+	return ok and result == true
+end
+
+-- L-568 : HUD caché au moment fort (masque Reveal.Card.FocusKey), posé au Reveal chez l'ouvreur, à partir de Rare, hors
+-- poursuite, pour Reveal.Card.FocusSeconds[rareté] s.
+local function startFocus(scene: Scene)
+	if not scene.v2 or not scene.opener or Card == nil or chased() then
+		return
+	end
+	local seconds = Card.FocusSeconds(scene.payload.Rarity)
+	if seconds <= 0 then
+		return
+	end
+	scene.focusLeft = seconds
+	HudMask.Push(Reveal.Card.FocusKey, Card.FocusSpec())
+end
+
+local function stopFocus(scene: Scene)
+	if scene.focusLeft == nil then
+		return
+	end
+	scene.focusLeft = nil
+	HudMask.Pop(Reveal.Card.FocusKey)
+end
+
+local function stepFocus(scene: Scene, dt: number)
+	local left = scene.focusLeft
+	if left == nil then
+		return
+	end
+	left -= dt
+	if left <= 0 or chased() then
+		stopFocus(scene) -- une poursuite qui commence : le HUD revient tout de suite
+	else
+		scene.focusLeft = left
+	end
+end
+
 -- soft (f70c4) : fin normale (Land), retour au jeu en douceur ; sinon (mort, départ, nouvelle cinématique) d'un coup.
 local function releaseOpener(scene: Scene, soft: boolean?)
 	local fade = if scene.unbox then Unbox.Release(scene.unbox, soft == true) else nil
@@ -753,6 +825,7 @@ local function releaseOpener(scene: Scene, soft: boolean?)
 			Unbox.ScreenFade(fade, 1)
 		end
 	end
+	stopFocus(scene)
 	if scene.masked then
 		scene.masked = false
 		HudMask.Pop(Reveal.MaskKey)
@@ -920,6 +993,20 @@ local function showBoard(scene: Scene)
 	-- L-538 : à l'échelle de la zone pour un colis de rayon de magasin PNJ (scaleOf), la même fonction que BB_UnboxOdds.
 	setText(board, "Odds", if UnboxPlan then UnboxPlan.finalOddsText(payload.Plan, scaleOf(payload)) else nil, nil)
 	setText(board, "Income", incomeText(payload), nil)
+	if scene.v2 and Card then
+		-- L-568 : NEW! seulement à la première obtention (Index de l'ouvreur au début de la scène) ; carte posée sur le haut
+		-- de l'objet ; lignes montrées une par une (animations réduites : tout d'un coup, comme avant).
+		local badge = Find.path(board, Reveal.Card.NewBadge)
+		if badge and badge:IsA("GuiObject") then
+			badge.Visible = scene.isNew
+		end
+		if Reveal.Card.LiftHalfHeight then
+			scene.cardLift = Card.Lift(board)
+		end
+		if not Card.Reduced() then
+			scene.card = Card.Begin(board)
+		end
+	end
 	board.Name = "RevealBoard"
 	board.Adornee = adornee
 	board.Parent = fxFolder()
@@ -992,6 +1079,7 @@ local function onReveal(scene: Scene)
 	end
 	burst(scene, itemCenter(scene))
 	showBoard(scene)
+	startFocus(scene) -- L-568 : HUD caché au moment fort (à partir de Rare, hors poursuite)
 	playSound(Reveal.Sounds.Reveal, soundAt(scene))
 	playSound(Reveal.Sounds.Confetti, soundAt(scene))
 	playSound(raritySound(scene.payload.Rarity), soundAt(scene)) -- vague 72 (a246, L-229 B)
@@ -1279,7 +1367,7 @@ local function updateItem(scene: Scene, dt: number)
 	local primary = item.PrimaryPart
 	if board and primary then
 		local top = anchorFrame(scene).Position.Y + scene.itemHeight * scene.shownScale
-		board.StudsOffsetWorldSpace = Vector3.new(0, top - primary.Position.Y + Reveal.BoardOffset, 0)
+		board.StudsOffsetWorldSpace = Vector3.new(0, top - primary.Position.Y + (scene.cardLift or Reveal.BoardOffset), 0)
 	end
 end
 
@@ -1355,6 +1443,10 @@ local function step(dt: number)
 		stepStage(scene, dt)
 		updateItem(scene, dt)
 		updateCamera(scene, dt)
+		if scene.card and Card and Card.Step(scene.card, dt) then
+			scene.card = nil -- L-568 : toutes les lignes de BB_Reveal sont montrées
+		end
+		stepFocus(scene, dt)
 		if scene.stage == "Hold" then
 			scene.holdT += dt
 			if scene.holdT >= Reveal.HoldMax then
@@ -1513,7 +1605,17 @@ local function begin(payload: Payload)
 		holdT = 0,
 		unbox = nil,
 		maxT = maxSeconds(payload.SizeClass),
+		v2 = false,
+		isNew = false,
+		card = nil,
+		cardLift = nil,
+		focusLeft = nil,
 	}
+	-- L-568 : interrupteur lu une fois par scène ; Index lu avant que l'objet n'y entre (au retour en zone safe).
+	scene.v2 = cardV2()
+	if scene.v2 and Card then
+		scene.isNew = Card.IsNew(payload.Opener, payload.ItemId)
+	end
 	scenes[scene.id] = scene
 	table.insert(order, scene.id)
 	started += 1
@@ -1612,6 +1714,12 @@ function RevealController.GetState(): { [string]: any }
 				Rig = scene.rig,
 				Board = scene.board,
 				Unbox = if scene.unbox then Unbox.GetState(scene.unbox) else nil,
+				-- L-568 (Features.RevealCardV2) : interrupteur de la scène, NEW!, lignes encore en cours, HUD caché (s restantes).
+				CardV2 = scene.v2,
+				IsNew = scene.isNew,
+				CardRunning = scene.card ~= nil,
+				CardLift = scene.cardLift,
+				Focus = scene.focusLeft,
 			})
 		end
 	end

@@ -816,6 +816,14 @@ local Features = {
 	GiftStoreReveal = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	GiftStoreRevealDev = true,
+	-- L-568 (Cantin 02/12, validé en DEV) : la carte de révélation BB_Reveal (RevealController, Controllers/Reveal/Card,
+	-- Config/Reveal.Card) : lignes montrées une par une selon RevealOrder (fondu et petit pop ; animations réduites : d'un
+	-- coup), NEW! seulement à la première obtention (Index de l'ouvreur), HUD caché chez l'ouvreur au moment fort à partir
+	-- de Rare (jamais pendant une poursuite), carte posée sur le haut de l'objet. Purement visuel, client seul. Éteint en
+	-- PROD (décision C2 : pas encore de test humain) ; false = la carte d'avant, exactement.
+	RevealCardV2 = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	RevealCardV2Dev = true,
 }
 
 export type Features = typeof(Features)

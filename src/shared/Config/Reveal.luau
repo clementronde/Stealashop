@@ -90,6 +90,48 @@ local Reveal = {
 	BoardV0Size = { X = 240, Y = 72 }, -- pixels
 	BoardOffset = 1.5, -- studs au-dessus du haut de l'objet
 
+	-- L-568 (Features.RevealCardV2 / RevealCardV2Dev ; Controllers/Reveal/Card) : la carte BB_Reveal se lit dans l'ordre,
+	-- NEW! à la première obtention, HUD caché au moment fort, carte posée sur le haut de l'objet. Coupé : comme avant.
+	Card = {
+		Lines = "Lines", -- cadre des lignes de BB_Reveal (sans lui : les enfants directs du billboard)
+		NewBadge = "NewBadge", -- « NEW! » : montré seulement si l'ouvreur n'a pas encore cet objet dans son Index
+		OrderAttribute = "RevealOrder", -- attribut de Clément sur chaque ligne (1, 2, 3…) ; absent : avec les dernières
+		StaggerAttribute = "RevealStagger", -- attribut du billboard (s entre deux lignes)
+		PopAttribute = "RevealPop", -- attribut du billboard (taille de départ de chaque ligne)
+		Stagger = 0.065, -- repli de RevealStagger (s), la valeur de Clément (L-568)
+		Pop = 1.12, -- repli de RevealPop, la valeur de Clément (L-568)
+		FadeTime = 0.1, -- s : fondu d'une ligne (L-568)
+		PopTime = 0.1, -- s : UIScale de Pop à 1, Back Out (L-568)
+		ScaleName = "RevealPopScale", -- UIScale posé par le code sur une ligne qui n'en a pas (retiré à la fin)
+		-- Carte de Clément dont la hauteur est en studs (Size.Y.Scale) : son bas sur le haut de l'objet (offset = la moitié
+		-- de sa hauteur, 1,9 stud pour 3,8) au lieu de BoardOffset ; carte en pixels (repli du code) : BoardOffset.
+		LiftHalfHeight = true,
+		-- HUD caché chez l'ouvreur au moment fort (Controllers/UI/HudMask, masque inverse : seuls ces écrans sont cachés,
+		-- UI_TheftAlert, UI_Escape, UI_Chase, UI_Tutorial, UI_TutorialFocus, UI_Unbox et UI_Admin ne sont jamais touchés),
+		-- posé au Reveal et retiré au bout de FocusSeconds[rareté] (ou à la fin de la scène). Jamais pendant une poursuite.
+		FocusKey = "RevealFocus",
+		FocusHide = {
+			"UI_HUD",
+			"UI_Hotbar",
+			"UI_Toast",
+			"UI_Notify",
+			"UI_Announce",
+			"UI_EventBanner",
+			"UI_ZoneBanner",
+			"UI_HelpInvite",
+		},
+		FocusAlso = { "UI_Toast", "UI_Notify" }, -- écrans de HeistFeel.NeverMask que ce masque cache quand même (HudMask Also)
+		-- V0 proposé (02/12) : secondes de HUD caché par rareté ; absente (Commun, Peu commun) : rien n'est caché.
+		FocusSeconds = {
+			Rare = 0.3,
+			Epic = 0.6,
+			Legendary = 0.9,
+			Mythic = 1.2,
+			Secret = 1.5,
+			Divine = 1.5,
+		},
+	},
+
 	-- Sons (Assets/Sounds, sous-dossiers permis ; absents : rien). Noms du relevé de la vague 31.
 	Sounds = {
 		Open = "Unbox_Open",
