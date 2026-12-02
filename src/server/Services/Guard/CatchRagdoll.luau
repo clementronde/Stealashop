@@ -52,6 +52,7 @@ local ONLY_ATTRIBUTE = "RagdollOnly" -- a537 : même nom dans ChaseController (c
 local V2_SWITCH = "CatchThrowV2" -- a600
 local RAGDOLL_NAME = "GuardRagdoll" -- pièces posées par Shared/Ragdoll pour ce module
 local ACTIVE_GUARDS = "ActiveGuards" -- vigiles en jeu (GuardService), ignorés par les rayons
+local GROUND_NEAR = 2.5 -- a600 : racine à moins de tant de studs du sol en descendant = premier contact (mesure)
 local DEFAULT_GRAVITY = 196.2 -- Workspace.Gravity illisible (faux Roblox)
 local LAND_LIFT = 0.2 -- relevé posé LAND_LIFT studs au-dessus du sol (comme BatService)
 local LAND_RAY_DOWN = 30
@@ -66,6 +67,7 @@ type Down = {
 	PlatformStand: boolean,
 	Look: Vector3,
 	Cue: Instance?, -- a537 : signal du client, retiré au relevé (après les Motor6D)
+	Start: Vector3?, -- a600 : place de la racine au départ du vol V2 (mesures [CatchThrowV2] dans la sortie)
 }
 
 -- a600 : vitesse horizontale du vigile au choc (studs/s) et sa vitesse de poursuite de zone (studs/s).
@@ -212,6 +214,11 @@ local function standUp(state: Down, landed: boolean, antiCheat: any)
 	if alive then
 		humanoid.PlatformStand = state.PlatformStand
 	end
+	local start = state.Start
+	if start and landed then
+		-- a600 : mesure pour le jugement en jeu (T-457), avant que le relevé ne repose le personnage.
+		print(string.format("[CatchThrowV2] %s : distance finale %.1f studs", player.Name, flat(root.Position - start).Magnitude))
+	end
 	if landed and alive and player.Parent == Players and player.Character == character then
 		local ground = Workspace:Raycast(root.Position + Vector3.new(0, 2, 0), Vector3.new(0, -LAND_RAY_DOWN, 0), rayParams(character))
 		local hip = if humanoid.RigType == Enum.HumanoidRigType.R15 then humanoid.HipHeight else 2
@@ -287,6 +294,27 @@ function CatchRagdoll.Throw(player: Player, from: Vector3, antiCheat: any, cue: 
 		local throwSpeed = if impact then CatchRagdoll.ThrowSpeed(impact.Speed, impact.Reference) else CatchRagdoll.ThrowSpeed(1, 1)
 		local velocity = CatchRagdoll.Velocity(body, direction, rayParams(character), throwSpeed, c.V2.AirTime)
 		launchV2(character, body, velocity, Vector3.yAxis:Cross(direction) * c.V2.TipSpeed)
+		-- a600 : mesures dans la sortie du serveur, pour le jugement en jeu (T-457) : vitesse du vigile au choc, projection
+		-- prévue et gardée après les murs, puis distance au premier contact avec le sol (racine à moins de GROUND_NEAR
+		-- studs au-dessus du sol en descendant, à ±1 stud près) et distance finale (au relevé, standUp).
+		local start = body.Position
+		state.Start = start
+		local reference = if impact and impact.Reference then impact.Reference else c.V2.DefaultReference
+		print(string.format("[CatchThrowV2] %s : vigile à %.1f studs/s au choc (vitesse de zone %.1f, rapport %.2f), projection %.1f studs/s, %.1f après les murs",
+			player.Name, if impact then impact.Speed else 0, reference, if impact then impact.Speed / reference else 0, throwSpeed, flat(velocity).Magnitude))
+		local params = rayParams(character)
+		task.spawn(function()
+			local t0 = os.clock()
+			while down[player] == state and os.clock() - t0 < c.Time do
+				task.wait()
+				if os.clock() - t0 > 0.1 and body.AssemblyLinearVelocity.Y <= 0
+					and Workspace:Raycast(body.Position, Vector3.new(0, -GROUND_NEAR, 0), params) then
+					print(string.format("[CatchThrowV2] %s : premier contact avec le sol à %.1f studs, %.2f s après le choc",
+						player.Name, flat(body.Position - start).Magnitude, os.clock() - t0))
+					return
+				end
+			end
+		end)
 	else
 		local velocity = CatchRagdoll.Velocity(body, direction, rayParams(character))
 		for _, part in character:GetDescendants() do
