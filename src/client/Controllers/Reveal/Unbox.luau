@@ -18,6 +18,10 @@
 --                Impacts aux instants de repli de la Config ;
 --                vague 74 (L-258) : à côté, de l'autre côté puis debout sur le colis (Stomp, Slam au coup final), en
 --                se téléportant entre deux places (nuage, disparition, réapparition, rebond) ;
+--   Charge       a593 (Features.UnboxV5, L-573 point 2) : sans bond sur le couvercle, la masse finit son geste, l'outil
+--                quitte la main, Unbox_ChargeBrace puis Unbox_ChargeHold de plus en plus vite pendant New.V5.Charge[rareté
+--                gagnée] ; le compteur « ×N LUCK » finit sa montée à la fin de la charge ; puis l'éclatement avec
+--                Unbox_Burst, et le recul de New.V5.BackStep à sa fin (au lieu du recul ou du nuage de la place de fin) ;
 --   Burst        moment fort de la dernière action : le colis éclate (FX_Unbox_Burst, FX_RevealSmash pour un objet
 --                géant), le perso recule ; évènement « Burst » ;
 --   Silhouettes  une silhouette noire par rareté, de la plus basse à la rareté gagnée (objets de la zone, la dernière
@@ -133,6 +137,7 @@ local HUGE_SIZE: boolean = (function(): boolean
 end)()
 local REACT = New.React
 local SOUNDS = New.Sounds -- vague 75 (a259, L-261)
+local V5 = New.V5 -- a593 (L-573 point 2)
 local CAM = New.Camera
 local UP = Vector3.new(0, 1, 0)
 local BLACK = Color3.new(0, 0, 0)
@@ -300,6 +305,17 @@ export type State = {
 	topDone: boolean, -- son du marqueur Top joué pour l'action en cours
 	smoked: boolean, -- Unbox_Smoke déjà joué une fois (la fumée est apparue)
 	created: { Instance },
+	-- a593 (L-553, L-573 point 2 ; Features.UnboxV5) : ouverture v5. chargeTime : durée de la charge (rareté gagnée) ;
+	-- v5Track, v5Anim : piste ChargeBrace, ChargeHold ou Burst en cours (ouvreur) ; holdStarted : ChargeHold lancée ;
+	-- burstT : temps depuis l'éclatement jusqu'à la fin de Burst et au recul (< 0 : aucun) ; lands : marqueurs Land reçus.
+	v5: boolean,
+	chargeTime: number,
+	v5Track: AnimationTrack?,
+	v5Anim: string?,
+	holdStarted: boolean,
+	burstT: number,
+	backStepped: boolean,
+	lands: number,
 }
 
 local Unbox = {}
@@ -730,6 +746,11 @@ local function poseBox(state: State, dt: number)
 	if state.phase == "Gap" then
 		local amplitude = REACT.Tremble + REACT.TrembleStep * state.index
 		offset += Vector3.new((math.random() - 0.5) * 2 * amplitude, 0, (math.random() - 0.5) * 2 * amplitude)
+	elseif state.phase == "Charge" then
+		-- a593 (ouverture v5) : pendant la charge, le colis tremble de plus en plus (comme entre deux actions, × k).
+		local k = if state.chargeTime > 0 then math.clamp(state.t / state.chargeTime, 0, 1) else 1
+		local amplitude = (REACT.Tremble + REACT.TrembleStep * state.index) * k
+		offset += Vector3.new((math.random() - 0.5) * 2 * amplitude, 0, (math.random() - 0.5) * 2 * amplitude)
 	end
 	local scale = state.boxScale0 * state.tierScale * (1 - squash)
 	if math.abs(scale - state.appliedScale) > 1e-3 then
@@ -1031,7 +1052,8 @@ local function climbTo(state: State, target: number)
 		state.climbP = 0
 		state.climbRate = 1 / math.max(state.climbTime, New.OddsRoll, 1e-3)
 	end
-	if target >= state.climbEnd - 1e-9 then
+	-- a593 (ouverture v5) : pas d'arrivée hâtée au dernier coup, la montée finit avec la charge (stepCharge).
+	if target >= state.climbEnd - 1e-9 and not state.v5 then
 		state.climbRate = math.max(state.climbRate, (1 - state.climbP) / math.max(New.OddsRoll, 1e-3))
 	end
 	if state.ctx.Opener then
@@ -1101,6 +1123,10 @@ local function buildBoard(state: State)
 			local arrival, first, last = UnboxPlan.luckClimb(plan, state.moves, state.odds, state.hitImpacts)
 			state.climbEnd = arrival
 			state.climbTime = if first and last then last - first + New.OddsRoll else New.OddsRoll
+			if state.v5 and first then
+				-- a593 (ouverture v5) : de la première montée à la fin de la charge (masse en entier, puis la charge).
+				state.climbTime = math.max(UnboxPlan.movesTime(state.moves) - first + state.chargeTime, New.OddsRoll)
+			end
 			state.climbFrom = luckShownOf(state, state.odds)
 			state.climbTo = luckShownOf(state, arrival)
 			state.climbShown = state.climbFrom
@@ -1528,7 +1554,10 @@ local function burst(state: State)
 	else
 		state.oddsT = -1
 	end
-	if state.spacing then
+	if state.v5 then
+		-- a593 (L-573) : ni recul ni nuage ici ; Unbox_Burst se joue, puis le recul de V5.BackStep (stepBurstV5).
+		state.burstT = 0
+	elseif state.spacing then
 		-- a536 (L-504) : plus de recul ; l'ouvreur va au sol face à l'objet, dans un nuage (stepEnd).
 		state.endT = 0
 		state.endStage = 0
@@ -1557,6 +1586,9 @@ local function momentFort(state: State)
 	stopRunFx(state)
 	local plan = state.ctx.Plan
 	if state.index >= #plan.Steps then
+		if state.v5 then
+			return -- a593 (L-573) : la masse finit son geste, puis la charge (startCharge) ; l'éclatement vient après elle
+		end
 		burst(state)
 		return
 	end
@@ -2015,6 +2047,192 @@ local function stepEnd(state: State, dt: number)
 	end
 end
 
+-- a593 (L-553, L-573 point 2 ; Features.UnboxV5) : charge et éclatement de l'ouverture v5 -----------------------------
+
+-- Marqueurs Land de Unbox_ChargeBrace et Unbox_Burst (L-566) : branchés une seule fois par piste chargée (les pistes
+-- viennent du cache trackOf), jamais à chaque lecture ; la scène qui joue la piste en ce moment les reçoit.
+local landWired: { [AnimationTrack]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+local landScene: State? = nil
+
+local function onLand(state: State, name: string)
+	state.lands += 1
+	sound(state, V5.LandSounds[name]) -- V0 : vide, muet en attendant les sons du chef VFX
+end
+
+local function stopV5(state: State, fade: number)
+	local track = state.v5Track
+	state.v5Track = nil
+	state.v5Anim = nil
+	if track then
+		pcall(function()
+			track:Stop(fade)
+		end)
+	end
+end
+
+-- Joue l'animation `name` du perso de l'ouvreur (la piste v5 d'avant s'arrête dans le même fondu) ; rien chez un
+-- spectateur ni sans l'animation.
+local function playV5(state: State, name: string, fade: number, looped: boolean?)
+	local speed = math.max(New.ActionSpeed, 0.1)
+	stopV5(state, fade)
+	if not state.ctx.Opener then
+		return
+	end
+	local character = characterOf(state)
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	local animator = if humanoid then humanoid:FindFirstChildOfClass("Animator") else nil
+	local animation = AnimPlayer.findAnimation(AnimPlayer.playerFolder(), name)
+	if animator == nil or animation == nil then
+		return
+	end
+	local track = trackOf(animator, animation)
+	if track == nil then
+		return
+	end
+	local loaded: AnimationTrack = track
+	if not landWired[loaded] then
+		landWired[loaded] = true
+		pcall(function()
+			loaded:GetMarkerReachedSignal("Land"):Connect(function()
+				local scene = landScene
+				if scene and not scene.destroyed and scene.v5Track == loaded then
+					onLand(scene, name)
+				end
+			end)
+		end)
+	end
+	landScene = state
+	state.v5Track = loaded
+	state.v5Anim = name
+	pcall(function()
+		if looped then
+			loaded.Looped = true
+		end
+		loaded:Play(fade)
+		loaded.TimePosition = 0 -- piste réutilisée : toujours du début
+		loaded:AdjustSpeed(speed)
+	end)
+end
+
+-- Le geste de la masse est fini : l'outil quitte la main, ChargeBrace commence (la masse s'efface dans son fondu).
+local function startCharge(state: State)
+	stopTrack(state, V5.BraceFade)
+	dropTool(state)
+	dropMark(state)
+	stopSounds(state, nil)
+	state.phase = "Charge"
+	state.t = 0
+	state.holdStarted = false
+	playV5(state, V5.BraceAnim, V5.BraceFade)
+end
+
+-- L'éclatement : ChargeHold arrêtée, Burst jouée, le colis éclate (burst : effets, voile, compteur caché, évènement).
+local function burstV5(state: State)
+	playV5(state, V5.BurstAnim, V5.BurstFade)
+	burst(state)
+end
+
+-- Chaque image de la charge : ChargeHold après ChargeBrace, de plus en plus vite (k de 0 à 1) ; le colis tremble
+-- (poseBox) ; le compteur « ×N LUCK » finit sa montée à la fin de la charge, puis l'éclatement (l'image suivante, pour
+-- que la valeur d'arrivée soit montrée).
+local function stepCharge(state: State)
+	local speed = math.max(New.ActionSpeed, 0.1)
+	local charge = state.chargeTime
+	local k = if charge > 0 then math.clamp(state.t / charge, 0, 1) else 1
+	if not state.holdStarted then
+		local length = V5.BraceTime
+		local track = state.v5Track
+		if track and state.v5Anim == V5.BraceAnim then
+			local ok, value = pcall(function(): number
+				return track.Length
+			end)
+			if ok and value > 0 then
+				length = value
+			end
+		end
+		if state.t >= length / speed - V5.HoldFade then
+			state.holdStarted = true
+			playV5(state, V5.HoldAnim, V5.HoldFade, true)
+		end
+	end
+	local hold = state.v5Track
+	if hold and state.v5Anim == V5.HoldAnim then
+		pcall(function()
+			hold:AdjustSpeed((1 + V5.HoldSpeedUp * k) * speed)
+		end)
+	end
+	local climbing = state.counter and state.luckShown and state.climbP < 1 and state.climbTo > state.climbShown + 1e-9
+	if climbing then
+		if not state.climbOn then
+			state.climbOn = true
+			state.climbP = 0
+		end
+		state.climbRate = (1 - state.climbP) / math.max(charge - state.t, 1e-3)
+	end
+	if state.t >= charge and not climbing then
+		burstV5(state)
+	end
+end
+
+-- Distance (studs, à plat) du centre de l'objet en dessous de laquelle le perso serait dans l'objet grossi : demi-largeur
+-- (bornée comme endStand, variante A) + EndStandMinGap.
+local function endNeed(state: State): number
+	local half = itemHalfWidth(state)
+	local cap = New.EndStandMax
+	if HUGE_SIZE and type(cap) == "number" and cap > 0 then
+		half = math.min(half, math.max(cap, New.EndStandMin) - New.EndStandMinGap)
+	end
+	return half + New.EndStandMinGap
+end
+
+-- Après l'éclatement : à la fin de Burst (sa durée, sinon V5.BurstTime), l'ouvreur recule de V5.BackStep studs, à
+-- l'opposé du colis. Espacement v2 : s'il serait encore dans l'objet grossi, le nuage de la place de fin (stepEnd).
+local function stepBurstV5(state: State, dt: number)
+	if state.burstT < 0 then
+		return
+	end
+	state.burstT += dt
+	local speed = math.max(New.ActionSpeed, 0.1)
+	local track = state.v5Track
+	local played = track ~= nil and state.v5Anim == V5.BurstAnim
+	local length = V5.BurstTime
+	if track and played then
+		local ok, value = pcall(function(): number
+			return track.Length
+		end)
+		if ok and value > 0 then
+			length = value
+		end
+	end
+	if state.burstT < length / speed then
+		return
+	end
+	state.burstT = -1
+	state.backStepped = true
+	if played then
+		stopV5(state, 0)
+	end
+	local root = rootOf(state)
+	if root == nil then
+		return
+	end
+	local away = flat(root.Position - state.base.Position) or state.side
+	if state.ctx.Opener and played then
+		pcall(function()
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.CFrame += away * V5.BackStep
+		end)
+	end
+	if state.spacing then
+		local offset = root.Position - state.base.Position
+		if Vector3.new(offset.X, 0, offset.Z).Magnitude < endNeed(state) then
+			state.endT = 0
+			state.endStage = 0
+			state.endHold = root.CFrame
+		end
+	end
+end
+
 local function endAction(state: State)
 	if state.phase ~= "Action" then
 		return
@@ -2022,6 +2240,10 @@ local function endAction(state: State)
 	momentFort(state) -- au plus tard à la fin de l'action
 	if state.phase ~= "Action" then
 		return -- dernière action : le colis a éclaté
+	end
+	if state.v5 and state.index >= #state.moves then
+		startCharge(state) -- a593 (L-573) : le geste de la masse est fini
+		return
 	end
 	stopTrack(state, 0.1)
 	dropTool(state)
@@ -2057,6 +2279,14 @@ local function stepAction(state: State, dt: number)
 		end
 		if state.trackStopped or (not track.IsPlaying and state.t > 0.1) or state.t >= UnboxPlan.actionLimit(action) then
 			endAction(state)
+		elseif state.v5 and state.index >= #state.moves then
+			-- a593 (L-573) : la masse est jouée en entier ; ChargeBrace part dans son fondu, sur la fin du geste.
+			local ok, left = pcall(function(): number
+				return if track.IsPlaying and track.Length > 0 then (track.Length - track.TimePosition) / math.max(New.ActionSpeed, 0.1) else math.huge
+			end)
+			if ok and left <= V5.BraceFade then
+				endAction(state)
+			end
 		end
 		return
 	end
@@ -2357,6 +2587,7 @@ function Unbox.Begin(ctx: Context): State
 		home = shelfBox:GetPivot()
 	end
 	local spacing = featureOn("UnboxSpacingV2") -- a536 (L-502, L-504)
+	local v5 = UnboxPlan.v5() -- a593 (L-573 point 2)
 	local state: State = {
 		ctx = ctx,
 		phase = "Intro",
@@ -2368,7 +2599,10 @@ function Unbox.Begin(ctx: Context): State
 		side0 = aisle:Cross(UP),
 		stands = {},
 		standHeight = 3,
-		moves = UnboxPlan.moves(ctx.Plan, hasAnim(New.Places.Stomp.Anim), hasAnim(New.Places.Slam.Anim)),
+		-- a593 : ouverture v5, jamais sur le colis (ni Stomp ni Slam) et le repli codé de New.V5.Actions.
+		moves = if v5
+			then UnboxPlan.moves(ctx.Plan, false, false, true)
+			else UnboxPlan.moves(ctx.Plan, hasAnim(New.Places.Stomp.Anim), hasAnim(New.Places.Slam.Anim)),
 		place = "Side",
 		teleport = false,
 		teleportStage = 0,
@@ -2475,6 +2709,14 @@ function Unbox.Begin(ctx: Context): State
 		topDone = false,
 		smoked = false,
 		created = { anchor },
+		v5 = v5,
+		chargeTime = if v5 then UnboxPlan.chargeTime(ctx.Rarity) else 0, -- a593 (L-553) : selon la rareté gagnée
+		v5Track = nil,
+		v5Anim = nil,
+		holdStarted = false,
+		burstT = -1,
+		backStepped = false,
+		lands = 0,
 	}
 	-- a536 (L-502) : le colis grossit dans le nuage de la téléportation sur le couvercle avant Unbox_Slam : après un
 	-- Stomp sur le couvercle, la dernière action y est aussi précédée d'une téléportation (Top à Top).
@@ -2717,6 +2959,10 @@ function Unbox.OnReveal(state: State)
 	end
 	state.revealed = true
 	stopTrack(state, 0.2)
+	if state.v5Track then
+		stopV5(state, 0.2) -- a593 : une révélation avancée (plafond) coupe Burst, sans recul
+		state.burstT = -1
+	end
 	stopSounds(state, nil) -- vague 75 (L-261)
 	stopRunFx(state)
 	dropBox(state)
@@ -2779,6 +3025,8 @@ function Unbox.Step(state: State, dt: number): string?
 		if state.t >= UnboxPlan.transition(state.teleport) then
 			startAction(state, state.index + 1)
 		end
+	elseif phase == "Charge" then
+		stepCharge(state) -- a593 (L-573)
 	elseif phase == "Burst" then
 		if state.t >= New.BurstHold then
 			dropTool(state)
@@ -2849,6 +3097,7 @@ function Unbox.Step(state: State, dt: number): string?
 			silhouette:PivotTo((state.silhouetteHome + shake) * CFrame.Angles(0, angle, 0))
 		end)
 	end
+	stepBurstV5(state, dt) -- a593 (L-573) : fin de Unbox_Burst, recul
 	stepEnd(state, dt) -- a536 (L-504)
 	if state.recoilLeft > 0 and state.ctx.Opener then
 		local slice = math.min(dt, state.recoilLeft)
@@ -2974,6 +3223,10 @@ function Unbox.Destroy(state: State)
 	killSounds(state) -- vague 75 (L-261)
 	showCharacter(state)
 	stopTrack(state, 0.2)
+	stopV5(state, 0.2) -- a593
+	if landScene == state then
+		landScene = nil
+	end
 	dropBox(state)
 	dropTool(state)
 	dropMark(state)
@@ -3057,6 +3310,13 @@ function Unbox.GetState(state: State): { [string]: any }
 		Muted = countOf(state.muted), -- a421 : éteints sur le vrai colis
 		Junk = #state.junk,
 		Board = state.board,
+		V5 = state.v5, -- a593 (L-573)
+		ChargeTime = state.chargeTime,
+		V5Anim = state.v5Anim,
+		HoldStarted = state.holdStarted,
+		BurstT = state.burstT,
+		BackStepped = state.backStepped,
+		Lands = state.lands,
 	}
 end
 

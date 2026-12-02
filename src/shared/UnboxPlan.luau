@@ -67,6 +67,53 @@ local function featureOn(name: string): boolean
 	return ok and on == true
 end
 
+-- a593 (Cantin 02/12 ; L-553, L-573 point 2) : interrupteur Features.UnboxV5 (partout) ou UnboxV5Dev (jeu DEV
+-- seulement) : ouverture v5, sans bond sur le couvercle, masse jouée en entier puis charge selon la rareté (New.V5).
+function UnboxPlan.v5(): boolean
+	return featureOn("UnboxV5")
+end
+
+-- a593 (L-573) : l'action `action` avec le repli codé de l'ouverture v5 (New.V5.Actions : Duration et Impacts) ; les
+-- autres actions telles quelles. Copies faites une fois, comparées par identité comme New.Actions.
+local v5Actions: { [Action]: Action } = {}
+for _, action in New.Actions do
+	local over = New.V5.Actions[action.Id]
+	if over then
+		local copy = table.clone(action) :: Action
+		copy.Duration = over.Duration
+		copy.Impacts = table.clone(over.Impacts)
+		v5Actions[action] = copy
+	end
+end
+function UnboxPlan.v5Action(action: Action): Action
+	return v5Actions[action] or action
+end
+
+-- a593 (L-553) : durée (s) de la charge de l'ouverture v5 pour la rareté gagnée `rarity` (New.V5.Charge ; inconnue : la
+-- plus courte de la table), et la plus longue de la table (plafonds du serveur et du client).
+function UnboxPlan.chargeTime(rarity: string): number
+	local charge = New.V5.Charge
+	local value = charge[rarity]
+	if type(value) ~= "number" then
+		value = math.huge
+		for _, other in charge do
+			value = math.min(value, other)
+		end
+		if value == math.huge then
+			value = 0
+		end
+	end
+	return math.max(value, 0) / speed()
+end
+
+function UnboxPlan.chargeMax(): number
+	local best = 0
+	for _, value in New.V5.Charge do
+		best = math.max(best, value)
+	end
+	return best / speed()
+end
+
 function UnboxPlan.boxClimbs(): boolean
 	return featureOn("UnboxBoxClimb")
 end
@@ -685,8 +732,12 @@ end
 
 -- Ce que le perso joue à chaque action : sa place, l'action (Stomp ou Slam sur le colis, sinon celle du plan) et s'il
 -- se téléporte avant (place différente de la précédente ; le perso commence à la place Side).
-function UnboxPlan.moves(plan: Plan, stomp: boolean, slam: boolean): { Move }
+-- a593 (L-573) : `v5` (ouverture v5) : jamais sur le colis (ni Stomp ni Slam, même livrées) et le repli codé de New.V5.
+function UnboxPlan.moves(plan: Plan, stomp: boolean, slam: boolean, v5: boolean?): { Move }
 	local steps = plan.Steps
+	if v5 == true then
+		stomp, slam = false, false
+	end
 	local places = UnboxPlan.places(#steps, stomp, slam)
 	local out: { Move } = {}
 	local previous = "Side"
@@ -695,6 +746,8 @@ function UnboxPlan.moves(plan: Plan, stomp: boolean, slam: boolean): { Move }
 		local action = step.Action
 		if place == "Top" then
 			action = if index == #steps then New.Places.Slam else New.Places.Stomp
+		elseif v5 == true then
+			action = UnboxPlan.v5Action(action)
 		end
 		out[index] = { Action = action, Place = place, Teleport = place ~= previous }
 		previous = place
@@ -707,15 +760,16 @@ function UnboxPlan.transition(teleport: boolean): number
 	return if teleport then New.Places.Teleport / speed() else UnboxPlan.gap()
 end
 
--- De la fin de l'intro au moment fort de la dernière action, aux durées de repli.
-local function actionsTime(moves: { Move }): number
+-- De la fin de l'intro au moment fort de la dernière action, aux durées de repli ; `whole` (a593, ouverture v5) : à la
+-- fin de la dernière action (la masse est jouée en entier avant la charge).
+local function actionsTime(moves: { Move }, whole: boolean?): number
 	local t = 0
 	for index, move in moves do
 		if move.Teleport or index > 1 then
 			t += UnboxPlan.transition(move.Teleport)
 		end
 		local duration = UnboxPlan.actionTime(move.Action)
-		if index < #moves then
+		if index < #moves or whole == true then
 			t += duration
 		else
 			local impacts = move.Action.Impacts
@@ -725,9 +779,18 @@ local function actionsTime(moves: { Move }): number
 	return t
 end
 
+-- a593 (L-573) : de la fin de l'intro à la fin de la dernière action, aux durées de repli (le début de la charge v5).
+function UnboxPlan.movesTime(moves: { Move }): number
+	return actionsTime(moves, true)
+end
+
 -- Instant de la révélation (s depuis RevealStarted) d'un plan joué aux durées de repli ; `top` : Unbox_Stomp et
--- Unbox_Slam livrées.
+-- Unbox_Slam livrées. a593 : ouverture v5 allumée, la masse en entier puis la charge de `rarity` avant l'éclatement.
 function UnboxPlan.revealAt(plan: Plan, rarity: string, top: boolean?): number
+	if UnboxPlan.v5() then
+		local moves = UnboxPlan.moves(plan, false, false, true)
+		return New.Intro + actionsTime(moves, true) + UnboxPlan.chargeTime(rarity) + afterBurst(rarity)
+	end
 	return New.Intro + actionsTime(UnboxPlan.moves(plan, top == true, top == true)) + afterBurst(rarity)
 end
 
@@ -744,18 +807,26 @@ end
 -- ActionMaxFactor, chaque transition à la plus longue (téléportation comprise), puis la fin au budget qu'avait déjà la
 -- croissance (Reveal.MaxSeconds − Fallback.OpenEnd : une animation Grow<Classe> du rig de Clément peut durer plus
 -- que le repli).
+-- a593 (L-573, ouverture v5 allumée) : ni Stomp ni Slam ; chaque action à son repli v5 (New.V5.Actions), la masse en
+-- entier (coupée à ActionMaxFactor), puis la charge la plus longue de New.V5.Charge (quelle que soit la rareté).
 function UnboxPlan.longest(rarity: string, sizeClass: string, count: number?): number
 	local finalAction = actionsById[New.FinalAction]
+	local v5 = UnboxPlan.v5()
 	local places = New.Places.Enabled == true
-	local step = if places then UnboxPlan.actionLimit(New.Places.Stomp) else 0
+	local step = if places and not v5 then UnboxPlan.actionLimit(New.Places.Stomp) else 0
 	for _, action in New.Actions do
 		if action ~= finalAction then
-			step = math.max(step, UnboxPlan.actionLimit(action))
+			step = math.max(step, UnboxPlan.actionLimit(if v5 then UnboxPlan.v5Action(action) else action))
 		end
 	end
 	local move = math.max(UnboxPlan.gap(), if places then UnboxPlan.transition(true) else 0)
 	local n = math.clamp(math.floor(count or UnboxPlan.count(rarity, Unbox.UpgradeMax)), 1, UnboxPlan.MaxSteps)
-	local final = math.max(if finalAction then UnboxPlan.actionLimit(finalAction) else 0, if places then UnboxPlan.actionLimit(New.Places.Slam) else 0)
+	local final: number
+	if v5 then
+		final = (if finalAction then UnboxPlan.actionLimit(UnboxPlan.v5Action(finalAction)) else 0) + UnboxPlan.chargeMax()
+	else
+		final = math.max(if finalAction then UnboxPlan.actionLimit(finalAction) else 0, if places then UnboxPlan.actionLimit(New.Places.Slam) else 0)
+	end
 	local maxSeconds: any = Reveal.MaxSeconds
 	local budget: number = (maxSeconds[sizeClass] or maxSeconds.Small) - Reveal.Fallback.OpenEnd
 	local tail = New.AfterReveal + math.max(budget, UnboxPlan.tailTime(sizeClass) - New.AfterReveal)
@@ -777,10 +848,11 @@ end
 -- totale jusqu'à Land.
 function UnboxPlan.typical(rarity: string, sizeClass: string, upgrades: number?, top: boolean?): (number, number)
 	local finalAction = actionsById[New.FinalAction]
+	local v5 = UnboxPlan.v5() -- a593 : le repli v5 (New.V5.Actions)
 	local sum, n = 0, 0
 	for _, action in New.Actions do
 		if action ~= finalAction then
-			sum += action.Duration
+			sum += (if v5 then UnboxPlan.v5Action(action) else action).Duration
 			n += 1
 		end
 	end

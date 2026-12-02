@@ -22,7 +22,7 @@ local Animations = {}
 Animations.FolderName = "Animations"
 Animations.PlayerFolder = { "Assets", "Animations", "Player" }
 
--- 62 animations du joueur (02/12 : + les 10 coups lourds de L-573 ; 01/12 : + les 12 coups de L-584 ; les 14 Hit_* de L-505, a538 ; 15 avant le retrait d'Unbox et de Celebrate, vague 52 ; BenchLift et BenchIdle
+-- 65 animations du joueur (02/12 : + Unbox_ChargeBrace, Unbox_ChargeHold et Unbox_Burst de L-573, a593 ; + les 10 coups lourds de L-573 ; 01/12 : + les 12 coups de L-584 ; les 14 Hit_* de L-505, a538 ; 15 avant le retrait d'Unbox et de Celebrate, vague 52 ; BenchLift et BenchIdle
 -- retirés en v2 ; HoldItem ajoutée en vague 56 ; TrapStuck et TrapNetted en vague 72 ; les 7 Unbox_* de L-237 ;
 -- Unbox_Stomp et Unbox_Slam en vague 74 ; TrapSlip, a286).
 Animations.Player = {
@@ -114,6 +114,12 @@ Animations.Player = {
 	-- Pas encore livrées : orange au ContractChecker, l'action tirée et Unbox_Hammer se jouent à côté du colis.
 	{ Name = "Unbox_Stomp", Loop = false, Priority = "Action", Marker = "Impact" },
 	{ Name = "Unbox_Slam", Loop = false, Priority = "Action", Marker = "Impact" },
+	-- a593 (L-573 point 2, Clément 29/11, publiées et posées dans le DEV) : ouverture v5 (Features.UnboxV5), corps entier.
+	-- Après le coup de masse : Unbox_ChargeBrace (0,4 s, Land à 0,2 s), Unbox_ChargeHold en boucle pendant la charge, puis
+	-- Unbox_Burst à l'éclatement (0,6 s, Land à 0,2 s). Absentes : la charge et l'éclatement se jouent sans elles.
+	{ Name = "Unbox_ChargeBrace", Loop = false, Priority = "Action", Marker = "Land" },
+	{ Name = "Unbox_ChargeHold", Loop = true, Priority = "Action" },
+	{ Name = "Unbox_Burst", Loop = false, Priority = "Action", Marker = "Land" },
 } :: { Anim }
 
 -- 5 animations dans chaque modèle de vigile, de jour comme de nuit (mêmes noms) ; plus PickUp pour les vigiles de

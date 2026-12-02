@@ -179,6 +179,38 @@ local Unbox = {
 			Slam = { Id = "Slam", Anim = "Unbox_Slam", Tool = "TOOL_Unbox_Sledgehammer", Fx = "FX_Unbox_Hit", React = "Squash", Duration = 1.35, Impacts = { 0.8 } } :: Action,
 		},
 
+		-- a593 (Cantin 02/12 ; L-553, L-573 point 2 ; Features.UnboxV5 / UnboxV5Dev) : ouverture v5. Sans bond sur le
+		-- couvercle (Places : ni Stomp, ni Slam, ni téléportation sur le colis ; les places Side et Other restent) ; la
+		-- dernière action (FinalAction, la masse) est jouée en entier, ses effets au repère Impact ; une fois le geste fini,
+		-- l'outil quitte la main et la charge commence : ChargeBrace (fondu BraceFade), puis ChargeHold en boucle à
+		-- AdjustSpeed(1 + HoldSpeedUp × k), k de 0 à 1 sur la durée Charge[rareté gagnée] ; à sa fin, l'éclatement : ChargeHold
+		-- arrêté, Burst joué (le colis éclate, la scène continue comme avant : silhouettes, flash, révélation), et à la fin de
+		-- Burst le HumanoidRootPart recule de BackStep studs.
+		V5 = {
+			-- V0 proposé (02/12), d'après L-553 : durée de la charge (s) selon la rareté gagnée.
+			Charge = { Common = 0.9, Uncommon = 1.2, Rare = 1.6, Epic = 2.0, Legendary = 2.2, Mythic = 2.5, Secret = 3.8, Divine = 4.5 } :: { [string]: number },
+			BraceAnim = "Unbox_ChargeBrace", -- L-573 : 0,4 s, marqueur Land à 0,2 s
+			BraceTime = 0.4, -- L-573 : repli (animation absente ou pas encore chargée)
+			BraceFade = 0.1, -- L-573 : fondu d'entrée de ChargeBrace (et de la masse vers elle)
+			HoldAnim = "Unbox_ChargeHold", -- L-573 : 0,5 s, en boucle, sans marqueur
+			HoldFade = 0.1, -- V0 : de ChargeBrace à ChargeHold
+			HoldSpeedUp = 1.5, -- L-573 : AdjustSpeed(1 + HoldSpeedUp × k)
+			BurstAnim = "Unbox_Burst", -- L-573 : 0,6 s, marqueur Land à 0,2 s
+			BurstTime = 0.6, -- L-573 : repli (animation absente)
+			BurstFade = 0.1, -- V0 : de ChargeHold à Burst
+			BackStep = 0.8, -- L-573 : studs, recul du HumanoidRootPart à la fin de Burst
+			-- V0 : son joué au marqueur Land de ces animations (nom d'un Sound d'Assets/Sounds) ; vide = muet, en attendant
+			-- les noms du chef VFX (son, L-553).
+			LandSounds = {} :: { [string]: string },
+			-- L-573 : repli codé de la masse et de la perceuse quand l'animation manque (et chez les spectateurs), à la place
+			-- de Duration et Impacts d'Actions. Impacts en PARTS de la durée (comme Actions) : masse Impact à 0,500 s sur
+			-- 0,767 s (Top à 0,367 s) ; perceuse Impacts à 0,367, 0,6, 0,833 et 1,233 s sur 1,433 s.
+			Actions = {
+				Hammer = { Duration = 0.767, Impacts = { 0.5 / 0.767 } },
+				Drill = { Duration = 1.433, Impacts = { 0.367 / 1.433, 0.6 / 1.433, 0.833 / 1.433, 1.233 / 1.433 } },
+			} :: { [string]: { Duration: number, Impacts: { number } } },
+		},
+
 		-- Temps (s). Vague 74 : objet révélé vers 2,1 s (Commun, la masse seule), 6,1 s (Rare) et 9,9 s (Légendaire) ;
 		-- a287 (ActionsByRarity de 3 à 10) : 5,2 s (Commun), 9,0 s (Rare) et 13,0 s (Légendaire) ; sans
 		-- amélioration, actions moyennes, en repli (UnboxPlan.typical) ; chaque amélioration ajoute une action.

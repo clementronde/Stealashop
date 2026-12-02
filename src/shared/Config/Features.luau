@@ -435,6 +435,16 @@ local Features = {
 	UnboxCounterV2 = false,
 	-- L-567 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
 	UnboxCounterV2Dev = true,
+	-- a593 (Cantin 02/12 ; L-553, L-573 point 2 ; Config/Unbox.New.V5, Shared/UnboxPlan, Controllers/Reveal/Unbox) :
+	-- ouverture v5, aperçu. Plus de bond sur le couvercle (ni Unbox_Stomp, ni Unbox_Slam, ni téléportation sur le colis) ;
+	-- le dernier coup est un seul coup de masse (Unbox_Hammer) joué en entier, effets au repère Impact ; puis une charge
+	-- dont la durée suit la rareté (Unbox_ChargeBrace, Unbox_ChargeHold en boucle qui accélère), l'éclatement
+	-- (Unbox_Burst) et un recul de 0,8 stud. Le compteur « ×N LUCK » finit sa montée à la fin de la charge (même valeur
+	-- finale). Le serveur borne la scène avec la charge la plus longue. Interrupteur PROD (partout) : false (règle C2) ;
+	-- false = l'ouverture d'avant, exactement.
+	UnboxV5 = false,
+	-- a593 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
+	UnboxV5Dev = true,
 	-- a486 (Cantin, 25/11 ; note d'a479 « économie B/T ») : table 2 de l'économie (Config/Economy : raretés × 60, zone 6 à
 	-- Speed 30T, tapis à 6 crédits par seconde et 25 niveaux, prix refaits, classements à part, profils convertis au
 	-- chargement dans les deux sens). Lu par Config/Economy seul, au chargement : chaque module de Config prend ses
