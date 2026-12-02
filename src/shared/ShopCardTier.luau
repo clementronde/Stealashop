@@ -8,6 +8,9 @@
 -- Palier d'une carte : la rareté de même rang que l'objet dans sa boutique (Order 1 = Common, 2 = Uncommon…,
 -- 8 = Divine, comme les cartes d'exemple Preview_<n> de Clément) : les premières cartes ont l'air faibles, les
 -- dernières excellentes. V0 proposé, absent du doc : aucune rareté n'est écrite par objet de boutique.
+-- 02/12 (Cantin : 21 armes, « beaucoup trop de divines ») : avec plus d'objets que de raretés (options.count), les rangs
+-- sont répartis à parts égales sur les raretés : rareté n° floor((Order − 1) × raretés ÷ count) + 1 (21 armes et 8
+-- raretés : 3, 3, 2, 3, 3, 2, 3, 2 cartes de Commun à Divin). Sans count, ou count ≤ raretés : comme avant.
 --
 -- Modèle du palier : ReplicatedStorage/Assets/UI/ShopCardBg/<Rareté> (Frame de Clément). Attributs : Rarity,
 -- RarityColor, BorderColor, BorderThickness, IconScale (part de IconArea), IconGrey (0 à 1), StudsTransparency,
@@ -38,7 +41,7 @@
 --       options.tint : Color3 du visuel (texture blanche à teinter), tirée vers le gris de IconGrey ; sans tint, la
 --       couleur du visuel ne change pas. options.rotation : Rotation du visuel et de son ombre (degrés).
 --   ShopCardTier.IconOf(row) -> ImageLabel?   le visuel IconArea.Icon de la carte (sinon Icon), ou nil
---   ShopCardTier.RarityAt(order) -> string?   l'Id de la rareté de ce rang (bancs)
+--   ShopCardTier.RarityAt(order, count?) -> string?   l'Id de la rareté de ce rang (bancs ; count : voir l'en-tête)
 --   ShopCardTier.IsRunning() -> boolean   la connexion Heartbeat des animations est branchée (bancs)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -88,6 +91,7 @@ type Screen = {
 export type Options = {
 	tint: Color3?,
 	rotation: number?,
+	count: number?, -- 02/12 : nombre d'objets de la boutique (répartition des raretés, voir l'en-tête)
 }
 
 local ShopCardTier = {}
@@ -106,9 +110,12 @@ local function color(source: Instance, name: string): Color3?
 	return if typeof(value) == "Color3" then value :: Color3 else nil
 end
 
-local function rarityAt(order: number): Rarities.Rarity?
+local function rarityAt(order: number, count: number?): Rarities.Rarity?
 	local list = Rarities.List
 	local rank = math.clamp(math.floor(order), 1, #list)
+	if count ~= nil and count > #list then
+		rank = math.clamp(math.floor((math.floor(order) - 1) * #list / count) + 1, 1, #list)
+	end
 	for _, rarity in list do
 		if rarity.Order == rank then
 			return rarity
@@ -390,8 +397,8 @@ end
 
 -- API ---------------------------------------------------------------------------------------------
 
-function ShopCardTier.RarityAt(order: number): string?
-	local rarity = rarityAt(order)
+function ShopCardTier.RarityAt(order: number, count: number?): string?
+	local rarity = rarityAt(order, count)
 	return if rarity then rarity.Id else nil
 end
 
@@ -402,7 +409,7 @@ function ShopCardTier.IconOf(row: Instance): ImageLabel?
 end
 
 function ShopCardTier.Apply(row: Instance, order: number, options: Options?): string?
-	local rarity = rarityAt(order)
+	local rarity = rarityAt(order, if options then options.count else nil)
 	local model = if rarity then modelOf(rarity.Id) else nil
 	if rarity == nil or model == nil then
 		return nil

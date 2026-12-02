@@ -316,7 +316,8 @@ local function buildRow(template: GuiObject, tool: ToolDef, connections: { RBXSc
 	end
 	frame.Visible = true
 	frame.Parent = template.Parent
-	ShopCardTier.Apply(frame, tool.Order) -- L-176 (a186) : fond, bordure, ombre et décor du palier (rang Order)
+	-- L-176 (a186) : fond, bordure, ombre et décor du palier (rang Order) ; 02/12 : raretés réparties sur toutes les armes.
+	ShopCardTier.Apply(frame, tool.Order, { count = #Tools.List })
 	return { tool = tool, frame = frame, buy = buy, equip = equip, equipText = equipText }
 end
 
