@@ -421,6 +421,20 @@ local Features = {
 	LuckTiers = false,
 	-- a523 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev), comme les autres nouveautés.
 	LuckTiersDev = true,
+	-- L-567 point 1 (chef UI 29/11, « l'effet premium de Break and Steal an Egg ») : voile de rareté UI_RarityVeil.Veil chez
+	-- l'ouvreur à l'éclatement du colis, à la couleur de sa rareté, à partir de Config/Unbox.New.RarityVeil.From (ou de
+	-- l'attribut VeilFrom de l'écran, posé par Clément). Controllers/Reveal/RarityVeil. Interrupteur PROD (partout) : false
+	-- (règle C2) ; false = aucun voile, UI_Unbox.EdgeGlow comme avant.
+	RarityVeil = false,
+	-- L-567 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
+	RarityVeilDev = true,
+	-- L-567 point 2 : compteur BB_UnboxOdds v2 pendant les coups : trèfle Odds.LuckIcon collé au texte, montée continue (un
+	-- chiffre par image, jusqu'à la même luck finale), bulle LuckPop au passage d'un palier seulement, grossit avec la caisse
+	-- (Config/Unbox.New.CounterGrow), disparaît à l'éclatement (la cote revient à la révélation). Interrupteur PROD
+	-- (partout) : false (règle C2) ; false = le compteur d'avant (paliers par coup), exactement.
+	UnboxCounterV2 = false,
+	-- L-567 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
+	UnboxCounterV2Dev = true,
 	-- a486 (Cantin, 25/11 ; note d'a479 « économie B/T ») : table 2 de l'économie (Config/Economy : raretés × 60, zone 6 à
 	-- Speed 30T, tapis à 6 crédits par seconde et 25 niveaux, prix refaits, classements à part, profils convertis au
 	-- chargement dans les deux sens). Lu par Config/Economy seul, au chargement : chaque module de Config prend ses

@@ -290,6 +290,27 @@ local Unbox = {
 			TierMax = 1.08,
 			TierTime = 0.3, -- s
 		},
+		-- L-567 point 2 (Features.UnboxCounterV2 / UnboxCounterV2Dev) : compteur v2 de BB_UnboxOdds pendant les coups. Le
+		-- trèfle Odds.<CounterIcon> (Halo et Rays compris) colle au début du texte, à CounterIconGap × la hauteur d'Odds ;
+		-- le compteur grossit avec la caisse : UIScale × (1 + (croissance − 1) × CounterGrow).
+		CounterGrow = 0.5,
+		CounterIcon = "LuckIcon",
+		CounterIconGap = 0.06,
+		-- L-567 point 1 (Features.RarityVeil / RarityVeilDev ; Controllers/Reveal/RarityVeil) : à l'éclatement du colis, chez
+		-- l'ouvreur, UI_RarityVeil.Veil (ImageLabel plein écran de Clément) à la couleur de la rareté : ImageTransparency de
+		-- 1 à Peak en In s (Quad Out), tenu Hold s, de retour à 1 en Out s (Quad In). Seulement à partir de la rareté From ;
+		-- l'attribut VeilFrom (nom d'une rareté) de l'écran UI_RarityVeil, s'il est posé, la remplace (réglé par Clément
+		-- dans Studio, sans code).
+		RarityVeil = {
+			From = "Rare",
+			Peak = 0.45,
+			In = 0.2, -- s
+			Hold = 0.5, -- s
+			Out = 0.4, -- s
+			Screen = "UI_RarityVeil",
+			Image = "Veil",
+			FromAttribute = "VeilFrom",
+		},
 		FinalOddsAbove = 1.6, -- V0 : à la révélation, la cote finale se place à cette hauteur (studs) au-dessus de BB_Reveal
 		FinalOddsHold = 1.6, -- V0 : … et y reste ce temps
 		-- a287 (2026-11-21, Cantin en jeu : la chance qui augmente au-dessus de la boîte à chaque coup, puis pendant le

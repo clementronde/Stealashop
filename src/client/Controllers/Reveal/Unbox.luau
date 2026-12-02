@@ -79,6 +79,17 @@ local LuckTierStyle: any = (function(): any
 	local ok, result = pcall(require, module :: any)
 	return if ok and type(result) == "table" then result else nil
 end)()
+-- L-567 point 1 (Features.RarityVeil) : voile de rareté à l'éclatement, chez l'ouvreur (Reveal/RarityVeil) ; absent : rien.
+local RarityVeil: any = (function(): any
+	local found, module = pcall(function(): any
+		return script.Parent:FindFirstChild("RarityVeil")
+	end)
+	if not found or module == nil then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 -- a491 (L-429 point 2, Features.BiggerTrophies / BiggerTrophiesDev) : hauteur du colis de l'ouverture au départ
 -- (Config/DisplaySize.Trophies.OpenBoxHeight) ; nil = la hauteur de son modèle, comme avant. Module facultatif (bancs).
 local OPEN_BOX_HEIGHT: number? = nil
@@ -218,6 +229,22 @@ export type State = {
 	tierStyle: any,
 	oddsPop: number,
 	oddsTicks: number,
+	-- L-567 point 2 (Features.UnboxCounterV2) : compteur v2. luckIcon : Odds.LuckIcon ; oddsHome : Position d'Odds de
+	-- Clément ; montée continue de climbFrom à climbTo (chances montrées), climbP de 0 à 1 à climbRate par seconde, dès la
+	-- première montée (climbOn) ; climbEnd : chance réelle d'arrivée (UnboxPlan.luckClimb) ; climbShown : dernière
+	-- montrée (jamais en redescente) ; counterHidden : caché de l'éclatement à la révélation.
+	counter: boolean,
+	luckIcon: GuiObject?,
+	oddsHome: UDim2?,
+	climbOn: boolean,
+	climbP: number,
+	climbRate: number,
+	climbTime: number,
+	climbFrom: number,
+	climbTo: number,
+	climbEnd: number,
+	climbShown: number,
+	counterHidden: boolean,
 	upgradeLeft: number,
 	finalLeft: number, -- temps restant de la cote finale, après la révélation
 	tier: string, -- rareté montrée
@@ -939,7 +966,21 @@ local function showRarity(state: State, rarity: string)
 	end
 end
 
-local function showOdds(state: State, value: number)
+-- L-567 : la chance montrée pour la chance réelle `value` de la montée (le calcul de showOdds, sans rien écrire).
+local function luckShownOf(state: State, value: number): number
+	local plan = state.ctx.Plan
+	local luck = plan.Luck or 1
+	local shown = if plan.Hits ~= nil or ShelfLogic == nil
+		then value
+		else ShelfLogic.displayLuck(value, luck, ShelfLogic.finalLuck(luck, 0, state.ctx.Id .. "|" .. state.ctx.ItemId))
+	if state.ctx.Scale ~= nil then
+		shown = UnboxPlan.scaledLuck(plan, value, state.ctx.Scale)
+	end
+	return shown
+end
+
+-- `display` (L-567, compteur v2) : la chance montrée en ce moment par la montée continue, à la place du calcul.
+local function showOdds(state: State, value: number, display: number?)
 	state.odds = value
 	local text = state.oddsLabel
 	if text then
@@ -948,10 +989,11 @@ local function showOdds(state: State, value: number)
 		if state.luckShown then
 			-- a523 (L-462) : avec les gains des coups, base × (1 + gains montrés), sans décalage d'affichage (a494) ;
 			-- a526 : visuel, le tirage garde la chance de base (Cantin 28/11) ; la cote (1 IN N) reste la vraie.
-			local shown = if plan.Hits ~= nil or ShelfLogic == nil
-				then value
+			local shown = if display ~= nil
+				then display
+				elseif plan.Hits ~= nil or ShelfLogic == nil then value
 				else ShelfLogic.displayLuck(value, luck, ShelfLogic.finalLuck(luck, 0, state.ctx.Id .. "|" .. state.ctx.ItemId))
-			if state.ctx.Scale ~= nil then
+			if state.ctx.Scale ~= nil and display == nil then
 				-- L-538 (variante B) : à l'échelle de la zone, du bas de la zone à la luck finale (visuel seulement).
 				shown = UnboxPlan.scaledLuck(plan, value, state.ctx.Scale)
 			end
@@ -974,11 +1016,39 @@ local function rollOdds(state: State, target: number)
 	state.oddsTicks = 0
 end
 
+-- L-567 (compteur v2) : une montée de la chance (Impact, moment fort) ne fait plus défiler ses chiffres : la montée
+-- continue (stepCounter) part à la première, et finit au plus tard OddsRoll s après celle qui atteint l'arrivée ; le tic
+-- Unbox_OddsTick suit les coups, un par montée (jamais à chaque image).
+local function climbTo(state: State, target: number)
+	state.odds = target
+	if target > state.climbEnd then
+		-- Une animation qui a d'autres Impacts que la Config : l'arrivée monte avec, jamais en redescente.
+		state.climbEnd = target
+		state.climbTo = luckShownOf(state, target)
+	end
+	if not state.climbOn then
+		state.climbOn = true
+		state.climbP = 0
+		state.climbRate = 1 / math.max(state.climbTime, New.OddsRoll, 1e-3)
+	end
+	if target >= state.climbEnd - 1e-9 then
+		state.climbRate = math.max(state.climbRate, (1 - state.climbP) / math.max(New.OddsRoll, 1e-3))
+	end
+	if state.ctx.Opener then
+		state.oddsTicks += 1
+		sound(state, New.OddsTickSound, if New.OddsTickPitch ~= 0 then 1 + New.OddsTickPitch * state.oddsTicks else nil)
+	end
+end
+
 -- a462 (L-376) : la chance défile comme la cote, seulement si elle monte et se voit (×1 tout du long, ou caisse sans
 -- chance : ni défilement ni tics).
 local function rollLuck(state: State, target: number)
 	local text = state.oddsLabel
 	if target > state.odds + 1e-6 and text ~= nil and text.Visible then
+		if state.counter then
+			climbTo(state, target) -- L-567
+			return
+		end
 		rollOdds(state, target)
 	end
 end
@@ -1008,15 +1078,32 @@ local function buildBoard(state: State)
 		-- a523 (L-462) : avec les gains des coups, la chance tirée (la base) dès le départ, puis chaque gain s'y ajoute.
 		state.luckShown = true
 		local text = state.oddsLabel
+		if text and state.counter then
+			-- L-567 : le trèfle de Clément (Odds.LuckIcon, Halo et Rays compris), montré tant qu'Odds montre la chance.
+			local icon = Find.path(board, "Odds." .. New.CounterIcon)
+			state.luckIcon = if icon and icon:IsA("GuiObject") then icon else nil
+			state.oddsHome = text.Position
+		end
 		if text and LuckTierStyle and plan.Luck ~= nil then
 			-- a523 (L-442) : éclat d'un palier franchi au-dessus du colis.
-			state.tierStyle = LuckTierStyle.new(text, nil, function(): CFrame?
+			-- L-567 : compteur v2, le trèfle prend aussi le style du palier (IconScale, Halo, Rays).
+			state.tierStyle = LuckTierStyle.new(text, if state.counter then state.luckIcon else nil, function(): CFrame?
 				return CFrame.new(boxTop(state) + UP)
 			end, state.ctx.Folder)
 		end
 		showOdds(state, if plan.Hits ~= nil then plan.Luck or 1 else 1)
 		if text and plan.Luck == nil then
 			text.Visible = false
+		end
+		if state.counter then
+			-- L-567 : arrivée de la montée (la même que celle des paliers par coup) et sa durée, de la première montée à
+			-- celle qui atteint l'arrivée, plus le défilement d'avant (OddsRoll).
+			local arrival, first, last = UnboxPlan.luckClimb(plan, state.moves, state.odds, state.hitImpacts)
+			state.climbEnd = arrival
+			state.climbTime = if first and last then last - first + New.OddsRoll else New.OddsRoll
+			state.climbFrom = luckShownOf(state, state.odds)
+			state.climbTo = luckShownOf(state, arrival)
+			state.climbShown = state.climbFrom
 		end
 	else
 		showOdds(state, UnboxPlan.startOdds(state.ctx.Plan)) -- a287 : Start de New.OddsClimb, sinon la plage d'avant
@@ -1318,7 +1405,7 @@ local function showSilhouette(state: State, index: number)
 	if UnboxPlan.climbs() then
 		-- a287 (Cantin, 21/11) : la cote reste au-dessus des silhouettes et monte à chacune, vers la vraie cote.
 		local text = state.oddsLabel
-		if text then
+		if text and not state.counterHidden then -- L-567 : compteur v2, caché jusqu'à la révélation
 			text.Visible = true
 		end
 		rollOdds(state, UnboxPlan.climbSilhouette(ctx.Plan, index, state.silhouetteCount))
@@ -1389,6 +1476,10 @@ local function burst(state: State)
 	if spawnFx(state, if giant then New.Fx.GiantBurst else New.Fx.Burst, foot, boxTop(state), color, true) == nil and giant then
 		spawnFx(state, New.Fx.Burst, foot, boxTop(state), color, true)
 	end
+	if ctx.Opener and RarityVeil then
+		-- L-567 point 1 (Features.RarityVeil) : voile à la couleur de la rareté du colis qui éclate (celle de l'éclat).
+		pcall(RarityVeil.Play, state.tier)
+	end
 	dropBox(state)
 	local climbs = UnboxPlan.climbs()
 	local text = state.oddsLabel
@@ -1411,8 +1502,8 @@ local function burst(state: State)
 			LuckTierStyle.Clear(state.tierStyle) -- a523 (L-442) : la cote reprend le style d'avant
 			state.tierStyle = nil
 		end
-		if styled or state.ctx.Plan.Hits ~= nil then
-			-- a523, L-537 : le pop en cours s'arrête là, la cote repart de 1.
+		if styled or state.ctx.Plan.Hits ~= nil or state.counter then
+			-- a523, L-537 : le pop en cours s'arrête là, la cote repart de 1 (L-567 : la croissance avec la caisse aussi).
 			state.tickPop = -1
 			state.oddsPop = 1
 			if state.oddsScale then
@@ -1424,6 +1515,14 @@ local function burst(state: State)
 			text.Visible = climbs
 		end
 		showOdds(state, UnboxPlan.startOdds(state.ctx.Plan))
+		if state.counter then
+			-- L-567 : au pop, le compteur disparaît d'un coup (trèfle compris, stepCounter) ; la cote finale vient avec
+			-- la révélation (OnReveal), comme avant.
+			state.counterHidden = true
+			if text then
+				text.Visible = false
+			end
+		end
 	elseif climbs then
 		rollOdds(state, UnboxPlan.climbHit(state.ctx.Plan, state.index, 1, 1)) -- a287 : le coup qui casse compte aussi
 	else
@@ -2312,6 +2411,18 @@ function Unbox.Begin(ctx: Context): State
 		tierStyle = nil,
 		oddsPop = 1,
 		oddsTicks = 0,
+		counter = featureOn("UnboxCounterV2"), -- L-567
+		luckIcon = nil,
+		oddsHome = nil,
+		climbOn = false,
+		climbP = 0,
+		climbRate = 0,
+		climbTime = 0,
+		climbFrom = 1,
+		climbTo = 1,
+		climbEnd = 1,
+		climbShown = 1,
+		counterHidden = false,
 		upgradeLeft = 0,
 		finalLeft = 0,
 		tier = first.Rarity,
@@ -2411,10 +2522,108 @@ function Unbox.Begin(ctx: Context): State
 	return state
 end
 
+-- L-567 (compteur v2) : croissance du compteur avec la caisse, 1 + (croissance − 1) × CounterGrow, tant qu'il montre la
+-- chance ; 1 sinon (et toujours 1 compteur v2 coupé).
+local function counterGrow(state: State): number
+	if not (state.counter and state.luckShown) then
+		return 1
+	end
+	return math.max(1 + (state.tierScale - 1) * New.CounterGrow, 0.1)
+end
+
+-- Palier montré : celui de LuckTierStyle, sinon la puissance de 10 (les paliers de Clément vont de 1 à 1T, ×10).
+local function tierAt(state: State, shown: number): number
+	local styler = state.tierStyle
+	if styler then
+		return styler.index
+	end
+	return math.floor(math.log10(math.max(shown, 1)) + 1e-9)
+end
+
+-- L-567 : le trèfle colle au début du texte (écart CounterIconGap × la hauteur d'Odds), Odds décalé d'une demi-largeur du
+-- groupe pour le garder centré ; mesures en proportions de la taille rendue (UIScale compris). Hors de la chance : trèfle
+-- caché, Odds à sa place de Clément.
+local function layoutIcon(state: State)
+	local text, icon, home = state.oddsLabel, state.luckIcon, state.oddsHome
+	if text == nil then
+		return
+	end
+	local show = state.luckShown and text.Visible
+	if icon and icon.Visible ~= show then
+		icon.Visible = show
+	end
+	if icon == nil or not show then
+		if home and text.Position ~= home then
+			text.Position = home
+		end
+		return
+	end
+	local size = text.AbsoluteSize
+	local bounds = text.TextBounds
+	if size.X <= 0 or size.Y <= 0 or bounds.X <= 0 then
+		return -- pas encore à l'écran
+	end
+	local gap = New.CounterIconGap * size.Y
+	local width = icon.AbsoluteSize.X
+	icon.Position = UDim2.new(0.5 - (bounds.X / 2 + gap + (1 - icon.AnchorPoint.X) * width) / size.X, 0, 0.5, 0)
+	local parent = text.Parent
+	if home and parent and parent:IsA("GuiBase2d") and parent.AbsoluteSize.X > 0 then
+		local shift = (width + gap) / 2 / parent.AbsoluteSize.X
+		text.Position = UDim2.new(home.X.Scale + shift, home.X.Offset, home.Y.Scale, home.Y.Offset)
+	end
+end
+
+-- L-567 : hauteur (studs) d'Odds à l'échelle 1 : Size.Y.Scale de chaque cadre jusqu'au billboard (Size en studs).
+local function oddsHeight(state: State): number
+	local board = state.board
+	local node: Instance? = state.oddsLabel
+	local h = 1
+	while node and node ~= board do
+		if node:IsA("GuiObject") then
+			h *= node.Size.Y.Scale
+		end
+		node = node.Parent
+	end
+	return if board and node == board then h * board.Size.Y.Scale else 0
+end
+
+-- L-567 : le billboard monte de ce que le compteur grossi déborde sous lui (le haut de la caisse le suit déjà : ancre).
+local function placeCounter(state: State)
+	local board = state.board
+	local text = state.oddsLabel
+	if board == nil or text == nil or state.revealed then
+		return
+	end
+	local lift = (counterGrow(state) - 1) * oddsHeight(state) * (1 - text.AnchorPoint.Y)
+	board.StudsOffsetWorldSpace = state.boardFrom + state.side0 * state.slide + UP * lift
+end
+
+-- L-567 : un chiffre par image, départ × (arrivée / départ) ^ (t / durée), jamais en redescente, l'arrivée exacte à la
+-- fin ; la bulle LuckPop au passage d'un palier seulement.
+local function stepCounter(state: State, dt: number)
+	if state.luckShown and state.climbOn and state.climbP < 1 then
+		state.climbP = math.min(state.climbP + dt * state.climbRate, 1)
+		local from, to = state.climbFrom, state.climbTo
+		local shown = if state.climbP >= 1 or from <= 0 or to <= from then to else from * (to / from) ^ state.climbP
+		shown = math.max(shown, state.climbShown)
+		local before = tierAt(state, state.climbShown)
+		state.climbShown = shown
+		showOdds(state, state.odds, shown)
+		if tierAt(state, shown) > before then
+			state.tickPop = 0
+		end
+	end
+	layoutIcon(state)
+end
+
 local function stepOdds(state: State, dt: number)
+	if state.counter then
+		stepCounter(state, dt) -- L-567
+	end
 	-- L-537 (Clément 28/11 : « des petits smooth pop ») : avec les gains des coups (plan.Hits), un petit pop doux à chaque
-	-- tic qui monte (LuckPop), au lieu du gonflement d'un défilement entier (OddsPop).
-	local hitPops = state.luckShown and state.ctx.Plan.Hits ~= nil
+	-- tic qui monte (LuckPop), au lieu du gonflement d'un défilement entier (OddsPop). L-567 (compteur v2) : la même bulle,
+	-- au passage d'un palier seulement (stepCounter).
+	local hitPops = state.luckShown and (state.ctx.Plan.Hits ~= nil or state.counter)
 	if state.oddsT >= 0 then
 		state.oddsT += dt
 		local f = math.min(state.oddsT / New.OddsRoll, 1)
@@ -2451,7 +2660,7 @@ local function stepOdds(state: State, dt: number)
 		state.oddsPop = New.LuckPop.From + (1 - New.LuckPop.From) * (1 - (1 - q) * (1 - q))
 		state.tickPop = if q < 1 then state.tickPop + dt else -1
 		if state.oddsScale then
-			(state.oddsScale :: UIScale).Scale = state.oddsPop
+			(state.oddsScale :: UIScale).Scale = state.oddsPop * counterGrow(state) -- L-567 : × la croissance avec la caisse
 		end
 	end
 	local styler = state.tierStyle
@@ -2460,8 +2669,11 @@ local function stepOdds(state: State, dt: number)
 		LuckTierStyle.Step(styler, dt)
 		local scale = state.oddsScale
 		if scale then
-			scale.Scale = state.oddsPop * LuckTierStyle.Scale(styler)
+			scale.Scale = state.oddsPop * LuckTierStyle.Scale(styler) * counterGrow(state)
 		end
+	end
+	if state.counter then
+		placeCounter(state) -- L-567
 	end
 	if state.upgradeLeft > 0 then
 		state.upgradeLeft -= dt
@@ -2486,7 +2698,8 @@ local function stepScreen(state: State, dt: number)
 	local glow = state.edgeLabel
 	if glow then
 		glow.ImageColor3 = state.edgeColor
-		glow.ImageTransparency = 1 - state.edge.value
+		-- L-567 : jamais par-dessus le voile de rareté (UI_Unbox est au-dessus de UI_RarityVeil) : éteint tant qu'il joue.
+		glow.ImageTransparency = if RarityVeil and RarityVeil.Active() then 1 else 1 - state.edge.value
 	end
 end
 
@@ -2519,6 +2732,7 @@ function Unbox.OnReveal(state: State)
 		upgrade.Visible = false
 	end
 	local text = state.oddsLabel
+	state.counterHidden = false -- L-567
 	if text then
 		text.Visible = true
 	end
@@ -2811,6 +3025,10 @@ function Unbox.GetState(state: State): { [string]: any }
 		HitImpacts = state.hitImpacts,
 		OddsScale = if state.oddsScale then state.oddsScale.Scale else nil, -- L-537
 		LuckTier = if state.tierStyle then state.tierStyle.index else nil, -- a523 (L-442)
+		Counter = state.counter, -- L-567 : compteur v2
+		CounterShown = state.climbShown,
+		CounterEnd = state.climbTo,
+		LuckIcon = state.luckIcon ~= nil and state.luckIcon.Visible,
 		RarityText = if rarityText and rarityText.Visible then rarityText.Text else nil,
 		Upgrade = upgrade ~= nil and upgrade.Visible,
 		BoxScale = state.tierScale,

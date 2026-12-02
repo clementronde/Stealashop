@@ -1543,6 +1543,20 @@ table.insert(UI.Billboards, {
 		{ Path = "Odds", Class = "TextLabel" },
 		{ Path = "Rarity", Class = "TextLabel", Optional = true, Note = "le nom de la rareté n'est pas écrit sous la cote" },
 		{ Path = "Upgrade", Class = "GuiObject", Optional = true, Note = "« UPGRADE! » n'est pas montré" },
+		-- L-567 (Features.UnboxCounterV2) : le trèfle collé au début du compteur « ×N LUCK » (Halo et Rays compris).
+		{ Path = "Odds.LuckIcon", Class = "GuiObject", Optional = true, Note = "pas de trèfle devant le compteur de luck (L-567)" },
+	} :: { Element },
+})
+-- L-567 point 1 (Features.RarityVeil ; Controllers/Reveal/RarityVeil) : voile de rareté à l'éclatement du colis, chez
+-- l'ouvreur. Veil : ImageLabel plein écran (ImageTransparency 1 au repos) dont le code règle ImageColor3 et
+-- ImageTransparency ; l'écran est allumé le temps du voile. Attribut facultatif VeilFrom de l'écran (nom d'une rareté) :
+-- le voile joue à partir de celle-ci (sinon Config/Unbox.New.RarityVeil.From). Facultatif : absent, aucun voile.
+table.insert(UI.Screens, {
+	Name = "UI_RarityVeil",
+	Class = "ScreenGui",
+	Optional = true,
+	Elements = {
+		{ Path = "Veil", Class = "ImageLabel" },
 	} :: { Element },
 })
 table.insert(UI.Billboards, {

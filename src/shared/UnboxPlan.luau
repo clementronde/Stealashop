@@ -449,6 +449,52 @@ function UnboxPlan.luckHit(plan: Plan, index: number, hit: number, hits: number)
 	return luck ^ math.clamp(done, 0, 1)
 end
 
+-- L-567 (Features.UnboxCounterV2) : la montée de la chance pendant les coups, telle que la scène la fait pas à pas
+-- (Controllers/Reveal/Unbox : onImpact, momentFort, showHits), aux durées de repli. Rend la chance réelle d'arrivée (la
+-- plus haute atteinte avant le coup qui fait éclater le colis ; `start` s'il n'y a aucune montée), puis les instants de
+-- sa première et de sa dernière montée (s depuis la fin de l'intro ; nil sans montée). `start` : la chance montrée au
+-- départ ; `hitImpacts` : Impacts attendus avant le coup final (gains des coups, hitsUpTo). Le compteur v2 monte d'un
+-- trait jusqu'à cette même arrivée : la valeur finale montrée ne change pas (décision de Cantin du 01/12 gardée).
+function UnboxPlan.luckClimb(plan: Plan, moves: { Move }, start: number, hitImpacts: number): (number, number?, number?)
+	local hits = plan.Hits
+	local best = start
+	local first: number? = nil
+	local last: number? = nil
+	local clock = 0
+	local offset = 0
+	for index, move in moves do
+		local action = move.Action
+		if move.Teleport or index > 1 then
+			clock += UnboxPlan.transition(move.Teleport)
+		end
+		local duration = UnboxPlan.actionTime(action)
+		local count = #action.Impacts
+		for hit = 1, count do
+			local strong = hit >= count
+			if strong and index >= #plan.Steps then
+				break -- le coup qui fait éclater le colis : la cote prend la place de la chance
+			end
+			local target: number
+			if hits ~= nil then
+				target = UnboxPlan.hitsFinal(plan.Luck or 1, hits, UnboxPlan.hitsUpTo(#hits, offset + hit, hitImpacts))
+			elseif strong then
+				target = UnboxPlan.luckHit(plan, index, 1, 1)
+			else
+				target = UnboxPlan.luckHit(plan, index, hit, count)
+			end
+			if target > best + 1e-6 then
+				local at = clock + duration * action.Impacts[hit]
+				best = target
+				first = first or at
+				last = at
+			end
+		end
+		offset += count
+		clock += duration
+	end
+	return best, first, last
+end
+
 -- Texte « ×1.50 LUCK » (New.LuckText, comme BB_ShelfOpen.Row.Luck).
 -- a523 (L-442, Features.LuckTiers) : allumé, au format de Shared/LuckTiers (×9.99, ×99.9, ×999, ×1.5K…), le même
 -- sous ×10. Module absent (faux arbres des bancs) : le format d'avant.
