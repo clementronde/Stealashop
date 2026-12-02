@@ -39,6 +39,10 @@
 --          (inventaire plein : refusé, rien de noté, Notify ItemsFull) ; puis, après la note, la scène d'ouverture de la
 --          caisse exclusive (MonetizationService.StartGiftReveal, zone safe seulement). Scène lancée : pas de message
 --          pour l'objet montré ; sinon le message « <Rareté> Item: <nom> » tout de suite.
+--   Tool   L-577 (Features.RewardsV2 / RewardsV2Dev, Config/Rewards.DailyV2 : J5) : ToolService.Grant(ToolId), équipé s'il
+--          est plus fort que l'outil en main (règle de la boutique d'armes), puis ShopService.RefreshPlayer (OwnedTools) ;
+--          déjà possédé : Rewards.ToolOwnedCash × son prix (Config/Tools, table active) en argent (DataService.AddCash) ;
+--          Notify Messages.Tool ou ToolOwned. ToolService et ShopService requis au don seulement (bancs) ;
 --   a440 (Features.ZoneBoxEverywhere, Shared/ZoneBoxEverywhere) : un Box avec Tier (J2, J4) passe par ZoneBox, règle
 --          Rewards.TierZoneBox[Tier] (zoneBoxOf) ; coupé, comme avant. J7 (BoxRarity) n'est jamais converti.
 -- Idempotence : la vérification, le don et la note de la réclamation (Streak et LastDay, ou
@@ -425,6 +429,50 @@ end
 
 type Reveal = { itemId: string, startRarity: string, chance: number, effect: string?, tagZone: number?, zone: number? } -- a517 : tagZone ; 01/12 : zone du tirage
 
+-- L-577 : un module voisin (ToolService, ShopService) ou de Config (Tools), requis au premier don d'arme seulement (les
+-- bancs de ce service n'en ont pas besoin) ; nil s'il manque ou lève une erreur.
+local function lazy(parent: Instance, name: string): any
+	local module = parent:FindFirstChild(name)
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end
+
+-- L-577 (Kind « Tool », Features.RewardsV2) : l'arme `toolId`, équipée si elle est plus forte que l'outil en main (règle de
+-- la boutique d'armes, ShopService) ; déjà possédée : Rewards.ToolOwnedCash × son prix en argent. Même retour que give.
+local function giveTool(player: Player, toolId: string): (boolean, string, number, Reveal?)
+	local Tools = lazy(Shared.Config, "Tools")
+	local ToolService = lazy(script.Parent, "ToolService")
+	local tool = if Tools then Tools.ById[toolId] else nil
+	if tool == nil or ToolService == nil then
+		warnOnce(`tool:{toolId}`, `arme {toolId} absente de Config/Tools (ou ToolService introuvable) : récompense refusée`)
+		return false, MESSAGES.Unavailable, 0, nil
+	end
+	if ToolService.Owns(player, toolId) then
+		local amount = math.floor(math.max(finite(tool.Price) * finite(Rewards.ToolOwnedCash), 0))
+		if amount > 0 and DataService.AddCash(player, amount) == nil then
+			return false, MESSAGES.Unavailable, 0, nil
+		end
+		return true, string.format(MESSAGES.ToolOwned, tool.DisplayName, Format.money(amount)), amount, nil
+	end
+	if not ToolService.Grant(player, toolId) then
+		return false, MESSAGES.Unavailable, 0, nil
+	end
+	local equippedId = ToolService.GetEquippedId(player)
+	local equipped: any = if equippedId then Tools.ById[equippedId] else nil
+	local equippedPower: number = if equipped ~= nil then finite(equipped.Power) else -math.huge
+	if finite(tool.Power) > equippedPower then
+		ToolService.Equip(player, toolId)
+	end
+	local ShopService = lazy(script.Parent, "ShopService")
+	if ShopService then
+		ShopService.RefreshPlayer(player) -- attribut OwnedTools (boutique d'armes)
+	end
+	return true, string.format(MESSAGES.Tool, tool.DisplayName), 0, nil
+end
+
 -- Donne `reward`. Renvoie (true, message, somme d'argent ou 0, ouverture à lancer ou nil) si c'est donné, (false,
 -- raison) si rien n'est donné (la réclamation n'est alors pas notée). Sans yield.
 local function give(player: Player, data: Data, reward: Reward): (boolean, string, number, Reveal?)
@@ -477,6 +525,8 @@ local function give(player: Player, data: Data, reward: Reward): (boolean, strin
 			return false, MESSAGES.Unavailable, 0, nil
 		end
 		return true, string.format(MESSAGES.Boost, minutes), 0, nil
+	elseif kind == "Tool" then
+		return giveTool(player, reward.ToolId or "")
 	end
 	return false, MESSAGES.Unavailable, 0, nil
 end

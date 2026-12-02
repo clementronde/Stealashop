@@ -42,6 +42,9 @@
 --                  d'Ouvrir maintenant créé) : Price dit « Soon » en permanence, bouton visible ;
 --       Owned      gamepass possédé (attribut Pass<Clé> du Player, posé par MonetizationService) :
 --                  Owned visible et BuyButton caché (la coche verte et le bouton gris de la maquette).
+--     L-547 (Features.TrainingTiers) : une seule carte Training dans Gamepasses, le palier suivant le plus haut
+--     possédé (×2 → ×64, Monetization.TrainingCardKey : nom, effet, prix et icône UI_Icon_GP_x{N}Training de ce
+--     palier) ; le dernier possédé (×64) : « Owned ». Palier pas encore créé (Id 0) : « Soon ».
 --     Les cartes suivent les attributs du Player (Pass…, StarterPackEndsAt, OpenNowReadyAt, Income) et
 --     se mettent à jour chaque seconde tant que l'écran est ouvert ;
 --   - les cartes d'exemple de la maquette (Preview_*, à côté du Template) sont retirées de la copie du
@@ -546,10 +549,26 @@ local function extraStandsShown(offer: Offer): boolean
 	return localPlayer:GetAttribute(gate.Attribute) == true or owns(offer)
 end
 
+-- L-547 (Features.TrainingTiers, Monetization.TrainingCardKey) : une seule carte Training, celle du palier suivant le plus
+-- haut possédé (attributs Pass<Clé> posés par le serveur ; achat hors jeu compris), « Owned » au dernier (×64) ; les
+-- autres paliers sont cachés. Coupé : toutes les cartes, comme avant.
+local function passOwned(key: string): boolean
+	return localPlayer:GetAttribute(PASS_ATTRIBUTE_PREFIX .. key) == true
+end
+local function trainingCard(): string?
+	return Monetization.TrainingCardKey(passOwned)
+end
+local function trainingShown(offer: Offer): boolean
+	if offer.pass == nil or not Monetization.IsTrainingTier(offer.key) then
+		return true
+	end
+	return offer.key == trainingCard()
+end
+
 local function offersOf(current: Tab): { Offer }
 	local list: { Offer } = {}
 	for _, offer in offers do
-		if offer.tab == current and (offer.key ~= "StarterPack" or starterOffered()) and extraStandsShown(offer) then
+		if offer.tab == current and (offer.key ~= "StarterPack" or starterOffered()) and extraStandsShown(offer) and trainingShown(offer) then
 			table.insert(list, offer)
 		end
 	end
@@ -1149,7 +1168,8 @@ local function v2State(): string
 			extra = "E"
 		end
 	end
-	return (if starterOffered() then "S" else "-") .. (if crateShown() then "C" else "-") .. extra
+	-- L-547 : la carte Training montrée (palier suivant) : les cartes sont refaites quand elle change (achat d'un palier).
+	return (if starterOffered() then "S" else "-") .. (if crateShown() then "C" else "-") .. extra .. (trainingCard() or "")
 end
 
 -- v2 : toutes les sections à la fois, le pack de départ et la caisse.

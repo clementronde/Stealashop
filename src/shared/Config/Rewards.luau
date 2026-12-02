@@ -13,6 +13,30 @@
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 
+-- L-577 : modules de Config chargés s'ils sont là (bancs à liste de modules fixe, comme Config/Rebirths) ; sans eux, le
+-- calendrier d'avant (comme en PROD).
+local function optional(name: string): any
+	local found, module = pcall(function(): any
+		return script.Parent:FindFirstChild(name)
+	end)
+	if not found or module == nil then
+		found, module = pcall(function(): any
+			return (script.Parent :: any)[name]
+		end)
+	end
+	if found and module ~= nil then
+		local ok, result = pcall(require, module :: any)
+		if ok and type(result) == "table" then
+			return result
+		end
+	end
+	return {}
+end
+local Features: any = optional("Features")
+local ProductIds: any = optional("ProductIds")
+-- L-577 (Clément, 01/12) : récompenses du jour v2 (Features.RewardsV2 partout, RewardsV2Dev dans le jeu DEV et TEST).
+local REWARDS_V2: boolean = Features.RewardsV2 == true or (Features.RewardsV2Dev == true and ProductIds.IsDev == true)
+
 -- Une récompense :
 --   Cash   Minutes minutes de revenus (revenu par seconde du joueur au moment où il réclame, bonus
 --          compris, comme le HUD), au moins MinCashPerMinute $ par minute ;
@@ -35,7 +59,10 @@ local DeepFreeze = require(script.Parent.DeepFreeze)
 --          ZoneBox[Rule] plus bas (Shared/ZoneBoxOdds lit Config/Zones et Rarities.ZoneOdds / ZoneRarities au moment
 --          du tirage, rien n'est recopié ici) ; objet par Items.Pick(zone, rareté), comme les rayons ;
 --          UnboxService.GiveZoneBoxItem.
-export type RewardKind = "Cash" | "Box" | "Boost" | "ZoneBox"
+--   Tool   L-577 (Features.RewardsV2) : l'outil ToolId de Config/Tools (ToolService.Grant), équipé s'il est plus fort que
+--          l'outil en main (même règle que la boutique d'armes) ; déjà possédé : ToolOwnedCash × son prix (Config/Tools,
+--          table active de l'économie) en argent à la place.
+export type RewardKind = "Cash" | "Box" | "Boost" | "ZoneBox" | "Tool"
 export type Reward = {
 	Kind: RewardKind,
 	Minutes: number?, -- Cash, Boost
@@ -44,6 +71,7 @@ export type Reward = {
 	MinRarity: string?, -- Box : rareté la plus basse possible (Id de Config/Rarities)
 	MinZone: number?, -- Box : zone la plus basse possible
 	Rule: string?, -- ZoneBox (a309) : nom de la règle dans Rewards.ZoneBox
+	ToolId: string?, -- Tool (L-577) : Id de Config/Tools
 }
 
 -- a309 : règle d'un colis de zone (ZoneBox ; détail dans Shared/ZoneBoxOdds). Seuls les réglages de la règle sont ici :
@@ -79,6 +107,27 @@ local Rewards = {
 		-- UnboxService.GiveBoxRarityItem), allumé comme coupé ; avant : colis Luxe avec MinRarity Epic.
 		{ Kind = "Box", BoxRarity = "Epic", MinZone = 2 },
 	} :: { Reward },
+
+	-- L-577 (Clément, 01/12, en voyant la maquette des récompenses ; Features.RewardsV2 / RewardsV2Dev) : le calendrier v2,
+	-- recopié dans Daily au chargement quand l'interrupteur est allumé (V2). Seuls J2 et J5 changent :
+	--   J2 : le colis Épique, exactement comme J7 (BoxRarity Epic, zone 2 au moins) ;
+	--   J5 : une grosse arme, V0 Sledgehammer (la masse de la maquette, arme de la zone 5 ; à confirmer par Clément).
+	-- Proposé, pas fait : J7 en colis Légendaire (BoxRarity = "Legendary") pour qu'il reste la plus belle récompense, J2
+	-- donnant maintenant la même chose.
+	DailyV2 = {
+		{ Kind = "Cash", Minutes = 5 },
+		{ Kind = "Box", BoxRarity = "Epic", MinZone = 2 },
+		{ Kind = "Cash", Minutes = 15 },
+		{ Kind = "Box", Tier = "Premium" },
+		{ Kind = "Tool", ToolId = "Sledgehammer" },
+		{ Kind = "Cash", Minutes = 30 },
+		{ Kind = "Box", BoxRarity = "Epic", MinZone = 2 },
+	} :: { Reward },
+	V2 = REWARDS_V2, -- L-577 : calendrier v2 en service dans ce jeu (Daily = DailyV2)
+
+	-- L-577, V0 proposé : arme déjà possédée (Kind « Tool ») : cette part de son prix (Config/Tools.Price, table active de
+	-- l'économie) en argent, pour que le jour ne soit jamais vide (1 = le prix entier).
+	ToolOwnedCash = 1,
 
 	-- Paliers de temps de jeu dans la journée UTC (V0 3.3), du plus court au plus long. a309 (Cantin, 22/11 ; remplace les
 	-- objets des colis Standard et Premium tirés dans Rarities.BoxOdds) : 15 et 60 min donnent un colis de zone (ZoneBox).
@@ -190,6 +239,8 @@ local Rewards = {
 		Item = "%s Item: %s", -- vague 43 : %s = la rareté (« Rare »), puis le nom de l'objet, mutation comprise
 		ItemsFull = "Your inventory is full: display or sell an item first.", -- vague 43 ; a412 : même phrase que InventoryService (moins de 65 signes)
 		Boost = "×2 Cash for %d min!",
+		Tool = "New weapon: %s!", -- L-577, V0 : %s = le nom de l'arme (Config/Tools DisplayName)
+		ToolOwned = "You already have the %s: +%s cash!", -- L-577, V0 : nom de l'arme, somme (Format.money)
 		AlreadyClaimed = "Already claimed today. Come back tomorrow!",
 		NotYet = "Keep playing to unlock this gift.",
 		TutorialFirst = "Finish the tutorial to claim your daily reward!", -- a286 : V0 du 2026-11-21 (L-224 point 3)
@@ -218,9 +269,11 @@ local Rewards = {
 		} :: { [string]: string },
 		BoxFloor = "%s+ item", -- BoxRarity ou MinRarity : %s = la rareté plancher (Rarities DisplayName), « Epic+ item »
 		BoxDefault = "Random item",
+		Tool = "%s", -- L-577 : arme offerte (Kind « Tool ») : %s = son nom (Config/Tools DisplayName), « Sledgehammer »
 		-- L-549 (Features.RewardsRealGain / RewardsRealGainDev), V0 proposés (2026-11-29) : DailyPage de UI_Rewards. Un jour
 		-- d'argent écrit sa somme (Format.money, « $12.4K ») ; un jour de boîte garde le texte de Clément.
-		DayBoost = "×2 Cash %dm", -- DayN.RewardName d'un jour de boost : %d = minutes du boost (texte de L-549)
+		DayBoost = "×2 Cash %dm",
+		DayTool = "%s", -- L-577 : DayN.RewardName d'un jour d'arme : %s = son nom (« Sledgehammer ») -- DayN.RewardName d'un jour de boost : %d = minutes du boost (texte de L-549)
 		Streak = "Day 7 in %d days!", -- StreakLine : %d = 7 − jours déjà pris dans ce cycle (texte de L-549)
 		StreakOne = "Day 7 in 1 day!", -- StreakLine quand il ne reste qu'un jour (V0 : singulier)
 		-- Icône facultative : ImageLabel RewardIcon du Template, image prise dans le Decal de ce nom sous
@@ -233,6 +286,11 @@ local Rewards = {
 		} :: { [string]: string },
 	},
 }
+
+-- L-577 : calendrier v2 allumé dans ce jeu : Daily = DailyV2 (même longueur, 7 jours), avant le gel.
+if REWARDS_V2 then
+	Rewards.Daily = Rewards.DailyV2
+end
 
 export type Rewards = typeof(Rewards)
 

@@ -53,7 +53,10 @@
 --   ×4 Entraînement    a485 (L-351 question 2, Features.TrainingX4 / TrainingX4Dev, Monetization.TrainingLadder) : ×2
 --                      Training devient ×4 Training, et l'accroche prend le plus fort de ×2 Speed et ×4 Training
 --                      (Monetization.TrainingMultiplier) ; coupé : les deux ×2 se multiplient, comme avant
---   +4 présentoirs     a485 (Features.ExtraStandsGate / ExtraStandsGateDev, Monetization.ExtraStands) : attribut
+--   ×2 → ×64           L-547 (Features.TrainingTiers / TrainingTiersDev, Monetization.TrainingTiers) : échelle ×2 Speed,
+--   Entraînement       ×4 Training, puis TrainingTier8 à 64 ; même accroche, le plus haut palier possédé seul
+--                      (Monetization.TrainingMultiplier). Aucun refus d'achat : un palier acheté hors jeu compte aussi
+--   +4 présentoirs    a485 (Features.ExtraStandsGate / ExtraStandsGateDev, Monetization.ExtraStands) : attribut
 --   (vente)            ExtraStandsReady du Player = true quand ses présentoirs bonus DisplaySlot_21 à 20 + Stands sont
 --                      utilisables (DisplayService.ExtraStandsOpen : posés dans la parcelle, ou dans le Floor_2 une fois
 --                      l'étage ACHETÉ, Cantin le 25/11 ; un étage seulement posé ne suffit pas) ; la carte est cachée

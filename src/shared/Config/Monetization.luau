@@ -48,6 +48,9 @@
 --   - Starter Pack : plus de fausse remise (OldPrice = nil : ni ancien prix ni « 75% OFF ») ;
 --   - +4 Displays : carte montrée seulement si la boutique a ses présentoirs bonus, avec Features.ExtraStandsGate
 --     (ExtraStands.Gate, MonetizationService et RobuxShopController).
+-- L-547 (Clément, 28/11 ; Features.TrainingTiers, TrainingTiersDev en DEV) : entraînement en paliers ×2 (DoubleSpeed),
+-- ×4 (DoubleTraining), ×8, ×16, ×32, ×64 (TrainingTier8 à 64, Id 0 tant qu'ils ne sont pas créés) ; une seule carte, celle
+-- du palier suivant ; le plus haut possédé compte (TRAINING_LADDER, TrainingMultiplier, TrainingCardKey plus bas).
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 local Boosts = require(script.Parent.Boosts)
@@ -80,7 +83,19 @@ local LUCK_V2 = Features.LuckModelV2 == true or (Features.LuckModelV2Dev == true
 -- Onglets de l'écran (3.1 : Offres, Gamepasses, Argent, Boosts ; Tabs.OffersTab… de L-047).
 export type Tab = "Offers" | "Gamepasses" | "Cash" | "Boosts"
 
-export type PassKey = "DoubleCash" | "DoubleTraining" | "DoubleSpeed" | "VIP" | "AutoCollect" | "FastOpen" | "ExtraStands" | "HydraulicGloves"
+export type PassKey =
+	"DoubleCash"
+	| "DoubleTraining"
+	| "DoubleSpeed"
+	| "VIP"
+	| "AutoCollect"
+	| "FastOpen"
+	| "ExtraStands"
+	| "HydraulicGloves"
+	| "TrainingTier8" -- L-547 : paliers ×8 à ×64 de l'entraînement (TrainingTiers plus bas)
+	| "TrainingTier16"
+	| "TrainingTier32"
+	| "TrainingTier64"
 export type ProductKey =
 	"OpenNow"
 	| "Cash10"
@@ -180,6 +195,8 @@ local function switchOn(name: string): boolean
 end
 -- a485 : ×2 Training devient ×4 Training, et le plus fort de ×2 Speed et ×4 Training compte (Features.TrainingX4).
 local TRAINING_X4 = switchOn("TrainingX4")
+-- L-547 (Clément, 28/11) : entraînement en paliers ×2 → ×64, une seule carte (Features.TrainingTiers, TrainingTiersDev).
+local TRAINING_TIERS = switchOn("TrainingTiers")
 
 -- Gamepasses (4.1), dans l'ordre de la maquette (×2 CASH, ×2 TRAINING, VIP, AUTO COLLECT, FAST OPEN,
 -- +4 DISPLAYS), puis les Gants hydrauliques. a319 (L-303) : ×2 Speed en 3e, juste après ×2 Training (même famille,
@@ -206,7 +223,46 @@ local Passes: { Pass } = {
 	-- Texte V0 proposé, absent de la maquette. a485 (L-351 question 4) : 1,5 × le meilleur outil (avant 2,5 ×), jamais
 	-- plus que l'Angle Grinder ; effet pas encore codé (Ready = false).
 	{ Key = "HydraulicGloves", Id = 0, Order = 8, Price = 499, Ready = false, PowerFactor = 1.5, PowerCap = "AngleGrinder", DisplayName = "Hydraulic Gloves", Effect = "Exclusive tool: 1.5× your best tool, max Angle Grinder", Icon = "UI_Icon_GP_HydraulicGloves" },
+	-- L-547 (Clément, 28/11 ; L-401 : « des prix des multiplicateurs jusqu'à ×64 ») : paliers ×8 à ×64 de l'entraînement, vendus
+	-- seulement avec Features.TrainingTiers (Ready). Id = 0 : pas encore créés sur le Creator Hub (au nom du groupe, DEV et
+	-- PROD ; DEV : Config/ProductIds). Prix V0 proposés le 02/12, à valider par Clément : la suite de ×2 (49, ×2 Speed) et ×4
+	-- (149, ×4 Training) déjà validés en L-401, environ × 1,6 à 2 par marche ; toute l'échelle : 3 095 R$. Nom, effet, icône,
+	-- couleur et rang : posés par TrainingTiers plus bas.
+	{ Key = "TrainingTier8", Id = 0, Order = 2, Price = 299, Ready = TRAINING_TIERS, Multiplier = 8, DisplayName = "×8 Training", Effect = "×8 treadmill gains", Icon = "UI_Icon_GP_x8Training" },
+	{ Key = "TrainingTier16", Id = 0, Order = 2, Price = 499, Ready = TRAINING_TIERS, Multiplier = 16, DisplayName = "×16 Training", Effect = "×16 treadmill gains", Icon = "UI_Icon_GP_x16Training" },
+	{ Key = "TrainingTier32", Id = 0, Order = 2, Price = 799, Ready = TRAINING_TIERS, Multiplier = 32, DisplayName = "×32 Training", Effect = "×32 treadmill gains", Icon = "UI_Icon_GP_x32Training" },
+	{ Key = "TrainingTier64", Id = 0, Order = 2, Price = 1299, Ready = TRAINING_TIERS, Multiplier = 64, DisplayName = "×64 Training", Effect = "×64 treadmill gains", Icon = "UI_Icon_GP_x64Training" },
 }
+
+-- L-547 (Clément, 28/11 : « d'abord ×2, puis ×4, puis ×8… ») : l'échelle de l'entraînement, du plus bas au plus haut. Les
+-- deux premières marches sont les gamepasses déjà créés et vendus : ×2 Speed (DoubleSpeed, 49 R$, aussi vendu par le bouton
+-- x2 SPEED du HUD) et ×4 Training (DoubleTraining, 149 R$) ; leurs Ids, clés et attributs Pass<Key> ne changent pas. Avec
+-- Features.TrainingTiers : chaque marche prend le nom « ×N Training », l'effet « ×N treadmill gains », l'icône
+-- UI_Icon_GP_x{N}Training, la couleur et le rang de la carte Training ; le plus haut palier possédé compte seul
+-- (TrainingMultiplier) ; la boutique ne montre qu'une carte, celle du palier suivant (TrainingCardKey). Coupé : rien.
+local TRAINING_LADDER: { { Key: PassKey, Multiplier: number } } = {
+	{ Key = "DoubleSpeed", Multiplier = 2 },
+	{ Key = "DoubleTraining", Multiplier = 4 },
+	{ Key = "TrainingTier8", Multiplier = 8 },
+	{ Key = "TrainingTier16", Multiplier = 16 },
+	{ Key = "TrainingTier32", Multiplier = 32 },
+	{ Key = "TrainingTier64", Multiplier = 64 },
+}
+local TRAINING_CARD_COLOR = Color3.fromHex("FF9A2E") -- celle de la carte ×2 Training de Clément (L-204)
+if TRAINING_TIERS then
+	for _, step in TRAINING_LADDER do
+		for _, pass in Passes do
+			if pass.Key == step.Key then
+				pass.Multiplier = step.Multiplier
+				pass.DisplayName = `×{step.Multiplier} Training`
+				pass.Effect = `×{step.Multiplier} treadmill gains`
+				pass.Icon = `UI_Icon_GP_x{step.Multiplier}Training`
+				pass.CardColor = TRAINING_CARD_COLOR
+				pass.Order = 2
+			end
+		end
+	end
+end
 
 -- Produits développeur (4.2). Noms et lignes d'effet : V0 proposés, absents de la maquette.
 local Products: { Product } = {
@@ -313,7 +369,14 @@ local Monetization = {
 	PurchasesDisabled = ProductIds.PurchasesDisabled == true,
 	-- a485 (L-351 question 2) : true (Features.TrainingX4 dans ce jeu) = les gains du tapis prennent le plus fort de
 	-- ×2 Speed et ×4 Training, sans les cumuler ; false = leur produit, comme avant (TrainingMultiplier plus bas).
-	TrainingLadder = TRAINING_X4,
+	-- L-547 : vrai aussi avec Features.TrainingTiers (le plus haut palier possédé compte seul).
+	TrainingLadder = TRAINING_X4 or TRAINING_TIERS,
+	-- L-547 (Features.TrainingTiers dans ce jeu) : Enabled ; Ladder = l'échelle ×2 → ×64 (clé du gamepass, multiplicateur),
+	-- du plus bas au plus haut (TRAINING_LADDER plus haut).
+	TrainingTiers = {
+		Enabled = TRAINING_TIERS,
+		Ladder = TRAINING_LADDER,
+	},
 	-- a485 (brief L-351 point 5) : +4 Displays proposé seulement si la boutique du joueur a ses présentoirs bonus.
 	-- Gate (Features.ExtraStandsGate dans ce jeu) : MonetizationService pose l'attribut Attribute du Player (true = les
 	-- présentoirs DisplaySlot_21 à 20 + Stands sont utilisables : posés dans la parcelle, ou dans le Floor_2 une fois
@@ -568,10 +631,16 @@ end
 -- `owns(clé)` disant s'il est possédé. TrainingLadder : le plus fort des deux (×4 avec ×4 Training, ×2 avec ×2 Speed
 -- seul) ; sinon leur produit, comme avant (×4 avec les deux). 1 sans gamepass. Même calcul côté serveur
 -- (MonetizationService, TrainingService.GetGainMultiplier) et client (HudMenuController, pastille TrainingBoost).
-local TRAINING_PASSES = { "DoubleTraining", "DoubleSpeed" }
+-- L-547 (Features.TrainingTiers) : toute l'échelle (TrainingTiers.Ladder), le plus haut palier possédé seul.
+local TRAINING_PASSES: { string } = { "DoubleTraining", "DoubleSpeed" }
+local TRAINING_TIER_KEYS: { string } = {}
+for _, step in TRAINING_LADDER do
+	table.insert(TRAINING_TIER_KEYS, step.Key)
+end
 function Monetization.TrainingMultiplier(owns: (key: string) -> boolean): number
 	local result = 1
-	for _, key in TRAINING_PASSES do
+	local keys: { string } = if TRAINING_TIERS then TRAINING_TIER_KEYS else TRAINING_PASSES
+	for _, key in keys do
 		if owns(key) then
 			local pass = PassByKey[key]
 			local value = if pass then pass.Multiplier else nil
@@ -580,6 +649,27 @@ function Monetization.TrainingMultiplier(owns: (key: string) -> boolean): number
 		end
 	end
 	return result
+end
+
+-- L-547 (Features.TrainingTiers) : clé du gamepass de la carte Training de la boutique Robux, `owns(clé)` disant s'il est
+-- possédé : le palier juste au-dessus du plus haut possédé (achat hors jeu compris), ou le dernier (×64, « Owned ») s'il
+-- est possédé ; ×2 sans aucun palier. nil avec l'interrupteur coupé (toutes les cartes, comme avant).
+function Monetization.TrainingCardKey(owns: (key: string) -> boolean): string?
+	if not TRAINING_TIERS then
+		return nil
+	end
+	local highest = 0
+	for index, key in TRAINING_TIER_KEYS do
+		if owns(key) then
+			highest = index
+		end
+	end
+	return TRAINING_TIER_KEYS[math.min(highest + 1, #TRAINING_TIER_KEYS)]
+end
+
+-- L-547 : `key` est-il un palier de l'échelle de l'entraînement (Features.TrainingTiers allumé) ?
+function Monetization.IsTrainingTier(key: string): boolean
+	return TRAINING_TIERS and table.find(TRAINING_TIER_KEYS, key) ~= nil
 end
 
 -- Argent d'un pack de `minutes` minutes pour un revenu de `incomePerSecond` $/s (celui du HUD, bonus

@@ -26,6 +26,9 @@
 --     ouvert ; boost « ×2 Cash 15m » (Rewards.Texts.DayBoost) ; une boîte garde le texte de Clément. DailyPage.StreakLine
 --     (facultatif) : « Day 7 in N days! », N = 7 − jours déjà pris, cachée le jour 7. Coupé : textes et visibilité de
 --     Clément, comme avant ;
+--     L-577 (Features.RewardsV2 / RewardsV2Dev : Config/Rewards.Daily = DailyV2) : un jour d'arme (Kind « Tool », J5) écrit
+--     toujours le nom de l'arme (Config/Tools DisplayName, Rewards.Texts.DayTool) dans son RewardName, RewardsRealGain
+--     allumé ou non ; coupé, aucun jour d'arme : rien ne change ;
 --   - Playtime : une ligne par palier de Config/Rewards.Playtime, clonée depuis List.Template et nommée
 --     Tier_<minutes> (LayoutOrder = rang). RewardName « Gift at 5 min » (le format du Template de
 --     Clément), Icon gardée telle quelle ; si la ligne d'exemple Preview_<rang> de Clément existe, son
@@ -74,6 +77,7 @@ local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
 local AlertBadge = require(Shared:WaitForChild("AlertBadge"))
 local Format = require(Shared:WaitForChild("Format"))
 local Rarities = require(Config:WaitForChild("Rarities"))
+local Tools = require(Config:WaitForChild("Tools")) -- L-577 : nom de l'arme d'un jour d'arme (Kind « Tool »)
 
 type Tab = "Daily" | "Playtime"
 
@@ -344,8 +348,18 @@ local function describe(reward: Rewards.Reward): string
 		return TEXTS.Box[reward.Tier or "Standard"] or TEXTS.BoxDefault
 	elseif kind == "ZoneBox" then
 		return TEXTS.ZoneBox[reward.Rule or ""] or TEXTS.BoxDefault -- a309 : colis de zone
+	elseif kind == "Tool" then
+		local tool = Tools.ById[reward.ToolId or ""]
+		return if tool then string.format(TEXTS.Tool, tool.DisplayName) else "" -- L-577
 	end
 	return ""
+end
+
+-- L-577 : texte de DayN.RewardName d'un jour d'arme (Kind « Tool ») : le nom de l'arme ; nil pour un autre jour.
+local function toolDayText(index: number): string?
+	local reward = Rewards.Daily[index]
+	local tool = if reward and reward.Kind == "Tool" then Tools.ById[reward.ToolId or ""] else nil
+	return if tool then string.format(TEXTS.DayTool, tool.DisplayName) else nil
 end
 
 -- L-549 : texte de DayN.RewardName pour le jour `index`, ou nil pour garder celui de Clément (boîte, somme pas encore
@@ -360,6 +374,8 @@ local function dayGain(index: number): string?
 		return if type(amount) == "number" and amount == amount and amount < math.huge then Format.money(amount) else nil
 	elseif reward.Kind == "Boost" then
 		return string.format(TEXTS.DayBoost, reward.Minutes or 0)
+	elseif reward.Kind == "Tool" then
+		return toolDayText(index)
 	end
 	return nil
 end
@@ -462,7 +478,7 @@ local function paintDaily(current: Screen, status: Status)
 	local realGain = realGainOn()
 	for index, dayFrame in current.days do
 		if dayFrame.name then
-			setText(dayFrame.name, (if realGain then dayGain(index) else nil) or dayFrame.nameText)
+			setText(dayFrame.name, (if realGain then dayGain(index) else toolDayText(index)) or dayFrame.nameText) -- L-577 : jour d'arme
 		end
 	end
 	local line = current.streakLine

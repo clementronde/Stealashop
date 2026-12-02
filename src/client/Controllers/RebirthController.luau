@@ -44,7 +44,8 @@
 --       Hint           texte de Clément en Ready, HINT_CONFIRM en Confirm (a419, à la manette : Config/Gamepad.Texts.
 --                      RebirthConfirm, « Press A again to rebirth », Cross sur PlayStation), HINT_LOCKED en Disabled
 --       KeepList.Row1  KEEP_TEXT (les 3 objets qui rapportent le plus sont gardés : le choix de Clément est
---                      retiré, L-158) ; les autres lignes des colonnes gardent leurs textes
+--                      retiré, L-158) ; les autres lignes des colonnes gardent leurs textes ; L-545 (Rebirths.KeepAll :
+--                      seul l'argent part) : rien n'est écrit, la ligne de Clément reste
 --     L'écran se ferme quand Rebirths monte (renaissance faite) ; vague 72 (a244, L-229) : le son « Rebirth »
 --     part alors en 2D (muet s'il manque). Features.Rebirth est vrai depuis la vague 72 : l'aperçu ne se voit
 --     plus que si le serveur ne pose pas l'attribut (profil pas encore chargé).
@@ -276,7 +277,9 @@ local function refresh(current: Screen)
 				statusLabel.TextColor3 = color
 			end
 		end
-		setText(gui, KEEP_ROW, KEEP_TEXT)
+		if not Rebirths.KeepAll then -- L-545 : tout gardé, la ligne de Clément (« Everything except Cash ») reste
+			setText(gui, KEEP_ROW, KEEP_TEXT)
+		end
 		if not canRebirth() then
 			armedUntil = 0
 			hint = HINT_LOCKED

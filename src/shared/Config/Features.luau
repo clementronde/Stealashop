@@ -911,6 +911,29 @@ local Features = {
 	RevealCardV2 = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	RevealCardV2Dev = true,
+	-- L-545 (Clément, 28/11 : « Seul l'argent part ») : à la renaissance, le joueur ne perd que son argent (Cash) ; il
+	-- garde objets, colis, présentoirs, Speed, améliorations, outils, auras, trails et gains hors ligne. Coût, objet
+	-- demandé (toujours remis), bonus permanent et compteur inchangés (Config/Rebirths.KeepAll, RebirthService ;
+	-- RebirthController laisse alors la ligne KeepList.Row1 de Clément). Avec la table 2 de l'économie, la renaissance
+	-- reste coupée tant que RebirthBT est false. Éteint en PROD (décision C2) ; false = la renaissance d'avant (3 objets
+	-- gardés, le reste remis à zéro), exactement.
+	RebirthKeepAll = false,
+	-- L-545 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	RebirthKeepAllDev = true,
+	-- L-547 (Clément, 28/11) : entraînement en paliers ×2 → ×4 → ×8 → ×16 → ×32 → ×64 (Config/Monetization.TrainingTiers :
+	-- DoubleTraining redevient le ×2, les gamepasses TrainingTier4 à TrainingTier64 s'y ajoutent ; le plus haut palier
+	-- possédé compte, Monetization.TrainingMultiplier). Boutique Robux : une seule carte Training, celle du palier
+	-- suivant, « Owned » au dernier (RobuxShopController). Éteint en PROD (décision C2) ; false = la carte et l'effet
+	-- d'avant (×2 Training, ou ×4 avec TrainingX4), exactement.
+	TrainingTiers = false,
+	-- L-547 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TrainingTiersDev = true,
+	-- L-577 (Clément, 01/12) : récompenses du jour v2 (Config/Rewards.DailyV2) : J2 = le colis Épique (comme J7), J5 = une
+	-- arme (Kind « Tool », V0 Sledgehammer ; déjà possédée : son prix en argent, Rewards.ToolOwnedCash). RewardService et
+	-- RewardsController lisent Rewards.Daily. Éteint en PROD (décision C2) ; false = le calendrier d'avant, exactement.
+	RewardsV2 = false,
+	-- L-577 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	RewardsV2Dev = true,
 }
 
 export type Features = typeof(Features)
