@@ -374,32 +374,6 @@ local Chase: any = if Shared.Config:FindFirstChild("Chase") then require(Shared.
 -- Vague 62 (a203) : poids de l'objet tiré. Absent (faux arbres de bancs plus anciens) : aucun poids tiré, les replis
 -- de rollWeight, scaleFor, sizeClassFor (chaque appel passe par pcall).
 local ItemWeight: any = if Shared:FindFirstChild("ItemWeight") then require(Shared.ItemWeight) else {}
--- a595 (audit fps L-561, L-563) : deux interrupteurs, chacun partout ou en DEV seulement (Config/ProductIds.IsDev).
---   - Features.ShutterClientMotion / ShutterClientMotionDev : le rideau n'est plus déplacé à chaque image par le
---     serveur ; Shared/ClientMotion pose le mouvement (même durée, vitesse constante SHUTTER_FALL_SPEED à la chute, même
---     courbe) et met le rideau tout de suite à l'arrivée ; chaque client le joue chez lui (ClientMotionController). La
---     solidité ne change pas : coupée pendant la chute, posée une fois en bas après le même délai, rendue à la remontée.
---   - Features.NightRefillSpread / NightRefillSpreadDev : à la tombée de la nuit (RefillAll étalé), les magasins sont
---     remplis sur REFILL_SPREAD_TIME s au lieu d'un par image : environ 7 000 instances retirées et créées sur une
---     quarantaine d'images au lieu d'une douzaine (pire image du jeu, L-563 point 2).
--- Coupés, ou Shared/ClientMotion absent : comme avant.
-local IS_DEV: boolean = (function(): boolean
-	local ok, ids = pcall(function(): any
-		return require(Shared.Config.ProductIds) :: any
-	end)
-	return ok and type(ids) == "table" and ids.IsDev == true
-end)()
-local ShutterMotion: any = if (Features :: any).ShutterClientMotion == true or ((Features :: any).ShutterClientMotionDev == true and IS_DEV)
-	then (function(): any
-		local ok, module = pcall(function(): any
-			return require(Shared:FindFirstChild("ClientMotion") :: any) :: any
-		end)
-		return if ok and type(module) == "table" then module else nil
-	end)()
-	else nil
-local REFILL_SPREAD: boolean = (Features :: any).NightRefillSpread == true or ((Features :: any).NightRefillSpreadDev == true and IS_DEV)
--- V0 proposé (a595) : moins que Config/Unbox.NightBoxGroupDelay (1 s), pour garder une seule annonce des colis de nuit.
-local REFILL_SPREAD_TIME = 0.75
 
 local AntiCheatService = require(script.Parent.AntiCheatService)
 local WindowService = require(script.Parent.WindowService)
@@ -742,6 +716,38 @@ local IS_STUDIO = RunService:IsStudio()
 
 local StoreHeistService = {}
 StoreHeistService.Priority = PRIORITY
+-- a595 (audit fps L-561, L-563) : deux interrupteurs, chacun partout ou en DEV seulement (Config/ProductIds.IsDev).
+--   - Features.ShutterClientMotion / ShutterClientMotionDev : le rideau n'est plus déplacé à chaque image par le
+--     serveur ; Shared/ClientMotion pose le mouvement (même durée, vitesse constante SHUTTER_FALL_SPEED à la chute, même
+--     courbe) et met le rideau tout de suite à l'arrivée ; chaque client le joue chez lui (ClientMotionController). La
+--     solidité ne change pas : coupée pendant la chute, posée une fois en bas après le même délai, rendue à la remontée.
+--   - Features.NightRefillSpread / NightRefillSpreadDev : à la tombée de la nuit (RefillAll étalé), les magasins sont
+--     remplis sur A595.RefillSpreadTime s au lieu d'un par image : environ 7 000 instances retirées et créées sur une
+--     quarantaine d'images au lieu d'une douzaine (pire image du jeu, L-563 point 2).
+-- Coupés, ou Shared/ClientMotion absent : comme avant.
+-- Interne, sur la table du module et non en locale (ce fichier est au plafond de 200 registres de Luau) :
+-- Motion (Shared/ClientMotion ou nil),
+-- RefillSpread, et RefillSpreadTime (V0 proposé : moins que Config/Unbox.NightBoxGroupDelay, 1 s, pour garder une seule
+-- annonce des colis de nuit).
+StoreHeistService.A595 = (function(): { Motion: any, RefillSpread: boolean, RefillSpreadTime: number }
+	local f = Features :: any
+	local isDev = false
+	pcall(function()
+		isDev = (require(Shared.Config.ProductIds) :: any).IsDev == true
+	end)
+	local motion: any = nil
+	if f.ShutterClientMotion == true or (f.ShutterClientMotionDev == true and isDev) then
+		local ok, module = pcall(function(): any
+			return require(Shared:FindFirstChild("ClientMotion") :: any) :: any
+		end)
+		motion = if ok and type(module) == "table" then module else nil
+	end
+	return {
+		Motion = motion,
+		RefillSpread = f.NightRefillSpread == true or (f.NightRefillSpreadDev == true and isDev),
+		RefillSpreadTime = 0.75,
+	}
+end)()
 
 local stores: { [Instance]: Store } = {}
 local eventStores: { [Instance]: Store } = {} -- vague 42 : rayons d'événement (AddEventShelf), hors des boucles des magasins
@@ -1719,7 +1725,7 @@ local function lowerShutter(store: Store)
 	local token = store.ShutterToken
 	stopShutter(store)
 	setShutterSolid(store, false)
-	local motion = ShutterMotion
+	local motion = StoreHeistService.A595.Motion
 	-- a595 : avec ShutterMotion, le départ est la pose vue par les clients (le serveur est déjà à l'arrivée d'avant).
 	local from: CFrame = if motion and store.ShutterSegment then motion.PoseAt(store.ShutterSegment, Workspace:GetServerTimeNow()) else shutter:GetPivot()
 	local to = store.ShutterClosed
@@ -1749,7 +1755,7 @@ local function raiseShutter(store: Store, instant: boolean)
 	stopShutter(store)
 	restoreShutterCollide(store)
 	local to = store.ShutterOpen
-	local motion = ShutterMotion
+	local motion = StoreHeistService.A595.Motion
 	if motion then
 		-- a595 : une remontée d'un coup passe aussi par ClientMotion (durée 0), pour arrêter une chute que les clients
 		-- jouaient encore.
@@ -4239,7 +4245,7 @@ local function logRefill(count: number, deferred: number)
 end
 
 -- `spread` (vague 69, a229 : la tombée de la nuit gelait le serveur) : un magasin par image, le premier
--- tout de suite ; renvoie alors le nombre de magasins à remplir. a595 (NightRefillSpread) : étalés sur REFILL_SPREAD_TIME s.
+-- tout de suite ; renvoie alors le nombre de magasins à remplir. a595 (NightRefillSpread) : étalés sur A595.RefillSpreadTime s.
 function StoreHeistService.RefillAll(spread: boolean?): number
 	refillToken += 1
 	local token = refillToken
@@ -4259,8 +4265,8 @@ function StoreHeistService.RefillAll(spread: boolean?): number
 	end
 	task.spawn(function()
 		local count, deferred = 0, 0
-		-- a595 (NightRefillSpread) : magasins étalés sur REFILL_SPREAD_TIME s (au moins une image entre deux).
-		local gap = if REFILL_SPREAD and #list > 1 then REFILL_SPREAD_TIME / (#list - 1) else 0
+		-- a595 (NightRefillSpread) : magasins étalés sur A595.RefillSpreadTime s (au moins une image entre deux).
+		local gap = if StoreHeistService.A595.RefillSpread and #list > 1 then StoreHeistService.A595.RefillSpreadTime / (#list - 1) else 0
 		local startedAt = os.clock()
 		for index, store in list do
 			if index > 1 then
