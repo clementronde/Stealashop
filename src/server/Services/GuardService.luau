@@ -2664,6 +2664,10 @@ end
 
 local function catch(guard: Guard, player: Player)
 	local now = os.clock()
+	-- a600 (Features.CatchThrowV2, Guard/CatchRagdoll) : vitesse horizontale réelle du vigile juste avant le choc, lue
+	-- avant tout arrêt (stop, Catch) : celle de sa racine (le serveur possède sa physique), qui compte l'élan, un vigile
+	-- gêné ou freiné, et non la WalkSpeed demandée par la loi de poursuite, qu'il n'atteint pas toujours.
+	local impactSpeed = flat(guard.root.AssemblyLinearVelocity).Magnitude
 	debugCatch(guard, player, now)
 	endChase(guard)
 	setState(guard, "Catch")
@@ -2807,7 +2811,13 @@ local function catch(guard: Guard, player: Player)
 		-- du marqueur Impact n'a plus lieu (ejected) ; raté sans Catch livrée : la poussée d'avant, tout de suite.
 		if throw then
 			local from = guard.root.Position
-			if GuardService._CatchRagdoll.Throw(player, from, AntiCheatService, KNOCKBACK_NAME) then
+			-- a600 : vitesse au choc et vitesse de poursuite de sa zone, lues par Guard/CatchRagdoll sous CatchThrowV2 seulement.
+			local zoneInfo = Zones[zone]
+			local impact = {
+				Speed = if impactSpeed == impactSpeed then impactSpeed else 0,
+				Reference = if zoneInfo then zoneInfo.GuardSpeed else nil,
+			}
+			if GuardService._CatchRagdoll.Throw(player, from, AntiCheatService, KNOCKBACK_NAME, impact) then
 				guard.thrown = true
 				if track then
 					guard.ejected = true

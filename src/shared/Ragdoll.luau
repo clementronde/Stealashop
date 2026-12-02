@@ -8,17 +8,52 @@
 -- heurtent le sol (CanCollide à true, sauf le HumanoidRootPart). Tout ce qui est posé s'appelle `settings.Name`.
 -- Restore : tout est retiré, les Motor6D rallumés et les CanCollide rendus tels qu'ils étaient.
 -- SetOwner : propriétaire réseau des pièces libres du personnage (nil = le serveur simule).
+-- a600 (02/12, settings.BodyOnly, capture de jour sous Features.CatchThrowV2) : seules les 15 pièces du corps R15
+-- (BODY_PARTS, enfants directs du personnage) heurtent le décor ; toutes les autres BaseParts du personnage (racine,
+-- poignées d'accessoires, boîte d'aura CosmeticAura et pièces des FX_Aura_* ou des trails, outil, objet porté) passent
+-- à CanCollide false ; Restore rend à chacune sa valeur d'avant. Sans BodyOnly : comme avant.
 --
 -- API :
 --   Ragdoll.Apply(character, root, settings, state)   remplit state.Joints et state.Collide
 --   Ragdoll.Restore(state)                             les vide
 --   Ragdoll.SetOwner(character, owner?)
+--   Ragdoll.BodyParts(character) -> { BasePart }       a600 : les pièces du corps R15 présentes
 
 export type Joint = { Motor: Motor6D, Made: { Instance } }
 export type State = { Joints: { Joint }, Collide: { [BasePart]: boolean } }
-export type Settings = { Name: string, UpperAngle: number, Twist: number }
+export type Settings = { Name: string, UpperAngle: number, Twist: number, BodyOnly: boolean? }
+
+-- a600 : les 15 pièces du corps d'un R15 (sans le HumanoidRootPart).
+local BODY_PARTS = {
+	"Head",
+	"UpperTorso",
+	"LowerTorso",
+	"LeftUpperArm",
+	"LeftLowerArm",
+	"LeftHand",
+	"RightUpperArm",
+	"RightLowerArm",
+	"RightHand",
+	"LeftUpperLeg",
+	"LeftLowerLeg",
+	"LeftFoot",
+	"RightUpperLeg",
+	"RightLowerLeg",
+	"RightFoot",
+}
 
 local Ragdoll = {}
+
+function Ragdoll.BodyParts(character: Model): { BasePart }
+	local list: { BasePart } = {}
+	for _, name in BODY_PARTS do
+		local part = character:FindFirstChild(name)
+		if part ~= nil and part:IsA("BasePart") then
+			table.insert(list, part :: BasePart)
+		end
+	end
+	return list
+end
 
 function Ragdoll.Apply(character: Model, root: BasePart, settings: Settings, state: State)
 	for _, motor in character:GetDescendants() do
@@ -52,9 +87,24 @@ function Ragdoll.Apply(character: Model, root: BasePart, settings: Settings, sta
 		table.insert(state.Joints, { Motor = m, Made = { socket, a0, a1 } })
 	end
 	-- Les membres heurtent le sol (le Humanoid les laisse traverser d'habitude).
+	-- a600 (BodyOnly) : seulement les pièces du corps ; tout le reste, racine comprise, ne heurte plus rien.
+	local body: { [BasePart]: boolean }? = nil
+	if settings.BodyOnly == true then
+		local set: { [BasePart]: boolean } = {}
+		for _, part in Ragdoll.BodyParts(character) do
+			set[part] = true
+		end
+		body = set
+	end
 	for _, part in character:GetDescendants() do
-		if part:IsA("BasePart") and part ~= root then
-			local p = part :: BasePart
+		if not part:IsA("BasePart") then
+			continue
+		end
+		local p = part :: BasePart
+		if body ~= nil then
+			state.Collide[p] = p.CanCollide
+			p.CanCollide = body[p] == true
+		elseif p ~= root then
 			state.Collide[p] = p.CanCollide
 			p.CanCollide = true
 		end

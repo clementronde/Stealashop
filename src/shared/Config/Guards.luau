@@ -55,6 +55,27 @@ local Guards = {
 		-- Clément (25/11) : « le garde part de l'objet, il retourne à sa base » : à la fin de Catch, le vigile rentre à son
 		-- GuardSpawn au lieu de garder l'objet tombé ; il revient si quelqu'un le reprend. false : il le garde (avant).
 		GuardReturns = true,
+		-- a600 (02/12, Features.CatchThrowV2 / CatchThrowV2Dev, capture de jour seulement) : V0 d'aperçu (02/12), à juger
+		-- avec Clément. La projection suit la vitesse horizontale réelle du vigile au choc (AssemblyLinearVelocity de sa
+		-- racine, mesurée par GuardService), rapportée à sa vitesse de poursuite de zone (Zones[zone].GuardSpeed) :
+		-- ratio = vitesse ÷ GuardSpeed ; vitesse de projection = interpolation linéaire entre les points de Points (par
+		-- ratio croissant), bornée au premier et au dernier ; vers le haut : AirTime s en l'air sur sol plat. La réduction
+		-- devant un mur ou sous un plafond (WallMargin) reste la même. Repères visés en terrain dégagé, AirTime 0,5 s :
+		-- vigile qui marche ou pousse (ratio 0,3 et moins) ≈ 9 studs en l'air ; poursuite ordinaire (ratio 1) ≈ 18 ;
+		-- charge rapide (ratio 1,3 et plus, le seuil de Sprint, Chase.Sprint.FromFactor) ≈ 27,5.
+		V2 = {
+			AirTime = 0.5,
+			Points = {
+				{ Ratio = 0.3, Speed = 18 },
+				{ Ratio = 1, Speed = 36 },
+				{ Ratio = 1.3, Speed = 55 },
+			},
+			-- Vitesse de zone prise si GuardService n'en donne pas (studs/s réels : GuardSpeed de la zone 2).
+			DefaultReference = 41.6,
+			-- Bascule du torse dès le choc (rad/s, ≈ 86° en 0,5 s), autour de l'horizontale perpendiculaire à la projection :
+			-- le haut du corps part vers l'avant de la projection. Les membres ne tournent pas sur eux-mêmes.
+			TipSpeed = 3,
+		},
 	},
 }
 

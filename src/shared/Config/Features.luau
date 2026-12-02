@@ -709,6 +709,14 @@ local Features = {
 	GuardCatchRagdollOnly = false,
 	-- a537 : la même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
 	GuardCatchRagdollOnlyDev = true,
+	-- a600 (02/12, premier aperçu, à juger avec Clément) : à la capture de jour en ragdoll (GuardCatchRagdoll ci-dessus),
+	-- projection qui croît avec la vitesse réelle du vigile au choc, bornée (Config/Guards.CatchRagdoll.V2), torse qui
+	-- bascule dès le choc, collisions limitées aux 15 pièces du corps R15 (ni HumanoidRootPart, ni accessoires, ni aura,
+	-- ni outil), rendues telles quelles au relevé. PROD : false (C2) ; false = la projection d'avant (Speed et AirTime
+	-- fixes, toutes les pièces sauf la racine heurtent le décor, aucune bascule).
+	CatchThrowV2 = false,
+	-- a600 : la même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
+	CatchThrowV2Dev = true,
 	-- a519 (L-448, Clément 26/11, repasse animation point 12) : coups plus secs et course portée calée, sur le joueur local
 	-- (Shared/Anim/StrikeFeel, valeurs Config/AnimFeel) : fondu court au lancement des coups (animations au marqueur Impact),
 	-- arrêt sur image de la seule piste du coup à son marqueur Impact, CarryRun jouée à la vitesse au sol. Les animations de

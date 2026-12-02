@@ -18,12 +18,22 @@
 -- RagdollOnly (posé avant d'entrer dans le personnage, il arrive avec lui chez le client) ; ChaseController ne joue alors
 -- pas Knockdown, et joue GetUp quand l'Attachment s'en va, retiré au relevé APRÈS que les Motor6D sont remis.
 -- GuardService n'envoie pas non plus la mise en scène (CatchScene).
+-- a600 (02/12, Features.CatchThrowV2 / …Dev, premier aperçu ; valeurs Config/Guards.CatchRagdoll.V2) : `impact` donne la
+-- vitesse horizontale réelle du vigile au choc et sa vitesse de zone ; la vitesse de projection (ThrowSpeed) en suit le
+-- rapport, interpolée entre les points V2.Points et bornée, avec V2.AirTime s en l'air ; la réduction devant un mur ou
+-- sous un plafond (Velocity) ne change pas. Le torse bascule dès le choc (V2.TipSpeed, autour de l'horizontale
+-- perpendiculaire à la projection : racine et UpperTorso tournent, les membres reçoivent la vitesse qui va avec sans
+-- tourner sur eux-mêmes) ; seules les 15 pièces du corps R15 heurtent le décor (Shared/Ragdoll, BodyOnly), rendues au
+-- relevé. Interrupteur coupé : `impact` est ignoré, tout se fait comme avant.
 --
 -- API :
 --   CatchRagdoll.On() -> boolean
 --   CatchRagdoll.GuardReturns() -> boolean          à la fin de Catch, il rentre au lieu de garder l'objet tombé
 --   CatchRagdoll.RagdollOnly() -> boolean           a537 : à la capture en ragdoll, ni Knockdown ni CatchScene
---   CatchRagdoll.Throw(player, from, antiCheat, cue) -> boolean   false : rien fait (module, personnage, déjà au sol)
+--   CatchRagdoll.V2On() -> boolean                  a600 : Features.CatchThrowV2 (…Dev)
+--   CatchRagdoll.ThrowSpeed(speed, reference?) -> number   a600 : vitesse horizontale de projection (avant les murs)
+--   CatchRagdoll.Velocity(root, direction, params, speed?, air?) -> Vector3
+--   CatchRagdoll.Throw(player, from, antiCheat, cue, impact?) -> boolean   false : rien fait (module, personnage, déjà au sol)
 --   CatchRagdoll.IsDown(player) -> boolean
 
 local Players = game:GetService("Players")
@@ -39,6 +49,7 @@ local Switch = require(script.Parent.Switch) :: any
 local SWITCH = "GuardCatchRagdoll"
 local ONLY_SWITCH = "GuardCatchRagdollOnly" -- a537 (L-501)
 local ONLY_ATTRIBUTE = "RagdollOnly" -- a537 : même nom dans ChaseController (client)
+local V2_SWITCH = "CatchThrowV2" -- a600
 local RAGDOLL_NAME = "GuardRagdoll" -- pièces posées par Shared/Ragdoll pour ce module
 local ACTIVE_GUARDS = "ActiveGuards" -- vigiles en jeu (GuardService), ignorés par les rayons
 local DEFAULT_GRAVITY = 196.2 -- Workspace.Gravity illisible (faux Roblox)
@@ -56,6 +67,9 @@ type Down = {
 	Look: Vector3,
 	Cue: Instance?, -- a537 : signal du client, retiré au relevé (après les Motor6D)
 }
+
+-- a600 : vitesse horizontale du vigile au choc (studs/s) et sa vitesse de poursuite de zone (studs/s).
+export type Impact = { Speed: number, Reference: number? }
 
 local down: { [Player]: Down } = {}
 
@@ -97,12 +111,13 @@ end
 
 -- Vitesse de la projection : Speed à l'horizontale, et vers le haut de quoi rester AirTime s en l'air sur sol plat ;
 -- chacune réduite pour s'arrêter à WallMargin du premier mur ou plafond (même calcul que la batte, a503).
-function CatchRagdoll.Velocity(root: BasePart, direction: Vector3, params: RaycastParams): Vector3
+-- a600 : `speedOverride` et `airOverride` (V2) remplacent Speed et AirTime ; absents : comme avant.
+function CatchRagdoll.Velocity(root: BasePart, direction: Vector3, params: RaycastParams, speedOverride: number?, airOverride: number?): Vector3
 	local c = cfg()
 	local g = gravity()
-	local air = math.max(c.AirTime, 1e-3)
+	local air = math.max(airOverride or c.AirTime, 1e-3)
 	local margin = c.WallMargin
-	local speed = c.Speed
+	local speed = speedOverride or c.Speed
 	local wall = if speed > 0 then obstacle(root.Position, direction * (speed * air + margin), params) else nil
 	if wall then
 		speed = math.max(wall - margin, 0) / air
@@ -126,6 +141,59 @@ end
 
 function CatchRagdoll.RagdollOnly(): boolean
 	return CatchRagdoll.On() and Switch.On(ONLY_SWITCH)
+end
+
+function CatchRagdoll.V2On(): boolean
+	return Switch.On(V2_SWITCH)
+end
+
+-- a600 : vitesse horizontale de projection pour un vigile à `speed` studs/s au choc, de vitesse de zone `reference`
+-- (V2.DefaultReference si absente) : ratio = speed ÷ reference, interpolé entre les points de V2.Points (par ratio
+-- croissant), borné au premier et au dernier point.
+function CatchRagdoll.ThrowSpeed(speed: number, reference: number?): number
+	local v2 = cfg().V2
+	local points = v2.Points
+	local ref = if type(reference) == "number" and reference > 0 then reference else v2.DefaultReference
+	local ratio = if type(speed) == "number" and speed == speed and speed > 0 then speed / ref else 0
+	local first, last = points[1], points[#points]
+	if ratio <= first.Ratio then
+		return first.Speed
+	end
+	for i = 2, #points do
+		local a, b = points[i - 1], points[i]
+		if ratio <= b.Ratio then
+			return a.Speed + (b.Speed - a.Speed) * (ratio - a.Ratio) / (b.Ratio - a.Ratio)
+		end
+	end
+	return last.Speed
+end
+
+-- a600 : vitesses posées au départ du vol V2. Chaque membre reçoit la vitesse du corps plus celle de la bascule à sa
+-- place (spin × écart à la racine), sans tourner sur lui-même ; puis UpperTorso (avec la tête, soudée par le Neck) et
+-- enfin la racine (soudée au LowerTorso par Root) reçoivent en plus la rotation `spin` (posés en dernier : ils
+-- remplacent ce que la tête et le LowerTorso ont donné à leur assemblage). Les autres pièces (accessoires, aura, outil)
+-- sont soudées à une pièce du corps et suivent son assemblage.
+local function launchV2(character: Model, root: BasePart, velocity: Vector3, spin: Vector3)
+	local center = root.Position
+	local upper: BasePart? = nil
+	for _, part in Ragdoll.BodyParts(character) do
+		if part.Anchored then
+			continue
+		end
+		if part.Name == "UpperTorso" then
+			upper = part
+		else
+			part.AssemblyLinearVelocity = velocity + spin:Cross(part.Position - center)
+		end
+	end
+	if upper then
+		upper.AssemblyLinearVelocity = velocity + spin:Cross(upper.Position - center)
+		upper.AssemblyAngularVelocity = spin
+	end
+	if not root.Anchored then
+		root.AssemblyLinearVelocity = velocity
+		root.AssemblyAngularVelocity = spin
+	end
 end
 
 function CatchRagdoll.IsDown(player: Player): boolean
@@ -170,8 +238,9 @@ local function standUp(state: Down, landed: boolean, antiCheat: any)
 end
 
 -- Le voleur attrapé part en ragdoll à l'opposé de `from` (la place du vigile). `cue` : nom de l'Attachment posé dans
--- son HumanoidRootPart pour son client (GuardKnockback), retiré au relevé.
-function CatchRagdoll.Throw(player: Player, from: Vector3, antiCheat: any, cue: string?): boolean
+-- son HumanoidRootPart pour son client (GuardKnockback), retiré au relevé. `impact` (a600) : lu seulement sous
+-- Features.CatchThrowV2 ; absent avec l'interrupteur allumé, la poursuite ordinaire (ratio 1).
+function CatchRagdoll.Throw(player: Player, from: Vector3, antiCheat: any, cue: string?, impact: Impact?): boolean
 	local character = player.Character
 	if character == nil or down[player] ~= nil or player.Parent ~= Players then
 		return false
@@ -202,20 +271,28 @@ function CatchRagdoll.Throw(player: Player, from: Vector3, antiCheat: any, cue: 
 	if antiCheat then
 		pcall(antiCheat.Allow, player, c.Time + 0.5, "GuardService (ragdoll de la capture)") -- déplacement du code (DEV-060)
 	end
+	local v2 = CatchRagdoll.V2On() -- a600
 	Ragdoll.Apply(character, body, {
 		Name = RAGDOLL_NAME,
 		UpperAngle = GlassThrow.RagdollUpperAngle,
 		Twist = GlassThrow.RagdollTwist,
+		BodyOnly = v2,
 	}, state)
 	humanoid.PlatformStand = true
 	pcall(function()
 		humanoid:ChangeState(Enum.HumanoidStateType.Physics)
 	end)
 	Ragdoll.SetOwner(character, nil) -- le serveur simule le vol
-	local velocity = CatchRagdoll.Velocity(body, direction, rayParams(character))
-	for _, part in character:GetDescendants() do
-		if part:IsA("BasePart") and not (part :: BasePart).Anchored then
-			(part :: BasePart).AssemblyLinearVelocity = velocity
+	if v2 then
+		local throwSpeed = if impact then CatchRagdoll.ThrowSpeed(impact.Speed, impact.Reference) else CatchRagdoll.ThrowSpeed(1, 1)
+		local velocity = CatchRagdoll.Velocity(body, direction, rayParams(character), throwSpeed, c.V2.AirTime)
+		launchV2(character, body, velocity, Vector3.yAxis:Cross(direction) * c.V2.TipSpeed)
+	else
+		local velocity = CatchRagdoll.Velocity(body, direction, rayParams(character))
+		for _, part in character:GetDescendants() do
+			if part:IsA("BasePart") and not (part :: BasePart).Anchored then
+				(part :: BasePart).AssemblyLinearVelocity = velocity
+			end
 		end
 	end
 	if cue then
