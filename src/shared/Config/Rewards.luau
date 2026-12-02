@@ -109,7 +109,7 @@ local Rewards = {
 	} :: { Reward },
 
 	-- L-577 (Clément, 01/12, en voyant la maquette des récompenses ; Features.RewardsV2 / RewardsV2Dev) : le calendrier v2,
-	-- recopié dans Daily au chargement quand l'interrupteur est allumé (V2). Seuls J2 et J5 changent :
+	-- recopié dans Daily au chargement quand l'interrupteur est allumé (V2). Seuls J2 et J5 changent (a598, 02/12 : et J7, colis de zone NextZone) :
 	--   J2 : le colis Épique, exactement comme J7 (BoxRarity Epic, zone 2 au moins) ;
 	--   J5 : une grosse arme, V0 Sledgehammer (la masse de la maquette, arme de la zone 5 ; à confirmer par Clément).
 	-- Proposé, pas fait : J7 en colis Légendaire (BoxRarity = "Legendary") pour qu'il reste la plus belle récompense, J2
@@ -121,7 +121,11 @@ local Rewards = {
 		{ Kind = "Box", Tier = "Premium" },
 		{ Kind = "Tool", ToolId = "Sledgehammer" },
 		{ Kind = "Cash", Minutes = 30 },
-		{ Kind = "Box", BoxRarity = "Epic", MinZone = 2 },
+		-- a598 (Cantin, 02/12) : J7 = le colis de zone de la règle NextZone (ZoneBox, plus bas), comme le palier de 60 min :
+		-- zone de référence + 1 (au plus la dernière), 3 meilleures raretés sans Secret à 60/30/10, ouvert avec la scène des
+		-- colis offerts ; zone de référence = BestHeistZone avec Features.HeistZoneReference (RewardService.referenceZone).
+		-- Avant : { Kind = "Box", BoxRarity = "Epic", MinZone = 2 }, comme J2.
+		{ Kind = "ZoneBox", Rule = "NextZone" },
 	} :: { Reward },
 	V2 = REWARDS_V2, -- L-577 : calendrier v2 en service dans ce jeu (Daily = DailyV2)
 
@@ -224,6 +228,30 @@ local Rewards = {
 		-- (RewardDayCash1, 3, 6) : la somme que ClaimDaily verserait maintenant pour ce jour (RewardService.cashAmount, le
 		-- calcul du versement), remise à jour à chaque compte (Tick). Absents (nil) quand l'interrupteur est coupé.
 		DayCash = "RewardDayCash",
+	},
+
+	-- a598 (Cantin, 02/12 ; Features.GiftPreview / GiftPreviewDev) : aperçu du cadeau du jour, une fois par profil, par un
+	-- message Notify (UI_Toast ; pendant le tuto, un message à la fois sous la bulle), l'écran UI_Rewards restant fermé.
+	-- Montré quand le premier objet est exposé (un présentoir occupé dans le profil) et que le tuto a passé son étape
+	-- DisplayItem (attribut TutorialStep hors de 1 à 5), au plus tôt Delay s après l'exposition, au plus tard MaxWait s
+	-- après (tuto bloqué sur l'étape). Le cadeau nommé : celui du prochain jour à réclamer POUR CE JOUEUR (même règle que
+	-- ClaimDaily : jours pris, jours manqués, J7 fini → J1, calendrier v2 compris), écrit avec les textes de Texts plus bas.
+	Preview = {
+		Delay = 2, -- V0 : s après l'exposition (le « +$ » et l'indice du tuto passent d'abord)
+		MaxWait = 45, -- V0 : s ; tuto encore sur l'étape DisplayItem après ce temps : le message part quand même
+		-- V0 : « tomorrow » seulement s'il reste au moins ce nombre d'heures avant minuit UTC (l'heure où le jour suivant se
+		-- réclame) ; moins : « in 3h » / « in 40 min » (le joueur peut encore être le même jour chez lui).
+		TomorrowMinHours = 6,
+		-- V0 proposés (2026-12-02), en anglais (L-036), au plus 65 signes environ ; %s = le cadeau (« $250 cash »,
+		-- « Epic+ item », « ×2 Cash for 15 min », « Sledgehammer »…) :
+		Messages = {
+			Now = "Your daily gift is ready in Rewards: %s!", -- pas réclamé aujourd'hui, réclamable maintenant
+			AfterTutorial = "Finish the tutorial to claim your daily gift: %s!", -- pas réclamé, tuto pas fini (DailyAfterTutorial)
+			Tomorrow = "Come back tomorrow for your next gift: %s!", -- déjà réclamé aujourd'hui, minuit UTC dans TomorrowMinHours h ou plus
+			Soon = "Your next daily gift comes in %s: %s!", -- déjà réclamé aujourd'hui, minuit UTC plus proche : %s = « 3h », puis le cadeau
+		},
+		Hours = "%dh", -- Soon : heures entières, arrondies au-dessus
+		Minutes = "%d min", -- Soon : moins d'une heure
 	},
 
 	-- Studio seulement (RewardService) : workspace:SetAttribute(TestAttribute, …), barre de commande serveur :

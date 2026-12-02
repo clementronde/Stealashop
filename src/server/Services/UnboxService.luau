@@ -96,7 +96,11 @@
 --       cran (vide : aucun cran). Pur, sans yield ; rng = un Random (celui du service par défaut).
 --   UnboxService.OnItemStowed(listener), OnItemPlaced(listener) -> déconnexion
 --       listener(player, itemUid, itemId) après chaque objet rangé sous antivol à l'entrée de la zone safe,
---       et après chaque objet posé au sol (tutoriel, boutique Robux).
+--       et après chaque objet posé au sol (tutoriel, boutique Robux). a598 : OnItemStowed passe aussi un 4e argument,
+--       le StoreId du portage (magasin PNJ, ou « Truck_… » pour un objet d'événement).
+--   a598 (Features.HeistZoneReference / HeistZoneReferenceDev) : au rangement d'un objet de magasin PNJ, record
+--       BestHeistZone du profil (zone du magasin), seulement si le champ existe (initialisé au chargement par
+--       RewardService) ; jamais par un cadeau (GiveItem, GiveBoxRarityItem, GiveZoneBoxItem n'y touchent pas).
 --   UnboxService.GiveItem(player, tier, zone, minRarity?) -> (string?, string?, string?)
 --       Vague 43 (récompenses, RewardService) : objet offert, tiré comme le contenu d'un colis de ce type dans
 --       cette zone (ShelfBoxes.OddsFor, seulement parmi minRarity et au-dessus si minRarity est donné, parmi
@@ -219,7 +223,8 @@ end
 local InventoryService: InventoryApi? = if inventoryLoaded and type(inventoryResult) == "table" then inventoryResult :: any else nil
 
 -- Vague 31 (L-112) : objet sous antivol rangé à l'arrivée, ou posé au sol (itemId = Id du catalogue).
-export type ItemListener = (player: Player, itemUid: string, itemId: string) -> ()
+-- a598 : storeId = StoreId du portage rangé (OnItemStowed seulement ; « Truck_… » : camion, fourgon, Fortune Tower, pluie).
+export type ItemListener = (player: Player, itemUid: string, itemId: string, storeId: string?) -> ()
 
 -- Objet sous antivol posé au sol et volable en ce moment (PvPService, vague 31).
 export type FloorItem = {
@@ -559,9 +564,53 @@ local function luckyOf(player: Player, itemId: string, mutation: any): boolean?
 	return if ok and type(lucky) == "boolean" then lucky else nil
 end
 
-local function emitItem(list: { ItemListener }, player: Player, itemUid: string, itemId: string)
+local function emitItem(list: { ItemListener }, player: Player, itemUid: string, itemId: string, storeId: string?)
 	for _, listener in table.clone(list) do
-		task.spawn(listener, player, itemUid, itemId)
+		task.spawn(listener, player, itemUid, itemId, storeId)
+	end
+end
+
+-- a598 (Cantin, 02/12 ; Features.HeistZoneReference, ou HeistZoneReferenceDev dans le jeu DEV) : Config/Features et
+-- Config/ProductIds lus à l'appel, protégés (faux arbres des bancs sans eux : coupé).
+local function heistZoneOn(): boolean
+	local config = Shared:FindFirstChild("Config")
+	local featuresModule = if config then config:FindFirstChild("Features") else nil
+	local productsModule = if config then config:FindFirstChild("ProductIds") else nil
+	local okF, features = pcall(require, featuresModule :: any)
+	if not okF or type(features) ~= "table" then
+		return false
+	end
+	if (features :: any).HeistZoneReference == true then
+		return true
+	end
+	local okP, products = pcall(require, productsModule :: any)
+	return (features :: any).HeistZoneReferenceDev == true and okP and type(products) == "table" and (products :: any).IsDev == true
+end
+
+-- a598 : record BestHeistZone du profil, dans la même exécution que l'objet rangé et Lifetime.Heists (sauvegardés
+-- ensemble). Jamais payload.Zone (zone de l'étiquette pour un colis de camion ou de fourgon, a530) : le magasin d'origine
+-- est retrouvé par payload.StoreId (StoreHeistService.OriginOf, requis à l'appel : il est chargé après ce service).
+-- Magasin PNJ de la map : sa zone (store.Zone, même si l'objet vient de la zone suivante, même si un autre joueur a aidé à
+-- casser : c'est le porteur qui rapporte). Rayon d'événement, fourgon, pluie, StoreId inconnu (préfixe « Truck_ » compris),
+-- ou StoreHeistService absent : le record ne bouge pas. Profil sans le champ : rien n'est noté (voir Types/Profile).
+local function recordHeistZone(data: Data, payload: any)
+	local storeId = payload.StoreId
+	if type(storeId) ~= "string" or string.sub(storeId, 1, 6) == "Truck_" then
+		return
+	end
+	local best = (data :: any).BestHeistZone
+	if type(best) ~= "number" or best ~= best or not heistZoneOn() then
+		return
+	end
+	local module = script.Parent:FindFirstChild("StoreHeistService")
+	local ok, zone, isEvent = pcall(function(): (number?, boolean)
+		return (require(module :: any) :: any).OriginOf(storeId)
+	end)
+	if not ok or isEvent ~= false or type(zone) ~= "number" or Zones[zone] == nil then
+		return
+	end
+	if zone > best then
+		(data :: any).BestHeistZone = zone
 	end
 end
 
@@ -1050,6 +1099,7 @@ local function stowItem(player: Player, data: Data, payload: any)
 		AntiTheft = true,
 	}
 	local heists = countHeist(player, data) -- d'un seul tenant avec l'objet : sauvegardés ensemble
+	recordHeistZone(data, payload) -- a598 : zone de référence des cadeaux (Features.HeistZoneReference)
 	log(`{player.Name} : objet {def.Id} ({def.Rarity}) rangé sous antivol ({itemUid} ; braquages réussis : {heists or "?"})`)
 	notify(player, MESSAGES.ItemStowed, SUCCESS_KIND)
 	-- Arrivée en zone safe (UI_Escape, L-095 point 4) ; vague 46 : remote ItemSecured, icône et nom de l'objet ;
@@ -1065,7 +1115,7 @@ local function stowItem(player: Player, data: Data, payload: any)
 	end
 	discover(player, def.Id)
 	refreshInventory(player)
-	emitItem(itemStowedListeners, player, itemUid, def.Id)
+	emitItem(itemStowedListeners, player, itemUid, def.Id, payload.StoreId) -- a598 : StoreId (HeistSecured, RewardService)
 end
 
 local function stow(player: Player)

@@ -928,7 +928,7 @@ local Features = {
 	TrainingTiers = false,
 	-- L-547 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TrainingTiersDev = true,
-	-- L-577 (Clément, 01/12) : récompenses du jour v2 (Config/Rewards.DailyV2) : J2 = le colis Épique (comme J7), J5 = une
+	-- L-577 (Clément, 01/12) : récompenses du jour v2 (Config/Rewards.DailyV2) : J2 = le colis Épique, J7 = colis de zone NextZone (a598), J5 = une
 	-- arme (Kind « Tool », V0 Sledgehammer ; déjà possédée : son prix en argent, Rewards.ToolOwnedCash). RewardService et
 	-- RewardsController lisent Rewards.Daily. Éteint en PROD (décision C2) ; false = le calendrier d'avant, exactement.
 	RewardsV2 = false,
@@ -958,6 +958,35 @@ local Features = {
 	PvPChaseFeel = false,
 	-- a599 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	PvPChaseFeelDev = true,
+	-- a598 (Cantin, 02/12) : aperçu du cadeau du jour (RewardService, Config/Rewards.Preview) : UNE fois par profil, un
+	-- message Notify juste après le premier objet exposé, quand l'étape « exposer » du tuto est passée : le prochain cadeau
+	-- du calendrier pour ce joueur et quand il est disponible (« now », après le tuto, « tomorrow »). L'écran UI_Rewards
+	-- reste fermé. Profil : champ facultatif GiftPreview. Éteint en PROD (décision C2) ; false = rien, exactement comme avant.
+	GiftPreview = false,
+	-- a598 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GiftPreviewDev = true,
+	-- a598 (Cantin, 02/12) : événement custom RetryAfterCatch (TelemetryService) : après une capture déjà comptée
+	-- (GuardCatch), le premier coup accepté par le serveur sur une vitrine de magasin PNJ (WindowService.OnHit), une seule
+	-- fois par capture. Mesure seulement. Éteint en PROD (décision C2) ; false = rien envoyé, exactement comme avant.
+	RetryAfterCatch = false,
+	-- a598 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	RetryAfterCatchDev = true,
+	-- a598 (Cantin, 02/12) : événement custom HeistSecured (RewardService) : un objet volé dans un magasin PNJ rangé sous
+	-- antivol à l'entrée de la zone safe (UnboxService.OnItemStowed), avec le jour depuis la première visite, la zone et le
+	-- cadeau du jour réclamé ou non dans cette session. Profil : champ facultatif FirstSeenAt. Mesure seulement. Éteint en
+	-- PROD (décision C2) ; false = rien envoyé ni écrit, exactement comme avant.
+	HeistSecuredEvent = false,
+	-- a598 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	HeistSecuredEventDev = true,
+	-- a598 (Cantin, 02/12) : zone de référence des cadeaux de RewardService (J2, J4, J7, paliers de 15 et 60 min, coffre de
+	-- la semaine) = la zone la plus haute d'où le joueur a lui-même rapporté un objet de magasin PNJ (champ BestHeistZone,
+	-- noté par UnboxService au rangement sous antivol ; aucun braquage : zone 1), au lieu de la plus haute zone des objets
+	-- possédés. Profil sans le champ : initialisé une fois au chargement (objets AntiTheft, sinon ZonesReached, sinon zone
+	-- 1 ; transition validée par Cantin le 02/12). Avec RewardsV2, J7 = colis de zone NextZone. Éteint en PROD (décision C2) ; false =
+	-- rien d'écrit, l'ancienne référence pour tous, exactement comme avant.
+	HeistZoneReference = false,
+	-- a598 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	HeistZoneReferenceDev = true,
 }
 
 export type Features = typeof(Features)

@@ -325,6 +325,15 @@ export type Data = {
 	-- restreint ce compte : { ProductId, Key, Code (code d'aide montré au joueur), First, Last (os.time()), Seen } ;
 	-- retiré quand le reçu est enfin donné. Champ facultatif, sans changement de version (MonetizationService.heldOf).
 	HeldReceipts: { [string]: any }?,
+	-- a598 (Cantin, 02/12), trois champs facultatifs, sans changement de version, absents du gabarit :
+	GiftPreview: number?, -- aperçu du cadeau du jour (Features.GiftPreview, RewardService) : os.time() du message ; 0 = jamais
+	-- montré (profil qui avait déjà exposé un objet quand l'aperçu est arrivé) ; absent = pas encore décidé
+	FirstSeenAt: number?, -- première visite (Features.HeistSecuredEvent, RewardService) : os.time() du 1er chargement avec
+	-- l'interrupteur, ou la plus ancienne découverte de l'Index si elle est plus tôt (profil d'avant le champ)
+	BestHeistZone: number?, -- zone la plus haute (1 à 6) d'un objet de magasin PNJ rapporté à l'abri par ce joueur
+	-- (Features.HeistZoneReference, UnboxService) ; 0 = aucun braquage ; ne monte qu'à un record, jamais touché par un cadeau.
+	-- Posé une seule fois au chargement, interrupteur allumé (RewardService.initHeistZone, transition validée par Cantin le
+	-- 02/12 : objets AntiTheft, sinon ZonesReached, sinon 0) ; absent (interrupteur jamais allumé) : rien n'est noté.
 	PendingGrants: { [string]: PendingGrant }?, -- 29/11 (don raté) : [PurchaseId] = achat Robux payé dont le don a levé
 	-- une erreur (MonetizationService) ; noté dans Purchases quand même (jamais deux dons du reçu), redonné plus tard et
 	-- retiré dans la même exécution que le don réussi. Champ facultatif, sans changement de version : {} dans le gabarit

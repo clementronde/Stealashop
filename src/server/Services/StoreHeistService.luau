@@ -4318,6 +4318,18 @@ function StoreHeistService.GetStoreModel(storeId: string): Model?
 	return if store then store.Model else nil
 end
 
+-- a598 (Cantin, 02/12 ; record BestHeistZone d'UnboxService) : origine d'un portage par son StoreId : (zone du magasin,
+-- false) pour un magasin PNJ de la map (store.Zone, même si l'objet vient de la zone suivante ou d'un colis étiqueté) ;
+-- (zone, true) pour un rayon d'événement (store.Event : camion, Fortune Tower…) ; (nil, true) pour un StoreId inconnu ou
+-- déjà retiré (rayon d'événement parti, objet du fourgon « Truck_ArmoredVan_… », pluie) : jamais compté comme un magasin.
+function StoreHeistService.OriginOf(storeId: string): (number?, boolean)
+	local store = if type(storeId) == "string" then storesById[storeId] else nil
+	if store == nil then
+		return nil, true
+	end
+	return store.Zone, store.Event == true
+end
+
 -- Vague 58 (a188, pluie d'objets, ItemRainService) : un objet tiré comme sur un rayon d'un magasin de la zone `zone`,
 -- sans rayon ni caisse : rareté de la caisse selon la zone (drawRarity, ShelfBoxes.ZoneOdds, vague 76), chance (drawLuck), puis la sortie (drawShelfContent : rareté, objet, mutation). Renvoie le
 -- contenu (nil si rien ne peut sortir) et la chance tirée.

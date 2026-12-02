@@ -77,6 +77,20 @@
 -- Le versement ne change pas : ClaimDaily recalcule cashAmount à la réclamation (même somme, sauf si le revenu a bougé
 -- depuis le dernier compte, au plus Rewards.Tick s avant). Coupé : aucun de ces attributs.
 --
+-- a598 (Cantin, 02/12), trois interrupteurs (X partout, XDev dans le jeu DEV ; coupés : rien d'écrit ni d'envoyé) :
+--   Features.GiftPreview : aperçu du cadeau du jour, une fois par profil (champ GiftPreview). Au chargement, un profil qui
+--     a déjà exposé (présentoir occupé, tuto fini ou passé l'étape DisplayItem) est noté 0, jamais montré. Sinon, à chaque
+--     compte (Tick) : dès qu'un présentoir est occupé, le message part au plus tôt Rewards.Preview.Delay s après, quand le
+--     tuto a passé l'étape DisplayItem (attribut TutorialStep hors de 1 à DisplayItem), au plus tard MaxWait s après. Texte
+--     (previewMessage) : cadeau du prochain jour à réclamer pour ce joueur (dailyStatus, aujourd'hui, ou demain s'il est
+--     déjà pris), « Now » / « AfterTutorial » (DailyAfterTutorial) / « Tomorrow » / « Soon » (minuit UTC proche) ;
+--   Features.HeistSecuredEvent : événement HeistSecured (TelemetryService.LogEvent) à chaque objet de magasin PNJ rangé
+--     (UnboxService.OnItemStowed, StoreId sans « Truck_ »), champs Day (jours UTC depuis FirstSeenAt, posé au 1er
+--     chargement), Zone (de l'objet), Gift (ClaimedThisSession, ClaimedEarlier, NotClaimed) ;
+--   Features.HeistZoneReference : zone de référence des colis offerts (Box, ZoneBox : J2, J4, J7, paliers 15 et 60 min,
+--     coffre) = BestHeistZone du profil (record noté par UnboxService ; 0 : zone 1), initialisé une fois au chargement
+--     d'un profil sans le champ (initHeistZone : objets AntiTheft, sinon ZonesReached, sinon 0) ; coupé : bestZone.
+--
 -- API (côté serveur) :
 --   RewardService.GetDay() -> number
 --       Jour UTC du serveur (os.time() // 86400, plus le décalage du test Studio).
@@ -106,6 +120,8 @@ local Mutations = require(Shared.Config.Mutations)
 local ProductIds = require(Shared.Config.ProductIds) -- L-549 : IsDev (Features.RewardsRealGainDev)
 local Rarities = require(Shared.Config.Rarities)
 local Rewards = require(Shared.Config.Rewards)
+local Telemetry = require(Shared.Config.Telemetry) -- a598 : HeistDayCap
+local Tutorial = require(Shared.Config.Tutorial) -- a598 : numéro de l'étape DisplayItem
 local Zones = require(Shared.Config.Zones)
 local Format = require(Shared.Format)
 local Net = require(Shared.Net.Net)
@@ -145,6 +161,9 @@ export type State = {
 -- Ce que ce service garde d'un joueur présent.
 type Session = {
 	lastClock: number, -- os.clock() du dernier compte du temps de jeu
+	preview: boolean?, -- a598 : aperçu du cadeau à montrer dans cette session (GiftPreview absent du profil)
+	displayAt: number?, -- a598 : os.clock() où un présentoir occupé a été vu (aperçu en attente)
+	dailyClaimed: boolean?, -- a598 : cadeau du jour réclamé dans cette session (HeistSecured, champ Gift)
 }
 
 local DAY = Rewards.DayLength
@@ -155,6 +174,17 @@ local IS_STUDIO = RunService:IsStudio()
 -- V0 proposé, absent du doc : écart (s) au-delà duquel RewardDayEndsAt et RewardPlayStart sont réécrits
 -- (ils dérivent d'une fraction de seconde à chaque compte, sans que le client ait besoin de le savoir).
 local DRIFT = 1.5
+local PREVIEW = Rewards.Preview -- a598
+-- a598 : numéro de l'étape DisplayItem du tuto (Config/Tutorial.Steps ; 5).
+local DISPLAY_STEP: number = (function(): number
+	for _, step in Tutorial.Steps do
+		if step.Id == "DisplayItem" then
+			return step.Index
+		end
+	end
+	return 5
+end)()
+local TUTORIAL_STEP_ATTRIBUTE = "TutorialStep" -- a598 : posé par TutorialService (étape envoyée, 0 à la fin)
 
 local RewardService = {}
 -- Après MonetizationService (150), dont il appelle AddCashBoost, et TelemetryService (210) : rien ne
@@ -402,6 +432,27 @@ local function bestZone(data: Data): number
 	return best
 end
 
+-- a598 : interrupteurs (X partout, XDev dans le jeu DEV), lus à chaque usage (Shared/LiveFeatures peut les changer).
+local function switchOn(name: string): boolean
+	local features: any = Features
+	return features[name] == true or (features[name .. "Dev"] == true and ProductIds.IsDev == true)
+end
+
+-- a598 (Features.HeistZoneReference) : zone de référence des colis offerts = BestHeistZone du profil (record des
+-- braquages, UnboxService ; 0 = aucun : zone 1), bornée aux zones de Config/Zones. Coupé, ou profil sans le champ (d'avant
+-- a598, transition à choisir par Cantin) : bestZone, la plus haute zone des objets possédés, comme avant.
+local function referenceZone(data: Data): number
+	local best = (data :: any).BestHeistZone
+	if type(best) ~= "number" or best ~= best or not switchOn("HeistZoneReference") then
+		return bestZone(data)
+	end
+	local zone = math.max(1, math.floor(best))
+	while zone > 1 and Zones[zone] == nil do
+		zone -= 1
+	end
+	return zone
+end
+
 ------------------------------------------------------------------------------
 -- Réclamations
 ------------------------------------------------------------------------------
@@ -485,7 +536,7 @@ local function give(player: Player, data: Data, reward: Reward): (boolean, strin
 		return true, string.format(MESSAGES.Cash, Format.money(amount)), amount, nil
 	elseif kind == "Box" then
 		local tier = reward.Tier or "Standard"
-		local zone = math.max(bestZone(data), reward.MinZone or 1)
+		local zone = math.max(referenceZone(data), reward.MinZone or 1) -- a598 : coupé, bestZone(data)
 		local boxRarity = reward.BoxRarity
 		local itemUid: string?, reason: string?, itemId: string? = nil, nil, nil
 		if boxRarity then
@@ -508,7 +559,7 @@ local function give(player: Player, data: Data, reward: Reward): (boolean, strin
 			warnOnce(`zoneBoxRule:{tostring(reward.Rule)}`, `règle de colis de zone {tostring(reward.Rule)} absente de Config/Rewards.ZoneBox`)
 			return false, MESSAGES.Unavailable, 0, nil
 		end
-		local itemUid, reason, itemId, gift = UnboxService.GiveZoneBoxItem(player, rule, bestZone(data))
+		local itemUid, reason, itemId, gift = UnboxService.GiveZoneBoxItem(player, rule, referenceZone(data)) -- a598 : coupé, bestZone(data)
 		if itemUid == nil or itemId == nil or gift == nil then
 			return false, if reason == "InventoryFull" then MESSAGES.ItemsFull else MESSAGES.Unavailable, 0, nil
 		end
@@ -608,10 +659,14 @@ local function onClaimDaily(player: Player)
 		return
 	end
 	local reward = Rewards.Daily[calendarDay]
-	claim(player, data, reward, "Daily", `Day{calendarDay}`, function()
+	local claimed = claim(player, data, reward, "Daily", `Day{calendarDay}`, function()
 		rewards.Daily.Streak = calendarDay
 		rewards.Daily.LastDay = day
 	end)
+	local session = sessions[player]
+	if claimed and session then
+		session.dailyClaimed = true -- a598 : HeistSecured (champ Gift), en mémoire seulement
+	end
 end
 
 local function onClaimPlaytime(player: Player, minutes: number)
@@ -698,11 +753,241 @@ end
 -- Joueurs, horloge
 ------------------------------------------------------------------------------
 
-local function onProfileLoaded(player: Player)
-	if DataService.Get(player) == nil then
+------------------------------------------------------------------------------
+-- a598 : aperçu du cadeau du jour, braquage réussi (HeistSecured), zone de référence
+------------------------------------------------------------------------------
+
+-- Le cadeau `reward` en anglais, comme RewardsController.describe (Rewards.Texts) ; argent : la somme que ClaimDaily
+-- verserait maintenant (cashAmount, comme les attributs RewardDayCash<N> de L-549). Un colis de type passe d'abord par
+-- zoneBoxOf (a440), comme à la réclamation.
+local function describeGift(player: Player, reward: Reward): string
+	local texts = Rewards.Texts
+	local gift = zoneBoxOf(reward)
+	local kind = gift.Kind
+	if kind == "Cash" then
+		return string.format(texts.Cash, Format.money(cashAmount(player, gift.Minutes or 0)))
+	elseif kind == "Boost" then
+		return string.format(texts.Boost, gift.Minutes or 0)
+	elseif kind == "Box" then
+		local floorId = gift.BoxRarity or gift.MinRarity
+		local floor = if floorId then Rarities.ById[floorId] else nil
+		if floor then
+			return string.format(texts.BoxFloor, floor.DisplayName)
+		end
+		return texts.Box[gift.Tier or "Standard"] or texts.BoxDefault
+	elseif kind == "ZoneBox" then
+		return texts.ZoneBox[gift.Rule or ""] or texts.BoxDefault
+	elseif kind == "Tool" then
+		local Tools = lazy(Shared.Config, "Tools")
+		local tool = if Tools then Tools.ById[gift.ToolId or ""] else nil
+		return if tool then string.format(texts.Tool, tool.DisplayName) else texts.BoxDefault
+	end
+	return texts.BoxDefault
+end
+
+-- Texte de l'aperçu (voir Config/Rewards.Preview) : le prochain cadeau à réclamer pour ce joueur et quand.
+local function previewMessage(player: Player, data: Data, rewards: RewardsData): string
+	local day = today()
+	local messages = PREVIEW.Messages
+	local calendarDay, claimed = dailyStatus(rewards.Daily, day)
+	if not claimed then
+		local name = describeGift(player, Rewards.Daily[calendarDay])
+		return string.format(if dailyLocked(data) then messages.AfterTutorial else messages.Now, name)
+	end
+	-- Déjà réclamé aujourd'hui : le jour réclamable demain (même règle, un jour plus tard : suivant, ou J1 après J7).
+	local nextDay = dailyStatus(rewards.Daily, day + 1)
+	local name = describeGift(player, Rewards.Daily[nextDay])
+	local remaining = DAY - now() % DAY -- secondes avant minuit UTC
+	if remaining >= PREVIEW.TomorrowMinHours * 3600 then
+		return string.format(messages.Tomorrow, name)
+	end
+	local wait = if remaining >= 3600
+		then string.format(PREVIEW.Hours, math.ceil(remaining / 3600))
+		else string.format(PREVIEW.Minutes, math.max(1, math.ceil(remaining / 60)))
+	return string.format(messages.Soon, wait, name)
+end
+
+-- Le profil a déjà exposé un objet avant l'aperçu : présentoir occupé, tuto fini ou au-delà de l'étape DisplayItem.
+local function displayedBefore(data: Data): boolean
+	if type(data.Display) == "table" and next(data.Display) ~= nil then
+		return true
+	end
+	local tutorial: any = data.Tutorial
+	return type(tutorial) == "table" and (tutorial.Done == true or (type(tutorial.Step) == "number" and tutorial.Step > DISPLAY_STEP))
+end
+
+-- Le tuto tient encore la main sur l'exposition (étapes 1 à DisplayItem envoyées au client).
+local function tutorialHolds(player: Player): boolean
+	local step = player:GetAttribute(TUTORIAL_STEP_ATTRIBUTE)
+	return type(step) == "number" and step >= 1 and step <= DISPLAY_STEP
+end
+
+-- Un compte (Tick) de l'aperçu d'un joueur présent. Sans yield.
+local function checkPreview(player: Player, session: Session)
+	if not session.preview or not switchOn("GiftPreview") then
 		return
 	end
-	sessions[player] = { lastClock = os.clock() }
+	local data = DataService.Get(player)
+	local rewards = rewardsOf(player, data)
+	if data == nil or rewards == nil then
+		return
+	end
+	if (data :: any).GiftPreview ~= nil then
+		session.preview = nil
+		return
+	end
+	if session.displayAt == nil then
+		if type(data.Display) ~= "table" or next(data.Display) == nil then
+			return
+		end
+		session.displayAt = os.clock()
+	end
+	local waited = os.clock() - (session.displayAt :: number)
+	if waited < PREVIEW.Delay or (tutorialHolds(player) and waited < PREVIEW.MaxWait) then
+		return
+	end
+	local message = previewMessage(player, data, rewards)
+	;(data :: any).GiftPreview = os.time() -- noté avant l'envoi : jamais deux fois
+	session.preview = nil
+	log(`{player.Name} : aperçu du cadeau « {message} »`)
+	notify(player, message, "Info")
+end
+
+-- Jour UTC de la première visite (FirstSeenAt, posé s'il manque : maintenant, ou la plus ancienne découverte de l'Index
+-- si elle est plus tôt, pour un profil d'avant le champ).
+local function firstDay(data: Data): number
+	local first = (data :: any).FirstSeenAt
+	if type(first) ~= "number" or first ~= first then
+		first = now()
+		local index = (data :: any).Index
+		if type(index) == "table" then
+			for _, at in index do
+				if type(at) == "number" and at == at and at > 0 and at < first then
+					first = at
+				end
+			end
+		end
+		;(data :: any).FirstSeenAt = first
+	end
+	return (first :: number) // DAY
+end
+
+-- UnboxService.OnItemStowed : objet de magasin PNJ rangé sous antivol (braquage réussi), événement HeistSecured.
+local function onItemStowed(player: Player, itemUid: string, itemId: string, storeId: string?)
+	if not switchOn("HeistSecuredEvent") then
+		return
+	end
+	if type(storeId) ~= "string" or string.sub(storeId, 1, 6) == "Truck_" then
+		return -- camion, fourgon, Fortune Tower, pluie : pas un magasin PNJ
+	end
+	local data = DataService.Get(player)
+	local rewards = rewardsOf(player, data)
+	if data == nil then
+		return
+	end
+	local entry = (data :: any).Items[itemUid]
+	local def = Items.ById[itemId]
+	local zone = if type(entry) == "table" and type(entry.Zone) == "number" then entry.Zone elseif def then def.Zone else nil
+	-- Magasin d'origine (StoreHeistService.OriginOf, comme le record d'UnboxService) : rayon d'événement ou StoreId inconnu,
+	-- pas un magasin PNJ ; sinon la zone du magasin (pas celle d'une étiquette). Sans StoreHeistService : la zone de l'objet.
+	local StoreHeist = lazy(script.Parent, "StoreHeistService")
+	if StoreHeist and type(StoreHeist.OriginOf) == "function" then
+		local ok, storeZone, isEvent = pcall(StoreHeist.OriginOf, storeId)
+		if ok and isEvent ~= false then
+			return
+		end
+		if ok and type(storeZone) == "number" then
+			zone = storeZone
+		end
+	end
+	local days = math.max(0, today() - firstDay(data))
+	local cap = Telemetry.HeistDayCap
+	local dayText = if days >= cap then `{cap}+` else tostring(days)
+	local session = sessions[player]
+	local gift = "NotClaimed"
+	if session and session.dailyClaimed then
+		gift = "ClaimedThisSession"
+	elseif rewards and select(2, dailyStatus(rewards.Daily, today())) then
+		gift = "ClaimedEarlier"
+	end
+	TelemetryService.LogEvent(player, "HeistSecured", { `Day - {dayText}`, `Zone - {tostring(zone)}`, `Gift - {gift}` })
+end
+
+-- Plus haute zone d'une table [« 3 »] = … (ZonesReached), 0 sans zone connue.
+local function highestKeyZone(map: any): number
+	local best = 0
+	if type(map) == "table" then
+		for key in map do
+			local zone = tonumber(key)
+			if zone and Zones[zone] ~= nil and zone > best then
+				best = zone
+			end
+		end
+	end
+	return best
+end
+
+-- a598 (Features.HeistZoneReference ; transition validée par Cantin le 02/12) : initialisation UNIQUE de BestHeistZone
+-- pour un profil qui n'a pas encore le champ ; ensuite, seul le record d'UnboxService (objet de magasin PNJ rapporté) le
+-- fait monter. Preuves, dans l'ordre :
+--   1. AntiTheft : la plus haute zone des objets Source « NPC » marqués AntiTheft (posé seulement au rangement d'un objet
+--      braqué, UnboxService ; jamais par un cadeau, la caisse ou l'admin ; le poids n'est pas une preuve : ItemWeight.Migrate
+--      pèse tous les objets au chargement) ;
+--   2. ZonesReached : aucun objet AntiTheft mais des braquages comptés (Lifetime.Heists > 0), ou un compteur illisible : la
+--      plus haute zone atteinte (télémétrie ZoneReached ; aucune : 0, la zone 1) ;
+--   3. NoHeist : Lifetime.Heists = 0 : 0 (aucun braquage, référence zone 1).
+-- Lifetime.Heists absent du profil brut n'est pas visible ici : Profile:Reconcile (DataService) l'a déjà rempli à 0 ; le
+-- compteur existe depuis le 07/11 et tous les profils DEV et TEST sont plus récents. Une ligne dans la sortie dit la preuve.
+-- APPROXIMATION HISTORIQUE : un objet sauvegardé ne garde ni StoreId ni origine ; un ancien objet AntiTheft rapporté d'un
+-- camion ou du fourgon (zone de l'étiquette) ne se distingue pas d'un objet de magasin, et ZonesReached dit où le joueur
+-- est allé, pas d'où il a rapporté. Après cette initialisation, seul le vrai magasin d'origine compte (UnboxService).
+local function initHeistZone(player: Player, data: Data)
+	local best, proof = 0, "NoHeist"
+	if type(data.Items) == "table" then
+		for _, entry in data.Items do
+			if type(entry) == "table" and entry.Source == "NPC" and entry.AntiTheft == true then
+				local def = Items.ById[entry.Id]
+				local zone = if type(entry.Zone) == "number" then entry.Zone elseif def then def.Zone else nil
+				if type(zone) == "number" and Zones[zone] ~= nil then
+					proof = "AntiTheft"
+					best = math.max(best, zone)
+				end
+			end
+		end
+	end
+	if proof ~= "AntiTheft" then
+		local lifetime: any = data.Lifetime
+		local heists = if type(lifetime) == "table" then lifetime.Heists else nil
+		if type(heists) ~= "number" or heists ~= heists or heists > 0 then
+			proof = "ZonesReached"
+			best = highestKeyZone((data :: any).ZonesReached)
+		end
+	end
+	;(data :: any).BestHeistZone = best
+	print(`[RewardService] {player.Name} : BestHeistZone initialisé à {best} (preuve : {proof})`)
+end
+
+local function onProfileLoaded(player: Player)
+	local data = DataService.Get(player)
+	if data == nil then
+		return
+	end
+	local session: Session = { lastClock = os.clock() }
+	sessions[player] = session
+	-- a598 : champs facultatifs, seulement interrupteur allumé.
+	if switchOn("HeistSecuredEvent") then
+		firstDay(data)
+	end
+	if switchOn("HeistZoneReference") and (data :: any).BestHeistZone == nil then
+		initHeistZone(player, data)
+	end
+	if switchOn("GiftPreview") and (data :: any).GiftPreview == nil then
+		if displayedBefore(data) then
+			(data :: any).GiftPreview = 0 -- déjà exposé avant l'aperçu : jamais montré
+		else
+			session.preview = true
+		end
+	end
 	publish(player)
 end
 
@@ -720,6 +1005,10 @@ local function tick()
 		end
 		accrue(player)
 		publish(player)
+		local session = sessions[player]
+		if session and session.preview then
+			checkPreview(player, session) -- a598
+		end
 	end
 end
 
@@ -774,6 +1063,12 @@ local function onTestAttribute()
 		local session = sessions[player]
 		if session then
 			session.lastClock = os.clock()
+			-- a598 : l'aperçu du cadeau se rejoue (au prochain présentoir occupé vu, Delay s plus tard).
+			if switchOn("GiftPreview") then
+				(DataService.Get(player) :: any).GiftPreview = nil
+				session.preview = true
+				session.displayAt = nil
+			end
 		end
 		print(`[RewardService] test : récompenses de {player.Name} remises à zéro`)
 		publish(player)
@@ -831,6 +1126,11 @@ function RewardService.Init()
 	Net.Server.ClaimWeekly:Connect(onClaimWeekly)
 	DataService.OnProfileLoaded(onProfileLoaded)
 	DataService.OnProfileReleasing(onProfileReleasing)
+	-- a598 (HeistSecured) : toujours branché, l'interrupteur est lu à chaque objet rangé. Protégé : faux UnboxService de
+	-- banc sans OnItemStowed.
+	if type((UnboxService :: any).OnItemStowed) == "function" then
+		(UnboxService :: any).OnItemStowed(onItemStowed)
+	end
 	Players.PlayerRemoving:Connect(function(player: Player)
 		task.defer(function()
 			sessions[player] = nil

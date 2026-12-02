@@ -107,6 +107,16 @@ local Events: { [string]: string } = {
 	-- fois où ce reçu a été refusé ; champs Product (clé du produit), Stage (PolicyUnreadable : règle du compte illisible,
 	-- temporaire ; Restricted : reçu payé, restriction confirmée, trace HeldReceipts dans le profil)
 	PurchaseHeld = "PurchaseHeld",
+	-- a598 (Cantin, 02/12 ; Features.RetryAfterCatch / RetryAfterCatchDev, TelemetryService) : après une capture comptée en
+	-- GuardCatch, le premier coup accepté sur une vitrine de magasin PNJ (une fois par capture) ; joueur = celui qui a été
+	-- attrapé ; valeur = secondes entières depuis la capture ; champs Zone (de la vitrine frappée), CaughtZone (de la capture).
+	RetryAfterCatch = "RetryAfterCatch",
+	-- a598 (Cantin, 02/12 ; Features.HeistSecuredEvent / HeistSecuredEventDev, RewardService) : objet volé dans un magasin PNJ
+	-- rangé sous antivol à l'entrée de la zone safe (ni camion, ni fourgon, ni Fortune Tower, ni pluie : StoreId « Truck_… ») ;
+	-- champs Day (jours calendaires UTC depuis la première visite : 0, 1, 2… ; HeistDayCap et plus : « 14+ »), Zone (de
+	-- l'objet), Gift (ClaimedThisSession : cadeau du jour réclamé dans cette session, avant ce braquage ; ClaimedEarlier :
+	-- réclamé aujourd'hui dans une session d'avant ; NotClaimed).
+	HeistSecured = "HeistSecured",
 }
 
 local Telemetry = {
@@ -125,6 +135,9 @@ local Telemetry = {
 	ZoneCheckInterval = 0.5,
 	-- a414 (vague GC7) : raretés comptées par HighRarityOpened. V0 proposé (Cantin, 23/11) : Légendaire et au-dessus.
 	HighRarities = { "Legendary", "Mythic", "Secret", "Divine" },
+	-- a598 (HeistSecured), V0 proposé : à partir de ce jour depuis la première visite, le champ Day vaut « <cap>+ » (au plus
+	-- 15 valeurs × 6 zones × 3 cadeaux, loin des 8 000 combinaisons de Roblox).
+	HeistDayCap = 14,
 	Economy = Economy,
 	Events = Events,
 }

@@ -95,6 +95,11 @@
 --       (CarryService.OnCarryStarted, NPCItem ; un objet ramassé après une chute ne compte pas deux fois : même
 --       payload) ; champs Rarity, Zone, Source (Store, Truck, Fortune, Rain, comme BatBoxKnock).
 --   ItemSold (PawnShopService) et LoadingTime (FunnelService) passent par LogEvent.
+--   a598 (Features.RetryAfterCatch / RetryAfterCatchDev) :
+--   RetryAfterCatch  après une capture comptée en GuardCatch (les deux cas plus haut), le premier coup accepté sur une
+--       vitrine de magasin PNJ (WindowService.OnHit, Kind NPC), une seule fois par capture ; joueur = l'attrapé ; valeur =
+--       secondes entières depuis la capture ; champs Zone (vitrine frappée), CaughtZone (capture).
+--   HeistSecured (RewardService, par LogEvent) : voir Config/Telemetry.
 --   Les entonnoirs sont dans FunnelService (Config/Funnels).
 --
 -- Noms et champs : texte sans virgule, guillemet ni apostrophe, droits ou typographiques (Roblox refuse
@@ -137,6 +142,7 @@ local Shared = ReplicatedStorage.Shared
 local Net = require(Shared.Net.Net)
 local Cosmetics = require(Shared.Config.Cosmetics)
 local Features = require(Shared.Config.Features)
+local ProductIds = require(Shared.Config.ProductIds) -- a598 : IsDev (Features.RetryAfterCatchDev)
 local Items = require(Shared.Config.Items)
 local Telemetry = require(Shared.Config.Telemetry)
 local Tools = require(Shared.Config.Tools)
@@ -518,6 +524,20 @@ local function onWindowBroken(info: BreakInfo)
 	logEvent(breaker, "WindowBroken", field("Zone", zoneOfModel(info.Model)), field("Phase", if ok then phase else nil), nil, nil)
 end
 
+-- a598 (Features.RetryAfterCatch, ou RetryAfterCatchDev dans le jeu DEV) : dernière capture comptée en GuardCatch de
+-- chaque joueur (os.clock et zone), en mémoire seulement, oubliée au premier coup sur une vitrine PNJ ou au départ.
+local caughtAt: { [Player]: { at: number, zone: number? } } = {}
+
+local function retryOn(): boolean
+	return Features.RetryAfterCatch == true or (Features.RetryAfterCatchDev == true and ProductIds.IsDev == true)
+end
+
+local function noteCatch(player: Player, zone: any)
+	if retryOn() then
+		caughtAt[player] = { at = os.clock(), zone = if type(zone) == "number" then zone else nil }
+	end
+end
+
 local function onCarryEnded(player: Player, payload: Payload, result: CarryTypes.EndResult, reason: string)
 	-- Vague 50 (a158) : un porteur d'objet (NPCItem) attrapé le lâche (« Dropped », raison « Caught », L-112),
 	-- sauf dans le magasin d'où vient l'objet (« Failed » : il revole sur son rayon).
@@ -527,6 +547,7 @@ local function onCarryEnded(player: Player, payload: Payload, result: CarryTypes
 	if payload.Kind == "NPCItem" then
 		local ok, phase = pcall(NightCycleService.GetPhase)
 		logEvent(player, "GuardCatch", field("Zone", payload.Zone), field("Phase", if ok then phase else nil), field("Rarity", payload.Rarity), nil)
+		noteCatch(player, payload.Zone) -- a598
 	end
 end
 
@@ -534,6 +555,22 @@ end
 local function onGuardCatch(player: Player, zone: number, night: boolean, carrying: boolean)
 	if night and not carrying then
 		logEvent(player, "GuardCatch", field("Zone", zone), field("Phase", "Night"), field("Rarity", "None"), nil)
+		noteCatch(player, zone) -- a598
+	end
+end
+
+-- a598 (WindowService.OnHit) : le premier coup accepté sur une vitrine de magasin PNJ après une capture notée part en
+-- RetryAfterCatch (valeur = secondes entières depuis la capture), puis la capture est oubliée : une seule reprise par
+-- capture ; une nouvelle capture avant de frapper remplace la précédente. Casser ensuite ou non ne change rien.
+local function onWindowHit(player: Player, _windowId: string, kind: string, model: Instance, _damage: number)
+	local catch = caughtAt[player]
+	if kind ~= "NPC" or catch == nil then
+		return
+	end
+	caughtAt[player] = nil
+	if retryOn() then
+		local seconds = math.max(0, math.floor(os.clock() - catch.at))
+		logEvent(player, "RetryAfterCatch", field("Zone", zoneOfModel(model)), field("CaughtZone", catch.zone), nil, seconds)
 	end
 end
 
@@ -849,6 +886,14 @@ function TelemetryService.Init()
 		end
 		pcall(CarryService.OnCarryStarted :: any, onCarryStarted) -- protégé : bouchon de banc sans OnCarryStarted
 	end
+	-- a598 (RetryAfterCatch) : toujours branché, l'interrupteur est lu à chaque capture et à chaque coup (Shared/LiveFeatures).
+	local okHit, hitApi = pcall(require, script.Parent:FindFirstChild("WindowService") :: any)
+	if okHit and type(hitApi) == "table" and type(hitApi.OnHit) == "function" then
+		(hitApi :: any).OnHit(onWindowHit)
+	end
+	Players.PlayerRemoving:Connect(function(player: Player)
+		caughtAt[player] = nil
+	end)
 	task.spawn(zoneLoop) -- vague 41 : ZoneReached
 	-- Départ : DisplayService a déjà encaissé les plaques (il s'abonne avant ce service).
 	DataService.OnProfileReleasing(flushPlayer)
