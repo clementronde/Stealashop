@@ -1128,9 +1128,7 @@ function RewardService.Init()
 	DataService.OnProfileReleasing(onProfileReleasing)
 	-- a598 (HeistSecured) : toujours branché, l'interrupteur est lu à chaque objet rangé. Protégé : faux UnboxService de
 	-- banc sans OnItemStowed.
-	if type((UnboxService :: any).OnItemStowed) == "function" then
-		(UnboxService :: any).OnItemStowed(onItemStowed)
-	end
+	pcall(UnboxService.OnItemStowed :: any, onItemStowed)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		task.defer(function()
 			sessions[player] = nil
