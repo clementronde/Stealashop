@@ -47,6 +47,8 @@ local INBOX_NAME = "_INBOX_CLEMENT" -- livraisons pas encore posées : ignorées
 -- V0 proposé, absent du doc : les temps du rideau du serveur (StoreHeistService).
 local FALL_TIME = 0.4
 local RISE_TIME = 0.8
+-- 02/12 (L-588) : comme le serveur, vitesse constante (34 studs/s), jamais en moins de FALL_TIME.
+local FALL_SPEED = 34
 
 export type LockInfo = { StoreId: string, Shown: boolean }
 
@@ -295,7 +297,7 @@ local function attach(lock: Lock)
 	hideReal(lock, real)
 	lock.stopMotion = animate(clone, function(alpha: number): CFrame
 		return from:Lerp(to, TweenService:GetValue(alpha, Enum.EasingStyle.Quad, Enum.EasingDirection.In))
-	end, FALL_TIME, function()
+	end, math.max(FALL_TIME, (from.Position - to.Position).Magnitude / FALL_SPEED), function()
 		lock.stopMotion = nil
 		if locks[lock.id] == lock then
 			setSolid(lock, true) -- solide une fois en bas, comme le rideau du serveur

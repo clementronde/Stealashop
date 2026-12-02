@@ -638,6 +638,14 @@ local HOLD_PHASES = { Begin = true, End = true, Cancel = true }
 local SHUTTER_FALL_TIME = 0.4
 local SHUTTER_RISE_TIME = 0.8
 local SHUTTER_EXIT_GRACE = SHUTTER_FALL_TIME
+-- 02/12 (L-588 : vitrines de la zone 1 « le marché », rideau de 34 studs au lieu de 13,7) : le rideau tombe à vitesse
+-- constante, celle d'avant (13,7 studs en 0,4 s, soit 34 studs/s), jamais en moins de SHUTTER_FALL_TIME ; un grand
+-- rideau met donc plus longtemps (1 s pour 34 studs) au lieu de tomber deux fois plus vite. Il devient solide en bas,
+-- comme avant (même durée).
+local SHUTTER_FALL_SPEED = 34 -- V0 proposé (02/12) : studs par seconde
+local function shutterFallTime(from: CFrame, to: CFrame): number
+	return math.max(SHUTTER_FALL_TIME, (from.Position - to.Position).Magnitude / SHUTTER_FALL_SPEED)
+end
 -- V0 proposé, absent du doc (a70) : rideau local du voleur. Un vigile à 1,5 stud ou moins du volume
 -- Bounds le retient (son corps dépasse de son centre). Un vigile qui rentre vers la réserve le fait
 -- remonter à 16 studs : à 10 studs/s (RETURN_WALK_SPEED de GuardService), il lui faut 1,6 s pour
@@ -1686,10 +1694,11 @@ local function lowerShutter(store: Store)
 	setShutterSolid(store, false)
 	local from = shutter:GetPivot()
 	local to = store.ShutterClosed
+	local fallTime = shutterFallTime(from, to) -- 02/12 (L-588) : vitesse constante
 	store.StopShutter = animate(shutter, function(alpha: number): CFrame
 		return from:Lerp(to, TweenService:GetValue(alpha, Enum.EasingStyle.Quad, Enum.EasingDirection.In))
-	end, SHUTTER_FALL_TIME)
-	task.delay(SHUTTER_EXIT_GRACE, function()
+	end, fallTime)
+	task.delay(math.max(SHUTTER_EXIT_GRACE, fallTime), function()
 		if store.ShutterToken == token and store.ShutterDown and stores[store.Model] == store then
 			setShutterSolid(store, true)
 		end

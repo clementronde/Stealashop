@@ -177,6 +177,17 @@ Animations.Crowd = {
 	{ Name = "TakePhoto", Loop = true, Priority = "Action", Marker = "Flash" },
 } :: { Anim }
 
+-- 01/12 (L-585, L-587, Clément) : passants du marché de la zone 1, ReplicatedStorage/Assets/Passersby/Models/
+-- NPC_Passerby_Z<n>_<NN>, <Modèle>/Animations/<Nom>, chacun avec son caddie soudé (Assets/Passersby/Props/ENV_Z<n>_Caddie :
+-- les mains restent sur la poignée dans chaque animation). Aucun marqueur. Look : il se retourne vers le bruit du
+-- braquage ; Flee : il s'enfuit avec son caddie. Jouées par PasserbyService.
+Animations.Passerby = {
+	{ Name = "Idle", Loop = true, Priority = "Idle" },
+	{ Name = "Walk", Loop = true, Priority = "Movement" },
+	{ Name = "Look", Loop = true, Priority = "Action" },
+	{ Name = "Flee", Loop = true, Priority = "Movement" },
+} :: { Anim }
+
 -- Animations du joueur sorties du contrat : le code ne les lit plus. Laissées dans le dossier de Clément, le
 -- ContractChecker les signale en note, pas en problème ; il peut les retirer quand il veut (liaison L-157).
 Animations.Retired = {

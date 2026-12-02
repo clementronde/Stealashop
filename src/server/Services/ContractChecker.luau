@@ -72,6 +72,8 @@ local SHOP_GUARD_NAMES: { string } = Models.ShopGuards.Names or { "NPC_Bodyguard
 local WITNESS_PREFIX = "NPC_Witness"
 -- Foule de Clément (Assets/Crowd/Models/NPC_Crowd_01 à _12, L-223) : leur liste est Animations.Crowd.
 local CROWD_PREFIX = "NPC_Crowd"
+-- 01/12 (L-585, L-587) : passants de Clément (Assets/Passersby/Models/NPC_Passerby_Z<n>_<NN>) : Animations.Passerby.
+local PASSERBY_PREFIX = "NPC_Passerby"
 
 type Anim = typeof(Animations.Player[1])
 type Part = typeof(Models.Store.Parts[1])
@@ -1519,6 +1521,7 @@ local function checkAnimatedModels(scanned: { Instance }, jobs: { Job })
 		local driver = isDriver(inst) -- a42 : conducteur du camion, Idle seulement
 		local witness = string.sub(inst.Name, 1, #WITNESS_PREFIX) == WITNESS_PREFIX -- L-111
 		local crowd = string.sub(inst.Name, 1, #CROWD_PREFIX) == CROWD_PREFIX -- L-223
+		local passerby = string.sub(inst.Name, 1, #PASSERBY_PREFIX) == PASSERBY_PREFIX -- L-587
 		local shopGuard = table.find(SHOP_GUARD_NAMES, inst.Name) ~= nil -- a539 (L-506) : Animations.ShopGuard
 		if humanoid:FindFirstChildOfClass("Animator") == nil then
 			problem("Animations", `{label}.Humanoid : Animator manquant (10.4)`)
@@ -1531,6 +1534,7 @@ local function checkAnimatedModels(scanned: { Instance }, jobs: { Job })
 				then Animations.Driver
 				elseif witness then Animations.Witness
 				elseif crowd then Animations.Crowd
+				elseif passerby then Animations.Passerby
 				elseif vendor then Animations.Vendor
 				elseif shopGuard then Animations.ShopGuard
 				elseif inst.Name == NIGHT_GUARD_NAME then Animations.NightGuard
@@ -1539,7 +1543,7 @@ local function checkAnimatedModels(scanned: { Instance }, jobs: { Job })
 			for _, spec in specs do
 				table.insert(names, spec.Name)
 			end
-			local kind = if driver then "conducteur" elseif witness then "témoin" elseif crowd then "foule" elseif vendor then "vendeur" elseif shopGuard then "garde de boutique" else "vigile"
+			local kind = if driver then "conducteur" elseif witness then "témoin" elseif crowd then "foule" elseif passerby then "passant" elseif vendor then "vendeur" elseif shopGuard then "garde de boutique" else "vigile"
 			pending(
 				"Animations",
 				`{label}.{Animations.FolderName} absent : animations de {kind} pas encore livrées ({table.concat(names, ", ")})`
@@ -1551,6 +1555,7 @@ local function checkAnimatedModels(scanned: { Instance }, jobs: { Job })
 					then Animations.Driver
 					elseif witness then Animations.Witness
 					elseif crowd then Animations.Crowd
+					elseif passerby then Animations.Passerby
 					elseif vendor then Animations.Vendor
 					elseif shopGuard then Animations.ShopGuard
 					elseif inst.Name == NIGHT_GUARD_NAME then Animations.NightGuard

@@ -30,6 +30,9 @@
 --      l'écran qu'avant, la vitre fermée ;
 --   3. tant que `Bounds` ou la vitre manquent (streaming) : à la vitre, comme avant, puis raccrochée.
 -- La distance d'affichage se mesure toujours à la vitre.
+-- 02/12 (L-588, vitrines de la zone 1 « le marché » à 77 × 34 studs) : un magasin PNJ peut aussi recevoir un
+-- `HealthBarPoint` (Attachment ou pièce, n'importe où dans son modèle) ; la barre s'y accroche alors, comme sur une
+-- boutique de joueur. Sans lui : à la vitre, comme avant.
 --
 -- API (client) :
 --   WindowController.GetHP(windowId) -> (hp: number?, maxHp: number?)
@@ -243,8 +246,15 @@ local function plotAnchor(entry: Entry): Attachment?
 	return anchor
 end
 
--- Où accrocher la barre : point fixe pour une boutique de joueur, sinon (ou en attendant) la vitre.
+-- Où accrocher la barre : HealthBarPoint s'il est là (02/12, L-588 : magasins PNJ compris) ; point fixe pour une
+-- boutique de joueur ; sinon (ou en attendant) la vitre.
 local function billboardAdornee(entry: Entry): Instance?
+	if not entry.IsPlot then
+		local point = plotPoint(entry)
+		if point then
+			return point
+		end
+	end
 	if entry.IsPlot then
 		local fixed: Instance? = plotPoint(entry) or plotAnchor(entry)
 		if fixed then
@@ -425,8 +435,9 @@ local function addEntry(id: string, window: Instance, model: Model)
 	}
 	entries[id] = entry
 	entryByModel[model] = entry
-	if entry.IsPlot then
-		-- HealthBarPoint qui arrive avec le streaming (ou livré plus tard) : à chercher au prochain tour.
+	do
+		-- HealthBarPoint qui arrive avec le streaming (ou livré plus tard) : à chercher au prochain tour. 02/12 (L-588) :
+		-- magasins PNJ compris.
 		table.insert(
 			entry.Connections,
 			model.DescendantAdded:Connect(function(descendant: Instance)
