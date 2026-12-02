@@ -125,7 +125,9 @@
 --   WindowService.Rebuild(windowId) -> boolean
 --       Reconstruit tout de suite (ex. à l'aube, NightCycleService) ; false si la vitrine
 --       est inconnue ou déjà intacte.
---   WindowService.AddTarget(model, maxHP) -> string?
+--   WindowService.AddTarget(model, maxHP, box?) -> string?
+--       a595 (L-561) : `box` facultatif, () -> (CFrame, Vector3) : la boîte frappée à la place de GetBoundingBox du
+--       modèle (fourgon blindé animé chez les clients : sa place vraie vient du temps et du chemin).
 --       Ajoute la cible d'événement `model` (voir plus haut), PV pleins ; renvoie son id (le nom du
 --       modèle, suffixe _2… s'il est pris). nil, avec un avertissement, si le modèle n'est pas dans
 --       le Workspace, s'il est déjà une cible ou une vitrine, ou si maxHP n'est pas un nombre > 0.
@@ -206,6 +208,7 @@ type Window = {
 	LastDoorHitAt: number?, -- os.clock() du dernier coup compté sur la porte (réparation après PvP.DoorRepairDelay)
 	DoorHitters: { [Player]: number }?, -- a177 : os.clock() du dernier coup compté de chaque frappeur (IsBreaking)
 	SentAt: number?, -- a284 : os.clock() du dernier WindowHP envoyé (régénération à Balance.Window.RegenSyncHz)
+	Box: (() -> (CFrame, Vector3))?, -- a595 : cible d'événement dont la boîte vient de son service (AddTarget)
 }
 
 -- Modèles qui portent une vitrine (contrat 2.1, Contract/Tags).
@@ -332,6 +335,10 @@ end
 
 local function windowBox(window: Window): (CFrame, Vector3)
 	local object = window.Object
+	local box = window.Box
+	if box then
+		return box()
+	end
 	if object:IsA("BasePart") then
 		return object.CFrame, object.Size
 	end
@@ -967,7 +974,7 @@ local function removeTarget(window: Window): boolean
 	return true
 end
 
-function WindowService.AddTarget(model: Model, maxHP: number): string?
+function WindowService.AddTarget(model: Model, maxHP: number, box: (() -> (CFrame, Vector3))?): string?
 	if typeof(model) ~= "Instance" or not model:IsA("Model") or not model:IsDescendantOf(Workspace) then
 		warn(debug.traceback(`[WindowService] AddTarget({model}) refusé : il faut un Model posé dans le Workspace`, 2))
 		return nil
@@ -996,6 +1003,7 @@ function WindowService.AddTarget(model: Model, maxHP: number): string?
 		Dirty = false,
 		RebuildToken = 0,
 		Connections = {},
+		Box = box,
 	}
 	windows[window.Id] = window
 	byModel[model] = window

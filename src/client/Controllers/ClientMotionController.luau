@@ -1,0 +1,183 @@
+--!strict
+-- ClientMotionController (client ; a595, audit réseau et fps L-561 et L-563) : joue chez ce joueur les mouvements que le
+-- serveur ne réplique plus image par image (Shared/ClientMotion ; même méthode que le camion de l'événement). Rien de ce
+-- qui compte ne se décide ici : solidité, coups, casse et fuite restent au serveur.
+--
+--   - Segment (mur de nuit, rideau d'un magasin PNJ ; objet taggé ClientMotion avec MotionAt) : de MotionFrom à MotionTo
+--     en MotionTime s à partir de MotionAt (heure serveur), courbe MotionEase, puis posé à MotionTo (sa place sur le
+--     serveur, qui l'y a mis dès le départ). Reçu après la fin (arrivée tardive, streaming) : rien à faire, il y est déjà.
+--     Un nouveau mouvement remplace celui en cours ; une durée 0 l'arrête à l'arrivée.
+--   - Chemin (fourgon blindé ; PathAt, PathTime, PathPoint_<i>) : pivot sur le chemin à vitesse constante selon l'heure
+--     serveur (ClientMotion.FrameOnPath, le calcul du serveur). PathStop (posé à la casse, avant ExplodedAt) : posé une
+--     fois à cette place, puis plus rien (l'explosion d'ArmoredVanController prend la suite). Déjà cassé à l'arrivée :
+--     rien (le serveur l'a posé à sa place).
+--
+-- Sans objet taggé (interrupteurs VanClientMotion, NightWallClientMotion, ShutterClientMotion coupés) : rien ne bouge
+-- ici. API : aucune.
+
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+
+local EXPLODED_AT_ATTRIBUTE = "ExplodedAt" -- ArmoredVanService (comme ArmoredVanController)
+
+type Segment = {
+	From: CFrame,
+	To: CFrame,
+	StartedAt: number,
+	Duration: number,
+	Ease: string,
+}
+
+type PathWatch = {
+	Points: { Vector3 },
+	Length: number,
+	StartedAt: number,
+	Duration: number,
+	Stopped: boolean,
+}
+
+local ClientMotionController = {}
+
+local Motion: any = nil
+local segments: { [PVInstance]: Segment } = {}
+local paths: { [PVInstance]: PathWatch } = {}
+local watched: { [PVInstance]: { RBXScriptConnection } } = {}
+
+local function readSegment(target: PVInstance)
+	local from = target:GetAttribute(Motion.FromAttribute)
+	local to = target:GetAttribute(Motion.ToAttribute)
+	local at = target:GetAttribute(Motion.AtAttribute)
+	local duration = target:GetAttribute(Motion.TimeAttribute)
+	local ease = target:GetAttribute(Motion.EaseAttribute)
+	if typeof(from) ~= "CFrame" or typeof(to) ~= "CFrame" or type(at) ~= "number" or type(duration) ~= "number" then
+		return
+	end
+	if duration <= 0 or Workspace:GetServerTimeNow() >= at + duration then
+		if segments[target] then
+			segments[target] = nil
+			target:PivotTo(to) -- mouvement local arrêté : à sa place serveur
+		end
+		return
+	end
+	segments[target] = {
+		From = from,
+		To = to,
+		StartedAt = at,
+		Duration = duration,
+		Ease = if type(ease) == "string" then ease else "Linear",
+	}
+end
+
+local function readPath(target: PVInstance)
+	local stop = target:GetAttribute(Motion.PathStopAttribute)
+	if stop ~= nil or target:GetAttribute(EXPLODED_AT_ATTRIBUTE) ~= nil then
+		local watch = paths[target]
+		if watch and not watch.Stopped then
+			watch.Stopped = true
+			if typeof(stop) == "CFrame" then
+				target:PivotTo(stop)
+			end
+		end
+		return
+	end
+	if paths[target] then
+		return
+	end
+	local count = target:GetAttribute(Motion.PathCountAttribute)
+	local at = target:GetAttribute(Motion.PathAtAttribute)
+	local duration = target:GetAttribute(Motion.PathTimeAttribute)
+	if type(count) ~= "number" or count < 2 or type(at) ~= "number" or type(duration) ~= "number" or duration <= 0 then
+		return
+	end
+	local points: { Vector3 } = {}
+	for index = 1, count do
+		local point = target:GetAttribute(`{Motion.PathPointPrefix}{index}`)
+		if typeof(point) ~= "Vector3" then
+			return
+		end
+		table.insert(points, point)
+	end
+	paths[target] = {
+		Points = points,
+		Length = Motion.PathLength(points),
+		StartedAt = at,
+		Duration = duration,
+		Stopped = false,
+	}
+end
+
+local function untrack(instance: Instance)
+	local target = instance :: PVInstance
+	segments[target] = nil
+	paths[target] = nil
+	local list = watched[target]
+	if list then
+		watched[target] = nil
+		for _, connection in list do
+			connection:Disconnect()
+		end
+	end
+end
+
+local function track(instance: Instance)
+	if not instance:IsA("PVInstance") or watched[instance :: PVInstance] then
+		return
+	end
+	local target = instance :: PVInstance
+	watched[target] = {
+		target:GetAttributeChangedSignal(Motion.AtAttribute):Connect(function()
+			readSegment(target)
+		end),
+		target:GetAttributeChangedSignal(Motion.PathStopAttribute):Connect(function()
+			readPath(target)
+		end),
+		target:GetAttributeChangedSignal(EXPLODED_AT_ATTRIBUTE):Connect(function()
+			readPath(target)
+		end),
+		target:GetAttributeChangedSignal(Motion.PathAtAttribute):Connect(function()
+			readPath(target)
+		end),
+	}
+	readSegment(target)
+	readPath(target)
+end
+
+local function onFrame()
+	if next(segments) == nil and next(paths) == nil then
+		return
+	end
+	local now = Workspace:GetServerTimeNow()
+	for target, segment in segments do
+		target:PivotTo(Motion.PoseAt(segment, now))
+		if now >= segment.StartedAt + segment.Duration then
+			segments[target] = nil
+		end
+	end
+	for target, watch in paths do
+		if not watch.Stopped then
+			local t = math.clamp((now - watch.StartedAt) / watch.Duration, 0, 1)
+			target:PivotTo(Motion.FrameOnPath(watch.Points, t * watch.Length))
+		end
+	end
+end
+
+function ClientMotionController.Start()
+	local module = Shared:WaitForChild("ClientMotion", 10)
+	if module == nil or not module:IsA("ModuleScript") then
+		warn("[ClientMotionController] Shared/ClientMotion absent : mouvements joués par le serveur seulement")
+		return
+	end
+	Motion = require(module :: ModuleScript) :: any
+	for _, instance in CollectionService:GetTagged(Motion.Tag) do
+		track(instance)
+	end
+	CollectionService:GetInstanceAddedSignal(Motion.Tag):Connect(track)
+	CollectionService:GetInstanceRemovedSignal(Motion.Tag):Connect(untrack)
+	RunService.Heartbeat:Connect(onFrame)
+end
+
+return ClientMotionController

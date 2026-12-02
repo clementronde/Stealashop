@@ -16,7 +16,8 @@
 --     ramassage) lancées de CashPoint vers l'arrière, qui retombent et s'effacent avec les pièces. Casse reçue trop
 --     tard (streaming) : pièces cachées tout de suite. Sans BlastPoint : centre de la boîte englobante du modèle.
 --   - Roues : pas tournées ici. Le serveur déplace tout le fourgon à chaque image (PivotTo répliqué) : une rotation
---     locale des roues serait écrasée.
+--     locale des roues serait écrasée. a595 (Features.VanClientMotion / …Dev) : c'est ClientMotionController qui le
+--     déplace chez ce joueur, et il s'arrête à PathStop (posé avant ExplodedAt) avant que la casse ne parte d'ici.
 --
 -- Coupé par Config/Features.ArmoredVan = false. API : aucune.
 

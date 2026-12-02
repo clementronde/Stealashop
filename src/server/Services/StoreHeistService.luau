@@ -374,6 +374,32 @@ local Chase: any = if Shared.Config:FindFirstChild("Chase") then require(Shared.
 -- Vague 62 (a203) : poids de l'objet tiré. Absent (faux arbres de bancs plus anciens) : aucun poids tiré, les replis
 -- de rollWeight, scaleFor, sizeClassFor (chaque appel passe par pcall).
 local ItemWeight: any = if Shared:FindFirstChild("ItemWeight") then require(Shared.ItemWeight) else {}
+-- a595 (audit fps L-561, L-563) : deux interrupteurs, chacun partout ou en DEV seulement (Config/ProductIds.IsDev).
+--   - Features.ShutterClientMotion / ShutterClientMotionDev : le rideau n'est plus déplacé à chaque image par le
+--     serveur ; Shared/ClientMotion pose le mouvement (même durée, vitesse constante SHUTTER_FALL_SPEED à la chute, même
+--     courbe) et met le rideau tout de suite à l'arrivée ; chaque client le joue chez lui (ClientMotionController). La
+--     solidité ne change pas : coupée pendant la chute, posée une fois en bas après le même délai, rendue à la remontée.
+--   - Features.NightRefillSpread / NightRefillSpreadDev : à la tombée de la nuit (RefillAll étalé), les magasins sont
+--     remplis sur REFILL_SPREAD_TIME s au lieu d'un par image : environ 7 000 instances retirées et créées sur une
+--     quarantaine d'images au lieu d'une douzaine (pire image du jeu, L-563 point 2).
+-- Coupés, ou Shared/ClientMotion absent : comme avant.
+local IS_DEV: boolean = (function(): boolean
+	local ok, ids = pcall(function(): any
+		return require(Shared.Config.ProductIds) :: any
+	end)
+	return ok and type(ids) == "table" and ids.IsDev == true
+end)()
+local ShutterMotion: any = if (Features :: any).ShutterClientMotion == true or ((Features :: any).ShutterClientMotionDev == true and IS_DEV)
+	then (function(): any
+		local ok, module = pcall(function(): any
+			return require(Shared:FindFirstChild("ClientMotion") :: any) :: any
+		end)
+		return if ok and type(module) == "table" then module else nil
+	end)()
+	else nil
+local REFILL_SPREAD: boolean = (Features :: any).NightRefillSpread == true or ((Features :: any).NightRefillSpreadDev == true and IS_DEV)
+-- V0 proposé (a595) : moins que Config/Unbox.NightBoxGroupDelay (1 s), pour garder une seule annonce des colis de nuit.
+local REFILL_SPREAD_TIME = 0.75
 
 local AntiCheatService = require(script.Parent.AntiCheatService)
 local WindowService = require(script.Parent.WindowService)
@@ -511,6 +537,7 @@ type Store = {
 	ShutterPending: boolean, -- fermé, vitrine cassée : le rideau attend que tout le monde soit sorti
 	ShutterToken: number,
 	StopShutter: (() -> ())?,
+	ShutterSegment: any?, -- a595 (ShutterMotion) : dernier mouvement joué par les clients (ClientMotion.Segment)
 	Slots: { Slot },
 	Folder: Folder,
 	Open: boolean,
@@ -1692,12 +1719,18 @@ local function lowerShutter(store: Store)
 	local token = store.ShutterToken
 	stopShutter(store)
 	setShutterSolid(store, false)
-	local from = shutter:GetPivot()
+	local motion = ShutterMotion
+	-- a595 : avec ShutterMotion, le départ est la pose vue par les clients (le serveur est déjà à l'arrivée d'avant).
+	local from: CFrame = if motion and store.ShutterSegment then motion.PoseAt(store.ShutterSegment, Workspace:GetServerTimeNow()) else shutter:GetPivot()
 	local to = store.ShutterClosed
 	local fallTime = shutterFallTime(from, to) -- 02/12 (L-588) : vitesse constante
-	store.StopShutter = animate(shutter, function(alpha: number): CFrame
-		return from:Lerp(to, TweenService:GetValue(alpha, Enum.EasingStyle.Quad, Enum.EasingDirection.In))
-	end, fallTime)
+	if motion then
+		store.ShutterSegment = motion.Start(shutter, from, to, fallTime, "QuadIn")
+	else
+		store.StopShutter = animate(shutter, function(alpha: number): CFrame
+			return from:Lerp(to, TweenService:GetValue(alpha, Enum.EasingStyle.Quad, Enum.EasingDirection.In))
+		end, fallTime)
+	end
 	task.delay(math.max(SHUTTER_EXIT_GRACE, fallTime), function()
 		if store.ShutterToken == token and store.ShutterDown and stores[store.Model] == store then
 			setShutterSolid(store, true)
@@ -1716,6 +1749,14 @@ local function raiseShutter(store: Store, instant: boolean)
 	stopShutter(store)
 	restoreShutterCollide(store)
 	local to = store.ShutterOpen
+	local motion = ShutterMotion
+	if motion then
+		-- a595 : une remontée d'un coup passe aussi par ClientMotion (durée 0), pour arrêter une chute que les clients
+		-- jouaient encore.
+		local from = if store.ShutterSegment then motion.PoseAt(store.ShutterSegment, Workspace:GetServerTimeNow()) else shutter:GetPivot()
+		store.ShutterSegment = motion.Start(shutter, from, to, if instant then 0 else SHUTTER_RISE_TIME, "QuadOut")
+		return
+	end
 	if instant then
 		shutter:PivotTo(to)
 		return
@@ -4198,7 +4239,7 @@ local function logRefill(count: number, deferred: number)
 end
 
 -- `spread` (vague 69, a229 : la tombée de la nuit gelait le serveur) : un magasin par image, le premier
--- tout de suite ; renvoie alors le nombre de magasins à remplir.
+-- tout de suite ; renvoie alors le nombre de magasins à remplir. a595 (NightRefillSpread) : étalés sur REFILL_SPREAD_TIME s.
 function StoreHeistService.RefillAll(spread: boolean?): number
 	refillToken += 1
 	local token = refillToken
@@ -4218,9 +4259,15 @@ function StoreHeistService.RefillAll(spread: boolean?): number
 	end
 	task.spawn(function()
 		local count, deferred = 0, 0
+		-- a595 (NightRefillSpread) : magasins étalés sur REFILL_SPREAD_TIME s (au moins une image entre deux).
+		local gap = if REFILL_SPREAD and #list > 1 then REFILL_SPREAD_TIME / (#list - 1) else 0
+		local startedAt = os.clock()
 		for index, store in list do
 			if index > 1 then
 				task.wait()
+				while gap > 0 and os.clock() - startedAt < gap * (index - 1) do
+					task.wait()
+				end
 			end
 			if refillToken ~= token then
 				return -- un autre remplissage a pris la suite

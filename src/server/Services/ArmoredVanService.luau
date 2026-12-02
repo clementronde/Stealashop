@@ -17,6 +17,10 @@
 --   2. Trajet : de l'arche ZoneGate de la plus petite zone à celle de la plus grande, en TravelTime s à vitesse
 --      constante, posé au sol (rayon), l'avant (−Z) dans le sens du trajet. Collisions, contacts et requêtes coupés :
 --      il ne pousse ni ne bloque personne. Moins de deux arches dans la map : pas de fourgon (une ligne).
+--      a595 (audit fps L-561, L-563 ; Features.VanClientMotion / VanClientMotionDev) : le serveur ne le déplace plus à
+--      chaque image ; il pose le chemin et l'heure (Shared/ClientMotion) et chaque client l'anime chez lui
+--      (ClientMotionController). Coups (boîte donnée à WindowService), paliers, casse et fuite suivent la place calculée
+--      par le temps ; à la casse il est posé une fois à cette place (PathStop). Coupé : déplacé à chaque image, comme avant.
 --   3. Modèle : copie de ENV_Event_ArmoredVan de Clément (Assets), vidée de ses scripts, toutes pièces ancrées ; absent :
 --      un fourgon en blocs construit ici (VanSize). Nom ArmoredVan, tag ArmoredVan (posés par le code). Barre de vie :
 --      copie de BB_ArmoredVanHP (Assets/UI) ou repli construit ici (Title, Bar/Fill, HPText), au point HealthBarPoint
@@ -115,6 +119,10 @@ type Van = {
 	Progress: number,
 	Step: number,
 	Refresh: (() -> ())?,
+	-- a595 (VanClientMotion) : boîte englobante par rapport au pivot (fixe : tout est ancré), pivot d'arrêt à la casse.
+	BoxOffset: CFrame?,
+	BoxSize: Vector3?,
+	Stopped: CFrame?,
 }
 
 local TAG = "ArmoredVan" -- posé par le code, hors du contrat 2.1
@@ -166,6 +174,17 @@ end)
 local TruckConfig: any = optional(function(): any
 	return require(Shared.Config.TruckEvent) :: any
 end)
+-- a595 (audit fps L-561, L-563 ; Features.VanClientMotion / VanClientMotionDev) : le serveur ne déplace plus les pièces
+-- à chaque image (182 pièces répliquées 60 fois par seconde). Il pose l'heure de départ et le chemin (Shared/ClientMotion :
+-- PathAt, PathTime, PathPoint_<i>) ; chaque client déplace le fourgon chez lui (ClientMotionController), comme le camion.
+-- La place vraie, pour les coups (WindowService.AddTarget, boîte donnée ici) et la casse, vient du temps et du chemin ;
+-- à la casse, le serveur pose PathStop puis le fourgon à cette place (une seule fois). Modèle Persistent : envoyé à tous
+-- quelle que soit sa place sur le serveur (il y reste au départ). Coupé, ou Shared/ClientMotion absent : comme avant.
+local VanMotion: any = if (Features :: any).VanClientMotion == true or ((Features :: any).VanClientMotionDev == true and IS_DEV)
+	then optional(function(): any
+		return require(Shared:FindFirstChild("ClientMotion") :: any) :: any
+	end)
+	else nil
 
 local ArmoredVanService = {}
 ArmoredVanService.Priority = 135 -- V0 : après NightCycleService (120) et TruckEventService (130)
@@ -411,6 +430,17 @@ local function frameAt(points: { Vector3 }, distance: number): CFrame
 		left -= segment
 	end
 	return CFrame.new(points[1])
+end
+
+-- a595 (VanClientMotion) : pivot vrai du fourgon, que le serveur ne déplace plus : sa place d'arrêt (casse), sinon celle
+-- de son temps de trajet (le même calcul que le Heartbeat d'avant et que les clients).
+local function vanFrame(current: Van): CFrame
+	local stopped = current.Stopped
+	if stopped then
+		return stopped
+	end
+	local t = math.clamp((os.clock() - current.From) / ArmoredVan.TravelTime, 0, 1)
+	return frameAt(current.Path, t * current.Length)
 end
 
 -- Modèle --------------------------------------------------------------------------------------------------------
@@ -773,9 +803,38 @@ local function spawnVan(): boolean
 	model:PivotTo(frameAt(points, 0))
 	local endsAt = Workspace:GetServerTimeNow() + ArmoredVan.TravelTime
 	model:SetAttribute(ENDS_AT_ATTRIBUTE, endsAt)
+	-- a595 (VanClientMotion) : chemin et heure posés avant l'arrivée chez les clients ; boîte gardée par rapport au pivot.
+	local motion = VanMotion
+	local boxOffset: CFrame? = nil
+	local boxSize: Vector3? = nil
+	if motion then
+		local boxFrame, size = model:GetBoundingBox()
+		boxOffset = model:GetPivot():ToObjectSpace(boxFrame)
+		boxSize = size
+		model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+		model:SetAttribute(motion.PathCountAttribute, #points)
+		for index, point in points do
+			model:SetAttribute(`{motion.PathPointPrefix}{index}`, point)
+		end
+		model:SetAttribute(motion.PathTimeAttribute, ArmoredVan.TravelTime)
+		model:SetAttribute(motion.PathAtAttribute, Workspace:GetServerTimeNow())
+		CollectionService:AddTag(model, motion.Tag)
+	end
 	model.Parent = Workspace
 	CollectionService:AddTag(model, TAG)
-	local windowId = WindowService.AddTarget(model, maxHP)
+	local holder: { Van } = {} -- a595 : le fourgon, lu par la boîte des coups (posé juste après)
+	local box: (() -> (CFrame, Vector3))? = nil
+	if motion and boxOffset and boxSize then
+		local offset: CFrame, size: Vector3 = boxOffset, boxSize
+		box = function(): (CFrame, Vector3)
+			local created = holder[1]
+			if created == nil then
+				return model:GetBoundingBox()
+			end
+			return vanFrame(created) * offset, size
+		end
+	end
+	local windowId = WindowService.AddTarget(model, maxHP, box)
 	if windowId == nil then
 		model:Destroy()
 		return false
@@ -796,7 +855,11 @@ local function spawnVan(): boolean
 		Progress = 0,
 		Step = 1,
 		Refresh = nil,
+		BoxOffset = boxOffset,
+		BoxSize = boxSize,
+		Stopped = nil,
 	}
+	holder[1] = current
 	if V2 then
 		local refresh = attachGauge(model, current)
 		current.Refresh = refresh
@@ -817,7 +880,9 @@ local function spawnVan(): boolean
 			escape(current)
 			return
 		end
-		model:PivotTo(frameAt(current.Path, t * current.Length))
+		if motion == nil then
+			model:PivotTo(frameAt(current.Path, t * current.Length))
+		end
 		if current.V2 then
 			-- a516 : nouveau palier : seuil plus bas, la jauge change. a533 : même pourcentage, jamais de casse ici.
 			if advanceV2(current) and current.Refresh then
@@ -1087,6 +1152,14 @@ end
 local function breakVan(current: Van)
 	if current.Done then
 		return
+	end
+	-- a595 (VanClientMotion) : arrêté à sa place vraie, donnée aux clients (PathStop, avant ExplodedAt) puis posée sur le
+	-- serveur (une seule réplication) : colis et explosion partent de là.
+	if VanMotion and current.BoxOffset then
+		local frame = vanFrame(current)
+		current.Stopped = frame
+		current.Model:SetAttribute(VanMotion.PathStopAttribute, frame)
+		current.Model:PivotTo(frame)
 	end
 	removeVan(current, ArmoredVan.RemoveDelay)
 	-- a425 (L-324) : l'explosion se joue chez les clients (ArmoredVanController, comme le camion) ; ici le fourgon est

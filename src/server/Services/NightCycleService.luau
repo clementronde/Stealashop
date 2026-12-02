@@ -16,6 +16,8 @@
 --   Aube     instantanée, de Night à Day : vigiles de nuit partis (GuardService.StopNightPatrol), mur
 --            redescendu, passages retirés, toutes les vitrines cassées des magasins PNJ reconstruites
 --            (WindowService.Rebuild) ; Notify.
+--   a595 (L-561, L-563 ; Features.NightWallClientMotion / …Dev) : montée et descente du mur jouées chez chaque client
+--            (Shared/ClientMotion, ClientMotionController) ; le serveur le pose tout de suite à l'arrivée (voir WallMotion).
 -- Course en cours (5.12) : rien n'arrête un portage à la tombée de la nuit. Le porteur garde son
 -- colis, son vigile de jour le poursuit toujours, et il reçoit le passage s'il est dans le couloir :
 -- s'il atteint la zone safe, le colis est à lui. Son magasin a été rempli entre-temps : s'il échoue,
@@ -100,6 +102,26 @@ local Night = require(Shared.Config.Night)
 local PvP = require(Shared.Config.PvP)
 local Net = require(Shared.Net.Net)
 
+-- a595 (audit fps L-561, L-563 ; Features.NightWallClientMotion partout, NightWallClientMotionDev en DEV avec
+-- Config/ProductIds.IsDev) : le mur n'est plus déplacé à chaque image par le serveur (162 pièces répliquées pendant 3 s,
+-- puis 2 s). Shared/ClientMotion : le serveur pose le mouvement (départ, arrivée, heure, durée, courbe) et met le mur tout
+-- de suite à l'arrivée (solide dès la tombée de la nuit, ouvert dès l'aube, côté serveur) ; chaque client joue la
+-- montée et la descente chez lui (ClientMotionController), aux mêmes durée et courbe. Coupé, ou module absent : comme avant.
+local WallMotion: any = (function(): any
+	local f = Features :: any
+	local isDev = false
+	pcall(function()
+		isDev = (require(Shared.Config.ProductIds) :: any).IsDev == true
+	end)
+	if not (f.NightWallClientMotion == true or (f.NightWallClientMotionDev == true and isDev)) then
+		return nil
+	end
+	local ok, module = pcall(function(): any
+		return require(Shared:FindFirstChild("ClientMotion") :: any) :: any
+	end)
+	return if ok and type(module) == "table" then module else nil
+end)()
+
 local AntiCheatService = require(script.Parent.AntiCheatService)
 local DataService = require(script.Parent.DataService)
 local GuardService = require(script.Parent.GuardService)
@@ -131,6 +153,7 @@ type Wall = {
 	HalfWidth: number,
 	Raising: boolean,
 	Stop: (() -> ())?,
+	Motion: any?, -- a595 (WallMotion) : dernier mouvement joué par les clients (ClientMotion.Segment)
 }
 
 type Pass = {
@@ -445,6 +468,7 @@ local function registerWall(instance: Instance)
 		HalfWidth = halfWidth,
 		Raising = false,
 		Stop = nil,
+		Motion = nil,
 	}
 	if groupsReady then
 		for _, part in parts do
@@ -460,7 +484,11 @@ local function registerWall(instance: Instance)
 	if phase == "Night" then
 		-- Arrivé en pleine nuit : il se lève tout de suite.
 		wall.Raising = true
-		object:PivotTo(wall.Raised)
+		if WallMotion then
+			wall.Motion = WallMotion.Start(object, wall.Raised, wall.Raised, 0, "Linear") -- saut, sans mouvement
+		else
+			object:PivotTo(wall.Raised)
+		end
 	end
 end
 
@@ -503,11 +531,19 @@ local function moveWalls(up: boolean)
 			if stop then
 				stop()
 			end
-			local from = wall.Instance:GetPivot()
 			local to = if up then wall.Raised else wall.Lowered
 			if up then
 				playWallSound(wall.Instance)
 			end
+			local motion = WallMotion
+			if motion then
+				-- a595 : départ = pose vue par les clients (le serveur, lui, est déjà à l'arrivée du mouvement d'avant).
+				local from = if wall.Motion then motion.PoseAt(wall.Motion, Workspace:GetServerTimeNow()) else wall.Instance:GetPivot()
+				wall.Stop = nil
+				wall.Motion = motion.Start(wall.Instance, from, to, if up then Night.WallRiseTime else Night.WallLowerTime, if up then "QuadOut" else "QuadIn")
+				continue
+			end
+			local from = wall.Instance:GetPivot()
 			local direction = if up then Enum.EasingDirection.Out else Enum.EasingDirection.In
 			wall.Stop = animate(wall.Instance, function(alpha: number): CFrame
 				return from:Lerp(to, TweenService:GetValue(alpha, Enum.EasingStyle.Quad, direction))

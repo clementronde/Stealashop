@@ -166,6 +166,18 @@ local Features = {
 	ArmoredVanV2 = false,
 	-- a516 : la même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
 	ArmoredVanV2Dev = true,
+	-- a595 (audit réseau et fps L-561, L-563) : gros mouvements joués chez chaque client au lieu d'être répliqués image par
+	-- image (Shared/ClientMotion, ClientMotionController ; le serveur garde la solidité, les coups et la casse). Chacun :
+	-- interrupteur PROD (partout) à false (règle C2 : pas encore de test humain), variante …Dev allumée dans le jeu DEV
+	-- seulement (Config/ProductIds.IsDev). false = exactement comme avant.
+	VanClientMotion = false, -- fourgon blindé : chemin et heure posés par le serveur (ArmoredVanService)
+	VanClientMotionDev = true,
+	NightWallClientMotion = false, -- mur de nuit : montée et descente (NightCycleService)
+	NightWallClientMotionDev = true,
+	ShutterClientMotion = false, -- rideaux des magasins PNJ : chute et remontée (StoreHeistService)
+	ShutterClientMotionDev = true,
+	NightRefillSpread = false, -- tombée de la nuit : rayons remplis sur 0,75 s au lieu d'un magasin par image (StoreHeistService)
+	NightRefillSpreadDev = true,
 	-- GC6 (a409, MAJ 6, DEV-140) : classements hebdomadaires, top 100 en $/s et en vols, remis à zéro le lundi 00:00 UTC,
 	-- récompense la semaine suivante (Config/WeeklyLeaderboard, WeeklyLeaderboardService ; panneaux de Clément
 	-- facultatifs). true en DEV ; false = rien n'est compté ni écrit.
