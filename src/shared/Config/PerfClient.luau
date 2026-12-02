@@ -33,6 +33,13 @@ local PerfClient = {
 	-- sont toujours animés. false : animé hors de l'écran, comme avant.
 	MutationFxOnScreenOnly = true, -- V0 proposé, absent du doc
 	MutationFxScreenMargin = 2, -- V0 proposé, absent du doc : studs
+
+	-- 02/12 (audit fps L-561 point 4 ; Features.PadClientText / PadClientTextDev) : PadTextController calcule le montant
+	-- des plaques CollectPad_xx. Il allume ou éteint AmountGui (à partir de $1) partout, mais n'écrit le texte que pour
+	-- les plaques à moins de PadTextRadius studs de la caméra (et à l'allumage), au plus une fois toutes les
+	-- PadTextInterval s (le rythme du serveur d'avant), et tout de suite quand le serveur republie la plaque (ramassage).
+	PadTextRadius = 150, -- V0 proposé, absent du doc : studs (une plaque plus loin a un texte de quelques pixels)
+	PadTextInterval = 1, -- V0 proposé, absent du doc : secondes
 }
 
 export type PerfClient = typeof(PerfClient)

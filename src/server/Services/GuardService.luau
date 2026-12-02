@@ -206,7 +206,10 @@
 -- MarkerSounds.Guard. Run et Walk suivent le pas du vigile (L-048) : Clément les a faites pour
 -- ~20 et ~10 studs/s à l'échelle 1, donc vitesse de lecture = WalkSpeed / (20 ou 10 × échelle du
 -- modèle), bornée de 0,6 à 1,6 (nuit : Night.GaitSpeedMax), et remise à jour à chaque
--- changement de WalkSpeed (setWalkSpeed).
+-- changement de WalkSpeed (setWalkSpeed). 02/12 (audit fps L-561 point 5 ; Features.GuardGaitThrottle,
+-- GuardGaitThrottleDev dans le jeu DEV) : seulement quand la WalkSpeed s'écarte de plus de GAIT_RESYNC (5 %) de celle
+-- de la dernière mise à jour (AdjustSpeed et choix Run ou Sprint, répliqués à tous, partaient presque à chaque image
+-- en poursuite) ; la WalkSpeed est écrite comme avant, la poursuite ne change pas.
 --
 -- Modèle du vigile (liaison L-048) : un Model avec Humanoid R15 et HumanoidRootPart, dans un
 -- dossier Guards de ReplicatedStorage/Assets (ou de ServerStorage/Assets), nommé Guard_Z<zone>
@@ -402,6 +405,7 @@ type Guard = {
 	anims: AnimPlayerT,
 	kind: GuardKind,
 	label: string, -- pour la sortie : « vigile de STORE_Z1_Superette », « vigile de nuit NightGuard_Z1_1 »
+	gaitWalk: number?, -- 02/12 (Features.GuardGaitThrottle) : WalkSpeed du dernier recalage du pas (setWalkSpeed)
 	store: Model?, -- magasin du vigile de jour ; nil la nuit
 	home: Vector3, -- GuardSpawn, but du retour ; la nuit : point de ronde visé
 	zone: number,
@@ -601,6 +605,9 @@ local GAIT_SPEED_MIN = 0.6
 -- Vague 61 (a198) : vitesse réelle × Balance.Stats.RealSpeedScale, la borne haute suit (1,6 à l'échelle 1).
 local REAL_SPEED_SCALE = Balance.Stats.RealSpeedScale
 local GAIT_SPEED_MAX = 1.6 * REAL_SPEED_SCALE
+-- 02/12 (Features.GuardGaitThrottle) : V0 proposé, absent du doc : écart relatif de WalkSpeed sous lequel le pas des
+-- pistes Run, Walk et Sprint n'est pas recalé (un pas 5 % trop lent ou trop rapide ne se voit pas).
+local GAIT_RESYNC = 0.05
 
 -- Nom des vigiles dans les avertissements d'AnimPlayer, le même de jour et de nuit (mêmes modèles,
 -- mêmes noms d'animations) : une animation pas encore livrée n'est signalée qu'une fois.
@@ -1333,6 +1340,7 @@ end
 
 -- Joue Run ou Walk au pas du vigile ; déjà en cours, seule sa vitesse change.
 local function playGait(guard: Guard, name: string)
+	guard.gaitWalk = guard.humanoid.WalkSpeed -- 02/12 (Features.GuardGaitThrottle) : pas calé sur cette WalkSpeed
 	-- a277 (L-249) : Run devient Sprint au-dessus de Chase.Sprint.FromFactor × sa course (Guard/Gait) ; sinon Run.
 	if name == "Run" and GuardService._Gait and GuardService._Gait.Run(guard.anims, guard.humanoid.WalkSpeed, guard.speed, gaitSpeed(guard, name), guard.scale) then
 		return
@@ -1343,8 +1351,18 @@ end
 -- Toute écriture du WalkSpeed d'un vigile en jeu passe par ici : Run et Walk, s'ils jouent,
 -- prennent aussitôt le nouveau pas (jour : vitesse de la zone ; nuit : Night.ChaseSpeed ;
 -- retour essoufflé ou ronde : la marche).
+-- 02/12 (Features.GuardGaitThrottle) : le pas n'est recalé que si la WalkSpeed s'écarte de plus de GAIT_RESYNC de celle
+-- du dernier recalage (guard.gaitWalk) ; la WalkSpeed, elle, est toujours écrite.
 local function setWalkSpeed(guard: Guard, value: number)
 	guard.humanoid.WalkSpeed = value
+	local switch = GuardService._Switch
+	if switch and switch.On("GuardGaitThrottle") then
+		local last = guard.gaitWalk
+		if last ~= nil and math.abs(value - last) <= GAIT_RESYNC * math.max(last, 1) then
+			return
+		end
+		guard.gaitWalk = value
+	end
 	for name in GAIT_REFERENCE do
 		guard.anims:AdjustSpeed(name, gaitSpeed(guard, name))
 	end

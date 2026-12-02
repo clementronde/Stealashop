@@ -411,6 +411,19 @@ local List: { RemoteDef } = {
 		},
 	},
 	{
+		-- Ajout du 02/12 (audit fps L-561 point 6 ; Features.OwnerInventoryState), absent du tableau 9.4 : l'état de
+		-- l'inventaire (texte de Shared/InventoryState) envoyé au seul joueur à qui il appartient, à chaque changement
+		-- (InventoryService), au lieu de l'attribut InventoryState du Player répliqué à tous. Le client le repose en
+		-- attribut sur son LocalPlayer (InventoryStateController). Ici, au milieu de la liste : des bancs vérifient
+		-- que leur remote est le dernier.
+		Name = "InventoryStateText",
+		Direction = "ServerToClient",
+		Reliable = true,
+		Args = {
+			{ Name = "text", Kind = "string", Min = 0, Max = 200000 },
+		},
+	},
+	{
 		-- kind : catégorie libre pour le style du message (ex. "Info", "Warning").
 		Name = "Notify",
 		Direction = "ServerToClient",

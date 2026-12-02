@@ -34,6 +34,14 @@
 --     CashCollect(plotIndex, slotIndex, amount) part vers tous les clients (DisplayController : gerbe
 --     de BurstPoint, puis OnCollect chez le propriétaire). L'argent des plaques n'est pas volable :
 --     rien ne permet à un autre joueur de le prendre ;
+--     02/12 (audit fps L-561 point 4 ; Features.PadClientText, PadClientTextDev dans le jeu DEV) : allumé, le serveur
+--     n'écrit plus ni Amount.Text ni AmountGui.Enabled. Il pose sur chaque plaque (BasePart CollectPad_xx) PadCash
+--     ($ de la plaque, centimes compris, au relevé), PadRate ($/s qu'elle reçoit, M global compris) et PadAt (heure
+--     du serveur, Workspace:GetServerTimeNow(), de ce relevé), seulement quand son débit change ou que son montant
+--     s'écarte de la prévision d'au moins PAD_DRIFT $ (ramassage, plaque vidée au départ). Chaque client en tire
+--     le montant, floor(PadCash + PadRate × (maintenant − PadAt)), l'écrit et allume AmountGui à partir de $1
+--     (PadTextController). Une plaque sans ces attributs n'est pas touchée par le client. L'argent réellement
+--     versé reste celui du compte, ici ;
 --   - remote PlaceItem(itemUid, slotIndex) (9.4), validé ici.
 --
 -- Le profil fait foi : Display et Items décident de ce qui est exposé, l'affichage suit. Après
@@ -258,6 +266,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 
 local Balance = require(ReplicatedStorage.Shared.Config.Balance)
 local Formulas = require(ReplicatedStorage.Shared.Config.Formulas)
@@ -359,6 +368,12 @@ local SLOT_FORMAT = "DisplaySlot_%02d" -- Attachments DisplaySlot_01 à DisplayS
 local COLLECT_PAD_PATTERN = "^CollectPad_(%d+)$" -- CollectPad_01 à _20, une plaque par présentoir
 local AMOUNT_GUI = "AmountGui" -- BillboardGui (L-107) ou SurfaceGui (avant) de la plaque, caché à $0
 local AMOUNT_PATH = "AmountGui.Amount" -- TextLabel de AmountGui où s'écrit le montant
+-- 02/12 (Features.PadClientText, voir l'en-tête) : attributs d'une plaque lus par PadTextController (mêmes noms).
+local PAD_CASH_ATTRIBUTE = "PadCash"
+local PAD_RATE_ATTRIBUTE = "PadRate"
+local PAD_AT_ATTRIBUTE = "PadAt"
+-- V0 proposé, absent du doc : écart ($) entre le montant d'une plaque et sa prévision au-delà duquel elle est republiée.
+local PAD_DRIFT = 0.5
 local BOUNDS = "Bounds"
 -- Contrat 2.2 : billboard modèle d'un objet exposé et ses 3 champs.
 local ITEM_BILLBOARD = "BB_Item"
@@ -490,6 +505,10 @@ type Pad = {
 	shown: string?, -- dernier texte écrit
 	gui: LayerCollector?, -- AmountGui (BillboardGui ou SurfaceGui), cherché tant qu'il manque
 	enabled: boolean?, -- dernier Enabled écrit sur gui
+	-- 02/12 (Features.PadClientText) : derniers PadCash, PadRate et PadAt posés sur la plaque ; nil : jamais posés.
+	cash: number?,
+	rate: number?,
+	at: number?,
 }
 -- Plaques connues d'une parcelle, par numéro de présentoir.
 type PadSet = {
@@ -1108,7 +1127,9 @@ local function scanPads(plot: Model, unlocked: number): PadSet
 			local part = descendant :: BasePart
 			local previous = if old then old.bySlot[slot] else nil
 			-- La même plaque garde son texte déjà écrit (pas de réécriture pour rien).
-			bySlot[slot] = if previous and previous.part == part then previous else { part = part, label = nil, shown = nil, gui = nil, enabled = nil }
+			bySlot[slot] = if previous and previous.part == part
+				then previous
+				else { part = part, label = nil, shown = nil, gui = nil, enabled = nil, cash = nil, rate = nil, at = nil }
 			if not touchConnected[part] then
 				touchConnected[part] = true
 				part.Touched:Connect(function(hit: BasePart)
@@ -1847,10 +1868,87 @@ local function pendingTotal(account: Account): number
 	return total
 end
 
+-- 02/12 (Features.PadClientText, ou PadClientTextDev dans le jeu DEV et TEST) : lu à chaque fois (rallumable sans
+-- republier). Features et ProductIds facultatifs (faux arbres des bancs plus anciens : coupé, comme avant).
+local function optionalConfig(name: string): any
+	local module = ReplicatedStorage.Shared.Config:FindFirstChild(name)
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok then result else nil
+end
+local Features: any = optionalConfig("Features")
+local ProductIds: any = optionalConfig("ProductIds")
+
+local function padClientText(): boolean
+	local features = Features
+	if features == nil then
+		return false
+	end
+	return features.PadClientText == true
+		or (features.PadClientTextDev == true and ProductIds ~= nil and ProductIds.IsDev == true)
+end
+
+-- $/s reçu par chaque plaque (numéro de présentoir) : même règle qu'accrue.
+local function padRates(set: PadSet, account: Account?): { [number]: number }
+	local rates: { [number]: number } = {}
+	local plot = if account then account.plot else nil
+	local view = if plot then views[plot] else nil
+	if account == nil or view == nil then
+		return rates
+	end
+	for slot, visual in view.visuals do
+		if visual.income > 0 then
+			local target = padSlotFor(set, slot)
+			rates[target] = (rates[target] or 0) + visual.income * account.multiplier
+		end
+	end
+	return rates
+end
+
+-- 02/12 (Features.PadClientText) : PadCash, PadRate et PadAt de chaque plaque, posés seulement si son débit a changé ou
+-- si son montant s'écarte d'au moins PAD_DRIFT $ de ce que les clients en prévoient. Relevé : le dernier ajout du
+-- compte (account.lastAccrue, os.clock), daté à l'heure du serveur.
+local function publishPads(set: PadSet, account: Account?)
+	local rates = padRates(set, account)
+	local now = Workspace:GetServerTimeNow()
+	local at = if account then now - math.max(os.clock() - account.lastAccrue, 0) else now
+	for slot, pad in set.bySlot do
+		local cash = if account then account.pending[slot] or 0 else 0
+		local rate = rates[slot] or 0
+		local lastCash, lastRate, lastAt = pad.cash, pad.rate, pad.at
+		local fresh = lastCash == nil or lastRate == nil or lastAt == nil or rate ~= lastRate
+		if not fresh and lastCash and lastRate and lastAt then
+			fresh = math.abs(cash - (lastCash + lastRate * (at - lastAt))) >= PAD_DRIFT
+		end
+		if fresh then
+			pad.cash, pad.rate, pad.at = cash, rate, at
+			pad.part:SetAttribute(PAD_CASH_ATTRIBUTE, cash)
+			pad.part:SetAttribute(PAD_RATE_ATTRIBUTE, rate)
+			pad.part:SetAttribute(PAD_AT_ATTRIBUTE, at)
+		end
+	end
+end
+
 -- Écrit le montant de chaque plaque dans son AmountGui/Amount (dollars entiers, Format.money),
 -- seulement s'il a changé. `account` nil : parcelle libre, toutes les plaques à $0.
+-- 02/12 (Features.PadClientText) : allumé, rien n'est écrit dans l'AmountGui ; les attributs de publishPads à la place.
 local function showPads(set: PadSet, account: Account?)
+	if padClientText() then
+		publishPads(set, account)
+		return
+	end
 	for slot, pad in set.bySlot do
+		if pad.at ~= nil then
+			-- Interrupteur coupé après avoir été allumé : attributs retirés (le client ne touche plus la plaque) et
+			-- texte réécrit (le client l'avait changé chez lui).
+			pad.cash, pad.rate, pad.at = nil, nil, nil
+			pad.shown, pad.enabled = nil, nil
+			pad.part:SetAttribute(PAD_CASH_ATTRIBUTE, nil)
+			pad.part:SetAttribute(PAD_RATE_ATTRIBUTE, nil)
+			pad.part:SetAttribute(PAD_AT_ATTRIBUTE, nil)
+		end
 		local label = pad.label
 		if label == nil or label.Parent == nil then
 			local found = Find.path(pad.part, AMOUNT_PATH)

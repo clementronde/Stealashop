@@ -71,6 +71,43 @@ local Features = {
 	FullSpeedStick = false,
 	-- a443 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
 	FullSpeedStickDev = true,
+	-- 02/12 (audit fps L-561 point 4, L-563 point 4 : trafic réseau répétitif) : le serveur ne réécrit plus chaque seconde
+	-- le montant des plaques CollectPad_xx (jusqu'à 144 textes par seconde envoyés à tous, redessinés chez chacun). Il
+	-- pose sur chaque plaque PadCash, PadRate et PadAt ($ au relevé, $/s, heure du serveur) quand le débit change ou
+	-- après un ramassage ; chaque client calcule le texte et allume AmountGui lui-même (PadTextController), le texte
+	-- seulement près de sa caméra (Config/PerfClient.PadTextRadius). L'argent ramassé reste décidé par le serveur.
+	-- Éteint en PROD (décision C2) ; false = le serveur écrit les textes, exactement comme avant.
+	PadClientText = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	PadClientTextDev = true,
+	-- 02/12 (L-561 point 5, L-563) : AnimationTrack:AdjustSpeed et le choix Run ou Sprint d'un vigile ne sont refaits
+	-- que si sa WalkSpeed a changé de plus de Chase.GaitResync (5 %) depuis la dernière fois (avant : à chaque
+	-- écriture, presque à chaque image en poursuite, répliqué à tous). La WalkSpeed elle-même, donc la poursuite, ne
+	-- change pas. Éteint en PROD (décision C2) ; false = pas de la course recalé à chaque écriture, comme avant.
+	GuardGaitThrottle = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GuardGaitThrottleDev = true,
+	-- 02/12 (L-561 point 6, L-563 point 6) : l'état de l'inventaire (Shared/InventoryState, 3,5 à 5 Ko) n'est plus un
+	-- attribut du Player, répliqué aux 6 joueurs, mais le remote InventoryStateText envoyé à son seul propriétaire ;
+	-- son client le repose en attribut sur son LocalPlayer (InventoryStateController), là où ses écrans le lisent
+	-- déjà. Le serveur le lit dans InventoryService (GetState, OnStateChanged). Éteint en PROD (décision C2) ; false =
+	-- l'attribut du Player, exactement comme avant.
+	OwnerInventoryState = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	OwnerInventoryStateDev = true,
+	-- 02/12 (L-561 point 8) : WindowHP (PV d'une vitrine ou d'une porte) n'est plus envoyé à tous, mais aux joueurs à
+	-- moins de Shatter.HitBroadcastRadius studs de la vitre (le rayon de WindowHit) et à ceux qui la frappent ; un
+	-- joueur qui entre dans ce rayon reçoit tout de suite les derniers PV qu'il a manqués. Éteint en PROD (décision
+	-- C2) ; false = WindowHP à tous, comme avant.
+	WindowHPNear = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	WindowHPNearDev = true,
+	-- 02/12 (L-561 point 8) : le client n'envoie plus TrainTap au tapis tant que Training.Treadmill.TapBonus vaut 0 (le
+	-- serveur n'en fait rien d'autre que ce bonus) ; remettre un bonus le renvoie de lui-même. Éteint en PROD
+	-- (décision C2) ; false = TrainTap envoyé à chaque clic, comme avant.
+	TrainTapSkip = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TrainTapSkipDev = true,
 	FortuneTower = true, -- L-108 point 8 (vague 37, a123), événement de la Fortune Tower (Config/FortuneTower) : FortuneTowerService, FortuneTowerController ; true depuis la validation de Clément (L-145 réponse (a), vague 42) ; sans ENV_Event_FortuneVault, rien en jeu publié (bloc V0 en Studio seulement) ; en Studio, workspace:SetAttribute("FortuneTest", true) la fait apparaître tout de suite
 	-- Vague 80 (a267, Cantin 20/11 « Pièges et coffre ») : true en DEV ; sans UI_Rewards.WeeklyChest de Clément, les jours
 	-- se comptent mais rien ne se montre (ni cadre ni pastille : RewardsController).

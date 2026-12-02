@@ -40,6 +40,10 @@
 --       de l'inventaire est d'abord réécrit (InventoryService.Refresh), puis les mêmes contrôles que HoldItem.
 --       true : l'objet est en main ; false : il reste dans l'inventaire (la barre du bas lui donne sa
 --       première case vide, HotbarController). Sans yield.
+--   HeldItemService.OnInventoryState(player)
+--       02/12 (Features.OwnerInventoryState) : l'état de l'inventaire de ce joueur vient de changer ; appelé par
+--       InventoryService quand il n'écrit plus l'attribut InventoryState du Player (remote au seul propriétaire).
+--       Même contrôle qu'au changement de l'attribut (l'objet tenu est rangé s'il n'est plus dans l'état). Sans yield.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -116,8 +120,22 @@ local function once(key: string, message: string)
 end
 
 -- Vague 44 (a152) : InventoryService, chargé au premier appel de Give (il ne charge pas ce service).
-type InventoryApi = { Refresh: (player: Player) -> () }
+-- 02/12 (Features.OwnerInventoryState) : GetState, l'état publié (attribut du Player, ou celui envoyé au seul propriétaire).
+type InventoryApi = { Refresh: (player: Player) -> (), GetState: ((player: Player) -> InventoryState.State)? }
 local inventoryApi: InventoryApi? = nil
+
+local function inventory(): InventoryApi?
+	if inventoryApi == nil then
+		local module = script.Parent:FindFirstChild("InventoryService")
+		if module and module:IsA("ModuleScript") then
+			local ok, result = pcall(require, module)
+			if ok and type(result) == "table" then
+				inventoryApi = result :: any
+			end
+		end
+	end
+	return inventoryApi
+end
 
 local function display(): DisplayApi?
 	if displayApi == nil then
@@ -158,7 +176,11 @@ end
 
 -- Dans l'état de l'inventaire publié (pas exposé) : objet révélé, montré au joueur.
 local function inInventoryState(player: Player, uid: string): boolean
-	local state = InventoryState.Decode(player:GetAttribute(InventoryState.Attribute))
+	-- 02/12 (Features.OwnerInventoryState) : l'état publié par InventoryService (coupé : l'attribut du Player, comme avant).
+	local api = inventory()
+	local state = if api and api.GetState
+		then api.GetState(player)
+		else InventoryState.Decode(player:GetAttribute(InventoryState.Attribute))
 	for _, item in state.Items do
 		if item.Uid == uid then
 			return item.Slot == nil
@@ -455,21 +477,20 @@ function HeldItemService.Give(player: Player, itemUid: string): boolean
 	if character == nil or character:FindFirstChildOfClass("Tool") ~= nil then
 		return false -- mains prises (outil, batte, autre objet) : il reste dans l'inventaire
 	end
-	if inventoryApi == nil then
-		local module = script.Parent:FindFirstChild("InventoryService")
-		if module and module:IsA("ModuleScript") then
-			local ok, result = pcall(require, module)
-			if ok and type(result) == "table" then
-				inventoryApi = result :: any
-			end
-		end
-	end
-	local inventory = inventoryApi
-	if inventory then
-		inventory.Refresh(player) -- l'objet doit être dans l'état de l'inventaire (refusal)
+	local api = inventory()
+	if api then
+		api.Refresh(player) -- l'objet doit être dans l'état de l'inventaire (refusal)
 	end
 	onHoldItem(player, itemUid)
 	return HeldItemService.GetHeld(player) == itemUid
+end
+
+-- 02/12 (Features.OwnerInventoryState) : voir l'API.
+function HeldItemService.OnInventoryState(player: Player)
+	local ok, err = pcall(recheck :: any, player)
+	if not ok then
+		warn(`[HeldItemService] objet tenu de {player.Name} : {err}`)
+	end
 end
 
 local function watchPlayer(player: Player)

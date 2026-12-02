@@ -59,7 +59,13 @@
 --       Cet objet n'apparaît pas dans l'état avant `seconds` s (objet ouvert, pas encore révélé chez le
 --       joueur : son nom en dirait trop). Sans yield.
 --   InventoryService.GetState(player) -> InventoryState.State
---       L'état écrit en ce moment (bancs d'essai).
+--       L'état écrit en ce moment (bancs d'essai ; HeldItemService depuis le 02/12).
+--
+-- 02/12 (audit fps L-561 point 6 ; Features.OwnerInventoryState, OwnerInventoryStateDev dans le jeu DEV) : allumé,
+-- l'état n'est plus l'attribut InventoryState du Player (répliqué aux 6 joueurs, 3,5 à 5 Ko à chaque changement) : il
+-- part au seul propriétaire par le remote InventoryStateText(texte), aux mêmes moments, et son client le repose en
+-- attribut sur son LocalPlayer (InventoryStateController), où ses écrans le lisent comme avant. Côté serveur, GetState
+-- rend ce dernier texte envoyé, et HeldItemService.OnInventoryState remplace le signal de l'attribut.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -91,6 +97,7 @@ type DisplayApi = {
 -- Vague 63 (a206) : et de HeldItemService (objet retiré à la main : en main).
 type HeldApi = {
 	Give: (player: Player, itemUid: string) -> boolean,
+	OnInventoryState: ((player: Player) -> ())?, -- 02/12 (Features.OwnerInventoryState)
 }
 -- Et de PlotService (a06).
 type PlotApi = {
@@ -100,6 +107,7 @@ type PlotApi = {
 type State = {
 	holdUntil: { [string]: number }, -- [itemUid] = os.clock() avant lequel l'objet n'est pas montré
 	written: string?, -- dernier texte écrit dans l'attribut
+	sent: string?, -- 02/12 (Features.OwnerInventoryState) : dernier texte envoyé au propriétaire (InventoryStateText)
 }
 
 -- Avant leur tri.
@@ -127,6 +135,29 @@ local MESSAGES = {
 }
 
 local IS_STUDIO = RunService:IsStudio()
+
+-- 02/12 (audit fps L-561 point 6 ; Features.OwnerInventoryState, ou OwnerInventoryStateDev dans le jeu DEV et TEST) :
+-- lu à chaque écriture (rallumable sans republier). Features et ProductIds facultatifs (faux arbres des bancs plus
+-- anciens : coupé, comme avant).
+local function optionalConfig(name: string): any
+	local module = Shared.Config:FindFirstChild(name)
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok then result else nil
+end
+local Features: any = optionalConfig("Features")
+local ProductIds: any = optionalConfig("ProductIds")
+
+local function ownerOnly(): boolean
+	local features = Features
+	if features == nil then
+		return false
+	end
+	return features.OwnerInventoryState == true
+		or (features.OwnerInventoryStateDev == true and ProductIds ~= nil and ProductIds.IsDev == true)
+end
 
 local InventoryService = {}
 
@@ -310,6 +341,20 @@ local function sync(player: Player)
 	end
 	local state = stateOf(player)
 	local text = InventoryState.Encode(stateFrom(player, data))
+	if ownerOnly() then
+		-- 02/12 (Features.OwnerInventoryState) : au seul propriétaire, par le remote ; jamais dans l'attribut du Player.
+		if text ~= state.sent then
+			state.sent = text
+			state.written = text
+			Net.Server.InventoryStateText:Fire(player, text)
+			local held = heldItems()
+			if held and held.OnInventoryState then
+				task.defer(held.OnInventoryState, player) -- ce que faisait le changement de l'attribut (signal différé)
+			end
+		end
+		return
+	end
+	state.sent = nil -- coupé après avoir été allumé : le prochain allumage renverra tout
 	if text ~= state.written or player:GetAttribute(InventoryState.Attribute) ~= text then
 		state.written = text
 		player:SetAttribute(InventoryState.Attribute, text)
@@ -488,6 +533,11 @@ function InventoryService.HoldBack(player: Player, itemUid: string, seconds: num
 end
 
 function InventoryService.GetState(player: Player): InventoryState.State
+	if ownerOnly() then
+		-- 02/12 (Features.OwnerInventoryState) : le dernier texte envoyé au propriétaire (l'attribut n'est plus écrit).
+		local state = states[player]
+		return InventoryState.Decode(if state then state.sent else nil)
+	end
 	return InventoryState.Decode(player:GetAttribute(InventoryState.Attribute))
 end
 

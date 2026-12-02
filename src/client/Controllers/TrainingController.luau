@@ -99,6 +99,7 @@ local known: { [Instance]: Machine | false } = {} -- machines taggées (false : 
 -- a180 : arrivée sur la bande d'un tapis (TrainingZone.track, comme au serveur), créé au Start.
 local approach: any = nil
 local sideEntryOnly = true -- Config.Training.Treadmill.SideEntryOnly, lu au Start
+local treadmillConfig: any = nil -- Config.Training.Treadmill, lu au Start (TapBonus : 02/12, Features.TrainTapSkip)
 
 local function newLimiter(limit: number): Limiter
 	return { limit = limit, times = table.create(limit, -math.huge), cursor = 1 }
@@ -128,9 +129,47 @@ local function loadAnimationController(): AnimationApi?
 	return nil
 end
 
+-- 02/12 (audit fps L-561 point 8 ; Features.TrainTapSkip, ou TrainTapSkipDev dans le jeu DEV et TEST), relu à chaque
+-- tap : allumé, TrainTap n'est pas envoyé tant que Training.Treadmill.TapBonus vaut 0 (le serveur n'en tire que ce
+-- bonus : TrainingService.onTap ne fait que noter l'heure du tap). Coupé : envoyé comme avant.
+local function tapUseless(): boolean
+	local settings = treadmillConfig
+	if settings == nil or settings.TapBonus ~= 0 then
+		return false
+	end
+	local shared = ReplicatedStorage:FindFirstChild("Shared")
+	local config = if shared then shared:FindFirstChild("Config") else nil
+	if config == nil then
+		return false
+	end
+	local featuresModule = config:FindFirstChild("Features")
+	if featuresModule == nil or not featuresModule:IsA("ModuleScript") then
+		return false
+	end
+	local ok, features = pcall(require, featuresModule :: any)
+	if not ok or type(features) ~= "table" then
+		return false
+	end
+	if (features :: any).TrainTapSkip == true then
+		return true
+	end
+	if (features :: any).TrainTapSkipDev ~= true then
+		return false
+	end
+	local idsModule = config:FindFirstChild("ProductIds")
+	if idsModule == nil or not idsModule:IsA("ModuleScript") then
+		return false
+	end
+	local okIds, ids = pcall(require, idsModule :: any)
+	return okIds and type(ids) == "table" and (ids :: any).IsDev == true
+end
+
 local function sendTap(kind: string)
 	local limiter = limiters[kind]
 	if limiter == nil or not allow(limiter, os.clock()) then
+		return
+	end
+	if kind == "Treadmill" and tapUseless() then
 		return
 	end
 	net.Client.TrainTap:Fire()
@@ -465,6 +504,7 @@ function TrainingController.Start()
 	approach = TrainingZone.newApproach()
 	sideEntryOnly = training.Treadmill.SideEntryOnly ~= false
 	limiters.Treadmill = newLimiter(training.Treadmill.MaxTapsPerSecond)
+	treadmillConfig = training.Treadmill
 	-- Peut attendre que le serveur ait créé les remotes.
 	net = require(shared:WaitForChild("Net"):WaitForChild("Net") :: ModuleScript) :: any
 	animation = loadAnimationController()

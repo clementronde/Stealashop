@@ -66,6 +66,10 @@
 --   - WindowHP(windowId, hp, maxHp), non fiable : au plus 10 fois par seconde par vitrine
 --     (Balance.Window.HPSyncHz), et seulement si les PV ou les PV max ont changé ; a284 : pendant la seule
 --     régénération, au plus Balance.Window.RegenSyncHz fois par seconde, et toujours au retour aux PV pleins.
+--     02/12 (audit fps L-561 point 8 ; Features.WindowHPNear, WindowHPNearDev dans le jeu DEV) : allumé, pas à tous,
+--     mais aux joueurs à moins de Shatter.HitBroadcastRadius studs de la vitre (le rayon de WindowHit) et à ceux qui
+--     la frappent (chrono de casse, porte) ; toutes les HP_CATCHUP_INTERVAL s, un joueur entré dans ce rayon qui a
+--     manqué le dernier envoi reçoit les PV actuels.
 --
 -- Cible d'événement (Kind = "Event" ; camion de l'événement, liaison L-049, TruckEventService) : un
 -- modèle ajouté par le code avec AddTarget, frappé par la même chaîne que les vitrines : HitWindow,
@@ -209,6 +213,7 @@ type Window = {
 	DoorHitters: { [Player]: number }?, -- a177 : os.clock() du dernier coup compté de chaque frappeur (IsBreaking)
 	SentAt: number?, -- a284 : os.clock() du dernier WindowHP envoyé (régénération à Balance.Window.RegenSyncHz)
 	Box: (() -> (CFrame, Vector3))?, -- a595 : cible d'événement dont la boîte vient de son service (AddTarget)
+	HPVersion: number?, -- 02/12 (Features.WindowHPNear) : numéro du dernier WindowHP envoyé ; nil : jamais
 }
 
 -- Modèles qui portent une vitrine (contrat 2.1, Contract/Tags).
@@ -727,8 +732,102 @@ end
 -- Champ et non locale ; jamais appelé par le jeu.
 WindowService._Hit = onHitWindow
 
+-- 02/12 (audit fps L-561 point 8) : WindowHP aux seuls joueurs proches (Features.WindowHPNear, ou WindowHPNearDev dans
+-- le jeu DEV et TEST), lu à chaque envoi ; coupé : à tous, comme avant.
+local function hpNear(): boolean
+	local features = Features
+	if features == nil then
+		return false
+	end
+	return features.WindowHPNear == true
+		or (features.WindowHPNearDev == true and ProductIds ~= nil and ProductIds.IsDev == true)
+end
+
+-- V0 proposé, absent du doc : rythme (s) du rattrapage des joueurs entrés dans le rayon d'une vitre.
+local HP_CATCHUP_INTERVAL = 0.5
+-- [joueur][windowId] = HPVersion du dernier WindowHP reçu (clés faibles : un joueur parti s'en va seul).
+local hpSeen: { [Player]: { [string]: number } } = setmetatable({}, { __mode = "k" }) :: any
+local hpCatchupClock = 0
+local hpVersions = 0
+
+local function windowCenter(window: Window): Vector3?
+	local object = window.Object
+	if object:IsA("BasePart") then
+		return (object :: BasePart).Position
+	elseif object:IsA("Model") then
+		return (object :: Model):GetPivot().Position
+	end
+	return nil
+end
+
+-- `player` doit-il recevoir les PV de `window` : à moins de HitBroadcastRadius studs, ou il la frappe.
+local function hpWanted(window: Window, player: Player, center: Vector3?): boolean
+	local hitters = window.Hitters
+	local doorHitters = window.DoorHitters
+	if (hitters and hitters[player]) or (doorHitters and doorHitters[player]) then
+		return true
+	end
+	local character = player.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if center == nil or root == nil or not root:IsA("BasePart") then
+		return false
+	end
+	return ((root :: BasePart).Position - center).Magnitude <= Shatter.HitBroadcastRadius
+end
+
+local function fireHP(window: Window, player: Player)
+	local seen = hpSeen[player]
+	if seen == nil then
+		seen = {}
+		hpSeen[player] = seen
+	end
+	seen[window.Id] = window.HPVersion or 0
+	Net.Server.WindowHP:Fire(player, window.Id, window.HP, window.MaxHP)
+end
+
+-- Envoie les PV de `window` (WindowHP).
+local function sendHP(window: Window)
+	if not hpNear() then
+		Net.Server.WindowHP:FireAll(window.Id, window.HP, window.MaxHP)
+		return
+	end
+	hpVersions += 1 -- numéro unique à tout le service : une vitre réenregistrée ne reprend jamais un ancien numéro
+	window.HPVersion = hpVersions
+	local center = windowCenter(window)
+	for _, player in Players:GetPlayers() do
+		if hpWanted(window, player, center) then
+			fireHP(window, player)
+		end
+	end
+end
+
+-- Rattrapage (Features.WindowHPNear) : un joueur dans le rayon d'une vitre qui n'a pas reçu son dernier envoi reçoit
+-- ses PV actuels.
+local function catchUpHP()
+	for _, window in windows do
+		local version = window.HPVersion
+		if version == nil or window.Kind == "Event" then
+			continue
+		end
+		local center = windowCenter(window)
+		for _, player in Players:GetPlayers() do
+			local seen = hpSeen[player]
+			if (seen == nil or seen[window.Id] ~= version) and hpWanted(window, player, center) then
+				fireHP(window, player)
+			end
+		end
+	end
+end
+
 -- Un tick (10 par seconde) : PV max des parcelles, régénération, envoi des PV changés.
 local function step(dt: number)
+	if hpNear() then
+		hpCatchupClock += dt
+		if hpCatchupClock >= HP_CATCHUP_INTERVAL then
+			hpCatchupClock = 0
+			catchUpHP()
+		end
+	end
 	for _, window in windows do
 		if window.Kind == "Event" then
 			-- Cible d'événement : ni régénération ni WindowHP, ses PV sont l'attribut HP (en-tête).
@@ -784,7 +883,7 @@ local function step(dt: number)
 		if window.Dirty then
 			window.Dirty = false
 			window.SentAt = os.clock()
-			Net.Server.WindowHP:FireAll(window.Id, window.HP, window.MaxHP)
+			sendHP(window) -- 02/12 (Features.WindowHPNear) : coupé, FireAll comme avant
 		end
 	end
 end
