@@ -674,6 +674,20 @@ local Features = {
 	HitVariants = false,
 	-- a538 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
 	HitVariantsDev = true,
+	-- L-562 (suite de L-510 ; Clément 29/11 : « mettez-les sur l'épaule plutôt que de les laisser là brimbalant ») : outil
+	-- ou petit objet en main, hors coups : ToolIdle_<Famille> (Config/Tools.Idle, BatIdle, HeldItemIdle) jouée par le script
+	-- Animate de Roblox à la place de sa pose toolnone (AnimationController, Shared/Anim/ToolIdle) ; les coups passent
+	-- par-dessus et la tenue revient après. Interrupteur PROD (partout) : false (règle C2) ; false = toolnone, comme avant.
+	ToolIdle = false,
+	-- L-562 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
+	ToolIdleDev = true,
+	-- L-562 (Clément 29/11) : Hit_Fists_Kick anime les jambes ; quand le perso bouge (Humanoid.MoveDirection.Magnitude au-
+	-- dessus de Config/AnimFeel.MovingKick.MoveThreshold), le coup tiré est Hit_Fists_Jab ou Hit_Fists_Hook à sa place
+	-- (Shared/Anim/HitVariants.forMotion, HitController). Seulement avec les coups variés. PROD : false (C2) ; false = le
+	-- coup de pied aussi en courant, comme avant.
+	MovingKickSwap = false,
+	-- L-562 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
+	MovingKickSwapDev = true,
 	-- 01/12 (L-578, L-579, L-581, Clément : 21 armes au lieu de 7) : les 12 armes intermédiaires de Config/Tools (New) dans
 	-- la boutique d'armes. Éteint : les 7 armes d'avant. Éteint en PROD (décision C2).
 	WeaponsV2 = false,

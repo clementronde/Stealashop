@@ -8,6 +8,12 @@
 --   HitVariants.pick(series, last, roll?) -> string?   un coup de `series` tiré au hasard, jamais `last` si la série en a
 --                                                       plusieurs ; nil si la série est vide. `roll(n)` rend un entier de
 --                                                       1 à n (défaut : Random).
+--   HitVariants.swapOn() -> boolean                    L-562 : Features.MovingKickSwap, ou MovingKickSwapDev dans le jeu DEV
+--   HitVariants.forMotion(series, moveMagnitude) -> { string }
+--                                                       L-562 : la série à tirer. Perso en mouvement (moveMagnitude au-dessus
+--                                                       de Config/AnimFeel.MovingKick.MoveThreshold) et swapOn() : chaque coup
+--                                                       de MovingKick.Replace (Hit_Fists_Kick) remplacé par sa liste, sans
+--                                                       doublon ; sinon `series` telle quelle.
 
 local Shared = script.Parent.Parent
 local ConfigFolder = Shared:WaitForChild("Config")
@@ -36,6 +42,37 @@ end
 
 function HitVariants.on(): boolean
 	return Features.HitVariants == true or (Features.HitVariantsDev == true and isDev)
+end
+
+function HitVariants.swapOn(): boolean
+	return Features.MovingKickSwap == true or (Features.MovingKickSwapDev == true and isDev)
+end
+
+function HitVariants.forMotion(series: { string }, moveMagnitude: number): { string }
+	local moving = AnimFeel.MovingKick
+	if moveMagnitude <= moving.MoveThreshold or not HitVariants.swapOn() then
+		return series
+	end
+	local replace = moving.Replace
+	local out: { string } = {}
+	local changed = false
+	local function keep(name: string)
+		if not table.find(out, name) then
+			table.insert(out, name)
+		end
+	end
+	for _, name in series do
+		local swap = replace[name]
+		if swap then
+			changed = true
+			for _, other in swap do
+				keep(other)
+			end
+		else
+			keep(name)
+		end
+	end
+	return if changed then out else series
 end
 
 function HitVariants.pick(series: { string }, last: string?, roll: ((number) -> number)?): string?

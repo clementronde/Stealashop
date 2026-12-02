@@ -14,6 +14,11 @@
 --     point 4) : si Grab joue encore (lancé au ramassage par HeistController, PvPController,
 --     TruckController ou BatController), la boucle attend que Grab ait posé le colis (AfterGrab),
 --     puis prend sa suite en fondu (GRAB_BLEND) : les deux pistes, en Action, ne se mélangent pas.
+--   - tenue de l'outil en main (L-562, L-510 ; Features.ToolIdle, Shared/Anim/ToolIdle) : quand un Tool arrive dans le
+--     personnage ou en sort, l'Animation de Animate.toolnone (script Animate de Roblox) est remplacée par
+--     ToolIdle_<Famille> de l'outil (Config/Tools), ou remise à celle d'origine (éteint, pas de famille, objet à deux
+--     mains, animation pas livrée). Animate la joue comme sa pose « outil en main », en priorité Idle : les coups (Action)
+--     passent par-dessus et la tenue revient après, sans rien d'autre ici.
 -- En Studio, mode test de DEV-006 : voir Shared/Anim/AnimTest.
 --
 -- « Grab a posé le colis » (AfterGrab) : au marqueur Grab de l'animation Grab (Clément le pose sur
@@ -57,6 +62,21 @@ type StrikeFeel = {
 }
 local strikeFeel: StrikeFeel? = (function(): StrikeFeel?
 	local module = AnimFolder:FindFirstChild("StrikeFeel")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result :: any else nil
+end)()
+
+-- L-562 (L-510, Features.ToolIdle / ToolIdleDev) : tenue de l'outil ou du petit objet en main (Shared/Anim/ToolIdle).
+-- Absent ou en erreur : la pose toolnone de Roblox, comme avant.
+type ToolIdleApi = {
+	on: () -> boolean,
+	nameFor: (tool: Instance, twoHands: boolean) -> string?,
+}
+local toolIdle: ToolIdleApi? = (function(): ToolIdleApi?
+	local module = AnimFolder:FindFirstChild("ToolIdle")
 	if module == nil or not module:IsA("ModuleScript") then
 		return nil
 	end
@@ -344,6 +364,73 @@ local function applyHold()
 	end
 end
 
+-- Tenue de l'outil en main (L-562, voir l'en-tête) -------------------------------
+
+-- Pose « outil en main » du script Animate de Roblox (StringValue toolnone et son Animation) ; AnimationId d'origine de
+-- chaque toolnone, noté avant tout changement.
+local TOOLNONE = "toolnone"
+local toolNoneDefault = setmetatable({} :: { [Instance]: string }, { __mode = "k" })
+
+-- AnimationId voulu dans Animate.toolnone : ToolIdle_<Famille> de l'outil en main (allumé et livrée), sinon celui d'origine.
+local function applyToolIdle()
+	local character = currentCharacter
+	local animate = if character then character:FindFirstChild("Animate") else nil
+	local slot = if animate then animate:FindFirstChild(TOOLNONE) else nil
+	if character == nil or slot == nil then
+		return
+	end
+	local current: Animation? = nil
+	for _, child in slot:GetChildren() do
+		if child:IsA("Animation") then
+			current = child
+			break
+		end
+	end
+	if current == nil then
+		return
+	end
+	local default = toolNoneDefault[slot]
+	if default == nil then
+		default = current.AnimationId
+		toolNoneDefault[slot] = default
+	end
+	local wanted = default
+	local api = toolIdle
+	local tool = character:FindFirstChildOfClass("Tool")
+	if api and tool and api.on() then
+		local name = api.nameFor(tool, AnimationController.NeedsTwoHands(character))
+		local folder = playerFolder
+		local anim = if name and folder then folder:FindFirstChild(name) else nil
+		if anim and anim:IsA("Animation") and anim.AnimationId ~= "" then
+			wanted = anim.AnimationId
+		end
+	end
+	if current.AnimationId == wanted then
+		return
+	end
+	-- Une Animation neuve, pas l'AnimationId changé en place : Animate compare l'objet Animation, pas son Id, et ne
+	-- rechargerait pas sa piste si l'outil est déjà en main (passage direct d'un outil à un autre).
+	local replacement = Instance.new("Animation")
+	replacement.Name = current.Name
+	replacement.AnimationId = wanted
+	replacement.Parent = slot
+	for _, child in slot:GetChildren() do
+		if child ~= replacement and child:IsA("Animation") then
+			child:Destroy()
+		end
+	end
+end
+
+local function onToolChanged(child: Instance)
+	if child:IsA("Tool") then
+		-- Tout de suite (avant qu'Animate lance toolnone), puis après les attributs et le modèle de l'objet (deux mains).
+		pcall(applyToolIdle)
+		task.defer(function()
+			pcall(applyToolIdle)
+		end)
+	end
+end
+
 -- Personnage -------------------------------------------------------------------
 
 local function clearCharacter()
@@ -397,15 +484,18 @@ local function onCharacter(character: Model)
 		)
 	end
 	-- Objet tenu : un Tool arrive dans le personnage ou en sort (task.defer : son modèle et ses attributs d'abord).
-	table.insert(characterConnections, character.ChildAdded:Connect(function()
+	table.insert(characterConnections, character.ChildAdded:Connect(function(child: Instance)
+		onToolChanged(child)
 		task.defer(applyHold)
 	end))
-	table.insert(characterConnections, character.ChildRemoved:Connect(function()
+	table.insert(characterConnections, character.ChildRemoved:Connect(function(child: Instance)
+		onToolChanged(child)
 		task.defer(applyHold)
 	end))
 	applyTreadmill()
 	updateCarry(horizontalSpeed())
 	applyHold()
+	pcall(applyToolIdle)
 end
 
 local function onCharacterRemoving(character: Model)

@@ -12,7 +12,10 @@
 -- le vide : HitWindow, ou HitWindowHeavy du Marteau à la Disqueuse (2.4, champ HitAnimation
 -- de Config.Tools), via AnimationController s'il est là. Coups variés (a538, L-505, Features.HitVariants) : un coup de
 -- la série HitAnimations de l'arme, tiré au hasard, jamais le même deux fois de suite (Shared/Anim/HitVariants) ;
--- même marqueur Impact, donc même moment du coup, même son et même arrêt sur image (StrikeFeel) qu'avant. Sur une vitrine, il passe aussi le
+-- même marqueur Impact, donc même moment du coup, même son et même arrêt sur image (StrikeFeel) qu'avant. L-562
+-- (Features.MovingKickSwap) : perso en mouvement, Hit_Fists_Kick tiré parmi Jab et Hook à sa place (HitVariants.forMotion).
+-- La tenue de l'outil (ToolIdle, L-562) est la pose toolnone du script Animate, en priorité Idle : les coups, en Action,
+-- passent par-dessus et elle revient seule après. Sur une vitrine, il passe aussi le
 -- coup à ShatterController.LocalHit (retour local : mini-éclats, son de verre, léger
 -- tremblement, au marqueur Impact de l'animation). Le serveur valide, applique les PV et les
 -- renvoie à tous (WindowService).
@@ -68,6 +71,7 @@ local Tools = require(Config:WaitForChild("Tools"))
 type HitVariantsApi = {
 	on: () -> boolean,
 	pick: (series: { string }, last: string?) -> string?,
+	forMotion: ((series: { string }, moveMagnitude: number) -> { string })?, -- L-562 (coup de pied en mouvement)
 	StopFade: number,
 }
 local hitVariants: HitVariantsApi? = (function(): HitVariantsApi?
@@ -215,6 +219,13 @@ local function findTarget(root: BasePart): (string?, Vector3?, boolean)
 	return bestId, bestPoint, bestIsWindow
 end
 
+-- L-562 : Humanoid.MoveDirection.Magnitude du personnage local (0 sans personnage).
+local function moveMagnitude(): number
+	local character = player.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	return if humanoid then humanoid.MoveDirection.Magnitude else 0
+end
+
 -- Joue l'animation du coup ; renvoie sa piste (nil si l'animation n'est pas encore livrée).
 local function playHit(tool: Tool): AnimationTrack?
 	local api = animation
@@ -229,6 +240,11 @@ local function playHit(tool: Tool): AnimationTrack?
 	local series = if def then def.HitAnimations else nil
 	local variants = hitVariants
 	if variants and series and #series > 0 and variants.on() then
+		-- L-562 : en mouvement, le coup de pied (il anime les jambes) laisse la place au direct ou au crochet.
+		local forMotion = variants.forMotion
+		if forMotion then
+			series = forMotion(series, moveMagnitude())
+		end
 		local name = variants.pick(series, lastVariant)
 		if name then
 			local previous = lastVariant

@@ -65,6 +65,14 @@ local AnimFeel = {
 		Unbox_Stomp = 0.07, -- V0 : moyen
 		Unbox_Slam = 0.1, -- V0 : lourd, le coup qui casse le colis
 	} :: { [string]: number },
+	-- L-562 (Clément 29/11, Features.MovingKickSwap / MovingKickSwapDev) : en mouvement, un coup qui anime les jambes est
+	-- remplacé par ceux de sa liste (Shared/Anim/HitVariants.forMotion).
+	MovingKick = {
+		MoveThreshold = 0.1, -- L-562 : Humanoid.MoveDirection.Magnitude au-dessus de laquelle le perso bouge
+		Replace = {
+			Hit_Fists_Kick = { "Hit_Fists_Jab", "Hit_Fists_Hook" }, -- L-562 : le seul coup qui garde ses jambes
+		} :: { [string]: { string } },
+	},
 	-- Course portée (CarryRun, haut du corps) : vitesse de lecture = vitesse au sol / RunRefSpeed, bornée.
 	Run = {
 		Names = { "CarryRun" }, -- L-448 : les courses du joueur jouées par le code (les jambes suivent le script Animate de Roblox)

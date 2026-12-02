@@ -22,7 +22,7 @@ local Animations = {}
 Animations.FolderName = "Animations"
 Animations.PlayerFolder = { "Assets", "Animations", "Player" }
 
--- 65 animations du joueur (02/12 : + Unbox_ChargeBrace, Unbox_ChargeHold et Unbox_Burst de L-573, a593 ; + les 10 coups lourds de L-573 ; 01/12 : + les 12 coups de L-584 ; les 14 Hit_* de L-505, a538 ; 15 avant le retrait d'Unbox et de Celebrate, vague 52 ; BenchLift et BenchIdle
+-- 69 animations du joueur (02/12 : + les 4 ToolIdle_* de L-562 ; + Unbox_ChargeBrace, Unbox_ChargeHold et Unbox_Burst de L-573, a593 ; + les 10 coups lourds de L-573 ; 01/12 : + les 12 coups de L-584 ; les 14 Hit_* de L-505, a538 ; 15 avant le retrait d'Unbox et de Celebrate, vague 52 ; BenchLift et BenchIdle
 -- retirés en v2 ; HoldItem ajoutée en vague 56 ; TrapStuck et TrapNetted en vague 72 ; les 7 Unbox_* de L-237 ;
 -- Unbox_Stomp et Unbox_Slam en vague 74 ; TrapSlip, a286).
 Animations.Player = {
@@ -120,6 +120,14 @@ Animations.Player = {
 	{ Name = "Unbox_ChargeBrace", Loop = false, Priority = "Action", Marker = "Land" },
 	{ Name = "Unbox_ChargeHold", Loop = true, Priority = "Action" },
 	{ Name = "Unbox_Burst", Loop = false, Priority = "Action", Marker = "Land" },
+	-- L-510, L-562 (Clément, publiées et posées dans le DEV ; Features.ToolIdle) : tenue d'un outil ou d'un petit objet en
+	-- main, hors coups, jouée par le script Animate de Roblox à la place de sa pose toolnone (AnimationController,
+	-- Shared/Anim/ToolIdle ; famille de chaque arme : Config/Tools.Idle). Bras droit seul, boucle, aucun marqueur.
+	-- Absente : toolnone, comme avant.
+	{ Name = "ToolIdle_Shoulder", Loop = true, Priority = "Action", UpperBodyOnly = true },
+	{ Name = "ToolIdle_ShoulderGrinder", Loop = true, Priority = "Action", UpperBodyOnly = true },
+	{ Name = "ToolIdle_ShoulderBar", Loop = true, Priority = "Action", UpperBodyOnly = true },
+	{ Name = "ToolIdle_Item", Loop = true, Priority = "Action", UpperBodyOnly = true },
 } :: { Anim }
 
 -- 5 animations dans chaque modèle de vigile, de jour comme de nuit (mêmes noms) ; plus PickUp pour les vigiles de
@@ -213,6 +221,8 @@ Animations.Retired = {
 	BenchIdle = "banc retiré du jeu (rééquilibrage v2, 2026-11-14)",
 	Unbox = "ouverture des colis en base retirée (fin du colis porté, 2026-11-15)",
 	Celebrate = "ouverture des colis en base retirée (fin du colis porté, 2026-11-15)",
+	ToolIdle_Low = "pied-de-biche tenu sur l'épaule (ToolIdle_ShoulderBar, L-562)",
+	ToolIdle_Hip = "disqueuse tenue sur l'épaule (ToolIdle_ShoulderGrinder, L-562)",
 } :: { [string]: string }
 
 -- Vague 62 (a204, L-198 ; noms proposés à Clément, tous facultatifs) : la cinématique d'ouverture d'un colis, jouée
