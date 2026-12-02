@@ -58,6 +58,12 @@ local Features = {
 	WitnessGhost = false,
 	-- La même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
 	WitnessGhostDev = true,
+	-- 02/12 (L-585, L-587, Clément) : passants du marché qui poussent un caddie sur les trottoirs de la zone 1, sur le
+	-- circuit des témoins ; regardent au bruit d'un coup, s'enfuient à la casse (PasserbyService, Config/Passerby).
+	-- Coupé : rien n'est créé. Éteint en PROD (décision C2).
+	Passersby = false,
+	-- La même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
+	PassersbyDev = true,
 	-- a443 (Cantin, 24/11 : « qu'on ne puisse pas être ralenti ») : dès que le stick (manette, stick virtuel du téléphone)
 	-- sort de la zone morte, le personnage marche à sa pleine vitesse, comme au clavier (Shared/FullStick,
 	-- FullStickController, Config/Gamepad.FullStick). Interrupteur PROD (partout) : false tant qu'un test humain ne l'a pas

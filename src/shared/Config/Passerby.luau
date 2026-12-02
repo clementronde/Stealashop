@@ -1,0 +1,62 @@
+--!strict
+-- Passants du marché (liaison L-585, L-587 ; Clément, 01/12) : des PNJ qui poussent un caddie et se baladent sur les
+-- trottoirs d'une zone, sur le circuit des témoins (WitnessPaths). Lu par PasserbyService (serveur). Interrupteurs :
+-- Features.Passersby (partout) et PassersbyDev (jeu DEV et TEST, Config/ProductIds.IsDev).
+-- Toutes les valeurs sont « V0 proposé (02/12) » : absentes du doc, à régler en jeu.
+-- Unités : secondes, studs, studs/s.
+
+local DeepFreeze = require(script.Parent.DeepFreeze)
+
+-- Les passants d'une zone : Count copies des modèles NPC_Passerby_Z<n>_<NN> de ReplicatedStorage/Assets/Passersby/Models
+-- (chacun à son tour s'il y en a plusieurs), chacune avec une copie du caddie Cart de Assets/Passersby/Props.
+export type ZoneSpec = { Zone: number, Count: number, Cart: string }
+
+local Passerby = {
+	-- Assets de Clément (L-585) : ReplicatedStorage/Assets/<Folder>/<ModelsFolder> et /<PropsFolder>.
+	Folder = "Passersby",
+	ModelsFolder = "Models",
+	PropsFolder = "Props",
+	ModelPrefix = "NPC_Passerby_Z", -- suivi du numéro de la zone et de « _ » : NPC_Passerby_Z1_01
+	CartRoot = "CartRoot", -- la PrimaryPart du caddie
+	CartAnchor = "CartAnchor", -- Attachment de CartRoot : la place du HumanoidRootPart du passant
+	ActiveFolder = "ActivePassersby", -- dossier créé par le code dans le Workspace (comme ActiveGuards), hors de la map
+
+	Zones = {
+		{ Zone = 1, Count = 3, Cart = "ENV_Z1_Caddie" }, -- V0 proposé (02/12) : 3 passants dans la zone 1 « le marché »
+	} :: { ZoneSpec },
+
+	-- La balade (sur le circuit WitnessPaths de la zone, comme les témoins) ---------------------------------------------
+	WalkSpeed = 5, -- V0 proposé (02/12) : un peu moins vite que les témoins (6), il pousse un caddie
+	WalkAnimSpeed = 5, -- V0 proposé (02/12) : vitesse au sol pour laquelle Walk est faite (vitesse de lecture = WalkSpeed / ceci)
+	WalkAnimMin = 0.5, -- V0 proposé (02/12) : bornes de la vitesse de lecture de Walk
+	WalkAnimMax = 1.6,
+	-- V0 proposé (02/12) : décalage (studs) sur la droite de son sens de marche ; 0 = sur le circuit même, entre les
+	-- voies des deux témoins (Witness.Avoid.Lane). Aucun test d'obstacle : ne pas dépasser 1 sans regarder en jeu.
+	LaneOffset = 0,
+	PointReached = 2, -- V0 proposé (02/12) : un point du circuit est atteint à cette distance (à plat)
+	PauseChance = 0.2, -- V0 proposé (02/12) : à chaque point atteint, chance de s'arrêter (Idle)…
+	PauseMin = 2, -- V0 proposé (02/12) : … entre PauseMin…
+	PauseMax = 5, -- V0 proposé (02/12) : … et PauseMax s
+	StuckTime = 3, -- V0 proposé (02/12) : sans avancer d'un stud pendant ce temps, il vise le point suivant
+	MoveRefresh = 2, -- V0 proposé (02/12) : MoveTo redonné à ce rythme (Humanoid.MoveTo lâche au bout de 8 s)
+	StepInterval = 0.1, -- V0 proposé (02/12) : cadence de la boucle serveur
+
+	-- Le bruit du braquage ---------------------------------------------------------------------------------------------
+	-- Un coup validé sur la vitrine d'un magasin PNJ (WindowService.OnHit) à HearDistance studs ou moins : il s'arrête,
+	-- se tourne vers la vitrine (avec son caddie, en TurnTime s) et joue Look pendant LookTime s (chaque coup relance).
+	HearDistance = 40, -- V0 proposé (02/12)
+	LookTime = 4, -- V0 proposé (02/12)
+	TurnTime = 0.4, -- V0 proposé (02/12)
+	-- Vitrine cassée (WindowService.OnBroken) à FleeHearDistance studs ou moins : il s'enfuit avec son caddie (Flee) sur
+	-- le circuit, dans le sens qui l'éloigne de la vitrine, à FleeSpeed, jusqu'à FleeDistance studs de la vitrine, au
+	-- plus FleeMaxTime s, puis reprend sa balade (Walk) dans ce sens.
+	FleeHearDistance = 60, -- V0 proposé (02/12)
+	FleeSpeed = 14, -- V0 proposé (02/12) : un peu moins vite que les témoins (16), il pousse un caddie
+	FleeAnimSpeed = 14, -- V0 proposé (02/12) : vitesse au sol pour laquelle Flee est faite (vitesse de lecture = FleeSpeed / ceci)
+	FleeDistance = 50, -- V0 proposé (02/12)
+	FleeMaxTime = 6, -- V0 proposé (02/12)
+}
+
+export type Passerby = typeof(Passerby)
+
+return DeepFreeze(Passerby)
