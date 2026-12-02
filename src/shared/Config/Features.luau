@@ -177,7 +177,7 @@ local Features = {
 	ShutterClientMotion = false, -- rideaux des magasins PNJ : chute et remontée (StoreHeistService)
 	ShutterClientMotionDev = true,
 	NightRefillSpread = false, -- tombée de la nuit : rayons remplis sur 0,75 s au lieu d'un magasin par image (StoreHeistService)
-	NightRefillSpreadDev = true,
+	NightRefillSpreadDev = false, -- 02/12 : coupé au DEV aussi ; avec lui, l'annonce de l'aube ne voit pas le colis Secret du banc a522 (à reprendre)
 	-- GC6 (a409, MAJ 6, DEV-140) : classements hebdomadaires, top 100 en $/s et en vols, remis à zéro le lundi 00:00 UTC,
 	-- récompense la semaine suivante (Config/WeeklyLeaderboard, WeeklyLeaderboardService ; panneaux de Clément
 	-- facultatifs). true en DEV ; false = rien n'est compté ni écrit.
