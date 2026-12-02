@@ -913,7 +913,7 @@ local Features = {
 	RevealCardV2Dev = true,
 	-- L-545 (Clément, 28/11 : « Seul l'argent part ») : à la renaissance, le joueur ne perd que son argent (Cash) ; il
 	-- garde objets, colis, présentoirs, Speed, améliorations, outils, auras, trails et gains hors ligne. Coût, objet
-	-- demandé (toujours remis), bonus permanent et compteur inchangés (Config/Rebirths.KeepAll, RebirthService ;
+	-- demandé (toujours remis), bonus permanent et compteur inchangés (RebirthService ;
 	-- RebirthController laisse alors la ligne KeepList.Row1 de Clément). Avec la table 2 de l'économie, la renaissance
 	-- reste coupée tant que RebirthBT est false. Éteint en PROD (décision C2) ; false = la renaissance d'avant (3 objets
 	-- gardés, le reste remis à zéro), exactement.

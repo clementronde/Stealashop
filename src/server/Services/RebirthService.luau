@@ -41,7 +41,7 @@
 --                 trail, Marteau-piqueur, Bélier, 2e agent, « Tapis ×1,5 » retirés). L'attribut Rebirths ouvre
 --                 les tuiles à renaissance de l'arbre (SkillTreeService, Config/SkillTree.RequiresRebirth) et
 --                 le titre au-dessus du joueur (RebirthTitleController, Config/Rebirths.Title)
--- L-545 (Clément, 28/11 : « Seul l'argent part » ; Config/Rebirths.KeepAll = Features.RebirthKeepAll, ou
+-- L-545 (Clément, 28/11 : « Seul l'argent part » ; KEEP_ALL : Features.RebirthKeepAll, ou
 -- RebirthKeepAllDev dans le jeu DEV et TEST) : le joueur ne perd que son argent (plaques encaissées d'abord) et l'objet
 -- requis, toujours remis (il quitte son présentoir, DisplayService.Unplace) ; il garde tout le reste : objets, colis,
 -- présentoirs exposés, coffre-fort, réserve, Speed, améliorations, outils (et l'outil en main), auras, trails, gains hors
@@ -79,6 +79,17 @@ local Rebirths = require(Shared.Config.Rebirths)
 local Format = require(Shared.Format)
 local Net = require(Shared.Net.Net)
 local ProfileTypes = require(Shared.Types.Profile)
+
+-- L-545 (Clément, 28/11 : « Seul l'argent part ») : Features.RebirthKeepAll (partout) ou RebirthKeepAllDev (jeu DEV et
+-- TEST, Config/ProductIds.IsDev), lus au chargement ; module absent ou en erreur (bancs) : non, la renaissance d'avant.
+local KEEP_ALL: boolean = (function(): boolean
+	local ok, result = pcall(function(): boolean
+		local features = require(Shared.Config.Features) :: any
+		local productIds = require(Shared.Config.ProductIds) :: any
+		return features.RebirthKeepAll == true or (features.RebirthKeepAllDev == true and productIds.IsDev == true)
+	end)
+	return ok and result == true
+end)()
 
 local CarryService = require(script.Parent.CarryService)
 local CosmeticService = require(script.Parent.CosmeticService)
@@ -391,7 +402,7 @@ local function commit(player: Player, data: Data, level: number, remitted: strin
 	return keptUids, fromBoxes
 end
 
--- L-545 (Features.RebirthKeepAll / RebirthKeepAllDev, Rebirths.KeepAll : « Seul l'argent part ») : les écritures du
+-- L-545 (Features.RebirthKeepAll / RebirthKeepAllDev, KEEP_ALL : « Seul l'argent part ») : les écritures du
 -- profil, d'un seul tenant (aucun yield) : seul l'objet requis `remitted` part (inventaire, présentoir, coffre-fort,
 -- réserve, barre du bas), puis le compteur et l'argent en dernier, comme commit. Tout le reste est gardé tel quel.
 -- Renvoie, comme commit, les uid à replacer et les ItemId sortis d'un colis : aucun.
@@ -517,7 +528,7 @@ local function request(player: Player, level: any): (boolean, string?)
 	-- la suite échoue) : objet en main rangé, séance de tapis
 	-- finie, poings en main, plaques encaissées.
 	pcall(HeldItemService.Stow, player)
-	if not Rebirths.KeepAll then -- L-545 : tout gardé, l'outil en main et la séance de tapis aussi
+	if not KEEP_ALL then -- L-545 : tout gardé, l'outil en main et la séance de tapis aussi
 		pcall(TrainingService.Stop, player)
 		pcall(ToolService.Equip, player, DEFAULT_TOOL)
 	end
@@ -527,11 +538,11 @@ local function request(player: Player, level: any): (boolean, string?)
 		notify(player, string.format(MESSAGES.NoCash, Format.money(tier.Cash)), NOTIFY_WARNING)
 		return false, "NoCash"
 	end
-	if Rebirths.KeepAll then
+	if KEEP_ALL then
 		pcall(DisplayService.Unplace, player, remitted) -- L-545 : l'objet remis quitte son présentoir (sans yield)
 	end
 	local keptUids, fromBoxes
-	if Rebirths.KeepAll then
+	if KEEP_ALL then
 		keptUids, fromBoxes = commitKeepAll(player, data, level, remitted)
 	else
 		keptUids, fromBoxes = commit(player, data, level, remitted)
@@ -548,7 +559,7 @@ local function request(player: Player, level: any): (boolean, string?)
 			notify(other, string.format(MESSAGES.Announce, player.DisplayName, level), NOTIFY_INFO)
 		end
 	end
-	log(`{player.Name} : renaissance {level} ({Format.money(paid)} remis à 0, {tier.ItemId} remis, {if Rebirths.KeepAll then "tout le reste gardé" else `{#keptUids} objet(s) gardé(s)`})`)
+	log(`{player.Name} : renaissance {level} ({Format.money(paid)} remis à 0, {tier.ItemId} remis, {if KEEP_ALL then "tout le reste gardé" else `{#keptUids} objet(s) gardé(s)`})`)
 	return true, nil
 end
 

@@ -35,8 +35,6 @@
 --   Rebirths.IncomeBonus   0.5 : +50 % de revenus permanents par renaissance, additionnés
 --   Rebirths.CashGrowth    1.3 (V0, non simulé) : au-delà du tableau, l'argent requis ×1,3 à chaque fois
 --   Rebirths.KeepItems     3 : objets gardés à la renaissance (Partie 2 ; règle de choix dans RebirthService)
---   Rebirths.KeepAll       L-545 : seul l'argent part (Features.RebirthKeepAll, RebirthKeepAllDev en DEV) ; KeepItems
---                          n'est alors plus lu
 --   Rebirths.Tiers         les 10 lignes du tableau, dans l'ordre (Tiers[n].Level = n) ; la 10e est
 --                          la ligne « 10 et suivantes »
 --   Rebirths.Title         billboard du titre (nom, texte, palier de départ) ; voir plus bas
@@ -82,10 +80,6 @@ local ECO: any = Economy.Override
 -- que Features.RebirthBT est false (Economy.RebirthAllowed : montants de la table 2 à resimuler). Seule lecture de
 -- ces interrupteurs : RebirthService, RebirthController et le HUD lisent Rebirths.Enabled.
 local ENABLED: boolean = Features.Rebirth == true and Economy.RebirthAllowed ~= false
--- L-545 (Clément, 28/11 : « Seul l'argent part ») : Features.RebirthKeepAll (partout) ou RebirthKeepAllDev (jeu DEV et
--- TEST, Config/ProductIds.IsDev) : le joueur ne perd que son argent ; objet requis toujours remis (RebirthService).
-local ProductIds: any = optional("ProductIds")
-local KEEP_ALL: boolean = Features.RebirthKeepAll == true or (Features.RebirthKeepAllDev == true and ProductIds.IsDev == true)
 
 export type Tier = {
 	Level: number, -- numéro de la renaissance (1 = la première)
@@ -308,8 +302,6 @@ local Rebirths = {
 	IncomeBonus = INCOME_BONUS,
 	CashGrowth = CASH_GROWTH,
 	KeepItems = KEEP_ITEMS,
-	-- L-545 : true = seul l'argent part (KeepItems n'est plus lu) ; false = la renaissance d'avant (Features.RebirthKeepAll).
-	KeepAll = KEEP_ALL,
 	Tiers = TIERS,
 	Title = TITLE,
 	Get = get,

@@ -44,7 +44,7 @@
 --       Hint           texte de Clément en Ready, HINT_CONFIRM en Confirm (a419, à la manette : Config/Gamepad.Texts.
 --                      RebirthConfirm, « Press A again to rebirth », Cross sur PlayStation), HINT_LOCKED en Disabled
 --       KeepList.Row1  KEEP_TEXT (les 3 objets qui rapportent le plus sont gardés : le choix de Clément est
---                      retiré, L-158) ; les autres lignes des colonnes gardent leurs textes ; L-545 (Rebirths.KeepAll :
+--                      retiré, L-158) ; les autres lignes des colonnes gardent leurs textes ; L-545 (Features.RebirthKeepAll :
 --                      seul l'argent part) : rien n'est écrit, la ligne de Clément reste
 --     L'écran se ferme quand Rebirths monte (renaissance faite) ; vague 72 (a244, L-229) : le son « Rebirth »
 --     part alors en 2D (muet s'il manque). Features.Rebirth est vrai depuis la vague 72 : l'aperçu ne se voit
@@ -73,6 +73,17 @@ local Icons = require(Contract:WaitForChild("Icons"))
 local Format = require(Shared:WaitForChild("Format"))
 local Gamepad = require(Shared:WaitForChild("Gamepad")) -- a419 : aide de la confirmation au bouton de la manette
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
+
+-- L-545 (Clément, 28/11 : « Seul l'argent part ») : Features.RebirthKeepAll (partout) ou RebirthKeepAllDev (jeu DEV et
+-- TEST, Config/ProductIds.IsDev ; module absent ou en erreur : non), lus une fois, comme RebirthService.
+local KEEP_ALL: boolean = (function(): boolean
+	local ok, result = pcall(function(): boolean
+		local features = require(Config:WaitForChild("Features")) :: any
+		local productIds = require(Config:WaitForChild("ProductIds")) :: any
+		return features.RebirthKeepAll == true or (features.RebirthKeepAllDev == true and productIds.IsDev == true)
+	end)
+	return ok and result == true
+end)()
 
 -- Écran branché.
 type Screen = {
@@ -277,7 +288,7 @@ local function refresh(current: Screen)
 				statusLabel.TextColor3 = color
 			end
 		end
-		if not Rebirths.KeepAll then -- L-545 : tout gardé, la ligne de Clément (« Everything except Cash ») reste
+		if not KEEP_ALL then -- L-545 : tout gardé, la ligne de Clément (« Everything except Cash ») reste
 			setText(gui, KEEP_ROW, KEEP_TEXT)
 		end
 		if not canRebirth() then
