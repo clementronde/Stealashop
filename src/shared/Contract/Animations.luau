@@ -22,7 +22,7 @@ local Animations = {}
 Animations.FolderName = "Animations"
 Animations.PlayerFolder = { "Assets", "Animations", "Player" }
 
--- 52 animations du joueur (01/12 : + les 12 coups de L-584 ; les 14 Hit_* de L-505, a538 ; 15 avant le retrait d'Unbox et de Celebrate, vague 52 ; BenchLift et BenchIdle
+-- 62 animations du joueur (02/12 : + les 10 coups lourds de L-573 ; 01/12 : + les 12 coups de L-584 ; les 14 Hit_* de L-505, a538 ; 15 avant le retrait d'Unbox et de Celebrate, vague 52 ; BenchLift et BenchIdle
 -- retirés en v2 ; HoldItem ajoutée en vague 56 ; TrapStuck et TrapNetted en vague 72 ; les 7 Unbox_* de L-237 ;
 -- Unbox_Stomp et Unbox_Slam en vague 74 ; TrapSlip, a286).
 Animations.Player = {
@@ -58,6 +58,18 @@ Animations.Player = {
 	{ Name = "Hit_Chainsaw_Cut", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
 	{ Name = "Hit_Chainsaw_Sweep", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
 	{ Name = "Hit_Chainsaw_Rise", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	-- 02/12 (L-573, Clément) : 3 coups par arme lourde (Marteau 0,3 s, Impact à 0,1 ; Masse 0,6 s, 0,267 ; Hache 0,4 s, 0,167)
+	-- et un 3e coup de disqueuse (0,4 s, 0,133). Les Hit_Heavy_* restent pour les autres armes lourdes.
+	{ Name = "Hit_Hammer_Chop", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Hammer_Side", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Hammer_Backhand", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Sledge_Overhead", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Sledge_Side", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Sledge_Rising", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Axe_DiagDown", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Axe_DiagBack", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Axe_DiagUp", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Grinder_Rise", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
 	{ Name = "Grab", Loop = false, Priority = "Action", Marker = "Grab" },
 	{ Name = "CarryIdle", Loop = true, Priority = "Action", UpperBodyOnly = true },
 	{ Name = "CarryRun", Loop = true, Priority = "Action", UpperBodyOnly = true },
