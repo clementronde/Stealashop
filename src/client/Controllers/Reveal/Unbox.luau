@@ -2558,19 +2558,22 @@ local function layoutIcon(state: State)
 		end
 		return
 	end
-	local size = text.AbsoluteSize
-	local bounds = text.TextBounds
-	if size.X <= 0 or size.Y <= 0 or bounds.X <= 0 then
-		return -- pas encore à l'écran
-	end
-	local gap = New.CounterIconGap * size.Y
-	local width = icon.AbsoluteSize.X
-	icon.Position = UDim2.new(0.5 - (bounds.X / 2 + gap + (1 - icon.AnchorPoint.X) * width) / size.X, 0, 0.5, 0)
-	local parent = text.Parent
-	if home and parent and parent:IsA("GuiBase2d") and parent.AbsoluteSize.X > 0 then
-		local shift = (width + gap) / 2 / parent.AbsoluteSize.X
-		text.Position = UDim2.new(home.X.Scale + shift, home.X.Offset, home.Y.Scale, home.Y.Offset)
-	end
+	-- Mesures lues sous pcall : une propriété illisible laisse le trèfle où il est, jamais d'erreur.
+	pcall(function()
+		local size = text.AbsoluteSize
+		local bounds = text.TextBounds
+		if size.X <= 0 or size.Y <= 0 or bounds.X <= 0 then
+			return -- pas encore à l'écran
+		end
+		local gap = New.CounterIconGap * size.Y
+		local width = icon.AbsoluteSize.X
+		icon.Position = UDim2.new(0.5 - (bounds.X / 2 + gap + (1 - icon.AnchorPoint.X) * width) / size.X, 0, 0.5, 0)
+		local parent = text.Parent
+		if home and parent and parent:IsA("GuiBase2d") and parent.AbsoluteSize.X > 0 then
+			local shift = (width + gap) / 2 / parent.AbsoluteSize.X
+			text.Position = UDim2.new(home.X.Scale + shift, home.X.Offset, home.Y.Scale, home.Y.Offset)
+		end
+	end)
 end
 
 -- L-567 : hauteur (studs) d'Odds à l'échelle 1 : Size.Y.Scale de chaque cadre jusqu'au billboard (Size en studs).
@@ -2594,8 +2597,11 @@ local function placeCounter(state: State)
 	if board == nil or text == nil or state.revealed then
 		return
 	end
-	local lift = (counterGrow(state) - 1) * oddsHeight(state) * (1 - text.AnchorPoint.Y)
-	board.StudsOffsetWorldSpace = state.boardFrom + state.side0 * state.slide + UP * lift
+	-- Mesures lues sous pcall : une propriété illisible laisse le billboard sans relève, jamais d'erreur.
+	local ok, lift = pcall(function(): number
+		return (counterGrow(state) - 1) * oddsHeight(state) * (1 - text.AnchorPoint.Y)
+	end)
+	board.StudsOffsetWorldSpace = state.boardFrom + state.side0 * state.slide + UP * (if ok then lift else 0)
 end
 
 -- L-567 : un chiffre par image, départ × (arrivée / départ) ^ (t / durée), jamais en redescente, l'arrivée exacte à la
