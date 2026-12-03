@@ -2668,6 +2668,11 @@ local function catch(guard: Guard, player: Player)
 	-- avant tout arrêt (stop, Catch) : celle de sa racine (le serveur possède sa physique), qui compte l'élan, un vigile
 	-- gêné ou freiné, et non la WalkSpeed demandée par la loi de poursuite, qu'il n'atteint pas toujours.
 	local impactSpeed = flat(guard.root.AssemblyLinearVelocity).Magnitude
+	-- V2 (03/12, Cantin : garder l'élan du joueur) : vitesses horizontales du porteur (racine, physique répliquée de son
+	-- client) et du vigile, lues ici avant tout arrêt ; Guard/CatchRagdoll en tire la direction de projection.
+	local impactGuard = flat(guard.root.AssemblyLinearVelocity)
+	local runnerRoot = if player.Character then player.Character:FindFirstChild("HumanoidRootPart") else nil
+	local impactRunner = if runnerRoot and runnerRoot:IsA("BasePart") then flat(runnerRoot.AssemblyLinearVelocity) else nil
 	debugCatch(guard, player, now)
 	endChase(guard)
 	setState(guard, "Catch")
@@ -2816,6 +2821,8 @@ local function catch(guard: Guard, player: Player)
 			local impact = {
 				Speed = if impactSpeed == impactSpeed then impactSpeed else 0,
 				Reference = if zoneInfo then zoneInfo.GuardSpeed else nil,
+				Runner = impactRunner,
+				Guard = impactGuard,
 			}
 			if GuardService._CatchRagdoll.Throw(player, from, AntiCheatService, KNOCKBACK_NAME, impact) then
 				guard.thrown = true

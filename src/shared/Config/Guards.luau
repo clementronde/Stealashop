@@ -63,15 +63,23 @@ local Guards = {
 		-- devant un mur ou sous un plafond (WallMargin) reste la même. Repères visés en terrain dégagé, AirTime 0,5 s :
 		-- vigile qui marche ou pousse (ratio 0,3 et moins) ≈ 9 studs en l'air ; poursuite ordinaire (ratio 1) ≈ 18 ;
 		-- charge rapide (ratio 1,3 et plus, le seuil de Sprint, Chase.Sprint.FromFactor) ≈ 27,5.
-		-- V1 (03/12, Cantin après T-457 : « pas du tout assez puissant ») : AirTime 0,7 s (sommet ≈ 12 studs au lieu de 6),
-		-- repères ≈ 21 studs en l'air (ratio 0,3), ≈ 35 (ratio 1), ≈ 52,5 (ratio 1,3 et plus), puis la glissade.
+		-- V2 (03/12, demande de Cantin : trajectoire basse et longue, élan du joueur gardé) : horizontale et verticale
+		-- réglées à part. Points donne la portée en l'air sur sol plat (Distance, studs) : la vitesse horizontale vaut
+		-- Distance ÷ AirTime, si bien que changer AirTime (la hauteur) garde la portée. AirTime 0,3 s : sommet
+		-- g × AirTime² ÷ 8 ≈ 2,2 studs (gravité 196,2), contre 6,1 pour 0,5 s. Repères : ≈ 9 studs (ratio 0,3), ≈ 18
+		-- (choc ordinaire), ≈ 27 (charge rapide), puis la glissade.
+		-- Direction : celle du déplacement horizontal réel du porteur juste avant la capture (vitesse de sa racine) s'il
+		-- va à RunnerMinSpeed studs/s au moins ; sinon la direction d'arrivée du vigile s'il va à GuardMinSpeed au moins ;
+		-- sinon, comme avant, du vigile vers le joueur. La puissance suit toujours la vitesse du vigile au choc.
 		V2 = {
-			AirTime = 0.7,
+			AirTime = 0.3,
 			Points = {
-				{ Ratio = 0.3, Speed = 30 },
-				{ Ratio = 1, Speed = 50 },
-				{ Ratio = 1.3, Speed = 75 },
+				{ Ratio = 0.3, Distance = 9 },
+				{ Ratio = 1, Distance = 18 },
+				{ Ratio = 1.3, Distance = 27 },
 			},
+			RunnerMinSpeed = 4, -- V0 : en dessous, le porteur est « quasiment arrêté »
+			GuardMinSpeed = 1, -- V0
 			-- Vitesse de zone prise si GuardService n'en donne pas (studs/s réels : GuardSpeed de la zone 2).
 			DefaultReference = 41.6,
 			-- Bascule du torse dès le choc (rad/s, ≈ 86° en 0,5 s), autour de l'horizontale perpendiculaire à la projection :

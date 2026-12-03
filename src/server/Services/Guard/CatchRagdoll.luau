@@ -32,6 +32,7 @@
 --   CatchRagdoll.RagdollOnly() -> boolean           a537 : à la capture en ragdoll, ni Knockdown ni CatchScene
 --   CatchRagdoll.V2On() -> boolean                  a600 : Features.CatchThrowV2 (…Dev)
 --   CatchRagdoll.ThrowSpeed(speed, reference?) -> number   a600 : vitesse horizontale de projection (avant les murs)
+--   CatchRagdoll.ThrowDirection(impact?, away) -> (Vector3, string)   V2 (03/12) : élan du porteur, sinon arrivée du vigile
 --   CatchRagdoll.Velocity(root, direction, params, speed?, air?) -> Vector3
 --   CatchRagdoll.Throw(player, from, antiCheat, cue, impact?) -> boolean   false : rien fait (module, personnage, déjà au sol)
 --   CatchRagdoll.IsDown(player) -> boolean
@@ -71,7 +72,8 @@ type Down = {
 }
 
 -- a600 : vitesse horizontale du vigile au choc (studs/s) et sa vitesse de poursuite de zone (studs/s).
-export type Impact = { Speed: number, Reference: number? }
+-- V2 (03/12) : Runner = vitesse de la racine du porteur juste avant la capture, Guard = celle du vigile (directions).
+export type Impact = { Speed: number, Reference: number?, Runner: Vector3?, Guard: Vector3? }
 
 local down: { [Player]: Down } = {}
 
@@ -152,22 +154,48 @@ end
 -- a600 : vitesse horizontale de projection pour un vigile à `speed` studs/s au choc, de vitesse de zone `reference`
 -- (V2.DefaultReference si absente) : ratio = speed ÷ reference, interpolé entre les points de V2.Points (par ratio
 -- croissant), borné au premier et au dernier point.
+-- V2 (03/12) : les points donnent une portée (Distance, studs) ; la vitesse rendue vaut Distance ÷ V2.AirTime.
 function CatchRagdoll.ThrowSpeed(speed: number, reference: number?): number
 	local v2 = cfg().V2
 	local points = v2.Points
+	local air = math.max(v2.AirTime, 1e-3)
 	local ref = if type(reference) == "number" and reference > 0 then reference else v2.DefaultReference
 	local ratio = if type(speed) == "number" and speed == speed and speed > 0 then speed / ref else 0
 	local first, last = points[1], points[#points]
 	if ratio <= first.Ratio then
-		return first.Speed
+		return first.Distance / air
 	end
 	for i = 2, #points do
 		local a, b = points[i - 1], points[i]
 		if ratio <= b.Ratio then
-			return a.Speed + (b.Speed - a.Speed) * (ratio - a.Ratio) / (b.Ratio - a.Ratio)
+			return (a.Distance + (b.Distance - a.Distance) * (ratio - a.Ratio) / (b.Ratio - a.Ratio)) / air
 		end
 	end
-	return last.Speed
+	return last.Distance / air
+end
+
+-- V2 (03/12, Cantin : garder l'élan du joueur) : direction horizontale de la projection et sa source. Le déplacement du
+-- porteur (impact.Runner) s'il va à V2.RunnerMinSpeed au moins ; sinon l'arrivée du vigile (impact.Guard) s'il va à
+-- V2.GuardMinSpeed au moins ; sinon `away` (du vigile vers le joueur, comme avant).
+function CatchRagdoll.ThrowDirection(impact: Impact?, away: Vector3): (Vector3, string)
+	local v2 = cfg().V2
+	local function usable(v: Vector3?, min: number): Vector3?
+		if v == nil then
+			return nil
+		end
+		local h = flat(v :: Vector3)
+		local m = h.Magnitude
+		return if m == m and m >= math.max(min, 1e-3) then h.Unit else nil
+	end
+	local runner = if impact then usable(impact.Runner, v2.RunnerMinSpeed) else nil
+	if runner then
+		return runner, "élan du porteur"
+	end
+	local guard = if impact then usable(impact.Guard, v2.GuardMinSpeed) else nil
+	if guard then
+		return guard, "arrivée du vigile"
+	end
+	return away, "du vigile vers le joueur"
 end
 
 -- a600 : vitesses posées au départ du vol V2. Chaque membre reçoit la vitesse du corps plus celle de la bascule à sa
@@ -263,6 +291,10 @@ function CatchRagdoll.Throw(player: Player, from: Vector3, antiCheat: any, cue: 
 		away = flat(body.CFrame.LookVector)
 	end
 	local direction = if away.Magnitude > 1e-3 then away.Unit else Vector3.new(0, 0, 1)
+	local source = "du vigile vers le joueur"
+	if CatchRagdoll.V2On() then -- V2 (03/12) : élan du porteur, repli sur l'arrivée du vigile
+		direction, source = CatchRagdoll.ThrowDirection(impact, direction)
+	end
 	local c = cfg()
 	local state: Down = {
 		Player = player,
@@ -302,6 +334,10 @@ function CatchRagdoll.Throw(player: Player, from: Vector3, antiCheat: any, cue: 
 		local reference = if impact and impact.Reference then impact.Reference else c.V2.DefaultReference
 		print(string.format("[CatchThrowV2] %s : vigile à %.1f studs/s au choc (vitesse de zone %.1f, rapport %.2f), projection %.1f studs/s, %.1f après les murs",
 			player.Name, if impact then impact.Speed else 0, reference, if impact then impact.Speed / reference else 0, throwSpeed, flat(velocity).Magnitude))
+		local runner = if impact and impact.Runner then flat(impact.Runner).Magnitude else 0
+		print(string.format("[CatchThrowV2] %s : direction = %s (porteur à %.1f studs/s), écart de %.0f° avec « du vigile vers le joueur », sommet ≈ %.1f studs",
+			player.Name, source, runner, math.deg(math.acos(math.clamp(direction:Dot(if away.Magnitude > 1e-3 then away.Unit else direction), -1, 1))),
+			velocity.Y * velocity.Y / (2 * gravity())))
 		local params = rayParams(character)
 		task.spawn(function()
 			local t0 = os.clock()
