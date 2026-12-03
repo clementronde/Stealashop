@@ -63,12 +63,14 @@ local Guards = {
 		-- devant un mur ou sous un plafond (WallMargin) reste la même. Repères visés en terrain dégagé, AirTime 0,5 s :
 		-- vigile qui marche ou pousse (ratio 0,3 et moins) ≈ 9 studs en l'air ; poursuite ordinaire (ratio 1) ≈ 18 ;
 		-- charge rapide (ratio 1,3 et plus, le seuil de Sprint, Chase.Sprint.FromFactor) ≈ 27,5.
+		-- V1 (03/12, Cantin après T-457 : « pas du tout assez puissant ») : AirTime 0,7 s (sommet ≈ 12 studs au lieu de 6),
+		-- repères ≈ 21 studs en l'air (ratio 0,3), ≈ 35 (ratio 1), ≈ 52,5 (ratio 1,3 et plus), puis la glissade.
 		V2 = {
-			AirTime = 0.5,
+			AirTime = 0.7,
 			Points = {
-				{ Ratio = 0.3, Speed = 18 },
-				{ Ratio = 1, Speed = 36 },
-				{ Ratio = 1.3, Speed = 55 },
+				{ Ratio = 0.3, Speed = 30 },
+				{ Ratio = 1, Speed = 50 },
+				{ Ratio = 1.3, Speed = 75 },
 			},
 			-- Vitesse de zone prise si GuardService n'en donne pas (studs/s réels : GuardSpeed de la zone 2).
 			DefaultReference = 41.6,
