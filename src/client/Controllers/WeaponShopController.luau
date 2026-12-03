@@ -350,31 +350,65 @@ end
 -- 03/12 (Cantin : « on voit la dernière arme aux 3/4, on ne peut pas défiler jusqu'au bout ») : avec 21 cartes,
 -- l'AutomaticCanvasSize de la liste (UIGridLayout, défilement en X) s'arrête environ 48 px avant la fin du contenu,
 -- mesuré en DEV (5 802 px de canvas pour 5 850 de contenu). Le code fixe donc la taille du canvas à celle du contenu,
--- plus l'UIPadding, et la tient à jour ; seule la taille du canvas change, aucun visuel de Clément.
+-- plus l'UIPadding, et la tient à jour.
+-- 03/12, correctif (Cantin : « le weapon shop clignote ») : la CellSize de Clément est en Scale (1/3 de large). Avec
+-- un canvas fixé, ce Scale se lit sur le canvas et non plus sur la fenêtre : cartes plus larges, contenu plus large,
+-- canvas plus large… sans fin (mesuré en Edit sur une copie : 5 858 px puis 688 millions en quelques images). Le
+-- code convertit donc la CellSize en pixels sur la fenêtre visible (AbsoluteWindowSize), même taille à l'écran à
+-- l'arrondi près ; le contenu ne dépend plus du canvas, plus de boucle. La CellSize d'origine est gardée par layout.
+local baseCellSize: { [UIGridLayout]: UDim2 } = setmetatable({}, { __mode = "k" }) :: any
+
 local function fitCanvas(list: Instance?, connections: { RBXScriptConnection })
 	if list == nil or not list:IsA("ScrollingFrame") then
 		return
 	end
 	local frame = list :: ScrollingFrame
-	local layout = frame:FindFirstChildWhichIsA("UIGridStyleLayout")
-	if layout == nil then
+	local found = frame:FindFirstChildWhichIsA("UIGridStyleLayout")
+	if found == nil then
 		return
+	end
+	local layout = found :: UIGridStyleLayout
+	local grid: UIGridLayout? = if layout:IsA("UIGridLayout") then layout :: UIGridLayout else nil
+	if grid ~= nil and not baseCellSize[grid] then
+		baseCellSize[grid] = grid.CellSize
+	end
+	local function px(u: UDim, along: number): number
+		return u.Scale * along + u.Offset
+	end
+	local function refitCells()
+		if grid == nil then
+			return
+		end
+		local base = baseCellSize[grid] :: UDim2
+		local window = frame.AbsoluteWindowSize
+		if window.X <= 0 or window.Y <= 0 then
+			return
+		end
+		local cell = UDim2.fromOffset(math.floor(px(base.X, window.X)), math.floor(px(base.Y, window.Y)))
+		if grid.CellSize ~= cell then
+			grid.CellSize = cell
+		end
 	end
 	local function refit()
 		local padding = frame:FindFirstChildOfClass("UIPadding")
 		local size = frame.AbsoluteSize
-		local function px(u: UDim, along: number): number
-			return u.Scale * along + u.Offset
-		end
-		local content = (layout :: UIGridStyleLayout).AbsoluteContentSize
+		local content = layout.AbsoluteContentSize
 		local x = content.X + (if padding then px(padding.PaddingLeft, size.X) + px(padding.PaddingRight, size.X) else 0)
 		local y = content.Y + (if padding then px(padding.PaddingTop, size.Y) + px(padding.PaddingBottom, size.Y) else 0)
 		local horizontal = frame.ScrollingDirection == Enum.ScrollingDirection.X
+		local canvas = if horizontal then UDim2.fromOffset(math.ceil(x), 0) else UDim2.fromOffset(0, math.ceil(y))
 		frame.AutomaticCanvasSize = Enum.AutomaticSize.None
-		frame.CanvasSize = if horizontal then UDim2.fromOffset(math.ceil(x), 0) else UDim2.fromOffset(0, math.ceil(y))
+		if frame.CanvasSize ~= canvas then
+			frame.CanvasSize = canvas
+		end
 	end
-	table.insert(connections, (layout :: UIGridStyleLayout):GetPropertyChangedSignal("AbsoluteContentSize"):Connect(refit))
-	table.insert(connections, frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(refit))
+	table.insert(connections, frame:GetPropertyChangedSignal("AbsoluteWindowSize"):Connect(refitCells))
+	table.insert(connections, layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(refit))
+	table.insert(connections, frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		refitCells()
+		refit()
+	end))
+	refitCells()
 	refit()
 end
 
