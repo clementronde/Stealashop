@@ -615,6 +615,8 @@ local function spawnOne(template: Model, cartTemplate: Model, at: Vector3, headi
 		return nil, nil
 	end
 	local root = rootInst :: BasePart
+	-- 03/12 (Cantin : « enlever le nom au-dessus des PNJ avec un caddie ») : le Humanoid n'affiche plus le nom du modèle.
+	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	for _, descendant in model:GetDescendants() do
 		if descendant:IsA("BasePart") then
 			(descendant :: BasePart).Anchored = false

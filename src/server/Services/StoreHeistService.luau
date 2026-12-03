@@ -3478,7 +3478,9 @@ local function startReveal(player: Player, slot: Slot, box: ShelfBox)
 	if plan ~= nil and scaleModule then
 		local ok, zone = pcall(function(): any
 			local ZoneLuckScale = require(scaleModule) :: any
-			return if ZoneLuckScale.on() then ZoneLuckScale.zone(store.Zone) else nil
+			-- 03/12 (Cantin : « regarder le colis, de quelle zone il est, et recopier la même zone ») : un colis étiqueté
+			-- « ZONE N » (box.Zone : camion, fourgon, rayon) s'affiche à l'échelle de sa zone ; sinon celle du rayon.
+			return if ZoneLuckScale.on() then ZoneLuckScale.zone(box.Zone or store.Zone) else nil
 		end)
 		scaleZone = if ok and type(zone) == "number" then zone else nil
 	end

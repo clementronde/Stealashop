@@ -88,8 +88,12 @@ function AdvicePanel.template(name: string): BillboardGui?
 	return nil
 end
 
+-- 03/12 (Cantin : « enlever 2 fois 2 millions, mettre directement 4 millions ») : la dernière zone écrit la force de
+-- l'équipe d'un seul nombre (« Strength 4M »), sans « ×2 players » ; les PV de la vitrine et la couleur (comparée à
+-- force × LastZoneTeamSize) ne changent pas. teamSuffix reste pour revenir à l'ancien texte.
+local _ = teamSuffix
 function AdvicePanel.strengthText(zone: Zones.Zone): string
-	return string.format(STRENGTH_TEXT, Format.short(zone.AdvisedDamage)) .. teamSuffix(zone)
+	return string.format(STRENGTH_TEXT, Format.short(zone.AdvisedDamage * teamSize(zone)))
 end
 
 function AdvicePanel.speedText(zone: Zones.Zone): string

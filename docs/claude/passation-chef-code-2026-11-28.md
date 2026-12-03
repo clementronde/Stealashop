@@ -74,6 +74,8 @@
 **Autres points à reprendre**
 - NightRefillSpread : l'annonce de l'aube fait échouer a522 ; `NightRefillSpreadDev` a été mis à false en attendant.
 - L-591 (objets v5.2, taille unique) est en pause sur décision de Cantin ; L-559 en dépend ; L-576 (zones plus longues) attend la nouvelle carte de Clément.
+- **Tutoriel à revoir** (Cantin, 03/12) : noté seulement, rien lancé ; attendre que Cantin dise quoi revoir.
+- **Compteur de luck de l'ouverture** (Cantin, 03/12) : il monte maintenant tout au long de l'ouverture (plus à chaque coup), mais ne se fige jamais avant la fin de l'animation. Clément regarde sans corriger (L-597) ; correction côté code à décider avec Cantin.
 
 **Règles du moment à ne pas oublier**
 - Pas de Play par Claude ; lecture seule du DEV par `execute_luau` permise.

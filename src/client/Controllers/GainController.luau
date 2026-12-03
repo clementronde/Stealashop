@@ -606,7 +606,7 @@ local function dressGain(copy: Instance, source: Instance, kind: Kind, amount: n
 end
 
 -- `info` et `text` (vague 59, morceaux du tapis) : une autre montée et un autre texte que FloatGain et kind.Text.
-local function floatGain(kind: Kind, amount: number, info: TweenInfo?, text: string?)
+local function floatGain(kind: Kind, amount: number, info: TweenInfo?, text: string?, plain: boolean?)
 	local root = rootPart()
 	local gui = playerGui()
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
@@ -621,7 +621,7 @@ local function floatGain(kind: Kind, amount: number, info: TweenInfo?, text: str
 	end
 	local billboard = (template :: BillboardGui):Clone()
 	local row = typed(billboard, "Row", "GuiObject") :: GuiObject?
-	local dressed = dressGain(billboard, template, kind, amount, text)
+	local dressed = dressGain(billboard, template, kind, amount, text, plain)
 	local amountLabel, icon, multiplierLabel, exponentLabel = dressed.amount, dressed.icon, dressed.multiplier, dressed.exponent
 	local base = billboard.StudsOffset
 	if base.Magnitude < 1e-3 then
@@ -2224,7 +2224,8 @@ local function flyGain(
 	fromWorld: Vector3?,
 	releases: { () -> () },
 	rank: number,
-	pieces: number
+	pieces: number,
+	plain: boolean? -- 03/12 : jamais de « ×N » du trail (nombre déjà en Speed finale)
 ): boolean
 	local spec = TRAIN_FLY
 	local screen = hudScreen()
@@ -2247,7 +2248,7 @@ local function flyGain(
 		return false
 	end
 	local from = start :: Vector2
-	local dressed = dressGain(flyer, source, kind, amount, text)
+	local dressed = dressGain(flyer, source, kind, amount, text, plain)
 	-- Vague 65 : le repli s'élargit à son texte (une ligne) avant de partir. a233 : avant d'être à l'écran (la mesure
 	-- d'un texte neuf attend un peu).
 	if built and dressed.amount then
@@ -2407,16 +2408,21 @@ end
 
 -- Vague 65 (a215) : « +32 Speed » d'une bulle (gain unique, sans « /s ») : il vole jusqu'au compteur comme celui du
 -- tapis (nombre retenu depuis `previous`), sinon monte sur place.
+-- 03/12 (Cantin : le petit « ×2 » restait sur les bulles) : le serveur verse le gain brut (BubbleService : gain par
+-- seconde × N) ; avec les gains du tapis en Speed finale (a480, POPS), la bulle montre elle aussi la Speed gagnée,
+-- trail compris (comme le HUD), sans « ×N » de trail. Le versement ne change pas : seul l'affichage suit.
 local function showBubble(amount: number, previous: number)
-	local text = string.format(BUBBLE_GAIN.Text, Format.short(amount))
+	local final = POPS ~= nil
+	local shown = if final then shownSpeed(previous + amount) - shownSpeed(previous) else amount
+	local text = string.format(BUBBLE_GAIN.Text, Format.short(shown))
 	if canFly() then
 		local release = holdSpeed(shownSpeed(previous))
-		if flyGain(SPEED, amount, text, nil, { release }, 1, 1) then
+		if flyGain(SPEED, shown, text, nil, { release }, 1, 1, final) then
 			return
 		end
 		release()
 	end
-	floatGain(SPEED, amount, nil, text)
+	floatGain(SPEED, shown, nil, text, final)
 	pulseSpeed(1, 1)
 end
 

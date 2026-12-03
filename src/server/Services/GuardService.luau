@@ -2126,6 +2126,17 @@ GuardService._LawSpeed = function(guard: Guard, player: Player, targetAt: Vector
 					guard.label, player.Name, ratio, Chase.V3.Ramp.Gain * (1 - ratio), gap))
 		end
 	end
+	-- 03/12 (Features.ChaseCloseFactor / …Dev, Chase.V3.CloseFactor) : sous le panneau, rapprochement (loi et rampe)
+	-- multiplié ; au panneau et au-dessus, rien ne change. Avant la borne d'arrivée (Approach), qui reste.
+	local closeFactor = Chase.V3.CloseFactor
+	if ruleKindOf(guard) == "Store" and isPositiveNumber(closeFactor) and speed > walk and Zones[guard.zone] ~= nil
+		and GuardService._Switch and GuardService._Switch.On("ChaseCloseFactor")
+	then
+		local panel = Zones[guard.zone].SpeedRequired
+		if isPositiveNumber(panel) and effectiveSpeed(player) < panel then
+			speed = walk + (closeFactor :: number) * (speed - walk)
+		end
+	end
 	-- `:: any` : _LawMoving est défini plus bas dans ce fichier (champ, lu à l'exécution).
 	if GuardService._ClientView and (GuardService :: any)._LawMoving(guard, targetRoot) == true then
 		-- a487 (Chase.V3.AimLeadSeconds, Guard/ChaseLaw.Approach) : depuis qu'il vise au-delà du voleur (_LawAim), plus

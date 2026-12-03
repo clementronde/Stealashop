@@ -347,6 +347,37 @@ local function unbind()
 	setPromptsEnabled()
 end
 
+-- 03/12 (Cantin : « on voit la dernière arme aux 3/4, on ne peut pas défiler jusqu'au bout ») : avec 21 cartes,
+-- l'AutomaticCanvasSize de la liste (UIGridLayout, défilement en X) s'arrête environ 48 px avant la fin du contenu,
+-- mesuré en DEV (5 802 px de canvas pour 5 850 de contenu). Le code fixe donc la taille du canvas à celle du contenu,
+-- plus l'UIPadding, et la tient à jour ; seule la taille du canvas change, aucun visuel de Clément.
+local function fitCanvas(list: Instance?, connections: { RBXScriptConnection })
+	if list == nil or not list:IsA("ScrollingFrame") then
+		return
+	end
+	local frame = list :: ScrollingFrame
+	local layout = frame:FindFirstChildWhichIsA("UIGridStyleLayout")
+	if layout == nil then
+		return
+	end
+	local function refit()
+		local padding = frame:FindFirstChildOfClass("UIPadding")
+		local size = frame.AbsoluteSize
+		local function px(u: UDim, along: number): number
+			return u.Scale * along + u.Offset
+		end
+		local content = (layout :: UIGridStyleLayout).AbsoluteContentSize
+		local x = content.X + (if padding then px(padding.PaddingLeft, size.X) + px(padding.PaddingRight, size.X) else 0)
+		local y = content.Y + (if padding then px(padding.PaddingTop, size.Y) + px(padding.PaddingBottom, size.Y) else 0)
+		local horizontal = frame.ScrollingDirection == Enum.ScrollingDirection.X
+		frame.AutomaticCanvasSize = Enum.AutomaticSize.None
+		frame.CanvasSize = if horizontal then UDim2.fromOffset(math.ceil(x), 0) else UDim2.fromOffset(0, math.ceil(y))
+	end
+	table.insert(connections, (layout :: UIGridStyleLayout):GetPropertyChangedSignal("AbsoluteContentSize"):Connect(refit))
+	table.insert(connections, frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(refit))
+	refit()
+end
+
 local function bind(gui: ScreenGui)
 	local current = screen
 	if current and current.gui == gui then
@@ -381,6 +412,7 @@ local function bind(gui: ScreenGui)
 			table.insert(rows, row)
 		end
 	end
+	fitCanvas(template.Parent, connections)
 	local closeButton = buttonIn(gui, "CloseButton")
 	if closeButton then
 		table.insert(connections, Motion.Activated(closeButton):Connect(close))

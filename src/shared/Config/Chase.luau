@@ -390,6 +390,10 @@ local Chase = {
 				[6] = { AtPanel = 3.8, Slope = 120 },
 			},
 		},
+		-- 03/12 (Cantin, Features.ChaseCloseFactor / …Dev) : sous le panneau, le vigile de magasin de jour se rapproche
+		-- CloseFactor fois plus vite à même écart de Speed (vitesse = marche du porteur + CloseFactor × (loi et rampe −
+		-- marche)) : attrapé environ 2 fois plus tôt. Exemple de Cantin : zone 6, 20T pour un panneau à 30T.
+		CloseFactor = 2,
 		-- Qui suit la V3 (false : sa règle d'avant, Apply plus bas).
 		Apply = {
 			StoreGuard = true, -- vigile de jour d'un magasin PNJ

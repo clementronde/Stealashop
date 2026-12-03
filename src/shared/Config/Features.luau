@@ -53,6 +53,12 @@ local Features = {
 	ChaseRamp = false,
 	-- La même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
 	ChaseRampDev = true,
+	-- 03/12 (Cantin : « à même différence de speed, le vigile doit nous attraper environ 2 fois plus tôt ») : sous le
+	-- panneau seulement (Speed affichée < panneau de la zone), le rapprochement du vigile de magasin de jour en V3 (loi
+	-- et rampe) est multiplié par Chase.V3.CloseFactor (2). Au panneau et au-dessus, rien ne change. PROD : false (C2).
+	ChaseCloseFactor = false,
+	-- La même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
+	ChaseCloseFactorDev = true,
 	-- 01/12 (Cantin : « enlève la collision des bots qui se baladent dans la map ») : les joueurs traversent les témoins
 	-- (PNJ qui se promènent dans le couloir ; Npc/NpcAvoid, groupe Witness.Avoid.Group). Éteint en PROD (décision C2).
 	WitnessGhost = false,
