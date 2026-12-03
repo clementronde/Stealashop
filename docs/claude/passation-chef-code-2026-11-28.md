@@ -10,6 +10,78 @@
 
 **Contrôle à chaque remplacement** : le chef entrant vérifie lui-même, avant toute action, qu'il retrouve dans ce fichier le point de reprise, l'ordre de travail, la preuve qui termine la tâche en cours, les règles en vigueur et les décisions qui restent à Cantin. S'il manque quelque chose, il le signale tout de suite à Cantin et le complète. Cantin n'a pas à demander ce contrôle.
 
+**POINT DE REPRISE ACTUEL : état au 03/12, 5 h** (passation demandée par Cantin le 03/12 ; le chef sortant est la session « Chef code — Steal a Shop (depuis le 28/11 soir) », compactée 3 fois, maximum mesuré environ 970 K). Tout ce qui suit ce bloc dans la section 0 est l'historique des états précédents, gardé pour la trace : ne pas le prendre pour l'état du jeu.
+
+- **Dernier commit de code sur main : `39c0ae61`** (a600, mesures de la projection), précédé de `0484ce79` (a600, projection selon la vitesse du vigile). Le commit de cette passation vient juste après. Typecheck : nouveau solveur 0, ancien 25 (attendu). Derniers bancs : 6 bancs ciblés verts sur `0484ce79` (a600, a518, a537, a503, a599, a595), puis a600, a518 et a537 verts sur `39c0ae61`.
+- **Rien ne tourne** : aucun agent actif, aucune fusion en cours, aucun banc lancé. Le worktree de l'agent a600 (`.claude/worktrees/agent-a7235b72ff996cb42`, branche `worktree-agent-a7235b72ff996cb42`) est fusionné par cherry-pick : il peut être nettoyé.
+- **Lire ce bloc en trois colonnes** : « codé » veut dire sur main, derrière un interrupteur `…Dev = true` (DEV allumé) et `… = false` (PROD éteint, règle C2) ; « vu en jeu » veut dire joué par un humain, ou par Claude avant le 28/11 ; « à Cantin » veut dire la prochaine action qu'on attend de lui.
+
+**Ragdoll de la capture de jour par le vigile**
+- *Codé* :
+  - capture en ragdoll seul (`GuardCatchRagdoll`, `GuardCatchRagdollOnly`, L-501, a537) ;
+  - a600 (02/12, premier aperçu, `CatchThrowV2` / `CatchThrowV2Dev`) :
+    - la projection suit la vitesse horizontale réelle du vigile au choc (racine, `AssemblyLinearVelocity`), rapportée à `Zones[zone].GuardSpeed` ;
+    - repères `Config/Guards.CatchRagdoll.V2` : rapport 0,3 → environ 9 studs, 1 → environ 18, 1,3 et plus → environ 27,5 ; 0,5 s en l'air ; réduction devant un mur ou sous un plafond gardée ;
+    - bascule du torse (3 rad/s) ;
+    - collisions limitées aux 15 pièces du corps R15, rendues au relevé ;
+    - l'objet volé tombe au point de capture (`CarryService.Fail`, inchangé) ;
+    - trois lignes `[CatchThrowV2]` dans la sortie du serveur à chaque capture : vitesse au choc, premier contact avec le sol (à environ 1 stud près), distance finale.
+- *Vu en jeu* :
+  - l'ancienne projection seulement : Claude, Play du lot 3 avant le 28/11 (23 à 27 studs dehors, relevé à 2 s) ;
+  - **a600 n'a été vu par personne.**
+- *À surveiller* : dans le banc, un voleur arrêté a été attrapé par un vigile lancé à 54 studs/s (rapport proche de 2), donc projeté au plafond. Si presque toutes les captures plafonnent en jeu, monter les repères.
+- *En attente du verdict de Cantin* : relevé, articulations, batte, vitre, profilage (demande de Cantin du 02/12). Le document complet : `docs/claude/notes/2026-12-02_ragdoll-systeme.md` (état du code au 02/12, avant a600).
+- *À Cantin* : **T-457** puis **T-446** (voir plus bas).
+
+**Récompenses et cadeaux**
+- *Codé* (DEV seulement) :
+  - `RewardsV2Dev` : J2 colis Épique, J5 la Masse ou son prix ;
+  - `GiftStoreRevealDev` : colis offerts à l'échelle de leur zone ;
+  - `RewardsRealGainDev` ;
+  - `GiftPreviewDev` : un seul message annonçant le prochain cadeau, après le premier objet exposé ;
+  - `HeistZoneReferenceDev` : zone de référence `BestHeistZone`, règle de Cantin du 02/12 écrite en section 1 « Jeu » ; elle vaut pour J2, J4, J7, coffre de la semaine, paliers de 15 et 60 min ;
+  - J7 = colis de la zone suivante (NextZone) ;
+  - télémétrie `RetryAfterCatch` et `HeistSecured`.
+- *Vu en jeu* : rien depuis le 01/12. Seuls les bancs les vérifient (a597, a598).
+- *Restent ouverts* :
+  - **le contenu du J2, à arbitrer avec Clément** (préférence : colis de la meilleure zone braquée, au moins un Peu commun en zone 2) ;
+  - L-596 : Cantin crée les 4 gamepasses `TrainingTier8`, `16`, `32`, `64` et donne leurs Id ;
+  - l'arme du J5 et les icônes sont à confirmer par Clément.
+- *À Cantin* : **T-551** (profil neuf), **T-549**, **T-538**, **T-520**.
+
+**Autres sujets codés depuis le 01/12, jamais vus en jeu**
+- Vigiles : traversent leur rideau, un seul vigile par magasin, ressenti PvP (T-550).
+- 21 armes (T-539, T-543).
+- Passants du marché (T-540).
+- Ouverture v5, carte v2 et voile de rareté (T-542, T-544, T-545).
+- Coups et tenue des outils (T-541, T-546).
+- Allègements réseau (T-547, T-548).
+- Comptes restreints et Server Luck (L-583, risque 12).
+
+**Tests qui attendent le Play de Cantin, dans l'ordre proposé** (liste qui fait foi : « Tests à faire » de la liaison, `bash tools/liaison-sommaire.sh`) :
+1. **T-457** (ragdoll a600) : filmer du point de vue du joueur un contact lent puis une charge rapide, au même endroit et avec la même aura ; noter les trois lignes `[CatchThrowV2]` ; puis un passage près d'un mur. La ligne indique « Clément » dans la colonne Qui, mais Cantin juge cet aperçu (demande du 02/12).
+2. **T-446** : reprise de l'objet par un 2e joueur, pendant le vol compris.
+3. T-550, T-551, T-549, T-538.
+4. T-539 à T-548.
+5. Plus anciens, toujours ouverts au nom de Cantin : T-474 à T-476, T-492 à T-494, T-498 à T-502, T-506 (TEST, gel de nuit), T-507, T-509, T-512, T-513, T-518, T-520 à T-522, T-530, T-534, T-535. Les numéros T-260 à T-451 au nom de Cantin datent d'avant le 28/11 et sont à revoir.
+
+**Décisions et réponses qui restent à Cantin**
+- T-550 point 2 : avec un seul vigile par magasin, le 2e voleur n'est poursuivi par personne ; c'est voulu ? (question posée, pas de réponse).
+- J2 avec Clément.
+- Id des gamepasses (L-596).
+- Seuil de changement de conversation : 350 K ou frontière de travail (section 3).
+
+**Autres points à reprendre**
+- NightRefillSpread : l'annonce de l'aube fait échouer a522 ; `NightRefillSpreadDev` a été mis à false en attendant.
+- L-591 (objets v5.2, taille unique) est en pause sur décision de Cantin ; L-559 en dépend ; L-576 (zones plus longues) attend la nouvelle carte de Clément.
+
+**Règles du moment à ne pas oublier**
+- Pas de Play par Claude ; lecture seule du DEV par `execute_luau` permise.
+- Jamais d'écriture en TEST ni en PROD.
+- StoreHeistService est au plafond de 200 registres : aucune nouvelle locale de module, ranger sur la table du module (`StoreHeistService.A595`, `OriginOf`).
+- Bancs sous enveloppe : `a584-bancs/enveloppe.sh` dans le dossier de notes des bancs.
+- Après chaque push, la ligne « Contexte : … » (règle de la section 1).
+
 **État au 28/11, 19 h 40** (premier chef code unique, session ouverte le 28/11 au soir) :
 - Cantin a **confirmé l'ordre de la phase 1** : (1) ses réponses pour Clément dans la liaison (L-524, L-531, L-534, L-537, L-441, L-538 et la proposition Issues GitHub L-541), poussées avec ce fichier ; (2) **un seul agent** sur la 1re livraison des bancs ; (3) **en même temps**, le chef code prépare lui-même le tableau des fonctions du lancement (chaque interrupteur de `src/shared/Config/Features`, état PROD et DEV, tests T- passés ou ouverts). Cantin choisit les fonctions allumées à partir de ce tableau.
 - **Prochain retour à Cantin**, en deux éléments : le tableau sur lequel il se prononce, et le résultat de la démonstration du lanceur (ce qui est prouvé, ce qui reste ouvert).
@@ -71,6 +143,7 @@
 - Un seul **chef code**, qui parle à Cantin et intègre lui-même (fusion, typecheck, bancs, liaison, push). Les agents ne font qu'exécuter. Fin du duo grand chef / petit chef.
 - **Pause** de tout le travail en cours jusqu'à son accord sur l'ordre proposé par le chef code.
 - Changer de conversation vers **350 K** de contexte, après un push (règle du 28/11 soir, `feedback-conversation-neuve.md`).
+  - **Contrôle après chaque push (Cantin, 03/12)** : le compte rendu du push se termine par une ligne de contexte, mesurée avec `get_usage` (session `self`). Exemples : « Contexte : 280 K / 400 K — on continue » ; « Contexte : 348 K / 400 K — passation proposée ». Si la mesure est indisponible, l'écrire : « Contexte : mesure indisponible ». Ce contrôle sert à prévenir Cantin pendant qu'il est encore temps de changer de conversation. Rien ne déclenche la passation automatiquement : la compaction automatique de l'app (92 % de la fenêtre) résume le fil sans passation. Le 03/12, Cantin a constaté que la session du 28/11 avait dépassé 350 K trois fois sans proposition de passation, jusqu'à environ 970 K.
 - **Usage supplémentaire payant** gardé (jusqu'à 40 $ par mois).
 
 **Méthode**
