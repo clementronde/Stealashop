@@ -26,6 +26,14 @@ WitnessGauge.FillAttribute = "WitnessFill"
 WitnessGauge.RateAttribute = "WitnessRate"
 WitnessGauge.AtAttribute = "WitnessAt"
 WitnessGauge.FlashAttribute = "WitnessFlash"
+-- L-602 (Features.GuardAlert) : le vigile de ronde en alerte porte les mêmes attributs (Guard/DayAlert), sous ce tag à
+-- part (pas WitnessNpc : la foule ne doit pas le copier ni l'éviter comme un témoin). WitnessController suit les deux.
+WitnessGauge.GuardTag = "GuardAlert"
+-- L-602 : la bulle du vigile, BB_GuardAlert de Clément dans ReplicatedStorage/Assets/UI (mêmes éléments que BB_Witness :
+-- Mark, Mark.Fill, Mark.Fill.FillMark, Alert), sinon BB_Witness (son Alert.PhoneIcon caché) ; accrochée à l'Attachment
+-- GuardAlertHead du vigile, s'il y en a un, sinon comme sur un témoin.
+WitnessGauge.GuardBillboard = "BB_GuardAlert"
+WitnessGauge.GuardHeadAttachment = "GuardAlertHead"
 
 local function finite(value: any): boolean
 	return type(value) == "number" and value == value and math.abs(value) < math.huge

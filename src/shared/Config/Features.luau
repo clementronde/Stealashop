@@ -1030,6 +1030,14 @@ local Features = {
 	TreadmillLock = false,
 	-- L-608 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TreadmillLockDev = true,
+	-- L-602 (Clément 03/12) : le vigile de ronde (GuardDayPatrol) passe en alerte quand un joueur entre dans son magasin :
+	-- lampe allumée, jauge « ? » au-dessus de lui (BB_GuardAlert, sinon BB_Witness) qui monte tant qu'un joueur est dans
+	-- le cône de sa lampe et qu'il le voit ; pleine, « ! » et poursuite d'intrus (ChaseIntruder) ; « ! » aussi pendant toute
+	-- poursuite d'un vigile de jour. La prise d'un objet le fait toujours partir, comme avant. Guard/DayAlert,
+	-- Config/Guards.Alert. Éteint en PROD (décision C2) ; false = ni lampe, ni jauge, ni « ! », exactement comme avant.
+	GuardAlert = false,
+	-- L-602 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GuardAlertDev = true,
 }
 
 export type Features = typeof(Features)

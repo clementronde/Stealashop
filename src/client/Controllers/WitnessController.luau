@@ -19,6 +19,9 @@
 -- Les effets d'échelle passent par un UIScale Witness.Motion.ScaleName créé sur Mark et Alert de la copie ;
 -- un cadre qui a déjà un UIScale de Clément n'est pas mis à l'échelle. Rien n'est changé dans le gabarit
 -- de Clément, rien n'est envoyé au serveur. BB_Witness absent : pas de bulle (une ligne en Studio).
+-- L-602 (Features.GuardAlert, côté serveur) : même bulle sur le vigile de ronde en alerte (tag WitnessGauge.GuardTag,
+-- mêmes attributs) : BB_GuardAlert de Clément s'il est livré (WitnessGauge.GuardBillboard), sinon BB_Witness sans son
+-- PhoneIcon ; accrochée à l'Attachment GuardAlertHead du vigile, sinon comme un témoin.
 --
 -- Flash des photos (L-172, Clément : « le flash part du téléphone ») : à chaque hausse de l'attribut WitnessFlash
 -- d'un témoin (écrit par WitnessService). Une fois par témoin, les enfants de l'Attachment Flash de
@@ -109,10 +112,20 @@ local function guiChild(parent: Instance?, name: string): GuiObject?
 	return if found and found:IsA("GuiObject") then found :: GuiObject else nil
 end
 
-local function template(): BillboardGui?
+-- L-602 : vigile de ronde en alerte (tag WitnessGauge.GuardTag, posé par Guard/DayAlert côté serveur).
+local function isGuard(model: Model): boolean
+	return CollectionService:HasTag(model, WitnessGauge.GuardTag)
+end
+
+local function template(guard: boolean?): BillboardGui?
 	local current: Instance? = ReplicatedStorage
 	for _, segment in Witness.BillboardFolder do
 		current = if current then current:FindFirstChild(segment) else nil
+	end
+	-- L-602 : BB_GuardAlert de Clément pour le vigile, s'il est livré ; sinon la bulle des témoins.
+	local own = if guard and current then current:FindFirstChild(WitnessGauge.GuardBillboard) else nil
+	if own and own:IsA("BillboardGui") then
+		return own :: BillboardGui
 	end
 	local found = if current then current:FindFirstChild(Witness.Billboard) else nil
 	if found and found:IsA("BillboardGui") then
@@ -122,8 +135,13 @@ local function template(): BillboardGui?
 	return nil
 end
 
--- Où accrocher la bulle : l'Attachment WitnessHead, sinon la Head, sinon le HumanoidRootPart.
+-- Où accrocher la bulle : l'Attachment WitnessHead (vigile : GuardAlertHead d'abord), sinon la Head, sinon le
+-- HumanoidRootPart.
 local function adorneeOf(model: Model): Instance?
+	local own = if isGuard(model) then model:FindFirstChild(WitnessGauge.GuardHeadAttachment, true) else nil
+	if own and own:IsA("Attachment") then
+		return own
+	end
 	local head = model:FindFirstChild(Witness.HeadAttachment, true)
 	if head and head:IsA("Attachment") then
 		return head
@@ -157,7 +175,8 @@ local function destroyBubble(model: Model)
 end
 
 local function createBubble(model: Model): Bubble?
-	local source = template()
+	local guard = isGuard(model)
+	local source = template(guard)
 	local adornee = adorneeOf(model)
 	local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
 	if source == nil or adornee == nil or playerGui == nil then
@@ -169,6 +188,11 @@ local function createBubble(model: Model): Bubble?
 	local fillMark = guiChild(fill, "FillMark")
 	local alert = guiChild(gui, "Alert")
 	local phone = guiChild(alert, "PhoneIcon")
+	if guard and phone then
+		-- L-602 : le vigile n'appelle personne : le téléphone de BB_Witness est caché sur sa copie.
+		phone.Visible = false
+		phone = nil
+	end
 	if mark == nil or fill == nil or alert == nil then
 		sayOnce("parts", `{Witness.Billboard} : Mark, Mark.Fill ou Alert introuvable (L-111)`)
 	end
@@ -514,10 +538,13 @@ function WitnessController.ReleaseFlash(model: Model)
 end
 
 function WitnessController.Start()
-	CollectionService:GetInstanceAddedSignal(WitnessGauge.Tag):Connect(track)
-	CollectionService:GetInstanceRemovedSignal(WitnessGauge.Tag):Connect(untrack)
-	for _, inst in CollectionService:GetTagged(WitnessGauge.Tag) do
-		track(inst)
+	-- L-602 : les vigiles de ronde en alerte (WitnessGauge.GuardTag) ont la même bulle.
+	for _, tag in { WitnessGauge.Tag, WitnessGauge.GuardTag } do
+		CollectionService:GetInstanceAddedSignal(tag):Connect(track)
+		CollectionService:GetInstanceRemovedSignal(tag):Connect(untrack)
+		for _, inst in CollectionService:GetTagged(tag) do
+			track(inst)
+		end
 	end
 	RunService.Heartbeat:Connect(update)
 end

@@ -93,6 +93,28 @@ local Guards = {
 			MaxTime = 8, -- V0
 		},
 	},
+
+	-- L-602 (Features.GuardAlert / GuardAlertDev ; Guard/DayAlert) : le vigile de ronde en alerte. Clément (03/12) : « pas
+	-- de valeur choisie, tout est à toi » : tout est V0 (05/12), à régler en jeu. Le cône se mesure à l'horizontale,
+	-- autour de l'avant du vigile (comme la lampe de nuit, Night.DetectionConeAngle), sans mur entre eux.
+	Alert = {
+		Range = 35, -- V0 : portée de la lampe (studs, depuis son HumanoidRootPart)
+		ConeAngle = 40, -- V0 : demi-angle du cône (degrés) ; la nuit : 45 sur 40 studs
+		FillTime = 2, -- V0 : de vide à plein en ce temps, tant qu'un joueur est dans le cône (s)
+		EmptyTime = 4, -- V0 : de plein à vide en ce temps, quand plus personne n'est dans le cône (s)
+		ScanInterval = 0.1, -- V0 : qui est dans le magasin, qui est dans le cône, à ce rythme (s)
+		RetryInterval = 1, -- V0 : jauge pleine mais poursuite refusée (plafonds, SingleChaser) : nouvel essai à ce rythme (s)
+		-- V0 : un joueur en tutoriel (GuardService.GetSpeedOverride rend une vitesse pour lui) ne fait pas monter la jauge.
+		IgnoreTutorial = true,
+		-- Bulle : noms dans Shared/WitnessGauge (GuardBillboard, GuardHeadAttachment), lus par WitnessController.
+		-- Lampe : tout ce que Clément range dans le vigile sous un objet nommé LampName (Light, Beam, ParticleEmitter :
+		-- Enabled) s'allume en alerte et pendant la poursuite, s'éteint sinon. Sans lui : une SpotLight du code dans la Head
+		-- (FallbackLight), aux dimensions du cône, comme la lampe de nuit du rig de remplacement.
+		LampName = "AlertLamp",
+		FallbackLight = true,
+		FallbackBrightness = 2, -- comme la lampe de nuit
+		FallbackColor = Color3.fromRGB(255, 244, 214), -- comme la lampe de nuit
+	},
 }
 
 export type Guards = typeof(Guards)

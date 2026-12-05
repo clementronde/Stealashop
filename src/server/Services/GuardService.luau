@@ -165,6 +165,10 @@
 --     voleur part en ragdoll loin du vigile (au lieu de l'éjection V3 et de la poussée d'Impact) ; à la fin de Catch, le
 --     vigile laisse l'objet au sol et rentre (CatchRagdoll.GuardReturns), toujours lié à l'objet : il fait demi-tour si
 --     quelqu'un le reprend. La 3e capture (retour au rayon, a174) ne change pas.
+-- L-602 (05/12, Features.GuardAlert / GuardAlertDev, Guard/DayAlert, Config/Guards.Alert ; _AlertTick) : le vigile de
+-- ronde passe en alerte quand un joueur est dans son magasin (lampe, bulle « ? ») ; la jauge monte tant qu'un joueur
+-- est dans le cône de sa lampe et vu ; pleine : ChaseIntruder sur le plus proche. « ! » pendant toute poursuite d'un
+-- vigile de jour. La prise d'un objet le fait toujours partir comme avant.
 --
 -- Vigiles de nuit (DEV-047, section 5.12), lancés par NightCycleService à la tombée de la nuit
 -- (StartNightPatrol) et retirés à l'aube (StopNightPatrol). Même poursuite, même capture, mêmes
@@ -754,6 +758,15 @@ end)() :: any
 -- a599 (Features.PvPChaseFeel / …Dev, PvPChaseFeelService) : poursuivant « de ressenti » annoncé par ChaseState à un
 -- voleur chez un joueur quand aucun vigile ne le poursuit (SetFeelChaser) ; par joueur, le Model montré.
 GuardService._FeelChasers = setmetatable({}, { __mode = "k" }) :: any
+-- L-602 (05/12, Features.GuardAlert / …Dev) : le vigile de ronde en alerte, lampe et jauge « ? » (Guard/DayAlert,
+-- _AlertTick). Absent (faux arbres des bancs plus anciens) : comme avant. Champ et non locale, comme _CatchShow.
+GuardService._DayAlert = (function(): any
+	local ok, result = pcall(function(): any
+		return require((script.Parent :: any).Guard.DayAlert)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)() :: any
+GuardService._AlertTick = nil :: any -- posé plus bas, après ChaseIntruder (bloc L-602)
 
 local guards: { Guard } = {} -- vigiles de jour
 -- Heure (os.clock) où le dernier vigile de jour d'un magasin est parti (rentré, effacé…) : la vitrine
@@ -3981,6 +3994,11 @@ local function update(guard: Guard, now: number)
 		despawn(guard, "sorti du jeu")
 		return
 	end
+	-- L-602 (Features.GuardAlert) : jauge et lampe du vigile de jour ; jauge pleine, il vient de partir en poursuite.
+	local alertTick: any = GuardService._AlertTick
+	if guard.kind == "Day" and alertTick ~= nil and (alertTick :: any)(guard, now) == true then
+		return
+	end
 	local state = guard.state
 	local night = guard.kind == "Night"
 	-- Vague 62 (Features.SingleBoxReveal) : cible protégée par sa cinématique d'ouverture (attribut RevealProtected) :
@@ -5350,6 +5368,101 @@ function GuardService.StartNightPatrol(hooks: NightHooks): number
 		end
 	end)
 	return #plans
+end
+
+-- L-602 (05/12, Features.GuardAlert ; Guard/DayAlert, Config/Guards.Alert) : jauge et lampe d'un vigile de jour, à chaque
+-- pas. En ronde : qui est dans le volume Bounds de son magasin (vivant, pas déjà poursuivi par un vigile de jour, ni en
+-- cinématique d'ouverture, ni invisible, ni en tutoriel si Alert.IgnoreTutorial), qui est dans le cône de sa lampe et vu ;
+-- jauge pleine : poursuite d'intrus (ChaseIntruder) sur le plus proche vu. En poursuite (Wait, Chase) : « ! ». Ailleurs :
+-- repos. Renvoie true quand il vient de partir en poursuite (update s'arrête pour ce pas). Ses tables sont des champs
+-- et non des locales : ce fichier est à la limite des 200 registres (même dans un bloc do, ici en fin de fichier).
+GuardService._AlertGauges = setmetatable({}, { __mode = "k" }) :: any -- jauge (Guard/DayAlert) par vigile
+GuardService._AlertBounds = setmetatable({}, { __mode = "k" }) :: any -- Bounds de chaque magasin, false sans
+GuardService._AlertTick = function(guard: Guard, now: number): boolean
+	local alertGauges = GuardService._AlertGauges
+	local alertBounds = GuardService._AlertBounds
+	local alert = GuardService._DayAlert
+	local store = guard.store
+	if alert == nil or guard.kind ~= "Day" or guard.driver ~= nil or store == nil then
+		return false
+	end
+	local gauge = alertGauges[guard]
+	if not alert.On() then
+		if gauge then
+			alertGauges[guard] = nil
+			alert.Clear(gauge)
+		end
+		return false
+	end
+	if gauge == nil then
+		gauge = alert.New(guard.model)
+		alertGauges[guard] = gauge
+	end
+	local state = guard.state
+	if state == "Wait" or state == "Chase" then
+		if gauge.state ~= "Call" then
+			alert.Set(gauge, "Call", alert.ServerNow())
+		end
+		return false
+	elseif state ~= "Patrol" then
+		if gauge.state ~= "Stroll" then
+			alert.Set(gauge, "Stroll", alert.ServerNow())
+		end
+		return false
+	end
+	local c = alert.Config()
+	if now < gauge.nextScanAt then
+		return false
+	end
+	gauge.nextScanAt = now + c.ScanInterval
+	local box: any = alertBounds[store]
+	if box == nil then
+		local found = Find.path(store, BOUNDS)
+		box = if found and found:IsA("BasePart") then found else false
+		alertBounds[store] = box
+	end
+	local inside, seen = false, false
+	local nearest: Player? = nil
+	local nearestDistance = math.huge
+	if box then
+		local zone = guard.zone
+		for _, player in Players:GetPlayers() do
+			if chasedBy[player] ~= nil or RevealState.IsProtected(player) then
+				continue
+			end
+			local root, humanoid = bodyOf(player)
+			if root == nil or humanoid == nil or not alert.InBox(box, root.Position) or hiddenFromNight(player) then
+				continue
+			end
+			if c.IgnoreTutorial then
+				local ok, override = pcall(GuardService.GetSpeedOverride, player, zone)
+				if ok and override ~= nil then
+					continue
+				end
+			end
+			inside = true
+			local offset = root.Position - guard.root.Position
+			if alert.InCone(guard.root.CFrame.LookVector, offset) and canSee(guard, root, humanoid) then
+				seen = true
+				if offset.Magnitude < nearestDistance then
+					nearest, nearestDistance = player, offset.Magnitude
+				end
+			end
+		end
+	end
+	local full = alert.Step(gauge, inside, seen, alert.ServerNow())
+	local target = nearest
+	if not full or target == nil or now < gauge.retryAt then
+		return false
+	end
+	gauge.retryAt = now + c.RetryInterval
+	log(`{guard.label} : jauge d'alerte pleine, {target.Name} repéré à {Format.short(nearestDistance)} studs (L-602)`)
+	local ok, started = pcall(GuardService.ChaseIntruder, target, store)
+	if not ok then
+		warn(`[GuardService] {guard.label} : poursuite de l'alerte refusée : {started}`)
+		return false
+	end
+	return started == true and guard.state ~= "Patrol"
 end
 
 function GuardService.Start()

@@ -94,6 +94,7 @@ Tags.CodeTags = {
 	"EventTruck", -- TruckEventService
 	"FloorItem", -- DisplayService
 	"FortuneVault", -- FortuneTowerService
+	"GuardAlert", -- GuardService, vigile de ronde en alerte (L-602, Shared/WitnessGauge.GuardTag)
 	"HitTarget", -- WindowService
 	"PlotTrap", -- TrapService (Config/Traps.Tag)
 	"RarestItem", -- VfxController (Config/Vfx, copie de l'objet du socle)
