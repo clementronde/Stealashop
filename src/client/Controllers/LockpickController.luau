@@ -50,6 +50,7 @@ local PROMPT_POINT = "PromptPoint" -- UnboxController : point de la boîte d'un 
 local SCREEN_NAME = "UI_Lockpick"
 local FALLBACK_NAME = "UI_LockpickFallback" -- écran de Clément présent mais incomplet
 local ACTION = "LockpickPress"
+local CODE_FALLBACK_ATTRIBUTE = "CodeFallback" -- posé sur la version grise construite ici
 local TICK = 0.25
 -- V0 proposé (L-604) : textes et couleurs de la version grise.
 local HIT_TEXT = "NICE!"
@@ -126,6 +127,7 @@ local function buildFallback(name: string): ScreenGui
 	screen.IgnoreGuiInset = true
 	screen.DisplayOrder = 30
 	screen.Enabled = false
+	screen:SetAttribute(CODE_FALLBACK_ATTRIBUTE, true)
 
 	local dial = newFrame("Dial", screen)
 	dial.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -343,9 +345,13 @@ local function openView(): boolean
 	end
 	view = resolved
 	open = true
-	resolved.button.Text = if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
-		then PRESS_TEXT_TOUCH
-		else PRESS_TEXT_KEYS
+	-- Texte du bouton : seulement sur la version grise du code (celui de Clément reste tel qu'il l'a posé).
+	local button = resolved.button
+	if resolved.screen:GetAttribute(CODE_FALLBACK_ATTRIBUTE) == true and button:IsA("TextButton") then
+		button.Text = if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+			then PRESS_TEXT_TOUCH
+			else PRESS_TEXT_KEYS
+	end
 	table.insert(resolved.connections, resolved.button.Activated:Connect(press))
 	ContextActionService:BindActionAtPriority(ACTION, function(_name: string, state: Enum.UserInputState, _input: InputObject)
 		if state == Enum.UserInputState.Begin then
@@ -405,10 +411,12 @@ end
 -- Invites -----------------------------------------------------------------------------------------------------------
 
 local function promptKey(): Enum.KeyCode
-	local ok, key = pcall(function(): any
-		return (Enum.KeyCode :: any)[Settings.PromptKey]
-	end)
-	return if ok and typeof(key) == "EnumItem" then key else Enum.KeyCode.F
+	for _, item in Enum.KeyCode:GetEnumItems() do
+		if item.Name == Settings.PromptKey then
+			return item
+		end
+	end
+	return Enum.KeyCode.F
 end
 
 local function promptParentOf(model: Model): Instance?
@@ -501,7 +509,7 @@ function LockpickController.Start()
 	net.Client.LockpickRound:Connect(onRound)
 	task.spawn(function()
 		while true do
-			local ok, err = pcall(refreshPrompts)
+			local ok, err = pcall(refreshPrompts :: any)
 			if not ok then
 				warn(`[LockpickController] invites : {err}`)
 			end

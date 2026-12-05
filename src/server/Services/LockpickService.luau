@@ -12,8 +12,8 @@
 --     borné à [réception − MaxLag, réception] ; dans la zone : étape suivante ("Step") ou crocheté ("Picked") ; sinon
 --     "Fail". L'objet n'est plus en attente (débloqué, volé, repris) : "Fail".
 --   - Une étape sans appui au-delà de sa limite : "Fail" (« Too slow! »), vu 4 fois par seconde.
---   - Crocheté : Config/Lockpick.Effect ("None" : rien ; "CutWait" : UnboxService.SkipWait de CutWaitShare du temps
---     restant). L'effet réel est une question ouverte (L-604) : "None" en V0.
+--   - Crocheté : Config/Lockpick.Effect ("Unlock", décision de Clément, Cantin 05/12 : le cadenas saute, l'antivol est levé
+--     tout de suite par UnboxService.SkipWait de tout le temps restant ; "None" : rien).
 -- Interrupteur éteint : les remotes ne font rien, aucune partie ne commence ; une partie en cours s'arrête ("Fail").
 
 local Players = game:GetService("Players")
@@ -139,13 +139,14 @@ local function stillWaiting(player: Player, itemUid: string): boolean
 	return ok and type(waiting) == "table" and waiting[itemUid] ~= nil
 end
 
+-- "Unlock" : tout le temps restant passé d'un coup (SkipWait borne à maintenant : « UNLOCKED! », Notify au propriétaire,
+-- l'objet se reprend comme à la fin de son attente).
 local function applyEffect(player: Player, itemUid: string)
-	if Config.Effect == "CutWait" then
+	if Config.Effect == "Unlock" then
 		local ok, waiting = pcall(UnboxService.GetWaiting, player)
 		local unlockAt = if ok and type(waiting) == "table" then waiting[itemUid] else nil
 		if type(unlockAt) == "number" then
-			local remaining = math.max(unlockAt - now(), 0)
-			pcall(UnboxService.SkipWait, player, itemUid, remaining * math.clamp(Config.CutWaitShare, 0, 1))
+			pcall(UnboxService.SkipWait, player, itemUid, math.max(unlockAt - now(), 0) + 1)
 		end
 	end
 end

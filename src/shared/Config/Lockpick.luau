@@ -13,11 +13,13 @@
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 
--- "None"    : aucun effet de jeu (aperçu du petit jeu seulement) ;
--- "CutWait" : l'antivol de l'objet perd CutWaitShare de son temps restant (UnboxService.SkipWait).
--- QUESTION OUVERTE (L-604, à trancher par Cantin) : l'effet réel. « Améliorer la chance de l'objet » voudrait changer le
--- vrai tirage, que Features.UnboxHitLuck laisse à la chance de base (a526) ; tant que ce n'est pas décidé : "None".
-export type Effect = "None" | "CutWait"
+-- Effet d'une partie gagnée (décision de Clément, qui prime ; Cantin, 05/12 : « ça décrocherait le cadenas ») :
+-- "Unlock" : le cadenas saute, l'antivol de l'objet est levé tout de suite (UnboxService.SkipWait de tout le temps
+--            restant : « UNLOCKED! », l'objet devient prenable comme à la fin de son attente) ;
+-- "None"   : aucun effet de jeu (le petit jeu seul).
+-- QUESTION OUVERTE pour Clément : « ça améliorerait la chance d'avoir un bon item ». L'objet sous antivol est déjà tiré :
+-- sur quel tirage porterait ce bonus (le prochain colis ouvert ?) ? Rien de codé ; Features.UnboxHitLuck n'est pas touché.
+export type Effect = "None" | "Unlock"
 
 local Lockpick = {
 	Steps = 3, -- V0 : appuis réussis pour crocheter (au plus 10 : borne du remote LockpickPress)
@@ -29,10 +31,9 @@ local Lockpick = {
 	MaxAheadDegrees = 270, -- … et au plus à celui-ci
 	MaxTurns = 4, -- V0 : tours sans appui avant l'échec (« Too slow! »)
 	MaxLag = 0.3, -- V0 : s ; l'heure d'appui que le client annonce est bornée à [réception − MaxLag, réception]
-	MaxAttempts = 3, -- V0 : parties par objet et par antivol (en mémoire du serveur, pas sauvegardé)
+	MaxAttempts = 3, -- Cantin 05/12 : parties par objet et par antivol (en mémoire du serveur, pas sauvegardé)
 	Cooldown = 1, -- V0 : s entre la fin d'une partie et la suivante (moins que ResultHold : l'invite revient après)
-	Effect = "None" :: Effect, -- V0 (voir plus haut)
-	CutWaitShare = 0.5, -- V0 : part du temps restant retirée avec Effect = "CutWait"
+	Effect = "Unlock" :: Effect, -- décision de Clément (Cantin, 05/12), voir plus haut
 	PromptKey = "F", -- V0 : touche de l'invite « Pick Lock » (E reste à « Take » / « Open Now » et à l'appui de la roue)
 	PromptText = "Pick Lock", -- V0
 	ResultHold = 1.2, -- V0 : s pendant lesquelles le résultat reste à l'écran avant que la roue se ferme
