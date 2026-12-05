@@ -676,6 +676,11 @@ local Features = {
 	BatFreePvP = false,
 	-- a503 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev), comme les autres nouveautés.
 	BatFreePvPDev = true,
+	-- Cantin (05/12, « la batte rate trop ») : portée du coup + marge = vitesse réelle de la cible × (ping du frappeur +
+	-- Bat.ReachV2.PadLatency), au plus Bat.ReachV2.PadMax studs ; cône devant le frappeur de 2 × Bat.ReachV2.FrontHalfAngle.
+	-- Interrupteur PROD : false (règle C2) ; false = la portée d'avant (7 studs nets, cône de 120°). Lu à chaque coup.
+	BatReachV2 = false,
+	BatReachV2Dev = true,
 	-- a456 (L-334, Clément 24/11 : « tes vitres te bloquent aussi, tu sors par la porte ») : dans sa boutique, le
 	-- propriétaire ne traverse plus que sa porte (PlotDoor/Window) ; les murs invisibles PlotBarrier et Stage_j/Barriers
 	-- restent solides pour lui comme pour les autres (PlotDoorController, client seul). Interrupteur PROD (partout) :

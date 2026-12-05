@@ -23,6 +23,14 @@ local Bat = {
 	HitImmunity = 3, -- 6.4 : immunité aux coups de batte après en avoir reçu un
 	FrontHalfAngle = 60, -- V0 : « devant le frappeur » = à 60° au plus de son regard, à l'horizontale (cône de 120°)
 	PointBlankRange = 3, -- V0 : plus près que ça (à l'horizontale), la cible est touchée quel que soit l'angle
+	-- Cantin (05/12, « elle rate trop » ; Features.BatReachV2 / …Dev) : le frappeur voit la cible en retard (ping) et le
+	-- coup part à l'Impact, jusqu'à ImpactMaxWait s après le clic. Marge ajoutée à Range = vitesse horizontale réelle de
+	-- la cible × (ping du frappeur + PadLatency), au plus PadMax ; une cible arrêtée n'a pas de marge.
+	ReachV2 = {
+		PadLatency = 0.1, -- s, V0
+		PadMax = 6, -- studs, V0 (portée au plus 13 studs)
+		FrontHalfAngle = 75, -- V0 : cône de 150° au lieu de 120°
+	},
 	ImpactMaxWait = 0.3, -- V0 : le coup part au marqueur Impact de SwingBat, au plus tard 0,3 s après le clic (comme les vitrines)
 
 	-- Knockback du porteur de colis (usage 2) : force absente du doc

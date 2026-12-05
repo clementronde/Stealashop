@@ -413,6 +413,26 @@ local function freePvP(): boolean
 	return features.BatFreePvP == true or (features.BatFreePvPDev == true and ProductIds ~= nil and ProductIds.IsDev == true)
 end
 
+-- Cantin (05/12) : marge de portée et cône élargi (Features.BatReachV2, ou BatReachV2Dev dans le jeu DEV), lus à chaque coup.
+local function reachV2(): boolean
+	local features = Features
+	if features == nil then
+		return false
+	end
+	return features.BatReachV2 == true or (features.BatReachV2Dev == true and ProductIds ~= nil and ProductIds.IsDev == true)
+end
+local FRONT_MIN_DOT_V2 = math.cos(math.rad(Bat.ReachV2.FrontHalfAngle))
+
+-- Marge de portée (ReachV2) : vitesse horizontale réelle de `root` × (ping de `hitter` + PadLatency), au plus PadMax.
+local function batPad(hitter: Player, root: BasePart): number
+	local okPing, ping = pcall(function(): number
+		return hitter:GetNetworkPing()
+	end)
+	local latency = (if okPing and type(ping) == "number" and ping > 0 then ping else 0) + Bat.ReachV2.PadLatency
+	local v = root.AssemblyLinearVelocity
+	return math.min(Vector3.new(v.X, 0, v.Z).Magnitude * latency, Bat.ReachV2.PadMax)
+end
+
 -- a503 : un service voisin, require au moment du coup (tous déjà chargés par le Loader : pas de boucle de require).
 local function service(name: string): any
 	local cached = lazyServices[name]
@@ -551,13 +571,15 @@ local function candidateFor(
 	local offset = root.Position - hitterRoot.Position
 	local distance = offset.Magnitude
 	-- Audit du 2026-11-14 (a146, shared/CatchReach) : à l'horizontale, avec un écart en hauteur toléré.
-	if not CatchReach.InRange(hitterRoot.Position, root.Position, Bat.Range) then
+	local v2 = hitter ~= nil and reachV2() -- le bot garde la portée d'avant
+	local range = if v2 and hitter then Bat.Range + batPad(hitter, root) else Bat.Range
+	if not CatchReach.InRange(hitterRoot.Position, root.Position, range) then
 		return nil, `trop loin ({math.round(distance * 10) / 10} studs)`
 	end
 	local flatOffset = flat(offset)
 	local look = flat(hitterRoot.CFrame.LookVector)
 	if flatOffset.Magnitude >= Bat.PointBlankRange and look.Magnitude > 1e-3 then
-		if flatOffset.Unit:Dot(look.Unit) < FRONT_MIN_DOT then
+		if flatOffset.Unit:Dot(look.Unit) < (if v2 then FRONT_MIN_DOT_V2 else FRONT_MIN_DOT) then
 			return nil, "pas devant le frappeur"
 		end
 	end
