@@ -49,7 +49,7 @@
 --   - +4 Displays : carte montrée seulement si la boutique a ses présentoirs bonus, avec Features.ExtraStandsGate
 --     (ExtraStands.Gate, MonetizationService et RobuxShopController).
 -- L-547 (Clément, 28/11 ; Features.TrainingTiers, TrainingTiersDev en DEV) : entraînement en paliers ×2 (DoubleSpeed),
--- ×4 (DoubleTraining), ×8, ×16, ×32, ×64 (TrainingTier8 à 64, Id 0 tant qu'ils ne sont pas créés) ; une seule carte, celle
+-- ×4 (DoubleTraining), ×8, ×16, ×32, ×64 (TrainingTier8 à 64, créés par Cantin le 05/12, L-596) ; une seule carte, celle
 -- du palier suivant ; le plus haut possédé compte (TRAINING_LADDER, TrainingMultiplier, TrainingCardKey plus bas).
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
@@ -228,10 +228,10 @@ local Passes: { Pass } = {
 	-- PROD ; DEV : Config/ProductIds). Prix V0 proposés le 02/12, à valider par Clément : la suite de ×2 (49, ×2 Speed) et ×4
 	-- (149, ×4 Training) déjà validés en L-401, environ × 1,6 à 2 par marche ; toute l'échelle : 3 095 R$. Nom, effet, icône,
 	-- couleur et rang : posés par TrainingTiers plus bas.
-	{ Key = "TrainingTier8", Id = 0, Order = 2, Price = 299, Ready = TRAINING_TIERS, Multiplier = 8, DisplayName = "×8 Training", Effect = "×8 treadmill gains", Icon = "UI_Icon_GP_x8Training" },
-	{ Key = "TrainingTier16", Id = 0, Order = 2, Price = 499, Ready = TRAINING_TIERS, Multiplier = 16, DisplayName = "×16 Training", Effect = "×16 treadmill gains", Icon = "UI_Icon_GP_x16Training" },
-	{ Key = "TrainingTier32", Id = 0, Order = 2, Price = 799, Ready = TRAINING_TIERS, Multiplier = 32, DisplayName = "×32 Training", Effect = "×32 treadmill gains", Icon = "UI_Icon_GP_x32Training" },
-	{ Key = "TrainingTier64", Id = 0, Order = 2, Price = 1299, Ready = TRAINING_TIERS, Multiplier = 64, DisplayName = "×64 Training", Effect = "×64 treadmill gains", Icon = "UI_Icon_GP_x64Training" },
+	{ Key = "TrainingTier8", Id = 2109367253, Order = 2, Price = 299, Ready = TRAINING_TIERS, Multiplier = 8, DisplayName = "×8 Training", Effect = "×8 treadmill gains", Icon = "UI_Icon_GP_x8Training" },
+	{ Key = "TrainingTier16", Id = 2108941461, Order = 2, Price = 499, Ready = TRAINING_TIERS, Multiplier = 16, DisplayName = "×16 Training", Effect = "×16 treadmill gains", Icon = "UI_Icon_GP_x16Training" },
+	{ Key = "TrainingTier32", Id = 2109745236, Order = 2, Price = 799, Ready = TRAINING_TIERS, Multiplier = 32, DisplayName = "×32 Training", Effect = "×32 treadmill gains", Icon = "UI_Icon_GP_x32Training" },
+	{ Key = "TrainingTier64", Id = 2108738091, Order = 2, Price = 1299, Ready = TRAINING_TIERS, Multiplier = 64, DisplayName = "×64 Training", Effect = "×64 treadmill gains", Icon = "UI_Icon_GP_x64Training" },
 }
 
 -- L-547 (Clément, 28/11 : « d'abord ×2, puis ×4, puis ×8… ») : l'échelle de l'entraînement, du plus bas au plus haut. Les

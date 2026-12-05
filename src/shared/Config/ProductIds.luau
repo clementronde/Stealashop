@@ -57,11 +57,11 @@ local Dev: { [string]: number } = {
 	AutoCollect = 2101906271,
 	FastOpen = 2098265079,
 	ExtraStands = 2100029033,
-	-- L-547 : paliers ×8 à ×64 de l'entraînement (Features.TrainingTiers), pas encore créés (Cantin, Creator Hub)
-	TrainingTier8 = 0,
-	TrainingTier16 = 0,
-	TrainingTier32 = 0,
-	TrainingTier64 = 0,
+	-- L-547 : paliers ×8 à ×64 de l'entraînement (Features.TrainingTiers), créés par Cantin le 05/12 (L-596)
+	TrainingTier8 = 2104586746,
+	TrainingTier16 = 2110710142,
+	TrainingTier32 = 2108864025,
+	TrainingTier64 = 2108186338,
 	HydraulicGloves = 0,
 	-- Produits développeur
 	StarterPack = 3735786424,
