@@ -173,6 +173,10 @@
 -- dès qu'il voit le porteur dans le magasin, sans attendre la jauge ; sorti sans être vu, aucun vigile de ce magasin ne
 -- le poursuit. Vu à la prise, tutoriel, vigile déjà sorti ou pas encore posé : comme avant. La fin du chrono
 -- (ChaseIntruder pour qui est encore dedans), le déguisement, les témoins et la police ne changent pas.
+-- L-616 (05/12, Features.StoreStealth, avec GuardAlert ; vigile de magasin de jour seulement) : _StealthSees (vu tant que
+-- tout le corps n'est pas masqué : rayons du torse, du genou et de la tête), IsInGuardLight (pas d'ouverture de colis sous
+-- la lampe, StoreHeistService), SetCarryGrace et _InGrace (grâce B après la cinématique : ni jauge ni poursuite parce
+-- qu'il voit ce porteur, Guards.Stealth.CarryGrace s ; ensuite la règle du porteur vu). La nuit garde canSee.
 --
 -- Vigiles de nuit (DEV-047, section 5.12), lancés par NightCycleService à la tombée de la nuit
 -- (StartNightPatrol) et retirés à l'aube (StopNightPatrol). Même poursuite, même capture, mêmes
@@ -772,6 +776,8 @@ GuardService._DayAlert = (function(): any
 end)() :: any
 GuardService._AlertTick = nil :: any -- posé plus bas, après ChaseIntruder (bloc L-602)
 GuardService._StealthTake = nil :: any -- L-602 (discrétion) : posé plus bas, avec _AlertTick
+GuardService._StealthSees = nil :: any -- L-616 : posés plus bas, avant Start
+GuardService._InGrace = nil :: any
 -- L-602 : objets pris sans être vus (_StealthTake), jusqu'à ce qu'un vigile en voie le porteur : repris au sol, aucun
 -- vigile ne ressort pour eux tant que le vigile de ronde ne voit pas le nouveau porteur.
 GuardService._StealthItems = setmetatable({}, { __mode = "k" }) :: any
@@ -5455,6 +5461,7 @@ GuardService._AlertTick = function(guard: Guard, now: number): boolean
 	local carrierDistance = math.huge
 	if box then
 		local zone = guard.zone
+		local stealthOn = alert.Stealth() -- L-616
 		for _, player in Players:GetPlayers() do
 			if chasedBy[player] ~= nil or RevealState.IsProtected(player) then
 				continue
@@ -5470,8 +5477,13 @@ GuardService._AlertTick = function(guard: Guard, now: number): boolean
 				end
 			end
 			inside = true
+			if stealthOn and GuardService._InGrace(player) then
+				continue -- L-616, grâce B : ni jauge ni poursuite parce qu'il le voit
+			end
 			local offset = root.Position - guard.root.Position
-			if alert.InCone(guard.root.CFrame.LookVector, offset) and canSee(guard, root, humanoid) then
+			if alert.InCone(guard.root.CFrame.LookVector, offset)
+				and (if stealthOn then GuardService._StealthSees(guard, root, humanoid) else canSee(guard, root, humanoid))
+			then
 				seen = true
 				if offset.Magnitude < nearestDistance then
 					nearest, nearestDistance = player, offset.Magnitude
@@ -5545,7 +5557,13 @@ GuardService._StealthTake = function(player: Player, payload: any, store: Model)
 		return false -- tutoriel : inchangé
 	end
 	local offset = root.Position - guard.root.Position
-	if not hiddenFromNight(player) and alert.InCone(guard.root.CFrame.LookVector, offset) and canSee(guard, root, humanoid) then
+	-- L-616 : vu = tout le corps pas masqué ; pendant la grâce B (fin de cinématique), il ne compte pas comme vu.
+	local stealthOn = alert.Stealth()
+	local visible = if stealthOn then GuardService._StealthSees(guard, root, humanoid) else canSee(guard, root, humanoid)
+	if stealthOn and GuardService._InGrace(player) then
+		visible = false
+	end
+	if not hiddenFromNight(player) and alert.InCone(guard.root.CFrame.LookVector, offset) and visible then
 		return false -- vu : il part tout de suite, comme avant
 	end
 	if linkable(payload) then
@@ -5555,6 +5573,73 @@ GuardService._StealthTake = function(player: Player, payload: any, store: Model)
 	GuardService._StealthItems[payload] = true
 	log(`{player.Name} prend un objet de {store.Name} hors de la vue de {guard.label} : personne ne part (L-602)`)
 	return true
+end
+
+-- L-616 (Cantin, 05/12 : braquage sous surveillance ; Features.StoreStealth, avec GuardAlert ; vigile de magasin de jour
+-- seulement, la nuit garde canSee). La lampe dit vrai : détection et faisceau partent du HumanoidRootPart, vers son
+-- avant, à Alert.Range studs, dans le demi-angle Alert.ConeAngle en 3D (Guard/DayAlert.InCone et sa SpotLight).
+-- Vu tant qu'un obstacle ne masque pas tout le corps : un des trois rayons (torse, genou, tête) libre suffit ; un
+-- comptoir bas qui ne coupe que le rayon du genou ne cache plus le torse éclairé.
+GuardService._StealthSees = function(guard: Guard, targetRoot: BasePart, targetHumanoid: Humanoid): boolean
+	local from = guard.root.Position
+	local to = targetRoot.Position
+	if clearLine(from, to) then
+		return true
+	end
+	local targetHeight = targetHumanoid.HipHeight + targetRoot.Size.Y / 2
+	if clearLine(from, to - Vector3.new(0, targetHeight - KNEE_HEIGHT, 0)) then
+		return true
+	end
+	local character = targetRoot.Parent
+	local head = if character then character:FindFirstChild("Head") else nil
+	local top = if head and head:IsA("BasePart") then head.Position else to + Vector3.new(0, targetRoot.Size.Y, 0)
+	return clearLine(from, top)
+end
+-- Grâce B (Cantin, 05/12) : [Player] = os.clock de fin ; posée par StoreHeistService à la fin de la cinématique.
+GuardService._Grace = setmetatable({}, { __mode = "k" }) :: any
+GuardService._InGrace = function(player: Player): boolean
+	local untilAt = GuardService._Grace[player]
+	if untilAt == nil then
+		return false
+	end
+	if os.clock() >= untilAt then
+		GuardService._Grace[player] = nil
+		return false
+	end
+	return true
+end
+function GuardService.SetCarryGrace(player: Player)
+	local alert = GuardService._DayAlert
+	if alert == nil or not alert.Stealth() then
+		return
+	end
+	local stealth = alert.StealthConfig()
+	local seconds = if stealth and type(stealth.CarryGrace) == "number" then stealth.CarryGrace else 0
+	if seconds > 0 then
+		GuardService._Grace[player] = os.clock() + seconds
+		log(`{player.Name} : grâce de {seconds} s après la cinématique (L-616)`)
+	end
+end
+-- `player` est-il dans la lumière d'un vigile de jour de `store` (lampe allumée, dans le cône, vu) ? (L-616 : pas
+-- d'ouverture de colis sous la lampe.)
+function GuardService.IsInGuardLight(player: Player, store: Model): boolean
+	local alert = GuardService._DayAlert
+	if alert == nil or not alert.Stealth() then
+		return false
+	end
+	local root, humanoid = bodyOf(player)
+	if root == nil or humanoid == nil or hiddenFromNight(player) then
+		return false
+	end
+	for guard, gauge in GuardService._AlertGauges do
+		if guard.alive and guard.store == store and gauge.lampOn then
+			local offset = root.Position - guard.root.Position
+			if alert.InCone(guard.root.CFrame.LookVector, offset) and GuardService._StealthSees(guard, root, humanoid) then
+				return true
+			end
+		end
+	end
+	return false
 end
 
 function GuardService.Start()

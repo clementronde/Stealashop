@@ -249,6 +249,7 @@ local IS_STUDIO = RunService:IsStudio()
 local BREAK_TOO_SLOW = "Too slow! The glass repaired itself. Hit harder!"
 
 local WindowService = {}
+WindowService._Occupied = nil :: any -- L-616 : posé plus bas, avec AddOccupiedCheck
 
 local windows: { [string]: Window } = {}
 local byModel: { [Instance]: Window } = {}
@@ -504,10 +505,11 @@ local function breakWindow(window: Window, breaker: Player, impactPoint: Vector3
 		-- sont pas rentrés (GuardService). Au plus GATE_MAX_WAIT s d'attente en plus, par sécurité.
 		local waited = 0
 		-- Vague 33 : une porte de boutique attend sans limite (PvPService : tant qu'un intrus est dedans).
+		-- L-616 (braquage sous surveillance) : tant qu'un intrus est dedans (AddOccupiedCheck), pas de reconstruction forcée.
 		while
 			window.RebuildToken == token
 			and windows[window.Id] == window
-			and (window.Kind == "Plot" or waited < GATE_MAX_WAIT)
+			and (window.Kind == "Plot" or waited < GATE_MAX_WAIT or WindowService._Occupied(window))
 			and not gatesOpen(window)
 		do
 			task.wait(GATE_POLL)
@@ -1049,6 +1051,22 @@ end
 -- Ajoute un point d'attente à la reconstruction automatique (après la casse) : tant qu'il renvoie
 -- false, la vitrine attend (au plus GATE_MAX_WAIT s). WindowService.Rebuild, appelé par le code (aube,
 -- tests), ne l'attend pas. Utilisé par GuardService : pas de rouverture tant qu'un vigile rentre.
+-- L-616 : `check(windowId, model)` vrai = un occupant est dedans : la reconstruction attend sans limite (au lieu de
+-- GATE_MAX_WAIT s au plus), tant que les points d'attente sont fermés. StoreHeistService (StoreStealth).
+WindowService._OccupiedChecks = {} :: { RebuildGate }
+WindowService._Occupied = function(window: Window): boolean
+	for _, check in WindowService._OccupiedChecks do
+		local ok, occupied = pcall(check, window.Id, window.Model)
+		if ok and occupied == true then
+			return true
+		end
+	end
+	return false
+end
+function WindowService.AddOccupiedCheck(check: RebuildGate)
+	table.insert(WindowService._OccupiedChecks, check)
+end
+
 function WindowService.AddRebuildGate(gate: RebuildGate)
 	table.insert(rebuildGates, gate)
 end

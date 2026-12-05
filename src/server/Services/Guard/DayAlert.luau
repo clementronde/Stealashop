@@ -32,6 +32,9 @@
 --   DayAlert.Set(gauge, state, t)                 "Stroll" (repos, jauge à 0) ou "Call" (« ! »)
 --   DayAlert.Clear(gauge)                         interrupteur coupé : tag, attributs et lampe du code retirés
 --   DayAlert.ServerNow() -> number
+--   DayAlert.Stealth() -> boolean                 L-616 : GuardAlert et StoreStealth allumés (lampe qui dit vrai : cône en 3D,
+--                                                 SpotLight du code dans le HumanoidRootPart avec ombres, voir tuneLamps)
+--   DayAlert.StealthConfig() -> table             Config/Guards.Stealth
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -43,6 +46,7 @@ local WitnessGauge = require(Shared.WitnessGauge) :: any
 local Switch = require(script.Parent.Switch) :: any
 
 local SWITCH = "GuardAlert"
+local STEALTH_SWITCH = "StoreStealth" -- L-616 : lampe qui dit vrai (cône en 3D, lampe dans le HumanoidRootPart, ombres)
 local CODE_LIGHT_SUFFIX = "_Code" -- la SpotLight de remplacement : <LampName>_Code
 
 export type State = "Stroll" | "Watch" | "Call"
@@ -78,6 +82,16 @@ function DayAlert.Config(): any
 	return cfg()
 end
 
+-- L-616 : braquage sous surveillance (Features.StoreStealth / StoreStealthDev) ; demande aussi GuardAlert.
+function DayAlert.Stealth(): boolean
+	return Switch.On(SWITCH) and Switch.On(STEALTH_SWITCH)
+end
+
+-- L-616 : Config/Guards.Stealth (nil sur un arbre plus ancien).
+function DayAlert.StealthConfig(): any
+	return (Guards :: any).Stealth
+end
+
 function DayAlert.ServerNow(): number
 	local ok, value = pcall(function(): number
 		return Workspace:GetServerTimeNow()
@@ -95,6 +109,13 @@ function DayAlert.InCone(look: Vector3, offset: Vector3): boolean
 	local c = cfg()
 	if offset.Magnitude > c.Range then
 		return false
+	end
+	-- L-616 (StoreStealth) : le cône de la SpotLight, en 3D autour de son avant (la lampe dit vrai).
+	if Switch.On(STEALTH_SWITCH) then
+		if look.Magnitude < 1e-3 or offset.Magnitude < 1e-3 then
+			return true
+		end
+		return look.Unit:Dot(offset.Unit) >= math.cos(math.rad(math.clamp(c.ConeAngle, 0, 180)))
 	end
 	local ahead = flat(look)
 	local direction = flat(offset)
@@ -150,11 +171,43 @@ local function findLamps(gauge: Gauge): { Instance }
 	return list
 end
 
+-- L-616 : la lampe dit vrai. Braquage sous surveillance allumé : la SpotLight du code part du HumanoidRootPart (là d'où
+-- part la détection), vers son avant, avec ombres ; une SpotLight livrée (AlertLamp) prend la portée et l'angle de la
+-- détection (Clément garde teinte, intensité et habillage). Coupé : la lampe du code revient dans la Head, comme avant.
+local function tuneLamps(gauge: Gauge, list: { Instance })
+	local c = cfg()
+	local stealth = Switch.On(STEALTH_SWITCH)
+	local s = (Guards :: any).Stealth
+	for _, inst in list do
+		if inst.Parent ~= nil and inst:IsA("SpotLight") and stealth then
+			inst.Range = math.clamp(c.Range, 0, 60)
+			inst.Angle = math.clamp(c.ConeAngle * 2, 0, 180)
+		end
+	end
+	local light = gauge.codeLight
+	if light == nil or light.Parent == nil then
+		return
+	end
+	local spot = light :: SpotLight
+	local root = gauge.model:FindFirstChild("HumanoidRootPart")
+	local head = gauge.model:FindFirstChild("Head") or root
+	local holder = if stealth then root else head
+	if holder and holder:IsA("BasePart") and spot.Parent ~= holder then
+		spot.Parent = holder
+	end
+	spot.Face = Enum.NormalId.Front
+	spot.Shadows = if stealth and s ~= nil then s.LampShadows == true else false
+	spot.Brightness = if stealth and s ~= nil then s.LampBrightness else c.FallbackBrightness
+end
+
 local function setLamp(gauge: Gauge, on: boolean)
 	if gauge.lampOn == on then
 		return
 	end
 	gauge.lampOn = on
+	if on then
+		tuneLamps(gauge, findLamps(gauge))
+	end
 	for _, inst in findLamps(gauge) do
 		if inst.Parent ~= nil then
 			(inst :: any).Enabled = on

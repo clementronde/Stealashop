@@ -115,6 +115,31 @@ local Guards = {
 		FallbackBrightness = 2, -- comme la lampe de nuit
 		FallbackColor = Color3.fromRGB(255, 244, 214), -- comme la lampe de nuit
 	},
+
+	-- L-616 (Features.StoreStealth / StoreStealthDev ; Cantin 05/12 : braquage sous surveillance). Valeurs d'APERÇU, à
+	-- régler avec Cantin et Clément (teinte, intensité et habillage de la lampe : Clément).
+	Stealth = {
+		-- Grâce B (Cantin, 05/12) : à la fin de la cinématique d'ouverture, quand le joueur retrouve ses déplacements, le
+		-- vigile de jour de ce magasin ne part pas parce qu'il voit ce porteur pendant ce temps ; ensuite la règle du
+		-- porteur vu reprend (vu dans le magasin : poursuite ; à couvert ou sorti sans être vu : rien). Réglage d'essai.
+		CarryGrace = 1.5, -- s
+		-- Ouverture d'un colis refusée sous la lampe d'un vigile (Cantin, 05/12) : message, au plus un par NoticeInterval s.
+		OpenLitMessage = "The guard's light is on you! Hide before opening.",
+		NoticeInterval = 1,
+		-- Lampe du code (pas de lampe livrée) : dans le HumanoidRootPart, là d'où part la détection, vers son avant,
+		-- portée Alert.Range et angle 2 × Alert.ConeAngle ; ombres pour que les rayons cachent comme ils cachent du regard.
+		LampBrightness = 4,
+		LampShadows = true,
+		-- Image du joueur entré (StealthController, ColorCorrectionEffect sur sa caméra ; le monde ne change pas).
+		Darkness = {
+			Brightness = -0.18,
+			Contrast = 0.2,
+			Saturation = -0.35,
+			TintColor = Color3.fromRGB(190, 200, 230),
+			FadeIn = 1.5, -- s, à l'entrée
+			FadeOut = 0.6, -- s, à la sortie, la capture ou la réapparition
+		},
+	},
 }
 
 export type Guards = typeof(Guards)

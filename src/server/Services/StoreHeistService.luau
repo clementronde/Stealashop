@@ -749,6 +749,42 @@ StoreHeistService.A595 = (function(): { Motion: any, RefillSpread: boolean, Refi
 	}
 end)()
 
+-- L-616 (Cantin, 05/12 : braquage sous surveillance ; Features.StoreStealth / StoreStealthDev, avec GuardAlert) : sur la
+-- table du module (plafond de 200 registres). Allumé :
+--   - le chrono HEIST ne sert plus qu'à entrer : à sa fin, plus de vigile pour qui est dedans (chronoEnd, chrono repris
+--     après une cinématique) ; sorti les mains vides sans avoir été repéré, personne ne le poursuit (ChaseOnEmptyExit) ;
+--   - la vitrine ne se reconstruit pas tant qu'un intrus vivant est dans Bounds (Occupied, WindowService) ; une
+--     déconnexion ou une réapparition libère sa place (Entered vidé) ;
+--   - pas d'ouverture de colis sous la lampe d'un vigile de jour (Lit = GuardService.IsInGuardLight ; message
+--     Guards.Stealth.OpenLitMessage, au plus un par NoticeInterval s) ;
+--   - à la fin de la cinématique, Grace (GuardService.SetCarryGrace) juste avant la prise d'office ;
+--   - attribut StealthStore (StoreId) sur le Player entré et dans Bounds, lu par StealthController (image assombrie).
+-- Coupé : exactement comme avant (attribut retiré).
+StoreHeistService.Stealth = (function(): any
+	local f = Features :: any
+	local isDev = false
+	pcall(function()
+		isDev = (require(Shared.Config.ProductIds) :: any).IsDev == true
+	end)
+	local cfg: any = nil
+	pcall(function()
+		cfg = (require(Shared.Config.Guards) :: any).Stealth
+	end)
+	local on = function(): boolean
+		local alert = f.GuardAlert == true or (f.GuardAlertDev == true and isDev)
+		local stealth = f.StoreStealth == true or (f.StoreStealthDev == true and isDev)
+		return alert and stealth and cfg ~= nil
+	end
+	return {
+		On = on,
+		Config = cfg,
+		Lit = nil :: any, -- GuardService.IsInGuardLight(player, storeModel) -> boolean (Init)
+		Grace = nil :: any, -- GuardService.SetCarryGrace(player) (Init)
+		Notice = setmetatable({}, { __mode = "k" }) :: any, -- [Player] = os.clock du dernier message
+		Attribute = "StealthStore",
+	}
+end)()
+
 local stores: { [Instance]: Store } = {}
 local eventStores: { [Instance]: Store } = {} -- vague 42 : rayons d'événement (AddEventShelf), hors des boucles des magasins
 local storesById: { [string]: Store } = {}
@@ -2201,6 +2237,11 @@ local function chronoEnd(store: Store)
 	end
 	local sent = 0
 	local chase = chaseIntruder
+	if StoreHeistService.Stealth.On() then
+		-- L-616 : le chrono ne sert plus qu'à entrer ; dedans, on prend son temps (seul le « ? » de la lampe fait partir le vigile).
+		log(`{store.Id} : fin du chrono, entrée fermée ; {#inStore} intrus dedans gardent leur liberté (L-616)`)
+		return
+	end
 	if chase then
 		for _, player in inStore do
 			local ok, started = pcall(chase, player, store.Model)
@@ -2248,7 +2289,7 @@ local function stepEntries(store: Store)
 				store.Entered[player] = nil
 				hideTimer(store, player)
 				local chase = chaseIntruder
-				if Chase.ChaseOnEmptyExit and chase and player.Parent == Players then
+				if Chase.ChaseOnEmptyExit and chase and player.Parent == Players and not StoreHeistService.Stealth.On() then
 					-- a241 (L-219 point 2) : casser puis sortir suffit, le vigile sort tout de suite pour lui (hors du
 					-- pas : ChaseIntruder peut attendre le rig de remplacement).
 					log(`{player.Name} sorti de {store.Id} sans objet : rideau baissé pour lui, le vigile sort pour lui (Chase.ChaseOnEmptyExit)`)
@@ -3159,6 +3200,9 @@ local function resumeChrono(session: Reveal, carried: boolean)
 		local root = rootOf(player)
 		local bounds = store.Bounds
 		local chase = chaseIntruder
+		if StoreHeistService.Stealth.On() then
+			return -- L-616 : plus de vigile de fin de chrono
+		end
 		if chase and root and (bounds == nil or inside(bounds, root.Position)) and not isCarrying(player) then
 			local ok, err = pcall(chase, player, store.Model)
 			if not ok then
@@ -3234,6 +3278,12 @@ local function finishReveal(session: Reveal, why: string, gone: boolean?)
 	if present and rootOf(player) ~= nil then
 		local payload = payloadFor(slot, info)
 		outItems[payload] = { Slot = slot, Info = info, Partners = partnersOf(slot.Store, player) }
+		-- L-616, grâce B : il retrouve ses déplacements maintenant (setProtected plus haut) ; le vigile de jour ne part pas
+		-- parce qu'il le voit pendant Guards.Stealth.CarryGrace s (GuardService.SetCarryGrace, avant la prise d'office).
+		local stealth = StoreHeistService.Stealth
+		if stealth.On() and stealth.Grace ~= nil and not store.Event then
+			pcall(stealth.Grace, player)
+		end
 		local ok, started = pcall(CarryService.StartCarry, player, payload)
 		if ok and started == true then
 			carried = true
@@ -3560,6 +3610,23 @@ local function onOpenShelfBox(player: Player, slotId: string, phase: string?)
 		end
 		refuse(player, slotId, reason, "OpenShelfBox")
 		return
+	end
+	-- L-616 (Cantin, 05/12) : pas d'ouverture sous la lampe d'un vigile, au début comme à la fin du maintien.
+	local stealth = StoreHeistService.Stealth
+	if stealth.On() and stealth.Lit ~= nil and not slot.Store.Event then
+		local okLit, lit = pcall(stealth.Lit, player, slot.Store.Model)
+		if okLit and lit == true then
+			if hold and hold.Slot == slot then
+				openHolds[player] = nil
+			end
+			local t = os.clock()
+			if t - (stealth.Notice[player] or -math.huge) >= stealth.Config.NoticeInterval then
+				stealth.Notice[player] = t
+				Net.Server.Notify:Fire(player, stealth.Config.OpenLitMessage, "Warning")
+			end
+			refuse(player, slotId, "sous la lampe d'un vigile (L-616)", "OpenShelfBox")
+			return
+		end
 	end
 	local box = slot.Box :: ShelfBox -- openRefusal a vérifié qu'il est posé et fermé
 	local required = grabTime(box.Rarity)
@@ -3944,6 +4011,58 @@ local function unregister(instance: Instance)
 end
 
 -- Tick : maintiens, chrono des joueurs proches, sortie des magasins fermés.
+-- L-616 : un intrus (Entered) vivant dans le volume Bounds du magasin ?
+StoreHeistService.StealthOccupied = function(store: Store): boolean
+	local bounds = store.Bounds
+	if bounds == nil then
+		return false
+	end
+	for player in store.Entered do
+		local root = rootOf(player)
+		if player.Parent == Players and root ~= nil and inside(bounds, root.Position) then
+			return true
+		end
+	end
+	return false
+end
+
+-- L-616, à chaque pas : attribut StealthStore (StoreId du magasin où il est entré et où il se trouve, vivant) ; une
+-- réapparition libère sa place d'intrus (Entered), pour qu'un magasin vraiment vide se referme. Coupé : attribut retiré.
+StoreHeistService._StealthChars = setmetatable({}, { __mode = "k" }) :: any
+StoreHeistService.StealthStep = function()
+	local stealth = StoreHeistService.Stealth
+	local on = stealth.On()
+	local chars = StoreHeistService._StealthChars
+	for _, player in Players:GetPlayers() do
+		local found: string? = nil
+		if on then
+			local character = player.Character
+			if chars[player] ~= nil and chars[player] ~= character then
+				for _, store in stores do
+					if store.Entered[player] then
+						store.Entered[player] = nil
+						log(`{player.Name} est réapparu : plus intrus de {store.Id} (L-616)`)
+					end
+				end
+			end
+			chars[player] = character
+			local root = rootOf(player)
+			if root then
+				for _, store in stores do
+					local bounds = store.Bounds
+					if store.Open and store.Entered[player] and bounds ~= nil and inside(bounds, root.Position) then
+						found = store.Id
+						break
+					end
+				end
+			end
+		end
+		if player:GetAttribute(stealth.Attribute) ~= found then
+			player:SetAttribute(stealth.Attribute, found)
+		end
+	end
+end
+
 local function step()
 	local now = os.clock()
 	stepReveals() -- vague 62
@@ -3990,6 +4109,7 @@ local function step()
 			end
 		end
 	end
+	StoreHeistService.StealthStep() -- L-616
 end
 
 local function onBroken(info: WindowService.BreakInfo)
@@ -4416,6 +4536,10 @@ function StoreHeistService.Init()
 	if type(safe) == "function" then
 		inSafeZone = safe -- a157 : Shared/SafeZone, par GuardService
 	end
+	if okGuard and type(guardApi) == "table" then -- L-616 : lampe et grâce, sans GuardService (bancs) : rien
+		StoreHeistService.Stealth.Lit = if type(guardApi.IsInGuardLight) == "function" then guardApi.IsInGuardLight else nil
+		StoreHeistService.Stealth.Grace = if type(guardApi.SetCarryGrace) == "function" then guardApi.SetCarryGrace else nil
+	end
 	if type(chase) == "function" then
 		chaseIntruder = chase
 	else
@@ -4461,6 +4585,14 @@ function StoreHeistService.Init()
 		end)
 	else
 		log("GuardService.OnCatch indisponible : un joueur attrapé dans un magasin y reste")
+	end
+	-- L-616 : pas de reconstruction forcée sur un occupant (WindowService.AddOccupiedCheck, s'il existe).
+	local addOccupied: any = (WindowService :: any).AddOccupiedCheck
+	if addOccupied ~= nil then
+		(addOccupied :: any)(function(_windowId: string, model: Model?): boolean
+			local store = if model then stores[model] else nil
+			return store ~= nil and StoreHeistService.Stealth.On() and StoreHeistService.StealthOccupied(store)
+		end)
 	end
 	-- La vitrine n'est reconstruite qu'une fois le magasin fermé, et RebuildDelay s après au plus tôt.
 	local addGate: any = (WindowService :: any).AddRebuildGate

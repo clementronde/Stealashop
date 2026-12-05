@@ -1085,6 +1085,17 @@ local Features = {
 	GuardAlert = false,
 	-- L-602 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	GuardAlertDev = true,
+	-- L-616 (Cantin, 05/12, décision durable : braquage sous surveillance ; demande GuardAlert pour la jauge) : le chrono du
+	-- braquage ne sert plus qu'à entrer ; à l'intérieur, on prend son temps : plus de vigile à la fin du chrono ni à la
+	-- sortie les mains vides sans avoir été repéré, la vitrine ne se reconstruit pas sur un occupant ; seul le « ? » de la
+	-- lampe fait partir le vigile. La lampe dit vrai (même origine, direction, portée et ouverture que la détection, cône
+	-- en 3D, ombres) et on est vu tant qu'un rayon ne masque pas tout le corps (vigile de jour seulement) ; pas
+	-- d'ouverture de colis sous la lampe (message) ; grâce de Guards.Stealth.CarryGrace s après la cinématique ; image
+	-- assombrie pour le seul joueur entré (attribut StealthStore, StealthController). Éteint en PROD (décision C2) ;
+	-- false = comme avant.
+	StoreStealth = false,
+	-- L-616 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	StoreStealthDev = true,
 	-- L-605 (Clément, 03/12) : défense de la boutique. Chaque coup compté sur la porte d'un vrai joueur marque le frappeur
 	-- sur cette boutique (PvP.DefenseMarkDuration s après son dernier coup, prolongé tant qu'il est dedans) : contour
 	-- rouge à travers les murs chez le propriétaire (ShopMarkController), batte du propriétaire partout (usage « Intruder »)
