@@ -15,7 +15,8 @@
 --     Call) pendant toute poursuite d'un vigile de jour (Wait, Chase), lampe allumée ;
 --   - personne dans le magasin et jauge vide : bulle retirée (Stroll), lampe éteinte ; hors ronde et hors poursuite
 --     (capture, essoufflé, retour, garde d'un objet au sol) : pareil, et la jauge repart de zéro à la ronde suivante.
--- La prise d'un objet sur le rayon fait toujours partir le vigile tout de suite (rien n'est changé à cette règle).
+-- Discrétion (Clément, 05/12 ; GuardService._StealthTake) : un objet pris hors de sa vue ne le fait plus partir ; il
+-- part dès qu'il voit le porteur dans le magasin, sans attendre la jauge.
 --
 -- Jauge : les attributs et la lecture de Shared/WitnessGauge (WitnessState, WitnessFill, WitnessRate, WitnessAt, en
 -- heure du serveur), écrits seulement quand la pente ou l'état change, sous le tag WitnessGauge.GuardTag ;

@@ -168,7 +168,11 @@
 -- L-602 (05/12, Features.GuardAlert / GuardAlertDev, Guard/DayAlert, Config/Guards.Alert ; _AlertTick) : le vigile de
 -- ronde passe en alerte quand un joueur est dans son magasin (lampe, bulle « ? ») ; la jauge monte tant qu'un joueur
 -- est dans le cône de sa lampe et vu ; pleine : ChaseIntruder sur le plus proche. « ! » pendant toute poursuite d'un
--- vigile de jour. La prise d'un objet le fait toujours partir comme avant.
+-- vigile de jour. Discrétion (Clément, 05/12 ; _StealthTake) : un objet pris hors de sa vue (hors du cône, ou mur entre
+-- eux) ne fait partir personne, s'il est le seul vigile de jour du magasin et qu'il fait sa ronde ; il part (objet lié)
+-- dès qu'il voit le porteur dans le magasin, sans attendre la jauge ; sorti sans être vu, aucun vigile de ce magasin ne
+-- le poursuit. Vu à la prise, tutoriel, vigile déjà sorti ou pas encore posé : comme avant. La fin du chrono
+-- (ChaseIntruder pour qui est encore dedans), le déguisement, les témoins et la police ne changent pas.
 --
 -- Vigiles de nuit (DEV-047, section 5.12), lancés par NightCycleService à la tombée de la nuit
 -- (StartNightPatrol) et retirés à l'aube (StopNightPatrol). Même poursuite, même capture, mêmes
@@ -767,6 +771,10 @@ GuardService._DayAlert = (function(): any
 	return if ok and type(result) == "table" then result else nil
 end)() :: any
 GuardService._AlertTick = nil :: any -- posé plus bas, après ChaseIntruder (bloc L-602)
+GuardService._StealthTake = nil :: any -- L-602 (discrétion) : posé plus bas, avec _AlertTick
+-- L-602 : objets pris sans être vus (_StealthTake), jusqu'à ce qu'un vigile en voie le porteur : repris au sol, aucun
+-- vigile ne ressort pour eux tant que le vigile de ronde ne voit pas le nouveau porteur.
+GuardService._StealthItems = setmetatable({}, { __mode = "k" }) :: any
 
 local guards: { Guard } = {} -- vigiles de jour
 -- Heure (os.clock) où le dernier vigile de jour d'un magasin est parti (rentré, effacé…) : la vitrine
@@ -4987,6 +4995,11 @@ local function onLinkedPickup(player: Player, payload: any, link: Link)
 		log(`{player.Name} reprend un objet lié, déjà poursuivi par {other.label} : il devient lié`)
 		return
 	end
+	-- L-602 : objet jamais vu par un vigile (pris hors de sa vue) : même règle à la reprise (personne s'il ne le voit pas).
+	local stealth: any = GuardService._StealthTake
+	if GuardService._StealthItems[payload] and stealth ~= nil and (stealth :: any)(player, payload, link.store) == true then
+		return
+	end
 	log(`{player.Name} reprend un objet lié : un vigile de {link.store.Name} ressort`)
 	task.spawn(spawnForCarrier, player, payload, link.store)
 end
@@ -5024,6 +5037,12 @@ local function onCarryStarted(player: Player, payload: any)
 	local store = if type(storeId) == "string" then findStore(storeId) else nil
 	if store == nil then
 		warn(`[GuardService] magasin « {storeId} » de l'objet de {player.Name} introuvable : pas de vigile`)
+		return
+	end
+	-- L-602 (Features.GuardAlert, décision de Clément du 05/12) : pris hors du faisceau et de la vue du vigile de ronde,
+	-- personne ne part ; il partira s'il voit le porteur dans le magasin (_AlertTick).
+	local stealth: any = GuardService._StealthTake
+	if stealth ~= nil and (stealth :: any)(player, payload, store) == true then
 		return
 	end
 	if linkable(payload) then
@@ -5378,6 +5397,14 @@ end
 -- et non des locales : ce fichier est à la limite des 200 registres (même dans un bloc do, ici en fin de fichier).
 GuardService._AlertGauges = setmetatable({}, { __mode = "k" }) :: any -- jauge (Guard/DayAlert) par vigile
 GuardService._AlertBounds = setmetatable({}, { __mode = "k" }) :: any -- Bounds de chaque magasin, false sans
+-- Le magasin PNJ de l'objet que `player` porte (NPCItem sorti d'un colis de ce magasin), ou nil.
+GuardService._StoreItemOf = function(player: Player): Model?
+	local payload = CarryService.GetPayload(player)
+	if type(payload) ~= "table" or payload.Kind ~= "NPCItem" or type(payload.StoreId) ~= "string" then
+		return nil
+	end
+	return findStore(payload.StoreId)
+end
 GuardService._AlertTick = function(guard: Guard, now: number): boolean
 	local alertGauges = GuardService._AlertGauges
 	local alertBounds = GuardService._AlertBounds
@@ -5424,6 +5451,8 @@ GuardService._AlertTick = function(guard: Guard, now: number): boolean
 	local inside, seen = false, false
 	local nearest: Player? = nil
 	local nearestDistance = math.huge
+	local carrier: Player? = nil -- décision de Clément (05/12) : porteur d'un objet de ce magasin vu : poursuite tout de suite
+	local carrierDistance = math.huge
 	if box then
 		local zone = guard.zone
 		for _, player in Players:GetPlayers() do
@@ -5447,10 +5476,31 @@ GuardService._AlertTick = function(guard: Guard, now: number): boolean
 				if offset.Magnitude < nearestDistance then
 					nearest, nearestDistance = player, offset.Magnitude
 				end
+				if offset.Magnitude < carrierDistance and GuardService._StoreItemOf(player) == store then
+					carrier, carrierDistance = player, offset.Magnitude
+				end
 			end
 		end
 	end
 	local full = alert.Step(gauge, inside, seen, alert.ServerNow())
+	local thief = carrier
+	if thief and now >= gauge.retryAt then
+		-- Objet sur la tête et vu : « ! » et poursuite sans attendre la jauge, comme une prise sous ses yeux (lié à l'objet).
+		gauge.retryAt = now + c.RetryInterval
+		log(`{guard.label} : voit {thief.Name} avec un objet du magasin à {Format.short(carrierDistance)} studs, il part (L-602)`)
+		local payload = CarryService.GetPayload(thief)
+		GuardService._StealthItems[payload] = nil
+		local ok, err = pcall(function(): any
+			spawnForCarrier(thief, payload, store)
+			return nil
+		end)
+		if not ok then
+			warn(`[GuardService] {guard.label} : poursuite du porteur vu refusée : {err}`)
+		end
+		if guard.state ~= "Patrol" then
+			return true
+		end
+	end
 	local target = nearest
 	if not full or target == nil or now < gauge.retryAt then
 		return false
@@ -5463,6 +5513,48 @@ GuardService._AlertTick = function(guard: Guard, now: number): boolean
 		return false
 	end
 	return started == true and guard.state ~= "Patrol"
+end
+
+-- L-602, discrétion (décision de Clément, 05/12 : « il nous braque à partir du moment où on a l'objet sur notre tête […]
+-- ne pas être dans le radar du garde ») : appelé par onCarryStarted à la prise d'un objet sur le rayon. true = personne
+-- ne part : alerte allumée, preneur ni poursuivi ni en tutoriel, magasin dont le seul vigile de jour en jeu fait sa ronde,
+-- et ce vigile ne le voit pas (hors du cône de sa lampe, ou mur entre eux). L'objet est lié au magasin sans vigile ; le
+-- vigile part s'il voit le porteur dans le magasin (_AlertTick) ; sorti sans être vu, aucun vigile de ce magasin ne le
+-- poursuit. false (interrupteur coupé, aucun vigile de ronde, vigile déjà sorti, vu, tutoriel) : comme avant.
+GuardService._StealthTake = function(player: Player, payload: any, store: Model): boolean
+	local alert = GuardService._DayAlert
+	if alert == nil or not alert.On() or chasedBy[player] ~= nil then
+		return false
+	end
+	local patroller: Guard? = nil
+	for _, other in guards do
+		if other.alive and other.store == store and other.kind == "Day" and other.driver == nil and other.state ~= "Fade" then
+			if other.state ~= "Patrol" or patroller ~= nil then
+				return false -- un vigile déjà sorti (ou deux) : la règle d'avant
+			end
+			patroller = other
+		end
+	end
+	local guard = patroller
+	local root, humanoid = bodyOf(player)
+	if guard == nil or root == nil or humanoid == nil then
+		return false
+	end
+	local ok, override = pcall(GuardService.GetSpeedOverride, player, guard.zone)
+	if ok and override ~= nil then
+		return false -- tutoriel : inchangé
+	end
+	local offset = root.Position - guard.root.Position
+	if not hiddenFromNight(player) and alert.InCone(guard.root.CFrame.LookVector, offset) and canSee(guard, root, humanoid) then
+		return false -- vu : il part tout de suite, comme avant
+	end
+	if linkable(payload) then
+		bindLink(payload, store, nil)
+		links[payload].carrier = player
+	end
+	GuardService._StealthItems[payload] = true
+	log(`{player.Name} prend un objet de {store.Name} hors de la vue de {guard.label} : personne ne part (L-602)`)
+	return true
 end
 
 function GuardService.Start()

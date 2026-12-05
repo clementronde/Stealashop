@@ -1079,7 +1079,8 @@ local Features = {
 	-- L-602 (Clément 03/12) : le vigile de ronde (GuardDayPatrol) passe en alerte quand un joueur entre dans son magasin :
 	-- lampe allumée, jauge « ? » au-dessus de lui (BB_GuardAlert, sinon BB_Witness) qui monte tant qu'un joueur est dans
 	-- le cône de sa lampe et qu'il le voit ; pleine, « ! » et poursuite d'intrus (ChaseIntruder) ; « ! » aussi pendant toute
-	-- poursuite d'un vigile de jour. La prise d'un objet le fait toujours partir, comme avant. Guard/DayAlert,
+	-- poursuite d'un vigile de jour. Discrétion (Clément, 05/12) : un objet pris hors de sa vue ne le fait plus partir ;
+	-- il part dès qu'il voit le porteur dans le magasin (sans attendre la jauge) ; sorti sans être vu, personne. Guard/DayAlert,
 	-- Config/Guards.Alert. Éteint en PROD (décision C2) ; false = ni lampe, ni jauge, ni « ! », exactement comme avant.
 	GuardAlert = false,
 	-- L-602 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
