@@ -10,6 +10,12 @@
 
 **Contrôle à chaque remplacement** : le chef entrant vérifie lui-même, avant toute action, qu'il retrouve dans ce fichier le point de reprise, l'ordre de travail, la preuve qui termine la tâche en cours, les règles en vigueur et les décisions qui restent à Cantin. S'il manque quelque chose, il le signale tout de suite à Cantin et le complète. Cantin n'a pas à demander ce contrôle.
 
+**Suite du 05/12 au soir (chef repris après la passation de 19 h)** :
+- Cône de lumière du vigile (`GuardLightConeDev`, demande de Cantin) poussé : `a72646d8` puis `6cdd03ce` (liaison L-624, T-590, journal du doc partagé rev 516). Preuves : bancs cone 92/0 (ajouté à `run-all-bancs.finale.sh`), l616 294/0, l602 99/0, tutov3 87/0 ; typecheck nouveau 0, ancien 25 ; pas de suite complète.
+- Faille du ×2 gratuit au clic sur le tapis : déjà corrigée sur main (`622f5434`, TapBonus 0 ; bulles créées et vérifiées par le serveur). La branche `fix-tapis-x2` n'est plus à reprendre.
+- Ménage : 364 worktrees intégrés et propres supprimés (branches gardées) ; `agents/` passe de 127 à 23 Go. Gardés : les worktrees pas intégrés ou verrouillés, et 4 qui contiennent des fichiers en cours (`agents/a497`, `lot100`, `pc3`, `pc3-lot98`). Il reste dans `agents/` environ 120 dossiers qui ne sont plus des worktrees (restes de la migration), non touchés.
+- a171 : confié à la session « Diagnostic du banc a171 » (`local_24ed8cec-e04c-4421-b5ab-8d6abf4ee427`). Dans la chaîne du lanceur, il ne bloque plus : 21 échecs, sur a38 (`pre.on.luau` attend encore `DoubleCash Id = 0`), a30 drop/guard et a146 catch.
+
 **POINT DE REPRISE ACTUEL : 05/12 vers 19 h (passation demandée par Cantin, contexte à 450 K)**
 - **Sur main : `87ab8bcf`.** Tout le travail du 05/12 après-midi est poussé (détail : puce « MODE TURBO ACTIF » plus bas et messages de commit) : L-596, panneaux de prérequis retirés, chrono HEIST caché et musique, ShelfSight, lampe torche, ChaseOnTake, luck du camion, inspection du vigile (GuardInspect), tuto v3. Journal du doc partagé à jour (rev 515).
 - **Rien ne tourne** : aucun agent, aucun banc, aucun worktree temporaire du chef (les worktrees `.claude/worktrees/agent-*` des 5 agents du jour sont intégrés, ils peuvent être nettoyés).
