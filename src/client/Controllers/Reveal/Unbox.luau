@@ -205,6 +205,9 @@ export type State = {
 	spacing: boolean,
 	grown: boolean,
 	growPending: number,
+	-- L-601 (Features.BoxFitsItem) : hauteur (studs) que le colis grossi vise d'après l'objet qui en sort (plus grand côté
+	-- à sa taille de révélation × New.BoxFit.Ratio) ; nil : coupé ou objet sans modèle, la taille d'avant.
+	boxFit: number?,
 	endT: number, -- temps depuis l'éclatement du déplacement au sol (L-504), < 0 : aucun
 	endStage: number, -- 0 : rien encore, 1 : disparu, 2 : réapparu à sa place de fin
 	endHold: CFrame?, -- où l'ouvreur reste jusqu'à sa disparition
@@ -851,10 +854,17 @@ local function buildBox(state: State)
 end
 
 -- a536 (L-502) : tierScale du colis grossi : OPEN_BOX_HEIGHT (ou sa hauteur) × UpgradeGrow par amélioration passée.
+-- L-601 (Features.BoxFitsItem) : la hauteur visée suit l'objet (boxFit), jamais au-dessus de celle d'avant ni sous la
+-- taille du colis du rayon (un petit objet : le colis ne grossit pas, un gros : comme avant).
 local function growTarget(state: State): number
 	local height = OPEN_BOX_HEIGHT
 	local base = if height and state.boxHeight > 0 then height / state.boxHeight else 1
-	return base * state.growPending
+	local target = base * state.growPending
+	local fit = state.boxFit
+	if fit and state.boxHeight > 0 then
+		target = math.min(target, math.max(fit / state.boxHeight, math.min(1, target)))
+	end
+	return target
 end
 
 -- a536 (L-502) : le colis grossit de 1 à growTarget (× GrowBounce au plus fort, f de 0 à 1 puis g de 0 à 1 : retour).
@@ -2735,6 +2745,19 @@ function Unbox.Begin(ctx: Context): State
 		state.hitImpacts += #state.moves[index].Action.Impacts
 	end
 	buildBox(state)
+	if featureOn("BoxFitsItem") then
+		-- L-601 (Clément 02/12 : « la boîte doit être proportionnelle à l'item ») : plus grand côté de l'objet à sa taille
+		-- de révélation (ctx.ItemScale), × New.BoxFit.Ratio ; objet sans modèle : la taille d'avant.
+		local template = itemTemplate(ctx.ItemId)
+		local size: Vector3? = if template and template:IsA("Model")
+			then extents(template)
+			elseif template and template:IsA("BasePart") then template.Size
+			else nil
+		if size then
+			local side = math.max(size.X, size.Y, size.Z) * math.max(ctx.ItemScale, 0) * New.BoxFit.Ratio
+			state.boxFit = if side > 0 then side else nil
+		end
+	end
 	buildBoard(state)
 	placeCharacter(state)
 	if shelfBox then

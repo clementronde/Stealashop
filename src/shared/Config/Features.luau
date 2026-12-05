@@ -515,6 +515,13 @@ local Features = {
 	UnboxCounterSteps = false,
 	-- L-599 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
 	UnboxCounterStepsDev = true,
+	-- L-601 (Clément 02/12 : « la boîte doit être proportionnelle à l'item ») : avec l'espacement v2 (UnboxSpacingV2), le
+	-- colis grossi de l'ouverture vise la taille de l'objet qui en sort (plus grand côté à sa taille de révélation ×
+	-- Config/Unbox.New.BoxFit.Ratio), jamais plus gros qu'avant ni plus petit que le colis du rayon (Reveal/Unbox.growTarget).
+	-- Interrupteur PROD (partout) : false (règle C2) ; false = le colis grossit comme avant, exactement.
+	BoxFitsItem = false,
+	-- L-601 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
+	BoxFitsItemDev = true,
 	-- a486 (Cantin, 25/11 ; note d'a479 « économie B/T ») : table 2 de l'économie (Config/Economy : raretés × 60, zone 6 à
 	-- Speed 30T, tapis à 6 crédits par seconde et 25 niveaux, prix refaits, classements à part, profils convertis au
 	-- chargement dans les deux sens). Lu par Config/Economy seul, au chargement : chaque module de Config prend ses

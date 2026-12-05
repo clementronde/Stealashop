@@ -241,6 +241,13 @@ local Unbox = {
 		-- Places.Appear) ; autre valeur : grossi dès le départ, comme a491.
 		GrowAt = "TopTeleport", -- V0 (L-502)
 		GrowBounce = 1.08, -- V0 (L-502) : rebond du grossissement, revenu à 1 à la fin de Places.Teleport ; 1 : aucun
+		-- L-601 (Features.BoxFitsItem / BoxFitsItemDev ; Clément 02/12 : « la boîte doit être proportionnelle à l'item »),
+		-- avec l'espacement v2 (UnboxSpacingV2, le colis grossit avant la dernière action) : la hauteur visée du colis
+		-- grossi = plus grand côté de l'objet qui en sort, à sa taille de révélation, × Ratio ; jamais plus haut qu'avant
+		-- (OPEN_BOX_HEIGHT × UpgradeGrow par amélioration) ni plus bas que le colis du rayon.
+		BoxFit = {
+			Ratio = 1.0, -- V0 (L-601)
+		},
 		-- À l'éclatement, plus de Recoil : le perso va au sol dans un nuage (Places), à D = max(EndStandMin ; demi-largeur
 		-- de l'objet à sa taille finale + EndStandGap) du centre de l'objet, tourné vers lui ; sans place : la plus grande
 		-- possible, au moins demi-largeur + EndStandMinGap.
