@@ -377,6 +377,12 @@ local Monetization = {
 		Enabled = TRAINING_TIERS,
 		Ladder = TRAINING_LADDER,
 	},
+	-- L-617 (Features.TrainingTierPicker, TrainingTierPickerDev en DEV ; seulement avec TrainingTiers) : carte Training
+	-- « Treadmill gains: ×A → ×B » et bouton « View all tiers » (RobuxShopController, RobuxShop/TrainingTiers).
+	TrainingPicker = switchOn("TrainingTierPicker") and TRAINING_TIERS,
+	-- L-617 (Features.RobuxPriceStrict, RobuxPriceStrictDev en DEV) : prix pas lu chez Roblox = « Buy », jamais celui de la
+	-- Config, boutique ouverte (RobuxShopController.refreshCard).
+	PriceStrict = switchOn("RobuxPriceStrict"),
 	-- a485 (brief L-351 point 5) : +4 Displays proposé seulement si la boutique du joueur a ses présentoirs bonus.
 	-- Gate (Features.ExtraStandsGate dans ce jeu) : MonetizationService pose l'attribut Attribute du Player (true = les
 	-- présentoirs DisplaySlot_21 à 20 + Stands sont utilisables : posés dans la parcelle, ou dans le Floor_2 une fois

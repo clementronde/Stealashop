@@ -1008,6 +1008,20 @@ local Features = {
 	TrainingTiers = false,
 	-- L-547 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TrainingTiersDev = true,
+	-- L-617 (Cantin, 05/12) : avec TrainingTiers, la carte Training de la boutique Robux écrit « Treadmill gains: ×A → ×B »
+	-- (gain actuel → gain du palier de la carte ; « Treadmill gains: ×64 » au dernier possédé) et porte un bouton
+	-- « View all tiers » (TiersButton de Clément, sinon un bouton gris du code) qui ouvre la vue de tous les paliers
+	-- (Controllers/RobuxShop/TrainingTiers, écran UI_TrainingTiers) : paliers possédés, achat direct de n'importe quel
+	-- palier au-dessus du plus haut. Monetization.TrainingPicker. Éteint en PROD (décision C2) ; false = comme avant.
+	TrainingTierPicker = false,
+	-- L-617 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TrainingTierPickerDev = true,
+	-- L-617 (Cantin, 05/12) : boutique Robux ouverte, une offre en vente dont le prix n'est pas (encore) lu chez Roblox
+	-- écrit « Buy » dans Price, jamais le prix de la Config (RobuxShopController.refreshCard ; Monetization.PriceStrict).
+	-- La vitrine (RobuxShop à false) ne change pas. Éteint en PROD (décision C2) ; false = comme avant (prix de la Config).
+	RobuxPriceStrict = false,
+	-- L-617 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	RobuxPriceStrictDev = true,
 	-- L-577 (Clément, 01/12) : récompenses du jour v2 (Config/Rewards.DailyV2) : J2 = le colis Épique, J7 = colis de zone NextZone (a598), J5 = une
 	-- arme (Kind « Tool », V0 Sledgehammer ; déjà possédée : son prix en argent, Rewards.ToolOwnedCash). RewardService et
 	-- RewardsController lisent Rewards.Daily. Éteint en PROD (décision C2) ; false = le calendrier d'avant, exactement.

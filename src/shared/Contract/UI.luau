@@ -1332,6 +1332,9 @@ do
 		table.insert(elements, { Path = `{section}.Grid.Template.BuyButton`, Class = BUTTON })
 	end
 	table.insert(elements, { Path = "GamepassesSection.Grid.Template.Owned", Optional = true, Note = "un gamepass possédé n'est pas montré" })
+	-- L-617 (Features.TrainingTierPicker) : « View all tiers », montré sur la seule carte Training (caché ailleurs) ; nom
+	-- proposé à Clément, pas encore livré.
+	table.insert(elements, { Path = "GamepassesSection.Grid.Template.TiersButton", Class = BUTTON, Optional = true, Note = "un bouton gris du code « View all tiers » sur la carte Training (L-617)" })
 	table.insert(elements, { Path = "Featured", Class = "GuiObject", Optional = true, Note = "pas de pack de départ dans la v2" })
 	table.insert(elements, { Path = "Featured.BuyButton", Class = BUTTON, Optional = true, Note = "le pack de départ ne s'achète pas" })
 	table.insert(elements, { Path = "Featured.Timer", Optional = true, Note = "le temps restant du pack de départ n'est pas écrit" })
@@ -1815,6 +1818,29 @@ table.insert(UI.Screens, {
 		{ Path = "PressButton", Class = BUTTON },
 		{ Path = "StepLabel", Class = "TextLabel", Optional = true, Note = "l'étape (« 1/3 ») n'est pas écrite" },
 		{ Path = "ResultLabel", Class = "TextLabel", Optional = true, Note = "le résultat part en notification" },
+	} :: { Element },
+})
+
+-- L-617 (Features.TrainingTierPicker / TrainingTierPickerDev ; RobuxShopController, Controllers/RobuxShop/TrainingTiers) :
+-- vue de tous les paliers de l'entraînement, ouverte par « View all tiers » de la carte Training. Noms proposés à Clément,
+-- pas encore livrés : écran facultatif (absent ou incomplet, une version grise construite par le code aux mêmes noms). Le
+-- code montre et cache l'écran (Enabled), écrit Rule, clone List.Template en une ligne par palier (Tier_<Clé>) et y écrit
+-- TierName (« ×8 Training »), Status (« Owned », « Owned · active », « Included ») et le prix (BuyButton.Price).
+table.insert(UI.Screens, {
+	Name = "UI_TrainingTiers",
+	Class = "ScreenGui",
+	Optional = true,
+	Elements = {
+		{ Path = "Root", Class = "GuiObject" },
+		{ Path = "Root.Title", Class = "TextLabel", Optional = true, Note = "pas de titre (le code ne l'écrit pas)" },
+		{ Path = "Root.Rule", Class = "TextLabel", Optional = true, Note = "la règle « Your highest tier applies » n'est pas montrée" },
+		{ Path = "Root.List", Class = "GuiObject" },
+		{ Path = "Root.List.Template", Class = "GuiObject", Template = true },
+		{ Path = "Root.List.Template.TierName", Class = "TextLabel" },
+		{ Path = "Root.List.Template.Status", Class = "TextLabel", Optional = true, Note = "ni « Owned » ni « Included » : la ligne n'a que son bouton, caché" },
+		{ Path = "Root.List.Template.BuyButton", Class = BUTTON },
+		{ Path = "Root.List.Template.BuyButton.Price", Class = "TextLabel", Optional = true, Note = "le prix s'écrit sur BuyButton (TextButton)" },
+		{ Path = "Root.CloseButton", Class = BUTTON, Optional = true, Note = "la vue se ferme avec la boutique seulement" },
 	} :: { Element },
 })
 

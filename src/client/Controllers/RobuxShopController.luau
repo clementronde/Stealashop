@@ -34,7 +34,11 @@
 --                  qui attend le plus (attribut OpenNowReadyAt) ;
 --       Price      prix en Robux : celui de Roblox (MarketplaceService:GetProductInfoAsync, gardé en
 --                  cache) quand l'Id existe, sinon celui de la Config ; Ouvrir maintenant : le palier de
---                  l'attente restante (Monetization.OpenNowTier) ;
+--                  l'attente restante (Monetization.OpenNowTier) ; L-617 (Features.RobuxPriceStrict,
+--                  Monetization.PriceStrict) : boutique ouverte, offre en vente (Id ≠ 0, ni « Soon » ni jeu TEST) dont
+--                  le prix n'est pas (encore) lu chez Roblox : « Buy », jamais le prix de la Config (Ouvrir
+--                  maintenant sans colis : le prix Roblox de son premier palier créé, sinon « Buy ») ; la vitrine
+--                  garde le prix de la Config ;
 --       BuyButton  ouvre la fenêtre d'achat de Roblox (PromptGamePassPurchase, PromptProductPurchase) ;
 --                  Id à 0 : pas d'achat, « Soon » à la place du prix (vitrine, plus haut) et une ligne
 --                  dans la sortie en Studio. Ouvrir maintenant sans colis à ouvrir : visible (vague 71) ;
@@ -45,6 +49,13 @@
 --     L-547 (Features.TrainingTiers) : une seule carte Training dans Gamepasses, le palier suivant le plus haut
 --     possédé (×2 → ×64, Monetization.TrainingCardKey : nom, effet, prix et icône UI_Icon_GP_x{N}Training de ce
 --     palier) ; le dernier possédé (×64) : « Owned ». Palier pas encore créé (Id 0) : « Soon ».
+--     L-617 (Features.TrainingTierPicker, Monetization.TrainingPicker) : la carte Training écrit dans Effect
+--     « Treadmill gains: ×A → ×B » (A = gain actuel, Monetization.TrainingMultiplier ; B = celui du palier de la carte ;
+--     ×64 possédé : « Treadmill gains: ×64 ») et montre TiersButton (« View all tiers » ; caché sur les autres cartes ;
+--     absent du Template : un bouton gris du code, attribut CodeFallback) qui ouvre la vue de tous les paliers
+--     (RobuxShop/TrainingTiers, écran UI_TrainingTiers) : achat direct de n'importe quel palier au-dessus du plus haut
+--     possédé, par le même chemin qu'une carte (jeu TEST, vitrine, Id 0 : rien). La vue suit les mises à jour des cartes
+--     (chaque seconde, attributs Pass<Clé>) et se ferme avec la boutique.
 --     Les cartes suivent les attributs du Player (Pass…, StarterPackEndsAt, OpenNowReadyAt, Income) et
 --     se mettent à jour chaque seconde tant que l'écran est ouvert ;
 --   - les cartes d'exemple de la maquette (Preview_*, à côté du Template) sont retirées de la copie du
@@ -148,6 +159,41 @@ do
 			springOf = (loaded :: any).Spring
 		end
 	end
+end
+
+-- L-617 (Monetization.TrainingPicker) : vue de tous les paliers de l'entraînement (RobuxShop/TrainingTiers), chargée à la
+-- première ouverture, sans require statique (absente : le bouton « View all tiers » ne fait rien).
+type TiersApi = {
+	owned: (key: string) -> boolean,
+	price: (id: number) -> number?,
+	buy: (key: string) -> (),
+	unavailable: () -> string?,
+	displayOrder: number?,
+}
+type TiersView = {
+	ScreenName: string,
+	Open: (api: TiersApi) -> (),
+	Close: () -> (),
+	IsOpen: () -> boolean,
+	Refresh: () -> (),
+}
+local tiersView: TiersView? = nil
+local tiersLoaded = false
+local function trainingTiersView(): TiersView?
+	if not tiersLoaded then
+		tiersLoaded = true
+		local folder = script.Parent:FindFirstChild("RobuxShop")
+		local module = if folder then folder:FindFirstChild("TrainingTiers") else nil
+		if module and module:IsA("ModuleScript") then
+			local ok, loaded = pcall(require, module)
+			if ok and type(loaded) == "table" then
+				tiersView = loaded :: any
+			elseif not ok then
+				warn(`[RobuxShop] RobuxShop/TrainingTiers : {loaded}`)
+			end
+		end
+	end
+	return tiersView
 end
 
 -- Onglet (Monetization.Tab), en texte : l'ancien solveur élargit ses valeurs d'un module à l'autre.
@@ -318,6 +364,16 @@ local CRATE_FEATURE = Monetization.Crate.Live == true
 -- (aucune fenêtre d'achat de Roblox, aucune lueur). Texte en anglais (L-036), demandé par Cantin.
 local PURCHASES_OFF = Monetization.PurchasesDisabled == true
 local TEST_TEXT = "Not available in test"
+-- L-617 (Cantin, 05/12) : carte Training (Features.TrainingTierPicker) et prix sûrs (Features.RobuxPriceStrict). Textes
+-- en anglais (L-036), V0 de Cantin.
+local TRAINING_PICKER = Monetization.TrainingPicker == true
+local PRICE_STRICT = Monetization.PriceStrict == true
+local BUY_TEXT = "Buy" -- à la place d'un prix pas encore lu chez Roblox
+local TRAINING_EFFECT_TEXT = { Gain = "Treadmill gains: ×%d → ×%d", Max = "Treadmill gains: ×%d" }
+local TIERS_BUTTON = "TiersButton" -- nom proposé à Clément (Contract/UI, carte de GamepassesSection)
+local TIERS_BUTTON_TEXT = "View all tiers"
+local TIERS_SCREEN = "UI_TrainingTiers" -- écran de la vue (RobuxShop/TrainingTiers.ScreenName), éteint à son arrivée
+local CODE_FALLBACK_ATTRIBUTE = "CodeFallback" -- posé sur le bouton gris construit ici
 
 -- Achat réel permis pour cette offre : boutique ouverte, ou lot de la caisse allumée.
 local function liveFor(offer: Offer): boolean
@@ -749,7 +805,7 @@ local function robloxPrice(id: number, isPass: boolean): number?
 			prices[id] = price
 			refreshCards()
 		else
-			reportOnce(`price:{id}`, `[RobuxShop] prix de {id} pas lu chez Roblox ({if ok then "pas de PriceInRobux" else tostring(info)}) : prix de la Config affiché`)
+			reportOnce(`price:{id}`, `[RobuxShop] prix de {id} pas lu chez Roblox ({if ok then "pas de PriceInRobux" else tostring(info)}) : {if PRICE_STRICT then `« {BUY_TEXT} » affiché` else "prix de la Config affiché"}`)
 			task.delay(30, function()
 				fetching[id] = nil -- nouvel essai à la prochaine mise à jour (V0 : 30 s)
 			end)
@@ -758,7 +814,21 @@ local function robloxPrice(id: number, isPass: boolean): number?
 	return nil
 end
 
+-- L-617 (Monetization.TrainingPicker) : « Treadmill gains: ×A → ×B » de la carte Training (A = gain actuel, B = celui du
+-- palier de la carte) ; palier de la carte possédé (le dernier, ×64) : « Treadmill gains: ×A ».
+local function trainingEffect(pass: Pass): string
+	local current = math.floor(Monetization.TrainingMultiplier(passOwned))
+	if passOwned(pass.Key) then
+		return string.format(TRAINING_EFFECT_TEXT.Max, current)
+	end
+	return string.format(TRAINING_EFFECT_TEXT.Gain, current, math.floor(pass.Multiplier or 1))
+end
+
 local function effectOf(offer: Offer): string
+	local pass = offer.pass
+	if TRAINING_PICKER and pass and Monetization.IsTrainingTier(offer.key) then
+		return trainingEffect(pass)
+	end
 	local product = offer.product
 	if product == nil then
 		return offer.effect
@@ -824,7 +894,31 @@ local function refreshCard(card: Card)
 	local offer = card.offer
 	local id, isPass, configPrice = purchaseOf(offer)
 	-- Vitrine : jamais de lecture chez Roblox, le prix de la Config.
-	local price = if liveFor(offer) and id and id ~= 0 then robloxPrice(id, isPass) or configPrice else configPrice
+	local fetched = if liveFor(offer) and id and id ~= 0 then robloxPrice(id, isPass) else nil
+	local price = fetched or configPrice
+	-- L-617 (Monetization.PriceStrict) : offre en vente dont le prix n'est pas lu chez Roblox : « Buy » (strictBuy), jamais
+	-- le prix de la Config. Ouvrir maintenant sans colis (id nil) : le prix Roblox de son premier palier créé.
+	local strictBuy = false
+	if PRICE_STRICT and liveFor(offer) then
+		local shownId = id
+		local tiers = if id == nil and offer.product then (offer.product :: Product).Tiers else nil
+		if tiers then
+			for _, tier in tiers do
+				if tier.Id ~= 0 then
+					shownId = tier.Id
+					break
+				end
+			end
+		end
+		if shownId and shownId ~= 0 then
+			local known = if shownId == id then fetched else robloxPrice(shownId, false)
+			if known then
+				price = known
+			else
+				strictBuy = true
+			end
+		end
+	end
 	if offer.displayName ~= "" then
 		setText(card.frame, "ItemName", offer.displayName)
 	end
@@ -844,7 +938,7 @@ local function refreshCard(card: Card)
 	else
 		card.soonUntil = nil
 		card.soonText = nil
-		setText(card.frame, "Price", tostring(math.floor(price)))
+		setText(card.frame, "Price", if strictBuy then BUY_TEXT else tostring(math.floor(price)))
 	end
 	if card.buy ~= card.frame then
 		local owned = owns(offer)
@@ -959,6 +1053,108 @@ local function buy(card: Card)
 	end
 end
 
+-- L-617 : achat d'un palier depuis la vue de tous les paliers, par le même chemin qu'une carte de gamepass (jeu TEST,
+-- vitrine, Id 0 ou déjà possédé : rien ; la ligne montre déjà pourquoi), puis la fenêtre d'achat de Roblox.
+local function buyTier(key: string)
+	if PURCHASES_OFF then
+		reportOnce("test", `[RobuxShop] jeu TEST (Config/ProductIds.PurchasesDisabled) : pas d'achat, « {TEST_TEXT} »`)
+		return
+	end
+	local pass = Monetization.PassByKey[key]
+	if pass == nil or not Monetization.IsTrainingTier(key) or passOwned(key) then
+		return
+	end
+	if not LIVE then
+		reportOnce("preview", `[RobuxShop] vitrine (Features.RobuxShop = false, RobuxShopPreview = true) : pas d'achat, « {SOON_TEXT} » à la place du prix`)
+		return
+	end
+	if pass.Id == 0 then
+		reportOnce(`id0:{key}`, `[RobuxShop] {key} : Id à 0 dans Config/Monetization (pas encore créé sur le Creator Hub) : pas d'achat`)
+		return
+	end
+	showPurchaseGlow()
+	local ok, err = pcall(function()
+		MarketplaceService:PromptGamePassPurchase(localPlayer, pass.Id)
+	end)
+	if not ok and IS_STUDIO then
+		warn(`[RobuxShop] fenêtre d'achat de {key} ({pass.Id}) : {err}`)
+	end
+end
+
+local TIERS_API: TiersApi = {
+	owned = passOwned,
+	price = function(id: number): number?
+		return if LIVE and not PURCHASES_OFF then robloxPrice(id, true) else nil
+	end,
+	buy = buyTier,
+	unavailable = function(): string?
+		if PURCHASES_OFF then
+			return TEST_TEXT
+		end
+		return if LIVE then nil else SOON_TEXT
+	end,
+	displayOrder = nil,
+}
+
+-- L-617 : ouvre la vue de tous les paliers (au-dessus de l'écran de la boutique pour la version grise du code).
+local function openTiers()
+	local tiers = trainingTiersView()
+	local current = shop
+	if tiers == nil or not isOpen or current == nil then
+		return
+	end
+	TIERS_API.displayOrder = current.gui.DisplayOrder
+	tiers.Open(TIERS_API)
+end
+
+local function refreshTiers()
+	local tiers = if TRAINING_PICKER then tiersView else nil
+	if tiers and tiers.IsOpen() then
+		tiers.Refresh()
+	end
+end
+
+local function closeTiers()
+	local tiers = tiersView
+	if tiers then
+		tiers.Close()
+	end
+end
+
+-- L-617 : TiersButton de la carte (Clément) montré sur la carte Training seulement ; absent du Template : un bouton gris
+-- du code en bas à gauche de la carte Training (Scale, au moins 44 px de haut, attribut CodeFallback).
+local function bindTiersButton(frame: GuiObject, offer: Offer)
+	local isTraining = TRAINING_PICKER and offer.pass ~= nil and Monetization.IsTrainingTier(offer.key)
+	local button = guiObject(frame, TIERS_BUTTON)
+	if not isTraining then
+		setVisible(button, false)
+		return
+	end
+	if button == nil then
+		local made = Instance.new("TextButton")
+		made.Name = TIERS_BUTTON
+		made.AnchorPoint = Vector2.new(0, 1)
+		made.Position = UDim2.fromScale(0.04, 0.97)
+		made.Size = UDim2.fromScale(0.5, 0.12)
+		made.ZIndex = 10
+		made.BackgroundColor3 = Color3.fromRGB(90, 90, 90)
+		made.TextColor3 = Color3.fromRGB(255, 255, 255)
+		made.TextScaled = true
+		made.Font = Enum.Font.GothamBold
+		made.Text = TIERS_BUTTON_TEXT
+		made:SetAttribute(CODE_FALLBACK_ATTRIBUTE, true)
+		local minSize = Instance.new("UISizeConstraint")
+		minSize.MinSize = Vector2.new(0, 44)
+		minSize.Parent = made
+		made.Parent = frame
+		button = made
+	else
+		setText(frame, TIERS_BUTTON, TIERS_BUTTON_TEXT)
+	end
+	setVisible(button, true)
+	onClick(button, openTiers)
+end
+
 -- Carte clonée depuis `template`, posée dans le parent du Template.
 local function cloneCard(current: Shop, template: GuiObject, offer: Offer): Card
 	local frame = template:Clone()
@@ -980,6 +1176,9 @@ local function cloneCard(current: Shop, template: GuiObject, offer: Offer): Card
 	onClick(card.buy, function()
 		buy(card)
 	end)
+	if TRAINING_PICKER or Find.path(frame, TIERS_BUTTON) ~= nil then
+		bindTiersButton(frame, offer) -- L-617 ; interrupteur coupé : TiersButton de Clément caché, rien d'autre
+	end
 	table.insert(current.cards, card)
 	refreshCard(card)
 	frame.Parent = template.Parent
@@ -1220,11 +1419,12 @@ refreshCards = function()
 	end
 	if current.state ~= v2State() then
 		buildV2(current)
-		return
+	else
+		for _, card in current.cards do
+			refreshCard(card)
+		end
 	end
-	for _, card in current.cards do
-		refreshCard(card)
-	end
+	refreshTiers() -- L-617 : la vue de tous les paliers suit (chaque seconde, attributs Pass<Clé>, prix lus)
 end
 
 -- Vague 73 (a253, L-242 point 3, L-243, L-247 point 1) : rayons et caisse 3D -------------------------------------
@@ -1441,6 +1641,7 @@ end
 
 local function closeShop()
 	isOpen = false
+	closeTiers() -- L-617 : la vue de tous les paliers se ferme avec la boutique
 	setCrateRainbow(false)
 	local current = shop
 	if current then
@@ -1821,6 +2022,8 @@ function RobuxShopController.Start()
 			bind(child :: ScreenGui)
 		elseif child.Name == RETIRED_SCREEN then
 			(child :: ScreenGui).Enabled = false -- a438 : l'ancien écran reste éteint
+		elseif child.Name == TIERS_SCREEN and TRAINING_PICKER then
+			(child :: ScreenGui).Enabled = false -- L-617 : la vue des paliers s'ouvre par « View all tiers » seulement
 		elseif child.Name == HUD then
 			bindHud(child)
 		end
@@ -1828,6 +2031,10 @@ function RobuxShopController.Start()
 	local existing = findScreen(playerGui)
 	if existing then
 		bind(existing)
+	end
+	local tiersScreen = if TRAINING_PICKER then playerGui:FindFirstChild(TIERS_SCREEN) else nil
+	if tiersScreen and tiersScreen:IsA("ScreenGui") then
+		(tiersScreen :: ScreenGui).Enabled = false -- L-617
 	end
 	local retired = playerGui:FindFirstChild(RETIRED_SCREEN)
 	if retired and retired:IsA("ScreenGui") then
