@@ -1046,6 +1046,14 @@ local Features = {
 	ShopDefenseMark = false,
 	-- L-605 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ShopDefenseMarkDev = true,
+	-- L-606 (Clément, 03/12 : « la vitre est juste pareil, juste il y a un texte ») : une grille de fer tombe devant la
+	-- porte d'une boutique de joueur verrouillée (verrou du propriétaire, attribut LockedUntil de la parcelle) et, chez le
+	-- seul voleur interdit de cette boutique (RobCooldown_<PlotIndex>, « ROB AGAIN IN »), pendant son interdiction.
+	-- Visuel local seulement (ShopLockGateController) : copie de WIN_Plot_LockGate de Clément, sinon une grille V0 en
+	-- barres. Éteint en PROD (décision C2) ; false = aucune grille, exactement comme avant (le texte seul).
+	ShopLockGate = false,
+	-- L-606 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ShopLockGateDev = true,
 }
 
 export type Features = typeof(Features)

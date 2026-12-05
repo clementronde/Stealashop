@@ -1027,6 +1027,21 @@ local ShopGuards: ModelSpec = {
 }
 Models.ShopGuards = ShopGuards
 table.insert(Models.List, table.find(Models.List, WeaponShopCounter) or #Models.List + 1, ShopGuards)
+-- L-606 (Clément, 03/12 ; nom proposé à Clément, facultatif) : grille de fer (ou porte en fer) qui tombe devant la porte d'une
+-- boutique verrouillée, ReplicatedStorage/Assets (n'importe quel sous-dossier). ShopLockGateController (client) en pose une
+-- copie locale, vidée de ses scripts, sans collision, mise à la largeur de la porte (PlotDoor/Window) : pivot en bas au
+-- centre, face avant (−Z) vers la rue (10.1). Absente : une grille V0 en barres construite par le code. Contrôlée quand
+-- elle est là, pas attendue.
+local PlotLockGate: ModelSpec = {
+	Key = "PlotLockGate",
+	Label = "grille de la boutique verrouillée",
+	Category = "Parcelles",
+	Names = { "WIN_Plot_LockGate" },
+	Class = "Model",
+	Parts = {},
+}
+Models.PlotLockGate = PlotLockGate
+table.insert(Models.List, table.find(Models.List, WeaponShopCounter) or #Models.List + 1, PlotLockGate)
 -- Cabine d'essayage (a411, vague GC6, L-113 ; noms proposés à Clément, pas encore livrés) : tout est facultatif, rien
 -- n'est contrôlé tant que le modèle n'existe pas.
 --   Cabine : un Model (ou une pièce) nommé FittingRoom (Config/Disguise.Cabin.ModelName), n'importe où dans la parcelle
