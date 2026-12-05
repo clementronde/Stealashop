@@ -140,6 +140,41 @@ local Guards = {
 			FadeOut = 0.6, -- s, à la sortie, la capture ou la réapparition
 		},
 	},
+
+	-- Cantin (05/12 : « il faut que le vigile ait une vraie lampe torche lorsqu'il patrouille » ; Features.GuardFlashlight /
+	-- GuardFlashlightDev ; Guard/Flashlight). Une lampe torche tenue en main droite par les vigiles de magasin (de jour)
+	-- et de nuit ; le vigile de jour la garde allumée pendant toute sa ronde (plus seulement en alerte). Le faisceau du
+	-- code part d'un Attachment du HumanoidRootPart posé là où se trouve la lentille quand le bras est au repos, vers
+	-- l'avant du vigile (il ne balance pas avec la marche) ; la détection du vigile de jour part du même point (la lampe
+	-- dit vrai). Toutes les valeurs sont V0, à régler avec Cantin et Clément.
+	Flashlight = {
+		-- Lampe de Clément, prise si elle est là : dans le modèle du vigile (alors laissée telle quelle), sinon dans
+		-- ReplicatedStorage/Assets/Guards (copiée et soudée à la main) : une pièce ou un Model, Handle (pièce tenue, avant
+		-- = −Z) et HitPoint (Attachment à la lentille), comme les autres TOOL_, plus un Attachment Grip facultatif (repère de prise,
+		-- avant = −Z) si Handle est tourné autrement. Absente : la version grise ci-dessous.
+		ModelName = "TOOL_Guard_Flashlight",
+		Hand = "RightHand", -- R15
+		-- Pièce tenue (Handle) par rapport à la main : un peu sous la paume, dépassant vers l'avant (studs, avant = −Z).
+		Grip = CFrame.new(0, -0.15, -0.45), -- V0
+		-- Origine du faisceau si la pose de repos du bras ne se lit pas (joints Motor6D) : repère du HumanoidRootPart
+		-- (droite, haut, avant = −Z). Sinon : la lentille au repos, mesurée sur le rig (taille du vigile comprise).
+		LightOffset = Vector3.new(1.5, -1, -1.1), -- V0
+		-- Version grise du code (pas de lampe livrée) : corps cylindrique sombre et lentille claire en Neon.
+		BodyLength = 1.2, -- V0 (studs)
+		BodyDiameter = 0.35, -- V0 (studs)
+		BodyColor = Color3.fromRGB(40, 40, 46), -- V0
+		LensColor = Color3.fromRGB(255, 244, 214), -- V0 : teinte de la lumière (FallbackColor, lampe de nuit)
+		LensThickness = 0.08, -- V0 (studs)
+		LensDiameter = 0.42, -- V0 (studs)
+		-- Intensité de la SpotLight du vigile de jour : celle d'aujourd'hui (Stealth.LampBrightness, sinon
+		-- Alert.FallbackBrightness) ; nuit : celle de la lampe de nuit (2).
+	},
+
+	-- Cantin (05/12, en jouant dans le DEV : « lorsque l'on choppe l'item, le vigile doit nous poursuivre, et là il
+	-- continue sa ronde » ; Features.ChaseOnTake / ChaseOnTakeDev ; GuardService._ChaseOnTake) : l'objet sorti d'un colis
+	-- d'un magasin PNJ fait toujours partir le vigile de jour de ce magasin, vu ou pas, à la fin de la grâce
+	-- Stealth.CarryGrace (comptée depuis la fin de la cinématique ; sans grâce en cours : tout de suite). Plafonds
+	-- inchangés (un vigile par voleur, SingleChaser, MaxPerStore, MaxActivePerServer). Pas de réglage propre.
 }
 
 export type Guards = typeof(Guards)
