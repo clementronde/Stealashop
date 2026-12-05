@@ -46,7 +46,8 @@
 --                                      boutique Robux est coupée (Features.RobuxShop)
 --   SetSkill (Studio, DEV, TEST)       text = Id de Config/SkillTree, value = niveau : crochet SkillTest
 --                                      (hors Studio, a506 : les mêmes dons par l'API du service, voir plus bas)
---   StartEvent                         text = Truck (value = zone, au hasard sinon : crochet TruckSpawnNow), Night
+--   StartEvent                         text = Truck (value = zone, au hasard sinon : crochet TruckSpawnNow), Van
+--                                      (fourgon blindé tout de suite : crochet ArmoredVanNow, 05/12), Night
 --                                      ou Day (value = durée en s, facultative : NightCycleService.SkipTo) ;
 --                                      vague 39 : Fortune, FortuneOpen, FortuneSeal (FortuneTowerService.Force :
 --                                      lancer, ouvrir, refermer la vitrine) ; Truck refusé pendant une vitrine.
@@ -146,6 +147,7 @@ local POTION_HOOK = "PotionTest"
 local PASS_HOOK = "MonetizationTest"
 local SKILL_HOOK = "SkillTest"
 local TRUCK_HOOK = "TruckSpawnNow"
+local VAN_HOOK = "ArmoredVanNow" -- Cantin (05/12) : crochet Studio d'ArmoredVanService (true = un fourgon tout de suite)
 -- Vague 39 : événements de la Fortune Tower → action de FortuneTowerService.Force ; vitrine en jeu (tag).
 local FORTUNE_ACTIONS: { [string]: string } = { Fortune = "Spawn", FortuneOpen = "Open", FortuneSeal = "Seal" }
 local FORTUNE_VAULT_TAG = "FortuneVault"
@@ -627,6 +629,12 @@ handlers.StartEvent = function(call: Call): (boolean, string)
 		end
 		setHook(TRUCK_HOOK, zone)
 		return true, `Truck sent to zone {zone}`
+	elseif event == "Van" then
+		if not Features.ArmoredVan then
+			return false, "Armored van is off (Features.ArmoredVan)."
+		end
+		setHook(VAN_HOOK, true) -- remplace le fourgon en jeu s'il y en a un
+		return true, "Armored van started"
 	elseif event == "Night" or event == "Day" then
 		local seconds = if call.value ~= nil and call.value > 0 then call.value else nil
 		if not NightCycleService.SkipTo(event :: string, seconds) then

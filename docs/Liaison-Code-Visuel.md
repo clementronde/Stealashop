@@ -483,6 +483,7 @@ Prochain numéro : **T-565**.
 - T-563 | Clément, à deux, jeu DEV | Barre de vie de la vitre (L-610) : frappe la vitre de la boutique de l'autre joueur → la barre apparaît au premier coup, la part perdue flashe, elle part avec l'éclat.
 - T-564 | Clément, PC, jeu DEV | Best item en noir (L-609) : devant ta boutique, l'objet du socle « BEST ITEM » a le contour noir de loin et de près.
 - T-565 | Cantin, PC, jeu DEV | Fourgon blindé au meilleur équipement (Cantin 05/12) : chaque palier est réglé pour 3 joueurs avec la meilleure arme et la meilleure aura en vente pour sa zone, qui le cassent en 20 s en frappant sans arrêt. Seuils en DEV (nouvelles armes allumées) : zone 6 = 1,2 milliard, zone 5 = 370M, zone 4 = 22,5M, zone 3 = 1,32M, zone 2 = 28 200, zone 1 = 900 (avant : 600M, 96M, 3M, 90 000, 3 000, 300). Lance le fourgon depuis le panneau admin et frappe-le avec ton équipement : la jauge doit avancer à un rythme juste, ni cassée en 2 s, ni hors d'atteinte. Calcul vérifié par les bancs a516 et a517 ; pas joué.
+- T-566 | Cantin, PC, Studio DEV | Panneau admin, bouton « Van » (section des événements, Studio seulement) : un clic lance tout de suite un fourgon blindé dans le couloir (il remplace celui en jeu s'il y en a un) ; message « Armored van started ». Sert à jouer T-565. Bancs de l'admin verts ; pas cliqué en jeu.
 
 ## 1. Attentes ouvertes
 

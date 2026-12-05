@@ -118,7 +118,8 @@ local Admin = {
 	ForceClear = "Clear",
 	-- Événements de StartEvent (Rain plus tard). Vague 39 : Fortune (une vitrine de la Fortune Tower tout de suite,
 	-- remplace celle en jeu), FortuneOpen (la vitrine fermée en jeu s'ouvre, butin), FortuneSeal (elle se referme).
-	Events = { "Truck", "Night", "Day", "Fortune", "FortuneOpen", "FortuneSeal" },
+	-- Van (Cantin, 05/12) : un fourgon blindé tout de suite (crochet ArmoredVanNow d'ArmoredVanService), Studio seulement.
+	Events = { "Truck", "Van", "Night", "Day", "Fortune", "FortuneOpen", "FortuneSeal" },
 	-- Vague 51 (a167) : Id de StartEvent qui arrête l'événement live en cours (les Id des événements live viennent
 	-- de Config/LiveEvents, ajoutés à la liste « Events » par Shared/AdminLists).
 	StopLiveEvent = "StopLive",
