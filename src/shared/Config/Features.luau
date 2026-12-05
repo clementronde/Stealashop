@@ -1150,6 +1150,13 @@ local Features = {
 	Lockpick = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	LockpickDev = true,
+	-- Cantin (05/12) : « enlever les écrans devant les magasins pour les prérequis de force et speed ». Panneaux plantés
+	-- StoreReqSign de L-108 point 5 (StoreReqSignController) : false (PROD et DEV) = plus aucun panneau posé ; les aperçus
+	-- de Clément (_PREVIEW_StoreReqSigns) restent retirés en jeu. true = les panneaux reviennent tels qu'avant. Le panneau
+	-- de stats BB_StoreInfo n'est pas touché.
+	StoreReqSigns = false,
+	-- La même chose dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	StoreReqSignsDev = false,
 }
 
 export type Features = typeof(Features)
