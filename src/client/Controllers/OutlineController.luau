@@ -145,7 +145,7 @@ local toolTarget: Instance? = nil
 local CARRIED_TAG = "CarriedItem" -- CarryService, HeldItemService (Config/HeldItem.CarriedTag)
 local OWNER_ATTRIBUTE = "OwnerUserId" -- PlotService (parcelle), DisplayService (objet exposé)
 local PINNED_HUB_NAMES: { [string]: boolean } = {} -- ENV_Hub_FreeGift et ENV_Hub_Wheel (Contract/Models)
-local OWN_KINDS: { [string]: boolean } = { PlotDoor = true, Treadmill = true, DisplayItem = true }
+local OWN_KINDS: { [string]: boolean } = { PlotDoor = true, Treadmill = true, DisplayItem = true, Rarest = true } -- L-609 : Rarest
 
 -- Noms et tags du contrat (Contract/Models), lus au départ.
 local BOX_PREFIX = "BOX_" -- nom des modèles de Clément (pas celui d'un colis en jeu : ShelfBox_xx, a451)
@@ -194,6 +194,9 @@ local function loadNames()
 	TAGS[tagOf(m.RobuxShopCounter, "RobuxShop")] = "Stall"
 	TAGS[tagOf(m.PawnShopStall, "PawnShop")] = "Stall"
 	TAGS[DISPLAY_TAG] = "DisplayItem"
+	if Outlines.PinRarest == true and Outlines.PinnedEnabled == true then
+		TAGS[Outlines.RarestTag] = "Rarest" -- L-609 : « BEST ITEM » de sa boutique, « toujours » (pinnedRank)
+	end
 	TAGS[SHELF_BOX_TAG] = "Box"
 	TAGS[SHELF_ITEM_TAG] = "ShelfItem"
 	TAGS[FLOOR_ITEM_TAG] = "FloorItem"

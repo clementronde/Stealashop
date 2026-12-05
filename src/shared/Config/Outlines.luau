@@ -63,6 +63,11 @@ local Outlines = {
 	PinnedEnabled = (Features.BdOutlines == true or (Features.BdOutlinesDev == true and ProductIds.IsDev == true))
 		and (Features.BdOutlinesHub == true or (Features.BdOutlinesHubDev == true and ProductIds.IsDev == true)),
 	MaxPinned = 40, -- V0 : 6 stands, outil, objet porté, porte, présentoir, panneau, tapis et jusqu'à 24 objets exposés
+	-- L-609 : l'objet du grand socle « BEST ITEM » de la boutique du joueur local (tag RarestItem, Config/Vfx.Rarest.CopyTag)
+	-- est aussi « toujours » (rang des éléments de la boutique, 1 Highlight de plus sous MaxPinned). Features.BdOutlinesRarest
+	-- ou BdOutlinesRarestDev (jeu DEV), avec PinnedEnabled.
+	PinRarest = (Features.BdOutlinesRarest == true or (Features.BdOutlinesRarestDev == true and ProductIds.IsDev == true)),
+	RarestTag = "RarestItem", -- Config/Vfx.Rarest.CopyTag
 
 	-- Invite affichée (ProximityPromptService.PromptShown) : l'élément de la liste qui la contient ; sinon (invite
 	-- posée à côté, comme celle d'un colis, sur le ShelfSlot_xx de son rayon) l'élément de la liste le plus proche de

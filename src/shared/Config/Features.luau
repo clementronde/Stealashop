@@ -330,6 +330,13 @@ local Features = {
 	BdOutlinesHub = false,
 	-- a473 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
 	BdOutlinesHubDev = true,
+	-- L-609 (Clément, 03/12 : « le best item devant notre shop doit avoir le contour noir ») : l'objet du grand socle
+	-- « BEST ITEM » (copie RarestItem posée par VfxController sur RarestDisplay/ItemPoint) de la boutique du joueur local
+	-- est un contour « toujours » (Config/Outlines.PinRarest), dans la zone safe, avec ceux de BdOutlinesHub. Demande
+	-- aussi BdOutlinesHub ou BdOutlinesHubDev. Interrupteur PROD (partout) : false (règle C2) ; false = comme avant.
+	BdOutlinesRarest = false,
+	-- L-609 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
+	BdOutlinesRarestDev = true,
 	-- a483 (décision de Cantin du 25/11, remplace la règle 6.1) : le contour rouge d'un objet volé à un joueur n'est vu
 	-- que par la victime (Shared/StolenOutline : plus posé par CarryService, posé par le client de la victime seule,
 	-- TheftAlertController) ; vol chez le bot : personne. Interrupteur PROD (partout) : false (règle C2) ; false = vu de
