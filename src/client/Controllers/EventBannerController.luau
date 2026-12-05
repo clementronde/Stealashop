@@ -47,10 +47,36 @@ local VAN_ID = "ArmoredVan" -- a425
 
 -- a425 : Config/ArmoredVan, protégée (absente d'un faux arbre de banc : pas de fourgon dans la bannière).
 type VanBanner = { StateAttribute: string, EndsAtAttribute: string, Banner: { [string]: { Title: string, Effect: string } } }
+-- L-598 (Clément, 02/12) : le fourgon n'est dans la bannière que si Features.ArmoredVanBanner (partout) ou
+-- ArmoredVanBannerDev (jeu DEV, Config/ProductIds.IsDev) est allumé (éteints). Config/Features absente (faux arbre de
+-- banc) : comportement d'avant, fourgon montré.
+local function vanBannerOn(config: Instance): boolean
+	local featuresModule = config:FindFirstChild("Features")
+	if featuresModule == nil then
+		return true
+	end
+	local ok, features = pcall(require, featuresModule :: any)
+	if not ok or type(features) ~= "table" then
+		return false
+	end
+	if (features :: any).ArmoredVanBanner == true then
+		return true
+	end
+	if (features :: any).ArmoredVanBannerDev ~= true then
+		return false
+	end
+	local ids = config:FindFirstChild("ProductIds")
+	if ids == nil then
+		return false
+	end
+	local okIds, result = pcall(require, ids :: any)
+	return okIds and type(result) == "table" and (result :: any).IsDev == true
+end
+
 local function loadVan(): VanBanner?
 	local ok, value = pcall(function(): any
 		local config = Shared:FindFirstChild("Config")
-		if config == nil or config:FindFirstChild("ArmoredVan") == nil then
+		if config == nil or config:FindFirstChild("ArmoredVan") == nil or not vanBannerOn(config) then
 			return nil
 		end
 		return require(Shared:WaitForChild("Config"):WaitForChild("ArmoredVan")) :: any

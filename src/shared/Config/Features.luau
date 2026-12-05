@@ -209,6 +209,10 @@ local Features = {
 	ArmoredVanV2 = false,
 	-- a516 : la même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
 	ArmoredVanV2Dev = true,
+	-- L-598 (Clément, 02/12) : le fourgon dans la bannière d'événement UI_EventBanner (« HEIST OF THE CENTURY », Soon et
+	-- Road, EventBannerController). Éteint partout : la bannière ne le montre plus ; true = comme avant (sans republier).
+	ArmoredVanBanner = false,
+	ArmoredVanBannerDev = false,
 	-- a595 (audit réseau et fps L-561, L-563) : gros mouvements joués chez chaque client au lieu d'être répliqués image par
 	-- image (Shared/ClientMotion, ClientMotionController ; le serveur garde la solidité, les coups et la casse). Chacun :
 	-- interrupteur PROD (partout) à false (règle C2 : pas encore de test humain), variante …Dev allumée dans le jeu DEV
