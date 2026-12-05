@@ -33,3 +33,16 @@ _(à remplir par l'agent)_
 
 ## Tests
 _(texte sans numéro)_ Clément, PC, jeu DEV : prends tour à tour la rame, la machette et la massue tiki, reste immobile → l'arme repose sur l'épaule et ne traverse ni la tête ni le buste.
+
+## Ressources roblox-ai (05/12)
+Note complète : `StealAShop-Art/_Vault/References/roblox-ai/Animation_videos_X_roblox-ai.md` (planches dans `StealAShop-Art/References/roblox-ai/_planches/anim/`). Œuvres à leurs auteurs : on prend la technique, on ne copie rien.
+
+- **À suivre : `x-refs/media/animation/2126042554898719025-1.mp4`** (NothingS_ecial, jeu « arme tenue », batte sur l'épaule). Planche `xanim_2126042554898719025_idle_batte_epaule.jpg`.
+  - Main au niveau de l'épaule, avant-bras presque vertical, coude estimé à 105-120° (colle avec 103-120°), bras un peu écarté du flanc.
+  - Idle quasi immobile sur 2 s (respiration de ±1° au torse) : une boucle de 2 s sans geste suffit.
+  - Vue de face seulement : l'inclinaison de l'arme vers l'arrière n'est pas lisible, à contrôler de profil chez nous.
+  - Piège : sa batte touche le casque et la nuque ; chez nous 0,2 stud de marge, donc le manche s'appuie sur le haut de l'épaule.
+- **Course avec l'arme** (même vidéo, `…course_batte_8ips.jpg`) : le poing porteur reste collé à l'épaule dans toutes les images, seuls le bras libre, les jambes et le rebond du torse travaillent. Même règle que `CarryRun`.
+- **Retour « arme basse → épaule »** (même vidéo, `…pose_batte_vers_epaule_15ips.jpg`, lecture à 15 i/s, durées reconverties à 30 i/s) : descente 14 images, balayage vers l'extérieur 8, montée de l'avant-bras 6, pose sur l'épaule 6, calage avec dépassement de 1 à 2° puis retour 8. Environ 0,9 s de la main basse à l'épaule. Un arc, pas une ligne droite.
+- **Épéiste « n'importe quel objet »** (`2079585267808125019-1.mp4`) : poses fondées sur la position de la main, pas sur la forme de l'arme ; avant-bras vertical, objet loin du visage. Bon modèle pour 14 armes avec une Grip chacune.
+- Limites : durées estimées à l'œil sur des vidéos compressées (±2 images à 30 i/s) ; aucune vidéo ne donne un angle d'épaule mesuré. Les critères de validation ci-dessus restent la référence.

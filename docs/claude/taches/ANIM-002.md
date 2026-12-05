@@ -38,3 +38,14 @@ _(à remplir par l'agent)_
 
 ## Tests
 _(texte sans numéro, après la publication et le code)_
+
+## Ressources roblox-ai (05/12)
+Note complète : `StealAShop-Art/_Vault/References/roblox-ai/Animation_videos_X_roblox-ai.md` (planches dans `StealAShop-Art/References/roblox-ai/_planches/anim/`). Œuvres à leurs auteurs : technique seulement.
+
+- **Walk** : `2075413164418633932-1.mp4` (Synween, course et marche R15 refaites ; coudes estimés 80-100° en course, buste penché de 10 à 15°, bras opposés aux jambes) ; poses d'un pas dans `motion-references/animation/tutorials--creating-character-animations--LeftStepSequence.png` (Contact, Low, Passing, High). Marche : même squelette, amplitude plus faible.
+- **Walk avec le haut du corps à part** : `2078214011770880065-1.mp4` (NOR0i_) : mains jointes devant la poitrine, torse presque immobile, seules les jambes font le cycle (un pas double ≈ 1 s, estimé à 6 i/s). Même principe que `CarryRun`, utile si le passant tient quelque chose.
+- **Look et Flee** : `2017377745194405953-1.mp4` (WitheraldZ) : la peur se lit au visage, puis aux mains levées devant la poitrine, coudes écartés ; le regard précède la tête, la tête précède le torse. Ordre à garder : tête, épaules, jambes. Durées non mesurées (vue à 1 i/s).
+- **Flee, départ** : `1872626847097475325-1.mp4` (CVswhndja), planche `xanim_1872626847097475325_atterrissage_20ips.jpg` : redressement 6 images, pliage des genoux 3 images, envol 3 images (reconverties à 30 i/s). Un pliage bref avant le départ rend la fuite lisible.
+- **Shout** : `2128685430979846608-1.mp4` (lucasda_coolest, expressions) : perso trop petit pour mesurer. Rien à en tirer de chiffré ; garder visage neutre pour l'aperçu (règle du contrat) et poser le marqueur sur l'image de la bouche ouverte au maximum.
+- IK : `motion-references/animation/animation--inverse-kinematics--elbow-natural-pose.png` contre `elbow-unnatural-pose.png` pour le contrôle coude en charnière (le Flee et le Shout lèvent un bras : racine du bras à regarder).
+- Limites : durées à l'œil, aucune vidéo ne montre un passant R15 de ce type ; à valider sur nos images de Studio.
