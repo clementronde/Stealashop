@@ -263,6 +263,15 @@ local Shatter = {
 		UpdateInterval = 0.2, -- V0 : contrôle de la distance
 		TweenTime = 0.12, -- V0 : glissement de Fill
 	},
+	-- L-610 (Clément, 03/12 ; Features.GlassHealthBar / …Dev) : barre de vie BB_GlassHealth des boutiques de joueurs
+	-- (WindowController), à la place de BB_WindowHP (repli). Valeurs de la ligne de liaison.
+	GlassHealth = {
+		Template = "BB_GlassHealth", -- ReplicatedStorage/Assets/UI (Contract/UI)
+		ShowDistance = 25, -- visible à moins de 25 studs de la vitre, ou dès qu'elle est entamée
+		FlashTime = 0.2, -- la part perdue flashe en blanc (Bar.Flash) puis se vide en 0,2 s
+		ShakePixels = 3, -- tremblement de la barre pendant le flash
+		FillWidthAttribute = "FillWidth", -- largeur de Bar.Fill pleine (Scale X), posée par Clément (0,93)
+	},
 }
 
 export type Shatter = typeof(Shatter)

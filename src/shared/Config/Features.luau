@@ -1054,6 +1054,13 @@ local Features = {
 	ShopLockGate = false,
 	-- L-606 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ShopLockGateDev = true,
+	-- L-610 (Clément, 03/12 ; apparence seulement) : barre de vie BB_GlassHealth de Clément au-dessus de la porte des
+	-- boutiques de joueurs (WindowController : Bar.Fill jusqu'à FillWidth, Bar.Label « 7/40 HP », part perdue en blanc
+	-- Bar.Flash puis vidée en 0,2 s avec un tremblement de 3 px, visible à 25 studs ; Config/Shatter.GlassHealth).
+	-- Éteint en PROD (décision C2) ; false, ou BB_GlassHealth pas livrée = BB_WindowHP, exactement comme avant.
+	GlassHealthBar = false,
+	-- L-610 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GlassHealthBarDev = true,
 }
 
 export type Features = typeof(Features)

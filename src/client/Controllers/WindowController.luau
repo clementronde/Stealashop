@@ -33,6 +33,13 @@
 -- 02/12 (L-588, vitrines de la zone 1 « le marché » à 77 × 34 studs) : un magasin PNJ peut aussi recevoir un
 -- `HealthBarPoint` (Attachment ou pièce, n'importe où dans son modèle) ; la barre s'y accroche alors, comme sur une
 -- boutique de joueur. Sans lui : à la vitre, comme avant.
+-- 05/12 (L-610, apparence seulement ; Features.GlassHealthBar, ou GlassHealthBarDev dans le jeu DEV, relu à chaque tour) :
+-- sur une boutique de joueur, une copie de BB_GlassHealth de Clément (Config/Shatter.GlassHealth) à la place de BB_WindowHP,
+-- au même point d'accroche, taille et décalage du modèle gardés : Bar.Fill va de 0 à FillWidth (attribut de Clément) selon
+-- PV / PV max, Bar.Label écrit « 7/40 HP » ; à chaque perte, la part perdue est couverte par Bar.Flash (blanc) qui se vide
+-- en GlassHealth.FlashTime s pendant que Bar tremble de GlassHealth.ShakePixels px ; visible entamée ou à moins de
+-- GlassHealth.ShowDistance studs, cachée à la casse. Interrupteur éteint, ou BB_GlassHealth pas livrée : BB_WindowHP.
+-- Changement de l'un ou de l'autre en jeu : la barre est refaite au tour suivant. Magasins PNJ : rien ne change.
 --
 -- API (client) :
 --   WindowController.GetHP(windowId) -> (hp: number?, maxHp: number?)
@@ -63,6 +70,21 @@ local UI = require(Contract:WaitForChild("UI"))
 local Shatter = require(Shared:WaitForChild("Config"):WaitForChild("Shatter"))
 local Format = require(Shared:WaitForChild("Format"))
 
+-- L-610 : interrupteur GlassHealthBar (Config/Features, ou …Dev dans le jeu DEV), relu à chaque tour. Modules chargés
+-- s'ils sont là (bancs à liste de modules fixe) : sans eux, BB_WindowHP comme avant.
+local function optionalConfig(name: string): any
+	local module = Shared:WaitForChild("Config"):FindFirstChild(name)
+	if module and module:IsA("ModuleScript") then
+		local ok, result = pcall(require, module :: any)
+		if ok and type(result) == "table" then
+			return result
+		end
+	end
+	return nil
+end
+local FeaturesCfg: any = optionalConfig("Features") or {}
+local ProductIdsCfg: any = optionalConfig("ProductIds") or {}
+
 type HPListener = (windowId: string, hp: number, maxHp: number) -> ()
 type HitListener = (windowId: string, point: Vector3, hitter: Player?) -> ()
 type BrokenListener = (windowId: string, impactPoint: Vector3) -> ()
@@ -83,6 +105,17 @@ type Entry = {
 	PointDirty: boolean, -- HealthBarPoint à chercher (au début, puis quand une pièce de ce nom arrive)
 	Anchor: Attachment?, -- notre point fixe dans Workspace.Terrain (sans HealthBarPoint)
 	Connections: { RBXScriptConnection },
+	-- L-610 : barre BB_GlassHealth des boutiques de joueurs (Kind = "Glass"), sinon BB_WindowHP (Kind = "WindowHP").
+	Kind: string?, -- modèle de la barre posée
+	Bar: GuiObject?, -- Bar : le fond, qui tremble
+	Flash: GuiObject?, -- Bar.Flash : la part perdue, en blanc
+	FillWidth: number, -- largeur de Fill pleine (Scale X) ; 1 pour BB_WindowHP
+	FillLeft: number, -- bord gauche de Fill (Scale X)
+	FillOffset: number, -- décalage X de Fill (pixels), repris par Flash
+	BarPosition: UDim2?, -- place d'origine de Bar
+	FlashHeight: UDim, -- hauteur d'origine de Flash
+	FlashY: UDim, -- position Y d'origine de Flash
+	PulseToken: number, -- change à chaque perte : périme le flash et le tremblement en cours
 }
 
 local WINDOW_NAME = "Window" -- enfant obligatoire (10.4)
@@ -95,6 +128,9 @@ local PLOT_TAG = "PlayerPlot"
 local HEALTH_BAR_POINT = "HealthBarPoint" -- Attachment fixe de la parcelle (pas encore livré, a300)
 local BOUNDS_NAME = "Bounds" -- enfant obligatoire de la parcelle (10.4)
 local HPBar = Shatter.HPBar
+local GlassHealth = Shatter.GlassHealth
+local KIND_GLASS = "Glass"
+local KIND_WINDOW = "WindowHP"
 
 local IS_STUDIO = RunService:IsStudio()
 
@@ -112,7 +148,8 @@ local brokenListeners: { BrokenListener } = {}
 local rebuiltListeners: { IdListener } = {}
 local removedListeners: { IdListener } = {}
 local playerGui: Instance? = nil
-local templateWarned = false
+local templateWarned: { [string]: boolean } = {}
+local rng = Random.new()
 
 local function subscribe<T>(list: { T }, listener: T): () -> ()
 	table.insert(list, listener)
@@ -152,20 +189,139 @@ end
 -- Barre de PV (BB_WindowHP)
 ------------------------------------------------------------------------------
 
-local function billboardTemplate(): BillboardGui?
+local function billboardTemplate(name: string): BillboardGui?
 	local current: Instance? = ReplicatedStorage
 	for _, segment in UI.BillboardFolder do
 		current = if current then current:FindFirstChild(segment) else nil
 	end
-	local template = if current then current:FindFirstChild(BILLBOARD_NAME) else nil
+	local template = if current then current:FindFirstChild(name) else nil
 	if template and template:IsA("BillboardGui") then
 		return template
 	end
-	if IS_STUDIO and not templateWarned then
-		templateWarned = true
-		print(`[WindowController] {BILLBOARD_NAME} absent de ReplicatedStorage.{table.concat(UI.BillboardFolder, ".")} : pas de barre de PV`)
+	if IS_STUDIO and not templateWarned[name] then
+		templateWarned[name] = true
+		local consequence = if name == BILLBOARD_NAME then "pas de barre de PV" else `{BILLBOARD_NAME} à la place`
+		print(`[WindowController] {name} absent de ReplicatedStorage.{table.concat(UI.BillboardFolder, ".")} : {consequence}`)
 	end
 	return nil
+end
+
+-- L-610 : BB_GlassHealth sur une boutique de joueur, interrupteur allumé et modèle livré ; sinon BB_WindowHP.
+local function glassOn(): boolean
+	return GlassHealth ~= nil
+		and (FeaturesCfg.GlassHealthBar == true or (FeaturesCfg.GlassHealthBarDev == true and ProductIdsCfg.IsDev == true))
+end
+
+local function wantedKind(entry: Entry): string
+	if entry.IsPlot and glassOn() and billboardTemplate(GlassHealth.Template) ~= nil then
+		return KIND_GLASS
+	end
+	return KIND_WINDOW
+end
+
+-- Largeur de Fill pleine : attribut FillWidth (de Fill, de Bar ou du billboard), sinon la largeur du modèle.
+local function fillWidthOf(gui: Instance, bar: Instance?, fill: GuiObject): number
+	for _, holder in { fill, bar, gui } :: { Instance? } do
+		local value = if holder then holder:GetAttribute(GlassHealth.FillWidthAttribute) else nil
+		if type(value) == "number" and value > 0 then
+			return value
+		end
+	end
+	local scale = fill.Size.X.Scale
+	return if scale > 0 then scale else 1
+end
+
+-- Prépare Bar, Fill et Flash de BB_GlassHealth : Fill et Flash ancrés à gauche (Flash prend la place de la part perdue).
+local function setupGlass(entry: Entry, gui: BillboardGui)
+	local bar = Find.path(gui, "Bar")
+	local fill = Find.path(gui, "Bar.Fill")
+	local label = Find.path(gui, "Bar.Label")
+	local flash = Find.path(gui, "Bar.Flash")
+	if bar and bar:IsA("GuiObject") then
+		entry.Bar = bar
+		entry.BarPosition = bar.Position
+	end
+	if fill and fill:IsA("GuiObject") then
+		local width = fillWidthOf(gui, bar, fill)
+		local left = fill.Position.X.Scale - fill.AnchorPoint.X * fill.Size.X.Scale
+		if fill.AnchorPoint.X ~= 0 then
+			fill.AnchorPoint = Vector2.new(0, fill.AnchorPoint.Y)
+			fill.Position = UDim2.new(left, fill.Position.X.Offset, fill.Position.Y.Scale, fill.Position.Y.Offset)
+		end
+		entry.Fill = fill
+		entry.FillHeight = fill.Size.Y
+		entry.FillWidth = width
+		entry.FillLeft = left
+		entry.FillOffset = fill.Position.X.Offset
+	end
+	if label and label:IsA("TextLabel") then
+		entry.Label = label
+	end
+	if flash and flash:IsA("GuiObject") then
+		entry.Flash = flash
+		entry.FlashHeight = flash.Size.Y
+		entry.FlashY = flash.Position.Y
+		flash.AnchorPoint = Vector2.new(0, flash.AnchorPoint.Y)
+		flash.Visible = false
+	end
+end
+
+local function destroyBillboard(entry: Entry)
+	local gui = entry.Billboard
+	entry.Billboard, entry.Fill, entry.Label, entry.Bar, entry.Flash, entry.BarPosition = nil, nil, nil, nil, nil, nil
+	entry.Kind, entry.Fraction = nil, nil
+	entry.FillWidth, entry.FillLeft, entry.FillOffset = 1, 0, 0
+	entry.PulseToken += 1
+	if gui then
+		gui:Destroy()
+	end
+end
+
+-- L-610 : la part perdue (de `from` à `to`, en PV / PV max) flashe en blanc puis se vide en GlassHealth.FlashTime s,
+-- pendant que Bar tremble de GlassHealth.ShakePixels px. Un nouveau coup reprend le flash là où il en est.
+local function pulseLoss(entry: Entry, from: number, to: number)
+	local flash, bar, base = entry.Flash, entry.Bar, entry.BarPosition
+	local width = entry.FillWidth
+	local top = from
+	if flash and flash.Visible and width > 0 then
+		top = math.max(top, (flash.Position.X.Scale - entry.FillLeft + flash.Size.X.Scale) / width)
+	end
+	entry.PulseToken += 1
+	local token = entry.PulseToken
+	local startWidth = math.max(0, (top - to) * width)
+	local height, y = entry.FlashHeight, entry.FlashY
+	if flash then
+		flash.Position = UDim2.new(entry.FillLeft + to * width, entry.FillOffset, y.Scale, y.Offset)
+		flash.Size = UDim2.new(startWidth, 0, height.Scale, height.Offset)
+		flash.Visible = startWidth > 0
+	end
+	task.spawn(function()
+		local start = os.clock()
+		local duration = GlassHealth.FlashTime
+		local px = GlassHealth.ShakePixels
+		while entry.PulseToken == token do
+			local t = (os.clock() - start) / duration
+			if t >= 1 then
+				break
+			end
+			if flash then
+				flash.Size = UDim2.new(startWidth * (1 - t), 0, height.Scale, height.Offset)
+			end
+			if bar and base then
+				bar.Position = UDim2.new(base.X.Scale, base.X.Offset + rng:NextInteger(-px, px), base.Y.Scale, base.Y.Offset + rng:NextInteger(-px, px))
+			end
+			RunService.Heartbeat:Wait()
+		end
+		if entry.PulseToken == token then
+			if flash then
+				flash.Visible = false
+				flash.Size = UDim2.new(0, 0, height.Scale, height.Offset)
+			end
+			if bar and base then
+				bar.Position = base
+			end
+		end
+	end)
 end
 
 -- Pièce à laquelle accrocher la barre : la vitre elle-même, ou une pièce de la vitre si c'est un Model.
@@ -277,7 +433,9 @@ local function makeBillboard(entry: Entry)
 	if entry.Billboard or playerGui == nil then
 		return
 	end
-	local template = billboardTemplate()
+	local kind = wantedKind(entry)
+	local name = if kind == KIND_GLASS then GlassHealth.Template else BILLBOARD_NAME
+	local template = billboardTemplate(name)
 	if template == nil then
 		return
 	end
@@ -286,19 +444,24 @@ local function makeBillboard(entry: Entry)
 		return
 	end
 	local gui = template:Clone()
-	gui.Name = `{BILLBOARD_NAME}_{entry.Id}`
+	gui.Name = `{name}_{entry.Id}`
 	gui.Adornee = adornee
 	gui.ResetOnSpawn = false
 	gui.Enabled = false
-	local fill = Find.path(gui, "Fill")
-	local label = Find.path(gui, "Label")
-	if fill and fill:IsA("GuiObject") then
-		entry.Fill = fill
-		entry.FillHeight = fill.Size.Y
+	if kind == KIND_GLASS then
+		setupGlass(entry, gui)
+	else
+		local fill = Find.path(gui, "Fill")
+		local label = Find.path(gui, "Label")
+		if fill and fill:IsA("GuiObject") then
+			entry.Fill = fill
+			entry.FillHeight = fill.Size.Y
+		end
+		if label and label:IsA("TextLabel") then
+			entry.Label = label
+		end
 	end
-	if label and label:IsA("TextLabel") then
-		entry.Label = label
-	end
+	entry.Kind = kind
 	entry.Fraction = nil
 	gui.Parent = playerGui
 	entry.Billboard = gui
@@ -308,6 +471,10 @@ local function refresh(entry: Entry, position: Vector3?)
 	-- Vitre en Model (parcelles de Clément, PlotDoor.Window) : avec le streaming, le Model arrive avant ses
 	-- pièces, donc pas d'Adornee au premier essai ; on recrée ou raccroche la barre dès qu'une pièce est là.
 	-- Boutique de joueur : revue à chaque tour, pour passer de la vitre (en attendant) au point fixe.
+	-- L-610 : interrupteur basculé, ou BB_GlassHealth livré ou retiré : la barre est refaite avec le bon modèle.
+	if entry.Billboard and entry.IsPlot and entry.Kind ~= wantedKind(entry) then
+		destroyBillboard(entry)
+	end
 	if entry.Billboard == nil then
 		makeBillboard(entry)
 	end
@@ -330,7 +497,9 @@ local function refresh(entry: Entry, position: Vector3?)
 	local hp = hpOf(entry, maxHp)
 	local fraction = math.clamp(hp / maxHp, 0, 1)
 	local damaged = fraction < 1 - 1e-6
-	local near = position ~= nil and distanceTo(entry.Window, position) <= HPBar.ShowDistance
+	local glass = entry.Kind == KIND_GLASS
+	local showDistance = if glass then GlassHealth.ShowDistance else HPBar.ShowDistance
+	local near = position ~= nil and distanceTo(entry.Window, position) <= showDistance
 	local wasVisible = gui.Enabled
 	gui.Enabled = damaged or near
 	if not gui.Enabled then
@@ -338,12 +507,16 @@ local function refresh(entry: Entry, position: Vector3?)
 	end
 	local label = entry.Label
 	if label then
-		label.Text = `{Format.hp(hp)} / {Format.hp(maxHp)}`
+		label.Text = if glass then `{Format.hp(hp)}/{Format.hp(maxHp)} HP` else `{Format.hp(hp)} / {Format.hp(maxHp)}`
 	end
 	local fill = entry.Fill
-	if fill and entry.Fraction ~= fraction then
-		local target = UDim2.new(fraction, 0, entry.FillHeight.Scale, entry.FillHeight.Offset)
-		if wasVisible and entry.Fraction ~= nil then
+	local previous = entry.Fraction
+	if fill and previous ~= fraction then
+		local target = UDim2.new(fraction * entry.FillWidth, 0, entry.FillHeight.Scale, entry.FillHeight.Offset)
+		if glass and wasVisible and previous ~= nil and fraction < previous then
+			fill.Size = target -- L-610 : la part perdue flashe en blanc à la place
+			pulseLoss(entry, previous, fraction)
+		elseif wasVisible and previous ~= nil then
 			TweenService:Create(fill, TweenInfo.new(HPBar.TweenTime), { Size = target }):Play()
 		else
 			fill.Size = target
@@ -383,11 +556,7 @@ local function removeEntry(entry: Entry)
 		connection:Disconnect()
 	end
 	table.clear(entry.Connections)
-	local gui = entry.Billboard
-	entry.Billboard = nil
-	if gui then
-		gui:Destroy()
-	end
+	destroyBillboard(entry)
 	local anchor = entry.Anchor
 	entry.Anchor = nil
 	entry.Point = nil
@@ -432,6 +601,16 @@ local function addEntry(id: string, window: Instance, model: Model)
 		PointDirty = true,
 		Anchor = nil,
 		Connections = {},
+		Kind = nil,
+		Bar = nil,
+		Flash = nil,
+		FillWidth = 1,
+		FillLeft = 0,
+		FillOffset = 0,
+		BarPosition = nil,
+		FlashHeight = UDim.new(1, 0),
+		FlashY = UDim.new(0, 0),
+		PulseToken = 0,
 	}
 	entries[id] = entry
 	entryByModel[model] = entry

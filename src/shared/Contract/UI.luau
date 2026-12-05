@@ -815,6 +815,21 @@ for _, element in {
 } :: { Element } do
 	table.insert(rewardsElements, element)
 end
+-- L-610 (Clément, 03/12, références « Casser et Voler ») : barre de vie de la porte des boutiques de joueurs, copiée par
+-- WindowController (Features.GlassHealthBar / …Dev) à la place de BB_WindowHP sur les seules parcelles. Bar (fond),
+-- Bar.Fill (largeur pleine = attribut FillWidth, de Fill, de Bar ou du billboard), Bar.Flash (blanc, caché : la part
+-- perdue), Bar.Label (« 7/40 HP »). Facultative : sans elle, BB_WindowHP comme avant.
+table.insert(UI.Billboards, {
+	Name = "BB_GlassHealth",
+	Class = "BillboardGui",
+	Optional = true,
+	Elements = {
+		{ Path = "Bar", Class = "GuiObject" },
+		{ Path = "Bar.Fill", Class = "GuiObject" },
+		{ Path = "Bar.Label", Class = "TextLabel" },
+		{ Path = "Bar.Flash", Class = "GuiObject", Optional = true, Note = "la part perdue ne flashe pas en blanc" },
+	} :: { Element },
+})
 -- Barre de PV de la vitrine de la Fortune Tower (L-108 point 8, vague 37, a123 ; nom proposé à Clément) :
 -- mêmes éléments que BB_TruckHP. Facultative : sans elle, FortuneTowerController prend BB_TruckHP telle quelle.
 table.insert(UI.Billboards, {
