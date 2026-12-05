@@ -45,7 +45,12 @@ En cas de doute sur une règle ou une décision, le doc partagé gagne (section 
 
 Quand Cantin envoie une liste « Points à tester » (retours des testeurs, avec un numéro et un pseudo), Claude la teste en jeu dans Studio (MCP), toujours sur la place **DEV**, avec la même méthode.
 
-- **Places** : PROD 121215476173365, DEV 131580149465482, LAB des testeurs 94785952318518 (place principale de l'univers 10778712931, « Steal a shop [TEST] » ; appelé TEST dans le code). Depuis le 26/11 (a500, `Config/GameEnv`), ce jeu est traité comme DEV (`IsDevLikeFor` : table 2 de `Config/Economy`, interrupteurs `…Dev` allumés), avec achats Robux et badges coupés (`ProductIds.PurchasesDisabled`). Avant le 26/11, tout ce qui n'était pas DEV tournait comme PROD. Ne pas confondre avec le « LAB » du code, l'univers 10779757060 des Play automatiques. Un écart entre LAB et DEV vient donc surtout des achats coupés ou d'une version publiée plus ancienne ; le dire dans le rapport.
+- **Les 4 jeux** :
+  - PROD (place 121215476173365) : le vrai jeu ;
+  - DEV (place 131580149465482) : le jeu de travail de Cantin, où se font ces tests ;
+  - LAB (univers 10779757060) : le jeu de travail de Clément ;
+  - TEST (univers 10778712931, place 94785952318518, « Steal a shop [TEST] ») : le jeu des testeurs.
+- Dans le code, TEST est traité comme DEV (`Config/GameEnv.luau`, `TEST_GAME_ID`, depuis le 26/11, a500) : même économie (table 2), mêmes interrupteurs `…Dev`, mais achats Robux et badges coupés (`ProductIds.PurchasesDisabled`). Les testeurs ont donc les mêmes valeurs que DEV, tant que la version publiée sur TEST est récente. Un point qui ne se reproduit pas sur DEV : vérifier si la version publiée sur TEST est plus ancienne que DEV, et penser aux achats coupés ; le dire dans le rapport.
 - **Règles** :
   1. Play Solo ou Start Server dans Studio, sur DEV seulement. Ne rien publier, ne toucher ni à LAB ni à PROD.
   2. Ne modifier aucun script ni aucune donnée pendant les tests. Un `print` ou un point d'arrêt ajouté pour lire le code est retiré à la fin. Aucune fusion d'agent ni aucun push de `src/` pendant la session de tests (Script Sync changerait le code en cours de test).
