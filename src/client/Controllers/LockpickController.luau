@@ -1,0 +1,516 @@
+--!strict
+-- LockpickController (L-604, Features.Lockpick / LockpickDev ; client) : crochetage du cadenas d'un objet posé sous antivol.
+-- Règle : Shared/Lockpick ; valeurs : Config/Lockpick ; le serveur (LockpickService) tire les zones et juge chaque appui.
+--
+-- Rôle :
+--   - sur chaque objet À SOI posé au sol (tag de code FloorItem, attributs OwnerUserId, ItemUid, UnlockAt d'UnboxService)
+--     dont l'antivol court : une invite « Pick Lock » (touche Config/Lockpick.PromptKey ; au doigt, l'invite se touche) →
+--     LockpickStart(itemUid). Retirée à la fin de l'antivol, interrupteur coupé ou pendant une partie.
+--   - LockpickRound("Step", …) : écran UI_Lockpick de Clément (facultatif ; absent ou incomplet, une version grise
+--     construite ici aux mêmes noms) : Dial.Needle tourne (Shared/Lockpick.AngleAt, heure serveur), Dial.Zone est tournée
+--     sur le centre de la zone, StepLabel « 1/3 ». Appui : E, ButtonX (manette) ou PressButton (au moins 44 px de haut)
+--     → LockpickPress(étape, heure serveur), une seule fois par étape. Pendant la partie, les invites du jeu sont coupées
+--     (ProximityPromptService.Enabled) pour que E ne déclenche rien d'autre ; rendues à la fermeture.
+--   - "Picked" / "Fail" : ResultLabel (sinon une notification) pendant Config/Lockpick.ResultHold s, puis l'écran se ferme.
+-- Aucune règle de jeu ici : le serveur décide.
+
+local CollectionService = game:GetService("CollectionService")
+local ContextActionService = game:GetService("ContextActionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = Shared:WaitForChild("Config")
+local Settings = require(Config:WaitForChild("Lockpick"))
+local Unbox = require(Config:WaitForChild("Unbox"))
+local Rule = require(Shared:WaitForChild("Lockpick"))
+local LiveFeatures = require(Shared:WaitForChild("LiveFeatures"))
+local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
+
+-- Notification locale (NotifyController.Show), chargée si elle est là.
+local NotifyApi: any = (function(): any
+	local module = script.Parent:FindFirstChild("NotifyController")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" and type((result :: any).Show) == "function" then result else nil
+end)()
+
+local FEATURE = "Lockpick"
+local FLOOR_ITEM_TAG = "FloorItem"
+local OWNER_ATTRIBUTE = "OwnerUserId"
+local ITEM_UID_ATTRIBUTE = "ItemUid"
+local UNLOCK_AT_ATTRIBUTE = "UnlockAt"
+local PROMPT_NAME = "LockpickPrompt"
+local PROMPT_POINT = "PromptPoint" -- UnboxController : point de la boîte d'un gros objet (Shared/HugeItems)
+local SCREEN_NAME = "UI_Lockpick"
+local FALLBACK_NAME = "UI_LockpickFallback" -- écran de Clément présent mais incomplet
+local ACTION = "LockpickPress"
+local TICK = 0.25
+-- V0 proposé (L-604) : textes et couleurs de la version grise.
+local HIT_TEXT = "NICE!"
+local GOOD_COLOR = Color3.fromHex("5cff4a")
+local BAD_COLOR = Color3.fromHex("ff4a4a")
+local PRESS_TEXT_KEYS = "PRESS E"
+local PRESS_TEXT_TOUCH = "TAP!"
+local MIN_BUTTON_SIZE = Vector2.new(140, 56) -- au moins 44 px de haut sur téléphone
+
+type Round = {
+	step: number,
+	steps: number,
+	origin: number,
+	turn: number,
+	pressed: boolean,
+}
+
+type View = {
+	screen: ScreenGui,
+	needle: GuiObject,
+	zone: GuiObject,
+	button: GuiButton,
+	stepLabel: TextLabel?,
+	resultLabel: TextLabel?,
+	connections: { RBXScriptConnection },
+}
+
+local LockpickController = {}
+
+local localPlayer = Players.LocalPlayer
+local net: any = nil
+local prompts: { [Model]: ProximityPrompt } = {}
+local view: View? = nil
+local round: Round? = nil
+local needleOrigin, needleTurn = 0, 0
+local open = false
+local generation = 0
+local promptsWereEnabled: boolean? = nil
+local renderConnection: RBXScriptConnection? = nil
+
+local function featureOn(): boolean
+	local ok, value = pcall(LiveFeatures.On, FEATURE)
+	return ok and value == true
+end
+
+local function promptService(): any
+	local ok, service = pcall(function(): any
+		return game:GetService("ProximityPromptService")
+	end)
+	return if ok then service else nil
+end
+
+-- Écran -------------------------------------------------------------------------------------------------------------
+
+local function newFrame(name: string, parent: Instance): Frame
+	local frame = Instance.new("Frame")
+	frame.Name = name
+	frame.BorderSizePixel = 0
+	frame.Parent = parent
+	return frame
+end
+
+local function roundCorners(frame: GuiObject)
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = frame
+end
+
+-- Version grise (L-604), aux noms du contrat (Contract/UI : UI_Lockpick), en attendant celle de Clément.
+local function buildFallback(name: string): ScreenGui
+	local screen = Instance.new("ScreenGui")
+	screen.Name = name
+	screen.ResetOnSpawn = false
+	screen.IgnoreGuiInset = true
+	screen.DisplayOrder = 30
+	screen.Enabled = false
+
+	local dial = newFrame("Dial", screen)
+	dial.AnchorPoint = Vector2.new(0.5, 0.5)
+	dial.Position = UDim2.fromScale(0.5, 0.5)
+	dial.Size = UDim2.fromScale(0.3, 0.3)
+	dial.BackgroundColor3 = Color3.fromRGB(55, 55, 55)
+	dial.BackgroundTransparency = 0.15
+	local ratio = Instance.new("UIAspectRatioConstraint")
+	ratio.AspectRatio = 1
+	ratio.Parent = dial
+	roundCorners(dial)
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 3
+	stroke.Color = Color3.fromRGB(190, 190, 190)
+	stroke.Parent = dial
+
+	-- Zone : un arc de points, dessiné vers le haut (le code tourne Zone).
+	local zone = newFrame("Zone", dial)
+	zone.Size = UDim2.fromScale(1, 1)
+	zone.BackgroundTransparency = 1
+	zone.ZIndex = 2
+	local count = 7
+	for i = 0, count - 1 do
+		local theta = math.rad(-Settings.WindowDegrees / 2 + i * Settings.WindowDegrees / (count - 1))
+		local dot = newFrame(string.format("Dot_%02d", i + 1), zone)
+		dot.AnchorPoint = Vector2.new(0.5, 0.5)
+		dot.Position = UDim2.fromScale(0.5 + 0.42 * math.sin(theta), 0.5 - 0.42 * math.cos(theta))
+		dot.Size = UDim2.fromScale(0.1, 0.1)
+		dot.BackgroundColor3 = Color3.fromRGB(210, 210, 210)
+		dot.ZIndex = 2
+		roundCorners(dot)
+	end
+
+	-- Aiguille : une barre du centre vers le haut (le code tourne Needle).
+	local needle = newFrame("Needle", dial)
+	needle.Size = UDim2.fromScale(1, 1)
+	needle.BackgroundTransparency = 1
+	needle.ZIndex = 3
+	local bar = newFrame("Bar", needle)
+	bar.AnchorPoint = Vector2.new(0.5, 1)
+	bar.Position = UDim2.fromScale(0.5, 0.5)
+	bar.Size = UDim2.fromScale(0.035, 0.47)
+	bar.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	bar.ZIndex = 3
+	local hub = newFrame("Hub", dial)
+	hub.AnchorPoint = Vector2.new(0.5, 0.5)
+	hub.Position = UDim2.fromScale(0.5, 0.5)
+	hub.Size = UDim2.fromScale(0.12, 0.12)
+	hub.BackgroundColor3 = Color3.fromRGB(150, 150, 150)
+	hub.ZIndex = 4
+	roundCorners(hub)
+
+	local function label(labelName: string, y: number): TextLabel
+		local text = Instance.new("TextLabel")
+		text.Name = labelName
+		text.AnchorPoint = Vector2.new(0.5, 1)
+		text.Position = UDim2.fromScale(0.5, y)
+		text.Size = UDim2.fromScale(0.4, 0.05)
+		text.BackgroundTransparency = 1
+		text.TextScaled = true
+		text.Font = Enum.Font.GothamBold
+		text.TextColor3 = Color3.fromRGB(255, 255, 255)
+		text.TextStrokeTransparency = 0.4
+		text.Text = ""
+		text.Parent = screen
+		return text
+	end
+	label("StepLabel", 0.33)
+	label("ResultLabel", 0.27)
+
+	local button = Instance.new("TextButton")
+	button.Name = "PressButton"
+	button.AnchorPoint = Vector2.new(0.5, 0)
+	button.Position = UDim2.fromScale(0.5, 0.68)
+	button.Size = UDim2.fromScale(0.18, 0.09)
+	button.BackgroundColor3 = Color3.fromRGB(90, 90, 90)
+	button.TextColor3 = Color3.fromRGB(255, 255, 255)
+	button.TextScaled = true
+	button.Font = Enum.Font.GothamBold
+	button.AutoButtonColor = true
+	button.Text = PRESS_TEXT_KEYS
+	local size = Instance.new("UISizeConstraint")
+	size.MinSize = MIN_BUTTON_SIZE
+	size.Parent = button
+	roundCorners(button)
+	button.Parent = screen
+	return screen
+end
+
+local function asLabel(instance: Instance?): TextLabel?
+	return if instance and instance:IsA("TextLabel") then instance else nil
+end
+
+local incompleteWarned = false
+
+-- L'écran de Clément s'il a ses éléments obligatoires, sinon la version grise.
+local function resolveView(): View?
+	local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
+	if playerGui == nil then
+		return nil
+	end
+	local function viewOf(screen: Instance): View?
+		if not screen:IsA("ScreenGui") then
+			return nil
+		end
+		local needle = Find.path(screen, "Dial.Needle")
+		local zone = Find.path(screen, "Dial.Zone")
+		local button = Find.path(screen, "PressButton")
+		if needle == nil or not needle:IsA("GuiObject") or zone == nil or not zone:IsA("GuiObject") then
+			return nil
+		end
+		if button == nil or not button:IsA("GuiButton") then
+			return nil
+		end
+		return {
+			screen = screen,
+			needle = needle,
+			zone = zone,
+			button = button,
+			stepLabel = asLabel(Find.path(screen, "StepLabel")),
+			resultLabel = asLabel(Find.path(screen, "ResultLabel")),
+			connections = {},
+		}
+	end
+	local found = playerGui:FindFirstChild(SCREEN_NAME)
+	local resolved = if found then viewOf(found) else nil
+	if resolved == nil then
+		if found and not incompleteWarned then
+			incompleteWarned = true
+			warn("[LockpickController] UI_Lockpick incomplet (Dial.Needle, Dial.Zone, PressButton) : version grise du code")
+		end
+		local fallbackName = if found then FALLBACK_NAME else SCREEN_NAME
+		local fallback = playerGui:FindFirstChild(fallbackName)
+		if fallback == nil then
+			fallback = buildFallback(fallbackName)
+			fallback.Parent = playerGui
+		end
+		resolved = viewOf(fallback :: Instance)
+	end
+	return resolved
+end
+
+-- Partie ------------------------------------------------------------------------------------------------------------
+
+local function press()
+	local current = round
+	if current == nil or current.pressed or net == nil then
+		return
+	end
+	current.pressed = true
+	net.Client.LockpickPress:Fire(current.step, Workspace:GetServerTimeNow())
+end
+
+local function showResult(text: string, color: Color3?)
+	local current = view
+	local label = if current then current.resultLabel else nil
+	if label then
+		label.Text = text
+		if color then
+			label.TextColor3 = color
+		end
+	elseif text ~= "" and text ~= HIT_TEXT and NotifyApi then
+		pcall(NotifyApi.Show, text, if color == GOOD_COLOR then "Success" else "Warning")
+	end
+end
+
+local function close()
+	if not open then
+		return
+	end
+	open = false
+	round = nil
+	ContextActionService:UnbindAction(ACTION)
+	if renderConnection then
+		renderConnection:Disconnect()
+		renderConnection = nil
+	end
+	local current = view
+	view = nil
+	if current then
+		for _, connection in current.connections do
+			connection:Disconnect()
+		end
+		current.screen.Enabled = false
+	end
+	local service = promptService()
+	if service and promptsWereEnabled ~= nil then
+		pcall(function()
+			service.Enabled = promptsWereEnabled
+		end)
+	end
+	promptsWereEnabled = nil
+end
+
+local function ensureRender()
+	if renderConnection == nil then
+		renderConnection = RunService.RenderStepped:Connect(function()
+			local current = view
+			if current then
+				current.needle.Rotation = Rule.AngleAt(needleOrigin, needleTurn, Workspace:GetServerTimeNow())
+			end
+		end)
+	end
+end
+
+local function openView(): boolean
+	if open and view and view.screen.Parent ~= nil then
+		ensureRender()
+		return true
+	end
+	close()
+	local resolved = resolveView()
+	if resolved == nil then
+		return false
+	end
+	view = resolved
+	open = true
+	resolved.button.Text = if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+		then PRESS_TEXT_TOUCH
+		else PRESS_TEXT_KEYS
+	table.insert(resolved.connections, resolved.button.Activated:Connect(press))
+	ContextActionService:BindActionAtPriority(ACTION, function(_name: string, state: Enum.UserInputState, _input: InputObject)
+		if state == Enum.UserInputState.Begin then
+			press()
+		end
+		return Enum.ContextActionResult.Sink
+	end, false, Enum.ContextActionPriority.High.Value + 50, Enum.KeyCode.E, Enum.KeyCode.ButtonX)
+	local service = promptService()
+	if service then
+		pcall(function()
+			promptsWereEnabled = service.Enabled
+			service.Enabled = false
+		end)
+	end
+	ensureRender()
+	resolved.screen.Enabled = true
+	return true
+end
+
+local function onRound(kind: string, step: number, steps: number, origin: number, turn: number, center: number, _half: number, _deadline: number, message: string)
+	generation += 1
+	if kind == "Step" then
+		if not openView() then
+			return
+		end
+		round = { step = step, steps = steps, origin = origin, turn = turn, pressed = false }
+		needleOrigin, needleTurn = origin, turn
+		local current = view :: View
+		current.zone.Rotation = center
+		if current.stepLabel then
+			current.stepLabel.Text = `{step}/{steps}`
+		end
+		showResult(if step > 1 then HIT_TEXT else "", GOOD_COLOR)
+		return
+	end
+	-- "Picked" ou "Fail" : l'aiguille s'arrête où elle est, le résultat reste ResultHold s.
+	round = nil
+	if renderConnection then
+		renderConnection:Disconnect()
+		renderConnection = nil
+	end
+	if not open then
+		if message ~= "" and NotifyApi then
+			pcall(NotifyApi.Show, message, if kind == "Picked" then "Success" else "Warning")
+		end
+		return
+	end
+	showResult(message, if kind == "Picked" then GOOD_COLOR else BAD_COLOR)
+	local mine = generation
+	task.delay(Settings.ResultHold, function()
+		if generation == mine then
+			close()
+		end
+	end)
+end
+
+-- Invites -----------------------------------------------------------------------------------------------------------
+
+local function promptKey(): Enum.KeyCode
+	local ok, key = pcall(function(): any
+		return (Enum.KeyCode :: any)[Settings.PromptKey]
+	end)
+	return if ok and typeof(key) == "EnumItem" then key else Enum.KeyCode.F
+end
+
+local function promptParentOf(model: Model): Instance?
+	local point = model:FindFirstChild(PROMPT_POINT, true)
+	if point and point:IsA("Attachment") then
+		return point
+	end
+	return model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
+end
+
+local function wantsPrompt(model: Model, now: number): boolean
+	if open or model.Parent == nil or model:GetAttribute(OWNER_ATTRIBUTE) ~= localPlayer.UserId then
+		return false
+	end
+	local unlockAt = model:GetAttribute(UNLOCK_AT_ATTRIBUTE)
+	return type(unlockAt) == "number" and unlockAt > now and type(model:GetAttribute(ITEM_UID_ATTRIBUTE)) == "string"
+end
+
+local function dropPrompt(model: Model)
+	local prompt = prompts[model]
+	prompts[model] = nil
+	if prompt then
+		prompt:Destroy()
+	end
+end
+
+local function ensurePrompt(model: Model)
+	local existing = prompts[model]
+	if existing and existing.Parent ~= nil then
+		return
+	end
+	local parent = promptParentOf(model)
+	if parent == nil then
+		return
+	end
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = PROMPT_NAME
+	prompt.ActionText = Settings.PromptText
+	prompt.ObjectText = ""
+	prompt.KeyboardKeyCode = promptKey()
+	prompt.MaxActivationDistance = Unbox.PromptDistance
+	prompt.RequiresLineOfSight = false
+	prompt.HoldDuration = 0
+	prompt.UIOffset = Vector2.new(0, -72) -- sous « Take » / « Open Now » s'ils sont là
+	prompt.Triggered:Connect(function()
+		local uid = model:GetAttribute(ITEM_UID_ATTRIBUTE)
+		if net and type(uid) == "string" and featureOn() then
+			net.Client.LockpickStart:Fire(uid)
+		end
+	end)
+	prompt.Parent = parent
+	prompts[model] = prompt
+end
+
+local function refreshPrompts()
+	local on = featureOn()
+	local now = Workspace:GetServerTimeNow()
+	for model in prompts do
+		if not on or not wantsPrompt(model, now) then
+			dropPrompt(model)
+		end
+	end
+	if not on then
+		return
+	end
+	for _, instance in CollectionService:GetTagged(FLOOR_ITEM_TAG) do
+		if instance:IsA("Model") and wantsPrompt(instance, now) then
+			ensurePrompt(instance)
+		end
+	end
+end
+
+-- Bancs : état de la partie vue par le client.
+function LockpickController.GetState(): { Open: boolean, Step: number?, Pressed: boolean?, Prompts: number }
+	local count = 0
+	for _ in prompts do
+		count += 1
+	end
+	local current = round
+	return {
+		Open = open,
+		Step = if current then current.step else nil,
+		Pressed = if current then current.pressed else nil,
+		Prompts = count,
+	}
+end
+
+function LockpickController.Start()
+	net = require(Shared:WaitForChild("Net"):WaitForChild("Net") :: ModuleScript) :: any
+	net.Client.LockpickRound:Connect(onRound)
+	task.spawn(function()
+		while true do
+			local ok, err = pcall(refreshPrompts)
+			if not ok then
+				warn(`[LockpickController] invites : {err}`)
+			end
+			if open and not featureOn() then
+				close()
+			end
+			task.wait(TICK)
+		end
+	end)
+end
+
+return LockpickController

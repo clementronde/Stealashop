@@ -1107,6 +1107,14 @@ local Features = {
 	TutorialV2 = false,
 	-- L-603 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialV2Dev = true,
+	-- L-604 (Clément, 03/12 ; effet décidé par Clément, Cantin 05/12) : crochetage du cadenas d'un objet posé sous antivol
+	-- (Config/Lockpick, Shared/Lockpick, LockpickService, LockpickController, remotes LockpickStart, LockpickPress,
+	-- LockpickRound, écran facultatif UI_Lockpick) : invite « Pick Lock », roue, E ou bouton au bon moment, jugé par le
+	-- serveur ; réussi : l'antivol est levé tout de suite (Config/Lockpick.Effect = "Unlock"). Éteint en PROD (décision C2) ;
+	-- false = aucune invite, les remotes ne font rien, l'antivol exactement comme avant.
+	Lockpick = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	LockpickDev = true,
 }
 
 export type Features = typeof(Features)

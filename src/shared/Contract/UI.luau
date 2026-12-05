@@ -1799,4 +1799,23 @@ table.insert(UI.Billboards, {
 	} :: { Element },
 })
 
+-- L-604 (Features.Lockpick / LockpickDev ; LockpickController) : roue du crochetage. Noms proposés à Clément, pas encore
+-- livrés : écran facultatif (absent, une version grise construite par le code aux mêmes noms). Le code montre et cache
+-- l'écran (Enabled). Dial : la roue. Needle et Zone : de la taille de Dial et centrées sur lui, dessinées « vers le haut » ;
+-- le code règle leur Rotation (aiguille qui tourne ; zone tournée sur son centre). L'arc de Zone fait Config/Lockpick.
+-- WindowDegrees degrés. PressButton : l'appui au doigt (au moins 44 px de haut sur téléphone), en plus de la touche E.
+table.insert(UI.Screens, {
+	Name = "UI_Lockpick",
+	Class = "ScreenGui",
+	Optional = true,
+	Elements = {
+		{ Path = "Dial", Class = "GuiObject" },
+		{ Path = "Dial.Needle", Class = "GuiObject" },
+		{ Path = "Dial.Zone", Class = "GuiObject" },
+		{ Path = "PressButton", Class = BUTTON },
+		{ Path = "StepLabel", Class = "TextLabel", Optional = true, Note = "l'étape (« 1/3 ») n'est pas écrite" },
+		{ Path = "ResultLabel", Class = "TextLabel", Optional = true, Note = "le résultat part en notification" },
+	} :: { Element },
+})
+
 return UI

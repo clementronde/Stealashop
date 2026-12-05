@@ -1061,6 +1061,48 @@ local List: { RemoteDef } = {
 		Reliable = true,
 		Args = { { Name = "position", Kind = "Vector3" } },
 	},
+	{
+		-- L-604 (Features.Lockpick / LockpickDev), absent du tableau 9.4 : invite « Pick Lock » sur son objet posé sous
+		-- antivol. LockpickService vérifie l'interrupteur, l'objet (le sien, au sol, antivol en cours), la portée, les
+		-- essais (Config/Lockpick.MaxAttempts), la pause entre deux parties et qu'aucune partie ne court déjà.
+		Name = "LockpickStart",
+		Direction = "ClientToServer",
+		Reliable = true,
+		Args = { id("itemUid") },
+		RatePerSecond = 2, -- V0 proposé (L-604)
+	},
+	{
+		-- L-604 : un appui (E ou PressButton) pour l'étape `step`, à l'heure serveur `pressTime` vue par le client.
+		-- LockpickService ignore une étape qui n'est pas l'étape en cours (un seul appui compte par étape), borne
+		-- pressTime à [réception − Config/Lockpick.MaxLag, réception] et juge lui-même contre la zone qu'il a tirée.
+		Name = "LockpickPress",
+		Direction = "ClientToServer",
+		Reliable = true,
+		Args = {
+			{ Name = "step", Kind = "int", Min = 1, Max = 10 },
+			{ Name = "pressTime", Kind = "number", Min = 0 },
+		},
+		RatePerSecond = 4, -- V0 proposé (L-604) : une partie fait au plus 3 appuis en ~4 s
+	},
+	{
+		-- L-604 : état de la partie, au seul joueur qui crochète. kind : "Step" (nouvelle étape : zone et aiguille),
+		-- "Picked" (cadenas crocheté), "Fail" (raté, trop lent ou objet parti ; message). origin = heure serveur où
+		-- l'aiguille est à 0°, turn = s par tour, center et half = zone en degrés, deadline = limite de l'étape.
+		Name = "LockpickRound",
+		Direction = "ServerToClient",
+		Reliable = true,
+		Args = {
+			{ Name = "kind", Kind = "string", Max = 8 },
+			{ Name = "step", Kind = "int", Min = 0, Max = 10 },
+			{ Name = "steps", Kind = "int", Min = 0, Max = 10 },
+			{ Name = "origin", Kind = "number", Min = 0 },
+			{ Name = "turn", Kind = "number", Min = 0 },
+			{ Name = "center", Kind = "number", Min = 0, Max = 360 },
+			{ Name = "half", Kind = "number", Min = 0, Max = 180 },
+			{ Name = "deadline", Kind = "number", Min = 0 },
+			{ Name = "message", Kind = "string", Min = 0, Max = MAX_MESSAGE_LENGTH },
+		},
+	},
 }
 
 -- a486 (économie « B/T ») : avec la table 2 de l'économie, la borne de `value` du remote AdminCommand suit
