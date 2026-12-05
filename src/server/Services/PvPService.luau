@@ -2153,7 +2153,7 @@ function PvPService.Init()
 	-- L-605 : marquage du casseur (absent d'un faux WindowService de banc ancien : aucune marque).
 	local onHit: any = (WindowService :: any).OnHit
 	if type(onHit) == "function" then
-		onHit(onWindowHit)
+		(onHit :: (any) -> ())(onWindowHit)
 	end
 	-- Vague 33 : porte cassée tant qu'un intrus est dedans.
 	WindowService.AddRebuildGate(rebuildGate)

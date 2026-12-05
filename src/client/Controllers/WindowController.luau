@@ -305,10 +305,11 @@ local function pulseLoss(entry: Entry, from: number, to: number)
 				break
 			end
 			if flash then
-				flash.Size = UDim2.new(startWidth * (1 - t), 0, height.Scale, height.Offset)
+				(flash :: GuiObject).Size = UDim2.new(startWidth * (1 - t), 0, height.Scale, height.Offset)
 			end
 			if bar and base then
-				bar.Position = UDim2.new(base.X.Scale, base.X.Offset + rng:NextInteger(-px, px), base.Y.Scale, base.Y.Offset + rng:NextInteger(-px, px))
+				local at = base :: UDim2
+				(bar :: GuiObject).Position = UDim2.new(at.X.Scale, at.X.Offset + rng:NextInteger(-px, px), at.Y.Scale, at.Y.Offset + rng:NextInteger(-px, px))
 			end
 			RunService.Heartbeat:Wait()
 		end

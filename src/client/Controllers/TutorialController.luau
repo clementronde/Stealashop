@@ -354,8 +354,12 @@ local function oneLineText(): string?
 	if text == nil or state.hint == OUTRO_HINT then
 		return text
 	end
+	local line: string = text :: string
 	local progress = TutorialTasks.Progress(state.step, state.have, state.need)
-	return if progress then `{text} ({progress})` else text
+	if progress then
+		return `{line} ({progress})`
+	end
+	return line
 end
 
 -- Vague 60 : la liste Tasks d'un écran et son Template (GuiObject), sinon nil, nil.
@@ -888,7 +892,7 @@ local function worldRect(ignoreInset: boolean): (Vector2?, Vector2?)
 	end
 	local frame = cf :: CFrame
 	local half = (size :: Vector3) / 2
-	local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
+	local low, high = Vector2.new(math.huge, math.huge), Vector2.new(-math.huge, -math.huge)
 	for _, sign in CORNERS do
 		local corner = frame:PointToWorldSpace(sign * half)
 		local ok, screen = pcall(function(): Vector3
@@ -897,9 +901,11 @@ local function worldRect(ignoreInset: boolean): (Vector2?, Vector2?)
 		if not ok or typeof(screen) ~= "Vector3" or screen.Z <= 0 then
 			return nil, nil -- derrière la caméra : pas de cadre
 		end
-		minX, minY = math.min(minX, screen.X), math.min(minY, screen.Y)
-		maxX, maxY = math.max(maxX, screen.X), math.max(maxY, screen.Y)
+		local x, y = (screen :: Vector3).X, (screen :: Vector3).Y
+		low = Vector2.new(math.min(low.X, x), math.min(low.Y, y))
+		high = Vector2.new(math.max(high.X, x), math.max(high.Y, y))
 	end
+	local minX, minY, maxX, maxY = low.X, low.Y, high.X, high.Y
 	local viewport = camera.ViewportSize
 	if maxX < 0 or maxY < 0 or minX > viewport.X or minY > viewport.Y then
 		return nil, nil -- hors de l'écran

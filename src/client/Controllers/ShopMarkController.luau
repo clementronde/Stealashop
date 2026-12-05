@@ -70,7 +70,7 @@ local function refresh()
 			end
 		end
 	end
-	table.sort(list, function(a, b): boolean
+	table.sort(list, function(a: { Player: Player, EndsAt: number }, b: { Player: Player, EndsAt: number }): boolean
 		return a.EndsAt > b.EndsAt
 	end)
 	markedCount = #list
@@ -82,12 +82,12 @@ local function refresh()
 		end
 	end
 	for player, highlight in table.clone(highlights) do
-		if wanted[player] == nil or highlight.Parent ~= wanted[player] then
+		if not wanted[player] or highlight.Parent ~= wanted[player] then
 			removeHighlight(player)
 		end
 	end
 	for player, character in wanted do
-		if highlights[player] == nil then
+		if not highlights[player] then
 			local created = Instance.new("Highlight")
 			created.Name = HIGHLIGHT_NAME
 			created.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop

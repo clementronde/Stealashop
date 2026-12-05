@@ -349,7 +349,7 @@ local function refresh()
 			local plot = instance :: Model
 			seen[plot] = true
 			local shut = shutFor(plot, now)
-			local gate = gates[plot]
+			local gate: Gate? = gates[plot]
 			if shut and gate == nil then
 				gate = makeGate(plot)
 			end
@@ -382,7 +382,9 @@ end
 
 function ShopLockGateController.Start()
 	while true do
-		local ok, err = pcall(refresh)
+		local ok, err = pcall(function()
+			refresh()
+		end)
 		if not ok then
 			warn(`[ShopLockGateController] {err}`)
 		end
