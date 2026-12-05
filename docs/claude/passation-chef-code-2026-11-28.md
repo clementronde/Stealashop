@@ -184,6 +184,14 @@
 - L-524 : place LAB, **d'accord**.
 - L-531 : zoom de l'arbre sur téléphone, **comme le recommande le chef code**. La reco est d'allumer `SkillTreePhoneZoom` en PROD une fois T-489 passé.
 - L-534 : ce que remet à zéro la renaissance, **mis de côté**.
+- **Braquage sous surveillance à l'intérieur des magasins PNJ (Cantin, 05/12, décision durable)** :
+  - le chrono garde son rôle pour casser la vitrine ;
+  - une fois entré, le joueur est libre de prendre son temps : il observe la ronde du vigile et choisit quand avancer ;
+  - le danger vient de la ronde et de la lampe : détection progressive, le « ? » monte quand on est éclairé en vue directe, il cesse de monter derrière un rayon qui masque entièrement, pleine = poursuite d'expulsion ;
+  - ambiance sombre et tendue, locale au joueur entré (un joueur dehors garde son ambiance), avec colis, obstacles et sortie lisibles ; à la sortie, à la capture ou à la réapparition, le joueur retrouve l'ambiance réelle du monde à cet instant (nuit comprise) ;
+  - la lampe dit vrai : son orientation, son angle et sa portée viennent des mêmes réglages que la détection du serveur ;
+  - les valeurs d'éclairage et de détection restent des **réglages d'aperçu** jusqu'au retour de Cantin et de Clément (teinte, intensité et habillage de la lampe : Clément).
+  - Étape 1 (05/12) : lecture de l'existant et réponses aux 4 questions de Cantin (chrono intérieur, « ? », ouverture du colis, changements d'objectif) avant de toucher une règle ; aucune ligne de code encore.
 
 **Exceptions déjà faites, valables une seule fois**
 - La finale (lot 6) a été poussée avant la fin de sa suite de bancs. Ça ne vaut que pour ce lot.
