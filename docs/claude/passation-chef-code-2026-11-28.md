@@ -10,7 +10,15 @@
 
 **Contrôle à chaque remplacement** : le chef entrant vérifie lui-même, avant toute action, qu'il retrouve dans ce fichier le point de reprise, l'ordre de travail, la preuve qui termine la tâche en cours, les règles en vigueur et les décisions qui restent à Cantin. S'il manque quelque chose, il le signale tout de suite à Cantin et le complète. Cantin n'a pas à demander ce contrôle.
 
-**POINT DE REPRISE ACTUEL : état au 05/12, matin** (après la migration vers le nouveau PC d'Ironix le 04/12, session « Migration Windows »). Le bloc « État au 03/12, 5 h » qui suit reste juste pour ce qu'il dit de chaque sujet (codé, vu en jeu, à Cantin), sauf ce que corrigent les lignes ci-dessous ; sa liste de tests est remplacée par celle-ci.
+**POINT DE REPRISE ACTUEL : 05/12 au soir (passation demandée par Cantin, contexte à 470 K)**
+- **Sur main** : `1cd1da60` (L-616, braquage sous surveillance), `1d2335c3` (L-616 suite : entrée tant que le magasin est occupé, « ? » propre à chaque joueur), puis `10e73bee` (L-617, carte Training et « View all tiers », travail d'un agent relu par le chef) et le commit de cette passation. Le détail de chaque lot est dans les puces « 05/12 soir » plus bas et dans les messages de commit.
+- **Preuves** : typecheck nouveau 0, ancien 25 sur `10e73bee` ; bancs l616 (143/0) et l617 (78/0), ajoutés au lanceur ; suite complète sur le lot L-616 suite : rouges connus a09 et a101 seulement (a182 et a196 corrigés et verts). **Suite complète sur `10e73bee` : voir son verdict dans le compte rendu du push** (lancée par le chef sortant ; s'il manque, la relancer : `F104_DELAI=900 bash tools/ironix/bancs/lanceur/bancs.sh lancer --tout`).
+- **Rien ne tourne** après ce push : aucun agent (le worktree `.claude/worktrees/agent-a197c04714518165f` de L-617 est intégré, il peut être nettoyé), aucun banc.
+- **À Cantin** : republier DEV sur TEST quand il veut ; tests T-580 (parcours du braquage sous surveillance, séquence A/B et grâce de 1,5 s) et T-581 (carte Training), puis T-558 à T-579 ; créer les gamepasses ×8 à ×64 et donner les 8 Id (L-596 ; prix de Clément gardés : 299, 499, 799, 1 299).
+- **À trancher par Cantin et Clément** : L-618 (un joueur faible braque la zone 6 sans poursuite avec un seul vigile : pistes A à D) ; L-615 (2e voleur sans vigile) ; règle V1 « une seule entrée par joueur jusqu'à la réouverture, stock gelé tant qu'un joueur est caché » (cas A/B de la banque, compte rendu du 05/12) ; L-604 (bonus de chance du crochetage) ; valeurs d'aperçu `Guards.Stealth` (image sombre, lampe : Clément).
+- **Règles nouvelles du jour** : la V0 d'une demande directe de Clément = ses mots (mémoire) ; pas de Play par Claude (Cantin joue) ; lecture seule du DEV par `execute_luau` permise.
+
+**Point de reprise précédent : état au 05/12, matin** (après la migration vers le nouveau PC d'Ironix le 04/12, session « Migration Windows »). Le bloc « État au 03/12, 5 h » qui suit reste juste pour ce qu'il dit de chaque sujet (codé, vu en jeu, à Cantin), sauf ce que corrigent les lignes ci-dessous ; sa liste de tests est remplacée par celle-ci.
 
 - **Dernier commit de jeu sur main : `3929b9fd`.** Cinq commits sont arrivés après `39c0ae61` et la passation `a46dbc10` :
   - `226f4f7e` : a600 V1, projection de la capture de jour plus forte (0,7 s en l'air, repères 30 / 50 / 75 studs/s) ; T-457 mis à jour ;
