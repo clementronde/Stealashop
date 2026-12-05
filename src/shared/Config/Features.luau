@@ -1126,6 +1126,27 @@ local Features = {
 	ChaseOnTake = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ChaseOnTakeDev = true,
+	-- Cantin (05/12 : « retirer le chrono heist vu que y a plus de temps pendant un braquage, et mettre une musique
+	-- tension lors du braquage ») : avec le braquage sous surveillance (StoreStealth et GuardAlert allumés), le chrono
+	-- « HEIST » n'est plus montré au joueur (HeistController le garde pour lui seul : ni HUD, ni tic, ni masque) ; le
+	-- chrono de police de la casse (« POLICE IN ») reste, il dit toujours vrai. Règles du serveur inchangées (entrée de
+	-- Balance.Heist.Duration s, fermeture, vigiles). MUS_Heist (Config/Music) joue du 1er coup sur la vitrine jusqu'à la
+	-- sortie du magasin : chrono de police, puis chrono HEIST caché (entre la casse et l'entrée), puis tant que le
+	-- joueur est entré (attribut StealthStore), hors cinématique d'ouverture ; MUS_Steal, MUS_Victim et MUS_Chase passent
+	-- toujours avant. Lu à chaque appel (Shared/LiveFeatures). Éteint en PROD (décision C2) ; false = chrono HEIST
+	-- affiché et musique sur le seul chrono, exactement comme avant.
+	HeistNoTimer = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	HeistNoTimerDev = true,
+	-- Cantin (05/12 : « on peut prendre un colis à travers une étagère ») : ouverture d'un colis et prise de l'objet
+	-- sorti refusées par le serveur quand un décor solide coupe les deux lignes du joueur (HumanoidRootPart et tête) vers
+	-- le colis (Shared/ShelfSight : personnages, colis, objets portés ou sortis, pièces non solides et contacts à 1,5 stud
+	-- du colis ne comptent pas) ; l'invite se cache chez le joueur dans le même cas (HeistController). Rayons d'événement
+	-- (coffre, camion) non concernés. Lu à chaque appel (Shared/LiveFeatures). Éteint en PROD (décision C2) ; false = la
+	-- distance seule, exactement comme avant.
+	ShelfSight = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ShelfSightDev = true,
 	-- L-605 (Clément, 03/12) : défense de la boutique. Chaque coup compté sur la porte d'un vrai joueur marque le frappeur
 	-- sur cette boutique (PvP.DefenseMarkDuration s après son dernier coup, prolongé tant qu'il est dedans) : contour
 	-- rouge à travers les murs chez le propriétaire (ShopMarkController), batte du propriétaire partout (usage « Intruder »)
