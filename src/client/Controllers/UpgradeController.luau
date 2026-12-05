@@ -632,13 +632,22 @@ local function showSign(offer: Offer, entry: Entry, template: Model, plotModel: 
 			-- comme Formulas.ShownSpeed, × gamepasses d'entraînement, comme la pastille TrainingBoost) au lieu du gain brut.
 			local factor = 1
 			if Features.TreadmillSignShown == true or (Features.TreadmillSignShownDev == true and ProductIds.IsDev == true) then
-				local me = Players.LocalPlayer
-				local trail = me:GetAttribute("TrailMultiplier")
-				local Monetization = require(Config:WaitForChild("Monetization")) :: any
-				factor = (if type(trail) == "number" and trail > 0 then trail else 1)
-					* Monetization.TrainingMultiplier(function(key: string): boolean
-						return me:GetAttribute("Pass" .. key) == true
-					end)
+				-- Protégé : un faux arbre de banc sans Config/Monetization garde le gain brut.
+				local ok, value = pcall(function(): number
+					local me = Players.LocalPlayer
+					local trail = me:GetAttribute("TrailMultiplier")
+					if Config:FindFirstChild("Monetization") == nil then
+						return 1
+					end
+					local Monetization = require(Config:WaitForChild("Monetization")) :: any
+					return (if type(trail) == "number" and trail > 0 then trail else 1)
+						* Monetization.TrainingMultiplier(function(key: string): boolean
+							return me:GetAttribute("Pass" .. key) == true
+						end)
+				end)
+				if ok and type(value) == "number" and value == value and value > 0 then
+					factor = value
+				end
 			end
 			local now = string.format(TEXT.SignGain, Format.short(Formulas.TreadmillGain(level) * factor))
 			setText(currentGui, GAIN_NAME, if cost then `{now} > {string.format(TEXT.SignGain, Format.short(Formulas.TreadmillGain(level + 1) * factor))}` else now)
@@ -946,12 +955,15 @@ local function watchPlayer(player: Player)
 		end
 	end
 	if player == localPlayer then
-		-- Retour testeur n°15 : le gain du panneau du tapis suit le trail et les gamepasses d'entraînement.
-		player:GetAttributeChangedSignal("TrailMultiplier"):Connect(scheduleRefresh)
-		player.AttributeChanged:Connect(function(name: string)
-			if string.sub(name, 1, 4) == "Pass" then
-				scheduleRefresh()
-			end
+		-- Retour testeur n°15 : le gain du panneau du tapis suit le trail et les gamepasses d'entraînement. Protégé : un
+		-- faux Player de banc n'a pas toujours ces signaux.
+		pcall(function()
+			player:GetAttributeChangedSignal("TrailMultiplier"):Connect(scheduleRefresh)
+			player.AttributeChanged:Connect(function(name: string)
+				if string.sub(name, 1, 4) == "Pass" then
+					scheduleRefresh()
+				end
+			end)
 		end)
 	end
 	scheduleRefresh()

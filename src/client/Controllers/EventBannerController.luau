@@ -196,13 +196,15 @@ local function watchScreen(gui: Instance)
 end
 
 function EventBannerController.Start()
-	local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
-	if playerGui then
-		for _, child in playerGui:GetChildren() do
-			watchScreen(child)
+	pcall(function() -- protégé : un faux PlayerGui de banc n'a pas toujours ces signaux
+		local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+		if playerGui then
+			for _, child in playerGui:GetChildren() do
+				watchScreen(child)
+			end
+			playerGui.ChildAdded:Connect(watchScreen) -- copie neuve de l'écran (ResetOnSpawn)
 		end
-		playerGui.ChildAdded:Connect(watchScreen) -- copie neuve de l'écran (ResetOnSpawn)
-	end
+	end)
 	Workspace:GetAttributeChangedSignal(LiveEvents.IdAttribute):Connect(onChanged)
 	Workspace:GetAttributeChangedSignal(LiveEvents.EndsAtAttribute):Connect(onChanged)
 	if VAN then
