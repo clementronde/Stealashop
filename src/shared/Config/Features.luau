@@ -1147,6 +1147,14 @@ local Features = {
 	ShelfSight = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ShelfSightDev = true,
+	-- Cantin (05/12, premier aperçu du vigile intelligent ; avec GuardAlert et StoreStealth) : le vigile de ronde qui a
+	-- assez aperçu un joueur (Guards.Inspect.MinFill) puis le perd derrière un rayon avant l'alerte complète va voir sa
+	-- dernière position vue, tourne et balaie sa lampe vers l'allée, puis reprend sa ronde (repos Guards.Inspect.Rest) ;
+	-- la casse de la vitrine le tourne vers elle sur place. Détection inchangée pendant l'inspection, aucune capture en
+	-- ronde. Guard/Inspect. Éteint en PROD (décision C2) ; false = la ronde d'avant, exactement.
+	GuardInspect = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GuardInspectDev = true,
 	-- L-605 (Clément, 03/12) : défense de la boutique. Chaque coup compté sur la porte d'un vrai joueur marque le frappeur
 	-- sur cette boutique (PvP.DefenseMarkDuration s après son dernier coup, prolongé tant qu'il est dedans) : contour
 	-- rouge à travers les murs chez le propriétaire (ShopMarkController), batte du propriétaire partout (usage « Intruder »)

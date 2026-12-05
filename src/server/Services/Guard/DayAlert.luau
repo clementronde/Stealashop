@@ -39,7 +39,8 @@
 --   DayAlert.Sync(gauge, patrolling)              à chaque pas (GuardService._AlertTick) : lampe en main (Guard/Flashlight,
 --                                                 Features.GuardFlashlight) posée ou retirée ; posée, la lampe reste
 --                                                 allumée pendant toute la ronde (patrolling), plus seulement en alerte
---   DayAlert.Eye(root) -> Vector3                 origine de la détection : la lentille (Attachment du faisceau où est la
+--   DayAlert.FillOf(gauge, player, t) -> number    L-616 : la jauge de ce joueur (Guard/Inspect)
+--   DayAlert.Eye(root) -> Vector3                origine de la détection : la lentille (Attachment du faisceau où est la
 --                                                 SpotLight du code), sinon le HumanoidRootPart, comme avant
 
 local CollectionService = game:GetService("CollectionService")
@@ -398,6 +399,15 @@ function DayAlert.StepPlayers(gauge: Gauge, present: { [Player]: boolean }, seen
 		publish(gauge)
 	end
 	return full
+end
+
+-- L-616 : la jauge de `player` pour ce vigile à l'instant t (0 sans jauge) ; Guard/Inspect (Cantin, 05/12).
+function DayAlert.FillOf(gauge: Gauge, player: Player, t: number): number
+	local slope = gauge.players[player]
+	if slope == nil then
+		return 0
+	end
+	return math.clamp(slope.fill + slope.rate * math.max(t - slope.at, 0), 0, 1)
 end
 
 function DayAlert.Set(gauge: Gauge, state: "Stroll" | "Call", t: number)
