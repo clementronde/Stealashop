@@ -744,6 +744,15 @@ end
 
 local function bind(gui: ScreenGui)
 	applyRails(gui)
+	pcall(function() -- clavier branché ou retiré (tablette) : on refait le choix ; protégé pour les faux arbres des bancs
+		local inputs = game:GetService("UserInputService")
+		inputs:GetPropertyChangedSignal("KeyboardEnabled"):Connect(function()
+			applyRails(gui)
+		end)
+		inputs:GetPropertyChangedSignal("TouchEnabled"):Connect(function()
+			applyRails(gui)
+		end)
+	end)
 	local stats: { [Stat]: TextLabel } = {}
 	for _, stat in STATS do
 		local label = element(gui, stat.Element, "TextLabel")
