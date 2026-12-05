@@ -41,6 +41,20 @@ Les fichiers [docs/Partie-1-MVP.md](docs/Partie-1-MVP.md) et [docs/Partie-2-Feat
 
 En cas de doute sur une règle ou une décision, le doc partagé gagne (section 0 « Le jeu aujourd'hui », puis le journal). Ne jamais inventer une valeur (PV, prix, vitesse, raretés, durées) : la lire dans `Config` côté code, qui fait foi pour les valeurs. Les tableaux de chiffres des sections 4, 5 et 7 de la Partie 1 peuvent être anciens.
 
+## Tests des retours testeurs (Cantin, 05/12)
+
+Quand Cantin envoie une liste « Points à tester » (retours des testeurs, avec un numéro et un pseudo), Claude la teste en jeu dans Studio (MCP), toujours sur la place **DEV**, avec la même méthode.
+
+- **Places** : PROD 121215476173365, DEV 131580149465482, LAB/TEST 94785952318518. Seul DEV est traité comme DEV par le code (`Config/Economy` : `DEV_GAME_ID`, `isDevGame`, `versionFor` ; `Config/ProductIds` : `ENVIRONMENT "Auto"`). Les testeurs jouent sur LAB, avec l'économie PROD : un point d'équilibrage (vitesse, gains, multiplicateurs) qui ne se reproduit pas sur DEV peut venir de là ; le dire dans le rapport.
+- **Règles** :
+  1. Play Solo ou Start Server dans Studio, sur DEV seulement. Ne rien publier, ne toucher ni à LAB ni à PROD.
+  2. Ne modifier aucun script ni aucune donnée pendant les tests. Un `print` ou un point d'arrêt ajouté pour lire le code est retiré à la fin. Aucune fusion d'agent ni aucun push de `src/` pendant la session de tests (Script Sync changerait le code en cours de test).
+  3. Ne pas écrire dans les DataStores réels : jouer en mode mock de ProfileStore (« Enable Studio Access to API Services » décoché, réglage que Cantin change lui-même) ou avec un profil de test, et le dire.
+  4. Points « Téléphone » : simulateur d'appareil de Studio, un Android et un iPhone, en portrait et en paysage.
+  5. Un point bloqué (il manque une info, il faut de vrais joueurs) est « Non testable », avec la raison. Ne jamais inventer un résultat.
+- **Pour chaque point** : le reproduire avec les étapes données, au moins 2 fois. Résultat : « Reproduit », « Non reproduit » ou « Non testable ». Reproduit : cause probable dans le code (fichier + fonction ou ligne), gravité (Bloquant, Gênant, Cosmétique) et correctif proposé, **sans l'appliquer**. Non reproduit : dire si cela peut venir de la différence DEV / LAB (économie, produits, version publiée). Captures dans Studio quand c'est utile.
+- **Rapport** : un tableau à coller dans l'onglet « À tester » de Cantin, `| N° retour | Quoi vérifier | Résultat | Gravité | Cause probable | Correctif proposé |`, puis 3 lignes au plus sur le plus urgent à corriger.
+
 ## Règles à ne jamais casser
 
 ### Qui touche à quoi dans Studio (Partie 1, section 2.1)
