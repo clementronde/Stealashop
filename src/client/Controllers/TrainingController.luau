@@ -21,6 +21,12 @@
 --     Humanoid.MoveDirection) : le client envoie TrainLeave, rend sa vitesse et arrête TreadmillRun tout
 --     de suite. Une entrée de déplacement tenue depuis la montée (il arrivait en marchant) ne compte
 --     pas : il faut la relâcher, puis bouger. ;
+--   - L-608 (Clément, 03/12 ; Features.TreadmillLock / TreadmillLockDev, TrainingZone.locked) : allumé, la zone est
+--     un cercle autour du tapis (Shared/TrainingZone) et bouger (flèches, ZQSD/WASD, joystick) ne fait plus descendre :
+--     le joueur reste figé sur la bande (WalkSpeed 0, sans rotation). Seul un saut (espace, bouton de saut du
+--     téléphone, A de la manette : état Jumping du Humanoid) le fait descendre, comme un mouvement avant : TrainLeave,
+--     vitesse rendue (il peut se diriger en l'air), TreadmillRun arrêté. Un saut commencé avant la montée ou dans les
+--     Training.Treadmill.LockJumpSettle s qui la suivent ne compte pas ;
 --   - a200 : tapis remplacé par sa variante pendant la séance (amélioration) : la séance continue sur le
 --     nouveau, comme au serveur (followSwap) ;
 --   - TreadmillRun est rejoué s'il s'arrête pendant la séance (boucle garantie, même si une autre
@@ -100,6 +106,12 @@ local known: { [Instance]: Machine | false } = {} -- machines taggées (false : 
 local approach: any = nil
 local sideEntryOnly = true -- Config.Training.Treadmill.SideEntryOnly, lu au Start
 local treadmillConfig: any = nil -- Config.Training.Treadmill, lu au Start (TapBonus : 02/12, Features.TrainTapSkip)
+-- L-608 : heure de la montée (prédite, ou mise en place par le serveur seul) et du dernier saut (état Jumping du
+-- Humanoid suivi), et le Humanoid suivi.
+local mountedAt = -math.huge
+local jumpedAt = -math.huge
+local jumpHumanoid: Humanoid? = nil
+local jumpConnection: RBXScriptConnection? = nil
 
 local function newLimiter(limit: number): Limiter
 	return { limit = limit, times = table.create(limit, -math.huge), cursor = 1 }
@@ -224,6 +236,31 @@ local function isMoving(humanoid: Humanoid): boolean
 	return humanoid.MoveDirection.Magnitude > MOVE_EPSILON
 end
 
+-- L-608 : suit les sauts du Humanoid du joueur (un seul à la fois, changé à chaque nouveau perso).
+local function watchJumps(humanoid: Humanoid)
+	if jumpHumanoid == humanoid then
+		return
+	end
+	local old = jumpConnection
+	if old then
+		old:Disconnect()
+	end
+	jumpHumanoid = humanoid
+	jumpedAt = -math.huge
+	jumpConnection = humanoid.StateChanged:Connect(function(_old: Enum.HumanoidStateType, new: Enum.HumanoidStateType)
+		if new == Enum.HumanoidStateType.Jumping then
+			jumpedAt = os.clock()
+		end
+	end)
+end
+
+-- L-608 : délai après la montée pendant lequel un saut ne fait pas descendre (Config.Training).
+local function jumpSettle(): number
+	local settings = treadmillConfig
+	local value = if settings then settings.LockJumpSettle else nil
+	return if type(value) == "number" and value >= 0 then value else 0.25
+end
+
 -- Fige le joueur en local (le serveur fera de même) en gardant de quoi le rendre.
 local function freeze(humanoid: Humanoid)
 	if frozen == nil then
@@ -331,6 +368,7 @@ end
 local function predict(m: Machine, humanoid: Humanoid, root: BasePart)
 	current = m
 	pendingAt = os.clock()
+	mountedAt = pendingAt :: number
 	freeze(humanoid)
 	local character = localPlayer.Character
 	if character then
@@ -402,8 +440,20 @@ local function onHeartbeat()
 	if not TrainingZone.track(approach, if m then m.zone else nil, position) and sideEntryOnly then
 		m = nil
 	end
+	watchJumps(humanoid)
 	local kind = machine
-	if kind == "Treadmill" then
+	if kind == "Treadmill" and TrainingZone.locked() then
+		-- L-608 : bouger ne fait rien (figé sur la bande) ; un saut après la montée fait descendre.
+		if jumpedAt > mountedAt + jumpSettle() then
+			leaveTreadmill(now)
+			return
+		end
+		local anim = animation
+		if anim then
+			anim.PlayPlayer("TreadmillRun")
+		end
+		return
+	elseif kind == "Treadmill" then
 		if not isMoving(humanoid) then
 			moveReleased = true
 		elseif moveReleased then
@@ -450,6 +500,7 @@ local function onMachineChanged()
 			net.Client.TrainLeave:Fire()
 		elseif humanoid and frozen == nil then
 			-- Mis en place par le serveur seul (variante du tapis…) : de quoi rendre la vitesse ensuite.
+			mountedAt = now -- L-608 : un saut d'avant cette mise en place ne compte pas
 			local base = localPlayer:GetAttribute("WalkSpeed")
 			frozen = {
 				humanoid = humanoid,

@@ -33,7 +33,11 @@
 --     parcelle, posé par PlotService) ; un autre joueur est refusé et reçoit NOT_OWNER_MESSAGE, au plus
 --     une fois toutes les NOT_OWNER_COOLDOWN s (on passe souvent à côté des machines des autres). Porter
 --     un colis n'empêche pas de s'entraîner (règle inchangée) ;
---   - crédite les gains par StatsService, qui les écrit dans le profil (sauvegardé).
+--   - crédite les gains par StatsService, qui les écrit dans le profil (sauvegardé) ;
+--   - L-608 (Clément, 03/12 ; Features.TreadmillLock / TreadmillLockDev, Shared/TrainingZone.locked) : allumé, la zone
+--     du tapis est un cercle de Training.Treadmill.LockRadius studs autour de sa bande, où l'on monte par n'importe quel
+--     côté (calculs dans Shared/TrainingZone, rien de changé ici) ; au tapis, bouger ne fait plus descendre : le client
+--     n'envoie TrainLeave qu'au saut (TrainingController). Le reste (vitesse 0, gains, fin de séance) ne change pas.
 --
 -- Gains (v2) : chaque seconde passée sur le tapis rapporte Formulas.TreadmillGain(niveau) en Vitesse, soit
 --   2^(niveau affiché − 1) : 1 par seconde au niveau 1 (profil neuf, Upgrades.Treadmill = 0), ×2 à chaque

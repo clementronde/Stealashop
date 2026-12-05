@@ -58,6 +58,13 @@ local Training = {
 		-- nouveau tapis de la même parcelle sans s'arrêter. V0 proposé, absent du doc : délai (s) pendant
 		-- lequel une séance dont le tapis vient d'être retiré attend son remplaçant avant de finir.
 		SwapGrace = 0.5,
+		-- L-608 (Clément, 03/12 ; Features.TreadmillLock / TreadmillLockDev) : rayon (studs, à l'horizontale) du cercle de
+		-- montée autour du centre de la bande. V0 proposé, absent du doc : 6, un peu moins que la demi-largeur de la
+		-- UseZone des tapis de Clément (12,8 / 2 = 6,4) et au-delà de l'emprise d'entrée d'a310 (9,66 / 2 = 4,83).
+		LockRadius = 6,
+		-- L-608 : V0 proposé, absent du doc : délai (s) après la montée pendant lequel un saut ne fait pas descendre (un
+		-- joueur qui arrive en sautant, touche de saut tenue, n'est pas aussitôt relâché à l'atterrissage).
+		LockJumpSettle = 0.25,
 	},
 }
 

@@ -15,10 +15,43 @@
 --     Training.Treadmill.EntryEdges (tapis : côtés depuis a310, arrière depuis a454), ou
 --     REENTRY_RADIUS studs autour du UsePoint, à l'horizontale (banc) ;
 --   - place du joueur : debout, pieds sur le UsePoint, tourné vers son axe −Z.
+--   - L-608 (Clément, 03/12 ; Features.TreadmillLock, ou TreadmillLockDev dans le jeu DEV : TrainingZone.locked) :
+--     allumé, la zone d'un tapis est un cercle de Training.Treadmill.LockRadius studs (à l'horizontale) autour du
+--     centre de sa bande, de BELT_BELOW sous son dessus à ENTRY_ABOVE au-dessus (inZone ; overZone : le disque, à
+--     n'importe quelle hauteur), et on y monte par n'importe quel côté (track ne demande plus d'arriver par un bord
+--     permis). Le cœur (inCore : remonter après une séance sans sortir du cercle) ne change pas. Éteint : tout comme
+--     avant.
 
 local Training = require(script.Parent.Config.Training)
 
 local TrainingZone = {}
+
+-- L-608 : Shared/LiveFeatures (valeur en vigueur de Config/Features, paire X / XDev), cherché une fois au chargement.
+-- Absent (bancs hors Studio, outils) : l'interrupteur compte pour éteint.
+local liveFeatures: any = (function(): any
+	local okFind, module = pcall(function(): any
+		return script.Parent:FindFirstChild("LiveFeatures")
+	end)
+	if not okFind or module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	if ok and type(result) == "table" and type((result :: any).On) == "function" then
+		return result
+	end
+	return nil
+end)()
+
+-- L-608 : zone en cercle, tenu sur le tapis, sortie en sautant (Features.TreadmillLock / TreadmillLockDev), lu à
+-- chaque appel (mêmes valeurs au serveur et au client : l'interrupteur n'est pas de LiveFeatures.Hot).
+function TrainingZone.locked(): boolean
+	local live = liveFeatures
+	if live == nil then
+		return false
+	end
+	local ok, on = pcall(live.On, "TreadmillLock")
+	return ok and on == true
+end
 
 export type Kind = "Treadmill" | "Bench"
 export type Zone = {
@@ -95,8 +128,33 @@ function TrainingZone.zoneBox(zone: Zone): (CFrame, Vector3)
 	return zone.zoneCFrame, zone.zoneSize
 end
 
--- `position` (celle d'un HumanoidRootPart) est-elle dans la zone d'entrée ?
+-- L-608 : rayon du cercle de montée (Training.Treadmill.LockRadius ; 6 s'il manque ou n'est pas un nombre > 0).
+local function lockRadius(): number
+	local radius = (Training.Treadmill :: any).LockRadius
+	if type(radius) == "number" and radius == radius and radius > 0 and radius < math.huge then
+		return radius
+	end
+	return 6
+end
+
+-- L-608 : `position` dans le repère de la bande : distance à l'horizontale au centre de la bande, et hauteur au-dessus
+-- de son dessus. Un tapis seulement, interrupteur allumé (TrainingZone.locked).
+local function lockCoords(zone: Zone, position: Vector3): (number, number)
+	local cframe, size = TrainingZone.beltBox(zone)
+	local p = cframe:PointToObjectSpace(position)
+	return Vector3.new(p.X, 0, p.Z).Magnitude, p.Y - size.Y / 2
+end
+
+local function useLock(zone: Zone): boolean
+	return zone.kind == "Treadmill" and TrainingZone.locked()
+end
+
+-- `position` (celle d'un HumanoidRootPart) est-elle dans la zone d'entrée ? (L-608 : le cercle, interrupteur allumé.)
 function TrainingZone.inZone(zone: Zone, position: Vector3): boolean
+	if useLock(zone) then
+		local distance, height = lockCoords(zone, position)
+		return distance <= lockRadius() and height >= -BELT_BELOW and height <= TrainingZone.ENTRY_ABOVE
+	end
 	local cframe, size = TrainingZone.zoneBox(zone)
 	local p = cframe:PointToObjectSpace(position)
 	local half = size / 2
@@ -107,7 +165,12 @@ function TrainingZone.inZone(zone: Zone, position: Vector3): boolean
 end
 
 -- `position` est-elle au-dessus de l'emprise au sol de la zone, à n'importe quelle hauteur ?
+-- (L-608 : au-dessus du disque du cercle, interrupteur allumé.)
 function TrainingZone.overZone(zone: Zone, position: Vector3): boolean
+	if useLock(zone) then
+		local distance = lockCoords(zone, position)
+		return distance <= lockRadius()
+	end
 	local cframe, size = TrainingZone.zoneBox(zone)
 	local p = cframe:PointToObjectSpace(position)
 	return math.abs(p.X) <= size.X / 2 and math.abs(p.Z) <= size.Z / 2
@@ -312,6 +375,10 @@ function TrainingZone.track(approach: Approach, zone: Zone?, position: Vector3):
 		return false
 	end
 	if zone.kind ~= "Treadmill" then
+		return true
+	end
+	if TrainingZone.locked() then
+		-- L-608 : dans le cercle (inZone, hauteur comprise), par n'importe quel côté.
 		return true
 	end
 	if onBelt == nil or not approach.fromSide then

@@ -1021,6 +1021,15 @@ local Features = {
 	HeistZoneReference = false,
 	-- a598 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	HeistZoneReferenceDev = true,
+	-- L-608 (Clément, 03/12 : « une zone en cercle autour du treadmill […] pour sortir, il faut sauter ») : zone de montée
+	-- du tapis = un cercle de Training.Treadmill.LockRadius studs autour du centre de sa bande, entré par n'importe quel
+	-- côté (Shared/TrainingZone) ; au tapis, flèches, ZQSD/WASD et joystick ne font plus descendre (le joueur reste figé
+	-- sur la bande) ; seul un saut fait descendre (TrainingController). Lu à chaque contrôle (Shared/LiveFeatures), mêmes
+	-- calculs au serveur et au client. Éteint en PROD (décision C2) ; false = la zone rectangulaire et la descente au
+	-- premier mouvement d'avant (a115, a180, a310, a454), exactement comme avant.
+	TreadmillLock = false,
+	-- L-608 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TreadmillLockDev = true,
 }
 
 export type Features = typeof(Features)
