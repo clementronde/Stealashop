@@ -87,6 +87,10 @@ local Guards = {
 			-- Bascule du torse dès le choc (rad/s, ≈ 86° en 0,5 s), autour de l'horizontale perpendiculaire à la projection :
 			-- le haut du corps part vers l'avant de la projection. Les membres ne tournent pas sur eux-mêmes.
 			TipSpeed = 3,
+			-- Cantin (05/12, T-457) : « le ragdoll dure jusqu'au bout » : relevé quand la racine va à moins de StillSpeed
+			-- studs/s à l'horizontale (glissade finie), jamais avant Time ni après MaxTime secondes après le choc.
+			StillSpeed = 3, -- V0
+			MaxTime = 8, -- V0
 		},
 	},
 }

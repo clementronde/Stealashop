@@ -308,7 +308,7 @@ function CatchRagdoll.Throw(player: Player, from: Vector3, antiCheat: any, cue: 
 	}
 	down[player] = state
 	if antiCheat then
-		pcall(antiCheat.Allow, player, c.Time + 0.5, "GuardService (ragdoll de la capture)") -- déplacement du code (DEV-060)
+		pcall(antiCheat.Allow, player, (if CatchRagdoll.V2On() then c.V2.MaxTime else c.Time) + 0.5, "GuardService (ragdoll de la capture)") -- déplacement du code (DEV-060)
 	end
 	local v2 = CatchRagdoll.V2On() -- a600
 	Ragdoll.Apply(character, body, {
@@ -368,9 +368,21 @@ function CatchRagdoll.Throw(player: Player, from: Vector3, antiCheat: any, cue: 
 		signal.Parent = body
 		state.Cue = signal -- retiré par standUp (relevé, mort, départ), après les Motor6D
 	end
-	task.delay(c.Time, function()
-		standUp(state, true, antiCheat)
-	end)
+	if v2 then
+		-- Cantin (05/12, T-457) : relevé une fois la glissade finie (Config/Guards.CatchRagdoll.V2.StillSpeed et MaxTime).
+		task.spawn(function()
+			local t0 = os.clock()
+			task.wait(c.Time)
+			while down[player] == state and os.clock() - t0 < c.V2.MaxTime and flat(body.AssemblyLinearVelocity).Magnitude > c.V2.StillSpeed do
+				task.wait(0.1)
+			end
+			standUp(state, true, antiCheat)
+		end)
+	else
+		task.delay(c.Time, function()
+			standUp(state, true, antiCheat)
+		end)
+	end
 	return true
 end
 
