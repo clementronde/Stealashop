@@ -1110,6 +1110,22 @@ local Features = {
 	StoreStealth = false,
 	-- L-616 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	StoreStealthDev = true,
+	-- Cantin (05/12 : « il faut que le vigile ait une vraie lampe torche lorsqu'il patrouille ») : une lampe torche en
+	-- main droite des vigiles de magasin et de nuit (TOOL_Guard_Flashlight de Clément, sinon une version grise du code) ;
+	-- le vigile de jour (avec GuardAlert) la garde allumée pendant toute sa ronde, plus seulement en alerte ; son
+	-- faisceau et sa détection partent de la lentille (bras au repos), vers son avant. Guard/Flashlight, Config/Guards.
+	-- Flashlight. Éteint en PROD (décision C2) ; false = pas de lampe en main, lampe éteinte pendant la ronde sans
+	-- personne dans le magasin, exactement comme avant.
+	GuardFlashlight = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GuardFlashlightDev = true,
+	-- Cantin (05/12 : « lorsque l'on choppe l'item, le vigile doit nous poursuivre ») : avec GuardAlert, l'objet sorti
+	-- d'un colis d'un magasin PNJ fait partir le vigile de jour de ce magasin, vu ou pas, à la fin de la grâce de
+	-- Guards.Stealth.CarryGrace s (GuardService._ChaseOnTake) ; plafonds inchangés. Éteint en PROD (décision C2) ;
+	-- false = la discrétion de L-602 (pris hors de sa vue : personne ne part), exactement comme avant.
+	ChaseOnTake = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ChaseOnTakeDev = true,
 	-- L-605 (Clément, 03/12) : défense de la boutique. Chaque coup compté sur la porte d'un vrai joueur marque le frappeur
 	-- sur cette boutique (PvP.DefenseMarkDuration s après son dernier coup, prolongé tant qu'il est dedans) : contour
 	-- rouge à travers les murs chez le propriétaire (ShopMarkController), batte du propriétaire partout (usage « Intruder »)

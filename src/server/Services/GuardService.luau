@@ -177,6 +177,10 @@
 -- tout le corps n'est pas masqué : rayons du torse, du genou et de la tête), IsInGuardLight (pas d'ouverture de colis sous
 -- la lampe, StoreHeistService), SetCarryGrace et _InGrace (grâce B après la cinématique : ni jauge ni poursuite parce
 -- qu'il voit ce porteur, Guards.Stealth.CarryGrace s ; ensuite la règle du porteur vu). La nuit garde canSee.
+-- Cantin (05/12) : Features.GuardFlashlight (Guard/Flashlight, Config/Guards.Flashlight) : lampe torche en main des
+-- vigiles de jour (Guard/DayAlert.Sync : allumée pendant toute la ronde ; détection depuis sa lentille, _EyeOf) et de
+-- nuit (à leur pose) ; Features.ChaseOnTake (_ChaseOnTake) : l'objet pris sur le rayon fait toujours partir un vigile,
+-- vu ou pas, à la fin de la grâce (la discrétion de L-602 ne s'applique plus à la prise).
 --
 -- Vigiles de nuit (DEV-047, section 5.12), lancés par NightCycleService à la tombée de la nuit
 -- (StartNightPatrol) et retirés à l'aube (StopNightPatrol). Même poursuite, même capture, mêmes
@@ -774,6 +778,25 @@ GuardService._DayAlert = (function(): any
 	end)
 	return if ok and type(result) == "table" then result else nil
 end)() :: any
+-- Cantin (05/12, Features.GuardFlashlight ; Guard/Flashlight) : lampe torche en main des vigiles (jour : Guard/DayAlert.Sync ;
+-- nuit : spawnNightGuard). Absent (faux arbres des bancs plus anciens) : comme avant.
+GuardService._Flashlight = (function(): any
+	local ok, result = pcall(function(): any
+		return require((script.Parent :: any).Guard.Flashlight)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)() :: any
+-- Origine de la détection du vigile de jour (L-602, L-616) : la lentille de sa lampe en main quand la lumière du code y
+-- est (Guard/DayAlert.Eye), sinon son HumanoidRootPart, comme avant.
+GuardService._EyeOf = function(guard: any): Vector3
+	local alert: any = GuardService._DayAlert
+	local eye: any = if alert ~= nil then alert.Eye else nil
+	if eye ~= nil then
+		return (eye :: any)(guard.root)
+	end
+	return guard.root.Position
+end
+GuardService._ChaseOnTake = nil :: any -- Cantin 05/12 (Features.ChaseOnTake) : posé plus bas, avec _StealthTake
 GuardService._AlertTick = nil :: any -- posé plus bas, après ChaseIntruder (bloc L-602)
 GuardService._StealthTake = nil :: any -- L-602 (discrétion) : posé plus bas, avec _AlertTick
 GuardService._StealthSees = nil :: any -- L-616 : posés plus bas, avant Start
@@ -4589,9 +4612,10 @@ local function nightTemplate(zone: number): (Model?, string, boolean)
 end
 
 -- Lampe torche du rig de remplacement : une SpotLight vers l'avant, aux dimensions du cône.
-local function addFlashlight(model: Model, root: BasePart)
+-- Avec la lampe en main (Features.GuardFlashlight), dans l'Attachment du faisceau `beam` (à sa lentille, vers l'avant).
+local function addFlashlight(model: Model, root: BasePart, beam: Attachment?)
 	local head = model:FindFirstChild("Head")
-	local holder: BasePart = if head and head:IsA("BasePart") then head :: BasePart else root
+	local holder: Instance = if beam then beam elseif head and head:IsA("BasePart") then head :: BasePart else root
 	local light = Instance.new("SpotLight")
 	light.Name = FLASHLIGHT_NAME
 	light.Face = Enum.NormalId.Front
@@ -4641,8 +4665,12 @@ local function spawnNightGuard(zone: number, number: number, points: { Vector3 }
 	end)
 	humanoid.BreakJointsOnDeath = false
 	humanoid.WalkSpeed = Night.PatrolSpeed
+	-- Cantin (05/12, Features.GuardFlashlight ; Guard/Flashlight) : lampe torche en main, posée à la pose du vigile ; la
+	-- lampe du rig de remplacement part de sa lentille (la détection de nuit ne change pas : HumanoidRootPart, à plat).
+	local torch = GuardService._Flashlight
+	local beam = if torch ~= nil and torch.On() then torch.Equip(model) else nil
 	if fallback then
-		addFlashlight(model, root)
+		addFlashlight(model, root, beam)
 	end
 	model.Parent = getActiveFolder()
 	pcall(function()
@@ -5045,6 +5073,11 @@ local function onCarryStarted(player: Player, payload: any)
 		warn(`[GuardService] magasin « {storeId} » de l'objet de {player.Name} introuvable : pas de vigile`)
 		return
 	end
+	-- Cantin (05/12, Features.ChaseOnTake) : le vigile part toujours, vu ou pas, à la fin de la grâce (_ChaseOnTake).
+	local chaseOnTake: any = GuardService._ChaseOnTake
+	if chaseOnTake ~= nil and (chaseOnTake :: any)(player, payload, store) == true then
+		return
+	end
 	-- L-602 (Features.GuardAlert, décision de Clément du 05/12) : pris hors du faisceau et de la vue du vigile de ronde,
 	-- personne ne part ; il partira s'il voit le porteur dans le magasin (_AlertTick).
 	local stealth: any = GuardService._StealthTake
@@ -5432,6 +5465,9 @@ GuardService._AlertTick = function(guard: Guard, now: number): boolean
 		alertGauges[guard] = gauge
 	end
 	local state = guard.state
+	if type(alert.Sync) == "function" then
+		alert.Sync(gauge, state == "Patrol") -- lampe en main (Features.GuardFlashlight) : allumée pendant toute la ronde
+	end
 	if state == "Wait" or state == "Chase" then
 		if gauge.state ~= "Call" then
 			alert.Set(gauge, "Call", alert.ServerNow())
@@ -5466,6 +5502,7 @@ GuardService._AlertTick = function(guard: Guard, now: number): boolean
 	local distanceOf: { [Player]: number } = {}
 	if box then
 		local zone = guard.zone
+		local eye = GuardService._EyeOf(guard) -- la lentille de sa lampe en main, sinon son HumanoidRootPart
 		for _, player in Players:GetPlayers() do
 			if chasedBy[player] ~= nil or RevealState.IsProtected(player) then
 				continue
@@ -5485,7 +5522,7 @@ GuardService._AlertTick = function(guard: Guard, now: number): boolean
 			if stealthOn and GuardService._InGrace(player) then
 				continue -- L-616, grâce B : ni jauge ni poursuite parce qu'il le voit
 			end
-			local offset = root.Position - guard.root.Position
+			local offset = root.Position - eye
 			if alert.InCone(guard.root.CFrame.LookVector, offset)
 				and (if stealthOn then GuardService._StealthSees(guard, root, humanoid) else canSee(guard, root, humanoid))
 			then
@@ -5579,7 +5616,7 @@ GuardService._StealthTake = function(player: Player, payload: any, store: Model)
 	if ok and override ~= nil then
 		return false -- tutoriel : inchangé
 	end
-	local offset = root.Position - guard.root.Position
+	local offset = root.Position - GuardService._EyeOf(guard)
 	-- L-616 : vu = tout le corps pas masqué ; pendant la grâce B (fin de cinématique), il ne compte pas comme vu.
 	local stealthOn = alert.Stealth()
 	local visible = if stealthOn then GuardService._StealthSees(guard, root, humanoid) else canSee(guard, root, humanoid)
@@ -5598,13 +5635,45 @@ GuardService._StealthTake = function(player: Player, payload: any, store: Model)
 	return true
 end
 
+-- Cantin (05/12, en jouant dans le DEV : « lorsque l'on choppe l'item, le vigile doit nous poursuivre, et là il continue
+-- sa ronde » ; Features.ChaseOnTake / ChaseOnTakeDev, avec GuardAlert) : appelé par onCarryStarted à la prise d'un objet
+-- sur le rayon, avant la discrétion (_StealthTake). true = traité : l'objet est lié au magasin et un vigile part pour
+-- le porteur, vu ou pas (spawnForCarrier : réveil du vigile de ronde, SingleChaser et plafonds de 9.7 compris), à la fin
+-- de la grâce de Guards.Stealth.CarryGrace posée par SetCarryGrace (fin de la cinématique) ; sans grâce en cours, tout
+-- de suite. Au départ, revérifié : il porte toujours cet objet (spawnForCarrier) et aucun vigile de jour ne le poursuit
+-- déjà (spawnGuard). false (coupé, alerte coupée, tutoriel) : la règle d'avant (discrétion de L-602).
+GuardService._ChaseOnTake = function(player: Player, payload: any, store: Model): boolean
+	local switch = GuardService._Switch
+	local alert = GuardService._DayAlert
+	if switch == nil or switch.On("ChaseOnTake") ~= true or alert == nil or not alert.On() then
+		return false
+	end
+	local ok, override = pcall(GuardService.GetSpeedOverride, player, store:GetAttribute("Zone") :: any)
+	if ok and override ~= nil then
+		return false -- tutoriel : inchangé
+	end
+	if linkable(payload) then
+		bindLink(payload, store, chasedBy[player]) -- déjà poursuivi par un vigile de jour : lié à celui-là
+		links[payload].carrier = player
+	end
+	local untilAt = (GuardService :: any)._Grace[player] -- posé plus bas (grâce B)
+	local delay = if type(untilAt) == "number" then math.max(untilAt - os.clock(), 0) else 0
+	log(`{player.Name} prend un objet de {store.Name} : un vigile part dans {Format.short(delay)} s, vu ou pas (ChaseOnTake)`)
+	if delay > 0 then
+		task.delay(delay, spawnForCarrier, player, payload, store)
+	else
+		task.spawn(spawnForCarrier, player, payload, store)
+	end
+	return true
+end
+
 -- L-616 (Cantin, 05/12 : braquage sous surveillance ; Features.StoreStealth, avec GuardAlert ; vigile de magasin de jour
 -- seulement, la nuit garde canSee). La lampe dit vrai : détection et faisceau partent du HumanoidRootPart, vers son
 -- avant, à Alert.Range studs, dans le demi-angle Alert.ConeAngle en 3D (Guard/DayAlert.InCone et sa SpotLight).
 -- Vu tant qu'un obstacle ne masque pas tout le corps : un des trois rayons (torse, genou, tête) libre suffit ; un
 -- comptoir bas qui ne coupe que le rayon du genou ne cache plus le torse éclairé.
 GuardService._StealthSees = function(guard: Guard, targetRoot: BasePart, targetHumanoid: Humanoid): boolean
-	local from = guard.root.Position
+	local from = GuardService._EyeOf(guard) -- la lentille de sa lampe en main, sinon son HumanoidRootPart
 	local to = targetRoot.Position
 	if clearLine(from, to) then
 		return true
@@ -5656,7 +5725,7 @@ function GuardService.IsInGuardLight(player: Player, store: Model): boolean
 	end
 	for guard, gauge in GuardService._AlertGauges do
 		if guard.alive and guard.store == store and gauge.lampOn then
-			local offset = root.Position - guard.root.Position
+			local offset = root.Position - GuardService._EyeOf(guard)
 			if alert.InCone(guard.root.CFrame.LookVector, offset) and GuardService._StealthSees(guard, root, humanoid) then
 				return true
 			end

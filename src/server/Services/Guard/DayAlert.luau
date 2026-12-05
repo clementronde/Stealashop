@@ -13,7 +13,8 @@
 --     ligne de vue que la poursuite) ; sinon elle redescend (de plein à vide en Alert.EmptyTime s) ;
 --   - pleine : GuardService lance la poursuite d'intrus (ChaseIntruder) sur le joueur vu le plus proche ; « ! » (état
 --     Call) pendant toute poursuite d'un vigile de jour (Wait, Chase), lampe allumée ;
---   - personne dans le magasin et jauge vide : bulle retirée (Stroll), lampe éteinte ; hors ronde et hors poursuite
+--   - personne dans le magasin et jauge vide : bulle retirée (Stroll), lampe éteinte (lampe en main, Cantin 05/12,
+--     Features.GuardFlashlight : allumée pendant toute la ronde, voir Sync) ; hors ronde et hors poursuite
 --     (capture, essoufflé, retour, garde d'un objet au sol) : pareil, et la jauge repart de zéro à la ronde suivante.
 -- Discrétion (Clément, 05/12 ; GuardService._StealthTake) : un objet pris hors de sa vue ne le fait plus partir ; il
 -- part dès qu'il voit le porteur dans le magasin, sans attendre la jauge.
@@ -35,6 +36,11 @@
 --   DayAlert.Stealth() -> boolean                 L-616 : GuardAlert et StoreStealth allumés (lampe qui dit vrai : cône en 3D,
 --                                                 SpotLight du code dans le HumanoidRootPart avec ombres, voir tuneLamps)
 --   DayAlert.StealthConfig() -> table             Config/Guards.Stealth
+--   DayAlert.Sync(gauge, patrolling)              à chaque pas (GuardService._AlertTick) : lampe en main (Guard/Flashlight,
+--                                                 Features.GuardFlashlight) posée ou retirée ; posée, la lampe reste
+--                                                 allumée pendant toute la ronde (patrolling), plus seulement en alerte
+--   DayAlert.Eye(root) -> Vector3                 origine de la détection : la lentille (Attachment du faisceau où est la
+--                                                 SpotLight du code), sinon le HumanoidRootPart, comme avant
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -44,6 +50,15 @@ local Shared = (ReplicatedStorage :: any).Shared
 local Guards = require(Shared.Config.Guards) :: any
 local WitnessGauge = require(Shared.WitnessGauge) :: any
 local Switch = require(script.Parent.Switch) :: any
+-- Cantin (05/12) : lampe torche en main (Features.GuardFlashlight) ; absente (arbre plus ancien) : comme avant.
+local Flashlight = (function(): any
+	local module = script.Parent:FindFirstChild("Flashlight")
+	if module == nil then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 
 local SWITCH = "GuardAlert"
 local STEALTH_SWITCH = "StoreStealth" -- L-616 : lampe qui dit vrai (cône en 3D, lampe dans le HumanoidRootPart, ombres)
@@ -62,6 +77,8 @@ export type Gauge = {
 	lampOn: boolean,
 	lamps: { Instance }?, -- Light, Beam, ParticleEmitter allumés en alerte (nil : pas encore cherchés)
 	codeLight: Instance?, -- la SpotLight du code, s'il a fallu
+	patrolling: boolean, -- en ronde (Sync) : lampe en main allumée même sans alerte
+	torch: boolean, -- lampe en main posée par Sync (Features.GuardFlashlight)
 	players: { [Player]: Slope }, -- L-616 : jauge propre à chaque joueur (StepPlayers)
 }
 
@@ -195,8 +212,10 @@ local function tuneLamps(gauge: Gauge, list: { Instance })
 	local spot = light :: SpotLight
 	local root = gauge.model:FindFirstChild("HumanoidRootPart")
 	local head = gauge.model:FindFirstChild("Head") or root
-	local holder = if stealth then root else head
-	if holder and holder:IsA("BasePart") and spot.Parent ~= holder then
+	-- Lampe en main (Features.GuardFlashlight) : dans l'Attachment du faisceau, à la lentille, vers l'avant du vigile.
+	local beam = if gauge.torch and Flashlight ~= nil then Flashlight.Beam(gauge.model) else nil
+	local holder: Instance? = if beam then beam elseif stealth then root else head
+	if holder and (holder:IsA("BasePart") or holder:IsA("Attachment")) and spot.Parent ~= (holder :: any) then
 		spot.Parent = holder
 	end
 	spot.Face = Enum.NormalId.Front
@@ -219,6 +238,38 @@ local function setLamp(gauge: Gauge, on: boolean)
 	end
 end
 
+-- Lampe allumée : en alerte et en poursuite (Watch, Call) ; lampe en main : aussi pendant toute la ronde.
+local function lampWanted(gauge: Gauge): boolean
+	return gauge.state ~= "Stroll" or (gauge.patrolling and gauge.torch)
+end
+
+function DayAlert.Sync(gauge: Gauge, patrolling: boolean)
+	local torch = Flashlight ~= nil and Flashlight.On() == true
+	if torch ~= gauge.torch then
+		gauge.torch = torch
+		if torch then
+			Flashlight.Equip(gauge.model)
+		end
+		-- La lampe du code dans l'Attachment du faisceau, ou ressortie (Head ou HumanoidRootPart) avant son retrait.
+		tuneLamps(gauge, findLamps(gauge))
+		if not torch and Flashlight ~= nil then
+			Flashlight.Unequip(gauge.model)
+		end
+	end
+	gauge.patrolling = patrolling
+	setLamp(gauge, lampWanted(gauge))
+end
+
+-- L'origine de la détection : l'Attachment du faisceau quand la lumière du code y est (la lampe dit vrai), sinon le
+-- HumanoidRootPart (comme avant).
+function DayAlert.Eye(root: BasePart): Vector3
+	local beam = if Flashlight ~= nil then root:FindFirstChild(Flashlight.BeamName) else nil
+	if beam and beam:IsA("Attachment") and beam:FindFirstChildOfClass("SpotLight") ~= nil then
+		return beam.WorldPosition
+	end
+	return root.Position
+end
+
 -- Jauge ----------------------------------------------------------------------------------------------------------
 
 local function publish(gauge: Gauge)
@@ -227,7 +278,7 @@ local function publish(gauge: Gauge)
 	model:SetAttribute(WitnessGauge.FillAttribute, gauge.fill)
 	model:SetAttribute(WitnessGauge.RateAttribute, gauge.rate)
 	model:SetAttribute(WitnessGauge.AtAttribute, gauge.at)
-	setLamp(gauge, gauge.state ~= "Stroll")
+	setLamp(gauge, lampWanted(gauge))
 end
 
 function DayAlert.New(model: Model): Gauge
@@ -242,6 +293,8 @@ function DayAlert.New(model: Model): Gauge
 		lampOn = false,
 		lamps = nil,
 		codeLight = nil,
+		patrolling = false,
+		torch = false,
 		players = {},
 	}
 	pcall(function()
@@ -351,6 +404,10 @@ function DayAlert.Set(gauge: Gauge, state: "Stroll" | "Call", t: number)
 	if next(gauge.players) ~= nil then
 		clearPlayers(gauge) -- L-616 : poursuite ou repos, les jauges des joueurs repartent de zéro
 	end
+	if gauge.patrolling then
+		gauge.patrolling = false -- hors ronde (poursuite, retour, capture…)
+		setLamp(gauge, lampWanted(gauge))
+	end
 	if gauge.state == state then
 		return
 	end
@@ -368,6 +425,11 @@ function DayAlert.Clear(gauge: Gauge)
 		gauge.codeLight = nil
 		light:Destroy()
 	end
+	if gauge.torch and Flashlight ~= nil then
+		gauge.torch = false
+		Flashlight.Unequip(gauge.model) -- la lampe en main du code
+	end
+	gauge.patrolling = false
 	gauge.lamps = nil
 	clearPlayers(gauge)
 	local model = gauge.model
