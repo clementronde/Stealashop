@@ -609,6 +609,42 @@ function UnboxPlan.counterStepped(p: number, from: number, stops: { number }): (
 	return value, if c >= 1 then index else index - 1
 end
 
+-- L-600 (Clément 02/12, décisions de Cantin du 05/12) : interrupteur Features.UnboxSilhouettesPrevZone (partout) ou
+-- UnboxSilhouettesPrevZoneDev (jeu DEV seulement) : en zone N ≥ 2, les silhouettes sont tous les objets de la zone N − 1,
+-- du plus courant au plus rare, chacun avec son « 1 IN » (sans mutation), puis l'objet gagné (sa vraie cote).
+function UnboxPlan.prevZone(): boolean
+	return featureOn("UnboxSilhouettesPrevZone")
+end
+
+export type Shadow = { Id: string, OneIn: number? }
+
+-- L-600 : les objets du défilé dans l'ordre de leur chance, du plus courant (petit « 1 IN ») au plus rare ; ceux sans
+-- cote d'abord (le compteur n'y bouge pas), puis à égalité par Id. Copie, la liste donnée n'est pas touchée.
+function UnboxPlan.prevZoneOrder(list: { Shadow }): { Shadow }
+	local out = table.clone(list)
+	table.sort(out, function(a: Shadow, b: Shadow): boolean
+		local x, y = a.OneIn, b.OneIn
+		if x == nil or y == nil then
+			if (x == nil) ~= (y == nil) then
+				return x == nil
+			end
+			return a.Id < b.Id
+		end
+		if x ~= y then
+			return x < y
+		end
+		return a.Id < b.Id
+	end)
+	return out
+end
+
+-- L-600 : durée (s) d'une silhouette du défilé de `count` silhouettes (objets de la zone d'avant + l'objet gagné) :
+-- New.SilhouetteStep, raccourci pour que les count − 1 pas tiennent en New.PrevZone.MaxSpan au plus.
+function UnboxPlan.prevZoneStep(count: number): number
+	local steps = math.max(math.floor(count) - 1, 1)
+	return math.min(New.SilhouetteStep, New.PrevZone.MaxSpan / steps)
+end
+
 -- Texte « ×1.50 LUCK » (New.LuckText, comme BB_ShelfOpen.Row.Luck).
 -- a523 (L-442, Features.LuckTiers) : allumé, au format de Shared/LuckTiers (×9.99, ×99.9, ×999, ×1.5K…), le même
 -- sous ×10. Module absent (faux arbres des bancs) : le format d'avant.
@@ -719,6 +755,15 @@ function UnboxPlan.scaledOdds(plan: Plan, value: number, scale: Scale?): number
 	return zoneScale.rise(scale.Zone, "Odds", zoneScale.odds(scale.Zone, plan.Odds), t)
 end
 
+-- L-600 : « 1 IN » montré pour la cote `oneIn` d'un objet de la zone `zone` (silhouette du défilé de la zone d'avant) : à
+-- l'échelle de cette zone (Shared/ZoneLuckScale.odds) si la scène a une échelle (`scale`), sinon la vraie cote.
+function UnboxPlan.itemOddsShown(zone: number, oneIn: number, scale: Scale?): number
+	if scale == nil or zoneScale == nil then
+		return oneIn
+	end
+	return zoneScale.odds(zone, oneIn)
+end
+
 local function trim(text: string): string
 	return (string.gsub(text, "%.0$", ""))
 end
@@ -771,9 +816,15 @@ function UnboxPlan.gap(): number
 end
 
 -- Du coup final à la révélation : éclat, une silhouette par rareté jusqu'à `rarity`, suspense, surexposition.
-local function afterBurst(rarity: string): number
+-- L-600 (`bound`, plafonds seulement) : avec le défilé des objets de la zone d'avant (UnboxPlan.prevZone), le défilé
+-- peut durer jusqu'à New.PrevZone.MaxSpan, quelle que soit la rareté.
+local function afterBurst(rarity: string, bound: boolean?): number
 	local silhouettes = math.max(orderOf(rarity), 1)
-	return New.BurstHold + (silhouettes - 1) * New.SilhouetteStep + New.Suspense + New.Overexpose
+	local span = (silhouettes - 1) * New.SilhouetteStep
+	if bound and featureOn("UnboxSilhouettesPrevZone") then
+		span = math.max(span, New.PrevZone.MaxSpan)
+	end
+	return New.BurstHold + span + New.Suspense + New.Overexpose
 end
 
 -- Vague 74 (a257, L-258) : place de chaque action ("Side" = celle de L-236, "Other" = de l'autre côté du colis,
@@ -897,7 +948,7 @@ function UnboxPlan.longest(rarity: string, sizeClass: string, count: number?): n
 	local maxSeconds: any = Reveal.MaxSeconds
 	local budget: number = (maxSeconds[sizeClass] or maxSeconds.Small) - Reveal.Fallback.OpenEnd
 	local tail = New.AfterReveal + math.max(budget, UnboxPlan.tailTime(sizeClass) - New.AfterReveal)
-	return New.Intro + (n - 1) * (step + move) + move + final + afterBurst(rarity) + tail
+	return New.Intro + (n - 1) * (step + move) + move + final + afterBurst(rarity, true) + tail
 end
 
 -- Plafond du serveur (fin de la phase sans RevealDone) et plafond du client (la scène saute à sa fin), pour une

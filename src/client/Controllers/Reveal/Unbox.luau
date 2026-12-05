@@ -67,6 +67,18 @@ local strikeFeel: any = (function(): any
 	return if ok and type(result) == "table" then result else nil
 end)()
 local UnboxPlan = require(Shared:WaitForChild("UnboxPlan"))
+-- L-600 : cote « 1 IN » des objets de la zone d'avant (ItemOdds.OneIn sans mutation) ; absent (faux arbres des bancs) :
+-- les objets défilent sans cote.
+local ItemOdds: any = (function(): any
+	local found, module = pcall(function(): any
+		return Shared:FindFirstChild("ItemOdds")
+	end)
+	if not found or module == nil then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 -- a494b : chance finale à décimales (ShelfOpen/Logic.finalLuck, displayLuck) ; absent (faux arbres des bancs) : valeur brute
 local shelfLogicModule = script.Parent.Parent:FindFirstChild("ShelfOpen")
 shelfLogicModule = if shelfLogicModule then shelfLogicModule:FindFirstChild("Logic") else nil
@@ -286,6 +298,13 @@ export type State = {
 	silhouette: Model?,
 	silhouetteIndex: number,
 	silhouetteCount: number,
+	-- L-600 (Features.UnboxSilhouettesPrevZone) : shadows : objets de la zone d'avant à défiler (Id, « 1 IN » montré ; nil :
+	-- les silhouettes d'avant) ; silhouetteStep : durée d'une silhouette (nil : New.SilhouetteStep) ; oddsDirect : state.odds
+	-- est déjà le nombre montré (pas d'échelle de la scène) ; oddsRollTime : durée d'un défilement (nil : New.OddsRoll).
+	shadows: { { Id: string, Shown: number? } }?,
+	silhouetteStep: number?,
+	oddsDirect: boolean?,
+	oddsRollTime: number?,
 	silhouetteHome: CFrame,
 	spin: number,
 	zoom: Pulse,
@@ -1038,6 +1057,8 @@ local function showOdds(state: State, value: number, display: number?)
 			if state.tierStyle then
 				LuckTierStyle.Set(state.tierStyle, shown) -- a523 (L-442) : palier de la chance affichée
 			end
+		elseif state.oddsDirect then
+			text.Text = UnboxPlan.oddsText(value) -- L-600 : défilé de la zone d'avant, le nombre montré tel quel
 		else
 			-- L-538 : sans échelle (ctx.Scale nil : caisse exclusive, roue, cadeaux, interrupteur coupé), la vraie cote.
 			text.Text = UnboxPlan.oddsText(UnboxPlan.scaledOdds(plan, value, state.ctx.Scale))
@@ -1415,9 +1436,18 @@ end
 local function showSilhouette(state: State, index: number)
 	dropSilhouette(state)
 	local ctx = state.ctx
-	local rarity = Rarities.List[index].Id
+	local shadows = state.shadows
+	local shadow = if shadows then shadows[index] else nil
 	local last = index >= state.silhouetteCount
-	local itemId = if last then ctx.ItemId else silhouetteItem(state, rarity, index)
+	local rarity: string
+	if shadows then
+		-- L-600 : un objet de la zone d'avant (sa rareté), puis l'objet gagné.
+		local def = if shadow then Items.ById[shadow.Id] else nil
+		rarity = if last or def == nil then ctx.Rarity else def.Rarity
+	else
+		rarity = Rarities.List[index].Id
+	end
+	local itemId = if last then ctx.ItemId elseif shadow then shadow.Id else silhouetteItem(state, rarity, index)
 	local template = if itemId then itemTemplate(itemId) else nil
 	local model: Model
 	if template then
@@ -1433,7 +1463,10 @@ local function showSilhouette(state: State, index: number)
 	else
 		local size = extents(model)
 		local longest = math.max(size.X, size.Y, size.Z, 0.1)
-		scaleTo(model, scaleOf(model) * New.SilhouetteFit * (1 + New.SilhouetteGrow * (index - 1)) / longest)
+		local grow = if shadows
+			then 1 + New.PrevZone.Grow * (index - 1) / math.max(state.silhouetteCount - 2, 1) -- L-600 : sur tout le défilé
+			else 1 + New.SilhouetteGrow * (index - 1)
+		scaleTo(model, scaleOf(model) * New.SilhouetteFit * grow / longest)
 	end
 	state.silhouetteIndex = index
 	state.silhouetteHome = state.base
@@ -1444,7 +1477,31 @@ local function showSilhouette(state: State, index: number)
 	local center = state.base.Position:Lerp(top, 0.5)
 	state.anchor.CFrame = CFrame.new(top - UP * New.OddsBelowTop)
 	showRarity(state, rarity)
-	if UnboxPlan.climbs() then
+	if shadows then
+		-- L-600 : le « 1 IN » se voit pendant tout le défilé (même avec le compteur v2) ; il monte vers la cote de chaque
+		-- objet en RollShare du pas, s'y arrête, puis reprend ; l'objet gagné : sa vraie cote (mutation comprise), à
+		-- l'échelle de la scène. Sans échelle, un objet d'avant plus rare que lui : la cote redescend d'un coup (V0).
+		local text = state.oddsLabel
+		state.counterHidden = false
+		if text then
+			text.Visible = true
+		end
+		if not state.oddsDirect then
+			state.oddsDirect = true
+			state.oddsT = -1
+			showOdds(state, 1)
+		end
+		state.oddsRollTime = (state.silhouetteStep or New.SilhouetteStep) * New.PrevZone.RollShare
+		local target = if last then UnboxPlan.scaledOdds(ctx.Plan, ctx.Plan.Odds, ctx.Scale) elseif shadow then shadow.Shown else nil
+		if target then
+			if target < state.odds then
+				state.oddsT = -1
+				showOdds(state, target)
+			else
+				rollOdds(state, target)
+			end
+		end
+	elseif UnboxPlan.climbs() then
 		-- a287 (Cantin, 21/11) : la cote reste au-dessus des silhouettes et monte à chacune, vers la vraie cote.
 		local text = state.oddsLabel
 		if text and not state.counterHidden then -- L-567 : compteur v2, caché jusqu'à la révélation
@@ -1456,7 +1513,10 @@ local function showSilhouette(state: State, index: number)
 	spawnFx(state, New.Fx.Silhouette, CFrame.new(center), nil, color, true)
 	spawnFx(state, New.Fx.Puff, CFrame.new(center), nil, color, true)
 	flash(state, rarity, false)
-	sound(state, New.SilhouetteSound, 1 + 0.06 * (index - 1))
+	local pitch = if shadows
+		then 1 + New.PrevZone.Pitch * (index - 1) / math.max(state.silhouetteCount - 1, 1) -- L-600
+		else 1 + 0.06 * (index - 1)
+	sound(state, New.SilhouetteSound, pitch)
 	if last then
 		sound(state, New.SuspenseSound)
 	end
@@ -2745,6 +2805,41 @@ function Unbox.Begin(ctx: Context): State
 		state.hitImpacts += #state.moves[index].Action.Impacts
 	end
 	buildBox(state)
+	if UnboxPlan.prevZone() then
+		-- L-600 (Clément 02/12, Cantin 05/12) : en zone N ≥ 2 (zone du magasin, sinon celle de l'échelle de la scène), tous
+		-- les objets de la zone N − 1, du plus courant au plus rare, chacun avec son « 1 IN » sans mutation (à l'échelle
+		-- de sa zone si la scène en a une), puis l'objet gagné. Zone 1 ou inconnue, zone d'avant vide : comme avant.
+		local store = ctx.Store
+		local zoneAttr = if store then store:GetAttribute("Zone") else nil
+		local zone: number? = if type(zoneAttr) == "number" then zoneAttr elseif ctx.Scale then ctx.Scale.Zone else nil
+		local byRarity: any = if zone and zone >= 2 then (Items.ByZone :: any)[zone - 1] else nil
+		if byRarity then
+			local list: { UnboxPlan.Shadow } = {}
+			for _, info in Rarities.List do
+				for _, item in byRarity[info.Id] or {} do
+					if not item.TutorialOnly and not item.OutOfDraw then
+						local ok, oneIn = pcall(function(): any
+							return if ItemOdds then ItemOdds.OneIn(item.Id, nil) else nil
+						end)
+						table.insert(list, { Id = item.Id, OneIn = if ok and type(oneIn) == "number" and oneIn > 0 then oneIn else nil })
+					end
+				end
+			end
+			if #list > 0 then
+				local shadows: { { Id: string, Shown: number? } } = {}
+				for _, entry in UnboxPlan.prevZoneOrder(list) do
+					local oneIn = entry.OneIn
+					table.insert(shadows, {
+						Id = entry.Id,
+						Shown = if oneIn then UnboxPlan.itemOddsShown((zone :: number) - 1, oneIn, ctx.Scale) else nil,
+					})
+				end
+				state.shadows = shadows
+				state.silhouetteCount = #shadows + 1
+				state.silhouetteStep = UnboxPlan.prevZoneStep(#shadows + 1)
+			end
+		end
+	end
 	if featureOn("BoxFitsItem") then
 		-- L-601 (Clément 02/12 : « la boîte doit être proportionnelle à l'item ») : plus grand côté de l'objet à sa taille
 		-- de révélation (ctx.ItemScale), × New.BoxFit.Ratio ; objet sans modèle : la taille d'avant.
@@ -2927,7 +3022,7 @@ local function stepOdds(state: State, dt: number)
 	local hitPops = state.luckShown and (state.ctx.Plan.Hits ~= nil or state.counter)
 	if state.oddsT >= 0 then
 		state.oddsT += dt
-		local f = math.min(state.oddsT / New.OddsRoll, 1)
+		local f = math.min(state.oddsT / math.max(state.oddsRollTime or New.OddsRoll, 1e-3), 1) -- L-600 : oddsRollTime
 		local ticks = math.floor(state.oddsT / New.OddsTick)
 		if ticks > state.oddsTicks or f >= 1 then
 			state.oddsTicks = ticks
@@ -3041,6 +3136,12 @@ function Unbox.OnReveal(state: State)
 	if text then
 		text.Visible = true
 	end
+	if state.oddsDirect then
+		-- L-600 : le défilé finit déjà sur la cote de l'objet gagné ; retour à la vraie cote (montrée à l'échelle).
+		state.oddsDirect = false
+		state.oddsRollTime = nil
+		state.odds = math.max(ctx.Plan.Odds, 1)
+	end
 	state.oddsFrom = math.max(state.odds, 1)
 	state.oddsTo = math.max(ctx.Plan.Odds, 1)
 	state.oddsT = 0
@@ -3097,7 +3198,7 @@ function Unbox.Step(state: State, dt: number): string?
 			end
 			state.phase = "Overexpose"
 			state.t = 0
-		elseif not last and state.t >= New.SilhouetteStep then
+		elseif not last and state.t >= (state.silhouetteStep or New.SilhouetteStep) then -- L-600 : pas raccourci
 			state.t = 0
 			showSilhouette(state, state.silhouetteIndex + 1)
 		end

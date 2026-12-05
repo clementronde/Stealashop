@@ -410,6 +410,17 @@ local Unbox = {
 		SilhouetteFit = 2.4, -- V0 : plus grand côté (studs) de la première silhouette
 		SilhouetteGrow = 0.12, -- V0 : + 12 % par silhouette
 		SilhouetteShake = 0.07, -- V0 : tremblement (studs) de la dernière pendant le suspense
+		-- L-600 (Features.UnboxSilhouettesPrevZone / UnboxSilhouettesPrevZoneDev ; Clément 02/12, Cantin 05/12) : en zone
+		-- N ≥ 2, défilé de tous les objets de la zone N − 1, du plus courant au plus rare, puis l'objet gagné. Un pas =
+		-- SilhouetteStep, raccourci pour que le défilé tienne en MaxSpan s au plus ; le « 1 IN » monte vers la cote de
+		-- chaque objet en RollShare du pas, puis s'y arrête ; la taille va de SilhouetteFit à SilhouetteFit × (1 + Grow) et
+		-- la hauteur du son de 1 à 1 + Pitch sur tout le défilé.
+		PrevZone = {
+			MaxSpan = 6, -- V0 (Cantin 05/12 : « 6 s au plus »)
+			RollShare = 0.6, -- V0
+			Grow = 0.6, -- V0 (avant : + 12 % par silhouette, jusqu'à + 84 % pour 8 raretés)
+			Pitch = 0.42, -- V0 (avant : + 6 % par silhouette, jusqu'à + 42 %)
+		},
 		SilhouetteSound = "Unbox_Silhouette", -- L-229
 		SuspenseSound = "Unbox_Suspense", -- L-229
 

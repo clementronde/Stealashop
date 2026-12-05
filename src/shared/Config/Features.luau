@@ -522,6 +522,15 @@ local Features = {
 	UnboxCounterSteps = false,
 	-- L-599 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
 	UnboxCounterStepsDev = true,
+	-- L-600 (Clément 02/12, décisions de Cantin du 05/12) : à l'ouverture d'un colis en zone N ≥ 2, les silhouettes noires
+	-- sont tous les objets de la zone N − 1, du plus courant au plus rare, puis l'objet gagné ; le « 1 IN » se voit, monte
+	-- vers la cote de chaque objet (ItemOdds.OneIn sans mutation, à l'échelle de sa zone), s'y arrête et reprend ; l'objet
+	-- gagné garde sa vraie cote (mutation comprise). Pas raccourci pour tenir en Config/Unbox.New.PrevZone.MaxSpan (6 s).
+	-- Zone 1, colis sans zone : les silhouettes d'avant (une par rareté). Shared/UnboxPlan.prevZone, Reveal/Unbox.
+	-- Interrupteur PROD (partout) : false (règle C2) ; false = les silhouettes d'avant, exactement.
+	UnboxSilhouettesPrevZone = false,
+	-- L-600 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
+	UnboxSilhouettesPrevZoneDev = true,
 	-- L-601 (Clément 02/12 : « la boîte doit être proportionnelle à l'item ») : avec l'espacement v2 (UnboxSpacingV2), le
 	-- colis grossi de l'ouverture vise la taille de l'objet qui en sort (plus grand côté à sa taille de révélation ×
 	-- Config/Unbox.New.BoxFit.Ratio), jamais plus gros qu'avant ni plus petit que le colis du rayon (Reveal/Unbox.growTarget).
