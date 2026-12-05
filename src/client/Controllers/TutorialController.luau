@@ -61,6 +61,11 @@
 --   - à chaque étape passée (rang plus haut ; l'étape 14 compte 12,5) et à la fin (indice ProtectShop), « Done! » en
 --     vert (DoneColor) DoneTime s dans Bubble.Label, puis la couleur de Clément revient. Pas après un Passer.
 --
+-- Tuto v3 (Cantin 05/12 ; Features.TutorialV3, TutorialV3Dev dans le jeu DEV : Config/Tutorial.V3On, relu à chaque
+-- image) : bulles et lignes Todos de Config/Tutorial.V3 d'abord (Shared/TutorialTasks.Bubble, Todo : « Buy the
+-- Plunger! »), liste des tâches sans « Reach Zone 2 », et à l'étape 7 la carte de la ventouse mise en avant
+-- (V3.FocusTargets). Étapes et indices (SneakIn, GuardLight à l'étape 3) : choisis par le serveur. Éteint : inchangé.
+--
 -- API (client) :
 --   TutorialController.GetState() -> { Step, Hint, Text, Target, Shown, Fallback, Arrow, Have, Need, Tasks, Focus,
 --       V2, World, Done }
@@ -337,8 +342,8 @@ local function currentText(): string?
 			return text
 		end
 	end
-	local def = Tutorial.Steps[state.step]
-	return if def then def.Bubble else nil
+	-- Tuto v3 (Cantin 05/12) : la bulle v3 de l'étape d'abord (« Buy the Plunger! »), via Shared/TutorialTasks.
+	return TutorialTasks.Bubble(state.step)
 end
 
 -- L-603 : l'objectif en une ligne (indice, sinon bulle de l'étape, sinon Todos.Do), progression entre parenthèses.
@@ -348,7 +353,7 @@ local function oneLineText(): string?
 	end
 	local text = currentText()
 	if text == nil then
-		local todo = Tutorial.Todos[state.step]
+		local todo = TutorialTasks.Todo(state.step) -- tuto v3 : V3.Todos d'abord
 		text = if todo then todo.Do else nil
 	end
 	if text == nil or state.hint == OUTRO_HINT then
@@ -699,7 +704,8 @@ local function focusTarget(): GuiObject?
 	if not FOCUS.Enabled or state.step <= 0 or state.skipping then
 		return nil
 	end
-	local spec = FOCUS.Targets[state.step]
+	-- Tuto v3 (Cantin 05/12) : à l'étape 7, la carte de la ventouse (V3.FocusTargets) au lieu de celle de la clé à molette.
+	local spec = (if Tutorial.V3On() then Tutorial.V3.FocusTargets[state.step] else nil) or FOCUS.Targets[state.step]
 	local gui = playerGui()
 	if spec == nil or gui == nil then
 		return nil
