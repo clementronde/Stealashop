@@ -153,6 +153,61 @@ end
 table.insert(Tasks, { Id = "RobBot", Steps = { 11, 12, 14 }, Goal = "Rob another shop", Why = "Anyone can rob anyone" })
 table.insert(Tasks, { Id = "BringStolen", Steps = { 13 }, Goal = "Bring the stolen item home", Why = "Then it's yours!" })
 
+-- Tuto v3 (décision de Cantin du 05/12 ; Features.TutorialV3, TutorialV3Dev dans le jeu DEV ; voir V3 plus bas) : l'arme
+-- de l'étape 7 est la ventouse (Plunger : 81 $ en table 1, 110 $ en table 2, prix lu dans Config/Tools), payée avec
+-- l'argent de son objet exposé (plus de ToolGift). Elle n'est en vente qu'avec les 21 armes (Features.WeaponsV2, WeaponsV2Dev : Config/Tools la retire sinon) : sans
+-- elle, la v3 ne s'allume pas (la clé à molette et son don, comme avant).
+local PLUNGER: Tools.Tool? = Tools.ById.Plunger
+local V3_TOOL_NAME = if PLUNGER then PLUNGER.DisplayName else "Plunger"
+-- Textes v3 (anglais, V0) : ceux qui changent ; les autres sont ceux d'aujourd'hui (Todos, Steps.Bubble).
+local TodosV3: { [number]: Todo } = {
+	[3] = { Do = "Sneak in, open a box, grab the item" },
+	[7] = { Do = "Go to the Weapon Shop and buy it", Need = "Earn cash: {have} / {need} to buy the " .. V3_TOOL_NAME, NeedFormat = "Money" },
+}
+-- Tâches v3 : celles d'aujourd'hui sans « Reach Zone 2 » (étape 9 retirée), l'outil à acheter est la ventouse.
+local TasksV3: { Task } = {}
+for _, task in Tasks do
+	if task.Id == "Zone2" then
+		continue
+	elseif task.Id == "BuyTool" then
+		local buyTool: Task = { Id = task.Id, Steps = task.Steps, Goal = "Buy the " .. V3_TOOL_NAME, Why = task.Why }
+		table.insert(TasksV3, buyTool)
+	else
+		table.insert(TasksV3, task)
+	end
+end
+
+-- Tuto v3 allumé ? Features.TutorialV3 (partout) ou TutorialV3Dev (jeu DEV, TEST, LAB : Config/ProductIds.IsDev), relu à
+-- chaque appel (surcharges sans republier de Shared/LiveFeatures), et la ventouse en vente. Features et ProductIds lus
+-- à la demande et protégés (bancs à liste de modules fixe : sans eux, éteint).
+local features: any = nil
+local isDev: boolean? = nil
+local function optionalSibling(name: string): any
+	local found, module = pcall(function(): any
+		return script.Parent:FindFirstChild(name)
+	end)
+	if found and module ~= nil then
+		local ok, result = pcall(require, module :: any)
+		if ok and type(result) == "table" then
+			return result
+		end
+	end
+	return nil
+end
+local function v3On(): boolean
+	if PLUNGER == nil then
+		return false
+	end
+	if features == nil then
+		features = optionalSibling("Features") or {}
+	end
+	if isDev == nil then
+		local ids = optionalSibling("ProductIds")
+		isDev = ids ~= nil and ids.IsDev == true
+	end
+	return features.TutorialV3 == true or (features.TutorialV3Dev == true and isDev == true)
+end
+
 local Tutorial = {
 	-- V0 : interrupteur. false = aucun tutoriel : TutorialService ne pose aucune accroche, ne
 	-- change aucun profil et n'envoie rien (ni bulle, ni flèche, ni funnel).
@@ -267,6 +322,11 @@ local Tutorial = {
 		-- (Tutorial.Gifts) et assez d'argent pour payer ; flèche vers la boutique. V0, 8 mots.
 		ToolGift = `Here's ${TOOL_GIFT} for the tutorial: buy the {TOOL_NAME}!`,
 		AuraGift = `Here's ${AURA_GIFT} for the tutorial: buy an Aura!`,
+		-- Tuto v3 (Cantin 05/12 ; Features.TutorialV3), étape 3 avec le braquage sous surveillance (L-616, StoreStealth). V0,
+		-- 8 mots au plus. SneakIn : vitrine cassée, pas encore entré (flèche : la vitrine) ; GuardLight : dedans, dans la
+		-- lumière d'un vigile de jour (l'ouverture d'un colis y est refusée ; flèche : le colis).
+		SneakIn = "Sneak into the store!",
+		GuardLight = "Stay out of the guard's light!",
 	} :: { [string]: string },
 
 	-- Flèche au sol de Clément (UI-006, pas encore livrée) : noms proposés, pas encore au contrat. Cherchés
@@ -353,6 +413,34 @@ local Tutorial = {
 		DoneColor = Color3.fromRGB(80, 220, 100),
 		DoneTime = 0.6,
 	},
+
+	-- Tuto v3 (décision de Cantin du 05/12 : « on ne va plus donner d'argent pour aider à acheter l'arme car il va devoir
+	-- acheter "plunger" et tu retires l'étape 9 et refaire l'étape 3 en conséquence »). Lu seulement quand V3On() est
+	-- vrai (Features.TutorialV3, TutorialV3Dev dans le jeu DEV, et la ventouse en vente) ; éteint : tout ce qui précède,
+	-- intact. Mêmes numéros d'étapes (un Tutorial.Step sauvegardé garde son sens) :
+	--   - étape 7 : ToolToBuy (la ventouse) au lieu de la clé à molette, sans don (ni ToolGift ni son indice) : l'argent
+	--     vient de l'objet exposé (CollectCash tant qu'il manque) ; l'étape 8 (aura, AuraGift) ne change pas ;
+	--   - étape 9 (zone 2) plus jouée, comme l'étape 10 depuis la vague 61 : l'aura achetée, 8 → 10 → 11 avec un bot,
+	--     sinon fin ; un profil sauvegardé à l'étape 9 passe tout de suite à 10. Plus de tâche « Reach Zone 2 » ;
+	--   - étape 3, avec le braquage sous surveillance (L-616, StoreStealth et GuardAlert allumés) : SneakIn tant qu'il
+	--     n'est pas entré, GuardLight dans la lumière d'un vigile (gardé LightHintHold s), puis la bulle « Open a box on
+	--     the shelf! », WaitReveal et GrabItem comme avant. Sans braquage sous surveillance : l'étape 3 d'avant.
+	-- Le vigile du tuto reste lent (GuardSpeed) et Config/Guards.Alert.IgnoreTutorial reste vrai (V0) : sa jauge ne monte
+	-- pas pour un joueur du tuto, mais sa lampe refuse quand même l'ouverture d'un colis (c'est ce que l'étape apprend).
+	V3 = {
+		ToolToBuy = "Plunger",
+		ToolName = V3_TOOL_NAME,
+		Bubbles = { [7] = `Buy the {V3_TOOL_NAME}!` } :: { [number]: string }, -- V0, remplace « Buy the Wrench! »
+		Todos = TodosV3, -- remplace ces lignes de Todos
+		Tasks = TasksV3, -- remplace Tasks
+		FocusTargets = { -- remplace ces lignes de Focus.Targets
+			[7] = { Screen = "UI_WeaponShop", CardSuffix = "_Plunger", Button = "BuyButton" },
+		},
+		SkippedSteps = { [9] = true } :: { [number]: boolean },
+		LightHintHold = 1, -- V0 : s pendant lesquelles GuardLight reste affiché après la sortie de la lumière (pas de clignotement)
+	},
+	-- Tuto v3 allumé (voir V3 ; relu à chaque appel).
+	V3On = v3On,
 
 	-- 14.2 : étapes du funnel d'onboarding, envoyées une seule fois par joueur avec
 	-- AnalyticsService:LogOnboardingFunnelStepEvent (index = numéro d'étape). En français : l'équipe

@@ -16,6 +16,9 @@
 --       « Buy the Wrench (5/10): Earn cash: $100 / $300 to buy the Wrench »
 --   TutorialTasks.Progress(step, have?, need?) -> string?
 --       L-603 : la progression seule (« 4s / 10s »), pour l'objectif en une ligne ; nil si finie ou sans texte Need
+--   TutorialTasks.Todo(step) -> Todo?   la ligne de Config/Tutorial.Todos de l'étape (tuto v3 : V3.Todos d'abord)
+--   TutorialTasks.Bubble(step) -> string?   la bulle de l'étape (tuto v3 : V3.Bubbles d'abord)
+--   Tuto v3 (Cantin 05/12, Config/Tutorial.V3On) : tâches V3.Tasks (sans « Reach Zone 2 ») et textes V3, relus à chaque appel.
 
 local Tutorial = require(script.Parent.Config.Tutorial)
 local Format = require(script.Parent.Format)
@@ -32,16 +35,51 @@ export type Row = {
 
 local TutorialTasks = {}
 
--- Étape → numéro de sa tâche.
-local byStep: { [number]: number } = {}
-for index, task in Tutorial.Tasks do
-	for _, step in task.Steps do
-		byStep[step] = index
+-- Étape → numéro de sa tâche, pour une liste de tâches.
+local function indexOf(tasks: { Tutorial.Task }): { [number]: number }
+	local byStep: { [number]: number } = {}
+	for index, task in tasks do
+		for _, step in task.Steps do
+			byStep[step] = index
+		end
 	end
+	return byStep
+end
+local byStepV2 = indexOf(Tutorial.Tasks)
+local byStepV3 = indexOf(Tutorial.V3.Tasks)
+
+-- Tâches et index du tuto en cours (v3 ou celui d'aujourd'hui).
+local function active(): ({ Tutorial.Task }, { [number]: number })
+	if Tutorial.V3On() then
+		return Tutorial.V3.Tasks, byStepV3
+	end
+	return Tutorial.Tasks, byStepV2
 end
 
 function TutorialTasks.TaskIndex(step: number): number?
+	local _, byStep = active()
 	return byStep[step]
+end
+
+function TutorialTasks.Todo(step: number): Tutorial.Todo?
+	if Tutorial.V3On() then
+		local todo = Tutorial.V3.Todos[step]
+		if todo then
+			return todo
+		end
+	end
+	return Tutorial.Todos[step]
+end
+
+function TutorialTasks.Bubble(step: number): string?
+	if Tutorial.V3On() then
+		local text = Tutorial.V3.Bubbles[step]
+		if text then
+			return text
+		end
+	end
+	local def = Tutorial.Steps[step]
+	return if def then def.Bubble else nil
 end
 
 local function finite(value: any): number?
@@ -65,7 +103,7 @@ local function formatValue(value: number, kind: string?): string
 end
 
 function TutorialTasks.Line(step: number, have: number?, need: number?): string?
-	local todo = Tutorial.Todos[step]
+	local todo = TutorialTasks.Todo(step)
 	if todo == nil then
 		return nil
 	end
@@ -86,7 +124,7 @@ end
 -- L-603 (Features.TutorialV2) : la progression seule, « 4s / 10s » ou « $100 / $300 », tant que have < need et que
 -- l'étape a un texte Need ; sinon nil.
 function TutorialTasks.Progress(step: number, have: number?, need: number?): string?
-	local todo = Tutorial.Todos[step]
+	local todo = TutorialTasks.Todo(step)
 	local h, n = finite(have), finite(need)
 	if todo == nil or todo.Need == nil or h == nil or n == nil or n <= 0 or h >= n then
 		return nil
@@ -95,16 +133,17 @@ function TutorialTasks.Progress(step: number, have: number?, need: number?): str
 end
 
 function TutorialTasks.Rows(step: number, have: number?, need: number?): { Row }
+	local tasks, byStep = active()
 	local current = byStep[step]
 	local rows: { Row } = {}
 	if current == nil then
 		return rows
 	end
-	local last = math.min(#Tutorial.Tasks, current + Tutorial.TasksAhead)
+	local last = math.min(#tasks, current + Tutorial.TasksAhead)
 	local first = math.max(1, last - Tutorial.TasksMax + 1)
 	first = math.min(first, current) -- la tâche en cours est toujours montrée
 	for index = first, last do
-		local task = Tutorial.Tasks[index]
+		local task = tasks[index]
 		table.insert(rows, {
 			Index = index,
 			Id = task.Id,
@@ -119,13 +158,14 @@ function TutorialTasks.Rows(step: number, have: number?, need: number?): { Row }
 end
 
 function TutorialTasks.Compact(step: number, have: number?, need: number?): string?
+	local tasks, byStep = active()
 	local current = byStep[step]
 	if current == nil then
 		return nil
 	end
-	local task = Tutorial.Tasks[current]
+	local task = tasks[current]
 	local line = TutorialTasks.Line(step, have, need)
-	local head = `{task.Goal} ({current}/{#Tutorial.Tasks})`
+	local head = `{task.Goal} ({current}/{#tasks})`
 	return if line then `{head}: {line}` else head
 end
 

@@ -177,6 +177,18 @@
 --     tout de suite avec un bot, sinon fin du tuto (ProtectShop). Le bouclier lui-même ne change pas ;
 --   - Tutorial.TrainDuration : 10 s de tapis.
 --
+-- Tuto v3 (décision de Cantin du 05/12 ; Features.TutorialV3, TutorialV3Dev dans le jeu DEV : Config/Tutorial.V3On, relu à
+-- chaque contrôle ; Config/Tutorial.V3). Éteint : tout ce qui précède, intact. Allumé :
+--   - étape 7 : l'outil à acheter est Tutorial.V3.ToolToBuy (la ventouse), sans don (ni versement ni indice ToolGift) :
+--     CollectCash tant qu'il manque de l'argent (flèche : la plaque), puis la boutique d'armes ;
+--   - étape 9 retirée, comme l'étape 10 depuis la vague 61 (numéros inchangés) : 8 → 10 dès l'aura achetée (puis 11
+--     avec un bot, sinon la fin) ; un profil repris à l'étape 9 passe à 10 tout de suite ; Passer à 8 mène à 10 ;
+--   - étape 3, avec le braquage sous surveillance (L-616 : StoreHeistService.Stealth.On) et sans ouverture à lui en
+--     cours ni objet sorti : SneakIn tant qu'il n'est pas dans le magasin (attribut StealthStore du Player ≠ son
+--     magasin ; flèche : la vitrine), GuardLight quand la lampe d'un vigile de jour l'éclaire (GuardService.IsInGuardLight,
+--     gardé V3.LightHintHold s ; flèche : le colis), sinon la bulle « Open a box on the shelf! » ; WaitReveal et GrabItem
+--     comme avant. Le vigile lent (GuardSpeed) et Alert.IgnoreTutorial ne changent pas.
+--
 -- Funnel d'onboarding (14.2) : AnalyticsService:LogOnboardingFunnelStepEvent(player, n, nom), dans
 -- un pcall (refusé en Studio et côté client : la sortie de Studio l'écrit). Pour les nouveaux joueurs
 -- seulement : un profil qui a commencé le tuto (Step ≥ 1), fini ou passé compris ; jamais un ancien
@@ -307,6 +319,8 @@ type Session = {
 	-- L-453 (28/11) : tuto relancé par le crochet de test TutorialReset (Studio) : jamais fini d'office comme périmé
 	-- (staleTutorial), le crochet rejoue exprès le braquage sur un profil avancé.
 	forced: boolean,
+	-- Tuto v3 : os.clock() jusqu'où l'indice GuardLight reste affiché (étape 3, lampe d'un vigile).
+	litUntil: number,
 }
 
 local IS_STUDIO = RunService:IsStudio()
@@ -743,9 +757,19 @@ local function ownsBoughtTool(data: Data): boolean
 	return false
 end
 
--- Étape 7 : la clé à molette, ou un outil au moins aussi fort.
+-- Tuto v3 (Config/Tutorial.V3On) allumé : la ventouse à l'étape 7, plus de don pour l'arme, plus d'étape 9.
+local function v3(): boolean
+	return Tutorial.V3On()
+end
+
+-- L'outil de l'étape 7 : la clé à molette (Tutorial.ToolToBuy), ou la ventouse avec le tuto v3.
+local function toolToBuy(): Tools.Tool?
+	return Tools.ById[if v3() then Tutorial.V3.ToolToBuy else Tutorial.ToolToBuy]
+end
+
+-- Étape 7 : la clé à molette (tuto v3 : la ventouse), ou un outil au moins aussi fort.
 local function ownsToolToBuy(data: Data): boolean
-	local wanted = Tools.ById[Tutorial.ToolToBuy]
+	local wanted = toolToBuy()
 	if wanted == nil then
 		return ownsBoughtTool(data)
 	end
@@ -769,7 +793,7 @@ local function ownsAura(data: Data): boolean
 end
 
 local function toolPrice(): number
-	local wanted = Tools.ById[Tutorial.ToolToBuy]
+	local wanted = toolToBuy()
 	return if wanted then wanted.Price else 0
 end
 
@@ -1287,9 +1311,13 @@ local function transition(session: Session, data: Data, position: Vector3?, carr
 		end
 	elseif step == STEP_AURA then
 		if ownsAura(data) then
-			return STEP_ZONE, "aura achetée"
+			-- Tuto v3 : plus d'étape 9 (zone 2), l'étape 10 comme à la fin de l'étape 9 d'avant.
+			return if v3() then STEP_SHIELD else STEP_ZONE, "aura achetée"
 		end
 	elseif step == STEP_ZONE then
+		if v3() then
+			return STEP_SHIELD, "étape 9 retirée (tuto v3)" -- profil sauvegardé à l'étape 9
+		end
 		if position and pastGate(position, Tutorial.GoalZone) then
 			return STEP_SHIELD, `zone {Tutorial.GoalZone} atteinte`
 		end
@@ -1299,7 +1327,7 @@ local function transition(session: Session, data: Data, position: Vector3?, carr
 		local over = not Tutorial.WaitShieldEnd
 			or (session.shielded == false and session.shieldShown and os.clock() >= session.messageUntil)
 		if over and botPlot() ~= nil then
-			return STEP_BOT_SHOP, if Tutorial.WaitShieldEnd then "fin du bouclier débutant, bot présent" else "zone 2 atteinte, bot présent"
+			return STEP_BOT_SHOP, if Tutorial.WaitShieldEnd then "fin du bouclier débutant, bot présent" elseif v3() then "aura achetée, bot présent" else "zone 2 atteinte, bot présent"
 		end
 	elseif step >= STEP_BOT_SHOP then
 		local plot = botPlot()
@@ -1334,6 +1362,33 @@ local function transition(session: Session, data: Data, position: Vector3?, carr
 	return nil, nil
 end
 
+-- Tuto v3, étape 3 avec le braquage sous surveillance (L-616 ; voir l'en-tête) : SneakIn (pas encore dans son
+-- magasin), GuardLight (dans la lumière d'un vigile de jour, gardé LightHintHold s), ou nil (la bulle de l'étape).
+-- Sans braquage sous surveillance (StoreStealth éteint, ancien StoreHeistService) : nil, l'étape 3 d'avant.
+local function stealthHint(session: Session, store: Model): string?
+	local stealth = (StoreHeistService :: any).Stealth
+	if type(stealth) ~= "table" or type(stealth.On) ~= "function" then
+		return nil
+	end
+	local okOn, on = pcall(stealth.On)
+	if not okOn or on ~= true then
+		return nil
+	end
+	local player = session.player
+	local attribute = if type(stealth.Attribute) == "string" then stealth.Attribute else "StealthStore"
+	if session.storeId == nil or player:GetAttribute(attribute) ~= session.storeId then
+		return "SneakIn"
+	end
+	local lit = (GuardService :: any).IsInGuardLight
+	if type(lit) == "function" then
+		local okLit, inLight = pcall(lit, player, store)
+		if okLit and inLight == true then
+			session.litUntil = os.clock() + Tutorial.V3.LightHintHold
+		end
+	end
+	return if os.clock() < session.litUntil then "GuardLight" else nil
+end
+
 -- Indice et cible de la flèche pour l'étape en cours (voir l'en-tête), avant le passage par la porte.
 local function rawGuidance(session: Session, data: Data, position: Vector3?): (string?, Vector3?)
 	local player = session.player
@@ -1364,6 +1419,14 @@ local function rawGuidance(session: Session, data: Data, position: Vector3?): (s
 		if step == STEP_GRAB and store then
 			-- L-112 : le colis du rayon à ouvrir, puis son colis qui s'ouvre, puis l'objet sorti.
 			local shelfHint, shelfTarget = shelfState(store, player, position)
+			if shelfHint == nil and v3() then
+				local sneak = stealthHint(session, store)
+				if sneak == "SneakIn" then
+					return sneak, target
+				elseif sneak then
+					return sneak, shelfTarget or target
+				end
+			end
 			return shelfHint, shelfTarget or target
 		end
 		return hint, target
@@ -1405,7 +1468,8 @@ local function rawGuidance(session: Session, data: Data, position: Vector3?): (s
 			return "CollectCash", collectTarget(player)
 		end
 		-- Vague 61 : le don versé, l'indice le dit (« Here's $300 for the tutorial: buy the Wrench! »).
-		return if gifted(data, GIFT_TOOL) then "ToolGift" else nil, positionOf(taggedInMap(WEAPON_SHOP_TAG))
+		-- Tuto v3 : aucun don pour l'arme, jamais l'indice ToolGift (même un don d'avant la v3 dans le profil).
+		return if gifted(data, GIFT_TOOL) and not v3() then "ToolGift" else nil, positionOf(taggedInMap(WEAPON_SHOP_TAG))
 	elseif step == STEP_AURA then
 		if data.Cash < cheapestAura() then
 			return "CollectCash", collectTarget(player)
@@ -1534,13 +1598,13 @@ local function evaluate(session: Session)
 		if os.clock() >= session.messageUntil then
 			-- Avec un bot, la transition est déjà passée à l'étape 11 : ici, pas de bot (fin d'avant la vague 36).
 			data.Tutorial.Step = STEP_SHIELD
-			endByGame(session, data, if Tutorial.WaitShieldEnd then "bouclier débutant fini" else "zone 2 atteinte, pas de bot")
+			endByGame(session, data, if Tutorial.WaitShieldEnd then "bouclier débutant fini" elseif v3() then "aura achetée, pas de bot" else "zone 2 atteinte, pas de bot")
 			return
 		end
 	end
 
 	-- Vague 61 (a199) : dons des étapes 7 et 8 (voir l'en-tête), une seule fois par profil.
-	if session.step == STEP_TOOL and not ownsToolToBuy(data) then
+	if session.step == STEP_TOOL and not ownsToolToBuy(data) and not v3() then -- tuto v3 : plus de don pour l'arme
 		if giveGift(player, data, GIFT_TOOL, Tutorial.ToolGift, toolPrice()) then
 			log(`{player.Name} : don de {Tutorial.ToolGift} $ pour la clé à molette`)
 		end
@@ -1583,6 +1647,7 @@ local function newSession(player: Player, step: number): Session
 		outroWhy = "",
 		chaseSkipped = false,
 		forced = false,
+		litUntil = 0,
 	}
 end
 
@@ -1850,6 +1915,9 @@ local function onSkip(player: Player)
 	local nextStep: number? = nil
 	if step >= STEP_DISPLAY and step < STEP_SHIELD then
 		nextStep = step + 1
+		if nextStep == STEP_ZONE and v3() then
+			nextStep = STEP_SHIELD -- tuto v3 : plus d'étape 9
+		end
 	elseif step == STEP_SHIELD then
 		nextStep = if botPlot() ~= nil then STEP_BOT_SHOP else nil
 	elseif step == STEP_BOT_SHOP then

@@ -1187,7 +1187,17 @@ local Features = {
 	TutorialV2 = false,
 	-- L-603 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialV2Dev = true,
-	-- L-604 (Clément, 03/12 ; effet décidé par Clément, Cantin 05/12) : crochetage du cadenas d'un objet posé sous antivol
+	-- Décision de Cantin (05/12 : « on ne va plus donner d'argent pour aider à acheter l'arme car il va devoir acheter
+	-- "plunger" et tu retires l'étape 9 et refaire l'étape 3 en conséquence ») : tuto v3 (Config/Tutorial.V3,
+	-- TutorialService, TutorialController, Shared/TutorialTasks). Étape 7 : la ventouse (Plunger) à acheter avec l'argent
+	-- de son objet exposé, plus de don pour l'arme (ToolGift) ; étape 9 (zone 2) plus jouée (8 → 10 → bot ou fin) ; étape
+	-- 3 guidée selon le braquage sous surveillance (L-616, avec StoreStealth) : entrer, rester hors de la lampe du vigile,
+	-- ouvrir un colis, prendre l'objet. Sans le Plunger en vente (WeaponsV2 éteint) : la clé à molette et son don, comme
+	-- avant. Éteint en PROD (décision C2) ; false = le tuto d'aujourd'hui, intact (Wrench, ToolGift, étape 9).
+	TutorialV3 = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TutorialV3Dev = true,
+	-- L-604(Clément, 03/12 ; effet décidé par Clément, Cantin 05/12) : crochetage du cadenas d'un objet posé sous antivol
 	-- (Config/Lockpick, Shared/Lockpick, LockpickService, LockpickController, remotes LockpickStart, LockpickPress,
 	-- LockpickRound, écran facultatif UI_Lockpick) : invite « Pick Lock », roue, E ou bouton au bon moment, jugé par le
 	-- serveur ; réussi : l'antivol est levé tout de suite (Config/Lockpick.Effect = "Unlock"). Éteint en PROD (décision C2) ;
