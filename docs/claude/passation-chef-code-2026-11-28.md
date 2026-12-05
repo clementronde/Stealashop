@@ -10,7 +10,27 @@
 
 **Contrôle à chaque remplacement** : le chef entrant vérifie lui-même, avant toute action, qu'il retrouve dans ce fichier le point de reprise, l'ordre de travail, la preuve qui termine la tâche en cours, les règles en vigueur et les décisions qui restent à Cantin. S'il manque quelque chose, il le signale tout de suite à Cantin et le complète. Cantin n'a pas à demander ce contrôle.
 
-**POINT DE REPRISE ACTUEL : état au 03/12, 5 h** (passation demandée par Cantin le 03/12 ; le chef sortant est la session « Chef code — Steal a Shop (depuis le 28/11 soir) », compactée 3 fois, maximum mesuré environ 970 K). Tout ce qui suit ce bloc dans la section 0 est l'historique des états précédents, gardé pour la trace : ne pas le prendre pour l'état du jeu.
+**POINT DE REPRISE ACTUEL : état au 05/12, matin** (après la migration vers le nouveau PC d'Ironix le 04/12, session « Migration Windows »). Le bloc « État au 03/12, 5 h » qui suit reste juste pour ce qu'il dit de chaque sujet (codé, vu en jeu, à Cantin), sauf ce que corrigent les lignes ci-dessous ; sa liste de tests est remplacée par celle-ci.
+
+- **Dernier commit de jeu sur main : `3929b9fd`.** Cinq commits sont arrivés après `39c0ae61` et la passation `a46dbc10` :
+  - `226f4f7e` : a600 V1, projection de la capture de jour plus forte (0,7 s en l'air, repères 30 / 50 / 75 studs/s) ; T-457 mis à jour ;
+  - `bdb7ae39` : a600 V2, projection dans le sens de course du porteur (repli : arrivée du vigile), trajectoire basse (0,3 s, sommet ≈ 2,2 studs) ; T-457 mis à jour ;
+  - `ca962028` : retours de Cantin du 03/12 : projection ×5 (45 / 90 / 135 studs), vigile 2 fois plus serré sous le panneau (`ChaseCloseFactor`), zone 6 « Strength 4M », boutique d'armes jusqu'au bout, luck des colis du camion et du fourgon à l'échelle de leur zone, passants sans nom, bulles du tapis sans « ×2 » ; L-597 pour Clément, T-552 à T-557 ;
+  - `b70d6237` : liaison L-598 à L-610 (retours de jeu de Clément des 02/12 et 03/12) et tests T-558 à T-564 ;
+  - `3929b9fd` : la boutique d'armes ne clignote plus (CellSize en pixels, canvas sans boucle) ; T-553 mis à jour.
+  - Ensuite, `6fee3d19` ne touche pas au jeu : chemins des bancs, de la passation et de la liaison pour le nouveau PC.
+- **Preuve sur le dernier code** : banc a600 SUCCES sur `3929b9fd`, 81 vérifications, 0 échec (v2 : 50, v2off : 31). Reçu : `.lancements-bancs/20261204-183949-3929b9fd/recus/a600.recu`, sur le disque interne du nouveau PC, sans le SSD externe ; relancé après `6fee3d19` : SUCCES (`20261205-095050-3929b9fd`). Typecheck sur `3929b9fd` : nouveau solveur 0, ancien 25. Seul a600 a tourné : les autres bancs ciblés n'ont pas été relancés sur ces cinq commits.
+- **Rien ne tourne** : aucun agent, aucune fusion, aucun banc.
+- **Tests à jouer par Cantin, dans l'ordre** (liste qui fait foi : « Tests à faire » de la liaison, `bash tools/liaison-sommaire.sh`) :
+  1. **T-457** (projection de la capture de jour, version ×5 de `ca962028`), puis **T-446** ; leur colonne Qui dit « Clément », mais Cantin juge ces aperçus ;
+  2. **T-552 à T-557** (retours du 03/12 ; T-553 sur PC et téléphone, avec le correctif `3929b9fd`) ;
+  3. T-550, T-551, T-549, T-538 ;
+  4. T-539 à T-548 ;
+  5. les plus anciens au nom de Cantin, listés dans le bloc du 03/12 (T-474 à T-535).
+- **Tests de Clément T-558 à T-564** : écrits d'avance ; ils se jouent seulement après le code de L-598 à L-610, encore « À faire » côté code (boîte de réception du chef code).
+- **Nouveau PC (04/12)** : dépôt `C:\StealAShop` ; mémoire `C:\Users\ironi\.claude\projects\C--StealAShop\memory\` ; notes et bancs dans `C:\Users\ironi\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\side-session-notes\local_8069c51a-7fa2-4234-b865-b99cadfc62e3\`. **À Cantin, dans Studio, avant toute synchro** : activer le MCP de Studio (`%LOCALAPPDATA%\Roblox\mcp.bat` absent, le MCP `Roblox_Studio` ne se connecte pas encore) et vérifier que les 4 dossiers Script Sync pointent vers `C:\StealAShop\src\…` (si Studio demande quel côté garder : le disque).
+
+**État au 03/12, 5 h (point de reprise précédent, complété par le bloc ci-dessus)** (passation demandée par Cantin le 03/12 ; le chef sortant est la session « Chef code — Steal a Shop (depuis le 28/11 soir) », compactée 3 fois, maximum mesuré environ 970 K). Tout ce qui suit ce bloc dans la section 0 est l'historique des états précédents, gardé pour la trace : ne pas le prendre pour l'état du jeu.
 
 - **Dernier commit de code sur main : `39c0ae61`** (a600, mesures de la projection), précédé de `0484ce79` (a600, projection selon la vitesse du vigile). Le commit de cette passation vient juste après. Typecheck : nouveau solveur 0, ancien 25 (attendu). Derniers bancs : 6 bancs ciblés verts sur `0484ce79` (a600, a518, a537, a503, a599, a595), puis a600, a518 et a537 verts sur `39c0ae61`.
 - **Rien ne tourne** : aucun agent actif, aucune fusion en cours, aucun banc lancé. Le worktree de l'agent a600 (`.claude/worktrees/agent-a7235b72ff996cb42`, branche `worktree-agent-a7235b72ff996cb42`) est fusionné par cherry-pick : il peut être nettoyé.
