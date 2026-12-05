@@ -27,6 +27,7 @@ local Config = Shared:WaitForChild("Config")
 local Settings = require(Config:WaitForChild("Lockpick"))
 local Unbox = require(Config:WaitForChild("Unbox"))
 local Rule = require(Shared:WaitForChild("Lockpick"))
+local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion")) -- boutons des écrans (règle a290)
 local LiveFeatures = require(Shared:WaitForChild("LiveFeatures"))
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 
@@ -352,7 +353,7 @@ local function openView(): boolean
 			then PRESS_TEXT_TOUCH
 			else PRESS_TEXT_KEYS
 	end
-	table.insert(resolved.connections, resolved.button.Activated:Connect(press))
+	table.insert(resolved.connections, Motion.Activated(resolved.button):Connect(press)) -- règle des écrans (a290) : Motion.Activated
 	ContextActionService:BindActionAtPriority(ACTION, function(_name: string, state: Enum.UserInputState, _input: InputObject)
 		if state == Enum.UserInputState.Begin then
 			press()
