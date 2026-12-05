@@ -88,7 +88,7 @@
 5. Plus anciens, toujours ouverts au nom de Cantin : T-474 à T-476, T-492 à T-494, T-498 à T-502, T-506 (TEST, gel de nuit), T-507, T-509, T-512, T-513, T-518, T-520 à T-522, T-530, T-534, T-535. Les numéros T-260 à T-451 au nom de Cantin datent d'avant le 28/11 et sont à revoir.
 
 **Décisions et réponses qui restent à Cantin**
-- T-550 point 2 : avec un seul vigile par magasin, le 2e voleur n'est poursuivi par personne ; c'est voulu ? (question posée, pas de réponse).
+- T-550 point 2 : avec un seul vigile par magasin, le 2e voleur n'est poursuivi par personne ; c'est voulu ? (Cantin, 05/12 : à demander à Clément ; posée dans la liaison, L-615, V0 = A, comme en jeu).
 - J2 avec Clément.
 - Id des gamepasses (L-596).
 - Seuil de changement de conversation : 350 K ou frontière de travail (section 3).
