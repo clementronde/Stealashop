@@ -628,8 +628,20 @@ local function showSign(offer: Offer, entry: Entry, template: Model, plotModel: 
 		local gainLabel = gain :: GuiObject
 		gainLabel.Visible = offer.id == "Treadmill"
 		if offer.id == "Treadmill" then
-			local now = string.format(TEXT.SignGain, Format.short(Formulas.TreadmillGain(level)))
-			setText(currentGui, GAIN_NAME, if cost then `{now} > {string.format(TEXT.SignGain, Format.short(Formulas.TreadmillGain(level + 1)))}` else now)
+			-- Retour testeur n°15 (05/12, Features.TreadmillSignShown / …Dev) : dans l'unité du HUD et des bulles (× trail,
+			-- comme Formulas.ShownSpeed, × gamepasses d'entraînement, comme la pastille TrainingBoost) au lieu du gain brut.
+			local factor = 1
+			if Features.TreadmillSignShown == true or (Features.TreadmillSignShownDev == true and ProductIds.IsDev == true) then
+				local me = Players.LocalPlayer
+				local trail = me:GetAttribute("TrailMultiplier")
+				local Monetization = require(Config:WaitForChild("Monetization")) :: any
+				factor = (if type(trail) == "number" and trail > 0 then trail else 1)
+					* Monetization.TrainingMultiplier(function(key: string): boolean
+						return me:GetAttribute("Pass" .. key) == true
+					end)
+			end
+			local now = string.format(TEXT.SignGain, Format.short(Formulas.TreadmillGain(level) * factor))
+			setText(currentGui, GAIN_NAME, if cost then `{now} > {string.format(TEXT.SignGain, Format.short(Formulas.TreadmillGain(level + 1) * factor))}` else now)
 		end
 	end
 	local buy = Find.path(currentGui, BUY_NAME) :: GuiButton
@@ -932,6 +944,15 @@ local function watchPlayer(player: Player)
 		if player == localPlayer and offer.id == UNLOCK_OFFER then
 			player:GetAttributeChangedSignal(string.format(LEVEL_FORMAT, offer.id)):Connect(onUnlockLevel)
 		end
+	end
+	if player == localPlayer then
+		-- Retour testeur n°15 : le gain du panneau du tapis suit le trail et les gamepasses d'entraînement.
+		player:GetAttributeChangedSignal("TrailMultiplier"):Connect(scheduleRefresh)
+		player.AttributeChanged:Connect(function(name: string)
+			if string.sub(name, 1, 4) == "Pass" then
+				scheduleRefresh()
+			end
+		end)
 	end
 	scheduleRefresh()
 end

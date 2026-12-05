@@ -168,7 +168,41 @@ function EventBannerController.GetState(): BannerState
 	return { Id = shownId, Shown = shown, Timer = timerText }
 end
 
+-- Retour testeur n°3 (05/12, Features.EventBannerResync / …Dev) : HudMask remet à la fin d'une poursuite la valeur
+-- d'avant (allumée) d'un écran que ce contrôleur a éteint pendant le masque, avec l'ancien texte et un chrono figé.
+-- Écran rallumé par un autre code : on revoit tout de suite ce qu'il y a à montrer (rien : il se recoupe).
+local function resyncOn(): boolean
+	local ok, on = pcall(function(): boolean
+		local config = Shared:FindFirstChild("Config")
+		if config == nil or config:FindFirstChild("Features") == nil or config:FindFirstChild("ProductIds") == nil then
+			return false -- faux arbre d'un banc : comme avant
+		end
+		local features: any = require(Shared:WaitForChild("Config"):WaitForChild("Features")) :: any
+		local ids: any = require(Shared:WaitForChild("Config"):WaitForChild("ProductIds")) :: any
+		return features.EventBannerResync == true or (features.EventBannerResyncDev == true and ids.IsDev == true)
+	end)
+	return ok and on == true
+end
+local function watchScreen(gui: Instance)
+	if gui.Name ~= SCREEN_NAME or not gui:IsA("ScreenGui") then
+		return
+	end
+	local screenGui = gui :: ScreenGui
+	screenGui:GetPropertyChangedSignal("Enabled"):Connect(function()
+		if screenGui.Enabled and resyncOn() then
+			onChanged()
+		end
+	end)
+end
+
 function EventBannerController.Start()
+	local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	if playerGui then
+		for _, child in playerGui:GetChildren() do
+			watchScreen(child)
+		end
+		playerGui.ChildAdded:Connect(watchScreen) -- copie neuve de l'écran (ResetOnSpawn)
+	end
 	Workspace:GetAttributeChangedSignal(LiveEvents.IdAttribute):Connect(onChanged)
 	Workspace:GetAttributeChangedSignal(LiveEvents.EndsAtAttribute):Connect(onChanged)
 	if VAN then

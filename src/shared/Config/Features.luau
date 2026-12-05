@@ -696,6 +696,18 @@ local Features = {
 	-- Interrupteur PROD : false (règle C2) ; false = la portée d'avant (7 studs nets, cône de 120°). Lu à chaque coup.
 	BatReachV2 = false,
 	BatReachV2Dev = true,
+	-- Retours des testeurs du 05/12 (Cantin : « corrige tout ce qui est à toi »). PROD éteint (règle C2), DEV allumé.
+	-- n°16 : sur téléphone, colonnes tactiles de UI_HUD (LeftRailTouch, RightRailTouch) au lieu de celles du PC (HudController).
+	HudTouchRails = false,
+	HudTouchRailsDev = true,
+	-- n°3 : la bannière d'événement rallumée par HudMask à la fin d'une poursuite sans rien à montrer se recoupe
+	-- (EventBannerController).
+	EventBannerResync = false,
+	EventBannerResyncDev = true,
+	-- n°15 : le panneau d'amélioration du tapis donne le gain par seconde dans l'unité du HUD et des bulles (× trail,
+	-- × boost d'entraînement) au lieu du gain brut (UpgradeController).
+	TreadmillSignShown = false,
+	TreadmillSignShownDev = true,
 	-- a456 (L-334, Clément 24/11 : « tes vitres te bloquent aussi, tu sors par la porte ») : dans sa boutique, le
 	-- propriétaire ne traverse plus que sa porte (PlotDoor/Window) ; les murs invisibles PlotBarrier et Stage_j/Barriers
 	-- restent solides pour lui comme pour les autres (PlotDoorController, client seul). Interrupteur PROD (partout) :

@@ -715,7 +715,35 @@ local function isPhone(): boolean
 	return ok and phone == true
 end
 
+-- Cantin (05/12, retour testeur n°16) : sur téléphone, les colonnes tactiles de Clément (LeftRailTouch, RightRailTouch,
+-- boutons d'au moins 44 px) à la place de celles du PC ; ailleurs, l'inverse. Features.HudTouchRails / …Dev.
+local RAIL_PAIRS = { { "LeftRail", "LeftRailTouch" }, { "RightRail", "RightRailTouch" } }
+local function touchRailsOn(): boolean
+	local ok, ids = pcall(function(): any
+		if Config:FindFirstChild("ProductIds") == nil then
+			return nil -- faux arbre d'un banc : pas de jeu DEV
+		end
+		return require(Config:WaitForChild("ProductIds")) :: any
+	end)
+	return Features.HudTouchRails == true
+		or (Features.HudTouchRailsDev == true and ok and type(ids) == "table" and ids.IsDev == true)
+end
+local function applyRails(gui: ScreenGui)
+	if not touchRailsOn() then
+		return
+	end
+	local phone = isPhone()
+	for _, pair in RAIL_PAIRS do
+		local pc, touch = gui:FindFirstChild(pair[1]), gui:FindFirstChild(pair[2])
+		if pc and touch and pc:IsA("GuiObject") and touch:IsA("GuiObject") then
+			pc.Visible = not phone
+			touch.Visible = phone
+		end
+	end
+end
+
 local function bind(gui: ScreenGui)
+	applyRails(gui)
 	local stats: { [Stat]: TextLabel } = {}
 	for _, stat in STATS do
 		local label = element(gui, stat.Element, "TextLabel")
