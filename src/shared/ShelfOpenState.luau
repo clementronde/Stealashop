@@ -44,6 +44,9 @@ ShelfOpenState.ByAttribute = "ShelfOpenBy"
 ShelfOpenState.AtAttribute = "ShelfOpenAt"
 ShelfOpenState.LuckAttribute = "ShelfLuck"
 ShelfOpenState.RevealAtAttribute = "ShelfRevealAt"
+-- 05/12 (Cantin ; Features.TruckBoxZoneLuck) : zone de l'échelle d'affichage de la luck (Shared/ZoneLuckScale) d'un colis
+-- de camion ou de fourgon, posée par le serveur avec les autres, avant ShelfOpenState ; absente : la vraie chance affichée.
+ShelfOpenState.LuckZoneAttribute = "ShelfLuckZone"
 ShelfOpenState.ReservedByAttribute = "ShelfReservedBy"
 ShelfOpenState.ReservedUntilAttribute = "ShelfReservedUntil"
 

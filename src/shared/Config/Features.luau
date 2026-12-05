@@ -1157,6 +1157,17 @@ local Features = {
 	StoreReqSigns = false,
 	-- La même chose dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	StoreReqSignsDev = false,
+	-- 05/12 (Cantin : « les colis des camions doivent avoir un ui de luck pareil que selon leur zones comme tous les autres
+	-- colis, juste il n'y a pas l'anim ») : à l'ouverture d'un colis du camion ou du fourgon blindé (rayon d'événement,
+	-- ouverture sans cinématique), le compteur « ×N LUCK » de BB_ShelfOpen est AFFICHÉ à l'échelle de la zone du colis
+	-- (sa zone « ZONE N », sinon celle du camion ; Shared/ZoneLuckScale, la même valeur finale qu'un colis de rayon de cette
+	-- zone avec la même vraie chance), palier LuckTiers compris ; la montée suit les tics d'avant, sans animation ajoutée.
+	-- Le serveur pose la zone (attribut ShelfLuckZone, StoreHeistService.TruckLuck) ; il faut aussi ZoneLuckScale. Coffre
+	-- de la Fortune Tower (objets de plusieurs zones) : inchangé. Purement visuel : tirage, chance et journaux ne changent
+	-- pas. Éteint en PROD (décision C2 : pas encore de test humain) ; false = la vraie chance affichée, comme avant.
+	TruckBoxZoneLuck = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TruckBoxZoneLuckDev = true,
 }
 
 export type Features = typeof(Features)
