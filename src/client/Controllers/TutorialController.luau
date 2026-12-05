@@ -47,10 +47,26 @@
 -- Seuls Enabled de l'écran, Position et Size de Focus, Enabled de son UIStroke Veil et Visible de Pointer sont
 -- touchés. Écran absent : rien.
 --
+-- L-603 (Clément, 03/12 ; paquet du chef UI du 30/11 ; Features.TutorialV2, TutorialV2Dev dans le jeu DEV, lus à chaque
+-- image : rallumable sans republier ; réglages Config/Tutorial.V2). Éteint : tout ce qui précède, inchangé. Allumé :
+--   - le UIStroke Focus.Veil suit V2.Veil (voile allumé) ;
+--   - sans bouton à mettre en avant, Focus encadre la cible du monde de l'étape (V2.World : colis, objet, présentoir,
+--     plaque verte, tapis, arche de la zone 2), retrouvée près du point visé par le serveur (tag, préfixe de nom, ou
+--     boîte autour du point), une fois par cible : rectangle à l'écran de sa boîte englobante, WorldMargin px autour,
+--     qui respire (1 → 1 + Breath → 1 en BreathPeriod s). Pas de cadre derrière la caméra, hors de l'écran, trop grand
+--     (MaxScreenShare), près de la cible (HideNear, sauf KeepNear), sous une boutique ouverte ou l'écran de chargement.
+--     Pointer reste caché sur une cible du monde (la flèche au sol suffit) ;
+--   - objectif en une ligne dans Bubble.Label : l'indice, sinon la bulle de l'étape, sinon Todos.Do, suivi de la
+--     progression (« (4s / 10s) ») ; la liste Tasks est cachée (Visible), et remontrée si l'interrupteur s'éteint ;
+--   - à chaque étape passée (rang plus haut ; l'étape 14 compte 12,5) et à la fin (indice ProtectShop), « Done! » en
+--     vert (DoneColor) DoneTime s dans Bubble.Label, puis la couleur de Clément revient. Pas après un Passer.
+--
 -- API (client) :
---   TutorialController.GetState() -> { Step, Hint, Text, Target, Shown, Fallback, Arrow, Have, Need, Tasks }
+--   TutorialController.GetState() -> { Step, Hint, Text, Target, Shown, Fallback, Arrow, Have, Need, Tasks, Focus,
+--       V2, World, Done }
 --       Ce qui est affiché, pour un test dans Studio (barre de commande côté client). Tasks : les lignes de la
---       liste (Shared/TutorialTasks.Row), vide sans tuto.
+--       liste (Shared/TutorialTasks.Row), vide sans tuto. L-603 : V2 (interrupteur allumé), World (une cible du monde
+--       encadrée), Done (« Done! » affiché).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -73,6 +89,23 @@ end
 local localPlayerForGate = Players.LocalPlayer
 local function loadingDone(): boolean
 	return LoadingGate == nil or LoadingGate.IsDone(localPlayerForGate)
+end
+
+-- L-603 : interrupteur Features.TutorialV2 (partout) ou TutorialV2Dev (jeu DEV : Config/ProductIds.IsDev), relu à chaque
+-- appel (surcharges sans republier de Shared/LiveFeatures). Config/ProductIds absent : IsDev faux (PROD).
+local Features = require(Shared:WaitForChild("Config"):WaitForChild("Features")) :: any
+local isDev = (function(): boolean
+	local module = Shared:WaitForChild("Config"):FindFirstChild("ProductIds")
+	if module ~= nil then
+		local ok, result = pcall(require, module :: any)
+		if ok and type(result) == "table" then
+			return (result :: any).IsDev == true
+		end
+	end
+	return false
+end)()
+local function v2On(): boolean
+	return Features.TutorialV2 == true or (Features.TutorialV2Dev == true and isDev)
 end
 
 -- Écran de Clément et ses éléments (contrat 2.2). SkipButton : nom proposé, pas encore au contrat.
@@ -120,6 +153,8 @@ local FOCUS = Tutorial.Focus
 local FOCUS_FRAME = "Focus"
 local FOCUS_POINTER = "Pointer"
 local FOCUS_VEIL = "Veil" -- vague 75 : UIStroke de Focus qui assombrissait le reste de l'écran (L-242 point 5)
+local V2 = Tutorial.V2 -- L-603
+local STEP_BOT_ESCAPE = 14 -- L-603 : l'étape 14 se joue entre 12 et 13 (rang 12,5, comme TutorialService)
 
 type View = {
 	gui: ScreenGui,
@@ -180,6 +215,17 @@ local skipRemote: any = nil
 local focusButton: GuiObject? = nil -- vague 73 : bouton mis en avant (UI_TutorialFocus), depuis focusSince
 local focusSince = 0
 local focusShown = false
+-- L-603 (Features.TutorialV2) :
+local worldKey: string? = nil -- cible du monde retrouvée pour ce (step, indice, point) ; nil : à chercher
+local worldObject: Instance? = nil -- objet encadré (Model, BasePart), nil : boîte autour du point
+local worldPoint: Vector3? = nil -- point visé (boîte PointSize sans objet)
+local worldSpec: { Tag: string?, Prefix: string?, Point: boolean?, KeepNear: boolean? }? = nil
+local worldSince = 0 -- début de la respiration
+local worldShown = false
+local doneUntil = 0 -- os.clock() de fin de « Done! »
+local doneLabel: Instance? = nil -- label passé en vert, et sa couleur d'avant
+local doneColor: Color3? = nil
+local hiddenTasks: GuiObject? = nil -- liste Tasks de Clément cachée par l'objectif en une ligne
 
 ------------------------------------------------------------------------------
 -- Lecture du monde
@@ -261,10 +307,8 @@ end
 -- Bulle
 ------------------------------------------------------------------------------
 
-local function currentText(): string?
-	if state.step <= 0 or state.skipping then
-		return nil
-	end
+-- L'indice montré : celui du serveur, sinon EquipFists (voir l'en-tête), sinon nil.
+local function currentHint(): string?
 	local hint = state.hint
 	if hint == nil and (state.step == STEP_ARRIVE or state.step == STEP_HIT) then
 		local root = rootOf()
@@ -279,6 +323,14 @@ local function currentText(): string?
 			hint = "EquipFists"
 		end
 	end
+	return hint
+end
+
+local function currentText(): string?
+	if state.step <= 0 or state.skipping then
+		return nil
+	end
+	local hint = currentHint()
 	if hint then
 		local text = Tutorial.Hints[hint]
 		if text then
@@ -287,6 +339,23 @@ local function currentText(): string?
 	end
 	local def = Tutorial.Steps[state.step]
 	return if def then def.Bubble else nil
+end
+
+-- L-603 : l'objectif en une ligne (indice, sinon bulle de l'étape, sinon Todos.Do), progression entre parenthèses.
+local function oneLineText(): string?
+	if state.step <= 0 or state.skipping then
+		return nil
+	end
+	local text = currentText()
+	if text == nil then
+		local todo = Tutorial.Todos[state.step]
+		text = if todo then todo.Do else nil
+	end
+	if text == nil or state.hint == OUTRO_HINT then
+		return text
+	end
+	local progress = TutorialTasks.Progress(state.step, state.have, state.need)
+	return if progress then `{text} ({progress})` else text
 end
 
 -- Vague 60 : la liste Tasks d'un écran et son Template (GuiObject), sinon nil, nil.
@@ -688,12 +757,233 @@ local function hideFocus()
 		end
 	end
 	focusShown = false
+	worldShown = false
+end
+
+------------------------------------------------------------------------------
+-- Cibles du monde (L-603, Features.TutorialV2, Config/Tutorial.V2)
+------------------------------------------------------------------------------
+
+-- Les 8 coins d'une boîte (signes, × demi-taille).
+local CORNERS: { Vector3 } = {}
+for _, x in { -1, 1 } do
+	for _, y in { -1, 1 } do
+		for _, z in { -1, 1 } do
+			table.insert(CORNERS, Vector3.new(x, y, z))
+		end
+	end
+end
+
+-- Boîte englobante d'un objet (Model ou BasePart), sinon nil.
+local function boxOf(object: Instance): (CFrame?, Vector3?)
+	if object:IsA("Model") then
+		local ok, cf, size = pcall(function(): (CFrame, Vector3)
+			return (object :: Model):GetBoundingBox()
+		end)
+		if ok and typeof(cf) == "CFrame" and typeof(size) == "Vector3" then
+			return cf, size
+		end
+		return nil, nil
+	elseif object:IsA("BasePart") then
+		return (object :: BasePart).CFrame, (object :: BasePart).Size
+	end
+	return nil, nil
+end
+
+-- Distance du point à la boîte (0 dedans), math.huge sans boîte.
+local function distanceToBox(object: Instance, point: Vector3): number
+	local cf, size = boxOf(object)
+	if cf == nil or size == nil then
+		return math.huge
+	end
+	local localPoint = cf:PointToObjectSpace(point)
+	local half = size / 2
+	local clamped = Vector3.new(
+		math.clamp(localPoint.X, -half.X, half.X),
+		math.clamp(localPoint.Y, -half.Y, half.Y),
+		math.clamp(localPoint.Z, -half.Z, half.Z)
+	)
+	return (localPoint - clamped).Magnitude
+end
+
+-- L'objet à encadrer près du point visé, selon la règle de V2.World (nil : boîte autour du point).
+local function findWorldObject(spec: { Tag: string?, Prefix: string?, Point: boolean?, KeepNear: boolean? }, point: Vector3): Instance?
+	local best: Instance? = nil
+	local bestDistance = V2.MatchRadius
+	local function consider(object: Instance)
+		local distance = distanceToBox(object, point)
+		if distance <= bestDistance then
+			best, bestDistance = object, distance
+		end
+	end
+	if spec.Tag then
+		for _, object in CollectionService:GetTagged(spec.Tag) do
+			if object:IsDescendantOf(Workspace) then
+				consider(object)
+			end
+		end
+	elseif spec.Prefix then
+		local prefix: string = spec.Prefix
+		local ok, parts = pcall(function(): { BasePart }
+			return Workspace:GetPartBoundsInRadius(point, V2.MatchRadius)
+		end)
+		if ok and type(parts) == "table" then
+			for _, part in parts do
+				if string.sub(part.Name, 1, #prefix) == prefix then
+					consider(part)
+				end
+			end
+		end
+	end
+	return best
+end
+
+-- La règle de V2.World pour l'étape et l'indice en cours (nil : pas de cadre).
+local function worldSpecNow(): { Tag: string?, Prefix: string?, Point: boolean?, KeepNear: boolean? }?
+	local hint = state.hint
+	if hint ~= nil then
+		return V2.World[hint]
+	end
+	return V2.World[`Step{state.step}`]
+end
+
+-- Retrouve la cible du monde quand l'étape, l'indice ou le point change (ou que l'objet a disparu).
+local function updateWorldTarget()
+	local target = state.target
+	local spec = if target ~= nil and state.step > 0 and not state.skipping then worldSpecNow() else nil
+	if spec == nil or target == nil then
+		worldKey, worldObject, worldPoint, worldSpec = nil, nil, nil, nil
+		return
+	end
+	local key = `{state.step}|{state.hint or ""}|{math.round(target.X)},{math.round(target.Y)},{math.round(target.Z)}`
+	local lost = worldObject ~= nil and not (worldObject :: Instance):IsDescendantOf(Workspace)
+	if key == worldKey and not lost then
+		return
+	end
+	if key ~= worldKey then
+		worldSince = os.clock() -- nouvelle cible : la respiration repart de 1
+	end
+	worldKey, worldPoint, worldSpec = key, target, spec
+	worldObject = if spec.Point then nil else findWorldObject(spec, target)
+	if worldObject == nil and spec.Tag ~= nil then
+		-- Objet taggé introuvable (pas encore chargé, ou la cible est autre chose : la vitrine à l'étape 3) : pas de cadre.
+		worldKey, worldPoint, worldSpec = nil, nil, nil
+	end
+end
+
+-- Rectangle à l'écran (coin haut gauche, taille, en px de l'écran de Focus) de la cible du monde, sinon nil.
+local function worldRect(ignoreInset: boolean): (Vector2?, Vector2?)
+	local camera = Workspace.CurrentCamera
+	local point = worldPoint
+	if camera == nil or point == nil then
+		return nil, nil
+	end
+	local cf: CFrame?, size: Vector3? = nil, nil
+	if worldObject ~= nil then
+		cf, size = boxOf(worldObject :: Instance)
+	end
+	if cf == nil or size == nil then
+		local box: Vector3 = V2.PointSize
+		cf, size = CFrame.new(point + Vector3.new(0, box.Y / 2, 0)), box
+	end
+	local frame = cf :: CFrame
+	local half = (size :: Vector3) / 2
+	local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
+	for _, sign in CORNERS do
+		local corner = frame:PointToWorldSpace(sign * half)
+		local ok, screen = pcall(function(): Vector3
+			return if ignoreInset then camera:WorldToViewportPoint(corner) else camera:WorldToScreenPoint(corner)
+		end)
+		if not ok or typeof(screen) ~= "Vector3" or screen.Z <= 0 then
+			return nil, nil -- derrière la caméra : pas de cadre
+		end
+		minX, minY = math.min(minX, screen.X), math.min(minY, screen.Y)
+		maxX, maxY = math.max(maxX, screen.X), math.max(maxY, screen.Y)
+	end
+	local viewport = camera.ViewportSize
+	if maxX < 0 or maxY < 0 or minX > viewport.X or minY > viewport.Y then
+		return nil, nil -- hors de l'écran
+	end
+	local width, height = maxX - minX, maxY - minY
+	if width > viewport.X * V2.MaxScreenShare and height > viewport.Y * V2.MaxScreenShare then
+		return nil, nil -- trop près : la cible remplit l'écran
+	end
+	local margin = V2.WorldMargin
+	local t = os.clock() - worldSince
+	local breath = 1 + V2.Breath * (1 - math.cos(2 * math.pi * t / V2.BreathPeriod)) / 2
+	local rectSize = Vector2.new(width + margin * 2, height + margin * 2) * breath
+	local center = Vector2.new((minX + maxX) / 2, (minY + maxY) / 2)
+	return center - rectSize / 2, rectSize
+end
+
+-- La cible du monde est-elle à montrer (interrupteur, rien qui couvre, pas trop près) ?
+local function worldWanted(): boolean
+	if worldKey == nil or worldPoint == nil or covered() or not v2On() then
+		return false
+	end
+	local spec = worldSpec
+	if spec ~= nil and not spec.KeepNear then
+		local root = rootOf()
+		if root and (root.Position - (worldPoint :: Vector3)).Magnitude <= V2.HideNear then
+			return false
+		end
+	end
+	return true
+end
+
+-- Pose Focus sur un rectangle (px de l'écran, coin haut gauche), voile selon l'interrupteur, et allume l'écran.
+local function showFocusAt(screen: ScreenGui, focus: GuiObject, topLeft: Vector2, size: Vector2)
+	local parent = focus.Parent
+	if parent and parent:IsA("GuiObject") then
+		topLeft -= (parent :: GuiObject).AbsolutePosition
+	end
+	local anchored = topLeft + focus.AnchorPoint * size
+	focus.Position = UDim2.fromOffset(anchored.X, anchored.Y)
+	focus.Size = UDim2.fromOffset(size.X, size.Y)
+	-- Vague 75 (a260, L-262 point 2 : « on ne grise pas les autres boutons ») : le UIStroke Veil de Clément suit FOCUS.Veil ;
+	-- L-603 (TutorialV2) : il suit V2.Veil.
+	local wantedVeil = if v2On() then V2.Veil else FOCUS.Veil
+	local veil = focus:FindFirstChild(FOCUS_VEIL)
+	if veil and veil:IsA("UIStroke") and (veil :: UIStroke).Enabled ~= wantedVeil then
+		(veil :: UIStroke).Enabled = wantedVeil
+	end
+	if not screen.Enabled then
+		screen.Enabled = true
+	end
+	focusShown = true
+end
+
+-- L-603 : Focus sur la cible du monde, à chaque image ; sinon tout est caché.
+local function placeWorldFocus()
+	if not worldWanted() then
+		hideFocus()
+		return
+	end
+	local screen, focus, pointer = focusView()
+	if screen == nil or focus == nil then
+		focusShown, worldShown = false, false
+		return
+	end
+	local topLeft, size = worldRect(screen.IgnoreGuiInset)
+	if topLeft == nil or size == nil then
+		hideFocus()
+		return
+	end
+	showFocusAt(screen, focus, topLeft, size)
+	worldShown = true
+	if pointer and pointer.Visible then
+		pointer.Visible = false -- la flèche au sol montre déjà le chemin
+	end
 end
 
 -- À chaque image tant qu'un bouton est visé : Focus suit le bouton (fenêtre qui grandit, défilement).
 local function placeFocus()
 	local button = focusButton
 	if button == nil or button.Parent == nil or not shownOnScreen(button) then
+		if focusButton == nil and worldKey ~= nil then
+			placeWorldFocus() -- L-603 : pas de bouton, une cible du monde
+			return
+		end
 		hideFocus()
 		return
 	end
@@ -705,22 +995,8 @@ local function placeFocus()
 	local margin = FOCUS.Margin
 	local size = button.AbsoluteSize + Vector2.new(margin * 2, margin * 2)
 	local topLeft = button.AbsolutePosition + insetOf(button) - Vector2.new(margin, margin)
-	local parent = focus.Parent
-	if parent and parent:IsA("GuiObject") then
-		topLeft -= (parent :: GuiObject).AbsolutePosition
-	end
-	local anchored = topLeft + focus.AnchorPoint * size
-	focus.Position = UDim2.fromOffset(anchored.X, anchored.Y)
-	focus.Size = UDim2.fromOffset(size.X, size.Y)
-	-- Vague 75 (a260, L-262 point 2 : « on ne grise pas les autres boutons ») : le UIStroke Veil de Clément suit FOCUS.Veil.
-	local veil = focus:FindFirstChild(FOCUS_VEIL)
-	if veil and veil:IsA("UIStroke") and (veil :: UIStroke).Enabled ~= FOCUS.Veil then
-		(veil :: UIStroke).Enabled = FOCUS.Veil
-	end
-	if not screen.Enabled then
-		screen.Enabled = true
-	end
-	focusShown = true
+	showFocusAt(screen, focus, topLeft, size)
+	worldShown = false
 	if pointer then
 		local wanted = os.clock() - focusSince >= FOCUS.HesitateTime
 		if pointer.Visible ~= wanted then
@@ -738,6 +1014,11 @@ local function updateFocus()
 		if pointer and pointer.Visible then
 			pointer.Visible = false
 		end
+	end
+	if v2On() then
+		updateWorldTarget()
+	elseif worldKey ~= nil then
+		worldKey, worldObject, worldPoint, worldSpec = nil, nil, nil, nil
 	end
 	placeFocus()
 end
@@ -820,39 +1101,97 @@ local function fillTasks(view: View, rows: { TutorialTasks.Row })
 	end
 end
 
+-- L-603 : la liste Tasks cachée par l'objectif en une ligne, ou remontrée (interrupteur éteint).
+local function hideTasks(view: View)
+	local list = view.tasks
+	if list and list:IsA("GuiObject") and (list :: GuiObject).Visible then
+		(list :: GuiObject).Visible = false
+		hiddenTasks = list :: GuiObject
+	end
+end
+
+local function restoreTasks()
+	local list = hiddenTasks
+	if list then
+		hiddenTasks = nil
+		if list.Parent ~= nil then
+			list.Visible = true
+		end
+	end
+end
+
+-- L-603 : « Done! » en vert sur ce label (on = true), sinon sa couleur d'avant revient.
+local function paintDone(label: Instance?, on: boolean)
+	if doneLabel ~= nil and (not on or doneLabel ~= label) then
+		local previous = doneLabel :: any
+		if doneColor and previous.Parent ~= nil then
+			previous.TextColor3 = doneColor
+		end
+		doneLabel, doneColor = nil, nil
+	end
+	if on and label and (label:IsA("TextLabel") or label:IsA("TextButton")) then
+		local text = label :: any
+		if doneLabel == nil then
+			doneLabel, doneColor = label, text.TextColor3
+		end
+		if text.TextColor3 ~= V2.DoneColor then
+			text.TextColor3 = V2.DoneColor
+		end
+	end
+end
+
 local function render()
 	if state.skipping and os.clock() - state.skippedAt >= Tutorial.SkipReplyTimeout then
 		state.skipping = false -- vague 60 : pas de réponse du serveur, la bulle revient
 	end
-	local bubble = currentText()
-	local rows = taskRows()
-	shownRows = rows
-	-- Vague 60 : sans panneau Tasks, la tâche et sa progression s'écrivent sous la bulle (Bubble.Label) ; avec lui,
-	-- la bulle garde son texte, ou, sans bulle à cette étape (étape 10), ce qu'il faut faire.
-	local gui = playerGui()
-	local clement = if gui then clementView(gui) else nil
-	local hasPanel = clement == nil or clement.tasks ~= nil -- le repli V0 a toujours son panneau
-	local text: string? = bubble
-	if #rows > 0 and state.hint ~= OUTRO_HINT then
-		if hasPanel then
-			if text == nil then
-				for _, row in rows do
-					if row.Current then
-						text = row.Line
+	local v2 = v2On()
+	local oneLine = v2 and V2.OneLine
+	local rows: { TutorialTasks.Row } = {}
+	local text: string? = nil
+	if oneLine then
+		text = oneLineText() -- L-603 : objectif en une ligne, sans liste
+	else
+		local bubble = currentText()
+		rows = taskRows()
+		-- Vague 60 : sans panneau Tasks, la tâche et sa progression s'écrivent sous la bulle (Bubble.Label) ; avec lui,
+		-- la bulle garde son texte, ou, sans bulle à cette étape (étape 10), ce qu'il faut faire.
+		local gui = playerGui()
+		local clement = if gui then clementView(gui) else nil
+		local hasPanel = clement == nil or clement.tasks ~= nil -- le repli V0 a toujours son panneau
+		text = bubble
+		if #rows > 0 and state.hint ~= OUTRO_HINT then
+			if hasPanel then
+				if text == nil then
+					for _, row in rows do
+						if row.Current then
+							text = row.Line
+						end
 					end
 				end
-			end
-		else
-			local compact = TutorialTasks.Compact(state.step, state.have, state.need)
-			if compact then
-				text = if text then `{text}\n{compact}` else compact
+			else
+				local compact = TutorialTasks.Compact(state.step, state.have, state.need)
+				if compact then
+					text = if text then `{text}\n{compact}` else compact
+				end
 			end
 		end
+	end
+	shownRows = rows
+	-- L-603 : « Done! » DoneTime s après une étape passée.
+	local done = v2 and state.step > 0 and not state.skipping and os.clock() < doneUntil
+	if done then
+		text = V2.DoneText
 	end
 	local visible = text ~= nil and not covered()
 	local view = resolveView(text ~= nil)
 	if view then
-		fillTasks(view, rows)
+		if oneLine then
+			hideTasks(view)
+		else
+			restoreTasks()
+			fillTasks(view, rows)
+		end
+		paintDone(view.label, done)
 		local label = view.label :: any
 		if text and label.Text ~= text then
 			label.Text = text
@@ -875,7 +1214,20 @@ local function render()
 	updateFocus()
 end
 
+-- L-603 : rang d'une étape dans l'ordre du jeu (l'étape 14 se joue entre 12 et 13).
+local function rank(step: number): number
+	return if step == STEP_BOT_ESCAPE then 12.5 else step
+end
+
 local function onStep(step: number, hint: string?, target: Vector3?, have: number?, need: number?)
+	-- L-603 : étape passée (pas un Passer, pas une reprise) ou fin du tuto : « Done! ».
+	if v2On() and not state.skipping and state.step > 0 and step > 0 then
+		local passed = rank(step) > rank(state.step)
+		local finished = hint == OUTRO_HINT and state.hint ~= OUTRO_HINT
+		if passed or finished then
+			doneUntil = os.clock() + V2.DoneTime
+		end
+	end
 	state.step = step
 	state.hint = hint
 	state.target = target
@@ -902,6 +1254,9 @@ function TutorialController.GetState(): { [string]: any }
 		Need = state.need,
 		Tasks = shownRows,
 		Focus = focusShown,
+		V2 = v2On(), -- L-603
+		World = worldShown,
+		Done = doneLabel ~= nil,
 	}
 end
 
@@ -922,8 +1277,12 @@ function TutorialController.Start()
 		elseif arrowShown then
 			updateArrow()
 		end
-		if focusButton ~= nil then
-			placeFocus() -- vague 73 : Focus suit le bouton à chaque image
+		if focusButton ~= nil or worldKey ~= nil then
+			placeFocus() -- vague 73 : Focus suit le bouton à chaque image (L-603 : ou la cible du monde)
+		end
+		if doneUntil > 0 and os.clock() >= doneUntil then
+			doneUntil = 0
+			render() -- L-603 : fin de « Done! », l'objectif suivant tout de suite
 		end
 	end)
 end

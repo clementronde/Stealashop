@@ -302,6 +302,58 @@ local Tutorial = {
 		},
 	},
 
+	-- L-603 (Clément, 03/12 : « horrible […] incompréhensible » ; paquet du chef UI du 30/11, d'après « Casser et
+	-- Voler » ; Clément le 30/11 : « top » pour l'encadré). Lu seulement avec Features.TutorialV2 (PROD) ou TutorialV2Dev
+	-- (jeu DEV) ; éteint : tout le tuto d'avant (Focus.Veil, liste Tasks, bulle). Client seulement (TutorialController) :
+	-- étapes, cibles du serveur et textes inchangés (les textes réécrits par le chef UI viendront dans une autre ligne).
+	V2 = {
+		-- (1) Voile (remplace L-262 point 2) : le UIStroke Focus.Veil d'UI_TutorialFocus allumé (environ 40 % dans l'écran
+		-- du chef UI du 30/11 ; sa transparence reste celle de Clément), autour du bouton à cliquer comme autour d'une
+		-- cible du monde.
+		Veil = true,
+		-- Cibles du monde : Focus encadre le rectangle à l'écran de l'objet visé par la flèche (boîte englobante projetée),
+		-- à chaque image. Valeurs du paquet du 30/11 : marge 12 px, respiration 1 → 1,06 → 1 en 0,8 s.
+		WorldMargin = 12,
+		Breath = 0.06,
+		BreathPeriod = 0.8,
+		-- V0 : cadre plus large ET plus haut que cette part de l'écran (arche vue de près) : pas de cadre ni de voile.
+		MaxScreenShare = 0.8,
+		-- V0 : studs entre le point visé par le serveur et l'objet trouvé (boîte englobante) pour le reconnaître.
+		MatchRadius = 8,
+		-- V0 : boîte encadrée autour du point visé quand l'objet est un point (présentoir : DisplaySlot_xx) ou qu'une pièce
+		-- cherchée par son préfixe est introuvable, posée sur le point (studs). Objet taggé introuvable : pas de cadre.
+		PointSize = Vector3.new(4, 4, 4),
+		-- V0 : à cette distance (studs) de la cible, le cadre se cache (comme la flèche, ARRIVE_RADIUS du contrôleur),
+		-- sauf pour un objet marqué KeepNear (colis, objet : on y est, et il faut savoir lequel).
+		HideNear = 6,
+		-- Ce qui est encadré : clé = l'indice envoyé par le serveur (Hints), sinon « Step<n> » quand l'étape n'a pas
+		-- d'indice. Tag : l'objet taggé le plus proche du point visé (à MatchRadius studs au plus) ; Prefix : la pièce dont
+		-- le nom commence ainsi, près du point ; Point : la boîte PointSize. Absent : pas de cadre (vitrine, boutique, comptoirs, bot : la flèche seule).
+		World = {
+			Step3 = { Tag = "ShelfBox", KeepNear = true }, -- « Open a box on the shelf! » : le colis fermé le plus proche
+			WaitReveal = { Tag = "ShelfBox", KeepNear = true }, -- son colis s'ouvre
+			GrabItem = { Tag = "ShelfItem", KeepNear = true }, -- l'objet sorti
+			WaitUnlock = { Tag = "FloorItem", KeepNear = true }, -- l'objet posé au sol, sous antivol
+			TakeUnlocked = { Tag = "FloorItem", KeepNear = true },
+			DisplayUnlocked = { Point = true }, -- présentoir libre
+			PlaceItem = { Point = true },
+			Step5 = { Point = true },
+			CollectCash = { Prefix = "CollectPad_" }, -- plaque verte (étapes 5, 7 et 8)
+			Step6 = { Tag = "Treadmill" }, -- tapis
+			StandOnTreadmill = { Tag = "Treadmill" },
+			Step9 = { Tag = "ZoneGate" }, -- arche de la zone 2
+		} :: { [string]: { Tag: string?, Prefix: string?, Point: boolean?, KeepNear: boolean? } },
+		-- (2) Objectif en une ligne (Bubble.Label ; le chef UI l'a posé en haut au centre) : l'indice, sinon la bulle de
+		-- l'étape, sinon la tâche (Todos.Do), avec la progression entre parenthèses tant qu'elle n'est pas finie ; la
+		-- liste Tasks de Clément est cachée.
+		OneLine = true,
+		-- « Done! » en vert DoneTime s à chaque étape passée (et à la fin du tuto), puis l'objectif suivant. Couleur V0 (vert
+		-- de la coche du repli) ; la couleur de Clément revient après.
+		DoneText = "Done!",
+		DoneColor = Color3.fromRGB(80, 220, 100),
+		DoneTime = 0.6,
+	},
+
 	-- 14.2 : étapes du funnel d'onboarding, envoyées une seule fois par joueur avec
 	-- AnalyticsService:LogOnboardingFunnelStepEvent (index = numéro d'étape). En français : l'équipe
 	-- les lit dans le Creator Dashboard, le joueur ne les voit pas (L-036). Jamais de virgule, de

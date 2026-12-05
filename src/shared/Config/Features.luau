@@ -1076,6 +1076,15 @@ local Features = {
 	GlassHealthBar = false,
 	-- L-610 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	GlassHealthBarDev = true,
+	-- L-603 (Clément, 03/12 : tuto « horrible, incompréhensible » ; paquet du chef UI du 30/11) : tutoriel plus lisible,
+	-- côté client seulement (TutorialController, Config/Tutorial.V2) : voile d'UI_TutorialFocus allumé autour de la cible
+	-- (remplace L-262 point 2), cibles du monde encadrées (colis, objet, présentoir, plaque verte, tapis, arche de la zone
+	-- 2 : cadre qui suit la cible à l'écran et respire), objectif en une seule ligne dans UI_Tutorial.Bubble.Label (plus de
+	-- liste Tasks) et « Done! » en vert à chaque étape passée. Étapes, serveur et textes inchangés. Éteint en PROD
+	-- (décision C2) ; false = le tuto d'avant, intact.
+	TutorialV2 = false,
+	-- L-603 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TutorialV2Dev = true,
 }
 
 export type Features = typeof(Features)

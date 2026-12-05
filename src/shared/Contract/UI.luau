@@ -1473,6 +1473,9 @@ table.insert(UI.Screens, {
 	Elements = {
 		{ Path = "Focus", Class = "GuiObject", Optional = true, Note = "le bouton à cliquer du tuto n'est pas mis en avant" },
 		{ Path = "Focus.Pointer", Class = "GuiObject", Optional = true, Note = "pas de flèche quand le joueur hésite" },
+		-- L-603 (Features.TutorialV2) : le voile (UIStroke épais, environ 40 % dans l'écran du chef UI du 30/11), allumé
+		-- autour du bouton ou de la cible du monde ; lu depuis la vague 75, ajouté au contrat ici.
+		{ Path = "Focus.Veil", Class = "UIStroke", Optional = true, Note = "pas de voile autour de la cible du tuto" },
 	} :: { Element },
 })
 table.insert(UI.Screens, {

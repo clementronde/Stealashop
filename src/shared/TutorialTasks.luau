@@ -14,6 +14,8 @@
 --   TutorialTasks.Compact(step, have?, need?) -> string?
 --       une ligne pour l'élément de texte de la bulle, tant que Clément n'a pas de panneau Tasks :
 --       « Buy the Wrench (5/10): Earn cash: $100 / $300 to buy the Wrench »
+--   TutorialTasks.Progress(step, have?, need?) -> string?
+--       L-603 : la progression seule (« 4s / 10s »), pour l'objectif en une ligne ; nil si finie ou sans texte Need
 
 local Tutorial = require(script.Parent.Config.Tutorial)
 local Format = require(script.Parent.Format)
@@ -79,6 +81,17 @@ function TutorialTasks.Line(step: number, have: number?, need: number?): string?
 		return (string.gsub(template, "{%a+}", values))
 	end
 	return todo.Do
+end
+
+-- L-603 (Features.TutorialV2) : la progression seule, « 4s / 10s » ou « $100 / $300 », tant que have < need et que
+-- l'étape a un texte Need ; sinon nil.
+function TutorialTasks.Progress(step: number, have: number?, need: number?): string?
+	local todo = Tutorial.Todos[step]
+	local h, n = finite(have), finite(need)
+	if todo == nil or todo.Need == nil or h == nil or n == nil or n <= 0 or h >= n then
+		return nil
+	end
+	return `{formatValue(h, todo.NeedFormat)} / {formatValue(n, todo.NeedFormat)}`
 end
 
 function TutorialTasks.Rows(step: number, have: number?, need: number?): { Row }
