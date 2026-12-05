@@ -31,7 +31,7 @@
 -- colis dont l'ouverture est annulée (attribut retiré avant la sortie) est remis comme avant.
 --
 -- API (client, pour un test dans Studio ou le banc) :
---   ShelfOpenController.GetState() -> { { Box, Phase, Luck, Shown, Mode, Item } }
+--   ShelfOpenController.GetState() -> { { Box, Phase, Luck, Shown, Zone, Display, Mode, Item } }
 --   ShelfOpenController.GetItemBoards() -> { [Instance]: BillboardGui }
 
 local CollectionService = game:GetService("CollectionService")
@@ -119,6 +119,7 @@ type Session = {
 	SlotId: string?,
 	OpenAt: number,
 	Luck: number,
+	Zone: number?, -- 05/12 (Features.TruckBoxZoneLuck) : zone de l'échelle d'affichage (camion, fourgon) ; nil : vraie chance
 	Opener: boolean,
 	Phase: string, -- "Opening", "Waiting", "Revealing"
 	Mode: string, -- Logic.lidPlan
@@ -181,6 +182,8 @@ export type SessionState = {
 	Phase: string,
 	Luck: number,
 	Shown: number,
+	Zone: number?, -- 05/12 (Features.TruckBoxZoneLuck) : zone de l'échelle d'affichage, nil sans elle
+	Display: number?, -- 05/12 : chance affichée à l'échelle de cette zone (nil sans zone)
 	Mode: string,
 	Item: Model?,
 }
@@ -924,6 +927,7 @@ local function startSession(box: Model): Session?
 		SlotId = if type(slotId) == "string" then slotId else nil,
 		OpenAt = openAt,
 		Luck = math.max(luck, 1),
+		Zone = Logic.luckZone(box:GetAttribute(ShelfOpenState.LuckZoneAttribute)),
 		Opener = box:GetAttribute(ShelfOpenState.ByAttribute) == localPlayer.UserId,
 		Phase = "Opening",
 		Mode = plan.Mode,
@@ -1018,7 +1022,9 @@ local function updateOpening(session: Session, serverNow: number, clock: number)
 	end
 	local label = session.LuckLabel
 	if label then
-		local display = Logic.displayLuck(shown, session.Luck, Logic.finalLuck(session.Luck, session.OpenAt, session.SlotId))
+		local display = if session.Zone ~= nil
+			then Logic.zoneLuck(session.Zone, session.Luck, shown) -- 05/12 : à l'échelle de la zone du colis (camion, fourgon)
+			else Logic.displayLuck(shown, session.Luck, Logic.finalLuck(session.Luck, session.OpenAt, session.SlotId))
 		label.Text = Logic.luckText(display)
 		local tier = session.Tier
 		if tier then
@@ -1219,6 +1225,10 @@ function ShelfOpenController.GetState(): { SessionState }
 			Phase = session.Phase,
 			Luck = session.Luck,
 			Shown = Logic.shownLuck(session.OpenAt, session.Luck, revealAt, now),
+			Zone = session.Zone,
+			Display = if session.Zone ~= nil
+				then Logic.zoneLuck(session.Zone, session.Luck, Logic.shownLuck(session.OpenAt, session.Luck, revealAt, now))
+				else nil,
 			Mode = session.Mode,
 			Item = session.Item,
 		})

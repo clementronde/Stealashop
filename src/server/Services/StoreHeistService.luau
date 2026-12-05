@@ -786,6 +786,42 @@ StoreHeistService.Stealth = (function(): any
 	}
 end)()
 
+-- 05/12 (Cantin : « les colis des camions doivent avoir un ui de luck pareil que selon leur zones comme tous les autres
+-- colis, juste il n'y a pas l'anim » ; Features.TruckBoxZoneLuck / TruckBoxZoneLuckDev, avec ZoneLuckScale) : sur la table
+-- du module (plafond de 200 registres). ZoneFor(store, box) : la zone de l'échelle d'affichage de la luck d'un colis de
+-- rayon d'événement à une seule zone d'objets (camion, fourgon ; pas le coffre de la Fortune Tower, ItemZones), la même
+-- règle que la cinématique d'un colis de rayon (startReveal) : zone « ZONE N » du colis, sinon celle du rayon. nil :
+-- interrupteur coupé, ZoneLuckScale coupé ou absent, magasin PNJ, zone illisible. startOpening la pose sur le colis
+-- (ShelfOpenState.LuckZoneAttribute) ; le client n'en fait qu'un affichage, la chance tirée ne change pas. Lu à chaque
+-- ouverture (LiveFeatures.Hot).
+StoreHeistService.TruckLuck = (function(): any
+	local f = Features :: any
+	local isDev = false
+	pcall(function()
+		isDev = (require(Shared.Config.ProductIds) :: any).IsDev == true
+	end)
+	local scale: any = nil
+	local module = Shared:FindFirstChild("ZoneLuckScale")
+	if module ~= nil then
+		local ok, result = pcall(require, module :: any)
+		scale = if ok and type(result) == "table" then result else nil
+	end
+	return {
+		On = function(): boolean
+			return f.TruckBoxZoneLuck == true or (f.TruckBoxZoneLuckDev == true and isDev)
+		end,
+		ZoneFor = function(self: any, store: any, box: any): number?
+			if not self.On() or scale == nil or not store.Event or store.ItemZones ~= nil then
+				return nil
+			end
+			local ok, zone = pcall(function(): any
+				return if scale.on() then scale.zone(box.Zone or store.Zone) else nil
+			end)
+			return if ok and type(zone) == "number" then zone else nil
+		end,
+	}
+end)()
+
 local stores: { [Instance]: Store } = {}
 local eventStores: { [Instance]: Store } = {} -- vague 42 : rayons d'événement (AddEventShelf), hors des boucles des magasins
 local storesById: { [string]: Store } = {}
@@ -2995,6 +3031,12 @@ local function startOpening(player: Player, slot: Slot, box: ShelfBox)
 	model:SetAttribute(ShelfOpenState.AtAttribute, openAt)
 	model:SetAttribute(ShelfOpenState.LuckAttribute, luck)
 	model:SetAttribute(ShelfOpenState.RevealAtAttribute, openAt + delay)
+	-- 05/12 (Features.TruckBoxZoneLuck) : zone de l'échelle d'affichage de la luck (colis du camion ou du fourgon) ;
+	-- interrupteur coupé : aucun attribut, comme avant.
+	local luckZone = StoreHeistService.TruckLuck:ZoneFor(store, box)
+	if luckZone ~= nil then
+		model:SetAttribute(ShelfOpenState.LuckZoneAttribute, luckZone)
+	end
 	model:SetAttribute(ShelfOpenState.StateAttribute, "Opening") -- en dernier : les autres sont déjà lisibles
 	-- L-118 : plus de témoins pendant l'ouverture (ils ont fui à la casse) ; seul le vigile compte, à la fin du chrono.
 	task.delay(delay, function()

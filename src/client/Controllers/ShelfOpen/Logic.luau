@@ -118,6 +118,45 @@ function Logic.displayLuck(shown: number, luck: number, final: number): number
 	return 1 + (shown - 1) * (final - 1) / (luck - 1)
 end
 
+-- 05/12 (Cantin ; Features.TruckBoxZoneLuck) : échelle d'affichage par zone (Shared/ZoneLuckScale) d'un colis du camion
+-- ou du fourgon, dont le serveur a posé la zone (ShelfOpenState.LuckZoneAttribute). Module absent (faux arbres des
+-- bancs) : aucune échelle, l'affichage d'avant.
+local zoneScale: any = (function(): any
+	local found, module = pcall(function(): any
+		return Shared:FindFirstChild("ZoneLuckScale")
+	end)
+	if not found or module == nil then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
+
+-- Zone d'échelle lisible de l'attribut posé par le serveur (1 à 6), si ZoneLuckScale est allumé ; nil sinon (attribut
+-- absent : colis d'un magasin PNJ, coffre de la Fortune Tower, interrupteur coupé côté serveur).
+function Logic.luckZone(value: any): number?
+	if zoneScale == nil or value == nil then
+		return nil
+	end
+	local ok, zone = pcall(function(): any
+		return if zoneScale.on() then zoneScale.zone(value) else nil
+	end)
+	return if ok and type(zone) == "number" then zone else nil
+end
+
+-- Chance AFFICHÉE à l'échelle de la zone `zone` pendant la montée de `shown` (ShelfOpenState.luckAt, de ×1 à la vraie
+-- chance `luck`) : de ×1 au départ à ZoneLuckScale.luck(zone, luck, 1) à la fin, la valeur finale d'un colis de rayon de
+-- cette zone ouvert avec la même vraie chance (UnboxPlan.scaledLuck sans gains des coups : part de la montée en rapport
+-- de ×1 à `luck`). Purement visuel. Sans module : `shown`.
+function Logic.zoneLuck(zone: number, luck: number, shown: number): number
+	if zoneScale == nil then
+		return shown
+	end
+	local real = math.max(luck, 1)
+	local final = zoneScale.luck(zone, real, 1)
+	return zoneScale.rise(zone, "Luck", final, zoneScale.progress(shown, 1, real, false))
+end
+
 -- Fin de la montée : heure du serveur où la chance s'arrête (ShelfRevealAt, que le serveur peut avancer ;
 -- sans lui, ShelfOpenAt + revealDelay).
 function Logic.stopAt(openAt: number, luck: number, revealAt: number?): number

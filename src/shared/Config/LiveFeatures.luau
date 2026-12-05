@@ -58,6 +58,8 @@ local LiveFeatures = {
 		NoHitWhenCaughtDev = true,
 		RevealSpotOutside = true, -- MonetizationService (Reveal/Spot), à chaque ouverture d'un colis offert ou de la caisse
 		RevealSpotOutsideDev = true,
+		TruckBoxZoneLuck = true, -- 05/12 : StoreHeistService (TruckLuck), à chaque ouverture d'un colis de camion ou de fourgon
+		TruckBoxZoneLuckDev = true,
 	} ::{ [string]: boolean },
 	-- Qui peut se servir de la commande d'admin : la même règle que le panneau admin (AdminService.IsAdmin, réglée
 	-- dans Config/Admin : tout le monde en Studio, Admin.UserIds, rang Admin.MinGroupRank du groupe du studio) ; pas
