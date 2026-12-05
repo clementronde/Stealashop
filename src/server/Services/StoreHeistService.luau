@@ -820,6 +820,8 @@ StoreHeistService.TruckLuck = (function(): any
 			return if ok and type(zone) == "number" then zone else nil
 		end,
 	}
+end)()
+
 -- Cantin 05/12 (Features.ShelfSight / ShelfSightDev) : Shared/ShelfSight, lu par reachRefusal (ouverture et prise refusées
 -- à travers une étagère) ; sur la table du module (plafond de 200 registres). Module absent : nil, la distance seule.
 StoreHeistService.Sight = (function(): any
