@@ -542,6 +542,73 @@ function UnboxPlan.luckClimb(plan: Plan, moves: { Move }, start: number, hitImpa
 	return best, first, last
 end
 
+-- L-599 (Clément 02/12 : « pas continu, mais à des moments cruciaux ») : interrupteur Features.UnboxCounterSteps
+-- (partout) ou UnboxCounterStepsDev (jeu DEV seulement) : le compteur v2 monte par paliers, avec des arrêts.
+function UnboxPlan.counterSteps(): boolean
+	return featureOn("UnboxCounterSteps")
+end
+
+-- L-599 : arrêts (chances montrées, croissantes, la dernière = `to`) d'une montée du compteur de `from` à `to`. Les
+-- seuils `mins` (MinLuck des Tier_NN) strictement entre les deux d'abord ; trop : gardés à intervalles réguliers (le
+-- plus haut compris) jusqu'à Max − 1 ; trop peu : l'écart le plus grand (en rapport) coupé en deux, à mi-chemin
+-- géométrique, jusqu'à Min arrêts. Montée vide (to ≤ from ou from ≤ 0) : { to }.
+function UnboxPlan.counterStops(from: number, to: number, mins: { number }?): { number }
+	local cfg = New.CounterSteps
+	if not (from > 0 and to > from) then
+		return { to }
+	end
+	local inner: { number } = {}
+	local given: { number } = mins or {}
+	for _, min in given do
+		if min > from * (1 + 1e-6) and min < to * (1 - 1e-6) then
+			table.insert(inner, min)
+		end
+	end
+	table.sort(inner)
+	local keep = math.max(math.floor(cfg.Max) - 1, 0)
+	local stops: { number } = {}
+	if #inner > keep then
+		for i = 1, keep do
+			table.insert(stops, inner[math.ceil(i * #inner / keep)])
+		end
+	else
+		stops = inner
+	end
+	table.insert(stops, to)
+	while #stops < math.floor(cfg.Min) do
+		local best, bestGap, previous = 1, -1, from
+		for index, stop in stops do
+			local gap = stop / previous
+			if gap > bestGap then
+				best, bestGap = index, gap
+			end
+			previous = stop
+		end
+		local low = if best == 1 then from else stops[best - 1]
+		table.insert(stops, best, math.sqrt(low * stops[best]))
+	end
+	return stops
+end
+
+-- L-599 : chance montrée à l'avancement `p` (0 à 1) de la montée de `from` aux arrêts `stops` (counterStops) : parts
+-- égales, chacune monte (Quad Out, à rapport constant) sur (1 − Hold) de sa part puis reste à l'arrêt ; `stops` en
+-- entier à p = 1. Rend aussi le nombre d'arrêts atteints (pour la bulle à chaque arrêt).
+function UnboxPlan.counterStepped(p: number, from: number, stops: { number }): (number, number)
+	local n = #stops
+	if n == 0 then
+		return from, 0
+	end
+	local hold = math.clamp(New.CounterSteps.Hold, 0, 0.95)
+	local x = math.clamp(p, 0, 1) * n
+	local index = math.min(math.floor(x) + 1, n)
+	local c = math.clamp((x - (index - 1)) / (1 - hold), 0, 1)
+	local low = if index == 1 then from else stops[index - 1]
+	local high = stops[index]
+	local eased = 1 - (1 - c) * (1 - c)
+	local value = if c >= 1 or low <= 0 or high <= low then high else low * (high / low) ^ eased
+	return value, if c >= 1 then index else index - 1
+end
+
 -- Texte « ×1.50 LUCK » (New.LuckText, comme BB_ShelfOpen.Row.Luck).
 -- a523 (L-442, Features.LuckTiers) : allumé, au format de Shared/LuckTiers (×9.99, ×99.9, ×999, ×1.5K…), le même
 -- sous ×10. Module absent (faux arbres des bancs) : le format d'avant.

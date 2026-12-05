@@ -249,6 +249,12 @@ export type State = {
 	climbTo: number,
 	climbEnd: number,
 	climbShown: number,
+	-- L-599 (Features.UnboxCounterSteps) : arrêts de la montée par paliers (UnboxPlan.counterStops) pour la montée de
+	-- stepsFrom à stepsTo (refaits si elle change) ; stepsReached : arrêts déjà atteints (bulle à chaque nouvel arrêt).
+	steps: { number }?,
+	stepsFrom: number?,
+	stepsTo: number?,
+	stepsReached: number?,
 	counterHidden: boolean,
 	upgradeLeft: number,
 	finalLeft: number, -- temps restant de la cote finale, après la révélation
@@ -2848,16 +2854,40 @@ end
 
 -- L-567 : un chiffre par image, départ × (arrivée / départ) ^ (t / durée), jamais en redescente, l'arrivée exacte à la
 -- fin ; la bulle LuckPop au passage d'un palier seulement.
+-- L-599 (Features.UnboxCounterSteps) : par paliers (UnboxPlan.counterStepped), même durée, même arrivée ; la bulle aussi
+-- à chaque arrêt atteint.
 local function stepCounter(state: State, dt: number)
 	if state.luckShown and state.climbOn and state.climbP < 1 then
 		state.climbP = math.min(state.climbP + dt * state.climbRate, 1)
 		local from, to = state.climbFrom, state.climbTo
 		local shown = if state.climbP >= 1 or from <= 0 or to <= from then to else from * (to / from) ^ state.climbP
+		local arrived = false
+		if UnboxPlan.counterSteps() then
+			local steps = state.steps
+			if steps == nil or state.stepsFrom ~= from or state.stepsTo ~= to then
+				-- Seuils MinLuck des paliers de Clément (Tier_NN) chargés pour ce compteur ; aucun sans paliers.
+				local mins: { number } = {}
+				local styler = state.tierStyle
+				if styler and type(styler.tiers) == "table" then
+					for _, tier in styler.tiers do
+						if type(tier.MinLuck) == "number" then
+							table.insert(mins, tier.MinLuck)
+						end
+					end
+				end
+				steps = UnboxPlan.counterStops(from, to, mins)
+				state.steps, state.stepsFrom, state.stepsTo = steps, from, to
+			end
+			local reached
+			shown, reached = UnboxPlan.counterStepped(state.climbP, from, steps :: { number })
+			arrived = reached > (state.stepsReached or 0)
+			state.stepsReached = math.max(reached, state.stepsReached or 0)
+		end
 		shown = math.max(shown, state.climbShown)
 		local before = tierAt(state, state.climbShown)
 		state.climbShown = shown
 		showOdds(state, state.odds, shown)
-		if tierAt(state, shown) > before then
+		if arrived or tierAt(state, shown) > before then
 			state.tickPop = 0
 		end
 	end

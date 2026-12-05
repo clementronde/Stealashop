@@ -507,6 +507,14 @@ local Features = {
 	UnboxV5 = false,
 	-- a593 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
 	UnboxV5Dev = true,
+	-- L-599 (Clément 02/12 : « pas continu, mais à des moments cruciaux ») : avec le compteur v2 (UnboxCounterV2), le
+	-- « ×N LUCK » monte par paliers : il monte, s'arrête un temps à chaque arrêt (seuils MinLuck des Tier_NN franchis,
+	-- complétés ou réduits à Config/Unbox.New.CounterSteps.Min à Max arrêts), puis reprend ; même durée totale, même valeur
+	-- finale (Shared/UnboxPlan.counterStops et counterStepped, Controllers/Reveal/Unbox.stepCounter). Interrupteur PROD
+	-- (partout) : false (règle C2) ; false = la montée continue du compteur v2, exactement.
+	UnboxCounterSteps = false,
+	-- L-599 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
+	UnboxCounterStepsDev = true,
 	-- a486 (Cantin, 25/11 ; note d'a479 « économie B/T ») : table 2 de l'économie (Config/Economy : raretés × 60, zone 6 à
 	-- Speed 30T, tapis à 6 crédits par seconde et 25 niveaux, prix refaits, classements à part, profils convertis au
 	-- chargement dans les deux sens). Lu par Config/Economy seul, au chargement : chaque module de Config prend ses

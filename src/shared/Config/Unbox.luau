@@ -328,6 +328,16 @@ local Unbox = {
 		CounterGrow = 0.5,
 		CounterIcon = "LuckIcon",
 		CounterIconGap = 0.06,
+		-- L-599 (Features.UnboxCounterSteps / UnboxCounterStepsDev) : montée du compteur par paliers. Les arrêts sont les
+		-- seuils MinLuck des Tier_NN franchis (sans paliers chargés : aucun), puis au moins Min et au plus Max arrêts, le
+		-- dernier sur la valeur finale (un manque : l'écart le plus grand coupé en deux, à mi-chemin géométrique ; un trop :
+		-- des seuils gardés à intervalles réguliers, le plus haut compris). La durée de la montée se partage à parts égales
+		-- entre les arrêts : chacun monte (Quad Out) sur (1 − Hold) de sa part, puis s'arrête sur Hold.
+		CounterSteps = {
+			Min = 3, -- V0 (L-599)
+			Max = 6, -- V0 (L-599)
+			Hold = 0.45, -- V0 (L-599) : part de chaque palier passée à l'arrêt
+		},
 		-- L-567 point 1 (Features.RarityVeil / RarityVeilDev ; Controllers/Reveal/RarityVeil) : à l'éclatement du colis, chez
 		-- l'ouvreur, UI_RarityVeil.Veil (ImageLabel plein écran de Clément) à la couleur de la rareté : ImageTransparency de
 		-- 1 à Peak en In s (Quad Out), tenu Hold s, de retour à 1 en Out s (Quad In). Seulement à partir de la rareté From ;
