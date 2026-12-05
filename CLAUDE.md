@@ -52,7 +52,7 @@ Quand Cantin envoie une liste « Points à tester » (retours des testeurs, avec
   - TEST (univers 10778712931, place 94785952318518, « Steal a shop [TEST] ») : le jeu des testeurs.
 - Dans le code, TEST est traité comme DEV (`Config/GameEnv.luau`, `TEST_GAME_ID`, depuis le 26/11, a500) : même économie (table 2), mêmes interrupteurs `…Dev`, mais achats Robux et badges coupés (`ProductIds.PurchasesDisabled`). Les testeurs ont donc les mêmes valeurs que DEV, tant que la version publiée sur TEST est récente. Un point qui ne se reproduit pas sur DEV : vérifier si la version publiée sur TEST est plus ancienne que DEV, et penser aux achats coupés ; le dire dans le rapport.
 - **Règles** :
-  1. Play Solo ou Start Server dans Studio, sur DEV seulement. Ne rien publier, ne toucher ni à LAB ni à PROD.
+  1. Play Solo ou Start Server dans Studio, sur DEV seulement. Ne rien publier, ne toucher ni à LAB, ni à TEST, ni à PROD.
   2. Ne modifier aucun script ni aucune donnée pendant les tests. Un `print` ou un point d'arrêt ajouté pour lire le code est retiré à la fin. Aucune fusion d'agent ni aucun push de `src/` pendant la session de tests (Script Sync changerait le code en cours de test).
   3. Ne pas écrire dans les DataStores réels : jouer en mode mock de ProfileStore (« Enable Studio Access to API Services » décoché, réglage que Cantin change lui-même) ou avec un profil de test, et le dire.
   4. Points « Téléphone » : simulateur d'appareil de Studio, un Android et un iPhone, en portrait et en paysage.
