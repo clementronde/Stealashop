@@ -13,7 +13,22 @@
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 
+-- Cantin (05/12) : pas de déguisement dans le jeu TEST des testeurs (Features.FittingRoomOffInTest) : ni cabine dans les
+-- boutiques, ni tuile dans l'arbre de compétences, ni remotes. DEV, LAB et PROD : comme avant (Features.FittingRoom).
+local function removedHere(): boolean
+	local ok, result = pcall(function(): boolean
+		local features: any = require(script.Parent.Features)
+		if features.FittingRoomOffInTest ~= true or script.Parent:FindFirstChild("GameEnv") == nil then
+			return false
+		end
+		local env: any = require(script.Parent.GameEnv)
+		return env.GameId ~= nil and env.GameId == env.TestGameId
+	end)
+	return ok and result == true
+end
+
 local Disguise = {
+	RemovedHere = removedHere(), -- vrai seulement sur un serveur du jeu TEST, interrupteur allumé
 	SkillId = "FittingRoom", -- compétence de Config/SkillTree (niveau 1 = cabine débloquée)
 
 	Duration = 60, -- L-113 point 2 : s de déguisement au plus

@@ -571,7 +571,7 @@ local function refresh()
 end
 
 function DisguiseController.Start()
-	if not Features.FittingRoom then
+	if not Features.FittingRoom or Disguise.RemovedHere then
 		return
 	end
 	net = require(Shared:WaitForChild("Net"):WaitForChild("Net")) :: any

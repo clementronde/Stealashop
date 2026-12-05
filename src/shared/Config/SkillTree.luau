@@ -26,6 +26,16 @@
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 local Features = require(script.Parent.Features)
+-- Cantin (05/12) : déguisement retiré du jeu TEST (Config/Disguise.RemovedHere ; absent d'un faux arbre de banc : non).
+local DISGUISE_REMOVED: boolean = (function(): boolean
+	local ok, removed = pcall(function(): boolean
+		if script.Parent:FindFirstChild("Disguise") == nil then
+			return false
+		end
+		return (require(script.Parent.Disguise) :: any).RemovedHere == true
+	end)
+	return ok and removed == true
+end)()
 
 -- a486 : table de l'économie à appliquer par-dessus les nombres de ce fichier (Config/Economy.Override : la table 2
 -- quand elle est active). nil avec la table 1, ou sans le module (bancs à liste de modules fixe, comme dans
@@ -92,6 +102,7 @@ export type Opens = { Id: SkillId, Level: number }
 export type Skill = {
 	Id: SkillId,
 	Tile: string, -- tuile de UI_SkillTree.Tree
+	HiddenHere: boolean?, -- Cantin (05/12) : tuile cachée sur ce serveur (déguisement retiré du jeu TEST)
 	OldTiles: { string }?, -- anciens noms de la même tuile, acceptés pendant un renommage annoncé (contrat 2.2)
 	DisplayName: string, -- début de Info.TileName et de InfoPanel.Header.NodeName (en majuscules)
 	Stat: string, -- InfoPanel.StatBox.NodeStat (V0 proposé, absent du doc)
@@ -333,7 +344,8 @@ local List: { Skill } = {
 		Prices = { 50_000 }, -- V0 proposé (Cantin, 23/11), absent du doc
 		Effects = { 60 }, -- s de déguisement (Config/Disguise.Duration fait foi)
 		Labels = { "60s disguise" }, -- a431 : avant « 60s »
-		Coded = if Features.FittingRoom then 1 else 0,
+		Coded = if Features.FittingRoom and not DISGUISE_REMOVED then 1 else 0,
+		HiddenHere = DISGUISE_REMOVED, -- Cantin (05/12) : pas de tuile dans le jeu TEST
 	},
 }
 

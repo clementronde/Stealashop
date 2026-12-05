@@ -807,6 +807,17 @@ function DisguiseService.GetCooldown(player: Player): number
 end
 
 function DisguiseService.Init()
+	if Disguise.RemovedHere then
+		-- Cantin (05/12) : jeu TEST sans déguisement : les cabines des boutiques sont retirées de ce serveur (la place
+		-- n'est pas modifiée), rien n'est branché.
+		for _, plot in CollectionService:GetTagged("PlayerPlot") do
+			local cabin = plot:FindFirstChild(Disguise.Cabin.ModelName, true)
+			if cabin then
+				cabin:Destroy()
+			end
+		end
+		return
+	end
 	if not Features.FittingRoom then
 		return
 	end
@@ -863,7 +874,7 @@ function DisguiseService.Init()
 end
 
 function DisguiseService.Start()
-	if not Features.FittingRoom then
+	if not Features.FittingRoom or Disguise.RemovedHere then
 		return
 	end
 	task.spawn(function()

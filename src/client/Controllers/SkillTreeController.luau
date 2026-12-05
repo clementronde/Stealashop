@@ -317,6 +317,10 @@ local function refreshTile(tile: Tile)
 		end
 		return
 	end
+	if skill.HiddenHere then
+		setVisible(tile.button, false) -- Cantin (05/12) : déguisement retiré du jeu TEST, tuile cachée
+		return
+	end
 	if tile.revealing then
 		return -- encore Locked jusqu'au retournement (T.61)
 	end
