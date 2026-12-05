@@ -312,8 +312,13 @@ end
 local function signsEnabled(): boolean
 	local ok, on = pcall(function(): boolean
 		local features: any = require(Config:WaitForChild("Features"))
+		if features.StoreReqSigns == true then
+			return true
+		elseif features.StoreReqSignsDev ~= true then
+			return false
+		end
 		local ids: any = require(Config:WaitForChild("ProductIds"))
-		return features.StoreReqSigns == true or (features.StoreReqSignsDev == true and ids.IsDev == true)
+		return ids.IsDev == true
 	end)
 	return ok and on == true
 end
