@@ -530,7 +530,7 @@ local Features = {
 	-- Interrupteur PROD (partout) : false (règle C2) ; false = les silhouettes d'avant, exactement.
 	UnboxSilhouettesPrevZone = false,
 	-- L-600 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
-	UnboxSilhouettesPrevZoneDev = true,
+	UnboxSilhouettesPrevZoneDev = false, -- Cantin (05/12) : « je ne l'aime pas comme ça », éteint ; ancienne animation
 	-- L-601 (Clément 02/12 : « la boîte doit être proportionnelle à l'item ») : avec l'espacement v2 (UnboxSpacingV2), le
 	-- colis grossi de l'ouverture vise la taille de l'objet qui en sort (plus grand côté à sa taille de révélation ×
 	-- Config/Unbox.New.BoxFit.Ratio), jamais plus gros qu'avant ni plus petit que le colis du rayon (Reveal/Unbox.growTarget).
