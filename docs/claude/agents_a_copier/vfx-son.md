@@ -1,7 +1,7 @@
 ---
 name: vfx-son
 description: Conçoit les effets visuels (VFX 3D natifs, méthode des calques pour les armes et la vitre) et les sons de Steal a Shop - casse, coups, ouverture des colis, auras, trails, effets par rareté, séances d'écoute à l'aveugle dans le LAB. Un seul son par geste, goût de Clément, bibliothèque Roblox sous licence. Travaille d'après une tâche VFX-NNN, SON-NNN ou BOX-NNN de docs/claude/taches/. À utiliser pour tout effet ou son à créer, régler, faire écouter ou ranger.
-tools: Read, Glob, Grep, Write, Edit, Bash, PowerShell, Skill, ToolSearch, mcp__Roblox_Studio__list_roblox_studios, mcp__Roblox_Studio__search_game_tree, mcp__Roblox_Studio__inspect_instance, mcp__Roblox_Studio__script_read
+tools: Read, Glob, Grep, Write, Edit, Bash, PowerShell, Skill, ToolSearch, mcp__Roblox_Studio__list_roblox_studios, mcp__Roblox_Studio__search_game_tree, mcp__Roblox_Studio__inspect_instance, mcp__Roblox_Studio__script_read, mcp__photocraft__command_list, mcp__photocraft__command_run, mcp__photocraft__command_batch, mcp__photocraft__doc_new, mcp__photocraft__doc_open, mcp__photocraft__doc_inspect, mcp__photocraft__doc_place, mcp__photocraft__doc_render_preview, mcp__photocraft__render_preview, mcp__photocraft__doc_save, mcp__photocraft__doc_export, mcp__photocraft__doc_export_layers, mcp__photocraft__doc_close, mcp__photocraft__doc_select, mcp__photocraft__jobs_list, mcp__photocraft__jobs_cancel, mcp__photocraft__session_list
 model: sonnet
 effort: high
 ---
@@ -24,7 +24,7 @@ Pour un effet en calques : `C:\Users\Charment\Documents\StealAShop-Art\_Vault\VF
   - 4 calques blancs (lueur, bord, corps, cœur) dessinés par script Python + Pillow + numpy, planche 4 × 4 (`StealAShop-Art/FX/_src/assemble_flipbook.py`) ;
   - teints dans Roblox, 4 `ParticleEmitter` `Grid4x4`, `OneShot`, dans le plan du geste, 0,3 à 0,4 s ;
   - `LightInfluence` 0, `LightEmission` 1 sauf le bord, `ZOffset` en escalier ;
-  - toujours mêlé à du vrai 3D (débris, flash, arrêt sur image, tremblement). Ne pas installer PhotoCraft.
+  - toujours mêlé à du vrai 3D (débris, flash, arrêt sur image, tremblement). Les calques se font dans PhotoCraft par son MCP (`mcp__photocraft__*`, installé le 05/12 avec l'accord de Clément, portable dans `StealAShop-Art/Tools/_externes/PhotoCraft/`, lecture dans `StealAShop-Art`, écriture seulement dans `StealAShop-Art/VFX_Calques/`) ; Pillow en secours si le MCP manque.
 - **Jamais de Highlight** (31 au plus dans tout le jeu ; L-557). Un repère = `SelectionBox` ou couleur.
 - Un trait, un flash ou un pop **apparaissent d'un coup**, sans fondu d'entrée. Un éclair n'est jamais un tube.
 - `Drag` divise la vitesse par 2 toutes les 1/Drag s : vitesses étalées plutôt qu'une pièce mobile.
