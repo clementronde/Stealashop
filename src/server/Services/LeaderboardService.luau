@@ -40,6 +40,7 @@ local Workspace = game:GetService("Workspace")
 local Leaderboard = require(ReplicatedStorage.Shared.Config.Leaderboard)
 local Balance = require(ReplicatedStorage.Shared.Config.Balance)
 local Format = require(ReplicatedStorage.Shared.Format)
+local Features = require(ReplicatedStorage.Shared.Config.Features)
 local DataService = require(script.Parent.DataService)
 
 export type Row = { UserId: number, Value: number, Rank: number }
@@ -58,6 +59,17 @@ local INCOME_ATTRIBUTE = "Income" -- attribut du Player posé par DisplayService
 local ROW_ATTRIBUTE = "LeaderboardRow" -- V0 : marque les copies de Template posées ici
 
 local LeaderboardService = {}
+
+-- Cantin (05/12) : comptes des développeurs, jamais écrits ni montrés (Config/Leaderboard.HiddenUserIds).
+local HIDDEN: { [number]: boolean } = {}
+for _, id in (Leaderboard :: any).HiddenUserIds or {} do
+	HIDDEN[id] = true
+end
+local HIDDEN_COUNT = #((Leaderboard :: any).HiddenUserIds or {})
+function LeaderboardService.IsHidden(userId: number): boolean
+	local features: any = Features -- absent d'un faux arbre de banc : personne de caché
+	return features ~= nil and features.LeaderboardHideDevs == true and HIDDEN[userId] == true
+end
 
 local stores: { [string]: any } = {} -- [stat] = OrderedDataStore, ou absent
 local written: { [number]: { [string]: number } } = {} -- [UserId][stat] = dernière valeur codée écrite
@@ -199,6 +211,9 @@ local function budgetOk(kind: Enum.DataStoreRequestType): boolean
 end
 
 local function writePlayer(userId: number, values: { [string]: number })
+	if LeaderboardService.IsHidden(userId) then
+		return -- Cantin (05/12) : compte de développeur
+	end
 	for stat, encoded in values do
 		local mine = written[userId]
 		if encoded <= 0 or (mine and mine[stat] == encoded) then
@@ -253,7 +268,7 @@ local function readAll()
 			continue
 		end
 		local ok, result = pcall(function(): any
-			local pages = store:GetSortedAsync(false, Leaderboard.Rows)
+			local pages = store:GetSortedAsync(false, Leaderboard.Rows + HIDDEN_COUNT)
 			return pages:GetCurrentPage()
 		end)
 		if not ok or type(result) ~= "table" then
@@ -264,7 +279,7 @@ local function readAll()
 		for _, item in result do
 			local userId = tonumber(item.key)
 			local value = Leaderboard.Decode(stat, item.value)
-			if userId and userId > 0 and value > 0 then
+			if userId and userId > 0 and value > 0 and not LeaderboardService.IsHidden(userId) then
 				table.insert(list, { UserId = userId, Value = value })
 			end
 		end
@@ -286,6 +301,9 @@ function LeaderboardService.Rows(stat: string): { Row }
 	end
 	local rows: { Row } = {}
 	for userId, value in best do
+		if LeaderboardService.IsHidden(userId) then
+			continue -- Cantin (05/12) : compte de développeur
+		end
 		table.insert(rows, { UserId = userId, Value = value, Rank = 0 })
 	end
 	table.sort(rows, function(a: Row, b: Row): boolean

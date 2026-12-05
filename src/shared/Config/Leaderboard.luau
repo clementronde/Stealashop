@@ -51,6 +51,10 @@ local Leaderboard = {
 	} :: { [string]: StatSpec },
 	DevSuffix = "_DEV", -- V0 : ajouté au nom des stores quand les profils sont ceux du jeu DEV
 	Rows = 10, -- V0 : lignes affichées par panneau
+	-- Cantin (05/12) : les comptes des deux développeurs (IRONIX01, charmentvideo) ne sont jamais écrits ni montrés dans
+	-- les classements (de tout temps, de la semaine, statues du n° 1), dans tous les jeux (Features.LeaderboardHideDevs).
+	-- Par UserId : un pseudo peut changer.
+	HiddenUserIds = { 296770611, 5011925897 },
 	WriteInterval = 120, -- V0 : secondes entre deux écritures des joueurs du serveur
 	ReadInterval = 120, -- V0 : secondes entre deux lectures du classement
 	FirstReadDelay = 5, -- V0 : première lecture peu après le démarrage

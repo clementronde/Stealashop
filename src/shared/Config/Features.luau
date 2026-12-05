@@ -704,6 +704,9 @@ local Features = {
 	-- n°16 : sur téléphone, colonnes tactiles de UI_HUD (LeftRailTouch, RightRailTouch) au lieu de celles du PC (HudController).
 	HudTouchRails = false,
 	HudTouchRailsDev = true,
+	-- Cantin (05/12) : les deux développeurs (Config/Leaderboard.HiddenUserIds) n'apparaissent dans aucun classement, dans
+	-- tous les jeux : allumé en PROD aussi, à sa demande (LeaderboardService.IsHidden). false = montrés comme tout le monde.
+	LeaderboardHideDevs = true,
 	-- n°3 : la bannière d'événement rallumée par HudMask à la fin d'une poursuite sans rien à montrer se recoupe
 	-- (EventBannerController).
 	EventBannerResync = false,

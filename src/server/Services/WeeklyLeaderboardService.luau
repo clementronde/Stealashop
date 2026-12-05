@@ -67,6 +67,11 @@ local Net = require(Shared.Net.Net)
 local DataService = require(script.Parent.DataService)
 local LeaderboardService = require(script.Parent.LeaderboardService)
 local LeaderboardStatueService = require(script.Parent.LeaderboardStatueService)
+-- Cantin (05/12) : comptes des développeurs cachés (LeaderboardService.IsHidden ; absent d'un faux service de banc : personne).
+local function isHidden(userId: number): boolean
+	local check = (LeaderboardService :: any).IsHidden
+	return type(check) == "function" and (check :: (number) -> boolean)(userId) == true
+end
 local UnboxService = require(script.Parent.UnboxService)
 
 type Row = LeaderboardService.Row
@@ -273,6 +278,9 @@ local function writePlayer(userId: number, week: number, values: { [string]: num
 	if privateServer() then
 		return -- a485 : serveur privé : rien n'est écrit dans les classements de la semaine
 	end
+	if isHidden(userId) then
+		return -- Cantin (05/12) : compte de développeur
+	end
 	for stat, encoded in values do
 		local key = `{week}:{encoded}`
 		local mine = written[userId]
@@ -321,7 +329,7 @@ local function readTop(stat: string, week: number): { { UserId: number, Value: n
 	for _, item in result do
 		local userId = tonumber(item.key)
 		local value = Weekly.Decode(stat, item.value)
-		if userId and userId > 0 and value > 0 then
+		if userId and userId > 0 and value > 0 and not isHidden(userId) then
 			table.insert(list, { UserId = userId, Value = value })
 		end
 	end
@@ -351,6 +359,9 @@ function WeeklyLeaderboardService.Rows(stat: string): { Row }
 	end
 	local rows: { Row } = {}
 	for userId, value in best do
+		if isHidden(userId) then
+			continue -- Cantin (05/12) : compte de développeur
+		end
 		table.insert(rows, { UserId = userId, Value = value, Rank = 0 })
 	end
 	table.sort(rows, function(a: Row, b: Row): boolean
