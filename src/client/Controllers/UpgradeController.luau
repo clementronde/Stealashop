@@ -124,6 +124,7 @@ local STAGE_POINT_NAME = "StageUpgradePoint" -- niveau 1, dans PlotFloor (L-096)
 local STAGE_POINT_FORMAT = "StageUpgradePoint_%d" -- niveau n et plus (StageUpgradePoint_2 : niveaux 2 à 5)
 local STAGE_ATTRIBUTE = "StageLevel" -- ShopStageService : niveau de la boutique (nombre de rayons)
 local DEPTH_ATTRIBUTE = "StageDepth" -- ShopStageService (vague 55) : fond de la boutique ; son point de panneau a bougé
+local FOR_SLOT_ATTRIBUTE = "ForSlot" -- L-411/L-607 : sur chaque DisplayUpgradePoint, numéro de la place qu'il sert
 local STAGE_POINT_MAX = 5 -- V0 proposé, absent du doc : 5 niveaux de boutique (Stage_1 à Stage_5)
 local MADE_POINT_NAME = "UpgradePointV0" -- point créé ici à défaut, côté client seulement
 local PROMPT_NAME = "UpgradePrompt"
@@ -315,9 +316,53 @@ end
 -- Point du panneau : celui de l'invite pour une machine ; pour les présentoirs, le point du niveau
 -- suivant de la boutique (StageUpgradePoint_n, puis StageUpgradePoint), sinon le DisplayUpgradePoint
 -- (le plus proche du prochain présentoir verrouillé s'il y en a plusieurs), sinon ce présentoir.
+-- L-607 (Features.SignAtUpgrade / SignAtUpgradeDev) : lu à chaque passage.
+local function signAtUpgrade(): boolean
+	return Features.SignAtUpgrade == true or (Features.SignAtUpgradeDev == true and ProductIds.IsDev == true)
+end
+
+-- L-607 : le DisplayUpgradePoint du prochain présentoir verrouillé (ForSlot = son numéro, sinon le plus proche), quand
+-- ce présentoir est dans la boutique actuelle : pas de StageDepth, ou son z (repère de la parcelle) devant le fond.
+-- nil : pas de présentoir suivant, pas chargé, derrière le fond, ou aucun point.
+local function pointAtNextSlot(plotModel: Instance, level: number): Attachment?
+	local slot = nextSlot(plotModel, level)
+	if slot == nil then
+		return nil
+	end
+	local depth = plotModel:GetAttribute(DEPTH_ATTRIBUTE)
+	if type(depth) == "number" and depth == depth and plotModel:IsA("PVInstance") then
+		local z = (plotModel :: PVInstance):GetPivot():PointToObjectSpace(slot.WorldCFrame.Position).Z
+		if z > depth then
+			return nil -- derrière le fond : le point du fond (StageUpgradePoint_n) reste celui du panneau
+		end
+	end
+	local index = tonumber(string.match(slot.Name, "^DisplaySlot_(%d+)$"))
+	local best: Attachment? = nil
+	local bestDistance = math.huge
+	for _, found in Find.all(plotModel, DISPLAY_POINT_NAME) do
+		if found:IsA("Attachment") then
+			local point = found :: Attachment
+			if index ~= nil and point:GetAttribute(FOR_SLOT_ATTRIBUTE) == index then
+				return point
+			end
+			local distance = (point.WorldCFrame.Position - slot.WorldCFrame.Position).Magnitude
+			if distance < bestDistance then
+				best, bestDistance = point, distance
+			end
+		end
+	end
+	return best
+end
+
 local function signTarget(offer: Offer, plotModel: Instance, level: number): Attachment?
 	if offer.kind == "Machine" then
 		return promptTarget(offer, plotModel, level)
+	end
+	if signAtUpgrade() then
+		local atSlot = pointAtNextSlot(plotModel, level)
+		if atSlot then
+			return atSlot
+		end
 	end
 	local stage = plotModel:GetAttribute(STAGE_ATTRIBUTE)
 	local top = if type(stage) == "number" and stage == stage then math.clamp(math.floor(stage), 1, STAGE_POINT_MAX) else 1

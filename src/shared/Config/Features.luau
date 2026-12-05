@@ -876,6 +876,14 @@ local Features = {
 	OwnSignsOnly = false,
 	-- L-550 : la même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
 	OwnSignsOnlyDev = true,
+	-- L-607 (relance de L-411, Clément 03/12 : « le panneau d'amélioration doit être à l'endroit de l'amélioration ») :
+	-- UpgradeController pose le panneau des présentoirs sur le DisplayUpgradePoint du prochain présentoir verrouillé
+	-- (attribut ForSlot, sinon le plus proche) quand ce présentoir est dans la boutique actuelle (devant StageDepth) ; le
+	-- point du fond (StageUpgradePoint_n) seulement quand il est derrière le fond. Interrupteur PROD (partout) : false
+	-- (règle C2) ; false = StageUpgradePoint_n d'abord, comme avant.
+	SignAtUpgrade = false,
+	-- L-607 : la même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
+	SignAtUpgradeDev = true,
 	-- L-548 (Clément, 28/11) : caisse exclusive du hub (ENV_Hub_ExclusiveShowcase, ExclusiveShowcaseController) : billboard
 	-- BB_ExclusiveShowcase (prix du lot de 3 et chances de Config/Monetization.Crate), achat du lot de 3 en marchant sur
 	-- PromptPart (même fenêtre d'achat et même reçu que la boutique Robux), ExclusiveCrate qui tourne et flotte (client).
