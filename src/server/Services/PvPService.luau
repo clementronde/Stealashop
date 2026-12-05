@@ -106,6 +106,9 @@
 -- (IsIntruder) et pour le bot (BatService.IsBotIntruder) : même chemin (kickOut), même interdiction, message
 -- BreakerHit. La porte fait comme pour l'intrus (kickOut ne refait qu'une porte cassée) : elle garde ses coups reçus
 -- et se répare comme d'habitude (PvP.DoorRepairDelay s sans coup).
+-- L-605 (Clément, 03/12 ; Features.ShopDefenseMark / …Dev) : qui frappe la porte d'un vrai joueur est marqué (contour
+-- rouge à travers les murs chez le propriétaire, batte du propriétaire partout) et l'interdiction dure
+-- PvP.DefenseKickCooldown (30) s au lieu de 60 : voir « Marquage du casseur », plus bas.
 -- Un joueur mort dans le volume Bounds d'une boutique qui n'est pas la sienne (joueur ou bot) prend la
 -- même interdiction sur cette boutique (pièges de l'arbre à venir compris). Interdictions oubliées au
 -- départ du joueur, et celles d'une boutique quand son propriétaire part (OnPlotReleased).
@@ -142,6 +145,7 @@
 --   StealOpen (booléen, nil fermé ; plus de StealEndsAt depuis la vague 33).
 -- Posé sur le Player interdit de voler une boutique (lu par PvPController, son panneau) :
 --   RobCooldown_<PlotIndex> (heure serveur de la fin de l'interdiction), retiré à la fin.
+--   ShopMark_<PlotIndex> (L-605 : heure serveur de la fin de sa marque sur cette boutique ; lu par ShopMarkController).
 --
 -- Remote StealItem(plotIndex, slotIndex) (Net/Definitions, ajout de la vague 10 au tableau 9.4).
 --
@@ -278,6 +282,8 @@ local SLOT_FORMAT = "DisplaySlot_%02d"
 local OPEN_ATTRIBUTE = "StealOpen"
 -- Posé sur le Player interdit de voler une boutique (même nom dans PvPController).
 local ROB_COOLDOWN_FORMAT = "RobCooldown_%d"
+-- L-605 : posé sur le Player marqué pour avoir frappé la porte d'une boutique (même nom dans ShopMarkController).
+local SHOP_MARK_FORMAT = "ShopMark_%d"
 local PLOT_INDEX_ATTRIBUTE = "PlotIndex" -- numéro de la parcelle, posé par PlotService
 
 -- V0 proposé, absent du doc : services, joueurs et maintiens vérifiés 10 fois par seconde (comme
@@ -308,6 +314,39 @@ do
 		return if featuresModule then (require :: any)(featuresModule) else nil
 	end)
 	safeZoneSpeedOn = ok and type(features) == "table" and features.SafeZoneSpeed == true
+end
+
+-- L-605 (Clément, 03/12) : marquage de qui frappe la porte d'une boutique et interdiction de PvP.DefenseKickCooldown s
+-- (voir « Marquage du casseur », plus bas). Features.ShopDefenseMark partout, ou ShopDefenseMarkDev dans le jeu DEV
+-- (Config/ProductIds.IsDev). Relu à chaque appel (surcharge sans republier, Shared/LiveFeatures). require protégés :
+-- faux arbres des bancs sans ces modules = éteint, la règle d'avant.
+local markFeatures: any = nil
+local markInDevGame = false
+do
+	local function load(name: string): any
+		local module = Shared.Config:FindFirstChild(name)
+		if module == nil or not module:IsA("ModuleScript") then
+			return nil
+		end
+		local ok, result = pcall(require, module :: any)
+		return if ok and type(result) == "table" then result else nil
+	end
+	markFeatures = load("Features")
+	local ids = load("ProductIds")
+	markInDevGame = ids ~= nil and ids.IsDev == true
+end
+local function defenseMarkOn(): boolean
+	local features = markFeatures
+	return features ~= nil
+		and (features.ShopDefenseMark == true or (features.ShopDefenseMarkDev == true and markInDevGame))
+end
+-- Durée d'une interdiction de voler une boutique : PvP.DefenseKickCooldown (30) avec L-605, sinon PvP.KickRobCooldown.
+local function robCooldown(): number
+	local seconds = (PvP :: any).DefenseKickCooldown
+	if defenseMarkOn() and type(seconds) == "number" and seconds > 0 then
+		return seconds
+	end
+	return PvP.KickRobCooldown
 end
 local MAX_ESCAPE_SPEED = math.max(
 	Balance.Carry.StolenItemWalkSpeed,
@@ -454,6 +493,8 @@ local thefts: { [Player]: Theft } = {}
 local intruders: { [Player]: { Player } } = {}
 -- Interdictions de voler une boutique (voir l'en-tête) : heure serveur de fin, par joueur et par boutique.
 local robBans: { [Player]: { [Model]: number } } = {}
+-- L-605 : marques (voir « Marquage du casseur ») : heure serveur de fin, par joueur et par boutique.
+local marks: { [Player]: { [Model]: number } } = {}
 -- Dernier personnage vu mort, pour ne compter chaque mort qu'une fois. Clés faibles.
 local deathSeen: { [Player]: Model } = setmetatable({}, { __mode = "k" }) :: any
 -- Joueurs dont PlayerRemoving est passé. Clés faibles : l'entrée part avec le Player.
@@ -674,10 +715,87 @@ local function banLeft(player: Player, plot: Model): number
 	return left
 end
 
--- `player` ne peut plus voler `plot` pendant PvP.KickRobCooldown s (une interdiction en cours repart à zéro).
+-- Marquage du casseur (L-605, Clément 03/12 : « Quand quelqu'un tape notre base et rentre dans notre base, il doit être
+-- marqué d'un contour rouge à travers les murs. Et à partir du moment où il a tapé notre base, on peut le taper avec la
+-- batte »), sous Features.ShopDefenseMark / …Dev (voir plus haut) :
+--   - chaque coup compté sur la porte de la boutique d'un vrai joueur (WindowService.OnHit, Kind « Plot » ; jamais
+--     celle du bot ni une boutique libre) marque le frappeur sur cette boutique pendant PvP.DefenseMarkDuration s ;
+--     la marque est prolongée d'autant 10 fois par seconde tant qu'il est dans la boutique (Shared/ShopInside) ;
+--   - attribut ShopMark_<PlotIndex> du joueur marqué = heure serveur de la fin (republié au plus une fois par
+--     MARK_PUBLISH_STEP s) : le client du propriétaire le surligne en rouge à travers les murs (ShopMarkController) ;
+--   - le propriétaire peut le frapper à la batte partout tant qu'il est marqué (isIntruder, usage « Intruder », mêmes
+--     portée, angle, mur et immunité que les autres coups) : même chemin que l'intrus (kickOut) ; la marque tombe à
+--     l'interdiction, qui dure PvP.DefenseKickCooldown (30) s au lieu de PvP.KickRobCooldown (60) (robCooldown) ;
+--   - marques oubliées au départ du joueur, et celles d'une boutique quand son propriétaire part.
+-- Interrupteur éteint : aucune marque, 60 s, exactement comme avant.
+local MARK_PUBLISH_STEP = 1 -- V0 : écart toléré entre la fin publiée et la vraie fin (s), pour ne pas republier à chaque coup
+
+local function markAttribute(plot: Model): string?
+	local index = plot:GetAttribute(PLOT_INDEX_ATTRIBUTE)
+	if type(index) ~= "number" then
+		return nil
+	end
+	return string.format(SHOP_MARK_FORMAT, index)
+end
+
+local function clearMark(player: Player, plot: Model)
+	local byPlot = marks[player]
+	if byPlot == nil or byPlot[plot] == nil then
+		return
+	end
+	byPlot[plot] = nil
+	if next(byPlot) == nil then
+		marks[player] = nil
+	end
+	local name = markAttribute(plot)
+	if name and player.Parent == Players then
+		player:SetAttribute(name, nil)
+	end
+end
+
+-- `player` est-il marqué sur `plot` ? (interrupteur éteint : jamais ; une marque finie est oubliée ici)
+local function isMarked(player: Player, plot: Model): boolean
+	local byPlot = marks[player]
+	local endsAt = if byPlot then byPlot[plot] else nil
+	if endsAt == nil then
+		return false
+	end
+	if not defenseMarkOn() or endsAt <= Workspace:GetServerTimeNow() then
+		clearMark(player, plot)
+		return false
+	end
+	return true
+end
+
+-- Marque `player` sur `plot` jusqu'à maintenant + PvP.DefenseMarkDuration s (une marque plus longue est gardée).
+local function mark(player: Player, plot: Model)
+	local duration = (PvP :: any).DefenseMarkDuration
+	if type(duration) ~= "number" or duration <= 0 then
+		return
+	end
+	local endsAt = Workspace:GetServerTimeNow() + duration
+	local byPlot = marks[player] or {}
+	marks[player] = byPlot
+	local previous = byPlot[plot]
+	if previous and previous >= endsAt then
+		return
+	end
+	byPlot[plot] = endsAt
+	local name = markAttribute(plot)
+	local published = if name then player:GetAttribute(name) else nil
+	if name and (type(published) ~= "number" or endsAt - published >= MARK_PUBLISH_STEP) then
+		player:SetAttribute(name, endsAt)
+	end
+	if previous == nil then
+		log(`{player.Name} marqué sur {plot.Name} (coup sur la porte)`)
+	end
+end
+
+-- `player` ne peut plus voler `plot` pendant robCooldown() s (une interdiction en cours repart à zéro).
 -- Vague 42 : `duration` (s) à la place, pour un coup du bot pendant le tuto (BotService.KickCooldown).
 local function ban(player: Player, plot: Model, why: string, duration: number?)
-	local seconds = duration or PvP.KickRobCooldown
+	clearMark(player, plot) -- L-605 : il est puni, son contour rouge s'en va
+	local seconds = duration or robCooldown()
 	local endsAt = Workspace:GetServerTimeNow() + seconds
 	local byPlot = robBans[player] or {}
 	robBans[player] = byPlot
@@ -1628,6 +1746,36 @@ local function isIntruder(hitter: Player, target: Player): boolean
 	-- Vague 55 (a177, Cantin, 2026-11-15) : ou celui qui casse sa porte, dehors devant elle (WindowService.IsBreaking).
 	return (bounds ~= nil and root ~= nil and ShopInside.Contains(plot :: Model, bounds, root.Position))
 		or (plot ~= nil and breaking(plot, target))
+		or (plot ~= nil and isMarked(target, plot)) -- L-605 : marqué pour avoir frappé sa porte, partout
+end
+
+-- L-605 (voir « Marquage du casseur ») : un coup compté sur la porte de la boutique d'un vrai joueur marque le frappeur.
+local function onWindowHit(player: Player, windowId: string, kind: string, _model: Model, _damage: number)
+	if kind ~= "Plot" or not defenseMarkOn() then
+		return
+	end
+	local plot = plotOfWindow(windowId)
+	local owner = if plot then PlotService.GetOwner(plot) else nil
+	if plot == nil or owner == nil or owner == player or not present(player) or banLeft(player, plot) > 0 then
+		return
+	end
+	mark(player, plot)
+end
+
+-- L-605 : 10 fois par seconde, marques finies oubliées, et prolongées tant que le marqué est dans la boutique.
+local function markStep()
+	for player, byPlot in table.clone(marks) do
+		for plot in table.clone(byPlot) do
+			if not isMarked(player, plot) then
+				continue
+			end
+			local bounds = refsFor(plot).Bounds
+			local root = rootOf(player)
+			if bounds and root and ShopInside.Contains(plot, bounds, root.Position) then
+				mark(player, plot)
+			end
+		end
+	end
 end
 
 -- Vague 55 (a177) : remplace BatService.IsBotIntruder : le casseur de la porte du bot, dehors devant elle.
@@ -1697,8 +1845,9 @@ local function throwThrough(hitter: Player, target: Player, plot: Model, bounds:
 end
 
 local function kickOut(plot: Model, target: Player, why: string, duration: number?, hitter: Player?): boolean
-	local seconds = duration or PvP.KickRobCooldown
-	local breaker = breaking(plot, target) -- a177 : frappé pendant qu'il casse la porte
+	local seconds = duration or robCooldown()
+	-- a177 : frappé pendant qu'il casse la porte ; L-605 : ou marqué pour l'avoir frappée (lu avant ban, qui l'efface).
+	local breaker = breaking(plot, target) or isMarked(target, plot)
 	ban(target, plot, if breaker then `{why}, en cassant la porte` else why, seconds)
 	local bounds = refsFor(plot).Bounds
 	local thrown = hitter ~= nil and bounds ~= nil and throwThrough(hitter, target, plot, bounds)
@@ -1772,7 +1921,7 @@ local function onDeath(player: Player, character: Model)
 		local bounds = refsFor(plot).Bounds
 		if bounds and ShopInside.Contains(plot, bounds, position) then
 			ban(player, plot, "mort dans la boutique")
-			notify(player, cooldownMessage(MESSAGES.Eliminated, PvP.KickRobCooldown), "Alert")
+			notify(player, cooldownMessage(MESSAGES.Eliminated, robCooldown()), "Alert")
 			return
 		end
 	end
@@ -1873,6 +2022,7 @@ local function step()
 	for _, sub in { deathStep, ejectStep, repairStep, intrusionStep } do
 		xpcall(sub, warnSubStep)
 	end
+	xpcall(markStep, warnSubStep) -- L-605 : marques (à part, même protection)
 	publishCount += 1
 	if publishCount >= PUBLISH_EVERY then
 		publishCount = 0
@@ -1934,6 +2084,7 @@ local function onPlayerRemoving(player: Player)
 		end
 	end
 	robBans[player] = nil
+	marks[player] = nil -- L-605
 	lastNotice[player] = nil
 	lastRefusal[player] = nil
 end
@@ -1943,6 +2094,11 @@ local function onPlotReleased(_owner: Player, plot: Model)
 	for player, byPlot in table.clone(robBans) do
 		if byPlot[plot] ~= nil then
 			clearBan(player, plot)
+		end
+	end
+	for player, byPlot in table.clone(marks) do -- L-605 : ses marques aussi
+		if byPlot[plot] ~= nil then
+			clearMark(player, plot)
 		end
 	end
 end
@@ -1994,6 +2150,11 @@ function PvPService.Init()
 	WindowService.CanBeHit = canBeHit
 	WindowService.OnBroken(onBroken)
 	WindowService.OnRebuilt(onRebuilt)
+	-- L-605 : marquage du casseur (absent d'un faux WindowService de banc ancien : aucune marque).
+	local onHit: any = (WindowService :: any).OnHit
+	if type(onHit) == "function" then
+		onHit(onWindowHit)
+	end
 	-- Vague 33 : porte cassée tant qu'un intrus est dedans.
 	WindowService.AddRebuildGate(rebuildGate)
 	CarryService.OnCarryEnded(onCarryEnded)

@@ -1038,6 +1038,14 @@ local Features = {
 	GuardAlert = false,
 	-- L-602 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	GuardAlertDev = true,
+	-- L-605 (Clément, 03/12) : défense de la boutique. Chaque coup compté sur la porte d'un vrai joueur marque le frappeur
+	-- sur cette boutique (PvP.DefenseMarkDuration s après son dernier coup, prolongé tant qu'il est dedans) : contour
+	-- rouge à travers les murs chez le propriétaire (ShopMarkController), batte du propriétaire partout (usage « Intruder »)
+	-- ; l'interdiction de voler la boutique après un coup du défenseur dure PvP.DefenseKickCooldown (30) s au lieu de
+	-- PvP.KickRobCooldown (60) (PvPService). Éteint en PROD (décision C2) ; false = aucune marque, 60 s, comme avant.
+	ShopDefenseMark = false,
+	-- L-605 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ShopDefenseMarkDev = true,
 }
 
 export type Features = typeof(Features)

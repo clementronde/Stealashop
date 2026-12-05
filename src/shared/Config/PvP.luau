@@ -64,6 +64,13 @@ local PvP = {
 	-- dans sa boutique (ou en fuite avec un de ses objets), ou mort dans la boutique d'un autre, est sorti
 	-- et ne peut plus voler CETTE boutique pendant ce nombre de secondes (porte et objets).
 	KickRobCooldown = 60,
+	-- L-605 (Clément, 03/12 : « qu'il ne puisse plus rentrer dedans pendant 30 secondes » ; Features.ShopDefenseMark /
+	-- …Dev, PvPService) : durée de cette interdiction quand l'interrupteur est allumé (au lieu de KickRobCooldown).
+	DefenseKickCooldown = 30,
+	-- L-605 : qui frappe la porte d'une boutique est marqué sur elle (contour rouge à travers les murs chez le
+	-- propriétaire, batte du propriétaire partout) pendant ce nombre de secondes après son dernier coup compté, prolongé
+	-- tant qu'il est dans la boutique. V0 (même durée que le surlignage des caméras, ShopDefense / SkillTree) :
+	DefenseMarkDuration = 30,
 }
 
 export type PvP = typeof(PvP)
