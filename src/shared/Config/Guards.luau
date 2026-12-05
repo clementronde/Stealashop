@@ -170,6 +170,21 @@ local Guards = {
 		-- Alert.FallbackBrightness) ; nuit : celle de la lampe de nuit (2).
 	},
 
+	-- Cantin (05/12 : premier aperçu du vigile intelligent ; Features.GuardInspect / GuardInspectDev, avec GuardAlert et
+	-- StoreStealth ; Guard/Inspect). Le vigile de ronde qui a assez aperçu un joueur puis le perd derrière un rayon avant
+	-- l'alerte complète va voir sa dernière position vue, y tourne et balaie sa lampe vers l'allée, puis reprend sa
+	-- ronde. Valeurs d'aperçu, jusqu'au verdict du Play.
+	Inspect = {
+		MinFill = 0.3, -- aperçu : jauge du joueur au moment où il le perd, au moins (0,3 = 0,6 s vu avec FillTime 2 s)
+		StandOff = 3, -- aperçu : il s'arrête à ce nombre de studs avant le coin, sur la ligne qu'il voyait
+		ArriveDistance = 1.5, -- aperçu : arrivé à cette distance de sa destination (studs)
+		MaxGoTime = 8, -- aperçu : pas arrivé en ce temps (chemin bouché) : il regarde d'où il est (s)
+		LookTime = 3, -- aperçu : durée du regard et du balayage au coin (s)
+		SweepAngle = 50, -- aperçu : balayage de la lampe de part et d'autre de l'allée (degrés)
+		Rest = 8, -- aperçu : pas de nouvelle inspection pendant ce temps après la fin d'une inspection (s)
+		NoiseLookTime = 1.5, -- aperçu : casse de la vitrine : il se tourne vers elle sur place ce temps (s) ; 0 = jamais
+	},
+
 	-- Cantin (05/12, en jouant dans le DEV : « lorsque l'on choppe l'item, le vigile doit nous poursuivre, et là il
 	-- continue sa ronde » ; Features.ChaseOnTake / ChaseOnTakeDev ; GuardService._ChaseOnTake) : l'objet sorti d'un colis
 	-- d'un magasin PNJ fait toujours partir le vigile de jour de ce magasin, vu ou pas, à la fin de la grâce
