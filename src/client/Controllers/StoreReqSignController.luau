@@ -307,11 +307,28 @@ local function dropPreview(child: Instance)
 	end
 end
 
+-- Cantin (05/12) : Features.StoreReqSigns / StoreReqSignsDev (false partout : panneaux retirés). Lu une fois au
+-- démarrage, comme les interrupteurs hors LiveFeatures.Hot (pris au prochain serveur).
+local function signsEnabled(): boolean
+	local ok, on = pcall(function(): boolean
+		local features: any = require(Config:WaitForChild("Features"))
+		local ids: any = require(Config:WaitForChild("ProductIds"))
+		return features.StoreReqSigns == true or (features.StoreReqSignsDev == true and ids.IsDev == true)
+	end)
+	return ok and on == true
+end
+
 function StoreReqSignController.Start()
 	for _, child in Workspace:GetChildren() do
 		dropPreview(child)
 	end
 	Workspace.ChildAdded:Connect(dropPreview)
+	if not signsEnabled() then
+		if IS_STUDIO then
+			print("[StoreReqSignController] panneaux StoreReqSign coupés (Features.StoreReqSigns)")
+		end
+		return
+	end
 	for _, attribute in { AdvicePanel.DamageAttribute, AdvicePanel.SpeedAttribute } do
 		localPlayer:GetAttributeChangedSignal(attribute):Connect(recolorAll)
 	end
