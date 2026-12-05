@@ -145,8 +145,9 @@ local ArmoredVan = {
 	-- gardée telle quelle (bornée à CarryMax) : la jauge ne saute pas. Pas cassé au bout de TravelTime s : il s'échappe
 	-- sans rien donner, comme avant.
 	-- Seuil d'une zone, fixe (le même quel que soit le serveur) = ThresholdPlayers × ThresholdHitsPerSecond ×
-	-- ThresholdSeconds × Zones[zone].AdvisedDamage (la table active, lue par ArmoredVanService) : trois joueurs de la
-	-- puissance de la zone le cassent en 20 s s'ils frappent sans arrêt.
+	-- ThresholdSeconds × coup du meilleur équipement de la zone (meilleure arme × meilleure aura dont TargetZones couvre la
+	-- zone, Cantin 05/12 ; avant : Zones[zone].AdvisedDamage, le kit de base) : trois joueurs au meilleur équipement de la
+	-- zone le cassent en 20 s s'ils frappent sans arrêt.
 	-- À la casse : les colis de la zone du palier tombent au sol autour du fourgon (rayon d'événement de StoreHeistService,
 	-- placement du camion, TruckEventService.LandingPoint ; même durée au sol que le camion), à ouvrir sur place par
 	-- n'importe qui, sans plafond par joueur.

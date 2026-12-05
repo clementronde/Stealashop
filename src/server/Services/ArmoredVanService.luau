@@ -82,6 +82,8 @@ local Items = require(Shared.Config.Items)
 local Mutations = require(Shared.Config.Mutations)
 local Rarities = require(Shared.Config.Rarities)
 local Zones = require(Shared.Config.Zones)
+local Cosmetics = require(Shared.Config.Cosmetics)
+local Tools = require(Shared.Config.Tools)
 local Announce = require(Shared.Announce)
 local Format = require(Shared.Format)
 local Net = require(Shared.Net.Net)
@@ -302,11 +304,30 @@ function ArmoredVanService.DropOffsets(count: number): { number }
 	return offsets
 end
 
--- a516 (V2) : seuil fixe d'une zone (Config/ArmoredVan.V2 : 3 joueurs × 5 coups/s × 20 s × Zones[zone].AdvisedDamage,
--- la table active) ; 0 pour une zone inconnue.
+-- Cantin (05/12) : coup de référence d'une zone = meilleure arme × meilleure aura en vente pour elle (TargetZones),
+-- plus Zones[zone].AdvisedDamage (le kit de base, bien plus faible depuis les nouvelles armes) ; nil si aucune arme.
+local function bestGearDamage(zone: number): number?
+	if (Zones :: any)[zone] == nil then
+		return nil
+	end
+	local power, aura = 0, Cosmetics.NoneMultiplier
+	for _, tool in Tools.List do
+		if tool.TargetZones[1] <= zone and zone <= tool.TargetZones[2] then
+			power = math.max(power, tool.Power)
+		end
+	end
+	for _, cosmetic in Cosmetics.Auras do
+		if cosmetic.TargetZones[1] <= zone and zone <= cosmetic.TargetZones[2] then
+			aura = math.max(aura, cosmetic.Multiplier)
+		end
+	end
+	return if power > 0 then power * aura else nil
+end
+
+-- a516 (V2) : seuil fixe d'une zone (Config/ArmoredVan.V2 : 3 joueurs × 5 coups/s × 20 s × coup de référence, celui du
+-- meilleur équipement de la zone depuis le 05/12) ; 0 pour une zone inconnue.
 function ArmoredVanService.V2Threshold(zone: number): number
-	local info = (Zones :: any)[zone]
-	local damage = if type(info) == "table" then info.AdvisedDamage else nil
+	local damage = bestGearDamage(zone)
 	if type(damage) ~= "number" or damage ~= damage or damage <= 0 or damage == math.huge then
 		return 0
 	end
