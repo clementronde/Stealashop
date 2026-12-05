@@ -13,9 +13,24 @@
 # Pas de suite complète sans ids : « lancer » exige une sélection (« lancer --tout » pour tout, à ne faire qu'exprès).
 set -u
 b_bt="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-b_lanceur="${BANCS_LANCEUR:-/c/Users/user/AppData/Local/Claude-Data/claude_pzs8sxrjxfjjc/side-session-notes/local_8069c51a-7fa2-4234-b865-b99cadfc62e3/run-all-bancs.finale.sh}"
-b_racine="${BANCS_LANCEMENTS:-/f/StealAShop/.lancements-bancs}"
-b_jetons="${R1_JETONS_DIR:-/f/StealAShop/.jetons-bancs}"
+# Chemins par défaut retrouvés sur le PC courant (migration du 04/12) : aucun lecteur ni nom d'utilisateur écrit en dur.
+# Dossier des notes de bancs : dans le profil Windows de l'utilisateur courant (%LOCALAPPDATA%), quel que soit le
+# dossier Claude-Data du compte ; NOTES_BANCS=<dossier> pour forcer.
+b_notes_defaut() {
+	local base d
+	base="${LOCALAPPDATA:-$HOME/AppData/Local}"
+	command -v cygpath >/dev/null 2>&1 && base="$(cygpath -u "$base")"
+	for d in "$base"/Claude-Data/*/side-session-notes/local_8069c51a-7fa2-4234-b865-b99cadfc62e3; do
+		[ -d "$d" ] && { echo "$d"; return 0; }
+	done
+	echo "$base/Claude-Data/claude_pzs8sxrjxfjjc/side-session-notes/local_8069c51a-7fa2-4234-b865-b99cadfc62e3"
+}
+b_lanceur="${BANCS_LANCEUR:-${NOTES_BANCS:-$(b_notes_defaut)}/run-all-bancs.finale.sh}"
+# Dépôt principal (même lancé depuis un worktree) ; à défaut, la racine qui contient ce script (tools/ironix/bancs/lanceur).
+b_depot_defaut="$(cd "$b_bt" && b_g="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" && [ -n "$b_g" ] && cd "$b_g/.." && pwd)" || b_depot_defaut="$(cd "$b_bt/../../../.." && pwd)"
+b_racine="${BANCS_LANCEMENTS:-$b_depot_defaut/.lancements-bancs}"
+b_jetons="${R1_JETONS_DIR:-$b_depot_defaut/.jetons-bancs}"
+export R1_JETONS_DIR="$b_jetons" # r1-outils/jeton.sh prend ses jetons au même endroit que « arreter » les rend
 b_die() { echo "bancs.sh : $*" >&2; exit 2; }
 
 # b_preparer <dossier> <dépôt> <sélection> : lanceur.sh (copie), preparation.sh, globaux.tsv, entrees-*.txt, plan.*
@@ -81,7 +96,7 @@ planifier)
 	b_sel="$*"; [ -n "$b_sel" ] || b_sel="${ONLY:-}"
 	b_d="$(mktemp -d)"
 	[ -n "$b_d" ] && [ -d "$b_d" ] || b_die "mktemp"
-	b_preparer "$b_d" "${BANCS_REPO:-/f/StealAShop}" "$b_sel"; b_rc=$?
+	b_preparer "$b_d" "${BANCS_REPO:-$b_depot_defaut}" "$b_sel"; b_rc=$?
 	if [ "$b_rc" = 0 ]; then if [ "$b_tsv" = 1 ]; then cat "$b_d/plan.tsv"; else cat "$b_d/plan.txt"; fi; fi
 	rm -rf "$b_d"
 	exit "$b_rc"
@@ -100,7 +115,7 @@ lancer) ;;
 esac
 
 # ---- lancer ----
-b_repo="/f/StealAShop"; b_jobs=""; b_tout=0; b_ids=()
+b_repo="$b_depot_defaut"; b_jobs=""; b_tout=0; b_ids=()
 while [ $# -gt 0 ]; do
 	case "$1" in
 		--repo) b_repo="$2"; shift 2 ;;

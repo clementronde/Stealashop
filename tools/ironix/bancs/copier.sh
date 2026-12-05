@@ -13,7 +13,16 @@
 # Il ne lance aucun banc et aucun luau.
 set -eu
 H="$(cd "$(dirname "$0")" && pwd)"
-NOTES="${NOTES:-C:/Users/user/AppData/Local/Claude-Data/claude_pzs8sxrjxfjjc/side-session-notes/local_8069c51a-7fa2-4234-b865-b99cadfc62e3}"
+# Dossier des notes par défaut : dans le profil Windows de l'utilisateur courant (%LOCALAPPDATA%), quel que soit
+# le dossier Claude-Data du compte (migration du 04/12 : aucun nom d'utilisateur écrit en dur).
+if [ -z "${NOTES:-}" ]; then
+	BASE="${LOCALAPPDATA:-$HOME/AppData/Local}"
+	command -v cygpath >/dev/null 2>&1 && BASE="$(cygpath -u "$BASE")"
+	NOTES="$BASE/Claude-Data/claude_pzs8sxrjxfjjc/side-session-notes/local_8069c51a-7fa2-4234-b865-b99cadfc62e3"
+	for d in "$BASE"/Claude-Data/*/side-session-notes/local_8069c51a-7fa2-4234-b865-b99cadfc62e3; do
+		[ -d "$d" ] && { NOTES="$d"; break; }
+	done
+fi
 LANCEUR="${LANCEUR:-run-all-bancs.lot100.sh}"
 [ -f "$NOTES/$LANCEUR" ] || { echo "lanceur introuvable : $NOTES/$LANCEUR" >&2; exit 2; }
 LISTE="$(mktemp)"
