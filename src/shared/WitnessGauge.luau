@@ -69,13 +69,28 @@ function WitnessGauge.color(value: number): Color3
 	return Witness.Colors[WitnessGauge.stage(value)].Color
 end
 
+-- L-616 (braquage sous surveillance, Guard/DayAlert.StepPlayers) : la jauge propre d'un joueur sur un vigile de ronde,
+-- trois attributs du vigile suffixés de son UserId (WitnessFill_<UserId>, WitnessRate_<UserId>, WitnessAt_<UserId>).
+function WitnessGauge.PlayerAttributes(userId: number): (string, string, string)
+	local suffix = "_" .. tostring(userId)
+	return WitnessGauge.FillAttribute .. suffix, WitnessGauge.RateAttribute .. suffix, WitnessGauge.AtAttribute .. suffix
+end
+
 -- L'état et le remplissage d'un témoin à l'instant `now`, lus sur ses attributs. Attributs absents ou
--- faux : "Stroll", 0.
-function WitnessGauge.read(model: Instance, now: number): (State, number)
+-- faux : "Stroll", 0. L-616 : `viewer` (UserId du joueur qui regarde) : sa propre jauge si le vigile en porte une, sauf
+-- pendant le « ! » (Call, commun à tous).
+function WitnessGauge.read(model: Instance, now: number, viewer: number?): (State, number)
 	local state = model:GetAttribute(WitnessGauge.StateAttribute)
 	local fill = model:GetAttribute(WitnessGauge.FillAttribute)
 	local rate = model:GetAttribute(WitnessGauge.RateAttribute)
 	local at = model:GetAttribute(WitnessGauge.AtAttribute)
+	if viewer ~= nil and state == "Watch" then
+		local fillName, rateName, atName = WitnessGauge.PlayerAttributes(viewer)
+		local own = model:GetAttribute(fillName)
+		if finite(own) then
+			fill, rate, at = own, model:GetAttribute(rateName), model:GetAttribute(atName)
+		end
+	end
 	if (state ~= "Watch" and state ~= "Call") or not finite(fill) or not finite(rate) or not finite(at) then
 		return "Stroll", 0
 	end

@@ -5459,9 +5459,13 @@ GuardService._AlertTick = function(guard: Guard, now: number): boolean
 	local nearestDistance = math.huge
 	local carrier: Player? = nil -- décision de Clément (05/12) : porteur d'un objet de ce magasin vu : poursuite tout de suite
 	local carrierDistance = math.huge
+	-- L-616 (StoreStealth) : une jauge par joueur (Guard/DayAlert.StepPlayers) ; la cible est un joueur dont SA jauge est pleine.
+	local stealthOn = alert.Stealth()
+	local present: { [Player]: boolean } = {}
+	local seenBy: { [Player]: boolean } = {}
+	local distanceOf: { [Player]: number } = {}
 	if box then
 		local zone = guard.zone
-		local stealthOn = alert.Stealth() -- L-616
 		for _, player in Players:GetPlayers() do
 			if chasedBy[player] ~= nil or RevealState.IsProtected(player) then
 				continue
@@ -5477,6 +5481,7 @@ GuardService._AlertTick = function(guard: Guard, now: number): boolean
 				end
 			end
 			inside = true
+			present[player] = true
 			if stealthOn and GuardService._InGrace(player) then
 				continue -- L-616, grâce B : ni jauge ni poursuite parce qu'il le voit
 			end
@@ -5485,6 +5490,8 @@ GuardService._AlertTick = function(guard: Guard, now: number): boolean
 				and (if stealthOn then GuardService._StealthSees(guard, root, humanoid) else canSee(guard, root, humanoid))
 			then
 				seen = true
+				seenBy[player] = true
+				distanceOf[player] = offset.Magnitude
 				if offset.Magnitude < nearestDistance then
 					nearest, nearestDistance = player, offset.Magnitude
 				end
@@ -5494,7 +5501,24 @@ GuardService._AlertTick = function(guard: Guard, now: number): boolean
 			end
 		end
 	end
-	local full = alert.Step(gauge, inside, seen, alert.ServerNow())
+	local full: boolean
+	local target = nearest
+	local targetDistance = nearestDistance
+	if stealthOn then
+		-- A presque plein, caché, puis B dans la lumière : la jauge d'A redescend, celle de B part de zéro ; A encore vu et
+		-- plein : c'est A qu'il poursuit, même si B est plus près.
+		local fulls = alert.StepPlayers(gauge, present, seenBy, alert.ServerNow())
+		full = #fulls > 0
+		target, targetDistance = nil, math.huge
+		for _, player in fulls do
+			local d = distanceOf[player]
+			if d ~= nil and d < targetDistance then
+				target, targetDistance = player, d
+			end
+		end
+	else
+		full = alert.Step(gauge, inside, seen, alert.ServerNow())
+	end
 	local thief = carrier
 	if thief and now >= gauge.retryAt then
 		-- Objet sur la tête et vu : « ! » et poursuite sans attendre la jauge, comme une prise sous ses yeux (lié à l'objet).
@@ -5513,12 +5537,11 @@ GuardService._AlertTick = function(guard: Guard, now: number): boolean
 			return true
 		end
 	end
-	local target = nearest
 	if not full or target == nil or now < gauge.retryAt then
 		return false
 	end
 	gauge.retryAt = now + c.RetryInterval
-	log(`{guard.label} : jauge d'alerte pleine, {target.Name} repéré à {Format.short(nearestDistance)} studs (L-602)`)
+	log(`{guard.label} : jauge d'alerte pleine, {target.Name} repéré à {Format.short(targetDistance)} studs (L-602)`)
 	local ok, started = pcall(GuardService.ChaseIntruder, target, store)
 	if not ok then
 		warn(`[GuardService] {guard.label} : poursuite de l'alerte refusée : {started}`)

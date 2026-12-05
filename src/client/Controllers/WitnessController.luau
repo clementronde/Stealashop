@@ -19,6 +19,7 @@
 -- Les effets d'échelle passent par un UIScale Witness.Motion.ScaleName créé sur Mark et Alert de la copie ;
 -- un cadre qui a déjà un UIScale de Clément n'est pas mis à l'échelle. Rien n'est changé dans le gabarit
 -- de Clément, rien n'est envoyé au serveur. BB_Witness absent : pas de bulle (une ligne en Studio).
+-- L-616 (StoreStealth) : sur un vigile de ronde, chaque joueur voit sa propre jauge (attributs suffixés de son UserId).
 -- L-602 (Features.GuardAlert, côté serveur) : même bulle sur le vigile de ronde en alerte (tag WitnessGauge.GuardTag,
 -- mêmes attributs) : BB_GuardAlert de Clément s'il est livré (WitnessGauge.GuardBillboard), sinon BB_Witness sans son
 -- PhoneIcon ; accrochée à l'Attachment GuardAlertHead du vigile, sinon comme un témoin.
@@ -115,6 +116,11 @@ end
 -- L-602 : vigile de ronde en alerte (tag WitnessGauge.GuardTag, posé par Guard/DayAlert côté serveur).
 local function isGuard(model: Model): boolean
 	return CollectionService:HasTag(model, WitnessGauge.GuardTag)
+end
+
+-- L-616 : le « ? » d'un vigile de ronde montre la jauge de CE joueur (Shared/WitnessGauge.read, viewer).
+local function viewerId(): number?
+	return if localPlayer then localPlayer.UserId else nil
 end
 
 local function template(guard: boolean?): BillboardGui?
@@ -302,7 +308,7 @@ local function update()
 	local serverNow = Workspace:GetServerTimeNow()
 	local clock = os.clock()
 	for model in tracked do
-		local state, value = WitnessGauge.read(model, serverNow)
+		local state, value = WitnessGauge.read(model, serverNow, viewerId()) -- L-616 : sa propre jauge (vigile ; un témoin n'en a pas)
 		local bubble: Bubble? = bubbles[model]
 		if state == "Stroll" or not model:IsDescendantOf(Workspace) then
 			if bubble then
@@ -510,7 +516,7 @@ function WitnessController.GetState(): { State }
 	local list: { State } = {}
 	local serverNow = Workspace:GetServerTimeNow()
 	for model in tracked do
-		local state, value = WitnessGauge.read(model, serverNow)
+		local state, value = WitnessGauge.read(model, serverNow, viewerId()) -- L-616 : sa propre jauge (vigile ; un témoin n'en a pas)
 		local bubble: Bubble? = bubbles[model]
 		local gui: BillboardGui? = if bubble then bubble.gui else nil
 		table.insert(list, { Witness = model, State = state, Fill = value, Bubble = gui })

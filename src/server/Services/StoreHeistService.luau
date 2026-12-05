@@ -708,6 +708,7 @@ local CALL_NOTICE_INTERVAL = 1
 -- Messages lus par le joueur (Notify), en anglais (L-036).
 local MESSAGES = {
 	Closed = "Too late: the shutter came down!",
+	Closing = "Too late: this store is closing!", -- L-616 : refusé, rideau pas encore baissé (V0)
 	WitnessCalling = "Witnesses are calling the police!", -- V0 (L-112) : ouverture refusée pendant l'appel
 }
 
@@ -2272,13 +2273,17 @@ local function stepEntries(store: Store)
 			if store.Entered[player] then
 				continue
 			end
-			if not store.ChronoOver then
+			-- L-616 (Cantin, 05/12) : après le chrono, on entre encore tant que la vitrine est cassée et qu'un intrus est dedans ;
+			-- le magasin se ferme normalement au départ du dernier. Un joueur fermé pour lui (Locked) reste dehors.
+			local stealth = StoreHeistService.Stealth.On()
+			if not store.ChronoOver or (stealth and StoreHeistService.StealthOccupied(store)) then
 				store.Entered[player] = true
 				store.Helpers[player] = true
 				log(`{player.Name} entre dans {store.Id}`)
 			elseif humanoid then
 				moveOut(store, player, root, humanoid)
-				Net.Server.Notify:Fire(player, MESSAGES.Closed, "Warning")
+				-- L-616 : « le rideau est tombé » seulement quand il l'est vraiment.
+				Net.Server.Notify:Fire(player, if stealth and not store.ShutterDown then MESSAGES.Closing else MESSAGES.Closed, "Warning")
 			end
 		elseif store.Entered[player] then
 			store.Locked[player] = "Closed"

@@ -62,7 +62,11 @@ export type Gauge = {
 	lampOn: boolean,
 	lamps: { Instance }?, -- Light, Beam, ParticleEmitter allumés en alerte (nil : pas encore cherchés)
 	codeLight: Instance?, -- la SpotLight du code, s'il a fallu
+	players: { [Player]: Slope }, -- L-616 : jauge propre à chaque joueur (StepPlayers)
 }
+
+-- L-616 : jauge d'un joueur pour ce vigile : remplissage `fill` à l'instant `at` (heure du serveur), pente `rate`.
+export type Slope = { fill: number, rate: number, at: number }
 
 local DayAlert = {}
 
@@ -238,12 +242,29 @@ function DayAlert.New(model: Model): Gauge
 		lampOn = false,
 		lamps = nil,
 		codeLight = nil,
+		players = {},
 	}
 	pcall(function()
 		CollectionService:AddTag(model, WitnessGauge.GuardTag)
 	end)
 	publish(gauge)
 	return gauge
+end
+
+-- L-616 : attributs de la jauge d'un joueur sur le vigile (Shared/WitnessGauge.PlayerAttributes), retirés avec nil.
+local function publishPlayer(gauge: Gauge, player: Player, slope: Slope?)
+	local fillName, rateName, atName = WitnessGauge.PlayerAttributes(player.UserId)
+	local model = gauge.model
+	model:SetAttribute(fillName, if slope then slope.fill else nil)
+	model:SetAttribute(rateName, if slope then slope.rate else nil)
+	model:SetAttribute(atName, if slope then slope.at else nil)
+end
+
+local function clearPlayers(gauge: Gauge)
+	for player in gauge.players do
+		publishPlayer(gauge, player, nil)
+	end
+	table.clear(gauge.players)
 end
 
 -- Remplissage à l'instant t.
@@ -254,6 +275,9 @@ end
 -- inside : un joueur visé est dans le magasin ; seen : l'un d'eux est dans le cône et vu. true = jauge pleine.
 function DayAlert.Step(gauge: Gauge, inside: boolean, seen: boolean, t: number): boolean
 	local c = cfg()
+	if next(gauge.players) ~= nil then
+		clearPlayers(gauge) -- L-616 coupé en cours de route : plus de jauge par joueur
+	end
 	local fill = valueAt(gauge, t)
 	local rate: number
 	if seen then
@@ -272,7 +296,61 @@ function DayAlert.Step(gauge: Gauge, inside: boolean, seen: boolean, t: number):
 	return fill >= 1
 end
 
+-- L-616 (braquage sous surveillance) : une jauge par joueur. `present` : joueurs visés dans le magasin ; `seen` : ceux
+-- d'entre eux dans le cône et vus. Chaque jauge monte pendant que SON joueur est vu (de vide à plein en FillTime s) et
+-- redescend sinon (EmptyTime s) : personne n'hérite du « ? » d'un autre. La bulle partagée reste « ? » vide (Watch)
+-- tant que quelqu'un est dedans ou qu'une jauge n'est pas vide ; chaque client lit la sienne (WitnessController).
+-- Renvoie les joueurs vus dont la jauge est pleine.
+function DayAlert.StepPlayers(gauge: Gauge, present: { [Player]: boolean }, seen: { [Player]: boolean }, t: number): { Player }
+	local c = cfg()
+	local full: { Player } = {}
+	local any = next(present) ~= nil
+	local candidates: { [Player]: boolean } = table.clone(present)
+	for player in gauge.players do
+		candidates[player] = true
+	end
+	for player in candidates do
+		local slope = gauge.players[player]
+		local fill = if slope then math.clamp(slope.fill + slope.rate * math.max(t - slope.at, 0), 0, 1) else 0
+		local isSeen = seen[player] == true
+		local rate: number
+		if isSeen then
+			rate = if fill >= 1 then 0 else 1 / math.max(c.FillTime, 1e-3)
+		else
+			rate = if fill <= 0 then 0 else -1 / math.max(c.EmptyTime, 1e-3)
+		end
+		if fill <= 0 and rate == 0 then
+			if slope then
+				gauge.players[player] = nil
+				publishPlayer(gauge, player, nil)
+			end
+		else
+			any = true
+			if slope == nil or slope.rate ~= rate then
+				local written: Slope = { fill = fill, rate = rate, at = t }
+				gauge.players[player] = written
+				publishPlayer(gauge, player, written)
+			end
+		end
+		if isSeen and fill >= 1 then
+			table.insert(full, player)
+		end
+	end
+	local state: State = if any then "Watch" else "Stroll"
+	if state ~= gauge.state or gauge.fill ~= 0 or gauge.rate ~= 0 then
+		gauge.state = state
+		gauge.fill = 0
+		gauge.rate = 0
+		gauge.at = t
+		publish(gauge)
+	end
+	return full
+end
+
 function DayAlert.Set(gauge: Gauge, state: "Stroll" | "Call", t: number)
+	if next(gauge.players) ~= nil then
+		clearPlayers(gauge) -- L-616 : poursuite ou repos, les jauges des joueurs repartent de zéro
+	end
 	if gauge.state == state then
 		return
 	end
@@ -291,6 +369,7 @@ function DayAlert.Clear(gauge: Gauge)
 		light:Destroy()
 	end
 	gauge.lamps = nil
+	clearPlayers(gauge)
 	local model = gauge.model
 	pcall(function()
 		CollectionService:RemoveTag(model, WitnessGauge.GuardTag)
