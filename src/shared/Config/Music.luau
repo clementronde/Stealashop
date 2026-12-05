@@ -51,7 +51,8 @@ local Music = {
 	-- Vague 26 (L-097 point 8, ui-feel2-horsligne-poursuite-barre.md) : tension tant que le chrono du
 	-- braquage est affiché chez le joueur (HeistTimer, après la casse d'une vitrine). Avec elle, en
 	-- boucle et au même fondu, la respiration Heist_Breath (un son d'effet de Assets/Sounds, donc au
-	-- volume SfxVolume).
+	-- volume SfxVolume). Features.HeistNoTimer (Cantin 05/12) : chrono HEIST caché, MUS_Heist joue du 1er coup sur la
+	-- vitrine jusqu'à la sortie du magasin (MusicController, HeistController.InHeist).
 	HeistTrack = "MUS_Heist",
 	HeistBreath = "Heist_Breath",
 	TruckTrack = "MUS_Truck", -- près du camion de l'événement, ou de ses colis au sol après l'explosion

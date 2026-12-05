@@ -786,6 +786,15 @@ StoreHeistService.Stealth = (function(): any
 	}
 end)()
 
+-- Cantin 05/12 (Features.ShelfSight / ShelfSightDev) : Shared/ShelfSight, lu par reachRefusal (ouverture et prise refusées
+-- à travers une étagère) ; sur la table du module (plafond de 200 registres). Module absent : nil, la distance seule.
+StoreHeistService.Sight = (function(): any
+	local ok, module = pcall(function(): any
+		return require(Shared:FindFirstChild("ShelfSight") :: any) :: any
+	end)
+	return if ok and type(module) == "table" then module else nil
+end)()
+
 local stores: { [Instance]: Store } = {}
 local eventStores: { [Instance]: Store } = {} -- vague 42 : rayons d'événement (AddEventShelf), hors des boucles des magasins
 local storesById: { [string]: Store } = {}
@@ -2409,6 +2418,14 @@ local function reachRefusal(player: Player, slot: Slot, lenient: boolean): strin
 	local distance = (root.Position - slot.Attachment.WorldPosition).Magnitude
 	if distance > Balance.Heist.GrabMaxDistance + pad then
 		return `trop loin ({math.round(distance * 10) / 10} studs)`
+	end
+	-- Cantin 05/12 (Features.ShelfSight) : pas à travers une étagère (Shared/ShelfSight ; rayons d'événement non concernés).
+	local sight = StoreHeistService.Sight
+	if sight and not store.Event and sight.On() then
+		local character = player.Character
+		if not sight.Clear(sight.Origins(character), slot.Attachment.WorldPosition, store.Model) then
+			return "un décor solide le sépare du colis (ShelfSight)"
+		end
 	end
 	return nil
 end

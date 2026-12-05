@@ -31,6 +31,10 @@
 --      braquage est affiché chez le joueur (HeistController.GetTimers, remote HeistTimer, après la casse
 --      d'une vitrine), avec la respiration Music.HeistBreath (Heist_Breath, Assets/Sounds) en boucle,
 --      dont le volume suit le fondu de MUS_Heist (son d'effet : groupe SFX, réglage SfxVolume) ;
+--      braquage sans chrono (Cantin 05/12, Features.HeistNoTimer / HeistNoTimerDev, avec le braquage sous surveillance ;
+--      HeistController.InHeist) : aussi de la casse à l'entrée (chrono HEIST reçu mais caché) et tant que le joueur est
+--      entré dans le magasin (attribut StealthStore), hors cinématique d'ouverture : du 1er coup sur la vitrine (chrono de
+--      police, comme avant) à la sortie, la capture ou la réapparition. Coupé : le chrono seul, comme avant ;
 --   3. camion : Music.TruckTrack (MUS_Truck) tant que le joueur est à moins de TruckRadius studs d'un
 --      camion de l'événement (tag EventTruck, posé par TruckEventService) ou, après l'explosion, d'un de
 --      ses colis au sol (Workspace/CarryDrops, attribut TruckBox). Une fois dedans, il en sort au-delà
@@ -122,9 +126,11 @@ type ChaseApi = {
 	IsChased: () -> boolean,
 }
 
--- Ce que ce contrôleur utilise de HeistController (chronos affichés : storeId → endsAt, heure serveur).
+-- Ce que ce contrôleur utilise de HeistController (chronos affichés : storeId → endsAt, heure serveur ; InHeist :
+-- braquage sans chrono, HeistNoTimer, absent d'un ancien HeistController).
 type HeistApi = {
 	GetTimers: () -> { [string]: number },
+	InHeist: (() -> boolean)?,
 }
 
 -- a477 : ce que ce contrôleur utilise de TheftAlertController.
@@ -302,11 +308,16 @@ local function within(instance: Instance, position: Vector3, radius: number): bo
 	return instance:IsA("PVInstance") and ((instance :: PVInstance):GetPivot().Position - position).Magnitude <= radius
 end
 
--- Un chrono de braquage est-il affiché chez le joueur (et pas encore fini) ?
+-- Un chrono de braquage est-il affiché chez le joueur (et pas encore fini) ? HeistNoTimer : ou un braquage sans
+-- chrono est-il en cours chez lui (HeistController.InHeist) ?
 local function heistRunning(): boolean
 	local api = heist
 	if api == nil then
 		return false
+	end
+	local inHeist = api.InHeist
+	if inHeist and inHeist() then
+		return true
 	end
 	local now = Workspace:GetServerTimeNow()
 	for _, endsAt in api.GetTimers() do

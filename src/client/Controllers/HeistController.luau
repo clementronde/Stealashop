@@ -39,6 +39,23 @@
 --       police = true : chrono de police lancé au premier coup sur la vitrine, vague 40)
 --   HeistController.IsPoliceTimer(storeId) -> boolean   (le chrono affiché de ce magasin est celui de la police)
 --   HeistController.GetTimers() -> { [storeId]: endsAt }   (copie des chronos affichés)
+--   HeistController.NoTimer() -> boolean   (Features.HeistNoTimer en vigueur, avec le braquage sous surveillance)
+--   HeistController.InHeist() -> boolean   (braquage sans chrono en cours chez le joueur local, voir plus bas)
+--
+-- Braquage sans chrono (Cantin 05/12 ; Features.HeistNoTimer / HeistNoTimerDev, effectif seulement avec
+-- StoreStealth et GuardAlert, comme StoreHeistService.Stealth.On, lus à chaque envoi du serveur) : un chrono
+-- « HEIST » reçu (police absent) n'est plus affiché : il n'entre pas dans GetTimers, les écouteurs de OnTimer
+-- reçoivent 0 (HudController, masques, tic, bandeau de zone, tension n'en voient plus rien) ; il est gardé à part
+-- (hiddenTimers) pour InHeist. Le chrono de police de la casse reste affiché comme avant. Le serveur n'est pas
+-- touché : il envoie les mêmes remotes, ses règles (entrée, fermeture, vigiles) ne changent pas.
+-- InHeist (pour MusicController) : avec NoTimer, vrai tant qu'un chrono HEIST caché n'est pas fini (de la casse à
+-- l'entrée) ou que le joueur est entré dans un magasin (attribut StealthStore de StoreHeistService), hors de sa
+-- cinématique d'ouverture (RevealProtected) ; sans NoTimer : toujours faux.
+--
+-- Pas à travers une étagère (Cantin 05/12 ; Features.ShelfSight / ShelfSightDev, Shared/ShelfSight) : les invites
+-- « Open » et « Steal » d'un magasin PNJ se cachent quand un décor solide coupe les deux lignes du joueur (racine et
+-- tête) vers l'Attachment de l'emplacement, la règle que le serveur applique (StoreHeistService.reachRefusal).
+-- RequiresLineOfSight reste false (le colis lui-même cachait l'invite). Coupé : comme avant.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -85,6 +102,8 @@ local SLOT_ATTRIBUTE = "Slot"
 local LANDED_ATTRIBUTE = "Landed"
 -- Posé par CarryService sur le Player tant qu'il porte (Id de rareté).
 local CARRYING_ATTRIBUTE = "Carrying"
+-- HeistNoTimer : posé par StoreHeistService (Stealth.Attribute) sur le Player entré, vivant et dans le volume Bounds.
+local STEALTH_ATTRIBUTE = "StealthStore"
 local PROMPT_NAME = "GrabPrompt"
 local GRAB_ANIMATION = "Grab" -- contrat 2.4
 
@@ -128,9 +147,11 @@ local animation: AnimationApi? = nil
 local watches: { [Instance]: StoreWatch } = {}
 local timers: { [string]: number } = {}
 local policeTimers: { [string]: boolean } = {} -- storeId → le chrono affiché est celui de la police (vague 40)
+local hiddenTimers: { [string]: number } = {} -- HeistNoTimer : chronos HEIST reçus mais pas affichés (storeId → endsAt)
 local timerListeners: { TimerListener } = {}
 local openPending: { [Instance]: number } = {} -- colis → os.clock() de l'appui sur « Open »
 local rarityBySlot: { [string]: string } = {} -- SlotId → rareté du dernier colis vu à cet emplacement (vague 76)
+local slotNameBySlot: { [string]: string } = {} -- ShelfSight : SlotId → nom de l'Attachment ShelfSlot_xx de cet emplacement
 local itemPrompts: { [Model]: ProximityPrompt } = {} -- objets sortis (tag ShelfItem) → leur invite
 local itemLandedConnections: { [Model]: RBXScriptConnection } = {} -- a264 : objet sorti → suivi de Landed
 local saidItemSlot = false
@@ -189,6 +210,41 @@ local function canGrabHere(watch: StoreWatch): boolean
 	return root ~= nil and bounds ~= nil and inside(bounds, root.Position)
 end
 
+-- Cantin 05/12 (Features.ShelfSight) : Shared/ShelfSight, cherché une fois ; absent : la distance seule, comme avant.
+local sightModule: any = nil
+local sightSearched = false
+local function sightApi(): any
+	if not sightSearched then
+		sightSearched = true
+		local module = Shared:FindFirstChild("ShelfSight")
+		if module and module:IsA("ModuleScript") then
+			local ok, result = pcall(require, module)
+			sightModule = if ok and type(result) == "table" then result else nil
+		end
+	end
+	return sightModule
+end
+
+-- ShelfSight : le joueur voit-il `target` (même règle que StoreHeistService.reachRefusal) ? Rayon d'événement, interrupteur
+-- coupé ou trop loin pour l'invite (elle ne se montre pas de toute façon) : oui, sans rayon lancé.
+local function sightClear(watch: StoreWatch, target: Vector3): boolean
+	if CollectionService:HasTag(watch.Model, EVENT_TAG) then
+		return true
+	end
+	local sight = sightApi()
+	if sight == nil then
+		return true
+	end
+	local root = localRoot()
+	if root == nil or (root.Position - target).Magnitude > Balance.Heist.GrabMaxDistance + 1 then
+		return true
+	end
+	local ok, clear = pcall(function(): boolean
+		return not sight.On() or sight.Clear(sight.Origins(localPlayer.Character), target, watch.Model)
+	end)
+	return not ok or clear == true
+end
+
 local function refreshStore(watch: StoreWatch)
 	if next(watch.Prompts) == nil then
 		return
@@ -207,6 +263,10 @@ local function refreshStore(watch: StoreWatch)
 			enabled = box:GetAttribute(ShelfOpenState.StateAttribute) == nil
 				and box:GetAttribute(ShelfOpenState.RevealIdAttribute) == nil
 				and pendingAt == nil
+		end
+		local anchor = prompt.Parent
+		if enabled and anchor and anchor:IsA("Attachment") then
+			enabled = sightClear(watch, (anchor :: Attachment).WorldPosition) -- ShelfSight
 		end
 		prompt.Enabled = enabled
 	end
@@ -248,6 +308,14 @@ local function refreshItems()
 			if type(reservedUntil) == "number" and now < reservedUntil then
 				enabled = item:GetAttribute(ShelfOpenState.ReservedByAttribute) == localPlayer.UserId
 			end
+		end
+		if enabled and watch then
+			-- ShelfSight : vers l'Attachment de son emplacement, comme le serveur (sinon le pivot de l'objet).
+			local slotId = item:GetAttribute(SLOT_ID_ATTRIBUTE)
+			local slotName = if type(slotId) == "string" then slotNameBySlot[slotId] else nil
+			local slot = if slotName then watch.Model:FindFirstChild(slotName, true) else nil
+			local target = if slot and slot:IsA("Attachment") then (slot :: Attachment).WorldPosition else item:GetPivot().Position
+			enabled = sightClear(watch, target)
 		end
 		prompt.Enabled = enabled
 	end
@@ -426,6 +494,7 @@ local function addPrompt(watch: StoreWatch, box: Instance)
 		return
 	end
 	rarityBySlot[slotId] = boxRarity
+	slotNameBySlot[slotId] = slotName
 	local info = Rarities.ById[boxRarity]
 	local anchor = watch.Model:FindFirstChild(slotName, true)
 	if info == nil or anchor == nil or not anchor:IsA("Attachment") then
@@ -549,8 +618,46 @@ end
 
 -- Chrono ---------------------------------------------------------------------------------------
 
+-- HeistNoTimer : un interrupteur de Config/Features en vigueur (Shared/LiveFeatures, lu à chaque appel) ; module
+-- absent (ancien arbre, banc) : éteint.
+local function liveOn(name: string): boolean
+	local module = Shared:FindFirstChild("LiveFeatures")
+	if module == nil or not module:IsA("ModuleScript") then
+		return false
+	end
+	local ok, value = pcall(function(): any
+		return (require(module) :: any).On(name)
+	end)
+	return ok and value == true
+end
+
+-- Même condition que StoreHeistService.Stealth.On (GuardAlert, StoreStealth, Config/Guards.Stealth), plus HeistNoTimer.
+local function noTimer(): boolean
+	if not (liveOn("HeistNoTimer") and liveOn("StoreStealth") and liveOn("GuardAlert")) then
+		return false
+	end
+	local ok, stealth = pcall(function(): any
+		return (require(Shared:FindFirstChild("Config"):FindFirstChild("Guards") :: any) :: any).Stealth
+	end)
+	return ok and stealth ~= nil
+end
+
 local function onHeistTimer(storeId: string, endsAt: number, police: boolean?)
 	local isPolice = police == true
+	-- HeistNoTimer : le chrono HEIST ne veut plus rien dire (braquage sous surveillance) ; gardé à part, masqué partout.
+	local hidden = endsAt > 0 and not isPolice and noTimer()
+	if hidden then
+		hiddenTimers[storeId] = endsAt
+		if IS_STUDIO then
+			print(`[Heist] {storeId} : chrono HEIST de {math.ceil(endsAt - Workspace:GetServerTimeNow())} s, pas affiché (HeistNoTimer)`)
+		end
+		if timers[storeId] == nil then
+			return -- rien d'affiché pour ce magasin : rien à masquer
+		end
+		endsAt = 0
+	else
+		hiddenTimers[storeId] = nil
+	end
 	if endsAt > 0 then
 		timers[storeId] = endsAt
 		if isPolice then
@@ -594,6 +701,31 @@ end
 
 function HeistController.IsPoliceTimer(storeId: string): boolean
 	return policeTimers[storeId] == true
+end
+
+function HeistController.NoTimer(): boolean
+	return noTimer()
+end
+
+-- HeistNoTimer : chrono HEIST caché pas fini (casse → entrée) ou entré dans le magasin (StealthStore), hors cinématique.
+function HeistController.InHeist(): boolean
+	if not noTimer() then
+		return false
+	end
+	if localPlayer:GetAttribute(ShelfOpenState.ProtectedAttribute) == true then
+		return false -- sa cinématique d'ouverture (le chrono était masqué pendant elle, avant)
+	end
+	local store = localPlayer:GetAttribute(STEALTH_ATTRIBUTE)
+	if type(store) == "string" and store ~= "" then
+		return true
+	end
+	local now = Workspace:GetServerTimeNow()
+	for _, endsAt in hiddenTimers do
+		if endsAt > now then
+			return true
+		end
+	end
+	return false
 end
 
 function HeistController.Start()
