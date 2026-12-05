@@ -170,6 +170,48 @@ local Guards = {
 		-- Alert.FallbackBrightness) ; nuit : celle de la lampe de nuit (2).
 	},
 
+	-- V0 Cantin 05/12 (« il faut que la lumière du vigile qui patrouille soit vraiment visible, limite que ça fasse un cône
+	-- de lumière pour que les gens comprennent qu'il faut pas aller dans ce cône, rend l'ambiance plus sombre » ;
+	-- Features.GuardLightCone / GuardLightConeDev ; GuardLightConeController, Shared/GuardLightCone). Cône de lumière
+	-- dessiné chez chaque client pour le vigile de jour en ronde, lampe allumée : il montre la zone où la jauge « ? »
+	-- monte (origine DayAlert.Eye, portée Alert.Range, demi-angle Alert.ConeAngle, en 3D avec StoreStealth : lues dans
+	-- Alert, jamais recopiées ici). Rien n'est décidé chez le client. Toutes les valeurs sont V0, à régler en jeu.
+	LightCone = {
+		-- (a) Faisceau doux : deux Beams tournés vers la caméra (halo et cœur), de la lentille à Alert.Range studs devant,
+		-- larges au bout de 2 × Range × tan(ConeAngle) ; transparence de la lentille vers 1 au bout.
+		LensWidth = 0.6, -- V0 : largeur à la lentille (studs)
+		BeamNearTransparency = 0.8, -- V0 : halo, à la lentille
+		CoreNearTransparency = 0.55, -- V0 : cœur, à la lentille
+		CoreWidth = 0.35, -- V0 : largeur du cœur, en part de celle du halo
+		BeamBrightness = 2, -- V0
+		-- (b) Tache au sol en éventail : là où le HumanoidRootPart du joueur qui regarde, debout, serait dans le cône, coupée
+		-- au premier meuble (rayons de vue vers son HumanoidRootPart et sa tête).
+		Rays = 15, -- V0 : directions de l'éventail (14 tranches : 56 WedgeParts par vigile, créées une fois et recyclées)
+		UpdateRate = 20, -- V0 : recalculs par seconde ; entre deux, la tache suit le vigile à chaque image
+		FloorLift = 0.08, -- V0 : au-dessus du sol (studs)
+		FloorThickness = 0.05, -- studs
+		FloorTransparency = 0.7, -- V0 (Neon)
+		DefaultRootHeight = 3, -- R15 sans personnage : HipHeight 2 + HumanoidRootPart 2 / 2 (studs au-dessus du sol)
+		HeadRise = 1.5, -- R15 sans tête : tête à ce nombre de studs au-dessus du HumanoidRootPart
+		MaxCameraDistance = 140, -- V0 : plus loin de la caméra, rien n'est dessiné (studs)
+		-- Couleur : celle de la lampe (sa SpotLight, sinon Alert.FallbackColor), jusqu'à WarnColor quand la jauge du joueur
+		-- qui regarde atteint WarnAt, puis jusqu'à AlertColor pleine ; AlertColor pendant le « ! » (Call).
+		WarnAt = 0.5, -- V0
+		WarnColor = Color3.fromRGB(255, 150, 40), -- V0 : orange
+		AlertColor = Color3.fromRGB(255, 45, 35), -- V0 : rouge
+		-- SpotLight du code du vigile de jour (Guard/DayAlert) : au lieu de Stealth.LampBrightness (4) ou de
+		-- Alert.FallbackBrightness (2).
+		LampBrightness = 6, -- V0
+		-- Image assombrie du joueur entré (StealthController) : ces valeurs au lieu de celles de Stealth.Darkness (fondus
+		-- FadeIn et FadeOut inchangés). Le monde (Lighting) n'est pas touché.
+		Darkness = {
+			Brightness = -0.32, -- V0 (Stealth.Darkness : -0,18)
+			Contrast = 0.28, -- V0 (0,2)
+			Saturation = -0.5, -- V0 (-0,35)
+			TintColor = Color3.fromRGB(165, 180, 230), -- V0 (190, 200, 230)
+		},
+	},
+
 	-- Cantin (05/12 : premier aperçu du vigile intelligent ; Features.GuardInspect / GuardInspectDev, avec GuardAlert et
 	-- StoreStealth ; Guard/Inspect). Le vigile de ronde qui a assez aperçu un joueur puis le perd derrière un rayon avant
 	-- l'alerte complète va voir sa dernière position vue, y tourne et balaie sa lampe vers l'allée, puis reprend sa

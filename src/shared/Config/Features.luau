@@ -1119,6 +1119,16 @@ local Features = {
 	GuardFlashlight = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	GuardFlashlightDev = true,
+	-- Cantin (05/12 : « il faut que la lumière du vigile qui patrouille soit vraiment visible, limite que ça fasse un cône
+	-- de lumière […], rend l'ambiance plus sombre ») : chez chaque client, le vigile de jour en ronde, lampe allumée, a un
+	-- faisceau doux (Beams) et une tache au sol en éventail qui montre la zone où sa jauge « ? » monte (même origine,
+	-- portée et angle que Guard/DayAlert, coupée par les meubles), orange puis rouge quand la jauge du joueur monte ;
+	-- image du joueur entré plus sombre et lampe du code plus forte. Visuel seulement, le serveur décide.
+	-- GuardLightConeController, Shared/GuardLightCone, Config/Guards.LightCone. Lu à chaque pas (Shared/LiveFeatures).
+	-- Éteint en PROD (décision C2) ; false = aucun cône, image et lampe d'avant, exactement comme avant.
+	GuardLightCone = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GuardLightConeDev = true,
 	-- Cantin (05/12 : « lorsque l'on choppe l'item, le vigile doit nous poursuivre ») : avec GuardAlert, l'objet sorti
 	-- d'un colis d'un magasin PNJ fait partir le vigile de jour de ce magasin, vu ou pas, à la fin de la grâce de
 	-- Guards.Stealth.CarryGrace s (GuardService._ChaseOnTake) ; plafonds inchangés. Éteint en PROD (décision C2) ;

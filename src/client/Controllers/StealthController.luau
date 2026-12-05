@@ -35,6 +35,26 @@ local function config(): any
 	return if stealth then stealth.Darkness else nil
 end
 
+-- Cantin (05/12, cône de lumière : Features.GuardLightCone) : image plus sombre, Config/Guards.LightCone.Darkness au lieu
+-- des valeurs de Stealth.Darkness (fondus inchangés) ; interrupteur coupé : comme avant. Lu à l'entrée.
+local function darkTarget(c: any): { [string]: any }
+	local source = c
+	local okCone, cone = pcall(function(): any
+		local module = Shared:FindFirstChild("GuardLightCone")
+		local api = if module and module:IsA("ModuleScript") then (require(module) :: any) else nil
+		return if api and api.On() then (Guards :: any).LightCone.Darkness else nil
+	end)
+	if okCone and cone ~= nil then
+		source = cone
+	end
+	return {
+		Brightness = source.Brightness,
+		Contrast = source.Contrast,
+		Saturation = source.Saturation,
+		TintColor = source.TintColor,
+	}
+end
+
 local function neutral(): { [string]: any }
 	return { Brightness = 0, Contrast = 0, Saturation = 0, TintColor = Color3.new(1, 1, 1) }
 end
@@ -76,12 +96,7 @@ local function apply(want: boolean)
 		if target == nil then
 			return
 		end
-		local t = TweenService:Create(target, TweenInfo.new(c.FadeIn, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {
-			Brightness = c.Brightness,
-			Contrast = c.Contrast,
-			Saturation = c.Saturation,
-			TintColor = c.TintColor,
-		})
+		local t = TweenService:Create(target, TweenInfo.new(c.FadeIn, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), darkTarget(c))
 		tween = t
 		t:Play()
 	else

@@ -64,6 +64,7 @@ end)()
 local SWITCH = "GuardAlert"
 local STEALTH_SWITCH = "StoreStealth" -- L-616 : lampe qui dit vrai (cône en 3D, lampe dans le HumanoidRootPart, ombres)
 local CODE_LIGHT_SUFFIX = "_Code" -- la SpotLight de remplacement : <LampName>_Code
+local CONE_SWITCH = "GuardLightCone" -- Cantin 05/12 : cône de lumière dessiné chez les clients (GuardLightConeController)
 
 export type State = "Stroll" | "Watch" | "Call"
 
@@ -222,6 +223,11 @@ local function tuneLamps(gauge: Gauge, list: { Instance })
 	spot.Face = Enum.NormalId.Front
 	spot.Shadows = if stealth and s ~= nil then s.LampShadows == true else false
 	spot.Brightness = if stealth and s ~= nil then s.LampBrightness else c.FallbackBrightness
+	-- Cantin (05/12, cône de lumière : Features.GuardLightCone) : lampe du code plus forte (Config/Guards.LightCone).
+	local cone = (Guards :: any).LightCone
+	if cone ~= nil and type(cone.LampBrightness) == "number" and Switch.On(CONE_SWITCH) then
+		spot.Brightness = cone.LampBrightness
+	end
 end
 
 local function setLamp(gauge: Gauge, on: boolean)
