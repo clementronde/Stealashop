@@ -423,33 +423,35 @@ local Unbox = {
 		},
 		-- Cantin 06/12, suite de L-600 (Features.UnboxItemRoll / UnboxItemRollDev ; Shared/UnboxPlan.roll, Reveal/Unbox) :
 		-- V0 Cantin 06/12, valeurs d'aperçu (rythme et fréquence des feintes à choisir en Play). Colis de rayon de magasin
-		-- PNJ seulement : à la place des silhouettes, un objet à la fois au-dessus du colis ouvert (il reste jusqu'à la
-		-- révélation), pris parmi les objets des zones d'avant (zone 1 : ceux de la zone 1), de plus en plus vite, puis
-		-- l'objet gagné (celui du serveur). Tout tient dans le temps des silhouettes (UnboxPlan.rollWindow : même durée,
-		-- même instant de révélation). Feinte : un objet se pose FeintPause s, le son se coupe, le colis tressaute, puis
-		-- FeintAfter objets défilent vite avant l'objet gagné. Panneau admin (RollSection) : Natural, Normal ou Feint.
+		-- PNJ seulement : à la place des silhouettes, des objets pris parmi ceux des zones d'avant (zone 1 : ceux de la
+		-- zone 1), de plus en plus vite, puis l'objet gagné (celui du serveur). Tout tient dans le temps des silhouettes
+		-- (UnboxPlan.rollWindow : même durée, même instant de révélation).
+		-- Retour de Cantin (06/12, « il faut que ça garde l'animation de base ») : tout le reste est l'animation des
+		-- silhouettes, avec leurs réglages (SilhouetteFit, SilhouetteGrow, SilhouetteShake, SilhouetteSound, SuspenseSound,
+		-- Fx.Silhouette, Fx.Puff, Fx.Overexpose, Zoom…, Edge…) : le colis éclate et disparaît, les objets passent à la
+		-- place des silhouettes, le dernier (l'objet gagné) tremble puis devient blanc. Seuls changent : les objets et leur
+		-- rythme (ci-dessous), les objets en couleurs (pas noirs), ni cote ni nom de rareté avant la révélation, et la
+		-- feinte : un objet reste posé FeintPause s, les sons se coupent, il sursaute (FX_Unbox_Puff, zoom et bords comme
+		-- à un « UPGRADE! »), puis FeintAfter objets défilent vite avant l'objet gagné.
+		-- Panneau admin (RollSection) : Natural, Normal ou Feint.
 		ItemRoll = {
 			Count = 8, -- objets du défilement, le dernier compris (l'objet gagné, ou celui de la feinte)
 			MinCount = 4, -- temps trop court (Commun : 0,6 s) : objets retirés jusqu'à ce nombre, puis tout accéléré d'autant
 			FirstInterval = 0.32, -- s, entre le 1er et le 2e objet
 			LastInterval = 0.09, -- s, entre les deux derniers, et entre les objets qui suivent la feinte
 			Curve = 1.5, -- forme : 1 = la vitesse monte régulièrement ; plus grand = les premiers restent lents plus longtemps
-			Land = 0.2, -- s, l'objet gagné seul au-dessus du colis, puis la surexposition (Overexpose) et la révélation
-			FirstHoldMax = 0.5, -- s, temps en trop : le premier objet reste jusqu'à ceci de plus, le reste passe avant lui
+			Land = 0.2, -- s, l'objet gagné tremble (SilhouetteShake), puis la surexposition (Overexpose) et la révélation
+			-- s, temps en trop (Légendaire et plus) : le premier objet reste jusqu'à ceci de plus, le reste passe avant lui,
+			-- scène vide. 10 : tout le temps en trop va au premier objet, qui apparaît dès la fin de l'éclatement comme la
+			-- première silhouette (avant : 0,5, le colis ouvert attendait seul ; il disparaît maintenant à l'éclatement).
+			FirstHoldMax = 10,
 			FeintChance = 0.25, -- V0 proposée, à choisir en Play : part des ouvertures avec feinte (tirage local décoratif)
-			FeintPause = 0.35, -- s, l'objet de la feinte reste posé, sans le son du défilement
-			FeintAfter = { 2, 3 }, -- objets rapides après le tressautement (tirage local entre les deux)
-			FeintCutDelay = 0, -- s après la pose de l'objet de la feinte, le son du défilement se coupe (net, sans fondu)
-			JoltForce = 1, -- tressautement du colis (réaction Jump : React.Jump × ceci)
-			Fit = 2.4, -- studs, plus grand côté de chaque objet montré (comme SilhouetteFit)
-			Above = 0.4, -- studs entre le haut du colis et le pied de l'objet
-			Hop = 0.35, -- studs, petit saut de l'objet qui apparaît…
-			HopTime = 0.08, -- s, … retombé en ce temps
-			Tremble = 0.03, -- studs, le colis tremble pendant le défilement (pas pendant la pause de la feinte)
-			TickSound = "Unbox_OddsTick", -- à chaque objet (son du compteur, en attendant un son de Clément)…
-			TickPitch = 0.25, -- … PlaybackSpeed de 1 à 1 + ceci sur le défilement (0 : le son tel quel)
-			RunSound = "Unbox_Rattle", -- en boucle pendant le défilement ; coupé net à la feinte, repris au tressautement
-			JoltSound = "Unbox_Kick", -- au tressautement
+			FeintPause = 0.35, -- s, l'objet de la feinte reste posé, sans les sons du défilement (sursaut compris)
+			FeintAfter = { 2, 3 }, -- objets rapides après le sursaut (tirage local entre les deux)
+			FeintCutDelay = 0, -- s après la pose de l'objet de la feinte, les sons du défilement se coupent (net, sans fondu)
+			JoltHop = 0.35, -- studs, sursaut de l'objet posé de la feinte…
+			JoltTime = 0.12, -- s, … monté et retombé en ce temps, à la fin de sa pause (au plus la moitié de la pause)
+			JoltSound = "Unbox_Kick", -- au sursaut
 		},
 		SilhouetteSound = "Unbox_Silhouette", -- L-229
 		SuspenseSound = "Unbox_Suspense", -- L-229

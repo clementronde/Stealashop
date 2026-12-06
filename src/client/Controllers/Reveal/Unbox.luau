@@ -27,8 +27,9 @@
 --   Silhouettes  une silhouette noire par rareté, de la plus basse à la rareté gagnée (objets de la zone, la dernière
 --                est le vrai objet, qui tremble) : FX_Unbox_Silhouette, FX_Unbox_Puff, nom de la rareté, zoom, bords ;
 --   Roll         Cantin 06/12 (Features.UnboxItemRoll, colis de rayon de magasin PNJ) : à la place de Silhouettes, pendant
---                le même temps, un objet des zones d'avant à la fois au-dessus du colis (gardé à l'éclatement), de plus
---                en plus vite, parfois une feinte (pose, son coupé, tressautement), puis l'objet gagné (New.ItemRoll) ;
+--                le même temps et avec leur présentation (même place, taille, effets, zoom, bords, sons ; le dernier
+--                tremble), des objets des zones d'avant en couleurs, de plus en plus vite, sans cote ni nom de rareté,
+--                parfois une feinte (objet posé, sons coupés, sursaut), puis l'objet gagné (New.ItemRoll) ;
 --   Overexpose   la dernière silhouette toute blanche, puis évènement « Reveal » (RevealController montre l'objet,
 --                BB_Reveal, ses sons) ; Unbox.OnReveal : FX_Unbox_Reveal, zoom et bords plus forts, cote finale ;
 --   After        évènement « Done » après AfterReveal : RevealController enchaîne sur sa croissance (Grow<Classe>).
@@ -322,17 +323,13 @@ export type State = {
 	silhouetteHome: CFrame,
 	-- Cantin 06/12 (Features.UnboxItemRoll) : défilement d'objets. roll : son plan (UnboxPlan.roll), nil : les silhouettes ;
 	-- rollIds, rollModels : l'objet de chaque entrée et sa copie (la dernière : l'objet gagné) ; rollIndex : entrée montrée
-	-- (0 : aucune) ; rollItem : la copie posée ; rollShownT : temps depuis sa pose ; rollRun : son du défilement en cours ;
-	-- rollCut : coupé par la feinte ; rollJolted : tressautement fait ; rollLift : hauteur du saut du colis (poseBox),
-	-- que l'objet montré suit.
+	-- (0 : aucune), sa copie est dans `silhouette` (même place et même pose que les silhouettes) ; rollSounds : sons des
+	-- objets déjà passés, que la feinte coupe ; rollCut : coupés ; rollJolted : sursaut de l'objet de la feinte fait.
 	roll: UnboxPlan.Roll?,
-	rollLift: number,
 	rollIds: { string },
 	rollModels: { Model },
 	rollIndex: number,
-	rollItem: Model?,
-	rollShownT: number,
-	rollRun: Sound?,
+	rollSounds: { Sound },
 	rollCut: boolean,
 	rollJolted: boolean,
 	spin: number,
@@ -808,18 +805,7 @@ local function poseBox(state: State, dt: number)
 		local k = if state.chargeTime > 0 then math.clamp(state.t / state.chargeTime, 0, 1) else 1
 		local amplitude = (REACT.Tremble + REACT.TrembleStep * state.index) * k
 		offset += Vector3.new((math.random() - 0.5) * 2 * amplitude, 0, (math.random() - 0.5) * 2 * amplitude)
-	elseif state.phase == "Roll" then
-		-- Cantin 06/12 (UnboxItemRoll) : le colis ouvert tremble pendant le défilement, immobile pendant la pause de la feinte.
-		local roll = state.roll
-		local feintAt, joltAt = if roll then roll.FeintAt else nil, if roll then roll.JoltAt else nil
-		if not (feintAt and joltAt and state.t >= feintAt and state.t < joltAt) then
-			local amplitude = New.ItemRoll.Tremble
-			offset += Vector3.new((math.random() - 0.5) * 2 * amplitude, 0, (math.random() - 0.5) * 2 * amplitude)
-		end
 	end
-	-- Retour de Cantin (06/12) : l'objet montré saute avec le colis au tressautement de la feinte (rollFoot), au lieu
-	-- que le colis monte dedans.
-	state.rollLift = offset.Y
 	local scale = state.boxScale0 * state.tierScale * (1 - squash)
 	if math.abs(scale - state.appliedScale) > 1e-3 then
 		state.appliedScale = scale
@@ -837,9 +823,7 @@ local function poseBox(state: State, dt: number)
 			lid:PivotTo(frame * rest * CFrame.new(0, REACT.LidLift * lidUp, 0) * CFrame.Angles(REACT.LidTilt * lidUp, 0, 0))
 		end)
 	end
-	if state.phase ~= "Roll" then -- Cantin 06/12 : pendant le défilement, l'ancre suit l'objet montré (showRollItem)
-		state.anchor.CFrame = CFrame.new(pivot.Position + UP * math.max(state.boxHeight * state.tierScale - New.OddsBelowTop, 0))
-	end
+	state.anchor.CFrame = CFrame.new(pivot.Position + UP * math.max(state.boxHeight * state.tierScale - New.OddsBelowTop, 0))
 end
 
 -- a462 (L-356 Q4, UnboxPlan.boxClimbs) : modèle BOX_<Rareté> de Clément (ReplicatedStorage/Assets), ou nil.
@@ -1565,9 +1549,16 @@ local function showSilhouette(state: State, index: number)
 end
 
 -- Défilement d'objets (Cantin 06/12, suite de L-600 ; Features.UnboxItemRoll, New.ItemRoll, UnboxPlan.roll) ----------
--- À la place des silhouettes, pour un colis de rayon de magasin PNJ : un objet à la fois au-dessus du colis ouvert (il
--- n'est plus retiré à l'éclatement), des zones d'avant, puis l'objet gagné (ctx.ItemId, celui du serveur) ; la phase
--- « Roll » dure exactement ce que durait « Silhouettes », puis la surexposition et la révélation d'avant. Décoratif.
+-- À la place des silhouettes, pour un colis de rayon de magasin PNJ : des objets des zones d'avant, puis l'objet gagné
+-- (ctx.ItemId, celui du serveur) ; la phase « Roll » dure exactement ce que durait « Silhouettes », puis la surexposition
+-- et la révélation d'avant. Décoratif.
+-- Retour de Cantin (06/12, « il faut que ça garde l'animation de base ») : tout le reste est l'animation des silhouettes
+-- (showSilhouette). Le colis éclate et disparaît, chaque objet est posé à leur place (state.base, copie dans
+-- state.silhouette : il tourne, le dernier est posé à sa taille de révélation et tremble), avec leur taille
+-- (SilhouetteFit, + SilhouetteGrow par objet), leurs effets (FX_Unbox_Silhouette, FX_Unbox_Puff), leur zoom et leurs
+-- bords (flash), leurs sons (SilhouetteSound de plus en plus aigu, SuspenseSound au dernier) et leur surexposition.
+-- Seuls changent : les objets montrés et leur rythme (UnboxPlan.roll), les objets en couleurs (pas noirs), ni cote ni
+-- nom de rareté avant la révélation, et la feinte (objet posé, sons coupés, sursaut, puis des objets rapides).
 
 local NPC_STORE_TAG = "NPCStore" -- Contract/Tags
 
@@ -1602,16 +1593,29 @@ local function rollPool(ctx: Context, zone: number): { string }
 	return pool
 end
 
--- Copie montrée d'un objet, en couleurs, plus grand côté New.ItemRoll.Fit ; sans modèle : un bloc à la couleur de `rarity`.
-local function rollModel(itemId: string, rarity: string): Model
+-- Copie montrée de l'objet `itemId`, en couleurs (les silhouettes : en noir), à la taille des silhouettes : la
+-- `index`-ième a SilhouetteFit de plus grand côté, + SilhouetteGrow par objet ; `last` (l'objet gagné) : sa taille de
+-- révélation (ctx.ItemScale), comme la dernière silhouette. Sans modèle : un bloc à la couleur de `rarity`.
+local function rollModel(ctx: Context, itemId: string, rarity: string, index: number, last: boolean): Model
 	local template = itemTemplate(itemId)
 	local model = if template then asModel(template:Clone()) else block(Vector3.new(1.2, 1.6, 1.2), colorOf(rarity))
 	inert(model)
 	model.Name = "UnboxRollItem"
-	local size = extents(model)
-	local longest = math.max(size.X, size.Y, size.Z, 0.1)
-	scaleTo(model, scaleOf(model) * New.ItemRoll.Fit / longest)
+	if last then
+		scaleTo(model, scaleOf(model) * ctx.ItemScale)
+	else
+		local size = extents(model)
+		local longest = math.max(size.X, size.Y, size.Z, 0.1)
+		scaleTo(model, scaleOf(model) * New.SilhouetteFit * (1 + New.SilhouetteGrow * (index - 1)) / longest)
+	end
 	return model
+end
+
+-- Rareté de l'objet `index` du défilement (couleur de ses effets et des bords, force du zoom) : la sienne ; l'objet
+-- gagné : la rareté gagnée.
+local function rollRarity(state: State, index: number): string
+	local def = Items.ById[state.rollIds[index]]
+	return if index < #state.rollIds and def then def.Rarity else state.ctx.Rarity
 end
 
 -- Begin : le plan du défilement (state.roll), ou rien (les silhouettes) : coupé, pas un rayon de magasin PNJ, zone
@@ -1643,123 +1647,130 @@ local function setupRoll(state: State)
 	local roll = UnboxPlan.roll(UnboxPlan.rollWindow(state.silhouetteCount, state.silhouetteStep), feint, after)
 	local ids = UnboxPlan.rollPick(pool, #roll.Times - 1, seed)
 	table.insert(ids, ctx.ItemId)
-	local models: { Model } = {}
-	for index, id in ids do
-		local def = Items.ById[id]
-		models[index] = rollModel(id, if index < #ids and def then def.Rarity else ctx.Rarity)
-	end
 	state.roll = roll
 	state.rollIds = ids
-	state.rollModels = models
-end
-
--- Pied de l'objet montré : au-dessus du colis (posé au sol), tourné comme l'objet le sera à sa révélation.
-local function rollFoot(state: State): CFrame
-	local top = if state.box then boxTop(state) else state.base.Position
-	return CFrame.new(top + UP * (New.ItemRoll.Above + state.rollLift)) * state.base.Rotation
-end
-
--- Son du défilement (RunSound) en boucle, arrêté en fondu à l'objet gagné ou à la révélation (« Roll »).
-local function startRollRun(state: State)
-	local played = startSound(state, New.ItemRoll.RunSound, "Roll")
-	state.rollRun = played
-	if played then
-		pcall(function()
-			played.Looped = true
-		end)
+	for index, id in ids do
+		state.rollModels[index] = rollModel(ctx, id, rollRarity(state, index), index, index >= #ids)
 	end
 end
 
--- Feinte : le son du défilement se coupe net (sans fondu).
-local function cutRollRun(state: State)
+-- L'objet gagné et l'objet de la feinte sont posés comme l'objet le sera à sa révélation (la dernière silhouette) ; les
+-- autres tournent (state.spin), comme les silhouettes.
+local function rollPosed(roll: UnboxPlan.Roll, index: number): boolean
+	local kind = roll.Kinds[index]
+	return kind == "Real" or kind == "Feint"
+end
+
+-- Feinte : durée (s) du sursaut de l'objet posé, pris sur la fin de sa pause (au plus la moitié) : il retombe à JoltAt,
+-- quand les objets rapides repartent.
+local function joltTime(roll: UnboxPlan.Roll): number
+	return math.min(math.max(New.ItemRoll.JoltTime, 0), roll.Pause / 2)
+end
+
+-- Feinte : les sons des objets déjà passés se coupent net (sans fondu) ; le silence dure jusqu'au sursaut.
+local function cutRoll(state: State)
 	state.rollCut = true
-	local played = state.rollRun
-	state.rollRun = nil
-	if played then
-		state.running[played] = nil
+	for _, played in state.rollSounds do
 		pcall(function()
 			played:Stop()
 			played:Destroy()
 		end)
 	end
+	table.clear(state.rollSounds)
 end
 
+-- showSilhouette pour l'objet `index` du défilement : même place (state.base), même ancre, mêmes effets, zoom, bords et
+-- sons. Pas de noir, ni nom de rareté ni cote : ils viennent avec l'objet gagné, à la révélation (Cantin 06/12).
 local function showRollItem(state: State, index: number)
 	local roll = state.roll
 	if roll == nil then
 		return
 	end
-	local R = New.ItemRoll
-	local previous = state.rollItem
-	if previous then
-		state.rollItem = nil
-		previous:Destroy()
-	end
-	state.rollIndex = index
-	state.rollShownT = 0
+	dropSilhouette(state)
+	local last = index >= #roll.Times
 	local kind = roll.Kinds[index]
+	local rarity = rollRarity(state, index)
+	state.rollIndex = index
+	state.silhouetteHome = state.base
 	local model = state.rollModels[index]
 	if model then
-		local foot = rollFoot(state)
-		pcall(function()
-			model:PivotTo(foot + UP * R.Hop)
-		end)
+		model:PivotTo(state.base * CFrame.Angles(0, if rollPosed(roll, index) then 0 else state.spin, 0))
 		model.Parent = state.ctx.Folder
-		state.rollItem = model
-		state.anchor.CFrame = CFrame.new(foot.Position + UP * math.max(extents(model).Y - New.OddsBelowTop, 0))
-		if index == 1 then
-			spawnFx(state, New.Fx.Puff, CFrame.new(foot.Position), nil, WHITE, true)
-		end
+		state.silhouette = model
 	end
-	local pitch = if R.TickPitch ~= 0 then 1 + R.TickPitch * (index - 1) / math.max(#roll.Times - 1, 1) else nil
-	sound(state, R.TickSound, pitch)
-	if index == 1 then
-		startRollRun(state)
+	local top = silhouetteTop(state)
+	local center = state.base.Position:Lerp(top, 0.5)
+	state.anchor.CFrame = CFrame.new(top - UP * New.OddsBelowTop)
+	local color = colorOf(rarity)
+	spawnFx(state, New.Fx.Silhouette, CFrame.new(center), nil, color, true)
+	spawnFx(state, New.Fx.Puff, CFrame.new(center), nil, color, true)
+	flash(state, rarity, false)
+	local played = sound(state, New.SilhouetteSound, 1 + 0.06 * (index - 1))
+	if played and roll.CutAt and not state.rollCut and (kind == "Roll" or kind == "Feint") then
+		table.insert(state.rollSounds, played) -- la feinte le coupera
 	end
-	if kind == "Real" then
-		stopSounds(state, "Roll") -- l'objet gagné se pose : le défilement s'arrête en fondu
-		state.rollRun = nil
+	if last then
+		sound(state, New.SuspenseSound)
 	end
 end
 
--- Chaque image de la phase « Roll » : objets à leur instant, coupure et tressautement de la feinte, petit saut de l'objet.
-local function stepRoll(state: State, dt: number)
+-- Chaque image de la phase « Roll » : objets à leur instant ; feinte : sons coupés (CutAt), puis sursaut de l'objet posé
+-- (FX_Unbox_Puff, zoom et bords comme à un « UPGRADE! », JoltSound ; sa hauteur : rollPose), fini à JoltAt.
+local function stepRoll(state: State)
 	local roll = state.roll
 	if roll == nil then
 		return
 	end
-	local R = New.ItemRoll
 	while state.rollIndex < #roll.Times and state.t >= roll.Times[state.rollIndex + 1] - 1e-9 do
 		showRollItem(state, state.rollIndex + 1)
 	end
 	local cutAt = roll.CutAt
 	if cutAt and not state.rollCut and state.t >= cutAt - 1e-9 then
-		cutRollRun(state)
+		cutRoll(state)
 	end
 	local joltAt = roll.JoltAt
-	if joltAt and not state.rollJolted and state.t >= joltAt - 1e-9 then
+	if joltAt and not state.rollJolted and state.t >= joltAt - joltTime(roll) - 1e-9 then
 		state.rollJolted = true
-		reactNow(state, "Jump", R.JoltForce) -- le colis tressaute (poseBox)
-		sound(state, R.JoltSound)
-		startRollRun(state)
-	end
-	local model = state.rollItem
-	if model then
-		state.rollShownT += dt
-		local k = math.clamp(state.rollShownT / math.max(R.HopTime, 1e-3), 0, 1)
-		local foot = rollFoot(state)
-		pcall(function()
-			model:PivotTo(foot + UP * (R.Hop * (1 - k) * (1 - k)))
-		end)
+		if roll.Kinds[state.rollIndex] == "Feint" then
+			local rarity = rollRarity(state, state.rollIndex)
+			local center = state.base.Position:Lerp(silhouetteTop(state), 0.5)
+			spawnFx(state, New.Fx.Puff, CFrame.new(center), nil, colorOf(rarity), true)
+			flash(state, rarity, false)
+			sound(state, New.ItemRoll.JoltSound)
+		end
 	end
 end
 
+-- Pose de l'objet montré, à chaque image (Unbox.Step) : posé ou non (rollPosed) et son décalage. L'objet gagné tremble
+-- de plus en plus jusqu'à la fin de la phase (SilhouetteShake, comme la dernière silhouette pendant Suspense) ; l'objet
+-- de la feinte sursaute de JoltHop à la fin de sa pause (joltTime).
+local function rollPose(state: State, roll: UnboxPlan.Roll): (boolean, Vector3)
+	local kind = roll.Kinds[state.rollIndex]
+	local posed = rollPosed(roll, state.rollIndex)
+	if state.phase ~= "Roll" then
+		return posed, Vector3.zero
+	end
+	if kind == "Real" then
+		local amplitude = New.SilhouetteShake * math.clamp((state.t - roll.RealAt) / math.max(roll.Window - roll.RealAt, 1e-3), 0, 1)
+		return posed, Vector3.new((math.random() - 0.5) * 2 * amplitude, 0, (math.random() - 0.5) * 2 * amplitude)
+	elseif kind == "Feint" then
+		local span = joltTime(roll)
+		local f = if span > 0 then (state.t - ((roll.JoltAt or roll.Window) - span)) / span else -1
+		return posed, if f > 0 and f < 1 then UP * (New.ItemRoll.JoltHop * math.sin(math.pi * f)) else Vector3.zero
+	end
+	return posed, Vector3.zero
+end
+
 local function dropRoll(state: State)
-	state.rollItem = nil
+	local shown = state.silhouette
+	if shown and table.find(state.rollModels, shown) then
+		state.silhouette = nil
+	end
 	for _, model in state.rollModels do
 		model:Destroy()
 	end
 	table.clear(state.rollModels)
+	table.clear(state.rollSounds)
 end
 
 -- Actions ----------------------------------------------------------------------------------------------------------
@@ -1822,9 +1833,7 @@ local function burst(state: State)
 		-- L-567 point 1 (Features.RarityVeil) : voile à la couleur de la rareté du colis qui éclate (celle de l'éclat).
 		pcall(RarityVeil.Play, state.tier)
 	end
-	if state.roll == nil then
-		dropBox(state)
-	end -- Cantin 06/12 (UnboxItemRoll) : le colis ouvert reste, les objets défilent au-dessus (retiré à la révélation)
+	dropBox(state)
 	local climbs = UnboxPlan.climbs()
 	local text = state.oddsLabel
 	if text and not climbs then
@@ -3004,13 +3013,10 @@ function Unbox.Begin(ctx: Context): State
 		silhouetteCount = math.max((rarityOf(ctx.Rarity) or Rarities.List[1]).Order, 1),
 		silhouetteHome = CFrame.new(point),
 		roll = nil,
-		rollLift = 0,
 		rollIds = {},
 		rollModels = {},
 		rollIndex = 0,
-		rollItem = nil,
-		rollShownT = 0,
-		rollRun = nil,
+		rollSounds = {},
 		rollCut = false,
 		rollJolted = false,
 		spin = 0,
@@ -3448,7 +3454,7 @@ function Unbox.Step(state: State, dt: number): string?
 			if text then
 				text.Visible = false
 			end
-			stepRoll(state, 0)
+			stepRoll(state)
 		elseif state.t >= New.BurstHold then
 			dropTool(state)
 			state.phase = "Silhouettes"
@@ -3457,14 +3463,19 @@ function Unbox.Step(state: State, dt: number): string?
 		end
 	elseif phase == "Roll" then
 		local roll = state.roll
-		stepRoll(state, dt)
+		stepRoll(state)
 		if roll == nil or state.t >= roll.Window - 1e-9 then
 			-- Même instant que la fin des silhouettes : l'objet gagné tout blanc, puis la révélation d'avant.
-			local model = state.rollItem
-			if model then
-				blacken(model, WHITE, Enum.Material.Neon)
-				local foot = model:GetPivot().Position
-				spawnFx(state, New.Fx.Overexpose, CFrame.new(foot + UP * (extents(model).Y * 0.5)), nil, colorOf(state.ctx.Rarity), true)
+			local silhouette = state.silhouette
+			if silhouette then
+				blacken(silhouette, WHITE, Enum.Material.Neon)
+				spawnFx(state, New.Fx.Overexpose, CFrame.new(state.base.Position:Lerp(silhouetteTop(state), 0.5)), nil, colorOf(state.ctx.Rarity), true)
+			end
+			if UnboxPlan.climbs() then
+				-- La cote n'a pas monté pendant le défilement (ni montrée, ni entendue) : toujours cachée, elle prend la valeur
+				-- où la dernière silhouette l'aurait laissée, pour finir à la révélation comme avant (OnReveal).
+				local count = state.silhouetteCount
+				showOdds(state, math.max(state.odds, UnboxPlan.climbSilhouette(state.ctx.Plan, count, count)))
 			end
 			state.phase = "Overexpose"
 			state.t = 0
@@ -3522,12 +3533,16 @@ function Unbox.Step(state: State, dt: number): string?
 	local silhouette = state.silhouette
 	if silhouette then
 		local shake = Vector3.zero
-		if state.phase == "Silhouettes" and state.silhouetteIndex >= state.silhouetteCount then
+		local posed = state.silhouetteIndex >= state.silhouetteCount
+		local roll = state.roll
+		if roll then
+			posed, shake = rollPose(state, roll) -- Cantin 06/12 (UnboxItemRoll) : objet du défilement
+		elseif state.phase == "Silhouettes" and posed then
 			local amplitude = New.SilhouetteShake * math.min(state.t / New.Suspense, 1)
 			shake = Vector3.new((math.random() - 0.5) * 2 * amplitude, 0, (math.random() - 0.5) * 2 * amplitude)
 		end
 		-- La dernière (le vrai objet) ne tourne pas : elle est posée comme l'objet le sera à sa révélation.
-		local angle = if state.silhouetteIndex >= state.silhouetteCount then 0 else state.spin
+		local angle = if posed then 0 else state.spin
 		pcall(function()
 			silhouette:PivotTo((state.silhouetteHome + shake) * CFrame.Angles(0, angle, 0))
 		end)
@@ -3737,7 +3752,7 @@ function Unbox.GetState(state: State): { [string]: any }
 		RollIndex = state.rollIndex,
 		RollKind = if state.roll and state.rollIndex > 0 then state.roll.Kinds[state.rollIndex] else nil,
 		RollId = if state.rollIndex > 0 then state.rollIds[state.rollIndex] else nil,
-		RollItem = state.rollItem,
+		RollItem = if state.roll then state.silhouette else nil, -- la copie montrée, à la place d'une silhouette
 		RollCut = state.rollCut,
 		RollJolted = state.rollJolted,
 		Base = state.base,
