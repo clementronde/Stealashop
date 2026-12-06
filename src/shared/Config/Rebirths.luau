@@ -35,7 +35,10 @@
 --   Rebirths.IncomeBonus   0.5 : +50 % de revenus permanents par renaissance, additionnés
 --   Rebirths.CashGrowth    1.3 (V0, non simulé) : au-delà du tableau, l'argent requis ×1,3 à chaque fois
 --   Rebirths.KeepItems     3 : objets gardés à la renaissance (Partie 2 ; règle de choix dans RebirthService)
---   Rebirths.Tiers         les 10 lignes du tableau, dans l'ordre (Tiers[n].Level = n) ; la 10e est
+--   Rebirths.RequiredHeistZone   Cantin (06/12) : zone qu'il faut avoir braquée pour renaître (record BestHeistZone du
+--                          profil ; RebirthService refuse, RebirthController le dit dans Hint) ; 6 avec la table 2 de
+--                          l'économie (Config/Economy, RebirthRequiredHeistZone), nil avec la table 1 : aucun verrou
+--   Rebirths.Tiers        les 10 lignes du tableau, dans l'ordre (Tiers[n].Level = n) ; la 10e est
 --                          la ligne « 10 et suivantes »
 --   Rebirths.Title         billboard du titre (nom, texte, palier de départ) ; voir plus bas
 --   Rebirths.Get(level) -> Tier?
@@ -80,6 +83,12 @@ local ECO: any = Economy.Override
 -- que Features.RebirthBT est false (Economy.RebirthAllowed : montants de la table 2 à resimuler). Seule lecture de
 -- ces interrupteurs : RebirthService, RebirthController et le HUD lisent Rebirths.Enabled.
 local ENABLED: boolean = Features.Rebirth == true and Economy.RebirthAllowed ~= false
+-- Cantin (06/12) : verrou de zone de la table 2 (Economy, RebirthRequiredHeistZone) ; table 1 ou sans le module : aucun.
+local REQUIRED_HEIST_ZONE: number? = if ECO ~= nil then ECO.RebirthRequiredHeistZone else nil
+assert(
+	REQUIRED_HEIST_ZONE == nil or (type(REQUIRED_HEIST_ZONE) == "number" and REQUIRED_HEIST_ZONE >= 1 and REQUIRED_HEIST_ZONE % 1 == 0),
+	"Config.Rebirths : RebirthRequiredHeistZone de Config/Economy doit être un entier ≥ 1"
+)
 
 export type Tier = {
 	Level: number, -- numéro de la renaissance (1 = la première)
@@ -302,6 +311,8 @@ local Rebirths = {
 	IncomeBonus = INCOME_BONUS,
 	CashGrowth = CASH_GROWTH,
 	KeepItems = KEEP_ITEMS,
+	-- Cantin (06/12) : zone à avoir braquée pour renaître (table 2), nil sans verrou (table 1).
+	RequiredHeistZone = REQUIRED_HEIST_ZONE,
 	Tiers = TIERS,
 	Title = TITLE,
 	Get = get,

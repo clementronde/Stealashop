@@ -91,6 +91,9 @@ export type Table = {
 	SkillPrices: { [string]: { number } },
 	-- Config/Rebirths : Cash des renaissances 1 à 10.
 	RebirthCash: { number },
+	-- Config/Rebirths.RequiredHeistZone (Cantin, 06/12) : zone qu'il faut avoir braquée pour renaître (record BestHeistZone
+	-- du profil, RebirthService) ; nil (table 1) : aucune.
+	RebirthRequiredHeistZone: number?,
 	-- Config/Chase.Zone1SpeedRequired : ce que donne l'étape « Train » du tutoriel (10 s de tapis au niveau 1).
 	Zone1SpeedRequired: number,
 	-- Config/Leaderboard : classement Speed rangé en logarithme (comme Income) ; suffixe du nom des OrderedDataStore
@@ -257,6 +260,9 @@ local TABLE_2: Table = {
 	},
 	-- V0 d'attente : la renaissance est coupée avec cette table (Features.RebirthBT), à resimuler (a497 : courbe).
 	RebirthCash = { 120e12, 3e15, 8e15, 12e15, 16e15, 19e15, 30e15, 43e15, 46e15, 55e15 },
+	-- Cantin (06/12, V0 de la proposition du 06/12) : avec cette table, renaître demande d'avoir braqué la zone 6 (aussi
+	-- dans la table du poids V2, copie de celle-ci). Ferme le raccourci d'une Légendaire de zone 6 volée à un joueur.
+	RebirthRequiredHeistZone = 6,
 	Zone1SpeedRequired = 60,
 	LeaderboardSpeedLog = true,
 	LeaderboardSuffix = "_E2",

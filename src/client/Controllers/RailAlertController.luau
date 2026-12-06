@@ -18,7 +18,8 @@
 --                                  attribut Rebirths posé (RebirthService), RebirthItemOwned vrai (objet requis
 --                                  hors sol, revu chaque seconde par le serveur) et attribut Cash au moins égal
 --                                  à l'argent du palier suivant (Config/Rebirths). Même règle que ConfirmButton
---                                  (RebirthController) ; l'argent des plaques n'est pas compté.
+--                                  (RebirthController) ; l'argent des plaques n'est pas compté. Cantin (06/12) :
+--                                  éteinte aussi tant que RebirthZoneReady est false (verrou de zone, table 2).
 --   SkillTreeButton.SkillTreeAlert une amélioration achetable : une compétence ouverte (OpensWhen), niveau
 --                                  suivant codé (Coded), avec un prix, pas au maximum, et l'argent du joueur
 --                                  (attribut Cash) au moins égal à ce prix. Même règle que l'écran
@@ -55,6 +56,7 @@ local REBIRTH_ALERT = "RebirthAlert"
 local SKILL_TREE_ALERT = "SkillTreeAlert"
 local CASH_ATTRIBUTE = "Cash" -- DataService
 local REBIRTH_OWNED_ATTRIBUTE = "RebirthItemOwned" -- RebirthService (vague 72)
+local REBIRTH_ZONE_ATTRIBUTE = "RebirthZoneReady" -- RebirthService (Cantin, 06/12) : false = zone demandée pas braquée
 -- Objet sous antivol posé au sol (UnboxService, vague 31).
 local FLOOR_ITEM_TAG = "FloorItem"
 local OWNER_ATTRIBUTE = "OwnerUserId"
@@ -108,6 +110,10 @@ local rebirthsConfig: any = nil
 local function rebirthPending(): boolean
 	local done = SkillTree.RebirthsOf(localPlayer:GetAttribute(SkillTree.RebirthsAttribute))
 	if done == nil or localPlayer:GetAttribute(REBIRTH_OWNED_ATTRIBUTE) ~= true then
+		return false
+	end
+	-- Cantin (06/12) : verrou de zone de la table 2 (absent : aucun verrou), comme ConfirmButton.
+	if localPlayer:GetAttribute(REBIRTH_ZONE_ATTRIBUTE) == false then
 		return false
 	end
 	local cash = localPlayer:GetAttribute(CASH_ATTRIBUTE)

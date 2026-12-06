@@ -42,7 +42,10 @@
 --                      ou l'objet ; Ready sinon ; un appui → Confirm pendant CONFIRM_WINDOW s ; un 2e appui
 --                      envoie Rebirth(n+1) au serveur, qui décide tout (refus : un Notify)
 --       Hint           texte de Clément en Ready, HINT_CONFIRM en Confirm (a419, à la manette : Config/Gamepad.Texts.
---                      RebirthConfirm, « Press A again to rebirth », Cross sur PlayStation), HINT_LOCKED en Disabled
+--                      RebirthConfirm, « Press A again to rebirth », Cross sur PlayStation), HINT_LOCKED en Disabled ;
+--                      Cantin (06/12) : HINT_ZONE (« Rob the zone 6 first! ») en Disabled tant que l'attribut
+--                      RebirthZoneReady est false (verrou de zone de la table 2, Config/Rebirths.RequiredHeistZone ;
+--                      absent : aucun verrou). Aucun élément de l'écran n'est dédié à cette condition : seul Hint la dit
 --       KeepList.Row1  KEEP_TEXT (les 3 objets qui rapportent le plus sont gardés : le choix de Clément est
 --                      retiré, L-158) ; les autres lignes des colonnes gardent leurs textes ; L-545 (Features.RebirthKeepAll :
 --                      seul l'argent part) : rien n'est écrit, la ligne de Clément reste
@@ -110,6 +113,9 @@ local PREVIEW_LEVEL = 0
 -- Vague 51 : attributs posés par RebirthService quand la renaissance est ouverte.
 local COUNT_ATTRIBUTE = "Rebirths"
 local OWNED_ATTRIBUTE = "RebirthItemOwned"
+-- Cantin (06/12) : verrou de zone (RebirthService), posé seulement avec la table 2 de l'économie.
+local ZONE_ATTRIBUTE = "RebirthZoneReady"
+local HINT_ZONE = "Rob the zone %d first!" -- même texte que le refus du serveur (V0 du chef code)
 -- V0 proposés, absents du doc : textes et délai de la confirmation en 2 temps, ligne de la colonne Keep.
 local CONFIRM_WINDOW = 4 -- s pendant lesquelles le 2e appui confirme
 local OWNED_TEXT = "Owned!"
@@ -210,11 +216,21 @@ local function nextTier(): Rebirths.Tier?
 	return Rebirths.Get(currentLevel() + 1)
 end
 
+-- Cantin (06/12) : la zone demandée n'est pas encore braquée (attribut du serveur false ; absent : aucun verrou).
+local function zoneLocked(): boolean
+	return localPlayer:GetAttribute(ZONE_ATTRIBUTE) == false
+end
+
 -- La renaissance ouverte et possible d'après ce que le client voit (le serveur revérifie tout).
 local function canRebirth(): boolean
 	local tier = nextTier()
 	local cash = cashOf()
-	return liveCount() ~= nil and tier ~= nil and cash ~= nil and cash >= tier.Cash and localPlayer:GetAttribute(OWNED_ATTRIBUTE) == true
+	return liveCount() ~= nil
+		and tier ~= nil
+		and cash ~= nil
+		and cash >= tier.Cash
+		and localPlayer:GetAttribute(OWNED_ATTRIBUTE) == true
+		and not zoneLocked()
 end
 
 local function isArmed(): boolean
@@ -293,7 +309,8 @@ local function refresh(current: Screen)
 		end
 		if not canRebirth() then
 			armedUntil = 0
-			hint = HINT_LOCKED
+			local zone = Rebirths.RequiredHeistZone
+			hint = if zoneLocked() and zone ~= nil then string.format(HINT_ZONE, zone) else HINT_LOCKED
 		elseif isArmed() then
 			local pad = if Gamepad.IsActive() then Gamepad.Config() else nil -- a419 : « Press A again to rebirth »
 			shown, hint = "Confirm", if pad then string.format(pad.Texts.RebirthConfirm, Gamepad.KeyText(Enum.KeyCode.ButtonA)) else HINT_CONFIRM
@@ -507,6 +524,13 @@ function RebirthController.Start()
 		end
 	end)
 	localPlayer:GetAttributeChangedSignal(OWNED_ATTRIBUTE):Connect(function()
+		local current = screen
+		if current and current.gui.Parent ~= nil then
+			refresh(current)
+		end
+	end)
+	-- Cantin (06/12) : zone demandée braquée ou pas (verrou de la table 2).
+	localPlayer:GetAttributeChangedSignal(ZONE_ATTRIBUTE):Connect(function()
 		local current = screen
 		if current and current.gui.Parent ~= nil then
 			refresh(current)
