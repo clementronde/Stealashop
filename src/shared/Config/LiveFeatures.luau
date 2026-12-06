@@ -38,6 +38,7 @@ local LiveFeatures = {
 		BatFreePvPDev = true,
 		BatReachV2 = true, -- Cantin (05/12) : BatService, à chaque coup (marge de portée, angle)
 		BatReachV2Dev = true,
+		TutorialSkipInStudio = true, -- Cantin (06/12) : TutorialService.start, à chaque arrivée sur la parcelle (Studio seulement)
 		GuardScale = true, -- a518 : GuardService, à l'apparition de chaque vigile (Guard/Scale)
 		GuardScaleDev = true,
 		GuardDayPatrol = true, -- a518 : GuardService, à chaque image (Guard/DayPatrol : ronde posée ou retirée)
