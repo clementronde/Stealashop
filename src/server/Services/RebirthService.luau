@@ -15,10 +15,12 @@
 --
 -- Remote Rebirth(level) (client → serveur ; Net a contrôlé forme et débit) : `level` = la renaissance que le
 -- joueur confirme (renaissances faites + 1) ; une demande en retard (déjà faite, double clic) est ignorée.
--- Refus, dans l'ordre, chacun avec un Notify « Warning » et rien de changé : porte quelque chose (colis,
--- objet volé : CarryService) ; un de ses objets est en train d'être volé ; un objet ou un colis posé au sol
--- de sa boutique (« à ramasser d'abord ») ; pas l'objet requis (dans l'inventaire, sur un présentoir) ; pas
--- assez d'argent (argent + plaques de ses présentoirs).
+-- Refus, dans l'ordre, chacun avec un Notify « Warning » et rien de changé : zone pas encore braquée (Cantin, 06/12 :
+-- seulement avec Config/Rebirths.RequiredHeistZone, la table 2 de l'économie ; record BestHeistZone du profil, tenu par
+-- UnboxService et RewardService avec Features.HeistZoneReference / HeistZoneReferenceDev ; champ absent = 0, refusé) ;
+-- porte quelque chose (colis, objet volé : CarryService) ; un de ses objets est en train d'être volé ; un objet ou un
+-- colis posé au sol de sa boutique (« à ramasser d'abord ») ; pas l'objet requis (dans l'inventaire, sur un
+-- présentoir) ; pas assez d'argent (argent + plaques de ses présentoirs).
 --
 -- Ce que la renaissance fait (proposition 1.1 et 1.2, V0) :
 --   remis à zéro  argent (plaques encaissées d'abord), Speed et Strength, tapis, banc et présentoirs
@@ -57,6 +59,8 @@
 -- et, côté serveur, SkillTreeService) :
 --   Rebirths          renaissances faites (0 au départ) ; sa présence dit au client que la renaissance est ouverte
 --   RebirthItemOwned  true si le joueur a l'objet requis de la prochaine (hors sol), revu chaque seconde
+--   RebirthZoneReady  Cantin (06/12) : true si le joueur a braqué Rebirths.RequiredHeistZone (BestHeistZone), revu
+--                     chaque seconde ; nil sans verrou (table 1)
 --
 -- API (serveur) :
 --   RebirthService.IsEnabled() -> boolean
@@ -129,6 +133,7 @@ local TEST_ATTRIBUTE = "RebirthTest"
 local TEST_LEVEL_ATTRIBUTE = "RebirthTestLevel"
 local COUNT_ATTRIBUTE = "Rebirths"
 local OWNED_ATTRIBUTE = "RebirthItemOwned"
+local ZONE_ATTRIBUTE = "RebirthZoneReady" -- Cantin (06/12) : verrou de zone (Rebirths.RequiredHeistZone)
 local OWNED_REFRESH = 1 -- s entre deux contrôles de l'objet requis (V0)
 local DEFAULT_TOOL = "Fists"
 local NOTIFY_WARNING = "Warning"
@@ -136,6 +141,7 @@ local NOTIFY_INFO = "Info"
 
 -- Messages lus par le joueur (Notify), en anglais (L-036). V0, absents du doc.
 local MESSAGES = {
+	NoZone = "Rob the zone %d first!", -- Cantin (06/12, V0 du chef code)
 	Carrying = "Bring home what you are carrying first.",
 	Stolen = "One of your items is being stolen!",
 	Floor = "Pick up the items and boxes on your shop floor first.",
@@ -180,6 +186,23 @@ end
 
 local function count(player: Player): number
 	return countOf(DataService.Get(player))
+end
+
+-- Cantin (06/12) : verrou de zone (Rebirths.RequiredHeistZone, table 2 de l'économie). Le record BestHeistZone du profil
+-- (zone du magasin PNJ d'où le joueur a lui-même rapporté un objet : UnboxService ; initialisé au chargement par
+-- RewardService, Features.HeistZoneReference / HeistZoneReferenceDev) ; champ absent ou illisible : 0.
+local function heistZoneOf(data: Data): number
+	local best = (data :: any).BestHeistZone
+	if type(best) ~= "number" or best ~= best then
+		return 0
+	end
+	return best
+end
+
+-- true sans verrou (table 1), ou si le record atteint la zone demandée.
+local function zoneReady(data: Data): boolean
+	local need = Rebirths.RequiredHeistZone
+	return need == nil or heistZoneOf(data) >= need
 end
 
 ------------------------------------------------------------------------------
@@ -300,6 +323,7 @@ local function publish(player: Player)
 	if not isEnabled() then
 		player:SetAttribute(COUNT_ATTRIBUTE, nil)
 		player:SetAttribute(OWNED_ATTRIBUTE, nil)
+		player:SetAttribute(ZONE_ATTRIBUTE, nil)
 		return
 	end
 	local done = countOf(data)
@@ -310,6 +334,11 @@ local function publish(player: Player)
 	local owned = tier ~= nil and requiredUid(data, tier.ItemId) ~= nil
 	if player:GetAttribute(OWNED_ATTRIBUTE) ~= owned then
 		player:SetAttribute(OWNED_ATTRIBUTE, owned)
+	end
+	-- Cantin (06/12) : verrou de zone, seulement avec Rebirths.RequiredHeistZone (table 2) ; sinon pas d'attribut.
+	local ready: boolean? = if Rebirths.RequiredHeistZone ~= nil then zoneReady(data) else nil
+	if player:GetAttribute(ZONE_ATTRIBUTE) ~= ready then
+		player:SetAttribute(ZONE_ATTRIBUTE, ready)
 	end
 end
 
@@ -500,6 +529,15 @@ local function request(player: Player, level: any): (boolean, string?)
 	local tier = Rebirths.Get(level)
 	if tier == nil then
 		return false, "Stale"
+	end
+	-- Cantin (06/12) : verrou de zone (table 2), avant tout le reste : sans la zone braquée, rien d'autre ne sert.
+	local needZone = Rebirths.RequiredHeistZone
+	if needZone ~= nil and not zoneReady(data) then
+		if (data :: any).BestHeistZone == nil then
+			log(`{player.Name} : BestHeistZone absent du profil (Features.HeistZoneReference coupé ?), compté 0`)
+		end
+		notify(player, string.format(MESSAGES.NoZone, needZone), NOTIFY_WARNING)
+		return false, "NoZone"
 	end
 	if CarryService.IsCarrying(player) then
 		notify(player, MESSAGES.Carrying, NOTIFY_WARNING)

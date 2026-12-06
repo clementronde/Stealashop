@@ -40,7 +40,8 @@
 --   Economy.IsDev: boolean             ce serveur est le jeu DEV ou le jeu TEST (a500)
 --   Economy.IsTest: boolean            ce serveur est le jeu TEST (a500)
 --   Economy.RebirthAllowed: boolean    la renaissance peut s'allumer avec la table active (table 2 : seulement avec
---                                      Features.RebirthBT ; lu par Config/Rebirths.Enabled)
+--                                      Features.RebirthBT, ou RebirthBTDev dans le jeu DEV et TEST ; lu par
+--                                      Config/Rebirths.Enabled)
 --   Economy.VersionFor(features, gameId) -> number    le même choix pour des interrupteurs et un GameId donnés (bancs)
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
@@ -90,6 +91,9 @@ export type Table = {
 	SkillPrices: { [string]: { number } },
 	-- Config/Rebirths : Cash des renaissances 1 à 10.
 	RebirthCash: { number },
+	-- Config/Rebirths.RequiredHeistZone (Cantin, 06/12) : zone qu'il faut avoir braquée pour renaître (record BestHeistZone
+	-- du profil, RebirthService) ; nil (table 1) : aucune.
+	RebirthRequiredHeistZone: number?,
 	-- Config/Chase.Zone1SpeedRequired : ce que donne l'étape « Train » du tutoriel (10 s de tapis au niveau 1).
 	Zone1SpeedRequired: number,
 	-- Config/Leaderboard : classement Speed rangé en logarithme (comme Income) ; suffixe du nom des OrderedDataStore
@@ -256,6 +260,9 @@ local TABLE_2: Table = {
 	},
 	-- V0 d'attente : la renaissance est coupée avec cette table (Features.RebirthBT), à resimuler (a497 : courbe).
 	RebirthCash = { 120e12, 3e15, 8e15, 12e15, 16e15, 19e15, 30e15, 43e15, 46e15, 55e15 },
+	-- Cantin (06/12, V0 de la proposition du 06/12) : avec cette table, renaître demande d'avoir braqué la zone 6 (aussi
+	-- dans la table du poids V2, copie de celle-ci). Ferme le raccourci d'une Légendaire de zone 6 volée à un joueur.
+	RebirthRequiredHeistZone = 6,
 	Zone1SpeedRequired = 60,
 	LeaderboardSpeedLog = true,
 	LeaderboardSuffix = "_E2",
@@ -328,7 +335,12 @@ local WEIGHT_V2_PRICES = {
 		OfflineTime1 = { 98_000_000 },
 		OfflineTime2 = { 200e12 },
 	},
-	RebirthCash = { 600e12, 15e15, 40e15, 60e15, 80e15, 95e15, 150e15, 220e15, 230e15, 280e15 },
+	-- Cantin (06/12) : renaissance « seul l'argent part » (L-545), variante A (prudente) de la proposition du 06/12, calée au
+	-- simulateur sim-v1 (101 parties, joueur moyen ; objets demandés de Config/Rebirths, +50 % par renaissance) : la 1re
+	-- 3 h après le premier braquage de la zone 6, puis 4, 5 … 12 h de jeu entre deux (médianes mesurées avec les objets :
+	-- 27 h 00 pour la 1re, 105 h 10 pour la 10e). Avant (V0 de la règle a513) : 600T, 15Qa, 40Qa, 60Qa, 80Qa, 95Qa,
+	-- 150Qa, 220Qa, 230Qa, 280Qa. Lue seulement si la renaissance est permise avec la table 2 (RebirthBT, RebirthBTDev).
+	RebirthCash = { 250e15, 2.1e18, 6.3e18, 15e18, 29e18, 50e18, 82e18, 140e18, 210e18, 300e18 },
 }
 local TABLE_2_WEIGHT_V2: Table = table.clone(TABLE_2)
 TABLE_2_WEIGHT_V2.TreadmillCosts = WEIGHT_V2_PRICES.TreadmillCosts
@@ -400,8 +412,9 @@ local Economy = {
 	IsDev = isDevGame(GAME_ID),
 	IsTest = GameEnv ~= nil and GameEnv.IsTestFor(GAME_ID) == true,
 	DevGameId = DEV_GAME_ID,
-	-- Renaissance coupée avec la table 2 (décision de Cantin, 25/11 : à resimuler), sauf Features.RebirthBT.
-	RebirthAllowed = VERSION ~= 2 or Features.RebirthBT == true,
+	-- Renaissance coupée avec la table 2 (décision de Cantin, 25/11 : à resimuler), sauf Features.RebirthBT, ou
+	-- Features.RebirthBTDev dans le jeu DEV et le jeu TEST (Cantin, 06/12 : montants recalculés, RebirthCash).
+	RebirthAllowed = VERSION ~= 2 or Features.RebirthBT == true or (Features.RebirthBTDev == true and isDevGame(GAME_ID)),
 	VersionFor = versionFor,
 	-- a513 : le poids V2 est allumé sur ce serveur (table 2 et Features.WeightIncomeV2 / WeightIncomeV2Dev) ; la table 2
 	-- remise à l'échelle (Tables[2] quand WeightIncomeV2 est vrai) ; le même choix pour des interrupteurs donnés (bancs).
