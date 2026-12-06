@@ -1262,6 +1262,10 @@ type Hold = {
 	rescued: boolean, -- clic donné par le rattrapage
 	rescuedAt: number,
 	left: boolean, -- la souris est sortie du bouton dessiné (écrasé) pendant l'appui : Roblox peut ne plus donner son clic
+	-- ShopTabHitFix (Cantin 06/12) : point fixe d'un bouton rangé par un layout à l'appui (coin du parent, moins la
+	-- CanvasPosition si le parent est la liste) ; nil pour un bouton placé à la main.
+	refX: number?,
+	refY: number?,
 }
 
 -- a290 (L-270) : signal de clic d'un bouton (Motion.Activated), en Luau : Connect, Once, Disconnect, Connected.
@@ -1543,6 +1547,46 @@ local function inZone(hold: Hold, point: Vector2): boolean
 	return point.X >= hold.minX and point.X <= hold.maxX and point.Y >= hold.minY and point.Y <= hold.maxY
 end
 
+-- ShopTabHitFix (Cantin 06/12 : « les boutons de catégories du shop sont parfois cliquables sans que l'action ne se
+-- passe ») : un bouton rangé par un layout (onglets de UI_RobuxShop_v2, UIListLayout centré) est replacé par le layout
+-- quand son UIScale change : écrasé à 0,75, l'onglet de 162 px avance de 20 px (28 px depuis le survol), bien plus que
+-- ClickZone.StillPixels, et le relâché dans son bord écrasé était pris pour une liste qui défile (aucun clic). Allumé :
+-- le défilement d'un tel bouton se juge sur son parent (et la CanvasPosition si le parent est la liste). Interrupteur
+-- lu à chaque relâché (Shared/LiveFeatures) ; module absent (ancien arbre, banc) : éteint, comme avant.
+local function tabHitFix(): boolean
+	local ok, value = pcall(function(): any
+		local shared = ReplicatedStorage:FindFirstChild("Shared")
+		local module = if shared then shared:FindFirstChild("LiveFeatures") else nil
+		if module == nil or not module:IsA("ModuleScript") then
+			return false
+		end
+		return (require(module :: any) :: any).On("ShopTabHitFix")
+	end)
+	return ok and value == true
+end
+
+-- Point fixe d'un bouton rangé par un layout (repère d'AbsolutePosition), ou nil (placé à la main, tailles inconnues).
+local function layoutRef(button: GuiButton): (number?, number?)
+	local ok, x, y = pcall(function(): (number?, number?)
+		if not laidOut(button) then
+			return nil, nil
+		end
+		local parent = button.Parent :: any
+		local position: Vector2 = parent.AbsolutePosition
+		local rx, ry = position.X, position.Y
+		if parent:IsA("ScrollingFrame") then
+			local canvas: Vector2 = parent.CanvasPosition
+			rx -= canvas.X
+			ry -= canvas.Y
+		end
+		return rx, ry
+	end)
+	if not ok or type(x) ~= "number" or type(y) ~= "number" then
+		return nil, nil
+	end
+	return x, y
+end
+
 -- Point d'ancrage du bouton (AnchorPoint) : le UIScale de Motion met le bouton à l'échelle autour de lui.
 local function pivotOf(button: GuiButton): (number, number)
 	local size, position, anchor = button.AbsoluteSize, button.AbsolutePosition, button.AnchorPoint
@@ -1660,10 +1704,19 @@ local function settle(button: GuiButton, state: ButtonState, hold: Hold, input: 
 	if input.UserInputState == Enum.UserInputState.Cancel then
 		return
 	end
-	local rx, ry, rw, rh = realRect(button, state)
-	local px, py = rx + rw / 2, ry + rh / 2 -- a299 : même point qu'à l'appui (centre de la taille réelle)
-	if math.abs(px - hold.pivotX) > ZONE.StillPixels or math.abs(py - hold.pivotY) > ZONE.StillPixels then
-		return -- la liste a défilé pendant l'appui
+	local refX, refY = hold.refX, hold.refY
+	if refX ~= nil and refY ~= nil and tabHitFix() then
+		-- ShopTabHitFix : bouton rangé par un layout, qui bouge avec son propre UIScale ; son parent ne bouge pas.
+		local nowX, nowY = layoutRef(button)
+		if nowX == nil or nowY == nil or math.abs(nowX - refX) > ZONE.StillPixels or math.abs(nowY - refY) > ZONE.StillPixels then
+			return -- la liste a défilé pendant l'appui
+		end
+	else
+		local rx, ry, rw, rh = realRect(button, state)
+		local px, py = rx + rw / 2, ry + rh / 2 -- a299 : même point qu'à l'appui (centre de la taille réelle)
+		if math.abs(px - hold.pivotX) > ZONE.StillPixels or math.abs(py - hold.pivotY) > ZONE.StillPixels then
+			return -- la liste a défilé pendant l'appui
+		end
 	end
 	if hold.kind == TOUCH and hold.scrolls
 		and (math.abs(hold.point.X - hold.start.X) > ZONE.TouchSlop or math.abs(hold.point.Y - hold.start.Y) > ZONE.TouchSlop) then
@@ -1900,6 +1953,7 @@ local function track(button: GuiButton, state: ButtonState)
 		local x, y, w, h = realRect(button, state)
 		local px, py = x + w / 2, y + h / 2 -- a299 : centre de la taille réelle, qui ne bouge ni au UIScale ni au recentrage
 		local at = shifted(point, offset)
+		local refX, refY = layoutRef(button) -- ShopTabHitFix : nil pour un bouton placé à la main
 		state.hold = {
 			kind = kind,
 			input = input,
@@ -1917,6 +1971,8 @@ local function track(button: GuiButton, state: ButtonState)
 			rescued = false,
 			rescuedAt = -math.huge,
 			left = false,
+			refX = refX,
+			refY = refY,
 		}
 		held[button] = true
 		state.phantom = nil

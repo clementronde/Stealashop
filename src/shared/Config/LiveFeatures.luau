@@ -79,6 +79,8 @@ local LiveFeatures = {
 		TruckBoxZoneLuckDev = true,
 		UnboxItemRoll = true, -- Cantin 06/12 : Reveal/Unbox.Begin, à chaque ouverture (client seulement, décoratif)
 		UnboxItemRollDev = true,
+		ShopTabHitFix = true, -- Cantin 06/12 : UI/Motion, à chaque relâché d'un bouton rangé par un layout (client seulement)
+		ShopTabHitFixDev = true,
 	} ::{ [string]: boolean },
 	-- Qui peut se servir de la commande d'admin : la même règle que le panneau admin (AdminService.IsAdmin, réglée
 	-- dans Config/Admin : tout le monde en Studio, Admin.UserIds, rang Admin.MinGroupRank du groupe du studio) ; pas
