@@ -653,13 +653,14 @@ function UnboxPlan.itemRoll(): boolean
 end
 
 -- Défilement : l'instant (s depuis le début de la phase) où chaque objet apparaît, dans l'ordre, et sa sorte : « Roll »
--- (un objet du défilement), « Feint » (l'objet qui se pose, son coupé), « After » (un objet rapide après le
--- tressautement), « Real » (l'objet gagné, toujours le dernier). Window : durée de la phase (celle des silhouettes) ;
+-- (un objet du défilement), « Feint » (l'objet qui se pose, sons coupés), « After » (un objet rapide après le
+-- sursaut), « Real » (l'objet gagné, toujours le dernier). Window : durée de la phase (celle des silhouettes) ;
 -- l'objet gagné apparaît à RealAt et reste Land × Factor, jusqu'à Window pile. Count : objets du défilement principal
 -- (le dernier : l'objet gagné, ou celui de la feinte) ; Factor ≤ 1 : tout accéléré pour tenir, sauf la pause de la
 -- feinte ; Pause : durée de cette pause (0 sans feinte) ; Lead : temps avant le premier objet ; FirstHold : temps en
--- plus du premier objet ; FeintAt, CutAt, JoltAt : pose de l'objet de la feinte, coupure du son, tressautement (nil
--- sans feinte).
+-- plus du premier objet ; FeintAt, CutAt, JoltAt : pose de l'objet de la feinte, coupure des sons, fin de la pause
+-- (nil sans feinte). Retour de Cantin (06/12, animation de base) : le colis a disparu à l'éclatement, c'est l'objet
+-- posé qui sursaute, à la fin de sa pause (Reveal/Unbox : de JoltAt − JoltTime à JoltAt), puis les objets rapides.
 export type Roll = {
 	Window: number,
 	Feint: boolean,
@@ -707,7 +708,7 @@ local function sum(list: { number }): number
 	return total
 end
 
--- Plan du défilement dans `window` s ; `feint` : avec feinte, `after` objets rapides après le tressautement (borné à
+-- Plan du défilement dans `window` s ; `feint` : avec feinte, `after` objets rapides après le sursaut (borné à
 -- FeintAfter). Trop long : des objets sont retirés jusqu'à MinCount (les intervalles vont toujours de FirstInterval à
 -- LastInterval), puis tout est accéléré d'autant (Factor), sauf la pause de la feinte (Pause). Trop court : le premier objet reste jusqu'à FirstHoldMax de
 -- plus, le reste du temps passe avant lui (Lead). Dans tous les cas, l'objet gagné finit à `window` pile.
