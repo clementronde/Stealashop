@@ -25,6 +25,9 @@
 --   - ForceSection (a527, Cantin 28/11) : ForceButton envoie ForceNextUnbox avec l'objet et la mutation choisis dans
 --     GiveSection (sorte Item) et le poids tapé dans WeightBox (« 10000 », « 10K ») ; ClearButton efface le choix.
 --     Absente de l'écran : un repli gris est construit sous GiveSection (seul ajout du code dans l'écran de Clément).
+--   - RollSection (Cantin 06/12, Features.UnboxItemRoll ; jeu DEV ou Studio seulement) : RollNaturalButton,
+--     RollNormalButton, RollFeintButton posent la variante du défilement d'objets de tes ouvertures (Reveal/RollChoice,
+--     local, décoratif, rien n'est envoyé au serveur). Absente : un repli gris construit sous ForceSection.
 -- Ce qui est touché dans l'écran de Clément : Enabled, Visible de AdminButton, des Selected, de MutationTitle /
 -- MutationList et des copies de Template, les textes de StatusLabel, TargetLabel et EntryName. Écran recréé
 -- (ResetOnSpawn) : rebranché, fermé.
@@ -365,6 +368,79 @@ local function forceSection(gui: ScreenGui): Instance?
 	return section
 end
 
+-- Cantin 06/12 (Features.UnboxItemRoll, aperçu) : variante du défilement d'objets imposée aux ouvertures de l'admin
+-- (Reveal/RollChoice, purement local et décoratif : ni remote, ni argent, ni tirage, ni résultat). Seulement dans le jeu
+-- DEV (Config/ProductIds.IsDev, jeu TEST compris) ou en Studio, interrupteur allumé. Boutons : variante, texte.
+local ROLL_MODES: { { button: string, mode: string, text: string } } = {
+	{ button = "RollNaturalButton", mode = "Natural", text = "Roll: natural" },
+	{ button = "RollNormalButton", mode = "Normal", text = "Roll: normal" },
+	{ button = "RollFeintButton", mode = "Feint", text = "Roll: feint" },
+}
+
+local function rollChoice(): any
+	local folder = script.Parent:FindFirstChild("Reveal")
+	local module = if folder then folder:FindFirstChild("RollChoice") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end
+
+local function rollAllowed(): boolean
+	local ok, on = pcall(function(): boolean
+		local config = Shared:WaitForChild("Config")
+		local Features = require(config:WaitForChild("Features")) :: any
+		local ProductIds = require(config:WaitForChild("ProductIds")) :: any
+		local dev = ProductIds.IsDev == true
+		if not (dev or IS_STUDIO) then
+			return false
+		end
+		return Features.UnboxItemRoll == true or (Features.UnboxItemRollDev == true and dev)
+	end)
+	return ok and on == true
+end
+
+-- RollSection de Clément, sinon un repli gris construit ici (une fois par écran), juste après ForceSection (ou
+-- GiveSection). nil hors DEV et Studio, interrupteur coupé, ou sans section où la poser.
+local function rollSection(gui: ScreenGui): Instance?
+	if not rollAllowed() then
+		return nil
+	end
+	local existing = Find.path(gui, "RollSection")
+	if existing then
+		return existing
+	end
+	local after = Find.path(gui, "ForceSection") or Find.path(gui, "GiveSection")
+	local parent = if after then after.Parent else nil
+	if after == nil or parent == nil or not after:IsA("GuiObject") then
+		reportOnce("roll", `[Admin] {SCREEN}.ForceSection introuvable : RollSection pas construite`)
+		return nil
+	end
+	local section = Instance.new("Frame")
+	section.Name = "RollSection"
+	section.BackgroundTransparency = 1
+	section.Size = UDim2.new(1, 0, 0, 0)
+	section.AutomaticSize = Enum.AutomaticSize.Y
+	section.LayoutOrder = (after :: GuiObject).LayoutOrder + 1
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.Padding = UDim.new(0.02, 0)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = section
+	for order, info in ROLL_MODES do
+		local button = Instance.new("TextButton")
+		button.Name = info.button
+		button.Size = UDim2.new(0.3, 0, 0, 44) -- 44 px : hauteur minimale d'un bouton sur téléphone
+		button.LayoutOrder = order
+		button.TextScaled = true
+		button.Text = info.text
+		button.Parent = section
+	end
+	section.Parent = parent
+	return section
+end
+
 local function bind(gui: ScreenGui)
 	local old = screen
 	if old then
@@ -475,6 +551,21 @@ local function bind(gui: ScreenGui)
 	onActivated(current, "ForceSection.ClearButton", function()
 		send("ForceNextUnbox", nil, Admin.ForceClear)
 	end)
+
+	-- Cantin 06/12 (UnboxItemRoll) : RollSection, variante du défilement de tes prochaines ouvertures (choix local, gardé
+	-- jusqu'au suivant).
+	if rollSection(gui) then
+		for _, info in ROLL_MODES do
+			onActivated(current, `RollSection.{info.button}`, function()
+				local choice = rollChoice()
+				if choice and choice.Set(info.mode) then
+					setStatus(`Unbox roll: {info.mode} (your next openings)`)
+				else
+					setStatus("Unbox roll unavailable.")
+				end
+			end)
+		end
+	end
 
 	fill(current, listOf(gui, "EventList.Template"), AdminLists.Entries("Events"), function(_id: string): boolean
 		return false

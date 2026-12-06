@@ -645,6 +645,188 @@ function UnboxPlan.prevZoneStep(count: number): number
 	return math.min(New.SilhouetteStep, New.PrevZone.MaxSpan / steps)
 end
 
+-- Cantin 06/12 (suite de L-600, aperçu DEV) : interrupteur Features.UnboxItemRoll (partout) ou UnboxItemRollDev (jeu DEV
+-- seulement) : à l'ouverture d'un colis de rayon de magasin PNJ, un défilement d'objets des zones d'avant remplace le
+-- passage des silhouettes (Config/Unbox.New.ItemRoll, Controllers/Reveal/Unbox). Décoratif : le résultat vient du serveur.
+function UnboxPlan.itemRoll(): boolean
+	return featureOn("UnboxItemRoll")
+end
+
+-- Défilement : l'instant (s depuis le début de la phase) où chaque objet apparaît, dans l'ordre, et sa sorte : « Roll »
+-- (un objet du défilement), « Feint » (l'objet qui se pose, son coupé), « After » (un objet rapide après le
+-- tressautement), « Real » (l'objet gagné, toujours le dernier). Window : durée de la phase (celle des silhouettes) ;
+-- l'objet gagné apparaît à RealAt et reste Land × Factor, jusqu'à Window pile. Count : objets du défilement principal
+-- (le dernier : l'objet gagné, ou celui de la feinte) ; Factor ≤ 1 : tout accéléré pour tenir ; Lead : temps avant le
+-- premier objet ; FirstHold : temps en plus du premier objet ; FeintAt, CutAt, JoltAt : pose de l'objet de la feinte,
+-- coupure du son, tressautement (nil sans feinte).
+export type Roll = {
+	Window: number,
+	Feint: boolean,
+	Count: number,
+	After: number,
+	Factor: number,
+	Lead: number,
+	FirstHold: number,
+	Times: { number },
+	Kinds: { string },
+	RealAt: number,
+	FeintAt: number?,
+	CutAt: number?,
+	JoltAt: number?,
+}
+
+-- Durée de la phase des silhouettes de `count` silhouettes au pas `step` (Reveal/Unbox, phase « Silhouettes » : count − 1
+-- pas, puis Suspense sur la dernière) : le temps que le défilement occupe à sa place.
+function UnboxPlan.rollWindow(count: number, step: number?): number
+	return math.max(math.floor(count) - 1, 0) * (step or New.SilhouetteStep) + New.Suspense
+end
+
+-- Les count − 1 intervalles (s) du défilement de `count` objets, de FirstInterval à LastInterval : progression
+-- géométrique (Curve = 1, la vitesse monte régulièrement) ; Curve > 1 : les premiers restent lents plus longtemps.
+function UnboxPlan.rollIntervals(count: number): { number }
+	local R = New.ItemRoll
+	local first = math.max(R.FirstInterval, 1e-3)
+	local last = math.max(R.LastInterval, 1e-3)
+	local curve = math.max(R.Curve, 0.05)
+	local m = math.max(math.floor(count) - 1, 0)
+	local out: { number } = {}
+	for k = 1, m do
+		local p = if m <= 1 then 0 else (k - 1) / (m - 1)
+		out[k] = first * (last / first) ^ (p ^ curve)
+	end
+	return out
+end
+
+local function sum(list: { number }): number
+	local total = 0
+	for _, value in list do
+		total += value
+	end
+	return total
+end
+
+-- Plan du défilement dans `window` s ; `feint` : avec feinte, `after` objets rapides après le tressautement (borné à
+-- FeintAfter). Trop long : des objets sont retirés jusqu'à MinCount (les intervalles vont toujours de FirstInterval à
+-- LastInterval), puis tout est accéléré d'autant (Factor). Trop court : le premier objet reste jusqu'à FirstHoldMax de
+-- plus, le reste du temps passe avant lui (Lead). Dans tous les cas, l'objet gagné finit à `window` pile.
+function UnboxPlan.roll(window: number, feint: boolean, after: number?): Roll
+	local R = New.ItemRoll
+	window = math.max(window, 0)
+	local count = math.max(math.floor(R.Count), 2)
+	local minCount = math.clamp(math.floor(R.MinCount), 2, count)
+	local lo, hi = R.FeintAfter[1], R.FeintAfter[2]
+	local extra = if feint then math.clamp(math.floor(after or lo), math.min(lo, hi), math.max(lo, hi)) else 0
+	local land = math.max(R.Land, 0)
+	local pause = if feint then math.max(R.FeintPause, 0) else 0
+	local last = math.max(R.LastInterval, 1e-3)
+	local function length(c: number): number
+		return sum(UnboxPlan.rollIntervals(c)) + pause + extra * last + land
+	end
+	while count > minCount and length(count) > window + 1e-9 do
+		count -= 1
+	end
+	local natural = length(count)
+	local factor = if natural > window and natural > 0 then window / natural else 1
+	local spare = math.max(window - natural * factor, 0)
+	local hold = math.min(spare, math.max(R.FirstHoldMax, 0))
+	local lead = spare - hold
+	local times: { number } = {}
+	local kinds: { string } = {}
+	local t = lead
+	local intervals = UnboxPlan.rollIntervals(count)
+	for k = 1, count do
+		times[k] = t
+		kinds[k] = "Roll"
+		if k < count then
+			t += intervals[k] * factor + (if k == 1 then hold else 0)
+		end
+	end
+	local roll: Roll = {
+		Window = window,
+		Feint = feint,
+		Count = count,
+		After = extra,
+		Factor = factor,
+		Lead = lead,
+		FirstHold = hold,
+		Times = times,
+		Kinds = kinds,
+		RealAt = t,
+		FeintAt = nil,
+		CutAt = nil,
+		JoltAt = nil,
+	}
+	if feint then
+		kinds[count] = "Feint"
+		roll.FeintAt = t
+		roll.CutAt = t + math.clamp(R.FeintCutDelay, 0, pause) * factor
+		t += pause * factor
+		roll.JoltAt = t
+		for _ = 1, extra do
+			table.insert(times, t)
+			table.insert(kinds, "After")
+			t += last * factor
+		end
+		table.insert(times, t)
+		table.insert(kinds, "Real")
+	else
+		kinds[count] = "Real"
+	end
+	roll.RealAt = t
+	return roll
+end
+
+-- Nombre de 0 (compris) à 1 (exclu) tiré du texte `text` (FNV-1a 32 bits) : le même chez tous les clients pour une même
+-- ouverture (tirages décoratifs du défilement, jamais le résultat).
+function UnboxPlan.rollHash(text: string): number
+	local h = 2166136261
+	for i = 1, #text do
+		h = bit32.bxor(h, string.byte(text, i))
+		h = (bit32.lshift(h, 24) + h * 403) % 4294967296 -- × 16777619 (2^24 + 403) sans dépasser 2^53
+	end
+	return h / 4294967296
+end
+
+-- Feinte ou non, et le nombre d'objets après elle : `forced` (réglage de l'admin, « Normal » ou « Feint ») d'abord ;
+-- sinon tirage décoratif de FeintChance sur `seed` (le même chez tous les clients).
+function UnboxPlan.rollFeint(seed: string, forced: string?): (boolean, number)
+	local R = New.ItemRoll
+	local lo, hi = math.min(R.FeintAfter[1], R.FeintAfter[2]), math.max(R.FeintAfter[1], R.FeintAfter[2])
+	local after = lo + math.min(math.floor(UnboxPlan.rollHash(seed .. "|after") * (hi - lo + 1)), hi - lo)
+	local feint = if forced == "Feint" then true
+		elseif forced == "Normal" then false
+		else UnboxPlan.rollHash(seed .. "|feint") < R.FeintChance
+	return feint, after
+end
+
+-- `n` objets du défilement pris dans `pool` (Ids, sans l'objet gagné), mélangés à partir de `seed` : tous différents
+-- tant que le pool suffit, puis le mélange recommence, jamais deux fois le même de suite. Pool vide : liste vide.
+function UnboxPlan.rollPick(pool: { string }, n: number, seed: string): { string }
+	local out: { string } = {}
+	if #pool == 0 then
+		return out
+	end
+	local round = 0
+	while #out < n do
+		round += 1
+		local deck = table.clone(pool)
+		for i = #deck, 2, -1 do
+			local j = 1 + math.floor(UnboxPlan.rollHash(`{seed}|{round}|{i}`) * i)
+			deck[i], deck[j] = deck[j], deck[i]
+		end
+		if #deck > 1 and deck[1] == out[#out] then
+			deck[1], deck[#deck] = deck[#deck], deck[1]
+		end
+		for _, id in deck do
+			if #out >= n then
+				break
+			end
+			table.insert(out, id)
+		end
+	end
+	return out
+end
+
 -- Texte « ×1.50 LUCK » (New.LuckText, comme BB_ShelfOpen.Row.Luck).
 -- a523 (L-442, Features.LuckTiers) : allumé, au format de Shared/LuckTiers (×9.99, ×99.9, ×999, ×1.5K…), le même
 -- sous ×10. Module absent (faux arbres des bancs) : le format d'avant.
