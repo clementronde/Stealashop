@@ -323,8 +323,10 @@ export type State = {
 	-- Cantin 06/12 (Features.UnboxItemRoll) : défilement d'objets. roll : son plan (UnboxPlan.roll), nil : les silhouettes ;
 	-- rollIds, rollModels : l'objet de chaque entrée et sa copie (la dernière : l'objet gagné) ; rollIndex : entrée montrée
 	-- (0 : aucune) ; rollItem : la copie posée ; rollShownT : temps depuis sa pose ; rollRun : son du défilement en cours ;
-	-- rollCut : coupé par la feinte ; rollJolted : tressautement fait.
+	-- rollCut : coupé par la feinte ; rollJolted : tressautement fait ; rollLift : hauteur du saut du colis (poseBox),
+	-- que l'objet montré suit.
 	roll: UnboxPlan.Roll?,
+	rollLift: number,
 	rollIds: { string },
 	rollModels: { Model },
 	rollIndex: number,
@@ -815,6 +817,9 @@ local function poseBox(state: State, dt: number)
 			offset += Vector3.new((math.random() - 0.5) * 2 * amplitude, 0, (math.random() - 0.5) * 2 * amplitude)
 		end
 	end
+	-- Retour de Cantin (06/12) : l'objet montré saute avec le colis au tressautement de la feinte (rollFoot), au lieu
+	-- que le colis monte dedans.
+	state.rollLift = offset.Y
 	local scale = state.boxScale0 * state.tierScale * (1 - squash)
 	if math.abs(scale - state.appliedScale) > 1e-3 then
 		state.appliedScale = scale
@@ -1651,7 +1656,7 @@ end
 -- Pied de l'objet montré : au-dessus du colis (posé au sol), tourné comme l'objet le sera à sa révélation.
 local function rollFoot(state: State): CFrame
 	local top = if state.box then boxTop(state) else state.base.Position
-	return CFrame.new(top + UP * New.ItemRoll.Above) * state.base.Rotation
+	return CFrame.new(top + UP * (New.ItemRoll.Above + state.rollLift)) * state.base.Rotation
 end
 
 -- Son du défilement (RunSound) en boucle, arrêté en fondu à l'objet gagné ou à la révélation (« Roll »).
@@ -2999,6 +3004,7 @@ function Unbox.Begin(ctx: Context): State
 		silhouetteCount = math.max((rarityOf(ctx.Rarity) or Rarities.List[1]).Order, 1),
 		silhouetteHome = CFrame.new(point),
 		roll = nil,
+		rollLift = 0,
 		rollIds = {},
 		rollModels = {},
 		rollIndex = 0,

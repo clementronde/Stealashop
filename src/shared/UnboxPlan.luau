@@ -656,12 +656,14 @@ end
 -- (un objet du défilement), « Feint » (l'objet qui se pose, son coupé), « After » (un objet rapide après le
 -- tressautement), « Real » (l'objet gagné, toujours le dernier). Window : durée de la phase (celle des silhouettes) ;
 -- l'objet gagné apparaît à RealAt et reste Land × Factor, jusqu'à Window pile. Count : objets du défilement principal
--- (le dernier : l'objet gagné, ou celui de la feinte) ; Factor ≤ 1 : tout accéléré pour tenir ; Lead : temps avant le
--- premier objet ; FirstHold : temps en plus du premier objet ; FeintAt, CutAt, JoltAt : pose de l'objet de la feinte,
--- coupure du son, tressautement (nil sans feinte).
+-- (le dernier : l'objet gagné, ou celui de la feinte) ; Factor ≤ 1 : tout accéléré pour tenir, sauf la pause de la
+-- feinte ; Pause : durée de cette pause (0 sans feinte) ; Lead : temps avant le premier objet ; FirstHold : temps en
+-- plus du premier objet ; FeintAt, CutAt, JoltAt : pose de l'objet de la feinte, coupure du son, tressautement (nil
+-- sans feinte).
 export type Roll = {
 	Window: number,
 	Feint: boolean,
+	Pause: number,
 	Count: number,
 	After: number,
 	Factor: number,
@@ -707,7 +709,7 @@ end
 
 -- Plan du défilement dans `window` s ; `feint` : avec feinte, `after` objets rapides après le tressautement (borné à
 -- FeintAfter). Trop long : des objets sont retirés jusqu'à MinCount (les intervalles vont toujours de FirstInterval à
--- LastInterval), puis tout est accéléré d'autant (Factor). Trop court : le premier objet reste jusqu'à FirstHoldMax de
+-- LastInterval), puis tout est accéléré d'autant (Factor), sauf la pause de la feinte (Pause). Trop court : le premier objet reste jusqu'à FirstHoldMax de
 -- plus, le reste du temps passe avant lui (Lead). Dans tous les cas, l'objet gagné finit à `window` pile.
 function UnboxPlan.roll(window: number, feint: boolean, after: number?): Roll
 	local R = New.ItemRoll
@@ -727,7 +729,16 @@ function UnboxPlan.roll(window: number, feint: boolean, after: number?): Roll
 	end
 	local natural = length(count)
 	local factor = if natural > window and natural > 0 then window / natural else 1
-	local spare = math.max(window - natural * factor, 0)
+	-- Retour de Cantin (06/12, « la feinte ne marche pas ») : accélérée comme le reste, la pause de la feinte tombait à
+	-- 0,16 s en Commun (0,27 s en Peu commun), aussi courte que la pose de l'objet gagné : rien ne se voyait. Elle garde
+	-- sa durée (FeintPause, au plus la moitié de la fenêtre) ; le reste est accéléré d'autant, la fin ne bouge pas.
+	local held = pause * factor
+	if feint and factor < 1 then
+		held = math.max(math.min(pause, window / 2), held)
+		local rest = natural - pause
+		factor = if rest > 0 then math.max(window - held, 0) / rest else factor
+	end
+	local spare = math.max(window - (natural - pause) * factor - held, 0)
 	local hold = math.min(spare, math.max(R.FirstHoldMax, 0))
 	local lead = spare - hold
 	local times: { number } = {}
@@ -744,6 +755,7 @@ function UnboxPlan.roll(window: number, feint: boolean, after: number?): Roll
 	local roll: Roll = {
 		Window = window,
 		Feint = feint,
+		Pause = held,
 		Count = count,
 		After = extra,
 		Factor = factor,
@@ -759,8 +771,8 @@ function UnboxPlan.roll(window: number, feint: boolean, after: number?): Roll
 	if feint then
 		kinds[count] = "Feint"
 		roll.FeintAt = t
-		roll.CutAt = t + math.clamp(R.FeintCutDelay, 0, pause) * factor
-		t += pause * factor
+		roll.CutAt = t + math.clamp(R.FeintCutDelay, 0, pause) * (if pause > 0 then held / pause else 0)
+		t += held
 		roll.JoltAt = t
 		for _ = 1, extra do
 			table.insert(times, t)
