@@ -31,7 +31,7 @@
 --
 -- API (serveur et client) :
 --   Rebirths.Enabled       a486 : la renaissance est allumée (Features.Rebirth ; avec la table 2 de l'économie,
---                          Config/Economy, seulement si Features.RebirthBT)
+--                          Config/Economy, seulement si Features.RebirthBT, ou RebirthBTDev dans le jeu DEV et TEST)
 --   Rebirths.IncomeBonus   0.5 : +50 % de revenus permanents par renaissance, additionnés
 --   Rebirths.CashGrowth    1.3 (V0, non simulé) : au-delà du tableau, l'argent requis ×1,3 à chaque fois
 --   Rebirths.KeepItems     3 : objets gardés à la renaissance (Partie 2 ; règle de choix dans RebirthService)

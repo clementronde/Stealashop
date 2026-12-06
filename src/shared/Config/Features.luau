@@ -563,6 +563,11 @@ local Features = {
 	-- la renaissance est coupée (montants à resimuler), quel que soit Features.Rebirth (Config/Rebirths.Enabled). Avec
 	-- la table 1, Features.Rebirth garde seul son effet.
 	RebirthBT = false,
+	-- Cantin (06/12) : la renaissance avec la table 2, allumée dans le jeu DEV (et TEST, Config/Economy.IsDev) seulement,
+	-- avec les montants recalculés pour la règle « seul l'argent part » (L-545 ; Config/Economy, RebirthCash de la table 2
+	-- du poids V2 : variante A, 250Qa à 300Qi). Lu par Config/Economy seul (Economy.RebirthAllowed), au chargement, comme
+	-- RebirthBT. false = la renaissance coupée avec la table 2, comme avant.
+	RebirthBTDev = true,
 	-- a486 (Cantin, 25/11 ; note d'a479, section 5) : modèle de chance « R2, sans plafond » (Config/ShelfOpen.LuckV2,
 	-- Shared/OpenLuck) : chance achetée = personnelle (×3, 30 min) × arbre (BoxLuck) × serveur ; à l'ouverture d'un
 	-- colis les taux du ×8 et du ×10 sont multipliés par elle (pris sur le ×1) et le ×N tiré aussi ; la chance du
