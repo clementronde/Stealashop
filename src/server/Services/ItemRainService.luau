@@ -342,6 +342,7 @@ local function dropOne(): boolean
 		StoreId = ItemRain.StoreId,
 		SlotId = ItemRain.SlotId,
 		Luck = luck,
+		Weight = content.Weight, -- Cantin 06/12 (Features.WeightAllBoxes) : poids tiré par DrawForZone ; coupé : nil, comme avant
 	}
 	local dropId, model = CarryService.PlaceItemDrop(payload, ground, ItemRain.Lifetime)
 	if dropId == nil then

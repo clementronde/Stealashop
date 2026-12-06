@@ -478,7 +478,7 @@ local function giftShow(zone: number?): any
 	return { Luck = 1, ScaleZone = scaleZone }
 end
 
-type Reveal = { itemId: string, startRarity: string, chance: number, effect: string?, tagZone: number?, zone: number? } -- a517 : tagZone ; 01/12 : zone du tirage
+type Reveal = { itemId: string, startRarity: string, chance: number, effect: string?, tagZone: number?, zone: number?, weight: number? } -- a517 : tagZone ; 01/12 : zone du tirage ; 06/12 (Features.WeightAllBoxes) : poids tiré, nil coupé
 
 -- L-577 : un module voisin (ToolService, ShopService) ou de Config (Tools), requis au premier don d'arme seulement (les
 -- bancs de ce service n'en ont pas besoin) ; nil s'il manque ou lève une erreur.
@@ -568,7 +568,7 @@ local function give(player: Player, data: Data, reward: Reward): (boolean, strin
 		local def = Items.ById[itemId]
 		local rarity = if def then Rarities.ById[def.Rarity] else nil
 		local name = if def then Mutations.ItemName(def.DisplayName, mutation) else tostring(itemId)
-		local reveal: Reveal = { itemId = itemId, startRarity = gift.StartRarity, chance = gift.Chance, effect = gift.Effect, tagZone = gift.TagZone, zone = gift.Zone }
+		local reveal: Reveal = { itemId = itemId, startRarity = gift.StartRarity, chance = gift.Chance, effect = gift.Effect, tagZone = gift.TagZone, zone = gift.Zone, weight = gift.Weight }
 		return true, string.format(MESSAGES.Item, if rarity then rarity.DisplayName else "", name), 0, reveal
 	elseif kind == "Boost" then
 		local minutes = reward.Minutes or 0
@@ -628,7 +628,7 @@ local function claim(player: Player, data: Data, reward: Reward, source: Source,
 		local shown: Reveal = reveal
 		task.defer(function()
 			local show = giftShow(shown.zone) -- 01/12 (Features.GiftStoreReveal) : nil, coupé : l'ouverture d'avant
-			local ok2, started = pcall(MonetizationService.StartGiftReveal, player, shown.itemId, shown.startRarity, shown.chance, shown.effect, shown.tagZone, show)
+			local ok2, started = pcall(MonetizationService.StartGiftReveal, player, shown.itemId, shown.startRarity, shown.chance, shown.effect, shown.tagZone, show, shown.weight)
 			if not (ok2 and started == true) then
 				notify(player, message, "Info")
 			end
