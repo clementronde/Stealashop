@@ -42,6 +42,15 @@ local Guards = {
 		LookStep = 0.6, -- V0 : à la pause, un pas de cette longueur vers la vitrine (Window), pour s'y tourner (studs)
 	},
 
+	-- Cantin (06/12, Features.GuardPatrolSmooth / GuardPatrolSmoothDev ; Guard/PatrolSmooth) : ronde de jour plus fluide.
+	-- Mesuré dans les 12 magasins du DEV : 10 points par tour (≈ 212 studs), un arrêt de 1,5 à 3 s à chacun (la moitié du
+	-- tour à l'arrêt), et un demi-tour (jusqu'à 165°) vers la vitrine à 4 points sur 10.
+	PatrolSmooth = {
+		PauseEvery = 3, -- V0 Cantin 06/12 : pause (DayPatrol.PauseMin à PauseMax) à un point sur 3, les autres passés en marchant (1 : à chacun, comme avant)
+		TurnSpeed = 240, -- V0 Cantin 06/12 : pivot sur place à la pause, au plus ce nombre de degrés par seconde (165° en ≈ 0,7 s)
+		ResumeTurn = 0.7, -- V0 Cantin 06/12 : les dernières secondes de la pause, il se tourne vers le point suivant (s)
+	},
+
 	-- L-426 (Features.GuardCatchRagdoll / GuardCatchRagdollDev) : attrapé par un vigile de magasin.
 	CatchRagdoll = {
 		-- V0 : le voleur part en ragdoll à l'opposé du vigile, à Speed studs/s à l'horizontale, AirTime s en l'air sur sol

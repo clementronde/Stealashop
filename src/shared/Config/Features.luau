@@ -1148,6 +1148,14 @@ local Features = {
 	ClientMarkerSounds = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ClientMarkerSoundsDev = true,
+	-- Cantin (06/12 : « le garde ne marche pas fluidement dans le magasin quand il patrouille ») : le vigile de jour en ronde
+	-- passe ses points sans s'arrêter, sauf un sur Guards.PatrolSmooth.PauseEvery ; à la pause, il pivote sur place vers la
+	-- vitrine puis vers le point suivant (TurnSpeed, ResumeTurn) au lieu d'un pas glissé ; tronçon barré par un rayon : un
+	-- seul chemin, suivi au plus loin qu'il voit. Détection, distances, vitesses et poursuite inchangées. Guard/PatrolSmooth,
+	-- lu à chaque pas de ronde (Shared/LiveFeatures). Éteint en PROD (décision C2) ; false = la ronde d'avant, exactement.
+	GuardPatrolSmooth = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GuardPatrolSmoothDev = true,
 	-- Cantin (05/12 : « lorsque l'on choppe l'item, le vigile doit nous poursuivre ») : avec GuardAlert, l'objet sorti
 	-- d'un colis d'un magasin PNJ fait partir le vigile de jour de ce magasin, vu ou pas, à la fin de la grâce de
 	-- Guards.Stealth.CarryGrace s (GuardService._ChaseOnTake) ; plafonds inchangés. Éteint en PROD (décision C2) ;
