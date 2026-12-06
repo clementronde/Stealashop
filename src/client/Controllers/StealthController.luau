@@ -9,6 +9,10 @@
 -- jamais touché : à la sortie, le joueur retrouve l'ambiance réelle du moment, nuit comprise. Les autres joueurs ne
 -- voient rien. Pendant la cinématique d'ouverture (RevealProtected), l'image revient au neutre (V0, pour l'objet).
 -- Rien n'est décidé ici ; la lecture du danger tient aussi par le faisceau et le « ? » si l'effet est faible.
+-- Cantin (06/12, Features.StealthLightOnCarry) : dès qu'il porte un objet (attribut Carrying de CarryService, posé à la
+-- prise de l'objet sorti du colis), l'image revient au neutre en FadeOut s et le reste tant qu'il porte, même dans le
+-- magasin. Fait ici et pas dans StoreHeistService.StealthStep : l'attribut StealthStore sert aussi au tuto, à la
+-- musique et au chrono caché, qui ne doivent pas changer. Interrupteur coupé : comme avant.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,6 +24,8 @@ local Guards = require(Shared:WaitForChild("Config"):WaitForChild("Guards")) :: 
 
 local ATTRIBUTE = "StealthStore" -- StoreHeistService.Stealth.Attribute
 local PROTECTED_ATTRIBUTE = "RevealProtected" -- Shared/ShelfOpenState.ProtectedAttribute
+local CARRYING_ATTRIBUTE = "Carrying" -- CarryService, sur le Player (rareté de l'objet porté)
+local LIGHT_ON_CARRY_SWITCH = "StealthLightOnCarry"
 local EFFECT_NAME = "StealthDarkness"
 
 local player = Players.LocalPlayer
@@ -116,15 +122,27 @@ local function apply(want: boolean)
 	end
 end
 
+-- Features.StealthLightOnCarry (ou …Dev dans le jeu DEV), lu à chaque appel ; module absent ou erreur : coupé.
+local function lightOnCarry(): boolean
+	local ok, on = pcall(function(): boolean
+		local module = Shared:FindFirstChild("LiveFeatures")
+		local live = if module and module:IsA("ModuleScript") then (require(module) :: any) else nil
+		return live ~= nil and live.On(LIGHT_ON_CARRY_SWITCH) == true
+	end)
+	return ok and on == true
+end
+
 local function refresh()
 	local store = player:GetAttribute(ATTRIBUTE)
 	local protected = player:GetAttribute(PROTECTED_ATTRIBUTE) == true
-	apply(type(store) == "string" and store ~= "" and not protected)
+	local carrying = player:GetAttribute(CARRYING_ATTRIBUTE) ~= nil and lightOnCarry()
+	apply(type(store) == "string" and store ~= "" and not protected and not carrying)
 end
 
 function StealthController.Start()
 	player:GetAttributeChangedSignal(ATTRIBUTE):Connect(refresh)
 	player:GetAttributeChangedSignal(PROTECTED_ATTRIBUTE):Connect(refresh)
+	player:GetAttributeChangedSignal(CARRYING_ATTRIBUTE):Connect(refresh)
 	-- Nouvelle caméra (réapparition, changement de caméra) : l'effet suit, sur l'état du moment.
 	Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
 		if effect then

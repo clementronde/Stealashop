@@ -1121,6 +1121,15 @@ local Features = {
 	StoreStealth = false,
 	-- L-616 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	StoreStealthDev = true,
+	-- Cantin (06/12 : « quand on a récupéré l'item après un colis, il ne faut plus que le magasin soit noir à
+	-- l'intérieur ») : avec StoreStealth, dès que le joueur porte un objet (attribut Carrying de CarryService), son image
+	-- assombrie revient au neutre en fondu (Guards.Stealth.Darkness.FadeOut) et ne se rassombrit pas tant qu'il porte,
+	-- même s'il reste dans le magasin. Client seulement (StealthController) : l'attribut StealthStore, la détection, la
+	-- poursuite, la grâce, le cône de lumière, la musique et le tuto ne changent pas. Lu à chaque changement
+	-- (Shared/LiveFeatures). Éteint en PROD (décision C2) ; false = image sombre tant qu'il est dans le magasin, comme avant.
+	StealthLightOnCarry = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	StealthLightOnCarryDev = true,
 	-- Cantin (06/12, audit L-566) : les effets d'aura et de trail (copies des FX_Aura_* / FX_Trail_* de Clément, pièces
 	-- WeldTo, aura et trail V0) ne sont plus clonés par le serveur sur le personnage (ils passaient par le réseau pour
 	-- tous les joueurs, même lointains) : chaque client les construit lui-même (CosmeticFxController, Shared/CosmeticFx,
