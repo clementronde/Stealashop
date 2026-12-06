@@ -51,6 +51,36 @@ local Guards = {
 		ResumeTurn = 0.7, -- V0 Cantin 06/12 : les dernières secondes de la pause, il se tourne vers le point suivant (s)
 	},
 
+	-- V0 Cantin 06/12 (« reprends le déplacement des vigiles en DEV […] contourne proprement les étagères et les murs en
+	-- ronde, en inspection et en poursuite » ; Features.GuardNavV2 / GuardNavV2Dev ; Guard/Nav). Passage du corps avant tout
+	-- déplacement direct, détour gardé, déblocage après marche sur place. Loi de vitesse V3, portée de capture, zone safe
+	-- et détection (lampe, « ? ») inchangées. Toutes les valeurs sont V0, à régler en jeu.
+	Nav = {
+		-- Largeur du corps : étendue à plat de ces pièces (taille du vigile comprise ; R15 à l'échelle 1,5 : torse de 3 studs,
+		-- ±1,5), plus Margin ; au moins MinHalfWidth, au plus le rayon d'agent du chemin (2,5 en DEV). Les bras d'un R15 ne
+		-- heurtent rien (CanCollide coupé par le Humanoid) : ils ne comptent pas.
+		BodyParts = { "HumanoidRootPart", "UpperTorso", "LowerTorso", "Torso" },
+		Margin = 0.3, -- V0 (studs)
+		MinHalfWidth = 1, -- V0 (studs)
+		Lanes = 2, -- V0 : rayons de chaque côté (en plus du centre), à ses genoux et à son centre : 10 rayons par test
+		ShrinkSides = true, -- V0 : rayons de côté arrêtés une demi-largeur avant le point (joueur collé à un rayon joignable)
+		-- V0 : en plus des rayons, une boîte de sa largeur balayée (Workspace:Blockcast) de ses genoux à BoxTop × la hauteur de
+		-- son centre (4,5 × 1,45 ≈ 6,5 studs pour le grand vigile : haut du torse) ; elle voit les planches fines des rayons
+		-- (Supérette : 2,7 et 5,3 studs du sol), qui passent entre les rayons. 0 : rayons seuls.
+		BoxTop = 1.45,
+		ClearHold = 0.15, -- V0 : poursuite, revenu en vue pendant un détour : ligne droite après ce temps de passage dégagé (s)
+		ProgressWindow = 0.5, -- V0 : fenêtre de mesure de la marche sur place (s)
+		ProgressShare = 0.25, -- V0 : bloqué s'il a parcouru moins de cette part de WalkSpeed × fenêtre
+		ArriveSlack = 2.5, -- V0 : à moins de ceci du point visé, il n'est pas « censé avancer » (studs)
+		RetryDelay = 1, -- V0 : au moins ce temps entre deux recalculs après blocage (s)
+		ForceTime = 1.5, -- V0 : après un blocage, pas de ligne droite pendant ce temps, le chemin d'abord (s)
+		FailRetry = 0.6, -- V0 : après un calcul de chemin raté, le suivant attend ce temps (s)
+		-- Relevé seulement (aucun effet sur le jeu) :
+		UTurnAngle = 120, -- demi-tour : le cap tourne de plus de ceci (degrés)…
+		UTurnWindow = 0.15, -- … en ce temps (s), en plein détour
+		PushReach = 1.5, -- poussée : bloqué avec un obstacle à moins de demi-largeur + ceci devant lui (studs)
+	},
+
 	-- L-426 (Features.GuardCatchRagdoll / GuardCatchRagdollDev) : attrapé par un vigile de magasin.
 	CatchRagdoll = {
 		-- V0 : le voleur part en ragdoll à l'opposé du vigile, à Speed studs/s à l'horizontale, AirTime s en l'air sur sol

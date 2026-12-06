@@ -1167,6 +1167,18 @@ local Features = {
 	GuardPatrolSmooth = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	GuardPatrolSmoothDev = true,
+	-- Cantin (06/12 : « reprends le déplacement des vigiles en DEV […] je veux que le vigile contourne proprement les
+	-- étagères et les murs en ronde, en inspection et en poursuite ») : avant tout déplacement direct, le corps du vigile
+	-- doit avoir la place de passer jusqu'au point visé (rayons sur sa largeur réelle) ; un détour garde son tronçon sûr
+	-- quand le calcul tarde ou rate, sinon il s'arrête (plus jamais tout droit dans un meuble) ; revenu en vue au coin
+	-- d'un rayon, ligne droite seulement si le passage reste dégagé ; marche sur place mesurée : chemin recalculé depuis
+	-- sa position réelle, avec un délai entre tentatives. Ronde et retour de nuit, vigiles de nuit, conducteurs et
+	-- policiers en poursuite passent par le même code. Loi de vitesse, portée de capture, zone safe et détection
+	-- inchangées. Guard/Nav, Config/Guards.Nav, lu à chaque pas (Shared/LiveFeatures). Éteint en PROD (décision C2) ;
+	-- false = le déplacement d'avant, exactement (seul le relevé [GuardNav] tourne, en Studio).
+	GuardNavV2 = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GuardNavV2Dev = true,
 	-- Cantin (05/12 : « lorsque l'on choppe l'item, le vigile doit nous poursuivre ») : avec GuardAlert, l'objet sorti
 	-- d'un colis d'un magasin PNJ fait partir le vigile de jour de ce magasin, vu ou pas, à la fin de la grâce de
 	-- Guards.Stealth.CarryGrace s (GuardService._ChaseOnTake) ; plafonds inchangés. Éteint en PROD (décision C2) ;

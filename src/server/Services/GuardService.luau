@@ -817,6 +817,19 @@ GuardService._PatrolSmooth = (function(): any
 	end)
 	return if ok and type(result) == "table" then result else nil
 end)() :: any
+-- Cantin (06/12, Features.GuardNavV2 ; Guard/Nav) : passage du corps avant tout déplacement direct, détour gardé, déblocage
+-- après marche sur place, relevé [GuardNav]. Absent (faux arbres des bancs plus anciens) : comme avant.
+GuardService._Nav = (function(): any
+	local ok, result = pcall(function(): any
+		return require((script.Parent :: any).Guard.Nav)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)() :: any
+-- Guard/Nav allumé (Features.GuardNavV2 / …Dev) : le module, sinon nil (le déplacement d'avant).
+GuardService._NavOn = function(): any
+	local nav: any = GuardService._Nav
+	return if nav ~= nil and nav.On() then nav else nil
+end
 -- Cantin (06/12, audit L-566, Features.ClientMarkerSounds) : Catch_Impact joué chez les joueurs proches (Npc/NearSound).
 -- Absent (faux arbres des bancs plus anciens) : MarkerSounds.play sur le serveur, comme avant.
 GuardService._NearSound = (function(): any
@@ -1231,6 +1244,9 @@ local function refreshRayFilter()
 		table.insert(list, preview)
 	end
 	rayParams.FilterDescendantsInstances = list
+	if GuardService._Nav and (GuardService._Nav.On() or GuardService._Nav.StatsOn()) then
+		GuardService._Nav.SetFilter(list) -- Cantin 06/12 (GuardNavV2) : mêmes exclusions pour les rayons du corps
+	end
 end
 
 local function clearLine(from: Vector3, to: Vector3): boolean
@@ -1257,6 +1273,9 @@ end
 
 local function stop(guard: Guard)
 	guard.humanoid:MoveTo(guard.root.Position)
+	if GuardService._Nav then
+		GuardService._Nav.Aimed(guard, nil) -- Cantin 06/12 (Guard/Nav) : arrêté, pas « censé avancer »
+	end
 end
 
 -- Avance vers `position`, sauf si elle est en zone safe : alors il s'arrête. Pas de marge : un
@@ -1272,6 +1291,9 @@ local function moveTo(guard: Guard, position: Vector3)
 		stop(guard)
 	else
 		guard.humanoid:MoveTo(position)
+		if GuardService._Nav then
+			GuardService._Nav.Aimed(guard, position) -- Cantin 06/12 (Guard/Nav) : point visé, pour la marche sur place
+		end
 	end
 end
 
@@ -1307,6 +1329,10 @@ local function computePath(guard: Guard, goal: Vector3)
 	guard.pathGoal = goal
 	local token = guard.pathToken
 	local start = guard.root.Position
+	local nav: any = GuardService._Nav
+	if nav then
+		nav.PathStarted(guard) -- Cantin 06/12 : relevé des recalculs ; demande de recalcul servie
+	end
 	task.spawn(function()
 		local ok = pcall(function()
 			guard.path:ComputeAsync(start, goal)
@@ -1315,14 +1341,23 @@ local function computePath(guard: Guard, goal: Vector3)
 		if not guard.alive or guard.pathToken ~= token then
 			return
 		end
-		if ok and guard.path.Status == Enum.PathStatus.Success then
+		local success = ok and guard.path.Status == Enum.PathStatus.Success
+		if success then
 			local waypoints = guard.path:GetWaypoints()
 			guard.waypoints = waypoints
 			guard.waypointIndex = firstWaypoint(waypoints, guard.root.Position)
 			guard.pathFailures = 0
+			if nav then
+				nav.ShowPath(guard, waypoints, nil)
+			end
+		elseif nav and nav.On() and guard.waypoints ~= nil then
+			guard.pathFailures += 1 -- Cantin 06/12 (GuardNavV2) : calcul raté, le tronçon déjà connu est gardé
 		else
 			guard.waypoints = nil
 			guard.pathFailures += 1
+		end
+		if nav then
+			nav.PathDone(guard, success, os.clock())
 		end
 	end)
 end
@@ -1340,7 +1375,9 @@ local function farthestReachable(guard: Guard, waypoints: { PathWaypoint }, inde
 	local from = guard.root.Position
 	local feet = from.Y - guard.rootHeight
 	local knee = Vector3.new(0, guard.rootHeight - KNEE_HEIGHT, 0)
-	local side = 0.75 * guard.agentRadius
+	-- Cantin 06/12 (GuardNavV2) : flancs à la largeur réelle de son corps (Guard/Nav.HalfWidth).
+	local navOn: any = GuardService._NavOn()
+	local side = if navOn then navOn.HalfWidth(guard) else 0.75 * guard.agentRadius
 	-- f70c3 (Chase.PathAvoid) : flancs aussi à hauteur des genoux, pour ne pas couper le coin d'une table basse.
 	local kneeSides = GuardService._PathAvoid ~= nil and GuardService._PathAvoid.Enabled()
 	local best = index
@@ -1359,6 +1396,7 @@ local function farthestReachable(guard: Guard, waypoints: { PathWaypoint }, inde
 				and clearLine(from + across, to + across) and clearLine(from - across, to - across)
 				and (not kneeSides or (clearLine(from + across - knee, to + across - knee)
 					and clearLine(from - across - knee, to - across - knee))))
+				or (navOn and not navOn.Reach(guard, to)) -- 06/12 (GuardNavV2) : et la boîte de son corps (planches fines)
 			then
 				break
 			end
@@ -1380,10 +1418,26 @@ end
 
 -- Suit le dernier chemin calculé ; sans chemin, ou au bout, va droit vers `goal`. `lookahead` (poursuite derrière
 -- un obstacle) : vise le plus loin des points suivants qu'il joint tout droit (farthestReachable).
+-- Cantin 06/12 (Features.GuardNavV2, Guard/Nav) : aller droit vers `goal` seulement si son corps passe ; sinon il garde
+-- le MoveTo en cours s'il passe encore, ou s'arrête (le chemin arrive). Coupé : moveTo, comme avant. Champ et non locale
+-- (limite des 200 locales).
+GuardService._NavMove = function(guard: Guard, goal: Vector3)
+	local nav: any = GuardService._NavOn()
+	if nav == nil or nav.Clear(guard, goal) then
+		moveTo(guard, goal)
+		return
+	end
+	local aim: Vector3? = nav.Aim(guard)
+	if aim ~= nil and flat(aim - guard.root.Position).Magnitude > WAYPOINT_REACHED and nav.Clear(guard, aim) then
+		return -- le MoveTo en cours passe encore : il suit son cours
+	end
+	stop(guard)
+end
+
 local function followPath(guard: Guard, goal: Vector3, lookahead: boolean?)
 	local waypoints = guard.waypoints
 	if waypoints == nil then
-		moveTo(guard, goal)
+		GuardService._NavMove(guard, goal) -- coupé : moveTo(guard, goal), tout droit
 		return
 	end
 	local position = guard.root.Position
@@ -1395,8 +1449,11 @@ local function followPath(guard: Guard, goal: Vector3, lookahead: boolean?)
 		index = farthestReachable(guard, waypoints, index)
 	end
 	guard.waypointIndex = index
+	if GuardService._Nav then
+		GuardService._Nav.ShowPath(guard, waypoints, index) -- parcours de Cantin (GuardNavCourse) seulement
+	end
 	if index > #waypoints then
-		moveTo(guard, goal)
+		GuardService._NavMove(guard, goal) -- coupé : moveTo(guard, goal)
 		return
 	end
 	local waypoint = waypoints[index]
@@ -1484,6 +1541,20 @@ end
 
 -- Le calcul de chemin en cours continue (un seul à la fois par Path) ; son résultat sera jeté.
 local function setState(guard: Guard, state: GuardState)
+	local nav: any = GuardService._Nav
+	if nav and guard.state ~= state then
+		-- Cantin 06/12 (relevé [GuardNav]) : fin d'une poursuite ou d'un tour de ronde ; début d'une poursuite.
+		if guard.state == "Patrol" then
+			nav.Finish(guard, "Inspect", os.clock())
+		end
+		if guard.state == "Chase" or guard.state == "Patrol" then
+			nav.Finish(guard, guard.state, os.clock())
+		end
+		if state == "Chase" then
+			nav.Begin(guard, "Chase", os.clock())
+		end
+		nav.ShowPath(guard, nil) -- parcours de Cantin (GuardNavCourse) : le chemin d'avant est jeté plus bas
+	end
 	guard.state = state
 	-- a518 (L-438) : vigile de jour en ronde dans son magasin ; StoreHeistService ne l'attend pas pour baisser le rideau.
 	if guard.kind == "Day" then
@@ -3226,6 +3297,9 @@ end
 
 local function chaseInSight(guard: Guard, targetRoot: BasePart, targetHumanoid: Humanoid, velocity: Vector3, now: number, targetAt: Vector3?)
 	guard.waypoints = nil -- jamais un point de chemin périmé quand il voit sa cible
+	if GuardService._Nav then
+		GuardService._Nav.ShowPath(guard, nil) -- parcours de Cantin (GuardNavCourse) : plus de chemin suivi
+	end
 	guard.lastSeen = targetRoot.Position
 	if guard.standingStill == true or flat(targetRoot.AssemblyLinearVelocity).Magnitude < 0.5 then
 		guard.seenStill = true -- a250b : approachCap
@@ -3253,6 +3327,12 @@ local function chaseInSight(guard: Guard, targetRoot: BasePart, targetHumanoid: 
 		-- a443 : pas en poursuite V3 sur un voleur qui avance encore (voir chaseStep).
 		fresh = GuardService._ClientView.StandOff(guard.root, targetRoot, fresh, targetAt)
 	end
+	local nav: any = GuardService._NavOn()
+	if nav and not nav.Clear(guard, fresh) then
+		-- Cantin 06/12 (GuardNavV2) : le point visé (au-delà du voleur, à côté d'un poteau) n'a pas la place pour son corps :
+		-- droit sur le voleur, dont le passage vient d'être vérifié (chaseStep, Nav.Gate).
+		fresh = targetAt or targetRoot.Position
+	end
 	if aim == nil or reached or flat(fresh - aim).Magnitude >= AIM_MIN_CHANGE or now >= (guard.chaseAimAt or 0) + AIM_REFRESH then
 		guard.chaseAim = fresh
 		guard.chaseAimAt = now
@@ -3268,10 +3348,28 @@ end
 local function chaseBehindObstacle(guard: Guard, goal: Vector3, now: number)
 	local waypoints = guard.waypoints
 	local pathGoal = guard.pathGoal
+	-- Cantin 06/12 (GuardNavV2, Guard/Nav) : en détour (le retour en ligne droite passera par Nav.Gate) ; recalcul aussi
+	-- après une marche sur place (depuis sa position réelle) ; un calcul raté garde le tronçon connu (computePath) et le
+	-- suivant attend Nav.FailRetry s ; sans chemin, pas de course droit dans le meuble (followPath → _NavMove).
+	local nav: any = GuardService._NavOn()
+	if nav then
+		nav.SetDetour(guard)
+		local level = math.abs(goal.Y - (guard.root.Position.Y - guard.rootHeight)) <= guard.rootHeight
+		if level and not nav.Forced(guard, now) and nav.Clear(guard, goal) then
+			-- Caché par ce que son corps traverse (rideau et porte avec GuardThroughShutter) : tout droit, sans chemin
+			-- (PathfindingService, lui, voit toujours le rideau comme un mur et ferait le tour par la porte). Seulement un
+			-- voleur à son étage (`level`) : perché ou en hauteur, le chemin décide.
+			guard.waypoints = nil
+			nav.ShowPath(guard, nil)
+			moveTo(guard, goal)
+			return
+		end
+	end
 	local stale = waypoints == nil
 		or pathGoal == nil
 		or guard.waypointIndex > #waypoints
 		or flat(goal - pathGoal).Magnitude > PATH_GOAL_DRIFT
+		or (nav ~= nil and nav.WantsRepath(guard))
 	if stale and now >= guard.nextPathAt and not guard.computing then
 		guard.nextPathAt = now + Balance.Guard.PathRecomputeInterval
 		computePath(guard, goal)
@@ -3279,7 +3377,7 @@ local function chaseBehindObstacle(guard: Guard, goal: Vector3, now: number)
 	local lastSeen = guard.lastSeen
 	if guard.waypoints == nil and lastSeen then
 		local from = guard.root.Position
-		if flat(lastSeen - from).Magnitude > WAYPOINT_REACHED and clearLine(from, lastSeen) then
+		if flat(lastSeen - from).Magnitude > WAYPOINT_REACHED and (if nav then nav.Clear(guard, lastSeen) else clearLine(from, lastSeen)) then
 			moveTo(guard, lastSeen)
 			return
 		end
@@ -3636,8 +3734,15 @@ local function chaseStep(guard: Guard, now: number)
 		end
 	end
 	if sees then
-		chaseInSight(guard, targetRoot, targetHumanoid, velocity, now, targetAt)
-		return
+		-- Cantin 06/12 (GuardNavV2, Guard/Nav) : le voir ne suffit plus, son corps doit passer jusqu'au voleur (sa largeur) ;
+		-- après un détour, ligne droite seulement si le passage reste dégagé Nav.ClearHold s ; pas juste après une marche
+		-- sur place (Forced). Sinon le détour continue. Coupé : en vue = droit sur lui, comme avant.
+		local nav: any = GuardService._NavOn()
+		if nav == nil or nav.Gate(guard, not nav.Forced(guard, now) and nav.Clear(guard, targetAt), now) then
+			chaseInSight(guard, targetRoot, targetHumanoid, velocity, now, targetAt)
+			return
+		end
+		guard.lastSeen = targetRoot.Position
 	end
 	guard.chaseAim = nil
 	chaseBehindObstacle(guard, interceptPoint(guard, targetRoot, velocity, nil, targetAt), now)
@@ -3666,7 +3771,8 @@ local function followStep(guard: Guard, now: number)
 		return
 	end
 	playGait(guard, "Run")
-	if clearLine(guard.root.Position, goal) then
+	local nav: any = GuardService._NavOn() -- Cantin 06/12 (GuardNavV2) : même règle de passage du corps
+	if (if nav then nav.Clear(guard, goal) else clearLine(guard.root.Position, goal)) then
 		guard.waypoints = nil
 		moveTo(guard, goal)
 		return
@@ -3690,6 +3796,9 @@ local function startPatrol(guard: Guard, now: number)
 	guard.patrolStepAt = now
 	guard.nextSteerAt = now
 	guard.nextPathAt = now
+	if GuardService._Nav then
+		GuardService._Nav.Begin(guard, "Patrol", now) -- Cantin 06/12 : relevé [GuardNav] par tour de ronde
+	end
 	guard.anims:Stop("Run")
 	guard.anims:Stop("Tired")
 	if #guard.patrol > 1 then
@@ -3711,6 +3820,11 @@ local function nextPatrolPoint(guard: Guard, now: number)
 			index = guard.patrolIndex + guard.patrolStep
 		end
 		guard.patrolIndex = index
+	end
+	if GuardService._Nav and count > 1 and guard.patrolIndex == 1 then
+		-- Cantin 06/12 : relevé [GuardNav] : un tour de ronde fini (jour : la boucle ; nuit : l'aller-retour), le suivant.
+		GuardService._Nav.Finish(guard, "Patrol", now)
+		GuardService._Nav.Begin(guard, "Patrol", now)
 	end
 	guard.pathToken += 1
 	guard.waypoints = nil
@@ -3829,23 +3943,31 @@ local function patrolStep(guard: Guard, now: number)
 	if day and offset.Magnitude > 1e-3 then
 		side = Vector3.new(-offset.Z, 0, offset.X).Unit * (0.75 * guard.agentRadius)
 	end
-	if clearLine(from, to) and clearLine(from - knee, to - knee)
-		and (side == Vector3.zero or (clearLine(from + side, to + side) and clearLine(from - side, to - side)
-			and clearLine(from + side - knee, to + side - knee) and clearLine(from - side - knee, to - side - knee)))
-	then
+	-- Cantin 06/12 (GuardNavV2, Guard/Nav) : jour et nuit, tout droit seulement si son corps passe jusqu'au point (sa
+	-- largeur réelle), et pas juste après une marche sur place (le chemin d'abord).
+	local nav: any = GuardService._NavOn()
+	local direct = if nav then not nav.Forced(guard, now) and nav.Clear(guard, goal)
+		else clearLine(from, to) and clearLine(from - knee, to - knee)
+			and (side == Vector3.zero or (clearLine(from + side, to + side) and clearLine(from - side, to - side)
+				and clearLine(from + side - knee, to + side - knee) and clearLine(from - side - knee, to - side - knee)))
+	if direct then
 		guard.waypoints = nil
 		moveTo(guard, goal)
 		return
 	end
-	-- 06/12 (GuardPatrolSmooth) : un seul chemin par tronçon (refait seulement s'il n'y en a plus).
-	if (smooth == nil or guard.waypoints == nil) and now >= guard.nextPathAt and not guard.computing then
+	-- 06/12 (GuardPatrolSmooth) : un seul chemin par tronçon (refait seulement s'il n'y en a plus) ; GuardNavV2 aussi, et
+	-- refait depuis sa position réelle après une marche sur place (WantsRepath).
+	local repath = nav ~= nil and nav.WantsRepath(guard)
+	if (repath or (smooth == nil and nav == nil) or guard.waypoints == nil) and now >= guard.nextPathAt and not guard.computing then
 		guard.nextPathAt = now + RETURN_PATH_INTERVAL
 		computePath(guard, goal)
 	end
-	if smooth and guard.waypoints == nil and guard.computing then
+	if smooth and nav == nil and guard.waypoints == nil and guard.computing then
 		return -- 06/12 : le MoveTo en cours est gardé le temps du calcul (plus de crochet tout droit vers le point)
 	end
-	followPath(guard, goal, smooth ~= nil) -- 06/12 : allumé, au plus loin qu'il voit sur le chemin (farthestReachable)
+	-- 06/12 : allumé, au plus loin qu'il voit sur le chemin (farthestReachable) ; GuardNavV2 sans chemin : MoveTo en cours
+	-- gardé s'il passe, sinon arrêt (followPath → _NavMove).
+	followPath(guard, goal, smooth ~= nil or nav ~= nil)
 end
 
 -- Le cône de la lampe torche, à l'horizontale (Night.DetectionConeAngle autour de l'avant).
@@ -4255,6 +4377,12 @@ local function step()
 				if not ok then
 					warn(`[GuardService] {guard.label} : {err}`)
 					despawn(guard, "erreur")
+				elseif GuardService._Nav and guard.alive and (GuardService._Nav.On() or GuardService._Nav.StatsOn()) then
+					-- Cantin 06/12 (Guard/Nav) : marche sur place (relevé ; allumé : recalcul depuis sa position réelle).
+					local tracked, failure = pcall(GuardService._Nav.Track, guard, now)
+					if not tracked then
+						warnOnce("nav", `[GuardService] Guard/Nav.Track : {failure}`)
+					end
 				end
 			end
 		end
@@ -4485,7 +4613,8 @@ local function spawnGuard(player: Player?, store: Model, zone: number, template:
 			despawn(guard, "ronde de jour inutile")
 			return nil
 		end
-		log(`vigile de ronde ({label}) posé dans {store.Name}, zone {zone}, {sizeText(scale, agent)}`)
+		-- Cantin 06/12 (Guard/Nav) : la demi-largeur du corps des rayons de passage, à lire avec l'agent.
+		log(`vigile de ronde ({label}) posé dans {store.Name}, zone {zone}, {sizeText(scale, agent)}{if GuardService._Nav then `, corps ±{Format.short((GuardService._Nav :: any).HalfWidth(guard))}` else ""}`)
 		return guard
 	end
 	chasedBy[player] = guard
@@ -5685,6 +5814,9 @@ GuardService._InspectReset = function(guard: Guard)
 	if rec ~= nil and (rec.phase ~= "Idle" or next(rec.memory) ~= nil) then
 		GuardService._Inspect.Reset(rec)
 	end
+	if GuardService._Nav then
+		GuardService._Nav.Finish(guard, "Inspect", os.clock()) -- Cantin 06/12 : relevé [GuardNav] (rien sans inspection en cours)
+	end
 end
 GuardService._InspectObserve = function(guard: Guard, gauge: any, present: { [Player]: boolean }, seenAt: { [Player]: Vector3 }, now: number)
 	local inspect = GuardService._Inspect
@@ -5733,6 +5865,9 @@ GuardService._InspectObserve = function(guard: Guard, gauge: any, present: { [Pl
 	end
 	if corner then
 		local destination = inspect.Begin(rec, corner, guard.root.Position, now)
+		if GuardService._Nav then
+			GuardService._Nav.Begin(guard, "Inspect", now) -- Cantin 06/12 : relevé [GuardNav] de l'inspection (marche vers le coin)
+		end
 		local foot = guard.patrol[1]
 		if foot then
 			destination = Vector3.new(destination.X, foot.Y, destination.Z) -- les points de ronde sont aux pieds
@@ -5767,6 +5902,9 @@ GuardService._InspectStep = function(guard: Guard, now: number): boolean
 	end
 	if not inspect.On() then
 		inspect.Reset(rec)
+		if GuardService._Nav then
+			GuardService._Nav.Finish(guard, "Inspect", now)
+		end
 		resume()
 		return false
 	end
@@ -5779,6 +5917,9 @@ GuardService._InspectStep = function(guard: Guard, now: number): boolean
 			stop(guard)
 			guard.anims:Stop("Walk")
 			inspect.Arrive(rec, now)
+			if GuardService._Nav then
+				GuardService._Nav.Finish(guard, "Inspect", now)
+			end
 			log(`{guard.label} : regarde le coin{if stuck or now >= rec.goUntil then " (pas pu y aller : d'où il est)" else ""} (GuardInspect)`)
 			return true
 		end
@@ -5792,16 +5933,21 @@ GuardService._InspectStep = function(guard: Guard, now: number): boolean
 		guard.nextSteerAt = now + STEER_INTERVAL
 		local to = goal + Vector3.new(0, guard.rootHeight, 0)
 		local knee = Vector3.new(0, guard.rootHeight - KNEE_HEIGHT, 0)
-		if clearLine(position, to) and clearLine(position - knee, to - knee) then
+		-- Cantin 06/12 (GuardNavV2, Guard/Nav) : tout droit seulement si son corps passe (sa largeur, pas seulement centre et
+		-- genoux) ; un seul chemin, refait après une marche sur place ; sans chemin : MoveTo gardé s'il passe, sinon arrêt.
+		local nav: any = GuardService._NavOn()
+		local direct = if nav then not nav.Forced(guard, now) and nav.Clear(guard, goal)
+			else clearLine(position, to) and clearLine(position - knee, to - knee)
+		if direct then
 			guard.waypoints = nil
 			moveTo(guard, goal)
 			return true
 		end
-		if now >= guard.nextPathAt and not guard.computing then
+		if (nav == nil or guard.waypoints == nil or nav.WantsRepath(guard)) and now >= guard.nextPathAt and not guard.computing then
 			guard.nextPathAt = now + RETURN_PATH_INTERVAL
 			computePath(guard, goal) -- seulement quand il y a un endroit à inspecter
 		end
-		followPath(guard, goal)
+		followPath(guard, goal, nav ~= nil)
 		return true
 	end
 	-- Look : arrêté, tourné vers le coin, la lampe (Attachment du HumanoidRootPart) balayée avec lui.
