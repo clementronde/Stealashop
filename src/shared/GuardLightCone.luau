@@ -31,6 +31,17 @@
 --   GuardLightCone.Fan(eye, look, floorY, heights, threeD, rays, cast) -> { Ray }
 --       heights : hauteurs au-dessus du sol du joueur qui regarde (1 : HumanoidRootPart, test du cône ; suivantes : autres
 --       rayons de vue) ; cast(from, to) -> number? : fraction du segment au premier obstacle (nil : libre)
+-- Cantin 06/12 (Features.GuardConeMatch : le serveur voit ce que le joueur voit ; Guard/ConeMatch, GuardLightConeController) :
+--   GuardLightCone.Match() -> boolean
+--   GuardLightCone.Edge(look, offset, threeD) -> (number, number)   écart au bord du cône (degrés ; négatif : dedans) et
+--                                                           distance (studs)
+--   GuardLightCone.Touch(look, offset, threeD, margin) -> (boolean, number, number)   dans le cône à `margin` studs près
+--                                                           (marge du corps : bord et bout de la portée) ; puis Edge
+--   GuardLightCone.Beam(fan, match) -> (number, number)     faisceau doux : longueur et largeur au bout ; `match` : coins
+--                                                           à Range studs de la lentille (plus au-delà), et, avec
+--                                                           l'éventail, gardé dans la zone éclairée (arrêté au premier
+--                                                           meuble sur l'axe, resserré entre les rayons)
+--   GuardLightCone.InFan(fan, origin, point) -> boolean     `point` dans la tache dessinée (mêmes triangles que le dessin)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -50,6 +61,7 @@ local GuardLightCone = {}
 GuardLightCone.BeamName = "GuardFlashlightBeam" -- même nom que Guard/Flashlight.BeamName (serveur)
 local SWITCH = "GuardLightCone"
 local STEALTH_SWITCH = "StoreStealth" -- comme Guard/DayAlert : cône en 3D
+local MATCH_SWITCH = "GuardConeMatch" -- Cantin 06/12 : le serveur voit ce que le joueur voit (Guard/ConeMatch)
 
 function GuardLightCone.Config(): any
 	return (Guards :: any).LightCone
@@ -209,6 +221,106 @@ function GuardLightCone.Fan(
 		table.insert(out, { dir = u, near = near, far = math.clamp(clear, near, max), max = max })
 	end
 	return out
+end
+
+-- Cantin 06/12 (Features.GuardConeMatch) ----------------------------------------------------------------------------
+
+function GuardLightCone.Match(): boolean
+	return (Guards :: any).ConeMatch ~= nil and LiveFeatures.On(MATCH_SWITCH) == true
+end
+
+function GuardLightCone.Edge(look: Vector3, offset: Vector3, threeD: boolean): (number, number)
+	local half = math.clamp(Guards.Alert.ConeAngle, 0, 180)
+	local distance = offset.Magnitude
+	local ahead = if threeD then look else flat(look)
+	local direction = if threeD then offset else flat(offset)
+	if ahead.Magnitude < 1e-3 or direction.Magnitude < 1e-3 then
+		return -half, distance -- sur l'axe (ou juste au-dessus de lui)
+	end
+	return math.deg(math.acos(math.clamp(ahead.Unit:Dot(direction.Unit), -1, 1))) - half, distance
+end
+
+function GuardLightCone.Touch(look: Vector3, offset: Vector3, threeD: boolean, margin: number): (boolean, number, number)
+	local edge, distance = GuardLightCone.Edge(look, offset, threeD)
+	if margin <= 0 then
+		return GuardLightCone.InCone(look, offset, threeD), edge, distance
+	end
+	if distance > Guards.Alert.Range + margin then
+		return false, edge, distance
+	end
+	-- Le corps (un disque de `margin` studs) touche le bord : angle sous lequel on voit cette marge depuis la lentille.
+	local reach = (if threeD then offset else flat(offset)).Magnitude
+	local extra = if reach <= margin then 180 else math.deg(math.asin(margin / reach))
+	return edge <= extra, edge, distance
+end
+
+function GuardLightCone.Beam(fan: { Ray }?, match: boolean): (number, number)
+	local c = Guards.Alert
+	local angle = math.rad(math.clamp(c.ConeAngle, 0, 85))
+	if not match then
+		return c.Range, 2 * c.Range * math.tan(angle)
+	end
+	-- Coins du faisceau à Range studs de la lentille (avant : Range ÷ cos ConeAngle, 45,7 studs pour 35 et 40°).
+	local length = c.Range * math.cos(angle)
+	local count = if fan then #fan else 0
+	if fan == nil or count < 3 then
+		return length, 2 * length * math.tan(angle)
+	end
+	local mid = (count + 1) / 2
+	local center = fan[math.floor(mid)]
+	local other = fan[math.ceil(mid)]
+	local axis = (center.dir + other.dir)
+	if axis.Magnitude < 1e-3 then
+		return length, 2 * length * math.tan(angle)
+	end
+	axis = axis.Unit
+	length = math.min(length, center.far, other.far)
+	-- Demi-angle : de l'axe vers chaque bord, tant que la tache va jusqu'au bout du faisceau dans cette direction.
+	local half = angle
+	for _, step in { -1, 1 } do
+		local reached = 0
+		local i = if step < 0 then math.floor(mid) else math.ceil(mid)
+		while i >= 1 and i <= count do
+			local ray = fan[i]
+			local cosine = math.clamp(ray.dir:Dot(axis), -1, 1)
+			if ray.far * cosine < length - 0.05 then
+				break
+			end
+			reached = math.acos(cosine)
+			i += step
+		end
+		half = math.min(half, reached)
+	end
+	-- Au moins une demi-tranche de l'éventail : jamais un trait sans largeur.
+	half = math.max(half, angle / math.max(count - 1, 1))
+	return length, 2 * length * math.tan(half)
+end
+
+local function side(a: Vector3, b: Vector3, p: Vector3): number
+	return (b.X - a.X) * (p.Z - a.Z) - (b.Z - a.Z) * (p.X - a.X)
+end
+
+local function inTriangle(a: Vector3, b: Vector3, c: Vector3, p: Vector3): boolean
+	if math.abs(side(a, b, c)) < 1e-6 then
+		return false -- triangle plat (début de la tache à la lentille) : rien dedans
+	end
+	local d1, d2, d3 = side(a, b, p), side(b, c, p), side(c, a, p)
+	local negative = d1 < 0 or d2 < 0 or d3 < 0
+	local positive = d1 > 0 or d2 > 0 or d3 > 0
+	return not (negative and positive)
+end
+
+-- Les tranches dessinées par GuardLightConeController.drawFan : (ia, oa, ob) et (ia, ob, ib) entre deux directions.
+function GuardLightCone.InFan(fan: { Ray }, origin: Vector3, point: Vector3): boolean
+	for i = 1, #fan - 1 do
+		local a, b = fan[i], fan[i + 1]
+		local ia, oa = origin + a.dir * a.near, origin + a.dir * a.far
+		local ib, ob = origin + b.dir * b.near, origin + b.dir * b.far
+		if inTriangle(ia, oa, ob, point) or inTriangle(ia, ob, ib, point) then
+			return true
+		end
+	end
+	return false
 end
 
 return GuardLightCone

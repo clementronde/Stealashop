@@ -1260,6 +1260,29 @@ local Features = {
 	GuardInspect = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	GuardInspectDev = true,
+	-- Cantin (06/12 : « parfois, je traverse le faisceau de sa lampe sans réaction visible. Vérifie si le cône que je vois
+	-- à l'écran correspond à celui que le serveur utilise […] quand je frôle le bord, quand je traverse en sprint ou
+	-- quand le vigile tourne » ; avec GuardAlert et StoreStealth) : le serveur voit ce que le joueur voit. Détection du
+	-- vigile de ronde : le trajet du joueur entre deux contrôles est balayé (plus un seul point toutes les 0,1 s), le cône
+	-- est celui que l'écran du joueur montre (pose du vigile d'il y a son retard d'affichage), avec la marge de son corps
+	-- au bord (Guard/ConeMatch, Config/Guards.ConeMatch) ; cône dessiné : faisceau doux gardé dans la zone éclairée (plus
+	-- à travers les rayons ni au-delà de la portée dans les coins), tache au sol coupée avec le rayon du genou aussi
+	-- (GuardLightConeController). Lu à chaque contrôle (Shared/LiveFeatures). Éteint en PROD (décision C2) ; false = un
+	-- point par contrôle, pose du serveur, centre du HumanoidRootPart et dessin d'avant, exactement.
+	GuardConeMatch = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GuardConeMatchDev = true,
+	-- Cantin (06/12 : « dès que le vigile m'aperçoit dans sa lumière, il interrompt sa ronde, se tourne vers moi et commence
+	-- à me suivre au petit trot pendant que le ? se remplit. Je dois sentir tout de suite qu'il m'a remarqué » ; avec
+	-- GuardAlert et StoreStealth) : au premier contrôle où un joueur est vu dans la lampe, le vigile de ronde s'arrête, se
+	-- tourne vers lui (Guards.Notice.TurnSpeed) puis le suit au petit trot (Guards.Notice.TrotSpeed), lampe sur lui, pendant
+	-- que son « ? » monte ; le « ? » n'apparaît chez un joueur qu'à ce moment (WitnessController) ; jauge pleine : la
+	-- poursuite habituelle, inchangée ; perdu de vue avant : inspection du dernier endroit vu (Guard/Inspect, contournement
+	-- par Guard/Nav), puis la ronde. Guard/Notice. Tutoriel et vigiles de nuit inchangés. Éteint en PROD (décision C2) ;
+	-- false = la ronde continue pendant que le « ? » monte, exactement comme avant.
+	GuardNoticeTrot = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GuardNoticeTrotDev = true,
 	-- L-605 (Clément, 03/12) : défense de la boutique. Chaque coup compté sur la porte d'un vrai joueur marque le frappeur
 	-- sur cette boutique (PvP.DefenseMarkDuration s après son dernier coup, prolongé tant qu'il est dedans) : contour
 	-- rouge à travers les murs chez le propriétaire (ShopMarkController), batte du propriétaire partout (usage « Intruder »)

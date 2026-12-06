@@ -20,6 +20,12 @@
 -- de Shared/WitnessGauge, les mêmes que la bulle), AlertColor pendant le « ! ».
 -- Rien n'est envoyé au serveur ni décidé ici. La nuit, les vigiles de nuit n'ont pas ce tag : rien ne change.
 -- Interrupteur coupé : aucune instance n'est créée ; coupé en route, tout ce que ce client a posé est détruit.
+-- Cantin 06/12 (Features.GuardConeMatch : « le cône que je vois à l'écran correspond-il à celui que le serveur utilise ? ») :
+-- le dessin ne ment plus. (a) Le faisceau gardait une largeur de cône jusqu'à Range studs devant : ses coins étaient à
+-- Range ÷ cos ConeAngle de la lentille (45,7 studs pour 35 et 40°, 10,7 de trop) et il traversait les rayons (un joueur
+-- caché derrière un rayon était dans le faisceau). Allumé : coins à Range studs, arrêté au premier meuble sur son axe,
+-- resserré entre les rayons (Shared/GuardLightCone.Beam, d'après la tache). (b) La tache est coupée avec le rayon du
+-- genou aussi (le serveur voit par le torse, le genou ou la tête). _Contains et _Shown : relevé [GuardNoticeClient].
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -41,6 +47,7 @@ local ACTIVE_FOLDER = "ActiveGuards" -- GuardService
 local CODE_LIGHT_SUFFIX = "_Code" -- Guard/DayAlert : la SpotLight du code, <LampName>_Code
 local FLOOR_PROBE = 30 -- rayon vers le bas pour trouver le sol sous le vigile (studs)
 local REFAN_AFTER = 0.5 -- éventail recalculé au moins à ce rythme même immobile (s)
+local KNEE_HEIGHT = 1.5 -- comme GuardService : rayon du genou, au-dessus des pieds (studs)
 
 local player = Players.LocalPlayer
 
@@ -60,6 +67,10 @@ type Record = {
 	lastEye: Vector3?,
 	lastLook: Vector3?,
 	lastThreeD: boolean?,
+	lastMatch: boolean?,
+	fan: { any }?, -- dernier éventail calculé (Cantin 06/12 : faisceau gardé dans la zone éclairée, relevé [GuardNoticeClient])
+	fanFrame: CFrame?, -- repère du HumanoidRootPart à ce calcul
+	fanOrigin: Vector3?, -- aplomb de la lentille à ce calcul, à hauteur de la tache
 	fanAt: number,
 }
 
@@ -198,6 +209,10 @@ local function create(model: Model, root: BasePart): Record
 		lastEye = nil,
 		lastLook = nil,
 		lastThreeD = nil,
+		lastMatch = nil,
+		fan = nil,
+		fanFrame = nil,
+		fanOrigin = nil,
 		fanAt = -math.huge,
 	}
 	records[model] = rec
@@ -273,6 +288,10 @@ local function viewerHeights(): { number }
 		if head and head:IsA("BasePart") then
 			headRise = head.Position.Y - root.Position.Y
 		end
+	end
+	if GuardLightCone.Match() then
+		-- Cantin 06/12 (Features.GuardConeMatch) : le rayon du genou aussi, comme GuardService._StealthSees (torse, genou, tête).
+		return { rootHeight, rootHeight + headRise, KNEE_HEIGHT }
 	end
 	return { rootHeight, rootHeight + headRise }
 end
@@ -385,19 +404,8 @@ local function update(rec: Record, lamp: Light?, now: number)
 	local root = rec.root
 	local eye = GuardLightCone.Origin(root)
 	local look = root.CFrame.LookVector
-	-- (a) Faisceau : de la lentille à Range studs devant (repère du HumanoidRootPart : avant = −Z).
-	local lens = root.CFrame:PointToObjectSpace(eye)
-	local startAt = CFrame.new(lens)
-	if rec.start.CFrame ~= startAt then
-		rec.start.CFrame = startAt
-		rec.finish.CFrame = CFrame.new(lens + Vector3.new(0, 0, -alert.Range))
-	end
-	local width = 2 * alert.Range * math.tan(math.rad(math.clamp(alert.ConeAngle, 0, 85)))
-	rec.glow.Width0 = c.LensWidth
-	rec.glow.Width1 = width
-	rec.core.Width0 = c.LensWidth * c.CoreWidth
-	rec.core.Width1 = width * c.CoreWidth
-	paint(rec, colorFor(rec.model, lamp))
+	-- Cantin 06/12 (Features.GuardConeMatch) : le dessin ne ment plus (genou dans la tache, faisceau dans la zone éclairée).
+	local match = GuardLightCone.Match() == true
 	-- (b) Tache au sol : recalculée si le vigile a bougé ou tourné, sinon au plus tard REFAN_AFTER s après.
 	local threeD = GuardLightCone.ThreeD()
 	local lastEye, lastLook = rec.lastEye, rec.lastLook
@@ -406,13 +414,35 @@ local function update(rec: Record, lamp: Light?, now: number)
 		or (eye - lastEye).Magnitude > 0.05
 		or look:Dot(lastLook) < 0.9995
 		or rec.lastThreeD ~= threeD
+		or rec.lastMatch ~= match
 		or now - rec.fanAt >= REFAN_AFTER
 	if moved then
-		rec.lastEye, rec.lastLook, rec.lastThreeD, rec.fanAt = eye, look, threeD, now
+		rec.lastEye, rec.lastLook, rec.lastThreeD, rec.lastMatch, rec.fanAt = eye, look, threeD, match, now
 		local floorY = floorOf(rec.model, root)
 		local fan = GuardLightCone.Fan(eye, look, floorY, viewerHeights(), threeD, c.Rays, cast)
 		drawFan(rec, fan, eye, floorY)
+		rec.fan = fan
+		rec.fanFrame = root.CFrame
+		rec.fanOrigin = Vector3.new(eye.X, floorY + c.FloorLift, eye.Z)
 	end
+	-- (a) Faisceau : de la lentille à Range studs devant (repère du HumanoidRootPart : avant = −Z), large au bout comme
+	-- le cône. GuardConeMatch : ses coins restent à Range studs de la lentille (avant : Range ÷ cos ConeAngle), il
+	-- s'arrête au premier meuble sur son axe et se resserre entre les rayons (Shared/GuardLightCone.Beam, d'après la tache).
+	local length, width = GuardLightCone.Beam(if match then rec.fan else nil, match)
+	local lens = root.CFrame:PointToObjectSpace(eye)
+	local startAt = CFrame.new(lens)
+	local finishAt = CFrame.new(lens + Vector3.new(0, 0, -(if match then length else alert.Range)))
+	if rec.start.CFrame ~= startAt then
+		rec.start.CFrame = startAt
+	end
+	if rec.finish.CFrame ~= finishAt then
+		rec.finish.CFrame = finishAt
+	end
+	rec.glow.Width0 = c.LensWidth
+	rec.glow.Width1 = width
+	rec.core.Width0 = c.LensWidth * c.CoreWidth
+	rec.core.Width1 = width * c.CoreWidth
+	paint(rec, colorFor(rec.model, lamp))
 	show(rec)
 	place(rec)
 end
@@ -480,6 +510,33 @@ end
 
 function GuardLightConeController.Start()
 	RunService.RenderStepped:Connect(step)
+end
+
+-- Cantin 06/12 (relevé [GuardNoticeClient], GuardNoticeCourseController) : `position` est-elle dans la tache au sol
+-- dessinée pour ce vigile, là où elle est en ce moment (mêmes triangles que le dessin, qui suit le HumanoidRootPart
+-- entre deux calculs) ? nil : rien n'est dessiné pour ce vigile.
+function GuardLightConeController._Contains(model: Model, position: Vector3): boolean?
+	local rec = records[model]
+	if rec == nil or not rec.shown then
+		return nil
+	end
+	local fan, frame, origin = rec.fan, rec.fanFrame, rec.fanOrigin
+	if fan == nil or frame == nil or origin == nil or rec.root.Parent == nil then
+		return nil
+	end
+	local atCompute = frame:PointToWorldSpace(rec.root.CFrame:PointToObjectSpace(position))
+	return GuardLightCone.InFan(fan, origin, atCompute) == true
+end
+
+-- Les vigiles dont ce client dessine le cône en ce moment (relevé [GuardNoticeClient]).
+function GuardLightConeController._Shown(): { Model }
+	local list: { Model } = {}
+	for model, rec in records do
+		if rec.shown then
+			table.insert(list, model)
+		end
+	end
+	return list
 end
 
 -- Bancs : ce que ce client a posé ({ [vigile] = record }) et le dossier des taches.

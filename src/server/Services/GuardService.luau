@@ -184,6 +184,12 @@
 -- Cantin (05/12) : Features.GuardInspect (Guard/Inspect, Config/Guards.Inspect ; _InspectObserve, _InspectStep) : le
 -- vigile de ronde va voir le dernier endroit où il a aperçu un joueur perdu derrière un rayon, y balaie sa lampe, puis
 -- reprend sa ronde ; il se tourne vers la vitrine quand elle casse.
+-- Cantin (06/12) : Features.GuardConeMatch (Guard/ConeMatch, Config/Guards.ConeMatch ; _AlertTick, _InLight) : le serveur
+-- voit ce que le joueur voit (trajet du joueur balayé entre deux contrôles, pose du vigile affichée chez le joueur, marge
+-- du corps au bord du cône) ; Features.GuardNoticeTrot (Guard/Notice, Config/Guards.Notice ; _NoticeObserve, _NoticeStep) :
+-- dès le premier contrôle où il voit un joueur dans sa lampe, le vigile de ronde s'arrête, se tourne vers lui et le suit
+-- au petit trot pendant que le « ? » monte ; jauge pleine : la poursuite habituelle ; perdu de vue avant : inspection
+-- du dernier endroit vu. Relevé temporaire [GuardNotice] (Guard/NoticeLog, attribut GuardNoticeLog du Workspace).
 --
 -- Vigiles de nuit (DEV-047, section 5.12), lancés par NightCycleService à la tombée de la nuit
 -- (StartNightPatrol) et retirés à l'aube (StopNightPatrol). Même poursuite, même capture, mêmes
@@ -830,6 +836,45 @@ GuardService._NavOn = function(): any
 	local nav: any = GuardService._Nav
 	return if nav ~= nil and nav.On() then nav else nil
 end
+-- Cantin (06/12, Features.GuardConeMatch ; Guard/ConeMatch) : le serveur voit ce que le joueur voit (trajet balayé entre
+-- deux contrôles, pose du vigile affichée chez le joueur, marge du corps). Absent (faux arbres des bancs plus anciens) :
+-- un point par contrôle, comme avant.
+GuardService._ConeMatch = (function(): any
+	local ok, result = pcall(function(): any
+		return require((script.Parent :: any).Guard.ConeMatch)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)() :: any
+-- Guard/ConeMatch allumé (Features.GuardConeMatch / …Dev) : le module, sinon nil (la détection d'avant).
+GuardService._ConeMatchOn = function(): any
+	local match: any = GuardService._ConeMatch
+	return if match ~= nil and match.On() then match else nil
+end
+-- Cantin (06/12, Features.GuardNoticeTrot ; Guard/Notice) : dès le premier contrôle vu, le vigile de ronde se tourne vers
+-- le joueur et le suit au petit trot pendant que le « ? » monte (_NoticeObserve, _NoticeStep). Absent : comme avant.
+GuardService._Notice = (function(): any
+	local ok, result = pcall(function(): any
+		return require((script.Parent :: any).Guard.Notice)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)() :: any
+GuardService._Notices = setmetatable({}, { __mode = "k" }) :: any -- Guard/Notice.Record par modèle de vigile
+GuardService._NoticeObserve = nil :: any -- posés plus bas, après _InspectStep
+GuardService._NoticeStep = nil :: any
+GuardService._NoticeReset = nil :: any
+-- Cantin (06/12) : relevé temporaire [GuardNotice] (Guard/NoticeLog ; attribut GuardNoticeLog du Workspace, Studio et DEV
+-- seulement). Absent ou attribut absent : rien.
+GuardService._NoticeLog = (function(): any
+	local ok, result = pcall(function(): any
+		return require((script.Parent :: any).Guard.NoticeLog)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)() :: any
+-- Le relevé s'il est allumé, sinon nil.
+GuardService._NoticeLogOn = function(): any
+	local noticeLog: any = GuardService._NoticeLog
+	return if noticeLog ~= nil and noticeLog.On() then noticeLog else nil
+end
 -- Cantin (06/12, audit L-566, Features.ClientMarkerSounds) : Catch_Impact joué chez les joueurs proches (Npc/NearSound).
 -- Absent (faux arbres des bancs plus anciens) : MarkerSounds.play sur le serveur, comme avant.
 GuardService._NearSound = (function(): any
@@ -856,6 +901,13 @@ GuardService._AlertTick = nil :: any -- posé plus bas, après ChaseIntruder (bl
 GuardService._StealthTake = nil :: any -- L-602 (discrétion) : posé plus bas, avec _AlertTick
 GuardService._StealthSees = nil :: any -- L-616 : posés plus bas, avant Start
 GuardService._InGrace = nil :: any
+GuardService._StealthSeesAt = nil :: any -- Cantin 06/12 (Guard/ConeMatch, relevé [GuardNotice]) : posés plus bas, avec _StealthSees
+GuardService._StealthBlockers = nil :: any
+GuardService._InLight = nil :: any
+GuardService._InspectBegin = nil :: any -- Cantin 06/12 (Guard/Notice) : posés plus bas, avec _InspectObserve et _NoticeStep
+GuardService._NoticeEnd = nil :: any
+GuardService._NoticeStateOf = nil :: any
+GuardService._Guarded = nil :: any -- posé plus bas, avec _NoticeReset (après warnOnce)
 -- L-602 : objets pris sans être vus (_StealthTake), jusqu'à ce qu'un vigile en voie le porteur : repris au sol, aucun
 -- vigile ne ressort pour eux tant que le vigile de ronde ne voit pas le nouveau porteur.
 GuardService._StealthItems = setmetatable({}, { __mode = "k" }) :: any
@@ -3845,6 +3897,17 @@ local function patrolStep(guard: Guard, now: number)
 	if lastStep and now - lastStep > PATROL_LONG_FRAME then
 		guard.progressAt += now - lastStep
 	end
+	-- Cantin (06/12, Features.GuardNoticeTrot, Guard/Notice) : il s'est tourné vers un joueur vu dans sa lampe et le suit
+	-- au petit trot ; la ronde attend.
+	local noticeStep: any = GuardService._NoticeStep
+	if guard.kind == "Day" and noticeStep ~= nil then
+		local okStep, handled = GuardService._Guarded("Guard/Notice (pas)", noticeStep, guard, now, if lastStep then math.clamp(now - lastStep, 0, STEER_INTERVAL) else 0)
+		if not okStep then
+			GuardService._Notices[guard.model] = nil -- erreur : repérage oublié, la ronde continue
+		elseif handled == true then
+			return
+		end
+	end
 	-- Cantin (05/12, Features.GuardInspect) : il va voir le dernier endroit aperçu, ou regarde ; la ronde attend.
 	local inspectStep: any = GuardService._InspectStep
 	if guard.kind == "Day" and inspectStep ~= nil and (inspectStep :: any)(guard, now) == true then
@@ -5671,8 +5734,15 @@ GuardService._AlertTick = function(guard: Guard, now: number): boolean
 	if type(alert.Sync) == "function" then
 		alert.Sync(gauge, state == "Patrol") -- lampe en main (Features.GuardFlashlight) : allumée pendant toute la ronde
 	end
+	-- Cantin 06/12 : relevé temporaire [GuardNotice] (attribut GuardNoticeLog du Workspace) ; nil : rien de plus n'est calculé.
+	local noticeLog: any = GuardService._NoticeLogOn()
 	if state ~= "Patrol" then
 		GuardService._InspectReset(guard) -- Guard/Inspect : poursuite, retour, capture : inspection oubliée
+		GuardService._NoticeReset(guard) -- Guard/Notice (Cantin 06/12) : pareil
+		if noticeLog then
+			GuardService._Guarded("Guard/NoticeLog", noticeLog.Quiet, guard.model, guard.label, GuardService._EyeOf(guard), guard.root.CFrame.LookVector,
+				alert.Stealth(), now, if state == "Wait" then "Call" else state)
+		end
 	end
 	if state == "Wait" or state == "Chase" then
 		if gauge.state ~= "Call" then
@@ -5686,10 +5756,21 @@ GuardService._AlertTick = function(guard: Guard, now: number): boolean
 		return false
 	end
 	local c = alert.Config()
+	-- L-616 (StoreStealth) : une jauge par joueur (Guard/DayAlert.StepPlayers) ; la cible est un joueur dont SA jauge est pleine.
+	local stealthOn = alert.Stealth()
+	-- Cantin 06/12 (Features.GuardConeMatch, Guard/ConeMatch ; braquage sous surveillance) : le serveur voit ce que le
+	-- joueur voit. Sa pose (lentille, avant) est relevée à chaque image : le cône testé est celui que l'écran du joueur
+	-- montrait. Coupé : nil, un point par contrôle contre la pose du serveur, comme avant.
+	local match: any = if stealthOn then GuardService._ConeMatchOn() else nil
+	if match then
+		GuardService._Guarded("Guard/ConeMatch", match.Track, guard.model, now, GuardService._EyeOf(guard), guard.root.CFrame.LookVector)
+	end
 	if now < gauge.nextScanAt then
 		return false
 	end
 	gauge.nextScanAt = now + c.ScanInterval
+	local eye = GuardService._EyeOf(guard) -- la lentille de sa lampe en main, sinon son HumanoidRootPart
+	local look = guard.root.CFrame.LookVector
 	local box: any = alertBounds[store]
 	if box == nil then
 		local found = Find.path(store, BOUNDS)
@@ -5701,47 +5782,81 @@ GuardService._AlertTick = function(guard: Guard, now: number): boolean
 	local nearestDistance = math.huge
 	local carrier: Player? = nil -- décision de Clément (05/12) : porteur d'un objet de ce magasin vu : poursuite tout de suite
 	local carrierDistance = math.huge
-	-- L-616 (StoreStealth) : une jauge par joueur (Guard/DayAlert.StepPlayers) ; la cible est un joueur dont SA jauge est pleine.
-	local stealthOn = alert.Stealth()
 	local present: { [Player]: boolean } = {}
 	local seenBy: { [Player]: boolean } = {}
 	local distanceOf: { [Player]: number } = {}
 	local seenAt: { [Player]: Vector3 } = {} -- Guard/Inspect : où il l'a vu
+	-- Relevé [GuardNotice] seulement : pourquoi un joueur n'est pas contrôlé, et le détail de chaque contrôle.
+	local skip: { [Player]: string }? = if noticeLog then {} else nil
+	local tested: { [Player]: any }? = if noticeLog then {} else nil
 	if box then
 		local zone = guard.zone
-		local eye = GuardService._EyeOf(guard) -- la lentille de sa lampe en main, sinon son HumanoidRootPart
 		for _, player in Players:GetPlayers() do
 			if chasedBy[player] ~= nil or RevealState.IsProtected(player) then
+				if skip then
+					skip[player] = if chasedBy[player] ~= nil then "déjà poursuivi" else "cinématique d'ouverture"
+				end
 				continue
 			end
 			local root, humanoid = bodyOf(player)
 			if root == nil or humanoid == nil or not alert.InBox(box, root.Position) or hiddenFromNight(player) then
+				if skip and root ~= nil and humanoid ~= nil then
+					skip[player] = if alert.InBox(box, root.Position) then "invisible" else "hors magasin"
+				end
 				continue
 			end
 			if c.IgnoreTutorial then
 				local ok, override = pcall(GuardService.GetSpeedOverride, player, zone)
 				if ok and override ~= nil then
+					if skip then
+						skip[player] = "tutoriel"
+					end
 					continue
 				end
 			end
 			inside = true
 			present[player] = true
 			if stealthOn and GuardService._InGrace(player) then
+				if skip then
+					skip[player] = "grâce après la cinématique"
+				end
 				continue -- L-616, grâce B : ni jauge ni poursuite parce qu'il le voit
 			end
 			local offset = root.Position - eye
-			if alert.InCone(guard.root.CFrame.LookVector, offset)
-				and (if stealthOn then GuardService._StealthSees(guard, root, humanoid) else canSee(guard, root, humanoid))
-			then
+			local distance = offset.Magnitude
+			local at = root.Position
+			local visible: boolean
+			if match then
+				-- Trajet depuis le contrôle précédent, contre la pose que son écran montrait, marge du corps comprise.
+				local body: BasePart, legs: Humanoid = root, humanoid
+				local okTest, res = GuardService._Guarded("Guard/ConeMatch", match.Test, guard.model, player, at, now, eye, look, true, function(from: Vector3, to: Vector3): boolean
+					return GuardService._StealthSeesAt(from, to, body, legs)
+				end, legs.WalkSpeed)
+				if okTest then
+					visible, distance, at = res.seen, res.distance, res.at
+					if tested then
+						tested[player] = res
+					end
+				else
+					visible = alert.InCone(look, offset) and GuardService._StealthSees(guard, root, humanoid) -- erreur : le test d'avant
+				end
+			else
+				visible = alert.InCone(look, offset)
+					and (if stealthOn then GuardService._StealthSees(guard, root, humanoid) else canSee(guard, root, humanoid))
+				if tested then
+					tested[player] = { seen = visible }
+				end
+			end
+			if visible then
 				seen = true
 				seenBy[player] = true
-				seenAt[player] = root.Position
-				distanceOf[player] = offset.Magnitude
-				if offset.Magnitude < nearestDistance then
-					nearest, nearestDistance = player, offset.Magnitude
+				seenAt[player] = at
+				distanceOf[player] = distance
+				if distance < nearestDistance then
+					nearest, nearestDistance = player, distance
 				end
-				if offset.Magnitude < carrierDistance and GuardService._StoreItemOf(player) == store then
-					carrier, carrierDistance = player, offset.Magnitude
+				if distance < carrierDistance and GuardService._StoreItemOf(player) == store then
+					carrier, carrierDistance = player, distance
 				end
 			end
 		end
@@ -5754,8 +5869,15 @@ GuardService._AlertTick = function(guard: Guard, now: number): boolean
 		-- plein : c'est A qu'il poursuit, même si B est plus près.
 		local fulls = alert.StepPlayers(gauge, present, seenBy, alert.ServerNow())
 		full = #fulls > 0
+		-- Cantin (06/12, Guard/Notice) : dès ce premier contrôle vu, il se tourne vers le joueur et le suit au petit trot ;
+		-- perdu de vue avant la jauge pleine : c'est lui qui lance l'inspection (true : Guard/Inspect ne décide plus seul).
+		local okNotice, noticed = GuardService._Guarded("Guard/Notice", GuardService._NoticeObserve, guard, box, seenAt, distanceOf, now)
+		if not okNotice then
+			GuardService._Notices[guard.model] = nil -- erreur : repérage oublié, Guard/Inspect décide seul comme avant
+			noticed = false
+		end
 		-- Cantin (05/12, Guard/Inspect) : joueur aperçu puis perdu derrière un rayon : il ira voir ; casse de la vitrine.
-		GuardService._InspectObserve(guard, gauge, present, seenAt, now)
+		GuardService._InspectObserve(guard, gauge, present, seenAt, now, noticed)
 		target, targetDistance = nil, math.huge
 		for _, player in fulls do
 			local d = distanceOf[player]
@@ -5766,11 +5888,35 @@ GuardService._AlertTick = function(guard: Guard, now: number): boolean
 	else
 		full = alert.Step(gauge, inside, seen, alert.ServerNow())
 	end
+	if noticeLog and skip and tested then
+		local t = alert.ServerNow()
+		GuardService._Guarded("Guard/NoticeLog", noticeLog.Controls, guard.model, guard.label, eye, look, stealthOn, now, {
+			tested = tested,
+			skip = skip,
+			fill = function(player: Player): number
+				return if stealthOn then alert.FillOf(gauge, player, t) else math.clamp(gauge.fill + gauge.rate * math.max(t - gauge.at, 0), 0, 1)
+			end,
+			state = function(player: Player): string
+				return GuardService._NoticeStateOf(guard, gauge, player, t)
+			end,
+			blockers = function(player: Player, from: Vector3, to: Vector3): string
+				local root, humanoid = bodyOf(player)
+				return if root and humanoid then GuardService._StealthBlockers(from, to, root, humanoid) else ""
+			end,
+			sees = function(player: Player, from: Vector3, to: Vector3): boolean
+				local root, humanoid = bodyOf(player)
+				return root ~= nil and humanoid ~= nil and GuardService._StealthSeesAt(from, to, root, humanoid)
+			end,
+		})
+	end
 	local thief = carrier
 	if thief and now >= gauge.retryAt then
 		-- Objet sur la tête et vu : « ! » et poursuite sans attendre la jauge, comme une prise sous ses yeux (lié à l'objet).
 		gauge.retryAt = now + c.RetryInterval
 		log(`{guard.label} : voit {thief.Name} avec un objet du magasin à {Format.short(carrierDistance)} studs, il part (L-602)`)
+		if noticeLog then
+			GuardService._Guarded("Guard/NoticeLog", noticeLog.Event, thief, guard.label, `« ! » porteur d'un objet du magasin vu à {Format.short(carrierDistance)} studs : poursuite sans attendre la jauge`)
+		end
 		local payload = CarryService.GetPayload(thief)
 		GuardService._StealthItems[payload] = nil
 		local ok, err = pcall(function(): any
@@ -5790,6 +5936,9 @@ GuardService._AlertTick = function(guard: Guard, now: number): boolean
 	gauge.retryAt = now + c.RetryInterval
 	log(`{guard.label} : jauge d'alerte pleine, {target.Name} repéré à {Format.short(targetDistance)} studs (L-602)`)
 	local ok, started = pcall(GuardService.ChaseIntruder, target, store)
+	if noticeLog then
+		GuardService._Guarded("Guard/NoticeLog", noticeLog.Event, target, guard.label, `« ! » jauge pleine à {Format.short(targetDistance)} studs : poursuite {if ok and started == true then "lancée" else "refusée (plafonds, vigile déjà sorti)"}`)
+	end
 	if not ok then
 		warn(`[GuardService] {guard.label} : poursuite de l'alerte refusée : {started}`)
 		return false
@@ -5818,7 +5967,10 @@ GuardService._InspectReset = function(guard: Guard)
 		GuardService._Nav.Finish(guard, "Inspect", os.clock()) -- Cantin 06/12 : relevé [GuardNav] (rien sans inspection en cours)
 	end
 end
-GuardService._InspectObserve = function(guard: Guard, gauge: any, present: { [Player]: boolean }, seenAt: { [Player]: Vector3 }, now: number)
+-- Cantin 06/12 (Guard/Notice) : `noticed` vrai = le vigile remarque les joueurs dès le premier contrôle (Features.GuardNoticeTrot)
+-- et lance lui-même l'inspection quand il les perd (_NoticeObserve → _InspectBegin) : ici, seule la mémoire est tenue,
+-- et le bruit de la vitrine ne le détourne pas d'un joueur qu'il suit.
+GuardService._InspectObserve = function(guard: Guard, gauge: any, present: { [Player]: boolean }, seenAt: { [Player]: Vector3 }, now: number, noticed: boolean?)
 	local inspect = GuardService._Inspect
 	local alert = GuardService._DayAlert
 	if inspect == nil or alert == nil or not inspect.On() or guard.state ~= "Patrol" then
@@ -5838,12 +5990,14 @@ GuardService._InspectObserve = function(guard: Guard, gauge: any, present: { [Pl
 	for player in candidates do
 		local position: Vector3? = seenAt[player]
 		local found = inspect.Observe(rec, player, present[player] == true, position ~= nil, alert.FillOf(gauge, player, t), position, now)
-		if found and corner == nil then
+		if found and corner == nil and noticed ~= true then
 			corner = found
 			log(`{guard.label} : a perdu {player.Name} de vue, il va voir le dernier endroit aperçu (GuardInspect)`)
 		end
 	end
 	local store = guard.store
+	local following: any = if noticed == true then GuardService._Notices[guard.model] else nil
+	local busy = following ~= nil and following.phase ~= "Idle" -- il suit un joueur : la casse est notée, sans le détourner
 	if corner == nil and store ~= nil then
 		local window: any = GuardService._InspectWindows[store]
 		if window == nil then
@@ -5856,7 +6010,7 @@ GuardService._InspectObserve = function(guard: Guard, gauge: any, present: { [Pl
 			local broken = glass:GetAttribute("Broken") == true
 			local before = GuardService._InspectBroken[store]
 			GuardService._InspectBroken[store] = broken
-			if broken and before == false and inspect.Noise(rec, guard.root.Position, glass.Position, now) then
+			if broken and before == false and not busy and inspect.Noise(rec, guard.root.Position, glass.Position, now) then
 				stop(guard)
 				guard.anims:Stop("Walk")
 				log(`{guard.label} : bruit de la vitrine cassée, il se tourne vers elle (GuardInspect)`)
@@ -5864,24 +6018,28 @@ GuardService._InspectObserve = function(guard: Guard, gauge: any, present: { [Pl
 		end
 	end
 	if corner then
-		local destination = inspect.Begin(rec, corner, guard.root.Position, now)
-		if GuardService._Nav then
-			GuardService._Nav.Begin(guard, "Inspect", now) -- Cantin 06/12 : relevé [GuardNav] de l'inspection (marche vers le coin)
-		end
-		local foot = guard.patrol[1]
-		if foot then
-			destination = Vector3.new(destination.X, foot.Y, destination.Z) -- les points de ronde sont aux pieds
-			rec.destination = destination
-		end
-		guard.pauseUntil = 0
-		guard.pathToken += 1
-		guard.waypoints = nil
-		guard.progressPos = guard.root.Position
-		guard.progressAt = now
-		guard.nextPathAt = now
-		guard.nextSteerAt = now
-		playGait(guard, "Walk")
+		GuardService._InspectBegin(guard, rec, corner, now)
 	end
+end
+-- Départ d'une inspection vers `corner` (dernier endroit vu) : destination, chemin remis à neuf, marche.
+GuardService._InspectBegin = function(guard: Guard, rec: any, corner: Vector3, now: number)
+	local destination = GuardService._Inspect.Begin(rec, corner, guard.root.Position, now)
+	if GuardService._Nav then
+		GuardService._Nav.Begin(guard, "Inspect", now) -- Cantin 06/12 : relevé [GuardNav] de l'inspection (marche vers le coin)
+	end
+	local foot = guard.patrol[1]
+	if foot then
+		destination = Vector3.new(destination.X, foot.Y, destination.Z) -- les points de ronde sont aux pieds
+		rec.destination = destination
+	end
+	guard.pauseUntil = 0
+	guard.pathToken += 1
+	guard.waypoints = nil
+	guard.progressPos = guard.root.Position
+	guard.progressAt = now
+	guard.nextPathAt = now
+	guard.nextSteerAt = now
+	playGait(guard, "Walk")
 end
 GuardService._InspectStep = function(guard: Guard, now: number): boolean
 	local inspect = GuardService._Inspect
@@ -5962,6 +6120,219 @@ GuardService._InspectStep = function(guard: Guard, now: number): boolean
 	return true
 end
 
+-- Cantin (06/12 : « dès que le vigile m'aperçoit dans sa lumière, il interrompt sa ronde, se tourne vers moi et commence à
+-- me suivre au petit trot pendant que le ? se remplit » ; Features.GuardNoticeTrot, avec GuardAlert et StoreStealth ;
+-- Guard/Notice, Config/Guards.Notice) : le vigile de ronde d'un magasin de jour.
+--   _NoticeObserve (à chaque repérage de _AlertTick, braquage sous surveillance) : au premier contrôle où un joueur est
+--     vu, la ronde (pause comprise) ou l'inspection en cours s'interrompt ; plus personne de vu Notice.LoseTime s : la
+--     marche de ronde revient et il va inspecter le dernier endroit vu (_InspectBegin : Guard/Inspect, contournement par
+--     Guard/Nav), sinon (inspection coupée, endroit hors du magasin) il reprend sa ronde. Rend true tant que
+--     l'interrupteur est allumé : Guard/Inspect ne lance plus d'inspection seul.
+--   _NoticeStep (à chaque pas de ronde, avant _InspectStep) : Notice, arrêté, tourné vers le joueur à TurnSpeed ; Trot,
+--     droit vers sa dernière position vue à TrotSpeed tant que son corps passe, jusqu'à KeepDistance studs, sinon sur
+--     place tourné vers lui (jamais de chemin : la lampe reste sur le joueur).
+--   _NoticeReset : hors ronde (poursuite, retour, capture), tout est oublié.
+-- Il reste en ronde (état Patrol) : _AlertTick garde la détection et les jauges ; jauge pleine : ChaseIntruder, la
+-- poursuite habituelle. Aucune capture pendant le trot. Tutoriel (jamais vu par la lampe) et vigiles de nuit : inchangés.
+-- Les modules du 06/12 (Guard/ConeMatch, Guard/Notice, Guard/NoticeLog) ne font jamais tomber un vigile (une erreur dans
+-- update le retire du jeu) : appel protégé, une ligne par module à la première erreur. Rend (réussi, résultat).
+GuardService._Guarded = function(key: string, fn: any, ...: any): (boolean, any)
+	local ok, result = pcall(fn, ...)
+	if not ok then
+		warnOnce(key, `[GuardService] {key} : {result}`)
+	end
+	return ok, result
+end
+GuardService._NoticeReset = function(guard: Guard)
+	local rec = GuardService._Notices[guard.model]
+	if rec ~= nil and rec.phase ~= "Idle" then
+		GuardService._Notice.Reset(rec)
+	end
+end
+-- Fin du trot dans la ronde : marche de ronde, course arrêtée, chemin et mesure de progrès remis à neuf.
+GuardService._NoticeEnd = function(guard: Guard, rec: any, now: number)
+	local notice = GuardService._Notice
+	notice.Reset(rec)
+	local day = GuardService._DayPatrol
+	setWalkSpeed(guard, if day then day.Speed() else Night.PatrolSpeed)
+	guard.anims:Stop("Run")
+	guard.pauseUntil = 0
+	guard.pathToken += 1
+	guard.waypoints = nil
+	guard.progressPos = guard.root.Position
+	guard.progressAt = now
+	guard.nextPathAt = now
+	guard.nextSteerAt = now
+	if #guard.patrol > 1 then
+		playGait(guard, "Walk")
+	end
+end
+GuardService._NoticeObserve = function(guard: Guard, box: any, seenAt: { [Player]: Vector3 }, distanceOf: { [Player]: number }, now: number): boolean
+	local notice = GuardService._Notice
+	local alert = GuardService._DayAlert
+	if notice == nil or alert == nil or guard.state ~= "Patrol" then
+		return false
+	end
+	local rec = GuardService._Notices[guard.model]
+	if not notice.On() then
+		if rec ~= nil and rec.phase ~= "Idle" then
+			GuardService._NoticeEnd(guard, rec, now) -- coupé en route : la ronde reprend
+		end
+		return false
+	end
+	if rec == nil then
+		rec = notice.New()
+		GuardService._Notices[guard.model] = rec
+	end
+	local noticeLog: any = GuardService._NoticeLogOn()
+	local followed: Player? = rec.target
+	local event, corner = notice.Observe(rec, seenAt, distanceOf, now)
+	if event == "Begin" then
+		local target: Player = rec.target
+		local inspect = GuardService._Inspect
+		local inspection = GuardService._Inspections[guard.model]
+		if inspect ~= nil and inspection ~= nil and inspection.phase ~= "Idle" then
+			inspect.Cancel(inspection) -- revu pendant l'inspection : elle s'arrête là
+			if GuardService._Nav then
+				GuardService._Nav.Finish(guard, "Inspect", now)
+			end
+		end
+		guard.pauseUntil = 0
+		guard.patrolLook = nil
+		guard.pathToken += 1
+		guard.waypoints = nil
+		stop(guard)
+		guard.anims:Stop("Walk")
+		local sound = notice.Config().Sound
+		if type(sound) == "string" and sound ~= "" then
+			GuardService._MarkerSound(sound, guard.root)
+		end
+		local distance = Format.short(distanceOf[target] or 0)
+		log(`{guard.label} : remarque {target.Name} dans sa lampe à {distance} studs, il se tourne vers lui (GuardNoticeTrot)`)
+		if noticeLog then
+			GuardService._Guarded("Guard/NoticeLog", noticeLog.Event, target, guard.label, `REPÉRÉ au premier contrôle vu, à {distance} studs : il s'arrête et se tourne vers lui`)
+		end
+	elseif event == "Lost" and corner ~= nil then
+		GuardService._NoticeEnd(guard, rec, now)
+		local inspect = GuardService._Inspect
+		local inspects = inspect ~= nil and inspect.On() and box and alert.InBox(box, corner)
+		if inspects then
+			local inspection = GuardService._Inspections[guard.model]
+			if inspection == nil then
+				inspection = inspect.New()
+				GuardService._Inspections[guard.model] = inspection
+			end
+			GuardService._InspectBegin(guard, inspection, corner, now)
+		end
+		log(`{guard.label} : a perdu de vue le joueur qu'il suivait, {if inspects then "il va inspecter le dernier endroit vu" else "il reprend sa ronde"} (GuardNoticeTrot)`)
+		if noticeLog and followed then
+			local lost: Vector3 = corner
+			GuardService._Guarded("Guard/NoticeLog", noticeLog.Event, followed, guard.label, string.format("PERDU DE VUE depuis %s s : %s (%.1f,%.1f)", tostring(notice.Config().LoseTime),
+				if inspects then "INSPECTION du dernier endroit vu" else "reprend sa ronde, dernier endroit vu", lost.X, lost.Z))
+		end
+	end
+	return true
+end
+GuardService._NoticeStep = function(guard: Guard, now: number, dt: number): boolean
+	local notice = GuardService._Notice
+	local rec = GuardService._Notices[guard.model]
+	if notice == nil or rec == nil or rec.phase == "Idle" then
+		return false
+	end
+	if not notice.On() then
+		GuardService._NoticeEnd(guard, rec, now)
+		return false
+	end
+	local aim: Vector3? = rec.lastSeen
+	if aim == nil then
+		return true
+	end
+	local c = notice.Config()
+	local position = guard.root.Position
+	local toward = flat(aim - position)
+	if rec.phase == "Notice" or rec.holding == true then
+		-- Sur place : il se tourne vers le joueur, TurnSpeed degrés par seconde au plus (la lampe suit son avant).
+		local frame = notice.Turn(guard.root.CFrame, toward, dt)
+		if frame then
+			guard.root.CFrame = frame
+		end
+	end
+	if rec.phase == "Notice" then
+		if notice.Ready(rec, guard.root.CFrame.LookVector, toward, now) then
+			setWalkSpeed(guard, c.TrotSpeed)
+			guard.nextSteerAt = now
+			log(`{guard.label} : suit au petit trot ({Format.short(c.TrotSpeed)} studs/s) le joueur qu'il a remarqué (GuardNoticeTrot)`)
+			local noticeLog: any = GuardService._NoticeLogOn()
+			local target: Player? = rec.target
+			if noticeLog and target then
+				GuardService._Guarded("Guard/NoticeLog", noticeLog.Event, target, guard.label, `TROT à {Format.short(c.TrotSpeed)} studs/s, {Format.short(now - rec.since)} s après l'avoir remarqué`)
+			end
+		end
+		return true
+	end
+	if now < guard.nextSteerAt then
+		return true
+	end
+	guard.nextSteerAt = now + c.SteerInterval
+	-- Trot : droit vers sa dernière position vue tant que son corps passe (Guard/Nav), jusqu'à KeepDistance studs.
+	local goal = Vector3.new(aim.X, position.Y - guard.rootHeight, aim.Z)
+	local direct = toward.Magnitude > c.KeepDistance
+	if direct then
+		local nav: any = GuardService._NavOn()
+		if nav then
+			direct = not nav.Forced(guard, now) and nav.Clear(guard, goal)
+		else
+			local to = Vector3.new(aim.X, position.Y, aim.Z)
+			local knee = Vector3.new(0, guard.rootHeight - KNEE_HEIGHT, 0)
+			direct = clearLine(position, to) and clearLine(position - knee, to - knee)
+		end
+	end
+	if direct then
+		if rec.holding ~= false then
+			rec.holding = false
+			playGait(guard, c.Gait)
+		end
+		moveTo(guard, goal)
+	elseif rec.holding ~= true then
+		rec.holding = true
+		stop(guard)
+		guard.anims:Stop(c.Gait)
+	end
+	return true
+end
+-- Relevé [GuardNotice] : l'état du vigile pour ce joueur.
+GuardService._NoticeStateOf = function(guard: Guard, gauge: any, player: Player, t: number): string
+	if guard.state ~= "Patrol" then
+		return if guard.state == "Wait" then "Call" else guard.state
+	end
+	local rec = GuardService._Notices[guard.model]
+	if rec ~= nil and rec.phase ~= "Idle" then
+		return rec.phase
+	end
+	local inspection = GuardService._Inspections[guard.model]
+	if inspection ~= nil and inspection.phase ~= "Idle" then
+		return "Inspect"
+	end
+	local alert = GuardService._DayAlert
+	local fill = if alert ~= nil and alert.Stealth() then alert.FillOf(gauge, player, t) else gauge.fill
+	return if fill > 0 then "Watch" else "Patrol"
+end
+-- `player` est-il dans la lumière de ce vigile (dans le cône et vu) ? Avec Guard/ConeMatch (Cantin 06/12) : le cône que son
+-- écran montre (pose affichée, marge du corps) ; sinon la pose du serveur, comme avant.
+GuardService._InLight = function(guard: Guard, player: Player, root: BasePart, humanoid: Humanoid): boolean
+	local alert = GuardService._DayAlert
+	local eye = GuardService._EyeOf(guard)
+	local look = guard.root.CFrame.LookVector
+	local stealthOn = alert.Stealth()
+	local match: any = if stealthOn then GuardService._ConeMatchOn() else nil
+	if match then
+		local inside, shownEye = match.Point(guard.model, player, root.Position, os.clock(), eye, look, true)
+		return inside and GuardService._StealthSeesAt(shownEye, root.Position, root, humanoid)
+	end
+	return alert.InCone(look, root.Position - eye)
+		and (if stealthOn then GuardService._StealthSees(guard, root, humanoid) else canSee(guard, root, humanoid))
+end
+
 -- L-602, discrétion (décision de Clément, 05/12 : « il nous braque à partir du moment où on a l'objet sur notre tête […]
 -- ne pas être dans le radar du garde ») : appelé par onCarryStarted à la prise d'un objet sur le rayon. true = personne
 -- ne part : alerte allumée, preneur ni poursuivi ni en tutoriel, magasin dont le seul vigile de jour en jeu fait sa ronde,
@@ -5991,14 +6362,13 @@ GuardService._StealthTake = function(player: Player, payload: any, store: Model)
 	if ok and override ~= nil then
 		return false -- tutoriel : inchangé
 	end
-	local offset = root.Position - GuardService._EyeOf(guard)
 	-- L-616 : vu = tout le corps pas masqué ; pendant la grâce B (fin de cinématique), il ne compte pas comme vu.
-	local stealthOn = alert.Stealth()
-	local visible = if stealthOn then GuardService._StealthSees(guard, root, humanoid) else canSee(guard, root, humanoid)
-	if stealthOn and GuardService._InGrace(player) then
+	-- Cantin 06/12 (Guard/ConeMatch) : dans la lumière = le même test que la jauge (_InLight).
+	local visible = GuardService._InLight(guard, player, root, humanoid)
+	if alert.Stealth() and GuardService._InGrace(player) then
 		visible = false
 	end
-	if not hiddenFromNight(player) and alert.InCone(guard.root.CFrame.LookVector, offset) and visible then
+	if not hiddenFromNight(player) and visible then
 		return false -- vu : il part tout de suite, comme avant
 	end
 	if linkable(payload) then
@@ -6048,8 +6418,12 @@ end
 -- Vu tant qu'un obstacle ne masque pas tout le corps : un des trois rayons (torse, genou, tête) libre suffit ; un
 -- comptoir bas qui ne coupe que le rayon du genou ne cache plus le torse éclairé.
 GuardService._StealthSees = function(guard: Guard, targetRoot: BasePart, targetHumanoid: Humanoid): boolean
-	local from = GuardService._EyeOf(guard) -- la lentille de sa lampe en main, sinon son HumanoidRootPart
-	local to = targetRoot.Position
+	-- La lentille de sa lampe en main, sinon son HumanoidRootPart.
+	return GuardService._StealthSeesAt(GuardService._EyeOf(guard), targetRoot.Position, targetRoot, targetHumanoid)
+end
+-- Le même test depuis `from` vers le corps du joueur posé en `to` (place de son HumanoidRootPart) : Guard/ConeMatch
+-- (Cantin 06/12) le tire depuis la lentille de la pose affichée, vers chaque sous-contrôle du trajet.
+GuardService._StealthSeesAt = function(from: Vector3, to: Vector3, targetRoot: BasePart, targetHumanoid: Humanoid): boolean
 	if clearLine(from, to) then
 		return true
 	end
@@ -6059,8 +6433,21 @@ GuardService._StealthSees = function(guard: Guard, targetRoot: BasePart, targetH
 	end
 	local character = targetRoot.Parent
 	local head = if character then character:FindFirstChild("Head") else nil
-	local top = if head and head:IsA("BasePart") then head.Position else to + Vector3.new(0, targetRoot.Size.Y, 0)
+	local top = if head and head:IsA("BasePart") then to + (head.Position - targetRoot.Position) else to + Vector3.new(0, targetRoot.Size.Y, 0)
 	return clearLine(from, top)
+end
+-- Relevé [GuardNotice] seulement : ce qui arrête chacun des trois rayons (« torse>Nom complet; genou>…; tête>… »).
+GuardService._StealthBlockers = function(from: Vector3, to: Vector3, targetRoot: BasePart, targetHumanoid: Humanoid): string
+	local targetHeight = targetHumanoid.HipHeight + targetRoot.Size.Y / 2
+	local character = targetRoot.Parent
+	local head = if character then character:FindFirstChild("Head") else nil
+	local top = if head and head:IsA("BasePart") then to + (head.Position - targetRoot.Position) else to + Vector3.new(0, targetRoot.Size.Y, 0)
+	local function stopped(name: string, at: Vector3): string
+		local direction = at - from
+		local hit = if direction.Magnitude < 1e-3 then nil else Workspace:Raycast(from, direction, rayParams)
+		return name .. ">" .. (if hit then hit.Instance:GetFullName() else "libre")
+	end
+	return stopped("torse", to) .. "; " .. stopped("genou", to - Vector3.new(0, targetHeight - KNEE_HEIGHT, 0)) .. "; " .. stopped("tête", top)
 end
 -- Grâce B (Cantin, 05/12) : [Player] = os.clock de fin ; posée par StoreHeistService à la fin de la cinématique.
 GuardService._Grace = setmetatable({}, { __mode = "k" }) :: any
@@ -6099,11 +6486,8 @@ function GuardService.IsInGuardLight(player: Player, store: Model): boolean
 		return false
 	end
 	for guard, gauge in GuardService._AlertGauges do
-		if guard.alive and guard.store == store and gauge.lampOn then
-			local offset = root.Position - GuardService._EyeOf(guard)
-			if alert.InCone(guard.root.CFrame.LookVector, offset) and GuardService._StealthSees(guard, root, humanoid) then
-				return true
-			end
+		if guard.alive and guard.store == store and gauge.lampOn and GuardService._InLight(guard, player, root, humanoid) then
+			return true
 		end
 	end
 	return false
