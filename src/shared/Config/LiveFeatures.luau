@@ -74,6 +74,8 @@ local LiveFeatures = {
 		RevealSpotOutsideDev = true,
 		TruckBoxZoneLuck = true, -- 05/12 : StoreHeistService (TruckLuck), à chaque ouverture d'un colis de camion ou de fourgon
 		TruckBoxZoneLuckDev = true,
+		UnboxItemRoll = true, -- Cantin 06/12 : Reveal/Unbox.Begin, à chaque ouverture (client seulement, décoratif)
+		UnboxItemRollDev = true,
 	} ::{ [string]: boolean },
 	-- Qui peut se servir de la commande d'admin : la même règle que le panneau admin (AdminService.IsAdmin, réglée
 	-- dans Config/Admin : tout le monde en Studio, Admin.UserIds, rang Admin.MinGroupRank du groupe du studio) ; pas

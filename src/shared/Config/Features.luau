@@ -531,6 +531,17 @@ local Features = {
 	UnboxSilhouettesPrevZone = false,
 	-- L-600 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
 	UnboxSilhouettesPrevZoneDev = false, -- Cantin (05/12) : « je ne l'aime pas comme ça », éteint ; ancienne animation
+	-- Cantin (06/12, suite de L-600, aperçu) : à l'ouverture d'un colis de rayon de magasin PNJ, à la place du passage des
+	-- silhouettes, un défilement d'objets des zones d'avant (zone 1 : de la zone 1), un seul à la fois au-dessus du colis,
+	-- lents puis de plus en plus vite, qui finit sur l'objet gagné (celui du serveur) ; parfois une feinte (un objet se
+	-- pose, le son se coupe, le colis tressaute, deux ou trois objets encore). Même durée, même instant de révélation ;
+	-- carte, cote, NEW! et son de récompense seulement avec l'objet gagné ; luck finale et grâce face au vigile inchangées.
+	-- Décoratif et local (Config/Unbox.New.ItemRoll, Shared/UnboxPlan.roll, Reveal/Unbox ; panneau admin : RollSection).
+	-- Lu à chaque ouverture (Config/LiveFeatures.Hot). Interrupteur PROD (partout) : false (règle C2) ; false = les
+	-- silhouettes d'avant, exactement.
+	UnboxItemRoll = false,
+	-- Cantin (06/12) : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
+	UnboxItemRollDev = true,
 	-- L-601 (Clément 02/12 : « la boîte doit être proportionnelle à l'item ») : avec l'espacement v2 (UnboxSpacingV2), le
 	-- colis grossi de l'ouverture vise la taille de l'objet qui en sort (plus grand côté à sa taille de révélation ×
 	-- Config/Unbox.New.BoxFit.Ratio), jamais plus gros qu'avant ni plus petit que le colis du rayon (Reveal/Unbox.growTarget).
