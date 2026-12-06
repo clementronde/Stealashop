@@ -191,6 +191,15 @@ local Cosmetics = {
 		DimRate = 0.3, -- Clément (L-511) : débit des émetteurs d'un Attachment « Dim » = FullRate × 0,3
 		DimLight = 0.3, -- Clément (L-511) : Brightness de ses lumières à 30 %
 	},
+	-- Cantin (06/12, audit L-566, Features.ClientCosmetics / ClientCosmeticsDev) : effets d'aura et de trail construits
+	-- chez chaque client (CosmeticFxController). Le perso du joueur local a toujours les siens ; celui d'un autre joueur
+	-- les reçoit à Distance studs ou moins (de la caméra à son HumanoidRootPart) et les perd au-delà de
+	-- Distance + Hysteresis (pas de va-et-vient à la limite). Distance mesurée toutes les CheckInterval s.
+	ClientFx = {
+		Distance = 200, -- V0 proposé (06/12), absent du doc
+		Hysteresis = 20, -- V0 proposé (06/12), absent du doc
+		CheckInterval = 0.5, -- V0 proposé (06/12), comme RemoteParticleCheckInterval
+	},
 	-- Vague 63 (a210, L-206) : mouvement des pièces soudées des auras de Clément (attributs Spin, Orbit, Tumble,
 	-- Period ; CosmeticController), une seule boucle côté client pour tous les porteurs.
 	PieceMotion = {

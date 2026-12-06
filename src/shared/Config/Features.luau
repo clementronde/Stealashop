@@ -1110,6 +1110,16 @@ local Features = {
 	StoreStealth = false,
 	-- L-616 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	StoreStealthDev = true,
+	-- Cantin (06/12, audit L-566) : les effets d'aura et de trail (copies des FX_Aura_* / FX_Trail_* de Clément, pièces
+	-- WeldTo, aura et trail V0) ne sont plus clonés par le serveur sur le personnage (ils passaient par le réseau pour
+	-- tous les joueurs, même lointains) : chaque client les construit lui-même (CosmeticFxController, Shared/CosmeticFx,
+	-- même rendu), pour son perso tout de suite et pour ceux des autres à moins de Cosmetics.ClientFx.Distance studs.
+	-- Le serveur garde toute la décision (possession, équipement, attributs EquippedAura / EquippedTrail,
+	-- multiplicateurs). Lu une fois au démarrage (serveur : CosmeticService.Init ; client : Start), pas à chaud.
+	-- Éteint en PROD (décision C2) ; false = le serveur clone les effets, exactement comme avant.
+	ClientCosmetics = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ClientCosmeticsDev = true,
 	-- Cantin (05/12 : « il faut que le vigile ait une vraie lampe torche lorsqu'il patrouille ») : une lampe torche en
 	-- main droite des vigiles de magasin et de nuit (TOOL_Guard_Flashlight de Clément, sinon une version grise du code) ;
 	-- le vigile de jour (avec GuardAlert) la garde allumée pendant toute sa ronde, plus seulement en alerte ; son

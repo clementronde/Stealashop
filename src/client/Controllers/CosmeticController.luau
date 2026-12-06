@@ -29,6 +29,8 @@
 -- a541 (L-511, piste A, Features.AuraCarryMode / AuraCarryModeDev) : pendant le port d'un joueur (attribut Carrying du
 -- Player), les Attachments de son aura marqués CarryMode par Clément s'éteignent (« Off ») ou baissent (« Dim »), chez
 -- tous les joueurs ; tout revient à la fin du port (voir applyCarry).
+-- 06/12 (audit L-566, Features.ClientCosmetics) : allumé, ces effets sont construits en local par CosmeticFxController
+-- (Shared/CosmeticFx, mêmes noms, attributs et tags) au lieu d'arriver du serveur ; ce contrôleur les lit pareil.
 --
 -- API (client) : CosmeticController.CutCount() -> number (effets natifs éteints, pour un banc).
 --   CosmeticController.PieceCount() -> (number, boolean) : pièces soudées suivies, boucle de mouvement branchée.

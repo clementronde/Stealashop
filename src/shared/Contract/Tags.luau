@@ -87,8 +87,8 @@ Tags.CodeTags = {
 	"CarriedItem", -- CarryService (Config/HeldItem.CarriedTag)
 	"CarryRainbow", -- CarryService, colis arc-en-ciel
 	"ClientMotion", -- Shared/ClientMotion (a595) : fourgon, mur de nuit, rideaux animés chez les clients
-	"CosmeticAura", -- CosmeticService
-	"CosmeticPiece", -- CosmeticService
+	"CosmeticAura", -- CosmeticService, ou Shared/CosmeticFx chez chaque client (Features.ClientCosmetics)
+	"CosmeticPiece", -- CosmeticService, ou Shared/CosmeticFx chez chaque client (Features.ClientCosmetics)
 	"DisplayItem", -- DisplayService
 	"EventShelf", -- StoreHeistService
 	"EventTruck", -- TruckEventService
