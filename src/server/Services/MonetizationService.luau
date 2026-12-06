@@ -1036,8 +1036,8 @@ local function startReveal(
 end
 
 -- L'ouverture d'un lot de la caisse : l'objet le plus rare, sa cote dans la caisse, la rareté de départ de Crate.Reveal.
--- Cantin 06/12 (Features.WeightAllBoxes) : `weights` = poids tiré de chaque objet de `got`, par rang (vide : coupé).
-local function startCrateReveal(player: Player, got: { string }, weights: { [number]: number }): string?
+-- Cantin 06/12 (Features.WeightAllBoxes) : `weights` = poids tiré de chaque objet de `got`, par rang (vide ou absent : coupé).
+local function startCrateReveal(player: Player, got: { string }, weights: { [number]: number }?): string?
 	local config = CRATE.Reveal
 	if config.Enabled ~= true then
 		return "ouverture coupée"
@@ -1051,7 +1051,8 @@ local function startCrateReveal(player: Player, got: { string }, weights: { [num
 	end
 	-- L'objet joué est le premier de cette sorte dans le lot (crateRevealPick) : son poids.
 	local shownAt = table.find(got, itemId)
-	return startReveal(player, got, itemId, config.StartRarity, crateOdds(index), nil, "Crate", nil, nil, if shownAt then weights[shownAt] else nil)
+	local shown: number? = if shownAt and weights then weights[shownAt] else nil
+	return startReveal(player, got, itemId, config.StartRarity, crateOdds(index), nil, "Crate", nil, nil, shown)
 end
 
 -- RevealDone(revealId) de l'acheteur : la fin de son ouverture (celles des colis de rayon : StoreHeistService).
