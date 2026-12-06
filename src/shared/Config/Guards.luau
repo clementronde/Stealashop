@@ -163,7 +163,7 @@ local Guards = {
 		-- Grâce B (Cantin, 05/12) : à la fin de la cinématique d'ouverture, quand le joueur retrouve ses déplacements, le
 		-- vigile de jour de ce magasin ne part pas parce qu'il voit ce porteur pendant ce temps ; ensuite la règle du
 		-- porteur vu reprend (vu dans le magasin : poursuite ; à couvert ou sorti sans être vu : rien). Réglage d'essai.
-		CarryGrace = 1.5, -- s
+		CarryGrace = 0, -- s ; Cantin 06/12 : 1,5 → 0,5 (« mets 0,5 seconde »), puis 0 (« le temps d'attente est trop long après avoir récupéré un item et que le vigile nous course, il faut que ce soit direct ») : poursuite dès la prise (ChaseOnTake), plus de grâce B
 		-- Ouverture d'un colis refusée sous la lampe d'un vigile (Cantin, 05/12) : message, au plus un par NoticeInterval s.
 		OpenLitMessage = "The guard's light is on you! Hide before opening.",
 		NoticeInterval = 1,
