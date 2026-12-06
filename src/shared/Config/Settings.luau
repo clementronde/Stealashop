@@ -29,9 +29,18 @@ export type Values = {
 	Sfx: number, -- 0 à 1
 	Vfx: boolean,
 	Click: string, -- Id d'un son de Settings.Clicks
+	-- SettingsFix (Cantin 06/12) : rangées de confort et de performance (L-432). nil = jamais réglé (valeur par défaut).
+	Perf: boolean?, -- PERFORMANCE MODE
+	Others: boolean?, -- OTHERS' AURAS
+	Shake: boolean?, -- CAMERA SHAKE
+	Fov: boolean?, -- FOV EFFECTS
+	Flash: boolean?, -- FLASHING LIGHTS
+	Hud: string?, -- HUD SIZE : Id de Settings.HudSizes
 }
 
 export type Click = { Id: string, DisplayName: string }
+export type Toggle = { Row: string, Key: string, Attribute: string, Default: boolean }
+export type HudSize = { Id: string, DisplayName: string, Scale: number }
 
 local Settings = {
 	-- Attributs du Player, posés par SettingsService (chargement, sauvegarde acceptée) et par
@@ -70,6 +79,39 @@ local Settings = {
 	-- (un seul envoi pour un glisser ou plusieurs clics de suite).
 	SaveDelay = 0.5, -- V0
 	SaveRate = 4, -- V0 : envois acceptés par seconde glissante (Net/Definitions, SaveSettings)
+
+	-- SettingsFix (Cantin 06/12 : « dans réglages, des boutons ne fonctionnent pas ») : les rangées de la maquette du
+	-- 22/11 (L-432), montrées dans UI_Settings depuis le 26/11 mais jamais branchées. Row = rangée de Clément (son
+	-- Toggle a les mêmes enfants que VfxRow.Toggle), Key = champ sauvegardé (Values), Attribute = attribut du Player,
+	-- Default = état montré par Clément (L-432 : PERFORMANCE MODE OFF, les autres ON). Un attribut absent vaut
+	-- Default : interrupteur SettingsFix coupé, rien ne change nulle part.
+	Toggles = {
+		{ Row = "PerfRow", Key = "Perf", Attribute = "PerfMode", Default = false }, -- moins de particules, ni flou ni ombres
+		{ Row = "OthersFxRow", Key = "Others", Attribute = "OthersFx", Default = true }, -- auras et trails des autres joueurs
+		{ Row = "ShakeRow", Key = "Shake", Attribute = "CamShake", Default = true }, -- tremblement de caméra à la casse
+		{ Row = "FovRow", Key = "Fov", Attribute = "FovFx", Default = true }, -- zoom de caméra en poursuite
+		{ Row = "FlashRow", Key = "Flash", Attribute = "FlashFx", Default = true }, -- éclair d'écran à la casse
+	} :: { Toggle },
+	-- HUD SIZE (HudSizeRow : PrevButton, NextButton, ChoiceLabel, comme ClickRow) : un UIScale HudScaleName posé par
+	-- le code dans chaque bloc HudParts de UI_HUD (mis à l'échelle autour de son AnchorPoint ; un bloc qui a déjà un
+	-- UIScale est laissé). Noms de la maquette (L-432 : SMALL / NORMAL / LARGE) ; échelles V0, absentes du doc.
+	HudRow = "HudSizeRow",
+	HudAttribute = "HudSize",
+	HudDefault = "Normal",
+	HudSizes = {
+		{ Id = "Small", DisplayName = "SMALL", Scale = 0.85 }, -- V0
+		{ Id = "Normal", DisplayName = "NORMAL", Scale = 1 },
+		{ Id = "Large", DisplayName = "LARGE", Scale = 1.15 }, -- V0
+	} :: { HudSize },
+	HudParts = { "TopLeftRow", "LeftRail", "RightRail", "BottomLeft", "LeftRailTouch", "RightRailTouch" }, -- V0
+	HudScaleName = "HudSizeScale", -- V0
+	-- PERFORMANCE MODE sur ON (« Fewer particles, no blur or shadows ») : débit des auras × AuraFactor, ombres
+	-- coupées (Lighting.GlobalShadows, chez ce joueur seulement), flous éteints (classes Effects, dans Lighting et
+	-- dans la caméra).
+	Perf = {
+		AuraFactor = 0.25, -- V0 : comme une aura lointaine (Config/Cosmetics, CutFactor)
+		Effects = { "BlurEffect", "DepthOfFieldEffect" }, -- V0
+	},
 
 	-- Effets visuels coupés (VfxEnabled = false) : ce que les contrôleurs allègent.
 	VfxOff = {
@@ -127,11 +169,50 @@ function Settings.ReadVolume(value: any): number?
 	return nil
 end
 
+-- SettingsFix : réglage ON / OFF d'une rangée de Settings.Toggles (Key), lu sur l'attribut du Player ; attribut
+-- absent ou invalide (interrupteur coupé, jamais réglé) : la valeur par défaut.
+function Settings.Flag(player: Instance?, key: string): boolean
+	for _, toggle in Settings.Toggles do
+		if toggle.Key == key then
+			local value = if player then player:GetAttribute(toggle.Attribute) else nil
+			return if type(value) == "boolean" then value else toggle.Default
+		end
+	end
+	return false
+end
+
+-- Rang de la taille du HUD (rang de HudDefault si inconnue).
+function Settings.HudIndex(id: any): number
+	local default = 1
+	for index, size in Settings.HudSizes do
+		if size.Id == id then
+			return index
+		end
+		if size.Id == Settings.HudDefault then
+			default = index
+		end
+	end
+	return default
+end
+
+function Settings.IsHudSize(id: any): boolean
+	return type(id) == "string" and Settings.HudSizes[Settings.HudIndex(id)].Id == id
+end
+
 function Settings.Sanitize(value: any): Values
 	local default = Settings.Default
 	local source = if type(value) == "table" then value else {}
 	local vfx = source.Vfx
+	local function flag(v: any): boolean?
+		return if type(v) == "boolean" then v else nil
+	end
 	return {
+		Perf = flag(source.Perf),
+		Others = flag(source.Others),
+		Shake = flag(source.Shake),
+		Fov = flag(source.Fov),
+		Flash = flag(source.Flash),
+		Hud = if Settings.IsHudSize(source.Hud) then source.Hud else nil,
 		Music = Settings.ReadVolume(source.Music) or default.Music,
 		Sfx = Settings.ReadVolume(source.Sfx) or default.Sfx,
 		Vfx = if type(vfx) == "boolean" then vfx else default.Vfx,

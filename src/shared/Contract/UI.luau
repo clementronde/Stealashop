@@ -909,6 +909,17 @@ for _, element in {
 	table.insert(settingsElements, element)
 end
 
+-- SettingsFix (Cantin 06/12 ; rangées de la maquette du 22/11, L-432, relevées dans la place DEV le 06/12) : bascules
+-- de confort et de performance (mêmes enfants que VfxRow.Toggle : OnFill, OffFill, ToggleKnob, ToggleLabel) et choix
+-- de la taille du HUD (comme ClickRow). Toutes facultatives ; branchées par SettingsController (Config/Settings.Toggles).
+for _, row in { "PerfRow", "OthersFxRow", "ShakeRow", "FovRow", "FlashRow" } do
+	table.insert(settingsElements, { Path = `{row}.Toggle`, Class = BUTTON, Optional = true, Note = `réglage {row} absent de l'écran` })
+end
+for _, name in { "PrevButton", "NextButton" } do
+	table.insert(settingsElements, { Path = `HudSizeRow.{name}`, Class = BUTTON, Optional = true, Note = "pas de choix de la taille du HUD" })
+end
+table.insert(settingsElements, { Path = "HudSizeRow.ChoiceLabel", Optional = true, Note = "la taille du HUD choisie n'est pas écrite" })
+
 -- Étiquette des stands et des zones du hub (L-165 point 6, vague 50, a160 ; nom proposé par Clément, V0) : posée
 -- par Clément au-dessus de chaque stand et de chaque zone (dans la map, pas seulement ici), avec l'attribut texte
 -- LabelKey ; HubController écrit dans Label le texte anglais de Config/Hub.Labels. Facultative.

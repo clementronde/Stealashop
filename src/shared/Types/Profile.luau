@@ -229,6 +229,14 @@ export type Settings = {
 	Sfx: number, -- volume des effets sonores, de 0 à 1
 	Vfx: boolean, -- effets visuels complets
 	Click: string, -- Id du son de clic (Config/Settings.Clicks)
+	-- SettingsFix (Cantin 06/12) : rangées de confort et de performance (Config/Settings.Toggles, HudSizes) ; absent =
+	-- jamais réglé (valeur par défaut).
+	Perf: boolean?,
+	Others: boolean?,
+	Shake: boolean?,
+	Fov: boolean?,
+	Flash: boolean?,
+	Hud: string?,
 }
 
 -- Profil complet, clé ProfileStore « Player_<UserId> ».

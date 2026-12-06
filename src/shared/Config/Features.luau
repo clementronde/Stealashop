@@ -1179,6 +1179,16 @@ local Features = {
 	GuardNavV2 = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	GuardNavV2Dev = true,
+	-- Cantin (06/12 : « dans réglages, des boutons ne fonctionnent pas ») : les 6 rangées de la maquette du 22/11 (L-432),
+	-- montrées dans UI_Settings depuis le 26/11 mais jamais branchées, marchent : PERFORMANCE MODE, OTHERS' AURAS,
+	-- CAMERA SHAKE, FOV EFFECTS, FLASHING LIGHTS (bascules) et HUD SIZE (choix), Config/Settings.Toggles et HudSizes ;
+	-- réglages sauvegardés (arguments facultatifs de SaveSettings, champs facultatifs de Settings du profil) ; la liste
+	-- ne défile plus pendant qu'on glisse un curseur au doigt. SettingsController, SettingsService, lu à chaque clic et à
+	-- chaque sauvegarde (Shared/LiveFeatures). Éteint en PROD (décision C2) ; false = l'écran d'avant, exactement (ces
+	-- rangées ne font que le son de clic, rien n'est posé ni sauvegardé).
+	SettingsFix = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	SettingsFixDev = true,
 	-- Cantin (05/12 : « lorsque l'on choppe l'item, le vigile doit nous poursuivre ») : avec GuardAlert, l'objet sorti
 	-- d'un colis d'un magasin PNJ fait partir le vigile de jour de ce magasin, vu ou pas, à la fin de la grâce de
 	-- Guards.Stealth.CarryGrace s (GuardService._ChaseOnTake) ; plafonds inchangés. Éteint en PROD (décision C2) ;
