@@ -23,6 +23,9 @@
 -- L-602 (Features.GuardAlert, côté serveur) : même bulle sur le vigile de ronde en alerte (tag WitnessGauge.GuardTag,
 -- mêmes attributs) : BB_GuardAlert de Clément s'il est livré (WitnessGauge.GuardBillboard), sinon BB_Witness sans son
 -- PhoneIcon ; accrochée à l'Attachment GuardAlertHead du vigile, sinon comme un témoin.
+-- Cantin 06/12 (Features.GuardNoticeTrot, lu à chaque pas : Shared/LiveFeatures) : le « ? » d'un vigile de ronde n'est
+-- montré à ce joueur qu'à partir du moment où le vigile le remarque (sa jauge monte), en sautant (T.50) ; sa jauge
+-- revenue à zéro, il disparaît. Coupé : « ? » vide dès qu'un joueur est dans le magasin, comme avant.
 --
 -- Flash des photos (L-172, Clément : « le flash part du téléphone ») : à chaque hausse de l'attribut WitnessFlash
 -- d'un témoin (écrit par WitnessService). Une fois par témoin, les enfants de l'Attachment Flash de
@@ -48,6 +51,17 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Witness = require(Shared:WaitForChild("Config"):WaitForChild("Witness"))
 local WitnessGauge = require(Shared:WaitForChild("WitnessGauge"))
+-- Cantin 06/12 (Features.GuardNoticeTrot) : lu par Shared/LiveFeatures ; absent (faux arbres des bancs plus anciens) : coupé.
+local LiveFeatures = (function(): any
+	local found, module = pcall(function(): any
+		return Shared:FindFirstChild("LiveFeatures")
+	end)
+	if not found or module == nil then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 
 export type State = {
 	Witness: Model,
@@ -86,6 +100,7 @@ type FlashRig = {
 local MOTION = Witness.Motion
 local PHOTO = Witness.Photo
 local IS_STUDIO = RunService:IsStudio()
+local NOTICE_SWITCH = "GuardNoticeTrot" -- Cantin 06/12 (Guard/Notice, côté serveur) : le « ? » du vigile n'apparaît qu'au joueur remarqué
 
 local WitnessController = {}
 
@@ -121,6 +136,17 @@ end
 -- L-616 : le « ? » d'un vigile de ronde montre la jauge de CE joueur (Shared/WitnessGauge.read, viewer).
 local function viewerId(): number?
 	return if localPlayer then localPlayer.UserId else nil
+end
+
+-- Cantin 06/12 (Features.GuardNoticeTrot) : la jauge de CE joueur sur ce vigile est-elle en train de monter (il le voit) ?
+local function rising(model: Model): boolean
+	local id = viewerId()
+	if id == nil then
+		return false
+	end
+	local _, rateName = WitnessGauge.PlayerAttributes(id)
+	local rate = model:GetAttribute(rateName)
+	return type(rate) == "number" and rate > 0
 end
 
 local function template(guard: boolean?): BillboardGui?
@@ -307,8 +333,15 @@ local function update()
 	end
 	local serverNow = Workspace:GetServerTimeNow()
 	local clock = os.clock()
+	local noticeOn = LiveFeatures ~= nil and LiveFeatures.On(NOTICE_SWITCH) == true
 	for model in tracked do
 		local state, value = WitnessGauge.read(model, serverNow, viewerId()) -- L-616 : sa propre jauge (vigile ; un témoin n'en a pas)
+		-- Cantin 06/12 (Features.GuardNoticeTrot) : le « ? » d'un vigile de ronde n'apparaît chez ce joueur qu'au moment où le
+		-- vigile le remarque (sa jauge commence à monter), avec le saut du « ? » ; jauge revenue à zéro : il disparaît.
+		local noticed = noticeOn and state == "Watch" and isGuard(model)
+		if noticed and value <= 0 and not rising(model) then
+			state = "Stroll"
+		end
 		local bubble: Bubble? = bubbles[model]
 		if state == "Stroll" or not model:IsDescendantOf(Workspace) then
 			if bubble then
@@ -326,6 +359,9 @@ local function update()
 		local current = bubble or createBubble(model)
 		if current == nil then
 			continue
+		end
+		if bubble == nil and noticed and state == "Watch" then
+			current.popAt = clock -- il vient de remarquer ce joueur : le « ? » arrive en sautant
 		end
 		if state == "Call" then
 			local at = model:GetAttribute(WitnessGauge.AtAttribute)

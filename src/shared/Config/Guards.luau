@@ -268,6 +268,57 @@ local Guards = {
 		NoiseLookTime = 1.5, -- aperçu : casse de la vitrine : il se tourne vers elle sur place ce temps (s) ; 0 = jamais
 	},
 
+	-- V0 Cantin 06/12 (« parfois, je traverse le faisceau de sa lampe sans réaction visible. Vérifie si le cône que je vois à
+	-- l'écran correspond à celui que le serveur utilise, notamment quand je frôle le bord, quand je traverse en sprint ou
+	-- quand le vigile tourne » ; Features.GuardConeMatch / GuardConeMatchDev, avec GuardAlert et StoreStealth ;
+	-- Guard/ConeMatch, Shared/GuardLightCone). Le serveur voit ce que le joueur voit. Écarts mesurés (Alert : portée 35,
+	-- demi-angle 40°, un contrôle toutes les 0,1 s plus une image, soit 0,10 à 0,117 s) :
+	--   - un point par contrôle : à 32 studs/s (marche de départ) le joueur fait 3,2 à 3,7 studs entre deux contrôles, 4 à
+	--     4,7 à 40 studs/s, 8 à 9,4 à 80 ; une corde du cône plus courte tombe entre deux contrôles (bord frôlé sur 1 stud :
+	--     manqué 7 fois sur 10 à la marche), et une traversée entière à moins de 2,6 studs (40 studs/s) ou 5,2 studs
+	--     (80 studs/s) de la lentille peut l'être aussi (largeur du cône à d studs : 1,68 × d) ;
+	--   - le centre du HumanoidRootPart seul : la lumière touche l'épaule ou les pieds 1 à 2 studs avant ;
+	--   - le vigile que le joueur voit est en retard (tampons de réplication et ping : 0,34 s + 2 × ping, la mesure de
+	--     Chase.ClientView) : pivot de la ronde à 240°/s = cône décalé de 82° et plus (plus que le cône entier), balayage de
+	--     l'inspection (105°/s au plus) = 36°, marche à 10 studs/s = 3,4 studs.
+	-- Toutes les valeurs sont V0, à régler en jeu avec le relevé [GuardNotice].
+	ConeMatch = {
+		SweepStep = 1, -- V0 : un sous-contrôle par stud parcouru par le joueur entre deux contrôles (studs)
+		SweepTurn = 8, -- V0 : et un par tranche de ce nombre de degrés tournés par la lampe
+		SweepMax = 10, -- V0 : sous-contrôles par contrôle et par joueur, au plus (80 studs/s × 0,117 s = 9,4 studs)
+		BodyMargin = 1, -- V0 : marge du corps au bord du cône et au bout de la portée (demi-largeur du torse d'un R15, studs)
+		-- Retard d'affichage du vigile chez le joueur : LagBase + ping × LagPingFactor, au plus LagMax (mêmes valeurs que
+		-- Chase.ClientView.BaseSeconds, Chase.LagPingFactor et Chase.ClientView.MaxSeconds, réglables ici à part).
+		LagBase = 0.34, -- V0 (s)
+		LagPingFactor = 2, -- V0
+		LagMax = 0.6, -- V0 (s)
+		-- Trajet entre deux contrôles plus long que WalkSpeed × TravelFactor × temps + TravelSlack studs : téléportation (placé
+		-- par le code, réapparu, renvoyé par l'anti-triche), pas de balayage.
+		TravelFactor = 1.5, -- V0
+		TravelSlack = 2, -- V0 (studs)
+		History = 1, -- poses du vigile gardées (s)
+		MaxGap = 0.5, -- contrôle précédent plus vieux que ceci : pas de balayage, le point seul (s)
+	},
+
+	-- V0 Cantin 06/12 (« dès que le vigile m'aperçoit dans sa lumière, il interrompt sa ronde, se tourne vers moi et commence
+	-- à me suivre au petit trot pendant que le ? se remplit. Je dois sentir tout de suite qu'il m'a remarqué. […] Mets la
+	-- vitesse du trot dans la configuration : je la jugerai en jouant » ; Features.GuardNoticeTrot / GuardNoticeTrotDev,
+	-- avec GuardAlert et StoreStealth ; Guard/Notice). Réglages d'essai, à juger en Play.
+	Notice = {
+		-- Petit trot : entre sa marche de ronde (DayPatrol.Speed, 10) et la poursuite la plus lente (zone 1 : 26,8), sous la
+		-- marche de départ d'un joueur (32) : il suit sans rattraper. 18 = 0,6 × 20 × 1,5, la vitesse où l'animation Run
+		-- tourne à son rythme le plus lent (0,6) sans glisser pour le grand vigile (échelle 1,5).
+		TrotSpeed = 18, -- V0 (studs/s)
+		Gait = "Run", -- V0 : animation du trot (Run au ralenti ; "Walk" : marche rapide)
+		TurnSpeed = 360, -- V0 : il se tourne vers le joueur à cette vitesse au plus (degrés/s : 40° en 0,11 s, un demi-tour en 0,5 s)
+		ReactTime = 0.25, -- V0 : arrêté et tourné vers le joueur au moins ce temps avant de trotter (s)
+		FaceAngle = 10, -- V0 : il part au trot une fois tourné vers le joueur à cet angle près (degrés)
+		KeepDistance = 8, -- V0 : il ne s'approche pas plus près au trot (studs, de centre à centre ; aucune capture en ronde)
+		SteerInterval = 0.05, -- V0 : visée du trot refaite à ce rythme (s)
+		LoseTime = 0.4, -- V0 : plus vu pendant ce temps : il va inspecter le dernier endroit vu (Guard/Inspect), à la marche (s) ; à garder au-dessus de ConeMatch.LagBase (le cône affiché rejoint son demi-tour avec ce retard)
+		Sound = "", -- V0 : aucun son ; nom d'un Sound d'Assets/Sounds joué sur le vigile au moment où il remarque un joueur
+	},
+
 	-- Cantin (05/12, en jouant dans le DEV : « lorsque l'on choppe l'item, le vigile doit nous poursuivre, et là il
 	-- continue sa ronde » ; Features.ChaseOnTake / ChaseOnTakeDev ; GuardService._ChaseOnTake) : l'objet sorti d'un colis
 	-- d'un magasin PNJ fait toujours partir le vigile de jour de ce magasin, vu ou pas, à la fin de la grâce

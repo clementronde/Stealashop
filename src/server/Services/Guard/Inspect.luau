@@ -33,6 +33,7 @@
 --   Inspect.Done(rec, now)                                                           fin : Idle, repos
 --   Inspect.Noise(rec, from, position, now) -> boolean                               true : il se tourne vers le bruit
 --   Inspect.Reset(rec)
+--   Inspect.Cancel(rec)                                                              Guard/Notice : interrompue, sans repos
 --   Inspect.YawOf(direction) -> number
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -193,6 +194,14 @@ function Inspect.Noise(rec: Record, from: Vector3, position: Vector3, now: numbe
 	rec.noises += 1
 	Inspect.Arrive(rec, now)
 	return true
+end
+
+-- Cantin 06/12 (Guard/Notice) : inspection interrompue par un joueur revu dans la lampe : Idle, sans repos, mémoire gardée.
+function Inspect.Cancel(rec: Record)
+	rec.phase = "Idle"
+	rec.corner = nil
+	rec.destination = nil
+	rec.noise = false
 end
 
 function Inspect.Reset(rec: Record)
