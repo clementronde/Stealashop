@@ -79,15 +79,17 @@ local Guards = {
 		-- (choc ordinaire), ≈ 27 (charge rapide), puis la glissade.
 		-- 03/12 (Cantin : « environ 5 fois plus fort, surtout en horizontal ») : portées × 5 (45, 90, 135 studs), hauteur
 		-- inchangée (AirTime 0,3) ; vitesse horizontale 150 à 450 studs/s.
+		-- 06/12 (Cantin : « ragdoll met 2 fois moins fort ») : portées ÷ 2 (22,5, 45, 67,5 studs), hauteur inchangée ;
+		-- vitesse horizontale 75 à 225 studs/s.
 		-- Direction : celle du déplacement horizontal réel du porteur juste avant la capture (vitesse de sa racine) s'il
 		-- va à RunnerMinSpeed studs/s au moins ; sinon la direction d'arrivée du vigile s'il va à GuardMinSpeed au moins ;
 		-- sinon, comme avant, du vigile vers le joueur. La puissance suit toujours la vitesse du vigile au choc.
 		V2 = {
 			AirTime = 0.3,
 			Points = {
-				{ Ratio = 0.3, Distance = 45 },
-				{ Ratio = 1, Distance = 90 },
-				{ Ratio = 1.3, Distance = 135 },
+				{ Ratio = 0.3, Distance = 22.5 },
+				{ Ratio = 1, Distance = 45 },
+				{ Ratio = 1.3, Distance = 67.5 },
 			},
 			RunnerMinSpeed = 4, -- V0 : en dessous, le porteur est « quasiment arrêté »
 			GuardMinSpeed = 1, -- V0
