@@ -1245,6 +1245,13 @@ local Features = {
 	TutorialV3 = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialV3Dev = true,
+	-- Cantin (06/12 : « enlève le fait que lorsque l'on lance Studio Play on a le tuto ») : dans Studio seulement
+	-- (RunService:IsStudio()), un joueur au profil neuf n'entre pas dans le tuto : TutorialService le marque fini comme un
+	-- ancien joueur (Tutorial.Done = true, rien d'autre : ni argent ni objet), à son arrivée sur la parcelle. Lu à chaque
+	-- arrivée (LiveFeatures.Hot). Aucun effet dans les jeux publiés (DEV, TEST, LAB, PROD). false (ou
+	-- /feature TutorialSkipInStudio off puis nouveau Play) : le tuto comme avant ; le crochet TutorialReset du Workspace
+	-- (Studio) le relance quand même.
+	TutorialSkipInStudio = true,
 	-- L-604(Clément, 03/12 ; effet décidé par Clément, Cantin 05/12) : crochetage du cadenas d'un objet posé sous antivol
 	-- (Config/Lockpick, Shared/Lockpick, LockpickService, LockpickController, remotes LockpickStart, LockpickPress,
 	-- LockpickRound, écran facultatif UI_Lockpick) : invite « Pick Lock », roue, E ou bouton au bon moment, jugé par le

@@ -1671,6 +1671,13 @@ local function start(player: Player)
 	end
 	if step < STEP_ARRIVE then
 		local played = hasPlayed(data)
+		if played == nil and IS_STUDIO and Features.TutorialSkipInStudio == true then
+			-- Cantin (06/12) : Play dans Studio, profil neuf : pas de tuto (marqué fini comme un ancien joueur, rien de donné).
+			-- Le crochet TutorialReset (resetPlayer) le relance quand même.
+			tutorial.Done = true
+			log(`{player.Name} : Studio, profil neuf, tuto passé (Features.TutorialSkipInStudio)`)
+			return
+		end
 		if played then
 			tutorial.Done = true
 			log(`{player.Name} : ancien joueur ({played}), tuto marqué fini sans être lancé`)
