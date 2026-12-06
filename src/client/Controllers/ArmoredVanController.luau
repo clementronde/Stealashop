@@ -18,6 +18,13 @@
 --   - Roues : pas tournées ici. Le serveur déplace tout le fourgon à chaque image (PivotTo répliqué) : une rotation
 --     locale des roues serait écrasée. a595 (Features.VanClientMotion / …Dev) : c'est ClientMotionController qui le
 --     déplace chez ce joueur, et il s'arrête à PathStop (posé avant ExplodedAt) avant que la casse ne parte d'ici.
+--   - Billboard (Cantin 06/12, Features.VanBillboardDistance / …Dev, lu en direct ; Shared/VanBillboard, valeurs
+--     Config/ArmoredVan.BillboardDistance) : la barre de vie ou la jauge « VanHP » posée par le serveur (copie de
+--     BB_ArmoredVanHP ou de BB_VanGauge de Clément, taille studs + pixels, MaxDistance 400) est réglée ici, chez ce
+--     joueur seulement : taille en studs (ce qu'elle mesure aujourd'hui à ReferenceDistance studs sur cet écran) et
+--     MaxDistance ; plafond et plancher en pixels tenus à chaque image (taille en studs corrigée selon la distance de la
+--     caméra, VanBillboard.Factor). AlwaysOnTop n'est pas touché. Plan relu chaque RefreshSeconds s (interrupteur,
+--     taille de l'écran, champ de la caméra). Coupé : valeurs du serveur remises.
 --
 -- Coupé par Config/Features.ArmoredVan = false. API : aucune.
 
@@ -33,6 +40,7 @@ local Features = require(Config:WaitForChild("Features"))
 local TruckEvent = require(Config:WaitForChild("TruckEvent"))
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local MarkerSounds = require(Shared:WaitForChild("Anim"):WaitForChild("MarkerSounds"))
+local VanBillboard = require(Shared:WaitForChild("VanBillboard"))
 
 -- Une pièce qui vole (pièce du fourgon, ou copie locale d'un billet).
 type Flyer = {
@@ -55,8 +63,23 @@ type Blast = {
 	Flyers: { Flyer },
 }
 
+-- Billboard du fourgon et ses valeurs d'origine (celles du serveur), remises quand l'interrupteur est coupé.
+type Bar = {
+	Gui: BillboardGui,
+	Size: UDim2,
+	MaxDistance: number,
+	Applied: boolean,
+	Width: number, -- studs, sans plancher ni plafond (0 tant que rien n'est appliqué)
+	Height: number,
+	LowerLimit: number,
+	UpperLimit: number,
+	Factor: number, -- multiplicateur posé en dernier (plancher ou plafond en pixels)
+}
+
 type Watch = {
 	Model: Model,
+	Bars: { [BillboardGui]: Bar },
+	BarConnection: RBXScriptConnection?,
 	Left: { BasePart },
 	Right: { BasePart },
 	Blinking: boolean,
@@ -77,6 +100,8 @@ local SOUND_HOLDER = "ArmoredVanExplosionSound" -- Attachment local du Terrain q
 local FX_MAX_AGE = 0.5
 local REST_SPEED = 4
 local SOUND_MAX_LIFETIME = 10
+-- Billboard (Cantin 06/12) : la taille tenue au plancher ou au plafond n'est réécrite que si elle bouge de plus de 1 %.
+local BAR_FACTOR_STEP = 0.01
 
 local ArmoredVanController = {}
 
@@ -84,6 +109,7 @@ local watches: { [Model]: Watch } = {}
 local blasts: { Blast } = {}
 local random = Random.new()
 local blinkSide = -1
+local barsCheckedAt = 0
 
 -- Outils -----------------------------------------------------------------------------------------------------------
 
@@ -175,6 +201,105 @@ local function stopBlink(watch: Watch)
 	watch.Blinking = false
 	setFade(watch.Left, 0)
 	setFade(watch.Right, 0)
+end
+
+-- Billboard (Cantin 06/12) -------------------------------------------------------------------------------------------
+
+local function restoreBar(bar: Bar)
+	if not bar.Applied then
+		return
+	end
+	bar.Applied = false
+	bar.Gui.Size = bar.Size
+	bar.Gui.MaxDistance = bar.MaxDistance
+end
+
+-- Point du monde où le billboard est accroché (son Adornee, sinon son parent).
+local function barPosition(gui: BillboardGui): Vector3?
+	local anchor: Instance? = gui.Adornee or gui.Parent
+	if anchor == nil then
+		return nil
+	elseif anchor:IsA("Attachment") then
+		return anchor.WorldPosition
+	elseif anchor:IsA("PVInstance") then
+		return anchor:GetPivot().Position
+	end
+	return nil
+end
+
+-- Plancher et plafond en pixels : la taille en studs suit la distance de la caméra hors des deux limites. `force` :
+-- toujours écrite (plan changé) ; sinon seulement quand le multiplicateur a bougé de plus de BAR_FACTOR_STEP.
+local function sizeBar(bar: Bar, force: boolean)
+	local camera = Workspace.CurrentCamera
+	local position = barPosition(bar.Gui)
+	local factor = 1
+	if camera and position then
+		local distance = (camera.CFrame.Position - position).Magnitude
+		factor = VanBillboard.Factor(bar.LowerLimit, bar.UpperLimit, distance)
+	end
+	if not force and math.abs(factor - bar.Factor) <= BAR_FACTOR_STEP * bar.Factor then
+		return
+	end
+	bar.Factor = factor
+	bar.Gui.Size = UDim2.fromScale(bar.Width * factor, bar.Height * factor)
+end
+
+-- Taille en studs, distance maximale et limites (plancher, plafond) d'un billboard, d'après ses valeurs d'origine.
+local function refreshBar(bar: Bar, on: boolean)
+	local camera = Workspace.CurrentCamera
+	local settings = if on then VanBillboard.Config() else nil
+	local plan = if settings and camera
+		then VanBillboard.Plan(
+			bar.Size.X.Scale,
+			bar.Size.X.Offset,
+			bar.Size.Y.Scale,
+			bar.Size.Y.Offset,
+			camera.ViewportSize.X,
+			camera.ViewportSize.Y,
+			camera.FieldOfView,
+			settings
+		)
+		else nil
+	if plan == nil then
+		restoreBar(bar)
+		return
+	end
+	local changed = not bar.Applied or bar.Width ~= plan.Width or bar.Height ~= plan.Height
+	bar.Applied = true
+	bar.Width = plan.Width
+	bar.Height = plan.Height
+	bar.LowerLimit = plan.LowerLimit
+	bar.UpperLimit = plan.UpperLimit
+	bar.Gui.MaxDistance = plan.MaxDistance
+	sizeBar(bar, changed)
+end
+
+local function refreshBars()
+	local on = VanBillboard.On()
+	for _, watch in watches do
+		for _, bar in watch.Bars do
+			refreshBar(bar, on)
+		end
+	end
+end
+
+local function addBar(watch: Watch, instance: Instance)
+	if not instance:IsA("BillboardGui") or instance.Name ~= VanBillboard.BarName or watch.Bars[instance] ~= nil then
+		return
+	end
+	local bar: Bar = {
+		Gui = instance,
+		Size = instance.Size,
+		MaxDistance = instance.MaxDistance,
+		Applied = false,
+		Width = 0,
+		Height = 0,
+		LowerLimit = 0,
+		UpperLimit = 0,
+		Factor = 1,
+	}
+	watch.Bars[instance] = bar
+	refreshBar(bar, VanBillboard.On())
 end
 
 -- Casse ------------------------------------------------------------------------------------------------------------
@@ -327,6 +452,8 @@ local function track(instance: Instance)
 	local model = instance :: Model
 	local watch: Watch = {
 		Model = model,
+		Bars = {},
+		BarConnection = nil,
 		Left = beaconParts(model, ArmoredVan.Beacons.Left),
 		Right = beaconParts(model, ArmoredVan.Beacons.Right),
 		Blinking = true,
@@ -340,6 +467,12 @@ local function track(instance: Instance)
 	if blinkSide >= 0 then
 		setBlink(watch, blinkSide)
 	end
+	for _, descendant in model:GetDescendants() do
+		addBar(watch, descendant)
+	end
+	watch.BarConnection = model.DescendantAdded:Connect(function(descendant)
+		addBar(watch, descendant)
+	end)
 	maybeExplode(watch)
 end
 
@@ -352,6 +485,9 @@ local function untrack(instance: Instance)
 	if watch.Connection then
 		watch.Connection:Disconnect()
 	end
+	if watch.BarConnection then
+		watch.BarConnection:Disconnect()
+	end
 end
 
 local function onFrame(dt: number)
@@ -361,6 +497,18 @@ local function onFrame(dt: number)
 		for _, watch in watches do
 			if watch.Blinking then
 				setBlink(watch, side)
+			end
+		end
+	end
+	local now = os.clock()
+	if next(watches) ~= nil and now - barsCheckedAt >= ArmoredVan.BillboardDistance.RefreshSeconds then
+		barsCheckedAt = now
+		refreshBars()
+	end
+	for _, watch in watches do
+		for _, bar in watch.Bars do
+			if bar.Applied then
+				sizeBar(bar, false)
 			end
 		end
 	end

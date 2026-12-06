@@ -219,6 +219,15 @@ local Features = {
 	-- seulement (Config/ProductIds.IsDev). false = exactement comme avant.
 	VanClientMotion = false, -- fourgon blindé : chemin et heure posés par le serveur (ArmoredVanService)
 	VanClientMotionDev = true,
+	-- Cantin (06/12 : « il faut que l'UI du camion blindé ne soit pas visible dans toute la map et que la grosseur de l'UI
+	-- varie selon la distance ») : billboard du fourgon blindé (barre de vie ou jauge « VanHP ») dessiné seulement à moins
+	-- de MaxDistance studs, et taille en studs qui suit la distance comme un objet du monde, entre un plancher et un plafond
+	-- en pixels (Shared/VanBillboard, ArmoredVanController ; valeurs : Config/ArmoredVan.BillboardDistance). Réglé chez
+	-- chaque client sur la copie posée par le serveur ; les modèles BB_ de Clément ne changent pas. Lu en direct (Hot).
+	-- Interrupteur PROD (partout) : false (règle C2 : pas encore de test humain) ; false = le billboard d'avant.
+	VanBillboardDistance = false,
+	-- La même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
+	VanBillboardDistanceDev = true,
 	NightWallClientMotion = false, -- mur de nuit : montée et descente (NightCycleService)
 	NightWallClientMotionDev = true,
 	ShutterClientMotion = false, -- rideaux des magasins PNJ : chute et remontée (StoreHeistService)
