@@ -24,6 +24,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage.Shared
 local Settings = require(Shared.Config.Settings)
 local Net = require(Shared.Net.Net)
+local LiveFeatures = require(Shared.LiveFeatures)
 
 local DataService = require(script.Parent.DataService)
 
@@ -39,11 +40,30 @@ local function log(message: string)
 	end
 end
 
+-- SettingsFix (Cantin 06/12, Config/Features) : rangées de confort et de performance (Config/Settings.Toggles,
+-- HudSizes). Lu à chaque chargement et à chaque sauvegarde ; coupé : ni attribut posé ni valeur changée.
+local function fixOn(): boolean
+	return LiveFeatures.On("SettingsFix")
+end
+
 local function publish(player: Player, values: Values)
 	player:SetAttribute(Settings.MusicAttribute, values.Music)
 	player:SetAttribute(Settings.SfxAttribute, values.Sfx)
 	player:SetAttribute(Settings.VfxAttribute, values.Vfx)
 	player:SetAttribute(Settings.ClickAttribute, values.Click)
+	if not fixOn() then
+		return
+	end
+	-- Une rangée jamais réglée n'a pas d'attribut : les lecteurs prennent sa valeur par défaut (Settings.Flag).
+	for _, toggle in Settings.Toggles do
+		local value = (values :: any)[toggle.Key]
+		if value ~= nil then
+			player:SetAttribute(toggle.Attribute, value)
+		end
+	end
+	if values.Hud ~= nil then
+		player:SetAttribute(Settings.HudAttribute, values.Hud)
+	end
 end
 
 function SettingsService.Get(player: Player): Values?
@@ -61,16 +81,50 @@ local function onProfileLoaded(player: Player)
 	end
 end
 
-local function onSave(player: Player, music: number, sfx: number, vfx: boolean, click: string)
+local function onSave(
+	player: Player,
+	music: number,
+	sfx: number,
+	vfx: boolean,
+	click: string,
+	perf: boolean?,
+	others: boolean?,
+	shake: boolean?,
+	fov: boolean?,
+	flash: boolean?,
+	hud: string?
+)
 	if not Settings.IsClick(click) then
 		log(`{player.Name} : son de clic « {click} » inconnu, réglages refusés`)
+		return
+	end
+	if hud ~= nil and not Settings.IsHudSize(hud) then
+		log(`{player.Name} : taille du HUD « {hud} » inconnue, réglages refusés`)
 		return
 	end
 	local data = DataService.Get(player)
 	if data == nil then
 		return
 	end
-	local values: Values = { Music = music, Sfx = sfx, Vfx = vfx, Click = click }
+	-- SettingsFix : les rangées de confort et de performance déjà enregistrées sont gardées ; elles ne changent que
+	-- si l'interrupteur est allumé et que le client les envoie.
+	local old = Settings.Sanitize(data.Settings)
+	local on = fixOn()
+	local function pick(new: any, kept: any): any
+		return if on and new ~= nil then new else kept
+	end
+	local values: Values = {
+		Music = music,
+		Sfx = sfx,
+		Vfx = vfx,
+		Click = click,
+		Perf = pick(perf, old.Perf),
+		Others = pick(others, old.Others),
+		Shake = pick(shake, old.Shake),
+		Fov = pick(fov, old.Fov),
+		Flash = pick(flash, old.Flash),
+		Hud = pick(hud, old.Hud),
+	}
 	data.Settings = values
 	publish(player, values)
 end

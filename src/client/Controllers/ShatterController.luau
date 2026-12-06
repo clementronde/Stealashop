@@ -1089,6 +1089,9 @@ local function addShake(duration: number, amplitude: number, angle: number, scal
 	if scale <= 0.02 or duration <= 0 or reducedMotion() or Settings.VfxReduced(player) then -- OFF : caméra fixe
 		return
 	end
+	if not Settings.Flag(player, "Shake") then -- SettingsFix (Cantin 06/12) : CAMERA SHAKE sur OFF (vrai par défaut)
+		return
+	end
 	table.insert(shakes, {
 		Start = os.clock(),
 		Duration = duration,
@@ -1134,6 +1137,9 @@ end
 -- Flash blanc : ColorCorrection locale sur la caméra (la scène s'éclaire, pas l'interface).
 local function playFlash(intensity: number)
 	if intensity <= 0.02 or Settings.VfxReduced(player) then -- VISUAL EFFECTS sur OFF : pas d'éclair d'écran
+		return
+	end
+	if not Settings.Flag(player, "Flash") then -- SettingsFix (Cantin 06/12) : FLASHING LIGHTS sur OFF (vrai par défaut)
 		return
 	end
 	local camera = Workspace.CurrentCamera

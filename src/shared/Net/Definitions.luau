@@ -463,6 +463,15 @@ local List: { RemoteDef } = {
 			{ Name = "sfx", Kind = "number", Min = 0, Max = 1 },
 			{ Name = "vfx", Kind = "boolean" },
 			{ Name = "click", Kind = "string", Max = 16 }, -- Config/Settings.MaxClickLength
+			-- SettingsFix (Cantin 06/12) : rangées de confort et de performance (Config/Settings.Toggles, dans
+			-- l'ordre, puis HudSizes), envoyées seulement interrupteur allumé ; absentes : SettingsService garde
+			-- ce qui est enregistré. Il vérifie que hud est l'une des tailles de Config/Settings.HudSizes.
+			{ Name = "perf", Kind = "boolean", Optional = true },
+			{ Name = "others", Kind = "boolean", Optional = true },
+			{ Name = "shake", Kind = "boolean", Optional = true },
+			{ Name = "fov", Kind = "boolean", Optional = true },
+			{ Name = "flash", Kind = "boolean", Optional = true },
+			{ Name = "hud", Kind = "string", Max = 16, Optional = true },
 		},
 		RatePerSecond = 4, -- V0 proposé, absent du doc (Config/Settings.SaveRate) ; le client attend 0,5 s entre deux envois
 	},

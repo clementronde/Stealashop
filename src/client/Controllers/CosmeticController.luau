@@ -210,6 +210,10 @@ local function update()
 	end
 	local own = localPlayer.Character
 	local reduced = Settings.VfxReduced(localPlayer) -- effets visuels coupés : toutes les auras allégées
+	-- SettingsFix (Cantin 06/12, Config/Settings.Toggles ; attributs absents interrupteur coupé : valeurs par défaut,
+	-- rien ne change) : OTHERS' AURAS sur OFF coupe les auras des autres joueurs, PERFORMANCE MODE allège les autres.
+	local othersHidden = not Settings.Flag(localPlayer, "Others")
+	local perfFactor = if Settings.Flag(localPlayer, "Perf") then Settings.Perf.AuraFactor else 1
 	for aura in auras do
 		if aura.Parent == nil then
 			auras[aura] = nil
@@ -221,7 +225,8 @@ local function update()
 		end
 		local mine = own ~= nil and aura:IsDescendantOf(own)
 		local far = not mine and (positionOf(aura) - from).Magnitude > CUT_DISTANCE
-		setRates(aura, (if reduced then Settings.VfxOff.AuraFactor elseif far then CUT_FACTOR else 1) * carryFactor(aura))
+		local factor = if reduced then Settings.VfxOff.AuraFactor elseif othersHidden and not mine then 0 elseif far then CUT_FACTOR else perfFactor
+		setRates(aura, factor * carryFactor(aura))
 	end
 end
 
@@ -287,6 +292,25 @@ local function cutOne(inst: Instance)
 	local carried = carryOff[inst] -- a541 : éteint par le port, on garde l'état d'avant le port
 	cut[inst] = if carried ~= nil then carried else effect.Enabled == true
 	effect.Enabled = false
+end
+
+-- SettingsFix (Cantin 06/12) : OTHERS' AURAS sur OFF (Config/Settings.Toggles, « Auras & trails of other players »).
+-- Les auras des autres passent par update() (débit nul) ; leur trail CosmeticTrail est éteint ici.
+local othersOff = false
+local othersCut: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any -- [trail éteint] = son Enabled d'avant
+
+local function othersCutOne(inst: Instance)
+	if not othersOff or othersCut[inst] ~= nil or not inst:IsA("Trail") or inst.Name ~= TRAIL_NAME then
+		return
+	end
+	local own = localPlayer.Character
+	if own ~= nil and inst:IsDescendantOf(own) then
+		return
+	end
+	local trail = inst :: Trail
+	local was = cut[inst] -- déjà éteint par VISUAL EFFECTS : son état d'avant
+	othersCut[inst] = if was ~= nil then was else trail.Enabled
+	trail.Enabled = false
 end
 
 -- Pièces soudées des auras de Clément (vague 63, a210, L-206) -------------------------------------------------
@@ -537,11 +561,37 @@ local function applyVfx()
 		end
 	else
 		for inst, was in cut do
-			if inst.Parent ~= nil and carryOff[inst] == nil then -- a541 : pendant le port, il reste éteint
+			if othersCut[inst] ~= nil then
+				othersCut[inst] = was -- SettingsFix : trail d'un autre joueur, encore éteint par OTHERS' AURAS
+			elseif inst.Parent ~= nil and carryOff[inst] == nil then -- a541 : pendant le port, il reste éteint
 				(inst :: any).Enabled = was
 			end
 		end
 		table.clear(cut)
+	end
+end
+
+-- SettingsFix : OTHERS' AURAS sur OFF, le trail des autres joueurs est éteint ; rendu à ON (VISUAL EFFECTS sur OFF le
+-- garde éteint et le rendra lui-même).
+local function applyOthers()
+	local off = not Settings.Flag(localPlayer, "Others")
+	if off == othersOff then
+		return
+	end
+	othersOff = off
+	if off then
+		for _, inst in Workspace:GetDescendants() do
+			othersCutOne(inst)
+		end
+	else
+		for inst, was in othersCut do
+			if vfxReduced then
+				cut[inst] = was
+			elseif inst.Parent ~= nil then
+				(inst :: any).Enabled = was
+			end
+		end
+		table.clear(othersCut)
 	end
 end
 
@@ -610,12 +660,23 @@ function CosmeticController.Start()
 		if vfxReduced then
 			cutOne(inst)
 		end
+		othersCutOne(inst) -- SettingsFix : rien tant qu'OTHERS' AURAS est sur ON
 	end)
 	localPlayer:GetAttributeChangedSignal(Settings.VfxAttribute):Connect(function()
 		applyVfx()
 		update()
 	end)
 	applyVfx()
+	-- SettingsFix : OTHERS' AURAS et PERFORMANCE MODE (attributs posés seulement interrupteur allumé).
+	for _, toggle in Settings.Toggles do
+		if toggle.Key == "Others" or toggle.Key == "Perf" then
+			localPlayer:GetAttributeChangedSignal(toggle.Attribute):Connect(function()
+				applyOthers()
+				update()
+			end)
+		end
+	end
+	applyOthers()
 
 	RunService.Heartbeat:Connect(function(dt: number)
 		elapsed += dt

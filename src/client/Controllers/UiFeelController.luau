@@ -417,7 +417,8 @@ local function startChase()
 	escaping = false -- une nouvelle poursuite reprend la caméra
 	local camera = Workspace.CurrentCamera
 	-- VISUAL EFFECTS sur OFF (L-095, vague 24) : pas de ChaseFov, la caméra garde son champ de vision.
-	if camera and not Settings.VfxReduced(localPlayer) then
+	-- SettingsFix (Cantin 06/12) : FOV EFFECTS sur OFF (Settings.Flag, vrai par défaut et interrupteur coupé), pareil.
+	if camera and not Settings.VfxReduced(localPlayer) and Settings.Flag(localPlayer, "Fov") then
 		if fovBase == nil then
 			-- Vague 74 (a257) : pendant le retour du champ de vision après l'ouverture du colis, sa valeur d'arrivée
 			-- (attribut posé par Reveal/Unbox), pas la valeur en cours de fondu.
@@ -449,7 +450,7 @@ end
 -- fin retrouve son ChaseFov.
 local function escapeFov(add: number?, inInfo: TweenInfo?, outInfo: TweenInfo?)
 	local camera = Workspace.CurrentCamera
-	if camera == nil then
+	if camera == nil or not Settings.Flag(localPlayer, "Fov") then -- SettingsFix : FOV EFFECTS sur OFF, caméra laissée
 		return
 	end
 	local base = fovBase or camera.FieldOfView
@@ -467,7 +468,7 @@ local function escapeFov(add: number?, inInfo: TweenInfo?, outInfo: TweenInfo?)
 			escaping = false
 			if not chasing then
 				fovBase = nil
-			elseif not Settings.VfxReduced(localPlayer) then
+			elseif not Settings.VfxReduced(localPlayer) and Settings.Flag(localPlayer, "Fov") then
 				tweenFov(base + FOV.Add, FOV_IN_INFO, nil)
 			end
 		end)

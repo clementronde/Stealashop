@@ -40,6 +40,14 @@
 --     nom (« CLASSIC ») ; le nouveau son est joué tout de suite.
 --   - Sauvegarde : Settings.SaveDelay s après le dernier changement, un seul SaveSettings(music, sfx,
 --     vfx, click) part au serveur (un glisser ou plusieurs clics = un envoi).
+--   - SettingsFix (Cantin 06/12, Features.SettingsFix / SettingsFixDev, lu à chaque clic) : les rangées de la maquette
+--     du 22/11 (L-432), jamais branchées avant. PerfRow, OthersFxRow, ShakeRow, FovRow, FlashRow : Toggle comme
+--     VfxRow (Config/Settings.Toggles, attributs PerfMode, OthersFx, CamShake, FovFx, FlashFx, lus par Settings.Flag
+--     dans CosmeticController, ShatterController et UiFeelController ; PERFORMANCE MODE coupe ici ombres et flous
+--     chez ce joueur). HudSizeRow : PrevButton / NextButton / ChoiceLabel, attribut HudSize, UIScale HudSizeScale
+--     posé dans les blocs Settings.HudParts de UI_HUD. Sauvegardés avec les autres (arguments facultatifs de
+--     SaveSettings). La liste (ScrollingFrame) ne défile pas pendant qu'on glisse un curseur. Coupé : rien de tout
+--     cela (ces boutons ne font que le son de clic, comme avant).
 -- Ce qui est touché dans l'écran de Clément, et rien d'autre : Enabled, les textes, Visible de OnFill /
 -- OffFill et de SettingsButton, la largeur de Fill, Position de Knob, Position et AnchorPoint de
 -- ToggleKnob et ToggleLabel, le UIScale KnobScale. Écran recréé (ResetOnSpawn) : rebranché, fermé.
@@ -82,17 +90,25 @@ type Slider = {
 type Spot = { anchor: Vector2, position: UDim2 }
 type Mover = { object: GuiObject, on: Spot, off: Spot }
 
--- Écran branché.
-type Screen = {
-	gui: ScreenGui,
-	sliders: { [string]: Slider }, -- [nom de la rangée]
+-- Une bascule ON / OFF (VfxRow.Toggle, et celles de Settings.Toggles : mêmes enfants).
+type Switch = {
 	onFill: GuiObject?,
 	offFill: GuiObject?,
 	toggleLabel: Instance?,
 	movers: { Mover },
 	moverTweens: { Tween },
-	shownVfx: boolean?, -- état montré par la bascule (nil : pas encore peinte)
+	shown: boolean?, -- état montré par la bascule (nil : pas encore peinte)
+}
+
+-- Écran branché.
+type Screen = {
+	gui: ScreenGui,
+	sliders: { [string]: Slider }, -- [nom de la rangée]
+	vfx: Switch,
+	extras: { [string]: Switch }, -- SettingsFix : [Key de Settings.Toggles]
 	choice: Instance?,
+	hudChoice: Instance?, -- SettingsFix : HudSizeRow.ChoiceLabel
+	scroll: ScrollingFrame?, -- SettingsFix : la liste des rangées (figée pendant qu'on glisse un curseur)
 	connections: { RBXScriptConnection },
 }
 
@@ -128,6 +144,7 @@ local isOpen = false
 local sfxGroup: SoundGroup? = nil
 local dragging: string? = nil -- rangée du curseur qu'on glisse
 local dragTouch: InputObject? = nil -- doigt qui glisse (toucher), nil à la souris
+local frozenScroll: ScrollingFrame? = nil -- SettingsFix : liste figée pendant le glisser (ScrollingEnabled remis au relâché)
 local saveToken = 0
 local net: any = nil
 local reported: { [string]: boolean } = {}
@@ -146,6 +163,24 @@ end
 ------------------------------------------------------------------------------
 -- Réglages en vigueur
 ------------------------------------------------------------------------------
+
+-- SettingsFix (Cantin 06/12 : « dans réglages, des boutons ne fonctionnent pas ») : les rangées PerfRow, OthersFxRow,
+-- ShakeRow, FovRow, FlashRow et HudSizeRow de Clément (L-432), jamais branchées. Interrupteur de Config/Features en
+-- vigueur (Shared/LiveFeatures), lu à chaque clic et à chaque envoi ; module absent (ancien arbre, banc) : éteint.
+local function fixOn(): boolean
+	local module = Shared:FindFirstChild("LiveFeatures")
+	if module == nil or not module:IsA("ModuleScript") then
+		return false
+	end
+	local ok, value = pcall(function(): any
+		return (require(module) :: any).On("SettingsFix")
+	end)
+	return ok and value == true
+end
+
+local function hudSize(): Settings.HudSize
+	return Settings.HudSizes[Settings.HudIndex(localPlayer:GetAttribute(Settings.HudAttribute))]
+end
 
 local function readValues(): Values
 	local default = Settings.Default
@@ -172,7 +207,15 @@ local function scheduleSave()
 			return
 		end
 		local values = readValues()
-		net.Client.SaveSettings:Fire(values.Music, values.Sfx, values.Vfx, values.Click)
+		if not fixOn() then
+			net.Client.SaveSettings:Fire(values.Music, values.Sfx, values.Vfx, values.Click)
+			return
+		end
+		-- SettingsFix : les rangées de confort et de performance partent avec (ordre de Net/Definitions).
+		local function flag(key: string): boolean
+			return Settings.Flag(localPlayer, key)
+		end
+		net.Client.SaveSettings:Fire(values.Music, values.Sfx, values.Vfx, values.Click, flag("Perf"), flag("Others"), flag("Shake"), flag("Fov"), flag("Flash"), hudSize().Id)
 	end)
 end
 
@@ -323,7 +366,7 @@ local function paintSlider(slider: Slider, value: number)
 	setText(slider.label, string.format(VALUE_FORMAT, math.floor(fraction * 100 + 0.5)))
 end
 
-local function stopMovers(current: Screen)
+local function stopMovers(current: Switch)
 	for _, tween in current.moverTweens do
 		tween:Cancel()
 	end
@@ -332,11 +375,11 @@ end
 
 -- Rien si la bascule montre déjà cet état (un glissement en cours n'est pas coupé par l'écho de
 -- l'attribut).
-local function paintToggle(current: Screen, on: boolean, animate: boolean)
-	if current.shownVfx == on then
+local function paintToggle(current: Switch, on: boolean, animate: boolean)
+	if current.shown == on then
 		return
 	end
-	current.shownVfx = on
+	current.shown = on
 	setVisible(current.onFill, on)
 	setVisible(current.offFill, not on)
 	setText(current.toggleLabel, if on then ON_TEXT else OFF_TEXT)
@@ -370,8 +413,115 @@ local function paint(current: Screen, animate: boolean)
 			paintSlider(slider, if slider.attribute == Settings.MusicAttribute then values.Music else values.Sfx)
 		end
 	end
-	paintToggle(current, values.Vfx, animate)
+	paintToggle(current.vfx, values.Vfx, animate)
 	paintChoice(current, values.Click)
+	if fixOn() then -- coupé : ces rangées gardent l'affichage de Clément
+		for key, switch in current.extras do
+			paintToggle(switch, Settings.Flag(localPlayer, key), animate)
+		end
+		setText(current.hudChoice, hudSize().DisplayName)
+	end
+end
+
+------------------------------------------------------------------------------
+-- SettingsFix : effets de PERFORMANCE MODE et de HUD SIZE (les autres rangées sont lues par leurs contrôleurs :
+-- Settings.Flag dans ShatterController, UiFeelController, CosmeticController)
+------------------------------------------------------------------------------
+
+local perfApplied = false
+local perfWatched = false -- arrivées de flous suivies (branché au premier ON)
+local perfShadows = true -- Lighting.GlobalShadows d'avant le mode
+local perfCut: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any -- [flou éteint] = son Enabled d'avant
+
+local function perfCutOne(inst: Instance)
+	if not perfApplied or perfCut[inst] ~= nil then
+		return
+	end
+	for _, class in Settings.Perf.Effects do
+		if inst:IsA(class) then
+			local effect = inst :: any
+			perfCut[inst] = effect.Enabled == true
+			effect.Enabled = false
+			return
+		end
+	end
+end
+
+-- Ombres et flous chez ce joueur seulement (rien n'est changé dans la place) ; remis tels quels à OFF.
+local function applyPerf()
+	local on = Settings.Flag(localPlayer, "Perf")
+	if on == perfApplied then
+		return
+	end
+	perfApplied = on
+	local lighting = game:GetService("Lighting")
+	if on and not perfWatched then
+		-- Un flou qui arrive pendant le mode (flou des menus d'UiMotionController, sous la caméra) est éteint aussi.
+		perfWatched = true
+		lighting.ChildAdded:Connect(perfCutOne)
+		local function watchCamera()
+			local camera = Workspace.CurrentCamera
+			if camera then
+				camera.ChildAdded:Connect(perfCutOne)
+				for _, child in camera:GetChildren() do
+					perfCutOne(child)
+				end
+			end
+		end
+		Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watchCamera)
+		watchCamera()
+	end
+	if on then
+		perfShadows = lighting.GlobalShadows
+		lighting.GlobalShadows = false
+		for _, holder in { lighting, Workspace.CurrentCamera } :: { Instance? } do
+			if holder then
+				for _, child in holder:GetChildren() do
+					perfCutOne(child)
+				end
+			end
+		end
+	else
+		lighting.GlobalShadows = perfShadows
+		for inst, was in perfCut do
+			if inst.Parent ~= nil then
+				(inst :: any).Enabled = was
+			end
+		end
+		table.clear(perfCut)
+	end
+end
+
+-- HUD SIZE : un UIScale Settings.HudScaleName dans chaque bloc Settings.HudParts de UI_HUD. Taille normale et rien
+-- de posé : rien n'est créé (interrupteur coupé : l'attribut n'existe pas, donc rien). Un bloc qui a déjà un UIScale
+-- à lui est laissé.
+local function applyHud()
+	local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
+	local hud = if playerGui then playerGui:FindFirstChild(HUD) else nil
+	if hud == nil then
+		return
+	end
+	local wanted = hudSize().Scale
+	for _, name in Settings.HudParts do
+		local part = hud:FindFirstChild(name)
+		if part == nil or not part:IsA("GuiObject") then
+			continue
+		end
+		local found = part:FindFirstChild(Settings.HudScaleName)
+		local scale: UIScale? = if found and found:IsA("UIScale") then found else nil
+		if scale == nil then
+			if wanted == 1 or part:FindFirstChildOfClass("UIScale") ~= nil then
+				continue
+			end
+			local created = Instance.new("UIScale")
+			created.Name = Settings.HudScaleName
+			created.Parent = part
+			scale = created
+		end
+		if scale and scale.Scale ~= wanted then
+			scale.Scale = wanted
+		end
+	end
 end
 
 ------------------------------------------------------------------------------
@@ -420,6 +570,12 @@ local function startDrag(rowName: string, input: InputObject)
 	end
 	dragging = rowName
 	dragTouch = if input.UserInputType == Enum.UserInputType.Touch then input else nil
+	-- SettingsFix : au doigt, la liste des rangées ne défile pas pendant qu'on glisse le curseur.
+	local scroll = current.scroll
+	if scroll and scroll.ScrollingEnabled and fixOn() then
+		scroll.ScrollingEnabled = false
+		frozenScroll = scroll
+	end
 	knobTo(slider, KNOB.To, GRAB_INFO)
 	dragTo(input.Position.X)
 end
@@ -431,6 +587,11 @@ local function stopDrag()
 	end
 	dragging = nil
 	dragTouch = nil
+	local frozen = frozenScroll
+	if frozen then
+		frozenScroll = nil
+		frozen.ScrollingEnabled = true
+	end
 	local current = screen
 	local slider = if current then current.sliders[rowName] else nil
 	if slider then
@@ -504,7 +665,10 @@ local function bind(gui: ScreenGui)
 		for _, connection in old.connections do
 			connection:Disconnect()
 		end
-		stopMovers(old)
+		stopMovers(old.vfx)
+		for _, switch in old.extras do
+			stopMovers(switch)
+		end
 	end
 	stopDrag()
 	isOpen = false
@@ -569,34 +733,54 @@ local function bind(gui: ScreenGui)
 		end
 	end
 
-	local toggle = Find.path(gui, "VfxRow.Toggle")
-	local onFill = if toggle then guiObject(toggle, "OnFill") else nil
-	local offFill = if toggle then guiObject(toggle, "OffFill") else nil
-	-- Places de Clément : celles de l'état qu'il a montré (OnFill visible = ON).
-	local shownOn = onFill == nil or onFill.Visible
-	local movers: { Mover } = {}
-	for _, name in { "ToggleKnob", "ToggleLabel" } do
-		local object = if toggle then guiObject(toggle, name) else nil
-		if object then
-			local spot: Spot = { anchor = object.AnchorPoint, position = object.Position }
-			local other = mirror(spot)
-			table.insert(movers, { object = object, on = if shownOn then spot else other, off = if shownOn then other else spot })
+	local function readSwitch(toggle: Instance?): Switch
+		local onFill = if toggle then guiObject(toggle, "OnFill") else nil
+		local offFill = if toggle then guiObject(toggle, "OffFill") else nil
+		-- Places de Clément : celles de l'état qu'il a montré (OnFill visible = ON).
+		local shownOn = onFill == nil or onFill.Visible
+		local movers: { Mover } = {}
+		for _, name in { "ToggleKnob", "ToggleLabel" } do
+			local object = if toggle then guiObject(toggle, name) else nil
+			if object then
+				local spot: Spot = { anchor = object.AnchorPoint, position = object.Position }
+				local other = mirror(spot)
+				table.insert(movers, { object = object, on = if shownOn then spot else other, off = if shownOn then other else spot })
+			end
 		end
+		return {
+			onFill = onFill,
+			offFill = offFill,
+			toggleLabel = if toggle then Find.path(toggle, "ToggleLabel") else nil,
+			movers = movers,
+			moverTweens = {},
+			shown = nil,
+		}
 	end
+
+	local toggle = Find.path(gui, "VfxRow.Toggle")
 	if toggle == nil then
 		reportOnce("toggle", `[Settings] {SCREEN}.VfxRow.Toggle introuvable : effets visuels pas branchés`)
 	end
+	-- SettingsFix : bascules de Settings.Toggles (facultatives : une rangée absente n'est pas branchée, sans bruit).
+	local extras: { [string]: Switch } = {}
+	local extraToggles: { [string]: Instance } = {}
+	for _, spec in Settings.Toggles do
+		local found = Find.path(gui, `{spec.Row}.Toggle`)
+		if found and found:IsA("GuiButton") then
+			extras[spec.Key] = readSwitch(found)
+			extraToggles[spec.Key] = found
+		end
+	end
+	local scroll = gui:FindFirstChildWhichIsA("ScrollingFrame", true)
 
 	local current: Screen = {
 		gui = gui,
 		sliders = sliders,
-		onFill = onFill,
-		offFill = offFill,
-		toggleLabel = if toggle then Find.path(toggle, "ToggleLabel") else nil,
-		movers = movers,
-		moverTweens = {},
-		shownVfx = nil,
+		vfx = readSwitch(toggle),
+		extras = extras,
 		choice = Find.path(gui, "ClickRow.ChoiceLabel"),
+		hudChoice = Find.path(gui, `{Settings.HudRow}.ChoiceLabel`),
+		scroll = scroll,
 		connections = connections,
 	}
 	screen = current
@@ -616,10 +800,44 @@ local function bind(gui: ScreenGui)
 		onActivated("VfxRow.Toggle", function()
 			local on = not readValues().Vfx
 			if screen == current then
-				paintToggle(current, on, true) -- avant l'attribut : son signal trouve l'état déjà montré
+				paintToggle(current.vfx, on, true) -- avant l'attribut : son signal trouve l'état déjà montré
 			end
 			change(Settings.VfxAttribute, on)
 		end)
+	end
+	-- SettingsFix : les rangées de confort et de performance. Interrupteur coupé : le clic ne fait rien, comme avant
+	-- (seul le son de clic de wireClick joue).
+	local function onExtra(button: Instance, handler: () -> ())
+		table.insert(connections, Motion.Activated(button :: GuiButton):Connect(function()
+			if fixOn() then
+				handler()
+			end
+		end))
+	end
+	for _, spec in Settings.Toggles do
+		local button = extraToggles[spec.Key]
+		if button then
+			onExtra(button, function()
+				local on = not Settings.Flag(localPlayer, spec.Key)
+				if screen == current then
+					paintToggle(current.extras[spec.Key], on, true)
+				end
+				change(spec.Attribute, on)
+			end)
+		end
+	end
+	for name, delta in { PrevButton = -1, NextButton = 1 } :: { [string]: number } do
+		local button = Find.path(gui, `{Settings.HudRow}.{name}`)
+		if button and button:IsA("GuiButton") then
+			onExtra(button, function()
+				local count = #Settings.HudSizes
+				local index = (Settings.HudIndex(localPlayer:GetAttribute(Settings.HudAttribute)) - 1 + delta) % count + 1
+				change(Settings.HudAttribute, Settings.HudSizes[index].Id)
+				if screen == current then
+					setText(current.hudChoice, Settings.HudSizes[index].DisplayName)
+				end
+			end)
+		end
 	end
 	local function step(delta: number)
 		local count = #Settings.Clicks
@@ -694,6 +912,7 @@ local function bindHud(gui: Instance)
 		return
 	end
 	hudBound[gui] = true
+	applyHud() -- SettingsFix : taille du HUD choisie (HUD recréé ou arrivé après les attributs)
 end
 
 ------------------------------------------------------------------------------
@@ -728,9 +947,25 @@ function SettingsController.Start()
 	localPlayer:GetAttributeChangedSignal(Settings.VfxAttribute):Connect(function()
 		local current = screen
 		if current and current.gui.Parent ~= nil then
-			paintToggle(current, readValues().Vfx, false)
+			paintToggle(current.vfx, readValues().Vfx, false)
 		end
 	end)
+	-- SettingsFix : attributs des rangées de confort et de performance (posés par ce contrôleur au clic, et par le
+	-- serveur au chargement ou après une sauvegarde ; interrupteur coupé : jamais posés, donc rien ne se passe).
+	local function onExtra()
+		applyPerf()
+		applyHud()
+		local current = screen
+		if current and current.gui.Parent ~= nil then
+			paint(current, false)
+		end
+	end
+	for _, spec in Settings.Toggles do
+		localPlayer:GetAttributeChangedSignal(spec.Attribute):Connect(onExtra)
+	end
+	localPlayer:GetAttributeChangedSignal(Settings.HudAttribute):Connect(onExtra)
+	applyPerf()
+	applyHud()
 
 	if GAMEPAD then
 		UserInputService.InputBegan:Connect(padSlide) -- a419 : la croix passe par la navigation (processed) : lue quand même
