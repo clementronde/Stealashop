@@ -467,6 +467,8 @@ type Guard = {
 	patrolStep: number, -- +1 ou −1 : sens de l'aller-retour
 	patrolBlocked: { [string]: boolean }?, -- a529 (L-494) : points de ronde de jour déjà dits injoignables (sortie une fois)
 	pauseUntil: number, -- fin de la pause au point de ronde ; 0 = en marche
+	patrolPassed: number?, -- 06/12 (Features.GuardPatrolSmooth) : points de ronde de jour passés sans pause depuis la dernière
+	patrolLook: Vector3?, -- 06/12 (Features.GuardPatrolSmooth) : direction de la vitrine pendant la pause (pivot sur place)
 	onKnock: ((player: Player) -> ())?, -- après le coup (la nuit : renvoi chez lui)
 	nextScanAt: number, -- prochain repérage (vigile de nuit)
 	stateEndsAt: number, -- fin de Wait, Catch ou Tired
@@ -804,6 +806,14 @@ GuardService._ChaseOnTake = nil :: any -- Cantin 05/12 (Features.ChaseOnTake) : 
 GuardService._Inspect = (function(): any
 	local ok, result = pcall(function(): any
 		return require((script.Parent :: any).Guard.Inspect)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)() :: any
+-- Cantin (06/12, Features.GuardPatrolSmooth ; Guard/PatrolSmooth) : ronde de jour sans arrêt à chaque point, pivot doux à
+-- la pause, un chemin par tronçon. Absent (faux arbres des bancs plus anciens) : la ronde d'avant.
+GuardService._PatrolSmooth = (function(): any
+	local ok, result = pcall(function(): any
+		return require((script.Parent :: any).Guard.PatrolSmooth)
 	end)
 	return if ok and type(result) == "table" then result else nil
 end)() :: any
@@ -3727,11 +3737,24 @@ local function patrolStep(guard: Guard, now: number)
 		return
 	end
 	local position = guard.root.Position
+	-- 06/12 (Features.GuardPatrolSmooth, Guard/PatrolSmooth) : vigile de jour seulement ; coupé : nil, la ronde d'avant.
+	local smoothModule: any = GuardService._PatrolSmooth
+	local smooth: any = if guard.kind == "Day" and smoothModule ~= nil and smoothModule.On() then smoothModule else nil
 	if guard.pauseUntil > 0 then
 		if now >= guard.pauseUntil then
 			guard.pauseUntil = 0
+			guard.patrolLook = nil
 			nextPatrolPoint(guard, now)
 			playGait(guard, "Walk")
+		elseif smooth then
+			-- Pivot sur place : vers la vitrine, puis, les ResumeTurn dernières secondes, vers le point suivant.
+			local following = guard.patrol[guard.patrolIndex % count + 1]
+			local toward = if following and now >= guard.pauseUntil - smooth.ResumeTurn() then flat(following - position) else guard.patrolLook
+			local dt = if lastStep then math.clamp(now - lastStep, 0, STEER_INTERVAL) else 0
+			local frame = if toward then smooth.Turn(guard.root.CFrame, toward, dt) else nil
+			if frame then
+				guard.root.CFrame = frame
+			end
 		end
 		return
 	end
@@ -3744,13 +3767,23 @@ local function patrolStep(guard: Guard, now: number)
 	local distance = flat(goal - position).Magnitude
 	local stuck = (position - guard.progressPos).Magnitude < 1 and now - guard.progressAt >= RETURN_STUCK_TIME
 	if distance <= arriveDistance or (day and stuck and distance <= arriveDistance + guard.agentRadius) then
+		if smooth and count > 1 and not smooth.PauseHere(guard.patrolPassed or 0) then
+			-- 06/12 (GuardPatrolSmooth) : point passé sans s'arrêter, le suivant visé tout de suite, Walk continue.
+			guard.patrolPassed = (guard.patrolPassed or 0) + 1
+			nextPatrolPoint(guard, now)
+			guard.nextSteerAt = now
+			return
+		end
+		guard.patrolPassed = 0
 		stop(guard)
 		if count > 1 then
 			guard.pauseUntil = now + (if day then day.Pause() else Night.PatrolPause)
 			guard.anims:Stop("Walk")
 			local store = guard.store
 			local look = if day and store then day.LookPoint(store, position) else nil
-			if look then
+			if smooth then
+				guard.patrolLook = if look then flat(look - position) else nil -- 06/12 : pivot sur place, sans pas glissé
+			elseif look then
 				moveTo(guard, look) -- a518 (L-438) : un petit pas vers la vitrine, pour s'y tourner pendant la pause
 			end
 		end
@@ -3804,11 +3837,15 @@ local function patrolStep(guard: Guard, now: number)
 		moveTo(guard, goal)
 		return
 	end
-	if now >= guard.nextPathAt and not guard.computing then
+	-- 06/12 (GuardPatrolSmooth) : un seul chemin par tronçon (refait seulement s'il n'y en a plus).
+	if (smooth == nil or guard.waypoints == nil) and now >= guard.nextPathAt and not guard.computing then
 		guard.nextPathAt = now + RETURN_PATH_INTERVAL
 		computePath(guard, goal)
 	end
-	followPath(guard, goal)
+	if smooth and guard.waypoints == nil and guard.computing then
+		return -- 06/12 : le MoveTo en cours est gardé le temps du calcul (plus de crochet tout droit vers le point)
+	end
+	followPath(guard, goal, smooth ~= nil) -- 06/12 : allumé, au plus loin qu'il voit sur le chemin (farthestReachable)
 end
 
 -- Le cône de la lampe torche, à l'horizontale (Night.DetectionConeAngle autour de l'avant).
