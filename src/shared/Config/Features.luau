@@ -24,6 +24,14 @@ local Features = {
 	RobuxShopPreview = true, -- L-071 : avec RobuxShop à false, UI_HUD.RobuxShopButton visible et UI_RobuxShop en vitrine (aucun achat)
 	RobuxCrate = false, -- vague 63 (L-200, L-204) : caisse exclusive de UI_RobuxShop_v2 (Monetization.Crate) ; false = section Crate cachée (contenu et chances pas décidés)
 	RobuxCrateDev = true, -- a294 (validé par Cantin, 21/11) : la caisse exclusive allumée dans le jeu DEV seulement (Config/ProductIds.IsDev, Monetization.Crate.Live), même boutique coupée ; PROD : RobuxCrate seul (false = cachée, invendue)
+	-- Cantin (06/12 : « les boutons de catégories du shop sont parfois cliquables sans que l'action ne se passe ») : un
+	-- bouton rangé par un layout (onglets Tabs.*Tab de UI_RobuxShop_v2 : UIListLayout centré) est recentré par le layout
+	-- quand Press = Squash le réduit à 0,75 ; Motion prenait ce déplacement pour une liste qui défile et refusait le clic
+	-- relâché dans le bord écrasé (ClickZone). Allumé : pour un bouton rangé par un layout, Motion juge le défilement sur
+	-- son parent (et la CanvasPosition de la liste), plus sur le bouton (UI/Motion, lu à chaque relâché : LiveFeatures.Hot).
+	-- Aucun visuel ne change. Éteint en PROD (décision C2) ; false = comme avant (bord de l'onglet sans effet).
+	ShopTabHitFix = false,
+	ShopTabHitFixDev = true, -- la même chose dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev)
 	Index = true, -- MAJ 2, index des objets : UI_HUD.IndexButton (L-071 : visible dès maintenant, IndexController)
 	Rebirth = true, -- MAJ 3, renaissance (DEV-120, codée en V0 vague 51 : RebirthService, remote Rebirth) : UI_HUD.RebirthButton ; true depuis la vague 72 (a244 ; L-216 point 5, L-231 : au lancement, décision de Cantin)
 	NightCycle = true, -- DEV-047, cycle jour/nuit (5.12) : UI_HUD.NightCountdown, NightCycleService, SkyController
