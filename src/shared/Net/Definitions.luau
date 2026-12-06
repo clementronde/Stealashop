@@ -424,6 +424,22 @@ local List: { RemoteDef } = {
 		},
 	},
 	{
+		-- Ajout du 06/12 (audit L-566, Features.ClientMarkerSounds), absent du tableau 9.4 : un son ponctuel d'un PNJ
+		-- (Npc/NearSound : Catch_Impact, sons du témoin, souffle de la batte du bot), envoyé aux seuls joueurs proches de
+		-- la source au lieu d'un Sound créé par le serveur. name = nom du son dans Assets/Sounds (Shared/Anim/MarkerSounds),
+		-- position = la pièce source au moment du son, at = cette pièce (nil chez un client qui ne l'a pas,
+		-- StreamingEnabled). MarkerSoundController le joue. Son seulement. Ici, au milieu de la liste : des bancs vérifient
+		-- que leur remote est le dernier.
+		Name = "MarkerSound",
+		Direction = "ServerToClient",
+		Reliable = true,
+		Args = {
+			{ Name = "name", Kind = "string", Max = 64 },
+			{ Name = "position", Kind = "Vector3" },
+			{ Name = "at", Kind = "Instance", Optional = true },
+		},
+	},
+	{
 		-- kind : catégorie libre pour le style du message (ex. "Info", "Warning").
 		Name = "Notify",
 		Direction = "ServerToClient",

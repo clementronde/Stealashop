@@ -80,6 +80,10 @@ local AnimFeel = {
 		MinRate = 0.5, -- V0
 		MaxRate = 3, -- V0 : au-delà, les bras battent trop vite pour se lire
 	},
+	-- Cantin (06/12, audit L-566 ; Features.ClientMarkerSounds / ClientMarkerSoundsDev) : un son ponctuel d'un PNJ
+	-- (Npc/NearSound) n'est envoyé qu'aux joueurs dont le HumanoidRootPart est à moins de ce rayon (studs) de la source.
+	-- V0 : 100 (Cantin, 06/12).
+	MarkerSoundRadius = 100,
 }
 
 export type AnimFeel = typeof(AnimFeel)

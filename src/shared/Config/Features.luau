@@ -1129,6 +1129,15 @@ local Features = {
 	GuardLightCone = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	GuardLightConeDev = true,
+	-- Cantin (06/12, audit L-566) : les 7 sons ponctuels des PNJ (Catch_Impact des vigiles de jour, de nuit et des
+	-- conducteurs ; appel, flash et arrivée de la police du témoin ; souffle de la batte du bot) ne sont plus créés par le
+	-- serveur dans le Workspace : il relaie le remote MarkerSound aux seuls joueurs à moins de
+	-- Config/AnimFeel.MarkerSoundRadius studs de la source, et MarkerSoundController joue chez eux la même copie, sur la
+	-- même pièce (Npc/NearSound). Lu à chaque son (Shared/LiveFeatures). Éteint en PROD (décision C2) ; false = sons
+	-- créés par le serveur, exactement comme avant.
+	ClientMarkerSounds = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ClientMarkerSoundsDev = true,
 	-- Cantin (05/12 : « lorsque l'on choppe l'item, le vigile doit nous poursuivre ») : avec GuardAlert, l'objet sorti
 	-- d'un colis d'un magasin PNJ fait partir le vigile de jour de ce magasin, vu ou pas, à la fin de la grâce de
 	-- Guards.Stealth.CarryGrace s (GuardService._ChaseOnTake) ; plafonds inchangés. Éteint en PROD (décision C2) ;

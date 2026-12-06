@@ -160,6 +160,21 @@ local WitnessLanes = (function(): any
 	end)
 	return if ok and type(result) == "table" then result else nil
 end)() :: any
+-- Cantin (06/12, audit L-566, Features.ClientMarkerSounds) : appel, flash et arrivée de la police joués chez les joueurs
+-- proches (Npc/NearSound). Absent (faux arbres des bancs plus anciens) : MarkerSounds.play sur le serveur, comme avant.
+local NearSound = (function(): any
+	local ok, result = pcall(function(): any
+		return require((script.Parent :: any).Npc.NearSound)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)() :: any
+local function playSound(name: string, at: Instance?)
+	if NearSound ~= nil then
+		NearSound.play(name, at)
+	else
+		MarkerSounds.play(name, at)
+	end
+end
 
 type AnimPlayerT = AnimPlayer.AnimPlayer
 type GaugeState = WitnessGauge.State
@@ -1354,7 +1369,7 @@ local function launchPolice(w: WitnessNpc, store: Model, now: number): { PoliceC
 				-- Vague 72 (a246, L-229 B) : Police_Arrive en 3D sur le policier qui part (son absent : muet).
 				pcall(function()
 					local police = model :: Model
-					MarkerSounds.play(POLICE_ARRIVE_SOUND, police.PrimaryPart or police:FindFirstChildWhichIsA("BasePart", true))
+					playSound(POLICE_ARRIVE_SOUND, police.PrimaryPart or police:FindFirstChildWhichIsA("BasePart", true))
 				end)
 				table.insert(active, entry)
 				table.insert(launched, entry)
@@ -1373,7 +1388,7 @@ local function dispatch(w: WitnessNpc, now: number)
 		return
 	end
 	w.dispatched = true
-	MarkerSounds.play(Witness.CallSound, w.root)
+	playSound(Witness.CallSound, w.root)
 	local store = w.store
 	if store == nil then
 		return
@@ -1421,7 +1436,7 @@ local function flash(w: WitnessNpc, now: number): boolean
 	w.lastFlashAt = now
 	w.flashCount += 1
 	w.model:SetAttribute(WitnessGauge.FlashAttribute, w.flashCount)
-	MarkerSounds.play(PHOTO.Sound, w.root)
+	playSound(PHOTO.Sound, w.root)
 	return true
 end
 

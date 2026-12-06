@@ -807,6 +807,22 @@ GuardService._Inspect = (function(): any
 	end)
 	return if ok and type(result) == "table" then result else nil
 end)() :: any
+-- Cantin (06/12, audit L-566, Features.ClientMarkerSounds) : Catch_Impact joué chez les joueurs proches (Npc/NearSound).
+-- Absent (faux arbres des bancs plus anciens) : MarkerSounds.play sur le serveur, comme avant.
+GuardService._NearSound = (function(): any
+	local ok, result = pcall(function(): any
+		return require((script.Parent :: any).Npc.NearSound)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)() :: any
+GuardService._MarkerSound = function(name: string, at: Instance?)
+	local near: any = GuardService._NearSound
+	if near ~= nil then
+		near.play(name, at)
+	else
+		MarkerSounds.play(name, at)
+	end
+end
 GuardService._Inspections = setmetatable({}, { __mode = "k" }) :: any -- Guard/Inspect.Record par modèle de vigile
 GuardService._InspectWindows = setmetatable({}, { __mode = "k" }) :: any -- vitrine de chaque magasin, false sans
 GuardService._InspectBroken = setmetatable({}, { __mode = "k" }) :: any -- vitrine cassée au dernier repérage
@@ -4417,7 +4433,7 @@ local function spawnGuard(player: Player?, store: Model, zone: number, template:
 	end))
 	for _, entry in MarkerSounds.Guard do
 		guard.anims:OnMarker(entry.Anim, entry.Marker, function()
-			MarkerSounds.play(entry.Sound, guard.root)
+			GuardService._MarkerSound(entry.Sound, guard.root)
 		end)
 	end
 	guard.anims:OnMarker("Catch", CATCH_MARKER, function()
@@ -4765,7 +4781,7 @@ local function spawnNightGuard(zone: number, number: number, points: { Vector3 }
 	end))
 	for _, entry in MarkerSounds.Guard do
 		guard.anims:OnMarker(entry.Anim, entry.Marker, function()
-			MarkerSounds.play(entry.Sound, guard.root)
+			GuardService._MarkerSound(entry.Sound, guard.root)
 		end)
 	end
 	guard.anims:OnMarker("Catch", CATCH_MARKER, function()
@@ -4902,7 +4918,7 @@ local function spawnDriver(chase: DriverChase): Model?
 	end))
 	for _, entry in MarkerSounds.Guard do
 		guard.anims:OnMarker(entry.Anim, entry.Marker, function()
-			MarkerSounds.play(entry.Sound, guard.root)
+			GuardService._MarkerSound(entry.Sound, guard.root)
 		end)
 	end
 	guard.anims:OnMarker("Catch", CATCH_MARKER, function()

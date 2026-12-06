@@ -138,6 +138,18 @@ local playSound: ((name: string, at: Instance?) -> any)? = if soundsLoaded
 		and type(soundsResult.play) == "function"
 	then soundsResult.play
 	else nil
+-- Cantin (06/12, audit L-566, Features.ClientMarkerSounds) : le souffle joué chez les joueurs proches (Npc/NearSound).
+-- Absent (faux arbres des bancs plus anciens) : MarkerSounds.play sur le serveur, comme avant.
+do
+	local npc = script.Parent:FindFirstChild("Npc")
+	local module = if npc then npc:FindFirstChild("NearSound") else nil
+	if module and module:IsA("ModuleScript") and playSound ~= nil then
+		local ok, near: any = pcall(require, module)
+		if ok and type(near) == "table" and type(near.play) == "function" then
+			playSound = near.play
+		end
+	end
+end
 
 type Defense = typeof(Bot.Defense)
 local DEFENSE: Defense = Bot.Defense
