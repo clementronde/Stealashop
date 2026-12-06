@@ -46,6 +46,18 @@
 --     conducteur), y compris un coup lancé avant la capture dont le HitWindow arrive après (refus à la réception).
 --     Vaut pour toute cible de HitWindow (vitrines PNJ, portes de boutique, cibles d'événement).
 --     Le débit (≤ 5 coups/s depuis le 2026-11-14, Balance.Hit.MaxHitsPerSecond) est déjà limité par Net. Dégâts = ToolService.GetHitDamage (porte de boutique : 1, L-163).
+--   - Une vitrine à la fois (Cantin, 06/12 ; Features.OneWindowAtATime, ou OneWindowAtATimeDev dans le jeu DEV et TEST, lu
+--     à chaque coup), magasins PNJ seulement : dès le premier coup compté d'un joueur sur la vitrine d'un magasin A, ses
+--     coups sur la vitrine d'un AUTRE magasin PNJ sont refusés (aucun dégât, ni WindowHit, ni chrono de casse), avec
+--     Balance.Window.OneAtATimeMessage et le temps restant (au plus un message toutes les OneAtATimeNoticeInterval s),
+--     tant que la vitrine de A n'est pas cassée et que OneAtATimeDuration (20) s ne sont pas passées depuis son DERNIER
+--     coup compté sur A (un nouveau coup sur A repart pour 20 s). Vitrine de A réparée faute de casse à temps (« Too
+--     slow ») : le verrou tient jusqu'à 20 s après son dernier coup. Cassée (par lui ou par un autre), reconstruite ou
+--     retirée : le verrou tombe, et la règle « un seul braquage à la fois » de StoreHeistService (AddHitGate), appelée
+--     avant celle-ci et inchangée, prend le relais pour le casseur. Le verrou tombe aussi à la capture
+--     (GuardService.OnCatch) et au départ du joueur ; il reste à la mort et à la réapparition (sinon un reset le
+--     contournerait). Par joueur : rien ne change pour les autres. Portes des boutiques des joueurs et cibles
+--     d'événement (camion, fourgon) : ni refusées, ni comptées comme vitrine commencée. Coupé : comme avant.
 --   - Chaque coup validé, celui qui casse compris : WindowHit(windowId, point de frappe, frappeur,
 --     dégâts), non fiable, au frappeur et aux joueurs à moins de Config.Shatter.HitBroadcastRadius
 --     studs du point (L-028 a) : chacun voit le creux des coups des autres (ShatterController, L-081) et
@@ -585,13 +597,7 @@ end
 
 -- GuardService, cherché au premier coup (il requiert WindowService : pas de require au chargement) ; false = absent.
 local guardService: any = nil
-
--- 29/11 : `player` attrapé (capture confirmée par le serveur, étourdissement pas fini : GuardService.IsStunned), règle
--- allumée. GuardService absent ou en erreur : false (le coup passe, comme avant).
-local function caught(player: Player): boolean
-	if not noHitWhenCaught() then
-		return false
-	end
+local function findGuardService(): any
 	if guardService == nil then
 		local parent = script.Parent
 		local module = if parent then parent:FindFirstChild("GuardService") else nil
@@ -601,7 +607,17 @@ local function caught(player: Player): boolean
 		end
 		guardService = if ok and type(result) == "table" then result else false
 	end
-	local fn = if guardService then guardService.IsStunned else nil
+	return guardService
+end
+
+-- 29/11 : `player` attrapé (capture confirmée par le serveur, étourdissement pas fini : GuardService.IsStunned), règle
+-- allumée. GuardService absent ou en erreur : false (le coup passe, comme avant).
+local function caught(player: Player): boolean
+	if not noHitWhenCaught() then
+		return false
+	end
+	local service = findGuardService()
+	local fn = if service then service.IsStunned else nil
 	if type(fn) ~= "function" then
 		return false
 	end
@@ -622,6 +638,68 @@ local function gatesAllow(player: Player, window: Window): boolean
 			return false
 		end
 	end
+	return true
+end
+
+-- Une vitrine à la fois (règle de Cantin, 06/12) allumée : Features.OneWindowAtATime, ou OneWindowAtATimeDev dans le jeu
+-- DEV et TEST ; lu à chaque coup. Coupé : rien n'est noté ni refusé, comme avant.
+local function oneWindowAtATime(): boolean
+	local features = Features
+	if features == nil then
+		return false
+	end
+	return features.OneWindowAtATime == true
+		or (features.OneWindowAtATimeDev == true and ProductIds ~= nil and ProductIds.IsDev == true)
+end
+
+-- [joueur] = la vitrine de magasin PNJ qu'il a commencée : l'heure (os.clock()) de son dernier coup compté sur elle, et
+-- le RebuildToken de la vitre à ce coup (il change à la casse, à la reconstruction et au retrait de la vitrine : le
+-- verrou tombe alors de lui-même). Une seule par joueur : tant qu'elle tient, il n'en commence aucune autre.
+type Started = { Window: Window, Token: number, At: number }
+local started: { [Player]: Started } = {}
+local startedNoticeAt: { [Player]: number } = {}
+local startedCatchHooked = false
+
+-- Coup compté de `player` sur la vitrine de magasin PNJ `window`, encore debout après ce coup : elle devient (ou reste)
+-- sa vitrine commencée, pour Balance.Window.OneAtATimeDuration s de plus. Au premier coup noté, branche la capture
+-- (GuardService.OnCatch : vigile de jour ou de nuit, policier, conducteur) : attrapé, le verrou tombe. GuardService
+-- absent : rien.
+local function noteStarted(player: Player, window: Window)
+	if not oneWindowAtATime() then
+		return
+	end
+	if not startedCatchHooked then
+		startedCatchHooked = true
+		local service = findGuardService()
+		local onCatch = if service then service.OnCatch else nil
+		if type(onCatch) == "function" then
+			pcall(onCatch, function(caughtPlayer: Player)
+				started[caughtPlayer] = nil
+			end)
+		end
+	end
+	started[player] = { Window = window, Token = window.RebuildToken, At = os.clock() }
+end
+
+-- `player` frappe la vitrine de magasin PNJ `window` alors qu'il en a commencé une autre, ni cassée ni laissée depuis
+-- OneAtATimeDuration s : true = coup refusé, avec le message et le temps restant (au plus un message toutes les
+-- OneAtATimeNoticeInterval s). Cassée : c'est la règle « un seul braquage à la fois » de StoreHeistService qui joue.
+local function startedElsewhere(player: Player, window: Window): boolean
+	local entry = started[player]
+	if entry == nil or entry.Window == window or not oneWindowAtATime() then
+		return false
+	end
+	local now = os.clock()
+	local left = Balance.Window.OneAtATimeDuration - (now - entry.At)
+	if left <= 0 or entry.Window.RebuildToken ~= entry.Token then
+		started[player] = nil
+		return false
+	end
+	if now - (startedNoticeAt[player] or -math.huge) >= Balance.Window.OneAtATimeNoticeInterval then
+		startedNoticeAt[player] = now
+		Net.Server.Notify:Fire(player, string.format(Balance.Window.OneAtATimeMessage, math.ceil(left)), "Warning")
+	end
+	refuse(player, window.Id, `une vitrine à la fois (« {entry.Window.Id} » commencée, encore {math.ceil(left)} s)`)
 	return true
 end
 
@@ -672,6 +750,9 @@ local function onHitWindow(player: Player, windowId: string)
 	if not gatesAllow(player, window) then
 		return
 	end
+	if window.Kind == "NPC" and startedElsewhere(player, window) then
+		return -- 06/12 (une vitrine à la fois) : aucun dégât, ni WindowHit, ni chrono de casse
+	end
 	local damage = 1 -- porte de boutique (L-163) : un coup = 1, quelle que soit la force
 	if window.Kind == "Plot" then
 		-- Au plus PvP.DoorMaxHitsPerSecond coups comptés par seconde, tous voleurs confondus (seau de jetons de
@@ -702,6 +783,7 @@ local function onHitWindow(player: Player, windowId: string)
 	window.HP = math.max(0, window.HP - damage)
 	window.Dirty = true
 	if window.Kind == "NPC" and window.HP > 0 then
+		noteStarted(player, window) -- 06/12 (une vitrine à la fois) : sa vitrine commencée, tant qu'elle n'est pas cassée
 		-- Chrono de casse (L-074) : lancé au premier coup, montré à chaque joueur qui frappe.
 		local endsAt = window.BreakEndsAt
 		if endsAt == nil then
@@ -1158,6 +1240,8 @@ function WindowService.Init()
 	Net.Server.HitWindow:Connect(onHitWindow)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		lastRefusal[player] = nil
+		started[player] = nil -- 06/12 (une vitrine à la fois) : le verrou tombe au départ
+		startedNoticeAt[player] = nil
 	end)
 
 	local stores, plots = 0, 0

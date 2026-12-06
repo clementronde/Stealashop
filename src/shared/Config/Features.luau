@@ -833,6 +833,15 @@ local Features = {
 	NoHitWhenCaught = false,
 	-- La même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
 	NoHitWhenCaughtDev = true,
+	-- Règle de Cantin (06/12) : une vitrine à la fois. Dès son premier coup compté sur la vitrine d'un magasin PNJ, un
+	-- joueur ne fait plus aucun dégât à la vitrine d'un AUTRE magasin PNJ (refus de WindowService, lu à chaque coup, avec
+	-- un message et le temps restant) tant que la première n'est pas cassée et que Balance.Window.OneAtATimeDuration (20) s
+	-- ne sont pas passées depuis son dernier coup compté sur elle. Cassée : la règle « un seul braquage à la fois »
+	-- (StoreHeistService, Balance.Heist.OneAtATimeMessage) prend le relais, inchangée. Portes des boutiques des joueurs,
+	-- camion et fourgon : pas concernés. Interrupteur PROD (partout) : false (règle C2) ; false = comme avant.
+	OneWindowAtATime = false,
+	-- La même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
+	OneWindowAtATimeDev = true,
 	-- a520 (L-410, Clément 25/11 : « skip le temps en cliquant sur E ») : E sur son objet posé encore sous antivol ouvre
 	-- la fenêtre d'achat d'Open Now (palier choisi par le serveur selon l'attente de CET objet, qui reçoit le temps
 	-- payé) au lieu de ne rien proposer (UnboxController, UnboxService.OfferSkip, MonetizationService). Seulement avec la

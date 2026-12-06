@@ -108,6 +108,15 @@ local Balance = {
 		-- depuis le dernier envoi), WindowHP part au plus RegenSyncHz fois par seconde, et toujours au retour aux PV
 		-- pleins. Les coups restent à HPSyncHz.
 		RegenSyncHz = 2,
+		-- Une vitrine à la fois (Cantin, 06/12 ; Features.OneWindowAtATime, WindowService) : dès son premier coup compté
+		-- sur la vitrine d'un magasin PNJ, un joueur ne fait plus aucun dégât à la vitrine d'un AUTRE magasin PNJ tant
+		-- que la première n'est pas cassée (la règle « un seul braquage à la fois », Heist.OneAtATimeMessage, prend
+		-- alors le relais) et que OneAtATimeDuration s ne sont pas passées depuis son DERNIER coup compté sur elle.
+		-- Portes des boutiques des joueurs, camion et fourgon : pas concernés.
+		OneAtATimeDuration = 20, -- V0 Cantin 06/12 (« environ 20 s ») : s après le dernier coup compté sur la vitrine commencée
+		-- V0 Cantin 06/12, à valider (anglais, L-036) : message au joueur dont le coup est refusé ; %d = secondes restantes.
+		OneAtATimeMessage = "Finish the window you started! (%ds)",
+		OneAtATimeNoticeInterval = 1, -- V0 Cantin 06/12 : s, au plus un message par joueur sur cette durée
 	},
 
 	-- PV des vitrines des magasins PNJ (rééquilibrage v2, passe 3 du 2026-11-14 : chrono de police de 8 s ;
