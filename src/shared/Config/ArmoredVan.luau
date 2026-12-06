@@ -67,6 +67,25 @@ local ArmoredVan = {
 	BillboardAsset = "BB_ArmoredVanHP", -- barre de vie de Clément (Assets/UI), facultative : Fill (GuiObject), HPText (TextLabel)
 	BillboardSize = Vector2.new(16, 3), -- V0 : repli, en studs
 	BillboardMaxDistance = 400, -- V0 : repli
+	-- V0 Cantin 06/12 (« il faut que l'UI du camion blindé ne soit pas visible dans toute la map et que la grosseur de l'UI
+	-- varie selon la distance » ; Features.VanBillboardDistance / VanBillboardDistanceDev ; Shared/VanBillboard,
+	-- ArmoredVanController). Le billboard du fourgon (barre de vie BB_ArmoredVanHP ou jauge BB_VanGauge de Clément, ou leur
+	-- repli) est réglé chez chaque client, sur la copie posée par le serveur ; AlwaysOnTop n'est pas touché.
+	BillboardDistance = {
+		-- Plus dessiné au-delà (studs, de la caméra au fourgon). Avant : 400 (modèles de Clément), plus de la moitié du
+		-- couloir (688 studs d'une arche à l'autre). 250 : la zone voisine entière (zones de 88 à 188 studs de long).
+		MaxDistance = 250, -- V0 Cantin 06/12, à juger en jouant
+		-- La taille devient une taille en studs : celle que le billboard mesure aujourd'hui (studs + pixels) vu à cette
+		-- distance de la caméra. Même rendu qu'avant à cette distance, plus petit au-delà, plus grand en deçà.
+		ReferenceDistance = 40, -- V0 Cantin 06/12
+		-- Plancher et plafond de sa largeur à l'écran, en pixels (la hauteur suit, proportions gardées) : de loin il ne
+		-- descend pas sous MinWidthPixels ; de près il ne dépasse ni MaxWidthPixels ni MaxWidthScreenShare × la largeur de
+		-- l'écran (téléphone : 844 px de large en paysage → 506 px au plus ; 390 px en portrait → 234 px au plus).
+		MinWidthPixels = 120, -- V0 Cantin 06/12
+		MaxWidthPixels = 900, -- V0 Cantin 06/12
+		MaxWidthScreenShare = 0.6, -- V0 Cantin 06/12
+		RefreshSeconds = 1, -- V0 Cantin 06/12 : relu (interrupteur, taille de l'écran, champ de la caméra) à ce rythme
+	},
 	-- a425 (L-324) : le fourgon cassé reste RemoveDelay s, porte et pièces envolées, le trésor (Cargo) à l'air, puis
 	-- disparaît. Avant : 3 s ; garder ≥ TruckEvent.DebrisLifetime + DebrisFadeTime (4 s, les pièces s'effacent avant).
 	RemoveDelay = 6, -- V0 proposé (Cantin, 24/11)
