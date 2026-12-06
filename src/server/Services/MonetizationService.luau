@@ -148,6 +148,8 @@
 --       l'échelle) ; show nil : exactement StartGiftReveal
 --       a309 (Cantin, 22/11) : la scène d'ouverture de la caisse exclusive (Crate.Reveal, mêmes règles) pour un
 --       colis offert déjà donné (paliers de temps de jeu, RewardService) ; true si elle est lancée. Sans yield.
+--       Cantin 06/12 (Features.WeightAllBoxes) : dernier argument facultatif `weight` des deux = poids tiré de l'objet
+--       (UnboxService, ZoneBoxGift.Weight), montré par la carte avec sa taille ; nil : 10 kg, comme avant.
 --
 -- Boutique coupée (Features.RobuxShop = false) : ni reçu livré (a485 : ProcessReceipt branché, NotProcessedYet), ni
 -- gamepass, ni bonus Premium, ni pack de départ, ni Ouvrir maintenant, ni crochet de test. Seul le boost ×2 argent reste
@@ -876,7 +878,8 @@ local function startReveal(
 	effect: string?,
 	kind: string, -- "Crate" ou "Gift"
 	boxZone: number?, -- a517 : étiquette « ZONE N » du colis offert (RevealStarted.boxZone), nil : aucune
-	show: GiftShow? -- Cantin 29/11 (WheelStoreReveal) : luck et échelle de zone du colis de la roue ; nil : comme avant
+	show: GiftShow?, -- Cantin 29/11 (WheelStoreReveal) : luck et échelle de zone du colis de la roue ; nil : comme avant
+	given: number? -- Cantin 06/12 (Features.WeightAllBoxes) : poids tiré de l'objet (kg) ; nil : sans poids, 10 kg montrés comme avant
 ): string?
 	local config = CRATE.Reveal
 	if config.Enabled ~= true then
@@ -971,7 +974,8 @@ local function startReveal(
 		end
 	end
 	local weightModule = lazy("ItemWeight", Shared, "ItemWeight")
-	local weight = if weightModule then weightModule.Effective(nil, nil) else 10
+	-- Cantin 06/12 (Features.WeightAllBoxes) : le poids tiré de l'objet (`given`) ; sans lui, 10 kg, comme avant.
+	local weight = if weightModule then weightModule.Effective(given, nil) else 10
 	local scale = if weightModule then weightModule.ScaleFor(weight) else 1
 	crateRevealCount += 1
 	-- a297 : l'objet montré n'a pas de message (une seule occurrence retirée : un doublon du lot garde le sien).
@@ -1032,7 +1036,8 @@ local function startReveal(
 end
 
 -- L'ouverture d'un lot de la caisse : l'objet le plus rare, sa cote dans la caisse, la rareté de départ de Crate.Reveal.
-local function startCrateReveal(player: Player, got: { string }): string?
+-- Cantin 06/12 (Features.WeightAllBoxes) : `weights` = poids tiré de chaque objet de `got`, par rang (vide ou absent : coupé).
+local function startCrateReveal(player: Player, got: { string }, weights: { [number]: number }?): string?
 	local config = CRATE.Reveal
 	if config.Enabled ~= true then
 		return "ouverture coupée"
@@ -1044,7 +1049,10 @@ local function startCrateReveal(player: Player, got: { string }): string?
 	if itemId == nil or index == nil or Items.ById[itemId] == nil then
 		return "aucun objet de la caisse"
 	end
-	return startReveal(player, got, itemId, config.StartRarity, crateOdds(index), nil, "Crate")
+	-- L'objet joué est le premier de cette sorte dans le lot (crateRevealPick) : son poids.
+	local shownAt = table.find(got, itemId)
+	local shown: number? = if shownAt and weights then weights[shownAt] else nil
+	return startReveal(player, got, itemId, config.StartRarity, crateOdds(index), nil, "Crate", nil, nil, shown)
 end
 
 -- RevealDone(revealId) de l'acheteur : la fin de son ouverture (celles des colis de rayon : StoreHeistService).
@@ -1066,21 +1074,43 @@ end
 -- Count tirages, un objet par tirage dans l'inventaire (sans mutation ni zone ; poids rempli au chargement par
 -- DataService, comme un objet ancien). Sans yield. Au-delà de la place de l'inventaire : donnés quand même (le
 -- joueur a payé, Crate.IgnoreInventoryMax ; la ligne « donné » de processSale liste les objets).
+-- Cantin 06/12 (Features.WeightAllBoxes / WeightAllBoxesDev ; Prize/Weigh) : chaque objet reçoit un poids tiré comme
+-- celui d'un colis de rayon, à chance ×CRATE_WEIGHT_LUCK, avec la taille de ce poids (Mutation.Size), après tous les
+-- tirages des objets (les objets tirés ne changent pas) ; l'ouverture montre le poids de l'objet joué. Coupé, ou
+-- Prize/Weigh absent : rien n'est tiré, les objets restent sans poids ni mutation, exactement comme avant.
+-- V0 proposé (06/12, absent du doc) : ×1, comme les objets offerts (UnboxService.GiveItem).
+local CRATE_WEIGHT_LUCK = 1
 local function grantCrate(player: Player, data: Data, pack: CratePack): string
 	local items = (data :: any).Items :: { [string]: any }
 	local now = os.time()
 	local got: { string } = {}
 	for _ = 1, pack.Count do
-		local id = drawCrate()
-		items[newItemUid(items)] = { Id = id, Source = "NPC", At = now }
-		table.insert(got, id)
+		table.insert(got, drawCrate())
+	end
+	local weigh = lazy("Weigh", script.Parent:FindFirstChild("Prize"), "Weigh")
+	local weights: { [number]: number } = {}
+	for index, id in got do
+		local weight: number?, mutation: any = nil, nil
+		if weigh and type(weigh.Forgotten) == "function" then
+			local def = Items.ById[id]
+			local ok, kg, sized = pcall(weigh.Forgotten, crateRandom, CRATE_WEIGHT_LUCK, def ~= nil and (def :: any).TutorialOnly == true, nil)
+			if ok then
+				weight, mutation = kg, sized
+			else
+				warn(`[MonetizationService] {player.Name} : poids de l'objet de la caisse impossible ({kg}), objet sans poids`)
+			end
+		end
+		items[newItemUid(items)] = { Id = id, Source = "NPC", At = now, Mutation = mutation, Weight = weight }
+		if weight ~= nil then
+			weights[index] = weight
+		end
 	end
 	refreshInventory(player)
 	-- a294 : l'ouverture, après le don (hors de son exécution sans yield ; une erreur n'enlève rien au don).
 	-- a297 : avec une ouverture, les messages attendent sa fin (finishCrateReveal), sans celui de l'objet montré ; sans
 	-- ouverture (hors zone safe, coupée, erreur), tous les messages tout de suite.
 	task.defer(function()
-		local ok, result = pcall(startCrateReveal, player, got)
+		local ok, result = pcall(startCrateReveal, player, got, weights)
 		if not ok then
 			warn(`[MonetizationService] {player.Name} : ouverture de la caisse impossible ({result}), objets donnés quand même`)
 		end
@@ -2028,14 +2058,14 @@ end
 -- true si l'ouverture est lancée (l'objet montré n'a alors pas de message), false sinon (rien n'est joué). Sans yield.
 -- Cantin 29/11 (WheelStoreReveal) : `show` (colis de la roue, StartWheelReveal) = { Luck = base du compteur « ×N LUCK »,
 -- ScaleZone = zone de l'échelle d'affichage } ; nil : comme avant.
-local function giftReveal(player: Player, itemId: string, startRarity: string?, chance: number?, effect: string?, boxZone: number?, show: GiftShow?): boolean
+local function giftReveal(player: Player, itemId: string, startRarity: string?, chance: number?, effect: string?, boxZone: number?, show: GiftShow?, weight: number?): boolean
 	local odds: number? = nil
 	local formulas = lazy("Formulas", Shared.Config, "Formulas")
 	local value = finite(chance)
 	if formulas and type(formulas.UnboxOdds) == "function" and value > 0 then
 		odds = (formulas.UnboxOdds :: any)(math.min(value / 100, 1))
 	end
-	local ok, why = pcall(startReveal, player, { itemId }, itemId, startRarity, odds, effect, "Gift", boxZone, show)
+	local ok, why = pcall(startReveal, player, { itemId }, itemId, startRarity, odds, effect, "Gift", boxZone, show, weight)
 	if not ok then
 		warn(`[MonetizationService] {player.Name} : ouverture du colis offert impossible ({why}), objet donné quand même`)
 		return false
@@ -2063,13 +2093,13 @@ function MonetizationService.GetHeldReceipts(player: Player): { [string]: any }
 end
 
 -- 01/12 (Features.GiftStoreReveal) : `show` facultatif, comme StartWheelReveal (RewardService : échelle de la zone du colis).
-function MonetizationService.StartGiftReveal(player: Player, itemId: string, startRarity: string?, chance: number?, effect: string?, boxZone: number?, show: GiftShow?): boolean
-	return giftReveal(player, itemId, startRarity, chance, effect, boxZone, show)
+function MonetizationService.StartGiftReveal(player: Player, itemId: string, startRarity: string?, chance: number?, effect: string?, boxZone: number?, show: GiftShow?, weight: number?): boolean
+	return giftReveal(player, itemId, startRarity, chance, effect, boxZone, show, weight)
 end
 
 -- Cantin 29/11 (WheelStoreReveal) : le colis gagné à la roue (WheelService), comme StartGiftReveal, avec `show`.
-function MonetizationService.StartWheelReveal(player: Player, itemId: string, startRarity: string?, chance: number?, effect: string?, boxZone: number?, show: GiftShow?): boolean
-	return giftReveal(player, itemId, startRarity, chance, effect, boxZone, show)
+function MonetizationService.StartWheelReveal(player: Player, itemId: string, startRarity: string?, chance: number?, effect: string?, boxZone: number?, show: GiftShow?, weight: number?): boolean
+	return giftReveal(player, itemId, startRarity, chance, effect, boxZone, show, weight)
 end
 
 ------------------------------------------------------------------------------

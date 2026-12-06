@@ -358,7 +358,7 @@ local function onSpinWheel(player: Player)
 		local text: string = message
 		task.delay(Wheel.SpinSeconds, function()
 			local show = giftShow(player, gift) -- Cantin 29/11 : nil, interrupteur coupé : l'appel d'avant
-			local okReveal, started = pcall(MonetizationService.StartWheelReveal, player, gift.ItemId, gift.StartRarity, gift.Chance, gift.Effect, gift.TagZone, show)
+			local okReveal, started = pcall(MonetizationService.StartWheelReveal, player, gift.ItemId, gift.StartRarity, gift.Chance, gift.Effect, gift.TagZone, show, gift.Weight)
 			if not (okReveal and started == true) and player.Parent == Players then
 				notify(player, text, "Info")
 			end

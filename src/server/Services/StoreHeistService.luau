@@ -436,7 +436,8 @@ type WitnessApi = {
 }
 
 -- Mutation (DEV-131) : nil = aucune ; jamais pour l'accroche du tuto.
--- Vague 62 : Weight = poids tiré à l'ouverture (kg) ; nil dans l'ouverture d'avant d'un rayon d'événement, sauf taille garantie.
+-- Vague 62 : Weight = poids tiré à l'ouverture (kg) ; nil dans l'ouverture d'avant d'un rayon d'événement, sauf taille garantie
+-- et, Cantin 06/12, sauf Features.WeightAllBoxes (BoxWeight.Fill : poids tiré aussi sur un rayon d'événement et pour la pluie).
 type Content = { Rarity: string, ItemId: string, Mutation: Mutations.Mutation?, Weight: number? }
 
 -- Ouverture en cours d'un colis sur son rayon (L-112).
@@ -889,6 +890,36 @@ local function warnOnce(key: string, message: string)
 	noticed[key] = true
 	warn(`[StoreHeistService] {message}`)
 end
+
+-- Cantin 06/12 (« le poids pour tous les colis du jeu » ; Features.WeightAllBoxes / WeightAllBoxesDev) : Prize/Weigh, le
+-- tirage du poids commun à tous les colis ; sur la table du module (plafond de 200 registres). Module = Prize/Weigh
+-- (nil : absent du faux arbre d'un banc, rollWeight garde alors son tirage direct). Fill(content, luck) : le contenu
+-- d'un colis de rayon d'événement (camion, fourgon blindé, coffre sans taille garantie) ou de la pluie d'objets, que
+-- l'ouverture d'avant laissait sans poids, reçoit le poids tiré avec la chance de son ouverture et la taille de ce
+-- poids, comme un colis de rayon de magasin (startReveal). Interrupteur coupé, poids déjà là (taille garantie, choix
+-- de l'admin) ou objet du tuto : rien n'est tiré, rien ne change. Lu à chaque ouverture (LiveFeatures.Hot).
+StoreHeistService.BoxWeight = (function(): any
+	local ok, module = pcall(function(): any
+		return require(script.Parent.Prize.Weigh) :: any
+	end)
+	local weigh: any = if ok and type(module) == "table" and type(module.Forgotten) == "function" then module else nil
+	return {
+		Module = weigh,
+		Fill = function(content: any, luck: number)
+			if weigh == nil or content.Weight ~= nil then
+				return
+			end
+			local def = Items.ById[content.ItemId]
+			local okRoll, kg, sized = pcall(weigh.Forgotten, random, luck, def ~= nil and def.TutorialOnly == true, content.Mutation)
+			if not okRoll then
+				warnOnce("weight.forgotten", `Prize/Weigh.Forgotten a échoué ({kg}) : objet sans poids`)
+			elseif kg ~= nil then
+				content.Weight = kg
+				content.Mutation = sized
+			end
+		end,
+	}
+end)()
 
 -- a496 (règle de Cantin, 26/11 ; DisplaySize.Everywhere) : à l'ouverture dans le magasin PNJ, l'objet prend la plus grande
 -- de sa taille par rareté et de celle de son poids, sans plafond (DisplayService.SizeScale, la formule du présentoir sans
@@ -2974,6 +3005,11 @@ local function reveal(slot: Slot, box: ShelfBox, luck: number)
 			zones = { box.Zone }
 		end
 		final, drawnRarity = drawShelfContent(box.Rarity, itemZone, luck, zones, store.Event, store.SizeOdds, nextChance ~= nil or box.Zone ~= nil, opener)
+		-- Cantin 06/12 (Features.WeightAllBoxes) : l'objet d'un colis de rayon d'événement reçoit son poids, tiré après
+		-- lui avec la chance de cette ouverture (BoxWeight.Fill, plus haut) ; coupé : sans poids, comme avant.
+		if final ~= nil then
+			StoreHeistService.BoxWeight.Fill(final, luck)
+		end
 	end
 	box.Model:SetAttribute(ShelfOpenState.StateAttribute, "Revealed")
 	discard(box)
@@ -3121,6 +3157,16 @@ local function finiteOr(value: any, fallback: number, minimum: number): number
 end
 
 local function rollWeight(luck: number): number
+	-- Cantin 06/12 : la fonction commune à tous les colis (Prize/Weigh.Roll : le même tirage, le même repli, avec le
+	-- Random de ce service) ; absente (faux arbre d'un banc) : le tirage direct d'avant, juste en dessous.
+	local weigh = StoreHeistService.BoxWeight.Module
+	if weigh ~= nil then
+		local kg, problem = weigh.Roll(random, luck)
+		if problem ~= nil then
+			warnOnce("weight.roll", problem)
+		end
+		return kg
+	end
 	local ok, kg = pcall(ItemWeight.Roll, random, luck)
 	if not ok or finiteOr(kg, -1, 0) < 0 then
 		warnOnce("weight.roll", `ItemWeight.Roll a échoué ou renvoyé {kg} : poids de repli {ShelfOpen.Reveal.TutorialWeight} kg`)
@@ -4524,6 +4570,10 @@ function StoreHeistService.DrawForZone(zone: number): (Content?, number)
 	if boxRarity then
 		local luck = drawLuck()
 		local content = drawShelfContent(boxRarity, zone, luck)
+		-- Cantin 06/12 (Features.WeightAllBoxes) : poids tiré après l'objet, avec la même chance (BoxWeight.Fill).
+		if content ~= nil then
+			StoreHeistService.BoxWeight.Fill(content, luck)
+		end
 		return content, luck
 	end
 	return nil, 1

@@ -630,6 +630,22 @@ local Features = {
 	HugeWeightSize = false,
 	-- Cantin 28/11 : la même chose allumée dans le jeu DEV et le jeu TEST seulement (Config/GameEnv.IsDevLike).
 	HugeWeightSizeDev = true,
+	-- Cantin (06/12 : « il faut mettre en place le poids pour tous les colis du jeu, ils sont oubliés dans certains
+	-- colis ») : l'objet de chaque colis reçoit un poids tiré comme celui d'un colis de rayon de magasin PNJ (la même
+	-- fonction, Prize/Weigh.Roll : Shared/ItemWeight.Roll, paliers de Config/Weight ; la taille Huge, Colossal… suit le
+	-- poids), enregistré dans le profil (Items[uid].Weight) au moment où l'objet est créé. Sources qui l'oubliaient :
+	-- rayons d'événement (camion, fourgon blindé, coffre de la Fortune Tower sans taille garantie) et pluie d'objets,
+	-- avec la chance de l'ouverture (StoreHeistService) ; objets offerts (récompenses du jour, de la semaine et du temps
+	-- de jeu, roue, quêtes, codes, classement de la semaine, fourgon dans l'inventaire : UnboxService.GiveItem,
+	-- GiveBoxRarityItem, GiveZoneBoxItem) et caisse exclusive (MonetizationService), à chance ×1 (V0) ; la carte de
+	-- l'ouverture d'un colis offert ou de la caisse montre ce poids et sa taille (avant : 10 kg). Le poids fait le
+	-- revenu : le revenu et le prix de revente de ces objets suivent leur poids, comme ceux d'un objet de rayon. Rareté,
+	-- objet et mutation d'effet tirés comme avant (le poids est tiré après eux). Lu à chaque don (LiveFeatures.Hot).
+	-- Éteint en PROD (décision C2) ; false = ces objets sans poids, exactement comme avant (10 kg affichés, puis écrits
+	-- au chargement suivant par ItemWeight.Migrate).
+	WeightAllBoxes = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	WeightAllBoxesDev = true,
 	-- a513 (Cantin, 27/11, « tout V0 ») : les bonus de chance s'additionnent comme le joueur les lit (×3 et ×2 donnent
 	-- ×5 : la somme des bonus actifs, ×1 sans aucun) au lieu de se multiplier : arbre (BoxLuck), chance du serveur (×2, ×4, ×8),
 	-- chance personnelle (×3 Luck) ; la chance tirée à l'ouverture (×1 à ×10) multiplie ensuite ce total (×4 tiré avec

@@ -122,6 +122,9 @@
 --       ZoneRarities au moment du tirage ; objet Items.Pick(zone, rareté), mutation comme à la mise en rayon, sans cran
 --       d'amélioration ; mêmes retours que GiveItem, plus { Zone, Rarity, Chance (%), StartRarity, Effect } pour l'ouverture
 --       (MonetizationService.StartGiftReveal). Sans yield.
+--   Cantin 06/12 (Features.WeightAllBoxes / WeightAllBoxesDev ; Prize/Weigh) : GiveItem, GiveBoxRarityItem et
+--       GiveZoneBoxItem écrivent aussi Items[uid].Weight, tiré comme le poids d'un colis de rayon (chance ×1), avec la
+--       taille de ce poids dans Mutation ; GiveZoneBoxItem le rend dans ZoneBoxGift.Weight. Coupé : sans poids, comme avant.
 --   Pour PvPService (vol d'un objet sous antivol au sol), sans yield : GetFloorItem(owner, uid) -> FloorItem?,
 --       GetFloorItems(owner), IsStealable(owner, uid), HoldFloorItem (le modèle sort du monde, plus de
 --       reprise), ReleaseFloorItem (vol raté : il revient), TakeFloorItem (dépôt : le modèle part ; PvPService
@@ -175,6 +178,15 @@ end)()
 local function hugeOn(): boolean
 	return HugeItems ~= nil and HugeItems.On() == true
 end
+-- Cantin 06/12 (« le poids pour tous les colis du jeu » ; Features.WeightAllBoxes / WeightAllBoxesDev) : Prize/Weigh, le
+-- tirage du poids commun à tous les colis (celui d'un colis de rayon de magasin). Protégé : absent (faux arbre d'un
+-- banc), les objets offerts restent sans poids, comme avant.
+local Weigh: any = (function(): any
+	local ok, module = pcall(function(): any
+		return require(script.Parent.Prize.Weigh) :: any
+	end)
+	return if ok and type(module) == "table" and type(module.Forgotten) == "function" then module else nil
+end)()
 
 local Net = require(Shared.Net.Net)
 local ProfileTypes = require(Shared.Types.Profile)
@@ -1571,6 +1583,31 @@ local function drawGift(tier: string, zone: number, minRarity: string?): (string
 	return rarityId, item, if item.TutorialOnly then nil else Mutations.Roll(random)
 end
 
+-- Cantin 06/12 (Features.WeightAllBoxes ; Prize/Weigh) : poids d'un objet offert (GiveItem, GiveBoxRarityItem,
+-- GiveZoneBoxItem), tiré après l'objet et sa mutation d'effet comme celui d'un colis de rayon (Weigh.Roll), à chance
+-- ×GIFT_WEIGHT_LUCK ; la taille (Huge, Colossal…) suit le poids, l'effet reste celui de `mutation`. Renvoie (poids,
+-- mutation à écrire). Interrupteur coupé, objet du tuto ou Prize/Weigh absent : (nil, `mutation` telle quelle), sans
+-- aucun tirage : l'objet reste sans poids, exactement comme avant.
+-- V0 proposé (06/12, absent du doc) : ×1, comme le contenu de ces colis (tiré à chances fixes, la luck achetée n'y
+-- joue pas) et comme les objets donnés par l'admin (AdminService, a273).
+local GIFT_WEIGHT_LUCK = 1
+local function giftWeight(item: Items.Item, mutation: Mutations.Mutation?): (number?, Mutations.Mutation?)
+	if Weigh == nil then
+		return nil, mutation
+	end
+	local ok, kg, sized = pcall(Weigh.Forgotten, random, GIFT_WEIGHT_LUCK, item.TutorialOnly == true, mutation)
+	if not ok then
+		warnOnce("gift.weight", `Prize/Weigh.Forgotten a échoué ({kg}) : objet offert sans poids`)
+		return nil, mutation
+	end
+	return kg, sized
+end
+
+-- Suite de la ligne de sortie d'un objet offert : « , 117 kg » avec un poids, rien sans (la ligne d'avant).
+local function weightNote(weight: number?): string
+	return if weight ~= nil then `, {ItemWeight.Format(weight)}` else ""
+end
+
 -- Vague 43 (Cantin, 2026-11-14 : « qu'on récupère des items à la place des box ») : le contenu d'un colis
 -- offert (drawGift) entre tout de suite dans l'inventaire comme un objet. Vague 50 (a158) : GiveBox (colis
 -- rangé dans Boxes) est retiré.
@@ -1611,12 +1648,15 @@ function UnboxService.GiveItem(player: Player, tier: string, zone: number, minRa
 			table.clear(steps)
 		end
 	end
+	-- Cantin 06/12 (Features.WeightAllBoxes) : poids tiré comme celui d'un colis de rayon (giftWeight) ; coupé : aucun.
+	local weight: number?
+	weight, mutation = giftWeight(item, mutation)
 	local itemUid = newUid(data.Items)
 	-- Zone gardée pour le revenu du Secret, qui n'a pas de zone au catalogue (DisplayService la lit).
-	data.Items[itemUid] = { Id = item.Id, Source = "NPC", At = os.time(), Zone = zone, Mutation = mutation }
+	data.Items[itemUid] = { Id = item.Id, Source = "NPC", At = os.time(), Zone = zone, Mutation = mutation, Weight = weight }
 	local mutated = Mutations.Label(mutation)
 	local upgraded = if #steps > 0 then `, {#steps} cran(s) : {table.concat(steps, " → ")}` else ""
-	log(`{player.Name} : objet offert {item.Id} ({rarityId}, colis {tier} zone {zone}{upgraded}{if mutated then ", mutation " .. mutated else ""}) mis dans l'inventaire ({itemUid})`)
+	log(`{player.Name} : objet offert {item.Id} ({rarityId}, colis {tier} zone {zone}{upgraded}{if mutated then ", mutation " .. mutated else ""}{weightNote(weight)}) mis dans l'inventaire ({itemUid})`)
 	discover(player, item.Id)
 	refreshInventory(player)
 	return itemUid, nil, item.Id
@@ -1678,10 +1718,13 @@ function UnboxService.GiveBoxRarityItem(player: Player, boxRarity: string, zone:
 		return nil, "NoContent", nil
 	end
 	local mutation = if item.TutorialOnly then nil else Mutations.Roll(random)
+	-- Cantin 06/12 (Features.WeightAllBoxes) : poids tiré comme celui d'un colis de rayon (giftWeight) ; coupé : aucun.
+	local weight: number?
+	weight, mutation = giftWeight(item, mutation)
 	local itemUid = newUid(data.Items)
-	data.Items[itemUid] = { Id = item.Id, Source = "NPC", At = os.time(), Zone = zone, Mutation = mutation }
+	data.Items[itemUid] = { Id = item.Id, Source = "NPC", At = os.time(), Zone = zone, Mutation = mutation, Weight = weight }
 	local mutated = Mutations.Label(mutation)
-	log(`{player.Name} : objet offert {item.Id} ({rarityId}, colis {boxRarity} zone {zone}{if mutated then ", mutation " .. mutated else ""}) mis dans l'inventaire ({itemUid})`)
+	log(`{player.Name} : objet offert {item.Id} ({rarityId}, colis {boxRarity} zone {zone}{if mutated then ", mutation " .. mutated else ""}{weightNote(weight)}) mis dans l'inventaire ({itemUid})`)
 	discover(player, item.Id)
 	refreshInventory(player)
 	return itemUid, nil, item.Id
@@ -1695,6 +1738,7 @@ export type ZoneBoxGift = {
 	StartRarity: string, -- la plus basse rareté possible de ce colis (montrée sur le colis au début de l'ouverture)
 	TagZone: number?, -- a517 : zone écrite « ZONE N » sur le colis (plus haute que bestZone, Shared/BoxZoneTag), sinon nil
 	Effect: string?, -- effet de la mutation de l'objet (Mutations), montré pendant l'ouverture
+	Weight: number?, -- Cantin 06/12 (Features.WeightAllBoxes) : poids tiré de l'objet (kg), montré par l'ouverture ; nil : coupé
 }
 
 -- a309 : objet d'un colis de zone offert (paliers de temps de jeu, voir l'en-tête), donné tout de suite.
@@ -1722,14 +1766,17 @@ function UnboxService.GiveZoneBoxItem(player: Player, rule: ZoneBoxOdds.Rule, be
 		return nil, "NoContent", nil, nil
 	end
 	local mutation = if item.TutorialOnly then nil else Mutations.Roll(random)
+	-- Cantin 06/12 (Features.WeightAllBoxes) : poids tiré comme celui d'un colis de rayon (giftWeight) ; coupé : aucun.
+	local weight: number?
+	weight, mutation = giftWeight(item, mutation)
 	local itemUid = newUid(data.Items)
 	-- Zone gardée pour le revenu du Secret, qui n'a pas de zone au catalogue (DisplayService la lit).
-	data.Items[itemUid] = { Id = item.Id, Source = "NPC", At = os.time(), Zone = zone, Mutation = mutation }
+	data.Items[itemUid] = { Id = item.Id, Source = "NPC", At = os.time(), Zone = zone, Mutation = mutation, Weight = weight }
 	local mutated = Mutations.Label(mutation)
-	log(`{player.Name} : colis de zone offert, zone {zone} : {item.Id} ({drawn.Id}, {string.format("%.3f", drawn.Chance)} %{if mutated then ", mutation " .. mutated else ""}) mis dans l'inventaire ({itemUid})`)
+	log(`{player.Name} : colis de zone offert, zone {zone} : {item.Id} ({drawn.Id}, {string.format("%.3f", drawn.Chance)} %{if mutated then ", mutation " .. mutated else ""}{weightNote(weight)}) mis dans l'inventaire ({itemUid})`)
 	discover(player, item.Id)
 	refreshInventory(player)
-	return itemUid, nil, item.Id, { Zone = zone, Rarity = drawn.Id, Chance = drawn.Chance, StartRarity = chances[1].Id, Effect = if mutation then mutation.Effect else nil, TagZone = if BoxZoneTag then BoxZoneTag.Shown(zone, bestZone) else nil }
+	return itemUid, nil, item.Id, { Zone = zone, Rarity = drawn.Id, Chance = drawn.Chance, StartRarity = chances[1].Id, Effect = if mutation then mutation.Effect else nil, TagZone = if BoxZoneTag then BoxZoneTag.Shown(zone, bestZone) else nil, Weight = weight }
 end
 
 function UnboxService.GetWaiting(player: Player): { [string]: number }
