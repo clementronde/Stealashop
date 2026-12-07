@@ -23,8 +23,16 @@
 -- catalogue v3…), mais achats coupés : les Ids du DEV n'y existent pas, Pick y renvoie 0 pour toute offre (rien n'est
 -- vendu, IsTest et PurchasesDisabled vrais). « Dev » et « Prod » forcent comme avant (jamais TEST).
 --
+-- Chef code (07/12, séance « V1 candidate ») : les achats sont aussi coupés, de la même façon que sur le jeu TEST
+-- (PurchasesDisabled vrai, Pick rend 0 pour toute offre : la boutique s'ouvre, rien ne s'achète), quand
+-- Features.V1CandidatePurchases vaut false, en « Auto » et dans le jeu DEV seulement (PurchasesCut). Le fichier le
+-- laisse à true : rien ne change ; le profil V1Candidate le met à false (Config/LaunchProfile). IsTest ne change pas
+-- (les badges restent donnés dans le jeu DEV).
+--
 -- API : ProductIds.IsDev: boolean ; ProductIds.IsTest: boolean ; ProductIds.PurchasesDisabled: boolean ;
--- ProductIds.Pick(key, prodId) -> number (l'Id à utiliser dans ce jeu) ; IsDevFor et IsTestFor(environment, gameId) (bancs).
+-- ProductIds.PurchasesCut: boolean (achats coupés par Features.V1CandidatePurchases) ;
+-- ProductIds.Pick(key, prodId) -> number (l'Id à utiliser dans ce jeu) ; IsDevFor et IsTestFor(environment, gameId),
+-- PurchasesCutFor(environment, gameId, features) (bancs).
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 local Balance = require(script.Parent.Balance)
@@ -34,6 +42,21 @@ local Balance = require(script.Parent.Balance)
 local GameEnv: any = (function(): any
 	local found, module = pcall(function(): any
 		return script.Parent:FindFirstChild("GameEnv")
+	end)
+	if found and module ~= nil then
+		local ok, result = pcall(require, module :: any)
+		if ok and type(result) == "table" then
+			return result
+		end
+	end
+	return nil
+end)()
+
+-- Chef code (07/12) : Config/Features chargé s'il est là (bancs à liste de modules fixe : sans lui, aucune coupure).
+-- Pas de boucle : Config/Features ne lit ce module qu'à la demande (Shared/LiveFeatures.On), jamais à son chargement.
+local Features: any = (function(): any
+	local found, module = pcall(function(): any
+		return script.Parent:FindFirstChild("Features")
 	end)
 	if found and module ~= nil then
 		local ok, result = pcall(require, module :: any)
@@ -116,23 +139,39 @@ local function isTest(environment: Environment, gameId: number?): boolean
 	return environment == "Auto" and GameEnv ~= nil and GameEnv.IsTestFor(gameId) == true
 end
 
+-- Chef code (07/12) : achats coupés par Features.V1CandidatePurchases = false (séance V1 candidate), en « Auto » et
+-- dans le jeu DEV seulement : jamais en PROD ni dans un autre jeu, quelle que soit la valeur lue (le jeu TEST est
+-- déjà coupé par isTest).
+local function purchasesCut(environment: Environment, gameId: number?, features: any): boolean
+	return environment == "Auto"
+		and GameEnv ~= nil
+		and GameEnv.IsDevFor(gameId) == true
+		and type(features) == "table"
+		and features.V1CandidatePurchases == false
+end
+
 local GAME_ID = currentGameId()
 local IS_DEV = isDev(ENVIRONMENT, GAME_ID)
 local IS_TEST = isTest(ENVIRONMENT, GAME_ID)
+local PURCHASES_CUT = purchasesCut(ENVIRONMENT, GAME_ID, Features)
+local PURCHASES_OFF = IS_TEST or PURCHASES_CUT
 
 local ProductIds = {
 	Environment = ENVIRONMENT,
 	IsDev = IS_DEV,
 	IsTest = IS_TEST,
-	-- a500 : achats Robux coupés sur ce serveur (jeu TEST) : aucun Id, aucune fenêtre d'achat, aucun reçu accordé.
-	PurchasesDisabled = IS_TEST,
+	-- a500 : achats Robux coupés sur ce serveur (jeu TEST ; 07/12 : ou séance V1 candidate du jeu DEV, PurchasesCut) :
+	-- aucun Id, aucune fenêtre d'achat, aucun reçu accordé.
+	PurchasesDisabled = PURCHASES_OFF,
+	-- 07/12 : achats coupés par Features.V1CandidatePurchases = false (jeu DEV seulement), comme sur le jeu TEST.
+	PurchasesCut = PURCHASES_CUT,
 	Dev = Dev,
 }
 
 -- L'Id à utiliser dans ce jeu pour l'offre `key` dont l'Id PROD est `prodId`.
 function ProductIds.Pick(key: string, prodId: number): number
-	if IS_TEST then
-		return 0 -- a500 : jeu TEST, rien n'est vendu
+	if PURCHASES_OFF then
+		return 0 -- a500 : jeu TEST, rien n'est vendu ; 07/12 : de même pendant une séance V1 candidate (PurchasesCut)
 	end
 	if not IS_DEV then
 		return prodId
@@ -148,6 +187,11 @@ end
 
 function ProductIds.IsTestFor(environment: Environment, gameId: number?): boolean
 	return isTest(environment, gameId)
+end
+
+-- 07/12 : les achats seraient-ils coupés par Features.V1CandidatePurchases pour ce réglage, ce GameId et ces interrupteurs ?
+function ProductIds.PurchasesCutFor(environment: Environment, gameId: number?, features: any): boolean
+	return purchasesCut(environment, gameId, features)
 end
 
 export type ProductIds = typeof(ProductIds)

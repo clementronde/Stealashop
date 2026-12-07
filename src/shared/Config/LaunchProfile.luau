@@ -22,10 +22,10 @@ local LaunchProfile = {
 		TableCommit = "1ebcf3be",
 		Exceptions = "tools/ironix/profil-lancement.exceptions.tsv",
 		Plan = "docs/claude/plan-de-sortie.md",
-		BaseCommit = "422a3353", -- commit sur lequel le script a tourné (le module est dans le suivant)
+		BaseCommit = "b4934277", -- commit sur lequel le script a tourné (le module est dans le suivant)
 	},
 	-- Empreinte du contenu des profils (FNV-1a 32 bits), recalculée en jeu : un module retouché à la main se voit.
-	Fingerprint = "9bc00eb6",
+	Fingerprint = "78cd61cd",
 	Profiles = {
 		V1Candidate = {
 			-- Fonctions allumées (150).
@@ -181,7 +181,7 @@ local LaunchProfile = {
 				"TutorialV3", -- tableau : oui
 				"TruckBoxZoneLuck", -- tableau : oui
 			},
-			-- Fonctions éteintes (23).
+			-- Fonctions éteintes (24).
 			Off = {
 				"Traps", -- tableau : non
 				"NewTraps", -- tableau : non
@@ -195,6 +195,7 @@ local LaunchProfile = {
 				"ShopGlassThrow", -- tableau : non
 				"EquipBestOrder", -- tableau : non
 				"UnboxSilhouettesPrevZone", -- tableau : non
+				"V1CandidatePurchases", -- ouverte : chef code 07/12 ; Config/ProductIds ; absente du tableau
 				"DisplayRaritySize", -- tableau : non
 				"BiggerTrophies", -- tableau : non
 				"RaritySizeEverywhere", -- tableau : non
@@ -217,7 +218,8 @@ local LaunchProfile = {
 		NoIntactDoorEject = { Status = "ouverte", Source = "plan 3.3 et 3.6 question 4", Note = "tableau : non (Clément, « Cantin peut le garder ») ; correctif : plus de sortie forcée d'une boutique à la porte intacte ; V0 oui" },
 		ShopInsideBackWall = { Status = "ouverte", Source = "plan 3.3 et 3.6 question 4", Note = "tableau : non (Clément, « Cantin peut le garder ») ; correctif : plus de vol à travers le mur du fond ; V0 oui" },
 		WeeklyNoPrivate = { Status = "ouverte", Source = "plan 3.2 et 3.6 question 10", Note = "tableau : oui ; son test T-361 se joue en PROD, serveurs privés ouverts : impossible avant la sortie ; V0 éteinte, serveurs privés fermés" },
-		RobuxShop = { Status = "condition", Source = "Cantin 07/12 ; plan 3.2", Note = "interface ouverte avec les offres du jour J ; sur le DEV les achats ne sont pas coupés (PurchasesDisabled n'est vrai que sur TEST et LAB)" },
+		RobuxShop = { Status = "condition", Source = "Cantin 07/12 ; plan 3.2", Note = "interface ouverte avec les offres du jour J ; aucun achat n'aboutit pendant une séance candidate tant que V1CandidatePurchases reste coupé" },
+		V1CandidatePurchases = { Status = "ouverte", Source = "chef code 07/12 ; Config/ProductIds", Note = "achats Robux pendant une séance candidate : V0 coupés, dans Studio comme dans le DEV publié (comme sur le jeu TEST : la boutique s'ouvre avec les offres du jour J, chaque carte dit « Not available in test », aucune fenêtre d'achat, aucun reçu accordé) ; à permettre seulement sur décision explicite de Cantin (clé Feature_V1CandidatePurchases = true du jeu DEV)" },
 		RobuxCrate = { Status = "condition", Source = "Cantin 07/12 ; plan 3.2", Note = "caisse exclusive visible, « Soon » tant que ses produits manquent (Crate1, Crate3, Crate10 à l'Id 0)" },
 		ServerLuck = { Status = "condition", Source = "Cantin 07/12 ; plan 3.2", Note = "Server Luck visible, « Soon » tant que ses produits manquent (ServerLuck2, 4 et 8 à l'Id 0)" },
 		UnboxBoxClimb = { Status = "condition", Source = "plan 3.2", Note = "ne sert qu'à la caisse exclusive : suit RobuxCrate" },
@@ -237,6 +239,7 @@ local LaunchProfile = {
 		{ Switch = "NoIntactDoorEject", V0 = "oui", Source = "plan 3.3 et 3.6 question 4", Text = "tableau : non (Clément, « Cantin peut le garder ») ; correctif : plus de sortie forcée d'une boutique à la porte intacte ; V0 oui" },
 		{ Switch = "ShopInsideBackWall", V0 = "oui", Source = "plan 3.3 et 3.6 question 4", Text = "tableau : non (Clément, « Cantin peut le garder ») ; correctif : plus de vol à travers le mur du fond ; V0 oui" },
 		{ Switch = "Luck3OnHold", V0 = "oui", Source = "Cantin 07/12 ; plan 3.2 et 3.6 question 6", Text = "×3 Luck en attente d'une décision explicite (objet payant au hasard, questionnaire de maturité) ; V0 : carte visible, « Soon », rien de vendu" },
+		{ Switch = "V1CandidatePurchases", V0 = "non", Source = "chef code 07/12 ; Config/ProductIds", Text = "achats Robux pendant une séance candidate : V0 coupés, dans Studio comme dans le DEV publié (comme sur le jeu TEST : la boutique s'ouvre avec les offres du jour J, chaque carte dit « Not available in test », aucune fenêtre d'achat, aucun reçu accordé) ; à permettre seulement sur décision explicite de Cantin (clé Feature_V1CandidatePurchases = true du jeu DEV)" },
 		{ Switch = "WeightAllBoxes", V0 = "oui", Source = "plan 3.2 et 3.6 question 3", Text = "revenu des objets offerts selon leur poids (en moyenne ×11,6) : à confirmer par Cantin après T-606 ; V0 oui" },
 		{ Switch = "WeeklyNoPrivate", V0 = "non", Source = "plan 3.2 et 3.6 question 10", Text = "tableau : oui ; son test T-361 se joue en PROD, serveurs privés ouverts : impossible avant la sortie ; V0 éteinte, serveurs privés fermés" },
 		{ Switch = "TrainingTiersNoX2", V0 = "oui", Source = "Cantin 07/12 ; plan 3.5 ; test T-609 ; L-639", Text = "paliers Training de ×4 à ×64 ; question L-639 ouverte chez Clément : ×2 Speed multiplié ou non avec le palier (V0 : multiplié)" },
@@ -245,7 +248,6 @@ local LaunchProfile = {
 		{ Switch = "ChaseOnTake", V0 = "oui", Source = "plan 3.2 et 3.6 question 11", Text = "annule la « discrétion » voulue par Clément le 05/12 (le vigile part à chaque prise) ; V0 garder, informer Clément" },
 		{ Switch = "GuardConeEdgeFix", V0 = "oui", Source = "Cantin 07/12 ; plan 3.5 ; test T-608", Text = "bout du cône et seuil du magasin ; dans la candidate, verdict de Cantin attendu en Play" },
 		{ Switch = "", V0 = "", Source = "Cantin 07/12 (« uniquement sur le DEV ») ; brief du chef (« DEV/TEST »)", Text = "jeux où le profil peut se charger : V0 le jeu DEV seul (Config/LaunchMode.Games) ; TEST et LAB l'ignorent" },
-		{ Switch = "", V0 = "", Source = "Config/ProductIds", Text = "achats Robux pendant une séance candidate : sur le DEV ils ne sont pas coupés (test en Studio, vrais dans le DEV publié) ; V0 inchangé" },
 		{ Switch = "", V0 = "", Source = "RewardService.initHeistZone (a598, 02/12)", Text = "vieux profil sans le champ BestHeistZone : initialisé une fois par la plus haute zone ATTEINTE s'il a des braquages comptés et aucun objet sous antivol ; il peut donc ouvrir la renaissance sans braquage en zone 6 ; V0 inchangé" },
 		{ Switch = "", V0 = "", Source = "Config/LaunchMode", Text = "en Studio sans attribut, la clé distante du jeu DEV s'applique aussi ; l'attribut « Dev » la bloque ; V0 ainsi" },
 	} :: { OpenDecision },
@@ -292,9 +294,9 @@ local LaunchProfile = {
 		TableOpen = 0,
 		TableBlank = 29,
 		On = 150,
-		Off = 23,
-		Switches = 371, -- lignes de Config/Features le jour de la génération
-		Functions = 202, -- une paire X / XDev compte pour une fonction
+		Off = 24,
+		Switches = 372, -- lignes de Config/Features le jour de la génération
+		Functions = 203, -- une paire X / XDev compte pour une fonction
 	},
 }
 

@@ -22,7 +22,8 @@ ShopInsideBackWall	oui	ouverte	plan 3.3 et 3.6 question 4	tableau : non (Clémen
 # --- « oui » du tableau que le plan laisse éteint à la sortie ---
 WeeklyNoPrivate	non	ouverte	plan 3.2 et 3.6 question 10	tableau : oui ; son test T-361 se joue en PROD, serveurs privés ouverts : impossible avant la sortie ; V0 éteinte, serveurs privés fermés
 # --- Boutique Robux (Cantin 07/12) ---
-RobuxShop	oui	condition	Cantin 07/12 ; plan 3.2	interface ouverte avec les offres du jour J ; sur le DEV les achats ne sont pas coupés (PurchasesDisabled n'est vrai que sur TEST et LAB)
+RobuxShop	oui	condition	Cantin 07/12 ; plan 3.2	interface ouverte avec les offres du jour J ; aucun achat n'aboutit pendant une séance candidate tant que V1CandidatePurchases reste coupé
+V1CandidatePurchases	non	ouverte	chef code 07/12 ; Config/ProductIds	achats Robux pendant une séance candidate : V0 coupés, dans Studio comme dans le DEV publié (comme sur le jeu TEST : la boutique s'ouvre avec les offres du jour J, chaque carte dit « Not available in test », aucune fenêtre d'achat, aucun reçu accordé) ; à permettre seulement sur décision explicite de Cantin (clé Feature_V1CandidatePurchases = true du jeu DEV)
 RobuxCrate	oui	condition	Cantin 07/12 ; plan 3.2	caisse exclusive visible, « Soon » tant que ses produits manquent (Crate1, Crate3, Crate10 à l'Id 0)
 ServerLuck	oui	condition	Cantin 07/12 ; plan 3.2	Server Luck visible, « Soon » tant que ses produits manquent (ServerLuck2, 4 et 8 à l'Id 0)
 UnboxBoxClimb	oui	condition	plan 3.2	ne sert qu'à la caisse exclusive : suit RobuxCrate
@@ -39,6 +40,5 @@ FullSpeedStick	oui	condition	plan 4.4	aucun test écrit : à écrire et à jouer
 HeldItemLevel	oui	condition	plan 4.4	aucun test écrit : à écrire et à jouer avant de l'allumer en PROD (règle C2)
 # --- Décisions ouvertes sans interrupteur ---
 *	-	ouverte	Cantin 07/12 (« uniquement sur le DEV ») ; brief du chef (« DEV/TEST »)	jeux où le profil peut se charger : V0 le jeu DEV seul (Config/LaunchMode.Games) ; TEST et LAB l'ignorent
-*	-	ouverte	Config/ProductIds	achats Robux pendant une séance candidate : sur le DEV ils ne sont pas coupés (test en Studio, vrais dans le DEV publié) ; V0 inchangé
 *	-	ouverte	RewardService.initHeistZone (a598, 02/12)	vieux profil sans le champ BestHeistZone : initialisé une fois par la plus haute zone ATTEINTE s'il a des braquages comptés et aucun objet sous antivol ; il peut donc ouvrir la renaissance sans braquage en zone 6 ; V0 inchangé
 *	-	ouverte	Config/LaunchMode	en Studio sans attribut, la clé distante du jeu DEV s'applique aussi ; l'attribut « Dev » la bloque ; V0 ainsi

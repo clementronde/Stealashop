@@ -7,6 +7,9 @@
 --   Dev          le DEV habituel : Config/Features tel qu'il est écrit, strictement comme avant (profil par défaut) ;
 --   V1Candidate  la configuration prévue pour la sortie de la V1 (Config/LaunchProfile, généré depuis le tableau de
 --                lancement) : chaque fonction lue comme la PROD la lirait le jour J, toute variante XDev éteinte.
+--                Sécurité (chef code, 07/12) : pendant une séance candidate les achats Robux sont COUPÉS, dans Studio
+--                comme dans le DEV publié (Features.V1CandidatePurchases à false dans le profil, Config/ProductIds) :
+--                la boutique s'ouvre avec les offres du jour J, rien ne s'achète. Décision ouverte, V0 coupé.
 --
 -- Comment choisir (le choix ne vaut que pour le serveur qui démarre ; un serveur lancé ne change jamais de profil) :
 --   Studio      en Edit, avant le Play, dans la barre de commande :

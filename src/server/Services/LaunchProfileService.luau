@@ -254,10 +254,15 @@ local function compute(): Report?
 
 	-- Boutique Robux.
 	local shop = LaunchProfile.Shop()
-	local state = if shop.PurchasesOff then "achats coupés (jeu TEST ou LAB)" elseif shop.Live then "ouverte, achats possibles" else "vitrine (Features.RobuxShop éteint) : rien ne s'achète"
+	-- Achats coupés pour la séance (Features.V1CandidatePurchases à false) : la boutique s'ouvre, rien ne s'achète.
+	local state = if shop.Cut
+		then "interface ouverte, achats COUPÉS pour cette séance (V1CandidatePurchases) : chaque carte dit « Not available in test », aucune fenêtre d'achat, aucun reçu accordé"
+		elseif shop.PurchasesOff then "achats coupés (jeu TEST ou LAB)"
+		elseif shop.Live then "ouverte, achats possibles"
+		else "vitrine (Features.RobuxShop éteint) : rien ne s'achète"
 	add(`boutique Robux : {state}`)
-	add(`  en vente ({#shop.Sale}) : {table.concat(shop.Sale, ", ")}`)
-	add(`  visibles avec « Soon » ({#shop.Soon}) : {table.concat(shop.Soon, ", ")}`)
+	add(`  {if shop.Cut then "offres du jour J, qui se vendraient si les achats étaient permis" else "en vente"} ({#shop.Sale}) : {table.concat(shop.Sale, ", ")}`)
+	add(`  {if shop.Cut then "indisponibles même achats permis, « Soon »" else "visibles avec « Soon »"} ({#shop.Soon}) : {table.concat(shop.Soon, ", ")}`)
 	add(`  dont en attente d'une décision ({#shop.Hold}) : {if #shop.Hold > 0 then table.concat(shop.Hold, ", ") else "aucune"}`)
 	add(`  cachées ({#shop.Hidden}) : {table.concat(shop.Hidden, ", ")}`)
 

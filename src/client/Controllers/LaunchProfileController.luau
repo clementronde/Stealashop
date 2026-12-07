@@ -176,9 +176,13 @@ local function compute(wait: boolean): Report?
 	add(`valeurs lues par les modules : {LaunchProfile.Pack(readings)}{if #keys == 0 then " (celles du serveur pas reçues)" elseif wrong == 0 then " : comme le serveur" else ""}`)
 
 	local shop = LaunchProfile.Shop()
-	local state = if shop.PurchasesOff then "achats coupés (jeu TEST ou LAB)" elseif shop.Live then "ouverte" else "vitrine"
-	add(`boutique Robux : {state} ; en vente ({#shop.Sale}) : {table.concat(shop.Sale, ", ")}`)
-	add(`  visibles avec « Soon » ({#shop.Soon}) : {table.concat(shop.Soon, ", ")} ; en attente d'une décision : {if #shop.Hold > 0 then table.concat(shop.Hold, ", ") else "aucune"} ; cachées : {table.concat(shop.Hidden, ", ")}`)
+	local state = if shop.Cut
+		then "interface ouverte, achats COUPÉS pour cette séance (V1CandidatePurchases)"
+		elseif shop.PurchasesOff then "achats coupés (jeu TEST ou LAB)"
+		elseif shop.Live then "ouverte"
+		else "vitrine"
+	add(`boutique Robux : {state} ; {if shop.Cut then "offres du jour J" else "en vente"} ({#shop.Sale}) : {table.concat(shop.Sale, ", ")}`)
+	add(`  {if shop.Cut then "indisponibles même achats permis, « Soon »" else "visibles avec « Soon »"} ({#shop.Soon}) : {table.concat(shop.Soon, ", ")} ; en attente d'une décision : {if #shop.Hold > 0 then table.concat(shop.Hold, ", ") else "aucune"} ; cachées : {table.concat(shop.Hidden, ", ")}`)
 	local alert = attribute(Settings.AlertAttribute)
 	if type(alert) == "string" then
 		add(`alerte du serveur : {alert}`)

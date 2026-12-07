@@ -42,8 +42,9 @@ export type Structure = {
 }
 export type Shop = {
 	Live: boolean, -- Features.RobuxShop en vigueur
-	PurchasesOff: boolean, -- jeu TEST ou LAB : aucun achat
-	Sale: { string }, -- en vente (effet codé, produit créé)
+	PurchasesOff: boolean, -- aucun achat sur ce serveur (jeu TEST ou LAB, ou séance V1 candidate : Cut)
+	Cut: boolean, -- achats coupés par Features.V1CandidatePurchases (jeu DEV) : la boutique s'ouvre, rien ne s'achète
+	Sale: { string }, -- en vente (effet codé, produit créé) ; avec Cut : celles qui se vendraient si les achats étaient permis
 	Soon: { string }, -- visible, « Soon » (produit pas créé, effet pas codé, ou en attente de décision)
 	Hold: { string }, -- parmi Soon : en attente d'une décision explicite (×3 Luck)
 	Hidden: { string }, -- ni montrée ni vendue
@@ -393,6 +394,8 @@ function LaunchProfile.Expected(name: string, features: any): { [string]: string
 	out.Crate = text(on("RobuxCrate"))
 	out.ServerLuck = text(on("ServerLuck"))
 	local ProductIds = config("ProductIds")
+	-- Achats coupés : jeu TEST ou LAB, ou Features.V1CandidatePurchases à false (le profil V1Candidate).
+	out.PurchasesOff = text(GameEnv.IsTest or not on("V1CandidatePurchases"))
 	local testGame = ProductIds ~= nil and ProductIds.PurchasesDisabled == true
 	out.Luck3 = if not on("LuckModelV2") then "hidden" elseif on("Luck3OnHold") then "hold" elseif testGame then "soon" else "sale"
 	out.TrainingFirst = text(if not on("TrainingTiers") then 0 elseif on("TrainingTiersNoX2") then 4 else 2)
@@ -401,14 +404,26 @@ end
 
 -- État des offres de la boutique Robux sur ce serveur ou ce client (Config/Monetization, Config/Boosts déjà chargés).
 function LaunchProfile.Shop(): Shop
-	local shop: Shop = { Live = false, PurchasesOff = false, Sale = {}, Soon = {}, Hold = {}, Hidden = {} }
+	local shop: Shop = { Live = false, PurchasesOff = false, Cut = false, Sale = {}, Soon = {}, Hold = {}, Hidden = {} }
 	local Features = config("Features")
 	local Monetization = config("Monetization")
+	local ProductIds = config("ProductIds")
 	if Monetization == nil then
 		return shop
 	end
 	shop.Live = Features ~= nil and Features.RobuxShop == true
 	shop.PurchasesOff = Monetization.PurchasesDisabled == true
+	shop.Cut = ProductIds ~= nil and ProductIds.PurchasesCut == true
+	-- Achats coupés par Features.V1CandidatePurchases : tous les Ids sont lus 0. « Produit créé » se lit alors dans la
+	-- table des Ids du jeu DEV (ProductIds.Dev), pour dire quelles offres se vendraient si les achats étaient permis.
+	local devIds: any = if shop.Cut and ProductIds ~= nil and type(ProductIds.Dev) == "table" then ProductIds.Dev else nil
+	local function created(key: string, id: any): boolean
+		if devIds ~= nil then
+			local devId = devIds[key]
+			return type(devId) == "number" and devId ~= 0
+		end
+		return id ~= 0
+	end
 	local function place(key: string, ready: boolean, created: boolean, shownWhenNotReady: boolean)
 		if ready and created then
 			table.insert(shop.Sale, key)
@@ -419,24 +434,25 @@ function LaunchProfile.Shop(): Shop
 		end
 	end
 	for _, pass in Monetization.Passes do
-		place(pass.Key, pass.Ready == true, pass.Id ~= 0, false)
+		place(pass.Key, pass.Ready == true, created(pass.Key, pass.Id), false)
 	end
 	for _, product in Monetization.Products do
-		local created = product.Id ~= 0
+		local exists = created(product.Key, product.Id)
 		if product.Tiers then
-			created = false
-			for _, tier in product.Tiers do
-				created = created or tier.Id ~= 0
+			exists = false
+			for index, tier in product.Tiers do
+				exists = exists or created(`{product.Key}{index}`, tier.Id)
 			end
 		end
-		place(product.Key, product.Ready == true, created, false)
-		if product.Key == "Luck3" and luck3State(Monetization) == "hold" then
+		local held = product.Key == "Luck3" and luck3State(Monetization) == "hold"
+		place(product.Key, product.Ready == true, exists and not held, false)
+		if held then
 			table.insert(shop.Hold, product.Key)
 		end
 	end
 	-- Boosts du HUD : montrés même pas codés (« Soon » au clic, RobuxShopController).
 	for _, entry in Monetization.ShopBoosts do
-		place(entry.Key, entry.Boost.Ready == true, entry.Boost.Id ~= 0, true)
+		place(entry.Key, entry.Boost.Ready == true, created(entry.Key, entry.Boost.Id), true)
 	end
 	local crate = Monetization.Crate
 	for _, pack in crate.Packs do
@@ -444,7 +460,7 @@ function LaunchProfile.Shop(): Shop
 		if crate.Live ~= true then
 			table.insert(shop.Hidden, key)
 		else
-			place(key, crate.Ready == true, pack.Id ~= 0, true)
+			place(key, crate.Ready == true, created(key, pack.Id), true)
 		end
 	end
 	table.sort(shop.Sale)
