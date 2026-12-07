@@ -287,6 +287,10 @@ local Guards = {
 		SweepTurn = 8, -- V0 : et un par tranche de ce nombre de degrés tournés par la lampe
 		SweepMax = 10, -- V0 : sous-contrôles par contrôle et par joueur, au plus (80 studs/s × 0,117 s = 9,4 studs)
 		BodyMargin = 1, -- V0 : marge du corps au bord du cône et au bout de la portée (demi-largeur du torse d'un R15, studs)
+		-- Cantin 07/12 (Features.GuardConeEdgeFix / GuardConeEdgeFixDev ; relevé joué : à 34,9 studs dans le cône dessiné,
+		-- pas vu pendant 0,22 s). Le cône dessiné et Alert.Range ne changent pas.
+		RangeMargin = 1, -- V0 : marge de portée, en plus de BodyMargin au bout du cône (le serveur voit jusqu'à Range + BodyMargin + RangeMargin = 37 studs) ; 0 = sans
+		ThresholdDepth = 6, -- V0 : seuil du magasin : surveillé jusqu'à cette distance devant la face côté rue de Bounds, magasin ouvert (studs) ; 0 = sans
 		-- Retard d'affichage du vigile chez le joueur : LagBase + ping × LagPingFactor, au plus LagMax (mêmes valeurs que
 		-- Chase.ClientView.BaseSeconds, Chase.LagPingFactor et Chase.ClientView.MaxSeconds, réglables ici à part).
 		LagBase = 0.34, -- V0 (s)

@@ -42,6 +42,8 @@
 --   DayAlert.FillOf(gauge, player, t) -> number    L-616 : la jauge de ce joueur (Guard/Inspect)
 --   DayAlert.Eye(root) -> Vector3                origine de la détection : la lentille (Attachment du faisceau où est la
 --                                                 SpotLight du code), sinon le HumanoidRootPart, comme avant
+--   DayAlert.AtSill(store, box, position) -> boolean   Cantin 07/12 (Features.GuardConeEdgeFix) : sur le seuil du magasin
+--                                                 (hors de Bounds, devant sa face côté rue, magasin ouvert au braquage)
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -65,6 +67,9 @@ local SWITCH = "GuardAlert"
 local STEALTH_SWITCH = "StoreStealth" -- L-616 : lampe qui dit vrai (cône en 3D, lampe dans le HumanoidRootPart, ombres)
 local CODE_LIGHT_SUFFIX = "_Code" -- la SpotLight de remplacement : <LampName>_Code
 local CONE_SWITCH = "GuardLightCone" -- Cantin 05/12 : cône de lumière dessiné chez les clients (GuardLightConeController)
+local EDGE_SWITCH = "GuardConeEdgeFix" -- Cantin 07/12 : seuil du magasin (AtSill)
+local OPEN_ATTRIBUTE = "HeistOpen" -- posé par StoreHeistService sur le magasin ouvert au braquage
+local WINDOW = "Window" -- la vitrine (Contract/Models)
 
 export type State = "Stroll" | "Watch" | "Call"
 
@@ -126,6 +131,58 @@ function DayAlert.InBox(box: BasePart, position: Vector3): boolean
 	local p = box.CFrame:PointToObjectSpace(position)
 	local half = box.Size / 2
 	return math.abs(p.X) <= half.X and math.abs(p.Y) <= half.Y and math.abs(p.Z) <= half.Z
+end
+
+-- Cantin 07/12 (Features.GuardConeEdgeFix / GuardConeEdgeFixDev, lu à chaque appel ; relevé joué : « hors magasin dans le
+-- cône 8 », aucune réaction) : le seuil du magasin compte pour la surveillance. `position` est hors du pavé Bounds, devant
+-- sa face côté rue (dans la largeur et la hauteur de cette face), à Guards.ConeMatch.ThresholdDepth studs au plus, et le
+-- magasin est ouvert au braquage (attribut HeistOpen posé par StoreHeistService : vitrine cassée, chrono ou intrus ;
+-- vitrine intacte ou rideau baissé : jamais). Le côté rue : du centre de Bounds vers la vitrine `Window`, comme la sortie
+-- des joueurs (StoreHeistService) et la porte du vigile (GuardService) ; sans vitrine, l'avant du pivot (10.1).
+-- GuardService._AlertTick s'en sert pour la jauge, le repérage, le trot et le porteur vu ; rien d'autre ne lit ce seuil
+-- (chrono, StealthStore, sortie, musique, tutoriel, colis : le volume Bounds seul, comme avant).
+local streets: { [Instance]: Vector3 } = setmetatable({}, { __mode = "k" }) :: any -- magasin → direction de la rue (à plat)
+
+function DayAlert.AtSill(store: Model, box: BasePart, position: Vector3): boolean
+	local match = (Guards :: any).ConeMatch
+	local depth = if match ~= nil then match.ThresholdDepth else nil
+	if type(depth) ~= "number" or depth <= 0 or not Switch.On(EDGE_SWITCH) or store:GetAttribute(OPEN_ATTRIBUTE) ~= true then
+		return false
+	end
+	local known: Vector3? = streets[store]
+	local out: Vector3
+	if known ~= nil then
+		out = known
+	else
+		local window = store:FindFirstChild(WINDOW, true)
+		local toward = Vector3.zero
+		if window and window:IsA("BasePart") then
+			toward = flat(window.Position - box.Position)
+		elseif window and window:IsA("Model") then
+			toward = flat(window:GetPivot().Position - box.Position)
+		end
+		if toward.Magnitude < 1e-3 then
+			toward = flat(store:GetPivot().LookVector)
+		end
+		if toward.Magnitude < 1e-3 then
+			return false
+		end
+		out = toward.Unit
+		streets[store] = out
+	end
+	-- La face du pavé la plus tournée vers la rue (son axe X ou Z).
+	local p = box.CFrame:PointToObjectSpace(position)
+	local half = box.Size / 2
+	local o = box.CFrame:VectorToObjectSpace(out)
+	local ahead: number
+	local aside: number
+	local width: number
+	if math.abs(o.X) >= math.abs(o.Z) then
+		ahead, aside, width = p.X * math.sign(o.X) - half.X, p.Z, half.Z
+	else
+		ahead, aside, width = p.Z * math.sign(o.Z) - half.Z, p.X, half.X
+	end
+	return ahead > 0 and ahead <= depth and math.abs(aside) <= width and math.abs(p.Y) <= half.Y
 end
 
 function DayAlert.InCone(look: Vector3, offset: Vector3): boolean

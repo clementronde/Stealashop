@@ -1293,6 +1293,19 @@ local Features = {
 	GuardConeMatch = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	GuardConeMatchDev = true,
+	-- Cantin (07/12, après avoir joué le relevé [GuardNotice] : « oui les 2 » ; avec GuardAlert) : deux écarts de la
+	-- détection du vigile de ronde corrigés. 1. Bout du cône : le serveur garde Guards.ConeMatch.RangeMargin studs de
+	-- plus au bout de la portée (avec GuardConeMatch : Guard/ConeMatch, point reçu et balayage du trajet), sans changer
+	-- le cône dessiné ni la portée affichée : un joueur au bout de la tache dessinée n'est plus manqué pour un petit
+	-- décalage de position. 2. Seuil du magasin : un joueur hors du volume Bounds mais à
+	-- Guards.ConeMatch.ThresholdDepth studs au plus devant sa face côté rue (vitrine), magasin ouvert au braquage
+	-- (attribut HeistOpen), est surveillé comme dans le magasin (jauge, repérage, trot, porteur vu ;
+	-- Guard/DayAlert.AtSill, GuardService._AlertTick) ; rien d'autre ne le compte « entré » (chrono, StealthStore,
+	-- sortie, musique, tutoriel, colis). Lu à chaque contrôle (Shared/LiveFeatures). Éteint en PROD (décision C2) ;
+	-- false = portée et volume Bounds d'avant, exactement.
+	GuardConeEdgeFix = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GuardConeEdgeFixDev = true,
 	-- Cantin (06/12 : « dès que le vigile m'aperçoit dans sa lumière, il interrompt sa ronde, se tourne vers moi et commence
 	-- à me suivre au petit trot pendant que le ? se remplit. Je dois sentir tout de suite qu'il m'a remarqué » ; avec
 	-- GuardAlert et StoreStealth) : au premier contrôle où un joueur est vu dans la lampe, le vigile de ronde s'arrête, se

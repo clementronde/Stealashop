@@ -37,6 +37,8 @@
 --                                                           distance (studs)
 --   GuardLightCone.Touch(look, offset, threeD, margin) -> (boolean, number, number)   dans le cône à `margin` studs près
 --                                                           (marge du corps : bord et bout de la portée) ; puis Edge
+--       Cantin 07/12 (Features.GuardConeEdgeFix, serveur seulement) : 5e argument facultatif `reach`, marge de portée en
+--       plus au bout du cône (Guard/ConeMatch) ; le dessin ne le passe jamais
 --   GuardLightCone.Beam(fan, match) -> (number, number)     faisceau doux : longueur et largeur au bout ; `match` : coins
 --                                                           à Range studs de la lentille (plus au-delà), et, avec
 --                                                           l'éventail, gardé dans la zone éclairée (arrêté au premier
@@ -240,12 +242,16 @@ function GuardLightCone.Edge(look: Vector3, offset: Vector3, threeD: boolean): (
 	return math.deg(math.acos(math.clamp(ahead.Unit:Dot(direction.Unit), -1, 1))) - half, distance
 end
 
-function GuardLightCone.Touch(look: Vector3, offset: Vector3, threeD: boolean, margin: number): (boolean, number, number)
+function GuardLightCone.Touch(look: Vector3, offset: Vector3, threeD: boolean, margin: number, reach: number?): (boolean, number, number)
 	local edge, distance = GuardLightCone.Edge(look, offset, threeD)
+	local beyond = if reach ~= nil and reach > 0 then reach else 0 -- marge de portée (Cantin 07/12) : au bout seulement
 	if margin <= 0 then
+		if beyond > 0 and distance > Guards.Alert.Range then
+			return distance <= Guards.Alert.Range + beyond and edge <= 0, edge, distance
+		end
 		return GuardLightCone.InCone(look, offset, threeD), edge, distance
 	end
-	if distance > Guards.Alert.Range + margin then
+	if distance > Guards.Alert.Range + margin + beyond then
 		return false, edge, distance
 	end
 	-- Le corps (un disque de `margin` studs) touche le bord : angle sous lequel on voit cette marge depuis la lentille.
