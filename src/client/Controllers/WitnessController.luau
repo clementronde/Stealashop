@@ -26,6 +26,17 @@
 -- Cantin 06/12 (Features.GuardNoticeTrot, lu à chaque pas : Shared/LiveFeatures) : le « ? » d'un vigile de ronde n'est
 -- montré à ce joueur qu'à partir du moment où le vigile le remarque (sa jauge monte), en sautant (T.50) ; sa jauge
 -- revenue à zéro, il disparaît. Coupé : « ? » vide dès qu'un joueur est dans le magasin, comme avant.
+-- Cantin 07/12 (Features.GuardStateReadable, avec StoreStealth ; Config/Guards.Readable ; lu à chaque pas) : le « ? » d'un
+-- vigile de ronde dit à CE joueur l'état que le serveur a posé pour lui (attribut GuardSign_<UserId> de Guard/Readable,
+-- Shared/WitnessGauge.SignAttributes) ; seule la copie de la bulle est animée, le gabarit de Clément ne change pas :
+--   Seen       le « ? » sursaute (SeenPopFrom → 1 en SeenPopTime s) et se remplit comme avant ;
+--   Searching  le plein est caché, le « ? » passe en contour (Mark.Outline de Clément s'il le livre ; sinon Mark.Back en
+--              texte transparent avec son UIStroke, ou un UIStroke du code) et bat lentement (PulseRate, PulseTo, PulseFade) ;
+--   GaveUp     le contour s'efface en FadeTime s, puis la bulle est retirée ;
+--   Chase      « ! », inchangé ; sans état : pas de bulle pour ce joueur.
+-- Le « ? » du vigile garde MinPixels pixels de haut au moins (copie agrandie de loin, MaxGrow au plus). Son de détection :
+-- à chaque hausse de GuardCue_<UserId> (le serveur tient le réarmement), Readable.Sound (sinon SoundFallback) est joué
+-- chez ce joueur, en 2D, à SoundVolume. Coupé : la règle du 06/12 ci-dessus, exactement.
 --
 -- Flash des photos (L-172, Clément : « le flash part du téléphone ») : à chaque hausse de l'attribut WitnessFlash
 -- d'un témoin (écrit par WitnessService). Une fois par témoin, les enfants de l'Attachment Flash de
@@ -40,6 +51,7 @@
 --   WitnessController.GetState() -> { { Witness, State, Fill, Bubble } }
 --   WitnessController.GetFlashes() -> (flashs joués, témoins équipés du flash)   L-172
 --   WitnessController.PlayFlash(model) ; WitnessController.ReleaseFlash(model)   a221 : la foule (WitnessCrowdController)
+--   WitnessController.GetCues() -> number   Cantin 07/12 : sons de détection joués chez ce joueur
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -68,6 +80,7 @@ export type State = {
 	State: string, -- "Stroll", "Watch" ou "Call" (WitnessGauge.State)
 	Fill: number,
 	Bubble: BillboardGui?,
+	Sign: string?, -- Cantin 07/12 : l'état posé pour ce joueur sur un vigile de ronde ("Seen", "Searching", "GaveUp", "Chase")
 }
 
 -- La copie de BB_Witness d'un témoin et ce que le code y règle.
@@ -85,6 +98,22 @@ type Bubble = {
 	alertScale: UIScale?,
 	stage: number, -- rang de la couleur affichée ; 0 = pas encore
 	popAt: number, -- début du saut de Mark (os.clock) ; 0 = aucun
+	popFrom: number, -- échelle de départ du saut en cours (T.50 : Motion.StagePopFrom ; détection : Readable.SeenPopFrom)
+	popTime: number, -- sa durée (s)
+	-- Cantin 07/12 (Features.GuardStateReadable) : état lisible du vigile de ronde, chez ce joueur.
+	sign: string?, -- dernier état montré (GuardSign_<UserId>) ; nil : la bulle d'avant
+	signAt: number, -- os.clock de son arrivée chez ce joueur
+	back: GuiObject?, -- Mark.Back : le « ? » de fond
+	backText: number, -- sa TextTransparency d'origine (texte)
+	backImage: number, -- son ImageTransparency d'origine (image)
+	outline: GuiObject?, -- Mark.Outline de Clément (facultatif) : le « ? » en contour
+	outlineBase: number, -- sa transparence d'origine (texte ou image)
+	stroke: UIStroke?, -- contour de Mark.Back : celui de Clément, sinon celui du code (posé à la première recherche)
+	strokeMade: boolean, -- UIStroke du code
+	strokeBase: number, -- transparence d'origine du UIStroke de Clément
+	strokeEnabled: boolean, -- son Enabled d'origine
+	baseSize: UDim2, -- taille d'origine de la copie
+	grown: number, -- agrandissement en cours (taille mini à l'écran) ; 1 = taille d'origine
 }
 
 -- Les copies du flash dans le téléphone d'un témoin (L-172).
@@ -101,6 +130,20 @@ local MOTION = Witness.Motion
 local PHOTO = Witness.Photo
 local IS_STUDIO = RunService:IsStudio()
 local NOTICE_SWITCH = "GuardNoticeTrot" -- Cantin 06/12 (Guard/Notice, côté serveur) : le « ? » du vigile n'apparaît qu'au joueur remarqué
+local READABLE_SWITCH = "GuardStateReadable" -- Cantin 07/12 (Guard/Readable, côté serveur) : l'état du vigile lu par joueur
+local STEALTH_SWITCH = "StoreStealth" -- les états par joueur demandent le braquage sous surveillance (une jauge par joueur)
+local STROKE_NAME = "GuardSignOutline" -- UIStroke du code sur Mark.Back de la copie (contour du « ? »)
+local FADE_SHRINK = 0.15 -- GaveUp : le contour rétrécit de cette part pendant son fondu
+-- Cantin 07/12 : Config/Guards.Readable ; absent (faux arbres des bancs plus anciens) : coupé.
+local READABLE: any = (function(): any
+	local config = Shared:FindFirstChild("Config")
+	local module = if config then config:FindFirstChild("Guards") else nil
+	if module == nil then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then (result :: any).Readable else nil
+end)()
 
 local WitnessController = {}
 
@@ -111,6 +154,8 @@ local said: { [string]: boolean } = {}
 local flashLinks: { [Model]: RBXScriptConnection } = {} -- L-172 : écoute de WitnessFlash
 local flashRigs: { [Model]: FlashRig } = {}
 local flashTotal = 0 -- flashs joués (pour un test)
+local cueLinks: { [Model]: RBXScriptConnection } = {} -- Cantin 07/12 : écoute de GuardCue_<UserId> (son de détection)
+local cueTotal = 0 -- sons de détection joués (pour un test)
 
 local function sayOnce(key: string, message: string)
 	if IS_STUDIO and not said[key] then
@@ -228,6 +273,10 @@ local function createBubble(model: Model): Bubble?
 	if mark == nil or fill == nil or alert == nil then
 		sayOnce("parts", `{Witness.Billboard} : Mark, Mark.Fill ou Alert introuvable (L-111)`)
 	end
+	-- Cantin 07/12 (Features.GuardStateReadable) : le « ? » de fond (Mark.Back) et le contour facultatif de Clément (Mark.Outline).
+	local back = if guard and READABLE ~= nil then guiChild(mark, "Back") else nil
+	local outline = if guard and READABLE ~= nil and type(READABLE.OutlineName) == "string" then guiChild(mark, READABLE.OutlineName) else nil
+	local ownStroke = if back then back:FindFirstChildOfClass("UIStroke") else nil
 	local bubble: Bubble = {
 		gui = gui,
 		mark = mark,
@@ -242,7 +291,28 @@ local function createBubble(model: Model): Bubble?
 		alertScale = scaleFor(alert),
 		stage = 0,
 		popAt = 0,
+		popFrom = MOTION.StagePopFrom,
+		popTime = MOTION.StagePopTime,
+		sign = nil,
+		signAt = 0,
+		back = back,
+		backText = if back and (back:IsA("TextLabel") or back:IsA("TextButton")) then (back :: TextLabel).TextTransparency else 0,
+		backImage = if back and (back:IsA("ImageLabel") or back:IsA("ImageButton")) then (back :: ImageLabel).ImageTransparency else 0,
+		outline = outline,
+		outlineBase = if outline and (outline:IsA("TextLabel") or outline:IsA("TextButton"))
+			then (outline :: TextLabel).TextTransparency
+			elseif outline and (outline:IsA("ImageLabel") or outline:IsA("ImageButton")) then (outline :: ImageLabel).ImageTransparency
+			else 0,
+		stroke = ownStroke,
+		strokeMade = false,
+		strokeBase = if ownStroke then ownStroke.Transparency else 0,
+		strokeEnabled = if ownStroke then ownStroke.Enabled else true,
+		baseSize = gui.Size,
+		grown = 1,
 	}
+	if outline then
+		outline.Visible = false -- le contour de Clément ne se montre que pendant la recherche
+	end
 	gui.Adornee = adornee
 	gui.Enabled = true
 	gui.Parent = playerGui
@@ -272,6 +342,7 @@ local function showMark(bubble: Bubble, value: number, clock: number)
 	if stage ~= bubble.stage then
 		if bubble.stage ~= 0 then
 			bubble.popAt = clock
+			bubble.popFrom, bubble.popTime = MOTION.StagePopFrom, MOTION.StagePopTime
 		end
 		bubble.stage = stage
 		if fillMark and (fillMark:IsA("TextLabel") or fillMark:IsA("TextButton")) then
@@ -280,15 +351,218 @@ local function showMark(bubble: Bubble, value: number, clock: number)
 	end
 	local markScale = bubble.markScale
 	if markScale then
-		local elapsed = if bubble.popAt > 0 then clock - bubble.popAt else MOTION.StagePopTime
-		if elapsed >= MOTION.StagePopTime then
+		local popTime, popFrom = bubble.popTime, bubble.popFrom
+		local elapsed = if bubble.popAt > 0 then clock - bubble.popAt else popTime
+		if elapsed >= popTime then
 			bubble.popAt = 0
 			markScale.Scale = 1
 		else
-			local alpha = ease(elapsed / MOTION.StagePopTime, Enum.EasingStyle.Back)
-			markScale.Scale = MOTION.StagePopFrom + (1 - MOTION.StagePopFrom) * alpha
+			local alpha = ease(elapsed / popTime, Enum.EasingStyle.Back)
+			markScale.Scale = popFrom + (1 - popFrom) * alpha
 		end
 	end
+end
+
+-- Cantin 07/12 (Features.GuardStateReadable) ---------------------------------------------------------------------
+
+local function isText(object: GuiObject?): boolean
+	return object ~= nil and (object:IsA("TextLabel") or object:IsA("TextButton"))
+end
+
+local function isImage(object: GuiObject?): boolean
+	return object ~= nil and (object:IsA("ImageLabel") or object:IsA("ImageButton"))
+end
+
+-- L'état que le serveur a posé pour CE joueur sur ce vigile de ronde (Guard/Readable), ou nil.
+local function signOf(model: Model): string?
+	local id = viewerId()
+	if id == nil then
+		return nil
+	end
+	local signName = WitnessGauge.SignAttributes(id)
+	local sign = model:GetAttribute(signName)
+	return if type(sign) == "string" then sign else nil
+end
+
+-- « ? » en contour (recherche) ou plein (vu) : le plein caché ou montré, Mark.Outline de Clément, sinon le texte de
+-- Mark.Back rendu transparent avec son UIStroke (celui de Clément ; sans lui, un UIStroke du code, posé une fois).
+local function setOutline(bubble: Bubble, on: boolean)
+	local fill, back, outline = bubble.fill, bubble.back, bubble.outline
+	if outline == nil and back == nil then
+		-- Ni Mark.Outline ni Mark.Back dans cette bulle : le plein reste (il bat et s'efface avec Mark), rien n'est caché.
+		sayOnce("noBack", "Mark.Outline et Mark.Back absents de la bulle du vigile : pas de contour pendant la recherche (le « ? » bat seulement)")
+		return
+	end
+	if fill then
+		fill.Visible = not on
+	end
+	if outline then
+		outline.Visible = on
+		if back then
+			back.Visible = not on
+		end
+		return
+	end
+	if back and isText(back) then
+		(back :: TextLabel).TextTransparency = if on then 1 else bubble.backText
+		local stroke = bubble.stroke
+		if stroke == nil and on then
+			local made = Instance.new("UIStroke")
+			made.Name = STROKE_NAME
+			made.Thickness = READABLE.OutlineThickness
+			made.Color = READABLE.OutlineColor
+			made.LineJoinMode = Enum.LineJoinMode.Round
+			made.Parent = back
+			bubble.stroke = made
+			bubble.strokeMade = true
+			stroke = made
+			sayOnce("outline", "Mark.Outline et UIStroke de Mark.Back absents de la bulle du vigile : contour du « ? » fait par le code (UIStroke)")
+		end
+		if stroke then
+			if bubble.strokeMade then
+				stroke.Enabled = on
+			else
+				stroke.Enabled = if on then true else bubble.strokeEnabled
+				stroke.Transparency = bubble.strokeBase
+			end
+		end
+	elseif back and isImage(back) and not on then
+		(back :: ImageLabel).ImageTransparency = bubble.backImage
+	end
+end
+
+-- Transparence du contour (battement de la recherche, fondu de sortie) : 0 = comme dessiné, 1 = invisible.
+local function fadeOutline(bubble: Bubble, amount: number)
+	local outline, back, stroke = bubble.outline, bubble.back, bubble.stroke
+	if outline then
+		local value = bubble.outlineBase + (1 - bubble.outlineBase) * amount
+		if isText(outline) then
+			(outline :: TextLabel).TextTransparency = value
+		elseif isImage(outline) then
+			(outline :: ImageLabel).ImageTransparency = value
+		end
+		local own = outline:FindFirstChildOfClass("UIStroke")
+		if own then
+			own.Transparency = amount
+		end
+	elseif stroke and back and isText(back) then
+		local base = if bubble.strokeMade then 0 else bubble.strokeBase
+		stroke.Transparency = base + (1 - base) * amount
+	elseif back and isImage(back) then
+		-- Mark.Back en image, sans Mark.Outline : pas de contour possible par le code, le « ? » vide bat et s'efface.
+		(back :: ImageLabel).ImageTransparency = bubble.backImage + (1 - bubble.backImage) * amount
+	end
+end
+
+-- Taille mini à l'écran (Readable.MinPixels) : la copie est agrandie quand la caméra est loin (MaxGrow au plus).
+local function grow(bubble: Bubble)
+	local minPixels = READABLE.MinPixels
+	local factor = 1
+	local base = bubble.baseSize
+	if type(minPixels) == "number" and minPixels > 0 and base.Y.Scale > 0 then
+		local camera = Workspace.CurrentCamera
+		local adornee: Instance? = bubble.gui.Adornee
+		local at: Vector3? = if adornee and adornee:IsA("Attachment")
+			then adornee.WorldPosition
+			elseif adornee and adornee:IsA("BasePart") then adornee.Position
+			else nil
+		if camera and at then
+			local distance = math.max((camera.CFrame.Position - at).Magnitude, 0.1)
+			local pixels = base.Y.Scale * camera.ViewportSize.Y / (2 * distance * math.tan(math.rad(camera.FieldOfView) / 2)) + base.Y.Offset
+			if pixels > 0 then
+				factor = math.clamp(minPixels / pixels, 1, math.max(READABLE.MaxGrow, 1))
+			end
+		end
+	end
+	if math.abs(factor - bubble.grown) > 0.02 then
+		bubble.grown = factor
+		bubble.gui.Size = UDim2.new(base.X.Scale * factor, base.X.Offset * factor, base.Y.Scale * factor, base.Y.Offset * factor)
+	end
+end
+
+-- La bulle revient à son dessin d'origine (« ! », interrupteur coupé en route).
+local function clearSign(bubble: Bubble)
+	if bubble.sign == nil then
+		return
+	end
+	bubble.sign = nil
+	setOutline(bubble, false)
+	fadeOutline(bubble, 0)
+	if bubble.grown ~= 1 then
+		bubble.grown = 1
+		bubble.gui.Size = bubble.baseSize
+	end
+	local markScale = bubble.markScale
+	if markScale then
+		markScale.Scale = 1
+	end
+end
+
+-- Le « ? » d'un vigile de ronde selon l'état posé pour ce joueur : Seen (sursaut, remplissage), Searching (contour qui
+-- bat lentement), GaveUp (contour qui s'efface).
+local function showSign(bubble: Bubble, sign: string, value: number, clock: number)
+	if bubble.sign ~= sign then
+		bubble.sign = sign
+		bubble.signAt = clock
+		if sign == "Seen" then
+			setOutline(bubble, false)
+			fadeOutline(bubble, 0)
+			bubble.popAt = clock
+			bubble.popFrom, bubble.popTime = READABLE.SeenPopFrom, math.max(READABLE.SeenPopTime, 1e-3)
+		else
+			setOutline(bubble, true)
+		end
+	end
+	pcall(grow, bubble)
+	if sign == "Seen" then
+		showMark(bubble, value, clock)
+		return
+	end
+	local mark, alert = bubble.mark, bubble.alert
+	if alert then
+		alert.Visible = false
+	end
+	if mark then
+		mark.Visible = true
+	end
+	local elapsed = clock - bubble.signAt
+	local scale: number, amount: number
+	if sign == "GaveUp" then
+		local alpha = math.clamp(elapsed / math.max(READABLE.FadeTime, 1e-3), 0, 1)
+		scale, amount = 1 - FADE_SHRINK * alpha, alpha
+	else
+		-- Battement lent, parti du sommet : grand et plein, puis petit et pâle.
+		local wave = 0.5 + 0.5 * math.cos(elapsed * READABLE.PulseRate * 2 * math.pi)
+		scale, amount = 1 + (READABLE.PulseTo - 1) * wave, READABLE.PulseFade * (1 - wave)
+	end
+	local markScale = bubble.markScale
+	if markScale then
+		markScale.Scale = scale
+	end
+	fadeOutline(bubble, amount)
+end
+
+-- Son de détection (Readable.Sound, sinon SoundFallback), chez ce joueur, en 2D ; absents : muet.
+local function playCue()
+	local anim = Shared:FindFirstChild("Anim")
+	local module = if anim then anim:FindFirstChild("MarkerSounds") else nil
+	if module == nil then
+		return
+	end
+	local ok, sounds = pcall(require, module :: any)
+	if not ok or type(sounds) ~= "table" then
+		return
+	end
+	for _, name in { READABLE.Sound, READABLE.SoundFallback } do
+		local template: Sound? = if type(name) == "string" and name ~= "" then (sounds :: any).find(name) else nil
+		if template then
+			local sound: Sound = (sounds :: any).playSound(template, nil)
+			sound.Volume = template.Volume * READABLE.SoundVolume
+			cueTotal += 1
+			return
+		end
+	end
+	sayOnce("cue", `sons {READABLE.Sound} et {READABLE.SoundFallback} absents d'Assets/Sounds : détection sans son`)
 end
 
 -- « ! » : entrée, tremblement (T.51), puis battement et téléphone qui sonne (T.52). `elapsed` = temps
@@ -334,11 +608,28 @@ local function update()
 	local serverNow = Workspace:GetServerTimeNow()
 	local clock = os.clock()
 	local noticeOn = LiveFeatures ~= nil and LiveFeatures.On(NOTICE_SWITCH) == true
+	-- Cantin 07/12 (Features.GuardStateReadable, avec le braquage sous surveillance) : l'état posé par le serveur pour ce joueur.
+	local readableOn = READABLE ~= nil and LiveFeatures ~= nil and LiveFeatures.On(READABLE_SWITCH) == true and LiveFeatures.On(STEALTH_SWITCH) == true
 	for model in tracked do
 		local state, value = WitnessGauge.read(model, serverNow, viewerId()) -- L-616 : sa propre jauge (vigile ; un témoin n'en a pas)
+		-- Cantin 07/12 : « ? » montré tant que le serveur dit Seen ou Searching pour ce joueur, puis le temps du fondu de
+		-- GaveUp ; sans état (jamais vu, recherche abandonnée) : pas de bulle. « ! » (Call) : inchangé.
+		local sign: string? = nil
+		local readable = readableOn and state ~= "Call" and isGuard(model)
+		if readable then
+			local posted = signOf(model)
+			local shown: Bubble? = bubbles[model]
+			if posted == "Seen" or posted == "Searching" then
+				sign, state = posted, "Watch" -- même sorti du magasin : il le cherche encore
+			elseif posted == "GaveUp" and shown ~= nil and shown.sign ~= nil and (shown.sign ~= "GaveUp" or clock - shown.signAt < READABLE.FadeTime) then
+				sign, state = posted, "Watch"
+			else
+				state = "Stroll"
+			end
+		end
 		-- Cantin 06/12 (Features.GuardNoticeTrot) : le « ? » d'un vigile de ronde n'apparaît chez ce joueur qu'au moment où le
 		-- vigile le remarque (sa jauge commence à monter), avec le saut du « ? » ; jauge revenue à zéro : il disparaît.
-		local noticed = noticeOn and state == "Watch" and isGuard(model)
+		local noticed = not readable and noticeOn and state == "Watch" and isGuard(model)
 		if noticed and value <= 0 and not rising(model) then
 			state = "Stroll"
 		end
@@ -364,9 +655,13 @@ local function update()
 			current.popAt = clock -- il vient de remarquer ce joueur : le « ? » arrive en sautant
 		end
 		if state == "Call" then
+			clearSign(current) -- Cantin 07/12 : « ! » inchangé, sur la bulle telle que dessinée
 			local at = model:GetAttribute(WitnessGauge.AtAttribute)
 			showAlert(current, if type(at) == "number" then math.max(serverNow - at, 0) else 0)
+		elseif sign ~= nil then
+			showSign(current, sign, value, clock)
 		else
+			clearSign(current) -- interrupteur coupé en route : la bulle d'avant
 			showMark(current, value, clock)
 		end
 	end
@@ -530,6 +825,16 @@ local function track(inst: Instance)
 				playFlash(model)
 			end)
 		end
+		-- Cantin 07/12 (Features.GuardStateReadable) : son de détection à chaque hausse du compteur posé pour ce joueur.
+		local id = viewerId()
+		if READABLE ~= nil and id ~= nil and isGuard(model) and not cueLinks[model] then
+			local _, cueName = WitnessGauge.SignAttributes(id)
+			cueLinks[model] = model:GetAttributeChangedSignal(cueName):Connect(function()
+				if type(model:GetAttribute(cueName)) == "number" and LiveFeatures ~= nil and LiveFeatures.On(READABLE_SWITCH) == true then
+					playCue()
+				end
+			end)
+		end
 	end
 end
 
@@ -544,6 +849,11 @@ local function untrack(inst: Instance)
 			flashLinks[model] = nil
 			link:Disconnect()
 		end
+		local cueLink = cueLinks[model]
+		if cueLink then
+			cueLinks[model] = nil
+			cueLink:Disconnect()
+		end
 		destroyFlash(model)
 	end
 end
@@ -555,9 +865,14 @@ function WitnessController.GetState(): { State }
 		local state, value = WitnessGauge.read(model, serverNow, viewerId()) -- L-616 : sa propre jauge (vigile ; un témoin n'en a pas)
 		local bubble: Bubble? = bubbles[model]
 		local gui: BillboardGui? = if bubble then bubble.gui else nil
-		table.insert(list, { Witness = model, State = state, Fill = value, Bubble = gui })
+		table.insert(list, { Witness = model, State = state, Fill = value, Bubble = gui, Sign = if READABLE ~= nil and isGuard(model) then signOf(model) else nil })
 	end
 	return list
+end
+
+-- Cantin 07/12 : sons de détection joués chez ce joueur depuis le début.
+function WitnessController.GetCues(): number
+	return cueTotal
 end
 
 -- L-172 : flashs joués chez ce joueur depuis le début, et témoins équipés du flash.

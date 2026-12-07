@@ -42,6 +42,21 @@
 --   NoticeLog.Event(player, label, text)                             un déclenchement (compté par mot-clé)
 -- Relecture : workspace:SetAttribute("GuardNoticeDump", N) réécrit d'un bloc les lignes gardées du passage N (au plus
 -- STORE_MAX lignes gardées en tout depuis le début du relevé), pour les lire à la fin de la sortie.
+-- Cantin 07/12 (Features.GuardStateReadable : « je passe devant SALE, puis je me cache derrière BREAKFAST […] vérifie ce
+-- qui coupe la vue et d'où vient la lumière qui reste visible au sol ») : allumé, le relevé dit en plus, par joueur :
+--   … état=<état> signe=<Seen|Searching|GaveUp|Chase|->     en fin de chaque ligne de contrôle : l'état posé pour CE joueur
+--   [GuardNotice] <s> P<n> <joueur> <vigile> >>> ÉTAT <état> : <pourquoi> [; son de détection joué | son non rejoué
+--       (réarmement : encore N s)]                           à chaque changement d'état (Guard/Readable)
+--   [GuardNotice] <s> P<n> <joueur> <vigile> LUMIÈRE (dans le cône, pas vu) : lentille à H studs du sol ; sol sous ses
+--       pieds : coupé par <objet> (dessus à H studs…) | joignable… ; sol autour : N éclairé(s) directement ; tache
+--       dessinée (estimée) : SUR LUI | pas sur lui ; lampe : SpotLight… ; lumières du décor à sa portée : N (…)
+--       toutes les LIGHT_EVERY s tant que le joueur est dans le cône sans être vu (Guard/LightDiag) ; la ligne de contrôle
+--       juste au-dessus nomme l'objet qui arrête chaque rayon de vue (torse, genou, tête) ;
+--   [GuardNotice] résumé P<n> <joueur> (états) : Seen N, Searching N, GaveUp N, Chase N ; son joué N fois, retenu N fois ;
+--       lumière : N relevé(s), sol éclairé directement N, tache estimée sur lui N.
+-- Le parcours passe à deux repères (Shared/GuardNoticeCourse) : 1, le départ, devant SALE ; 2, la cachette, derrière BREAKFAST.
+--   NoticeLog.State(player, label, sign, detail)                     un changement d'état (Guard/Readable)
+--   NoticeLog.Cue(player, played)                                    un son de détection joué ou retenu
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -52,7 +67,20 @@ local Guards = require(Shared.Config.Guards) :: any
 local GuardLightCone = require(Shared.GuardLightCone) :: any
 local Course = require(Shared.GuardNoticeCourse) :: any
 local LiveFeatures = require(Shared.LiveFeatures) :: any
+-- Cantin 07/12 (Features.GuardStateReadable) : états par joueur (Guard/Readable) et lumière au sol (Guard/LightDiag),
+-- lus pour le relevé seulement. Absents (arbre plus ancien) : le relevé d'avant.
+local function helper(name: string): any
+	local module = script.Parent:FindFirstChild(name)
+	if module == nil then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end
+local Readable = helper("Readable")
+local LightDiag = helper("LightDiag")
 
+local LIGHT_EVERY = 0.5 -- une ligne LUMIÈRE par joueur et par vigile, au plus à ce rythme (s)
 local EXTRA = 10 -- lignes jusqu'à Alert.Range + ceci de la lentille (studs)
 local PAUSE = 5 -- passage suivant après ce temps sans contrôle dans le cône (s)
 local START_RADIUS = 3 -- sur un repère de départ à cette distance (studs)
@@ -79,6 +107,13 @@ type Pass = {
 	reach: number, -- contrôles dans le cône grâce à la marge de portée
 	events: { [string]: number },
 	blockers: { [string]: number },
+	-- Cantin 07/12 (Features.GuardStateReadable) : états posés pour ce joueur, sons de détection, relevés de lumière.
+	states: { [string]: number },
+	cues: number, -- sons de détection joués
+	rearms: number, -- sons retenus par le réarmement
+	lights: number, -- lignes LUMIÈRE (dans le cône, pas vu)
+	lightFeet: number, -- dont : sol sous ses pieds éclairé directement par la lampe
+	lightPatch: number, -- dont : tache dessinée (estimée) sur lui
 }
 type Prev = { position: Vector3, at: number, inCone: boolean }
 
@@ -92,6 +127,7 @@ local markersAt = -math.huge
 local passes: { [Player]: Pass } = {}
 local prevs: { [any]: { [Player]: Prev } } = setmetatable({}, { __mode = "k" }) :: any
 local quietAt: { [any]: number } = setmetatable({}, { __mode = "k" }) :: any
+local lightAt: { [any]: { [Player]: number } } = setmetatable({}, { __mode = "k" }) :: any -- dernière ligne LUMIÈRE par vigile et par joueur
 -- Lignes gardées par passage (au plus STORE_MAX en tout), pour les réécrire à la demande (attribut DumpAttribute).
 local stored: { [number]: { string } } = {}
 local storedCount = 0
@@ -137,11 +173,17 @@ local function newPass(number: number, auto: boolean): Pass
 		reach = 0,
 		events = {},
 		blockers = {},
+		states = {},
+		cues = 0,
+		rearms = 0,
+		lights = 0,
+		lightFeet = 0,
+		lightPatch = 0,
 	}
 end
 
 local function summary(player: Player, pass: Pass)
-	if pass.controls == 0 and next(pass.events) == nil then
+	if pass.controls == 0 and next(pass.events) == nil and next(pass.states) == nil then
 		return
 	end
 	local hiddenBy = {}
@@ -171,6 +213,16 @@ local function summary(player: Player, pass: Pass)
 		if pass.sill > 0 or pass.reach > 0 then string.format(", au seuil %d, grâce à la marge de portée %d", pass.sill, pass.reach) else "",
 		table.concat(events, ", ")
 	))
+	-- Cantin 07/12 (Features.GuardStateReadable) : une seconde ligne, seulement s'il y a eu des états ou des relevés de lumière.
+	if next(pass.states) ~= nil or pass.lights > 0 then
+		local states = {}
+		for _, key in { "Seen", "Searching", "GaveUp", "Chase" } do
+			table.insert(states, `{key} {pass.states[key] or 0}`)
+		end
+		say(pass.number, string.format(
+			"[GuardNotice] résumé P%d %s (états) : %s ; son de détection joué %d fois, retenu par le réarmement %d fois ; lumière (dans le cône, pas vu) : %d relevé(s), sol sous ses pieds éclairé directement par la lampe %d, tache dessinée (estimée) sur lui %d",
+			pass.number, player.Name, table.concat(states, ", "), pass.cues, pass.rearms, pass.lights, pass.lightFeet, pass.lightPatch))
+	end
 end
 
 local function setPass(player: Player, number: number, auto: boolean): Pass
@@ -225,6 +277,13 @@ local function start()
 	if match ~= nil and LiveFeatures.On("GuardConeEdgeFix") == true then
 		print(string.format("[GuardNotice] 0.00 GuardConeEdgeFix allumé : marge de portée %s stud(s) au bout du cône, seuil du magasin ouvert surveillé sur %s studs devant la vitrine",
 			tostring(match.RangeMargin), tostring(match.ThresholdDepth)))
+	end
+	-- Cantin 07/12 (Features.GuardStateReadable) : états par joueur, son, parcours court, lignes LUMIÈRE.
+	local readable = (Guards :: any).Readable
+	if readable ~= nil and Readable ~= nil and LiveFeatures.On("GuardStateReadable") == true then
+		print(string.format(
+			"[GuardNotice] 0.00 GuardStateReadable allumé : états par joueur (>>> ÉTAT Seen, Searching, GaveUp, Chase ; « signe= » en fin de ligne), son de détection réarmé après %s s par vigile et par joueur, signal de bord %s ; parcours : repère 1 (départ) devant SALE, repère 2 (cachette) derrière BREAKFAST ; ligne LUMIÈRE toutes les %s s quand le joueur est dans le cône sans être vu",
+			tostring(readable.SoundRearm), if LiveFeatures.On("SeenEdgeSignal") == true then "allumé" else "coupé (/feature SeenEdgeSignalDev on)", tostring(LIGHT_EVERY)))
 	end
 end
 
@@ -385,12 +444,14 @@ function NoticeLog.Controls(model: any, label: string, eye: Vector3, look: Vecto
 		local seen = res ~= nil and res.seen == true
 		local swept = res ~= nil and res.swept == true
 		local detail = ""
+		local shaded = false -- dans le cône, pas vu (un meuble arrête les trois rayons) : ligne LUMIÈRE (Cantin 07/12)
 		if reason ~= nil then
 			detail = `[pas contrôlé : {reason}]`
 		elseif inCone and not seen then
 			local blocked: string = info.blockers(player, usedEye, position)
 			detail = `[{blocked}]`
 			pass.hidden += 1
+			shaded = true
 			local named: { [string]: boolean } = {}
 			for name in string.gmatch(blocked, ">([^;]+)") do
 				if name ~= "libre" and not named[name] then
@@ -433,8 +494,11 @@ function NoticeLog.Controls(model: any, label: string, eye: Vector3, look: Vecto
 		if reach then
 			pass.reach += 1
 		end
+		-- Cantin 07/12 (Features.GuardStateReadable) : l'état posé pour ce joueur (Guard/Readable), en fin de ligne.
+		local readableOn = Readable ~= nil and Readable.On() == true
+		local signed = if readableOn then " signe=" .. (Readable.SignOf(model, player) or "-") else ""
 		say(pass.number, string.format(
-			"[GuardNotice] %.2f P%d %s %s d=%.1f bord=%+.1f° cône=%s vu=%s%s de=%s à=%s entre2=%s jauge=%.2f état=%s%s%s",
+			"[GuardNotice] %.2f P%d %s %s d=%.1f bord=%+.1f° cône=%s vu=%s%s de=%s à=%s entre2=%s jauge=%.2f état=%s%s%s%s",
 			stamp(),
 			pass.number,
 			player.Name,
@@ -450,8 +514,35 @@ function NoticeLog.Controls(model: any, label: string, eye: Vector3, look: Vecto
 			info.fill(player),
 			info.state(player),
 			if sill then " [seuil]" else "",
-			if reach then " [marge de portée]" else ""
+			if reach then " [marge de portée]" else "",
+			signed
 		))
+		-- Cantin 07/12 (« derrière BREAKFAST, vérifie ce qui coupe la vue et d'où vient la lumière qui reste visible au sol ») :
+		-- dans le cône sans être vu : d'où peut venir la lumière à sa place (Guard/LightDiag), LIGHT_EVERY s au plus.
+		if shaded and readableOn and LightDiag ~= nil then
+			local times = lightAt[model]
+			if times == nil then
+				times = setmetatable({}, { __mode = "k" }) :: any
+				lightAt[model] = times
+			end
+			local last = times[player]
+			if last == nil or now - last >= LIGHT_EVERY then
+				times[player] = now
+				local ok, text, feetLit, patch = pcall(LightDiag.Describe, model, usedEye, usedLook, threeD, player, position)
+				if ok then
+					pass.lights += 1
+					if feetLit == true then
+						pass.lightFeet += 1
+					end
+					if patch == true then
+						pass.lightPatch += 1
+					end
+					say(pass.number, string.format("[GuardNotice] %.2f P%d %s %s LUMIÈRE (dans le cône, pas vu) : %s", stamp(), pass.number, player.Name, label, tostring(text)))
+				else
+					say(pass.number, string.format("[GuardNotice] %.2f P%d %s %s LUMIÈRE : relevé impossible (%s)", stamp(), pass.number, player.Name, label, tostring(text)))
+				end
+			end
+		end
 	end
 end
 
@@ -491,6 +582,29 @@ function NoticeLog.Event(player: Player, label: string, text: string)
 		end
 	end
 	say(pass.number, string.format("[GuardNotice] %.2f P%d %s %s >>> %s", stamp(), pass.number, player.Name, label, text))
+end
+
+-- Cantin 07/12 (Features.GuardStateReadable ; Guard/Readable) : l'état posé pour ce joueur change (« - » : retiré).
+function NoticeLog.State(player: Player, label: string, sign: string, detail: string)
+	if not on then
+		return
+	end
+	local pass = passOf(player)
+	pass.states[sign] = (pass.states[sign] or 0) + 1
+	say(pass.number, string.format("[GuardNotice] %.2f P%d %s %s >>> ÉTAT %s : %s", stamp(), pass.number, player.Name, label, sign, detail))
+end
+
+-- Cantin 07/12 : son de détection joué (true) ou retenu par le réarmement (false), compté dans le résumé du passage.
+function NoticeLog.Cue(player: Player, played: boolean)
+	if not on then
+		return
+	end
+	local pass = passOf(player)
+	if played then
+		pass.cues += 1
+	else
+		pass.rearms += 1
+	end
 end
 
 return NoticeLog

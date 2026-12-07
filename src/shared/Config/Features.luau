@@ -1366,6 +1366,29 @@ local Features = {
 	GuardNoticeTrot = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	GuardNoticeTrotDev = true,
+	-- Cantin (07/12, après sa vidéo : « je veux pouvoir comprendre trois choses en jouant : il vient de me voir, j'ai cassé
+	-- sa ligne de vue mais il me cherche encore, puis il a abandonné la recherche » ; avec GuardAlert et StoreStealth) :
+	-- l'état du vigile de ronde se lit, par joueur. Le serveur pose sur le vigile un état par joueur (Guard/Readable :
+	-- Seen, Searching, GaveUp, Chase ; attributs de Shared/WitnessGauge.SignAttributes). Chez ce joueur
+	-- (WitnessController) : vu, le « ? » sursaute et se remplit, avec un son discret (réarmé après Guards.Readable.SoundRearm
+	-- s, par vigile et par joueur) ; ligne de vue cassée, le « ? » passe en contour et bat lentement pendant que le vigile
+	-- va voir le dernier endroit vu ; ronde reprise, le « ? » s'efface ; « ! » inchangé. La lampe (sa lentille) vise le
+	-- joueur remarqué, plus seulement le corps du vigile ; la tache au sol du cône est coupée au bord des meubles
+	-- (Shared/GuardLightCone, GuardLightConeController) ; parcours « SALE puis BREAKFAST » et relevé des états et de la
+	-- lumière dans [GuardNotice]. Portée, angle, jauge et vitesses inchangés. Lu à chaque contrôle et à chaque pas
+	-- (Shared/LiveFeatures). Éteint en PROD (décision C2) ; false = le « ? », la lampe et la tache d'avant, exactement.
+	GuardStateReadable = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GuardStateReadableDev = true,
+	-- Cantin (07/12 : « pour le signal au bord de mon écran, prépare une version activable pour l'essai […] je veux essayer
+	-- d'abord avec le vigile et sa lampe seuls, puis activer le signal ») : avec GuardStateReadable, un liseré au bord de
+	-- l'écran du joueur tant que le serveur le voit, lui (état Seen de Guard/Readable), même si un autre joueur est dans
+	-- le magasin ; créé par le code, version grise (GuardSeenEdgeController, Guards.Readable.Edge). ÉTEINT PARTOUT, DEV
+	-- compris : Cantin l'allume pendant l'essai par « /feature SeenEdgeSignalDev on » (Config/LiveFeatures.Hot). false =
+	-- rien n'est créé.
+	SeenEdgeSignal = false,
+	-- Éteint aussi dans le jeu DEV tant que Cantin ne l'allume pas (commande d'admin ci-dessus).
+	SeenEdgeSignalDev = false,
 	-- L-605 (Clément, 03/12) : défense de la boutique. Chaque coup compté sur la porte d'un vrai joueur marque le frappeur
 	-- sur cette boutique (PvP.DefenseMarkDuration s après son dernier coup, prolongé tant qu'il est dedans) : contour
 	-- rouge à travers les murs chez le propriétaire (ShopMarkController), batte du propriétaire partout (usage « Intruder »)

@@ -62,6 +62,16 @@ local Flashlight = (function(): any
 	local ok, result = pcall(require, module :: any)
 	return if ok and type(result) == "table" then result else nil
 end)()
+-- Cantin (07/12, Features.GuardStateReadable ; Guard/Readable) : états par joueur posés sur le vigile ; retirés ici quand
+-- l'alerte ou le braquage sous surveillance est coupé. Absent (arbre plus ancien) : rien.
+local Readable = (function(): any
+	local module = script.Parent:FindFirstChild("Readable")
+	if module == nil then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 
 local SWITCH = "GuardAlert"
 local STEALTH_SWITCH = "StoreStealth" -- L-616 : lampe qui dit vrai (cône en 3D, lampe dans le HumanoidRootPart, ombres)
@@ -395,6 +405,9 @@ function DayAlert.Step(gauge: Gauge, inside: boolean, seen: boolean, t: number):
 	if next(gauge.players) ~= nil then
 		clearPlayers(gauge) -- L-616 coupé en cours de route : plus de jauge par joueur
 	end
+	if Readable ~= nil and Readable.Has(gauge.model) then
+		Readable.Clear(gauge.model) -- Cantin 07/12 (Guard/Readable) : plus d'état par joueur non plus
+	end
 	local fill = valueAt(gauge, t)
 	local rate: number
 	if seen then
@@ -505,6 +518,9 @@ function DayAlert.Clear(gauge: Gauge)
 	gauge.patrolling = false
 	gauge.lamps = nil
 	clearPlayers(gauge)
+	if Readable ~= nil then
+		Readable.Clear(gauge.model) -- Cantin 07/12 (Guard/Readable) : états par joueur retirés avec l'alerte
+	end
 	local model = gauge.model
 	pcall(function()
 		CollectionService:RemoveTag(model, WitnessGauge.GuardTag)

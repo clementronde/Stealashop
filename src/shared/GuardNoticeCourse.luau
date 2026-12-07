@@ -13,6 +13,10 @@
 --   2  départ du passage 2 (traverser le cône en sprint) : à un bout de la zone de devant ; 2B : l'arrivée, à l'autre bout ;
 --   3  départ du passage 3 (se laisser repérer) : devant le bout du rayon A, côté allée centrale ;
 --   C  la cachette du passage 3 : derrière le rayon A, dans l'allée extérieure.
+-- Cantin 07/12 (« prépare GuardNoticeLog pour un seul parcours : je passe devant SALE, puis je me cache derrière
+-- BREAKFAST » ; Features.GuardStateReadable allumé) : à la place, un parcours court d'un seul passage, calculé d'après le
+-- rayon B (Shelf_B_EndA, Shelf_B_Spine, sinon Shelf_B_Top) : 1, le départ, devant la tête de gondole SALE du rayon B ;
+-- 2, la cachette, derrière le rayon BREAKFAST (allée de droite). Rayon B introuvable : les repères du 06/12.
 -- Le numéro de passage est donné par le serveur (attribut PassAttribute du Player) : il change quand le joueur marche
 -- sur un repère de départ, ou tout seul après une pause.
 --
@@ -21,6 +25,7 @@
 --   GuardNoticeCourse.Allowed() -> boolean                 Studio, ou jeu DEV et TEST (Config/ProductIds.IsDev)
 --   GuardNoticeCourse.FindStore() -> Model?
 --   GuardNoticeCourse.Markers(store) -> { Marker }?        nil : rayon A introuvable
+--   GuardNoticeCourse.States() -> boolean                  Cantin 07/12 : parcours court « états du vigile » (GuardStateReadable)
 --   GuardNoticeCourse.StartAt(markers, position, radius) -> number?   numéro du départ sous `position`
 
 local RunService = game:GetService("RunService")
@@ -44,6 +49,10 @@ GuardNoticeCourse.StoreName = "STORE_Z1_Superette"
 
 local END_NAME = "Shelf_A_EndA"
 local SPINE_NAMES = { "Shelf_A_Spine", "Shelf_A_Top" }
+-- Cantin 07/12 (Features.GuardStateReadable) : parcours court « états du vigile », autour du rayon B (BREAKFAST).
+local STATES_SWITCH = "GuardStateReadable"
+local STATES_END_NAME = "Shelf_B_EndA"
+local STATES_SPINE_NAMES = { "Shelf_B_Spine", "Shelf_B_Top" }
 local BOUNDS_NAME = "Bounds"
 local ASIDE = 4 -- écart des repères au bord du rayon (studs)
 local INSET = 2.5 -- repères gardés à cette distance des bords du volume Bounds (studs)
@@ -74,13 +83,16 @@ function GuardNoticeCourse.FindStore(): Model?
 	return nil
 end
 
-function GuardNoticeCourse.Markers(store: Model): { Marker }?
-	local endA = store:FindFirstChild(END_NAME, true)
+-- Repère d'un rayon du magasin : `at(across, along)` rend le point au sol à `along` studs le long du rayon depuis son
+-- bout avant (vers le fond) et `across` studs en travers (vers l'allée centrale, côté de la vitrine), gardé dans le
+-- volume Bounds ; `half` : demi-largeur du rayon. nil : bout du rayon introuvable.
+local function layout(store: Model, endName: string, spineNames: { string }): (((across: number, along: number) -> Vector3)?, number)
+	local endA = store:FindFirstChild(endName, true)
 	if endA == nil or not endA:IsA("BasePart") then
-		return nil
+		return nil, 0
 	end
 	local spine: BasePart? = nil
-	for _, name in SPINE_NAMES do
+	for _, name in spineNames do
 		local found = store:FindFirstChild(name, true)
 		if found and found:IsA("BasePart") then
 			spine = found
@@ -101,7 +113,7 @@ function GuardNoticeCourse.Markers(store: Model): { Marker }?
 	if windowAt and flat(windowAt - origin):Dot(c) < 0 then
 		c = -c
 	end
-	-- Demi-largeur du rayon : étendue de Shelf_A_EndA en travers.
+	-- Demi-largeur du rayon : étendue de son bout avant en travers.
 	local size = endA.Size
 	local cf = endA.CFrame
 	local half = (math.abs(cf.RightVector:Dot(c)) * size.X + math.abs(cf.UpVector:Dot(c)) * size.Y + math.abs(cf.LookVector:Dot(c)) * size.Z) / 2
@@ -117,8 +129,41 @@ function GuardNoticeCourse.Markers(store: Model): { Marker }?
 		end
 		return Vector3.new(p.X, floorY, p.Z)
 	end
+	return at, half
+end
+
+-- Cantin 07/12 (Features.GuardStateReadable / GuardStateReadableDev, lu à chaque appel : Shared/LiveFeatures) : le
+-- parcours court « états du vigile » remplace les trois passages du 06/12.
+function GuardNoticeCourse.States(): boolean
+	local module = script.Parent:FindFirstChild("LiveFeatures")
+	if module == nil then
+		return false
+	end
+	local ok, live = pcall(require, module :: any)
+	return ok and type(live) == "table" and (live :: any).On(STATES_SWITCH) == true
+end
+
+function GuardNoticeCourse.Markers(store: Model): { Marker }?
+	local red, green = Color3.fromRGB(255, 70, 60), Color3.fromRGB(80, 220, 110)
+	if GuardNoticeCourse.States() then
+		-- Un seul passage, deux repères, autour du rayon B (têtes de gondole SALE devant, bandeau BREAKFAST côté allée
+		-- centrale) : 1, le départ, devant la tête de gondole SALE du rayon B ; 2, la cachette, derrière le rayon
+		-- BREAKFAST (de l'autre côté de son dos, dans l'allée de droite), à 12 studs de son bout avant.
+		local atB, halfB = layout(store, STATES_END_NAME, STATES_SPINE_NAMES)
+		if atB then
+			local short: { Marker } = {
+				{ key = "1", text = "1 départ : passe devant SALE", position = atB(0, -7), color = red, start = 1 },
+				{ key = "2", text = "2 cache-toi ici (derrière BREAKFAST)", position = atB(-(halfB + ASIDE), 12), color = green },
+			}
+			return short
+		end
+	end
+	local at, half = layout(store, END_NAME, SPINE_NAMES)
+	if at == nil then
+		return nil
+	end
 	local out = -(half + ASIDE)
-	local blue, orange, red, green = Color3.fromRGB(70, 170, 255), Color3.fromRGB(255, 160, 40), Color3.fromRGB(255, 70, 60), Color3.fromRGB(80, 220, 110)
+	local blue, orange = Color3.fromRGB(70, 170, 255), Color3.fromRGB(255, 160, 40)
 	local list: { Marker } = {
 		{ key = "1", text = "1 départ : frôle le bord du cône", position = at(out, 22), color = blue, start = 1 },
 		{ key = "2", text = "2 départ : sprint à travers le cône", position = at(-(half + 13), -7), color = orange, start = 2 },
