@@ -31,6 +31,9 @@
 --   GuardLightCone.Fan(eye, look, floorY, heights, threeD, rays, cast) -> { Ray }
 --       heights : hauteurs au-dessus du sol du joueur qui regarde (1 : HumanoidRootPart, test du cône ; suivantes : autres
 --       rayons de vue) ; cast(from, to) -> number? : fraction du segment au premier obstacle (nil : libre)
+--       Cantin 07/12 (Features.GuardStateReadable) : 8e argument facultatif `exact` (GuardLightCone.Exact()) : le bord des
+--       meubles est cherché entre deux rayons voisins et la tache s'y arrête net (rayons ajoutés : `extra`)
+--   GuardLightCone.Exact() -> Exact?                        réglages de cette recherche, nil coupé
 -- Cantin 06/12 (Features.GuardConeMatch : le serveur voit ce que le joueur voit ; Guard/ConeMatch, GuardLightConeController) :
 --   GuardLightCone.Match() -> boolean
 --   GuardLightCone.Edge(look, offset, threeD) -> (number, number)   écart au bord du cône (degrés ; négatif : dedans) et
@@ -56,6 +59,14 @@ export type Ray = {
 	near: number, -- début de la zone (studs au sol depuis l'aplomb de la lentille)
 	far: number, -- fin, coupée au premier obstacle (near <= far <= max)
 	max: number, -- fin sans obstacle (portée)
+	extra: boolean?, -- Cantin 07/12 (GuardStateReadable) : rayon ajouté au bord d'un meuble (hors du pas régulier de l'éventail)
+}
+
+-- Cantin 07/12 (Features.GuardStateReadable) : recherche du bord des meubles dans la tache (GuardLightCone.Exact).
+export type Exact = {
+	steps: number, -- divisions de l'angle entre deux rayons voisins
+	jump: number, -- écart de coupe (studs) à partir duquel un bord est cherché
+	maxExtra: number, -- rayons ajoutés par tache, au plus
 }
 
 local GuardLightCone = {}
@@ -64,6 +75,7 @@ GuardLightCone.BeamName = "GuardFlashlightBeam" -- même nom que Guard/Flashligh
 local SWITCH = "GuardLightCone"
 local STEALTH_SWITCH = "StoreStealth" -- comme Guard/DayAlert : cône en 3D
 local MATCH_SWITCH = "GuardConeMatch" -- Cantin 06/12 : le serveur voit ce que le joueur voit (Guard/ConeMatch)
+local READABLE_SWITCH = "GuardStateReadable" -- Cantin 07/12 : tache coupée au bord des meubles (Exact)
 
 function GuardLightCone.Config(): any
 	return (Guards :: any).LightCone
@@ -186,7 +198,8 @@ function GuardLightCone.Fan(
 	heights: { number },
 	threeD: boolean,
 	rays: number,
-	cast: (from: Vector3, to: Vector3) -> number?
+	cast: (from: Vector3, to: Vector3) -> number?,
+	exact: Exact?
 ): { Ray }
 	local out: { Ray } = {}
 	local ahead = flat(look)
@@ -202,16 +215,14 @@ function GuardLightCone.Fan(
 	-- Un dix-millième de radian en deçà du bord : les directions du bord restent dans le cône malgré les arrondis.
 	local half = math.max(found - 1e-4, 0)
 	local count = math.max(math.floor(rays), 2)
-	for i = 0, count - 1 do
-		local angle = -half + 2 * half * i / (count - 1)
+	local function rayAt(angle: number): Ray
 		local u = rotate(ahead, angle)
 		local near, max = GuardLightCone.Span(ahead, u, h, threeD)
 		if near == nil or max == nil then
 			-- Bords de l'éventail en 3D : Near rejoint Max (arrondis) ; l'éventail se referme en pointe au bout.
 			local range = Guards.Alert.Range
 			local edge = math.sqrt(math.max(range * range - h * h, 0))
-			table.insert(out, { dir = u, near = edge, far = edge, max = edge })
-			continue
+			return { dir = u, near = edge, far = edge, max = edge }
 		end
 		-- Coupé au premier obstacle : le plus loin que porte l'un des rayons de vue (vers le HumanoidRootPart, la tête…).
 		local clear = 0
@@ -220,9 +231,106 @@ function GuardLightCone.Fan(
 			local hit = cast(eye, target)
 			clear = math.max(clear, if hit == nil then max else math.clamp(hit, 0, 1) * max)
 		end
-		table.insert(out, { dir = u, near = near, far = math.clamp(clear, near, max), max = max })
+		return { dir = u, near = near, far = math.clamp(clear, near, max), max = max }
 	end
-	return out
+	local angles: { number } = {}
+	for i = 0, count - 1 do
+		local angle = -half + 2 * half * i / (count - 1)
+		angles[i + 1] = angle
+		out[i + 1] = rayAt(angle)
+	end
+	if exact == nil or exact.steps <= 0 or exact.maxExtra < 2 then
+		return out
+	end
+	-- Cantin 07/12 (Features.GuardStateReadable : « je veux que le décor lui-même me permette de comprendre pourquoi ma
+	-- cachette fonctionne ») : entre deux rayons voisins dont la coupe diffère (l'un arrêté par un meuble, l'autre non),
+	-- la tache reliait les deux bouts en biais et débordait derrière le bout du meuble, d'une tranche au plus (5,7° avec
+	-- 15 rayons : 2 à 3 studs à 25 studs). Le bord est cherché en divisant l'angle `steps` fois ; deux rayons y sont
+	-- ajoutés, de part et d'autre : la tache s'arrête net au bord, comme la vue. Les plus grands écarts d'abord.
+	type Jump = { index: number, gap: number }
+	local jumps: { Jump } = {}
+	for i = 1, count - 1 do
+		local gap = math.abs(out[i].far - out[i + 1].far)
+		if gap >= exact.jump then
+			table.insert(jumps, { index = i, gap = gap })
+		end
+	end
+	if #jumps == 0 then
+		return out
+	end
+	table.sort(jumps, function(a: Jump, b: Jump): boolean
+		if a.gap == b.gap then
+			return a.index < b.index
+		end
+		return a.gap > b.gap
+	end)
+	local added: { [number]: { Ray } } = {}
+	local budget = math.floor(exact.maxExtra)
+	for _, jump in jumps do
+		if budget < 2 then
+			break
+		end
+		local i = jump.index
+		local lo, hi = angles[i], angles[i + 1]
+		local loRay, hiRay = out[i], out[i + 1]
+		for _ = 1, exact.steps do
+			local mid = (lo + hi) / 2
+			local midRay = rayAt(mid)
+			if math.abs(midRay.far - loRay.far) <= math.abs(midRay.far - hiRay.far) then
+				lo, loRay = mid, midRay
+			else
+				hi, hiRay = mid, midRay
+			end
+		end
+		-- Un vrai bord : la coupe saute encore entre les deux rayons les plus proches (sinon une pente : rien à ajouter).
+		if math.abs(loRay.far - hiRay.far) >= exact.jump / 2 then
+			local list: { Ray } = {}
+			if loRay ~= out[i] then
+				loRay.extra = true
+				table.insert(list, loRay)
+			end
+			if hiRay ~= out[i + 1] then
+				hiRay.extra = true
+				table.insert(list, hiRay)
+			end
+			if #list > 0 then
+				added[i] = list
+				budget -= #list
+			end
+		end
+	end
+	if next(added) == nil then
+		return out
+	end
+	local refined: { Ray } = {}
+	for i = 1, count do
+		table.insert(refined, out[i])
+		local list = added[i]
+		if list then
+			for _, ray in list do
+				table.insert(refined, ray)
+			end
+		end
+	end
+	return refined
+end
+
+-- Cantin 07/12 (Features.GuardStateReadable / GuardStateReadableDev, lu à chaque appel) : réglages de la recherche du
+-- bord des meubles (Config/Guards.Readable.PatchRefine, PatchJump, PatchMaxExtra), ou nil : la tache d'avant.
+local exactCache: Exact? = nil
+function GuardLightCone.Exact(): Exact?
+	local r = (Guards :: any).Readable
+	if r == nil or type(r.PatchRefine) ~= "number" or r.PatchRefine <= 0 or type(r.PatchMaxExtra) ~= "number" or r.PatchMaxExtra < 2
+		or LiveFeatures.On(READABLE_SWITCH) ~= true then
+		return nil
+	end
+	local cached = exactCache
+	if cached == nil then
+		local made: Exact = { steps = r.PatchRefine, jump = if type(r.PatchJump) == "number" then r.PatchJump else 1.5, maxExtra = r.PatchMaxExtra }
+		exactCache = made
+		return made
+	end
+	return cached
 end
 
 -- Cantin 06/12 (Features.GuardConeMatch) ----------------------------------------------------------------------------
@@ -260,7 +368,25 @@ function GuardLightCone.Touch(look: Vector3, offset: Vector3, threeD: boolean, m
 	return edge <= extra, edge, distance
 end
 
-function GuardLightCone.Beam(fan: { Ray }?, match: boolean): (number, number)
+-- Cantin 07/12 (GuardStateReadable) : l'éventail sans les rayons ajoutés au bord des meubles (pas régulier, axe au milieu).
+local function regular(fan: { Ray }?): { Ray }?
+	if fan == nil then
+		return nil
+	end
+	local base: { Ray }? = nil
+	for index, ray in fan do
+		if ray.extra then
+			if base == nil then
+				base = table.move(fan, 1, index - 1, 1, {})
+			end
+		elseif base ~= nil then
+			table.insert(base, ray)
+		end
+	end
+	return base or fan
+end
+
+function GuardLightCone.Beam(given: { Ray }?, match: boolean): (number, number)
 	local c = Guards.Alert
 	local angle = math.rad(math.clamp(c.ConeAngle, 0, 85))
 	if not match then
@@ -268,6 +394,7 @@ function GuardLightCone.Beam(fan: { Ray }?, match: boolean): (number, number)
 	end
 	-- Coins du faisceau à Range studs de la lentille (avant : Range ÷ cos ConeAngle, 45,7 studs pour 35 et 40°).
 	local length = c.Range * math.cos(angle)
+	local fan: { Ray }? = regular(given)
 	local count = if fan then #fan else 0
 	if fan == nil or count < 3 then
 		return length, 2 * length * math.tan(angle)

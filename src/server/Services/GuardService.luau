@@ -875,6 +875,14 @@ GuardService._NoticeLogOn = function(): any
 	local noticeLog: any = GuardService._NoticeLog
 	return if noticeLog ~= nil and noticeLog.On() then noticeLog else nil
 end
+-- Cantin (07/12, Features.GuardStateReadable ; Guard/Readable) : l'état du vigile de ronde dit à chaque joueur (Seen,
+-- Searching, GaveUp, Chase), son de détection réarmé, lentille de la lampe qui vise le joueur. Absent : comme avant.
+GuardService._Readable = (function(): any
+	local ok, result = pcall(function(): any
+		return require((script.Parent :: any).Guard.Readable)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)() :: any
 -- Cantin (06/12, audit L-566, Features.ClientMarkerSounds) : Catch_Impact joué chez les joueurs proches (Npc/NearSound).
 -- Absent (faux arbres des bancs plus anciens) : MarkerSounds.play sur le serveur, comme avant.
 GuardService._NearSound = (function(): any
@@ -5739,6 +5747,9 @@ GuardService._AlertTick = function(guard: Guard, now: number): boolean
 	if state ~= "Patrol" then
 		GuardService._InspectReset(guard) -- Guard/Inspect : poursuite, retour, capture : inspection oubliée
 		GuardService._NoticeReset(guard) -- Guard/Notice (Cantin 06/12) : pareil
+		if GuardService._Readable then -- Cantin 07/12 (Guard/Readable) : « Chase » pour le joueur poursuivi, rien pour les autres
+			GuardService._Guarded("Guard/Readable", GuardService._Readable.Away, guard, state, now, noticeLog)
+		end
 		if noticeLog then
 			GuardService._Guarded("Guard/NoticeLog", noticeLog.Quiet, guard.model, guard.label, GuardService._EyeOf(guard), guard.root.CFrame.LookVector,
 				alert.Stealth(), now, if state == "Wait" then "Call" else state)
@@ -5883,6 +5894,9 @@ GuardService._AlertTick = function(guard: Guard, now: number): boolean
 		end
 		-- Cantin (05/12, Guard/Inspect) : joueur aperçu puis perdu derrière un rayon : il ira voir ; casse de la vitrine.
 		GuardService._InspectObserve(guard, gauge, present, seenAt, now, noticed)
+		if GuardService._Readable then -- Cantin 07/12 (Guard/Readable) : état par joueur (Seen, Searching, GaveUp), d'après ce contrôle
+			GuardService._Guarded("Guard/Readable", GuardService._Readable.Control, guard, gauge, seenBy, GuardService._Notices[guard.model], GuardService._Inspections[guard.model], now, noticeLog)
+		end
 		target, targetDistance = nil, math.huge
 		for _, player in fulls do
 			local d = distanceOf[player]
@@ -6255,6 +6269,10 @@ GuardService._NoticeStep = function(guard: Guard, now: number, dt: number): bool
 	local c = notice.Config()
 	local position = guard.root.Position
 	local toward = flat(aim - position)
+	if GuardService._Readable then -- Cantin 07/12 (Guard/Readable.Aim) : la lentille de la lampe vise le joueur, pas seulement le corps
+		local lampToward: Vector3, lampAim: Vector3 = GuardService._Readable.Aim(guard.root, toward, aim)
+		toward, aim = lampToward, lampAim
+	end
 	if rec.phase == "Notice" or rec.holding == true then
 		-- Sur place : il se tourne vers le joueur, TurnSpeed degrés par seconde au plus (la lampe suit son avant).
 		local frame = notice.Turn(guard.root.CFrame, toward, dt)

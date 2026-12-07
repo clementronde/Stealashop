@@ -323,6 +323,52 @@ local Guards = {
 		Sound = "", -- V0 : aucun son ; nom d'un Sound d'Assets/Sounds joué sur le vigile au moment où il remarque un joueur
 	},
 
+	-- V0 Cantin 07/12 (« je veux pouvoir comprendre trois choses en jouant : il vient de me voir, j'ai cassé sa ligne de vue
+	-- mais il me cherche encore, puis il a abandonné la recherche […] Garde les réglages actuels de détection et de
+	-- vitesse » ; Features.GuardStateReadable / GuardStateReadableDev, avec GuardAlert et StoreStealth ; Guard/Readable,
+	-- WitnessController, Shared/GuardLightCone ; signal au bord de l'écran : Features.SeenEdgeSignal / SeenEdgeSignalDev,
+	-- GuardSeenEdgeController). Rien ici ne change la portée, l'angle, la jauge ni les vitesses. Tout est V0, à juger en Play.
+	Readable = {
+		-- Son discret à la première détection, chez le joueur vu seulement (2D). Sound : nom attendu de Clément dans
+		-- ReplicatedStorage/Assets/Sounds ; absent : SoundFallback (livré : Assets/Sounds/Shop, le « ping » court) ; les
+		-- deux absents : muet.
+		Sound = "Guard_Notice",
+		SoundFallback = "CameraRadar_Beep",
+		SoundVolume = 0.5, -- V0 : part du volume réglé sur le Sound (discret)
+		SoundRearm = 6, -- V0 (s) : pas de nouveau son avant ce délai, par vigile et par joueur (trois détections devant SALE : un seul son)
+		-- Gave up : l'état reste posé ce temps (fondu de sortie du « ? » chez le joueur), puis il est retiré (s).
+		FadeTime = 0.6, -- V0
+		-- « ? » chez le joueur (WitnessController ; UIScale et transparences de la copie, le gabarit de Clément ne change pas).
+		SeenPopFrom = 1.35, -- V0 : sursaut à la détection, de cette échelle à 1…
+		SeenPopTime = 0.22, -- V0 : … en ce temps (s, Back Out)
+		PulseRate = 0.7, -- V0 : Searching, battements par seconde (lent)
+		PulseTo = 1.18, -- V0 : échelle au sommet du battement
+		PulseFade = 0.45, -- V0 : transparence du contour au creux du battement (0 = toujours plein)
+		OutlineName = "Outline", -- élément facultatif de Clément dans Mark : le « ? » en contour ; absent : UIStroke du code sur Mark.Back
+		OutlineThickness = 3, -- V0 : UIStroke du code (pixels)
+		OutlineColor = Color3.fromRGB(255, 255, 255), -- V0
+		MinPixels = 34, -- V0 : hauteur mini du « ? » du vigile à l'écran (lisible de loin) ; 0 = sans
+		MaxGrow = 3, -- V0 : agrandissement maximal pour tenir MinPixels
+		-- Lampe : au repérage et au trot, la lentille (Attachment du faisceau, à droite du corps) vise le joueur ; false = le
+		-- corps seul se tourne vers lui, comme avant (le faisceau passe alors à côté du joueur, de l'écart de la lentille).
+		AimLamp = true,
+		-- Tache au sol du cône (Shared/GuardLightCone.Fan) : le bord d'un meuble est cherché entre deux rayons voisins dont
+		-- la coupe diffère de PatchJump studs ou plus, en PatchRefine divisions de l'angle (15 rayons : 5,7° par tranche ;
+		-- 4 divisions : 0,36°, soit 0,2 stud à 30 studs), PatchMaxExtra rayons ajoutés au plus par tache.
+		PatchRefine = 4, -- V0 ; 0 = la tache d'avant
+		PatchJump = 1.5, -- V0 (studs)
+		PatchMaxExtra = 12, -- V0
+		-- Signal au bord de l'écran (Features.SeenEdgeSignal ; créé par le code, version grise à habiller par Clément).
+		Edge = {
+			Color = Color3.fromRGB(255, 244, 214), -- V0 : teinte de la lampe (Alert.FallbackColor)
+			Thickness = 0.09, -- V0 : largeur du liseré, en part du petit côté de l'écran
+			Transparency = 0.35, -- V0 : au bord de l'écran (fondu vers l'intérieur jusqu'à 1)
+			FadeIn = 0.12, -- V0 (s)
+			FadeOut = 0.3, -- V0 (s)
+			InChase = false, -- V0 : pendant le « ! » de ce joueur, le liseré est éteint (plus de contrôle de vue en poursuite) ; true = allumé
+		},
+	},
+
 	-- Cantin (05/12, en jouant dans le DEV : « lorsque l'on choppe l'item, le vigile doit nous poursuivre, et là il
 	-- continue sa ronde » ; Features.ChaseOnTake / ChaseOnTakeDev ; GuardService._ChaseOnTake) : l'objet sorti d'un colis
 	-- d'un magasin PNJ fait toujours partir le vigile de jour de ce magasin, vu ou pas, à la fin de la grâce

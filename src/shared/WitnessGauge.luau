@@ -76,6 +76,19 @@ function WitnessGauge.PlayerAttributes(userId: number): (string, string, string)
 	return WitnessGauge.FillAttribute .. suffix, WitnessGauge.RateAttribute .. suffix, WitnessGauge.AtAttribute .. suffix
 end
 
+-- Cantin 07/12 (Features.GuardStateReadable, Guard/Readable) : l'état du vigile de ronde pour UN joueur, deux attributs
+-- du vigile suffixés de son UserId, posés par le serveur seulement et lus par ce joueur (WitnessController,
+-- GuardSeenEdgeController) :
+--   GuardSign_<UserId> (texte)   "Seen" (le serveur le voit, sa jauge monte), "Searching" (ligne de vue cassée, il le
+--                                cherche encore), "GaveUp" (ronde reprise : le « ? » s'efface), "Chase" (« ! », il le
+--                                poursuit) ; absent : rien pour ce joueur ;
+--   GuardCue_<UserId> (nombre)   compteur du son de détection : à chaque hausse, ce joueur joue le son (le délai de
+--                                réarmement est tenu par le serveur).
+function WitnessGauge.SignAttributes(userId: number): (string, string)
+	local suffix = "_" .. tostring(userId)
+	return "GuardSign" .. suffix, "GuardCue" .. suffix
+end
+
 -- L'état et le remplissage d'un témoin à l'instant `now`, lus sur ses attributs. Attributs absents ou
 -- faux : "Stroll", 0. L-616 : `viewer` (UserId du joueur qui regarde) : sa propre jauge si le vigile en porte une, sauf
 -- pendant le « ! » (Call, commun à tous).

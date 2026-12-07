@@ -17,7 +17,18 @@
 -- Attribut retiré : tout est effacé et plus rien ne tourne (aucune connexion par image).
 -- Relecture : workspace:SetAttribute("GuardNoticeDump", N) côté serveur réécrit d'un bloc, chez ce client aussi, les lignes
 -- gardées du passage N (pour les lire à la fin de la sortie).
+-- Cantin 07/12 (Features.GuardStateReadable : « derrière BREAKFAST, vérifie ce qui coupe la vue et d'où vient la lumière
+-- qui reste visible au sol ») : allumé, les repères sont ceux du parcours court (1 devant SALE, 2 derrière BREAKFAST :
+-- Shared/GuardNoticeCourse) et ce client écrit en plus :
+--   [GuardNoticeClient] <s> rendu : qualité graphique, style d'éclairage (les ombres d'une SpotLight dépendent des deux) ;
+--   [GuardNoticeClient] <s> lampe de <vigile> : sa SpotLight (ombres, intensité, portée, angle), une fois par vigile ;
+--   [GuardNoticeClient] <s> P<n> ÉTAT <état> reçu pour <vigile> ; dans la tache dessinée : oui|non   à chaque changement
+--       de l'état posé par le serveur pour CE joueur (GuardSign_<UserId> : Seen, Searching, GaveUp, Chase) ;
+--   [GuardNoticeClient] <s> P<n> ÉCLAIRÉ SANS ÊTRE VU : dans la tache dessinée de <vigile> pendant <s> s (état <état>)
+--       quand son personnage est resté LIT_MIN s ou plus dans la tache dessinée alors que le serveur ne le voyait pas :
+--       la tache déborde derrière un meuble à cet endroit (à comparer aux lignes LUMIÈRE du serveur).
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -27,10 +38,12 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Course = require(Shared:WaitForChild("GuardNoticeCourse")) :: any
 local GuardLightCone = require(Shared:WaitForChild("GuardLightCone")) :: any
 local edgeOf: (look: Vector3, offset: Vector3, threeD: boolean) -> (number, number) = GuardLightCone.Edge
+local WitnessGauge = require(Shared:WaitForChild("WitnessGauge")) :: any
 
 local FOLDER_NAME = "GuardNoticeCourse"
 local RETRY = 2 -- repères cherchés à ce rythme tant que la Supérette n'est pas là (s)
 local STORE_MAX = 2000 -- lignes gardées pour la relecture d'un passage, au plus
+local LIT_MIN = 0.3 -- Cantin 07/12 : « éclairé sans être vu » écrit à partir de ce temps dans la tache dessinée (s)
 
 local GuardNoticeCourseController = {}
 
@@ -46,6 +59,10 @@ local passEntries: number = 0
 -- Lignes gardées par passage, réécrites à la demande (attribut GuardNoticeDump du Workspace, comme le serveur).
 local stored: { [number]: { string } } = {}
 local storedCount = 0
+-- Cantin 07/12 (Features.GuardStateReadable) : dernier état reçu par vigile, début de « éclairé sans être vu », lampes dites.
+local signs: { [Model]: string } = {}
+local litSince: { [Model]: number } = {}
+local lampSaid: { [Model]: boolean } = {}
 
 local function say(number: number, text: string)
 	print(text)
@@ -73,6 +90,49 @@ local function coneController(): any
 	end
 	local ok, result = pcall(require, module :: any)
 	return if ok and type(result) == "table" then result else nil
+end
+
+-- Cantin 07/12 : le rendu chez ce joueur (les ombres de la SpotLight du vigile en dépendent).
+local function renderLine(): string
+	local quality, style, prioritize = "?", "?", "?"
+	pcall(function()
+		quality = tostring((UserSettings():GetService("UserGameSettings") :: any).SavedQualityLevel)
+	end)
+	pcall(function()
+		style = tostring((game:GetService("Lighting") :: any).LightingStyle)
+	end)
+	pcall(function()
+		prioritize = tostring((game:GetService("Lighting") :: any).PrioritizeLightingQuality)
+	end)
+	return string.format(
+		"[GuardNoticeClient] %.2f rendu : qualité graphique %s, Lighting.LightingStyle %s, PrioritizeLightingQuality %s (les ombres d'une SpotLight dépendent de ces réglages : sans elles, sa lumière traverse les meubles)",
+		stamp(), quality, style, prioritize)
+end
+
+-- Cantin 07/12 : la SpotLight de ce vigile (celle du faisceau, sinon la première allumée), sa hauteur au-dessus des pieds du joueur.
+local function lampLine(model: Model, feetY: number): string?
+	local root = model:FindFirstChild("HumanoidRootPart")
+	local beam = if root then root:FindFirstChild(GuardLightCone.BeamName) else nil
+	local found: Instance? = if beam then beam:FindFirstChildWhichIsA("SpotLight") else nil
+	if found == nil then
+		for _, inst in model:GetDescendants() do
+			if inst:IsA("SpotLight") and inst.Enabled then
+				found = inst
+				break
+			end
+		end
+	end
+	if found == nil or not found:IsA("SpotLight") then
+		return nil
+	end
+	local holder = found.Parent
+	local height: number? = if holder and holder:IsA("Attachment")
+		then holder.WorldPosition.Y - feetY
+		elseif holder and holder:IsA("BasePart") then holder.Position.Y - feetY
+		else nil
+	return string.format("[GuardNoticeClient] %.2f lampe de %s : SpotLight %s, ombres %s, intensité %s, portée %s, angle %s, à %s studs au-dessus des pieds du joueur",
+		stamp(), model.Name, found.Name, if found.Shadows then "oui" else "non", tostring(found.Brightness), tostring(found.Range), tostring(found.Angle),
+		if height then string.format("%.1f", height) else "?")
 end
 
 local function marker(parent: Instance, position: Vector3, text: string, color: Color3, key: string)
@@ -111,6 +171,10 @@ local function build(): boolean
 	local markers = if store then Course.Markers(store) else nil
 	if markers == nil then
 		return false
+	end
+	if Course.States() == true and #markers ~= 2 then
+		-- Cantin 07/12 : parcours court demandé, mais le rayon B (Shelf_B_EndA) n'est pas dans ce magasin.
+		print("[GuardNoticeClient] rayon B (Shelf_B_EndA) introuvable dans la Supérette : repères du 06/12 (1, 2, 2B, 3, C) à la place du parcours SALE puis BREAKFAST")
 	end
 	local parent = Instance.new("Folder")
 	parent.Name = FOLDER_NAME
@@ -189,6 +253,43 @@ local function step()
 			leave(model, at) -- cône plus dessiné (poursuite, lampe éteinte, vigile parti)
 		end
 	end
+	-- Cantin 07/12 (Features.GuardStateReadable) : l'état posé par le serveur pour ce joueur, et « éclairé sans être vu ».
+	if Course.States() == true then
+		local signName: string = WitnessGauge.SignAttributes(player.UserId)
+		local humanoid = (character :: Model):FindFirstChildOfClass("Humanoid")
+		local feetY = position.Y - (if humanoid then humanoid.HipHeight else 2) - root.Size.Y / 2
+		for _, tagged in CollectionService:GetTagged(WitnessGauge.GuardTag) do
+			if not tagged:IsA("Model") then
+				continue
+			end
+			local model = tagged :: Model
+			if not lampSaid[model] then
+				lampSaid[model] = true
+				local line = lampLine(model, feetY)
+				if line then
+					say(pass, line)
+				end
+			end
+			local posted = model:GetAttribute(signName)
+			local sign: string = if type(posted) == "string" then posted else "-"
+			local contains = cone._Contains(model, position) == true
+			if (signs[model] or "-") ~= sign then
+				signs[model] = sign
+				say(pass, string.format("[GuardNoticeClient] %.2f P%d ÉTAT %s reçu pour %s ; dans la tache dessinée : %s", at, pass, sign, model.Name, if contains then "oui" else "non"))
+			end
+			local lit = contains and sign ~= "Seen" and sign ~= "Chase"
+			local since = litSince[model]
+			if lit and since == nil then
+				litSince[model] = at
+			elseif not lit and since ~= nil then
+				litSince[model] = nil
+				if at - since >= LIT_MIN then
+					say(pass, string.format("[GuardNoticeClient] %.2f P%d ÉCLAIRÉ SANS ÊTRE VU : dans la tache dessinée de %s pendant %.2f s (de %.2f à %.2f ; état à la fin : %s)",
+						at, pass, model.Name, at - since, since, at, sign))
+				end
+			end
+		end
+	end
 end
 
 local function refresh()
@@ -202,7 +303,16 @@ local function refresh()
 		table.clear(inside)
 		table.clear(stored)
 		storedCount = 0
-		print("[GuardNoticeClient] relevé allumé : repères 1, 2, 2B, 3 et C dans la Supérette")
+		table.clear(signs)
+		table.clear(litSince)
+		table.clear(lampSaid)
+		if Course.States() == true then
+			-- Cantin 07/12 (Features.GuardStateReadable) : parcours court d'un seul passage.
+			print("[GuardNoticeClient] relevé allumé : repères 1 (départ, devant SALE) et 2 (cachette, derrière BREAKFAST) dans la Supérette")
+			print(renderLine())
+		else
+			print("[GuardNoticeClient] relevé allumé : repères 1, 2, 2B, 3 et C dans la Supérette")
+		end
 		stepLink = RunService.RenderStepped:Connect(function()
 			local ok, err = pcall(step :: any)
 			if not ok then

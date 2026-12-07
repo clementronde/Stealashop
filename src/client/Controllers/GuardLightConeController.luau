@@ -160,6 +160,14 @@ local function newBeam(name: string, root: BasePart, a0: Attachment, a1: Attachm
 	return beam
 end
 
+-- WedgeParts d'une tache : 4 par tranche. Cantin 07/12 (Features.GuardStateReadable) : la tache s'arrête au bord des
+-- meubles (Shared/GuardLightCone.Exact) avec des rayons en plus, donc des tranches en plus ; coupé : le nombre d'avant.
+local function wedgeCount(): number
+	local c = cfg()
+	local exact = GuardLightCone.Exact()
+	return 4 * (math.max(math.floor(c.Rays), 2) - 1 + (if exact then math.floor(exact.maxExtra) else 0))
+end
+
 local function create(model: Model, root: BasePart): Record
 	local c = cfg()
 	local start = Instance.new("Attachment")
@@ -177,7 +185,7 @@ local function create(model: Model, root: BasePart): Record
 	local wedges: { BasePart } = {}
 	local locals: { CFrame } = {}
 	local frames: { CFrame } = {}
-	for i = 1, 4 * (math.max(math.floor(c.Rays), 2) - 1) do
+	for i = 1, wedgeCount() do
 		local wedge = Instance.new("WedgePart")
 		wedge.Name = "Wedge"
 		wedge.Anchored = true
@@ -419,7 +427,8 @@ local function update(rec: Record, lamp: Light?, now: number)
 	if moved then
 		rec.lastEye, rec.lastLook, rec.lastThreeD, rec.lastMatch, rec.fanAt = eye, look, threeD, match, now
 		local floorY = floorOf(rec.model, root)
-		local fan = GuardLightCone.Fan(eye, look, floorY, viewerHeights(), threeD, c.Rays, cast)
+		-- Cantin 07/12 (Features.GuardStateReadable) : bord des meubles cherché entre deux rayons (Exact ; nil coupé : la tache d'avant).
+		local fan = GuardLightCone.Fan(eye, look, floorY, viewerHeights(), threeD, c.Rays, cast, GuardLightCone.Exact())
 		drawFan(rec, fan, eye, floorY)
 		rec.fan = fan
 		rec.fanFrame = root.CFrame
@@ -484,7 +493,8 @@ local function step(dt: number)
 		local root = found :: BasePart
 		seen[model] = true
 		local rec: Record? = records[model]
-		if rec and rec.root ~= root then
+		-- Racine changée, ou nombre de tranches changé (Features.GuardStateReadable allumé ou coupé en route) : refait.
+		if rec and (rec.root ~= root or #rec.wedges ~= wedgeCount()) then
 			destroyRecord(rec)
 			records[model] = nil
 			rec = nil
