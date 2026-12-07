@@ -30,6 +30,9 @@
 --     (module absent ou sans Owns et Grant), ces achats sont refusés (« This item isn't available
 --     yet. »), avec un seul avertissement en Studio, au démarrage. Si Grant échoue, l'argent est
 --     rendu.
+--   L-645 (Features.AurasRemoved / AurasRemovedDev, Config/AuraMerge, relu à chaque achat) : achat d'une aura refusé
+--     (Notify, rien débité) ; un outil coûte AuraMerge.ToolPrice (l'arme du kit d'une zone : son prix + celui de l'aura
+--     du kit) et se compare aux autres par AuraMerge.ToolPower (puissance compensée). Coupé : comme avant.
 -- Remote EquipTool(toolId) (ajout de ce service, bouton EquipButton de UI_WeaponShop) : équipe un
 -- outil possédé, par ToolService.Equip, où que soit le joueur (V0 : équiper un outil déjà payé ne
 -- donne rien de plus ; pendant un portage, CarryService le garde hors des mains).
@@ -87,6 +90,27 @@ local PlotService = require(script.Parent.PlotService)
 local ToolService = require(script.Parent.ToolService)
 local UnboxService = require(script.Parent.UnboxService)
 
+-- L-645 (Features.AurasRemoved) : Config/AuraMerge, chargé s'il est là (bancs à liste de modules fixe : auras d'avant).
+local AuraMerge: any = (function(): any
+	local ok, result = pcall(function(): any
+		local module = Shared.Config:FindFirstChild("AuraMerge")
+		return if module ~= nil then (require :: any)(module) else nil
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)()
+
+local function aurasRemoved(): boolean
+	return AuraMerge ~= nil and AuraMerge.On() == true
+end
+
+-- Prix et puissance d'un outil en jeu (L-645 : compensés quand les auras sont retirées ; sinon ceux de Config/Tools).
+local function toolPrice(tool: Tools.Tool): number
+	return if AuraMerge ~= nil then AuraMerge.ToolPrice(tool) else tool.Price
+end
+local function toolPower(tool: Tools.Tool): number
+	return if AuraMerge ~= nil then AuraMerge.ToolPower(tool) else tool.Power
+end
+
 type Data = ProfileTypes.Data
 type ToolDef = Tools.Tool
 type UpgradeDef = Upgrades.Upgrade
@@ -134,6 +158,8 @@ local MESSAGES = {
 	StandsMax = "All your displays are unlocked.",
 	FarFromWeaponShop = "Go to the Weapon Shop to buy tools.",
 	FarFromAuraShop = "Go to the Aura Shop to buy auras and trails.",
+	FarFromTrailShop = "Go to the Aura Shop to buy trails.", -- L-645 (auras retirées), V0 proposé
+	AurasRemoved = "Auras are gone: weapons hit harder instead!", -- L-645, V0 proposé (le même dans CosmeticService)
 	NotOnPlot = "Go back to your shop to buy upgrades.",
 	Unavailable = "This item isn't available yet.",
 	ToolBought = "%s bought!",
@@ -336,18 +362,19 @@ local function buyTool(player: Player, tool: ToolDef)
 		notify(player, MESSAGES.FarFromWeaponShop, "Warning")
 		return
 	end
-	if not DataService.SpendCash(player, tool.Price) then
-		notEnoughCash(player, tool.Price)
+	local price = toolPrice(tool) -- L-645 : lu une fois, le même pour le débit, un remboursement et la télémétrie
+	if not DataService.SpendCash(player, price) then
+		notEnoughCash(player, price)
 		return
 	end
 	if not ToolService.Grant(player, tool.Id) then
-		DataService.AddCash(player, tool.Price) -- ne devrait pas arriver : profil chargé, Id connu
-		warn(`[ShopService] {player.Name} : ToolService.Grant({tool.Id}) a échoué, {Format.money(tool.Price)} rendus`)
+		DataService.AddCash(player, price) -- ne devrait pas arriver : profil chargé, Id connu
+		warn(`[ShopService] {player.Name} : ToolService.Grant({tool.Id}) a échoué, {Format.money(price)} rendus`)
 		return
 	end
 	local equippedId = ToolService.GetEquippedId(player)
 	local equipped = if equippedId then Tools.ById[equippedId] else nil
-	local stronger = equipped == nil or tool.Power > equipped.Power
+	local stronger = equipped == nil or toolPower(tool) > toolPower(equipped)
 	if stronger then
 		guarded("ToolService.Equip", function(p: Player)
 			ToolService.Equip(p, tool.Id)
@@ -355,8 +382,8 @@ local function buyTool(player: Player, tool: ToolDef)
 	end
 	publish(player)
 	notify(player, string.format(if stronger then MESSAGES.ToolBoughtEquipped else MESSAGES.ToolBought, tool.DisplayName), "Info")
-	log(`{player.Name} : {tool.Id} acheté {Format.money(tool.Price)}{if stronger then ", équipé" else ""}`)
-	emitPurchase(player, "Tool", tool.Id, tool.Price, nil)
+	log(`{player.Name} : {tool.Id} acheté {Format.money(price)}{if stronger then ", équipé" else ""}`)
+	emitPurchase(player, "Tool", tool.Id, price, nil)
 end
 
 -- a280 : places du 2e étage ouvertes au joueur, publiées par DisplayService (attribut FloorStands, écrit par le serveur).
@@ -412,6 +439,12 @@ local function buyUpgrade(player: Player, data: Data, upgrade: UpgradeDef)
 end
 
 local function buyCosmetic(player: Player, cosmetic: CosmeticDef)
+	local removed = aurasRemoved()
+	if removed and cosmetic.Kind == "Aura" then
+		notify(player, MESSAGES.AurasRemoved, "Warning") -- L-645 : plus d'aura en vente, rien n'est débité
+		log(`{player.Name} : achat de l'aura {cosmetic.Id} refusé (auras retirées)`)
+		return
+	end
 	local api = cosmeticApi
 	if api == nil then
 		notify(player, MESSAGES.Unavailable, "Warning") -- déjà signalé en Studio au démarrage
@@ -427,7 +460,7 @@ local function buyCosmetic(player: Player, cosmetic: CosmeticDef)
 		return
 	end
 	if not isNearShop(player, AURA_SHOP_TAG) then
-		notify(player, MESSAGES.FarFromAuraShop, "Warning")
+		notify(player, if removed then MESSAGES.FarFromTrailShop else MESSAGES.FarFromAuraShop, "Warning")
 		return
 	end
 	if not DataService.SpendCash(player, cosmetic.Price) then

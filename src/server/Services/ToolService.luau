@@ -26,6 +26,8 @@
 --   ToolService.GetHitDamage(player) -> number
 --       Dégâts par coup (v2, Cantin 2026-11-14) = puissance de l'outil équipé × M aura : c'est la
 --       « Strength » du HUD et des panneaux. Plus de Force. 0 tant que le profil n'est pas chargé.
+--       L-645 (Features.AurasRemoved, Config/AuraMerge) : puissance compensée de l'outil (× l'aura du kit de sa zone),
+--       sans multiplicateur d'aura.
 --   ToolService.GetAuraMultiplier(player) -> number
 --       Point d'accroche : renvoie 1. CosmeticService le remplace par le multiplicateur de
 --       l'aura équipée (ToolService.GetAuraMultiplier = function(player) ... end).
@@ -61,6 +63,15 @@ local Tools = require(Shared.Config.Tools)
 local ProfileTypes = require(Shared.Types.Profile)
 
 local DataService = require(script.Parent.DataService)
+
+-- L-645 (Features.AurasRemoved) : Config/AuraMerge, chargé s'il est là (bancs à liste de modules fixe : auras d'avant).
+local AuraMerge: any = (function(): any
+	local ok, result = pcall(function(): any
+		local module = Shared.Config:FindFirstChild("AuraMerge")
+		return if module ~= nil then (require :: any)(module) else nil
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)()
 
 type Data = ProfileTypes.Data
 type ToolDef = Tools.Tool
@@ -318,7 +329,13 @@ function ToolService.GetHitDamage(player: Player): number
 	if data == nil then
 		return 0
 	end
-	return Formulas.HitDamage(equippedDef(data).Power, auraMultiplier(player))
+	local def = equippedDef(data)
+	-- L-645 (Features.AurasRemoved, lu à chaque coup) : puissance compensée de l'arme (Config/AuraMerge.ToolPower) et plus
+	-- aucun multiplicateur d'aura. Coupé : Power × M aura, comme avant.
+	if AuraMerge ~= nil and AuraMerge.On() then
+		return Formulas.HitDamage(AuraMerge.ToolPower(def), 1)
+	end
+	return Formulas.HitDamage(def.Power, auraMultiplier(player))
 end
 
 function ToolService.Equip(player: Player, toolId: string): boolean

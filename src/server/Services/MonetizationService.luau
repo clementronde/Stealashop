@@ -1287,7 +1287,16 @@ local function giveTool(player: Player, toolId: string): string
 	local tool = Tools.ById[toolId]
 	local equippedId = ToolService.GetEquippedId(player)
 	local equipped = if equippedId then Tools.ById[equippedId] else nil
-	local equip = tool ~= nil and (equipped == nil or tool.Power > equipped.Power)
+	-- L-645 (Features.AurasRemoved) : puissances en jeu (Config/AuraMerge, compensées quand les auras sont retirées ;
+	-- l'arme vendue en Robux a la même puissance que celle de la boutique) ; sans le module, celles de Config/Tools.
+	local okMerge, AuraMerge = pcall(function(): any
+		local merge = Shared.Config:FindFirstChild("AuraMerge")
+		return if merge ~= nil then (require :: any)(merge) else nil
+	end)
+	local function powerOf(def: Tools.Tool): number
+		return if okMerge and type(AuraMerge) == "table" then (AuraMerge :: any).ToolPower(def) else def.Power
+	end
+	local equip = tool ~= nil and (equipped == nil or powerOf(tool) > powerOf(equipped))
 	if equip then
 		ToolService.Equip(player, toolId)
 	end

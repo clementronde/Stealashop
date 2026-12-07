@@ -1256,6 +1256,17 @@ local Features = {
 	ClientCosmetics = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ClientCosmeticsDev = true,
+	-- L-645 (proposition de Clément, décision de Cantin du 07/12 : « ok, retirer ») : les auras sont retirées du jeu
+	-- (règles et compensation : Config/AuraMerge). Plus d'aura achetable ni équipable (refus du serveur), plus d'effet
+	-- d'aura visible ni de multiplicateur d'aura dans les dégâts ; boutique d'auras sur l'onglet Trails seulement (onglet
+	-- Auras masqué à l'ouverture ; écran, bâtiment et enseigne inchangés) ; chaque arme de la zone z prend le
+	-- multiplicateur de l'aura du kit de z et l'arme du kit coûte en plus le prix de cette aura (AdvisedDamage et PV des
+	-- vitrines inchangés) ; récompense d'aura remplacée par son prix en argent ; étape 8 du tuto sautée. Sauvegarde gardée
+	-- (auras possédées et équipée), sans effet. Lu au moment de l'action (Config/LiveFeatures.Hot). Éteint en PROD
+	-- (décision C2) ; false = les auras comme avant, exactement.
+	AurasRemoved = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AurasRemovedDev = true,
 	-- Cantin (05/12 : « il faut que le vigile ait une vraie lampe torche lorsqu'il patrouille ») : une lampe torche en
 	-- main droite des vigiles de magasin et de nuit (TOOL_Guard_Flashlight de Clément, sinon une version grise du code) ;
 	-- le vigile de jour (avec GuardAlert) la garde allumée pendant toute sa ronde, plus seulement en alerte ; son

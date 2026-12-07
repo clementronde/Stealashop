@@ -364,6 +364,43 @@ local function readSwitch(shared: Instance): boolean
 	return ok and on == true
 end
 
+-- L-645 (Features.AurasRemoved / AurasRemovedDev, lu dès que Shared est là) : auras retirées, l'astuce des auras est
+-- remplacée (LoadingConfig.AuraTip) pour les astuces suivantes ; protégé, rien ne doit bloquer ce script.
+local function readAuraSwitch(shared: Instance): boolean
+	local ok, on = pcall(function(): boolean
+		local config = shared:WaitForChild("Config", 5)
+		local featuresModule = if config then config:WaitForChild("Features", 5) else nil
+		if config == nil or featuresModule == nil then
+			return false
+		end
+		local Features = require(featuresModule :: any) :: any
+		if Features.AurasRemoved == true then
+			return true
+		end
+		if Features.AurasRemovedDev ~= true then
+			return false
+		end
+		local ids = config:FindFirstChild("ProductIds")
+		if ids == nil then
+			return false
+		end
+		local okIds, result = pcall(require, ids :: any)
+		return okIds and type(result) == "table" and (result :: any).IsDev == true
+	end)
+	return ok and on == true
+end
+
+local function replaceAuraTip()
+	local swap = Config.AuraTip
+	local list = table.clone(tips)
+	for index, text in list do
+		if text == swap.From then
+			list[index] = swap.To
+		end
+	end
+	tips = list
+end
+
 local function choose(real: boolean)
 	if mode ~= "pending" then
 		return
@@ -388,6 +425,11 @@ local function decide()
 	if shared then
 		task.spawn(function()
 			choose(readSwitch(shared))
+		end)
+		task.spawn(function()
+			if readAuraSwitch(shared) then
+				replaceAuraTip() -- L-645
+			end
 		end)
 	elseif game:IsLoaded() then
 		choose(false) -- tout est arrivé, sans Shared : l'ancien déroulé

@@ -19,9 +19,20 @@
 --   TutorialTasks.Todo(step) -> Todo?   la ligne de Config/Tutorial.Todos de l'étape (tuto v3 : V3.Todos d'abord)
 --   TutorialTasks.Bubble(step) -> string?   la bulle de l'étape (tuto v3 : V3.Bubbles d'abord)
 --   Tuto v3 (Cantin 05/12, Config/Tutorial.V3On) : tâches V3.Tasks (sans « Reach Zone 2 ») et textes V3, relus à chaque appel.
+--   Auras retirées (L-645, Features.AurasRemoved : Config/AuraMerge, relu à chaque appel) : sans la tâche de l'étape
+--   Tutorial.AuraStep (« Buy an Aura »), sautée par le serveur.
 
 local Tutorial = require(script.Parent.Config.Tutorial)
 local Format = require(script.Parent.Format)
+
+-- L-645 : Config/AuraMerge, chargé s'il est là (bancs à liste de modules fixe : la liste d'avant).
+local AuraMerge: any = (function(): any
+	local ok, result = pcall(function(): any
+		local module = script.Parent.Config:FindFirstChild("AuraMerge")
+		return if module ~= nil then (require :: any)(module) else nil
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)()
 
 export type Row = {
 	Index: number, -- numéro de la tâche (1 à #Tasks)
@@ -48,10 +59,32 @@ end
 local byStepV2 = indexOf(Tutorial.Tasks)
 local byStepV3 = indexOf(Tutorial.V3.Tasks)
 
--- Tâches et index du tuto en cours (v3 ou celui d'aujourd'hui).
+-- L-645 : les mêmes listes sans la tâche de l'étape de l'aura (Tutorial.AuraStep), pour les auras retirées.
+local function withoutAura(tasks: { Tutorial.Task }): { Tutorial.Task }
+	local kept: { Tutorial.Task } = {}
+	for _, task in tasks do
+		if not (#task.Steps == 1 and task.Steps[1] == Tutorial.AuraStep) then
+			table.insert(kept, task)
+		end
+	end
+	return kept
+end
+local tasksV2NoAura = withoutAura(Tutorial.Tasks)
+local tasksV3NoAura = withoutAura(Tutorial.V3.Tasks)
+local byStepV2NoAura = indexOf(tasksV2NoAura)
+local byStepV3NoAura = indexOf(tasksV3NoAura)
+
+-- Tâches et index du tuto en cours (v3 ou celui d'aujourd'hui ; L-645 : sans l'aura quand elles sont retirées).
 local function active(): ({ Tutorial.Task }, { [number]: number })
+	local noAura = AuraMerge ~= nil and AuraMerge.On() == true
 	if Tutorial.V3On() then
+		if noAura then
+			return tasksV3NoAura, byStepV3NoAura
+		end
 		return Tutorial.V3.Tasks, byStepV3
+	end
+	if noAura then
+		return tasksV2NoAura, byStepV2NoAura
 	end
 	return Tutorial.Tasks, byStepV2
 end

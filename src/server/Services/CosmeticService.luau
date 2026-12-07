@@ -52,6 +52,11 @@
 --   - auras de Clément (vague 63, proposition a210 ; en jeu depuis la vague 66) : au chargement du profil, chaque ancienne
 --     aura possédée ou équipée devient sa remplaçante (Config/Cosmetics.Migration) ; Grant, Equip et Owns lisent
 --     l'Id à jour (Cosmetics.Current).
+--   - auras retirées (L-645, Features.AurasRemoved / AurasRemovedDev, Config/AuraMerge, relu au moment de l'action) :
+--     l'aura équipée reste dans la sauvegarde (Cosmetics.EquippedAura, comme les auras possédées) mais compte comme
+--     aucune : pas d'attribut EquippedAura, pas d'effet, multiplicateur 1 ; Grant et Equip d'une aura rendent false et
+--     le remote EquipCosmetic d'une aura est refusé (Notify). Au changement de l'interrupteur sur ce serveur, chaque
+--     joueur est remis d'accord (Refresh). Trails : inchangés.
 -- Le serveur décide tout. Un refus qu'un joueur honnête peut rencontrer (objet pas possédé,
 -- sauvegarde pas encore chargée) reçoit un Notify en anglais (L-036) ; un Id inconnu, impossible
 -- depuis l'UI, n'est écrit que dans la sortie, en Studio.
@@ -98,6 +103,19 @@ local DataService = require(script.Parent.DataService)
 local StatsService = require(script.Parent.StatsService)
 local ToolService = require(script.Parent.ToolService)
 
+-- L-645 (Features.AurasRemoved) : Config/AuraMerge, chargé s'il est là (bancs à liste de modules fixe : auras d'avant).
+local AuraMerge: any = (function(): any
+	local ok, result = pcall(function(): any
+		local module = Shared.Config:FindFirstChild("AuraMerge")
+		return if module ~= nil then (require :: any)(module) else nil
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)()
+
+local function aurasRemoved(): boolean
+	return AuraMerge ~= nil and AuraMerge.On() == true
+end
+
 type Data = ProfileTypes.Data
 type Cosmetic = Cosmetics.Cosmetic
 type Kind = Cosmetics.CosmeticKind
@@ -116,6 +134,7 @@ local ROOT_WAIT = 10
 -- Refus honnêtes, lus par le joueur : en anglais (L-036).
 local MESSAGES = {
 	NotLoaded = "Your save is still loading. Try again in a moment.",
+	AurasRemoved = "Auras are gone: weapons hit harder instead!", -- L-645, V0 proposé
 }
 
 local function notOwnedMessage(def: Cosmetic): string
@@ -180,6 +199,15 @@ local function equippedDef(data: Data, kind: Kind): Cosmetic?
 	return nil
 end
 
+-- Objet qui compte en jeu (attribut, effet, multiplicateur) : l'objet équipé, sauf une aura quand les auras sont
+-- retirées (L-645) : elle reste enregistrée, sans effet.
+local function activeDef(data: Data, kind: Kind): Cosmetic?
+	if kind == "Aura" and aurasRemoved() then
+		return nil
+	end
+	return equippedDef(data, kind)
+end
+
 -- Vague 63 (a210, proposition) : chaque ancienne aura possédée devient sa remplaçante de même
 -- multiplicateur (Config/Cosmetics.Migration), l'aura équipée aussi. Sans doublon. Renvoie le
 -- nombre d'auras remplacées.
@@ -223,8 +251,8 @@ local function writeAttributes(player: Player, data: Data)
 	collect("Aura")
 	collect("Trail")
 	player:SetAttribute(OWNED_ATTRIBUTE, table.concat(owned, ","))
-	local aura = equippedDef(data, "Aura")
-	local trail = equippedDef(data, "Trail")
+	local aura = activeDef(data, "Aura")
+	local trail = activeDef(data, "Trail")
 	player:SetAttribute(AURA_ATTRIBUTE, if aura then aura.Id else nil)
 	player:SetAttribute(TRAIL_ATTRIBUTE, if trail then trail.Id else nil)
 end
@@ -253,10 +281,10 @@ local function applyEffects(player: Player, kind: Kind?)
 		return
 	end
 	if kind ~= "Trail" then
-		CosmeticFx.ApplyKind(character, root, "Aura", equippedDef(data, "Aura"))
+		CosmeticFx.ApplyKind(character, root, "Aura", activeDef(data, "Aura"))
 	end
 	if kind ~= "Aura" then
-		CosmeticFx.ApplyKind(character, root, "Trail", equippedDef(data, "Trail"))
+		CosmeticFx.ApplyKind(character, root, "Trail", activeDef(data, "Trail"))
 	end
 end
 
@@ -310,7 +338,7 @@ local function onChanged(player: Player, data: Data, kind: Kind)
 	ToolService.RefreshDamage(player)
 	StatsService.Refresh(player)
 	if IS_STUDIO then
-		local def = equippedDef(data, kind)
+		local def = activeDef(data, kind)
 		local word = if kind == "Aura" then "aura" else "trail"
 		print(
 			if def
@@ -334,6 +362,9 @@ function CosmeticService.Grant(player: Player, cosmeticId: string): boolean
 	if data == nil or def == nil then
 		return false
 	end
+	if def.Kind == "Aura" and aurasRemoved() then
+		return false -- L-645 : plus aucune aura donnée (l'appelant donne l'argent à la place : Config/AuraMerge.AuraCash)
+	end
 	if not ownsDef(data, def) then
 		table.insert(ownedList(data, def.Kind), def.Id)
 		writeAttributes(player, data)
@@ -346,6 +377,9 @@ function CosmeticService.Equip(player: Player, cosmeticId: string): boolean
 	local def: Cosmetic? = Cosmetics.ById[Cosmetics.Current(cosmeticId)]
 	if data == nil or def == nil or not ownsDef(data, def) then
 		return false
+	end
+	if def.Kind == "Aura" and aurasRemoved() then
+		return false -- L-645 : plus aucune aura équipée
 	end
 	if equippedDef(data, def.Kind) ~= def then
 		setEquippedId(data, def.Kind, def.Id)
@@ -382,19 +416,19 @@ end
 
 function CosmeticService.GetEquippedId(player: Player, kind: Kind): string?
 	local data = DataService.Get(player)
-	local def = if data then equippedDef(data, kind) else nil
+	local def = if data then activeDef(data, kind) else nil
 	return if def then def.Id else nil
 end
 
 function CosmeticService.GetAuraMultiplier(player: Player): number
 	local data = DataService.Get(player)
-	local def = if data then equippedDef(data, "Aura") else nil
+	local def = if data then activeDef(data, "Aura") else nil
 	return if def then def.Multiplier else Cosmetics.NoneMultiplier
 end
 
 function CosmeticService.GetTrailMultiplier(player: Player): number
 	local data = DataService.Get(player)
-	local def = if data then equippedDef(data, "Trail") else nil
+	local def = if data then activeDef(data, "Trail") else nil
 	return if def then def.Multiplier else Cosmetics.NoneMultiplier
 end
 
@@ -406,6 +440,10 @@ local function onEquipCosmetic(player: Player, cosmeticId: string)
 		if IS_STUDIO then
 			warn(`[CosmeticService] {player.Name} : EquipCosmetic « {cosmeticId} » inconnu de Config/Cosmetics, ignoré`)
 		end
+		return
+	end
+	if def.Kind == "Aura" and aurasRemoved() then
+		notify(player, MESSAGES.AurasRemoved) -- L-645 : ni équipée ni retirée, la sauvegarde ne change pas
 		return
 	end
 	local data = DataService.Get(player)
@@ -434,6 +472,19 @@ function CosmeticService.Init()
 		print("[CosmeticService] Features.ClientCosmetics : effets d'aura et de trail construits chez chaque client")
 	end
 
+	-- L-645 : interrupteur AurasRemoved changé sur ce serveur (Config/LiveFeatures.Hot) : attributs, effets, dégâts et
+	-- vitesse de chaque joueur remis d'accord (l'aura équipée réapparaît ou disparaît, le HUD suit).
+	if AuraMerge ~= nil then
+		AuraMerge.OnChanged(function()
+			for _, player in Players:GetPlayers() do
+				CosmeticService.Refresh(player)
+			end
+			if IS_STUDIO then
+				print(`[CosmeticService] Features.AurasRemoved : auras {if aurasRemoved() then "retirées" else "rendues"} (joueurs remis d'accord)`)
+			end
+		end)
+	end
+
 	Net.Server.EquipCosmetic:Connect(onEquipCosmetic)
 	Players.PlayerAdded:Connect(watchPlayer)
 	Players.PlayerRemoving:Connect(function(player: Player)
@@ -456,7 +507,7 @@ function CosmeticService.Init()
 		applyEffects(player)
 		ToolService.RefreshDamage(player)
 		StatsService.Refresh(player)
-		local aura, trail = equippedDef(data, "Aura"), equippedDef(data, "Trail")
+		local aura, trail = activeDef(data, "Aura"), activeDef(data, "Trail")
 		if IS_STUDIO and (aura or trail) then
 			print(`[CosmeticService] {player.Name} : aura {if aura then aura.Id else "aucune"}, trail {if trail then trail.Id else "aucun"}`)
 		end

@@ -409,6 +409,15 @@ local function grantAura(player: Player, rank: number)
 	if auraId == nil or rank > Weekly.AuraMaxRank then
 		return
 	end
+	-- L-645 (Features.AurasRemoved, Config/AuraMerge) : auras retirées, l'aura du classement n'est plus donnée (V0 : ce n'est
+	-- pas un objet de la boutique, rien ne la remplace).
+	local okMerge, AuraMerge = pcall(function(): any
+		local merge = Shared.Config:FindFirstChild("AuraMerge")
+		return if merge ~= nil then (require :: any)(merge) else nil
+	end)
+	if okMerge and type(AuraMerge) == "table" and (AuraMerge :: any).On() == true then
+		return
+	end
 	local ok, problem = pcall(function()
 		local Cosmetic = require(script.Parent.CosmeticService) :: any
 		Cosmetic.Grant(player, auraId)

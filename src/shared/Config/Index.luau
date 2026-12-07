@@ -15,6 +15,10 @@
 --                                               de l'objet (« TOOL_Wrench », « Aura_Flamme »), nil sans
 --   Index.ZoneRewardText(zone) -> string        la récompense écrite pour le joueur (anglais, L-036) :
 --                                               « +WRENCH » (RewardLabel, ClaimButton.RewardCaption)
+--   Index.ZoneRewardCash(zone) -> number?       L-645 (Features.AurasRemoved, Config/AuraMerge, relu à chaque appel) :
+--                                               une aura donnée par la zone est remplacée par son prix en argent (table
+--                                               active) : ce montant ; nil sinon (l'objet est donné). Nom, icône et
+--                                               texte suivent : « $4.7K », l'icône d'argent de la roue (CashIcon), « +$4.7K »
 --   Index.Attribute    « IndexDiscovered » : attribut du Player posé par IndexService, lu par
 --                       IndexController (texte d'Index.Encode)
 --   Index.ZoneCount     6 : les zones du couloir (Config/Zones), onglets Zone1Tab à Zone6Tab
@@ -201,10 +205,46 @@ function Index.ZoneReward(zone: number): ZoneReward?
 	return ZONE_REWARDS[zone]
 end
 
+-- L-645 : Config/AuraMerge (retrait des auras), lu s'il est là (bancs à liste de modules fixe : les objets d'avant).
+local auraMerge: any = (function(): any
+	local found, module = pcall(function(): any
+		return script.Parent:FindFirstChild("AuraMerge")
+	end)
+	if found and module ~= nil then
+		local ok, result = pcall(require, module :: any)
+		if ok and type(result) == "table" then
+			return result
+		end
+	end
+	return nil
+end)()
+-- V0 (L-645) : icône d'une récompense en argent, celle de l'argent de la roue (Config/Wheel, ICON_WHEEL_Cash de Clément).
+local CASH_ICON = "WHEEL_Cash"
+
+function Index.ZoneRewardCash(zone: number): number?
+	local reward = ZONE_REWARDS[zone]
+	if reward == nil or reward.Item.Kind ~= "Aura" or auraMerge == nil then
+		return nil
+	end
+	return auraMerge.AuraCash(reward.Item.Id)
+end
+
+-- « $4.7K » (Shared/Format.money, lu au besoin ; sans lui : le nombre entier).
+local function cashText(amount: number): string
+	local ok, text = pcall(function(): any
+		return (require(script.Parent.Parent:FindFirstChild("Format") :: any) :: any).money(amount)
+	end)
+	return if ok and type(text) == "string" then text else `${math.floor(amount)}`
+end
+
 function Index.ZoneRewardName(zone: number): string
 	local reward = ZONE_REWARDS[zone]
 	if reward == nil then
 		return ""
+	end
+	local cash = Index.ZoneRewardCash(zone)
+	if cash ~= nil then
+		return cashText(cash)
 	end
 	local item = reward.Item
 	local def: any = if item.Kind == "Weapon" then Tools.ById[item.Id] else Cosmetics.ById[item.Id]
@@ -215,6 +255,9 @@ function Index.ZoneRewardIcon(zone: number): string?
 	local reward = ZONE_REWARDS[zone]
 	if reward == nil then
 		return nil
+	end
+	if Index.ZoneRewardCash(zone) ~= nil then
+		return CASH_ICON
 	end
 	local item = reward.Item
 	if item.Kind == "Weapon" then

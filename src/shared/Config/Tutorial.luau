@@ -119,6 +119,23 @@ for _, aura in Cosmetics.Auras do
 		FIRST_AURA = aura.Id
 	end
 end
+-- L-645 (Features.AurasRemoved, Config/AuraMerge) : don de l'étape 7 quand les auras sont retirées = le prix compensé de la
+-- clé à molette (son prix + celui de l'aura de son kit, Spark : 300 + 100 $ en table 1), texte de l'indice ToolGiftMerged.
+-- Config/AuraMerge lu s'il est là (bancs à liste de modules fixe : le don d'avant).
+local TOOL_GIFT_MERGED = TOOL_GIFT
+do
+	local found, module = pcall(function(): any
+		return script.Parent:FindFirstChild("AuraMerge")
+	end)
+	if found and module ~= nil and WRENCH ~= nil then
+		local ok, merge = pcall(require, module :: any)
+		local kitAura: any = if ok and type(merge) == "table" then (merge :: any).KitAura(WRENCH.Id) else nil
+		local extra: any = if type(kitAura) == "table" then kitAura.Price else nil
+		if type(extra) == "number" then
+			TOOL_GIFT_MERGED = TOOL_GIFT + extra
+		end
+	end
+end
 local Todos: { [number]: Todo } = {
 	[1] = { Do = "Smash the Mini Mart window" },
 	[2] = { Do = "Keep hitting until the glass breaks" },
@@ -271,6 +288,9 @@ local Tutorial = {
 	ToolGift = TOOL_GIFT,
 	AuraGift = AURA_GIFT,
 	ToolToBuy = "Wrench", -- doc, étape 7 : la clé à molette (300 $, table 7.2) ; un outil plus fort compte aussi
+	-- L-645 (Features.AurasRemoved) : l'étape « acheter une aura », sautée quand les auras sont retirées (TutorialService),
+	-- et sa tâche retirée de la liste (Shared/TutorialTasks).
+	AuraStep = 8,
 	GoalZone = 2, -- doc, étape 9 : objectif la zone 2 (Speed 3K, Strength 10 : Wrench × Spark)
 	MessageDuration = 8, -- V0 : secondes d'affichage de ShieldEndMessage avant la fin du tuto, puis de l'indice ProtectShop (vague 52)
 	Tick = 0.5, -- V0 : secondes entre deux contrôles de TutorialService (seuils, zone 2, bouclier, nuit)
@@ -322,6 +342,8 @@ local Tutorial = {
 		-- (Tutorial.Gifts) et assez d'argent pour payer ; flèche vers la boutique. V0, 8 mots.
 		ToolGift = `Here's ${TOOL_GIFT} for the tutorial: buy the {TOOL_NAME}!`,
 		AuraGift = `Here's ${AURA_GIFT} for the tutorial: buy an Aura!`,
+		-- L-645 (Features.AurasRemoved) : le même indice, avec le don compensé (clé à molette + l'aura de son kit).
+		ToolGiftMerged = `Here's ${TOOL_GIFT_MERGED} for the tutorial: buy the {TOOL_NAME}!`,
 		-- Tuto v3 (Cantin 05/12 ; Features.TutorialV3), étape 3 avec le braquage sous surveillance (L-616, StoreStealth). V0,
 		-- 8 mots au plus. SneakIn : vitrine cassée, pas encore entré (flèche : la vitrine) ; GuardLight : dedans, dans la
 		-- lumière d'un vigile de jour (l'ouverture d'un colis y est refusée ; flèche : le colis).

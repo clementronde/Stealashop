@@ -1028,6 +1028,20 @@ local function ownedSet(): { [string]: boolean }
 	return set
 end
 
+-- L-645 (Features.AurasRemoved, Config/AuraMerge, relu à chaque liste) : puissance de l'arme en jeu, compensée quand les
+-- auras sont retirées ; sans le module (bancs à liste de modules fixe), celle de Config/Tools.
+local auraMergeModule: any = nil
+local function toolPower(def: Tools.Tool): number
+	if auraMergeModule == nil then
+		local ok, result = pcall(function(): any
+			local module = Config:FindFirstChild("AuraMerge")
+			return if module ~= nil then (require :: any)(module) else nil
+		end)
+		auraMergeModule = if ok and type(result) == "table" then result else false
+	end
+	return if auraMergeModule ~= false then auraMergeModule.ToolPower(def) else def.Power
+end
+
 local function toolCards(): { ToolCard }
 	local owned = ownedSet()
 	local list: { ToolCard } = {}
@@ -1037,7 +1051,7 @@ local function toolCards(): { ToolCard }
 				key = def.Id :: string,
 				toolId = def.Id :: string,
 				name = string.upper(def.DisplayName),
-				stat = string.format(TOOL_STAT, Format.short(def.Power)),
+				stat = string.format(TOOL_STAT, Format.short(toolPower(def))),
 				icon = TOOL_ICON_PREFIX .. def.Id,
 			})
 		end

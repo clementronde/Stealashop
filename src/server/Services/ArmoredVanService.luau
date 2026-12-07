@@ -306,19 +306,31 @@ end
 
 -- Cantin (05/12) : coup de référence d'une zone = meilleure arme × meilleure aura en vente pour elle (TargetZones),
 -- plus Zones[zone].AdvisedDamage (le kit de base, bien plus faible depuis les nouvelles armes) ; nil si aucune arme.
+-- L-645 (Features.AurasRemoved, Config/AuraMerge, relu à chaque calcul) : auras retirées, la meilleure arme compensée
+-- seule (× l'aura du kit de sa zone, plus aucune aura en vente).
+local auraMerge: any = (function(): any
+	local ok, result = pcall(function(): any
+		local module = Shared.Config:FindFirstChild("AuraMerge")
+		return if module ~= nil then (require :: any)(module) else nil
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)()
 local function bestGearDamage(zone: number): number?
 	if (Zones :: any)[zone] == nil then
 		return nil
 	end
+	local removed = auraMerge ~= nil and auraMerge.On() == true
 	local power, aura = 0, Cosmetics.NoneMultiplier
 	for _, tool in Tools.List do
 		if tool.TargetZones[1] <= zone and zone <= tool.TargetZones[2] then
-			power = math.max(power, tool.Power)
+			power = math.max(power, if removed then auraMerge.ToolPower(tool) else tool.Power)
 		end
 	end
-	for _, cosmetic in Cosmetics.Auras do
-		if cosmetic.TargetZones[1] <= zone and zone <= cosmetic.TargetZones[2] then
-			aura = math.max(aura, cosmetic.Multiplier)
+	if not removed then
+		for _, cosmetic in Cosmetics.Auras do
+			if cosmetic.TargetZones[1] <= zone and zone <= cosmetic.TargetZones[2] then
+				aura = math.max(aura, cosmetic.Multiplier)
+			end
 		end
 	end
 	return if power > 0 then power * aura else nil

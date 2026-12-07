@@ -35,6 +35,9 @@
 -- les lignes clonées et ScreenGui.Enabled sont touchés (2.2, « Libre pour Ironix »), jamais un style ;
 -- l'effet d'échelle de Motion est passager. Seule exception, demandée par Clément (L-176, vague 58) :
 -- l'habillage de chaque carte selon son palier (Shared/ShopCardTier).
+-- L-645 (Features.AurasRemoved / AurasRemovedDev, Config/AuraMerge) : Power et Price de chaque carte sont la puissance et
+-- le prix de l'arme en jeu (compensés quand les auras sont retirées, ceux de Config/Tools sinon), réécrits à chaque mise
+-- à jour des lignes (ouverture, achat, équipement) et au changement de l'interrupteur.
 --
 -- API (client) :
 --   WeaponShopController.Open(anchor)
@@ -190,6 +193,37 @@ local function onOwnedForSound()
 	end
 end
 
+-- L-645 : Config/AuraMerge (retrait des auras), cherché au premier besoin ; absent (bancs à liste de modules fixe) :
+-- puissance et prix de Config/Tools.
+local auraMergeModule: any = nil
+local function auraMerge(): any
+	if auraMergeModule == nil then
+		local ok, result = pcall(function(): any
+			local module = Config:FindFirstChild("AuraMerge")
+			return if module ~= nil then (require :: any)(module) else nil
+		end)
+		auraMergeModule = if ok and type(result) == "table" then result else false
+	end
+	return if auraMergeModule ~= false then auraMergeModule else nil
+end
+
+-- Écrit `text` dans le TextLabel `name` de `root` s'il n'y est pas déjà.
+local function writeLabel(root: Instance, name: string, text: string)
+	local found = Find.path(root, name)
+	if found and found:IsA("TextLabel") and (found :: TextLabel).Text ~= text then
+		(found :: TextLabel).Text = text
+	end
+end
+
+-- Power et Price d'une carte : la puissance et le prix de l'arme en jeu (L-645 : compensés quand les auras sont retirées).
+local function writeStats(frame: Instance, tool: ToolDef)
+	local merge = auraMerge()
+	local power: number = if merge then merge.ToolPower(tool) else tool.Power
+	local price: number = if merge then merge.ToolPrice(tool) else tool.Price
+	writeLabel(frame, "Power", string.format(POWER_FORMAT, Format.short(power)))
+	writeLabel(frame, "Price", if price <= 0 then FREE_TEXT else Format.money(price))
+end
+
 local function refreshRows()
 	local current = screen
 	if current == nil then
@@ -198,6 +232,7 @@ local function refreshRows()
 	local owned = ownedSet()
 	local equipped = localPlayer:GetAttribute(EQUIPPED_ATTRIBUTE)
 	for _, row in current.rows do
+		writeStats(row.frame, row.tool)
 		local has = owned[row.tool.Id] == true
 		local buy = row.buy
 		if buy then
@@ -285,8 +320,7 @@ local function buildRow(template: GuiObject, tool: ToolDef, connections: { RBXSc
 	frame.Name = string.format("Tool_%02d_%s", tool.Order, tool.Id)
 	frame.LayoutOrder = tool.Order
 	setText(frame, "ItemName", tool.DisplayName)
-	setText(frame, "Power", string.format(POWER_FORMAT, Format.short(tool.Power)))
-	setText(frame, "Price", if tool.Price <= 0 then FREE_TEXT else Format.money(tool.Price))
+	writeStats(frame, tool) -- L-645 : puissance et prix en jeu
 	-- Enfant direct d'abord (une autre « Icon » plus bas, dans un bouton, n'est pas celle-ci).
 	local icon = frame:FindFirstChild("Icon") or Find.path(frame, "Icon")
 	if icon and (icon:IsA("ImageLabel") or icon:IsA("ImageButton")) then
@@ -562,6 +596,11 @@ function WeaponShopController.Start()
 	localPlayer:GetAttributeChangedSignal(OWNED_ATTRIBUTE):Connect(onOwnedForSound)
 	localPlayer:GetAttributeChangedSignal(EQUIPPED_ATTRIBUTE):Connect(refreshRows)
 	RunService.Heartbeat:Connect(onHeartbeat)
+	-- L-645 : interrupteur AurasRemoved changé pendant la partie (Shared/LiveFeatures) : puissances et prix réécrits.
+	local merge = auraMerge()
+	if merge ~= nil then
+		merge.OnChanged(refreshRows)
+	end
 
 	CollectionService:GetInstanceAddedSignal(SHOP_TAG):Connect(attach)
 	CollectionService:GetInstanceRemovedSignal(SHOP_TAG):Connect(detach)
