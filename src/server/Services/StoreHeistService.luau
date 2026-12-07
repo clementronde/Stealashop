@@ -787,6 +787,21 @@ StoreHeistService.Stealth = (function(): any
 	}
 end)()
 
+-- L-635 (Clément 07/12, réponse C à L-618 ; Features.StoreNoLateEntry / StoreNoLateEntryDev) : sur la table du module
+-- (plafond de 200 registres). Allumé : après le chrono, plus aucun nouveau joueur n'entre, même vitrine cassée et intrus
+-- dedans (retire le point (3) de L-616) ; le refusé est fermé pour lui (Locked, rideau local) jusqu'à la réouverture.
+-- Lu à chaque entrée (stepEntries ; LiveFeatures.Hot). Coupé : exactement comme avant.
+StoreHeistService.NoLateEntry = (function(): () -> boolean
+	local f = Features :: any
+	local isDev = false
+	pcall(function()
+		isDev = (require(Shared.Config.ProductIds) :: any).IsDev == true
+	end)
+	return function(): boolean
+		return f.StoreNoLateEntry == true or (f.StoreNoLateEntryDev == true and isDev)
+	end
+end)()
+
 -- 05/12 (Cantin : « les colis des camions doivent avoir un ui de luck pareil que selon leur zones comme tous les autres
 -- colis, juste il n'y a pas l'anim » ; Features.TruckBoxZoneLuck / TruckBoxZoneLuckDev, avec ZoneLuckScale) : sur la table
 -- du module (plafond de 200 registres). ZoneFor(store, box) : la zone de l'échelle d'affichage de la luck d'un colis de
@@ -2351,8 +2366,10 @@ local function stepEntries(store: Store)
 			end
 			-- L-616 (Cantin, 05/12) : après le chrono, on entre encore tant que la vitrine est cassée et qu'un intrus est dedans ;
 			-- le magasin se ferme normalement au départ du dernier. Un joueur fermé pour lui (Locked) reste dehors.
+			-- L-635 (Features.StoreNoLateEntry) : cette entrée tardive est retirée ; après le chrono, plus personne n'entre.
 			local stealth = StoreHeistService.Stealth.On()
-			if not store.ChronoOver or (stealth and StoreHeistService.StealthOccupied(store)) then
+			local noLate = StoreHeistService.NoLateEntry()
+			if not store.ChronoOver or (stealth and not noLate and StoreHeistService.StealthOccupied(store)) then
 				store.Entered[player] = true
 				store.Helpers[player] = true
 				log(`{player.Name} entre dans {store.Id}`)
@@ -2360,6 +2377,12 @@ local function stepEntries(store: Store)
 				moveOut(store, player, root, humanoid)
 				-- L-616 : « le rideau est tombé » seulement quand il l'est vraiment.
 				Net.Server.Notify:Fire(player, if stealth and not store.ShutterDown then MESSAGES.Closing else MESSAGES.Closed, "Warning")
+				if noLate then
+					-- L-635 : fermé pour lui (rideau local, ClosedStores) jusqu'à la réouverture ; stepLocks le ressort sans message.
+					store.Locked[player] = "Closed"
+					publishClosed(player)
+					log(`{player.Name} arrivé après le chrono : {store.Id} fermé pour lui jusqu'à la réouverture (L-635)`)
+				end
 			end
 		elseif store.Entered[player] then
 			store.Locked[player] = "Closed"

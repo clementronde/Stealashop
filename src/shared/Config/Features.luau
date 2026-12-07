@@ -1168,6 +1168,16 @@ local Features = {
 	StoreStealth = false,
 	-- L-616 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	StoreStealthDev = true,
+	-- L-635 (Clément 07/12, réponse C à L-618 ; accord de Cantin le 07/12) : après les Balance.Heist.Duration s du chrono,
+	-- un magasin PNJ n'accepte plus de nouveau joueur, même vitrine cassée et intrus dedans (retire le point (3) de L-616 :
+	-- avec un seul vigile par magasin, un joueur faible entrait derrière un joueur fort et repartait sans poursuite). Le
+	-- joueur refusé est sorti devant la vitrine avec le message existant et le magasin est fermé pour lui (rideau local,
+	-- attribut ClosedStores) jusqu'à la réouverture ; ceux qui sont dedans à la fin du chrono gardent leur liberté. Le
+	-- reste du braquage sous surveillance (StoreStealth) ne change pas. Lu à chaque entrée (Shared/LiveFeatures,
+	-- StoreHeistService.NoLateEntry). Éteint en PROD (décision C2) ; false = l'entrée d'aujourd'hui, exactement.
+	StoreNoLateEntry = false,
+	-- L-635 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	StoreNoLateEntryDev = true,
 	-- Cantin (06/12 : « quand on a récupéré l'item après un colis, il ne faut plus que le magasin soit noir à
 	-- l'intérieur ») : avec StoreStealth, dès que le joueur porte un objet (attribut Carrying de CarryService), son image
 	-- assombrie revient au neutre en fondu (Guards.Stealth.Darkness.FadeOut) et ne se rassombrit pas tant qu'il porte,
