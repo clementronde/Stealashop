@@ -1,75 +1,72 @@
 --!strict
--- ChaseLogCourse (partagé, Cantin 07/12 : « prépare un parcours court avec cinq gestes, dans cet ordre : demi-tour droit
--- sur lui, demi-tour légèrement décalé pour voir s'il me coupe la route, crochet large, arrêt en terrain dégagé, arrêt
--- près d'un rayon. Prépare les logs pour retrouver aussi les captures manquées ») : outil de test TEMPORAIRE de la
--- poursuite du vigile de magasin (Features.ChaseIntercept, ChaseStopCatch), en Studio et dans les jeux DEV et TEST
--- seulement. Rien n'est posé dans la place : quand le serveur pose workspace:SetAttribute("ChaseLog", true) (barre de
--- commande, côté serveur), le relevé [ChaseLog] du serveur (Guard/ChaseLog) et celui du client (ChaseLogController :
--- repères au sol, relevé [ChaseLogClient]) démarrent ; attribut retiré : tout s'arrête.
+-- ChaseLogCourse (partagé, Cantin 07/12 soir : parcours court « en pleine rue » et « près d'un rayon » pour rejouer la
+-- poursuite à courte distance du vigile de magasin) : outil de test TEMPORAIRE et FACULTATIF (Features.
+-- ChaseCloseIntercept, ChaseIntercept, ChaseStopCatch), en Studio et dans les jeux DEV et TEST seulement. Rien n'est posé
+-- dans la place : quand le serveur pose workspace:SetAttribute("ChaseLog", true) (barre de commande, VUE SERVEUR), le
+-- relevé minimal [ChaseLog] du serveur (Guard/ChaseLog : une ligne par contact ou quasi-contact) et celui du client
+-- (ChaseLogController : repères au sol, une ligne [ChaseLogClient] par contact de l'image) démarrent ; attribut retiré :
+-- tout s'arrête. Aucun relevé ne dépend des repères ni de l'ordre des gestes.
 --
 -- Les repères sont calculés par le serveur (Guard/ChaseLog : rayons pour trouver le milieu de la rue et le sol) et
--- publiés dans l'attribut MarkersAttribute du Workspace ; le client les dessine tels quels. Devant la Supérette
--- (STORE_Z1_Superette), dans la rue, le long du couloir en s'éloignant de la zone safe :
---   1  au bout : demi-tour droit sur lui ;          2  près de la vitrine : demi-tour légèrement décalé ;
---   3  au bout, à côté du 1 : crochet large ;       4  au milieu : arrêt net en terrain dégagé ;
---   5 et 5B  dans la Supérette, de part et d'autre du rayon A : arrêt contre le rayon (même côté que lui, ou le rayon
---            entre vous).
--- workspace:SetAttribute("ChaseLogHere", true) repose les repères 1 à 4 devant le premier joueur, dans le sens de son
+-- publiés dans l'attribut MarkersAttribute du Workspace ; le client les dessine tels quels :
+--   RUE et RUE 2   dans la rue devant la Supérette (STORE_Z1_Superette), au milieu, RUE près de la vitrine et RUE 2
+--                  LaneLength studs plus loin en s'éloignant de la zone safe : terrain dégagé ;
+--   RAYON et RAYON B   dans la Supérette, de part et d'autre du rayon A.
+-- Les six gestes à faire quand le vigile est sur le joueur, dans la rue puis autour du rayon (Gestures) : demi-tour
+-- droit sur lui ; demi-tour décalé vers son épaule ; cercle serré autour de lui ; grande courbe ; changements de côté
+-- répétés ; arrêt net.
+-- workspace:SetAttribute("ChaseLogHere", true) repose les repères de la rue devant le premier joueur, dans le sens de son
 -- regard (pour choisir soi-même un endroit dégagé).
--- Le numéro de geste est donné par le serveur (attribut GestureAttribute du Player) : hors poursuite, marcher sur un
--- repère choisit son geste ; en poursuite, seul le repère du geste suivant compte ; après une capture, la poursuite
--- suivante ouvre le geste suivant ; workspace:SetAttribute("ChaseLogGesture", N) le force.
 --
 -- API :
---   ChaseLogCourse.Attribute, StartAttribute, GestureAttribute, DumpAttribute, MarkersAttribute, HereAttribute, StoreName
---   ChaseLogCourse.Gestures                                  texte de chaque geste (1 à 5)
+--   ChaseLogCourse.Attribute, StartAttribute, DumpAttribute, MarkersAttribute, HereAttribute, StoreName
+--   ChaseLogCourse.Gestures                                  texte de chaque geste (1 à 6)
 --   ChaseLogCourse.Allowed() -> boolean                      Studio, ou jeu DEV et TEST (Config/ProductIds.IsDev)
---   ChaseLogCourse.Street(origin, outward, along, floorY, far?) -> { Marker }   repères 1 à 4 (calcul pur)
---   ChaseLogCourse.Shelf(store) -> { Marker }                repères 5 et 5B (rayon A de la Supérette), vide sans lui
+--   ChaseLogCourse.Street(origin, outward, along, floorY, far?) -> { Marker }   repères RUE et RUE 2 (calcul pur)
+--   ChaseLogCourse.Shelf(store) -> { Marker }                repères RAYON et RAYON B (rayon A de la Supérette), vide sans lui
 --   ChaseLogCourse.Encode(markers) -> string, ChaseLogCourse.Decode(text) -> { Marker }
---   ChaseLogCourse.Hit(markers, from, to, radius) -> Marker?  repère croisé par le trajet [from, to] (le plus proche)
 
 local RunService = game:GetService("RunService")
 
 export type Marker = {
-	key: string, -- "1", "2", "3", "4", "5", "5B"
-	gesture: number,
+	key: string, -- "RUE", "RUE 2", "RAYON", "RAYON B"
+	gesture: number, -- 0 (gardé pour le format publié)
 	text: string,
 	position: Vector3, -- au sol
 	color: Color3,
+	shelf: boolean?, -- repère du rayon (gardé par ChaseLogHere)
 }
 
 local ChaseLogCourse = {}
 
-ChaseLogCourse.Attribute = "ChaseLog" -- Workspace : true = relevé et parcours allumés
+ChaseLogCourse.Attribute = "ChaseLog" -- Workspace : true = relevé et repères allumés
 ChaseLogCourse.StartAttribute = "ChaseLogAt" -- Workspace : heure du serveur du début du relevé (posée par Guard/ChaseLog)
-ChaseLogCourse.GestureAttribute = "ChaseLogGesture" -- Player : geste en cours (posé par Guard/ChaseLog) ; Workspace : geste forcé
-ChaseLogCourse.DumpAttribute = "ChaseLogDump" -- Workspace : numéro d'un geste dont les lignes gardées sont réécrites d'un bloc
+ChaseLogCourse.DumpAttribute = "ChaseLogDump" -- Workspace : n'importe quelle valeur = les lignes gardées sont réécrites d'un bloc
 ChaseLogCourse.MarkersAttribute = "ChaseLogMarkers" -- Workspace : repères publiés par le serveur (Encode)
-ChaseLogCourse.HereAttribute = "ChaseLogHere" -- Workspace : true = repères 1 à 4 reposés devant le premier joueur
+ChaseLogCourse.HereAttribute = "ChaseLogHere" -- Workspace : true = repères de la rue reposés devant le premier joueur
 ChaseLogCourse.StoreName = "STORE_Z1_Superette"
 
 ChaseLogCourse.Gestures = {
 	[1] = "demi-tour droit sur lui",
-	[2] = "demi-tour légèrement décalé",
-	[3] = "crochet large",
-	[4] = "arrêt en terrain dégagé",
-	[5] = "arrêt près d'un rayon",
+	[2] = "demi-tour décalé vers son épaule",
+	[3] = "cercle serré autour de lui",
+	[4] = "grande courbe",
+	[5] = "changements de côté répétés",
+	[6] = "arrêt net",
 } :: { [number]: string }
 
 local END_NAME = "Shelf_A_EndA"
 local SPINE_NAMES = { "Shelf_A_Spine", "Shelf_A_Top" }
-local NEAR = 15 -- repère 2 : à cette distance du point de départ, le long de la rue (studs)
-local FAR = 120 -- repères 1 et 3 : au bout (studs)
-local ASIDE = 5 -- repères 1 et 3 : de part et d'autre de l'axe (studs)
-local SHELF_GAP = 2.5 -- repères 5 et 5B : à cette distance de la face du rayon (studs)
+local NEAR = 15 -- repère RUE : à cette distance du point de départ, le long de la rue (studs)
+local LANE = 60 -- repère RUE 2 : aussi loin du repère RUE (studs), si la rue est libre
+local SHELF_GAP = 2.5 -- repères du rayon : à cette distance de la face du rayon (studs)
 local SHELF_ALONG = 10 -- et à cette distance du bout avant du rayon (studs)
 
 local BLUE = Color3.fromRGB(70, 170, 255)
-local ORANGE = Color3.fromRGB(255, 160, 40)
-local RED = Color3.fromRGB(255, 70, 60)
-local GREEN = Color3.fromRGB(80, 220, 110)
 local PURPLE = Color3.fromRGB(190, 120, 255)
+
+local STREET_TEXT = "RUE : demi-tour, épaule, cercle, courbe, côtés, arrêt"
+local SHELF_TEXT = "RAYON : les mêmes gestes autour du rayon"
 
 local function flat(v: Vector3): Vector3
 	return Vector3.new(v.X, 0, v.Z)
@@ -88,26 +85,23 @@ function ChaseLogCourse.Allowed(): boolean
 	return ok and type(ids) == "table" and (ids :: any).IsDev == true
 end
 
--- Repères 1 à 4 : `origin` au milieu de la rue devant la vitrine, `along` le long de la rue (en s'éloignant de la zone
--- safe), `outward` en travers ; `far` : longueur libre le long de la rue (au plus FAR).
-function ChaseLogCourse.Street(origin: Vector3, outward: Vector3, along: Vector3, floorY: number, far: number?): { Marker }
+-- Repères RUE et RUE 2 : `origin` au milieu de la rue devant la vitrine, `along` le long de la rue (en s'éloignant de la
+-- zone safe), `outward` en travers ; `far` : longueur libre le long de la rue.
+function ChaseLogCourse.Street(origin: Vector3, _outward: Vector3, along: Vector3, floorY: number, far: number?): { Marker }
 	local a = if flat(along).Magnitude > 1e-3 then flat(along).Unit else Vector3.new(1, 0, 0)
-	local o = if flat(outward).Magnitude > 1e-3 then flat(outward).Unit else Vector3.new(0, 0, 1)
-	local last = math.clamp(far or FAR, NEAR + 30, FAR)
-	local function at(alongStuds: number, across: number): Vector3
-		local p = origin + a * alongStuds + o * across
+	local last = math.clamp(far or (NEAR + LANE), NEAR + 20, NEAR + LANE)
+	local function at(alongStuds: number): Vector3
+		local p = origin + a * alongStuds
 		return Vector3.new(p.X, floorY, p.Z)
 	end
 	return {
-		{ key = "1", gesture = 1, text = "1 demi-tour droit sur lui", position = at(last, -ASIDE), color = BLUE },
-		{ key = "2", gesture = 2, text = "2 demi-tour décalé : passe à 4-6 studs de lui", position = at(NEAR, 0), color = ORANGE },
-		{ key = "3", gesture = 3, text = "3 crochet large : contourne-le à plus de 10 studs", position = at(last, ASIDE), color = RED },
-		{ key = "4", gesture = 4, text = "4 arrêt net ici (terrain dégagé)", position = at((NEAR + last) / 2, 0), color = GREEN },
+		{ key = "RUE", gesture = 0, text = STREET_TEXT, position = at(NEAR), color = BLUE },
+		{ key = "RUE 2", gesture = 0, text = "RUE 2 : terrain dégagé jusqu'ici", position = at(last), color = BLUE },
 	}
 end
 
--- Repères 5 et 5B : de part et d'autre du rayon A de la Supérette (Shelf_A_EndA, Shelf_A_Spine), comme les repères de
--- Shared/GuardNoticeCourse ; 5 côté allée centrale (côté de la vitrine), 5B côté allée extérieure.
+-- Repères RAYON et RAYON B : de part et d'autre du rayon A de la Supérette (Shelf_A_EndA, Shelf_A_Spine), comme les
+-- repères de Shared/GuardNoticeCourse ; RAYON côté allée centrale (côté de la vitrine), RAYON B côté allée extérieure.
 function ChaseLogCourse.Shelf(store: Instance): { Marker }
 	local endA = store:FindFirstChild(END_NAME, true)
 	if endA == nil or not endA:IsA("BasePart") then
@@ -142,8 +136,8 @@ function ChaseLogCourse.Shelf(store: Instance): { Marker }
 		return Vector3.new(p.X, floorY, p.Z)
 	end
 	return {
-		{ key = "5", gesture = 5, text = "5 arrêt contre le rayon", position = at(half + SHELF_GAP, SHELF_ALONG), color = PURPLE },
-		{ key = "5B", gesture = 5, text = "5B le même, de l'autre côté du rayon", position = at(-(half + SHELF_GAP), SHELF_ALONG), color = PURPLE },
+		{ key = "RAYON", gesture = 0, text = SHELF_TEXT, position = at(half + SHELF_GAP, SHELF_ALONG), color = PURPLE, shelf = true },
+		{ key = "RAYON B", gesture = 0, text = "RAYON B : l'autre côté du rayon", position = at(-(half + SHELF_GAP), SHELF_ALONG), color = PURPLE, shelf = true },
 	}
 end
 
@@ -175,23 +169,6 @@ function ChaseLogCourse.Decode(text: any): { Marker }
 		end
 	end
 	return list
-end
-
--- Le repère dont le centre est à `radius` studs au plus (à plat) du trajet [from, to] ; le plus proche s'il y en a plusieurs.
-function ChaseLogCourse.Hit(markers: { Marker }, from: Vector3, to: Vector3, radius: number): Marker?
-	local best: Marker? = nil
-	local bestDistance = radius
-	local move = flat(to - from)
-	local length2 = move:Dot(move)
-	for _, marker in markers do
-		local rel = flat(marker.position - from)
-		local t = if length2 > 1e-9 then math.clamp(rel:Dot(move) / length2, 0, 1) else 0
-		local distance = (rel - move * t).Magnitude
-		if distance <= bestDistance then
-			best, bestDistance = marker, distance
-		end
-	end
-	return best
 end
 
 return ChaseLogCourse

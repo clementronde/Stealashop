@@ -1,25 +1,20 @@
 --!strict
--- ChaseLogController (client, Cantin 07/12 : « prépare un parcours court avec cinq gestes […] Pour les arrêts, relève le
--- freinage, le premier contact apparent et la décision du serveur ») : outil de test TEMPORAIRE de la poursuite du vigile
--- de magasin (Features.ChaseIntercept, ChaseStopCatch), en Studio et dans les jeux DEV et TEST seulement. Rien n'est posé
--- dans la place ni envoyé au serveur, rien n'est décidé ici. Quand le serveur pose workspace:SetAttribute("ChaseLog", true)
--- (barre de commande, côté serveur), ce client :
---   - dessine chez lui, dans un dossier ChaseLogCourse du Workspace, les repères numérotés publiés par le serveur
---     (attribut ChaseLogMarkers, Shared/ChaseLogCourse : 1 à 4 dans la rue devant la Supérette, 5 et 5B contre le rayon A) ;
---   - écrit dans sa sortie ce que CE joueur voit de son vigile, là où son image est à l'écran (place répliquée + écart de
---     GuardViewController : image freinée et pas de côté) :
---       [ChaseLogClient] <s> G<geste> ARRÊT local / DÉPART local            le joueur s'arrête, repart
---       [ChaseLogClient] <s> G<geste> DEMI-TOUR local                       son client reconnaît qu'il revient vers le vigile
---       [ChaseLogClient] <s> G<geste> CONTACT apparent                      premier contact visible (distance entre centres)
---       [ChaseLogClient] <s> G<geste> RETENUE / RETENUE finie sans capture  sa marche est retenue au contact (ContactHold)
---       [ChaseLogClient] <s> G<geste> CAPTURE reçue                         il est immobilisé (la décision du serveur arrive)
---       [ChaseLogClient] <s> G<geste> PASSAGE                               il est passé près de l'image sans capture
---     <s> : secondes depuis le début du relevé, en heure du serveur (la même base que [ChaseLog] du serveur) ; geste :
---     l'attribut ChaseLogGesture de son Player, posé par le serveur ;
---   - à chaque changement de geste, un résumé.
+-- ChaseLogController (client, Cantin 07/12 soir : « réserve les logs aux cas où ils aident à expliquer un problème
+-- précis, par exemple si tu vois le vigile te toucher et que la capture ne se déclenche pas ») : outil de test TEMPORAIRE
+-- et MINIMAL de la poursuite du vigile de magasin (Features.ChaseCloseIntercept, ChaseIntercept, ChaseStopCatch), en
+-- Studio et dans les jeux DEV et TEST seulement. Rien n'est posé dans la place ni envoyé au serveur, rien n'est décidé
+-- ici. Quand le serveur pose workspace:SetAttribute("ChaseLog", true) (barre de commande, VUE SERVEUR), ce client :
+--   - dessine chez lui, dans un dossier ChaseLogCourse du Workspace, les repères facultatifs publiés par le serveur
+--     (attribut ChaseLogMarkers, Shared/ChaseLogCourse : RUE et RUE 2 devant la Supérette, RAYON et RAYON B) ;
+--   - écrit UNE ligne par contact ou quasi-contact de l'image de son vigile (place répliquée + écart de
+--     GuardViewController : image freinée, fantôme de l'interception), quand elle vient à NEAR studs de lui :
+--       [ChaseLogClient] <s> image du vigile au plus près à N studs (image (x, z), moi (x, z)), fantôme engagé ou non,
+--       retenue de ma marche ou non, CAPTURE reçue (délai après le contact) ou pas de capture
+--     <s> : secondes depuis le début du relevé, en heure du serveur : la même base que la ligne [ChaseLog] du serveur
+--     pour le même contact, qui donne la place jugée (à comparer à l'image d'ici).
 -- Attribut retiré : tout est effacé et plus rien ne tourne (aucune connexion par image).
--- Relecture : workspace:SetAttribute("ChaseLogDump", N) côté serveur réécrit d'un bloc, chez ce client aussi, les lignes
--- gardées du geste N.
+-- Relecture : workspace:SetAttribute("ChaseLogDump", true) côté serveur réécrit d'un bloc, chez ce client aussi, les
+-- lignes gardées. Un attribut tapé dans la vue Client ne part pas au serveur : une ligne le dit.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -32,52 +27,47 @@ local Course = require(Shared:WaitForChild("ChaseLogCourse")) :: any
 local FOLDER_NAME = "ChaseLogCourse"
 local ACTIVE_FOLDER = "ActiveGuards" -- GuardService
 local TARGET_ATTRIBUTE = "TargetUserId" -- GuardService
-local STORE_MAX = 3000 -- lignes gardées pour la relecture d'un geste, au plus
-local CONTACT = 3.5 -- contact apparent : image du vigile à cette distance au plus (studs entre centres)
-local CONTACT_OUT = 6 -- le contact est fini au-delà (studs)
-local NEAR = 15 -- passage : image venue à moins de ceci (studs)
-local STILL = 2 -- joueur à l'arrêt sous cette vitesse (studs/s ; Chase.ClientView.StillSpeed)
+local KEEP = 200 -- lignes gardées pour la relecture
+local NEAR = 6 -- contact ou quasi-contact : image du vigile à cette distance au plus (studs entre centres ; 1,5 × la portée d'épaule)
+local QUIET = 0.3 -- le contact est fini quand l'image est restée plus loin ce temps (s)
+local SERVER_WAIT = 1.5 -- sans réponse du serveur après ce temps, l'attribut a été tapé côté client (s)
 
 local ChaseLogController = {}
+
+type Episode = {
+	nearest: number,
+	stamp: number,
+	clock: number, -- os.clock du plus près
+	image: Vector3?,
+	mine: Vector3,
+	speed: number,
+	ghost: boolean, -- fantôme de l'interception engagé pendant le contact
+	offset: number, -- écart de l'image à la vraie place, au plus près
+	heldAt: number?, -- os.clock du début de la retenue de la marche
+	lastNearAt: number,
+}
 
 local player = Players.LocalPlayer
 local folder: Folder? = nil
 local drawn: any = nil -- texte des repères dessinés
 local stepLink: RBXScriptConnection? = nil
-local gesture = 0
-local stored: { [number]: { string } } = {}
-local storedCount = 0
--- État du relevé (remis à zéro à chaque changement de geste ou de poursuivant).
-local counts = { stops = 0, turns = 0, contacts = 0, holds = 0, captures = 0, passes = 0 }
-local stillAt: number? = nil
-local turnAt: number? = nil
-local turnSide = 0
-local contactAt: number? = nil
-local heldAt: number? = nil
+local lines: { string } = {}
+local episode: Episode? = nil
 local caught = false
-local nearMin: number? = nil
-local nearTurn = false
+local startedAt = 0 -- os.clock de l'allumage (attente du serveur)
+local warnedLocal = false
 
-local function say(number: number, text: string)
+local function say(text: string)
 	print(text)
-	if storedCount < STORE_MAX then
-		local list = stored[number]
-		if list == nil then
-			list = {}
-			stored[number] = list
-		end
-		table.insert(list, text)
-		storedCount += 1
+	table.insert(lines, text)
+	while #lines > KEEP do
+		table.remove(lines, 1)
 	end
 end
 
 local function stamp(): number
 	local at = Workspace:GetAttribute(Course.StartAttribute)
 	return if type(at) == "number" then Workspace:GetServerTimeNow() - at else 0
-end
-
-local function line(text: string)
-	say(gesture, string.format("[ChaseLogClient] %.3f G%d %s", stamp(), gesture, text))
 end
 
 local function guardView(): any
@@ -104,7 +94,7 @@ local function marker(parent: Instance, position: Vector3, text: string, color: 
 	disc.Transparency = 0.25
 	disc.Parent = parent
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(300, 40)
+	gui.Size = UDim2.fromOffset(420, 40)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, 4, 0)
 	gui.AlwaysOnTop = true
 	gui.MaxDistance = 400
@@ -143,20 +133,6 @@ local function draw()
 	folder = parent
 end
 
-local function closeGesture()
-	if counts.stops + counts.turns + counts.contacts + counts.holds + counts.captures + counts.passes > 0 then
-		line(string.format("résumé : arrêts %d, demi-tours reconnus ici %d, contacts apparents %d, retenues %d, captures reçues %d, passages sans capture %d",
-			counts.stops, counts.turns, counts.contacts, counts.holds, counts.captures, counts.passes))
-	end
-	counts = { stops = 0, turns = 0, contacts = 0, holds = 0, captures = 0, passes = 0 }
-end
-
-local function resetChase()
-	turnAt, contactAt, heldAt, nearMin = nil, nil, nil, nil
-	turnSide = 0
-	nearTurn = false
-end
-
 local function chaser(): Model?
 	local active = Workspace:FindFirstChild(ACTIVE_FOLDER)
 	if active then
@@ -169,149 +145,118 @@ local function chaser(): Model?
 	return nil
 end
 
+-- Écrit la ligne du contact fini. `captured` : la capture est arrivée (ma marche est passée à 0).
+local function close(current: Episode, captured: boolean, now: number)
+	episode = nil
+	local image = current.image
+	-- Textes dans des locales annotées : le nouveau solveur perd le type des autres arguments de string.format devant une
+	-- valeur rétrécie ou un « if … then … else ».
+	local imageText: string = if image then string.format("(%.1f, %.1f)", image.X, image.Z) else "non suivie"
+	local heldText: string = if current.heldAt ~= nil then string.format("ma marche retenue %.3f s après le plus près", (current.heldAt :: number) - current.clock) else "pas de retenue"
+	local captureText: string = if captured then string.format("CAPTURE reçue %.3f s après le plus près", now - current.clock) else "pas de capture"
+	say(string.format("[ChaseLogClient] %.3f image du vigile au plus près à %.2f studs (image %s, moi (%.1f, %.1f), ma vitesse %.1f studs/s) ; fantôme %s, image à %.1f studs de la vraie place ; %s ; %s",
+		current.stamp, current.nearest, imageText, current.mine.X, current.mine.Z, current.speed,
+		if current.ghost then "engagé" else "non engagé", current.offset, heldText, captureText))
+end
+
 local function step()
 	draw()
-	local at = stamp()
-	local current = player:GetAttribute(Course.GestureAttribute)
-	local number: number = if type(current) == "number" then current :: number else 0
-	if number ~= gesture then
-		closeGesture()
-		gesture = number
+	local now = os.clock()
+	-- Attribut tapé dans la vue Client : le serveur ne l'a pas (pas d'heure de début publiée).
+	if not warnedLocal and Workspace:GetAttribute(Course.StartAttribute) == nil and now - startedAt > SERVER_WAIT then
+		warnedLocal = true
+		print("[ChaseLogClient] le serveur n'a pas allumé le relevé : workspace:SetAttribute(\"ChaseLog\", true) se tape dans la vue SERVEUR de Studio (un attribut posé côté client n'y arrive pas)")
 	end
 	local character = player.Character
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
 	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
 	if root == nil or not root:IsA("BasePart") or humanoid == nil then
-		resetChase()
+		episode = nil
 		return
 	end
-	local velocity = root.AssemblyLinearVelocity
-	local speed = math.sqrt(velocity.X * velocity.X + velocity.Z * velocity.Z)
-	-- Capture reçue : immobilisé par le serveur (sa marche passe à 0).
-	local stunned = humanoid.WalkSpeed <= 0
+	local stunned = humanoid.WalkSpeed <= 0 -- capture reçue : immobilisé par le serveur
+	local current = episode
+	if stunned then
+		if not caught then
+			caught = true
+			if current ~= nil then
+				close(current, true, now)
+			else
+				say(string.format("[ChaseLogClient] %.3f CAPTURE reçue sans contact de l'image avant (image à plus de %d studs)", stamp(), NEAR))
+			end
+		end
+		return
+	end
+	caught = false
 	local model = chaser()
 	local view = guardView()
 	-- Distance à l'image du vigile : celle que GuardViewController a calculée à son dernier pas (les deux places lues au
-	-- même instant : ce relevé peut tourner avant lui dans l'image, la vraie place du vigile aurait alors une image
-	-- d'avance sur l'écart affiché) ; sans elle (image non suivie) : vraie place + écart.
+	-- même instant) ; sans elle (image non suivie) : vraie place + écart.
 	local distance: number? = nil
+	local image: Vector3? = nil
+	local offset = 0
+	local ghost = false
 	if model then
 		local readGap: any = if view then view.GetGap else nil
+		local readImage: any = if view then view.GetImage else nil
+		local readClose: any = if view then view.GetClose else nil
 		local gap: any = if readGap then (readGap :: any)(model) else nil
 		local guardRoot = model:FindFirstChild("HumanoidRootPart")
+		if readImage then
+			image = (readImage :: any)(model)
+		end
+		if readClose then
+			ghost, offset = (readClose :: any)(model)
+		end
 		if type(gap) == "number" then
 			distance = gap :: number
 		elseif guardRoot and guardRoot:IsA("BasePart") then
-			local offset: Vector3 = if view then view.GetOffset(model) else Vector3.zero
-			local image = guardRoot.Position + offset
-			distance = math.sqrt((image.X - root.Position.X) ^ 2 + (image.Z - root.Position.Z) ^ 2)
+			local shift: Vector3 = if view then view.GetOffset(model) else Vector3.zero
+			local place = guardRoot.Position + shift
+			image = place
+			distance = math.sqrt((place.X - root.Position.X) ^ 2 + (place.Z - root.Position.Z) ^ 2)
 		end
 	end
-	-- Textes et nombres dans des locales annotées : le nouveau solveur perd le type des autres arguments de
-	-- string.format devant une valeur rétrécie (number? testé) ou un « if … then … else ».
-	local distanceText: string = if distance ~= nil then string.format("%.2f", distance :: number) else "?"
-	if stunned and not caught then
-		caught = true
-		counts.captures += 1
-		local contactText: string = if contactAt ~= nil then string.format(" ; %.3f s après le contact apparent", at - (contactAt :: number)) else " ; sans contact apparent avant"
-		local heldText: string = if heldAt ~= nil then string.format(" ; %.3f s après le début de la retenue", at - (heldAt :: number)) else " ; sans retenue"
-		line(string.format("CAPTURE reçue (immobilisé) : image du vigile à %s studs%s%s", distanceText, contactText, heldText))
-		resetChase()
-		stillAt = nil
-		return
-	elseif not stunned then
-		caught = false
-	end
-	if stunned then
+	if distance == nil or distance > NEAR then
+		if current ~= nil and (model == nil or now - current.lastNearAt > QUIET) then
+			close(current, false, now)
+		end
 		return
 	end
-	-- Arrêt et départ du joueur (un arrêt dû à la retenue de sa marche n'est pas un arrêt de sa part).
-	local held: boolean = view ~= nil and view.IsHeld() == true
-	if speed < STILL then
-		if stillAt == nil and model and not held then
-			stillAt = at
-			counts.stops += 1
-			line(string.format("ARRÊT local : image du vigile à %s studs", distanceText))
-		end
-	elseif stillAt ~= nil then
-		local stillFor: number = at - (stillAt :: number)
-		line(string.format("DÉPART local après %.3f s à l'arrêt : image du vigile à %s studs", stillFor, distanceText))
-		stillAt = nil
+	local gap: number = distance
+	if current == nil then
+		local fresh: Episode = { nearest = math.huge, stamp = stamp(), clock = now, mine = root.Position, speed = 0, ghost = false, offset = 0, lastNearAt = now }
+		episode = fresh
+		current = fresh
 	end
-	if model == nil or distance == nil then
-		resetChase()
-		return
+	local open = current :: Episode
+	open.lastNearAt = now
+	open.ghost = open.ghost or ghost
+	if gap < open.nearest then
+		local velocity = root.AssemblyLinearVelocity
+		open.nearest = gap
+		open.stamp = stamp()
+		open.clock = now
+		open.image = image
+		open.mine = root.Position
+		open.speed = math.sqrt(velocity.X * velocity.X + velocity.Z * velocity.Z)
+		open.offset = offset
 	end
-	local gap: number = distance :: number
-	-- Interception chez le client (pas de côté de l'image, GuardViewController). La fonction est lue dans une locale et
-	-- appelée par un cast : le nouveau solveur refuse l'appel d'un champ testé juste avant.
-	local active: boolean, sideStep: number = false, 0
-	local readIntercept: any = if view then view.GetIntercept else nil
-	if readIntercept then
-		active, sideStep = (readIntercept :: any)(model)
-	end
-	if active then
-		if turnAt == nil then
-			turnAt = at
-			turnSide = 0
-			counts.turns += 1
-			line(string.format("DEMI-TOUR local : mon client reconnaît que je reviens vers le vigile, image à %.1f studs, ma course à %.1f studs/s", gap, speed))
-		end
-		turnSide = math.max(turnSide, sideStep)
-		nearTurn = true
-	elseif turnAt ~= nil then
-		local turnFor: number = at - (turnAt :: number)
-		line(string.format("fin de l'interception locale après %.3f s : pas de côté de l'image %.1f studs au plus", turnFor, turnSide))
-		turnAt = nil
-	end
-	-- Contact apparent.
-	if gap <= CONTACT then
-		if contactAt == nil then
-			contactAt = at
-			counts.contacts += 1
-			local sideText: string = if sideStep > 0.05 then string.format(", après un pas de côté de %.1f studs", sideStep) else ""
-			line(string.format("CONTACT apparent : image du vigile à %.2f studs (centres), ma vitesse %.1f studs/s%s", gap, speed, sideText))
-		end
-	elseif gap > CONTACT_OUT and contactAt ~= nil then
-		local contactFor: number = at - (contactAt :: number)
-		line(string.format("contact fini sans capture après %.3f s : image à %.1f studs", contactFor, gap))
-		contactAt = nil
-	end
-	-- Retenue de la marche (ContactHold).
-	if held and heldAt == nil then
-		heldAt = at
-		counts.holds += 1
-		line(string.format("RETENUE : ma marche est retenue, image du vigile à %.2f studs", gap))
-	elseif not held and heldAt ~= nil then
-		local heldFor: number = at - (heldAt :: number)
-		line(string.format("RETENUE finie sans capture après %.3f s : image à %.2f studs", heldFor, gap))
-		heldAt = nil
-	end
-	-- Passage près de l'image sans capture.
-	if gap < NEAR then
-		local before: number = if nearMin ~= nil then nearMin :: number else gap
-		nearMin = math.min(before, gap)
-	elseif nearMin ~= nil then
-		counts.passes += 1
-		local nearest: number = nearMin :: number
-		local turnText: string = if nearTurn then " (interception locale en cours)" else " (sans interception locale)"
-		line(string.format("PASSAGE sans capture : image du vigile au plus près à %.2f studs%s", nearest, turnText))
-		nearMin = nil
-		nearTurn = false
+	if open.heldAt == nil and view ~= nil and view.IsHeld() == true then
+		open.heldAt = now
 	end
 end
 
 local function refresh()
 	local wanted = Workspace:GetAttribute(Course.Attribute) == true
 	if wanted and stepLink == nil then
-		gesture = 0
 		drawn = nil
-		table.clear(stored)
-		storedCount = 0
-		resetChase()
-		stillAt = nil
+		table.clear(lines)
+		episode = nil
 		caught = false
-		print("[ChaseLogClient] relevé allumé : repères 1 à 4 dans la rue devant la Supérette, 5 et 5B contre le rayon A")
+		startedAt = os.clock()
+		warnedLocal = false
+		print("[ChaseLogClient] relevé allumé : une ligne par contact de l'image du vigile ; repères facultatifs RUE (devant la Supérette) et RAYON")
 		stepLink = RunService.RenderStepped:Connect(function()
 			local ok, err = pcall(step :: any)
 			if not ok then
@@ -321,7 +266,7 @@ local function refresh()
 	elseif not wanted and stepLink then
 		stepLink:Disconnect()
 		stepLink = nil
-		closeGesture()
+		episode = nil
 		if folder then
 			folder:Destroy()
 			folder = nil
@@ -331,18 +276,25 @@ local function refresh()
 	end
 end
 
--- workspace:SetAttribute("ChaseLogDump", N) (côté serveur) : les lignes gardées du geste N sont réécrites d'un bloc.
+-- workspace:SetAttribute("ChaseLogDump", <n'importe quoi>) (côté serveur) : les lignes gardées sont réécrites d'un bloc.
+-- Le serveur retire l'attribut aussitôt après sa relecture : s'il reste posé, il a été tapé dans la vue Client.
 local function dump()
 	local wanted = Workspace:GetAttribute(Course.DumpAttribute)
-	if type(wanted) ~= "number" then
+	if wanted == nil then
 		return
 	end
-	local list: { string } = stored[wanted] or {}
-	print(string.format("[ChaseLogClient] --- relecture du geste %d : %d ligne(s) ---", wanted, #list))
-	for _, text in list do
+	print(string.format("[ChaseLogClient] --- relecture : %d ligne(s) gardée(s) ---", #lines))
+	for _, text in lines do
 		print(text)
 	end
-	print(string.format("[ChaseLogClient] --- fin de la relecture du geste %d ---", wanted))
+	print("[ChaseLogClient] --- fin de la relecture ---")
+	pcall(function()
+		task.delay(SERVER_WAIT, function()
+			if Workspace:GetAttribute(Course.DumpAttribute) ~= nil then
+				print("[ChaseLogClient] le serveur n'a pas relu ses lignes : workspace:SetAttribute(\"ChaseLogDump\", true) se tape dans la vue SERVEUR de Studio")
+			end
+		end)
+	end)
 end
 
 function ChaseLogController.Start()

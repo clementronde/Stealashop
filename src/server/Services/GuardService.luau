@@ -867,6 +867,16 @@ GuardService._StopCatch = (function(): any
 	end)
 	return if ok and type(result) == "table" then result else nil
 end)() :: any
+-- Cantin (07/12 soir, Features.ChaseCloseIntercept ; Guard/Close, Shared/ChaseClose) : poursuite d'interception à courte
+-- distance (le vigile que voit le joueur poursuivi est un fantôme rejoué ici, jugé par les règles de capture ; le vrai
+-- vigile court vers la place où il sera ; plus d'arrêt net anticipé). Même API que Guard/Intercept, qu'il remplace quand
+-- il est allumé (_InterceptOn le rend alors à sa place). Absent (faux arbres des bancs plus anciens) : comme avant.
+GuardService._Close = (function(): any
+	local ok, result = pcall(function(): any
+		return require((script.Parent :: any).Guard.Close)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)() :: any
 GuardService._InterceptOn = nil :: any
 GuardService._StopCatchOn = nil :: any
 -- Cantin (07/12) : relevé temporaire [ChaseLog] de la poursuite (Guard/ChaseLog ; attribut ChaseLog du Workspace, Studio
@@ -1930,10 +1940,32 @@ end
 -- magasin de jour en poursuite V3, interrupteur allumé), sinon nil : rien ne change. Champs et non locales.
 GuardService._InterceptOn = function(guard: Guard): any
 	local intercept: any = GuardService._Intercept
-	if intercept == nil or guard.chasePhase ~= "Law" or ruleKindOf(guard) ~= "Store" or GuardService._ClientView == nil then
+	if guard.chasePhase ~= "Law" or ruleKindOf(guard) ~= "Store" or GuardService._ClientView == nil then
+		return nil
+	end
+	-- Cantin 07/12 soir (Features.ChaseCloseIntercept, Guard/Close) : allumé, il remplace Guard/Intercept (même API), pour
+	-- la poursuite d'un voleur qui porte un objet seulement (Cantin : « dès que le joueur a un objet, c'est la poursuite
+	-- d'origine ») ; l'intrus sans objet (guard.intruder, ChaseIntruder) garde la poursuite d'aujourd'hui, et y passe dès
+	-- qu'il prend un objet (chaseStep remet guard.intruder à faux).
+	local close: any = GuardService._Close
+	if close ~= nil and close.On() and guard.intruder ~= true then
+		return close
+	end
+	if intercept == nil then
 		return nil
 	end
 	return if intercept.On() or intercept.Watching() then intercept else nil -- Watching : relevé [ChaseLog] seul, rien ne change
+end
+-- Cantin 07/12 soir (Guard/Close) : `intercept` (le module rendu par _InterceptOn, ou nil) est-il la poursuite
+-- d'interception à courte distance, fantôme engagé pour ce vigile ? Et son relevé du pas en cours (nil sinon). Les
+-- fonctions sont lues dans une locale et appelées par un cast (le nouveau solveur refuse l'appel d'un champ testé).
+GuardService._Charging = function(intercept: any, guard: any): boolean
+	local charging: any = if intercept then intercept.Charging else nil
+	return charging ~= nil and (charging :: any)(guard) == true
+end
+GuardService._CloseDetail = function(intercept: any, guard: any): any
+	local detail: any = if intercept then intercept.Detail else nil
+	return if detail ~= nil then (detail :: any)(guard) else nil
 end
 GuardService._StopCatchOn = function(guard: Guard): any
 	local stopCatch: any = GuardService._StopCatch
@@ -2414,8 +2446,31 @@ GuardService._LawSpeed = function(guard: Guard, player: Player, targetAt: Vector
 			speed = walk + (closeFactor :: number) * (speed - walk)
 		end
 	end
+	-- Cantin 07/12 soir (Features.ChaseCloseIntercept, Guard/Close) : la vitesse du duel (celle de cette loi pour un voleur
+	-- qui ne fuit plus : max(base, marche), CloseFactor compris sous le panneau) est donnée au fantôme rejoué par le
+	-- serveur et publiée pour le client du joueur poursuivi (attribut ChaseCloseSpeed du modèle).
+	local charging = false
+	-- Fonction lue dans une locale et appelée par un cast : le nouveau solveur refuse l'appel d'un champ testé juste avant.
+	local publish: any = if intercept then intercept.Publish else nil
+	if publish then
+		local factor: number? = nil
+		if ruleKindOf(guard) == "Store" and isPositiveNumber(closeFactor) and Zones[guard.zone] ~= nil
+			and GuardService._Switch and GuardService._Switch.On("ChaseCloseFactor")
+		then
+			local panel = Zones[guard.zone].SpeedRequired
+			if isPositiveNumber(panel) and effectiveSpeed(player) < panel then
+				factor = closeFactor
+			end
+		end
+		(publish :: any)(guard, base, walk, factor)
+		charging = (GuardService :: any)._Charging(intercept, guard) -- fantôme engagé : pas de borne d'arrivée (charge jusqu'au contact)
+		if charging then
+			-- Le vrai vigile revient sous son fantôme : surplus selon son écart à la place où il devrait être (Close.Catchup).
+			speed += intercept.Catchup(guard)
+		end
+	end
 	-- `:: any` : _LawMoving est défini plus bas dans ce fichier (champ, lu à l'exécution).
-	if GuardService._ClientView and (GuardService :: any)._LawMoving(guard, targetRoot) == true then
+	if GuardService._ClientView and not charging and (GuardService :: any)._LawMoving(guard, targetRoot) == true then
 		-- a487 (Chase.V3.AimLeadSeconds, Guard/ChaseLaw.Approach) : depuis qu'il vise au-delà du voleur (_LawAim), plus
 		-- rien ne l'arrête à la place où le joueur se voit (`targetAt`) : il s'en approche au plus à écart ÷ retard
 		-- compensé, en plus de la vitesse à laquelle le voleur s'éloigne, et n'y passe donc jamais avant la capture, que
@@ -2525,6 +2580,9 @@ local function startChase(guard: Guard, now: number)
 	end
 	if GuardService._StopCatch then
 		GuardService._StopCatch.Reset(guard)
+	end
+	if GuardService._Close then
+		GuardService._Close.Reset(guard, player, now) -- Cantin 07/12 soir : plus de fantôme d'une poursuite d'avant
 	end
 	local chaseLog: any = GuardService._ChaseLog
 	if chaseLog and chaseLog.On() and player and targetRoot then
@@ -2976,6 +3034,19 @@ local function catch(guard: Guard, player: Player)
 	local impactGuard = flat(guard.root.AssemblyLinearVelocity)
 	local runnerRoot = if player.Character then player.Character:FindFirstChild("HumanoidRootPart") else nil
 	local impactRunner = if runnerRoot and runnerRoot:IsA("BasePart") then flat(runnerRoot.AssemblyLinearVelocity) else nil
+	-- Cantin 07/12 soir (Guard/Close.Impact) : capture décidée sur le fantôme de l'interception : la projection part de ce
+	-- que le joueur a vu (la place où son vigile l'a attrapé, l'élan qu'il lui a vu), pas du vrai vigile, qui peut être
+	-- de l'autre côté de lui.
+	local ghostPlace: Vector3?, ghostRun: Vector3? = nil, nil
+	if GuardService._Close then
+		local place: any, run: any = GuardService._Close.Impact(guard, now)
+		ghostPlace = if typeof(place) == "Vector3" then place else nil
+		ghostRun = if typeof(run) == "Vector3" then run else nil
+	end
+	if ghostRun ~= nil then
+		local run: Vector3 = ghostRun
+		impactSpeed, impactGuard = run.Magnitude, run
+	end
 	-- Cantin 07/12 (Features.ChaseStopCatch, Guard/StopCatch) : son élan avant le freinage. Sur un voleur arrêté, le vigile
 	-- est déjà arrêté net à la capture (vitesse au choc 0) : la plus haute vitesse horizontale de sa dernière seconde est
 	-- écrite dans la sortie ; avec Chase.StopCatch.ThrowWithCharge, elle remplace la vitesse au choc du ragdoll. Lu ici,
@@ -3132,7 +3203,7 @@ local function catch(guard: Guard, player: Player)
 		-- a518 (L-426) : l'objet est tombé là où il était ; le voleur part en ragdoll, loin du vigile. Réussi : la poussée
 		-- du marqueur Impact n'a plus lieu (ejected) ; raté sans Catch livrée : la poussée d'avant, tout de suite.
 		if throw then
-			local from = guard.root.Position
+			local from = ghostPlace or guard.root.Position -- 07/12 soir : la place du fantôme si la capture s'est jugée sur lui
 			-- a600 : vitesse au choc et vitesse de poursuite de sa zone, lues par Guard/CatchRagdoll sous CatchThrowV2 seulement.
 			local zoneInfo = Zones[zone]
 			local impact = {
@@ -3465,12 +3536,16 @@ local function chaseInSight(guard: Guard, targetRoot: BasePart, targetHumanoid: 
 	local kneeDrop = targetHumanoid.HipHeight + targetRoot.Size.Y / 2 - KNEE_HEIGHT
 	local fresh = interceptPoint(guard, targetRoot, velocity, kneeDrop, targetAt)
 	local lawMoving = GuardService._LawMoving(guard, targetRoot)
-	if lawMoving and targetAt then
+	-- Cantin 07/12 soir (Features.ChaseCloseIntercept, Guard/Close) : fantôme engagé (`charging`), voleur arrêté compris :
+	-- le vrai vigile vise la place où le fantôme sera (pas d'arrêt StandOff studs avant un voleur à l'arrêt : c'est le
+	-- fantôme qui s'arrête au contact, et le vrai vigile le rejoint).
+	local intercept: any = if targetAt then (GuardService :: any)._InterceptOn(guard) else nil
+	local charging: boolean = (GuardService :: any)._Charging(intercept, guard)
+	local meet: Vector3? = nil
+	if targetAt and (lawMoving or charging) then
 		-- Cantin 07/12 (Features.ChaseIntercept, Guard/Intercept) : interception en cours (voleur qui revient vers lui) : le
 		-- point de rendez-vous, devant lui, au lieu de la position estimée (elle passait derrière lui avant le croisement
 		-- et _LawAim visait encore au-delà : il se retournait). nil (coupé, hors interception, zone safe, mur) : comme avant.
-		local intercept: any = (GuardService :: any)._InterceptOn(guard)
-		local meet: Vector3? = nil
 		if intercept then
 			local estimate = fresh
 			meet = intercept.Aim(guard, targetAt, targetRoot, targetHumanoid, function(): Vector3
@@ -3479,7 +3554,7 @@ local function chaseInSight(guard: Guard, targetRoot: BasePart, targetHumanoid: 
 		end
 		if meet then
 			fresh = meet
-		else
+		elseif lawMoving then
 			-- a487 (Chase.V3.AimLeadSeconds) : voleur qui avance : il vise au-delà de lui, sur la même droite (sinon son
 			-- Humanoid arrive au point visé entre deux visées et freine : un vigile plus rapide n'attrapait jamais).
 			fresh = GuardService._LawAim(guard, targetRoot, targetHumanoid, fresh, kneeDrop)
@@ -3489,7 +3564,7 @@ local function chaseInSight(guard: Guard, targetRoot: BasePart, targetHumanoid: 
 		-- f70c3b (T-217) : un poteau fin sur un de ses flancs : d'abord à côté de lui.
 		fresh = GuardService._Sidestep.Aim(guard.root.Position, fresh, 0.75 * guard.agentRadius, guard.rootHeight - KNEE_HEIGHT, rayParams, isInSafeZone)
 	end
-	if GuardService._ClientView and targetAt and not lawMoving then
+	if GuardService._ClientView and targetAt and not lawMoving and not (charging and meet ~= nil) then
 		-- a416 (Chase.ClientView) : il traverse le joueur ; droit sur un voleur à l'arrêt, il s'arrête StandOff studs avant.
 		-- a443 : pas en poursuite V3 sur un voleur qui avance encore (voir chaseStep).
 		fresh = GuardService._ClientView.StandOff(guard.root, targetRoot, fresh, targetAt)
@@ -3497,8 +3572,9 @@ local function chaseInSight(guard: Guard, targetRoot: BasePart, targetHumanoid: 
 	local nav: any = GuardService._NavOn()
 	if nav and not nav.Clear(guard, fresh) then
 		-- Cantin 06/12 (GuardNavV2) : le point visé (au-delà du voleur, à côté d'un poteau) n'a pas la place pour son corps :
-		-- droit sur le voleur, dont le passage vient d'être vérifié (chaseStep, Nav.Gate).
-		fresh = targetAt or targetRoot.Position
+		-- droit sur le voleur, dont le passage vient d'être vérifié (chaseStep, Nav.Gate). Fantôme engagé : sa position
+		-- reçue (Guard/Close.Goal), pas sa position estimée en ligne droite.
+		fresh = if charging then intercept.Goal(guard, targetAt or targetRoot.Position, targetRoot) else (targetAt or targetRoot.Position)
 	end
 	if aim == nil or reached or flat(fresh - aim).Magnitude >= AIM_MIN_CHANGE or now >= (guard.chaseAimAt or 0) + AIM_REFRESH then
 		guard.chaseAim = fresh
@@ -3816,8 +3892,23 @@ local function chaseStep(guard: Guard, now: number)
 	-- Cantin 07/12 (Features.ChaseStopCatch) : voleur à l'arrêt : capture dès qu'elle arrivera chez lui au moment où il
 	-- verra le vigile au contact (sa place d'il y a ClientView.DisplaySeconds s à portée, sans mur), sans attendre tout le
 	-- retard compensé de la règle « vue » (le vigile restait collé à lui 0,22 s + 2 × ping sans l'attraper).
-	if stopCatch and not touch and stopCatch.Touch(guard, targetRoot, contactReach, now, rayParams) then
+	-- Cantin 07/12 soir (Features.ChaseCloseIntercept, Guard/Close) : fantôme engagé (`charging`) : c'est lui que le joueur
+	-- voit, la capture à l'arrêt se décide sur lui (à un retard du contact : elle arrive au contact visible), plus sur la
+	-- place du vrai vigile (qui a dépassé la position reçue quand le serveur apprend l'arrêt, et revient).
+	local charging: boolean = (GuardService :: any)._Charging(intercept, guard)
+	if charging then
+		if not touch and intercept.StopTouch(guard, player, targetRoot, contactReach, now, rayParams) then
+			touch, how = true, "à l'arrêt"
+		end
+	elseif stopCatch and not touch and stopCatch.Touch(guard, targetRoot, contactReach, now, rayParams) then
 		touch, how = true, "à l'arrêt"
+	end
+	-- Relevé [ChaseLog] minimal (Cantin 07/12 soir) : une ligne par contact ou quasi-contact, écrite par Guard/ChaseLog.
+	if seenAt and law then
+		local chaseLog: any = GuardService._ChaseLog
+		if chaseLog and chaseLog.On() then
+			chaseLog.Watch(guard, player, targetRoot, seenAt, contactReach, side, (GuardService :: any)._CloseDetail(intercept, guard), rayParams, now)
+		end
 	end
 	local announced = 0
 	if touch and seenAt and not law then
@@ -3871,6 +3962,16 @@ local function chaseStep(guard: Guard, now: number)
 	-- portée, 16 s durant (banc a443, « rapide »). Il garde sa vitesse jusqu'au contact ; la capture puis
 	-- l'éjection viennent avant qu'il passe le joueur. Voleur arrêté : rien ne change (arrêt à StandOff studs).
 	local lawMoving = GuardService._LawMoving(guard, targetRoot)
+	-- Cantin 07/12 soir (Features.ChaseCloseIntercept, Guard/Close) : fantôme engagé : ni arrêt net anticipé ni tenue à
+	-- StandOff studs de la position estimée (il s'arrêtait net loin du voleur, puis finissait lentement) : le vrai vigile
+	-- charge vers la place où le fantôme sera, et ne s'arrête net que là, quand le fantôme est au contact (Arrive).
+	if charging and intercept.Arrive(guard) then
+		stop(guard)
+		return
+	end
+	if charging then
+		lawMoving = true -- pas d'Imminent ni de Brake ci-dessous
+	end
 	if seenAt and not lawMoving and GuardService._ClientView.Imminent(guard.root, player, targetRoot, targetHumanoid, targetAt, now, contactReach, rayParams) then
 		-- a416 : capture attendue dans un instant si le voleur continue tout droit : le vigile s'arrête déjà (élan coupé
 		-- par Guard/ClientView), pour que ce joueur le voie s'arrêter quand il est immobilisé, pas le dépasser.
@@ -3956,7 +4057,10 @@ local function chaseStep(guard: Guard, now: number)
 		-- après un détour, ligne droite seulement si le passage reste dégagé Nav.ClearHold s ; pas juste après une marche
 		-- sur place (Forced). Sinon le détour continue. Coupé : en vue = droit sur lui, comme avant.
 		local nav: any = GuardService._NavOn()
-		if nav == nil or nav.Gate(guard, not nav.Forced(guard, now) and nav.Clear(guard, targetAt), now) then
+		-- Cantin 07/12 soir (Guard/Close.Goal) : fantôme engagé, le passage du corps se teste vers la position reçue du
+		-- voleur, pas vers sa position estimée en ligne droite (dehors de sa courbe quand il tourne).
+		local passTo = if charging then intercept.Goal(guard, targetAt, targetRoot) else targetAt
+		if nav == nil or nav.Gate(guard, not nav.Forced(guard, now) and nav.Clear(guard, passTo), now) then
 			chaseInSight(guard, targetRoot, targetHumanoid, velocity, now, targetAt)
 			return
 		end
@@ -4557,7 +4661,18 @@ local function update(guard: Guard, now: number)
 	elseif state == "Follow" then
 		followStep(guard, now)
 	elseif state == "Catch" or state == "Tired" then
-		if state == "Catch" and GuardService._ClientView and guard.thrown ~= true then -- a518 : voleur projeté, rien à rejoindre
+		-- Cantin 07/12 soir (Guard/Close.Settle) : capture décidée sur le fantôme de l'interception : le vrai vigile rejoint
+		-- la place où le joueur a vu son vigile l'attraper (son image n'a pas à revenir vers lui), voleur projeté ou non.
+		local closeSpot: Vector3?, closeSpeed: number? = nil, nil
+		if state == "Catch" and GuardService._Close then
+			closeSpot, closeSpeed = GuardService._Close.Settle(guard, now)
+		end
+		if closeSpot and closeSpeed then
+			if math.abs(closeSpeed - guard.humanoid.WalkSpeed) > 0.05 then
+				setWalkSpeed(guard, closeSpeed)
+			end
+			moveTo(guard, closeSpot)
+		elseif state == "Catch" and GuardService._ClientView and guard.thrown ~= true then -- a518 : voleur projeté, rien à rejoindre
 			-- a416 (Chase.ClientView) : le joueur immobilisé glisse encore sur son élan : le vigile le rejoint à
 			-- SettleSpeed jusqu'à StandOff studs, pendant SettleSeconds s au plus (jamais par la zone safe).
 			local to, speed = GuardService._ClientView.Settle(guard.root, now)

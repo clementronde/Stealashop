@@ -90,6 +90,21 @@ local Features = {
 	ChaseStopCatch = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ChaseStopCatchDev = true,
+	-- Cantin (07/12 soir : « je veux qu'il cherche systématiquement à me couper la route dès que je tourne, quelle que
+	-- soit la largeur de mon virage […] Aucun type de crochet ne doit garantir l'esquive ») : poursuite d'interception à
+	-- courte distance du vigile de magasin de jour en V3, pour un voleur qui porte un objet (l'intrus sans objet garde la
+	-- poursuite d'aujourd'hui) (Shared/ChaseClose, Guard/Close, Config/Chase.Close). Dès que le
+	-- voleur tourne, revient ou s'arrête à portée (Close.RangeFactor × la distance de croisière), le vigile qu'il voit
+	-- (un « fantôme » calculé de la même façon chez lui et sur le serveur) poursuit le point d'interception de sa course,
+	-- avec la vitesse du duel et une accélération bornée, sans plafond de largeur ; le vrai vigile court vers la place où
+	-- ce fantôme sera ; la capture se juge au contact du corps du fantôme, jamais à travers un mur ni un rayon ; plus de
+	-- distance de croisière ni d'arrêt net anticipé devant un voleur arrêté ou qui tourne (charge jusqu'au contact). La
+	-- fuite en ligne droite garde la loi V3, inchangée. Allumé, il REMPLACE ChaseIntercept (le pas de côté plafonné du
+	-- 07/12 après-midi, qui reste la base de repli quand celui-ci est coupé). Lu à chaque pas (Shared/LiveFeatures).
+	-- Éteint en PROD (décision C2).
+	ChaseCloseIntercept = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ChaseCloseInterceptDev = true,
 	-- 01/12 (Cantin : « enlève la collision des bots qui se baladent dans la map ») : les joueurs traversent les témoins
 	-- (PNJ qui se promènent dans le couloir ; Npc/NpcAvoid, groupe Witness.Avoid.Group). Éteint en PROD (décision C2).
 	WitnessGhost = false,
