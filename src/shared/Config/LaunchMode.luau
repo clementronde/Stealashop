@@ -72,6 +72,8 @@ local LaunchMode = {
 		NotLoaded = "V1 CANDIDATE was requested but is NOT loaded (%s). This server runs the usual DEV, economy table %s. Start a new server.",
 		NotLoadedOld = "V1 CANDIDATE was requested but is NOT loaded (%s). This server runs the OLD economy (table %s). Start a new server.",
 		OldEconomy = "V1 CANDIDATE runs on the OLD economy (table %s). Profiles are converted. Stop and check the output.",
+		-- Serveur publié dont ConfigService n'a pas répondu au démarrage (%s : la table de l'économie en vigueur).
+		ConfigUnread = "Remote config was not read at startup: this server runs the usual DEV (economy table %s). If a V1 CANDIDATE session was announced, start a new server.",
 		Gaps = "V1 CANDIDATE: %d value(s) differ from the launch table. See [V1Candidate] in the output.",
 		ClientGap = "V1 CANDIDATE: this client reads %d switch(es) differently from the server. See the client output.",
 		ClientProfile = "The server runs the %s profile but this client did NOT load it. Rejoin, and check the client output.",

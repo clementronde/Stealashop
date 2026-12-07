@@ -28,6 +28,12 @@
 --   OldEconomy  le profil est chargé mais Config/Economy a lu une autre table que celle du profil (ancienne économie) :
 --               les profils des joueurs qui arrivent sont convertis vers cette table, comme toujours (DataService).
 --
+-- Configuration distante pas lue au démarrage d'un serveur publié du jeu DEV (ConfigService muet ou en erreur) : la clé
+-- du profil n'a pas pu être lue, le serveur ne peut pas savoir si une séance candidate était annoncée. Il le dit tout de
+-- suite (une ligne, puis un message aux admins à leur arrivée) avec la table de l'économie en vigueur. Si la réponse
+-- tardive demande un profil : alerte NotLoaded ; si elle n'en demande aucun : le message est retiré. Jamais dans Studio
+-- (le profil s'y choisit par l'attribut, sans ConfigService).
+--
 -- Parcours (Config/LaunchMode.Course, profil chargé seulement) : lignes « [V1Candidate] hh:mm:ss (+N s) … » au
 -- chargement d'un profil de joueur (BestHeistZone, renaissances, table du profil), à chaque changement de BestHeistZone
 -- ou du nombre de renaissances, des attributs RebirthZoneReady et RebirthItemOwned, et à chaque demande de renaissance
@@ -37,6 +43,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Features = require(Shared.Config.Features)
@@ -295,6 +302,7 @@ end
 local notified: { [Player]: { key: string, at: number } } = {}
 local shownAlert: string? = nil
 local loadedMessage: string? = nil
+local unreadNotice: string? = nil -- configuration distante pas lue au démarrage : message aux admins (jeu publié)
 local watching = false
 
 local function notify(player: Player, message: string, kind: string)
@@ -315,6 +323,14 @@ local function watchOnce()
 			say("alerte levée : ce serveur tourne de nouveau sur ce qui est annoncé")
 		end
 	end
+	if unreadNotice ~= nil and kind == nil then
+		-- ConfigService a fini par répondre sans demander de profil : ce serveur est bien sur ce qui est annoncé.
+		local status = LiveFeatures.Status()
+		if status ~= nil and status.config == "ok" then
+			unreadNotice = nil
+			say("configuration distante jointe après le démarrage : aucun profil n'y est demandé, ce serveur est bien sur le profil annoncé")
+		end
+	end
 	local now = os.clock()
 	for _, player in Players:GetPlayers() do
 		if not AdminService.IsAdmin(player) then
@@ -325,6 +341,11 @@ local function watchOnce()
 			if last == nil or last.key ~= kind or now - last.at >= Settings.AlertRepeatSeconds then
 				notified[player] = { key = kind, at = now }
 				notify(player, message, "Warning")
+			end
+		elseif unreadNotice ~= nil then
+			if last == nil or last.key ~= "Unread" then
+				notified[player] = { key = "Unread", at = now }
+				notify(player, unreadNotice :: string, "Warning")
 			end
 		elseif loadedMessage ~= nil and (last == nil or last.key ~= "Loaded") then
 			notified[player] = { key = "Loaded", at = now }
@@ -523,6 +544,15 @@ function LaunchProfileService.Start()
 		watch()
 	end)
 	if launch.active == DEFAULT and not requested then
+		-- Serveur publié dont la configuration distante n'a pas été lue : dit tout de suite, avec l'économie en vigueur.
+		local status = LiveFeatures.Status()
+		if status ~= nil and status.config ~= "ok" and not RunService:IsStudio() then
+			local economy = LaunchProfile.Readings().Economy or "?"
+			warn(`{PREFIX} configuration distante pas lue au démarrage (ConfigService : {status.config}) : la clé {Settings.KeyPrefix}<profil> n'a pas pu être lue. Si une séance candidate était annoncée, elle n'est PAS chargée : ce serveur tourne sur le profil « {DEFAULT} », économie table {economy}. Une réponse tardive ne chargera rien : il faudra un nouveau serveur.`)
+			unreadNotice = string.format(Settings.Messages.ConfigUnread, economy)
+			pcall(watchOnce :: any)
+			watch()
+		end
 		return
 	end
 	if launch.active ~= DEFAULT then
