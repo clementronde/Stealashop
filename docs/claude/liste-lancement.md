@@ -1,6 +1,6 @@
 # Liste de lancement : tableau des fonctions
 
-Généré par `tools/ironix/tableau-lancement.py` sur le commit `d773fb9e`. On ne remplit à la main que les colonnes **Au lancement ?** (`oui`, `non` ou `?`) et **Remarque** : le script les garde quand on le relance ; tout le reste est recalculé.
+Généré par `tools/ironix/tableau-lancement.py` sur le commit `317c238e`. On ne remplit à la main que les colonnes **Au lancement ?** (`oui`, `non` ou `?`) et **Remarque** : le script les garde quand on le relance ; tout le reste est recalculé.
 
 ## Comment lire
 
@@ -27,7 +27,7 @@ Généré par `tools/ironix/tableau-lancement.py` sur le commit `d773fb9e`. On n
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | oui | `RobuxCrate` (+ `RobuxCrateDev`) | Caisse exclusive dans la boutique Robux | non | oui | T-133, T-134, T-139, T-141, T-195, T-220, T-232, T-255 | T-118, T-138, T-166, T-217 | L-200, L-204, L-208, L-213, L-215, L-216, L-260, L-273 | avec la boutique Robux (oui, Clément 07/12) |
 | oui | `ServerLuck` (+ `ServerLuckDev`) | Chance du serveur vendue en Robux (avec la boutique) | non | oui | T-214, T-353, T-356 | — | L-375, L-433 | avec la boutique Robux (oui, Clément 07/12) |
-| non | `TrainingX4` (+ `TrainingX4Dev`) | Le gamepass « ×2 Training » devient « ×4 Training », sans se cumuler avec ×2 Speed | non | oui | T-360, T-361, T-427 | — | L-351, L-352, L-423 | Clément 07/12 : le ×2 Training n'existe pas, on retire ; remplacé par les paliers TrainingTiers (L-634) |
+| non | `TrainingX4` (+ `TrainingX4Dev`) | Le gamepass « ×2 Training » devient « ×4 Training », sans se cumuler avec ×2 Speed | non | oui | T-360, T-361, T-427 | — | L-351, L-352, L-423, L-634 | Clément 07/12 : le ×2 Training n'existe pas, on retire ; remplacé par les paliers TrainingTiers (L-634) |
 | oui | `ExtraStandsGate` (+ `ExtraStandsGateDev`) | La carte « +4 Displays » n'apparaît que si la boutique a ses présentoirs bonus | non | oui | T-360, T-361 | — | L-351, L-416 | avec la boutique Robux (oui, Clément 07/12) |
 
 ### Boutique du joueur et défense
@@ -173,7 +173,7 @@ Généré par `tools/ironix/tableau-lancement.py` sur le commit `d773fb9e`. On n
 | oui | `GiftStoreReveal` (+ `GiftStoreRevealDev`) | 01/12 (Cantin : « les colis [offerts], ça soit exactement comme dans la zone où est le colis ») : l'ouverture d'un colis de zone offert (récompenses d… | non | oui | T-538 (lien indirect) | — | — |  |
 | oui | `RevealCardV2` (+ `RevealCardV2Dev`) | L-568 (Cantin 02/12, validé en DEV) : la carte de révélation BB_Reveal (RevealController, Controllers/Reveal/Card, Config/Reveal.Card) : lignes montré… | non | oui | T-525, T-542, T-544 | — | L-568, L-592 |  |
 | oui | `RebirthKeepAll` (+ `RebirthKeepAllDev`) | L-545 (Clément, 28/11 : « Seul l'argent part ») : à la renaissance, le joueur ne perd que son argent (Cash) ; il garde objets, colis, présentoirs, Spe… | non | oui | T-549 (lien indirect) | — | L-545, L-595 | ta décision : seul l'argent part (L-545) |
-| oui | `TrainingTiers` (+ `TrainingTiersDev`) | L-547 (Clément, 28/11) : entraînement en paliers ×2 → ×4 → ×8 → ×16 → ×32 → ×64 (Config/Monetization.TrainingTiers : DoubleTraining redevient le ×2, l… | non | oui | T-549 (lien indirect) | — | L-547, L-595 | ta demande (L-547) ; Clément 07/12 : pas de palier ×2 Training, les paliers vont de ×4 à ×64 (L-634) |
+| oui | `TrainingTiers` (+ `TrainingTiersDev`) | L-547 (Clément, 28/11) : entraînement en paliers ×2 → ×4 → ×8 → ×16 → ×32 → ×64 (Config/Monetization.TrainingTiers : DoubleTraining redevient le ×2, l… | non | oui | T-549 (lien indirect) | — | L-547, L-595, L-634 | ta demande (L-547) ; Clément 07/12 : pas de palier ×2 Training, les paliers vont de ×4 à ×64 (L-634) |
 | oui | `TrainingTierPicker` (+ `TrainingTierPickerDev`) | L-617 (Cantin, 05/12) : avec TrainingTiers, la carte Training de la boutique Robux écrit « Treadmill gains: ×A → ×B » (gain actuel → gain du palier de… | non | oui | T-581 | — | L-617 | avec la boutique Robux (oui, Clément 07/12) |
 | oui | `RobuxPriceStrict` (+ `RobuxPriceStrictDev`) | L-617 (Cantin, 05/12) : boutique Robux ouverte, une offre en vente dont le prix n'est pas (encore) lu chez Roblox écrit « Buy » dans Price, jamais le … | non | oui | T-581 | — | L-617 | avec la boutique Robux (oui, Clément 07/12) |
 | oui | `RewardsV2` (+ `RewardsV2Dev`) | L-577 (Clément, 01/12) : récompenses du jour v2 (Config/Rewards.DailyV2) : J2 = le colis Épique, J7 = colis de zone NextZone (a598), J5 = une arme (Ki… | non | oui | T-549, T-551 (lien indirect) | — | L-577, L-595 |  |
@@ -206,7 +206,7 @@ Généré par `tools/ironix/tableau-lancement.py` sur le commit `d773fb9e`. On n
 | non | `GlassHealthBar` (+ `GlassHealthBarDev`) | L-610 (Clément, 03/12 ; apparence seulement) : barre de vie BB_GlassHealth de Clément au-dessus de la porte des boutiques de joueurs (WindowController… | non | oui | T-563 | — | L-610 | Clément 07/12 : défense plus tard (L-610) |
 | oui | `TutorialV2` (+ `TutorialV2Dev`) | L-603 (Clément, 03/12 : tuto « horrible, incompréhensible » ; paquet du chef UI du 30/11) : tutoriel plus lisible, côté client seulement (TutorialCont… | non | oui | T-569 | — | L-262, L-603 | ta demande (L-603) |
 | oui | `TutorialV3` (+ `TutorialV3Dev`) | Décision de Cantin (05/12 : « on ne va plus donner d'argent pour aider à acheter l'arme car il va devoir acheter "plunger" et tu retires l'étape 9 et … | non | oui | T-580, T-589 | — | L-616 | décision de Cantin (05/12) |
-| ? | `Lockpick` (+ `LockpickDev`) | L-604(Clément, 03/12 ; effet décidé par Clément, Cantin 05/12) : crochetage du cadenas d'un objet posé sous antivol (Config/Lockpick, Shared/Lockpick,… | non | oui | T-576 | — | L-604, L-621 | Clément demande ce que c'est (07/12) ; proposition : non, pour une MAJ du samedi (l'écran UI_Lockpick n'est pas fait, L-621) |
+| non | `Lockpick` (+ `LockpickDev`) | L-604(Clément, 03/12 ; effet décidé par Clément, Cantin 05/12) : crochetage du cadenas d'un objet posé sous antivol (Config/Lockpick, Shared/Lockpick,… | non | oui | T-576 | — | L-544, L-554, L-604, L-621 | Clément 07/12 : le crochetage se joue pendant l'ouverture du colis, pour augmenter la chance de cette ouverture, pas sur l'objet posé sous antivol ; le code actuel est à refaire (L-604) |
 | oui | `TruckBoxZoneLuck` (+ `TruckBoxZoneLuckDev`) | 05/12 (Cantin : « les colis des camions doivent avoir un ui de luck pareil que selon leur zones comme tous les autres colis, juste il n'y a pas l'anim… | non | oui | T-586 (lien indirect) | — | L-623 |  |
 
 ## B. Éteintes en PROD, allumées en DEV, tests reliés tous hors de la liste (passés ou retirés) — 0
@@ -219,7 +219,7 @@ Généré par `tools/ironix/tableau-lancement.py` sur le commit `d773fb9e`. On n
 
 | Au lancement ? | Fonction | Ce que ça fait | PROD | DEV | Tests ouverts | Hors liste | Lignes L- | Remarque |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| ? | `ChaseRamp` (+ `ChaseRampDev`) | 01/12 (Cantin et le conseiller : essai DEV en zone 3 ; Chase.V3.Ramp, Guard/ChaseRamp) : sous le panneau, rampe de rapprochement du vigile de magasin … | non | oui | — | — | — | Clément demande ce que c'est (07/12) ; essai de Cantin, à trancher après l'essai |
+| oui | `ChaseRamp` (+ `ChaseRampDev`) | 01/12 (Cantin et le conseiller : essai DEV en zone 3 ; Chase.V3.Ramp, Guard/ChaseRamp) : sous le panneau, rampe de rapprochement du vigile de magasin … | non | oui | — | — | L-544, L-554 | Clément 07/12 : oui ; à vérifier avec ChaseCloseFactor (oui aussi), les deux rapprochent le vigile sous le panneau |
 | oui | `RevealSpotOutside` (+ `RevealSpotOutsideDev`) | Bug de Cantin du 28/11 (server/Services/Reveal/Spot, Config/Unbox.RevealSpot) : l'ouverture d'un colis offert (récompenses, roue) ou de la caisse excl… | non | oui | — | — | — | correctif |
 | oui | `BatReachV2` (+ `BatReachV2Dev`) | Cantin (05/12, « la batte rate trop ») : portée du coup + marge = vitesse réelle de la cible × (ping du frappeur + Bat.ReachV2.PadLatency), au plus Ba… | non | oui | — | — | — |  |
 | oui | `HudTouchRails` (+ `HudTouchRailsDev`) | Retours des testeurs du 05/12 (Cantin : « corrige tout ce qui est à toi »). PROD éteint (règle C2), DEV allumé. n°16 : sur téléphone, colonnes tactile… | non | oui | — | — | L-614 | retours téléphone (L-614) |
