@@ -254,10 +254,12 @@ local function compute(): Report?
 
 	-- Boutique Robux.
 	local shop = LaunchProfile.Shop()
-	-- Achats coupés pour la séance (Features.V1CandidatePurchases à false) : la boutique s'ouvre, rien ne s'achète.
+	-- Achats coupés pour la séance (Features.V1CandidatePurchases à false, jeu DEV publié) : la boutique s'ouvre, rien ne
+	-- s'achète. Dans Studio (Cantin, 07/12) : achats de test, permis, pour tester les prix et les achats.
 	local state = if shop.Cut
 		then "interface ouverte, achats COUPÉS pour cette séance (V1CandidatePurchases) : chaque carte dit « Not available in test », aucune fenêtre d'achat, aucun reçu accordé"
 		elseif shop.PurchasesOff then "achats coupés (jeu TEST ou LAB)"
+		elseif shop.Live and shop.StudioTest then "ouverte, achats PERMIS dans Studio : achats de test (aucun Robux pris, ProcessReceipt appelé comme d'habitude) ; la même séance dans le jeu DEV publié les coupe (V1CandidatePurchases)"
 		elseif shop.Live then "ouverte, achats possibles"
 		else "vitrine (Features.RobuxShop éteint) : rien ne s'achète"
 	add(`boutique Robux : {state}`)

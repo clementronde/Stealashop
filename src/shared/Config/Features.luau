@@ -606,10 +606,12 @@ local Features = {
 	-- habituel, TEST). false = achats COUPÉS sur ce serveur, exactement comme sur le jeu TEST (Config/ProductIds :
 	-- PurchasesDisabled vrai, Pick rend 0 pour toute offre) : la boutique s'ouvre avec ses cartes, chacune dit « Not
 	-- available in test », aucune fenêtre d'achat ne s'ouvre, aucun reçu n'est accordé. N'a d'effet que dans le jeu DEV
-	-- (jamais en PROD, même avec une clé posée par erreur). Le profil V1Candidate le met à false (Config/LaunchProfile,
-	-- décision ouverte « V1CandidatePurchases », V0 coupé) : une séance candidate ne vend rien sans décision explicite
-	-- de Cantin (clé Feature_V1CandidatePurchases = true du jeu DEV, ou ligne retirée des exceptions du profil). Lu par
-	-- Config/ProductIds au chargement : pris au prochain serveur.
+	-- PUBLIÉ (jamais en PROD, même avec une clé posée par erreur ; jamais dans Studio, où un achat Robux est un achat de
+	-- test qui ne prend aucun Robux : Cantin, 07/12). Le profil V1Candidate le met à false (Config/LaunchProfile,
+	-- décision ouverte « V1CandidatePurchases », V0 coupé) : une séance candidate du DEV publié ne vend rien sans
+	-- décision explicite de Cantin (clé Feature_V1CandidatePurchases = true du jeu DEV, ou ligne retirée des exceptions
+	-- du profil) ; dans Studio elle garde les achats de test. Lu par Config/ProductIds au chargement : pris au prochain
+	-- serveur. Côté client, voir aussi Config/ProductIds.PurchasesBlocked (client sans l'état du serveur).
 	V1CandidatePurchases = true,
 	-- a513 (Cantin, 27/11 ; liaison L-444 b) : poids → revenu proportionnel (10 kg ×1, 100 kg ×10, 10 000 kg ×1 000 :
 	-- Config/Weight.IncomeExponentV2), paliers de poids V2 (10 000 kg à 1 sur 500 : Weight.TiersV2) et prix de la table 2

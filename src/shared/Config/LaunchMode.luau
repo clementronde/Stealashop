@@ -7,9 +7,14 @@
 --   Dev          le DEV habituel : Config/Features tel qu'il est écrit, strictement comme avant (profil par défaut) ;
 --   V1Candidate  la configuration prévue pour la sortie de la V1 (Config/LaunchProfile, généré depuis le tableau de
 --                lancement) : chaque fonction lue comme la PROD la lirait le jour J, toute variante XDev éteinte.
---                Sécurité (chef code, 07/12) : pendant une séance candidate les achats Robux sont COUPÉS, dans Studio
---                comme dans le DEV publié (Features.V1CandidatePurchases à false dans le profil, Config/ProductIds) :
---                la boutique s'ouvre avec les offres du jour J, rien ne s'achète. Décision ouverte, V0 coupé.
+--                Achats Robux pendant une séance candidate (chef code et Cantin, 07/12 ; Config/ProductIds) :
+--                  - dans Studio : PERMIS. Un achat y est un achat de test (« This is a test purchase », aucun Robux
+--                    pris, ProcessReceipt appelé comme d'habitude) : c'est là que se testent les prix et les achats ;
+--                  - dans le jeu DEV publié : COUPÉS (Features.V1CandidatePurchases à false dans le profil) : la
+--                    boutique s'ouvre avec les offres du jour J, chaque carte dit « Not available in test », rien ne
+--                    s'achète ; à permettre seulement par la clé Feature_V1CandidatePurchases = true (Configs du DEV) ;
+--                  - dans le jeu DEV publié, un client qui n'a pas encore reçu l'état du serveur (il ignore si la
+--                    séance est candidate) n'ouvre aucun achat jusqu'à sa réception, quel que soit le profil.
 --
 -- Comment choisir (le choix ne vaut que pour le serveur qui démarre ; un serveur lancé ne change jamais de profil) :
 --   Studio      en Edit, avant le Play, dans la barre de commande :

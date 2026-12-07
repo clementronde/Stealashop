@@ -25,14 +25,25 @@
 --
 -- Chef code (07/12, séance « V1 candidate ») : les achats sont aussi coupés, de la même façon que sur le jeu TEST
 -- (PurchasesDisabled vrai, Pick rend 0 pour toute offre : la boutique s'ouvre, rien ne s'achète), quand
--- Features.V1CandidatePurchases vaut false, en « Auto » et dans le jeu DEV seulement (PurchasesCut). Le fichier le
--- laisse à true : rien ne change ; le profil V1Candidate le met à false (Config/LaunchProfile). IsTest ne change pas
+-- Features.V1CandidatePurchases vaut false, en « Auto » et dans le jeu DEV PUBLIÉ seulement (PurchasesCut). Le fichier
+-- le laisse à true : rien ne change ; le profil V1Candidate le met à false (Config/LaunchProfile). IsTest ne change pas
 -- (les badges restent donnés dans le jeu DEV).
+-- Cantin (07/12 : « on peut tester les achats sans vraiment acheter ») : dans Studio (RunService:IsStudio()), un achat
+-- Robux est un achat de test (aucun Robux pris, ProcessReceipt appelé) : la coupure n'y joue JAMAIS, une séance candidate
+-- y garde les achats du DEV (prix, fenêtres d'achat, reçus), pour tester les prix et les achats.
+-- Chef code (07/12, repli côté sûr) : dans le jeu DEV publié, un CLIENT qui n'a pas encore reçu l'état du serveur
+-- (Shared/LiveFeatures.LaunchPending : il ne sait pas si le serveur est en séance candidate) n'ouvre aucun achat :
+-- PurchasesBlocked() le dit, lu au clic et à chaque mise à jour des cartes (Config/Monetization.PurchasesBlocked,
+-- RobuxShopController, HudMenuController, ExclusiveShowcaseController). L'état reçu ensuite : profil Dev, les achats
+-- d'aujourd'hui ; profil qui coupe les achats (Features.V1CandidatePurchases relu à l'appel), ils restent fermés.
 --
 -- API : ProductIds.IsDev: boolean ; ProductIds.IsTest: boolean ; ProductIds.PurchasesDisabled: boolean ;
--- ProductIds.PurchasesCut: boolean (achats coupés par Features.V1CandidatePurchases) ;
--- ProductIds.Pick(key, prodId) -> number (l'Id à utiliser dans ce jeu) ; IsDevFor et IsTestFor(environment, gameId),
--- PurchasesCutFor(environment, gameId, features) (bancs).
+-- ProductIds.PurchasesCut: boolean (achats coupés par Features.V1CandidatePurchases) ; ProductIds.InStudio: boolean ;
+-- ProductIds.Pick(key, prodId) -> number (l'Id à utiliser dans ce jeu) ;
+-- ProductIds.PurchasesBlocked() -> (boolean, string?) : achats fermés MAINTENANT, et pourquoi ("Test", "Cut",
+-- "Pending" : état du serveur pas reçu, "LateCut" : profil reçu en retard qui coupe les achats) ; côté serveur, toujours
+-- PurchasesDisabled ; IsDevFor et IsTestFor(environment, gameId), PurchasesCutFor(environment, gameId, features, studio?),
+-- PurchasesBlockedFor(environment, gameId, features, studio?, pending?) (bancs).
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 local Balance = require(script.Parent.Balance)
@@ -139,39 +150,109 @@ local function isTest(environment: Environment, gameId: number?): boolean
 	return environment == "Auto" and GameEnv ~= nil and GameEnv.IsTestFor(gameId) == true
 end
 
+-- Cantin (07/12) : ce serveur ou ce client tourne-t-il dans Studio ? (achats de test : aucun Robux pris)
+local function inStudio(): boolean
+	local ok, studio = pcall(function(): any
+		return (game :: any):GetService("RunService"):IsStudio()
+	end)
+	return ok and studio == true
+end
+
+-- Le jeu DEV publié (hors Studio), en « Auto » : le seul endroit où une séance V1 candidate coupe les achats.
+local function devPublished(environment: Environment, gameId: number?, studio: boolean?): boolean
+	return environment == "Auto" and GameEnv ~= nil and GameEnv.IsDevFor(gameId) == true and studio ~= true
+end
+
 -- Chef code (07/12) : achats coupés par Features.V1CandidatePurchases = false (séance V1 candidate), en « Auto » et
--- dans le jeu DEV seulement : jamais en PROD ni dans un autre jeu, quelle que soit la valeur lue (le jeu TEST est
--- déjà coupé par isTest).
-local function purchasesCut(environment: Environment, gameId: number?, features: any): boolean
-	return environment == "Auto"
-		and GameEnv ~= nil
-		and GameEnv.IsDevFor(gameId) == true
-		and type(features) == "table"
-		and features.V1CandidatePurchases == false
+-- dans le jeu DEV publié seulement : jamais en PROD ni dans un autre jeu, quelle que soit la valeur lue (le jeu TEST est
+-- déjà coupé par isTest), jamais dans Studio (achats de test, Cantin 07/12).
+local function purchasesCut(environment: Environment, gameId: number?, features: any, studio: boolean?): boolean
+	return devPublished(environment, gameId, studio) and type(features) == "table" and features.V1CandidatePurchases == false
+end
+
+-- Chef code (07/12) : achats fermés pour ce réglage, ce jeu et ces interrupteurs, `pending` disant que l'état du serveur
+-- n'est pas encore reçu (client). Rend aussi la raison.
+local function purchasesBlocked(environment: Environment, gameId: number?, features: any, studio: boolean?, pending: boolean?): (boolean, string?)
+	if isTest(environment, gameId) then
+		return true, "Test"
+	elseif not devPublished(environment, gameId, studio) then
+		return false, nil
+	elseif pending == true then
+		return true, "Pending"
+	elseif type(features) == "table" and features.V1CandidatePurchases == false then
+		return true, "Cut"
+	end
+	return false, nil
 end
 
 local GAME_ID = currentGameId()
+local IN_STUDIO = inStudio()
 local IS_DEV = isDev(ENVIRONMENT, GAME_ID)
 local IS_TEST = isTest(ENVIRONMENT, GAME_ID)
-local PURCHASES_CUT = purchasesCut(ENVIRONMENT, GAME_ID, Features)
+local DEV_PUBLISHED = devPublished(ENVIRONMENT, GAME_ID, IN_STUDIO)
+local PURCHASES_CUT = purchasesCut(ENVIRONMENT, GAME_ID, Features, IN_STUDIO)
 local PURCHASES_OFF = IS_TEST or PURCHASES_CUT
+
+-- Chef code (07/12) : Shared/LiveFeatures, cherché au premier appel seulement (jamais au chargement : c'est lui qui lit
+-- ce module à la demande) ; absent (bancs à liste de modules fixe) : jamais d'attente.
+local liveLooked = false
+local liveModule: any = nil
+local function launchPending(): boolean
+	if not liveLooked then
+		liveLooked = true
+		local found, module = pcall(function(): any
+			return script.Parent.Parent:FindFirstChild("LiveFeatures")
+		end)
+		if found and module ~= nil then
+			local ok, result = pcall(require, module :: any)
+			if ok and type(result) == "table" then
+				liveModule = result
+			end
+		end
+	end
+	if liveModule == nil then
+		return false
+	end
+	local pending: (() -> boolean)? = liveModule.LaunchPending
+	if pending == nil then
+		return false
+	end
+	return pending() == true
+end
 
 local ProductIds = {
 	Environment = ENVIRONMENT,
 	IsDev = IS_DEV,
 	IsTest = IS_TEST,
-	-- a500 : achats Robux coupés sur ce serveur (jeu TEST ; 07/12 : ou séance V1 candidate du jeu DEV, PurchasesCut) :
-	-- aucun Id, aucune fenêtre d'achat, aucun reçu accordé.
+	-- Cantin (07/12) : dans Studio, un achat Robux est un achat de test : la coupure d'une séance candidate n'y joue pas.
+	InStudio = IN_STUDIO,
+	-- a500 : achats Robux coupés sur ce serveur (jeu TEST ; 07/12 : ou séance V1 candidate du jeu DEV publié,
+	-- PurchasesCut) : aucun Id, aucune fenêtre d'achat, aucun reçu accordé.
 	PurchasesDisabled = PURCHASES_OFF,
-	-- 07/12 : achats coupés par Features.V1CandidatePurchases = false (jeu DEV seulement), comme sur le jeu TEST.
+	-- 07/12 : achats coupés par Features.V1CandidatePurchases = false (jeu DEV publié seulement), comme sur le jeu TEST.
 	PurchasesCut = PURCHASES_CUT,
 	Dev = Dev,
 }
 
+-- Chef code (07/12) : les achats Robux sont-ils fermés MAINTENANT ? Comme PurchasesDisabled, plus, dans le jeu DEV
+-- publié, le client qui n'a pas encore reçu l'état du serveur ("Pending") ou qui a reçu en retard un profil qui coupe les
+-- achats ("LateCut" : Features.V1CandidatePurchases relu ici, ce module ayant été chargé avec le fichier). Côté serveur,
+-- hors du jeu DEV publié et dans Studio : exactement PurchasesDisabled.
+function ProductIds.PurchasesBlocked(): (boolean, string?)
+	if PURCHASES_OFF then
+		return true, if IS_TEST then "Test" else "Cut"
+	elseif not DEV_PUBLISHED then
+		return false, nil -- PROD, Studio, tout autre jeu : rien de plus, rien n'est lu
+	end
+	local blocked, why = purchasesBlocked(ENVIRONMENT, GAME_ID, Features, IN_STUDIO, launchPending())
+	return blocked, if why == "Cut" then "LateCut" else why
+end
+
 -- L'Id à utiliser dans ce jeu pour l'offre `key` dont l'Id PROD est `prodId`.
 function ProductIds.Pick(key: string, prodId: number): number
 	if PURCHASES_OFF then
-		return 0 -- a500 : jeu TEST, rien n'est vendu ; 07/12 : de même pendant une séance V1 candidate (PurchasesCut)
+		-- a500 : jeu TEST, rien n'est vendu ; 07/12 : de même pendant une séance V1 candidate du DEV publié (PurchasesCut)
+		return 0
 	end
 	if not IS_DEV then
 		return prodId
@@ -190,8 +271,15 @@ function ProductIds.IsTestFor(environment: Environment, gameId: number?): boolea
 end
 
 -- 07/12 : les achats seraient-ils coupés par Features.V1CandidatePurchases pour ce réglage, ce GameId et ces interrupteurs ?
-function ProductIds.PurchasesCutFor(environment: Environment, gameId: number?, features: any): boolean
-	return purchasesCut(environment, gameId, features)
+-- `studio` vrai : dans Studio (jamais coupés : achats de test).
+function ProductIds.PurchasesCutFor(environment: Environment, gameId: number?, features: any, studio: boolean?): boolean
+	return purchasesCut(environment, gameId, features, studio)
+end
+
+-- 07/12 : les achats seraient-ils fermés (et pourquoi) pour ce réglage, ce GameId, ces interrupteurs, dans Studio ou non,
+-- `pending` disant que le client n'a pas encore reçu l'état du serveur ?
+function ProductIds.PurchasesBlockedFor(environment: Environment, gameId: number?, features: any, studio: boolean?, pending: boolean?): (boolean, string?)
+	return purchasesBlocked(environment, gameId, features, studio, pending)
 end
 
 export type ProductIds = typeof(ProductIds)

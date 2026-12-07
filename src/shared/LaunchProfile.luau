@@ -27,6 +27,7 @@
 --   LaunchProfile.Readings() -> { [string]: string }     valeurs réellement lues par les modules de Config
 --   LaunchProfile.Expected(name, features) -> { [string]: string }   les mêmes, telles que le profil les veut
 --   LaunchProfile.Shop() -> Shop                         état des offres de la boutique Robux sur ce serveur ou ce client
+--   LaunchProfile.PurchasesBlocked() -> (boolean, string?)   achats Robux fermés maintenant, et pourquoi (Config/ProductIds)
 --   LaunchProfile.Pack(map) -> string, LaunchProfile.Unpack(text) -> map     pour un attribut
 
 local Config = script.Parent.Config
@@ -42,8 +43,12 @@ export type Structure = {
 }
 export type Shop = {
 	Live: boolean, -- Features.RobuxShop en vigueur
-	PurchasesOff: boolean, -- aucun achat sur ce serveur (jeu TEST ou LAB, ou séance V1 candidate : Cut)
-	Cut: boolean, -- achats coupés par Features.V1CandidatePurchases (jeu DEV) : la boutique s'ouvre, rien ne s'achète
+	PurchasesOff: boolean, -- aucun achat sur ce serveur (jeu TEST ou LAB, ou séance V1 candidate du DEV publié : Cut)
+	Cut: boolean, -- achats coupés par Features.V1CandidatePurchases (jeu DEV publié) : la boutique s'ouvre, rien ne s'achète
+	Studio: boolean, -- dans Studio : un achat Robux est un achat de test (aucun Robux pris)
+	StudioTest: boolean, -- le profil coupe les achats, mais Studio les garde : achats de test (Cantin, 07/12)
+	Blocked: boolean, -- achats fermés MAINTENANT (PurchasesOff, ou client du DEV publié sans l'état du serveur)
+	Why: string?, -- pourquoi : "Test", "Cut", "Pending" (état du serveur pas reçu), "LateCut" (profil reçu en retard)
 	Sale: { string }, -- en vente (effet codé, produit créé) ; avec Cut : celles qui se vendraient si les achats étaient permis
 	Soon: { string }, -- visible, « Soon » (produit pas créé, effet pas codé, ou en attente de décision)
 	Hold: { string }, -- parmi Soon : en attente d'une décision explicite (×3 Luck)
@@ -308,6 +313,27 @@ local function text(value: any): string
 	return if value == nil then "nil" else tostring(value)
 end
 
+-- Dans Studio : un achat Robux est un achat de test (Cantin, 07/12), la coupure d'une séance candidate n'y joue pas.
+local function inStudio(): boolean
+	local ok, studio = pcall(function(): any
+		return game:GetService("RunService"):IsStudio()
+	end)
+	return ok and studio == true
+end
+
+-- Achats Robux fermés MAINTENANT sur ce serveur ou ce client, et pourquoi (Config/ProductIds.PurchasesBlocked : côté
+-- client, aussi sans l'état du serveur dans le jeu DEV publié).
+function LaunchProfile.PurchasesBlocked(): (boolean, string?)
+	local ProductIds = config("ProductIds")
+	if ProductIds == nil then
+		return false, nil
+	elseif type(ProductIds.PurchasesBlocked) == "function" then
+		local blocked, why = ProductIds.PurchasesBlocked()
+		return blocked == true, why
+	end
+	return ProductIds.PurchasesDisabled == true, nil
+end
+
 -- État de la dose ×3 Luck : "hidden" (pas montrée), "hold" (visible, en attente de décision), "soon" (visible, produit
 -- pas créé dans ce jeu) ou "sale" (en vente).
 local function luck3State(Monetization: any): string
@@ -347,7 +373,8 @@ function LaunchProfile.Readings(): { [string]: string }
 	end
 	if ProductIds then
 		out.IsDev = text(ProductIds.IsDev)
-		out.PurchasesOff = text(ProductIds.PurchasesDisabled)
+		-- Achats fermés maintenant : côté serveur, PurchasesDisabled ; côté client, aussi sans l'état du serveur.
+		out.PurchasesOff = text((LaunchProfile.PurchasesBlocked()))
 	end
 	if Features then
 		out.Shop = text(Features.RobuxShop == true)
@@ -394,8 +421,9 @@ function LaunchProfile.Expected(name: string, features: any): { [string]: string
 	out.Crate = text(on("RobuxCrate"))
 	out.ServerLuck = text(on("ServerLuck"))
 	local ProductIds = config("ProductIds")
-	-- Achats coupés : jeu TEST ou LAB, ou Features.V1CandidatePurchases à false (le profil V1Candidate).
-	out.PurchasesOff = text(GameEnv.IsTest or not on("V1CandidatePurchases"))
+	-- Achats coupés : jeu TEST ou LAB, ou Features.V1CandidatePurchases à false (le profil V1Candidate) hors de Studio
+	-- (dans Studio : achats de test, jamais coupés ; Cantin, 07/12).
+	out.PurchasesOff = text(GameEnv.IsTest or (not on("V1CandidatePurchases") and not inStudio()))
 	local testGame = ProductIds ~= nil and ProductIds.PurchasesDisabled == true
 	out.Luck3 = if not on("LuckModelV2") then "hidden" elseif on("Luck3OnHold") then "hold" elseif testGame then "soon" else "sale"
 	out.TrainingFirst = text(if not on("TrainingTiers") then 0 elseif on("TrainingTiersNoX2") then 4 else 2)
@@ -404,7 +432,7 @@ end
 
 -- État des offres de la boutique Robux sur ce serveur ou ce client (Config/Monetization, Config/Boosts déjà chargés).
 function LaunchProfile.Shop(): Shop
-	local shop: Shop = { Live = false, PurchasesOff = false, Cut = false, Sale = {}, Soon = {}, Hold = {}, Hidden = {} }
+	local shop: Shop = { Live = false, PurchasesOff = false, Cut = false, Studio = false, StudioTest = false, Blocked = false, Sale = {}, Soon = {}, Hold = {}, Hidden = {} }
 	local Features = config("Features")
 	local Monetization = config("Monetization")
 	local ProductIds = config("ProductIds")
@@ -414,6 +442,9 @@ function LaunchProfile.Shop(): Shop
 	shop.Live = Features ~= nil and Features.RobuxShop == true
 	shop.PurchasesOff = Monetization.PurchasesDisabled == true
 	shop.Cut = ProductIds ~= nil and ProductIds.PurchasesCut == true
+	shop.Studio = inStudio()
+	shop.StudioTest = shop.Studio and GameEnv.IsDev and Features ~= nil and Features.V1CandidatePurchases == false
+	shop.Blocked, shop.Why = LaunchProfile.PurchasesBlocked()
 	-- Achats coupés par Features.V1CandidatePurchases : tous les Ids sont lus 0. « Produit créé » se lit alors dans la
 	-- table des Ids du jeu DEV (ProductIds.Dev), pour dire quelles offres se vendraient si les achats étaient permis.
 	local devIds: any = if shop.Cut and ProductIds ~= nil and type(ProductIds.Dev) == "table" then ProductIds.Dev else nil

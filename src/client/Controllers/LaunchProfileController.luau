@@ -14,6 +14,9 @@
 --   - boutique Robux vue par ce client (en vente, « Soon », en attente de décision, cachées) ;
 --   - un écart : ligne d'erreur dans la sortie et, pour un admin, un message à l'écran (NotifyController.Show).
 -- Profil reçu en retard (état du serveur pas arrivé dans ClientWaitSeconds) : le rapport est refait et le dit.
+-- Chef code (07/12) : dans le jeu DEV publié, tant que l'état du serveur n'est pas reçu, les achats Robux de ce client
+-- sont fermés (Config/ProductIds.PurchasesBlocked) : une ligne le dit tout de suite, une autre à la réception (profil
+-- Dev compris ; jamais dans Studio, où un achat est un achat de test).
 -- Parcours (Config/LaunchMode.Course) : à chaque ouverture de l'écran de la boutique Robux, les cartes visibles et leur
 -- texte de prix sont relevés dans la sortie (« Soon », prix, « Owned »…), sans rien toucher à l'écran.
 --
@@ -179,9 +182,11 @@ local function compute(wait: boolean): Report?
 	local state = if shop.Cut
 		then "interface ouverte, achats COUPÉS pour cette séance (V1CandidatePurchases)"
 		elseif shop.PurchasesOff then "achats coupés (jeu TEST ou LAB)"
+		elseif shop.Blocked then `achats FERMÉS sur ce client ({if shop.Why == "Pending" then "état du serveur pas encore reçu" else "profil reçu en retard, qui coupe les achats"}) : les cartes disent « Not available in test », aucune fenêtre d'achat`
+		elseif shop.Live and shop.StudioTest then "ouverte, achats permis dans Studio (achats de test : aucun Robux pris)"
 		elseif shop.Live then "ouverte"
 		else "vitrine"
-	add(`boutique Robux : {state} ; {if shop.Cut then "offres du jour J" else "en vente"} ({#shop.Sale}) : {table.concat(shop.Sale, ", ")}`)
+	add(`boutique Robux : {state} ; {if shop.Cut then "offres du jour J" elseif shop.Blocked then "se vendraient si les achats étaient ouverts" else "en vente"} ({#shop.Sale}) : {table.concat(shop.Sale, ", ")}`)
 	add(`  {if shop.Cut then "indisponibles même achats permis, « Soon »" else "visibles avec « Soon »"} ({#shop.Soon}) : {table.concat(shop.Soon, ", ")} ; en attente d'une décision : {if #shop.Hold > 0 then table.concat(shop.Hold, ", ") else "aucune"} ; cachées : {table.concat(shop.Hidden, ", ")}`)
 	local alert = attribute(Settings.AlertAttribute)
 	if type(alert) == "string" then
@@ -341,9 +346,29 @@ function LaunchProfileController.Start()
 			task.spawn(watchShop)
 		end
 	end
-	-- Profil reçu en retard : le rapport est refait.
-	LiveFeatures.OnLaunch(function()
-		task.spawn(begin)
+	-- Chef code (07/12) : jeu DEV publié, ce client n'a pas encore reçu l'état du serveur : il ne sait pas si le serveur
+	-- est en séance V1 candidate, ses achats Robux sont fermés jusqu'à la réception (Config/ProductIds.PurchasesBlocked).
+	-- Dit tout de suite, puis à la réception, même sur le profil Dev.
+	local waiting = false
+	local function purchasesLine(now: LiveFeatures.Launch)
+		local blocked, why = LaunchProfile.PurchasesBlocked()
+		if blocked and why == "Pending" then
+			if not waiting then
+				waiting = true
+				warn(`{PREFIX} (client) état du serveur pas encore reçu : ce client ne sait pas si le serveur est en séance V1 candidate. Achats Robux FERMÉS sur ce client jusqu'à sa réception (cartes « Not available in test », aucune fenêtre d'achat).`)
+			end
+		elseif waiting then
+			waiting = false
+			say(`état du serveur reçu : profil « {now.active} » ; achats Robux {if blocked then "toujours fermés sur ce client (ce profil les coupe)" else "de nouveau comme sur le serveur"}`)
+		end
+	end
+	purchasesLine(launch)
+	-- Profil reçu en retard : le rapport est refait. État du serveur reçu en retard avec le profil Dev : la ligne des achats.
+	LiveFeatures.OnLaunch(function(now: LiveFeatures.Launch)
+		purchasesLine(now)
+		if now.active ~= DEFAULT then
+			task.spawn(begin)
+		end
 	end)
 	if launch.active ~= DEFAULT then
 		begin()

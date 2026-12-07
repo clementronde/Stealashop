@@ -57,7 +57,12 @@ local Boosts = require(script.Parent.Boosts)
 local Features = require(script.Parent.Features)
 -- a285 : Config/ProductIds chargé s'il est là (bancs d'essai à liste de modules fixe) ; sans lui, les Ids de PROD.
 -- a294 : IsDev lu aussi (sans le module : faux, comme en PROD).
-local ProductIds: { Pick: (key: string, prodId: number) -> number, IsDev: boolean?, PurchasesDisabled: boolean? } = (function(): any
+local ProductIds: {
+	Pick: (key: string, prodId: number) -> number,
+	IsDev: boolean?,
+	PurchasesDisabled: boolean?,
+	PurchasesBlocked: (() -> (boolean, string?))?,
+} = (function(): any
 	local module = script.Parent:FindFirstChild("ProductIds")
 	if module ~= nil then
 		local ok, result = pcall(require, module :: any)
@@ -374,6 +379,8 @@ local Monetization = {
 	ShopBoosts = ShopBoosts, -- vague 63 : boosts du HUD dans l'onglet Boosts (même produit, Config/Boosts)
 	-- a500 (26/11, Cantin) : achats Robux coupés sur ce serveur (jeu TEST, Config/ProductIds.PurchasesDisabled) : tous les
 	-- Ids y valent 0 ; la boutique reste visible, chaque carte dit « Not available in test » et ne lance rien.
+	-- 07/12 : valeur lue au chargement ; côté client, ce qui ouvre un achat lit Monetization.PurchasesBlocked() (plus bas),
+	-- qui compte aussi le client du jeu DEV publié sans l'état du serveur.
 	PurchasesDisabled = ProductIds.PurchasesDisabled == true,
 	-- Cantin (07/12, Features.Luck3OnHold) : true = la dose ×3 Luck est en attente d'une décision : montrée avec
 	-- « Soon », jamais vendue (son Id est lu 0, voir la fin du module). Lu par le rapport de Shared/LaunchProfile.
@@ -629,6 +636,19 @@ function Monetization.OpenNowTier(remaining: number): OpenNowTier?
 	return tiers[#tiers]
 end
 
+-- Chef code (07/12) : les achats Robux sont-ils fermés MAINTENANT sur ce serveur ou ce client, et pourquoi
+-- (Config/ProductIds.PurchasesBlocked) ? Comme PurchasesDisabled, plus le client du jeu DEV publié qui n'a pas encore
+-- reçu l'état du serveur, ou qui a reçu en retard un profil qui coupe les achats. À lire à chaque clic d'achat et à
+-- chaque mise à jour d'un prix côté client (RobuxShopController, HudMenuController, ExclusiveShowcaseController), jamais
+-- gardé dans une variable. Sans Config/ProductIds (bancs) ou avant cette fonction : PurchasesDisabled.
+function Monetization.PurchasesBlocked(): (boolean, string?)
+	local blocked = ProductIds.PurchasesBlocked
+	if blocked ~= nil then
+		return blocked()
+	end
+	return ProductIds.PurchasesDisabled == true, nil
+end
+
 -- a520 (L-410) : E sur son objet encore sous antivol propose-t-il Open Now ? Features.OpenNowOnLocked (partout) ou
 -- OpenNowOnLockedDev (jeu DEV et TEST), lus à chaque appel (surcharges sans republier, Shared/LiveFeatures).
 function Monetization.OpenNowOnLocked(): boolean
@@ -639,9 +659,10 @@ end
 -- a520 (L-410) : le palier d'Open Now que E propose pour un objet qui attend encore `remaining` s, ou nil (rien de
 -- proposé) : boutique Robux allumée (Features.RobuxShop), OpenNowOnLocked, achats permis sur ce serveur (pas le jeu
 -- TEST), Open Now codé (Ready) et un palier créé (Id ≠ 0) au-delà de OpenNow.MinRemaining. Même règle côté client
--- (invite) et serveur (fenêtre d'achat, MonetizationService), qui seul décide.
+-- (invite) et serveur (fenêtre d'achat, MonetizationService), qui seul décide. 07/12 : « achats permis » lu par
+-- PurchasesBlocked() (côté serveur : PurchasesDisabled, comme avant ; côté client : aussi sans l'état du serveur).
 function Monetization.LockedSkipTier(remaining: number): OpenNowTier?
-	if (Features :: any).RobuxShop ~= true or not Monetization.OpenNowOnLocked() or Monetization.PurchasesDisabled then
+	if (Features :: any).RobuxShop ~= true or not Monetization.OpenNowOnLocked() or (Monetization.PurchasesBlocked()) then
 		return nil
 	end
 	local product = ProductByKey.OpenNow

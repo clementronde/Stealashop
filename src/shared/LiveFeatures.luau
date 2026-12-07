@@ -31,6 +31,9 @@
 -- par interrupteur surchargé, plus ReadyAttribute quand son état est prêt) ; le client attend ReadyAttribute au plus
 -- ClientWaitSeconds à son premier require, puis suit AttributeChanged. Le serveur ne lit jamais ces attributs et
 -- aucun remote ne touche un interrupteur : un client ne peut rien changer, ni pour lui côté serveur ni pour les autres.
+-- Client sans l'état du serveur (chef code, 07/12) : passé ClientWaitSeconds il lit le fichier, et Launch().pending
+-- reste vrai jusqu'à l'arrivée de ReadyAttribute (LaunchPending() le dit sans rien allouer, OnLaunch prévient). Lu par
+-- Config/ProductIds : un client du jeu DEV publié n'ouvre aucun achat Robux tant qu'il ignore le profil du serveur.
 --
 -- API
 --   LiveFeatures.Wrap(raw, module) -> table      appelé par Config/Features seulement (une fois)
@@ -45,7 +48,9 @@
 --       serveur, admin, interrupteur de Hot ; value nil = retire la surcharge d'admin (retour à ConfigService ou au fichier)
 --   LiveFeatures.Status() -> Status              état pour la sortie (LiveFeaturesService)
 --   LiveFeatures.Launch() -> Launch?             profil de fonctions en vigueur et demandé (LaunchProfileService)
---   LiveFeatures.OnLaunch(fn(launch)) -> () -> ()   profil demandé trop tard (jamais appliqué) ; rend la déconnexion
+--   LiveFeatures.LaunchPending() -> boolean      client : l'état du serveur n'est pas encore reçu (son profil est inconnu)
+--   LiveFeatures.OnLaunch(fn(launch)) -> () -> ()   profil demandé trop tard (jamais appliqué), ou état du serveur
+--                                                enfin reçu par le client ; rend la déconnexion
 --   LiveFeatures.new(raw, env) -> Live           bancs : une instance sur un environnement simulé
 
 local Settings = require(script.Parent.Config.LiveFeatures)
@@ -86,6 +91,7 @@ export type Launch = {
 	requestedBy: string?, -- "Studio", "Config", "ConfigLate" (serveur) ; "Server", "ServerLate" (client)
 	refused: string?, -- pourquoi le profil demandé n'est pas en vigueur
 	late: boolean, -- client : profil reçu après le premier require (modules déjà chargés avec le fichier)
+	pending: boolean, -- client : état du serveur pas encore reçu (ReadyAttribute absent) : son profil est inconnu
 	fingerprint: string?, -- client : empreinte du module généré annoncée par le serveur
 	notes: { string }, -- remarques du choix (clé distante ignorée, attribut mal typé…)
 }
@@ -101,6 +107,7 @@ export type Live = {
 	SetAdmin: (player: any, name: string, value: boolean?) -> (boolean, string),
 	Status: () -> Status,
 	Launch: () -> Launch,
+	LaunchPending: () -> boolean,
 	OnLaunch: (fn: (launch: Launch) -> ()) -> () -> (),
 }
 
@@ -127,7 +134,7 @@ function LiveFeatures.new(raw: { [string]: any }, env: Env): Live
 	local launchDefault: string = if launch ~= nil then launch.Default else "Dev"
 	local launchPrefix: string = if launch ~= nil then launch.Settings.LogPrefix else "[LaunchProfile]"
 	local layer: { [string]: boolean }? = nil
-	local launchState: Launch = { active = launchDefault, source = "Default", late = false, notes = {} }
+	local launchState: Launch = { active = launchDefault, source = "Default", late = false, pending = false, notes = {} }
 	local launchListeners: { (Launch) -> () } = {}
 	local studioChoice: string? = nil
 	local seenRemote: string? = nil
@@ -502,6 +509,9 @@ function LiveFeatures.new(raw: { [string]: any }, env: Env): Live
 				return module:GetAttribute(settings.ReadyAttribute)
 			end)
 			if not ready or not okReady or isReady ~= true then
+				-- Chef code (07/12) : `pending` jusqu'à l'arrivée de ReadyAttribute (plus bas) : ce client ne sait pas encore
+				-- sur quel profil tourne le serveur.
+				launchState.pending = true
 				env.warn(`[LiveFeatures] état du serveur pas reçu en {settings.ClientWaitSeconds} s : le fichier, puis ce que le serveur enverra`)
 			end
 			-- Le profil dit par le serveur (attribut posé avant ReadyAttribute) ; `late` : arrivé après le premier require.
@@ -551,20 +561,41 @@ function LiveFeatures.new(raw: { [string]: any }, env: Env): Live
 					effective[name] = read(name)
 				end
 			end
+			-- Profil arrivé en retard (état du serveur pas reçu à temps) : pris, et dit. Rend vrai s'il vient d'être pris.
+			local function lateProfile(): boolean
+				if not serverProfile(true) then
+					return false
+				end
+				for flag, fileValue in raw do
+					if type(fileValue) == "boolean" then
+						local value = read(flag)
+						if effective[flag] ~= value then
+							effective[flag] = value
+							fire(flag, value)
+						end
+					end
+				end
+				return true
+			end
 			pcall(function()
 				module.AttributeChanged:Connect(function(name: string)
 					if launch ~= nil and name == launch.Settings.ProfileAttribute then
-						-- Profil arrivé en retard (état du serveur pas reçu à temps) : pris, et dit.
-						if serverProfile(true) then
-							for flag, fileValue in raw do
-								if type(fileValue) == "boolean" then
-									local value = read(flag)
-									if effective[flag] ~= value then
-										effective[flag] = value
-										fire(flag, value)
-									end
-								end
-							end
+						-- Tant que ReadyAttribute n'est pas là, c'est son arrivée (juste après) qui prévient les écouteurs.
+						if lateProfile() and not launchState.pending then
+							launchFire()
+						end
+						return
+					end
+					if name == settings.ReadyAttribute then
+						-- État du serveur enfin reçu : le profil d'abord s'il est annoncé (attribut posé avant ReadyAttribute),
+						-- puis la fin de l'attente, dite aux écouteurs (une seule fois).
+						local okNow, isNow = pcall(function(): any
+							return module:GetAttribute(settings.ReadyAttribute)
+						end)
+						if launchState.pending and okNow and isNow == true then
+							lateProfile()
+							launchState.pending = false
+							env.print(`[LiveFeatures] état du serveur reçu après le premier require (profil « {launchState.active} ») : les modules déjà chargés gardent les valeurs du fichier`)
 							launchFire()
 						end
 						return
@@ -725,6 +756,10 @@ function LiveFeatures.new(raw: { [string]: any }, env: Env): Live
 
 	function live.Launch(): Launch
 		return launchCopy()
+	end
+
+	function live.LaunchPending(): boolean
+		return launchState.pending
 	end
 
 	function live.OnLaunch(fn: (launch: Launch) -> ()): () -> ()
@@ -908,6 +943,13 @@ end
 function LiveFeatures.Launch(): Launch?
 	local l = live()
 	return if l ~= nil then l.Launch() else nil
+end
+
+-- Client : l'état du serveur n'est pas encore reçu. Lu au clic et à chaque mise à jour d'écran : ne charge rien, n'alloue
+-- rien (faux hors d'un jeu lancé et avant le premier require de Config/Features).
+function LiveFeatures.LaunchPending(): boolean
+	local l = current
+	return l ~= nil and l.LaunchPending()
 end
 
 function LiveFeatures.OnLaunch(fn: (launch: Launch) -> ()): () -> ()

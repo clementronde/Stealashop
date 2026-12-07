@@ -96,12 +96,26 @@ local function shown(): boolean
 	return CRATE.Live == true and #CRATE.Odds > 0 and policy == "allowed" and localPlayer:GetAttribute("PaidRandomItems") == "allowed"
 end
 
+-- Chef code (07/12) : achats Robux fermés MAINTENANT (Monetization.PurchasesBlocked : jeu TEST, séance V1 candidate du
+-- jeu DEV publié, ou client du jeu DEV publié qui n'a pas encore reçu l'état du serveur). Lu à chaque appel, jamais gardé.
+local function purchasesOff(): boolean
+	local blockedNow: (() -> (boolean, string?))? = (Monetization :: any).PurchasesBlocked
+	if blockedNow ~= nil then
+		return blockedNow() == true
+	end
+	return Monetization.PurchasesDisabled == true
+end
+-- Achats fermés à la dernière écriture des prix : quand ça change (état du serveur enfin reçu), `step` les réécrit.
+local paintedOff = false
+
 -- Raison pour laquelle le lot ne se vend pas maintenant, ou nil.
 local function notForSale(pack: CratePack?): string?
 	if not shown() then
 		return "caisse cachée (Monetization.Crate.Live, chances, PolicyService ou règle du serveur PaidRandomItems)"
 	elseif Monetization.PurchasesDisabled == true then
 		return "jeu TEST (Config/ProductIds.PurchasesDisabled)"
+	elseif purchasesOff() then
+		return "achats fermés sur ce client (jeu DEV publié : état du serveur pas encore reçu, ou profil reçu en retard qui coupe les achats)"
 	elseif pack == nil then
 		return `aucun lot de {SHOWCASE.PackCount} dans Monetization.Crate.Packs`
 	elseif CRATE.Ready ~= true then
@@ -167,7 +181,8 @@ end
 
 local function paintBillboard(billboard: BillboardGui)
 	local pack = packOf()
-	local price = if Monetization.PurchasesDisabled == true
+	paintedOff = purchasesOff()
+	local price = if paintedOff
 		then SHOWCASE.TestText
 		elseif notForSale(pack) ~= nil or pack == nil then SHOWCASE.SoonText
 		else tostring(math.floor(pack.Price))
@@ -299,6 +314,8 @@ local function step()
 	local position = if root then root.Position else nil
 	local prime = root ~= nil and root ~= stateRoot -- nouveau personnage : l'état est posé sans rien ouvrir
 	stateRoot = root
+	-- 07/12 : les achats viennent de s'ouvrir ou de se fermer (état du serveur enfin reçu) : prix réécrits.
+	local repaint = purchasesOff() ~= paintedOff
 	for model, showcase in showcases do
 		if not model:IsDescendantOf(Workspace) then
 			dropBillboard(showcase)
@@ -306,6 +323,10 @@ local function step()
 			continue
 		end
 		refreshShowcase(showcase)
+		local billboard = showcase.billboard
+		if repaint and billboard then
+			paintBillboard(billboard)
+		end
 		local part = showcase.promptPart
 		if part then
 			local isIn, entered = HubZone.step(showcase.inside, part.CFrame, part.Size, position)
