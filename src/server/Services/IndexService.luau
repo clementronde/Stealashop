@@ -235,12 +235,22 @@ local function grantItem(player: Player, kind: string, id: string): boolean
 end
 
 -- L'objet de la zone `zone`, noté dans IndexGifts avant le don. Sans yield.
+-- L-645 (Features.AurasRemoved, relu au don) : une aura est remplacée par son prix en argent (Index.ZoneRewardCash).
 local function giveGifts(player: Player, data: Data, zone: number)
 	local reward = Index.ZoneReward(zone)
 	if reward == nil then
 		return
 	end
 	ensureBook(data, "IndexGifts")[tostring(zone)] = os.time()
+	local cash = Index.ZoneRewardCash(zone)
+	if cash ~= nil then
+		if cash > 0 and DataService.AddCash(player, cash) == nil then
+			warn(`[IndexService] {player.Name} : zone {zone}, {cash} $ (à la place de l'aura {reward.Item.Id}) pas versés`)
+			return
+		end
+		log(`{player.Name} : zone {zone}, {cash} $ donnés à la place de l'aura {reward.Item.Id} (auras retirées)`)
+		return
+	end
 	grantItem(player, reward.Item.Kind, reward.Item.Id)
 	log(`{player.Name} : zone {zone}, {reward.Item.Kind} {reward.Item.Id} donné`)
 end

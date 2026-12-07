@@ -501,8 +501,17 @@ local function giveTool(player: Player, toolId: string): (boolean, string, numbe
 		warnOnce(`tool:{toolId}`, `arme {toolId} absente de Config/Tools (ou ToolService introuvable) : récompense refusée`)
 		return false, MESSAGES.Unavailable, 0, nil
 	end
+	-- L-645 (Features.AurasRemoved, Config/AuraMerge lu s'il est là) : prix et puissance de l'arme en jeu, compensés quand
+	-- les auras sont retirées ; sinon ceux de Config/Tools, comme avant.
+	local AuraMerge = lazy(Shared.Config, "AuraMerge")
+	local function priceOf(def: any): number
+		return if AuraMerge then AuraMerge.ToolPrice(def) else def.Price
+	end
+	local function powerOf(def: any): number
+		return if AuraMerge then AuraMerge.ToolPower(def) else def.Power
+	end
 	if ToolService.Owns(player, toolId) then
-		local amount = math.floor(math.max(finite(tool.Price) * finite(Rewards.ToolOwnedCash), 0))
+		local amount = math.floor(math.max(finite(priceOf(tool)) * finite(Rewards.ToolOwnedCash), 0))
 		if amount > 0 and DataService.AddCash(player, amount) == nil then
 			return false, MESSAGES.Unavailable, 0, nil
 		end
@@ -513,8 +522,8 @@ local function giveTool(player: Player, toolId: string): (boolean, string, numbe
 	end
 	local equippedId = ToolService.GetEquippedId(player)
 	local equipped: any = if equippedId then Tools.ById[equippedId] else nil
-	local equippedPower: number = if equipped ~= nil then finite(equipped.Power) else -math.huge
-	if finite(tool.Power) > equippedPower then
+	local equippedPower: number = if equipped ~= nil then finite(powerOf(equipped)) else -math.huge
+	if finite(powerOf(tool)) > equippedPower then
 		ToolService.Equip(player, toolId)
 	end
 	local ShopService = lazy(script.Parent, "ShopService")
@@ -712,6 +721,17 @@ local function grantExclusive(player: Player, week: number)
 		return
 	end
 	local def = Cosmetics.ById[cosmeticId]
+	-- L-645 (Features.AurasRemoved, Config/AuraMerge) : une aura exclusive est remplacée par son prix en argent.
+	local AuraMerge = lazy(Shared.Config, "AuraMerge")
+	local cash: number? = if AuraMerge then AuraMerge.AuraCash(cosmeticId) else nil
+	if cash ~= nil then
+		if cash > 0 and DataService.AddCash(player, cash) == nil then
+			warn(`[RewardService] {player.Name} : {cash} $ (à la place de l'aura exclusive {cosmeticId}) pas versés`)
+			return
+		end
+		notify(player, string.format(MESSAGES.WeeklyExclusive, Format.money(cash)), "Info")
+		return
+	end
 	local ok, granted = pcall(function(): boolean
 		-- require dynamique : CosmeticService n'est chargé que si un exclusif existe (aucun en V0)
 		return (require :: any)(script.Parent:FindFirstChild("CosmeticService")).Grant(player, cosmeticId)

@@ -19,6 +19,7 @@ export type LoadingConfig = {
 	Preload: { { string } },
 	PreloadClasses: { string },
 	Tips: { string },
+	AuraTip: { From: string, To: string },
 	MaxWait: number,
 	CheckInterval: number,
 	DoneAttribute: string,
@@ -65,6 +66,12 @@ local LoadingConfig: LoadingConfig = {
 		"Auras boost your strength, trails boost your speed.",
 		"Other players can rob your shop too. Lock it and hit thieves with your bat!",
 	},
+	-- L-645 (Features.AurasRemoved / AurasRemovedDev, lu par LoadingScreen dès que ReplicatedStorage/Shared est là) : auras
+	-- retirées, l'astuce From est remplacée par To. V0 proposé.
+	AuraTip = {
+		From = "Auras boost your strength, trails boost your speed.",
+		To = "Trails boost your speed. Better weapons hit harder!",
+	},
 	-- a532 (Cantin, 28/11) : vrai déroulé (Features.LoadingReal / LoadingRealDev, lu dès que ReplicatedStorage/Shared
 	-- est là ; éteint : le déroulé ci-dessus, inchangé). LoadingFlow (même dossier) suit les étapes de StepOrder.
 	MaxWait = 45, -- V0 : au-delà, on entre quand même ; une ligne dans la sortie dit les étapes pas finies
@@ -110,5 +117,6 @@ end
 table.freeze(LoadingConfig.Preload)
 table.freeze(LoadingConfig.PreloadClasses)
 table.freeze(LoadingConfig.Tips)
+table.freeze(LoadingConfig.AuraTip)
 
 return table.freeze(LoadingConfig)

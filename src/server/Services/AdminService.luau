@@ -540,6 +540,14 @@ local function giveCosmetic(call: Call, kind: string): (boolean, string)
 	if def == nil or def.Kind ~= kind then
 		return false, `Unknown {string.lower(kind)}.`
 	end
+	-- L-645 (Features.AurasRemoved, Config/AuraMerge) : plus aucune aura donnée ni équipée (CosmeticService refuse aussi).
+	local okMerge, AuraMerge = pcall(function(): any
+		local merge = Shared.Config:FindFirstChild("AuraMerge")
+		return if merge ~= nil then (require :: any)(merge) else nil
+	end)
+	if kind == "Aura" and okMerge and type(AuraMerge) == "table" and (AuraMerge :: any).On() == true then
+		return false, "Auras are removed (Features.AurasRemoved)."
+	end
 	if not CosmeticService.Grant(call.target, def.Id) then
 		return false, "Profile not loaded."
 	end

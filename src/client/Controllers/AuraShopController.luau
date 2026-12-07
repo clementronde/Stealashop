@@ -38,6 +38,10 @@
 -- Casse : un texte d'exemple en capitales (« AURA NAME », « EQUIP ») donne un texte en capitales
 -- (« SPARK », « UNEQUIP ») ; sinon le texte est écrit tel quel.
 -- Le serveur décide tout (prix, argent, possession) : le client demande et affiche.
+-- L-645 (Features.AurasRemoved / AurasRemovedDev, Config/AuraMerge, relu à chaque ouverture et à chaque changement de
+-- l'interrupteur) : auras retirées, l'onglet Tabs.AurasTab est masqué (Visible, à l'exécution seulement ; StarterGui
+-- inchangé) et la boutique s'ouvre sur les trails ; un clic sur l'onglet Auras ne fait rien. Rendues : l'onglet masqué
+-- ici réapparaît. Le comptoir, son invite « Aura Shop » et l'écran ne changent pas.
 --
 -- API (client) :
 --   AuraShopController.Open(anchor)
@@ -57,6 +61,24 @@ local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local Format = require(Shared:WaitForChild("Format"))
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
 local ShopCardTier = require(Shared:WaitForChild("ShopCardTier"))
+
+-- L-645 : Config/AuraMerge (retrait des auras), cherché au premier besoin ; absent (bancs à liste de modules fixe) :
+-- les auras d'avant.
+local auraMergeModule: any = nil
+local function auraMerge(): any
+	if auraMergeModule == nil then
+		local ok, result = pcall(function(): any
+			local module = Shared:WaitForChild("Config"):FindFirstChild("AuraMerge")
+			return if module ~= nil then (require :: any)(module) else nil
+		end)
+		auraMergeModule = if ok and type(result) == "table" then result else false
+	end
+	return if auraMergeModule ~= false then auraMergeModule else nil
+end
+local function aurasRemoved(): boolean
+	local merge = auraMerge()
+	return merge ~= nil and merge.On() == true
+end
 
 type Kind = "Aura" | "Trail"
 type Cosmetic = typeof(Cosmetics.Auras[1])
@@ -367,6 +389,29 @@ local function setTab(kind: Kind)
 	end
 end
 
+-- L-645 : onglet Auras masqué ici (pour le remontrer à l'identique quand les auras reviennent), ou nil.
+local auraTabHidden: GuiObject? = nil
+
+-- L-645 : auras retirées, onglet Auras masqué et onglet Trails choisi ; rendues, l'onglet masqué ici réapparaît.
+local function applyAuraTab(current: Shop)
+	local aurasTab = guiObject(current.gui, "Tabs.AurasTab")
+	if aurasRemoved() then
+		if aurasTab and aurasTab.Visible then
+			aurasTab.Visible = false
+			auraTabHidden = aurasTab
+		end
+		if tab == "Aura" then
+			tab = "Trail"
+		end
+	elseif auraTabHidden ~= nil then
+		local hidden = auraTabHidden
+		auraTabHidden = nil
+		if hidden == aurasTab and hidden.Parent ~= nil then
+			hidden.Visible = true
+		end
+	end
+end
+
 local function bind(gui: ScreenGui)
 	local old = shop
 	if old then
@@ -410,6 +455,9 @@ local function bind(gui: ScreenGui)
 	end
 	keep(onClick(Find.path(gui, "CloseButton"), closeShop))
 	keep(onClick(Find.path(gui, "Tabs.AurasTab"), function()
+		if aurasRemoved() then
+			return -- L-645 : onglet masqué, plus d'aura à montrer
+		end
 		setTab("Aura")
 	end))
 	keep(onClick(Find.path(gui, "Tabs.TrailsTab"), function()
@@ -439,6 +487,7 @@ local function openShop(counter: BasePart)
 		return
 	end
 	openAt = counter
+	applyAuraTab(current) -- L-645 : auras retirées, ouverture sur les trails
 	-- Vague 65 (a217) : lignes de l'onglet déjà en place = simple mise à jour ; sinon (première ouverture, autre
 	-- onglet, écran recréé) elles sont faites.
 	if current.rowsTab == tab and #current.rows > 0 then
@@ -584,6 +633,22 @@ function AuraShopController.Start()
 	end
 
 	RunService.Heartbeat:Connect(checkOpen)
+
+	-- L-645 : interrupteur changé pendant la partie (Shared/LiveFeatures) : boutique ouverte remise d'accord tout de suite
+	-- (onglet Auras masqué ou rendu, lignes de l'onglet choisi) ; fermée, l'ouverture suivante le fait.
+	local merge = auraMerge()
+	if merge ~= nil then
+		merge.OnChanged(function()
+			local current = shop
+			if current == nil or openAt == nil then
+				return
+			end
+			applyAuraTab(current)
+			if current.rowsTab ~= tab then
+				buildRows()
+			end
+		end)
+	end
 end
 
 return AuraShopController

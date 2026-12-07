@@ -189,6 +189,13 @@
 --     gardé V3.LightHintHold s ; flèche : le colis), sinon la bulle « Open a box on the shelf! » ; WaitReveal et GrabItem
 --     comme avant. Le vigile lent (GuardSpeed) et Alert.IgnoreTutorial ne changent pas.
 --
+-- Auras retirées (L-645 ; Features.AurasRemoved, AurasRemovedDev dans le jeu DEV : Config/AuraMerge, relu à chaque
+-- contrôle). Éteint : tout ce qui précède, intact. Allumé : l'étape 8 (acheter une aura) n'est plus jouée, comme
+-- l'étape 9 du tuto v3 : l'outil acheté, 7 → 9 (tuto v3 : 7 → 10) sans passer par 8 ; un profil repris à l'étape 8 passe
+-- tout de suite à la suivante ; Passer à 7 saute aussi 8 ; ni don ni indice d'aura. Le don de l'étape 7 (tuto d'avant :
+-- la clé à molette) suit le prix compensé de l'arme (Tutorial.ToolGift + le prix de l'aura de son kit) et son indice
+-- devient ToolGiftMerged. Plus de tâche « Buy an Aura » (Shared/TutorialTasks).
+--
 -- Funnel d'onboarding (14.2) : AnalyticsService:LogOnboardingFunnelStepEvent(player, n, nom), dans
 -- un pcall (refusé en Studio et côté client : la sortie de Studio l'écrit). Pour les nouveaux joueurs
 -- seulement : un profil qui a commencé le tuto (Step ≥ 1), fini ou passé compris ; jamais un ancien
@@ -248,6 +255,19 @@ local StoreHeistService = require(script.Parent.StoreHeistService)
 local ToolService = require(script.Parent.ToolService)
 local UnboxService = require(script.Parent.UnboxService)
 local WindowService = require(script.Parent.WindowService)
+
+-- L-645 (Features.AurasRemoved) : Config/AuraMerge, chargé s'il est là (bancs à liste de modules fixe : auras d'avant).
+local AuraMerge: any = (function(): any
+	local ok, result = pcall(function(): any
+		local module = Shared.Config:FindFirstChild("AuraMerge")
+		return if module ~= nil then (require :: any)(module) else nil
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)()
+
+local function aurasRemoved(): boolean
+	return AuraMerge ~= nil and AuraMerge.On() == true
+end
 
 type Data = ProfileTypes.Data
 
@@ -767,15 +787,21 @@ local function toolToBuy(): Tools.Tool?
 	return Tools.ById[if v3() then Tutorial.V3.ToolToBuy else Tutorial.ToolToBuy]
 end
 
+-- Puissance et prix d'un outil en jeu (L-645 : compensés quand les auras sont retirées ; sinon ceux de Config/Tools).
+local function powerOf(tool: Tools.Tool): number
+	return if AuraMerge ~= nil then AuraMerge.ToolPower(tool) else tool.Power
+end
+
 -- Étape 7 : la clé à molette (tuto v3 : la ventouse), ou un outil au moins aussi fort.
 local function ownsToolToBuy(data: Data): boolean
 	local wanted = toolToBuy()
 	if wanted == nil then
 		return ownsBoughtTool(data)
 	end
+	local wantedPower = powerOf(wanted)
 	for _, id in data.Tools.Owned do
 		local tool = Tools.ById[id]
-		if tool and tool.Id ~= Tools.DefaultId and tool.Power >= wanted.Power then
+		if tool and tool.Id ~= Tools.DefaultId and powerOf(tool) >= wantedPower then
 			return true
 		end
 	end
@@ -794,7 +820,25 @@ end
 
 local function toolPrice(): number
 	local wanted = toolToBuy()
-	return if wanted then wanted.Price else 0
+	if wanted == nil then
+		return 0
+	end
+	return if AuraMerge ~= nil then AuraMerge.ToolPrice(wanted) else wanted.Price
+end
+
+-- Don de l'étape 7 (tuto d'avant le v3) : Tutorial.ToolGift, le prix de la clé à molette ; L-645 : plus le prix de
+-- l'aura de son kit quand les auras sont retirées (le prix de l'arme en jeu, payé en entier comme avant).
+local function toolGift(): number
+	local wanted = toolToBuy()
+	if wanted == nil or AuraMerge == nil then
+		return Tutorial.ToolGift
+	end
+	return Tutorial.ToolGift + AuraMerge.ToolExtraPrice(wanted)
+end
+
+-- L-645 : l'étape qui suit l'aura (l'étape 8 n'est plus jouée quand les auras sont retirées) : 9, ou 10 avec le tuto v3.
+local function afterAura(): number
+	return if v3() then STEP_SHIELD else STEP_ZONE
 end
 
 local function cheapestAura(): number
@@ -1307,12 +1351,19 @@ local function transition(session: Session, data: Data, position: Vector3?, carr
 		end
 	elseif step == STEP_TOOL then
 		if ownsToolToBuy(data) then
+			-- L-645 : auras retirées, l'étape 8 n'est pas jouée (pas d'envoi de l'étape 8 au client).
+			if aurasRemoved() then
+				return afterAura(), "outil acheté (auras retirées : étape 8 sautée)"
+			end
 			return STEP_AURA, "outil acheté"
 		end
 	elseif step == STEP_AURA then
+		if aurasRemoved() then
+			return afterAura(), "auras retirées : étape 8 sautée" -- profil repris à l'étape 8
+		end
 		if ownsAura(data) then
 			-- Tuto v3 : plus d'étape 9 (zone 2), l'étape 10 comme à la fin de l'étape 9 d'avant.
-			return if v3() then STEP_SHIELD else STEP_ZONE, "aura achetée"
+			return afterAura(), "aura achetée"
 		end
 	elseif step == STEP_ZONE then
 		if v3() then
@@ -1469,7 +1520,9 @@ local function rawGuidance(session: Session, data: Data, position: Vector3?): (s
 		end
 		-- Vague 61 : le don versé, l'indice le dit (« Here's $300 for the tutorial: buy the Wrench! »).
 		-- Tuto v3 : aucun don pour l'arme, jamais l'indice ToolGift (même un don d'avant la v3 dans le profil).
-		return if gifted(data, GIFT_TOOL) and not v3() then "ToolGift" else nil, positionOf(taggedInMap(WEAPON_SHOP_TAG))
+		-- L-645 : auras retirées, l'indice dit le don compensé (ToolGiftMerged).
+		local giftHint = if aurasRemoved() then "ToolGiftMerged" else "ToolGift"
+		return if gifted(data, GIFT_TOOL) and not v3() then giftHint else nil, positionOf(taggedInMap(WEAPON_SHOP_TAG))
 	elseif step == STEP_AURA then
 		if data.Cash < cheapestAura() then
 			return "CollectCash", collectTarget(player)
@@ -1605,10 +1658,11 @@ local function evaluate(session: Session)
 
 	-- Vague 61 (a199) : dons des étapes 7 et 8 (voir l'en-tête), une seule fois par profil.
 	if session.step == STEP_TOOL and not ownsToolToBuy(data) and not v3() then -- tuto v3 : plus de don pour l'arme
-		if giveGift(player, data, GIFT_TOOL, Tutorial.ToolGift, toolPrice()) then
-			log(`{player.Name} : don de {Tutorial.ToolGift} $ pour la clé à molette`)
+		local gift = toolGift() -- L-645 : prix compensé de la clé à molette quand les auras sont retirées
+		if giveGift(player, data, GIFT_TOOL, gift, toolPrice()) then
+			log(`{player.Name} : don de {gift} $ pour la clé à molette`)
 		end
-	elseif session.step == STEP_AURA and not ownsAura(data) then
+	elseif session.step == STEP_AURA and not ownsAura(data) and not aurasRemoved() then
 		if giveGift(player, data, GIFT_AURA, Tutorial.AuraGift, cheapestAura()) then
 			log(`{player.Name} : don de {Tutorial.AuraGift} $ pour l'aura`)
 		end
@@ -1922,7 +1976,9 @@ local function onSkip(player: Player)
 	local nextStep: number? = nil
 	if step >= STEP_DISPLAY and step < STEP_SHIELD then
 		nextStep = step + 1
-		if nextStep == STEP_ZONE and v3() then
+		if nextStep == STEP_AURA and aurasRemoved() then
+			nextStep = afterAura() -- L-645 : plus d'étape 8 (tuto v3 : ni 8 ni 9)
+		elseif nextStep == STEP_ZONE and v3() then
 			nextStep = STEP_SHIELD -- tuto v3 : plus d'étape 9
 		end
 	elseif step == STEP_SHIELD then
