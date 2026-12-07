@@ -329,13 +329,12 @@ function ToolService.GetHitDamage(player: Player): number
 	if data == nil then
 		return 0
 	end
-	local def = equippedDef(data)
 	-- L-645 (Features.AurasRemoved, lu à chaque coup) : puissance compensée de l'arme (Config/AuraMerge.ToolPower) et plus
-	-- aucun multiplicateur d'aura. Coupé : Power × M aura, comme avant.
+	-- aucun multiplicateur d'aura. Coupé : Power × M aura, la ligne d'avant, inchangée.
 	if AuraMerge ~= nil and AuraMerge.On() then
-		return Formulas.HitDamage(AuraMerge.ToolPower(def), 1)
+		return Formulas.HitDamage(AuraMerge.ToolPower(equippedDef(data)), 1)
 	end
-	return Formulas.HitDamage(def.Power, auraMultiplier(player))
+	return Formulas.HitDamage(equippedDef(data).Power, auraMultiplier(player))
 end
 
 function ToolService.Equip(player: Player, toolId: string): boolean
