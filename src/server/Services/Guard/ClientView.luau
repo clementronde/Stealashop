@@ -19,6 +19,10 @@
 --   Seen(guardRoot, player, now) -> Vector3
 --       Relève la place du vigile (à chaque pas de poursuite) et rend celle d'il y a Lag(player) s : là où ce joueur
 --       voyait le vigile quand il était à la position que le serveur reçoit maintenant. La capture se mesure entre les deux.
+--   Place(guardRoot, at) -> Vector3?
+--       Cantin 07/12 (Guard/StopCatch, Guard/ChaseLog) : place relevée du vigile à l'instant `at` (lecture seule ; nil
+--       sans relevé). La place d'il y a DisplaySeconds s est celle que le joueur verra quand une capture décidée
+--       maintenant lui arrivera.
 --   Imminent(guardRoot, player, targetRoot, targetHumanoid, targetAt, now, reach, params) -> boolean
 --       La capture aura-t-elle lieu dans DisplaySeconds s si le voleur continue tout droit (même mesure, avancée
 --       d'autant, même portée et même test de mur) ? Alors le vigile s'arrête net tout de suite (son élan est coupé ici,
@@ -273,6 +277,16 @@ function ClientView.Seen(guardRoot: BasePart, player: Player, now: number): Vect
 		table.remove(trail, 1)
 	end
 	return placeAt(trail, now - ClientView.Lag(player))
+end
+
+-- Cantin 07/12 (Guard/StopCatch) : place relevée du vigile à l'instant `at` (os.clock ; entre deux relevés : en ligne
+-- droite), nil sans relevé (hors poursuite). Lecture seule : le relevé reste tenu par Seen.
+function ClientView.Place(guardRoot: BasePart, at: number): Vector3?
+	local trail = trails[guardRoot]
+	if trail == nil or #trail == 0 then
+		return nil
+	end
+	return placeAt(trail, at)
 end
 
 function ClientView.Imminent(
