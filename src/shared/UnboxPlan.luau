@@ -698,7 +698,8 @@ end
 
 -- Défilement : l'instant (s depuis le début de la phase) où chaque objet apparaît, dans l'ordre, et sa sorte : « Roll »
 -- (un objet du défilement), « Feint » (l'objet qui se pose, sons coupés), « After » (un objet rapide après le
--- sursaut), « Real » (l'objet gagné, toujours le dernier). Window : durée de la phase (celle des silhouettes) ;
+-- sursaut), « Real » (l'objet gagné, toujours le dernier). Window : durée de la phase (celle des silhouettes ; règle
+-- Slow du 07/12 : allongée de Extra quand elle ne suffit pas, Squeeze = part gardée de la courbe, 1 = entière) ;
 -- l'objet gagné apparaît à RealAt et reste Land × Factor, jusqu'à Window pile. Count : objets du défilement principal
 -- (le dernier : l'objet gagné, ou celui de la feinte) ; Factor ≤ 1 : tout accéléré pour tenir, sauf la pause de la
 -- feinte ; Pause : durée de cette pause (0 sans feinte) ; Lead : temps avant le premier objet ; FirstHold : temps en
@@ -712,6 +713,8 @@ export type Roll = {
 	Count: number,
 	After: number,
 	Factor: number,
+	Extra: number,
+	Squeeze: number,
 	Lead: number,
 	FirstHold: number,
 	Times: { number },
@@ -728,12 +731,26 @@ function UnboxPlan.rollWindow(count: number, step: number?): number
 	return math.max(math.floor(count) - 1, 0) * (step or New.SilhouetteStep) + New.Suspense
 end
 
+-- V0 Cantin 07/12 (« on ne voit pas bien tous les items qui pop, c'est trop rapide » ; choix B) : règle de durée du
+-- défilement, New.ItemRoll.Slow.Enabled (sous l'interrupteur UnboxItemRoll). Allumée : toujours Count objets, le premier
+-- au moins Slow.FirstInterval, chaque autre au moins Slow.MinInterval, et la phase s'allonge quand le temps des
+-- silhouettes ne suffit pas (UnboxPlan.roll : Window, Extra). Coupée : le défilement d'avant, exactement.
+function UnboxPlan.rollSlow(): boolean
+	local slow: any = (New.ItemRoll :: any).Slow
+	return type(slow) == "table" and slow.Enabled == true
+end
+
 -- Les count − 1 intervalles (s) du défilement de `count` objets, de FirstInterval à LastInterval : progression
 -- géométrique (Curve = 1, la vitesse monte régulièrement) ; Curve > 1 : les premiers restent lents plus longtemps.
+-- Règle Slow (07/12) : de Slow.FirstInterval à Slow.MinInterval, même courbe (la courbe entière, avant resserrement).
 function UnboxPlan.rollIntervals(count: number): { number }
 	local R = New.ItemRoll
 	local first = math.max(R.FirstInterval, 1e-3)
 	local last = math.max(R.LastInterval, 1e-3)
+	if UnboxPlan.rollSlow() then
+		last = math.max(R.Slow.MinInterval, 1e-3)
+		first = math.max(R.Slow.FirstInterval, last)
+	end
 	local curve = math.max(R.Curve, 0.05)
 	local m = math.max(math.floor(count) - 1, 0)
 	local out: { number } = {}
@@ -752,13 +769,98 @@ local function sum(list: { number }): number
 	return total
 end
 
+-- Règle Slow (V0 Cantin 07/12) : le plan de UnboxPlan.roll, décrit là-bas.
+local function slowRoll(window: number, feint: boolean, after: number?): Roll
+	local R = New.ItemRoll
+	local S = R.Slow
+	local count = math.max(math.floor(R.Count), 2)
+	local lo, hi = R.FeintAfter[1], R.FeintAfter[2]
+	local extra = if feint then math.clamp(math.floor(after or lo), math.min(lo, hi), math.max(lo, hi)) else 0
+	local land = math.max(R.Land, 0)
+	local pause = if feint then math.max(R.FeintPause, 0) else 0
+	local floor = math.max(S.MinInterval, 1e-3)
+	local first = math.max(S.FirstInterval, floor)
+	local intervals = UnboxPlan.rollIntervals(count) -- la courbe entière, de `first` à `floor`
+	local fixed = pause + extra * floor + land
+	local whole = sum(intervals)
+	local least = first + (count - 2) * floor -- tous les intervalles au minimum
+	local squeeze = 1
+	if S.Squeeze == true and whole > least then
+		squeeze = math.clamp((window - fixed - least) / (whole - least), 0, 1)
+	end
+	for k = 1, #intervals do
+		local min = if k == 1 then first else floor
+		intervals[k] = min + math.max(intervals[k] - min, 0) * squeeze
+	end
+	local need = sum(intervals) + fixed
+	local phase = math.max(window, need)
+	local spare = math.max(phase - need, 0)
+	local hold = math.min(spare, math.max(R.FirstHoldMax, 0))
+	local lead = spare - hold
+	local times: { number } = {}
+	local kinds: { string } = {}
+	local t = lead
+	for k = 1, count do
+		times[k] = t
+		kinds[k] = "Roll"
+		if k < count then
+			t += intervals[k] + (if k == 1 then hold else 0)
+		end
+	end
+	local roll: Roll = {
+		Window = phase,
+		Feint = feint,
+		Pause = pause,
+		Count = count,
+		After = extra,
+		Factor = 1,
+		Extra = phase - window,
+		Squeeze = squeeze,
+		Lead = lead,
+		FirstHold = hold,
+		Times = times,
+		Kinds = kinds,
+		RealAt = t,
+		FeintAt = nil,
+		CutAt = nil,
+		JoltAt = nil,
+	}
+	if feint then
+		kinds[count] = "Feint"
+		roll.FeintAt = t
+		roll.CutAt = t + math.clamp(R.FeintCutDelay, 0, pause)
+		t += pause
+		roll.JoltAt = t
+		for _ = 1, extra do
+			table.insert(times, t)
+			table.insert(kinds, "After")
+			t += floor
+		end
+		table.insert(times, t)
+		table.insert(kinds, "Real")
+	else
+		kinds[count] = "Real"
+	end
+	roll.RealAt = t
+	return roll
+end
+
 -- Plan du défilement dans `window` s ; `feint` : avec feinte, `after` objets rapides après le sursaut (borné à
 -- FeintAfter). Trop long : des objets sont retirés jusqu'à MinCount (les intervalles vont toujours de FirstInterval à
 -- LastInterval), puis tout est accéléré d'autant (Factor), sauf la pause de la feinte (Pause). Trop court : le premier objet reste jusqu'à FirstHoldMax de
 -- plus, le reste du temps passe avant lui (Lead). Dans tous les cas, l'objet gagné finit à `window` pile.
+-- Règle Slow (V0 Cantin 07/12, UnboxPlan.rollSlow) : rien n'est retiré ni accéléré. Les Count − 1 intervalles vont de
+-- Slow.FirstInterval à Slow.MinInterval ; `window` plus court que cette courbe : avec Slow.Squeeze, chaque intervalle se
+-- resserre vers son minimum (le premier : FirstInterval, les autres : MinInterval) de la même part (Squeeze, 1 = courbe
+-- entière, 0 = tous au minimum) ; la pause de la feinte (FeintPause), ses objets rapides (MinInterval chacun) et la pose
+-- de l'objet gagné (Land) gardent leur durée. La phase dure max(window, ce total) : Window, et Extra = Window − window ;
+-- l'objet gagné finit à Window (à l'arrondi près), et tout ce qui suit la phase est décalé de Extra (Reveal/Unbox).
 function UnboxPlan.roll(window: number, feint: boolean, after: number?): Roll
 	local R = New.ItemRoll
 	window = math.max(window, 0)
+	if UnboxPlan.rollSlow() then
+		return slowRoll(window, feint, after)
+	end
 	local count = math.max(math.floor(R.Count), 2)
 	local minCount = math.clamp(math.floor(R.MinCount), 2, count)
 	local lo, hi = R.FeintAfter[1], R.FeintAfter[2]
@@ -804,6 +906,8 @@ function UnboxPlan.roll(window: number, feint: boolean, after: number?): Roll
 		Count = count,
 		After = extra,
 		Factor = factor,
+		Extra = 0,
+		Squeeze = 1,
 		Lead = lead,
 		FirstHold = hold,
 		Times = times,
@@ -831,6 +935,22 @@ function UnboxPlan.roll(window: number, feint: boolean, after: number?): Roll
 	end
 	roll.RealAt = t
 	return roll
+end
+
+-- Règle Slow (V0 Cantin 07/12) : temps (s) ajouté à la phase du défilement quand le temps des silhouettes `window` ne
+-- suffit pas (0 : défilement ou règle coupés, ou temps suffisant) ; `feint`, `after` : comme UnboxPlan.roll.
+function UnboxPlan.rollExtra(window: number, feint: boolean?, after: number?): number
+	if not (UnboxPlan.itemRoll() and UnboxPlan.rollSlow()) then
+		return 0
+	end
+	return UnboxPlan.roll(window, feint == true, after).Extra
+end
+
+-- Règle Slow : le plus long allongement pour `window` (feinte, le plus d'objets rapides) : plafonds du serveur et du
+-- client (afterBurst, `bound`).
+function UnboxPlan.rollExtraMax(window: number): number
+	local feintAfter = New.ItemRoll.FeintAfter
+	return UnboxPlan.rollExtra(window, true, math.max(feintAfter[1], feintAfter[2]))
 end
 
 -- Nombre de 0 (compris) à 1 (exclu) tiré du texte `text` (FNV-1a 32 bits) : le même chez tous les clients pour une même
@@ -1068,11 +1188,16 @@ end
 -- Du coup final à la révélation : éclat, une silhouette par rareté jusqu'à `rarity`, suspense, surexposition.
 -- L-600 (`bound`, plafonds seulement) : avec le défilé des objets de la zone d'avant (UnboxPlan.prevZone), le défilé
 -- peut durer jusqu'à New.PrevZone.MaxSpan, quelle que soit la rareté.
+-- Règle Slow du défilement d'objets (V0 Cantin 07/12 ; `bound`, plafonds seulement) : la phase du défilement peut durer
+-- plus que celle des silhouettes (UnboxPlan.rollExtraMax : 0 quand le défilement ou la règle sont coupés).
 local function afterBurst(rarity: string, bound: boolean?): number
 	local silhouettes = math.max(orderOf(rarity), 1)
 	local span = (silhouettes - 1) * New.SilhouetteStep
 	if bound and featureOn("UnboxSilhouettesPrevZone") then
 		span = math.max(span, New.PrevZone.MaxSpan)
+	end
+	if bound then
+		span += UnboxPlan.rollExtraMax(span + New.Suspense)
 	end
 	return New.BurstHold + span + New.Suspense + New.Overexpose
 end

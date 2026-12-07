@@ -1640,6 +1640,11 @@ end
 -- À la place des silhouettes, pour un colis de rayon de magasin PNJ : des objets des zones d'avant, puis l'objet gagné
 -- (ctx.ItemId, celui du serveur) ; la phase « Roll » dure exactement ce que durait « Silhouettes », puis la surexposition
 -- et la révélation d'avant. Décoratif.
+-- V0 Cantin 07/12 (« on ne voit pas bien tous les items qui pop », New.ItemRoll.Slow, UnboxPlan.rollSlow) : 8 objets
+-- lisibles ; quand le temps des silhouettes n'y suffit pas, la phase « Roll » dure plus (roll.Window, allongée de
+-- roll.Extra). Tout ce qui suit part de la fin de cette phase (Overexpose, événement « Reveal », OnReveal : carte, cote
+-- finale, son de récompense ; « Done » puis RevealDone : fin de RevealProtected, prise, grâce, vigile, chrono) : décalé
+-- d'autant, sans autre changement ; les plafonds du client et du serveur suivent (UnboxPlan.longest).
 -- Retour de Cantin (06/12, « il faut que ça garde l'animation de base ») : tout le reste est l'animation des silhouettes
 -- (showSilhouette). Le colis éclate et disparaît, chaque objet est posé à leur place (state.base, copie dans
 -- state.silhouette : il tourne, le dernier est posé à sa taille de révélation et tremble), avec leur taille
@@ -1707,8 +1712,9 @@ local function rollRarity(state: State, index: number): string
 end
 
 -- Begin : le plan du défilement (state.roll), ou rien (les silhouettes) : coupé, pas un rayon de magasin PNJ, zone
--- inconnue, aucun objet montrable. Fenêtre : la durée de la phase des silhouettes de cette scène. Les copies sont faites
--- ici (pas d'à-coup pendant le défilement) et posées seulement à leur tour.
+-- inconnue, aucun objet montrable. Fenêtre : la durée de la phase des silhouettes de cette scène (règle Slow du 07/12 :
+-- le plan l'allonge quand elle ne suffit pas, roll.Window). Les copies sont faites ici (pas d'à-coup pendant le
+-- défilement) et posées seulement à leur tour.
 local function setupRoll(state: State)
 	local ctx = state.ctx
 	if ctx.Pick ~= nil then
@@ -3609,7 +3615,8 @@ function Unbox.Step(state: State, dt: number): string?
 		local roll = state.roll
 		stepRoll(state)
 		if roll == nil or state.t >= roll.Window - 1e-9 then
-			-- Même instant que la fin des silhouettes : l'objet gagné tout blanc, puis la révélation d'avant.
+			-- Même instant que la fin des silhouettes (règle Slow du 07/12 : roll.Extra plus tard quand leur temps ne
+			-- suffisait pas) : l'objet gagné tout blanc, puis la révélation d'avant.
 			local silhouette = state.silhouette
 			if silhouette then
 				blacken(silhouette, WHITE, Enum.Material.Neon)
