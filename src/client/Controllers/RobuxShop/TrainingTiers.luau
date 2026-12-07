@@ -3,9 +3,9 @@
 -- (sous-dossier : le Loader ne le démarre pas). Interrupteur Features.TrainingTierPicker / TrainingTierPickerDev
 -- (Monetization.TrainingPicker), avec Features.TrainingTiers.
 --
--- La vue de tous les paliers de l'entraînement (Monetization.TrainingTiers.Ladder, ×2 → ×64), ouverte par le bouton
--- « View all tiers » de la carte Training. Une ligne dit la règle : « You can buy any tier directly. Your highest tier
--- applies. » (le serveur garde le plus haut palier possédé, Monetization.TrainingMultiplier). Par palier :
+-- La vue de tous les paliers de l'entraînement (Monetization.TrainingTiers.Ladder, ×2 → ×64 Speed, L-644), ouverte par
+-- le bouton « View all tiers » de la carte Training. Une ligne dit la règle : « You can buy any tier directly. Your highest
+-- tier applies. » (le serveur garde le plus haut palier possédé, Monetization.TrainingMultiplier). Par palier :
 --   - possédé : « Owned » (le plus haut : « Owned · active ») ;
 --   - en dessous du plus haut, pas possédé : « Included » (il n'apporterait rien) ;
 --   - au-dessus : BuyButton, prix lu chez Roblox (api.price) ; prix pas encore lu ou lecture ratée : « Buy », jamais un
@@ -45,11 +45,12 @@ local FALLBACK_NAME = "UI_TrainingTiersFallback" -- écran de Clément présent 
 local CODE_FALLBACK_ATTRIBUTE = "CodeFallback"
 local ROW_PREFIX = "Tier_"
 local FALLBACK_DISPLAY_ORDER = 40 -- V0 : version grise sans ordre donné
--- Textes en anglais (L-036), V0 de Cantin (05/12).
+-- Textes en anglais (L-036), V0 de Cantin (05/12). L-644 (Clément, 07/12 : « il n'y a plus de training, c'est seulement
+-- speed ») : Title et Name en Speed (avant : « Training tiers », « ×%d Training »), comme les noms des paliers.
 local TEXT = {
-	Title = "Training tiers",
+	Title = "Speed tiers",
 	Rule = "You can buy any tier directly. Your highest tier applies.",
-	Name = "×%d Training",
+	Name = "×%d Speed",
 	Owned = "Owned",
 	Active = "Owned · active",
 	Included = "Included",

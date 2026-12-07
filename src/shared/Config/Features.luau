@@ -1110,23 +1110,21 @@ local Features = {
 	-- L-545 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	RebirthKeepAllDev = true,
 	-- L-547 (Clément, 28/11) : entraînement en paliers ×2 → ×4 → ×8 → ×16 → ×32 → ×64 (Config/Monetization.TrainingTiers :
-	-- DoubleTraining redevient le ×2, les gamepasses TrainingTier4 à TrainingTier64 s'y ajoutent ; le plus haut palier
-	-- possédé compte, Monetization.TrainingMultiplier). Boutique Robux : une seule carte Training, celle du palier
-	-- suivant, « Owned » au dernier (RobuxShopController). Éteint en PROD (décision C2) ; false = la carte et l'effet
-	-- d'avant (×2 Training, ou ×4 avec TrainingX4), exactement.
+	-- ×2 Speed (DoubleSpeed) est la 1re marche, DoubleTraining le ×4, les gamepasses TrainingTier8 à TrainingTier64 la
+	-- suite ; le plus haut palier possédé compte seul, rien ne se multiplie entre les marches, Monetization.TrainingMultiplier).
+	-- Boutique Robux : une seule carte, celle du palier suivant, « Owned » au dernier (RobuxShopController).
+	-- L-644 (Clément, 07/12 : « il n'y a plus de training, c'est seulement speed ») : tout ce que le joueur voit dit Speed
+	-- (« ×N Speed », « ×N speed on the treadmill », vue des paliers, événement SPEED WEEKEND de Config/LiveEvents) ; le
+	-- bouton x2 SPEED du HUD se cache quand un palier plus haut est possédé (il n'apporterait rien, HudMenuController).
+	-- Clés, Ids, attributs Pass<Clé> et noms du contrat inchangés. Éteint en PROD (décision C2) ; false = les cartes, les
+	-- noms et l'effet d'avant (×2 Training et ×2 Speed qui se multiplient, ou le plus fort des deux avec TrainingX4).
+	-- L-644 : TrainingTiersNoX2 (L-634, ×2 Speed hors de l'échelle) est retiré avec son effet (mauvaise lecture de L-634).
 	TrainingTiers = false,
 	-- L-547 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TrainingTiersDev = true,
-	-- L-634 (Clément, 07/12 : « le ×2 Training n'existe pas, donc on retire ») : avec TrainingTiers, l'échelle Training va de
-	-- ×4 (DoubleTraining) à ×64 (TrainingTier8 à 64) ; ×2 Speed (DoubleSpeed) reste une offre à part, sous son nom, sa carte
-	-- et son effet d'origine (×2 sur les gains du tapis, multiplié avec le palier Training). Carte Training, « View all
-	-- tiers », achat direct et « ×A → ×B » commencent donc à ×4. Aucun Id ne change. Sans effet sans TrainingTiers. Éteint en
-	-- PROD (décision C2) ; false = l'échelle ×2 → ×64 d'aujourd'hui, exactement.
-	TrainingTiersNoX2 = false,
-	-- L-634 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	TrainingTiersNoX2Dev = true,
-	-- L-617 (Cantin, 05/12) : avec TrainingTiers, la carte Training de la boutique Robux écrit « Treadmill gains: ×A → ×B »
-	-- (gain actuel → gain du palier de la carte ; « Treadmill gains: ×64 » au dernier possédé) et porte un bouton
+	-- L-617 (Cantin, 05/12) : avec TrainingTiers, la carte de l'échelle dans la boutique Robux écrit « ×A → ×B speed on
+	-- the treadmill » (L-644 ; avant : « Treadmill gains: ×A → ×B ») (gain actuel → gain du palier de la carte ; « ×64
+	-- speed on the treadmill » au dernier possédé) et porte un bouton
 	-- « View all tiers » (TiersButton de Clément, sinon un bouton gris du code) qui ouvre la vue de tous les paliers
 	-- (Controllers/RobuxShop/TrainingTiers, écran UI_TrainingTiers) : paliers possédés, achat direct de n'importe quel
 	-- palier au-dessus du plus haut. Monetization.TrainingPicker. Éteint en PROD (décision C2) ; false = comme avant.

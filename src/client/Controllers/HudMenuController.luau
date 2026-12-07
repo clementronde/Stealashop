@@ -29,6 +29,7 @@
 --     et que le serveur a eu la réponse de Roblox (PassKnown<Clé>) sans possession (Pass<Clé>) ; caché sinon. Un clic
 --     ouvre la fenêtre d'achat du gamepass (PromptGamePassPurchase) ; à la fin d'un achat, le serveur revérifie
 --     (a274) et pose Pass<Clé> : le bouton se cache. Id à 0 : jamais montré, aucun appel à MarketplaceService.
+--     L-644 (Features.TrainingTiers) : caché aussi quand un palier plus haut de l'échelle Speed est possédé (×4 à ×64).
 --   - Vague 70 (a230, L-189 point 6) : les 4 bonus de BottomRow (FriendBoost, VipBoost, CashBoost, TrainingBoost),
 --     règles et textes dans Config/Hud.BottomRow, lus dans les attributs que le serveur publie déjà (FriendBonus,
 --     Pass<Clé>, CashBoostEndsAt). Visible et textes écrits seulement quand ils changent.
@@ -256,7 +257,8 @@ local function bonusState(key: string, now: number): (boolean, string, string)
 	end
 	-- a319 : mêmes gains du tapis (× 4 avec les deux). a485 (L-351 question 2) : avec Monetization.TrainingLadder
 	-- (Features.TrainingX4), « x4 » avec ×4 Training, « x2 » avec ×2 Speed seul, « x4 » avec les deux (le plus fort) :
-	-- le calcul du serveur (Monetization.TrainingMultiplier).
+	-- le calcul du serveur (Monetization.TrainingMultiplier). L-547, L-644 (Features.TrainingTiers) : le plus haut palier
+	-- de l'échelle Speed possédé, seul (« x64 » avec ×64 et ×2 Speed).
 	local multiplier = Monetization.TrainingMultiplier(hasPass)
 	return multiplier > 1, string.format(BONUS.MultiplierText, multiplier), ""
 end
@@ -269,8 +271,20 @@ local function purchasesOff(): boolean
 	return blockedNow ~= nil and blockedNow() == true
 end
 
+-- L-644 (Clément, 07/12 ; Features.TrainingTiers, Monetization.IsTrainingTier) : seul le plus haut palier de l'échelle
+-- Speed compte. Un palier sous le plus haut possédé n'apporterait rien (« Included » de la vue des paliers, L-617) : son
+-- bouton du HUD (x2 SPEED, DoubleSpeed) reste caché, par exemple avec ×4 ou ×8 possédé. Coupé : jamais, comme avant.
+local function includedTier(pass: Pass): boolean
+	if not Monetization.IsTrainingTier(pass.Key) then
+		return false
+	end
+	local value = pass.Multiplier
+	return type(value) == "number" and Monetization.TrainingMultiplier(hasPass) > value
+end
+
 -- a319 (L-303) : le bouton du HUD de `pass` peut le proposer : boutique ouverte, pass codé et créé dans ce jeu,
--- réponse de Roblox reçue par le serveur, pas possédé. 07/12 : et achats pas fermés (purchasesOff).
+-- réponse de Roblox reçue par le serveur, pas possédé. 07/12 : et achats pas fermés (purchasesOff). L-644 : et pas sous
+-- le plus haut palier possédé de l'échelle Speed (includedTier).
 local function passOnSale(pass: Pass): boolean
 	return Features.RobuxShop == true
 		and pass.Ready
@@ -278,6 +292,7 @@ local function passOnSale(pass: Pass): boolean
 		and localPlayer:GetAttribute(PASS_KNOWN_PREFIX .. pass.Key) == true
 		and not hasPass(pass.Key)
 		and not purchasesOff()
+		and not includedTier(pass)
 end
 
 local function onPass(pass: Pass)
