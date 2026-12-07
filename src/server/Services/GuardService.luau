@@ -5799,9 +5799,11 @@ GuardService._AlertTick = function(guard: Guard, now: number): boolean
 				continue
 			end
 			local root, humanoid = bodyOf(player)
-			if root == nil or humanoid == nil or not alert.InBox(box, root.Position) or hiddenFromNight(player) then
+			-- Cantin 07/12 (Features.GuardConeEdgeFix ; Guard/DayAlert.AtSill) : le seuil côté rue du magasin ouvert est surveillé comme le magasin.
+			local sill = root ~= nil and not alert.InBox(box, root.Position) and alert.AtSill(store, box, root.Position)
+			if root == nil or humanoid == nil or not (sill or alert.InBox(box, root.Position)) or hiddenFromNight(player) then
 				if skip and root ~= nil and humanoid ~= nil then
-					skip[player] = if alert.InBox(box, root.Position) then "invisible" else "hors magasin"
+					skip[player] = if sill or alert.InBox(box, root.Position) then "invisible" else "hors magasin"
 				end
 				continue
 			end
@@ -5846,6 +5848,9 @@ GuardService._AlertTick = function(guard: Guard, now: number): boolean
 				if tested then
 					tested[player] = { seen = visible }
 				end
+			end
+			if sill and tested and tested[player] then
+				tested[player].sill = true -- relevé [GuardNotice] : compté au seuil
 			end
 			if visible then
 				seen = true

@@ -16,6 +16,9 @@
 --      LagPingFactor, au plus LagMax ; la mesure de Chase.ClientView). Le cône testé tourne avec celui qu'il voit.
 --   3. Marge du corps : dans le cône à BodyMargin studs près (bord et bout de la portée) : la lumière qui touche l'épaule
 --      ou les pieds compte, plus seulement le centre du HumanoidRootPart (Shared/GuardLightCone.Touch).
+--   4. Marge de portée (Cantin 07/12, Features.GuardConeEdgeFix / GuardConeEdgeFixDev, lu à chaque contrôle) : RangeMargin
+--      studs de plus au bout de la portée seulement (pas sur les côtés), au point reçu comme dans le balayage : un joueur
+--      au bout de la tache dessinée n'est plus manqué pour un petit décalage de position. Coupé : comme avant.
 -- La vue reste celle de GuardService (rayons du torse, du genou et de la tête, un seul libre suffit), tirée depuis la
 -- lentille de la pose testée vers le corps au point du sous-contrôle.
 --
@@ -42,6 +45,7 @@ local GuardLightCone = require(Shared.GuardLightCone) :: any
 local Switch = require(script.Parent.Switch) :: any
 
 local SWITCH = "GuardConeMatch"
+local EDGE_SWITCH = "GuardConeEdgeFix" -- Cantin 07/12 : marge de portée
 local GAP = 0.25 -- relevé des poses interrompu plus longtemps : historique vidé (s)
 
 export type Result = {
@@ -57,6 +61,7 @@ export type Result = {
 	lag: number, -- retard pris (s)
 	samples: number, -- sous-contrôles faits
 	from: Vector3?, -- point du contrôle précédent (nil : pas de balayage)
+	reach: boolean, -- le point compté (vu, sinon le point reçu) n'est dans le cône que grâce à la marge de portée
 }
 
 type Pose = { t: number, eye: Vector3, look: Vector3 }
@@ -69,6 +74,12 @@ local lasts: { [any]: { [Player]: Last } } = setmetatable({}, { __mode = "k" }) 
 
 local function cfg(): any
 	return (Guards :: any).ConeMatch
+end
+
+-- Marge de portée en plus au bout du cône (studs) ; 0 : interrupteur coupé ou valeur absente.
+local function reachOf(c: any): number
+	local value = c.RangeMargin
+	return if type(value) == "number" and value > 0 and Switch.On(EDGE_SWITCH) then value else 0
 end
 
 function ConeMatch.Cfg(): any
@@ -147,7 +158,7 @@ end
 
 function ConeMatch.Point(key: any, player: Player, position: Vector3, now: number, eye: Vector3, look: Vector3, threeD: boolean): (boolean, Vector3, Vector3)
 	local shownEye, shownLook = poseOr(key, now - ConeMatch.Lag(player), eye, look)
-	local inside = GuardLightCone.Touch(shownLook, position - shownEye, threeD, cfg().BodyMargin)
+	local inside = GuardLightCone.Touch(shownLook, position - shownEye, threeD, cfg().BodyMargin, reachOf(cfg()))
 	return inside, shownEye, shownLook
 end
 
@@ -165,8 +176,10 @@ function ConeMatch.Test(
 	local c = cfg()
 	local lag = ConeMatch.Lag(player)
 	local margin = c.BodyMargin
+	local reach = reachOf(c)
+	local limit = Guards.Alert.Range + math.max(margin, 0) -- au-delà : dans le cône grâce à la marge de portée seulement
 	local shownEye, shownLook = poseOr(key, now - lag, eye, look)
-	local inCone, edge, distance = GuardLightCone.Touch(shownLook, position - shownEye, threeD, margin)
+	local inCone, edge, distance = GuardLightCone.Touch(shownLook, position - shownEye, threeD, margin, reach)
 	local result: Result = {
 		seen = false,
 		inCone = inCone,
@@ -180,6 +193,7 @@ function ConeMatch.Test(
 		lag = lag,
 		samples = 1,
 		from = nil,
+		reach = inCone == true and reach > 0 and distance > limit,
 	}
 	local mine = lasts[key]
 	if mine == nil then
@@ -219,7 +233,8 @@ function ConeMatch.Test(
 		local t = before.at + (now - before.at) * alpha
 		local subEye, subLook = poseOr(key, t - lag, eye, look)
 		result.samples += 1
-		if GuardLightCone.Touch(subLook, point - subEye, threeD, margin) then
+		local touched, _, far = GuardLightCone.Touch(subLook, point - subEye, threeD, margin, reach)
+		if touched then
 			if not inCone then
 				result.sweptIn = true
 			end
@@ -227,6 +242,7 @@ function ConeMatch.Test(
 				result.seen = true
 				result.swept = true
 				result.at = point
+				result.reach = reach > 0 and far > limit
 				return result
 			end
 		end

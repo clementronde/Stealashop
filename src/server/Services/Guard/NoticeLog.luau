@@ -23,6 +23,9 @@
 --   état      Patrol, Watch (jauge de ce joueur pas vide), Notice, Trot, Inspect, Call (« ! », avant l'élan), Chase, ou
 --             l'état du vigile hors ronde (Catch, Tired, Return…).
 -- Un joueur pas contrôlé parce qu'il est hors du magasin n'a de ligne que s'il est dans le cône.
+-- Cantin 07/12 (Features.GuardConeEdgeFix) : en fin de ligne, « [seuil] » pour un joueur contrôlé sur le seuil du magasin
+-- (hors de Bounds, Guard/DayAlert.AtSill) et « [marge de portée] » quand le point compté n'est dans le cône que grâce à
+-- Guards.ConeMatch.RangeMargin ; le résumé les compte (« au seuil N, grâce à la marge de portée N ») quand il y en a.
 -- Événements : [GuardNotice] <s> P<n> <joueur> <vigile> >>> REPÉRÉ | TROT | PERDU DE VUE | INSPECTION | « ! » POURSUITE …
 -- Passages : le joueur change de passage en marchant sur un repère « départ N » (Shared/GuardNoticeCourse), ou tout
 -- seul quand PAUSE s ont passé sans aucun contrôle dans le cône après un passage qui en avait ; le numéro est posé en
@@ -72,6 +75,8 @@ type Pass = {
 	caught: number,
 	outside: number,
 	drawn: number,
+	sill: number, -- contrôles sur le seuil du magasin (Cantin 07/12)
+	reach: number, -- contrôles dans le cône grâce à la marge de portée
 	events: { [string]: number },
 	blockers: { [string]: number },
 }
@@ -128,6 +133,8 @@ local function newPass(number: number, auto: boolean): Pass
 		caught = 0,
 		outside = 0,
 		drawn = 0,
+		sill = 0,
+		reach = 0,
 		events = {},
 		blockers = {},
 	}
@@ -147,7 +154,7 @@ local function summary(player: Player, pass: Pass)
 		table.insert(events, `{key} {pass.events[key] or 0}`)
 	end
 	say(pass.number, string.format(
-		"[GuardNotice] résumé P%d%s %s : durée %.1f s ; cône dessiné (estimé par le serveur) %.2f s ; contrôles %d, dans le cône serveur %d, vus %d, cachés %d%s, entre deux points %d (rattrapés par le balayage %d), hors magasin dans le cône %d ; déclenchements : %s",
+		"[GuardNotice] résumé P%d%s %s : durée %.1f s ; cône dessiné (estimé par le serveur) %.2f s ; contrôles %d, dans le cône serveur %d, vus %d, cachés %d%s, entre deux points %d (rattrapés par le balayage %d), hors magasin dans le cône %d%s ; déclenchements : %s",
 		pass.number,
 		if pass.auto then " (auto)" else "",
 		player.Name,
@@ -161,6 +168,7 @@ local function summary(player: Player, pass: Pass)
 		pass.between,
 		pass.caught,
 		pass.outside,
+		if pass.sill > 0 or pass.reach > 0 then string.format(", au seuil %d, grâce à la marge de portée %d", pass.sill, pass.reach) else "",
 		table.concat(events, ", ")
 	))
 end
@@ -214,6 +222,10 @@ local function start()
 		if notice ~= nil and LiveFeatures.On("GuardNoticeTrot") == true then "allumé" else "coupé",
 		tostring(notice and notice.TrotSpeed)
 	))
+	if match ~= nil and LiveFeatures.On("GuardConeEdgeFix") == true then
+		print(string.format("[GuardNotice] 0.00 GuardConeEdgeFix allumé : marge de portée %s stud(s) au bout du cône, seuil du magasin ouvert surveillé sur %s studs devant la vitrine",
+			tostring(match.RangeMargin), tostring(match.ThresholdDepth)))
+	end
 end
 
 local function finish()
@@ -412,8 +424,17 @@ function NoticeLog.Controls(model: any, label: string, eye: Vector3, look: Vecto
 				pass.caught += 1
 			end
 		end
+		-- Cantin 07/12 (Features.GuardConeEdgeFix) : compté sur le seuil du magasin ; dans le cône grâce à la marge de portée.
+		local sill = res ~= nil and res.sill == true
+		local reach = res ~= nil and res.reach == true
+		if sill then
+			pass.sill += 1
+		end
+		if reach then
+			pass.reach += 1
+		end
 		say(pass.number, string.format(
-			"[GuardNotice] %.2f P%d %s %s d=%.1f bord=%+.1f° cône=%s vu=%s%s de=%s à=%s entre2=%s jauge=%.2f état=%s",
+			"[GuardNotice] %.2f P%d %s %s d=%.1f bord=%+.1f° cône=%s vu=%s%s de=%s à=%s entre2=%s jauge=%.2f état=%s%s%s",
 			stamp(),
 			pass.number,
 			player.Name,
@@ -427,7 +448,9 @@ function NoticeLog.Controls(model: any, label: string, eye: Vector3, look: Vecto
 			point(position),
 			if between then "oui" else "non",
 			info.fill(player),
-			info.state(player)
+			info.state(player),
+			if sill then " [seuil]" else "",
+			if reach then " [marge de portée]" else ""
 		))
 	end
 end
