@@ -79,6 +79,8 @@ end)()
 local SERVER_LUCK = Features.ServerLuck == true or (Features.ServerLuckDev == true and ProductIds.IsDev == true)
 -- a499 (L-401) : la dose ×3 Luck (Luck3) ne se vend que si le modèle de chance R2 la lit (sinon reçu NotProcessedYet).
 local LUCK_V2 = Features.LuckModelV2 == true or (Features.LuckModelV2Dev == true and ProductIds.IsDev == true)
+-- Cantin (07/12) : ×3 Luck en attente d'une décision explicite (Features.Luck3OnHold) : montrée, pas vendue (plus bas).
+local LUCK3_ON_HOLD = (Features :: any).Luck3OnHold == true
 
 -- Onglets de l'écran (3.1 : Offres, Gamepasses, Argent, Boosts ; Tabs.OffersTab… de L-047).
 export type Tab = "Offers" | "Gamepasses" | "Cash" | "Boosts"
@@ -373,6 +375,9 @@ local Monetization = {
 	-- a500 (26/11, Cantin) : achats Robux coupés sur ce serveur (jeu TEST, Config/ProductIds.PurchasesDisabled) : tous les
 	-- Ids y valent 0 ; la boutique reste visible, chaque carte dit « Not available in test » et ne lance rien.
 	PurchasesDisabled = ProductIds.PurchasesDisabled == true,
+	-- Cantin (07/12, Features.Luck3OnHold) : true = la dose ×3 Luck est en attente d'une décision : montrée avec
+	-- « Soon », jamais vendue (son Id est lu 0, voir la fin du module). Lu par le rapport de Shared/LaunchProfile.
+	Luck3OnHold = LUCK3_ON_HOLD,
 	-- a485 (L-351 question 2) : true (Features.TrainingX4 dans ce jeu) = les gains du tapis prennent le plus fort de
 	-- ×2 Speed et ×4 Training, sans les cumuler ; false = leur produit, comme avant (TrainingMultiplier plus bas).
 	-- L-547 : vrai aussi avec Features.TrainingTiers (le plus haut palier possédé compte seul).
@@ -595,6 +600,14 @@ for _, product in Products do
 end
 for _, pack in Monetization.Crate.Packs do
 	pack.Id = ProductIds.Pick(`{Monetization.Crate.KeyPrefix}{pack.Count}`, pack.Id)
+end
+-- Cantin (07/12 : « laisse le ×3 Luck en attente de décision explicite » ; Features.Luck3OnHold, allumé par le profil
+-- V1Candidate) : la dose ×3 Luck reste montrée (Ready = LUCK_V2) mais pas vendue : son Id est lu 0 dans ce jeu, comme
+-- une offre pas encore créée (« Soon » en permanence, aucune fenêtre d'achat, aucun reçu accepté : MonetizationService
+-- ne l'indexe pas). Coupé (le fichier, partout) : rien ne change. Le crochet de test de Studio (MonetizationTest
+-- « <joueur> Luck3 ») ne passe pas par l'Id : il reste utilisable (T-366).
+if LUCK3_ON_HOLD then
+	ProductByKey.Luck3.Id = 0
 end
 -- a294 (21/11, Cantin) : caisse allumée partout avec Features.RobuxCrate, sinon dans le jeu DEV seulement avec
 -- Features.RobuxCrateDev (montrée ; vendue avec Ready aussi : don codé).

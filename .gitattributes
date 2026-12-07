@@ -2,3 +2,6 @@
 *.sh text eol=lf
 # Outillage des bancs (lanceur, 28/11) : scripts perl lus sous Git Bash
 tools/ironix/bancs/lanceur/*.pl text eol=lf
+# Générateur du profil de lancement (07/12) : script perl et table des exceptions lus sous Git Bash
+tools/ironix/profil-lancement.pl text eol=lf
+tools/ironix/profil-lancement.exceptions.tsv text eol=lf

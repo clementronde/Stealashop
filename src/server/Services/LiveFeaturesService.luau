@@ -39,7 +39,11 @@ local function statusText(): string
 		return Settings.Messages.Off
 	end
 	local overrides = if #status.overrides > 0 then table.concat(status.overrides, ", ") else "none"
-	return `Config: {status.config}. Overrides: {overrides}. Live: {table.concat(status.hot, ", ")}`
+	-- Cantin (07/12) : profil de fonctions chargé au démarrage (Config/LaunchMode), dit en tête quand ce n'est pas le
+	-- profil par défaut ; profil par défaut : la ligne d'avant, inchangée.
+	local launch = LiveFeatures.Launch()
+	local profile = if launch ~= nil and launch.source ~= "Default" then `Profile: {launch.active}. ` else ""
+	return `{profile}Config: {status.config}. Overrides: {overrides}. Live: {table.concat(status.hot, ", ")}`
 end
 
 -- Nom d'interrupteur tel qu'écrit dans Config/Features (casse ignorée), ou nil.

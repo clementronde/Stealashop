@@ -1,0 +1,44 @@
+# Exceptions, ajouts et décisions ouvertes du profil « V1Candidate » (demande de Cantin du 07/12).
+# Lu par tools/ironix/profil-lancement.pl, qui écrit src/shared/Config/LaunchProfile.luau. Après un changement ici ou
+# dans docs/claude/liste-lancement.md : relancer le script (une seule commande, voir son en-tête).
+#
+# Cinq colonnes séparées par UNE tabulation : fonction, valeur, statut, source, note.
+#   fonction  nom de l'interrupteur de Config/Features, sans « Dev » ; « * » : décision ouverte sans interrupteur
+#   valeur    oui | non (dans la candidate) ; « - » pour une ligne « * »
+#   statut    ajout      absente du tableau, décidée
+#             exception  valeur différente du tableau, décidée
+#             condition  valeur du tableau, avec une condition que le rapport de démarrage rappelle
+#             ouverte    décision ouverte : la valeur est une V0, à trancher par Cantin
+#   source    qui l'a dit, où (plan = docs/claude/plan-de-sortie.md)
+#   note      une phrase, reprise telle quelle dans le module et dans le rapport de démarrage
+#
+# --- Ajouts de Cantin (07/12 : « Ajoute StoreNoLateEntry, TrainingTiersNoX2 et GuardConeEdgeFix à la candidate ») ---
+StoreNoLateEntry	oui	ajout	Cantin 07/12 ; plan 3.5 ; test T-607	après les 10 s du chrono, plus personne n'entre dans un magasin PNJ (va avec SingleChaser)
+TrainingTiersNoX2	oui	ouverte	Cantin 07/12 ; plan 3.5 ; test T-609 ; L-639	paliers Training de ×4 à ×64 ; question L-639 ouverte chez Clément : ×2 Speed multiplié ou non avec le palier (V0 : multiplié)
+GuardConeEdgeFix	oui	ouverte	Cantin 07/12 ; plan 3.5 ; test T-608	bout du cône et seuil du magasin ; dans la candidate, verdict de Cantin attendu en Play
+# --- Correctifs « non » de Clément que le plan propose de garder ---
+NoIntactDoorEject	oui	ouverte	plan 3.3 et 3.6 question 4	tableau : non (Clément, « Cantin peut le garder ») ; correctif : plus de sortie forcée d'une boutique à la porte intacte ; V0 oui
+ShopInsideBackWall	oui	ouverte	plan 3.3 et 3.6 question 4	tableau : non (Clément, « Cantin peut le garder ») ; correctif : plus de vol à travers le mur du fond ; V0 oui
+# --- « oui » du tableau que le plan laisse éteint à la sortie ---
+WeeklyNoPrivate	non	ouverte	plan 3.2 et 3.6 question 10	tableau : oui ; son test T-361 se joue en PROD, serveurs privés ouverts : impossible avant la sortie ; V0 éteinte, serveurs privés fermés
+# --- Boutique Robux (Cantin 07/12) ---
+RobuxShop	oui	condition	Cantin 07/12 ; plan 3.2	interface ouverte avec les offres du jour J ; sur le DEV les achats ne sont pas coupés (PurchasesDisabled n'est vrai que sur TEST et LAB)
+RobuxCrate	oui	condition	Cantin 07/12 ; plan 3.2	caisse exclusive visible, « Soon » tant que ses produits manquent (Crate1, Crate3, Crate10 à l'Id 0)
+ServerLuck	oui	condition	Cantin 07/12 ; plan 3.2	Server Luck visible, « Soon » tant que ses produits manquent (ServerLuck2, 4 et 8 à l'Id 0)
+UnboxBoxClimb	oui	condition	plan 3.2	ne sert qu'à la caisse exclusive : suit RobuxCrate
+ExclusiveShowcase	oui	condition	plan 3.2	socle de la caisse exclusive du hub : suit RobuxCrate
+Luck3OnHold	oui	ouverte	Cantin 07/12 ; plan 3.2 et 3.6 question 6	×3 Luck en attente d'une décision explicite (objet payant au hasard, questionnaire de maturité) ; V0 : carte visible, « Soon », rien de vendu
+# --- « oui » du tableau avec une question du plan encore ouverte ---
+ChaseRamp	oui	ouverte	plan 2 et 3.6 question 2	rampe en zones 3 et 6 seulement (Config/Chase) : la sortie telle quelle convient-elle ? V0 oui
+WeightAllBoxes	oui	ouverte	plan 3.2 et 3.6 question 3	revenu des objets offerts selon leur poids (en moyenne ×11,6) : à confirmer par Cantin après T-606 ; V0 oui
+ChaseOnTake	oui	ouverte	plan 3.2 et 3.6 question 11	annule la « discrétion » voulue par Clément le 05/12 (le vigile part à chaque prise) ; V0 garder, informer Clément
+GuardFlashlight	oui	ouverte	plan 3.2 et 3.6 question 12	attend le modèle de lampe de Clément (L-623) ; allumée dans la candidate avec la version grise du code pour la valider ; à la sortie : V0 attendre sa livraison
+GuardLightCone	oui	ouverte	plan 3.2 et 3.6 question 12	attend le design du cône de Clément (L-624, L-628) ; allumée dans la candidate avec la version grise du code pour la valider ; à la sortie : V0 attendre sa livraison
+# --- « oui » du tableau sans test écrit ---
+FullSpeedStick	oui	condition	plan 4.4	aucun test écrit : à écrire et à jouer avant de l'allumer en PROD (règle C2)
+HeldItemLevel	oui	condition	plan 4.4	aucun test écrit : à écrire et à jouer avant de l'allumer en PROD (règle C2)
+# --- Décisions ouvertes sans interrupteur ---
+*	-	ouverte	Cantin 07/12 (« uniquement sur le DEV ») ; brief du chef (« DEV/TEST »)	jeux où le profil peut se charger : V0 le jeu DEV seul (Config/LaunchMode.Games) ; TEST et LAB l'ignorent
+*	-	ouverte	Config/ProductIds	achats Robux pendant une séance candidate : sur le DEV ils ne sont pas coupés (test en Studio, vrais dans le DEV publié) ; V0 inchangé
+*	-	ouverte	RewardService.initHeistZone (a598, 02/12)	vieux profil sans le champ BestHeistZone : initialisé une fois par la plus haute zone ATTEINTE s'il a des braquages comptés et aucun objet sous antivol ; il peut donc ouvrir la renaissance sans braquage en zone 6 ; V0 inchangé
+*	-	ouverte	Config/LaunchMode	en Studio sans attribut, la clé distante du jeu DEV s'applique aussi ; l'attribut « Dev » la bloque ; V0 ainsi
