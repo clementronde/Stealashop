@@ -1066,6 +1066,14 @@ local Features = {
 	TrainingTiers = false,
 	-- L-547 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TrainingTiersDev = true,
+	-- L-634 (Clément, 07/12 : « le ×2 Training n'existe pas, donc on retire ») : avec TrainingTiers, l'échelle Training va de
+	-- ×4 (DoubleTraining) à ×64 (TrainingTier8 à 64) ; ×2 Speed (DoubleSpeed) reste une offre à part, sous son nom, sa carte
+	-- et son effet d'origine (×2 sur les gains du tapis, multiplié avec le palier Training). Carte Training, « View all
+	-- tiers », achat direct et « ×A → ×B » commencent donc à ×4. Aucun Id ne change. Sans effet sans TrainingTiers. Éteint en
+	-- PROD (décision C2) ; false = l'échelle ×2 → ×64 d'aujourd'hui, exactement.
+	TrainingTiersNoX2 = false,
+	-- L-634 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TrainingTiersNoX2Dev = true,
 	-- L-617 (Cantin, 05/12) : avec TrainingTiers, la carte Training de la boutique Robux écrit « Treadmill gains: ×A → ×B »
 	-- (gain actuel → gain du palier de la carte ; « Treadmill gains: ×64 » au dernier possédé) et porte un bouton
 	-- « View all tiers » (TiersButton de Clément, sinon un bouton gris du code) qui ouvre la vue de tous les paliers

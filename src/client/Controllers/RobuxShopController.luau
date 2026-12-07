@@ -821,7 +821,11 @@ local function trainingEffect(pass: Pass): string
 	if passOwned(pass.Key) then
 		return string.format(TRAINING_EFFECT_TEXT.Max, current)
 	end
-	return string.format(TRAINING_EFFECT_TEXT.Gain, current, math.floor(pass.Multiplier or 1))
+	-- L-634 : B = le gain réel avec ce palier (×2 Speed possédé compris) ; sans ×2 Speed à part, c'est son multiplicateur.
+	local after = Monetization.TrainingMultiplier(function(key: string): boolean
+		return key == pass.Key or passOwned(key)
+	end)
+	return string.format(TRAINING_EFFECT_TEXT.Gain, current, math.floor(after))
 end
 
 local function effectOf(offer: Offer): string

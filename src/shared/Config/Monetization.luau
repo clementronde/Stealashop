@@ -197,6 +197,8 @@ end
 local TRAINING_X4 = switchOn("TrainingX4")
 -- L-547 (Clément, 28/11) : entraînement en paliers ×2 → ×64, une seule carte (Features.TrainingTiers, TrainingTiersDev).
 local TRAINING_TIERS = switchOn("TrainingTiers")
+-- L-634 (Clément, 07/12) : avec les paliers, l'échelle Training commence à ×4 ; ×2 Speed (DoubleSpeed) reste une offre à part.
+local TRAINING_NO_X2 = TRAINING_TIERS and switchOn("TrainingTiersNoX2")
 
 -- Gamepasses (4.1), dans l'ordre de la maquette (×2 CASH, ×2 TRAINING, VIP, AUTO COLLECT, FAST OPEN,
 -- +4 DISPLAYS), puis les Gants hydrauliques. a319 (L-303) : ×2 Speed en 3e, juste après ×2 Training (même famille,
@@ -248,7 +250,11 @@ local TRAINING_LADDER: { { Key: PassKey, Multiplier: number } } = {
 	{ Key = "TrainingTier32", Multiplier = 32 },
 	{ Key = "TrainingTier64", Multiplier = 64 },
 }
-local TRAINING_CARD_COLOR = Color3.fromHex("FF9A2E") -- celle de la carte ×2 Training de Clément (L-204)
+if TRAINING_NO_X2 then
+	-- L-634 : ×2 Speed sort de l'échelle ; il garde son nom, sa carte, son effet et son rang d'origine (rien n'est réécrit).
+	table.remove(TRAINING_LADDER, 1)
+end
+local TRAINING_CARD_COLOR =Color3.fromHex("FF9A2E") -- celle de la carte ×2 Training de Clément (L-204)
 if TRAINING_TIERS then
 	for _, step in TRAINING_LADDER do
 		for _, pass in Passes do
@@ -646,6 +652,13 @@ end
 function Monetization.TrainingMultiplier(owns: (key: string) -> boolean): number
 	local result = 1
 	local keys: { string } = if TRAINING_TIERS then TRAINING_TIER_KEYS else TRAINING_PASSES
+	local speedFactor = 1
+	if TRAINING_NO_X2 and owns("DoubleSpeed") then
+		-- L-634 : ×2 Speed n'est plus une marche : son ×2 d'origine se multiplie avec le plus haut palier Training.
+		local speed = PassByKey.DoubleSpeed
+		local value = if speed then speed.Multiplier else nil
+		speedFactor = if type(value) == "number" and value == value and value > 0 and value < math.huge then value else 1
+	end
 	for _, key in keys do
 		if owns(key) then
 			local pass = PassByKey[key]
@@ -654,7 +667,7 @@ function Monetization.TrainingMultiplier(owns: (key: string) -> boolean): number
 			result = if Monetization.TrainingLadder then math.max(result, factor) else result * factor
 		end
 	end
-	return result
+	return result * speedFactor
 end
 
 -- L-547 (Features.TrainingTiers) : clé du gamepass de la carte Training de la boutique Robux, `owns(clé)` disant s'il est
