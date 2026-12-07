@@ -601,10 +601,18 @@ local Features = {
 	WeightIncomeV2 = false,
 	-- a513 : la même chose allumée dans le jeu DEV et le jeu TEST seulement (Config/Economy.IsDev).
 	WeightIncomeV2Dev = true,
-	-- a528 (Cantin, 28/11) : poids sans limite au-dessus de 10 000 kg. a528a : étiquettes Titan (Weight.TitanFrom) et
-	-- Cosmic (Weight.CosmicFrom) au-dessus de Colossal, taille du modèle plafonnée (Weight.MaxVisualScale), poids écrit
-	-- en K/M/B (Weight.ShortFormatFrom) ; a528b : le tirage au-delà de 10 000 kg. Lu par Config/Weight (Weight.Tail).
-	-- Interrupteur PROD : false (règle C2) ; false = 10 000 kg au plus, comme avant.
+	-- a528 (Cantin, 28/11 ; rappelé le 07/12 : « les 10 000 kg, ce n'est plus un cap, c'est infini ») : le TIRAGE du poids
+	-- va au-delà de 10 000 kg. a528b : le dernier palier (10 000 kg pile, 0,2 % à ×1 avec les paliers V2) devient
+	-- « 10 000 kg et plus » ; le poids y est tiré à part, sans la chance (Config/Weight.TailAlpha : un quart à 20 000 kg
+	-- ou plus, 1 % à 100 000 kg ou plus), d'où les étiquettes Titan (Weight.TitanFrom) et Cosmic (Weight.CosmicFrom) ; le
+	-- panneau admin accepte un poids au-delà de 10 000 kg (prochain colis) et tire dans le palier Titan ou Cosmic
+	-- demandé ; 10 000 kg pile s'écrit « 10K kg ». Le revenu suit le poids entier : avec le poids V2 (revenu
+	-- proportionnel), le revenu moyen d'un tirage monte d'environ 17 % à chance ×1, porté par ces gros lots rares.
+	-- Depuis le 07/12, la LECTURE d'un poids ne dépend plus de cet interrupteur : un objet de plus de 10 000 kg déjà
+	-- dans un profil est gardé tel quel au chargement, compte en entier (revenu, revente), garde son étiquette Titan ou
+	-- Cosmic et s'écrit en K, M, B, partout (Shared/ItemWeight) ; la taille du modèle reste plafonnée
+	-- (Weight.MaxVisualScale). Lu par Config/Weight (Weight.Tail).
+	-- Interrupteur PROD : false (règle C2) ; false = le tirage et l'admin donnent 10 000 kg au plus, comme avant.
 	WeightTail = false,
 	-- a528 : la même chose allumée dans le jeu DEV et le jeu TEST seulement (Config/GameEnv.IsDevLike).
 	WeightTailDev = true,

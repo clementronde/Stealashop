@@ -1,8 +1,9 @@
 --!strict
 -- Poids des objets (vague 62, a203 ; décision de Cantin et Clément du 2026-11-15 au soir, liaison L-198) : chaque
--- objet tiré a un poids de 1 à 10 000 kg, gardé partout (profil Items[uid].Weight, objet porté, au sol, au rayon,
--- présentoir). Le poids fait la taille du modèle et le revenu, et remplace les mutations de taille : Huge et
--- Colossal deviennent des paliers de poids (Tiny et Big n'existent plus) ; les mutations d'effet (Gold, Neon…)
+-- objet tiré a un poids, dès 1 kg et sans plafond (Cantin, 28/11 et 07/12 : au-delà de 10 000 kg, voir Tail plus bas),
+-- gardé partout (profil Items[uid].Weight, objet porté, au sol, au rayon, présentoir). Le poids fait la taille du
+-- modèle et le revenu, et remplace les mutations de taille : Huge, Colossal, Titan et Cosmic sont des paliers de poids
+-- (Tiny et Big n'existent plus) ; les mutations d'effet (Gold, Neon…)
 -- restent un tirage à part (Config/Mutations). Les calculs sont dans Shared/ItemWeight ; ce module n'a que les
 -- valeurs. Toujours actif (a438 : plus de Features.SingleBoxReveal).
 --
@@ -106,8 +107,9 @@ local function optional(name: string): any
 	return if ok and type(result) == "table" then result else nil
 end
 
--- a528 (Cantin, 28/11) : poids au-dessus de 10 000 kg, Features.WeightTail (partout) ou WeightTailDev (jeu DEV et jeu
--- TEST, Config/GameEnv.IsDevLike). Coupé, ou sans Features (bancs à liste de modules fixe) : tout comme avant.
+-- a528 (Cantin, 28/11) : tirage du poids au-dessus de 10 000 kg, Features.WeightTail (partout) ou WeightTailDev (jeu
+-- DEV et jeu TEST, Config/GameEnv.IsDevLike). Coupé, ou sans Features (bancs à liste de modules fixe) : le tirage donne
+-- 10 000 kg au plus, comme avant.
 local function devFlag(name: string): boolean
 	local features = optional("Features")
 	if features == nil then
@@ -151,7 +153,10 @@ end)()
 
 local Weight = {
 	Min = 1, -- Cantin : de 1 kg…
-	Max = 10000, -- Cantin : … à 10 000 kg
+	-- Cantin : … à 10 000 kg, le haut des paliers. Ce n'est plus un plafond du poids (Cantin, 07/12 : « ce n'est plus un
+	-- cap, c'est infini ») : un poids plus lourd est gardé, compté et montré en entier partout (Shared/ItemWeight) ; avec
+	-- Tail, le tirage va au-delà (dernier palier « 10 000 kg et plus »).
+	Max = 10000,
 	-- V0 : poids de référence = la taille et le revenu d'aujourd'hui (×1), au milieu du gros du tirage.
 	Reference = 10,
 
@@ -196,7 +201,9 @@ local Weight = {
 	-- Ouverture du colis et objet porté : cette taille (au plus CarryMaxScale) ; présentoir : réduite pour tenir dans
 	-- FitSize (DisplayService) ; socle « BEST ITEM » : au plus RarestMaxScale. Points rangés par poids croissant.
 	ScaleCurve = SCALE_CURVE,
-	ScaleAt = scaleAt, -- (kg) -> échelle ; appelé par Shared/ItemWeight.ScaleFor, poids déjà ramené à Min…Max
+	-- (kg) -> échelle ; appelé par Shared/ItemWeight.ScaleFor, qui garde au plus MaxVisualScale (au-delà de 10 000 kg, la
+	-- courbe continue sur la pente de son dernier segment).
+	ScaleAt = scaleAt,
 	-- Cantin 28/11, variante A : la courbe d'avant (×16 à 10 000 kg), pour le seul grossissement des présentoirs
 	-- (Config/DisplaySize.GrowthFor) : sur un présentoir, rien ne change.
 	DisplayScaleCurve = LEGACY_SCALE_CURVE,
@@ -212,22 +219,36 @@ local Weight = {
 	-- cinématique (la caméra sort du magasin).
 	HugeFrom = 250,
 	ColossalFrom = 2500,
-	-- a528 (Cantin, 28/11), avec Tail seulement : deux étiquettes au-dessus de Colossal, comme Huge et Colossal
-	-- (Shared/ItemWeight.SizeMutationFor, Config/Mutations). Sans Tail, aucun poids ne dépasse Max : jamais vues.
+	-- a528 (Cantin, 28/11) : deux étiquettes au-dessus de Colossal, comme Huge et Colossal (Shared/ItemWeight.
+	-- SizeMutationFor, Config/Mutations). Toujours lues (Cantin, 07/12 : un objet aussi lourd garde son étiquette
+	-- partout) ; sans Tail, aucun tirage ne dépasse Max : jamais tirées.
 	TitanFrom = 50000, -- Cantin
 	CosmicFrom = 100000, -- Cantin
-	-- a528 : poids au-dessus de 10 000 kg allumé (Features.WeightTail / WeightTailDev, plus haut).
+	-- a528 : tirage au-dessus de 10 000 kg allumé (Features.WeightTail / WeightTailDev, plus haut). a528b : allumé, le
+	-- dernier palier de Tiers (10 000 kg pile) devient « 10 000 kg et plus » (Shared/ItemWeight.Roll, RollForSize,
+	-- SizeChance, IsValidKg) et 10 000 kg pile s'écrit « 10K kg ». Coupé : le tirage et l'admin donnent 10 000 kg au
+	-- plus, comme avant. La LECTURE d'un poids (chargement du profil, revenu, revente, étiquette, texte) ne dépend pas
+	-- de cet interrupteur : elle n'a plus de plafond nulle part (Cantin, 07/12).
 	Tail = WEIGHT_TAIL,
-	-- a528, avec Tail : garde-fou technique du poids (kg) ; au-delà, ramené ici (Cantin : 1e12 kg au plus).
+	-- a528b (Cantin, 28/11), avec Tail : forme du palier « 10 000 kg et plus ». Part des poids d'au moins w kg =
+	-- (Max / w) ^ TailAlpha (loi de Pareto) : avec 2, un quart pèse 20 000 kg ou plus, 4 % 50 000 kg ou plus (Titan),
+	-- 1 % 100 000 kg ou plus (Cosmic), 1 sur 10 000 un million de kilos ou plus ; moyenne du palier : 20 000 kg. La
+	-- chance ne change pas cette forme (elle change seulement la chance d'atteindre le palier).
+	TailAlpha = 2, -- Cantin (28/11, a528 : P(≥ w | ≥ 10 000) = (10 000 / w)²)
+	-- Garde-fou technique du poids (kg), le seul plafond qui reste, partout (tirage, admin, chargement du profil,
+	-- lecture) : au-delà, ramené ici (Cantin, 28/11 : 1e12 kg au plus). Il ne coupe aucun tirage réel (un tirage ne peut
+	-- pas dépasser environ 9,5e11 kg : 10 000 × racine de 2^53) ; il protège d'un nombre absurde (profil abîmé, admin),
+	-- qui ferait un revenu infini.
 	TailMax = 1e12,
-	-- a528 (Cantin), avec Tail : taille du modèle au plus ×MaxVisualScale, celle du Colossal le plus lourd (10 000 kg,
-	-- haut de ScaleCurve) ; un Titan ou un Cosmic n'est pas plus grand. Cantin et Clément peuvent la changer ici :
-	-- plus haut, les objets de plus de 10 000 kg grandissent encore (pente du dernier segment de ScaleCurve) ; plus
-	-- bas, les plus gros Colossal rapetissent aussi.
+	-- a528 (Cantin) : taille du modèle au plus ×MaxVisualScale, celle du Colossal le plus lourd (10 000 kg, haut de
+	-- ScaleCurve) ; un Titan ou un Cosmic n'est pas plus grand (plafond de taille, pas de poids ; lu avec ou sans Tail).
+	-- Cantin et Clément peuvent la changer ici : plus haut, les objets de plus de 10 000 kg grandissent encore (pente du
+	-- dernier segment de ScaleCurve) ; plus bas, les plus gros Colossal rapetissent aussi.
 	-- Cantin 28/11, variante A, avec HugeSize : HugeMaxVisualScale à la place (fin du fichier).
 	MaxVisualScale = 16,
-	-- a528 (V0), avec Tail : à partir de ce poids, il s'écrit en K, M, B (Shared/Format.short : « 10K kg », « 1M kg ») ;
-	-- en dessous, comme avant (« 1,250 kg »).
+	-- a528 (V0) : à partir de ce poids, il s'écrit en K, M, B (Shared/Format.short : « 10K kg », « 1M kg ») ; en
+	-- dessous, comme avant (« 1,250 kg »). Sans Tail, 10 000 kg pile reste « 10,000 kg » (seuls les poids plus lourds
+	-- passent en K, M, B).
 	ShortFormatFrom = 10000,
 
 	-- V0 : poids donné à un objet du profil qui n'en a pas (DataService, au chargement), selon sa mutation de

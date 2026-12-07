@@ -351,8 +351,8 @@ end
 
 -- Poids d'un objet donné (GiveItem, GiveBox). a273 (dette) : tiré comme un objet sorti d'un rayon (ItemWeight.Roll,
 -- chance ×1, V0 proposé (Cantin, 23/11)), et la mutation de taille suit le poids (ItemWeight.SizeMutationFor) ; une
--- taille demandée (Huge, Colossal) tire le poids dans son palier (RollForSize). Avant (a219) : 10 kg fixes sans
--- taille. Sans poids pour l'objet du tuto : mutation inchangée.
+-- taille demandée (Huge, Colossal ; a528b, avec Config/Weight.Tail : aussi Titan, Cosmic) tire le poids dans son palier
+-- (RollForSize). Avant (a219) : 10 kg fixes sans taille. Sans poids pour l'objet du tuto : mutation inchangée.
 local function weighed(item: Items.Item, mutation: Mutations.Mutation?): (number?, Mutations.Mutation?)
 	if item.TutorialOnly then
 		return nil, mutation
@@ -710,7 +710,8 @@ local function forceUnboxOn(): boolean
 end
 
 -- a527 (Cantin, 28/11, pour une vidéo) : l'admin choisit l'objet (tout Config/Items, Secrets compris), le poids
--- (ItemWeight.IsValidKg : un palier de Config/Weight, 10 000 kg compris) et la mutation d'effet (Config/Mutations ;
+-- (ItemWeight.IsValidKg : un palier de Config/Weight, 10 000 kg compris ; a528b, avec Config/Weight.Tail : aussi tout
+-- poids au-delà de 10 000 kg, jusqu'au garde-fou Weight.TailMax) et la mutation d'effet (Config/Mutations ;
 -- la taille suit le poids) de SON prochain colis ; text = Admin.ForceClear efface le choix. Gardé ici par joueur,
 -- rendu une seule fois à StoreHeistService (AdminService.TakeForcedUnbox, accroche posée dans Init).
 handlers.ForceNextUnbox = function(call: Call): (boolean, string)
@@ -730,7 +731,8 @@ handlers.ForceNextUnbox = function(call: Call): (boolean, string)
 	end
 	local kg = call.value
 	if not ItemWeight.IsValidKg(kg) then
-		return false, "Weight must be 1 to 10,000 kg."
+		-- a528b : « 1 to 10,000 kg », ou « 1 to 1T kg » avec Config/Weight.Tail (poids au-delà de 10 000 kg admis).
+		return false, `Weight must be 1 to {ItemWeight.Format(ItemWeight.MaxKg())}.`
 	end
 	local mutationId = nonEmpty(call.text2)
 	local effect: string? = nil

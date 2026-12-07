@@ -60,7 +60,7 @@ local function sizeChance(sizeId: string?, luck: number): number
 	if sizeId then
 		return ItemWeight.SizeChance(sizeId, luck) / 100
 	end
-	-- a528 : Titan et Cosmic aussi (0 tant qu'ItemWeight.SizeChance ne les connaît pas)
+	-- a528 : Titan et Cosmic aussi (a528b : leur chance avec Config/Weight.Tail ; 0 sans, aucun tirage ne les donne)
 	local sized = 0
 	for _, id in SIZED do
 		sized += ItemWeight.SizeChance(id, luck)

@@ -52,8 +52,9 @@
 -- D'un seul tenant : toutes les écritures du profil se font dans une seule exécution sans yield (commit), le
 -- versement de l'argent restant en dernier ; une sauvegarde de ProfileStore passe avant ou après, jamais au
 -- milieu. Les services sont remis d'accord ensuite (affichage, outils, effets), chacun sous pcall : une
--- erreur là ne touche plus le profil. Puis DataService.Save. Télémétrie : dépense « Rebirth » (SKU Rebirth<n>)
--- et événement « Rebirth » (champ Level, valeur = temps de jeu cumulé en s).
+-- erreur là ne touche plus le profil. Puis DataService.Save. Télémétrie : dépense « Rebirth » (SKU Rebirth<n> ;
+-- Cantin, 07/12 : le montant est l'argent réellement retiré, tout le solde du joueur, plaques encaissées comprises, et
+-- plus le prix du palier Rebirths.Get(n).Cash) et événement « Rebirth » (champ Level, valeur = temps de jeu cumulé en s).
 --
 -- Attributs du Player (seulement allumé ; lus par RebirthController, RebirthTitleController, SkillTreeController
 -- et, côté serveur, SkillTreeService) :
@@ -585,11 +586,15 @@ local function request(player: Player, level: any): (boolean, string?)
 	else
 		keptUids, fromBoxes = commit(player, data, level, remitted)
 	end
+	-- Cantin (07/12) : la télémétrie compte l'argent réellement retiré, c'est-à-dire tout le solde (les deux règles le
+	-- remettent à 0 ; `paid` comprend les plaques encaissées juste avant), et plus le prix du palier (tier.Cash), qui
+	-- n'est que le minimum demandé. Lu ici, avant tout yield.
+	local removed = paid - data.Cash
 
 	refreshServices(player, keptUids, fromBoxes)
 	publish(player)
 	DataService.Save(player)
-	pcall(TelemetryService.LogEconomy, player, "Rebirth", tier.Cash, `Rebirth{level}`, nil)
+	pcall(TelemetryService.LogEconomy, player, "Rebirth", removed, `Rebirth{level}`, nil)
 	pcall(TelemetryService.LogEvent, player, "Rebirth", { `Level - {level}` }, data.Lifetime.PlaySeconds)
 	notify(player, string.format(MESSAGES.Done, level, Format.short(Rebirths.IncomeMultiplier(level))), NOTIFY_INFO)
 	for _, other in Players:GetPlayers() do
