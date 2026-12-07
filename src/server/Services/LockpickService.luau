@@ -15,6 +15,9 @@
 --   - Crocheté : Config/Lockpick.Effect ("Unlock", décision de Clément, Cantin 05/12 : le cadenas saute, l'antivol est levé
 --     tout de suite par UnboxService.SkipWait de tout le temps restant ; "None" : rien).
 -- Interrupteur éteint : les remotes ne font rien, aucune partie ne commence ; une partie en cours s'arrête ("Fail").
+-- L-604, suite (décision de Clément du 07/12 : le crochetage se joue pendant l'ouverture du colis, pas sur l'objet
+-- posé) : avec Features.LockpickOnOpen / LockpickOnOpenDev allumé, ce service est coupé comme interrupteur éteint ; la
+-- série de l'ouverture est dans Reveal/OpenPick (StoreHeistService), sur les mêmes remotes LockpickPress et LockpickRound.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -37,6 +40,7 @@ type UnboxApi = {
 local UnboxService: UnboxApi = require(script.Parent.UnboxService) :: any
 
 local FEATURE = "Lockpick"
+local OPEN_FEATURE = "LockpickOnOpen" -- L-604, suite : allumé, ce service ne fait plus rien (voir on())
 local TICK = 0.25
 local REACH = Unbox.PromptDistance + Unbox.ReachTolerance
 
@@ -72,7 +76,13 @@ end
 
 local function on(): boolean
 	local ok, value = pcall(LiveFeatures.On, FEATURE)
-	return ok and value == true
+	if not (ok and value == true) then
+		return false
+	end
+	-- L-604, suite (décision de Clément du 07/12) : le crochetage se joue pendant l'ouverture du colis
+	-- (Features.LockpickOnOpen, Reveal/OpenPick) ; allumé, celui de l'objet sous antivol est coupé (lu à chaque appel).
+	local okOpen, open = pcall(LiveFeatures.On, OPEN_FEATURE)
+	return not (okOpen and open == true)
 end
 
 local function notify(player: Player, message: string)

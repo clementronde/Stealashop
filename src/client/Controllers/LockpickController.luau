@@ -13,6 +13,20 @@
 --     (ProximityPromptService.Enabled) pour que E ne déclenche rien d'autre ; rendues à la fermeture.
 --   - "Picked" / "Fail" : ResultLabel (sinon une notification) pendant Config/Lockpick.ResultHold s, puis l'écran se ferme.
 -- Aucune règle de jeu ici : le serveur décide.
+--
+-- L-604, suite (décision de Clément du 07/12 ; Features.LockpickOnOpen / LockpickOnOpenDev ; Config/Lockpick.OnOpen) : le
+-- crochetage se joue PENDANT l'ouverture d'un colis de rayon de magasin PNJ. Allumé :
+--   - plus aucune invite « Pick Lock » sur les objets sous antivol (le serveur les refuse aussi, LockpickService) ;
+--   - la même roue et les mêmes remotes servent à la série de tests de l'ouverture (serveur : Reveal/OpenPick) :
+--     LockpickRound("Step", …) à chaque test (StepLabel « 2/4 » ; ResultLabel = le bonus gagné, « +1.5 LUCK », envoyé par
+--     le serveur), "Picked" (dernier test réussi) ou "Fail" (test raté ou trop lent : la série s'arrête) ; le résultat
+--     reste OnOpen.ResultHold s, par-dessus la cinématique qui continue. Sons existants : OnOpen.HitSound à chaque test
+--     réussi, OnOpen.FailSound à l'échec ;
+--   - l'écran reste visible sous les masques du HUD (cinématique, poursuite) : HudMask.SetSpare tant qu'il est ouvert ;
+--   - version grise du code seulement : roue, bouton et textes posés en bas de l'écran (le colis et le compteur « ×N
+--     LUCK » de la scène restent visibles au milieu) et arc de la zone redessiné à la largeur du test (OnOpen.WindowDegrees
+--     peut être une liste). L'écran de Clément garde sa mise en page et son arc (largeur fixe).
+-- Le compteur « ×N LUCK » qui monte à chaque test réussi est celui de la scène (RevealController, remote RevealPick).
 
 local CollectionService = game:GetService("CollectionService")
 local ContextActionService = game:GetService("ContextActionService")
@@ -28,6 +42,7 @@ local Settings = require(Config:WaitForChild("Lockpick"))
 local Unbox = require(Config:WaitForChild("Unbox"))
 local Rule = require(Shared:WaitForChild("Lockpick"))
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion")) -- boutons des écrans (règle a290)
+local HudMask = require(script.Parent:WaitForChild("UI"):WaitForChild("HudMask")) -- L-604, suite : la roue reste sous les masques
 local LiveFeatures = require(Shared:WaitForChild("LiveFeatures"))
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 
@@ -42,6 +57,11 @@ local NotifyApi: any = (function(): any
 end)()
 
 local FEATURE = "Lockpick"
+local OPEN_FEATURE = "LockpickOnOpen" -- L-604, suite : crochetage pendant l'ouverture d'un colis (Config/Lockpick.OnOpen)
+local OPEN = Settings.OnOpen
+local SPARE_KEY = "Lockpick" -- HudMask.SetSpare : l'écran de la roue reste visible sous les masques du HUD
+local ZONE_DOT_FORMAT = "Dot_%02d" -- points de l'arc de la version grise
+local ZONE_DOTS = 7
 local FLOOR_ITEM_TAG = "FloorItem"
 local OWNER_ATTRIBUTE = "OwnerUserId"
 local ITEM_UID_ATTRIBUTE = "ItemUid"
@@ -92,9 +112,16 @@ local generation = 0
 local promptsWereEnabled: boolean? = nil
 local renderConnection: RBXScriptConnection? = nil
 
+-- L-604, suite : le crochetage de l'ouverture du colis est allumé (lu à chaque fois : LiveFeatures.Hot).
+local function openFeatureOn(): boolean
+	local ok, value = pcall(LiveFeatures.On, OPEN_FEATURE)
+	return ok and value == true
+end
+
+-- Crochetage de l'objet sous antivol (invites « Pick Lock ») : coupé quand celui de l'ouverture du colis est allumé.
 local function featureOn(): boolean
 	local ok, value = pcall(LiveFeatures.On, FEATURE)
-	return ok and value == true
+	return ok and value == true and not openFeatureOn()
 end
 
 local function promptService(): any
@@ -222,6 +249,77 @@ local function asLabel(instance: Instance?): TextLabel?
 	return if instance and instance:IsA("TextLabel") then instance else nil
 end
 
+-- Version grise : les points de l'arc de la zone, posés sur ±`half` degrés autour du haut (le code tourne Zone). L-604,
+-- suite : la largeur vient du serveur à chaque test (LockpickRound.half) ; à 23° : les places de buildFallback.
+local function drawZone(zone: Instance, half: number)
+	for i = 0, ZONE_DOTS - 1 do
+		local dot = zone:FindFirstChild(string.format(ZONE_DOT_FORMAT, i + 1))
+		if dot and dot:IsA("GuiObject") then
+			local theta = math.rad(-half + i * 2 * half / (ZONE_DOTS - 1))
+			dot.Position = UDim2.fromScale(0.5 + 0.42 * math.sin(theta), 0.5 - 0.42 * math.cos(theta))
+		end
+	end
+end
+
+-- Version grise, L-604, suite : pendant l'ouverture d'un colis (`lower`), la roue va en bas de l'écran (le colis et le
+-- compteur « ×N LUCK » de la scène restent visibles au milieu), le bouton à sa droite (écran large) ou dessous (écran
+-- haut : téléphone en portrait), les deux textes au-dessus d'elle ; sinon la mise en page de buildFallback, au centre.
+local function layoutFallback(screen: ScreenGui, lower: boolean)
+	local dial = screen:FindFirstChild("Dial")
+	local button = screen:FindFirstChild("PressButton")
+	local step = screen:FindFirstChild("StepLabel")
+	local result = screen:FindFirstChild("ResultLabel")
+	if dial == nil or button == nil or step == nil or result == nil then
+		return
+	end
+	if not (dial:IsA("GuiObject") and button:IsA("GuiObject") and step:IsA("GuiObject") and result:IsA("GuiObject")) then
+		return
+	end
+	if not lower then
+		dial.Position = UDim2.fromScale(0.5, 0.5)
+		dial.Size = UDim2.fromScale(0.3, 0.3)
+		step.Position = UDim2.fromScale(0.5, 0.33)
+		result.Position = UDim2.fromScale(0.5, 0.27)
+		button.AnchorPoint = Vector2.new(0.5, 0)
+		button.Position = UDim2.fromScale(0.5, 0.68)
+		return
+	end
+	local camera = Workspace.CurrentCamera
+	local size = if camera then camera.ViewportSize else Vector2.new(16, 9)
+	dial.Size = UDim2.fromScale(0.26, 0.26)
+	if size.X >= size.Y then
+		dial.Position = UDim2.fromScale(0.5, 0.74)
+		step.Position = UDim2.fromScale(0.5, 0.6)
+		result.Position = UDim2.fromScale(0.5, 0.55)
+		button.AnchorPoint = Vector2.new(0, 0.5)
+		button.Position = UDim2.fromScale(0.5 + 0.13 * size.Y / math.max(size.X, 1) + 0.03, 0.74)
+	else
+		dial.Position = UDim2.fromScale(0.5, 0.66)
+		step.Position = UDim2.fromScale(0.5, 0.58)
+		result.Position = UDim2.fromScale(0.5, 0.53)
+		button.AnchorPoint = Vector2.new(0.5, 0)
+		button.Position = UDim2.fromScale(0.5, 0.76)
+	end
+end
+
+-- L-604, suite : l'écran de la roue reste entier sous les masques du HUD (cinématique d'ouverture, poursuite) tant
+-- qu'il est ouvert (HudMask.SetSpare : tous ses éléments de premier rang, donc tout l'écran) ; nil : plus rien.
+local function spare(screen: ScreenGui?)
+	pcall(function()
+		if screen == nil then
+			HudMask.SetSpare(SPARE_KEY, nil)
+			return
+		end
+		local names: { string } = {}
+		for _, child in screen:GetChildren() do
+			if child:IsA("GuiObject") then
+				table.insert(names, child.Name)
+			end
+		end
+		HudMask.SetSpare(SPARE_KEY, { [screen.Name] = names })
+	end)
+end
+
 local incompleteWarned = false
 
 -- L'écran de Clément s'il a ses éléments obligatoires, sinon la version grise.
@@ -278,8 +376,15 @@ local function press()
 	if current == nil or current.pressed or net == nil then
 		return
 	end
+	local pressedAt = Workspace:GetServerTimeNow()
+	if openFeatureOn() and pressedAt <= current.origin then
+		-- L-604, suite : pendant l'ouverture d'un colis, la roue apparaît alors que le joueur vient de tenir E sur le
+		-- colis. Un appui avant le départ de l'aiguille (LeadIn) n'est pas envoyé : le serveur le compterait raté
+		-- (Shared/Lockpick.Press) et la série finirait sans rien ; le joueur peut encore appuyer ensuite.
+		return
+	end
 	current.pressed = true
-	net.Client.LockpickPress:Fire(current.step, Workspace:GetServerTimeNow())
+	net.Client.LockpickPress:Fire(current.step, pressedAt)
 end
 
 local function showResult(text: string, color: Color3?)
@@ -314,6 +419,7 @@ local function close()
 		end
 		current.screen.Enabled = false
 	end
+	spare(nil) -- L-604, suite : plus rien à garder sous les masques du HUD
 	local service = promptService()
 	if service and promptsWereEnabled ~= nil then
 		pcall(function()
@@ -353,6 +459,12 @@ local function openView(): boolean
 			then PRESS_TEXT_TOUCH
 			else PRESS_TEXT_KEYS
 	end
+	-- L-604, suite : version grise posée en bas de l'écran pendant l'ouverture d'un colis ; l'écran reste visible sous
+	-- les masques du HUD (cinématique, poursuite).
+	if resolved.screen:GetAttribute(CODE_FALLBACK_ATTRIBUTE) == true then
+		layoutFallback(resolved.screen, openFeatureOn())
+	end
+	spare(resolved.screen)
 	table.insert(resolved.connections, Motion.Activated(resolved.button):Connect(press)) -- règle des écrans (a290) : Motion.Activated
 	ContextActionService:BindActionAtPriority(ACTION, function(_name: string, state: Enum.UserInputState, _input: InputObject)
 		if state == Enum.UserInputState.Begin then
@@ -372,8 +484,9 @@ local function openView(): boolean
 	return true
 end
 
-local function onRound(kind: string, step: number, steps: number, origin: number, turn: number, center: number, _half: number, _deadline: number, message: string)
+local function onRound(kind: string, step: number, steps: number, origin: number, turn: number, center: number, half: number, _deadline: number, message: string)
 	generation += 1
+	local onOpen = openFeatureOn() -- L-604, suite : série jouée pendant l'ouverture d'un colis (Config/Lockpick.OnOpen)
 	if kind == "Step" then
 		if not openView() then
 			return
@@ -382,10 +495,17 @@ local function onRound(kind: string, step: number, steps: number, origin: number
 		needleOrigin, needleTurn = origin, turn
 		local current = view :: View
 		current.zone.Rotation = center
+		if current.screen:GetAttribute(CODE_FALLBACK_ATTRIBUTE) == true then
+			drawZone(current.zone, half) -- version grise : l'arc à la largeur de ce test
+		end
 		if current.stepLabel then
 			current.stepLabel.Text = `{step}/{steps}`
 		end
-		showResult(if step > 1 then HIT_TEXT else "", GOOD_COLOR)
+		-- L-604, suite : le serveur envoie le bonus gagné avec le test suivant (« +1.5 LUCK ») ; sans lui : « NICE! ».
+		showResult(if message ~= "" then message elseif step > 1 then HIT_TEXT else "", GOOD_COLOR)
+		if onOpen and step > 1 then
+			Motion.PlaySound(OPEN.HitSound)
+		end
 		return
 	end
 	-- "Picked" ou "Fail" : l'aiguille s'arrête où elle est, le résultat reste ResultHold s.
@@ -393,6 +513,9 @@ local function onRound(kind: string, step: number, steps: number, origin: number
 	if renderConnection then
 		renderConnection:Disconnect()
 		renderConnection = nil
+	end
+	if onOpen and message ~= "" then
+		Motion.PlaySound(if kind == "Picked" then OPEN.HitSound else OPEN.FailSound)
 	end
 	if not open then
 		if message ~= "" and NotifyApi then
@@ -402,7 +525,7 @@ local function onRound(kind: string, step: number, steps: number, origin: number
 	end
 	showResult(message, if kind == "Picked" then GOOD_COLOR else BAD_COLOR)
 	local mine = generation
-	task.delay(Settings.ResultHold, function()
+	task.delay(if onOpen then OPEN.ResultHold else Settings.ResultHold, function()
 		if generation == mine then
 			close()
 		end
@@ -514,8 +637,8 @@ function LockpickController.Start()
 			if not ok then
 				warn(`[LockpickController] invites : {err}`)
 			end
-			if open and not featureOn() then
-				close()
+			if open and not featureOn() and not openFeatureOn() then
+				close() -- les deux crochetages coupés (antivol, ouverture du colis) : la roue se ferme
 			end
 			task.wait(TICK)
 		end

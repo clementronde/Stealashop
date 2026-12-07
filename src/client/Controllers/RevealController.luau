@@ -39,10 +39,19 @@
 -- l'ouvreur au début de la scène ; chez l'ouvreur, au Reveal, HUD caché (HudMask, clé Card.FocusKey) pendant
 -- Card.FocusSeconds[rareté] s à partir de Rare, jamais pendant une poursuite ; carte au haut de l'objet + la moitié de sa
 -- hauteur. Coupé : comme avant.
+-- L-604, suite (décision de Clément du 07/12 ; Features.LockpickOnOpen / LockpickOnOpenDev) : crochetage pendant
+-- l'ouverture. Le serveur envoie RevealPick AVANT RevealStarted (l'objet n'est pas encore tiré) : une scène de crochetage
+-- commence (Reveal/Unbox en mode Pick : le colis saute au sol de l'allée, le perso s'acharne dessus en boucle, la caméra
+-- et le HUD sont pris comme pour la cinématique) pendant que l'ouvreur joue la roue (LockpickController) ; chaque
+-- RevealPick suivant (un test réussi) fait monter son compteur « ×N LUCK ». Au RevealStarted du même RevealId, elle
+-- laisse la place à la cinématique dans la même image (handOverPick : ni la caméra ni le HUD ne reviennent au jeu entre
+-- les deux, le colis ne ressaute pas, le compteur continue jusqu'à la luck finale). Jamais de révélation ni de RevealDone
+-- pour elle. Interrupteur coupé : aucun RevealPick, rien ne change.
 --
 -- API (client, pour un banc ou la barre de commande) :
 --   RevealController.Play(payload)  joue une scène comme RevealStarted (payload = table aux noms du contrat)
 --   RevealController.End(revealId)  comme RevealEnded
+--   RevealController.Pick(opener, shopId, slotName, revealId, plan, luck, hits, scaleZone?)  comme RevealPick (L-604)
 --   RevealController.GetState() -> { Started, Finished, Skipped, DoneSent, Scenes = { { Id, Opener, Stage, Mode,
 --     Fired, Scale, Camera, Item, Rig } } }
 
@@ -190,6 +199,22 @@ type Scene = {
 	card: any, -- L-568 : Reveal/Card.State des lignes de BB_Reveal qui apparaissent (nil : rien en cours)
 	cardLift: number?, -- L-568 : studs entre le haut de l'objet et le centre de la carte (nil : BoardOffset)
 	focusLeft: number?, -- L-568 : secondes de HUD caché qui restent (masque Reveal.Card.FocusKey posé)
+	-- L-604 (Features.LockpickOnOpen, remote RevealPick) : scène de crochetage (série de tests avant le tirage : le colis au
+	-- sol, le perso qui s'acharne, le compteur qui monte ; aucun objet, jamais de révélation) ; elle laisse la place à la
+	-- cinématique au RevealStarted du même RevealId (handOverPick), ou finit à RevealEnded.
+	pick: boolean,
+	handed: Handed?, -- L-604 : ce que la scène de crochetage a laissé à cette cinématique (nil : aucune avant elle)
+}
+
+-- L-604 : passage de la scène de crochetage à la cinématique (handOverPick) : place du perso et luck montrée à ce moment
+-- (Reveal/Unbox reprend de là), et ce que la caméra de l'ouvreur avait pris au jeu (rendu à la fin de la cinématique).
+type Handed = {
+	place: string?,
+	luck: number?,
+	camera: boolean,
+	cameraType: Enum.CameraType?,
+	cameraSubject: Instance?,
+	playerLook: Vector3?,
 }
 
 local RevealController = {}
@@ -206,6 +231,7 @@ local UP = Vector3.new(0, 1, 0)
 local scenes: { [string]: Scene } = {}
 local order: { string } = {}
 local started, finished, skipped, doneSent = 0, 0, 0, 0
+local picksStarted, picksFinished = 0, 0 -- L-604 : scènes de crochetage (RevealPick), comptées à part des cinématiques
 local said: { [string]: boolean } = {}
 local net: any = nil
 local siblings: { [string]: any } = {}
@@ -1393,6 +1419,10 @@ local function finish(scene: Scene, reason: string)
 		table.remove(order, index)
 	end
 	finished += 1
+	if scene.pick then
+		finished -= 1 -- L-604 : une scène de crochetage n'est pas une cinématique
+		picksFinished += 1
+	end
 	stopTrack(scene)
 	if scene.unbox then
 		Unbox.Destroy(scene.unbox)
@@ -1436,6 +1466,12 @@ local function step(dt: number)
 			continue
 		end
 		scene.t += dt
+		if scene.pick and scene.t >= scene.maxT then
+			-- L-604 : scène de crochetage restée sans suite du serveur (ni RevealStarted, ni RevealEnded) : elle s'arrête là,
+			-- sans révélation (elle n'a aucun objet).
+			finish(scene, "crochetage sans suite")
+			continue
+		end
 		if scene.stage ~= "Hold" and scene.t >= scene.maxT then
 			sayOnce("max", "cinématique arrêtée par MaxSeconds (Land jamais atteint)")
 			fire(scene, "Land")
@@ -1459,6 +1495,38 @@ local function step(dt: number)
 end
 
 -- Début ---------------------------------------------------------------------------------------------------------
+
+-- L-604 (Features.LockpickOnOpen) : RevealStarted arrive pour une ouverture dont la scène de crochetage joue encore
+-- (même RevealId) : elle finit là, sans rendre au jeu ni la caméra ni le HUD de l'ouvreur (la cinématique les reprend
+-- dans la même image : aucun retour au jeu entre les deux), et rend ce que la cinématique reprend (Handed). nil : pas
+-- de scène de crochetage sous ce RevealId.
+local function handOverPick(id: string): Handed?
+	local scene = scenes[id]
+	if scene == nil or not scene.pick then
+		return nil
+	end
+	local handed: Handed = {
+		place = nil,
+		luck = nil,
+		camera = scene.cameraTaken,
+		cameraType = scene.cameraType,
+		cameraSubject = scene.cameraSubject,
+		playerLook = scene.playerLook,
+	}
+	if scene.unbox then
+		local ok, state = pcall(Unbox.GetState, scene.unbox)
+		if ok and type(state) == "table" then
+			handed.place = if type(state.Place) == "string" then state.Place else nil
+			handed.luck = if state.LuckShown == true and type(state.Odds) == "number" then state.Odds else nil
+		end
+	end
+	if scene.opener then
+		scene.cameraTaken = false
+		scene.masked = false
+	end
+	finish(scene, "tirage fait")
+	return handed
+end
 
 -- Vague 73 (a251, L-236) : si le serveur a envoyé un plan, la scène passe par la nouvelle ouverture. Le pied de l'objet
 -- (scene.base) devient le point au sol de l'allée où le colis est posé : l'objet, le rig, le meuble qui casse et la
@@ -1490,6 +1558,11 @@ local function beginUnbox(scene: Scene, slotFrame: CFrame, aisleDir: Vector3)
 		ItemFinalScale = payload.Scale, -- a536 (L-504) : la place de fin du perso suit la taille finale de l'objet
 		Plan = plan,
 		Scale = scaleOf(payload), -- L-538 (variante B) : échelle d'affichage de la zone ; nil : les vraies valeurs
+		-- L-604 (LockpickOnOpen) : Pick = scène de crochetage (gestes en boucle, compteur à la luck annoncée, ni éclatement
+		-- ni objet) ; Resume = cinématique qui la suit (le colis est déjà au sol, le perso à sa place, le compteur continue
+		-- jusqu'à la luck finale du plan et n'en bouge plus).
+		Pick = if payload.Pick then { Luck = payload.PickLuck or 1 } else nil,
+		Resume = if scene.handed then { Place = scene.handed.place, Luck = scene.handed.luck } else nil,
 		LowEnd = lowEnd(),
 		Folder = fxFolder(),
 		Hide = function(part: BasePart)
@@ -1521,6 +1594,8 @@ local function beginUnbox(scene: Scene, slotFrame: CFrame, aisleDir: Vector3)
 end
 
 local function begin(payload: Payload)
+	-- L-604 (LockpickOnOpen) : la scène de crochetage de cette ouverture (même RevealId) laisse la place à sa cinématique.
+	local handed: Handed? = if payload.Pick then nil else handOverPick(payload.RevealId)
 	if scenes[payload.RevealId] then
 		return
 	end
@@ -1610,6 +1685,8 @@ local function begin(payload: Payload)
 		card = nil,
 		cardLift = nil,
 		focusLeft = nil,
+		pick = payload.Pick == true,
+		handed = handed,
 	}
 	-- L-568 : interrupteur lu une fois par scène ; Index lu avant que l'objet n'y entre (au retour en zone safe).
 	scene.v2 = cardV2()
@@ -1620,6 +1697,21 @@ local function begin(payload: Payload)
 	table.insert(order, scene.id)
 	started += 1
 	beginUnbox(scene, slotFrame or CFrame.new(at), aisleDir)
+	if scene.pick then
+		-- L-604 : une scène de crochetage est comptée à part des cinématiques ; sans la nouvelle ouverture (plan illisible,
+		-- module absent, New coupé) il n'y a pas de scène du tout (la roue seule) : jamais l'ancienne cinématique sans objet.
+		started -= 1
+		if scene.unbox == nil then
+			scenes[scene.id] = nil
+			local listed = table.find(order, scene.id)
+			if listed then
+				table.remove(order, listed)
+			end
+			return
+		end
+		picksStarted += 1
+		said[`item:{payload.ItemId}`] = true -- aucun objet à construire : pas de message « modèle absent »
+	end
 
 	-- Objet (hors du jeu jusqu'au Reveal), à sa taille de départ.
 	local item = buildItem(payload)
@@ -1649,6 +1741,13 @@ local function begin(payload: Payload)
 	end
 	if isOpener then
 		takeCamera(scene)
+		if handed and handed.camera then
+			-- L-604 : la caméra vient de la scène de crochetage (déjà scriptée) : ce qu'il faudra rendre au jeu à la fin est
+			-- ce qu'elle lui avait pris.
+			scene.cameraType = handed.cameraType
+			scene.cameraSubject = handed.cameraSubject
+			scene.playerLook = handed.playerLook
+		end
 		scene.masked = true
 		HudMask.Push(Reveal.MaskKey, { KeepScreens = table.clone(Reveal.KeepScreens) })
 		local character = localPlayer.Character
@@ -1690,6 +1789,27 @@ function RevealController.End(revealId: string)
 	end
 end
 
+-- L-604 (Features.LockpickOnOpen, remote RevealPick) : série de crochetage de l'ouverture `revealId`, AVANT le tirage de
+-- l'objet (arguments dans l'ordre de Net/Definitions). Premier envoi (hits = 0) : la scène de crochetage commence
+-- (Reveal/Unbox en mode Pick : colis au sol de l'allée, gestes du perso en boucle, compteur « ×N LUCK » à la luck de
+-- base), chez l'ouvreur et les joueurs proches, comme une cinématique. Envois suivants (un par test réussi) : son
+-- compteur monte à la luck annoncée. Sans scène ici (trop loin au début, plan vide ou illisible) : rien. Elle finit au
+-- RevealStarted du même RevealId (la cinématique prend la suite, handOverPick) ou à RevealEnded.
+function RevealController.Pick(opener: any, shopId: any, slotName: any, revealId: any, plan: any, luck: any, hits: any, scaleZone: any)
+	local payload, value, count = Logic.parsePick(opener, shopId, slotName, revealId, plan, luck, hits, scaleZone)
+	local scene = if type(revealId) == "string" then scenes[revealId] else nil
+	if scene then
+		if scene.pick and scene.unbox then
+			Unbox.SetPickLuck(scene.unbox, value, count)
+		end
+		return
+	end
+	if payload == nil or count > 0 or Unbox == nil then
+		return
+	end
+	begin(payload)
+end
+
 function RevealController.GetState(): { [string]: any }
 	local list = {}
 	for _, id in order do
@@ -1720,6 +1840,8 @@ function RevealController.GetState(): { [string]: any }
 				CardRunning = scene.card ~= nil,
 				CardLift = scene.cardLift,
 				Focus = scene.focusLeft,
+				Pick = scene.pick, -- L-604 : scène de crochetage
+				Handed = scene.handed ~= nil, -- L-604 : cinématique qui suit une scène de crochetage
 			})
 		end
 	end
@@ -1730,6 +1852,8 @@ function RevealController.GetState(): { [string]: any }
 		Skipped = skipped,
 		DoneSent = doneSent,
 		Scenes = list,
+		PicksStarted = picksStarted, -- L-604 : scènes de crochetage, comptées à part
+		PicksFinished = picksFinished,
 		Returning = if current then current.t else nil, -- f70c4 : secondes écoulées du retour au jeu en cours
 	}
 end
@@ -1780,6 +1904,11 @@ function RevealController.Start()
 		if type(revealId) == "string" then
 			RevealController.End(revealId)
 		end
+	end)
+	-- L-604 (Features.LockpickOnOpen) : série de crochetage d'une ouverture, avant RevealStarted. Accès protégé : un faux
+	-- Net de banc n'a pas forcément RevealPick.
+	pcall(function()
+		net.Client.RevealPick:Connect(RevealController.Pick)
 	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		for _, id in table.clone(order) do

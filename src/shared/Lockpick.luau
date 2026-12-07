@@ -19,6 +19,18 @@
 --         "Late"   : après la limite de l'étape, partie perdue.
 --       L'heure jugée est `claimed` bornée à [received − MaxLag, received], et jamais avant le début de l'étape.
 --   Lockpick.Expired(session, now, settings?) -> boolean   l'étape en cours a passé sa limite (+ MaxLag) sans appui
+--
+-- L-604, crochetage pendant l'ouverture d'un colis (Features.LockpickOnOpen / LockpickOnOpenDev ; Config/Lockpick.OnOpen ;
+-- Cantin 07/12 : « +1,5 à chaque réussite », « jusqu'à +6x, additionné pas multiplié ») : la même partie, avec les
+-- réglages de OnOpen (une étape = un test, de plus en plus dur), et ce que les tests réussis ajoutent à la luck :
+--   Lockpick.OpenSettings(config?) -> settings       réglages de la série, à passer à New, Press et Expired
+--   Lockpick.OpenSteps(config?) -> number            tests de la série : les réussites qui atteignent LuckMax (1 à 10)
+--   Lockpick.OpenBonus(hits, config?) -> number      LuckStep × réussites, au plus LuckMax ; 0 sans réussite
+--   Lockpick.OpenLuck(luck, hits, config?) -> number luck de l'ouverture avec le crochetage : "Add" luck + bonus ;
+--                                                    "Multiply" luck × bonus dès la 1re réussite (jamais sous luck)
+--   Lockpick.OpenText(hits, config?) -> string       texte du bonus gagné (« +1.5 LUCK », « +6 LUCK MAX! » ; « » sans réussite)
+--   Lockpick.OpenMaxSeconds(config?) -> number       durée la plus longue d'une série (chaque test mené à sa limite)
+-- `config` : une table de la forme de Config/Lockpick.OnOpen (bancs) ; absente : Config/Lockpick.OnOpen.
 
 local Config = require(script.Parent.Config.Lockpick)
 
@@ -45,6 +57,16 @@ local function turnFor(settings: any, step: number): number
 	return math.max(turn, 0.05)
 end
 
+-- Largeur (degrés) de la zone à l'étape `step` : WindowDegrees, un nombre (la même à chaque étape) ou, L-604
+-- (Config/Lockpick.OnOpen), une liste par étape (la dernière valeur au-delà).
+local function windowFor(settings: any, step: number): number
+	local window = settings.WindowDegrees
+	if type(window) == "table" then
+		window = window[math.min(step, #window)]
+	end
+	return if type(window) == "number" and window == window then math.clamp(window, 0, 360) else 0
+end
+
 function Lockpick.AngleAt(origin: number, turn: number, t: number): number
 	if t <= origin or turn <= 0 then
 		return 0
@@ -68,7 +90,7 @@ local function placeStep(session: Session, settings: any, startAt: number, needl
 	local maxAhead = math.max(settings.MaxAheadDegrees, minAhead)
 	local roll = math.clamp(rng(), 0, 1)
 	session.Center = (needle + minAhead + roll * (maxAhead - minAhead)) % 360
-	session.Half = settings.WindowDegrees / 2
+	session.Half = windowFor(settings, session.Step) / 2
 	session.StepStart = startAt
 	-- La limite compte depuis le départ de l'aiguille (après LeadIn à la 1re étape).
 	session.Deadline = math.max(startAt, session.Origin) + settings.MaxTurns * turn
@@ -137,6 +159,101 @@ end
 function Lockpick.Expired(session: Session, now: number, settings: any?): boolean
 	local s: any = settings or Config
 	return not session.Done and now > session.Deadline + math.max(s.MaxLag, 0)
+end
+
+-- L-604 : crochetage pendant l'ouverture d'un colis (Config/Lockpick.OnOpen) ------------------------------------------
+
+local function finite(value: any, fallback: number): number
+	return if type(value) == "number" and value == value and value > -math.huge and value < math.huge then value else fallback
+end
+
+function Lockpick.OpenSteps(config: any?): number
+	local c: any = config or Config.OnOpen
+	local step = finite(c.LuckStep, 0)
+	local max = finite(c.LuckMax, 0)
+	if step <= 0 or max <= 0 then
+		return 1
+	end
+	return math.clamp(math.ceil(max / step - 1e-9), 1, 10)
+end
+
+function Lockpick.OpenBonus(hits: number, config: any?): number
+	local c: any = config or Config.OnOpen
+	local n = math.floor(finite(hits, 0))
+	if n <= 0 then
+		return 0
+	end
+	return math.clamp(finite(c.LuckStep, 0) * n, 0, math.max(finite(c.LuckMax, 0), 0))
+end
+
+function Lockpick.OpenLuck(luck: number, hits: number, config: any?): number
+	local c: any = config or Config.OnOpen
+	local bonus = Lockpick.OpenBonus(hits, c)
+	if bonus <= 0 then
+		return luck
+	end
+	if c.CombineMode == "Multiply" then
+		return luck * math.max(bonus, 1)
+	end
+	return luck + bonus
+end
+
+-- « 1.5 », « 3 », « 4.5 », « 6 » : deux décimales au plus, sans zéro inutile.
+local function plain(value: number): string
+	local text = string.format("%.2f", value)
+	text = string.gsub(text, "0+$", "")
+	text = string.gsub(text, "%.$", "")
+	return text
+end
+
+function Lockpick.OpenText(hits: number, config: any?): string
+	local c: any = config or Config.OnOpen
+	local bonus = Lockpick.OpenBonus(hits, c)
+	if bonus <= 0 then
+		return ""
+	end
+	local texts: any = c.Texts
+	local text = string.format(if c.CombineMode == "Multiply" then texts.HitMultiply else texts.HitAdd, plain(bonus))
+	if math.floor(finite(hits, 0)) >= Lockpick.OpenSteps(c) then
+		text ..= texts.Max
+	end
+	return text
+end
+
+-- Réglages de la série, de la forme attendue par New, Press et Expired : une étape par test, autant que OpenSteps.
+local openSettings: any = nil
+
+function Lockpick.OpenSettings(config: any?): any
+	if config == nil and openSettings ~= nil then
+		return openSettings
+	end
+	local c: any = config or Config.OnOpen
+	local settings = {
+		Steps = Lockpick.OpenSteps(c),
+		TurnSeconds = c.TurnSeconds,
+		WindowDegrees = c.WindowDegrees,
+		GraceDegrees = c.GraceDegrees,
+		LeadIn = c.LeadIn,
+		MinAheadDegrees = c.MinAheadDegrees,
+		MaxAheadDegrees = c.MaxAheadDegrees,
+		MaxTurns = c.MaxTurns,
+		MaxLag = c.MaxLag,
+	}
+	if config == nil then
+		openSettings = settings
+	end
+	return settings
+end
+
+-- Durée la plus longue d'une série (s) : LeadIn, puis chaque test mené jusqu'à sa limite (MaxTurns tours
+-- de son rang, + MaxLag). Le serveur finit la série à ce plafond au plus tard (StoreHeistService, avec une marge).
+function Lockpick.OpenMaxSeconds(config: any?): number
+	local settings = Lockpick.OpenSettings(config)
+	local total = math.max(finite(settings.LeadIn, 0), 0)
+	for step = 1, settings.Steps do
+		total += math.max(finite(settings.MaxTurns, 0), 0) * turnFor(settings, step) + math.max(finite(settings.MaxLag, 0), 0)
+	end
+	return total
 end
 
 return Lockpick

@@ -21,6 +21,9 @@ local DeepFreeze = require(script.Parent.DeepFreeze)
 -- sur quel tirage porterait ce bonus (le prochain colis ouvert ?) ? Rien de codé ; Features.UnboxHitLuck n'est pas touché.
 export type Effect = "None" | "Unlock"
 
+-- L-604, crochetage pendant l'ouverture d'un colis (OnOpen, plus bas) : façon d'ajouter son bonus à la luck de l'ouverture.
+export type CombineMode = "Add" | "Multiply"
+
 local Lockpick = {
 	Steps = 3, -- V0 : appuis réussis pour crocheter (au plus 10 : borne du remote LockpickPress)
 	TurnSeconds = { 1.6, 1.35, 1.1 }, -- V0 : durée d'un tour de l'aiguille à chaque étape (la dernière valeur au-delà)
@@ -37,6 +40,57 @@ local Lockpick = {
 	PromptKey = "F", -- V0 : touche de l'invite « Pick Lock » (E reste à « Take » / « Open Now » et à l'appui de la roue)
 	PromptText = "Pick Lock", -- V0
 	ResultHold = 1.2, -- V0 : s pendant lesquelles le résultat reste à l'écran avant que la roue se ferme
+
+	-- V0 Cantin 07/12 : crochetage PENDANT l'ouverture d'un colis de rayon de magasin PNJ (Features.LockpickOnOpen /
+	-- LockpickOnOpenDev ; décision de Clément du 07/12 : « lors de l'ouverture du colis pour avoir plus de chance lors de
+	-- l'ouverture, pas après avoir l'item »). Allumé, il remplace le crochetage de l'objet sous antivol (tout ce qui est
+	-- au-dessus), coupé. Lu par Shared/Lockpick (OpenSteps, OpenBonus, OpenLuck, OpenSettings : la règle), Reveal/OpenPick
+	-- (serveur : il tire chaque test et juge chaque appui), StoreHeistService (l'objet est tiré APRÈS la série, avec la
+	-- luck finale) et LockpickController (client : la roue, la même que plus haut).
+	-- La série : au plus OpenSteps tests à la suite (le nombre de réussites qui atteint LuckMax : 4). Un test = une aiguille
+	-- qui tourne et une zone posée devant elle, comme plus haut. Test réussi : + LuckStep, puis le test suivant, plus dur
+	-- (TurnSeconds et WindowDegrees de son rang). Test raté (hors de la zone, ou aucun appui en MaxTurns tours) : la série
+	-- s'arrête, ce qui est gagné reste.
+	OnOpen = {
+		-- Cantin 07/12 (« +1,5 à chaque réussite », « jusqu'à +6x, additionné pas multiplié ») : bonus du crochetage après n
+		-- tests réussis = LuckStep × n, au plus LuckMax (+1,5 ; +3 ; +4,5 ; +6).
+		LuckStep = 1.5,
+		LuckMax = 6,
+		-- Cantin 07/12 : "Add" = luck de l'ouverture + bonus (joueur à ×1 : ×2,5 / ×4 / ×5,5 / ×7 ; joueur à ×10 : ×11,5 /
+		-- ×13 / ×14,5 / ×16). "Multiply" (gardé en option, pas la règle de Cantin) = luck de l'ouverture × bonus dès la 1re
+		-- réussite (×1,5 / ×3 / ×4,5 / ×6 ; sans réussite : rien ne change).
+		CombineMode = "Add" :: CombineMode,
+		-- V0 proposé (07/12) : « plus les tests de précision passent, plus c'est dur ». Durée d'un tour de l'aiguille au
+		-- test 1, 2, 3, 4 (la dernière valeur au-delà) : la zone (WindowDegrees + GraceDegrees de chaque côté, 58°) est
+		-- traversée en 0,26 s, 0,21 s, 0,17 s puis 0,14 s.
+		TurnSeconds = { 1.6, 1.3, 1.05, 0.85 },
+		-- Largeur de la zone dessinée (degrés) : un nombre (la même à chaque test) ou une liste par test (la dernière valeur
+		-- au-delà) pour une zone qui rétrécit. V0 : la même largeur que plus haut à chaque test (l'arc de Clément,
+		-- UI_Lockpick.Dial.Zone, est une image de largeur fixe ; avec une liste, seule la version grise du code, ou un écran
+		-- qui donne Dial.Zone.Template, suit la largeur du test).
+		WindowDegrees = 46,
+		GraceDegrees = 6, -- V0 : marge comptée en plus de chaque côté de la zone (jamais dessinée)
+		LeadIn = 0.8, -- V0 : s avant que l'aiguille parte, au 1er test (le colis saute du rayon, la caméra arrive : 0,6 s)
+		MinAheadDegrees = 150, -- V0 : la zone tombe au moins à cet angle devant l'aiguille (0,35 s au test le plus rapide)…
+		MaxAheadDegrees = 300, -- … et au plus à celui-ci
+		MaxTurns = 2, -- V0 : tours sans appui avant l'échec du test (« Too slow! ») : 3,2 s au 1er test, 1,7 s au 4e
+		MaxLag = 0.3, -- V0 : s ; l'heure d'appui que le client annonce est bornée à [réception − MaxLag, réception]
+		ResultHold = 1.2, -- V0 : s pendant lesquelles le dernier résultat reste à l'écran avant que la roue se ferme
+		-- Textes montrés au joueur sur la roue (anglais, L-036), V0. %s = le bonus gagné (« 1.5 », « 3 », « 4.5 », « 6 »).
+		Texts = {
+			HitAdd = "+%s LUCK", -- après un test réussi, mode "Add"
+			HitMultiply = "×%s LUCK", -- après un test réussi, mode "Multiply"
+			Max = " MAX!", -- ajouté au texte de la dernière réussite (le plafond est atteint)
+			Miss = "Missed!",
+			Late = "Too slow!",
+			Kept = " %s kept.", -- ajouté à Miss ou Late quand un bonus est gagné (%s = le texte de la dernière réussite)
+		},
+		-- Sons existants d'Assets/Sounds (absents : muet), joués chez l'ouvreur seulement. V0.
+		HitSound = "UI_Success", -- test réussi
+		FailSound = "UI_Deny", -- test raté ou trop lent
+		-- Colis de la scène à chaque test réussi : une réaction existante de Config/Unbox.New.React (« Jump » : petit saut). V0.
+		HitReact = "Jump",
+	},
 }
 
 return DeepFreeze(Lockpick)

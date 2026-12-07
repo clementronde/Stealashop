@@ -1423,6 +1423,23 @@ local Features = {
 	Lockpick = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	LockpickDev = true,
+	-- L-604, suite (décision de Clément du 07/12 : « Lock pick, ce sont lors de l'ouverture du colis pour avoir plus de
+	-- chance lors de l'ouverture, pas après avoir l'item » ; valeurs de Cantin du 07/12 : « +1,5 à chaque réussite »,
+	-- « jusqu'à +6x, additionné pas multiplié », « plus les tests de précision passent, plus c'est dur ») : crochetage
+	-- PENDANT l'ouverture d'un colis de rayon de magasin PNJ (Config/Lockpick.OnOpen, Shared/Lockpick, Reveal/OpenPick,
+	-- StoreHeistService.Pick, remotes LockpickRound, LockpickPress et RevealPick, LockpickController, RevealController,
+	-- Reveal/Unbox). Au lancement de l'ouverture, la chance est tirée comme avant (la base) mais l'objet ne l'est pas
+	-- encore : la scène commence (colis au sol, perso qui s'acharne), la roue s'affiche et le joueur passe jusqu'à 4
+	-- tests de précision, tirés et jugés par le serveur ; chaque test réussi ajoute +1,5 à la luck de CETTE ouverture
+	-- (+6 au plus) et rend le suivant plus dur ; un test raté arrête la série, ce qui est gagné reste. L'objet est tiré à
+	-- la fin de la série avec la luck finale, puis la cinématique continue comme avant ; les gains visuels des coups
+	-- (UnboxHitLuck) ne jouent pas sur ces ouvertures, le compteur « ×N LUCK » montre la vraie luck. Allumé, il remplace le
+	-- crochetage de l'objet sous antivol (Lockpick, au-dessus), coupé. Jamais sur un contenu ou une chance imposés (tuto),
+	-- ni sur un rayon d'événement. Lu à chaque ouverture (Shared/LiveFeatures). Éteint en PROD (décision C2 ; tableau de
+	-- lancement : Lockpick non) ; false = l'ouverture d'aujourd'hui, exactement, et aucun remote RevealPick envoyé.
+	LockpickOnOpen = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	LockpickOnOpenDev = true,
 	-- Cantin (05/12) : « enlever les écrans devant les magasins pour les prérequis de force et speed ». Panneaux plantés
 	-- StoreReqSign de L-108 point 5 (StoreReqSignController) : false (PROD et DEV) = plus aucun panneau posé ; les aperçus
 	-- de Clément (_PREVIEW_StoreReqSigns) restent retirés en jeu. true = les panneaux reviennent tels qu'avant. Le panneau

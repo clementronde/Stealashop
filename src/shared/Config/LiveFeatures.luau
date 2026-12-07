@@ -105,6 +105,8 @@ local LiveFeatures = {
 		UnboxItemRollDev = true,
 		ShopTabHitFix = true, -- Cantin 06/12 : UI/Motion, à chaque relâché d'un bouton rangé par un layout (client seulement)
 		ShopTabHitFixDev = true,
+		LockpickOnOpen = true, -- L-604 (07/12) : StoreHeistService.Pick (à chaque ouverture), LockpickService et LockpickController (à chaque invite)
+		LockpickOnOpenDev = true,
 	} ::{ [string]: boolean },
 	-- Qui peut se servir de la commande d'admin : la même règle que le panneau admin (AdminService.IsAdmin, réglée
 	-- dans Config/Admin : tout le monde en Studio, Admin.UserIds, rang Admin.MinGroupRank du groupe du studio) ; pas

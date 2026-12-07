@@ -440,6 +440,30 @@ local List: { RemoteDef } = {
 		},
 	},
 	{
+		-- L-604, suite (07/12 ; Features.LockpickOnOpen / LockpickOnOpenDev), absent du tableau 9.4 : série de crochetage
+		-- jouée pendant l'ouverture revealId d'un colis de rayon de magasin PNJ, à TOUS les clients, AVANT RevealStarted
+		-- (l'objet n'est pas encore tiré : rien de lui ne part). Envoyé au début de la série (hits = 0), puis à chaque test
+		-- réussi. opener, shopId, slotName, revealId : comme RevealStarted, qui suit avec le même revealId ; plan = gestes
+		-- du perso pendant la série (Shared/UnboxPlan.pickPlan, décoratif ; « » : pas de scène) ; luck = luck de
+		-- l'ouverture avec le crochetage gagné jusque-là (affichage seulement : le tirage se fait sur le serveur, à la fin
+		-- de la série) ; hits = tests réussis ; scaleZone : comme RevealStarted. Les tests eux-mêmes partent au seul
+		-- ouvreur par LockpickRound, et ses appuis reviennent par LockpickPress (Reveal/OpenPick juge). Ici, au milieu de
+		-- la liste : des bancs vérifient que leur remote est le dernier.
+		Name = "RevealPick",
+		Direction = "ServerToClient",
+		Reliable = true,
+		Args = {
+			{ Name = "opener", Kind = "Player" },
+			id("shopId"),
+			id("slotName"),
+			id("revealId"),
+			{ Name = "plan", Kind = "string", Min = 0, Max = 256 },
+			{ Name = "luck", Kind = "number", Min = 0 },
+			{ Name = "hits", Kind = "int", Min = 0, Max = 10 },
+			{ Name = "scaleZone", Kind = "number", Min = 1, Max = 6, Optional = true },
+		},
+	},
+	{
 		-- kind : catégorie libre pour le style du message (ex. "Info", "Warning").
 		Name = "Notify",
 		Direction = "ServerToClient",
@@ -1100,6 +1124,8 @@ local List: { RemoteDef } = {
 		-- L-604 : un appui (E ou PressButton) pour l'étape `step`, à l'heure serveur `pressTime` vue par le client.
 		-- LockpickService ignore une étape qui n'est pas l'étape en cours (un seul appui compte par étape), borne
 		-- pressTime à [réception − Config/Lockpick.MaxLag, réception] et juge lui-même contre la zone qu'il a tirée.
+		-- L-604, suite (LockpickOnOpen) : le même appui pour le test `step` de la série jouée pendant l'ouverture d'un
+		-- colis ; Reveal/OpenPick le juge de la même façon (Config/Lockpick.OnOpen).
 		Name = "LockpickPress",
 		Direction = "ClientToServer",
 		Reliable = true,
@@ -1113,6 +1139,9 @@ local List: { RemoteDef } = {
 		-- L-604 : état de la partie, au seul joueur qui crochète. kind : "Step" (nouvelle étape : zone et aiguille),
 		-- "Picked" (cadenas crocheté), "Fail" (raté, trop lent ou objet parti ; message). origin = heure serveur où
 		-- l'aiguille est à 0°, turn = s par tour, center et half = zone en degrés, deadline = limite de l'étape.
+		-- L-604, suite (LockpickOnOpen) : aussi les tests de la série jouée pendant l'ouverture d'un colis (Reveal/OpenPick),
+		-- au seul ouvreur : "Step" (test suivant ; message = bonus gagné, « +1.5 LUCK », vide au 1er), "Picked" (dernier
+		-- test réussi, plafond atteint), "Fail" (test raté ou trop lent : la série s'arrête, ce qui est gagné reste).
 		Name = "LockpickRound",
 		Direction = "ServerToClient",
 		Reliable = true,

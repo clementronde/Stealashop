@@ -362,6 +362,50 @@ function UnboxPlan.draw(finalRarity: string, pick: (n: number) -> number, startR
 	return `{table.concat(parts, ",")}|{cote}`
 end
 
+-- L-604 (Features.LockpickOnOpen ; StoreHeistService.Pick, remote RevealPick) : plan de la scène de crochetage, jouée
+-- pendant la série de tests AVANT le tirage de l'objet. Rien de l'objet n'y est (il n'est pas encore tiré) : MaxSteps − 1
+-- gestes au hasard (jamais deux fois le même de suite), tous à la rareté `rarity` du colis (StartRarity si elle est
+-- inconnue), puis FinalAction, que la scène ne joue jamais (elle s'arrête avant : le vrai plan prend la suite) ; cote
+-- « 2 » (jamais montrée) ; `luck` (la luck de base de l'ouverture) en 3e partie comme draw. Même forme que draw : parse
+-- le relit. `pick(n)` rend un entier de 1 à n (le Random du serveur). nil si la Config ne permet aucun plan.
+function UnboxPlan.pickPlan(rarity: string, pick: (n: number) -> number, luck: number?): string?
+	local finalAction = actionsById[New.FinalAction]
+	if finalAction == nil then
+		return nil
+	end
+	local pool: { Action } = {}
+	for _, action in New.Actions do
+		if action ~= finalAction then
+			table.insert(pool, action)
+		end
+	end
+	if #pool == 0 then
+		return nil
+	end
+	local shown = if orderOf(rarity) >= 1 then rarity else New.StartRarity
+	if orderOf(shown) < 1 then
+		return nil
+	end
+	local parts: { string } = {}
+	local previous: Action? = nil
+	for index = 1, UnboxPlan.MaxSteps - 1 do
+		local candidates: { Action } = {}
+		for _, action in pool do
+			if action ~= previous or #pool == 1 then
+				table.insert(candidates, action)
+			end
+		end
+		local chosen = candidates[math.clamp(math.floor(pick(#candidates)), 1, #candidates)]
+		parts[index] = `{chosen.Id}:{shown}`
+		previous = chosen
+	end
+	table.insert(parts, `{finalAction.Id}:{shown}`)
+	if type(luck) == "number" and luck >= 1 and luck < 1e6 then
+		return `{table.concat(parts, ",")}|2|{string.format("%.2f", luck)}`
+	end
+	return `{table.concat(parts, ",")}|2`
+end
+
 -- Relit le texte d'un plan. nil s'il est inutilisable (action ou rareté inconnue, rareté qui redescend, trop long).
 function UnboxPlan.parse(text: any): Plan?
 	if type(text) ~= "string" or #text == 0 or #text > UnboxPlan.MaxLength then
@@ -932,6 +976,17 @@ function UnboxPlan.scaledLuck(plan: Plan, value: number, scale: Scale?): number
 	local t = zoneScale.progress(value, from, to, hits ~= nil)
 	local final = zoneScale.luck(scale.Zone, real, 1)
 	return zoneScale.rise(scale.Zone, "Luck", final, t)
+end
+
+-- L-604 (Features.LockpickOnOpen) : luck montrée pour la vraie luck `value` d'une ouverture avec crochetage, pendant la
+-- série (elle monte à chaque test réussi) puis pendant la cinématique (la luck finale, base + crochetage, sans gain
+-- visuel des coups) : la vraie valeur, ou, avec l'échelle de la zone (`scale`), la luck de cette zone pour cette vraie
+-- luck (Shared/ZoneLuckScale.luck : la valeur sur laquelle scaledLuck finit pour plan.Luck = value). Croissante.
+function UnboxPlan.pickLuckShown(value: number, scale: Scale?): number
+	if scale == nil or zoneScale == nil then
+		return value
+	end
+	return zoneScale.luck(scale.Zone, math.max(value, 1), 1)
 end
 
 -- Cote montrée pour la cote réelle `value` de la montée : du bas de la zone (départ, UnboxPlan.startOdds) à

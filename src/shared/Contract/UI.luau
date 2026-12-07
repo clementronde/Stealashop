@@ -1818,6 +1818,11 @@ table.insert(UI.Billboards, {
 -- l'écran (Enabled). Dial : la roue. Needle et Zone : de la taille de Dial et centrées sur lui, dessinées « vers le haut » ;
 -- le code règle leur Rotation (aiguille qui tourne ; zone tournée sur son centre). L'arc de Zone fait Config/Lockpick.
 -- WindowDegrees degrés. PressButton : l'appui au doigt (au moins 44 px de haut sur téléphone), en plus de la touche E.
+-- L-604, suite (07/12, décision de Clément ; Features.LockpickOnOpen / LockpickOnOpenDev) : le même écran, aux mêmes noms,
+-- s'affiche PENDANT l'ouverture d'un colis de rayon de magasin PNJ, par-dessus la cinématique (le colis, le perso et le
+-- compteur « ×N LUCK » sont au milieu de l'écran : la roue se place plutôt en bas ou sur un côté). StepLabel : « 2/4 » ;
+-- ResultLabel : le bonus gagné, « +1.5 LUCK », puis « Missed! +3 LUCK kept. ». L'arc de Zone garde une largeur fixe
+-- (Config/Lockpick.OnOpen.WindowDegrees, 46° comme au-dessus) : la difficulté monte par la vitesse de l'aiguille.
 table.insert(UI.Screens, {
 	Name = "UI_Lockpick",
 	Class = "ScreenGui",

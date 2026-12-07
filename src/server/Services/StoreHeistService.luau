@@ -334,6 +334,12 @@
 --     ou retour au rayon. Ensuite tout est comme avant (capture, 3 captures, dépôt).
 --   Le poids suit l'objet : Content.Weight, payload Weight, attribut Weight de l'objet posé sur un rayon ; avec
 --   un poids, la taille et le revenu de l'objet posé viennent du poids (ItemWeight.ScaleFor, IncomeFactor).
+--
+-- L-604, suite (décision de Clément du 07/12, valeurs de Cantin du 07/12 ; Features.LockpickOnOpen / LockpickOnOpenDev) :
+-- crochetage pendant l'ouverture d'un colis de rayon de magasin PNJ. Allumé, le « tirage complet tout de suite » de la
+-- vague 62 se fait en deux temps : la chance (la base) au lancement, puis une série de tests de précision (Reveal/OpenPick,
+-- remotes LockpickRound, LockpickPress, RevealPick), puis l'objet, tiré avec luck = base + 1,5 par test réussi (+ 6 au
+-- plus). Voir StoreHeistService.Pick et StoreHeistService.Pick.Wait, plus bas. Coupé : rien ne change.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -553,6 +559,10 @@ type Reveal = {
 	ChronoLeft: number?, -- secondes de chrono du braquage restantes au début ; nil : chrono déjà fini
 	Ceiling: boolean, -- a cassé le plafond (Large ou Colossal)
 	Ended: boolean,
+	-- L-604 (LockpickOnOpen ; StoreHeistService.Pick) : série de crochetage en cours, AVANT le tirage (luck de base,
+	-- réussites, tâche de startReveal qui attend sa fin). Tant qu'elle est là, cette session n'est qu'une attente : aucun
+	-- objet tiré (Info sans objet), cinématique pas commencée. nil : pas de série, ou série finie.
+	Pick: any?,
 }
 
 -- Chrono personnel d'un ouvreur resté sans objet après sa cinématique (repli) : le temps de la pause en plus.
@@ -845,6 +855,41 @@ StoreHeistService.Sight = (function(): any
 		return require(Shared:FindFirstChild("ShelfSight") :: any) :: any
 	end)
 	return if ok and type(module) == "table" then module else nil
+end)()
+
+-- L-604, suite (décision de Clément du 07/12 : « Lock pick, ce sont lors de l'ouverture du colis pour avoir plus de chance
+-- lors de l'ouverture, pas après avoir l'item » ; valeurs de Cantin du 07/12 ; Features.LockpickOnOpen /
+-- LockpickOnOpenDev) : crochetage pendant l'ouverture d'un colis de rayon de magasin PNJ ; sur la table du module
+-- (plafond de 200 registres). Allumé, startReveal ne tire plus l'objet au lancement : la chance tirée est la base, une
+-- série de tests de précision commence (Reveal/OpenPick : tirés et jugés par le serveur), et l'objet est tiré à sa fin
+-- avec luck = base + 1,5 par test réussi, + 6 au plus (Shared/Lockpick.OpenLuck, Config/Lockpick.OnOpen).
+--   Module  Reveal/OpenPick (nil : absent du faux arbre d'un banc, pas de crochetage) ;
+--   Rule    Shared/Lockpick (OpenLuck) ;
+--   On()    interrupteur allumé et modules présents, lu à chaque ouverture (LiveFeatures.Hot) ;
+--   Wait(session), Resolve(session, why) : posées plus bas, après startReveal (Wait y est appelée, elle rend la main
+--           jusqu'à la fin de la série ; Resolve la fait reprendre).
+-- Coupé : aucun de ces chemins n'est pris, l'ouverture est exactement celle d'avant.
+StoreHeistService.Pick = (function(): any
+	local okModule, module = pcall(function(): any
+		return require(script.Parent.Reveal.OpenPick) :: any
+	end)
+	local okRule, rule = pcall(function(): any
+		return require(Shared.Lockpick) :: any
+	end)
+	local series: any = if okModule and type(module) == "table" and type(module.Start) == "function" then module else nil
+	local luckRule: any = if okRule and type(rule) == "table" and type(rule.OpenLuck) == "function" then rule else nil
+	return {
+		Module = series,
+		Rule = luckRule,
+		On = function(): boolean
+			local pick = StoreHeistService.Pick
+			if pick.Module == nil or pick.Rule == nil then
+				return false -- module absent, ou retiré par Init (remote LockpickPress inconnu)
+			end
+			local ok, on = pcall(pick.Module.On)
+			return ok and on == true
+		end,
+	}
 end)()
 
 local stores: { [Instance]: Store } = {}
@@ -3378,6 +3423,15 @@ local function finishReveal(session: Reveal, why: string, gone: boolean?)
 	if session.Ended then
 		return
 	end
+	-- L-604 (LockpickOnOpen) : série de crochetage encore en cours (joueur parti ou mort, colis retiré) : elle s'arrête là
+	-- et l'objet est tiré avec la luck gagnée jusque-là (StoreHeistService.Pick.Resolve : la cinématique tirée prend la
+	-- place de l'attente, même RevealId), puis la fin habituelle ; colis retiré : aucun tirage, la fin de l'attente.
+	if session.Pick ~= nil then
+		session = StoreHeistService.Pick.Resolve(session, why)
+		if session.Ended then
+			return
+		end
+	end
 	session.Ended = true
 	local player = session.Player
 	if reveals[player] == session then
@@ -3447,6 +3501,10 @@ end
 -- Lance l'ouverture du colis `box` de `slot` par `player` dans le nouveau déroulé : chance de la boîte (seule
 -- source, Config/ShelfOpen.Reveal), contenu tiré tout de suite (accroche du tuto, sinon rareté par la caisse et
 -- la chance, objet, mutation d'effet, poids, mutation de taille par le poids), puis la cinématique.
+-- L-604 (Features.LockpickOnOpen ; StoreHeistService.Pick) : allumé, la chance est tirée et les accroches lues comme
+-- avant (cette chance est la base de l'ouverture), puis cette fonction ATTEND la fin de la série de crochetage
+-- (StoreHeistService.Pick.Wait : elle rend la main, sa tâche reprend quand la série finit) avant de tirer l'objet avec
+-- la luck finale, base + crochetage, et de lancer la cinématique. Interrupteur coupé : aucune attente, comme avant.
 local function startReveal(player: Player, slot: Slot, box: ShelfBox)
 	local store = slot.Store
 	local config = ShelfOpen.Reveal
@@ -3484,6 +3542,55 @@ local function startReveal(player: Player, slot: Slot, box: ShelfBox)
 	local pending: Content = { Rarity = box.Rarity, ItemId = "", Mutation = nil }
 	local given = if adminContent then pending else contentFor(player, slot, pending)
 	local imposed = given ~= pending
+	-- L-604 (LockpickOnOpen ; StoreHeistService.Pick) : série de crochetage AVANT le tirage. La chance tirée ci-dessus est
+	-- la base de cette ouverture ; l'objet n'est tiré, plus bas, qu'à la fin de la série, avec la luck finale. Jamais sur
+	-- un contenu ou une chance imposés (tuto). Dès maintenant, comme pendant la cinématique : colis marqué (plus d'invite,
+	-- aucune 2e ouverture), ouvreur protégé et immobile, son chrono en pause, ni prise ni autre ouverture pour lui.
+	-- L'attente porte déjà le RevealId de la cinématique qui suivra. `picked` : ce que la série a rendu (nil : pas de série).
+	local picked: any = nil
+	if not imposed and not luckForced and StoreHeistService.Pick.On() then
+		local startedAt = Workspace:GetServerTimeNow()
+		local waitingFor: Opening = { ByUserId = player.UserId, Luck = luck, OpenAt = startedAt, Cinematic = true }
+		box.Opening = waitingFor
+		revealCount += 1
+		local waitingId = `R{revealCount}`
+		box.Model:SetAttribute(ShelfOpenState.RevealIdAttribute, waitingId)
+		local waiting: Reveal = {
+			Id = waitingId,
+			Player = player,
+			Slot = slot,
+			Box = box,
+			Opening = waitingFor,
+			Info = {
+				BoxRarity = box.Rarity,
+				Content = pending, -- aucun objet tiré encore
+				Luck = luck,
+				OpenerId = player.UserId,
+				ReservedUntil = 0,
+				ReservedUntilServer = 0,
+			},
+			SizeClass = "Small",
+			StartedAt = os.clock(),
+			ChronoLeft = if store.Open and not store.ChronoOver then math.max(store.EndsAt - startedAt, 0) else nil,
+			Ceiling = false,
+			Ended = false,
+			Pick = { Id = waitingId, Base = luck, Luck = luck },
+		}
+		reveals[player] = waiting
+		revealsById[waitingId] = waiting
+		holds[player] = nil
+		openHolds[player] = nil
+		setProtected(player, true)
+		hideTimer(store, player)
+		-- La série commence (RevealPick à tous, LockpickRound à l'ouvreur) et cette fonction rend la main jusqu'à sa fin
+		-- (4 réussites, un test raté ou trop lent ; joueur parti ou mort : StoreHeistService.Pick.Resolve). nil : le colis
+		-- a été retiré entre-temps, rien n'est tiré (l'attente est finie par finishReveal).
+		picked = StoreHeistService.Pick.Wait(waiting)
+		if picked == nil then
+			return
+		end
+		luck = picked.Luck -- la luck finale de l'ouverture : base + crochetage (Shared/Lockpick.OpenLuck)
+	end
 	local content: Content? = nil
 	local drawnRarity = box.Rarity
 	if adminContent then
@@ -3517,6 +3624,10 @@ local function startReveal(player: Player, slot: Slot, box: ShelfBox)
 	local shownLuck = luck -- a526 : chance affichée à la fin des coups (visuel seulement : journal)
 	local hits: { string }? = nil
 	local hitModule: any = Shared:FindFirstChild("UnboxPlan")
+	-- L-604 (LockpickOnOpen) : jamais après une série de crochetage (`picked`) : le compteur montre la vraie luck finale.
+	if picked ~= nil then
+		hitModule = nil
+	end
 	if content ~= nil and not imposed and not luckForced and hitModule and (Unbox :: any).New and (Unbox :: any).New.Enabled == true and luck < 1e6 then
 		local ok, drawnHits, shown = pcall(function(): (any, any)
 			local UnboxPlan = require(hitModule) :: any
@@ -3544,6 +3655,9 @@ local function startReveal(player: Player, slot: Slot, box: ShelfBox)
 		warnOnce(`reveal.{box.Rarity}.{store.Zone}`, `aucun objet ne peut sortir d'une caisse {box.Rarity} en zone {store.Zone} (Config : ShelfOpen.BoxRarityOdds, Items) : rayon laissé vide`)
 		slot.Box = nil
 		discard(box)
+		if picked ~= nil then
+			finishReveal(picked.Waiting, "aucun objet tiré") -- L-604 : l'attente de la série finit (ouvreur libéré)
+		end
 		return
 	end
 	local final = content :: Content
@@ -3561,6 +3675,12 @@ local function startReveal(player: Player, slot: Slot, box: ShelfBox)
 	-- cinématique ; l'état est sur le serveur seul (box.Opening, Cinematic).
 	revealCount += 1
 	local id = `R{revealCount}`
+	if picked ~= nil then
+		-- L-604 : après une série de crochetage, la cinématique garde le RevealId de l'attente (les clients passent de la
+		-- scène de crochetage à la cinématique sur ce même RevealId) ; aucun numéro neuf.
+		revealCount -= 1
+		id = picked.Id
+	end
 	-- a421 (L-316) : seule marque du colis pendant la cinématique (ShelfOpenState.RevealIdAttribute) : son invite s'éteint
 	-- chez tous les clients, l'ouvreur compris. Le refus d'une 2e ouverture reste ici (box.Opening : openRefusal).
 	box.Model:SetAttribute(ShelfOpenState.RevealIdAttribute, id)
@@ -3584,6 +3704,14 @@ local function startReveal(player: Player, slot: Slot, box: ShelfBox)
 		Ceiling = sizeClass == "Large" or sizeClass == "Colossal",
 		Ended = false,
 	}
+	if picked ~= nil then
+		-- L-604 : après une série de crochetage, l'ouverture a commencé avec elle : son début, et le chrono qu'il lui
+		-- restait alors (en pause depuis). Cette cinématique prend la place de l'attente dans les deux tables ci-dessous
+		-- (même RevealId) ; l'attente est finie.
+		session.StartedAt = picked.StartedAt
+		session.ChronoLeft = picked.ChronoLeft
+		picked.Waiting.Ended = true
+	end
 	reveals[player] = session
 	revealsById[id] = session
 	holds[player] = nil
@@ -3629,6 +3757,11 @@ local function startReveal(player: Player, slot: Slot, box: ShelfBox)
 			-- base et les gains (le client montre la base, puis chaque gain).
 			if hits then
 				planLuck = baseLuck
+			end
+			-- L-604 (LockpickOnOpen) : après une série de crochetage, la luck finale (base + crochetage, celle du tirage)
+			-- va toujours dans le plan : le compteur « ×N LUCK » la montre telle quelle.
+			if picked ~= nil then
+				planLuck = luck
 			end
 			local drawn = UnboxPlan.draw(final.Rarity, function(n: number): number
 				return 1 + math.floor(random:NextNumber() * n)
@@ -3683,6 +3816,154 @@ local function startReveal(player: Player, slot: Slot, box: ShelfBox)
 		else ""
 	local mutation = Mutations.Label(final.Mutation)
 	log(`{player.Name} ouvre la caisse {box.Rarity} {slot.Name} de {store.Id} : cinématique {id}, {if hits then `chance de tirage ×{luck} (gains visuels {table.concat(hits)}, affiché ×{shownLuck})` else `chance ×{luck}`}, objet {final.Rarity} ({final.ItemId}){how}, {weight} kg, taille ×{scale}, classe {sizeClass}{if mutation then ", " .. mutation else ""}, {maxSeconds} s au plus{if plan then `, plan {plan}` else ""}`)
+	if picked ~= nil then
+		log(`cinématique {id} : crochetage, {picked.Hits} test(s) réussi(s), chance de base ×{picked.Base} → chance du tirage ×{luck}`)
+	end
+end
+
+-- L-604 (LockpickOnOpen ; voir StoreHeistService.Pick plus haut et le milieu de startReveal) : la série de crochetage
+-- d'une ouverture. Ordre des événements, interrupteur allumé :
+--   1. fin du maintien d'OpenShelfBox (mêmes refus qu'avant : lampe du vigile, témoins, portée…) : startReveal tire la
+--      chance (la base), lit les accroches, pose l'attente (colis marqué, ouvreur protégé, chrono en pause) ;
+--   2. Wait(session) : plan des gestes de la série (Shared/UnboxPlan.pickPlan, décoratif : rien de l'objet), RevealPick
+--      à tous (la scène commence : colis au sol de l'allée, perso qui s'acharne, compteur à la luck de base), puis la
+--      série (Reveal/OpenPick) : LockpickRound à l'ouvreur, ses appuis par LockpickPress ; à chaque test réussi,
+--      RevealPick avec la luck gagnée (affichage). startReveal rend la main ici (coroutine.yield) ;
+--   3. fin de la série (4 réussites, un test raté ou trop lent) : Resolve calcule la luck finale et fait reprendre
+--      startReveal, qui tire l'objet avec elle et lance la cinématique d'avant (RevealStarted, même RevealId, sans gain
+--      visuel des coups) ;
+--   4. RevealDone ou plafond de temps : finishReveal, inchangé (grâce, prise d'office, vigile, chrono repris).
+-- Joueur parti ou mort pendant la série : finishReveal passe par Resolve (série arrêtée, ses réussites comptent ; l'objet
+-- est tiré avec la luck gagnée jusque-là et posé sur le rayon comme avant). Colis retiré : aucun tirage.
+StoreHeistService.Pick.Wait = function(session: Reveal): any
+	local pick: any = session.Pick
+	local player, slot, box = session.Player, session.Slot, session.Box
+	local store = slot.Store
+	pick.Waiting = session
+	pick.StartedAt = session.StartedAt
+	pick.ChronoLeft = session.ChronoLeft
+	local plan = ""
+	local newUnbox: any = (Unbox :: any).New
+	local planModule: any = Shared:FindFirstChild("UnboxPlan")
+	if newUnbox and newUnbox.Enabled == true and planModule then
+		local ok, text = pcall(function(): any
+			local UnboxPlan = require(planModule) :: any
+			return UnboxPlan.pickPlan(box.Rarity, function(n: number): number
+				return 1 + math.floor(random:NextNumber() * n)
+			end, pick.Base)
+		end)
+		if ok and type(text) == "string" then
+			plan = text
+			-- Comme à la cinématique : l'outil du geste va dans la main droite de l'ouvreur, le sien est rangé.
+			pcall(function()
+				local character = player.Character
+				local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+				if humanoid then
+					humanoid:UnequipTools()
+				end
+			end)
+		elseif not ok then
+			warnOnce("pick.plan", `plan de la scène de crochetage impossible ({text}) : la roue seule`)
+		end
+	end
+	-- Échelle d'affichage de la zone, comme RevealStarted (L-441, L-538) : celle du colis, sinon celle du rayon.
+	local pickZone: number? = nil
+	local scaleModule: any = Shared:FindFirstChild("ZoneLuckScale")
+	if plan ~= "" and scaleModule then
+		local ok, zone = pcall(function(): any
+			local ZoneLuckScale = require(scaleModule) :: any
+			return if ZoneLuckScale.on() then ZoneLuckScale.zone(box.Zone or store.Zone) else nil
+		end)
+		pickZone = if ok and type(zone) == "number" then zone else nil
+	end
+	local rule: any = StoreHeistService.Pick.Rule
+	local function announce(hits: number)
+		local ok, luck = pcall(rule.OpenLuck, pick.Base, hits)
+		fireReveal("RevealPick", player, store.Id, slot.Name, session.Id, plan, if ok and type(luck) == "number" then luck else pick.Base, hits, pickZone)
+	end
+	announce(0)
+	-- Fin de l'attente : startReveal reprend (Resolve) ; sans cinématique lancée (colis retiré, tirage en erreur),
+	-- l'attente elle-même finit (ouvreur libéré).
+	local function resume(why: string)
+		if session.Pick ~= pick then
+			return -- déjà reprise (joueur parti, colis retiré)
+		end
+		local after = StoreHeistService.Pick.Resolve(session, why)
+		if after == session and not session.Ended then
+			finishReveal(session, "aucun objet tiré")
+		end
+	end
+	local ok, started = pcall(StoreHeistService.Pick.Module.Start, player, {
+		Hit = function(hits: number)
+			if session.Pick == pick then
+				announce(hits)
+			end
+		end,
+		Done = function(hits: number, reason: string)
+			if session.Pick == pick then
+				pick.Hits = hits
+				resume(`série finie, {reason}`)
+			end
+		end,
+	})
+	log(`{player.Name} ouvre la caisse {box.Rarity} {slot.Name} de {store.Id} : attente {session.Id}, série de crochetage, chance de base ×{pick.Base}{if plan ~= "" then `, plan {plan}` else ""}`)
+	if not ok or started ~= true then
+		-- Série impossible (une autre court déjà pour lui, erreur) : pas d'attente, l'objet est tiré tout de suite, sans bonus.
+		warnOnce("pick.start", `série de crochetage impossible ({started}) : tirage sans bonus`)
+		session.Pick = nil
+		pick.Hits = 0
+		return pick
+	end
+	-- Filet : la série finit seule à la limite de chaque test (Reveal/OpenPick.Step) ; si rien ne l'a finie au-delà de
+	-- sa durée la plus longue (+ 2 s), elle est arrêtée ici (ses réussites comptent) et l'objet est tiré.
+	local okCap, cap = pcall(rule.OpenMaxSeconds)
+	task.delay((if okCap and type(cap) == "number" and cap > 0 and cap < 120 then cap else 30) + 2, function()
+		resume("plafond de la série")
+	end)
+	pick.Thread = coroutine.running()
+	return coroutine.yield()
+end
+
+-- Fin de la série de `session` (une seule fois) : arrêtée si elle court encore (ses réussites comptent), luck finale =
+-- base + bonus (Shared/Lockpick.OpenLuck), puis startReveal reprend là où il attendait : avec la série (`pick`) si le
+-- colis est toujours là (l'objet est tiré, la cinématique prend la place de l'attente sous le même RevealId), sinon avec
+-- nil (rien n'est tiré). Rend la session à finir : la cinématique tirée, ou l'attente elle-même.
+StoreHeistService.Pick.Resolve = function(session: Reveal, why: string): Reveal
+	local pick: any = session.Pick
+	if pick == nil then
+		return session
+	end
+	session.Pick = nil
+	local player, slot, box = session.Player, session.Slot, session.Box
+	local hits = pick.Hits
+	if type(hits) ~= "number" then
+		local ok, stopped = pcall(StoreHeistService.Pick.Module.Stop, player)
+		hits = if ok and type(stopped) == "number" then stopped else 0
+	end
+	local okLuck, luck = pcall(StoreHeistService.Pick.Rule.OpenLuck, pick.Base, hits)
+	pick.Hits = hits
+	pick.Luck = if okLuck and type(luck) == "number" and luck >= pick.Base and luck < math.huge then luck else pick.Base
+	log(`attente {session.Id} de {player.Name} finie ({why}) : {hits} test(s) réussi(s), chance ×{pick.Base} → ×{pick.Luck}`)
+	local thread: thread? = pick.Thread
+	pick.Thread = nil
+	if thread ~= nil and coroutine.status(thread) == "suspended" then
+		local draw = slot.Box == box and box.Opening == session.Opening and live(slot.Store)
+		local okDraw, drawErr = coroutine.resume(thread, if draw then pick else nil)
+		if not okDraw then
+			-- Jamais un ouvreur figé sur une erreur du tirage : sans cinématique lancée, l'ouverture est annulée, le colis
+			-- reste fermé sur son rayon (plus d'ouverture en cours : l'attente finit sans objet, finishReveal).
+			local trace: string = debug.traceback(thread :: thread)
+			warn(`[StoreHeistService] tirage après la série de crochetage ({session.Id}) : {drawErr}\n{trace}`)
+			if box.Opening == session.Opening then
+				box.Opening = nil
+			end
+		end
+	end
+	local current = reveals[player]
+	if current ~= nil and current ~= session and current.Id == session.Id then
+		return current -- la cinématique tirée a pris la place de l'attente
+	end
+	return session
 end
 
 -- RevealDone(revealId) : l'ouvreur a fini de voir sa cinématique. Seule la sienne, en cours ; sinon ignoré.
@@ -3690,6 +3971,11 @@ local function onRevealDone(player: Player, revealId: string)
 	local session = revealsById[revealId]
 	if session == nil or session.Player ~= player or session.Ended then
 		refuse(player, revealId, "cinématique inconnue, d'un autre joueur ou déjà finie", "RevealDone")
+		return
+	end
+	if session.Pick ~= nil then
+		-- L-604 (LockpickOnOpen) : la série de crochetage court encore, l'objet n'est pas tiré : rien à finir.
+		refuse(player, revealId, "série de crochetage en cours, cinématique pas commencée", "RevealDone")
 		return
 	end
 	finishReveal(session, "RevealDone")
@@ -3706,6 +3992,12 @@ local function stepReveals()
 		elseif slot.Box ~= session.Box or not live(slot.Store) then
 			finishReveal(session, "colis retiré")
 		end
+	end
+	-- L-604 (LockpickOnOpen) : test de crochetage resté sans appui au-delà de sa limite : la série s'arrête là
+	-- (Reveal/OpenPick.Step), ce qui est gagné reste, l'objet est tiré (StoreHeistService.Pick.Resolve).
+	local series = StoreHeistService.Pick.Module
+	if series ~= nil then
+		series.Step()
 	end
 end
 
@@ -4633,6 +4925,15 @@ function StoreHeistService.Init()
 	end)
 	if not okDone then
 		log(`remote RevealDone indisponible ({doneErr}) : chaque cinématique finit à son plafond de temps`)
+	end
+	-- L-604 (LockpickOnOpen) : appuis de la série de crochetage (remote LockpickPress, Reveal/OpenPick). Accès protégé :
+	-- module absent ou remote inconnu du faux Net d'un banc : pas de crochetage (Module retiré, On() rend false).
+	if StoreHeistService.Pick.Module ~= nil then
+		local okPick, pickErr = pcall(StoreHeistService.Pick.Module.Init)
+		if not okPick then
+			(StoreHeistService.Pick :: any).Module = nil
+			log(`remote LockpickPress indisponible ({pickErr}) : pas de crochetage pendant l'ouverture`)
+		end
 	end
 	-- Vague 62 : StatsService.SetSpeedModifier immobilise l'ouvreur pendant sa cinématique (require protégé :
 	-- sans lui, bancs, il n'est pas immobilisé).
