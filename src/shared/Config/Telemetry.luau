@@ -54,8 +54,9 @@ local Economy: { [string]: EconomyKind } = {
 	Code = { Flow = "Source", Transaction = "Code" }, -- code cadeau ; SKU : le code
 	Robux = { Flow = "Source", Transaction = "IAP" }, -- argent acheté en Robux (MAJ 1, MonetizationService) ; SKU : clé du produit (Cash10…)
 	Defense = { Flow = "Sink", Transaction = "Shop" }, -- défense de boutique (MAJ 2, DEV-110) ; SKU : Id
-	-- Vague 51 (a164) : argent requis remis à la renaissance (RebirthService, Features.Rebirth) ; SKU Rebirth1,
-	-- Rebirth2… Type V0 proposé : Gameplay.
+	-- Vague 51 (a164) : argent retiré à la renaissance (RebirthService, Features.Rebirth) ; SKU Rebirth1, Rebirth2…
+	-- Cantin (07/12) : le montant est l'argent réellement retiré (tout le solde, plaques des présentoirs encaissées
+	-- comprises), plus le prix du palier. Type V0 proposé : Gameplay.
 	Rebirth = { Flow = "Sink", Transaction = "Gameplay" },
 	-- Vague 80 (a266) : argent des récompenses des quêtes du jour (QuestService), SKU Quest_<Id>, et des lots de la roue
 	-- (WheelService), SKU Wheel_<secteur>. Types V0 proposés (Cantin, 20/11) : Gameplay et TimedReward.

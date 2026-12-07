@@ -829,7 +829,7 @@ local List: { RemoteDef } = {
 			id("itemId"),
 			{ Name = "rarity", Kind = "string", Max = 32 },
 			{ Name = "mutation", Kind = "string", Min = 0, Max = 32 },
-			{ Name = "weight", Kind = "number", Min = 0, Max = 1_000_000 },
+			{ Name = "weight", Kind = "number", Min = 0, Max = 1e12 }, -- Cantin 07/12 : poids sans plafond (garde-fou Config/Weight.TailMax ; avant : 1_000_000)
 			{ Name = "scale", Kind = "number", Min = 0, Max = 100 },
 			{ Name = "sizeClass", Kind = "string", Max = 16 },
 			id("revealId"),
