@@ -42,6 +42,15 @@
 -- L-441, L-538 (Cantin 28/11, variante B ; ctx.Scale, Features.ZoneLuckScale) : pour un colis de rayon de magasin PNJ, la
 -- luck et la cote sont montrées à l'échelle de la zone (UnboxPlan.scaledLuck, scaledOdds : du bas de la zone à la valeur
 -- finale, vite puis lentement) ; la scène fait toujours défiler les vraies valeurs (state.odds), seul le texte change.
+-- L-604, suite (décision de Clément du 07/12 ; Features.LockpickOnOpen ; ctx.Pick, ctx.Resume) : crochetage pendant
+-- l'ouverture. La série de tests se joue AVANT le tirage de l'objet : pendant ce temps une scène de crochetage (ctx.Pick)
+-- joue Intro puis les gestes de son plan (UnboxPlan.pickPlan : rien de l'objet), l'un après l'autre et en boucle, sans
+-- jamais arriver au dernier (ni Charge, ni Burst, ni évènement) ; son compteur montre la vraie luck de l'ouverture : ×1,
+-- la luck de base, puis celle de chaque test réussi (Unbox.SetPickLuck : défilement, tics et bulle d'une montée de cote,
+-- réaction du colis) ; les coups ne le font pas monter. Quand l'objet est tiré, RevealController la détruit et lance la
+-- cinématique dans la même image avec ctx.Resume : pas d'Intro (le colis est déjà au sol), le perso reste à sa place,
+-- le compteur repart de ce qu'il montrait et finit sur la luck du plan (base + crochetage : celle du tirage), sans gain
+-- visuel des coups ; le reste est la cinématique d'avant. Sans ctx.Pick ni ctx.Resume : rien ne change.
 -- Tout élément de Clément est facultatif : effet, outil, objet jeté ou billboard absent = rien (BB_UnboxOdds : un
 -- billboard du code aux mêmes noms).
 
@@ -171,6 +180,15 @@ local BLACK = Color3.new(0, 0, 0)
 local WHITE = Color3.new(1, 1, 1)
 local KRAFT = Color3.fromRGB(176, 132, 84)
 local FOV_BASE_ATTRIBUTE = "UnboxFovBase" -- vague 74 : lu par UiFeelController (début d'une poursuite)
+-- L-604 (Features.LockpickOnOpen) : réaction du colis de la scène à chaque test de crochetage réussi
+-- (Config/Lockpick.OnOpen.HitReact, une de New.React) ; module absent (faux arbres des bancs) ou illisible : « Jump ».
+local PICK_REACT: string = (function(): string
+	local ok, name = pcall(function(): any
+		local module = Config:FindFirstChild("Lockpick")
+		return if module then (require(module :: any) :: any).OnOpen.HitReact else nil
+	end)
+	return if ok and type(name) == "string" then name else "Jump"
+end)()
 
 export type Context = {
 	Id: string,
@@ -189,6 +207,18 @@ export type Context = {
 	-- L-441, L-538 (variante B) : échelle d'affichage de la zone (UnboxPlan.scaleOf : RevealStarted.scaleZone d'un colis de
 	-- rayon de magasin PNJ, luck achetée de l'ouvreur) ; nil : les vraies valeurs, comme avant.
 	Scale: UnboxPlan.Scale?,
+	-- L-604 (Features.LockpickOnOpen ; RevealController.Pick, remote RevealPick) : scène de crochetage, jouée pendant la
+	-- série de tests AVANT le tirage de l'objet. Plan = les gestes de la série (UnboxPlan.pickPlan), joués l'un après
+	-- l'autre sans jamais arriver au dernier (ni charge, ni éclatement, ni objet) ; le compteur « ×N LUCK » part de ×1,
+	-- monte à Luck (la luck de base), puis à chaque test réussi (Unbox.SetPickLuck) ; les coups ne le font pas monter.
+	-- Rise : tenu par la scène (secondes écoulées de la montée de départ du compteur à l'échelle d'une zone, pickRise).
+	-- nil : une cinématique.
+	Pick: { Luck: number, Rise: number? }?,
+	-- L-604 : cinématique qui suit une scène de crochetage (RevealController.handOverPick) : le colis est déjà au sol (pas
+	-- d'Intro), le perso reste à Place (téléportation habituelle vers la 1re place s'il n'y est pas), le compteur repart
+	-- de Luck (ce que la scène de crochetage montrait), monte à la luck du plan (la luck finale : base + crochetage) et
+	-- n'en bouge plus (ni gain visuel, ni montée par coup). nil : une cinématique seule, comme avant.
+	Resume: { Place: string?, Luck: number? }?,
 	LowEnd: boolean,
 	Folder: Instance, -- où poser ce qui est créé (Workspace/_RevealFX)
 	Hide: (part: BasePart) -> (), -- cache une pièce en local jusqu'à la fin de la scène (remise par RevealController)
@@ -1050,6 +1080,11 @@ end
 
 -- L-567 : la chance montrée pour la chance réelle `value` de la montée (le calcul de showOdds, sans rien écrire).
 local function luckShownOf(state: State, value: number): number
+	-- L-604 (Features.LockpickOnOpen) : scène de crochetage (ctx.Pick) ou cinématique qui la suit (ctx.Resume) : le
+	-- compteur montre la vraie luck de l'ouverture (UnboxPlan.pickLuckShown : telle quelle, ou à l'échelle de la zone).
+	if state.ctx.Pick ~= nil or state.ctx.Resume ~= nil then
+		return UnboxPlan.pickLuckShown(value, state.ctx.Scale)
+	end
 	local plan = state.ctx.Plan
 	local luck = plan.Luck or 1
 	local shown = if plan.Hits ~= nil or ShelfLogic == nil
@@ -1078,6 +1113,9 @@ local function showOdds(state: State, value: number, display: number?)
 			if state.ctx.Scale ~= nil and display == nil then
 				-- L-538 (variante B) : à l'échelle de la zone, du bas de la zone à la luck finale (visuel seulement).
 				shown = UnboxPlan.scaledLuck(plan, value, state.ctx.Scale)
+			end
+			if display == nil and (state.ctx.Pick ~= nil or state.ctx.Resume ~= nil) then
+				shown = UnboxPlan.pickLuckShown(value, state.ctx.Scale) -- L-604 : la vraie luck, base + crochetage
 			end
 			text.Text = UnboxPlan.luckText(shown)
 			if state.tierStyle then
@@ -1128,6 +1166,9 @@ end
 -- a462 (L-376) : la chance défile comme la cote, seulement si elle monte et se voit (×1 tout du long, ou caisse sans
 -- chance : ni défilement ni tics).
 local function rollLuck(state: State, target: number)
+	if state.ctx.Pick ~= nil or state.ctx.Resume ~= nil then
+		return -- L-604 : la luck ne monte qu'avec le crochetage (Unbox.SetPickLuck, luck finale du plan), jamais par coup
+	end
 	local text = state.oddsLabel
 	if target > state.odds + 1e-6 and text ~= nil and text.Visible then
 		if state.counter then
@@ -1136,6 +1177,52 @@ local function rollLuck(state: State, target: number)
 		end
 		rollOdds(state, target)
 	end
+end
+
+-- L-604 (Features.LockpickOnOpen) : scène de crochetage (ctx.Pick) et cinématique qui la suit (ctx.Resume). Le compteur
+-- montre la vraie luck de l'ouverture : il défile de celle qu'il montre jusqu'à `value` (jamais vers le bas), en OddsRoll s,
+-- avec les tics et la bulle d'une montée de cote (stepOdds). La montée du compteur v2 (stepCounter), qui suit les coups,
+-- n'a rien à faire ici : ses bornes sont posées sur l'arrivée (rien à monter, ni pendant la charge v5).
+local function pickRoll(state: State, value: number)
+	local target = math.max(value, state.odds)
+	local shown = UnboxPlan.pickLuckShown(target, state.ctx.Scale)
+	state.climbOn = false
+	state.climbP = 0
+	state.climbFrom, state.climbTo, state.climbShown, state.climbEnd = shown, shown, shown, target
+	local text = state.oddsLabel
+	local pick = state.ctx.Pick
+	if text == nil or not state.luckShown or not text.Visible or (pick ~= nil and pick.Rise ~= nil) then
+		state.odds = target -- pas de compteur, ou sa montée de départ court encore (pickRise) : elle ira jusque-là
+		return
+	end
+	if target > state.odds + 1e-6 then
+		rollOdds(state, target)
+	else
+		showOdds(state, target)
+	end
+end
+
+-- L-604 : scène de crochetage à l'échelle d'une zone (ctx.Scale ; ZoneLuckScale). Règle de Cantin du 29/11 (« on voit
+-- tout de suite ×100 ») : la luck montrée part toujours de ×1 ; elle monte à celle de la zone pour la luck de l'ouverture
+-- en Intro + OddsRoll s (vite puis lentement), puis le compteur suit pickRoll. ctx.Pick.Rise : secondes écoulées de cette
+-- montée de départ (nil : finie, ou pas d'échelle).
+local function pickRise(state: State, dt: number)
+	local pick = state.ctx.Pick
+	if pick == nil or pick.Rise == nil then
+		return
+	end
+	local elapsed = pick.Rise + dt
+	local f = math.clamp(elapsed / math.max(New.Intro + New.OddsRoll, 1e-3), 0, 1)
+	if f >= 1 or not state.luckShown then
+		pick.Rise = nil
+		if state.luckShown then
+			showOdds(state, state.odds)
+		end
+		return
+	end
+	pick.Rise = elapsed
+	local final = math.max(UnboxPlan.pickLuckShown(state.odds, state.ctx.Scale), 1)
+	showOdds(state, state.odds, final ^ (1 - (1 - f) * (1 - f)))
 end
 
 local function buildBoard(state: State)
@@ -1157,7 +1244,8 @@ local function buildBoard(state: State)
 	end
 	showRarity(state, state.tier)
 	local plan = state.ctx.Plan
-	if UnboxPlan.luckClimbs() or plan.Hits ~= nil then
+	-- L-604 (LockpickOnOpen) : scène de crochetage ou cinématique qui la suit : toujours la chance (posée par Unbox.Begin).
+	if UnboxPlan.luckClimbs() or plan.Hits ~= nil or state.ctx.Pick ~= nil or state.ctx.Resume ~= nil then
 		-- a462 (L-376) : pendant les coups, la chance de l'ouvreur (×1 au départ) ; sans chance dans le plan (caisse
 		-- exclusive, colis offert) : rien pendant les coups, la cote vient à l'éclatement.
 		-- a523 (L-462) : avec les gains des coups, la chance tirée (la base) dès le départ, puis chaque gain s'y ajoute.
@@ -1623,6 +1711,9 @@ end
 -- ici (pas d'à-coup pendant le défilement) et posées seulement à leur tour.
 local function setupRoll(state: State)
 	local ctx = state.ctx
+	if ctx.Pick ~= nil then
+		return -- L-604 : scène de crochetage : aucun objet tiré encore, jamais de défilement
+	end
 	if not UnboxPlan.itemRoll() or not storeShelf(ctx) then
 		return
 	end
@@ -2576,6 +2667,11 @@ local function endAction(state: State)
 	dropTool(state)
 	dropMark(state)
 	stopSounds(state, nil) -- vague 75 (L-261) : les sons de l'action s'arrêtent en fondu
+	if state.ctx.Pick ~= nil and state.index + 1 >= #state.moves then
+		-- L-604 : scène de crochetage : jamais la dernière action du plan (elle casse le colis) ; si la série dure plus
+		-- longtemps que ses gestes, ils reprennent au premier.
+		state.index = 0
+	end
 	startGap(state, state.index + 1)
 end
 
@@ -3115,6 +3211,40 @@ function Unbox.Begin(ctx: Context): State
 	end
 	buildBoard(state)
 	placeCharacter(state)
+	local pick, resume = ctx.Pick, ctx.Resume
+	if pick ~= nil then
+		-- L-604 : scène de crochetage : le compteur part de ×1 (buildBoard) et monte tout de suite à la luck de base de
+		-- l'ouverture ; ensuite à chaque test réussi (Unbox.SetPickLuck). À l'échelle d'une zone, où la luck de base se
+		-- montre déjà plus haut que ×1 : montée de départ depuis ×1 (pickRise, règle du 29/11).
+		if ctx.Scale ~= nil and state.luckShown and UnboxPlan.pickLuckShown(pick.Luck, ctx.Scale) > 1 + 1e-6 then
+			pick.Rise = 0
+			pickRoll(state, pick.Luck)
+			showOdds(state, state.odds, 1)
+		else
+			pickRoll(state, pick.Luck)
+		end
+	elseif resume ~= nil then
+		-- L-604 : cinématique qui suit une scène de crochetage. Pas d'Intro : le colis est déjà au sol de l'allée (la
+		-- 1re action part à la prochaine image). Le perso reste à la place où la scène l'a laissé : s'il n'est pas à
+		-- celle de la 1re action, il y va par la téléportation habituelle (nuage). Le compteur repart de ce que la scène
+		-- montrait et finit sur la luck du plan (la luck finale : base + crochetage), puis n'en bouge plus.
+		state.t = New.Intro
+		local first = state.moves[1]
+		local place = resume.Place
+		if first and place ~= nil and place ~= first.Place and (place == "Other" or place == "Top") and standAt(state, place) ~= nil then
+			arrive(state, place)
+			state.moves[1] = { Action = first.Action, Place = first.Place, Teleport = true }
+		end
+		local final = math.max(ctx.Plan.Luck or 1, 1)
+		local from = math.clamp(resume.Luck or final, 1, final)
+		if state.luckShown then
+			state.oddsT = -1
+			showOdds(state, from)
+		else
+			state.odds = from
+		end
+		pickRoll(state, final)
+	end
 	if shelfBox then
 		-- Le vrai colis est caché en local, mais son étiquette et son contour se verraient encore sur le rayon.
 		-- ShelfBoxController les rallume selon la distance : ils sont rééteints à chaque image (Unbox.Step).
@@ -3412,6 +3542,20 @@ function Unbox.OnReveal(state: State)
 	state.t = 0
 end
 
+-- L-604 (Features.LockpickOnOpen ; RevealController.Pick, remote RevealPick) : scène de crochetage seulement. La luck de
+-- l'ouverture vaut maintenant `luck` (la base, plus le crochetage gagné) : le compteur « ×N LUCK » y monte (pickRoll :
+-- jamais vers le bas). `hits` (tests réussis) > 0 : un test vient de réussir, le colis réagit (PICK_REACT).
+function Unbox.SetPickLuck(state: State, luck: number, hits: number?)
+	if state.destroyed or state.ctx.Pick == nil then
+		return
+	end
+	local rose = luck > math.max(state.odds, if state.oddsT >= 0 then state.oddsTo else 0) + 1e-6
+	pickRoll(state, luck)
+	if hits ~= nil and hits > 0 and rose and state.box ~= nil then
+		reactNow(state, PICK_REACT, 1)
+	end
+end
+
 -- Une image. Rend un évènement au plus : « Burst » (le colis éclate), « Reveal » (montrer l'objet), « Done » (suite).
 function Unbox.Step(state: State, dt: number): string?
 	if state.destroyed then
@@ -3527,6 +3671,7 @@ function Unbox.Step(state: State, dt: number): string?
 	stepPlaces(state, dt)
 	poseBox(state, dt)
 	poseTool(state)
+	pickRise(state, dt) -- L-604 : montée de départ du compteur d'une scène de crochetage (échelle d'une zone)
 	stepOdds(state, dt)
 	stepJunk(state, dt)
 	stepScreen(state, dt)
@@ -3775,6 +3920,10 @@ function Unbox.GetState(state: State): { [string]: any }
 		BurstT = state.burstT,
 		BackStepped = state.backStepped,
 		Lands = state.lands,
+		Pick = state.ctx.Pick ~= nil, -- L-604 : scène de crochetage
+		Resumed = state.ctx.Resume ~= nil, -- L-604 : cinématique qui suit une scène de crochetage
+		OddsTo = if state.oddsT >= 0 then state.oddsTo else state.odds, -- L-604 : arrivée du défilement en cours
+		React = state.react,
 	}
 end
 

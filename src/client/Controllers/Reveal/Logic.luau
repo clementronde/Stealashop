@@ -21,7 +21,15 @@ export type Payload = {
 	Income: number?, -- a493 : $/s de l'objet calculé par le serveur (celui de la boutique) ; absent : calcul du client
 	BoxZone: number?, -- a517 : zone écrite « ZONE N » sur le colis offert (Shared/BoxZoneTag) ; absent : aucune
 	ScaleZone: number?, -- L-538 : zone de l'échelle d'affichage (colis de rayon de magasin PNJ, Shared/ZoneLuckScale) ; absent : vraies valeurs
+	-- L-604 (Features.LockpickOnOpen, remote RevealPick ; Logic.parsePick) : scène de crochetage, jouée pendant la série de
+	-- tests AVANT le tirage de l'objet : aucun objet (ItemId = Logic.PickItem), Plan = les gestes de la série, PickLuck =
+	-- la luck de l'ouverture avec le crochetage gagné jusque-là. Absents : une cinématique (RevealStarted).
+	Pick: boolean?,
+	PickLuck: number?,
 }
+
+-- L-604 : ItemId d'une scène de crochetage (aucun objet n'est tiré encore ; jamais un objet de Config/Items).
+Logic.PickItem = "?"
 
 local function finite(value: any, default: number): number
 	if type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge then
@@ -103,6 +111,43 @@ function Logic.parse(first: any, ...: any): Payload?
 		BoxZone = if type(t.BoxZone) == "number" and t.BoxZone >= 1 and t.BoxZone < math.huge then math.floor(t.BoxZone) else nil,
 		ScaleZone = if type(t.ScaleZone) == "number" and t.ScaleZone >= 1 and t.ScaleZone < math.huge then math.floor(t.ScaleZone) else nil,
 	}
+end
+
+-- RevealPick (L-604, Features.LockpickOnOpen) : arguments dans l'ordre de Net/Definitions. Rend l'envoi d'une scène de
+-- crochetage (nil s'il est inutilisable : pas de RevealId, de magasin ou de plan), puis la luck annoncée (≥ 1) et le
+-- nombre de tests réussis. La rareté montrée est celle du colis : la 1re du plan.
+function Logic.parsePick(opener: any, shopId: any, slotName: any, revealId: any, plan: any, luck: any, hits: any, scaleZone: any): (Payload?, number, number)
+	local value = math.max(finite(luck, 1), 1)
+	local count = math.max(math.floor(finite(hits, 0)), 0)
+	if type(revealId) ~= "string" or revealId == "" or type(shopId) ~= "string" or type(plan) ~= "string" or plan == "" then
+		return nil, value, count
+	end
+	local player: Player? = nil
+	if typeof(opener) == "Instance" then
+		local inst: Instance = opener
+		if inst:IsA("Player") then
+			player = inst :: Player
+		end
+	end
+	local payload: Payload = {
+		Opener = player,
+		ShopId = shopId,
+		SlotName = if type(slotName) == "string" then slotName else "",
+		ItemId = Logic.PickItem,
+		Rarity = string.match(plan, "^%w+:(%w+)") or "Common",
+		Mutation = nil,
+		Weight = 0,
+		Scale = 1,
+		SizeClass = "Small",
+		RevealId = revealId,
+		Plan = plan,
+		Income = nil,
+		BoxZone = nil,
+		ScaleZone = if type(scaleZone) == "number" and scaleZone >= 1 and scaleZone < math.huge then math.floor(scaleZone) else nil,
+		Pick = true,
+		PickLuck = value,
+	}
+	return payload, value, count
 end
 
 -- Nom de l'Attachment du rayon : « ShelfSlot_03 » tel quel, ou tiré du SlotId « <StoreId>/03 ».
