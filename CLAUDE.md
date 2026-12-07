@@ -5,7 +5,7 @@ Ce fichier est lu par Claude à chaque session ouverte dans ce dossier. Il dit c
 ## Le jeu en 4 lignes
 
 - **Steal a Shop** : jeu Roblox de type « Steal a … » à 6 joueurs, mélangé avec du braquage.
-- Boucle : s'entraîner sur le tapis (vitesse) et acheter armes et auras (dégâts) → casser la vitrine d'un magasin PNJ → ouvrir sur place un colis du rayon et prendre l'objet qui en sort → semer le vigile → exposer l'objet dans sa boutique → encaisser des $/s → améliorer → braquer plus loin, ou braquer un autre joueur. Il n'y a plus de banc ni de stat Force depuis le 14/11.
+- Boucle : s'entraîner sur le tapis (vitesse) et acheter armes et auras (dégâts ; auras retirées le 07/12, L-645, d'abord en DEV, leur bonus passé sur les armes) → casser la vitrine d'un magasin PNJ → ouvrir sur place un colis du rayon et prendre l'objet qui en sort → semer le vigile → exposer l'objet dans sa boutique → encaisser des $/s → améliorer → braquer plus loin, ou braquer un autre joueur. Il n'y a plus de banc ni de stat Force depuis le 14/11.
 - 6 zones de magasins PNJ dans un couloir, de plus en plus rares et dures selon la puissance et la vitesse. Cycle jour/nuit : la nuit, un mur ferme le couloir et des vigiles de nuit patrouillent.
 - Sortie du MVP quand il est prêt (peut-être bientôt, sans presser), puis une mise à jour par samedi ; les dates des docs ne donnent que l'ordre des tâches.
 - Tout le contenu prévu se code maintenant (23/11), mais **en PROD, à la sortie, seul ce qui a passé un test humain est allumé** ; le reste est codé et éteint dans `Config/Features`, et doit pouvoir se rallumer sans republier (décision C2 de Cantin, 24/11).
