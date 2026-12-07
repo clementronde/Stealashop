@@ -159,9 +159,7 @@ for _, itemId in ids do
 	holder:SetAttribute("ItemId", itemId)
 	holder:SetAttribute("BoucleAnimationId", "rbxassetid://" .. o.anim)
 	holder.Parent = F
-	-- OBJ-007 : posée avant le reparentage, la valeur restait à Default ; une fois dans le Workspace, elle tient
-	local okCF = pcall(function() mp.CollisionFidelity = Enum.CollisionFidelity.Box end)
-	if not okCF or mp.CollisionFidelity ~= Enum.CollisionFidelity.Box then warn = warn .. " [CollisionFidelity pas à Box : la poser à la main]" end
+	-- CollisionFidelity : posée plus bas, une fois F dans le Workspace (OBJ-007 et OBJ-008 : avant, elle restait à Default)
 	n += 1
 	local s = mp.Size
 	local err = math.abs(math.max(s.X, s.Y, s.Z) / o.taille - 1)
@@ -174,5 +172,14 @@ ref.Name, ref.Size, ref.Anchored, ref.CanCollide, ref.CanTouch, ref.CanQuery = "
 ref.Color, ref.Transparency, ref.CFrame = Color3.fromRGB(120, 140, 200), 0.5, CFrame.new(-6, 2.5, 0)
 ref.Parent = F
 F.Parent = inbox
+-- OBJ-008 : la valeur ne tient qu'une fois le dossier dans le Workspace
+for _, d in F:GetDescendants() do
+	if d:IsA("MeshPart") then
+		local okCF = pcall(function() d.CollisionFidelity = Enum.CollisionFidelity.Box end)
+		if not okCF or d.CollisionFidelity ~= Enum.CollisionFidelity.Box then
+			say(("%s : CollisionFidelity pas à Box, la poser à la main"):format(d:GetFullName()))
+		end
+	end
+end
 say(("%d objets assemblés dans Workspace/_INBOX_CLEMENT/ITM_pirate"):format(n))
 return table.concat(out, "\n")
