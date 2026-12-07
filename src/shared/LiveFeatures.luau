@@ -11,7 +11,12 @@
 -- Valeur en vigueur d'un interrupteur X (booléen de Config/Features), de la plus forte à la plus faible :
 --   1. la commande d'admin de ce serveur (interrupteurs de Config/LiveFeatures.Hot seulement, jusqu'à sa fermeture) ;
 --   2. ConfigService (Creator Hub > Configs du jeu), clé booléenne KeyPrefix .. X (« Feature_X ») ;
---   3. le fichier Config/Features (clé absente, service muet ou en erreur, valeur qui n'est pas un booléen).
+--   3. le profil de fonctions chargé au démarrage (Cantin, 07/12 : « V1Candidate » sur le jeu DEV seulement ; règles et
+--      mode d'emploi : Config/LaunchMode, logique : Shared/LaunchProfile) ; profil « Dev » (le défaut) : rien ;
+--   4. le fichier Config/Features (clé absente, service muet ou en erreur, valeur qui n'est pas un booléen).
+-- Le profil est choisi AVANT toute lecture d'interrupteur (attribut de Studio, ou clé distante lue dans la même réponse
+-- de ConfigService que les Feature_X) et ne change plus sur un serveur lancé ; le serveur le dit aux clients par un
+-- attribut du module Config/Features posé avant ReadyAttribute, et chaque client applique le même profil.
 -- Quand :
 --   - au démarrage du serveur, ConfigService est lu AVANT toute lecture d'interrupteur (le premier require de
 --     Config/Features attend au plus BootWaitSeconds) : tous les interrupteurs prennent leur valeur au prochain serveur ;
@@ -26,6 +31,9 @@
 -- par interrupteur surchargé, plus ReadyAttribute quand son état est prêt) ; le client attend ReadyAttribute au plus
 -- ClientWaitSeconds à son premier require, puis suit AttributeChanged. Le serveur ne lit jamais ces attributs et
 -- aucun remote ne touche un interrupteur : un client ne peut rien changer, ni pour lui côté serveur ni pour les autres.
+-- Client sans l'état du serveur (chef code, 07/12) : passé ClientWaitSeconds il lit le fichier, et Launch().pending
+-- reste vrai jusqu'à l'arrivée de ReadyAttribute (LaunchPending() le dit sans rien allouer, OnLaunch prévient). Lu par
+-- Config/ProductIds : un client du jeu DEV publié n'ouvre aucun achat Robux tant qu'il ignore le profil du serveur.
 --
 -- API
 --   LiveFeatures.Wrap(raw, module) -> table      appelé par Config/Features seulement (une fois)
@@ -39,6 +47,10 @@
 --   LiveFeatures.SetAdmin(player, name, value?) -> (boolean, string)
 --       serveur, admin, interrupteur de Hot ; value nil = retire la surcharge d'admin (retour à ConfigService ou au fichier)
 --   LiveFeatures.Status() -> Status              état pour la sortie (LiveFeaturesService)
+--   LiveFeatures.Launch() -> Launch?             profil de fonctions en vigueur et demandé (LaunchProfileService)
+--   LiveFeatures.LaunchPending() -> boolean      client : l'état du serveur n'est pas encore reçu (son profil est inconnu)
+--   LiveFeatures.OnLaunch(fn(launch)) -> () -> ()   profil demandé trop tard (jamais appliqué), ou état du serveur
+--                                                enfin reçu par le client ; rend la déconnexion
 --   LiveFeatures.new(raw, env) -> Live           bancs : une instance sur un environnement simulé
 
 local Settings = require(script.Parent.Config.LiveFeatures)
@@ -50,6 +62,7 @@ export type Env = {
 	side: string, -- "server" ou "client"
 	settings: any, -- Config/LiveFeatures
 	module: any, -- Config/Features : SetAttribute, GetAttribute, AttributeChanged (nil : aucun attribut)
+	launch: any, -- Shared/LaunchProfile (nil : aucun profil de fonctions, comme avant)
 	configService: any, -- ConfigService (serveur ; nil : service absent)
 	isDev: () -> boolean,
 	clock: () -> number,
@@ -65,6 +78,22 @@ export type Status = {
 	config: string, -- "ok", "error", "waiting", "absent" (serveur) ; "client"
 	overrides: { string }, -- « Nom = valeur (Source) », triés
 	hot: { string },
+	-- Serveur : clés de ConfigService changées en route pour un interrupteur hors de Hot (« Nom = valeur », triés) :
+	-- prises au prochain serveur seulement, ce serveur garde l'ancienne valeur.
+	pending: { string },
+}
+
+-- Profil de fonctions de ce serveur ou de ce client (Config/LaunchMode).
+export type Launch = {
+	active: string, -- profil en vigueur (« Dev » : le fichier seul)
+	source: string, -- "Default", "Studio", "Config" (serveur) ; "Default", "Server" (client)
+	requested: string?, -- profil demandé, même s'il n'a pas pu être chargé
+	requestedBy: string?, -- "Studio", "Config", "ConfigLate" (serveur) ; "Server", "ServerLate" (client)
+	refused: string?, -- pourquoi le profil demandé n'est pas en vigueur
+	late: boolean, -- client : profil reçu après le premier require (modules déjà chargés avec le fichier)
+	pending: boolean, -- client : état du serveur pas encore reçu (ReadyAttribute absent) : son profil est inconnu
+	fingerprint: string?, -- client : empreinte du module généré annoncée par le serveur
+	notes: { string }, -- remarques du choix (clé distante ignorée, attribut mal typé…)
 }
 
 export type Live = {
@@ -77,6 +106,9 @@ export type Live = {
 	IsAdmin: (player: any) -> boolean,
 	SetAdmin: (player: any, name: string, value: boolean?) -> (boolean, string),
 	Status: () -> Status,
+	Launch: () -> Launch,
+	LaunchPending: () -> boolean,
+	OnLaunch: (fn: (launch: Launch) -> ()) -> () -> (),
 }
 
 local LiveFeatures = {}
@@ -96,6 +128,16 @@ function LiveFeatures.new(raw: { [string]: any }, env: Env): Live
 	local warned: { [string]: boolean } = {}
 	local configState = if env.side == "server" then "absent" else "client"
 	local booted = false
+	-- Profil de fonctions (Shared/LaunchProfile ; nil : aucun, comme avant) : `layer` = ses valeurs, posées sous les clés
+	-- de ConfigService et la commande d'admin, au-dessus du fichier. nil = profil par défaut, le fichier seul.
+	local launch: any = env.launch
+	local launchDefault: string = if launch ~= nil then launch.Default else "Dev"
+	local launchPrefix: string = if launch ~= nil then launch.Settings.LogPrefix else "[LaunchProfile]"
+	local layer: { [string]: boolean }? = nil
+	local launchState: Launch = { active = launchDefault, source = "Default", late = false, pending = false, notes = {} }
+	local launchListeners: { (Launch) -> () } = {}
+	local studioChoice: string? = nil
+	local seenRemote: string? = nil
 
 	local function warnOnce(key: string, message: string)
 		if not warned[key] then
@@ -127,6 +169,10 @@ function LiveFeatures.new(raw: { [string]: any }, env: Env): Live
 		if config ~= nil then
 			return config, "Config"
 		end
+		local profiled = if layer ~= nil then layer[name] else nil
+		if profiled ~= nil then
+			return profiled, "Profile"
+		end
 		return raw[name], "File"
 	end
 
@@ -138,7 +184,8 @@ function LiveFeatures.new(raw: { [string]: any }, env: Env): Live
 		end
 		local value, source = resolve(name)
 		local ok, err = pcall(function()
-			module:SetAttribute(name, if source == "File" then nil else value)
+			-- Une valeur du profil ne part pas interrupteur par interrupteur : le client applique le même profil.
+			module:SetAttribute(name, if source == "File" or source == "Profile" then nil else value)
 		end)
 		if not ok then
 			warnOnce(`attr:{name}`, `[LiveFeatures] attribut {name} pas posé : {err}`)
@@ -208,6 +255,132 @@ function LiveFeatures.new(raw: { [string]: any }, env: Env): Live
 		end
 	end
 
+	local function launchCopy(): Launch
+		local copy = table.clone(launchState)
+		copy.notes = table.clone(launchState.notes)
+		return copy
+	end
+
+	local function launchNote(message: string)
+		table.insert(launchState.notes, message)
+		env.warn(`{launchPrefix} {message}`)
+	end
+
+	local function launchFire()
+		local snapshot = launchCopy()
+		for _, fn in table.clone(launchListeners) do
+			local ok, err = pcall(fn :: any, snapshot)
+			if not ok then
+				env.warn(`{launchPrefix} écouteur du profil en erreur : {err}`)
+			end
+		end
+	end
+
+	-- Charge le profil `name` (demandé par `by`), avant toute lecture d'interrupteur, ou dit pourquoi il ne l'est pas.
+	-- Jamais hors des jeux permis (Shared/LaunchProfile.Allowed : le jeu DEV), quelle que soit la valeur posée.
+	local function adopt(name: string, by: string)
+		launchState.requested, launchState.requestedBy = name, by
+		if name == launchDefault then
+			launchState.source = by -- le profil par défaut demandé exprès : rien à poser
+			return
+		end
+		local values: { [string]: boolean }? = nil
+		local ok, allowed, why = pcall(launch.Allowed)
+		if not ok then
+			why = tostring(allowed)
+		elseif allowed == true then
+			local okLayer, result, reason = pcall(launch.Layer, name, raw)
+			if okLayer and type(result) == "table" then
+				values = result
+			else
+				why = tostring(if okLayer then reason else result)
+			end
+		end
+		if values == nil then
+			launchState.refused = if why ~= nil then tostring(why) else "?"
+			env.warn(`{launchPrefix} profil « {name} » demandé ({by}) mais PAS chargé : {launchState.refused} ; ce {env.side} garde le profil {launchState.active}`)
+			return
+		end
+		layer = values
+		launchState.active, launchState.source, launchState.refused = name, by, nil
+		local count = 0
+		for flag in values do
+			count += 1
+			if env.side == "server" then
+				effective[flag] = (resolve(flag))
+			end
+		end
+		local when = if by == "ServerLate" then "APRÈS le premier require de Config/Features" else "avant toute lecture de Config/Features"
+		env.print(`{launchPrefix} profil « {name} » chargé ({by}) {when} : {count} interrupteur(s) posés`)
+	end
+
+	-- Serveur : la clé distante du profil. Au démarrage (`atBoot`) elle choisit le profil, sauf attribut de Studio. Plus
+	-- tard (réponse tardive de ConfigService, changement à chaud) elle n'est JAMAIS appliquée : un profil à moitié chargé
+	-- serait un mélange jamais joué ; `late` (réponse arrivée après le démarrage) le signale comme une séance annoncée
+	-- sur le mauvais profil.
+	local function remoteChoice(snapshot: any, atBoot: boolean, late: boolean)
+		if launch == nil then
+			return
+		end
+		local ok, choice, problem = pcall(launch.ConfigChoice, snapshot)
+		if not ok then
+			launchNote(`clé distante du profil illisible : {tostring(choice)}`)
+			return
+		end
+		if problem ~= nil and atBoot then
+			launchNote(`clé distante du profil : {tostring(problem)}`)
+		end
+		local key: string = launch.Settings.KeyPrefix
+		if atBoot then
+			seenRemote = choice
+			if choice == nil then
+				return
+			end
+			if studioChoice ~= nil then
+				if choice ~= studioChoice then
+					launchNote(`clé distante {key}{choice} = true ignorée : l'attribut de Studio demande « {studioChoice} »`)
+				end
+				return
+			end
+			adopt(choice, "Config")
+			return
+		end
+		-- Après le démarrage, dans un jeu qui ne charge jamais de profil (PROD, TEST, LAB) : la clé est ignorée, dite une fois.
+		local okAllowed, allowed, why = pcall(launch.Allowed)
+		if not (okAllowed and allowed == true) then
+			if choice ~= seenRemote then
+				seenRemote = choice
+				if choice ~= nil then
+					launchNote(`clé distante {key}{choice} = true ignorée dans ce jeu : {tostring(why)}`)
+				end
+			end
+			return
+		end
+		local wanted: string = if choice ~= nil then choice else launchDefault
+		if late then
+			seenRemote = choice
+			if studioChoice ~= nil or wanted == launchState.active then
+				return
+			end
+			launchState.requested, launchState.requestedBy = wanted, "ConfigLate"
+			launchState.refused = `ConfigService a répondu après le démarrage (plus de {settings.BootWaitSeconds} s) : un profil ne se charge qu'au démarrage`
+			env.warn(`{launchPrefix} séance annoncée « {wanted} » ({key}{wanted}) mais ce serveur tourne sur le profil « {launchState.active} » : {launchState.refused}. Rien n'est appliqué ; lancer un nouveau serveur.`)
+			launchFire()
+			return
+		end
+		if choice ~= seenRemote then
+			seenRemote = choice
+			if launchState.requestedBy == "ConfigLate" and wanted == launchState.active then
+				-- La demande tardive est retirée : ce serveur est de nouveau sur le profil demandé.
+				launchState.requested, launchState.requestedBy, launchState.refused = nil, nil, nil
+				env.print(`{launchPrefix} clé distante du profil retirée : ce serveur est de nouveau sur le profil demandé (« {launchState.active} »)`)
+				launchFire()
+			else
+				env.print(`{launchPrefix} clé distante du profil changée ({wanted}) : prise au prochain serveur ; ce serveur garde le profil « {launchState.active} »`)
+			end
+		end
+	end
+
 	local function fetch(): (boolean, any)
 		local service = env.configService
 		if service == nil then
@@ -229,6 +402,7 @@ function LiveFeatures.new(raw: { [string]: any }, env: Env): Live
 					return
 				end
 				takeConfig(readConfig(snapshot), false)
+				remoteChoice(snapshot, false, false)
 			end)
 		end)
 		if not ok then
@@ -243,6 +417,7 @@ function LiveFeatures.new(raw: { [string]: any }, env: Env): Live
 			configState = "ok"
 			env.print("[LiveFeatures] ConfigService joint après le démarrage : seuls les interrupteurs de Hot changent sur ce serveur")
 			takeConfig(readConfig(snapshot), false)
+			remoteChoice(snapshot, false, true)
 			subscribe(snapshot)
 		else
 			configState = "error"
@@ -259,6 +434,17 @@ function LiveFeatures.new(raw: { [string]: any }, env: Env): Live
 
 	-- Démarrage.
 	if env.side == "server" then
+		if launch ~= nil then
+			-- Studio : l'attribut de ServerScriptService, lu tout de suite (il ne dépend pas de ConfigService).
+			local okChoice, choice, problem = pcall(launch.StudioChoice)
+			if okChoice and problem ~= nil then
+				launchNote(tostring(problem))
+			end
+			if okChoice and type(choice) == "string" then
+				studioChoice = choice
+				adopt(choice, "Studio")
+			end
+		end
 		if env.configService ~= nil then
 			configState = "waiting"
 			local done, okFetch, answer = false, false, nil :: any
@@ -282,6 +468,7 @@ function LiveFeatures.new(raw: { [string]: any }, env: Env): Live
 				env.warn(`[LiveFeatures] ConfigService n'a pas répondu en {settings.BootWaitSeconds} s : le fichier ; sa réponse tardive ne vaudra que pour Config/LiveFeatures.Hot`)
 			elseif okFetch and answer ~= nil then
 				configState = "ok"
+				remoteChoice(answer, true, false) -- le profil d'abord : les clés Feature_X se posent par-dessus
 				takeConfig(readConfig(answer), true)
 				subscribe(answer)
 			else
@@ -295,6 +482,16 @@ function LiveFeatures.new(raw: { [string]: any }, env: Env): Live
 		end
 		local module = env.module
 		if module ~= nil then
+			if launch ~= nil and launchState.active ~= launchDefault then
+				-- Le profil part aux clients avant ReadyAttribute : ils le lisent dans la même attente.
+				local okProfile, err = pcall(function()
+					module:SetAttribute(launch.Settings.FingerprintAttribute, launch.Fingerprint())
+					module:SetAttribute(launch.Settings.ProfileAttribute, launchState.active)
+				end)
+				if not okProfile then
+					launchNote(`attribut du profil pas posé ({tostring(err)}) : les clients restent sur le fichier`)
+				end
+			end
 			pcall(function()
 				module:SetAttribute(settings.ReadyAttribute, true)
 			end)
@@ -312,21 +509,97 @@ function LiveFeatures.new(raw: { [string]: any }, env: Env): Live
 				return module:GetAttribute(settings.ReadyAttribute)
 			end)
 			if not ready or not okReady or isReady ~= true then
+				-- Chef code (07/12) : `pending` jusqu'à l'arrivée de ReadyAttribute (plus bas) : ce client ne sait pas encore
+				-- sur quel profil tourne le serveur.
+				launchState.pending = true
 				env.warn(`[LiveFeatures] état du serveur pas reçu en {settings.ClientWaitSeconds} s : le fichier, puis ce que le serveur enverra`)
 			end
+			-- Le profil dit par le serveur (attribut posé avant ReadyAttribute) ; `late` : arrivé après le premier require.
+			local function serverProfile(late: boolean): boolean
+				if launch == nil then
+					return false
+				end
+				local okName, name = pcall(function(): any
+					return module:GetAttribute(launch.Settings.ProfileAttribute)
+				end)
+				if not okName or type(name) ~= "string" or name == "" or name == launchState.active then
+					return false
+				end
+				local before = layer
+				adopt(name, if late then "ServerLate" else "Server")
+				if layer == before then
+					return false
+				end
+				launchState.source = "Server"
+				local okSaid, announced = pcall(function(): any
+					return module:GetAttribute(launch.Settings.FingerprintAttribute)
+				end)
+				launchState.fingerprint = if okSaid and type(announced) == "string" then announced else nil
+				local okMine, mine = pcall(launch.Fingerprint)
+				if not okMine or launchState.fingerprint ~= mine then
+					launchNote(`empreinte du profil : serveur {tostring(launchState.fingerprint)}, ce client {tostring(mine)} : les deux n'ont pas le même module généré`)
+				end
+				if late then
+					launchState.late = true
+					launchNote(`profil « {name} » reçu du serveur APRÈS le premier require de Config/Features : les modules déjà chargés gardent les valeurs du fichier`)
+				end
+				return true
+			end
+			serverProfile(false)
 			local function read(name: string): any
 				local ok, value = pcall(function(): any
 					return module:GetAttribute(name)
 				end)
-				return if ok and type(value) == "boolean" then value else raw[name]
+				if ok and type(value) == "boolean" then
+					return value
+				end
+				local profiled = if layer ~= nil then layer[name] else nil
+				return if profiled ~= nil then profiled else raw[name]
 			end
 			for name, fileValue in raw do
 				if type(fileValue) == "boolean" then
 					effective[name] = read(name)
 				end
 			end
+			-- Profil arrivé en retard (état du serveur pas reçu à temps) : pris, et dit. Rend vrai s'il vient d'être pris.
+			local function lateProfile(): boolean
+				if not serverProfile(true) then
+					return false
+				end
+				for flag, fileValue in raw do
+					if type(fileValue) == "boolean" then
+						local value = read(flag)
+						if effective[flag] ~= value then
+							effective[flag] = value
+							fire(flag, value)
+						end
+					end
+				end
+				return true
+			end
 			pcall(function()
 				module.AttributeChanged:Connect(function(name: string)
+					if launch ~= nil and name == launch.Settings.ProfileAttribute then
+						-- Tant que ReadyAttribute n'est pas là, c'est son arrivée (juste après) qui prévient les écouteurs.
+						if lateProfile() and not launchState.pending then
+							launchFire()
+						end
+						return
+					end
+					if name == settings.ReadyAttribute then
+						-- État du serveur enfin reçu : le profil d'abord s'il est annoncé (attribut posé avant ReadyAttribute),
+						-- puis la fin de l'attente, dite aux écouteurs (une seule fois).
+						local okNow, isNow = pcall(function(): any
+							return module:GetAttribute(settings.ReadyAttribute)
+						end)
+						if launchState.pending and okNow and isNow == true then
+							lateProfile()
+							launchState.pending = false
+							env.print(`[LiveFeatures] état du serveur reçu après le premier require (profil « {launchState.active} ») : les modules déjà chargés gardent les valeurs du fichier`)
+							launchFire()
+						end
+						return
+					end
 					if not isFlag(name) then
 						return
 					end
@@ -381,7 +654,10 @@ function LiveFeatures.new(raw: { [string]: any }, env: Env): Live
 		local ok, value = pcall(function(): any
 			return module:GetAttribute(name)
 		end)
-		return if ok and type(value) == "boolean" then "Server" else "File"
+		if ok and type(value) == "boolean" then
+			return "Server"
+		end
+		return if layer ~= nil and layer[name] ~= nil then "Profile" else "File"
 	end
 
 	function live.On(name: string): boolean
@@ -457,7 +733,7 @@ function LiveFeatures.new(raw: { [string]: any }, env: Env): Live
 		for name in raw do
 			if isFlag(name) then
 				local source = live.Source(name)
-				if source ~= "File" then
+				if source ~= "File" and source ~= "Profile" then
 					table.insert(overrides, `{name} = {tostring(effective[name])} ({source})`)
 				end
 			end
@@ -470,7 +746,30 @@ function LiveFeatures.new(raw: { [string]: any }, env: Env): Live
 			end
 		end
 		table.sort(hotList)
-		return { side = env.side, config = configState, overrides = overrides, hot = hotList }
+		local pending: { string } = {}
+		for name, mark in seen do
+			table.insert(pending, `{name} = {mark}`)
+		end
+		table.sort(pending)
+		return { side = env.side, config = configState, overrides = overrides, hot = hotList, pending = pending }
+	end
+
+	function live.Launch(): Launch
+		return launchCopy()
+	end
+
+	function live.LaunchPending(): boolean
+		return launchState.pending
+	end
+
+	function live.OnLaunch(fn: (launch: Launch) -> ()): () -> ()
+		table.insert(launchListeners, fn)
+		return function()
+			local index = table.find(launchListeners, fn)
+			if index ~= nil then
+				table.remove(launchListeners, index)
+			end
+		end
 	end
 
 	return live
@@ -501,11 +800,26 @@ local function realEnv(module: any): Env?
 		end)
 		configService = if okService then service else nil
 	end
+	-- Profils de fonctions (Cantin, 07/12) : Shared/LaunchProfile s'il est là et allumé ; absent ou en erreur : aucun
+	-- profil, le fichier et ConfigService comme avant.
+	local launch: any = nil
+	local okFind, launchModule = pcall(function(): any
+		return script.Parent:FindFirstChild("LaunchProfile")
+	end)
+	if okFind and launchModule ~= nil then
+		local okLaunch, result = pcall(require, launchModule :: any)
+		if okLaunch and type(result) == "table" then
+			launch = if result.Settings.Enabled == true then result else nil
+		else
+			warn(`[LiveFeatures] Shared/LaunchProfile en erreur, aucun profil de fonctions : {tostring(result)}`)
+		end
+	end
 	local devCache: boolean? = nil
 	return {
 		side = if isServer then "server" else "client",
 		settings = Settings,
 		module = module,
+		launch = launch,
 		configService = configService,
 		isDev = function(): boolean
 			if devCache == nil then
@@ -624,6 +938,26 @@ end
 function LiveFeatures.Status(): Status?
 	local l = live()
 	return if l ~= nil then l.Status() else nil
+end
+
+function LiveFeatures.Launch(): Launch?
+	local l = live()
+	return if l ~= nil then l.Launch() else nil
+end
+
+-- Client : l'état du serveur n'est pas encore reçu. Lu au clic et à chaque mise à jour d'écran : ne charge rien, n'alloue
+-- rien (faux hors d'un jeu lancé et avant le premier require de Config/Features).
+function LiveFeatures.LaunchPending(): boolean
+	local l = current
+	return l ~= nil and l.LaunchPending()
+end
+
+function LiveFeatures.OnLaunch(fn: (launch: Launch) -> ()): () -> ()
+	local l = live()
+	if l == nil then
+		return function() end
+	end
+	return l.OnLaunch(fn)
 end
 
 return LiveFeatures

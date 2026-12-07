@@ -261,14 +261,23 @@ local function bonusState(key: string, now: number): (boolean, string, string)
 	return multiplier > 1, string.format(BONUS.MultiplierText, multiplier), ""
 end
 
+-- Chef code (07/12) : achats Robux fermés MAINTENANT (Monetization.PurchasesBlocked : jeu TEST, séance V1 candidate du
+-- jeu DEV publié, ou client du jeu DEV publié qui n'a pas encore reçu l'état du serveur). Lu à chaque appel, jamais
+-- gardé : un bouton de gamepass reste caché et un boost dit « Soon », comme avec un Id à 0, puis ils reviennent seuls.
+local function purchasesOff(): boolean
+	local blockedNow: (() -> (boolean, string?))? = (Monetization :: any).PurchasesBlocked
+	return blockedNow ~= nil and blockedNow() == true
+end
+
 -- a319 (L-303) : le bouton du HUD de `pass` peut le proposer : boutique ouverte, pass codé et créé dans ce jeu,
--- réponse de Roblox reçue par le serveur, pas possédé.
+-- réponse de Roblox reçue par le serveur, pas possédé. 07/12 : et achats pas fermés (purchasesOff).
 local function passOnSale(pass: Pass): boolean
 	return Features.RobuxShop == true
 		and pass.Ready
 		and pass.Id > 0
 		and localPlayer:GetAttribute(PASS_KNOWN_PREFIX .. pass.Key) == true
 		and not hasPass(pass.Key)
+		and not purchasesOff()
 end
 
 local function onPass(pass: Pass)
@@ -365,8 +374,9 @@ local function onBoost(boost: Boost)
 		end
 		return
 	end
-	-- Aucun achat tant que l'effet n'est pas codé côté serveur (Ready) et que la boutique Robux est coupée.
-	if Features.RobuxShop and boost.Ready and boost.Id > 0 then
+	-- Aucun achat tant que l'effet n'est pas codé côté serveur (Ready) et que la boutique Robux est coupée ; 07/12 : ni
+	-- tant que les achats sont fermés (purchasesOff).
+	if not purchasesOff() and Features.RobuxShop and boost.Ready and boost.Id > 0 then
 		game:GetService("MarketplaceService"):PromptProductPurchase(localPlayer, boost.Id)
 		return
 	end

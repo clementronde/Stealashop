@@ -418,6 +418,28 @@ local function reportOnce(key: string, message: string)
 	end
 end
 
+-- Chef code (07/12) : achats fermés MAINTENANT ? PURCHASES_OFF (lu au chargement), ou, dans le jeu DEV publié, un client
+-- qui n'a pas encore reçu l'état du serveur (il ignore si le serveur est en séance V1 candidate) ou qui a reçu en retard
+-- un profil qui coupe les achats (Monetization.PurchasesBlocked, Config/ProductIds). Même comportement que PURCHASES_OFF :
+-- TEST_TEXT à la place du prix, aucun prix lu chez Roblox, aucune fenêtre d'achat. Lu à chaque clic et à chaque mise à
+-- jour d'une carte, jamais gardé : la boutique suit seule quand l'état arrive (cartes mises à jour à l'ouverture et
+-- toutes les REFRESH_INTERVAL s). Une ligne dans la sortie la première fois (jeu publié compris).
+local function purchasesOff(): boolean
+	if PURCHASES_OFF then
+		return true
+	end
+	local blockedNow: (() -> (boolean, string?))? = (Monetization :: any).PurchasesBlocked
+	if blockedNow == nil then
+		return false
+	end
+	local blocked, why = blockedNow()
+	if blocked == true and not reported.blocked then
+		reported.blocked = true
+		warn(`[RobuxShop] achats fermés sur ce client ({if why == "Pending" then "état du serveur pas encore reçu" else "profil du serveur reçu en retard, qui coupe les achats"}) : « {TEST_TEXT} », aucune fenêtre d'achat`)
+	end
+	return blocked == true
+end
+
 -- Offres -----------------------------------------------------------------------------------------
 
 local function buildOffers()
@@ -790,6 +812,9 @@ end
 -- Prix Roblox d'un Id (cache), demandé une fois en tâche de fond ; la carte se met à jour à l'arrivée.
 local refreshCards: () -> ()
 local function robloxPrice(id: number, isPass: boolean): number?
+	if purchasesOff() then
+		return nil -- 07/12 : achats fermés : aucun prix lu chez Roblox (comme sur le jeu TEST, où tous les Ids valent 0)
+	end
 	local known = prices[id]
 	if known or fetching[id] then
 		return known
@@ -935,6 +960,8 @@ local function refreshCard(card: Card)
 	local unsold = notForSale(offer, id) -- vague 66 (a218) : « Soon » en permanence
 	if PURCHASES_OFF then
 		setText(card.frame, "Price", TEST_TEXT) -- a500 : jeu TEST, jamais de prix ni de « Soon »
+	elseif purchasesOff() then
+		setText(card.frame, "Price", TEST_TEXT) -- 07/12 : achats fermés (client du jeu DEV publié sans l'état du serveur)
 	elseif unsold then
 		setText(card.frame, "Price", SOON_TEXT)
 	elseif soonUntil and os.clock() < soonUntil then
@@ -998,6 +1025,9 @@ local function buy(card: Card)
 	if PURCHASES_OFF then
 		reportOnce("test", `[RobuxShop] jeu TEST (Config/ProductIds.PurchasesDisabled) : pas d'achat, « {TEST_TEXT} »`)
 		return
+	end
+	if purchasesOff() then
+		return -- 07/12 : jeu DEV publié, état du serveur pas reçu ou profil reçu en retard (dit une fois, purchasesOff)
 	end
 	local id, isPass = purchaseOf(offer)
 	local product = offer.product
@@ -1064,6 +1094,9 @@ local function buyTier(key: string)
 		reportOnce("test", `[RobuxShop] jeu TEST (Config/ProductIds.PurchasesDisabled) : pas d'achat, « {TEST_TEXT} »`)
 		return
 	end
+	if purchasesOff() then
+		return -- 07/12 : jeu DEV publié, état du serveur pas reçu ou profil reçu en retard (dit une fois, purchasesOff)
+	end
 	local pass = Monetization.PassByKey[key]
 	if pass == nil or not Monetization.IsTrainingTier(key) or passOwned(key) then
 		return
@@ -1088,11 +1121,11 @@ end
 local TIERS_API: TiersApi = {
 	owned = passOwned,
 	price = function(id: number): number?
-		return if LIVE and not PURCHASES_OFF then robloxPrice(id, true) else nil
+		return if LIVE and not purchasesOff() then robloxPrice(id, true) else nil
 	end,
 	buy = buyTier,
 	unavailable = function(): string?
-		if PURCHASES_OFF then
+		if purchasesOff() then
 			return TEST_TEXT
 		end
 		return if LIVE then nil else SOON_TEXT

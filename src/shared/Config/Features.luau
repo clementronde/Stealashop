@@ -616,6 +616,26 @@ local Features = {
 	LuckModelV2 = false,
 	-- a486 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev), comme les autres nouveautés.
 	LuckModelV2Dev = true,
+	-- Cantin (07/12 : « laisse le ×3 Luck en attente de décision explicite ») : avec la boutique Robux ET LuckModelV2
+	-- allumés, la dose « ×3 Luck » (produit Luck3, créé en DEV et en PROD) devient vendable (Config/Monetization,
+	-- Ready = LUCK_V2) : un objet payant au hasard, règle de Roblox et questionnaire de maturité à revoir d'abord (plan
+	-- de sortie, 3.2). true = sa carte reste visible avec « Soon » et rien n'est vendu (Id lu 0 : ni fenêtre d'achat ni
+	-- reçu accepté, comme la caisse exclusive et la Server Luck sans produit). false partout = comme avant, rien ne
+	-- change (le DEV habituel compris). Allumé par le profil V1Candidate (Config/LaunchProfile, décision ouverte) ; un
+	-- seul interrupteur, sans variante Dev. Lu par Config/Monetization au chargement : pris au prochain serveur.
+	Luck3OnHold = false,
+	-- Chef code (07/12, sécurité avant toute séance « V1 candidate ») : achats Robux pendant une séance V1 candidate.
+	-- Ce n'est pas une fonction du jeu mais une soupape : true (ici, partout) = comme avant, rien ne change (PROD, DEV
+	-- habituel, TEST). false = achats COUPÉS sur ce serveur, exactement comme sur le jeu TEST (Config/ProductIds :
+	-- PurchasesDisabled vrai, Pick rend 0 pour toute offre) : la boutique s'ouvre avec ses cartes, chacune dit « Not
+	-- available in test », aucune fenêtre d'achat ne s'ouvre, aucun reçu n'est accordé. N'a d'effet que dans le jeu DEV
+	-- PUBLIÉ (jamais en PROD, même avec une clé posée par erreur ; jamais dans Studio, où un achat Robux est un achat de
+	-- test qui ne prend aucun Robux : Cantin, 07/12). Le profil V1Candidate le met à false (Config/LaunchProfile,
+	-- décision ouverte « V1CandidatePurchases », V0 coupé) : une séance candidate du DEV publié ne vend rien sans
+	-- décision explicite de Cantin (clé Feature_V1CandidatePurchases = true du jeu DEV, ou ligne retirée des exceptions
+	-- du profil) ; dans Studio elle garde les achats de test. Lu par Config/ProductIds au chargement : pris au prochain
+	-- serveur. Côté client, voir aussi Config/ProductIds.PurchasesBlocked (client sans l'état du serveur).
+	V1CandidatePurchases = true,
 	-- a513 (Cantin, 27/11 ; liaison L-444 b) : poids → revenu proportionnel (10 kg ×1, 100 kg ×10, 10 000 kg ×1 000 :
 	-- Config/Weight.IncomeExponentV2), paliers de poids V2 (10 000 kg à 1 sur 500 : Weight.TiersV2) et prix de la table 2
 	-- remis à l'échelle (Config/Economy, TABLE_2_WEIGHT_V2). Lu par Config/Economy seul (Economy.WeightIncomeV2), au
