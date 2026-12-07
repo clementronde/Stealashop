@@ -49,9 +49,10 @@
 --     L-547 (Features.TrainingTiers) : une seule carte Training dans Gamepasses, le palier suivant le plus haut
 --     possédé (×2 → ×64, Monetization.TrainingCardKey : nom, effet, prix et icône UI_Icon_GP_x{N}Training de ce
 --     palier) ; le dernier possédé (×64) : « Owned ». Palier pas encore créé (Id 0) : « Soon ».
+--     L-644 (Clément, 07/12) : noms « ×N Speed » (Config/Monetization), plus jamais « Training » à l'écran.
 --     L-617 (Features.TrainingTierPicker, Monetization.TrainingPicker) : la carte Training écrit dans Effect
---     « Treadmill gains: ×A → ×B » (A = gain actuel, Monetization.TrainingMultiplier ; B = celui du palier de la carte ;
---     ×64 possédé : « Treadmill gains: ×64 ») et montre TiersButton (« View all tiers » ; caché sur les autres cartes ;
+--     « ×A → ×B speed on the treadmill » (A = gain actuel, Monetization.TrainingMultiplier ; B = celui du palier de la
+--     carte ; ×64 possédé : « ×64 speed on the treadmill ») et montre TiersButton (« View all tiers » ; caché ailleurs ;
 --     absent du Template : un bouton gris du code, attribut CodeFallback) qui ouvre la vue de tous les paliers
 --     (RobuxShop/TrainingTiers, écran UI_TrainingTiers) : achat direct de n'importe quel palier au-dessus du plus haut
 --     possédé, par le même chemin qu'une carte (jeu TEST, vitrine, Id 0 : rien). La vue suit les mises à jour des cartes
@@ -369,7 +370,9 @@ local TEST_TEXT = "Not available in test"
 local TRAINING_PICKER = Monetization.TrainingPicker == true
 local PRICE_STRICT = Monetization.PriceStrict == true
 local BUY_TEXT = "Buy" -- à la place d'un prix pas encore lu chez Roblox
-local TRAINING_EFFECT_TEXT = { Gain = "Treadmill gains: ×%d → ×%d", Max = "Treadmill gains: ×%d" }
+-- L-644 (Clément, 07/12 : « il n'y a plus de training, c'est seulement speed ») : même tournure que l'effet de chaque
+-- palier (« ×N speed on the treadmill », Config/Monetization) ; avant : « Treadmill gains: ×A → ×B ».
+local TRAINING_EFFECT_TEXT = { Gain = "×%d → ×%d speed on the treadmill", Max = "×%d speed on the treadmill" }
 local TIERS_BUTTON = "TiersButton" -- nom proposé à Clément (Contract/UI, carte de GamepassesSection)
 local TIERS_BUTTON_TEXT = "View all tiers"
 local TIERS_SCREEN = "UI_TrainingTiers" -- écran de la vue (RobuxShop/TrainingTiers.ScreenName), éteint à son arrivée
@@ -839,18 +842,15 @@ local function robloxPrice(id: number, isPass: boolean): number?
 	return nil
 end
 
--- L-617 (Monetization.TrainingPicker) : « Treadmill gains: ×A → ×B » de la carte Training (A = gain actuel, B = celui du
--- palier de la carte) ; palier de la carte possédé (le dernier, ×64) : « Treadmill gains: ×A ».
+-- L-617 (Monetization.TrainingPicker) : « ×A → ×B speed on the treadmill » de la carte de l'échelle (A = gain actuel, le
+-- plus haut palier possédé ; B = celui du palier de la carte, le suivant : seul le plus haut compte, L-644) ; palier de
+-- la carte possédé (le dernier, ×64) : « ×A speed on the treadmill ».
 local function trainingEffect(pass: Pass): string
 	local current = math.floor(Monetization.TrainingMultiplier(passOwned))
 	if passOwned(pass.Key) then
 		return string.format(TRAINING_EFFECT_TEXT.Max, current)
 	end
-	-- L-634 : B = le gain réel avec ce palier (×2 Speed possédé compris) ; sans ×2 Speed à part, c'est son multiplicateur.
-	local after = Monetization.TrainingMultiplier(function(key: string): boolean
-		return key == pass.Key or passOwned(key)
-	end)
-	return string.format(TRAINING_EFFECT_TEXT.Gain, current, math.floor(after))
+	return string.format(TRAINING_EFFECT_TEXT.Gain, current, math.floor(pass.Multiplier or 1))
 end
 
 local function effectOf(offer: Offer): string

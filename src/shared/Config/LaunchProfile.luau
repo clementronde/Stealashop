@@ -22,13 +22,13 @@ local LaunchProfile = {
 		TableCommit = "1ebcf3be",
 		Exceptions = "tools/ironix/profil-lancement.exceptions.tsv",
 		Plan = "docs/claude/plan-de-sortie.md",
-		BaseCommit = "74ae54a4", -- commit sur lequel le script a tourné (le module est dans le suivant)
+		BaseCommit = "d05d823b", -- commit sur lequel le script a tourné (le module est dans le suivant)
 	},
 	-- Empreinte du contenu des profils (FNV-1a 32 bits), recalculée en jeu : un module retouché à la main se voit.
-	Fingerprint = "78cd61cd",
+	Fingerprint = "b3afa0ab",
 	Profiles = {
 		V1Candidate = {
-			-- Fonctions allumées (150).
+			-- Fonctions allumées (149).
 			On = {
 				"RobuxShop", -- condition : Cantin 07/12 ; plan 3.2 ; tableau : oui
 				"RobuxCrate", -- condition : Cantin 07/12 ; plan 3.2 ; tableau : oui
@@ -147,7 +147,6 @@ local LaunchProfile = {
 				"RevealCardV2", -- tableau : oui
 				"RebirthKeepAll", -- tableau : oui
 				"TrainingTiers", -- tableau : oui
-				"TrainingTiersNoX2", -- ouverte : Cantin 07/12 ; plan 3.5 ; test T-609 ; L-639 ; absente du tableau
 				"TrainingTierPicker", -- tableau : oui
 				"RobuxPriceStrict", -- tableau : oui
 				"RewardsV2", -- tableau : oui
@@ -213,7 +212,6 @@ local LaunchProfile = {
 	-- Valeurs qui ne viennent pas du seul tableau : ajout, exception, condition ou décision ouverte.
 	Notes = {
 		StoreNoLateEntry = { Status = "ajout", Source = "Cantin 07/12 ; plan 3.5 ; test T-607", Note = "après les 10 s du chrono, plus personne n'entre dans un magasin PNJ (va avec SingleChaser)" },
-		TrainingTiersNoX2 = { Status = "ouverte", Source = "Cantin 07/12 ; plan 3.5 ; test T-609 ; L-639", Note = "paliers Training de ×4 à ×64 ; question L-639 ouverte chez Clément : ×2 Speed multiplié ou non avec le palier (V0 : multiplié)" },
 		GuardConeEdgeFix = { Status = "ouverte", Source = "Cantin 07/12 ; plan 3.5 ; test T-608", Note = "bout du cône et seuil du magasin ; dans la candidate, verdict de Cantin attendu en Play" },
 		NoIntactDoorEject = { Status = "ouverte", Source = "plan 3.3 et 3.6 question 4", Note = "tableau : non (Clément, « Cantin peut le garder ») ; correctif : plus de sortie forcée d'une boutique à la porte intacte ; V0 oui" },
 		ShopInsideBackWall = { Status = "ouverte", Source = "plan 3.3 et 3.6 question 4", Note = "tableau : non (Clément, « Cantin peut le garder ») ; correctif : plus de vol à travers le mur du fond ; V0 oui" },
@@ -242,7 +240,6 @@ local LaunchProfile = {
 		{ Switch = "V1CandidatePurchases", V0 = "non", Source = "chef code et Cantin 07/12 ; Config/ProductIds", Text = "achats Robux pendant une séance candidate : dans Studio, PERMIS (achats de test : aucun Robux pris, ProcessReceipt appelé ; Cantin 07/12 : « on peut tester les achats sans vraiment acheter ») ; dans le DEV publié, V0 coupés (comme sur le jeu TEST : la boutique s'ouvre avec les offres du jour J, chaque carte dit « Not available in test », aucune fenêtre d'achat, aucun reçu accordé), à permettre seulement sur décision explicite de Cantin (clé Feature_V1CandidatePurchases = true du jeu DEV) ; un client du DEV publié qui n'a pas encore reçu l'état du serveur n'ouvre aucun achat" },
 		{ Switch = "WeightAllBoxes", V0 = "oui", Source = "plan 3.2 et 3.6 question 3", Text = "revenu des objets offerts selon leur poids (en moyenne ×11,6) : à confirmer par Cantin après T-606 ; V0 oui" },
 		{ Switch = "WeeklyNoPrivate", V0 = "non", Source = "plan 3.2 et 3.6 question 10", Text = "tableau : oui ; son test T-361 se joue en PROD, serveurs privés ouverts : impossible avant la sortie ; V0 éteinte, serveurs privés fermés" },
-		{ Switch = "TrainingTiersNoX2", V0 = "oui", Source = "Cantin 07/12 ; plan 3.5 ; test T-609 ; L-639", Text = "paliers Training de ×4 à ×64 ; question L-639 ouverte chez Clément : ×2 Speed multiplié ou non avec le palier (V0 : multiplié)" },
 		{ Switch = "GuardFlashlight", V0 = "oui", Source = "plan 3.2 et 3.6 question 12", Text = "attend le modèle de lampe de Clément (L-623) ; allumée dans la candidate avec la version grise du code pour la valider ; à la sortie : V0 attendre sa livraison" },
 		{ Switch = "GuardLightCone", V0 = "oui", Source = "plan 3.2 et 3.6 question 12", Text = "attend le design du cône de Clément (L-624, L-628) ; allumée dans la candidate avec la version grise du code pour la valider ; à la sortie : V0 attendre sa livraison" },
 		{ Switch = "ChaseOnTake", V0 = "oui", Source = "plan 3.2 et 3.6 question 11", Text = "annule la « discrétion » voulue par Clément le 05/12 (le vigile part à chaque prise) ; V0 garder, informer Clément" },
@@ -292,10 +289,10 @@ local LaunchProfile = {
 		TableNo = 24,
 		TableOpen = 0,
 		TableBlank = 29,
-		On = 150,
+		On = 149,
 		Off = 24,
-		Switches = 384, -- lignes de Config/Features le jour de la génération
-		Functions = 209, -- une paire X / XDev compte pour une fonction
+		Switches = 382, -- lignes de Config/Features le jour de la génération
+		Functions = 208, -- une paire X / XDev compte pour une fonction
 	},
 }
 

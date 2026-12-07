@@ -51,6 +51,8 @@
 -- L-547 (Clément, 28/11 ; Features.TrainingTiers, TrainingTiersDev en DEV) : entraînement en paliers ×2 (DoubleSpeed),
 -- ×4 (DoubleTraining), ×8, ×16, ×32, ×64 (TrainingTier8 à 64, créés par Cantin le 05/12, L-596) ; une seule carte, celle
 -- du palier suivant ; le plus haut possédé compte (TRAINING_LADDER, TrainingMultiplier, TrainingCardKey plus bas).
+-- L-644 (Clément, 07/12 : « il n'y a plus de training, c'est seulement speed ») : avec les paliers, chaque marche s'appelle
+-- « ×N Speed », effet « ×N speed on the treadmill » ; le plus haut palier possédé compte seul (rien ne se multiplie).
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 local Boosts = require(script.Parent.Boosts)
@@ -203,9 +205,8 @@ end
 -- a485 : ×2 Training devient ×4 Training, et le plus fort de ×2 Speed et ×4 Training compte (Features.TrainingX4).
 local TRAINING_X4 = switchOn("TrainingX4")
 -- L-547 (Clément, 28/11) : entraînement en paliers ×2 → ×64, une seule carte (Features.TrainingTiers, TrainingTiersDev).
+-- L-644 (07/12) : noms « ×N Speed » ; TrainingTiersNoX2 (L-634, ×2 Speed hors de l'échelle) retiré.
 local TRAINING_TIERS = switchOn("TrainingTiers")
--- L-634 (Clément, 07/12) : avec les paliers, l'échelle Training commence à ×4 ; ×2 Speed (DoubleSpeed) reste une offre à part.
-local TRAINING_NO_X2 = TRAINING_TIERS and switchOn("TrainingTiersNoX2")
 
 -- Gamepasses (4.1), dans l'ordre de la maquette (×2 CASH, ×2 TRAINING, VIP, AUTO COLLECT, FAST OPEN,
 -- +4 DISPLAYS), puis les Gants hydrauliques. a319 (L-303) : ×2 Speed en 3e, juste après ×2 Training (même famille,
@@ -236,18 +237,19 @@ local Passes: { Pass } = {
 	-- seulement avec Features.TrainingTiers (Ready). Id = 0 : pas encore créés sur le Creator Hub (au nom du groupe, DEV et
 	-- PROD ; DEV : Config/ProductIds). Prix V0 proposés le 02/12, à valider par Clément : la suite de ×2 (49, ×2 Speed) et ×4
 	-- (149, ×4 Training) déjà validés en L-401, environ × 1,6 à 2 par marche ; toute l'échelle : 3 095 R$. Nom, effet, icône,
-	-- couleur et rang : posés par TrainingTiers plus bas.
-	{ Key = "TrainingTier8", Id = 2109367253, Order = 2, Price = 299, Ready = TRAINING_TIERS, Multiplier = 8, DisplayName = "×8 Training", Effect = "×8 treadmill gains", Icon = "UI_Icon_GP_x8Training" },
-	{ Key = "TrainingTier16", Id = 2108941461, Order = 2, Price = 499, Ready = TRAINING_TIERS, Multiplier = 16, DisplayName = "×16 Training", Effect = "×16 treadmill gains", Icon = "UI_Icon_GP_x16Training" },
-	{ Key = "TrainingTier32", Id = 2109745236, Order = 2, Price = 799, Ready = TRAINING_TIERS, Multiplier = 32, DisplayName = "×32 Training", Effect = "×32 treadmill gains", Icon = "UI_Icon_GP_x32Training" },
-	{ Key = "TrainingTier64", Id = 2108738091, Order = 2, Price = 1299, Ready = TRAINING_TIERS, Multiplier = 64, DisplayName = "×64 Training", Effect = "×64 treadmill gains", Icon = "UI_Icon_GP_x64Training" },
+	-- couleur et rang : posés par TrainingTiers plus bas. L-644 : noms et effets en Speed (jamais montrés sans les paliers).
+	{ Key = "TrainingTier8", Id = 2109367253, Order = 2, Price = 299, Ready = TRAINING_TIERS, Multiplier = 8, DisplayName = "×8 Speed", Effect = "×8 speed on the treadmill", Icon = "UI_Icon_GP_x8Training" },
+	{ Key = "TrainingTier16", Id = 2108941461, Order = 2, Price = 499, Ready = TRAINING_TIERS, Multiplier = 16, DisplayName = "×16 Speed", Effect = "×16 speed on the treadmill", Icon = "UI_Icon_GP_x16Training" },
+	{ Key = "TrainingTier32", Id = 2109745236, Order = 2, Price = 799, Ready = TRAINING_TIERS, Multiplier = 32, DisplayName = "×32 Speed", Effect = "×32 speed on the treadmill", Icon = "UI_Icon_GP_x32Training" },
+	{ Key = "TrainingTier64", Id = 2108738091, Order = 2, Price = 1299, Ready = TRAINING_TIERS, Multiplier = 64, DisplayName = "×64 Speed", Effect = "×64 speed on the treadmill", Icon = "UI_Icon_GP_x64Training" },
 }
 
 -- L-547 (Clément, 28/11 : « d'abord ×2, puis ×4, puis ×8… ») : l'échelle de l'entraînement, du plus bas au plus haut. Les
 -- deux premières marches sont les gamepasses déjà créés et vendus : ×2 Speed (DoubleSpeed, 49 R$, aussi vendu par le bouton
 -- x2 SPEED du HUD) et ×4 Training (DoubleTraining, 149 R$) ; leurs Ids, clés et attributs Pass<Key> ne changent pas. Avec
--- Features.TrainingTiers : chaque marche prend le nom « ×N Training », l'effet « ×N treadmill gains », l'icône
--- UI_Icon_GP_x{N}Training, la couleur et le rang de la carte Training ; le plus haut palier possédé compte seul
+-- Features.TrainingTiers : chaque marche prend le nom « ×N Speed » et l'effet « ×N speed on the treadmill » (L-644,
+-- Clément 07/12 : « il n'y a plus de training, c'est seulement speed »), l'icône UI_Icon_GP_x{N}Training, la couleur et
+-- le rang de la carte Training ; le plus haut palier possédé compte seul, rien ne se multiplie entre les marches
 -- (TrainingMultiplier) ; la boutique ne montre qu'une carte, celle du palier suivant (TrainingCardKey). Coupé : rien.
 local TRAINING_LADDER: { { Key: PassKey, Multiplier: number } } = {
 	{ Key = "DoubleSpeed", Multiplier = 2 },
@@ -257,18 +259,14 @@ local TRAINING_LADDER: { { Key: PassKey, Multiplier: number } } = {
 	{ Key = "TrainingTier32", Multiplier = 32 },
 	{ Key = "TrainingTier64", Multiplier = 64 },
 }
-if TRAINING_NO_X2 then
-	-- L-634 : ×2 Speed sort de l'échelle ; il garde son nom, sa carte, son effet et son rang d'origine (rien n'est réécrit).
-	table.remove(TRAINING_LADDER, 1)
-end
-local TRAINING_CARD_COLOR =Color3.fromHex("FF9A2E") -- celle de la carte ×2 Training de Clément (L-204)
+local TRAINING_CARD_COLOR = Color3.fromHex("FF9A2E") -- celle de la carte ×2 Training de Clément (L-204)
 if TRAINING_TIERS then
 	for _, step in TRAINING_LADDER do
 		for _, pass in Passes do
 			if pass.Key == step.Key then
 				pass.Multiplier = step.Multiplier
-				pass.DisplayName = `×{step.Multiplier} Training`
-				pass.Effect = `×{step.Multiplier} treadmill gains`
+				pass.DisplayName = `×{step.Multiplier} Speed`
+				pass.Effect = `×{step.Multiplier} speed on the treadmill`
 				pass.Icon = `UI_Icon_GP_x{step.Multiplier}Training`
 				pass.CardColor = TRAINING_CARD_COLOR
 				pass.Order = 2
@@ -395,8 +393,8 @@ local Monetization = {
 		Enabled = TRAINING_TIERS,
 		Ladder = TRAINING_LADDER,
 	},
-	-- L-617 (Features.TrainingTierPicker, TrainingTierPickerDev en DEV ; seulement avec TrainingTiers) : carte Training
-	-- « Treadmill gains: ×A → ×B » et bouton « View all tiers » (RobuxShopController, RobuxShop/TrainingTiers).
+	-- L-617 (Features.TrainingTierPicker, TrainingTierPickerDev en DEV ; seulement avec TrainingTiers) : carte de l'échelle
+	-- « ×A → ×B speed on the treadmill » (L-644) et bouton « View all tiers » (RobuxShopController, RobuxShop/TrainingTiers).
 	TrainingPicker = switchOn("TrainingTierPicker") and TRAINING_TIERS,
 	-- L-617 (Features.RobuxPriceStrict, RobuxPriceStrictDev en DEV) : prix pas lu chez Roblox = « Buy », jamais celui de la
 	-- Config, boutique ouverte (RobuxShopController.refreshCard).
@@ -677,7 +675,8 @@ end
 -- `owns(clé)` disant s'il est possédé. TrainingLadder : le plus fort des deux (×4 avec ×4 Training, ×2 avec ×2 Speed
 -- seul) ; sinon leur produit, comme avant (×4 avec les deux). 1 sans gamepass. Même calcul côté serveur
 -- (MonetizationService, TrainingService.GetGainMultiplier) et client (HudMenuController, pastille TrainingBoost).
--- L-547 (Features.TrainingTiers) : toute l'échelle (TrainingTiers.Ladder), le plus haut palier possédé seul.
+-- L-547 (Features.TrainingTiers) : toute l'échelle (TrainingTiers.Ladder), le plus haut palier possédé seul ; L-644
+-- (Clément, 07/12) : rien ne se multiplie entre les marches (×64 et ×2 Speed possédés : ×64 ; ×4 et ×2 : ×4).
 local TRAINING_PASSES: { string } = { "DoubleTraining", "DoubleSpeed" }
 local TRAINING_TIER_KEYS: { string } = {}
 for _, step in TRAINING_LADDER do
@@ -686,13 +685,6 @@ end
 function Monetization.TrainingMultiplier(owns: (key: string) -> boolean): number
 	local result = 1
 	local keys: { string } = if TRAINING_TIERS then TRAINING_TIER_KEYS else TRAINING_PASSES
-	local speedFactor = 1
-	if TRAINING_NO_X2 and owns("DoubleSpeed") then
-		-- L-634 : ×2 Speed n'est plus une marche : son ×2 d'origine se multiplie avec le plus haut palier Training.
-		local speed = PassByKey.DoubleSpeed
-		local value = if speed then speed.Multiplier else nil
-		speedFactor = if type(value) == "number" and value == value and value > 0 and value < math.huge then value else 1
-	end
 	for _, key in keys do
 		if owns(key) then
 			local pass = PassByKey[key]
@@ -701,7 +693,7 @@ function Monetization.TrainingMultiplier(owns: (key: string) -> boolean): number
 			result = if Monetization.TrainingLadder then math.max(result, factor) else result * factor
 		end
 	end
-	return result * speedFactor
+	return result
 end
 
 -- L-547 (Features.TrainingTiers) : clé du gamepass de la carte Training de la boutique Robux, `owns(clé)` disant s'il est

@@ -1841,7 +1841,7 @@ table.insert(UI.Screens, {
 -- vue de tous les paliers de l'entraînement, ouverte par « View all tiers » de la carte Training. Noms proposés à Clément,
 -- pas encore livrés : écran facultatif (absent ou incomplet, une version grise construite par le code aux mêmes noms). Le
 -- code montre et cache l'écran (Enabled), écrit Rule, clone List.Template en une ligne par palier (Tier_<Clé>) et y écrit
--- TierName (« ×8 Training »), Status (« Owned », « Owned · active », « Included ») et le prix (BuyButton.Price).
+-- TierName (« ×8 Speed », L-644), Status (« Owned », « Owned · active », « Included ») et le prix (BuyButton.Price).
 table.insert(UI.Screens, {
 	Name = "UI_TrainingTiers",
 	Class = "ScreenGui",

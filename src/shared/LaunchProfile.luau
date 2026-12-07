@@ -426,7 +426,8 @@ function LaunchProfile.Expected(name: string, features: any): { [string]: string
 	out.PurchasesOff = text(GameEnv.IsTest or (not on("V1CandidatePurchases") and not inStudio()))
 	local testGame = ProductIds ~= nil and ProductIds.PurchasesDisabled == true
 	out.Luck3 = if not on("LuckModelV2") then "hidden" elseif on("Luck3OnHold") then "hold" elseif testGame then "soon" else "sale"
-	out.TrainingFirst = text(if not on("TrainingTiers") then 0 elseif on("TrainingTiersNoX2") then 4 else 2)
+	-- L-644 (07/12) : l'échelle commence toujours à ×2 Speed (TrainingTiersNoX2, L-634, retiré).
+	out.TrainingFirst = text(if on("TrainingTiers") then 2 else 0)
 	return out
 end
 

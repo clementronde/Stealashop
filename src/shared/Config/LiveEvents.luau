@@ -41,6 +41,34 @@
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 
+-- L-644 (Clément, 07/12 : « il n'y a plus de training, c'est seulement speed ») : avec Features.TrainingTiers (ou
+-- TrainingTiersDev dans le jeu DEV, Config/ProductIds.IsDev), le week-end ×2 du tapis s'appelle « SPEED WEEKEND » ;
+-- coupé : « TRAINING WEEKEND », comme avant. Config/Features et Config/ProductIds cherchés sans erreur (bancs à liste de
+-- modules fixe : sans Config/Features, coupé ; sans Config/ProductIds, PROD).
+local SPEED_NAMES: boolean = (function(): boolean
+	local function sibling(name: string): any
+		local found, module = pcall(function(): any
+			return script.Parent:FindFirstChild(name)
+		end)
+		if not found or module == nil then
+			return nil
+		end
+		local ok, result = pcall(require, module :: any)
+		return if ok and type(result) == "table" then result else nil
+	end
+	local features = sibling("Features")
+	if features == nil then
+		return false
+	end
+	if features.TrainingTiers == true then
+		return true
+	elseif features.TrainingTiersDev ~= true then
+		return false
+	end
+	local ids = sibling("ProductIds")
+	return ids ~= nil and ids.IsDev == true
+end)()
+
 export type Format = {
 	Id: string,
 	DisplayName: string, -- titre de la bannière (Title)
@@ -86,8 +114,8 @@ local Formats: { Format } = {
 	-- tombent dans la rue du couloir. ItemRainService lit l'attribut LiveEvent ; valeurs : Config/ItemRain. Lancée
 	-- par un admin (StartEvent), jamais au planning.
 	{ Id = "ItemRain", DisplayName = "ITEM RAIN", Effect = "Items fall from the sky in the street: grab them!", Duration = 15 * 60, Effects = {} },
-	-- Week-end ×2 entraînement : samedi et dimanche.
-	{ Id = "TrainingWeekend", DisplayName = "TRAINING WEEKEND", Effect = "×2 treadmill gains", Duration = 48 * 3600, Effects = { TrainingGain = 2 } },
+	-- Week-end ×2 entraînement : samedi et dimanche. L-644 : « SPEED WEEKEND » avec les paliers Speed (SPEED_NAMES plus haut).
+	{ Id = "TrainingWeekend", DisplayName = if SPEED_NAMES then "SPEED WEEKEND" else "TRAINING WEEKEND", Effect = "×2 treadmill gains", Duration = 48 * 3600, Effects = { TrainingGain = 2 } },
 }
 
 -- Le rendez-vous du samedi, 16 h à Paris (L-216 point 6), 30 min (V0), chaque semaine ; c'est aussi l'heure de la MAJ.
