@@ -491,6 +491,104 @@ local Chase = {
 		-- 06/12 « 2 fois moins fort » ayant été jugé sur des captures à vitesse 0).
 		ThrowWithCharge = false,
 	},
+	-- V0 Cantin 07/12 soir (« je veux qu'il cherche systématiquement à me couper la route dès que je tourne, quelle que
+	-- soit la largeur de mon virage. Si je passe, c'est parce que j'ai réussi à garder assez d'avance pour franchir le
+	-- point d'interception avant lui. Aucun type de crochet ne doit garantir l'esquive […] La capture se produit au
+	-- contact. Je veux voir le vigile entrer dans ma trajectoire et comprendre pourquoi il m'a eu ») :
+	-- Features.ChaseCloseIntercept / ChaseCloseInterceptDev ; Shared/ChaseClose (calcul, serveur et client), Guard/Close
+	-- (serveur), GuardViewController (client). Poursuite V3 du vigile de magasin de jour seulement. Allumé, ce bloc
+	-- remplace Chase.Intercept (le pas de côté plafonné), qui reste la base de repli.
+	-- Causes lues dans le code (banc close, scénarios « …off ») : à courte distance, le vrai vigile vise la position
+	-- estimée du voleur en LIGNE DROITE (position reçue + sa course × le retard compensé : 11 studs à 32 studs/s, 34 à
+	-- 100), et encore au-delà (V3.AimLeadSeconds). Pour un voleur qui tourne, ce point est dehors de sa courbe : le vigile,
+	-- même plus rapide, court sur un cercle plus grand que celui du joueur et tourne autour de lui sans jamais venir à
+	-- portée (vidéo de Cantin : 5,5 s et quatre tours devant la Confiserie, image du vigile à 8 à 10 studs). Le pas de
+	-- côté de Chase.Intercept ne comptait que pour un voleur qui revient à 45° au plus de la droite vers le vigile, et
+	-- plafonnait à 6 studs. Voleur arrêté : le vrai vigile, qui court là où le joueur le verra un retard plus tard, a déjà
+	-- dépassé la position reçue quand le serveur apprend l'arrêt (de sa course × le retard − l'écart affiché : 8 à 23
+	-- studs relevés) ; il est arrêté net là-bas, revient, et la capture attend ce retour (0,2 à 1,5 s).
+	-- Allumé : le vigile que le joueur poursuivi VOIT est un « fantôme » calculé de la même façon chez lui (avec sa
+	-- position du moment) et sur le serveur (avec la position reçue : la même suite un retard montant plus tard), et
+	-- c'est lui que jugent les règles de capture :
+	--   1. portée : RangeFactor × la distance de croisière D de la loi V3 (max(V3.HoldDistance, V3.HoldSeconds × marche) :
+	--      30 studs jusqu'à 48 studs/s de marche, 62,5 à 100) ; au-delà, et pour un voleur qui fuit tout droit, la loi V3
+	--      seule, inchangée (C'est sous cette distance que la ligne droite cède la main, et seulement si le voleur tourne) ;
+	--   2. il s'engage après ConfirmSeconds s quand le voleur, à portée et sans rien entre eux, ne s'éloigne presque plus du
+	--      vigile (il court de travers, revient ou s'arrête : la part de sa marche qui l'éloigne est sous EngageSide), ou
+	--      vient de tourner : sa course a changé de plus de TurnJump degrés d'un coup il y a TurnMemory s au plus, ou a
+	--      tourné d'au moins EngageTurn degrés depuis qu'il ne court plus droit (rotation d'au moins TurnMin rad/s, relevée
+	--      sur TurnWindow s). Ce test ne regarde que la course du voleur : celui qui court tout droit garde la loi V3.
+	--      Il reste engagé tant que le voleur tourne encore ou ne fuit pas droit devant lui (part sous EngageAway) ; il
+	--      lâche ReleaseSeconds s après (ou au-delà de RangeRelease × la portée, ou dès qu'un mur les sépare) et rejoint
+	--      le vrai vigile à ReturnSpeed studs/s (au moins ReturnRate × l'écart par seconde) ;
+	--   3. engagé, il court vers le point d'interception : le plus tôt où, à la vitesse du duel, il touche le voleur sur
+	--      sa course prévue (cap, vitesse et rotation du moment ; l'arc est prolongé TurnHorizon s au plus, puis tout droit ;
+	--      recherche sur MeetSeconds s, par pas de MeetStep s). Il prend donc l'intérieur des courbes. Sans rencontre
+	--      possible (voleur aussi rapide qui s'éloigne), il vise LeadSeconds s devant le voleur ; c'est la course qui
+	--      décide : aucun seuil de largeur ;
+	--   4. ses moyens sont ceux du vigile : la vitesse du duel (celle de la loi V3 pour un voleur qui ne fuit plus :
+	--      max(sa base, la marche du voleur), CloseFactor compris sous le panneau ; publiée par le serveur dans l'attribut
+	--      ChaseCloseSpeed du modèle) et une accélération bornée à vitesse ÷ AccelSeconds dans toutes les directions (pas en
+	--      travers compris : à 50 studs/s, 417 studs/s² ; il tourne sans ralentir sur un rayon de vitesse × AccelSeconds, 6 studs à
+	--      50 studs/s, et fait demi-tour en freinant puis en repartant, en 0,24 s) ;
+	--      son corps tourne d'au plus TurnRate degrés par seconde (affichage) ;
+	--   5. il n'entre jamais de lui-même à moins de ClientView.Display.MinGap studs du voleur (il s'y arrête net : le
+	--      contact), ne traverse ni mur ni rayon (il s'arrête WallMargin studs avant), ne s'écarte jamais du vrai vigile de
+	--      plus de max(OffsetMin, OffsetSeconds × sa vitesse) studs (sauf pour ne pas traverser le joueur en revenant vers
+	--      lui : il reste alors au contact) ni de l'autre côté d'un mur vu de lui ;
+	--   6. le vrai vigile court à la vitesse du duel vers la place où le fantôme sera dans le retard compensé + AimAhead s
+	--      (voleur supposé garder sa course) : dès que le joueur garde sa course un retard durant, les deux se
+	--      confondent ; ni distance de croisière ni arrêt net anticipé (ClientView.Imminent, Brake) tant qu'il est engagé ;
+	--   7. capture : les règles d'avant, jugées sur la place du fantôme rejoué par le serveur (portée de contact de face
+	--      ClientView.ContactReach ; au croisement, le corps : portée d'épaule mesurée, Chase.Intercept.ThiefHalfWidth,
+	--      SideReachMax), jamais sans ligne libre (CatchReach.CanTouch). Chez le joueur, sa marche est retenue au contact
+	--      du fantôme, HoldSlack studs plus tôt que la portée du serveur, jusqu'à l'arrivée de la capture ; le voleur ainsi
+	--      retenu est attrapé dans cette forme, 2 × HoldSlack plus large. Voleur à l'arrêt depuis StillSeconds s : la capture
+	--      est décidée quand le fantôme est à un retard compensé du contact (elle arrive au contact visible), et chez le
+	--      joueur sa marche est retenue dès ce moment (repartir plus tôt reste une vraie fuite).
+	Close = {
+		RangeFactor = 1.25, -- V0 Cantin 07/12 soir : × la distance de croisière de la loi V3 (portée de l'interception)
+		RangeRelease = 1.2, -- V0 Cantin 07/12 soir : × la portée ; engagé, il ne lâche qu'au-delà
+		EngageSide = 0.5, -- V0 Cantin 07/12 soir (= V3.FleeLow) : part de sa marche qui l'éloigne sous laquelle il « ne fuit plus »
+		EngageAway = 0.9, -- V0 Cantin 07/12 soir (= V3.FleeHigh) : part au-dessus de laquelle il « fuit droit devant lui »
+		EngageTurn = 25, -- V0 Cantin 07/12 soir (degrés) : sa course a tourné d'autant = « il vient de tourner »
+		ConfirmSeconds = 0.06, -- V0 Cantin 07/12 soir (s) : conditions réunies depuis ce temps (environ 4 images)
+		ReleaseSeconds = 0.25, -- V0 Cantin 07/12 soir (s) : il lâche après ce temps de fuite droite
+		TurnWindow = 0.15, -- V0 Cantin 07/12 soir (s) : la rotation de sa course est relevée sur ce temps
+		TurnMinSpan = 0.03, -- s : en dessous, pas encore de rotation mesurée
+		TurnMin = 0.5, -- V0 Cantin 07/12 soir (rad/s, 29°/s) : en dessous, il ne « tourne » pas
+		TurnMax = 10, -- rad/s : borne de la rotation relevée
+		TurnJump = 60, -- V0 Cantin 07/12 soir (degrés) : changement de cap d'un pas à l'autre compté comme un demi-tour
+		TurnMemory = 0.4, -- V0 Cantin 07/12 soir (s) : un demi-tour compte comme « il vient de tourner » pendant ce temps
+		TurnHorizon = 0.5, -- V0 Cantin 07/12 soir (s) : sa courbe est prolongée au plus ce temps, puis tout droit
+		MeetSeconds = 1.5, -- V0 Cantin 07/12 soir (s) : l'interception est cherchée au plus aussi loin dans sa course
+		MeetStep = 1 / 30, -- s : pas de cette recherche
+		LeadSeconds = 0.35, -- V0 Cantin 07/12 soir (s) : sans interception possible, il vise aussi loin devant le voleur
+		AccelSeconds = 0.12, -- V0 Cantin 07/12 soir (s) : temps pour prendre sa vitesse (accélération = vitesse ÷ ce temps)
+		TurnRate = 540, -- V0 Cantin 07/12 soir (degrés/s) : rotation de son corps à l'écran
+		WallMargin = 1.5, -- V0 Cantin 07/12 soir (studs) : il s'arrête aussi loin d'un mur (demi-torse du grand vigile)
+		OffsetMin = 10, -- V0 Cantin 07/12 soir (studs) : écart permis entre le fantôme et le vrai vigile, au moins
+		OffsetSeconds = 0.4, -- V0 Cantin 07/12 soir (s) : ou ce temps de sa course (40 studs à 100 studs/s)
+		ReturnSpeed = 40, -- V0 Cantin 07/12 soir (studs/s) : retour du fantôme sur le vrai vigile
+		ReturnRate = 6, -- V0 Cantin 07/12 soir (par seconde) : un grand écart fond plus vite
+		HoldSlack = 0.25, -- V0 Cantin 07/12 soir (studs) : la retenue chez le joueur dépasse d'autant la portée du serveur
+		StillSeconds = 0.1, -- V0 Cantin 07/12 soir (s) : voleur à l'arrêt depuis ce temps (comme StopCatch.StillSeconds)
+		AimAhead = 0.2, -- V0 Cantin 07/12 soir (s) : le vrai vigile vise la place du fantôme dans le retard compensé + ceci
+		ForecastStep = 1 / 30, -- s : pas du calcul de cette place
+		ArriveSlack = 1.5, -- V0 Cantin 07/12 soir (studs) : fantôme au contact, vrai vigile aussi près de lui : arrêt net
+		-- Le vrai vigile, parti là où la ligne droite le menait, court plus vite que la vitesse du duel pour revenir sous
+		-- son fantôme : + CatchupGain × l'écart à la place où il devrait être (par seconde), au plus CatchupMax × la vitesse
+		-- du duel. Ce surplus ne déplace pas le fantôme (la course se joue à la vitesse du duel) : il réduit seulement
+		-- l'écart entre ce que voient le joueur poursuivi et les autres.
+		CatchupGain = 1.5, -- V0 Cantin 07/12 soir (par seconde ; comme V3.ReturnGain)
+		CatchupMax = 0.5, -- V0 Cantin 07/12 soir : part de la vitesse du duel
+		-- Chez le joueur attrapé, le fantôme finit sa charge et reste au contact HoldSeconds s (l'image ne repart pas vers le
+		-- vrai vigile : c'est lui qui la rejoint, Guard/Close.Settle) ; puis ce qui reste d'écart fond comme d'habitude.
+		HoldSeconds = 1.5, -- V0 Cantin 07/12 soir (s)
+		-- Relevé [ChaseLog] (temporaire) : une ligne par contact ou quasi-contact, quand le voleur passe à LogNear × la
+		-- portée d'épaule de la place jugée (ou est attrapé).
+		LogNear = 1.5,
+	},
 	-- Vague 72 (a241, L-219 point 2, Clément : « je casse la boutique, je rentre, je ressors : pas de poursuite ») :
 	-- un intrus (entré dans Bounds après la casse) qui en ressort SANS objet avant la fin du chrono « HEIST » est
 	-- poursuivi tout de suite par le vigile du magasin (GuardService.ChaseIntruder, depuis le GuardSpawn), comme
