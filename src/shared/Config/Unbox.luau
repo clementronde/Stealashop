@@ -425,7 +425,8 @@ local Unbox = {
 		-- V0 Cantin 06/12, valeurs d'aperçu (rythme et fréquence des feintes à choisir en Play). Colis de rayon de magasin
 		-- PNJ seulement : à la place des silhouettes, des objets pris parmi ceux des zones d'avant (zone 1 : ceux de la
 		-- zone 1), de plus en plus vite, puis l'objet gagné (celui du serveur). Tout tient dans le temps des silhouettes
-		-- (UnboxPlan.rollWindow : même durée, même instant de révélation).
+		-- (UnboxPlan.rollWindow : même durée, même instant de révélation), sauf avec la règle Slow plus bas (Cantin 07/12 :
+		-- la phase s'allonge là où ce temps ne suffit pas à 8 objets lisibles).
 		-- Retour de Cantin (06/12, « il faut que ça garde l'animation de base ») : tout le reste est l'animation des
 		-- silhouettes, avec leurs réglages (SilhouetteFit, SilhouetteGrow, SilhouetteShake, SilhouetteSound, SuspenseSound,
 		-- Fx.Silhouette, Fx.Puff, Fx.Overexpose, Zoom…, Edge…) : le colis éclate et disparaît, les objets passent à la
@@ -452,6 +453,28 @@ local Unbox = {
 			JoltHop = 0.35, -- studs, sursaut de l'objet posé de la feinte…
 			JoltTime = 0.12, -- s, … monté et retombé en ce temps, à la fin de sa pause (au plus la moitié de la pause)
 			JoltSound = "Unbox_Kick", -- au sursaut
+			-- V0 Cantin 07/12 (« l'animation des items qui défilent : on ne voit pas bien tous les items qui pop, c'est trop
+			-- rapide » ; choix B : la révélation dure un peu plus longtemps, 8 objets bien lisibles). Règle de durée du
+			-- défilement, sous Features.UnboxItemRoll / UnboxItemRollDev (UnboxPlan.rollSlow, UnboxPlan.roll) ; interrupteur :
+			-- Slow.Enabled (false : le défilement d'avant, exactement, tout dans le temps des silhouettes).
+			-- Allumé : toujours Count objets (aucun retiré, MinCount ne sert plus, plus rien d'accéléré) ; le premier reste au
+			-- moins FirstInterval, chaque autre au moins MinInterval (les objets d'après la feinte : MinInterval), l'objet gagné
+			-- Land ; entre les deux, la même accélération (Curve), de FirstInterval à MinInterval ; la feinte garde sa pause
+			-- entière (FeintPause). La phase dure max(temps des silhouettes, temps nécessaire) : elle ne s'allonge que là où
+			-- le temps des silhouettes ne suffit pas, et tout ce qui suit (surexposition, révélation, carte, cote, son de
+			-- récompense, fin, RevealDone) est décalé d'autant ; les plafonds du serveur et du client montent du plus long
+			-- allongement (UnboxPlan.longest). Temps en trop (Légendaire et plus) : au premier objet, comme avant.
+			-- Squeeze = true : quand le temps des silhouettes est plus court que la courbe entière (0,40 → 0,15 s : 1,96 s
+			-- + Land), les intervalles du milieu se resserrent d'abord vers MinInterval, et la phase ne s'allonge que s'ils y
+			-- sont tous : sans feinte, + 0,90 s en Commun, + 0,45 s en Peu commun, rien à partir de Rare (0,40 s puis
+			-- 6 × 0,15 s en Commun, Peu commun et Rare). false : la courbe entière partout, la phase s'allonge d'autant
+			-- (sans feinte : + 1,56 s en Commun, + 1,11 s en Peu commun, + 0,66 s en Rare, + 0,21 s en Épique).
+			Slow = {
+				Enabled = true, -- interrupteur de la règle (V0 Cantin 07/12)
+				FirstInterval = 0.40, -- s, le premier objet reste au moins ceci (avant : 0,32, accéléré en Commun)
+				MinInterval = 0.15, -- s, plus aucun intervalle en dessous (avant : 0,09 ou moins)
+				Squeeze = true, -- V0 : resserrer la courbe avant d'allonger la phase (voir plus haut)
+			},
 		},
 		SilhouetteSound = "Unbox_Silhouette", -- L-229
 		SuspenseSound = "Unbox_Suspense", -- L-229
