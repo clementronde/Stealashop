@@ -26,8 +26,8 @@
 --   ToolService.GetHitDamage(player) -> number
 --       Dégâts par coup (v2, Cantin 2026-11-14) = puissance de l'outil équipé × M aura : c'est la
 --       « Strength » du HUD et des panneaux. Plus de Force. 0 tant que le profil n'est pas chargé.
---       L-645 (Features.AurasRemoved, Config/AuraMerge) : puissance compensée de l'outil (× l'aura du kit de sa zone),
---       sans multiplicateur d'aura.
+--       L-645 (Features.AurasRemoved, Config/AuraMerge) : puissance compensée de l'outil (× l'aura du kit de sa zone, à la
+--       place du multiplicateur d'aura), sans aura.
 --   ToolService.GetAuraMultiplier(player) -> number
 --       Point d'accroche : renvoie 1. CosmeticService le remplace par le multiplicateur de
 --       l'aura équipée (ToolService.GetAuraMultiplier = function(player) ... end).
@@ -114,6 +114,14 @@ local function equippedDef(data: Data): ToolDef
 end
 
 local function auraMultiplier(player: Player): number
+	-- L-645 (Features.AurasRemoved, Config/AuraMerge, lu à chaque coup) : auras retirées, plus de multiplicateur d'aura ;
+	-- à sa place, la compensation de l'arme équipée (l'aura du kit de sa zone, AuraMerge.ZoneMultiplier) : un coup vaut
+	-- alors la puissance compensée de l'arme (AuraMerge.ToolPower), calculée de la même façon.
+	if AuraMerge ~= nil and AuraMerge.On() then
+		local data = DataService.Get(player)
+		local def = if data then equippedDef(data) else Tools.ById[Tools.DefaultId]
+		return AuraMerge.ZoneMultiplier(def.TargetZones[1])
+	end
 	local ok, value = pcall(ToolService.GetAuraMultiplier, player)
 	if ok and type(value) == "number" and value > 0 and value < math.huge then
 		return value
@@ -329,11 +337,7 @@ function ToolService.GetHitDamage(player: Player): number
 	if data == nil then
 		return 0
 	end
-	-- L-645 (Features.AurasRemoved, lu à chaque coup) : puissance compensée de l'arme (Config/AuraMerge.ToolPower) et plus
-	-- aucun multiplicateur d'aura. Coupé : Power × M aura, la ligne d'avant, inchangée.
-	if AuraMerge ~= nil and AuraMerge.On() then
-		return Formulas.HitDamage(AuraMerge.ToolPower(equippedDef(data)), 1)
-	end
+	-- L-645 : auras retirées, auraMultiplier rend la compensation de l'arme (voir plus haut) : Power × M de sa zone.
 	return Formulas.HitDamage(equippedDef(data).Power, auraMultiplier(player))
 end
 
