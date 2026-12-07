@@ -37,9 +37,22 @@
 -- la marche est rendue ; sans capture, pas de nouvelle retenue avant Cooldown s. Rien n'est envoyé au serveur, qui
 -- décide seul : un client sans cette retenue est attrapé quand même, il voit seulement la capture arriver plus loin.
 --
+-- Cantin 07/12 (Features.ChaseIntercept, Config/Chase.Intercept ; calcul : Shared/ChaseIntercept, le même que le serveur,
+-- Guard/Intercept) : quand ce joueur revient vers son vigile, le croisement a lieu chez lui 0,25 s après son demi-tour,
+-- avant que la réaction du vrai vigile puisse s'afficher (retard compensé). Son image fait donc ici les pas de côté qui
+-- ferment le passage (stepIntercept : la place donnée à l'image freinée se décale vers la course du joueur, jamais à
+-- travers un mur), et la retenue au contact suit la forme du corps (de face : ContactHold.Reach ; à l'épaule : la portée
+-- d'épaule du serveur + HoldSlack). Le serveur juge la même place décalée : la capture arrive au contact.
+-- Cantin 07/12 (Features.ChaseStopCatch, Config/Chase.StopCatch) : joueur à l'arrêt, image du vigile qui vient sur lui :
+-- sa marche est retenue dès que sa capture est jouée (ChaseIntercept.Committed : le serveur la décide sur son état d'un
+-- retard plus tôt), pour qu'elle arrive au contact visible même s'il repart au dernier instant.
+-- Interrupteurs coupés ou module absent : l'image et la retenue d'avant.
+--
 -- API (client) :
 --   GuardViewController.GetOffset(model) -> Vector3   écart place affichée − vraie place (0 si aucun)
 --   GuardViewController.IsHeld() -> boolean           la marche du joueur est-elle retenue (contact) ?
+--   GuardViewController.GetIntercept(model) -> (boolean, number)   interception en cours chez ce joueur, pas de côté (studs)
+--   GuardViewController.GetGap(model) -> number?      distance joueur − image au dernier pas de l'image (relevé)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -49,12 +62,24 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GuardView = require(Shared:WaitForChild("GuardView"))
 local ChaseV3 = require(Shared:WaitForChild("ChaseV3")) -- a443 : seulement avec la poursuite V3 (Features.ChaseV3, ChaseV3Dev)
+-- Cantin 07/12 (Features.ChaseIntercept et ChaseStopCatch, Shared/ChaseIntercept) : le calcul partagé avec le serveur
+-- (pas de côté de l'image quand le joueur revient vers son vigile, retenue à la forme du corps, joueur à l'arrêt). Chargé
+-- s'il est là (bancs à liste de modules fixe : sans) ; absent ou interrupteurs coupés : l'image et la retenue d'avant.
+local ChaseIntercept: any = (function(): any
+	local module = Shared:FindFirstChild("ChaseIntercept")
+	if module == nil then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 
 -- Mêmes noms que dans GuardService (serveur) et ChaseController : les changer dans les trois fichiers.
 local ACTIVE_FOLDER = "ActiveGuards"
 local TARGET_ATTRIBUTE = "TargetUserId"
 local LAW_ATTRIBUTE = "ChaseLaw" -- a443 : poursuivant en poursuite V3, en course (même nom dans GuardService)
 local HOLD_STEP = "GuardContactHold"
+local COMMIT_KNEE = 2 -- Cantin 07/12 : second rayon de la retenue d'avance, à cette hauteur sous le HumanoidRootPart (studs)
 
 local IS_STUDIO = RunService:IsStudio()
 
@@ -70,6 +95,15 @@ type Entry = {
 	releasing: boolean, -- cible perdue : suivi arrêté dès que l'écart est nul
 	applied: boolean,
 	offset: Vector3,
+	-- Cantin 07/12 (Shared/ChaseIntercept) :
+	intercept: any?, -- état de l'interception (pas de côté de l'image), nil tant qu'il n'y en a pas eu
+	side: number, -- pas de côté en cours (studs ; relevé)
+	before: Vector3?, -- écart joueur − image à l'image d'avant (retenue balayée sur le corps)
+	half: number?, -- demi-largeur du vigile, bras compris
+	lastGap: number?, -- distance joueur − image à l'image d'avant
+	lastPlace: Vector3?, -- place de l'image à l'image d'avant
+	closing: number, -- vitesse à laquelle l'image approche du joueur, lissée (studs/s)
+	toward: boolean, -- l'image vient vers le joueur (sa course fait moins de 45° avec la droite vers lui)
 }
 
 local GuardViewController = {}
@@ -85,6 +119,13 @@ local hold: any = nil -- Config/Chase.V3.ContactHold, allumé
 local holdUntil = 0 -- fin de la retenue en cours (os.clock)
 local holdAgainAt = 0 -- pas de nouvelle retenue avant
 local holdBound = false
+-- Cantin 07/12 (Shared/ChaseIntercept) : portée de contact du serveur (Chase.ClientView.ContactReach, sinon la portée du
+-- vigile), vitesse sous laquelle le joueur est « à l'arrêt » (Chase.ClientView.StillSpeed), depuis quand il l'est, et
+-- les rayons du pas de côté (jamais à travers un mur).
+local serverReach = 4
+local stillSpeed = 0
+local stillSince: number? = nil
+local sideParams: RaycastParams? = nil
 
 local function note(key: string, message: string)
 	if IS_STUDIO and not warned[key] then
@@ -193,22 +234,152 @@ local function releaseHold()
 	end
 end
 
+-- Cantin 07/12 (Shared/ChaseIntercept) : course du joueur à plat, bornée à sa marche (comme le serveur la lit), et sa marche.
+local function localCourse(mine: BasePart): (Vector3, number)
+	local humanoid = localHumanoid()
+	local walk = if humanoid then humanoid.WalkSpeed else 0
+	local velocity = mine.AssemblyLinearVelocity
+	local course = Vector3.new(velocity.X, 0, velocity.Z)
+	local speed = course.Magnitude
+	if speed ~= speed or walk ~= walk or walk <= 0 then
+		return Vector3.zero, 0
+	end
+	return if speed > walk then course * (walk / speed) else course, walk
+end
+
+-- Part libre du segment [from, to] avant un mur (nil : libre) : le pas de côté de l'image ne traverse pas le décor. Les
+-- personnages et les vigiles ne comptent pas, ni les pièces sans collision (comme les rayons du serveur).
+local function sideBlock(from: Vector3, to: Vector3): number?
+	local direction = to - from
+	local length = direction.Magnitude
+	if length < 1e-3 then
+		return nil
+	end
+	local params = sideParams
+	if params == nil then
+		local fresh = RaycastParams.new()
+		fresh.FilterType = Enum.RaycastFilterType.Exclude
+		fresh.RespectCanCollide = true
+		fresh.IgnoreWater = true
+		sideParams = fresh
+		params = fresh
+	end
+	local ignored: { Instance } = {}
+	local folder = Workspace:FindFirstChild(ACTIVE_FOLDER)
+	if folder then
+		table.insert(ignored, folder)
+	end
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		if character then
+			table.insert(ignored, character)
+		end
+	end
+	(params :: RaycastParams).FilterDescendantsInstances = ignored
+	local hit = Workspace:Raycast(from, direction, params :: RaycastParams)
+	return if hit then math.clamp((hit.Position - from).Magnitude / length, 0, 1) else nil
+end
+
+-- Cantin 07/12 (Features.ChaseIntercept) : pas de côté de l'image du vigile quand ce joueur revient vers lui : le calcul
+-- de Shared/ChaseIntercept.Step, celui que le serveur fait pour la place qu'il juge (Guard/Intercept), avec la course du
+-- joueur et la vraie place du vigile telles qu'elles sont ici. Rend l'écart à ajouter à la vraie place (studs) et si une
+-- interception est en cours. Coupé, hors poursuite V3 ou module absent : 0 (l'écart en cours refond d'abord).
+local function stepIntercept(entry: Entry, real: Vector3, mine: BasePart?, dt: number, chasing: boolean): (number, number, boolean)
+	if ChaseIntercept == nil then
+		return 0, 0, false
+	end
+	local on = chasing and mine ~= nil and ChaseIntercept.On() == true
+	local state = entry.intercept
+	if state == nil then
+		if not on then
+			return 0, 0, false
+		end
+		state = ChaseIntercept.New()
+		entry.intercept = state
+	end
+	local cfg = ChaseIntercept.Config()
+	local offset: Vector3
+	if on and mine then
+		local course, walk = localCourse(mine)
+		offset = ChaseIntercept.Step(state, cfg, os.clock(), dt, mine.Position, course, walk, real, sideBlock)
+	else
+		-- Plus de poursuite, ou interrupteur coupé en route : plus de retour vers lui, le pas de côté refond.
+		offset = ChaseIntercept.Step(state, cfg, os.clock(), dt, real, Vector3.zero, 0, real, nil)
+		if state.active ~= true and offset.Magnitude < 1e-6 then
+			entry.intercept = nil
+		end
+	end
+	entry.side = offset.Magnitude
+	return offset.X, offset.Z, state.active == true
+end
+
+-- Rien entre l'image du vigile (x, z) et ce joueur, à la hauteur de son HumanoidRootPart et COMMIT_KNEE studs plus bas :
+-- un mur, un rayon ou un meuble bas entre eux, et la retenue d'avance du joueur à l'arrêt n'a pas lieu (le serveur
+-- n'attrape pas à travers, CatchReach.CanTouch ; le vigile doit d'abord contourner).
+local function clearTo(x: number, z: number, at: Vector3): boolean
+	local from = Vector3.new(x, at.Y, z)
+	local low = Vector3.new(0, COMMIT_KNEE, 0)
+	return sideBlock(from, at) == nil and sideBlock(from - low, at - low) == nil
+end
+
+-- Portée d'épaule de la retenue : celle du serveur (demi-largeur du vigile, bras compris, + celle du joueur) + HoldSlack.
+local function holdSide(entry: Entry): number
+	local cfg = ChaseIntercept.Config()
+	local half = entry.half
+	if half == nil then
+		half = ChaseIntercept.HalfWidth(entry.model, cfg)
+		entry.half = half
+	end
+	return ChaseIntercept.SideReach(cfg, half :: number, serverReach) + number(cfg.HoldSlack, 0)
+end
+
 -- a443 (Chase.V3.ContactHold) : l'image du vigile (x, z, hauteur y) touche-t-elle ce joueur ? Alors sa marche est retenue.
-local function checkContact(x: number, z: number, y: number, mine: BasePart)
+-- Cantin 07/12 (Shared/ChaseIntercept ; `entry` donné) : pendant une interception (`intercepting`), le contact se mesure
+-- sur le corps du vigile, balayé entre deux images (de face : Reach ; à l'épaule : holdSide) ; joueur à l'arrêt
+-- (Features.ChaseStopCatch) : retenu dès que sa capture est jouée (ChaseIntercept.Committed), avant le contact, quand
+-- rien ne les sépare (clearTo).
+local function checkContact(x: number, z: number, y: number, mine: BasePart, entry: Entry?, intercepting: boolean?)
 	local now = os.clock()
+	local at = mine.Position
+	local offset = Vector3.new(at.X - x, 0, at.Z - z)
+	local before: Vector3? = nil
+	if entry then
+		before = entry.before
+		entry.before = offset
+	end
 	if hold == nil or now < holdUntil or now < holdAgainAt then
 		return
 	end
-	local at = mine.Position
 	local reach = number(hold.Reach, 0)
-	if math.abs(y - at.Y) > number(display.HeightMax, math.huge) or (x - at.X) ^ 2 + (z - at.Z) ^ 2 > reach * reach then
+	if math.abs(y - at.Y) > number(display.HeightMax, math.huge) then
+		return
+	end
+	local seconds = number(hold.Seconds, 0)
+	local touch = offset.X ^ 2 + offset.Z ^ 2 <= reach * reach
+	if not touch and entry and ChaseIntercept ~= nil then
+		if intercepting and before then
+			-- À l'épaule, hors du cercle : seulement si rien ne les sépare (le serveur n'attrape pas à travers un rayon).
+			touch = ChaseIntercept.Touch(before, offset, reach, holdSide(entry)) == true and clearTo(x, z, at)
+		end
+		local since = stillSince
+		if not touch and since ~= nil and entry.toward and ChaseIntercept.StopOn() == true then
+			local okPing, ping = pcall(function(): number
+				return localPlayer:GetNetworkPing()
+			end)
+			local oneWay = if okPing and type(ping) == "number" then ping else 0
+			if ChaseIntercept.Committed(now - since, offset.Magnitude, serverReach, entry.closing, oneWay) == true and clearTo(x, z, at) then
+				touch = true
+				seconds = math.max(seconds, ChaseIntercept.Lag(oneWay) + 0.2) -- jusqu'à l'arrivée de la capture
+			end
+		end
+	end
+	if not touch then
 		return
 	end
 	local humanoid = localHumanoid()
 	if humanoid == nil or humanoid.WalkSpeed <= 0 then
 		return -- déjà immobilisé (capture en cours)
 	end
-	local seconds = number(hold.Seconds, 0)
 	if seconds <= 0 then
 		return
 	end
@@ -270,16 +441,38 @@ local function stepEntry(entry: Entry, dt: number, mine: BasePart?): boolean
 		note(`root:{entry.model.Name}`, `{entry.model.Name} : {reason}, image non freinée`)
 		GuardView.Reset(entry.state)
 		restore(entry)
+		entry.lastGap, entry.lastPlace = nil, nil -- Cantin 07/12 : plus d'image suivie (GetGap : nil)
 		if contact and mine then
 			checkContact(real.X, real.Z, real.Y, mine)
 		end
 		return true
 	end
-	local x, z = GuardView.Step(entry.state, display, real.X, real.Z, px, pz, dt, constrained)
+	-- Cantin 07/12 (Features.ChaseIntercept) : quand ce joueur revient vers son vigile, la place donnée à l'image freinée
+	-- fait un pas de côté vers sa course (stepIntercept) ; les règles de l'image restent (jamais dans le joueur ; devant
+	-- lui tant que le vrai vigile l'a dépassé). Hors interception : 0, rien ne change.
+	local sx, sz, intercepting = stepIntercept(entry, real, mine, dt, contact)
+	local x, z = GuardView.Step(entry.state, display, real.X + sx, real.Z + sz, px, pz, dt, constrained)
+	if mine and ChaseIntercept ~= nil then
+		-- Vitesse à laquelle l'image approche du joueur, et si elle vient vers lui (joueur à l'arrêt : checkContact).
+		local gap = math.sqrt((px - x) ^ 2 + (pz - z) ^ 2)
+		local place = Vector3.new(x, 0, z)
+		local lastGap, lastPlace = entry.lastGap, entry.lastPlace
+		if lastGap ~= nil and lastPlace ~= nil and dt > 1e-4 then
+			local rate = math.max((lastGap - gap) / dt, 0)
+			entry.closing = entry.closing * 0.5 + rate * 0.5
+			entry.toward = rate > 1 and rate >= 0.7 * (place - lastPlace).Magnitude / dt
+		end
+		entry.lastGap, entry.lastPlace = gap, place
+	else
+		entry.lastGap, entry.lastPlace = nil, nil
+	end
 	if contact and mine then
-		checkContact(x, z, real.Y, mine) -- a443 (Chase.V3.ContactHold)
+		checkContact(x, z, real.Y, mine, entry, intercepting) -- a443 (Chase.V3.ContactHold)
+	else
+		entry.before = nil
 	end
 	local ox, oz = GuardView.Offset(entry.state)
+	ox, oz = ox + sx, oz + sz -- écart de l'image à la vraie place : freinage + pas de côté
 	if ox == 0 and oz == 0 then
 		restore(entry)
 		return true
@@ -305,6 +498,19 @@ end
 
 local function step(dt: number)
 	local mine = localRoot()
+	if ChaseIntercept ~= nil then
+		-- Cantin 07/12 (Features.ChaseStopCatch) : depuis quand ce joueur est à l'arrêt (vitesse à plat sous StillSpeed).
+		local still = false
+		if mine then
+			local velocity = mine.AssemblyLinearVelocity
+			still = velocity.X * velocity.X + velocity.Z * velocity.Z < stillSpeed * stillSpeed
+		end
+		if not still then
+			stillSince = nil
+		elseif stillSince == nil then
+			stillSince = os.clock()
+		end
+	end
 	for model, entry in entries do
 		if model.Parent == nil or entry.root.Parent == nil then
 			forget(model)
@@ -344,8 +550,12 @@ local function follow(model: Model)
 		releasing = false,
 		applied = false,
 		offset = Vector3.zero,
+		side = 0,
+		closing = 0,
+		toward = false,
 	}
 	if stepConnection == nil then
+		stillSince = nil -- Cantin 07/12 : le suivi reprend, l'arrêt du joueur se compte à partir de maintenant
 		stepConnection = RunService.RenderStepped:Connect(step)
 	end
 end
@@ -416,6 +626,21 @@ function GuardViewController.IsHeld(): boolean
 	return holdBound and os.clock() < holdUntil
 end
 
+-- Cantin 07/12 (relevé [ChaseLogClient], ChaseLogController) : interception en cours pour ce vigile chez ce joueur, et
+-- pas de côté de son image (studs).
+function GuardViewController.GetIntercept(model: Model?): (boolean, number)
+	local entry = if model then entries[model] else nil
+	local state = if entry then entry.intercept else nil
+	return state ~= nil and state.active == true, if entry then entry.side else 0
+end
+
+-- Cantin 07/12 (relevé [ChaseLogClient]) : distance à plat entre ce joueur et l'image de ce vigile, telle qu'elle a été
+-- calculée au dernier pas de l'image (les deux places lues au même instant) ; nil si elle n'est pas suivie.
+function GuardViewController.GetGap(model: Model?): number?
+	local entry = if model then entries[model] else nil
+	return if entry then entry.lastGap else nil
+end
+
 function GuardViewController.Start()
 	local chase = require(Shared:WaitForChild("Config"):WaitForChild("Chase") :: ModuleScript) :: any
 	local view = chase.ClientView
@@ -427,6 +652,16 @@ function GuardViewController.Start()
 	local v3 = chase.V3
 	local contact = if type(v3) == "table" then v3.ContactHold else nil
 	hold = if type(contact) == "table" and contact.Enabled == true then contact else nil -- a443
+	-- Cantin 07/12 (Shared/ChaseIntercept) : portée de contact du serveur (ContactReach, sinon Balance.Guard.CatchDistance)
+	-- et seuil du joueur « à l'arrêt ».
+	local balanceModule = Shared:WaitForChild("Config"):FindFirstChild("Balance")
+	local okBalance: boolean, balance: any = false, nil
+	if balanceModule then
+		okBalance, balance = pcall(require, balanceModule :: any)
+	end
+	local catchDistance: any = if okBalance and type(balance) == "table" and type(balance.Guard) == "table" then balance.Guard.CatchDistance else nil
+	serverReach = number(view.ContactReach, number(catchDistance, 4))
+	stillSpeed = number(view.StillSpeed, 0)
 	local ok, err = pcall(function(): boolean
 		local folder = Workspace:FindFirstChild(ACTIVE_FOLDER)
 		if folder then

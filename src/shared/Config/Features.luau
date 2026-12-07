@@ -67,6 +67,29 @@ local Features = {
 	ChaseCloseFactor = false,
 	-- La même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
 	ChaseCloseFactorDev = true,
+	-- Cantin (07/12 : « quand je fais demi-tour, je veux qu'il vienne à ma rencontre […] si je reviens légèrement sur sa
+	-- gauche, je veux le voir faire les quelques pas de côté qui me ferment le passage ») : poursuite V3 du vigile de
+	-- magasin de jour, voleur qui revient vers lui (Shared/ChaseIntercept, Guard/Intercept, Config/Chase.Intercept). Le
+	-- changement de direction est reconnu après Intercept.ConfirmSeconds s ; le vigile vise alors un point de rendez-vous
+	-- devant lui (plus la position estimée, qui passait derrière lui avant le croisement) et garde sa vitesse ; son image
+	-- chez le joueur poursuivi (GuardViewController) et la place que le serveur juge font le même pas de côté vers la
+	-- course du voleur (SideStepMax studs au plus) ; au croisement, la capture se mesure sur le corps du vigile (de face :
+	-- la portée de contact, inchangée ; à l'épaule : sa demi-largeur réelle, bras compris, plus celle du joueur). La
+	-- portée de capture hors croisement ne change pas. Lu à chaque pas (Shared/LiveFeatures). Éteint en PROD (décision
+	-- C2) ; false = la poursuite d'avant, exactement.
+	ChaseIntercept = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ChaseInterceptDev = true,
+	-- Cantin (07/12 : « quand je m'arrête, je veux qu'il termine sa charge. En terrain dégagé, il doit arriver sur moi et
+	-- m'attraper au contact visible ») : poursuite V3 du vigile de magasin de jour, voleur à l'arrêt (Guard/StopCatch,
+	-- Config/Chase.StopCatch). La capture est décidée quand elle arrivera chez le joueur au moment où il verra le vigile au
+	-- contact (place du vigile ClientView.DisplaySeconds s plus tôt), au lieu d'attendre tout le retard compensé (0,22 s
+	-- + 2 × ping de moins) ; près d'un rayon, du même côté que lui, le vigile finit son approche tout droit ; sa vitesse
+	-- horizontale juste avant le freinage est relevée (journal, et projection du ragdoll si StopCatch.ThrowWithCharge).
+	-- Lu à chaque pas (Shared/LiveFeatures). Éteint en PROD (décision C2) ; false = la capture d'avant, exactement.
+	ChaseStopCatch = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ChaseStopCatchDev = true,
 	-- 01/12 (Cantin : « enlève la collision des bots qui se baladent dans la map ») : les joueurs traversent les témoins
 	-- (PNJ qui se promènent dans le couloir ; Npc/NpcAvoid, groupe Witness.Avoid.Group). Éteint en PROD (décision C2).
 	WitnessGhost = false,

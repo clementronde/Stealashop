@@ -401,6 +401,96 @@ local Chase = {
 			Police = true, -- policier appelé par un témoin
 		},
 	},
+	-- V0 Cantin 07/12 (« quand je fais demi-tour, je veux qu'il vienne à ma rencontre […] il doit réagir dès que mon
+	-- changement de direction est confirmé, avancer vers l'endroit où nos trajectoires vont se croiser et m'attraper au
+	-- passage. Si je reviens légèrement sur sa gauche, je veux le voir faire les quelques pas de côté qui me ferment le
+	-- passage […] Un crochet assez large pour le contourner doit rester une vraie esquive ») : Features.ChaseIntercept /
+	-- ChaseInterceptDev ; Shared/ChaseIntercept (calcul, serveur et client), Guard/Intercept (serveur),
+	-- GuardViewController (client). Poursuite V3 du vigile de magasin de jour seulement.
+	-- Causes lues dans le code (banc intercept, scénarios « …off ») : à la première image où le serveur apprend le
+	-- demi-tour, la position estimée du voleur recule de 2 × sa marche × le retard compensé (68 studs à 100 studs/s) :
+	-- dès que cette longueur dépasse la distance de croisière (toujours au-dessus de 36 studs/s en Studio), elle passe
+	-- DERRIÈRE le vigile avant le croisement ; il visait ce point (et même au-delà : AimLeadSeconds) et la loi le croyait
+	-- en fuite, écart sous D : il se retournait à sa vitesse de base. La capture « croisé » ne comptait qu'à ContactReach
+	-- (3) studs entre centres, pour un vigile de 6 studs de large bras compris. Et le croisement vu par le joueur a lieu
+	-- D ÷ (2 × marche) = 0,25 s après son demi-tour, avant que la réaction du vrai vigile puisse s'afficher chez lui
+	-- (retard compensé : 0,34 s + 2 × ping) : seule son image, chez le joueur, peut réagir à temps.
+	-- Allumé :
+	--   1. le voleur « revient » quand sa course (au moins MinSpeedShare × sa marche) fait au plus TurnAngle degrés avec
+	--      la droite qui va de lui au vigile tel qu'il le voit ; confirmé après ConfirmSeconds s de suite (une
+	--      interception) ; fini ReleaseSeconds s après qu'il ne revient plus (croisé, reparti, arrêté). Entre la première
+	--      image où il revient et la confirmation, le vrai vigile garde son point visé et sa vitesse (il ne se retourne
+	--      plus vers une position estimée déjà passée derrière lui) ;
+	--   2. pendant l'interception, le vrai vigile vise le point de rendez-vous à vitesses connues (lui : sa vitesse de la
+	--      loi ; le voleur : sa course, depuis sa position estimée), au plus AimMaxSeconds s devant ; jamais derrière lui
+	--      (la part en arrière du point est retirée : il reste un pas de côté, ou il s'arrête sur place), jamais plus loin
+	--      que ce qu'il atteint avant le croisement ; la loi compte le voleur « qui revient » (vitesse max(base, marche),
+	--      pas de retombée à la base avant le croisement) ;
+	--   3. pas de côté : la place où le serveur juge le vigile vu, et son image chez le joueur poursuivi, se décalent
+	--      vers la course du voleur de l'écart de côté, SideStepMax studs au plus, à SideSpeed studs/s, jamais à travers
+	--      un mur (WallMargin) ; plus de décalage à FreezeGap studs du voleur ; l'écart refond à SideSpeed après ;
+	--   4. capture au croisement mesurée sur le corps : de face, la portée de contact (ClientView.ContactReach, sinon la
+	--      portée du vigile : inchangée) ; à l'épaule, la demi-largeur réelle du vigile, bras compris (mesurée sur son
+	--      modèle : torse ÷ 2 + bras ; sinon GuardHalfWidth × son échelle) + ThiefHalfWidth, au moins la portée de face,
+	--      au plus SideReachMax : 4 studs pour le vigile 1,5 fois plus grand du DEV, 3 à l'échelle 1 ; entre les deux, une
+	--      ellipse le long du mouvement relatif. Chez le joueur, la retenue au contact (V3.ContactHold) suit la même
+	--      forme, HoldSlack studs plus large à l'épaule ; le voleur ainsi retenu (arrêté contre le corps du vigile) est
+	--      attrapé dans cette forme, 2 × HoldSlack plus large à l'épaule (sans cela il resterait retenu sans capture).
+	--      Hors interception, toutes les portées restent celles d'avant.
+	-- Un crochet reste une esquive s'il passe à plus de SideStepMax + la portée d'épaule + HoldSlack (6 + 4 + 0,25 : 10
+	-- studs environ) de là où le joueur voit le vigile, s'il laisse au vigile moins de temps que ses pas de côté
+	-- (SideSpeed), ou si sa course fait plus de TurnAngle degrés avec la droite vers le vigile (il n'est alors pas compté
+	-- « qui revient »). Banc intercept : demi-tours décalés de 3,5 à 9,5 studs attrapés au passage, crochets de 11,5 studs
+	-- et plus (ou partis à 45°) passés.
+	Intercept = {
+		TurnAngle = 45, -- V0 Cantin 07/12 (degrés) : sa course fait au plus cet angle avec la droite vers le vigile
+		MinSpeedShare = 0.3, -- V0 Cantin 07/12 : part de sa marche ; plus lent, il ne « revient » pas (arrêt : StopCatch)
+		ConfirmSeconds = 0.06, -- V0 Cantin 07/12 (s) : il revient depuis ce temps = demi-tour confirmé (environ 2 pas)
+		ReleaseSeconds = 0.15, -- V0 Cantin 07/12 (s) : fin de l'interception après ce temps sans revenir
+		AimMaxSeconds = 1, -- V0 Cantin 07/12 (s) : le rendez-vous est cherché au plus aussi loin dans sa course
+		SideStepMax = 6, -- V0 Cantin 07/12 (studs) : pas de côté le plus grand
+		SideSpeed = 40, -- V0 Cantin 07/12 (studs/s) : vitesse du pas de côté (6 studs en 0,15 s)
+		FreezeGap = 4, -- V0 Cantin 07/12 (studs) : plus de pas de côté quand le voleur est aussi près
+		WallMargin = 1.5, -- V0 Cantin 07/12 (studs) : le pas de côté s'arrête aussi loin d'un mur (demi-torse du grand vigile)
+		ThiefHalfWidth = 1, -- demi-largeur du torse d'un joueur R15 (studs)
+		GuardHalfWidth = 2, -- demi-largeur d'un R15 à l'échelle 1, bras compris, si le modèle ne se mesure pas (studs)
+		SideReachMax = 5, -- V0 Cantin 07/12 (studs) : portée d'épaule la plus grande, quel que soit le modèle
+		HoldSlack = 0.25, -- V0 Cantin 07/12 (studs) : la retenue chez le joueur dépasse d'autant la portée d'épaule
+	},
+	-- V0 Cantin 07/12 (« quand je m'arrête, je veux qu'il termine sa charge. En terrain dégagé, il doit arriver sur moi et
+	-- m'attraper au contact visible. Aujourd'hui, il peut sembler collé à mon personnage alors que je peux encore
+	-- repartir ») : Features.ChaseStopCatch / ChaseStopCatchDev ; Guard/StopCatch. Poursuite V3 du vigile de magasin de
+	-- jour seulement.
+	-- Cause lue dans le code (banc intercept, « arretoff ») : ni freinage (il court à au moins la marche du voleur jusqu'à
+	-- ClientView.StandOff studs, puis s'arrête net) ni chemin : la capture « vue » attend que la place du vigile d'il y a
+	-- tout le retard compensé (ClientView.Lag : 0,34 s + 2 × ping) soit à portée, alors que son image arrive au contact
+	-- chez le joueur DisplaySeconds (0,12 s) + un aller après le vrai vigile : 0,22 s + 2 × ping « collé » sans capture.
+	-- Allumé :
+	--   1. voleur à l'arrêt (vitesse reçue sous ClientView.StillSpeed) depuis StillSeconds s : capture dès que la place du
+	--      vigile d'il y a ClientView.DisplaySeconds s est à la portée de contact (inchangée), sans mur entre eux : elle
+	--      arrive chez le joueur quand il voit le vigile au contact. Le serveur la décide sur l'état du joueur d'un
+	--      retard plus tôt : chez lui (GuardViewController, Shared/ChaseIntercept.Committed), sa marche est donc retenue
+	--      dès que cette capture est jouée, c'est-à-dire quand l'image du vigile, qui vient sur lui sans rien entre eux
+	--      (ni mur, ni rayon, ni meuble bas), sera à portée dans moins de (retard compensé − DisplaySeconds) s : 0,22 s
+	--      + 2 × ping. Repartir plus tôt reste une vraie fuite ;
+	--      repartir dans ce dernier instant ne sauve plus (un client sans cette retenue est attrapé quand même) ;
+	--   2. près d'un rayon : du même côté que lui (les deux rayons de vue libres), à DirectRange studs au plus, le vigile
+	--      finit son approche tout droit même si toute sa largeur ne passe pas (Guard/Nav.Clear), sauf juste après une
+	--      marche sur place (Nav.Forced : le chemin d'abord) ; séparés par le meuble : le contournement de GuardNavV2 ;
+	--   3. sa vitesse horizontale est relevée à chaque pas : la plus haute des dernières ChargeMemory s (au moins
+	--      ChargeMinSpeed studs/s) est écrite dans la sortie à la capture (« élan avant le freinage ») ; avec
+	--      ThrowWithCharge, elle remplace la vitesse au choc (0 : il est déjà arrêté net) pour la projection du ragdoll
+	--      (Guards.CatchRagdoll.V2, CatchThrowV2).
+	StopCatch = {
+		StillSeconds = 0.1, -- V0 Cantin 07/12 (s) : à l'arrêt depuis ce temps (le passage par zéro d'un demi-tour ne compte pas)
+		DirectRange = 14, -- V0 Cantin 07/12 (studs) : approche finie tout droit quand il le voit, à cette distance au plus
+		ChargeMinSpeed = 1, -- V0 Cantin 07/12 (studs/s ; comme Guards.CatchRagdoll.V2.GuardMinSpeed) : en dessous, pas d'élan
+		ChargeMemory = 1, -- V0 Cantin 07/12 (s) : l'élan relevé est la plus haute vitesse de ce temps avant la capture
+		-- V0 Cantin 07/12 : false = relevé seulement (demande : « pour qu'on connaisse son élan réel au moment de régler le
+		-- ragdoll »). true : une capture à l'arrêt projette selon l'élan (45 à 67,5 studs au lieu de 22,5, le réglage du
+		-- 06/12 « 2 fois moins fort » ayant été jugé sur des captures à vitesse 0).
+		ThrowWithCharge = false,
+	},
 	-- Vague 72 (a241, L-219 point 2, Clément : « je casse la boutique, je rentre, je ressors : pas de poursuite ») :
 	-- un intrus (entré dans Bounds après la casse) qui en ressort SANS objet avant la fin du chrono « HEIST » est
 	-- poursuivi tout de suite par le vigile du magasin (GuardService.ChaseIntruder, depuis le GuardSpawn), comme
