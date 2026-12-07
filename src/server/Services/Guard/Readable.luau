@@ -11,6 +11,8 @@
 --   Searching  il n'est plus vu, et le vigile s'occupe encore de lui : pendant Notice.LoseTime s après son dernier
 --              contrôle vu (le vigile reste tourné vers lui), puis tant que dure l'inspection du dernier endroit vu
 --              (Guard/Inspect, hors bruit de vitrine) ; sa jauge redescend selon la règle de Guard/DayAlert, inchangée ;
+--              Cantin 07/12 soir (Features.GuardNoticeTrot2x) : aussi tant que le vigile le suit hors de sa lampe (zone de
+--              suivi de Guard/Notice, puis Trot2xLoseTime s après l'avoir perdu) ;
 --   GaveUp     le vigile reprend sa ronde (inspection finie ou pas lancée) : posé Readable.FadeTime s (fondu du « ? »
 --              chez le joueur), puis retiré ; la jauge qui reste continue de descendre comme avant ;
 --   Chase      le vigile de jour poursuit ce joueur (« ! », états Wait et Chase) ; les autres joueurs : rien.
@@ -231,6 +233,10 @@ function Readable.Control(guard: any, gauge: any, seen: { [Player]: boolean }, n
 			elseif entry.held then
 				entry.held = false
 				wanted, why = "GaveUp", "recherche finie, il reprend sa ronde : le « ? » s'efface (jauge restante %.2f)"
+			elseif notice ~= nil and notice.fast == true and notice.phase ~= "Idle" and notice.target == player then
+				-- Cantin 07/12 soir (Features.GuardNoticeTrot2x, Guard/Notice) : hors de la lampe, le vigile suit encore ce joueur
+				-- (zone de suivi, ou Trot2xLoseTime s après l'avoir perdu) : pas « ronde reprise » tant qu'il ne l'a pas lâché.
+				wanted, why = "Searching", "hors de la lampe : jauge %.2f qui redescend, il le suit encore"
 			elseif now - entry.lastSeen < loseTime then
 				wanted, why = "Searching", "ligne de vue cassée : jauge %.2f qui redescend, il reste tourné vers le dernier endroit vu"
 			else

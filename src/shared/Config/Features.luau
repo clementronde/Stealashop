@@ -1366,6 +1366,19 @@ local Features = {
 	GuardNoticeTrot = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	GuardNoticeTrotDev = true,
+	-- Cantin (07/12 soir : « le vigile qui fait la ronde doit courir 2 fois plus vite quand on est repéré et doit tenir la
+	-- course 2 fois plus longtemps ; […] tu te fais courser jusqu'à ce que tu sortes de 2× la zone du cône, en prenant
+	-- toujours en compte que si tu es derrière une ligne de vue, ça coupe », puis « mets un temps de 1,5 s quand tu es caché
+	-- avant qu'il s'enlève du mode poursuite, pareil quand tu sors de 70 studs de portée » ; avec GuardNoticeTrot) : le trot
+	-- passe à Guards.Notice.Trot2xSpeed ; le joueur repéré reste suivi hors du cône tant qu'il est dans la zone de suivi
+	-- (Trot2xRange studs, demi-angle Trot2xAngle depuis la lampe), dans le magasin ou sur son seuil, et en ligne de vue (les
+	-- rayons de la détection) ; il n'est lâché (inspection du dernier endroit vu) qu'après Trot2xLoseTime s continues caché
+	-- ou hors de cette zone. Le repérage, la jauge (cône d'origine), la poursuite au « ! », le tutoriel et les vigiles de
+	-- nuit ne changent pas. Guard/Notice (Follow), lu à chaque contrôle (Shared/LiveFeatures). Éteint en PROD (décision
+	-- C2) ; false = le trot du 06/12 (TrotSpeed, cône seul, LoseTime), exactement.
+	GuardNoticeTrot2x = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GuardNoticeTrot2xDev = true,
 	-- Cantin (07/12, après sa vidéo : « je veux pouvoir comprendre trois choses en jouant : il vient de me voir, j'ai cassé
 	-- sa ligne de vue mais il me cherche encore, puis il a abandonné la recherche » ; avec GuardAlert et StoreStealth) :
 	-- l'état du vigile de ronde se lit, par joueur. Le serveur pose sur le vigile un état par joueur (Guard/Readable :

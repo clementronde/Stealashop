@@ -943,6 +943,7 @@ GuardService._InLight = nil :: any
 GuardService._InspectBegin = nil :: any -- Cantin 06/12 (Guard/Notice) : posés plus bas, avec _InspectObserve et _NoticeStep
 GuardService._NoticeEnd = nil :: any
 GuardService._NoticeStateOf = nil :: any
+GuardService._NoticeFollow = nil :: any -- Cantin 07/12 soir (Features.GuardNoticeTrot2x) : posé plus bas, avec _NoticeObserve
 GuardService._Guarded = nil :: any -- posé plus bas, avec _NoticeReset (après warnOnce)
 -- L-602 : objets pris sans être vus (_StealthTake), jusqu'à ce qu'un vigile en voie le porteur : repris au sol, aucun
 -- vigile ne ressort pour eux tant que le vigile de ronde ne voit pas le nouveau porteur.
@@ -6039,6 +6040,8 @@ GuardService._AlertTick = function(guard: Guard, now: number): boolean
 				if distance < carrierDistance and GuardService._StoreItemOf(player) == store then
 					carrier, carrierDistance = player, distance
 				end
+			elseif stealthOn then
+				GuardService._NoticeFollow(guard, player, root, humanoid, eye, look, now) -- Cantin 07/12 soir (Features.GuardNoticeTrot2x) : repéré, hors du cône : encore suivi ?
 			end
 		end
 	end
@@ -6349,6 +6352,16 @@ GuardService._NoticeEnd = function(guard: Guard, rec: any, now: number)
 	guard.nextSteerAt = now
 	if #guard.patrol > 1 then
 		playGait(guard, "Walk")
+	end
+end
+-- Cantin 07/12 soir (Features.GuardNoticeTrot2x ; Guard/Notice.Follow) : `player`, contrôlé par _AlertTick et pas vu dans le
+-- cône, est le joueur que ce vigile a repéré : il reste suivi s'il est dans la zone de suivi (depuis la lentille `eye`) et
+-- en ligne de vue (_StealthSees : les trois rayons de la détection). Lu par le _NoticeObserve du même contrôle. Coupé : rien.
+GuardService._NoticeFollow = function(guard: Guard, player: Player, root: BasePart, humanoid: Humanoid, eye: Vector3, look: Vector3, now: number)
+	local notice = GuardService._Notice
+	local rec = GuardService._Notices[guard.model]
+	if notice ~= nil and rec ~= nil and rec.target == player and type(notice.Follow) == "function" then
+		GuardService._Guarded("Guard/Notice", notice.Follow, rec, look, root.Position - eye, root.Position, now, GuardService._StealthSees, guard, root, humanoid)
 	end
 end
 GuardService._NoticeObserve = function(guard: Guard, box: any, seenAt: { [Player]: Vector3 }, distanceOf: { [Player]: number }, now: number): boolean

@@ -22,6 +22,22 @@
 --           plus personne de vu pendant LoseTime s : Lost, GuardService lance l'inspection du dernier endroit vu
 --           (Guard/Inspect, à la marche, contournement par Guard/Nav) ; revu pendant l'inspection : Notice de nouveau.
 --
+-- Cantin 07/12 soir (« le vigile qui fait la ronde doit courir 2 fois plus vite quand on est repéré et doit tenir la course
+-- 2 fois plus longtemps ; […] tu te fais courser jusqu'à ce que tu sortes de 2× la zone du cône, en prenant toujours en
+-- compte que si tu es derrière une ligne de vue, ça coupe », puis « mets un temps de 1,5 s quand tu es caché avant qu'il
+-- s'enlève du mode poursuite, pareil quand tu sors de 70 studs de portée ») : Features.GuardNoticeTrot2x (PROD) /
+-- GuardNoticeTrot2xDev (DEV et TEST), avec GuardNoticeTrot, lu à chaque contrôle ; valeurs Trot2x… de Config/Guards.Notice.
+--   - trot à Trot2xSpeed (Notice.Config().TrotSpeed, lu par GuardService au départ du trot) ;
+--   - la cible déjà repérée reste suivie hors du cône de la lampe tant qu'elle est dans la zone de suivi (Trot2xRange
+--     studs, demi-angle Trot2xAngle autour de l'avant, depuis la lentille, en 3D comme le cône) ET en ligne de vue (les
+--     trois rayons de la détection, donnés par GuardService) : Notice.Follow, appelé par GuardService._AlertTick pour un
+--     joueur du magasin contrôlé et pas vu dans le cône ; un joueur que le contrôle ne compte pas (sorti du magasin et
+--     de son seuil, cinématique, grâce, tutoriel) n'est pas suivi, comme avant ;
+--   - il ne la lâche (Lost) qu'après Trot2xLoseTime s continues sans la voir ni la suivre ; revue ou suivie avant : le
+--     suivi continue sans interruption (pendant ce temps, il va vers la dernière position vue, comme avant).
+-- Rien d'autre ne change : le repérage (Begin) demande toujours un joueur vu dans le cône ; la jauge, sa portée, son angle
+-- et la poursuite au « ! » restent ceux de Guard/DayAlert et de GuardService. Coupé : exactement le code du 06/12.
+--
 -- API :
 --   Notice.On() -> boolean
 --   Notice.Config() -> table
@@ -33,6 +49,12 @@
 --   Notice.Turn(frame, toward, dt) -> CFrame?         `frame` tourné vers `toward` (à plat) d'au plus TurnSpeed × dt ;
 --                                                     nil s'il y est déjà (à 1° près) ou sans direction
 --   Notice.Reset(rec)
+--   Notice.Fast() -> boolean                          Features.GuardNoticeTrot2x allumé (et ses quatre valeurs présentes)
+--   Notice.LoseTime() -> number                       Trot2xLoseTime allumé, sinon LoseTime
+--   Notice.InZone(look, offset) -> boolean            `offset` (de la lentille au joueur) dans la zone de suivi
+--   Notice.Follow(rec, look, offset, at, now, sees, ...) -> boolean
+--       la cible de rec (c'est l'appelant qui dit que ce joueur est rec.target), pas vue dans le cône à ce contrôle : dans
+--       la zone de suivi et sees(...) vrai → suivie en `at` ; lu par le Notice.Observe du même contrôle (même `now`)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -41,6 +63,7 @@ local Guards = require(Shared.Config.Guards) :: any
 local Switch = require(script.Parent.Switch) :: any
 
 local SWITCH = "GuardNoticeTrot"
+local FAST_SWITCH = "GuardNoticeTrot2x" -- Cantin 07/12 soir : trot deux fois plus rapide, zone de suivi, Trot2xLoseTime
 local ALIGNED = math.rad(1)
 
 export type Phase = "Idle" | "Notice" | "Trot"
@@ -54,9 +77,13 @@ export type Record = {
 	lastSeen: Vector3?, -- dernière position vue de la cible
 	lastSeenAt: number,
 	holding: boolean?, -- Trot : sur place (true) ou en marche (false) ; nil : pas encore décidé
+	fast: boolean, -- GuardNoticeTrot2x au dernier Observe (lu par Guard/Readable)
+	followAt: Vector3?, -- GuardNoticeTrot2x : où la cible est suivie hors du cône, au contrôle followNow (Follow)
+	followNow: number,
 	notices: number, -- compteurs (relevé, bancs)
 	trots: number,
 	losts: number,
+	follows: number, -- contrôles où la cible a été suivie hors du cône
 }
 
 local Notice = {}
@@ -69,8 +96,38 @@ function Notice.On(): boolean
 	return cfg() ~= nil and Switch.On(SWITCH)
 end
 
+-- Cantin 07/12 soir (Features.GuardNoticeTrot2x / GuardNoticeTrot2xDev, lu à chaque appel).
+function Notice.Fast(): boolean
+	local c = cfg()
+	return c ~= nil
+		and type(c.Trot2xSpeed) == "number"
+		and type(c.Trot2xRange) == "number"
+		and type(c.Trot2xAngle) == "number"
+		and type(c.Trot2xLoseTime) == "number"
+		and Switch.On(FAST_SWITCH)
+end
+
+-- Les réglages lus par GuardService : ceux de Config/Guards.Notice ; GuardNoticeTrot2x allumé, TrotSpeed et LoseTime sont
+-- Trot2xSpeed et Trot2xLoseTime, le reste inchangé.
+local fastView: any = setmetatable({}, {
+	__index = function(_, key: any): any
+		local c = cfg()
+		if key == "TrotSpeed" then
+			return c.Trot2xSpeed
+		elseif key == "LoseTime" then
+			return c.Trot2xLoseTime
+		end
+		return c[key]
+	end,
+})
+
 function Notice.Config(): any
-	return cfg()
+	return if Notice.Fast() then fastView else cfg()
+end
+
+function Notice.LoseTime(): number
+	local c = cfg()
+	return if Notice.Fast() then c.Trot2xLoseTime else c.LoseTime
 end
 
 function Notice.New(): Record
@@ -82,16 +139,50 @@ function Notice.New(): Record
 		lastSeen = nil,
 		lastSeenAt = 0,
 		holding = nil,
+		fast = false,
+		followAt = nil,
+		followNow = 0,
 		notices = 0,
 		trots = 0,
 		losts = 0,
+		follows = 0,
 	}
+end
+
+-- Zone de suivi (GuardNoticeTrot2x) : à Trot2xRange studs au plus de la lentille, dans le demi-angle Trot2xAngle autour de
+-- son avant, en 3D comme le cône de la lampe (Guard/DayAlert.InCone, braquage sous surveillance) ; sans marge.
+function Notice.InZone(look: Vector3, offset: Vector3): boolean
+	local c = cfg()
+	if offset.Magnitude > c.Trot2xRange then
+		return false
+	end
+	if look.Magnitude < 1e-3 or offset.Magnitude < 1e-3 then
+		return true
+	end
+	return look.Unit:Dot(offset.Unit) >= math.cos(math.rad(math.clamp(c.Trot2xAngle, 0, 180)))
+end
+
+function Notice.Follow(rec: Record, look: Vector3, offset: Vector3, at: Vector3, now: number, sees: (...any) -> any, ...: any): boolean
+	if rec.phase == "Idle" or rec.target == nil or not Notice.Fast() or not Notice.InZone(look, offset) or sees(...) ~= true then
+		return false
+	end
+	rec.followAt = at
+	rec.followNow = now
+	rec.follows += 1
+	return true
 end
 
 function Notice.Observe(rec: Record, seenAt: { [Player]: Vector3 }, distanceOf: { [Player]: number }, now: number): (Event?, Vector3?)
 	-- La cible tant qu'elle est vue, sinon le joueur vu le plus proche.
 	local target = rec.target
 	local still: Vector3? = if target ~= nil then seenAt[target] else nil
+	-- GuardNoticeTrot2x : la cible pas vue dans le cône mais suivie à ce contrôle (Follow) reste la cible.
+	local fast = Notice.Fast()
+	rec.fast = fast
+	if still == nil and fast and target ~= nil and rec.followNow == now then
+		still = rec.followAt
+	end
+	rec.followAt = nil
 	local best: Player? = if still ~= nil then target else nil
 	if best == nil then
 		local nearest = math.huge
@@ -104,7 +195,7 @@ function Notice.Observe(rec: Record, seenAt: { [Player]: Vector3 }, distanceOf: 
 	end
 	if best ~= nil then
 		rec.target = best
-		rec.lastSeen = seenAt[best]
+		rec.lastSeen = if still ~= nil then still else seenAt[best]
 		rec.lastSeenAt = now
 		if rec.phase == "Idle" then
 			rec.phase = "Notice"
@@ -115,7 +206,7 @@ function Notice.Observe(rec: Record, seenAt: { [Player]: Vector3 }, distanceOf: 
 		end
 		return nil, nil
 	end
-	if rec.phase ~= "Idle" and now - rec.lastSeenAt >= cfg().LoseTime then
+	if rec.phase ~= "Idle" and now - rec.lastSeenAt >= (if fast then cfg().Trot2xLoseTime else cfg().LoseTime) then
 		local corner = rec.lastSeen
 		rec.phase = "Idle"
 		rec.target = nil
@@ -177,6 +268,7 @@ function Notice.Reset(rec: Record)
 	rec.target = nil
 	rec.lastSeen = nil
 	rec.holding = nil
+	rec.followAt = nil
 end
 
 return Notice

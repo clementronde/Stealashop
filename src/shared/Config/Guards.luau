@@ -321,6 +321,17 @@ local Guards = {
 		SteerInterval = 0.05, -- V0 : visée du trot refaite à ce rythme (s)
 		LoseTime = 0.4, -- V0 : plus vu pendant ce temps : il va inspecter le dernier endroit vu (Guard/Inspect), à la marche (s) ; à garder au-dessus de ConeMatch.LagBase (le cône affiché rejoint son demi-tour avec ce retard)
 		Sound = "", -- V0 : aucun son ; nom d'un Sound d'Assets/Sounds joué sur le vigile au moment où il remarque un joueur
+		-- V0 Cantin 07/12 soir (« le vigile qui fait la ronde doit courir 2 fois plus vite quand on est repéré et doit tenir la
+		-- course 2 fois plus longtemps ; on va dire que quand tu es repéré, tu te fais courser jusqu'à ce que tu sortes de 2× la
+		-- zone du cône, en prenant toujours en compte que si tu es derrière une ligne de vue, ça coupe », puis « mets un temps
+		-- de 1,5 s quand tu es caché avant qu'il s'enlève du mode poursuite, pareil quand tu sors de 70 studs de portée » ;
+		-- Features.GuardNoticeTrot2x / GuardNoticeTrot2xDev, avec GuardNoticeTrot ; Guard/Notice.Follow). Allumé, ces quatre
+		-- valeurs remplacent TrotSpeed et LoseTime et ajoutent la zone de suivi ; le repérage, la jauge (Alert : portée 35,
+		-- demi-angle 40, FillTime, EmptyTime) et la poursuite au « ! » ne changent pas. À juger en Play.
+		Trot2xSpeed = 36, -- V0 : vitesse du trot (studs/s) = 2 × TrotSpeed ; au-dessus de la marche de départ d'un joueur (32) : il rattrape jusqu'à KeepDistance
+		Trot2xRange = 70, -- V0 : zone de suivi, portée depuis la lentille (studs) = 2 × Alert.Range
+		Trot2xAngle = 80, -- V0 : zone de suivi, demi-angle autour de l'avant de la lampe (degrés) = 2 × Alert.ConeAngle
+		Trot2xLoseTime = 1.5, -- V0 : repéré puis caché (ligne de vue coupée) ou sorti de la zone de suivi pendant ce temps sans interruption : il va inspecter le dernier endroit vu (s) ; revu avant : le suivi continue
 	},
 
 	-- V0 Cantin 07/12 (« je veux pouvoir comprendre trois choses en jouant : il vient de me voir, j'ai cassé sa ligne de vue
