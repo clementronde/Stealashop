@@ -40,5 +40,4 @@ FullSpeedStick	oui	condition	plan 4.4	aucun test écrit : à écrire et à jouer
 HeldItemLevel	oui	condition	plan 4.4	aucun test écrit : à écrire et à jouer avant de l'allumer en PROD (règle C2)
 # --- Décisions ouvertes sans interrupteur ---
 *	-	ouverte	Cantin 07/12 (« uniquement sur le DEV ») ; brief du chef (« DEV/TEST »)	jeux où le profil peut se charger : V0 le jeu DEV seul (Config/LaunchMode.Games) ; TEST et LAB l'ignorent
-*	-	ouverte	RewardService.initHeistZone (a598, 02/12)	vieux profil sans le champ BestHeistZone : initialisé une fois par la plus haute zone ATTEINTE s'il a des braquages comptés et aucun objet sous antivol ; il peut donc ouvrir la renaissance sans braquage en zone 6 ; V0 inchangé
 *	-	ouverte	Config/LaunchMode	en Studio sans attribut, la clé distante du jeu DEV s'applique aussi ; l'attribut « Dev » la bloque ; V0 ainsi

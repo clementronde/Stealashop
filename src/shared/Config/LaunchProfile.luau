@@ -22,7 +22,7 @@ local LaunchProfile = {
 		TableCommit = "1ebcf3be",
 		Exceptions = "tools/ironix/profil-lancement.exceptions.tsv",
 		Plan = "docs/claude/plan-de-sortie.md",
-		BaseCommit = "c4be670a", -- commit sur lequel le script a tourné (le module est dans le suivant)
+		BaseCommit = "74ae54a4", -- commit sur lequel le script a tourné (le module est dans le suivant)
 	},
 	-- Empreinte du contenu des profils (FNV-1a 32 bits), recalculée en jeu : un module retouché à la main se voit.
 	Fingerprint = "78cd61cd",
@@ -248,7 +248,6 @@ local LaunchProfile = {
 		{ Switch = "ChaseOnTake", V0 = "oui", Source = "plan 3.2 et 3.6 question 11", Text = "annule la « discrétion » voulue par Clément le 05/12 (le vigile part à chaque prise) ; V0 garder, informer Clément" },
 		{ Switch = "GuardConeEdgeFix", V0 = "oui", Source = "Cantin 07/12 ; plan 3.5 ; test T-608", Text = "bout du cône et seuil du magasin ; dans la candidate, verdict de Cantin attendu en Play" },
 		{ Switch = "", V0 = "", Source = "Cantin 07/12 (« uniquement sur le DEV ») ; brief du chef (« DEV/TEST »)", Text = "jeux où le profil peut se charger : V0 le jeu DEV seul (Config/LaunchMode.Games) ; TEST et LAB l'ignorent" },
-		{ Switch = "", V0 = "", Source = "RewardService.initHeistZone (a598, 02/12)", Text = "vieux profil sans le champ BestHeistZone : initialisé une fois par la plus haute zone ATTEINTE s'il a des braquages comptés et aucun objet sous antivol ; il peut donc ouvrir la renaissance sans braquage en zone 6 ; V0 inchangé" },
 		{ Switch = "", V0 = "", Source = "Config/LaunchMode", Text = "en Studio sans attribut, la clé distante du jeu DEV s'applique aussi ; l'attribut « Dev » la bloque ; V0 ainsi" },
 	} :: { OpenDecision },
 	-- Lignes du tableau ou des exceptions sans interrupteur dans Config/Features, le jour de la génération.
