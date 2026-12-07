@@ -125,6 +125,26 @@ local ok, err = pcall(function()
 			part.Parent = model
 		end
 	end
+	-- BOX-003 (2026-12-07) : le maillage Body de l'import n'a que 5 faces (le fond manque : la caisse paraissait creusée
+	-- vue d'en dessous). On ferme le fond avec une fine pièce « Bottom » de même matière, couleur et variante, à ras du
+	-- bas du corps (5 % de sa hauteur). Le look vu de face ne change pas.
+	local body0 = p.Body
+	local thick = body0.Size.Y * 0.05 / 1.95
+	local bottomPart = Instance.new("Part")
+	bottomPart.Name = "Bottom"
+	bottomPart.Size = Vector3.new(body0.Size.X, thick, body0.Size.Z)
+	bottomPart.CFrame = body0.CFrame * CFrame.new(0, -body0.Size.Y / 2 + thick / 2, 0)
+	bottomPart.Anchored = true
+	bottomPart.CanCollide = false
+	bottomPart.CanTouch = false
+	bottomPart.CanQuery = false
+	bottomPart.CastShadow = false
+	bottomPart.Material = body0.Material
+	bottomPart.MaterialVariant = body0.MaterialVariant
+	bottomPart.Color = body0.Color
+	bottomPart.TopSurface = Enum.SurfaceType.Smooth
+	bottomPart.BottomSurface = Enum.SurfaceType.Smooth
+	bottomPart.Parent = model
 	local hl = Instance.new("Highlight")
 	hl.Name = "OutlineHighlight"
 	hl.Enabled = false
