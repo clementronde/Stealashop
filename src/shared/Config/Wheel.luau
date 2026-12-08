@@ -111,6 +111,8 @@ local Wheel = {
 		-- 01/12 (L-583) : V0 proposés. Tour acheté refusé par la règle Roblox du compte, ou règle pas encore lue.
 		PaidSpinRestricted = "Bought spins aren't available on your account.",
 		PaidSpinRetry = "We couldn't check your account yet. Try again in a moment.",
+		-- 08/12 (Features.SilentFailFix) : V0 proposé. Don du secteur en erreur : le tour n'est pas pris.
+		GrantError = "Something went wrong: your spin wasn't used. Try again.",
 	},
 }
 

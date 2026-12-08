@@ -295,6 +295,14 @@ local MonetizationService = {}
 -- Après les services dont il remplace les accroches (100) ; avant TutorialService (200) et
 -- TelemetryService (210).
 MonetizationService.Priority = 150
+-- 08/12 (Features.SilentFailFix ; sur la table du module, plafond de 200 registres) : Shared/SilentFailFix s'il est là ;
+-- absent : coupé. Lu par verifyPurchase (gamepass pas encore vu juste après l'achat).
+MonetizationService.SilentFix = (function(): any
+	local ok, result = pcall(function(): any
+		return require(Shared.SilentFailFix)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)()
 
 local enabled = false
 local states: { [Player]: State } = {}
@@ -1823,7 +1831,11 @@ local function verifyPurchase(player: Player, pass: Pass)
 		if player.Parent ~= Players then
 			break
 		end
-		if ok then
+		-- 08/12 (Features.SilentFailFix) : « pas possédé » juste après l'achat (réponse de Roblox peut-être en retard) :
+		-- nouvel essai, comme une erreur ; coupé : la réponse arrête la vérification, comme avant.
+		local fix = MonetizationService.SilentFix
+		local retryFalse = ok and owns ~= true and fix ~= nil and fix.On()
+		if ok and not retryFalse then
 			if owns == true then
 				acquirePass(player, pass, "acheté, confirmé par Roblox")
 			else
@@ -1832,7 +1844,9 @@ local function verifyPurchase(player: Player, pass: Pass)
 			break
 		end
 		if attempt == check.Attempts then
-			warn(`[MonetizationService] {player.Name} : Roblox ne répond pas pour le gamepass {pass.Key} acheté : donné à la prochaine arrivée s'il est possédé`)
+			warn(if retryFalse
+				then `[MonetizationService] {player.Name} : gamepass {pass.Key} toujours pas possédé après {attempt} essais : rien donné (donné à la prochaine arrivée s'il est possédé)`
+				else `[MonetizationService] {player.Name} : Roblox ne répond pas pour le gamepass {pass.Key} acheté : donné à la prochaine arrivée s'il est possédé`)
 		else
 			task.wait(check.RetryDelay)
 		end

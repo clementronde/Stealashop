@@ -145,6 +145,8 @@ local LiveFeatures = {
 		SoundPassDev = true,
 		NightFreezeFix = true, -- T-506 : NightCycleService, à chaque tombée de la nuit (rayons et vigiles de nuit étalés)
 		NightFreezeFixDev = true,
+		SilentFailFix = true, -- 08/12 : Shared/SilentFailFix.On, à chaque code, fin d'achat de gamepass et tour de roue (serveur seulement)
+		SilentFailFixDev = true,
 	} ::{ [string]: boolean },
 	-- Qui peut se servir de la commande d'admin : la même règle que le panneau admin (AdminService.IsAdmin, réglée
 	-- dans Config/Admin : tout le monde en Studio, Admin.UserIds, rang Admin.MinGroupRank du groupe du studio) ; pas

@@ -36,6 +36,14 @@ local ZoneBoxEverywhere: any = (function(): any
 	return if ok and type(result) == "table" then result else nil
 end)()
 
+-- 08/12 (Features.SilentFailFix) : chargé s'il est là ; absent : coupé.
+local SilentFailFix: any = (function(): any
+	local ok, result = pcall(function(): any
+		return require(Shared.SilentFailFix)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)()
+
 type Data = ProfileTypes.Data
 type CodeReward = Codes.CodeReward
 export type Status = "Redeemed" | "Invalid" | "AlreadyUsed" | "Expired" | "Unavailable"
@@ -129,8 +137,14 @@ function CodeService.Redeem(player: Player, text: string): Status
 	if endsAt ~= nil and os.time() >= endsAt then
 		return "Expired"
 	end
+	local mark = if SilentFailFix ~= nil then SilentFailFix.Mark(data) else nil
 	local ok, given = pcall(give, player, data, entry.Reward)
-	if not ok then
+	if not ok and SilentFailFix ~= nil and SilentFailFix.On() and SilentFailFix.Mark(data) == mark then
+		-- 08/12 (Features.SilentFailFix) : rien de donné, rien de noté, le joueur peut réessayer (don passé en partie
+		-- avant l'erreur : noté comme avant, jamais donné deux fois).
+		warn(`[CodeService] {player.Name} : erreur pendant le don du code {key} ({given}) : pas noté, « Unavailable »`)
+		return "Unavailable"
+	elseif not ok then
 		warn(`[CodeService] {player.Name} : erreur pendant le don du code {key} ({given}) : noté quand même`)
 	elseif not given then
 		return "Unavailable"

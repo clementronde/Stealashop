@@ -71,6 +71,23 @@ local DRIFT = 1.5
 local WheelService = {}
 -- Après QuestService (230) ; rien ne dépend de l'ordre.
 WheelService.Priority = 232
+-- 08/12 (Features.SilentFailFix) : Shared/SilentFailFix s'il est là ; absent : coupé.
+WheelService.SilentFix = (function(): any
+	local ok, result = pcall(function(): any
+		return require(Shared.SilentFailFix)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)()
+-- Empreinte du profil (SilentFailFix.Mark) ; module absent : "".
+local function silentFixMark(player: Player): string
+	local fix = WheelService.SilentFix
+	return if fix ~= nil then fix.Mark(DataService.Get(player)) else ""
+end
+-- Erreur pendant le don, rien de donné (empreinte inchangée) et interrupteur allumé : le tour est rendu.
+local function silentFixReturns(player: Player, mark: string): boolean
+	local fix = WheelService.SilentFix
+	return fix ~= nil and fix.On() and fix.Mark(DataService.Get(player)) == mark
+end
 
 local present: { [Player]: boolean } = {}
 local clockOffset = 0 -- secondes ajoutées à os.time() (test Studio « days »)
@@ -313,6 +330,7 @@ local function onSpinWheel(player: Player)
 	local index = forced or draw()
 	forced = nil
 	local sector = Wheel.Sectors[index]
+	local mark = silentFixMark(player)
 	local ok, given, message, amount, _reason, reveal = pcall(Grant.Give :: any, player, sector.Prize)
 	local giftKind: string = sector.Prize.Kind
 	if ok and not given then
@@ -328,6 +346,13 @@ local function onSpinWheel(player: Player)
 		amount = amountFallback
 		reveal = nil
 		giftKind = Wheel.Fallback.Kind
+	elseif not ok and silentFixReturns(player, mark) then
+		-- 08/12 (Features.SilentFailFix) : tour pas pris (ni FreeDay ni Extra), joueur prévenu, pas de résultat vide (don
+		-- passé en partie avant l'erreur : tour pris comme avant, jamais donné deux fois).
+		warn(`[WheelService] {player.Name} : erreur pendant le don du secteur {index} ({given}) : tour rendu`)
+		notify(player, MESSAGES.GrantError, "Warning")
+		publish(player)
+		return
 	elseif not ok then
 		warn(`[WheelService] {player.Name} : erreur pendant le don du secteur {index} ({given}) : tour pris quand même, à compenser à la main si rien n'est arrivé`)
 		message = ""
