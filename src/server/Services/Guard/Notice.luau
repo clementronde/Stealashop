@@ -35,6 +35,10 @@
 --     de son seuil, cinématique, grâce, tutoriel) n'est pas suivi, comme avant ;
 --   - il ne la lâche (Lost) qu'après Trot2xLoseTime s continues sans la voir ni la suivre ; revue ou suivie avant : le
 --     suivi continue sans interruption (pendant ce temps, il va vers la dernière position vue, comme avant).
+-- Cantin 08/12 (Features.GuardLostSearch / GuardLostSearchDev, avec Guard/StoreRun) : la cible est lâchée (Lost) après
+-- Guards.Search.LoseTime s sans la voir ni la suivre (au lieu de LoseTime ou Trot2xLoseTime) : GuardService la fait alors
+-- courir au dernier endroit vu ; rec.seen dit si la cible a été vue (ou suivie) au dernier contrôle (lu par la course de
+-- Features.GuardStoreCatch). Coupé : le délai d'avant, exactement.
 -- Rien d'autre ne change : le repérage (Begin) demande toujours un joueur vu dans le cône ; la jauge, sa portée, son angle
 -- et la poursuite au « ! » restent ceux de Guard/DayAlert et de GuardService. Coupé : exactement le code du 06/12.
 --
@@ -49,8 +53,10 @@
 --   Notice.Turn(frame, toward, dt) -> CFrame?         `frame` tourné vers `toward` (à plat) d'au plus TurnSpeed × dt ;
 --                                                     nil s'il y est déjà (à 1° près) ou sans direction
 --   Notice.Reset(rec)
+--   Notice.Resume(rec, now)                           Cantin 08/12 (GuardLostSearch) : revu pendant la recherche, Trot tout de suite
 --   Notice.Fast() -> boolean                          Features.GuardNoticeTrot2x allumé (et ses quatre valeurs présentes)
---   Notice.LoseTime() -> number                       Trot2xLoseTime allumé, sinon LoseTime
+--   Notice.LoseTime() -> number                       Trot2xLoseTime allumé, sinon LoseTime ; Cantin 08/12 (Features.GuardLostSearch) :
+--                                                     Guards.Search.LoseTime avant les deux
 --   Notice.InZone(look, offset) -> boolean            `offset` (de la lentille au joueur) dans la zone de suivi
 --   Notice.Follow(rec, look, offset, at, now, sees, ...) -> boolean
 --       la cible de rec (c'est l'appelant qui dit que ce joueur est rec.target), pas vue dans le cône à ce contrôle : dans
@@ -64,6 +70,7 @@ local Switch = require(script.Parent.Switch) :: any
 
 local SWITCH = "GuardNoticeTrot"
 local FAST_SWITCH = "GuardNoticeTrot2x" -- Cantin 07/12 soir : trot deux fois plus rapide, zone de suivi, Trot2xLoseTime
+local SEARCH_SWITCH = "GuardLostSearch" -- Cantin 08/12 : perdu de vue Guards.Search.LoseTime s, il court au dernier endroit vu (Guard/StoreRun)
 local ALIGNED = math.rad(1)
 
 export type Phase = "Idle" | "Notice" | "Trot"
@@ -84,6 +91,7 @@ export type Record = {
 	trots: number,
 	losts: number,
 	follows: number, -- contrôles où la cible a été suivie hors du cône
+	seen: boolean, -- Cantin 08/12 (Guard/StoreRun) : la cible a été vue (ou suivie) au dernier contrôle
 }
 
 local Notice = {}
@@ -127,6 +135,10 @@ end
 
 function Notice.LoseTime(): number
 	local c = cfg()
+	local search = (Guards :: any).Search
+	if type(search) == "table" and type(search.LoseTime) == "number" and Switch.On(SEARCH_SWITCH) then
+		return search.LoseTime -- Cantin 08/12 (Features.GuardLostSearch)
+	end
 	return if Notice.Fast() then c.Trot2xLoseTime else c.LoseTime
 end
 
@@ -146,6 +158,7 @@ function Notice.New(): Record
 		trots = 0,
 		losts = 0,
 		follows = 0,
+		seen = false,
 	}
 end
 
@@ -193,6 +206,7 @@ function Notice.Observe(rec: Record, seenAt: { [Player]: Vector3 }, distanceOf: 
 			end
 		end
 	end
+	rec.seen = best ~= nil
 	if best ~= nil then
 		rec.target = best
 		rec.lastSeen = if still ~= nil then still else seenAt[best]
@@ -206,7 +220,7 @@ function Notice.Observe(rec: Record, seenAt: { [Player]: Vector3 }, distanceOf: 
 		end
 		return nil, nil
 	end
-	if rec.phase ~= "Idle" and now - rec.lastSeenAt >= (if fast then cfg().Trot2xLoseTime else cfg().LoseTime) then
+	if rec.phase ~= "Idle" and now - rec.lastSeenAt >= Notice.LoseTime() then
 		local corner = rec.lastSeen
 		rec.phase = "Idle"
 		rec.target = nil
@@ -249,6 +263,15 @@ function Notice.Ready(rec: Record, look: Vector3, toward: Vector3, now: number):
 	rec.holding = nil
 	rec.trots += 1
 	return true
+end
+
+-- Cantin 08/12 (Features.GuardLostSearch, Guard/StoreRun) : revu pendant la recherche : il reprend aussitôt sa course
+-- (Trot), sans s'arrêter pour se tourner (pas de Notice).
+function Notice.Resume(rec: Record, now: number)
+	rec.phase = "Trot"
+	rec.trotAt = now
+	rec.holding = nil
+	rec.trots += 1
 end
 
 function Notice.Turn(frame: CFrame, toward: Vector3, dt: number): CFrame?

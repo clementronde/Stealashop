@@ -105,6 +105,18 @@ local Features = {
 	ChaseCloseIntercept = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ChaseCloseInterceptDev = true,
+	-- Cantin (08/12, après T-619 : « quand je commence un crochet par la droite, son corps va être à 90° vers la droite et
+	-- il court vers moi à 90°. Il faut juste qu'il me regarde tout le temps. Ne change rien à comment il bouge : c'est
+	-- vraiment le visuel qui est buggé ») : pendant la poursuite V3 (attribut ChaseLaw du vigile), chez le joueur
+	-- poursuivi, le corps affiché du vigile regarde toujours ce joueur, en lacet seulement, tourné d'au plus
+	-- Chase.Close.TurnRate degrés par seconde (GuardViewController). Avant, le corps du fantôme regardait sa course (vers
+	-- le point d'interception, sur le côté) et, sans fantôme ni écart, le corps gardait l'avant du vrai vigile (sa marche
+	-- vers le point visé devant le joueur). Visuel seulement : place affichée, place jugée, trajectoire, vitesse et
+	-- capture inchangées au bit près. Lu à chaque image (Shared/LiveFeatures). Éteint en PROD (décision C2) ; false =
+	-- l'orientation d'avant, exactement.
+	ChaseFaceThief = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ChaseFaceThiefDev = true,
 	-- 01/12 (Cantin : « enlève la collision des bots qui se baladent dans la map ») : les joueurs traversent les témoins
 	-- (PNJ qui se promènent dans le couloir ; Npc/NpcAvoid, groupe Witness.Avoid.Group). Éteint en PROD (décision C2).
 	WitnessGhost = false,
@@ -1423,6 +1435,33 @@ local Features = {
 	GuardNoticeTrot2x = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	GuardNoticeTrot2xDev = true,
+	-- Cantin (08/12 : « quand je me fais repérer et que tout de suite après je me cache derrière une étagère, il arrête de
+	-- me suivre. Il faudrait qu'il me suive encore un petit peu, et qu'au bout d'un moment il arrête si vraiment il ne me
+	-- trouve plus […] Il faudrait qu'il coure jusqu'à me voir finalement » ; avec GuardNoticeTrot) : le vigile de ronde
+	-- qui a repéré un joueur et le perd de vue Guards.Search.LoseTime s court (à la vitesse de son trot, ou de sa course
+	-- avec GuardStoreCatch) jusqu'au dernier endroit où il l'a vu, une seule destination (contournement par Guard/Nav) ;
+	-- revu en route ou sur place : il reprend aussitôt, sans s'arrêter pour se tourner ; sinon, arrivé, il cherche sur
+	-- place (Guard/Inspect, balayage de la lampe) et abandonne après Guards.Search.GiveUpTime s sans le voir, puis
+	-- reprend sa ronde. Guard/StoreRun, Guard/Notice, Guard/Inspect. Lu à chaque contrôle et à chaque pas
+	-- (Shared/LiveFeatures). Éteint en PROD (décision C2) ; false = la recherche d'avant (perdu après LoseTime ou
+	-- Trot2xLoseTime, inspection à la marche, StandOff studs avant le coin), exactement.
+	GuardLostSearch = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GuardLostSearchDev = true,
+	-- Cantin (08/12 : « dans le magasin, s'il nous voit et qu'on n'est pas loin, il attend. Il doit courir direct et
+	-- essayer de nous choper. S'il t'attrape, ça te fait sortir du magasin, comme s'il t'attrapait avec l'objet, le même
+	-- concept » ; avec GuardNoticeTrot) : au moment où le vigile de ronde partait au trot vers un joueur repéré qui ne
+	-- porte pas d'objet, il court droit sur lui à sa vitesse de poursuite (Guard/StoreRun.Speed : max(trot, base de la
+	-- poursuite de sa zone, marche du joueur) + Guards.StoreCatch.ExtraSpeed), sans s'arrêter à KeepDistance studs, en
+	-- contournant un meuble qui barre son corps ; le contact se juge comme en poursuite (place où le joueur voit le
+	-- vigile, portée de contact de face, corps balayé à l'épaule, jamais à travers un mur) ; attrapé : la capture d'un
+	-- vigile de magasin (ragdoll, étourdissement, magasin fermé pour lui et sortie, mêmes règles ensuite), sans rien à
+	-- perdre ni dégâts. Pendant cette course, sa jauge pleine ne lance pas la poursuite d'intrus (ni attente de départ ni
+	-- croisière). Porteur d'un objet : la poursuite d'aujourd'hui, inchangée. Guard/StoreRun, GuardService._NoticeStep.
+	-- Lu à chaque pas (Shared/LiveFeatures). Éteint en PROD (décision C2) ; false = le trot d'avant, exactement.
+	GuardStoreCatch = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GuardStoreCatchDev = true,
 	-- Cantin (07/12, après sa vidéo : « je veux pouvoir comprendre trois choses en jouant : il vient de me voir, j'ai cassé
 	-- sa ligne de vue mais il me cherche encore, puis il a abandonné la recherche » ; avec GuardAlert et StoreStealth) :
 	-- l'état du vigile de ronde se lit, par joueur. Le serveur pose sur le vigile un état par joueur (Guard/Readable :
