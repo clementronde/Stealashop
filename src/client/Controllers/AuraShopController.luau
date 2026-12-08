@@ -41,7 +41,9 @@
 -- L-645 (Features.AurasRemoved / AurasRemovedDev, Config/AuraMerge, relu à chaque ouverture et à chaque changement de
 -- l'interrupteur) : auras retirées, l'onglet Tabs.AurasTab est masqué (Visible, à l'exécution seulement ; StarterGui
 -- inchangé) et la boutique s'ouvre sur les trails ; un clic sur l'onglet Auras ne fait rien. Rendues : l'onglet masqué
--- ici réapparaît. Le comptoir, son invite « Aura Shop » et l'écran ne changent pas.
+-- ici réapparaît. Le comptoir et l'écran ne changent pas. L-647 (Cantin, 08/12 : bâtiment gardé en boutique de trails) :
+-- auras retirées, l'invite dit « Trail Shop » (« Aura Shop » sinon), réécrite à chaque changement de l'interrupteur ;
+-- l'étiquette du bâtiment (« TRAILS ») est écrite par HubController (Config/Hub.AurasRemovedLabels).
 --
 -- API (client) :
 --   AuraShopController.Open(anchor)
@@ -117,6 +119,7 @@ local TRAIL_ATTRIBUTE = "EquippedTrail"
 -- comptoir (studs) au-delà de laquelle l'écran se ferme.
 local ACTION_TEXT = "Shop"
 local OBJECT_TEXT = "Aura Shop"
+local OBJECT_TEXT_TRAILS = "Trail Shop" -- L-647 (Cantin, 08/12) : auras retirées, bâtiment gardé en boutique de trails
 local EQUIP_TEXT = "Equip"
 local UNEQUIP_TEXT = "Unequip"
 local PROMPT_DISTANCE = 10
@@ -542,6 +545,11 @@ local function promptPart(counter: Instance): BasePart?
 	return counter:FindFirstChildWhichIsA("BasePart", true)
 end
 
+-- L-647 : texte de l'invite, relu à chaque pose et à chaque changement de l'interrupteur (« Trail Shop » auras retirées).
+local function objectText(): string
+	return if aurasRemoved() then OBJECT_TEXT_TRAILS else OBJECT_TEXT
+end
+
 -- Pose l'invite si elle manque (comptoir tout juste chargé, ou pièce de l'invite sortie du
 -- streaming).
 local function ensurePrompt(counter: Instance)
@@ -560,7 +568,7 @@ local function ensurePrompt(counter: Instance)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = PROMPT_NAME
 	prompt.ActionText = ACTION_TEXT
-	prompt.ObjectText = OBJECT_TEXT
+	prompt.ObjectText = objectText()
 	prompt.HoldDuration = 0
 	prompt.MaxActivationDistance = PROMPT_DISTANCE
 	prompt.RequiresLineOfSight = false
@@ -639,6 +647,11 @@ function AuraShopController.Start()
 	local merge = auraMerge()
 	if merge ~= nil then
 		merge.OnChanged(function()
+			-- L-647 : invites des comptoirs réécrites (« Aura Shop » ↔ « Trail Shop »), boutique ouverte ou non.
+			local text = objectText()
+			for _, prompt in prompts do
+				prompt.ObjectText = text
+			end
 			local current = shop
 			if current == nil or openAt == nil then
 				return

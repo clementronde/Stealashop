@@ -12,7 +12,8 @@
 --   HubZone.friendBonus(count) -> number
 --       Bonus de revenus en fraction pour `count` amis présents : min(count, MaxFriends) × PerFriend.
 --   HubZone.labelText(key) -> string?
---       Texte anglais de LabelKey (Hub.Labels), nil pour une clé inconnue ou qui n'est pas un texte.
+--       Texte anglais de LabelKey (Hub.Labels), nil pour une clé inconnue ou qui n'est pas un texte. L-647 : auras
+--       retirées (Config/AuraMerge.On, relu à chaque appel), Hub.AurasRemovedLabels passe avant (AuraShop : « TRAILS »).
 
 local Hub = require(script.Parent:WaitForChild("Config"):WaitForChild("Hub"))
 
@@ -44,9 +45,27 @@ function HubZone.friendBonus(count: number): number
 	return math.min(math.floor(count), Hub.FriendBonus.MaxFriends) * Hub.FriendBonus.PerFriend
 end
 
+-- L-647 : Config/AuraMerge, cherché au premier besoin ; absent (bancs à liste de modules fixe) : étiquettes d'avant.
+local auraMergeModule: any = nil
+local function aurasRemoved(): boolean
+	if auraMergeModule == nil then
+		local ok, result = pcall(function(): any
+			local module = script.Parent:WaitForChild("Config"):FindFirstChild("AuraMerge")
+			return if module ~= nil then (require :: any)(module) else nil
+		end)
+		auraMergeModule = if ok and type(result) == "table" then result else false
+	end
+	return auraMergeModule ~= false and auraMergeModule.On() == true
+end
+
 function HubZone.labelText(key: any): string?
 	if type(key) ~= "string" then
 		return nil
+	end
+	-- L-647 : auras retirées, le texte de Hub.AurasRemovedLabels (« TRAILS ») passe avant celui de Labels.
+	local removed = Hub.AurasRemovedLabels[key]
+	if removed ~= nil and aurasRemoved() then
+		return removed
 	end
 	return Hub.Labels[key]
 end
