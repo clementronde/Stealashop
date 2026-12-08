@@ -32,6 +32,13 @@
 --   DataService.OnCashChanged(listener) -> déconnexion
 --       listener(player, cash) après chaque AddCash ou SpendCash (côté serveur).
 --       L'argent ne se modifie que par AddCash et SpendCash.
+--       Argent au-delà de 2^53 (08/12, risque de sortie V1, Features.BigMoneySafe / BigMoneySafeDev) : un double
+--       n'y garde plus les unités (écart de 128 $ à 1e18, de 65 536 $ à 3e20) et `Cash + 1000` peut ne rien changer.
+--       Allumé : la part d'un ajout ou d'un retrait que Cash ne peut pas écrire est gardée en mémoire (« reste »,
+--       somme exacte de Knuth) et rejoint Cash à l'opération suivante ; seul le dernier reste (moins d'un demi-écart)
+--       se perd au départ du joueur, sous la précision de la sauvegarde. Sous 2^53 : exactement comme éteint.
+--       Un retrait de tout l'argent (renaissance) vide aussi le reste ; un ajout qui ferait passer Cash à l'infini
+--       est refusé (nil), un profil à l'infini ne se sauvegarderait plus. Éteint : comme avant.
 --   DataService.Save(player) -> boolean
 --       Demande tout de suite une sauvegarde du profil (Profile:Save de ProfileStore, lancée en
 --       tâche de fond : sans yield ici) ; false si le profil n'est pas chargé. Pour une écriture qui
@@ -102,6 +109,19 @@ local RunService = game:GetService("RunService")
 local Balance = require(ReplicatedStorage.Shared.Config.Balance)
 local Catalog = require(ReplicatedStorage.Shared.Config.Items)
 local ProfileTypes = require(ReplicatedStorage.Shared.Types.Profile)
+
+-- Features.BigMoneySafe (partout) ou BigMoneySafeDev (jeu DEV et TEST, Config/ProductIds.IsDev), lus à chaque
+-- opération (table vivante de Features) ; modules absents ou en erreur (bancs) : éteint, comme avant.
+local BIG_MONEY: { features: any, isDev: boolean }? = (function(): { features: any, isDev: boolean }?
+	local ok, result = pcall(function(): any
+		local config = ReplicatedStorage.Shared.Config
+		local features = require(config.Features) :: any
+		local productIds = require(config.ProductIds) :: any
+		return { features = features, isDev = productIds.IsDev == true }
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)()
+local BIG_MONEY_FROM = 2 ^ 53 -- dernier entier exact d'un double
 
 local Server = (script.Parent :: Instance).Parent :: Instance
 local ProfileStore = require(Server:WaitForChild("Packages"):WaitForChild("ProfileStore") :: ModuleScript) :: any
@@ -790,6 +810,8 @@ local joinedAt: { [Player]: number } = {}
 local loadedListeners: { PlayerListener } = {}
 local releasingListeners: { PlayerListener } = {}
 local cashListeners: { CashListener } = {}
+-- BigMoneySafe : reste en mémoire de chaque joueur (voir l'en-tête, OnCashChanged), toujours 0 sous 2^53.
+local cashCarry: { [Player]: number } = {}
 
 local function deepCopy<T>(value: T): T
 	if type(value) ~= "table" then
@@ -1058,6 +1080,7 @@ local function loadProfile(player: Player)
 	profile.OnSessionEnd:Connect(function()
 		profiles[player] = nil
 		joinedAt[player] = nil
+		cashCarry[player] = nil
 		if not ProfileStore.IsClosing then
 			kick(player, MESSAGES.SessionEnded)
 		end
@@ -1065,6 +1088,7 @@ local function loadProfile(player: Player)
 
 	profiles[player] = profile
 	joinedAt[player] = os.time()
+	cashCarry[player] = nil -- BigMoneySafe : reste repart de 0 à chaque chargement
 	player:SetAttribute(CASH_ATTRIBUTE, profile.Data.Cash)
 	player:SetAttribute(DIAMONDS_ATTRIBUTE, DataService.GetDiamonds(player))
 	local mode = if isSaving() then "" else ", mode mock : non sauvegardé"
@@ -1094,6 +1118,7 @@ local function releaseProfile(player: Player)
 	end
 	profiles[player] = nil
 	joinedAt[player] = nil
+	cashCarry[player] = nil -- BigMoneySafe : moins d'un demi-écart de Cash, sous la précision de la sauvegarde
 	profile:EndSession()
 end
 
@@ -1153,12 +1178,51 @@ function DataService.OnCashChanged(listener: CashListener): () -> ()
 	return subscribe(cashListeners, listener)
 end
 
+local function bigMoneySafe(): boolean
+	local flags = BIG_MONEY
+	if flags == nil then
+		return false
+	end
+	return flags.features.BigMoneySafe == true or (flags.features.BigMoneySafeDev == true and flags.isDev)
+end
+
+-- Somme exacte de Knuth : s = a + b arrondi, et ce que l'arrondi a laissé de côté (a + b = s + e exactement).
+local function twoSum(a: number, b: number): (number, number)
+	local s = a + b
+	local bb = s - a
+	return s, (a - (s - bb)) + (b - bb)
+end
+
+-- BigMoneySafe : Cash + delta + reste, nouveau Cash et nouveau reste (gardé seulement à 2^53 et plus : en dessous,
+-- les dollars entiers sont exacts et le calcul est celui d'avant). false si le résultat n'est pas fini.
+local function bigMoneySum(player: Player, cash: number, delta: number): (boolean, number, number)
+	local carry = cashCarry[player] or 0
+	local s, e = twoSum(cash, delta)
+	local total, rest = twoSum(s, e + carry)
+	if total ~= total or total == math.huge or total == -math.huge then
+		return false, cash, carry
+	end
+	if total < 0 then
+		return true, 0, 0 -- reste négatif plus grand que Cash : moins d'un demi-écart, laissé au joueur
+	end
+	return true, total, if math.abs(total) >= BIG_MONEY_FROM then rest else 0
+end
+
 function DataService.AddCash(player: Player, amount: number): number?
 	local data = DataService.Get(player)
 	if data == nil or not isValidAmount(amount) then
 		return nil
 	end
-	data.Cash += amount
+	if bigMoneySafe() then
+		local finite, total, carry = bigMoneySum(player, data.Cash, amount)
+		if not finite then
+			return nil
+		end
+		data.Cash = total
+		cashCarry[player] = (if carry ~= 0 then carry else nil) :: any
+	else
+		data.Cash += amount
+	end
 	notifyCash(player, data.Cash)
 	return data.Cash
 end
@@ -1168,7 +1232,18 @@ function DataService.SpendCash(player: Player, amount: number): boolean
 	if data == nil or not isValidAmount(amount) or data.Cash < amount then
 		return false
 	end
-	data.Cash -= amount
+	if bigMoneySafe() then
+		if amount == data.Cash then
+			data.Cash = 0 -- tout l'argent part (renaissance) : le reste aussi
+			cashCarry[player] = nil
+		else
+			local _, total, carry = bigMoneySum(player, data.Cash, -amount)
+			data.Cash = total
+			cashCarry[player] = (if carry ~= 0 then carry else nil) :: any
+		end
+	else
+		data.Cash -= amount
+	end
 	notifyCash(player, data.Cash)
 	return true
 end
