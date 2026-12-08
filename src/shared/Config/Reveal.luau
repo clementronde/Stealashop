@@ -218,6 +218,20 @@ local Reveal = {
 		RestoreAfter = 20, -- s après le dernier morceau cassé de ce magasin (comme le plafond, CeilingRepairSeconds)
 		Sound = "Shelf_Break", -- Assets/Sounds, facultatif (absent : rien), joué une fois par scène
 	},
+	-- Cantin 08/12 (« quand il passe, sa lumière tombe en plein sur l'animation et on ne voit plus rien ») :
+	-- Features.UnboxHideOthers / UnboxHideOthersDev, HideOthersController. Chez l'ouvreur seulement, tant que le HUD est
+	-- masqué par sa cinématique (HudMask, clé MaskKey : de l'ouverture à Land), sont cachés en local : les vigiles (corps,
+	-- lampe, cône de GuardLightCone, billboards), les autres joueurs (personnage, objet porté, auras, trails, nom), les
+	-- témoins et la foule à NpcRadius studs. Tout est rendu à la fin, à l'état d'avant. Un vigile qui repère l'ouvreur
+	-- (poursuite, ou GuardSign de l'ouvreur dans ShowOnSigns) ou un témoin qui appelle (« ! ») réapparaît aussitôt.
+	HideOthers = {
+		GuardFolder = "ActiveGuards", -- Workspace, GuardService
+		ConeFolder = "GuardLightCones", -- Workspace, GuardLightConeController (chez ce client)
+		CrowdFolder = "WitnessCrowd", -- Workspace, Config/Witness (foule, chez ce client)
+		WitnessTag = "WitnessNpc", -- Shared/WitnessGauge.Tag
+		NpcRadius = 40, -- V0 : studs autour de l'ouvreur, témoins et foule cachés
+		ShowOnSigns = { "Seen", "Chase" }, -- V0 : GuardSign_<UserId> (Shared/WitnessGauge) qui fait réapparaître le vigile
+	},
 }
 
 export type Reveal = typeof(Reveal)
