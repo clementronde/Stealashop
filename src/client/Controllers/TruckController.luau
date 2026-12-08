@@ -90,6 +90,7 @@ local Config = Shared:WaitForChild("Config")
 local Balance = require(Config:WaitForChild("Balance"))
 local Bat = require(Config:WaitForChild("Bat"))
 local Features = require(Config:WaitForChild("Features"))
+local ProductIds = require(Config:WaitForChild("ProductIds"))
 local HitFeedback = require(Config:WaitForChild("HitFeedback"))
 local Shatter = require(Config:WaitForChild("Shatter"))
 local TruckEvent = require(Config:WaitForChild("TruckEvent"))
@@ -1175,7 +1176,7 @@ local function truckFor(targetId: string): TruckWatch?
 end
 
 -- Hauteur du son : de PitchMin à PV pleins à PitchMax à 0 PV (attributs HP et MaxHP), ± PitchJitter.
-local function hitPitch(model: Model): number
+local function hitPitch(model: Instance): number
 	local maxValue = model:GetAttribute(MAX_HP_ATTRIBUTE)
 	local hpValue = model:GetAttribute(HP_ATTRIBUTE)
 	local maxHp = if type(maxValue) == "number" then maxValue else 0
@@ -1185,10 +1186,9 @@ local function hitPitch(model: Model): number
 end
 
 -- Son du coup au point de frappe. Camion explosé ou son pas livré : rien (une ligne en Studio).
-local function playHitSound(watch: TruckWatch, point: Vector3)
-	if watch.Exploded then
-		return
-	end
+-- Cantin 08/12 : le fourgon blindé (cible d'événement HitTarget qui n'est pas un camion) joue le même son ; `model` porte
+-- HP et MaxHP (hauteur du son).
+local function playTargetHitSound(model: Instance, point: Vector3)
 	local template = findSound(TruckHit.HitSound)
 	if template == nil then
 		once(
@@ -1201,7 +1201,7 @@ local function playHitSound(watch: TruckWatch, point: Vector3)
 	holder.Name = SOUND_HOLDER
 	holder.Position = point
 	local sound = template:Clone()
-	sound.PlaybackSpeed = template.PlaybackSpeed * hitPitch(watch.Model)
+	sound.PlaybackSpeed = template.PlaybackSpeed * hitPitch(model)
 	sound.Parent = holder
 	holder.Parent = Workspace.Terrain
 	sound.Ended:Once(function()
@@ -1213,10 +1213,47 @@ local function playHitSound(watch: TruckWatch, point: Vector3)
 	sound:Play()
 end
 
+-- Son du coup au point de frappe. Camion explosé ou son pas livré : rien (une ligne en Studio).
+local function playHitSound(watch: TruckWatch, point: Vector3)
+	if watch.Exploded then
+		return
+	end
+	playTargetHitSound(watch.Model, point)
+end
+
+-- Cantin 08/12 (« un son quand on tape le fourgon blindé, le même que le camion ») : Features.VanHitSound partout, ou
+-- VanHitSoundDev dans le jeu DEV (Config/ProductIds.IsDev). Cible d'événement (tag HitTarget, posé par WindowService)
+-- qui porte cet identifiant et n'est pas un camion suivi ici : le fourgon blindé. Cassée (attribut Broken) : rien.
+local HIT_TARGET_TAG = "HitTarget"
+local BROKEN_TARGET_ATTRIBUTE = "Broken"
+local function vanHitSoundOn(): boolean
+	local features = Features :: any
+	if features.VanHitSound == true then
+		return true
+	end
+	return features.VanHitSoundDev == true and (ProductIds :: any).IsDev == true
+end
+local function otherTargetFor(targetId: string): Instance?
+	if not vanHitSoundOn() then
+		return nil
+	end
+	for _, target in CollectionService:GetTagged(HIT_TARGET_TAG) do
+		if target:GetAttribute(WINDOW_ID_ATTRIBUTE) == targetId and target:GetAttribute(BROKEN_TARGET_ATTRIBUTE) ~= true then
+			return target
+		end
+	end
+	return nil
+end
+
 function TruckController.LocalHit(targetId: string, point: Vector3)
 	local watch = truckFor(targetId)
 	if watch then
 		playHitSound(watch, point)
+		return
+	end
+	local other = otherTargetFor(targetId)
+	if other then
+		playTargetHitSound(other, point)
 	end
 end
 
@@ -1227,14 +1264,19 @@ local function onWindowHit(targetId: string, point: Vector3, hitter: Player?)
 		return
 	end
 	local watch = truckFor(targetId)
-	if watch == nil then
+	local other = if watch == nil then otherTargetFor(targetId) else nil
+	if watch == nil and other == nil then
 		return -- une vitrine : ses effets sont à ShatterController
 	end
 	local camera = Workspace.CurrentCamera
 	if camera and (camera.CFrame.Position - point).Magnitude > TruckHit.FxRadius then
 		return
 	end
-	playHitSound(watch, point)
+	if watch then
+		playHitSound(watch, point)
+	elseif other then
+		playTargetHitSound(other, point) -- Cantin 08/12 : le fourgon blindé
+	end
 end
 
 -- Colis du camion -------------------------------------------------------------------------------

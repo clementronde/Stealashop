@@ -100,6 +100,12 @@ local Music = {
 	-- Tous les sons sont ceux déjà livrés, trouvés par leur nom ; un son absent ne fait rien.
 	SoundPass = {
 		Switch = "SoundPass", -- nom de l'interrupteur dans Config/Features (et SoundPassDev)
+		-- Cantin 08/12, après son test (T-627) : « enlève la musique qui baisse avec l'ouverture du colis et la musique
+		-- qui se coupe juste avant la casse de la vitrine ; les autres trucs c'est bon ». false : la musique ne baisse plus
+		-- pendant l'ouverture (MusicDuck) et n'est plus coupée avant les impacts, colis compris (MusicSilence). true rend
+		-- la V0 d'avant.
+		MusicDuck = false,
+		MusicSilence = false,
 		-- Ouverture d'un colis par le joueur local (RevealController : scène de crochetage ou cinématique, jusqu'à la
 		-- révélation de l'objet) : la musique baisse et s'étouffe, puis revient. MusicVolume du joueur gardé (multiplié).
 		UnboxVolume = 0.32, -- V0 : part du volume de la musique pendant l'ouverture (≈ −10 dB, fiche recette 6)

@@ -691,13 +691,13 @@ end
 function MusicController.Duck(key: string, on: boolean)
 	if not on then
 		duckKeys[key] = nil
-	elseif soundPassOn() then
+	elseif soundPassOn() and SOUND_PASS.MusicDuck ~= false then -- Cantin 08/12 après test : MusicDuck = false
 		duckKeys[key] = true
 	end
 end
 
 function MusicController.Silence(hold: number)
-	if not soundPassOn() then
+	if not soundPassOn() or SOUND_PASS.MusicSilence == false then -- Cantin 08/12 après test : MusicSilence = false
 		return
 	end
 	silenceLeft = math.max(hold, 0)

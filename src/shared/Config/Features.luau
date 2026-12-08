@@ -254,6 +254,13 @@ local Features = {
 	-- les 30 min à heure fixe dans le couloir, PV partagés, un colis de zone selon ses dégâts (Config/ArmoredVan,
 	-- ArmoredVanService) ; modèle ENV_Event_ArmoredVan de Clément facultatif (repli en blocs). true en DEV ; false = aucun fourgon.
 	ArmoredVan = true,
+	-- Cantin (08/12 : « il faudrait un son lorsque l'on tape le fourgon blindé ; le même son que lorsque l'on tape le
+	-- camion ») : chaque coup sur le fourgon blindé joue SFX_TruckHit au point de frappe, hauteur selon ses PV, comme le
+	-- camion (TruckController, Config/HitFeedback.Truck) ; ses propres coups au départ, ceux des autres à moins de FxRadius.
+	-- Interrupteur PROD (partout) : false (règle C2) ; false = fourgon muet aux coups, comme avant.
+	VanHitSound = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	VanHitSoundDev = true,
 	-- a509 (L-457, Clément 26/11) : à la casse du fourgon, le colis de chaque casseur récompensé jaillit derrière lui et
 	-- s'ouvre sur place comme ceux du camion (n'importe qui peut l'ouvrir ; Config/ArmoredVan.BurstBoxes, ArmoredVanService).
 	-- Interrupteur PROD (partout) : false (règle C2 : pas encore de test humain) ; false = l'objet va tout droit dans
