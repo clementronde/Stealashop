@@ -204,6 +204,7 @@ type Scene = {
 	-- cinématique au RevealStarted du même RevealId (handOverPick), ou finit à RevealEnded.
 	pick: boolean,
 	handed: Handed?, -- L-604 : ce que la scène de crochetage a laissé à cette cinématique (nil : aucune avant elle)
+	preCut: boolean, -- Cantin 08/12 (passe son) : musique déjà coupée avant l'éclatement (MusicController.Silence)
 }
 
 -- L-604 : passage de la scène de crochetage à la cinématique (handOverPick) : place du perso et luck montrée à ce moment
@@ -257,6 +258,39 @@ local function sibling(name: string): any
 	end
 	siblings[name] = result
 	return result or nil
+end
+
+-- Cantin 08/12 (passe son, Features.SoundPass ; MusicController.Duck et Silence, Config/Music.SoundPass) : chez l'ouvreur,
+-- la musique baisse et s'étouffe du début de la scène (crochetage compris) à la révélation de l'objet, et elle est coupée
+-- juste avant l'éclatement du colis. MusicController lit lui-même l'interrupteur : éteint, ces appels ne font rien.
+local function musicDuck(scene: Scene, on: boolean)
+	local music = sibling("MusicController")
+	if scene.opener and music and type(music.Duck) == "function" then
+		pcall(music.Duck, `Reveal:{scene.id}`, on)
+	end
+end
+
+local function musicSilence(scene: Scene, hold: number)
+	local music = sibling("MusicController")
+	if scene.opener and music and type(music.Silence) == "function" then
+		scene.preCut = true
+		pcall(music.Silence, hold)
+	end
+end
+
+local impactHold: number? = nil -- Config/Music.SoundPass.ImpactSilence, lu une fois
+local impactLooked = false
+local function impactSilence(): number?
+	if not impactLooked then
+		impactLooked = true
+		local config = Config:FindFirstChild("Music")
+		if config and config:IsA("ModuleScript") then
+			local ok, music = pcall(require, config :: any)
+			local pass = if ok and type(music) == "table" then (music :: any).SoundPass else nil
+			impactHold = if type(pass) == "table" then pass.ImpactSilence else nil
+		end
+	end
+	return impactHold
 end
 
 local function lowEnd(): boolean
@@ -1175,8 +1209,13 @@ fire = function(scene: Scene, marker: string)
 	scene.fired[marker] = true
 	if marker == "Open" then
 		playSound(Reveal.Sounds.Open, soundAt(scene))
+		local hold = impactSilence()
+		if hold and not scene.preCut then
+			musicSilence(scene, hold) -- Cantin 08/12 (passe son) : éclatement pas prévu d'avance : la coupure part avec lui
+		end
 	elseif marker == "Reveal" then
 		onReveal(scene)
+		musicDuck(scene, false) -- Cantin 08/12 (passe son) : l'objet est révélé, la musique revient
 	elseif marker == "Grow" then
 		local track = scene.track
 		scene.growAt = if scene.mode == "Anim" and track then track.TimePosition else scene.stageT
@@ -1284,6 +1323,13 @@ local function stepStage(scene: Scene, dt: number)
 		-- Vague 73 : la nouvelle ouverture avance à chaque image (ses effets finissent pendant Grow et Hold) ; ses
 		-- évènements ne comptent que pendant son étape.
 		local event = Unbox.Step(scene.unbox, dt)
+		-- Cantin 08/12 (passe son) : éclatement prévu (fin de la charge) dans ImpactSilence s au plus : la musique est coupée
+		-- jusqu'à lui (une fois par scène, chez l'ouvreur).
+		local hold = if scene.opener and not scene.preCut and type(Unbox.BurstIn) == "function" then impactSilence() else nil
+		local left = if hold then Unbox.BurstIn(scene.unbox) else nil
+		if hold and left and left <= hold then
+			musicSilence(scene, left)
+		end
 		if event and scene.pending and scene.store then
 			-- Le plafond attend son Explode plus longtemps qu'avant (Ceiling.PendingWait) : l'attente repart à chaque étape.
 			Ceiling.SetPending(scene.store, true)
@@ -1423,6 +1469,7 @@ local function finish(scene: Scene, reason: string)
 		finished -= 1 -- L-604 : une scène de crochetage n'est pas une cinématique
 		picksFinished += 1
 	end
+	musicDuck(scene, false) -- Cantin 08/12 (passe son)
 	stopTrack(scene)
 	if scene.unbox then
 		Unbox.Destroy(scene.unbox)
@@ -1687,6 +1734,7 @@ local function begin(payload: Payload)
 		focusLeft = nil,
 		pick = payload.Pick == true,
 		handed = handed,
+		preCut = false,
 	}
 	-- L-568 : interrupteur lu une fois par scène ; Index lu avant que l'objet n'y entre (au retour en zone safe).
 	scene.v2 = cardV2()
@@ -1696,6 +1744,7 @@ local function begin(payload: Payload)
 	scenes[scene.id] = scene
 	table.insert(order, scene.id)
 	started += 1
+	musicDuck(scene, true) -- Cantin 08/12 (passe son) : la musique baisse pendant l'ouverture
 	beginUnbox(scene, slotFrame or CFrame.new(at), aisleDir)
 	if scene.pick then
 		-- L-604 : une scène de crochetage est comptée à part des cinématiques ; sans la nouvelle ouverture (plan illisible,

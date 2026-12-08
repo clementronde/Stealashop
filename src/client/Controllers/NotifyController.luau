@@ -65,6 +65,7 @@ type MotionApi = {
 	Hide: (object: GuiObject, after: (() -> ())?) -> (),
 	Pop: ((object: GuiObject, from: number, info: TweenInfo) -> ())?,
 	PlaySound: ((name: string) -> ())?,
+	LastActionSound: (() -> number)?, -- Cantin 08/12 (passe son)
 }
 
 type Entry = {
@@ -181,6 +182,43 @@ local function motionApi(): MotionApi?
 		end
 	end
 	return motion
+end
+
+-- Cantin 08/12 (passe son, Features.SoundPass ; Controllers/UI/SoundPass, Config/Music.SoundPass.NotifySounds) : le son
+-- d'un message selon son genre (« Success » : UI_Success). Il part NotifySoundDelay s après l'arrivée du message, sauf si
+-- un son d'action est parti entre-temps ou RepeatGap s avant (achat qui a déjà son son) : un seul son par geste. Rafale :
+-- la limite de répétition de UI/Motion. Passe son éteinte, genre sans son, ou aide absente : rien, comme avant.
+local function notifySound(kind: string?)
+	if kind == nil then
+		return
+	end
+	local folder = script.Parent:FindFirstChild("UI")
+	local module = if folder then folder:FindFirstChild("SoundPass") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return
+	end
+	local ok, pass = pcall(require, module)
+	if not ok or type(pass) ~= "table" then
+		return
+	end
+	local api: any = pass
+	local settings = api.Settings()
+	local name = if settings then settings.NotifySounds[kind] else nil
+	if name == nil or not api.On() then
+		return
+	end
+	local arrived = os.clock()
+	task.delay(settings.NotifySoundDelay, function()
+		local motionModule = motionApi()
+		local last = if motionModule and motionModule.LastActionSound then motionModule.LastActionSound() else -math.huge
+		if last >= arrived - settings.RepeatGap then
+			return -- un son d'action vient de partir (le geste a déjà le sien)
+		end
+		local play = if motionModule then motionModule.PlaySound else nil
+		if play then
+			play(name)
+		end
+	end)
 end
 
 local function textFor(entry: Entry): string
@@ -621,6 +659,8 @@ function NotifyController.Show(message: string, kind: string?)
 		if play then
 			play(UiMotion.Sounds.Deny)
 		end
+	else
+		notifySound(kind) -- Cantin 08/12 (passe son) : « Success » : UI_Success
 	end
 	for _, listener in table.clone(listeners) do
 		task.spawn(listener, message, kind)

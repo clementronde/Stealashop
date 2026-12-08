@@ -93,6 +93,39 @@ local Music = {
 	-- Réglage du volume de la musique : attribut du Player local, de 0 (muet) à 1 (le volume de
 	-- Clément) ; absent ou invalide : 1. Posé par SettingsController (UI_Settings) et SettingsService.
 	VolumeAttribute = "MusicVolume",
+
+	-- Cantin 08/12 (V0 validée ; fiche son du clip de référence, docs/references/SoundDesign-Clip-2026-12-08.md, recettes 5
+	-- et 6) : passe son, interrupteur Features.SoundPass / SoundPassDev, lu à chaque geste par Controllers/UI/SoundPass
+	-- (Shared/LiveFeatures). Éteint : la musique et les sons d'aujourd'hui, exactement. Chez le joueur local seulement.
+	-- Tous les sons sont ceux déjà livrés, trouvés par leur nom ; un son absent ne fait rien.
+	SoundPass = {
+		Switch = "SoundPass", -- nom de l'interrupteur dans Config/Features (et SoundPassDev)
+		-- Ouverture d'un colis par le joueur local (RevealController : scène de crochetage ou cinématique, jusqu'à la
+		-- révélation de l'objet) : la musique baisse et s'étouffe, puis revient. MusicVolume du joueur gardé (multiplié).
+		UnboxVolume = 0.32, -- V0 : part du volume de la musique pendant l'ouverture (≈ −10 dB, fiche recette 6)
+		UnboxDownTime = 0.5, -- V0 : descente vers UnboxVolume et l'étouffement (s)
+		UnboxUpTime = 0.4, -- V0 (Cantin) : retour en douceur quand l'objet est révélé (s)
+		-- Étouffement : un EqualizerSoundEffect sur chaque copie de musique (bandes de Roblox : grave sous 400 Hz, médium
+		-- de 400 Hz à 4 kHz, aigu au-dessus), au plein de l'ouverture ; coupé (Enabled = false) au repos.
+		MuffleHighGain = -30, -- V0 : dB, aigu (fiche : « HighGain −30 dB »)
+		MuffleMidGain = -10, -- V0 : dB, médium (coupe-haut vers 2 kHz)
+		-- Avant les deux gros impacts (éclatement du colis, casse de la vitrine chez qui y a participé) : la musique est
+		-- coupée net, puis revient (au niveau baissé si l'ouverture est en cours). Les sons du jeu ne sont pas coupés.
+		ImpactSilence = 0.1, -- V0 (Cantin) : s de coupure
+		SilenceUpTime = 0.3, -- V0 : s, retour de la musique après la coupure (fiche recette 5 : 0,5)
+		-- Sons d'UI (Controllers/UI/Motion.PlaySound : 2D, groupe SFX, réglage SfxVolume).
+		UnlockSound = "Unlock", -- nœud de l'arbre de compétences acheté (à la place de UI_Success ; absent : UI_Success)
+		SuccessSound = "UI_Success", -- étape du tuto validée (une fois par étape)
+		-- Notifications par genre (Notify) : seules les « Success » ont un son ; « Info » : aucun son discret livré ;
+		-- « Alert » : sans son par décision (L-106 point 6) ; « Warning » : UI_Deny comme avant.
+		NotifySounds = { Success = "UI_Success" } :: { [string]: string },
+		-- V0 : le son d'une notification attend ce temps (s) et ne part pas si un son d'action vient de partir
+		-- (UI/Motion, depuis l'arrivée du message ou RepeatGap s avant) : un seul son par geste (achat + message).
+		NotifySoundDelay = 0.15,
+		-- V0 : ces sons ne se rejouent pas à moins de RepeatGap s (pas de mitraillage : messages en rafale, tuto + achat).
+		RepeatGap = 0.35,
+		RepeatGuarded = { "UI_Success", "Unlock" },
+	},
 }
 
 export type Music = typeof(Music)

@@ -38,7 +38,8 @@
 --   - CashPill.Cash : l'argent du joueur (attribut Cash), qui défile (T.15, Motion.Roll) et fait sursauter
 --     CashPill (T.16, CashBump) ; « … » tant que le serveur ne l'a pas posé.
 --   - Achat réussi (le niveau monte pendant que l'écran est ouvert) : la tuile gonfle et revient (T.57, T.58),
---     éclat et étincelles (T.59, T.60), BuyButton saute avec UI_Success (T.33) ; chaque voisine qui s'ouvre se
+--     éclat et étincelles (T.59, T.60), BuyButton saute avec UI_Success (T.33 ; Cantin 08/12, passe son
+--     Features.SoundPass : Unlock à la place, Config/Music.SoundPass.UnlockSound, UI_Success s'il manque) ; chaque voisine qui s'ouvre se
 --     retourne et se découvre avec un badge NEW! (T.61 ; le badge est créé par le code : l'écran n'en a pas,
 --     un NewBadge caché posé par Clément dans la tuile serait montré à la place). Le serveur décide de tout :
 --     le client n'envoie qu'un Id ; un 2e clic sur BUY est ignoré tant que la réponse n'est pas arrivée
@@ -535,6 +536,23 @@ local function fontOf(tile: Tile): Font?
 	return nil
 end
 
+-- Cantin 08/12 (passe son, Features.SoundPass ; Controllers/UI/SoundPass) : le son d'un nœud acheté, Unlock
+-- (Config/Music.SoundPass.UnlockSound) ; nil (UI_Success de Motion.Success, comme avant) si la passe son est éteinte.
+local function unlockSound(): string?
+	local ui = script.Parent:FindFirstChild("UI")
+	local module = if ui then ui:FindFirstChild("SoundPass") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, pass = pcall(require, module :: any)
+	if not ok or type(pass) ~= "table" then
+		return nil
+	end
+	local api: any = pass
+	local settings = api.Settings()
+	return if settings and api.On() then settings.UnlockSound else nil
+end
+
 local function celebrate(current: Screen, skill: Skill, old: number, new: number)
 	local tree = current.tree
 	local tile = current.bySkill[skill.Id]
@@ -562,7 +580,7 @@ local function celebrate(current: Screen, skill: Skill, old: number, new: number
 	end
 	local buy = current.panel.buy
 	if buy then
-		Motion.Success(buy)
+		Motion.Success(buy, unlockSound()) -- Cantin 08/12 (passe son) : Unlock à la place de UI_Success (nil : comme avant)
 	end
 	for _, other in reveals do
 		local function uncover()

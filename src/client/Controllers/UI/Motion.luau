@@ -31,7 +31,8 @@
 --                               sans MouseLeave) : retour à 1 (L-092 3g). Hover = ancien nom.
 --                               a286 (L-224 point 2) : une croix (Hover.CloseNames) grossit à Hover.CloseTo
 --                               (+7 %) en Hover.SizedTime (133 ms).
---   Motion.Success(button)      le bouton saute à Success.From et revient ; son Success.Sound.
+--   Motion.Success(button, sound?) le bouton saute à Success.From et revient ; son Success.Sound (Cantin 08/12, passe son :
+--                               `sound` à la place, Success.Sound s'il est absent d'Assets/Sounds).
 --                               Vague 66 (a222, L-210 point 9, HoverFit) : un bouton dans une carte de liste
 --                               (sous une ScrollingFrame) grossit au plus jusqu'au bord de sa carte (survol,
 --                               rebond de Squash, réussite) ; ailleurs, comme avant.
@@ -64,6 +65,10 @@
 --   Motion.SetSoundPlayer(play?) / Motion.PlaySound(name)
 --                               sons d'UI (UI_Hover, UI_Success…) : joués par la fonction donnée
 --                               (UiFeelController), rien sans elle.
+--   Motion.TryPlaySound(name) -> boolean   Cantin 08/12 (passe son) : comme PlaySound, true si le son a joué.
+--                               Passe son allumée (UI/SoundPass) : un son de Config/Music.SoundPass.RepeatGuarded ne
+--                               se rejoue pas à moins de RepeatGap s (pas de mitraillage).
+--   Motion.LastActionSound() -> number   heure (os.clock) du dernier son d'action joué (tout sauf UI_Hover).
 --   Motion.Roll(label, from, to, format, info?)
 --                               (info : un autre TweenInfo que Roll ; vague 59 : décompte de Cash après un achat)
 --                               le nombre défile de `from` à `to`, écrit par `format` à chaque image
@@ -1053,19 +1058,62 @@ for _, name in UiMotion.Success.Buttons do
 	SUCCESS_NAMES[name] = true
 end
 
-function Motion.PlaySound(name: string)
-	local play = soundPlayer
-	if play then
-		local ok, played = pcall(play, name)
-		if not ok and IS_STUDIO then
-			warn(`[Motion] son « {name} » : erreur dans le lecteur de sons`)
-		end
-		-- Vague 59 : seul un son vraiment joué (le lecteur renvoie true) fait taire le clic ; un son absent
-		-- d'Assets/Sounds laisse le clic sonner.
-		if ok and played == true and name ~= UiMotion.Hover.Sound then
-			lastActionSound = os.clock()
+-- Cantin 08/12 (passe son, Features.SoundPass) : aide UI/SoundPass (absente : éteinte) et heure du dernier passage de
+-- chaque son de Config/Music.SoundPass.RepeatGuarded (os.clock).
+local soundPassModule: any = nil
+local soundPassLooked = false
+local guardedAt: { [string]: number } = {}
+
+local function soundPass(): any
+	if not soundPassLooked then
+		soundPassLooked = true
+		local module = script.Parent:FindFirstChild("SoundPass")
+		if module and module:IsA("ModuleScript") then
+			local ok, result = pcall(require, module :: any)
+			soundPassModule = if ok and type(result) == "table" then result else nil
 		end
 	end
+	return soundPassModule
+end
+
+-- Passe son allumée : `name` est-il un son limité (RepeatGuarded) joué il y a moins de RepeatGap s ?
+local function repeatBlocked(name: string): boolean
+	local pass = soundPass()
+	if pass == nil then
+		return false
+	end
+	local settings = pass.Settings()
+	if settings == nil or table.find(settings.RepeatGuarded, name) == nil or not pass.On() then
+		return false
+	end
+	local at = guardedAt[name]
+	return at ~= nil and os.clock() - at < settings.RepeatGap
+end
+
+function Motion.TryPlaySound(name: string): boolean
+	local play = soundPlayer
+	if play == nil or repeatBlocked(name) then
+		return false
+	end
+	local ok, played = pcall(play, name)
+	if not ok and IS_STUDIO then
+		warn(`[Motion] son « {name} » : erreur dans le lecteur de sons`)
+	end
+	-- Vague 59 : seul un son vraiment joué (le lecteur renvoie true) fait taire le clic ; un son absent
+	-- d'Assets/Sounds laisse le clic sonner.
+	if ok and played == true and name ~= UiMotion.Hover.Sound then
+		lastActionSound = os.clock()
+		guardedAt[name] = lastActionSound
+	end
+	return ok and played == true
+end
+
+function Motion.PlaySound(name: string)
+	Motion.TryPlaySound(name)
+end
+
+function Motion.LastActionSound(): number
+	return lastActionSound
 end
 
 -- Clic d'un bouton (vague 59) : `play` joue le son de clic (SettingsController, UI_Click_<Id>), sauf si l'action a
@@ -2177,14 +2225,20 @@ end
 
 -- Achat ou validation réussis : le bouton saute à Success.From puis revient (au survol si la souris
 -- est dessus), et Success.Sound part Success.SoundDelay s plus tard.
-function Motion.Success(button: GuiButton)
+function Motion.Success(button: GuiButton, sound: string?)
 	local state = buttonState(button)
 	state.down = false
 	local rest = if not state.over then 1 elseif hoverPop(button) then POP.To else UiMotion.Hover.To
 	-- Vague 66 : dans une carte de liste, le saut et le repos restent dans la carte (HoverFit).
 	scaleButton(button, state, fitted(button, state, rest), SUCCESS_INFO, fitted(button, state, UiMotion.Success.From))
 	task.delay(UiMotion.Success.SoundDelay, function()
-		Motion.PlaySound(UiMotion.Success.Sound)
+		-- Cantin 08/12 (passe son) : `sound` à la place ; absent d'Assets/Sounds : Success.Sound, comme avant.
+		if sound ~= nil and repeatBlocked(sound) then
+			return -- joué il y a moins de RepeatGap s : rien (pas un autre son à sa place)
+		end
+		if sound == nil or not Motion.TryPlaySound(sound) then
+			Motion.PlaySound(UiMotion.Success.Sound)
+		end
 	end)
 end
 

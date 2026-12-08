@@ -340,6 +340,46 @@ local function isParticipant(windowId: string): boolean
 	return at ~= nil and os.clock() - at <= Break.ParticipantWindow
 end
 
+-- Cantin 08/12 (passe son, Features.SoundPass ; MusicController.Silence, Config/Music.SoundPass.ImpactSilence) : chez
+-- qui a participé à la casse, la musique est coupée net juste avant l'explosion de la vitre. Celui qui frappe reçoit
+-- WindowBroken avant l'impact de son coup (explosion en attente) : coupée dès WindowBroken et jusqu'à l'impact (au plus
+-- Hit.ImpactMaxWait s) ; sinon (explosion tout de suite), coupée ImpactSilence s à partir de la casse. Puis elle revient
+-- (SilenceUpTime). Les sons de la casse ne sont pas touchés. Passe son éteinte (lue par MusicController) : rien.
+local preCut: { [string]: number } = {} -- vitres dont la musique est coupée (os.clock de la coupure), en attendant l'impact
+local musicApi: any = nil
+local musicLooked = false
+
+local function music(): any
+	if not musicLooked then
+		musicLooked = true
+		local module = script.Parent:FindFirstChild("MusicController")
+		if module and module:IsA("ModuleScript") then
+			local ok, result = pcall(require, module :: any)
+			musicApi = if ok and type(result) == "table" and type((result :: any).Silence) == "function" then result else nil
+		end
+	end
+	return musicApi
+end
+
+local function impactSilence(): number?
+	local found = ReplicatedStorage:FindFirstChild("Shared")
+	local config = if found then found:FindFirstChild("Config") else nil
+	local module = if config then config:FindFirstChild("Music") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	local pass = if ok and type(result) == "table" then (result :: any).SoundPass else nil
+	return if type(pass) == "table" then pass.ImpactSilence else nil
+end
+
+local function silenceMusic(hold: number)
+	local api = music()
+	if api then
+		pcall(api.Silence, hold)
+	end
+end
+
 -- Vague 55 (a177, Cantin 2026-11-15 : « la vitrine est opaque ») : les pièces de verre d'une vitre, la plus
 -- transparente d'abord. Une vitre Model (porte des boutiques, PlotDoor/Window : vantaux Leaf_L et Leaf_R, chacun un
 -- Glass entre montants chromés) : avant, la première pièce venue donnait son verre à toute la vitre creusée, et chez
@@ -2047,6 +2087,14 @@ local function prepareBreak(windowId: string, impact: Vector3): () -> ()
 			return -- reconstruite entre-temps
 		end
 		local participant = isParticipant(windowId)
+		-- Cantin 08/12 (passe son) : coupée depuis WindowBroken : elle revient à l'impact (après ImpactSilence s de coupure en
+		-- tout) ; sinon coupée ImpactSilence s à partir d'ici.
+		local cutAt = preCut[windowId]
+		preCut[windowId] = nil
+		local hold = if participant then impactSilence() else nil
+		if hold then
+			silenceMusic(if cutAt then math.max(hold - (os.clock() - cutAt), 0) else hold)
+		end
 		local nearby = if participant then 1 else math.clamp(1 - distance / Break.EffectRadius, 0, 1)
 		-- Moment de la casse : arrêt sur image, flash, tremblement, texte, deux premières couches du son.
 		safe(playFlash, nearby)
@@ -2124,6 +2172,11 @@ local function onBroken(windowId: string, impact: Vector3)
 	local pending = pendings[windowId]
 	if pending and not pending.Played then
 		table.insert(pending.After, explode) -- celui qui frappe : l'explosion part à l'impact de son coup
+		-- Cantin 08/12 (passe son) : la musique se coupe dès maintenant, jusqu'à l'impact (au plus Hit.ImpactMaxWait s).
+		if isParticipant(windowId) and impactSilence() ~= nil then
+			preCut[windowId] = os.clock()
+			silenceMusic(Hit.ImpactMaxWait)
+		end
 	else
 		explode()
 	end
@@ -2131,6 +2184,7 @@ end
 
 local function onRebuilt(windowId: string)
 	brokenWindows[windowId] = nil
+	preCut[windowId] = nil -- Cantin 08/12 (passe son)
 	resetCarve(windowId)
 	stopWindowGroups(windowId)
 end
