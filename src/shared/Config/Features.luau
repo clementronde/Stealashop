@@ -1679,6 +1679,16 @@ local Features = {
 	SoundPass = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	SoundPassDev = true,
+	-- Revue des remotes (08/12, plan de sortie section 6, docs/claude/inventaire-remotes.md) : un gain instantané pris « à
+	-- portée » d'un point de la map passe d'abord par le contrôle immédiat de l'anti-triche (AntiCheatService.Verify,
+	-- comme le dépôt d'un objet volé ou la fin d'un maintien), au lieu d'attendre sa boucle (0,25 s), qui arrive après le
+	-- gain : PickPotion (potion du couloir mise en stock) et receleur (PawnAsk, PawnSellHeld, PawnSellAll). Un client qui
+	-- s'est téléporté (ou a couru trop vite) jusqu'à la potion ou au receleur est ramené en arrière et n'obtient rien. Lu à
+	-- chaque appel (Shared/LiveFeatures, interrupteur chaud). Éteint en PROD (décision C2 : pas encore de test humain) ;
+	-- false = la portée seule, comme avant.
+	RemoteGuards = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	RemoteGuardsDev = true,
 }
 
 export type Features = typeof(Features)

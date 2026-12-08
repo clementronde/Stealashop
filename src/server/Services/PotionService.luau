@@ -26,7 +26,8 @@
 --
 -- Ramassage, remote PickPotion(uid) (Net a déjà contrôlé la forme et le débit) : accepté seulement si la potion
 -- est à lui, encore là (pas expirée, pas déjà prise) et s'il est vivant, son HumanoidRootPart à
--- Potions.PickupMaxDistance studs au plus de la potion, son profil chargé, et s'il a moins de
+-- Potions.PickupMaxDistance studs au plus de la potion, contrôle immédiat de l'anti-triche passé (RemoteGuards,
+-- 08/12, interrupteur allumé seulement), son profil chargé, et s'il a moins de
 -- Potions.MaxStock potions de ce type. Sinon rien (une ligne en Studio) ; au plafond, la potion reste par terre
 -- et un Notify « Warning » (« Your Money potions are full (5/5). ») part une seule fois par potion. Accepté
 -- (vague 33, demande de Cantin du 2026-11-13 : plus d'effet tout de suite) : PotionRemoved, +1 dans le champ
@@ -165,6 +166,25 @@ local function reject(player: Player, uid: string, reason: string)
 	if IS_STUDIO then
 		warn(`[PotionService] {player.Name} → PickPotion(« {uid} ») refusé : {reason}`)
 	end
+end
+
+-- Revue des remotes (08/12, Features.RemoteGuards / RemoteGuardsDev, lu à chaque appel) : contrôle immédiat de
+-- l'anti-triche (AntiCheatService.Verify) avant de mettre une potion en stock, sinon un téléport jusqu'à la potion est
+-- payé avant que sa boucle (0,25 s) ne le ramène. false = déplacement sanctionné (le joueur est déjà revenu en arrière).
+-- Modules cherchés au moment de l'appel, protégés : absents (faux arbres des bancs) ou en erreur, la portée seule.
+local function remoteGuardsVerify(player: Player): boolean
+	local ok, verified = pcall(function(): boolean
+		local live: any = (require :: any)(Shared:FindFirstChild("LiveFeatures"))
+		if live.On("RemoteGuards") ~= true then
+			return true
+		end
+		local module = script.Parent:FindFirstChild("AntiCheatService")
+		if module == nil then
+			return true
+		end
+		return (require :: any)(module).Verify(player) ~= false
+	end)
+	return not ok or verified
 end
 
 local function isPositiveFinite(value: any): boolean
@@ -655,6 +675,10 @@ local function onPickPotion(player: Player, uid: string)
 	local distance = (root.Position - entry.Position).Magnitude
 	if distance > Potions.PickupMaxDistance + pickReachPad(player, humanoid) then
 		reject(player, uid, `trop loin ({math.round(distance * 10) / 10} studs)`)
+		return
+	end
+	if not remoteGuardsVerify(player) then
+		reject(player, uid, "déplacement sanctionné par l'anti-triche (RemoteGuards)")
 		return
 	end
 	local potion = Potions.ById[entry.Id]
