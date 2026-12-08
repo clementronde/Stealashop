@@ -776,6 +776,9 @@ local UiMotion = {
 		Keep = {
 			"UI_Veil", "UI_Chase", "UI_PurchaseGlow", "UI_Tip", "UI_TutorialFocus",
 			"UI_Caught", "UI_Caught_V0", "UI_Escape", "UI_Unbox",
+			-- Cantin 08/12 (T-618) : la vue des paliers (L-617) s'ouvre depuis la boutique Robux et se ferme avec elle ;
+			-- masquée ici, elle n'apparaissait qu'à la fermeture de la boutique.
+			"UI_TrainingTiers",
 		},
 		YieldTo = { "Chase" }, -- clé du masque de ChaseFeelController
 		TestAttribute = "PanelFocusTest", -- Studio : workspace:SetAttribute("PanelFocusTest", true ou false) force l'interrupteur
