@@ -265,7 +265,7 @@
 --     caisse, vague 32 ; Shared/ShelfOpenState) et les attributs ShelfOpen* de l'ouverture.
 --
 -- API (serveur) :
---   StoreHeistService.RefillAll(spread: boolean?) -> number
+--   StoreHeistService.RefillAll(spread: boolean?, window: number?) -> number   (window : T-506, NightFreezeFix)
 --       Nouveau tirage de tous les magasins (voir plus haut). Renvoie le nombre de colis posés
 --       tout de suite (les magasins ouverts sont remplis à leur fermeture, pas comptés). Pour
 --       NightCycleService (la nuit, 5.12), avec `spread` : un magasin par image (a229), renvoie le
@@ -1777,8 +1777,23 @@ local function noteNightBoxes(store: Store)
 			table.insert(nightBoxes, { Store = store, Rarity = rarity })
 		end
 	end
-	if first and #nightBoxes > 0 then
+	if first and #nightBoxes > 0 and StoreHeistService._NightFlushHeld == nil then
 		task.delay(math.max(Unbox.NightBoxGroupDelay, 0), flushNightBoxes)
+	end
+end
+
+-- T-506 (NightFreezeFix ; RefillAll avec `window`) : jeton du remplissage réparti en cours, qui tient l'annonce des colis
+-- de nuit (noteNightBoxes n'en lance pas) ; nil : aucun. Sur la table du module (plafond de 200 registres).
+StoreHeistService._NightFlushHeld = nil :: number?
+-- Fin (ou arrêt) du remplissage `token` parti à `startedAt` (os.clock) : l'annonce tenue part au même moment qu'avant
+-- (Unbox.NightBoxGroupDelay s après le début), ou tout de suite si ce délai est passé. Sans effet pour un autre jeton.
+StoreHeistService._ReleaseNightFlush = function(token: number, startedAt: number)
+	if StoreHeistService._NightFlushHeld ~= token then
+		return
+	end
+	StoreHeistService._NightFlushHeld = nil
+	if #nightBoxes > 0 then
+		task.delay(math.max(Unbox.NightBoxGroupDelay - (os.clock() - startedAt), 0), flushNightBoxes)
 	end
 end
 
@@ -4793,7 +4808,10 @@ end
 
 -- `spread` (vague 69, a229 : la tombée de la nuit gelait le serveur) : un magasin par image, le premier
 -- tout de suite ; renvoie alors le nombre de magasins à remplir. a595 (NightRefillSpread) : étalés sur A595.RefillSpreadTime s.
-function StoreHeistService.RefillAll(spread: boolean?): number
+-- T-506 (Features.NightFreezeFix, passé par NightCycleService) : `window` s > 0 avec `spread` : magasin n° i à
+-- window × (i − ½) / n s après l'appel, aucun dans l'image de l'appel ; l'annonce des colis rares de la nuit attend la
+-- fin du remplissage (une seule annonce, comme avant).
+function StoreHeistService.RefillAll(spread: boolean?, window: number?): number
 	refillToken += 1
 	local token = refillToken
 	if not spread then
@@ -4810,19 +4828,29 @@ function StoreHeistService.RefillAll(spread: boolean?): number
 	for _, store in stores do
 		table.insert(list, store)
 	end
+	-- T-506 : durée de la répartition (NightFreezeFix), nil sans elle.
+	local fixWindow = if type(window) == "number" and window > 0 and window < math.huge and #list > 0 then window else nil
 	task.spawn(function()
 		local count, deferred = 0, 0
 		-- a595 (NightRefillSpread) : magasins étalés sur A595.RefillSpreadTime s (au moins une image entre deux).
 		local gap = if StoreHeistService.A595.RefillSpread and #list > 1 then StoreHeistService.A595.RefillSpreadTime / (#list - 1) else 0
+		-- T-506 : n° i à (i − ½) cases de window / n ; l'annonce de nuit tenue jusqu'à la fin (noteNightBoxes).
+		local offset = 0
+		if fixWindow then
+			gap = fixWindow / #list
+			offset = gap / 2
+			StoreHeistService._NightFlushHeld = token
+		end
 		local startedAt = os.clock()
 		for index, store in list do
-			if index > 1 then
+			if index > 1 or fixWindow then
 				task.wait()
-				while gap > 0 and os.clock() - startedAt < gap * (index - 1) do
+				while gap > 0 and os.clock() - startedAt < gap * (index - 1) + offset do
 					task.wait()
 				end
 			end
 			if refillToken ~= token then
+				StoreHeistService._ReleaseNightFlush(token, startedAt)
 				return -- un autre remplissage a pris la suite
 			end
 			if stores[store.Model] == store then
@@ -4832,6 +4860,7 @@ function StoreHeistService.RefillAll(spread: boolean?): number
 			end
 		end
 		logRefill(count, deferred)
+		StoreHeistService._ReleaseNightFlush(token, startedAt)
 	end)
 	return #list
 end

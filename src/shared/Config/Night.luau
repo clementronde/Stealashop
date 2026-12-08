@@ -35,6 +35,10 @@ local Night = {
 	-- (boîte englobante), ou de son attribut RiseHeight s'il en a un (proposition à Clément).
 	WallRiseTime = 3, -- V0 proposé, absent du doc : durée de la montée (s)
 	WallLowerTime = 2, -- V0 proposé, absent du doc : durée de la descente, à l'aube (s)
+	-- T-506 (Features.NightFreezeFix / NightFreezeFixDev) : à la tombée de la nuit, les rayons des magasins et les
+	-- vigiles de nuit sont répartis sur cette durée (s), rien dans l'image de la tombée. V0 du chef code (08/12), absent
+	-- du doc : moins que WallRiseTime, tout est en place quand le mur est en haut.
+	FreezeFixWindow = 2.4,
 	-- V0 proposé, absent du doc : marge (studs) au-delà de chaque face du mur. Un joueur à plus de
 	-- cette distance du côté safe n'est plus « dans le couloir » ; à plus de cette distance du côté
 	-- couloir sans y avoir été à la tombée de la nuit, il y est entré : il est renvoyé chez lui.

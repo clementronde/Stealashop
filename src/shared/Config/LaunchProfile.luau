@@ -19,13 +19,13 @@ local LaunchProfile = {
 	GeneratedAt = "2026-12-08",
 	Source = {
 		Table = "docs/claude/liste-lancement.md",
-		TableCommit = "1ebcf3be",
+		TableCommit = "4d435357",
 		Exceptions = "tools/ironix/profil-lancement.exceptions.tsv",
 		Plan = "docs/claude/plan-de-sortie.md",
-		BaseCommit = "1c901cd5", -- commit sur lequel le script a tourné (le module est dans le suivant)
+		BaseCommit = "5fdc4310", -- commit sur lequel le script a tourné (le module est dans le suivant)
 	},
 	-- Empreinte du contenu des profils (FNV-1a 32 bits), recalculée en jeu : un module retouché à la main se voit.
-	Fingerprint = "b3afa0ab",
+	Fingerprint = "2ff2c998",
 	Profiles = {
 		V1Candidate = {
 			-- Fonctions allumées (149).
@@ -160,7 +160,7 @@ local LaunchProfile = {
 				"TreadmillLock", -- tableau : oui
 				"GuardAlert", -- tableau : oui
 				"StoreStealth", -- tableau : oui
-				"StoreNoLateEntry", -- ajout : Cantin 07/12 ; plan 3.5 ; test T-607 ; absente du tableau
+				"StoreNoLateEntry", -- ajout : Cantin 07/12 ; plan 3.5 ; test T-607 ; tableau : sans choix
 				"StealthLightOnCarry", -- tableau : oui
 				"ClientCosmetics", -- tableau : oui
 				"GuardFlashlight", -- ouverte : plan 3.2 et 3.6 question 12 ; tableau : oui
@@ -174,17 +174,27 @@ local LaunchProfile = {
 				"ShelfSight", -- tableau : oui
 				"GuardInspect", -- tableau : oui
 				"GuardConeMatch", -- tableau : oui
-				"GuardConeEdgeFix", -- ouverte : Cantin 07/12 ; plan 3.5 ; test T-608 ; absente du tableau
+				"GuardConeEdgeFix", -- ouverte : Cantin 07/12 ; plan 3.5 ; test T-608 ; tableau : sans choix
 				"GuardNoticeTrot", -- tableau : oui
 				"TutorialV2", -- tableau : oui
 				"TutorialV3", -- tableau : oui
 				"TruckBoxZoneLuck", -- tableau : oui
 			},
-			-- Fonctions éteintes (24).
+			-- Fonctions éteintes (45).
 			Off = {
+				"ChaseIntercept", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
+				"ChaseStopCatch", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
+				"ChaseCloseIntercept", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
+				"ChaseFaceThief", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
+				"ChaseCloseSmooth", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
+				"GuardReturnSmooth", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
+				"GuardSignsV2", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
+				"GuardRunUnstick", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
+				"GuardStoreExitStop", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
 				"Traps", -- tableau : non
 				"NewTraps", -- tableau : non
 				"PlayerCollision", -- tableau : non
+				"VanHitSound", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
 				"ArmoredVanBanner", -- tableau : non
 				"NightRefillSpread", -- tableau : non
 				"Bodyguards", -- tableau : non
@@ -192,8 +202,11 @@ local LaunchProfile = {
 				"CameraRadar", -- tableau : non
 				"Cameras", -- tableau : non
 				"ShopGlassThrow", -- tableau : non
+				"TreadmillRhythm", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
 				"EquipBestOrder", -- tableau : non
 				"UnboxSilhouettesPrevZone", -- tableau : non
+				"UnboxSmokeClear", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
+				"UnboxHideOthers", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
 				"V1CandidatePurchases", -- ouverte : chef code et Cantin 07/12 ; Config/ProductIds ; absente du tableau
 				"DisplayRaritySize", -- tableau : non
 				"BiggerTrophies", -- tableau : non
@@ -201,11 +214,19 @@ local LaunchProfile = {
 				"RarestFloat", -- tableau : non
 				"TrainingX4", -- tableau : non
 				"WeeklyNoPrivate", -- ouverte : plan 3.2 et 3.6 question 10 ; tableau : oui
+				"AurasRemoved", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
+				"GuardNoticeTrot2x", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
+				"GuardLostSearch", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
+				"GuardStoreCatch", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
+				"GuardStateReadable", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
+				"SeenEdgeSignal", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
 				"ShopDefenseMark", -- tableau : non
 				"ShopLockGate", -- tableau : non
 				"GlassHealthBar", -- tableau : non
 				"Lockpick", -- tableau : non
+				"LockpickOnOpen", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
 				"StoreReqSigns", -- tableau : non
+				"SoundPass", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
 			},
 		},
 	} :: { [string]: Profile },
@@ -234,23 +255,44 @@ local LaunchProfile = {
 	-- Décisions ouvertes : la valeur du profil est une V0 (Switch vide : décision sans interrupteur).
 	Open = {
 		{ Switch = "ChaseRamp", V0 = "oui", Source = "plan 2 et 3.6 question 2", Text = "rampe en zones 3 et 6 seulement (Config/Chase) : la sortie telle quelle convient-elle ? V0 oui" },
+		{ Switch = "ChaseIntercept", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
+		{ Switch = "ChaseStopCatch", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
+		{ Switch = "ChaseCloseIntercept", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
+		{ Switch = "ChaseFaceThief", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
+		{ Switch = "ChaseCloseSmooth", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
+		{ Switch = "GuardReturnSmooth", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
+		{ Switch = "GuardSignsV2", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
+		{ Switch = "GuardRunUnstick", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
+		{ Switch = "GuardStoreExitStop", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
+		{ Switch = "VanHitSound", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
 		{ Switch = "NoIntactDoorEject", V0 = "oui", Source = "plan 3.3 et 3.6 question 4", Text = "tableau : non (Clément, « Cantin peut le garder ») ; correctif : plus de sortie forcée d'une boutique à la porte intacte ; V0 oui" },
 		{ Switch = "ShopInsideBackWall", V0 = "oui", Source = "plan 3.3 et 3.6 question 4", Text = "tableau : non (Clément, « Cantin peut le garder ») ; correctif : plus de vol à travers le mur du fond ; V0 oui" },
+		{ Switch = "TreadmillRhythm", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
+		{ Switch = "UnboxSmokeClear", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
+		{ Switch = "UnboxHideOthers", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
 		{ Switch = "Luck3OnHold", V0 = "oui", Source = "Cantin 07/12 ; plan 3.2 et 3.6 question 6", Text = "×3 Luck en attente d'une décision explicite (objet payant au hasard, questionnaire de maturité) ; V0 : carte visible, « Soon », rien de vendu" },
 		{ Switch = "V1CandidatePurchases", V0 = "non", Source = "chef code et Cantin 07/12 ; Config/ProductIds", Text = "achats Robux pendant une séance candidate : dans Studio, PERMIS (achats de test : aucun Robux pris, ProcessReceipt appelé ; Cantin 07/12 : « on peut tester les achats sans vraiment acheter ») ; dans le DEV publié, V0 coupés (comme sur le jeu TEST : la boutique s'ouvre avec les offres du jour J, chaque carte dit « Not available in test », aucune fenêtre d'achat, aucun reçu accordé), à permettre seulement sur décision explicite de Cantin (clé Feature_V1CandidatePurchases = true du jeu DEV) ; un client du DEV publié qui n'a pas encore reçu l'état du serveur n'ouvre aucun achat" },
 		{ Switch = "WeightAllBoxes", V0 = "oui", Source = "plan 3.2 et 3.6 question 3", Text = "revenu des objets offerts selon leur poids (en moyenne ×11,6) : à confirmer par Cantin après T-606 ; V0 oui" },
 		{ Switch = "WeeklyNoPrivate", V0 = "non", Source = "plan 3.2 et 3.6 question 10", Text = "tableau : oui ; son test T-361 se joue en PROD, serveurs privés ouverts : impossible avant la sortie ; V0 éteinte, serveurs privés fermés" },
+		{ Switch = "AurasRemoved", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
 		{ Switch = "GuardFlashlight", V0 = "oui", Source = "plan 3.2 et 3.6 question 12", Text = "attend le modèle de lampe de Clément (L-623) ; allumée dans la candidate avec la version grise du code pour la valider ; à la sortie : V0 attendre sa livraison" },
 		{ Switch = "GuardLightCone", V0 = "oui", Source = "plan 3.2 et 3.6 question 12", Text = "attend le design du cône de Clément (L-624, L-628) ; allumée dans la candidate avec la version grise du code pour la valider ; à la sortie : V0 attendre sa livraison" },
 		{ Switch = "ChaseOnTake", V0 = "oui", Source = "plan 3.2 et 3.6 question 11", Text = "annule la « discrétion » voulue par Clément le 05/12 (le vigile part à chaque prise) ; V0 garder, informer Clément" },
 		{ Switch = "GuardConeEdgeFix", V0 = "oui", Source = "Cantin 07/12 ; plan 3.5 ; test T-608", Text = "bout du cône et seuil du magasin ; dans la candidate, verdict de Cantin attendu en Play" },
+		{ Switch = "GuardNoticeTrot2x", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
+		{ Switch = "GuardLostSearch", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
+		{ Switch = "GuardStoreCatch", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
+		{ Switch = "GuardStateReadable", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
+		{ Switch = "SeenEdgeSignal", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
+		{ Switch = "LockpickOnOpen", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
+		{ Switch = "SoundPass", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
 		{ Switch = "", V0 = "", Source = "Cantin 07/12 (« uniquement sur le DEV ») ; brief du chef (« DEV/TEST »)", Text = "jeux où le profil peut se charger : V0 le jeu DEV seul (Config/LaunchMode.Games) ; TEST et LAB l'ignorent" },
 		{ Switch = "", V0 = "", Source = "Config/LaunchMode", Text = "en Studio sans attribut, la clé distante du jeu DEV s'applique aussi ; l'attribut « Dev » la bloque ; V0 ainsi" },
 	} :: { OpenDecision },
 	-- Lignes du tableau ou des exceptions sans interrupteur dans Config/Features, le jour de la génération.
 	NoSwitch = {} :: { string },
 	-- Interrupteurs de Config/Features absents du tableau et des exceptions, le jour de la génération : X du fichier.
-	NotInTable = {"ChaseIntercept", "ChaseStopCatch", "ChaseCloseIntercept", "ChaseFaceThief", "ChaseCloseSmooth", "GuardReturnSmooth", "GuardSignsV2", "GuardRunUnstick", "GuardStoreExitStop", "VanHitSound", "TreadmillRhythm", "UnboxSmokeClear", "UnboxHideOthers", "AurasRemoved", "GuardNoticeTrot2x", "GuardLostSearch", "GuardStoreCatch", "GuardStateReadable", "SeenEdgeSignal", "LockpickOnOpen", "SoundPass"} :: { string },
+	NotInTable = {"NightFreezeFix"} :: { string },
 	-- Fonctions du tableau sans choix à faire (déjà allumées en PROD) : X du fichier.
 	Untouched = {
 		"RobuxShopPreview",
@@ -284,15 +326,15 @@ local LaunchProfile = {
 		"TutorialSkipInStudio",
 	} :: { string },
 	Counts = {
-		TableRows = 198,
+		TableRows = 221,
 		TableYes = 145,
 		TableNo = 24,
 		TableOpen = 0,
-		TableBlank = 29,
+		TableBlank = 52,
 		On = 149,
-		Off = 24,
-		Switches = 412, -- lignes de Config/Features le jour de la génération
-		Functions = 223, -- une paire X / XDev compte pour une fonction
+		Off = 45,
+		Switches = 414, -- lignes de Config/Features le jour de la génération
+		Functions = 224, -- une paire X / XDev compte pour une fonction
 	},
 }
 

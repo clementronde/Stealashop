@@ -292,7 +292,7 @@
 --       Point d'accroche des potions (vague 28, L-085 : Invisibility) : renvoie false ici. PotionService le
 --       remplace en gardant celui d'avant. true = les vigiles de nuit ne repèrent pas ce joueur (scan) ; un
 --       vigile de nuit qui le poursuit déjà continue. Une erreur compte pour false.
---   GuardService.StartNightPatrol(hooks) -> number
+--   GuardService.StartNightPatrol(hooks, window?) -> number   (window : T-506, NightFreezeFix)
 --       Lance les vigiles de nuit (voir plus haut), sans attendre, un par image (a229) ; renvoie le nombre prévu. hooks
 --       (NightCycleService) : InCorridor(position) -> boolean, Ignores(player) -> boolean,
 --       SendHome(player) -> boolean (peut attendre). Déjà lancés : les anciens partent d'abord.
@@ -6164,7 +6164,9 @@ function GuardService.StopNightPatrol(): number
 	return count
 end
 
-function GuardService.StartNightPatrol(hooks: NightHooks): number
+-- T-506 (Features.NightFreezeFix, passé par NightCycleService) : `window` s > 0 : vigile n° j à window × j / n s après
+-- l'appel (les rayons de StoreHeistService.RefillAll sont à la demi-case), aucun dans l'image de l'appel ; nil : comme avant.
+function GuardService.StartNightPatrol(hooks: NightHooks, window: number?): number
 	GuardService.StopNightPatrol()
 	nightHooks = hooks
 	local token = nightToken
@@ -6185,10 +6187,22 @@ function GuardService.StartNightPatrol(hooks: NightHooks): number
 	end
 	-- Hors de l'appel : le rig de remplacement peut demander d'attendre. Vague 69 (a229) : un vigile par
 	-- image, le premier tout de suite (les 12 d'un coup, avec le remplissage des rayons, gelaient le serveur).
+	local fixWindow = if type(window) == "number" and window > 0 and window < math.huge and #plans > 0 then window else nil
 	task.spawn(function()
+		local startedAt = os.clock()
+		local gap = if fixWindow then fixWindow / #plans else 0
 		for index, plan in plans do
 			if index > 1 then
 				task.wait()
+			end
+			if fixWindow then
+				-- T-506 : aucun vigile dans l'image de l'appel, puis le n° j à window × j / n s.
+				if index == 1 then
+					task.wait()
+				end
+				while gap > 0 and os.clock() - startedAt < gap * index do
+					task.wait()
+				end
 			end
 			if nightToken ~= token then
 				return -- l'aube est passée entre-temps
