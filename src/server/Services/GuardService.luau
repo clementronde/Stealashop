@@ -4612,7 +4612,7 @@ end
 -- repart et Walk est relancée : marche, arrêt, marche.
 GuardService._ReturnSmooth = function(guard: Guard): any
 	local switch = GuardService._Switch
-	local cfg = GuardService._GuardsCfg.ReturnSmooth
+	local cfg = (GuardService._GuardsCfg or {}).ReturnSmooth
 	if switch == nil or type(cfg) ~= "table" or not switch.On("GuardReturnSmooth") or guard.kind ~= "Day" then
 		return nil
 	end
@@ -7194,7 +7194,7 @@ end
 -- Remplace Guard/Readable.Control pour ce vigile (Seen, Searching, GaveUp) ; « ! » d'une poursuite (Wait, Chase) : inchangé.
 GuardService._SignsV2On = function(): boolean
 	local switch = GuardService._Switch
-	local signs = GuardService._GuardsCfg.Signs
+	local signs = (GuardService._GuardsCfg or {}).Signs
 	return switch ~= nil and type(signs) == "table" and switch.On("GuardSignsV2") == true and switch.On("GuardStoreCatch") == true
 		and switch.On("GuardLostSearch") == true
 end
@@ -7276,7 +7276,7 @@ end
 -- alors qu'il court : chemin refait et ligne droite interdite ForceSeconds s. Rend nil coupé.
 GuardService._Unstick = function(guard: Guard, goal: Vector3, now: number, running: boolean): any
 	local switch = GuardService._Switch
-	local cfg = GuardService._GuardsCfg.Unstick
+	local cfg = (GuardService._GuardsCfg or {}).Unstick
 	if switch == nil or type(cfg) ~= "table" or not switch.On("GuardRunUnstick") then
 		return nil
 	end
