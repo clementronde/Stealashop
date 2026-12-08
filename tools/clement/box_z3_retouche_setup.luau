@@ -9,6 +9,7 @@
 -- pivot en bas au centre, face avant vers -Z (sapins a l'arriere) ; redresse un import couche ou tourne, remet a l'echelle.
 -- Rejouable (remplace les caisses du meme nom). Annulable (ChangeHistoryService). Aucun script dans les modeles,
 -- rien dans ReplicatedStorage/Assets.
+-- Fond de l'Epic (4E4285) et de la Legendary (575286) eclairci le 08/12 (Clement) : le bleu nuit x 0,6 se perdait dans le noir du magasin.
 local CHS = game:GetService("ChangeHistoryService")
 
 local IMPORT_NAMES = { "PROTO_Z3_Retouche" }
@@ -26,12 +27,12 @@ local BOXES = {
 		Tint = { "2F9BFF", "SmoothPlastic" }, LidRibbon = { "2F9BFF", "SmoothPlastic" }, LidBow = { "2F9BFF", "SmoothPlastic" },
 		LidFir = { "4F8A3F", "SmoothPlastic" }, Bands = { "2386F0", "SmoothPlastic" }, Rivets = { "C9CEDB", "Metal" } } },
 	{ rarity = "Epic", size = { 1.4, 1.29, 1.58 }, parts = {
-		Body = { nil, "Plastic" }, Inside = { "19192D", "Plastic" }, Lid = { nil, "Plastic" },
+		Body = { nil, "Plastic" }, Inside = { "4E4285", "Plastic" }, Lid = { nil, "Plastic" },
 		Tint = { "A855F7", "SmoothPlastic" }, LidRibbon = { "A855F7", "SmoothPlastic" }, LidBow = { "A855F7", "SmoothPlastic" },
 		LidFir = { "4F8A3F", "SmoothPlastic" }, Corners = { "C0C4CF", "Metal" }, Rivets = { "F5B02A", "SmoothPlastic" },
 		Glow = { "A855F7", "Neon" }, LidCrystal = { "B66BFC", "Neon" } } },
 	{ rarity = "Legendary", size = { 1.42, 1.38, 1.59 }, parts = {
-		Body = { nil, "Plastic" }, Inside = { "19192D", "Plastic" }, Lid = { nil, "Plastic" },
+		Body = { nil, "Plastic" }, Inside = { "575286", "Plastic" }, Lid = { nil, "Plastic" },
 		Tint = { "FFC21A", "SmoothPlastic" }, LidRibbon = { "FFC21A", "SmoothPlastic" }, LidBow = { "FFC21A", "SmoothPlastic" },
 		LidFir = { "4F8A3F", "SmoothPlastic" }, Frame = { "F9B128", "SmoothPlastic" }, Glow = { "FFC21A", "Neon" },
 		LidCrystals = { "FFD95A", "Neon" } } },
