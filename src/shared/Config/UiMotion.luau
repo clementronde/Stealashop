@@ -779,6 +779,9 @@ local UiMotion = {
 			-- Cantin 08/12 (T-618) : la vue des paliers (L-617) s'ouvre depuis la boutique Robux et se ferme avec elle ;
 			-- masquée ici, elle n'apparaissait qu'à la fermeture de la boutique.
 			"UI_TrainingTiers",
+			-- L-583 (08/12) : la vue « Détails des chances » (RobuxShop/ChanceView) s'ouvre aussi depuis la boutique et se
+			-- ferme avec elle ; sa version grise prend l'autre nom quand l'écran de Clément est incomplet.
+			"UI_ChanceDetails", "UI_ChanceDetailsFallback",
 		},
 		YieldTo = { "Chase" }, -- clé du masque de ChaseFeelController
 		TestAttribute = "PanelFocusTest", -- Studio : workspace:SetAttribute("PanelFocusTest", true ou false) force l'interrupteur

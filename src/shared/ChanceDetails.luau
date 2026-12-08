@@ -44,6 +44,23 @@
 --   ChanceDetails.PartsOf(player) -> Parts   01/12 (L-583) : les bonus qui pèsent VRAIMENT sur ce joueur, comme le serveur
 --        les lit (Server : OpenLuck.ServerLuckFor, rien pour un compte restreint ou inconnu ; Skill ; Personal ; Event :
 --        LiveEventShelfLuck) ; pour « après l'achat », le facteur envisagé se pose ensuite dans Parts.
+--
+-- 08/12 (L-583, plan de sortie section 6 : vue « Détails des chances » avant l'achat ; Features.ChanceDetailsView) :
+--   ChanceDetails.Crate() -> { Rarities: { Line }, Items: { Line } }   caisse exclusive (Monetization.Crate : Odds et Items,
+--        les tables de MonetizationService.drawCrate) : la chance de chaque objet et de chaque rareté sur une caisse
+--   ChanceDetails.OfferKind(key) -> "ServerLuck" | "PersonalLuck" | "Crate" | nil   les offres Robux qui changent ou donnent
+--        quelque chose au hasard : produits à Luck (ServerLuck2, 4, 8), Luck3, lots de la caisse (Crate1, Crate3, Crate10) ;
+--        nil pour les autres (rien à montrer)
+--   ChanceDetails.ForOffer(key, now, zone) -> OfferView?   ce que montre la vue d'achat, colonnes Now (situation
+--        actuelle : `now`, d'habitude PartsOf), After (juste après l'achat envisagé) et Active (quand le boost acheté
+--        tournera ; Server Luck en file seulement, « Next » ou « Queued ») :
+--          ServerLuck : Shelf = ShelfStock(zone) (prochain colis mis en rayon), Boxes = Shelf(zone) avec Server =
+--                       ServerLuckAfter(F) puis F ; Queue = ServerLuckQueue(F)
+--          PersonalLuck : Boxes avec Personal = ShelfOpen.LuckV2.PersonalFactor (la dose posée par l'achat), sans Shelf
+--          Crate : une seule « caisse » (Box = "Crate"), colonne Now seulement (chances fixes)
+--        Row = { Id, Rarity, Now, After?, Active? } en pour cent ; une ligne qui n'existe que d'un côté vaut 0 de l'autre.
+--   ChanceDetails.Text(percent) -> string   le texte affiché d'une probabilité (« 3.19% », « 0.0042% », « 0% ») :
+--        2 décimales, plus pour les très petites (deux chiffres significatifs), jamais « 0% » pour une chance non nulle
 
 local Shared = script.Parent
 local Config = Shared:WaitForChild("Config")
@@ -334,6 +351,188 @@ function ChanceDetails.Wheel(parts: Parts?, bestZone: number): { any }
 		table.insert(out, entry)
 	end
 	return out
+end
+
+-- 08/12 (L-583) : vue « Détails des chances » avant l'achat (Features.ChanceDetailsView ; RobuxShop/ChanceView). -------
+
+export type Row = { Id: string, Rarity: string?, Now: number, After: number?, Active: number? }
+export type BoxView = { Box: string, BoxPercent: number?, Rarities: { Row }, Items: { Row } }
+export type OfferView = {
+	Key: string,
+	Kind: string, -- "ServerLuck" | "PersonalLuck" | "Crate"
+	Factor: number?, -- facteur acheté (Server Luck, ×3 Luck)
+	Queue: string?, -- Server Luck : ServerLuckQueue(Factor)
+	Columns: { string }, -- "Now", puis "After" et "Active" s'il y a lieu
+	Shelf: { Row }?, -- Server Luck : prochain colis mis en rayon dans la zone
+	Boxes: { BoxView },
+}
+
+-- Lignes Now, After et Active réunies par Id (0 quand une ligne manque d'un côté), triées comme sortLines.
+local function merge(now: { Line }, after: { Line }?, active: { Line }?): { Row }
+	local byId: { [string]: Row } = {}
+	local rows: { Row } = {}
+	local function take(lines: { Line }?, field: string)
+		if lines == nil then
+			return
+		end
+		for _, line in lines do
+			local row = byId[line.Id]
+			if row == nil then
+				local made: Row = {
+					Id = line.Id,
+					Rarity = line.Rarity,
+					Now = 0,
+					After = if after ~= nil then 0 else nil,
+					Active = if active ~= nil then 0 else nil,
+				}
+				byId[line.Id] = made
+				table.insert(rows, made)
+				row = made
+			end
+			(row :: any)[field] = line.Percent
+		end
+	end
+	take(now, "Now")
+	take(after, "After")
+	take(active, "Active")
+	sortLines(rows :: any)
+	return rows
+end
+
+function ChanceDetails.Crate(): { Rarities: { Line }, Items: { Line } }
+	local crate = Monetization.Crate
+	local function weightOf(index: number): number
+		local value = tonumber(crate.Odds[index]) or 0
+		return if value == value and value > 0 then value else 0
+	end
+	local total = 0
+	for index in crate.Items do
+		total += weightOf(index)
+	end
+	local items: { Line } = {}
+	local byRarity: { [string]: number } = {}
+	if total > 0 then
+		for index, itemId in crate.Items do
+			local weight = weightOf(index)
+			if weight > 0 then
+				local item = Items.ById[itemId]
+				local rarity: string? = if item then item.Rarity else nil
+				local percent = 100 * weight / total
+				table.insert(items, { Id = itemId, Rarity = rarity, Percent = percent })
+				if rarity then
+					byRarity[rarity] = (byRarity[rarity] or 0) + percent
+				end
+			end
+		end
+	end
+	local rarities: { Line } = {}
+	for rarityId, percent in byRarity do
+		table.insert(rarities, { Id = rarityId, Rarity = rarityId, Percent = percent })
+	end
+	sortLines(rarities)
+	sortLines(items)
+	return { Rarities = rarities, Items = items }
+end
+
+function ChanceDetails.OfferKind(key: string): string?
+	if key == "Luck3" then
+		return "PersonalLuck"
+	end
+	local product = Monetization.ProductByKey[key]
+	if product ~= nil and type(product.Luck) == "number" then
+		return "ServerLuck"
+	end
+	local crate = Monetization.Crate
+	if key == crate.KeyPrefix then
+		return "Crate"
+	end
+	for _, pack in crate.Packs do
+		if key == `{crate.KeyPrefix}{pack.Count}` then
+			return "Crate"
+		end
+	end
+	return nil
+end
+
+function ChanceDetails.ForOffer(key: string, now: Parts?, zone: number): OfferView?
+	local kind = ChanceDetails.OfferKind(key)
+	if kind == nil then
+		return nil
+	end
+	if kind == "Crate" then
+		local crate = ChanceDetails.Crate()
+		local crateView: OfferView = {
+			Key = key,
+			Kind = kind,
+			Columns = { "Now" },
+			Boxes = { { Box = "Crate", Rarities = merge(crate.Rarities), Items = merge(crate.Items) } },
+		}
+		return crateView
+	end
+	local base: Parts = table.clone(now or ({} :: Parts))
+	local after: Parts = table.clone(base)
+	local active: Parts? = nil
+	local view: OfferView = { Key = key, Kind = kind, Columns = { "Now", "After" }, Boxes = {} }
+	if kind == "ServerLuck" then
+		local factor = Monetization.ProductByKey[key].Luck :: number
+		local queue = ChanceDetails.ServerLuckQueue(factor)
+		view.Factor = factor
+		view.Queue = queue
+		after.Server = ChanceDetails.ServerLuckAfter(factor)
+		local activeShelf: { Line }? = nil
+		if queue ~= "Active" then
+			local whenActive: Parts = table.clone(base)
+			whenActive.Server = factor
+			active = whenActive
+			table.insert(view.Columns, "Active")
+			activeShelf = ChanceDetails.ShelfStock(zone, factor)
+		end
+		view.Shelf = merge(
+			ChanceDetails.ShelfStock(zone, ChanceDetails.ServerLuckNow()),
+			ChanceDetails.ShelfStock(zone, ChanceDetails.ServerLuckAfter(factor)),
+			activeShelf
+		)
+	else
+		local dose = ShelfOpen.LuckV2
+		local factor = if type(dose) == "table" and type(dose.PersonalFactor) == "number" then dose.PersonalFactor else 1
+		view.Factor = factor
+		after.Personal = factor
+	end
+	local afterBoxes: { [string]: any } = {}
+	for _, box in ChanceDetails.Shelf(zone, after) do
+		afterBoxes[box.Box] = box
+	end
+	local activeBoxes: { [string]: any } = {}
+	if active ~= nil then
+		for _, box in ChanceDetails.Shelf(zone, active) do
+			activeBoxes[box.Box] = box
+		end
+	end
+	local none: { Line } = {}
+	for _, box in ChanceDetails.Shelf(zone, base) do
+		local later = afterBoxes[box.Box]
+		local running = activeBoxes[box.Box]
+		local runningRarities: { Line }? = if active == nil then nil elseif running then running.Rarities else none
+		local runningItems: { Line }? = if active == nil then nil elseif running then running.Items else none
+		table.insert(view.Boxes, {
+			Box = box.Box,
+			BoxPercent = box.BoxPercent,
+			Rarities = merge(box.Rarities, if later then later.Rarities else none, runningRarities),
+			Items = merge(box.Items, if later then later.Items else none, runningItems),
+		})
+	end
+	return view
+end
+
+function ChanceDetails.Text(percent: number): string
+	if percent ~= percent or percent <= 0 then
+		return "0%"
+	end
+	local decimals = 2
+	if percent < 0.01 then
+		decimals = math.clamp(math.ceil(-math.log10(percent)) + 1, 2, 10)
+	end
+	return string.format(`%.{decimals}f%%`, percent)
 end
 
 return ChanceDetails

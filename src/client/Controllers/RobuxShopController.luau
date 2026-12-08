@@ -57,6 +57,12 @@
 --     (RobuxShop/TrainingTiers, écran UI_TrainingTiers) : achat direct de n'importe quel palier au-dessus du plus haut
 --     possédé, par le même chemin qu'une carte (jeu TEST, vitrine, Id 0 : rien). La vue suit les mises à jour des cartes
 --     (chaque seconde, attributs Pass<Clé>) et se ferme avec la boutique.
+--     L-583 (Features.ChanceDetailsView, Monetization.ChanceView ; plan de sortie section 6) : chaque offre au hasard
+--     (cartes ×2, ×4, ×8 Server Luck et ×3 Luck, caisse exclusive : RobuxShop/ChanceView.Concerns) montre ChancesButton
+--     (« Odds » ; absent : un bouton gris du code, attribut CodeFallback, au-dessus de toutes les couches du cadre) qui ouvre
+--     la vue « Détails des chances » (RobuxShop/ChanceView, écran UI_ChanceDetails) AVANT l'achat : vraies chances en %
+--     de Shared/ChanceDetails, maintenant → après l'achat → quand le boost tournera. La vue suit chaque seconde et se ferme
+--     avec la boutique. Coupé : ChancesButton de Clément caché, rien d'autre.
 --     Les cartes suivent les attributs du Player (Pass…, StarterPackEndsAt, OpenNowReadyAt, Income) et
 --     se mettent à jour chaque seconde tant que l'écran est ouvert ;
 --   - les cartes d'exemple de la maquette (Preview_*, à côté du Template) sont retirées de la copie du
@@ -195,6 +201,37 @@ local function trainingTiersView(): TiersView?
 		end
 	end
 	return tiersView
+end
+
+-- L-583 (Monetization.ChanceView ; plan de sortie, section 6) : vue « Détails des chances » (RobuxShop/ChanceView), chargée
+-- au premier besoin, sans require statique (absente : aucun bouton « Odds »).
+type ChanceApi = { zone: () -> number?, displayOrder: number? }
+type ChanceViewModule = {
+	ScreenName: string,
+	FallbackName: string,
+	Concerns: (key: string) -> boolean,
+	Open: (key: string, api: ChanceApi) -> (),
+	Close: () -> (),
+	IsOpen: () -> boolean,
+	Refresh: () -> (),
+}
+local chanceView: ChanceViewModule? = nil
+local chanceLoaded = false
+local function chanceDetailsView(): ChanceViewModule?
+	if not chanceLoaded then
+		chanceLoaded = true
+		local folder = script.Parent:FindFirstChild("RobuxShop")
+		local module = if folder then folder:FindFirstChild("ChanceView") else nil
+		if module and module:IsA("ModuleScript") then
+			local ok, loaded = pcall(require, module)
+			if ok and type(loaded) == "table" then
+				chanceView = loaded :: any
+			elseif not ok then
+				warn(`[RobuxShop] RobuxShop/ChanceView : {loaded}`)
+			end
+		end
+	end
+	return chanceView
 end
 
 -- Onglet (Monetization.Tab), en texte : l'ancien solveur élargit ses valeurs d'un module à l'autre.
@@ -377,6 +414,13 @@ local TIERS_BUTTON = "TiersButton" -- nom proposé à Clément (Contract/UI, car
 local TIERS_BUTTON_TEXT = "View all tiers"
 local TIERS_SCREEN = "UI_TrainingTiers" -- écran de la vue (RobuxShop/TrainingTiers.ScreenName), éteint à son arrivée
 local CODE_FALLBACK_ATTRIBUTE = "CodeFallback" -- posé sur le bouton gris construit ici
+-- L-583 (Features.ChanceDetailsView, Monetization.ChanceView) : bouton « Odds » sur chaque offre au hasard (cartes ×2, ×4, ×8
+-- Server Luck et ×3 Luck, caisse exclusive), qui ouvre la vue des vraies chances avant l'achat. Texte en anglais (L-036),
+-- V0 du chef code.
+local CHANCE_VIEW = Monetization.ChanceView == true
+local CHANCES_BUTTON = "ChancesButton" -- nom proposé à Clément (Contract/UI : Template des sections, Crate)
+local CHANCES_BUTTON_TEXT = "Odds"
+local CHANCE_SCREEN = "UI_ChanceDetails" -- écran de la vue (RobuxShop/ChanceView.ScreenName), éteint à son arrivée
 
 -- Achat réel permis pour cette offre : boutique ouverte, ou lot de la caisse allumée.
 local function liveFor(offer: Offer): boolean
@@ -1158,6 +1202,99 @@ local function closeTiers()
 	end
 end
 
+-- L-583 : zone des chances montrées d'abord : celle où se trouve le joueur (ZoneGateController, frère lu au Start avec
+-- l'interrupteur), sinon la dernière traversée pendant la session ; nil : la vue part de la zone 1.
+local zoneSource: any = nil
+local lastZone: number? = nil
+local function playerZone(): number?
+	local zones = zoneSource
+	if zones ~= nil and type(zones.GetZone) == "function" then
+		local ok, value = pcall(zones.GetZone)
+		if ok and type(value) == "number" and value >= 1 then
+			lastZone = value
+		end
+	end
+	return lastZone
+end
+
+local CHANCE_API: ChanceApi = { zone = playerZone, displayOrder = nil }
+
+-- L-583 : ouvre la vue des chances de l'offre `key` (au-dessus de l'écran de la boutique pour la version grise du code).
+local function openChances(key: string)
+	local chances = chanceDetailsView()
+	local current = shop
+	if chances == nil or not isOpen or current == nil then
+		return
+	end
+	CHANCE_API.displayOrder = current.gui.DisplayOrder
+	chances.Open(key, CHANCE_API)
+end
+
+local function refreshChances()
+	local chances = if CHANCE_VIEW then chanceView else nil
+	if chances and chances.IsOpen() then
+		chances.Refresh()
+	end
+end
+
+local function closeChances()
+	local chances = chanceView
+	if chances then
+		chances.Close()
+	end
+end
+
+-- L-583 : ChancesButton (Clément) montré sur les offres au hasard seulement (RobuxShop/ChanceView.Concerns), caché ailleurs
+-- et interrupteur coupé ; absent : un bouton gris du code (Scale, au moins 44 px de haut, attribut CodeFallback), en bas à
+-- gauche d'une carte (la place de TiersButton, jamais sur la même carte) ou en haut à droite de Crate, au-dessus de tout
+-- ce que le cadre contient (ZIndex : T-618). Renvoie la connexion du clic (à garder pour Crate, qui n'est pas cloné).
+local function bindChancesButton(frame: GuiObject, key: string, onCrate: boolean): RBXScriptConnection?
+	local chances = if CHANCE_VIEW then chanceDetailsView() else nil
+	local button = guiObject(frame, CHANCES_BUTTON)
+	if chances == nil or not chances.Concerns(key) then
+		setVisible(button, false)
+		return nil
+	end
+	if button == nil then
+		local made = Instance.new("TextButton")
+		made.Name = CHANCES_BUTTON
+		if onCrate then
+			made.AnchorPoint = Vector2.new(1, 0)
+			made.Position = UDim2.fromScale(0.98, 0.02)
+			made.Size = UDim2.fromScale(0.2, 0.1)
+		else
+			made.AnchorPoint = Vector2.new(0, 1)
+			made.Position = UDim2.fromScale(0.04, 0.97)
+			made.Size = UDim2.fromScale(0.45, 0.12)
+		end
+		local top = 10
+		for _, d in frame:GetDescendants() do
+			local z = if d:IsA("GuiObject") then (d :: any).ZIndex else nil
+			if type(z) == "number" and z > top then
+				top = z
+			end
+		end
+		made.ZIndex = top + 1
+		made.BackgroundColor3 = Color3.fromRGB(90, 90, 90)
+		made.TextColor3 = Color3.fromRGB(255, 255, 255)
+		made.TextScaled = true
+		made.Font = Enum.Font.GothamBold
+		made.Text = CHANCES_BUTTON_TEXT
+		made:SetAttribute(CODE_FALLBACK_ATTRIBUTE, true)
+		local minSize = Instance.new("UISizeConstraint")
+		minSize.MinSize = Vector2.new(0, 44)
+		minSize.Parent = made
+		made.Parent = frame
+		button = made
+	else
+		setText(frame, CHANCES_BUTTON, CHANCES_BUTTON_TEXT)
+	end
+	setVisible(button, true)
+	return onClick(button, function()
+		openChances(key)
+	end)
+end
+
 -- L-617 : TiersButton de la carte (Clément) montré sur la carte Training seulement ; absent du Template : un bouton gris
 -- du code en bas à gauche de la carte Training (Scale, au moins 44 px de haut, attribut CodeFallback).
 local function bindTiersButton(frame: GuiObject, offer: Offer)
@@ -1224,6 +1361,9 @@ local function cloneCard(current: Shop, template: GuiObject, offer: Offer): Card
 	end)
 	if TRAINING_PICKER or Find.path(frame, TIERS_BUTTON) ~= nil then
 		bindTiersButton(frame, offer) -- L-617 ; interrupteur coupé : TiersButton de Clément caché, rien d'autre
+	end
+	if CHANCE_VIEW or Find.path(frame, CHANCES_BUTTON) ~= nil then
+		bindChancesButton(frame, offer.key, false) -- L-583 ; interrupteur coupé : ChancesButton de Clément caché, rien d'autre
 	end
 	table.insert(current.cards, card)
 	refreshCard(card)
@@ -1471,6 +1611,7 @@ refreshCards = function()
 		end
 	end
 	refreshTiers() -- L-617 : la vue de tous les paliers suit (chaque seconde, attributs Pass<Clé>, prix lus)
+	refreshChances() -- L-583 : la vue des chances suit (bonus qui commencent ou finissent, file de la Server Luck)
 end
 
 -- Vague 73 (a253, L-242 point 3, L-243, L-247 point 1) : rayons et caisse 3D -------------------------------------
@@ -1688,6 +1829,7 @@ end
 local function closeShop()
 	isOpen = false
 	closeTiers() -- L-617 : la vue de tous les paliers se ferme avec la boutique
+	closeChances() -- L-583 : la vue des chances aussi
 	setCrateRainbow(false)
 	local current = shop
 	if current then
@@ -1774,6 +1916,9 @@ local function bindV2(current: Shop, keep: (RBXScriptConnection?) -> ())
 					buy(card)
 				end))
 			end
+		end
+		if CHANCE_VIEW or Find.path(crate, CHANCES_BUTTON) ~= nil then
+			keep(bindChancesButton(crate, Monetization.Crate.KeyPrefix, true)) -- L-583 : chances de la caisse (« Crate »)
 		end
 	end
 	-- Hauteur de List.Content lue avec tous les blocs de la maquette visibles, puis caisse et pack de départ
@@ -2070,6 +2215,10 @@ function RobuxShopController.Start()
 			(child :: ScreenGui).Enabled = false -- a438 : l'ancien écran reste éteint
 		elseif child.Name == TIERS_SCREEN and TRAINING_PICKER then
 			(child :: ScreenGui).Enabled = false -- L-617 : la vue des paliers s'ouvre par « View all tiers » seulement
+		elseif child.Name == CHANCE_SCREEN and CHANCE_VIEW and child:GetAttribute(CODE_FALLBACK_ATTRIBUTE) ~= true then
+			-- L-583 : l'écran de Clément s'ouvre par « Odds » seulement ; la version grise du code naît éteinte (avec des
+			-- signaux différés, l'éteindre ici refermerait la vue qui vient de s'ouvrir).
+			(child :: ScreenGui).Enabled = false
 		elseif child.Name == HUD then
 			bindHud(child)
 		end
@@ -2081,6 +2230,28 @@ function RobuxShopController.Start()
 	local tiersScreen = if TRAINING_PICKER then playerGui:FindFirstChild(TIERS_SCREEN) else nil
 	if tiersScreen and tiersScreen:IsA("ScreenGui") then
 		(tiersScreen :: ScreenGui).Enabled = false -- L-617
+	end
+	if CHANCE_VIEW then
+		local chanceScreen = playerGui:FindFirstChild(CHANCE_SCREEN)
+		if chanceScreen and chanceScreen:IsA("ScreenGui") then
+			(chanceScreen :: ScreenGui).Enabled = false -- L-583
+		end
+		-- L-583 : zone où se trouve le joueur (sans require statique ; absent : zone 1), retenue à chaque passage d'arche.
+		local module = script.Parent:FindFirstChild("ZoneGateController")
+		if module and module:IsA("ModuleScript") then
+			local ok, loaded = pcall(require, module)
+			if ok and type(loaded) == "table" then
+				zoneSource = loaded
+				local zones: any = loaded
+				pcall(function()
+					zones.OnZoneChanged(function(zone: number)
+						if type(zone) == "number" and zone >= 1 then
+							lastZone = zone
+						end
+					end)
+				end)
+			end
+		end
 	end
 	local retired = playerGui:FindFirstChild(RETIRED_SCREEN)
 	if retired and retired:IsA("ScreenGui") then

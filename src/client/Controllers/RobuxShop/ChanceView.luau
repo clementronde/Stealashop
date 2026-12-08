@@ -1,0 +1,733 @@
+--!strict
+-- RobuxShop/ChanceView (client, L-583 ; plan de sortie section 6 : « Détails des chances » avant l'achat) : module d'aide de
+-- RobuxShopController (sous-dossier : le Loader ne le démarre pas). Interrupteur Features.ChanceDetailsView /
+-- ChanceDetailsViewDev (Monetization.ChanceView).
+--
+-- La vue des vraies chances d'une offre Robux qui change ou donne quelque chose au hasard (×2, ×4, ×8 Server Luck, ×3 Luck,
+-- caisse exclusive), ouverte par le bouton « Chances » de sa carte, AVANT l'achat. Tous les nombres viennent de
+-- Shared/ChanceDetails (ForOffer, Text) : rien n'est recalculé ici. Colonnes : Now (situation actuelle du joueur,
+-- ChanceDetails.PartsOf), After (juste après l'achat envisagé), Active (Server Luck en file seulement : quand le boost
+-- acheté tournera). Par offre :
+--   - Server Luck : ligne de file (« ×4 active · your ×2 takes over next », « … is queued »), Shelf = rareté du prochain
+--     colis mis en rayon dans la zone (les colis déjà en rayon gardent la leur), puis pour la caisse choisie (BoxTabs) la
+--     rareté de l'objet (Rarities) et chaque objet, toutes versions (Items) ;
+--   - ×3 Luck : la même chose sans Shelf (ses effets propres seulement) ;
+--   - caisse exclusive : chaque objet et chaque rareté sur une caisse, colonne Now seulement (chances fixes).
+-- La zone (ZoneBar) part de celle donnée par api.zone() (la zone où se trouve le joueur, sinon la dernière traversée), sinon
+-- la zone 1 ; PrevButton et NextButton la changent. La caisse montrée part de la plus fréquente en rayon dans la zone.
+-- Écran UI_ChanceDetails de Clément s'il est livré avec ses éléments obligatoires (Contract/UI), sinon une version grise
+-- du code aux mêmes noms (attribut CodeFallback) ; le code ne touche que les textes, la visibilité, les clones des Template,
+-- l'attribut Selected des onglets (couleur seulement dans la version grise) et Enabled. Il ne vend rien et n'envoie rien.
+--
+-- API :
+--   ChanceView.ScreenName      "UI_ChanceDetails"
+--   ChanceView.FallbackName    "UI_ChanceDetailsFallback" (écran de Clément présent mais incomplet)
+--   ChanceView.Open(key, api)  key = clé de l'offre (ServerLuck2, Luck3, Crate…) ; api = { zone: () -> number?,
+--                                    displayOrder: number? }  -- version grise : au-dessus de cet ordre (la boutique)
+--   ChanceView.Close()
+--   ChanceView.IsOpen() -> boolean
+--   ChanceView.Concerns(key) -> boolean   offre au hasard (ChanceDetails.OfferKind) : elle porte le bouton « Odds »
+--   ChanceView.Key() -> string?   l'offre montrée (vue ouverte)
+--   ChanceView.Refresh()          appelé chaque seconde par la boutique (bonus qui commencent ou finissent, file)
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = Shared:WaitForChild("Config")
+local Monetization = require(Config:WaitForChild("Monetization")) :: any
+local Items = require(Config:WaitForChild("Items")) :: any
+local Rarities = require(Config:WaitForChild("Rarities")) :: any
+local ShelfOpen = require(Config:WaitForChild("ShelfOpen")) :: any
+local Zones = require(Config:WaitForChild("Zones")) :: any
+local ChanceDetails = require(Shared:WaitForChild("ChanceDetails")) :: any
+local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find")) :: any
+
+export type Api = {
+	zone: () -> number?,
+	displayOrder: number?,
+}
+
+local SCREEN_NAME = "UI_ChanceDetails"
+local FALLBACK_NAME = "UI_ChanceDetailsFallback"
+local CODE_FALLBACK_ATTRIBUTE = "CodeFallback"
+local SELECTED_ATTRIBUTE = "Selected" -- onglet de la caisse montrée (BoxTabs)
+local FALLBACK_DISPLAY_ORDER = 41 -- V0 : version grise sans ordre donné
+local MIN_BUTTON_SIZE = Vector2.new(0, 44) -- au moins 44 px de haut sur téléphone
+-- Textes en anglais (L-036). V0 du chef code (08/12), d'après L-583 (« Real chances (%) », « takes over next », « is
+-- queued », mention des colis déjà en rayon).
+local TEXT = {
+	Title = "Real chances (%%) · %s",
+	Close = "Close",
+	Prev = "<",
+	Next = ">",
+	Zone = "Zone %d",
+	Box = "%s box",
+	Now = "Now",
+	After = "After buying",
+	With = "With %s",
+	Active = "When your ×%s is active",
+	Chance = "Chance",
+	ServerStarts = "Whole server · starts right away",
+	ServerExtends = "×%s active · your ×%s extends it",
+	ServerNext = "×%s active · your ×%s takes over next",
+	ServerQueued = "×%s active · your ×%s is queued",
+	Personal = "Only you · %s min",
+	Crate = "Chance of each item in one crate",
+	Shelf = "Next box put on the shelves · zone %d (boxes already there keep their rarity)",
+	Rarities = "Item rarity · %s",
+	Items = "Each item (all versions) · %s",
+	CrateRarities = "Item rarity",
+	CrateItems = "Each item",
+}
+
+local localPlayer = Players.LocalPlayer
+
+type Section = { frame: GuiObject?, template: GuiObject?, heading: Instance? }
+type View = {
+	screen: ScreenGui,
+	root: GuiObject,
+	title: Instance?,
+	note: Instance?,
+	zoneBar: GuiObject?,
+	zonePrev: GuiObject?,
+	zoneNext: GuiObject?,
+	zoneName: Instance?,
+	columns: GuiObject?,
+	tabs: Section,
+	shelf: Section,
+	rarities: Section,
+	items: Section,
+	close: GuiObject?,
+	clones: { GuiObject },
+	connections: { RBXScriptConnection },
+}
+
+local ChanceView = {}
+ChanceView.ScreenName = SCREEN_NAME
+ChanceView.FallbackName = FALLBACK_NAME
+
+local view: View? = nil
+local currentKey: string? = nil
+local zone = 1
+local box: string? = nil
+local built = "" -- lignes clonées pour cette signature (offre, zone, caisse, colonnes, Id des lignes)
+
+-- Version grise -----------------------------------------------------------------------------------------------------
+
+local GREY = Color3.fromRGB(65, 65, 65)
+local SELECTED = Color3.fromRGB(70, 140, 70)
+
+local function newText(class: "TextLabel" | "TextButton", name: string, parent: Instance, text: string): any
+	local label = Instance.new(class) :: any
+	label.Name = name
+	label.BackgroundTransparency = if class == "TextButton" then 0 else 1
+	label.BackgroundColor3 = Color3.fromRGB(90, 90, 90)
+	label.TextColor3 = Color3.fromRGB(255, 255, 255)
+	label.TextScaled = true
+	label.Font = Enum.Font.GothamBold
+	label.Text = text
+	label.Parent = parent
+	return label
+end
+
+local function minHeight(button: Instance)
+	local size = Instance.new("UISizeConstraint")
+	size.MinSize = MIN_BUTTON_SIZE
+	size.Parent = button
+end
+
+-- Hauteur d'une ligne tirée de sa largeur (Scale + UIAspectRatioConstraint), pour les listes qui défilent.
+local function rowRatio(element: Instance, ratio: number)
+	local constraint = Instance.new("UIAspectRatioConstraint")
+	constraint.AspectRatio = ratio
+	constraint.DominantAxis = Enum.DominantAxis.Width
+	constraint.Parent = element
+end
+
+local function listLayout(parent: Instance, padding: number, horizontal: boolean?)
+	local layout = Instance.new("UIListLayout")
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(padding, 0)
+	if horizontal then
+		layout.FillDirection = Enum.FillDirection.Horizontal
+	end
+	layout.Parent = parent
+end
+
+-- Une ligne Template : nom à gauche, colonnes Now, After, WhenActive à droite (« Active » est une propriété de Roblox).
+local function buildRowTemplate(parent: Instance, nameField: string): Frame
+	local template = Instance.new("Frame")
+	template.Name = "Template"
+	template.Visible = false
+	template.Size = UDim2.fromScale(1, 0.1)
+	template.BackgroundColor3 = GREY
+	template.LayoutOrder = 1
+	template.Parent = parent
+	rowRatio(template, 14)
+	local name = newText("TextLabel", nameField, template, "")
+	name.Position = UDim2.fromScale(0.02, 0.1)
+	name.Size = UDim2.fromScale(0.43, 0.8)
+	name.TextXAlignment = Enum.TextXAlignment.Left
+	for index, field in { "Now", "After", "WhenActive" } do
+		local cell = newText("TextLabel", field, template, "")
+		cell.Position = UDim2.fromScale(0.46 + (index - 1) * 0.18, 0.1)
+		cell.Size = UDim2.fromScale(0.17, 0.8)
+		cell.TextXAlignment = Enum.TextXAlignment.Right
+	end
+	return template
+end
+
+local function buildSection(parent: Instance, name: string, order: number, nameField: string): Frame
+	local section = Instance.new("Frame")
+	section.Name = name
+	section.BackgroundTransparency = 1
+	section.Size = UDim2.fromScale(1, 0)
+	section.AutomaticSize = Enum.AutomaticSize.Y
+	section.LayoutOrder = order
+	section.Parent = parent
+	listLayout(section, 0.004)
+	local heading = newText("TextLabel", "Heading", section, "")
+	heading.Size = UDim2.fromScale(1, 0.1)
+	heading.TextXAlignment = Enum.TextXAlignment.Left
+	heading.TextColor3 = Color3.fromRGB(210, 210, 210)
+	heading.LayoutOrder = 0
+	rowRatio(heading, 20)
+	buildRowTemplate(section, nameField)
+	return section
+end
+
+local function buildFallback(name: string, displayOrder: number): ScreenGui
+	local screen = Instance.new("ScreenGui")
+	screen.Name = name
+	screen.ResetOnSpawn = false
+	screen.DisplayOrder = displayOrder
+	screen.Enabled = false
+	screen:SetAttribute(CODE_FALLBACK_ATTRIBUTE, true)
+
+	local root = Instance.new("Frame")
+	root.Name = "Root"
+	root.AnchorPoint = Vector2.new(0.5, 0.5)
+	root.Position = UDim2.fromScale(0.5, 0.55) -- rien d'important en haut de l'écran
+	root.Size = UDim2.fromScale(0.6, 0.8)
+	root.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+	root.BackgroundTransparency = 0.05
+	root.Parent = screen
+	local ratio = Instance.new("UIAspectRatioConstraint")
+	ratio.AspectRatio = 1.2
+	ratio.Parent = root
+
+	local title = newText("TextLabel", "Title", root, "")
+	title.Position = UDim2.fromScale(0.03, 0.02)
+	title.Size = UDim2.fromScale(0.74, 0.07)
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	local close = newText("TextButton", "Close", root, TEXT.Close)
+	close.Position = UDim2.fromScale(0.8, 0.02)
+	close.Size = UDim2.fromScale(0.17, 0.07)
+	minHeight(close)
+	local note = newText("TextLabel", "Note", root, "")
+	note.Position = UDim2.fromScale(0.03, 0.1)
+	note.Size = UDim2.fromScale(0.94, 0.05)
+	note.TextXAlignment = Enum.TextXAlignment.Left
+	note.TextColor3 = Color3.fromRGB(230, 200, 90)
+
+	local zoneBar = Instance.new("Frame")
+	zoneBar.Name = "ZoneBar"
+	zoneBar.BackgroundTransparency = 1
+	zoneBar.Position = UDim2.fromScale(0.03, 0.16)
+	zoneBar.Size = UDim2.fromScale(0.3, 0.07)
+	zoneBar.Parent = root
+	local prev = newText("TextButton", "PrevButton", zoneBar, TEXT.Prev)
+	prev.Size = UDim2.fromScale(0.25, 1)
+	minHeight(prev)
+	local zoneName = newText("TextLabel", "ZoneName", zoneBar, "")
+	zoneName.Position = UDim2.fromScale(0.27, 0)
+	zoneName.Size = UDim2.fromScale(0.46, 1)
+	local nextButton = newText("TextButton", "NextButton", zoneBar, TEXT.Next)
+	nextButton.Position = UDim2.fromScale(0.75, 0)
+	nextButton.Size = UDim2.fromScale(0.25, 1)
+	minHeight(nextButton)
+
+	local tabs = Instance.new("Frame")
+	tabs.Name = "BoxTabs"
+	tabs.BackgroundTransparency = 1
+	tabs.Position = UDim2.fromScale(0.35, 0.16)
+	tabs.Size = UDim2.fromScale(0.62, 0.07)
+	tabs.Parent = root
+	listLayout(tabs, 0.01, true)
+	local tab = newText("TextButton", "Template", tabs, "")
+	tab.Visible = false
+	tab.LayoutOrder = 0
+	tab.Size = UDim2.fromScale(0.24, 1)
+	tab.BackgroundColor3 = GREY
+	minHeight(tab)
+	newText("TextLabel", "BoxName", tab, "").Size = UDim2.fromScale(1, 1)
+
+	local columns = Instance.new("Frame")
+	columns.Name = "Columns"
+	columns.BackgroundTransparency = 1
+	columns.Position = UDim2.fromScale(0.03, 0.25)
+	columns.Size = UDim2.fromScale(0.94, 0.05)
+	columns.Parent = root
+	for index, field in { "Now", "After", "WhenActive" } do
+		local cell = newText("TextLabel", field, columns, "")
+		cell.Position = UDim2.fromScale(0.46 + (index - 1) * 0.18, 0)
+		cell.Size = UDim2.fromScale(0.17, 1)
+		cell.TextXAlignment = Enum.TextXAlignment.Right
+		cell.TextColor3 = Color3.fromRGB(200, 200, 200)
+	end
+
+	local body = Instance.new("ScrollingFrame")
+	body.Name = "Body"
+	body.Position = UDim2.fromScale(0.03, 0.31)
+	body.Size = UDim2.fromScale(0.94, 0.66)
+	body.BackgroundTransparency = 1
+	body.CanvasSize = UDim2.new()
+	body.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	body.ScrollBarThickness = 6
+	body.Parent = root
+	listLayout(body, 0.01)
+	buildSection(body, "Shelf", 1, "BoxName")
+	buildSection(body, "Rarities", 2, "RarityName")
+	buildSection(body, "Items", 3, "ItemName")
+	return screen
+end
+
+-- Écran ------------------------------------------------------------------------------------------------------------
+
+local incompleteWarned = false
+
+local function gui(root: Instance, path: string): GuiObject?
+	local found = Find.path(root, path)
+	return if found and found:IsA("GuiObject") then found else nil
+end
+
+local function sectionOf(screen: Instance, name: string): Section
+	local frame = gui(screen, `Root.{name}`)
+	local template = if frame then gui(frame, "Template") else nil
+	return { frame = frame, template = template, heading = if frame then Find.path(frame, "Heading") else nil }
+end
+
+local function viewOf(screen: Instance): View?
+	if not screen:IsA("ScreenGui") then
+		return nil
+	end
+	local root = gui(screen, "Root")
+	local rarities = sectionOf(screen, "Rarities")
+	local items = sectionOf(screen, "Items")
+	if root == nil or rarities.template == nil or items.template == nil then
+		return nil
+	end
+	local rarityTemplate, itemTemplate = rarities.template :: GuiObject, items.template :: GuiObject
+	if Find.path(rarityTemplate, "RarityName") == nil or Find.path(rarityTemplate, "Now") == nil then
+		return nil
+	end
+	if Find.path(itemTemplate, "ItemName") == nil or Find.path(itemTemplate, "Now") == nil then
+		return nil
+	end
+	local zoneBar = gui(screen, "Root.ZoneBar")
+	return {
+		screen = screen,
+		root = root,
+		title = Find.path(screen, "Root.Title"),
+		note = Find.path(screen, "Root.Note"),
+		zoneBar = zoneBar,
+		zonePrev = if zoneBar then gui(zoneBar, "PrevButton") else nil,
+		zoneNext = if zoneBar then gui(zoneBar, "NextButton") else nil,
+		zoneName = if zoneBar then Find.path(zoneBar, "ZoneName") else nil,
+		columns = gui(screen, "Root.Columns"),
+		tabs = sectionOf(screen, "BoxTabs"),
+		shelf = sectionOf(screen, "Shelf"),
+		rarities = rarities,
+		items = items,
+		close = gui(screen, "Root.Close"),
+		clones = {},
+		connections = {},
+	}
+end
+
+local function resolveView(displayOrder: number): View?
+	local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
+	if playerGui == nil then
+		return nil
+	end
+	local found = playerGui:FindFirstChild(SCREEN_NAME)
+	local resolved = if found then viewOf(found) else nil
+	if resolved == nil then
+		if found and not incompleteWarned then
+			incompleteWarned = true
+			warn("[RobuxShop] UI_ChanceDetails incomplet (Root, Root.Rarities.Template.RarityName et Now, Root.Items.Template.ItemName et Now) : version grise du code")
+		end
+		local name = if found then FALLBACK_NAME else SCREEN_NAME
+		local fallback = playerGui:FindFirstChild(name)
+		if fallback == nil then
+			fallback = buildFallback(name, displayOrder)
+			fallback.Parent = playerGui
+		end
+		resolved = viewOf(fallback :: Instance)
+	end
+	return resolved
+end
+
+-- Texte d'un élément : sur lui s'il en porte un, sinon dans son premier TextLabel.
+local function setText(element: Instance?, text: string)
+	if element == nil then
+		return
+	end
+	local holder: Instance? = if element:IsA("TextLabel") or element:IsA("TextButton") then element else element:FindFirstChildWhichIsA("TextLabel", true)
+	if holder and (holder :: any).Text ~= text then
+		(holder :: any).Text = text
+	end
+end
+
+local function setVisible(element: Instance?, visible: boolean)
+	if element and element:IsA("GuiObject") and element.Visible ~= visible then
+		element.Visible = visible
+	end
+end
+
+local function connectClick(element: GuiObject?, handler: () -> ()): RBXScriptConnection?
+	if element == nil then
+		return nil
+	end
+	if element:IsA("GuiButton") then
+		return element.Activated:Connect(function()
+			handler()
+		end)
+	end
+	return element.InputBegan:Connect(function(input: InputObject)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			handler()
+		end
+	end)
+end
+
+local function dropClones(current: View)
+	for _, clone in current.clones do
+		clone:Destroy() -- ses connexions partent avec lui
+	end
+	table.clear(current.clones)
+	built = ""
+end
+
+local function dropView(current: View)
+	for _, connection in current.connections do
+		connection:Disconnect()
+	end
+	table.clear(current.connections)
+	dropClones(current)
+end
+
+-- Textes -----------------------------------------------------------------------------------------------------------
+
+local function factorText(value: number?): string
+	if value == nil then
+		return "1"
+	end
+	return if value == math.floor(value) then string.format("%d", value) else tostring(value)
+end
+
+local function rarityName(id: string): string
+	local info = Rarities.ById[id]
+	return if info then info.DisplayName else id
+end
+
+local function itemName(id: string): string
+	local info = Items.ById[id]
+	return if info then info.DisplayName else id
+end
+
+local function boxName(id: string): string
+	return string.format(TEXT.Box, rarityName(id))
+end
+
+local function offerName(key: string): string
+	local product = Monetization.ProductByKey[key]
+	if product then
+		return product.DisplayName
+	end
+	return Monetization.Crate.DisplayName
+end
+
+local function noteOf(offer: any): string
+	if offer.Kind == "Crate" then
+		return TEXT.Crate
+	end
+	if offer.Kind == "PersonalLuck" then
+		local dose = ShelfOpen.LuckV2
+		local minutes = if type(dose) == "table" then dose.PersonalMinutes else nil
+		return string.format(TEXT.Personal, factorText(minutes))
+	end
+	local running = ChanceDetails.ServerLuckNow()
+	local mine = factorText(offer.Factor)
+	if running == nil then
+		return TEXT.ServerStarts
+	elseif offer.Queue == "Next" then
+		return string.format(TEXT.ServerNext, factorText(running), mine)
+	elseif offer.Queue == "Queued" then
+		return string.format(TEXT.ServerQueued, factorText(running), mine)
+	elseif offer.Factor == running then
+		return string.format(TEXT.ServerExtends, factorText(running), mine)
+	end
+	return TEXT.ServerStarts
+end
+
+local function columnTitle(offer: any, column: string): string
+	if column == "Now" then
+		return if offer.Kind == "Crate" then TEXT.Chance else TEXT.Now
+	elseif column == "After" then
+		return if offer.Kind == "PersonalLuck" then string.format(TEXT.With, offerName(offer.Key)) else TEXT.After
+	end
+	return string.format(TEXT.Active, factorText(offer.Factor))
+end
+
+-- Lignes -----------------------------------------------------------------------------------------------------------
+
+type Line = { Id: string, Rarity: string?, Now: number, After: number?, Active: number? }
+
+local function hasColumn(offer: any, column: string): boolean
+	return table.find(offer.Columns, column) ~= nil
+end
+
+local function writeRow(frame: GuiObject, nameField: string, name: string, line: Line, offer: any)
+	setText(Find.path(frame, nameField), name)
+	setText(Find.path(frame, "Now"), ChanceDetails.Text(line.Now))
+	local after, active = Find.path(frame, "After"), Find.path(frame, "WhenActive")
+	local showAfter, showActive = hasColumn(offer, "After"), hasColumn(offer, "Active")
+	setVisible(after, showAfter)
+	setVisible(active, showActive)
+	if showAfter then
+		setText(after, ChanceDetails.Text(line.After or 0))
+	end
+	if showActive then
+		setText(active, ChanceDetails.Text(line.Active or 0))
+	end
+end
+
+local function cloneRows(current: View, section: Section, lines: { Line }, prefix: string)
+	local template = section.template
+	if template == nil then
+		return
+	end
+	for index, line in lines do
+		local frame = template:Clone()
+		frame.Name = prefix .. line.Id
+		frame.LayoutOrder = template.LayoutOrder + index
+		frame.Visible = true
+		frame.Parent = template.Parent
+		table.insert(current.clones, frame)
+	end
+end
+
+local function rowFrame(section: Section, prefix: string, id: string): GuiObject?
+	local template = section.template
+	local parent = if template then template.Parent else nil
+	local found = if parent then parent:FindFirstChild(prefix .. id) else nil
+	return if found and found:IsA("GuiObject") then found else nil
+end
+
+local function chosenBox(offer: any): any
+	local boxes = offer.Boxes
+	for _, entry in boxes do
+		if entry.Box == box then
+			return entry
+		end
+	end
+	-- La caisse la plus fréquente en rayon dans la zone (la première à égalité).
+	local best: any = boxes[1]
+	for _, entry in boxes do
+		if (entry.BoxPercent or 0) > (best.BoxPercent or 0) then
+			best = entry
+		end
+	end
+	box = if best then best.Box else nil
+	return best
+end
+
+local function signature(offer: any, shown: any): string
+	local parts = { offer.Key, tostring(zone), tostring(box), table.concat(offer.Columns, ",") }
+	for _, entry in offer.Boxes do
+		table.insert(parts, entry.Box)
+	end
+	for _, list in { offer.Shelf or {}, if shown then shown.Rarities else {}, if shown then shown.Items else {} } do
+		local ids = {}
+		for _, line in list do
+			table.insert(ids, line.Id)
+		end
+		table.insert(parts, table.concat(ids, ","))
+	end
+	return table.concat(parts, "|")
+end
+
+function ChanceView.Refresh()
+	local current, key = view, currentKey
+	if current == nil or key == nil or not current.screen.Enabled then
+		return
+	end
+	local offer = ChanceDetails.ForOffer(key, ChanceDetails.PartsOf(localPlayer), zone)
+	if offer == nil then
+		ChanceView.Close()
+		return
+	end
+	local crate = offer.Kind == "Crate"
+	local shown = chosenBox(offer)
+	local name = if shown and not crate then boxName(shown.Box) else ""
+
+	setText(current.title, string.format(TEXT.Title, offerName(key)))
+	setText(current.note, noteOf(offer))
+	setVisible(current.zoneBar, not crate)
+	setText(current.zoneName, string.format(TEXT.Zone, zone))
+	setVisible(current.zonePrev, zone > 1)
+	setVisible(current.zoneNext, Zones[zone + 1] ~= nil)
+	local columns = current.columns
+	if columns then
+		for _, column in { "Now", "After", "Active" } do
+			local cell = Find.path(columns, if column == "Active" then "WhenActive" else column)
+			setVisible(cell, hasColumn(offer, column))
+			if hasColumn(offer, column) then
+				setText(cell, columnTitle(offer, column))
+			end
+		end
+	end
+	setVisible(current.tabs.frame, not crate)
+	setVisible(current.shelf.frame, offer.Shelf ~= nil)
+	setText(current.shelf.heading, string.format(TEXT.Shelf, zone))
+	setText(current.rarities.heading, if crate then TEXT.CrateRarities else string.format(TEXT.Rarities, name))
+	setText(current.items.heading, if crate then TEXT.CrateItems else string.format(TEXT.Items, name))
+
+	local wanted = signature(offer, shown)
+	if wanted ~= built then
+		dropClones(current)
+		if not crate then
+			local tabs = current.tabs
+			local template = tabs.template
+			for index, entry in offer.Boxes do
+				if template then
+					local tab = template:Clone()
+					tab.Name = "Box_" .. entry.Box
+					tab.LayoutOrder = template.LayoutOrder + index
+					tab.Visible = true
+					tab.Parent = template.Parent
+					table.insert(current.clones, tab)
+					connectClick(tab, function()
+						if box ~= entry.Box then
+							box = entry.Box
+							ChanceView.Refresh()
+						end
+					end)
+				end
+			end
+		end
+		cloneRows(current, current.shelf, offer.Shelf or {}, "Shelf_")
+		if shown then
+			cloneRows(current, current.rarities, shown.Rarities, "Rarity_")
+			cloneRows(current, current.items, shown.Items, "Item_")
+		end
+		built = wanted
+	end
+
+	local grey = current.screen:GetAttribute(CODE_FALLBACK_ATTRIBUTE) == true
+	for _, entry in (if crate then {} else offer.Boxes) do
+		local tab = rowFrame(current.tabs, "Box_", entry.Box)
+		if tab then
+			setText(Find.path(tab, "BoxName") or tab, boxName(entry.Box))
+			local selected = entry.Box == box
+			if tab:GetAttribute(SELECTED_ATTRIBUTE) ~= selected then
+				tab:SetAttribute(SELECTED_ATTRIBUTE, selected)
+			end
+			if grey then
+				tab.BackgroundColor3 = if selected then SELECTED else GREY -- version grise du code seulement
+			end
+		end
+	end
+	for _, line in offer.Shelf or {} do
+		local frame = rowFrame(current.shelf, "Shelf_", line.Id)
+		if frame then
+			writeRow(frame, "BoxName", boxName(line.Id), line, offer)
+		end
+	end
+	if shown then
+		for _, line in shown.Rarities do
+			local frame = rowFrame(current.rarities, "Rarity_", line.Id)
+			if frame then
+				writeRow(frame, "RarityName", rarityName(line.Id), line, offer)
+			end
+		end
+		for _, line in shown.Items do
+			local frame = rowFrame(current.items, "Item_", line.Id)
+			if frame then
+				writeRow(frame, "ItemName", itemName(line.Id), line, offer)
+			end
+		end
+	end
+end
+
+local function setZone(value: number)
+	if Zones[value] ~= nil and value ~= zone then
+		zone = value
+		ChanceView.Refresh()
+	end
+end
+
+function ChanceView.Open(key: string, api: Api)
+	if ChanceDetails.OfferKind(key) == nil then
+		return
+	end
+	local existing = view
+	if existing and existing.screen.Parent == nil then
+		dropView(existing) -- écran refait à la réapparition (ResetOnSpawn) : on rebranche le nouveau
+		view = nil
+	end
+	if view == nil then
+		local resolved = resolveView(if api.displayOrder then api.displayOrder + 1 else FALLBACK_DISPLAY_ORDER)
+		if resolved == nil then
+			return
+		end
+		view = resolved
+		local function keep(connection: RBXScriptConnection?)
+			if connection then
+				table.insert(resolved.connections, connection)
+			end
+		end
+		keep(connectClick(resolved.close, ChanceView.Close))
+		keep(connectClick(resolved.zonePrev, function()
+			setZone(zone - 1)
+		end))
+		keep(connectClick(resolved.zoneNext, function()
+			setZone(zone + 1)
+		end))
+	end
+	local current = view :: View
+	if current.screen:GetAttribute(CODE_FALLBACK_ATTRIBUTE) == true and api.displayOrder then
+		current.screen.DisplayOrder = api.displayOrder + 1 -- version grise du code : au-dessus de la boutique
+	end
+	local wanted = api.zone()
+	zone = if wanted ~= nil and Zones[wanted] ~= nil then wanted else 1
+	box = nil
+	currentKey = key
+	current.screen.Enabled = true
+	ChanceView.Refresh()
+end
+
+function ChanceView.Close()
+	local current = view
+	currentKey = nil
+	if current and current.screen.Enabled then
+		current.screen.Enabled = false
+	end
+end
+
+function ChanceView.IsOpen(): boolean
+	local current = view
+	return current ~= nil and current.screen.Enabled and current.screen.Parent ~= nil
+end
+
+function ChanceView.Concerns(key: string): boolean
+	return ChanceDetails.OfferKind(key) ~= nil
+end
+
+function ChanceView.Key(): string?
+	return if ChanceView.IsOpen() then currentKey else nil
+end
+
+return ChanceView

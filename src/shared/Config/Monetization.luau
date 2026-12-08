@@ -399,6 +399,9 @@ local Monetization = {
 	-- L-617 (Features.RobuxPriceStrict, RobuxPriceStrictDev en DEV) : prix pas lu chez Roblox = « Buy », jamais celui de la
 	-- Config, boutique ouverte (RobuxShopController.refreshCard).
 	PriceStrict = switchOn("RobuxPriceStrict"),
+	-- L-583 (Features.ChanceDetailsView, ChanceDetailsViewDev en DEV) : bouton « Chances » et vue « Détails des chances »
+	-- sur les offres au hasard (RobuxShopController, RobuxShop/ChanceView ; chiffres de Shared/ChanceDetails.ForOffer).
+	ChanceView = switchOn("ChanceDetailsView"),
 	-- a485 (brief L-351 point 5) : +4 Displays proposé seulement si la boutique du joueur a ses présentoirs bonus.
 	-- Gate (Features.ExtraStandsGate dans ce jeu) : MonetizationService pose l'attribut Attribute du Player (true = les
 	-- présentoirs DisplaySlot_21 à 20 + Stands sont utilisables : posés dans la parcelle, ou dans le Floor_2 une fois
