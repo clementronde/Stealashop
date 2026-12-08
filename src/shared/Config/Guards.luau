@@ -347,6 +347,23 @@ local Guards = {
 		Gait = "Run", -- V0 : animation de la course vers le dernier endroit vu
 	},
 
+	-- V0 Cantin 08/12 (Features.GuardSignsV2 / GuardSignsV2Dev ; GuardService._SignsV2, WitnessController) : signes du vigile
+	-- de ronde par joueur. Couleurs posées sur la copie de la bulle de Clément (BB_GuardAlert, sinon BB_Witness) : Mark.Back
+	-- teinté pour le « ? » gris, FillMark pour le « ? » rouge. À juger en Play.
+	Signs = {
+		LostSeconds = 3, -- V0 Cantin 08/12 : le « ? » rouge se vide en ce temps après la perte de vue ; vide : il abandonne (s ; remplace Search.GiveUpTime)
+		CalmColor = Color3.fromRGB(160, 160, 168), -- V0 : « ? » gris (il ne l'a pas vu)
+		LostColor = Color3.fromRGB(235, 45, 40), -- V0 : « ? » rouge (il le cherche)
+	},
+
+	-- V0 Cantin 08/12 (Features.GuardRunUnstick / GuardRunUnstickDev ; GuardService._Unstick) : course vers un joueur repéré.
+	Unstick = {
+		RepathDistance = 4, -- V0 : la cible s'est éloignée d'autant du but du chemin : chemin refait (studs)
+		StuckSeconds = 0.5, -- V0 Cantin 08/12 : immobile ce temps alors qu'il court : bloqué (s)
+		StuckDistance = 0.5, -- V0 : « immobile » = moins que ceci parcouru pendant StuckSeconds (studs)
+		ForceSeconds = 0.8, -- V0 : bloqué, la ligne droite est interdite ce temps (chemin seulement) (s)
+	},
+
 	-- V0 Cantin 08/12 (« quand un vigile revient après nous avoir attrapés dehors, sa marche saccade » ;
 	-- Features.GuardReturnSmooth / GuardReturnSmoothDev ; GuardService.walkHome) : retour d'un vigile de jour vers sa réserve.
 	ReturnSmooth = {

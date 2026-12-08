@@ -141,6 +141,28 @@ local Features = {
 	GuardReturnSmooth = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	GuardReturnSmoothDev = true,
+	-- Cantin (08/12 : « le point d'interrogation un peu gris apparaît lorsqu'il n'a rien vu. Le point d'exclamation apparaît une
+	-- fois qu'il a vu le personnage dans le rayon de la lumière ; il commence directement à le poursuivre. Puis […] une fois
+	-- qu'il ne t'a plus en vue, c'est le point d'interrogation qui reprend, rempli de rouge à fond, et qui baisse petit à
+	-- petit […] pendant le temps où il ne te voit plus. Il continue à courir dans ta direction tant qu'il ne t'a pas perdu » ;
+	-- avec GuardStoreCatch, GuardLostSearch et StoreStealth) : signes du vigile de ronde par joueur du magasin (Guard/StoreRun
+	-- côté serveur, GuardService._SignsV2 ; WitnessController chez le joueur ; Config/Guards.Signs) : « ? » gris tant qu'il
+	-- ne l'a pas vu ; vu dans la lumière : « ! » et course tout de suite (sans jauge de soupçon ni temps pour se tourner) ;
+	-- perdu de vue : « ? » rouge plein qui se vide en Signs.LostSeconds s pendant qu'il court au dernier endroit vu puis
+	-- cherche ; revu : « ! » et course ; vidé : perdu, ronde, « ? » gris. Remplace GuardStateReadable (Seen, Searching,
+	-- GaveUp) et Search.GiveUpTime pour ce vigile. Lu à chaque contrôle et à chaque image (Shared/LiveFeatures). Éteint en
+	-- PROD (décision C2) ; false = les signes et la jauge d'aujourd'hui, exactement.
+	GuardSignsV2 = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GuardSignsV2Dev = true,
+	-- Cantin (08/12 : « il me voit, mais il reste bloqué contre une étagère, il ne la contourne pas ; à toi de décider
+	-- comment ») : course (GuardStoreCatch) ou trot du vigile de ronde vers un joueur repéré, ligne droite barrée : un chemin
+	-- (Guard/Nav), refait quand la cible s'est éloignée de Guards.Unstick.RepathDistance studs du but du chemin ou au bout
+	-- du chemin ; immobile StuckSeconds s alors qu'il court : chemin refait, ligne droite interdite ForceSeconds s
+	-- (GuardService._Unstick). Lu à chaque pas (Shared/LiveFeatures). Éteint en PROD (décision C2) ; false = comme avant.
+	GuardRunUnstick = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GuardRunUnstickDev = true,
 	-- 01/12 (Cantin : « enlève la collision des bots qui se baladent dans la map ») : les joueurs traversent les témoins
 	-- (PNJ qui se promènent dans le couloir ; Npc/NpcAvoid, groupe Witness.Avoid.Group). Éteint en PROD (décision C2).
 	WitnessGhost = false,

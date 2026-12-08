@@ -973,6 +973,13 @@ GuardService._StoreRunStart = nil :: any
 GuardService._StoreRunCatch = nil :: any
 GuardService._StoreRunHolds = nil :: any
 GuardService._SearchSpec = nil :: any
+GuardService._SignsV2On = nil :: any -- Cantin 08/12 (Features.GuardSignsV2) : posés plus bas, avec _NoticeStep
+GuardService._SignsV2 = nil :: any
+GuardService._SignsV2Clear = nil :: any
+GuardService._Unstick = nil :: any -- Cantin 08/12 (Features.GuardRunUnstick)
+GuardService._SignLog = nil :: any
+GuardService._BlockLog = nil :: any
+GuardService._WitnessGauge = require(Shared.WitnessGauge) :: any -- Cantin 08/12 : noms des attributs de signe (champ : limite des 200 locales)
 -- Cantin 08/12 (Features.ChaseCloseSmooth et GuardReturnSmooth) : vitesse tenue au lâcher du fantôme (_SmoothLaw, posé
 -- plus bas avec _LawSpeed), relevés temporaires [VigieOscillation] et [VigieRetour] (Studio seulement).
 GuardService._SmoothLaw = nil :: any
@@ -6248,6 +6255,7 @@ GuardService._AlertTick = function(guard: Guard, now: number): boolean
 	if state ~= "Patrol" then
 		GuardService._InspectReset(guard) -- Guard/Inspect : poursuite, retour, capture : inspection oubliée
 		GuardService._NoticeReset(guard) -- Guard/Notice (Cantin 06/12) : pareil
+		GuardService._SignsV2Clear(guard) -- Cantin 08/12 (Features.GuardSignsV2) : plus de « ? » ni de « ! » de ronde
 		if GuardService._Readable then -- Cantin 07/12 (Guard/Readable) : « Chase » pour le joueur poursuivi, rien pour les autres
 			GuardService._Guarded("Guard/Readable", GuardService._Readable.Away, guard, state, now, noticeLog)
 		end
@@ -6397,7 +6405,9 @@ GuardService._AlertTick = function(guard: Guard, now: number): boolean
 		end
 		-- Cantin (05/12, Guard/Inspect) : joueur aperçu puis perdu derrière un rayon : il ira voir ; casse de la vitrine.
 		GuardService._InspectObserve(guard, gauge, present, seenAt, now, noticed)
-		if GuardService._Readable then -- Cantin 07/12 (Guard/Readable) : état par joueur (Seen, Searching, GaveUp), d'après ce contrôle
+		if GuardService._SignsV2On() then -- Cantin 08/12 (Features.GuardSignsV2) : « ? » gris, « ! », « ? » rouge qui se vide
+			GuardService._Guarded("Guard/StoreRun (signes)", GuardService._SignsV2, guard, box, present, now)
+		elseif GuardService._Readable then -- Cantin 07/12 (Guard/Readable) : état par joueur (Seen, Searching, GaveUp), d'après ce contrôle
 			GuardService._Guarded("Guard/Readable", GuardService._Readable.Control, guard, gauge, seenBy, GuardService._Notices[guard.model], GuardService._Inspections[guard.model], now, noticeLog)
 		end
 		target, targetDistance = nil, math.huge
@@ -6613,6 +6623,22 @@ GuardService._InspectStep = function(guard: Guard, now: number): boolean
 		resume()
 		return false
 	end
+	-- Cantin 08/12 (Features.GuardSignsV2) : « ? » rouge vidé (Signs.LostSeconds s après la perte), il abandonne, en route
+	-- ou sur place.
+	local lostRec: any = if searching and GuardService._SignsV2On() then GuardService._StoreRunStates[guard.model] else nil
+	local lost: any = if lostRec then lostRec.lost else nil
+	if lost and now >= lost.deadline then
+		lostRec.lost = nil
+		stop(guard)
+		guard.anims:Stop("Walk")
+		inspect.Done(rec, now)
+		if GuardService._Nav then
+			GuardService._Nav.Finish(guard, "Inspect", now)
+		end
+		GuardService._SignLog(string.format("%s : « ? » rouge vidé : %s perdu, il reprend sa ronde (« ? » gris)", guard.label, tostring(if lost.player then lost.player.Name else "?")))
+		resume()
+		return false
+	end
 	local position = guard.root.Position
 	if rec.phase == "Go" then
 		local goal: Vector3 = rec.destination
@@ -6779,6 +6805,18 @@ GuardService._NoticeObserve = function(guard: Guard, box: any, seenAt: { [Player
 		if noticeLog then
 			GuardService._Guarded("Guard/NoticeLog", noticeLog.Event, target, guard.label, `REPÉRÉ au premier contrôle vu, à {distance} studs : il s'arrête et se tourne vers lui`)
 		end
+		-- Cantin 08/12 (Features.GuardSignsV2 : « le point d'exclamation apparaît une fois qu'il a vu le personnage dans le rayon
+		-- de la lumière ; il commence directement à le poursuivre ») : joueur sans objet, course tout de suite (pas de Notice).
+		local instant = not resumed and GuardService._SignsV2On() and GuardService._StoreRunSpeed(guard, target) ~= nil
+		if instant then
+			local runNow: any = GuardService._StoreRunFor(guard, rec, now)
+			if runNow then
+				notice.Resume(rec, now)
+				setWalkSpeed(guard, runNow.speed)
+				guard.nextSteerAt = now
+				GuardService._StoreRunStart(guard, rec, runNow, now)
+			end
+		end
 		if resumed then
 			-- Cantin 08/12 (Features.GuardLostSearch, Guard/StoreRun) : revu pendant qu'il le cherchait : il reprend aussitôt sa
 			-- course (trot, ou course pour l'attraper avec GuardStoreCatch), sans s'arrêter pour se tourner.
@@ -6807,6 +6845,17 @@ GuardService._NoticeObserve = function(guard: Guard, box: any, seenAt: { [Player
 				GuardService._Inspections[guard.model] = inspection
 			end
 			GuardService._InspectBegin(guard, inspection, corner, now, search)
+			if search and GuardService._SignsV2On() then
+				-- Cantin 08/12 (Features.GuardSignsV2) : le « ? » rouge se vide en Signs.LostSeconds s ; vide, il abandonne.
+				local states = GuardService._StoreRunStates
+				local st = states[guard.model]
+				if st == nil then
+					st = {}
+					states[guard.model] = st
+				end
+				local seconds = GuardService._GuardsCfg.Signs.LostSeconds
+				st.lost = { player = followed, serverAt = Workspace:GetServerTimeNow(), deadline = now + seconds }
+			end
 		end
 		log(`{guard.label} : a perdu de vue le joueur qu'il suivait, {if inspects then "il va inspecter le dernier endroit vu" else "il reprend sa ronde"} (GuardNoticeTrot)`)
 		local storeRun: any = GuardService._StoreRun
@@ -6898,6 +6947,11 @@ GuardService._NoticeStep = function(guard: Guard, now: number, dt: number): bool
 	local goal = if run then Vector3.new(runAim.X, position.Y - guard.rootHeight, runAim.Z) else Vector3.new(aim.X, position.Y - guard.rootHeight, aim.Z)
 	local far = (if run then flat(runAim - position) else toward).Magnitude > (if run then run.keep else c.KeepDistance)
 	local direct = far
+	-- Cantin 08/12 (Features.GuardRunUnstick) : bloqué contre un meuble, la ligne droite est interdite un moment (chemin).
+	local unstick: any = if far then GuardService._Unstick(guard, goal, now, run ~= nil) else nil
+	if unstick and unstick.forced then
+		direct = false
+	end
 	if direct then
 		local nav: any = GuardService._NavOn()
 		if nav then
@@ -6918,6 +6972,18 @@ GuardService._NoticeStep = function(guard: Guard, now: number, dt: number): bool
 		end
 		moveTo(guard, goal)
 	elseif run and far then
+		if rec.holding ~= false then
+			rec.holding = false
+			playGait(guard, c.Gait)
+		end
+		local nav: any = GuardService._NavOn()
+		if (nav == nil or guard.waypoints == nil or nav.WantsRepath(guard)) and now >= guard.nextPathAt and not guard.computing then
+			guard.nextPathAt = now + RETURN_PATH_INTERVAL
+			computePath(guard, goal)
+		end
+		followPath(guard, goal, nav ~= nil)
+	elseif unstick and far then
+		-- Cantin 08/12 (Features.GuardRunUnstick) : trot (sans course) barré par un meuble : un chemin, plus d'attente sur place.
 		if rec.holding ~= false then
 			rec.holding = false
 			playGait(guard, c.Gait)
@@ -7081,6 +7147,155 @@ GuardService._SearchSpec = function(guard: Guard, player: Player?): any
 		look = s.GiveUpTime,
 		run = speed ~= nil,
 	}
+end
+-- Cantin 08/12 (Features.GuardSignsV2, Config/Guards.Signs ; avec GuardStoreCatch et GuardLostSearch) : les signes du vigile
+-- de ronde, par joueur du magasin, suivent exactement ce que fait le vigile (attribut GuardSign_<UserId>,
+-- Shared/GuardService._WitnessGauge.SignAttributes ; WitnessController les montre à ce joueur seul) :
+--   Calm     dans le magasin, pas vu : « ? » gris et vide ;
+--   Spotted  vu dans la lumière : « ! » ; il court pour l'attraper (pas de jauge à remplir : Guard/Notice repris tout de
+--            suite, _NoticeObserve) ;
+--   Lost     perdu de vue : « ? » rouge plein qui se vide en Signs.LostSeconds s (GuardLostAt_<UserId>, heure du serveur ;
+--            GuardLostFor sur le vigile) ; il court au dernier endroit vu puis cherche ; revu : Spotted ; vidé : Calm.
+-- Remplace Guard/Readable.Control pour ce vigile (Seen, Searching, GaveUp) ; « ! » d'une poursuite (Wait, Chase) : inchangé.
+GuardService._SignsV2On = function(): boolean
+	local switch = GuardService._Switch
+	local signs = GuardService._GuardsCfg.Signs
+	return switch ~= nil and type(signs) == "table" and switch.On("GuardSignsV2") == true and switch.On("GuardStoreCatch") == true
+		and switch.On("GuardLostSearch") == true
+end
+GuardService._SignLog = function(message: string)
+	if IS_STUDIO then
+		print(`[VigieSignes] {message}`)
+	end
+end
+GuardService._SignsV2 = function(guard: Guard, _box: any, present: { [Player]: boolean }, now: number)
+	local model = guard.model
+	local states = GuardService._StoreRunStates
+	local st = states[model]
+	if st == nil then
+		st = {}
+		states[model] = st
+	end
+	local shown: { [Player]: string } = st.signs or {}
+	st.signs = shown
+	local rec = GuardService._Notices[model]
+	local inspection = GuardService._Inspections[model]
+	local lost: any = st.lost
+	local seconds = GuardService._GuardsCfg.Signs.LostSeconds
+	if model:GetAttribute("GuardLostFor") ~= seconds then
+		model:SetAttribute("GuardLostFor", seconds)
+	end
+	local wanted: { [Player]: string } = {}
+	for player in present do
+		local sign = "Calm"
+		if rec ~= nil and rec.phase ~= "Idle" and rec.target == player then
+			sign = "Spotted"
+		elseif lost ~= nil and lost.player == player and inspection ~= nil and inspection.phase ~= "Idle" and inspection.search == true then
+			sign = "Lost"
+		end
+		wanted[player] = sign
+	end
+	for player, sign in wanted do
+		if shown[player] ~= sign then
+			local signName = GuardService._WitnessGauge.SignAttributes(player.UserId)
+			model:SetAttribute(signName, sign)
+			if sign == "Lost" then
+				model:SetAttribute("GuardLostAt_" .. tostring(player.UserId), lost.serverAt)
+			end
+			GuardService._SignLog(string.format("%s : %s → %s (%s)", guard.label, player.Name, sign,
+				if sign == "Spotted" then "« ! », il court pour l'attraper" elseif sign == "Lost" then string.format("« ? » rouge, %.1f s pour le retrouver", math.max(lost.deadline - now, 0)) else "« ? » gris"))
+			shown[player] = sign
+		end
+	end
+	for player in (table.clone(shown) :: { [Player]: string }) do
+		if wanted[player] == nil then
+			local signName = GuardService._WitnessGauge.SignAttributes(player.UserId)
+			model:SetAttribute(signName, nil)
+			model:SetAttribute("GuardLostAt_" .. tostring(player.UserId), nil)
+			shown[player] = nil
+		end
+	end
+end
+GuardService._SignsV2Clear = function(guard: Guard)
+	local st = GuardService._StoreRunStates[guard.model]
+	local shown = if st then st.signs else nil
+	if shown == nil or next(shown) == nil then
+		return
+	end
+	for player in (table.clone(shown) :: { [Player]: string }) do
+		local signName = GuardService._WitnessGauge.SignAttributes(player.UserId)
+		guard.model:SetAttribute(signName, nil)
+		guard.model:SetAttribute("GuardLostAt_" .. tostring(player.UserId), nil)
+		shown[player] = nil
+	end
+	st.lost = nil
+end
+
+-- Cantin 08/12 (Features.GuardRunUnstick, Config/Guards.Unstick ; « il me voit, mais il reste bloqué contre une étagère,
+-- il ne la contourne pas ») : course (ou trot) du vigile de ronde vers un joueur repéré, ligne droite barrée. Causes :
+-- (1) le chemin n'était demandé que sans chemin en cours ou sur demande de Guard/Nav ; vers un joueur qui bouge, le
+-- chemin vers son ancienne place était suivi jusqu'au bout, puis _NavMove gardait le vigile sur place (ligne barrée,
+-- Hold) : arrêté, il n'avance plus, Guard/Nav ne le voit plus « bloqué » et ne demande rien ; (2) sans course, le trot
+-- restait sur place devant le meuble. Allumé : chemin effacé (refait au prochain pas) quand la cible s'est éloignée de
+-- RepathDistance studs du but du chemin, ou au bout du chemin ; immobile (moins de StuckDistance studs en StuckSeconds s)
+-- alors qu'il court : chemin refait et ligne droite interdite ForceSeconds s. Rend nil coupé.
+GuardService._Unstick = function(guard: Guard, goal: Vector3, now: number, running: boolean): any
+	local switch = GuardService._Switch
+	local cfg = GuardService._GuardsCfg.Unstick
+	if switch == nil or type(cfg) ~= "table" or not switch.On("GuardRunUnstick") then
+		return nil
+	end
+	local states = GuardService._StoreRunStates
+	local st = states[guard.model]
+	if st == nil then
+		st = {}
+		states[guard.model] = st
+	end
+	local u = st.unstick
+	if u == nil or now - (u.at or 0) > 0.5 then
+		u = { at = now, from = guard.root.Position, since = now, forcedUntil = 0, repaths = 0 }
+		st.unstick = u
+	end
+	u.at = now
+	-- (1) Chemin périmé : la cible a bougé, ou il est au bout.
+	local waypoints = guard.waypoints
+	local pathGoal = guard.pathGoal
+	if waypoints ~= nil and ((pathGoal ~= nil and flat(goal - pathGoal).Magnitude > cfg.RepathDistance) or guard.waypointIndex > #waypoints) then
+		guard.waypoints = nil
+		guard.nextPathAt = math.min(guard.nextPathAt, now)
+		u.repaths += 1
+		GuardService._BlockLog(guard, now, string.format("chemin refait : la cible a bougé de %.1f studs (ou chemin fini)",
+			if pathGoal then flat(goal - pathGoal).Magnitude else 0))
+	end
+	-- (2) Immobile alors qu'il court.
+	local moving = guard.humanoid.WalkSpeed > 0.5
+	if not moving or flat(guard.root.Position - u.from).Magnitude >= cfg.StuckDistance then
+		u.from = guard.root.Position
+		u.since = now
+	elseif now - u.since >= cfg.StuckSeconds then
+		u.from = guard.root.Position
+		u.since = now
+		u.forcedUntil = now + cfg.ForceSeconds
+		guard.waypoints = nil
+		guard.nextPathAt = math.min(guard.nextPathAt, now)
+		local during: string = if running then " pendant sa course" else ""
+		local stuckFor: number, forceFor: number = cfg.StuckSeconds, cfg.ForceSeconds
+		GuardService._BlockLog(guard, now, string.format("BLOQUÉ %.1f s contre un obstacle%s : chemin refait, ligne droite interdite %.1f s", stuckFor, during, forceFor))
+	end
+	return { forced = now < u.forcedUntil }
+end
+GuardService._BlockLog = function(guard: Guard, now: number, message: string)
+	if not IS_STUDIO then
+		return
+	end
+	local st = GuardService._StoreRunStates[guard.model]
+	if st ~= nil and st.blockLogAt ~= nil and now - st.blockLogAt < 0.3 then
+		return
+	end
+	if st ~= nil then
+		st.blockLogAt = now
+	end
+	print(`[VigieBlocage] {guard.label} : {message}`)
 end
 -- Relevé [GuardNotice] : l'état du vigile pour ce joueur.
 GuardService._NoticeStateOf = function(guard: Guard, gauge: any, player: Player, t: number): string
