@@ -851,6 +851,10 @@ local LAYOUT_V3: { { Slot } } = {
 		{ Id = "Z2_PelucheMonstre", Rarity = "Uncommon", OutOfDraw = true, Rank = 3 },
 		{ Id = "Z2_BlasterAMousse", Rarity = "Uncommon", OutOfDraw = true, Rank = 4 },
 		{ Id = "Z2_PopIt", Rarity = "Common", OutOfDraw = true, Rank = 8 },
+		-- L-648 (Cantin, 08/12 : « retour en zone 3, en réserve ») : hors tirage, laissé ici au rang 1 des Rares de la
+		-- zone 2 pour garder son revenu (6 250 $/s en table 2 ; rangé en zone 3, il passerait à 100 657 chez ceux qui
+		-- l'ont). V0 du chef.
+		{ Id = "Z3_Hoverboard", Rarity = "Rare", OutOfDraw = true, Rank = 1 },
 	},
 	{ -- Zone 3 : 4 Communs, 5 Peu communs et 3 Rares tirés
 		{ Id = "Z3_ChatQuiTourne", Rarity = "Common" },
@@ -869,7 +873,6 @@ local LAYOUT_V3: { { Slot } } = {
 		{ Id = "Z3_EnseigneNeon", Rarity = "Uncommon", OutOfDraw = true },
 		{ Id = "Z3_PcGamerQuiFume", Rarity = "Rare", OutOfDraw = true },
 		{ Id = "Z3_ProjecteurGalaxie", Rarity = "Rare", OutOfDraw = true },
-		{ Id = "Z3_Hoverboard", Rarity = "Rare", OutOfDraw = true }, -- L-648 (Cantin, 08/12) : revenu de la zone 3 (avant : Rare tiré en zone 2)
 	},
 	{ -- Zone 4 : 4 Communs, 2 Peu communs, 3 Rares et 3 Épiques tirés
 		{ Id = "Z4_LunettesDeStar", Rarity = "Common" },
