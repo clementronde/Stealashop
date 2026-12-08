@@ -588,6 +588,17 @@ local Chase = {
 		-- Relevé [ChaseLog] (temporaire) : une ligne par contact ou quasi-contact, quand le voleur passe à LogNear × la
 		-- portée d'épaule de la place jugée (ou est attrapé).
 		LogNear = 1.5,
+		-- V0 Cantin 08/12 (Features.ChaseCloseSmooth / ChaseCloseSmoothDev : « sur la route dégagée, de petits changements
+		-- gauche-droite font pivoter le vigile et donnent l'impression qu'il freine puis repart […] je veux qu'un petit écart
+		-- entraîne une correction fluide ») : un écart de cap n'engage le fantôme que s'il tient ; le retour vers lui et le
+		-- demi-tour engagent tout de suite, comme avant ; au lâcher, le vrai vigile ne retombe pas d'un coup à la vitesse de la loi.
+		Smooth = {
+			HoldSeconds = 0.3, -- V0 : écart d'au moins EngageTurn degrés, du même côté, tenu ce temps avant d'engager (s)
+			StraightSeconds = 0.3, -- V0 : son cap de référence ne suit sa course qu'après ce temps sans tourner (s)
+			Decel = 40, -- V0 : après un engagement, la vitesse du vrai vigile baisse d'au plus autant par seconde (studs/s²)
+			DecelSeconds = 1, -- V0 : pendant ce temps après le dernier pas engagé (s)
+			AimSeconds = 0.25, -- V0 : position estimée du voleur et direction de sa course lissées avec cette constante de temps pour le point visé de la loi V3 (s)
+		},
 	},
 	-- Vague 72 (a241, L-219 point 2, Clément : « je casse la boutique, je rentre, je ressors : pas de poursuite ») :
 	-- un intrus (entré dans Bounds après la casse) qui en ressort SANS objet avant la fin du chrono « HEIST » est

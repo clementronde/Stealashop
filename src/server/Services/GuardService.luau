@@ -973,6 +973,24 @@ GuardService._StoreRunStart = nil :: any
 GuardService._StoreRunCatch = nil :: any
 GuardService._StoreRunHolds = nil :: any
 GuardService._SearchSpec = nil :: any
+-- Cantin 08/12 (Features.ChaseCloseSmooth et GuardReturnSmooth) : vitesse tenue au lâcher du fantôme (_SmoothLaw, posé
+-- plus bas avec _LawSpeed), relevés temporaires [VigieOscillation] et [VigieRetour] (Studio seulement).
+GuardService._SmoothLaw = nil :: any
+GuardService._SmoothAim = nil :: any
+GuardService._SmoothApproach = nil :: any
+GuardService._SmoothSpeeds = setmetatable({}, { __mode = "k" }) :: any
+GuardService._ReturnHolds = setmetatable({}, { __mode = "k" }) :: any
+GuardService._GuardsCfg = require(Shared.Config.Guards) :: any -- Config/Guards (champ : limite des 200 locales)
+GuardService._OscLog = function(message: string)
+	if IS_STUDIO then
+		print(`[VigieOscillation] {message}`)
+	end
+end
+GuardService._ReturnLog = function(message: string)
+	if IS_STUDIO then
+		print(`[VigieRetour] {message}`)
+	end
+end
 -- L-602 : objets pris sans être vus (_StealthTake), jusqu'à ce qu'un vigile en voie le porteur : repris au sol, aucun
 -- vigile ne ressort pour eux tant que le vigile de ronde ne voit pas le nouveau porteur.
 GuardService._StealthItems = setmetatable({}, { __mode = "k" }) :: any
@@ -2495,9 +2513,134 @@ GuardService._LawSpeed = function(guard: Guard, player: Player, targetAt: Vector
 		-- le serveur ne décide qu'un retard après. À moins d'1 stud de cette place, le cap est celui de la course du
 		-- voleur (comme _LawAim). Loin de lui, ou voleur qui revient vers lui : rien ne change.
 		local receding = if gap > 1 then away else math.min(flat(targetRoot.AssemblyLinearVelocity).Magnitude, walk)
-		speed = (GuardService._ChaseLaw :: any).Approach(Chase.V3, speed, receding, gap, GuardService._ClientView.Lag(player))
+		-- Cantin 08/12 (Features.ChaseCloseSmooth) : fuite et écart mesurés sur la course moyenne et la position lissée du
+		-- voleur (ceux du point visé, _SmoothAim) : un petit écart ne fait plus chuter ce plafond. Coupé : les mêmes, exactement.
+		local approachAway, approachGap = GuardService._SmoothApproach(guard, targetRoot, walk, receding, gap)
+		speed = (GuardService._ChaseLaw :: any).Approach(Chase.V3, speed, approachAway, approachGap, GuardService._ClientView.Lag(player))
 	end
+	-- Cantin 08/12 (Features.ChaseCloseSmooth) : au lâcher du fantôme, pas de chute d'un coup à la vitesse de la loi.
+	speed = GuardService._SmoothLaw(guard, speed, charging)
 	return math.max(speed, Chase.HoldMinSpeed)
+end
+
+-- Cantin 08/12 (Features.ChaseCloseSmooth) : la fuite et l'écart du plafond d'arrivée de la loi V3 (Guard/ChaseLaw.Approach)
+-- mesurés le long de la course moyenne du voleur, jusqu'à sa position estimée lissée (relevés de _SmoothAim, de moins de
+-- 0,3 s) : sinon un petit écart en travers faisait chuter la part qui « s'éloigne » sur la droite vigile → voleur et
+-- le vigile freinait. Coupé, ou sans relevé : (receding, gap), exactement.
+GuardService._SmoothApproach = function(guard: Guard, targetRoot: BasePart, walk: number, receding: number, gap: number): (number, number)
+	local switch = GuardService._Switch
+	if switch == nil or not switch.On("ChaseCloseSmooth") or ruleKindOf(guard) ~= "Store" then
+		return receding, gap
+	end
+	local rec = GuardService._SmoothSpeeds[guard]
+	if rec == nil or rec.dir == nil or rec.tgt == nil or rec.aimAt == nil or os.clock() - rec.aimAt > 0.3 then
+		return receding, gap
+	end
+	local along = flat(targetRoot.AssemblyLinearVelocity):Dot(rec.dir)
+	return math.clamp(along, 0, math.max(walk, 0)), flat((rec.tgt :: Vector3) - guard.root.Position).Magnitude
+end
+
+-- Cantin 08/12 (Features.ChaseCloseSmooth, Config/Chase.Close.Smooth ; « vérifie aussi si le point visé saute d'un côté à
+-- l'autre au moindre mouvement du joueur ») : point visé de la loi V3 sur un voleur qui avance. _LawAim le pose
+-- AimLeadSeconds × sa fuite au-delà de sa position estimée (sa vitesse × le retard compensé plus loin), SUR LA DROITE
+-- VIGILE → POSITION ESTIMÉE : le vigile qui le serre de près (vigile plus rapide, sur ses talons) est à quelques studs de
+-- cette position ; un écart de 30° du joueur la déplace de 6 studs en travers, la droite tourne de 60° et plus, et le
+-- point visé saute de 15 à 25 studs d'un côté à l'autre à chaque écart (banc vigile0812, « sweetslisseavant ») : le
+-- Humanoid du vrai vigile pivote vers lui puis revient, sa course en zigzag lui fait perdre du terrain (« il freine puis
+-- repart »). Allumé : la position estimée est lissée (constante Smooth.AimSeconds s) et l'avance est prise le long de la
+-- course moyenne du voleur (sa direction lissée de même), plus sur la droite depuis le vigile ; mêmes gardes que
+-- _LawAim (jamais en zone safe, ni derrière un mur ou un meuble bas vus du voleur : la moitié, le quart, puis la
+-- position lissée). Un vrai crochet ou un retour vers lui engage le fantôme (Guard/Close) : cette visée ne sert plus.
+-- Rend nil coupé (la visée d'avant, exactement).
+GuardService._SmoothAim = function(guard: Guard, targetRoot: BasePart, targetHumanoid: Humanoid, targetAt: Vector3, kneeDrop: number, now: number): Vector3?
+	local switch = GuardService._Switch
+	local smooth = (Chase :: any).Close and (Chase :: any).Close.Smooth
+	local law: any = GuardService._ChaseLaw
+	if law == nil or switch == nil or type(smooth) ~= "table" or not switch.On("ChaseCloseSmooth") or ruleKindOf(guard) ~= "Store" then
+		return nil
+	end
+	local states = GuardService._SmoothSpeeds
+	local rec = states[guard]
+	if rec == nil then
+		rec = {}
+		states[guard] = rec
+	end
+	local velocity = flat(targetRoot.AssemblyLinearVelocity)
+	local at: number? = rec.aimAt
+	rec.aimAt = now
+	local fresh = at == nil or now - (at :: number) > 0.3 or rec.tgt == nil or rec.dir == nil
+	if fresh then
+		rec.tgt = targetAt
+		local offset = flat(targetAt - guard.root.Position)
+		rec.dir = if velocity.Magnitude > 1 then velocity.Unit elseif offset.Magnitude > 1 then offset.Unit else Vector3.new(0, 0, -1)
+	else
+		local alpha = 1 - math.exp(-math.max(now - (at :: number), 0) / math.max(smooth.AimSeconds, 1e-3))
+		rec.tgt = (rec.tgt :: Vector3):Lerp(targetAt, alpha)
+		if velocity.Magnitude > 1 then
+			local blended = (rec.dir :: Vector3):Lerp(velocity.Unit, alpha)
+			if blended.Magnitude > 1e-3 then
+				rec.dir = blended.Unit
+			end
+		end
+	end
+	local base: Vector3 = rec.tgt
+	local direction: Vector3 = rec.dir
+	local lead: number = law.Lead(Chase.V3, targetHumanoid.WalkSpeed, velocity:Dot(direction))
+	local knee = Vector3.new(0, kneeDrop, 0)
+	local aim = base
+	for _ = 1, 3 do
+		if lead < 1 then
+			break
+		end
+		local point = base + direction * lead
+		if not isInSafeZone(point) and clearLine(base, point) and clearLine(base - knee, point - knee) then
+			aim = point
+			break
+		end
+		lead /= 2
+	end
+	if rec.aimLogAt == nil or now - rec.aimLogAt >= 0.5 then
+		local raw: Vector3 = (GuardService :: any)._LawAim(guard, targetRoot, targetHumanoid, targetAt, kneeDrop)
+		local gap = flat(raw - aim).Magnitude
+		if gap > 4 then
+			rec.aimLogAt = now
+			GuardService._OscLog(string.format("%s : point visé lissé, %.1f studs plus stable que la visée d'avant (avance le long de sa course)", guard.label, gap))
+		end
+	end
+	return aim
+end
+
+-- Cantin 08/12 (Features.ChaseCloseSmooth, Config/Chase.Close.Smooth) : vigile de magasin en poursuite V3 : pendant
+-- Smooth.DecelSeconds s après son dernier pas engagé (fantôme d'interception), sa vitesse baisse d'au plus Smooth.Decel
+-- studs/s² (elle retombait d'un coup de la vitesse du duel et du rattrapage à la base de la loi : « il freine puis
+-- repart »). Hausses, arrêts nets (Arrive, Imminent, Brake) et capture inchangés. Coupé : `speed`, exactement.
+GuardService._SmoothLaw = function(guard: Guard, speed: number, charging: boolean): number
+	local switch = GuardService._Switch
+	local smooth = (Chase :: any).Close and (Chase :: any).Close.Smooth
+	if switch == nil or type(smooth) ~= "table" or not switch.On("ChaseCloseSmooth") or ruleKindOf(guard) ~= "Store" then
+		return speed
+	end
+	local now = os.clock()
+	local states = GuardService._SmoothSpeeds
+	local rec = states[guard]
+	if rec == nil then
+		rec = {}
+		states[guard] = rec
+	end
+	if charging then
+		rec.chargedAt = now
+	end
+	local out = speed
+	local last, at, chargedAt = rec.last, rec.at, rec.chargedAt
+	if last ~= nil and at ~= nil and chargedAt ~= nil and now - chargedAt <= smooth.DecelSeconds and speed < last and now - at < 0.5 then
+		out = math.max(speed, last - smooth.Decel * (now - at))
+		if out > speed + 0.5 and (rec.loggedAt == nil or now - rec.loggedAt >= 0.25) then
+			rec.loggedAt = now
+			GuardService._OscLog(string.format("%s : lâché il y a %.2f s, vitesse tenue %.1f au lieu de %.1f studs/s (pas de coup de frein)", guard.label, now - chargedAt, out, speed))
+		end
+	end
+	rec.last, rec.at = out, now
+	return out
 end
 
 local function distanceRuleStep(
@@ -3575,7 +3718,9 @@ local function chaseInSight(guard: Guard, targetRoot: BasePart, targetHumanoid: 
 		elseif lawMoving then
 			-- a487 (Chase.V3.AimLeadSeconds) : voleur qui avance : il vise au-delà de lui, sur la même droite (sinon son
 			-- Humanoid arrive au point visé entre deux visées et freine : un vigile plus rapide n'attrapait jamais).
-			fresh = GuardService._LawAim(guard, targetRoot, targetHumanoid, fresh, kneeDrop)
+			-- Cantin 08/12 (Features.ChaseCloseSmooth) : un petit écart du voleur ne fait plus sauter ce point d'un côté à l'autre
+			-- (_SmoothAim ; nil coupé : la visée d'avant, exactement).
+			fresh = GuardService._SmoothAim(guard, targetRoot, targetHumanoid, fresh, kneeDrop, now) or GuardService._LawAim(guard, targetRoot, targetHumanoid, fresh, kneeDrop)
 		end
 	end
 	if GuardService._Sidestep then
@@ -4443,13 +4588,64 @@ local function seesGoal(guard: Guard, goal: Vector3): boolean
 	return clearLine(from + side, to + side) and clearLine(from - side, to - side)
 end
 
+-- Cantin 08/12 (Features.GuardReturnSmooth, Config/Guards.ReturnSmooth : « quand un vigile revient après nous avoir
+-- attrapés dehors, sa marche saccade ») : le relevé du retour de ce vigile (vue du but, dernier maintien), ou nil coupé.
+-- Cause : walkHome efface le chemin dès que le but est vu (seesGoal : rayons au centre, aux genoux et sur ses flancs) ;
+-- au bord d'une porte ou d'un mur, la vue clignote d'un pas à l'autre ; au pas sans vue, le calcul du chemin est retenu
+-- PathRecomputeInterval s (ou en cours) : aucun point à suivre, stop() et dayReturnStep coupe Walk ; au pas suivant il
+-- repart et Walk est relancée : marche, arrêt, marche.
+GuardService._ReturnSmooth = function(guard: Guard): any
+	local switch = GuardService._Switch
+	local cfg = GuardService._GuardsCfg.ReturnSmooth
+	if switch == nil or type(cfg) ~= "table" or not switch.On("GuardReturnSmooth") or guard.kind ~= "Day" then
+		return nil
+	end
+	local holds = GuardService._ReturnHolds
+	local rec = holds[guard]
+	if rec == nil then
+		rec = { cfg = cfg, keeps = 0 }
+		holds[guard] = rec
+	end
+	rec.cfg = cfg
+	return rec
+end
+-- Sans point à suivre : chemin en calcul, ou but vu il y a KeepSeconds s au plus : il garde le MoveTo en cours (true).
+GuardService._ReturnKeep = function(guard: Guard, rec: any, now: number): boolean
+	local seenAt = rec.seenAt
+	if not (guard.computing or (seenAt ~= nil and now - seenAt <= rec.cfg.KeepSeconds)) then
+		return false
+	end
+	rec.keeps += 1
+	if rec.loggedAt == nil or now - rec.loggedAt >= 0.5 then
+		rec.loggedAt = now
+		GuardService._ReturnLog(string.format("%s : vue du but perdue (%s), il garde sa marche au lieu de s'arrêter (%d fois sur ce retour)",
+			guard.label, if guard.computing then "chemin en calcul" else string.format("vu il y a %.2f s", now - (seenAt or now)), rec.keeps))
+	end
+	return true
+end
+
 -- Un pas du retour d'un vigile de jour vers `goal` (au sol), sans jamais marcher droit dans un
 -- mur : tout droit s'il voit son but (seesGoal) ; sinon le dernier chemin calculé (recalculé
 -- toutes les Balance.Guard.PathRecomputeInterval s) ; sans chemin, ou au bout du chemin sans voir
 -- le but, il s'arrête et attend le calcul suivant. Renvoie true s'il avance.
 local function walkHome(guard: Guard, goal: Vector3, now: number): boolean
 	local from = guard.root.Position
-	if seesGoal(guard, goal) then
+	-- Cantin 08/12 (Features.GuardReturnSmooth, Config/Guards.ReturnSmooth) : la vue du but qui clignote ne l'arrête plus.
+	local smooth: any = GuardService._ReturnSmooth(guard)
+	local sees = seesGoal(guard, goal)
+	if smooth then
+		if sees then
+			smooth.seenSince = smooth.seenSince or now
+			smooth.seenAt = now
+			-- En chemin : il ne repasse tout droit qu'après DirectSeconds s de vue continue (sinon chemin effacé à chaque éclair).
+			if guard.waypoints ~= nil and now - smooth.seenSince < smooth.cfg.DirectSeconds then
+				sees = false
+			end
+		else
+			smooth.seenSince = nil
+		end
+	end
+	if sees then
 		guard.waypoints = nil
 		moveTo(guard, goal)
 		return true
@@ -4460,6 +4656,9 @@ local function walkHome(guard: Guard, goal: Vector3, now: number): boolean
 	end
 	local waypoints = guard.waypoints
 	if waypoints == nil then
+		if smooth and GuardService._ReturnKeep(guard, smooth, now) then
+			return true -- il garde sa marche vers le dernier point visé
+		end
 		stop(guard)
 		return false
 	end
@@ -4469,6 +4668,9 @@ local function walkHome(guard: Guard, goal: Vector3, now: number): boolean
 	end
 	guard.waypointIndex = index
 	if index > #waypoints then
+		if smooth and GuardService._ReturnKeep(guard, smooth, now) then
+			return true
+		end
 		stop(guard)
 		return false
 	end

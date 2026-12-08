@@ -117,6 +117,30 @@ local Features = {
 	ChaseFaceThief = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ChaseFaceThiefDev = true,
+	-- Cantin (08/12, vidéo du DEV, poursuite de 0:38 à 0:43 : « sur la route dégagée, de petits changements gauche-droite
+	-- font pivoter le vigile et donnent l'impression qu'il freine puis repart […] je veux qu'un petit écart entraîne une
+	-- correction fluide, qu'un vrai crochet lui fasse prendre l'intérieur du virage quelle que soit sa largeur, et que si je
+	-- reviens droit sur lui à portée, il me coupe la route et m'attrape naturellement ») : avec ChaseCloseIntercept, un écart
+	-- de cap n'engage le fantôme d'interception que s'il tient Chase.Close.Smooth.HoldSeconds s du même côté, et le cap de
+	-- référence ne suit la course qu'après StraightSeconds s sans tourner (Shared/ChaseClose, même calcul chez le client et
+	-- sur le serveur) : un zigzag bref ne fait plus basculer le point visé ni la vitesse du duel d'un côté à l'autre ; le
+	-- retour droit sur lui et le demi-tour engagent tout de suite, comme avant. Au lâcher du fantôme, la vitesse du vrai
+	-- vigile ne retombe plus d'un coup à celle de la loi V3 (au plus Smooth.Decel studs/s², DecelSeconds s ;
+	-- GuardService._SmoothLaw). Lu à chaque pas (Shared/LiveFeatures). Éteint en PROD (décision C2) ; false = la poursuite
+	-- d'aujourd'hui, exactement.
+	ChaseCloseSmooth = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ChaseCloseSmoothDev = true,
+	-- Cantin (08/12 : « quand un vigile revient après nous avoir attrapés dehors, sa marche saccade ») : retour d'un vigile de
+	-- jour vers sa réserve (GuardService.walkHome) : sa vue du but qui clignote (rayons au bord d'une porte ou d'un mur) ne
+	-- l'arrête plus. Avant, chaque passage de « je vois le but » (tout droit, chemin effacé) à « je ne le vois plus » (chemin
+	-- en calcul, aucun point à suivre) le stoppait une image et coupait sa marche (Walk arrêtée puis relancée). Allumé : il
+	-- garde le dernier point visé tant qu'un chemin est en calcul ou que le but a été vu il y a moins de
+	-- Guards.ReturnSmooth.KeepSeconds s, et il ne repasse tout droit qu'après DirectSeconds s de vue continue.
+	-- Lu à chaque pas (Shared/LiveFeatures). Éteint en PROD (décision C2) ; false = le retour d'aujourd'hui, exactement.
+	GuardReturnSmooth = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GuardReturnSmoothDev = true,
 	-- 01/12 (Cantin : « enlève la collision des bots qui se baladent dans la map ») : les joueurs traversent les témoins
 	-- (PNJ qui se promènent dans le couloir ; Npc/NpcAvoid, groupe Witness.Avoid.Group). Éteint en PROD (décision C2).
 	WitnessGhost = false,

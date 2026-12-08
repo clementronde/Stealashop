@@ -347,6 +347,13 @@ local Guards = {
 		Gait = "Run", -- V0 : animation de la course vers le dernier endroit vu
 	},
 
+	-- V0 Cantin 08/12 (« quand un vigile revient après nous avoir attrapés dehors, sa marche saccade » ;
+	-- Features.GuardReturnSmooth / GuardReturnSmoothDev ; GuardService.walkHome) : retour d'un vigile de jour vers sa réserve.
+	ReturnSmooth = {
+		KeepSeconds = 0.6, -- V0 : but vu il y a ce temps au plus, ou chemin en calcul : il garde sa marche au lieu de s'arrêter (s)
+		DirectSeconds = 0.3, -- V0 : en chemin, il ne repasse tout droit qu'après ce temps de vue continue du but (s)
+	},
+
 	-- V0 Cantin 08/12 (« là, s'il nous voit et qu'on n'est pas loin, il attend. Il doit courir direct et essayer de nous
 	-- choper. S'il t'attrape, ça te fait sortir du magasin, comme s'il t'attrapait avec l'objet, le même concept » ;
 	-- Features.GuardStoreCatch / GuardStoreCatchDev, avec GuardNoticeTrot ; Guard/StoreRun). Vigile de ronde de jour, joueur

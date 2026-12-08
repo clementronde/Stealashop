@@ -60,6 +60,8 @@ local SETTLE_SECONDS = 0.6 -- après une capture sur le fantôme, le vrai vigile
 local SETTLE_SLACK = 0.5 -- et s'arrête quand il en est aussi près (studs)
 local SETTLE_AHEAD = 0.4 -- cette place : celle du fantôme ce temps après le retard compensé (il est alors au contact) (s)
 local IMPACT_MEMORY = 1 -- l'élan du fantôme donné à la projection est sa dernière course de ce temps au plus (s)
+local IS_STUDIO = game:GetService("RunService"):IsStudio()
+local OSC_EVERY = 0.25 -- Cantin 08/12 : relevé [VigieOscillation], au plus une ligne d'écart retenu par vigile dans ce temps (s)
 
 -- Relevé du pas en cours (une table par vigile, réécrite à chaque pas).
 export type Detail = {
@@ -96,6 +98,7 @@ type Rec = {
 	behind: number?, -- écart du vrai vigile à la place où il devrait être, à la dernière visée (studs)
 	run: Vector3?, -- dernière course du fantôme engagé (plus d'1 stud/s)
 	runAt: number?,
+	oscAt: number?, -- Cantin 08/12 : dernière ligne [VigieOscillation] d'écart retenu
 }
 
 local Close = {}
@@ -192,6 +195,19 @@ function Close.Seen(guard: any, player: Player, targetRoot: BasePart, targetHuma
 	local state = rec.state
 	local before = state.engaged
 	local ghost: Vector3, engaged: boolean, event: string? = ChaseClose.Step(state, cfg, now, dt, input)
+	-- Cantin 08/12 (Features.ChaseCloseSmooth) : relevé temporaire [VigieOscillation] (Studio) : engagements, lâchers et
+	-- écarts brefs qui n'engagent plus.
+	if IS_STUDIO and ChaseClose.SmoothOn() then
+		local deviation = math.deg(state.turned - state.straight)
+		if event ~= nil then
+			print(string.format("[VigieOscillation] %s : fantôme %s pour %s (écart de cap %.0f°, rotation %.1f rad/s, part qui fuit %.2f, à %.1f studs)",
+				guard.label, if event == "Engaged" then "ENGAGÉ" else "LÂCHÉ", player.Name, deviation, state.omega, state.share, (thief - seenAt).Magnitude))
+		elseif state.heldBack == true and (rec.oscAt == nil or now - (rec.oscAt :: number) >= OSC_EVERY) then
+			rec.oscAt = now
+			print(string.format("[VigieOscillation] %s : écart bref de %.0f° de %s, pas d'engagement (tenu %.2f s sur %.2f)", guard.label,
+				deviation, player.Name, now - (state.devSince or now), cfg.Smooth.HoldSeconds))
+		end
+	end
 	if engaged then
 		-- Dernière course du fantôme (son élan avant de s'arrêter au contact) : donnée à la projection de la capture (Impact).
 		local run = Vector3.new(state.vx, 0, state.vz)

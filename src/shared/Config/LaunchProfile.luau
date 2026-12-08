@@ -250,7 +250,7 @@ local LaunchProfile = {
 	-- Lignes du tableau ou des exceptions sans interrupteur dans Config/Features, le jour de la génération.
 	NoSwitch = {} :: { string },
 	-- Interrupteurs de Config/Features absents du tableau et des exceptions, le jour de la génération : X du fichier.
-	NotInTable = {"ChaseIntercept", "ChaseStopCatch", "ChaseCloseIntercept", "AurasRemoved", "GuardNoticeTrot2x", "GuardStateReadable", "SeenEdgeSignal", "LockpickOnOpen", "ChaseFaceThief", "GuardLostSearch", "GuardStoreCatch"} :: { string },
+	NotInTable = {"ChaseIntercept", "ChaseStopCatch", "ChaseCloseIntercept", "AurasRemoved", "GuardNoticeTrot2x", "GuardStateReadable", "SeenEdgeSignal", "LockpickOnOpen", "ChaseFaceThief", "GuardLostSearch", "GuardStoreCatch", "ChaseCloseSmooth", "GuardReturnSmooth"} :: { string },
 	-- Fonctions du tableau sans choix à faire (déjà allumées en PROD) : X du fichier.
 	Untouched = {
 		"RobuxShopPreview",

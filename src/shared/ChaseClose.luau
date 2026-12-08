@@ -57,6 +57,7 @@ local LiveFeatures = require(Shared.LiveFeatures) :: any
 local ChaseIntercept = require(Shared.ChaseIntercept) :: any
 
 local SWITCH = "ChaseCloseIntercept"
+local SMOOTH_SWITCH = "ChaseCloseSmooth" -- Cantin 08/12 : petits écarts sans engagement (Config/Chase.Close.Smooth)
 
 local MAX_STEP = 0.1 -- pas compté au plus (s) : image longue
 local TINY = 1e-6
@@ -95,6 +96,11 @@ export type State = {
 	turns: { { at: number, angle: number } }, -- caps relevés sur TurnWindow s
 	omega: number, -- rotation de sa course (rad/s, signée)
 	jumpAt: number?, -- dernier changement de cap d'un coup (plus de TurnJump degrés)
+	-- Cantin 08/12 (Features.ChaseCloseSmooth) :
+	calmSince: number?, -- sa course ne tourne plus (rotation sous TurnMin) depuis
+	devSince: number?, -- sa course est à EngageTurn degrés au moins de son cap de référence depuis (même côté)
+	devSign: number, -- ce côté (+1, −1)
+	heldBack: boolean?, -- à ce pas : un écart qui aurait engagé avant ne tient pas encore (relevé)
 	stillSince: number?, -- voleur à l'arrêt depuis
 	-- relevé du dernier pas (journal, bancs, retenue)
 	aimX: number,
@@ -122,6 +128,11 @@ function ChaseClose.On(): boolean
 	return type(Chase.Close) == "table" and LiveFeatures.On(SWITCH) == true
 end
 
+-- Cantin 08/12 (Features.ChaseCloseSmooth / ChaseCloseSmoothDev, Config/Chase.Close.Smooth) : lu à chaque pas.
+function ChaseClose.SmoothOn(): boolean
+	return type(Chase.Close) == "table" and type(Chase.Close.Smooth) == "table" and LiveFeatures.On(SMOOTH_SWITCH) == true
+end
+
 function ChaseClose.New(): State
 	return {
 		engaged = false,
@@ -141,6 +152,7 @@ function ChaseClose.New(): State
 		straight = 0,
 		turns = {},
 		omega = 0,
+		devSign = 0,
 		aimX = 0,
 		aimZ = 0,
 		tGuard = 0,
@@ -324,7 +336,23 @@ local function track(state: State, cfg: any, now: number, vx: number, vz: number
 	local omega = if span >= cfg.TurnMinSpan then (state.turned - first.angle) / span else 0
 	state.omega = math.clamp(omega, -cfg.TurnMax, cfg.TurnMax)
 	if math.abs(state.omega) < cfg.TurnMin then
-		state.straight = state.turned -- il court droit : son cap de référence
+		-- Cantin 08/12 (Features.ChaseCloseSmooth) : le cap de référence ne suit qu'après Smooth.StraightSeconds s de course
+		-- droite (un écart bref ne devient pas tout de suite sa nouvelle référence, ni l'inverse).
+		local smooth = if ChaseClose.SmoothOn() then cfg.Smooth else nil
+		if smooth == nil then
+			state.straight = state.turned -- il court droit : son cap de référence
+		else
+			local calm = state.calmSince
+			if calm == nil then
+				state.calmSince = now
+				calm = now
+			end
+			if now - (calm :: number) >= smooth.StraightSeconds then
+				state.straight = state.turned
+			end
+		end
+	else
+		state.calmSince = nil
 	end
 end
 
@@ -456,6 +484,7 @@ function ChaseClose.Step(state: State, cfg: any, now: number, dt: number, input:
 	-- pas pile derrière lui.
 	-- Pour rester engagé : il tourne encore, ou ne fuit pas droit devant le fantôme, ou il est contre lui (un voleur qui
 	-- tourne en rond avec le fantôme dans son dos « fuit droit devant lui » à chaque instant : c'est sa rotation qui compte).
+	state.heldBack = nil
 	local jumpAt = state.jumpAt
 	local jumped = jumpAt ~= nil and now - jumpAt <= cfg.TurnMemory
 	local rotating = math.abs(state.omega) >= cfg.TurnMin or jumped
@@ -463,7 +492,25 @@ function ChaseClose.Step(state: State, cfg: any, now: number, dt: number, input:
 	if state.engaged then
 		turning = rotating or share < cfg.EngageAway or distance <= standOff(cfg) + cfg.HoldSlack
 	else
-		turning = share < cfg.EngageSide or jumped or math.abs(state.turned - state.straight) >= math.rad(cfg.EngageTurn)
+		local deviation = state.turned - state.straight
+		local turned = math.abs(deviation) >= math.rad(cfg.EngageTurn)
+		local smooth = if ChaseClose.SmoothOn() then cfg.Smooth else nil
+		if smooth ~= nil then
+			-- Cantin 08/12 (Features.ChaseCloseSmooth : « un petit écart entraîne une correction fluide ») : l'écart de cap doit
+			-- tenir Smooth.HoldSeconds s du même côté (un écart bref gauche-droite n'engage pas) ; le retour vers lui (part sous
+			-- EngageSide) et le demi-tour (TurnJump) engagent tout de suite, comme avant.
+			local side = if deviation >= 0 then 1 else -1
+			if turned and (state.devSince == nil or state.devSign ~= side) then
+				state.devSince, state.devSign = now, side
+			elseif not turned then
+				state.devSince, state.devSign = nil, 0
+			end
+			local held = turned
+			local since = state.devSince
+			turned = since ~= nil and now - (since :: number) >= smooth.HoldSeconds
+			state.heldBack = held and not turned -- relevé : l'écart aurait engagé avant (Guard/Close l'écrit)
+		end
+		turning = share < cfg.EngageSide or jumped or turned
 	end
 	local want = input.chasing and input.clear and near and turning and positive(input.speed)
 	local event: string? = nil
@@ -482,6 +529,7 @@ function ChaseClose.Step(state: State, cfg: any, now: number, dt: number, input:
 				state.wantSince = nil
 				state.contact = false
 				event = "Released"
+				state.devSince, state.devSign = nil, 0 -- Cantin 08/12 (ChaseCloseSmooth) : un nouvel écart doit de nouveau tenir
 			end
 		end
 	elseif want then
@@ -499,6 +547,7 @@ function ChaseClose.Step(state: State, cfg: any, now: number, dt: number, input:
 			state.gx, state.gz = gx, gz
 			state.vx, state.vz = state.avx, state.avz
 			event = "Engaged"
+			state.devSince, state.devSign = nil, 0
 		end
 	else
 		state.wantSince = nil
