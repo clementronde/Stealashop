@@ -53,6 +53,14 @@
 -- Attributs du Player :
 --   TrainingMachine  "Treadmill" ou nil (pas sur le tapis) : AnimationController joue TreadmillRun tant
 --                    qu'il est posé, TutorialService compte le temps d'entraînement
+--   TreadmillMultiplier  Cantin 08/12 (Features.TreadmillRhythm / TreadmillRhythmDev, lu à chaque contrôle) : multiplicateur
+--                    courant des gains du tapis (GetGainMultiplier : paliers Robux, événement SPEED WEEKEND…), relu
+--                    toutes les RHYTHM_PUBLISH s pour chaque joueur ; nil interrupteur coupé. Le client en tire la
+--                    cadence des gains et des foulées (Shared/TreadmillRhythm) ; les crédits ne changent pas.
+--   Crochets de test, STUDIO SEULEMENT, avec TreadmillRhythm (comme TreadmillLevelTest de MachineVariantService) :
+--     workspace:SetAttribute("TreadmillMultiplierTest", 8) remplace le multiplicateur (gains vraiment crédités ×8 au lieu
+--     des paliers possédés ; nil : rendu) ; workspace:SetAttribute("TreadmillBoostTest", 10) : ×2 de plus pendant 10 s
+--     (bonus temporaire court), puis le serveur remet l'attribut à nil.
 --
 -- Remotes (client → serveur, sans argument ; débit déjà limité par Net) : TrainTap ; TrainLeave (a115 :
 -- le joueur a bougé au tapis, il en descend ; sans effet hors séance).
@@ -157,6 +165,25 @@ local SWAP_GRACE: number = if type(Training.Treadmill.SwapGrace) == "number" the
 -- a200 : écart (studs) entre l'ancienne et la nouvelle place au-dessous duquel le joueur n'est pas replacé.
 local SWAP_REPLACE_EPSILON = 0.05
 
+-- Cantin (08/12) : rythme du tapis (Features.TreadmillRhythm, lu à chaque contrôle par Shared/LiveFeatures ; module
+-- facultatif : absent, l'interrupteur compte pour coupé). Attribut du Player, crochets de Studio (voir l'en-tête).
+local RHYTHM_FEATURE = "TreadmillRhythm"
+local MULTIPLIER_ATTRIBUTE = "TreadmillMultiplier"
+local TEST_MULTIPLIER = "TreadmillMultiplierTest"
+local TEST_BOOST = "TreadmillBoostTest"
+local TEST_BOOST_FACTOR = 2 -- V0 : le bonus temporaire de test double le multiplicateur
+-- V0 : période (s) de la publication du multiplicateur (moins d'un battement à ×1 et ×2 : 0,5 et 0,25 s).
+local RHYTHM_PUBLISH = 0.1
+local liveFeatures: any = nil
+do
+	local shared = ReplicatedStorage:FindFirstChild("Shared")
+	local module = if shared then shared:FindFirstChild("LiveFeatures") else nil
+	if module and module:IsA("ModuleScript") then
+		local ok, result = pcall(require, module :: ModuleScript)
+		liveFeatures = if ok and type(result) == "table" then result else nil
+	end
+end
+
 -- États du Humanoid qui font descendre du tapis : siège, nage… Sauter sur place ne fait pas descendre :
 -- seule la position compte pour le saut.
 local LEAVE_STATES: { [Enum.HumanoidStateType]: boolean } = {
@@ -183,11 +210,37 @@ local refusedAt: { [Player]: number } = {}
 local approaches: { [Player]: TrainingZone.Approach } = {}
 local checkClock = 0
 local gainHookWarned = false
+local publishClock = 0 -- rythme du tapis : temps depuis la dernière publication du multiplicateur
+local boostEndsAt: number? = nil -- crochet de Studio TreadmillBoostTest : fin du bonus de test
 
 local function log(message: string)
 	if IS_STUDIO then
 		print(`[TrainingService] {message}`)
 	end
+end
+
+-- Rythme du tapis (Cantin, 08/12) : interrupteur en vigueur (coupé sans Shared/LiveFeatures).
+local function rhythmOn(): boolean
+	local live = liveFeatures
+	if live == nil then
+		return false
+	end
+	local ok, on = pcall(live.On, RHYTHM_FEATURE)
+	return ok and on == true
+end
+
+-- Crochets de test du rythme, STUDIO SEULEMENT (voir l'en-tête) : multiplicateur forcé, puis bonus temporaire.
+local function studioMultiplier(value: number): number
+	if not IS_STUDIO or not rhythmOn() then
+		return value
+	end
+	local forced = workspace:GetAttribute(TEST_MULTIPLIER)
+	local result = if type(forced) == "number" and forced > 0 and forced < math.huge then forced else value
+	local ends = boostEndsAt
+	if ends ~= nil and os.clock() < ends then
+		result *= TEST_BOOST_FACTOR
+	end
+	return result
 end
 
 local function isOwner(player: Player, machine: Machine): boolean
@@ -198,13 +251,33 @@ end
 local function gainMultiplier(player: Player, kind: MachineKind): number
 	local ok, value = pcall(TrainingService.GetGainMultiplier, player, kind)
 	if ok and type(value) == "number" and value == value and value > 0 and value < math.huge then
-		return value
+		return studioMultiplier(value)
 	end
 	if not gainHookWarned then
 		gainHookWarned = true
 		warn(`[TrainingService] GetGainMultiplier : erreur ou valeur invalide ({value}), multiplicateur 1 utilisé`)
 	end
-	return 1
+	return studioMultiplier(1)
+end
+
+-- Rythme du tapis (Cantin, 08/12) : attribut TreadmillMultiplier de chaque joueur = multiplicateur en vigueur de ses gains
+-- du tapis (nil interrupteur coupé) ; fin du bonus de test de Studio. Écrit seulement quand la valeur change.
+local function publishMultipliers()
+	local on = rhythmOn()
+	local ends = boostEndsAt
+	if ends ~= nil and os.clock() >= ends then
+		boostEndsAt = nil
+		if IS_STUDIO and workspace:GetAttribute(TEST_BOOST) ~= nil then
+			workspace:SetAttribute(TEST_BOOST, nil)
+		end
+		log("bonus de test (TreadmillBoostTest) fini")
+	end
+	for _, player in Players:GetPlayers() do
+		local value: number? = if on then gainMultiplier(player, "Treadmill") else nil
+		if player:GetAttribute(MULTIPLIER_ATTRIBUTE) ~= value then
+			player:SetAttribute(MULTIPLIER_ATTRIBUTE, value)
+		end
+	end
 end
 
 -- Gain de Vitesse du tapis par seconde (v2 : 2^(niveau affiché − 1), bonus de GetGainMultiplier compris) et
@@ -550,6 +623,12 @@ local function update(dt: number)
 		checkClock = math.min(checkClock - CHECK_INTERVAL, CHECK_INTERVAL)
 		checkZones(now)
 	end
+	-- Rythme du tapis (Cantin, 08/12) : multiplicateur publié pour le client.
+	publishClock += dt
+	if publishClock >= RHYTHM_PUBLISH then
+		publishClock = 0
+		publishMultipliers()
+	end
 end
 
 local function onTap(player: Player)
@@ -694,6 +773,18 @@ function TrainingService.Init()
 	Net.Server.TrainTap:Connect(onTap)
 	Net.Server.TrainLeave:Connect(onLeave)
 	RunService.Heartbeat:Connect(update)
+	if IS_STUDIO then
+		-- Crochet de test du rythme (Studio seulement) : TreadmillBoostTest = durée (s) d'un ×2 de plus.
+		workspace:GetAttributeChangedSignal(TEST_BOOST):Connect(function()
+			local seconds = workspace:GetAttribute(TEST_BOOST)
+			if type(seconds) == "number" and seconds > 0 and seconds < math.huge and rhythmOn() then
+				boostEndsAt = os.clock() + seconds
+				log(`bonus de test : ×{TEST_BOOST_FACTOR} pendant {seconds} s (TreadmillBoostTest)`)
+			elseif seconds == nil then
+				boostEndsAt = nil
+			end
+		end)
+	end
 
 	-- Avant la libération du profil : la séance se termine pendant que l'écriture compte encore.
 	DataService.OnProfileReleasing(function(player: Player)

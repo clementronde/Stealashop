@@ -127,6 +127,60 @@ local TreadmillFX = {
 		MaxVoices = 3, -- V0 : au plus 3 copies en même temps ; au-delà, l'apparition reste muette
 		PitchJitter = 0.06, -- V0 : hauteur × (1 ± PitchJitter)
 	},
+	-- Cantin (08/12 : « sur le tapis de course, je veux que les multiplicateurs se voient dans la fréquence des gains et
+	-- dans les foulées du personnage », vidéo de référence) : rythme du tapis. Interrupteur Features.TreadmillRhythm /
+	-- TreadmillRhythmDev, lu à chaque usage (Shared/LiveFeatures.On, Config/LiveFeatures.Hot) ; allumé, il passe avant
+	-- GainPops. Logique : Shared/TreadmillRhythm ; affichage : TreadmillRhythmController, GainController.RhythmPop ;
+	-- multiplicateur : attribut TreadmillMultiplier du Player, publié par TrainingService (le serveur seul le connaît).
+	-- Le serveur crédite toujours une fois par seconde, le même montant : seul l'affichage est découpé. Unités : s, studs.
+	Rhythm = {
+		-- Cadence : BasePerSecond × multiplicateur apparitions par seconde, bornée à MaxPerSecond (PC) ou
+		-- MaxPerSecondPhone (téléphone) ; au-delà, chaque apparition regroupe plusieurs gains (même total).
+		-- V0 : 2 à ×1 comme la vidéo (2/s, 1 à 2 visibles), 4 à ×2 (3 visibles, le suivant naît pendant la montée).
+		BasePerSecond = 2,
+		-- V0 : visibles en même temps = cadence × Life ; une colonne lisible tient LaneRate apparitions par seconde (la
+		-- vidéo à ×2 : 4/s, 3 visibles). PC : 12/s = 3 colonnes (9 visibles, ×1 à ×4 exacts, ×6 au plafond) ;
+		-- téléphone : 8/s = 2 colonnes (6 visibles sur un écran étroit, ×1 à ×4 exacts).
+		MaxPerSecond = 12,
+		MaxPerSecondPhone = 8,
+		LaneRate = 4,
+		LaneGap = 1.6, -- V0 : studs entre deux colonnes (repère de la caméra), au-delà de LaneRate par seconde
+		Period = 1, -- s entre deux crédits du serveur : TREADMILL_TICK de TrainingService
+		HoldMax = 0.12, -- V0 : s qu'un battement attend un crédit du serveur en retard (≈ 7 images), puis il passe
+		IdleAfter = 1.5, -- V0 : s sans crédit (après l'attendu) avant que la grille s'arrête (descendu du tapis)
+		MinPiece = 0.1, -- plus petit morceau affiché (Format.short montre des dixièmes)
+		-- Vie d'une apparition (mesures de la vidéo) : grossit de 0 à PopPeak en PopTime s, revient à 1 à SettleAt s ;
+		-- monte de Rise studs (≈ 5 % de la hauteur d'écran à 15 studs de la caméra, V0) en RiseTime s à partir de
+		-- RiseDelay s (Quad Out) ; opaque jusqu'à FadeAt s, puis fondu linéaire de FadeTime s ; Life = FadeAt + FadeTime.
+		Life = 0.75,
+		PopTime = 0.1,
+		PopPeak = 1.28,
+		SettleAt = 0.22,
+		RiseDelay = 0.1,
+		RiseTime = 0.5,
+		Rise = 1.1,
+		FadeAt = 0.57,
+		FadeTime = 0.18,
+		-- Place (repère de la caméra, BillboardGui.StudsOffset, depuis le HumanoidRootPart) : au-dessus et un peu à gauche
+		-- de la tête, dispersion nulle (vidéo). V0.
+		Above = 3.4,
+		Left = 0.8,
+		Scale = 1, -- V0 : échelle de la copie de BB_Gain
+		-- Foulées : vitesse de lecture de TreadmillRun (AdjustSpeed seulement, l'animation n'est pas touchée) = 1 à ×1,
+		-- First à ×2, + Step par doublement, au plus Max (V0 : ×2 1,35 ; ×4 1,52 ; ×8 1,69 ; ×16 1,86 ; ×32 2,03 ; ×64 2,2).
+		Strides = { First = 1.35, Step = 0.17, Max = 2.2 },
+		-- Activation (le multiplicateur monte) : le perso vire d'un coup à la couleur Speed (celle de BB_Gain : attribut
+		-- SpeedColor, sinon UiMotion.FloatGain.Colors.Speed) pendant Hold s (10 images), puis revient en fondu de Fade s
+		-- (vidéo). Highlight passager du code, détruit à la fin ; rien n'est laissé dans le perso.
+		Flash = { Hold = 10 / 60, Fade = 0.48, Name = "RhythmFlash" },
+		-- « ×N » à droite du nombre Speed du HUD pendant le bonus (multiplicateur > 1, sur le tapis), net à l'apparition et
+		-- à la fin. Élément facultatif de Clément UI_HUD.<Element> (TextLabel, nom proposé) ; sans lui, un petit TextLabel
+		-- du code (Name) posé dans le nombre Speed, à sa droite (Gap px), hauteur Size × celle du nombre. V0.
+		Label = { Element = "SpeedMultiplier", Name = "RhythmMultiplier", Text = "×%s", Gap = 4, Size = 0.8 },
+		-- Son : Assets/Sounds/<Sound> (le son des gains du tapis) au plus une fois toutes les MinGap s (4 par seconde, la
+		-- cadence de la vidéo à ×2), au plus MaxVoices à la fois. V0.
+		Sound = { Name = "Train_Gain", MinGap = 0.25, VolumeScale = 0.6, PitchJitter = 0.06, MaxVoices = 3 },
+	},
 	-- L-539 (Clément, 28/11) : tapis Casino (Features.TreadmillCasino / TreadmillCasinoDev). Noms relevés par le chef 3D
 	-- (journal de Studio, 28/11) : chaque rouleau (Model de 7 MeshParts) tourne d'un bloc autour de l'axe X de son pivot ;
 	-- le levier (3 MeshParts, pivot à sa base) s'abaisse autour de son X à chaque gain de vitesse (attribut Speed du

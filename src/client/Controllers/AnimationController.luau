@@ -207,6 +207,21 @@ function AnimationController.AfterGrab(callback: (fromGrab: boolean) -> ()): boo
 	return true
 end
 
+-- Cantin (08/12, rythme du tapis : TreadmillRhythmController) : vitesse de lecture d'une animation du joueur en cours
+-- (AnimationTrack:AdjustSpeed seulement, l'animation n'est pas touchée), réglée seulement si elle diffère. Renvoie
+-- true si la piste joue (rien sinon : une piste rejouée repart à 1, l'appelant la règle de nouveau).
+function AnimationController.AdjustPlayer(name: string, speed: number): boolean
+	local anims = current
+	local track = if anims then anims.tracks[name] else nil
+	if track == nil or not track.IsPlaying then
+		return false
+	end
+	if math.abs(track.Speed - speed) > 1e-3 then
+		track:AdjustSpeed(speed)
+	end
+	return true
+end
+
 function AnimationController.StopPlayer(name: string, fadeTime: number?)
 	local anims = current
 	if anims then
