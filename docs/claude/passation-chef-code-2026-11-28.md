@@ -12,7 +12,8 @@
 
 **EN COURS : 08/12 (reprise du matin)**
 - Cantin a validé les V0 de la nuit, sauf les récompenses d'aura : question à Clément (L-649). Le bâtiment des auras reste en boutique de trails (« Trail Shop », L-647).
-- Deux agents Opus en worktree, rien de poussé par eux : `a3ad0ea38ed7ace90` (libellés TRAILS / Trail Shop sous `AurasRemoved`, contrôles sauvegarde et Fire Axe ×8 au banc `auras`, analyse des 5 manques : perte d'achat ou récompense payée deux fois ?) ; `a0e1dd9426d5ff0e8` (L-648, 12 objets pirates au catalogue, V0 : chiffres des 12 anciens de la zone 2 rang par rang, anciens en réserve). À relire, fusionner (auras puis L-648 ou l'inverse : fichiers distincts), bancs ciblés, typecheck, pousser avec une ligne T-.
+- Auras (T-622) et L-648 (T-623, Hoverboard gardé en réserve en zone 2 pour son revenu) fusionnés et poussés ; journal du doc partagé rev 542-543. T-619 passé (poursuite validée).
+- Agent Opus en cours `a07a21ce909f0f8dd` (worktree) : vigile, (1) corps tourné vers le joueur en poursuite (visuel seul), (2) suivi jusqu'au dernier endroit vu puis abandon (V0 3 s), (3) course et capture dans le magasin même sans objet (sortie comme une capture avec objet). Parcours et logs pour Cantin ; Claude lit les logs au mot « fini ».
 - Nouvelle règle (mémoire `feedback-pr-test-analyzer`) : pr-test-analyzer sur tout changement d'argent, d'achats, de sauvegardes ou de récompenses.
 - Auras fusionnées et poussées (T-622). Réponse aux 5 manques de pr-test-analyzer : aucun ne fait perdre un achat ni payer deux fois une récompense (prix lu une fois et rendu si l'arme n'est pas donnée, ShopService:363-370 ; J5 versée une fois puis notée, RewardService:513 et 626 ; exclusif après ClaimedWeek ; second don du tuto marqué avant versement, TutorialService:871). Ils restent à couvrir au prochain changement qui les touche (cartes allumées, commande d'admin, J5 et seuil V2 du fourgon allumés, exclusif, second don du tuto).
 
