@@ -768,6 +768,21 @@ local function onWarning()
 	end
 end
 
+-- T-506 (Features.NightFreezeFix partout, NightFreezeFixDev en DEV avec Config/ProductIds.IsDev ; lu à chaque tombée de
+-- la nuit, Config/LiveFeatures.Hot) : durée (s) sur laquelle les rayons et les vigiles de nuit sont répartis, sans rien
+-- dans l'image de la tombée (Config/Night.FreezeFixWindow) ; nil (coupé, ou durée illisible) : comme avant.
+local function freezeFixWindow(): number?
+	local f = Features :: any
+	local on = f.NightFreezeFix == true
+	if not on and f.NightFreezeFixDev == true then
+		pcall(function()
+			on = (require(Shared.Config.ProductIds) :: any).IsDev == true
+		end)
+	end
+	local window = (Night :: any).FreezeFixWindow
+	return if on and type(window) == "number" and window > 0 and window < math.huge then window else nil
+end
+
 local function nightfall()
 	table.clear(allowed)
 	local inCorridor = 0
@@ -782,7 +797,9 @@ local function nightfall()
 	moveWalls(true)
 	-- Vague 69 (a229) : rayons et vigiles de nuit étalés sur plusieurs images (un magasin et un vigile par
 	-- image), au lieu de tout dans la même (5 à 7 s de gel vus en Studio).
-	local ok, stores = pcall(StoreHeistService.RefillAll, true)
+	-- T-506 (NightFreezeFix) : rayons et vigiles répartis sur `window` s, décalés d'une demi-case ; nil : comme avant.
+	local window = freezeFixWindow()
+	local ok, stores = pcall(StoreHeistService.RefillAll, true, window)
 	if not ok then
 		warn(`[NightCycleService] RefillAll : {stores}`)
 	end
@@ -790,7 +807,7 @@ local function nightfall()
 		InCorridor = NightCycleService.IsInCorridor,
 		Ignores = ignoredByGuards,
 		SendHome = sendHome,
-	})
+	}, window)
 	if not guardsOk then
 		warn(`[NightCycleService] StartNightPatrol : {guards}`)
 	end
@@ -798,7 +815,7 @@ local function nightfall()
 		notify(player, if allowed[player] then MESSAGES.NightfallCorridor else MESSAGES.NightfallSafe, "Alert")
 	end
 	log(
-		`la nuit tombe : mur levé, {inCorridor} joueur(s) dans le couloir avec le passage, rayons de {if ok then stores else "?"} magasin(s) remplis un par image, {if guardsOk then guards else "?"} vigile(s) de nuit`
+		`la nuit tombe : mur levé, {inCorridor} joueur(s) dans le couloir avec le passage, rayons de {if ok then stores else "?"} magasin(s) remplis un par image, {if guardsOk then guards else "?"} vigile(s) de nuit{if window then ` (NightFreezeFix : répartis sur {window} s)` else ""}`
 	)
 end
 

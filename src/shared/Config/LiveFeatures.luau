@@ -143,6 +143,8 @@ local LiveFeatures = {
 		LockpickOnOpenDev = true,
 		SoundPass = true, -- Cantin 08/12 : Controllers/UI/SoundPass.On, à chaque geste (client seulement : musique, sons d'UI)
 		SoundPassDev = true,
+		NightFreezeFix = true, -- T-506 : NightCycleService, à chaque tombée de la nuit (rayons et vigiles de nuit étalés)
+		NightFreezeFixDev = true,
 	} ::{ [string]: boolean },
 	-- Qui peut se servir de la commande d'admin : la même règle que le panneau admin (AdminService.IsAdmin, réglée
 	-- dans Config/Admin : tout le monde en Studio, Admin.UserIds, rang Admin.MinGroupRank du groupe du studio) ; pas

@@ -1696,6 +1696,18 @@ local Features = {
 	RemoteGuards = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	RemoteGuardsDev = true,
+	-- T-506 (gel du serveur de 5 à 7 s à la tombée de la nuit, risque de sortie, plan-de-sortie section 6) : à la tombée
+	-- de la nuit, plus rien de lourd dans l'image de la tombée elle-même ; les rayons des magasins (≈ 4 800 instances
+	-- retirées et autant de créées) et les vigiles de nuit (un clone de rig, son chemin) sont répartis sur
+	-- Config/Night.FreezeFixWindow s (2,4 s, moins que la montée du mur), décalés d'une demi-case : au plus un magasin et
+	-- un vigile par image (12 et 12 : jamais dans la même image). L'annonce des colis rares de la nuit reste une
+	-- seule annonce. Lu à chaque tombée de la nuit (NightCycleService ; Config/LiveFeatures.Hot). Le mur garde son
+	-- propre interrupteur (NightWallClientMotion, a595).
+	-- Interrupteur PROD (partout) : false (règle C2 : pas encore de test humain) ; false = la tombée de la nuit
+	-- d'aujourd'hui, exactement (un magasin et un vigile par image, dès l'image de la tombée).
+	NightFreezeFix = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	NightFreezeFixDev = true,
 }
 
 export type Features = typeof(Features)
