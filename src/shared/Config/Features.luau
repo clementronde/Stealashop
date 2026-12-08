@@ -1708,6 +1708,23 @@ local Features = {
 	NightFreezeFix = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	NightFreezeFixDev = true,
+	-- 08/12 (risque de sortie V1, docs/claude/plan-de-sortie.md section 6 : argent au-delà de 2^53, environ 9Qa ; la
+	-- renaissance de la table 2 coûte de 250Qa à 300Qi) : DataService.AddCash et SpendCash gardent en mémoire la part
+	-- qu'un double ne peut plus écrire dans Cash (gain de 1 000 $ sur 3e20 : perdu avant) et la reversent à l'opération
+	-- suivante ; un ajout qui mènerait Cash à l'infini est refusé (profil plus sauvegardable). Sous 2^53 : rien ne change.
+	-- Lu à chaque opération. Éteint en PROD (décision C2 : pas encore de test humain) ; false = comme avant.
+	BigMoneySafe = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	BigMoneySafeDev = true,
+	-- 08/12 (relecture des échecs silencieux) : à l'arrêt du serveur (mise à jour du samedi) ou à la reprise du profil
+	-- par un autre serveur, ProfileStore fait la dernière sauvegarde sans passer par le départ du joueur : les écouteurs
+	-- de DataService.OnProfileReleasing (plaques encaissées, tapis, boost, heure de départ) ne tournaient pas et l'argent
+	-- des plaques était perdu. Allumé : ils tournent à Profile.OnLastSave, avant l'écriture finale, une seule fois (un
+	-- départ normal les a déjà faits). Lu à la dernière sauvegarde. Éteint en PROD (décision C2 : pas encore de test
+	-- humain) ; false = comme avant.
+	ShutdownCashSafe = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ShutdownCashSafeDev = true,
 }
 
 export type Features = typeof(Features)
