@@ -967,6 +967,13 @@ local Features = {
 	SkillTreePhoneZoom = false,
 	-- a508 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev), comme les autres nouveautés.
 	SkillTreePhoneZoomDev = true,
+	-- Cantin (08/12, retour sur l'arbre : « on voit un +0% de partout ») : chaque tuile écrit dans Info.Gain (texte de
+	-- Clément, L-412) le bonus actuel de ce que le joueur a acheté, dans l'unité du nœud (Config/SkillTree.Bonus : « +8 hits »,
+	-- « +30 min », « ×1.1 luck », « +0 hits » au niveau 0). Lu à chaque rafraîchissement de l'écran (SkillTreeController).
+	-- Interrupteur PROD (partout) : false (règle C2) ; false = le texte posé par Clément, intact (« +0% »), comme aujourd'hui.
+	SkillTreeBonusText = false,
+	-- La même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev), comme les autres nouveautés.
+	SkillTreeBonusTextDev = true,
 	-- a518 (L-437, Clément 27/11 : « les vigiles doivent être 1,5 fois plus gros que les joueurs ») : chaque vigile de
 	-- magasin et de nuit en jeu est mis à Config/Guards.Scale.Size (Model:ScaleTo du clone, jamais le modèle de Clément),
 	-- agent du chemin plafonné (Guard/Scale). Interrupteur PROD : false (règle C2) ; false = la taille des modèles.

@@ -118,7 +118,25 @@ export type Skill = {
 	-- a411 : tuile pas encore livrée par Clément ; tant qu'elle manque dans UI_SkillTree, la pastille SkillTreeAlert ne
 	-- s'allume pas pour cette compétence (RailAlertController).
 	TileOptional: boolean?,
+	-- Cantin (08/12, Features.SkillTreeBonusText) : unité du bonus écrit dans Info.Gain de la tuile ; Bonus[n] = ce texte
+	-- au niveau n (0 compris), tiré d'Effects et des valeurs de base de Config (voir BONUS plus bas). Rempli à la fin du
+	-- fichier, pour chaque compétence.
+	BonusKind: BonusKind?,
+	Bonus: { [number]: string }?,
 }
+
+-- Unités du bonus (Cantin, 08/12 : « le bonus actuel de ce qu'on a acheté », dans l'unité du nœud ; niveau 0 = rien
+-- d'ajouté). Voir buildBonus à la fin du fichier.
+--   Hits     : coups ajoutés à la porte, Effects[n] (« +8 hits ») ;
+--   Regen    : réparation ajoutée, Effects[n] − Balance.Window.RegenPerSecond, en points de % par seconde (« +1%/s ») ;
+--   Seconds  : durée ajoutée au verrou offert, Effects[n] − Lock.BaseDuration (« +15s ») ;
+--   Spawn    : potions plus fréquentes, 1 / Effects[n] − 1 (délai × Effects[n]) (« +25% potions ») ;
+--   Duration : durée des potions, Effects[n] − 1 (« +25% time ») ;
+--   Factor   : facteur de chance des colis, Effects[n] (« ×1.1 luck », comme « ×N LUCK » ailleurs dans le jeu) ;
+--   Count    : pièges posés, Effects[n] (« +1 trap ») ;
+--   Minutes  : temps hors ligne ajouté, Effects[n] heures (« +30 min ») ;
+--   Label    : effet qui n'est pas un nombre (alerte, gardes, cabine, mur) : Labels[n], « off » au niveau 0.
+export type BonusKind = "Hits" | "Regen" | "Seconds" | "Spawn" | "Duration" | "Factor" | "Count" | "Minutes" | "Label"
 
 local List: { Skill } = {
 	{
@@ -129,6 +147,7 @@ local List: { Skill } = {
 		-- (Partie 2). Mur visible par niveau : ShopWallsService (attributs ShowFromWalls / HideFromWalls). Tuile
 		-- d'UI : Tile_Walls, ou Tile_ShopLevel tant que Clément ne l'a pas renommée (OldTiles).
 		Id = "Walls",
+		BonusKind = "Label", -- Cantin 08/12 (SkillTreeBonusText)
 		Tile = "Tile_Walls",
 		OldTiles = { "Tile_ShopLevel" },
 		DisplayName = "Walls",
@@ -147,6 +166,7 @@ local List: { Skill } = {
 		-- à la porte de la boutique (PvP.DoorHits = 40), +8 par niveau, 80 coups au plus (16 s seul, 10 s en groupe,
 		-- hors réparation). Avant : PV × 1,5 à × 8 (Partie 2).
 		Id = "GlassThickness",
+		BonusKind = "Hits", -- Cantin 08/12 (SkillTreeBonusText)
 		Tile = "Tile_Glass",
 		DisplayName = "Reinforced Door",
 		Stat = "Door hits",
@@ -164,6 +184,7 @@ local List: { Skill } = {
 		-- niveau). L-163 : comptée en coups (8 % de 80 = 6,4 coups par seconde), et
 		-- seulement quand personne ne frappe depuis PvP.DoorRepairDelay (3) s (WindowService).
 		Id = "GlassRegen",
+		BonusKind = "Regen", -- Cantin 08/12 (SkillTreeBonusText)
 		Tile = "Tile_GlassRegen",
 		DisplayName = "Door Repair", -- V0 (L-163)
 		Stat = "Door repair",
@@ -185,6 +206,7 @@ local List: { Skill } = {
 		-- a467 (L-373, Clément 25/11 : défenses reportées) : toute la tuile avec Features.Cameras, ou CamerasDev en DEV
 		-- (sinon « Soon », 0 niveau).
 		Id = "Cameras",
+		BonusKind = "Label", -- Cantin 08/12 (SkillTreeBonusText)
 		Tile = "Tile_Cameras",
 		DisplayName = "Cameras",
 		Stat = "Security",
@@ -203,6 +225,7 @@ local List: { Skill } = {
 		-- ShopDefenseService, Config/ShopDefense.Bodyguard ; achetable avec Features.Bodyguards,
 		-- ou BodyguardsDev en DEV (sinon « Soon »).
 		Id = "Bodyguards",
+		BonusKind = "Label", -- Cantin 08/12 (SkillTreeBonusText)
 		Tile = "Tile_Guards",
 		DisplayName = "Guards",
 		Stat = "Bodyguard speed",
@@ -219,6 +242,7 @@ local List: { Skill } = {
 		-- Potions (L-085, vague 28, PotionService). Effects[n] = facteur du délai entre deux apparitions de potions
 		-- (Config/Potions.SpawnEvery × Effects[n]). Prix et effets : V0 proposés, absents du doc.
 		Id = "PotionLuck",
+		BonusKind = "Spawn", -- Cantin 08/12 (SkillTreeBonusText)
 		Tile = "Tile_PotionLuck",
 		DisplayName = "Potion Luck",
 		Stat = "Potion luck",
@@ -237,6 +261,7 @@ local List: { Skill } = {
 		-- propriétaire ferme sa boutique Lock.BaseDuration (30) s offertes, puis Effects[n] s ; ensuite
 		-- Lock.Cooldown s de recharge. V0. Prix : ceux du rideau (Partie 2). Avant : rideau 30, 60, 90 s.
 		Id = "Curtain",
+		BonusKind = "Seconds", -- Cantin 08/12 (SkillTreeBonusText)
 		Tile = "Tile_Curtain",
 		DisplayName = "Lock",
 		Stat = "Lock time",
@@ -256,6 +281,7 @@ local List: { Skill } = {
 		-- ShopDefenseService, Config/ShopDefense.DoorGuard ; achetable avec Features.DoorGuard,
 		-- ou DoorGuardDev en DEV (sinon « Soon »).
 		Id = "DoorGuard",
+		BonusKind = "Label", -- Cantin 08/12 (SkillTreeBonusText)
 		Tile = "Tile_DoorGuard",
 		DisplayName = "Door Guard",
 		Stat = "Push every", -- V0 proposé (Cantin, 23/11)
@@ -274,6 +300,7 @@ local List: { Skill } = {
 		-- Potions (vague 28, PotionService). Effects[n] = facteur de la durée d'un effet de potion
 		-- (Config/Potions, Duration × Effects[n]). Prix et effets : V0 proposés, absents du doc.
 		Id = "PotionTime",
+		BonusKind = "Duration", -- Cantin 08/12 (SkillTreeBonusText)
 		Tile = "Tile_PotionTime",
 		DisplayName = "Potion Time",
 		Stat = "Potion time",
@@ -294,6 +321,7 @@ local List: { Skill } = {
 		-- (TrapService, genres de Config/Traps.SlotLayout) ; achetable avec Features.Traps,
 		-- ou TrapsDev en DEV (sinon « Soon »).
 		Id = "Traps",
+		BonusKind = "Count", -- Cantin 08/12 (SkillTreeBonusText)
 		Tile = "Tile_Next1",
 		DisplayName = "Traps",
 		Stat = "Trap slots",
@@ -314,6 +342,7 @@ local List: { Skill } = {
 		-- sans renaissance. Tuile Tile_BoxLuck proposée à Clément, facultative tant qu'elle n'est pas livrée.
 		-- Achetable seulement avec Features.SkillBoxLuck (ou SkillBoxLuckDev dans le jeu DEV) ; sinon « Soon », aucun effet.
 		Id = "BoxLuck",
+		BonusKind = "Factor", -- Cantin 08/12 (SkillTreeBonusText)
 		Tile = "Tile_BoxLuck",
 		TileOptional = true,
 		DisplayName = "Box Luck",
@@ -334,6 +363,7 @@ local List: { Skill } = {
 		-- facultative : sans elle, l'achat passe par l'écran de la cabine (DisguiseController, remote BuySkill).
 		-- Achetable seulement avec Features.FittingRoom (sinon « Soon »).
 		Id = "FittingRoom",
+		BonusKind = "Label", -- Cantin 08/12 (SkillTreeBonusText)
 		Tile = "Tile_FittingRoom",
 		TileOptional = true,
 		DisplayName = "Fitting Room",
@@ -398,6 +428,7 @@ do
 	local offlineSkills: { Skill } = {
 		{
 			Id = "OfflineTime1",
+			BonusKind = "Minutes", -- Cantin 08/12 (SkillTreeBonusText)
 			Tile = "Tile_OfflineTime1",
 			TileOptional = true,
 			DisplayName = "Offline Time", -- V0 proposé le 25/11 (a481)
@@ -412,6 +443,7 @@ do
 		},
 		{
 			Id = "OfflineTime2",
+			BonusKind = "Minutes", -- Cantin 08/12 (SkillTreeBonusText)
 			Tile = "Tile_OfflineTime2",
 			TileOptional = true,
 			DisplayName = "Offline Time 2", -- V0 proposé le 25/11 (a481)
@@ -541,6 +573,71 @@ local SkillTree = {
 	-- Lue par SkillTreeService, ShopDefenseService, TrapService et CameraAlertController.
 	DefenseOn = defenseOn,
 }
+
+-- Cantin (08/12, Features.SkillTreeBonusText ; SkillTreeController écrit Bonus[niveau] dans Info.Gain de la tuile) : le
+-- bonus de ce que le joueur a acheté, dans l'unité du nœud (BonusKind, plus haut). Les nombres sont ceux que le serveur
+-- applique : Effects[n] (SkillTreeService.GetEffect) et les bases sans achat de Config (PvP.DoorHits n'entre pas dans un
+-- ajout ; Balance.Window.RegenPerSecond pour la réparation, Lock.BaseDuration pour le verrou). Niveau 0 : rien d'ajouté,
+-- « +0 » dans l'unité (« ×1 luck » pour un facteur, « off » pour un effet qui n'est pas un nombre).
+do
+	local regenBase: number? = (function(): number?
+		local found, module = pcall(function(): any
+			return script.Parent:FindFirstChild("Balance")
+		end)
+		if found and module ~= nil then
+			local ok, result = pcall(require, module :: any)
+			local window = if ok and type(result) == "table" then (result :: any).Window else nil
+			if type(window) == "table" and type(window.RegenPerSecond) == "number" then
+				return window.RegenPerSecond
+			end
+		end
+		return nil
+	end)()
+	-- Nombre lisible : 2 décimales au plus, zéros de fin retirés (1.1, 25, 0.5).
+	local function num(value: number): string
+		local text = string.format("%.2f", value)
+		text = string.gsub(text, "0+$", "")
+		text = string.gsub(text, "%.$", "")
+		return if text == "-0" then "0" else text
+	end
+	local function plural(count: number, word: string): string
+		return if count == 1 then `+1 {word}` else `+{num(count)} {word}s`
+	end
+	local function bonusOf(skill: Skill, level: number): string
+		local kind = skill.BonusKind or "Label"
+		local effect: number? = if level >= 1 then skill.Effects[level] else nil
+		if kind == "Regen" and regenBase == nil then
+			kind = "Label" -- Balance absent (banc à liste de modules fixe) : la valeur écrite dans Labels
+		end
+		if kind == "Label" then
+			local label = if level >= 1 then skill.Labels[level] else nil
+			return label or "off"
+		elseif kind == "Hits" then
+			return `+{num(effect or 0)} hits`
+		elseif kind == "Regen" then
+			return `+{num(if effect then (effect - (regenBase :: number)) * 100 else 0)}%/s`
+		elseif kind == "Seconds" then
+			return `+{num(if effect then effect - SkillTree.Lock.BaseDuration else 0)}s`
+		elseif kind == "Spawn" then
+			return `+{num(if effect and effect > 0 then math.round((1 / effect - 1) * 100) else 0)}% potions`
+		elseif kind == "Duration" then
+			return `+{num(if effect then math.round((effect - 1) * 100) else 0)}% time`
+		elseif kind == "Factor" then
+			return `×{num(effect or 1)} luck`
+		elseif kind == "Count" then
+			return plural(effect or 0, "trap")
+		else -- Minutes
+			return `+{num(math.round((effect or 0) * 60))} min`
+		end
+	end
+	for _, skill in List do
+		local texts: { [number]: string } = {}
+		for level = 0, skill.MaxLevel do
+			texts[level] = bonusOf(skill, level)
+		end
+		skill.Bonus = texts
+	end
+end
 
 export type SkillTree = typeof(SkillTree)
 
