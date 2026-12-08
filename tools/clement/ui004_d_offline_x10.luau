@@ -1,5 +1,5 @@
 --!nocheck
--- ui004_d_offline_x10.luau (UI-004, partie D, L-650) : à lancer en Edit dans le LAB, par l'exécutant Studio.
+-- ui004_d_offline_x10.luau (UI-004, partie D, L-650) : à lancer en Edit, dans le LAB puis dans le DEV (après accord de Clément).
 --
 -- Habille le DoubleButton de StarterGui/UI_Offline en bouton payant ×10 (Robux), à côté de CLAIM qui reste gratuit.
 -- HABILLAGE SEULEMENT : tous les noms restent (DoubleButton, Content, RobuxIcon, PriceLabel, TwoXTag, Lip, Face, Quilt,
@@ -16,9 +16,11 @@
 -- Aucun script. Rien supprimé hors de ce que ce script a lui-même posé (Sparkle_*, IconOutline) lors d'un lancement précédent.
 -- Sauvegarde : ServerStorage/MapBackups/2026-12-08_UI004_D_OfflineX10 (copie de UI_Offline avant changement).
 
+-- 08/12 : validé par Clément sur les captures du LAB (« Oui, mets-le en DEV ») : accepté aussi dans le DEV.
 local LAB_PLACE_ID = 97573431489081
-if game.PlaceId ~= LAB_PLACE_ID then
-	error(("ui004_d_offline_x10 : refus, ce n'est pas le LAB (PlaceId %d, attendu %d)"):format(game.PlaceId, LAB_PLACE_ID))
+local DEV_PLACE_ID = 131580149465482
+if game.PlaceId ~= LAB_PLACE_ID and game.PlaceId ~= DEV_PLACE_ID then
+	error(("ui004_d_offline_x10 : refus, ni le LAB ni le DEV (PlaceId %d)"):format(game.PlaceId))
 end
 
 local SG = game:GetService("StarterGui")
