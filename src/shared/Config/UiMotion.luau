@@ -778,7 +778,7 @@ local UiMotion = {
 			"UI_Caught", "UI_Caught_V0", "UI_Escape", "UI_Unbox",
 			-- Cantin 08/12 (T-618) : la vue des paliers (L-617) s'ouvre depuis la boutique Robux et se ferme avec elle ;
 			-- masquée ici, elle n'apparaissait qu'à la fermeture de la boutique.
-			"UI_TrainingTiers",
+			"UI_TrainingTiers", "UI_TrainingTiersFallback",
 			-- L-583 (08/12) : la vue « Détails des chances » (RobuxShop/ChanceView) s'ouvre aussi depuis la boutique et se
 			-- ferme avec elle ; sa version grise prend l'autre nom quand l'écran de Clément est incomplet.
 			"UI_ChanceDetails", "UI_ChanceDetailsFallback",
