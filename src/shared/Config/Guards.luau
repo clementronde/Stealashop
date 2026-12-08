@@ -334,6 +334,33 @@ local Guards = {
 		Trot2xLoseTime = 1.5, -- V0 : repéré puis caché (ligne de vue coupée) ou sorti de la zone de suivi pendant ce temps sans interruption : il va inspecter le dernier endroit vu (s) ; revu avant : le suivi continue
 	},
 
+	-- V0 Cantin 08/12 (« quand je me fais repérer et que tout de suite après je me cache derrière une étagère, il arrête de
+	-- me suivre. Il faudrait qu'il me suive encore un petit peu, et qu'au bout d'un moment il arrête si vraiment il ne me
+	-- trouve plus ; un minimum réaliste. Il faudrait qu'il coure jusqu'à me voir finalement » ; Features.GuardLostSearch /
+	-- GuardLostSearchDev, avec GuardNoticeTrot ; Guard/StoreRun, Guard/Notice, Guard/Inspect). Allumé, ces valeurs
+	-- remplacent Notice.LoseTime (ou Trot2xLoseTime), Inspect.StandOff et Inspect.LookTime pour un joueur repéré puis perdu ;
+	-- la marche de l'inspection devient une course (vitesse du trot, ou de la course de GuardStoreCatch). À juger en Play.
+	Search = {
+		LoseTime = 0.4, -- V0 : plus vu (ni dans le cône, ni suivi) pendant ce temps : il court au dernier endroit vu (s) ; au-dessus de ConeMatch.LagBase (0,34), comme Notice.LoseTime
+		StandOff = 0, -- V0 : il va jusqu'au dernier endroit vu (studs avant lui ; Inspect.StandOff : 3)
+		GiveUpTime = 3, -- V0 Cantin 08/12 : arrivé (ou bloqué en route), il cherche sur place ce temps sans le voir, puis reprend sa ronde (s)
+		Gait = "Run", -- V0 : animation de la course vers le dernier endroit vu
+	},
+
+	-- V0 Cantin 08/12 (« là, s'il nous voit et qu'on n'est pas loin, il attend. Il doit courir direct et essayer de nous
+	-- choper. S'il t'attrape, ça te fait sortir du magasin, comme s'il t'attrapait avec l'objet, le même concept » ;
+	-- Features.GuardStoreCatch / GuardStoreCatchDev, avec GuardNoticeTrot ; Guard/StoreRun). Vigile de ronde de jour, joueur
+	-- repéré sans objet. Vitesse : max(Notice.TrotSpeed courant, base de la poursuite de sa zone (Zones.PanelCarrySpeed en
+	-- poursuite V3 avec Chase.V3.PanelBase, sinon Zones.GuardSpeed), marche du joueur) + ExtraSpeed. Contact : portée de
+	-- contact de face (Chase.ClientView.ContactReach, sinon Balance.Guard.CatchDistance), corps balayé à l'épaule
+	-- (Shared/ChaseClose.SideReach), sur la place où le joueur voit le vigile (Guard/ClientView.Seen), jamais à travers un
+	-- mur (CatchReach.CanTouch). À juger en Play.
+	StoreCatch = {
+		ExtraSpeed = 0, -- V0 : studs/s ajoutés à la vitesse de course (0 : la vitesse de poursuite, comme le duel de Chase.Close)
+		SteerInterval = 0.05, -- V0 : visée refaite à ce rythme (s), comme Notice.SteerInterval
+		SeenFresh = 0.15, -- V0 : vu au contrôle d'il y a ce temps au plus : il vise la place actuelle du joueur ; sinon le dernier endroit vu (s)
+	},
+
 	-- V0 Cantin 07/12 (« je veux pouvoir comprendre trois choses en jouant : il vient de me voir, j'ai cassé sa ligne de vue
 	-- mais il me cherche encore, puis il a abandonné la recherche […] Garde les réglages actuels de détection et de
 	-- vitesse » ; Features.GuardStateReadable / GuardStateReadableDev, avec GuardAlert et StoreStealth ; Guard/Readable,

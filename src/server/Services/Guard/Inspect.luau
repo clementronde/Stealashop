@@ -26,7 +26,10 @@
 --   Inspect.Config() -> table
 --   Inspect.New() -> Record
 --   Inspect.Observe(rec, player, present, seen, fill, position?, now) -> Vector3?   le coin, s'il faut l'inspecter
---   Inspect.Begin(rec, corner, from, now) -> Vector3                                 la destination (phase Go)
+--   Inspect.Begin(rec, corner, from, now, search?) -> Vector3                        la destination (phase Go)
+--       Cantin 08/12 (Features.GuardLostSearch, Guard/StoreRun) : `search` = { standOff, look } : recherche d'un joueur
+--       repéré puis perdu : destination `standOff` studs avant le coin (0 : le coin), regard de `look` s une fois arrivé ;
+--       rec.search vrai jusqu'à la fin (Done, Cancel, Reset). Sans `search` : exactement comme avant.
 --   Inspect.Arrive(rec, now)                                                         phase Look
 --   Inspect.Yaw(rec, now) -> number                                                  orientation voulue (rad, autour de Y)
 --   Inspect.LookDone(rec, now) -> boolean
@@ -58,6 +61,8 @@ export type Record = {
 	lookAt: number, -- début de la phase Look
 	lookUntil: number,
 	noise: boolean, -- Look sur place, pour un bruit
+	search: boolean, -- Cantin 08/12 (Features.GuardLostSearch) : recherche d'un joueur repéré puis perdu (il y court)
+	searchLook: number, -- durée du regard de cette recherche (s)
 	restUntil: number, -- pas de nouvelle inspection avant
 	memory: { [Player]: Memory },
 	inspections: number, -- compteurs (sortie, bancs)
@@ -98,6 +103,8 @@ function Inspect.New(): Record
 		lookAt = 0,
 		lookUntil = 0,
 		noise = false,
+		search = false,
+		searchLook = 0,
 		restUntil = 0,
 		memory = {},
 		inspections = 0,
@@ -125,12 +132,12 @@ function Inspect.Observe(rec: Record, player: Player, present: boolean, seen: bo
 	return last.position
 end
 
-function Inspect.Begin(rec: Record, corner: Vector3, from: Vector3, now: number): Vector3
+function Inspect.Begin(rec: Record, corner: Vector3, from: Vector3, now: number, search: { standOff: number, look: number }?): Vector3
 	local c = cfg()
 	local offset = flat(corner - from)
 	local destination = Vector3.new(corner.X, from.Y, corner.Z)
 	if offset.Magnitude > 1e-3 then
-		local back = math.min(c.StandOff, offset.Magnitude)
+		local back = math.min(if search then search.standOff else c.StandOff, offset.Magnitude)
 		destination -= offset.Unit * back
 		rec.baseYaw = Inspect.YawOf(offset)
 	end
@@ -138,6 +145,8 @@ function Inspect.Begin(rec: Record, corner: Vector3, from: Vector3, now: number)
 	rec.corner = corner
 	rec.destination = destination
 	rec.noise = false
+	rec.search = search ~= nil
+	rec.searchLook = if search then search.look else 0
 	rec.startedAt = now
 	rec.goUntil = now + c.MaxGoTime
 	rec.inspections += 1
@@ -148,7 +157,7 @@ function Inspect.Arrive(rec: Record, now: number)
 	local c = cfg()
 	rec.phase = "Look"
 	rec.lookAt = now
-	rec.lookUntil = now + (if rec.noise then c.NoiseLookTime else c.LookTime)
+	rec.lookUntil = now + (if rec.noise then c.NoiseLookTime elseif rec.search then rec.searchLook else c.LookTime)
 end
 
 -- Balayage : une oscillation complète (gauche puis droite) pendant la phase Look ; sur un bruit, tourné droit vers lui.
@@ -175,6 +184,7 @@ function Inspect.Done(rec: Record, now: number)
 	rec.corner = nil
 	rec.destination = nil
 	rec.noise = false
+	rec.search = false
 end
 
 function Inspect.Noise(rec: Record, from: Vector3, position: Vector3, now: number): boolean
@@ -202,6 +212,7 @@ function Inspect.Cancel(rec: Record)
 	rec.corner = nil
 	rec.destination = nil
 	rec.noise = false
+	rec.search = false
 end
 
 function Inspect.Reset(rec: Record)
@@ -209,6 +220,7 @@ function Inspect.Reset(rec: Record)
 	rec.corner = nil
 	rec.destination = nil
 	rec.noise = false
+	rec.search = false
 	table.clear(rec.memory)
 end
 

@@ -58,6 +58,15 @@
 -- du fantôme (forme du corps, HoldSlack studs avant la portée du serveur) jusqu'à l'arrivée de la capture, et dès que
 -- sa capture à l'arrêt est jouée (Shared/ChaseClose.Committed). Allumé, il remplace le pas de côté de ChaseIntercept.
 --
+-- Cantin 08/12 (Features.ChaseFaceThief ; « quand je commence un crochet par la droite, son corps va être à 90° vers la
+-- droite et il court vers moi à 90°. Il faut juste qu'il me regarde tout le temps ») : pendant la poursuite V3 de ce
+-- joueur (attribut ChaseLaw), l'avant du corps affiché est tourné vers lui (lacet seulement, Close.TurnRate degrés par
+-- seconde au plus), fantôme engagé ou non, écart ou non. Cause : engagé, le corps regardait la course du fantôme (vers le
+-- point d'interception, sur le côté du joueur qui tourne) ; sans écart, le corps restait sur l'avant du vrai vigile, que
+-- son Humanoid tourne vers sa marche (le point visé devant le joueur). Seuls les liens changent : place affichée, place
+-- jugée par le serveur et retenue au contact sont celles d'avant ; fin de la poursuite : l'avant du vrai vigile revient
+-- (restore). Relevé temporaire [VigieRegard] dans la sortie de Studio.
+--
 -- API (client) :
 --   GuardViewController.GetOffset(model) -> Vector3   écart place affichée − vraie place (0 si aucun)
 --   GuardViewController.IsHeld() -> boolean           la marche du joueur est-elle retenue (contact) ?
@@ -95,6 +104,15 @@ local ChaseClose: any = (function(): any
 	local ok, result = pcall(require, module :: any)
 	return if ok and type(result) == "table" then result else nil
 end)()
+-- Cantin 08/12 (Features.ChaseFaceThief) : interrupteur lu à chaque image. Absent (bancs à liste de modules fixe) : coupé.
+local LiveFeatures: any = (function(): any
+	local module = Shared:FindFirstChild("LiveFeatures")
+	if module == nil then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 
 -- Mêmes noms que dans GuardService (serveur) et ChaseController : les changer dans les trois fichiers.
 local ACTIVE_FOLDER = "ActiveGuards"
@@ -103,6 +121,10 @@ local LAW_ATTRIBUTE = "ChaseLaw" -- a443 : poursuivant en poursuite V3, en cours
 local CLOSE_SPEED_ATTRIBUTE = "ChaseCloseSpeed" -- Cantin 07/12 soir : vitesse du duel publiée par le serveur (Guard/Close)
 local HOLD_STEP = "GuardContactHold"
 local COMMIT_KNEE = 2 -- Cantin 07/12 : second rayon de la retenue d'avance, à cette hauteur sous le HumanoidRootPart (studs)
+local FACE_SWITCH = "ChaseFaceThief" -- Cantin 08/12 : le corps affiché regarde toujours le joueur poursuivi
+local FACE_TURN_RATE = 540 -- degrés/s, sans Config/Chase.Close.TurnRate
+local FACE_LOG_ANGLE = 45 -- relevé [VigieRegard] : écart d'avant au-delà duquel une ligne est écrite (degrés)
+local FACE_LOG_EVERY = 0.5 -- au plus une ligne par vigile dans ce temps (s)
 
 local IS_STUDIO = RunService:IsStudio()
 
@@ -134,6 +156,9 @@ type Entry = {
 	faceX: number?, -- avant du corps affiché pendant que le fantôme est engagé (unitaire, à plat)
 	faceZ: number?,
 	image: Vector3?, -- place de l'image au dernier pas (relevé)
+	-- Cantin 08/12 (Features.ChaseFaceThief) :
+	turned: boolean?, -- liens écrits pour tourner le corps seulement (aucun écart de place)
+	faceLogAt: number?, -- dernière ligne [VigieRegard]
 }
 
 local GuardViewController = {}
@@ -219,10 +244,11 @@ end
 
 local function restore(entry: Entry)
 	entry.offset = Vector3.zero
-	if not entry.applied then
+	if not entry.applied and not entry.turned then
 		return
 	end
 	entry.applied = false
+	entry.turned = false
 	for _, item in entry.joints do
 		if item.instance.Parent ~= nil then
 			write(item, item.original)
@@ -575,6 +601,52 @@ local function checkCloseContact(entry: Entry, x: number, z: number, y: number, 
 	beginHold(now, math.max(number(hold.Seconds, 0), lag + 0.2)) -- jusqu'à l'arrivée de la capture
 end
 
+-- Cantin 08/12 (Features.ChaseFaceThief : « il faut juste qu'il me regarde tout le temps ») : avant du corps affiché pendant
+-- la poursuite de ce joueur : tourné vers lui depuis la place affichée (lacet seulement), d'au plus Close.TurnRate degrés
+-- par seconde depuis l'avant affiché à l'image d'avant (sinon l'avant du vrai vigile). Rend le CFrame du corps affiché ;
+-- la place n'est jamais touchée. `closeState` : le fantôme engagé (relevé [VigieRegard] seulement).
+local function faceThief(entry: Entry, frame: CFrame, place: Vector3, px: number, pz: number, dt: number, closeState: any?): CFrame
+	local look = frame.LookVector
+	local fx, fz = entry.faceX or look.X, entry.faceZ or look.Z
+	local wx, wz = px - place.X, pz - place.Z
+	local wanted = math.sqrt(wx * wx + wz * wz)
+	local facing = math.sqrt(fx * fx + fz * fz)
+	if wanted > 0.1 and facing > 1e-3 then
+		wx, wz, fx, fz = wx / wanted, wz / wanted, fx / facing, fz / facing
+		local angle = math.atan2(fx * wz - fz * wx, fx * wx + fz * wz)
+		local rate = if ChaseClose ~= nil then number(ChaseClose.Config().TurnRate, FACE_TURN_RATE) else FACE_TURN_RATE
+		local most = math.rad(rate) * math.max(dt, 0)
+		local turn = math.clamp(angle, -most, most)
+		local cos, sin = math.cos(turn), math.sin(turn)
+		fx, fz = fx * cos - fz * sin, fx * sin + fz * cos
+		if IS_STUDIO then
+			-- Relevé temporaire [VigieRegard] (Studio seulement) : ce que le corps aurait regardé sans le correctif (la course du
+			-- fantôme vers son point d'interception, sinon l'avant du vrai vigile, qui court vers le point visé), quand c'est à
+			-- plus de FACE_LOG_ANGLE degrés de ce joueur ; une ligne par FACE_LOG_EVERY s au plus.
+			local ox, oz, source = look.X, look.Z, "avant du vrai vigile"
+			if closeState ~= nil and closeState.vx * closeState.vx + closeState.vz * closeState.vz >= 4 then
+				ox, oz, source = closeState.vx, closeState.vz, "course du fantôme vers le point d'interception"
+			end
+			local old = math.sqrt(ox * ox + oz * oz)
+			if old > 1e-3 then
+				local before = math.deg(math.acos(math.clamp((ox * wx + oz * wz) / old, -1, 1)))
+				local now = os.clock()
+				if before > FACE_LOG_ANGLE and (entry.faceLogAt == nil or now - (entry.faceLogAt :: number) >= FACE_LOG_EVERY) then
+					entry.faceLogAt = now
+					local after = math.deg(math.acos(math.clamp(fx * wx + fz * wz, -1, 1)))
+					print(string.format("[VigieRegard] %s : sans le correctif, son corps regarderait à %.0f° de toi (%s) ; affiché à %.0f° (tourne vers toi à %.0f°/s), à %.1f studs",
+						entry.model.Name, before, source, after, rate, wanted))
+				end
+			end
+		end
+	end
+	entry.faceX, entry.faceZ = fx, fz
+	if fx * fx + fz * fz > 1e-6 then
+		return CFrame.lookAt(place, place + Vector3.new(fx, 0, fz))
+	end
+	return frame.Rotation + place
+end
+
 local function stepEntry(entry: Entry, dt: number, mine: BasePart?): boolean
 	local root = entry.root
 	local real = root.Position
@@ -665,10 +737,15 @@ local function stepEntry(entry: Entry, dt: number, mine: BasePart?): boolean
 	end
 	local ox, oz = GuardView.Offset(entry.state)
 	ox, oz = ox + sx, oz + sz -- écart de l'image à la vraie place : freinage + pas de côté (ou fantôme)
-	if not ghosted then
+	-- Cantin 08/12 (Features.ChaseFaceThief) : pendant la poursuite V3 de ce joueur, le corps affiché le regarde toujours
+	-- (lacet seulement, Close.TurnRate degrés par seconde au plus), même sans écart : seule l'orientation change, la place
+	-- affichée reste celle d'avant au bit près. Coupé : l'orientation d'avant, exactement.
+	local faceOn = mine ~= nil and not entry.releasing and LiveFeatures ~= nil and LiveFeatures.On(FACE_SWITCH) == true
+		and entry.model:GetAttribute(LAW_ATTRIBUTE) == true
+	if not ghosted and not faceOn then
 		entry.faceX, entry.faceZ = nil, nil
 	end
-	if ox == 0 and oz == 0 then
+	if ox == 0 and oz == 0 and not faceOn then
 		restore(entry)
 		return true
 	end
@@ -678,7 +755,9 @@ local function stepEntry(entry: Entry, dt: number, mine: BasePart?): boolean
 	local shown = frame.Rotation + place
 	local blend = number(display.FaceBlend, 0)
 	local closeState = entry.close
-	if ghosted and closeState ~= nil then
+	if faceOn then
+		shown = faceThief(entry, frame, place, px, pz, dt, if ghosted then closeState else nil)
+	elseif ghosted and closeState ~= nil then
 		-- Cantin 07/12 soir : fantôme engagé : le corps regarde où il court (vers le joueur quand il ne court presque plus),
 		-- et tourne d'au plus Close.TurnRate degrés par seconde depuis l'avant du vrai vigile.
 		local look = frame.LookVector
@@ -709,6 +788,13 @@ local function stepEntry(entry: Entry, dt: number, mine: BasePart?): boolean
 	local shift = frame:ToObjectSpace(shown)
 	for _, item in entry.joints do
 		write(item, shift * item.original)
+	end
+	if ox == 0 and oz == 0 then
+		-- Cantin 08/12 (ChaseFaceThief) : sans écart, seul le corps tourne ; la place est la vraie (comme après restore).
+		entry.applied = false
+		entry.turned = true
+		entry.offset = Vector3.zero
+		return true
 	end
 	entry.applied = true
 	entry.offset = Vector3.new(ox, 0, oz)

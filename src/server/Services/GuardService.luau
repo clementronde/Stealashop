@@ -626,6 +626,8 @@ local FALLBACK_PANTS = Color3.fromRGB(45, 50, 65)
 -- les valeurs par défaut de Roblox pour un rig R15 standard (rayon 2, hauteur 5) sont un plancher.
 -- Saut permis, escalade coupée. Le dictionnaire que PathfindingService:CreatePath attend.
 type AgentParams = { [string]: any }
+-- Cantin 08/12 (Features.GuardStoreCatch, Guard/StoreRun) : la course du vigile de ronde sur un joueur repéré sans objet, à ce pas.
+type StoreRunStep = { player: Player, root: BasePart, humanoid: Humanoid, speed: number, aim: Vector3, seen: boolean, keep: number, steer: number }
 local AGENT_RADIUS_MIN = 2
 local AGENT_HEIGHT_MIN = 5
 local WAYPOINT_SPACING = 4
@@ -955,6 +957,22 @@ GuardService._NoticeEnd = nil :: any
 GuardService._NoticeStateOf = nil :: any
 GuardService._NoticeFollow = nil :: any -- Cantin 07/12 soir (Features.GuardNoticeTrot2x) : posé plus bas, avec _NoticeObserve
 GuardService._Guarded = nil :: any -- posé plus bas, avec _NoticeReset (après warnOnce)
+-- Cantin (08/12, Features.GuardLostSearch et GuardStoreCatch ; Guard/StoreRun) : le vigile de ronde qui perd de vue un
+-- joueur repéré court au dernier endroit vu, cherche, puis abandonne ; il court droit sur un joueur repéré sans objet et
+-- l'attrape au contact. Absent : comme avant. Les fonctions sont posées plus bas, avec _NoticeStep.
+GuardService._StoreRun = (function(): any
+	local ok, result = pcall(function(): any
+		return require((script.Parent :: any).Guard.StoreRun)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)() :: any
+GuardService._StoreRunStates = setmetatable({}, { __mode = "k" }) :: any -- relevé du contact (Guard/StoreRun.Contact) par modèle
+GuardService._StoreRunFor = nil :: any
+GuardService._StoreRunSpeed = nil :: any
+GuardService._StoreRunStart = nil :: any
+GuardService._StoreRunCatch = nil :: any
+GuardService._StoreRunHolds = nil :: any
+GuardService._SearchSpec = nil :: any
 -- L-602 : objets pris sans être vus (_StealthTake), jusqu'à ce qu'un vigile en voie le porteur : repris au sol, aucun
 -- vigile ne ressort pour eux tant que le vigile de ronde ne voit pas le nouveau porteur.
 GuardService._StealthItems = setmetatable({}, { __mode = "k" }) :: any
@@ -6235,6 +6253,11 @@ GuardService._AlertTick = function(guard: Guard, now: number): boolean
 	if not full or target == nil or now < gauge.retryAt then
 		return false
 	end
+	-- Cantin 08/12 (Features.GuardStoreCatch, Guard/StoreRun) : il court déjà sur ce joueur sans objet pour l'attraper : la
+	-- jauge pleine ne lance pas la poursuite d'intrus (qui l'arrêterait Chase.StartDelay s, puis le tiendrait à distance).
+	if GuardService._StoreRunHolds(guard, target, now) then
+		return false
+	end
 	gauge.retryAt = now + c.RetryInterval
 	log(`{guard.label} : jauge d'alerte pleine, {target.Name} repéré à {Format.short(targetDistance)} studs (L-602)`)
 	local ok, started = pcall(GuardService.ChaseIntruder, target, store)
@@ -6324,8 +6347,12 @@ GuardService._InspectObserve = function(guard: Guard, gauge: any, present: { [Pl
 	end
 end
 -- Départ d'une inspection vers `corner` (dernier endroit vu) : destination, chemin remis à neuf, marche.
-GuardService._InspectBegin = function(guard: Guard, rec: any, corner: Vector3, now: number)
-	local destination = GuardService._Inspect.Begin(rec, corner, guard.root.Position, now)
+-- Cantin 08/12 (Features.GuardLostSearch, Guard/StoreRun) : `search` donné (GuardService._SearchSpec) : recherche d'un
+-- joueur repéré puis perdu : il court (search.speed, animation search.gait) jusqu'au coin (search.standOff studs avant),
+-- puis regarde search.look s. Sans `search` : exactement comme avant.
+GuardService._InspectBegin = function(guard: Guard, rec: any, corner: Vector3, now: number, search: any?)
+	local destination = GuardService._Inspect.Begin(rec, corner, guard.root.Position, now,
+		if search then { standOff = search.standOff, look = search.look } else nil)
 	if GuardService._Nav then
 		GuardService._Nav.Begin(guard, "Inspect", now) -- Cantin 06/12 : relevé [GuardNav] de l'inspection (marche vers le coin)
 	end
@@ -6341,6 +6368,12 @@ GuardService._InspectBegin = function(guard: Guard, rec: any, corner: Vector3, n
 	guard.progressAt = now
 	guard.nextPathAt = now
 	guard.nextSteerAt = now
+	if search then
+		setWalkSpeed(guard, search.speed)
+		guard.anims:Stop("Walk")
+		playGait(guard, search.gait)
+		return
+	end
 	playGait(guard, "Walk")
 end
 GuardService._InspectStep = function(guard: Guard, now: number): boolean
@@ -6349,7 +6382,17 @@ GuardService._InspectStep = function(guard: Guard, now: number): boolean
 	if inspect == nil or rec == nil or rec.phase == "Idle" then
 		return false
 	end
+	-- Cantin 08/12 (Features.GuardLostSearch) : recherche en cours (il court) : sa course est rendue à la ronde en sortant.
+	local searching = rec.search == true
+	local function endRun()
+		if searching then
+			local day = GuardService._DayPatrol
+			setWalkSpeed(guard, if day then day.Speed() else Night.PatrolSpeed)
+			guard.anims:Stop("Run")
+		end
+	end
 	local function resume()
+		endRun()
 		guard.pathToken += 1
 		guard.waypoints = nil
 		guard.progressPos = guard.root.Position
@@ -6376,7 +6419,12 @@ GuardService._InspectStep = function(guard: Guard, now: number): boolean
 		if flat(goal - position).Magnitude <= c.ArriveDistance or stuck or now >= rec.goUntil then
 			stop(guard)
 			guard.anims:Stop("Walk")
+			endRun()
 			inspect.Arrive(rec, now)
+			if searching and GuardService._StoreRun then
+				GuardService._StoreRun.Log("[VigieRecherche]", string.format("%s : %s au dernier endroit vu en %.2f s (à %.1f studs de lui) ; il cherche %.1f s sur place", guard.label,
+					if stuck or now >= rec.goUntil then "PAS PU ALLER" else "ARRIVÉ", now - rec.startedAt, flat(goal - position).Magnitude, rec.lookUntil - now))
+			end
 			if GuardService._Nav then
 				GuardService._Nav.Finish(guard, "Inspect", now)
 			end
@@ -6413,6 +6461,9 @@ GuardService._InspectStep = function(guard: Guard, now: number): boolean
 	-- Look : arrêté, tourné vers le coin, la lampe (Attachment du HumanoidRootPart) balayée avec lui.
 	if inspect.LookDone(rec, now) then
 		inspect.Done(rec, now)
+		if searching and GuardService._StoreRun then
+			GuardService._StoreRun.Log("[VigieRecherche]", string.format("%s : ABANDON, pas revu en %.1f s sur place : il reprend sa ronde", guard.label, now - rec.lookAt))
+		end
 		log(`{guard.label} : rien trouvé, reprend sa ronde (GuardInspect)`)
 		resume()
 		return false
@@ -6503,7 +6554,9 @@ GuardService._NoticeObserve = function(guard: Guard, box: any, seenAt: { [Player
 		local target: Player = rec.target
 		local inspect = GuardService._Inspect
 		local inspection = GuardService._Inspections[guard.model]
+		local resumed = false -- Cantin 08/12 (Features.GuardLostSearch) : revu pendant la recherche
 		if inspect ~= nil and inspection ~= nil and inspection.phase ~= "Idle" then
+			resumed = inspection.search == true and GuardService._SearchSpec(guard, target) ~= nil
 			inspect.Cancel(inspection) -- revu pendant l'inspection : elle s'arrête là
 			if GuardService._Nav then
 				GuardService._Nav.Finish(guard, "Inspect", now)
@@ -6524,19 +6577,49 @@ GuardService._NoticeObserve = function(guard: Guard, box: any, seenAt: { [Player
 		if noticeLog then
 			GuardService._Guarded("Guard/NoticeLog", noticeLog.Event, target, guard.label, `REPÉRÉ au premier contrôle vu, à {distance} studs : il s'arrête et se tourne vers lui`)
 		end
+		if resumed then
+			-- Cantin 08/12 (Features.GuardLostSearch, Guard/StoreRun) : revu pendant qu'il le cherchait : il reprend aussitôt sa
+			-- course (trot, ou course pour l'attraper avec GuardStoreCatch), sans s'arrêter pour se tourner.
+			local spec: any = GuardService._SearchSpec(guard, target)
+			notice.Resume(rec, now)
+			setWalkSpeed(guard, spec.speed)
+			guard.nextSteerAt = now
+			GuardService._StoreRun.Log("[VigieRecherche]", string.format("%s : REVU %s à %s studs pendant la recherche : il reprend aussitôt sa course (%.1f studs/s)", guard.label, target.Name, distance, spec.speed))
+			if spec.run then
+				local runNow: any = GuardService._StoreRunFor(guard, rec, now)
+				if runNow then
+					GuardService._StoreRunStart(guard, rec, runNow, now)
+				end
+			end
+		end
 	elseif event == "Lost" and corner ~= nil then
 		GuardService._NoticeEnd(guard, rec, now)
 		local inspect = GuardService._Inspect
 		local inspects = inspect ~= nil and inspect.On() and box and alert.InBox(box, corner)
+		-- Cantin 08/12 (Features.GuardLostSearch) : il court jusqu'au dernier endroit vu, cherche, puis abandonne (nil : comme avant).
+		local search: any = if inspects then GuardService._SearchSpec(guard, followed) else nil
 		if inspects then
 			local inspection = GuardService._Inspections[guard.model]
 			if inspection == nil then
 				inspection = inspect.New()
 				GuardService._Inspections[guard.model] = inspection
 			end
-			GuardService._InspectBegin(guard, inspection, corner, now)
+			GuardService._InspectBegin(guard, inspection, corner, now, search)
 		end
 		log(`{guard.label} : a perdu de vue le joueur qu'il suivait, {if inspects then "il va inspecter le dernier endroit vu" else "il reprend sa ronde"} (GuardNoticeTrot)`)
+		local storeRun: any = GuardService._StoreRun
+		if storeRun and storeRun.SearchOn() then
+			local lost: Vector3 = corner
+			local who: string = if followed then followed.Name else "?"
+			local loseTime: number = notice.LoseTime()
+			local plan: string = "hors du magasin, il reprend sa ronde"
+			if search then
+				local runSpeed: number, look: number = search.speed, search.look
+				plan = string.format("il y COURT à %.1f studs/s, puis cherche %.1f s", runSpeed, look)
+			end
+			storeRun.Log("[VigieRecherche]", string.format("%s : PERDU DE VUE %s depuis %.2f s, dernier endroit vu (%.1f, %.1f) à %.1f studs : %s", guard.label,
+				who, loseTime, lost.X, lost.Z, flat(lost - guard.root.Position).Magnitude, plan))
+		end
 		if noticeLog and followed then
 			local lost: Vector3 = corner
 			GuardService._Guarded("Guard/NoticeLog", noticeLog.Event, followed, guard.label, string.format("PERDU DE VUE depuis %s s : %s (%.1f,%.1f)", tostring(notice.Config().LoseTime),
@@ -6559,12 +6642,22 @@ GuardService._NoticeStep = function(guard: Guard, now: number, dt: number): bool
 	if aim == nil then
 		return true
 	end
+	-- Cantin 08/12 (Features.GuardStoreCatch, Guard/StoreRun) : joueur repéré sans objet : il court droit sur lui (sa place
+	-- actuelle s'il vient d'être vu, sinon le dernier endroit vu) et l'attrape au contact. nil : le trot d'avant, exactement.
+	local run: StoreRunStep? = GuardService._StoreRunFor(guard, rec, now)
+	if run then
+		aim = run.aim
+	end
+	local runAim: Vector3 = aim :: Vector3
 	local c = notice.Config()
 	local position = guard.root.Position
-	local toward = flat(aim - position)
+	local toward = flat(runAim - position)
 	if GuardService._Readable then -- Cantin 07/12 (Guard/Readable.Aim) : la lentille de la lampe vise le joueur, pas seulement le corps
-		local lampToward: Vector3, lampAim: Vector3 = GuardService._Readable.Aim(guard.root, toward, aim)
+		local lampToward: Vector3, lampAim: Vector3 = GuardService._Readable.Aim(guard.root, toward, runAim)
 		toward, aim = lampToward, lampAim
+	end
+	if run and GuardService._StoreRunCatch(guard, rec, run, now) then
+		return true -- attrapé (capture de GuardService : il quitte la ronde)
 	end
 	if rec.phase == "Notice" or rec.holding == true then
 		-- Sur place : il se tourne vers le joueur, TurnSpeed degrés par seconde au plus (la lampe suit son avant).
@@ -6575,13 +6668,17 @@ GuardService._NoticeStep = function(guard: Guard, now: number, dt: number): bool
 	end
 	if rec.phase == "Notice" then
 		if notice.Ready(rec, guard.root.CFrame.LookVector, toward, now) then
-			setWalkSpeed(guard, c.TrotSpeed)
+			setWalkSpeed(guard, if run then run.speed else c.TrotSpeed)
 			guard.nextSteerAt = now
-			log(`{guard.label} : suit au petit trot ({Format.short(c.TrotSpeed)} studs/s) le joueur qu'il a remarqué (GuardNoticeTrot)`)
+			if run then
+				GuardService._StoreRunStart(guard, rec, run, now)
+			else
+				log(`{guard.label} : suit au petit trot ({Format.short(c.TrotSpeed)} studs/s) le joueur qu'il a remarqué (GuardNoticeTrot)`)
+			end
 			local noticeLog: any = GuardService._NoticeLogOn()
 			local target: Player? = rec.target
 			if noticeLog and target then
-				GuardService._Guarded("Guard/NoticeLog", noticeLog.Event, target, guard.label, `TROT à {Format.short(c.TrotSpeed)} studs/s, {Format.short(now - rec.since)} s après l'avoir remarqué`)
+				GuardService._Guarded("Guard/NoticeLog", noticeLog.Event, target, guard.label, `TROT à {Format.short(if run then run.speed else c.TrotSpeed)} studs/s, {Format.short(now - rec.since)} s après l'avoir remarqué`)
 			end
 		end
 		return true
@@ -6589,16 +6686,22 @@ GuardService._NoticeStep = function(guard: Guard, now: number, dt: number): bool
 	if now < guard.nextSteerAt then
 		return true
 	end
-	guard.nextSteerAt = now + c.SteerInterval
+	guard.nextSteerAt = now + (if run then run.steer else c.SteerInterval)
+	if run and math.abs(guard.humanoid.WalkSpeed - run.speed) > 0.05 then
+		setWalkSpeed(guard, run.speed) -- sa marche a changé (vitesse de course recalculée)
+	end
 	-- Trot : droit vers sa dernière position vue tant que son corps passe (Guard/Nav), jusqu'à KeepDistance studs.
-	local goal = Vector3.new(aim.X, position.Y - guard.rootHeight, aim.Z)
-	local direct = toward.Magnitude > c.KeepDistance
+	-- Course (GuardStoreCatch) : droit sur le joueur, sans distance gardée (ou jusqu'au dernier endroit vu) ; un meuble
+	-- barre son corps : il le contourne (un chemin, refait au plus toutes les RETURN_PATH_INTERVAL s).
+	local goal = if run then Vector3.new(runAim.X, position.Y - guard.rootHeight, runAim.Z) else Vector3.new(aim.X, position.Y - guard.rootHeight, aim.Z)
+	local far = (if run then flat(runAim - position) else toward).Magnitude > (if run then run.keep else c.KeepDistance)
+	local direct = far
 	if direct then
 		local nav: any = GuardService._NavOn()
 		if nav then
 			direct = not nav.Forced(guard, now) and nav.Clear(guard, goal)
 		else
-			local to = Vector3.new(aim.X, position.Y, aim.Z)
+			local to = Vector3.new(goal.X, position.Y, goal.Z)
 			local knee = Vector3.new(0, guard.rootHeight - KNEE_HEIGHT, 0)
 			direct = clearLine(position, to) and clearLine(position - knee, to - knee)
 		end
@@ -6608,13 +6711,174 @@ GuardService._NoticeStep = function(guard: Guard, now: number, dt: number): bool
 			rec.holding = false
 			playGait(guard, c.Gait)
 		end
+		if run then
+			guard.waypoints = nil
+		end
 		moveTo(guard, goal)
+	elseif run and far then
+		if rec.holding ~= false then
+			rec.holding = false
+			playGait(guard, c.Gait)
+		end
+		local nav: any = GuardService._NavOn()
+		if (nav == nil or guard.waypoints == nil or nav.WantsRepath(guard)) and now >= guard.nextPathAt and not guard.computing then
+			guard.nextPathAt = now + RETURN_PATH_INTERVAL
+			computePath(guard, goal)
+		end
+		followPath(guard, goal, nav ~= nil)
 	elseif rec.holding ~= true then
 		rec.holding = true
 		stop(guard)
 		guard.anims:Stop(c.Gait)
 	end
 	return true
+end
+-- Cantin 08/12 (Features.GuardStoreCatch, Guard/StoreRun) : vitesse de la course du vigile de ronde sur `player`, s'il
+-- s'applique (interrupteur allumé, vigile de jour, joueur présent, ni poursuivi, ni attrapé, ni dans sa cinématique, sans
+-- objet) : max(trot, base de la poursuite de sa zone, marche du joueur) + ExtraSpeed. Sinon nil.
+GuardService._StoreRunSpeed = function(guard: Guard, player: Player): (number?, BasePart?, Humanoid?)
+	local storeRun: any = GuardService._StoreRun
+	if storeRun == nil or not storeRun.CatchOn() or guard.kind ~= "Day" or guard.driver ~= nil or GuardService._Notice == nil then
+		return nil, nil, nil
+	end
+	if player.Parent ~= Players or chasedBy[player] ~= nil or stunTokens[player] ~= nil or RevealState.IsProtected(player) then
+		return nil, nil, nil
+	end
+	local root, humanoid = bodyOf(player)
+	if root == nil or humanoid == nil then
+		return nil, nil, nil
+	end
+	local okCarry, carrying = pcall(CarryService.IsCarrying, player)
+	if not okCarry or carrying == true then
+		return nil, nil, nil -- porteur d'un objet : la poursuite d'aujourd'hui
+	end
+	local zone = Zones[guard.zone]
+	local base = if isPositiveNumber(guard.speed) then guard.speed elseif zone then zone.GuardSpeed else 0
+	if zone ~= nil and Chase.V3.PanelBase == true and GuardService._V3Kind(guard) and isPositiveNumber(zone.PanelCarrySpeed) then
+		base = zone.PanelCarrySpeed -- option A (29/11) : la base de la poursuite V3
+	end
+	return storeRun.Speed(GuardService._Notice.Config().TrotSpeed, base, humanoid.WalkSpeed), root, humanoid
+end
+-- La course de ce pas (nil : pas de course) : cible, vitesse, point visé (sa place actuelle s'il a été vu au contrôle
+-- d'il y a StoreCatch.SeenFresh s au plus, sinon le dernier endroit vu) et distance où il s'arrête (0 sur le joueur vu,
+-- Inspect.ArriveDistance sur le dernier endroit vu).
+GuardService._StoreRunFor = function(guard: Guard, rec: any, now: number): StoreRunStep?
+	local target: Player? = rec.target
+	if target == nil or rec.lastSeen == nil then
+		return nil
+	end
+	local speed, root, humanoid = GuardService._StoreRunSpeed(guard, target)
+	if speed == nil or root == nil or humanoid == nil then
+		return nil
+	end
+	local cfg = GuardService._StoreRun.Catch()
+	local fresh = rec.seen == true and now - rec.lastSeenAt <= cfg.SeenFresh
+	local inspectCfg: any = if GuardService._Inspect then GuardService._Inspect.Config() else nil
+	return {
+		player = target,
+		root = root,
+		humanoid = humanoid,
+		speed = speed,
+		aim = if fresh then root.Position else rec.lastSeen,
+		seen = fresh,
+		keep = if fresh then 0 elseif inspectCfg and isPositiveNumber(inspectCfg.ArriveDistance) then inspectCfg.ArriveDistance else 1.5,
+		steer = cfg.SteerInterval,
+	}
+end
+-- Départ de la course (fin du Notice) : relevé du contact remis à neuf, ligne [VigieCourse].
+GuardService._StoreRunStart = function(guard: Guard, rec: any, run: StoreRunStep, now: number)
+	local states = GuardService._StoreRunStates
+	local state = states[guard.model]
+	if state == nil then
+		state = {}
+		states[guard.model] = state
+	end
+	GuardService._StoreRun.Forget(state)
+	state.startedAt = now
+	state.heldLogged = false
+	local player: Player = run.player
+	local zone = Zones[guard.zone]
+	GuardService._StoreRun.Log("[VigieCourse]", string.format("%s : DÉPART, court droit sur %s à %.1f studs/s (trot %.1f, base %.1f, marche du joueur %.1f), à %.1f studs, %.2f s après l'avoir remarqué",
+		guard.label, player.Name, run.speed, GuardService._Notice.Config().TrotSpeed, if zone then zone.GuardSpeed else -1, run.humanoid.WalkSpeed,
+		flat(run.root.Position - guard.root.Position).Magnitude, now - rec.since))
+end
+-- Contact de la course (règle de la poursuite) : sur la place où le joueur voit le vigile (Guard/ClientView.Seen, quand
+-- les vigiles le traversent ; sinon la vraie place et la portée du vigile), de face à la portée de contact, à l'épaule le
+-- corps balayé, jamais à travers un mur (CatchReach.CanTouch). Touché : la capture d'un vigile de magasin (catch :
+-- ragdoll, étourdissement, magasin fermé pour lui et sortie), rien à perdre. Rend true s'il est attrapé.
+GuardService._StoreRunCatch = function(guard: Guard, rec: any, run: StoreRunStep, now: number): boolean
+	local storeRun: any = GuardService._StoreRun
+	local view: any = GuardService._ClientView
+	local player: Player = run.player
+	local targetRoot: BasePart = run.root
+	local ghosted = view ~= nil and view.Active(targetRoot) == true
+	local seenAt: Vector3 = if ghosted then view.Seen(guard.root, player, now) else guard.root.Position
+	local catchDistance = Balance.Guard.CatchDistance
+	local contactCfg = Chase.ClientView.ContactReach
+	local front = if ghosted and isPositiveNumber(contactCfg) then math.min(contactCfg :: number, catchDistance) else catchDistance
+	local states = GuardService._StoreRunStates
+	local state = states[guard.model]
+	if state == nil then
+		state = { startedAt = now, heldLogged = false }
+		states[guard.model] = state
+	end
+	local side: number = storeRun.SideReach(state, guard.model, front)
+	local touch, how, distance = storeRun.Contact(state, seenAt, targetRoot.Position, front, side, now)
+	if not touch then
+		return false
+	end
+	local can = CatchReach.CanTouch(seenAt, targetRoot, rayParams)
+	if not can then
+		if state.wallLogAt == nil or now - state.wallLogAt >= 0.5 then
+			state.wallLogAt = now
+			storeRun.Log("[VigieCourse]", string.format("%s : contact de %s à %.1f studs refusé, un mur entre eux", guard.label, player.Name, distance))
+		end
+		return false
+	end
+	storeRun.Log("[VigieCourse]", string.format("%s : ATTRAPÉ (%s) %s à %.1f studs de la place où il voit le vigile (vrai vigile à %.1f, portée de face %.1f, épaule %.1f), course de %.2f s, sans objet : capture et sortie du magasin",
+		guard.label, how, player.Name, distance, flat(targetRoot.Position - guard.root.Position).Magnitude, front, side, now - (state.startedAt or now)))
+	log(`{guard.label} : {player.Name} attrapé sans objet ({how}, GuardStoreCatch)`)
+	storeRun.Forget(state)
+	GuardService._Notice.Reset(rec)
+	GuardService._InspectReset(guard)
+	guard.ejectFrom = nil
+	catch(guard, player)
+	return true
+end
+-- Jauge pleine de `target` pendant que le vigile court sur lui (GuardStoreCatch) : true, pas de poursuite d'intrus.
+GuardService._StoreRunHolds = function(guard: Guard, target: Player, now: number): boolean
+	local rec = GuardService._Notices[guard.model]
+	if rec == nil or rec.phase == "Idle" or rec.target ~= target or GuardService._StoreRunFor(guard, rec, now) == nil then
+		return false
+	end
+	local states = GuardService._StoreRunStates
+	local state = states[guard.model]
+	if state == nil then
+		state = { startedAt = now, heldLogged = false }
+		states[guard.model] = state
+	end
+	if state.heldLogged ~= true then
+		state.heldLogged = true
+		GuardService._StoreRun.Log("[VigieCourse]", `{guard.label} : jauge pleine de {target.Name} : il continue sa course pour l'attraper (pas de poursuite d'intrus)`)
+	end
+	return true
+end
+-- Cantin 08/12 (Features.GuardLostSearch, Guard/StoreRun) : la recherche d'un joueur repéré puis perdu (nil : coupée) :
+-- vitesse (celle de la course sur ce joueur, sinon celle du trot), animation, distance au coin, durée du regard.
+GuardService._SearchSpec = function(guard: Guard, player: Player?): any
+	local storeRun: any = GuardService._StoreRun
+	if storeRun == nil or GuardService._Notice == nil or not storeRun.SearchOn() then
+		return nil
+	end
+	local s = storeRun.Search()
+	local speed: number? = if player then (GuardService._StoreRunSpeed(guard, player)) else nil
+	return {
+		speed = speed or GuardService._Notice.Config().TrotSpeed,
+		gait = s.Gait,
+		standOff = s.StandOff,
+		look = s.GiveUpTime,
+		run = speed ~= nil,
+	}
 end
 -- Relevé [GuardNotice] : l'état du vigile pour ce joueur.
 GuardService._NoticeStateOf = function(guard: Guard, gauge: any, player: Player, t: number): string
