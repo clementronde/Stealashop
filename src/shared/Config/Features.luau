@@ -1270,6 +1270,15 @@ local Features = {
 	RobuxPriceStrict = false,
 	-- L-617 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	RobuxPriceStrictDev = true,
+	-- L-583 (plan de sortie, section 6 : objets payants au hasard ; Roblox demande les chances avant l'achat) : un bouton
+	-- « Chances » (ChancesButton de Clément, sinon un bouton gris du code) sur chaque offre Robux qui change ou donne
+	-- quelque chose au hasard (×2, ×4, ×8 Server Luck, ×3 Luck, caisse exclusive) ouvre la vue « Détails des chances »
+	-- (Controllers/RobuxShop/ChanceView, écran UI_ChanceDetails) : les vraies chances en %, maintenant → après l'achat →
+	-- quand le boost tournera, toutes lues dans Shared/ChanceDetails. Monetization.ChanceView. Éteint en PROD (décision
+	-- C2) ; false = comme avant (aucun bouton ni écran).
+	ChanceDetailsView = false,
+	-- L-583 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ChanceDetailsViewDev = true,
 	-- L-577 (Clément, 01/12) : récompenses du jour v2 (Config/Rewards.DailyV2) : J2 = le colis Épique, J7 = colis de zone NextZone (a598), J5 = une
 	-- arme (Kind « Tool », V0 Sledgehammer ; déjà possédée : son prix en argent, Rewards.ToolOwnedCash). RewardService et
 	-- RewardsController lisent Rewards.Daily. Éteint en PROD (décision C2) ; false = le calendrier d'avant, exactement.

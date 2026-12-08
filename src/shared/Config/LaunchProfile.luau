@@ -22,7 +22,7 @@ local LaunchProfile = {
 		TableCommit = "10472808",
 		Exceptions = "tools/ironix/profil-lancement.exceptions.tsv",
 		Plan = "docs/claude/plan-de-sortie.md",
-		BaseCommit = "fefe6c4b", -- commit sur lequel le script a tourné (le module est dans le suivant)
+		BaseCommit = "53fe4282", -- commit sur lequel le script a tourné (le module est dans le suivant)
 	},
 	-- Empreinte du contenu des profils (FNV-1a 32 bits), recalculée en jeu : un module retouché à la main se voit.
 	Fingerprint = "d59169e5",
@@ -293,7 +293,7 @@ local LaunchProfile = {
 	-- Lignes du tableau ou des exceptions sans interrupteur dans Config/Features, le jour de la génération.
 	NoSwitch = {} :: { string },
 	-- Interrupteurs de Config/Features absents du tableau et des exceptions, le jour de la génération : X du fichier.
-	NotInTable = {"SkillTreeBonusText", "RemoteGuards", "NightFreezeFix", "BigMoneySafe", "ShutdownCashSafe", "SilentFailFix"} :: { string },
+	NotInTable = {"SkillTreeBonusText", "ChanceDetailsView", "RemoteGuards", "NightFreezeFix", "BigMoneySafe", "ShutdownCashSafe", "SilentFailFix"} :: { string },
 	-- Fonctions du tableau sans choix à faire (déjà allumées en PROD) : X du fichier.
 	Untouched = {
 		"RobuxShopPreview",
@@ -334,8 +334,8 @@ local LaunchProfile = {
 		TableBlank = 50,
 		On = 150,
 		Off = 45,
-		Switches = 426, -- lignes de Config/Features le jour de la génération
-		Functions = 230, -- une paire X / XDev compte pour une fonction
+		Switches = 428, -- lignes de Config/Features le jour de la génération
+		Functions = 231, -- une paire X / XDev compte pour une fonction
 	},
 }
 

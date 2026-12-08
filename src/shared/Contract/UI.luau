@@ -1346,6 +1346,12 @@ do
 	-- L-617 (Features.TrainingTierPicker) : « View all tiers », montré sur la seule carte Training (caché ailleurs) ; nom
 	-- proposé à Clément, pas encore livré.
 	table.insert(elements, { Path = "GamepassesSection.Grid.Template.TiersButton", Class = BUTTON, Optional = true, Note = "un bouton gris du code « View all tiers » sur la carte Training (L-617)" })
+	-- L-583 (Features.ChanceDetailsView) : « Odds », montré sur les offres au hasard seulement (×2, ×4, ×8 Server Luck, ×3 Luck
+	-- dans BoostsSection ; caché ailleurs) et sur la caisse exclusive ; nom proposé à Clément, pas encore livré.
+	for _, section in { "GamepassesSection", "BoostsSection", "CashSection" } do
+		table.insert(elements, { Path = `{section}.Grid.Template.ChancesButton`, Class = BUTTON, Optional = true, Note = "un bouton gris du code « Odds » sur les cartes au hasard (L-583)" })
+	end
+	table.insert(elements, { Path = "Crate.ChancesButton", Class = BUTTON, Optional = true, Note = "un bouton gris du code « Odds » en haut à droite de la caisse (L-583)" })
 	table.insert(elements, { Path = "Featured", Class = "GuiObject", Optional = true, Note = "pas de pack de départ dans la v2" })
 	table.insert(elements, { Path = "Featured.BuyButton", Class = BUTTON, Optional = true, Note = "le pack de départ ne s'achète pas" })
 	table.insert(elements, { Path = "Featured.Timer", Optional = true, Note = "le temps restant du pack de départ n'est pas écrit" })
@@ -1857,6 +1863,57 @@ table.insert(UI.Screens, {
 		{ Path = "Root.List.Template.BuyButton", Class = BUTTON },
 		{ Path = "Root.List.Template.BuyButton.Price", Class = "TextLabel", Optional = true, Note = "le prix s'écrit sur BuyButton (TextButton)" },
 		{ Path = "Root.CloseButton", Class = BUTTON, Optional = true, Note = "la vue se ferme avec la boutique seulement" },
+	} :: { Element },
+})
+
+-- L-583 (Features.ChanceDetailsView / ChanceDetailsViewDev ; RobuxShopController, Controllers/RobuxShop/ChanceView ; plan de
+-- sortie section 6) : vue « Détails des chances » d'une offre au hasard, ouverte par « Odds » (ChancesButton) AVANT l'achat.
+-- Noms proposés à Clément en L-583 (Root.Title, BoxTabs, Shelf, Rarities, Items, Close), plus Note, ZoneBar, Columns,
+-- Heading et WhenActive : écran facultatif (absent ou incomplet, une version grise construite par le code aux mêmes noms). Le
+-- code montre et cache l'écran (Enabled) et les éléments, écrit tous les textes (chances en %, de Shared/ChanceDetails),
+-- clone chaque Template (Box_<Rareté>, Shelf_<Rareté>, Rarity_<Rareté>, Item_<ItemId>) et pose l'attribut Selected sur
+-- l'onglet de la caisse montrée.
+table.insert(UI.Screens, {
+	Name = "UI_ChanceDetails",
+	Class = "ScreenGui",
+	Optional = true,
+	Elements = {
+		{ Path = "Root", Class = "GuiObject" },
+		{ Path = "Root.Title", Class = "TextLabel", Optional = true, Note = "pas de titre « Real chances (%) · <offre> »" },
+		{ Path = "Root.Note", Class = "TextLabel", Optional = true, Note = "ni la file de la Server Luck (« takes over next », « is queued ») ni la durée" },
+		{ Path = "Root.ZoneBar", Class = "GuiObject", Optional = true, Note = "pas de choix de zone : la zone du joueur, sinon la zone 1" },
+		{ Path = "Root.ZoneBar.PrevButton", Class = BUTTON, Optional = true, Note = "pas de zone précédente" },
+		{ Path = "Root.ZoneBar.NextButton", Class = BUTTON, Optional = true, Note = "pas de zone suivante" },
+		{ Path = "Root.ZoneBar.ZoneName", Class = "TextLabel", Optional = true, Note = "la zone montrée n'est pas écrite" },
+		{ Path = "Root.Columns", Class = "GuiObject", Optional = true, Note = "pas de titres de colonnes" },
+		{ Path = "Root.Columns.Now", Class = "TextLabel", Optional = true, Note = "pas de titre « Now »" },
+		{ Path = "Root.Columns.After", Class = "TextLabel", Optional = true, Note = "pas de titre « After buying »" },
+		{ Path = "Root.Columns.WhenActive", Class = "TextLabel", Optional = true, Note = "pas de titre « When your ×N is active »" },
+		{ Path = "Root.BoxTabs", Class = "GuiObject", Optional = true, Note = "une seule caisse montrée (la plus fréquente en rayon)" },
+		{ Path = "Root.BoxTabs.Template", Class = BUTTON, Template = true, Optional = true, Note = "une seule caisse montrée" },
+		{ Path = "Root.BoxTabs.Template.BoxName", Class = "TextLabel", Optional = true, Note = "le nom s'écrit sur le bouton (TextButton)" },
+		{ Path = "Root.Shelf", Class = "GuiObject", Optional = true, Note = "pas de ligne « Rayons » sur les fiches Server Luck" },
+		{ Path = "Root.Shelf.Heading", Class = "TextLabel", Optional = true, Note = "pas de mention « les colis déjà en rayon gardent leur rareté »" },
+		{ Path = "Root.Shelf.Template", Class = "GuiObject", Template = true, Optional = true, Note = "pas de ligne « Rayons »" },
+		{ Path = "Root.Shelf.Template.BoxName", Class = "TextLabel", Optional = true, Note = "pas de ligne « Rayons »" },
+		{ Path = "Root.Shelf.Template.Now", Class = "TextLabel", Optional = true, Note = "pas de ligne « Rayons »" },
+		{ Path = "Root.Shelf.Template.After", Class = "TextLabel", Optional = true, Note = "pas de colonne « après l'achat »" },
+		{ Path = "Root.Shelf.Template.WhenActive", Class = "TextLabel", Optional = true, Note = "pas de colonne « quand il sera actif »" },
+		{ Path = "Root.Rarities", Class = "GuiObject" },
+		{ Path = "Root.Rarities.Heading", Class = "TextLabel", Optional = true, Note = "la caisse montrée n'est pas nommée" },
+		{ Path = "Root.Rarities.Template", Class = "GuiObject", Template = true },
+		{ Path = "Root.Rarities.Template.RarityName", Class = "TextLabel" },
+		{ Path = "Root.Rarities.Template.Now", Class = "TextLabel" },
+		{ Path = "Root.Rarities.Template.After", Class = "TextLabel", Optional = true, Note = "pas de colonne « après l'achat »" },
+		{ Path = "Root.Rarities.Template.WhenActive", Class = "TextLabel", Optional = true, Note = "pas de colonne « quand il sera actif »" },
+		{ Path = "Root.Items", Class = "GuiObject" },
+		{ Path = "Root.Items.Heading", Class = "TextLabel", Optional = true, Note = "la caisse montrée n'est pas nommée" },
+		{ Path = "Root.Items.Template", Class = "GuiObject", Template = true },
+		{ Path = "Root.Items.Template.ItemName", Class = "TextLabel" },
+		{ Path = "Root.Items.Template.Now", Class = "TextLabel" },
+		{ Path = "Root.Items.Template.After", Class = "TextLabel", Optional = true, Note = "pas de colonne « après l'achat »" },
+		{ Path = "Root.Items.Template.WhenActive", Class = "TextLabel", Optional = true, Note = "pas de colonne « quand il sera actif »" },
+		{ Path = "Root.Close", Class = BUTTON, Optional = true, Note = "la vue se ferme avec la boutique seulement" },
 	} :: { Element },
 })
 
