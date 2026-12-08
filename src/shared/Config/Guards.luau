@@ -354,6 +354,11 @@ local Guards = {
 		LostSeconds = 3, -- V0 Cantin 08/12 : le « ? » rouge se vide en ce temps après la perte de vue ; vide : il abandonne (s ; remplace Search.GiveUpTime)
 		CalmColor = Color3.fromRGB(160, 160, 168), -- V0 : « ? » gris (il ne l'a pas vu)
 		LostColor = Color3.fromRGB(235, 45, 40), -- V0 : « ? » rouge (il le cherche)
+		-- Cantin 08/12 (« une petite icône de loupe au-dessus de sa tête, pour comprendre qu'il cherche ») : au calme, la loupe
+		-- remplace le « ? » gris. SearchName : l'élément de la bulle de Clément (BB_GuardAlert) qui la porte, s'il le livre ;
+		-- sinon une version de secours du code (SearchText en CalmColor, à la place et à la taille de Mark).
+		SearchName = "Search", -- V0 : nom proposé à Clément (un ImageLabel ou un Frame dans BB_GuardAlert)
+		SearchText = "🔍", -- V0 : la loupe de secours (emoji)
 	},
 
 	-- V0 Cantin 08/12 (Features.GuardRunUnstick / GuardRunUnstickDev ; GuardService._Unstick) : course vers un joueur repéré.

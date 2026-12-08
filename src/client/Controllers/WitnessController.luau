@@ -40,7 +40,10 @@
 --
 -- Cantin 08/12 (Features.GuardSignsV2, avec StoreStealth ; Config/Guards.Signs ; lu à chaque pas) : les signes du vigile de
 -- ronde chez CE joueur suivent l'état posé par le serveur (GuardSign_<UserId>, Guard/StoreRun) :
---   Calm     « ? » gris et vide (Mark.Back teinté Signs.CalmColor sur la copie) : il ne l'a pas vu ;
+--   Calm     loupe (Cantin 08/12 : « quand le vigile ne fait rien, il est en train de chercher s'il n'y a pas quelqu'un […]
+--            une petite icône de loupe au-dessus de sa tête ») : l'élément Signs.SearchName de la bulle de Clément s'il le
+--            livre, sinon une version de secours du code (TextLabel Signs.SearchText, Signs.CalmColor, à la place et à la
+--            taille de Mark) ; Mark et Alert cachés : il ne l'a pas vu ;
 --   Spotted  « ! » (Alert, T.51 puis T.52) : il l'a vu et court pour l'attraper ;
 --   Lost     « ? » rouge (FillMark en Signs.LostColor) plein, qui se vide d'après GuardLostAt_<UserId> (heure du serveur)
 --            et GuardLostFor (durée) : il le cherche ; vide : perdu, il reprend sa ronde (Calm) ;
@@ -127,6 +130,7 @@ type Bubble = {
 	v2At: number, -- os.clock de son arrivée
 	v2Tint: boolean, -- Mark.Back teinté en gris (Calm)
 	v2BackColor: Color3?, -- couleur d'origine de Mark.Back
+	search: GuiObject?, -- Cantin 08/12 : la loupe (Signs.SearchName de Clément, sinon celle du code)
 }
 
 -- Les copies du flash dans le téléphone d'un témoin (L-172).
@@ -338,6 +342,7 @@ local function createBubble(model: Model): Bubble?
 		v2At = 0,
 		v2Tint = false,
 		v2BackColor = nil,
+		search = nil,
 	}
 	if outline then
 		outline.Visible = false -- le contour de Clément ne se montre que pendant la recherche
@@ -660,6 +665,42 @@ local function tintBack(bubble: Bubble, color: Color3?)
 	bubble.v2Tint = color ~= nil
 end
 
+-- Cantin 08/12 : la loupe du calme : Signs.SearchName dans la copie (Clément), sinon une version de secours du code,
+-- posée une fois à la place et à la taille de Mark.
+local function searchIcon(bubble: Bubble): GuiObject?
+	local found = bubble.search
+	if found ~= nil and found.Parent ~= nil then
+		return found
+	end
+	local name = if type(SIGNS.SearchName) == "string" then SIGNS.SearchName else "Search"
+	local own = guiChild(bubble.gui, name)
+	if own ~= nil then
+		bubble.search = own
+		return own
+	end
+	local mark = bubble.mark
+	local label = Instance.new("TextLabel")
+	label.Name = name .. "_Code"
+	label.BackgroundTransparency = 1
+	label.Text = if type(SIGNS.SearchText) == "string" then SIGNS.SearchText else "?"
+	label.TextScaled = true
+	label.TextColor3 = SIGNS.CalmColor
+	label.Font = Enum.Font.GothamBold
+	if mark then
+		label.Size = mark.Size
+		label.Position = mark.Position
+		label.AnchorPoint = mark.AnchorPoint
+		label.ZIndex = mark.ZIndex
+		label.Parent = mark.Parent
+	else
+		label.Size = UDim2.fromScale(1, 1)
+		label.Parent = bubble.gui
+	end
+	sayOnce("searchIcon", `{name} absent de la bulle du vigile : loupe de secours du code (« {label.Text} »)`)
+	bubble.search = label
+	return label
+end
+
 -- Le signe V2 de ce vigile pour ce joueur.
 local function showSignV2(bubble: Bubble, model: Model, sign: string, serverNow: number, clock: number)
 	if bubble.v2Sign ~= sign then
@@ -671,16 +712,31 @@ local function showSignV2(bubble: Bubble, model: Model, sign: string, serverNow:
 		end
 	end
 	if sign == "Spotted" then
+		if bubble.search then
+			bubble.search.Visible = false
+		end
 		if bubble.v2Tint then
 			tintBack(bubble, nil)
 		end
 		showAlert(bubble, clock - bubble.v2At)
 		return
 	end
+	local search = searchIcon(bubble)
 	if sign == "Calm" then
-		tintBack(bubble, SIGNS.CalmColor)
-		showMark(bubble, 0, clock)
+		-- Cantin 08/12 : la loupe (il cherche s'il y a quelqu'un), à la place du « ? » gris.
+		if bubble.mark then
+			bubble.mark.Visible = false
+		end
+		if bubble.alert then
+			bubble.alert.Visible = false
+		end
+		if search then
+			search.Visible = true
+		end
 		return
+	end
+	if search then
+		search.Visible = false
 	end
 	-- Lost : « ? » rouge plein qui se vide pendant GuardLostFor s depuis GuardLostAt_<UserId>.
 	if bubble.v2Tint then
@@ -706,6 +762,9 @@ local function clearSignV2(bubble: Bubble)
 		return
 	end
 	bubble.v2Sign = nil
+	if bubble.search then
+		bubble.search.Visible = false
+	end
 	if bubble.v2Tint then
 		tintBack(bubble, nil)
 	end

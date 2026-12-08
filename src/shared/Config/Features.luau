@@ -146,8 +146,8 @@ local Features = {
 	-- qu'il ne t'a plus en vue, c'est le point d'interrogation qui reprend, rempli de rouge à fond, et qui baisse petit à
 	-- petit […] pendant le temps où il ne te voit plus. Il continue à courir dans ta direction tant qu'il ne t'a pas perdu » ;
 	-- avec GuardStoreCatch, GuardLostSearch et StoreStealth) : signes du vigile de ronde par joueur du magasin (Guard/StoreRun
-	-- côté serveur, GuardService._SignsV2 ; WitnessController chez le joueur ; Config/Guards.Signs) : « ? » gris tant qu'il
-	-- ne l'a pas vu ; vu dans la lumière : « ! » et course tout de suite (sans jauge de soupçon ni temps pour se tourner) ;
+	-- côté serveur, GuardService._SignsV2 ; WitnessController chez le joueur ; Config/Guards.Signs) : loupe au-dessus de sa
+	-- tête tant qu'il ne l'a pas vu (Cantin 08/12 : « une petite icône de loupe […] pour comprendre qu'il cherche ») ; vu dans la lumière : « ! » et course tout de suite (sans jauge de soupçon ni temps pour se tourner) ;
 	-- perdu de vue : « ? » rouge plein qui se vide en Signs.LostSeconds s pendant qu'il court au dernier endroit vu puis
 	-- cherche ; revu : « ! » et course ; vidé : perdu, ronde, « ? » gris. Remplace GuardStateReadable (Seen, Searching,
 	-- GaveUp) et Search.GiveUpTime pour ce vigile. Lu à chaque contrôle et à chaque image (Shared/LiveFeatures). Éteint en
