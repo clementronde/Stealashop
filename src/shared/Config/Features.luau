@@ -616,6 +616,14 @@ local Features = {
 	UnboxSmokeClear = false,
 	-- Cantin (08/12) : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
 	UnboxSmokeClearDev = true,
+	-- Cantin (08/12, « cacher le vigile, et éventuellement les autres joueurs, en local pour la personne qui a
+	-- l'animation d'ouverture ») : pendant sa cinématique d'ouverture (HUD masqué, jusqu'à Land), l'ouvreur ne voit plus
+	-- les vigiles (lampe et cône compris), les autres joueurs ni les témoins proches ; tout est rendu à la fin ; un vigile
+	-- qui le repère réapparaît aussitôt (HideOthersController, Config/Reveal.HideOthers). Local, rien côté serveur. Lu à
+	-- chaque ouverture (Config/LiveFeatures.Hot). Interrupteur PROD (partout) : false (règle C2) ; false = comme avant.
+	UnboxHideOthers = false,
+	-- Cantin (08/12) : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
+	UnboxHideOthersDev = true,
 	-- L-601 (Clément 02/12 : « la boîte doit être proportionnelle à l'item ») : avec l'espacement v2 (UnboxSpacingV2), le
 	-- colis grossi de l'ouverture vise la taille de l'objet qui en sort (plus grand côté à sa taille de révélation ×
 	-- Config/Unbox.New.BoxFit.Ratio), jamais plus gros qu'avant ni plus petit que le colis du rayon (Reveal/Unbox.growTarget).
