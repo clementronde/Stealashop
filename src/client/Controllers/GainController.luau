@@ -240,6 +240,12 @@ local POPS: any = if treadmillFx and GainPops and treadmillFx.GainPops and tread
 	else nil
 -- a507 (L-476) : largeur de Row.Amount à celle de son texte (Shared/GainFit ; facultatif : bancs plus anciens).
 local GainFit: any = optionalModule(Shared, "GainFit")
+-- Cantin (08/12) : rythme du tapis (Features.TreadmillRhythm, lu à chaque gain par Shared/LiveFeatures ;
+-- Config/TreadmillFX.Rhythm, Shared/TreadmillRhythm, TreadmillRhythmController). Modules facultatifs (bancs plus
+-- anciens) : absents, l'affichage d'avant.
+local RHYTHM: any = if treadmillFx and type(treadmillFx.Rhythm) == "table" then treadmillFx.Rhythm else nil
+local RhythmLogic: any = optionalModule(Shared, "TreadmillRhythm")
+local LiveFeatures: any = optionalModule(Shared, "LiveFeatures")
 
 -- Vague 59 (a192) : gains ponctuels qui volent (Config/HeistFeel.BillFly).
 local BILL = HeistFeel.BillFly
@@ -298,6 +304,8 @@ local placed: { [string]: boolean }? = nil -- vague 63 : uids exposés à la der
 -- Vague 65 (a215) : Vitesse de bulle annoncée (NoteBubble) et pas encore vue monter, et l'heure de l'annonce.
 local bubblePending = 0
 local bubbleAt = -math.huge
+-- Cantin (08/12) : TreadmillRhythmController (rythme du tapis), lu au Start ; absent : l'affichage d'avant.
+local rhythm: any = nil
 local warned: { [string]: boolean } = {}
 
 local function warnOnce(key: string, message: string)
@@ -854,6 +862,141 @@ end
 -- Pour les bancs : décalages des apparitions encore visibles et copies du son en cours.
 function GainController.GetPops(): { Offsets: { Vector3 }, Voices: number }
 	return { Offsets = livePops(), Voices = popVoices }
+end
+
+------------------------------------------------------------------------------
+-- Rythme du tapis (Cantin, 08/12 ; Config/TreadmillFX.Rhythm, TreadmillRhythmController)
+------------------------------------------------------------------------------
+
+local rhythmVoices = 0 -- copies du son du rythme en cours (au plus Rhythm.Sound.MaxVoices)
+local rhythmSoundAt = -math.huge -- dernier son du rythme (au plus un toutes les Rhythm.Sound.MinGap s)
+local rhythmTemplate: Sound? = nil
+local rhythmTemplateLooked = false
+
+-- Le son d'une apparition du rythme : Assets/Sounds/<Rhythm.Sound.Name>, sans mitrailler (MinGap, MaxVoices).
+local function rhythmSound()
+	local spec = if RHYTHM then RHYTHM.Sound else nil
+	local now = os.clock()
+	if spec == nil or rhythmVoices >= spec.MaxVoices or now - rhythmSoundAt < spec.MinGap then
+		return
+	end
+	if not rhythmTemplateLooked then
+		rhythmTemplateLooked = true
+		local assets = ReplicatedStorage:FindFirstChild("Assets")
+		local folder = if assets then assets:FindFirstChild("Sounds") else nil
+		local found = if folder then folder:FindFirstChild(spec.Name, true) else nil
+		rhythmTemplate = if found and found:IsA("Sound") then found :: Sound else nil
+		if rhythmTemplate == nil then
+			warnOnce("rhythmSound", `[Gains] son {spec.Name} absent d'Assets/Sounds : rythme du tapis muet`)
+		end
+	end
+	local template = rhythmTemplate
+	if template == nil then
+		return
+	end
+	rhythmSoundAt = now
+	local sound = template:Clone()
+	sound.Volume = template.Volume * spec.VolumeScale
+	sound.PlaybackSpeed = template.PlaybackSpeed * (1 + (random:NextNumber() * 2 - 1) * spec.PitchJitter)
+	sound.Parent = game:GetService("SoundService")
+	rhythmVoices += 1
+	local done = false
+	local function finish()
+		if done then
+			return
+		end
+		done = true
+		rhythmVoices -= 1
+		sound:Destroy()
+	end
+	sound.Ended:Once(finish)
+	task.delay(math.max(template.TimeLength, 0) + 2, finish) -- son jamais chargé : la voix est rendue quand même
+	sound:Play()
+end
+
+-- Couleur des gains Speed : attribut SpeedColor de BB_Gain (Clément), sinon UiMotion.FloatGain.Colors.Speed.
+function GainController.SpeedColor(): Color3
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local folder = if assets then assets:FindFirstChild("UI") else nil
+	local template = if folder then folder:FindFirstChild(GAIN_TEMPLATE) else nil
+	local value = if template then template:GetAttribute(`{SPEED.Name}Color`) else nil
+	if typeof(value) == "Color3" then
+		return value
+	end
+	return (FLOAT.Colors :: { [string]: Color3 })[SPEED.Name] or Color3.new(1, 1, 1)
+end
+
+-- Une apparition du rythme : copie de BB_Gain (icône et couleur Speed, sans « ×N », comme a480) posée au-dessus et un peu à
+-- gauche de la tête (StudsOffset, repère de la caméra), décalée de `lateral` studs (colonne) ; pop, montée et fondu de la
+-- vidéo (Shared/TreadmillRhythm.Pose). false si rien n'a pu s'afficher.
+function GainController.RhythmPop(text: string, lateral: number): boolean
+	local spec = RHYTHM
+	local logic = RhythmLogic
+	local root = rootPart()
+	local gui = playerGui()
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local folder = if assets then assets:FindFirstChild("UI") else nil
+	local template = if folder then folder:FindFirstChild(GAIN_TEMPLATE) else nil
+	if spec == nil or logic == nil or root == nil or gui == nil or template == nil or not template:IsA("BillboardGui") then
+		if template == nil then
+			warnOnce("template", `[Gains] ReplicatedStorage/Assets/UI/{GAIN_TEMPLATE} absent : pas de gain au tapis`)
+		end
+		return false
+	end
+	local billboard = (template :: BillboardGui):Clone()
+	local row = typed(billboard, "Row", "GuiObject") :: GuiObject?
+	local dressed = dressGain(billboard, template, SPEED, 0, text, true)
+	billboard.Adornee = root
+	billboard.StudsOffsetWorldSpace = Vector3.zero
+	local base = Vector3.new(-spec.Left + lateral, spec.Above, 0)
+	billboard.StudsOffset = base
+	if spec.Scale ~= 1 then
+		local s = billboard.Size
+		billboard.Size = UDim2.new(s.X.Scale * spec.Scale, s.X.Offset * spec.Scale, s.Y.Scale * spec.Scale, s.Y.Offset * spec.Scale)
+	end
+	local fades: { Fade } = {}
+	if dressed.amount then
+		table.insert(fades, { object = dressed.amount :: Instance, property = "TextTransparency", from = dressed.amount.TextTransparency })
+	end
+	if dressed.icon then
+		table.insert(fades, { object = dressed.icon :: Instance, property = "ImageTransparency", from = dressed.icon.ImageTransparency })
+	end
+	for _, descendant in billboard:GetDescendants() do
+		if descendant:IsA("UIStroke") then
+			table.insert(fades, { object = descendant :: Instance, property = "Transparency", from = (descendant :: UIStroke).Transparency })
+		end
+	end
+	local scale: UIScale? = nil
+	if row then
+		local made = Instance.new("UIScale")
+		made.Name = COPY_SCALE
+		made.Scale = 0
+		made.Parent = row
+		scale = made
+	end
+	billboard.Parent = gui
+	fitAmount(row, dressed.amount) -- a507 (L-476)
+	active.Gains += 1
+	local age = Instance.new("NumberValue")
+	age:GetPropertyChangedSignal("Value"):Connect(function()
+		local size, rise, fade = logic.Pose(spec, age.Value)
+		if scale then
+			scale.Scale = size
+		end
+		billboard.StudsOffset = base + Vector3.new(0, rise, 0)
+		for _, item in fades do
+			(item.object :: any)[item.property] = item.from + (1 - item.from) * fade
+		end
+	end)
+	local life = TweenService:Create(age, TweenInfo.new(spec.Life, Enum.EasingStyle.Linear), { Value = spec.Life })
+	life.Completed:Connect(function()
+		active.Gains -= 1
+		billboard:Destroy()
+		age:Destroy()
+	end)
+	life:Play()
+	rhythmSound()
+	return true
 end
 
 -- Un BB_Gain au plus par FloatGain.MinGap s et par sorte : les gains entre deux s'additionnent.
@@ -2390,6 +2533,17 @@ local function showPieces(amount: number, previous: number)
 	end
 end
 
+-- Cantin (08/12) : rythme du tapis allumé (Features.TreadmillRhythm en vigueur, Config/TreadmillFX.Rhythm,
+-- Shared/TreadmillRhythm et TreadmillRhythmController présents).
+local function rhythmOn(): boolean
+	local live = LiveFeatures
+	if RHYTHM == nil or RhythmLogic == nil or rhythm == nil or live == nil or type(rhythm.Deliver) ~= "function" then
+		return false
+	end
+	local ok, on = pcall(live.On, "TreadmillRhythm")
+	return ok and on == true
+end
+
 -- Vague 65 (a215) : la part de la hausse `amount` de Speed venue d'une bulle annoncée (NoteBubble) depuis moins de
 -- BubbleGain.Window s ; 0 sans annonce.
 local function takeBubble(amount: number): number
@@ -2412,7 +2566,7 @@ end
 -- seconde × N) ; avec les gains du tapis en Speed finale (a480, POPS), la bulle montre elle aussi la Speed gagnée,
 -- trail compris (comme le HUD), sans « ×N » de trail. Le versement ne change pas : seul l'affichage suit.
 local function showBubble(amount: number, previous: number)
-	local final = POPS ~= nil
+	local final = POPS ~= nil or rhythmOn()
 	local shown = if final then shownSpeed(previous + amount) - shownSpeed(previous) else amount
 	local text = string.format(BUBBLE_GAIN.Text, Format.short(shown))
 	if canFly() then
@@ -2479,6 +2633,9 @@ local function onTraining(kind: Kind)
 				end
 			end
 		end
+		if kind == SPEED and rhythmOn() and rhythm.Deliver(shownSpeed(amount)) then
+			return -- Cantin (08/12) : rythme du tapis (TreadmillRhythmController), la Speed finale défile
+		end
 		if kind == SPEED and POPS ~= nil and showPops(amount) then
 			return -- a480 : autour du joueur, dans le monde 3D
 		elseif kind == SPEED and TREAD ~= nil and CHUNKS > 1 then
@@ -2531,6 +2688,7 @@ function GainController.Start()
 	offline = sibling("OfflineController")
 	chase = sibling("ChaseController") -- vague 63 : aucun « +$/s » qui vole pendant une poursuite
 	collectFeel = sibling("CollectFeelController") -- a401 : chiffre relâché à l'arrivée des billets d'une plaque
+	rhythm = sibling("TreadmillRhythmController") -- Cantin (08/12) : rythme du tapis
 	-- a317 (L-299) : plaques vidées par le joueur local, et arrivée de leur premier billet au compteur.
 	if FLASH_ON then
 		local okSounds, sounds = pcall(function(): any

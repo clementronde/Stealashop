@@ -439,6 +439,17 @@ local Features = {
 	TreadmillGainPops = false,
 	-- a480 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev), comme les autres nouveautés.
 	TreadmillGainPopsDev = true,
+	-- Cantin (08/12 : « sur le tapis de course, je veux que les multiplicateurs se voient dans la fréquence des gains et
+	-- dans les foulées du personnage ») : le serveur publie le multiplicateur du tapis (attribut TreadmillMultiplier du
+	-- Player, TrainingService) ; le client fait défiler chaque crédit du serveur en apparitions régulières dont la cadence
+	-- suit le multiplicateur (plafond de lisibilité PC et téléphone, regroupées au-delà, même total), accélère les foulées
+	-- (vitesse de lecture de TreadmillRun), fait virer le perso à la couleur Speed à l'activation et montre « ×N » à
+	-- droite du compteur Speed pendant le bonus ; un changement prend effet au battement suivant (Config/TreadmillFX
+	-- .Rhythm, Shared/TreadmillRhythm, TreadmillRhythmController, GainController). Crédits du serveur inchangés. Lu à
+	-- chaque usage (Shared/LiveFeatures). Éteint en PROD (décision C2) ; false = l'affichage d'avant, exactement.
+	TreadmillRhythm = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TreadmillRhythmDev = true,
 	-- a472 (L-365 point 5, Clément 25/11) : le client prévoit le ramassage d'une de ses plaques (Shared/PadZone, la même
 	-- règle que le serveur) et joue le son Cash_Pad et le voile UI_CashFlash sans attendre le remote CashCollect
 	-- (Config/CashFlash.Predict, GainController) ; l'argent, le compteur et « +$X » restent ceux du serveur. Interrupteur
