@@ -10,6 +10,11 @@
 
 **Contrôle à chaque remplacement** : le chef entrant vérifie lui-même, avant toute action, qu'il retrouve dans ce fichier le point de reprise, l'ordre de travail, la preuve qui termine la tâche en cours, les règles en vigueur et les décisions qui restent à Cantin. S'il manque quelque chose, il le signale tout de suite à Cantin et le complète. Cantin n'a pas à demander ce contrôle.
 
+**EN COURS : 08/12 (reprise du matin)**
+- Cantin a validé les V0 de la nuit, sauf les récompenses d'aura : question à Clément (L-649). Le bâtiment des auras reste en boutique de trails (« Trail Shop », L-647).
+- Deux agents Opus en worktree, rien de poussé par eux : `a3ad0ea38ed7ace90` (libellés TRAILS / Trail Shop sous `AurasRemoved`, contrôles sauvegarde et Fire Axe ×8 au banc `auras`, analyse des 5 manques : perte d'achat ou récompense payée deux fois ?) ; `a0e1dd9426d5ff0e8` (L-648, 12 objets pirates au catalogue, V0 : chiffres des 12 anciens de la zone 2 rang par rang, anciens en réserve). À relire, fusionner (auras puis L-648 ou l'inverse : fichiers distincts), bancs ciblés, typecheck, pousser avec une ligne T-.
+- Nouvelle règle (mémoire `feedback-pr-test-analyzer`) : pr-test-analyzer sur tout changement d'argent, d'achats, de sauvegardes ou de récompenses.
+
 **POINT DE REPRISE ACTUEL : nuit du 07 au 08/12 (tout est intégré et poussé, suite complète verte, PC éteint ; à la reprise : V0 à annoncer, puis tests avec Cantin)**
 - **Sur main : `033d7cd4`** (et le commit de cette passation). Le code testé par la suite en cours est `af7f7b48` (arbre src `1f7761f3`) ; tout ce qui a suivi est docs seules. Détail du 07/12 : messages de commit, liaison L-628 à L-647 et T-607 à T-615.
 - **En cours : suite complète pour la publication TEST de Cantin.** `bash tools/ironix/bancs/lanceur/suite.sh lancer --repo /c/StealAShop`, lancée à 20 h 52 (`.lancements-bancs/20261207-205204-af7f7b48`, 418 scénarios, puis a171 seul en phase 2) ; à 21 h 04 : 138 SUCCES, 0 rouge. État : `bash tools/ironix/bancs/lanceur/bancs.sh etat <dossier>` ; verdict : `bash tools/ironix/bancs/lanceur/suite.sh verdict <dossier>`. Les trois agents ci-dessous lancent leurs bancs en même temps (jetons partagés) : un banc au délai se relance seul avant de conclure.
