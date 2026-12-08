@@ -92,6 +92,7 @@ type Tile = {
 	tileName: Instance?,
 	price: Instance?,
 	priceNeed: Instance?,
+	gain: Instance?, -- Info.Gain (L-412, texte de Clément) : bonus actuel (Cantin 08/12, SkillTreeBonusText)
 	icon: Instance?,
 	rebirthName: Instance?, -- RebirthLocked.LockedName (L-173, facultatif)
 	rebirthLabel: Instance?, -- RebirthLocked.LockedLabel
@@ -271,6 +272,28 @@ local function effectOf(skill: Skill, level: number): string
 	return string.format(EFFECT_TEXT, current, skill.Labels[level + 1] or NO_LABEL)
 end
 
+-- Cantin (08/12) : Info.Gain écrit avec le bonus actuel (Config/SkillTree.Bonus) si Features.SkillTreeBonusText, ou
+-- SkillTreeBonusTextDev dans le jeu DEV (Config/ProductIds.IsDev) ; éteint, le texte de Clément n'est pas touché.
+-- Features relu à chaque appel (Shared/LiveFeatures : rallumable sans republier).
+local FEATURES: any = require(Config:WaitForChild("Features"))
+local IS_DEV_GAME: boolean = (function(): boolean
+	local module = Config:FindFirstChild("ProductIds")
+	if module == nil or not module:IsA("ModuleScript") then
+		return false
+	end
+	local ok, result = pcall(require, module :: any)
+	return ok and type(result) == "table" and (result :: any).IsDev == true
+end)()
+
+local function bonusTextOn(): boolean
+	return FEATURES.SkillTreeBonusText == true or (FEATURES.SkillTreeBonusTextDev == true and IS_DEV_GAME)
+end
+
+local function bonusTextOf(skill: Skill, level: number): string
+	local texts = skill.Bonus
+	return if texts then texts[math.min(level, skill.MaxLevel)] or "" else ""
+end
+
 ------------------------------------------------------------------------------
 -- Écriture (textes et visibilités seulement)
 ------------------------------------------------------------------------------
@@ -346,6 +369,9 @@ local function refreshTile(tile: Tile)
 	setVisible(tile.info, layer == "Bought" or layer == "Available")
 	setText(tile.level, string.format(LEVEL_TEXT, level, skill.MaxLevel))
 	setText(tile.tileName, tileNameOf(skill, level))
+	if bonusTextOn() then
+		setText(tile.gain, bonusTextOf(skill, level))
+	end
 	local offer = offerOf(skill, level, cashOf())
 	local need = offer.kind == "Need"
 	setVisible(tile.price, not need)
@@ -666,6 +692,7 @@ local function newTile(object: GuiObject, skill: Skill?): Tile
 		tileName = if info then Find.path(info, "TileName") else nil,
 		price = if info then Find.path(info, "PriceRow.Price") else nil,
 		priceNeed = if info then Find.path(info, "PriceRow.PriceNeed") else nil,
+		gain = if info then Find.path(info, "Gain") else nil,
 		icon = if info then Find.path(info, "Icon") else nil,
 		ring = ring,
 		angle = angle,
