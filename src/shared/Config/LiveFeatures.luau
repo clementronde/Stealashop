@@ -107,10 +107,8 @@ local LiveFeatures = {
 		GuardLostSearchDev = true,
 		GuardStoreCatch = true, -- Cantin 08/12 : Guard/StoreRun, à chaque pas de ronde et à chaque jauge pleine (GuardService)
 		GuardStoreCatchDev = true,
-<<<<<<< HEAD
 		TreadmillRhythm = true, -- Cantin 08/12 : TrainingService (publication du multiplicateur, crochets de Studio), GainController et TreadmillRhythmController, à chaque gain et à chaque image
 		TreadmillRhythmDev = true,
-=======
 		ChaseCloseSmooth = true, -- Cantin 08/12 : Shared/ChaseClose (chaque pas, client et serveur), GuardService._SmoothLaw (chaque pas de poursuite)
 		ChaseCloseSmoothDev = true,
 		GuardReturnSmooth = true, -- Cantin 08/12 : GuardService.walkHome, à chaque pas du retour
@@ -121,7 +119,6 @@ local LiveFeatures = {
 		GuardRunUnstickDev = true,
 		GuardStoreExitStop = true, -- Cantin 08/12 : GuardService._ExitStop, à chaque contrôle de ronde
 		GuardStoreExitStopDev = true,
->>>>>>> vigile-0812-oscillation
 		NoHitWhenCaught = true, -- 29/11 : WindowService, à chaque coup HitWindow (joueur attrapé : aucun dégât)
 		NoHitWhenCaughtDev = true,
 		OneWindowAtATime = true, -- Cantin 06/12 : WindowService, à chaque coup HitWindow sur la vitrine d'un magasin PNJ
