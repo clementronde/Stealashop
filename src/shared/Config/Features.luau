@@ -1577,6 +1577,16 @@ local Features = {
 	TruckBoxZoneLuck = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TruckBoxZoneLuckDev = true,
+	-- Cantin 08/12 (fiche son du clip de référence, docs/references/SoundDesign-Clip-2026-12-08.md ; réglages
+	-- Config/Music.SoundPass, aide Controllers/UI/SoundPass) : passe son avec les sons déjà livrés. Chez le joueur local :
+	-- la musique baisse et s'étouffe pendant l'ouverture d'un colis (retour à la révélation), coupure de la musique avant
+	-- l'éclatement du colis et à la casse de la vitrine, Unlock au nœud de l'arbre acheté, UI_Success aux notifications
+	-- « Success » et à chaque étape du tuto validée, limite de répétition de UI_Success et Unlock. Lu à chaque geste
+	-- (Shared/LiveFeatures, interrupteur chaud). Éteint en PROD (décision C2 : pas encore de test humain) ; false = le son
+	-- d'aujourd'hui, exactement.
+	SoundPass = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	SoundPassDev = true,
 }
 
 export type Features = typeof(Features)

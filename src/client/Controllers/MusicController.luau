@@ -70,6 +70,19 @@
 --       musique joue ("Steal", "Victim", "Chase", "Heist", "Truck", nil : le fond), pour un test dans Studio (barre de
 --       commande côté client).
 --   MusicController.CutChase()   vague 59 : coupe MUS_Chase d'un coup (capture, CatchSceneController) ; a477 : MUS_Steal aussi
+--
+-- Cantin 08/12 (passe son, V0 validée ; Features.SoundPass / SoundPassDev lus par Controllers/UI/SoundPass à chaque appel ;
+-- réglages Config/Music.SoundPass ; fiche docs/references/SoundDesign-Clip-2026-12-08.md, recettes 5 et 6) : toutes les
+-- musiques (pas la respiration Heist_Breath) passent par un gain commun = baisse × coupure, et chaque copie reçoit un
+-- EqualizerSoundEffect (fait à la première baisse) qui l'étouffe à proportion de la baisse. Éteinte : gain 1, aucun
+-- égaliseur, la musique d'avant exactement.
+--   MusicController.Duck(key, on)   on : une raison de baisser (RevealController : ouverture d'un colis par le joueur
+--       local) ; la musique descend vers SoundPass.UnboxVolume et s'étouffe en UnboxDownTime s tant qu'une raison reste,
+--       puis revient en UnboxUpTime s. Passe son éteinte : on = true ignoré ; on = false retire toujours la raison.
+--   MusicController.Silence(hold)   coupe la musique net (volume 0 tout de suite) pendant `hold` s (remplace une coupure
+--       en cours ; 0 : la fin de la coupure tout de suite), puis elle revient en SilenceUpTime s, au niveau baissé si une
+--       ouverture est en cours. Passe son éteinte : rien.
+--   GetState() rend aussi Duck (0 à 1, part de la baisse en cours) et Gain (gain commun appliqué).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -111,6 +124,7 @@ type Track = {
 	FullVolume: number, -- Volume du Sound de Clément
 	Level: number, -- part du volume plein, de 0 à 1
 	Written: number, -- dernier Volume écrit sur la copie
+	Eq: EqualizerSoundEffect?, -- Cantin 08/12 (passe son) : étouffement, fait à la première baisse
 }
 
 export type EventKind = string -- "Chase", "Heist" ou "Truck"
@@ -119,6 +133,8 @@ export type State = {
 	Track: string?,
 	Levels: { [string]: number },
 	Event: EventKind?,
+	Duck: number, -- Cantin 08/12 (passe son) : part de la baisse en cours, de 0 à 1
+	Gain: number, -- Cantin 08/12 (passe son) : gain commun appliqué aux musiques (baisse × coupure)
 }
 
 -- Ce que ce contrôleur utilise de ChaseController.
@@ -179,6 +195,14 @@ local plotHitIndex: number? = nil -- boutique de joueur frappée en dernier par 
 local plotHitAt = -math.huge -- heure (os.clock) de ce coup
 local carryEndedAt = -1e9 -- heure (os.clock) de la dernière fin de portage
 local securedAt = -2e9 -- heure (os.clock) du dernier ItemSecured (jamais : loin de carryEndedAt)
+-- Cantin 08/12 (passe son, Config/Music.SoundPass) :
+local SOUND_PASS: any = (Music :: any).SoundPass -- réglages (absents d'un ancien Config : rien)
+local duckKeys: { [string]: boolean } = {} -- raisons de baisser en cours (Duck)
+local duck = 0 -- part de la baisse en cours, de 0 (rien) à 1 (UnboxVolume et étouffement pleins)
+local silenceLeft = 0 -- s de coupure restantes (Silence)
+local silenceGain = 1 -- part de la musique après une coupure, de 0 (coupée) à 1
+local soundPassApi: any = nil
+local soundPassLooked = false
 
 local function sayOnce(key: string, message: string, isProblem: boolean?)
 	if not IS_STUDIO or said[key] then
@@ -255,7 +279,7 @@ local function ensureTrack(name: string, effect: string?, ambient: boolean?): bo
 			onAmbientEnded(name)
 		end)
 	end
-	tracks[name] = { Copy = copy, FullVolume = template.Volume, Level = 0, Written = 0 }
+	tracks[name] = { Copy = copy, FullVolume = template.Volume, Level = 0, Written = 0, Eq = nil }
 	return true
 end
 
@@ -505,7 +529,82 @@ local function rateOf(dt: number, time: number): number
 	return if time > 0 then dt / time else math.huge
 end
 
+-- Passe son (Cantin 08/12) -----------------------------------------------------------------------------
+
+-- L'interrupteur, lu à chaque appel par Controllers/UI/SoundPass (absent : éteint).
+local function soundPassOn(): boolean
+	if SOUND_PASS == nil then
+		return false
+	end
+	if not soundPassLooked then
+		soundPassLooked = true
+		local ui = script.Parent:FindFirstChild("UI")
+		local module = if ui then ui:FindFirstChild("SoundPass") else nil
+		if module and module:IsA("ModuleScript") then
+			local ok, result = pcall(require, module :: any)
+			soundPassApi = if ok and type(result) == "table" then result else nil
+		end
+	end
+	local api = soundPassApi
+	if api == nil then
+		return false
+	end
+	local ok, on = pcall(api.On)
+	return ok and on == true
+end
+
+-- Gain commun des musiques : baisse de l'ouverture × coupure. 1 au repos (et toujours, passe son éteinte).
+local function soundGain(): number
+	if SOUND_PASS == nil then
+		return 1
+	end
+	return (1 - duck * (1 - SOUND_PASS.UnboxVolume)) * silenceGain
+end
+
+-- Avance la baisse et la coupure de `dt` s.
+local function stepSoundPass(dt: number)
+	if SOUND_PASS == nil then
+		return
+	end
+	local goal = if next(duckKeys) ~= nil then 1 else 0
+	if duck < goal then
+		duck = math.min(duck + rateOf(dt, SOUND_PASS.UnboxDownTime), goal)
+	elseif duck > goal then
+		duck = math.max(duck - rateOf(dt, SOUND_PASS.UnboxUpTime), goal)
+	end
+	if silenceLeft > 0 then
+		silenceLeft = math.max(silenceLeft - dt, 0)
+	elseif silenceGain < 1 then
+		silenceGain = math.min(silenceGain + rateOf(dt, SOUND_PASS.SilenceUpTime), 1)
+	end
+end
+
+-- Étouffement d'une copie, à proportion de la baisse : égaliseur fait à la première baisse, coupé au repos.
+local function muffle(track: Track)
+	local eq = track.Eq
+	if eq == nil then
+		if duck <= 0 then
+			return
+		end
+		local made = Instance.new("EqualizerSoundEffect")
+		made.Name = "SoundPassMuffle"
+		made.LowGain = 0
+		made.Parent = track.Copy
+		track.Eq = made
+		eq = made
+	end
+	local effect = eq :: EqualizerSoundEffect
+	local on = duck > 0
+	if effect.Enabled ~= on then
+		effect.Enabled = on
+	end
+	effect.MidGain = duck * SOUND_PASS.MuffleMidGain
+	effect.HighGain = duck * SOUND_PASS.MuffleHighGain
+end
+
 local function fade(dt: number)
+	stepSoundPass(dt)
+	local gain = soundGain()
 	local rate = rateOf(dt, Music.FadeTime)
 	for name, track in tracks do
 		local goal = if name == target then 1 else 0
@@ -524,7 +623,10 @@ local function fade(dt: number)
 		end
 		track.Level = level
 		local copy = track.Copy
-		local volume = track.FullVolume * level * volumeScale
+		local volume = track.FullVolume * level * volumeScale * gain -- Cantin 08/12 : gain de la passe son (1 au repos)
+		if SOUND_PASS ~= nil then
+			muffle(track)
+		end
 		if volume ~= track.Written then
 			copy.Volume = volume
 			track.Written = volume
@@ -561,7 +663,7 @@ function MusicController.GetState(): State
 	for name, track in tracks do
 		levels[name] = track.Level
 	end
-	return { Track = target, Levels = levels, Event = event }
+	return { Track = target, Levels = levels, Event = event, Duck = duck, Gain = soundGain() }
 end
 
 -- Vague 59 (a192, L-184 point 1) : à la capture, la musique de poursuite est coupée d'un coup (sans fondu de
@@ -583,6 +685,29 @@ function MusicController.CutChase()
 		end
 	end
 	sinceCheck = math.huge -- musique revue dès la prochaine image
+end
+
+-- Cantin 08/12 (passe son) : voir l'en-tête (API).
+function MusicController.Duck(key: string, on: boolean)
+	if not on then
+		duckKeys[key] = nil
+	elseif soundPassOn() then
+		duckKeys[key] = true
+	end
+end
+
+function MusicController.Silence(hold: number)
+	if not soundPassOn() then
+		return
+	end
+	silenceLeft = math.max(hold, 0)
+	silenceGain = 0
+	for _, track in tracks do -- coupée net : tout de suite, pas à la prochaine image
+		if track.Written ~= 0 then
+			track.Copy.Volume = 0
+			track.Written = 0
+		end
+	end
 end
 
 -- a477 (L-385 point 5) : arrivée avec l'objet, si la fin du portage et ItemSecured sont proches : MUS_Steal (si elle

@@ -123,6 +123,8 @@ local LiveFeatures = {
 		ShopTabHitFixDev = true,
 		LockpickOnOpen = true, -- L-604 (07/12) : StoreHeistService.Pick (à chaque ouverture), LockpickService et LockpickController (à chaque invite)
 		LockpickOnOpenDev = true,
+		SoundPass = true, -- Cantin 08/12 : Controllers/UI/SoundPass.On, à chaque geste (client seulement : musique, sons d'UI)
+		SoundPassDev = true,
 	} ::{ [string]: boolean },
 	-- Qui peut se servir de la commande d'admin : la même règle que le panneau admin (AdminService.IsAdmin, réglée
 	-- dans Config/Admin : tout le monde en Studio, Admin.UserIds, rang Admin.MinGroupRank du groupe du studio) ; pas

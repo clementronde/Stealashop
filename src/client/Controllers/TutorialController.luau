@@ -1231,7 +1231,44 @@ local function rank(step: number): number
 	return if step == STEP_BOT_ESCAPE then 12.5 else step
 end
 
+-- Cantin 08/12 (passe son, Features.SoundPass ; Controllers/UI/SoundPass, Config/Music.SoundPass.SuccessSound) : étapes
+-- déjà saluées par UI_Success (une fois par étape, même si le serveur la renvoie).
+local cheered: { [number]: boolean } = {}
+
+local function uiModule(name: string): any
+	local ui = script.Parent:FindFirstChild("UI")
+	local module = if ui then ui:FindFirstChild(name) else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end
+
+-- Étape `passedStep` validée (passée, pas un Passer) : UI_Success, une fois par étape. Passe son éteinte : rien.
+local function cheerStep(passedStep: number)
+	if cheered[passedStep] then
+		return
+	end
+	local pass = uiModule("SoundPass")
+	local settings = if pass then pass.Settings() else nil
+	if settings == nil or not pass.On() then
+		return
+	end
+	cheered[passedStep] = true
+	local motion = uiModule("Motion")
+	if motion and type(motion.PlaySound) == "function" then
+		pcall(motion.PlaySound, settings.SuccessSound)
+	end
+end
+
 local function onStep(step: number, hint: string?, target: Vector3?, have: number?, need: number?)
+	-- Cantin 08/12 (passe son) : même règle que « Done! » (étape passée ou fin du tuto, pas un Passer), sans TutorialV2.
+	if not state.skipping and state.step > 0 and step > 0 then
+		if rank(step) > rank(state.step) or (hint == OUTRO_HINT and state.hint ~= OUTRO_HINT) then
+			cheerStep(state.step)
+		end
+	end
 	-- L-603 : étape passée (pas un Passer, pas une reprise) ou fin du tuto : « Done! ».
 	if v2On() and not state.skipping and state.step > 0 and step > 0 then
 		local passed = rank(step) > rank(state.step)

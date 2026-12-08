@@ -3548,6 +3548,16 @@ function Unbox.OnReveal(state: State)
 	state.t = 0
 end
 
+-- Cantin 08/12 (passe son, Features.SoundPass ; RevealController coupe la musique juste avant l'éclatement) : secondes
+-- avant l'éclatement prévu, pendant la charge de l'ouverture v5 (sa fin) ; nil hors de la charge (l'éclatement d'une
+-- autre ouverture n'est pas connu d'avance). Lecture seule.
+function Unbox.BurstIn(state: State): number?
+	if state.destroyed or state.phase ~= "Charge" then
+		return nil
+	end
+	return math.max(state.chargeTime - state.t, 0)
+end
+
 -- L-604 (Features.LockpickOnOpen ; RevealController.Pick, remote RevealPick) : scène de crochetage seulement. La luck de
 -- l'ouverture vaut maintenant `luck` (la base, plus le crochetage gagné) : le compteur « ×N LUCK » y monte (pickRoll :
 -- jamais vers le bas). `hits` (tests réussis) > 0 : un test vient de réussir, le colis réagit (PICK_REACT).
