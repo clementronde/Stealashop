@@ -31,7 +31,8 @@
 --   PawnSellAll(count)         count doit être encore le nombre d'objets vendables ; tous vendus →
 --                              PawnSold(total, count), puis PawnOffer
 -- Chaque remote vérifie : profil chargé, personnage à Pawn.Reach studs au plus de la plaque ShopPad d'un stand
--- taggé PawnShop (sinon de son pivot ; stands rangés dans un dossier de travail en « _ » ignorés, Find.inMap).
+-- taggé PawnShop (sinon de son pivot ; stands rangés dans un dossier de travail en « _ » ignorés, Find.inMap),
+-- et (RemoteGuards, 08/12, interrupteur allumé seulement) contrôle immédiat de l'anti-triche passé (AntiCheatService.Verify).
 -- Loin du stand ou profil pas chargé : ignoré (une ligne en Studio). Vente refusée parce que l'offre a changé :
 -- PawnSold(0, 0) puis la nouvelle PawnOffer.
 -- Vente : l'objet tenu en main, s'il est vendu, est d'abord rangé (HeldItemService.Stow) ; chaque objet est
@@ -442,6 +443,25 @@ end
 -- Remotes
 ------------------------------------------------------------------------------
 
+-- Revue des remotes (08/12, Features.RemoteGuards / RemoteGuardsDev, lu à chaque appel) : contrôle immédiat de
+-- l'anti-triche (AntiCheatService.Verify) avant de vendre, sinon un téléport jusqu'au stand est payé avant que sa boucle
+-- (0,25 s) ne le ramène. false = déplacement sanctionné (le joueur est déjà revenu en arrière). Modules cherchés au
+-- moment de l'appel, protégés : absents (faux arbres des bancs) ou en erreur, la portée seule.
+local function remoteGuardsVerify(player: Player): boolean
+	local ok, verified = pcall(function(): boolean
+		local live: any = (require :: any)(Shared:FindFirstChild("LiveFeatures"))
+		if live.On("RemoteGuards") ~= true then
+			return true
+		end
+		local module = script.Parent:FindFirstChild("AntiCheatService")
+		if module == nil then
+			return true
+		end
+		return (require :: any)(module).Verify(player) ~= false
+	end)
+	return not ok or verified
+end
+
 -- Profil chargé et joueur au stand, sinon nil (une ligne en Studio).
 local function checked(player: Player, what: string): Data?
 	local data = DataService.Get(player)
@@ -450,6 +470,10 @@ local function checked(player: Player, what: string): Data?
 	end
 	if not isNearStand(player) then
 		log(`{player.Name} : {what} ignoré, loin du receleur`)
+		return nil
+	end
+	if not remoteGuardsVerify(player) then
+		log(`{player.Name} : {what} ignoré, déplacement sanctionné par l'anti-triche (RemoteGuards)`)
 		return nil
 	end
 	return data
