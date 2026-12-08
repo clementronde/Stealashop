@@ -22,13 +22,13 @@ local LaunchProfile = {
 		TableCommit = "4d435357",
 		Exceptions = "tools/ironix/profil-lancement.exceptions.tsv",
 		Plan = "docs/claude/plan-de-sortie.md",
-		BaseCommit = "242d1a90", -- commit sur lequel le script a tourné (le module est dans le suivant)
+		BaseCommit = "f9c7bee0", -- commit sur lequel le script a tourné (le module est dans le suivant)
 	},
 	-- Empreinte du contenu des profils (FNV-1a 32 bits), recalculée en jeu : un module retouché à la main se voit.
-	Fingerprint = "2ff2c998",
+	Fingerprint = "d59169e5",
 	Profiles = {
 		V1Candidate = {
-			-- Fonctions allumées (149).
+			-- Fonctions allumées (150).
 			On = {
 				"RobuxShop", -- condition : Cantin 07/12 ; plan 3.2 ; tableau : oui
 				"RobuxCrate", -- condition : Cantin 07/12 ; plan 3.2 ; tableau : oui
@@ -146,6 +146,7 @@ local LaunchProfile = {
 				"GiftStoreReveal", -- tableau : oui
 				"RevealCardV2", -- tableau : oui
 				"RebirthKeepAll", -- tableau : oui
+				"RebirthCashWarning", -- ajout : Cantin 08/12 ; RebirthController ; absente du tableau
 				"TrainingTiers", -- tableau : oui
 				"TrainingTierPicker", -- tableau : oui
 				"RobuxPriceStrict", -- tableau : oui
@@ -251,6 +252,7 @@ local LaunchProfile = {
 		GuardLightCone = { Status = "ouverte", Source = "plan 3.2 et 3.6 question 12", Note = "attend le design du cône de Clément (L-624, L-628) ; allumée dans la candidate avec la version grise du code pour la valider ; à la sortie : V0 attendre sa livraison" },
 		FullSpeedStick = { Status = "condition", Source = "plan 4.4", Note = "aucun test écrit : à écrire et à jouer avant de l'allumer en PROD (règle C2)" },
 		HeldItemLevel = { Status = "condition", Source = "plan 4.4", Note = "aucun test écrit : à écrire et à jouer avant de l'allumer en PROD (règle C2)" },
+		RebirthCashWarning = { Status = "ajout", Source = "Cantin 08/12 ; RebirthController", Note = "l écran de renaissance dit que tout l argent part et ce qui est gardé ; va avec RebirthKeepAll" },
 	} :: { [string]: Note },
 	-- Décisions ouvertes : la valeur du profil est une V0 (Switch vide : décision sans interrupteur).
 	Open = {
@@ -331,10 +333,10 @@ local LaunchProfile = {
 		TableNo = 24,
 		TableOpen = 0,
 		TableBlank = 52,
-		On = 149,
+		On = 150,
 		Off = 45,
-		Switches = 414, -- lignes de Config/Features le jour de la génération
-		Functions = 224, -- une paire X / XDev compte pour une fonction
+		Switches = 416, -- lignes de Config/Features le jour de la génération
+		Functions = 225, -- une paire X / XDev compte pour une fonction
 	},
 }
 

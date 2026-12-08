@@ -88,6 +88,22 @@ local KEEP_ALL: boolean = (function(): boolean
 	return ok and result == true
 end)()
 
+-- Cantin (08/12) : Features.RebirthCashWarning (partout) ou RebirthCashWarningDev (jeu DEV et TEST), lus une fois comme
+-- KEEP_ALL : l'écran dit que TOUT le solde part (RebirthService : SpendCash(data.Cash)) et ce qui est gardé selon la règle
+-- active. Texte écrit dans Hint (aucun élément dédié dans UI_Rebirth) : à l'étape Ready (avec ce qui est gardé) et à
+-- l'étape Confirm (avec « Tap again »).
+local CASH_WARNING: boolean = (function(): boolean
+	local ok, result = pcall(function(): boolean
+		local features = require(Config:WaitForChild("Features")) :: any
+		local productIds = require(Config:WaitForChild("ProductIds")) :: any
+		return features.RebirthCashWarning == true or (features.RebirthCashWarningDev == true and productIds.IsDev == true)
+	end)
+	return ok and result == true
+end)()
+local WARN_CASH_TEXT = "All your cash will be reset (%s)"
+local WARN_KEPT_ALL = "Kept: your items, index, skill tree and Robux purchases"
+local WARN_KEPT_3 = "Kept: your 3 best items, index, skill tree and Robux purchases. All the rest resets"
+
 -- Écran branché.
 type Screen = {
 	gui: ScreenGui,
@@ -237,6 +253,12 @@ local function isArmed(): boolean
 	return armedUntil > 0 and os.clock() < armedUntil
 end
 
+-- Cantin (08/12) : « All your cash will be reset ($X) », X = le solde réel (attribut Cash), pas le prix du palier.
+local function cashWarning(): string
+	local cash = cashOf()
+	return string.format(WARN_CASH_TEXT, if cash then Format.money(cash) else UNKNOWN_TEXT)
+end
+
 -- Argent : CashAmount, CashLabel et la largeur de CashBar.Fill.
 local function refreshCash(current: Screen)
 	local tier = nextTier()
@@ -314,9 +336,15 @@ local function refresh(current: Screen)
 		elseif isArmed() then
 			local pad = if Gamepad.IsActive() then Gamepad.Config() else nil -- a419 : « Press A again to rebirth »
 			shown, hint = "Confirm", if pad then string.format(pad.Texts.RebirthConfirm, Gamepad.KeyText(Enum.KeyCode.ButtonA)) else HINT_CONFIRM
+			if CASH_WARNING then
+				hint = cashWarning() .. "\n" .. hint
+			end
 		else
 			armedUntil = 0
 			shown, hint = "Ready", current.hintText or HINT_TEXT
+			if CASH_WARNING then
+				hint = cashWarning() .. "\n" .. (if KEEP_ALL then WARN_KEPT_ALL else WARN_KEPT_3)
+			end
 		end
 	end
 	local button = Find.path(gui, "ConfirmButton")

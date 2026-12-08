@@ -1228,6 +1228,13 @@ local Features = {
 	RebirthKeepAll = false,
 	-- L-545 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	RebirthKeepAllDev = true,
+	-- Cantin (08/12) : à la renaissance tout le solde d'argent part (RebirthService, SpendCash(data.Cash)), pas seulement le
+	-- prix. L'écran UI_Rebirth le dit avant le 2e appui (« All your cash will be reset ($X) », X = le solde réel) et dit ce
+	-- qui est gardé selon la règle active (RebirthKeepAll ou non), dans Hint (RebirthController). Éteint en PROD (décision
+	-- C2) ; false = l'écran d'avant, exactement.
+	RebirthCashWarning = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	RebirthCashWarningDev = true,
 	-- L-547 (Clément, 28/11) : entraînement en paliers ×2 → ×4 → ×8 → ×16 → ×32 → ×64 (Config/Monetization.TrainingTiers :
 	-- ×2 Speed (DoubleSpeed) est la 1re marche, DoubleTraining le ×4, les gamepasses TrainingTier8 à TrainingTier64 la
 	-- suite ; le plus haut palier possédé compte seul, rien ne se multiplie entre les marches, Monetization.TrainingMultiplier).
