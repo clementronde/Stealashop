@@ -112,7 +112,8 @@ export type Item = {
 type Entry = { Id: string, Name: string, Rarity: Rarities.RarityId, TutorialOnly: boolean? }
 type CategoryEntry = { Id: string, Name: string, Items: { Entry } }
 -- a497 : une ligne du rangement d'une zone (LAYOUT_V3) : l'objet, sa rareté dans le jeu, hors tirage ou non.
-type Slot = { Id: string, Rarity: Rarities.RarityId, OutOfDraw: boolean? }
+-- L-648 : Rank (hors tirage seulement) : rang imposé, pour garder le revenu d'un objet mis en réserve.
+type Slot = { Id: string, Rarity: Rarities.RarityId, OutOfDraw: boolean?, Rank: number? }
 
 -- Raretés tirées dans une zone, dans l'ordre (le Secret est tiré toutes zones confondues).
 local ZONE_RARITIES: { Rarities.RarityId } = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic" }
@@ -505,7 +506,7 @@ local CATALOG_V3: { { CategoryEntry } } = {
 			},
 		},
 	},
-	{ -- Zone 2 : Jouets et bonbons, Londres (8 Communs, 8 Peu communs)
+	{ -- Zone 2 : Jouets et bonbons, Londres (8 Communs, 8 Peu communs) ; L-648 : plus le port pirate (12 objets)
 		{
 			Id = "Toy",
 			Name = "Toy",
@@ -544,6 +545,27 @@ local CATALOG_V3: { { CategoryEntry } } = {
 			Name = "Creature",
 			Items = {
 				{ Id = "Z2_TheiereDansante", Name = "Dancing Teapot", Rarity = "Uncommon" }, -- ★
+			},
+		},
+		-- L-648 (Clément, 07/12 et 08/12 ; Cantin, 08/12) : la zone 2 devient le port pirate (L-643 : 4 Communs,
+		-- 4 Peu communs, 3 Rares, 1 Épique, le gros lot). ItemId, noms et raretés de Clément ; dans chaque rareté, du
+		-- moins cher au plus cher. Catégorie « Pirate » : V0 du code (L-648 n'en donne pas). Pas de partenaire v2.
+		{
+			Id = "Pirate",
+			Name = "Pirate",
+			Items = {
+				{ Id = "Z2_ChapeauDePirate", Name = "Pirate Tricorn", Rarity = "Common" },
+				{ Id = "Z2_Boussole", Name = "Brass Compass", Rarity = "Common" },
+				{ Id = "Z2_CarteAuTresor", Name = "Treasure Map", Rarity = "Common" },
+				{ Id = "Z2_TonneauDeRhum", Name = "Rum Barrel", Rarity = "Common" },
+				{ Id = "Z2_LongueVue", Name = "Brass Spyglass", Rarity = "Uncommon" },
+				{ Id = "Z2_SabreDeCorsaire", Name = "Corsair Cutlass", Rarity = "Uncommon" },
+				{ Id = "Z2_BateauEnBouteille", Name = "Ship in a Bottle", Rarity = "Uncommon" },
+				{ Id = "Z2_PerroquetPirate", Name = "Pirate Parrot", Rarity = "Uncommon" },
+				{ Id = "Z2_CoffreAuTresor", Name = "Treasure Chest", Rarity = "Rare" },
+				{ Id = "Z2_BateauPirate", Name = "Pirate Galleon", Rarity = "Rare" },
+				{ Id = "Z2_CoeurMaudit", Name = "Cursed Heart", Rarity = "Rare" },
+				{ Id = "Z2_Kraken", Name = "Kraken", Rarity = "Epic" },
 			},
 		},
 	},
@@ -780,6 +802,8 @@ local INDEX_ORDER_V3_A429: { { string } } = {
 --   OutOfDraw  true : hors tirage (Cantin, 26/11). L'objet garde son modèle, sa place dans les profils et un revenu
 --              (son rang suit ceux des objets tirés de sa rareté), mais ne sort d'aucun colis et l'Index ne le
 --              compte pas (Config/Index).
+--   Rank       L-648 (hors tirage seulement) : rang imposé dans sa rareté et sa zone (revenu gardé quand l'objet passe
+--              en réserve) ; il ne compte pas dans le rang des lignes suivantes.
 -- L'ItemId garde le préfixe de sa zone d'origine (V0 du 26/11 : rien à renommer) ; le revenu prend la zone d'ici
 -- (Formulas.ItemIncome). Vérifié au chargement : 8 à 12 objets tirés par zone, aucune rareté de la zone sans objet tiré.
 local LAYOUT_V3: { { Slot } } = {
@@ -800,20 +824,33 @@ local LAYOUT_V3: { { Slot } } = {
 		{ Id = "Z1_OeufBoudeur", Rarity = "Common", OutOfDraw = true },
 		{ Id = "Z1_TicketGagnant", Rarity = "Common", OutOfDraw = true },
 	},
-	{ -- Zone 2 : 7 Communs, 4 Peu communs et 1 Rare tirés
-		{ Id = "Z2_CanardRoyal", Rarity = "Common" },
-		{ Id = "Z2_Squishy", Rarity = "Common" },
-		{ Id = "Z2_Slime", Rarity = "Common" },
-		{ Id = "Z2_SucetteTourbillon", Rarity = "Common" },
-		{ Id = "Z2_BarbeAPapaNuage", Rarity = "Common" },
-		{ Id = "Z2_BonbonPiquant", Rarity = "Common" },
-		{ Id = "Z2_FigurineSurprise", Rarity = "Common" },
-		{ Id = "Z2_CapybaraOrange", Rarity = "Uncommon" },
-		{ Id = "Z2_AxolotlEnPeluche", Rarity = "Uncommon" },
-		{ Id = "Z2_PelucheMonstre", Rarity = "Uncommon" },
-		{ Id = "Z2_BlasterAMousse", Rarity = "Uncommon" },
-		{ Id = "Z3_Hoverboard", Rarity = "Rare" }, -- de la zone 3
-		{ Id = "Z2_PopIt", Rarity = "Common", OutOfDraw = true },
+	{ -- Zone 2 (port pirate, L-648) : 4 Communs, 4 Peu communs, 3 Rares et 1 Épique tirés
+		{ Id = "Z2_ChapeauDePirate", Rarity = "Common" },
+		{ Id = "Z2_Boussole", Rarity = "Common" },
+		{ Id = "Z2_CarteAuTresor", Rarity = "Common" },
+		{ Id = "Z2_TonneauDeRhum", Rarity = "Common" },
+		{ Id = "Z2_LongueVue", Rarity = "Uncommon" },
+		{ Id = "Z2_SabreDeCorsaire", Rarity = "Uncommon" },
+		{ Id = "Z2_BateauEnBouteille", Rarity = "Uncommon" },
+		{ Id = "Z2_PerroquetPirate", Rarity = "Uncommon" },
+		{ Id = "Z2_CoffreAuTresor", Rarity = "Rare" },
+		{ Id = "Z2_BateauPirate", Rarity = "Rare" },
+		{ Id = "Z2_CoeurMaudit", Rarity = "Rare" },
+		{ Id = "Z2_Kraken", Rarity = "Epic" },
+		-- L-648 (Cantin, 08/12) : les anciens objets de la zone 2 passent en réserve (hors tirage), chacun à son rang
+		-- d'avant (Rank) : leur revenu ne change pas dans les profils.
+		{ Id = "Z2_CanardRoyal", Rarity = "Common", OutOfDraw = true, Rank = 1 },
+		{ Id = "Z2_Squishy", Rarity = "Common", OutOfDraw = true, Rank = 2 },
+		{ Id = "Z2_Slime", Rarity = "Common", OutOfDraw = true, Rank = 3 },
+		{ Id = "Z2_SucetteTourbillon", Rarity = "Common", OutOfDraw = true, Rank = 4 },
+		{ Id = "Z2_BarbeAPapaNuage", Rarity = "Common", OutOfDraw = true, Rank = 5 },
+		{ Id = "Z2_BonbonPiquant", Rarity = "Common", OutOfDraw = true, Rank = 6 },
+		{ Id = "Z2_FigurineSurprise", Rarity = "Common", OutOfDraw = true, Rank = 7 },
+		{ Id = "Z2_CapybaraOrange", Rarity = "Uncommon", OutOfDraw = true, Rank = 1 },
+		{ Id = "Z2_AxolotlEnPeluche", Rarity = "Uncommon", OutOfDraw = true, Rank = 2 },
+		{ Id = "Z2_PelucheMonstre", Rarity = "Uncommon", OutOfDraw = true, Rank = 3 },
+		{ Id = "Z2_BlasterAMousse", Rarity = "Uncommon", OutOfDraw = true, Rank = 4 },
+		{ Id = "Z2_PopIt", Rarity = "Common", OutOfDraw = true, Rank = 8 },
 	},
 	{ -- Zone 3 : 4 Communs, 5 Peu communs et 3 Rares tirés
 		{ Id = "Z3_ChatQuiTourne", Rarity = "Common" },
@@ -832,6 +869,7 @@ local LAYOUT_V3: { { Slot } } = {
 		{ Id = "Z3_EnseigneNeon", Rarity = "Uncommon", OutOfDraw = true },
 		{ Id = "Z3_PcGamerQuiFume", Rarity = "Rare", OutOfDraw = true },
 		{ Id = "Z3_ProjecteurGalaxie", Rarity = "Rare", OutOfDraw = true },
+		{ Id = "Z3_Hoverboard", Rarity = "Rare", OutOfDraw = true }, -- L-648 (Cantin, 08/12) : revenu de la zone 3 (avant : Rare tiré en zone 2)
 	},
 	{ -- Zone 4 : 4 Communs, 2 Peu communs, 3 Rares et 3 Épiques tirés
 		{ Id = "Z4_LunettesDeStar", Rarity = "Common" },
@@ -974,6 +1012,16 @@ local otherIds: { [string]: string } = if V3 then V2_TO_V3 else V3_TO_V2
 for id in otherIds do
 	OTHER_ASSETS[`ITM_{id}`] = true
 end
+-- L-648 : en v2, aussi les objets v3 sans partenaire v2 (port pirate), dont les modèles sont rangés dans Assets/Items.
+if not V3 then
+	for _, categories in CATALOG_V3 do
+		for _, category in categories do
+			for _, entry in category.Items do
+				OTHER_ASSETS[`ITM_{entry.Id}`] = true
+			end
+		end
+	end
+end
 
 local List: { Item } = {}
 local ById: { [string]: Item } = {}
@@ -1031,7 +1079,13 @@ for zone, slots in LAYOUT do
 		local rarity = slot.Rarity
 		assert(tutorialOnly or Rarities.Allows(zone, rarity), `Config.Items : {id} est {rarity}, rareté absente de la zone {zone} (Rarities.ZoneOdds)`)
 		local rank = (ranks[rarity] or 0) + 1
-		ranks[rarity] = rank
+		local forced = slot.Rank
+		if forced ~= nil then
+			assert(outOfDraw and forced >= 1 and forced % 1 == 0, `Config.Items : {id} a un rang imposé sans être hors tirage`)
+			rank = forced
+		else
+			ranks[rarity] = rank
+		end
 		local item: Item = {
 			Id = id,
 			DisplayName = entry.Name,
