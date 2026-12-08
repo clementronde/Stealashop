@@ -123,6 +123,16 @@ local BIG_MONEY: { features: any, isDev: boolean }? = (function(): { features: a
 end)()
 local BIG_MONEY_FROM = 2 ^ 53 -- dernier entier exact d'un double
 
+-- Features.ShutdownCashSafe / ShutdownCashSafeDev (08/12), lus au moment de la dernière sauvegarde (voir
+-- releaseProfile) ; mêmes modules que BigMoneySafe, absents ou en erreur : éteint, comme avant.
+local function shutdownCashSafe(): boolean
+	local flags = BIG_MONEY
+	if flags == nil then
+		return false
+	end
+	return flags.features.ShutdownCashSafe == true or (flags.features.ShutdownCashSafeDev == true and flags.isDev)
+end
+
 local Server = (script.Parent :: Instance).Parent :: Instance
 local ProfileStore = require(Server:WaitForChild("Packages"):WaitForChild("ProfileStore") :: ModuleScript) :: any
 
@@ -140,8 +150,7 @@ type StoreProfile = {
 	Reconcile: (self: StoreProfile) -> (),
 	EndSession: (self: StoreProfile) -> (),
 	AddUserId: (self: StoreProfile, userId: number) -> (),
-	OnSessionEnd: { Connect: (self: any, listener: () -> ()) -> any },
-	OnAfterSave: { Connect: (self: any, listener: (lastSavedData: any) -> ()) -> { Disconnect: (self: any) -> () } },
+	OnSessionEnd: { Connect: (self: any, listener: () -> ()) -> any },	OnAfterSave: { Connect: (self: any, listener: (lastSavedData: any) -> ()) -> { Disconnect: (self: any) -> () } },
 }
 
 type Store = {
@@ -964,6 +973,20 @@ local function migrate(data: any, log: MigrationLog): "Ok" | "TooNew"
 	return "Ok"
 end
 
+-- Écritures du départ : écouteurs d'OnProfileReleasing (plaques encaissées, tapis, boost…) puis temps de jeu.
+local function runReleasing(player: Player, profile: StoreProfile)
+	for _, listener in table.clone(releasingListeners) do
+		local ok, err = pcall(listener, player)
+		if not ok then
+			warn(`[DataService] OnProfileReleasing ({player.Name}) : {err}`)
+		end
+	end
+	local started = joinedAt[player]
+	if started and profile:IsActive() then
+		profile.Data.Lifetime.PlaySeconds += math.max(0, os.time() - started)
+	end
+end
+
 local function loadProfile(player: Player)
 	if store == nil or loading[player] or profiles[player] then
 		return
@@ -1077,6 +1100,21 @@ local function loadProfile(player: Player)
 
 	-- Fin de session sans départ du joueur : profil repris par un autre serveur.
 	-- (À l'arrêt du serveur, Roblox expulse déjà tout le monde avec son propre message.)
+	-- Features.ShutdownCashSafe / ShutdownCashSafeDev (08/12, relecture des échecs silencieux) : à l'arrêt du serveur
+	-- (BindToClose de ProfileStore, « Shutdown ») ou à une reprise par un autre serveur (« External »), ProfileStore
+	-- lance la dernière sauvegarde sans passer par releaseProfile : OnLastSave, puis OnSessionEnd (qui vide
+	-- profiles[player] ci-dessous), puis l'écriture. Le PlayerRemoving qui suit trouvait le profil déjà vidé : aucun
+	-- écouteur d'OnProfileReleasing, l'argent des plaques perdu sans un mot. Allumé : les écritures du départ se font
+	-- ici, avant l'écriture finale (profil encore actif, Signal de ProfileStore lancé sans attente). Départ normal :
+	-- releaseProfile a déjà vidé profiles[player] avant EndSession, rien n'est refait. Éteint : comme avant.
+	local lastSave = (profile :: any).OnLastSave
+	if lastSave ~= nil then
+		lastSave:Connect(function(_reason: string)
+			if profiles[player] == profile and shutdownCashSafe() then
+				runReleasing(player, profile)
+			end
+		end)
+	end
 	profile.OnSessionEnd:Connect(function()
 		profiles[player] = nil
 		joinedAt[player] = nil
@@ -1101,21 +1139,14 @@ local function loadProfile(player: Player)
 	player:SetAttribute(PROFILE_LOADED_ATTRIBUTE, true)
 end
 
+-- Départ normal (Players.PlayerRemoving). profiles[player] est vidé AVANT EndSession : la dernière sauvegarde
+-- (OnLastSave « Manual ») voit alors que les écritures du départ sont faites et ne les refait pas.
 local function releaseProfile(player: Player)
 	local profile = profiles[player]
 	if profile == nil then
 		return
 	end
-	for _, listener in table.clone(releasingListeners) do
-		local ok, err = pcall(listener, player)
-		if not ok then
-			warn(`[DataService] OnProfileReleasing ({player.Name}) : {err}`)
-		end
-	end
-	local started = joinedAt[player]
-	if started and profile:IsActive() then
-		profile.Data.Lifetime.PlaySeconds += math.max(0, os.time() - started)
-	end
+	runReleasing(player, profile)
 	profiles[player] = nil
 	joinedAt[player] = nil
 	cashCarry[player] = nil -- BigMoneySafe : moins d'un demi-écart de Cash, sous la précision de la sauvegarde

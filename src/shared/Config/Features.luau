@@ -1628,6 +1628,15 @@ local Features = {
 	BigMoneySafe = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	BigMoneySafeDev = true,
+	-- 08/12 (relecture des échecs silencieux) : à l'arrêt du serveur (mise à jour du samedi) ou à la reprise du profil
+	-- par un autre serveur, ProfileStore fait la dernière sauvegarde sans passer par le départ du joueur : les écouteurs
+	-- de DataService.OnProfileReleasing (plaques encaissées, tapis, boost, heure de départ) ne tournaient pas et l'argent
+	-- des plaques était perdu. Allumé : ils tournent à Profile.OnLastSave, avant l'écriture finale, une seule fois (un
+	-- départ normal les a déjà faits). Lu à la dernière sauvegarde. Éteint en PROD (décision C2 : pas encore de test
+	-- humain) ; false = comme avant.
+	ShutdownCashSafe = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ShutdownCashSafeDev = true,
 }
 
 export type Features = typeof(Features)
