@@ -22,7 +22,7 @@ local LaunchProfile = {
 		TableCommit = "4d435357",
 		Exceptions = "tools/ironix/profil-lancement.exceptions.tsv",
 		Plan = "docs/claude/plan-de-sortie.md",
-		BaseCommit = "4fe10668", -- commit sur lequel le script a tourné (le module est dans le suivant)
+		BaseCommit = "0df99469", -- commit sur lequel le script a tourné (le module est dans le suivant)
 	},
 	-- Empreinte du contenu des profils (FNV-1a 32 bits), recalculée en jeu : un module retouché à la main se voit.
 	Fingerprint = "d59169e5",
@@ -161,7 +161,7 @@ local LaunchProfile = {
 				"TreadmillLock", -- tableau : oui
 				"GuardAlert", -- tableau : oui
 				"StoreStealth", -- tableau : oui
-				"StoreNoLateEntry", -- ajout : Cantin 07/12 ; plan 3.5 ; test T-607 ; tableau : sans choix
+				"StoreNoLateEntry", -- tableau : oui
 				"StealthLightOnCarry", -- tableau : oui
 				"ClientCosmetics", -- tableau : oui
 				"GuardFlashlight", -- ouverte : plan 3.2 et 3.6 question 12 ; tableau : oui
@@ -175,7 +175,7 @@ local LaunchProfile = {
 				"ShelfSight", -- tableau : oui
 				"GuardInspect", -- tableau : oui
 				"GuardConeMatch", -- tableau : oui
-				"GuardConeEdgeFix", -- ouverte : Cantin 07/12 ; plan 3.5 ; test T-608 ; tableau : sans choix
+				"GuardConeEdgeFix", -- ouverte : Cantin 07/12 ; plan 3.5 ; test T-608 ; absente du tableau
 				"GuardNoticeTrot", -- tableau : oui
 				"TutorialV2", -- tableau : oui
 				"TutorialV3", -- tableau : oui
@@ -233,7 +233,6 @@ local LaunchProfile = {
 	} :: { [string]: Profile },
 	-- Valeurs qui ne viennent pas du seul tableau : ajout, exception, condition ou décision ouverte.
 	Notes = {
-		StoreNoLateEntry = { Status = "ajout", Source = "Cantin 07/12 ; plan 3.5 ; test T-607", Note = "après les 10 s du chrono, plus personne n'entre dans un magasin PNJ (va avec SingleChaser)" },
 		GuardConeEdgeFix = { Status = "ouverte", Source = "Cantin 07/12 ; plan 3.5 ; test T-608", Note = "bout du cône et seuil du magasin ; dans la candidate, verdict de Cantin attendu en Play" },
 		NoIntactDoorEject = { Status = "ouverte", Source = "plan 3.3 et 3.6 question 4", Note = "tableau : non (Clément, « Cantin peut le garder ») ; correctif : plus de sortie forcée d'une boutique à la porte intacte ; V0 oui" },
 		ShopInsideBackWall = { Status = "ouverte", Source = "plan 3.3 et 3.6 question 4", Note = "tableau : non (Clément, « Cantin peut le garder ») ; correctif : plus de vol à travers le mur du fond ; V0 oui" },
@@ -328,11 +327,11 @@ local LaunchProfile = {
 		"TutorialSkipInStudio",
 	} :: { string },
 	Counts = {
-		TableRows = 221,
-		TableYes = 145,
+		TableRows = 220,
+		TableYes = 146,
 		TableNo = 24,
 		TableOpen = 0,
-		TableBlank = 52,
+		TableBlank = 50,
 		On = 150,
 		Off = 45,
 		Switches = 422, -- lignes de Config/Features le jour de la génération

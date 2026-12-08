@@ -13,7 +13,6 @@
 #   note      une phrase, reprise telle quelle dans le module et dans le rapport de démarrage
 #
 # --- Ajouts de Cantin (07/12 : « Ajoute StoreNoLateEntry, TrainingTiersNoX2 et GuardConeEdgeFix à la candidate ») ---
-StoreNoLateEntry	oui	ajout	Cantin 07/12 ; plan 3.5 ; test T-607	après les 10 s du chrono, plus personne n'entre dans un magasin PNJ (va avec SingleChaser)
 # TrainingTiersNoX2 retiré (L-644, Clément 07/12 : « il n'y a plus de training, c'est seulement speed » ; l'échelle redevient ×2 → ×64 Speed, l'interrupteur et son effet n'existent plus).
 GuardConeEdgeFix	oui	ouverte	Cantin 07/12 ; plan 3.5 ; test T-608	bout du cône et seuil du magasin ; dans la candidate, verdict de Cantin attendu en Play
 # --- Correctifs « non » de Clément que le plan propose de garder ---

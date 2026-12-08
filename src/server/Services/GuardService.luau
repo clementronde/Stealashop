@@ -980,7 +980,11 @@ GuardService._Unstick = nil :: any -- Cantin 08/12 (Features.GuardRunUnstick)
 GuardService._ExitStop = nil :: any -- Cantin 08/12 (Features.GuardStoreExitStop) : posé plus bas, avec _NoticeStep
 GuardService._SignLog = nil :: any
 GuardService._BlockLog = nil :: any
-GuardService._WitnessGauge = require(Shared.WitnessGauge) :: any -- Cantin 08/12 : noms des attributs de signe (champ : limite des 200 locales)
+-- Cantin 08/12 : noms des attributs de signe (champ : limite des 200 locales). Cherché sans erreur : les faux arbres des
+-- vieux bancs n'ont pas ce module, et seuls les signes V2 (GuardSignsV2) s'en servent.
+GuardService._WitnessGauge = (
+	if Shared:FindFirstChild("WitnessGauge") then require(Shared:FindFirstChild("WitnessGauge") :: any) else nil
+) :: any
 -- Cantin 08/12 (Features.ChaseCloseSmooth et GuardReturnSmooth) : vitesse tenue au lâcher du fantôme (_SmoothLaw, posé
 -- plus bas avec _LawSpeed), relevés temporaires [VigieOscillation] et [VigieRetour] (Studio seulement).
 GuardService._SmoothLaw = nil :: any
@@ -988,7 +992,11 @@ GuardService._SmoothAim = nil :: any
 GuardService._SmoothApproach = nil :: any
 GuardService._SmoothSpeeds = setmetatable({}, { __mode = "k" }) :: any
 GuardService._ReturnHolds = setmetatable({}, { __mode = "k" }) :: any
-GuardService._GuardsCfg = require(Shared.Config.Guards) :: any -- Config/Guards (champ : limite des 200 locales)
+-- Config/Guards (champ : limite des 200 locales). Cherché sans erreur, comme RevealState plus haut : les faux arbres des
+-- vieux bancs n'ont pas ce module ; seules les fonctions du vigile du 08/12 s'en servent.
+GuardService._GuardsCfg = (
+	if Shared.Config:FindFirstChild("Guards") then require(Shared.Config:FindFirstChild("Guards") :: any) else nil
+) :: any
 GuardService._OscLog = function(message: string)
 	if IS_STUDIO then
 		print(`[VigieOscillation] {message}`)
