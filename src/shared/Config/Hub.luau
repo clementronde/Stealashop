@@ -96,6 +96,12 @@ local Hub = {
 		Leaderboard = "LEADERBOARD",
 		Rewards = "REWARDS",
 	} :: { [string]: string },
+	-- L-647 (Cantin, 08/12 : bâtiment de la boutique d'auras gardé en boutique de trails) : quand les auras sont retirées
+	-- (Features.AurasRemoved / AurasRemovedDev, Config/AuraMerge, relu à chaque peinture : HubZone.labelText), ces textes
+	-- remplacent ceux de Labels pour la même clé. Coupé : Labels seul, comme avant.
+	AurasRemovedLabels = {
+		AuraShop = "TRAILS",
+	} :: { [string]: string },
 }
 
 export type Hub = typeof(Hub)

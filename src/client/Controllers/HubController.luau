@@ -16,6 +16,8 @@
 --     anglais de son attribut LabelKey (Hub.Labels ; attribut lu sur le billboard, sinon sur son parent).
 --     Clé absente ou inconnue : le texte de Clément reste (un avertissement en Studio).
 --     Couleur : l'attribut LabelColor du LabelPoint de Clément, posé sur Label.TextColor3 (vague 56, a181).
+--     L-647 : auras retirées (Config/AuraMerge), l'étiquette AuraShop dit « TRAILS » (Hub.AurasRemovedLabels) ; toutes
+--     les étiquettes sont repeintes quand l'interrupteur change pendant la partie.
 -- Seuls sont touchés : le pivot local du cadeau, le texte de Label et sa couleur LabelColor ; jamais une taille ni une
 -- position de Clément. Avec StreamingEnabled, zones, cadeaux et étiquettes arrivent et repartent : suivis par
 -- tag et par DescendantAdded. Rien n'est envoyé au serveur.
@@ -294,6 +296,19 @@ function HubController.Start()
 	Workspace.DescendantAdded:Connect(considerLabel)
 	for _, instance in Workspace:GetDescendants() do
 		considerLabel(instance)
+	end
+	-- L-647 : interrupteur AurasRemoved changé pendant la partie (Shared/LiveFeatures, par Config/AuraMerge) : chaque
+	-- étiquette suivie est repeinte (« AURAS » ↔ « TRAILS », HubZone.labelText). Sans Config/AuraMerge : rien.
+	local ok, merge = pcall(function(): any
+		local module = Shared:WaitForChild("Config"):FindFirstChild("AuraMerge")
+		return if module ~= nil then (require :: any)(module) else nil
+	end)
+	if ok and type(merge) == "table" then
+		(merge :: any).OnChanged(function()
+			for gui in labels do
+				paintLabel(gui)
+			end
+		end)
 	end
 	CollectionService:GetInstanceAddedSignal(Hub.RewardsZoneTag):Connect(considerGift)
 	for _, zone in CollectionService:GetTagged(Hub.RewardsZoneTag) do
