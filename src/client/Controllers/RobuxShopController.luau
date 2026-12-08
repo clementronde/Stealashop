@@ -1172,8 +1172,17 @@ local function bindTiersButton(frame: GuiObject, offer: Offer)
 		made.Name = TIERS_BUTTON
 		made.AnchorPoint = Vector2.new(0, 1)
 		made.Position = UDim2.fromScale(0.04, 0.97)
-		made.Size = UDim2.fromScale(0.5, 0.12)
-		made.ZIndex = 10
+		made.Size = UDim2.fromScale(0.45, 0.12) -- 0,5 mordait sur BuyButton (Cantin 08/12, T-618)
+		-- Cantin 08/12 (T-618 : « pas de vue Speed tiers ») : à ZIndex 10, le bouton passait sous Studs, Clip et Outline de
+		-- la carte de Clément (107 à 127) et ne se voyait pas : il passe au-dessus de tout ce que la carte contient.
+		local top = 10
+		for _, d in frame:GetDescendants() do
+			local z = if d:IsA("GuiObject") then (d :: any).ZIndex else nil
+			if type(z) == "number" and z > top then
+				top = z
+			end
+		end
+		made.ZIndex = top + 1
 		made.BackgroundColor3 = Color3.fromRGB(90, 90, 90)
 		made.TextColor3 = Color3.fromRGB(255, 255, 255)
 		made.TextScaled = true
