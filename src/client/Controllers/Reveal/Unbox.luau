@@ -130,6 +130,17 @@ local RollChoice: any = (function(): any
 	local ok, result = pcall(require, module :: any)
 	return if ok and type(result) == "table" then result else nil
 end)()
+-- Cantin 08/12 (Features.UnboxSmokeClear) : la fumée dégage le centre du défilement (Reveal/SmokeClear) ; absent : rien.
+local SmokeClear: any = (function(): any
+	local found, module = pcall(function(): any
+		return script.Parent:FindFirstChild("SmokeClear")
+	end)
+	if not found or module == nil then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 -- a491 (L-429 point 2, Features.BiggerTrophies / BiggerTrophiesDev) : hauteur du colis de l'ouverture au départ
 -- (Config/DisplaySize.Trophies.OpenBoxHeight) ; nil = la hauteur de son modèle, comme avant. Module facultatif (bancs).
 local OPEN_BOX_HEIGHT: number? = nil
@@ -362,6 +373,7 @@ export type State = {
 	rollSounds: { Sound },
 	rollCut: boolean,
 	rollJolted: boolean,
+	smoke: any?, -- Cantin 08/12 (Features.UnboxSmokeClear) : SmokeClear.Scene, avec le défilement seulement ; nil : comme avant
 	spin: number,
 	zoom: Pulse,
 	edge: Pulse,
@@ -720,6 +732,9 @@ local function spawnFx(state: State, name: string?, foot: CFrame, top: Vector3?,
 				end
 			end
 		end
+	end
+	if state.smoke then
+		SmokeClear.shape(state.smoke, name, copy, foot.Position) -- Cantin 08/12 : fumée de l'éclatement, puis sur les côtés
 	end
 	if emit then
 		emitAll(copy, color)
@@ -1868,6 +1883,24 @@ local function dropRoll(state: State)
 	end
 	table.clear(state.rollModels)
 	table.clear(state.rollSounds)
+end
+
+-- Cantin 08/12 (Features.UnboxSmokeClear, Reveal/SmokeClear) : au premier objet du défilement, la fumée de l'éclatement
+-- s'efface ; la zone (la plus large des copies, l'objet gagné compris, à toute rotation) et les côtés vus de la caméra
+-- sont fixés pour la suite.
+local function startSmokeClear(state: State)
+	local smoke = state.smoke
+	if smoke == nil then
+		return
+	end
+	local widths: { number } = {}
+	for _, model in state.rollModels do
+		local size = extents(model)
+		table.insert(widths, math.sqrt(size.X * size.X + size.Z * size.Z) / 2)
+	end
+	local camera = Workspace.CurrentCamera
+	local right = if camera then camera.CFrame.RightVector else state.base.RightVector
+	SmokeClear.activate(smoke, state.base.Position, right, widths)
 end
 
 -- Actions ----------------------------------------------------------------------------------------------------------
@@ -3202,6 +3235,11 @@ function Unbox.Begin(ctx: Context): State
 	end
 	-- Cantin 06/12 (Features.UnboxItemRoll) : défilement d'objets à la place des silhouettes, dans leur temps (coupé : rien).
 	setupRoll(state)
+	local roll = state.roll
+	if roll and SmokeClear and featureOn("UnboxSmokeClear") then
+		-- Cantin 08/12 : la fumée de l'éclatement vit jusqu'au premier objet au plus (Reveal/SmokeClear).
+		state.smoke = SmokeClear.scene(New.ItemRoll.SmokeClear, { New.Fx.Burst, New.Fx.GiantBurst }, New.BurstHold + (roll.Times[1] or 0), New.FxEmit)
+	end
 	if featureOn("BoxFitsItem") then
 		-- L-601 (Clément 02/12 : « la boîte doit être proportionnelle à l'item ») : plus grand côté de l'objet à sa taille
 		-- de révélation (ctx.ItemScale), × New.BoxFit.Ratio ; objet sans modèle : la taille d'avant.
@@ -3604,6 +3642,7 @@ function Unbox.Step(state: State, dt: number): string?
 			if text then
 				text.Visible = false
 			end
+			startSmokeClear(state) -- Cantin 08/12 (UnboxSmokeClear) : le centre se dégage dès le premier objet
 			stepRoll(state)
 		elseif state.t >= New.BurstHold then
 			dropTool(state)

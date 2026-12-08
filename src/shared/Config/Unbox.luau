@@ -475,6 +475,28 @@ local Unbox = {
 				MinInterval = 0.15, -- s, plus aucun intervalle en dessous (avant : 0,09 ou moins)
 				Squeeze = true, -- V0 : resserrer la courbe avant d'allonger la phase (voir plus haut)
 			},
+			-- Retour de Cantin (08/12, « garde l'impact au moment de l'éclatement, puis dégage le centre dès le premier
+			-- objet ») : Features.UnboxSmokeClear / UnboxSmokeClearDev, Reveal/SmokeClear (son en-tête dit tout). Avec le
+			-- défilement seulement. L'impact garde ses émetteurs ; sa fumée vit au plus jusqu'au premier objet. Ensuite, la
+			-- fumée des effets Fx posés sur l'objet part sur les côtés (vu de la caméra), basse, vers l'extérieur.
+			SmokeClear = {
+				Names = { "Smoke", "Dust", "DustRing", "TopDust", "SawPuff", "Puff", "Cloud" }, -- V0 : émetteurs de fumée (L-246, L-254)…
+				MinSize = 1.5, -- V0 : … et tout émetteur dont la taille atteint ceci (studs)
+				Fx = { "FX_Unbox_Puff", "FX_Unbox_Silhouette" }, -- effets posés à chaque objet (et au sursaut de la feinte)
+				SideShare = 0.5, -- V0 : part des particules de l'émetteur d'origine à chaque côté
+				Height = 0.4, -- V0 : studs au-dessus du pied de l'objet, points d'émission des côtés
+				Lift = 10, -- V0 : degrés, la fumée part vers l'extérieur un peu vers le haut (Lift + Spread × 1,42 < 90)
+				Spread = 20, -- V0 : degrés (SpreadAngle)
+				SpeedMin = 2, -- V0 : studs/s
+				SpeedMax = 5, -- V0 : studs/s
+				Drag = 3, -- V0
+				LifeMin = 0.5, -- V0 : s
+				LifeMax = 0.9, -- V0 : s
+				MaxSize = 2.5, -- V0 : studs, taille la plus grande d'une particule des côtés (Size ramenée à ceci)
+				Gap = 0.3, -- V0 : studs entre la zone et le bord d'une particule des côtés
+				MinRadius = 1.2, -- V0 : studs, rayon de la zone au moins (objet sans modèle)
+				Margin = 0.2, -- V0 : studs ajoutés à la plus large des copies du défilement
+			},
 		},
 		SilhouetteSound = "Unbox_Silhouette", -- L-229
 		SuspenseSound = "Unbox_Suspense", -- L-229

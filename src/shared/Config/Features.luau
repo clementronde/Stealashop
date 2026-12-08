@@ -609,6 +609,13 @@ local Features = {
 	UnboxItemRoll = false,
 	-- Cantin (06/12) : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
 	UnboxItemRollDev = true,
+	-- Retour de Cantin (08/12) : avec le défilement d'objets, la fumée de l'éclatement garde son impact puis dégage le
+	-- centre dès le premier objet ; la fumée posée sur les objets part sur les côtés, basse (Reveal/SmokeClear,
+	-- Config/Unbox.New.ItemRoll.SmokeClear). Décoratif et local. Lu à chaque ouverture (Config/LiveFeatures.Hot).
+	-- Interrupteur PROD (partout) : false (règle C2) ; false = la fumée d'avant, exactement.
+	UnboxSmokeClear = false,
+	-- Cantin (08/12) : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
+	UnboxSmokeClearDev = true,
 	-- L-601 (Clément 02/12 : « la boîte doit être proportionnelle à l'item ») : avec l'espacement v2 (UnboxSpacingV2), le
 	-- colis grossi de l'ouverture vise la taille de l'objet qui en sort (plus grand côté à sa taille de révélation ×
 	-- Config/Unbox.New.BoxFit.Ratio), jamais plus gros qu'avant ni plus petit que le colis du rayon (Reveal/Unbox.growTarget).
