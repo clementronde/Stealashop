@@ -41,3 +41,4 @@ HeldItemLevel	oui	condition	plan 4.4	aucun test écrit : à écrire et à jouer 
 # --- Décisions ouvertes sans interrupteur ---
 *	-	ouverte	Cantin 07/12 (« uniquement sur le DEV ») ; brief du chef (« DEV/TEST »)	jeux où le profil peut se charger : V0 le jeu DEV seul (Config/LaunchMode.Games) ; TEST et LAB l'ignorent
 *	-	ouverte	Config/LaunchMode	en Studio sans attribut, la clé distante du jeu DEV s'applique aussi ; l'attribut « Dev » la bloque ; V0 ainsi
+RebirthCashWarning	oui	ajout	Cantin 08/12 ; RebirthController	l écran de renaissance dit que tout l argent part et ce qui est gardé ; va avec RebirthKeepAll
