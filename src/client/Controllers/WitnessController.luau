@@ -38,6 +38,17 @@
 -- à chaque hausse de GuardCue_<UserId> (le serveur tient le réarmement), Readable.Sound (sinon SoundFallback) est joué
 -- chez ce joueur, en 2D, à SoundVolume. Coupé : la règle du 06/12 ci-dessus, exactement.
 --
+-- Cantin 08/12 (Features.GuardSignsV2, avec StoreStealth ; Config/Guards.Signs ; lu à chaque pas) : les signes du vigile de
+-- ronde chez CE joueur suivent l'état posé par le serveur (GuardSign_<UserId>, Guard/StoreRun) :
+--   Calm     loupe (Cantin 08/12 : « quand le vigile ne fait rien, il est en train de chercher s'il n'y a pas quelqu'un […]
+--            une petite icône de loupe au-dessus de sa tête ») : l'élément Signs.SearchName de la bulle de Clément s'il le
+--            livre, sinon une version de secours du code (TextLabel Signs.SearchText, Signs.CalmColor, à la place et à la
+--            taille de Mark) ; Mark et Alert cachés : il ne l'a pas vu ;
+--   Spotted  « ! » (Alert, T.51 puis T.52) : il l'a vu et court pour l'attraper ;
+--   Lost     « ? » rouge (FillMark en Signs.LostColor) plein, qui se vide d'après GuardLostAt_<UserId> (heure du serveur)
+--            et GuardLostFor (durée) : il le cherche ; vide : perdu, il reprend sa ronde (Calm) ;
+--   sans état : pas de bulle. Coupé : les signes d'avant (GuardStateReadable ou la jauge), exactement.
+--
 -- Flash des photos (L-172, Clément : « le flash part du téléphone ») : à chaque hausse de l'attribut WitnessFlash
 -- d'un témoin (écrit par WitnessService). Une fois par témoin, les enfants de l'Attachment Flash de
 -- ReplicatedStorage/Assets/FX/FX_Witness_Flash (PointLight Light, ParticleEmitter Glare, Glint, Specks) sont copiés,
@@ -114,6 +125,12 @@ type Bubble = {
 	strokeEnabled: boolean, -- son Enabled d'origine
 	baseSize: UDim2, -- taille d'origine de la copie
 	grown: number, -- agrandissement en cours (taille mini à l'écran) ; 1 = taille d'origine
+	-- Cantin 08/12 (Features.GuardSignsV2) :
+	v2Sign: string?, -- dernier signe montré (Calm, Spotted, Lost) ; nil : pas de signe V2
+	v2At: number, -- os.clock de son arrivée
+	v2Tint: boolean, -- Mark.Back teinté en gris (Calm)
+	v2BackColor: Color3?, -- couleur d'origine de Mark.Back
+	search: GuiObject?, -- Cantin 08/12 : la loupe (Signs.SearchName de Clément, sinon celle du code)
 }
 
 -- Les copies du flash dans le téléphone d'un témoin (L-172).
@@ -132,6 +149,7 @@ local IS_STUDIO = RunService:IsStudio()
 local NOTICE_SWITCH = "GuardNoticeTrot" -- Cantin 06/12 (Guard/Notice, côté serveur) : le « ? » du vigile n'apparaît qu'au joueur remarqué
 local READABLE_SWITCH = "GuardStateReadable" -- Cantin 07/12 (Guard/Readable, côté serveur) : l'état du vigile lu par joueur
 local STEALTH_SWITCH = "StoreStealth" -- les états par joueur demandent le braquage sous surveillance (une jauge par joueur)
+local SIGNS_SWITCH = "GuardSignsV2" -- Cantin 08/12 : « ? » gris, « ! », « ? » rouge qui se vide (Guard/StoreRun côté serveur)
 local STROKE_NAME = "GuardSignOutline" -- UIStroke du code sur Mark.Back de la copie (contour du « ? »)
 local FADE_SHRINK = 0.15 -- GaveUp : le contour rétrécit de cette part pendant son fondu
 -- Cantin 07/12 : Config/Guards.Readable ; absent (faux arbres des bancs plus anciens) : coupé.
@@ -143,6 +161,17 @@ local READABLE: any = (function(): any
 	end
 	local ok, result = pcall(require, module :: any)
 	return if ok and type(result) == "table" then (result :: any).Readable else nil
+end)()
+
+-- Cantin 08/12 : Config/Guards.Signs ; absent : coupé.
+local SIGNS: any = (function(): any
+	local config = Shared:FindFirstChild("Config")
+	local module = if config then config:FindFirstChild("Guards") else nil
+	if module == nil then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then (result :: any).Signs else nil
 end)()
 
 local WitnessController = {}
@@ -309,6 +338,11 @@ local function createBubble(model: Model): Bubble?
 		strokeEnabled = if ownStroke then ownStroke.Enabled else true,
 		baseSize = gui.Size,
 		grown = 1,
+		v2Sign = nil,
+		v2At = 0,
+		v2Tint = false,
+		v2BackColor = nil,
+		search = nil,
 	}
 	if outline then
 		outline.Visible = false -- le contour de Clément ne se montre que pendant la recherche
@@ -601,6 +635,142 @@ local function showAlert(bubble: Bubble, elapsed: number)
 	end
 end
 
+-- Cantin 08/12 (Features.GuardSignsV2) -------------------------------------------------------------------------------
+
+-- Teinte de Mark.Back (le « ? » de fond) : gris pour Calm, la couleur d'origine sinon (texte ou image, copie seulement).
+local function tintBack(bubble: Bubble, color: Color3?)
+	local back = bubble.back
+	if back == nil then
+		back = guiChild(bubble.mark, "Back")
+		bubble.back = back
+	end
+	if back == nil then
+		if color then
+			sayOnce("noBackV2", "Mark.Back absent de la bulle du vigile : pas de « ? » gris (signe Calm montré vide)")
+		end
+		return
+	end
+	if bubble.v2BackColor == nil then
+		bubble.v2BackColor = if isText(back) then (back :: TextLabel).TextColor3 elseif isImage(back) then (back :: ImageLabel).ImageColor3 else nil
+	end
+	local wanted: Color3? = color or bubble.v2BackColor
+	if wanted == nil then
+		return
+	end
+	if isText(back) then
+		(back :: TextLabel).TextColor3 = wanted
+	elseif isImage(back) then
+		(back :: ImageLabel).ImageColor3 = wanted
+	end
+	bubble.v2Tint = color ~= nil
+end
+
+-- Cantin 08/12 : la loupe du calme : Signs.SearchName dans la copie (Clément), sinon une version de secours du code,
+-- posée une fois à la place et à la taille de Mark.
+local function searchIcon(bubble: Bubble): GuiObject?
+	local found = bubble.search
+	if found ~= nil and found.Parent ~= nil then
+		return found
+	end
+	local name = if type(SIGNS.SearchName) == "string" then SIGNS.SearchName else "Search"
+	local own = guiChild(bubble.gui, name)
+	if own ~= nil then
+		bubble.search = own
+		return own
+	end
+	local mark = bubble.mark
+	local label = Instance.new("TextLabel")
+	label.Name = name .. "_Code"
+	label.BackgroundTransparency = 1
+	label.Text = if type(SIGNS.SearchText) == "string" then SIGNS.SearchText else "?"
+	label.TextScaled = true
+	label.TextColor3 = SIGNS.CalmColor
+	label.Font = Enum.Font.GothamBold
+	if mark then
+		label.Size = mark.Size
+		label.Position = mark.Position
+		label.AnchorPoint = mark.AnchorPoint
+		label.ZIndex = mark.ZIndex
+		label.Parent = mark.Parent
+	else
+		label.Size = UDim2.fromScale(1, 1)
+		label.Parent = bubble.gui
+	end
+	sayOnce("searchIcon", `{name} absent de la bulle du vigile : loupe de secours du code (« {label.Text} »)`)
+	bubble.search = label
+	return label
+end
+
+-- Le signe V2 de ce vigile pour ce joueur.
+local function showSignV2(bubble: Bubble, model: Model, sign: string, serverNow: number, clock: number)
+	if bubble.v2Sign ~= sign then
+		bubble.v2Sign = sign
+		bubble.v2At = clock
+		if sign ~= "Spotted" then
+			bubble.popAt = clock
+			bubble.popFrom, bubble.popTime = MOTION.StagePopFrom, MOTION.StagePopTime
+		end
+	end
+	if sign == "Spotted" then
+		if bubble.search then
+			bubble.search.Visible = false
+		end
+		if bubble.v2Tint then
+			tintBack(bubble, nil)
+		end
+		showAlert(bubble, clock - bubble.v2At)
+		return
+	end
+	local search = searchIcon(bubble)
+	if sign == "Calm" then
+		-- Cantin 08/12 : la loupe (il cherche s'il y a quelqu'un), à la place du « ? » gris.
+		if bubble.mark then
+			bubble.mark.Visible = false
+		end
+		if bubble.alert then
+			bubble.alert.Visible = false
+		end
+		if search then
+			search.Visible = true
+		end
+		return
+	end
+	if search then
+		search.Visible = false
+	end
+	-- Lost : « ? » rouge plein qui se vide pendant GuardLostFor s depuis GuardLostAt_<UserId>.
+	if bubble.v2Tint then
+		tintBack(bubble, nil)
+	end
+	local id = viewerId()
+	local at = if id then model:GetAttribute("GuardLostAt_" .. tostring(id)) else nil
+	local span = model:GetAttribute("GuardLostFor")
+	local seconds = if type(span) == "number" and span > 0 then span else SIGNS.LostSeconds
+	local left = if type(at) == "number" then math.clamp(1 - (serverNow - at) / seconds, 0, 1) else 1
+	showMark(bubble, left, clock)
+	local fillMark = bubble.fillMark
+	if fillMark and isText(fillMark) then
+		(fillMark :: TextLabel).TextColor3 = SIGNS.LostColor
+	elseif fillMark and isImage(fillMark) then
+		(fillMark :: ImageLabel).ImageColor3 = SIGNS.LostColor
+	end
+end
+
+-- Interrupteur coupé en route, ou signe V2 retiré : la bulle d'avant (teinte rendue).
+local function clearSignV2(bubble: Bubble)
+	if bubble.v2Sign == nil and not bubble.v2Tint then
+		return
+	end
+	bubble.v2Sign = nil
+	if bubble.search then
+		bubble.search.Visible = false
+	end
+	if bubble.v2Tint then
+		tintBack(bubble, nil)
+	end
+end
+
+
 local function update()
 	if next(tracked) == nil then
 		return
@@ -610,12 +780,24 @@ local function update()
 	local noticeOn = LiveFeatures ~= nil and LiveFeatures.On(NOTICE_SWITCH) == true
 	-- Cantin 07/12 (Features.GuardStateReadable, avec le braquage sous surveillance) : l'état posé par le serveur pour ce joueur.
 	local readableOn = READABLE ~= nil and LiveFeatures ~= nil and LiveFeatures.On(READABLE_SWITCH) == true and LiveFeatures.On(STEALTH_SWITCH) == true
+	-- Cantin 08/12 (Features.GuardSignsV2) : « ? » gris, « ! », « ? » rouge qui se vide, posés par le serveur pour ce joueur.
+	local signsOn = SIGNS ~= nil and LiveFeatures ~= nil and LiveFeatures.On(SIGNS_SWITCH) == true and LiveFeatures.On(STEALTH_SWITCH) == true
 	for model in tracked do
 		local state, value = WitnessGauge.read(model, serverNow, viewerId()) -- L-616 : sa propre jauge (vigile ; un témoin n'en a pas)
 		-- Cantin 07/12 : « ? » montré tant que le serveur dit Seen ou Searching pour ce joueur, puis le temps du fondu de
 		-- GaveUp ; sans état (jamais vu, recherche abandonnée) : pas de bulle. « ! » (Call) : inchangé.
 		local sign: string? = nil
-		local readable = readableOn and state ~= "Call" and isGuard(model)
+		local v2: string? = nil
+		local signs = signsOn and state ~= "Call" and isGuard(model)
+		if signs then
+			local posted = signOf(model)
+			if posted == "Calm" or posted == "Spotted" or posted == "Lost" then
+				v2, state = posted, "Watch"
+			else
+				state = "Stroll"
+			end
+		end
+		local readable = not signs and readableOn and state ~= "Call" and isGuard(model)
 		if readable then
 			local posted = signOf(model)
 			local shown: Bubble? = bubbles[model]
@@ -629,7 +811,7 @@ local function update()
 		end
 		-- Cantin 06/12 (Features.GuardNoticeTrot) : le « ? » d'un vigile de ronde n'apparaît chez ce joueur qu'au moment où le
 		-- vigile le remarque (sa jauge commence à monter), avec le saut du « ? » ; jauge revenue à zéro : il disparaît.
-		local noticed = not readable and noticeOn and state == "Watch" and isGuard(model)
+		local noticed = not signs and not readable and noticeOn and state == "Watch" and isGuard(model)
 		if noticed and value <= 0 and not rising(model) then
 			state = "Stroll"
 		end
@@ -654,6 +836,12 @@ local function update()
 		if bubble == nil and noticed and state == "Watch" then
 			current.popAt = clock -- il vient de remarquer ce joueur : le « ? » arrive en sautant
 		end
+		if v2 ~= nil then
+			clearSign(current)
+			showSignV2(current, model, v2, serverNow, clock)
+			continue
+		end
+		clearSignV2(current)
 		if state == "Call" then
 			clearSign(current) -- Cantin 07/12 : « ! » inchangé, sur la bulle telle que dessinée
 			local at = model:GetAttribute(WitnessGauge.AtAttribute)

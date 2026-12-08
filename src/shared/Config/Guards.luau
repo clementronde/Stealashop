@@ -347,6 +347,35 @@ local Guards = {
 		Gait = "Run", -- V0 : animation de la course vers le dernier endroit vu
 	},
 
+	-- V0 Cantin 08/12 (Features.GuardSignsV2 / GuardSignsV2Dev ; GuardService._SignsV2, WitnessController) : signes du vigile
+	-- de ronde par joueur. Couleurs posées sur la copie de la bulle de Clément (BB_GuardAlert, sinon BB_Witness) : Mark.Back
+	-- teinté pour le « ? » gris, FillMark pour le « ? » rouge. À juger en Play.
+	Signs = {
+		LostSeconds = 3, -- V0 Cantin 08/12 : le « ? » rouge se vide en ce temps après la perte de vue ; vide : il abandonne (s ; remplace Search.GiveUpTime)
+		CalmColor = Color3.fromRGB(160, 160, 168), -- V0 : « ? » gris (il ne l'a pas vu)
+		LostColor = Color3.fromRGB(235, 45, 40), -- V0 : « ? » rouge (il le cherche)
+		-- Cantin 08/12 (« une petite icône de loupe au-dessus de sa tête, pour comprendre qu'il cherche ») : au calme, la loupe
+		-- remplace le « ? » gris. SearchName : l'élément de la bulle de Clément (BB_GuardAlert) qui la porte, s'il le livre ;
+		-- sinon une version de secours du code (SearchText en CalmColor, à la place et à la taille de Mark).
+		SearchName = "Search", -- V0 : nom proposé à Clément (un ImageLabel ou un Frame dans BB_GuardAlert)
+		SearchText = "🔍", -- V0 : la loupe de secours (emoji)
+	},
+
+	-- V0 Cantin 08/12 (Features.GuardRunUnstick / GuardRunUnstickDev ; GuardService._Unstick) : course vers un joueur repéré.
+	Unstick = {
+		RepathDistance = 4, -- V0 : la cible s'est éloignée d'autant du but du chemin : chemin refait (studs)
+		StuckSeconds = 0.5, -- V0 Cantin 08/12 : immobile ce temps alors qu'il court : bloqué (s)
+		StuckDistance = 0.5, -- V0 : « immobile » = moins que ceci parcouru pendant StuckSeconds (studs)
+		ForceSeconds = 0.8, -- V0 : bloqué, la ligne droite est interdite ce temps (chemin seulement) (s)
+	},
+
+	-- V0 Cantin 08/12 (« quand un vigile revient après nous avoir attrapés dehors, sa marche saccade » ;
+	-- Features.GuardReturnSmooth / GuardReturnSmoothDev ; GuardService.walkHome) : retour d'un vigile de jour vers sa réserve.
+	ReturnSmooth = {
+		KeepSeconds = 0.6, -- V0 : but vu il y a ce temps au plus, ou chemin en calcul : il garde sa marche au lieu de s'arrêter (s)
+		DirectSeconds = 0.3, -- V0 : en chemin, il ne repasse tout droit qu'après ce temps de vue continue du but (s)
+	},
+
 	-- V0 Cantin 08/12 (« là, s'il nous voit et qu'on n'est pas loin, il attend. Il doit courir direct et essayer de nous
 	-- choper. S'il t'attrape, ça te fait sortir du magasin, comme s'il t'attrapait avec l'objet, le même concept » ;
 	-- Features.GuardStoreCatch / GuardStoreCatchDev, avec GuardNoticeTrot ; Guard/StoreRun). Vigile de ronde de jour, joueur

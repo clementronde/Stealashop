@@ -117,6 +117,65 @@ local Features = {
 	ChaseFaceThief = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ChaseFaceThiefDev = true,
+	-- Cantin (08/12, vidéo du DEV, poursuite de 0:38 à 0:43 : « sur la route dégagée, de petits changements gauche-droite
+	-- font pivoter le vigile et donnent l'impression qu'il freine puis repart […] je veux qu'un petit écart entraîne une
+	-- correction fluide, qu'un vrai crochet lui fasse prendre l'intérieur du virage quelle que soit sa largeur, et que si je
+	-- reviens droit sur lui à portée, il me coupe la route et m'attrape naturellement ») : avec ChaseCloseIntercept, un écart
+	-- de cap n'engage le fantôme d'interception que s'il tient Chase.Close.Smooth.HoldSeconds s du même côté, et le cap de
+	-- référence ne suit la course qu'après StraightSeconds s sans tourner (Shared/ChaseClose, même calcul chez le client et
+	-- sur le serveur) : un zigzag bref ne fait plus basculer le point visé ni la vitesse du duel d'un côté à l'autre ; le
+	-- retour droit sur lui et le demi-tour engagent tout de suite, comme avant. Au lâcher du fantôme, la vitesse du vrai
+	-- vigile ne retombe plus d'un coup à celle de la loi V3 (au plus Smooth.Decel studs/s², DecelSeconds s ;
+	-- GuardService._SmoothLaw). Lu à chaque pas (Shared/LiveFeatures). Éteint en PROD (décision C2) ; false = la poursuite
+	-- d'aujourd'hui, exactement.
+	ChaseCloseSmooth = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ChaseCloseSmoothDev = true,
+	-- Cantin (08/12 : « quand un vigile revient après nous avoir attrapés dehors, sa marche saccade ») : retour d'un vigile de
+	-- jour vers sa réserve (GuardService.walkHome) : sa vue du but qui clignote (rayons au bord d'une porte ou d'un mur) ne
+	-- l'arrête plus. Avant, chaque passage de « je vois le but » (tout droit, chemin effacé) à « je ne le vois plus » (chemin
+	-- en calcul, aucun point à suivre) le stoppait une image et coupait sa marche (Walk arrêtée puis relancée). Allumé : il
+	-- garde le dernier point visé tant qu'un chemin est en calcul ou que le but a été vu il y a moins de
+	-- Guards.ReturnSmooth.KeepSeconds s, et il ne repasse tout droit qu'après DirectSeconds s de vue continue.
+	-- Lu à chaque pas (Shared/LiveFeatures). Éteint en PROD (décision C2) ; false = le retour d'aujourd'hui, exactement.
+	GuardReturnSmooth = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GuardReturnSmoothDev = true,
+	-- Cantin (08/12 : « le point d'interrogation un peu gris apparaît lorsqu'il n'a rien vu. Le point d'exclamation apparaît une
+	-- fois qu'il a vu le personnage dans le rayon de la lumière ; il commence directement à le poursuivre. Puis […] une fois
+	-- qu'il ne t'a plus en vue, c'est le point d'interrogation qui reprend, rempli de rouge à fond, et qui baisse petit à
+	-- petit […] pendant le temps où il ne te voit plus. Il continue à courir dans ta direction tant qu'il ne t'a pas perdu » ;
+	-- avec GuardStoreCatch, GuardLostSearch et StoreStealth) : signes du vigile de ronde par joueur du magasin (Guard/StoreRun
+	-- côté serveur, GuardService._SignsV2 ; WitnessController chez le joueur ; Config/Guards.Signs) : loupe au-dessus de sa
+	-- tête tant qu'il ne l'a pas vu (Cantin 08/12 : « une petite icône de loupe […] pour comprendre qu'il cherche ») ; vu dans la lumière : « ! » et course tout de suite (sans jauge de soupçon ni temps pour se tourner) ;
+	-- perdu de vue : « ? » rouge plein qui se vide en Signs.LostSeconds s pendant qu'il court au dernier endroit vu puis
+	-- cherche ; revu : « ! » et course ; vidé : perdu, ronde, « ? » gris. Remplace GuardStateReadable (Seen, Searching,
+	-- GaveUp) et Search.GiveUpTime pour ce vigile. Lu à chaque contrôle et à chaque image (Shared/LiveFeatures). Éteint en
+	-- PROD (décision C2) ; false = les signes et la jauge d'aujourd'hui, exactement.
+	GuardSignsV2 = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GuardSignsV2Dev = true,
+	-- Cantin (08/12 : « il me voit, mais il reste bloqué contre une étagère, il ne la contourne pas ; à toi de décider
+	-- comment ») : course (GuardStoreCatch) ou trot du vigile de ronde vers un joueur repéré, ligne droite barrée : un chemin
+	-- (Guard/Nav), refait quand la cible s'est éloignée de Guards.Unstick.RepathDistance studs du but du chemin ou au bout
+	-- du chemin ; immobile StuckSeconds s alors qu'il court : chemin refait, ligne droite interdite ForceSeconds s
+	-- (GuardService._Unstick). Lu à chaque pas (Shared/LiveFeatures). Éteint en PROD (décision C2) ; false = comme avant.
+	GuardRunUnstick = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GuardRunUnstickDev = true,
+	-- Cantin (08/12 : « si un vigile te chope dans le magasin alors que tu as commencé à voler, mais que tu ne ressors pas
+	-- avec un objet […] il te poursuit jusqu'à te faire sortir du magasin, seulement. Ensuite la porte grillagée se referme.
+	-- Il te fait juste sortir du magasin et ensuite il arrête, il rentre, il fait l'animation de base. Il ne faut pas qu'il
+	-- lance son animation d'épuisement […] c'est seulement pour les joueurs qui n'ont pas pris d'objet ») : avec
+	-- GuardStoreCatch et GuardLostSearch, dès que le joueur sans objet que le vigile de ronde court attraper (ou cherche) a
+	-- passé la porte (hors du volume Bounds et de son seuil), il s'arrête : ni recherche ni poursuite dehors, ni « ! »,
+	-- ni épuisement ; il reprend sa ronde à la marche (GuardService._ExitStop). Le magasin se ferme pour ce joueur par la
+	-- règle d'aujourd'hui (StoreHeistService : entré puis sorti sans objet). Porteur : la poursuite d'aujourd'hui. Lu à
+	-- chaque contrôle (Shared/LiveFeatures). Éteint en PROD (décision C2) ; false = comme avant (recherche au dernier
+	-- endroit vu dans le magasin).
+	GuardStoreExitStop = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GuardStoreExitStopDev = true,
 	-- 01/12 (Cantin : « enlève la collision des bots qui se baladent dans la map ») : les joueurs traversent les témoins
 	-- (PNJ qui se promènent dans le couloir ; Npc/NpcAvoid, groupe Witness.Avoid.Group). Éteint en PROD (décision C2).
 	WitnessGhost = false,
