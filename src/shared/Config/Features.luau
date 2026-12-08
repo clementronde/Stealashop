@@ -1679,6 +1679,14 @@ local Features = {
 	SoundPass = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	SoundPassDev = true,
+	-- Relecture du 08/12 (échecs silencieux ; Shared/SilentFailFix, lu à chaque appel) : code promo dont le don est en
+	-- erreur → « Unavailable », code pas noté ; gamepass « pas possédé » juste après l'achat → nouveaux essais espacés ;
+	-- tour de roue dont le don est en erreur → tour rendu, joueur prévenu. Éteint en PROD (décision C2 : pas encore de
+	-- test humain) ; false = le code d'avant, exactement. (Caisse refusée pour inventaire plein : rien à corriger,
+	-- Monetization.Crate.IgnoreInventoryMax = true la donne toujours.)
+	SilentFailFix = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	SilentFailFixDev = true,
 }
 
 export type Features = typeof(Features)
