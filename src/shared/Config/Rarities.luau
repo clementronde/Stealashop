@@ -279,7 +279,10 @@ local ZONE_ODDS: ZoneOdds = {
 -- Les zones 3 à 6 ne changent pas. Catalogue v2 : la table plus haut, telle quelle.
 if CATALOG_V3 then
 	ZONE_ODDS[1] = { Common = 97, Uncommon = 3 }
-	ZONE_ODDS[2] = { Common = 74, Uncommon = 24.8, Rare = 1.2 }
+	-- L-648 (V0 de Cantin, 08/12, à confirmer en jeu) : la zone 2 devient le port pirate, avec un Épique (le Kraken) ;
+	-- « la même que d'habitude » : Commun et Peu commun inchangés, l'Épique à 0,1 pris sur le Rare (1,2 → 1,1), le
+	-- minimum pour que le Kraken existe.
+	ZONE_ODDS[2] = { Common = 74, Uncommon = 24.8, Rare = 1.1, Epic = 0.1 }
 end
 
 -- [zone] = raretés de la zone, de la plus basse à la plus haute (List) ; [zone][RarityId] = true.
@@ -303,6 +306,12 @@ for zone, odds in ZONE_ODDS do
 	end
 	ZONE_RARITIES[zone] = list
 	ALLOWED[zone] = set
+end
+-- L-648 (Cantin, 08/12) : l'Épique de la zone 2 (v3) ne déplace pas la zone de référence de l'Épique (4, celle d'avant) :
+-- revenus de la table 1 (Formulas, FirstZone), zone des dons à rareté minimale (UnboxService.GiveItem,
+-- GiveBoxRarityItem) et revenus de tous les autres objets inchangés.
+if CATALOG_V3 and (FIRST_ZONE.Epic or 4) < 4 then
+	FIRST_ZONE.Epic = 4
 end
 
 -- Temps de prise d'un colis du rayon (et de l'objet qui en sort) selon la rareté du colis, en secondes : les 0,3, 0,6
