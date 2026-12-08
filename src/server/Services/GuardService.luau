@@ -977,6 +977,7 @@ GuardService._SignsV2On = nil :: any -- Cantin 08/12 (Features.GuardSignsV2) : p
 GuardService._SignsV2 = nil :: any
 GuardService._SignsV2Clear = nil :: any
 GuardService._Unstick = nil :: any -- Cantin 08/12 (Features.GuardRunUnstick)
+GuardService._ExitStop = nil :: any -- Cantin 08/12 (Features.GuardStoreExitStop) : posé plus bas, avec _NoticeStep
 GuardService._SignLog = nil :: any
 GuardService._BlockLog = nil :: any
 GuardService._WitnessGauge = require(Shared.WitnessGauge) :: any -- Cantin 08/12 : noms des attributs de signe (champ : limite des 200 locales)
@@ -6398,7 +6399,7 @@ GuardService._AlertTick = function(guard: Guard, now: number): boolean
 		full = #fulls > 0
 		-- Cantin (06/12, Guard/Notice) : dès ce premier contrôle vu, il se tourne vers le joueur et le suit au petit trot ;
 		-- perdu de vue avant la jauge pleine : c'est lui qui lance l'inspection (true : Guard/Inspect ne décide plus seul).
-		local okNotice, noticed = GuardService._Guarded("Guard/Notice", GuardService._NoticeObserve, guard, box, seenAt, distanceOf, now)
+		local okNotice, noticed = GuardService._Guarded("Guard/Notice", GuardService._NoticeObserve, guard, box, seenAt, distanceOf, now, present)
 		if not okNotice then
 			GuardService._Notices[guard.model] = nil -- erreur : repérage oublié, Guard/Inspect décide seul comme avant
 			noticed = false
@@ -6758,7 +6759,7 @@ GuardService._NoticeFollow = function(guard: Guard, player: Player, root: BasePa
 		GuardService._Guarded("Guard/Notice", notice.Follow, rec, look, root.Position - eye, root.Position, now, GuardService._StealthSees, guard, root, humanoid)
 	end
 end
-GuardService._NoticeObserve = function(guard: Guard, box: any, seenAt: { [Player]: Vector3 }, distanceOf: { [Player]: number }, now: number): boolean
+GuardService._NoticeObserve = function(guard: Guard, box: any, seenAt: { [Player]: Vector3 }, distanceOf: { [Player]: number }, now: number, present: { [Player]: boolean }?): boolean
 	local notice = GuardService._Notice
 	local alert = GuardService._DayAlert
 	if notice == nil or alert == nil or guard.state ~= "Patrol" then
@@ -6774,6 +6775,10 @@ GuardService._NoticeObserve = function(guard: Guard, box: any, seenAt: { [Player
 	if rec == nil then
 		rec = notice.New()
 		GuardService._Notices[guard.model] = rec
+	end
+	-- Cantin 08/12 (Features.GuardStoreExitStop) : le joueur sans objet qu'il poursuivait a passé la porte : il s'arrête là.
+	if present ~= nil and GuardService._ExitStop(guard, rec, box, present, now) then
+		return true
 	end
 	local noticeLog: any = GuardService._NoticeLogOn()
 	local followed: Player? = rec.target
@@ -6838,6 +6843,14 @@ GuardService._NoticeObserve = function(guard: Guard, box: any, seenAt: { [Player
 		local inspects = inspect ~= nil and inspect.On() and box and alert.InBox(box, corner)
 		-- Cantin 08/12 (Features.GuardLostSearch) : il court jusqu'au dernier endroit vu, cherche, puis abandonne (nil : comme avant).
 		local search: any = if inspects then GuardService._SearchSpec(guard, followed) else nil
+		if search then
+			local st = GuardService._StoreRunStates[guard.model]
+			if st == nil then
+				st = {}
+				GuardService._StoreRunStates[guard.model] = st
+			end
+			st.searchPlayer = followed -- Cantin 08/12 (GuardStoreExitStop) : le joueur que cette recherche concerne
+		end
 		if inspects then
 			local inspection = GuardService._Inspections[guard.model]
 			if inspection == nil then
@@ -7284,6 +7297,73 @@ GuardService._Unstick = function(guard: Guard, goal: Vector3, now: number, runni
 	end
 	return { forced = now < u.forcedUntil }
 end
+-- Cantin 08/12 (Features.GuardStoreExitStop : « s'il t'a vu en train d'essayer de voler, mais que tu n'as rien volé […] il
+-- te poursuit jusqu'à te faire sortir du magasin, seulement. Ensuite la porte grillagée se referme. Il te fait juste
+-- sortir du magasin et ensuite il arrête, il rentre, il fait l'animation de base. Il ne faut pas qu'il lance son
+-- animation d'épuisement […] c'est seulement pour les joueurs qui n'ont pas pris d'objet ») : le vigile de ronde court
+-- (GuardStoreCatch) ou cherche (GuardLostSearch) un joueur ; à ce contrôle, ce joueur n'est plus compté dans le magasin
+-- (`present`), son corps est hors du volume Bounds et de son seuil, et il ne porte rien : la course et la recherche
+-- s'arrêtent tout de suite (aucune recherche dehors, aucune poursuite d'intrus, aucun « ! » dehors), il reprend sa ronde
+-- à la marche, sans Tired ni Catch (_NoticeEnd : état Patrol). Le magasin se ferme pour ce joueur par la règle
+-- d'aujourd'hui de StoreHeistService (entré puis sorti sans objet : rideau baissé pour lui jusqu'à la réouverture). Un
+-- porteur : la poursuite d'aujourd'hui, inchangée (décidé sur « porte un objet » à ce contrôle). Rend true s'il s'arrête.
+GuardService._ExitStop = function(guard: Guard, rec: any, box: any, present: { [Player]: boolean }, now: number): boolean
+	local switch = GuardService._Switch
+	local alert = GuardService._DayAlert
+	if switch == nil or alert == nil or not switch.On("GuardStoreExitStop") or box == nil or box == false then
+		return false
+	end
+	local st = GuardService._StoreRunStates[guard.model]
+	local inspection = GuardService._Inspections[guard.model]
+	local searching = inspection ~= nil and inspection.phase ~= "Idle" and inspection.search == true
+	local player: Player? = if rec.phase ~= "Idle" then rec.target elseif searching and st ~= nil then st.searchPlayer else nil
+	if player == nil or present[player] == true then
+		return false
+	end
+	local root = bodyOf(player)
+	if root == nil then
+		return false
+	end
+	if alert.InBox(box, root.Position) or alert.AtSill(guard.store, box, root.Position) then
+		return false -- pas compté pour une autre raison (cinématique, tutoriel) : rien ne change
+	end
+	local okCarry, carrying = pcall(CarryService.IsCarrying, player)
+	if not okCarry or carrying == true then
+		return false -- porteur : la poursuite d'aujourd'hui
+	end
+	if rec.phase ~= "Idle" then
+		GuardService._NoticeEnd(guard, rec, now)
+	end
+	if searching then
+		GuardService._Inspect.Cancel(inspection)
+		if GuardService._Nav then
+			GuardService._Nav.Finish(guard, "Inspect", now)
+		end
+		local day = GuardService._DayPatrol
+		setWalkSpeed(guard, if day then day.Speed() else Night.PatrolSpeed)
+		guard.anims:Stop("Run")
+		guard.pauseUntil = 0
+		guard.pathToken += 1
+		guard.waypoints = nil
+		guard.progressPos = guard.root.Position
+		guard.progressAt = now
+		guard.nextPathAt = now
+		guard.nextSteerAt = now
+		if #guard.patrol > 1 then
+			playGait(guard, "Walk")
+		end
+	end
+	if st ~= nil then
+		st.lost = nil
+		st.searchPlayer = nil
+	end
+	if IS_STUDIO then
+		print(string.format("[VigieSortie] %s : %s est sorti du magasin sans objet : il s'arrête à la porte, rentre à la marche et reprend sa ronde (ni poursuite dehors ni épuisement)",
+			guard.label, player.Name))
+	end
+	return true
+end
+
 GuardService._BlockLog = function(guard: Guard, now: number, message: string)
 	if not IS_STUDIO then
 		return

@@ -163,6 +163,19 @@ local Features = {
 	GuardRunUnstick = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	GuardRunUnstickDev = true,
+	-- Cantin (08/12 : « si un vigile te chope dans le magasin alors que tu as commencé à voler, mais que tu ne ressors pas
+	-- avec un objet […] il te poursuit jusqu'à te faire sortir du magasin, seulement. Ensuite la porte grillagée se referme.
+	-- Il te fait juste sortir du magasin et ensuite il arrête, il rentre, il fait l'animation de base. Il ne faut pas qu'il
+	-- lance son animation d'épuisement […] c'est seulement pour les joueurs qui n'ont pas pris d'objet ») : avec
+	-- GuardStoreCatch et GuardLostSearch, dès que le joueur sans objet que le vigile de ronde court attraper (ou cherche) a
+	-- passé la porte (hors du volume Bounds et de son seuil), il s'arrête : ni recherche ni poursuite dehors, ni « ! »,
+	-- ni épuisement ; il reprend sa ronde à la marche (GuardService._ExitStop). Le magasin se ferme pour ce joueur par la
+	-- règle d'aujourd'hui (StoreHeistService : entré puis sorti sans objet). Porteur : la poursuite d'aujourd'hui. Lu à
+	-- chaque contrôle (Shared/LiveFeatures). Éteint en PROD (décision C2) ; false = comme avant (recherche au dernier
+	-- endroit vu dans le magasin).
+	GuardStoreExitStop = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GuardStoreExitStopDev = true,
 	-- 01/12 (Cantin : « enlève la collision des bots qui se baladent dans la map ») : les joueurs traversent les témoins
 	-- (PNJ qui se promènent dans le couloir ; Npc/NpcAvoid, groupe Witness.Avoid.Group). Éteint en PROD (décision C2).
 	WitnessGhost = false,
