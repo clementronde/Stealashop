@@ -69,6 +69,7 @@ local Find = require(Contract:WaitForChild("Find"))
 local UI = require(Contract:WaitForChild("UI"))
 local Shatter = require(Shared:WaitForChild("Config"):WaitForChild("Shatter"))
 local Format = require(Shared:WaitForChild("Format"))
+local HPBarScale = require(Shared:WaitForChild("HPBarScale"))
 
 -- L-610 : interrupteur GlassHealthBar (Config/Features, ou …Dev dans le jeu DEV), relu à chaque tour. Modules chargés
 -- s'ils sont là (bancs à liste de modules fixe) : sans eux, BB_WindowHP comme avant.
@@ -452,6 +453,11 @@ local function makeBillboard(entry: Entry)
 	if kind == KIND_GLASS then
 		setupGlass(entry, gui)
 	else
+		-- L-678 : barre à l'échelle de la vitre (Features.WindowHPScale) ; éteint, taille du modèle.
+		local width = HPBarScale.windowWidth(entry.Window, entry.Model:GetPivot())
+		if width then
+			HPBarScale.apply(gui, width)
+		end
 		local fill = Find.path(gui, "Fill")
 		local label = Find.path(gui, "Label")
 		if fill and fill:IsA("GuiObject") then
