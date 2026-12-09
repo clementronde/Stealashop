@@ -175,6 +175,341 @@ local function mark(inst: Instance, rule: Rule, why: string)
 	table.insert(lines, `À retirer : {inst:GetFullName()} ({count} objets, {why})`)
 end
 
+-- 0. Vérifications en lecture seule (rouge = ne pas publier, orange = à regarder, vert = bon). Elles passent avant tout
+-- retrait et ne modifient rien : les modules de Config sont seulement lus (require ; en Edit, Config/Features rend le
+-- fichier tel quel, sans clé distante ni profil). Un module illisible est un rouge, jamais une erreur du script.
+local PROD_GAME_ID = 10774998269 -- le jeu PROD (CLAUDE.md), à comparer à Config/GameEnv
+local PROD_PLACE_ID = 121215476173365 -- la place PROD
+local verdicts: { { level: string, text: string } } = {}
+local function say(level: string, text: string)
+	table.insert(verdicts, { level = level, text = text })
+end
+
+local function joinNames(names: { string }, limit: number): string
+	local shown: { string } = {}
+	for index = 1, math.min(#names, limit) do
+		shown[index] = names[index]
+	end
+	local text = table.concat(shown, ", ")
+	if #names > limit then
+		text ..= ` … ({#names} en tout)`
+	end
+	return text
+end
+
+-- Un module de ReplicatedStorage/Shared (chemin sous Shared), ou nil avec un rouge.
+local function loadShared(path: string): any?
+	local inst: Instance? = ReplicatedStorage:FindFirstChild("Shared")
+	for part in string.gmatch(path, "[^/]+") do
+		inst = if inst then inst:FindFirstChild(part) else nil
+	end
+	if inst == nil or not inst:IsA("ModuleScript") then
+		say("ROUGE", `module introuvable : ReplicatedStorage/Shared/{path} (contrôles liés non faits)`)
+		return nil
+	end
+	local ok, result = pcall(require, inst :: any)
+	if not ok then
+		say("ROUGE", `module illisible : Shared/{path} : {tostring(result)}`)
+		return nil
+	end
+	return result
+end
+
+local Features: any = loadShared("Config/Features")
+local GameEnv: any = loadShared("Config/GameEnv")
+local ProductIds: any = loadShared("Config/ProductIds")
+local Monetization: any = loadShared("Config/Monetization")
+local Badges: any = loadShared("Config/Badges")
+local LaunchMode: any = loadShared("Config/LaunchMode")
+local LaunchProfileData: any = loadShared("Config/LaunchProfile")
+local LaunchProfile: any = loadShared("LaunchProfile")
+
+-- 0.1 Environnement : ce jeu doit être lu comme la PROD (ni DEV, ni TEST, ni LAB).
+do
+	local gameId: number = game.GameId
+	local placeId: number = game.PlaceId
+	if placeId ~= 0 and placeId ~= PROD_PLACE_ID then
+		say("ROUGE", `Environnement : PlaceId {placeId} n'est pas la place PROD ({PROD_PLACE_ID}) : ne pas publier depuis cette place`)
+	elseif placeId == 0 then
+		say("VERT", "Environnement : copie locale (PlaceId 0), la place PROD se reconnaît à la publication")
+	else
+		say("VERT", `Environnement : place PROD {placeId}`)
+	end
+	if GameEnv ~= nil then
+		if GameEnv.ProdGameId ~= PROD_GAME_ID then
+			say("ROUGE", `Environnement : Config/GameEnv.ProdGameId = {tostring(GameEnv.ProdGameId)}, attendu {PROD_GAME_ID}`)
+		end
+		local who: { string } = {}
+		if GameEnv.IsDevFor(gameId) then
+			table.insert(who, "DEV")
+		end
+		if GameEnv.IsTestFor(gameId) then
+			table.insert(who, "TEST ou LAB")
+		end
+		if #who > 0 then
+			say("ROUGE", `Environnement : GameId {gameId} est reconnu comme {table.concat(who, " et ")} par Config/GameEnv, pas comme la PROD`)
+		elseif gameId == PROD_GAME_ID then
+			say("VERT", `Environnement : GameId {gameId} reconnu comme la PROD par Config/GameEnv`)
+		elseif gameId == 0 then
+			say("VERT", "Environnement : GameId 0 (copie locale) : ni DEV ni TEST pour Config/GameEnv, lu comme la PROD")
+		else
+			say("ORANGE", `Environnement : GameId {gameId} inconnu de Config/GameEnv (lu comme la PROD : à confirmer)`)
+		end
+	end
+	if ProductIds ~= nil then
+		if ProductIds.Environment == "Dev" then
+			say("ROUGE", "Environnement : Config/ProductIds.Environment = « Dev » (les Ids de DEV seraient vendus en PROD) ; remettre « Auto »")
+		elseif ProductIds.Environment == "Prod" then
+			say("ORANGE", "Environnement : Config/ProductIds.Environment = « Prod » (forcé) ; le réglage normal est « Auto »")
+		elseif ProductIds.Environment ~= "Auto" then
+			say("ROUGE", `Environnement : Config/ProductIds.Environment = {tostring(ProductIds.Environment)} (attendu « Auto »)`)
+		end
+		if ProductIds.IsDev == true or ProductIds.IsTest == true then
+			say("ROUGE", `Environnement : Config/ProductIds lit ce jeu comme DEV ou TEST (IsDev {tostring(ProductIds.IsDev)}, IsTest {tostring(ProductIds.IsTest)})`)
+		elseif ProductIds.PurchasesDisabled == true then
+			say("ROUGE", "Environnement : Config/ProductIds.PurchasesDisabled = true (aucun achat Robux ne passerait)")
+		else
+			say("VERT", `Environnement : Config/ProductIds.Environment = {tostring(ProductIds.Environment)}, ce jeu est lu comme la PROD, achats ouverts`)
+		end
+	end
+end
+
+-- 0.2 Ids PROD des gamepasses, produits, paliers, boosts, caisse et badges.
+do
+	local devIds: { [number]: string } = {}
+	if ProductIds ~= nil and type(ProductIds.Dev) == "table" then
+		for key, id in ProductIds.Dev do
+			if type(id) == "number" and id ~= 0 then
+				devIds[id] = tostring(key)
+			end
+		end
+	end
+	if Badges ~= nil and type(Badges.List) == "table" then
+		for _, badge in Badges.List do
+			if type(badge.DevId) == "number" and badge.DevId ~= 0 then
+				devIds[badge.DevId] = `badge {tostring(badge.Key)}`
+			end
+		end
+	end
+	if Monetization ~= nil then
+		local offers: { { label: string, id: any, ready: boolean, retired: boolean, key: string } } = {}
+		for _, pass in Monetization.Passes do
+			table.insert(offers, { label = `gamepass {pass.Key}`, id = pass.Id, ready = pass.Ready == true, retired = false, key = pass.Key })
+		end
+		for _, product in Monetization.Products do
+			if type(product.Tiers) == "table" then
+				for index, tier in product.Tiers do
+					table.insert(offers, { label = `produit {product.Key}{index}`, id = tier.Id, ready = product.Ready == true, retired = false, key = product.Key })
+				end
+				if type(product.RetiredTiers) == "table" then
+					for index, tier in product.RetiredTiers do
+						table.insert(offers, { label = `produit {product.Key}{index} (palier coupé)`, id = tier.Id, ready = true, retired = true, key = product.Key })
+					end
+				end
+			else
+				table.insert(offers, { label = `produit {product.Key}`, id = product.Id, ready = product.Ready == true, retired = false, key = product.Key })
+			end
+		end
+		for _, shopBoost in Monetization.ShopBoosts do
+			local boost: any = shopBoost.Boost
+			table.insert(offers, { label = `boost {shopBoost.Key}`, id = boost.Id, ready = boost.Ready == true, retired = false, key = shopBoost.Key })
+		end
+		if Monetization.Crate ~= nil and Monetization.Crate.Live == true then
+			for _, pack in Monetization.Crate.Packs do
+				table.insert(offers, { label = `caisse exclusive x{pack.Count}`, id = pack.Id, ready = true, retired = false, key = "Crate" })
+			end
+		end
+		local sold, unready = 0, 0
+		local seen: { [number]: string } = {}
+		for _, offer in offers do
+			local id = offer.id
+			if type(id) ~= "number" then
+				say("ROUGE", `Id PROD : {offer.label} : Id absent ou illisible ({tostring(id)})`)
+			elseif id == 0 then
+				if offer.retired then
+					say("ORANGE", `Id PROD : {offer.label} : Id à 0 (l'Id d'un palier coupé ne se supprime jamais : à remettre)`)
+				elseif offer.ready and offer.key == "Luck3" and Features ~= nil and Features.Luck3OnHold == true then
+					say("ORANGE", "Id PROD : produit Luck3 lu 0 exprès (Features.Luck3OnHold : ×3 Luck en attente d'une décision de Cantin)")
+				elseif offer.ready then
+					say("ROUGE", `Id PROD : {offer.label} est vendu (Ready) mais son Id vaut 0`)
+				else
+					unready += 1
+				end
+			else
+				if devIds[id] ~= nil then
+					say("ROUGE", `Id PROD : {offer.label} = {id} est un Id de DEV ({devIds[id]})`)
+				end
+				if seen[id] ~= nil then
+					say("ROUGE", `Id PROD : {offer.label} = {id} déjà utilisé par {seen[id]}`)
+				end
+				seen[id] = offer.label
+				if offer.ready and not offer.retired then
+					sold += 1
+				end
+			end
+		end
+		say("VERT", `Id PROD : {#offers} offres lues, {sold} vendues avec un Id non nul, {unready} pas encore créées (non vendues)`)
+		if sold > 0 and Features ~= nil and Features.RobuxShop ~= true then
+			say("ORANGE", "Id PROD : Features.RobuxShop est éteint dans Config/Features : aucune de ces offres ne se vendrait en PROD")
+		end
+	end
+	if Badges ~= nil and type(Badges.List) == "table" then
+		local badgeIds: { [number]: string } = {}
+		local bad = 0
+		for _, badge in Badges.List do
+			local id = badge.Id
+			local key = tostring(badge.Key)
+			if type(id) ~= "number" or id == 0 then
+				bad += 1
+				say(if Features ~= nil and Features.Badges == false then "ORANGE" else "ROUGE", `Badge {key} : Id PROD absent ou à 0`)
+			elseif devIds[id] ~= nil then
+				bad += 1
+				say("ROUGE", `Badge {key} : Id PROD {id} est un Id de DEV ({devIds[id]})`)
+			elseif badgeIds[id] ~= nil then
+				bad += 1
+				say("ROUGE", `Badge {key} : Id PROD {id} déjà utilisé par {badgeIds[id]}`)
+			else
+				badgeIds[id] = key
+			end
+		end
+		if bad == 0 then
+			say("VERT", `Badges : {#Badges.List} Ids PROD non nuls, distincts, aucun n'est un Id de DEV`)
+		end
+	end
+end
+
+-- 0.3 Interrupteurs PROD de Config/Features contre le profil de Config/LaunchProfile (même calcul que le jeu :
+-- Shared/LaunchProfile.Gaps ; les variantes XDev, lues false en PROD, ne comptent pas).
+do
+	if Features ~= nil and LaunchProfile ~= nil and LaunchMode ~= nil then
+		local names: { string } = LaunchProfile.Names()
+		if #names == 0 then
+			say("ROUGE", "Interrupteurs : aucun profil dans Config/LaunchProfile (rien à comparer)")
+		end
+		for _, name in names do
+			local okGaps, gaps = pcall(LaunchProfile.Gaps, name, Features)
+			if not okGaps then
+				say("ROUGE", `Interrupteurs : comparaison au profil « {name} » impossible : {tostring(gaps)}`)
+				continue
+			end
+			local shouldBeOn: { string } = {}
+			local shouldBeOff: { string } = {}
+			for _, gap in gaps do
+				local base = string.sub(gap.Switch, 1, -4)
+				local isVariant = #gap.Switch > 3 and string.sub(gap.Switch, -3) == "Dev" and type(Features[base]) == "boolean"
+				if not isVariant then
+					table.insert(if gap.Want then shouldBeOn else shouldBeOff, gap.Switch)
+				end
+			end
+			if #shouldBeOn + #shouldBeOff == 0 then
+				say("VERT", `Interrupteurs : Config/Features (valeurs PROD) = profil « {name} » de Config/LaunchProfile`)
+			else
+				if #shouldBeOn > 0 then
+					say("ROUGE", `Interrupteurs : {#shouldBeOn} allumé(s) par le profil « {name} » mais éteint(s) dans Config/Features : {joinNames(shouldBeOn, 40)}`)
+				end
+				if #shouldBeOff > 0 then
+					say("ROUGE", `Interrupteurs : {#shouldBeOff} éteint(s) par le profil « {name} » mais allumé(s) dans Config/Features : {joinNames(shouldBeOff, 40)}`)
+				end
+			end
+		end
+		local okFp, fingerprint = pcall(LaunchProfile.Fingerprint)
+		if okFp and LaunchProfileData ~= nil and LaunchProfileData.Fingerprint ~= fingerprint then
+			say("ROUGE", `Interrupteurs : Config/LaunchProfile retouché à la main (empreinte {tostring(LaunchProfileData.Fingerprint)} ≠ recalculée {tostring(fingerprint)}) ; relancer tools/ironix/profil-lancement.pl`)
+		end
+		local okStruct, structureRaw = pcall(LaunchProfile.Structure, Features)
+		local structure: any = structureRaw
+		if okStruct and (#structure.NoSwitch > 0 or #structure.NotInTable > 0) then
+			say("ORANGE", `Interrupteurs : le profil n'est plus à jour de Config/Features ({#structure.NoSwitch} fonction(s) du tableau sans interrupteur, {#structure.NotInTable} interrupteur(s) absent(s) du tableau, lus comme le fichier) ; perl tools/ironix/profil-lancement.pl --verifier`)
+		end
+	end
+end
+
+-- 0.4 Attribut LaunchProfile de ServerScriptService (posé pour la séance V1 candidate : ne vaut jamais en PROD, mais ne doit pas rester).
+do
+	local attributeName = "LaunchProfile"
+	if LaunchMode ~= nil and type(LaunchMode.StudioAttribute) == "string" then
+		attributeName = LaunchMode.StudioAttribute
+	end
+	local value = ServerScriptService:GetAttribute(attributeName)
+	if value ~= nil then
+		say("ROUGE", `Attribut {attributeName} = {tostring(value)} sur ServerScriptService : l'effacer avant de publier (game.ServerScriptService:SetAttribute("{attributeName}", nil))`)
+	else
+		say("VERT", `Attribut {attributeName} absent de ServerScriptService`)
+	end
+end
+
+-- 0.5 Attributs de test restés sur le Workspace et dossiers de travail sans préfixe « _ ».
+do
+	local found: { string } = {}
+	for name in Workspace:GetAttributes() do
+		local isTest = table.find(TEST_ATTRIBUTES, name) ~= nil
+		for _, suffix in TEST_SUFFIXES do
+			if endsWith(name, suffix) then
+				isTest = true
+			end
+		end
+		if isTest then
+			table.insert(found, name)
+		end
+	end
+	table.sort(found)
+	if #found > 0 then
+		say("ORANGE", `Attributs de test sur le Workspace : {joinNames(found, 30)} (RETIRER = true les efface)`)
+	else
+		say("VERT", "Aucun attribut de test sur le Workspace")
+	end
+
+	-- Noms de travail (en minuscules) cherchés dans les enfants directs des conteneurs ; ceux en « _ » ou déjà
+	-- couverts par les règles de nettoyage (MapBackups, MapBackup_*) ne sont pas redits.
+	local WORK_WORDS = { "greybox", "grey_", "gray", "backup", "sauvegarde", "sandbox", "inbox", "showroom", "proto", "preview", "apercu", "ancien", "old_", "_old", "tmp", "temp_", "copie", "copy" }
+	local containers: { Instance } = { Workspace, ServerStorage, ReplicatedStorage }
+	local subPairs: { { any } } = { { Workspace, "Map" }, { ServerStorage, "Assets" }, { ReplicatedStorage, "Assets" } }
+	for _, pair in subPairs do
+		local sub = (pair[1] :: Instance):FindFirstChild(pair[2] :: string)
+		if sub then
+			table.insert(containers, sub)
+		end
+	end
+	local work: { string } = {}
+	for _, container in containers do
+		for _, child in container:GetChildren() do
+			if startsWith(child.Name, "_") or child.Name == "MapBackups" or startsWith(child.Name, "MapBackup_") then
+				continue
+			end
+			local lower = string.lower(child.Name)
+			for _, word in WORK_WORDS do
+				if string.find(lower, word, 1, true) then
+					table.insert(work, child:GetFullName())
+					break
+				end
+			end
+		end
+	end
+	if #work > 0 then
+		say("ORANGE", `Dossiers de travail sans préfixe « _ » : {joinNames(work, 20)} (à renommer en _… ou à retirer ; le nettoyage ne les voit pas)`)
+	else
+		say("VERT", "Aucun dossier de travail sans préfixe « _ » (Greybox, Backup, Sandbox, Proto…)")
+	end
+end
+
+-- Bilan des vérifications : rouges d'abord, puis orange, puis vert.
+local verdictLines: { string } = {}
+local colorCount: { [string]: number } = { ROUGE = 0, ORANGE = 0, VERT = 0 }
+for _, level in { "ROUGE", "ORANGE", "VERT" } do
+	for _, verdict in verdicts do
+		if verdict.level == level then
+			colorCount[level] += 1
+			table.insert(verdictLines, `[{level}] {verdict.text}`)
+		end
+	end
+end
+local verdictTitle = if colorCount.ROUGE > 0
+	then "NE PAS PUBLIER"
+	elseif colorCount.ORANGE > 0 then "À REGARDER avant de publier"
+	else "RIEN À SIGNALER"
+table.insert(verdictLines, 1, `=== VÉRIFICATIONS PROD (lecture seule) : {colorCount.ROUGE} rouge(s), {colorCount.ORANGE} orange(s), {colorCount.VERT} vert(s) : {verdictTitle} ===`)
+table.insert(verdictLines, "=== Nettoyage de la place (détail) ===")
+
 -- 1. Dossiers de travail.
 local ruleWorkspace = newRule("Workspace/_*")
 for _, child in Workspace:GetChildren() do
@@ -368,6 +703,6 @@ if canRemove and (totalObjects > 0 or attributesCount > 0) then
 end
 table.insert(lines, "Reste à faire : relancer avec RETIRER = false (rapport propre), Play sur la copie, aucune ligne rouge du ContractChecker, puis publier sur la place PROD")
 
-local report = table.concat(lines, "\n")
+local report = table.concat(verdictLines, "\n") .. "\n" .. table.concat(lines, "\n")
 print(report)
 return report

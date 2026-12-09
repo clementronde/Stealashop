@@ -333,8 +333,17 @@ séances de test, car ils ne se règlent pas à chaud (un serveur PROD qui déma
       `MapBackups`, `MapBackup_*` et `_Sauvegarde_*`, `FX_Auras_Import`, `FX_Eclair_Cloud`, `GuiAnimatorPlugin`, `TestService`,
       packs piégés de L-143, scripts suspects, `HttpEnabled`, attributs de test du Workspace.
 - [ ] `RETIRER = true`, relancer, puis `RETIRER = false` : rapport à 0.
-- [ ] À la main (le script ne les contrôle pas, voir plus bas) : attribut `LaunchProfile` absent de `ServerScriptService` ;
-      Features et Ids PROD relus dans `src/`.
+- [ ] Lire d'abord le bloc « VÉRIFICATIONS PROD » en tête du rapport (lecture seule, 09/12) : **rouge = ne pas publier**,
+      orange = à regarder, vert = bon. Il contrôle : Ids PROD de tous les gamepasses, produits, paliers d'Ouvrir maintenant,
+      boosts, caisse (si allumée) et badges (non nuls, aucun Id de DEV, aucun doublon) ; `Config/GameEnv` et
+      `ProductIds.Environment` (jeu lu comme PROD, ni DEV ni TEST, achats ouverts, place = PROD ou copie locale) ;
+      interrupteurs de `Config/Features` contre le profil `Config/LaunchProfile` (même calcul que le jeu :
+      `Shared/LaunchProfile.Gaps`, variantes `…Dev` ignorées) et empreinte du profil ; attribut `LaunchProfile` de
+      `ServerScriptService` ; attributs de test du Workspace ; dossiers `Greybox`, `Backup`, `Sandbox`, `Proto`… sans préfixe `_`.
+      Ces lectures passent avant le nettoyage et ne retirent rien, même avec `RETIRER = true`.
+- [ ] Aucun rouge. Un rouge « Interrupteurs » veut dire que `Config/Features` (valeurs PROD) n'est pas encore aligné sur
+      le profil de lancement (`perl tools/ironix/profil-lancement.pl --verifier`) : décision d'Ironix, pas du script.
+- [ ] À la main : l'attribut `LaunchProfile` se lit au bilan (le script ne l'efface pas : `game.ServerScriptService:SetAttribute("LaunchProfile", nil)`).
 - [ ] Jamais retirés : `ServerStorage/AnimRigs`, `ServerStorage/RBX_ANIMSAVES`, les dossiers de code.
 
 ### Étape 6 : publier au nom du groupe
@@ -363,9 +372,15 @@ d'admin `/feature <Nom> on|off`. DEV et PROD ont chacun leurs clés.
 - [ ] Une fonction qui tourne mal : sa clé repasse à `false` (ou est supprimée), sans republier.
 - [ ] Une fonction qui dépend d'une autre (`ChaseRamp` dépend de `ChaseV3`, etc.) ne s'allume pas seule.
 
-### Ce qui manque à `tools/prod-check.luau` (relevé du 09/12, rien de réécrit)
+### Ce que `tools/prod-check.luau` contrôle depuis le 09/12 (relevé du 09/12 : ce qui manquait est fait)
 
-Le script est un nettoyeur de place : il ne lit ni `Config/` ni `Features`. Il ne contrôle pas :
+Fait le 09/12 : le script a maintenant un bloc de vérifications en lecture seule (rouge, orange, vert) en tête du rapport :
+Ids PROD (0, Id de DEV, doublons), `Config/GameEnv` et `ProductIds.Environment`, interrupteurs contre `Config/LaunchProfile`,
+attribut `LaunchProfile`, attributs de test, dossiers de travail sans `_`. Il tourne en Edit, sans Play. Banc hors Studio :
+`prodcheck` (fausse place, vrais modules de `src/shared`). Rester à faire, à la main : les Ids existent bien sur le Creator Hub
+(le script ne peut pas le lire), la liste ci-dessous ne vaut plus que pour ce qu'il ne lit toujours pas.
+
+Avant le 09/12, le script ne lisait ni `Config/` ni `Features`. Il ne contrôlait pas :
 
 - les Ids PROD de `Config/Monetization.luau` (non nuls, existants) ;
 - les interrupteurs PROD de `Config/Features.luau` (lesquels sont à `true`) ni leur accord avec `Config/LaunchProfile` ;
