@@ -565,7 +565,7 @@ local CATALOG_V3: { { CategoryEntry } } = {
 				{ Id = "Z2_CoffreAuTresor", Name = "Treasure Chest", Rarity = "Rare" },
 				{ Id = "Z2_BateauPirate", Name = "Pirate Galleon", Rarity = "Rare" },
 				{ Id = "Z2_CoeurMaudit", Name = "Cursed Heart", Rarity = "Rare" },
-				{ Id = "Z2_Kraken", Name = "Kraken", Rarity = "Epic" },
+				{ Id = "Z2_Kraken", Name = "Kraken", Rarity = "Rare" },
 			},
 		},
 	},
@@ -824,7 +824,7 @@ local LAYOUT_V3: { { Slot } } = {
 		{ Id = "Z1_OeufBoudeur", Rarity = "Common", OutOfDraw = true },
 		{ Id = "Z1_TicketGagnant", Rarity = "Common", OutOfDraw = true },
 	},
-	{ -- Zone 2 (port pirate, L-648) : 4 Communs, 4 Peu communs, 3 Rares et 1 Épique tirés
+	{ -- Zone 2 (port pirate, L-648) : 4 Communs, 4 Peu communs, 4 Rares tirés (Kraken Rare depuis le 09/12)
 		{ Id = "Z2_ChapeauDePirate", Rarity = "Common" },
 		{ Id = "Z2_Boussole", Rarity = "Common" },
 		{ Id = "Z2_CarteAuTresor", Rarity = "Common" },
@@ -836,7 +836,7 @@ local LAYOUT_V3: { { Slot } } = {
 		{ Id = "Z2_CoffreAuTresor", Rarity = "Rare" },
 		{ Id = "Z2_BateauPirate", Rarity = "Rare" },
 		{ Id = "Z2_CoeurMaudit", Rarity = "Rare" },
-		{ Id = "Z2_Kraken", Rarity = "Epic" },
+		{ Id = "Z2_Kraken", Rarity = "Rare" }, -- Cantin 09/12 : zone 2 aux chances d'avant (sans Épique), le Kraken passe Rare
 		-- L-648 (Cantin, 08/12) : les anciens objets de la zone 2 passent en réserve (hors tirage), chacun à son rang
 		-- d'avant (Rank) : leur revenu ne change pas dans les profils.
 		{ Id = "Z2_CanardRoyal", Rarity = "Common", OutOfDraw = true, Rank = 1 },
