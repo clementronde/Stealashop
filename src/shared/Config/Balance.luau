@@ -280,6 +280,18 @@ local Balance = {
 		-- V0 proposé (Cantin, 24/11) : le serveur regarde qui est dans la zone toutes les 0,2 s.
 		CheckInterval = 0.2,
 	},
+
+	-- Cantin 09/12 (Features.StoreSpeedCap / StoreSpeedCapDev ; StatsService, Guard/StoreSpeed) : « quand on rentre dans un
+	-- magasin, on a une limite de vitesse pareille que dans la safe zone ». Dans le volume `Bounds` d'un magasin PNJ
+	-- (Shared/StoreZone), le joueur a SafeZoneSpeed.WalkSpeed à la place de sa formule et de son trail, regardé au même
+	-- rythme (SafeZoneSpeed.CheckInterval) ; les modificateurs (colis PNJ, étourdi…) s'appliquent ensuite, comme dans la
+	-- zone safe. Dehors : la vitesse de chacun, comme avant.
+	StoreSpeedCap = {
+		-- V0 Cantin 09/12 : 5 à 10 % sous le joueur. Vigile de jour qui court après un joueur DANS un magasin : au plus
+		-- ce facteur × la WalkSpeed de ce joueur (colis ou objet porté compris), jamais plus que sa vitesse de course du
+		-- code ; le joueur sorti, la poursuite reprend ses règles (V3, CloseFactor…) sans changement.
+		GuardFactor = 0.92,
+	},
 }
 
 -- a486 (économie « B/T », Config/Economy) : avec la table 2, trois nombres sont remplacés ici, après coup (les lignes

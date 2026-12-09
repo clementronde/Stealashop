@@ -516,6 +516,8 @@ type Guard = {
 	driver: DriverChase?, -- conducteur du camion : sa poursuite ; nil pour un vigile
 	revealFrozenAt: number?, -- vague 62 : figé depuis (os.clock()) : sa cible est dans sa cinématique d'ouverture
 	thrown: boolean?, -- a518 (L-426, Guard/CatchRagdoll) : sa dernière capture a projeté le voleur en ragdoll (pas de Settle)
+	wantSpeed: number?, -- Cantin 09/12 (Features.StoreSpeedCap) : dernière WalkSpeed demandée à setWalkSpeed, avant la limite
+	wantCapped: boolean?, -- Cantin 09/12 : cette demande a été limitée (joueur poursuivi dans un magasin, Guard/StoreSpeed)
 }
 
 -- Noms du contrat (2.1, 10.4) lus ici.
@@ -769,6 +771,15 @@ end)() :: any
 GuardService._ChaseRamp = (function(): any
 	local ok, result = pcall(function(): any
 		return require((script.Parent :: any).Guard.ChaseRamp)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)() :: any
+-- Cantin 09/12 (Features.StoreSpeedCap / …Dev, Balance.StoreSpeedCap) : course du vigile de jour limitée sous la vitesse du
+-- joueur poursuivi tant qu'il est dans un magasin PNJ (Guard/StoreSpeed, _StoreCap dans setWalkSpeed). Absent (faux
+-- arbres des bancs plus anciens) : comme avant.
+GuardService._StoreSpeed = (function(): any
+	local ok, result = pcall(function(): any
+		return require((script.Parent :: any).Guard.StoreSpeed)
 	end)
 	return if ok and type(result) == "table" then result else nil
 end)() :: any
@@ -1670,7 +1681,45 @@ end
 -- retour essoufflé ou ronde : la marche).
 -- 02/12 (Features.GuardGaitThrottle) : le pas n'est recalé que si la WalkSpeed s'écarte de plus de GAIT_RESYNC de celle
 -- du dernier recalage (guard.gaitWalk) ; la WalkSpeed, elle, est toujours écrite.
+-- Cantin 09/12 (Features.StoreSpeedCap) : vigile de jour qui court après un joueur (poursuite, ou course de la ronde) encore
+-- dans un magasin PNJ : au plus Balance.StoreSpeedCap.GuardFactor × la WalkSpeed de ce joueur (Guard/StoreSpeed) ; sinon
+-- `value`. Champ et non locale (limite des 200 locales).
+GuardService._StoreCap = function(guard: Guard, value: number): number
+	local helper: any = GuardService._StoreSpeed
+	if helper == nil or guard.kind ~= "Day" or guard.store == nil or not helper.On() then
+		return value
+	end
+	local target: Player? = nil
+	if guard.state == "Chase" then
+		target = guard.target
+	elseif guard.state == "Patrol" then
+		local rec: any = GuardService._Notices[guard.model]
+		target = if rec ~= nil then rec.target else nil
+	end
+	if target == nil or type((StatsService :: any).InStore) ~= "function" or (StatsService :: any).InStore(target) ~= true then
+		return value
+	end
+	local character: Model? = (target :: Player).Character
+	local found: Instance? = if character ~= nil then character:FindFirstChildOfClass("Humanoid") else nil
+	if found == nil or not found:IsA("Humanoid") then
+		return value
+	end
+	return helper.Cap(value, (found :: Humanoid).WalkSpeed, true, helper.Factor())
+end
+
 local function setWalkSpeed(guard: Guard, value: number)
+	-- Cantin 09/12 (Features.StoreSpeedCap) : la demande est gardée (wantSpeed) ; limitée, elle est réappliquée par
+	-- _StoreCapRefresh dès que la limite change (joueur sorti du magasin, sa marche a changé). Coupé : value, comme avant.
+	local capped = GuardService._StoreCap(guard, value)
+	guard.wantSpeed = value
+	local wasCapped = guard.wantCapped == true
+	guard.wantCapped = if capped < value then true else nil
+	if capped < value then
+		if wasCapped and math.abs(guard.humanoid.WalkSpeed - capped) <= 1e-3 then
+			return -- déjà à la limite : rien à réécrire, pas de recalage du pas à chaque image
+		end
+		value = capped
+	end
 	guard.humanoid.WalkSpeed = value
 	local switch = GuardService._Switch
 	if switch and switch.On("GuardGaitThrottle") then
@@ -1685,6 +1734,25 @@ local function setWalkSpeed(guard: Guard, value: number)
 	end
 	if GuardService._Gait and guard.anims:IsPlaying("Run") then
 		playGait(guard, "Run") -- a277 : Run ou Sprint selon le nouveau pas
+	end
+end
+
+-- Cantin 09/12 (Features.StoreSpeedCap) : à chaque pas (step), la limite de _StoreCap suit le joueur : une vitesse posée
+-- une seule fois (course de la ronde, trot) est limitée dès qu'il est dans un magasin, puis rendue (wantSpeed) dès qu'il
+-- en sort ou que l'interrupteur est coupé. Ne fait rien tant qu'aucune demande n'a été limitée et que la limite ne mord
+-- pas : interrupteur coupé, toute WalkSpeed reste celle d'avant. Champ et non locale (limite des 200 locales).
+GuardService._StoreCapRefresh = function(guard: Guard)
+	local want = guard.wantSpeed
+	if want == nil or GuardService._StoreSpeed == nil or guard.kind ~= "Day" or (guard.state ~= "Chase" and guard.state ~= "Patrol") then
+		return -- autres états (capture, retour…) : leur propre vitesse, écrite par leur code
+	end
+	local capped = GuardService._StoreCap(guard, want)
+	if capped < want - 0.05 then
+		if math.abs(capped - guard.humanoid.WalkSpeed) > 0.05 then
+			setWalkSpeed(guard, want) -- la limite mord (ou a changé)
+		end
+	elseif guard.wantCapped == true then
+		setWalkSpeed(guard, want) -- la limite ne mord plus : la vitesse demandée revient
 	end
 end
 
@@ -4962,6 +5030,9 @@ local function step()
 		for _, guard in table.clone(list) do
 			if guard.alive then
 				local ok, err = pcall(update :: any, guard, now)
+				if ok and guard.alive and guard.wantSpeed ~= nil then
+					ok, err = pcall(GuardService._StoreCapRefresh, guard) -- Cantin 09/12 (Features.StoreSpeedCap)
+				end
 				if not ok then
 					warn(`[GuardService] {guard.label} : {err}`)
 					despawn(guard, "erreur")

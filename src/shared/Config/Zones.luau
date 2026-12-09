@@ -108,8 +108,11 @@ local List: { ZoneBase } = {
 		Index = 2,
 		Theme = "Toys",
 		City = "LONDON",
-		Stores = { "Toy Shop", "Sweet Shop" },
-		StoreIds = { "MagasinDeJouets", "Confiserie" },
+		-- L-669 (Clément, 09/12) : zone 2 portée dans la vraie map, deux navires pirates (STORE_Z2_NavireNord, STORE_Z2_NavireSud).
+		-- Noms affichés : V0 du code (L-669 n'en donne pas, les navires n'ont pas d'enseigne écrite) ; Theme et City (bandeau
+		-- d'entrée) gardés en attendant la décision de Cantin.
+		Stores = { "Pirate Ship", "Treasure Ship" },
+		StoreIds = { "NavireNord", "NavireSud" },
 		SpeedRequired = 3_000,
 		Kit = { "Wrench", "Spark" },
 		ReturnDistance = 175,
@@ -119,8 +122,10 @@ local List: { ZoneBase } = {
 		Index = 3,
 		Theme = "Electronics",
 		City = "TOKYO",
-		Stores = { "Electronics", "Video Games" },
-		StoreIds = { "Electronique", "JeuxVideo" },
+		-- L-669 (Clément, 09/12) : zone 3 Noël portée dans la vraie map (STORE_Z3_MagasinNord, STORE_Z3_MagasinSud). Noms
+		-- affichés : les enseignes de Clément (MAP-003 : SANTA'S WORKSHOP, NORTH POLE POST) ; Theme et City gardés (Cantin).
+		Stores = { "Santa's Workshop", "North Pole Post" },
+		StoreIds = { "MagasinNord", "MagasinSud" },
 		SpeedRequired = 100_000,
 		Kit = { "Crowbar", "Flame" },
 		ReturnDistance = 300,
