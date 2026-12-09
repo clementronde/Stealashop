@@ -6,6 +6,25 @@
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 
+-- Cantin (09/12, Features.DoorBreaker / DoorBreakerDev) : porte de 30 PV au lieu de 40 (voir DoorHits). Config/Features et
+-- Config/ProductIds chargés s'ils sont là (bancs à liste de modules fixe, comme dans Config/SkillTree) ; sans eux : coupé.
+local function optional(name: string): any
+	local found, module = pcall(function(): any
+		return script.Parent:FindFirstChild(name)
+	end)
+	if found and module ~= nil then
+		local ok, result = pcall(require, module :: any)
+		if ok and type(result) == "table" then
+			return result
+		end
+	end
+	return {}
+end
+local DOOR_BREAKER: boolean = (function(): boolean
+	local features, productIds = optional("Features"), optional("ProductIds")
+	return features.DoorBreaker == true or (features.DoorBreakerDev == true and productIds.IsDev == true)
+end)()
+
 local PvP = {
 	-- 6 : PV de la vitrine (porte) d'un joueur. Vague 29 (Clément, L-106 point 3 et L-098) : ils ne
 	-- viennent plus des dégâts du propriétaire mais d'une base fixe par niveau de boutique (attribut
@@ -20,7 +39,9 @@ local PvP = {
 	-- un coup validé = 1, quelle que soit la force du voleur ou du propriétaire (arme, aura, potion). La force ne
 	-- sert plus qu'aux vitrines des magasins PNJ et aux événements. Reinforced Door (GlassThickness) ajoute des
 	-- coups (Config/SkillTree). V0 à valider par Cantin :
-	DoorHits = 40, -- coups de base : 8 s seul à Balance.Hit.MaxHitsPerSecond (5), hors réparation
+	-- Cantin (09/12, Features.DoorBreaker) : 30 PV ; un coup compté retire les dégâts Door Breaker du frappeur (1 de base,
+	-- jusqu'à 2 ; Config/SkillTree, WindowService.GetDoorDamage) ; Reinforced Door +4 par niveau (50 au plus). Coupé : 40, comme avant.
+	DoorHits = if DOOR_BREAKER then 30 else 40, -- coups de base : 8 s seul à Balance.Hit.MaxHitsPerSecond (5), hors réparation
 	-- La porte encaisse au plus ce nombre de coups par seconde, tous voleurs confondus (un coup compté au plus
 	-- toutes les 1/8 s) : à deux ou plus, 40 coups en 5 s environ (hors réparation). Les coups en trop sont ignorés.
 	DoorMaxHitsPerSecond = 8,

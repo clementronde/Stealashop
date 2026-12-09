@@ -481,11 +481,12 @@ local function writeReadable(panel: Panel, skill: Skill, level: number, offer: O
 				setVisible(row.row, value ~= nil)
 			end
 		end
-		setText(panel.nodeStat, skill.Stat)
+		setText(panel.nodeStat, parts.Summary or skill.Stat) -- Cantin 09/12 : porte « 30 base + 20 from upgrades » (Door Breaker)
 		setText(panel.nodeEffect, if change ~= nil then change else total)
 		return
 	end
-	setText(panel.nodeStat, string.format(READABLE_STAT_TEXT, BASE_LABEL, parts.Base, BONUS_LABEL, parts.Bonus))
+	-- Cantin 09/12 (Features.DoorBreaker) : la porte en une ligne, « 30 base + 20 from upgrades » (Shared/SkillTreeReadable).
+	setText(panel.nodeStat, parts.Summary or string.format(READABLE_STAT_TEXT, BASE_LABEL, parts.Base, BONUS_LABEL, parts.Bonus))
 	local effect = total
 	if nextText ~= nil then
 		effect = if parts.Kind == "Unlock" then following else string.format(READABLE_NEXT_TEXT, total, following)

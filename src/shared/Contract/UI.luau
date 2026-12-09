@@ -1782,6 +1782,8 @@ end
 for _, screenDef in UI.Screens do
 	if screenDef.Name == "UI_SkillTree" then
 		table.insert(screenDef.Elements, { Path = "Tree.Tile_BoxLuck", Class = BUTTON, Optional = true, Note = "la compétence Box Luck ne s'achète pas" })
+		-- Cantin 09/12 (Features.DoorBreaker) : tuile Door Breaker, en face de Tile_Glass (Reinforced Door) ; pas encore livrée.
+		table.insert(screenDef.Elements, { Path = "Tree.Tile_DoorBreaker", Class = BUTTON, Optional = true, Note = "la compétence Door Breaker ne s'achète pas" })
 	end
 end
 -- a508 (L-474 point 1) : dégradé gris d'un bouton de récompense réclamée (Features.RewardsClaimedGrey), posé caché

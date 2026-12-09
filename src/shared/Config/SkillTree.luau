@@ -69,6 +69,9 @@ local ProductIds: any = (function(): any
 end)()
 -- a476 (L-374) : tuile BoxLuck achetable partout (Features.SkillBoxLuck) ou dans le jeu DEV seulement (SkillBoxLuckDev).
 local BOX_LUCK: boolean = Features.SkillBoxLuck == true or (Features.SkillBoxLuckDev == true and ProductIds.IsDev == true)
+-- Cantin (09/12) : porte de 30 PV, Reinforced Door +4 par niveau et tuile Door Breaker (Features.DoorBreaker, ou
+-- DoorBreakerDev dans le jeu DEV ; voir le bloc après les prix). Coupé : l'arbre d'avant, tel quel.
+local DOOR_BREAKER: boolean = Features.DoorBreaker == true or (Features.DoorBreakerDev == true and ProductIds.IsDev == true)
 
 -- a467 (L-163, A2 ; L-373, Cameras) : les défenses de la boutique, chacune allumée partout (Features.<nom>) ou dans le
 -- jeu DEV seulement (Features.<nom>Dev et Config/ProductIds.IsDev), comme ItemsV3 / ItemsV3Dev. Seule lecture de ces
@@ -97,6 +100,7 @@ export type SkillId =
 	| "Traps"
 	| "FittingRoom"
 	| "BoxLuck"
+	| "DoorBreaker" -- Cantin 09/12 (Features.DoorBreaker)
 
 export type Opens = { Id: SkillId, Level: number }
 
@@ -136,8 +140,9 @@ export type Skill = {
 --   Factor   : facteur de chance des colis, Effects[n] (« ×1.1 luck », comme « ×N LUCK » ailleurs dans le jeu) ;
 --   Count    : pièges posés, Effects[n] (« +1 trap ») ;
 --   Minutes  : temps hors ligne ajouté, Effects[n] heures (« +30 min ») ;
---   Label    : effet qui n'est pas un nombre (alerte, gardes, cabine, mur) : Labels[n], « off » au niveau 0.
-export type BonusKind = "Hits" | "Regen" | "Seconds" | "Spawn" | "Duration" | "Factor" | "Count" | "Minutes" | "Label"
+--   Label    : effet qui n'est pas un nombre (alerte, gardes, cabine, mur) : Labels[n], « off » au niveau 0 ;
+--   Damage   : dégâts ajoutés à un coup sur la porte d'une autre boutique, Effects[n] − 1 (« +0.2 dmg » ; Door Breaker).
+export type BonusKind = "Hits" | "Regen" | "Seconds" | "Spawn" | "Duration" | "Factor" | "Count" | "Minutes" | "Label" | "Damage"
 
 local List: { Skill } = {
 	{
@@ -476,6 +481,38 @@ if ECO ~= nil then
 	end
 end
 
+-- Cantin (09/12, Features.DoorBreaker / DoorBreakerDev) : tuile d'attaque contre la porte des boutiques des autres joueurs.
+--   - porte d'une boutique : Config/PvP.DoorHits = 30 PV (au lieu de 40) ; Reinforced Door (GlassThickness) +4 par niveau,
+--     34 / 38 / 42 / 46 / 50 (au lieu de +8), écrit en « HP » (tuile « 50 HP », détail « 30 base + 20 from upgrades »,
+--     Shared/SkillTreeReadable) ; prix inchangés ; un niveau déjà acheté garde son rang, sans remboursement ;
+--   - Door Breaker (Tile_DoorBreaker, facultative tant que Clément ne l'a pas livrée ; en face de Reinforced Door) :
+--     5 niveaux aux prix de Reinforced Door (table active), ouverte dès le début, sans renaissance. Effects[n] = dégâts
+--     d'un coup compté sur la porte d'une autre boutique (1 sans achat), quelle que soit l'arme
+--     (SkillTreeService → WindowService.GetDoorDamage) ; plafond de coups par seconde de la porte inchangé.
+-- Placée juste après Reinforced Door dans List, avant l'arbre révisé (qui la garde).
+if DOOR_BREAKER then
+	local door = ById.GlassThickness
+	door.Effects = { 4, 8, 12, 16, 20 }
+	door.Labels = { [0] = "30 HP", "34 HP", "38 HP", "42 HP", "46 HP", "50 HP" } -- unité « HP » (Cantin 09/12)
+	door.Stat = "Door HP"
+	local breaker: Skill = {
+		Id = "DoorBreaker",
+		BonusKind = "Damage",
+		Tile = "Tile_DoorBreaker",
+		TileOptional = true,
+		DisplayName = "Door Breaker", -- V0 (Cantin, 09/12)
+		Stat = "Door damage", -- V0 (Cantin, 09/12)
+		Description = "Hit other shops' doors harder.", -- V0 (Cantin, 09/12)
+		MaxLevel = 5,
+		Prices = table.clone(door.Prices), -- les prix de Reinforced Door (table active)
+		Effects = { 1.2, 1.4, 1.6, 1.8, 2 },
+		Labels = { [0] = "1 dmg", "1.2 dmg", "1.4 dmg", "1.6 dmg", "1.8 dmg", "2 dmg" },
+		Coded = 5,
+	}
+	table.insert(List, (table.find(List, door) :: number) + 1, breaker)
+	ById.DoorBreaker = breaker
+end
+
 -- Cantin (09/12, « pour l'arbre de compétences, on retire, ok » ; audit docs/claude/notes/2026-12-08_arbre-competences-audit.md,
 -- sections 3 et 4, V0 en entier) : arbre révisé, allumé partout (Features.SkillTreeV2) ou dans le jeu DEV seulement
 -- (SkillTreeV2Dev et ProductIds.IsDev). Coupé : l'arbre d'au-dessus, tel quel. Allumé :
@@ -686,7 +723,7 @@ do
 			local label = if level >= 1 then skill.Labels[level] else nil
 			return label or "off"
 		elseif kind == "Hits" then
-			return `+{num(effect or 0)} hits`
+			return `+{num(effect or 0)} {if DOOR_BREAKER then "HP" else "hits"}`
 		elseif kind == "Regen" then
 			return `+{num(if effect then (effect - (regenBase :: number)) * 100 else 0)}%/s`
 		elseif kind == "Seconds" then
@@ -697,6 +734,8 @@ do
 			return `+{num(if effect then math.round((effect - 1) * 100) else 0)}% time`
 		elseif kind == "Factor" then
 			return `×{num(effect or 1)} luck`
+		elseif kind == "Damage" then
+			return `+{num(if effect then effect - 1 else 0)} dmg`
 		elseif kind == "Count" then
 			return plural(effect or 0, "trap")
 		else -- Minutes
