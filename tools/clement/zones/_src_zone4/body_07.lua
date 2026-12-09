@@ -247,5 +247,129 @@ for _, p in allParts do
 	end
 end
 note(("9. gris neutres (R = G = B) : %d %s"):format(#couleurs, table.concat(couleurs, ", ", 1, math.min(#couleurs, 6))))
-note("[Z4 07] repasse terminee (lecture seule). Captures a prendre par l'executant : voir MAP-011.")
+
+-- aides locales (07 est assemble sans mesh.lua)
+local function meshParts(m)
+	local t = {}
+	for _, d in m:GetDescendants() do if d:IsA("BasePart") then t[#t + 1] = d end end
+	return t
+end
+local function aabbOf(list)
+	local mn, mx = Vector3.new(1e9, 1e9, 1e9), Vector3.new(-1e9, -1e9, -1e9)
+	for _, p in list do
+		local b = bounds(p)
+		mn = Vector3.new(math.min(mn.X, b[1]), math.min(mn.Y, b[3]), math.min(mn.Z, b[5]))
+		mx = Vector3.new(math.max(mx.X, b[2]), math.max(mx.Y, b[4]), math.max(mx.Z, b[6]))
+	end
+	return mn, mx
+end
+
+-- ---------------------------------------------------------------- 10. (MAP-017) le mur de canyon est-il continu ? rayons horizontaux depuis l'axe de la rue (z 0) vers +z et -z, a 3 hauteurs :
+-- un rayon qui ne touche rien jusqu'a z +-450 est un trou ou la mer se voit ; un rayon arrete par un magasin, une falaise ou le volcan est ferme. Attendu : 0 trou.
+local opW = RaycastParams.new()
+opW.FilterType = Enum.RaycastFilterType.Include
+opW.FilterDescendantsInstances = { pilote }
+local gaps, gapList, nW = 0, {}, 0
+for x = 1000, 1446, 6 do
+	for _, y in { 8, 30, 60 } do
+		for _, s in { 1, -1 } do
+			nW += 1
+			if not workspace:Raycast(Vector3.new(x, y, 0), Vector3.new(0, 0, s * 450), opW) then
+				gaps += 1
+				if #gapList < 10 then gapList[#gapList + 1] = ("x %d y %d %s"):format(x, y, s == 1 and "nord" or "sud") end
+			end
+		end
+	end
+end
+note(("10. mur de canyon continu : %d rayons lances de l'axe vers les deux cotes, %d trou(s) %s"):format(nW, gaps, #gapList > 0 and ("(" .. table.concat(gapList, " ; ") .. ")") or "(attendu 0)"))
+
+-- ---------------------------------------------------------------- 11. (MAP-017) chaque grand repere se voit-il depuis la chaussee ? 36 origines (x 1000 a 1440 tous les 40, z -40 / 0 / +40, yeux a 5,4), un point visee a 70 % de la hauteur du repere.
+-- « vu » = le premier objet touche est le repere lui-meme (ou le rayon arrive a moins de 4 du point). Attendu : au moins 6 origines sur 36 par repere, au moins 12 pour le volcan et le squelette.
+local function seenBy(model, tp)
+	local n = 0
+	for ox = 1000, 1440, 40 do
+		for _, oz in { -40, 0, 40 } do
+			local o = Vector3.new(ox, 5.4, oz)
+			local d = tp - o
+			local res = workspace:Raycast(o, d, opW)
+			if not res or res.Instance:IsDescendantOf(model) or (res.Position - tp).Magnitude < 4 then n += 1 end
+		end
+	end
+	return n
+end
+local monuments = {}
+local rel = pilote:FindFirstChild("Z4_Relief")
+if rel and rel:FindFirstChild("Volcan") then monuments[#monuments + 1] = { "Volcan", rel.Volcan, 12 } end
+local gr = pilote:FindFirstChild("Z4_Grappes")
+if gr then
+	for _, g in gr:GetChildren() do
+		if g:IsA("Folder") then
+			for _, m in g:GetChildren() do
+				if m:IsA("Model") and not m.Name:match("^Rocher") and not m.Name:match("^Oeuf") then
+					monuments[#monuments + 1] = { m.Name, m, m.Name == "Squelette_Rex" and 12 or 6 }
+				end
+			end
+		end
+	end
+end
+local weak = 0
+for _, mo in monuments do
+	local mn, mx = aabbOf(meshParts(mo[2]))
+	local tp = Vector3.new((mn.X + mx.X) / 2, mn.Y + (mx.Y - mn.Y) * 0.7, (mn.Z + mx.Z) / 2)
+	local n = seenBy(mo[2], tp)
+	if n < mo[3] then weak += 1 end
+	note(("11. repere %s : vu de %d origines sur 36 (minimum %d)%s."):format(mo[1], n, mo[3], n < mo[3] and " : FAIBLE, a deplacer ou agrandir" or ""))
+end
+note(("   %d repere(s) trop peu visibles de la chaussee (attendu 0)."):format(weak))
+
+-- ---------------------------------------------------------------- 12. (MAP-017) chevauchements objet par objet des maillages (boites reelles de chaque modele, plus de 3 sur les trois axes) :
+-- grandes pieces entre elles, hors d'une meme grappe et hors des falaises entre elles (le mur se recouvre voulu). A juger un par un.
+local items12 = {}
+local function addItem(label, grp, parts_)
+	if #parts_ == 0 then return end
+	local mn, mx = aabbOf(parts_)
+	items12[#items12 + 1] = { label = label, grp = grp, mn = mn, mx = mx }
+end
+if rel then
+	for _, f in (rel:FindFirstChild("Falaises") and rel.Falaises:GetChildren() or {}) do addItem(f.Name, "Falaises", meshParts(f)) end
+	if rel:FindFirstChild("Volcan") then addItem("Volcan", "Volcan", meshParts(rel.Volcan)) end
+end
+if gr then
+	for _, g in gr:GetChildren() do
+		if g:IsA("Folder") and g.Name:match("^Grappe") then
+			for _, m in g:GetChildren() do if m:IsA("Model") then addItem(m.Name, g.Name, meshParts(m)) end end
+		end
+	end
+end
+for _, sn in { "GAB_Magasin_Nord", "GAB_Magasin_Sud" } do
+	local M = pilote:FindFirstChild(sn)
+	if M then
+		local vis = {}
+		for _, d in M:GetDescendants() do
+			if d:IsA("BasePart") and d.Transparency < 0.95 and d.Name ~= "Bounds" and not isGlass(d) then vis[#vis + 1] = d end
+		end
+		addItem(sn, sn, vis)
+	end
+end
+local n12, l12 = 0, {}
+for i = 1, #items12 - 1 do
+	for j = i + 1, #items12 do
+		local A, B = items12[i], items12[j]
+		if A.grp ~= B.grp then
+			if not (A.grp == "Falaises" and B.grp == "Falaises") then
+				local ox = math.min(A.mx.X, B.mx.X) - math.max(A.mn.X, B.mn.X)
+				local oy = math.min(A.mx.Y, B.mx.Y) - math.max(A.mn.Y, B.mn.Y)
+				local oz = math.min(A.mx.Z, B.mx.Z) - math.max(A.mn.Z, B.mn.Z)
+				if ox > 3 and oy > 3 and oz > 3 then
+					n12 += 1
+					if #l12 < 14 then l12[#l12 + 1] = ("%s <> %s (%.0f x %.0f x %.0f)"):format(A.label, B.label, ox, oy, oz) end
+				end
+			end
+		end
+	end
+end
+note(("12. chevauchements de maillages entre objets de grappes ou de groupes differents : %d %s"):format(n12, #l12 > 0 and ("(" .. table.concat(l12, " ; ") .. ")") or ""))
+-- (les falaises du fond et celles de devant ne sont comparees a rien : leur recouvrement est voulu ; falaise contre volcan ou contre magasin est liste ci-dessus et se juge sur la capture)
+
+note("[Z4 07] repasse terminee (lecture seule). Captures a prendre par l'executant : voir MAP-017.")
 return fin()

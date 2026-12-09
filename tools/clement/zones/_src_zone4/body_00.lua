@@ -5,11 +5,27 @@ local FORCE = false               -- true : continuer meme si la boite est occup
 
 -- ---------------------------------------------------------------- 1. la boite de la zone 4 est-elle vide ? (lecture seule, apres le placement MAP-012)
 local occ, nocc = {}, 0
+-- 09/12 (Chef) : les limites et rondes de nuit (ZoneGate, NightPatrol) et les reperes invisibles sans collision (trajets de passants)
+-- ne comptent pas comme occupants ; ils sont listes a part.
+local CollS = game:GetService("CollectionService")   -- CS est deja ChangeHistoryService (head.lua)
+local function tagUp(x, tag)
+	while x and x ~= workspace do
+		if CollS:HasTag(x, tag) then return true end
+		x = x.Parent
+	end
+	return false
+end
 for _, d in workspace:GetDescendants() do
 	if d:IsA("BasePart") and not d:IsA("Terrain") then
 		local top = d
 		while top.Parent and top.Parent ~= workspace do top = top.Parent end
-		if top.Name ~= PILOTE and top.Name ~= "Camera" then
+		local marqueur = tagUp(d, "ZoneGate") or tagUp(d, "NightPatrol") or (d.Transparency >= 0.99 and not d.CanCollide)
+		if marqueur then
+			local b = bounds(d)
+			if b[2] > X0 + 0.05 and b[1] < XMAX and b[5] < ZMAX and b[6] > -ZMAX then
+				occ["(repere, ignore) " .. d:GetFullName()] = -1
+			end
+		elseif top.Name ~= PILOTE and top.Name ~= "Camera" then
 			local b = bounds(d)
 			if b[2] > X0 + 0.05 and b[1] < XMAX and b[5] < ZMAX and b[6] > -ZMAX and b[4] > -30 and b[3] < 500 then
 				occ[top.Name] = (occ[top.Name] or 0) + 1
@@ -18,11 +34,15 @@ for _, d in workspace:GetDescendants() do
 	end
 end
 for nom, n in occ do
-	nocc += 1
-	note(("1. OCCUPE : %s (%d pieces) touche la boite x %d a %d, |z| <= %d."):format(nom, n, X0, XMAX, ZMAX))
+	if n < 0 then
+		note(("1. %s : dans la boite, laisse en place."):format(nom))
+	else
+		nocc += 1
+		note(("1. OCCUPE : %s (%d pieces) touche la boite x %d a %d, |z| <= %d."):format(nom, n, X0, XMAX, ZMAX))
+	end
 end
 -- la fin de la zone 3 doit etre a x 998 (pilote decale de -2400 par zones_placer_dans_la_map.luau)
-local z3 = workspace:FindFirstChild("_PROTO_ZONE3_NOEL")
+local z3 = (workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Zone_3")) or workspace:FindFirstChild("_PROTO_ZONE3_NOEL")   -- porte dans Map/Zone_3 par MAP-013
 local z3max = -math.huge
 if z3 then
 	for _, d in z3:GetDescendants() do
@@ -30,7 +50,7 @@ if z3 then
 	end
 	note(("1. fin de la neige de la zone 3 (Neige_Sol_Rue) : x %.2f (attendu 998)%s."):format(z3max, math.abs(z3max - X0) < 0.1 and "" or " : ECART, le placement MAP-012 n'est pas fait ?"))
 else
-	note("1. _PROTO_ZONE3_NOEL absent du Workspace : jonction non verifiable.")
+	note("1. Map/Zone_3 (ou _PROTO_ZONE3_NOEL) absent : jonction non verifiable.")
 end
 if nocc > 0 and not FORCE then
 	note("[Z4 00] ARRET : ranger d'abord ces objets (placement MAP-012, Skyline retiree), ou FORCE = true. Rien n'a ete touche.")
@@ -66,23 +86,12 @@ mk(sol, "Herbe_Trottoir_N", XM, -2, 107, W, 4, 86, "6EA43C", "G", { coll = true 
 mk(sol, "Herbe_Trottoir_S", XM, -2, -107, W, 4, 86, "6EA43C", "G", { coll = true })
 mk(sol, "Herbe_Fond_N", XM, -2, 241, W, 4, 182, "4A7E3E", "G", { coll = true })
 mk(sol, "Herbe_Fond_S", XM, -2, -241, W, 4, 182, "4A7E3E", "G", { coll = true })
--- sous le volcan (base r 86 centree z 350) : une dalle de plus, x 1255 a 1448, z 332 a 440
-mk(sol, "Herbe_Fond_Volcan", (1255 + X1) / 2, -2, 386, X1 - 1255, 4, 108, "4A7E3E", "G", { coll = true })
-note("3. sol : 6 dalles (chaussee, 2 trottoirs, 2 fonds, 1 dalle sous le volcan), la premiere commence a x 998 exactement : joint net avec la neige, rien a cheval.")
+-- 09/12 (MAP-017) : plus de dalle sous le volcan (il tient maintenant dans x 1304 a 1448, z 133 a 277, sur les fonds d'herbe)
+note("3. sol : 5 dalles (chaussee, 2 trottoirs, 2 fonds), la premiere commence a x 998 exactement : joint net avec la neige, rien a cheval.")
 
--- ---------------------------------------------------------------- 4. marques : trois empreintes de dinosaure a plat (0,1 de haut, jamais en relief, jamais sur le trottoir)
-local rue = fold(pilote, "Rue")
-local EMP = { { 1090, -14, 18 }, { 1235, 22, -12 }, { 1350, -28, 6 } }
-for i, e in EMP do
-	local x, z, ry = e[1], e[2], e[3]
-	local cf = CFrame.new(x, 0.06, z) * CFrame.Angles(0, math.rad(ry), 0)
-	local function loc(dx, dz, a) return cf * CFrame.new(dx, 0, dz) * CFrame.Angles(0, math.rad(a), 0) end
-	mk(rue, ("Empreinte_%d_Talon"):format(i), 0, 0, 0, 7, 0.1, 6, "8F4F2B", "D", { cf = loc(0, 4.5, 0) })
-	mk(rue, ("Empreinte_%d_Orteil_G"):format(i), 0, 0, 0, 2.8, 0.1, 8, "8F4F2B", "D", { cf = loc(-4.2, -3.5, 18) })
-	mk(rue, ("Empreinte_%d_Orteil_C"):format(i), 0, 0, 0, 2.8, 0.1, 9.5, "8F4F2B", "D", { cf = loc(0, -4.5, 0) })
-	mk(rue, ("Empreinte_%d_Orteil_D"):format(i), 0, 0, 0, 2.8, 0.1, 8, "8F4F2B", "D", { cf = loc(4.2, -3.5, -18) })
-end
-note("4. marques : 3 empreintes a plat (12 pieces, 0,1 de haut, CanCollide coupe).")
+-- ---------------------------------------------------------------- 4. marques : la piste d'empreintes de dinosaure (8 grandes, a plat) est posee par zone4_04 (dossier Z4_Grappes/Rue_Empreintes), pas ici :
+-- relancer 00 efface tout le pilote, 04 remplace seulement les grappes et la piste (MAP-017, 09/12).
+note("4. marques : aucune ici ; les empreintes viennent du script 04.")
 
 -- ---------------------------------------------------------------- 5. reperes (donnees seulement) : ZoneGate_Repere, TruckSpawn_Repere, 12 NightPatrol (6 par cote, pas de 86)
 local tr = fold(pilote, "Trajets")
