@@ -441,6 +441,51 @@ local function rollSection(gui: ScreenGui): Instance?
 	return section
 end
 
+-- Onglets de gauche (Root.Tabs, Clément) : chaque bouton porte l'attribut Page = nom d'une section de Root.Body ; un clic
+-- n'affiche que cette section. Sans onglets, tout reste visible. ForceSection et RollSection (construites par le code)
+-- suivent la page de GiveSection. Page par défaut : le premier onglet dans l'ordre de la liste.
+local function bindTabs(current: Screen, gui: ScreenGui)
+	local tabs = Find.path(gui, "Tabs")
+	local body = Find.path(gui, "Body")
+	if tabs == nil or body == nil then
+		return
+	end
+	local buttons: { GuiButton } = {}
+	for _, child in tabs:GetChildren() do
+		if child:IsA("GuiButton") and type(child:GetAttribute("Page")) == "string" then
+			table.insert(buttons, child)
+		end
+	end
+	table.sort(buttons, function(a: GuiButton, b: GuiButton): boolean
+		return a.LayoutOrder < b.LayoutOrder
+	end)
+	local function show(page: string)
+		for _, section in body:GetChildren() do
+			if section:IsA("GuiObject") then
+				local name = section.Name
+				local own = if name == "ForceSection" or name == "RollSection" then "GiveSection" else name
+				section.Visible = own == page
+			end
+		end
+		for _, button in buttons do
+			local on = button:GetAttribute("Page") == page
+			button:SetAttribute("Selected", on)
+			setSelected(button, on)
+		end
+		if body:IsA("ScrollingFrame") then
+			body.CanvasPosition = Vector2.zero
+		end
+	end
+	for _, button in buttons do
+		table.insert(current.connections, Motion.Activated(button):Connect(function()
+			show(button:GetAttribute("Page") :: string)
+		end))
+	end
+	if #buttons > 0 then
+		show(buttons[1]:GetAttribute("Page") :: string)
+	end
+end
+
 local function bind(gui: ScreenGui)
 	local old = screen
 	if old then
@@ -566,6 +611,8 @@ local function bind(gui: ScreenGui)
 			end)
 		end
 	end
+
+	bindTabs(current, gui)
 
 	fill(current, listOf(gui, "EventList.Template"), AdminLists.Entries("Events"), function(_id: string): boolean
 		return false
