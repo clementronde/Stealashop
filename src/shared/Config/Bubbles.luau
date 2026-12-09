@@ -35,7 +35,7 @@ local Bubbles = {
 	-- est sautée (V0), la suivante est tirée de nouveau dans SpawnMin à SpawnMax s.
 	SpawnMin = 4, -- validé par Cantin, 21/11 : bulles deux fois moins souvent (avant 2)
 	SpawnMax = 6, -- validé par Cantin, 21/11 (avant 3)
-	MaxAtOnce = 2,
+	MaxAtOnce = 1, -- Cantin 09/12 : jamais deux bulles en même temps (avant 2)
 	Lifetime = 6,
 	-- V0 : écart minimal (s) entre deux ClaimBubble d'un même joueur (en plus du débit de Net/Definitions).
 	ClaimMinGap = 0.1,
