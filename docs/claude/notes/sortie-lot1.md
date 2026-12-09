@@ -63,7 +63,7 @@ Les rouges nouveaux viennent tous **des bancs**, qui décrivent la PROD d'avant 
 - a467 (1) : Door Guard coûte 1,5e9 en table 2 et le banc donne 50 M ;
 - a486 : en plus des 10 rouges de main, les contrôles « jeu PROD : coupé ».
 
-La suite complète est dans la section 4. À faire le jour de la fusion : adapter ces bancs (attente « lot 1 allumé en
+Suite complète : section 4. À faire avant la fusion : adapter ces bancs (attente « lot 1 allumé en
 PROD »), sans quoi prodmode ne protège plus la PROD.
 
 ## 3. Les 34 décisions ouvertes (profil `V1Candidate`, `Open`)
@@ -115,7 +115,16 @@ Proposition V0 pour la PROD de la sortie. « Clé » = allumée après coup par 
 
 ## 4. Suite complète sur ce commit
 
-(voir la fin de la note, complétée après la fin de la suite)
+`suite.sh` sur l'arbre src `177a617d` : **ROUGE**, 286 verts sur 441 ; 152 ECHEC_JEU et 2 ERREUR_LANCEUR en phase 1
+(`.lancements-bancs/20261209-193957-4f55044f`), a171 rouge en phase 2 (54 échecs : inventaire, colis ;
+`20261209-201634-92d63066`). Les 155 rouges relancés sur `C:/StealAShop` (main `d99acc58`, `20261209-202237-d99acc58`) :
+152 verts ; rouges déjà sur main : a486, a596 ; a171 au délai sur main (lancé avec 14 bancs à la fois, sans verdict).
+Donc **environ 152 bancs tournent rouge à cause du lot 1** : la plupart ne sont pas jugés dans le jeu DEV et lisent
+`X` du fichier, ce qui les fait passer en table 2, catalogue v3, colis de zone, nouveau tuto et armes v2 (exemples :
+`Zone1SpeedRequired` dans 10 bancs de poursuite, prix de la table 2, objets v2 introuvables, étapes du tuto). Ils
+n'ont pas été triés un par un : un vrai défaut peut s'y cacher. Avant la fusion, il faut les rebaser sur « lot 1
+allumé », c'est-à-dire figer les valeurs attendues ou les faire couper le lot 1 dans leur faux arbre. Liste des ids
+dans le reçu de la phase 1. Seul le lanceur commun peut le faire ; ce commit ne touche pas `src/`.
 
 ## 5. Le jour de la sortie
 
