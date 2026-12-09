@@ -96,7 +96,10 @@
 --                      file pour tout le serveur, annoncée à tous (Notify ServerLuck.AnnounceKind, nom de
 --                      l'acheteur) ; seule la tranche au plus fort facteur tourne (la plus ancienne à égalité),
 --                      les autres attendent ; attributs du Workspace ServerLuck, ServerLuckEndsAt, ServerLuckBy,
---                      lus par StoreHeistService (chance des colis) et le client. File perdue si le serveur s'arrête
+--                      lus par StoreHeistService (chance des colis) et le client. File perdue si le serveur s'arrête ;
+--                      09/12 (Features.ServerLuckKeep / ServerLuckKeepDev, Shared/ServerLuckKeep, « Chance du serveur
+--                      gardée à l'arrêt » plus bas) : allumé, le temps pas joué est rendu à chaque acheteur et repris
+--                      à son prochain chargement de profil
 -- M global des revenus (7.1) : (1 + Premium + les autres bonus en %) × ×2 Argent × boost ×2 argent.
 -- V0 : les bonus en % s'additionnent entre eux (DisplayService.GetIncomeBonus : Premium ici, l'index
 -- dans IndexService ; amis, groupe et VIP viendront de la même façon), les ×2 se multiplient
@@ -329,8 +332,18 @@ local CRATE_PRODUCT: Product = {
 }
 local crateRandom = Random.new()
 -- Vague 72 (a247) : file des tranches de chance du serveur (voir Monetization.ServerLuck).
-type LuckSlice = { multiplier: number, remaining: number, by: string }
+-- 09/12 (ServerLuckKeep) : userId = UserId de l'acheteur (à qui le reste est rendu à l'arrêt du serveur).
+type LuckSlice = { multiplier: number, remaining: number, by: string, userId: number? }
 local luckQueue: { LuckSlice } = {}
+-- 09/12 (Features.ServerLuckKeep ; sur la table du module, plafond de 200 registres) : Shared/ServerLuckKeep s'il est
+-- là ; absent : coupé. État et fonctions de la reprise dans luckKeep (« Chance du serveur gardée à l'arrêt », plus bas).
+MonetizationService.LuckKeep = (function(): any
+	local ok, result = pcall(function(): any
+		return require(Shared.ServerLuckKeep)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)()
+local luckKeep: any = { closed = false, store = nil, storeTried = false, warned = false }
 local luckClock: number? = nil -- os.clock() du dernier décompte ; nil file vide
 -- 29/11 (boucle à la demande) : branche le suivi des boosts s'il ne tourne pas (voir « Suivi des boosts », plus bas).
 -- Appelé au départ d'un boost ×2 argent, d'une chance personnelle ou du serveur et au chargement d'un profil qui en a un.
@@ -1260,7 +1273,7 @@ local function grantServerLuck(player: Player, product: Product): string
 	advanceLuck()
 	local index = activeLuck()
 	local running = if index then luckQueue[index].multiplier else nil
-	table.insert(luckQueue, { multiplier = multiplier, remaining = minutes * 60, by = player.DisplayName })
+	table.insert(luckQueue, { multiplier = multiplier, remaining = minutes * 60, by = player.DisplayName, userId = player.UserId })
 	luckClock = luckClock or os.clock()
 	publishLuck()
 	startBoostLoop()
@@ -1271,6 +1284,127 @@ local function grantServerLuck(player: Player, product: Product): string
 	local queued = if running and running > multiplier then running else nil
 	Announce.serverLuck(player, multiplier, minutes, queued, product.Icon, message) -- a254 : UI_Announce (Notify si coupé)
 	return `chance du serveur {label} {length}{if running and running > multiplier then ` en attente derrière ×{running}` else ""} ({#luckQueue} tranche(s))`
+end
+
+-- Chance du serveur gardée à l'arrêt (09/12, décision de Cantin ; Features.ServerLuckKeep / ServerLuckKeepDev, lus à
+-- chaque arrêt et chargement ; Shared/ServerLuckKeep ; réglages Monetization.ServerLuck.Keep) -------------------------
+-- Arrêt (BindToClose, en parallèle de celui de ProfileStore : aucun profil touché, rien n'attend avant lui) : le temps
+-- pas joué de chaque tranche (reste de celle qui tourne, tranches en file) est rendu à son acheteur, présent ou parti,
+-- dans la DataStore Keep.StoreName, au plus Keep.CloseBudget s. La file continue de tourner jusqu'au bout (les dernières
+-- secondes ne sont pas retirées du crédit). Arrivée (profil chargé) : les crédits du joueur sont lus et effacés en une
+-- seule écriture (UpdateAsync), puis remis en file et annoncés à tous (« … LUCK resumed »). La file reste au serveur
+-- quand l'acheteur part (elle a été donnée à tout le serveur) : seule la fermeture la rend. Coupé : rien de tout ça.
+-- Limites : plantage sans BindToClose (file perdue) ; reçu de Server Luck donné après le début de l'arrêt (pas rendu).
+
+-- « ×8 600 s, ×2 1800 s » : crédits pour la sortie.
+luckKeep.describe = function(credits: { any }): string
+	local parts = {}
+	for _, credit in credits do
+		table.insert(parts, `×{credit.F} {math.floor(credit.S + 0.5)} s`)
+	end
+	return table.concat(parts, ", ")
+end
+
+-- DataStore des crédits, ouverte au premier besoin (un seul essai par serveur ; sans elle, rien n'est lu ni écrit).
+luckKeep.storeOf = function(): any
+	if luckKeep.store == nil and not luckKeep.storeTried then
+		luckKeep.storeTried = true
+		local ok, result = pcall(function(): any
+			local name = Monetization.ServerLuck.Keep.StoreName .. DataService.GetDataSuffix()
+			return (game:GetService("DataStoreService") :: any):GetDataStore(name)
+		end)
+		if ok then
+			luckKeep.store = result
+		else
+			log(`Server Luck gardée : DataStore pas ouverte ({result}) : rien n'est gardé ni repris sur ce serveur`)
+		end
+	end
+	return luckKeep.store
+end
+
+-- BindToClose : rend le temps pas joué à chaque acheteur. Yield (au plus Keep.CloseBudget s).
+luckKeep.close = function()
+	local keep = MonetizationService.LuckKeep
+	if keep == nil or luckKeep.closed or not keep.On() then
+		return
+	end
+	luckKeep.closed = true -- avant le décompte : une reprise qui finirait après rend ses crédits elle-même
+	advanceLuck()
+	local credits = keep.Credits(luckQueue)
+	if next(credits) == nil then
+		return
+	end
+	local store = luckKeep.storeOf()
+	local pending = 0
+	for userId, list in credits do
+		if store == nil then
+			warn(`[MonetizationService] arrêt : Server Luck de {userId} PERDUE (DataStore pas ouverte) : {luckKeep.describe(list)}, à compenser à la main`)
+			continue
+		end
+		pending += 1
+		task.spawn(function()
+			local ok, err = keep.Give(store, userId, list)
+			pending -= 1
+			if ok then
+				log(`arrêt : Server Luck rendue à {userId} : {luckKeep.describe(list)}`)
+			else
+				warn(`[MonetizationService] arrêt : Server Luck de {userId} PAS RENDUE ({err}) : {luckKeep.describe(list)}, à compenser à la main`)
+			end
+		end)
+	end
+	local deadline = os.clock() + Monetization.ServerLuck.Keep.CloseBudget
+	while pending > 0 and os.clock() < deadline do
+		task.wait()
+	end
+	if pending > 0 then
+		warn(`[MonetizationService] arrêt : {pending} crédit(s) de Server Luck pas confirmé(s) en {Monetization.ServerLuck.Keep.CloseBudget} s`)
+	end
+end
+
+-- Profil chargé : reprend les crédits du joueur (lus et effacés en une écriture), remis en file. Yield.
+luckKeep.resume = function(player: Player)
+	local keep = MonetizationService.LuckKeep
+	if keep == nil or not enabled or Monetization.ServerLuck.Enabled ~= true or not keep.On() then
+		return
+	end
+	local store = luckKeep.storeOf()
+	if store == nil then
+		return
+	end
+	local ok, credits, err = keep.Take(store, player.UserId)
+	if not ok then
+		warn(`[MonetizationService] {player.Name} : Server Luck gardée pas lue ({err}) : elle reste gardée pour le prochain chargement`)
+		return
+	end
+	if #credits == 0 then
+		return
+	end
+	if luckKeep.closed then
+		-- Serveur déjà en arrêt (sa file est déjà rendue) : les crédits repartent tels quels.
+		local given, giveErr = keep.Give(store, player.UserId, credits)
+		if not given then
+			warn(`[MonetizationService] {player.Name} : Server Luck PAS RENDUE à l'arrêt ({giveErr}) : {luckKeep.describe(credits)}, à compenser à la main`)
+		end
+		return
+	end
+	for _, credit in credits do
+		advanceLuck()
+		local index = activeLuck()
+		local running = if index then luckQueue[index].multiplier else nil
+		table.insert(luckQueue, { multiplier = credit.F, remaining = credit.S, by = player.DisplayName, userId = player.UserId })
+		luckClock = luckClock or os.clock()
+		publishLuck()
+		local icon: string? = nil
+		for _, product in Monetization.Products do
+			if product.Luck == credit.F then
+				icon = product.Icon
+				break
+			end
+		end
+		keep.Announce(player, credit, running, icon)
+	end
+	startBoostLoop()
+	log(`{player.Name} : Server Luck reprise : {luckKeep.describe(credits)} ({#luckQueue} tranche(s))`)
 end
 
 -- a489 : dose Luck3 : fin = maintenant + PersonalMinutes (un 2e achat la fait repartir, sans cumul du facteur). Sans yield.
@@ -1922,6 +2056,7 @@ local function onProfileLoaded(player: Player)
 	if saved > 0 or left > 0 then
 		log(`{player.Name} : boost ×2 argent {duration(saved)}, pack de départ {if left > 0 then `proposé encore {duration(left)}` else "pas proposé"}`)
 	end
+	task.spawn(luckKeep.resume, player) -- 09/12 (ServerLuckKeep) : Server Luck rendue par un serveur arrêté ; coupé : rien
 end
 
 -- Départ : dernier moment pour écrire le temps de boost restant.
@@ -2360,6 +2495,12 @@ function MonetizationService.Init()
 		startBoostLoop()
 	end
 	RunService.Heartbeat:Connect(pendingStep)
+	-- 09/12 (ServerLuckKeep) : toujours branché, ne fait rien interrupteur coupé (lu à l'arrêt). pcall : faux Roblox.
+	pcall(function()
+		game:BindToClose(function()
+			luckKeep.close()
+		end)
+	end)
 
 	if not enabled then
 		print("[MonetizationService] Features.RobuxShop = false : boutique Robux coupée (ni gamepass, ni bonus de revenus) ; seul le boost ×2 argent des récompenses reste")
