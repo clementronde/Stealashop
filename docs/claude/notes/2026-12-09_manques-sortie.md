@@ -34,6 +34,7 @@ Colonne « Parallèle » : **oui** = tâche de code lançable maintenant, sans C
 | --- | --- | --- | --- | --- |
 | B1 | Témoins absents des zones 2 et 3 (`WitnessCrowd` allumé en PROD) | L-669 point 2 ; `Features.luau:240` | Clément | non |
 | B2 | Fortune Tower allumée en PROD mais New York en stock : l'événement ne paraît plus | `Features.luau:234` ; L-662 | Clément (place) ; Cantin (l'éteindre par clé en attendant ?) | non |
+| B0 | **Revoir les funnels d'analytics juste avant la sortie V1** (Cantin, 09/12 : à faire tout à la fin, quand le jeu est figé ; audit rapide fait le 09/12 : `docs/claude/notes/2026-12-09_audit-funnels.md`) | systèmes retirés depuis la pose des funnels (banc, Force, auras, anciennes zones) | code, puis Cantin | non, à la fin |
 | B3 | Aucun objet de Noël au catalogue (zone 3 garde des objets d'un ancien thème) ; zones 4 à 6 idem | L-641 ; aucune ligne Noël dans `Config/Items.luau` | Clément, puis code | non |
 | B4 | `RobuxCrate` et `ServerLuck` dans le profil de sortie, mais leurs Ids sont à 0 partout | `LaunchProfile.luau:34`, `:79` ; `Monetization.luau:332-334`, `:436-438` ; `ProductIds.luau` | Cantin (créer les produits ou les laisser éteints) | non |
 | B5 | ×10 des gains hors ligne : UI livrée, pas branchée (attend le prix et le produit) | L-650, T-639 | Cantin, puis code | non |
