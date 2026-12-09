@@ -512,6 +512,50 @@ local function checkShopGlass()
 	end
 end
 
+-- Cantin 09/12 (Features.NightRoutes) : attributs facultatifs des points NightPatrol (Contract/Attributes.NightPatrol) :
+-- Route, Mode, Pause, Look. Absents : rien (la ronde d'avant) ; valeur fausse : orange, jamais rouge.
+local function checkNightRoutes()
+	local spec = (Attributes :: any).NightPatrol
+	if type(spec) ~= "table" then
+		return -- ancien Contract (bancs)
+	end
+	local routes: { [string]: boolean } = {}
+	local count = 0
+	for _, inst in CollectionService:GetTagged("NightPatrol") do
+		if not inMap(inst) then
+			continue
+		end
+		local label = inst:GetFullName()
+		local route = inst:GetAttribute(spec.Route.Name)
+		if route ~= nil then
+			if type(route) ~= "string" or route == "" then
+				warning("Tags", `{label} : {spec.Route.Name} = {tostring(route)}, attendu un texte non vide (nom de la ronde)`)
+			else
+				local key = `{tostring(inst:GetAttribute(Attributes.Zone.Name))}/{route}`
+				if not routes[key] then
+					routes[key] = true
+					count += 1
+				end
+			end
+		end
+		local mode = inst:GetAttribute(spec.Mode.Name)
+		if mode ~= nil and (type(mode) ~= "string" or table.find(spec.Mode.Values, mode) == nil) then
+			warning("Tags", `{label} : {spec.Mode.Name} = {tostring(mode)}, attendu {table.concat(spec.Mode.Values, ", ")}`)
+		end
+		local pause = inst:GetAttribute(spec.Pause.Name)
+		if pause ~= nil and (type(pause) ~= "number" or pause ~= pause or pause < spec.Pause.Min or pause > spec.Pause.Max) then
+			warning("Tags", `{label} : {spec.Pause.Name} = {tostring(pause)}, attendu un nombre de {spec.Pause.Min} à {spec.Pause.Max} (s)`)
+		end
+		local look = inst:GetAttribute(spec.Look.Name)
+		if look ~= nil and (type(look) ~= "number" or look ~= look or math.abs(look) == math.huge) then
+			warning("Tags", `{label} : {spec.Look.Name} = {tostring(look)}, attendu un nombre (degrés, Orientation Y)`)
+		end
+	end
+	if count > 0 then
+		note("Tags", `Rondes nommées des vigiles de nuit (attribut Route) : {count} route(s)`)
+	end
+end
+
 local function checkTags()
 	local zone = Attributes.Zone
 	local known: { [string]: string } = {}
@@ -1838,6 +1882,7 @@ local function run()
 	checkTags()
 	checkPlotIndex()
 	checkShopGlass() -- a315 (L-291)
+	checkNightRoutes() -- Cantin 09/12 (Features.NightRoutes)
 	breathe()
 	checkModels(scanned)
 	checkFloor2(scanned) -- a280

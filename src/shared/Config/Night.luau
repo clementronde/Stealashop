@@ -50,6 +50,18 @@ local Night = {
 	DetectionConeAngle = 45, -- V0 proposé, absent du doc : demi-angle du cône, en degrés
 	PatrolSpeed = 10, -- V0 proposé, absent du doc : WalkSpeed pendant la ronde
 	PatrolPause = 2, -- V0 proposé, absent du doc : pause à chaque point de ronde (s)
+	-- Cantin 09/12 (Features.NightRoutes / NightRoutesDev, Guard/NightRoutes) : rondes nommées (attribut Route des points
+	-- NightPatrol), un vigile par route. Pause à chaque point tirée entre RoutePauseMin et RoutePauseMax (s), sauf attribut
+	-- Pause du point (décision de Cantin : 2 à 3 s).
+	RoutePauseMin = 2,
+	RoutePauseMax = 3,
+	-- Balayage de la lampe pendant la pause : ±SweepAngle degrés autour du cap du point (V0 de Cantin : 45), SweepTime s
+	-- par aller d'un bord à l'autre (V0 du chef code, absent du doc : un balayage complet en 2 × 1,2 = 2,4 s).
+	SweepAngle = 45,
+	SweepTime = 1.2,
+	-- Coût par stud du volume d'un magasin PNJ (Bounds) pour le chemin de ronde et de retour de ces vigiles (V0 du chef
+	-- code, absent du doc) : ils passent autour ; un détour jusqu'à ~50 fois plus long reste préféré à la traversée.
+	RouteStoreCost = 50,
 	ChaseSpeedBonus = 4 * K, -- (× k) règle d'avant L-108 : vitesse conseillée de la zone + 4, gardée comme plancher
 	-- V0 proposé, absent du doc (liaison L-108 point 2, Clément, 2026-11-12) : vigiles de nuit très
 	-- rapides, presque impossibles à semer. Poursuite à ChaseSpeed dans toutes les zones (au moins

@@ -1831,6 +1831,16 @@ local Features = {
 	StealSaveVictimFirst = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	StealSaveVictimFirstDev = true,
+	-- Cantin 09/12 (vigiles de nuit, Guard/NightRoutes, Config/Night.RoutePause*, Sweep*, RouteStoreCost) : rondes nommées.
+	-- Un point NightPatrol peut porter l'attribut Route (texte) : un vigile par route de la zone, en boucle (Loop), en
+	-- aller-retour (PingPong) ou posté (Post, regard vers le mur de nuit), pause de 2 à 3 s à chaque point avec balayage
+	-- de la lampe (cône de repérage compris), ronde et retour jamais à travers un magasin, retour à SA route après une
+	-- poursuite. Zone sans Route : comme avant. Lu à chaque tombée de la nuit (rallumable sans republier). Éteint en PROD
+	-- (décision C2 : pas encore de test humain) ; false = Night.GuardsPerZone vigiles sur les points partagés, en
+	-- aller-retour, exactement comme avant.
+	NightRoutes = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	NightRoutesDev = true,
 }
 
 export type Features = typeof(Features)
