@@ -1768,6 +1768,14 @@ local Features = {
 	SilentFailFix = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	SilentFailFixDev = true,
+	-- L-661 (Clément 09/12, validé par Cantin ; VFX-002) : 21 trails, un par rang d'arme (Config/Cosmetics : les 16 nouveaux,
+	-- Order = rang, Dust en zone 1 ; prix des deux tables dans Config/Cosmetics et Config/Economy) et coupure des particules
+	-- du trail à l'arrêt (CosmeticController, client, visuel seulement : Cosmetics.TrailStop). Lu au chargement des
+	-- modules (pas dans LiveFeatures.Hot : une clé Feature_Trails21 du Creator Hub vaut au prochain serveur). Interrupteur
+	-- PROD (partout) : false (règle C2) ; false = les 5 trails d'aujourd'hui, mêmes Order, zones et prix, aucune coupure.
+	Trails21 = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	Trails21Dev = true,
 }
 
 export type Features = typeof(Features)
