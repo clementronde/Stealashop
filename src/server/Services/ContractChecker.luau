@@ -1500,10 +1500,30 @@ local function isDriver(model: Instance): boolean
 	return false
 end
 
+-- L-656 : Features.WitnessPasserby, ou WitnessPasserbyDev dans le jeu DEV (Config/ProductIds.IsDev), comme WitnessService.
+-- Lu à chaque vérification ; require protégés (faux arbres des bancs sans ces modules : éteint).
+local function witnessPasserbyOn(): boolean
+	local ok, on = pcall(function(): boolean
+		local config = Shared:FindFirstChild("Config")
+		local module = if config then config:FindFirstChild("Features") else nil
+		if config == nil or module == nil then
+			return false
+		end
+		local features = require(module :: any) :: any
+		if features.WitnessPasserby == true then
+			return true
+		end
+		local ids = config:FindFirstChild("ProductIds")
+		return features.WitnessPasserbyDev == true and ids ~= nil and (require(ids :: any) :: any).IsDev == true
+	end)
+	return ok and on == true
+end
+
 -- Modèle animé = Model avec un Humanoid, rangé dans Assets ou livré dans _INBOX_CLEMENT,
 -- ou posé dans la map avec un dossier Animations (un mannequin d'échelle est ignoré).
 local function checkAnimatedModels(scanned: { Instance }, jobs: { Job })
 	local models = 0
+	local passerbyOn = witnessPasserbyOn() -- L-656
 	for _, inst in scanned do
 		if not inst:IsA("Model") then
 			continue
@@ -1548,6 +1568,21 @@ local function checkAnimatedModels(scanned: { Instance }, jobs: { Job })
 				"Animations",
 				`{label}.{Animations.FolderName} absent : animations de {kind} pas encore livrées ({table.concat(names, ", ")})`
 			)
+		elseif witness and passerbyOn and (folder :: Instance):FindFirstChild("CallPolice") == nil then
+			-- L-656 : passant seulement (pingouin de Noël) : Idle et Walk attendues, les autres animations du témoin
+			-- seulement si elles sont là ; une ligne orange qui l'explique, au lieu de « pas encore livrée(s) ».
+			local animFolder = folder :: Instance
+			local specs: { Anim } = {}
+			for _, spec in Animations.Witness do
+				if spec.Name == "Idle" or spec.Name == "Walk" or animFolder:FindFirstChild(spec.Name) ~= nil then
+					table.insert(specs, spec)
+				end
+			end
+			warning(
+				"Animations",
+				`{label} : passant seulement (pas de CallPolice dans {Animations.FolderName}, L-656) : il se balade (Idle, Walk), n'appelle jamais la police ni ne photographie`
+			)
+			checkAnimFolder(animFolder, specs, jobs)
 		else
 			checkAnimFolder(
 				folder,

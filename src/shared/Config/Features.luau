@@ -1799,6 +1799,17 @@ local Features = {
 	StoreSpeedCap = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	StoreSpeedCapDev = true,
+	-- L-656 (Clément 08/12, V0 de Cantin du 09/12 ; T-634) : un témoin NPC_Witness_* dont le dossier Animations n'a pas
+	-- d'objet CallPolice (le pingouin de Noël de la zone 3, rig non R15 avec Idle et Walk seulement) est un « passant
+	-- seulement » : WitnessService le fait se balader sur les WitnessPaths de sa zone (Idle, Walk), sans « ? », sans
+	-- regard, sans appel ni photo ni fuite, même avec un WatchedStore ; il n'est ni une apparence du déguisement ni le
+	-- point d'arrivée d'une dénonciation (GetZone, Denounce). Le ContractChecker l'écrit en une ligne orange au lieu de
+	-- « pas encore livrées ». Sans dossier Animations : témoin complet, comme avant. Lu au démarrage de WitnessService
+	-- (pas dans LiveFeatures.Hot : une clé Feature_WitnessPasserby du Creator Hub vaut au prochain serveur). Éteint en
+	-- PROD (décision C2 : pas encore de test humain) ; false = comme avant, exactement (témoin complet sans CallPolice).
+	WitnessPasserby = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	WitnessPasserbyDev = true,
 }
 
 export type Features = typeof(Features)
