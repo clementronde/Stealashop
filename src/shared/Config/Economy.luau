@@ -43,6 +43,13 @@
 --                                      Features.RebirthBT, ou RebirthBTDev dans le jeu DEV et TEST ; lu par
 --                                      Config/Rebirths.Enabled)
 --   Economy.VersionFor(features, gameId) -> number    le même choix pour des interrupteurs et un GameId donnés (bancs)
+--   Economy.ProfileTables: { Table }   09/12 : les tables dans lesquelles un profil compte son argent et sa Speed
+--                                      (Shared/EconomyProfile) : 1 = table 1, 2 = table 2 d'origine, 3 = table 2
+--                                      « poids » (TABLE_2_WEIGHT_V2, a513). Tables[2] est l'une ou l'autre selon
+--                                      WeightIncomeV2 ; ProfileTables ne change jamais
+--   Economy.ProfileKey: number         la table de profil de ce serveur (1, 2 ou 3)
+--   Economy.ProfileKeyFor(features, gameId) -> number le même choix pour des interrupteurs et un GameId donnés
+--   Economy.WeightV2Key: number        3, la table 2 « poids » parmi ProfileTables
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 
@@ -468,6 +475,20 @@ if WEIGHT_V2 then
 	TABLES[2] = TABLE_2_WEIGHT_V2
 end
 
+-- 09/12 (banc des anciens profils, A9 ; décision de Cantin) : la table 2 « poids » change les prix (armes jusqu'à × 5)
+-- sous le même Economy.Version = 2. Pour qu'un profil sache dans quels prix son argent est compté, elle est une table
+-- de profil à part entière, la 3 : Shared/EconomyProfile convertit entre les tables 1, 2 et 3 dans les deux sens.
+-- Economy.Version reste 1 ou 2 (les modules de Config n'en savent pas plus) ; le profil garde Economy = 2 et note la
+-- variante dans EconomyWeightV2 (règle et anciens profils : en-tête de Shared/EconomyProfile).
+local WEIGHT_V2_KEY = 3
+local PROFILE_TABLES: { Table } = { TABLE_1, TABLE_2, TABLE_2_WEIGHT_V2 }
+local function profileKeyFor(features: any, gameId: number?): number
+	if weightV2For(features, gameId) then
+		return WEIGHT_V2_KEY
+	end
+	return versionFor(features, gameId)
+end
+
 local Economy = {
 	Version = VERSION,
 	Active = TABLES[VERSION],
@@ -486,6 +507,10 @@ local Economy = {
 	WeightIncomeV2 = WEIGHT_V2,
 	WeightV2Table = TABLE_2_WEIGHT_V2,
 	WeightV2For = weightV2For,
+	ProfileTables = PROFILE_TABLES,
+	ProfileKey = profileKeyFor(Features, GAME_ID),
+	ProfileKeyFor = profileKeyFor,
+	WeightV2Key = WEIGHT_V2_KEY,
 }
 
 export type Economy = typeof(Economy)

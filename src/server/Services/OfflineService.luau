@@ -123,8 +123,9 @@ do
 		end
 		return require(config) :: any, require(module) :: any
 	end)
-	if ok and type(economy) == "table" and type(profile) == "table" and type(economy.Version) == "number" then
-		ECONOMY_VERSION, CONVERT_MONEY = economy.Version, profile.ConvertMoney
+	-- 09/12 (A9) : la table de profil du serveur (1, 2 ou 3 = table 2 « poids »), celle qu'Offline.IncomeEconomy note.
+	if ok and type(economy) == "table" and type(profile) == "table" and type(economy.ProfileKey) == "number" then
+		ECONOMY_VERSION, CONVERT_MONEY = economy.ProfileKey, profile.ConvertMoney
 	end
 end
 

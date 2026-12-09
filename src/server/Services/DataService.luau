@@ -842,22 +842,25 @@ end
 -- armes, Speed par la courbe des panneaux (avec le meilleur trail possédé), meilleurs revenus au rapport du revenu
 -- des objets exposés. Objets, armes, auras, trails, niveaux, arbre et achats ne sont jamais touchés. Avec la table 1
 -- et un profil d'avant (sans champ Economy), rien n'est écrit. Sur une copie : en cas d'erreur, le profil reste tel
--- quel (et sera converti au chargement suivant).
+-- quel (et sera converti au chargement suivant). 09/12 (A9) : la table 2 « poids » (WeightIncomeV2) compte comme une
+-- table à part, la 3 (Config/Economy.ProfileKey) : passer de la 2 à la 3 ou de la 3 à la 2 convertit aussi.
 local function switchEconomy(data: any, log: MigrationLog)
 	-- Lus ici seulement, comme ItemWeight ; un arbre sans Config/Economy (ou sans Shared/EconomyProfile) n'a qu'une table.
 	local economyModule = ReplicatedStorage.Shared.Config:FindFirstChild("Economy")
-	if economyModule == nil then
+	local profileModule = ReplicatedStorage.Shared:FindFirstChild("EconomyProfile")
+	if economyModule == nil or profileModule == nil then
 		return
 	end
 	local Economy = require(economyModule :: any) :: any
-	local want: number = Economy.Version
-	-- Même règle qu'EconomyProfile.ProfileVersion : champ absent ou table inconnue = table 1.
-	local stored = data.Economy
-	local have: number = if type(stored) == "number" and Economy.Tables[stored] ~= nil then stored else 1
+	-- 09/12 (A9) : tables de profil 1, 2 et 3 (table 2 « poids » ; Config/Economy.ProfileTables), lues dans le profil
+	-- par EconomyProfile.ProfileVersion (champs Economy et EconomyWeightV2 ; anciens profils : son en-tête).
+	local EconomyProfile = require(profileModule :: any) :: any
+	local tables = Economy.ProfileTables
+	local want: number = Economy.ProfileKey
+	local have: number = EconomyProfile.ProfileVersion(data)
 	if have == want then
 		return
 	end
-	local EconomyProfile = require(ReplicatedStorage.Shared.EconomyProfile) :: any
 	-- Meilleur trail possédé (multiplicateur de la Speed affichée ; le même dans les deux tables).
 	local Cosmetics = require(ReplicatedStorage.Shared.Config.Cosmetics) :: any
 	local trail = 1
@@ -881,8 +884,8 @@ local function switchEconomy(data: any, log: MigrationLog)
 			local rarity = if item then Rarities.ById[item.Rarity] else nil
 			if item and rarity and type(rarity.Income) == "number" and rarity.Income > 0 then
 				local ok, income = pcall(Formulas.ItemIncome, item.Id)
-				local okBefore, before = pcall(Formulas.ItemIncomeIn, item.Id, Economy.Tables[have])
-				local okAfter, after = pcall(Formulas.ItemIncomeIn, item.Id, Economy.Tables[want])
+				local okBefore, before = pcall(Formulas.ItemIncomeIn, item.Id, tables[have])
+				local okAfter, after = pcall(Formulas.ItemIncomeIn, item.Id, tables[want])
 				if ok and type(income) == "number" then
 					local row: { Rarity: string, Factor: number, Before: number?, After: number? } = {
 						Rarity = item.Rarity :: string,
@@ -902,6 +905,12 @@ local function switchEconomy(data: any, log: MigrationLog)
 	})
 	for key, value in copy do
 		data[key] = value
+	end
+	-- 09/12 (A9) : un champ retiré par la conversion (EconomyWeightV2, de retour à la table 1) l'est aussi du profil.
+	for key in data do
+		if copy[key] == nil then
+			data[key] = nil
+		end
 	end
 	for _, line in lines or {} do
 		log(line)

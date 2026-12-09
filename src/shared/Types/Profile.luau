@@ -160,7 +160,8 @@ export type Offline = {
 	-- il reste là et le gain du retour suivant s'y ajoute
 	IncomeEconomy: number?, -- a486 : table de l'économie (Config/Economy) dans laquelle Income a été noté, posée par la
 	-- conversion du profil (Shared/EconomyProfile) ; absent = la table du serveur. OfflineService convertit le gain d'une
-	-- absence notée dans l'autre table, et l'efface en relevant un nouveau Income.
+	-- absence notée dans l'autre table, et l'efface en relevant un nouveau Income. 09/12 (A9) : table de profil, 1, 2 ou
+	-- 3 (table 2 « poids », Config/Economy.ProfileTables).
 }
 
 -- Calendrier de 7 jours (v8, DEV-101 ; RewardService, Config/Rewards). Jour UTC = os.time() // 86400.
@@ -324,8 +325,12 @@ export type Data = {
 	-- envoyée. Champ facultatif, sans changement de version, absent du gabarit : créé par FunnelService au chargement.
 	ItemCatalog: number?, -- a429 (L-327) : catalogue des ItemId du profil, 2 ou 3 (Config/Items.Version) ; 2 dans le gabarit
 	-- (absent = 2), passé au catalogue actif au chargement par DataService (switchCatalog). Sans changement de version.
-	Economy: number?, -- a486 : table de l'économie des montants du profil, 1 ou 2 (Config/Economy.Version) ; absent = 1
+	Economy: number?, -- a486 : table de l'économie des montants du profil, 1 ou 2 (Config/Economy.Version ; variante de
+	-- la table 2 dans EconomyWeightV2) ; absent = 1
 	-- (hors du gabarit) ; passé à la table du serveur au chargement par DataService (switchEconomy, Shared/EconomyProfile).
+	EconomyWeightV2: boolean?, -- 09/12 (A9) : avec Economy = 2, la variante de la table 2 : true = table 2 « poids »
+	-- (Features.WeightIncomeV2), false = table 2 d'origine, absent = profil d'avant (lu « poids ») ; retiré avec la table 1.
+	-- Posé par Shared/EconomyProfile (règle dans son en-tête). Sans changement de version.
 	EconomyBackup: any?, -- a486 : { From, To, Before, After } : montants d'avant et d'après la dernière conversion, pour
 	-- un retour exact (Shared/EconomyProfile). Sans changement de version.
 	DefensesRetired: boolean?, -- a515 (Cantin, 27/11) : true quand DataService a retiré Bodyguards et DoorGuard de

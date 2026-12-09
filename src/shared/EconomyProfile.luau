@@ -22,8 +22,24 @@
 -- Idempotent : le champ Economy du profil (absent = 1) passe à la table voulue ; un profil déjà dans cette table
 -- n'est jamais reconverti.
 --
+-- 09/12 (banc des anciens profils, A9 ; décision de Cantin) : trois tables de profil (Config/Economy.ProfileTables) :
+-- 1 = table 1, 2 = table 2 d'origine, 3 = table 2 « poids » (TABLE_2_WEIGHT_V2, Features.WeightIncomeV2 ou
+-- WeightIncomeV2Dev), dont les prix vont jusqu'à × 5 ceux de la 2. Le profil garde Economy = 1 ou 2 (un serveur d'avant
+-- ce correctif le relit comme avant) et note la variante de la table 2 dans EconomyWeightV2 :
+--   Economy absent ou 1                      table 1 (EconomyWeightV2 retiré)
+--   Economy = 2, EconomyWeightV2 = false     table 2 d'origine
+--   Economy = 2, EconomyWeightV2 = true      table 2 « poids »
+--   Economy = 2 sans EconomyWeightV2         table 2 « poids » : profil écrit avant ce correctif. Seuls le DEV et le TEST
+--                                            en ont : ils tournent avec WeightIncomeV2Dev depuis le 27/11 (a513), et tout
+--                                            profil chargé depuis y compte ses prix ; la PROD n'a jamais eu la table 2
+--                                            (EconomyBT jamais vrai dans le fichier) et son lot 1 l'allume avec
+--                                            WeightIncomeV2 (Config/LaunchProfile, V1Candidate)
+--   toute autre valeur                       table 1, comme avant
+-- EconomyBackup (From, To) et Offline.IncomeEconomy gardent le numéro de table de profil (1, 2 ou 3).
+--
 -- API :
---   EconomyProfile.ProfileVersion(data) -> number                 table du profil (champ Economy ; absent = 1)
+--   EconomyProfile.ProfileVersion(data) -> number                 table de profil, 1, 2 ou 3 (champs Economy et
+--                                                                 EconomyWeightV2 ; voir plus haut)
 --   EconomyProfile.ConvertMoney(value, from, to) -> number        un montant en dollars
 --   EconomyProfile.ConvertShownSpeed(shown, from, to) -> number   une Speed affichée
 --   EconomyProfile.ConvertSpeed(speed, trail, from, to) -> number une Speed entraînée (trail = multiplicateur ≥ 1)
@@ -38,6 +54,10 @@
 local Economy = require(script.Parent.Config.Economy)
 
 type Table = any
+
+-- 09/12 : les tables de profil (1, 2, 3 ; Config/Economy.ProfileTables), jamais remplacées par WeightIncomeV2.
+local TABLES: { Table } = Economy.ProfileTables
+local WEIGHT_V2_KEY: number = Economy.WeightV2Key
 
 -- Un objet exposé pour IncomeRatio : sa rareté et la part de son revenu qui ne dépend pas de la table (Factor) ; a497 :
 -- ou ses deux revenus, dans la table de départ (Before) et dans celle d'arrivée (After).
@@ -58,7 +78,7 @@ local WEAPON_ORDER: { string } = { "Wrench", "Crowbar", "Hammer", "Sledgehammer"
 
 local MONEY: { [number]: { number } } = {}
 local SPEED: { [number]: { number } } = {}
-for version, tableData in Economy.Tables do
+for version, tableData in TABLES do
 	MONEY[version] = weaponAnchors(tableData, WEAPON_ORDER)
 	local speed: { number } = {}
 	for zone = 2, #tableData.SpeedRequired do
@@ -112,10 +132,17 @@ EconomyProfile.BackupKeys = { "Cash", "Speed", "OfflinePending", "BestIncome", "
 
 function EconomyProfile.ProfileVersion(data: any): number
 	local version = if type(data) == "table" then data.Economy else nil
-	if type(version) == "number" and Economy.Tables[version] ~= nil then
-		return version
+	if version == 2 then
+		-- Variante de la table 2 ; absente (profil d'avant le 09/12) = la table « poids » (voir l'en-tête).
+		return if data.EconomyWeightV2 == false then 2 else WEIGHT_V2_KEY
 	end
 	return 1
+end
+
+-- Note la table de profil `key` dans le profil (Economy, EconomyWeightV2), comme ProfileVersion la relit.
+local function note(data: any, key: number)
+	data.Economy = if key == WEIGHT_V2_KEY then 2 else key
+	data.EconomyWeightV2 = if key == WEIGHT_V2_KEY then true elseif key == 2 then false else nil
 end
 
 function EconomyProfile.ConvertMoney(value: number, from: number, to: number): number
@@ -144,7 +171,7 @@ end
 -- Formulas.ItemIncomeIn), puisque la zone ne compte plus de la même façon dans les deux tables (+25 % par zone, × 10 par
 -- zone) ; sinon, comme avant, Income de la rareté de chaque table × Factor.
 function EconomyProfile.IncomeRatio(items: { IncomeRow }, from: number, to: number): number?
-	local fromTable: Table, toTable: Table = Economy.Tables[from], Economy.Tables[to]
+	local fromTable: Table, toTable: Table = TABLES[from], TABLES[to]
 	if fromTable == nil or toTable == nil then
 		return nil
 	end
@@ -218,7 +245,7 @@ local FIELDS: { [string]: { get: (data: any) -> any, set: (data: any, value: num
 export type Context = { TrailMultiplier: number?, IncomeRatio: number? }
 
 function EconomyProfile.Convert(data: any, want: number, context: Context?): { string }?
-	assert(Economy.Tables[want] ~= nil, `EconomyProfile.Convert : table {tostring(want)} inconnue`)
+	assert(TABLES[want] ~= nil, `EconomyProfile.Convert : table {tostring(want)} inconnue`)
 	local have = EconomyProfile.ProfileVersion(data)
 	if have == want then
 		return nil
@@ -277,7 +304,7 @@ function EconomyProfile.Convert(data: any, want: number, context: Context?): { s
 			data.Offline.IncomeEconomy = have
 		end
 	end
-	data.Economy = want
+	note(data, want)
 	table.insert(lines, `économie table {have} → table {want} : {converted} montant(s) converti(s), {restored} repris de la sauvegarde d'avant`)
 	return lines
 end
