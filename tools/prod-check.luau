@@ -9,7 +9,12 @@
 	dans la session Team Create de la place DEV : un retrait y serait appliqué pour tout le monde,
 	vitrine de Clément comprise.
 
-	Rapport, toujours :
+	Vérifications en lecture seule (09/12), en tête du rapport, rouge = ne pas publier, orange = à regarder, vert = bon :
+	  Ids PROD (jamais 0 pour ce qui est vendu, jamais un Id de DEV), Config/GameEnv et ProductIds.Environment, interrupteurs de
+	  Config/Features contre Config/LaunchProfile, attribut LaunchProfile de ServerScriptService, attributs de test, dossiers de
+	  travail sans « _ ». Elles passent avant le nettoyage et ne modifient jamais rien (RETIRER ou non).
+
+	Rapport du nettoyage, toujours :
 	  - dossiers de travail à retirer avant la PROD, règle par règle, avec leur nombre d'objets :
 	      1. tout enfant de Workspace dont le nom commence par « _ » (_SHOWROOM_CLEMENT, _INBOX_CLEMENT,
 	         _SANDBOX_IRONIX, _PROTO_*, _BENCH_*, _PREVIEW_*, _APERCU_*, _EXEMPLE_STUDS…, R16) ;
