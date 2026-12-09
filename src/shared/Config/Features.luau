@@ -1671,6 +1671,12 @@ local Features = {
 	ShopLockButton = false,
 	-- Cantin, 09/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ShopLockButtonDev = true,
+	-- Cantin, 09/12 : un rideau de magasin PNJ sans aucune pièce visible (zones 2 et 3 : Part Transparency = 1) fait un mur
+	-- invisible chez le voleur ; sa copie locale reçoit alors un rideau métallique V0 (StoreLockController, client, copie
+	-- seulement). Éteint en PROD (décision C2) ; false = comme avant.
+	ShutterFallbackLook = false,
+	-- Cantin, 09/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ShutterFallbackLookDev = true,
 	-- L-610 (Clément, 03/12 ; apparence seulement) : barre de vie BB_GlassHealth de Clément au-dessus de la porte des
 	-- boutiques de joueurs (WindowController : Bar.Fill jusqu'à FillWidth, Bar.Label « 7/40 HP », part perdue en blanc
 	-- Bar.Flash puis vidée en 0,2 s avec un tremblement de 3 px, visible à 25 studs ; Config/Shatter.GlassHealth).
