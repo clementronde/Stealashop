@@ -54,8 +54,23 @@ local HeldItem = {
 	--           Roll ; penché vers sa droite : le baisser (négatif permis).
 	-- Régler par pas de 2 à 5 degrés. Pitch = Roll = 0 : l'objet tenu comme avant. Lu seulement si Level est vrai
 	-- (Features.HeldItemLevel partout, ou HeldItemLevelDev dans le jeu DEV) ; coupé : Tool.Grip exactement comme avant.
-	Pitch = 0, -- V0 : 0 (Chef de projet de Clément, 28/11 : l'objet droit viendra de ToolIdle, L-510 ; a531 avait proposé 10), absent du doc : degrés
-	Roll = 0, -- V0 calculé sans Play (a531), absent du doc : degrés
+	-- Mesuré le 09/12 sans Play (Cantin : « le meilleur truc possible ») : poses des animations (KeyframeSequenceProvider)
+	-- posées sur les articulations d'un clone hors jeu de ServerStorage/AnimRigs/Rig_Player (R15), repère de la main =
+	-- RightHand * RightGripAttachment, inclinaison de son axe Y par rapport au HumanoidRootPart, sur toutes les images clés,
+	-- torse neutre puis torse de l'idle R15 de Roblox (507766388). Résultats (haut de l'objet, sans correction) :
+	--   ToolIdle_Item (objet à une main, ToolIdle allumé) : 2,0° vers l'avant torse neutre, 2,2 à 3,3° (moyenne 2,8°)
+	--     avec l'idle ; 0,5° vers la droite en moyenne avec l'idle. D'où Pitch = 3 et Roll = -1.
+	--   HoldItem (objet à deux mains, AnimationController.NeedsTwoHands) : 3,0 à 4,5° vers l'arrière (moyenne 3,7°), 0° de
+	--     côté. D'où HoldPitch = -4 et HoldRoll = 0.
+	--   toolnone de Roblox (ToolIdle coupé, PROD au 09/12) : 2,0° vers l'arrière (Pitch serait -2) ; pas réglé à part : à
+	--     revoir si Level est allumé en PROD sans ToolIdle.
+	Pitch = 3, -- V0 mesuré le 09/12 sur ToolIdle_Item (voir plus haut), absent du doc : degrés
+	Roll = -1, -- V0 mesuré le 09/12 sur ToolIdle_Item avec l'idle R15 (voir plus haut), absent du doc : degrés
+	-- Objet tenu à deux mains (même règle qu'AnimationController.NeedsTwoHands : attribut Weight du modèle ≥
+	-- Config/Weight.TwoHandsFrom, sinon taille Big, Huge, Colossal, Titan ou Cosmic) : la pose HoldItem remplace celle de
+	-- ToolIdle_Item, ces deux valeurs remplacent Pitch et Roll. Mêmes sens.
+	HoldPitch = -4, -- V0 mesuré le 09/12 sur HoldItem (voir plus haut), absent du doc : degrés
+	HoldRoll = 0, -- V0 mesuré le 09/12 sur HoldItem, absent du doc : degrés
 	-- Revérification de l'objet tenu (encore à lui, pas exposé, pas vendu, pas au coffre-fort, pas posé au sol).
 	-- Chaque changement de l'inventaire la fait aussi tout de suite.
 	CheckInterval = 0.25, -- V0 proposé, absent du doc : secondes
