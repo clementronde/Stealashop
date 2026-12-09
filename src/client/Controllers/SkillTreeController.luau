@@ -47,6 +47,11 @@
 --   - Navigation (SkillTree/Nav) : glisser, molette, pincement, zoom borné, zoom à l'ouverture, couche NavLayer
 --     posée par le code (T.67 à T.74). Ouverture : Motion.Open (panneau, argent, Close…) et « bop bop bop »
 --     des tuiles, de la tuile centrale vers les anneaux (T.54, SkillTree/Fx) ; fermeture T.28.
+--   - Cantin 09/12 (Features.SkillTreeReadable / SkillTreeReadableDev, Shared/SkillTreeReadable) : arbre lisible.
+--     Info.TileName = DisplayName seul ; Info.Gain = valeur actuelle totale et unité (« 80 hits », « Off ») ; InfoPanel :
+--     NodeStat « Base … » et « Upgrade bonus … », NodeEffect « Total … » ou « Total 72 hits → 80 hits » (lignes
+--     facultatives InfoPanel.Breakdown.<BaseRow|BonusRow|TotalRow|NextRow>.<Label|Value> si Clément les livre) ;
+--     HelpLabel selon UserInputService.PreferredInput. Coupé : les textes d'avant (Gain et HelpLabel remis).
 --   - a419 (Features.Gamepad) : à la manette, une tuile sélectionnée (GamepadController, croix ou stick) est choisie comme
 --     d'un clic (SelectionGained) ; BUY se prend ensuite par la sélection (bouton A). NavLayer n'est pas sélectionnable.
 -- Éléments cherchés par leur nom parmi les descendants (Contract/Find) ; un élément absent est sauté (le
@@ -71,6 +76,7 @@ local SkillTree = require(Config:WaitForChild("SkillTree"))
 local UiMotion = require(Config:WaitForChild("UiMotion"))
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local Format = require(Shared:WaitForChild("Format"))
+local Readable = require(Shared:WaitForChild("SkillTreeReadable")) -- Cantin 09/12 (Features.SkillTreeReadable)
 local GAMEPAD = require(Shared:WaitForChild("Gamepad")).Config() -- a419 : tuile choisie par la sélection à la manette
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
 local Helpers = script.Parent:WaitForChild("SkillTree")
@@ -93,6 +99,8 @@ type Tile = {
 	price: Instance?,
 	priceNeed: Instance?,
 	gain: Instance?, -- Info.Gain (L-412, texte de Clément) : bonus actuel (Cantin 08/12, SkillTreeBonusText)
+	gainText: string?, -- Cantin 09/12 (SkillTreeReadable) : texte de Clément relevé au branchement, remis à la coupure
+	gainWritten: boolean, -- Info.Gain écrit par l'arbre lisible depuis le branchement
 	icon: Instance?,
 	rebirthName: Instance?, -- RebirthLocked.LockedName (L-173, facultatif)
 	rebirthLabel: Instance?, -- RebirthLocked.LockedLabel
@@ -114,6 +122,9 @@ type Panel = {
 	buy: GuiButton?,
 	need: GuiButton?,
 	needLabel: Instance?,
+	-- Cantin 09/12 (SkillTreeReadable) : lignes facultatives de Clément, InfoPanel.Breakdown.<Ligne>.Label et .Value
+	-- (BaseRow, BonusRow, TotalRow, NextRow) ; nil tant qu'elles ne sont pas livrées (NodeStat et NodeEffect à la place).
+	rows: { [string]: { row: Instance?, label: Instance?, value: Instance? } }?,
 }
 
 type Screen = {
@@ -127,6 +138,9 @@ type Screen = {
 	panel: Panel,
 	cash: TextLabel?,
 	cashPill: GuiObject?,
+	help: Instance?, -- Cantin 09/12 (SkillTreeReadable) : HelpLabel, texte selon le mode d'entrée
+	helpText: string?, -- texte de Clément relevé au branchement, remis à la coupure
+	helpWritten: boolean,
 	nav: Nav.Nav?,
 	tileWidth: number, -- largeur d'une tuile au zoom 1 (px), mesurée à l'ouverture
 	shownCash: number?, -- dernier argent écrit (départ du défilement)
@@ -294,6 +308,49 @@ local function bonusTextOf(skill: Skill, level: number): string
 	return if texts then texts[math.min(level, skill.MaxLevel)] or "" else ""
 end
 
+-- Cantin (09/12) : arbre lisible (Shared/SkillTreeReadable) si Features.SkillTreeReadable, ou SkillTreeReadableDev dans le
+-- jeu DEV ; coupé, les textes d'aujourd'hui. Relu à chaque appel, comme bonusTextOn.
+local function readableOn(): boolean
+	return FEATURES.SkillTreeReadable == true or (FEATURES.SkillTreeReadableDev == true and IS_DEV_GAME)
+end
+
+-- V0 (Cantin 09/12), textes du joueur en anglais. Lignes du panneau sans les lignes facultatives de Clément :
+-- NodeStat = Base et Upgrade bonus (2 lignes), NodeEffect = Total, avec « → » et la valeur suivante s'il en reste une.
+local BASE_LABEL = "Base"
+local BONUS_LABEL = "Upgrade bonus"
+local TOTAL_LABEL = "Total"
+local NEXT_LABEL = "Next level"
+local READABLE_STAT_TEXT = "%s %s\n%s %s" -- NodeStat : « Base 40 hits » et « Upgrade bonus +32 hits »
+local READABLE_NEXT_TEXT = "%s → %s" -- « 72 hits → 80 hits »
+local READABLE_TOTAL_TEXT = "%s %s" -- « Total 80 hits »
+local BREAKDOWN = "Breakdown"
+local BREAKDOWN_ROWS: { [string]: string } = {
+	BaseRow = BASE_LABEL,
+	BonusRow = BONUS_LABEL,
+	TotalRow = TOTAL_LABEL,
+	NextRow = NEXT_LABEL,
+}
+-- HelpLabel selon UserInputService.PreferredInput (nom de l'Enum.PreferredInput) ; manette : V0 (la croix ou le stick
+-- choisit une tuile, a419), sans zoom à la manette.
+local HELP_TEXTS: { [string]: string } = {
+	KeyboardAndMouse = "Drag to move, scroll to zoom",
+	Touch = "Drag to move, pinch to zoom",
+	Gamepad = "Use the stick to pick a tile",
+}
+
+-- Le mode d'entrée préféré du joueur (Enum.PreferredInput) ; sans la propriété (vieux moteur, banc) : tactile sans
+-- clavier = Touch, sinon KeyboardAndMouse.
+local function preferredInput(): string
+	local ok, name = pcall(function(): any
+		local value = (UserInputService :: any).PreferredInput
+		return if value ~= nil then value.Name else nil
+	end)
+	if ok and type(name) == "string" and HELP_TEXTS[name] ~= nil then
+		return name
+	end
+	return if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then "Touch" else "KeyboardAndMouse"
+end
+
 ------------------------------------------------------------------------------
 -- Écriture (textes et visibilités seulement)
 ------------------------------------------------------------------------------
@@ -368,9 +425,17 @@ local function refreshTile(tile: Tile)
 	end
 	setVisible(tile.info, layer == "Bought" or layer == "Available")
 	setText(tile.level, string.format(LEVEL_TEXT, level, skill.MaxLevel))
-	setText(tile.tileName, tileNameOf(skill, level))
-	if bonusTextOn() then
+	local readable = readableOn()
+	-- Cantin 09/12 (SkillTreeReadable) : le nom seul, et la valeur actuelle totale dans Info.Gain.
+	setText(tile.tileName, if readable then skill.DisplayName else tileNameOf(skill, level))
+	if readable then
+		setText(tile.gain, Readable.Tile(skill, level, levelOf))
+		tile.gainWritten = true
+	elseif bonusTextOn() then
 		setText(tile.gain, bonusTextOf(skill, level))
+	elseif tile.gainWritten then
+		setText(tile.gain, tile.gainText or "") -- interrupteur coupé en jeu : le texte de Clément revient
+		tile.gainWritten = false
 	end
 	local offer = offerOf(skill, level, cashOf())
 	local need = offer.kind == "Need"
@@ -388,6 +453,56 @@ end
 local function selectedTile(current: Screen): Tile?
 	local name = selected
 	return if name then current.byName[name] else nil
+end
+
+-- Cantin 09/12 (SkillTreeReadable) : Base, Upgrade bonus, Total et, tant qu'un niveau reste à acheter (prix connu, pas
+-- « Soon »), « Current → Next ». Lignes facultatives InfoPanel.Breakdown livrées : chacune son Label et sa Value (NextRow
+-- cachée sans niveau suivant), NodeStat garde Stat et NodeEffect le passage au niveau suivant ; sinon tout dans NodeStat
+-- (Base, Upgrade bonus) et NodeEffect (Total, ou Total → Next). Textes et Visible seulement.
+local function writeReadable(panel: Panel, skill: Skill, level: number, offer: Offer)
+	local parts = Readable.Panel(skill, level, levelOf)
+	local nextText: string? = if offer.kind == "Price" or offer.kind == "Need" then parts.Next else nil
+	-- Effet suivant : « 72 hits → 80 hits », ou la seule action pour un déblocage (« Unlock fitting room »).
+	local total = string.format(READABLE_TOTAL_TEXT, TOTAL_LABEL, parts.Total) -- « Total 80 hits »
+	local change: string? = nil
+	local following: string = nextText or ""
+	if nextText ~= nil then
+		change = if parts.Kind == "Unlock" then following else string.format(READABLE_NEXT_TEXT, parts.Total, following)
+	end
+	local rows = panel.rows
+	if rows then
+		local values: { [string]: string? } = { BaseRow = parts.Base, BonusRow = parts.Bonus, TotalRow = parts.Total, NextRow = nextText }
+		for name, label in BREAKDOWN_ROWS do
+			local row = rows[name]
+			if row then
+				local value = values[name]
+				setText(row.label, label)
+				setText(row.value, value or "")
+				setVisible(row.row, value ~= nil)
+			end
+		end
+		setText(panel.nodeStat, skill.Stat)
+		setText(panel.nodeEffect, if change ~= nil then change else total)
+		return
+	end
+	setText(panel.nodeStat, string.format(READABLE_STAT_TEXT, BASE_LABEL, parts.Base, BONUS_LABEL, parts.Bonus))
+	local effect = total
+	if nextText ~= nil then
+		effect = if parts.Kind == "Unlock" then following else string.format(READABLE_NEXT_TEXT, total, following)
+	end
+	setText(panel.nodeEffect, effect)
+end
+
+-- Cantin 09/12 (SkillTreeReadable) : HelpLabel selon le mode d'entrée ; coupé, le texte de Clément (remis s'il avait été
+-- changé). Jamais déplacé.
+local function refreshHelp(current: Screen)
+	if readableOn() then
+		setText(current.help, HELP_TEXTS[preferredInput()])
+		current.helpWritten = true
+	elseif current.helpWritten then
+		setText(current.help, current.helpText or "")
+		current.helpWritten = false
+	end
 end
 
 local function refreshPanel(current: Screen)
@@ -408,10 +523,14 @@ local function refreshPanel(current: Screen)
 		(icon :: any).Image = texture
 	end
 	setText(panel.nodeLevel, string.format(NODE_LEVEL_TEXT, level, skill.MaxLevel))
-	setText(panel.nodeStat, skill.Stat)
-	setText(panel.nodeEffect, effectOf(skill, level))
-	setText(panel.nodeDesc, skill.Description) -- a431 : NodeDesc absent, setText ne fait rien
 	local offer = offerOf(skill, level, cashOf())
+	if readableOn() then
+		writeReadable(panel, skill, level, offer)
+	else
+		setText(panel.nodeStat, skill.Stat)
+		setText(panel.nodeEffect, effectOf(skill, level))
+	end
+	setText(panel.nodeDesc, skill.Description) -- a431 : NodeDesc absent, setText ne fait rien
 	local priceText = if offer.kind == "Max" then MAX_TEXT
 		elseif offer.kind == "Soon" then SOON_TEXT
 		else Format.money(offer.price :: number)
@@ -430,6 +549,7 @@ local function refreshAll(current: Screen)
 		refreshTile(tile)
 	end
 	refreshPanel(current)
+	refreshHelp(current)
 end
 
 -- Argent de CashPill : défile (et CashPill sursaute) quand `animate`, sinon écrit d'un coup.
@@ -673,6 +793,7 @@ local function newTile(object: GuiObject, skill: Skill?): Tile
 		end
 	end
 	local info = guiObject(object, "Info")
+	local gain = if info then Find.path(info, "Gain") else nil
 	local ring, angle = ringOf(object)
 	local rebirthLayer = layers[SkillTree.RebirthLayer]
 	-- L-173 : l'attribut RequiresRebirth de la tuile vient de Config/SkillTree (qui fait foi), posé ici pour Clément.
@@ -692,7 +813,9 @@ local function newTile(object: GuiObject, skill: Skill?): Tile
 		tileName = if info then Find.path(info, "TileName") else nil,
 		price = if info then Find.path(info, "PriceRow.Price") else nil,
 		priceNeed = if info then Find.path(info, "PriceRow.PriceNeed") else nil,
-		gain = if info then Find.path(info, "Gain") else nil,
+		gain = gain,
+		gainText = if gain and (gain:IsA("TextLabel") or gain:IsA("TextButton")) then (gain :: any).Text else nil,
+		gainWritten = false,
 		icon = if info then Find.path(info, "Icon") else nil,
 		ring = ring,
 		angle = angle,
@@ -754,6 +877,20 @@ local function bind(gui: ScreenGui)
 	local panelRoot = guiObject(gui, "InfoPanel")
 	local panelBase: Instance = panelRoot or gui
 	local cashLabel = Find.path(gui, "CashPill.Cash")
+	local help = Find.path(gui, "HelpLabel")
+	-- Cantin 09/12 (SkillTreeReadable) : lignes facultatives InfoPanel.Breakdown (absentes : nil).
+	local breakdown = if panelRoot then Find.path(panelRoot, BREAKDOWN) else nil
+	local rows: { [string]: { row: Instance?, label: Instance?, value: Instance? } }? = nil
+	if breakdown then
+		local found: { [string]: { row: Instance?, label: Instance?, value: Instance? } } = {}
+		for name in BREAKDOWN_ROWS do
+			local row = Find.path(breakdown, name)
+			if row then
+				found[name] = { row = row, label = Find.path(row, "Label"), value = Find.path(row, "Value") }
+			end
+		end
+		rows = if next(found) ~= nil then found else nil
+	end
 	local current: Screen = {
 		gui = gui,
 		tree = tree,
@@ -774,9 +911,13 @@ local function bind(gui: ScreenGui)
 			buy = button(panelBase, "BuyButton"),
 			need = button(panelBase, "NeedButton"),
 			needLabel = Find.path(panelBase, "NeedLabel"),
+			rows = rows,
 		},
 		cash = if cashLabel and cashLabel:IsA("TextLabel") then cashLabel :: TextLabel else nil,
 		cashPill = guiObject(gui, "CashPill"),
+		help = help,
+		helpText = if help and (help:IsA("TextLabel") or help:IsA("TextButton")) then (help :: any).Text else nil,
+		helpWritten = false,
 		nav = nil,
 		tileWidth = 0,
 		shownCash = nil,
@@ -1096,6 +1237,16 @@ function SkillTreeController.Start()
 		if current and current.gui.Parent ~= nil then
 			refreshAll(current)
 		end
+	end)
+
+	-- Cantin 09/12 (SkillTreeReadable) : le joueur change de souris, d'écran tactile ou de manette : HelpLabel suit.
+	pcall(function()
+		UserInputService:GetPropertyChangedSignal("PreferredInput" :: any):Connect(function()
+			local current = screen
+			if current and current.gui.Parent ~= nil then
+				refreshHelp(current)
+			end
+		end)
 	end)
 
 	local playerGui = localPlayer:WaitForChild("PlayerGui")

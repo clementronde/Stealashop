@@ -1750,6 +1750,22 @@ for _, screenDef in UI.Screens do
 		table.insert(screenDef.Elements, { Path = "InfoPanel.NodeDesc", Class = "TextLabel", Optional = true, Note = "la phrase de la compétence n'est pas écrite" })
 	end
 end
+-- Cantin (09/12, Features.SkillTreeReadable) : HelpLabel (« Drag to move, scroll to zoom »), écrit selon le mode d'entrée
+-- (souris, tactile, manette) ; et lignes du détail de la compétence choisie, noms proposés à Clément, pas encore livrés :
+-- InfoPanel.Breakdown, une ligne par valeur (BaseRow « Base », BonusRow « Upgrade bonus », TotalRow « Total », NextRow
+-- « Next level », cachée au maximum), chacune avec Label (le mot) et Value (la valeur), écrits par SkillTreeController.
+-- Absentes : Base et Upgrade bonus dans NodeStat, Total et le niveau suivant dans NodeEffect. Facultatifs.
+for _, screenDef in UI.Screens do
+	if screenDef.Name == "UI_SkillTree" then
+		table.insert(screenDef.Elements, { Path = "HelpLabel", Class = "TextLabel", Optional = true, Note = "l'aide de déplacement n'est pas adaptée à la souris, au tactile ni à la manette" })
+		table.insert(screenDef.Elements, { Path = "InfoPanel.Breakdown", Optional = true, Note = "Base, Upgrade bonus, Total et le niveau suivant sont écrits dans NodeStat et NodeEffect" })
+		for _, row in { "BaseRow", "BonusRow", "TotalRow", "NextRow" } do
+			table.insert(screenDef.Elements, { Path = `InfoPanel.Breakdown.{row}`, Optional = true, Note = "cette ligne du détail n'est pas montrée" })
+			table.insert(screenDef.Elements, { Path = `InfoPanel.Breakdown.{row}.Label`, Class = "TextLabel", Optional = true, Note = "le mot de la ligne n'est pas écrit" })
+			table.insert(screenDef.Elements, { Path = `InfoPanel.Breakdown.{row}.Value`, Class = "TextLabel", Optional = true, Note = "la valeur de la ligne n'est pas écrite" })
+		end
+	end
+end
 -- a476 (L-374, 25/11) : tuile de la compétence BoxLuck (Config/SkillTree, chance des colis ouverts), mêmes calques que les
 -- autres tuiles ; nom proposé à Clément, pas encore livré : facultatif (absente, la compétence ne s'achète pas).
 for _, screenDef in UI.Screens do
