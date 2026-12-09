@@ -1,0 +1,251 @@
+
+-- REPASSE de la zone 4 : lecture seule, rien n'est ecrit (DRY_RUN sans effet). A lancer apres les scripts 00 a 06.
+-- Contrat des 2 magasins, comptes, rayons de la rue vers chaque vitre (>= 300 par vitre), 12 studs libres, reserve plate, z-fighting (faces confondues),
+-- chevauchements objet par objet, pieces qui flottent, hors zone, textes d'enseigne, Highlight, scripts, lumieres, collisions et ombres du decor.
+local pilote = workspace:FindFirstChild(PILOTE)
+if not pilote then
+	note("[Z4 07] ARRET : pilote absent.")
+	return fin()
+end
+local function isGlass(p)
+	local n = p.Name
+	if n == "Window" or n == "Shutter" or n:sub(1, 6) == "Shard_" then return true end
+	local a = p.Parent
+	while a and a ~= pilote do
+		if a.Name == "WindowFractured" then return true end
+		a = a.Parent
+	end
+	return false
+end
+local function topName(d)
+	local a = d
+	while a.Parent and a.Parent ~= pilote do a = a.Parent end
+	return a.Name
+end
+local allParts = {}
+for _, d in pilote:GetDescendants() do if d:IsA("BasePart") then allParts[#allParts + 1] = d end end
+
+-- ---------------------------------------------------------------- 1. contrat
+local function count(root, name)
+	local n = 0
+	for _, d in root:GetDescendants() do if d.Name == name then n += 1 end end
+	return n
+end
+for _, sn in { "GAB_Magasin_Nord", "GAB_Magasin_Sud" } do
+	local M = pilote:FindFirstChild(sn)
+	if not M then note("1. " .. sn .. " ABSENT"); continue end
+	local bad = {}
+	for _, nm in { "Window", "WindowFractured", "Shutter", "Door", "Bounds", "GuardSpawn", "SignPart", "InfoPoint", "ReqSignPoint" } do
+		if count(M, nm) ~= 1 then bad[#bad + 1] = nm .. "=" .. count(M, nm) end
+	end
+	for i = 1, 10 do
+		local nm = ("ShelfSlot_%02d"):format(i)
+		if count(M, nm) ~= 1 then bad[#bad + 1] = nm .. "=" .. count(M, nm) end
+	end
+	local wf, shards = M:FindFirstChild("WindowFractured"), 0
+	if wf then for _, s in wf:GetChildren() do if s.Name:match("^Shard_%d%d$") then shards += 1 end end end
+	local win = M:FindFirstChild("Window", true)
+	note(("1. %s : contrat %s ; %d eclats ; Window %s."):format(sn, #bad == 0 and "complet, noms uniques" or ("ANOMALIES " .. table.concat(bad, " ")), shards, win and tostring(win.Size) or "?"))
+end
+
+-- ---------------------------------------------------------------- 2. comptes
+local parts, wedges, meshes, scripts, highlights, tags, lights, emitters, guis, castShadow, collide = 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+local tri = 0
+local collNames = {}
+for _, d in pilote:GetDescendants() do
+	if d:IsA("LuaSourceContainer") then scripts += 1 end
+	if d:IsA("Highlight") then highlights += 1 end
+	if d:IsA("PointLight") then lights += 1 end
+	if d:IsA("ParticleEmitter") then emitters += 1 end
+	if d:IsA("SurfaceGui") then guis += 1 end
+	if #CollectionService:GetTags(d) > 0 then tags += 1 end
+	if d:IsA("BasePart") then
+		parts += 1
+		if d:IsA("WedgePart") then wedges += 1 elseif d:IsA("MeshPart") then meshes += 1 end
+		if d.CastShadow then castShadow += 1 end
+		if d.CanCollide then
+			collide += 1
+			local t = topName(d)
+			collNames[t] = (collNames[t] or 0) + 1
+		end
+	end
+end
+tri = (parts - wedges - meshes) * 12 + wedges * 8
+local cl = {}
+for k, v in collNames do cl[#cl + 1] = k .. "=" .. v end
+note(("2. pilote : %d pieces dont %d coins et %d MeshPart (budget vise 2 500, plafond 3 000), ~%d triangles hors maillages (maillages : 316 volcan, 1 910 squelette, 3 fougeres de 1 700 a 1 900, falaises de 140 a 230, voir MAP-011) ; %d SurfaceGui, %d PointLight, %d ParticleEmitter ; %d script, %d Highlight, %d tag."):format(
+	parts, wedges, meshes, tri, guis, lights, emitters, scripts, highlights, tags))
+note(("   CanCollide vrai sur %d pieces (%s) ; CastShadow vrai sur %d."):format(collide, table.concat(cl, ", "), castShadow))
+if lights > 4 then note("   ATTENTION : plus de 4 PointLight dans le pilote.") end
+
+-- ---------------------------------------------------------------- 3. rayons de la rue vers chaque vitre (yeux a 5,4 ; 8 origines x z = 6 profondeurs ... 7 x 6 x 12 points = 504 par vitre)
+local excl = {}
+for _, p in allParts do if isGlass(p) or p.Name == "Bounds" then excl[#excl + 1] = p end end
+local rp = RaycastParams.new()
+rp.FilterType = Enum.RaycastFilterType.Exclude
+rp.FilterDescendantsInstances = excl
+local total, stopped, names = 0, 0, {}
+local hx = 76.97 / 2 - 1.0
+for _, s in { 1, -1 } do
+	local per, bad = 0, 0
+	for ox = -75, 75, 25 do
+		for _, oz in { -60, -30, 0, 30, 60, 100 } do
+			local zz = s == 1 and oz or -oz              -- on tire depuis la chaussee ET le trottoir d'en face de chaque vitre
+			local o = Vector3.new(XC + ox, math.abs(zz) < 90 and 5.4 or 5.8, zz)
+			for i = 0, 5 do
+				for j = 0, 1 do
+					local t = Vector3.new(XC - hx + 2 * hx * i / 5, 4 + 28 * j, s * 120.375)
+					local d = t - o
+					total += 1; per += 1
+					local res = workspace:Raycast(o, d.Unit * (d.Magnitude - 0.05), rp)
+					if res then
+						stopped += 1; bad += 1
+						if #names < 8 then names[#names + 1] = res.Instance:GetFullName() end
+					end
+				end
+			end
+		end
+	end
+	note(("3. rayons de la rue vers la vitre %s : %d lances, %d arretes."):format(s == 1 and "nord (MAMMOTH MART)" or "sud (REX & CO.)", per, bad))
+end
+note(("   total %d rayons, %d arretes %s"):format(total, stopped, #names > 0 and ("(premiers : " .. table.concat(names, " ; ") .. ")") or ""))
+
+-- ---------------------------------------------------------------- 4. 12 studs libres devant chaque vitre + reserve plate (x XC +-75, |z| 66 a 107,5, rien de plus de 2 de haut)
+local op = OverlapParams.new()
+op.FilterType = Enum.RaycastFilterType.Include
+op.FilterDescendantsInstances = { pilote }
+local okSkip = { Sol = true, Rue = true, Trajets = true, Figurants = true, Passants = true }
+for _, s in { 1, -1 } do
+	local found = {}
+	for _, p in workspace:GetPartBoundsInBox(CFrame.new(XC, 17.65, s * 113.9), Vector3.new(76.6, 34.7, 11.8), op) do
+		if not isGlass(p) and p.Transparency < 0.95 and not okSkip[topName(p)] then found[#found + 1] = p:GetFullName() end
+	end
+	note(("4. 12 studs devant la vitre %s : %d objet(s) %s"):format(s == 1 and "nord" or "sud", #found, table.concat(found, " ; ", 1, math.min(#found, 5))))
+	local plate = {}
+	for _, p in workspace:GetPartBoundsInBox(CFrame.new(XC, 51, s * 86.75), Vector3.new(150, 100, 41.5), op) do
+		local b = bounds(p)
+		if b[4] > 2 and not isGlass(p) and p.Transparency < 0.95 and not okSkip[topName(p)] and b[5] * s < 107.5 and b[6] * s > 66 then
+			plate[#plate + 1] = p:GetFullName()
+		end
+	end
+	note(("   reserve plate (x %d a %d, |z| 66 a 107,5) : %d piece(s) de plus de 2 de haut %s"):format(XC - 75, XC + 75, #plate, table.concat(plate, " ; ", 1, math.min(#plate, 5))))
+end
+
+-- ---------------------------------------------------------------- 5. z-fighting : faces confondues (0,012 pres), de meme sens, qui se recouvrent ; pieces rectangulaires alignees
+local function axisOk(p)
+	local c = p.CFrame
+	local function ax(v) return math.abs(v) > 0.999 or math.abs(v) < 0.001 end
+	return p.ClassName == "Part" and p.Shape == Enum.PartType.Block and ax(c.RightVector.X) and ax(c.RightVector.Y) and ax(c.RightVector.Z) and ax(c.UpVector.X) and ax(c.UpVector.Y) and ax(c.UpVector.Z)
+end
+local items = {}
+for _, p in allParts do
+	if axisOk(p) and p.Transparency < 0.95 and p.Name:sub(1, 5) ~= "Shard" then items[#items + 1] = { p = p, b = bounds(p) } end
+end
+local grid = {}
+for i, it in items do
+	local b = it.b
+	for ix = math.floor(b[1] / 25), math.floor(b[2] / 25) do
+		for iz = math.floor(b[5] / 25), math.floor(b[6] / 25) do
+			local k = ix * 1000 + iz
+			grid[k] = grid[k] or {}
+			table.insert(grid[k], i)
+		end
+	end
+end
+local seenPair, zf, zfList = {}, 0, {}
+local function ov(a0, a1, b0, b1) return math.min(a1, b1) - math.max(a0, b0) end
+for _, g in grid do
+	for a = 1, #g - 1 do
+		for c = a + 1, #g do
+			local i, j = g[a], g[c]
+			if i > j then i, j = j, i end
+			local key = i * 100000 + j
+			if not seenPair[key] then
+				seenPair[key] = true
+				local A, B = items[i], items[j]
+				local x, y, z = ov(A.b[1], A.b[2], B.b[1], B.b[2]), ov(A.b[3], A.b[4], B.b[3], B.b[4]), ov(A.b[5], A.b[6], B.b[5], B.b[6])
+				local diff = A.p.Color ~= B.p.Color or A.p.Material ~= B.p.Material
+				local function hit(a0, a1, b0, b1) return math.abs(a1 - b1) < 0.012 or math.abs(a0 - b0) < 0.012 end
+				local hitX = hit(A.b[1], A.b[2], B.b[1], B.b[2]) and y > 0.05 and z > 0.05
+				local hitY = hit(A.b[3], A.b[4], B.b[3], B.b[4]) and x > 0.05 and z > 0.05
+				local hitZ = hit(A.b[5], A.b[6], B.b[5], B.b[6]) and x > 0.05 and y > 0.05
+				if diff and (hitX or hitY or hitZ) then
+					zf += 1
+					if #zfList < 10 then zfList[#zfList + 1] = A.p.Name .. " <> " .. B.p.Name end
+				end
+			end
+		end
+	end
+end
+note(("5. z-fighting : %d paire(s) de faces confondues sur %d pieces rectangulaires %s"):format(zf, #items, #zfList > 0 and ("(premieres : " .. table.concat(zfList, " ; ") .. ")") or ""))
+
+-- ---------------------------------------------------------------- 6. chevauchements objet par objet (plus de 0,35 sur les trois axes, familles de noms differentes) : listes, a juger un par un
+local function family(n) return (n:gsub("_%d+", ""):gsub("_[GDNS]$", "")) end
+local ovN, ovList = 0, {}
+local intentional = { "^Pilier_", "^Pignon", "^Flanc_", "^Toit", "^Crane_Toit", "^Mur_", "^Plafond", "^Revet", "^Coque", "^Sol$", "^Herbe", "^Terre", "^Decor_Facade" }
+local function skipName(n)
+	for _, pat in intentional do if n:match(pat) then return true end end
+	return false
+end
+for _, g in grid do
+	for a = 1, #g - 1 do
+		for c = a + 1, #g do
+			local i, j = g[a], g[c]
+			if i > j then i, j = j, i end
+			local key = -(i * 100000 + j)
+			if not seenPair[key] then
+				seenPair[key] = true
+				local A, B = items[i], items[j]
+				local x, y, z = ov(A.b[1], A.b[2], B.b[1], B.b[2]), ov(A.b[3], A.b[4], B.b[3], B.b[4]), ov(A.b[5], A.b[6], B.b[5], B.b[6])
+				if x > 0.35 and y > 0.35 and z > 0.35 and family(A.p.Name) ~= family(B.p.Name) and not skipName(A.p.Name) and not skipName(B.p.Name) then
+					ovN += 1
+					if #ovList < 12 then ovList[#ovList + 1] = ("%s <> %s (%.1f x %.1f x %.1f)"):format(A.p.Name, B.p.Name, x, y, z) end
+				end
+			end
+		end
+	end
+end
+note(("6. chevauchements (hors murs, toits et piliers voulus) : %d %s"):format(ovN, #ovList > 0 and ("(premiers : " .. table.concat(ovList, " ; ") .. ")") or ""))
+
+-- ---------------------------------------------------------------- 7. pieces qui flottent : le bas est au-dessus de 0,5 et rien ne touche la piece (marge 0,3)
+local float, floatList = 0, {}
+for _, p in allParts do
+	local b = bounds(p)
+	if b[3] > 0.5 and not isGlass(p) and p.Name ~= "Bounds" and p.Transparency < 0.95 and not p:IsA("Terrain") then
+		local hits = workspace:GetPartBoundsInBox(p.CFrame, p.Size + Vector3.new(0.6, 0.6, 0.6), op)
+		local touch = false
+		for _, h in hits do if h ~= p then touch = true; break end end
+		if not touch then
+			float += 1
+			if #floatList < 10 then floatList[#floatList + 1] = p:GetFullName() end
+		end
+	end
+end
+note(("7. pieces qui flottent : %d %s"):format(float, #floatList > 0 and ("(premieres : " .. table.concat(floatList, " ; ") .. ")") or ""))
+
+-- ---------------------------------------------------------------- 8. hors zone, jonction, enseignes
+local outside, outList = 0, {}
+local minX = math.huge
+for _, p in allParts do
+	local b = bounds(p)
+	minX = math.min(minX, b[1])
+	if b[1] < X0 - 0.5 or b[2] > X1 + 0.5 then
+		outside += 1
+		if #outList < 6 then outList[#outList + 1] = p:GetFullName() end
+	end
+end
+note(("8. hors de x %d a %d : %d piece(s) %s ; plus petit x du pilote : %.2f (la neige de la zone 3 finit a 998)."):format(X0, X1, outside, #outList > 0 and ("(" .. table.concat(outList, " ; ") .. ")") or "", minX))
+for _, d in pilote:GetDescendants() do
+	if d:IsA("TextLabel") then note(("   texte d'enseigne sur %s : « %s » (a relire : pas de texte « IA »)."):format(d.Parent.Parent.Name, d.Text)) end
+end
+local couleurs = {}
+for _, p in allParts do
+	if p.Material ~= Enum.Material.Neon and p.Material ~= Enum.Material.Glass and p.Transparency < 0.95 then
+		local c = p.Color
+		local mx, mn = math.max(c.R, c.G, c.B), math.min(c.R, c.G, c.B)
+		if mx - mn < 0.02 then couleurs[#couleurs + 1] = p.Name end      -- gris neutre : interdit (gris chauds R > G > B)
+	end
+end
+note(("9. gris neutres (R = G = B) : %d %s"):format(#couleurs, table.concat(couleurs, ", ", 1, math.min(#couleurs, 6))))
+note("[Z4 07] repasse terminee (lecture seule). Captures a prendre par l'executant : voir MAP-011.")
+return fin()
