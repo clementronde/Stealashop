@@ -1004,6 +1004,87 @@ function UnboxPlan.rollPick(pool: { string }, n: number, seed: string): { string
 	return out
 end
 
+-- Cantin 09/12 (V0 validée) : interrupteur Features.UnboxRollOdds (partout) ou UnboxRollOddsDev (jeu DEV seulement),
+-- sous UnboxItemRoll : chaque objet du défilement montre son « 1 IN N » (le calcul de la carte de révélation), et ils
+-- défilent du plus courant au plus rare jusqu'à l'objet gagné ; la feinte, plus rare que lui, reste l'exception. Jamais
+-- le nom de la rareté avant la révélation. Décoratif et local. Coupé : le défilement d'avant, exactement.
+function UnboxPlan.rollOdds(): boolean
+	return featureOn("UnboxRollOdds")
+end
+
+-- Un objet montrable du défilement : son Id et sa cote montrée avant arrondi (Value : ce que la carte de révélation
+-- passerait à UnboxPlan.oddsText si c'était l'objet gagné).
+export type RollEntry = { Id: string, Value: number }
+
+-- Cantin 09/12 (UnboxRollOdds) : les objets des places de `kinds` (UnboxPlan.roll), sauf la dernière (l'objet gagné),
+-- tirés de `pool` à partir de `seed`. `won` : la cote montrée de l'objet gagné (Value), `wonId` : son Id. Comparaisons
+-- sur le nombre écrit (UnboxPlan.oddsShown). Places « Roll » et « After » : des objets de cote ≤ celle de l'objet
+-- gagné, mélangés (rollPick : doublons quand il en manque), puis rangés du plus courant au plus rare sur toute la série
+-- (les objets rapides d'après la feinte sont donc les plus rares, toujours ≤ l'objet gagné). Aucun objet éligible :
+-- l'objet gagné lui-même à ces places (sa cote). Place « Feint » : un objet de cote > celle de l'objet gagné ; aucun :
+-- nil (le client refait le plan sans feinte).
+function UnboxPlan.rollRise(pool: { RollEntry }, kinds: { string }, won: number, wonId: string, seed: string): { RollEntry }?
+	local limit = UnboxPlan.oddsShown(won)
+	local low: { RollEntry } = {}
+	local high: { RollEntry } = {}
+	local byId: { [string]: RollEntry } = {}
+	for _, entry in pool do
+		if entry.Id ~= wonId and byId[entry.Id] == nil and entry.Value == entry.Value then
+			byId[entry.Id] = entry
+			table.insert(if UnboxPlan.oddsShown(entry.Value) <= limit then low else high, entry)
+		end
+	end
+	local slots = 0
+	local feintAt: number? = nil
+	for index = 1, #kinds - 1 do
+		if kinds[index] == "Feint" then
+			feintAt = index
+		else
+			slots += 1
+		end
+	end
+	local feintEntry: RollEntry? = nil
+	if feintAt then
+		if #high == 0 then
+			return nil
+		end
+		table.sort(high, function(a: RollEntry, b: RollEntry): boolean
+			return a.Id < b.Id
+		end)
+		feintEntry = high[1 + math.min(math.floor(UnboxPlan.rollHash(seed .. "|feintItem") * #high), #high - 1)]
+	end
+	local ids: { string } = {}
+	for _, entry in low do
+		table.insert(ids, entry.Id)
+	end
+	table.sort(ids)
+	local picked: { RollEntry } = {}
+	for _, id in UnboxPlan.rollPick(ids, slots, seed) do
+		table.insert(picked, byId[id])
+	end
+	while #picked < slots do
+		table.insert(picked, { Id = wonId, Value = won })
+	end
+	table.sort(picked, function(a: RollEntry, b: RollEntry): boolean
+		local x, y = UnboxPlan.oddsShown(a.Value), UnboxPlan.oddsShown(b.Value)
+		if x ~= y then
+			return x < y
+		end
+		return a.Id < b.Id
+	end)
+	local out: { RollEntry } = {}
+	local next = 1
+	for index = 1, #kinds - 1 do
+		if index == feintAt then
+			out[index] = feintEntry :: RollEntry
+		else
+			out[index] = picked[next]
+			next += 1
+		end
+	end
+	return out
+end
+
 -- Texte « ×1.50 LUCK » (New.LuckText, comme BB_ShelfOpen.Row.Luck).
 -- a523 (L-442, Features.LuckTiers) : allumé, au format de Shared/LuckTiers (×9.99, ×99.9, ×999, ×1.5K…), le même
 -- sous ×10. Module absent (faux arbres des bancs) : le format d'avant.
@@ -1160,8 +1241,14 @@ end
 -- Texte de BB_UnboxOdds.Odds : « 1 IN 37 ». Vague 77 (a263) : la cote qui défile passe par le même arrondi que la
 -- cote finale (Formulas.UnboxOdds : entier sous 100, 2 chiffres significatifs au-delà), jamais « 1 IN 8.4 ».
 function UnboxPlan.oddsText(value: number): string
+	return string.format(New.OddsText, UnboxPlan.formatOdds(UnboxPlan.oddsShown(value)))
+end
+
+-- Nombre que UnboxPlan.oddsText écrit pour `value` (le même arrondi) : Cantin 09/12 (UnboxRollOdds), les cotes du
+-- défilement sont comparées sur ce que le joueur lit.
+function UnboxPlan.oddsShown(value: number): number
 	local rounded = if value >= 1 then Formulas.UnboxOdds(1 / value) else nil
-	return string.format(New.OddsText, UnboxPlan.formatOdds(rounded or value))
+	return rounded or value
 end
 
 -- a287 (2026-11-21) : texte de BB_Reveal.Odds, la cote finale du plan envoyé par le serveur (« 1 IN 37 ») ; nil sans

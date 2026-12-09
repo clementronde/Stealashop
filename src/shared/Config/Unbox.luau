@@ -441,17 +441,17 @@ local Unbox = {
 			FirstInterval = 0.32, -- s, entre le 1er et le 2e objet
 			LastInterval = 0.09, -- s, entre les deux derniers, et entre les objets qui suivent la feinte
 			Curve = 1.5, -- forme : 1 = la vitesse monte régulièrement ; plus grand = les premiers restent lents plus longtemps
-			Land = 0.2, -- s, l'objet gagné tremble (SilhouetteShake), puis la surexposition (Overexpose) et la révélation
+			Land = 0.4, -- Cantin 09/12 : doublé (avant 0.2) ; s, l'objet gagné tremble (SilhouetteShake), puis la surexposition (Overexpose) et la révélation
 			-- s, temps en trop (Légendaire et plus) : le premier objet reste jusqu'à ceci de plus, le reste passe avant lui,
 			-- scène vide. 10 : tout le temps en trop va au premier objet, qui apparaît dès la fin de l'éclatement comme la
 			-- première silhouette (avant : 0,5, le colis ouvert attendait seul ; il disparaît maintenant à l'éclatement).
 			FirstHoldMax = 10,
 			FeintChance = 0.25, -- V0 proposée, à choisir en Play : part des ouvertures avec feinte (tirage local décoratif)
-			FeintPause = 0.35, -- s, l'objet de la feinte reste posé, sans les sons du défilement (sursaut compris)
+			FeintPause = 0.7, -- Cantin 09/12 : doublé (avant 0.35) ; s, l'objet de la feinte reste posé, sans les sons du défilement (sursaut compris)
 			FeintAfter = { 2, 3 }, -- objets rapides après le sursaut (tirage local entre les deux)
 			FeintCutDelay = 0, -- s après la pose de l'objet de la feinte, les sons du défilement se coupent (net, sans fondu)
 			JoltHop = 0.35, -- studs, sursaut de l'objet posé de la feinte…
-			JoltTime = 0.12, -- s, … monté et retombé en ce temps, à la fin de sa pause (au plus la moitié de la pause)
+			JoltTime = 0.24, -- Cantin 09/12 : doublé (avant 0.12) ; s, … monté et retombé en ce temps, à la fin de sa pause (au plus la moitié de la pause)
 			JoltSound = "Unbox_Kick", -- au sursaut
 			-- V0 Cantin 07/12 (« l'animation des items qui défilent : on ne voit pas bien tous les items qui pop, c'est trop
 			-- rapide » ; choix B : la révélation dure un peu plus longtemps, 8 objets bien lisibles). Règle de durée du
@@ -469,11 +469,13 @@ local Unbox = {
 			-- sont tous : sans feinte, + 0,90 s en Commun, + 0,45 s en Peu commun, rien à partir de Rare (0,40 s puis
 			-- 6 × 0,15 s en Commun, Peu commun et Rare). false : la courbe entière partout, la phase s'allonge d'autant
 			-- (sans feinte : + 1,56 s en Commun, + 1,11 s en Peu commun, + 0,66 s en Rare, + 0,21 s en Épique).
+			-- Cantin 09/12 (« beaucoup trop rapide », « au moins le double ») : FirstInterval, MinInterval, Land, FeintPause et
+			-- JoltTime doublés, Squeeze coupé (la courbe entière partout) ; les chiffres d'au-dessus sont ceux d'avant.
 			Slow = {
 				Enabled = true, -- interrupteur de la règle (V0 Cantin 07/12)
-				FirstInterval = 0.40, -- s, le premier objet reste au moins ceci (avant : 0,32, accéléré en Commun)
-				MinInterval = 0.15, -- s, plus aucun intervalle en dessous (avant : 0,09 ou moins)
-				Squeeze = true, -- V0 : resserrer la courbe avant d'allonger la phase (voir plus haut)
+				FirstInterval = 0.80, -- Cantin 09/12 : doublé (avant 0.40) ; s, le premier objet reste au moins ceci (avant : 0,32, accéléré en Commun)
+				MinInterval = 0.30, -- Cantin 09/12 : doublé (avant 0.15) ; s, plus aucun intervalle en dessous (avant : 0,09 ou moins)
+				Squeeze = false, -- Cantin 09/12 : doublé (avant true, V0) ; resserrer la courbe avant d'allonger la phase (voir plus haut)
 			},
 			-- Retour de Cantin (08/12, « garde l'impact au moment de l'éclatement, puis dégage le centre dès le premier
 			-- objet ») : Features.UnboxSmokeClear / UnboxSmokeClearDev, Reveal/SmokeClear (son en-tête dit tout). Avec le
@@ -570,6 +572,15 @@ local Unbox = {
 		MaxShift = 25, -- V0 : déplacement le plus long du perso (sous AntiCheat.TeleportDistance, 30 studs)
 		AllowSeconds = 1, -- V0 : AntiCheatService.Allow autour du déplacement
 	},
+}
+
+-- Décision de Cantin (09/12, V0 validée ; Features.UnboxRollOdds / UnboxRollOddsDev ; Reveal/Unbox, Shared/UnboxPlan
+-- .rollRise) : « 1 IN N » de chaque objet du défilement d'objets (New.ItemRoll), au format de la carte de révélation
+-- (UnboxPlan.oddsText). Texte de Clément : BB_UnboxOdds.RollOdds (Contract/UI, facultatif) ; absent : un texte V0 du
+-- code, posé dans BB_UnboxOdds à la place d'Odds (caché pendant le défilement), à Size fois sa hauteur. Valeurs V0.
+Unbox.RollOdds = {
+	Label = "RollOdds", -- nom de l'élément dans BB_UnboxOdds (Contract/UI)
+	Size = 0.8, -- V0 : hauteur du texte V0, en part de celle d'Odds (« petit texte »), centré sur sa place
 }
 
 export type Unbox = typeof(Unbox)

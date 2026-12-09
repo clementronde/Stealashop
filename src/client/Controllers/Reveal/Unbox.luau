@@ -30,6 +30,8 @@
 --                le même temps et avec leur présentation (même place, taille, effets, zoom, bords, sons ; le dernier
 --                tremble), des objets des zones d'avant en couleurs, de plus en plus vite, sans cote ni nom de rareté,
 --                parfois une feinte (objet posé, sons coupés, sursaut), puis l'objet gagné (New.ItemRoll) ;
+--                Cantin 09/12 (Features.UnboxRollOdds) : chaque objet montre son « 1 IN N » (BB_UnboxOdds.RollOdds), du
+--                plus courant au plus rare jusqu'à l'objet gagné, la feinte plus rare que lui ; jamais le nom de rareté ;
 --   Overexpose   la dernière silhouette toute blanche, puis évènement « Reveal » (RevealController montre l'objet,
 --                BB_Reveal, ses sons) ; Unbox.OnReveal : FX_Unbox_Reveal, zoom et bords plus forts, cote finale ;
 --   After        évènement « Done » après AfterReveal : RevealController enchaîne sur sa croissance (Grow<Classe>).
@@ -373,6 +375,10 @@ export type State = {
 	rollSounds: { Sound },
 	rollCut: boolean,
 	rollJolted: boolean,
+	-- Cantin 09/12 (Features.UnboxRollOdds) : rollValues : cote montrée de chaque entrée (UnboxPlan.oddsText ; nil : sans
+	-- cote, le défilement d'avant) ; rollLabel : son texte (BB_UnboxOdds.RollOdds ou le texte V0 du code).
+	rollValues: { number }?,
+	rollLabel: TextLabel?,
 	smoke: any?, -- Cantin 08/12 (Features.UnboxSmokeClear) : SmokeClear.Scene, avec le défilement seulement ; nil : comme avant
 	spin: number,
 	zoom: Pulse,
@@ -1249,6 +1255,10 @@ local function buildBoard(state: State)
 	state.boardFrom = board.StudsOffsetWorldSpace
 	state.oddsLabel = label(board, "Odds")
 	state.rarityLabel = label(board, "Rarity")
+	local rollText = label(board, UnboxConfig.RollOdds.Label) -- Cantin 09/12 : caché hors du défilement (UnboxRollOdds)
+	if rollText then
+		rollText.Visible = false
+	end
 	local upgrade = Find.path(board, "Upgrade")
 	if upgrade and upgrade:IsA("GuiObject") then
 		upgrade.Visible = false
@@ -1701,6 +1711,35 @@ local function rollPool(ctx: Context, zone: number): { string }
 	return pool
 end
 
+-- Cantin 09/12 (Features.UnboxRollOdds) : objets montrables des zones 1 à `zone` (celle du magasin comprise : les
+-- objets plus rares que l'objet gagné de la feinte), chacun avec la cote que la carte de révélation montrerait s'il
+-- était gagné dans sa zone : ItemOdds.OneIn sans mutation (le calcul du serveur, arrondi Formulas.UnboxOdds), à
+-- l'échelle de sa zone si la scène en a une (UnboxPlan.itemOddsShown : ZoneLuckScale.odds, comme UnboxPlan.scaledOdds
+-- pour l'objet gagné). Écartés : tuto, hors tirage, sans modèle ITM_, sans cote. ItemOdds absent (faux arbres des
+-- bancs) : nil, le défilement d'avant.
+local function rollOddsPool(ctx: Context, zone: number): { UnboxPlan.RollEntry }?
+	if ItemOdds == nil then
+		return nil
+	end
+	local pool: { UnboxPlan.RollEntry } = {}
+	for z = 1, zone do
+		local byRarity: any = (Items.ByZone :: any)[z]
+		if type(byRarity) == "table" then
+			for _, info in Rarities.List do
+				for _, item in byRarity[info.Id] or {} do
+					if not item.TutorialOnly and not item.OutOfDraw and itemTemplate(item.Id) ~= nil then
+						local ok, oneIn = pcall(ItemOdds.OneIn, item.Id, nil)
+						if ok and type(oneIn) == "number" and oneIn >= 1 and oneIn < math.huge then
+							table.insert(pool, { Id = item.Id, Value = UnboxPlan.itemOddsShown(z, oneIn, ctx.Scale) })
+						end
+					end
+				end
+			end
+		end
+	end
+	return pool
+end
+
 -- Copie montrée de l'objet `itemId`, en couleurs (les silhouettes : en noir), à la taille des silhouettes : la
 -- `index`-ième a SilhouetteFit de plus grand côté, + SilhouetteGrow par objet ; `last` (l'objet gagné) : sa taille de
 -- révélation (ctx.ItemScale), comme la dernière silhouette. Sans modèle : un bloc à la couleur de `rarity`.
@@ -1744,8 +1783,11 @@ local function setupRoll(state: State)
 	if zone == nil then
 		return
 	end
-	local pool = rollPool(ctx, zone)
-	if #pool == 0 then
+	-- Cantin 09/12 (UnboxRollOdds) : avec les cotes, les objets des zones 1 à `zone` (rollOddsPool) ; aucun : l'objet
+	-- gagné seul (UnboxPlan.rollRise). Coupé : les zones d'avant, comme avant.
+	local oddsPool = if UnboxPlan.rollOdds() then rollOddsPool(ctx, zone) else nil
+	local pool = if oddsPool then {} else rollPool(ctx, zone)
+	if oddsPool == nil and #pool == 0 then
 		return
 	end
 	local seed = ctx.Id .. "|" .. ctx.ItemId
@@ -1757,8 +1799,32 @@ local function setupRoll(state: State)
 	end
 	local feint, after = UnboxPlan.rollFeint(seed, forced)
 	local roll = UnboxPlan.roll(UnboxPlan.rollWindow(state.silhouetteCount, state.silhouetteStep), feint, after)
-	local ids = UnboxPlan.rollPick(pool, #roll.Times - 1, seed)
-	table.insert(ids, ctx.ItemId)
+	local ids: { string }
+	if oddsPool then
+		-- Cantin 09/12 : la cote de l'objet gagné est celle de la carte (UnboxPlan.finalOddsText : scaledOdds de la cote du
+		-- plan) ; les autres montent jusqu'à elle, la feinte au-dessus. Aucun objet plus rare pour la feinte : sans feinte.
+		local won = UnboxPlan.scaledOdds(ctx.Plan, ctx.Plan.Odds, ctx.Scale)
+		local rise = UnboxPlan.rollRise(oddsPool, roll.Kinds, won, ctx.ItemId, seed)
+		if rise == nil then
+			roll = UnboxPlan.roll(UnboxPlan.rollWindow(state.silhouetteCount, state.silhouetteStep), false, after)
+			rise = UnboxPlan.rollRise(oddsPool, roll.Kinds, won, ctx.ItemId, seed)
+		end
+		if rise == nil then
+			return
+		end
+		ids = {}
+		local values: { number } = {}
+		for index, entry in rise do
+			ids[index] = entry.Id
+			values[index] = entry.Value
+		end
+		table.insert(ids, ctx.ItemId)
+		table.insert(values, won)
+		state.rollValues = values
+	else
+		ids = UnboxPlan.rollPick(pool, #roll.Times - 1, seed)
+		table.insert(ids, ctx.ItemId)
+	end
 	state.roll = roll
 	state.rollIds = ids
 	for index, id in ids do
@@ -1791,8 +1857,56 @@ local function cutRoll(state: State)
 	table.clear(state.rollSounds)
 end
 
+-- Cantin 09/12 (Features.UnboxRollOdds) : le texte du « 1 IN N » du défilement, dans BB_UnboxOdds (posé sur l'objet
+-- montré, comme la cote des silhouettes) : RollOdds de Clément (Contract/UI, facultatif), sinon un texte V0 du code au
+-- milieu du billboard, à la place d'Odds (caché pendant le défilement) : blanc, contour noir, taille en Scale
+-- (Config/Unbox.RollOdds.Size × la hauteur d'Odds du billboard V0).
+local function rollLabelOf(state: State): TextLabel?
+	local found = state.rollLabel
+	local board = state.board
+	if found or board == nil then
+		return found
+	end
+	local cfg = UnboxConfig.RollOdds
+	found = label(board, cfg.Label)
+	if found == nil then
+		local v0 = Instance.new("TextLabel")
+		v0.Name = cfg.Label
+		v0.BackgroundTransparency = 1
+		v0.AnchorPoint = Vector2.new(0.5, 0.5)
+		v0.Position = UDim2.fromScale(0.5, 0.5)
+		v0.Size = UDim2.fromScale(1, 0.45 * math.clamp(cfg.Size, 0.1, 2))
+		v0.TextScaled = true
+		v0.Font = Enum.Font.GothamBlack
+		v0.TextColor3 = WHITE
+		v0.TextStrokeColor3 = Color3.new(0, 0, 0)
+		v0.TextStrokeTransparency = 0
+		v0.Visible = false
+		v0.Parent = board
+		found = v0
+	end
+	state.rollLabel = found
+	return found
+end
+
+-- Cantin 09/12 : « 1 IN N » de l'objet `index` du défilement (state.rollValues, au format de la carte :
+-- UnboxPlan.oddsText) ; sans cote (interrupteur coupé) : rien. Jamais le nom de la rareté.
+local function showRollOdds(state: State, index: number)
+	local values = state.rollValues
+	local value = if values then values[index] else nil
+	if value == nil then
+		return
+	end
+	local text = rollLabelOf(state)
+	if text then
+		text.Text = UnboxPlan.oddsText(value)
+		text.Visible = true
+	end
+end
+
 -- showSilhouette pour l'objet `index` du défilement : même place (state.base), même ancre, mêmes effets, zoom, bords et
--- sons. Pas de noir, ni nom de rareté ni cote : ils viennent avec l'objet gagné, à la révélation (Cantin 06/12).
+-- sons. Pas de noir, ni nom de rareté ni cote : ils viennent avec l'objet gagné, à la révélation (Cantin 06/12) ;
+-- seule exception, Cantin 09/12 (UnboxRollOdds) : le « 1 IN N » de chaque objet (showRollOdds), jamais la rareté.
 local function showRollItem(state: State, index: number)
 	local roll = state.roll
 	if roll == nil then
@@ -1824,6 +1938,7 @@ local function showRollItem(state: State, index: number)
 	if last then
 		sound(state, New.SuspenseSound)
 	end
+	showRollOdds(state, index) -- Cantin 09/12 (UnboxRollOdds) : son « 1 IN N », jusqu'à la révélation
 end
 
 -- Chaque image de la phase « Roll » : objets à leur instant ; feinte : sons coupés (CutAt), puis sursaut de l'objet posé
@@ -1883,6 +1998,10 @@ local function dropRoll(state: State)
 	end
 	table.clear(state.rollModels)
 	table.clear(state.rollSounds)
+	local text = state.rollLabel -- Cantin 09/12 (UnboxRollOdds) : le « 1 IN N » part avec les objets
+	if text then
+		text.Visible = false
+	end
 end
 
 -- Cantin 08/12 (Features.UnboxSmokeClear, Reveal/SmokeClear) : au premier objet du défilement, la fumée de l'éclatement
@@ -3154,6 +3273,8 @@ function Unbox.Begin(ctx: Context): State
 		rollSounds = {},
 		rollCut = false,
 		rollJolted = false,
+		rollValues = nil,
+		rollLabel = nil,
 		spin = 0,
 		zoom = { value = 0, target = 0, hold = 0 },
 		edge = { value = 0, target = 0, hold = 0 },
