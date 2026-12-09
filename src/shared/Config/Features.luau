@@ -1623,6 +1623,11 @@ local Features = {
 	GuardStateReadable = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	GuardStateReadableDev = true,
+	-- Cantin (09/12 : « le cône du vigile doit être rouge d'un coup dès qu'il nous a vus, sans dégradé ») : dès que la jauge « ? »
+	-- du joueur est au-dessus de 0 (ou « ! »), le cône (faisceau et tache) prend AlertColor tout de suite, sans orange
+	-- (GuardLightConeController.colorFor). Lu à chaque pas (Shared/LiveFeatures). Éteint en PROD (décision C2) ; false = le dégradé d'avant.
+	GuardConeInstantRed = false,
+	GuardConeInstantRedDev = true,
 	-- Cantin (07/12 : « pour le signal au bord de mon écran, prépare une version activable pour l'essai […] je veux essayer
 	-- d'abord avec le vigile et sa lampe seuls, puis activer le signal ») : avec GuardStateReadable, un liseré au bord de
 	-- l'écran du joueur tant que le serveur le voit, lui (état Seen de Guard/Readable), même si un autre joueur est dans

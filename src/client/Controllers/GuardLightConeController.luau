@@ -321,6 +321,10 @@ local function colorFor(model: Model, lamp: Light?): Color3
 	if state == "Call" then
 		return c.AlertColor
 	end
+	-- Cantin 09/12 (Features.GuardConeInstantRed) : vu (jauge > 0) = rouge plein d'un coup, sans orange ni dégradé.
+	if fill > 0 and GuardLightCone.InstantRed() then
+		return c.AlertColor
+	end
 	local warnAt = math.clamp(c.WarnAt, 1e-3, 1)
 	if fill <= warnAt then
 		return base:Lerp(c.WarnColor, fill / warnAt)
