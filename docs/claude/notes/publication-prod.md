@@ -1,4 +1,4 @@
-# Publication PROD : page du jeu, questionnaire de maturité, liste pas à pas (DEV-063, 2026-11-14)
+# Publication PROD : page du jeu, questionnaire de maturité, liste pas à pas (DEV-063, 2026-11-14 ; section 3 refaite le 2026-12-09)
 
 **Tâche** : DEV-063, « Page du jeu, questionnaire de maturité, publication PROD ». **Fini quand** : jeu public à la
 sortie avec icône et miniatures. **Dépend de** : MOD-043. Propriétaire : Ironix (Cantin) ; Clément fait l'icône
@@ -246,109 +246,135 @@ Roblox demande de remettre à jour le questionnaire après toute mise à jour qu
 
 ---
 
-## 3. Liste de publication PROD, pas à pas
+## 3. Liste de publication PROD, pas à pas (mise à jour du 09/12/2026 pour la sortie du vendredi 11/12)
 
-À faire par Cantin, de préférence une première fois à blanc à la fin de la bêta (place PROD restée privée), puis le
-jour du lancement.
+Remplace la liste du 14/11 (7 étapes d'origine ; les gestes de la copie locale et du prod-check restent, étape 5 et
+en-tête de `tools/prod-check.luau`). Faite d'après `src/` à `0724215d`, `docs/claude/plan-de-sortie.md`, la section 0 de
+`docs/claude/passation-chef-code-2026-11-28.md` et `docs/claude/notes/2026-12-09_manques-sortie.md`.
+**« À vérifier »** = ce que le dépôt ne prouve pas (Creator Hub, contenu de la place PROD, tests humains).
+Tout se publie au nom du **groupe RoundStone Studio** (ID 207192094, propriétaire Clément), jamais sur un compte perso.
 
-### Étape 1 : place PROD et droits du groupe
+Repères (`Config/GameEnv`) : DEV = GameId 10774974820, place 131580149465482 ; TEST = GameId 10778712931, place
+94785952318518 ; PROD = GameId 10774998269, place 121215476173365. À faire une première fois à blanc sur la place PROD
+privée, puis le jour J.
 
-- [ ] Place PROD « Steal a Shop » (GameId 10774998269) bien dans le groupe RoundStone Studio, privée tant qu'on n'a
-      pas fini (Creator Hub > Créations > Groupe).
-- [ ] Le rôle « Dev » de Cantin a le droit de publier sur cette expérience (Groupe > Rôles, ou Accès de
-      collaboration de l'expérience).
-- [ ] Le playtest du jeudi sur DEV est réussi (Partie 1, circuit, règle 5).
+### Étape 0 : conditions avant de commencer
 
-### Étape 2 : réglages du code (sur le disque de Cantin, `src/`, avant la synchro de la copie)
+- [ ] Les tests humains des fonctions « oui » du tableau de lancement sont passés (liste « Tests à faire » de la liaison).
+      Règle C2 : en PROD, seul ce qui a un test humain passé est allumé. **À vérifier** : au 09/12 le cœur de la V1
+      (`EconomyBT`, `ItemsV3`, `WeaponsV2`, `TutorialV3`, `StoreStealth`, `GuardAlert`, `ChaseV3`, `RebirthBT`) n'a aucun
+      test passé et les zones 4 à 6 ne sont pas construites (`2026-12-09_manques-sortie.md`, A1 à A4).
+- [ ] Séance « V1 candidate » jouée sur le DEV (T-615) : `LaunchProfile` = `V1Candidate`, achats coupés dans le DEV publié.
+- [ ] `Config/LaunchProfile.luau` à jour : `perl tools/ironix/profil-lancement.pl --verifier` répond « à jour » (vérifié le
+      09/12 : 150 allumées, 45 éteintes, 29 sans choix, 12 hors tableau, 34 décisions ouvertes, empreinte d59169e5).
+      Sinon : `perl tools/ironix/profil-lancement.pl`, relire le diff, le committer à part (chef code).
+- [ ] Suite complète de bancs verte sur le `src` qui part (dernière : 434/434 le 09/12 sur `src` `2808f405`, puis 41 bancs
+      ciblés ; **à refaire sur le commit de sortie**) et typecheck sans nouvelle erreur.
 
-- [ ] `src/shared/Config/Features.luau` : `RobuxShop = false` (MVP sans boutique Robux), `FortuneTower = false`
-      (pas validée par Clément), `Rebirth = false`. **À décider par Cantin et Clément** : garder
-      `RobuxShopPreview = true` (bouton Shop et prix visibles, « Soon » au clic) et `RebirthPreview = true` au
-      lancement, ou les couper. Si l'aperçu Robux reste, les prix affichés ne sont pas achetables : c'est voulu (L-071).
-- [ ] Les autres interrupteurs comme en playtest : `NightCycle`, `AntiCheat`, `ReturnToBase`, `TruckEvent`,
-      `Settings`, `ShelfOpen`, `Index` à `true`.
-- [ ] **Admins** (`src/shared/Config/Admin.luau`) : `StudioEveryone = true` ne joue qu'en Studio ; en ligne, est admin
-      un UserId de `UserIds` (vide aujourd'hui) ou un membre du groupe de rang `MinGroupRank = 254` ou plus
-      (`GroupId = 0` = le groupe propriétaire). Vérifier le **rang du rôle « Dev »** de Cantin : s'il est sous 254,
-      Cantin ne sera pas admin en PROD ; soit monter le rang, soit ajouter son UserId. Personne d'autre.
-- [ ] Les commandes `StudioOnly` (événements, potions, gamepass de test) sont refusées en ligne : rien à faire.
-- [ ] Sortie propre : aucun `print` de débogage bruyant laissé dans les services chauds (relire la sortie en Play).
+### Étape 1 : place PROD, groupe, Creator Hub (à vérifier : tout se lit sur le Creator Hub)
 
-### Étape 3 : DataStore PROD séparé de DEV
+- [ ] Place PROD « Steal a Shop » dans le groupe RoundStone Studio, **privée** tant que tout n'est pas fini.
+- [ ] Le rôle « Dev » d'Ironix peut publier cette expérience ; le propriétaire du groupe a un compte vérifié et la double
+      authentification (L-613).
+- [ ] **Admins** (`Config/Admin.luau`) : en ligne, admin = un `UserIds` ou un rang de groupe >= `MinGroupRank` (254) ;
+      vérifier le rang du rôle « Dev » d'Ironix. Personne d'autre.
+- [ ] **Badges** (`Config/Badges.luau`) et **produits Robux** : les Ids PROD sont écrits dans `Config/Monetization.luau`
+      (`Config/ProductIds.luau` ne contient que la table `Dev`). Chaque offre vendue au lancement existe sur le Creator Hub de
+      la PROD au bon prix. `RobuxCrate` et `ServerLuck` (Ids à 0, `2026-12-09_manques-sortie.md` B4) : créer les produits ou
+      les laisser éteints ; `Luck3OnHold` reste `false` (carte « Soon »).
+- [ ] Creator Hub > PROD > Paramètres > Sécurité : accès Studio aux API **coupé** (un Play sur PROD écrirait dans les vrais
+      profils) ; `HttpEnabled` coupé.
+- [ ] **Permissions d'utilisation des assets** : animations, sons, images et maillages du groupe autorisés pour
+      l'expérience PROD (pas seulement DEV). En Play sur la copie : aucune ligne « Failed to load animation / sound ».
 
-- [ ] Rien à coder : les DataStores appartiennent à une **expérience** ; DEV (GameId 10774974820) et PROD
-      (10774998269) sont deux expériences, donc `PlayerData` (nom fixé dans `DataService`, à ne jamais changer) est
-      une base différente dans chacune. Les profils de test de DEV ne passent jamais en PROD.
-- [ ] Creator Hub > PROD > Paramètres > Sécurité : **activer l'accès Studio aux services d'API** seulement le temps
-      d'un test, puis le couper (sinon un Play en Studio sur PROD écrit dans les vrais profils).
-- [ ] Ne jamais publier la place DEV par-dessus PROD avec l'accès API ouvert pendant que des joueurs jouent : publier,
-      puis redémarrer les serveurs (« Mettre à jour » / « Redémarrer les serveurs » du Creator Hub).
+### Étape 2 : Play de contrôle sur DEV (Studio)
 
-### Étape 4 : copie locale et `tools/prod-check.luau`
+- [ ] Play sur la copie du DEV avec `LaunchProfile` = `V1Candidate` : aucune ligne rouge du ContractChecker, aucune erreur,
+      rapport d'écarts du profil lu.
+- [ ] « Serveur + 2 clients » : boucle complète (entraînement, casse, colis, vigile, exposition, encaissement) et un vol
+      entre joueurs. Compte neuf : le tutoriel démarre (profil vide). En Studio le tuto est sauté (`TutorialSkipInStudio`) :
+      le relancer par le crochet `TutorialReset` du Workspace.
+- [ ] Simulateur d'appareil : un Android et un iPhone, portrait et paysage (T-195, T-191 : **à vérifier**, pas joués au 09/12).
 
-- [ ] Dans la place DEV (Team Create), Fichier > **Enregistrer dans un fichier** (`StealAShop-PROD-AAAAMMJJ.rbxl`),
-      fermer, puis ouvrir ce fichier (son `PlaceId` est 0 : le retrait y est permis).
-- [ ] Coller `tools/prod-check.luau` dans la barre de commande avec `RETIRER = false` : lire le rapport.
-- [ ] Il doit lister, et le retrait enlève (règles du check-up a417, M1, R16 à R18, R22, R23) :
-      1. **tout enfant du Workspace dont le nom commence par `_`** : `_SHOWROOM_CLEMENT` (L-032), `_INBOX_CLEMENT`,
-         `_SANDBOX_IRONIX`, les `_PROTO_*`, `_BENCH_*`, `_PREVIEW_*`, `_APERCU_*`, `_EXEMPLE_STUDS`… ;
-      2. **tout enfant de `ServerStorage` dont le nom commence par `_`** : `_GREYBOX_REMPLACE`, `_BENCH_AURAS`
-         (packs piégés, R17), `_UI_RETIREE`, `_HUB_RETIRE`, `_ARBRES_REMPLACES`… ;
-      3. `ServerStorage/MapBackups` (sauvegardes de la map, R18 : les exporter en .rbxm avant si on veut les garder) ;
-      4. `ServerStorage/Assets/MapBackup_*` et `ServerStorage/Assets/_Sauvegarde_*` ;
-      5. `FX_Auras_Import` et `FX_Eclair_Cloud` (imports bruts d'effets, cherchés à la racine de `ServerStorage`, de
-         `ServerStorage/Assets`, de `ReplicatedStorage` et du Workspace) ;
-      6. `ReplicatedStorage/GuiAnimatorPlugin` (restes d'un plugin envoyés à chaque joueur, R22) ;
-      7. tout enfant de `TestService` (`LuauLSP_Settings`, R23) ;
-      8. les deux **packs piégés de L-143** (« Aura Pack Premium By Sanzzzzz », « THE ULTRA VFX AND PARTICLES PACK »,
-         où qu'ils soient) et les scripts `Runtime` / `ScreenBuilder` du piège ;
-      9. les **attributs de test du Workspace** : tout nom qui finit par `Test`, `Debug`, `Now`, `SkipTo` ou `Reset`
-         (`SkillTest`, `PotionTest`, `ChaseDebug`, `TruckSpawnNow`, `ArmoredVanNow`, `NightSkipTo`, `TutorialReset`…),
-         plus `AntiCheatStrict`. Aucun attribut de jeu ne finit ainsi : un attribut de jeu nouveau ne doit pas prendre
-         un de ces suffixes.
-- [ ] Le rapport finit par un **bilan par règle** : nombre de dossiers et d'objets à retirer (avec `RETIRER = false`)
-      ou retirés (avec `RETIRER = true`), nombre d'attributs de test, et un total.
-- [ ] Il signale sans supprimer : sources avec `require(<numéro>)`, `loadstring`, `getfenv`, `HttpService` hors des
-      dossiers de code ; tout script hors des dossiers de code qui ne tombe sous aucune règle ; les effets `FX_`
-      admis ; `HttpEnabled` (doit être `false`).
-- [ ] `ServerStorage/Assets/Stores` n'est pas retiré (question Q2 du check-up : sert-il encore ?).
-- [ ] Mettre `RETIRER = true`, relancer, puis relancer avec `RETIRER = false` : rapport propre attendu (aucun dossier,
-      aucun pack, aucun script suspect, aucun attribut de test, `HttpEnabled = false`, total à 0).
-- [ ] `ServerStorage/AnimRigs`, `ServerStorage/RBX_ANIMSAVES` et les dossiers de code restent (jamais retirés,
-      même s'ils tombaient sous une règle ; le rapport l'écrit « Gardé (protégé) »).
+### Étape 3 : réglages du code pour le commit de sortie (`src/`, Ironix seul)
 
-### Étape 5 : droits des assets (animations, sons, images, maillages)
+Décision de Cantin (08/12) : `RobuxShop` et `EconomyBT` sont allumés **dans le fichier** `Config/Features.luau`, après leurs
+séances de test, car ils ne se règlent pas à chaud (un serveur PROD qui démarre sans réponse de ConfigService les garderait
+éteints toute sa vie). Renaissance en PROD : allumer ensemble `EconomyBT`, `RebirthBT`, `HeistZoneReference` et
+`RebirthKeepAll` (`docs/claude/notes/2026-12-08_renaissance-chemin.md`).
 
-- [ ] Toutes les **animations** du registre de la liaison (section 3.2) appartiennent au groupe : en Play sur la copie,
-      aucune ligne « Failed to load animation » dans la sortie.
-- [ ] **Sons** : chaque son utilisé est au groupe ou est un son public de Roblox / du Creator Store autorisé ; un son
-      privé d'un compte perso reste muet en PROD. Vérifier dans la sortie : aucune ligne « Failed to load sound ».
-- [ ] **Images et maillages** (icônes `Contract/Icons`, décalques, MeshParts) : importés au nom du groupe ; aucune
-      image grise en jeu.
-- [ ] Creator Hub > PROD > **Permissions d'utilisation des assets** : si un asset du groupe est refusé, l'autoriser pour
-      l'expérience PROD (pas seulement DEV).
-- [ ] Aucun modèle du Creator Store avec ses scripts (CLAUDE.md) : couvert par le prod-check (scripts hors des
-      dossiers de code).
+- [ ] Le commit de sortie ne change que ces lignes (lot 1 : `RobuxShop`, `EconomyBT`, catalogue et économie) ; tout le reste
+      reste `false` en PROD et s'allume par clé. **À vérifier** : branche et liste de clés `Feature_X` par lot pas encore
+      préparées (`2026-12-09_manques-sortie.md`, A6).
+- [ ] Contrôle fait le 09/12 sur `0724215d` : chaque interrupteur ajouté depuis le 05/12 a son PROD à `false` et sa variante
+      `…Dev`, sauf les cas voulus. À `true` en PROD, sans variante `Dev` : `FittingRoomOffInTest` (n'agit que dans le jeu
+      TEST), `LeaderboardHideDevs` (allumé en PROD à la demande de Cantin, 05/12), `V1CandidatePurchases` (n'agit que dans le
+      DEV publié), `TutorialSkipInStudio` (Studio seulement). `Luck3OnHold` est à `false`, sans variante. Quatre variantes
+      `Dev` volontairement à `false` : `ArmoredVanBannerDev`, `UnboxSilhouettesPrevZoneDev`, `SeenEdgeSignalDev`,
+      `StoreReqSignsDev`. Relancer ce contrôle sur le commit de sortie.
+- [ ] **À vérifier** : les changements de `Config/Zones.luau` et `Config/Items.luau` du 09/12 (chances de la zone 2, bandeaux
+      « Pirate Port » et « Christmas Village », catalogue) ne sont pas derrière un interrupteur : ils partent en PROD tels quels.
+- [ ] Aucun `print` de débogage bruyant dans la sortie d'un Play.
 
-### Étape 6 : test final sur la copie
+### Étape 4 : DataStore PROD et profils existants
 
-- [ ] Play en Studio sur la copie : **aucune ligne rouge du ContractChecker**, aucune erreur dans la sortie.
-- [ ] Mode « Serveur + 2 clients » : une boucle complète (entraînement, casse, colis, vigile, exposition, encaissement)
-      et un vol entre joueurs (CLAUDE.md, tests PvP).
-- [ ] Le tutoriel démarre pour un compte neuf (profil vide).
+- [ ] DEV et PROD sont deux expériences : `PlayerData` est une base différente dans chacune (nom fixé dans `DataService`, à
+      ne jamais changer).
+- [ ] **À vérifier** : conversion des profils PROD déjà existants au premier chargement avec `EconomyBT` + `ItemsV3`
+      (`DataService.luau`, irréversible en pratique) : pas de banc sur des profils synthétiques de l'ancienne version
+      (`2026-12-09_manques-sortie.md`, A9). Ne pas publier sans.
+- [ ] Ne jamais publier DEV par-dessus PROD pendant que des joueurs jouent : publier, puis redémarrer les serveurs.
 
-### Étape 7 : publier et ouvrir
+### Étape 5 : copie locale et `tools/prod-check.luau`
 
-- [ ] Fichier > **Publier sur Roblox sous…** > tuile « Steal a Shop » (groupe) > place de départ > **Écraser**
-      (jamais « Publier » simple depuis DEV).
-- [ ] Fermer la copie locale (pour ne pas la republier par erreur).
-- [ ] Sur la place PROD encore privée : rejoindre en ligne avec 2 comptes, refaire la boucle, vérifier la sauvegarde
-      (quitter, revenir).
-- [ ] Remplir la page (section 1), téléverser icône et miniatures, remplir le questionnaire (section 2).
-- [ ] Le jour de la sortie : passer l'expérience en **Publique** (Creator Hub > Publier > Gérer l’audience).
-- [ ] Noter la publication dans le journal des décisions (section 15 du doc partagé) et passer DEV-063 à « Fait ».
+- [ ] Dans la place DEV, Fichier > Enregistrer dans un fichier (`StealAShop-PROD-AAAAMMJJ.rbxl`), fermer, ouvrir ce fichier
+      (`PlaceId` = 0 : le retrait y est permis).
+- [ ] Coller `tools/prod-check.luau` avec `RETIRER = false` et lire le rapport : dossiers `_*` du Workspace et de ServerStorage,
+      `MapBackups`, `MapBackup_*` et `_Sauvegarde_*`, `FX_Auras_Import`, `FX_Eclair_Cloud`, `GuiAnimatorPlugin`, `TestService`,
+      packs piégés de L-143, scripts suspects, `HttpEnabled`, attributs de test du Workspace.
+- [ ] `RETIRER = true`, relancer, puis `RETIRER = false` : rapport à 0.
+- [ ] À la main (le script ne les contrôle pas, voir plus bas) : attribut `LaunchProfile` absent de `ServerScriptService` ;
+      Features et Ids PROD relus dans `src/`.
+- [ ] Jamais retirés : `ServerStorage/AnimRigs`, `ServerStorage/RBX_ANIMSAVES`, les dossiers de code.
 
----
+### Étape 6 : publier au nom du groupe
+
+- [ ] Fichier > Publier sur Roblox sous… > tuile « Steal a Shop » du groupe > place de départ > **Écraser** (jamais « Publier »
+      simple depuis DEV). Fermer la copie locale (pour ne pas la republier).
+- [ ] Redémarrer les serveurs (Creator Hub > Mettre à jour / Redémarrer les serveurs).
+- [ ] Place PROD encore privée : rejoindre avec 2 comptes, refaire la boucle, quitter et revenir (sauvegarde), tuto d'un
+      compte neuf.
+- [ ] Page du jeu (section 1), icône et miniatures de Clément, questionnaire de maturité (section 2 ; à revoir si
+      `RobuxCrate`, `ServerLuck` ou le ×3 Luck sont vendus : offres aléatoires payantes).
+- [ ] Le jour J : passer l'expérience en **Publique** (Creator Hub > Publier > Gérer l'audience). Noter la publication dans le
+      journal des décisions du doc partagé (section 15).
+
+### Étape 7 : allumage par lots sans republier (`Config/LiveFeatures`)
+
+Creator Hub > le jeu PROD > Configs : une clé booléenne `Feature_<Nom>` (préfixe `LiveFeatures.KeyPrefix`) = `true`, publiée.
+Clé absente : la valeur de `Config/Features`. Seuls les noms de la liste `Hot` changent sur un serveur déjà lancé ; les
+autres prennent la valeur au **prochain serveur** (redémarrer les serveurs). Secours sur un seul serveur : la commande
+d'admin `/feature <Nom> on|off`. DEV et PROD ont chacun leurs clés.
+
+- [ ] **À vérifier** : le mécanisme n'a jamais été prouvé sur un jeu publié (T-350 ouvert) : le jouer sur le DEV publié avant le
+      jour J (clé posée, serveur redémarré, effet constaté, clé retirée).
+- [ ] Allumer lot par lot (lots : `docs/claude/plan-de-sortie.md`, section 5 ; ordre : `docs/claude/liste-lancement.md`), un
+      test humain par lot, puis un jeu de test (boucle, sauvegarde) après chaque lot.
+- [ ] Une fonction qui tourne mal : sa clé repasse à `false` (ou est supprimée), sans republier.
+- [ ] Une fonction qui dépend d'une autre (`ChaseRamp` dépend de `ChaseV3`, etc.) ne s'allume pas seule.
+
+### Ce qui manque à `tools/prod-check.luau` (relevé du 09/12, rien de réécrit)
+
+Le script est un nettoyeur de place : il ne lit ni `Config/` ni `Features`. Il ne contrôle pas :
+
+- les Ids PROD de `Config/Monetization.luau` (non nuls, existants) ;
+- les interrupteurs PROD de `Config/Features.luau` (lesquels sont à `true`) ni leur accord avec `Config/LaunchProfile` ;
+- `Config/GameEnv` (GameId PROD 10774998269) ni `ProductIds.Environment` (doit rester « Auto ») ;
+- l'attribut `LaunchProfile` de `ServerScriptService` (posé pour la séance V1 candidate, reste dans la place) ;
+- les attributs de test des nouveautés du 05 au 09/12 qui ne finissent pas par `Test|Debug|Now|SkipTo|Reset` ;
+- les dossiers `Greybox` (ou équivalents) qui ne commencent pas par `_`, et les anciennes zones laissées dans le DEV.
+
+Ces contrôles de code peuvent vivre dans `src/` (lus au démarrage) : décision d'Ironix, pas fait ici.
 
 ## 4. Ce que chacun doit fournir
 
