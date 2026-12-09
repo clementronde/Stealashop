@@ -561,8 +561,13 @@ local Monetization = {
 	-- multipliée par Luck (StoreHeistService lit l'attribut Attribute du Workspace ; absent = 1), en plus des
 	-- événements live. Cumul (V0 proposé) : chaque achat est une tranche (facteur, durée) mise en file ; seule la
 	-- tranche au plus fort facteur tourne (la plus ancienne à facteur égal), les autres attendent sans perdre de
-	-- temps : un ×2 acheté pendant un ×8 commence à la fin du ×8 ; deux ×4 font 1 h de ×4 (a476 : 30 min chacun). Rien n'est sauvegardé :
-	-- un serveur qui s'arrête perd la file (l'achat reste noté, comme tout produit).
+	-- temps : un ×2 acheté pendant un ×8 commence à la fin du ×8 ; deux ×4 font 1 h de ×4 (a476 : 30 min chacun). La file
+	-- reste au serveur tant qu'il vit, même quand l'acheteur part (elle a été donnée à tout le serveur).
+	-- Arrêt du serveur : 09/12 (Cantin, Features.ServerLuckKeep / ServerLuckKeepDev, réglages Keep plus bas) : le temps
+	-- pas encore joué de chaque tranche (reste de celle qui tourne, tranches en file) est rendu à son acheteur, présent ou
+	-- parti, et remis en file à son prochain chargement de profil, une seule fois. Interrupteur coupé : comme avant, un
+	-- serveur qui s'arrête perd la file (l'achat reste noté, comme tout produit). Plantage du serveur (aucun BindToClose) :
+	-- la file est perdue dans les deux cas.
 	-- Attributs du Workspace (lus par le client) : Attribute (facteur en cours, absent sans chance), EndsAtAttribute
 	-- (heure du serveur où ce facteur finit, tranches de même facteur comprises), ByAttribute (nom de l'acheteur).
 	ServerLuck = {
@@ -578,6 +583,21 @@ local Monetization = {
 		Messages = {
 			Started = "%s gave the whole server %s LUCK for %s!",
 			Queued = "%s gave the server %s LUCK for %s! Starts after the current one.",
+			-- 09/12 (ServerLuckKeep) : tranche rendue après l'arrêt d'un serveur, remise en file à l'arrivée de son
+			-- acheteur (acheteur, « ×8 », durée arrondie à la minute au-dessus). V0.
+			Resumed = "%s's %s LUCK resumed for %s!",
+		},
+		-- 09/12 (Features.ServerLuckKeep / ServerLuckKeepDev ; Shared/ServerLuckKeep, MonetizationService). Valeurs V0
+		-- proposées, absentes du doc.
+		Keep = {
+			-- DataStore des crédits, clé « Player_<UserId> » (+ DataService.GetDataSuffix() du jeu TEST) ; valeur : liste
+			-- { F = facteur, S = secondes }, une entrée par facteur. Ne jamais renommer (un autre nom = crédits oubliés).
+			StoreName = "ServerLuckCredit",
+			MinSeconds = 10, -- reste plus court (par acheteur et par facteur) : pas rendu
+			MaxSeconds = 7 * 24 * 3600, -- borne d'une entrée relue (valeur abîmée)
+			CloseBudget = 25, -- s : au plus ce temps dans BindToClose (Roblox en laisse 30), en parallèle de ProfileStore
+			Attempts = 3, -- essais d'écriture ou de lecture
+			RetryDelay = 1, -- s entre deux essais
 		},
 		-- a285 (21/11, L-240 point 3) : la chance en cours dans UI_EventBanner (Banner.Card.Title, Effect, Timer),
 		-- quand aucun événement live n'y est déjà (EventBannerController). Textes de L-240 (« SERVER LUCK ×2 »,

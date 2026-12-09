@@ -592,6 +592,15 @@ local Features = {
 	ServerLuck = false,
 	-- a476 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev), comme les autres nouveautés.
 	ServerLuckDev = true,
+	-- 09/12 (Cantin : un serveur qui s'arrête ne doit plus perdre la Server Luck payée) : à l'arrêt du serveur, le temps
+	-- pas encore joué de chaque tranche (reste de celle qui tourne et tranches en file) est rendu à son acheteur, présent
+	-- ou parti, dans la DataStore Monetization.ServerLuck.Keep.StoreName ; à son prochain chargement de profil, dans
+	-- n'importe quel serveur, il est remis en file une seule fois (annonce « … LUCK resumed »). Shared/ServerLuckKeep,
+	-- MonetizationService. Lu à chaque arrêt et à chaque chargement. Éteint en PROD (décision C2 : pas encore de test
+	-- humain) ; false = comme avant (file perdue à l'arrêt, aucune DataStore lue ni écrite).
+	ServerLuckKeep = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ServerLuckKeepDev = true,
 	-- a462 (L-356 Q4, réponse de Clément du 24/11 à L-281) : pendant les coups de l'ouverture de la caisse exclusive, le
 	-- colis monte d'une rareté à chaque action jusqu'à celle tirée par le serveur (MonetizationService, UnboxPlan.draw), et
 	-- le colis montré (caisse, colis de rayon amélioré) prend le modèle BOX_<Rareté> de Clément de sa rareté
