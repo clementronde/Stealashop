@@ -4,8 +4,8 @@
 --
 -- Pendant une séance sur le tapis, le serveur (BubbleService) fait apparaître des bulles « ×N » autour du joueur.
 -- Rythme du tapis allumé (Features.TreadmillRhythm / TreadmillRhythmDev, Cantin 09/12) : un clic sur l'une multiplie
--- par N le gain du tapis pendant BoostSeconds s (BoostSecondsBig à partir de ×BigFrom), crédité seconde par seconde
--- (TrainingService.BubbleBoost) ; le client le montre par la cadence des gains et les foulées (TreadmillRhythm).
+-- par N les BoostCredits crédits suivants du tapis (BoostCreditsBig à partir de ×BigFrom), une fois par seconde
+-- (TrainingService.BubbleBoost) ; le client le montre par N fois plus d'apparitions et les foulées (TreadmillRhythm).
 -- Rythme coupé (comme avant) : un clic donne tout de suite le gain d'une seconde de tapis × N (même calcul que le tapis,
 -- boosts compris : TrainingService.GainPerSecond), une seule fois.
 -- Le client (BubbleController) les dessine : modèle BB_TrainBubble de Clément s'il existe, sinon un repli construit
@@ -43,12 +43,13 @@ local Bubbles = {
 	-- apparition, pour être prise (temps de réaction humain, ping compris : un script qui la prend dès BubbleSpawn est
 	-- refusé, « TooSoon », et la bulle reste à prendre).
 	ClaimMinAge = 0.4,
-	-- Cantin (09/12), rythme du tapis allumé : durée (s) du bonus d'une bulle prise. V0 mesurée sur la vidéo de référence
-	-- (« la même durée que sur la vidéo » : 1,5 s) ; à partir de ×BigFrom, BoostSecondsBig (Cantin : « pour un ×10 ou un
-	-- ×20, éventuellement multiplier par 2 la durée maximale », V0 3 s). Le multiplicateur se voit dans la cadence, pas
-	-- dans la durée. Une bulle prise pendant un bonus : la plus forte garde la place, la durée repart (V0).
-	BoostSeconds = 1.5,
-	BoostSecondsBig = 3,
+	-- Cantin (09/12, « une bulle ×2 doit rapporter ×2 ; une bulle ×20 doit rapporter ×20 »), rythme du tapis allumé :
+	-- nombre de crédits d'une seconde du tapis, à partir du premier qui suit la prise, multipliés par N (crédits entiers,
+	-- pas de prorata ; V0 du chef code : « environ 2 secondes », 2 crédits) ; à partir de ×BigFrom, BoostCreditsBig
+	-- (Cantin : « pour un ×10 ou un ×20, éventuellement multiplier par 2 la durée maximale », V0 3). La durée ne grandit
+	-- pas avec N. Une bulle prise pendant un bonus : la plus forte garde la place, le compte repart (V0).
+	BoostCredits = 2,
+	BoostCreditsBig = 3,
 	BigFrom = 10,
 
 	-- Client (BubbleController).

@@ -54,21 +54,23 @@
 --   TrainingMachine  "Treadmill" ou nil (pas sur le tapis) : AnimationController joue TreadmillRun tant
 --                    qu'il est posé, TutorialService compte le temps d'entraînement
 --   TreadmillMultiplier  Cantin 08/12, revu le 09/12 (Features.TreadmillRhythm / TreadmillRhythmDev, lu à chaque contrôle) :
---                    multiplicateur de la bulle en cours (1 sans bulle ; nil interrupteur coupé), publié à chaque
---                    Heartbeat et tout de suite à la prise. Le client en tire la cadence des gains, les foulées, l'éclair
---                    et le « ×N » (Shared/TreadmillRhythm). Cantin, 09/12 : « Le pass, ça ne change rien à ça : ça change
---                    le gain direct, mais ça n'accélère pas la vitesse » : GetGainMultiplier (pass, paliers, événements)
---                    multiplie le gain crédité (chaque apparition plus grosse) sans toucher à la cadence.
---   Bonus de bulle (TrainingService.BubbleBoost, appelé par BubbleService.Claim, interrupteur allumé) : le gain du tapis de
---     ce joueur est × N pendant la durée donnée. Le crédit d'une seconde [t − 1, t] compte exactement la part couverte :
---     gain = niveau × GetGainMultiplier × (1 + Σ (N − 1) × durée commune) ; total d'une bulle = base × (1 + (N − 1) × durée),
---     quel que soit l'instant du clic. Nouvelle bulle pendant un bonus : la plus forte garde la place, la durée repart de
---     l'instant du clic (V0). Descendu du tapis (stop) : le bonus s'arrête ; sa part déjà courue depuis le dernier
---     crédit est versée (sans la base de la seconde entamée, comme avant).
+--                    multiplicateur de la bulle (1 sans bulle ; nil interrupteur coupé). Mis à N dès la prise, puis, à
+--                    chaque crédit du tapis, au multiplicateur DE CE CRÉDIT, écrit juste avant sa hausse de Speed : le
+--                    client qui lit l'attribut en recevant un crédit sait donc qu'il est × N. Il reste à N jusqu'au
+--                    premier crédit sans bulle (le temps que le client montre les apparitions du dernier crédit × N) ;
+--                    hors séance : 1. Le client en tire les apparitions (N fois plus, même valeur chacune), les foulées,
+--                    l'éclair et le « ×N » (Shared/TreadmillRhythm). Cantin, 09/12 : « Le pass, ça ne change rien à ça :
+--                    ça change le gain direct, mais ça n'accélère pas la vitesse » : GetGainMultiplier (pass, paliers,
+--                    événements) multiplie le gain crédité (chaque apparition plus grosse) sans toucher à la cadence.
+--   Bonus de bulle (TrainingService.BubbleBoost, appelé par BubbleService.Claim, interrupteur allumé ; Cantin, 09/12 : « une
+--     bulle ×2 doit rapporter ×2 », V0 du chef code) : les `credits` prochains crédits d'une seconde du tapis de ce joueur
+--     sont × N, entiers (pas de prorata de seconde) : (N − 1) × le crédit normal de ces secondes en plus ; un crédit
+--     normal entier donne un total entier. Nouvelle bulle pendant un bonus : la plus forte garde la place et le compte de
+--     crédits repart (V0). Descendu du tapis (stop) : le bonus s'arrête, rien n'est versé d'avance.
 --   Crochets de test, STUDIO SEULEMENT, avec TreadmillRhythm (comme TreadmillLevelTest de MachineVariantService) :
 --     workspace:SetAttribute("TreadmillMultiplierTest", 2) remplace GetGainMultiplier (comme un pass ×2 : gains vraiment
 --     crédités ×2, cadence inchangée, apparitions deux fois plus grosses ; nil : rendu) ;
---     workspace:SetAttribute("TreadmillBoostTest", 2) : une bulle ×2 simulée pour chaque joueur sur le tapis (durée de
+--     workspace:SetAttribute("TreadmillBoostTest", 2) : une bulle ×2 simulée pour chaque joueur sur le tapis (crédits de
 --     Config/Bubbles, comme une vraie), puis le serveur remet l'attribut à nil.
 --
 -- Remotes (client → serveur, sans argument ; débit déjà limité par Net) : TrainTap ; TrainLeave (a115 :
@@ -91,11 +93,12 @@
 --       Vague 64 (a214) : gain de Vitesse d'une seconde de tapis pour ce joueur (niveau × GetGainMultiplier, comme
 --       chaque crédit du tapis), sans le bonus du tap ni celui d'une bulle. Rythme coupé : BubbleService verse
 --       GainPerSecond × N à la prise d'une bulle.
---   TrainingService.BubbleBoost(player, multiplier, seconds) -> boolean
---       Cantin (09/12) : rythme allumé et joueur en séance : bonus × multiplier pendant seconds s (voir plus haut), true ;
---       sinon rien, false (BubbleService fait alors le gain d'un coup d'avant).
+--   TrainingService.BubbleBoost(player, multiplier, credits) -> boolean
+--       Cantin (09/12) : rythme allumé et joueur en séance : les `credits` prochains crédits du tapis × multiplier (voir
+--       plus haut ; Config/Bubbles.BoostCredits), true ; sinon rien, false (BubbleService fait alors le gain d'un coup
+--       d'avant).
 --   TrainingService.BubbleMultiplier(player) -> number
---       Multiplicateur de la bulle en cours de ce joueur (1 sans bulle).
+--       Multiplicateur de la bulle dont des crédits restent à verser (1 sans bulle).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -132,11 +135,12 @@ type Session = {
 	autoRotate: boolean, -- Humanoid.AutoRotate avant la séance (remis à la fin)
 	connections: { RBXScriptConnection },
 	orphanedAt: number?, -- a200 : heure où son tapis a été retiré (nil : tapis en place)
-	boosts: { Boost }, -- Cantin (09/12) : bonus de bulles pas encore entièrement crédités
+	boost: Boost?, -- Cantin (09/12) : bulle dont des crédits restent à multiplier (nil : aucune)
+	rhythm: number, -- Cantin (09/12) : attribut TreadmillMultiplier (bulle prise, puis multiplicateur du dernier crédit)
 }
 
--- Bonus d'une bulle (Cantin, 09/12) : gain × multiplier de from à to (os.clock).
-type Boost = { from: number, to: number, multiplier: number }
+-- Bonus d'une bulle (Cantin, 09/12) : les `left` prochains crédits du tapis × multiplier.
+type Boost = { multiplier: number, left: number }
 
 -- Joueur dans la zone d'une machine, pas encore en séance (START_DWELL).
 type Standing = { machine: Machine, since: number }
@@ -191,7 +195,7 @@ local MULTIPLIER_ATTRIBUTE = "TreadmillMultiplier"
 local TEST_MULTIPLIER = "TreadmillMultiplierTest"
 local TEST_BOOST = "TreadmillBoostTest"
 local TEST_BOOST_DEFAULT = 2 -- bulle simulée par TreadmillBoostTest = true (ou une valeur qui n'est pas un nombre > 1)
-local TEST_BOOST_SECONDS = 1.5 -- sans Config/Bubbles (module facultatif ici : bancs plus anciens)
+local TEST_BOOST_CREDITS = 2 -- sans Config/Bubbles (module facultatif ici : bancs plus anciens)
 local liveFeatures: any = nil
 do
 	local shared = ReplicatedStorage:FindFirstChild("Shared")
@@ -202,7 +206,7 @@ do
 	end
 end
 
--- Config/Bubbles (durée d'une bulle simulée par TreadmillBoostTest), lu à l'usage : module facultatif ici.
+-- Config/Bubbles (crédits d'une bulle simulée par TreadmillBoostTest), lu à l'usage : module facultatif ici.
 local function bubblesConfig(): any
 	local shared = ReplicatedStorage:FindFirstChild("Shared")
 	local config = if shared then shared:FindFirstChild("Config") else nil
@@ -283,42 +287,26 @@ local function gainMultiplier(player: Player, kind: MachineKind): number
 	return studioMultiplier(1)
 end
 
--- Cantin (09/12) : Σ (N − 1) × durée commune des bonus de bulle et de [from, to] (secondes de tapis en plus, à × 1).
-local function boostExtra(boosts: { Boost }, from: number, to: number): number
-	local extra = 0
-	for _, boost in boosts do
-		local a = math.max(boost.from, from)
-		local b = math.min(boost.to, to)
-		if b > a and boost.multiplier > 1 then
-			extra += (boost.multiplier - 1) * (b - a)
-		end
-	end
-	return extra
+-- Cantin (09/12) : multiplicateur de la bulle dont des crédits restent à verser (1 sans bulle).
+local function boostOf(session: Session?): number
+	local boost = if session then session.boost else nil
+	return if boost ~= nil and boost.left > 0 then boost.multiplier else 1
 end
 
--- Multiplicateur de la bulle en cours à `now` (1 sans bulle).
-local function boostAt(session: Session?, now: number): number
-	if session == nil then
-		return 1
+-- Attribut TreadmillMultiplier d'un joueur (nil : interrupteur coupé), écrit seulement quand la valeur change.
+local function publishRhythm(player: Player, value: number?)
+	if player:GetAttribute(MULTIPLIER_ATTRIBUTE) ~= value then
+		player:SetAttribute(MULTIPLIER_ATTRIBUTE, value)
 	end
-	for index = #session.boosts, 1, -1 do
-		local boost = session.boosts[index]
-		if boost.from <= now and now < boost.to then
-			return boost.multiplier
-		end
-	end
-	return 1
 end
 
--- Rythme du tapis (Cantin, 08/12, revu le 09/12) : attribut TreadmillMultiplier de chaque joueur = multiplicateur de sa
--- bulle en cours (1 sans bulle, nil interrupteur coupé). Écrit seulement quand la valeur change.
-local function publishMultipliers(now: number)
+-- Rythme du tapis (Cantin, 08/12, revu le 09/12) : attribut TreadmillMultiplier de chaque joueur (voir l'en-tête) ; 1
+-- hors séance, nil interrupteur coupé.
+local function publishMultipliers()
 	local on = rhythmOn()
 	for _, player in Players:GetPlayers() do
-		local value: number? = if on then boostAt(sessions[player], now) else nil
-		if player:GetAttribute(MULTIPLIER_ATTRIBUTE) ~= value then
-			player:SetAttribute(MULTIPLIER_ATTRIBUTE, value)
-		end
+		local session = sessions[player]
+		publishRhythm(player, if not on then nil elseif session then session.rhythm else 1)
 	end
 end
 
@@ -377,18 +365,8 @@ local function stop(player: Player, reason: string)
 	for _, connection in session.connections do
 		connection:Disconnect()
 	end
-	-- Cantin (09/12) : bonus de bulle en cours : sa part courue depuis le dernier crédit est versée, puis il s'arrête
-	-- (la seconde entamée sans bulle n'est pas créditée, comme avant).
-	if #session.boosts > 0 then
-		local extra = boostExtra(session.boosts, session.nextTick - TREADMILL_TICK, os.clock())
-		session.boosts = {}
-		if extra > 0 then
-			local gain = extra * treadmillGain(player)
-			if gain == gain and gain > 0 and gain < math.huge and StatsService.AddSpeed(player, gain) ~= nil then
-				session.gained += gain
-			end
-		end
-	end
+	-- Cantin (09/12) : bulle en cours : elle s'arrête, rien n'est versé d'avance (attribut rendu à 1 par publishMultipliers).
+	session.boost = nil
 	local machine = session.machine
 	if machine.occupant == player then
 		machine.occupant = nil
@@ -431,7 +409,8 @@ local function start(player: Player, machine: Machine): boolean
 		gained = 0,
 		autoRotate = humanoid.AutoRotate,
 		connections = {},
-		boosts = {},
+		boost = nil,
+		rhythm = 1,
 	}
 	sessions[player] = session
 	machine.occupant = player
@@ -578,18 +557,23 @@ local function creditTreadmill(player: Player, session: Session, now: number)
 		session.nextTick += TREADMILL_TICK
 		local bonus = if tickAt - session.lastTap <= settings.TapBonusWindow then 1 + settings.TapBonus else 1
 		local gain = TREADMILL_TICK * treadmillGain(player) * bonus
-		-- Cantin (09/12) : bonus de bulle, la part de cette seconde qu'il couvre exactement ; ceux finis sont oubliés.
-		local boosts = session.boosts
-		if #boosts > 0 then
-			local extra = boostExtra(boosts, tickAt - TREADMILL_TICK, tickAt)
-			if extra > 0 then
-				gain += extra * treadmillGain(player) * bonus
+		-- Cantin (09/12) : bulle ×N : ce crédit entier × N (un de ceux qui restent) ; le multiplicateur de ce crédit est
+		-- publié juste avant sa hausse de Speed (le client le lit en la recevant).
+		local boost = session.boost
+		local n = 1
+		if boost ~= nil then
+			n = boost.multiplier
+			boost.left -= 1
+			if boost.left <= 0 then
+				session.boost = nil
 			end
-			for index = #boosts, 1, -1 do
-				if boosts[index].to <= tickAt then
-					table.remove(boosts, index)
-				end
-			end
+		end
+		if n > 1 then
+			gain *= n
+		end
+		session.rhythm = n
+		if rhythmOn() then
+			publishRhythm(player, n)
 		end
 		-- nil : profil plus chargé, rien n'est crédité
 		if StatsService.AddSpeed(player, gain) ~= nil then
@@ -691,9 +675,8 @@ local function update(dt: number)
 		checkClock = math.min(checkClock - CHECK_INTERVAL, CHECK_INTERVAL)
 		checkZones(now)
 	end
-	-- Rythme du tapis (Cantin, 08/12, revu le 09/12) : multiplicateur de la bulle publié pour le client, à chaque image
-	-- (la fin du bonus se voit à l'image près : « ×N », éclair et cadence).
-	publishMultipliers(now)
+	-- Rythme du tapis (Cantin, 08/12, revu le 09/12) : attribut du rythme (interrupteur, descente) à chaque image.
+	publishMultipliers()
 end
 
 local function onTap(player: Player)
@@ -833,13 +816,14 @@ function TrainingService.GainPerSecond(player: Player): number
 	return TREADMILL_TICK * gain
 end
 
--- Cantin (09/12) : multiplicateur de la bulle en cours (1 sans bulle).
+-- Cantin (09/12) : multiplicateur de la bulle dont des crédits restent à verser (1 sans bulle).
 function TrainingService.BubbleMultiplier(player: Player): number
-	return boostAt(sessions[player], os.clock())
+	return boostOf(sessions[player])
 end
 
--- Cantin (09/12) : bonus de bulle (voir l'en-tête). La plus forte garde la place ; la durée repart d'ici.
-function TrainingService.BubbleBoost(player: Player, multiplier: number, seconds: number): boolean
+-- Cantin (09/12) : bonus de bulle (voir l'en-tête) : les `credits` prochains crédits × multiplier. La plus forte garde
+-- la place ; le compte de crédits repart d'ici.
+function TrainingService.BubbleBoost(player: Player, multiplier: number, credits: number): boolean
 	local session = sessions[player]
 	if session == nil or not rhythmOn() then
 		return false
@@ -847,21 +831,15 @@ function TrainingService.BubbleBoost(player: Player, multiplier: number, seconds
 	if not (type(multiplier) == "number" and multiplier >= 1 and multiplier < math.huge) then
 		return false
 	end
-	if not (type(seconds) == "number" and seconds > 0 and seconds < math.huge) then
+	if not (type(credits) == "number" and credits >= 1 and credits < math.huge) then
 		return false
 	end
-	local now = os.clock()
-	local kept = math.max(multiplier, boostAt(session, now))
-	for _, boost in session.boosts do
-		if boost.to > now then
-			boost.to = math.max(boost.from, now) -- la part déjà courue reste à créditer
-		end
-	end
-	table.insert(session.boosts, { from = now, to = now + seconds, multiplier = kept })
-	if player:GetAttribute(MULTIPLIER_ATTRIBUTE) ~= kept then
-		player:SetAttribute(MULTIPLIER_ATTRIBUTE, kept) -- tout de suite, avant BubbleGone
-	end
-	log(`{player.Name} : bulle ×{kept} pendant {seconds} s`)
+	local kept = math.max(multiplier, boostOf(session))
+	local count = math.floor(credits)
+	session.boost = { multiplier = kept, left = count }
+	session.rhythm = kept
+	publishRhythm(player, kept) -- tout de suite, avant BubbleGone
+	log(`{player.Name} : bulle ×{kept} sur {count} crédit(s)`)
 	return true
 end
 
@@ -879,18 +857,18 @@ function TrainingService.Init()
 			end
 			local multiplier = if type(value) == "number" and value > 1 and value < math.huge then value else TEST_BOOST_DEFAULT
 			local config = bubblesConfig()
-			local seconds = TEST_BOOST_SECONDS
-			if config and type(config.BoostSeconds) == "number" then
-				local big = type(config.BigFrom) == "number" and multiplier >= config.BigFrom and type(config.BoostSecondsBig) == "number"
-				seconds = if big then config.BoostSecondsBig else config.BoostSeconds
+			local credits = TEST_BOOST_CREDITS
+			if config and type(config.BoostCredits) == "number" then
+				local big = type(config.BigFrom) == "number" and multiplier >= config.BigFrom and type(config.BoostCreditsBig) == "number"
+				credits = if big then config.BoostCreditsBig else config.BoostCredits
 			end
 			local count = 0
 			for player in sessions do
-				if TrainingService.BubbleBoost(player, multiplier, seconds) then
+				if TrainingService.BubbleBoost(player, multiplier, credits) then
 					count += 1
 				end
 			end
-			log(`bulle de test (TreadmillBoostTest) : ×{multiplier} pendant {seconds} s pour {count} joueur(s) sur le tapis`)
+			log(`bulle de test (TreadmillBoostTest) : ×{multiplier} sur {credits} crédit(s) pour {count} joueur(s) sur le tapis`)
 			workspace:SetAttribute(TEST_BOOST, nil)
 		end)
 	end
