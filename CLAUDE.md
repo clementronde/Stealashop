@@ -169,6 +169,7 @@ Valable pour les sessions Claude de Clément (`git config user.name` = `Clement`
   - Jamais de `src/`, jamais de PROD.
 - **Questions à Clément** : un sujet à la fois, seulement pour valider ou pour les accords obligatoires (Play, Meshy, téléchargements, publication au nom du groupe).
 - **Tests** : Clément teste en Play par lot, avec la liste « Tests à faire » de la liaison.
+- **Travailler avec ChatGPT, tout le temps** (demande de Clément, 09/12) : pour les textures (PNG raccordables ou zips : cuir, fourrure, os, tuiles, briques…), les planches, les références et la critique de chaque itération, on demande à ChatGPT (Work, 6.2 Astra « moyen »), on relance et on itère jusqu'à ce que ça colle. Une seule conversation à la fois, et on vide la zone de saisie après usage. Un magasin ou un objet à thème ne reste jamais en « plastique » : il porte de vraies matières.
 - **Avant de refaire quelque chose** : chercher dans la liaison, le journal de Studio et `git log` si un autre agent l'a déjà fait ou défait. Une demande que Clément a refusée ne revient pas.
 - **Avant chaque push** : `git pull`, puis relire la section 3.5 de la [liaison](docs/Liaison-Code-Visuel.md), qui dit ce que le Claude de Clément ne touche jamais. Un hook du projet (`.claude/settings.json`) refuse tout push qui modifie `src/` quand `git config user.name` n'est pas `Ironix` : ne jamais le contourner, retirer les changements de `src/` et noter le besoin dans la liaison.
 
