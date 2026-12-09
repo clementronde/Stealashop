@@ -572,6 +572,15 @@ local Unbox = {
 	},
 }
 
+-- Décision de Cantin (09/12, V0 validée ; Features.UnboxRollOdds / UnboxRollOddsDev ; Reveal/Unbox, Shared/UnboxPlan
+-- .rollRise) : « 1 IN N » de chaque objet du défilement d'objets (New.ItemRoll), au format de la carte de révélation
+-- (UnboxPlan.oddsText). Texte de Clément : BB_UnboxOdds.RollOdds (Contract/UI, facultatif) ; absent : un texte V0 du
+-- code, posé dans BB_UnboxOdds à la place d'Odds (caché pendant le défilement), à Size fois sa hauteur. Valeurs V0.
+Unbox.RollOdds = {
+	Label = "RollOdds", -- nom de l'élément dans BB_UnboxOdds (Contract/UI)
+	Size = 0.8, -- V0 : hauteur du texte V0, en part de celle d'Odds (« petit texte »), centré sur sa place
+}
+
 export type Unbox = typeof(Unbox)
 
 return DeepFreeze(Unbox)

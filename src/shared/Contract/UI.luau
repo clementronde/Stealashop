@@ -1594,6 +1594,9 @@ table.insert(UI.Billboards, {
 		{ Path = "Upgrade", Class = "GuiObject", Optional = true, Note = "« UPGRADE! » n'est pas montré" },
 		-- L-567 (Features.UnboxCounterV2) : le trèfle collé au début du compteur « ×N LUCK » (Halo et Rays compris).
 		{ Path = "Odds.LuckIcon", Class = "GuiObject", Optional = true, Note = "pas de trèfle devant le compteur de luck (L-567)" },
+		-- Cantin 09/12 (Features.UnboxRollOdds ; Config/Unbox.RollOdds) : « 1 IN N » de chaque objet du défilement d'objets
+		-- (le code écrit Text et Visible ; caché hors du défilement). Absent : un texte V0 construit par le code.
+		{ Path = "RollOdds", Class = "TextLabel", Optional = true, Note = "le « 1 IN N » du défilement est un texte V0 du code" },
 	} :: { Element },
 })
 -- L-567 point 1 (Features.RarityVeil ; Controllers/Reveal/RarityVeil) : voile de rareté à l'éclatement du colis, chez

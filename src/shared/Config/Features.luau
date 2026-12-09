@@ -697,6 +697,16 @@ local Features = {
 	UnboxItemRoll = false,
 	-- Cantin (06/12) : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
 	UnboxItemRollDev = true,
+	-- Décision de Cantin (09/12, V0 validée), avec le défilement d'objets (UnboxItemRoll) : chaque objet qui défile montre
+	-- son « 1 IN N », calculé comme sur la carte de révélation (sa vraie chance dans sa zone, à l'échelle de la zone) ;
+	-- ils défilent du N le plus petit au plus grand, tous au plus celui de l'objet gagné, sauf l'objet de la feinte, plus
+	-- rare, qui s'arrête avec son « 1 IN N » en vue avant les objets rapides. Jamais le nom de la rareté avant la
+	-- révélation. Texte : BB_UnboxOdds.RollOdds (Contract/UI, facultatif ; absent : un texte V0 du code). Décoratif et
+	-- local (Shared/UnboxPlan.rollRise, Reveal/Unbox, Config/Unbox.RollOdds). Lu à chaque ouverture
+	-- (Config/LiveFeatures.Hot). Interrupteur PROD (partout) : false (règle C2) ; false = le défilement d'avant, exactement.
+	UnboxRollOdds = false,
+	-- Cantin (09/12) : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
+	UnboxRollOddsDev = true,
 	-- Retour de Cantin (08/12) : avec le défilement d'objets, la fumée de l'éclatement garde son impact puis dégage le
 	-- centre dès le premier objet ; la fumée posée sur les objets part sur les côtés, basse (Reveal/SmokeClear,
 	-- Config/Unbox.New.ItemRoll.SmokeClear). Décoratif et local. Lu à chaque ouverture (Config/LiveFeatures.Hot).
