@@ -1,0 +1,6094 @@
+{
+ "note": "Journal UI-010 (10/12/2026). Avant le premier déplacement. 405 cadres de premier niveau avant (dont 38 non touchés de la page 48, non listés). Remise en place : voir deplacements_retour.js. Page 48 (38 cadres) ajoutée avant son déplacement ; 668:377 et 668:452 passent ensuite à la Section Arbre.",
+ "total_avant": 405,
+ "non_listes": {
+  "page_id": "446:371",
+  "nombre": 0,
+  "raison": "page 48 rangée ensuite (UI-009 validée) : 38 entrées ajoutées avant leur déplacement"
+ },
+ "deplacements": [
+  {
+   "id": "1:2",
+   "nom": "Assets (images importées)",
+   "page_origine": {
+    "id": "0:1",
+    "nom": "Boutique"
+   },
+   "parent": "0:1",
+   "x": 0,
+   "y": 1200,
+   "destination": {
+    "page": "Old",
+    "section": "Images importées et générées (page Boutique)"
+   }
+  },
+  {
+   "id": "3:2",
+   "nom": "Composants",
+   "page_origine": {
+    "id": "0:1",
+    "nom": "Boutique"
+   },
+   "parent": "0:1",
+   "x": 0,
+   "y": -900,
+   "destination": {
+    "page": "Old",
+    "section": "(Section existante, reste au premier niveau)"
+   }
+  },
+  {
+   "id": "4:5",
+   "nom": "UI_RobuxShop — onglet Gamepasses (maquette)",
+   "page_origine": {
+    "id": "0:1",
+    "nom": "Boutique"
+   },
+   "parent": "0:1",
+   "x": 0,
+   "y": 0,
+   "destination": {
+    "page": "Old",
+    "section": "Premières maquettes (page Boutique) : Robux, HUD lobby, Rebirth, arbre, receleur v2, alerte vol — à vérifier"
+   }
+  },
+  {
+   "id": "8:82",
+   "nom": "UI_HUD — lobby (maquette)",
+   "page_origine": {
+    "id": "0:1",
+    "nom": "Boutique"
+   },
+   "parent": "0:1",
+   "x": 1300,
+   "y": 0,
+   "destination": {
+    "page": "Old",
+    "section": "Premières maquettes (page Boutique) : Robux, HUD lobby, Rebirth, arbre, receleur v2, alerte vol — à vérifier"
+   }
+  },
+  {
+   "id": "19:85",
+   "nom": "Assets — Index et Rebirth (images importées)",
+   "page_origine": {
+    "id": "0:1",
+    "nom": "Boutique"
+   },
+   "parent": "0:1",
+   "x": 0,
+   "y": 1420,
+   "destination": {
+    "page": "Old",
+    "section": "Images importées et générées (page Boutique)"
+   }
+  },
+  {
+   "id": "26:220",
+   "nom": "UI_Rebirth — renaissance 1 (maquette)",
+   "page_origine": {
+    "id": "0:1",
+    "nom": "Boutique"
+   },
+   "parent": "0:1",
+   "x": 1300,
+   "y": 1700,
+   "destination": {
+    "page": "Old",
+    "section": "Premières maquettes (page Boutique) : Robux, HUD lobby, Rebirth, arbre, receleur v2, alerte vol — à vérifier"
+   }
+  },
+  {
+   "id": "26:301",
+   "nom": "UI_Rebirth — bouton en 2 temps (maquette)",
+   "page_origine": {
+    "id": "0:1",
+    "nom": "Boutique"
+   },
+   "parent": "0:1",
+   "x": 1300,
+   "y": 2400,
+   "destination": {
+    "page": "Old",
+    "section": "Premières maquettes (page Boutique) : Robux, HUD lobby, Rebirth, arbre, receleur v2, alerte vol — à vérifier"
+   }
+  },
+  {
+   "id": "39:216",
+   "nom": "Composants — inventaire",
+   "page_origine": {
+    "id": "0:1",
+    "nom": "Boutique"
+   },
+   "parent": "0:1",
+   "x": 1495,
+   "y": -1280,
+   "destination": {
+    "page": "Old",
+    "section": "(Section existante, reste au premier niveau)"
+   }
+  },
+  {
+   "id": "46:1095",
+   "nom": "Noms proposés — arbre de compétences",
+   "page_origine": {
+    "id": "0:1",
+    "nom": "Boutique"
+   },
+   "parent": "0:1",
+   "x": 5780,
+   "y": 2700,
+   "destination": {
+    "page": "Old",
+    "section": "Premières maquettes (page Boutique) : Robux, HUD lobby, Rebirth, arbre, receleur v2, alerte vol — à vérifier"
+   }
+  },
+  {
+   "id": "48:748",
+   "nom": "UI_SkillTree — arbre hexagonal (maquette v3)",
+   "page_origine": {
+    "id": "0:1",
+    "nom": "Boutique"
+   },
+   "parent": "0:1",
+   "x": 3800,
+   "y": 2700,
+   "destination": {
+    "page": "Old",
+    "section": "Premières maquettes (page Boutique) : Robux, HUD lobby, Rebirth, arbre, receleur v2, alerte vol — à vérifier"
+   }
+  },
+  {
+   "id": "49:900",
+   "nom": "UI_SkillTree — ouverture d'une tuile (3 temps)",
+   "page_origine": {
+    "id": "0:1",
+    "nom": "Boutique"
+   },
+   "parent": "0:1",
+   "x": 3800,
+   "y": 3840,
+   "destination": {
+    "page": "Old",
+    "section": "Premières maquettes (page Boutique) : Robux, HUD lobby, Rebirth, arbre, receleur v2, alerte vol — à vérifier"
+   }
+  },
+  {
+   "id": "92:1382",
+   "nom": "UI_PawnShop v2 — PC 1920×1080 : dialogue avec le vendeur",
+   "page_origine": {
+    "id": "0:1",
+    "nom": "Boutique"
+   },
+   "parent": "0:1",
+   "x": 0,
+   "y": 8100,
+   "destination": {
+    "page": "Old",
+    "section": "Premières maquettes (page Boutique) : Robux, HUD lobby, Rebirth, arbre, receleur v2, alerte vol — à vérifier"
+   }
+  },
+  {
+   "id": "92:1416",
+   "nom": "UI_PawnShop v2 — PC : confirmation",
+   "page_origine": {
+    "id": "0:1",
+    "nom": "Boutique"
+   },
+   "parent": "0:1",
+   "x": 2100,
+   "y": 8100,
+   "destination": {
+    "page": "Old",
+    "section": "Premières maquettes (page Boutique) : Robux, HUD lobby, Rebirth, arbre, receleur v2, alerte vol — à vérifier"
+   }
+  },
+  {
+   "id": "93:1468",
+   "nom": "UI_PawnShop v2 — téléphone 844×390 : dialogue",
+   "page_origine": {
+    "id": "0:1",
+    "nom": "Boutique"
+   },
+   "parent": "0:1",
+   "x": 4200,
+   "y": 8100,
+   "destination": {
+    "page": "Old",
+    "section": "Premières maquettes (page Boutique) : Robux, HUD lobby, Rebirth, arbre, receleur v2, alerte vol — à vérifier"
+   }
+  },
+  {
+   "id": "94:1398",
+   "nom": "Noms proposés — receleur v2 (dialogue)",
+   "page_origine": {
+    "id": "0:1",
+    "nom": "Boutique"
+   },
+   "parent": "0:1",
+   "x": 5100,
+   "y": 8100,
+   "destination": {
+    "page": "Old",
+    "section": "Premières maquettes (page Boutique) : Robux, HUD lobby, Rebirth, arbre, receleur v2, alerte vol — à vérifier"
+   }
+  },
+  {
+   "id": "99:1398",
+   "nom": "UI_TheftAlert v3 — PC 1920×1080",
+   "page_origine": {
+    "id": "0:1",
+    "nom": "Boutique"
+   },
+   "parent": "0:1",
+   "x": 0,
+   "y": 9480,
+   "destination": {
+    "page": "Old",
+    "section": "Premières maquettes (page Boutique) : Robux, HUD lobby, Rebirth, arbre, receleur v2, alerte vol — à vérifier"
+   }
+  },
+  {
+   "id": "100:1404",
+   "nom": "UI_TheftAlert v3 — téléphone 844×390",
+   "page_origine": {
+    "id": "0:1",
+    "nom": "Boutique"
+   },
+   "parent": "0:1",
+   "x": 2100,
+   "y": 9480,
+   "destination": {
+    "page": "Old",
+    "section": "Premières maquettes (page Boutique) : Robux, HUD lobby, Rebirth, arbre, receleur v2, alerte vol — à vérifier"
+   }
+  },
+  {
+   "id": "100:1433",
+   "nom": "Noms lus par le code — UI_TheftAlert v3",
+   "page_origine": {
+    "id": "0:1",
+    "nom": "Boutique"
+   },
+   "parent": "0:1",
+   "x": 3040,
+   "y": 9480,
+   "destination": {
+    "page": "Old",
+    "section": "Premières maquettes (page Boutique) : Robux, HUD lobby, Rebirth, arbre, receleur v2, alerte vol — à vérifier"
+   }
+  },
+  {
+   "id": "539:371",
+   "nom": "Generated Image",
+   "page_origine": {
+    "id": "0:1",
+    "nom": "Boutique"
+   },
+   "parent": "0:1",
+   "x": 6548,
+   "y": -1280,
+   "destination": {
+    "page": "Old",
+    "section": "Images importées et générées (page Boutique)"
+   }
+  },
+  {
+   "id": "539:372",
+   "nom": "Generated Image",
+   "page_origine": {
+    "id": "0:1",
+    "nom": "Boutique"
+   },
+   "parent": "0:1",
+   "x": 7612,
+   "y": -1280,
+   "destination": {
+    "page": "Old",
+    "section": "Images importées et générées (page Boutique)"
+   }
+  },
+  {
+   "id": "539:373",
+   "nom": "Generated Image",
+   "page_origine": {
+    "id": "0:1",
+    "nom": "Boutique"
+   },
+   "parent": "0:1",
+   "x": 8676,
+   "y": -1280,
+   "destination": {
+    "page": "Old",
+    "section": "Images importées et générées (page Boutique)"
+   }
+  },
+  {
+   "id": "539:374",
+   "nom": "Generated Image",
+   "page_origine": {
+    "id": "0:1",
+    "nom": "Boutique"
+   },
+   "parent": "0:1",
+   "x": 9740,
+   "y": -1280,
+   "destination": {
+    "page": "Old",
+    "section": "Images importées et générées (page Boutique)"
+   }
+  },
+  {
+   "id": "539:375",
+   "nom": "Generated Image",
+   "page_origine": {
+    "id": "0:1",
+    "nom": "Boutique"
+   },
+   "parent": "0:1",
+   "x": 10804,
+   "y": -1280,
+   "destination": {
+    "page": "Old",
+    "section": "Images importées et générées (page Boutique)"
+   }
+  },
+  {
+   "id": "539:376",
+   "nom": "Generated Image",
+   "page_origine": {
+    "id": "0:1",
+    "nom": "Boutique"
+   },
+   "parent": "0:1",
+   "x": 11868,
+   "y": -1280,
+   "destination": {
+    "page": "Old",
+    "section": "Images importées et générées (page Boutique)"
+   }
+  },
+  {
+   "id": "539:377",
+   "nom": "Generated Image",
+   "page_origine": {
+    "id": "0:1",
+    "nom": "Boutique"
+   },
+   "parent": "0:1",
+   "x": 12932,
+   "y": -1280,
+   "destination": {
+    "page": "Old",
+    "section": "Images importées et générées (page Boutique)"
+   }
+  },
+  {
+   "id": "539:378",
+   "nom": "Generated Image",
+   "page_origine": {
+    "id": "0:1",
+    "nom": "Boutique"
+   },
+   "parent": "0:1",
+   "x": 13996,
+   "y": -1280,
+   "destination": {
+    "page": "Old",
+    "section": "Images importées et générées (page Boutique)"
+   }
+  },
+  {
+   "id": "539:379",
+   "nom": "Generated Image",
+   "page_origine": {
+    "id": "0:1",
+    "nom": "Boutique"
+   },
+   "parent": "0:1",
+   "x": 15060,
+   "y": -1280,
+   "destination": {
+    "page": "Old",
+    "section": "Images importées et générées (page Boutique)"
+   }
+  },
+  {
+   "id": "105:369",
+   "nom": "00 BRIQUES : composants communs",
+   "page_origine": {
+    "id": "103:1404",
+    "nom": "00 Briques"
+   },
+   "parent": "103:1404",
+   "x": 0,
+   "y": -320,
+   "destination": {
+    "page": "Actuel",
+    "section": "Briques : titre et notes"
+   }
+  },
+  {
+   "id": "105:370",
+   "nom": "Mesurés sur les 3 fiches Break and Steal an Egg (texte de note)",
+   "page_origine": {
+    "id": "103:1404",
+    "nom": "00 Briques"
+   },
+   "parent": "103:1404",
+   "x": 0,
+   "y": -220,
+   "destination": {
+    "page": "Actuel",
+    "section": "Briques : titre et notes"
+   }
+  },
+  {
+   "id": "105:371",
+   "nom": "Titres en relief",
+   "page_origine": {
+    "id": "103:1404",
+    "nom": "00 Briques"
+   },
+   "parent": "103:1404",
+   "x": 0,
+   "y": 0,
+   "destination": {
+    "page": "Actuel",
+    "section": "(Section existante, reste au premier niveau)"
+   }
+  },
+  {
+   "id": "105:380",
+   "nom": "Boutons",
+   "page_origine": {
+    "id": "103:1404",
+    "nom": "00 Briques"
+   },
+   "parent": "103:1404",
+   "x": 0,
+   "y": 640,
+   "destination": {
+    "page": "Actuel",
+    "section": "(Section existante, reste au premier niveau)"
+   }
+  },
+  {
+   "id": "105:636",
+   "nom": "Étiquettes de rareté",
+   "page_origine": {
+    "id": "103:1404",
+    "nom": "00 Briques"
+   },
+   "parent": "103:1404",
+   "x": 0,
+   "y": 1700,
+   "destination": {
+    "page": "Actuel",
+    "section": "(Section existante, reste au premier niveau)"
+   }
+  },
+  {
+   "id": "106:901",
+   "nom": "Cartes d'objet",
+   "page_origine": {
+    "id": "103:1404",
+    "nom": "00 Briques"
+   },
+   "parent": "103:1404",
+   "x": 0,
+   "y": 2600,
+   "destination": {
+    "page": "Actuel",
+    "section": "(Section existante, reste au premier niveau)"
+   }
+  },
+  {
+   "id": "106:1436",
+   "nom": "Fenêtre et onglets",
+   "page_origine": {
+    "id": "103:1404",
+    "nom": "00 Briques"
+   },
+   "parent": "103:1404",
+   "x": 0,
+   "y": 4580,
+   "destination": {
+    "page": "Actuel",
+    "section": "(Section existante, reste au premier niveau)"
+   }
+  },
+  {
+   "id": "106:2752",
+   "nom": "Fiche des animations",
+   "page_origine": {
+    "id": "103:1404",
+    "nom": "00 Briques"
+   },
+   "parent": "103:1404",
+   "x": 0,
+   "y": 6980,
+   "destination": {
+    "page": "Actuel",
+    "section": "(Section existante, reste au premier niveau)"
+   }
+  },
+  {
+   "id": "106:4181",
+   "nom": "Exemple monté",
+   "page_origine": {
+    "id": "103:1404",
+    "nom": "00 Briques"
+   },
+   "parent": "103:1404",
+   "x": 0,
+   "y": 8400,
+   "destination": {
+    "page": "Actuel",
+    "section": "(Section existante, reste au premier niveau)"
+   }
+  },
+  {
+   "id": "103:1406",
+   "nom": "OLD : anciens écrans (plus dans le jeu)",
+   "page_origine": {
+    "id": "103:1405",
+    "nom": "Old"
+   },
+   "parent": "103:1405",
+   "x": 0,
+   "y": -400,
+   "destination": {
+    "page": "Old",
+    "section": "Anciens écrans remplacés (index v1, inventaire, barre du bas, receleur v1, arbre v1)"
+   }
+  },
+  {
+   "id": "103:1407",
+   "nom": "Rangé le 2026-11-15 (note)",
+   "page_origine": {
+    "id": "103:1405",
+    "nom": "Old"
+   },
+   "parent": "103:1405",
+   "x": 0,
+   "y": -300,
+   "destination": {
+    "page": "Old",
+    "section": "Anciens écrans remplacés (index v1, inventaire, barre du bas, receleur v1, arbre v1)"
+   }
+  },
+  {
+   "id": "24:94",
+   "nom": "UI_Index — zone 1 (maquette)",
+   "page_origine": {
+    "id": "103:1405",
+    "nom": "Old"
+   },
+   "parent": "103:1405",
+   "x": 0,
+   "y": 0,
+   "destination": {
+    "page": "Old",
+    "section": "Anciens écrans remplacés (index v1, inventaire, barre du bas, receleur v1, arbre v1)"
+   }
+  },
+  {
+   "id": "38:216",
+   "nom": "Assets — Inventaire (images importées)",
+   "page_origine": {
+    "id": "103:1405",
+    "nom": "Old"
+   },
+   "parent": "103:1405",
+   "x": 0,
+   "y": 824,
+   "destination": {
+    "page": "Old",
+    "section": "Anciens écrans remplacés (index v1, inventaire, barre du bas, receleur v1, arbre v1)"
+   }
+  },
+  {
+   "id": "41:218",
+   "nom": "UI_HUD + UI_Hotbar — inventaire (maquette) — remplacée par la v2",
+   "page_origine": {
+    "id": "103:1405",
+    "nom": "Old"
+   },
+   "parent": "103:1405",
+   "x": 0,
+   "y": 1144,
+   "destination": {
+    "page": "Old",
+    "section": "Anciens écrans remplacés (index v1, inventaire, barre du bas, receleur v1, arbre v1)"
+   }
+  },
+  {
+   "id": "42:277",
+   "nom": "UI_Inventory — objets (maquette) — remplacée par la v2",
+   "page_origine": {
+    "id": "103:1405",
+    "nom": "Old"
+   },
+   "parent": "103:1405",
+   "x": 0,
+   "y": 2384,
+   "destination": {
+    "page": "Old",
+    "section": "Anciens écrans remplacés (index v1, inventaire, barre du bas, receleur v1, arbre v1)"
+   }
+  },
+  {
+   "id": "43:384",
+   "nom": "Noms proposés — HUD et barre — remplacée par la v2",
+   "page_origine": {
+    "id": "103:1405",
+    "nom": "Old"
+   },
+   "parent": "103:1405",
+   "x": 0,
+   "y": 3208,
+   "destination": {
+    "page": "Old",
+    "section": "Anciens écrans remplacés (index v1, inventaire, barre du bas, receleur v1, arbre v1)"
+   }
+  },
+  {
+   "id": "43:387",
+   "nom": "Noms proposés — inventaire — remplacée par la v2",
+   "page_origine": {
+    "id": "103:1405",
+    "nom": "Old"
+   },
+   "parent": "103:1405",
+   "x": 0,
+   "y": 3661,
+   "destination": {
+    "page": "Old",
+    "section": "Anciens écrans remplacés (index v1, inventaire, barre du bas, receleur v1, arbre v1)"
+   }
+  },
+  {
+   "id": "46:402",
+   "nom": "UI_SkillTree — v1 en lignes",
+   "page_origine": {
+    "id": "103:1405",
+    "nom": "Old"
+   },
+   "parent": "103:1405",
+   "x": 0,
+   "y": 4138,
+   "destination": {
+    "page": "Old",
+    "section": "Anciens écrans remplacés (index v1, inventaire, barre du bas, receleur v1, arbre v1)"
+   }
+  },
+  {
+   "id": "67:1018",
+   "nom": "UI_Inventory v3 — PC 1920×1080 (maquette, onglets)",
+   "page_origine": {
+    "id": "103:1405",
+    "nom": "Old"
+   },
+   "parent": "103:1405",
+   "x": 0,
+   "y": 4962,
+   "destination": {
+    "page": "Old",
+    "section": "Anciens écrans remplacés (index v1, inventaire, barre du bas, receleur v1, arbre v1)"
+   }
+  },
+  {
+   "id": "69:1294",
+   "nom": "UI_Inventory v3 — téléphone 844×390",
+   "page_origine": {
+    "id": "103:1405",
+    "nom": "Old"
+   },
+   "parent": "103:1405",
+   "x": 0,
+   "y": 6202,
+   "destination": {
+    "page": "Old",
+    "section": "Anciens écrans remplacés (index v1, inventaire, barre du bas, receleur v1, arbre v1)"
+   }
+  },
+  {
+   "id": "70:1574",
+   "nom": "Noms lus par le code — UI_Inventory v3 (onglets)",
+   "page_origine": {
+    "id": "103:1405",
+    "nom": "Old"
+   },
+   "parent": "103:1405",
+   "x": 0,
+   "y": 6752,
+   "destination": {
+    "page": "Old",
+    "section": "Anciens écrans remplacés (index v1, inventaire, barre du bas, receleur v1, arbre v1)"
+   }
+  },
+  {
+   "id": "83:1342",
+   "nom": "UI_HUD.Hotbar — PC (barre du bas) — non retenue",
+   "page_origine": {
+    "id": "103:1405",
+    "nom": "Old"
+   },
+   "parent": "103:1405",
+   "x": 0,
+   "y": 7865,
+   "destination": {
+    "page": "Old",
+    "section": "Anciens écrans remplacés (index v1, inventaire, barre du bas, receleur v1, arbre v1)"
+   }
+  },
+  {
+   "id": "83:1429",
+   "nom": "Hotbar — états d'une case — non retenue",
+   "page_origine": {
+    "id": "103:1405",
+    "nom": "Old"
+   },
+   "parent": "103:1405",
+   "x": 0,
+   "y": 9105,
+   "destination": {
+    "page": "Old",
+    "section": "Anciens écrans remplacés (index v1, inventaire, barre du bas, receleur v1, arbre v1)"
+   }
+  },
+  {
+   "id": "84:1350",
+   "nom": "UI_HUD.Hotbar — téléphone — non retenue",
+   "page_origine": {
+    "id": "103:1405",
+    "nom": "Old"
+   },
+   "parent": "103:1405",
+   "x": 0,
+   "y": 9525,
+   "destination": {
+    "page": "Old",
+    "section": "Anciens écrans remplacés (index v1, inventaire, barre du bas, receleur v1, arbre v1)"
+   }
+  },
+  {
+   "id": "84:1428",
+   "nom": "Noms lus par le code — UI_HUD.Hotbar — non retenue",
+   "page_origine": {
+    "id": "103:1405",
+    "nom": "Old"
+   },
+   "parent": "103:1405",
+   "x": 0,
+   "y": 10075,
+   "destination": {
+    "page": "Old",
+    "section": "Anciens écrans remplacés (index v1, inventaire, barre du bas, receleur v1, arbre v1)"
+   }
+  },
+  {
+   "id": "89:1462",
+   "nom": "UI_PawnShop — PC (receleur) — remplacée par la v2",
+   "page_origine": {
+    "id": "103:1405",
+    "nom": "Old"
+   },
+   "parent": "103:1405",
+   "x": 0,
+   "y": 10921,
+   "destination": {
+    "page": "Old",
+    "section": "Anciens écrans remplacés (index v1, inventaire, barre du bas, receleur v1, arbre v1)"
+   }
+  },
+  {
+   "id": "89:2015",
+   "nom": "UI_PawnShop — confirmation — remplacée par la v2",
+   "page_origine": {
+    "id": "103:1405",
+    "nom": "Old"
+   },
+   "parent": "103:1405",
+   "x": 0,
+   "y": 12161,
+   "destination": {
+    "page": "Old",
+    "section": "Anciens écrans remplacés (index v1, inventaire, barre du bas, receleur v1, arbre v1)"
+   }
+  },
+  {
+   "id": "89:2392",
+   "nom": "UI_PawnShop — téléphone — remplacée par la v2",
+   "page_origine": {
+    "id": "103:1405",
+    "nom": "Old"
+   },
+   "parent": "103:1405",
+   "x": 0,
+   "y": 13401,
+   "destination": {
+    "page": "Old",
+    "section": "Anciens écrans remplacés (index v1, inventaire, barre du bas, receleur v1, arbre v1)"
+   }
+  },
+  {
+   "id": "90:1382",
+   "nom": "Noms proposés — UI_PawnShop (receleur) — remplacée par la v2",
+   "page_origine": {
+    "id": "103:1405",
+    "nom": "Old"
+   },
+   "parent": "103:1405",
+   "x": 0,
+   "y": 13951,
+   "destination": {
+    "page": "Old",
+    "section": "Anciens écrans remplacés (index v1, inventaire, barre du bas, receleur v1, arbre v1)"
+   }
+  },
+  {
+   "id": "103:1408",
+   "nom": "Composants archivés (inventaire, barre du bas, arbre v1, index v1)",
+   "page_origine": {
+    "id": "103:1405",
+    "nom": "Old"
+   },
+   "parent": "103:1405",
+   "x": 2400,
+   "y": 0,
+   "destination": {
+    "page": "Old",
+    "section": "(Section existante, reste au premier niveau)"
+   }
+  },
+  {
+   "id": "103:1453",
+   "nom": "Assets — icônes des objets (images importées)",
+   "page_origine": {
+    "id": "103:1409",
+    "nom": "20 Index et Exposés"
+   },
+   "parent": "103:1409",
+   "x": 0,
+   "y": -400,
+   "destination": {
+    "page": "Old",
+    "section": "Index et Exposés (maquettes 15-16/11) — à vérifier"
+   }
+  },
+  {
+   "id": "105:507",
+   "nom": "UI_Index v4 — PC 1920×1080 (zone 2, page 2/2)",
+   "page_origine": {
+    "id": "103:1409",
+    "nom": "20 Index et Exposés"
+   },
+   "parent": "103:1409",
+   "x": 0,
+   "y": 0,
+   "destination": {
+    "page": "Old",
+    "section": "Index et Exposés (maquettes 15-16/11) — à vérifier"
+   }
+  },
+  {
+   "id": "106:369",
+   "nom": "UI_Index v4 — téléphone 844×390 (zone 2, page 1/2)",
+   "page_origine": {
+    "id": "103:1409",
+    "nom": "20 Index et Exposés"
+   },
+   "parent": "103:1409",
+   "x": 2100,
+   "y": 0,
+   "destination": {
+    "page": "Old",
+    "section": "Index et Exposés (maquettes 15-16/11) — à vérifier"
+   }
+  },
+  {
+   "id": "106:1279",
+   "nom": "UI_Displayed — PC 1920×1080 (panneau ouvert)",
+   "page_origine": {
+    "id": "103:1409",
+    "nom": "20 Index et Exposés"
+   },
+   "parent": "103:1409",
+   "x": 0,
+   "y": 1550,
+   "destination": {
+    "page": "Old",
+    "section": "Index et Exposés (maquettes 15-16/11) — à vérifier"
+   }
+  },
+  {
+   "id": "106:2677",
+   "nom": "UI_Displayed — téléphone 844×390 (panneau ouvert)",
+   "page_origine": {
+    "id": "103:1409",
+    "nom": "20 Index et Exposés"
+   },
+   "parent": "103:1409",
+   "x": 2100,
+   "y": 1550,
+   "destination": {
+    "page": "Old",
+    "section": "Index et Exposés (maquettes 15-16/11) — à vérifier"
+   }
+  },
+  {
+   "id": "106:11389",
+   "nom": "Noms lus par le code — UI_Index v4",
+   "page_origine": {
+    "id": "103:1409",
+    "nom": "20 Index et Exposés"
+   },
+   "parent": "103:1409",
+   "x": 2100,
+   "y": 450,
+   "destination": {
+    "page": "Old",
+    "section": "Index et Exposés (maquettes 15-16/11) — à vérifier"
+   }
+  },
+  {
+   "id": "106:11405",
+   "nom": "Noms lus par le code — UI_Displayed",
+   "page_origine": {
+    "id": "103:1409",
+    "nom": "20 Index et Exposés"
+   },
+   "parent": "103:1409",
+   "x": 2100,
+   "y": 2250,
+   "destination": {
+    "page": "Old",
+    "section": "Index et Exposés (maquettes 15-16/11) — à vérifier"
+   }
+  },
+  {
+   "id": "136:719",
+   "nom": "UI_Index — ouverture (images clés)",
+   "page_origine": {
+    "id": "103:1409",
+    "nom": "20 Index et Exposés"
+   },
+   "parent": "103:1409",
+   "x": 3100,
+   "y": 0,
+   "destination": {
+    "page": "Old",
+    "section": "Index et Exposés (maquettes 15-16/11) — à vérifier"
+   }
+  },
+  {
+   "id": "136:1791",
+   "nom": "UI_Index — survol, clic, récompense (images clés)",
+   "page_origine": {
+    "id": "103:1409",
+    "nom": "20 Index et Exposés"
+   },
+   "parent": "103:1409",
+   "x": 3100,
+   "y": 533,
+   "destination": {
+    "page": "Old",
+    "section": "Index et Exposés (maquettes 15-16/11) — à vérifier"
+   }
+  },
+  {
+   "id": "142:621",
+   "nom": "UI_Index — illustrations des zones dans ZoneArt (recadrage)",
+   "page_origine": {
+    "id": "103:1409",
+    "nom": "20 Index et Exposés"
+   },
+   "parent": "103:1409",
+   "x": 0,
+   "y": 2700,
+   "destination": {
+    "page": "Old",
+    "section": "Index et Exposés (maquettes 15-16/11) — à vérifier"
+   }
+  },
+  {
+   "id": "162:633",
+   "nom": "UI_Displayed — ouverture (images clés)",
+   "page_origine": {
+    "id": "103:1409",
+    "nom": "20 Index et Exposés"
+   },
+   "parent": "103:1409",
+   "x": 3100,
+   "y": 1550,
+   "destination": {
+    "page": "Old",
+    "section": "Index et Exposés (maquettes 15-16/11) — à vérifier"
+   }
+  },
+  {
+   "id": "106:486",
+   "nom": "Brouillons locaux (à remplacer par les briques de 00 Briques)",
+   "page_origine": {
+    "id": "103:1415",
+    "nom": "10 Boutiques"
+   },
+   "parent": "103:1415",
+   "x": -1400,
+   "y": 0,
+   "destination": {
+    "page": "Old",
+    "section": "(Section existante, reste au premier niveau)"
+   }
+  },
+  {
+   "id": "106:555",
+   "nom": "Images importées (boutiques)",
+   "page_origine": {
+    "id": "103:1415",
+    "nom": "10 Boutiques"
+   },
+   "parent": "103:1415",
+   "x": -1400,
+   "y": 1100,
+   "destination": {
+    "page": "Old",
+    "section": "(Section existante, reste au premier niveau)"
+   }
+  },
+  {
+   "id": "106:3830",
+   "nom": "UI_WeaponShop",
+   "page_origine": {
+    "id": "103:1415",
+    "nom": "10 Boutiques"
+   },
+   "parent": "103:1415",
+   "x": 0,
+   "y": 0,
+   "destination": {
+    "page": "Old",
+    "section": "(Section existante, reste au premier niveau)"
+   }
+  },
+  {
+   "id": "106:10750",
+   "nom": "UI_AuraShop",
+   "page_origine": {
+    "id": "103:1415",
+    "nom": "10 Boutiques"
+   },
+   "parent": "103:1415",
+   "x": 0,
+   "y": 2500,
+   "destination": {
+    "page": "Old",
+    "section": "(Section existante, reste au premier niveau)"
+   }
+  },
+  {
+   "id": "108:2539",
+   "nom": "UI_RobuxShop",
+   "page_origine": {
+    "id": "103:1415",
+    "nom": "10 Boutiques"
+   },
+   "parent": "103:1415",
+   "x": 0,
+   "y": 5140,
+   "destination": {
+    "page": "Old",
+    "section": "(Section existante, reste au premier niveau)"
+   }
+  },
+  {
+   "id": "111:5169",
+   "nom": "UI_DiamondShop (nouvel écran)",
+   "page_origine": {
+    "id": "103:1415",
+    "nom": "10 Boutiques"
+   },
+   "parent": "103:1415",
+   "x": 0,
+   "y": 10200,
+   "destination": {
+    "page": "Old",
+    "section": "(Section existante, reste au premier niveau)"
+   }
+  },
+  {
+   "id": "199:4143",
+   "nom": "Boutique clément — effets (TikTok 2026-11-21)",
+   "page_origine": {
+    "id": "103:1415",
+    "nom": "10 Boutiques"
+   },
+   "parent": "103:1415",
+   "x": 6895,
+   "y": 164,
+   "destination": {
+    "page": "Old",
+    "section": "Boutiques : effets TikTok — à vérifier"
+   }
+  },
+  {
+   "id": "265:2815",
+   "nom": "Gamepasses — icônes échelles ×2 → ×16 (proposition 2026-11-21)",
+   "page_origine": {
+    "id": "103:1415",
+    "nom": "10 Boutiques"
+   },
+   "parent": "103:1415",
+   "x": 9000,
+   "y": 164,
+   "destination": {
+    "page": "Old",
+    "section": "(Section existante, reste au premier niveau)"
+   }
+  },
+  {
+   "id": "106:556",
+   "nom": "_Icônes importées",
+   "page_origine": {
+    "id": "103:1428",
+    "nom": "30 HUD, tapis, poursuite"
+   },
+   "parent": "103:1428",
+   "x": -1400,
+   "y": 0,
+   "destination": {
+    "page": "Old",
+    "section": "HUD, tapis, poursuite (maquettes 15-21/11) — à vérifier"
+   }
+  },
+  {
+   "id": "106:557",
+   "nom": "1 · HUD au repos (lobby, base)",
+   "page_origine": {
+    "id": "103:1428",
+    "nom": "30 HUD, tapis, poursuite"
+   },
+   "parent": "103:1428",
+   "x": 0,
+   "y": 0,
+   "destination": {
+    "page": "Old",
+    "section": "HUD, tapis, poursuite (maquettes 15-21/11) — à vérifier"
+   }
+  },
+  {
+   "id": "106:1621",
+   "nom": "2 · Petites icônes du haut à gauche (Rewards, Invite, Settings)",
+   "page_origine": {
+    "id": "103:1428",
+    "nom": "30 HUD, tapis, poursuite"
+   },
+   "parent": "103:1428",
+   "x": 0,
+   "y": 1564,
+   "destination": {
+    "page": "Old",
+    "section": "HUD, tapis, poursuite (maquettes 15-21/11) — à vérifier"
+   }
+  },
+  {
+   "id": "106:2070",
+   "nom": "3 · Sur un tapis",
+   "page_origine": {
+    "id": "103:1428",
+    "nom": "30 HUD, tapis, poursuite"
+   },
+   "parent": "103:1428",
+   "x": 0,
+   "y": 3652,
+   "destination": {
+    "page": "Old",
+    "section": "HUD, tapis, poursuite (maquettes 15-21/11) — à vérifier"
+   }
+  },
+  {
+   "id": "106:2993",
+   "nom": "4 · Dans le couloir des magasins",
+   "page_origine": {
+    "id": "103:1428",
+    "nom": "30 HUD, tapis, poursuite"
+   },
+   "parent": "103:1428",
+   "x": 0,
+   "y": 6378,
+   "destination": {
+    "page": "Old",
+    "section": "HUD, tapis, poursuite (maquettes 15-21/11) — à vérifier"
+   }
+  },
+  {
+   "id": "106:3458",
+   "nom": "5 · Juste après un achat",
+   "page_origine": {
+    "id": "103:1428",
+    "nom": "30 HUD, tapis, poursuite"
+   },
+   "parent": "103:1428",
+   "x": 0,
+   "y": 8336,
+   "destination": {
+    "page": "Old",
+    "section": "HUD, tapis, poursuite (maquettes 15-21/11) — à vérifier"
+   }
+  },
+  {
+   "id": "106:5046",
+   "nom": "6 · Poursuite",
+   "page_origine": {
+    "id": "103:1428",
+    "nom": "30 HUD, tapis, poursuite"
+   },
+   "parent": "103:1428",
+   "x": 0,
+   "y": 10244,
+   "destination": {
+    "page": "Old",
+    "section": "HUD, tapis, poursuite (maquettes 15-21/11) — à vérifier"
+   }
+  },
+  {
+   "id": "106:6010",
+   "nom": "7 · Arrivée en zone safe",
+   "page_origine": {
+    "id": "103:1428",
+    "nom": "30 HUD, tapis, poursuite"
+   },
+   "parent": "103:1428",
+   "x": 0,
+   "y": 12652,
+   "destination": {
+    "page": "Old",
+    "section": "HUD, tapis, poursuite (maquettes 15-21/11) — à vérifier"
+   }
+  },
+  {
+   "id": "106:10453",
+   "nom": "8 · Barre du bas (UI_Hotbar v3, sobre)",
+   "page_origine": {
+    "id": "103:1428",
+    "nom": "30 HUD, tapis, poursuite"
+   },
+   "parent": "103:1428",
+   "x": 0,
+   "y": 14680,
+   "destination": {
+    "page": "Old",
+    "section": "HUD, tapis, poursuite (maquettes 15-21/11) — à vérifier"
+   }
+  },
+  {
+   "id": "106:10614",
+   "nom": "9 · Noms lus par le code",
+   "page_origine": {
+    "id": "103:1428",
+    "nom": "30 HUD, tapis, poursuite"
+   },
+   "parent": "103:1428",
+   "x": 0,
+   "y": 16268,
+   "destination": {
+    "page": "Old",
+    "section": "HUD, tapis, poursuite (maquettes 15-21/11) — à vérifier"
+   }
+  },
+  {
+   "id": "132:6962",
+   "nom": "10 · Rattrapé : « CAUGHT! » (UI_Caught, nouvel écran)",
+   "page_origine": {
+    "id": "103:1428",
+    "nom": "30 HUD, tapis, poursuite"
+   },
+   "parent": "103:1428",
+   "x": 0,
+   "y": 18219,
+   "destination": {
+    "page": "Old",
+    "section": "HUD, tapis, poursuite (maquettes 15-21/11) — à vérifier"
+   }
+  },
+  {
+   "id": "132:9641",
+   "nom": "11 · Braquage : discret, puis repéré",
+   "page_origine": {
+    "id": "103:1428",
+    "nom": "30 HUD, tapis, poursuite"
+   },
+   "parent": "103:1428",
+   "x": 0,
+   "y": 20667,
+   "destination": {
+    "page": "Old",
+    "section": "HUD, tapis, poursuite (maquettes 15-21/11) — à vérifier"
+   }
+  },
+  {
+   "id": "134:369",
+   "nom": "12 · « ITEM SECURED! » devient une carte d’objet (UI_Escape)",
+   "page_origine": {
+    "id": "103:1428",
+    "nom": "30 HUD, tapis, poursuite"
+   },
+   "parent": "103:1428",
+   "x": 0,
+   "y": 22695,
+   "destination": {
+    "page": "Old",
+    "section": "HUD, tapis, poursuite (maquettes 15-21/11) — à vérifier"
+   }
+  },
+  {
+   "id": "135:805",
+   "nom": "13 · Les gains ponctuels volent jusqu’au compteur",
+   "page_origine": {
+    "id": "103:1428",
+    "nom": "30 HUD, tapis, poursuite"
+   },
+   "parent": "103:1428",
+   "x": 0,
+   "y": 24893,
+   "destination": {
+    "page": "Old",
+    "section": "HUD, tapis, poursuite (maquettes 15-21/11) — à vérifier"
+   }
+  },
+  {
+   "id": "210:369",
+   "nom": "Boutons x2 SPEED et zZz — d'après la 2e vidéo (2026-11-21)",
+   "page_origine": {
+    "id": "103:1428",
+    "nom": "30 HUD, tapis, poursuite"
+   },
+   "parent": "103:1428",
+   "x": 5026,
+   "y": 652,
+   "destination": {
+    "page": "Old",
+    "section": "HUD, tapis, poursuite (maquettes 15-21/11) — à vérifier"
+   }
+  },
+  {
+   "id": "244:371",
+   "nom": "Titre — Écrans du jeu (StarterGui)",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 0,
+   "y": -300,
+   "destination": {
+    "page": "Actuel",
+    "section": "HUD, bandeaux et annonces"
+   }
+  },
+  {
+   "id": "244:372",
+   "nom": "Titre — Billboards BB_*",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 0,
+   "y": 6535,
+   "destination": {
+    "page": "Actuel",
+    "section": "Billboards BB_*"
+   }
+  },
+  {
+   "id": "244:373",
+   "nom": "Titre — Tableaux des scores, enseignes",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 0,
+   "y": 7255,
+   "destination": {
+    "page": "Actuel",
+    "section": "Tableaux, enseignes et cartes de rareté"
+   }
+  },
+  {
+   "id": "247:4",
+   "nom": "UI_Hotbar",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 2119,
+   "y": 0,
+   "destination": {
+    "page": "Actuel",
+    "section": "HUD, bandeaux et annonces"
+   }
+  },
+  {
+   "id": "247:266",
+   "nom": "UI_Notify",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 6357,
+   "y": 0,
+   "destination": {
+    "page": "Actuel",
+    "section": "HUD, bandeaux et annonces"
+   }
+  },
+  {
+   "id": "247:370",
+   "nom": "UI_Toast",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 8476,
+   "y": 0,
+   "destination": {
+    "page": "Actuel",
+    "section": "HUD, bandeaux et annonces"
+   }
+  },
+  {
+   "id": "247:376",
+   "nom": "UI_ZoneBanner",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 10595,
+   "y": 0,
+   "destination": {
+    "page": "Actuel",
+    "section": "HUD, bandeaux et annonces"
+   }
+  },
+  {
+   "id": "247:408",
+   "nom": "UI_PawnShop",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 8476,
+   "y": 1279,
+   "destination": {
+    "page": "Actuel",
+    "section": "Boutiques"
+   }
+  },
+  {
+   "id": "248:465",
+   "nom": "UI_Admin",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 10595,
+   "y": 2558,
+   "destination": {
+    "page": "Actuel",
+    "section": "Fenêtres et menus"
+   }
+  },
+  {
+   "id": "248:712",
+   "nom": "UI_Chase",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 0,
+   "y": 3837,
+   "destination": {
+    "page": "Actuel",
+    "section": "Poursuite, vol, tutoriel et ouverture"
+   }
+  },
+  {
+   "id": "248:729",
+   "nom": "UI_Escape",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 2119,
+   "y": 3837,
+   "destination": {
+    "page": "Actuel",
+    "section": "Poursuite, vol, tutoriel et ouverture"
+   }
+  },
+  {
+   "id": "248:745",
+   "nom": "UI_TheftAlert",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 4238,
+   "y": 3837,
+   "destination": {
+    "page": "Actuel",
+    "section": "Poursuite, vol, tutoriel et ouverture"
+   }
+  },
+  {
+   "id": "248:783",
+   "nom": "UI_EventBanner",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 6357,
+   "y": 3837,
+   "destination": {
+    "page": "Actuel",
+    "section": "HUD, bandeaux et annonces"
+   }
+  },
+  {
+   "id": "248:806",
+   "nom": "UI_Announce",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 8476,
+   "y": 3837,
+   "destination": {
+    "page": "Actuel",
+    "section": "HUD, bandeaux et annonces"
+   }
+  },
+  {
+   "id": "248:898",
+   "nom": "UI_TutorialFocus",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 2119,
+   "y": 5116,
+   "destination": {
+    "page": "Actuel",
+    "section": "Poursuite, vol, tutoriel et ouverture"
+   }
+  },
+  {
+   "id": "248:906",
+   "nom": "UI_Unbox",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 6357,
+   "y": 5116,
+   "destination": {
+    "page": "Actuel",
+    "section": "Poursuite, vol, tutoriel et ouverture"
+   }
+  },
+  {
+   "id": "248:908",
+   "nom": "UI_Veil",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 8476,
+   "y": 5116,
+   "destination": {
+    "page": "Actuel",
+    "section": "HUD, bandeaux et annonces"
+   }
+  },
+  {
+   "id": "248:910",
+   "nom": "UI_PurchaseGlow",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 10595,
+   "y": 5116,
+   "destination": {
+    "page": "Actuel",
+    "section": "HUD, bandeaux et annonces"
+   }
+  },
+  {
+   "id": "254:4",
+   "nom": "BB_AntiTheft",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 0,
+   "y": 6795,
+   "destination": {
+    "page": "Actuel",
+    "section": "Billboards BB_*"
+   }
+  },
+  {
+   "id": "254:17",
+   "nom": "BB_Box",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 320,
+   "y": 6795,
+   "destination": {
+    "page": "Actuel",
+    "section": "Billboards BB_*"
+   }
+  },
+  {
+   "id": "254:34",
+   "nom": "BB_Carry",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 616,
+   "y": 6795,
+   "destination": {
+    "page": "Actuel",
+    "section": "Billboards BB_*"
+   }
+  },
+  {
+   "id": "254:49",
+   "nom": "BB_Gain",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 1056,
+   "y": 6795,
+   "destination": {
+    "page": "Actuel",
+    "section": "Billboards BB_*"
+   }
+  },
+  {
+   "id": "254:59",
+   "nom": "BB_GuardShout",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 1326,
+   "y": 6795,
+   "destination": {
+    "page": "Old",
+    "section": "Copie de Studio 21/11 : Réglages (maquettes) et billboards hors contrat — à vérifier"
+   }
+  },
+  {
+   "id": "254:74",
+   "nom": "BB_HeldIncome",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 1776,
+   "y": 6795,
+   "destination": {
+    "page": "Actuel",
+    "section": "Billboards BB_*"
+   }
+  },
+  {
+   "id": "254:80",
+   "nom": "BB_Item",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 2022,
+   "y": 6795,
+   "destination": {
+    "page": "Actuel",
+    "section": "Billboards BB_*"
+   }
+  },
+  {
+   "id": "254:100",
+   "nom": "BB_PawnTalk",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 2462,
+   "y": 6795,
+   "destination": {
+    "page": "Actuel",
+    "section": "Billboards BB_*"
+   }
+  },
+  {
+   "id": "254:105",
+   "nom": "BB_Rarest",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 3002,
+   "y": 6795,
+   "destination": {
+    "page": "Old",
+    "section": "Copie de Studio 21/11 : Réglages (maquettes) et billboards hors contrat — à vérifier"
+   }
+  },
+  {
+   "id": "254:138",
+   "nom": "BB_RarestDisplay",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 3562,
+   "y": 6795,
+   "destination": {
+    "page": "Actuel",
+    "section": "Billboards BB_*"
+   }
+  },
+  {
+   "id": "254:163",
+   "nom": "BB_Reveal",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 4322,
+   "y": 6795,
+   "destination": {
+    "page": "Actuel",
+    "section": "Billboards BB_*"
+   }
+  },
+  {
+   "id": "254:197",
+   "nom": "BB_ShelfOpen",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 4722,
+   "y": 6795,
+   "destination": {
+    "page": "Actuel",
+    "section": "Billboards BB_*"
+   }
+  },
+  {
+   "id": "254:209",
+   "nom": "BB_ShopInfo",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 5142,
+   "y": 6795,
+   "destination": {
+    "page": "Actuel",
+    "section": "Billboards BB_*"
+   }
+  },
+  {
+   "id": "254:242",
+   "nom": "BB_StoreInfo",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 5702,
+   "y": 6795,
+   "destination": {
+    "page": "Actuel",
+    "section": "Billboards BB_*"
+   }
+  },
+  {
+   "id": "254:275",
+   "nom": "BB_TruckHP",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 6342,
+   "y": 6795,
+   "destination": {
+    "page": "Actuel",
+    "section": "Billboards BB_*"
+   }
+  },
+  {
+   "id": "254:284",
+   "nom": "BB_UnboxMark",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 7022,
+   "y": 6795,
+   "destination": {
+    "page": "Actuel",
+    "section": "Billboards BB_*"
+   }
+  },
+  {
+   "id": "254:290",
+   "nom": "BB_UnboxOdds",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 7214,
+   "y": 6795,
+   "destination": {
+    "page": "Actuel",
+    "section": "Billboards BB_*"
+   }
+  },
+  {
+   "id": "254:303",
+   "nom": "BB_UnboxWord",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 7574,
+   "y": 6795,
+   "destination": {
+    "page": "Actuel",
+    "section": "Billboards BB_*"
+   }
+  },
+  {
+   "id": "254:308",
+   "nom": "BB_Upgrade",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 7894,
+   "y": 6795,
+   "destination": {
+    "page": "Old",
+    "section": "Copie de Studio 21/11 : Réglages (maquettes) et billboards hors contrat — à vérifier"
+   }
+  },
+  {
+   "id": "254:322",
+   "nom": "BB_WindowHP",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 8284,
+   "y": 6795,
+   "destination": {
+    "page": "Actuel",
+    "section": "Billboards BB_*"
+   }
+  },
+  {
+   "id": "254:330",
+   "nom": "BB_Witness",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 8684,
+   "y": 6795,
+   "destination": {
+    "page": "Actuel",
+    "section": "Billboards BB_*"
+   }
+  },
+  {
+   "id": "254:351",
+   "nom": "BB_ZoneLabel",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 8876,
+   "y": 6795,
+   "destination": {
+    "page": "Actuel",
+    "section": "Billboards BB_*"
+   }
+  },
+  {
+   "id": "254:361",
+   "nom": "WS_AmountGui",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 10036,
+   "y": 6795,
+   "destination": {
+    "page": "Actuel",
+    "section": "Billboards BB_*"
+   }
+  },
+  {
+   "id": "254:373",
+   "nom": "WS_Show_BB_Box",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 10364,
+   "y": 6795,
+   "destination": {
+    "page": "Actuel",
+    "section": "Billboards BB_*"
+   }
+  },
+  {
+   "id": "254:388",
+   "nom": "WS_ShowLabel",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 10644,
+   "y": 6795,
+   "destination": {
+    "page": "Actuel",
+    "section": "Billboards BB_*"
+   }
+  },
+  {
+   "id": "254:398",
+   "nom": "WS_BB_OpenTimer",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 11044,
+   "y": 6795,
+   "destination": {
+    "page": "Actuel",
+    "section": "Billboards BB_*"
+   }
+  },
+  {
+   "id": "254:405",
+   "nom": "LB_Income",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 0,
+   "y": 7515,
+   "destination": {
+    "page": "Actuel",
+    "section": "Tableaux, enseignes et cartes de rareté"
+   }
+  },
+  {
+   "id": "254:449",
+   "nom": "LB_Speed",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 920,
+   "y": 7515,
+   "destination": {
+    "page": "Actuel",
+    "section": "Tableaux, enseignes et cartes de rareté"
+   }
+  },
+  {
+   "id": "254:491",
+   "nom": "SIGN_StoreReqSign",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 1840,
+   "y": 7515,
+   "destination": {
+    "page": "Actuel",
+    "section": "Tableaux, enseignes et cartes de rareté"
+   }
+  },
+  {
+   "id": "254:522",
+   "nom": "SIGN_UpgradeSign",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 2420,
+   "y": 7515,
+   "destination": {
+    "page": "Actuel",
+    "section": "Tableaux, enseignes et cartes de rareté"
+   }
+  },
+  {
+   "id": "254:562",
+   "nom": "AlertBadge",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 3000,
+   "y": 7515,
+   "destination": {
+    "page": "Actuel",
+    "section": "Tableaux, enseignes et cartes de rareté"
+   }
+  },
+  {
+   "id": "254:569",
+   "nom": "AntiTheftOverlay",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 3280,
+   "y": 7515,
+   "destination": {
+    "page": "Actuel",
+    "section": "Tableaux, enseignes et cartes de rareté"
+   }
+  },
+  {
+   "id": "254:630",
+   "nom": "CARD_Common",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 3800,
+   "y": 7515,
+   "destination": {
+    "page": "Actuel",
+    "section": "Tableaux, enseignes et cartes de rareté"
+   }
+  },
+  {
+   "id": "254:632",
+   "nom": "CARD_Uncommon",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 4180,
+   "y": 7515,
+   "destination": {
+    "page": "Actuel",
+    "section": "Tableaux, enseignes et cartes de rareté"
+   }
+  },
+  {
+   "id": "254:634",
+   "nom": "CARD_Rare",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 4560,
+   "y": 7515,
+   "destination": {
+    "page": "Actuel",
+    "section": "Tableaux, enseignes et cartes de rareté"
+   }
+  },
+  {
+   "id": "254:636",
+   "nom": "CARD_Epic",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 4940,
+   "y": 7515,
+   "destination": {
+    "page": "Actuel",
+    "section": "Tableaux, enseignes et cartes de rareté"
+   }
+  },
+  {
+   "id": "254:638",
+   "nom": "CARD_Legendary",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 5320,
+   "y": 7515,
+   "destination": {
+    "page": "Actuel",
+    "section": "Tableaux, enseignes et cartes de rareté"
+   }
+  },
+  {
+   "id": "254:640",
+   "nom": "CARD_Mythic",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 5700,
+   "y": 7515,
+   "destination": {
+    "page": "Actuel",
+    "section": "Tableaux, enseignes et cartes de rareté"
+   }
+  },
+  {
+   "id": "254:643",
+   "nom": "CARD_Secret",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 6080,
+   "y": 7515,
+   "destination": {
+    "page": "Actuel",
+    "section": "Tableaux, enseignes et cartes de rareté"
+   }
+  },
+  {
+   "id": "254:645",
+   "nom": "CARD_Divine",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 6460,
+   "y": 7515,
+   "destination": {
+    "page": "Actuel",
+    "section": "Tableaux, enseignes et cartes de rareté"
+   }
+  },
+  {
+   "id": "263:2886",
+   "nom": "LeftRail",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": -349,
+   "y": 347,
+   "destination": {
+    "page": "Actuel",
+    "section": "Boutons validés du HUD (Shop, Index, Upgrades, Display)"
+   }
+  },
+  {
+   "id": "263:2947",
+   "nom": "Frame 1_gleam_smooth_burst",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": -744,
+   "y": 349,
+   "destination": {
+    "page": "Actuel",
+    "section": "Boutons validés du HUD (Shop, Index, Upgrades, Display)"
+   }
+  },
+  {
+   "id": "262:371",
+   "nom": "Note — TopLeftRow",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 344,
+   "y": -45,
+   "destination": {
+    "page": "Actuel",
+    "section": "Boutons validés du HUD (Shop, Index, Upgrades, Display)"
+   }
+  },
+  {
+   "id": "263:3402",
+   "nom": "Group 1_smooth_gleam_burst_display_smooth_burst",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": -943,
+   "y": 349,
+   "destination": {
+    "page": "Actuel",
+    "section": "Boutons validés du HUD (Shop, Index, Upgrades, Display)"
+   }
+  },
+  {
+   "id": "270:4856",
+   "nom": "Group 1_smooth_gleam_burst_display_burst_smooth",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": -1077,
+   "y": 349,
+   "destination": {
+    "page": "Actuel",
+    "section": "Boutons validés du HUD (Shop, Index, Upgrades, Display)"
+   }
+  },
+  {
+   "id": "270:5004",
+   "nom": "Group 1_smooth_gleam_burst_display_burst_smooth",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": -1207,
+   "y": 349,
+   "destination": {
+    "page": "Actuel",
+    "section": "Boutons validés du HUD (Shop, Index, Upgrades, Display)"
+   }
+  },
+  {
+   "id": "270:5096",
+   "nom": "Group 1_smooth_gleam_burst_display_burst_smooth",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": -1335,
+   "y": 349,
+   "destination": {
+    "page": "Actuel",
+    "section": "Boutons validés du HUD (Shop, Index, Upgrades, Display)"
+   }
+  },
+  {
+   "id": "263:3612",
+   "nom": "Frame 1_gleam_smooth_burst_index",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": -744,
+   "y": 470,
+   "destination": {
+    "page": "Actuel",
+    "section": "Boutons validés du HUD (Shop, Index, Upgrades, Display)"
+   }
+  },
+  {
+   "id": "263:4083",
+   "nom": "_Icônes importées",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": -1171,
+   "y": -317,
+   "destination": {
+    "page": "Actuel",
+    "section": "Boutons validés du HUD (Shop, Index, Upgrades, Display)"
+   }
+  },
+  {
+   "id": "263:4368",
+   "nom": "Frame 1_gleam_smooth_burst_upgrades",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": -744,
+   "y": 591,
+   "destination": {
+    "page": "Actuel",
+    "section": "Boutons validés du HUD (Shop, Index, Upgrades, Display)"
+   }
+  },
+  {
+   "id": "282:4",
+   "nom": "UI_HUD",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 0,
+   "y": 0,
+   "destination": {
+    "page": "Actuel",
+    "section": "HUD, bandeaux et annonces"
+   }
+  },
+  {
+   "id": "282:495",
+   "nom": "UI_Displayed",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 4238,
+   "y": 0,
+   "destination": {
+    "page": "Actuel",
+    "section": "Fenêtres et menus"
+   }
+  },
+  {
+   "id": "282:715",
+   "nom": "UI_Wheel",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 10595,
+   "y": 1279,
+   "destination": {
+    "page": "Actuel",
+    "section": "Fenêtres et menus"
+   }
+  },
+  {
+   "id": "282:902",
+   "nom": "UI_Rebirth",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 4238,
+   "y": 2558,
+   "destination": {
+    "page": "Actuel",
+    "section": "Fenêtres et menus"
+   }
+  },
+  {
+   "id": "282:1381",
+   "nom": "UI_HelpInvite",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 10595,
+   "y": 3837,
+   "destination": {
+    "page": "Actuel",
+    "section": "Fenêtres et menus"
+   }
+  },
+  {
+   "id": "282:1429",
+   "nom": "UI_Tutorial",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 0,
+   "y": 5116,
+   "destination": {
+    "page": "Actuel",
+    "section": "Poursuite, vol, tutoriel et ouverture"
+   }
+  },
+  {
+   "id": "282:1461",
+   "nom": "UI_Offline",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 4238,
+   "y": 5116,
+   "destination": {
+    "page": "Actuel",
+    "section": "Fenêtres et menus"
+   }
+  },
+  {
+   "id": "283:4",
+   "nom": "UI_DiamondShop",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 2119,
+   "y": 1279,
+   "destination": {
+    "page": "Actuel",
+    "section": "Boutiques"
+   }
+  },
+  {
+   "id": "283:426",
+   "nom": "UI_Rewards",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 6357,
+   "y": 2558,
+   "destination": {
+    "page": "Actuel",
+    "section": "Fenêtres et menus"
+   }
+  },
+  {
+   "id": "284:4",
+   "nom": "UI_SkillTree",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 2119,
+   "y": 2558,
+   "destination": {
+    "page": "Actuel",
+    "section": "Fenêtres et menus"
+   }
+  },
+  {
+   "id": "285:4",
+   "nom": "UI_AuraShop",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 4238,
+   "y": 1279,
+   "destination": {
+    "page": "Actuel",
+    "section": "Boutiques"
+   }
+  },
+  {
+   "id": "285:664",
+   "nom": "UI_WeaponShop",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 6357,
+   "y": 1279,
+   "destination": {
+    "page": "Actuel",
+    "section": "Boutiques"
+   }
+  },
+  {
+   "id": "286:4",
+   "nom": "UI_RobuxShop_v2",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 0,
+   "y": 1279,
+   "destination": {
+    "page": "Actuel",
+    "section": "Boutiques"
+   }
+  },
+  {
+   "id": "287:4",
+   "nom": "UI_Index_v3",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 0,
+   "y": 2558,
+   "destination": {
+    "page": "Actuel",
+    "section": "Index"
+   }
+  },
+  {
+   "id": "294:4",
+   "nom": "Maquette Réglages — interrupteur et curseurs (22/11)",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 12714,
+   "y": 2558,
+   "destination": {
+    "page": "Old",
+    "section": "Copie de Studio 21/11 : Réglages (maquettes) et billboards hors contrat — à vérifier"
+   }
+  },
+  {
+   "id": "301:4",
+   "nom": "Maquette Réglages — nouvelles options confort et performances (22/11)",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 14833,
+   "y": 2558,
+   "destination": {
+    "page": "Old",
+    "section": "Copie de Studio 21/11 : Réglages (maquettes) et billboards hors contrat — à vérifier"
+   }
+  },
+  {
+   "id": "317:4",
+   "nom": "UI_Settings",
+   "page_origine": {
+    "id": "214:369",
+    "nom": "40 Jeu — copie de Studio (21/11)"
+   },
+   "parent": "214:369",
+   "x": 8476,
+   "y": 2558,
+   "destination": {
+    "page": "Actuel",
+    "section": "Fenêtres et menus"
+   }
+  },
+  {
+   "id": "325:630",
+   "nom": "Titre_Page",
+   "page_origine": {
+    "id": "325:629",
+    "nom": "40 Fait sans Clément (24-25/11)"
+   },
+   "parent": "325:629",
+   "x": 0,
+   "y": -420,
+   "destination": {
+    "page": "Old",
+    "section": "Fait sans Clément (24-25/11) — à vérifier"
+   }
+  },
+  {
+   "id": "325:631",
+   "nom": "Legende_Page",
+   "page_origine": {
+    "id": "325:629",
+    "nom": "40 Fait sans Clément (24-25/11)"
+   },
+   "parent": "325:629",
+   "x": 0,
+   "y": -280,
+   "destination": {
+    "page": "Old",
+    "section": "Fait sans Clément (24-25/11) — à vérifier"
+   }
+  },
+  {
+   "id": "335:417",
+   "nom": "01 · UI_HUD : nuit, annonce, Display carré, x2 SPEED, Admin",
+   "page_origine": {
+    "id": "325:629",
+    "nom": "40 Fait sans Clément (24-25/11)"
+   },
+   "parent": "325:629",
+   "x": 0,
+   "y": 0,
+   "destination": {
+    "page": "Old",
+    "section": "(Section existante, reste au premier niveau)"
+   }
+  },
+  {
+   "id": "335:638",
+   "nom": "02 · UI_Hotbar : 6 cases, la 6e sous antivol",
+   "page_origine": {
+    "id": "325:629",
+    "nom": "40 Fait sans Clément (24-25/11)"
+   },
+   "parent": "325:629",
+   "x": 0,
+   "y": 1500,
+   "destination": {
+    "page": "Old",
+    "section": "(Section existante, reste au premier niveau)"
+   }
+  },
+  {
+   "id": "335:828",
+   "nom": "03 · UI_SkillTree.InfoPanel avec NodeDesc",
+   "page_origine": {
+    "id": "325:629",
+    "nom": "40 Fait sans Clément (24-25/11)"
+   },
+   "parent": "325:629",
+   "x": 0,
+   "y": 3000,
+   "destination": {
+    "page": "Old",
+    "section": "(Section existante, reste au premier niveau)"
+   }
+  },
+  {
+   "id": "335:886",
+   "nom": "04 · UI_Wheel : la roue en 8 parts",
+   "page_origine": {
+    "id": "325:629",
+    "nom": "40 Fait sans Clément (24-25/11)"
+   },
+   "parent": "325:629",
+   "x": 0,
+   "y": 4500,
+   "destination": {
+    "page": "Old",
+    "section": "(Section existante, reste au premier niveau)"
+   }
+  },
+  {
+   "id": "335:1068",
+   "nom": "05 · UI_Rewards : page des jours",
+   "page_origine": {
+    "id": "325:629",
+    "nom": "40 Fait sans Clément (24-25/11)"
+   },
+   "parent": "325:629",
+   "x": 0,
+   "y": 6000,
+   "destination": {
+    "page": "Old",
+    "section": "(Section existante, reste au premier niveau)"
+   }
+  },
+  {
+   "id": "335:1324",
+   "nom": "05b · UI_Rewards : page du temps de jeu (7 cases)",
+   "page_origine": {
+    "id": "325:629",
+    "nom": "40 Fait sans Clément (24-25/11)"
+   },
+   "parent": "325:629",
+   "x": 0,
+   "y": 7500,
+   "destination": {
+    "page": "Old",
+    "section": "(Section existante, reste au premier niveau)"
+   }
+  },
+  {
+   "id": "335:1538",
+   "nom": "06 · UI_Displayed : 3 lignes, DISPLAY BEST vert",
+   "page_origine": {
+    "id": "325:629",
+    "nom": "40 Fait sans Clément (24-25/11)"
+   },
+   "parent": "325:629",
+   "x": 0,
+   "y": 9000,
+   "destination": {
+    "page": "Old",
+    "section": "(Section existante, reste au premier niveau)"
+   }
+  },
+  {
+   "id": "335:1818",
+   "nom": "08 · UI_Inventory_Gris (lot D, version grise)",
+   "page_origine": {
+    "id": "325:629",
+    "nom": "40 Fait sans Clément (24-25/11)"
+   },
+   "parent": "325:629",
+   "x": 0,
+   "y": 12000,
+   "destination": {
+    "page": "Old",
+    "section": "(Section existante, reste au premier niveau)"
+   }
+  },
+  {
+   "id": "335:2106",
+   "nom": "09 · FeaturedOffer gris (lot E)",
+   "page_origine": {
+    "id": "325:629",
+    "nom": "40 Fait sans Clément (24-25/11)"
+   },
+   "parent": "325:629",
+   "x": 0,
+   "y": 13500,
+   "destination": {
+    "page": "Old",
+    "section": "(Section existante, reste au premier niveau)"
+   }
+  },
+  {
+   "id": "335:2164",
+   "nom": "10 · UI_RobuxShop_v2 : une carte de l'onglet Boosts",
+   "page_origine": {
+    "id": "325:629",
+    "nom": "40 Fait sans Clément (24-25/11)"
+   },
+   "parent": "325:629",
+   "x": 0,
+   "y": 15000,
+   "destination": {
+    "page": "Old",
+    "section": "(Section existante, reste au premier niveau)"
+   }
+  },
+  {
+   "id": "335:2304",
+   "nom": "07 · BB_Item : 5 × 2,4 studs",
+   "page_origine": {
+    "id": "325:629",
+    "nom": "40 Fait sans Clément (24-25/11)"
+   },
+   "parent": "325:629",
+   "x": 0,
+   "y": 10500,
+   "destination": {
+    "page": "Old",
+    "section": "(Section existante, reste au premier niveau)"
+   }
+  },
+  {
+   "id": "340:372",
+   "nom": "Boutons du Display ×2",
+   "page_origine": {
+    "id": "340:371",
+    "nom": "41 Boutons du Display (à refaire par Clément)"
+   },
+   "parent": "340:371",
+   "x": 0,
+   "y": 0,
+   "destination": {
+    "page": "Old",
+    "section": "Boutons du Display (page 41) — à vérifier"
+   }
+  },
+  {
+   "id": "366:371",
+   "nom": "Shop vert : soleil et losanges (26/11)",
+   "page_origine": {
+    "id": "340:371",
+    "nom": "41 Boutons du Display (à refaire par Clément)"
+   },
+   "parent": "340:371",
+   "x": 8806,
+   "y": 0,
+   "destination": {
+    "page": "Old",
+    "section": "Boutons du Display (page 41) — à vérifier"
+   }
+  },
+  {
+   "id": "344:372",
+   "nom": "PC 1920 × 1080",
+   "page_origine": {
+    "id": "344:371",
+    "nom": "42 Garder l'objet (à revoir par Clément)"
+   },
+   "parent": "344:371",
+   "x": 0,
+   "y": 0,
+   "destination": {
+    "page": "Old",
+    "section": "Garder l'objet (page 42) — à vérifier"
+   }
+  },
+  {
+   "id": "344:559",
+   "nom": "Téléphone 844 × 390",
+   "page_origine": {
+    "id": "344:371",
+    "nom": "42 Garder l'objet (à revoir par Clément)"
+   },
+   "parent": "344:371",
+   "x": 2100,
+   "y": 0,
+   "destination": {
+    "page": "Old",
+    "section": "Garder l'objet (page 42) — à vérifier"
+   }
+  },
+  {
+   "id": "344:3348",
+   "nom": "Note — UI_KeepItem (noms et code)",
+   "page_origine": {
+    "id": "344:371",
+    "nom": "42 Garder l'objet (à revoir par Clément)"
+   },
+   "parent": "344:371",
+   "x": 2100,
+   "y": 460,
+   "destination": {
+    "page": "Old",
+    "section": "Garder l'objet (page 42) — à vérifier"
+   }
+  },
+  {
+   "id": "351:371",
+   "nom": "Note — Prix et durées vus dans le genre",
+   "page_origine": {
+    "id": "344:371",
+    "nom": "42 Garder l'objet (à revoir par Clément)"
+   },
+   "parent": "344:371",
+   "x": 2100,
+   "y": 1374,
+   "destination": {
+    "page": "Old",
+    "section": "Garder l'objet (page 42) — à vérifier"
+   }
+  },
+  {
+   "id": "392:371",
+   "nom": "PC 1920 × 1080 — variante vigile (3e arrêt)",
+   "page_origine": {
+    "id": "344:371",
+    "nom": "42 Garder l'objet (à revoir par Clément)"
+   },
+   "parent": "344:371",
+   "x": 0,
+   "y": 1300,
+   "destination": {
+    "page": "Old",
+    "section": "Garder l'objet (page 42) — à vérifier"
+   }
+  },
+  {
+   "id": "392:542",
+   "nom": "Téléphone 844 × 390 — variante vigile (3e arrêt)",
+   "page_origine": {
+    "id": "344:371",
+    "nom": "42 Garder l'objet (à revoir par Clément)"
+   },
+   "parent": "344:371",
+   "x": 2100,
+   "y": 2560,
+   "destination": {
+    "page": "Old",
+    "section": "Garder l'objet (page 42) — à vérifier"
+   }
+  },
+  {
+   "id": "372:372",
+   "nom": "Titre_Page",
+   "page_origine": {
+    "id": "372:371",
+    "nom": "44 Pousser un œuf : UI (26/11)"
+   },
+   "parent": "372:371",
+   "x": 0,
+   "y": -460,
+   "destination": {
+    "page": "Old",
+    "section": "Pousser un œuf : UI (page 44) — à vérifier"
+   }
+  },
+  {
+   "id": "372:373",
+   "nom": "Legende_Page",
+   "page_origine": {
+    "id": "372:371",
+    "nom": "44 Pousser un œuf : UI (26/11)"
+   },
+   "parent": "372:371",
+   "x": 0,
+   "y": -330,
+   "destination": {
+    "page": "Old",
+    "section": "Pousser un œuf : UI (page 44) — à vérifier"
+   }
+  },
+  {
+   "id": "375:371",
+   "nom": "Titre section 1",
+   "page_origine": {
+    "id": "372:371",
+    "nom": "44 Pousser un œuf : UI (26/11)"
+   },
+   "parent": "372:371",
+   "x": 0,
+   "y": 90,
+   "destination": {
+    "page": "Old",
+    "section": "Pousser un œuf : UI (page 44) — à vérifier"
+   }
+  },
+  {
+   "id": "375:372",
+   "nom": "1 · PC 1920 × 1080 — tap sur le colis, série x3",
+   "page_origine": {
+    "id": "372:371",
+    "nom": "44 Pousser un œuf : UI (26/11)"
+   },
+   "parent": "372:371",
+   "x": 0,
+   "y": 200,
+   "destination": {
+    "page": "Old",
+    "section": "Pousser un œuf : UI (page 44) — à vérifier"
+   }
+  },
+  {
+   "id": "375:513",
+   "nom": "1 · Téléphone 844 × 390 — SUPER LUCK!",
+   "page_origine": {
+    "id": "372:371",
+    "nom": "44 Pousser un œuf : UI (26/11)"
+   },
+   "parent": "372:371",
+   "x": 2100,
+   "y": 200,
+   "destination": {
+    "page": "Old",
+    "section": "Pousser un œuf : UI (page 44) — à vérifier"
+   }
+  },
+  {
+   "id": "376:773",
+   "nom": "Légende 1 PC",
+   "page_origine": {
+    "id": "372:371",
+    "nom": "44 Pousser un œuf : UI (26/11)"
+   },
+   "parent": "372:371",
+   "x": 0,
+   "y": 1300,
+   "destination": {
+    "page": "Old",
+    "section": "Pousser un œuf : UI (page 44) — à vérifier"
+   }
+  },
+  {
+   "id": "377:371",
+   "nom": "1 · Bande — les 4 états au-dessus du colis",
+   "page_origine": {
+    "id": "372:371",
+    "nom": "44 Pousser un œuf : UI (26/11)"
+   },
+   "parent": "372:371",
+   "x": 0,
+   "y": 1380,
+   "destination": {
+    "page": "Old",
+    "section": "Pousser un œuf : UI (page 44) — à vérifier"
+   }
+  },
+  {
+   "id": "377:423",
+   "nom": "Noms pour Cantin — Idée 1 (luck au tap)",
+   "page_origine": {
+    "id": "372:371",
+    "nom": "44 Pousser un œuf : UI (26/11)"
+   },
+   "parent": "372:371",
+   "x": 2100,
+   "y": 660,
+   "destination": {
+    "page": "Old",
+    "section": "Pousser un œuf : UI (page 44) — à vérifier"
+   }
+  },
+  {
+   "id": "379:538",
+   "nom": "Titre section 2",
+   "page_origine": {
+    "id": "372:371",
+    "nom": "44 Pousser un œuf : UI (26/11)"
+   },
+   "parent": "372:371",
+   "x": 0,
+   "y": 2090,
+   "destination": {
+    "page": "Old",
+    "section": "Pousser un œuf : UI (page 44) — à vérifier"
+   }
+  },
+  {
+   "id": "379:539",
+   "nom": "2 · PC 1920 × 1080 — 3e silhouette",
+   "page_origine": {
+    "id": "372:371",
+    "nom": "44 Pousser un œuf : UI (26/11)"
+   },
+   "parent": "372:371",
+   "x": 0,
+   "y": 2200,
+   "destination": {
+    "page": "Old",
+    "section": "Pousser un œuf : UI (page 44) — à vérifier"
+   }
+  },
+  {
+   "id": "379:674",
+   "nom": "2 · Téléphone 844 × 390 — 2e silhouette",
+   "page_origine": {
+    "id": "372:371",
+    "nom": "44 Pousser un œuf : UI (26/11)"
+   },
+   "parent": "372:371",
+   "x": 2100,
+   "y": 2200,
+   "destination": {
+    "page": "Old",
+    "section": "Pousser un œuf : UI (page 44) — à vérifier"
+   }
+  },
+  {
+   "id": "379:846",
+   "nom": "2 · Bande — les silhouettes montent, puis la révélation",
+   "page_origine": {
+    "id": "372:371",
+    "nom": "44 Pousser un œuf : UI (26/11)"
+   },
+   "parent": "372:371",
+   "x": 0,
+   "y": 3380,
+   "destination": {
+    "page": "Old",
+    "section": "Pousser un œuf : UI (page 44) — à vérifier"
+   }
+  },
+  {
+   "id": "379:934",
+   "nom": "Noms pour Cantin — Idée 2",
+   "page_origine": {
+    "id": "372:371",
+    "nom": "44 Pousser un œuf : UI (26/11)"
+   },
+   "parent": "372:371",
+   "x": 2100,
+   "y": 2660,
+   "destination": {
+    "page": "Old",
+    "section": "Pousser un œuf : UI (page 44) — à vérifier"
+   }
+  },
+  {
+   "id": "380:417",
+   "nom": "Titre section 3",
+   "page_origine": {
+    "id": "372:371",
+    "nom": "44 Pousser un œuf : UI (26/11)"
+   },
+   "parent": "372:371",
+   "x": 0,
+   "y": 4190,
+   "destination": {
+    "page": "Old",
+    "section": "Pousser un œuf : UI (page 44) — à vérifier"
+   }
+  },
+  {
+   "id": "380:418",
+   "nom": "3 · PC 1920 × 1080 — sur le tapis",
+   "page_origine": {
+    "id": "372:371",
+    "nom": "44 Pousser un œuf : UI (26/11)"
+   },
+   "parent": "372:371",
+   "x": 0,
+   "y": 4300,
+   "destination": {
+    "page": "Old",
+    "section": "Pousser un œuf : UI (page 44) — à vérifier"
+   }
+  },
+  {
+   "id": "380:563",
+   "nom": "3 · Téléphone 844 × 390 — même moment",
+   "page_origine": {
+    "id": "372:371",
+    "nom": "44 Pousser un œuf : UI (26/11)"
+   },
+   "parent": "372:371",
+   "x": 2100,
+   "y": 4300,
+   "destination": {
+    "page": "Old",
+    "section": "Pousser un œuf : UI (page 44) — à vérifier"
+   }
+  },
+  {
+   "id": "381:371",
+   "nom": "3 · Bande — quand le « ! » se montre",
+   "page_origine": {
+    "id": "372:371",
+    "nom": "44 Pousser un œuf : UI (26/11)"
+   },
+   "parent": "372:371",
+   "x": 0,
+   "y": 5480,
+   "destination": {
+    "page": "Old",
+    "section": "Pousser un œuf : UI (page 44) — à vérifier"
+   }
+  },
+  {
+   "id": "381:469",
+   "nom": "Noms pour Cantin — Idée 3",
+   "page_origine": {
+    "id": "372:371",
+    "nom": "44 Pousser un œuf : UI (26/11)"
+   },
+   "parent": "372:371",
+   "x": 2100,
+   "y": 4760,
+   "destination": {
+    "page": "Old",
+    "section": "Pousser un œuf : UI (page 44) — à vérifier"
+   }
+  },
+  {
+   "id": "382:371",
+   "nom": "Titre section 4",
+   "page_origine": {
+    "id": "372:371",
+    "nom": "44 Pousser un œuf : UI (26/11)"
+   },
+   "parent": "372:371",
+   "x": 0,
+   "y": 6090,
+   "destination": {
+    "page": "Old",
+    "section": "Pousser un œuf : UI (page 44) — à vérifier"
+   }
+  },
+  {
+   "id": "382:372",
+   "nom": "4 · PC 1920 × 1080 — teinte A (vert safe) à 0,25 s",
+   "page_origine": {
+    "id": "372:371",
+    "nom": "44 Pousser un œuf : UI (26/11)"
+   },
+   "parent": "372:371",
+   "x": 0,
+   "y": 6200,
+   "destination": {
+    "page": "Old",
+    "section": "Pousser un œuf : UI (page 44) — à vérifier"
+   }
+  },
+  {
+   "id": "382:518",
+   "nom": "4 · Téléphone 844 × 390 — teinte A à 0,25 s",
+   "page_origine": {
+    "id": "372:371",
+    "nom": "44 Pousser un œuf : UI (26/11)"
+   },
+   "parent": "372:371",
+   "x": 2100,
+   "y": 6200,
+   "destination": {
+    "page": "Old",
+    "section": "Pousser un œuf : UI (page 44) — à vérifier"
+   }
+  },
+  {
+   "id": "383:371",
+   "nom": "4 · Planche — 3 teintes de UI_Escape.Flash",
+   "page_origine": {
+    "id": "372:371",
+    "nom": "44 Pousser un œuf : UI (26/11)"
+   },
+   "parent": "372:371",
+   "x": 0,
+   "y": 7380,
+   "destination": {
+    "page": "Old",
+    "section": "Pousser un œuf : UI (page 44) — à vérifier"
+   }
+  },
+  {
+   "id": "383:1252",
+   "nom": "4 · Frise — flash, retour du HUD, carte",
+   "page_origine": {
+    "id": "372:371",
+    "nom": "44 Pousser un œuf : UI (26/11)"
+   },
+   "parent": "372:371",
+   "x": 0,
+   "y": 8320,
+   "destination": {
+    "page": "Old",
+    "section": "Pousser un œuf : UI (page 44) — à vérifier"
+   }
+  },
+  {
+   "id": "383:1842",
+   "nom": "Noms pour Cantin — Idée 5 (ligne safe)",
+   "page_origine": {
+    "id": "372:371",
+    "nom": "44 Pousser un œuf : UI (26/11)"
+   },
+   "parent": "372:371",
+   "x": 2100,
+   "y": 6660,
+   "destination": {
+    "page": "Old",
+    "section": "Pousser un œuf : UI (page 44) — à vérifier"
+   }
+  },
+  {
+   "id": "385:371",
+   "nom": "Titre section 5",
+   "page_origine": {
+    "id": "372:371",
+    "nom": "44 Pousser un œuf : UI (26/11)"
+   },
+   "parent": "372:371",
+   "x": 0,
+   "y": 8790,
+   "destination": {
+    "page": "Old",
+    "section": "Pousser un œuf : UI (page 44) — à vérifier"
+   }
+  },
+  {
+   "id": "385:372",
+   "nom": "5 · PC 1920 × 1080 — +0,5 s : « +$90/s »",
+   "page_origine": {
+    "id": "372:371",
+    "nom": "44 Pousser un œuf : UI (26/11)"
+   },
+   "parent": "372:371",
+   "x": 0,
+   "y": 8900,
+   "destination": {
+    "page": "Old",
+    "section": "Pousser un œuf : UI (page 44) — à vérifier"
+   }
+  },
+  {
+   "id": "385:501",
+   "nom": "5 · Téléphone — taille d'aujourd'hui : trop petit",
+   "page_origine": {
+    "id": "372:371",
+    "nom": "44 Pousser un œuf : UI (26/11)"
+   },
+   "parent": "372:371",
+   "x": 2100,
+   "y": 8900,
+   "destination": {
+    "page": "Old",
+    "section": "Pousser un œuf : UI (page 44) — à vérifier"
+   }
+  },
+  {
+   "id": "385:633",
+   "nom": "5 · Téléphone — proposé : 20 px au moins",
+   "page_origine": {
+    "id": "372:371",
+    "nom": "44 Pousser un œuf : UI (26/11)"
+   },
+   "parent": "372:371",
+   "x": 3044,
+   "y": 8900,
+   "destination": {
+    "page": "Old",
+    "section": "Pousser un œuf : UI (page 44) — à vérifier"
+   }
+  },
+  {
+   "id": "385:765",
+   "nom": "Aujourd'hui : « +$90/s » fait 12,7 px (note)",
+   "page_origine": {
+    "id": "372:371",
+    "nom": "44 Pousser un œuf : UI (26/11)"
+   },
+   "parent": "372:371",
+   "x": 2100,
+   "y": 9300,
+   "destination": {
+    "page": "Old",
+    "section": "Pousser un œuf : UI (page 44) — à vérifier"
+   }
+  },
+  {
+   "id": "385:766",
+   "nom": "Proposé : 20 px au moins sur téléphone (note)",
+   "page_origine": {
+    "id": "372:371",
+    "nom": "44 Pousser un œuf : UI (26/11)"
+   },
+   "parent": "372:371",
+   "x": 3044,
+   "y": 9300,
+   "destination": {
+    "page": "Old",
+    "section": "Pousser un œuf : UI (page 44) — à vérifier"
+   }
+  },
+  {
+   "id": "385:939",
+   "nom": "5 · Frise — la pose sur le présentoir",
+   "page_origine": {
+    "id": "372:371",
+    "nom": "44 Pousser un œuf : UI (26/11)"
+   },
+   "parent": "372:371",
+   "x": 0,
+   "y": 10040,
+   "destination": {
+    "page": "Old",
+    "section": "Pousser un œuf : UI (page 44) — à vérifier"
+   }
+  },
+  {
+   "id": "385:1468",
+   "nom": "Noms pour Cantin — Idée 6",
+   "page_origine": {
+    "id": "372:371",
+    "nom": "44 Pousser un œuf : UI (26/11)"
+   },
+   "parent": "372:371",
+   "x": 2100,
+   "y": 9360,
+   "destination": {
+    "page": "Old",
+    "section": "Pousser un œuf : UI (page 44) — à vérifier"
+   }
+  },
+  {
+   "id": "386:506",
+   "nom": "Titre section 6",
+   "page_origine": {
+    "id": "372:371",
+    "nom": "44 Pousser un œuf : UI (26/11)"
+   },
+   "parent": "372:371",
+   "x": 0,
+   "y": 10590,
+   "destination": {
+    "page": "Old",
+    "section": "Pousser un œuf : UI (page 44) — à vérifier"
+   }
+  },
+  {
+   "id": "386:507",
+   "nom": "6a · PC 1920 × 1080 — étape 7 « Buy the Wrench »",
+   "page_origine": {
+    "id": "372:371",
+    "nom": "44 Pousser un œuf : UI (26/11)"
+   },
+   "parent": "372:371",
+   "x": 0,
+   "y": 10700,
+   "destination": {
+    "page": "Old",
+    "section": "Pousser un œuf : UI (page 44) — à vérifier"
+   }
+  },
+  {
+   "id": "386:669",
+   "nom": "6a · Téléphone 844 × 390 — étape 7",
+   "page_origine": {
+    "id": "372:371",
+    "nom": "44 Pousser un œuf : UI (26/11)"
+   },
+   "parent": "372:371",
+   "x": 2100,
+   "y": 10700,
+   "destination": {
+    "page": "Old",
+    "section": "Pousser un œuf : UI (page 44) — à vérifier"
+   }
+  },
+  {
+   "id": "388:371",
+   "nom": "6b · PC 1920 × 1080 — UI_TutorialGift",
+   "page_origine": {
+    "id": "372:371",
+    "nom": "44 Pousser un œuf : UI (26/11)"
+   },
+   "parent": "372:371",
+   "x": 0,
+   "y": 12000,
+   "destination": {
+    "page": "Old",
+    "section": "Pousser un œuf : UI (page 44) — à vérifier"
+   }
+  },
+  {
+   "id": "388:763",
+   "nom": "6b · Téléphone 844 × 390 — UI_TutorialGift",
+   "page_origine": {
+    "id": "372:371",
+    "nom": "44 Pousser un œuf : UI (26/11)"
+   },
+   "parent": "372:371",
+   "x": 2100,
+   "y": 12000,
+   "destination": {
+    "page": "Old",
+    "section": "Pousser un œuf : UI (page 44) — à vérifier"
+   }
+  },
+  {
+   "id": "391:371",
+   "nom": "Noms pour Cantin — Idée 9 (liste des tâches et SKIP)",
+   "page_origine": {
+    "id": "372:371",
+    "nom": "44 Pousser un œuf : UI (26/11)"
+   },
+   "parent": "372:371",
+   "x": 2100,
+   "y": 11160,
+   "destination": {
+    "page": "Old",
+    "section": "Pousser un œuf : UI (page 44) — à vérifier"
+   }
+  },
+  {
+   "id": "391:379",
+   "nom": "Noms pour Cantin — Idée 9 (cadeau de fin)",
+   "page_origine": {
+    "id": "372:371",
+    "nom": "44 Pousser un œuf : UI (26/11)"
+   },
+   "parent": "372:371",
+   "x": 2100,
+   "y": 12460,
+   "destination": {
+    "page": "Old",
+    "section": "Pousser un œuf : UI (page 44) — à vérifier"
+   }
+  },
+  {
+   "id": "391:386",
+   "nom": "6c · Proposition : à quelle étape chaque bouton du HUD apparaît",
+   "page_origine": {
+    "id": "372:371",
+    "nom": "44 Pousser un œuf : UI (26/11)"
+   },
+   "parent": "372:371",
+   "x": 0,
+   "y": 13140,
+   "destination": {
+    "page": "Old",
+    "section": "Pousser un œuf : UI (page 44) — à vérifier"
+   }
+  },
+  {
+   "id": "382:670",
+   "nom": "Titre_Page",
+   "page_origine": {
+    "id": "382:669",
+    "nom": "45 Free Gift (26/11)"
+   },
+   "parent": "382:669",
+   "x": 0,
+   "y": -460,
+   "destination": {
+    "page": "Old",
+    "section": "Free Gift (page 45) — à vérifier"
+   }
+  },
+  {
+   "id": "382:671",
+   "nom": "Legende_Page",
+   "page_origine": {
+    "id": "382:669",
+    "nom": "45 Free Gift (26/11)"
+   },
+   "parent": "382:669",
+   "x": 0,
+   "y": 3070,
+   "destination": {
+    "page": "Old",
+    "section": "Free Gift (page 45) — à vérifier"
+   }
+  },
+  {
+   "id": "382:672",
+   "nom": "UI_Rewards · Free Gift — PC 1920 × 1080",
+   "page_origine": {
+    "id": "382:669",
+    "nom": "45 Free Gift (26/11)"
+   },
+   "parent": "382:669",
+   "x": 0,
+   "y": 3600,
+   "destination": {
+    "page": "Old",
+    "section": "Free Gift (page 45) — à vérifier"
+   }
+  },
+  {
+   "id": "382:812",
+   "nom": "UI_Rewards · Free Gift — Téléphone 844 × 390",
+   "page_origine": {
+    "id": "382:669",
+    "nom": "45 Free Gift (26/11)"
+   },
+   "parent": "382:669",
+   "x": 2100,
+   "y": 3600,
+   "destination": {
+    "page": "Old",
+    "section": "Free Gift (page 45) — à vérifier"
+   }
+  },
+  {
+   "id": "386:377",
+   "nom": "Titre section 1",
+   "page_origine": {
+    "id": "382:669",
+    "nom": "45 Free Gift (26/11)"
+   },
+   "parent": "382:669",
+   "x": 0,
+   "y": 3490,
+   "destination": {
+    "page": "Old",
+    "section": "Free Gift (page 45) — à vérifier"
+   }
+  },
+  {
+   "id": "386:378",
+   "nom": "Note rouge — like sans récompense",
+   "page_origine": {
+    "id": "382:669",
+    "nom": "45 Free Gift (26/11)"
+   },
+   "parent": "382:669",
+   "x": 0,
+   "y": 4700,
+   "destination": {
+    "page": "Old",
+    "section": "Free Gift (page 45) — à vérifier"
+   }
+  },
+  {
+   "id": "386:379",
+   "nom": "1 · Bande — GroupCard : les 3 états",
+   "page_origine": {
+    "id": "382:669",
+    "nom": "45 Free Gift (26/11)"
+   },
+   "parent": "382:669",
+   "x": 0,
+   "y": 4820,
+   "destination": {
+    "page": "Old",
+    "section": "Free Gift (page 45) — à vérifier"
+   }
+  },
+  {
+   "id": "386:465",
+   "nom": "Noms pour Cantin — UI_Rewards, onglet Free Gift",
+   "page_origine": {
+    "id": "382:669",
+    "nom": "45 Free Gift (26/11)"
+   },
+   "parent": "382:669",
+   "x": 2100,
+   "y": 4060,
+   "destination": {
+    "page": "Old",
+    "section": "Free Gift (page 45) — à vérifier"
+   }
+  },
+  {
+   "id": "386:488",
+   "nom": "Questions pour Clément",
+   "page_origine": {
+    "id": "382:669",
+    "nom": "45 Free Gift (26/11)"
+   },
+   "parent": "382:669",
+   "x": 3000,
+   "y": 3600,
+   "destination": {
+    "page": "Old",
+    "section": "Free Gift (page 45) — à vérifier"
+   }
+  },
+  {
+   "id": "398:371",
+   "nom": "Titre — v1 (remplacée)",
+   "page_origine": {
+    "id": "382:669",
+    "nom": "45 Free Gift (26/11)"
+   },
+   "parent": "382:669",
+   "x": 0,
+   "y": 2940,
+   "destination": {
+    "page": "Old",
+    "section": "Free Gift (page 45) — à vérifier"
+   }
+  },
+  {
+   "id": "398:372",
+   "nom": "Legende_Page — v2",
+   "page_origine": {
+    "id": "382:669",
+    "nom": "45 Free Gift (26/11)"
+   },
+   "parent": "382:669",
+   "x": 0,
+   "y": -330,
+   "destination": {
+    "page": "Old",
+    "section": "Free Gift (page 45) — à vérifier"
+   }
+  },
+  {
+   "id": "398:373",
+   "nom": "Titre section v2",
+   "page_origine": {
+    "id": "382:669",
+    "nom": "45 Free Gift (26/11)"
+   },
+   "parent": "382:669",
+   "x": 0,
+   "y": 90,
+   "destination": {
+    "page": "Old",
+    "section": "Free Gift (page 45) — à vérifier"
+   }
+  },
+  {
+   "id": "398:374",
+   "nom": "Titre section v2 — variante B",
+   "page_origine": {
+    "id": "382:669",
+    "nom": "45 Free Gift (26/11)"
+   },
+   "parent": "382:669",
+   "x": 0,
+   "y": 1480,
+   "destination": {
+    "page": "Old",
+    "section": "Free Gift (page 45) — à vérifier"
+   }
+  },
+  {
+   "id": "398:375",
+   "nom": "UI_FreeReward — PC 1920 × 1080",
+   "page_origine": {
+    "id": "382:669",
+    "nom": "45 Free Gift (26/11)"
+   },
+   "parent": "382:669",
+   "x": 0,
+   "y": 200,
+   "destination": {
+    "page": "Old",
+    "section": "Free Gift (page 45) — à vérifier"
+   }
+  },
+  {
+   "id": "398:677",
+   "nom": "UI_FreeReward — Téléphone 844 × 390",
+   "page_origine": {
+    "id": "382:669",
+    "nom": "45 Free Gift (26/11)"
+   },
+   "parent": "382:669",
+   "x": 2100,
+   "y": 200,
+   "destination": {
+    "page": "Old",
+    "section": "Free Gift (page 45) — à vérifier"
+   }
+  },
+  {
+   "id": "398:984",
+   "nom": "UI_FreeReward — PC — variante B",
+   "page_origine": {
+    "id": "382:669",
+    "nom": "45 Free Gift (26/11)"
+   },
+   "parent": "382:669",
+   "x": 0,
+   "y": 1570,
+   "destination": {
+    "page": "Old",
+    "section": "Free Gift (page 45) — à vérifier"
+   }
+  },
+  {
+   "id": "398:1286",
+   "nom": "UI_FreeReward — Téléphone — variante B",
+   "page_origine": {
+    "id": "382:669",
+    "nom": "45 Free Gift (26/11)"
+   },
+   "parent": "382:669",
+   "x": 2100,
+   "y": 1570,
+   "destination": {
+    "page": "Old",
+    "section": "Free Gift (page 45) — à vérifier"
+   }
+  },
+  {
+   "id": "401:371",
+   "nom": "Note rouge — like et favori à vérifier (L-420)",
+   "page_origine": {
+    "id": "382:669",
+    "nom": "45 Free Gift (26/11)"
+   },
+   "parent": "382:669",
+   "x": 0,
+   "y": 1300,
+   "destination": {
+    "page": "Old",
+    "section": "Free Gift (page 45) — à vérifier"
+   }
+  },
+  {
+   "id": "401:372",
+   "nom": "Noms pour Cantin — UI_FreeReward (v2)",
+   "page_origine": {
+    "id": "382:669",
+    "nom": "45 Free Gift (26/11)"
+   },
+   "parent": "382:669",
+   "x": 3100,
+   "y": 200,
+   "destination": {
+    "page": "Old",
+    "section": "Free Gift (page 45) — à vérifier"
+   }
+  },
+  {
+   "id": "401:390",
+   "nom": "Questions pour Clément — v2",
+   "page_origine": {
+    "id": "382:669",
+    "nom": "45 Free Gift (26/11)"
+   },
+   "parent": "382:669",
+   "x": 4050,
+   "y": 200,
+   "destination": {
+    "page": "Old",
+    "section": "Free Gift (page 45) — à vérifier"
+   }
+  },
+  {
+   "id": "373:372",
+   "nom": "43 Robux au bon moment — idées 7 et 8 du paquet H",
+   "page_origine": {
+    "id": "373:371",
+    "nom": "43 Robux au bon moment (26/11)"
+   },
+   "parent": "373:371",
+   "x": 0,
+   "y": -420,
+   "destination": {
+    "page": "Old",
+    "section": "Robux au bon moment (page 43) — à vérifier"
+   }
+  },
+  {
+   "id": "373:373",
+   "nom": "Maquettes grises-habillées pour Cantin et Clément (note)",
+   "page_origine": {
+    "id": "373:371",
+    "nom": "43 Robux au bon moment (26/11)"
+   },
+   "parent": "373:371",
+   "x": 0,
+   "y": -290,
+   "destination": {
+    "page": "Old",
+    "section": "Robux au bon moment (page 43) — à vérifier"
+   }
+  },
+  {
+   "id": "373:374",
+   "nom": "1 · UpgradeSign : bouton $ + bouton Robux",
+   "page_origine": {
+    "id": "373:371",
+    "nom": "43 Robux au bon moment (26/11)"
+   },
+   "parent": "373:371",
+   "x": 0,
+   "y": -90,
+   "destination": {
+    "page": "Old",
+    "section": "Robux au bon moment (page 43) — à vérifier"
+   }
+  },
+  {
+   "id": "373:375",
+   "nom": "PC 1920 × 1080 — 1",
+   "page_origine": {
+    "id": "373:371",
+    "nom": "43 Robux au bon moment (26/11)"
+   },
+   "parent": "373:371",
+   "x": 0,
+   "y": 0,
+   "destination": {
+    "page": "Old",
+    "section": "Robux au bon moment (page 43) — à vérifier"
+   }
+  },
+  {
+   "id": "373:487",
+   "nom": "Téléphone 844 × 390 — 1",
+   "page_origine": {
+    "id": "373:371",
+    "nom": "43 Robux au bon moment (26/11)"
+   },
+   "parent": "373:371",
+   "x": 2100,
+   "y": 0,
+   "destination": {
+    "page": "Old",
+    "section": "Robux au bon moment (page 43) — à vérifier"
+   }
+  },
+  {
+   "id": "373:602",
+   "nom": "2 · UI_Displayed : ligne Panel.MoreSlots « +1 DISPLAY »",
+   "page_origine": {
+    "id": "373:371",
+    "nom": "43 Robux au bon moment (26/11)"
+   },
+   "parent": "373:371",
+   "x": 0,
+   "y": 1610,
+   "destination": {
+    "page": "Old",
+    "section": "Robux au bon moment (page 43) — à vérifier"
+   }
+  },
+  {
+   "id": "373:603",
+   "nom": "PC 1920 × 1080 — 2",
+   "page_origine": {
+    "id": "373:371",
+    "nom": "43 Robux au bon moment (26/11)"
+   },
+   "parent": "373:371",
+   "x": 0,
+   "y": 1700,
+   "destination": {
+    "page": "Old",
+    "section": "Robux au bon moment (page 43) — à vérifier"
+   }
+  },
+  {
+   "id": "373:715",
+   "nom": "Téléphone 844 × 390 — 2",
+   "page_origine": {
+    "id": "373:371",
+    "nom": "43 Robux au bon moment (26/11)"
+   },
+   "parent": "373:371",
+   "x": 2100,
+   "y": 1700,
+   "destination": {
+    "page": "Old",
+    "section": "Robux au bon moment (page 43) — à vérifier"
+   }
+  },
+  {
+   "id": "373:830",
+   "nom": "3 · BB_AntiTheft : OpenNowPrice",
+   "page_origine": {
+    "id": "373:371",
+    "nom": "43 Robux au bon moment (26/11)"
+   },
+   "parent": "373:371",
+   "x": 0,
+   "y": 3310,
+   "destination": {
+    "page": "Old",
+    "section": "Robux au bon moment (page 43) — à vérifier"
+   }
+  },
+  {
+   "id": "373:831",
+   "nom": "PC 1920 × 1080 — 3",
+   "page_origine": {
+    "id": "373:371",
+    "nom": "43 Robux au bon moment (26/11)"
+   },
+   "parent": "373:371",
+   "x": 0,
+   "y": 3400,
+   "destination": {
+    "page": "Old",
+    "section": "Robux au bon moment (page 43) — à vérifier"
+   }
+  },
+  {
+   "id": "373:943",
+   "nom": "Téléphone 844 × 390 — 3",
+   "page_origine": {
+    "id": "373:371",
+    "nom": "43 Robux au bon moment (26/11)"
+   },
+   "parent": "373:371",
+   "x": 2100,
+   "y": 3400,
+   "destination": {
+    "page": "Old",
+    "section": "Robux au bon moment (page 43) — à vérifier"
+   }
+  },
+  {
+   "id": "373:1058",
+   "nom": "4 · UI_StarterPack",
+   "page_origine": {
+    "id": "373:371",
+    "nom": "43 Robux au bon moment (26/11)"
+   },
+   "parent": "373:371",
+   "x": 0,
+   "y": 5010,
+   "destination": {
+    "page": "Old",
+    "section": "Robux au bon moment (page 43) — à vérifier"
+   }
+  },
+  {
+   "id": "373:1059",
+   "nom": "PC 1920 × 1080 — 4",
+   "page_origine": {
+    "id": "373:371",
+    "nom": "43 Robux au bon moment (26/11)"
+   },
+   "parent": "373:371",
+   "x": 0,
+   "y": 5100,
+   "destination": {
+    "page": "Old",
+    "section": "Robux au bon moment (page 43) — à vérifier"
+   }
+  },
+  {
+   "id": "373:1171",
+   "nom": "Téléphone 844 × 390 — 4",
+   "page_origine": {
+    "id": "373:371",
+    "nom": "43 Robux au bon moment (26/11)"
+   },
+   "parent": "373:371",
+   "x": 2100,
+   "y": 5100,
+   "destination": {
+    "page": "Old",
+    "section": "Robux au bon moment (page 43) — à vérifier"
+   }
+  },
+  {
+   "id": "373:1286",
+   "nom": "5 · BB_ExclusiveShowcase",
+   "page_origine": {
+    "id": "373:371",
+    "nom": "43 Robux au bon moment (26/11)"
+   },
+   "parent": "373:371",
+   "x": 0,
+   "y": 6710,
+   "destination": {
+    "page": "Old",
+    "section": "Robux au bon moment (page 43) — à vérifier"
+   }
+  },
+  {
+   "id": "373:1287",
+   "nom": "PC 1920 × 1080 — 5",
+   "page_origine": {
+    "id": "373:371",
+    "nom": "43 Robux au bon moment (26/11)"
+   },
+   "parent": "373:371",
+   "x": 0,
+   "y": 6800,
+   "destination": {
+    "page": "Old",
+    "section": "Robux au bon moment (page 43) — à vérifier"
+   }
+  },
+  {
+   "id": "373:1399",
+   "nom": "Téléphone 844 × 390 — 5",
+   "page_origine": {
+    "id": "373:371",
+    "nom": "43 Robux au bon moment (26/11)"
+   },
+   "parent": "373:371",
+   "x": 2100,
+   "y": 6800,
+   "destination": {
+    "page": "Old",
+    "section": "Robux au bon moment (page 43) — à vérifier"
+   }
+  },
+  {
+   "id": "373:1514",
+   "nom": "6 · Offre d'entrée (idée 8) : RightRail.EntryOfferButton",
+   "page_origine": {
+    "id": "373:371",
+    "nom": "43 Robux au bon moment (26/11)"
+   },
+   "parent": "373:371",
+   "x": 0,
+   "y": 8410,
+   "destination": {
+    "page": "Old",
+    "section": "Robux au bon moment (page 43) — à vérifier"
+   }
+  },
+  {
+   "id": "373:1515",
+   "nom": "PC 1920 × 1080 — 6",
+   "page_origine": {
+    "id": "373:371",
+    "nom": "43 Robux au bon moment (26/11)"
+   },
+   "parent": "373:371",
+   "x": 0,
+   "y": 8500,
+   "destination": {
+    "page": "Old",
+    "section": "Robux au bon moment (page 43) — à vérifier"
+   }
+  },
+  {
+   "id": "373:1627",
+   "nom": "Téléphone 844 × 390 — 6",
+   "page_origine": {
+    "id": "373:371",
+    "nom": "43 Robux au bon moment (26/11)"
+   },
+   "parent": "373:371",
+   "x": 2100,
+   "y": 8500,
+   "destination": {
+    "page": "Old",
+    "section": "Robux au bon moment (page 43) — à vérifier"
+   }
+  },
+  {
+   "id": "381:476",
+   "nom": "Note — UpgradeSign",
+   "page_origine": {
+    "id": "373:371",
+    "nom": "43 Robux au bon moment (26/11)"
+   },
+   "parent": "373:371",
+   "x": 2100,
+   "y": 440,
+   "destination": {
+    "page": "Old",
+    "section": "Robux au bon moment (page 43) — à vérifier"
+   }
+  },
+  {
+   "id": "381:486",
+   "nom": "Note — UI_Displayed : Panel.MoreSlots",
+   "page_origine": {
+    "id": "373:371",
+    "nom": "43 Robux au bon moment (26/11)"
+   },
+   "parent": "373:371",
+   "x": 2100,
+   "y": 2140,
+   "destination": {
+    "page": "Old",
+    "section": "Robux au bon moment (page 43) — à vérifier"
+   }
+  },
+  {
+   "id": "381:496",
+   "nom": "Note — BB_AntiTheft : OpenNowPrice",
+   "page_origine": {
+    "id": "373:371",
+    "nom": "43 Robux au bon moment (26/11)"
+   },
+   "parent": "373:371",
+   "x": 2100,
+   "y": 3840,
+   "destination": {
+    "page": "Old",
+    "section": "Robux au bon moment (page 43) — à vérifier"
+   }
+  },
+  {
+   "id": "381:504",
+   "nom": "Note — UI_StarterPack",
+   "page_origine": {
+    "id": "373:371",
+    "nom": "43 Robux au bon moment (26/11)"
+   },
+   "parent": "373:371",
+   "x": 2100,
+   "y": 5540,
+   "destination": {
+    "page": "Old",
+    "section": "Robux au bon moment (page 43) — à vérifier"
+   }
+  },
+  {
+   "id": "381:514",
+   "nom": "Note — BB_ExclusiveShowcase",
+   "page_origine": {
+    "id": "373:371",
+    "nom": "43 Robux au bon moment (26/11)"
+   },
+   "parent": "373:371",
+   "x": 2100,
+   "y": 7240,
+   "destination": {
+    "page": "Old",
+    "section": "Robux au bon moment (page 43) — à vérifier"
+   }
+  },
+  {
+   "id": "381:522",
+   "nom": "Note — Offre d'entrée (idée 8)",
+   "page_origine": {
+    "id": "373:371",
+    "nom": "43 Robux au bon moment (26/11)"
+   },
+   "parent": "373:371",
+   "x": 2100,
+   "y": 8940,
+   "destination": {
+    "page": "Old",
+    "section": "Robux au bon moment (page 43) — à vérifier"
+   }
+  },
+  {
+   "id": "381:530",
+   "nom": "7 · Une offre à la fois",
+   "page_origine": {
+    "id": "373:371",
+    "nom": "43 Robux au bon moment (26/11)"
+   },
+   "parent": "373:371",
+   "x": 0,
+   "y": 10110,
+   "destination": {
+    "page": "Old",
+    "section": "Robux au bon moment (page 43) — à vérifier"
+   }
+  },
+  {
+   "id": "381:531",
+   "nom": "Note — Une offre à la fois",
+   "page_origine": {
+    "id": "373:371",
+    "nom": "43 Robux au bon moment (26/11)"
+   },
+   "parent": "373:371",
+   "x": 0,
+   "y": 10200,
+   "destination": {
+    "page": "Old",
+    "section": "Robux au bon moment (page 43) — à vérifier"
+   }
+  },
+  {
+   "id": "413:371",
+   "nom": "UI_RobuxShop_v3 — PC 1920×1080",
+   "page_origine": {
+    "id": "413:1317",
+    "nom": "46 Boutique v3 (26/11)"
+   },
+   "parent": "413:1317",
+   "x": 0,
+   "y": 0,
+   "destination": {
+    "page": "Old",
+    "section": "Boutique Robux v3 PC, remplacée par la v3c"
+   }
+  },
+  {
+   "id": "413:1318",
+   "nom": "_Stock (copies des boutons validés et icônes)",
+   "page_origine": {
+    "id": "413:1317",
+    "nom": "46 Boutique v3 (26/11)"
+   },
+   "parent": "413:1317",
+   "x": -1600,
+   "y": 0,
+   "destination": {
+    "page": "Actuel",
+    "section": "Boutons validés du HUD (Shop, Index, Upgrades, Display)"
+   }
+  },
+  {
+   "id": "429:371",
+   "nom": "UI_RobuxShop_v3c — PC, toute la liste (défilement)",
+   "page_origine": {
+    "id": "413:1317",
+    "nom": "46 Boutique v3 (26/11)"
+   },
+   "parent": "413:1317",
+   "x": 0,
+   "y": 1200,
+   "destination": {
+    "page": "Actuel",
+    "section": "Boutique Robux v3c (comme en jeu)"
+   }
+  },
+  {
+   "id": "429:1858",
+   "nom": "UI_RobuxShop_v3c — Téléphone 844×390",
+   "page_origine": {
+    "id": "413:1317",
+    "nom": "46 Boutique v3 (26/11)"
+   },
+   "parent": "413:1317",
+   "x": 2120,
+   "y": 0,
+   "destination": {
+    "page": "Actuel",
+    "section": "Boutique Robux v3c (comme en jeu)"
+   }
+  },
+  {
+   "id": "435:371",
+   "nom": "UI_RobuxShop_v3c — mouvement",
+   "page_origine": {
+    "id": "413:1317",
+    "nom": "46 Boutique v3 (26/11)"
+   },
+   "parent": "413:1317",
+   "x": 2300,
+   "y": 1200,
+   "destination": {
+    "page": "Actuel",
+    "section": "Boutique Robux v3c (comme en jeu)"
+   }
+  },
+  {
+   "id": "431:1395",
+   "nom": "UI_Index_v3 — Téléphone 844×390 (proposition)",
+   "page_origine": {
+    "id": "431:1394",
+    "nom": "47 Index sur téléphone (26/11)"
+   },
+   "parent": "431:1394",
+   "x": 0,
+   "y": 0,
+   "destination": {
+    "page": "Actuel",
+    "section": "Index"
+   }
+  },
+  {
+   "id": "668:377",
+   "nom": "Arbre V2 (DEV) — avant",
+   "page_origine": {
+    "id": "446:371",
+    "nom": "48 Casser et Voler (30/11)"
+   },
+   "parent": "446:371",
+   "x": 10500,
+   "y": 9300,
+   "destination": {
+    "page": "Actuel",
+    "section": "En attente de validation"
+   },
+   "destination_finale": {
+    "page": "Actuel",
+    "section": "Arbre de compétences (UI_SkillTree)"
+   }
+  },
+  {
+   "id": "668:452",
+   "nom": "Arbre V2 (DEV) — après",
+   "page_origine": {
+    "id": "446:371",
+    "nom": "48 Casser et Voler (30/11)"
+   },
+   "parent": "446:371",
+   "x": 11700,
+   "y": 9300,
+   "destination": {
+    "page": "Actuel",
+    "section": "En attente de validation"
+   },
+   "destination_finale": {
+    "page": "Actuel",
+    "section": "Arbre de compétences (UI_SkillTree)"
+   }
+  },
+  {
+   "id": "643:57",
+   "nom": "Group 7",
+   "page_origine": {
+    "id": "638:8",
+    "nom": "Videos"
+   },
+   "parent": "638:8",
+   "x": -370,
+   "y": -152,
+   "destination": {
+    "page": "reste",
+    "section": "Page Videos non vidée (usage inconnu)"
+   }
+  },
+  {
+   "id": "574:378",
+   "nom": "Admin — coque",
+   "page_origine": {
+    "id": "574:377",
+    "nom": "49 Admin panel (01/12)"
+   },
+   "parent": "574:377",
+   "x": 0,
+   "y": 0,
+   "destination": {
+    "page": "Old",
+    "section": "Admin panel (page 49) — à vérifier"
+   }
+  },
+  {
+   "id": "574:1412",
+   "nom": "_Kit (boutons validés copiés)",
+   "page_origine": {
+    "id": "574:377",
+    "nom": "49 Admin panel (01/12)"
+   },
+   "parent": "574:377",
+   "x": 0,
+   "y": -300,
+   "destination": {
+    "page": "Old",
+    "section": "Admin panel (page 49) — à vérifier"
+   }
+  },
+  {
+   "id": "576:371",
+   "nom": "Admin v1 — onglet QUICK",
+   "page_origine": {
+    "id": "574:377",
+    "nom": "49 Admin panel (01/12)"
+   },
+   "parent": "574:377",
+   "x": 0,
+   "y": 1300,
+   "destination": {
+    "page": "Old",
+    "section": "Admin panel (page 49) — à vérifier"
+   }
+  },
+  {
+   "id": "576:492",
+   "nom": "Admin v1 — onglet PLAYERS",
+   "page_origine": {
+    "id": "574:377",
+    "nom": "49 Admin panel (01/12)"
+   },
+   "parent": "574:377",
+   "x": 2100,
+   "y": 1300,
+   "destination": {
+    "page": "Old",
+    "section": "Admin panel (page 49) — à vérifier"
+   }
+  },
+  {
+   "id": "576:613",
+   "nom": "Admin v1 — onglet STATS",
+   "page_origine": {
+    "id": "574:377",
+    "nom": "49 Admin panel (01/12)"
+   },
+   "parent": "574:377",
+   "x": 0,
+   "y": 2550,
+   "destination": {
+    "page": "Old",
+    "section": "Admin panel (page 49) — à vérifier"
+   }
+  },
+  {
+   "id": "576:734",
+   "nom": "Admin v1 — onglet BASE",
+   "page_origine": {
+    "id": "574:377",
+    "nom": "49 Admin panel (01/12)"
+   },
+   "parent": "574:377",
+   "x": 2100,
+   "y": 2550,
+   "destination": {
+    "page": "Old",
+    "section": "Admin panel (page 49) — à vérifier"
+   }
+  },
+  {
+   "id": "576:855",
+   "nom": "Admin v1 — onglet GIVE",
+   "page_origine": {
+    "id": "574:377",
+    "nom": "49 Admin panel (01/12)"
+   },
+   "parent": "574:377",
+   "x": 0,
+   "y": 3800,
+   "destination": {
+    "page": "Old",
+    "section": "Admin panel (page 49) — à vérifier"
+   }
+  },
+  {
+   "id": "576:976",
+   "nom": "Admin v1 — onglet EVENTS",
+   "page_origine": {
+    "id": "574:377",
+    "nom": "49 Admin panel (01/12)"
+   },
+   "parent": "574:377",
+   "x": 2100,
+   "y": 3800,
+   "destination": {
+    "page": "Old",
+    "section": "Admin panel (page 49) — à vérifier"
+   }
+  },
+  {
+   "id": "576:1097",
+   "nom": "Admin v1 — onglet TELEPORT",
+   "page_origine": {
+    "id": "574:377",
+    "nom": "49 Admin panel (01/12)"
+   },
+   "parent": "574:377",
+   "x": 0,
+   "y": 5050,
+   "destination": {
+    "page": "Old",
+    "section": "Admin panel (page 49) — à vérifier"
+   }
+  },
+  {
+   "id": "576:1218",
+   "nom": "Admin v1 — onglet DANGER",
+   "page_origine": {
+    "id": "574:377",
+    "nom": "49 Admin panel (01/12)"
+   },
+   "parent": "574:377",
+   "x": 2100,
+   "y": 5050,
+   "destination": {
+    "page": "Old",
+    "section": "Admin panel (page 49) — à vérifier"
+   }
+  },
+  {
+   "id": "581:392",
+   "nom": "Admin v1 — onglet DANGER (2e clic)",
+   "page_origine": {
+    "id": "574:377",
+    "nom": "49 Admin panel (01/12)"
+   },
+   "parent": "574:377",
+   "x": 6300,
+   "y": 5050,
+   "destination": {
+    "page": "Old",
+    "section": "Admin panel (page 49) — à vérifier"
+   }
+  },
+  {
+   "id": "599:371",
+   "nom": "Admin v2 — 01 · ADMIN ABUSE",
+   "page_origine": {
+    "id": "574:377",
+    "nom": "49 Admin panel (01/12)"
+   },
+   "parent": "574:377",
+   "x": 0,
+   "y": 6500,
+   "destination": {
+    "page": "Old",
+    "section": "Admin panel (page 49) — à vérifier"
+   }
+  },
+  {
+   "id": "599:817",
+   "nom": "Admin v2 — 02 · ALL SERVERS",
+   "page_origine": {
+    "id": "574:377",
+    "nom": "49 Admin panel (01/12)"
+   },
+   "parent": "574:377",
+   "x": 1000,
+   "y": 6500,
+   "destination": {
+    "page": "Old",
+    "section": "Admin panel (page 49) — à vérifier"
+   }
+  },
+  {
+   "id": "599:1290",
+   "nom": "Admin v2 — 03 · annonce en bandeau",
+   "page_origine": {
+    "id": "574:377",
+    "nom": "49 Admin panel (01/12)"
+   },
+   "parent": "574:377",
+   "x": 2000,
+   "y": 6500,
+   "destination": {
+    "page": "Old",
+    "section": "Admin panel (page 49) — à vérifier"
+   }
+  },
+  {
+   "id": "599:1297",
+   "nom": "Admin v2 — 04 · SERVER",
+   "page_origine": {
+    "id": "574:377",
+    "nom": "49 Admin panel (01/12)"
+   },
+   "parent": "574:377",
+   "x": 0,
+   "y": 7060,
+   "destination": {
+    "page": "Old",
+    "section": "Admin panel (page 49) — à vérifier"
+   }
+  },
+  {
+   "id": "599:1592",
+   "nom": "Admin v2 — 05 · PLAYERS · MONEY",
+   "page_origine": {
+    "id": "574:377",
+    "nom": "49 Admin panel (01/12)"
+   },
+   "parent": "574:377",
+   "x": 1000,
+   "y": 7060,
+   "destination": {
+    "page": "Old",
+    "section": "Admin panel (page 49) — à vérifier"
+   }
+  },
+  {
+   "id": "599:1842",
+   "nom": "Admin v2 — 06 · PLAYERS · choisir la cible",
+   "page_origine": {
+    "id": "574:377",
+    "nom": "49 Admin panel (01/12)"
+   },
+   "parent": "574:377",
+   "x": 2000,
+   "y": 7060,
+   "destination": {
+    "page": "Old",
+    "section": "Admin panel (page 49) — à vérifier"
+   }
+  },
+  {
+   "id": "599:2036",
+   "nom": "Admin v2 — 07 · PLAYERS · TELEPORT",
+   "page_origine": {
+    "id": "574:377",
+    "nom": "49 Admin panel (01/12)"
+   },
+   "parent": "574:377",
+   "x": 0,
+   "y": 7620,
+   "destination": {
+    "page": "Old",
+    "section": "Admin panel (page 49) — à vérifier"
+   }
+  },
+  {
+   "id": "599:2319",
+   "nom": "Admin v2 — 08 · PLAYERS · STAT",
+   "page_origine": {
+    "id": "574:377",
+    "nom": "49 Admin panel (01/12)"
+   },
+   "parent": "574:377",
+   "x": 1000,
+   "y": 7620,
+   "destination": {
+    "page": "Old",
+    "section": "Admin panel (page 49) — à vérifier"
+   }
+  },
+  {
+   "id": "599:2568",
+   "nom": "Admin v2 — 09 · gros don à ALL",
+   "page_origine": {
+    "id": "574:377",
+    "nom": "49 Admin panel (01/12)"
+   },
+   "parent": "574:377",
+   "x": 2000,
+   "y": 7620,
+   "destination": {
+    "page": "Old",
+    "section": "Admin panel (page 49) — à vérifier"
+   }
+  },
+  {
+   "id": "599:2808",
+   "nom": "Admin v2 — 10 · MODERATION",
+   "page_origine": {
+    "id": "574:377",
+    "nom": "49 Admin panel (01/12)"
+   },
+   "parent": "574:377",
+   "x": 0,
+   "y": 8180,
+   "destination": {
+    "page": "Old",
+    "section": "Admin panel (page 49) — à vérifier"
+   }
+  },
+  {
+   "id": "599:3002",
+   "nom": "Admin v2 — 11 · KICK : récapitulatif",
+   "page_origine": {
+    "id": "574:377",
+    "nom": "49 Admin panel (01/12)"
+   },
+   "parent": "574:377",
+   "x": 1000,
+   "y": 8180,
+   "destination": {
+    "page": "Old",
+    "section": "Admin panel (page 49) — à vérifier"
+   }
+  },
+  {
+   "id": "599:3190",
+   "nom": "Admin v2 — 12 · BAN",
+   "page_origine": {
+    "id": "574:377",
+    "nom": "49 Admin panel (01/12)"
+   },
+   "parent": "574:377",
+   "x": 2000,
+   "y": 8180,
+   "destination": {
+    "page": "Old",
+    "section": "Admin panel (page 49) — à vérifier"
+   }
+  },
+  {
+   "id": "599:3433",
+   "nom": "Admin v2 — 13 · ERASE PROGRESS",
+   "page_origine": {
+    "id": "574:377",
+    "nom": "49 Admin panel (01/12)"
+   },
+   "parent": "574:377",
+   "x": 0,
+   "y": 8740,
+   "destination": {
+    "page": "Old",
+    "section": "Admin panel (page 49) — à vérifier"
+   }
+  },
+  {
+   "id": "599:3624",
+   "nom": "Admin v2 — 14 · CONSOLE",
+   "page_origine": {
+    "id": "574:377",
+    "nom": "49 Admin panel (01/12)"
+   },
+   "parent": "574:377",
+   "x": 1000,
+   "y": 8740,
+   "destination": {
+    "page": "Old",
+    "section": "Admin panel (page 49) — à vérifier"
+   }
+  },
+  {
+   "id": "599:3793",
+   "nom": "Admin v2 — 15 · FAVORITES et RECENT",
+   "page_origine": {
+    "id": "574:377",
+    "nom": "49 Admin panel (01/12)"
+   },
+   "parent": "574:377",
+   "x": 2000,
+   "y": 8740,
+   "destination": {
+    "page": "Old",
+    "section": "Admin panel (page 49) — à vérifier"
+   }
+  },
+  {
+   "id": "623:372",
+   "nom": "UI_Lockpick : maquette du 07/12 (UI-003) — texte",
+   "page_origine": {
+    "id": "616:520",
+    "nom": "50 Crochetage (07/12)"
+   },
+   "parent": "616:520",
+   "x": 0,
+   "y": 0,
+   "destination": {
+    "page": "Old",
+    "section": "Crochetage (page 50) — à vérifier"
+   }
+  },
+  {
+   "id": "623:373",
+   "nom": "TÉLÉPHONE, paysage 844 × 332",
+   "page_origine": {
+    "id": "616:520",
+    "nom": "50 Crochetage (07/12)"
+   },
+   "parent": "616:520",
+   "x": 0,
+   "y": 200,
+   "destination": {
+    "page": "Old",
+    "section": "Crochetage (page 50) — à vérifier"
+   }
+  },
+  {
+   "id": "623:374",
+   "nom": "1 · Repos",
+   "page_origine": {
+    "id": "616:520",
+    "nom": "50 Crochetage (07/12)"
+   },
+   "parent": "616:520",
+   "x": 0,
+   "y": 250,
+   "destination": {
+    "page": "Old",
+    "section": "Crochetage (page 50) — à vérifier"
+   }
+  },
+  {
+   "id": "623:375",
+   "nom": "Lockpick_Tel844x332_1_Repos",
+   "page_origine": {
+    "id": "616:520",
+    "nom": "50 Crochetage (07/12)"
+   },
+   "parent": "616:520",
+   "x": 0,
+   "y": 300,
+   "destination": {
+    "page": "Old",
+    "section": "Crochetage (page 50) — à vérifier"
+   }
+  },
+  {
+   "id": "623:422",
+   "nom": "2 · Aiguille dans la zone",
+   "page_origine": {
+    "id": "616:520",
+    "nom": "50 Crochetage (07/12)"
+   },
+   "parent": "616:520",
+   "x": 924,
+   "y": 250,
+   "destination": {
+    "page": "Old",
+    "section": "Crochetage (page 50) — à vérifier"
+   }
+  },
+  {
+   "id": "623:423",
+   "nom": "Lockpick_Tel844x332_2_DansLaZone",
+   "page_origine": {
+    "id": "616:520",
+    "nom": "50 Crochetage (07/12)"
+   },
+   "parent": "616:520",
+   "x": 924,
+   "y": 300,
+   "destination": {
+    "page": "Old",
+    "section": "Crochetage (page 50) — à vérifier"
+   }
+  },
+  {
+   "id": "623:470",
+   "nom": "3 · Réussite",
+   "page_origine": {
+    "id": "616:520",
+    "nom": "50 Crochetage (07/12)"
+   },
+   "parent": "616:520",
+   "x": 1848,
+   "y": 250,
+   "destination": {
+    "page": "Old",
+    "section": "Crochetage (page 50) — à vérifier"
+   }
+  },
+  {
+   "id": "623:471",
+   "nom": "Lockpick_Tel844x332_3_Reussite",
+   "page_origine": {
+    "id": "616:520",
+    "nom": "50 Crochetage (07/12)"
+   },
+   "parent": "616:520",
+   "x": 1848,
+   "y": 300,
+   "destination": {
+    "page": "Old",
+    "section": "Crochetage (page 50) — à vérifier"
+   }
+  },
+  {
+   "id": "623:524",
+   "nom": "4 · Raté",
+   "page_origine": {
+    "id": "616:520",
+    "nom": "50 Crochetage (07/12)"
+   },
+   "parent": "616:520",
+   "x": 2772,
+   "y": 250,
+   "destination": {
+    "page": "Old",
+    "section": "Crochetage (page 50) — à vérifier"
+   }
+  },
+  {
+   "id": "623:525",
+   "nom": "Lockpick_Tel844x332_4_Rate",
+   "page_origine": {
+    "id": "616:520",
+    "nom": "50 Crochetage (07/12)"
+   },
+   "parent": "616:520",
+   "x": 2772,
+   "y": 300,
+   "destination": {
+    "page": "Old",
+    "section": "Crochetage (page 50) — à vérifier"
+   }
+  },
+  {
+   "id": "623:573",
+   "nom": "5 · Série complète",
+   "page_origine": {
+    "id": "616:520",
+    "nom": "50 Crochetage (07/12)"
+   },
+   "parent": "616:520",
+   "x": 3696,
+   "y": 250,
+   "destination": {
+    "page": "Old",
+    "section": "Crochetage (page 50) — à vérifier"
+   }
+  },
+  {
+   "id": "623:574",
+   "nom": "Lockpick_Tel844x332_5_SerieComplete",
+   "page_origine": {
+    "id": "616:520",
+    "nom": "50 Crochetage (07/12)"
+   },
+   "parent": "616:520",
+   "x": 3696,
+   "y": 300,
+   "destination": {
+    "page": "Old",
+    "section": "Crochetage (page 50) — à vérifier"
+   }
+  },
+  {
+   "id": "623:630",
+   "nom": "PC 1920 × 1022 (texte)",
+   "page_origine": {
+    "id": "616:520",
+    "nom": "50 Crochetage (07/12)"
+   },
+   "parent": "616:520",
+   "x": 0,
+   "y": 720,
+   "destination": {
+    "page": "Old",
+    "section": "Crochetage (page 50) — à vérifier"
+   }
+  },
+  {
+   "id": "623:631",
+   "nom": "1 · Repos",
+   "page_origine": {
+    "id": "616:520",
+    "nom": "50 Crochetage (07/12)"
+   },
+   "parent": "616:520",
+   "x": 0,
+   "y": 760,
+   "destination": {
+    "page": "Old",
+    "section": "Crochetage (page 50) — à vérifier"
+   }
+  },
+  {
+   "id": "623:632",
+   "nom": "Lockpick_PC1920x1022_1_Repos",
+   "page_origine": {
+    "id": "616:520",
+    "nom": "50 Crochetage (07/12)"
+   },
+   "parent": "616:520",
+   "x": 0,
+   "y": 800,
+   "destination": {
+    "page": "Old",
+    "section": "Crochetage (page 50) — à vérifier"
+   }
+  },
+  {
+   "id": "623:679",
+   "nom": "2 · Aiguille dans la zone",
+   "page_origine": {
+    "id": "616:520",
+    "nom": "50 Crochetage (07/12)"
+   },
+   "parent": "616:520",
+   "x": 2000,
+   "y": 760,
+   "destination": {
+    "page": "Old",
+    "section": "Crochetage (page 50) — à vérifier"
+   }
+  },
+  {
+   "id": "623:680",
+   "nom": "Lockpick_PC1920x1022_2_DansLaZone",
+   "page_origine": {
+    "id": "616:520",
+    "nom": "50 Crochetage (07/12)"
+   },
+   "parent": "616:520",
+   "x": 2000,
+   "y": 800,
+   "destination": {
+    "page": "Old",
+    "section": "Crochetage (page 50) — à vérifier"
+   }
+  },
+  {
+   "id": "623:727",
+   "nom": "3 · Réussite",
+   "page_origine": {
+    "id": "616:520",
+    "nom": "50 Crochetage (07/12)"
+   },
+   "parent": "616:520",
+   "x": 4000,
+   "y": 760,
+   "destination": {
+    "page": "Old",
+    "section": "Crochetage (page 50) — à vérifier"
+   }
+  },
+  {
+   "id": "623:728",
+   "nom": "Lockpick_PC1920x1022_3_Reussite",
+   "page_origine": {
+    "id": "616:520",
+    "nom": "50 Crochetage (07/12)"
+   },
+   "parent": "616:520",
+   "x": 4000,
+   "y": 800,
+   "destination": {
+    "page": "Old",
+    "section": "Crochetage (page 50) — à vérifier"
+   }
+  },
+  {
+   "id": "623:781",
+   "nom": "4 · Raté",
+   "page_origine": {
+    "id": "616:520",
+    "nom": "50 Crochetage (07/12)"
+   },
+   "parent": "616:520",
+   "x": 6000,
+   "y": 760,
+   "destination": {
+    "page": "Old",
+    "section": "Crochetage (page 50) — à vérifier"
+   }
+  },
+  {
+   "id": "623:782",
+   "nom": "Lockpick_PC1920x1022_4_Rate",
+   "page_origine": {
+    "id": "616:520",
+    "nom": "50 Crochetage (07/12)"
+   },
+   "parent": "616:520",
+   "x": 6000,
+   "y": 800,
+   "destination": {
+    "page": "Old",
+    "section": "Crochetage (page 50) — à vérifier"
+   }
+  },
+  {
+   "id": "623:830",
+   "nom": "5 · Série complète",
+   "page_origine": {
+    "id": "616:520",
+    "nom": "50 Crochetage (07/12)"
+   },
+   "parent": "616:520",
+   "x": 8000,
+   "y": 760,
+   "destination": {
+    "page": "Old",
+    "section": "Crochetage (page 50) — à vérifier"
+   }
+  },
+  {
+   "id": "623:831",
+   "nom": "Lockpick_PC1920x1022_5_SerieComplete",
+   "page_origine": {
+    "id": "616:520",
+    "nom": "50 Crochetage (07/12)"
+   },
+   "parent": "616:520",
+   "x": 8000,
+   "y": 800,
+   "destination": {
+    "page": "Old",
+    "section": "Crochetage (page 50) — à vérifier"
+   }
+  },
+  {
+   "id": "623:887",
+   "nom": "CONTRÔLES (texte)",
+   "page_origine": {
+    "id": "616:520",
+    "nom": "50 Crochetage (07/12)"
+   },
+   "parent": "616:520",
+   "x": 0,
+   "y": 1920,
+   "destination": {
+    "page": "Old",
+    "section": "Crochetage (page 50) — à vérifier"
+   }
+  },
+  {
+   "id": "623:888",
+   "nom": "Lockpick_Tel844x332_1_Repos_controle",
+   "page_origine": {
+    "id": "616:520",
+    "nom": "50 Crochetage (07/12)"
+   },
+   "parent": "616:520",
+   "x": 0,
+   "y": 2000,
+   "destination": {
+    "page": "Old",
+    "section": "Crochetage (page 50) — à vérifier"
+   }
+  },
+  {
+   "id": "623:942",
+   "nom": "Lockpick_Tel844x332_4_Rate_controle",
+   "page_origine": {
+    "id": "616:520",
+    "nom": "50 Crochetage (07/12)"
+   },
+   "parent": "616:520",
+   "x": 924,
+   "y": 2000,
+   "destination": {
+    "page": "Old",
+    "section": "Crochetage (page 50) — à vérifier"
+   }
+  },
+  {
+   "id": "623:997",
+   "nom": "Lockpick_Tel667x317_1_Repos_controle",
+   "page_origine": {
+    "id": "616:520",
+    "nom": "50 Crochetage (07/12)"
+   },
+   "parent": "616:520",
+   "x": 1848,
+   "y": 2000,
+   "destination": {
+    "page": "Old",
+    "section": "Crochetage (page 50) — à vérifier"
+   }
+  },
+  {
+   "id": "623:1051",
+   "nom": "Lockpick_Tel667x317_4_Rate_controle",
+   "page_origine": {
+    "id": "616:520",
+    "nom": "50 Crochetage (07/12)"
+   },
+   "parent": "616:520",
+   "x": 2595,
+   "y": 2000,
+   "destination": {
+    "page": "Old",
+    "section": "Crochetage (page 50) — à vérifier"
+   }
+  },
+  {
+   "id": "623:1106",
+   "nom": "Lockpick_Tab1024x710_4_Rate_controle",
+   "page_origine": {
+    "id": "616:520",
+    "nom": "50 Crochetage (07/12)"
+   },
+   "parent": "616:520",
+   "x": 3342,
+   "y": 2000,
+   "destination": {
+    "page": "Old",
+    "section": "Crochetage (page 50) — à vérifier"
+   }
+  },
+  {
+   "id": "623:1161",
+   "nom": "Lockpick_Tab1366x710_4_Rate_controle",
+   "page_origine": {
+    "id": "616:520",
+    "nom": "50 Crochetage (07/12)"
+   },
+   "parent": "616:520",
+   "x": 4446,
+   "y": 2000,
+   "destination": {
+    "page": "Old",
+    "section": "Crochetage (page 50) — à vérifier"
+   }
+  },
+  {
+   "id": "631:372",
+   "nom": "TITRE",
+   "page_origine": {
+    "id": "631:371",
+    "nom": "51 UI-004 · paliers Speed, loupe, Trail Shop, ×10 (08/12)"
+   },
+   "parent": "631:371",
+   "x": 0,
+   "y": 0,
+   "destination": {
+    "page": "Old",
+    "section": "UI-004 : paliers Speed, loupe, Trail Shop, ×10 (page 51) — à vérifier"
+   }
+  },
+  {
+   "id": "631:373",
+   "nom": "NOTE",
+   "page_origine": {
+    "id": "631:371",
+    "nom": "51 UI-004 · paliers Speed, loupe, Trail Shop, ×10 (08/12)"
+   },
+   "parent": "631:371",
+   "x": 0,
+   "y": 70,
+   "destination": {
+    "page": "Old",
+    "section": "UI-004 : paliers Speed, loupe, Trail Shop, ×10 (page 51) — à vérifier"
+   }
+  },
+  {
+   "id": "631:374",
+   "nom": "B · Loupe du vigile (L-654)",
+   "page_origine": {
+    "id": "631:371",
+    "nom": "51 UI-004 · paliers Speed, loupe, Trail Shop, ×10 (08/12)"
+   },
+   "parent": "631:371",
+   "x": 0,
+   "y": 2100,
+   "destination": {
+    "page": "Old",
+    "section": "(Section existante, reste au premier niveau)"
+   }
+  },
+  {
+   "id": "633:422",
+   "nom": "A · Paliers Speed (L-653)",
+   "page_origine": {
+    "id": "631:371",
+    "nom": "51 UI-004 · paliers Speed, loupe, Trail Shop, ×10 (08/12)"
+   },
+   "parent": "631:371",
+   "x": 0,
+   "y": 200,
+   "destination": {
+    "page": "Old",
+    "section": "(Section existante, reste au premier niveau)"
+   }
+  },
+  {
+   "id": "636:377",
+   "nom": "C · Trail Shop (L-647)",
+   "page_origine": {
+    "id": "631:371",
+    "nom": "51 UI-004 · paliers Speed, loupe, Trail Shop, ×10 (08/12)"
+   },
+   "parent": "631:371",
+   "x": 0,
+   "y": 3450,
+   "destination": {
+    "page": "Old",
+    "section": "(Section existante, reste au premier niveau)"
+   }
+  },
+  {
+   "id": "637:377",
+   "nom": "D · Gains hors ligne (L-650)",
+   "page_origine": {
+    "id": "631:371",
+    "nom": "51 UI-004 · paliers Speed, loupe, Trail Shop, ×10 (08/12)"
+   },
+   "parent": "631:371",
+   "x": 0,
+   "y": 5600,
+   "destination": {
+    "page": "Old",
+    "section": "(Section existante, reste au premier niveau)"
+   }
+  },
+  {
+   "id": "653:371",
+   "nom": "AVANT — UI_Index_v3 actuel, téléphone 844×390 (page 47)",
+   "page_origine": {
+    "id": "651:371",
+    "nom": "50 Index v4 (09/12)"
+   },
+   "parent": "651:371",
+   "x": 0,
+   "y": 0,
+   "destination": {
+    "page": "Old",
+    "section": "Index v4 refusé (09/12)"
+   }
+  },
+  {
+   "id": "656:524",
+   "nom": "_Légende",
+   "page_origine": {
+    "id": "651:371",
+    "nom": "50 Index v4 (09/12)"
+   },
+   "parent": "651:371",
+   "x": 0,
+   "y": -56,
+   "destination": {
+    "page": "Old",
+    "section": "Index v4 refusé (09/12)"
+   }
+  },
+  {
+   "id": "656:525",
+   "nom": "_Légende",
+   "page_origine": {
+    "id": "651:371",
+    "nom": "50 Index v4 (09/12)"
+   },
+   "parent": "651:371",
+   "x": 900,
+   "y": -56,
+   "destination": {
+    "page": "Old",
+    "section": "Index v4 refusé (09/12)"
+   }
+  },
+  {
+   "id": "656:526",
+   "nom": "_Légende",
+   "page_origine": {
+    "id": "651:371",
+    "nom": "50 Index v4 (09/12)"
+   },
+   "parent": "651:371",
+   "x": 1800,
+   "y": -56,
+   "destination": {
+    "page": "Old",
+    "section": "Index v4 refusé (09/12)"
+   }
+  },
+  {
+   "id": "656:527",
+   "nom": "_Légende",
+   "page_origine": {
+    "id": "651:371",
+    "nom": "50 Index v4 (09/12)"
+   },
+   "parent": "651:371",
+   "x": 2700,
+   "y": -56,
+   "destination": {
+    "page": "Old",
+    "section": "Index v4 refusé (09/12)"
+   }
+  },
+  {
+   "id": "656:528",
+   "nom": "_Légende",
+   "page_origine": {
+    "id": "651:371",
+    "nom": "50 Index v4 (09/12)"
+   },
+   "parent": "651:371",
+   "x": 0,
+   "y": 464,
+   "destination": {
+    "page": "Old",
+    "section": "Index v4 refusé (09/12)"
+   }
+  },
+  {
+   "id": "656:529",
+   "nom": "_Légende",
+   "page_origine": {
+    "id": "651:371",
+    "nom": "50 Index v4 (09/12)"
+   },
+   "parent": "651:371",
+   "x": 0,
+   "y": 1640,
+   "destination": {
+    "page": "Old",
+    "section": "Index v4 refusé (09/12)"
+   }
+  },
+  {
+   "id": "657:379",
+   "nom": "APRÈS — téléphone 844×390 · zone 1 (Mini Mart)",
+   "page_origine": {
+    "id": "651:371",
+    "nom": "50 Index v4 (09/12)"
+   },
+   "parent": "651:371",
+   "x": 900,
+   "y": 0,
+   "destination": {
+    "page": "Old",
+    "section": "Index v4 refusé (09/12)"
+   }
+  },
+  {
+   "id": "657:535",
+   "nom": "APRÈS — téléphone 844×390 · zone 2 (Pirate Port)",
+   "page_origine": {
+    "id": "651:371",
+    "nom": "50 Index v4 (09/12)"
+   },
+   "parent": "651:371",
+   "x": 1800,
+   "y": 0,
+   "destination": {
+    "page": "Old",
+    "section": "Index v4 refusé (09/12)"
+   }
+  },
+  {
+   "id": "657:648",
+   "nom": "APRÈS — téléphone 844×390 · zone 3 (Christmas Village)",
+   "page_origine": {
+    "id": "651:371",
+    "nom": "50 Index v4 (09/12)"
+   },
+   "parent": "651:371",
+   "x": 2700,
+   "y": 0,
+   "destination": {
+    "page": "Old",
+    "section": "Index v4 refusé (09/12)"
+   }
+  },
+  {
+   "id": "657:761",
+   "nom": "APRÈS — PC 1920×1080 · zone 1 (Mini Mart)",
+   "page_origine": {
+    "id": "651:371",
+    "nom": "50 Index v4 (09/12)"
+   },
+   "parent": "651:371",
+   "x": 0,
+   "y": 520,
+   "destination": {
+    "page": "Old",
+    "section": "Index v4 refusé (09/12)"
+   }
+  },
+  {
+   "id": "446:372",
+   "nom": "Boutique — AVANT (v3c, comme en jeu)",
+   "page_origine": {
+    "id": "446:371",
+    "nom": "48 Casser et Voler (30/11)"
+   },
+   "parent": "446:371",
+   "x": 0,
+   "y": 200,
+   "destination": {
+    "page": "Old",
+    "section": "Casser et Voler (48) : versions remplacées"
+   }
+  },
+  {
+   "id": "446:1858",
+   "nom": "_Ancien — Boutique v4 (remplacée par la v5)",
+   "page_origine": {
+    "id": "446:371",
+    "nom": "48 Casser et Voler (30/11)"
+   },
+   "parent": "446:371",
+   "x": 0,
+   "y": 4600,
+   "destination": {
+    "page": "Old",
+    "section": "Casser et Voler (48) : versions remplacées"
+   }
+  },
+  {
+   "id": "472:856",
+   "nom": "Clément — boutique fond noir (son travail, 30/11)",
+   "page_origine": {
+    "id": "446:371",
+    "nom": "48 Casser et Voler (30/11)"
+   },
+   "parent": "446:371",
+   "x": 12141,
+   "y": 5010,
+   "destination": {
+    "page": "Old",
+    "section": "Casser et Voler (48) : stock, images, tuto, reveal, ouverture, billboard v2 — à vérifier"
+   }
+  },
+  {
+   "id": "446:3344",
+   "nom": "_Stock (copies)",
+   "page_origine": {
+    "id": "446:371",
+    "nom": "48 Casser et Voler (30/11)"
+   },
+   "parent": "446:371",
+   "x": -1700,
+   "y": 200,
+   "destination": {
+    "page": "Old",
+    "section": "Casser et Voler (48) : stock, images, tuto, reveal, ouverture, billboard v2 — à vérifier"
+   }
+  },
+  {
+   "id": "449:371",
+   "nom": "_Images envoyées (nos captures et icônes)",
+   "page_origine": {
+    "id": "446:371",
+    "nom": "48 Casser et Voler (30/11)"
+   },
+   "parent": "446:371",
+   "x": -1700,
+   "y": 1300,
+   "destination": {
+    "page": "Old",
+    "section": "Casser et Voler (48) : stock, images, tuto, reveal, ouverture, billboard v2 — à vérifier"
+   }
+  },
+  {
+   "id": "449:372",
+   "nom": "_Ancien — Billboard v1 (remplacé par la v2, 3 lignes)",
+   "page_origine": {
+    "id": "446:371",
+    "nom": "48 Casser et Voler (30/11)"
+   },
+   "parent": "446:371",
+   "x": 1658,
+   "y": 4600,
+   "destination": {
+    "page": "Old",
+    "section": "Casser et Voler (48) : versions remplacées"
+   }
+  },
+  {
+   "id": "450:371",
+   "nom": "Tuto — voile, cadre fin, objectif en haut (UI_TutorialFocus, UI_Tutorial)",
+   "page_origine": {
+    "id": "446:371",
+    "nom": "48 Casser et Voler (30/11)"
+   },
+   "parent": "446:371",
+   "x": 3400,
+   "y": 1500,
+   "destination": {
+    "page": "Old",
+    "section": "Casser et Voler (48) : stock, images, tuto, reveal, ouverture, billboard v2 — à vérifier"
+   }
+  },
+  {
+   "id": "451:371",
+   "nom": "_Ancien — Vitre en 7 segments (remplacée par la barre x/y HP)",
+   "page_origine": {
+    "id": "446:371",
+    "nom": "48 Casser et Voler (30/11)"
+   },
+   "parent": "446:371",
+   "x": 4258,
+   "y": 4600,
+   "destination": {
+    "page": "Old",
+    "section": "Casser et Voler (48) : versions remplacées"
+   }
+  },
+  {
+   "id": "452:371",
+   "nom": "48 · Casser et Voler (30/11) : leurs règles, dans notre DA (texte)",
+   "page_origine": {
+    "id": "446:371",
+    "nom": "48 Casser et Voler (30/11)"
+   },
+   "parent": "446:371",
+   "x": 0,
+   "y": 0,
+   "destination": {
+    "page": "Old",
+    "section": "Casser et Voler (48) : stock, images, tuto, reveal, ouverture, billboard v2 — à vérifier"
+   }
+  },
+  {
+   "id": "452:372",
+   "nom": "Chef UI. Maquettes seulement… (texte)",
+   "page_origine": {
+    "id": "446:371",
+    "nom": "48 Casser et Voler (30/11)"
+   },
+   "parent": "446:371",
+   "x": 0,
+   "y": 90,
+   "destination": {
+    "page": "Old",
+    "section": "Casser et Voler (48) : stock, images, tuto, reveal, ouverture, billboard v2 — à vérifier"
+   }
+  },
+  {
+   "id": "456:371",
+   "nom": "Billboard v2 — 3 lignes (BB_Item)",
+   "page_origine": {
+    "id": "446:371",
+    "nom": "48 Casser et Voler (30/11)"
+   },
+   "parent": "446:371",
+   "x": 6000,
+   "y": 200,
+   "destination": {
+    "page": "Old",
+    "section": "Casser et Voler (48) : stock, images, tuto, reveal, ouverture, billboard v2 — à vérifier"
+   }
+  },
+  {
+   "id": "456:400",
+   "nom": "Vitre — barre de PV (BB_GlassHealth)",
+   "page_origine": {
+    "id": "446:371",
+    "nom": "48 Casser et Voler (30/11)"
+   },
+   "parent": "446:371",
+   "x": 6000,
+   "y": 2800,
+   "destination": {
+    "page": "Actuel",
+    "section": "Billboards BB_*"
+   }
+  },
+  {
+   "id": "458:632",
+   "nom": "_Ancien — Boutique v5 (remplacée par la v6)",
+   "page_origine": {
+    "id": "446:371",
+    "nom": "48 Casser et Voler (30/11)"
+   },
+   "parent": "446:371",
+   "x": 6858,
+   "y": 4600,
+   "destination": {
+    "page": "Old",
+    "section": "Casser et Voler (48) : versions remplacées"
+   }
+  },
+  {
+   "id": "465:373",
+   "nom": "Reveal — écran du reveal (UI_RevealBurst)",
+   "page_origine": {
+    "id": "446:371",
+    "nom": "48 Casser et Voler (30/11)"
+   },
+   "parent": "446:371",
+   "x": 3400,
+   "y": 2800,
+   "destination": {
+    "page": "Old",
+    "section": "Casser et Voler (48) : stock, images, tuto, reveal, ouverture, billboard v2 — à vérifier"
+   }
+  },
+  {
+   "id": "466:373",
+   "nom": "_Titre anciennes versions (texte)",
+   "page_origine": {
+    "id": "446:371",
+    "nom": "48 Casser et Voler (30/11)"
+   },
+   "parent": "446:371",
+   "x": 0,
+   "y": 4460,
+   "destination": {
+    "page": "Old",
+    "section": "Casser et Voler (48) : versions remplacées"
+   }
+  },
+  {
+   "id": "470:373",
+   "nom": "Ouverture — palier : mot + chance en un seul bloc (UI_UnboxTier)",
+   "page_origine": {
+    "id": "446:371",
+    "nom": "48 Casser et Voler (30/11)"
+   },
+   "parent": "446:371",
+   "x": 10400,
+   "y": 300,
+   "destination": {
+    "page": "Old",
+    "section": "Casser et Voler (48) : stock, images, tuto, reveal, ouverture, billboard v2 — à vérifier"
+   }
+  },
+  {
+   "id": "472:330",
+   "nom": "image 1 (rectangle)",
+   "page_origine": {
+    "id": "446:371",
+    "nom": "48 Casser et Voler (30/11)"
+   },
+   "parent": "446:371",
+   "x": 8351,
+   "y": -684,
+   "destination": {
+    "page": "Old",
+    "section": "Casser et Voler (48) : versions remplacées"
+   }
+  },
+  {
+   "id": "474:373",
+   "nom": "Boutique v6 — règles de Casser et Voler",
+   "page_origine": {
+    "id": "446:371",
+    "nom": "48 Casser et Voler (30/11)"
+   },
+   "parent": "446:371",
+   "x": 8800,
+   "y": 300,
+   "destination": {
+    "page": "Old",
+    "section": "Casser et Voler (48) : versions remplacées"
+   }
+  },
+  {
+   "id": "472:357",
+   "nom": "Boutique v6 — règles de Casser et Voler",
+   "page_origine": {
+    "id": "446:371",
+    "nom": "48 Casser et Voler (30/11)"
+   },
+   "parent": "446:371",
+   "x": 13675,
+   "y": 6491,
+   "destination": {
+    "page": "Old",
+    "section": "Casser et Voler (48) : versions remplacées"
+   }
+  },
+  {
+   "id": "497:377",
+   "nom": "_Générations (30/11, Figma AI)",
+   "page_origine": {
+    "id": "446:371",
+    "nom": "48 Casser et Voler (30/11)"
+   },
+   "parent": "446:371",
+   "x": -1700,
+   "y": 2400,
+   "destination": {
+    "page": "Old",
+    "section": "Casser et Voler (48) : stock, images, tuto, reveal, ouverture, billboard v2 — à vérifier"
+   }
+  },
+  {
+   "id": "507:377",
+   "nom": "Boutique v7 — fond noir, points légers, contrastes",
+   "page_origine": {
+    "id": "446:371",
+    "nom": "48 Casser et Voler (30/11)"
+   },
+   "parent": "446:371",
+   "x": 16500,
+   "y": 300,
+   "destination": {
+    "page": "Actuel",
+    "section": "Boutiques"
+   }
+  },
+  {
+   "id": "510:371",
+   "nom": "Index v4 — fond noir, points légers (d'après Clément)",
+   "page_origine": {
+    "id": "446:371",
+    "nom": "48 Casser et Voler (30/11)"
+   },
+   "parent": "446:371",
+   "x": 0,
+   "y": 9300,
+   "destination": {
+    "page": "Actuel",
+    "section": "Index"
+   }
+  },
+  {
+   "id": "510:1503",
+   "nom": "Améliorations (UI_SkillTree) — fond noir, points légers",
+   "page_origine": {
+    "id": "446:371",
+    "nom": "48 Casser et Voler (30/11)"
+   },
+   "parent": "446:371",
+   "x": 4200,
+   "y": 9300,
+   "destination": {
+    "page": "Old",
+    "section": "Casser et Voler (48) : versions remplacées"
+   }
+  },
+  {
+   "id": "510:1947",
+   "nom": "Récompenses (UI_Rewards) — fond noir, points légers",
+   "page_origine": {
+    "id": "446:371",
+    "nom": "48 Casser et Voler (30/11)"
+   },
+   "parent": "446:371",
+   "x": 6300,
+   "y": 9300,
+   "destination": {
+    "page": "Actuel",
+    "section": "Fenêtres et menus"
+   }
+  },
+  {
+   "id": "512:371",
+   "nom": "Inventaire (UI_Displayed) — fond noir, points légers",
+   "page_origine": {
+    "id": "446:371",
+    "nom": "48 Casser et Voler (30/11)"
+   },
+   "parent": "446:371",
+   "x": 2100,
+   "y": 9300,
+   "destination": {
+    "page": "Actuel",
+    "section": "Fenêtres et menus"
+   }
+  },
+  {
+   "id": "524:381",
+   "nom": "Inventaire (UI_Displayed) — police 1 : Fredoka One Regular",
+   "page_origine": {
+    "id": "446:371",
+    "nom": "48 Casser et Voler (30/11)"
+   },
+   "parent": "446:371",
+   "x": 0,
+   "y": 10600,
+   "destination": {
+    "page": "Old",
+    "section": "Casser et Voler (48) : tests de polices (Inventaire, Boutique)"
+   }
+  },
+  {
+   "id": "524:520",
+   "nom": "Label police 1",
+   "page_origine": {
+    "id": "446:371",
+    "nom": "48 Casser et Voler (30/11)"
+   },
+   "parent": "446:371",
+   "x": 0,
+   "y": 10510,
+   "destination": {
+    "page": "Old",
+    "section": "Casser et Voler (48) : tests de polices (Inventaire, Boutique)"
+   }
+  },
+  {
+   "id": "524:521",
+   "nom": "Inventaire (UI_Displayed) — police 2 : Montserrat Black",
+   "page_origine": {
+    "id": "446:371",
+    "nom": "48 Casser et Voler (30/11)"
+   },
+   "parent": "446:371",
+   "x": 2100,
+   "y": 10600,
+   "destination": {
+    "page": "Old",
+    "section": "Casser et Voler (48) : tests de polices (Inventaire, Boutique)"
+   }
+  },
+  {
+   "id": "524:660",
+   "nom": "Label police 2",
+   "page_origine": {
+    "id": "446:371",
+    "nom": "48 Casser et Voler (30/11)"
+   },
+   "parent": "446:371",
+   "x": 2100,
+   "y": 10510,
+   "destination": {
+    "page": "Old",
+    "section": "Casser et Voler (48) : tests de polices (Inventaire, Boutique)"
+   }
+  },
+  {
+   "id": "524:661",
+   "nom": "Inventaire (UI_Displayed) — police 3 : Luckiest Guy Regular",
+   "page_origine": {
+    "id": "446:371",
+    "nom": "48 Casser et Voler (30/11)"
+   },
+   "parent": "446:371",
+   "x": 4200,
+   "y": 10600,
+   "destination": {
+    "page": "Old",
+    "section": "Casser et Voler (48) : tests de polices (Inventaire, Boutique)"
+   }
+  },
+  {
+   "id": "524:800",
+   "nom": "Label police 3",
+   "page_origine": {
+    "id": "446:371",
+    "nom": "48 Casser et Voler (30/11)"
+   },
+   "parent": "446:371",
+   "x": 4200,
+   "y": 10510,
+   "destination": {
+    "page": "Old",
+    "section": "Casser et Voler (48) : tests de polices (Inventaire, Boutique)"
+   }
+  },
+  {
+   "id": "524:801",
+   "nom": "Inventaire (UI_Displayed) — police 4 : Denk One Regular",
+   "page_origine": {
+    "id": "446:371",
+    "nom": "48 Casser et Voler (30/11)"
+   },
+   "parent": "446:371",
+   "x": 6300,
+   "y": 10600,
+   "destination": {
+    "page": "Old",
+    "section": "Casser et Voler (48) : tests de polices (Inventaire, Boutique)"
+   }
+  },
+  {
+   "id": "524:940",
+   "nom": "Label police 4",
+   "page_origine": {
+    "id": "446:371",
+    "nom": "48 Casser et Voler (30/11)"
+   },
+   "parent": "446:371",
+   "x": 6300,
+   "y": 10510,
+   "destination": {
+    "page": "Old",
+    "section": "Casser et Voler (48) : tests de polices (Inventaire, Boutique)"
+   }
+  },
+  {
+   "id": "534:379",
+   "nom": "Boutique complète — police Montserrat Black",
+   "page_origine": {
+    "id": "446:371",
+    "nom": "48 Casser et Voler (30/11)"
+   },
+   "parent": "446:371",
+   "x": 18000,
+   "y": 300,
+   "destination": {
+    "page": "Old",
+    "section": "Casser et Voler (48) : tests de polices (Inventaire, Boutique)"
+   }
+  },
+  {
+   "id": "534:1360",
+   "nom": "Boutique complète — police Luckiest Guy Regular",
+   "page_origine": {
+    "id": "446:371",
+    "nom": "48 Casser et Voler (30/11)"
+   },
+   "parent": "446:371",
+   "x": 19500,
+   "y": 300,
+   "destination": {
+    "page": "Old",
+    "section": "Casser et Voler (48) : tests de polices (Inventaire, Boutique)"
+   }
+  },
+  {
+   "id": "539:921",
+   "nom": "Améliorations v2 — d'après la référence de Clément (panneau Shop Level gardé)",
+   "page_origine": {
+    "id": "446:371",
+    "nom": "48 Casser et Voler (30/11)"
+   },
+   "parent": "446:371",
+   "x": 8400,
+   "y": 9300,
+   "destination": {
+    "page": "Actuel",
+    "section": "Arbre de compétences (UI_SkillTree)"
+   }
+  },
+  {
+   "id": "541:385",
+   "nom": "_Ancien — Améliorations v2 sans panneau (01/12)",
+   "page_origine": {
+    "id": "446:371",
+    "nom": "48 Casser et Voler (30/11)"
+   },
+   "parent": "446:371",
+   "x": 8378,
+   "y": 4600,
+   "destination": {
+    "page": "Old",
+    "section": "Casser et Voler (48) : versions remplacées"
+   }
+  },
+  {
+   "id": "588:377",
+   "nom": "_Ancien — Arbre v2 en nid serré (01/12, refusé)",
+   "page_origine": {
+    "id": "446:371",
+    "nom": "48 Casser et Voler (30/11)"
+   },
+   "parent": "446:371",
+   "x": 13799,
+   "y": 4600,
+   "destination": {
+    "page": "Old",
+    "section": "Casser et Voler (48) : versions remplacées"
+   }
+  }
+ ]
+}
