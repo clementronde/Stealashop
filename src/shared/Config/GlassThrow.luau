@@ -28,6 +28,16 @@ local GlassThrow = {
 	Ragdoll = true, -- V0 proposé (2026-11-23)
 	RagdollUpperAngle = 50, -- V0 proposé (2026-11-23), angle maximal des épaules, hanches, genoux…
 	RagdollTwist = 35, -- V0 proposé (2026-11-23), torsion maximale de chaque côté
+	-- Plafond commun des projections en ragdoll (Cantin 09/12, Shared/RagdollCap ; Features.RagdollCap / RagdollCapDev) :
+	-- capture de jour (Guard/CatchRagdoll, V1 et V2) et coup de batte libre (BatService). V0, juste au-dessus des cas
+	-- normaux les plus forts d'aujourd'hui : vol de la capture V2 au plus haut point 225 studs/s (Config/Guards
+	-- .CatchRagdoll.V2, 67,5 ÷ 0,3) ; montée de la capture d'avant 58,9 studs/s (196,2 × 0,6 ÷ 2 ; batte 44,1, V2 29,4) ;
+	-- sol touché à 70,6 studs au plus haut point (mesure DEV du 09/12), puis la glissade, seule coupée (336,8 studs).
+	RagdollCap = {
+		MaxHorizontalSpeed = 230, -- studs/s à plat
+		MaxVerticalSpeed = 60, -- studs/s vers le haut (la chute n'est pas touchée)
+		MaxDistance = 100, -- studs à plat depuis le départ : au-delà, vitesse horizontale nulle (le corps s'arrête)
+	},
 
 	-- Choix de la vitre (Shared/ShopGlass, repère de la boutique) -------------------------------------------------
 	-- Marge de côté pour « la vitre dans le sens du coup » : le rayon du coup peut passer jusqu'à RayTolerance au-delà
