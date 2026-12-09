@@ -1816,6 +1816,16 @@ local Features = {
 	WitnessPasserby = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	WitnessPasserbyDev = true,
+	-- Cantin 09/12 (« victime d'abord », enquête sur le vol entre joueurs) : après un dépôt d'objet volé, la sauvegarde de
+	-- la victime est écrite et confirmée (Profile.LastSavedData sans l'objet) avant celle du voleur ; écriture ratée :
+	-- nouveaux essais espacés ; victime partie : le voleur tout de suite ; vols proches : un joueur n'est écrit qu'une fois
+	-- toutes ses victimes confirmées (Services/PvP/VictimFirst, tâche à part, sans yield au dépôt). Pire cas d'un arrêt
+	-- brutal : une perte pour le voleur, jamais un doublon (sauf sauvegarde automatique du voleur pendant l'attente).
+	-- Lu à chaque dépôt (rallumable sans republier). Éteint en PROD (décision C2 : pas encore de test humain) ;
+	-- false = les deux sauvegardes lancées ensemble, comme avant, exactement.
+	StealSaveVictimFirst = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	StealSaveVictimFirstDev = true,
 }
 
 export type Features = typeof(Features)

@@ -52,6 +52,9 @@
 --       par la sauvegarde automatique ou celle du départ : l'attente continue jusque-là. Pour les
 --       achats Robux (9.6, MonetizationService) : PurchaseGranted seulement quand le PurchaseId est
 --       sauvegardé, comme le recommande ProfileStore.
+--   DataService.SavedState(player, isSaved) -> boolean?
+--       Sans yield. true si la dernière version écrite du profil (LastSavedData) vérifie isSaved, false sinon,
+--       nil si le profil est fermé ou pas chargé. Pour PvP/VictimFirst (Cantin 09/12, Features.StealSaveVictimFirst).
 --   DataService.GetDiamonds(player) -> number
 --       Vague 59 (a191, L-182 point 10) : diamants du profil (entier ≥ 0) ; 0 si le profil n'est pas chargé
 --       ou si le champ manque ou est invalide. Lecture seule : aucun gain ni achat encore.
@@ -1334,6 +1337,22 @@ function DataService.SaveAsync(player: Player, isSaved: (saved: any) -> boolean)
 	end
 	connection:Disconnect()
 	return confirmed
+end
+
+-- Cantin 09/12 (Features.StealSaveVictimFirst, PvP/VictimFirst) : la dernière version écrite du profil vérifie-t-elle
+-- isSaved ? Sans yield, sans rien sauvegarder. true : oui ; false : pas encore (ou isSaved en erreur) ; nil : profil
+-- fermé ou pas chargé (sa sauvegarde de fin de session, si elle a lieu, contient ce qui a été écrit dans Data).
+function DataService.SavedState(player: Player, isSaved: (saved: any) -> boolean): boolean?
+	local profile = profiles[player]
+	if profile == nil or not profile:IsActive() then
+		return nil
+	end
+	local saved = profile.LastSavedData
+	if type(saved) ~= "table" then
+		return false
+	end
+	local ok, result = pcall(isSaved, saved)
+	return ok and result == true
 end
 
 -- Vague 29 (panel admin, L-108 point 4) : copie neuve du modèle d'un nouveau profil (schéma courant), pour la
