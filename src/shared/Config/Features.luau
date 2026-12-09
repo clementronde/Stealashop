@@ -1859,6 +1859,16 @@ local Features = {
 	NightRoutes = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	NightRoutesDev = true,
+	-- Cantin 09/12 (« au départ la roue est à l'endroit, mais une fois qu'on tourne, il y a des choses à l'endroit et
+	-- d'autres à l'envers ») : la Rotation de Wheel fait tourner aussi ses descendants, et les segments de Clément sont
+	-- inclinés (±22,5° ou ±67,5°) pour être lisibles roue à 0 seulement. Allumé : WheelController contre-tourne chaque
+	-- Segment_NN posé autour du centre (sa position suit toujours la roue, son contenu garde l'allure du départ ; un
+	-- segment centré, cadre plein : ses enfants) et Wheel.Hub, à chaque changement de Wheel.Rotation, pendant le tour et
+	-- à l'arrêt ; le secteur gagnant s'arrête toujours sous Pointer. Visuel seulement, lu à chaque image du tour
+	-- (rallumable sans republier). Éteint en PROD (décision C2 : pas encore de test humain) ; false = comme avant, exactement.
+	WheelUpright = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	WheelUprightDev = true,
 }
 
 export type Features = typeof(Features)

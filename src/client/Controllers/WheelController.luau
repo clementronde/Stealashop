@@ -27,7 +27,8 @@
 -- de Pointer ; un segment centré sur la roue (cadre plein tourné) prend sa Rotation ; sans mise en page lisible,
 -- Segment_01 en haut et les suivants dans le sens des aiguilles d'une montre, Pointer en haut.
 -- Seuls sont touchés : Enabled de l'écran, les textes, Visible de Result et de BuySpinButton (a511), l'image des Icon
--- et Wheel.Rotation.
+-- et Wheel.Rotation ; avec Features.WheelUpright (ou WheelUprightDev en DEV), aussi la Rotation des segments (ou de
+-- leurs enfants) et de Wheel.Hub, contre-tournés pour rester à l'endroit (voir applyUpright).
 --
 -- API (client) :
 --   WheelController.Open()                                  ouvre l'écran (roue allumée et écran présent)
@@ -60,7 +61,10 @@ type Screen = {
 	segments: { GuiObject? },
 	buy: GuiObject?, -- a511 : BuySpinButton (facultatif)
 	connections: { RBXScriptConnection },
+	upright: { Upright }?, -- Features.WheelUpright : objets contre-tournés (nil tant que pas cherchés)
 }
+
+type Upright = { target: GuiObject, base: number }
 
 local SCREEN = "UI_Wheel"
 local HUD = "UI_HUD"
@@ -93,6 +97,7 @@ local alerts: { GuiObject } = {}
 local rng = Random.new()
 -- a511 (L-481) : règle Roblox des objets payants au hasard, lue une fois quand un produit de tours existe.
 local spinPolicy: "unknown" | "allowed" | "restricted" = "unknown"
+local productIds: any = nil -- Config/ProductIds, lu une fois (IsDev pour WheelUprightDev)
 
 -- a511 : Shared/OpenLuck chargé s'il est là (comme WheelService) ; absent : chances sans chance achetée.
 local OpenLuck: any = (function(): any
@@ -404,6 +409,90 @@ local function targetRotation(current: Screen, index: number): number
 	return start + Wheel.Turns * 360 + ((desired - start) % 360)
 end
 
+-- Cantin 09/12 (Features.WheelUpright / WheelUprightDev) : la Rotation de Wheel fait tourner tous ses descendants ;
+-- les segments de Clément, inclinés pour être lisibles roue à 0, finissaient à l'envers pour certains. Allumé : à
+-- chaque changement de Wheel.Rotation, chaque Segment_NN posé autour du centre est contre-tourné (sa position suit la
+-- roue, son contenu garde l'allure du départ) ; un segment centré (cadre plein tourné) : ses enfants ; Wheel.Hub aussi.
+-- La position des segments ne change pas : l'arrêt sous Pointer (targetRotation) est le même. Coupé : rien n'est
+-- touché (ou les rotations de Clément sont remises si l'interrupteur vient d'être coupé).
+local function isDev(): boolean
+	if productIds == nil then
+		local module = Config:FindFirstChild("ProductIds")
+		local loaded: any = nil
+		if module and module:IsA("ModuleScript") then
+			local ok, result = pcall(require, module :: any)
+			loaded = if ok then result else nil
+		end
+		productIds = if type(loaded) == "table" then loaded else {}
+	end
+	return productIds.IsDev == true
+end
+
+local function uprightOn(): boolean
+	return Features.WheelUpright == true or (Features.WheelUprightDev == true and isDev())
+end
+
+local function uprightTargets(current: Screen): { Upright }
+	local found = current.upright
+	if found then
+		return found
+	end
+	local list: { Upright } = {}
+	local function add(target: Instance?)
+		if target and target:IsA("GuiObject") then
+			local gui = target :: GuiObject
+			table.insert(list, { target = gui, base = number(gui.Rotation) })
+		end
+	end
+	local wheel = current.wheel
+	local cx, cy
+	local radius = 0
+	if wheel then
+		cx, cy = centerOf(wheel)
+		if cx then
+			radius = number(wheel.AbsoluteSize.X) * 0.05
+		end
+	end
+	for index = 1, #Wheel.Sectors do
+		local segment = current.segments[index]
+		if segment then
+			local sx, sy = centerOf(segment)
+			if cx and cy and sx and sy and math.sqrt((sx - cx) ^ 2 + (sy - cy) ^ 2) > math.max(4, radius) then
+				add(segment) -- posé autour du centre : tourné sur lui-même, sa place sur la roue ne bouge pas
+			else
+				for _, child in segment:GetChildren() do
+					add(child) -- cadre plein centré (ou mise en page illisible) : ses enfants
+				end
+			end
+		end
+	end
+	add(if wheel then wheel:FindFirstChild("Hub") else nil)
+	current.upright = list
+	return list
+end
+
+local function applyUpright(current: Screen)
+	local wheel = current.wheel
+	if wheel == nil then
+		return
+	end
+	if uprightOn() then
+		local rotation = number(wheel.Rotation)
+		for _, entry in uprightTargets(current) do
+			local want = entry.base - rotation
+			if entry.target.Rotation ~= want then
+				entry.target.Rotation = want
+			end
+		end
+	elseif current.upright then
+		for _, entry in current.upright :: { Upright } do
+			if entry.target.Rotation ~= entry.base then
+				entry.target.Rotation = entry.base
+			end
+		end
+	end
+end
+
 local function showResult(message: string)
 	local current = screen
 	local result = if current then current.result else nil
@@ -518,6 +607,11 @@ local function bind(gui: ScreenGui)
 	end
 	if wheel == nil then
 		reportOnce("wheel", `{SCREEN}.Wheel introuvable : la roue ne tourne pas à l'écran (le lot part en notification)`)
+	else
+		-- Features.WheelUpright : contenu des segments gardé à l'endroit, à chaque image du tour et à l'arrêt.
+		table.insert(current.connections, wheel:GetPropertyChangedSignal("Rotation"):Connect(function()
+			applyUpright(current)
+		end))
 	end
 	screen = current
 	setVisible(current.result, false)
