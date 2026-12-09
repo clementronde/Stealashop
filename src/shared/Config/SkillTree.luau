@@ -87,6 +87,7 @@ export type SkillId =
 	| "GlassRegen"
 	| "OfflineTime1" -- a481 (bloc à part, après Removed)
 	| "OfflineTime2" -- a481
+	| "OfflineTime" -- Cantin 09/12 (Features.SkillTreeV2) : OfflineTime1 et OfflineTime2 fusionnés
 	| "Cameras"
 	| "Bodyguards"
 	| "PotionLuck"
@@ -430,6 +431,9 @@ do
 			Id = "OfflineTime1",
 			BonusKind = "Minutes", -- Cantin 08/12 (SkillTreeBonusText)
 			Tile = "Tile_OfflineTime1",
+			-- Cantin 09/12 : nom de la tuile du nœud fusionné (Features.SkillTreeV2), accepté ici aussi pour que le
+			-- renommage de Clément ne retire pas la tuile quand l'interrupteur est coupé.
+			OldTiles = { "Tile_OfflineTime" },
 			TileOptional = true,
 			DisplayName = "Offline Time", -- V0 proposé le 25/11 (a481)
 			Stat = "Offline cash", -- V0 proposé le 25/11 (a481)
@@ -475,6 +479,69 @@ if ECO ~= nil then
 	end
 end
 
+-- Cantin (09/12, « pour l'arbre de compétences, on retire, ok » ; audit docs/claude/notes/2026-12-08_arbre-competences-audit.md,
+-- sections 3 et 4, V0 en entier) : arbre révisé, allumé partout (Features.SkillTreeV2) ou dans le jeu DEV seulement
+-- (SkillTreeV2Dev et ProductIds.IsDev). Coupé : l'arbre d'au-dessus, tel quel. Allumé :
+--   - Walls et Cameras sortent de List (Removed : tuiles cachées) ; Refunded[Id] = leurs prix de la table active, pour le
+--     remboursement unique de leurs acheteurs (SkillTreeService, au chargement du profil) ;
+--   - Bodyguards et DoorGuard (jamais achetables : « Soon » partout) sortent de List, sans remboursement (Removed) ;
+--   - OfflineTime1 et OfflineTime2 deviennent OfflineTime, 2 niveaux, mêmes prix (Merged : niveau = somme des anciens
+--     niveaux, SkillTreeService) ; tuile Tile_OfflineTime, ou Tile_OfflineTime1 tant que Clément ne l'a pas renommée ;
+--   - Traps s'ouvre après Reinforced Door (GlassThickness) 2 ; un Traps déjà acheté reste ouvert (une tuile achetée
+--     n'est jamais refermée : son niveau sauvegardé est gardé tel quel) ;
+--   - PlotVisuals vidé (plus bas) : décor des caméras (Stage_5/Cameras, Security, Alarm) et Stage_3/Walls suivent le
+--     seul niveau de la boutique, comme le reste de son décor.
+-- Les 3 places libérées au centre restent vides (aucun nœud nouveau).
+local SKILL_TREE_V2: boolean = Features.SkillTreeV2 == true or (Features.SkillTreeV2Dev == true and ProductIds.IsDev == true)
+local Refunded: { [string]: { number } } = {}
+local Merged: { [string]: { string } } = {}
+if SKILL_TREE_V2 then
+	local old1, old2 = ById.OfflineTime1, ById.OfflineTime2
+	local merged: Skill = {
+		Id = "OfflineTime",
+		BonusKind = "Minutes",
+		Tile = "Tile_OfflineTime",
+		OldTiles = { "Tile_OfflineTime1" }, -- tant que Clément n'a pas renommé la tuile
+		TileOptional = true,
+		DisplayName = "Offline Time",
+		Stat = "Offline cash",
+		Description = "Your shop keeps earning 30 more minutes while you are offline, per level.", -- V0 (09/12)
+		MaxLevel = 2,
+		Prices = { old1.Prices[1], old2.Prices[1] }, -- les prix des deux anciens nœuds (table active)
+		Effects = { old1.Effects[1], old1.Effects[1] + old2.Effects[1] }, -- heures ajoutées au plafond
+		Labels = { [0] = old1.Labels[0], old1.Labels[1], old2.Labels[1] },
+		Coded = if old1.Coded > 0 then 2 else 0,
+		OpensWhen = old1.OpensWhen,
+	}
+	Merged.OfflineTime = { "OfflineTime1", "OfflineTime2" }
+	for _, id in { "Walls", "Cameras" } do
+		Refunded[id] = table.clone(ById[id].Prices)
+	end
+	local dropped = { Walls = true, Cameras = true, Bodyguards = true, DoorGuard = true, OfflineTime1 = true, OfflineTime2 = true }
+	local kept: { Skill } = {}
+	for _, skill in List do
+		if skill.Id == "OfflineTime1" then
+			table.insert(kept, merged)
+		elseif not dropped[skill.Id] then
+			table.insert(kept, skill)
+		end
+	end
+	ById.Traps.OpensWhen = { Id = "GlassThickness", Level = 2 }
+	table.clear(List)
+	table.clear(ById)
+	for _, skill in kept do
+		table.insert(List, skill)
+		ById[skill.Id] = skill
+	end
+	-- Tuiles cachées par SkillTreeController ; Id effacés par SkillTreeService après la migration (remboursement, fusion).
+	Removed.Walls = "Tile_Walls"
+	Removed.ShopLevel = "Tile_ShopLevel"
+	Removed.Cameras = "Tile_Cameras"
+	Removed.Bodyguards = "Tile_Guards"
+	Removed.DoorGuard = "Tile_DoorGuard"
+	Removed.OfflineTime2 = "Tile_OfflineTime2"
+end
+
 -- Visuels de la boutique liés à une compétence (règle de Cantin du 2026-11-13) : cachés tant que le propriétaire
 -- n'a pas Level dans Id, quel que soit le niveau de la boutique (ShopWallsService). Reconnus par le nom de la pièce
 -- (n'importe où dans la parcelle, copies Stage_j comprises) ; une pièce peut aussi porter l'attribut
@@ -497,6 +564,9 @@ local PlotVisuals: { [string]: PlotVisual } = {
 	-- niveau 3 de la boutique (avec Stage_3) ; Walls n'a plus d'effet en jeu sur la porte depuis L-163. EveryStage reste prêt pour des murs à la taille des niveaux 1 et 2 (réponse (a), plus tard).
 	Walls = { Id = "Walls", Level = 1 },
 }
+if SKILL_TREE_V2 then
+	table.clear(PlotVisuals) -- Cantin 09/12 (Features.SkillTreeV2) : Walls et Cameras retirés, leur décor toujours visible
+end
 
 -- Renaissances faites, lues dans l'attribut `Rebirths` du Player : entier ≥ 0, ou nil (attribut absent ou
 -- illisible : renaissance coupée).
@@ -535,6 +605,12 @@ local SkillTree = {
 	ById = ById,
 	Renamed = Renamed,
 	Removed = Removed,
+	-- Cantin 09/12 (Features.SkillTreeV2) : arbre révisé allumé sur ce serveur ; Refunded[Id] = prix de chaque niveau d'une
+	-- compétence retirée et remboursée (Walls, Cameras) ; Merged[Id] = anciens Id fusionnés dans Id (OfflineTime). Vides
+	-- quand l'interrupteur est coupé.
+	V2 = SKILL_TREE_V2,
+	Refunded = Refunded,
+	Merged = Merged,
 	-- Mur visible de la boutique (ShopWallsService) : attribut de la parcelle et attributs des pièces de Clément.
 	WallsLevelAttribute = "WallsLevel",
 	ShowFromWalls = "ShowFromWalls",

@@ -45,6 +45,7 @@ local MAX_HOURS: number = if type(ECONOMY) == "table" and type(ECONOMY.OfflineMa
 local SKILLS_ENABLED: boolean = Features.SkillOfflineTime == true
 	or (Features.SkillOfflineTimeDev == true and ProductIds.IsDev == true)
 local SKILL_IDS = { "OfflineTime1", "OfflineTime2" } -- V0 proposé le 25/11 (a481)
+local MERGED_SKILL_ID = "OfflineTime" -- Cantin 09/12 (Features.SkillTreeV2) : les deux nœuds fusionnés, 2 niveaux
 local SKILL_BONUS_HOURS = 0.5 -- Cantin, 25/11 : +30 min par nœud
 -- Cantin, 25/11 : 5 h au plus, nœuds compris (garde-fou) ; a515 (Cantin, 27/11) : le plafond de base plus les deux
 -- nœuds, 5 h avec la table 1, 3 h avec la table 2.
@@ -65,6 +66,14 @@ local function capHours(tree: { [string]: any }?): number
 			hours += SKILL_BONUS_HOURS
 		end
 	end
+	-- Cantin 09/12 (Features.SkillTreeV2) : nœud fusionné OfflineTime, SKILL_BONUS_HOURS par niveau (au plus #SKILL_IDS).
+	-- Compté quel que soit l'interrupteur, avant comme après la migration de SkillTreeService (OfflineTime = OfflineTime1
+	-- + OfflineTime2) : le plafond ne dépend pas de l'ordre des écouteurs du chargement. Un profil d'aujourd'hui n'a pas
+	-- ce champ : rien ne change pour lui.
+	local merged = tree[MERGED_SKILL_ID]
+	if type(merged) == "number" and merged == merged and merged >= 1 and merged < math.huge then
+		hours += SKILL_BONUS_HOURS * math.min(math.floor(merged), #SKILL_IDS)
+	end
 	return math.min(hours, math.max(MAX_HOURS, MAX_CAP_HOURS))
 end
 
@@ -77,6 +86,7 @@ local Offline = {
 	-- a481 : nœuds de l'arbre (voir plus haut). SkillsEnabled = interrupteur résolu (PROD ou DEV).
 	SkillsEnabled = SKILLS_ENABLED,
 	SkillIds = SKILL_IDS,
+	MergedSkillId = MERGED_SKILL_ID, -- Cantin 09/12 : nœud fusionné (Features.SkillTreeV2), compté par CapHours
 	SkillBonusHours = SKILL_BONUS_HOURS,
 	MaxCapHours = MAX_CAP_HOURS,
 	CapHours = capHours,

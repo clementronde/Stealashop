@@ -161,6 +161,13 @@ local function skillTreePending(): boolean
 				if not skill.TileOptional or (tree ~= nil and tree:FindFirstChild(skill.Tile, true) ~= nil) then
 					return true
 				end
+				-- Cantin 09/12 : ou sous un ancien nom annoncé (OldTiles : Tile_OfflineTime1 du nœud fusionné OfflineTime).
+				local oldTiles: { string } = skill.OldTiles or {}
+				for _, oldTile in oldTiles do
+					if tree ~= nil and tree:FindFirstChild(oldTile, true) ~= nil then
+						return true
+					end
+				end
 			end
 		end
 	end

@@ -9,6 +9,8 @@
 -- n'existe plus) effacé sans avertissement ni remboursement, Id inconnu retiré, niveau entier borné à MaxLevel, niveau ≤ 0
 -- retiré (table vide : champ retiré). Puis l'attribut `Skill_<Id>` (SkillTree.AttributePrefix) = niveau,
 -- 0 compris, est posé sur le Player pour chaque Id de Config/SkillTree ; republié à chaque achat.
+-- Cantin 09/12 (Features.SkillTreeV2) : avant ce nettoyage, fusion OfflineTime et remboursement unique de Walls et
+-- Cameras (migrateTree, plus bas).
 --
 -- Remote BuySkill(id) (Net/Definitions ; Net a déjà contrôlé la forme et le débit) : achète le niveau
 -- suivant. Le serveur décide tout, dans cet ordre :
@@ -188,6 +190,133 @@ local function publish(player: Player, data: Data)
 	end
 end
 
+------------------------------------------------------------------------------
+-- Arbre révisé (Cantin 09/12, Features.SkillTreeV2 ; audit docs/claude/notes/2026-12-08_arbre-competences-audit.md,
+-- section 4), au chargement du profil, avant le nettoyage (sanitize) :
+--   - fusion (SkillTree.Merged) : OfflineTime = OfflineTime1 + OfflineTime2 (0 ou 1 chacun), borné à 2, sans perte ;
+--     si OfflineTime est déjà là, le plus haut gagne ; les anciens Id sont effacés. Rien à rembourser ;
+--   - remboursement unique (SkillTree.Refunded : Walls, Cameras ; ShopLevel relu comme Walls, SkillTree.Renamed) :
+--     somme des Prices[1..niveau] de la table active (celle du profil : DataService l'y a mis avant les écouteurs du
+--     chargement), puis les Id sont effacés et l'argent versé dans la même exécution, sans yield : une sauvegarde voit
+--     les deux ou aucun, et un Id effacé ne rembourse plus jamais. DataService.AddCash refusé : les Id sont remis,
+--     sanitize les garde, nouvel essai au chargement suivant. Notify « Refund: $X for removed upgrades »
+--     (REFUND_NOTICE_DELAY s plus tard, le temps que le client écoute), télémétrie SkillRefund (SKU = Id, une par Id) ;
+--   - Bodyguards, DoorGuard (jamais achetables) : SkillTree.Removed, effacés par sanitize sans remboursement.
+-- Coupé : rien, sauf un retour arrière (OfflineTime d'un profil passé par l'arbre révisé → OfflineTime1, OfflineTime2,
+-- sans perte ; un profil d'aujourd'hui n'a pas ce champ).
+------------------------------------------------------------------------------
+
+local REFUND_NOTICE_DELAY = 5 -- V0 (09/12) : comme Config/Offline.OpenDelay, le temps que le personnage et le HUD arrivent
+local REFUND_MESSAGE = "Refund: %s for removed upgrades" -- V0 de l'audit (texte du jeu en anglais)
+local REFUND_TELEMETRY = "SkillRefund" -- Config/Telemetry.Economy
+
+-- Niveau entier sauvegardé, borné à [0, max] (0 si illisible).
+local function savedLevel(value: any, max: number): number
+	if type(value) ~= "number" or value ~= value then
+		return 0
+	end
+	return math.clamp(math.floor(value), 0, max)
+end
+
+-- Id de compétence remboursée (SkillTree.Refunded) que `key` désigne (lui-même, ou ancien Id de SkillTree.Renamed), ou nil.
+local function refundedId(key: string): string?
+	if SkillTree.Refunded[key] ~= nil then
+		return key
+	end
+	local renamed = SkillTree.Renamed[key]
+	return if renamed ~= nil and SkillTree.Refunded[renamed] ~= nil then renamed else nil
+end
+
+local function migrateTree(player: Player, data: Data)
+	local tree: any = data.SkillTree
+	if type(tree) ~= "table" then
+		return
+	end
+	if not SkillTree.V2 then
+		local merged = tree.OfflineTime
+		if merged ~= nil then
+			local level = savedLevel(merged, 2)
+			tree.OfflineTime = nil
+			if level >= 1 then
+				tree.OfflineTime1 = 1
+			end
+			if level >= 2 then
+				tree.OfflineTime2 = 1
+			end
+			print(`[SkillTreeService] {player.Name} : OfflineTime niveau {level} relu en OfflineTime1 et OfflineTime2 (arbre révisé coupé)`)
+		end
+		return
+	end
+	for id, oldIds in SkillTree.Merged do
+		local skill = SkillTree.ById[id]
+		if skill == nil then
+			continue
+		end
+		local sum, found = 0, false
+		for _, oldId in oldIds do
+			if tree[oldId] ~= nil then
+				found = true
+				sum += savedLevel(tree[oldId], 1)
+				tree[oldId] = nil
+			end
+		end
+		if found then
+			local level = math.min(skill.MaxLevel, math.max(sum, savedLevel(tree[id], skill.MaxLevel)))
+			tree[id] = if level > 0 then level else nil
+			print(`[SkillTreeService] {player.Name} : {table.concat(oldIds, " + ")} → {id} niveau {level}`)
+		end
+	end
+	-- Remboursement : Id effacés d'abord, puis l'argent ; rien entre les deux ne cède la main.
+	local removed: { [string]: any } = {}
+	local parts: { { Id: string, Level: number, Amount: number } } = {}
+	local total = 0
+	for key, value in table.clone(tree) do
+		local id = if type(key) == "string" then refundedId(key :: string) else nil
+		if id ~= nil then
+			removed[key :: string] = value
+			tree[key] = nil
+		end
+	end
+	for id, prices in SkillTree.Refunded do
+		local level = 0
+		for key, value in removed do
+			if refundedId(key) == id then
+				level = math.max(level, savedLevel(value, #prices))
+			end
+		end
+		if level > 0 then
+			local amount = 0
+			for n = 1, level do
+				amount += prices[n]
+			end
+			total += amount
+			table.insert(parts, { Id = id, Level = level, Amount = amount })
+		end
+	end
+	if total > 0 and DataService.AddCash(player, total) == nil then
+		for key, value in removed do
+			tree[key] = value
+		end
+		warn(`[SkillTreeService] {player.Name} : remboursement de {Format.money(total)} refusé par DataService.AddCash, retenté au prochain chargement`)
+		return
+	end
+	if next(tree) == nil then
+		data.SkillTree = nil
+	end
+	if total <= 0 then
+		return
+	end
+	for _, part in parts do
+		print(`[SkillTreeService] {player.Name} : {part.Id} niveau {part.Level} retiré, remboursé {Format.money(part.Amount)}`)
+		TelemetryService.LogEconomy(player, REFUND_TELEMETRY, part.Amount, part.Id, { `Level - {part.Level}` })
+	end
+	task.delay(REFUND_NOTICE_DELAY, function()
+		if player.Parent == Players then
+			notify(player, string.format(REFUND_MESSAGE, Format.money(total)), "Success")
+		end
+	end)
+end
+
 -- Nettoyage du chargement (voir l'en-tête). Renvoie le nombre d'entrées retirées ou corrigées.
 local function sanitize(data: Data): number
 	local raw: any = data.SkillTree
@@ -202,6 +331,13 @@ local function sanitize(data: Data): number
 	local fixed = 0
 	local count = 0
 	for key, value in raw do
+		-- Cantin 09/12 (Features.SkillTreeV2) : compétence retirée pas encore remboursée (DataService.AddCash refusé au
+		-- chargement, voir migrateTree) : gardée telle quelle, le remboursement sera retenté au chargement suivant.
+		if type(key) == "string" and type(value) == "number" and refundedId(key :: string) ~= nil then
+			clean[key :: string] = value
+			count += 1
+			continue
+		end
 		-- Ancien Id (SkillTree.Renamed, ex. ShopLevel → Walls) : relu sous le nouveau, sans perte ni avertissement ;
 		-- si les deux sont là, le plus haut niveau gagne.
 		if type(key) == "string" and SkillTree.Removed[key] ~= nil then
@@ -463,6 +599,14 @@ end
 local function onProfileLoaded(player: Player)
 	local data = DataService.Get(player)
 	if data == nil or player.Parent == nil then
+		return
+	end
+	-- Cantin 09/12 (Features.SkillTreeV2) : fusion et remboursement de l'arbre révisé, avant le nettoyage.
+	local migrated, problem = pcall(migrateTree :: any, player, data) -- :: any : sinon l'ancien solveur croit que pcall ne renvoie qu'une valeur
+	if not migrated then
+		-- Sans nettoyage : il effacerait les anciens Id pas encore migrés (OfflineTime1 et 2, Walls, Cameras).
+		warn(`[SkillTreeService] {player.Name} : migration de l'arbre révisé impossible ({problem}), arbre gardé tel quel`)
+		publish(player, data)
 		return
 	end
 	local fixed = sanitize(data)

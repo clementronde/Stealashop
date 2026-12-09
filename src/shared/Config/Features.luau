@@ -974,6 +974,16 @@ local Features = {
 	SkillTreeBonusText = false,
 	-- La même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev), comme les autres nouveautés.
 	SkillTreeBonusTextDev = true,
+	-- Cantin (09/12, « pour l'arbre de compétences, on retire, ok » ; audit docs/claude/notes/2026-12-08_arbre-competences-audit.md,
+	-- V0 en entier) : arbre révisé (Config/SkillTree, SkillTreeService). Walls et Cameras retirés, leurs acheteurs remboursés
+	-- une fois en argent du jeu au chargement du profil (somme des prix payés, table active) ; OfflineTime1 et OfflineTime2
+	-- fusionnés en OfflineTime à 2 niveaux (niveau = OT1 + OT2, plafond hors ligne inchangé) ; Traps s'ouvre après
+	-- Reinforced Door 2 (un Traps acheté est gardé) ; Guards et Door Guard retirés (tuiles cachées) ; décor des caméras et
+	-- Stage_3/Walls toujours visibles. Lu au chargement des modules. Interrupteur PROD (partout) : false (règle C2) ;
+	-- false = l'arbre d'aujourd'hui, aucune migration ni remboursement.
+	SkillTreeV2 = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	SkillTreeV2Dev = true,
 	-- a518 (L-437, Clément 27/11 : « les vigiles doivent être 1,5 fois plus gros que les joueurs ») : chaque vigile de
 	-- magasin et de nuit en jeu est mis à Config/Guards.Scale.Size (Model:ScaleTo du clone, jamais le modèle de Clément),
 	-- agent du chemin plafonné (Guard/Scale). Interrupteur PROD : false (règle C2) ; false = la taille des modèles.
