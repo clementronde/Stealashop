@@ -188,6 +188,10 @@ end)
 local Ragdoll: any = optional(function(): Instance?
 	return Shared:FindFirstChild("Ragdoll")
 end)
+-- Cantin 09/12 (Features.RagdollCap) : plafond commun des projections en ragdoll ; absent : comme avant.
+local RagdollCap: any = optional(function(): Instance?
+	return Shared:FindFirstChild("RagdollCap")
+end)
 -- Cantin 29/11 (bug 4, Config/Weight.HugeSize) : un gros objet tombé se ramasse à la distance de sa boîte
 -- (Shared/HugeItems.GrabDistance, CarryService.GetDropBox) ; absent ou coupé : à son pied, comme avant.
 local HugeItems: any = optional(function(): Instance?
@@ -788,10 +792,18 @@ local function knockDown(player: Player, root: BasePart, humanoid: Humanoid, dir
 	end)
 	Ragdoll.SetOwner(character, nil) -- le serveur simule le vol
 	local velocity = ejectVelocity(root, direction)
+	if RagdollCap then
+		velocity = RagdollCap.Clamp(velocity)
+	end
 	for _, part in character:GetDescendants() do
 		if part:IsA("BasePart") and not (part :: BasePart).Anchored then
 			(part :: BasePart).AssemblyLinearVelocity = velocity
 		end
+	end
+	if RagdollCap then
+		RagdollCap.Watch(character, root, function(): boolean
+			return fallen[player] == state
+		end, player.Name)
 	end
 	task.delay(Bat.RagdollTime, function()
 		standUp(state, true)

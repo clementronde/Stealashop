@@ -46,6 +46,15 @@ local Guards = require(Shared.Config.Guards) :: any
 local GlassThrow = require(Shared.Config.GlassThrow) :: any
 local Ragdoll = require(Shared.Ragdoll) :: any
 local Switch = require(script.Parent.Switch) :: any
+-- Cantin 09/12 (Features.RagdollCap) : plafond commun des projections ; absent (faux arbres des bancs) : comme avant.
+local RagdollCap: any = (function(): any
+	local module = Shared:FindFirstChild("RagdollCap")
+	if module == nil then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 
 local SWITCH = "GuardCatchRagdoll"
 local ONLY_SWITCH = "GuardCatchRagdollOnly" -- a537 (L-501)
@@ -325,6 +334,9 @@ function CatchRagdoll.Throw(player: Player, from: Vector3, antiCheat: any, cue: 
 	if v2 then
 		local throwSpeed = if impact then CatchRagdoll.ThrowSpeed(impact.Speed, impact.Reference) else CatchRagdoll.ThrowSpeed(1, 1)
 		local velocity = CatchRagdoll.Velocity(body, direction, rayParams(character), throwSpeed, c.V2.AirTime)
+		if RagdollCap then
+			velocity = RagdollCap.Clamp(velocity)
+		end
 		launchV2(character, body, velocity, Vector3.yAxis:Cross(direction) * c.V2.TipSpeed)
 		-- a600 : mesures dans la sortie du serveur, pour le jugement en jeu (T-457) : vitesse du vigile au choc, projection
 		-- prévue et gardée après les murs, puis distance au premier contact avec le sol (racine à moins de GROUND_NEAR
@@ -353,11 +365,20 @@ function CatchRagdoll.Throw(player: Player, from: Vector3, antiCheat: any, cue: 
 		end)
 	else
 		local velocity = CatchRagdoll.Velocity(body, direction, rayParams(character))
+		if RagdollCap then
+			velocity = RagdollCap.Clamp(velocity)
+		end
 		for _, part in character:GetDescendants() do
 			if part:IsA("BasePart") and not (part :: BasePart).Anchored then
 				(part :: BasePart).AssemblyLinearVelocity = velocity
 			end
 		end
+	end
+	if RagdollCap then
+		-- Cantin 09/12 : vitesses bornées et corps arrêté à MaxDistance studs du départ, tant qu'il est au sol.
+		RagdollCap.Watch(character, body, function(): boolean
+			return down[player] == state
+		end, player.Name)
 	end
 	if cue then
 		local signal = Instance.new("Attachment")

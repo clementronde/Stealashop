@@ -1051,6 +1051,13 @@ local Features = {
 	CatchThrowV2 = false,
 	-- a600 : la même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
 	CatchThrowV2Dev = true,
+	-- Cantin (09/12, « le ragdoll est hyper puissant […] mettre une limite max ») : plafond commun des projections en
+	-- ragdoll simulées par le serveur (capture de jour Guard/CatchRagdoll, coup de batte libre BatService ; Shared/RagdollCap,
+	-- valeurs Config/GlassThrow.RagdollCap) : vitesses horizontale et verticale bornées, corps arrêté à MaxDistance studs
+	-- du départ (la glissade après le vol). PROD : false (C2) ; false = comme avant (glissade libre).
+	RagdollCap = false,
+	-- La même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
+	RagdollCapDev = true,
 	-- a519 (L-448, Clément 26/11, repasse animation point 12) : coups plus secs et course portée calée, sur le joueur local
 	-- (Shared/Anim/StrikeFeel, valeurs Config/AnimFeel) : fondu court au lancement des coups (animations au marqueur Impact),
 	-- arrêt sur image de la seule piste du coup à son marqueur Impact, CarryRun jouée à la vitesse au sol. Les animations de
