@@ -208,6 +208,81 @@ local function storeImports()
 	return moved
 end
 
+-- ---------------------------------------------------------------- MAP-019 (09/12) : aides pour le lot ENV_Z4_Decor2 (maillages Blender de decor_2)
+-- FBX : StealAShop-Art/Env/Zone4_Prehistoire/ENV_Z4_Decor2.fbx, publie par publier_zone4_decor2.ps1 puis charge par charger_zone4_decor2.luau (Workspace/ENV_Z4_Import_Decor2).
+-- Racines : ENV_Z4_Canyon_Mur_A/B, ENV_Z4_Canyon_Angle_G/D, ENV_Z4_Volcan_Massif, ENV_Z4_Squelette_Gros, ENV_Z4_Nid_Panier, ENV_Z4_Cycas_A/B/C.
+-- Blender suffixe les pieces homonymes (Roche.001...) : tout est lu par nom SANS le suffixe numerique. Les modules de canyon portent deux petits reperes
+-- caches dans la roche (Repere_Avant, Repere_Arriere) : leur difference donne le sens du devant ; le script les retire apres usage.
+-- Ces fonctions ne sont ajoutees qu'aux scripts 03 et 04 (build.py) : mesh.lua reste identique, donc les scripts des magasins aussi.
+local function baseName(n) return (n:gsub("%.%d+$", "")) end
+local function partBase(m, base)
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") and baseName(d.Name) == base then return d end
+	end
+	return nil
+end
+local function centerBase(m, base)
+	local p = partBase(m, base)
+	if not p then return nil end
+	local b = bounds(p)
+	return Vector3.new((b[1] + b[2]) / 2, (b[3] + b[4]) / 2, (b[5] + b[6]) / 2)
+end
+local function dirBase(m, markBase, refBase)
+	local a, b = centerBase(m, markBase), centerBase(m, refBase)
+	if not (a and b) then return nil end
+	local v = Vector3.new(a.X - b.X, 0, a.Z - b.Z)
+	if v.Magnitude < 1e-3 then return nil end
+	return v.Unit
+end
+local function rotXZ(v, yaw)         -- meme convention que CFrame.Angles(0, yaw, 0)
+	local c, s = math.cos(yaw), math.sin(yaw)
+	return Vector3.new(v.X * c + v.Z * s, 0, -v.X * s + v.Z * c)
+end
+-- sens d'un module : devant (unitaire, XZ) et direction du bras principal pour une piece d'angle (perpendiculaire au devant ; nulle pour un mur droit)
+local function wallDirs(m)
+	local f = dirBase(m, "Repere_Avant", "Repere_Arriere")
+	local ca, cb, cr = centerBase(m, "Repere_Avant"), centerBase(m, "Repere_Arriere"), centerBase(m, "Roche")
+	if not (f and ca and cb and cr) then return nil, nil end
+	local mid = (ca + cb) / 2
+	local arm = Vector3.new(mid.X - cr.X, 0, mid.Z - cr.Z)
+	arm = arm - f * arm:Dot(f)
+	return f, arm
+end
+-- direction du bras de l'angle `tpl` une fois son devant tourne vers `front` (sans rien poser)
+local function armAfter(tpl, front)
+	local f, arm = wallDirs(tpl)
+	if not f then return nil end
+	return rotXZ(arm, angleOf(front) - angleOf(f))
+end
+-- pose un module de canyon : devant tourne vers o.front (Vector3 XZ), echelle o.k (ou o.len = longueur voulue le long du mur), face avant du pied sur z = o.zfront,
+-- bord ouest sur x = o.x0 ou bord est sur x = o.x1. Le sol de Blender (z = 0) est a y = -drop ; le pied enterre de 4 (Blender) descend dessous.
+local function placeWall(tpl, parent, name, o)
+	local m = tpl:Clone()
+	m.Name = name
+	local f0 = wallDirs(m)
+	if not f0 then m:Destroy(); return nil end
+	local mn0, mx0 = aabbOf(meshParts(m))
+	local ext = (math.abs(f0.X) > 0.5) and (mx0.Z - mn0.Z) or (mx0.X - mn0.X)
+	local k = o.k or (o.len / ext)
+	m:ScaleTo(k * m:GetScale())
+	local f = wallDirs(m)
+	local yaw = angleOf(o.front) - angleOf(f)
+	m:PivotTo(CFrame.Angles(0, yaw, 0) * m:GetPivot())
+	local mn, mx = aabbOf(meshParts(m))
+	local A = centerBase(m, "Repere_Avant")
+	local frontFace = A.Z + o.front.Z * 13 * k           -- le repere est a 13 (Blender) derriere la face avant du pied
+	local dx = o.x0 and (o.x0 - mn.X) or (o.x1 and (o.x1 - mx.X) or 0)
+	local dz = o.zfront - frontFace
+	local dy = (-(o.drop or 0.5)) - (mn.Y + 4 * k)
+	m:PivotTo(m:GetPivot() + Vector3.new(dx, dy, dz))
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") and baseName(d.Name):match("^Repere_") then d:Destroy() end
+	end
+	style(m, o.colors)
+	m.Parent = parent
+	return m, k
+end
+
 -- MAP-017 (09/12) : les 4 grappes refaites en GRANDS REPERES, comme sur planche_rue_v1.png (un grand repere + 2 ou 3 petits, du sol vide entre elles), et la piste d'empreintes de la rue.
 --   A : trio de cycas serres (h 78 / 66 / 58, troncs epaissis) + 2 rochers              ouest, trottoir nord
 --   B : squelette de T-Rex de 118 de long (crane vers +x, vers la rue qui continue) + 2 rochers    ouest, trottoir sud
@@ -215,15 +290,22 @@ end
 --   D : nid de 80 de large, 5 oeufs de 22 a 30, 4 defenses de 38 qui se referment dessus + 2 rochers   est, trottoir sud
 --   R : 8 empreintes de dinosaure de 2,3 fois l'ancienne taille, alternees G / D le long de la chaussee (a plat, 0,12 de haut)
 -- Reserve plate (x 1148 a 1298, |z| 66 a 107,5) : rien dedans ; fougeres x <= 1146, pas de grappe entre x 1146 et 1304.
--- A lancer APRES l'import des FBX (Os, Fougeres, Falaises). Sans eux, le script le dit et ne pose rien. N'ecrit que dans le pilote ; remplace l'ancien dossier Rue (3 petites empreintes de 00).
+-- MAP-019 (09/12) : quand le lot ENV_Z4_Decor2 est charge, A utilise les trois Cycas (tronc lisse, couronne en eventail, crosse), B le Squelette_Gros (os de 4 a 7, 120 de long),
+-- D le Nid_Panier (panier tresse de 80 de large) ; sinon les anciens maillages (Fougere_A a C, Squelette, Nid) restent en REPLI. Memes positions, meme reserve plate.
+-- A lancer APRES l'import des FBX (Os, Fougeres, Falaises, Decor2). Sans eux, le script le dit et ne pose rien. N'ecrit que dans le pilote ; remplace l'ancien dossier Rue (3 petites empreintes de 00).
 local pilote = workspace:FindFirstChild(PILOTE)
 if not pilote or not pilote:FindFirstChild("Sol") then
 	note("[Z4 04] ARRET : pilote absent : lancer zone4_00_sol_et_rue.luau d'abord. Rien n'a ete touche.")
 	return fin()
 end
-local fern = { A = need("ENV_Z4_Fougere_A"), B = need("ENV_Z4_Fougere_B"), C = need("ENV_Z4_Fougere_C") }
+local cyc = { A = findRoot("ENV_Z4_Cycas_A"), B = findRoot("ENV_Z4_Cycas_B"), C = findRoot("ENV_Z4_Cycas_C") }
+local useCyc = (cyc.A and cyc.B and cyc.C) and true or false
+local squelNew, nestNew = findRoot("ENV_Z4_Squelette_Gros"), findRoot("ENV_Z4_Nid_Panier")
+local fern = useCyc and {} or { A = need("ENV_Z4_Fougere_A"), B = need("ENV_Z4_Fougere_B"), C = need("ENV_Z4_Fougere_C") }
 local rock = { A = need("ENV_Z4_Rocher_A"), B = need("ENV_Z4_Rocher_B"), C = need("ENV_Z4_Rocher_C") }
-local squel, nest, egg, tuskA = need("ENV_Z4_Squelette"), need("ENV_Z4_Nid"), need("ENV_Z4_Oeuf"), need("ENV_Z4_Defense_A")
+local squel = squelNew or need("ENV_Z4_Squelette")
+local nest = nestNew or need("ENV_Z4_Nid")
+local egg, tuskA = need("ENV_Z4_Oeuf"), need("ENV_Z4_Defense_A")
 local mare, geyser = need("ENV_Z4_Mare"), need("ENV_Z4_Geyser")
 if #missing > 0 then
 	note(("[Z4 04] ARRET : maillages absents : %s. Importer les FBX (voir MAP-011), puis relancer. Rien n'a ete touche."):format(table.concat(missing, ", ")))
@@ -234,6 +316,7 @@ local box = Instance.new("Folder")
 box.Name = "Z4_Grappes"
 local TURQ = { Taches = "2BB5A6" }
 local ROC = { Roche = "C98A5E" }          -- petits rochers en roche claire (palette), pour qu'ils se detachent du mur brun et de l'herbe
+note(("[Z4 04] maillages : cycas %s ; squelette %s ; nid %s."):format(useCyc and "Decor2 (Cycas A a C, tronc lisse)" or "anciens (Fougere A a C, REPLI)", squelNew and "Decor2 (Squelette_Gros)" or "ancien (REPLI)", nestNew and "Decor2 (Nid_Panier)" or "ancien (REPLI)"))
 
 -- trone epaissi : la Trunk de chaque fougere est elargie de 1,5 (x, z) autour de son axe, la hauteur ne change pas ; le pied reste au sol
 local function fatTrunk(m, f)
@@ -246,17 +329,24 @@ end
 
 -- A : trio serre, couronnes qui se recouvrent comme sur la planche ; couronne a plus de 35 du sol, hors de la reserve plate (x <= 1146)
 local GA = fold(box, "Grappe_A_Fougeres")
-fatTrunk(place(fern.A, GA, "Fougere_A", 1062, 0, 118, math.rad(20), { h = 78, drop = 1 }), 1.5)
-fatTrunk(place(fern.B, GA, "Fougere_B", 1088, 0, 112, math.rad(140), { h = 66, drop = 1 }), 1.5)
-fatTrunk(place(fern.C, GA, "Fougere_C", 1100, 0, 140, math.rad(260), { h = 58, drop = 1 }), 1.5)
+if useCyc then
+	-- cycas a tronc lisse : echelle 1,05 (A 71 de haut pour 93 de couronne, B 61 / 83, C 54 / 76) ; couronnes serrees, a x <= 1146 (hors reserve plate)
+	place(cyc.A, GA, "Cycas_A", 1056, 0, 118, math.rad(20), { k = 1.05, drop = 1 })
+	place(cyc.B, GA, "Cycas_B", 1094, 0, 106, math.rad(140), { k = 1.05, drop = 1 })
+	place(cyc.C, GA, "Cycas_C", 1102, 0, 146, math.rad(260), { k = 1.05, drop = 1 })
+else
+	fatTrunk(place(fern.A, GA, "Fougere_A", 1062, 0, 118, math.rad(20), { h = 78, drop = 1 }), 1.5)
+	fatTrunk(place(fern.B, GA, "Fougere_B", 1088, 0, 112, math.rad(140), { h = 66, drop = 1 }), 1.5)
+	fatTrunk(place(fern.C, GA, "Fougere_C", 1100, 0, 140, math.rad(260), { h = 58, drop = 1 }), 1.5)
+end
 place(rock.A, GA, "Rocher_A1", 1040, 0, 94, math.rad(30), { len = 18, drop = 0.8, colors = ROC })
 place(rock.B, GA, "Rocher_A2", 1032, 0, 146, math.rad(100), { len = 13, drop = 0.8, colors = ROC })
 
 -- B : squelette de 118 de long (os de 4 a 6 studs), crane vers +x ; queue a l'ouest
 local GB = fold(box, "Grappe_B_Squelette")
-local head = dirXZ(squel, "Crane", "Os")
+local head = dirBase(squel, "Crane", "Os")
 local yawS = head and (angleOf(Vector3.new(1, 0, 0)) - angleOf(head)) or 0
-place(squel, GB, "Squelette_Rex", 1070, 0, -122, yawS, { len = 118, drop = 0.5 })
+place(squel, GB, "Squelette_Rex", 1070, 0, -122, yawS, { len = squelNew and 120 or 118, drop = 0.5 })
 place(rock.C, GB, "Rocher_B1", 1131, 0, -96, math.rad(70), { len = 16, drop = 0.8, colors = ROC })
 place(rock.A, GB, "Rocher_B2", 1007, 0, -101, math.rad(210), { len = 11, drop = 0.8, colors = ROC })
 
@@ -270,7 +360,7 @@ place(rock.B, GC, "Rocher_C2", 1322, 0, 98, math.rad(310), { len = 13, drop = 0.
 -- D : nid de 80 de large, 5 oeufs, 4 defenses (2 de chaque cote, penchees vers le centre), 2 rochers
 local GD = fold(box, "Grappe_D_Nid")
 local NX, NZ = 1376, -130
-place(nest, GD, "Nid_D", NX, 0, NZ, math.rad(15), { len = 80, drop = 0.4 })
+place(nest, GD, "Nid_D", NX, 0, NZ, math.rad(15), { len = 80, drop = 0.4, colors = nestNew and { Fond = "5E3B1E" } or nil })
 local EGGS = {
 	{ "Oeuf_D1", -13, -8, 24, 20, nil }, { "Oeuf_D2", 11, -12, 26, 100, TURQ }, { "Oeuf_D3", 15, 8, 22, 200, nil },
 	{ "Oeuf_D4", -9, 13, 25, 300, TURQ }, { "Oeuf_D5", 0, 0, 30, 60, nil },
