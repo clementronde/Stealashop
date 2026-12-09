@@ -507,12 +507,12 @@ local Features = {
 	TreadmillGainPopsDev = true,
 	-- Cantin (08/12 : « sur le tapis de course, je veux que les multiplicateurs se voient dans la fréquence des gains et
 	-- dans les foulées du personnage » ; revu le 09/12 : « le seul truc qui accélère, c'est quand on appuie sur une
-	-- bulle ») : une bulle ×N prise multiplie le gain du tapis par N pendant Config/Bubbles.BoostSeconds (1,5 s ; 3 s à
-	-- partir de ×10), crédité seconde par seconde (TrainingService.BubbleBoost) au lieu du gain d'un coup ; le serveur
-	-- publie le multiplicateur de la bulle (attribut TreadmillMultiplier du Player) ; le client fait défiler chaque
-	-- crédit en apparitions régulières, N fois plus serrées pendant la bulle (même valeur chacune ; plafond PC et
-	-- téléphone, regroupées au-delà, même total), accélère les foulées, fait virer le perso à la couleur Speed et montre
-	-- « ×N » pendant le bonus (Config/TreadmillFX.Rhythm, Shared/TreadmillRhythm, TreadmillRhythmController,
+	-- bulle » ; « une bulle ×2 doit rapporter ×2 ») : une bulle ×N prise multiplie par N les Config/Bubbles.BoostCredits
+	-- crédits suivants du tapis (2 ; 3 à partir de ×10), entiers, une fois par seconde (TrainingService.BubbleBoost) au
+	-- lieu du gain d'un coup ; le serveur publie le multiplicateur de chaque crédit (attribut TreadmillMultiplier du
+	-- Player) ; le client découpe chaque crédit en apparitions entières, N fois plus nombreuses pour un crédit ×N (même
+	-- valeur chacune ; plafond PC et téléphone, regroupées au-delà, même total), accélère les foulées, fait virer le
+	-- perso à la couleur Speed et montre « ×N » pendant le bonus (Config/TreadmillFX.Rhythm, Shared/TreadmillRhythm, TreadmillRhythmController,
 	-- GainController). Pass et paliers : gain plus gros, cadence inchangée. Lu à chaque usage (Shared/LiveFeatures).
 	-- Éteint en PROD (décision C2) ; false = comme avant, exactement (bulle = gain d'un coup).
 	TreadmillRhythm = false,

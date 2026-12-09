@@ -131,26 +131,32 @@ local TreadmillFX = {
 	-- dans les foulées du personnage », vidéo de référence) : rythme du tapis. Interrupteur Features.TreadmillRhythm /
 	-- TreadmillRhythmDev, lu à chaque usage (Shared/LiveFeatures.On, Config/LiveFeatures.Hot) ; allumé, il passe avant
 	-- GainPops. Logique : Shared/TreadmillRhythm ; affichage : TreadmillRhythmController, GainController.RhythmPop ;
-	-- multiplicateur : attribut TreadmillMultiplier du Player, publié par TrainingService = celui de la bulle en cours
-	-- (Cantin, 09/12 : seule une bulle accélère ; le pass et les paliers grossissent chaque apparition, pas la cadence).
-	-- Le serveur crédite une fois par seconde (bonus de bulle compris) : seul l'affichage est découpé. Unités : s, studs.
+	-- multiplicateur : attribut TreadmillMultiplier du Player, publié par TrainingService = celui de la bulle, écrit
+	-- avant chaque crédit (Cantin, 09/12 : seule une bulle accélère ; le pass et les paliers grossissent chaque
+	-- apparition, pas la cadence). Le serveur crédite une fois par seconde (crédits × N d'une bulle compris) : seul
+	-- l'affichage est découpé. Unités : s, studs.
 	Rhythm = {
-		-- Cadence : BasePerSecond apparitions par seconde ; pendant une bulle ×N, BasePerSecond × N (même valeur
-		-- chacune), bornée à MaxPerSecond (PC) ou MaxPerSecondPhone (téléphone) ; au-delà, chaque apparition regroupe
-		-- plusieurs gains (même total).
+		-- Cadence : BasePerSecond apparitions par seconde ; un crédit d'une bulle ×N en a N fois plus, de la même valeur
+		-- chacune (Cantin, 09/12 : « s'il y avait 5 pops de 1, maintenant il y en a 10 quand il y a un ×2 »), au plus
+		-- MaxPerSecond (PC) ou MaxPerSecondPhone (téléphone) ; au-delà, chaque apparition regroupe plusieurs gains
+		-- (entiers, même total).
 		-- V0 : 2 à ×1 comme la vidéo (2/s, 1 à 2 visibles), 4 à ×2 (3 visibles, le suivant naît pendant la montée).
 		BasePerSecond = 2,
-		-- V0 : visibles en même temps = cadence × Life ; une colonne lisible tient LaneRate apparitions par seconde (la
-		-- vidéo à ×2 : 4/s, 3 visibles). PC : 12/s = 3 colonnes (9 visibles, ×1 à ×4 exacts, ×6 au plafond) ;
-		-- téléphone : 8/s = 2 colonnes (6 visibles sur un écran étroit, ×1 à ×4 exacts).
-		MaxPerSecond = 12,
-		MaxPerSecondPhone = 8,
+		-- Plafond de lisibilité et de performances (V0 du chef code, 09/12 : « qu'il y en ait beaucoup ») : PC 40/s (×2 à
+		-- ×20 exacts : N fois plus), téléphone 20/s (×2 à ×10 exacts, ×20 regroupées par 2).
+		MaxPerSecond = 40,
+		MaxPerSecondPhone = 20,
+		-- Disposition du 08/12 (Cantin, 09/12 : « que ça pop un peu de partout comme avant ») : une colonne lisible tient
+		-- LaneRate apparitions par seconde ; au-delà, colonnes côte à côte, LaneGap studs entre deux (repère de la caméra),
+		-- au plus MaxLanes (PC, V0 5 : ×10 et plus) ou MaxLanesPhone (téléphone, V0 3 : écran étroit).
 		LaneRate = 4,
-		LaneGap = 1.6, -- V0 : studs entre deux colonnes (repère de la caméra), au-delà de LaneRate par seconde
+		LaneGap = 1.6,
+		MaxLanes = 5,
+		MaxLanesPhone = 3,
 		Period = 1, -- s entre deux crédits du serveur : TREADMILL_TICK de TrainingService
 		HoldMax = 0.12, -- V0 : s qu'un battement attend un crédit du serveur en retard (≈ 7 images), puis il passe
 		IdleAfter = 1.5, -- V0 : s sans crédit (après l'attendu) avant que la grille s'arrête (descendu du tapis)
-		MinPiece = 0.1, -- plus petit morceau affiché (Format.short montre des dixièmes)
+		MinPiece = 1, -- Cantin (09/12 : aucun nombre décimal) : morceaux entiers (moins de morceaux plutôt qu'un décimal)
 		-- Vie d'une apparition (mesures de la vidéo) : grossit de 0 à PopPeak en PopTime s, revient à 1 à SettleAt s ;
 		-- monte de Rise studs (≈ 5 % de la hauteur d'écran à 15 studs de la caméra, V0) en RiseTime s à partir de
 		-- RiseDelay s (Quad Out) ; opaque jusqu'à FadeAt s, puis fondu linéaire de FadeTime s ; Life = FadeAt + FadeTime.
@@ -176,8 +182,8 @@ local TreadmillFX = {
 		-- là (fin du bonus du serveur), puis revient en fondu de Fade s. Highlight passager du code, détruit à la fin ; rien
 		-- n'est laissé dans le perso.
 		Flash = { Rise = 0.17, Fade = 0.5, Name = "RhythmFlash" },
-		-- « ×N » à droite du nombre Speed du HUD pendant le bonus de la bulle (multiplicateur > 1, sur le tapis : 1,5 s,
-		-- Config/Bubbles.BoostSeconds), net à l'apparition et à la fin. Élément facultatif de Clément UI_HUD.<Element>
+		-- « ×N » à droite du nombre Speed du HUD pendant le bonus de la bulle (multiplicateur > 1, sur le tapis : de la
+		-- prise au premier crédit sans bulle, Config/Bubbles.BoostCredits), net à l'apparition et à la fin. Élément facultatif de Clément UI_HUD.<Element>
 		-- (TextLabel, nom proposé) ; sans lui, un petit TextLabel du code (Name) posé dans le nombre Speed, à sa droite
 		-- (Gap px), hauteur Size × celle du nombre. V0.
 		Label = { Element = "SpeedMultiplier", Name = "RhythmMultiplier", Text = "×%s", Gap = 4, Size = 0.8 },

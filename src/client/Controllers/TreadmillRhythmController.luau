@@ -6,19 +6,19 @@
 -- pure : Shared/TreadmillRhythm (banc tapisrythme).
 --
 -- Rôle (joueur local seulement) :
---   - gains : GainController lui confie chaque hausse de Speed du tapis (Deliver, en Speed finale, la part d'une bulle
---     déjà retirée) ; l'horloge la fait défiler en apparitions régulières jusqu'au crédit suivant du serveur (une fois
---     par seconde), BasePerSecond × multiplicateur par seconde, plafonnées (PC, téléphone) puis regroupées, même total.
---     Chaque apparition : GainController.RhythmPop (copie de BB_Gain, pop, montée, fondu, son limité). Aucun remote :
---     le défilement est fait ici ;
---   - multiplicateur : attribut TreadmillMultiplier du Player, publié par TrainingService = celui de la bulle en cours
---     (Cantin, 09/12 : seule une bulle accélère ; 1 sans bulle ; le pass grossit les apparitions, pas la cadence) ; un
---     changement prend effet au battement de base suivant, gains et foulées ensemble (Shared/TreadmillRhythm) ;
+--   - gains : GainController lui confie chaque hausse de Speed du tapis (Deliver, en Speed finale) ; l'horloge la
+--     découpe en apparitions entières réparties sur la seconde qui suit (un crédit du serveur par seconde) :
+--     BasePerSecond par seconde, × N pour un crédit d'une bulle ×N (N fois plus d'apparitions, même valeur chacune),
+--     plafonnées (PC, téléphone) puis regroupées, même total. Chaque apparition : GainController.RhythmPop (copie de
+--     BB_Gain, pop, montée, fondu, son limité), en colonnes au-delà de LaneRate par seconde. Aucun remote ;
+--   - multiplicateur : attribut TreadmillMultiplier du Player, publié par TrainingService (Cantin, 09/12 : seule une
+--     bulle accélère ; le pass grossit les apparitions, pas la cadence) : N dès la prise d'une bulle, puis celui de
+--     chaque crédit, écrit juste avant lui ; lu à l'arrivée de chaque crédit (Deliver) ;
 --   - foulées : vitesse de lecture de TreadmillRun (AnimationController.AdjustPlayer, AdjustSpeed seulement) =
 --     TreadmillRhythm.Stride du multiplicateur en vigueur ; rendue à 1 à la descente ou interrupteur coupé ;
 --   - bulle en cours (vidéo du 09/12) : Highlight passager de la couleur Speed sur le perso, monté en Flash.Rise s, tenu
---     tant que le bonus dure, puis fondu Flash.Fade s et détruit ;
---   - « ×N » à droite du nombre Speed du HUD tant que la bulle dure, sur le tapis, net (élément facultatif de Clément
+--     tant que l'attribut vaut plus de 1 (de la prise au premier crédit sans bulle), puis fondu Flash.Fade s et détruit ;
+--   - « ×N » à droite du nombre Speed du HUD pendant ce même temps, sur le tapis, net (élément facultatif de Clément
 --     UI_HUD.SpeedMultiplier, sinon un petit TextLabel du code posé dans le nombre Speed, détruit à la fin).
 --
 -- API (client) :
@@ -312,7 +312,7 @@ local function step()
 		lastMultiplier = multiplier
 		clock:SetMultiplier(multiplier, now)
 		if IS_STUDIO and previous ~= nil then
-			print(`[Rythme] ×{Format.short(multiplier)} annoncé par le serveur (avant ×{Format.short(previous)}) : pris au battement suivant`)
+			print(`[Rythme] ×{Format.short(multiplier)} annoncé par le serveur (avant ×{Format.short(previous)}) : pris au crédit suivant`)
 		end
 	end
 	for _, emit in clock:Step(now) do
@@ -326,7 +326,7 @@ local function step()
 		appliedMultiplier = state.Multiplier
 		if IS_STUDIO then
 			print(
-				`[Rythme] ×{Format.short(state.Multiplier)} au battement : {state.Rate} gains par seconde, foulées ×{string.format("%.2f", state.Stride)}`
+				`[Rythme] crédit ×{Format.short(state.Multiplier)} : {string.format("%g", state.Rate)} gains par seconde, foulées ×{string.format("%.2f", state.Stride)}`
 			)
 		end
 	end
@@ -336,7 +336,7 @@ local function step()
 	elseif strideSet then
 		setStride(1)
 	end
-	-- Bulle en cours (attribut du serveur, 1,5 s) : « ×N » et éclair tenus, puis fondu à la fin du bonus.
+	-- Bulle en cours (attribut du serveur : de la prise au premier crédit sans bulle) : « ×N » et éclair tenus, puis fondu.
 	local boosted = treadmill and multiplier > 1
 	if boosted then
 		flashOn()
@@ -351,7 +351,7 @@ function TreadmillRhythmController.Deliver(amount: number): boolean
 		return false
 	end
 	clock:SetPhone(isPhone())
-	-- Multiplicateur lu avant le crédit : un crédit et une activation arrivés dans la même image partent ensemble.
+	-- Multiplicateur lu avant le crédit : le serveur l'écrit juste avant chaque crédit, c'est celui de ce crédit.
 	local multiplier = readMultiplier()
 	if multiplier ~= lastMultiplier then
 		step()
