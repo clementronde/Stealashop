@@ -75,6 +75,7 @@ GuardLightCone.BeamName = "GuardFlashlightBeam" -- même nom que Guard/Flashligh
 local SWITCH = "GuardLightCone"
 local STEALTH_SWITCH = "StoreStealth" -- comme Guard/DayAlert : cône en 3D
 local MATCH_SWITCH = "GuardConeMatch" -- Cantin 06/12 : le serveur voit ce que le joueur voit (Guard/ConeMatch)
+local INSTANT_RED_SWITCH = "GuardConeInstantRed" -- Cantin 09/12 : cône rouge d'un coup dès que le vigile voit le joueur
 local READABLE_SWITCH = "GuardStateReadable" -- Cantin 07/12 : tache coupée au bord des meubles (Exact)
 
 function GuardLightCone.Config(): any
@@ -334,6 +335,10 @@ function GuardLightCone.Exact(): Exact?
 end
 
 -- Cantin 06/12 (Features.GuardConeMatch) ----------------------------------------------------------------------------
+
+function GuardLightCone.InstantRed(): boolean
+	return LiveFeatures.On(INSTANT_RED_SWITCH) == true
+end
 
 function GuardLightCone.Match(): boolean
 	return (Guards :: any).ConeMatch ~= nil and LiveFeatures.On(MATCH_SWITCH) == true
