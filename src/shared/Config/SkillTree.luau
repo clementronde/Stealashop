@@ -431,9 +431,6 @@ do
 			Id = "OfflineTime1",
 			BonusKind = "Minutes", -- Cantin 08/12 (SkillTreeBonusText)
 			Tile = "Tile_OfflineTime1",
-			-- Cantin 09/12 : nom de la tuile du nœud fusionné (Features.SkillTreeV2), accepté ici aussi pour que le
-			-- renommage de Clément ne retire pas la tuile quand l'interrupteur est coupé.
-			OldTiles = { "Tile_OfflineTime" },
 			TileOptional = true,
 			DisplayName = "Offline Time", -- V0 proposé le 25/11 (a481)
 			Stat = "Offline cash", -- V0 proposé le 25/11 (a481)
@@ -606,11 +603,11 @@ local SkillTree = {
 	Renamed = Renamed,
 	Removed = Removed,
 	-- Cantin 09/12 (Features.SkillTreeV2) : arbre révisé allumé sur ce serveur ; Refunded[Id] = prix de chaque niveau d'une
-	-- compétence retirée et remboursée (Walls, Cameras) ; Merged[Id] = anciens Id fusionnés dans Id (OfflineTime). Vides
-	-- quand l'interrupteur est coupé.
-	V2 = SKILL_TREE_V2,
-	Refunded = Refunded,
-	Merged = Merged,
+	-- compétence retirée et remboursée (Walls, Cameras) ; Merged[Id] = anciens Id fusionnés dans Id (OfflineTime). Absents
+	-- (nil) quand l'interrupteur est coupé : le module est alors exactement celui d'avant (banc a486).
+	V2 = (if SKILL_TREE_V2 then true else nil) :: boolean?,
+	Refunded = (if SKILL_TREE_V2 then Refunded else nil) :: { [string]: { number } }?,
+	Merged = (if SKILL_TREE_V2 then Merged else nil) :: { [string]: { string } }?,
 	-- Mur visible de la boutique (ShopWallsService) : attribut de la parcelle et attributs des pièces de Clément.
 	WallsLevelAttribute = "WallsLevel",
 	ShowFromWalls = "ShowFromWalls",

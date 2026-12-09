@@ -86,7 +86,6 @@ local Offline = {
 	-- a481 : nœuds de l'arbre (voir plus haut). SkillsEnabled = interrupteur résolu (PROD ou DEV).
 	SkillsEnabled = SKILLS_ENABLED,
 	SkillIds = SKILL_IDS,
-	MergedSkillId = MERGED_SKILL_ID, -- Cantin 09/12 : nœud fusionné (Features.SkillTreeV2), compté par CapHours
 	SkillBonusHours = SKILL_BONUS_HOURS,
 	MaxCapHours = MAX_CAP_HOURS,
 	CapHours = capHours,

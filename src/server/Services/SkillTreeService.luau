@@ -209,6 +209,10 @@ end
 local REFUND_NOTICE_DELAY = 5 -- V0 (09/12) : comme Config/Offline.OpenDelay, le temps que le personnage et le HUD arrivent
 local REFUND_MESSAGE = "Refund: %s for removed upgrades" -- V0 de l'audit (texte du jeu en anglais)
 local REFUND_TELEMETRY = "SkillRefund" -- Config/Telemetry.Economy
+-- Absents de Config/SkillTree quand l'interrupteur est coupé : vides ici.
+local REFUNDED: { [string]: { number } } = SkillTree.Refunded or {}
+local MERGED: { [string]: { string } } = SkillTree.Merged or {}
+local TREE_V2: boolean = SkillTree.V2 == true
 
 -- Niveau entier sauvegardé, borné à [0, max] (0 si illisible).
 local function savedLevel(value: any, max: number): number
@@ -220,11 +224,11 @@ end
 
 -- Id de compétence remboursée (SkillTree.Refunded) que `key` désigne (lui-même, ou ancien Id de SkillTree.Renamed), ou nil.
 local function refundedId(key: string): string?
-	if SkillTree.Refunded[key] ~= nil then
+	if REFUNDED[key] ~= nil then
 		return key
 	end
 	local renamed = SkillTree.Renamed[key]
-	return if renamed ~= nil and SkillTree.Refunded[renamed] ~= nil then renamed else nil
+	return if renamed ~= nil and REFUNDED[renamed] ~= nil then renamed else nil
 end
 
 local function migrateTree(player: Player, data: Data)
@@ -232,7 +236,7 @@ local function migrateTree(player: Player, data: Data)
 	if type(tree) ~= "table" then
 		return
 	end
-	if not SkillTree.V2 then
+	if not TREE_V2 then
 		local merged = tree.OfflineTime
 		if merged ~= nil then
 			local level = savedLevel(merged, 2)
@@ -247,7 +251,7 @@ local function migrateTree(player: Player, data: Data)
 		end
 		return
 	end
-	for id, oldIds in SkillTree.Merged do
+	for id, oldIds in MERGED do
 		local skill = SkillTree.ById[id]
 		if skill == nil then
 			continue
@@ -277,7 +281,7 @@ local function migrateTree(player: Player, data: Data)
 			tree[key] = nil
 		end
 	end
-	for id, prices in SkillTree.Refunded do
+	for id, prices in REFUNDED do
 		local level = 0
 		for key, value in removed do
 			if refundedId(key) == id then
