@@ -87,6 +87,9 @@ export type Table = {
 	ToolPrices: { [string]: number },
 	-- Config/Cosmetics : Price[Id] des auras (les 8 de Clément et les 6 anciennes, au prix de leur équivalente) et des trails.
 	CosmeticPrices: { [string]: number },
+	-- L-661 (Features.Trails21 / Trails21Dev) : Price[Id] des 16 trails ajoutés, lus par Config/Cosmetics seulement quand
+	-- l'interrupteur est allumé (à part de CosmeticPrices : coupé, la table de prix d'avant, telle quelle).
+	Trails21Prices: { [string]: number },
 	-- Config/SkillTree : Prices[SkillId] = { prix du niveau 1, du niveau 2… }.
 	SkillPrices: { [string]: { number } },
 	-- Config/Rebirths : Cash des renaissances 1 à 10.
@@ -156,6 +159,25 @@ local TABLE_1: Table = {
 		Turbo = 88_000,
 		Comet = 1_200_000,
 		Hyperspace = 30_000_000,
+	},
+	-- L-661 : les nombres de Config/Cosmetics (NewTrails), ceux de l'arme du même rang (Sweat : 40 $ de VFX-002).
+	Trails21Prices = {
+		Sweat = 40,
+		Confetti = 140,
+		Foam = 300,
+		Ink = 550,
+		Coins = 950,
+		Sand = 1_700,
+		Snow = 6_000,
+		Footprints = 12_000,
+		CandyCane = 23_000,
+		Aurora = 45_000,
+		LightningTrail = 210_000,
+		Rainbow = 510_000,
+		Lava = 9_900_000,
+		GalaxyTrail = 69_000_000,
+		Phoenix = 250_000_000,
+		BlackHole = 960_000_000,
 	},
 	SkillPrices = {
 		Walls = { 1_300, 8_300, 120_000, 1_600_000 },
@@ -239,6 +261,26 @@ local TABLE_2: Table = {
 		Comet = 12e9,
 		Hyperspace = 21e12,
 	},
+	-- L-661, V0 (Cantin 09/12) : anciens trails inchangés, nouveaux sur une courbe géométrique entre leurs voisins, rangs 19
+	-- à 21 aux écarts des armes du haut (ObsidianAxe → AngleGrinder → Chainsaw → MagmaHammer).
+	Trails21Prices = {
+		Sweat = 40,
+		Confetti = 270,
+		Foam = 720,
+		Ink = 1_900,
+		Coins = 5_200,
+		Sand = 14_000,
+		Snow = 82_000,
+		Footprints = 180_000,
+		CandyCane = 400_000,
+		Aurora = 900_000,
+		LightningTrail = 36_000_000,
+		Rainbow = 660_000_000,
+		Lava = 500e9,
+		GalaxyTrail = 59e12,
+		Phoenix = 220e12,
+		BlackHole = 880e12,
+	},
 	-- Un prix garde sa valeur comptée en revenus (courbe « dollar de la passe 4 → nouveau dollar », a497, arrondie à
 	-- 2 chiffres).
 	SkillPrices = {
@@ -319,6 +361,28 @@ local WEIGHT_V2_PRICES = {
 		Comet = 31e9,
 		Hyperspace = 110e12,
 	},
+	-- L-661, V0 proposé (09/12, à valider par Cantin) : la règle a513 v1 puis v2 (en tête de WEIGHT_V2_PRICES) appliquée
+	-- aux prix de la table 2 ci-dessus, comme les 12 armes de L-579 (elle redonne exactement Dust, Wind, Turbo, Comet et
+	-- Hyperspace). Exception : Aurora, que la règle met à 3,2M (au-dessus de Turbo, rang 13, 2,4M) ; ici la moyenne
+	-- géométrique de ses voisins Candy Cane (1,4M) et Turbo (2,4M), arrondie à 2 chiffres.
+	Trails21Prices = {
+		Sweat = 40,
+		Confetti = 270,
+		Foam = 720,
+		Ink = 1_900,
+		Coins = 5_200,
+		Sand = 28_000,
+		Snow = 180_000,
+		Footprints = 720_000,
+		CandyCane = 1_400_000,
+		Aurora = 1_800_000,
+		LightningTrail = 30_000_000,
+		Rainbow = 550_000_000,
+		Lava = 1.5e12,
+		GalaxyTrail = 300e12,
+		Phoenix = 1.1e15,
+		BlackHole = 4.4e15,
+	},
 	SkillPrices = {
 		Walls = { 1_700, 60_000, 18_000_000, 79e9 },
 		GlassThickness = { 2_600, 140_000, 7_700_000, 6.1e9, 9e12 },
@@ -349,6 +413,7 @@ TABLE_2_WEIGHT_V2.Floor2Cost = WEIGHT_V2_PRICES.Floor2Cost
 TABLE_2_WEIGHT_V2.Floor2Costs = WEIGHT_V2_PRICES.Floor2Costs
 TABLE_2_WEIGHT_V2.ToolPrices = WEIGHT_V2_PRICES.ToolPrices
 TABLE_2_WEIGHT_V2.CosmeticPrices = WEIGHT_V2_PRICES.CosmeticPrices
+TABLE_2_WEIGHT_V2.Trails21Prices = WEIGHT_V2_PRICES.Trails21Prices
 TABLE_2_WEIGHT_V2.SkillPrices = WEIGHT_V2_PRICES.SkillPrices
 TABLE_2_WEIGHT_V2.RebirthCash = WEIGHT_V2_PRICES.RebirthCash
 

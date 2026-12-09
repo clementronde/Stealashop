@@ -44,6 +44,25 @@ local ECO: any = (function(): any
 	return nil
 end)()
 
+-- L-661 (09/12) : Config/Features et Config/ProductIds chargés s'ils sont là (bancs à liste de modules fixe, comme
+-- Config/SkillTree) ; sans eux, interrupteur coupé et IsDev faux (PROD).
+local function optional(name: string): any
+	local found, module = pcall(function(): any
+		return script.Parent:FindFirstChild(name)
+	end)
+	if found and module ~= nil then
+		local ok, result = pcall(require, module :: any)
+		if ok and type(result) == "table" then
+			return result
+		end
+	end
+	return {}
+end
+local FEATURES: any = optional("Features")
+-- L-661 (Clément 09/12, validé par Cantin) : 21 trails, allumés partout (Features.Trails21) ou dans le jeu DEV seulement
+-- (Trails21Dev et ProductIds.IsDev). Lu une fois, au chargement. Coupé : les 5 trails d'avant, tels quels.
+local TRAILS_21: boolean = FEATURES.Trails21 == true or (FEATURES.Trails21Dev == true and optional("ProductIds").IsDev == true)
+
 export type CosmeticKind = "Aura" | "Trail"
 
 export type Cosmetic = {
@@ -122,6 +141,52 @@ local Trails: { Cosmetic } = {
 	{ Id = "Hyperspace", Kind = "Trail", Order = 5, DisplayName = "Hyperspace", Multiplier = 12, Price = 30_000_000, TargetZones = { 6, 6 }, Texture = "FX_Trail_Hyperespace", Color = Color3.fromRGB(155, 92, 255) }, -- V0 proposé (Cantin, 20/11), avant : 3_000_000_000
 }
 
+-- L-661 (Clément 09/12, VFX-002, validé par Cantin ; Features.Trails21 / Trails21Dev) : 21 trails, un par rang d'arme
+-- (Config/Tools), avec les 16 modèles FX_Trail_<Nom> de Clément (ReplicatedStorage/Assets/FX/Trails). Order = rang de
+-- l'arme ; Price (table 1) et TargetZones = ceux de l'arme du même rang, sauf Sweat (rang 1 : Fists est gratuite, 40 $
+-- de la liste VFX-002). Toutes les valeurs sont des V0 de Clément (L-661). Id : Galaxy et Lightning sont pris par les
+-- anciennes auras (LegacyAuras, Migration), d'où GalaxyTrail et LightningTrail (noms affichés « Galaxy » et « Lightning »).
+-- Prix de la table 2 : Config/Economy, Trails21Prices. Allumé, les 5 trails d'avant prennent leur rang (RANKS) et Dust
+-- vise la zone 1 ; leurs prix et multiplicateurs ne changent pas.
+local NewTrails: { Cosmetic } = {
+	{ Id = "Sweat", Kind = "Trail", Order = 1, DisplayName = "Sweat", Multiplier = 1.5, Price = 40, TargetZones = { 1, 1 }, Texture = "FX_Trail_Sueur", Color = Color3.fromRGB(110, 190, 255) },
+	{ Id = "Confetti", Kind = "Trail", Order = 3, DisplayName = "Confetti", Multiplier = 2.2, Price = 140, TargetZones = { 1, 1 }, Texture = "FX_Trail_Confettis", Color = Color3.fromRGB(255, 90, 90) },
+	{ Id = "Foam", Kind = "Trail", Order = 4, DisplayName = "Foam", Multiplier = 2.3, Price = 300, TargetZones = { 2, 2 }, Texture = "FX_Trail_Ecume", Color = Color3.fromRGB(40, 210, 235) },
+	{ Id = "Ink", Kind = "Trail", Order = 5, DisplayName = "Ink", Multiplier = 2.5, Price = 550, TargetZones = { 2, 2 }, Texture = "FX_Trail_Encre", Color = Color3.fromRGB(95, 35, 170) },
+	{ Id = "Coins", Kind = "Trail", Order = 6, DisplayName = "Coins", Multiplier = 2.6, Price = 950, TargetZones = { 2, 2 }, Texture = "FX_Trail_Pieces", Color = Color3.fromRGB(255, 205, 40) },
+	{ Id = "Sand", Kind = "Trail", Order = 7, DisplayName = "Sand", Multiplier = 2.8, Price = 1_700, TargetZones = { 2, 2 }, Texture = "FX_Trail_Sable", Color = Color3.fromRGB(214, 170, 90) },
+	{ Id = "Snow", Kind = "Trail", Order = 9, DisplayName = "Snow", Multiplier = 3.3, Price = 6_000, TargetZones = { 3, 3 }, Texture = "FX_Trail_Neige", Color = Color3.fromRGB(220, 240, 255) },
+	{ Id = "Footprints", Kind = "Trail", Order = 10, DisplayName = "Footprints", Multiplier = 3.7, Price = 12_000, TargetZones = { 3, 3 }, Texture = "FX_Trail_Empreintes", Color = Color3.fromRGB(80, 255, 120) },
+	{ Id = "CandyCane", Kind = "Trail", Order = 11, DisplayName = "Candy Cane", Multiplier = 4, Price = 23_000, TargetZones = { 3, 3 }, Texture = "FX_Trail_CanneSucre", Color = Color3.fromRGB(230, 40, 60) },
+	{ Id = "Aurora", Kind = "Trail", Order = 12, DisplayName = "Aurora", Multiplier = 4.5, Price = 45_000, TargetZones = { 3, 3 }, Texture = "FX_Trail_Aurore", Color = Color3.fromRGB(30, 230, 120) },
+	{ Id = "LightningTrail", Kind = "Trail", Order = 14, DisplayName = "Lightning", Multiplier = 6, Price = 210_000, TargetZones = { 4, 4 }, Texture = "FX_Trail_Eclair", Color = Color3.fromRGB(255, 230, 60) },
+	{ Id = "Rainbow", Kind = "Trail", Order = 15, DisplayName = "Rainbow", Multiplier = 7, Price = 510_000, TargetZones = { 4, 4 }, Texture = "FX_Trail_ArcEnCiel", Color = Color3.fromRGB(255, 80, 200) },
+	{ Id = "Lava", Kind = "Trail", Order = 17, DisplayName = "Lava", Multiplier = 10, Price = 9_900_000, TargetZones = { 5, 5 }, Texture = "FX_Trail_Lave", Color = Color3.fromRGB(255, 110, 20) },
+	{ Id = "GalaxyTrail", Kind = "Trail", Order = 19, DisplayName = "Galaxy", Multiplier = 16, Price = 69_000_000, TargetZones = { 6, 6 }, Texture = "FX_Trail_Galaxie", Color = Color3.fromRGB(150, 60, 255) },
+	{ Id = "Phoenix", Kind = "Trail", Order = 20, DisplayName = "Phoenix", Multiplier = 20, Price = 250_000_000, TargetZones = { 6, 6 }, Texture = "FX_Trail_Phenix", Color = Color3.fromRGB(255, 150, 30) },
+	{ Id = "BlackHole", Kind = "Trail", Order = 21, DisplayName = "Black Hole", Multiplier = 25, Price = 960_000_000, TargetZones = { 6, 6 }, Texture = "FX_Trail_TrouNoir", Color = Color3.fromRGB(120, 40, 220) },
+}
+-- L-661 : rang des 5 trails d'avant parmi les 21 (Order quand l'interrupteur est allumé).
+local RANKS: { [string]: number } = { Dust = 2, Wind = 8, Turbo = 13, Comet = 16, Hyperspace = 18 }
+if TRAILS_21 then
+	for _, trail in Trails do
+		trail.Order = RANKS[trail.Id]
+		if trail.Id == "Dust" then
+			trail.TargetZones = { 1, 1 } -- L-661 : Dust vise la zone 1 (avant : la zone 2)
+		end
+	end
+	for _, trail in NewTrails do
+		table.insert(Trails, trail)
+	end
+	table.sort(Trails, function(a: Cosmetic, b: Cosmetic): boolean
+		return a.Order < b.Order
+	end)
+end
+local NEW_TRAIL: { [string]: boolean } = {}
+for _, trail in NewTrails do
+	NEW_TRAIL[trail.Id] = true
+end
+
 -- Auras et trails partagent le même espace d'Id (un seul catalogId pour BuyItem).
 -- Les anciennes auras restent dans ById, marquées Retired (pas dans Auras : ni boutique ni
 -- achat) : un Id d'ancienne aura (sauvegarde, kit de Config/Zones, récompense de Config/Index) se lit toujours.
@@ -137,7 +202,8 @@ for _, list in { Auras, Trails, retired } do
 		-- a486 : prix pris dans la table active de l'économie (Config/Economy ; une ancienne aura y a le prix de son
 		-- équivalente). Les multiplicateurs ne dépendent pas de la table.
 		if ECO ~= nil then
-			local price = ECO.CosmeticPrices[cosmetic.Id]
+			-- L-661 : les 16 trails ajoutés ont leurs prix à part (Config/Economy, Trails21Prices), lus seulement allumé.
+			local price = if NEW_TRAIL[cosmetic.Id] then (ECO.Trails21Prices or {})[cosmetic.Id] else ECO.CosmeticPrices[cosmetic.Id]
 			assert(type(price) == "number", `Config/Cosmetics : prix de {cosmetic.Id} absent de Config/Economy`)
 			cosmetic.Price = price
 		end
@@ -159,6 +225,8 @@ for old, new in Migration do
 		end
 	end
 	assert(before ~= nil and before == after, `Config.Cosmetics : migration {old} → {new} sans le même multiplicateur`)
+	-- L-661 : aucune migration d'aura ne part d'un trail ajouté ni n'y arrive (GalaxyTrail ≠ Galaxy, LightningTrail ≠ Lightning).
+	assert(not NEW_TRAIL[old] and not NEW_TRAIL[new], `Config.Cosmetics : migration {old} → {new} sur un trail de L-661`)
 end
 
 -- Id à jour : une ancienne aura donne sa remplaçante (Migration) ; sinon l'Id tel quel.
@@ -176,6 +244,14 @@ local Cosmetics = {
 	LegacyAuras = LegacyAuras,
 	Migration = Migration,
 	Current = current,
+	-- L-661 (Features.Trails21 / Trails21Dev) : true quand les 21 trails sont allumés sur ce serveur ; nil coupé (le module
+	-- est alors exactement celui d'avant, banc a486).
+	Trails21 = (if TRAILS_21 then true else nil) :: boolean?,
+	-- L-661 : coupure des particules du trail à l'arrêt (CosmeticController, client, visuel seulement), allumée avec les
+	-- 21 trails (nil coupé). Vitesse horizontale du HumanoidRootPart (studs/s), mesurée toutes les Interval s : sous
+	-- StopSpeed, les ParticleEmitter du trail passent à Enabled = false ; au-dessus de MoveSpeed, ils reviennent (l'écart
+	-- évite le clignotement). Valeurs « environ 2 » et « environ 3 » de Clément (L-661) ; Interval : V0 proposé (09/12).
+	TrailStop = (if TRAILS_21 then { StopSpeed = 2, MoveSpeed = 3, Interval = 0.15 } else nil) :: { StopSpeed: number, MoveSpeed: number, Interval: number }?,
 	-- doc 7.1 : sans aura ou sans trail équipé, le multiplicateur vaut 1.
 	NoneMultiplier = 1,
 	-- doc 5.10 : les auras des autres joueurs perdent la moitié de leurs particules au-delà de

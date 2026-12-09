@@ -369,6 +369,9 @@ local function buildRows()
 		ShopCardTier.Apply(frame, def.Order, {
 			tint = if effect and cardIcon and cardIcon.Image == effect then def.Color else nil,
 			rotation = if def.Kind == "Trail" and type(trailRotation) == "number" then trailRotation else nil,
+			-- L-661 (Features.Trails21) : Order = rang de 1 à 21, réparti sur les paliers comme les armes du même rang
+			-- (WeaponShopController : count = #Tools.List) ; 8 cartes ou moins (auras, 5 trails) : rien ne change.
+			count = #sorted,
 		})
 	end
 	current.rowsTab = tab

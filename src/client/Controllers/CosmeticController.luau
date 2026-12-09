@@ -34,6 +34,7 @@
 --
 -- API (client) : CosmeticController.CutCount() -> number (effets natifs éteints, pour un banc).
 --   CosmeticController.PieceCount() -> (number, boolean) : pièces soudées suivies, boucle de mouvement branchée.
+--   CosmeticController.TrailStopCount() -> number : émetteurs de trail éteints à l'arrêt (L-661, Features.Trails21).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -284,14 +285,137 @@ local function isCuttable(inst: Instance): boolean
 	return inst:IsA("Light") and parent:IsA("BasePart") and auras[parent] == true
 end
 
+-- L-661 : émetteurs de trail éteints à l'arrêt (plus bas) ; [émetteur] = son Enabled d'avant l'arrêt.
+local stopOff: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+
 local function cutOne(inst: Instance)
 	if cut[inst] ~= nil or not isCuttable(inst) then
 		return
 	end
 	local effect = inst :: any
-	local carried = carryOff[inst] -- a541 : éteint par le port, on garde l'état d'avant le port
-	cut[inst] = if carried ~= nil then carried else effect.Enabled == true
+	local held = carryOff[inst] -- a541 : éteint par le port, on garde l'état d'avant le port
+	if held == nil then
+		held = stopOff[inst] -- L-661 : éteint à l'arrêt, on garde l'état d'avant l'arrêt
+	end
+	cut[inst] = if held ~= nil then held else effect.Enabled == true
 	effect.Enabled = false
+end
+
+-- L-661 (Features.Trails21 / Trails21Dev ; Cosmetics.TrailStop, nil coupé) : coupure du trail à l'arrêt -------------
+-- Pour chaque perso qui porte un trail (ParticleEmitter sous un Attachment ou une pièce marqués CosmeticFx = "Trail"),
+-- toutes les TrailStop.Interval s, vitesse horizontale de son HumanoidRootPart (déplacement depuis la mesure d'avant) :
+-- sous StopSpeed, ses émetteurs de trail passent à Enabled = false (les particules déjà lancées finissent leur vie) ;
+-- au-dessus de MoveSpeed, ils reprennent leur état d'avant ; entre les deux, rien ne change (pas de clignotement). Son
+-- perso et ceux des autres joueurs, en local seulement. Les Trail natifs (rubans) ne sont pas touchés : ils s'effacent
+-- seuls. VISUAL EFFECTS OFF garde la main : un émetteur éteint par lui le reste (tables cut et stopOff).
+local TRAIL_STOP = Cosmetics.TrailStop
+local TRAIL_KIND = "Trail" -- valeur de CosmeticFx sur les Attachments et pièces d'un trail (Shared/CosmeticFx : def.Kind)
+local trailEmitters: { [Instance]: boolean } = {}
+local stoppedChars: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any -- [perso] = à l'arrêt
+local lastSeen: { [Instance]: { at: number, position: Vector3 } } = setmetatable({}, { __mode = "k" }) :: any
+local stopClock = 0
+local stopElapsed = 0
+
+local function trackTrail(inst: Instance)
+	if TRAIL_STOP == nil or not inst:IsA("ParticleEmitter") then
+		return
+	end
+	local parent = inst.Parent
+	if parent ~= nil and (parent:IsA("Attachment") or parent:IsA("BasePart")) and parent:GetAttribute(FX_ATTRIBUTE) == TRAIL_KIND then
+		trailEmitters[inst] = true
+	end
+end
+
+-- Le perso (Model avec un Humanoid) qui porte cet effet, ou nil.
+local function characterOf(inst: Instance): Model?
+	local node = inst.Parent
+	while node ~= nil and node ~= Workspace do
+		if node:IsA("Model") and node:FindFirstChildOfClass("Humanoid") ~= nil then
+			return node :: Model
+		end
+		node = node.Parent
+	end
+	return nil
+end
+
+-- À l'arrêt ou non, avec l'écart entre StopSpeed et MoveSpeed. Première mesure : l'état d'avant (en mouvement).
+local function isStopped(character: Model): boolean
+	local stop = TRAIL_STOP :: any
+	local root = character:FindFirstChild(ROOT_PART)
+	if root == nil or not root:IsA("BasePart") then
+		return stoppedChars[character] == true
+	end
+	local position = (root :: BasePart).Position
+	local last = lastSeen[character]
+	lastSeen[character] = { at = stopClock, position = position }
+	local span = if last ~= nil then stopClock - last.at else 0
+	if last ~= nil and span > 0 then
+		local moved = position - last.position
+		local speed = Vector3.new(moved.X, 0, moved.Z).Magnitude / span
+		if speed < stop.StopSpeed then
+			stoppedChars[character] = true
+		elseif speed > stop.MoveSpeed then
+			stoppedChars[character] = nil
+		end
+	end
+	return stoppedChars[character] == true
+end
+
+local function stopEmitter(inst: Instance)
+	if stopOff[inst] ~= nil then
+		return
+	end
+	local emitter = inst :: ParticleEmitter
+	local held = cut[inst] -- VISUAL EFFECTS OFF : déjà éteint, son état d'avant est là
+	stopOff[inst] = if held ~= nil then held else emitter.Enabled
+	emitter.Enabled = false
+end
+
+local function releaseEmitter(inst: Instance)
+	local original = stopOff[inst]
+	if original == nil then
+		return
+	end
+	stopOff[inst] = nil
+	if cut[inst] ~= nil then
+		cut[inst] = original -- VISUAL EFFECTS OFF : reste éteint, rallumé à son état d'avant avec le reste
+	else
+		(inst :: ParticleEmitter).Enabled = original
+	end
+end
+
+local function stepTrailStop()
+	local state: { [Instance]: boolean } = {}
+	for inst in trailEmitters do
+		if inst.Parent == nil then
+			trailEmitters[inst] = nil
+			stopOff[inst] = nil
+			continue
+		end
+		local character = characterOf(inst)
+		if character == nil then
+			continue
+		end
+		local stopped = state[character]
+		if stopped == nil then
+			stopped = isStopped(character)
+			state[character] = stopped
+		end
+		if stopped then
+			stopEmitter(inst)
+		else
+			releaseEmitter(inst)
+		end
+	end
+end
+
+-- Émetteurs de trail éteints à l'arrêt en ce moment (banc, Studio).
+function CosmeticController.TrailStopCount(): number
+	local n = 0
+	for _ in stopOff do
+		n += 1
+	end
+	return n
 end
 
 -- SettingsFix (Cantin 06/12) : OTHERS' AURAS sur OFF (Config/Settings.Toggles, « Auras & trails of other players »).
@@ -563,7 +687,7 @@ local function applyVfx()
 		for inst, was in cut do
 			if othersCut[inst] ~= nil then
 				othersCut[inst] = was -- SettingsFix : trail d'un autre joueur, encore éteint par OTHERS' AURAS
-			elseif inst.Parent ~= nil and carryOff[inst] == nil then -- a541 : pendant le port, il reste éteint
+			elseif inst.Parent ~= nil and carryOff[inst] == nil and stopOff[inst] == nil then -- a541 : pendant le port, il reste éteint ; L-661 : à l'arrêt aussi
 				(inst :: any).Enabled = was
 			end
 		end
@@ -661,6 +785,7 @@ function CosmeticController.Start()
 			cutOne(inst)
 		end
 		othersCutOne(inst) -- SettingsFix : rien tant qu'OTHERS' AURAS est sur ON
+		trackTrail(inst) -- L-661 : rien interrupteur coupé
 	end)
 	localPlayer:GetAttributeChangedSignal(Settings.VfxAttribute):Connect(function()
 		applyVfx()
@@ -677,6 +802,22 @@ function CosmeticController.Start()
 		end
 	end
 	applyOthers()
+
+	-- L-661 : coupure du trail à l'arrêt, un pas toutes les TrailStop.Interval s (rien interrupteur coupé).
+	local trailStop = TRAIL_STOP
+	if trailStop ~= nil then
+		for _, inst in Workspace:GetDescendants() do
+			trackTrail(inst)
+		end
+		RunService.Heartbeat:Connect(function(dt: number)
+			stopClock += dt
+			stopElapsed += dt
+			if stopElapsed >= trailStop.Interval then
+				stopElapsed = 0
+				stepTrailStop()
+			end
+		end)
+	end
 
 	RunService.Heartbeat:Connect(function(dt: number)
 		elapsed += dt
