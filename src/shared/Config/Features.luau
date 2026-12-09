@@ -1684,6 +1684,13 @@ local Features = {
 	GlassHealthBar = false,
 	-- L-610 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	GlassHealthBarDev = true,
+	-- L-678 (Clément, 09/12 ; apparence seulement) : la barre BB_WindowHP, livrée en studs (38 × 6 pour une vitre de 77),
+	-- est mise à l'échelle de la vitre à la création de chaque copie (Shared/HPBarScale : largeur de la vitre / 77, entre 0,2
+	-- et 1,3 ; Size, StudsOffset et MaxDistance, qui ne descend pas sous 80). Les barres de repli du camion et de la Fortune
+	-- Tower ne sont plus agrandies. Éteint en PROD (décision C2) ; false = BB_WindowHP à la taille du modèle, comme avant.
+	WindowHPScale = false,
+	-- L-678 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	WindowHPScaleDev = true,
 	-- L-603 (Clément, 03/12 : tuto « horrible, incompréhensible » ; paquet du chef UI du 30/11) : tutoriel plus lisible,
 	-- côté client seulement (TutorialController, Config/Tutorial.V2) : voile d'UI_TutorialFocus allumé autour de la cible
 	-- (remplace L-262 point 2), cibles du monde encadrées (colis, objet, présentoir, plaque verte, tapis, arche de la zone

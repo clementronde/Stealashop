@@ -262,6 +262,11 @@ local Shatter = {
 		ShowDistance = 20, -- V0 : visible à moins de 20 studs de la vitre, ou dès qu'elle est entamée
 		UpdateInterval = 0.2, -- V0 : contrôle de la distance
 		TweenTime = 0.12, -- V0 : glissement de Fill
+		-- L-678 (Features.WindowHPScale) : la barre BB_WindowHP (38 × 6 studs pour une vitre de 77) suit la largeur de la vitre.
+		ReferenceWidth = 77, -- largeur de vitre pour laquelle le modèle est dessiné
+		MinFactor = 0.2, -- bornes du facteur « largeur de la vitre / ReferenceWidth »
+		MaxFactor = 1.3,
+		MinDistance = 80, -- MaxDistance de la copie : jamais en dessous
 	},
 	-- L-610 (Clément, 03/12 ; Features.GlassHealthBar / …Dev) : barre de vie BB_GlassHealth des boutiques de joueurs
 	-- (WindowController), à la place de BB_WindowHP (repli). Valeurs de la ligne de liaison.

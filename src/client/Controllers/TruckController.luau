@@ -87,6 +87,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
+local HPBarScale = require(Shared:WaitForChild("HPBarScale"))
 local Balance = require(Config:WaitForChild("Balance"))
 local Bat = require(Config:WaitForChild("Bat"))
 local Features = require(Config:WaitForChild("Features"))
@@ -405,10 +406,7 @@ local function makeBillboard(watch: TruckWatch)
 	gui.Name = `{template.Name}_{watch.Model.Name}`
 	if fallback then
 		-- La barre d'une vitrine, agrandie et visible de loin ; BB_TruckHP garde la taille et la portée de Clément.
-		local scale = TruckEvent.HealthBarScale
-		local size = gui.Size
-		gui.Size = UDim2.new(size.X.Scale * scale, size.X.Offset * scale, size.Y.Scale * scale, size.Y.Offset * scale)
-		gui.MaxDistance = TruckEvent.HealthBarMaxDistance
+		HPBarScale.fallback(gui, TruckEvent.HealthBarScale, TruckEvent.HealthBarMaxDistance) -- L-678 : pas agrandie si BB_WindowHP est en studs
 	end
 	gui.Adornee = point
 	gui.ResetOnSpawn = false

@@ -31,6 +31,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
+local HPBarScale = require(Shared:WaitForChild("HPBarScale"))
 local Balance = require(Config:WaitForChild("Balance"))
 local Bat = require(Config:WaitForChild("Bat"))
 local Features = require(Config:WaitForChild("Features"))
@@ -199,10 +200,7 @@ local function makeBillboard(watch: VaultWatch)
 	local copy = template:Clone()
 	copy.Name = `{template.Name}_{watch.Model.Name}`
 	if fallback then
-		local scale = FortuneTower.HealthBarScale
-		local size = copy.Size
-		copy.Size = UDim2.new(size.X.Scale * scale, size.X.Offset * scale, size.Y.Scale * scale, size.Y.Offset * scale)
-		copy.MaxDistance = FortuneTower.HealthBarMaxDistance
+		HPBarScale.fallback(copy, FortuneTower.HealthBarScale, FortuneTower.HealthBarMaxDistance) -- L-678 : pas agrandie si BB_WindowHP est en studs
 	end
 	copy.Adornee = adornee
 	copy.ResetOnSpawn = false
