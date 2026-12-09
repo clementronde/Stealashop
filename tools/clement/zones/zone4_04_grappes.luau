@@ -151,7 +151,8 @@ local function angleOf(v) return math.atan2(v.X, v.Z) end
 local function style(m, colorsOverride)
 	for _, d in m:GetDescendants() do
 		if d:IsA("MeshPart") then
-			local hx = (colorsOverride and colorsOverride[d.Name]) or COLORS[d.Name] or "B3A08C"
+			local base = d.Name:gsub("%.%d+$", "")   -- 09/12 : Blender suffixe les doublons (Fronds.001, Roche.003) : on cherche la couleur sans le suffixe
+			local hx = (colorsOverride and (colorsOverride[d.Name] or colorsOverride[base])) or COLORS[d.Name] or COLORS[base] or "B3A08C"
 			d.Color = hex(hx)
 			d.Material = (d.Name == "Volcan_Lave") and Enum.Material.Neon or Enum.Material.SmoothPlastic
 			d.TextureID = ""
@@ -207,12 +208,14 @@ local function storeImports()
 	return moved
 end
 
--- Les 4 grappes (un grand repere + 2 ou 3 petits, sol vide entre elles) : maillages Blender, aucune piece de decor en plus.
---   A : 3 fougeres geantes (cycas a crosse, h 55 a 70) + 1 rocher            ouest, trottoir nord
---   B : squelette de T-Rex (62 de long, crane vers l'ouest) + nid de 3 oeufs + 1 rocher   ouest, trottoir sud
---   C : mare turquoise + geyser + 2 rochers                                   est, trottoir nord
---   D : nid d'oeufs geants (5) + 3 cotes de mammouth + 1 crane de mammouth   est, trottoir sud
--- A lancer APRES l'import des FBX ENV_Z4_Os.fbx, ENV_Z4_Fougeres.fbx et ENV_Z4_Falaises.fbx (rochers, mare, geyser). Sans eux, le script le dit et ne pose rien.
+-- MAP-017 (09/12) : les 4 grappes refaites en GRANDS REPERES, comme sur planche_rue_v1.png (un grand repere + 2 ou 3 petits, du sol vide entre elles), et la piste d'empreintes de la rue.
+--   A : trio de cycas serres (h 78 / 66 / 58, troncs epaissis) + 2 rochers              ouest, trottoir nord
+--   B : squelette de T-Rex de 118 de long (crane vers +x, vers la rue qui continue) + 2 rochers    ouest, trottoir sud
+--   C : mare de 84 de large + geyser + 2 rochers (le volcan se dresse derriere, script 03)   est, trottoir nord
+--   D : nid de 80 de large, 5 oeufs de 22 a 30, 4 defenses de 38 qui se referment dessus + 2 rochers   est, trottoir sud
+--   R : 8 empreintes de dinosaure de 2,3 fois l'ancienne taille, alternees G / D le long de la chaussee (a plat, 0,12 de haut)
+-- Reserve plate (x 1148 a 1298, |z| 66 a 107,5) : rien dedans ; fougeres x <= 1146, pas de grappe entre x 1146 et 1304.
+-- A lancer APRES l'import des FBX (Os, Fougeres, Falaises). Sans eux, le script le dit et ne pose rien. N'ecrit que dans le pilote ; remplace l'ancien dossier Rue (3 petites empreintes de 00).
 local pilote = workspace:FindFirstChild(PILOTE)
 if not pilote or not pilote:FindFirstChild("Sol") then
 	note("[Z4 04] ARRET : pilote absent : lancer zone4_00_sol_et_rue.luau d'abord. Rien n'a ete touche.")
@@ -220,7 +223,7 @@ if not pilote or not pilote:FindFirstChild("Sol") then
 end
 local fern = { A = need("ENV_Z4_Fougere_A"), B = need("ENV_Z4_Fougere_B"), C = need("ENV_Z4_Fougere_C") }
 local rock = { A = need("ENV_Z4_Rocher_A"), B = need("ENV_Z4_Rocher_B"), C = need("ENV_Z4_Rocher_C") }
-local squel, nest, egg, rib, skull = need("ENV_Z4_Squelette"), need("ENV_Z4_Nid"), need("ENV_Z4_Oeuf"), need("ENV_Z4_Cote"), need("ENV_Z4_CraneMammouth")
+local squel, nest, egg, tuskA = need("ENV_Z4_Squelette"), need("ENV_Z4_Nid"), need("ENV_Z4_Oeuf"), need("ENV_Z4_Defense_A")
 local mare, geyser = need("ENV_Z4_Mare"), need("ENV_Z4_Geyser")
 if #missing > 0 then
 	note(("[Z4 04] ARRET : maillages absents : %s. Importer les FBX (voir MAP-011), puis relancer. Rien n'a ete touche."):format(table.concat(missing, ", ")))
@@ -230,61 +233,97 @@ end
 local box = Instance.new("Folder")
 box.Name = "Z4_Grappes"
 local TURQ = { Taches = "2BB5A6" }
+local ROC = { Roche = "C98A5E" }          -- petits rochers en roche claire (palette), pour qu'ils se detachent du mur brun et de l'herbe
 
--- A : fougeres (taille voulue en hauteur ; couronne large de 1,2 fois la hauteur, a plus de 35 studs du sol : le couloir des passants z 72-79 reste libre en bas)
+-- trone epaissi : la Trunk de chaque fougere est elargie de 1,5 (x, z) autour de son axe, la hauteur ne change pas ; le pied reste au sol
+local function fatTrunk(m, f)
+	for _, d in m:GetDescendants() do
+		if d:IsA("MeshPart") and (d.Name:gsub("%.%d+$", "")) == "Trunk" then
+			d.Size = Vector3.new(d.Size.X * f, d.Size.Y, d.Size.Z * f)
+		end
+	end
+end
+
+-- A : trio serre, couronnes qui se recouvrent comme sur la planche ; couronne a plus de 35 du sol, hors de la reserve plate (x <= 1146)
 local GA = fold(box, "Grappe_A_Fougeres")
-place(fern.A, GA, "Fougere_A", 1046, 0, 105, math.rad(20), { h = 70, drop = 1 })
-place(fern.B, GA, "Fougere_B", 1100, 0, 98, math.rad(140), { h = 62, drop = 1 })
-place(fern.C, GA, "Fougere_C", 1138, 0, 108, math.rad(260), { h = 55, drop = 1 })
-place(rock.A, GA, "Rocher_A", 1072, 0, 114, math.rad(30), { len = 14, drop = 0.8 })
+fatTrunk(place(fern.A, GA, "Fougere_A", 1062, 0, 118, math.rad(20), { h = 78, drop = 1 }), 1.5)
+fatTrunk(place(fern.B, GA, "Fougere_B", 1088, 0, 112, math.rad(140), { h = 66, drop = 1 }), 1.5)
+fatTrunk(place(fern.C, GA, "Fougere_C", 1100, 0, 140, math.rad(260), { h = 58, drop = 1 }), 1.5)
+place(rock.A, GA, "Rocher_A1", 1040, 0, 94, math.rad(30), { len = 18, drop = 0.8, colors = ROC })
+place(rock.B, GA, "Rocher_A2", 1032, 0, 146, math.rad(100), { len = 13, drop = 0.8, colors = ROC })
 
--- B : squelette (crane vers l'ouest : sens lu sur les pieces Crane et Os), nid de 3 oeufs, rocher
+-- B : squelette de 118 de long (os de 4 a 6 studs), crane vers +x ; queue a l'ouest
 local GB = fold(box, "Grappe_B_Squelette")
 local head = dirXZ(squel, "Crane", "Os")
-local yawS = head and (angleOf(Vector3.new(-1, 0, 0)) - angleOf(head)) or 0
-place(squel, GB, "Squelette_Rex", 1062, 0, -100, yawS, { len = 64, drop = 0.5 })
-place(nest, GB, "Nid_B", 1120, 0, -104, 0, { len = 20, drop = 0.3 })
-place(egg, GB, "Oeuf_B1", 1117, 0.6, -106, math.rad(10), { h = 9 })
-place(egg, GB, "Oeuf_B2", 1123, 0.6, -107, math.rad(80), { h = 8.2, colors = TURQ })
-place(egg, GB, "Oeuf_B3", 1120, 0.6, -100.5, math.rad(150), { h = 9.6 })
-place(rock.B, GB, "Rocher_B", 1141, 0, -92, math.rad(70), { len = 12, drop = 0.8 })
+local yawS = head and (angleOf(Vector3.new(1, 0, 0)) - angleOf(head)) or 0
+place(squel, GB, "Squelette_Rex", 1070, 0, -122, yawS, { len = 118, drop = 0.5 })
+place(rock.C, GB, "Rocher_B1", 1131, 0, -96, math.rad(70), { len = 16, drop = 0.8, colors = ROC })
+place(rock.A, GB, "Rocher_B2", 1007, 0, -101, math.rad(210), { len = 11, drop = 0.8, colors = ROC })
 
--- C : mare (40 x 26), geyser au milieu (la vapeur est posee par le script 06), deux rochers
+-- C : mare de 84 de large (profondeur 57, bord a 9 de haut), geyser au milieu (vapeur posee par le script 06), 2 rochers
 local GC = fold(box, "Grappe_C_Mare")
-place(mare, GC, "Mare", 1345, 0, 100, 0, { len = 40, drop = 0.2 })
-place(geyser, GC, "Geyser", 1345, 1.2, 100, math.rad(40), { len = 10 })
-place(rock.C, GC, "Rocher_C1", 1395, 0, 96, math.rad(200), { len = 15, drop = 0.8 })
-place(rock.A, GC, "Rocher_C2", 1413, 0, 111, math.rad(310), { len = 11, drop = 0.8 })
+place(mare, GC, "Mare", 1376, 0, 112, 0, { len = 84, drop = 0.2 })
+place(geyser, GC, "Geyser", 1376, 2, 112, math.rad(40), { len = 26, colors = ROC })
+place(rock.C, GC, "Rocher_C1", 1431, 0, 100, math.rad(200), { len = 18, drop = 0.8, colors = ROC })
+place(rock.B, GC, "Rocher_C2", 1322, 0, 98, math.rad(310), { len = 13, drop = 0.8, colors = ROC })
 
--- D : nid d'oeufs geants (5 oeufs de 12 a 18), 3 cotes de mammouth en rang, crane de mammouth face a la rue (+z)
+-- D : nid de 80 de large, 5 oeufs, 4 defenses (2 de chaque cote, penchees vers le centre), 2 rochers
 local GD = fold(box, "Grappe_D_Nid")
-place(nest, GD, "Nid_D", 1345, 0, -100, math.rad(15), { len = 38, drop = 0.4 })
-place(egg, GD, "Oeuf_D1", 1339, 1.2, -104, math.rad(20), { h = 14 })
-place(egg, GD, "Oeuf_D2", 1350, 1.2, -105, math.rad(100), { h = 16, colors = TURQ })
-place(egg, GD, "Oeuf_D3", 1352, 1.2, -96, math.rad(200), { h = 12 })
-place(egg, GD, "Oeuf_D4", 1340, 1.2, -95, math.rad(300), { h = 13, colors = TURQ })
-place(egg, GD, "Oeuf_D5", 1345.5, 1.2, -100, math.rad(60), { h = 18 })
-for i, x in { 1392, 1404, 1416 } do
-	place(rib, GD, ("Cote_D%d"):format(i), x, 0, -96, 0, { h = 26, drop = 0.5 })
+local NX, NZ = 1376, -130
+place(nest, GD, "Nid_D", NX, 0, NZ, math.rad(15), { len = 80, drop = 0.4 })
+local EGGS = {
+	{ "Oeuf_D1", -13, -8, 24, 20, nil }, { "Oeuf_D2", 11, -12, 26, 100, TURQ }, { "Oeuf_D3", 15, 8, 22, 200, nil },
+	{ "Oeuf_D4", -9, 13, 25, 300, TURQ }, { "Oeuf_D5", 0, 0, 30, 60, nil },
+}
+for _, e in EGGS do
+	place(egg, GD, e[1], NX + e[2], 4, NZ + e[3], math.rad(e[5]), { h = e[4], colors = e[6] })
 end
-local face = dirXZ(skull, "Orbites", "Crane")
-local yawK = face and (angleOf(Vector3.new(0, 0, 1)) - angleOf(face)) or 0
-place(skull, GD, "Crane_Mammouth_D", 1378, 0, -128, yawK, { len = 26, drop = 0.4 })
+-- defenses : le sens de courbure est lu sur le maillage (centre de « Defense » par rapport a « Base »), puis le lacet les fait se refermer vers le centre du nid
+local cA, cB = centerOf(tuskA, "Defense"), centerOf(tuskA, "Base")
+local curveSign = (cA and cB and (cA.X - cB.X) < 0) and -1 or 1
+local function tuskToward(name, x, z, tx, tz)
+	local u = Vector3.new(tx - x, 0, tz - z).Unit
+	place(tuskA, GD, name, x, 0, z, angleOf(u) - angleOf(Vector3.new(curveSign, 0, 0)), { anchor = "Base", h = 38, drop = 1.5 })
+end
+for i, d in { { -45, -17 }, { -47, 15 }, { 45, -15 }, { 47, 17 } } do
+	tuskToward(("Defense_D%d"):format(i), NX + d[1], NZ + d[2], NX, NZ)
+end
+place(rock.B, GD, "Rocher_D1", 1322, 0, -102, math.rad(40), { len = 14, drop = 0.8, colors = ROC })
+place(rock.C, GD, "Rocher_D2", 1432, 0, -112, math.rad(160), { len = 15, drop = 0.8, colors = ROC })
+
+-- R : piste d'empreintes (talon + 3 orteils, a plat) ; orteils vers +x : lacet -90 degres ; pas de 52, alternees z -24 / +22
+local RU = fold(box, "Rue_Empreintes")
+local SC = 2.3
+local PISTE = {
+	{ 1030, -24, -84 }, { 1082, 22, -96 }, { 1136, -26, -88 }, { 1188, 24, -94 }, { 1242, -22, -86 }, { 1296, 26, -92 }, { 1350, -24, -84 }, { 1404, 22, -96 },
+}
+for i, e in PISTE do
+	local cf = CFrame.new(e[1], 0.1, e[2]) * CFrame.Angles(0, math.rad(e[3]), 0)
+	local function loc(dx, dz, a) return cf * CFrame.new(dx * SC, 0, dz * SC) * CFrame.Angles(0, math.rad(a), 0) end
+	mk(RU, ("Empreinte_%d_Talon"):format(i), 0, 0, 0, 7 * SC, 0.12, 6 * SC, "8F4F2B", "D", { cf = loc(0, 4.5, 0) })
+	mk(RU, ("Empreinte_%d_Orteil_G"):format(i), 0, 0, 0, 2.8 * SC, 0.12, 8 * SC, "8F4F2B", "D", { cf = loc(-4.2, -3.5, 18) })
+	mk(RU, ("Empreinte_%d_Orteil_C"):format(i), 0, 0, 0, 2.8 * SC, 0.12, 9.5 * SC, "8F4F2B", "D", { cf = loc(0, -4.5, 0) })
+	mk(RU, ("Empreinte_%d_Orteil_D"):format(i), 0, 0, 0, 2.8 * SC, 0.12, 8 * SC, "8F4F2B", "D", { cf = loc(4.2, -3.5, -18) })
+end
 
 local parts, scripts, highlights, tags = stats(box)
-local out_ = 0
+local out_, plate = 0, 0
 for _, d in box:GetDescendants() do
 	if d:IsA("BasePart") then
 		local b = bounds(d)
 		if b[1] < X0 - 0.5 or b[2] > X1 + 0.5 or math.abs(((b[5] + b[6]) / 2)) > 150 then out_ += 1 end
+		-- reserve plate : x 1148 a 1298, |z| 66 a 107,5, rien de plus de 2 de haut
+		if d:IsA("MeshPart") and b[4] > 2 and b[2] > 1148 and b[1] < 1298 and ((b[5] < 107.5 and b[6] > 66) or (-b[6] < 107.5 and -b[5] > 66)) then plate += 1; note("   RESERVE : " .. d:GetFullName()) end
 	end
 end
-note(("1. 4 grappes : %d pieces (MeshPart), %d script, %d Highlight, %d tag ; %d piece(s) hors de la zone ou au-dela du trottoir (|z| 150)."):format(parts, scripts, highlights, tags, out_))
--- couronnes de fougeres : boite de chaque modele (le couloir des passants z 72-79 doit rester libre sous y 30)
-for _, f in GA:GetChildren() do
-	if f.Name:match("^Fougere") then
-		local mn, mx = aabbOf(meshParts(f))
-		note(("   %s : x %.0f a %.0f, y %.0f a %.0f, z %.0f a %.0f."):format(f.Name, mn.X, mx.X, mn.Y, mx.Y, mn.Z, mx.Z))
+note(("1. 4 grappes + piste : %d pieces (dont 32 d'empreintes), %d script, %d Highlight, %d tag ; %d piece(s) hors de la zone ou au-dela du trottoir (|z| 150) ; %d MeshPart dans la reserve plate (attendu 0)."):format(parts, scripts, highlights, tags, out_, plate))
+-- boite de chaque grande piece : la couronne des fougeres doit rester a x <= 1146 et a plus de 35 du sol sur le couloir des passants (z 72 a 79)
+for _, g in { GA, GB, GC, GD } do
+	for _, f in g:GetChildren() do
+		if f:IsA("Model") and not f.Name:match("^Rocher") and not f.Name:match("^Oeuf") then
+			local mn, mx = aabbOf(meshParts(f))
+			note(("   %s : x %.0f a %.0f, y %.0f a %.0f, z %.0f a %.0f."):format(f.Name, mn.X, mx.X, mn.Y, mx.Y, mn.Z, mx.Z))
+		end
 	end
 end
 
@@ -297,6 +336,8 @@ else
 	note(("   sauvegarde : MapBackups/%s (%d descendants)."):format(nm, n))
 	local old = pilote:FindFirstChild("Z4_Grappes")
 	if old then old:Destroy() end
+	local oldRue = pilote:FindFirstChild("Rue")           -- les 3 petites empreintes du script 00 : remplacees par la piste ci-dessus
+	if oldRue then oldRue:Destroy(); note("   ancien dossier Rue (3 empreintes) retire.") end
 	box.Parent = pilote
 	local moved = storeImports()
 	if moved > 0 then note(("   %d import(s) ENV_Z4_* ranges dans ServerStorage/Assets/Env/Zone4_Prehistoire."):format(moved)) end

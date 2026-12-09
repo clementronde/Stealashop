@@ -217,7 +217,8 @@ local function angleOf(v) return math.atan2(v.X, v.Z) end
 local function style(m, colorsOverride)
 	for _, d in m:GetDescendants() do
 		if d:IsA("MeshPart") then
-			local hx = (colorsOverride and colorsOverride[d.Name]) or COLORS[d.Name] or "B3A08C"
+			local base = d.Name:gsub("%.%d+$", "")   -- 09/12 : Blender suffixe les doublons (Fronds.001, Roche.003) : on cherche la couleur sans le suffixe
+			local hx = (colorsOverride and (colorsOverride[d.Name] or colorsOverride[base])) or COLORS[d.Name] or COLORS[base] or "B3A08C"
 			d.Color = hex(hx)
 			d.Material = (d.Name == "Volcan_Lave") and Enum.Material.Neon or Enum.Material.SmoothPlastic
 			d.TextureID = ""

@@ -218,8 +218,11 @@ local function contract(S, M, cfg)
 	att(bnd, "ReqSignPoint", -54, 3, -10)
 	-- vitre pre-cassee : 36 eclats clones du magasin de la zone 1 (meme vitre 77 x 34), sinon grille de 36 pieces
 	local wf
+	-- 09/12 (Chef) : la zone 1 est dans Map/Zone_1 depuis MAP-013 (magasin renomme STORE_Z1_Superette) ; ancien nom garde en repli
+	local mapz1 = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Zone_1")
 	local z1 = workspace:FindFirstChild("_PROTO_ZONE1_LONG")
-	local src = z1 and z1:FindFirstChild("PROTO_Z1_Superette") and z1.PROTO_Z1_Superette:FindFirstChild("WindowFractured")
+	local sup = (mapz1 and mapz1:FindFirstChild("STORE_Z1_Superette", true)) or (z1 and z1:FindFirstChild("PROTO_Z1_Superette"))
+	local src = sup and sup:FindFirstChild("WindowFractured")
 	if src and #src:GetChildren() >= 30 then
 		wf = src:Clone()
 		wf.Name = "WindowFractured"
