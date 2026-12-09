@@ -7,6 +7,13 @@
 -- tout et répond par un Notify. Le texte de l'invite suit les attributs du serveur : LockedUntil de la parcelle
 -- (« Locked 23s ») et LockReadyAt du joueur (« Lock in 1:42 »), sinon « Lock (30s) » (durée selon Skill_Curtain).
 -- Rien n'est décidé ici.
+--
+-- Bouton (Cantin, 09/12) : Features.ShopLockButton (partout) ou ShopLockButtonDev (jeu DEV, Config/ProductIds.IsDev), relu
+-- à chaque tour. Allumé : l'invite passe sur le bouton rouge `PlotDoor/ShutterButton` (repli sur `Window` s'il manque) et
+-- une petite étiquette « LOCK » (BillboardGui local, sous PlayerGui, Adornee = le bouton) la signale, vue par le
+-- propriétaire seul : rien n'est créé pour les autres boutiques ni rangé dans le modèle de Clément. Une copie de
+-- BB_ShopLock (ReplicatedStorage/Assets, n'importe quel sous-dossier ; texte dans le TextLabel `Label`) remplace
+-- l'étiquette V0 si elle existe. Éteint : la porte et pas d'étiquette, exactement comme avant.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -14,13 +21,23 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local SkillTree = require(Shared:WaitForChild("Config"):WaitForChild("SkillTree"))
+local Config = Shared:WaitForChild("Config")
+local Features = require(Config:WaitForChild("Features"))
+local ProductIds = require(Config:WaitForChild("ProductIds"))
+local SkillTree = require(Config:WaitForChild("SkillTree"))
 
 local PLOT_TAG = "PlayerPlot"
 local OWNER_ATTRIBUTE = "OwnerUserId"
 local DOOR_NAME = "PlotDoor"
 local WINDOW_NAME = "Window"
+local BUTTON_NAME = "ShutterButton"
 local PROMPT_NAME = "LockPrompt"
+local LABEL_NAME = "ShopLockLabel"
+local LABEL_ASSET = "BB_ShopLock"
+local LABEL_TEXT = "LOCK"
+local LABEL_MAX_DISTANCE = 40
+local WINDOW_DISTANCE = 10 -- V0
+local BUTTON_DISTANCE = 12 -- le bouton est petit (0,5 stud) : un peu plus large
 local REFRESH = 0.25 -- s entre deux mises à jour du texte (V0)
 -- Textes de l'invite, en anglais (L-036), V0 à valider par Clément.
 local TEXT = {
@@ -36,6 +53,7 @@ local Lock = SkillTree.Lock
 local ShopLockController = {}
 
 local prompt: ProximityPrompt? = nil
+local label: BillboardGui? = nil
 local net: any = nil
 
 local function myPlot(): Model?
@@ -45,6 +63,15 @@ local function myPlot(): Model?
 		end
 	end
 	return nil
+end
+
+local function buttonEnabled(): boolean
+	return Features.ShopLockButton == true or (Features.ShopLockButtonDev == true and ProductIds.IsDev == true)
+end
+
+local function buttonOf(plot: Model?): Instance?
+	local door = if plot then plot:FindFirstChild(DOOR_NAME) else nil
+	return if door then door:FindFirstChild(BUTTON_NAME, true) else nil
 end
 
 local function windowOf(plot: Model?): Instance?
@@ -61,6 +88,70 @@ local function anchorOf(window: Instance?): BasePart?
 		return window
 	end
 	return window:FindFirstChildWhichIsA("BasePart", true)
+end
+
+local function labelAsset(): BillboardGui?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local found = if assets then assets:FindFirstChild(LABEL_ASSET, true) else nil
+	if found and found:IsA("BillboardGui") then
+		return found
+	end
+	return nil
+end
+
+local function destroyLabel()
+	if label then
+		label:Destroy()
+		label = nil
+	end
+end
+
+-- Étiquette « LOCK » au-dessus du bouton, locale à ce client (sous PlayerGui, jamais dans le modèle de Clément).
+local function ensureLabel(button: BasePart)
+	local current = label
+	if current and current.Parent ~= nil and current.Adornee == button then
+		return
+	end
+	destroyLabel()
+	local playerGui = player:FindFirstChildOfClass("PlayerGui")
+	if playerGui == nil then
+		return
+	end
+	local created: BillboardGui
+	local asset = labelAsset()
+	if asset then
+		created = asset:Clone()
+		for _, descendant in created:GetDescendants() do
+			if descendant:IsA("BaseScript") then
+				descendant:Destroy()
+			end
+		end
+		local text = created:FindFirstChild("Label", true)
+		if text and text:IsA("TextLabel") then
+			text.Text = LABEL_TEXT
+		end
+	else
+		created = Instance.new("BillboardGui")
+		created.Size = UDim2.fromScale(3, 0.9) -- en Scale : studs dans le monde, lisible de près comme de loin
+		created.StudsOffsetWorldSpace = Vector3.new(0, 0.9, 0)
+		created.LightInfluence = 0
+		local text = Instance.new("TextLabel")
+		text.Name = "Label"
+		text.Size = UDim2.fromScale(1, 1)
+		text.BackgroundTransparency = 1
+		text.Text = LABEL_TEXT
+		text.TextScaled = true
+		text.Font = Enum.Font.GothamBold
+		text.TextColor3 = Color3.new(1, 1, 1)
+		text.TextStrokeTransparency = 0
+		text.Parent = created
+	end
+	created.Name = LABEL_NAME
+	created.AlwaysOnTop = false
+	created.MaxDistance = LABEL_MAX_DISTANCE
+	created.Adornee = button
+	created.Parent = playerGui
+	label = created
 end
 
 local function textFor(plot: Model): string
@@ -82,13 +173,20 @@ end
 
 local function refresh()
 	local plot = myPlot()
-	local anchor = anchorOf(windowOf(plot))
+	local button = if plot and buttonEnabled() then anchorOf(buttonOf(plot)) else nil
+	local anchor = button or anchorOf(windowOf(plot))
 	if plot == nil or anchor == nil then
 		if prompt then
 			prompt:Destroy()
 			prompt = nil
 		end
+		destroyLabel()
 		return
+	end
+	if button then
+		ensureLabel(button)
+	else
+		destroyLabel()
 	end
 	local current = prompt
 	if current == nil or current.Parent ~= anchor then
@@ -100,7 +198,7 @@ local function refresh()
 		created.ObjectText = TEXT.Object
 		created.KeyboardKeyCode = Enum.KeyCode.E
 		created.HoldDuration = 0
-		created.MaxActivationDistance = 10 -- V0
+		created.MaxActivationDistance = if button then BUTTON_DISTANCE else WINDOW_DISTANCE
 		created.RequiresLineOfSight = false
 		created.Triggered:Connect(function()
 			if net then

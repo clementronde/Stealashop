@@ -815,6 +815,17 @@ for _, element in {
 } :: { Element } do
 	table.insert(rewardsElements, element)
 end
+-- Cantin, 09/12 : étiquette « LOCK » au-dessus du bouton rouge PlotDoor/ShutterButton de sa boutique, copiée par
+-- ShopLockController (Features.ShopLockButton / …Dev) sous PlayerGui, vue du propriétaire seul (Adornee = le bouton).
+-- Texte dans un TextLabel `Label`. Facultative : sans elle, une étiquette V0 construite par le code.
+table.insert(UI.Billboards, {
+	Name = "BB_ShopLock",
+	Class = "BillboardGui",
+	Optional = true,
+	Elements = {
+		{ Path = "Label", Class = "TextLabel" },
+	} :: { Element },
+})
 -- L-610 (Clément, 03/12, références « Casser et Voler ») : barre de vie de la porte des boutiques de joueurs, copiée par
 -- WindowController (Features.GlassHealthBar / …Dev) à la place de BB_WindowHP sur les seules parcelles. Bar (fond),
 -- Bar.Fill (largeur pleine = attribut FillWidth, de Fill, de Bar ou du billboard), Bar.Flash (blanc, caché : la part

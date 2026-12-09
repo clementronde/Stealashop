@@ -1648,6 +1648,12 @@ local Features = {
 	ShopLockGate = false,
 	-- L-606 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ShopLockGateDev = true,
+	-- Cantin, 09/12 : l'invite « Lock » (E) passe de la porte coulissante au bouton rouge PlotDoor/ShutterButton (repli sur
+	-- la porte s'il manque), avec une petite étiquette « LOCK » au-dessus, vue du propriétaire seul (ShopLockController,
+	-- client). Éteint en PROD (décision C2) ; false = l'invite sur la porte, sans étiquette, exactement comme avant.
+	ShopLockButton = false,
+	-- Cantin, 09/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ShopLockButtonDev = true,
 	-- L-610 (Clément, 03/12 ; apparence seulement) : barre de vie BB_GlassHealth de Clément au-dessus de la porte des
 	-- boutiques de joueurs (WindowController : Bar.Fill jusqu'à FillWidth, Bar.Label « 7/40 HP », part perdue en blanc
 	-- Bar.Flash puis vidée en 0,2 s avec un tremblement de 3 px, visible à 25 studs ; Config/Shatter.GlassHealth).
