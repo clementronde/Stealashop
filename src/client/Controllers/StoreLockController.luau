@@ -30,9 +30,14 @@
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
+
+local Config = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")
+local Features = require(Config:WaitForChild("Features"))
+local ProductIds = require(Config:WaitForChild("ProductIds"))
 
 local STORE_TAG = "NPCStore" -- contrat 2.1
 local SHUTTER_NAME = "Shutter" -- contrat 10.4
@@ -49,6 +54,19 @@ local FALL_TIME = 0.4
 local RISE_TIME = 0.8
 -- 02/12 (L-588) : comme le serveur, vitesse constante (34 studs/s), jamais en moins de FALL_TIME.
 local FALL_SPEED = 34
+
+-- Cantin, 09/12 : rideau transparent (zones 2 et 3 : Part Transparency = 1) = mur invisible. Seule la copie locale
+-- reçoit alors un rideau métallique V0 (corps, lattes en relief, barre basse), construit ici ; V0 à juger par Clément.
+local INVISIBLE = 0.99 -- Transparency à partir de laquelle une pièce compte pour invisible
+local STEEL_COLOR = Color3.fromRGB(120, 124, 130)
+local STEEL_MATERIAL = Enum.Material.DiamondPlate
+local SLAT_COLOR = Color3.fromRGB(104, 108, 114)
+local BAR_COLOR = Color3.fromRGB(58, 60, 66)
+local SLAT_SPACING = 2 -- studs entre deux lattes
+local SLAT_MAX = 38 -- avec la barre basse : 40 pièces au plus
+local SLAT_HEIGHT = 0.3
+local SLAT_RELIEF = 0.15 -- dépassement de chaque côté
+local BAR_HEIGHT = 1.2
 
 export type LockInfo = { StoreId: string, Shown: boolean }
 
@@ -143,6 +161,71 @@ local function partsOf(object: Instance): { BasePart }
 	return parts
 end
 
+-- Interrupteur (partout, ou jeu DEV seulement), relu à chaque rideau.
+local function fallbackLookOn(): boolean
+	return Features.ShutterFallbackLook == true or (Features.ShutterFallbackLookDev == true and ProductIds.IsDev == true)
+end
+
+-- Vrai si le rideau n'a aucune pièce visible (toutes à Transparency >= INVISIBLE, ou aucune pièce).
+local function allInvisible(object: Instance): boolean
+	for _, part in partsOf(object) do
+		if part.Transparency < INVISIBLE then
+			return false
+		end
+	end
+	return true
+end
+
+local function steelPart(parent: Instance, name: string, size: Vector3, cframe: CFrame, color: Color3)
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Size = size
+	part.CFrame = cframe
+	part.Color = color
+	part.Material = STEEL_MATERIAL
+	part.Reflectance = 0.05
+	part.Transparency = 0
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Parent = parent
+end
+
+-- Habille la copie (sur elle seule) : renvoie la copie à poser, un Model dont le corps est la Part du rideau.
+-- Hauteur = axe Y du rideau ; l'axe mince est le plus petit des axes X et Z ; sans panneau debout, la copie reste telle quelle.
+local function dressInvisible(clone: PVInstance): PVInstance
+	if not clone:IsA("BasePart") then
+		return clone -- rideau en Model tout transparent : pas de repli (aucun cas relevé)
+	end
+	local body = clone :: BasePart
+	local size = body.Size
+	local thin = math.min(size.X, size.Z)
+	local width = math.max(size.X, size.Z)
+	if size.Y <= thin or thin <= 0 then
+		return clone
+	end
+	local model = Instance.new("Model")
+	model.Name = clone.Name
+	body.Transparency = 0
+	body.Color = STEEL_COLOR
+	body.Material = STEEL_MATERIAL
+	body.Reflectance = 0.05
+	body.Parent = model
+	model.PrimaryPart = body
+	local cf = body.CFrame
+	local alongX = size.X >= size.Z
+	local height = size.Y
+	local function box(w: number, h: number, depth: number): Vector3
+		return if alongX then Vector3.new(w, h, depth) else Vector3.new(depth, h, w)
+	end
+	local count = math.min(SLAT_MAX, math.max(0, math.floor(height / SLAT_SPACING) - 1))
+	for i = 1, count do
+		local y = -height / 2 + BAR_HEIGHT + (height - BAR_HEIGHT) * i / (count + 1)
+		steelPart(model, `Slat_{i}`, box(width, SLAT_HEIGHT, thin + SLAT_RELIEF * 2), cf * CFrame.new(0, y, 0), SLAT_COLOR)
+	end
+	steelPart(model, "BottomBar", box(width, BAR_HEIGHT, thin + SLAT_RELIEF * 4), cf * CFrame.new(0, -height / 2 + BAR_HEIGHT / 2, 0), BAR_COLOR)
+	return model
+end
+
 -- Déplace `target` sur path(alpha), alpha de 0 à 1 en `duration` s ; renvoie de quoi l'arrêter.
 local function animate(target: PVInstance, path: (alpha: number) -> CFrame, duration: number, done: () -> ()): () -> ()
 	local started = os.clock()
@@ -227,12 +310,16 @@ local function makeClone(lock: Lock, real: PVInstance): PVInstance?
 		return nil
 	end
 	local clone = copy :: PVInstance
+	local invisible = fallbackLookOn() and allInvisible(clone)
 	for _, descendant in clone:GetDescendants() do
 		if descendant:IsA("LuaSourceContainer") then
 			descendant:Destroy()
 		elseif descendant:IsA("Decal") then
 			(descendant :: Decal).LocalTransparencyModifier = 0
 		end
+	end
+	if invisible then
+		clone = dressInvisible(clone)
 	end
 	local parts = partsOf(clone)
 	for _, part in parts do

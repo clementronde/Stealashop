@@ -24,7 +24,7 @@ inline() {
 }
 inline > "$TMP/sources.luau"
 total=0; fails=0
-for part in ${PARTS:-plotdoor trap sky storelock reveal display}; do
+for part in ${PARTS:-plotdoor trap sky storelock storelockshutter reveal display}; do
 	cat "$ME/fake.luau" "$TMP/sources.luau" "$ME/prelude.luau" "$ME/tests-$part.luau" > "$TMP/$part.luau"
 	out=$("$LUAU" "$(cygpath -w "$TMP/$part.luau")" 2>&1)
 	if [ -n "${DETAIL:-}" ]; then printf '%s\n' "$out"; else printf '%s\n' "$out" | grep -E "ÉCHEC|ERREUR|error|Error" | head -20; fi
