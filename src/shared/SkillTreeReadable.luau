@@ -2,13 +2,15 @@
 -- SkillTreeReadable (Cantin, 09/12 : « je veux qu'un joueur comprenne d'un coup d'œil ce qu'il possède aujourd'hui, puis
 -- ce que son prochain achat va lui apporter » ; Features.SkillTreeReadable / SkillTreeReadableDev, SkillTreeController).
 -- Textes de l'arbre de compétences tirés des valeurs que le serveur applique vraiment, jamais d'un nombre recopié :
---   Hits     Reinforced Door (GlassThickness) : PvP.DoorHits + Effects[n] (SkillTreeService → WindowService.GetPlotDoorHits)
+--   Hits     Reinforced Door (GlassThickness) : PvP.DoorHits + Effects[n] (SkillTreeService → WindowService.GetPlotDoorHits) ;
+--            Door Breaker allumé (Cantin 09/12) : en « HP » (« 50 HP »), et Summary « 30 base + 20 from upgrades »
 --   Regen    Door Repair (GlassRegen) : Effects[n], sinon Balance.Window.RegenPerSecond (WindowService.GetPlotRegen), en %/s
 --   Seconds  Lock (Curtain) : Effects[n], sinon SkillTree.Lock.BaseDuration (SkillTreeService, verrou)
 --   Spawn    Potion Luck : délai des potions × Effects[n] (PotionService) ; écrit « +25% » (1 / 0,8 − 1)
 --   Factor   Potion Time, Box Luck : Effects[n], ×1 sans achat (PotionService, Shared/OpenLuck)
 --   Count    Traps : Effects[n] pièges (TrapService) ; Walls : le niveau = le mur montré (ShopWallsService)
 --   Hours    Offline Time (OfflineTime, OfflineTime1, OfflineTime2) : Offline.CapHours(niveaux) (OfflineService)
+--   Damage   Door Breaker : Effects[n], 1 sans achat (SkillTreeService → WindowService.GetDoorDamage), « 1.2 dmg » (Cantin 09/12)
 --   Unlock   Fitting Room : débloquée au niveau 1 (« Off » / « On » sur la tuile)
 --   Label    Cameras, Guards, Door Guard (arbre d'avant) : Labels[n] de Config/SkillTree, « Off » au niveau 0
 -- Textes vus par le joueur en anglais. Pur, sans état : le client l'appelle à chaque rafraîchissement.
@@ -27,7 +29,7 @@ local Balance = require(Config:WaitForChild("Balance"))
 local Offline = require(Config:WaitForChild("Offline"))
 
 type Skill = SkillTree.Skill
-export type Kind = "Hits" | "Regen" | "Seconds" | "Spawn" | "Factor" | "Count" | "Hours" | "Unlock" | "Label"
+export type Kind = "Hits" | "Regen" | "Seconds" | "Spawn" | "Factor" | "Count" | "Hours" | "Unlock" | "Label" | "Damage"
 export type Levels = (id: string) -> number
 export type Breakdown = {
 	Kind: string, -- un Kind
@@ -35,10 +37,13 @@ export type Breakdown = {
 	Bonus: string, -- ce que les niveaux achetés ajoutent (« +40 hits »)
 	Total: string, -- valeur actuelle (« 80 hits »), comme la tuile (Unlock : « Locked » / « Unlocked »)
 	Next: string?, -- valeur au niveau suivant (« 80 hits » ; Unlock : « Unlock fitting room ») ; nil au maximum
+	-- Cantin 09/12 (Features.DoorBreaker) : porte en PV, « 30 base + 20 from upgrades » ; nil ailleurs (et interrupteur coupé).
+	Summary: string?,
 }
 
 local KIND: { [string]: Kind } = {
 	GlassThickness = "Hits",
+	DoorBreaker = "Damage", -- Cantin 09/12 (Features.DoorBreaker)
 	GlassRegen = "Regen",
 	Curtain = "Seconds",
 	PotionLuck = "Spawn",
@@ -61,7 +66,14 @@ local OFF_TEXT = "Off"
 local ON_TEXT = "On"
 local NONE_TEXT = "None"
 local LOCKED_TEXT = "Locked"
+local SUMMARY_TEXT = "%s base + %s from upgrades" -- Cantin 09/12 (porte en PV, Door Breaker allumé)
 local UNLOCKED_TEXT = "Unlocked"
+
+-- Cantin 09/12 : unité de la porte, « HP » quand Door Breaker est allumé (Config/SkillTree : tuile DoorBreaker présente),
+-- sinon « hits », comme avant.
+local function hitsUnit(): string
+	return if SkillTree.ById.DoorBreaker ~= nil then "HP" else "hits"
+end
 
 local function kindOf(skill: Skill): Kind
 	return KIND[skill.Id] or "Label"
@@ -118,7 +130,7 @@ local function amount(skill: Skill, level: number, levels: Levels?): number?
 		return effect or Balance.Window.RegenPerSecond
 	elseif kind == "Seconds" then
 		return effect or SkillTree.Lock.BaseDuration
-	elseif kind == "Spawn" or kind == "Factor" then
+	elseif kind == "Spawn" or kind == "Factor" or kind == "Damage" then
 		return effect or 1
 	elseif kind == "Count" then
 		return if #skill.Effects == 0 then level else (effect or 0)
@@ -131,7 +143,7 @@ end
 -- Texte d'une valeur totale dans l'unité du nœud.
 local function valueText(skill: Skill, kind: string, value: number): string
 	if kind == "Hits" then
-		return `{num(value)} hits`
+		return `{num(value)} {hitsUnit()}`
 	elseif kind == "Regen" then
 		return `{num(value * 100)}%/s`
 	elseif kind == "Seconds" then
@@ -140,6 +152,8 @@ local function valueText(skill: Skill, kind: string, value: number): string
 		return `+{num(if value > 0 then math.round((1 / value - 1) * 100) else 0)}%`
 	elseif kind == "Factor" then
 		return `×{num(value)}`
+	elseif kind == "Damage" then
+		return `{num(value)} dmg`
 	elseif kind == "Count" then
 		return counted(value, WORD[skill.Id] or "level")
 	else -- Hours
@@ -150,7 +164,7 @@ end
 -- Ce que les niveaux achetés ajoutent à la base.
 local function bonusText(skill: Skill, kind: string, base: number, total: number): string
 	if kind == "Hits" then
-		return `+{num(total - base)} hits`
+		return `+{num(total - base)} {hitsUnit()}`
 	elseif kind == "Regen" then
 		return `+{num((total - base) * 100)}%/s`
 	elseif kind == "Seconds" then
@@ -159,6 +173,8 @@ local function bonusText(skill: Skill, kind: string, base: number, total: number
 		return valueText(skill, kind, total) -- base : ×1, « +0% »
 	elseif kind == "Factor" then
 		return `×{num(if base ~= 0 then total / base else total)}`
+	elseif kind == "Damage" then
+		return `+{num(total - base)} dmg`
 	elseif kind == "Count" then
 		return `+{counted(total - base, WORD[skill.Id] or "level")}`
 	else -- Hours
@@ -225,6 +241,9 @@ function SkillTreeReadable.Panel(skill: Skill, level: number, levels: Levels?): 
 		Bonus = bonusText(skill, kind, base, total),
 		Total = valueText(skill, kind, total),
 		Next = if hasNext then valueText(skill, kind, amount(skill, level + 1, levels) :: number) else nil,
+		Summary = if kind == "Hits" and hitsUnit() == "HP"
+			then string.format(SUMMARY_TEXT, num(base), num(total - base))
+			else nil,
 	}
 end
 

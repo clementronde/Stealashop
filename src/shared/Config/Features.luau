@@ -1006,6 +1006,18 @@ local Features = {
 	SkillTreeReadable = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	SkillTreeReadableDev = true,
+	-- Cantin (09/12, arbre de compétences : une tuile d'attaque contre la porte des boutiques des autres joueurs, et Reinforced
+	-- Door revue) : la porte d'une boutique (joueur et bot) a Config/PvP.DoorHits = 30 PV au lieu de 40 ; Reinforced Door
+	-- (GlassThickness) +4 par niveau (34 à 50) au lieu de +8, en « HP » ; nouvelle tuile Door Breaker (Config/SkillTree, Tile_DoorBreaker,
+	-- 5 niveaux aux prix de Reinforced Door, ouverte dès le début) : chaque coup compté sur la porte d'une autre boutique
+	-- retire 1, puis 1,2 / 1,4 / 1,6 / 1,8 / 2 (WindowService.GetDoorDamage, posé par SkillTreeService), quelle que soit
+	-- l'arme ; à plusieurs, les dégâts s'additionnent ; plafond de coups par seconde inchangé. PV décimaux au serveur (la porte
+	-- casse à ≤ 0), écrits à l'entier supérieur (Format.hp). Lu au chargement des modules. Interrupteur PROD (partout) : false
+	-- (règle C2) ; false = 40 coups, +8 par niveau, « hits », pas de tuile, exactement comme avant (un niveau de Door Breaker acheté
+	-- sur le DEV reste dans le profil, sans effet).
+	DoorBreaker = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	DoorBreakerDev = true,
 	-- a518 (L-437, Clément 27/11 : « les vigiles doivent être 1,5 fois plus gros que les joueurs ») : chaque vigile de
 	-- magasin et de nuit en jeu est mis à Config/Guards.Scale.Size (Model:ScaleTo du clone, jamais le modèle de Clément),
 	-- agent du chemin plafonné (Guard/Scale). Interrupteur PROD : false (règle C2) ; false = la taille des modèles.

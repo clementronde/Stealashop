@@ -17,7 +17,8 @@
 --     OwnerUserId ≠ 0, posé par PlotService, propriétaire présent) : L-163 (a159, décision de Clément du
 --     2026-11-14) : ses PV sont des COUPS, GetPlotDoorHits(propriétaire) (PvP.DoorHits = 40 de base, plus
 --     Reinforced Door), recalculés à chaque tick, à fraction de PV égale. Chaque coup validé sur une porte
---     de boutique (bot compris) retire 1, quelle que soit la force (ni GetHitDamage ni potion), et la porte
+--     de boutique (bot compris) retire 1, quelle que soit la force (ni GetHitDamage ni potion) (Cantin 09/12, Features.DoorBreaker : retire
+--     GetDoorDamage(frappeur), Door Breaker 1 à 2, PV décimaux), et la porte
 --     compte au plus PvP.DoorMaxHitsPerSecond (8) coups par seconde, tous voleurs confondus (un coup trop
 --     tôt est ignoré, sans rien envoyer). Parcelle libre : incassable. Sur une parcelle,
 --     cette vitrine est la vitre de la porte (PlotDoor/Window) : la porte n'a pas d'autres PV.
@@ -115,6 +116,9 @@
 --   WindowService.GetPlotRegen(owner) -> number
 --       Points d'accroche des défenses de la boutique de `owner` (voir les règles) : PvP.DoorHits et
 --       Balance.Window.RegenPerSecond par défaut. SkillTreeService les remplace (WindowService.X = function…).
+--   WindowService.GetDoorDamage(attacker) -> number
+--       Cantin 09/12 (Features.DoorBreaker) : dégâts d'un coup compté sur la porte d'une boutique (1 par défaut, comme
+--       avant ; Door Breaker 1,2 à 2, posé par SkillTreeService). PV de porte alors décimaux : la porte casse à ≤ 0.
 --   WindowService.GetHitDamageMultiplier(player) -> number
 --       Point d'accroche des potions (vague 28, L-085 : Strength) : multiplicateur des dégâts d'un coup de
 --       `player` (vitrines, parcelles et cibles d'événement), 1 par défaut. PotionService le remplace en gardant
@@ -256,6 +260,8 @@ local SYNC_INTERVAL = 1 / Balance.Window.HPSyncHz
 local REGEN_SYNC_INTERVAL = 1 / ((Balance.Window :: any).RegenSyncHz or Balance.Window.HPSyncHz) - SYNC_INTERVAL / 2
 -- Porte de boutique (L-163) : jetons au plus du plafond de coups par seconde (V0 : 2, un coup d'avance au plus).
 local DOOR_BURST = 2
+-- Cantin 09/12 (Door Breaker) : reste d'arrondi des PV décimaux d'une porte compté comme 0 (bien sous un coup de 1).
+local DOOR_EPSILON = 1e-6
 local IS_STUDIO = RunService:IsStudio()
 -- Chrono de casse (L-074) : message quand la vitre se répare faute d'être cassée à temps. V0, en anglais (L-036).
 local BREAK_TOO_SLOW = "Too slow! The glass repaired itself. Hit harder!"
@@ -290,6 +296,12 @@ function WindowService.GetPlotRegen(_owner: Player): number
 end
 
 function WindowService.GetHitDamageMultiplier(_player: Player): number
+	return 1
+end
+
+-- Cantin 09/12 (Features.DoorBreaker) : dégâts d'un coup compté de `attacker` sur la porte d'une boutique (joueur ou bot) ;
+-- 1 par défaut, comme avant. SkillTreeService le remplace (Door Breaker : 1,2 à 2).
+function WindowService.GetDoorDamage(_attacker: Player): number
 	return 1
 end
 
@@ -773,6 +785,9 @@ local function onHitWindow(player: Player, windowId: string)
 		local doorHitters: { [Player]: number } = window.DoorHitters or setmetatable({}, { __mode = "k" }) :: any
 		window.DoorHitters = doorHitters -- clés faibles : un joueur parti s'en va
 		doorHitters[player] = now -- a177 : casseur de la porte (IsBreaking)
+		-- Cantin 09/12 (Door Breaker) : dégâts de l'attaquant, quelle que soit son arme (1 sans achat ; erreur ou valeur
+		-- invalide : 1). Le plafond de coups par seconde, juste au-dessus, est inchangé.
+		damage = modifier("GetDoorDamage", WindowService.GetDoorDamage, player, 1, true)
 	else
 		damage = ToolService.GetHitDamage(player)
 			* modifier("GetHitDamageMultiplier", WindowService.GetHitDamageMultiplier, player, 1, true)
@@ -781,6 +796,9 @@ local function onHitWindow(player: Player, windowId: string)
 		end
 	end
 	window.HP = math.max(0, window.HP - damage)
+	if window.Kind == "Plot" and window.HP < DOOR_EPSILON then
+		window.HP = 0 -- Cantin 09/12 : PV décimaux (30 − 25 × 1,2) ; la porte casse à ≤ 0, sans reste d'arrondi
+	end
 	window.Dirty = true
 	if window.Kind == "NPC" and window.HP > 0 then
 		noteStarted(player, window) -- 06/12 (une vitrine à la fois) : sa vitrine commencée, tant qu'elle n'est pas cassée

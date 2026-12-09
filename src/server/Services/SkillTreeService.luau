@@ -34,6 +34,10 @@
 --                   Relu à chaque tick de WindowService : l'achat compte dans les 0,1 s, à fraction égale.
 --   Walls           (vague 29, L-105 point 3) le mur visible par niveau : ShopWallsService (attribut WallsLevel
 --                   de la parcelle). L-163 : plus aucun effet sur la porte.
+--   DoorBreaker     (Cantin 09/12, Features.DoorBreaker) dégâts de chaque coup du joueur sur la porte d'une AUTRE boutique
+--                   = Effects[niveau] (1,2 à 2), 1 sans achat (WindowService.GetDoorDamage), quelle que soit l'arme. Avec
+--                   l'interrupteur, GlassThickness = PvP.DoorHits (30) + Effects (+4 par niveau, 50 au plus). Coupé : un
+--                   niveau sauvegardé est gardé tel quel, sans effet.
 --   GlassRegen      réparation de Effects[niveau] du maximum de coups par seconde au lieu de
 --                   Balance.Window.RegenPerSecond (WindowService.GetPlotRegen), en coups, quand personne ne frappe (PvP.DoorRepairDelay).
 --   Curtain         verrou de la boutique (L-163, V0) : remote LockShop (sans argument, ShopLockController) ; le
@@ -213,6 +217,8 @@ local REFUND_TELEMETRY = "SkillRefund" -- Config/Telemetry.Economy
 local REFUNDED: { [string]: { number } } = SkillTree.Refunded or {}
 local MERGED: { [string]: { string } } = SkillTree.Merged or {}
 local TREE_V2: boolean = SkillTree.V2 == true
+-- Cantin 09/12 (Features.DoorBreaker) : Id gardé au chargement même quand la compétence est coupée (voir sanitize).
+local DORMANT_DOOR_BREAKER = "DoorBreaker"
 
 -- Niveau entier sauvegardé, borné à [0, max] (0 si illisible).
 local function savedLevel(value: any, max: number): number
@@ -338,6 +344,13 @@ local function sanitize(data: Data): number
 		-- Cantin 09/12 (Features.SkillTreeV2) : compétence retirée pas encore remboursée (DataService.AddCash refusé au
 		-- chargement, voir migrateTree) : gardée telle quelle, le remboursement sera retenté au chargement suivant.
 		if type(key) == "string" and type(value) == "number" and refundedId(key :: string) ~= nil then
+			clean[key :: string] = value
+			count += 1
+			continue
+		end
+		-- Cantin 09/12 : Door Breaker acheté sur le DEV, interrupteur coupé ici (Features.DoorBreaker) : gardé tel quel dans le
+		-- profil, sans attribut ni effet (aucune perte quand l'interrupteur se rallume).
+		if key == DORMANT_DOOR_BREAKER and SkillTree.ById[key] == nil and type(value) == "number" then
 			clean[key :: string] = value
 			count += 1
 			continue
@@ -588,6 +601,11 @@ end
 local function installEffects()
 	WindowService.GetPlotDoorHits = function(owner: Player): number
 		return PvP.DoorHits + (SkillTreeService.GetEffect(owner, "GlassThickness") or 0)
+	end
+	-- Cantin 09/12 (Features.DoorBreaker) : dégâts d'un coup de `attacker` sur la porte d'une autre boutique = Door Breaker
+	-- (Effects[niveau]), 1 sans achat ; interrupteur coupé (pas de compétence DoorBreaker) : toujours 1, comme avant.
+	WindowService.GetDoorDamage = function(attacker: Player): number
+		return SkillTreeService.GetEffect(attacker, "DoorBreaker") or 1
 	end
 	WindowService.AddHitGate(lockGate)
 	WindowService.GetPlotRegen = function(owner: Player): number
