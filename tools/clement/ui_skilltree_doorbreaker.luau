@@ -23,7 +23,7 @@
 -- Aucun script laissé dans l'UI. Sauvegarde avant : ServerStorage/MapBackups/2026-12-09_UI_doorbreaker_avant/UI_SkillTree
 -- (une seule fois).
 
-local ICON_ID = "" -- "rbxassetid://..." : l'image donnée par tools/clement/publier_icone_doorbreaker.ps1 (Clément la publie)
+local ICON_ID = "rbxassetid://101243063713937" -- "rbxassetid://..." : l'image donnée par tools/clement/publier_icone_doorbreaker.ps1 (Clément la publie)
 local PLACE = "SYMMETRIC" -- ou "RIGHT_OF_GLASS"
 local NAME_WIDTH = 0.88
 -- tuiles retirées par SkillTreeV2 (Config/SkillTree.Removed) : cachées par le code, leur place est libre
