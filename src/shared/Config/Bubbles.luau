@@ -2,9 +2,12 @@
 -- Bulles ×N du tapis (vague 64, a214). Décisions de Cantin du 2026-11-16 ; rythme et tweens mesurés dans la vidéo de
 -- référence (docs/claude/notes/2026-11-16_video-bulles-multiplicateur.md, sections 2, 3 et 6).
 --
--- Pendant une séance sur le tapis, le serveur (BubbleService) fait apparaître des bulles « ×N » autour du joueur ; un
--- clic sur l'une donne tout de suite le gain d'une seconde de tapis × N (même calcul que le tapis, boosts compris :
--- TrainingService.GainPerSecond), une seule fois. Le rythme du tapis ne change pas : pas de minuteur, pas de cumul.
+-- Pendant une séance sur le tapis, le serveur (BubbleService) fait apparaître des bulles « ×N » autour du joueur.
+-- Rythme du tapis allumé (Features.TreadmillRhythm / TreadmillRhythmDev, Cantin 09/12) : un clic sur l'une multiplie
+-- par N le gain du tapis pendant BoostSeconds s (BoostSecondsBig à partir de ×BigFrom), crédité seconde par seconde
+-- (TrainingService.BubbleBoost) ; le client le montre par la cadence des gains et les foulées (TreadmillRhythm).
+-- Rythme coupé (comme avant) : un clic donne tout de suite le gain d'une seconde de tapis × N (même calcul que le tapis,
+-- boosts compris : TrainingService.GainPerSecond), une seule fois.
 -- Le client (BubbleController) les dessine : modèle BB_TrainBubble de Clément s'il existe, sinon un repli construit
 -- par le code.
 --
@@ -40,6 +43,13 @@ local Bubbles = {
 	-- apparition, pour être prise (temps de réaction humain, ping compris : un script qui la prend dès BubbleSpawn est
 	-- refusé, « TooSoon », et la bulle reste à prendre).
 	ClaimMinAge = 0.4,
+	-- Cantin (09/12), rythme du tapis allumé : durée (s) du bonus d'une bulle prise. V0 mesurée sur la vidéo de référence
+	-- (« la même durée que sur la vidéo » : 1,5 s) ; à partir de ×BigFrom, BoostSecondsBig (Cantin : « pour un ×10 ou un
+	-- ×20, éventuellement multiplier par 2 la durée maximale », V0 3 s). Le multiplicateur se voit dans la cadence, pas
+	-- dans la durée. Une bulle prise pendant un bonus : la plus forte garde la place, la durée repart (V0).
+	BoostSeconds = 1.5,
+	BoostSecondsBig = 3,
+	BigFrom = 10,
 
 	-- Client (BubbleController).
 	Client = {

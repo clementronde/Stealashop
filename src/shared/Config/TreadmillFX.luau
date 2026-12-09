@@ -131,11 +131,13 @@ local TreadmillFX = {
 	-- dans les foulées du personnage », vidéo de référence) : rythme du tapis. Interrupteur Features.TreadmillRhythm /
 	-- TreadmillRhythmDev, lu à chaque usage (Shared/LiveFeatures.On, Config/LiveFeatures.Hot) ; allumé, il passe avant
 	-- GainPops. Logique : Shared/TreadmillRhythm ; affichage : TreadmillRhythmController, GainController.RhythmPop ;
-	-- multiplicateur : attribut TreadmillMultiplier du Player, publié par TrainingService (le serveur seul le connaît).
-	-- Le serveur crédite toujours une fois par seconde, le même montant : seul l'affichage est découpé. Unités : s, studs.
+	-- multiplicateur : attribut TreadmillMultiplier du Player, publié par TrainingService = celui de la bulle en cours
+	-- (Cantin, 09/12 : seule une bulle accélère ; le pass et les paliers grossissent chaque apparition, pas la cadence).
+	-- Le serveur crédite une fois par seconde (bonus de bulle compris) : seul l'affichage est découpé. Unités : s, studs.
 	Rhythm = {
-		-- Cadence : BasePerSecond × multiplicateur apparitions par seconde, bornée à MaxPerSecond (PC) ou
-		-- MaxPerSecondPhone (téléphone) ; au-delà, chaque apparition regroupe plusieurs gains (même total).
+		-- Cadence : BasePerSecond apparitions par seconde ; pendant une bulle ×N, BasePerSecond × N (même valeur
+		-- chacune), bornée à MaxPerSecond (PC) ou MaxPerSecondPhone (téléphone) ; au-delà, chaque apparition regroupe
+		-- plusieurs gains (même total).
 		-- V0 : 2 à ×1 comme la vidéo (2/s, 1 à 2 visibles), 4 à ×2 (3 visibles, le suivant naît pendant la montée).
 		BasePerSecond = 2,
 		-- V0 : visibles en même temps = cadence × Life ; une colonne lisible tient LaneRate apparitions par seconde (la
@@ -169,13 +171,15 @@ local TreadmillFX = {
 		-- Foulées : vitesse de lecture de TreadmillRun (AdjustSpeed seulement, l'animation n'est pas touchée) = 1 à ×1,
 		-- First à ×2, + Step par doublement, au plus Max (V0 : ×2 1,35 ; ×4 1,52 ; ×8 1,69 ; ×16 1,86 ; ×32 2,03 ; ×64 2,2).
 		Strides = { First = 1.35, Step = 0.17, Max = 2.2 },
-		-- Activation (le multiplicateur monte) : le perso vire d'un coup à la couleur Speed (celle de BB_Gain : attribut
-		-- SpeedColor, sinon UiMotion.FloatGain.Colors.Speed) pendant Hold s (10 images), puis revient en fondu de Fade s
-		-- (vidéo). Highlight passager du code, détruit à la fin ; rien n'est laissé dans le perso.
-		Flash = { Hold = 10 / 60, Fade = 0.48, Name = "RhythmFlash" },
-		-- « ×N » à droite du nombre Speed du HUD pendant le bonus (multiplicateur > 1, sur le tapis), net à l'apparition et
-		-- à la fin. Élément facultatif de Clément UI_HUD.<Element> (TextLabel, nom proposé) ; sans lui, un petit TextLabel
-		-- du code (Name) posé dans le nombre Speed, à sa droite (Gap px), hauteur Size × celle du nombre. V0.
+		-- Bulle prise (le multiplicateur monte ; mesure de la vidéo du 09/12) : le perso vire à la couleur Speed (celle de
+		-- BB_Gain : attribut SpeedColor, sinon UiMotion.FloatGain.Colors.Speed) en Rise s, la garde tant que le « ×N » est
+		-- là (fin du bonus du serveur), puis revient en fondu de Fade s. Highlight passager du code, détruit à la fin ; rien
+		-- n'est laissé dans le perso.
+		Flash = { Rise = 0.17, Fade = 0.5, Name = "RhythmFlash" },
+		-- « ×N » à droite du nombre Speed du HUD pendant le bonus de la bulle (multiplicateur > 1, sur le tapis : 1,5 s,
+		-- Config/Bubbles.BoostSeconds), net à l'apparition et à la fin. Élément facultatif de Clément UI_HUD.<Element>
+		-- (TextLabel, nom proposé) ; sans lui, un petit TextLabel du code (Name) posé dans le nombre Speed, à sa droite
+		-- (Gap px), hauteur Size × celle du nombre. V0.
 		Label = { Element = "SpeedMultiplier", Name = "RhythmMultiplier", Text = "×%s", Gap = 4, Size = 0.8 },
 		-- Son : Assets/Sounds/<Sound> (le son des gains du tapis) au plus une fois toutes les MinGap s (4 par seconde, la
 		-- cadence de la vidéo à ×2), au plus MaxVoices à la fois. V0.

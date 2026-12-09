@@ -8,9 +8,13 @@
 --     est sautée. Sa valeur est tirée dans Bubbles.Chances. Le serveur garde son id, sa valeur et son heure de fin
 --     (Bubbles.Lifetime) et l'envoie au seul joueur concerné (BubbleSpawn) ;
 --   - ClaimBubble(id) : accepté seulement si la bulle est à ce joueur, pas expirée, pas déjà prise, s'il est toujours
---     sur le tapis et si son dernier ClaimBubble date d'au moins Bubbles.ClaimMinGap s (débit, en plus de Net). Gain =
---     TrainingService.GainPerSecond × N, versé par StatsService.AddSpeed (le chemin du tapis : stats et profil), une
---     seule fois. Le rythme du tapis ne change pas. Le client reçoit BubbleGone(id, "Claimed", gain), juste avant la
+--     sur le tapis et si son dernier ClaimBubble date d'au moins Bubbles.ClaimMinGap s (débit, en plus de Net).
+--     Rythme du tapis allumé (Features.TreadmillRhythm / TreadmillRhythmDev, Cantin 09/12) : bonus de durée,
+--     TrainingService.BubbleBoost(N, Bubbles.BoostSeconds, ou BoostSecondsBig si la bulle gardée vaut ×BigFrom ou plus) :
+--     le gain du tapis est × N pendant cette durée, crédité seconde par seconde ; le client reçoit BubbleGone(id,
+--     "Claimed") sans gain et montre le bonus par le rythme (cadence, foulées, éclair, « ×N »).
+--     Rythme coupé (comme avant) : gain = TrainingService.GainPerSecond × N, versé par StatsService.AddSpeed (le chemin
+--     du tapis : stats et profil), une seule fois ; le client reçoit BubbleGone(id, "Claimed", gain), juste avant la
 --     hausse de Speed (vague 65, a215 : il l'affiche alors « +X Speed », sans « /s ») ;
 --   - bulle pas prise à temps : BubbleGone(id, "Expired") ; joueur descendu du tapis (ou parti) : toutes ses bulles
 --     sont retirées (BubbleGone(id, "Cleared")), et le compte repart de zéro à la séance suivante.
@@ -19,7 +23,8 @@
 -- API (côté serveur ; bancs) :
 --   BubbleService.Draw(roll) -> number         multiplicateur pour un tirage roll dans [0, 100[ (Bubbles.Chances)
 --   BubbleService.Claim(player, id) -> (boolean, string | number)
---                                                ce que fait ClaimBubble : (true, gain) ou (false, raison) ; raisons :
+--                                                ce que fait ClaimBubble : (true, gain) ou (false, raison) ; gain = 0
+--                                                pour un bonus de durée (rythme allumé) ; raisons :
 --                                                « NotTraining », « Rate », « Unknown » (pas à lui, déjà prise,
 --                                                inconnue), « TooSoon » (a275 : apparue il y a moins de
 --                                                Bubbles.ClaimMinAge s, elle reste à prendre), « Expired »
@@ -157,6 +162,15 @@ function BubbleService.Claim(player: Player, id: string): (boolean, string | num
 	if now >= bubble.expiresAt then
 		Net.Server.BubbleGone:Fire(player, bubble.id, "Expired")
 		return false, "Expired"
+	end
+	-- Cantin (09/12) : rythme du tapis allumé : bonus de durée (gain du tapis × N pendant BoostSeconds s, BoostSecondsBig
+	-- pour la plus forte à partir de ×BigFrom), crédité seconde par seconde par TrainingService ; rien d'un coup.
+	-- BubbleGone sans gain : le client ne montre pas de « +X », l'effet de rythme le remplace.
+	local kept = math.max(bubble.multiplier, TrainingService.BubbleMultiplier(player))
+	local seconds = if kept >= Bubbles.BigFrom then Bubbles.BoostSecondsBig else Bubbles.BoostSeconds
+	if TrainingService.BubbleBoost(player, bubble.multiplier, seconds) then
+		Net.Server.BubbleGone:Fire(player, bubble.id, "Claimed")
+		return true, 0
 	end
 	local gain = TrainingService.GainPerSecond(player) * bubble.multiplier
 	if not (gain == gain and gain > 0 and gain < math.huge) then
