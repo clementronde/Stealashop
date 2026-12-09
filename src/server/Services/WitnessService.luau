@@ -96,6 +96,11 @@
 --      pause sur un point au bout d'un passage étroit, ni à moins de Witness.PauseClearance studs de l'autre témoin :
 --      elle est reportée au point suivant. a269h (Play f81g) : en attendant ses voies, il marche sur le circuit et passe
 --      sur sa voie au point suivant ; en marche sans bouger depuis Avoid.WalkRetry s, il redonne son MoveTo.
+--  11. L-656 (Clément 08/12, V0 de Cantin du 09/12 ; Features.WitnessPasserby / WitnessPasserbyDev, coupé : comme avant) :
+--      un témoin dont le dossier Animations n'a pas d'objet CallPolice (pingouin de Noël de la zone 3, rig non R15 : Idle et
+--      Walk seulement) est un passant seulement : il se balade (point 1), n'a jamais de magasin (WatchedStore ignoré), donc
+--      ni « ? », ni regard, ni appel, ni photo, ni fuite ; il n'est ni une apparence du déguisement (GetZone) ni le point
+--      d'arrivée d'une dénonciation (Denounce). Aucun membre du rig n'est cherché (ni ici ni ailleurs dans ce service).
 --   La vitre se répare comme avant (chrono de police de WindowService, Balance.Window.BreakTimer, inchangé).
 --
 -- Un témoin sans WatchedStore, ou dont le magasin est introuvable parmi les modèles taggés NPCStore de la
@@ -168,6 +173,16 @@ local NearSound = (function(): any
 	end)
 	return if ok and type(result) == "table" then result else nil
 end)() :: any
+-- L-656 (Clément 08/12, V0 de Cantin du 09/12) : Features.WitnessPasserby (partout) ou WitnessPasserbyDev (jeu DEV, TEST,
+-- LAB : Config/ProductIds.IsDev), lus au démarrage. Require protégés : absents (faux arbres des bancs), éteint.
+local Features: any = nil
+pcall(function()
+	Features = require((Shared :: any).Config.Features) :: any
+end)
+local IS_DEV = false
+pcall(function()
+	IS_DEV = (require((Shared :: any).Config.ProductIds) :: any).IsDev == true
+end)
 local function playSound(name: string, at: Instance?)
 	if NearSound ~= nil then
 		NearSound.play(name, at)
@@ -271,6 +286,7 @@ type WitnessNpc = {
 	goalSince: number,
 	skipped: number,
 	narrowPass: number,
+	passerby: boolean, -- L-656 (Features.WitnessPasserby) : passant seulement, sans CallPolice : balade, jamais d'appel
 }
 
 -- Noms du contrat lus ici.
@@ -288,6 +304,7 @@ local POLICE_ARRIVE_SOUND = "Police_Arrive" -- vague 72 (a246, L-229 B)
 
 -- Le marqueur de CallPolice dans le contrat (Call).
 local CALL_MARKER = "Call"
+local CALL_ANIM = "CallPolice" -- L-656 : sans elle dans son dossier Animations, un passant seulement
 local FLASH_MARKER = "Flash" -- L-172 : celui de TakePhoto
 for _, spec in Animations.Witness do
 	local marker = spec.Marker
@@ -328,6 +345,20 @@ local function log(message: string)
 	if IS_STUDIO then
 		print(`[WitnessService] {message}`)
 	end
+end
+
+-- L-656 : passant seulement = interrupteur allumé et un dossier Animations sans objet CallPolice (sans dossier : témoin
+-- complet, comme avant). Il se balade (Idle, Walk) ; aucun magasin regardé, donc ni « ? », ni appel, ni photo, ni fuite.
+local function passerbyOn(): boolean
+	return Features ~= nil and (Features.WitnessPasserby == true or (Features.WitnessPasserbyDev == true and IS_DEV))
+end
+
+local function isPasserby(model: Model): boolean
+	if not passerbyOn() then
+		return false
+	end
+	local folder = AnimPlayer.modelFolder(model)
+	return folder ~= nil and folder:FindFirstChild(CALL_ANIM) == nil
 end
 
 local function warnOnce(key: string, message: string)
@@ -1850,7 +1881,10 @@ local function add(model: Model)
 
 	local store: Model? = nil
 	local watched = model:GetAttribute(WATCHED_ATTRIBUTE)
-	if type(watched) == "string" and watched ~= "" then
+	local passerby = isPasserby(model)
+	if passerby then
+		log(`{label} : passant seulement (pas de {CALL_ANIM} dans Animations, L-656) : il se balade, n'appelle jamais la police ni ne photographie`)
+	elseif type(watched) == "string" and watched ~= "" then
 		store = findStore(watched)
 		if store == nil then
 			warnOnce(`store:{label}`, `{label} : {WATCHED_ATTRIBUTE} = « {watched} », aucun magasin taggé {STORE_TAG} de ce nom dans la map : il se balade seulement`)
@@ -1930,6 +1964,7 @@ local function add(model: Model)
 		goalSince = 0,
 		skipped = 0,
 		narrowPass = 0,
+		passerby = passerby,
 	}
 	if NpcAvoid then
 		NpcAvoid.Track(root) -- a269 : un obstacle pour les autres PNJ qui marchent
@@ -1947,15 +1982,17 @@ local function add(model: Model)
 	if #path == 0 then
 		warnOnce(`path:{w.zone}`, `{label} : aucun point {PATHS_NAME}/WitnessPath_NN au-dessus de lui : il reste sur place`)
 	end
-	w.anims:OnMarker("CallPolice", CALL_MARKER, function()
-		dispatch(w, os.clock()) -- premier marqueur de l'appel seulement (dispatched)
-	end)
-	w.anims:OnMarker("TakePhoto", FLASH_MARKER, function()
-		if w.filming or w.snapping then -- a221 : aussi à son poste, « ? » qui monte
-			w.flashMarkerSeen = true -- L-172 : les marqueurs donnent le rythme
-			flash(w, os.clock())
-		end
-	end)
+	if not passerby then
+		w.anims:OnMarker("CallPolice", CALL_MARKER, function()
+			dispatch(w, os.clock()) -- premier marqueur de l'appel seulement (dispatched)
+		end)
+		w.anims:OnMarker("TakePhoto", FLASH_MARKER, function()
+			if w.filming or w.snapping then -- a221 : aussi à son poste, « ? » qui monte
+				w.flashMarkerSeen = true -- L-172 : les marqueurs donnent le rythme
+				flash(w, os.clock())
+			end
+		end)
+	end
 	w.anims:Play("Idle")
 	setGauge(w, "Stroll", 0, 0, now)
 	model:AddTag(WitnessGauge.Tag)
@@ -2082,7 +2119,9 @@ function WitnessService.GetZone(zone: number): ({ Model }, { Vector3 })
 	local points: { Vector3 } = {}
 	for _, w in witnesses do
 		if w.zone == zone then
-			table.insert(models, w.model)
+			if not w.passerby then -- L-656 : un passant seulement (pingouin) n'est pas une apparence de déguisement
+				table.insert(models, w.model)
+			end
 			if #points == 0 then
 				points = table.clone(w.path)
 			end
@@ -2100,7 +2139,7 @@ function WitnessService.Denounce(store: Model, players: { Player }): { PoliceCha
 	if w == nil then
 		local zone = store:GetAttribute("Zone")
 		for _, other in witnesses do
-			if other.zone == zone then
+			if other.zone == zone and not other.passerby then -- L-656 : jamais un passant seulement
 				w = other
 				break
 			end
@@ -2144,13 +2183,16 @@ function WitnessService.Start()
 		log("aucun témoin NPC_Witness_* dans la map : rien à faire (L-111)")
 		return
 	end
-	local watching = 0
+	local watching, passersby = 0, 0
 	for _, w in witnesses do
 		if w.store then
 			watching += 1
 		end
+		if w.passerby then
+			passersby += 1
+		end
 	end
-	log(`{#witnesses} témoin(s), dont {watching} qui regardent un magasin`)
+	log(`{#witnesses} témoin(s), dont {watching} qui regardent un magasin{if passersby > 0 then ` et {passersby} passant(s) seulement (L-656)` else ""}`)
 
 	WindowService.OnHit(function(player: Player, _windowId: string, kind: WindowService.WindowKind, model: Model, _damage: number)
 		if kind == "NPC" then
