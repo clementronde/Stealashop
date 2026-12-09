@@ -11,14 +11,15 @@
 --     par seconde), BasePerSecond × multiplicateur par seconde, plafonnées (PC, téléphone) puis regroupées, même total.
 --     Chaque apparition : GainController.RhythmPop (copie de BB_Gain, pop, montée, fondu, son limité). Aucun remote :
 --     le défilement est fait ici ;
---   - multiplicateur : attribut TreadmillMultiplier du Player, publié par TrainingService (paliers Robux, événement
---     SPEED WEEKEND, crochets de Studio) ; un changement prend effet au battement suivant, gains et foulées ensemble ;
+--   - multiplicateur : attribut TreadmillMultiplier du Player, publié par TrainingService = celui de la bulle en cours
+--     (Cantin, 09/12 : seule une bulle accélère ; 1 sans bulle ; le pass grossit les apparitions, pas la cadence) ; un
+--     changement prend effet au battement de base suivant, gains et foulées ensemble (Shared/TreadmillRhythm) ;
 --   - foulées : vitesse de lecture de TreadmillRun (AnimationController.AdjustPlayer, AdjustSpeed seulement) =
 --     TreadmillRhythm.Stride du multiplicateur en vigueur ; rendue à 1 à la descente ou interrupteur coupé ;
---   - activation (le multiplicateur monte) : Highlight passager de la couleur Speed sur le perso (Flash.Hold s, puis
---     fondu Flash.Fade s, détruit) ;
---   - « ×N » à droite du nombre Speed du HUD tant que le multiplicateur dépasse 1 sur le tapis, net (élément facultatif
---     de Clément UI_HUD.SpeedMultiplier, sinon un petit TextLabel du code posé dans le nombre Speed, détruit à la fin).
+--   - bulle en cours (vidéo du 09/12) : Highlight passager de la couleur Speed sur le perso, monté en Flash.Rise s, tenu
+--     tant que le bonus dure, puis fondu Flash.Fade s et détruit ;
+--   - « ×N » à droite du nombre Speed du HUD tant que la bulle dure, sur le tapis, net (élément facultatif de Clément
+--     UI_HUD.SpeedMultiplier, sinon un petit TextLabel du code posé dans le nombre Speed, détruit à la fin).
 --
 -- API (client) :
 --   TreadmillRhythmController.Deliver(amount) -> boolean   GainController : un crédit à faire défiler ; false coupé
@@ -122,44 +123,51 @@ end
 -- Activation : le perso vire à la couleur Speed, puis revient en fondu
 ------------------------------------------------------------------------------
 
-local function flashCharacter()
+-- Cantin (09/12, vidéo) : à la prise d'une bulle, le perso vire à la couleur en Flash.Rise s et la garde jusqu'à la fin du
+-- bonus (flashOff), puis fond en Flash.Fade s.
+local function flashOn()
 	local character = localPlayer.Character
 	local spec = SPEC.Flash
-	if character == nil then
-		return
+	local current = flash
+	if current ~= nil and current.Parent == nil then
+		flash = nil -- perso remplacé
 	end
-	local previous = flash
-	if previous then
-		previous:Destroy()
+	if character == nil or flash ~= nil then
+		return -- déjà allumé (bulle plus forte pendant le bonus) : il reste
 	end
 	local color = speedColor()
 	local highlight = Instance.new("Highlight")
 	highlight.Name = spec.Name
 	highlight.FillColor = color
 	highlight.OutlineColor = color
-	highlight.FillTransparency = 0
-	highlight.OutlineTransparency = 0
+	highlight.FillTransparency = 1
+	highlight.OutlineTransparency = 1
 	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
 	highlight.Adornee = character
 	highlight.Parent = character
 	flash = highlight
-	task.delay(spec.Hold, function()
-		if highlight.Parent == nil then
-			return
-		end
-		local fade = TweenService:Create(
-			highlight,
-			TweenInfo.new(spec.Fade, Enum.EasingStyle.Linear),
-			{ FillTransparency = 1, OutlineTransparency = 1 }
-		)
-		fade.Completed:Connect(function()
-			if flash == highlight then
-				flash = nil
-			end
-			highlight:Destroy()
-		end)
-		fade:Play()
+	TweenService:Create(highlight, TweenInfo.new(spec.Rise, Enum.EasingStyle.Linear), { FillTransparency = 0, OutlineTransparency = 0 })
+		:Play()
+end
+
+local function flashOff()
+	local highlight = flash
+	if highlight == nil then
+		return
+	end
+	flash = nil
+	if highlight.Parent == nil then
+		return
+	end
+	local fade = TweenService:Create(
+		highlight,
+		TweenInfo.new(SPEC.Flash.Fade, Enum.EasingStyle.Linear),
+		{ FillTransparency = 1, OutlineTransparency = 1 }
+	)
+	fade.Completed:Connect(function()
+		highlight:Destroy()
 	end)
+	fade:Play()
 end
 
 ------------------------------------------------------------------------------
@@ -282,6 +290,7 @@ local function off()
 		setStride(1)
 		strideSet = false
 	end
+	flashOff()
 	showLabel(nil)
 end
 
@@ -302,9 +311,6 @@ local function step()
 	if multiplier ~= previous then
 		lastMultiplier = multiplier
 		clock:SetMultiplier(multiplier, now)
-		if previous ~= nil and multiplier > previous then
-			flashCharacter() -- activation : le perso vire à la couleur Speed tout de suite
-		end
 		if IS_STUDIO and previous ~= nil then
 			print(`[Rythme] ×{Format.short(multiplier)} annoncé par le serveur (avant ×{Format.short(previous)}) : pris au battement suivant`)
 		end
@@ -330,7 +336,14 @@ local function step()
 	elseif strideSet then
 		setStride(1)
 	end
-	showLabel(if treadmill and multiplier > 1 then string.format(SPEC.Label.Text, string.format("%g", multiplier)) else nil)
+	-- Bulle en cours (attribut du serveur, 1,5 s) : « ×N » et éclair tenus, puis fondu à la fin du bonus.
+	local boosted = treadmill and multiplier > 1
+	if boosted then
+		flashOn()
+	else
+		flashOff()
+	end
+	showLabel(if boosted then string.format(SPEC.Label.Text, string.format("%g", multiplier)) else nil)
 end
 
 function TreadmillRhythmController.Deliver(amount: number): boolean

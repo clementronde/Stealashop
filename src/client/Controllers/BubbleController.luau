@@ -16,6 +16,8 @@
 --   - BubbleGone(id, "Claimed", gain) : la bulle s'écrase (Squash) et le son Bubble_Pop part (absent : muet) ; le gain n'a
 --     pas de texte ici (fusion58) : la Vitesse monte et GainController le fait voler jusqu'au compteur, une seule fois ;
 --     vague 65 (a215) : le gain lui est d'abord passé (GainController.NoteBubble) pour qu'il dise « +X Speed », sans « /s » ;
+--     Cantin (09/12), rythme du tapis allumé : BubbleGone(id, "Claimed") arrive sans gain (bonus de durée crédité
+--     seconde par seconde) : aucun « +X », l'effet de rythme le remplace (TreadmillRhythmController) ;
 --     BubbleGone(id, "Expired" ou "Cleared") : elle gonfle un peu puis rétrécit (Expire, Shrink), sans son ;
 --   - grosses valeurs (N ≥ ShineFrom) : le premier UIGradient du bouton tourne (ShineDegreesPerSecond) ;
 --   - « animations réduites » (Settings.VfxReduced ou ReducedMotionEnabled de Roblox) : aucun tween ni rotation, la

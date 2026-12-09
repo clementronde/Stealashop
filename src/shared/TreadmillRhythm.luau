@@ -4,17 +4,24 @@
 -- Roblox : testable hors Studio sur une horloge simulée (banc tapisrythme). Affichage : TreadmillRhythmController et
 -- GainController.RhythmPop.
 --
--- Principe :
---   - le serveur crédite le tapis une fois par seconde (TrainingService, TREADMILL_TICK) et publie le multiplicateur
---     courant (attribut TreadmillMultiplier du Player) ; le client ne calcule jamais un gain : il répartit chaque
---     montant accordé (la hausse de Speed, en Speed finale) en apparitions régulières jusqu'à la mise à jour suivante ;
---   - cadence = BasePerSecond × multiplicateur, bornée au plafond de lisibilité (PC ou téléphone) : au-delà, chaque
---     apparition regroupe plusieurs gains, le total reste exact (Split) ;
---   - battements sur une grille régulière : un changement de multiplicateur prend effet AU BATTEMENT SUIVANT (pas à
---     mi-intervalle) : ce battement-là, sur l'ancienne grille, est le premier du nouveau rythme (foulées comprises),
---     l'intervalle suivant est le nouveau ; le reste du montant en cours est réparti sur les battements qui restent
---     jusqu'à la mise à jour attendue (pas de trou, même total) ;
---   - un battement sans rien à montrer (gain du serveur un peu en retard) attend au plus HoldMax s, puis passe ;
+-- Principe (revu le 09/12, Cantin : « le seul truc qui accélère, c'est quand on appuie sur une bulle ») :
+--   - le serveur crédite le tapis une fois par seconde (TrainingService, TREADMILL_TICK) et publie le multiplicateur de
+--     la bulle en cours (attribut TreadmillMultiplier du Player, 1 sans bulle) ; le pass et les paliers grossissent le
+--     crédit, pas la cadence. Le client ne calcule jamais un gain : il répartit chaque montant accordé (la hausse de
+--     Speed, en Speed finale) en apparitions régulières ;
+--   - grille de base : BasePerSecond apparitions par seconde, chaque crédit coupé en autant de morceaux de base ;
+--   - bulle ×N (multiplicateur > 1) : de la grille de base, m = Rate(N) / BasePerSecond battements par intervalle de base
+--     (N sans plafond ; au plafond PC ou téléphone, moins). Le 1er de chaque groupe est un battement de base (son morceau
+--     de base) ; les autres sont des battements « bonus ». Toutes les apparitions valent U = base × N / (m ×
+--     morceaux par crédit) : sans plafond, exactement la valeur d'une apparition normale (pops plus serrés, même
+--     valeur) ; au plafond, regroupées (plus grosses). La part bonus de chaque crédit (celle que les bonus vus couvrent
+--     sur sa seconde, BoostExtra) va dans une réserve où puisent les battements bonus ; la réserve peut avancer sur un
+--     crédit pas encore arrivé (au plus ce que le bonus a couru depuis le dernier crédit), puis revient à zéro ;
+--   - un changement de multiplicateur prend effet AU BATTEMENT DE BASE SUIVANT (le battement déjà prévu garde son
+--     délai) : ainsi une bulle de D s montre exactement D × BasePerSecond groupes, soit la part bonus créditée, et la
+--     grille de base ne bouge pas (rien en retard ni en avance après) ; foulées au même battement ;
+--   - un battement de base sans rien à montrer (gain du serveur un peu en retard) attend au plus HoldMax s, puis passe ;
+--     un reste de réserve (bonus fini, plus de crédit attendu) est rendu à la grille de base : total exact ;
 --   - au-delà de LaneRate apparitions par seconde, les apparitions se répartissent en colonnes côte à côte (Lane).
 --
 -- API :
@@ -24,8 +31,11 @@
 --   TreadmillRhythm.Lanes(spec, rate) -> number                  colonnes pour cette cadence
 --   TreadmillRhythm.LaneOffset(spec, index, lanes) -> number     décalage latéral (studs) de l'apparition n° index
 --   TreadmillRhythm.Pose(spec, age) -> (scale, rise, transparency)   état d'une apparition à `age` s (rise en studs)
+--   TreadmillRhythm.BoostExtra(segments, from, to) -> number      Σ (N − 1) × durée commune des bonus { From, To?,
+--                                                                 Multiplier } et de [from, to] (To nil : pas fini)
 --   TreadmillRhythm.new(spec, phone) -> Clock
---     clock:SetMultiplier(multiplier, now)   nouveau multiplicateur (pris au battement suivant ; tout de suite à l'arrêt)
+--     clock:SetMultiplier(multiplier, now)   multiplicateur de la bulle (pris au battement de base suivant ; tout de
+--                                            suite à l'arrêt) ; ouvre ou ferme un bonus à `now`
 --     clock:Deliver(amount, now)             montant accordé par le serveur, à faire défiler
 --     clock:Step(now) -> { Emit }            apparitions dues à `now` ({ value, lane, at })
 --     clock:State() -> State                 pour les bancs et la sortie de Studio
@@ -62,11 +72,15 @@ export type State = {
 	Pending: number?, -- multiplicateur annoncé, pris au prochain battement
 	Stride: number, -- vitesse de lecture de TreadmillRun en vigueur
 	NextBeat: number?, -- heure du prochain battement (nil : à l'arrêt)
-	Queued: number, -- montant pas encore montré
-	Pieces: number, -- apparitions prévues
+	Queued: number, -- montant de base pas encore montré
+	Pieces: number, -- apparitions de base prévues
+	Reserve: number, -- part bonus reçue moins montrée (négative : montrée d'avance)
+	Beats: number, -- battements par intervalle de base (m)
 	Emitted: number, -- apparitions sorties depuis la création
 	Shown: number, -- montant total montré depuis la création
 }
+
+export type Segment = { From: number, To: number?, Multiplier: number }
 
 local function finite(value: any): boolean
 	return type(value) == "number" and value == value and value > -math.huge and value < math.huge
@@ -145,6 +159,18 @@ function TreadmillRhythm.Pose(spec: Spec, age: number): (number, number, number)
 	return scale, rise, fade
 end
 
+function TreadmillRhythm.BoostExtra(segments: { Segment }, from: number, to: number): number
+	local extra = 0
+	for _, segment in segments do
+		local a = math.max(segment.From, from)
+		local b = math.min(segment.To or to, to)
+		if b > a and segment.Multiplier > 1 then
+			extra += (segment.Multiplier - 1) * (b - a)
+		end
+	end
+	return extra
+end
+
 export type Clock = {
 	SetMultiplier: (self: Clock, multiplier: number, now: number) -> (),
 	Deliver: (self: Clock, amount: number, now: number) -> (),
@@ -155,14 +181,32 @@ export type Clock = {
 
 function TreadmillRhythm.new(spec: Spec, phone: boolean?): Clock
 	local isPhone = phone == true
-	local multiplier = 1
-	local rate = TreadmillRhythm.Rate(spec, 1, isPhone)
-	local pending: number? = nil -- multiplicateur annoncé, pris au prochain battement
+	local multiplier = 1 -- multiplicateur montré (cadence, foulées)
+	local pending: number? = nil -- multiplicateur annoncé, pris au battement de base suivant
+	local beats = 1 -- battements par intervalle de base (m)
+	local index = 0 -- rang du battement dans son groupe (0 : battement de base)
 	local nextBeat: number? = nil
-	local expectedAt = -math.huge -- mise à jour du serveur attendue
-	local plan: { number } = {}
+	local expectedAt = -math.huge -- crédit du serveur attendu
+	local lastAt = -math.huge -- dernier crédit reçu
+	local base = 0 -- part sans bonus du dernier crédit
+	local plan: { number } = {} -- morceaux de base à montrer
+	local reserve = 0 -- part bonus reçue moins montrée
+	local segments: { Segment } = {} -- bonus vus (multiplicateur annoncé > 1)
 	local emitted = 0
 	local shown = 0
+
+	local function baseRate(): number
+		return TreadmillRhythm.Rate(spec, 1, isPhone)
+	end
+
+	local function beatsFor(n: number): number
+		return math.max(1, math.floor(TreadmillRhythm.Rate(spec, n, isPhone) / baseRate() + 1e-9))
+	end
+
+	-- Morceaux de base d'un crédit (une apparition de base par battement de base de sa seconde).
+	local function perPeriod(): number
+		return math.max(1, math.floor(baseRate() * spec.Period + 0.5))
+	end
 
 	local function planSum(): number
 		local sum = 0
@@ -172,29 +216,29 @@ function TreadmillRhythm.new(spec: Spec, phone: boolean?): Clock
 		return sum
 	end
 
-	local function resplit(count: number)
-		local total = planSum()
-		plan = if total > 0 then TreadmillRhythm.Split(total, count, spec.MinPiece) else {}
+	local function append(total: number)
+		for _, value in TreadmillRhythm.Split(total, perPeriod(), spec.MinPiece) do
+			table.insert(plan, value)
+		end
 	end
 
-	local function perPeriod(r: number): number
-		return math.max(1, math.floor(r * spec.Period + 0.5))
+	local function openSegment(): Segment?
+		local last = segments[#segments]
+		return if last ~= nil and last.To == nil then last else nil
 	end
 
-	-- Battement de `beatAt` : un multiplicateur annoncé y prend effet (ce battement compris ; l'intervalle suivant est le
-	-- nouveau) ; le reste du montant en cours est réparti sur les battements de `beatAt` (compris) à la mise à jour
-	-- attendue du serveur : pas de trou dans la nouvelle cadence, total inchangé.
-	local function applyPending(beatAt: number)
-		local wanted = pending
-		if wanted == nil then
-			return
+	-- Un battement bonus peut-il montrer `amount` ? Oui sur la réserve ; au-delà, seulement d'avance sur un crédit encore
+	-- attendu, au plus ce que les bonus ont couru depuis le dernier crédit (jusqu'à la fin de ce battement).
+	local function canDraw(amount: number, at: number): boolean
+		if reserve - amount >= -1e-9 * math.max(1, amount) then
+			return true
 		end
-		pending = nil
-		multiplier = wanted
-		rate = TreadmillRhythm.Rate(spec, wanted, isPhone)
-		if #plan > 0 then
-			resplit(math.max(1, math.floor((expectedAt - beatAt) * rate + 0.5)))
+		if at > expectedAt + spec.HoldMax then
+			return false
 		end
+		local owed = base / math.max(spec.Period, 1e-6)
+			* TreadmillRhythm.BoostExtra(segments, lastAt, at + 1 / (baseRate() * beats))
+		return amount - reserve <= owed + 0.5 * amount
 	end
 
 	local clock = {} :: any
@@ -202,17 +246,28 @@ function TreadmillRhythm.new(spec: Spec, phone: boolean?): Clock
 	function clock.SetPhone(_self: Clock, value: boolean)
 		if value ~= isPhone then
 			isPhone = value
-			rate = TreadmillRhythm.Rate(spec, multiplier, isPhone)
+			beats = beatsFor(multiplier)
+			index = 0
 		end
 	end
 
-	function clock.SetMultiplier(_self: Clock, value: number, _now: number)
-		local n = if finite(value) and value > 0 then value else 1
+	function clock.SetMultiplier(_self: Clock, value: number, now: number)
+		local n = if finite(value) and value > 1 then value else 1
+		local open = openSegment()
+		if open == nil or open.Multiplier ~= n then
+			if open ~= nil then
+				open.To = math.max(open.From, now)
+			end
+			if n > 1 then
+				table.insert(segments, { From = now, To = nil, Multiplier = n })
+			end
+		end
 		if nextBeat == nil then
 			-- À l'arrêt : rien à caler sur un battement.
 			pending = nil
 			multiplier = n
-			rate = TreadmillRhythm.Rate(spec, n, isPhone)
+			beats = beatsFor(n)
+			index = 0
 		elseif n == multiplier then
 			pending = nil
 		else
@@ -224,17 +279,41 @@ function TreadmillRhythm.new(spec: Spec, phone: boolean?): Clock
 		if not finite(amount) or amount <= 0 then
 			return
 		end
-		local future = TreadmillRhythm.Rate(spec, pending or multiplier, isPhone)
-		local count = perPeriod(future)
-		for _, value in TreadmillRhythm.Split(amount, count, spec.MinPiece) do
-			table.insert(plan, value)
+		local from = now - spec.Period
+		-- Part bonus : celle que les bonus vus couvrent sur la seconde de ce crédit (même calcul que le serveur).
+		local x = TreadmillRhythm.BoostExtra(segments, from, now) / math.max(spec.Period, 1e-6)
+		local own = amount / (1 + x)
+		reserve += amount - own
+		base = own
+		lastAt = now
+		for i = #segments, 1, -1 do
+			local to = segments[i].To
+			if to ~= nil and to <= from then
+				table.remove(segments, i) -- plus aucun crédit ne le contient
+			end
 		end
-		if #plan > 2 * count then
-			resplit(count) -- jamais plus d'une seconde de retard sur le serveur
+		if #segments == 0 and multiplier == 1 and pending == nil and reserve ~= 0 then
+			-- Bonus fini et crédité : le reste (écart de prévision) rejoint la grille de base, total exact.
+			own += reserve
+			reserve = 0
+			if own < 0 then
+				reserve = own
+				own = 0
+			end
+		end
+		if own > 0 then
+			append(own)
+			local count = perPeriod()
+			if #plan > 2 * count then
+				-- Jamais plus d'une seconde de retard sur le serveur.
+				local total = planSum()
+				plan = TreadmillRhythm.Split(total, count, spec.MinPiece)
+			end
 		end
 		expectedAt = now + spec.Period
 		if nextBeat == nil then
 			nextBeat = now -- première apparition tout de suite, la grille part d'ici
+			index = 0
 		end
 	end
 
@@ -244,43 +323,80 @@ function TreadmillRhythm.new(spec: Spec, phone: boolean?): Clock
 		while nextBeat ~= nil and now >= (nextBeat :: number) and guard < 1000 do
 			guard += 1
 			local beatAt = nextBeat :: number
-			applyPending(beatAt)
-			if #plan == 0 then
-				if now - beatAt < spec.HoldMax then
-					break -- le gain du serveur peut arriver : le battement attend
-				end
-				if now > expectedAt + spec.IdleAfter then
-					-- Plus rien n'arrive (descendu du tapis) : la grille s'arrête, le prochain gain la relance.
-					nextBeat = nil
-					if pending ~= nil then
-						multiplier = pending :: number
-						pending = nil
+			local isBase = index % beats == 0
+			if isBase and pending ~= nil then
+				-- Changement au battement de base suivant : ce battement est le premier du nouveau rythme.
+				multiplier = pending :: number
+				pending = nil
+				beats = beatsFor(multiplier)
+				index = 0
+			end
+			local piece = 0
+			if isBase then
+				if #plan == 0 then
+					if now - beatAt < spec.HoldMax then
+						break -- le gain du serveur peut arriver : le battement attend
 					end
-					rate = TreadmillRhythm.Rate(spec, multiplier, isPhone)
-					break
+					if now > expectedAt + spec.IdleAfter then
+						if reserve > 1e-9 then
+							append(reserve) -- reste du bonus : montré au rythme de base
+							reserve = 0
+							continue
+						end
+						-- Plus rien n'arrive (descendu du tapis) : la grille s'arrête, le prochain gain la relance.
+						nextBeat = nil
+						if pending ~= nil then
+							multiplier = pending :: number
+							pending = nil
+						end
+						beats = beatsFor(multiplier)
+						index = 0
+						reserve = 0
+						for i = #segments, 1, -1 do
+							if segments[i].To ~= nil then
+								table.remove(segments, i)
+							end
+						end
+						break
+					end
+				else
+					piece = table.remove(plan, 1) :: number
 				end
-				nextBeat = beatAt + 1 / rate -- battement sauté
-			else
-				local value = table.remove(plan, 1) :: number
+			end
+			local share = 0
+			if multiplier > 1 and base > 0 then
+				local value = base * multiplier / (perPeriod() * beats)
+				share = if isBase then value - base / perPeriod() else value
+				if share <= 0 or not canDraw(share, beatAt) then
+					share = 0
+				end
+			end
+			local rate = baseRate() * beats
+			local value = piece + share
+			if value > 0 then
+				reserve -= share
 				local lanes = TreadmillRhythm.Lanes(spec, rate)
 				table.insert(out, { value = value, lane = TreadmillRhythm.LaneOffset(spec, emitted, lanes), at = now })
 				emitted += 1
 				shown += value
-				nextBeat = beatAt + 1 / rate
 			end
+			index += 1
+			nextBeat = beatAt + 1 / rate
 		end
 		return out
 	end
 
 	function clock.State(_self: Clock): State
 		return {
-			Rate = rate,
+			Rate = baseRate() * beats,
 			Multiplier = multiplier,
 			Pending = pending,
 			Stride = TreadmillRhythm.Stride(spec, multiplier),
 			NextBeat = nextBeat,
 			Queued = planSum(),
 			Pieces = #plan,
+			Reserve = reserve,
+			Beats = beats,
 			Emitted = emitted,
 			Shown = shown,
 		}

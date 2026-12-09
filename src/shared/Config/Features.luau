@@ -506,13 +506,15 @@ local Features = {
 	-- a480 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev), comme les autres nouveautés.
 	TreadmillGainPopsDev = true,
 	-- Cantin (08/12 : « sur le tapis de course, je veux que les multiplicateurs se voient dans la fréquence des gains et
-	-- dans les foulées du personnage ») : le serveur publie le multiplicateur du tapis (attribut TreadmillMultiplier du
-	-- Player, TrainingService) ; le client fait défiler chaque crédit du serveur en apparitions régulières dont la cadence
-	-- suit le multiplicateur (plafond de lisibilité PC et téléphone, regroupées au-delà, même total), accélère les foulées
-	-- (vitesse de lecture de TreadmillRun), fait virer le perso à la couleur Speed à l'activation et montre « ×N » à
-	-- droite du compteur Speed pendant le bonus ; un changement prend effet au battement suivant (Config/TreadmillFX
-	-- .Rhythm, Shared/TreadmillRhythm, TreadmillRhythmController, GainController). Crédits du serveur inchangés. Lu à
-	-- chaque usage (Shared/LiveFeatures). Éteint en PROD (décision C2) ; false = l'affichage d'avant, exactement.
+	-- dans les foulées du personnage » ; revu le 09/12 : « le seul truc qui accélère, c'est quand on appuie sur une
+	-- bulle ») : une bulle ×N prise multiplie le gain du tapis par N pendant Config/Bubbles.BoostSeconds (1,5 s ; 3 s à
+	-- partir de ×10), crédité seconde par seconde (TrainingService.BubbleBoost) au lieu du gain d'un coup ; le serveur
+	-- publie le multiplicateur de la bulle (attribut TreadmillMultiplier du Player) ; le client fait défiler chaque
+	-- crédit en apparitions régulières, N fois plus serrées pendant la bulle (même valeur chacune ; plafond PC et
+	-- téléphone, regroupées au-delà, même total), accélère les foulées, fait virer le perso à la couleur Speed et montre
+	-- « ×N » pendant le bonus (Config/TreadmillFX.Rhythm, Shared/TreadmillRhythm, TreadmillRhythmController,
+	-- GainController). Pass et paliers : gain plus gros, cadence inchangée. Lu à chaque usage (Shared/LiveFeatures).
+	-- Éteint en PROD (décision C2) ; false = comme avant, exactement (bulle = gain d'un coup).
 	TreadmillRhythm = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TreadmillRhythmDev = true,
