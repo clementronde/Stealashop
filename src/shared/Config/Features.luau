@@ -1787,6 +1787,16 @@ local Features = {
 	Trails21 = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	Trails21Dev = true,
+	-- Cantin 09/12 (magasins agrandis) : « quand on rentre dans un magasin, on a une limite de vitesse pareille que dans la
+	-- safe zone ; le vigile, quand il court dans le magasin, environ 5 à 10 % moins vite que le joueur ». Dans le volume
+	-- Bounds d'un magasin PNJ (Shared/StoreZone, regardé toutes les Balance.SafeZoneSpeed.CheckInterval s), le joueur a
+	-- Balance.SafeZoneSpeed.WalkSpeed au lieu de sa formule et de son trail (modificateurs ensuite, comme dans la zone
+	-- safe ; StatsService) ; un vigile de jour qui court après un joueur dans un magasin : au plus
+	-- Balance.StoreSpeedCap.GuardFactor × la WalkSpeed de ce joueur (Guard/StoreSpeed). Lu à chaque contrôle (rallumable
+	-- sans republier). Éteint en PROD (décision C2 : pas encore de test humain) ; false = comme avant, exactement.
+	StoreSpeedCap = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	StoreSpeedCapDev = true,
 }
 
 export type Features = typeof(Features)

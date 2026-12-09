@@ -30,6 +30,9 @@
 --   Ordre : zone safe (étape 1), modificateurs et plafond, puis vitesse fixe du porteur, puis un modificateur à 0.
 --   L'attribut WalkSpeed garde la formule (vitesse conseillée des zones). AntiCheatService suit Humanoid.WalkSpeed
 --   et garde la plus haute des SpeedMemory dernières s : entrer ou sortir de la zone n'est jamais pris pour de la triche.
+--   Magasin PNJ (Cantin 09/12 ; Features.StoreSpeedCap / StoreSpeedCapDev, Shared/StoreZone) : dans le volume Bounds d'un
+--   magasin, exactement comme dans une zone safe (étape 1 = SafeZoneSpeed.WalkSpeed, puis 2 à 4, vitesse fixe « zone
+--   safe »), au même contrôle ; StatsService.InStore(player) le dit à GuardService (course du vigile, Guard/StoreSpeed).
 --
 -- Attributs du Player (écrits seulement ici, posés quand le profil est chargé) :
 --   Speed      Vitesse (stat entraînée au tapis)
@@ -57,6 +60,8 @@
 --       Pose une vitesse fixe (nombre fini ≥ 0) qui remplace tout le calcul, sauf un modificateur à 0, ou la
 --       retire avec nil, puis recalcule. Posée et retirée par CarryService (objet volé à un joueur).
 --       safeZoneWalkSpeed (a426) : la valeur utilisée à sa place dans une zone safe (sans elle : walkSpeed).
+--   StatsService.InStore(player) -> boolean
+--       Cantin 09/12 (Features.StoreSpeedCap) : dans un magasin PNJ au dernier contrôle (faux, interrupteur coupé).
 --   StatsService.GetSpeedBoost(player) -> number
 --       Produit des modificateurs posés au-dessus du plafond, 1 sans eux.
 --   StatsService.Refresh(player)
@@ -130,6 +135,51 @@ local function loadSafeZoneRule(): SafeZoneRule?
 end
 local safeRule: SafeZoneRule? = nil -- posé par Init
 
+-- Cantin 09/12 (Features.StoreSpeedCap / StoreSpeedCapDev, Balance.StoreSpeedCap) : dans un magasin PNJ (Shared/StoreZone),
+-- la vitesse de la zone safe (Balance.SafeZoneSpeed.WalkSpeed) à la place de la formule, puis les modificateurs, comme
+-- dans la zone safe (même calcul, Refresh). Interrupteur lu à chaque contrôle : coupé, plus personne n'est « dans un
+-- magasin » au contrôle suivant (vitesse rendue). nil : Shared/StoreZone, Config/Features ou les réglages manquent
+-- (require protégés : faux arbres des bancs), comme avant.
+type StoreRule = { walkSpeed: number, interval: number, contains: (Player) -> boolean, on: () -> boolean }
+local function loadStoreRule(): StoreRule?
+	local ok, rule = pcall(function(): StoreRule?
+		local Shared = ReplicatedStorage:FindFirstChild("Shared")
+		local config = if Shared then Shared:FindFirstChild("Config") else nil
+		local featuresModule = if config then config:FindFirstChild("Features") else nil
+		local zoneModule = if Shared then Shared:FindFirstChild("StoreZone") else nil
+		if featuresModule == nil or zoneModule == nil then
+			return nil
+		end
+		local features = (require :: any)(featuresModule)
+		local settings = (Balance :: any).SafeZoneSpeed
+		if type(settings) ~= "table" or type((Balance :: any).StoreSpeedCap) ~= "table" then
+			return nil
+		end
+		if not isFiniteNonNegative(settings.WalkSpeed) or not isFiniteNonNegative(settings.CheckInterval) then
+			return nil
+		end
+		-- Config/ProductIds.IsDev (jeu DEV, TEST, LAB), comme Guard/Switch ; sans le module : faux (PROD).
+		local idsModule = if config then config:FindFirstChild("ProductIds") else nil
+		local isDev = false
+		if idsModule ~= nil then
+			local loaded, ids = pcall(require, idsModule :: any)
+			isDev = loaded and type(ids) == "table" and (ids :: any).IsDev == true
+		end
+		local zone = (require :: any)(zoneModule)
+		return {
+			walkSpeed = settings.WalkSpeed,
+			interval = settings.CheckInterval,
+			contains = zone.ContainsPlayer,
+			on = function(): boolean
+				return features.StoreSpeedCap == true or (isDev and features.StoreSpeedCapDev == true)
+			end,
+		}
+	end)
+	return if ok then rule else nil
+end
+local storeRule: StoreRule? = nil -- posé par Init
+local inStore: { [Player]: boolean } = {} -- dans un magasin PNJ au dernier contrôle (interrupteur allumé)
+
 function StatsService.GetTrailMultiplier(_player: Player): number
 	return 1
 end
@@ -177,8 +227,10 @@ function StatsService.Refresh(player: Player)
 	local base = Formulas.WalkSpeed(if data then data.Stats.Speed else 0, trail)
 	-- a426 : dans une zone safe, la même vitesse pour tous à la place de la formule.
 	local safe = safeRule ~= nil and inSafeZone[player] == true
+	-- Cantin 09/12 (Features.StoreSpeedCap) : dans un magasin PNJ, la même vitesse que dans la zone safe (la suite aussi).
+	local store = not safe and storeRule ~= nil and inStore[player] == true
 	-- Étapes 2 et 3 : modificateurs, puis plafond ; étape 4 : modificateurs posés au-dessus du plafond.
-	local value = if safe and safeRule then safeRule.walkSpeed else base
+	local value = if safe and safeRule then safeRule.walkSpeed elseif store and storeRule then storeRule.walkSpeed else base
 	local list = modifiers[player]
 	local above = aboveCapKeys[player]
 	if list then
@@ -192,7 +244,7 @@ function StatsService.Refresh(player: Player)
 	value *= StatsService.GetSpeedBoost(player)
 	local fixed = fixedSpeeds[player]
 	if fixed ~= nil then
-		value = if safe then fixedSafeSpeeds[player] or fixed else fixed
+		value = if safe or store then fixedSafeSpeeds[player] or fixed else fixed
 		if list then
 			for _, multiplier in list do
 				if multiplier == 0 then
@@ -287,23 +339,54 @@ function StatsService.SetFixedSpeed(player: Player, walkSpeed: number?, safeZone
 end
 
 -- a426 : qui est dans une zone safe ? Recalcule ceux qui y entrent ou en sortent (mort = dehors).
+-- Cantin 09/12 (Features.StoreSpeedCap) : et qui est dans un magasin PNJ (interrupteur lu ici, à chaque contrôle).
 local function checkSafeZones()
 	local rule = safeRule
-	if rule == nil then
-		return
+	local shop = storeRule
+	local shopOn = false
+	if shop then
+		local ok, on = pcall(shop.on)
+		shopOn = ok and on == true
 	end
 	for player in tracked do
-		local ok, inside = pcall(rule.contains, player)
-		local now = ok and inside == true
-		if (inSafeZone[player] == true) ~= now then
-			if now then
-				inSafeZone[player] = true
-			else
-				inSafeZone[player] = nil
+		local changed = false
+		if rule then
+			local ok, inside = pcall(rule.contains, player)
+			local now = ok and inside == true
+			if (inSafeZone[player] == true) ~= now then
+				if now then
+					inSafeZone[player] = true
+				else
+					inSafeZone[player] = nil
+				end
+				changed = true
 			end
+		end
+		if shop then
+			local now = false
+			if shopOn then
+				local ok, inside = pcall(shop.contains, player)
+				now = ok and inside == true
+			end
+			if (inStore[player] == true) ~= now then
+				if now then
+					inStore[player] = true
+				else
+					inStore[player] = nil
+				end
+				changed = true
+			end
+		end
+		if changed then
 			StatsService.Refresh(player)
 		end
 	end
+end
+
+-- Cantin 09/12 (Features.StoreSpeedCap) : le joueur était-il dans un magasin PNJ au dernier contrôle (interrupteur allumé) ?
+-- Lu par GuardService (Guard/StoreSpeed) : la course du vigile de jour suit la même règle que la vitesse du joueur.
+function StatsService.InStore(player: Player): boolean
+	return storeRule ~= nil and inStore[player] == true
 end
 
 -- À chaque apparition : applique la vitesse et annule toute écriture de Humanoid.WalkSpeed
@@ -354,6 +437,7 @@ local function onPlayerRemoving(player: Player)
 	fixedSpeeds[player] = nil
 	fixedSafeSpeeds[player] = nil
 	inSafeZone[player] = nil
+	inStore[player] = nil
 	applied[player] = nil
 	local guard = guards[player]
 	if guard then
@@ -371,13 +455,16 @@ function StatsService.Init()
 
 	-- a426 (L-319) : vitesse de la zone safe, contrôlée toutes les CheckInterval s (protégé : faux RunService des bancs).
 	safeRule = loadSafeZoneRule()
+	storeRule = loadStoreRule() -- Cantin 09/12 (Features.StoreSpeedCap) : même contrôle, même rythme
 	local rule = safeRule
-	if rule then
+	local shop = storeRule
+	local interval = if rule then rule.interval elseif shop then shop.interval else nil
+	if interval then
 		local elapsed = 0
 		pcall(function()
 			RunService.Heartbeat:Connect(function(dt: number)
 				elapsed += dt
-				if elapsed >= rule.interval then
+				if elapsed >= interval then
 					elapsed = 0
 					checkSafeZones()
 				end
