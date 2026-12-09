@@ -993,6 +993,17 @@ local Features = {
 	SkillTreeV2 = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	SkillTreeV2Dev = true,
+	-- Cantin (09/12, « qu'un joueur comprenne d'un coup d'œil ce qu'il possède, puis ce que son prochain achat lui
+	-- apporte ») : arbre lisible (SkillTreeController, Shared/SkillTreeReadable). Tuile : Info.TileName = le nom seul,
+	-- Info.Gain = la valeur actuelle totale et son unité (« 80 hits », « 6%/s », « ×1 », « 3h max », « Off » / « On ») ;
+	-- InfoPanel : Base, Upgrade bonus, Total, et « Current → Next » tant qu'un niveau reste achetable (dans NodeStat et
+	-- NodeEffect, ou dans les lignes facultatives InfoPanel.Breakdown de Clément) ; HelpLabel selon
+	-- UserInputService.PreferredInput (souris, tactile, manette). Valeurs lues aux mêmes sources que le serveur
+	-- (PvP.DoorHits + Effects, Balance, Lock, Offline.CapHours). Lu à chaque rafraîchissement. Interrupteur PROD
+	-- (partout) : false (règle C2) ; false = les textes d'aujourd'hui, exactement.
+	SkillTreeReadable = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	SkillTreeReadableDev = true,
 	-- a518 (L-437, Clément 27/11 : « les vigiles doivent être 1,5 fois plus gros que les joueurs ») : chaque vigile de
 	-- magasin et de nuit en jeu est mis à Config/Guards.Scale.Size (Model:ScaleTo du clone, jamais le modèle de Clément),
 	-- agent du chemin plafonné (Guard/Scale). Interrupteur PROD : false (règle C2) ; false = la taille des modèles.
