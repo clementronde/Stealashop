@@ -56,6 +56,20 @@ local Attributes = {
 	-- boutique. Facultatif : sans lui, GlassThrowService le déduit du nom (Pane_L…, Pane_R…, Pane_F…, Pane_B…) ou de la
 	-- place de la vitre dans Bounds ; absent ou faux, ContractChecker le signale en orange.
 	GlassSide = { Name = "GlassSide", Values = { "Front", "Left", "Right", "Back" } },
+	-- Rondes nommées des vigiles de nuit (Cantin 09/12, Features.NightRoutes ; server/Services/Guard/NightRoutes), sur un
+	-- point taggé NightPatrol (avec Zone, comme avant). Tous facultatifs : sans eux, la ronde d'avant. Le ContractChecker
+	-- signale en orange une valeur fausse, jamais un absent.
+	--   Route : nom de la ronde (texte non vide, ex. « Z1_MagasinA ») ; un vigile par route ; points triés par nom.
+	--   Mode  : sur le premier point de la route ; Loop (boucle, défaut dès 3 points), PingPong (aller-retour, défaut à
+	--           2), Post (poste fixe, un seul point).
+	--   Pause : secondes de pause à ce point (0 à 30) ; sans lui, tirée entre Config/Night.RoutePauseMin et Max.
+	--   Look  : cap du regard pendant la pause, en degrés, comme l'Orientation Y d'une pièce tournée de ce côté.
+	NightPatrol = {
+		Route = { Name = "Route" },
+		Mode = { Name = "Mode", Values = { "Loop", "PingPong", "Post" } },
+		Pause = { Name = "Pause", Min = 0, Max = 30 },
+		Look = { Name = "Look" },
+	},
 	-- a436 (lot101, check-up a417 P4) : attributs qui ne sont plus au contrat, avec ce qui les a retirés. Le
 	-- ContractChecker signale en orange ceux qui restent sur un objet de la map jouée (à retirer quand Clément veut).
 	Retired = {

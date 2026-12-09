@@ -199,6 +199,11 @@
 --     de la liste (avec 2 points : chacun le sien). Ronde à Night.PatrolSpeed, en aller-retour
 --     d'un point au suivant, pause de Night.PatrolPause s à chaque point (Walk, puis Idle). Une
 --     zone sans point n'a pas de vigile de nuit (avertissement) ; un seul point : ils y restent.
+--     Cantin 09/12 (Features.NightRoutes / NightRoutesDev, Guard/NightRoutes) : une zone dont des points portent
+--     l'attribut Route a un vigile par route (Loop, PingPong ou Post), pause de 2 à 3 s (Night.RoutePauseMin/Max)
+--     avec balayage de la lampe (Night.SweepAngle, SweepTime), poste fixe tourné vers le mur de nuit ; ronde et retour
+--     jamais à travers un magasin (volumes NightNoStore, agent guard.routePath) ; après une poursuite, retour au point
+--     le plus proche de SA route. Coupé, ou zone sans Route : la règle d'avant, exactement.
 --   - Repérage, pendant la ronde et le retour à la ronde : un joueur vivant, dans le couloir
 --     (règle de NightCycleService), pas ignoré (bouclier débutant), pas déjà poursuivi par un
 --     autre vigile de nuit, à Night.DetectionRange (40) studs au plus, dans le cône de la lampe
@@ -518,6 +523,10 @@ type Guard = {
 	thrown: boolean?, -- a518 (L-426, Guard/CatchRagdoll) : sa dernière capture a projeté le voleur en ragdoll (pas de Settle)
 	wantSpeed: number?, -- Cantin 09/12 (Features.StoreSpeedCap) : dernière WalkSpeed demandée à setWalkSpeed, avant la limite
 	wantCapped: boolean?, -- Cantin 09/12 : cette demande a été limitée (joueur poursuivi dans un magasin, Guard/StoreSpeed)
+	route: any?, -- Cantin 09/12 (Features.NightRoutes) : sa route nommée (Guard/NightRoutes.Route), nil sinon
+	routePath: Path?, -- Cantin 09/12 : chemin de ronde et de retour, autour des magasins (Costs NightNoStore)
+	routeLook: Vector3?, -- Cantin 09/12 : centre du balayage de la pause en cours
+	routeSweepAt: number?, -- Cantin 09/12 : début de ce balayage
 }
 
 -- Noms du contrat (2.1, 10.4) lus ici.
@@ -780,6 +789,14 @@ end)() :: any
 GuardService._StoreSpeed = (function(): any
 	local ok, result = pcall(function(): any
 		return require((script.Parent :: any).Guard.StoreSpeed)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)() :: any
+-- Cantin 09/12 (Features.NightRoutes / …Dev) : rondes nommées des vigiles de nuit (Guard/NightRoutes). Absent (faux
+-- arbres des bancs plus anciens) : comme avant.
+GuardService._NightRoutes = (function(): any
+	local ok, result = pcall(function(): any
+		return require((script.Parent :: any).Guard.NightRoutes)
 	end)
 	return if ok and type(result) == "table" then result else nil
 end)() :: any
@@ -1495,17 +1512,20 @@ local function computePath(guard: Guard, goal: Vector3)
 	if nav then
 		nav.PathStarted(guard) -- Cantin 06/12 : relevé des recalculs ; demande de recalcul servie
 	end
+	-- Cantin 09/12 (Features.NightRoutes) : ronde et retour d'un vigile de route, autour des magasins ; poursuite : guard.path.
+	local routePath = guard.routePath
+	local path = if routePath and (guard.state == "Patrol" or guard.state == "Return") then routePath else guard.path
 	task.spawn(function()
 		local ok = pcall(function()
-			guard.path:ComputeAsync(start, goal)
+			path:ComputeAsync(start, goal)
 		end)
 		guard.computing = false
 		if not guard.alive or guard.pathToken ~= token then
 			return
 		end
-		local success = ok and guard.path.Status == Enum.PathStatus.Success
+		local success = ok and path.Status == Enum.PathStatus.Success
 		if success then
-			local waypoints = guard.path:GetWaypoints()
+			local waypoints = path:GetWaypoints()
 			guard.waypoints = waypoints
 			guard.waypointIndex = firstWaypoint(waypoints, guard.root.Position)
 			guard.pathFailures = 0
@@ -1599,6 +1619,13 @@ end
 local function followPath(guard: Guard, goal: Vector3, lookahead: boolean?)
 	local waypoints = guard.waypoints
 	if waypoints == nil then
+		-- Cantin 09/12 (Features.NightRoutes) : vigile de route sans chemin, ronde ou retour : jamais tout droit dans un magasin.
+		if guard.routePath and (guard.state == "Patrol" or guard.state == "Return") and GuardService._NightRoutes
+			and GuardService._NightRoutes.Crosses(guard.root.Position, goal + Vector3.new(0, guard.rootHeight, 0))
+		then
+			stop(guard)
+			return
+		end
 		GuardService._NavMove(guard, goal) -- coupé : moveTo(guard, goal), tout droit
 		return
 	end
@@ -4378,7 +4405,8 @@ local function startPatrol(guard: Guard, now: number)
 	end
 	guard.anims:Stop("Run")
 	guard.anims:Stop("Tired")
-	if #guard.patrol > 1 then
+	-- Cantin 09/12 (Features.NightRoutes) : un poste loin de son point y marche aussi (Walk coupée à l'arrivée).
+	if #guard.patrol > 1 or (guard.route ~= nil and #guard.patrol == 1 and flat(guard.patrol[1] - guard.root.Position).Magnitude > ARRIVE_DISTANCE) then
 		playGait(guard, "Walk")
 	else
 		guard.anims:Stop("Walk")
@@ -4388,7 +4416,8 @@ end
 -- Point suivant de l'aller-retour ; le calcul de chemin en cours est périmé.
 local function nextPatrolPoint(guard: Guard, now: number)
 	local count = #guard.patrol
-	if count > 1 and guard.kind == "Day" then
+	-- Cantin 09/12 (Features.NightRoutes) : route « Loop » d'un vigile de nuit, en boucle aussi.
+	if count > 1 and (guard.kind == "Day" or (guard.route ~= nil and guard.route.mode == "Loop")) then
 		guard.patrolIndex = guard.patrolIndex % count + 1 -- a518 (L-438) : le tour du magasin, en boucle
 	elseif count > 1 then
 		local index = guard.patrolIndex + guard.patrolStep
@@ -4457,6 +4486,10 @@ local function patrolStep(guard: Guard, now: number)
 			if frame then
 				guard.root.CFrame = frame
 			end
+		elseif guard.routeLook and GuardService._NightRoutes then
+			-- Cantin 09/12 (Features.NightRoutes) : balayage de la lampe autour du cap du point ; le cône suit le LookVector.
+			local dt = if lastStep then math.clamp(now - lastStep, 0, STEER_INTERVAL) else 0
+			guard.root.CFrame = GuardService._NightRoutes.SweepFrame(guard.root.CFrame, guard.routeLook, now - (guard.routeSweepAt or now), dt)
 		end
 		return
 	end
@@ -4478,8 +4511,16 @@ local function patrolStep(guard: Guard, now: number)
 		end
 		guard.patrolPassed = 0
 		stop(guard)
-		if count > 1 then
-			guard.pauseUntil = now + (if day then day.Pause() else Night.PatrolPause)
+		local route: any = guard.route
+		if count > 1 or route then
+			-- Cantin 09/12 (Features.NightRoutes) : vigile de route, pause du point (2 à 3 s, poste : sans fin) et balayage.
+			guard.pauseUntil = now + (if day then day.Pause() elseif route then GuardService._NightRoutes.Pause(route, guard.patrolIndex) else Night.PatrolPause)
+			if route then
+				local fixed = GuardService._NightRoutes.LookAt(route, guard.patrolIndex)
+				local facing = flat(guard.root.CFrame.LookVector)
+				guard.routeLook = fixed or (if facing.Magnitude > 1e-3 then facing.Unit else nil)
+				guard.routeSweepAt = now
+			end
 			guard.anims:Stop("Walk")
 			local store = guard.store
 			local look = if day and store then day.LookPoint(store, position) else nil
@@ -4538,6 +4579,9 @@ local function patrolStep(guard: Guard, now: number)
 		else clearLine(from, to) and clearLine(from - knee, to - knee)
 			and (side == Vector3.zero or (clearLine(from + side, to + side) and clearLine(from - side, to - side)
 				and clearLine(from + side - knee, to + side - knee) and clearLine(from - side - knee, to - side - knee)))
+	if direct and guard.route and GuardService._NightRoutes and GuardService._NightRoutes.Crosses(from, to) then
+		direct = false -- Cantin 09/12 (Features.NightRoutes) : jamais tout droit à travers un magasin, le chemin le contourne
+	end
 	if direct then
 		guard.waypoints = nil
 		moveTo(guard, goal)
@@ -5490,7 +5534,8 @@ local function addFlashlight(model: Model, root: BasePart, beam: Attachment?)
 end
 
 -- Pose le vigile de nuit n° `number` de la zone sur le point `startIndex` de sa ronde. N'attend pas.
-local function spawnNightGuard(zone: number, number: number, points: { Vector3 }, startIndex: number, template: Model, label: string, fallback: boolean)
+-- Cantin 09/12 (Features.NightRoutes) : `route` (Guard/NightRoutes.Route) : vigile de cette route nommée ; nil : comme avant.
+local function spawnNightGuard(zone: number, number: number, points: { Vector3 }, startIndex: number, template: Model, label: string, fallback: boolean, route: any?)
 	local model = template:Clone()
 	model.Name = string.format(NIGHT_CLONE_NAME, zone, number)
 	local scaled = GuardService._Scale ~= nil and GuardService._Scale.Apply(model, true) -- a518 (L-437)
@@ -5512,6 +5557,10 @@ local function spawnNightGuard(zone: number, number: number, points: { Vector3 }
 	local towards = points[startIndex + direction] or start
 	local look = flat(towards - start)
 	local frame = if look.Magnitude > 1e-3 then CFrame.lookAt(start, start + look.Unit) else CFrame.new(start)
+	local postLook: Vector3? = if route and route.mode == "Post" then GuardService._NightRoutes.LookAt(route, 1) else nil
+	if postLook then
+		frame = CFrame.lookAt(start, start + postLook) -- Cantin 09/12 : poste fixe, tourné vers le mur de nuit (ou son Look)
+	end
 	for _, other in nightGuards do
 		if flat(other.root.Position - frame.Position).Magnitude < SPAWN_SPACING * 0.9 then
 			frame += frame.RightVector * SPAWN_SPACING
@@ -5601,6 +5650,18 @@ local function spawnNightGuard(zone: number, number: number, points: { Vector3 }
 		connections = {},
 		alive = true,
 	}
+	if route then
+		-- Cantin 09/12 (Features.NightRoutes) : sa route ; ronde et retour autour des magasins (Costs NightNoStore).
+		guard.route = route
+		guard.routePath = PathfindingService:CreatePath({
+			AgentRadius = agent.AgentRadius,
+			AgentHeight = agent.AgentHeight,
+			AgentCanJump = agent.AgentCanJump,
+			AgentCanClimb = agent.AgentCanClimb,
+			WaypointSpacing = agent.WaypointSpacing,
+			Costs = GuardService._NightRoutes.Costs(agent.Costs),
+		})
+	end
 	table.insert(guard.connections, humanoid.Died:Connect(function()
 		despawn(guard, "mort")
 	end))
@@ -5615,7 +5676,8 @@ local function spawnNightGuard(zone: number, number: number, points: { Vector3 }
 	guard.anims:Play("Idle")
 	table.insert(nightGuards, guard)
 	startPatrol(guard, now)
-	log(`{guard.label} ({label}) en ronde, zone {zone}, {#points} point(s), {chaseSpeedText(guard, nil, `poursuite à {Format.short(guard.speed)}`)}, {sizeText(scale, agent)}`)
+	local routeText = if route then `, route {route.name} ({route.mode})` else ""
+	log(`{guard.label} ({label}) en ronde, zone {zone}{routeText}, {#points} point(s), {chaseSpeedText(guard, nil, `poursuite à {Format.short(guard.speed)}`)}, {sizeText(scale, agent)}`)
 end
 
 -- Conducteurs du camion (L-083 point 3) -----------------------------------------------------------
@@ -6250,12 +6312,20 @@ function GuardService.StartNightPatrol(hooks: NightHooks, window: number?): numb
 	nightHooks = hooks
 	local token = nightToken
 	local points = patrolPoints()
-	type Plan = { zone: number, number: number, start: number }
+	type Plan = { zone: number, number: number, start: number, route: any? }
 	local plans: { Plan } = {}
 	local perZone = math.max(math.floor(Night.GuardsPerZone), 0)
+	-- Cantin 09/12 (Features.NightRoutes / …Dev, Guard/NightRoutes) : rondes nommées ; coupé : nil, comme avant.
+	local routesModule: any = GuardService._NightRoutes
+	local routes: any = if routesModule ~= nil and routesModule.On() then routesModule.Collect(warnOnce, #Zones) else nil
 	for zone = 1, #Zones do
 		local list = points[zone]
-		if list == nil or #list == 0 then
+		local zoneRoutes = if routes then routes[zone] else nil
+		if zoneRoutes ~= nil and #zoneRoutes > 0 then
+			for number, route in zoneRoutes do
+				table.insert(plans, { zone = zone, number = number, start = 1, route = route }) -- un vigile par route
+			end
+		elseif list == nil or #list == 0 then
 			warnOnce(`nopatrol:{zone}`, `zone {zone} : aucun point de ronde (tag {NIGHT_PATROL_TAG}, attribut Zone), pas de vigile de nuit`)
 		else
 			for number = 1, perZone do
@@ -6270,6 +6340,7 @@ function GuardService.StartNightPatrol(hooks: NightHooks, window: number?): numb
 	task.spawn(function()
 		local startedAt = os.clock()
 		local gap = if fixWindow then fixWindow / #plans else 0
+		local volumesSet = false
 		for index, plan in plans do
 			if index > 1 then
 				task.wait()
@@ -6295,7 +6366,19 @@ function GuardService.StartNightPatrol(hooks: NightHooks, window: number?): numb
 				return
 			end
 			local list = points[plan.zone]
-			local ok, err = pcall(spawnNightGuard :: any, plan.zone, plan.number, list, plan.start, template, label, fallback)
+			local route = plan.route
+			if route then
+				-- Cantin 09/12 : sa route ; volumes NightNoStore des magasins posés (ou recalés) avant le premier vigile de route.
+				list = route.points
+				if not volumesSet then
+					volumesSet = true
+					local okVolumes, errVolumes = pcall(routesModule.Volumes)
+					if not okVolumes then
+						warnOnce("nightroutevolumes", `volumes NightNoStore non posés : {errVolumes}`)
+					end
+				end
+			end
+			local ok, err = pcall(spawnNightGuard :: any, plan.zone, plan.number, list, plan.start, template, label, fallback, route)
 			if not ok then
 				warn(`[GuardService] vigile de nuit {plan.number} de la zone {plan.zone} non créé : {err}`)
 			end
