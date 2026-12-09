@@ -20,7 +20,7 @@
 local DeepFreeze = require(script.Parent.DeepFreeze)
 
 local Features = {
-	RobuxShop = false, -- MAJ 1, boutique Robux (5.9) : UI_HUD.RobuxShopButton, MonetizationService, RobuxShopController
+	RobuxShop = true, -- MAJ 1, boutique Robux (5.9) : UI_HUD.RobuxShopButton, MonetizationService, RobuxShopController
 	RobuxShopPreview = true, -- L-071 : avec RobuxShop à false, UI_HUD.RobuxShopButton visible et UI_RobuxShop en vitrine (aucun achat)
 	RobuxCrate = false, -- vague 63 (L-200, L-204) : caisse exclusive de UI_RobuxShop_v2 (Monetization.Crate) ; false = section Crate cachée (contenu et chances pas décidés)
 	RobuxCrateDev = true, -- a294 (validé par Cantin, 21/11) : la caisse exclusive allumée dans le jeu DEV seulement (Config/ProductIds.IsDev, Monetization.Crate.Live), même boutique coupée ; PROD : RobuxCrate seul (false = cachée, invendue)
@@ -447,13 +447,13 @@ local Features = {
 	-- allumé) : catalogue d'objets v3 (Config/Items : objets drôles, modèles de L-339, boucles Animations/Boucle jouées
 	-- par ItemLoopController) ; les objets des profils sont renommés au chargement (DataService, Items.V2ToV3), et
 	-- remis en v2 si l'interrupteur est recoupé. Interrupteur PROD (partout) : false ; false = catalogue v2, comme avant.
-	ItemsV3 = false,
+	ItemsV3 = true,
 	-- a429 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev), comme les autres nouveautés.
 	ItemsV3Dev = true,
 	-- a481 (Cantin, 25/11) : nœuds OfflineTime1 et OfflineTime2 de l'arbre de compétences achetables, +30 min de gains
 	-- hors ligne chacun (Config/Offline.CapHours, 5 h au plus, 3 h avec la table 2 de l'économie, a515 ; plafond appliqué par OfflineService). Interrupteur PROD
 	-- (partout) : false (règle C2 : pas encore de test humain) ; false = tuiles « Soon », plafond de base pour tous (Config/Offline.MaxHours).
-	SkillOfflineTime = false,
+	SkillOfflineTime = true,
 	-- a481 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev), comme les autres nouveautés.
 	SkillOfflineTimeDev = true,
 	-- a446 (L-305, L-344, Clément 23/11 et 24/11) : contours « façon BD » sur ce qui est interactif (Config/Outlines,
@@ -585,7 +585,7 @@ local Features = {
 	-- a476 (L-374, Clément 25/11) : tuile BoxLuck de l'arbre de compétences achetable, chance des colis ouverts par le
 	-- joueur × Effects[niveau] (Config/SkillTree, Shared/OpenLuck). Interrupteur PROD (partout) : false (règle C2 : pas
 	-- encore de test humain) ; false = tuile « Soon », aucun effet (un niveau acheté en DEV ne compte pas).
-	SkillBoxLuck = false,
+	SkillBoxLuck = true,
 	-- a476 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev), comme les autres nouveautés.
 	SkillBoxLuckDev = true,
 	-- a476 (L-375) : chance du serveur en Robux, produits ServerLuck2, 4 et 8 (Config/Monetization.ServerLuck, codée par
@@ -725,14 +725,14 @@ local Features = {
 	-- nombres dans la table active, aucun service ne lit cet interrupteur. Interrupteur PROD (partout) : false (règle
 	-- C2 : pas encore de test humain) ; false = la table 1, l'économie d'avant, intacte. Pas dans LiveFeatures.Hot :
 	-- une clé Feature_EconomyBT du Creator Hub est prise au prochain serveur.
-	EconomyBT = false,
+	EconomyBT = true,
 	-- a486 : la même chose allumée dans le jeu DEV seulement (game.GameId = DevGameId, Config/Economy.IsDev) ; le jeu
 	-- DEV lit alors un store de profils neuf (Economy, DevStoreName de la table 2 : profils DEV remis à zéro).
 	EconomyBTDev = true,
 	-- a486 (Cantin, 25/11) : la renaissance avec la table 2 de l'économie. false partout, DEV compris : avec la table 2
 	-- la renaissance est coupée (montants à resimuler), quel que soit Features.Rebirth (Config/Rebirths.Enabled). Avec
 	-- la table 1, Features.Rebirth garde seul son effet.
-	RebirthBT = false,
+	RebirthBT = true,
 	-- Cantin (06/12) : la renaissance avec la table 2, allumée dans le jeu DEV (et TEST, Config/Economy.IsDev) seulement,
 	-- avec les montants recalculés pour la règle « seul l'argent part » (L-545 ; Config/Economy, RebirthCash de la table 2
 	-- du poids V2 : variante A, 250Qa à 300Qi). Lu par Config/Economy seul (Economy.RebirthAllowed), au chargement, comme
@@ -743,7 +743,7 @@ local Features = {
 	-- colis les taux du ×8 et du ×10 sont multipliés par elle (pris sur le ×1) et le ×N tiré aussi ; la chance du
 	-- serveur augmente en plus la rareté des colis mis en rayon, les mutations d'effet et, avec la chance personnelle,
 	-- la roue. Indépendant de EconomyBT. Interrupteur PROD (partout) : false (règle C2) ; false = la chance d'a476.
-	LuckModelV2 = false,
+	LuckModelV2 = true,
 	-- a486 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev), comme les autres nouveautés.
 	LuckModelV2Dev = true,
 	-- Cantin (07/12 : « laisse le ×3 Luck en attente de décision explicite ») : avec la boutique Robux ET LuckModelV2
@@ -771,7 +771,7 @@ local Features = {
 	-- remis à l'échelle (Config/Economy, TABLE_2_WEIGHT_V2). Lu par Config/Economy seul (Economy.WeightIncomeV2), au
 	-- chargement, et seulement avec la table 2 : avec la table 1 (PROD), rien ne change. Interrupteur PROD : false (règle
 	-- C2) ; false = le poids d'aujourd'hui (racine cubique) et les prix de la table 2 d'aujourd'hui.
-	WeightIncomeV2 = false,
+	WeightIncomeV2 = true,
 	-- a513 : la même chose allumée dans le jeu DEV et le jeu TEST seulement (Config/Economy.IsDev).
 	WeightIncomeV2Dev = true,
 	-- a528 (Cantin, 28/11 ; rappelé le 07/12 : « les 10 000 kg, ce n'est plus un cap, c'est infini ») : le TIRAGE du poids
@@ -786,7 +786,7 @@ local Features = {
 	-- Cosmic et s'écrit en K, M, B, partout (Shared/ItemWeight) ; la taille du modèle reste plafonnée
 	-- (Weight.MaxVisualScale). Lu par Config/Weight (Weight.Tail).
 	-- Interrupteur PROD : false (règle C2) ; false = le tirage et l'admin donnent 10 000 kg au plus, comme avant.
-	WeightTail = false,
+	WeightTail = true,
 	-- a528 : la même chose allumée dans le jeu DEV et le jeu TEST seulement (Config/GameEnv.IsDevLike).
 	WeightTailDev = true,
 	-- Cantin 28/11, variante A : la courbe de la taille Config/Weight.ScaleCurve passe à ×5 à 100 kg, ×12 à 500 kg, ×20 à
@@ -808,7 +808,7 @@ local Features = {
 	-- boîte (tombé au sol, posé au sol : reprise et vol), invite au point de la boîte le plus proche du perso.
 	-- Interrupteur PROD : false (règle C2) ; false = tout comme avant (courbe ×16, porté au plus ×16, invite au centre,
 	-- place de fin d'avant).
-	HugeWeightSize = false,
+	HugeWeightSize = true,
 	-- Cantin 28/11 : la même chose allumée dans le jeu DEV et le jeu TEST seulement (Config/GameEnv.IsDevLike).
 	HugeWeightSizeDev = true,
 	-- Cantin (06/12 : « il faut mettre en place le poids pour tous les colis du jeu, ils sont oubliés dans certains
@@ -832,7 +832,7 @@ local Features = {
 	-- chance personnelle (×3 Luck) ; la chance tirée à l'ouverture (×1 à ×10) multiplie ensuite ce total (×4 tiré avec
 	-- ×5 de bonus = ×20). Shared/OpenLuck (Combine, Bought). Indépendant de WeightIncomeV2. Interrupteur PROD : false
 	-- (règle C2) ; false = les bonus multipliés, comme avant.
-	LuckAdditive = false,
+	LuckAdditive = true,
 	-- a513 : la même chose allumée dans le jeu DEV et le jeu TEST seulement (Config/ProductIds.IsDev).
 	LuckAdditiveDev = true,
 	-- a440 (lot 6 du check-up a417, R13 ; décision C1 de Cantin, 24/11 : « colis de zone partout ») : plus de types de
@@ -842,7 +842,7 @@ local Features = {
 	-- allumé comme coupé ; aucune migration de profil (aucun colis typé n'y reste). Interrupteur PROD (partout) : false
 	-- (règle C2 : pas encore de test humain) ; false = les types et leurs tables (Balance.Heist.BoxTiers,
 	-- Rarities.BoxOdds), comme avant.
-	ZoneBoxEverywhere = false,
+	ZoneBoxEverywhere = true,
 	-- a440 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev), comme les autres nouveautés.
 	ZoneBoxEverywhereDev = true,
 	-- a459 (L-354, Clément 24/11) ; a459b, a459c (L-367, règle finale de Cantin 25/11) : sur un présentoir, la vraie taille
@@ -1069,7 +1069,7 @@ local Features = {
 	MovingKickSwapDev = true,
 	-- 01/12 (L-578, L-579, L-581, Clément : 21 armes au lieu de 7) : les 12 armes intermédiaires de Config/Tools (New) dans
 	-- la boutique d'armes. Éteint : les 7 armes d'avant. Éteint en PROD (décision C2).
-	WeaponsV2 = false,
+	WeaponsV2 = true,
 	-- La même chose allumée dans le jeu DEV et TEST seulement (Config/GameEnv.IsDevLike).
 	WeaponsV2Dev = true,
 	-- Règle de Cantin (29/11) : une fois la capture confirmée par le serveur (vigile de jour ou de nuit, policier, conducteur :
@@ -1174,7 +1174,7 @@ local Features = {
 	-- (Config/TreadmillFX.Casino, TreadmillFxController). Lu au chargement de Config/Upgrades : pris au prochain serveur.
 	-- Interrupteur PROD (partout) : false (règle C2 : pas encore de test humain, T-496) ; false = la liste des 11 tapis
 	-- d'avant, exactement.
-	TreadmillCasino = false,
+	TreadmillCasino = true,
 	-- L-539 : la même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
 	TreadmillCasinoDev = true,
 	-- L-441, L-538 (Cantin 28/11, variante B) : à l'ouverture d'un colis de rayon de magasin PNJ, la luck (« ×N LUCK ») et
@@ -1221,7 +1221,7 @@ local Features = {
 	-- RewardService, attribut RewardDayCash<N> ; boost : « ×2 Cash 15m » ; une boîte garde son nom) et StreakLine
 	-- (« Day 7 in N days! », cachée le jour 7). Interrupteur PROD (partout) : false (règle C2 : pas encore de test humain) ;
 	-- false = aucun attribut RewardDayCash, textes et StreakLine de Clément, exactement comme avant.
-	RewardsRealGain = false,
+	RewardsRealGain = true,
 	-- L-549 : la même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
 	RewardsRealGainDev = true,
 	-- 29/11 (Cantin : Grab part au Triggered, avant la réponse du serveur) : prise d'un objet du rayon refusée par le
@@ -1264,7 +1264,7 @@ local Features = {
 	-- RebirthController laisse alors la ligne KeepList.Row1 de Clément). Avec la table 2 de l'économie, la renaissance
 	-- reste coupée tant que RebirthBT est false. Éteint en PROD (décision C2) ; false = la renaissance d'avant (3 objets
 	-- gardés, le reste remis à zéro), exactement.
-	RebirthKeepAll = false,
+	RebirthKeepAll = true,
 	-- L-545 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	RebirthKeepAllDev = true,
 	-- Cantin (08/12) : à la renaissance tout le solde d'argent part (RebirthService, SpendCash(data.Cash)), pas seulement le
@@ -1314,7 +1314,7 @@ local Features = {
 	-- L-577 (Clément, 01/12) : récompenses du jour v2 (Config/Rewards.DailyV2) : J2 = le colis Épique, J7 = colis de zone NextZone (a598), J5 = une
 	-- arme (Kind « Tool », V0 Sledgehammer ; déjà possédée : son prix en argent, Rewards.ToolOwnedCash). RewardService et
 	-- RewardsController lisent Rewards.Daily. Éteint en PROD (décision C2) ; false = le calendrier d'avant, exactement.
-	RewardsV2 = false,
+	RewardsV2 = true,
 	-- L-577 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	RewardsV2Dev = true,
 	-- a599 (Cantin, 02/12 : « les vigiles restent parfois bloqués ») : le rideau (`Shutter`) et la porte (`Door`) de chaque
@@ -1345,7 +1345,7 @@ local Features = {
 	-- message Notify juste après le premier objet exposé, quand l'étape « exposer » du tuto est passée : le prochain cadeau
 	-- du calendrier pour ce joueur et quand il est disponible (« now », après le tuto, « tomorrow »). L'écran UI_Rewards
 	-- reste fermé. Profil : champ facultatif GiftPreview. Éteint en PROD (décision C2) ; false = rien, exactement comme avant.
-	GiftPreview = false,
+	GiftPreview = true,
 	-- a598 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	GiftPreviewDev = true,
 	-- a598 (Cantin, 02/12) : événement custom RetryAfterCatch (TelemetryService) : après une capture déjà comptée
@@ -1367,7 +1367,7 @@ local Features = {
 	-- possédés. Profil sans le champ : initialisé une fois au chargement (objets AntiTheft, sinon ZonesReached, sinon zone
 	-- 1 ; transition validée par Cantin le 02/12). Avec RewardsV2, J7 = colis de zone NextZone. Éteint en PROD (décision C2) ; false =
 	-- rien d'écrit, l'ancienne référence pour tous, exactement comme avant.
-	HeistZoneReference = false,
+	HeistZoneReference = true,
 	-- a598 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	HeistZoneReferenceDev = true,
 	-- L-608 (Clément, 03/12 : « une zone en cercle autour du treadmill […] pour sortir, il faut sauter ») : zone de montée
@@ -1661,7 +1661,7 @@ local Features = {
 	-- 2 : cadre qui suit la cible à l'écran et respire), objectif en une seule ligne dans UI_Tutorial.Bubble.Label (plus de
 	-- liste Tasks) et « Done! » en vert à chaque étape passée. Étapes, serveur et textes inchangés. Éteint en PROD
 	-- (décision C2) ; false = le tuto d'avant, intact.
-	TutorialV2 = false,
+	TutorialV2 = true,
 	-- L-603 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialV2Dev = true,
 	-- Décision de Cantin (05/12 : « on ne va plus donner d'argent pour aider à acheter l'arme car il va devoir acheter
