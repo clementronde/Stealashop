@@ -149,6 +149,8 @@ local LiveFeatures = {
 		SilentFailFixDev = true,
 		ServerLuckKeep = true, -- 09/12 : Shared/ServerLuckKeep.On, à chaque arrêt du serveur et à chaque chargement de profil (serveur seulement)
 		ServerLuckKeepDev = true,
+		StealSaveVictimFirst = true, -- Cantin 09/12 : PvPService, à chaque dépôt d'un objet volé (serveur seulement)
+		StealSaveVictimFirstDev = true,
 	} ::{ [string]: boolean },
 	-- Qui peut se servir de la commande d'admin : la même règle que le panneau admin (AdminService.IsAdmin, réglée
 	-- dans Config/Admin : tout le monde en Studio, Admin.UserIds, rang Admin.MinGroupRank du groupe du studio) ; pas

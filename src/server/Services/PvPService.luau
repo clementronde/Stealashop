@@ -66,6 +66,9 @@
 -- automatique, jusqu'à 5 min plus tard). Seul un arrêt brutal du serveur pendant ces deux écritures
 -- pourrait encore laisser un doublon ou une perte (deux clés DataStore, aucune transaction possible) ;
 -- l'uid reste le même chez le voleur : un doublon se repère.
+-- Cantin 09/12 (Features.StealSaveVictimFirst / …Dev, PvP/VictimFirst) : la victime écrite et confirmée avant le
+-- voleur, dans une file à part ; un arrêt brutal ne laisse plus qu'une perte pour le voleur (hors sauvegarde
+-- automatique du voleur pendant l'attente).
 -- Contrôle du dépôt (9.6, V0 proposé, absent du doc) : la distance de la prise au dépôt, à l'horizontale, ne
 -- peut pas dépasser ce qu'un porteur parcourt dans ce temps, poussé compris (le voleur porte à vitesse fixe,
 -- 2026-11-13 : Balance.Carry.StolenItemWalkSpeed × AntiCheat.CarrierPushFactor, plus ESCAPE_MARGIN s ;
@@ -1083,6 +1086,45 @@ local function intactDoorEject(): boolean
 	return not (EjectFeatures.NoIntactDoorEject == true or (EjectFeatures.NoIntactDoorEjectDev == true and ejectInDevGame))
 end
 
+-- Cantin 09/12 (« victime d'abord ») : Features.StealSaveVictimFirst partout, ou StealSaveVictimFirstDev dans le jeu DEV
+-- (mêmes modules qu'au-dessus), relu à chaque dépôt. File de sauvegarde des vols (PvP/VictimFirst), créée au premier
+-- dépôt ; require protégé : sans le module ou sans DataService.SavedState (faux arbres des bancs), éteint, comme avant.
+local function victimFirstOn(): boolean
+	return EjectFeatures.StealSaveVictimFirst == true
+		or (EjectFeatures.StealSaveVictimFirstDev == true and ejectInDevGame)
+end
+local victimFirst: any = nil -- la file, false si indisponible
+local function victimFirstQueue(): any
+	if victimFirst == nil then
+		victimFirst = false
+		local folder = script.Parent:FindFirstChild("PvP")
+		local module = if folder then folder:FindFirstChild("VictimFirst") else nil
+		local ok, result = pcall(function(): any
+			return if module ~= nil and module:IsA("ModuleScript") then (require :: any)(module) else nil
+		end)
+		local savedState = (DataService :: any).SavedState
+		if ok and type(result) == "table" and type(savedState) == "function" then
+			victimFirst = (result :: any).New({
+				savedState = savedState,
+				save = DataService.Save,
+				clock = os.clock,
+				wait = function(seconds: number)
+					task.wait(seconds)
+				end,
+				spawn = function(fn: () -> ())
+					task.spawn(fn)
+				end,
+				warn = function(message: string)
+					warn(message)
+				end,
+			})
+		else
+			warn(`[PvPService] PvP/VictimFirst indisponible ({if ok then "module ou SavedState absent" else result}) : sauvegardes du vol comme avant`)
+		end
+	end
+	return if victimFirst then victimFirst else nil
+end
+
 local function ejectStep()
 	for _, plot in PlotService.GetPlots() do
 		-- Parcelle libre comprise : ses murs et sa porte sont solides pour tous, on y serait enfermé.
@@ -1311,14 +1353,22 @@ local function deposit(theft: Theft, root: BasePart)
 	else
 		notify(thief, string.format(MESSAGES.StolenToInventory, name), "Info")
 	end
-	-- Les deux sauvegardes tout de suite (la victime d'abord), plutôt qu'à la sauvegarde automatique :
-	-- seul un arrêt brutal du serveur pendant ces deux écritures pourrait encore créer un écart.
+	-- Les deux sauvegardes tout de suite, plutôt qu'à la sauvegarde automatique. Éteint : lancées ensemble (chacune dans
+	-- sa tâche, ordre non garanti) ; un arrêt brutal du serveur entre les deux peut créer un écart. Cantin 09/12
+	-- (StealSaveVictimFirst) : la victime écrite et confirmée avant le voleur, dans une file à part (PvP/VictimFirst).
+	local queue = if victimFirstOn() then victimFirstQueue() else nil
 	if victim then
 		notify(victim, string.format(MESSAGES.Robbed, thief.DisplayName, name), "Alert")
 		Announce.steal(thief, victim, theft.ItemId, Format.income(theft.Payload.Income)) -- a254 : aux autres joueurs
-		DataService.Save(victim)
+		if queue == nil then
+			DataService.Save(victim)
+		end
 	end
-	DataService.Save(thief)
+	if queue then
+		queue.Push(victim, thief, theft.Uid)
+	else
+		DataService.Save(thief)
+	end
 	local where = if slot then `présentoir {slot}` else "inventaire"
 	if victim then
 		log(`{thief.Name} a volé {theft.ItemId} ({theft.Uid}) à {victim.Name} : {where}`)
