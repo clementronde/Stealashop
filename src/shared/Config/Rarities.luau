@@ -279,10 +279,9 @@ local ZONE_ODDS: ZoneOdds = {
 -- Les zones 3 à 6 ne changent pas. Catalogue v2 : la table plus haut, telle quelle.
 if CATALOG_V3 then
 	ZONE_ODDS[1] = { Common = 97, Uncommon = 3 }
-	-- L-648 (V0 de Cantin, 08/12, à confirmer en jeu) : la zone 2 devient le port pirate, avec un Épique (le Kraken) ;
-	-- « la même que d'habitude » : Commun et Peu commun inchangés, l'Épique à 0,1 pris sur le Rare (1,2 → 1,1), le
-	-- minimum pour que le Kraken existe.
-	ZONE_ODDS[2] = { Common = 74, Uncommon = 24.8, Rare = 1.1, Epic = 0.1 }
+	-- L-648 puis Cantin 09/12 : la zone 2 (port pirate) garde exactement les chances de l'ancienne zone 2, sans Épique
+	-- (la V0 du 08/12, Rare 1,1 et Épique 0,1 pour le Kraken, est abandonnée ; le Kraken passe Rare, Config/Items).
+	ZONE_ODDS[2] = { Common = 74, Uncommon = 24.8, Rare = 1.2 }
 end
 
 -- [zone] = raretés de la zone, de la plus basse à la plus haute (List) ; [zone][RarityId] = true.

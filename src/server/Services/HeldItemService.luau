@@ -259,8 +259,21 @@ local function measure(model: Model, frame: CFrame, visibleOnly: boolean?): (Vec
 	return (low + high) / 2, high - low
 end
 
--- Prise en main (Config/HeldItem) : où va le centre de l'objet, dans le repère de la main.
-local function gripOf(size: Vector3): CFrame
+-- Objet tenu à deux mains (animation HoldItem) : même règle qu'AnimationController.NeedsTwoHands (attribut Weight du
+-- modèle, sinon sa taille MutationSize ; noms et tailles comme là-bas).
+local TWO_HAND_SIZES: { [string]: boolean } = { Big = true, Huge = true, Colossal = true, Titan = true, Cosmic = true }
+local function twoHandsOf(model: Model): boolean
+	local weight = model:GetAttribute(WeightConfig.Attribute)
+	if type(weight) == "number" then
+		return weight >= WeightConfig.TwoHandsFrom
+	end
+	local size = model:GetAttribute("MutationSize")
+	return type(size) == "string" and TWO_HAND_SIZES[size] == true
+end
+
+-- Prise en main (Config/HeldItem) : où va le centre de l'objet, dans le repère de la main. `twoHands` : pose HoldItem
+-- (HoldPitch, HoldRoll au lieu de Pitch, Roll).
+local function gripOf(size: Vector3, twoHands: boolean?): CFrame
 	local large = math.max(size.X, size.Y, size.Z) > HeldItem.LargeSize
 	local offset = Vector3.new(
 		if large then -HeldItem.LargeCenterShift else 0,
@@ -275,7 +288,10 @@ local function gripOf(size: Vector3): CFrame
 	local yaw = CFrame.Angles(0, math.rad(HeldItem.Yaw), 0)
 	if HeldItem.Level then
 		-- a531 (L-500) : même place, objet tourné sur son centre de Pitch (axe X de la main) puis de Roll (axe -Z).
-		local level = CFrame.Angles(math.rad(HeldItem.Pitch), 0, 0) * CFrame.Angles(0, 0, -math.rad(HeldItem.Roll))
+		-- 09/12 : valeurs mesurées sur la pose réellement jouée (ToolIdle_Item, ou HoldItem à deux mains ; Config/HeldItem).
+		local pitch = if twoHands == true then HeldItem.HoldPitch else HeldItem.Pitch
+		local roll = if twoHands == true then HeldItem.HoldRoll else HeldItem.Roll
+		local level = CFrame.Angles(math.rad(pitch), 0, 0) * CFrame.Angles(0, 0, -math.rad(roll))
 		return (CFrame.new(offset) * level * yaw):Inverse()
 	end
 	return (CFrame.new(offset) * yaw):Inverse()
@@ -355,7 +371,7 @@ local function buildTool(player: Player, uid: string, entry: ItemEntry): Tool?
 	tool.ToolTip = tool.Name
 	tool.CanBeDropped = false
 	tool.RequiresHandle = true
-	tool.Grip = gripOf(size)
+	tool.Grip = gripOf(size, twoHandsOf(model))
 	tool:SetAttribute(HeldItem.ToolAttribute, uid)
 	-- a469 : le $/s de l'objet, lu par HeldIncomeController chez tous les joueurs (même règle qu'InventoryService :
 	-- rareté, zone et rang de l'objet, mutation et poids compris, sans bonus), arrondi comme lui (a493 :
