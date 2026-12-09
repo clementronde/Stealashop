@@ -69,6 +69,9 @@ local Economy: { [string]: EconomyKind } = {
 	-- WeeklyReward est déjà plus haut (a273, même valeur).
 	TutorialGift = { Flow = "Source", Transaction = "Onboarding" },
 	HeistBonus = { Flow = "Source", Transaction = "Gameplay" },
+	-- Cantin 09/12 (Features.SkillTreeV2, SkillTreeService) : remboursement unique des compétences retirées de l'arbre
+	-- (Walls, Cameras), SKU = Id de la compétence. Type V0 proposé : Gameplay.
+	SkillRefund = { Flow = "Source", Transaction = "Gameplay" },
 }
 
 -- Événements custom (LogCustomEvent) : clé lue par le code = nom envoyé à Roblox.
