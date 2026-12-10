@@ -52,7 +52,7 @@ export type ToolId =
 	| "MagmaHammer"
 
 -- L-562 : famille de tenue en main (animation ToolIdle_<Famille>). ToolIdle_Low et ToolIdle_Hip (L-510) ne servent plus.
-export type IdleFamily = "Shoulder" | "ShoulderGrinder" | "ShoulderBar" | "Item"
+export type IdleFamily = "Shoulder" | "ShoulderGrinder" | "ShoulderBar" | "Item" | "ShipOar" | "Machete" | "TikiClub"
 
 export type Tool = {
 	Id: ToolId,
@@ -94,14 +94,14 @@ local List: { Tool } = {
 	{ Id = "Plunger", Order = 2, DisplayName = "Plunger", Power = 2, Price = 81, TargetZones = { 1, 1 }, HitAnimation = "HitWindow", HitAnimations = { "Hit_Plunger_Stick", "Hit_Plunger_Jab", "Hit_Plunger_Swat" }, Idle = "Shoulder", Asset = "TOOL_Ventouse", New = true },
 	{ Id = "FryingPan", Order = 3, DisplayName = "Frying Pan", Power = 3, Price = 140, TargetZones = { 1, 1 }, HitAnimation = "HitWindow", HitAnimations = { "Hit_Pan_Flat", "Hit_Pan_Overhead", "Hit_Pan_Backhand" }, Idle = "Shoulder", Asset = "TOOL_PoeleAFrire", New = true },
 	{ Id = "Wrench", Order = 4, DisplayName = "Wrench", Power = 5, Price = 300, TargetZones = { 2, 2 }, HitAnimation = "HitWindow", HitAnimations = { "Hit_Light_Overhead", "Hit_Light_Side", "Hit_Light_Backhand" }, Asset = "TOOL_CleAMolette" },
-	{ Id = "Machete", Order = 5, DisplayName = "Machete", Power = 11, Price = 550, TargetZones = { 2, 2 }, HitAnimation = "HitWindow", HitAnimations = { "Hit_Light_Overhead", "Hit_Light_Side", "Hit_Light_Backhand" }, Idle = "Shoulder", Asset = "TOOL_Machette", New = true },
-	{ Id = "TikiClub", Order = 6, DisplayName = "Tiki Club", Power = 22, Price = 950, TargetZones = { 2, 2 }, HitAnimation = "HitWindow", HitAnimations = { "Hit_Crowbar_Overhead", "Hit_Crowbar_Thrust", "Hit_Crowbar_Side" }, Idle = "Shoulder", Asset = "TOOL_MassueTiki", New = true },
+	{ Id = "Machete", Order = 5, DisplayName = "Machete", Power = 11, Price = 550, TargetZones = { 2, 2 }, HitAnimation = "HitWindow", HitAnimations = { "Hit_Light_Overhead", "Hit_Light_Side", "Hit_Light_Backhand" }, Idle = "Machete", Asset = "TOOL_Machette", New = true },
+	{ Id = "TikiClub", Order = 6, DisplayName = "Tiki Club", Power = 22, Price = 950, TargetZones = { 2, 2 }, HitAnimation = "HitWindow", HitAnimations = { "Hit_Crowbar_Overhead", "Hit_Crowbar_Thrust", "Hit_Crowbar_Side" }, Idle = "TikiClub", Asset = "TOOL_MassueTiki", New = true },
 	{ Id = "StoneAxe", Order = 7, DisplayName = "Stone Axe", Power = 47, Price = 1_700, TargetZones = { 2, 2 }, HitAnimation = "HitWindow", HitAnimations = { "Hit_Crowbar_Overhead", "Hit_Crowbar_Thrust", "Hit_Crowbar_Side" }, Idle = "Shoulder", Asset = "TOOL_HacheDePierre", New = true },
 	{ Id = "Crowbar", Order = 8, DisplayName = "Crowbar", Power = 100, Price = 3_100, TargetZones = { 3, 3 }, HitAnimation = "HitWindow", HitAnimations = { "Hit_Crowbar_Overhead", "Hit_Crowbar_Thrust", "Hit_Crowbar_Side" }, Idle = "ShoulderBar", Asset = "TOOL_PiedDeBiche" }, -- V0 proposé (Cantin, 20/11), avant : 80_000
 	{ Id = "Shovel", Order = 9, DisplayName = "Shovel", Power = 180, Price = 6_000, TargetZones = { 3, 3 }, HitAnimation = "HitWindow", HitAnimations = { "Hit_Crowbar_Overhead", "Hit_Crowbar_Thrust", "Hit_Crowbar_Side" }, Idle = "ShoulderBar", Asset = "TOOL_Pelle", New = true },
 	{ Id = "CactusClub", Order = 10, DisplayName = "Cactus Club", Power = 330, Price = 12_000, TargetZones = { 3, 3 }, HitAnimation = "HitWindow", HitAnimations = { "Hit_Crowbar_Overhead", "Hit_Crowbar_Thrust", "Hit_Crowbar_Side" }, Idle = "Shoulder", Asset = "TOOL_MassueCactus", New = true },
 	{ Id = "Pickaxe", Order = 11, DisplayName = "Pickaxe", Power = 600, Price = 23_000, TargetZones = { 3, 3 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Sledge_Overhead", "Hit_Sledge_Side", "Hit_Sledge_Rising" }, Idle = "Shoulder", Asset = "TOOL_Pioche", New = true },
-	{ Id = "ShipOar", Order = 12, DisplayName = "Ship Oar", Power = 1_100, Price = 45_000, TargetZones = { 3, 3 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Sledge_Overhead", "Hit_Sledge_Side", "Hit_Sledge_Rising" }, Idle = "ShoulderBar", Asset = "TOOL_Rame", New = true },
+	{ Id = "ShipOar", Order = 12, DisplayName = "Ship Oar", Power = 1_100, Price = 45_000, TargetZones = { 3, 3 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Sledge_Overhead", "Hit_Sledge_Side", "Hit_Sledge_Rising" }, Idle = "ShipOar", Asset = "TOOL_Rame", New = true },
 	{ Id = "Hammer", Order = 13, DisplayName = "Hammer", Power = 2_000, Price = 88_000, TargetZones = { 4, 4 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Hammer_Chop", "Hit_Hammer_Side", "Hit_Hammer_Backhand" }, Idle = "Shoulder", Asset = "TOOL_Marteau" }, -- V0 proposé (Cantin, 20/11), avant : 4_000_000
 	{ Id = "Anchor", Order = 14, DisplayName = "Anchor", Power = 5_400, Price = 210_000, TargetZones = { 4, 4 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Anchor_Overhead", "Hit_Anchor_Side", "Hit_Anchor_Rising" }, Idle = "Shoulder", Asset = "TOOL_Ancre", New = true },
 	{ Id = "IcePick", Order = 15, DisplayName = "Ice Pick", Power = 15_000, Price = 510_000, TargetZones = { 4, 4 }, HitAnimation = "HitWindow", HitAnimations = { "Hit_Crowbar_Overhead", "Hit_Crowbar_Thrust", "Hit_Crowbar_Side" }, Idle = "Shoulder", Asset = "TOOL_Piolet", New = true },
@@ -175,6 +175,9 @@ local Tools = {
 	-- (HeldItemService ; un objet à deux mains garde HoldItem par-dessus, et toolnone dessous, comme avant).
 	BatIdle = "Shoulder" :: IdleFamily,
 	HeldItemIdle = "Item" :: IdleFamily,
+	-- L-698 (Features.ToolIdleOwnPoses) : famille d'avant pour les 3 armes qui ont leur pose (interrupteur coupé, ou animation
+	-- pas encore posée : repli, Shared/Anim/ToolIdle).
+	IdleFallback = { ShipOar = "ShoulderBar", Machete = "Shoulder", TikiClub = "Shoulder" } :: { [string]: IdleFamily },
 }
 
 export type Tools = typeof(Tools)

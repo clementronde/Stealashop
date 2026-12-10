@@ -128,6 +128,11 @@ Animations.Player = {
 	{ Name = "ToolIdle_ShoulderGrinder", Loop = true, Priority = "Action", UpperBodyOnly = true },
 	{ Name = "ToolIdle_ShoulderBar", Loop = true, Priority = "Action", UpperBodyOnly = true },
 	{ Name = "ToolIdle_Item", Loop = true, Priority = "Action", UpperBodyOnly = true },
+	-- L-698 (Clément 10/12, Features.ToolIdleOwnPoses ; publiées, pas encore posées dans le DEV) : tenue sur l'épaule de la rame, de
+	-- la machette et de la massue tiki. Absentes (ou interrupteur coupé) : la famille d'avant (Config/Tools.IdleFallback).
+	{ Name = "ToolIdle_ShipOar", Loop = true, Priority = "Action", UpperBodyOnly = true },
+	{ Name = "ToolIdle_Machete", Loop = true, Priority = "Action", UpperBodyOnly = true },
+	{ Name = "ToolIdle_TikiClub", Loop = true, Priority = "Action", UpperBodyOnly = true },
 } :: { Anim }
 
 -- 5 animations dans chaque modèle de vigile, de jour comme de nuit (mêmes noms) ; plus PickUp pour les vigiles de

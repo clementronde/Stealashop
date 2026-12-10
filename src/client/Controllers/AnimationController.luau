@@ -74,6 +74,7 @@ end)()
 type ToolIdleApi = {
 	on: () -> boolean,
 	nameFor: (tool: Instance, twoHands: boolean) -> string?,
+	fallbackFor: (name: string) -> string?,
 }
 local toolIdle: ToolIdleApi? = (function(): ToolIdleApi?
 	local module = AnimFolder:FindFirstChild("ToolIdle")
@@ -415,9 +416,21 @@ local function applyToolIdle()
 	if api and tool and api.on() then
 		local name = api.nameFor(tool, AnimationController.NeedsTwoHands(character))
 		local folder = playerFolder
-		local anim = if name and folder then folder:FindFirstChild(name) else nil
-		if anim and anim:IsA("Animation") and anim.AnimationId ~= "" then
-			wanted = anim.AnimationId
+		-- L-698 : pose propre absente (pas encore posée) = la famille d'avant, puis toolnone.
+		local candidates: { string } = {}
+		if name then
+			table.insert(candidates, name)
+			local old = api.fallbackFor(name)
+			if old then
+				table.insert(candidates, old)
+			end
+		end
+		for _, candidate in candidates do
+			local anim = if folder then folder:FindFirstChild(candidate) else nil
+			if anim and anim:IsA("Animation") and anim.AnimationId ~= "" then
+				wanted = anim.AnimationId
+				break
+			end
 		end
 	end
 	if current.AnimationId == wanted then
