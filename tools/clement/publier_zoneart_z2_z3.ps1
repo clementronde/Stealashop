@@ -6,6 +6,9 @@
 #
 #   pwsh -File "C:\Users\Charment\Documents\Stealashop\tools\clement\publier_zoneart_z2_z3.ps1"
 #
+# Une seule image (la ligne de la CSV est remplacee, l'autre est gardee) :
+#   pwsh -File "C:\Users\Charment\Documents\Stealashop\tools\clement\publier_zoneart_z2_z3.ps1" -Seulement ZoneArt_Z2
+#
 # Rejouable : une image dont l'ID est deja dans le CSV n'est pas renvoyee ; une operation restee en attente est
 # seulement relue. A la fin, le script ecrit relever_image_zoneart.luau a cote des PNG : a lancer en Edit dans Studio (LAB,
 # lecture seule), il charge chaque Decal publie et affiche l'ID de son image (rbxassetid://...). Ces deux valeurs se collent
@@ -13,7 +16,8 @@
 param(
     [string]$Dossier = "C:\Users\Charment\Documents\StealAShop-Art\Publication\2026-12-10_ZoneArt_Z2_Z3",
     [string]$Csv = "C:\Users\Charment\Documents\StealAShop-Art\Publication\2026-12-10_ZoneArt_Z2_Z3\zoneart_ids.csv",
-    [string]$GroupId = "207192094"
+    [string]$GroupId = "207192094",
+    [string]$Seulement = ""   # "ZoneArt_Z2" ou "ZoneArt_Z3" : ne publie que celle-la (une nouvelle publication, ID remplace)
 )
 
 $images = @("ZoneArt_Z2", "ZoneArt_Z3")
@@ -21,9 +25,14 @@ foreach ($nom in $images) {
     if (-not (Test-Path (Join-Path $Dossier "$nom.png"))) { Write-Host "Image introuvable : $Dossier\$nom.png" -ForegroundColor Red; exit 1 }
 }
 
+if ($Seulement -ne "" -and ($images -notcontains $Seulement)) { Write-Host "-Seulement doit valoir ZoneArt_Z2 ou ZoneArt_Z3 (recu : $Seulement)" -ForegroundColor Red; exit 1 }
+$aPublier = if ($Seulement -ne "") { @($Seulement) } else { $images }
+
 # Etat connu : une ligne par image (ItemId, AssetId, Operation).
 $etat = @{}
 if (Test-Path $Csv) { Import-Csv $Csv | ForEach-Object { $etat[$_.ItemId] = $_ } }
+# Avec -Seulement : l'ancien ID de cette image est oublie (la ligne est remplacee par la nouvelle publication).
+if ($Seulement -ne "") { $etat.Remove($Seulement) }
 
 function Noter-Tout {
     $lignes = foreach ($nom in $images) {
@@ -34,7 +43,7 @@ function Noter-Tout {
 }
 
 $besoinCle = $false
-foreach ($nom in $images) { if (-not ($etat[$nom] -and $etat[$nom].AssetId)) { $besoinCle = $true } }
+foreach ($nom in $aPublier) { if (-not ($etat[$nom] -and $etat[$nom].AssetId)) { $besoinCle = $true } }
 
 $client = $null
 if ($besoinCle) {
@@ -58,7 +67,9 @@ function Lire-Operation([string]$opId) {
 }
 
 $ids = @{}
-foreach ($nom in $images) {
+# Les images non republiees gardent leur ID de la CSV.
+foreach ($nom in $images) { if ($aPublier -notcontains $nom -and $etat[$nom] -and $etat[$nom].AssetId) { $ids[$nom] = $etat[$nom].AssetId } }
+foreach ($nom in $aPublier) {
     $e = $etat[$nom]
     if ($e -and $e.AssetId) { $ids[$nom] = $e.AssetId; Write-Host "deja publiee : $nom -> $($e.AssetId)"; continue }
     if ($e -and $e.Operation) {
