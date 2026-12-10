@@ -733,6 +733,7 @@ local coll = Instance.new("Folder")
 coll.Name = "Collision_Coque"
 for _, w in MURS do
 	local nom, x0, x1, y0, y1, z0, z1 = table.unpack(w)
+	if z1 - z0 <= 0 then continue end -- 10/12 : Facade_Haut (35,04 -> 26) aurait une hauteur negative ; la vitre monte plus haut que les murs, rien a poser au-dessus
 	-- profondeur y : le Sud va vers -z
 	boite(coll, "Mur_" .. nom, XC + (x0 + x1) / 2, STREET_Y + (z0 + z1) / 2, WP.Z - (y0 + y1) / 2, x1 - x0, z1 - z0, y1 - y0)
 end
