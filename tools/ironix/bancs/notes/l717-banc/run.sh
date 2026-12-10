@@ -24,5 +24,5 @@ for z in 4 5 6; do
 done
 old=$(grep -rnE '"(Bijouterie|Horlogerie|Banque|SalleDesCoffres|GalerieDArt|Antiquaire)"' "$R/src" | grep -vE ':[0-9]+:\s*--' | wc -l)
 check "$([ "$old" = 0 ] && echo ok)" "plus aucun ancien StoreId dans src/ ($old)"
-echo "banc l717 (StoreIds des zones 4 a 6) : $n verification(s), $fail echec(s)"
+echo "banc l717 (StoreIds des zones 4 a 6) : $n vérification(s), $fail échec(s)"
 [ "$fail" = 0 ]
