@@ -47,6 +47,11 @@
 -- laisse la place à la cinématique dans la même image (handOverPick : ni la caméra ni le HUD ne reviennent au jeu entre
 -- les deux, le colis ne ressaute pas, le compteur continue jusqu'à la luck finale). Jamais de révélation ni de RevealDone
 -- pour elle. Interrupteur coupé : aucun RevealPick, rien ne change.
+-- L-706 (VFX-005 ; Features.UnboxRevealGrow / UnboxRevealGrowDev ; Reveal/RevealGrow, Reveal/GrowPlan, Config/Unbox.
+-- RevealVfx) : avec la nouvelle ouverture, la révélation « façon œuf » : effets FX_Unbox_* (ambiance, colonnes de couleur à
+-- chaque montée de rareté et au Reveal), poids de BB_Reveal monté par étapes entre Grow et Top (ressort de l'objet,
+-- paliers 99 → 100 et 999 → 1 000, halo or), classe de taille à Top (BB_Reveal.SizeClass, Rarity réduite). Poids et
+-- rareté du serveur. Coupé : comme avant.
 --
 -- API (client, pour un banc ou la barre de commande) :
 --   RevealController.Play(payload)  joue une scène comme RevealStarted (payload = table aux noms du contrat)
@@ -101,6 +106,44 @@ end
 -- marqueur Reveal, « Done » lance l'étape Grow<Classe> d'avant. Sans plan (interrupteur coupé) ou module absent
 -- (arbre d'un banc) : rien ne change.
 local UnboxConfig = require(Config:WaitForChild("Unbox"))
+-- L-706 (VFX-005 ; Features.UnboxRevealGrow / UnboxRevealGrowDev, lu au début de chaque cinématique) : la révélation
+-- « façon œuf » après l'ouverture (Reveal/RevealGrow, Reveal/GrowPlan, Config/Unbox.RevealVfx) : effets FX_Unbox_* aux
+-- moments de l'ouverture (ctx.Vfx de Reveal/Unbox), poids de BB_Reveal qui monte par étapes entre Grow et Top (ressort de
+-- l'objet), classe de taille à Top. Seulement avec la nouvelle ouverture (plan), jamais pour une scène de crochetage.
+-- Module absent (arbre d'un banc), réglages absents ou interrupteur coupé : la révélation d'avant, exactement.
+local RevealGrow: any = (function(): any
+	local module = RevealFolder:FindFirstChild("RevealGrow")
+	if module == nil or not module:IsA("ModuleScript") or type((UnboxConfig :: any).RevealVfx) ~= "table" then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
+-- L-706 : « animations réduites » (Reveal/Card.Reduced : Settings.VfxReduced ou ReducedMotionEnabled de Roblox).
+local function reducedMotion(): boolean
+	if Card and type(Card.Reduced) == "function" then
+		local ok, reduced = pcall(Card.Reduced)
+		return ok and reduced == true
+	end
+	local ok, value = pcall(function(): any
+		return (game:GetService("GuiService") :: any).ReducedMotionEnabled
+	end)
+	return ok and value == true
+end
+-- L-706 : mot de la classe de taille au marqueur Top (« COLOSSAL! ») : l'étiquette de poids du serveur (Shared/ItemWeight
+-- .SizeMutationFor : Huge, Colossal, Titan, Cosmic ; nom de Config/Mutations) ; nil sous Huge (rien n'est montré).
+local function sizeWord(kg: number): string?
+	local module = Shared:FindFirstChild("ItemWeight")
+	if module == nil or not module:IsA("ModuleScript") or kg <= 0 then
+		return nil
+	end
+	local ok, word = pcall(function(): string?
+		local id = (require(module :: any) :: any).SizeMutationFor(kg)
+		local entry = if type(id) == "string" then (Mutations :: any).SizeById[id] else nil
+		return if entry then `{entry.DisplayNameUpper}!` else nil
+	end)
+	return if ok and type(word) == "string" then word else nil
+end
 local unboxModule = RevealFolder:FindFirstChild("Unbox")
 local planModule = Shared:FindFirstChild("UnboxPlan")
 local Unbox: any = if unboxModule and planModule then require(unboxModule) else nil
@@ -205,6 +248,8 @@ type Scene = {
 	pick: boolean,
 	handed: Handed?, -- L-604 : ce que la scène de crochetage a laissé à cette cinématique (nil : aucune avant elle)
 	preCut: boolean, -- Cantin 08/12 (passe son) : musique déjà coupée avant l'éclatement (MusicController.Silence)
+	grow: any, -- L-706 : état de Reveal/RevealGrow (nil : la révélation d'avant)
+	itemWidth: number, -- L-706 : plus grand côté à plat de l'objet à la taille 1 (studs)
 }
 
 -- L-604 : passage de la scène de crochetage à la cinématique (handOverPick) : place du perso et luck montrée à ce moment
@@ -1053,6 +1098,10 @@ local function showBoard(scene: Scene)
 	-- L-538 : à l'échelle de la zone pour un colis de rayon de magasin PNJ (scaleOf), la même fonction que BB_UnboxOdds.
 	setText(board, "Odds", if UnboxPlan then UnboxPlan.finalOddsText(payload.Plan, scaleOf(payload)) else nil, nil)
 	setText(board, "Income", incomeText(payload), nil)
+	if scene.grow then
+		-- L-706 : SizeClass caché jusqu'à Top, Weight au poids de départ (avant que Card ne lise les lignes visibles).
+		pcall(RevealGrow.Board, scene.grow, board)
+	end
 	if scene.v2 and Card then
 		-- L-568 : NEW! seulement à la première obtention (Index de l'ouvreur au début de la scène) ; carte posée sur le haut
 		-- de l'objet ; lignes montrées une par une (animations réduites : tout d'un coup, comme avant).
@@ -1174,6 +1223,9 @@ local function onLand(scene: Scene)
 	scene.stage = "Hold"
 	scene.holdT = 0
 	scene.shownScale = scene.payload.Scale
+	if scene.grow then
+		pcall(RevealGrow.Land, scene.grow) -- L-706 : l'ambiance s'arrête
+	end
 	if scene.opener then
 		if not scene.doneSent and net then
 			scene.doneSent = true
@@ -1224,6 +1276,21 @@ fire = function(scene: Scene, marker: string)
 				return track:GetTimeOfKeyframe("Top")
 			end)
 			scene.topAt = if ok and type(at) == "number" and at > (scene.growAt :: number) then at else nil
+		end
+		if scene.grow then
+			-- L-706 : étapes du poids réparties de Grow à Top (Top de la piste : son image clé « Top », sinon sa fin ; repli :
+			-- GrowTime de la classe).
+			local window = scene.timeline.Grow.Top - scene.timeline.Grow.Grow
+			if scene.mode == "Anim" and track and track.Length > 0 then
+				local topAt = scene.topAt or track.Length
+				local span = (topAt - (scene.growAt :: number)) / math.max(track.Speed, 1e-3)
+				window = if span > 0 then span else window
+			end
+			pcall(RevealGrow.Grow, scene.grow, window)
+		end
+	elseif marker == "Top" then
+		if scene.grow then
+			pcall(RevealGrow.Top, scene.grow) -- L-706 : classe de taille, poids final
 		end
 	elseif marker == "Explode" then
 		if Logic.breaksCeiling(scene.payload.SizeClass) then
@@ -1425,6 +1492,10 @@ local function updateItem(scene: Scene, dt: number)
 	if scene.mode ~= "Anim" or scene.rig == nil then
 		scene.spin += Reveal.Fallback.Spin * dt
 	end
+	local grow = scene.grow
+	if grow then
+		RevealGrow.Restore(grow) -- L-706 : la forme d'origine avant ScaleTo / PivotTo (sinon la déformation se cumule)
+	end
 	local target = math.max(scene.shownScale, 0.01)
 	if math.abs(target - scene.appliedScale) > 1e-3 then
 		scene.appliedScale = target
@@ -1435,12 +1506,48 @@ local function updateItem(scene: Scene, dt: number)
 	pcall(function()
 		item:PivotTo(anchorFrame(scene) * CFrame.Angles(0, scene.spin, 0))
 	end)
+	-- L-706 : ressort, écrasement et vibration de l'objet pendant les étapes du poids ; BB_Reveal suit le haut de l'objet
+	-- (hauteur relative `stretch`) sans vibrer (décalage `shake` retiré).
+	local stretch, shake = 1, Vector3.zero
+	local camera = Workspace.CurrentCamera
+	if grow and camera then
+		local distance = (camera.CFrame.Position - itemCenter(scene)).Magnitude
+		if not scene.opener then
+			distance = Reveal.Camera.Distance * math.max(scene.shownScale, Reveal.Camera.MinScale)
+		end
+		local screen = 2 * distance * math.tan(math.rad(camera.FieldOfView) / 2)
+		local ok, ry, offset = pcall(RevealGrow.Pose, grow, item, scene.shownScale, camera.CFrame.RightVector, screen)
+		if ok and type(ry) == "number" and typeof(offset) == "Vector3" then
+			stretch, shake = ry, offset
+		end
+	end
 	local board = scene.board
 	local primary = item.PrimaryPart
 	if board and primary then
-		local top = anchorFrame(scene).Position.Y + scene.itemHeight * scene.shownScale
-		board.StudsOffsetWorldSpace = Vector3.new(0, top - primary.Position.Y + (scene.cardLift or Reveal.BoardOffset), 0)
+		local top = anchorFrame(scene).Position.Y + scene.itemHeight * scene.shownScale * stretch
+		board.StudsOffsetWorldSpace = Vector3.new(0, top - primary.Position.Y + (scene.cardLift or Reveal.BoardOffset), 0) - shake
 	end
+end
+
+-- L-706 : où sont l'objet et la caméra pour Reveal/RevealGrow (effets au pied de l'objet, tournés vers la caméra, à
+-- l'échelle de la distance ; un spectateur : la distance de la caméra de l'ouvreur pour la taille montrée).
+local function growView(scene: Scene): any
+	local scale = math.max(if scene.fired.Reveal then scene.shownScale else scene.startScale, 0.01)
+	local foot = anchorFrame(scene).Position
+	local center = foot + UP * (scene.itemHeight * scale * 0.5)
+	local camera = Workspace.CurrentCamera
+	local position = if camera then camera.CFrame.Position else nil
+	local distance = Reveal.Camera.Distance * math.max(scale, Reveal.Camera.MinScale)
+	if scene.opener and position then
+		distance = (position - center).Magnitude
+	end
+	return {
+		Foot = foot,
+		Center = center,
+		Width = scene.itemWidth * scale,
+		CameraPosition = position,
+		Distance = distance,
+	}
 end
 
 -- Plafond client d'une scène (Config/Reveal.MaxSeconds).
@@ -1473,6 +1580,10 @@ local function finish(scene: Scene, reason: string)
 	stopTrack(scene)
 	if scene.unbox then
 		Unbox.Destroy(scene.unbox)
+	end
+	if scene.grow then
+		pcall(RevealGrow.Destroy, scene.grow) -- L-706
+		scene.grow = nil
 	end
 	Shelf.Forget(scene.id)
 	for _, connection in scene.connections do
@@ -1526,6 +1637,9 @@ local function step(dt: number)
 		stepStage(scene, dt)
 		updateItem(scene, dt)
 		updateCamera(scene, dt)
+		if scene.grow then
+			pcall(RevealGrow.Step, scene.grow, dt, growView(scene)) -- L-706
+		end
 		if scene.card and Card and Card.Step(scene.card, dt) then
 			scene.card = nil -- L-568 : toutes les lignes de BB_Reveal sont montrées
 		end
@@ -1620,6 +1734,14 @@ local function beginUnbox(scene: Scene, slotFrame: CFrame, aisleDir: Vector3)
 			local y = if anchor and anchor.Parent ~= nil then anchor.Position.Y else scene.base.Position.Y
 			return y + scene.itemHeight * math.max(scene.shownScale, 0)
 		end,
+		-- L-706 : moments de la révélation « façon œuf » (nil : interrupteur coupé ou scène de crochetage).
+		Vfx = if scene.grow
+			then function(moment: string, rarity: string)
+				if scene.grow then
+					RevealGrow.On(scene.grow, moment, rarity)
+				end
+			end
+			else nil,
 	})
 	if not ok then
 		warn(`[Reveal] nouvelle ouverture impossible ({state}) : cinématique d'avant`)
@@ -1735,6 +1857,8 @@ local function begin(payload: Payload)
 		pick = payload.Pick == true,
 		handed = handed,
 		preCut = false,
+		grow = nil,
+		itemWidth = 1,
 	}
 	-- L-568 : interrupteur lu une fois par scène ; Index lu avant que l'objet n'y entre (au retour en zone safe).
 	scene.v2 = cardV2()
@@ -1745,7 +1869,32 @@ local function begin(payload: Payload)
 	table.insert(order, scene.id)
 	started += 1
 	musicDuck(scene, true) -- Cantin 08/12 (passe son) : la musique baisse pendant l'ouverture
+	-- L-706 : la révélation « façon œuf », avec la nouvelle ouverture seulement ; posée avant elle (BB_UnboxOdds apparaît
+	-- dans Unbox.Begin), retirée s'il n'y a pas de nouvelle ouverture.
+	if RevealGrow and not scene.pick and payload.Plan ~= nil and RevealGrow.Enabled() then
+		local assets = ReplicatedStorage:FindFirstChild("Assets")
+		local ok, state = pcall(RevealGrow.Begin, {
+			Config = (UnboxConfig :: any).RevealVfx,
+			Templates = if assets then assets:FindFirstChild("FX") else nil,
+			Folder = fxFolder(),
+			LowEnd = lowEnd(),
+			Reduced = reducedMotion(),
+			Weight = payload.Weight,
+			Format = Logic.formatWeight,
+			RarityColor = function(id: string): Color3?
+				local rarity = Rarities.ById[id]
+				return if rarity then rarity.Color else nil
+			end,
+			SizeWord = sizeWord(payload.Weight),
+			View = growView(scene),
+		})
+		scene.grow = if ok then state else nil
+	end
 	beginUnbox(scene, slotFrame or CFrame.new(at), aisleDir)
+	if scene.grow and scene.unbox == nil then
+		pcall(RevealGrow.Destroy, scene.grow)
+		scene.grow = nil
+	end
 	if scene.pick then
 		-- L-604 : une scène de crochetage est comptée à part des cinématiques ; sans la nouvelle ouverture (plan illisible,
 		-- module absent, New coupé) il n'y a pas de scène du tout (la roue seule) : jamais l'ancienne cinématique sans objet.
@@ -1776,6 +1925,7 @@ local function begin(payload: Payload)
 	end)
 	if okSize and typeof(size1) == "Vector3" then
 		Shelf.Plan(scene.id, store, scene.base, size1, payload.Scale, lowEnd())
+		scene.itemWidth = math.max(size1.X, size1.Z, 0.1) -- L-706 : halo et colonnes derrière l'objet
 	end
 	buildRig(scene)
 	if store then
@@ -1891,6 +2041,7 @@ function RevealController.GetState(): { [string]: any }
 				Focus = scene.focusLeft,
 				Pick = scene.pick, -- L-604 : scène de crochetage
 				Handed = scene.handed ~= nil, -- L-604 : cinématique qui suit une scène de crochetage
+				Grow = if scene.grow then RevealGrow.GetState(scene.grow) else nil, -- L-706
 			})
 		end
 	end

@@ -583,6 +583,69 @@ Unbox.RollOdds = {
 	Size = 0.8, -- V0 : hauteur du texte V0, en part de celle d'Odds (« petit texte »), centré sur sa place
 }
 
+-- L-706 (VFX-005, essai 4 du LAB validé par Clément le 10/12 ; Features.UnboxRevealGrow / UnboxRevealGrowDev ;
+-- Controllers/Reveal/RevealGrow et GrowPlan) : la révélation « façon œuf » après l'ouverture du colis. Valeurs du chef VFX
+-- (docs/claude/vfx/revelation-VFX-005.md, qui fait foi), sauf celles marquées V0. Tout est décoratif et local : le poids
+-- et la rareté montrés sont ceux que le serveur a envoyés (RevealStarted).
+Unbox.RevealVfx = {
+	-- Effets de Clément (ReplicatedStorage/Assets/FX, tous facultatifs : absent = rien).
+	Fx = {
+		Ambient = "FX_Unbox_Ambient", -- continu : Rate = RateBase × rythme (AmbientRhythm)
+		TierColumn = "FX_Unbox_TierColumn", -- chaque montée de la rareté montrée, avec FX_Unbox_Tier
+		RevealColumn = "FX_Unbox_RevealColumn", -- marqueur Reveal, avec FX_Unbox_Reveal
+		WeightStep = "FX_Unbox_WeightStep", -- étapes paires du poids
+		WeightFlash = "FX_Unbox_WeightFlash", -- étapes impaires du poids, et chaque palier (bam)
+		WeightMilestone = "FX_Unbox_WeightMilestone", -- bam des paliers 100 et 1 000 kg, avec WeightFlash
+		SideColumns = "FX_Unbox_SideColumns", -- accent des dernières étapes
+		SizeClass = "FX_Unbox_SizeClass", -- marqueur Top : la classe de taille
+		RadialGlow = "FX_Unbox_RadialGlow", -- halo or derrière l'objet, de la 1re étape à la classe de taille
+	},
+	AmbientRhythm = { Odds = 0.5, Tier = 0.8, Reveal = 1.4, SizeClass = 2, Land = 0 },
+	StepBurst = 0.45, -- durée d'une rafale du compteur (s)
+	-- V0 (essai 4 : 7 étapes entre Grow et Top, une toutes les 0,87 s ; sans marqueur Step dans Grow<Classe>, les étapes
+	-- sont réparties également) : au plus Steps étapes, et au moins StepGap s entre deux (la durée d'un ressort), au moins 1.
+	Steps = 7,
+	StepGap = 0.85,
+	-- V0 (essai 4 : le compteur part de 1 kg à la révélation) : poids montré au Reveal, puis monté par étapes jusqu'au poids
+	-- du serveur (le poids lui-même s'il est plus léger).
+	StartWeight = 1,
+	-- Ressort de l'objet : { s depuis l'étape, écart hauteur/largeur } ; hauteur gardée, largeur / (1 + écart).
+	Spring = {
+		{ 0, 0 }, { 0.03, 0.10 }, { 0.07, 0.16 }, { 0.13, 0.19 }, { 0.20, 0.23 }, { 0.27, 0.22 }, { 0.33, 0.16 }, { 0.40, 0.06 },
+		{ 0.45, 0 }, { 0.50, -0.09 }, { 0.57, -0.14 }, { 0.60, -0.15 }, { 0.65, -0.11 }, { 0.70, -0.04 }, { 0.77, -0.02 }, { 0.85, 0 },
+	},
+	WeightSpring = { { 0, 1 }, { 1 / 24, 1.25 }, { 0.23, 1 }, { 0.54, 1.10 }, { 0.83, 1 } }, -- attaque linéaire, puis cosinus
+	-- Paliers 99 → 100 et 999 → 1 000 (seulement si la montée les franchit). Amp : fraction de la hauteur de l'écran.
+	Milestones = {
+		{ At = 100, Hold = 0.25, Hz = 9, Amp = 0.022, Crush = 2 / 24, CrushY = 0.05, CrushX = 0.03, Freeze = 1 / 24, Show = 0.17 },
+		{ At = 1000, Hold = 0.375, Hz = 7, Amp = 0.028, Crush = 3 / 24, CrushY = 0.09, CrushX = 0.06, Freeze = 2 / 24, Show = 0.25 },
+	},
+	-- Couleurs en hexadécimal (Color3.fromHex côté client).
+	-- Couleurs de la ligne du poids (BB_Reveal.Weight : son UIGradient, haut / milieu / bas ; sans UIGradient, le texte prend
+	-- le milieu) à partir de From kg ; Pulse : la ligne gonfle de tant au changement de couleur, sur PulseTime s (v4).
+	WeightColors = {
+		{ From = 0, Top = "F6F1FF", Mid = "E9EAFB", Bottom = "E0E4F8", Pulse = 0 },
+		{ From = 10, Top = "CDFFB1", Mid = "B8FB9B", Bottom = "9EF888", Pulse = 0 },
+		{ From = 100, Top = "F6F396", Mid = "F8EA80", Bottom = "F3E16C", Pulse = 0.31 },
+		{ From = 250, Top = "FFD098", Mid = "F4B474", Bottom = "E99750", Pulse = 0.27 },
+		{ From = 1000, Top = "F59E86", Mid = "F38270", Bottom = "F2625E", Pulse = 0.35 },
+		{ From = 2500, Top = "F993DF", Mid = "F874D1", Bottom = "FB56C3", Pulse = 0.43 },
+	},
+	PulseTime = 0.3, -- s (v4 : impulsion de 0,3 s)
+	PulseOverSpring = 0.23, -- s : une étape qui change de couleur saute l'attaque de son ressort (essai 4)
+	Halo = { Width = 1.9, Color = "FFD25A", Base = 0.35, Pulse = 0.30, PulseTime = 0.5, FadeIn = 0.3, Max = 0.97 },
+	SideColumnsAfter = 0.46, -- s après le bam de 1 000 kg (ou la 5e étape sans palier)
+	SideColumnsStep = 5,
+	LastAccent = { After = 0.24, Color = "DF69FF", Core = "FFD6F5", Bolts = 2 },
+	SizeClass = { RarityScale = 0.78, RarityTime = 0.15 },
+	CoreWhite = 0.7, -- cœur d'une colonne RarityColor : la couleur mêlée à 70 % de blanc
+	ColumnHold = 1 / 30, -- s : la colonne reste pleine, puis s'efface en FadeTime
+	RefCameraDistance = 6.77, -- studs : distance caméra-objet pour laquelle les effets sont réglés
+	ScaleStep = 0.02, -- V0 : écart relatif d'échelle des effets sous lequel ils ne sont pas re-dimensionnés (téléphone)
+	BoardScale = "RevealGrowScale", -- UIScale posé par le code sur Weight ou Rarity de BB_Reveal s'ils n'en ont pas
+	SizeLabel = "SizeClass", -- élément facultatif de BB_Reveal (Contract/UI) : le mot de la classe de taille
+}
+
 export type Unbox = typeof(Unbox)
 
 return DeepFreeze(Unbox)

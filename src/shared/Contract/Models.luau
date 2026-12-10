@@ -921,19 +921,24 @@ local UnboxFx: ModelSpec = {
 	Parts = {
 		{ Name = "Root", Class = "BasePart", Optional = true, Silent = true, Note = "pièce invisible et ancrée qui porte les Attachments, L-246" },
 	},
+	-- L-707 (10/12) : FX_Unbox_Silhouette et FX_Unbox_Overexpose ne sont plus attendus (facultatifs, gardés dans Names) :
+	-- jamais posés (deux Highlight, retirés du DEV v2081) ; le code fait déjà le noir, le blanc et le nuage.
 	Expected = {
 		"FX_Unbox_Hit",
 		"FX_Unbox_Sawdust",
 		"FX_Unbox_Chips",
 		"FX_Unbox_Burst",
 		"FX_Unbox_Tier",
-		"FX_Unbox_Silhouette",
 		"FX_Unbox_Puff",
-		"FX_Unbox_Overexpose",
 		"FX_Unbox_Reveal",
 		"FX_RevealSmash",
 	},
 }
+-- L-706 (VFX-005, Features.UnboxRevealGrow / UnboxRevealGrowDev ; Reveal/RevealGrow) : les 9 effets de la révélation qui
+-- suit l'ouverture, tous facultatifs (contrôlés s'ils sont là, jamais attendus ; absent : rien).
+for _, name in { "FX_Unbox_Ambient", "FX_Unbox_TierColumn", "FX_Unbox_RevealColumn", "FX_Unbox_WeightStep", "FX_Unbox_WeightFlash", "FX_Unbox_WeightMilestone", "FX_Unbox_SideColumns", "FX_Unbox_SizeClass", "FX_Unbox_RadialGlow" } do
+	table.insert(UnboxFx.Names :: { string }, name)
+end
 Models.UnboxFx = UnboxFx
 table.insert(Models.List, table.find(Models.List, WeaponShopCounter) or #Models.List + 1, UnboxFx)
 
