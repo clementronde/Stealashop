@@ -2012,6 +2012,16 @@ local Features = {
 	CosmeticRobuxBuy = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	CosmeticRobuxBuyDev = true,
+	-- Cantin (10/12, gamepass Auto Collect) : « Le pop, tu peux le mettre plutôt à côté de l'argent en bas à gauche pour pas
+	-- que ça gêne le joueur. Juste au-dessus de l'argent, tu le fais pop en bas à gauche. » Allumé : pour un encaissement
+	-- automatique (DisplayService, source "Auto"), le serveur pose l'attribut CashCollectedAuto du Player avant CashCollected,
+	-- et GainController montre le « +$X » juste au-dessus du nombre Cash de UI_HUD (copie de CashFly.CounterPop, animation
+	-- UiMotion.CounterPop, un seul à la fois) au lieu du BB_Gain au-dessus du joueur. Plaque, compteur, son et argent versé
+	-- inchangés. Lu à chaque encaissement par le serveur (rallumable sans republier). Éteint en PROD (décision C2 : pas
+	-- encore de test humain) ; false = attribut jamais posé, « +$X » au-dessus du joueur comme avant, exactement.
+	AutoCollectPopHud = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AutoCollectPopHudDev = true,
 }
 
 export type Features = typeof(Features)

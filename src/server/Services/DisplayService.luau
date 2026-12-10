@@ -59,6 +59,9 @@
 --     CashCollected (number)         argent encaissé depuis l'arrivée sur le serveur : plaques,
 --                                    encaissement automatique, gains hors ligne (il ne fait que monter :
 --                                    chaque hausse = un encaissement)
+--     CashCollectedAuto (number)     Cantin, 10/12 (Features.AutoCollectPopHud / AutoCollectPopHudDev ; absent coupé) :
+--                                    la part de CashCollected venue de l'encaissement automatique, posée juste
+--                                    avant lui ; GainController montre alors « +$X » au-dessus du nombre Cash du HUD
 --     DisplaySlotsUnlocked (number)  présentoirs débloqués (4 à 20, plus les présentoirs bonus et ceux de l'étage)
 --     FloorStands (number)           a280 : places du 2e étage ouvertes au joueur (0 à 8 ; plus bas), lu par
 --                                    UpgradeController (prix et prochain présentoir) et ShopService (achat)
@@ -391,6 +394,9 @@ local ITEMS_FOLDER = "Items"
 local INCOME_ATTRIBUTE = "Income"
 local EXPOSED_INCOME_ATTRIBUTE = "ExposedIncome"
 local COLLECTED_ATTRIBUTE = "CashCollected"
+-- Cantin (10/12, Features.AutoCollectPopHud / AutoCollectPopHudDev) : argent de l'encaissement automatique depuis l'arrivée,
+-- posé juste avant CashCollected (il ne fait que monter) ; GainController y voit que la hausse vient de "Auto".
+local AUTO_COLLECTED_ATTRIBUTE = "CashCollectedAuto"
 local SLOTS_ATTRIBUTE = "DisplaySlotsUnlocked"
 local FLOOR_STANDS_ATTRIBUTE = "FloorStands" -- a280, nom V0 (absent du doc) : places d'étage ouvertes
 local REGISTER_ATTRIBUTE = "CashRegister"
@@ -1890,6 +1896,16 @@ local function padClientText(): boolean
 		or (features.PadClientTextDev == true and ProductIds ~= nil and ProductIds.IsDev == true)
 end
 
+-- Cantin (10/12, Features.AutoCollectPopHud / AutoCollectPopHudDev) : lu à chaque encaissement automatique.
+local function autoCollectPopHud(): boolean
+	local features = Features
+	if features == nil then
+		return false
+	end
+	return features.AutoCollectPopHud == true
+		or (features.AutoCollectPopHudDev == true and ProductIds ~= nil and ProductIds.IsDev == true)
+end
+
 -- $/s reçu par chaque plaque (numéro de présentoir) : même règle qu'accrue.
 local function padRates(set: PadSet, account: Account?): { [number]: number }
 	local rates: { [number]: number } = {}
@@ -2018,6 +2034,11 @@ local function pay(player: Player, account: Account, amount: number, source: Cas
 		return false
 	end
 	account.collected += amount
+	-- Cantin (10/12) : allumé, l'encaissement automatique est dit au client avant la hausse de CashCollected (même image).
+	if source == "Auto" and autoCollectPopHud() then
+		local previous = player:GetAttribute(AUTO_COLLECTED_ATTRIBUTE)
+		player:SetAttribute(AUTO_COLLECTED_ATTRIBUTE, (if type(previous) == "number" then previous else 0) + amount)
+	end
 	player:SetAttribute(COLLECTED_ATTRIBUTE, account.collected)
 	if IS_STUDIO and source ~= "Auto" then -- l'encaissement automatique, chaque seconde, resterait muet
 		print(`[DisplayService] {player.Name} encaisse {Format.money(amount)} ({SOURCE_LABELS[source]}) : {Format.money(cash)} en tout`)
