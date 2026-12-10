@@ -34,6 +34,12 @@ ShopDefenseMark	non	exclu	Cantin 10/12 : « la défense de la boutique, je suis 
 ShopLockGate	non	exclu	Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)	défense de la boutique : après la V1
 GlassHealthBar	non	exclu	Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)	défense de la boutique : après la V1
 FittingRoom	non	exclu	Cantin 10/12 : « il faut enlever en V1 candidate et en prod, du coup, le fitting room qui est présent dans les magasins »	cabine d'essayage : retirée des boutiques et de l'arbre en PROD et dans la candidate, gardée dans le DEV
+Rebirth	non	exclu	Cantin 10/12 : « il faut retirer tout ce qu'il y a en rapport avec la renaissance, ainsi que le test d'habileté lorsque l'on ouvre un colis […] ça sera pour une prochaine mise à jour, mais on l'enlève en V1 candidate ainsi qu'en prod »	renaissance : pour une prochaine mise à jour
+RebirthBT	non	exclu	Cantin 10/12 : « il faut retirer tout ce qu'il y a en rapport avec la renaissance, ainsi que le test d'habileté lorsque l'on ouvre un colis […] ça sera pour une prochaine mise à jour, mais on l'enlève en V1 candidate ainsi qu'en prod »	renaissance : pour une prochaine mise à jour
+RebirthKeepAll	non	exclu	Cantin 10/12 : « il faut retirer tout ce qu'il y a en rapport avec la renaissance, ainsi que le test d'habileté lorsque l'on ouvre un colis […] ça sera pour une prochaine mise à jour, mais on l'enlève en V1 candidate ainsi qu'en prod »	renaissance : pour une prochaine mise à jour
+RebirthCashWarning	non	exclu	Cantin 10/12 : « il faut retirer tout ce qu'il y a en rapport avec la renaissance, ainsi que le test d'habileté lorsque l'on ouvre un colis […] ça sera pour une prochaine mise à jour, mais on l'enlève en V1 candidate ainsi qu'en prod »	renaissance : pour une prochaine mise à jour
+Lockpick	non	exclu	Cantin 10/12 : « il faut retirer tout ce qu'il y a en rapport avec la renaissance, ainsi que le test d'habileté lorsque l'on ouvre un colis […] ça sera pour une prochaine mise à jour, mais on l'enlève en V1 candidate ainsi qu'en prod »	test d\x27habileté (crochetage) : pour une prochaine mise à jour
+LockpickOnOpen	non	exclu	Cantin 10/12 : « il faut retirer tout ce qu'il y a en rapport avec la renaissance, ainsi que le test d'habileté lorsque l'on ouvre un colis […] ça sera pour une prochaine mise à jour, mais on l'enlève en V1 candidate ainsi qu'en prod »	test d\x27habileté (crochetage) : pour une prochaine mise à jour
 #
 # --- Outils de test (statut « outil ») : ils suivent le DEV ; Cantin dit lesquels exclure. Règle de Cantin du 10/12 au soir :
 # « le V1 candidate doit représenter tout ce qui se passe pour la prod » : une aide réservée au DEV ou à Studio (tuto sauté,
@@ -69,4 +75,3 @@ HeldItemLevel	oui	condition	plan 4.4	aucun test écrit : à écrire et à jouer 
 # --- Décisions ouvertes sans interrupteur ---
 *	-	ouverte	Cantin 07/12 (« uniquement sur le DEV ») ; brief du chef (« DEV/TEST »)	jeux où le profil peut se charger : V0 le jeu DEV seul (Config/LaunchMode.Games) ; TEST et LAB l'ignorent
 *	-	ouverte	Config/LaunchMode	en Studio sans attribut, la clé distante du jeu DEV s'applique aussi ; l'attribut « Dev » la bloque ; V0 ainsi
-RebirthCashWarning	oui	ajout	Cantin 08/12 ; RebirthController	l écran de renaissance dit que tout l argent part et ce qui est gardé ; va avec RebirthKeepAll

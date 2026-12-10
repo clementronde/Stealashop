@@ -30,22 +30,21 @@ local LaunchProfile = {
 		TableCommit = "10472808",
 		Exceptions = "tools/ironix/profil-lancement.exceptions.tsv",
 		Plan = "docs/claude/plan-de-sortie.md",
-		BaseCommit = "21488862", -- commit sur lequel le script a tourné (le module est dans le suivant)
+		BaseCommit = "1dc60134", -- commit sur lequel le script a tourné (le module est dans le suivant)
 	},
 	-- La règle du profil, dite telle quelle au démarrage.
 	Rule = "DEV moins les exclusions de Cantin (10/12)",
 	-- Empreinte du contenu des profils (FNV-1a 32 bits), recalculée en jeu : un module retouché à la main se voit.
-	Fingerprint = "dc6714f4",
+	Fingerprint = "aae8963c",
 	Profiles = {
 		V1Candidate = {
-			-- Fonctions allumées (244).
+			-- Fonctions allumées (241).
 			On = {
 				"RobuxShop", -- éteinte dans le DEV, allumée sur décision de Cantin (condition : Cantin 07/12 ; plan 3.2)
 				"RobuxShopPreview", -- DEV : RobuxShopPreview = true ; avant : tableau : sans choix, déjà allumée en PROD
 				"RobuxCrate", -- DEV : RobuxCrateDev = true ; avant : condition : Cantin 07/12 ; plan 3.2 ; tableau : oui, « avec la boutique Robux (oui, Clément 07/12) »
 				"ShopTabHitFix", -- DEV : ShopTabHitFixDev = true ; avant : tableau : oui, « correctif »
 				"Index", -- DEV : Index = true ; avant : tableau : sans choix, déjà allumée en PROD
-				"Rebirth", -- DEV : Rebirth = true ; avant : tableau : oui, « Cantin 29/11 : la renaissance se décide dans ce tableau (L-545 mis de côté) — proposition : la garder, avec RebirthBT »
 				"NightCycle", -- DEV : NightCycle = true ; avant : tableau : sans choix, déjà allumée en PROD
 				"AntiCheat", -- DEV : AntiCheat = true ; avant : tableau : sans choix, déjà allumée en PROD
 				"TruckEvent", -- DEV : TruckEvent = true ; avant : tableau : sans choix, déjà allumée en PROD
@@ -151,7 +150,6 @@ local LaunchProfile = {
 				"UnboxHideShelves", -- DEV : UnboxHideShelvesDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"BoxFitsItem", -- DEV : BoxFitsItemDev = true ; avant : tableau : oui, « ta demande (L-601) »
 				"EconomyBT", -- DEV : EconomyBTDev = true ; avant : tableau : oui, « Cantin 29/11 : la nouvelle économie à la sortie (demandée récemment, on la fait avant la sortie) »
-				"RebirthBT", -- DEV : RebirthBTDev = true ; avant : tableau : oui, « Cantin 29/11 : la renaissance se décide dans ce tableau (L-545 mis de côté) — proposition : oui, variante A de Cantin (L-632) et seul l'argent part (RebirthKeepAll). À allumer avec EconomyBT, RebirthBT, HeistZoneReference et RebirthKeepAll (note 2026-12-08_renaissance-chemin.md) »
 				"LuckModelV2", -- DEV : LuckModelV2Dev = true ; avant : tableau : oui, « va avec la nouvelle économie ; Cantin confirme »
 				"Luck3OnHold", -- éteinte dans le DEV, allumée sur décision de Cantin (ouverte : Cantin 07/12 ; plan 3.2 et 3.6 question 6)
 				"WeightIncomeV2", -- DEV : WeightIncomeV2Dev = true ; avant : tableau : oui, « va avec la nouvelle économie ; Cantin confirme »
@@ -220,8 +218,6 @@ local LaunchProfile = {
 				"WheelStoreReveal", -- DEV : WheelStoreRevealDev = true ; avant : tableau : oui
 				"GiftStoreReveal", -- DEV : GiftStoreRevealDev = true ; avant : tableau : oui
 				"RevealCardV2", -- DEV : RevealCardV2Dev = true ; avant : tableau : oui
-				"RebirthKeepAll", -- DEV : RebirthKeepAllDev = true ; avant : tableau : oui, « ta décision : seul l'argent part (L-545) »
-				"RebirthCashWarning", -- DEV : RebirthCashWarningDev = true ; avant : ajout : Cantin 08/12 ; RebirthController ; absente du tableau
 				"TrainingTiers", -- DEV : TrainingTiersDev = true ; avant : tableau : oui, « ta demande (L-547) ; Clément 07/12 : pas de palier ×2 Training, les paliers vont de ×4 à ×64 (L-634) »
 				"TrainingTierPicker", -- DEV : TrainingTierPickerDev = true ; avant : tableau : oui, « avec la boutique Robux (oui, Clément 07/12) »
 				"RobuxPriceStrict", -- DEV : RobuxPriceStrictDev = true ; avant : tableau : oui, « avec la boutique Robux (oui, Clément 07/12) »
@@ -249,6 +245,7 @@ local LaunchProfile = {
 				"GuardNavV2", -- DEV : GuardNavV2Dev = true ; avant : tableau : oui
 				"SettingsFix", -- DEV : SettingsFixDev = true ; avant : tableau : oui, « correctif »
 				"ChaseOnTake", -- DEV : ChaseOnTakeDev = true ; avant : ouverte : plan 3.2 et 3.6 question 11 ; tableau : oui
+				"ChaseOnStoreExit", -- DEV : ChaseOnStoreExitDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"HeistNoTimer", -- DEV : HeistNoTimerDev = true ; avant : tableau : oui
 				"ShelfSight", -- DEV : ShelfSightDev = true ; avant : tableau : oui, « correctif »
 				"GuardInspect", -- DEV : GuardInspectDev = true ; avant : tableau : oui, « va avec le braquage sous surveillance »
@@ -265,8 +262,6 @@ local LaunchProfile = {
 				"WindowHPScale", -- DEV : WindowHPScaleDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"TutorialV2", -- DEV : TutorialV2Dev = true ; avant : tableau : oui, « ta demande (L-603) »
 				"TutorialV3", -- DEV : TutorialV3Dev = true ; avant : tableau : oui, « décision de Cantin (05/12) »
-				"Lockpick", -- DEV : LockpickDev = true ; ÉTAIT NON (tableau : non, « Clément 07/12 : le crochetage se joue pendant l'ouverture du colis, pour augmenter la chance de cette ouverture, pas sur l'objet posé sous antivol ; le code actuel est à refaire (L-604) ») : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
-				"LockpickOnOpen", -- DEV : LockpickOnOpenDev = true ; ÉTAIT NON (tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"TruckBoxZoneLuck", -- DEV : TruckBoxZoneLuckDev = true ; avant : tableau : oui
 				"SoundPass", -- DEV : SoundPassDev = true ; ÉTAIT NON (tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"RemoteGuards", -- DEV : RemoteGuardsDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
@@ -284,9 +279,12 @@ local LaunchProfile = {
 				"WheelRealSpin", -- DEV : WheelRealSpinDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"CosmeticRobuxBuy", -- DEV : CosmeticRobuxBuyDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"AutoCollectPopHud", -- DEV : AutoCollectPopHudDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"NextZoneCountdown", -- DEV : NextZoneCountdownDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"PlaceOnUpperFloor", -- DEV : PlaceOnUpperFloorDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 			},
-			-- Fonctions éteintes (21).
+			-- Fonctions éteintes (27).
 			Off = {
+				"Rebirth", -- EXCLUE par Cantin : Cantin 10/12 : « il faut retirer tout ce qu'il y a en rapport avec la renaissance, ainsi que le test d'habileté lorsque l'on ouvre un colis […] ça sera pour une prochaine mise à jour, mais on l'enlève en V1 candidate ainsi qu'en prod » (allumée dans le DEV)
 				"Traps", -- EXCLUE par Cantin : Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard) (allumée dans le DEV)
 				"NewTraps", -- EXCLUE par Cantin : Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard) (allumée dans le DEV)
 				"PlayerCollision", -- éteinte aussi dans le DEV ; avant : tableau : non, « les joueurs se traversent, contre le « fling » »
@@ -300,30 +298,41 @@ local LaunchProfile = {
 				"ShopGlassThrow", -- EXCLUE par Cantin : Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard) (allumée dans le DEV)
 				"UnboxSilhouettesPrevZone", -- éteinte aussi dans le DEV ; avant : tableau : non, « remplacé par UnboxItemRoll »
 				"UnboxAisleCamera", -- éteinte aussi dans le DEV ; avant : absente du tableau : X du fichier = false, variante Dev éteinte
+				"RebirthBT", -- EXCLUE par Cantin : Cantin 10/12 : « il faut retirer tout ce qu'il y a en rapport avec la renaissance, ainsi que le test d'habileté lorsque l'on ouvre un colis […] ça sera pour une prochaine mise à jour, mais on l'enlève en V1 candidate ainsi qu'en prod » (allumée dans le DEV)
 				"V1CandidatePurchases", -- outil de test, coupé pour une raison technique (allumé dans le DEV) : chef code et Cantin 07/12 ; Config/ProductIds
 				"AdminForceUnbox", -- EXCLUE par Cantin : Cantin 10/12 : « le V1 candidate doit représenter tout ce qui se passe pour la prod » (allumée dans le DEV)
+				"RebirthKeepAll", -- EXCLUE par Cantin : Cantin 10/12 : « il faut retirer tout ce qu'il y a en rapport avec la renaissance, ainsi que le test d'habileté lorsque l'on ouvre un colis […] ça sera pour une prochaine mise à jour, mais on l'enlève en V1 candidate ainsi qu'en prod » (allumée dans le DEV)
+				"RebirthCashWarning", -- EXCLUE par Cantin : Cantin 10/12 : « il faut retirer tout ce qu'il y a en rapport avec la renaissance, ainsi que le test d'habileté lorsque l'on ouvre un colis […] ça sera pour une prochaine mise à jour, mais on l'enlève en V1 candidate ainsi qu'en prod » (allumée dans le DEV)
 				"SeenEdgeSignal", -- éteinte aussi dans le DEV ; avant : tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)
 				"ShopDefenseMark", -- EXCLUE par Cantin : Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard) (allumée dans le DEV)
 				"ShopLockGate", -- EXCLUE par Cantin : Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard) (allumée dans le DEV)
 				"GlassHealthBar", -- EXCLUE par Cantin : Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard) (allumée dans le DEV)
 				"TutorialSkipInStudio", -- EXCLUE par Cantin : Cantin 10/12 : « non, tu le remets en V1 candidate parce que le V1 candidate doit représenter tout ce qui se passe pour la prod » (allumée dans le DEV)
+				"Lockpick", -- EXCLUE par Cantin : Cantin 10/12 : « il faut retirer tout ce qu'il y a en rapport avec la renaissance, ainsi que le test d'habileté lorsque l'on ouvre un colis […] ça sera pour une prochaine mise à jour, mais on l'enlève en V1 candidate ainsi qu'en prod » (allumée dans le DEV)
+				"LockpickOnOpen", -- EXCLUE par Cantin : Cantin 10/12 : « il faut retirer tout ce qu'il y a en rapport avec la renaissance, ainsi que le test d'habileté lorsque l'on ouvre un colis […] ça sera pour une prochaine mise à jour, mais on l'enlève en V1 candidate ainsi qu'en prod » (allumée dans le DEV)
 				"StoreReqSigns", -- éteinte aussi dans le DEV ; avant : tableau : non, « Cantin : enlever ces panneaux (05/12) »
 			},
 		},
 	} :: { [string]: Profile },
 	-- Exclusions explicites de Cantin (statut « exclu ») : seules à éteindre une fonction allumée dans le DEV.
 	Excluded = {
+		{ Switch = "Rebirth", Source = "Cantin 10/12 : « il faut retirer tout ce qu'il y a en rapport avec la renaissance, ainsi que le test d'habileté lorsque l'on ouvre un colis […] ça sera pour une prochaine mise à jour, mais on l'enlève en V1 candidate ainsi qu'en prod »", Note = "renaissance : pour une prochaine mise à jour" },
 		{ Switch = "Traps", Source = "Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)", Note = "défense de la boutique : après la V1" },
 		{ Switch = "NewTraps", Source = "Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)", Note = "défense de la boutique : après la V1" },
 		{ Switch = "CameraRadar", Source = "Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)", Note = "défense de la boutique : après la V1" },
 		{ Switch = "Cameras", Source = "Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)", Note = "défense de la boutique : après la V1" },
 		{ Switch = "FittingRoom", Source = "Cantin 10/12 : « il faut enlever en V1 candidate et en prod, du coup, le fitting room qui est présent dans les magasins »", Note = "cabine d'essayage : retirée des boutiques et de l'arbre en PROD et dans la candidate, gardée dans le DEV" },
 		{ Switch = "ShopGlassThrow", Source = "Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)", Note = "défense de la boutique : après la V1" },
+		{ Switch = "RebirthBT", Source = "Cantin 10/12 : « il faut retirer tout ce qu'il y a en rapport avec la renaissance, ainsi que le test d'habileté lorsque l'on ouvre un colis […] ça sera pour une prochaine mise à jour, mais on l'enlève en V1 candidate ainsi qu'en prod »", Note = "renaissance : pour une prochaine mise à jour" },
 		{ Switch = "AdminForceUnbox", Source = "Cantin 10/12 : « le V1 candidate doit représenter tout ce qui se passe pour la prod »", Note = "commande d'admin du DEV (ForceNextUnbox, a527, pour une vidéo) : absente de la PROD, donc éteinte dans la candidate" },
+		{ Switch = "RebirthKeepAll", Source = "Cantin 10/12 : « il faut retirer tout ce qu'il y a en rapport avec la renaissance, ainsi que le test d'habileté lorsque l'on ouvre un colis […] ça sera pour une prochaine mise à jour, mais on l'enlève en V1 candidate ainsi qu'en prod »", Note = "renaissance : pour une prochaine mise à jour" },
+		{ Switch = "RebirthCashWarning", Source = "Cantin 10/12 : « il faut retirer tout ce qu'il y a en rapport avec la renaissance, ainsi que le test d'habileté lorsque l'on ouvre un colis […] ça sera pour une prochaine mise à jour, mais on l'enlève en V1 candidate ainsi qu'en prod »", Note = "renaissance : pour une prochaine mise à jour" },
 		{ Switch = "ShopDefenseMark", Source = "Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)", Note = "défense de la boutique : après la V1" },
 		{ Switch = "ShopLockGate", Source = "Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)", Note = "défense de la boutique : après la V1" },
 		{ Switch = "GlassHealthBar", Source = "Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)", Note = "défense de la boutique : après la V1" },
 		{ Switch = "TutorialSkipInStudio", Source = "Cantin 10/12 : « non, tu le remets en V1 candidate parce que le V1 candidate doit représenter tout ce qui se passe pour la prod »", Note = "aide de Studio du DEV (06/12) : dans une séance candidate, un profil neuf a le tuto comme en PROD" },
+		{ Switch = "Lockpick", Source = "Cantin 10/12 : « il faut retirer tout ce qu'il y a en rapport avec la renaissance, ainsi que le test d'habileté lorsque l'on ouvre un colis […] ça sera pour une prochaine mise à jour, mais on l'enlève en V1 candidate ainsi qu'en prod »", Note = "test d\\x27habileté (crochetage) : pour une prochaine mise à jour" },
+		{ Switch = "LockpickOnOpen", Source = "Cantin 10/12 : « il faut retirer tout ce qu'il y a en rapport avec la renaissance, ainsi que le test d'habileté lorsque l'on ouvre un colis […] ça sera pour une prochaine mise à jour, mais on l'enlève en V1 candidate ainsi qu'en prod »", Note = "test d\\x27habileté (crochetage) : pour une prochaine mise à jour" },
 	} :: { Excluded },
 	-- Outils de test (statut « outil ») : Value = la valeur du profil ; Dev = allumé dans le DEV. À exclure par Cantin s'il le veut.
 	Tools = {
@@ -374,6 +383,7 @@ local LaunchProfile = {
 		{ Switch = "ChanceDetailsView", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "StealthZoneDim", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "AurasRemoved", Was = "tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)" },
+		{ Switch = "ChaseOnStoreExit", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "GuardNoticeTrot2x", Was = "tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)" },
 		{ Switch = "GuardLostSearch", Was = "tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)" },
 		{ Switch = "GuardStoreCatch", Was = "tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)" },
@@ -382,8 +392,6 @@ local LaunchProfile = {
 		{ Switch = "ShopLockButton", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "ShutterFallbackLook", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "WindowHPScale", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
-		{ Switch = "Lockpick", Was = "tableau : non, « Clément 07/12 : le crochetage se joue pendant l'ouverture du colis, pour augmenter la chance de cette ouverture, pas sur l'objet posé sous antivol ; le code actuel est à refaire (L-604) »" },
-		{ Switch = "LockpickOnOpen", Was = "tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)" },
 		{ Switch = "SoundPass", Was = "tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)" },
 		{ Switch = "RemoteGuards", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "NightFreezeFix", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
@@ -400,6 +408,8 @@ local LaunchProfile = {
 		{ Switch = "WheelRealSpin", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "CosmeticRobuxBuy", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "AutoCollectPopHud", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "NextZoneCountdown", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "PlaceOnUpperFloor", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 	} :: { WasOff },
 	-- Fonctions éteintes dans le DEV mais allumées dans le profil sur décision de Cantin (ligne « oui » des exceptions).
 	BeyondDev = {
@@ -417,6 +427,12 @@ local LaunchProfile = {
 		ShopLockGate = { Status = "exclu", Source = "Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)", Note = "défense de la boutique : après la V1" },
 		GlassHealthBar = { Status = "exclu", Source = "Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)", Note = "défense de la boutique : après la V1" },
 		FittingRoom = { Status = "exclu", Source = "Cantin 10/12 : « il faut enlever en V1 candidate et en prod, du coup, le fitting room qui est présent dans les magasins »", Note = "cabine d'essayage : retirée des boutiques et de l'arbre en PROD et dans la candidate, gardée dans le DEV" },
+		Rebirth = { Status = "exclu", Source = "Cantin 10/12 : « il faut retirer tout ce qu'il y a en rapport avec la renaissance, ainsi que le test d'habileté lorsque l'on ouvre un colis […] ça sera pour une prochaine mise à jour, mais on l'enlève en V1 candidate ainsi qu'en prod »", Note = "renaissance : pour une prochaine mise à jour" },
+		RebirthBT = { Status = "exclu", Source = "Cantin 10/12 : « il faut retirer tout ce qu'il y a en rapport avec la renaissance, ainsi que le test d'habileté lorsque l'on ouvre un colis […] ça sera pour une prochaine mise à jour, mais on l'enlève en V1 candidate ainsi qu'en prod »", Note = "renaissance : pour une prochaine mise à jour" },
+		RebirthKeepAll = { Status = "exclu", Source = "Cantin 10/12 : « il faut retirer tout ce qu'il y a en rapport avec la renaissance, ainsi que le test d'habileté lorsque l'on ouvre un colis […] ça sera pour une prochaine mise à jour, mais on l'enlève en V1 candidate ainsi qu'en prod »", Note = "renaissance : pour une prochaine mise à jour" },
+		RebirthCashWarning = { Status = "exclu", Source = "Cantin 10/12 : « il faut retirer tout ce qu'il y a en rapport avec la renaissance, ainsi que le test d'habileté lorsque l'on ouvre un colis […] ça sera pour une prochaine mise à jour, mais on l'enlève en V1 candidate ainsi qu'en prod »", Note = "renaissance : pour une prochaine mise à jour" },
+		Lockpick = { Status = "exclu", Source = "Cantin 10/12 : « il faut retirer tout ce qu'il y a en rapport avec la renaissance, ainsi que le test d'habileté lorsque l'on ouvre un colis […] ça sera pour une prochaine mise à jour, mais on l'enlève en V1 candidate ainsi qu'en prod »", Note = "test d\\x27habileté (crochetage) : pour une prochaine mise à jour" },
+		LockpickOnOpen = { Status = "exclu", Source = "Cantin 10/12 : « il faut retirer tout ce qu'il y a en rapport avec la renaissance, ainsi que le test d'habileté lorsque l'on ouvre un colis […] ça sera pour une prochaine mise à jour, mais on l'enlève en V1 candidate ainsi qu'en prod »", Note = "test d\\x27habileté (crochetage) : pour une prochaine mise à jour" },
 		AdminForceUnbox = { Status = "exclu", Source = "Cantin 10/12 : « le V1 candidate doit représenter tout ce qui se passe pour la prod »", Note = "commande d'admin du DEV (ForceNextUnbox, a527, pour une vidéo) : absente de la PROD, donc éteinte dans la candidate" },
 		TutorialSkipInStudio = { Status = "exclu", Source = "Cantin 10/12 : « non, tu le remets en V1 candidate parce que le V1 candidate doit représenter tout ce qui se passe pour la prod »", Note = "aide de Studio du DEV (06/12) : dans une séance candidate, un profil neuf a le tuto comme en PROD" },
 		GuardConeEdgeFix = { Status = "ouverte", Source = "Cantin 07/12 ; plan 3.5 ; test T-608", Note = "bout du cône et seuil du magasin ; dans la candidate, verdict de Cantin attendu en Play" },
@@ -437,7 +453,6 @@ local LaunchProfile = {
 		GuardLightCone = { Status = "ouverte", Source = "plan 3.2 et 3.6 question 12", Note = "attend le design du cône de Clément (L-624, L-628) ; allumée dans la candidate avec la version grise du code pour la valider ; à la sortie : V0 attendre sa livraison" },
 		FullSpeedStick = { Status = "condition", Source = "plan 4.4", Note = "aucun test écrit : à écrire et à jouer avant de l'allumer en PROD (règle C2)" },
 		HeldItemLevel = { Status = "condition", Source = "plan 4.4", Note = "aucun test écrit : à écrire et à jouer avant de l'allumer en PROD (règle C2)" },
-		RebirthCashWarning = { Status = "ajout", Source = "Cantin 08/12 ; RebirthController", Note = "l écran de renaissance dit que tout l argent part et ce qui est gardé ; va avec RebirthKeepAll" },
 	} :: { [string]: Note },
 	-- Décisions ouvertes : V0 = la valeur du profil (Switch vide : décision sans interrupteur).
 	Open = {
@@ -457,7 +472,7 @@ local LaunchProfile = {
 	-- Lignes du tableau ou des exceptions sans interrupteur dans Config/Features, le jour de la génération.
 	NoSwitch = {} :: { string },
 	-- Interrupteurs de Config/Features absents du tableau et des exceptions, le jour de la génération (rangés par la règle).
-	NotInTable = {"ChaseResumeCalm", "GuardReturnThroughShutter", "CatchThrowForward", "ChaseToSafeLine", "PassersbyZ2", "ItemsChristmasSpace", "BubbleSounds", "TrapSlipSound", "ServerLuckKeep", "UnboxRollOdds", "UnboxRevealGrow", "UnboxAisleCamera", "UnboxHideShelves", "SkillTreeBonusText", "SkillTreeV2", "SkillTreeReadable", "DoorBreaker", "RagdollCap", "ToolIdleOwnPoses", "AdminProdSafety", "ChanceDetailsView", "StealthZoneDim", "GuardConeInstantRed", "ShopLockButton", "ShutterFallbackLook", "WindowHPScale", "RemoteGuards", "NightFreezeFix", "BigMoneySafe", "ShutdownCashSafe", "SilentFailFix", "Trails21", "StoreSpeedCap", "WitnessPasserby", "WitnessFallback", "StealSaveVictimFirst", "NightRoutes", "WheelUpright", "WheelRealSpin", "CosmeticRobuxBuy", "AutoCollectPopHud"} :: { string },
+	NotInTable = {"ChaseResumeCalm", "GuardReturnThroughShutter", "CatchThrowForward", "ChaseToSafeLine", "PassersbyZ2", "ItemsChristmasSpace", "BubbleSounds", "TrapSlipSound", "ServerLuckKeep", "UnboxRollOdds", "UnboxRevealGrow", "UnboxAisleCamera", "UnboxHideShelves", "SkillTreeBonusText", "SkillTreeV2", "SkillTreeReadable", "DoorBreaker", "RagdollCap", "ToolIdleOwnPoses", "AdminProdSafety", "ChanceDetailsView", "StealthZoneDim", "ChaseOnStoreExit", "GuardConeInstantRed", "ShopLockButton", "ShutterFallbackLook", "WindowHPScale", "RemoteGuards", "NightFreezeFix", "BigMoneySafe", "ShutdownCashSafe", "SilentFailFix", "Trails21", "StoreSpeedCap", "WitnessPasserby", "WitnessFallback", "StealSaveVictimFirst", "NightRoutes", "WheelUpright", "WheelRealSpin", "CosmeticRobuxBuy", "AutoCollectPopHud", "NextZoneCountdown", "PlaceOnUpperFloor"} :: { string },
 	-- Fonctions du tableau sans choix à faire (déjà allumées en PROD), rangées par la règle.
 	Untouched = {
 		"RobuxShopPreview",
@@ -495,15 +510,15 @@ local LaunchProfile = {
 		TableNo = 24,
 		TableOpen = 0,
 		TableBlank = 50,
-		On = 244,
-		Off = 21,
-		DevOn = 254, -- fonctions allumées dans le DEV (X ou XDev) le jour de la génération
-		Excluded = 11,
+		On = 241,
+		Off = 27,
+		DevOn = 257, -- fonctions allumées dans le DEV (X ou XDev) le jour de la génération
+		Excluded = 17,
 		Tools = 1,
-		WasOff = 68,
+		WasOff = 69,
 		BeyondDev = 2,
-		Switches = 497, -- lignes de Config/Features le jour de la génération
-		Functions = 265, -- une paire X / XDev compte pour une fonction
+		Switches = 503, -- lignes de Config/Features le jour de la génération
+		Functions = 268, -- une paire X / XDev compte pour une fonction
 	},
 }
 

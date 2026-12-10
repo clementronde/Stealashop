@@ -164,7 +164,7 @@ local NewTrails: { Cosmetic } = {
 	{ Id = "Lava", Kind = "Trail", Order = 17, DisplayName = "Lava", Multiplier = 10, Price = 9_900_000, TargetZones = { 5, 5 }, Texture = "FX_Trail_Lave", Color = Color3.fromRGB(255, 110, 20) },
 	{ Id = "GalaxyTrail", Kind = "Trail", Order = 19, DisplayName = "Galaxy", Multiplier = 16, Price = 69_000_000, TargetZones = { 6, 6 }, Texture = "FX_Trail_Galaxie", Color = Color3.fromRGB(150, 60, 255) },
 	{ Id = "Phoenix", Kind = "Trail", Order = 20, DisplayName = "Phoenix", Multiplier = 20, Price = 250_000_000, TargetZones = { 6, 6 }, Texture = "FX_Trail_Phenix", Color = Color3.fromRGB(255, 150, 30) },
-	{ Id = "BlackHole", Kind = "Trail", Order = 21, DisplayName = "Black Hole", Multiplier = 25, Price = 960_000_000, TargetZones = { 6, 6 }, Texture = "FX_Trail_TrouNoir", Color = Color3.fromRGB(120, 40, 220) },
+	{ Id = "BlackHole", Kind = "Trail", Order = 21, DisplayName = "Void", Multiplier = 25, Price = 960_000_000, TargetZones = { 6, 6 }, Texture = "FX_Trail_TrouNoir", Color = Color3.fromRGB(120, 40, 220) },
 }
 -- L-661 : rang des 5 trails d'avant parmi les 21 (Order quand l'interrupteur est allumé).
 local RANKS: { [string]: number } = { Dust = 2, Wind = 8, Turbo = 13, Comet = 16, Hyperspace = 18 }
