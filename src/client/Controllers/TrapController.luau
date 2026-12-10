@@ -19,6 +19,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Traps = require(Shared:WaitForChild("Config"):WaitForChild("Traps"))
 local MarkerSounds = require(Shared:WaitForChild("Anim"):WaitForChild("MarkerSounds"))
 local Animations = require(Shared:WaitForChild("Contract"):WaitForChild("Animations"))
+local LiveFeatures = require(Shared:WaitForChild("LiveFeatures"))
 
 -- État d'origine des effets de la partie Armed, remis au réarmement.
 type Saved = { [Instance]: boolean }
@@ -90,6 +91,11 @@ local function showTriggered(triggered: Instance, on: boolean, burst: boolean)
 	end
 end
 
+-- L-704 (Features.TrapSlipSound) : ce piège a son son sur le joueur pris (Traps.SoundOnVictim), pas sur sa Base.
+local function victimSound(trap: Traps.Trap): boolean
+	return trap.SoundOnVictim == true and LiveFeatures.On("TrapSlipSound")
+end
+
 local function apply(model: Model, fromChange: boolean)
 	local triggeredNow = model:GetAttribute(Traps.StateAttribute) == Traps.Triggered
 	local armed = model:FindFirstChild("Armed")
@@ -103,7 +109,7 @@ local function apply(model: Model, fromChange: boolean)
 	if triggeredNow and fromChange then
 		local trap = Traps.ById[tostring(model:GetAttribute(Traps.TrapIdAttribute))]
 		local base = model.PrimaryPart or model:FindFirstChild("Base")
-		if trap and base and base:IsA("BasePart") then
+		if trap and base and base:IsA("BasePart") and not victimSound(trap) then
 			MarkerSounds.play(trap.Sound, base)
 		end
 	end
@@ -178,6 +184,27 @@ local function onEffectChanged()
 	end
 end
 
+-- L-704 : le joueur `player` vient d'être pris par un piège à son sur la victime : Sound en 3D sur son HumanoidRootPart, une
+-- fois (chaque client l'entend s'il est à portée du RollOff de l'objet). Absent, ou pas de personnage chargé : muet.
+local function onVictimEffect(player: Player, initial: boolean)
+	local id = player:GetAttribute(Traps.EffectAttribute)
+	local trap = if type(id) == "string" then Traps.ById[id] else nil
+	if initial or trap == nil or not victimSound(trap) then
+		return
+	end
+	local character = player.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if root and root:IsA("BasePart") then
+		MarkerSounds.play(trap.Sound, root)
+	end
+end
+
+local function watchVictim(player: Player)
+	player:GetAttributeChangedSignal(Traps.EffectAttribute):Connect(function()
+		onVictimEffect(player, false)
+	end)
+end
+
 function TrapController.Start()
 	CollectionService:GetInstanceAddedSignal(Traps.Tag):Connect(onTrapAdded)
 	CollectionService:GetInstanceRemovedSignal(Traps.Tag):Connect(onTrapRemoved)
@@ -185,6 +212,10 @@ function TrapController.Start()
 		onTrapAdded(inst)
 	end
 	Players.LocalPlayer:GetAttributeChangedSignal(Traps.EffectAttribute):Connect(onEffectChanged)
+	for _, player in Players:GetPlayers() do
+		watchVictim(player)
+	end
+	Players.PlayerAdded:Connect(watchVictim)
 	onEffectChanged()
 end
 

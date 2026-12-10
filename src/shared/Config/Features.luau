@@ -518,6 +518,16 @@ local Features = {
 	TreadmillRhythm = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TreadmillRhythmDev = true,
+	-- L-703 (Clément, 10/12 : sons gardés à l'écoute) : les sons des bulles du tapis, Bubble_Pop (±4 % au hasard) ou Bubble_PopBig
+	-- (bulle ×10 et plus) à la prise, et Treadmill_BoostTick (au plus 12 par seconde) à chaque pop du rythme pendant la bulle
+	-- (Config/Bubbles.Sounds, Shared/BubbleSounds, BubbleController, TreadmillRhythmController). Éteint en PROD (décision C2) ;
+	-- false = comme avant, exactement (un seul son Bubble_Pop à la prise, aucun tic).
+	BubbleSounds = false,
+	BubbleSoundsDev = true,
+	-- L-704 (Clément, 10/12) : Trap_Slip joué par TrapController en 3D sur le joueur qui glisse sur la peau de banane (et
+	-- non plus sur le piège). Éteint en PROD ; false = comme avant (son posé sur la Base du piège).
+	TrapSlipSound = false,
+	TrapSlipSoundDev = true,
 	-- a472 (L-365 point 5, Clément 25/11) : le client prévoit le ramassage d'une de ses plaques (Shared/PadZone, la même
 	-- règle que le serveur) et joue le son Cash_Pad et le voile UI_CashFlash sans attendre le remote CashCollect
 	-- (Config/CashFlash.Predict, GainController) ; l'argent, le compteur et « +$X » restent ceux du serveur. Interrupteur

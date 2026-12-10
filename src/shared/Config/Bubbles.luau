@@ -52,6 +52,19 @@ local Bubbles = {
 	BoostCreditsBig = 3,
 	BigFrom = 10,
 
+	-- Sons des bulles (L-703, Clément 10/12 ; Features.BubbleSounds / BubbleSoundsDev, Shared/BubbleSounds), dans
+	-- ReplicatedStorage/Assets/Sounds (sous-dossiers compris), cherchés par leur nom. Volume et vitesse sont posés sur
+	-- chaque Sound par Clément : le code ne les multiplie qu'au plus (hauteur ±Jitter, jamais le volume), jamais ne les
+	-- réécrit. Un Sound absent : muet, ou le repli d'avant (Client.Sound). Coupé : un seul son, Client.Sound.
+	Sounds = {
+		Pop = "Bubble_Pop", -- prise d'une bulle ×2 à ×7 ; hauteur ±PopJitter au hasard
+		PopBig = "Bubble_PopBig", -- bulle à partir de ×BigFrom, à la place de Pop ; joué tel quel, sans variation
+		PopJitter = 0.04, -- fiche : « ±4 % au plus »
+		Tick = "Treadmill_BoostTick", -- un pop « +N » du rythme pendant la bulle ; un seul Sound relancé, pas de clone
+		TickMaxPerSecond = 12, -- fiche : « au plus 12 par seconde » (au-delà, un tic tous les N pops)
+		TickJitter = 0.04, -- ±4 % au hasard à chaque tic, jamais lié au ×N
+	},
+
 	-- Client (BubbleController).
 	Client = {
 		-- Modèle de Clément dans ReplicatedStorage/Assets/UI (noms proposés : Button, MultiplierLabel, Shine ; contrat
