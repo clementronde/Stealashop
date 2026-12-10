@@ -1046,10 +1046,11 @@ local function refreshCard(card: Card)
 		card.soonText = nil
 		setText(card.frame, "Price", if strictBuy then BUY_TEXT else tostring(math.floor(price)))
 	end
-	-- L-731 : palier de Server Luck manquant : « Needs ×N » à la place du prix (avant « Soon » : la règle d'abord) et carte
-	-- grisée ; rendue (prix, CardColor de l'offre) dès que le palier tourne. Jeu TEST ou achats fermés : leur texte reste.
+	-- L-731 : palier de Server Luck manquant : « Needs ×N » à la place du prix et carte
+	-- grisée ; rendue (prix, CardColor de l'offre) dès que le palier tourne. Jeu TEST ou achats fermés : leur texte reste. Chef code 10/12 soir : une offre pas encore en vente (Id à 0, « Soon ») garde « Soon » : on ne
+	-- promet pas un achat qui n'existe pas (banc v1cand).
 	local missing = stairsMissing(offer)
-	if missing and not PURCHASES_OFF and not purchasesOff() then
+	if missing and not unsold and not PURCHASES_OFF and not purchasesOff() then
 		setText(card.frame, "Price", string.format(Monetization.ServerLuck.Stairs.LockedText, missing))
 	end
 	if card.cloned and (missing ~= nil) ~= (card.locked == true) then
