@@ -1070,7 +1070,7 @@ end
 
 -- poutres de plafond en travers (collees sous le plafond), alternees bois fonce et rouge
 local function poutres(b)
-	for i, z in { -58, -38, -18, 2, 22, 42, 62 } do
+	for i, z in { -58, -38, -18, -4, 22, 36, 62 } do -- -4 et 36 : hors des neons Int_Neon2 (z +2,5) et Int_Neon3 (z +42,5), largeur 3
 		b.blk(2 * (DEMI - 0.45), 1.1, 1.3, 0, YC - 0.6, z, (i % 2 == 0) and C.boisF or C.bois, "Wood", 0)
 		b.blk(2 * (DEMI - 0.45), 0.25, 1.6, 0, YC - 1.25, z, (i % 2 == 0) and C.rouge or C.vertF, SP, 0)
 	end

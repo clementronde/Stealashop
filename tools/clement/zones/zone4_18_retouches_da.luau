@@ -41,7 +41,9 @@ end
 if #stores == 0 then note("ARRET : aucun Interieur_Z4 sous Map/Zone_4 (zone4_17 pas passe ?)."); return fin() end
 
 local function estArche(o)
-	for _, a in ARCHES do if string.sub(o.Name, 1, #a) == a then return true end end
+	-- noms reels : Ambi02_PortiqueDefenses_NN, Ambi0N_ArcheCotes_NN (decor) ; jamais les presentoirs PresNN_* (ils portent un colis)
+	if string.sub(o.Name, 1, 4) == "Pres" then return false end
+	for _, a in ARCHES do if string.find(o.Name, a, 1, true) then return true end end
 	return false
 end
 local function centre(o)
