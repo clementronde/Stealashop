@@ -28,11 +28,19 @@
 --   objet tenu, plusieurs tenues sont essayées (variants) : la première qui garde la marge est posée, sinon la meilleure,
 --   signalée « ← À REVOIR ». Les animations ne sont jamais retouchées.
 --
+-- Lampe à thème (contrat TOOL_ : Handle = MeshPart + Attachment HitPoint) : le Handle est une copie du MeshPart de la
+--   lampe du jeu (Assets/Guards/TOOL_Guard_Flashlight, sinon la lampe d'un Guard_Z qui n'est pas de ce script), rendu
+--   invisible (Transparency 1) ; la lanterne ou la torche sont des pièces de décor soudées sous lui ; HitPoint à la vitre
+--   ou à la flamme. Sans MeshPart trouvé, le script s'arrête avant de changer quoi que ce soit.
+--
 -- Attention : tools/clement/guards_builder.luau reconstruit Guard_Z1 à Z6 depuis ses données. Le relancer efface ces
 -- thèmes : relancer ce script après lui.
 
 local DRY_RUN = true
 local CHECK = true
+-- ONLY_LAMPS = true : ne refait que la lampe à thème (Z2, Z3, Z4, Z6) des modèles déjà remixés ; accessoires, couleurs et
+--   lampe du jeu (Z1, Z5) ne sont pas touchés. Sauvegarde à part : MapBackups/Guards_avant_lampes_<date>.
+local ONLY_LAMPS = false
 local DATE = "2026-12-10"
 local PREVIEW_AT = Vector3.new(0, 900, 0)
 local MARGIN = 0.2
@@ -662,26 +670,69 @@ local function addAccessory(model: Model, acc, s: number): string?
 	return nil, accessory
 end
 
+-- MeshPart de la lampe du jeu, copié pour le Handle des lampes à thème (cherché une fois, avant toute modification).
+local function findLampMesh(guardsFolder: Instance?): MeshPart?
+	local places: { Instance } = {}
+	for _, service in { ReplicatedStorage, ServerStorage } :: { Instance } do
+		local assets = service:FindFirstChild("Assets")
+		local folder = if assets then assets:FindFirstChild("Guards") else nil
+		local lampAsset = if folder then folder:FindFirstChild("TOOL_Guard_Flashlight") else nil
+		if lampAsset then
+			table.insert(places, lampAsset)
+		end
+	end
+	if guardsFolder then
+		for _, g in guardsFolder:GetChildren() do
+			local t = g:FindFirstChild("TOOL_Guard_Flashlight")
+			if t and t:GetAttribute("ThemeVigile") ~= true then
+				table.insert(places, t)
+			end
+		end
+	end
+	for _, place in places do
+		local handle = if place:IsA("MeshPart") and place.Name == "Handle" then place else place:FindFirstChild("Handle", true)
+		if handle and handle:IsA("MeshPart") then
+			return handle
+		end
+	end
+	return nil
+end
+local LAMP_MESH: MeshPart? = nil
+
 local function addLamp(model: Model, lamp, s: number): string?
 	local hand = model:FindFirstChild("RightHand")
 	if not (hand and hand:IsA("BasePart")) then
 		return "lampe : RightHand absente"
 	end
+	if not LAMP_MESH then
+		return "lampe : aucun Handle MeshPart de la lampe du jeu (contrat TOOL_)"
+	end
 	local frame = if lamp.origin then hand.CFrame * CFrame.new(lamp.origin * s) else hand.CFrame
 	local torch = Instance.new("Model")
 	torch.Name = "TOOL_Guard_Flashlight"
-	local handle: BasePart? = nil
-	for i, p in lamp.parts do
-		local part = newPart(p, s, i == 1)
-		part.CFrame = placeOf(p, frame, s, lamp.axis)
-		if i == 1 then
-			handle = part
-		else
-			weldTo(part, handle :: BasePart, "LampPartWeld")
+	-- Handle du contrat : le MeshPart de la lampe du jeu, invisible, à la place de la première pièce (la prise)
+	local h = (LAMP_MESH :: MeshPart):Clone()
+	h:ClearAllChildren()
+	h.Name = "Handle"
+	h.Transparency = 1
+	h.Size = Vector3.new(0.2, 0.2, 0.2) * s
+	h.Anchored = false
+	h.CanCollide = false
+	h.CanTouch = false
+	h.CanQuery = false
+	h.Massless = true
+	h.CastShadow = false
+	h.CFrame = placeOf(lamp.parts[1], frame, s, lamp.axis)
+	h.Parent = torch
+	for _, p in lamp.parts do
+		local part = newPart(p, s, false)
+		if part.Name == "Handle" then
+			part.Name = "Manche"
 		end
+		part.CFrame = placeOf(p, frame, s, lamp.axis)
+		weldTo(part, h, "LampPartWeld")
 		part.Parent = torch
 	end
-	local h = handle :: BasePart
 	torch.PrimaryPart = h
 	local hit = Instance.new("Attachment")
 	hit.Name = "HitPoint"
@@ -909,7 +960,7 @@ local function evalItem(src: Model, spec, isLamp: boolean, frames): (number, str
 	end
 	local entries = {}
 	for _, d in item:GetDescendants() do
-		if d:IsA("BasePart") then
+		if d:IsA("BasePart") and d.Transparency < 1 then
 			table.insert(entries, { rel = mount.CFrame:ToObjectSpace(d.CFrame), pts = samplePoints(d), name = d.Name })
 		end
 	end
@@ -993,6 +1044,15 @@ local guards = assets and assets:FindFirstChild("Guards")
 if not guards then
 	return "ReplicatedStorage/Assets/Guards introuvable"
 end
+do
+	local found = findLampMesh(guards)
+	if not found then
+		return "Arrêt, rien n'est changé : aucun Handle MeshPart de lampe du jeu (Assets/Guards/TOOL_Guard_Flashlight ou "
+			.. "lampe d'un Guard_Z), indispensable au contrat TOOL_ des lampes à thème"
+	end
+	LAMP_MESH = found:Clone() -- copie gardée hors du jeu : survit au retrait d'une ancienne lampe
+	log(`Handle des lampes à thème : MeshPart copié de {found:GetFullName()}`)
+end
 
 local old = workspace:FindFirstChild("_PREVIEW_VIGILES_THEME")
 if old then
@@ -1021,7 +1081,7 @@ if not DRY_RUN then
 		backups.Name = "MapBackups"
 		backups.Parent = ServerStorage
 	end
-	local name = `Guards_avant_theme_{DATE}`
+	local name = if ONLY_LAMPS then `Guards_avant_lampes_{DATE}` else `Guards_avant_theme_{DATE}`
 	if backups:FindFirstChild(name) then
 		log(`sauvegarde gardée : ServerStorage/MapBackups/{name} (déjà là)`)
 	else
@@ -1051,6 +1111,10 @@ for _, gname in { "Guard_Z1", "Guard_Z2", "Guard_Z3", "Guard_Z4", "Guard_Z5", "G
 	local nAnims = if anims then #anims:GetChildren() else 0
 	-- tenue des objets tenus : choisie sur les animations du modèle d'origine (avant tout changement)
 	local choice, checkLines = {}, {}
+	if ONLY_LAMPS and not theme.lamp then
+		log(`{gname} ({theme.label}) : lampe du jeu, rien à refaire`)
+		continue
+	end
 	if CHECK then
 		local frames, notes = recordFrames(src)
 		for _, n in notes do
@@ -1058,7 +1122,7 @@ for _, gname in { "Guard_Z1", "Guard_Z2", "Guard_Z3", "Guard_Z4", "Guard_Z5", "G
 		end
 		if #frames > 0 then
 			for _, acc in theme.accessories do
-				if acc.check then
+				if acc.check and not ONLY_LAMPS then
 					local spec, line = chooseItem(src, acc.name, acc, false, frames)
 					choice[acc.name] = spec
 					table.insert(checkLines, line)
@@ -1073,7 +1137,26 @@ for _, gname in { "Guard_Z1", "Guard_Z2", "Guard_Z3", "Guard_Z4", "Guard_Z5", "G
 		end
 	end
 	local target = if DRY_RUN then src:Clone() else src
-	local errs = applyTheme(target, theme, choice)
+	local errs: { string }
+	if ONLY_LAMPS then
+		errs = {}
+		for _, c in target:GetChildren() do
+			if c.Name == "TOOL_Guard_Flashlight" then
+				c:Destroy()
+			end
+		end
+		local e = addLamp(target, choice.lamp or theme.lamp, target:GetScale())
+		if e then
+			table.insert(errs, e)
+		end
+	else
+		errs = applyTheme(target, theme, choice)
+	end
+	local lampNow = target:FindFirstChild("TOOL_Guard_Flashlight")
+	local lampHandle = if lampNow then lampNow:FindFirstChild("Handle") else nil
+	if lampNow and not (lampHandle and lampHandle:IsA("MeshPart")) then
+		table.insert(errs, "TOOL_Guard_Flashlight.Handle n'est pas un MeshPart (contrat)")
+	end
 	local nParts = 0
 	for _, d in target:GetDescendants() do
 		if d:IsA("BasePart") and (d:FindFirstAncestorWhichIsA("Accessory") or d:FindFirstAncestor("TOOL_Guard_Flashlight")) then
