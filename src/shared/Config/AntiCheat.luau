@@ -31,7 +31,9 @@ local AntiCheat = {
 	-- Vague 61 (a198) : 10 à l'échelle 1, × Balance.Stats.RealSpeedScale (20 sous les 32 d'un porteur à × 2). Le reste
 	-- suit tout seul la Humanoid.WalkSpeed ; les distances (SlackStuds, TeleportDistance, PushRadius), StaleSpeed
 	-- (« le perso bouge ») et la chute (FlyFallSpeed) ne changent pas.
-	MinSpeed = 10 * Balance.Stats.RealSpeedScale,
+	-- Cantin 10/12 (Features.CorridorSpeedScale) : à l'échelle de la zone safe (Stats.HubRealSpeedScale, toujours 2), pas
+	-- du couloir : un plancher sous toutes les marches légales (34 d'un porteur dans la zone safe), 20 comme avant.
+	MinSpeed = 10 * Balance.Stats.HubRealSpeedScale,
 	-- V0 : réserve de distance gardée d'un contrôle à l'autre, en secondes de déplacement à la vitesse
 	-- autorisée (× SpeedTolerance), plus SlackStuds : le réseau livre souvent les positions en rafale.
 	-- Une rafale ne fait au plus qu'une anomalie (la réserve repart de 0).

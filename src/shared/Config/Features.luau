@@ -2083,6 +2083,21 @@ local Features = {
 	PlaceOnUpperFloor = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	PlaceOnUpperFloorDev = true,
+	-- Cantin (10/12) : « Regarde l'ancienne taille de la map entière, seulement la zone des magasins, et la nouvelle taille de
+	-- la zone actuelle ; la différence entre les deux, tu la réadaptes pour la vitesse réelle dans le jeu. Pas la vitesse en
+	-- bas à gauche, la vitesse réelle. » Choix : « ×2,67, couloir seulement ». Couloir des 6 zones mesuré dans le Studio DEV :
+	-- ancien de x 20 à x 938 = 918 studs, nouveau de x 22 à x 2 474 = 2 452 studs, facteur 2 452 / 918 = 2,671
+	-- (Config/Balance, CORRIDOR_SPEED_SCALE). Allumé : Balance.Stats.RealSpeedScale passe de 2 à 2 × 2,671, donc la marche
+	-- hors zone safe et hors magasin PNJ (Formulas.WalkSpeed, plafond compris ; porteur d'un objet volé) et tout ce qui court
+	-- contre le joueur dans le couloir (vigiles de jour, vigiles de nuit, policier, conducteur du camion ; Zones, Chase,
+	-- Night, TruckEvent, vitesse imposée du tuto) : même équilibre de poursuite. La zone safe et le hub (SafeZoneSpeed),
+	-- l'intérieur des magasins PNJ (avec StoreSpeedCap, allumé avec lui en DEV), le garde du corps de la boutique et le
+	-- plancher de l'anti-triche gardent leur vitesse. Speed affichée, distances et durées inchangées. Lu au chargement des
+	-- modules (une clé Feature_CorridorSpeedScale du Creator Hub vaut au prochain serveur). Éteint en PROD (décision C2 : pas
+	-- encore de test humain) ; false = facteur 1, tout comme avant, exactement.
+	CorridorSpeedScale = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/GameEnv.IsDevLike, comme ProductIds.IsDev).
+	CorridorSpeedScaleDev = true,
 }
 
 export type Features = typeof(Features)

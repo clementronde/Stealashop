@@ -21,7 +21,9 @@ local ShopDefense = {
 	Bodyguard = {
 		Models = { "NPC_Bodyguard", "Guard" }, -- Guard : le look commun des vigiles de magasin (L-048)
 		DisplayName = "Security", -- V0 proposé (Cantin, 23/11) : nom au-dessus de lui
-		SpeedScale = Balance.Stats.RealSpeedScale,
+		-- Cantin 10/12 (Features.CorridorSpeedScale) : la boutique est dans la zone safe, où le voleur garde sa vitesse : échelle
+		-- de la zone safe (Stats.HubRealSpeedScale, toujours 2), pas celle du couloir.
+		SpeedScale = Balance.Stats.HubRealSpeedScale,
 		-- V0 proposé (Cantin, 23/11) : poste à PostInset studs à l'intérieur de la porte (PlotDoor/Window), face à elle,
 		-- sauf si la boutique a un repère BodyguardSpot (Attachment ou pièce, facultatif, nom proposé à Clément).
 		PostInset = 6,
