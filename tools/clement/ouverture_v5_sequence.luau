@@ -9,7 +9,14 @@ particules en pièces Neon (Particule_*) et le contour blanc de l'œuf (OeufCont
 Gardé de la v4 : Oeuf et OeufTeinte, colis, voiles VoileSol et VoileFond, lueurs radiales (DisqueSol, Lueur,
 CoeurFinal, FoyerG et D), et sur l'écran : Flash, GrandHalo, AuraOr, AuraBlanche, Cote, Pile, Etoile_*, barres.
 
+Essai 3 (10/12) : l'objet fait comme un ressort (demande de Clément), il s'étire, se recompacte et se réétire à chaque
+étape, et la pile de textes monte, descend et regonfle avec lui ; colonnes deux fois plus larges, derrière l'œuf.
+Paliers de poids (Clément, 10/12) : le compteur bute sur 99 puis 999, l'objet et la pile vibrent en se tassant 0,35 s,
+puis 100 et 1 000 claquent (flash de l'étape, gerbe, onde, ressort), et la montée reprend.
+Sans ouverture_v5_ressort.luau, ce fichier rejoue l'essai 2 (colonnes larges en plus).
+
 Mode d'emploi (Play dans le LAB, aucun Roblox Player à l'écran) :
+  0. essai 3 : côté Client, faire tourner d'abord ouverture_v5_ressort.luau (hauteur mesurée et étirement) ;
   1. côté Client, faire tourner dans l'ordre ouverture_lab_v4.luau (il refait _PROTO_OUVERTURE_V4 en local et donne
      _G.OV4_FRAME), puis ouverture_v5_particules.luau (FX_v5 dans ce proto local), puis CE fichier ;
      pour ne pas recoller 68 Ko à chaque essai : les deux premiers peuvent être posés en Edit dans des ModuleScript
@@ -95,6 +102,12 @@ local AU_SOL = { Sol = true, Onde = true } -- posés sur le sol : seule leur tai
 local ELARGIR = { Enveloppe = 1.6, CoeurCol = 1.25 }
 local ELARGIR_COL = { ColLavande = 1.5, RayonBiaisLavande = 1.4, ColOr = 1.2 }
 local OPACITE_ENVELOPPE = 0.18 -- TransparenceBase de l'enveloppe (0,3 dans FX_v5)
+-- Essai 3 (10/12) : au côte à côte de l'essai 2, nos colonnes restent deux fois plus fines que celles de la référence,
+-- et l'œuf se perd dans la lavande. Colonnes ×2 (la finale, déjà très large, ×1,2), posées derrière l'œuf.
+-- Colonne d'or gardée à la largeur de l'essai 2 : à ×2, la caméra (8,8 studs, la plus proche de la séquence) tombait
+-- dans la demi-largeur de son enveloppe (13,8 studs) et Roblox dessinait un trait jaune horizontal de 8,47 à 8,75 s.
+local LARGEUR_COLONNES = { ColLavande = 2, RayonBiaisLavande = 1.5, ColOr = 1, ColRoseG = 2, ColRoseD = 2, ColFinale = 1.2 }
+local DERRIERE_OEUF = 0.75 -- recul des colonnes derrière l'œuf, en largeurs d'œuf (vu de la caméra)
 
 local function echelleNS(ns, k)
 	local kp = {}
@@ -112,7 +125,7 @@ for _, p in fx:GetChildren() do
 			if d:IsA("ParticleEmitter") then
 				bases.emetteurs[d] = { taille = d.Size, vitesse = d.Speed, accel = d.Acceleration }
 			elseif d:IsA("Beam") then
-				local f = (ELARGIR[d.Name] or 1) * (ELARGIR_COL[p.Name] or 1)
+				local f = (ELARGIR[d.Name] or 1) * (ELARGIR_COL[p.Name] or 1) * (LARGEUR_COLONNES[p.Name] or 1)
 				bases.beams[d] = { w0 = d.Width0 * f, w1 = d.Width1 * f }
 				if d.Name == "Enveloppe" then d:SetAttribute("TransparenceBase", OPACITE_ENVELOPPE) end
 			elseif d:IsA("Attachment") then
@@ -135,8 +148,10 @@ local function suivreOeuf()
 		end
 		p.Size = b.taille * (AU_SOL[p.Name] and 1 or k)
 	end
+	local versCam = workspace.CurrentCamera.CFrame.Position - cf.Position
+	local derriere = -Vector3.new(versCam.X, 0, versCam.Z).Unit * math.max(taille.X, taille.Z) * DERRIERE_OEUF
 	for a, w in bases.attaches do
-		a.WorldPosition = pied + (w - PIED_REF) * k
+		a.WorldPosition = pied + (w - PIED_REF) * k + (LARGEUR_COLONNES[a.Parent.Name] and derriere or Vector3.zero)
 	end
 	if math.abs(k - kCourant) > 0.01 then -- les séquences ne sont refaites que si la taille a changé
 		kCourant = k
@@ -149,6 +164,105 @@ local function suivreOeuf()
 			bm.Width0 = b.w0 * k
 			bm.Width1 = b.w1 * k
 		end
+	end
+end
+
+------------------------------------------------------------------------------- ressort de l'objet (essai 3)
+-- Demande de Clément (10/12) : l'objet fait comme un ressort, il s'étire, se recompacte, se réétire.
+-- ouverture_v5_ressort.luau (chargé avant la v4) donne la hauteur mesurée sur la référence et _G.V5R_ETIREMENT(t).
+-- La v4 pose l'œuf à la bonne hauteur (échelle uniforme) ; ici, sa largeur (X et Z, autour de l'axe du pied) est
+-- divisée par (1 + écart) : étiré = plus fin, écrasé = plus large, même rapport hauteur/largeur que la référence.
+-- La forme posée par la v4 est rendue avant chaque image, sinon ScaleTo cumulerait la déformation.
+local deformes = {}
+for _, nom in { "Oeuf", "OeufTeinte" } do
+	local m = P:FindFirstChild(nom)
+	if m then
+		local parts = {}
+		for _, d in m:GetDescendants() do
+			if d:IsA("BasePart") then table.insert(parts, d) end
+		end
+		table.insert(deformes, { modele = m, parts = parts })
+	end
+end
+local formeV4 = {}
+local function rendreForme()
+	for p, e in formeV4 do
+		p.Size = e[1]
+		p.CFrame = e[2]
+	end
+	table.clear(formeV4)
+end
+local function deformer(rx)
+	if math.abs(rx - 1) < 0.002 then return end
+	local function f(v) return Vector3.new(v.X * rx, v.Y, v.Z * rx).Magnitude end
+	for _, d in deformes do
+		local piv = d.modele:GetPivot()
+		for _, p in d.parts do
+			formeV4[p] = { p.Size, p.CFrame }
+			local rel = piv:ToObjectSpace(p.CFrame)
+			local rot = rel - rel.Position
+			p.Size = Vector3.new(p.Size.X * f(rot.RightVector), p.Size.Y * f(rot.UpVector), p.Size.Z * f(rot.LookVector))
+			p.CFrame = piv * CFrame.new(rel.Position.X * rx, rel.Position.Y, rel.Position.Z * rx) * rot
+		end
+	end
+end
+local function tension(T)
+	return _G.V5R_TENSION and _G.V5R_TENSION(T) or 0
+end
+local function ecart(T)
+	-- avant un palier de poids, l'objet se tasse un peu (anticipation, jusqu'à -6 %) avant que le ressort parte
+	return (_G.V5R_ETIREMENT and _G.V5R_ETIREMENT(T) or 0) - 0.06 * tension(T)
+end
+-- paliers de poids (Clément, 10/12) : pendant la tension, l'objet et la pile vibrent de plus en plus fort ; une valeur
+-- par image de 30 i/s (pas de sinus, qui se replierait sur le tournage), sur l'axe de l'écran
+local function secouer(T)
+	local k = tension(T)
+	if k <= 0 or not deformes[1] then return end
+	local i = math.floor(T * 30)
+	local sx = ((i * 7919) % 17) / 8 - 1 -- -1 à 1, sans motif visible
+	local sy = ((i * 104729) % 13) / 6 - 1
+	local cam = workspace.CurrentCamera.CFrame
+	local _, taille = deformes[1].modele:GetBoundingBox()
+	local dep = (cam.RightVector * sx + cam.UpVector * sy * 0.5) * math.max(taille.X, taille.Z) * 0.04 * k
+	for _, d in deformes do
+		for _, p in d.parts do
+			if not formeV4[p] then formeV4[p] = { p.Size, p.CFrame } end
+			p.CFrame += dep
+		end
+	end
+	local pile = ui:FindFirstChild("Pile")
+	if pile and pile.Visible then
+		pile.Position += UDim2.fromOffset(sx * 8 * k, sy * 5 * k)
+	end
+end
+
+-- Ressort du texte (mesuré sur la référence, gros mot et ligne du poids suivis image par image) :
+-- la pile reste collée au haut de l'œuf (décalage < 1 image) : elle monte, descend et rebondit avec lui, ce que la
+-- hauteur mesurée (ouverture_v5_ressort.luau) donne déjà à la v4. Sa taille : +13 % en une image au début de l'étape
+-- (déjà dans la v4), retour à la taille d'avant vers +0,2 s, puis elle regrandit en dépassant (+6 à +12 % vers +0,5 s,
+-- en même temps que l'œuf s'élargit) et se pose vers +0,8 s. La v4 n'a pas ce second gonflement : il est ajouté ici.
+local ETAPES_TEXTE = { 9.80, 10.733, 11.567, 12.40, 13.267, 14.167, 15.033 }
+local GONFLE = { { 0, 1 }, { 0.20, 1 }, { 0.35, 1.05 }, { 0.50, 1.10 }, { 0.65, 1.06 }, { 0.80, 1 } }
+local pileEchelle = ui:FindFirstChild("Pile") and ui.Pile:FindFirstChildOfClass("UIScale")
+local function gonflement(T)
+	for i = #ETAPES_TEXTE, 1, -1 do
+		local u = T - ETAPES_TEXTE[i]
+		if u >= 0 then
+			if u >= GONFLE[#GONFLE][1] then return 1 end
+			for j = 1, #GONFLE - 1 do
+				local a, b = GONFLE[j], GONFLE[j + 1]
+				if u <= b[1] then
+					local x = (u - a[1]) / (b[1] - a[1])
+					return a[2] + (b[2] - a[2]) * (1 - math.cos(x * math.pi)) / 2
+				end
+			end
+		end
+	end
+	return 1
+end
+local function ressortTexte(T)
+	if pileEchelle and pileEchelle.Parent.Visible and _G.V5R_ETIREMENT then -- la v4 ne repose l'échelle que pile visible
+		pileEchelle.Scale *= gonflement(T)
 	end
 end
 
@@ -195,6 +309,11 @@ _G.V5S_JOUER = function()
 			if e then e.Rate = r * k; e.Enabled = k > 0 end
 		end
 	end
+	-- palier de poids qui claque : gerbe de paillettes et d'étoiles, onde au sol, éclat (en plus du flash de l'étape)
+	local function bam()
+		emet("Rafale.PaillettesRafale", 22); emet("Rafale.Etoiles", 10); emet("Rafale.Eclat", 1)
+		emet("Onde.Onde", 1); emet("Onde.OndeRayons", 1)
+	end
 	local function teinteColonne(nom, enveloppe, coeur)
 		local a = fx:FindFirstChild(nom)
 		a.Enveloppe.Color = ColorSequence.new(enveloppe)
@@ -229,9 +348,14 @@ _G.V5S_JOUER = function()
 		{ 10.733, function() emet("Rafale.Etoiles", 6); emet("Rafale.PaillettesRafale", 6) end },
 		{ 11.567, function()
 			eclairs(Color3.fromHex("FFE343"), 3); emet("Rafale.EtoilesOr", 1); emet("Rafale.Etoiles", 10); emet("Rafale.PaillettesRafale", 8)
+			if _G.V5R_PALIERS then bam() end -- 99 → 100
 		end },
 		{ 12.40, function() emet("Rafale.Etoiles", 6); emet("Rafale.PaillettesRafale", 6) end },
-		{ 13.267, function() eclairs(Color3.fromHex("F4B474"), 3); emet("Rafale.EclatOr", 1); emet("Rafale.Etoiles", 10) end },
+		{ 13.267, function()
+			-- avec les paliers, le rouge arrive avec le 1 000 : éclairs rouges au lieu d'orange
+			eclairs(Color3.fromHex(_G.V5R_PALIERS and "F38270" or "F4B474"), 3); emet("Rafale.EclatOr", 1); emet("Rafale.Etoiles", 10)
+			if _G.V5R_PALIERS then bam() end -- 999 → 1 000
+		end },
 		{ 13.73, function() -- colonnes rose-blanc sur les côtés
 			colonne("ColRoseG", 0.45); colonne("ColRoseD", 0.45)
 			eclairs(Color3.fromHex("FF5879"), 2); emet("Onde.Onde", 1)
@@ -270,7 +394,11 @@ _G.V5S_JOUER = function()
 			return
 		end
 		local ok, err = pcall(function()
+			rendreForme()
 			_G.OV4_FRAME(T) -- caméra, objet, textes, voiles, flashs d'écran, barres
+			deformer(1 / (1 + ecart(T)))
+			ressortTexte(T)
+			secouer(T)
 			couper()
 			suivreOeuf()
 			while evenements[prochain] and evenements[prochain][1] <= T do
@@ -292,6 +420,7 @@ _G.V5S_JOUER = function()
 	end)
 	while not fini do task.wait() end
 	RunService:UnbindFromRenderStep("v5s_sequence")
+	rendreForme()
 	return ("fini, %d images%s"):format(images, #erreurs > 0 and (", erreurs : " .. table.concat(erreurs, " | ")) or "")
 end
 

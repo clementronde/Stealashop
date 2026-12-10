@@ -784,6 +784,11 @@ for _, pt in HAUTEUR_ECRAN do
 		pt[2] *= 1.0 -- tour 6 (critique DA) : 0,9 rendait l'œuf trop petit (17 % contre 20-22 %)
 	end
 end
+-- v5, essai 3 (10/12) : la courbe mesurée image par image sur la référence (ressort compris) peut remplacer celle-ci.
+-- tools/clement/ouverture_v5_ressort.luau la pose dans _G.OV4_HAUTEUR_ECRAN avant le chargement de ce script.
+if type(_G.OV4_HAUTEUR_ECRAN) == "table" then
+	HAUTEUR_ECRAN = _G.OV4_HAUTEUR_ECRAN
+end
 -- taille de base de la pile (1 = sa taille finale), puis plafond (§ 2.4)
 local PILE_BASE = { { T_REVEL, 0.39 }, { 8.9, 0.50 }, { 10.0, 0.59 }, { 11.2, 0.75 }, { 12.1, 0.97 }, { 12.7, 1.0 } }
 -- paliers de couleur du poids (dégradé haut, milieu, bas) et pulsation au changement
@@ -795,10 +800,26 @@ local PALIERS = {
 	{ 820, hex("F59E86"), hex("F38270"), hex("F2625E"), 0.35, 1.17 },
 	{ 2500, hex("F993DF"), hex("F874D1"), hex("FB56C3"), 0.43, 1.24 },
 }
+-- v5, essai 3 : seuils de couleur calés sur les paliers de poids (le rouge arrive avec le 1 000 qui claque)
+if type(_G.OV4_SEUILS_PALIERS) == "table" then
+	for i, s in _G.OV4_SEUILS_PALIERS do
+		if PALIERS[i] then
+			PALIERS[i][1] = s
+		end
+	end
+end
 
 -- poids affiché au temps t (une valeur par image pendant les rafales, courbe en S sur le logarithme)
 local LENT = { { 8.467, 1 }, { 8.93, 1 }, { 9.10, 1.5 }, { 9.25, 2 }, { 9.40, 3 }, { 9.90, 3 }, { 10.0, 4 }, { 10.08, 5 }, { 10.13, 6 }, { 10.17, 8 }, { 10.23, 10 } }
 local function poidsA(t)
+	-- v5, essai 3 (10/12) : paliers de poids de Clément (le compteur bute sur 99 et 999, puis 100 et 1 000 claquent),
+	-- posés par ouverture_v5_ressort.luau dans _G.OV4_POIDS ; nil = courbe de la v4
+	if type(_G.OV4_POIDS) == "function" then
+		local v = _G.OV4_POIDS(t)
+		if v then
+			return v
+		end
+	end
 	if t < ETAPES[1] then
 		local v = courbe(LENT, t)
 		return v < 10 and math.floor(v * 2 + 0.5) / 2 or 10
