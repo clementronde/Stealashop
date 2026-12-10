@@ -1457,14 +1457,57 @@ local function stop(guard: Guard)
 	end
 end
 
--- Avance vers `position`, sauf si elle est en zone safe : alors il s'arrête. Pas de marge : un
--- joueur juste avant la ligne reste attrapable.
+-- Cantin 10/12 (Features.ChaseToSafeLine : « quand le vigile voit qu'on va arriver à la zone safe, il fait tout d'un coup
+-- un demi-tour, alors qu'il devrait suivre jusqu'à la fin ») : vigile en poursuite dont le point visé tombe dans la zone
+-- safe. Ce point part de la position ESTIMÉE du voleur (position reçue + sa vitesse × le retard compensé, 0,34 s et plus,
+-- Guard/ClientView), et de l'avance de _LawAim au-delà : elle entre dans la zone safe 10 à 25 studs avant la position
+-- reçue, quand le joueur n'y est pas encore. Avant, moveTo arrêtait alors le vigile sur place (MoveTo de sa propre
+-- position : il freine, son élan le porte un peu plus loin et il revient à ce point, de dos) jusqu'à l'abandon, décidé
+-- seulement sur la position reçue (chaseStep, « zone safe ») : le joueur le voyait s'arrêter et se retourner avant la
+-- ligne. Allumé : il vise le dernier point hors de la zone safe sur la droite position reçue du voleur → point visé
+-- (là où le voleur va entrer ; depuis sa propre place si le voleur n'est plus là), trouvé par dichotomie avec le même
+-- test que l'abandon (Shared/SafeZone.Contains) : il court jusqu'à la ligne et ne la franchit pas. nil : coupé, hors
+-- poursuite, ou aucun point dehors (comme avant : il s'arrête). Champ et non locale (limite des 200 locales).
+GuardService._SafeLine = function(guard: Guard, position: Vector3): Vector3?
+	local switch = GuardService._Switch
+	if switch == nil or not switch.On("ChaseToSafeLine") or guard.state ~= "Chase" then
+		return nil
+	end
+	local from = guard.root.Position
+	local player = guard.target
+	if player then
+		local targetRoot = bodyOf(player)
+		if targetRoot and not isInSafeZone(targetRoot.Position) then
+			from = targetRoot.Position
+		end
+	end
+	if isInSafeZone(from) then
+		return nil
+	end
+	-- Dichotomie : `outside` reste hors de la zone safe, `inside` dedans ; 12 pas : au plus 1/4096 du segment.
+	local outside, inside = from, position
+	for _ = 1, 12 do
+		local middle = outside:Lerp(inside, 0.5)
+		if isInSafeZone(middle) then
+			inside = middle
+		else
+			outside = middle
+		end
+	end
+	return outside
+end
+
+-- Avance vers `position`, sauf si elle est en zone safe : alors il s'arrête (Features.ChaseToSafeLine, en poursuite :
+-- il court jusqu'à la ligne, GuardService._SafeLine). Pas de marge : un joueur juste avant la ligne reste attrapable.
 local function moveTo(guard: Guard, position: Vector3)
 	if GuardService._NpcAvoid then
 		local aimed = GuardService._NpcAvoid.GuardAim(guard, position) -- a269 : écart d'un PNJ qui vient en face
 		if aimed ~= position and not isInSafeZone(aimed) then
 			position = aimed
 		end
+	end
+	if isInSafeZone(position) then
+		position = GuardService._SafeLine(guard, position) or position
 	end
 	if isInSafeZone(position) then
 		stop(guard)
