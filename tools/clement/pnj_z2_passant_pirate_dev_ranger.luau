@@ -1,8 +1,11 @@
 -- Steal a Shop, chef animation (10/12) : passant pirate de la zone 2 dans le DEV, au même contrat que NPC_Passerby_Z1_01
--- (L-585). En Edit, SANS Play, SANS caméra ; ne touche que ReplicatedStorage/Assets/Passersby/Models (et MapBackups), plus un
--- dossier temporaire Workspace/_TMP_ChefAnim_Z2, effacé à la fin (et au lancement suivant si une erreur l'a laissé).
--- 10/12 soir : la signature attendue (447991641, relevé du LAB) est écrite dans le script ; DRY_RUN et APPLY s'arrêtent
--- sans rien ranger si la tenue bâtie dans le DEV ne la reproduit pas.
+-- (L-585). En Edit, SANS Play, SANS caméra ; ne touche que ReplicatedStorage/Assets/Passersby/Models (et MapBackups).
+-- 10/12 soir, version déterministe : chaque pièce d'accessoire est posée avec la taille, la position et l'angle relevés
+-- dans le prototype du LAB (anim002_signature_LAB_2026-12-10.txt, 34 lignes, LAB v323), dans le repère de la pièce du corps
+-- qui la porte. Aucun ajustement de Roblox attendu, aucune attente. La signature attendue est écrite dans le script ;
+-- DRY_RUN et APPLY s'arrêtent sans rien ranger si la tenue bâtie ne la reproduit pas.
+-- Signature : « -0.00 » est compté comme « 0.00 » (le signe d'un zéro dépend du bruit des calculs, pas du modèle) ;
+-- le relevé du LAB donne alors 282276984 (447991641 sans cette règle, même contenu).
 -- Méthode : comme le Z1 (tools/clement/pnj_z1_dev_ranger.luau), le modèle est REBÂTI par code. La construction est la même
 -- que celle du prototype validé du LAB (tools/clement/pnj_zones_lab_build.luau, partie « passant pirate », repasses du 01/12
 -- comprises) : rig R15 standard ×1,0 (HumanoidDescription, couleurs par pièce, pas de BodyColors), Humanoid + Animator,
@@ -14,10 +17,10 @@
 --     Idle, Walk, Look, Flee (contrat Animations.Passerby) et Shout (hors contrat : question à Cantin dans la liaison).
 --   Le pirate n'a pas de caddie.
 -- MODE :
---   "DRY_RUN" (par défaut) : bâtit le modèle hors du jeu (Parent = nil), contrôle tout, affiche ce qui serait fait et la
+--   "DRY_RUN" (par défaut) : bâtit le modèle hors du jeu (Parent = nil, jamais dans le Workspace), contrôle tout, affiche ce qui serait fait et la
 --     signature de la tenue ; rien n'est modifié.
 --   "LAB_SIGNATURE" : à lancer dans le LAB ; affiche la signature de Workspace/_PROTO_PNJ/PROTO_Passant_Pirate. Elle doit
---     être identique à celle du DRY_RUN du DEV (sinon le prototype a changé depuis le 01/12 : s'arrêter et prévenir).
+--     valoir 282276984 (sinon le prototype a changé depuis le relevé du 10/12 : s'arrêter et prévenir).
 --   "APPLY" : range le modèle dans le DEV. Un NPC_Passerby_Z2_01 déjà là est d'abord copié dans
 --     ServerStorage/MapBackups/2026-12-10_NPC_Passerby_Z2_01_avant. NPC_Passerby_Z1_01 n'est jamais touché.
 -- Rejouable. Jeton DEV demandé au Chef de projet ; une ligne dans docs/claude/journal-studio.md après APPLY ; save_place ;
@@ -49,7 +52,10 @@ local function hex(h: string): Color3 return Color3.fromHex(h) end
 -- couleur, forme), triée ; plus les couleurs du corps. Identique au LAB et au DEV si la construction est la même.
 local function signature(rig: Model): (string, number)
 	local lines = {}
-	local function r(x: number): string return string.format("%.2f", x) end
+	local function r(x: number): string
+		local t = string.format("%.2f", x)
+		return if t == "-0.00" then "0.00" else t
+	end
 	for _, p in rig:GetChildren() do
 		if p:IsA("BasePart") and p.Name ~= "HumanoidRootPart" then
 			table.insert(lines, `corps {p.Name} {p.Color:ToHex()}`)
@@ -189,58 +195,45 @@ for _, a in ANIMS do
 	an.AnimationId = "rbxassetid://" .. tostring(a[2])
 	an.Parent = anims
 end
--- Comme dans le LAB (npc() de pnj_zones_lab_build.luau), le rig est posé dans le Workspace AVANT les accessoires : Roblox
--- y redimensionne alors les Handle des accessoires et recale leurs pièces (relevé du LAB du 10/12, signature 447991641 :
--- Bandana 1,18 au lieu de 1,22, Gilet 1,94 × 1,72 au lieu de 2,0 × 1,62, etc.). Bâti hors du Workspace, le modèle n'aurait
--- pas ces tailles. Dossier temporaire _TMP_ChefAnim_Z2, effacé à la fin (Edit : pas de physique, rien ne tombe).
-local tmpOld = workspace:FindFirstChild("_TMP_ChefAnim_Z2")
-if tmpOld then tmpOld:Destroy() end
-local tmp = Instance.new("Folder")
-tmp.Name = "_TMP_ChefAnim_Z2"
-tmp.Parent = workspace
-rig.Parent = tmp
--- au sol à y 0, pivot au centre, face -Z (comme NPC_Passerby_Z1_01)
+-- au sol à y 0, pivot au centre, face -Z (comme NPC_Passerby_Z1_01) ; le rig reste hors du Workspace
 rig:PivotTo(CFrame.new(0, 4, 0))
 local bcf, bsize = rig:GetBoundingBox()
 rig:PivotTo(rig:GetPivot() + Vector3.new(0, -(bcf.Position.Y - bsize.Y / 2), 0))
 
+-- tenue du prototype du LAB, valeurs relevées le 10/12 (taille ; position puis angles en degrés dans le repère de la pièce
+-- du corps ; couleur). La première pièce de chaque accessoire est son Handle.
 accessory(rig, "ACC_Pirate_Bandana", "Head", "HatAttachment", {
-	P("Band", 1.22, 0.3, 1.22, 0, 0.55, 0, "#D7263D"),
-	P("Top", 1.0, 0.1, 1.0, 0, 0.72, 0, "#D7263D"),
+	P("Handle", 1.18, 0.29, 1.18, 0, 0.55, 0, "#D7263D"),
 	P("Knot", 0.3, 0.24, 0.14, -0.3, 0.5, 0.67, "#B3262D"),
 	P("TailA", 0.16, 0.4, 0.06, -0.24, 0.22, 0.62, "#D7263D", 0, 0, -10),
 	P("TailB", 0.16, 0.34, 0.06, -0.4, 0.25, 0.62, "#D7263D", 0, 0, 14),
+	P("Top", 1, 0.1, 1, 0, 0.72, 0, "#D7263D"),
 })
 accessory(rig, "ACC_Pirate_Barbe", "Head", "FaceFrontAttachment", {
-	P("Beard", 0.92, 0.26, 0.12, 0, -0.44, -0.53, "#5A3520"),
-	P("Chin", 0.6, 0.1, 0.12, 0, -0.52, -0.47, "#5A3520"),
-	P("Earring", 0.14, 0.14, 0.14, 0.62, -0.02, 0, "#FFC21A", 0, 0, 0, Enum.PartType.Ball),
+	P("Handle", 0.89, 0.26, 0.12, 0, -0.43, -0.53, "#5A3520"),
+	P("Chin", 0.6, 0.1, 0.12, 0, -0.51, -0.47, "#5A3520"),
+	P("Earring", 0.14, 0.14, 0.14, 0.62, -0.01, 0, "#FFC21A", 0, 0, 0, Enum.PartType.Ball),
 })
 accessory(rig, "ACC_Pirate_Ceinture", "LowerTorso", "WaistCenterAttachment", {
-	P("Sash", 2.0, 0.26, 1.04, 0, 0.08, 0, "#B3262D"),
+	P("Handle", 1.99, 0.26, 1.04, 0, 0.08, 0, "#B3262D"),
 	P("Knot", 0.3, 0.3, 0.08, 0.6, 0.02, 0.55, "#8E1C22"),
 })
 accessory(rig, "ACC_Pirate_Mariniere", "UpperTorso", "BodyFrontAttachment", {
-	P("Stripe1", 1.955, 0.13, 1.04, 0, 0.45, 0, "#1E3F8A"),
-	P("Stripe2", 1.955, 0.13, 1.04, 0, 0.1, 0, "#1E3F8A"),
-	P("Stripe3", 1.955, 0.13, 1.04, 0, -0.25, 0, "#1E3F8A"),
-	P("Stripe4", 1.955, 0.13, 1.04, 0, -0.6, 0, "#1E3F8A"),
+	P("Handle", 1.9, 0.14, 1.04, 0, 0.49, 0, "#1E3F8A"),
+	P("Stripe2", 1.96, 0.13, 1.04, 0, 0.14, 0, "#1E3F8A"),
+	P("Stripe3", 1.96, 0.13, 1.04, 0, -0.21, 0, "#1E3F8A"),
+	P("Stripe4", 1.96, 0.13, 1.04, 0, -0.56, 0, "#1E3F8A"),
 })
 accessory(rig, "ACC_Pirate_Gilet", "UpperTorso", "BodyBackAttachment", {
-	P("Back", 2.0, 1.62, 0.06, 0, 0.02, 0.54, "#6B3E1F"),
-	P("FrontL", 0.62, 1.62, 0.06, -0.69, 0.02, -0.54, "#6B3E1F"),
-	P("FrontR", 0.62, 1.62, 0.06, 0.69, 0.02, -0.54, "#6B3E1F"),
-	P("ShoulderL", 0.36, 0.06, 1.1, -0.78, 0.86, 0, "#6B3E1F"),
-	P("ShoulderR", 0.36, 0.06, 1.1, 0.78, 0.86, 0, "#6B3E1F"),
+	P("Handle", 1.94, 1.72, 0.06, 0, 0.03, 0.54, "#6B3E1F"),
+	P("FrontL", 0.62, 1.62, 0.06, -0.69, 0.03, -0.54, "#6B3E1F"),
+	P("FrontR", 0.62, 1.62, 0.06, 0.69, 0.03, -0.54, "#6B3E1F"),
+	P("ShoulderL", 0.36, 0.06, 1.1, -0.78, 0.87, 0, "#6B3E1F"),
+	P("ShoulderR", 0.36, 0.06, 1.1, 0.78, 0.87, 0, "#6B3E1F"),
 })
 for _, d in rig:GetDescendants() do
 	if d:IsA("BasePart") then d.Anchored = false end
 end
--- attendre le redimensionnement des accessoires par Roblox (Handle du bandana : 1,22 -> 1,18), 3 s au plus
-local bandana = rig:FindFirstChild("ACC_Pirate_Bandana")
-local t0 = os.clock()
-while os.clock() - t0 < 3 and bandana and math.abs(bandana.Handle.Size.X - 1.22) < 0.005 do task.wait(0.1) end
-note(`Handle du bandana après pose dans le Workspace : {string.format("%.3f", bandana.Handle.Size.X)} (LAB : 1,18)`)
 
 -- ------------------------------------------------------------------ contrôles (même contrat que le Z1)
 local nScripts, nParts, nAcc = 0, 0, 0
@@ -273,11 +266,11 @@ end
 local z1hum = z1:FindFirstChildOfClass("Humanoid")
 note(`Z1 : Humanoid {z1hum ~= nil}, Animator {z1hum ~= nil and z1hum:FindFirstChildOfClass("Animator") ~= nil}, Animations {z1:FindFirstChild("Animations") ~= nil}, liaisons des accessoires : {joints(z1)}`)
 note(`Z2 : {nParts} pièces, {nAcc} accessoires, 0 script, 5 Animation, liaisons des accessoires : {joints(rig)}`)
-local LAB_SIG = 447991641 -- relevé du LAB du 10/12 (anim002_signature_LAB_2026-12-10.txt, 34 lignes)
+local LAB_SIG = 282276984 -- relevé du LAB du 10/12 (anim002_signature_LAB_2026-12-10.txt, 34 lignes ; 447991641 avec les « -0.00 »)
 local sigText, sig = signature(rig)
 note(`signature de la tenue : {sig} (LAB : {LAB_SIG}) -> {if sig == LAB_SIG then "IDENTIQUE" else "DIFFÉRENTE"}`)
 if sig ~= LAB_SIG then
-	tmp:Destroy()
+	rig:Destroy()
 	return table.concat(out, "\n") .. "\nARRÊT : la tenue ne reproduit pas le prototype du LAB ; rien n'est rangé. Lignes du DEV :\n" .. sigText
 end
 local pcf = rig:GetPivot()
@@ -285,7 +278,7 @@ note(`pivot {string.format("%.2f, %.2f, %.2f", pcf.X, pcf.Y, pcf.Z)} ; regard {s
 
 local existing = Models:FindFirstChild(NAME)
 if MODE == "DRY_RUN" then
-	tmp:Destroy()
+	rig:Destroy()
 	note(if existing then `DRY_RUN : {NAME} existe déjà ; APPLY le sauvegarderait dans MapBackups/2026-12-10_{NAME}_avant puis le remplacerait` else `DRY_RUN : APPLY rangerait {NAME} dans Passersby/Models`)
 	note("DRY_RUN : rien n'a été modifié")
 	return table.concat(out, "\n")
@@ -304,7 +297,6 @@ if existing then
 	note(`ancien {NAME} sauvegardé dans MapBackups/{bname}`)
 end
 rig.Parent = Models
-tmp:Destroy()
 local _, sig2 = signature(rig)
 assert(sig2 == LAB_SIG, `signature changée après le rangement ({sig2}) : à vérifier`)
 assert(z1.Parent == Models, "NPC_Passerby_Z1_01 a bougé : on arrête")
