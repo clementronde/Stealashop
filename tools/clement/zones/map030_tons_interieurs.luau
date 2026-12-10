@@ -17,8 +17,13 @@ local HAUT_SALLE = 23.4
 
 local PLAN = {
 	{ zone = "Zone_3", dossier = "Map028_NoelRiche", sol = { "#B07A4A", Enum.Material.WoodPlanks }, plafond = { "#EBC48C", Enum.Material.SmoothPlastic } },
-	{ zone = "Zone_4", dossier = "Interieur_Z4", plafond = { "#E3B27A", Enum.Material.SmoothPlastic }, plafondExistant = "Tapis_Plafond_Z4" },
+	{ zone = "Zone_4", dossier = "Interieur_Z4", plafond = { "#E3B27A", Enum.Material.SmoothPlastic }, plafondExistant = "Tapis_Plafond_Z4",
+		plafondPar = { Mammoth = "#C9967A" } }, -- v2 (DA du 10/12) : Mammoth Mart (nord) trop orange et sature -> plafond desature
+	-- v2 (DA du 10/12) : zone 1 delavee (blanc-lavande, dalle bleu clair) -> sol terracotta comme le trottoir, murs et plafond creme chaud
+	-- le sol de zone 1 a des carreaux poses sur le Floor : la nappe est plus haute (dessus a +0,25) pour passer au-dessus
+	{ zone = "Zone_1", dossier = "Map029_Etageres", sol = { "#C27A4A", Enum.Material.SmoothPlastic }, solDy = 0.20, murs = "#F4E4C8", plafondInt = "#F7ECD6" },
 }
+local MURS = { Int_FlancG = true, Int_FlancD = true, Int_Fond = true }
 local NOM_SOL, NOM_PLAF = "Nappe_Sol_M030", "Nappe_Plafond_M030"
 
 local CHS = game:GetService("ChangeHistoryService")
@@ -90,6 +95,10 @@ for _, P in PLAN do
 				n += 1
 				if not DRY_RUN then pe.Color = pe:GetAttribute("OrigColor"); pe:SetAttribute("OrigColor", nil) end
 			end
+			for _, d in m:GetDescendants() do
+				local oc = d:IsA("BasePart") and d:GetAttribute("Map030_OrigColor")
+				if oc then n += 1; if not DRY_RUN then d.Color = oc; d:SetAttribute("Map030_OrigColor", nil) end end
+			end
 			note(("%s RESTAURER%s : %d element(s)."):format(m.Name, DRY_RUN and " (DRY_RUN)" or "", n))
 			continue
 		end
@@ -106,21 +115,43 @@ for _, P in PLAN do
 		local top = f.Size.Y / 2
 		local fait = {}
 		if P.sol then
-			local neuf = nappe(it, NOM_SOL, f, top + 0.02, P.sol[1], P.sol[2]) -- dessus a +0,07 (au-dessus d'une eventuelle nappe a +0,06 : aucune face commune)
+			local neuf = nappe(it, NOM_SOL, f, top + (P.solDy or 0.02), P.sol[1], P.sol[2]) -- dessus a +0,07 (au-dessus d'une eventuelle nappe a +0,06 : aucune face commune)
 			fait[#fait + 1] = ("sol %s %s"):format(P.sol[1], neuf and "pose" or "mis a jour")
 		end
 		if P.plafond then
 			local pe = P.plafondExistant and it:FindFirstChild(P.plafondExistant)
 			if pe then
+				local col = P.plafond[1]
+				for k, v in (P.plafondPar or {}) do if string.find(m.Name, k, 1, true) then col = v end end
 				if not DRY_RUN then
 					if pe:GetAttribute("OrigColor") == nil then pe:SetAttribute("OrigColor", pe.Color) end
-					pe.Color = Color3.fromHex(P.plafond[1])
+					pe.Color = Color3.fromHex(col)
 				end
-				fait[#fait + 1] = ("plafond existant %s recolore %s (ancienne couleur dans OrigColor)"):format(pe.Name, P.plafond[1])
+				fait[#fait + 1] = ("plafond existant %s recolore %s (ancienne couleur dans OrigColor)"):format(pe.Name, col)
 			else
 				local neuf = nappe(it, NOM_PLAF, f, top + HAUT_SALLE - 0.06 - 0.05, P.plafond[1], P.plafond[2])
 				fait[#fait + 1] = ("plafond %s %s"):format(P.plafond[1], neuf and "pose" or "mis a jour")
 			end
+		end
+		if P.murs or P.plafondInt then
+			local nM, plafTrouve = 0, false
+			for _, d in m:GetDescendants() do
+				local hex = (MURS[d.Name] and P.murs) or (d.Name == "Int_Plafond" and P.plafondInt) or nil
+				if hex and d:IsA("BasePart") then
+					nM += 1
+					if d.Name == "Int_Plafond" then plafTrouve = true end
+					if not DRY_RUN then
+						if d:GetAttribute("Map030_OrigColor") == nil then d:SetAttribute("Map030_OrigColor", d.Color) end
+						d.Color = Color3.fromHex(hex)
+					end
+				end
+			end
+			fait[#fait + 1] = ("%d mur(s)/plafond Int_* recolore(s) (couleur d'origine dans Map030_OrigColor)"):format(nM)
+			if P.plafondInt and not plafTrouve then
+				local neuf = nappe(it, NOM_PLAF, f, top + HAUT_SALLE - 0.06 - 0.05, P.plafondInt, Enum.Material.SmoothPlastic)
+				fait[#fait + 1] = ("pas d'Int_Plafond : nappe de plafond %s %s"):format(P.plafondInt, neuf and "posee" or "mise a jour")
+			end
+			if nM == 0 then note("! " .. m.Name .. " : aucun Int_FlancG/D, Int_Fond ni Int_Plafond (murs non recolores).") end
 		end
 		note(("%s : %s%s"):format(m.Name, table.concat(fait, " ; "), DRY_RUN and " (DRY_RUN, rien ecrit)" or ""))
 	end

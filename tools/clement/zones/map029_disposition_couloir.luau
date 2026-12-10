@@ -907,6 +907,16 @@ for _, nom in ORDRE do
 	end
 	local z1 = store.Name:find("Z1_", 1, true) ~= nil
 	note(("-- %s (%s)"):format(nom, store:GetFullName()))
+	-- idempotence : un magasin deja passe par map029 (dossiers Map029_* a lui, ou pieces deplacees marquees Map029_Orig) n'est jamais relu ni reecrit
+	local deja = false
+	for _, d in store:GetDescendants() do
+		if d:GetAttribute("Map029") or d:GetAttribute("Map029_Orig") ~= nil or d.Name:sub(1, 7) == "Map029_" then deja = true; break end
+	end
+	if deja then
+		note("   [DEJA] map029 est deja passe sur ce magasin : rien n'est relu ni ecrit (RESTAURER d'abord pour rejouer).")
+		bilan[#bilan + 1] = nom .. " deja pose"
+		continue
+	end
 	local G = lire(store)
 	local b = store.Bounds
 	local pb = {}
