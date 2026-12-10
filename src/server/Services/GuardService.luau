@@ -527,6 +527,10 @@ type Guard = {
 	routePath: Path?, -- Cantin 09/12 : chemin de ronde et de retour, autour des magasins (Costs NightNoStore)
 	routeLook: Vector3?, -- Cantin 09/12 : centre du balayage de la pause en cours
 	routeSweepAt: number?, -- Cantin 09/12 : début de ce balayage
+	resumePending: boolean?, -- Cantin 10/12 (Features.ChaseResumeCalm) : poursuite relancée par retarget (objet repris), pas encore partie
+	resumeCalm: boolean?, -- Cantin 10/12 : reprise en cours, l'écart de la projection n'est pas rattrapé (Guard/ChaseResume)
+	returnHeldAt: number?, -- Cantin 10/12 (Features.GuardReturnThroughShutter) : dernier fondu du retour retenu (vigile vu), pour la sortie
+	returnSeenAt: number?, -- Cantin 10/12 : dernière fois qu'un joueur l'a vu pendant un fondu retenu (rayons refaits toutes les 0,25 s)
 }
 
 -- Noms du contrat (2.1, 10.4) lus ici.
@@ -780,6 +784,14 @@ end)() :: any
 GuardService._ChaseRamp = (function(): any
 	local ok, result = pcall(function(): any
 		return require((script.Parent :: any).Guard.ChaseRamp)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)() :: any
+-- Cantin 10/12 (Features.ChaseResumeCalm / …Dev, Chase.Resume) : reprise après une capture sans bond de rattrapage, et
+-- plafond de vitesse par rapport à la vitesse de zone (Guard/ChaseResume). Absent (faux arbres des bancs) : comme avant.
+GuardService._ChaseResume = (function(): any
+	local ok, result = pcall(function(): any
+		return require((script.Parent :: any).Guard.ChaseResume)
 	end)
 	return if ok and type(result) == "table" then result else nil
 end)() :: any
@@ -1899,6 +1911,8 @@ end
 -- Fin de la poursuite pour le joueur (capture, abandon ou disparition du vigile).
 local function endChase(guard: Guard)
 	local player = guard.target
+	guard.resumePending = nil -- Cantin 10/12 (Guard/ChaseResume) : une reprise ne survit pas à la fin de sa poursuite
+	guard.resumeCalm = nil
 	if player == nil then
 		return
 	end
@@ -2600,7 +2614,23 @@ GuardService._LawSpeed = function(guard: Guard, player: Player, targetAt: Vector
 	if intercept and (intercept.Active(guard) or intercept.Pending(guard)) then
 		away = -walk
 	end
-	local speed, distance = GuardService._ChaseLaw.Speed(Chase.V3, base, walk, gap, away)
+	-- Cantin 10/12 (Features.ChaseResumeCalm, Guard/ChaseResume) : reprise après une capture : l'écart en trop (projection)
+	-- ne donne pas de surplus de retour tant que la distance de croisière n'est pas retrouvée. Coupé : l'écart, exactement.
+	local resume: any = GuardService._ChaseResume
+	local resumeOn = resume ~= nil and ruleKindOf(guard) == "Store" and GuardService._Switch ~= nil
+		and GuardService._Switch.On("ChaseResumeCalm")
+	local lawGap = gap
+	if guard.resumeCalm == true then
+		local keep = false
+		if resumeOn then
+			lawGap, keep = resume.LawGap(Chase.V3, walk, gap)
+		end
+		if not keep then
+			guard.resumeCalm = nil
+			log(string.format("%s : reprise finie (écart %.1f studs), loi de poursuite d'avant", guard.label, gap))
+		end
+	end
+	local speed, distance = GuardService._ChaseLaw.Speed(Chase.V3, base, walk, lawGap, away)
 	guard.holdTarget = distance
 	-- 01/12 (Features.ChaseRamp / ChaseRampDev, Chase.V3.Ramp, Guard/ChaseRamp) : sous le panneau, rampe de rapprochement
 	-- après le début de la croisière stable ; au panneau et au-dessus, rien ne change (option A).
@@ -2674,6 +2704,11 @@ GuardService._LawSpeed = function(guard: Guard, player: Player, targetAt: Vector
 	end
 	-- Cantin 08/12 (Features.ChaseCloseSmooth) : au lâcher du fantôme, pas de chute d'un coup à la vitesse de la loi.
 	speed = GuardService._SmoothLaw(guard, speed, charging)
+	-- Cantin 10/12 (Features.ChaseResumeCalm, Chase.Resume) : plafond par rapport à la vitesse de zone, toute la poursuite ;
+	-- fantôme d'interception engagé : inchangé (Guard/Close). Coupé : rien.
+	if resumeOn and not charging and Zones[guard.zone] ~= nil then
+		speed = math.min(speed, resume.Ceiling((Chase :: any).Resume, Zones[guard.zone].GuardSpeed, walk))
+	end
 	return math.max(speed, Chase.HoldMinSpeed)
 end
 
@@ -2903,11 +2938,25 @@ local function startChase(guard: Guard, now: number)
 	if chaseLog and chaseLog.On() and player and targetRoot then
 		chaseLog.ChaseStart(guard, player, flat(targetRoot.Position - guard.root.Position).Magnitude, now) -- relevé [ChaseLog]
 	end
+	-- Cantin 10/12 (Features.ChaseResumeCalm, Guard/ChaseResume) : poursuite relancée par la reprise d'un objet tombé
+	-- (retarget) : l'écart créé par la projection n'est pas rattrapé d'un bond (_LawSpeed). Coupé : rien.
+	local resumed = guard.resumePending == true
+	guard.resumePending = nil
+	guard.resumeCalm = nil
+	if resumed and GuardService._ChaseResume ~= nil and ruleKindOf(guard) == "Store" and GuardService._Switch
+		and GuardService._Switch.On("ChaseResumeCalm")
+	then
+		guard.resumeCalm = true
+	end
 	if player and targetRoot and targetHumanoid and followsDistanceRule(guard, player) and GuardService._V3Kind(guard) then
 		-- a443 (Chase.V3) : une seule loi dès le départ (retour vers la distance de croisière, sans ruée).
 		guard.chasePhase = "Law"
 		guard.model:SetAttribute("ChaseLaw", true) -- a443 : lu par GuardViewController (Chase.V3.ContactHold)
 		local targetAt = estimatedPosition(player, targetRoot, targetHumanoid)
+		if guard.resumeCalm == true then
+			log(string.format("%s : reprise de %s sans rattrapage de l'écart (%.1f studs) avant la distance de croisière",
+				guard.label, player.Name, flat(targetAt - guard.root.Position).Magnitude))
+		end
 		setWalkSpeed(guard, GuardService._LawSpeed(guard, player, targetAt, targetRoot, targetHumanoid))
 		log(string.format("%s : poursuite V3 de %s à %.1f studs/s (écart %.1f studs, distance de croisière %.1f, sa marche %.1f)",
 			guard.label, player.Name, guard.humanoid.WalkSpeed, flat(targetAt - guard.root.Position).Magnitude,
@@ -4907,6 +4956,46 @@ GuardService._ResumePatrol = function(guard: Guard, now: number): boolean
 	return true
 end
 
+-- Cantin 10/12 (Features.GuardReturnThroughShutter ; bug 3 : « s'efface en 0.6 s (retour trop long) » sous les yeux du
+-- joueur) : un joueur voit-il ce vigile ? Une ligne libre (rayons du vigile : personnages, vigiles et décor sans collision
+-- ignorés) depuis la tête d'un personnage vivant jusqu'au centre du vigile, à toute distance. Le serveur ne connaît pas la
+-- caméra : c'est la règle prudente (vu tant qu'un mur ne le cache pas).
+GuardService._ReturnSeen = function(guard: Guard): boolean
+	local to = guard.root.Position
+	for _, player in Players:GetPlayers() do
+		local root, humanoid = bodyOf(player)
+		if root and humanoid and humanoid.Health > 0 and clearLine(root.Position + Vector3.new(0, 1.5, 0), to) then
+			return true
+		end
+	end
+	return false
+end
+
+-- Cantin 10/12 (Features.GuardReturnThroughShutter) : fondu du retour d'un vigile de jour, seulement hors de vue. Vu par un
+-- joueur : il n'est pas effacé (false). `walking` (retour trop long, mais il avance : banc bugs1012, vigile à 200 studs de
+-- sa réserve après une longue poursuite, effacé en pleine rue au bout de 20 s) : retenu tant qu'il est vu. Sinon (bloqué,
+-- sans chemin, arrivé à la porte) : retenu au plus jusqu'à 2 × RETURN_MAX_DURATION s de retour (le délai d'avant, une
+-- seconde fois : jamais un vigile bloqué à vie). Coupé : le fondu tout de suite, comme avant (true).
+GuardService._ReturnFade = function(guard: Guard, now: number, reason: string, stepTo: Vector3?, walking: boolean?): boolean
+	local switch = GuardService._Switch
+	if switch ~= nil and guard.kind == "Day" and switch.On("GuardReturnThroughShutter")
+		and (walking == true or now - guard.returnedAt < 2 * RETURN_MAX_DURATION)
+		and ((guard.returnSeenAt ~= nil and now - guard.returnSeenAt < 0.25) or GuardService._ReturnSeen(guard))
+	then
+		if guard.returnSeenAt == nil or now - guard.returnSeenAt >= 0.25 then
+			guard.returnSeenAt = now -- rayons refaits au plus 4 fois par seconde (le retour trop long est vu à chaque image)
+		end
+		local last = guard.returnHeldAt
+		if last == nil or now - last >= 2 then
+			guard.returnHeldAt = now
+			log(`{guard.label} : pas de fondu ({reason}), un joueur le voit ; il attend d'être hors de vue`)
+		end
+		return false
+	end
+	startFade(guard, now, reason, stepTo)
+	return true
+end
+
 local function dayReturnStep(guard: Guard, now: number)
 	local position = guard.root.Position
 	local atDoor = guard.returnTo == "Door"
@@ -4915,12 +5004,16 @@ local function dayReturnStep(guard: Guard, now: number)
 		if not atDoor and GuardService._ResumePatrol(guard, now) then
 			return -- a518 (L-438) : il reprend sa ronde
 		end
-		startFade(guard, now, "rentré", if atDoor then guard.doorStep else nil)
+		if not GuardService._ReturnFade(guard, now, "rentré", if atDoor then guard.doorStep else nil) then
+			stop(guard) -- Cantin 10/12 : vu, il attend sur place (Idle) d'être hors de vue
+			guard.anims:Stop("Walk")
+		end
 		return
 	end
-	if now - guard.returnedAt >= RETURN_MAX_DURATION then
-		startFade(guard, now, "retour trop long", nil)
-		return
+	if now - guard.returnedAt >= RETURN_MAX_DURATION
+		and GuardService._ReturnFade(guard, now, "retour trop long", nil, now - guard.progressAt < RETURN_STUCK_TIME)
+	then
+		return -- Cantin 10/12 : vu, il continue de rentrer (pas de return)
 	end
 	if now < guard.nextSteerAt then
 		return
@@ -4934,7 +5027,7 @@ local function dayReturnStep(guard: Guard, now: number)
 			guard.progressAt = now
 		elseif now - guard.progressAt >= RETURN_STUCK_TIME then
 			if atDoor or not fallBackToDoor(guard, now, "bloqué en route vers la réserve") then
-				startFade(guard, now, "bloqué sur le retour", nil)
+				GuardService._ReturnFade(guard, now, "bloqué sur le retour", nil) -- Cantin 10/12 : seulement hors de vue
 			end
 		end
 		return
@@ -4950,7 +5043,7 @@ local function dayReturnStep(guard: Guard, now: number)
 		return
 	end
 	if now - guard.noPathSince >= RETURN_NO_PATH_TIMEOUT then
-		startFade(guard, now, "aucun chemin pour rentrer", nil)
+		GuardService._ReturnFade(guard, now, "aucun chemin pour rentrer", nil) -- Cantin 10/12 : seulement hors de vue
 	end
 end
 
@@ -5919,6 +6012,7 @@ local function retarget(guard: Guard, player: Player)
 	guard.anims:Stop("Tired")
 	guard.speed = chaseSpeed(player, guard.zone)
 	guard.stateEndsAt = now + startDelay() -- a249 : Chase.StartDelay, comme à l'apparition
+	guard.resumePending = true -- Cantin 10/12 (Features.ChaseResumeCalm) : lu par startChase (reprise sans bond)
 	refreshChaseState(player)
 	log(`{guard.label} : change de cible, poursuit {player.Name} qui a ramassé l'objet (vitesse {Format.short(guard.speed)})`)
 end

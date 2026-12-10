@@ -13,12 +13,20 @@
 -- Les rayons de la vue et du chemin des vigiles ne changent pas (un rideau baissé cache toujours, PathfindingService le
 -- contourne toujours) : seule la collision change.
 -- Éteint (ou coupé en jeu) : chaque pièce passée ici et encore dans GROUP revient à « Default », exactement comme avant.
+-- Cantin 10/12 (Features.GuardReturnThroughShutter / …Dev ; bug 3 de docs/claude/notes/2026-12-10_poursuite-bugs.md : « pas de
+-- chemin jusqu'à la réserve (passage fermé), il s'arrête devant la porte », puis « s'efface (retour trop long) ») : le
+-- rideau baissé est solide (CanCollide, StoreHeistService) et PathfindingService le voit comme un mur ; la vitrine ne se
+-- reconstruit qu'après le retour des vigiles (StoreReadyToReopen) : pour le calcul du chemin du retour, le magasin est
+-- fermé, alors que le corps du vigile passe. Allumé avec GuardThroughShutter : chaque pièce passée dans GROUP reçoit un
+-- PathfindingModifier MODIFIER (PassThrough = true) : le chemin passe par le rideau et la porte. Seuls les vigiles
+-- calculent des chemins côté serveur (GuardService) ; les joueurs butent toujours (collisions inchangées). Coupé : les
+-- modificateurs posés ici sont retirés.
 -- Groupes indisponibles : rien ne change (un avertissement).
 --
 -- API :
 --   ShutterPass.Start()                 au démarrage de GuardService : premier passage, puis toutes les CHECK s
 --   ShutterPass.Sync() -> boolean       un passage tout de suite ; renvoie l'état de l'interrupteur
---   ShutterPass.GetState() -> { On: boolean, Parts: number, Stores: number, Group: string }   pour les bancs
+--   ShutterPass.GetState() -> { On: boolean, Parts: number, Stores: number, Group: string, Paths: number }   pour les bancs
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -34,11 +42,14 @@ local DEFAULT_GROUP = "Default"
 local STORE_TAG = "NPCStore" -- contrat 2.1
 local NAMES = { "Shutter", "Door" } -- contrat 10.4 (Contract/Models)
 local CHECK = 2 -- V0 proposé, absent du doc : interrupteur et nouveaux magasins revus à ce rythme (s)
+local PATH_SWITCH = "GuardReturnThroughShutter" -- Cantin 10/12 (bug 3)
+local MODIFIER = "GuardShutterPath" -- PathfindingModifier posé par ce module (nom)
 
 local ShutterPass = {}
 
 local ready: boolean? = nil
 local applied: { [BasePart]: boolean } = {}
+local modifiers: { [BasePart]: any } = {} -- Cantin 10/12 : PathfindingModifier posé sur chaque pièce
 local doneStores: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 local started = false
 local lastOn = false
@@ -95,7 +106,37 @@ local function apply(store: Instance)
 	doneStores[store] = true
 end
 
+-- Cantin 10/12 (GuardReturnThroughShutter) : chemin permis à travers chaque pièce passée (on), ou retiré (off).
+local function syncPaths(on: boolean)
+	for part, modifier in modifiers do
+		if not on or applied[part] == nil or part.Parent == nil or modifier.Parent ~= part then
+			if modifier.Parent ~= nil then
+				modifier:Destroy()
+			end
+			modifiers[part] = nil
+		end
+	end
+	if not on then
+		return
+	end
+	for part in applied do
+		if modifiers[part] == nil and part.Parent ~= nil then
+			local ok, made = pcall(function(): Instance
+				local modifier: any = Instance.new("PathfindingModifier")
+				modifier.Name = MODIFIER
+				modifier.PassThrough = true
+				modifier.Parent = part
+				return modifier
+			end)
+			if ok then
+				modifiers[part] = made
+			end
+		end
+	end
+end
+
 local function revert()
+	syncPaths(false)
 	for part in applied do
 		if part.Parent ~= nil and part.CollisionGroup == GROUP then
 			part.CollisionGroup = DEFAULT_GROUP
@@ -118,6 +159,7 @@ function ShutterPass.Sync(): boolean
 				apply(store)
 			end
 		end
+		syncPaths(Switch.On(PATH_SWITCH) == true)
 	elseif not on and (lastOn or next(applied) ~= nil) then
 		revert()
 	end
@@ -141,7 +183,7 @@ function ShutterPass.Start()
 	end)
 end
 
-function ShutterPass.GetState(): { On: boolean, Parts: number, Stores: number, Group: string }
+function ShutterPass.GetState(): { On: boolean, Parts: number, Stores: number, Group: string, Paths: number }
 	local parts = 0
 	for _ in applied do
 		parts += 1
@@ -150,7 +192,11 @@ function ShutterPass.GetState(): { On: boolean, Parts: number, Stores: number, G
 	for _ in doneStores do
 		stores += 1
 	end
-	return { On = lastOn, Parts = parts, Stores = stores, Group = GROUP }
+	local paths = 0
+	for _ in modifiers do
+		paths += 1
+	end
+	return { On = lastOn, Parts = parts, Stores = stores, Group = GROUP, Paths = paths }
 end
 
 return ShutterPass
