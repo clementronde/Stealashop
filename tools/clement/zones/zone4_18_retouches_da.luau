@@ -15,7 +15,10 @@ local DRY_RUN = true
 local DEV_PLACE_ID = 131580149465482
 local DATE = "2026-12-10"
 local PROF_MAX = 125          -- studs depuis la vitre : au-dela, l'arche est contre le mur du fond et reste
-local TERRE = Color3.fromHex("#9C6B43")
+local TERRE = Color3.fromHex("#C99A62")    -- v2 : sable ocre clair (v1 #9C6B43 lu mauve-brun sous la lumiere de la salle)
+local PLAFOND = Color3.fromHex("#D9BF94") -- v2 : plafond creme ocre (le plafond occupe le haut de la vue par la vitre)
+local NOM_PLAFOND = "Tapis_Plafond_Z4"
+local HAUT_SALLE = 23.4                     -- hauteur libre de la salle (gabarit commun MAP-025)
 local NOM_NAPPE = "Tapis_Terre_Z4"
 local ARCHES = { "PortiqueDefenses", "ArcheCotes" }
 
@@ -68,8 +71,10 @@ if MODE == "RESTAURER" then
 		n += 1
 	end
 	for _, s in stores do
-		local t = s.it:FindFirstChild(NOM_NAPPE)
-		if t then napp += 1; if not DRY_RUN then t:Destroy() end end -- nappe creee par ce script : son propre objet
+		for _, nm in { NOM_NAPPE, NOM_PLAFOND } do
+			local t = s.it:FindFirstChild(nm)
+			if t then napp += 1; if not DRY_RUN then t:Destroy() end end -- nappes creees par ce script : ses propres objets
+		end
 	end
 	note(("RESTAURER%s : %d arche(s) remise(s), %d nappe(s) retiree(s)."):format(DRY_RUN and " (DRY_RUN)" or "", n, napp))
 	if not DRY_RUN then CHS:SetWaypoint("zone4_18 restaurer") end
@@ -130,25 +135,36 @@ for _, p in plan do
 		o.Parent = bk
 		nR += 1
 	end
-	if p.nappe and not p.s.it:FindFirstChild(NOM_NAPPE) then
+	if p.nappe then
+		-- v2 (DA 10/12) : sol et plafond lus mauves sous la lumiere de la salle -> tons plus clairs et plus chauds ;
+		-- les nappes sont les propres objets du script : relance = mise a jour (couleur, matiere), jamais de doublon
 		local f = p.floor
-		local t = Instance.new("Part")
-		t.Name = NOM_NAPPE
-		t.Anchored = true
-		t.CanCollide = false
-		t.CanQuery = false
-		t.CanTouch = false
-		t.CastShadow = false
-		t.Size = Vector3.new(f.Size.X - 0.1, 0.1, f.Size.Z - 0.1)
-		t.CFrame = f.CFrame * CFrame.new(0, f.Size.Y / 2 + 0.01, 0) -- dessus a +0,06, dessous a -0,04 (rentre dans le Floor : aucune face commune)
-		t.Color = TERRE
-		t.Material = Enum.Material.Ground
-		t.TopSurface = Enum.SurfaceType.Smooth
-		t.BottomSurface = Enum.SurfaceType.Smooth
-		t.Parent = p.s.it
-		nN += 1
+		local function nappe(nom, dy, col, mat)
+			local t = p.s.it:FindFirstChild(nom)
+			if not t then
+				t = Instance.new("Part")
+				t.Name = nom
+				t.Anchored = true
+				t.CanCollide = false
+				t.CanQuery = false
+				t.CanTouch = false
+				t.CastShadow = false
+				t.TopSurface = Enum.SurfaceType.Smooth
+				t.BottomSurface = Enum.SurfaceType.Smooth
+				t.Parent = p.s.it
+			end
+			t.Size = Vector3.new(f.Size.X - 0.1, 0.1, f.Size.Z - 0.1)
+			t.CFrame = f.CFrame * CFrame.new(0, dy, 0)
+			t.Color = col
+			t.Material = mat
+			nN += 1
+		end
+		local top = f.Size.Y / 2
+		nappe(NOM_NAPPE, top + 0.01, TERRE, Enum.Material.Sand) -- dessus a +0,06 au-dessus du Floor
+		-- plafond : dessus de la nappe a HAUT_SALLE - 0,06 au-dessus du dessus du Floor (sous le plafond, aucune face commune)
+		nappe(NOM_PLAFOND, top + HAUT_SALLE - 0.06 - 0.05, PLAFOND, Enum.Material.SmoothPlastic)
 	end
 end
 if rec then CHS:FinishRecording(rec, Enum.FinishRecordingOperation.Commit) end
-note(("[zone4_18] ecrit : %d arche(s) rangee(s) dans MapBackups/%s, %d nappe(s) de terre posee(s)."):format(nR, BK_NOM, nN))
+note(("[zone4_18] ecrit : %d arche(s) rangee(s) dans MapBackups/%s, %d nappe(s) (sol et plafond) posee(s) ou mise(s) a jour."):format(nR, BK_NOM, nN))
 return fin()
