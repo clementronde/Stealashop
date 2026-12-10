@@ -2,6 +2,7 @@
 -- REPASSE de la zone 4 : lecture seule, rien n'est ecrit (DRY_RUN sans effet). A lancer apres les scripts 00 a 06.
 -- Contrat des 2 magasins, comptes, rayons de la rue vers chaque vitre (>= 300 par vitre), 12 studs libres, reserve plate, z-fighting (faces confondues),
 -- chevauchements objet par objet, pieces qui flottent, hors zone, textes d'enseigne, Highlight, scripts, lumieres, collisions et ombres du decor.
+-- 10/12 (MAP-019 suites) : mesure « grille » pour le volcan et les defenses, 13 = horizon ferme (rayons depuis la chaussee : 0 vers l eau ou le vide).
 local pilote = workspace:FindFirstChild(PILOTE)
 if not pilote then
 	note("[Z4 07] ARRET : pilote absent.")
@@ -24,6 +25,8 @@ local function topName(d)
 end
 local allParts = {}
 for _, d in pilote:GetDescendants() do if d:IsA("BasePart") then allParts[#allParts + 1] = d end end
+local relief0 = pilote:FindFirstChild("Z4_Relief")
+local tmpHorizon = relief0 and relief0:FindFirstChild("Horizon_Bout_Temporaire")      -- 10/12 : bout de rue provisoire (x 1448 a 1755), hors du compte « hors zone »
 
 -- ---------------------------------------------------------------- 1. contrat
 local function count(root, name)
@@ -228,8 +231,8 @@ local outside, outList = 0, {}
 local minX = math.huge
 for _, p in allParts do
 	local b = bounds(p)
-	minX = math.min(minX, b[1])
-	if b[1] < X0 - 0.5 or b[2] > X1 + 0.5 then
+	if not (tmpHorizon and p:IsDescendantOf(tmpHorizon)) then minX = math.min(minX, b[1]) end
+	if (b[1] < X0 - 0.5 or b[2] > X1 + 0.5) and not (tmpHorizon and p:IsDescendantOf(tmpHorizon)) then
 		outside += 1
 		if #outList < 6 then outList[#outList + 1] = p:GetFullName() end
 	end
@@ -297,16 +300,44 @@ local function seenBy(model, tp)
 	end
 	return n
 end
+-- 10/12 : deux mesures. (1) « centre » (anciennes) : rayon vers le point a 70 % de la hauteur, au centre de la boite. (2) « grille » : 4 x 4 x 3 rayons vers des points de la boite du modele
+-- (tranche de hauteur donnee), l'origine voit le modele si au moins 3 rayons le touchent EN PREMIER. La grille sert pour les defenses (le centre de la boite d'une defense courbe est dans
+-- l'air, derriere le bord du nid : 0 vue a tort) et pour le volcan (seul son sommet depasse le mur : tranche 72 a 97 % de sa hauteur).
+local function seenGrid(model, yLo, yHi)
+	local mn, mx = aabbOf(meshParts(model))
+	local n = 0
+	for ox = 1000, 1440, 40 do
+		for _, oz in { -40, 0, 40 } do
+			local o = Vector3.new(ox, 5.4, oz)
+			local hits = 0
+			for ix = 1, 4 do
+				for iz = 1, 4 do
+					for k = 0, 2 do
+						local tp = Vector3.new(mn.X + (mx.X - mn.X) * (ix - 0.5) / 4, mn.Y + (mx.Y - mn.Y) * (yLo + (yHi - yLo) * k / 2), mn.Z + (mx.Z - mn.Z) * (iz - 0.5) / 4)
+						local res = workspace:Raycast(o, tp - o, opW)
+						if res and res.Instance:IsDescendantOf(model) then hits += 1 end
+					end
+				end
+			end
+			if hits >= 3 then n += 1 end
+		end
+	end
+	return n
+end
 local monuments = {}
 local rel = pilote:FindFirstChild("Z4_Relief")
-if rel and rel:FindFirstChild("Volcan") then monuments[#monuments + 1] = { "Volcan", rel.Volcan, 12 } end
+if rel and rel:FindFirstChild("Volcan") then monuments[#monuments + 1] = { "Volcan", rel.Volcan, 12, "grille", 0.72, 0.97 } end
 local gr = pilote:FindFirstChild("Z4_Grappes")
 if gr then
 	for _, g in gr:GetChildren() do
 		if g:IsA("Folder") then
 			for _, m in g:GetChildren() do
 				if m:IsA("Model") and not m.Name:match("^Rocher") and not m.Name:match("^Oeuf") then
-					monuments[#monuments + 1] = { m.Name, m, m.Name == "Squelette_Rex" and 12 or 6 }
+					if m.Name:match("^Defense_") then
+						monuments[#monuments + 1] = { m.Name, m, 12, "grille", 0.05, 0.95 }
+					else
+						monuments[#monuments + 1] = { m.Name, m, m.Name == "Squelette_Rex" and 12 or 6, "centre" }
+					end
 				end
 			end
 		end
@@ -314,11 +345,16 @@ if gr then
 end
 local weak = 0
 for _, mo in monuments do
-	local mn, mx = aabbOf(meshParts(mo[2]))
-	local tp = Vector3.new((mn.X + mx.X) / 2, mn.Y + (mx.Y - mn.Y) * 0.7, (mn.Z + mx.Z) / 2)
-	local n = seenBy(mo[2], tp)
+	local n
+	if mo[4] == "grille" then
+		n = seenGrid(mo[2], mo[5], mo[6])
+	else
+		local mn, mx = aabbOf(meshParts(mo[2]))
+		local tp = Vector3.new((mn.X + mx.X) / 2, mn.Y + (mx.Y - mn.Y) * 0.7, (mn.Z + mx.Z) / 2)
+		n = seenBy(mo[2], tp)
+	end
 	if n < mo[3] then weak += 1 end
-	note(("11. repere %s : vu de %d origines sur 36 (minimum %d)%s."):format(mo[1], n, mo[3], n < mo[3] and " : FAIBLE, a deplacer ou agrandir" or ""))
+	note(("11. repere %s : vu de %d origines sur 36 (minimum %d, mesure « %s »)%s."):format(mo[1], n, mo[3], mo[4], n < mo[3] and " : FAIBLE, a deplacer ou agrandir" or ""))
 end
 note(("   %d repere(s) trop peu visibles de la chaussee (attendu 0)."):format(weak))
 
@@ -371,5 +407,31 @@ end
 note(("12. chevauchements de maillages entre objets de grappes ou de groupes differents : %d %s"):format(n12, #l12 > 0 and ("(" .. table.concat(l12, " ; ") .. ")") or ""))
 -- (les falaises du fond et celles de devant ne sont comparees a rien : leur recouvrement est voulu ; falaise contre volcan ou contre magasin est liste ci-dessus et se juge sur la capture)
 
-note("[Z4 07] repasse terminee (lecture seule). Captures a prendre par l'executant : voir MAP-017.")
+-- ---------------------------------------------------------------- 13. (MAP-019, 10/12) l'horizon est-il ferme ? la mer et le vide ne se voient nulle part.
+-- Rayons depuis la chaussee (x 1000 a 1440 tous les 110, z -50 / 0 / 50) a 4 hauteurs d'yeux (5,4 ; 60 ; 100 ; 130), dans l'hemisphere est et les deux cotes (azimuts -85 a +85 degres
+-- depuis +x, pas de 5), a 5 inclinaisons vers le bas ou a plat (-35, -12, -5, -2, 0 degres). Un rayon qui ne touche rien du pilote (mur, falaise, volcan, sol, bout de rue) finit dans
+-- l'eau ou le vide : « ouvert ». Attendu : 0. Les pieces de Horizon_Bout_Temporaire comptent comme fermeture (le bout de rue est provisoire, voir 03).
+do
+	local nRay, nOpen, openList = 0, 0, {}
+	for _, ox in { 1000, 1110, 1220, 1330, 1440 } do
+		for _, oz in { -50, 0, 50 } do
+			for _, oy in { 5.4, 60, 100, 130 } do
+				for az = -85, 85, 5 do
+					for _, el in { -35, -12, -5, -2, 0 } do
+						local ce, se = math.cos(math.rad(el)), math.sin(math.rad(el))
+						local d = Vector3.new(math.cos(math.rad(az)) * ce, se, math.sin(math.rad(az)) * ce)
+						nRay += 1
+						if not workspace:Raycast(Vector3.new(ox, oy, oz), d * 4000, opW) then
+							nOpen += 1
+							if #openList < 8 then openList[#openList + 1] = ("(x %d, y %.0f, z %d) azimut %d inclinaison %d"):format(ox, oy, oz, az, el) end
+						end
+					end
+				end
+			end
+		end
+	end
+	note(("13. horizon ferme : %d rayons (60 origines, yeux jusqu'a y 130), %d ouvert(s) vers l'eau ou le vide (attendu 0) %s"):format(nRay, nOpen, #openList > 0 and ("(premiers : " .. table.concat(openList, " ; ") .. ")") or ""))
+end
+
+note("[Z4 07] repasse terminee (lecture seule). Captures a prendre par l'executant : voir MAP-017 et MAP-019.")
 return fin()

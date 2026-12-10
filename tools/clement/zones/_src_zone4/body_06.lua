@@ -11,10 +11,10 @@ local box = Instance.new("Folder")
 box.Name = "Z4_Ambiance"
 local relief = pilote:FindFirstChild("Z4_Relief")
 local volc = relief and relief:FindFirstChild("Volcan")
-local craterY = (volc and volc:GetAttribute("CratereY")) or 157
-local craterX = (volc and volc:GetAttribute("CratereX")) or 1376      -- MAP-017 : volcan deplace de (1355 ; 350) a (1376 ; 205), pres de l'axe
-local craterZ = (volc and volc:GetAttribute("CratereZ")) or 205
-if not volc then note("   volcan absent (zone4_03 pas lance) : cratere suppose a y 157, x 1376, z 205.") end
+local craterY = (volc and volc:GetAttribute("CratereY")) or 201
+local craterX = (volc and volc:GetAttribute("CratereX")) or 1355      -- 10/12 : volcan de fond derriere le mur nord (x 1262 a 1448, z 326 a 564, sommet y 201)
+local craterZ = (volc and volc:GetAttribute("CratereZ")) or 445
+if not volc then note("   volcan absent (zone4_03 pas lance) : cratere suppose a y 201, x 1355, z 445.") end
 local geyserTop = 8
 local gy = pilote:FindFirstChild("Z4_Grappes") and pilote.Z4_Grappes:FindFirstChild("Grappe_C_Mare") and pilote.Z4_Grappes.Grappe_C_Mare:FindFirstChild("Geyser")
 local geyserX, geyserZ = 1376, 112
@@ -42,7 +42,7 @@ emitter(a1, "Cendres", {
 	Rate = 9, Lifetime = NumberRange.new(9, 14), Speed = NumberRange.new(10, 16), SpreadAngle = Vector2.new(18, 18), Acceleration = Vector3.new(6, 1, 2),
 	Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-8, 8), LightEmission = 0, LightInfluence = 1,
 	Color = ColorSequence.new(hex("8C7B6B"), hex("4E3F36")),
-	Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 16), NumberSequenceKeypoint.new(0.5, 34), NumberSequenceKeypoint.new(1, 54) }),
+	Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 26), NumberSequenceKeypoint.new(0.5, 54), NumberSequenceKeypoint.new(1, 86) }),     -- 10/12 : x1,6 (le volcan est a 430 de la rue)
 	Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(0.7, 0.75), NumberSequenceKeypoint.new(1, 1) }),
 	EmissionDirection = Enum.NormalId.Top,
 })

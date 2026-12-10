@@ -180,14 +180,14 @@ note("4. marques : aucune ici ; les empreintes viennent du script 04.")
 
 -- ---------------------------------------------------------------- 5. reperes (donnees seulement) : ZoneGate_Repere, TruckSpawn_Repere, 12 NightPatrol (6 par cote, pas de 86)
 local tr = fold(pilote, "Trajets")
-mk(tr, "ZoneGate_Repere", X0 + 10, 15, 0, 20, 30, 128, "9B6BD6", "S", { tr = 0.85, query = false })
-mk(tr, "TruckSpawn_Repere", XC, 0.3, 0, 12.6, 0.2, 34, "F59E0B", "S", { tr = 0.5, ry = -60, query = false })
+mk(tr, "ZoneGate_Repere", X0 + 10, 15, 0, 20, 30, 128, "9B6BD6", "S", { tr = 1, query = false })
+mk(tr, "TruckSpawn_Repere", XC, 0.3, 0, 12.6, 0.2, 34, "F59E0B", "S", { tr = 1, ry = -60, query = false })
 for i = 1, 6 do
 	local x = 1010 + (i - 1) * 86
-	mk(tr, ("NightPatrol_A_Sud_%02d"):format(i), x, 1.5, -44, 3, 3, 3, "9B6BD6", "S", { tr = 0.2, query = false })
-	mk(tr, ("NightPatrol_B_Nord_%02d"):format(i), x, 1.5, 44, 3, 3, 3, "9B6BD6", "S", { tr = 0.2, query = false })
+	mk(tr, ("NightPatrol_A_Sud_%02d"):format(i), x, 1.5, -44, 3, 3, 3, "9B6BD6", "S", { tr = 1, query = false })
+	mk(tr, ("NightPatrol_B_Nord_%02d"):format(i), x, 1.5, 44, 3, 3, 3, "9B6BD6", "S", { tr = 1, query = false })
 end
-note("5. reperes : ZoneGate_Repere (x 998 a 1018), TruckSpawn_Repere (x 1223), 12 NightPatrol (x 1010 a 1440, z +-44). Les passants et les figurants sont poses par le script 05.")
+note("5. reperes (tous invisibles, Transparency 1) : ZoneGate_Repere (x 998 a 1018), TruckSpawn_Repere (x 1223), 12 NightPatrol (x 1010 a 1440, z +-44). Les passants et les figurants sont poses par le script 05.")
 
 -- ---------------------------------------------------------------- 6. controles internes (sans ecrire) : aucune superposition de dalles, noms uniques
 local ground = {}

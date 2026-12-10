@@ -5,6 +5,8 @@
 --   C : mare de 84 de large + geyser + 2 rochers (le volcan se dresse derriere, script 03)   est, trottoir nord
 --   D : nid de 80 de large, 5 oeufs de 22 a 30, 4 defenses de 38 qui se referment dessus + 2 rochers   est, trottoir sud
 --   R : 8 empreintes de dinosaure de 2,3 fois l'ancienne taille, alternees G / D le long de la chaussee (a plat, 0,12 de haut)
+-- MAP-019 suites du 10/12 (revue DA) : A = UN grand cycas + 2 petits (au lieu de 3 grands), B = squelette reduit a 88 de long + 2 rochers, os et defenses en creme (jamais blancs),
+-- D = nid decale vers l'ouest (x 1368, hors de l'angle de la sortie), defenses sur la moitie du nid qui regarde la rue (vues de la chaussee), rochers hors des magasins.
 -- Reserve plate (x 1148 a 1298, |z| 66 a 107,5) : rien dedans ; fougeres x <= 1146, pas de grappe entre x 1146 et 1304.
 -- MAP-019 (09/12) : quand le lot ENV_Z4_Decor2 est charge, A utilise les trois Cycas (tronc lisse, couronne en eventail, crosse), B le Squelette_Gros (os de 4 a 7, 120 de long),
 -- D le Nid_Panier (panier tresse de 80 de large) ; sinon les anciens maillages (Fougere_A a C, Squelette, Nid) restent en REPLI. Memes positions, meme reserve plate.
@@ -31,7 +33,10 @@ end
 local box = Instance.new("Folder")
 box.Name = "Z4_Grappes"
 local TURQ = { Taches = "2BB5A6" }
-local ROC = { Roche = "C98A5E" }          -- petits rochers en roche claire (palette), pour qu'ils se detachent du mur brun et de l'herbe
+local ROC = { Roche = "C98A5E" }
+local BONE = "D2BE95"                         -- os creme (entre EBDCB4 et C9B48A), gris chaud qui tient sous le Lighting violet : jamais blanc
+local BONEC = { Os = BONE, Crane = BONE, Defense = BONE, Base = BONE }
+local EGGSHELL = "DDC99B"          -- petits rochers en roche claire (palette), pour qu'ils se detachent du mur brun et de l'herbe
 note(("[Z4 04] maillages : cycas %s ; squelette %s ; nid %s."):format(useCyc and "Decor2 (Cycas A a C, tronc lisse)" or "anciens (Fougere A a C, REPLI)", squelNew and "Decor2 (Squelette_Gros)" or "ancien (REPLI)", nestNew and "Decor2 (Nid_Panier)" or "ancien (REPLI)"))
 
 -- trone epaissi : la Trunk de chaque fougere est elargie de 1,5 (x, z) autour de son axe, la hauteur ne change pas ; le pied reste au sol
@@ -46,10 +51,11 @@ end
 -- A : trio serre, couronnes qui se recouvrent comme sur la planche ; couronne a plus de 35 du sol, hors de la reserve plate (x <= 1146)
 local GA = fold(box, "Grappe_A_Fougeres")
 if useCyc then
-	-- cycas a tronc lisse : echelle 1,05 (A 71 de haut pour 93 de couronne, B 61 / 83, C 54 / 76) ; couronnes serrees, a x <= 1146 (hors reserve plate)
-	place(cyc.A, GA, "Cycas_A", 1056, 0, 118, math.rad(20), { k = 1.05, drop = 1 })
-	place(cyc.B, GA, "Cycas_B", 1094, 0, 106, math.rad(140), { k = 1.05, drop = 1 })
-	place(cyc.C, GA, "Cycas_C", 1102, 0, 146, math.rad(260), { k = 1.05, drop = 1 })
+	-- 10/12 : UN grand cycas (A, echelle 0,85 : 58 de haut pour 76 de couronne) + 2 petits (B 0,45 : 26 de haut pour 37 de couronne ; C 0,38 : 19 pour 29), a x <= 1146 (hors reserve plate) ;
+	-- les petits restent a z >= 104 (couloir des passants z 72 a 79 degage)
+	place(cyc.A, GA, "Cycas_A", 1056, 0, 120, math.rad(20), { k = 0.85, drop = 1 })
+	place(cyc.B, GA, "Cycas_B", 1094, 0, 108, math.rad(140), { k = 0.45, drop = 0.6 })
+	place(cyc.C, GA, "Cycas_C", 1100, 0, 142, math.rad(260), { k = 0.38, drop = 0.5 })
 else
 	fatTrunk(place(fern.A, GA, "Fougere_A", 1062, 0, 118, math.rad(20), { h = 78, drop = 1 }), 1.5)
 	fatTrunk(place(fern.B, GA, "Fougere_B", 1088, 0, 112, math.rad(140), { h = 66, drop = 1 }), 1.5)
@@ -58,13 +64,13 @@ end
 place(rock.A, GA, "Rocher_A1", 1040, 0, 94, math.rad(30), { len = 18, drop = 0.8, colors = ROC })
 place(rock.B, GA, "Rocher_A2", 1032, 0, 146, math.rad(100), { len = 13, drop = 0.8, colors = ROC })
 
--- B : squelette de 118 de long (os de 4 a 6 studs), crane vers +x ; queue a l'ouest
+-- B : squelette de 88 de long (10/12 : reduit de 120 a 88), crane vers +x ; queue a l'ouest
 local GB = fold(box, "Grappe_B_Squelette")
 local head = dirBase(squel, "Crane", "Os")
 local yawS = head and (angleOf(Vector3.new(1, 0, 0)) - angleOf(head)) or 0
-place(squel, GB, "Squelette_Rex", 1070, 0, -122, yawS, { len = squelNew and 120 or 118, drop = 0.5 })
-place(rock.C, GB, "Rocher_B1", 1131, 0, -96, math.rad(70), { len = 16, drop = 0.8, colors = ROC })
-place(rock.A, GB, "Rocher_B2", 1007, 0, -101, math.rad(210), { len = 11, drop = 0.8, colors = ROC })
+place(squel, GB, "Squelette_Rex", 1074, 0, -122, yawS, { len = squelNew and 88 or 86, drop = 0.5, colors = BONEC })
+place(rock.C, GB, "Rocher_B1", 1128, 0, -98, math.rad(70), { len = 16, drop = 0.8, colors = ROC })
+place(rock.A, GB, "Rocher_B2", 1024, 0, -100, math.rad(210), { len = 11, drop = 0.8, colors = ROC })
 
 -- C : mare de 84 de large (profondeur 57, bord a 9 de haut), geyser au milieu (vapeur posee par le script 06), 2 rochers
 local GC = fold(box, "Grappe_C_Mare")
@@ -75,27 +81,29 @@ place(rock.B, GC, "Rocher_C2", 1322, 0, 98, math.rad(310), { len = 13, drop = 0.
 
 -- D : nid de 80 de large, 5 oeufs, 4 defenses (2 de chaque cote, penchees vers le centre), 2 rochers
 local GD = fold(box, "Grappe_D_Nid")
-local NX, NZ = 1376, -130
-place(nest, GD, "Nid_D", NX, 0, NZ, math.rad(15), { len = 80, drop = 0.4, colors = nestNew and { Fond = "5E3B1E" } or nil })
+local NX, NZ = 1368, -130            -- 10/12 : decale de 8 vers l'ouest (le nid entrait dans l'angle SE du mur), sans lacet (boite de 80 de large)
+place(nest, GD, "Nid_D", NX, 0, NZ, 0, { len = 80, drop = 0.4, colors = nestNew and { Fond = "5E3B1E" } or nil })
 local EGGS = {
 	{ "Oeuf_D1", -13, -8, 24, 20, nil }, { "Oeuf_D2", 11, -12, 26, 100, TURQ }, { "Oeuf_D3", 15, 8, 22, 200, nil },
 	{ "Oeuf_D4", -9, 13, 25, 300, TURQ }, { "Oeuf_D5", 0, 0, 30, 60, nil },
 }
 for _, e in EGGS do
-	place(egg, GD, e[1], NX + e[2], 4, NZ + e[3], math.rad(e[5]), { h = e[4], colors = e[6] })
+	place(egg, GD, e[1], NX + e[2], 4, NZ + e[3], math.rad(e[5]), { h = e[4], colors = { Coque = EGGSHELL, Taches = e[6] and e[6].Taches or nil } })
 end
 -- defenses : le sens de courbure est lu sur le maillage (centre de « Defense » par rapport a « Base »), puis le lacet les fait se refermer vers le centre du nid
 local cA, cB = centerOf(tuskA, "Defense"), centerOf(tuskA, "Base")
 local curveSign = (cA and cB and (cA.X - cB.X) < 0) and -1 or 1
 local function tuskToward(name, x, z, tx, tz)
 	local u = Vector3.new(tx - x, 0, tz - z).Unit
-	place(tuskA, GD, name, x, 0, z, angleOf(u) - angleOf(Vector3.new(curveSign, 0, 0)), { anchor = "Base", h = 38, drop = 1.5 })
+	place(tuskA, GD, name, x, 0, z, angleOf(u) - angleOf(Vector3.new(curveSign, 0, 0)), { anchor = "Base", h = 38, drop = 1.5, colors = BONEC })
 end
-for i, d in { { -45, -17 }, { -47, 15 }, { 45, -15 }, { 47, 17 } } do
-	tuskToward(("Defense_D%d"):format(i), NX + d[1], NZ + d[2], NX, NZ)
+-- 10/12 : les 4 defenses sont sur la moitie du nid qui regarde la rue (rayon 52, angles 25, 70, 110 et 155 degres depuis +x vers la rue) et se referment vers le centre : de la chaussee, a
+-- hauteur d'yeux, on les voit au-dessus du bord du nid (avant : D1, D3 et D4 etaient derriere lui, 0 vue sur 36). Rien d'autre ne change (38 de haut, memes oeufs).
+for i, a in { 25, 70, 110, 155 } do
+	tuskToward(("Defense_D%d"):format(i), NX + 52 * math.cos(math.rad(a)), NZ + 52 * math.sin(math.rad(a)), NX, NZ)
 end
-place(rock.B, GD, "Rocher_D1", 1322, 0, -102, math.rad(40), { len = 14, drop = 0.8, colors = ROC })
-place(rock.C, GD, "Rocher_D2", 1432, 0, -112, math.rad(160), { len = 15, drop = 0.8, colors = ROC })
+place(rock.B, GD, "Rocher_D1", 1320, 0, -150, math.rad(40), { len = 14, drop = 0.8, colors = ROC })
+place(rock.C, GD, "Rocher_D2", 1428, 0, -128, math.rad(160), { len = 15, drop = 0.8, colors = ROC })
 
 -- R : piste d'empreintes (talon + 3 orteils, a plat) ; orteils vers +x : lacet -90 degres ; pas de 52, alternees z -24 / +22
 local RU = fold(box, "Rue_Empreintes")

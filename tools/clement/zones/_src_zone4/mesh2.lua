@@ -61,9 +61,17 @@ local function placeWall(tpl, parent, name, o)
 	m:PivotTo(CFrame.Angles(0, yaw, 0) * m:GetPivot())
 	local mn, mx = aabbOf(meshParts(m))
 	local A = centerBase(m, "Repere_Avant")
-	local frontFace = A.Z + o.front.Z * 13 * k           -- le repere est a 13 (Blender) derriere la face avant du pied
-	local dx = o.x0 and (o.x0 - mn.X) or (o.x1 and (o.x1 - mx.X) or 0)
-	local dz = o.zfront - frontFace
+	local dx, dz
+	if math.abs(o.front.X) > 0.5 then
+		-- 10/12 : mur dont le devant regarde +-x (fond de l'horizon, bout de la rue) : o.xfront = x de la face avant du pied, o.z0 = bord de z le plus petit
+		local frontFace = A.X + o.front.X * 13 * k
+		dx = o.xfront - frontFace
+		dz = o.z0 and (o.z0 - mn.Z) or 0
+	else
+		local frontFace = A.Z + o.front.Z * 13 * k           -- le repere est a 13 (Blender) derriere la face avant du pied
+		dx = o.x0 and (o.x0 - mn.X) or (o.x1 and (o.x1 - mx.X) or 0)
+		dz = o.zfront - frontFace
+	end
 	local dy = (-(o.drop or 0.5)) - (mn.Y + 4 * k)
 	m:PivotTo(m:GetPivot() + Vector3.new(dx, dy, dz))
 	for _, d in m:GetDescendants() do
@@ -72,4 +80,26 @@ local function placeWall(tpl, parent, name, o)
 	style(m, o.colors)
 	m.Parent = parent
 	return m, k
+end
+
+-- 10/12 (suites) : etire un modele NON uniformement autour de son pivot, dans son propre repere (sx le long de x, sy en hauteur, sz le long de z), en agissant sur la taille
+-- de chaque MeshPart et sur sa position relative. Sert au volcan de toile de fond (plus haut que large). Renvoie le clone (sans parent), ou nil et le nom de la piece
+-- dont la rotation n'est pas alignee sur le pivot (etirement impossible : le script s'arrete alors, rien n'est ecrit).
+local function stretchModel(src, sx, sy, sz)
+	local m = src:Clone()
+	local piv = m:GetPivot()
+	local S = Vector3.new(sx, sy, sz)
+	for _, p in m:GetDescendants() do
+		if p:IsA("BasePart") then
+			local rel = piv:ToObjectSpace(p.CFrame)
+			local rot = rel - rel.Position
+			if math.abs(rot.RightVector.X) < 0.999 or math.abs(rot.UpVector.Y) < 0.999 then
+				m:Destroy()
+				return nil, p.Name
+			end
+			p.Size = p.Size * S
+			p.CFrame = piv * (CFrame.new(rel.Position * S) * rot)
+		end
+	end
+	return m
 end

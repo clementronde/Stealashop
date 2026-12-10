@@ -4,7 +4,10 @@
 --   Mur du fond (les deux cotes) : 4 modules bout a bout de x 998 a 1448, face avant sur z +-286 (derriere les magasins), 8 studs de recouvrement jamais : ils se touchent (bords a la meme hauteur).
 --   Mur de devant (plus bas, echelle 0,83) : dans les deux intervalles entre les magasins et les bords de la zone, avec une piece d'angle qui revient vers la rue
 --   (NO et SO a l'entree, SE a la sortie) ; l'intervalle est nord appartient au volcan. La rue reste ouverte vers la zone 5 : rien ne coupe la chaussee ni les trottoirs.
---   Volcan massif : x 1304 a 1448 (bord de la zone), centre z 234, devant (coulees) tourne vers -x : on le voit de la rue, de biais, sans fermer la rue.
+--   Volcan massif : MAP-019 suites du 10/12 : TOILE DE FOND DERRIERE le mur nord (z 326 a 564, x 1233 a 1448), etire (x1,5 en x, x2 en hauteur, x1,15 en z) : sommet a y 201, il
+--   depasse le mur (105) de la rue ; coulees vers la rue (-z), aucun lacet. Il quitte l'emprise des magasins (ils vont grandir) et cache la mer de ce cote.
+--   Horizon ferme (10/12) : falaises lointaines continues derriere le mur (z +-600, echelle 1,875), sol de fond sous le volcan, et un bout de rue TEMPORAIRE (x 1448 a 1755) pour qu'aucun rayon
+--   ne finisse dans l'eau ; le dossier Horizon_Bout_Temporaire est a retirer quand la zone 5 est posee.
 -- A lancer APRES le chargement des FBX (charger_zone4_decor2.luau et charger_zone4_maillages.luau).
 local pilote = workspace:FindFirstChild(PILOTE)
 if not pilote or not pilote:FindFirstChild("Sol") then
@@ -87,30 +90,79 @@ end
 
 -- 2. volcan
 local V
+local SXv, SZv, SHv = 1.5, 1.15, 2.0      -- etirement : plus haut que large (la rue le voit au-dessus du mur : le haut seul compte)
 if volcanNew then
-	-- massif : 143 x 199 x 98 (x 1304 a 1448 = bord de la zone ; le long de z il s'etale jusque dans le mur du fond), devant (coulees) vers -x, pied de Blender (z = 0) au sol
-	local fd = dirBase(volcanNew, "Volcan_Lave", "Volcan_Roche")
-	local yawV = fd and (angleOf(Vector3.new(0, 0, -1)) - angleOf(fd)) or 0   -- 09/12 : coulees vers la rue (-z) ; vers -x, l axe long de 207 sortait de la zone (x 1269 a 1483)
-	V = place(volcanNew, box, "Volcan", 1376, -2.9, 234, yawV, { k = 1 })
+	local st, bad = stretchModel(volcanNew, SXv, SHv, SZv)
+	if not st then
+		note(("[Z4 03] ARRET : la piece %s du volcan n'est pas alignee sur le pivot : etirement impossible. Rien n'a ete touche."):format(tostring(bad)))
+		return fin()
+	end
+	local smn, smx = aabbOf(meshParts(st))
+	local xcen = 1447.5 - (smx.X - smn.X) / 2         -- bord est a 1447,5
+	local zcen = 326 + (smx.Z - smn.Z) / 2            -- pied avant a z 326 : enfoui dans le mur (dos a 327), rien devant le mur
+	V = place(st, box, "Volcan", xcen, -2.9, zcen, 0, { k = 1 })
+	st:Destroy()
 else
 	V = place(volcan, box, "Volcan", 1376, 0, 205, 0, { len = 144, drop = 1 })
 end
 V.Parent = box
 local vmn, vmx = aabbOf(meshParts(V))
-note(("2. volcan : boite x %.0f a %.0f, y %.0f a %.0f, z %.0f a %.0f (centre x %.0f, z %.0f)."):format(vmn.X, vmx.X, vmn.Y, vmx.Y, vmn.Z, vmx.Z, (vmn.X + vmx.X) / 2, (vmn.Z + vmx.Z) / 2))
+note(("2. volcan (toile de fond, etire x%.2f / x%.2f / x%.2f) : boite x %.0f a %.0f, y %.0f a %.0f, z %.0f a %.0f (centre x %.0f, z %.0f) ; sommet a y %.0f."):format(SXv, SHv, SZv, vmn.X, vmx.X, vmn.Y, vmx.Y, vmn.Z, vmx.Z, (vmn.X + vmx.X) / 2, (vmn.Z + vmx.Z) / 2, vmx.Y))
 V:SetAttribute("CratereY", vmx.Y)
 V:SetAttribute("CratereX", (vmn.X + vmx.X) / 2)
 V:SetAttribute("CratereZ", (vmn.Z + vmx.Z) / 2)
 
+-- 3. horizon ferme : falaises lointaines, sol de fond, bout de rue temporaire (voir l'en-tete)
+local Hz, Ht
+if useWalls then
+	local FN, FS = Vector3.new(0, 0, -1), Vector3.new(0, 0, 1)
+	local FARC = { Roche = "9C6A4E" }          -- roche lointaine, un peu plus claire (brume de distance), meme famille que la roche du mur
+	local KH, LH, ZH = 1.875, 225, 600           -- 120 x 1,875 = 225 de long, face avant a z +-600 (le volcan finit a z 564), hauteur 157 a 211
+	Hz = fold(box, "Horizon_Fond")
+	Ht = fold(box, "Horizon_Bout_Temporaire")
+	Ht:SetAttribute("Temporaire", true)
+	Ht:SetAttribute("Note", "Bout de rue provisoire du pilote : a retirer quand la zone 5 est posee a x 1448.")
+	local nRidge = 0
+	for s = 1, -1, -2 do
+		for i = 0, 2 do
+			local tpl = ((i + (s > 0 and 0 or 1)) % 2 == 0) and cMurA or cMurB
+			placeWall(tpl, i < 2 and Hz or Ht, ("Horizon_%s%d"):format(s > 0 and "N" or "S", i + 1),
+				{ front = s > 0 and FN or FS, k = KH, zfront = s * ZH, x0 = 998 + i * LH, colors = FARC })
+			nRidge += 1
+		end
+	end
+	for i = 0, 5 do          -- falaise du bout (devant vers -x), z -675 a 675 ; fermee avec les deux falaises de cote
+		local tpl = (i % 2 == 0) and cMurA or cMurB
+		placeWall(tpl, Ht, ("Horizon_Bout%d"):format(i + 1), { front = Vector3.new(-1, 0, 0), k = KH, xfront = 1673, z0 = -675 + i * LH, colors = FARC })
+		nRidge += 1
+	end
+	-- sols de fond (dessus a y 0, comme Sol/) : sous le volcan et derriere le mur, pour que l'eau ne se voie pas ; le bout de la rue prolonge la chaussee
+	local DALLE = { coll = false }
+	mk(Hz, "Herbe_Loin_N", 1223, -2, 511, 450, 4, 358, "4A7E3E", "G", DALLE)      -- z 332 a 690 (le sol de la zone s'arrete a 332)
+	mk(Hz, "Herbe_Loin_S", 1223, -2, -511, 450, 4, 358, "4A7E3E", "G", DALLE)
+	mk(Ht, "Herbe_Bout_N", 1561.5, -2, 377, 227, 4, 626, "4A7E3E", "G", DALLE)     -- x 1448 a 1675, z 64 a 690
+	mk(Ht, "Herbe_Bout_S", 1561.5, -2, -377, 227, 4, 626, "4A7E3E", "G", DALLE)
+	mk(Ht, "Terre_Bout", 1561.5, -2, 0, 227, 4, 128, "B5693A", "D", DALLE)         -- la chaussee continue jusqu'a la falaise du bout
+	note(("3. horizon : %d modules de falaise lointaine (echelle %.3f : N et S x 998 a 1448 en 2 modules + 1 module temporaire chacun, bout de rue 6 modules, hauteur de 157 a 211), 5 dalles de sol de fond (2 permanentes, 3 du bout de rue temporaire)."):format(nRidge, KH))
+	for _, f in Hz:GetChildren() do
+		if f:IsA("Model") then
+			local mn, mx = aabbOf(meshParts(f))
+			note(("   %s : x %.0f a %.0f, y %.0f a %.0f, z %.0f a %.0f."):format(f.Name, mn.X, mx.X, mn.Y, mx.Y, mn.Z, mx.Z))
+		end
+	end
+else
+	note("3. horizon : NON pose (lot Decor2 absent, repli des falaises) : charger charger_zone4_decor2.luau.")
+end
+
 local parts, scripts, highlights, tags = stats(box)
 local inside = 0
 for _, d in box:GetDescendants() do
-	if d:IsA("BasePart") then
+	if d:IsA("BasePart") and not (Ht and d:IsDescendantOf(Ht)) then
 		local b = bounds(d)
 		if b[1] < X0 - 0.5 or b[2] > X1 + 0.5 then inside += 1 end
 	end
 end
-note(("3. relief : %d pieces (MeshPart), %d script, %d Highlight, %d tag ; %d piece(s) hors de x %d a %d."):format(parts, scripts, highlights, tags, inside, X0, X1))
+note(("4. relief : %d pieces (MeshPart), %d script, %d Highlight, %d tag ; %d piece(s) hors de x %d a %d (le bout de rue temporaire n'est pas compte)."):format(parts, scripts, highlights, tags, inside, X0, X1))
 -- boites des modules du mur (z de la face avant, pour la repasse : mur du fond a +-286, devant a +-186)
 for _, f in F:GetChildren() do
 	local mn, mx = aabbOf(meshParts(f))

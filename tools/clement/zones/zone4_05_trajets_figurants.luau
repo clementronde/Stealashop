@@ -105,14 +105,14 @@ local count = 0
 for _, pname in names do
 	local def = PATHS[pname]
 	for i, pt in def[2] do
-		local p = mk(box, ("Passant_%s_%02d"):format(pname, i), pt[1], 0.3, pt[2], 2, 0.4, 2, "2BB3B1", "N", { tr = 0.35, query = false })
+		local p = mk(box, ("Passant_%s_%02d"):format(pname, i), pt[1], 0.3, pt[2], 2, 0.4, 2, "2BB3B1", "S", { tr = 1, query = false })
 		p:SetAttribute("Trajet", pname)
 		p:SetAttribute("Ordre", i)
 		p:SetAttribute("Mode", def[1])
 		count += 1
 	end
 end
-note(("1. 4 trajets de passants : %d reperes Neon 2 x 0,4 x 2, noms uniques (Passant_<trajet>_<ordre>), attributs Trajet, Ordre, Mode."):format(count))
+note(("1. 4 trajets de passants : %d reperes invisibles 2 x 0,4 x 2, noms uniques (Passant_<trajet>_<ordre>), attributs Trajet, Ordre, Mode."):format(count))
 
 local fig = Instance.new("Folder")
 fig.Name = "Figurants"
@@ -123,7 +123,7 @@ local FIG = {
 	{ "Vigile_Z4_Rex_Repere", XC + 49, 0.5, -135, "Vigile du magasin sud (meme modele)" },
 }
 for _, f in FIG do
-	local p = mk(fig, f[1], f[2], f[3], f[4], 1.2, 1.2, 1.2, "FF8A3D", "N", { tr = 0.5, query = false })
+	local p = mk(fig, f[1], f[2], f[3], f[4], 1.2, 1.2, 1.2, "FF8A3D", "S", { tr = 1, query = false })
 	p:SetAttribute("Role", f[5])
 end
 note("2. 4 reperes de figurants (aucun modele ni Humanoid : tache OBJ a part) : cueilleuse, porteur d'oeuf, un vigile par magasin.")
