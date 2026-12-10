@@ -676,6 +676,14 @@ local Monetization = {
 			Title = "SERVER LUCK %s",
 			Effect = "Rarer boxes for everyone",
 		},
+		-- L-731 (Clément et Cantin, 10/12 ; Features.ServerLuckStairs / ServerLuckStairsDev, Shared/ServerLuckStairs) : achat en
+		-- escalier. Needs : facteur qui doit TOURNER sur le serveur pour acheter l'offre (règle de L-731). Textes et gris : V0.
+		Stairs = {
+			Needs = { ServerLuck4 = 2, ServerLuck8 = 4 },
+			LockedText = "Needs ×%d", -- à la place du prix d'une carte verrouillée (%d = facteur qui doit tourner)
+			Refused = "×%d Server Luck must be active first!", -- Notify du serveur quand il refuse la demande
+			LockedColor = Color3.fromRGB(120, 120, 120), -- CardColor d'une carte verrouillée (RobuxShopController.paintCard)
+		},
 	},
 }
 

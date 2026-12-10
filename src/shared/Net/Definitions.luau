@@ -735,6 +735,18 @@ local List: { RemoteDef } = {
 		RatePerSecond = 1, -- V0 proposé, absent du doc
 	},
 	{
+		-- L-731 (10/12, Features.ServerLuckStairs), absent du tableau 9.4 : achat du ×4 ou du ×8 Server Luck demandé depuis
+		-- sa carte de la boutique Robux (RobuxShopController). MonetizationService ouvre la fenêtre d'achat seulement si la
+		-- tranche qui tourne sur le serveur atteint le palier (Monetization.ServerLuck.Stairs.Needs, Shared/ServerLuckStairs) ;
+		-- sinon refus et message. key = clé de l'offre (ServerLuck4, ServerLuck8 ; une autre clé de Server Luck : fenêtre
+		-- ouverte sans règle ; autre chose : rien).
+		Name = "PromptServerLuck",
+		Direction = "ClientToServer",
+		Reliable = true,
+		Args = { id("key") },
+		RatePerSecond = 1, -- V0 proposé, absent du doc (comme PromptExtraStands)
+	},
+	{
 		-- Vague 46 (Cantin, 2026-11-14, agent a154), absent du tableau 9.4 : l'objet sorti d'un colis que portait le
 		-- joueur vient d'être mis à l'abri en zone safe (UnboxService, rangé sous antivol). UiFeelController joue
 		-- l'arrivée en zone safe (UI_Escape) avec l'icône et le nom de l'objet. Rien de sensible : l'objet est déjà

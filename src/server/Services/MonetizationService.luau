@@ -100,6 +100,10 @@
 --                      09/12 (Features.ServerLuckKeep / ServerLuckKeepDev, Shared/ServerLuckKeep, « Chance du serveur
 --                      gardée à l'arrêt » plus bas) : allumé, le temps pas joué est rendu à chaque acheteur et repris
 --                      à son prochain chargement de profil
+--                      L-731 (Features.ServerLuckStairs / ServerLuckStairsDev, Shared/ServerLuckStairs) : ×4 et ×8 en
+--                      escalier ; leur fenêtre d'achat est ouverte ici (remote PromptServerLuck) seulement si ×2 (pour
+--                      le ×4) ou ×4 (pour le ×8) au moins tourne sur le serveur, sinon refus et message ; un reçu payé est
+--                      toujours livré, même si le palier a fini entre-temps
 --   Arme ou trail      L-440 (Features.CosmeticRobuxBuy / CosmeticRobuxBuyDev, Monetization.ItemRobux ; boutons
 --   en Robux           RobuxBuyButton de UI_WeaponShop et UI_AuraShop, Shared/ItemRobuxButton) : un produit par objet,
 --                      vendu interrupteur allumé, boutique coupée comprise ; le reçu donne l'objet comme un achat en
@@ -351,6 +355,14 @@ local luckQueue: { LuckSlice } = {}
 MonetizationService.LuckKeep = (function(): any
 	local ok, result = pcall(function(): any
 		return require(Shared.ServerLuckKeep)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)()
+-- L-731 (Features.ServerLuckStairs ; sur la table du module, plafond de 200 registres) : Shared/ServerLuckStairs s'il est
+-- là ; absent (bancs à liste de modules fixe) : aucune règle, comme avant.
+MonetizationService.LuckStairs = (function(): any
+	local ok, result = pcall(function(): any
+		return require(Shared.ServerLuckStairs)
 	end)
 	return if ok and type(result) == "table" then result else nil
 end)()
@@ -1367,10 +1379,53 @@ local function publishLuck()
 	Workspace:SetAttribute(config.ByAttribute, slice.by)
 end
 
+-- L-731 (Features.ServerLuckStairs) : facteur qui manque pour acheter l'offre `key` d'après la file de ce serveur (tranche
+-- qui tourne, décomptée maintenant), ou nil (achat permis, autre offre, interrupteur coupé ou module absent).
+local function stairsMissing(key: string): number?
+	local stairs = MonetizationService.LuckStairs
+	if stairs == nil then
+		return nil
+	end
+	advanceLuck()
+	local index = activeLuck()
+	return stairs.Missing(key, if index then luckQueue[index].multiplier else nil)
+end
+
+-- L-731 : remote PromptServerLuck, la carte ×4 ou ×8 demande la fenêtre d'achat (interrupteur allumé côté client). Ouverte
+-- ici seulement si le palier tourne sur le serveur (stairsMissing) ; sinon refus et message, jamais sur la foi du client.
+-- Interrupteur coupé (à chaud) : ouverte sans règle (le clic du joueur aboutit).
+local function onPromptServerLuck(player: Player, key: any)
+	local product = if type(key) == "string" then Monetization.ProductByKey[key] else nil
+	if not enabled or product == nil or product.Luck == nil or not product.Ready then
+		return
+	end
+	local missing = stairsMissing(product.Key)
+	if missing then
+		log(`{player.Name} : {product.Key} refusé (escalier L-731 : ×{missing} doit tourner sur le serveur)`)
+		notify(player, string.format(Monetization.ServerLuck.Stairs.Refused, missing))
+		return
+	end
+	if product.Id == 0 then
+		return
+	end
+	local ok, err = pcall(function()
+		MarketplaceService:PromptProductPurchase(player, product.Id)
+	end)
+	if not ok then
+		warn(`[MonetizationService] fenêtre d'achat de {product.Key} pour {player.Name} : {err}`)
+	end
+end
+
 local function grantServerLuck(player: Player, product: Product): string
 	local config = Monetization.ServerLuck
 	local multiplier = product.Luck :: number
 	local minutes = product.LuckMinutes :: number
+	-- L-731 : la règle ne vaut qu'à l'ouverture de la fenêtre d'achat ; un reçu déjà payé est toujours livré (palier fini
+	-- entre la fenêtre et le paiement, ou achat ouvert hors de la boutique) : on ne prend jamais de Robux pour rien.
+	local late = stairsMissing(product.Key)
+	if late then
+		log(`{player.Name} : {product.Key} payé alors que ×{late} ne tourne plus (escalier L-731) : livré quand même`)
+	end
 	advanceLuck()
 	local index = activeLuck()
 	local running = if index then luckQueue[index].multiplier else nil
@@ -2683,6 +2738,13 @@ function MonetizationService.Init()
 		if not promptOk then
 			warn(`[MonetizationService] Net.Server.PromptExtraStands : {promptErr}`)
 		end
+	end
+	-- L-731 : toujours branché, boutique allumée (l'interrupteur ServerLuckStairs se lit à chaque demande, à chaud).
+	local stairsOk, stairsErr = pcall(function()
+		(Net.Server :: any).PromptServerLuck:Connect(onPromptServerLuck)
+	end)
+	if not stairsOk then
+		warn(`[MonetizationService] Net.Server.PromptServerLuck : {stairsErr}`)
 	end
 	if IS_STUDIO then
 		Workspace:GetAttributeChangedSignal(TEST_ATTRIBUTE):Connect(onTestAttribute)

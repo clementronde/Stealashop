@@ -671,6 +671,15 @@ local Features = {
 	ServerLuckKeep = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ServerLuckKeepDev = true,
+	-- L-731 (Clément et Cantin, 10/12) : Server Luck en escalier : le ×4 ne s'achète que si un ×2 au moins tourne sur ce
+	-- serveur (attribut ServerLuck ≥ 2), le ×8 que si un ×4 au moins tourne (≥ 4) ; carte grisée « Needs ×N » et demande
+	-- refusée par le serveur avant toute fenêtre d'achat (remote PromptServerLuck) ; un reçu déjà payé est toujours livré.
+	-- Shared/ServerLuckStairs, Config/Monetization.ServerLuck.Stairs, MonetizationService, RobuxShopController. Lu à chaque
+	-- clic, demande et mise à jour des cartes. Éteint en PROD (décision C2 : pas encore de test humain) ; false = comme
+	-- avant (×4 et ×8 libres, fenêtre d'achat ouverte par le client).
+	ServerLuckStairs = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ServerLuckStairsDev = true,
 	-- a462 (L-356 Q4, réponse de Clément du 24/11 à L-281) : pendant les coups de l'ouverture de la caisse exclusive, le
 	-- colis monte d'une rareté à chaque action jusqu'à celle tirée par le serveur (MonetizationService, UnboxPlan.draw), et
 	-- le colis montré (caisse, colis de rayon amélioré) prend le modèle BOX_<Rareté> de Clément de sa rareté

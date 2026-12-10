@@ -123,6 +123,10 @@
 -- fenêtre d'achat de Roblox se ferme sur un achat fait (PromptProductPurchaseFinished, PromptGamePassPurchaseFinished
 -- du joueur local), boutique ouverte seulement (Features.RobuxShop), quel que soit le bouton qui l'a ouverte. Les
 -- cartes de la chance du serveur (ServerLuck2, 4, 8) sont des produits comme les autres (onglet Boosts).
+-- L-731 (Features.ServerLuckStairs / ServerLuckStairsDev, Shared/ServerLuckStairs) : ×4 et ×8 en escalier : tant que ×2
+-- (pour le ×4) ou ×4 (pour le ×8) ne tourne pas sur le serveur (attribut ServerLuck du Workspace), carte grisée
+-- (Monetization.ServerLuck.Stairs.LockedColor, comme CardColor) et « Needs ×N » à la place du prix ; l'achat passe par le
+-- serveur (remote PromptServerLuck), qui refuse et le dit sans palier. Coupé : comme avant.
 --
 -- Vague 73 (a253 ; L-242 point 3, L-243, L-247) :
 --   - lots de la caisse : Count = « Buy x1 », « Buy x3 », « Buy x10 » ; Effect de nouveau écrit dans les cartes clonées
@@ -152,6 +156,15 @@ local Monetization = require(Config:WaitForChild("Monetization"))
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local Format = require(Shared:WaitForChild("Format"))
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
+-- L-731 (Features.ServerLuckStairs, lu à chaque appel) : Shared/ServerLuckStairs s'il est là ; absent : aucune règle.
+local luckStairs: any = (function(): any
+	local module = Shared:FindFirstChild("ServerLuckStairs")
+	if module == nil then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 -- a278 (L-272) : IconHover = Spring sur Crate : UI/UiAttrFx suit le pointeur (UiAttrFx.Spring) ; module absent ou
 -- Features.UiAttrFx coupé : poids 0, la caméra de la caisse se balance comme avant.
 local springOf = function(_: Instance): (number, number, number)
@@ -266,6 +279,7 @@ type Card = {
 	soonUntil: number?, -- os.clock() jusqu'où Price montre SOON_TEXT (clic sans achat possible)
 	soonText: string?, -- vague 71 : texte montré à la place de SOON_TEXT (Ouvrir maintenant sans objet)
 	cloned: boolean,
+	locked: boolean?, -- L-731 : carte peinte en Stairs.LockedColor (palier de Server Luck manquant)
 }
 
 -- Hauteurs d'une section de la v2, en largeurs de la section, lues au branchement (fitGrid).
@@ -662,6 +676,23 @@ local function notForSale(offer: Offer, id: number?): boolean
 	return true
 end
 
+-- L-731 (Features.ServerLuckStairs, Shared/ServerLuckStairs) : palier de Server Luck qui doit tourner sur le serveur pour
+-- acheter cette offre (×4 : ×2, ×8 : ×4), ou nil (autre offre, offre pas codée, interrupteur coupé). Le serveur décide.
+local function stairsNeed(offer: Offer): number?
+	local product = offer.product
+	if luckStairs == nil or product == nil or product.Luck == nil or not product.Ready then
+		return nil
+	end
+	return luckStairs.Need(offer.key)
+end
+-- Le palier qui manque d'après l'attribut ServerLuck du Workspace (posé par le serveur), ou nil.
+local function stairsMissing(offer: Offer): number?
+	if stairsNeed(offer) == nil then
+		return nil
+	end
+	return luckStairs.Missing(offer.key, luckStairs.Running())
+end
+
 -- a485 (brief L-351 point 5, Monetization.ExtraStands.Gate : Features.ExtraStandsGate) : la carte +4 Displays seulement si
 -- le serveur a vu les présentoirs bonus utilisables dans la boutique du joueur (attribut ExtraStandsReady ; dans le
 -- Floor_2 : une fois l'étage acheté, Cantin le 25/11), ou si le gamepass est déjà possédé (carte « Owned ») ; Gate
@@ -1015,6 +1046,16 @@ local function refreshCard(card: Card)
 		card.soonText = nil
 		setText(card.frame, "Price", if strictBuy then BUY_TEXT else tostring(math.floor(price)))
 	end
+	-- L-731 : palier de Server Luck manquant : « Needs ×N » à la place du prix (avant « Soon » : la règle d'abord) et carte
+	-- grisée ; rendue (prix, CardColor de l'offre) dès que le palier tourne. Jeu TEST ou achats fermés : leur texte reste.
+	local missing = stairsMissing(offer)
+	if missing and not PURCHASES_OFF and not purchasesOff() then
+		setText(card.frame, "Price", string.format(Monetization.ServerLuck.Stairs.LockedText, missing))
+	end
+	if card.cloned and (missing ~= nil) ~= (card.locked == true) then
+		card.locked = missing ~= nil
+		paintCard(card.frame, if missing then Monetization.ServerLuck.Stairs.LockedColor else offer.color)
+	end
 	if card.buy ~= card.frame then
 		local owned = owns(offer)
 		-- Vague 71 (a238, L-213 point 1b) : Ouvrir maintenant garde son bouton sans objet à ouvrir (premier palier).
@@ -1093,6 +1134,20 @@ local function buy(card: Card)
 		showSoon(card)
 		return
 	end
+	-- L-731 (Features.ServerLuckStairs) : ×4 et ×8 Server Luck : la fenêtre d'achat est ouverte par le serveur (remote
+	-- PromptServerLuck), qui la refuse et le dit tant que le palier ne tourne pas ; carte verrouillée : demande quand même
+	-- (le serveur décide et répond par son message), ni lueur ni fenêtre ici.
+	local viaStairs = stairsNeed(offer) ~= nil
+	if viaStairs and stairsMissing(offer) ~= nil then
+		local ok, err = pcall(function()
+			local Net = require(Shared:WaitForChild("Net"):WaitForChild("Net")) :: any
+			Net.Client.PromptServerLuck:Fire(offer.key)
+		end)
+		if not ok and IS_STUDIO then
+			warn(`[RobuxShop] PromptServerLuck ({offer.key}) : {err}`)
+		end
+		return
+	end
 	if id == 0 then
 		reportOnce(`id0:{offer.key}`, `[RobuxShop] {offer.key} : Id à 0 dans Config/Monetization (pas encore créé sur le Creator Hub) : pas d'achat`)
 		showSoon(card)
@@ -1120,6 +1175,9 @@ local function buy(card: Card)
 		if viaServer then
 			local Net = require(Shared:WaitForChild("Net"):WaitForChild("Net")) :: any
 			Net.Client.PromptExtraStands:Fire()
+		elseif viaStairs then
+			local Net = require(Shared:WaitForChild("Net"):WaitForChild("Net")) :: any
+			Net.Client.PromptServerLuck:Fire(offer.key) -- L-731 : le serveur revérifie le palier, puis ouvre la fenêtre
 		elseif isPass then
 			MarketplaceService:PromptGamePassPurchase(localPlayer, id)
 		else
