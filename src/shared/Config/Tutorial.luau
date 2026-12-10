@@ -225,6 +225,15 @@ local function v3On(): boolean
 	return features.TutorialV3 == true or (features.TutorialV3Dev == true and isDev == true)
 end
 
+-- Cantin (10/12 au soir, Features.BotShop) : la boutique du bot existe-t-elle dans ce jeu ? Absent de Features (bancs à
+-- liste de modules fixe, ancien Features) : oui, comme avant. Pas de variante Dev (le DEV garde le bot).
+local function botShopOn(): boolean
+	if features == nil then
+		features = optionalSibling("Features") or {}
+	end
+	return features.BotShop ~= false
+end
+
 local Tutorial = {
 	-- V0 : interrupteur. false = aucun tutoriel : TutorialService ne pose aucune accroche, ne
 	-- change aucun profil et n'envoie rien (ni bulle, ni flèche, ni funnel).
@@ -463,6 +472,16 @@ local Tutorial = {
 	},
 	-- Tuto v3 allumé (voir V3 ; relu à chaque appel).
 	V3On = v3On,
+
+	-- Cantin (10/12 au soir : « refais le tuto comme s'il n'existait plus ») : Features.BotShop = false, plus de boutique du
+	-- bot. Les étapes du vol sur le bot (BotSteps : 11, 12, 13 et 14) ne se jouent jamais : le tuto finit au même moment
+	-- qu'aujourd'hui sans bot sur le serveur (après l'aura, ou l'outil quand les auras sont retirées ; TutorialService), sans
+	-- attendre un bot à la reprise (BotWait). Mêmes numéros d'étapes et de funnel (un Tutorial.Step sauvegardé garde son
+	-- sens ; les étapes 11 à 14 du funnel ne sont jamais envoyées, comme sans bot). Liste des tâches (Shared/TutorialTasks) :
+	-- sans les tâches faites seulement de ces étapes (« Rob another shop », « Bring the stolen item home »), donc numéros
+	-- resserrés (« (6/6) » au lieu de « (6/8) »). Relu à chaque appel ; ne change pas sur un serveur lancé (pas à chaud).
+	BotShopOn = botShopOn,
+	BotSteps = { [11] = true, [12] = true, [13] = true, [14] = true } :: { [number]: boolean },
 
 	-- 14.2 : étapes du funnel d'onboarding, envoyées une seule fois par joueur avec
 	-- AnalyticsService:LogOnboardingFunnelStepEvent (index = numéro d'étape). En français : l'équipe

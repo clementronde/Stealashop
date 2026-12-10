@@ -6,7 +6,9 @@
 --   - présence : tant que le serveur compte Bot.MaxRealPlayers (4) vrais joueurs ou moins depuis
 --     Bot.ArriveDelay s, le bot prend une boutique libre (PlotService.ReserveForBot : celle de plus grand
 --     numéro). Il part tout de suite quand un 5e vrai joueur arrive (PlayerAdded) ou quand le profil d'un
---     joueur arrive sans boutique libre (PlotService.OnShortage). Revu chaque Bot.CheckInterval s ;
+--     joueur arrive sans boutique libre (PlotService.OnShortage). Revu chaque Bot.CheckInterval s.
+--     Cantin (10/12 au soir) : Features.BotShop = false (V1 candidate, PROD), lu à l'Init : jamais de bot sur ce serveur,
+--     GetBotPlot rend toujours nil (le cas d'un serveur à 5 vrais joueurs ou plus) ;
 --   - boutique au niveau le plus faible : pour les autres services elle reste libre (OwnerUserId = 0,
 --     GetOwner = nil : rayons, machines et présentoirs de base, murs au niveau 0, aucune amélioration) ;
 --     seule sa porte devient cassable, aux PV de base d'une boutique de niveau 1 (WindowService.
@@ -258,6 +260,9 @@ local state: State? = nil
 -- Joueurs dont PlayerRemoving est passé (encore dans Players un instant). Clés faibles.
 local leaving: { [Player]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 local readySince: number? = nil -- os.clock() depuis lequel le serveur compte 4 vrais joueurs ou moins
+-- Cantin (10/12 au soir, Features.BotShop) : bot permis sur ce serveur (Bot.Enabled et l'interrupteur), lu une fois à
+-- l'Init (pas à chaud : un changement est pris au prochain serveur). false : aucun bot, jamais de parcelle prise.
+local active = false
 local theftListeners: { TheftListener } = {}
 local changedListeners: { ChangedListener } = {}
 local rng = Random.new()
@@ -737,7 +742,7 @@ end
 
 -- Présence du bot selon le nombre de vrais joueurs (voir l'en-tête). Sans yield.
 local function evaluate()
-	if not Bot.Enabled then
+	if not active then -- Bot.Enabled et Features.BotShop (lus à l'Init)
 		return
 	end
 	if realPlayers() > Bot.MaxRealPlayers then
@@ -1404,6 +1409,7 @@ function BotService.OnChanged(listener: ChangedListener): () -> ()
 end
 
 function BotService.Init()
+	active = Bot.Enabled and Features.BotShop ~= false -- Cantin 10/12 (voir `active`) ; absent d'un ancien Features : allumé
 	-- Porte du bot : cassable, aux PV d'un profil neuf (voir l'en-tête).
 	local previousFreePlotHP = WindowService.GetFreePlotHP
 	WindowService.GetFreePlotHP = function(model: Model): number
@@ -1438,11 +1444,13 @@ function BotService.Init()
 	end)
 	if not Bot.Enabled then
 		print("[BotService] Bot.Enabled = false : pas de bot joueur")
+	elseif not active then
+		print("[BotService] Features.BotShop = false : pas de bot joueur (lu au démarrage du serveur)")
 	end
 end
 
 function BotService.Start()
-	if not Bot.Enabled then
+	if not active then
 		return
 	end
 	task.spawn(getTemplate) -- avatar préparé tout de suite (attend Roblox), pas à la première arrivée

@@ -74,6 +74,10 @@
 --   Sans bot (GetBotPlot = nil : jamais venu, ou parti pendant ces étapes, BotService.OnChanged) : le tuto finit,
 --   Step garde l'étape atteinte. Seule attente : une session qui reprend aux étapes 11 à 13 attend un bot absent
 --   pendant ses BotWait premières secondes (serveur neuf : le bot arrive Bot.ArriveDelay s plus tard).
+--   Cantin (10/12 au soir, Features.BotShop = false : Config/Tutorial.BotShopOn) : plus de boutique du bot dans le jeu ;
+--   botPlot rend toujours nil, le tuto suit ce chemin « sans bot » (fin après l'aura, ou l'outil auras retirées), et
+--   une reprise aux étapes 11 à 14 finit tout de suite, sans BotWait. Funnel : 11 à 14 jamais envoyés (aucun trou dans
+--   1 à 10, aucun double). Liste des tâches sans celles du bot (Shared/TutorialTasks).
 --   Un vol commencé avant l'étape 11 ne compte pas pour finir (remis à zéro en entrant à l'étape 11), un objet
 --   tenu à ce moment-là si. Vol d'un vrai joueur : ne compte pas (le tuto montre le bot). Vague 37 (a124, L-117
 --   point 7) : le bot défend sa boutique (BotService) : pendant le tuto du joueur poursuivi, BotService.IsGentle
@@ -1071,10 +1075,16 @@ end
 -- Boutique du bot (vague 36, étapes 11 à 13)
 ------------------------------------------------------------------------------
 
+-- Cantin (10/12 au soir) : la boutique du bot existe dans ce jeu (Config/Tutorial.BotShopOn, Features.BotShop ; absent
+-- de Features : oui). Éteinte : BotService ne fait venir aucun bot, les étapes 11 à 14 ne se jouent pas.
+local function botShopOn(): boolean
+	return Tutorial.BotShopOn() ~= false
+end
+
 -- Boutique du bot, nil sans bot (ou sans BotService).
 local function botPlot(): Model?
 	local api = Bot
-	if api == nil then
+	if api == nil or not botShopOn() then
 		return nil
 	end
 	local ok, plot = pcall(api.GetBotPlot)
@@ -1630,8 +1640,15 @@ local function evaluate(session: Session)
 
 	-- Vague 36 : étapes 11 à 13 sans bot (jamais venu ou parti) : le tuto finit, sauf pendant les BotWait
 	-- premières secondes d'une reprise (le bot d'un serveur neuf arrive un peu plus tard).
-	if session.step >= STEP_BOT_SHOP and botPlot() == nil and os.clock() - session.startedAt >= Tutorial.BotWait then
-		endByGame(session, data, "pas de bot sur le serveur : étapes du vol sautées")
+	-- Cantin (10/12 au soir, Features.BotShop = false) : plus de boutique du bot dans le jeu, aucun bot à attendre.
+	local noBotShop = not botShopOn()
+	if session.step >= STEP_BOT_SHOP and botPlot() == nil and (noBotShop or os.clock() - session.startedAt >= Tutorial.BotWait) then
+		if noBotShop then
+			-- Le client ne voit jamais une étape du bot : la fin se montre à l'étape 10, comme la fin sans bot d'aujourd'hui
+			-- (le profil garde son Tutorial.Step, l'étape la plus avancée).
+			session.step = STEP_SHIELD
+		end
+		endByGame(session, data, if noBotShop then "pas de boutique du bot (Features.BotShop) : étapes du vol sautées" else "pas de bot sur le serveur : étapes du vol sautées")
 		return
 	end
 
