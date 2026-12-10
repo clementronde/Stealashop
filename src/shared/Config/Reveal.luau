@@ -232,6 +232,28 @@ local Reveal = {
 		NpcRadius = 40, -- V0 : studs autour de l'ouvreur, témoins et foule cachés
 		ShowOnSigns = { "Seen", "Chase" }, -- V0 : GuardSign_<UserId> (Shared/WitnessGauge) qui fait réapparaître le vigile
 	},
+	-- Cantin 10/12 (Supérette, rayons serrés : « une étagère juste derrière nous », l'ouverture vue de trop près) :
+	-- Features.UnboxAisleCamera / UnboxAisleCameraDev, Reveal/AisleCamera. Quand le rayon d'en face arrête la caméra de
+	-- l'ouverture (ou de la révélation, hors rig CAM_Reveal) à moins de Keep × sa distance prévue, elle cherche un angle
+	-- dégagé : plus haut (Lift), puis tournée le long de l'allée (Yaw, du côté opposé au perso d'abord), toujours dans le
+	-- volume Bounds du magasin. Rien n'est rendu transparent. Aucun angle assez dégagé : la caméra d'avant (Unbox.Clear).
+	AisleCamera = {
+		Keep = 0.8, -- V0 : part de la distance prévue en dessous de laquelle la vue est « bouchée »
+		Gain = 1.5, -- V0 : studs de plus qu'aujourd'hui pour garder le meilleur angle quand aucun n'atteint Keep
+		Recheck = 0.25, -- V0 : s entre deux recherches complètes (entre les deux : seul l'angle choisi est remesuré)
+		-- V0 : angles essayés dans l'ordre ; Yaw en degrés depuis l'axe de l'allée, Lift en studs ajoutés à la hauteur
+		-- (× la taille montrée de l'objet pendant la révélation).
+		Candidates = {
+			{ Yaw = 0, Lift = 4 },
+			{ Yaw = 0, Lift = 8 },
+			{ Yaw = 0, Lift = 12 },
+			{ Yaw = 40, Lift = 0 },
+			{ Yaw = 40, Lift = 6 },
+			{ Yaw = 70, Lift = 0 },
+			{ Yaw = 70, Lift = 4 },
+			{ Yaw = 85, Lift = 2 },
+		},
+	},
 }
 
 export type Reveal = typeof(Reveal)
