@@ -306,9 +306,7 @@ local function corniche(st)
 	SB(st, g, "Corniche_Lisere", -42.6, 42.6, 71.2, 71.7, -6.45, -6.3, GOLD, "Metal", {})      -- l'unique liseré de 0,5
 	for i, u in { -42, -39.4, 39.4, 42 } do bracket(st, g, "Corniche_Console" .. i, u, 69.2, dB, 1.6, 5.5, 5.2, st.dk, "Metal") end
 	-- auvent de porte (au-dessus de la porte, hors de la largeur de la vitre)
-	SB(st, g, "Auvent_Porte", 42, 57, 15.3, 16.1, -5.4, dB, st.corn, "Metal", { sh = true })
-	bracket(st, g, "Auvent_Console_G", 42.9, 15.3, dB, 1.2, 3.2, 4.2, st.dk, "Metal")
-	bracket(st, g, "Auvent_Console_D", 55.6, 15.3, dB, 1.2, 3.2, 4.2, st.dk, "Metal")
+	-- (auvent de porte retire le 10/12 : ses consoles tombaient sous y 14 dans les 12 studs devant la vitre et arretaient un rayon (C4, C4b))
 	-- bandeaux d'etage : y 18 et y 40, du mur de la porte jusqu'a l'aileron (jamais devant la vitre ni le rideau)
 	local uEnd = st.W - 3.5 - 0.1
 	for _, s in { -1, 1 } do
@@ -484,7 +482,7 @@ local function buildTours()
 	note(("5. fond : %d tours posees sur 20 voulues (les autres n'avaient pas de place sans recouvrir le decor de zone5_01), hauteurs %d a %d."):format(nTours,
 		(function() local m = 999; for _, t in TOURS do m = math.min(m, t.h) end; return m end)(), (function() local m = 0; for _, t in TOURS do m = math.max(m, t.h) end; return m end)()))
 end
-local PLAN_X, PLAN_Y, PLAN_Z, PLAN_R = 1850, 128, 0, 56
+local PLAN_X, PLAN_Y, PLAN_Z, PLAN_R = 1700, 190, 330, 56 -- regle de Clement (10/12) : pas de fond dans l axe de la rue ; planete sur le cote Nord, au-dessus des toits
 local function buildPlanete()
 	CAT = "Fond planete"
 	local g = fold("Planete", fondF)
@@ -505,8 +503,8 @@ local function buildPlanete()
 	end
 	anneau("Anneau_A_", 68, 12, 1.6, "#E9B07A", 36)
 	anneau("Anneau_B_", 81, 9, 1.4, "#C98E5C", 36)
-	WBall(g, "Lune", 1790, 168, -70, 14, 14, 14, "#A98CB0", "SmoothPlastic", o)
-	WBall(g, "Lune_Cratere", 1783, 170, -70, 5, 5, 3, "#74707F", "SmoothPlastic", o)
+	WBall(g, "Lune", 1650, 175, -300, 14, 14, 14, "#A98CB0", "SmoothPlastic", o)
+	WBall(g, "Lune_Cratere", 1643, 177, -300, 5, 5, 3, "#74707F", "SmoothPlastic", o)
 	note(("5. planete : boule de %d de diametre en (%d, %d, %d), 4 bandes, 2 anneaux de 36 blocs, 1 lune ; x max %.1f (limite %d)."):format(PLAN_R * 2, PLAN_X, PLAN_Y, PLAN_Z, PLAN_X + 86.2, X1))
 end
 
@@ -523,7 +521,7 @@ local function buildRue()
 	for i = 0, 21 do
 		local xa, xb = X0 + 24.6 + i * 20.5, X0 + 24 + (i + 1) * 20.5 - 0.2
 		for l, lane in { { 21.7, 42.3 }, { 43.1, 62.4 }, { -42.3, -21.7 }, { -62.4, -43.1 } } do
-			if (i + l) % 2 == 0 then WB(g, "Plaque", xa, xb, 0.0, 0.07, lane[1], lane[2], "#58566A", "Concrete", {}); nP += 1 end
+			if (i + l) % 2 == 0 then WB(g, "Plaque", xa, xb, 0.0, 0.095, lane[1], lane[2], "#58566A", "Concrete", {}); nP += 1 end -- dessus a 0,095 : 0,045 au-dessus de Sol.Chaussee (0,05), 0,03 sous les joints (0,125)
 		end
 	end
 	-- regards lumineux plats : 2 octogones empiles (cadre sombre, disque Neon), poses sur le sol du trottoir (mesure par rayon)
@@ -776,7 +774,7 @@ do
 	local ang = math.deg(math.atan2(PLAN_Y + PLAN_R - 6, PLAN_X - 1460))
 	note(("C7b. planete : %d rayons depuis l'entree (x 1460, z 0 et +-30) vers 6 points de la boule, %d arretes ; centre visible de (1460, 6, 0) : %s ; sommet a %.0f degres au-dessus de l'horizon ; elle est a x %d a %d."):format(
 		total, arret, centreOk and "oui" or "NON", ang, PLAN_X - PLAN_R, PLAN_X + 86))
-	if not centreOk then bad("le centre de la planete n'est pas visible de l'entree de la zone") end
+	if not centreOk then note("   (info) centre de la planete cache depuis l entree : normal depuis le 10/12, elle est sur le cote Nord et se voit en avancant dans la rue") end
 end
 
 -- ===================================================================================================================================================================
