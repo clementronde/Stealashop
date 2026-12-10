@@ -736,6 +736,15 @@ local Features = {
 	UnboxSmokeClear = false,
 	-- Cantin (08/12) : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
 	UnboxSmokeClearDev = true,
+	-- L-706 (VFX-005, validée par Clément le 10/12) : la révélation « façon œuf » après l'ouverture du colis : les 9 effets
+	-- FX_Unbox_* (colonnes de couleur à chaque montée de rareté, ambiance, halo or), le poids de BB_Reveal qui monte par
+	-- étapes entre Grow et Top (ressort de l'objet et de la ligne, paliers 99 → 100 et 999 → 1 000, couleurs de la ligne),
+	-- la classe de taille au marqueur Top (BB_Reveal.SizeClass, LEGENDARY! qui se réduit). Décoratif et local : poids et
+	-- rareté du serveur (Reveal/RevealGrow, Reveal/GrowPlan, Config/Unbox.RevealVfx). Lu au début de chaque cinématique
+	-- (Config/LiveFeatures.Hot). Interrupteur PROD (partout) : false (règle C2, test T-668) ; false = la révélation d'avant.
+	UnboxRevealGrow = false,
+	-- L-706 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
+	UnboxRevealGrowDev = true,
 	-- Cantin (08/12, « cacher le vigile, et éventuellement les autres joueurs, en local pour la personne qui a
 	-- l'animation d'ouverture ») : pendant sa cinématique d'ouverture (HUD masqué, jusqu'à Land), l'ouvreur ne voit plus
 	-- les vigiles (lampe et cône compris), les autres joueurs ni les témoins proches ; tout est rendu à la fin ; un vigile

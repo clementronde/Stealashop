@@ -1283,6 +1283,9 @@ table.insert(UI.Billboards, {
 		{ Path = "Income", Class = "TextLabel", Optional = true, Note = "le revenu de l'objet n'est pas écrit" },
 		-- L-568 (Features.RevealCardV2) : « NEW! », montré seulement à la première obtention de l'objet (Index de l'ouvreur).
 		{ Path = "NewBadge", Class = "TextLabel", Optional = true, Note = "pas de « NEW! » à la première obtention" },
+		-- L-706 (VFX-005, Features.UnboxRevealGrow) : le mot de la classe de taille (« COLOSSAL! »), caché jusqu'au marqueur
+		-- Top ; Clément l'habille.
+		{ Path = "SizeClass", Class = "TextLabel", Optional = true, Note = "le mot de la classe de taille (« COLOSSAL! ») n'est pas écrit" },
 	} :: { Element },
 })
 

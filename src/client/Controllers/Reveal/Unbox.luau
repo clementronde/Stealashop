@@ -236,6 +236,10 @@ export type Context = {
 	Folder: Instance, -- où poser ce qui est créé (Workspace/_RevealFX)
 	Hide: (part: BasePart) -> (), -- cache une pièce en local jusqu'à la fin de la scène (remise par RevealController)
 	ItemTop: () -> number, -- hauteur (Y du monde) du haut de l'objet révélé, en ce moment
+	-- L-706 (Features.UnboxRevealGrow, Reveal/RevealGrow) : appelé aux moments de la révélation « façon œuf » (« Odds » :
+	-- BB_UnboxOdds posé ; « Tier » : la rareté montrée monte ; « Reveal » : l'objet sort), avec la rareté montrée.
+	-- nil (interrupteur coupé, scène de crochetage) : rien.
+	Vfx: ((moment: string, rarity: string) -> ())?,
 }
 
 type Pulse = { value: number, target: number, hold: number }
@@ -748,6 +752,20 @@ local function spawnFx(state: State, name: string?, foot: CFrame, top: Vector3?,
 	local life = copy:GetAttribute("Duration")
 	table.insert(state.timed, { inst = copy, left = if type(life) == "number" and life > 0 then life else New.FxLife })
 	return copy
+end
+
+-- L-706 (Features.UnboxRevealGrow) : moment de la révélation « façon œuf » transmis à RevealController (ctx.Vfx) ; une
+-- erreur là-bas n'arrête jamais l'ouverture.
+local function vfx(state: State, moment: string, rarity: string)
+	local hook = state.ctx.Vfx
+	if hook then
+		local ok, err: any = pcall(function(): any
+			return (hook :: any)(moment, rarity)
+		end)
+		if not ok then
+			warn(`[Unbox] révélation L-706 ({moment}) : {err}`)
+		end
+	end
 end
 
 -- Vague 75 (L-261) : l'effet `name` fait-il de la fumée (un émetteur SOUNDS.SmokeEmitter, L-254) ? Lu sur le modèle,
@@ -1312,6 +1330,7 @@ local function buildBoard(state: State)
 	end
 	board.Parent = state.ctx.Folder
 	table.insert(state.created, board)
+	vfx(state, "Odds", state.tier) -- L-706 : FX_Unbox_Ambient posé quand la cote apparaît
 end
 
 -- a523 (L-462) : gains des coups -------------------------------------------------------------------------------------
@@ -2198,6 +2217,7 @@ local function momentFort(state: State)
 			state.upgradeLeft = New.UpgradeShow
 		end
 		spawnFx(state, New.Fx.Tier, CFrame.new(state.floor.Position), boxTop(state), color, true)
+		vfx(state, "Tier", rarity) -- L-706 : FX_Unbox_TierColumn avec FX_Unbox_Tier
 		flash(state, rarity, false)
 		sound(state, New.UpgradeSound)
 	end
@@ -3677,6 +3697,7 @@ function Unbox.OnReveal(state: State)
 	local color = colorOf(ctx.Rarity)
 	local top = Vector3.new(state.base.Position.X, ctx.ItemTop(), state.base.Position.Z)
 	spawnFx(state, New.Fx.Reveal, CFrame.new(state.base.Position:Lerp(top, 0.5)), nil, color, true)
+	vfx(state, "Reveal", ctx.Rarity) -- L-706 : FX_Unbox_RevealColumn avec FX_Unbox_Reveal
 	flash(state, ctx.Rarity, true)
 	state.tier = ctx.Rarity
 	local rarityText = state.rarityLabel
