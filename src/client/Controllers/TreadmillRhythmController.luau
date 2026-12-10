@@ -60,6 +60,9 @@ local fx: any = optionalModule(Shared:FindFirstChild("Config"), "TreadmillFX")
 local SPEC: any = if fx and type(fx.Rhythm) == "table" then fx.Rhythm else nil
 local Logic: any = optionalModule(Shared, "TreadmillRhythm")
 local LiveFeatures: any = optionalModule(Shared, "LiveFeatures")
+local BubbleSounds: any = optionalModule(Shared, "BubbleSounds")
+local BubbleConfig: any = optionalModule(Shared:FindFirstChild("Config"), "Bubbles")
+local MarkerSounds: any = optionalModule(Shared:FindFirstChild("Anim"), "MarkerSounds")
 
 local gain: any = nil -- GainController
 local anim: any = nil -- AnimationController
@@ -106,6 +109,53 @@ local function readMultiplier(): number
 		return value
 	end
 	return 1
+end
+
+-- L-703 (Features.BubbleSounds, Config/Bubbles.Sounds) : le tic des pops du rythme pendant la bulle. Un seul Sound (copie de
+-- Treadmill_BoostTick dans SoundService, relancée à chaque tic), au plus TickMaxPerSecond tics par seconde (Shared/BubbleSounds
+-- .newTicker : au-delà, un tic tous les N pops), hauteur ±TickJitter au hasard (jamais liée au ×N). Volume et vitesse de
+-- l'objet de Clément : jamais réécrits. Sound absent ou interrupteur coupé : aucun tic.
+local tickRandom = Random.new()
+local ticker: any = nil
+local tickSound: Sound? = nil
+local tickBase = 1
+
+local function tickOn(): boolean
+	local live = LiveFeatures
+	if live == nil or BubbleSounds == nil or BubbleConfig == nil or MarkerSounds == nil then
+		return false
+	end
+	local ok, on = pcall(live.On, "BubbleSounds")
+	return ok and on == true
+end
+
+local function playTick(now: number)
+	if not tickOn() then
+		return
+	end
+	local names = BubbleConfig.Sounds
+	if ticker == nil then
+		ticker = BubbleSounds.newTicker(names.TickMaxPerSecond)
+	end
+	if not ticker:Allow(now) then
+		return
+	end
+	local sound = tickSound
+	if sound == nil or sound.Parent == nil then
+		local template = MarkerSounds.find(names.Tick)
+		if template == nil then
+			return
+		end
+		local copy = template:Clone()
+		copy.Parent = game:GetService("SoundService")
+		sound = copy
+		tickSound = copy
+		tickBase = template.PlaybackSpeed
+	end
+	local tick = sound :: Sound
+	tick.PlaybackSpeed = tickBase * BubbleSounds.Jitter(tickRandom:NextNumber(), names.TickJitter)
+	tick.TimePosition = 0
+	tick:Play()
 end
 
 local function speedColor(): Color3
@@ -319,6 +369,9 @@ local function step()
 		local api = gain
 		if api ~= nil and api.RhythmPop ~= nil then
 			(api.RhythmPop :: any)(`+{Format.short(emit.value)}`, emit.lane)
+			if multiplier > 1 then
+				playTick(now)
+			end
 		end
 	end
 	local state = clock:State()

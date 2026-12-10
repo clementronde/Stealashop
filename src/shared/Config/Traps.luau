@@ -34,6 +34,9 @@ export type Trap = {
 	-- a286 : true = le voleur est sorti devant la porte de la boutique au déclenchement (PlotService.PutOutside) ;
 	-- l'objet qu'il volait à cette boutique revient sur son présentoir (CarryService.FailNoDrop, raison « Trap »).
 	Eject: boolean,
+	-- L-704 (Features.TrapSlipSound) : true = Sound joué en 3D sur le joueur pris (son HumanoidRootPart, entendu des voisins
+	-- seulement : le RollOff est posé sur l'objet par Clément), à la place du son sur la Base du piège.
+	SoundOnVictim: boolean?,
 }
 
 local List: { Trap } = {
@@ -89,6 +92,7 @@ local List: { Trap } = {
 		Model = "TRAP_BananaPeel",
 		DisplayName = "Banana Peel", -- V0 (21/11)
 		Sound = "Trap_Slip", -- V0 (21/11) : son facultatif d'Assets/Sounds/Traps, absent = muet
+		SoundOnVictim = true, -- L-704 (10/12) : le son de la chute est sur le joueur qui glisse
 		Animation = "TrapSlip",
 		StopTime = 1.5, -- Partie 2
 		SlowTime = 0,

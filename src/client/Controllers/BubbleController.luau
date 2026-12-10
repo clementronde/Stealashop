@@ -41,6 +41,8 @@ local Config = Shared:WaitForChild("Config")
 local Bubbles = require(Config:WaitForChild("Bubbles"))
 local Settings = require(Config:WaitForChild("Settings"))
 local MarkerSounds = require(Shared:WaitForChild("Anim"):WaitForChild("MarkerSounds"))
+local BubbleSounds = require(Shared:WaitForChild("BubbleSounds"))
+local LiveFeatures = require(Shared:WaitForChild("LiveFeatures"))
 
 local SPEC = Bubbles.Client
 local FALLBACK = SPEC.Fallback
@@ -275,10 +277,30 @@ local function destroyView(view: View)
 	view.gui:Destroy()
 end
 
-local function playPop()
-	local sound = MarkerSounds.find(SPEC.Sound)
+-- L-703 (Features.BubbleSounds) : Bubble_PopBig à la place de Bubble_Pop à partir de ×Bubbles.BigFrom (joué tel quel) ;
+-- Bubble_Pop avec une hauteur ±Sounds.PopJitter au hasard. Volume et vitesse de l'objet Sound de Clément : jamais
+-- réécrits (la hauteur n'est que multipliée). Un Sound absent : le repli d'avant (Client.Sound), ou muet.
+local popRandom = Random.new()
+
+local function playPop(multiplier: number)
+	local sound: Sound? = nil
+	local jitter = 1
+	if LiveFeatures.On("BubbleSounds") then
+		local names = Bubbles.Sounds
+		local name = BubbleSounds.PopName(multiplier, Bubbles.BigFrom, names.Pop, names.PopBig)
+		sound = MarkerSounds.find(name)
+		if sound ~= nil and name == names.Pop then
+			jitter = BubbleSounds.Jitter(popRandom:NextNumber(), names.PopJitter)
+		end
+	end
+	if sound == nil then
+		sound = MarkerSounds.find(SPEC.Sound)
+	end
 	if sound then
-		MarkerSounds.playSound(sound, nil)
+		local played = MarkerSounds.playSound(sound, nil)
+		if jitter ~= 1 then
+			played.PlaybackSpeed = sound.PlaybackSpeed * jitter
+		end
 	end
 end
 
@@ -294,7 +316,7 @@ local function leave(view: View, claimed: boolean)
 	view.button.Active = false
 	stopSpinnerIfIdle()
 	if claimed then
-		playPop()
+		playPop(view.multiplier)
 	end
 	if reduced() then
 		destroyView(view)
