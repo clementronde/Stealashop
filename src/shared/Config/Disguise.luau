@@ -14,8 +14,27 @@
 local DeepFreeze = require(script.Parent.DeepFreeze)
 
 -- Cantin (05/12) : pas de déguisement dans le jeu TEST des testeurs (Features.FittingRoomOffInTest) : ni cabine dans les
--- boutiques, ni tuile dans l'arbre de compétences, ni remotes. DEV, LAB et PROD : comme avant (Features.FittingRoom).
-local function removedHere(): boolean
+-- boutiques, ni tuile dans l'arbre de compétences, ni remotes.
+-- Cantin (10/12) : pareil en V1 candidate et en PROD : la cabine n'existe que si la fonction est allumée pour CE serveur
+-- (Features.FittingRoom, ou FittingRoomDev dans le jeu DEV : Config/ProductIds.IsDev). Valeur en vigueur : dans un jeu
+-- lancé, Config/Features est la table vivante de Shared/LiveFeatures (profil de fonctions V1Candidate, ConfigService,
+-- commande d'admin), lue ici à son chargement (FittingRoom n'est pas dans Config/LiveFeatures.Hot : pris au prochain
+-- serveur) ; hors jeu (bancs, outils) : le fichier.
+local function onHere(): boolean
+	local ok, result = pcall(function(): boolean
+		local features: any = require(script.Parent.Features)
+		if features.FittingRoom == true then
+			return true
+		end
+		if features.FittingRoomDev ~= true or script.Parent:FindFirstChild("ProductIds") == nil then
+			return false
+		end
+		return (require(script.Parent.ProductIds) :: any).IsDev == true
+	end)
+	return ok and result == true
+end
+
+local function removedInTest(): boolean
 	local ok, result = pcall(function(): boolean
 		local features: any = require(script.Parent.Features)
 		if features.FittingRoomOffInTest ~= true or script.Parent:FindFirstChild("GameEnv") == nil then
@@ -27,8 +46,13 @@ local function removedHere(): boolean
 	return ok and result == true
 end
 
+local ON_HERE = onHere()
+
 local Disguise = {
-	RemovedHere = removedHere(), -- vrai seulement sur un serveur du jeu TEST, interrupteur allumé
+	On = ON_HERE, -- la fonction est allumée pour ce serveur (PROD : non ; jeu DEV : oui ; profil V1Candidate : ce qu'il dit)
+	-- Retrait complet (cabines retirées des boutiques, tuile cachée, remotes ignorés) : fonction éteinte pour ce serveur,
+	-- ou serveur du jeu TEST avec FittingRoomOffInTest.
+	RemovedHere = not ON_HERE or removedInTest(),
 	SkillId = "FittingRoom", -- compétence de Config/SkillTree (niveau 1 = cabine débloquée)
 
 	Duration = 60, -- L-113 point 2 : s de déguisement au plus

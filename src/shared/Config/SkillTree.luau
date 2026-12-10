@@ -26,7 +26,8 @@
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 local Features = require(script.Parent.Features)
--- Cantin (05/12) : déguisement retiré du jeu TEST (Config/Disguise.RemovedHere ; absent d'un faux arbre de banc : non).
+-- Cantin (05/12) : déguisement retiré du jeu TEST (Config/Disguise.RemovedHere ; absent d'un faux arbre de banc : non) ;
+-- Cantin (10/12) : retiré aussi là où la fonction est éteinte pour ce serveur (PROD, profil V1Candidate qui l'exclut).
 local DISGUISE_REMOVED: boolean = (function(): boolean
 	local ok, removed = pcall(function(): boolean
 		if script.Parent:FindFirstChild("Disguise") == nil then
@@ -72,6 +73,10 @@ local BOX_LUCK: boolean = Features.SkillBoxLuck == true or (Features.SkillBoxLuc
 -- Cantin (09/12) : porte de 30 PV, Reinforced Door +4 par niveau et tuile Door Breaker (Features.DoorBreaker, ou
 -- DoorBreakerDev dans le jeu DEV ; voir le bloc après les prix). Coupé : l'arbre d'avant, tel quel.
 local DOOR_BREAKER: boolean = Features.DoorBreaker == true or (Features.DoorBreakerDev == true and ProductIds.IsDev == true)
+-- Cantin (10/12) : cabine d'essayage éteinte en PROD (Features.FittingRoom), allumée dans le jeu DEV (FittingRoomDev) ;
+-- même lecture que Config/Disguise.On (valeur en vigueur, profil compris). Retirée de ce serveur : tuile cachée (HiddenHere).
+local FITTING_ROOM: boolean = not DISGUISE_REMOVED
+	and (Features.FittingRoom == true or (Features.FittingRoomDev == true and ProductIds.IsDev == true))
 
 -- a467 (L-163, A2 ; L-373, Cameras) : les défenses de la boutique, chacune allumée partout (Features.<nom>) ou dans le
 -- jeu DEV seulement (Features.<nom>Dev et Config/ProductIds.IsDev), comme ItemsV3 / ItemsV3Dev. Seule lecture de ces
@@ -380,8 +385,9 @@ local List: { Skill } = {
 		Prices = { 50_000 }, -- V0 proposé (Cantin, 23/11), absent du doc
 		Effects = { 60 }, -- s de déguisement (Config/Disguise.Duration fait foi)
 		Labels = { "60s disguise" }, -- a431 : avant « 60s »
-		Coded = if Features.FittingRoom and not DISGUISE_REMOVED then 1 else 0,
-		HiddenHere = DISGUISE_REMOVED, -- Cantin (05/12) : pas de tuile dans le jeu TEST
+		Coded = if FITTING_ROOM then 1 else 0,
+		-- Cantin (05/12) : pas de tuile dans le jeu TEST ; Cantin (10/12) : ni en PROD, ni dans un profil qui l'éteint.
+		HiddenHere = DISGUISE_REMOVED,
 	},
 }
 
