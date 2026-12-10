@@ -20,8 +20,9 @@ Mode d'emploi (Play dans le LAB, aucun Roblox Player à l'écran) :
 Temps : ceux de la référence (secondes depuis 1:33), de 4,10 à 18,60 s, comme _G.OV4_FRAME. Coups des effets 3D :
 fiche analyse/fiche.md, § 2.7 (flashs 7,333 · 8,467 · 9,80 · 11,567 · 13,267 · 15,033 · 15,90 ; colonnes lavande 7,33,
 or 8,47, rayons fins 8,7 à 10, rose-blanc sur les côtés 13,73, violet-rose 15,27, très large jaune 16,2).
-Les effets suivent la taille de l'œuf : FX_v5 a été réglé pour un œuf de 0,71 stud (T = 7) ; à chaque image, positions,
-tailles, vitesses et largeurs sont multipliées par (hauteur de l'œuf / 0,71).
+Les effets suivent l'œuf et gardent leur taille à l'écran : FX_v5 a été réglé pour le cadrage de l'essai 1 (caméra à
+6,77 studs de l'œuf) ; à chaque image, positions, tailles, vitesses et largeurs sont multipliées par
+(distance caméra-œuf / 6,77). Essai 2a (à l'échelle de l'œuf) : étoiles 3 fois trop grandes à la fin.
 ]]
 
 local Players = game:GetService("Players")
@@ -82,10 +83,18 @@ local function couper()
 	end
 end
 
-------------------------------------------------------------------------------- effets v5 à l'échelle de l'œuf
-local H_REF = 0.71 -- hauteur de l'œuf pour laquelle FX_v5 est réglé
+------------------------------------------------------------------------- effets v5 à l'échelle de l'écran
+-- Essai 2a (10/12) : à l'échelle de l'œuf, les étoiles finissaient 3 fois trop grandes à l'écran (l'œuf grandit ×12,6,
+-- la caméra ne recule que ×4,2). Comme dans la référence, les effets gardent leur taille à l'écran : échelle = distance
+-- caméra-œuf / 6,77 (distance du cadrage de l'essai 1, pour lequel FX_v5 est réglé).
+local D_REF = 6.77
 local PIED_REF = Vector3.new(-118, 0.55, 6) -- pied de l'œuf à ce moment (CENTRE de ouverture_v5_particules.luau)
-local AU_SOL = { Sol = true, Onde = true } -- posés sur le sol : seule leur taille suit l'œuf
+local AU_SOL = { Sol = true, Onde = true } -- posés sur le sol : seule leur taille suit l'échelle
+-- Essai 2a : colonnes trop fines (la lavande n'était qu'un trait ; dans la référence, f222, elle couvre près d'un tiers
+-- de l'image) : enveloppes élargies et plus opaques
+local ELARGIR = { Enveloppe = 1.6, CoeurCol = 1.25 }
+local ELARGIR_COL = { ColLavande = 1.5, RayonBiaisLavande = 1.4, ColOr = 1.2 }
+local OPACITE_ENVELOPPE = 0.18 -- TransparenceBase de l'enveloppe (0,3 dans FX_v5)
 
 local function echelleNS(ns, k)
 	local kp = {}
@@ -103,7 +112,9 @@ for _, p in fx:GetChildren() do
 			if d:IsA("ParticleEmitter") then
 				bases.emetteurs[d] = { taille = d.Size, vitesse = d.Speed, accel = d.Acceleration }
 			elseif d:IsA("Beam") then
-				bases.beams[d] = { w0 = d.Width0, w1 = d.Width1 }
+				local f = (ELARGIR[d.Name] or 1) * (ELARGIR_COL[p.Name] or 1)
+				bases.beams[d] = { w0 = d.Width0 * f, w1 = d.Width1 * f }
+				if d.Name == "Enveloppe" then d:SetAttribute("TransparenceBase", OPACITE_ENVELOPPE) end
 			elseif d:IsA("Attachment") then
 				bases.attaches[d] = d.WorldPosition
 			end
@@ -114,7 +125,7 @@ end
 local kCourant = -1
 local function suivreOeuf()
 	local cf, taille = P.Oeuf:GetBoundingBox()
-	local k = math.max(taille.Y / H_REF, 0.2)
+	local k = math.max((workspace.CurrentCamera.CFrame.Position - cf.Position).Magnitude / D_REF, 0.2)
 	local pied = Vector3.new(cf.X, cf.Y - taille.Y / 2, cf.Z)
 	for p, b in bases.parts do
 		if AU_SOL[p.Name] then
