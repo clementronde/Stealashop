@@ -768,7 +768,8 @@ end
 local function samplePoints(part: BasePart): { Vector3 }
 	local pts = {}
 	local h = part.Size * 0.85 / 2
-	local round = part.Shape ~= Enum.PartType.Block or part:FindFirstChildOfClass("SpecialMesh") ~= nil
+	-- Shape n'existe que sur Part (les mains R15 sont des MeshPart : boîte)
+	local round = (part:IsA("Part") and part.Shape ~= Enum.PartType.Block) or part:FindFirstChildOfClass("SpecialMesh") ~= nil
 	for i = -1, 1 do
 		for j = -1, 1 do
 			for k = -1, 1 do
