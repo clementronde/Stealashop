@@ -29,6 +29,9 @@
 --     L-577 (Features.RewardsV2 / RewardsV2Dev : Config/Rewards.Daily = DailyV2) : un jour d'arme (Kind « Tool », J5) écrit
 --     toujours le nom de l'arme (Config/Tools DisplayName, Rewards.Texts.DayTool) dans son RewardName, RewardsRealGain
 --     allumé ou non ; coupé, aucun jour d'arme : rien ne change ;
+--     L-738 (Features.DailyJ2J7 / DailyJ2J7Dev) : de même, J2 et J7 (colis de zone Zone3 et LegendaryAnyZone) écrivent
+--     leur texte court Rewards.Texts.DayZoneBox (« Zone 3 Box », « Legendary Box ») dans leur RewardName ; l'image du jour
+--     reste celle de Clément ;
 --   - Playtime : une ligne par palier de Config/Rewards.Playtime, clonée depuis List.Template et nommée
 --     Tier_<minutes> (LayoutOrder = rang). RewardName « Gift at 5 min » (le format du Template de
 --     Clément), Icon gardée telle quelle ; si la ligne d'exemple Preview_<rang> de Clément existe, son
@@ -356,8 +359,13 @@ local function describe(reward: Rewards.Reward): string
 end
 
 -- L-577 : texte de DayN.RewardName d'un jour d'arme (Kind « Tool ») : le nom de l'arme ; nil pour un autre jour.
+-- L-738 (Features.DailyJ2J7) : de même, un jour de colis de zone dont la règle a un texte court (Rewards.Texts.DayZoneBox :
+-- J2 « Zone 3 Box », J7 « Legendary Box ») ; règle sans texte (ou interrupteur coupé : aucun jour de ces règles) : nil.
 local function toolDayText(index: number): string?
 	local reward = Rewards.Daily[index]
+	if reward and reward.Kind == "ZoneBox" then
+		return TEXTS.DayZoneBox[reward.Rule or ""]
+	end
 	local tool = if reward and reward.Kind == "Tool" then Tools.ById[reward.ToolId or ""] else nil
 	return if tool then string.format(TEXTS.DayTool, tool.DisplayName) else nil
 end
@@ -374,8 +382,8 @@ local function dayGain(index: number): string?
 		return if type(amount) == "number" and amount == amount and amount < math.huge then Format.money(amount) else nil
 	elseif reward.Kind == "Boost" then
 		return string.format(TEXTS.DayBoost, reward.Minutes or 0)
-	elseif reward.Kind == "Tool" then
-		return toolDayText(index)
+	elseif reward.Kind == "Tool" or reward.Kind == "ZoneBox" then
+		return toolDayText(index) -- L-738 : colis de zone à texte court (DayZoneBox)
 	end
 	return nil
 end

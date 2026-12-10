@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Banc j2j7 (L-738), partie RewardService, UnboxService et RewardsController (harnais du banc a598 : vrais RewardService,
+# UnboxService, DataService, DisplayService… sur le faux Roblox d a150-banc/autres-bancs/a53-banc et a166-banc).
+# Interrupteurs posés par sed sur le fichier assemblé seulement, selon le scénario :
+#   on    DailyJ2J7, RewardsV2, HeistZoneReference = true (et ceux d a467-bancs/allume.sh)
+#   v1    DailyJ2J7, HeistZoneReference = true
+#   off   RewardsV2, HeistZoneReference = true
+#   prod  tels quels (X = false en PROD, XDev ignorés : ProductIds.IsDev est faux dans ce faux Roblox)
+#   bash rewards.sh <racine du dépôt> <scénario>      NOTES=<dossier des notes partagées> (posé par run.sh)
+set -u
+ME="$(cd "$(dirname "$0")" && pwd)"
+N="${NOTES:?NOTES : dossier des notes partagées (run.sh le pose)}"
+H="$N/a166-banc"
+B="$N/a150-banc/autres-bancs/a53-banc"
+ROOT="${1:-/c/StealAShop}"
+ROOT="${ROOT%/src}"
+SCEN="${2:-on}"
+SRC="$ROOT/src"
+LUAU="$HOME/.rokit/bin/luau.exe"
+TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+if grep -q "ShelfOpen = true" "$SRC/shared/Config/Features.luau"; then
+	cp -r "$SRC" "$TMP/src"; sed -i 's/ShelfOpen = true,/ShelfOpen = false,/' "$TMP/src/shared/Config/Features.luau"; SRC="$TMP/src"
+fi
+FILES="shared server/Services/RewardService.luau server/Services/InventoryService.luau server/Services/IndexService.luau server/Services/MonetizationService.luau server/Services/DataService.luau server/Services/DisplayService.luau server/Services/PlotService.luau server/Services/TrainingService.luau server/Services/UnboxService.luau server/Services/StatsService.luau server/Services/ToolService.luau server/Services/ShopService.luau client/Controllers/RewardsController.luau client/Controllers/UI client/Controllers/UnboxController.luau client/Controllers/InventoryController.luau client/Controllers/Unbox"
+OUT="$TMP/run.luau"
+{
+	echo "SCENARIO = \"$SCEN\""; if [ "${VERBOSE:-}" = "1" ]; then echo "VERBOSE = true"; fi
+	cat "$B/stubs.luau" "$B/ext29.luau" "$B/ext38.luau" "$B/ext46.luau" "$B/stub-anticheat.luau" "$B/ext51.luau" "$B/ext53.luau"
+	(cd "$SRC" && find $FILES -name '*.luau' | sort) | awk -v root="$SRC" '{ f = $0; p = root "/" f; rs = RS; RS = "^$"; c = ""; getline c < p; close(p); RS = rs; gsub(/\r/, "", c); printf "SOURCES[\"%s\"] = [==========[\n%s\n]==========]\n", f, c }'
+	cat "$B/features.luau" "$B/setup51.luau" "$B/setup53.luau" "$H/setup166.luau" "$ME/tests.luau"
+} > "$OUT"
+sed -i -E 's/^(\t)(Traps|Bodyguards|DoorGuard|CameraRadar|Cameras) = false,/\1\2 = true,/' "$OUT"
+case "$SCEN" in
+	on) sed -i -E 's/^(\t)(DailyJ2J7|RewardsV2|HeistZoneReference) = false,/\1\2 = true,/' "$OUT" ;;
+	v1) sed -i -E 's/^(\t)(DailyJ2J7|HeistZoneReference) = false,/\1\2 = true,/' "$OUT" ;;
+	off) sed -i -E 's/^(\t)(RewardsV2|HeistZoneReference) = false,/\1\2 = true,/' "$OUT" ;;
+esac
+out=$("$LUAU" "$(cygpath -w "$OUT")" 2>&1)
+if [ "${VERBOSE:-}" = "1" ]; then printf '%s\n' "$out"; else printf '%s\n' "$out" | grep -E "ÉCHEC|ERREUR|error" | head -30; fi
+line=$(printf '%s\n' "$out" | grep -E "^scénario .* : [0-9]+ vérification\(s\), [0-9]+ échec\(s\)$" | tail -1)
+if [ -z "$line" ]; then printf '%s\n' "$out" | tail -20; echo "  rewards-$SCEN : 0 contrôles, 1 raté(s)"; exit 1; fi
+c=$(printf '%s' "$line" | sed -E 's/.* : ([0-9]+) vérification.*/\1/'); f=$(printf '%s' "$line" | sed -E 's/.*, ([0-9]+) échec.*/\1/')
+echo "  rewards-$SCEN : $c contrôles, $f raté(s)"
+exit $((f > 0))

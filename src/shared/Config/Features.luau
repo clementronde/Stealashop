@@ -1507,6 +1507,16 @@ local Features = {
 	HeistZoneReference = false,
 	-- a598 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	HeistZoneReferenceDev = true,
+	-- L-738 (Clément, réponse à L-733, validée par Cantin le 10/12 au soir) : « Jour 2 mettre une boîte de zone 3, Jour 7
+	-- mettre une boîte légendaire qui donne un item légendaire de n'importe quelle zone. » Récompenses du jour
+	-- (Config/Rewards.DailyJ2J7, par-dessus le calendrier en service, v1 ou v2) : J2 = un colis de la zone 3 aux chances
+	-- des rayons de la zone 3 (règle Rewards.ZoneBox.Zone3) ; J7 = un objet Légendaire, zone tirée au hasard (chaque zone à
+	-- chance égale) parmi celles qui ont un Légendaire tirable au catalogue (règle LegendaryAnyZone, RewardService). Les
+	-- deux s'ouvrent avec la scène des colis offerts. Les autres jours ne changent pas. Lu au chargement de Config/Rewards
+	-- (comme RewardsV2). Éteint en PROD (décision C2) ; false = J2 et J7 d'avant, exactement.
+	DailyJ2J7 = false,
+	-- L-738 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	DailyJ2J7Dev = true,
 	-- L-608 (Clément, 03/12 : « une zone en cercle autour du treadmill […] pour sortir, il faut sauter ») : zone de montée
 	-- du tapis = un cercle de Training.Treadmill.LockRadius studs autour du centre de sa bande, entré par n'importe quel
 	-- côté (Shared/TrainingZone) ; au tapis, flèches, ZQSD/WASD et joystick ne font plus descendre (le joueur reste figé

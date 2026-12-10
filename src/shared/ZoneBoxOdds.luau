@@ -18,6 +18,12 @@
 --   TopBoost    sans TopCount : les chances des rayons, celle de la rareté la plus haute de la zone multipliée par
 --               TopBoost, l'écart pris sur la rareté la plus basse (au plus toute sa chance) ; une zone à une seule
 --               rareté ne change pas.
+--   Zone        L-738 (Features.DailyJ2J7) : zone fixe, au lieu de la zone de référence + ZoneStep (bornée de la même façon) ;
+--   Rarity      L-738 : seulement cette rareté, à 100 %, que les rayons de la zone l'aient ou non (la zone ne descend pas,
+--               Exclude, TopCount et TopBoost ne jouent pas) ; l'objet est tiré par Items.Pick dans la zone ;
+--   AnyZone     L-738 : avec Rarity, la zone est tirée par l'appelant (RewardService), qui passe ensuite Zone : ignoré ici.
+--               Ces trois champs ne sont pas dans le type Rule (les règles typées ailleurs, Config/ArmoredVan, resteraient
+--               incompatibles) : lus par fixedOf.
 --
 -- API :
 --   ZoneBoxOdds.Zone(rule, bestZone, source?) -> number?
@@ -62,6 +68,14 @@ local function finite(value: any): boolean
 	return type(value) == "number" and value == value and math.abs(value) < math.huge
 end
 
+-- L-738 : zone fixe et rareté fixe d'une règle (champs facultatifs Zone et Rarity de Config/Rewards.ZoneBoxRule).
+local function fixedOf(rule: Rule): (number?, string?)
+	local extra: any = rule
+	local zone = extra.Zone
+	local rarity = extra.Rarity
+	return if finite(zone) then zone :: number else nil, if type(rarity) == "string" then rarity else nil
+end
+
 local function raritiesOf(source: Source?): any
 	return if source and source.Rarities then source.Rarities else Rarities
 end
@@ -92,9 +106,13 @@ function ZoneBoxOdds.Zone(rule: Rule, bestZone: number, source: Source?): number
 	if last < 1 then
 		return nil
 	end
-	local step = if finite(rule.ZoneStep) then math.floor(rule.ZoneStep :: number) else 0
-	local base = if finite(bestZone) then math.floor(bestZone) else 1
+	local fixed, only = fixedOf(rule) -- L-738 : zone fixe, rareté fixe
+	local step = if fixed == nil and finite(rule.ZoneStep) then math.floor(rule.ZoneStep :: number) else 0
+	local base = if fixed ~= nil then math.floor(fixed) elseif finite(bestZone) then math.floor(bestZone) else 1
 	local zone = math.clamp(base + step, 1, last)
+	if only ~= nil then
+		return zone -- L-738 : rareté fixe, la zone ne descend pas (l'objet est cherché dans cette zone)
+	end
 	while zone >= 1 and not hasRarities(rarities, zone) do
 		zone -= 1
 	end
@@ -103,6 +121,12 @@ end
 
 function ZoneBoxOdds.Chances(rule: Rule, zone: number, source: Source?): { Entry }
 	local rarities = raritiesOf(source)
+	local _, only = fixedOf(rule)
+	if only ~= nil then
+		-- L-738 : une seule rareté, à 100 %.
+		local def = rarities.ById[only]
+		return if def then { { Id = only, Order = def.Order, Chance = 100 } } else {}
+	end
 	local odds = rarities.ZoneOdds[zone]
 	local list = rarities.ZoneRarities[zone]
 	if type(odds) ~= "table" or type(list) ~= "table" then
