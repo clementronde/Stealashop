@@ -22,6 +22,12 @@
 --                quitte la main, Unbox_ChargeBrace puis Unbox_ChargeHold de plus en plus vite pendant New.V5.Charge[rareté
 --                gagnée] ; le compteur « ×N LUCK » finit sa montée à la fin de la charge ; puis l'éclatement avec
 --                Unbox_Burst, et le recul de New.V5.BackStep à sa fin (au lieu du recul ou du nuage de la place de fin) ;
+--   Swell        L-725 (Features.UnboxOpenSequence, Clément 10/12) : à la place d'Action, Gap et Charge, une seule action,
+--                Unbox_Open (ANIM-003) ; à son Impact (le couvercle cède), le colis s'excite et grandit par étapes jusqu'à
+--                sa taille annoncée (UnboxPlan.swellScale ; une rareté du plan par étape, FX_Unbox_Tier et colonnes de
+--                L-706 à chaque montée), seule la luck « ×N LUCK » monte (UnboxPlan.swellLuck, même arrivée) ; puis
+--                l'éclatement, et les objets du défilement en noir (le « 1 IN N » monte), l'objet gagné en couleur à la
+--                révélation. Unbox_Open absente ou scène de crochetage : l'ouverture d'avant ;
 --   Burst        moment fort de la dernière action : le colis éclate (FX_Unbox_Burst, FX_RevealSmash pour un objet
 --                géant), le perso recule ; évènement « Burst » ;
 --   Silhouettes  une silhouette noire par rareté, de la plus basse à la rareté gagnée (objets de la zone, la dernière
@@ -438,6 +444,13 @@ export type State = {
 	burstT: number,
 	backStepped: boolean,
 	lands: number,
+	-- L-725 (Features.UnboxOpenSequence) : séquence de Clément. seq : allumée pour cette scène (jamais la scène de
+	-- crochetage, ni sans Unbox_Open) ; swellCount, swellGap : étapes de croissance du colis et leur écart (s) ;
+	-- swellIndex : étapes déjà faites (phase « Swell », de l'Impact d'Unbox_Open à l'éclatement).
+	seq: boolean,
+	swellCount: number,
+	swellGap: number,
+	swellIndex: number,
 }
 
 local Unbox = {}
@@ -896,6 +909,12 @@ local function poseBox(state: State, dt: number)
 		local k = if state.chargeTime > 0 then math.clamp(state.t / state.chargeTime, 0, 1) else 1
 		local amplitude = (REACT.Tremble + REACT.TrembleStep * state.index) * k
 		offset += Vector3.new((math.random() - 0.5) * 2 * amplitude, 0, (math.random() - 0.5) * 2 * amplitude)
+	elseif state.phase == "Swell" then
+		-- L-725 : pendant sa croissance, le colis s'excite : il tremble de plus en plus (comme la charge v5, un pas par étape).
+		local window = state.swellCount * state.swellGap
+		local k = if window > 0 then math.clamp(state.t / window, 0, 1) else 1
+		local amplitude = (REACT.Tremble + REACT.TrembleStep * state.swellIndex) * k
+		offset += Vector3.new((math.random() - 0.5) * 2 * amplitude, 0, (math.random() - 0.5) * 2 * amplitude)
 	end
 	local scale = state.boxScale0 * state.tierScale * (1 - squash)
 	if math.abs(scale - state.appliedScale) > 1e-3 then
@@ -1028,8 +1047,8 @@ end
 -- (le perso est dans le nuage), puis le rebond revient jusqu'à Teleport ; sans téléportation, pendant la pause ; une
 -- seule action sans téléportation : pendant l'Intro. startAction(dernière) le finit au plus tard.
 local function stepGrow(state: State)
-	if state.grown then
-		return
+	if state.grown or state.seq then
+		return -- L-725 : la séquence fait grandir le colis par étapes (stepSwell)
 	end
 	local last = #state.moves
 	local speed = math.max(New.ActionSpeed, 0.1)
@@ -1342,6 +1361,12 @@ local function buildBoard(state: State)
 			if state.v5 and first then
 				-- a593 (ouverture v5) : de la première montée à la fin de la charge (masse en entier, puis la charge).
 				state.climbTime = math.max(UnboxPlan.movesTime(state.moves) - first + state.chargeTime, New.OddsRoll)
+			end
+			if state.seq then
+				-- L-725 : la même arrivée, montée pendant toute la croissance du colis (de l'Impact d'Unbox_Open à l'éclatement).
+				arrival = UnboxPlan.swellLuck(plan, state.swellCount, state.swellCount)
+				state.climbEnd = arrival
+				state.climbTime = math.max(state.swellCount * state.swellGap, New.OddsRoll)
 			end
 			state.climbFrom = luckShownOf(state, state.odds)
 			state.climbTo = luckShownOf(state, arrival)
@@ -1869,7 +1894,13 @@ local function setupRoll(state: State)
 	state.roll = roll
 	state.rollIds = ids
 	for index, id in ids do
-		state.rollModels[index] = rollModel(ctx, id, rollRarity(state, index), index, index >= #ids)
+		local model = rollModel(ctx, id, rollRarity(state, index), index, index >= #ids)
+		if state.seq then
+			-- L-725 (Clément 10/12 : « les items sont en noir ») : chaque objet du défilement en noir, comme les silhouettes,
+			-- l'objet gagné compris ; il blanchit à la surexposition, puis se révèle en couleur (RevealController).
+			blacken(model, BLACK, Enum.Material.SmoothPlastic)
+		end
+		state.rollModels[index] = model
 	end
 end
 
@@ -2193,6 +2224,86 @@ local function burst(state: State)
 	table.insert(state.events, "Burst")
 end
 
+-- L-725 (Features.UnboxOpenSequence) : croissance du colis -------------------------------------------------------------
+
+-- Étape `stage` de la croissance : seule la luck monte (la même arrivée qu'avant, à la dernière étape) ; si la rareté
+-- montrée change, le colis prend son BOX_ (ou la couleur de son scotch), avec FX_Unbox_Tier, la colonne de L-706,
+-- « UPGRADE! », le zoom, les bords et la note du palier, comme au moment fort d'une action d'avant.
+local function swellStage(state: State, stage: number)
+	local plan = state.ctx.Plan
+	local n = state.swellCount
+	local index = UnboxPlan.swellStep(plan, stage, n)
+	if state.luckShown then
+		rollLuck(state, UnboxPlan.swellLuck(plan, stage, n))
+	else
+		-- Sans luck (caisse exclusive, colis offert) : la cote, comme au moment fort d'une action d'avant.
+		rollOdds(state, if UnboxPlan.climbs() then UnboxPlan.climbHit(plan, index, 1, 1) else UnboxPlan.oddsAt(plan, index))
+	end
+	local rarity = plan.Steps[index].Rarity
+	if rarity == state.tier then
+		return
+	end
+	state.tier = rarity
+	local color = colorOf(rarity)
+	if not swapBox(state, rarity) then
+		for _, tape in state.tapes do
+			tape.Color = color
+		end
+	end
+	showRarity(state, rarity)
+	local upgrade = state.upgradeLabel
+	if upgrade then
+		upgrade.Visible = true
+		state.upgradeLeft = New.UpgradeShow
+	end
+	spawnFx(state, New.Fx.Tier, CFrame.new(state.floor.Position), boxTop(state), color, true)
+	vfx(state, "Tier", rarity) -- L-706 : FX_Unbox_TierColumn avec FX_Unbox_Tier
+	flash(state, rarity, false)
+	sound(state, New.UpgradeSound)
+end
+
+-- Chaque image de la croissance : étapes à leur instant (la 1re à l'Impact), échelle du colis (de sa taille de rayon à
+-- sa taille annoncée, growTarget), compteur « ×N LUCK » qui finit sa montée à la fin de la dernière étape ; puis
+-- l'éclatement (l'image suivante, pour que la valeur d'arrivée soit montrée), comme la charge v5.
+local function stepSwell(state: State)
+	local n, gap = state.swellCount, state.swellGap
+	while state.swellIndex < n and state.t >= state.swellIndex * gap - 1e-9 do
+		state.swellIndex += 1
+		swellStage(state, state.swellIndex)
+	end
+	state.tierScale = UnboxPlan.swellScale(growTarget(state), state.t, n, gap, New.GrowBounce)
+	local window = n * gap
+	local climbing = state.counter and state.luckShown and state.climbP < 1 and state.climbTo > state.climbShown + 1e-9
+	if climbing then
+		if not state.climbOn then
+			state.climbOn = true
+			state.climbP = 0
+		end
+		state.climbRate = (1 - state.climbP) / math.max(window - state.t, 1e-3)
+	end
+	if state.t >= window and state.swellIndex >= n and not climbing then
+		finishGrow(state)
+		burst(state)
+	end
+end
+
+-- Impact d'Unbox_Open (le couvercle cède) : la croissance commence ; l'animation finit son geste (fondu de fin, Step).
+-- La taille annoncée compte toutes les améliorations du plan (UpgradeGrow chacune), comme le colis grossi d'avant.
+local function startSwell(state: State)
+	dropMark(state)
+	state.phase = "Swell"
+	state.t = 0
+	state.swellIndex = 0
+	state.growPending = New.UpgradeGrow ^ UnboxPlan.swellUpgrades(state.ctx.Plan)
+	local rattle = startSound(state, SOUNDS.Rattle, "Gap") -- le colis tremble (son d'entre deux actions), en boucle
+	if rattle then
+		pcall(function()
+			rattle.Looped = true
+		end)
+	end
+	stepSwell(state)
+end
+
 -- Moment fort de l'action en cours : la cote défile, le colis s'améliore si la rareté montrée change ; à la dernière
 -- action, le colis éclate.
 local function momentFort(state: State)
@@ -2201,6 +2312,10 @@ local function momentFort(state: State)
 	end
 	state.strong = true
 	stopRunFx(state)
+	if state.seq then
+		startSwell(state) -- L-725 : Unbox_Open est la seule action ; sa croissance, puis l'éclatement (stepSwell)
+		return
+	end
 	local plan = state.ctx.Plan
 	if state.index >= #plan.Steps then
 		if state.v5 then
@@ -2320,8 +2435,8 @@ local function startAction(state: State, index: number)
 	state.strong = false
 	state.mode = "Fallback"
 	state.trackStopped = false
-	if index >= #state.moves then
-		finishGrow(state) -- a536 (L-502) : la dernière action joue sur le colis grossi
+	if index >= #state.moves and not state.seq then
+		finishGrow(state) -- a536 (L-502) : la dernière action joue sur le colis grossi (L-725 : il grandit après l'Impact)
 	end
 	local action = state.moves[index].Action
 	takeTool(state, action.Tool)
@@ -2366,7 +2481,7 @@ local function startAction(state: State, index: number)
 	end
 	table.insert(state.connections, track:GetMarkerReachedSignal("Impact"):Connect(function()
 		if state.track == track and not state.destroyed then
-			if strikeFeel then
+			if strikeFeel and not state.seq then -- L-725 : Unbox_Open n'est pas un coup, jouée telle quelle
 				pcall(strikeFeel.impact, action.Anim, track)
 			end
 			onImpact(state)
@@ -2387,7 +2502,7 @@ local function startAction(state: State, index: number)
 	state.track = track
 	state.mode = "Anim"
 	pcall(function()
-		track:Play(if strikeFeel then strikeFeel.fade(action.Anim, 0.1) else 0.1)
+		track:Play(if strikeFeel and not state.seq then strikeFeel.fade(action.Anim, 0.1) else 0.1)
 		track.TimePosition = 0 -- piste réutilisée : toujours du début, comme une piste neuve
 		track:AdjustSpeed(math.max(New.ActionSpeed, 0.1))
 	end)
@@ -2400,6 +2515,25 @@ local function hasAnim(name: string): boolean
 		return (AnimPlayer.findAnimation(AnimPlayer.playerFolder(), name))
 	end)
 	return ok and found ~= nil
+end
+
+-- L-725 (Features.UnboxOpenSequence) : la séquence de Clément pour cette scène : interrupteur allumé, pas la scène de
+-- crochetage (L-604, ses gestes d'avant), et Unbox_Open trouvée dans Assets/Animations/Player (chez l'ouvreur comme chez
+-- un spectateur, pour jouer le même déroulé). Absente : l'ouverture d'avant, une ligne d'avertissement par session.
+local openWarned = false
+local function openSequence(ctx: Context): boolean
+	if ctx.Pick ~= nil or not UnboxPlan.openSequence() then
+		return false
+	end
+	local name = UnboxPlan.openAction().Anim
+	if hasAnim(name) then
+		return true
+	end
+	if not openWarned then
+		openWarned = true
+		warn(`[Unbox] L-725 : animation {name} absente (Assets/Animations/Player), l'ouverture d'avant est jouée`)
+	end
+	return false
 end
 
 -- Où se tient le perso (HumanoidRootPart) à la place `place` : face au colis ; sur le couvercle, face à la caméra
@@ -3236,6 +3370,10 @@ function Unbox.Begin(ctx: Context): State
 	end
 	local spacing = featureOn("UnboxSpacingV2") -- a536 (L-502, L-504)
 	local v5 = UnboxPlan.v5() -- a593 (L-573 point 2)
+	local seq = openSequence(ctx) -- L-725 : la séquence de Clément remplace les actions, la charge v5 comprise
+	if seq then
+		v5 = false
+	end
 	local state: State = {
 		ctx = ctx,
 		phase = "Intro",
@@ -3248,7 +3386,10 @@ function Unbox.Begin(ctx: Context): State
 		stands = {},
 		standHeight = 3,
 		-- a593 : ouverture v5, jamais sur le colis (ni Stomp ni Slam) et le repli codé de New.V5.Actions.
-		moves = if v5
+		-- L-725 : la séquence, une seule action (Unbox_Open) à la place Side.
+		moves = if seq
+			then { { Action = UnboxPlan.openAction(), Place = "Side", Teleport = false } }
+			elseif v5
 			then UnboxPlan.moves(ctx.Plan, false, false, true)
 			else UnboxPlan.moves(ctx.Plan, hasAnim(New.Places.Stomp.Anim), hasAnim(New.Places.Slam.Anim)),
 		place = "Side",
@@ -3265,7 +3406,8 @@ function Unbox.Begin(ctx: Context): State
 		boxHeight = 1.6,
 		tierScale = 1,
 		spacing = spacing,
-		grown = not (spacing and New.GrowAt == "TopTeleport"),
+		-- L-725 : avec la séquence, le colis garde la taille de son modèle jusqu'à sa croissance (stepSwell).
+		grown = not (spacing and New.GrowAt == "TopTeleport") and not seq,
 		growPending = 1,
 		endT = -1,
 		endStage = 0,
@@ -3376,6 +3518,10 @@ function Unbox.Begin(ctx: Context): State
 		burstT = -1,
 		backStepped = false,
 		lands = 0,
+		seq = seq,
+		swellCount = if seq then UnboxPlan.swellStages(#ctx.Plan.Steps) else 0,
+		swellGap = if seq then UnboxPlan.swellGap() else 0,
+		swellIndex = 0,
 	}
 	-- a536 (L-502) : le colis grossit dans le nuage de la téléportation sur le couvercle avant Unbox_Slam : après un
 	-- Stomp sur le couvercle, la dernière action y est aussi précédée d'une téléportation (Top à Top).
@@ -3791,6 +3937,9 @@ end
 -- avant l'éclatement prévu, pendant la charge de l'ouverture v5 (sa fin) ; nil hors de la charge (l'éclatement d'une
 -- autre ouverture n'est pas connu d'avance). Lecture seule.
 function Unbox.BurstIn(state: State): number?
+	if not state.destroyed and state.phase == "Swell" then
+		return math.max(state.swellCount * state.swellGap - state.t, 0) -- L-725 : fin de la croissance du colis
+	end
 	if state.destroyed or state.phase ~= "Charge" then
 		return nil
 	end
@@ -3841,6 +3990,8 @@ function Unbox.Step(state: State, dt: number): string?
 		end
 	elseif phase == "Charge" then
 		stepCharge(state) -- a593 (L-573)
+	elseif phase == "Swell" then
+		stepSwell(state) -- L-725 : croissance du colis, puis l'éclatement
 	elseif phase == "Burst" then
 		if state.t >= New.BurstHold and state.roll then
 			-- Cantin 06/12 (UnboxItemRoll) : le défilement d'objets à la place des silhouettes ; ni cote, ni rareté avant
@@ -4185,6 +4336,9 @@ function Unbox.GetState(state: State): { [string]: any }
 		BurstT = state.burstT,
 		BackStepped = state.backStepped,
 		Lands = state.lands,
+		Seq = state.seq, -- L-725 : séquence de Clément (Unbox_Open, croissance par étapes, défilement en noir)
+		SwellCount = state.swellCount,
+		SwellIndex = state.swellIndex,
 		Pick = state.ctx.Pick ~= nil, -- L-604 : scène de crochetage
 		Resumed = state.ctx.Resume ~= nil, -- L-604 : cinématique qui suit une scène de crochetage
 		OddsTo = if state.oddsT >= 0 then state.oddsTo else state.odds, -- L-604 : arrivée du défilement en cours

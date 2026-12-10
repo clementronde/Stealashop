@@ -211,6 +211,23 @@ local Unbox = {
 			} :: { [string]: { Duration: number, Impacts: { number } } },
 		},
 
+		-- L-725 (Clément 10/12, V0 validée par Cantin le 10/12 au soir ; Features.UnboxOpenSequence / UnboxOpenSequenceDev ;
+		-- Shared/UnboxPlan, Controllers/Reveal/Unbox) : la séquence d'ouverture de Clément. Les actions d'outils (Actions,
+		-- V5) sont mises de côté : le perso joue une seule animation, Unbox_Open (ANIM-003) ; à son marqueur Impact (le
+		-- couvercle cède), le colis s'excite et grandit par étapes jusqu'à sa taille annoncée (une rareté du plan par étape,
+		-- colonnes FX_Unbox_TierColumn de L-706), pendant que seule la luck « ×N LUCK » monte ; puis il s'ouvre (l'éclatement
+		-- d'avant) et les objets défilent en noir, le « 1 IN N » montant, jusqu'à l'objet gagné, révélé en couleur.
+		OpenSequence = {
+			-- ANIM-003 (registre de la liaison) : 41 images, 1,33 s à 30 i/s, Impact à l'image 20 (0,667 s). Duration et
+			-- Impacts : repli codé seulement (animation pas encore chargée, et chez les spectateurs), comme Actions.
+			-- React = Lid : le couvercle du colis se soulève quand il cède (V0, une réaction de New.React).
+			Action = { Id = "Open", Anim = "Unbox_Open", React = "Lid", Duration = 40 / 30, Impacts = { 0.5 } } :: Action,
+			-- V0 : étapes de croissance = actions du plan (une rareté montrée chacune), au plus Unbox.RevealVfx.Steps (7),
+			-- une toutes les Unbox.RevealVfx.StepGap s (0,85 s, le rythme de VFX-005) ; chacune monte d'un cran vers la taille
+			-- annoncée (même hauteur visée qu'avant : OPEN_BOX_HEIGHT × UpgradeGrow par amélioration, BoxFit), avec le rebond
+			-- GrowBounce, pendant que le colis tremble de plus en plus (React.Tremble, comme la charge v5).
+		},
+
 		-- Temps (s). Vague 74 : objet révélé vers 2,1 s (Commun, la masse seule), 6,1 s (Rare) et 9,9 s (Légendaire) ;
 		-- a287 (ActionsByRarity de 3 à 10) : 5,2 s (Commun), 9,0 s (Rare) et 13,0 s (Légendaire) ; sans
 		-- amélioration, actions moyennes, en repli (UnboxPlan.typical) ; chaque amélioration ajoute une action.
