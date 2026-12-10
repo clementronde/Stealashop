@@ -85,6 +85,16 @@ if MODE == "RESTAURER" then
 	CS:SetWaypoint("zone5_01 restaurer debut")
 	if vivant then vivant:Destroy() end
 	if avant then local c = avant:Clone(); c.Name = "Zone_5"; remetTags(c); c.Parent = map end
+	local hz = bk:FindFirstChild("Horizon_Bout_Temporaire")
+	if hz then
+		local cible = workspace
+		local chemin = tostring(hz:GetAttribute("OrigParent") or "")
+		for nom in string.gmatch(chemin, "[^%.]+") do
+			if nom ~= "Workspace" and cible then cible = cible:FindFirstChild(nom) end
+		end
+		if cible then hz:SetAttribute("OrigParent", nil); hz.Parent = cible; note("Horizon_Bout_Temporaire remis dans " .. chemin .. ".")
+		else note("ATTENTION : parent d'origine introuvable (" .. chemin .. ") : Horizon_Bout_Temporaire reste dans la sauvegarde.") end
+	end
 	bk:SetAttribute("Restaure", true)
 	CS:SetWaypoint("zone5_01 restaurer fin")
 	note("[Z5 01] RESTAURATION terminee (la sauvegarde reste, marquee Restaure).")
@@ -205,14 +215,14 @@ local function buildSol()
 	WB(solF, "Dalle_Sol", X0, X1, -4, 0, -430, 430, C.lune3, "Slate", { col = true, ov = true })
 	WB(solF, "Chaussee", X0 + 0.05, X1 - 0.05, -0.5, 0.05, -64, 64, C.route, "Concrete", { col = true, ov = true })
 	for _, s in { -1, 1 } do
-		WB(solF, "Bord_Lime_" .. (s < 0 and "S" or "N"), X0 + 14, X1, 0.05, 0.13, s * 62.6, s * 63.6, C.lime, "Neon", { ov = true })
+		WB(solF, "Bord_Lime_" .. (s < 0 and "S" or "N"), X0 + 14, X1, 0.07, 0.13, s < 0 and -63.6 or 62.6, s < 0 and -62.6 or 63.6, C.lime, "Neon", { ov = true })   -- taille positive des deux cotes ; dessous a 0,07 (pas de face commune avec les joints a 0,05)
 		WB(solF, "Trottoir_Bordure_" .. (s < 0 and "S" or "N"), X0 + 14, X1, 0, 0.45, s < 0 and -65.2 or 64, s < 0 and -64 or 65.2, C.lilas, "Concrete", { ov = true })
 	end
 	for i = 0, 22 do
 		WB(solF, "Rue_Joint_" .. i, X0 + 24 + i * 20.5, X0 + 24.4 + i * 20.5, 0.05, 0.09, -64, 64, C.gun2, "Concrete", { ov = true })
 	end
 	for i = 0, 11 do
-		WB(solF, "Rue_Axe_" .. i, X0 + 20 + i * 40, X0 + 32 + i * 40, 0.05, 0.1, -0.3, 0.3, C.cyan, "SmoothPlastic", { ov = true })
+		WB(solF, "Rue_Axe_" .. i, X0 + 20 + i * 40, X0 + 32 + i * 40, 0.07, 0.1, -0.3, 0.3, C.cyan, "SmoothPlastic", { ov = true })
 	end
 	-- plaques de trottoir : 15 colonnes x 2 rangees x 2 trottoirs, hauteurs et teintes variees (a partir de x 1462, apres le fondu)
 	local n, xs, xe = 15, X0 + 14, X1
@@ -230,10 +240,10 @@ local function buildSol()
 	end
 	-- cratères : sur les trottoirs (hors des 12 studs devant les vitres) et derriere
 	local cr = { { 1500, -100, 12 }, { 1625, -102, 13 }, { 1775, 100, 15 }, { 1915, -100, 13 }, { 1898, 98, 10 }, { 1693, 303, 13 }, { 1693, -303, 13 },
-		{ 1470, 290, 18 }, { 1930, -295, 18 }, { 1560, -290, 16 }, { 1830, 290, 16 } }
+		{ 1470, 290, 18 }, { 1914, -295, 18 }, { 1560, -290, 16 }, { 1830, 290, 16 } }
 	for i, c in cr do crater(solF, "Crater_" .. i, c[1], c[2], c[3]) end
 	-- roches isolees derriere (3 blocs a facettes chacune) : sol vide entre elles
-	local roc = { { 1475, 250 }, { 1560, 290 }, { 1840, 288 }, { 1925, 300 }, { 1470, -250 }, { 1930, -280 }, { 1810, -300 } }
+	local roc = { { 1475, 250 }, { 1560, 290 }, { 1840, 288 }, { 1915, 300 }, { 1470, -250 }, { 1920, -252 }, { 1810, -300 } }
 	for i, rr in roc do
 		for k = 1, 3 do
 			WR(solF, ("Roche_%d_%d"):format(i, k), "Block", rr[1] + R(-6, 6), R(1.5, 3), rr[2] + R(-6, 6), R(7, 13), R(4, 8), R(6, 11), R(-8, 8), R(0, 90), R(-8, 8), (k % 2 == 0) and C.indigo or C.lilas, "Granite", { ov = true })
@@ -343,7 +353,8 @@ local function buildCiel()
 	-- etoile a quatre pointes (nord) : deux longues lames en croix, deux diagonales courtes, coeur
 	local sx, sy, sz = 1510, 250, 560
 	WB(cielF, "Etoile_H", sx - 45, sx + 45, sy - 3, sy + 3, sz - 3, sz + 3, C.ciel, "Neon", { q = false })
-	WB(cielF, "Etoile_V", sx - 3, sx + 3, sy - 45, sy + 45, sz - 3, sz + 3, C.ciel, "Neon", { q = false })
+	WB(cielF, "Etoile_V_Haut", sx - 3, sx + 3, sy + 3, sy + 45, sz - 3, sz + 3, C.ciel, "Neon", { q = false })   -- branche verticale coupee en deux : elle ne traverse plus l'horizontale
+	WB(cielF, "Etoile_V_Bas", sx - 3, sx + 3, sy - 45, sy - 3, sz - 3, sz + 3, C.ciel, "Neon", { q = false })
 	WR(cielF, "Etoile_D1", "Block", sx, sy, sz, 54, 4, 4, 0, 0, 45, C.ciel, "Neon", { q = false })
 	WR(cielF, "Etoile_D2", "Block", sx, sy, sz, 54, 4, 4, 0, 0, -45, C.ciel, "Neon", { q = false })
 	WBall(cielF, "Etoile_Coeur", sx, sy, sz, 14, 14, 14, "#FFFFFF", "Neon", { q = false })
@@ -519,7 +530,8 @@ local function grappeB()
 	local px, pz = 1796, -84
 	WR(g, "Pistolet_Rocher", "Block", px, 2.2, pz, 11, 4.4, 8, 3, 30, 0, C.lilas, "Slate", { col = true })
 	local py = 6.6
-	WB(g, "Pistolet_Canon", px - 7, px + 4, py + 0.4, py + 2.4, pz - 0.9, pz + 0.9, C.ag, "Metal", {})
+	WB(g, "Pistolet_Canon", px - 7, px - 2.6, py + 0.4, py + 2.4, pz - 0.9, pz + 0.9, C.ag, "Metal", {})   -- le canon s'arrete au boitier (la partie cachee dedans est retiree)
+	WB(g, "Pistolet_Canon_Cul", px + 2.6, px + 4, py + 0.4, py + 2.4, pz - 0.9, pz + 0.9, C.ag, "Metal", {})
 	WB(g, "Pistolet_Boitier", px - 2.6, px + 2.6, py - 0.8, py + 3.2, pz - 1.6, pz + 1.6, C.corail, "SmoothPlastic", {})
 	WR(g, "Pistolet_Crosse", "Block", px - 1.6, py - 2.8, pz, 2, 4, 2.4, 0, 0, 14, C.gun, "SmoothPlastic", {})
 	WR(g, "Pistolet_Ailette", "Wedge", px + 0.5, py + 4.4, pz, 0.8, 2.6, 5, 0, 0, 0, C.orange, "SmoothPlastic", {})
@@ -551,7 +563,7 @@ local function grappeC()
 	end
 	-- tour de lancement : 4 montants, 5 planchers, passerelle, balise
 	local tx, tz = x + 26, z
-	for _, a in { { -5, -4 }, { 5, -4 }, { -5, 4 }, { 5, 4 } } do WB(g, "Tour_Montant", tx + a[1] - 1, tx + a[1] + 1, 1.5, 74, tz + a[2] - 1, tz + a[2] + 1, C.gun, "Metal", { col = true }) end
+	for _, a in { { -5, -4 }, { 5, -4 }, { -5, 4 }, { 5, 4 } } do WB(g, "Tour_Montant", tx + a[1] - 1, tx + a[1] + 1, 1.5, 73.85, tz + a[2] - 1, tz + a[2] + 1, C.gun, "Metal", { col = true }) end
 	for i = 1, 5 do WB(g, "Tour_Plancher" .. i, tx - 7, tx + 7, 8 + i * 13, 9 + i * 13, tz - 5.5, tz + 5.5, C.agD, "DiamondPlate", {}) end
 	WB(g, "Tour_Passerelle", x + 8, tx - 7, 66, 67.5, tz - 1.6, tz + 1.6, C.ag2, "DiamondPlate", {})
 	WBall(g, "Tour_Balise", tx, 77, tz, 4, 4, 4, C.corail, "Neon", {})
@@ -576,8 +588,8 @@ local function grappeD()
 	WR(g, "Rover_Bras", "Block", x - 11.6, 5.2, z - 2, 5, 0.9, 0.9, 0, 0, -28, C.agD, "Metal", {})
 	-- cosmonaute (combinaison gris-lilas, pastille orange, visiere sombre, drapeau lime)
 	local cx, cz = 1568, -86
-	WB(g, "Cosmo_JambeG", cx - 2.6, cx - 0.3, 0.2, 5.4, cz - 1.5, cz + 1.5, C.suit, "SmoothPlastic", {})
-	WB(g, "Cosmo_JambeD", cx + 0.3, cx + 2.6, 0.2, 5.4, cz - 1.5, cz + 1.5, C.suit, "SmoothPlastic", {})
+	WB(g, "Cosmo_JambeG", cx - 2.6, cx - 0.3, 1.4, 5.4, cz - 1.5, cz + 1.5, C.suit, "SmoothPlastic", {})
+	WB(g, "Cosmo_JambeD", cx + 0.3, cx + 2.6, 1.4, 5.4, cz - 1.5, cz + 1.5, C.suit, "SmoothPlastic", {})
 	WB(g, "Cosmo_BotteG", cx - 2.8, cx - 0.2, 0.2, 1.4, cz - 1.9, cz + 2.1, C.gun, "SmoothPlastic", {})
 	WB(g, "Cosmo_BotteD", cx + 0.2, cx + 2.8, 0.2, 1.4, cz - 1.9, cz + 2.1, C.gun, "SmoothPlastic", {})
 	WB(g, "Cosmo_Torse", cx - 3.4, cx + 3.4, 5.4, 11.8, cz - 2.2, cz + 2.2, C.suit, "SmoothPlastic", { col = true })
@@ -632,7 +644,7 @@ local function core(st)
 	for _, s in { -1, 1 } do SB(st, roof, "Toit_Garde_" .. (s < 0 and "G" or "D"), s < 0 and -W or W - 1.8, s < 0 and -W + 1.8 or W, 71, 73, 1.8, 158.8, pal.m1, pal.mat1, {}) end
 	-- corniche et soubassement (hors du volume devant la vitre : u > 39,9, y > 35,04)
 	for _, s in { -1, 1 } do
-		SB(st, fac, "Corniche_" .. (s < 0 and "G" or "D"), s < 0 and -W or 40.3, s < 0 and -40.3 or W, 35.2, 36.7, -1.7, PLAN, pal.dk, "Metal", {})
+		SB(st, fac, "Corniche_" .. (s < 0 and "G" or "D"), s < 0 and -W + 0.03 or 40.3, s < 0 and -40.3 or W - 0.03, 35.2, 36.7, -1.7, PLAN + 0.03, pal.dk, "Metal", {})
 		SB(st, fac, "Plinthe_" .. (s < 0 and "G" or "D"), s < 0 and -(W - 3.5) or 58.25, s < 0 and -58.25 or (W - 3.5), 0, 1.6, -1.3, PLAN, pal.dk, "Metal", {})
 	end
 	-- cadre de vitre fin (0,3 devant le verre) : feuillure
@@ -672,10 +684,10 @@ local function core(st)
 	cp("SignPart", 0, 50, -0.825, 82.97, 12, 0.9, "#808080", "SmoothPlastic", { tr = 1, q = false })
 	local door = cp("Door", 49, 7.2, -0.775, 9, 14.4, 0.8, pal.door, "Metal", { col = true })
 	for _, e in { { "Porte_Cadre_G", 44.1, 44.5 }, { "Porte_Cadre_D", 53.5, 53.9 } } do
-		SB(st, fac, e[1], e[2], e[3], 0, 14.8, -1.2, PLAN, pal.ac2, "Neon", {})
+		SB(st, fac, e[1], e[2], e[3], 0, 14.4, -1.2, PLAN, pal.ac2, "Neon", {})   -- montants jusqu'a 14,4 : ils ne recouvrent plus le cadre du haut
 	end
 	SB(st, fac, "Porte_Cadre_Haut", 44.1, 53.9, 14.4, 14.8, -1.2, PLAN, pal.ac2, "Neon", {})
-	SB(st, fac, "Porte_Auvent", 41, 57, 15.2, 16.2, -5, PLAN, pal.dk, "Metal", {})
+	-- (pas d'auvent : il arretait des rayons de la rue vers la vitre)
 	-- eclats de la vitre pre-fracturee : 8 x 5 = 40 pieces transparentes dans le plan du verre
 	local wf = Instance.new("Model"); wf.Name = "WindowFractured"
 	local k = 0
@@ -940,8 +952,16 @@ do
 end
 
 -- C3. salle mesuree par rayons depuis l'interieur, sur la coque et le sol (inclusion), pour chaque magasin
+-- roches provisoires de fin de monde de la zone 4 : la zone 5 les rend inutiles, elles seront rangees dans la sauvegarde a l'ecriture, donc ignorees ici
+local function horizonTmp()
+	local z4 = map:FindFirstChild("Zone_4")
+	local rel = z4 and z4:FindFirstChild("Z4_Relief")
+	return rel and rel:FindFirstChild("Horizon_Bout_Temporaire") or nil
+end
+local HORIZON = horizonTmp()
 local function filtreContrat(st)
 	local ex = {}
+	if HORIZON then ex[#ex + 1] = HORIZON end
 	for _, nm in { "Window", "WindowFractured", "Shutter", "Bounds", "SignPart" } do
 		local o = st.model:FindFirstChild(nm)
 		if o then ex[#ex + 1] = o end
@@ -993,7 +1013,7 @@ for _, st in STORES do
 		local a, b, c, d2, e, g = aabb(p)
 		if a < vx1 - 0.001 and b > vx0 + 0.001 and c < vy1 - 0.001 and d2 > vy0 + 0.001 and e < zhi - 0.001 and g > zlo + 0.001 then dedans[#dedans + 1] = p:GetFullName() end
 	end
-	local op = OverlapParams.new(); op.FilterType = Enum.RaycastFilterType.Exclude; op.FilterDescendantsInstances = { root }
+	local op = OverlapParams.new(); op.FilterType = Enum.RaycastFilterType.Exclude; op.FilterDescendantsInstances = HORIZON and { root, HORIZON } or { root }
 	local autres = workspace:GetPartBoundsInBox(CFrame.new((vx0 + vx1) / 2, (vy0 + vy1) / 2, (zlo + zhi) / 2), Vector3.new(vx1 - vx0, vy1 - vy0, zhi - zlo), op)
 	local nAut = 0
 	for _, p in autres do if p.Transparency < 0.95 then nAut += 1 end end
@@ -1171,6 +1191,12 @@ local bk = Instance.new("Folder")
 bk.Name = nmB
 bk:SetAttribute("Etape", STEP)
 bk:SetAttribute("Horodatage", os.time())
+-- Horizon_Bout_Temporaire (zone 4) : range dans la sauvegarde avec son parent d'origine, jamais detruit ; RESTAURER le remet
+if HORIZON then
+	HORIZON:SetAttribute("OrigParent", HORIZON.Parent:GetFullName())
+	HORIZON.Parent = bk
+	note(("Horizon_Bout_Temporaire (zone 4) range dans MapBackups/%s (attribut OrigParent = %s)."):format(nmB, HORIZON:GetAttribute("OrigParent")))
+end
 if ancienZ5 then
 	local copie = ancienZ5:Clone(); copie.Name = "Zone_5_avant"
 	local n = sansTags(copie)
