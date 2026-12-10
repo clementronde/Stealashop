@@ -157,6 +157,8 @@ local Features = {
 	-- un vigile de jour qui rentre ne s'efface plus (rentré à la porte, retour trop long, bloqué, sans chemin) tant qu'un
 	-- joueur le voit (GuardService._ReturnFade), au plus 2 × le délai du retour. Lu toutes les 2 s et à chaque pas du retour
 	-- (Shared/LiveFeatures). Éteint en PROD (décision C2) ; false = le retour d'aujourd'hui, exactement.
+	-- T-677 (Cantin 10/12 soir, « il disparaît sous mes yeux ») : un vigile qui rentre en avançant ne s'efface plus en route
+	-- avant 2 × le délai du retour, vu ou pas (il rentre à pied) ; une pièce invisible ne cache plus le vigile.
 	GuardReturnThroughShutter = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	GuardReturnThroughShutterDev = true,
@@ -165,6 +167,9 @@ local Features = {
 	-- son élan tournée vers le vigile est retournée (Guard/CatchRagdoll.Forward), la part de côté gardée ; jamais plus de 90°
 	-- de « du vigile vers le joueur ». Lu à chaque capture (Shared/LiveFeatures). Éteint en PROD (décision C2) ; false = la
 	-- projection d'aujourd'hui, exactement.
+	-- T-677 (Cantin 10/12 soir, demi-tour vers le vigile : « projeté vers lui ou derrière lui ») : « du vigile vers le
+	-- joueur » se mesure depuis la place jugée au contact (au même instant que la position reçue du porteur), plus depuis le
+	-- vrai vigile au présent ni le fantôme prévu ; capture « croisé » : la course du vigile sur le porteur (GuardService._ThrowFrom).
 	CatchThrowForward = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	CatchThrowForwardDev = true,

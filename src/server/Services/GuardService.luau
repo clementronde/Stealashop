@@ -530,6 +530,10 @@ type Guard = {
 	resumePending: boolean?, -- Cantin 10/12 (Features.ChaseResumeCalm) : poursuite relancée par retarget (objet repris), pas encore partie
 	resumeCalm: boolean?, -- Cantin 10/12 : reprise en cours, l'écart de la projection n'est pas rattrapé (Guard/ChaseResume)
 	returnHeldAt: number?, -- Cantin 10/12 (Features.GuardReturnThroughShutter) : dernier fondu du retour retenu (vigile vu), pour la sortie
+	catchSeen: Vector3?, -- T-677 (Features.CatchThrowForward) : place jugée au contact (vue, ou fantôme), lue par catch
+	catchHow: string?, -- T-677 : règle de cette capture (« croisé », « à l'arrêt »…)
+	t677Until: number?, -- T-677 (Studio) : relevé [T677] de la reprise jusqu'à cette heure (os.clock)
+	t677At: number?, -- T-677 (Studio) : dernière ligne [T677] de la reprise
 	returnSeenAt: number?, -- Cantin 10/12 : dernière fois qu'un joueur l'a vu pendant un fondu retenu (rayons refaits toutes les 0,25 s)
 }
 
@@ -1047,6 +1051,13 @@ GuardService._ReturnLog = function(message: string)
 		print(`[VigieRetour] {message}`)
 	end
 end
+-- T-677 (Cantin 10/12 soir : les 3 bugs revus en séance V1 candidate) : relevé TEMPORAIRE [T677] de la reprise, du fondu
+-- du retour et de la projection, Studio seulement. À retirer une fois T-677 passé.
+GuardService._T677Log = function(message: string)
+	if IS_STUDIO then
+		print(`[T677] {message}`)
+	end
+end
 -- L-602 : objets pris sans être vus (_StealthTake), jusqu'à ce qu'un vigile en voie le porteur : repris au sol, aucun
 -- vigile ne ressort pour eux tant que le vigile de ronde ne voit pas le nouveau porteur.
 GuardService._StealthItems = setmetatable({}, { __mode = "k" }) :: any
@@ -1120,6 +1131,40 @@ end
 
 local function flat(v: Vector3): Vector3
 	return Vector3.new(v.X, 0, v.Z)
+end
+
+-- T-677 (Features.CatchThrowForward ; Cantin 10/12 soir : « fait demi-tour vers le vigile et se fait attraper : il est
+-- projeté vers lui ou derrière lui ») : la place d'où part la projection (Guard/CatchRagdoll.Throw : « du vigile vers le
+-- joueur » = position du porteur − cette place ; Forward retourne l'élan qui va contre).
+-- Cause : catch passait `ghostPlace or guard.root.Position`, une place prise à un autre instant que la position reçue du
+-- porteur (un retard compensé en arrière) : le vrai vigile au moment présent, ou le fantôme prévu au contact retard +
+-- 0,4 s en avant (Guard/Close.Impact). La capture, elle, se juge sur la place VUE (Guard/ClientView.Seen, ou le
+-- fantôme rejoué) face à la position reçue, et les joueurs traversent les vigiles : de face (demi-tour), le vrai vigile a
+-- continué de courir pendant le retard et se trouve déjà de l'autre côté du porteur ; « du vigile vers le joueur » est
+-- alors retourné et Forward renvoie le porteur vers le vigile ou derrière lui (banc t677, projection).
+-- Allumé : la place jugée au contact (`seen`, même instant que la position reçue). Capture « croisé » (ils se sont croisés
+-- depuis le pas d'avant : la place jugée est déjà passée de l'autre côté), ou place jugée sur lui (moins d'1 stud) : la
+-- course relative au contact, vigile moins porteur (`guardRun` − `runnerRun`, deux vitesses, sans retard de place) : il
+-- est repoussé dans le sens où le vigile arrivait sur lui ; sous Guards.CatchRagdoll.V2.RunnerMinSpeed studs/s, ou sans
+-- vitesse du vigile : `old`. Coupé, ou sans place jugée : `old`, exactement.
+GuardService._ThrowFrom = function(old: Vector3, seen: Vector3?, how: string?, body: Vector3?, guardRun: Vector3?, runnerRun: Vector3?): (Vector3, string)
+	local switch = GuardService._Switch
+	if switch == nil or not switch.On("CatchThrowForward") or body == nil or seen == nil then
+		return old, "place du vigile (d'avant)"
+	end
+	local here: Vector3 = body
+	local v2 = ((GuardService._GuardsCfg or {}).CatchRagdoll or {}).V2
+	local min = if type(v2) == "table" and isPositiveNumber(v2.RunnerMinSpeed) then v2.RunnerMinSpeed else math.huge
+	local relative = if guardRun then flat(guardRun) - flat(runnerRun or Vector3.zero) else Vector3.zero
+	local relativeOk = guardRun ~= nil and relative.Magnitude >= min
+	local gap = flat(here - (seen :: Vector3)).Magnitude
+	if relativeOk and (how == "croisé" or gap < 1) then
+		return here - relative.Unit, "course du vigile sur le porteur"
+	end
+	if gap >= 1 then
+		return seen :: Vector3, "place jugée au contact"
+	end
+	return old, "place du vigile (d'avant)"
 end
 
 -- Dans la map : Workspace, hors du dépôt des livraisons de Clément.
@@ -2631,6 +2676,7 @@ GuardService._LawSpeed = function(guard: Guard, player: Player, targetAt: Vector
 		end
 	end
 	local speed, distance = GuardService._ChaseLaw.Speed(Chase.V3, base, walk, lawGap, away)
+	local lawSpeed = speed -- T-677 : relevé [T677] de la reprise
 	guard.holdTarget = distance
 	-- 01/12 (Features.ChaseRamp / ChaseRampDev, Chase.V3.Ramp, Guard/ChaseRamp) : sous le panneau, rampe de rapprochement
 	-- après le début de la croisière stable ; au panneau et au-dessus, rien ne change (option A).
@@ -2708,6 +2754,21 @@ GuardService._LawSpeed = function(guard: Guard, player: Player, targetAt: Vector
 	-- fantôme d'interception engagé : inchangé (Guard/Close). Coupé : rien.
 	if resumeOn and not charging and Zones[guard.zone] ~= nil then
 		speed = math.min(speed, resume.Ceiling((Chase :: any).Resume, Zones[guard.zone].GuardSpeed, walk))
+	end
+	-- T-677 (Studio, 2,5 s après une reprise, une ligne par 0,1 s au plus) : ce que fait la loi à chaque étage.
+	local t677 = guard.t677Until
+	if t677 ~= nil then
+		local clock = os.clock()
+		if clock > t677 then
+			guard.t677Until = nil
+		elseif guard.t677At == nil or clock - (guard.t677At :: number) >= 0.1 then
+			guard.t677At = clock
+			GuardService._T677Log(string.format("%s : reprise, WalkSpeed %.1f (loi %.1f), au sol %.1f ; écart %.1f (compté %.1f, D %.1f) ; voleur : marche %.1f, s'éloigne à %.1f, au sol %.1f ; fantôme %s%s",
+				guard.label, math.max(speed, Chase.HoldMinSpeed), lawSpeed, flat(guard.root.AssemblyLinearVelocity).Magnitude, gap,
+				lawGap, distance, walk, away, flat(targetRoot.AssemblyLinearVelocity).Magnitude,
+				if charging then "ENGAGÉ" elseif intercept and intercept.Pending(guard) then "en attente" else "non",
+				if guard.resumeCalm == true then ", reprise en cours" else ", loi d'avant"))
+		end
 	end
 	return math.max(speed, Chase.HoldMinSpeed)
 end
@@ -2948,6 +3009,9 @@ local function startChase(guard: Guard, now: number)
 	then
 		guard.resumeCalm = true
 	end
+	-- T-677 (Studio) : relevé [T677] des 2,5 premières secondes de la reprise (_LawSpeed), pour trancher le « bond ».
+	guard.t677Until = if resumed and IS_STUDIO then os.clock() + 2.5 else nil
+	guard.t677At = nil
 	if player and targetRoot and targetHumanoid and followsDistanceRule(guard, player) and GuardService._V3Kind(guard) then
 		-- a443 (Chase.V3) : une seule loi dès le départ (retour vers la distance de croisière, sans ruée).
 		guard.chasePhase = "Law"
@@ -3389,6 +3453,9 @@ end
 
 local function catch(guard: Guard, player: Player)
 	local now = os.clock()
+	-- T-677 (Features.CatchThrowForward, _ThrowFrom) : place jugée au contact et règle, posées juste avant cet appel.
+	local catchSeen, catchHow = guard.catchSeen, guard.catchHow
+	guard.catchSeen, guard.catchHow = nil, nil
 	-- a600 (Features.CatchThrowV2, Guard/CatchRagdoll) : vitesse horizontale réelle du vigile juste avant le choc, lue
 	-- avant tout arrêt (stop, Catch) : celle de sa racine (le serveur possède sa physique), qui compte l'élan, un vigile
 	-- gêné ou freiné, et non la WalkSpeed demandée par la loi de poursuite, qu'il n'atteint pas toujours.
@@ -3578,6 +3645,26 @@ local function catch(guard: Guard, player: Player)
 			}
 			if chargeThrow and chargeSpeed and chargeVelocity then
 				impact.Speed, impact.Guard = chargeSpeed, chargeVelocity -- Cantin 07/12 : l'élan d'avant l'arrêt net
+			end
+			-- T-677 (Features.CatchThrowForward) : la place jugée au contact, au même instant que la position reçue du porteur
+			-- (_ThrowFrom). Coupé : la place d'avant, exactement.
+			local body = bodyOf(player)
+			local old = from
+			local fromSource: string
+			from, fromSource = GuardService._ThrowFrom(from, catchSeen, catchHow, if body then body.Position else nil, impact.Guard, impact.Runner)
+			if body and IS_STUDIO then
+				local function angle(a: Vector3, b: Vector3): number
+					local u, w = flat(a), flat(b)
+					if u.Magnitude < 1e-3 or w.Magnitude < 1e-3 then
+						return -1
+					end
+					return math.deg(math.acos(math.clamp(u.Unit:Dot(w.Unit), -1, 1)))
+				end
+				GuardService._T677Log(string.format("%s : projection de %s (capture %s) depuis « %s » ; porteur à %.1f studs de la place jugée, %.1f du vrai vigile%s ; « du vigile vers le joueur » d'avant et d'après : %.0f° d'écart",
+					guard.label, player.Name, tostring(catchHow), fromSource,
+					if catchSeen then flat(body.Position - catchSeen).Magnitude else -1, flat(body.Position - guard.root.Position).Magnitude,
+					if ghostPlace then string.format(", %.1f du fantôme prévu", flat(body.Position - ghostPlace).Magnitude) else "",
+					angle(body.Position - old, body.Position - from)))
 			end
 			if GuardService._CatchRagdoll.Throw(player, from, AntiCheatService, KNOCKBACK_NAME, impact) then
 				guard.thrown = true
@@ -4319,6 +4406,7 @@ local function chaseStep(guard: Guard, now: number)
 		if night then
 			nightCatch(guard, player)
 		else
+			guard.catchSeen, guard.catchHow = seenAt, how -- T-677 (CatchThrowForward) : lu par catch pour la projection
 			catch(guard, player)
 		end
 		return
@@ -4960,15 +5048,46 @@ end
 -- joueur) : un joueur voit-il ce vigile ? Une ligne libre (rayons du vigile : personnages, vigiles et décor sans collision
 -- ignorés) depuis la tête d'un personnage vivant jusqu'au centre du vigile, à toute distance. Le serveur ne connaît pas la
 -- caméra : c'est la règle prudente (vu tant qu'un mur ne le cache pas).
-GuardService._ReturnSeen = function(guard: Guard): boolean
+-- T-677 (Cantin 10/12 soir) : une pièce invisible (Transparency ≥ 0,99, le seuil de StoreLockController) ne cache rien :
+-- murs invisibles des boutiques (PlotBarrier, solides sur le serveur), rideaux transparents des zones 2 et 3… Les rayons
+-- la traversent (au plus 8 pièces). `_ReturnSeenWhy` rend aussi la première pièce qui cache (relevé [T677]).
+GuardService._ReturnSeenWhy = function(guard: Guard): (boolean, string)
 	local to = guard.root.Position
+	local why = "aucun joueur"
 	for _, player in Players:GetPlayers() do
 		local root, humanoid = bodyOf(player)
-		if root and humanoid and humanoid.Health > 0 and clearLine(root.Position + Vector3.new(0, 1.5, 0), to) then
-			return true
+		if root and humanoid and humanoid.Health > 0 then
+			local from = root.Position + Vector3.new(0, 1.5, 0)
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Exclude
+			params.RespectCanCollide = true
+			params.IgnoreWater = true
+			local skip: { Instance } = table.clone(rayParams.FilterDescendantsInstances)
+			params.FilterDescendantsInstances = skip
+			local blocked: Instance? = nil
+			for _ = 1, 8 do
+				local hit = if (to - from).Magnitude < 1e-3 then nil else Workspace:Raycast(from, to - from, params)
+				if hit == nil then
+					blocked = nil
+					break
+				end
+				blocked = hit.Instance
+				if not (hit.Instance:IsA("BasePart") and (hit.Instance :: BasePart).Transparency >= 0.99) then
+					break
+				end
+				table.insert(skip, hit.Instance)
+				params.FilterDescendantsInstances = skip
+			end
+			if blocked == nil then
+				return true, `vu par {player.Name}`
+			end
+			why = string.format("%s à %.0f studs, caché par %s", player.Name, (to - from).Magnitude, (blocked :: Instance):GetFullName())
 		end
 	end
-	return false
+	return false, why
+end
+GuardService._ReturnSeen = function(guard: Guard): boolean
+	return (GuardService._ReturnSeenWhy(guard))
 end
 
 -- Cantin 10/12 (Features.GuardReturnThroughShutter) : fondu du retour d'un vigile de jour, seulement hors de vue. Vu par un
@@ -4976,8 +5095,25 @@ end
 -- sa réserve après une longue poursuite, effacé en pleine rue au bout de 20 s) : retenu tant qu'il est vu. Sinon (bloqué,
 -- sans chemin, arrivé à la porte) : retenu au plus jusqu'à 2 × RETURN_MAX_DURATION s de retour (le délai d'avant, une
 -- seconde fois : jamais un vigile bloqué à vie). Coupé : le fondu tout de suite, comme avant (true).
+-- T-677 (Cantin 10/12 soir, « le vigile disparaît sous mes yeux » ; relevé de sa séance : « rentre en marchant », « vue du
+-- but perdue (chemin en calcul), il garde sa marche », puis 20 s plus tard « s'efface en 0.6 s (retour trop long) » sans
+-- ligne « pas de fondu … un joueur le voit ») : le vigile avançait encore et les rayons de _ReturnSeen ne le voyaient pas
+-- (ils s'arrêtent sur toute pièce solide, même invisible) : il s'effaçait en pleine rue. Règle (allumé) : un vigile qui
+-- rentre en avançant ne s'efface plus en route avant 2 × RETURN_MAX_DURATION s de retour, vu ou pas : il rentre à pied
+-- (le rideau ne l'arrête plus) et s'efface à sa réserve. Au-delà, ou bloqué, ou sans chemin : seulement hors de vue,
+-- comme le 10/12 (avec les pièces invisibles ignorées par _ReturnSeen).
 GuardService._ReturnFade = function(guard: Guard, now: number, reason: string, stepTo: Vector3?, walking: boolean?): boolean
 	local switch = GuardService._Switch
+	if switch ~= nil and guard.kind == "Day" and walking == true and now - guard.returnedAt < 2 * RETURN_MAX_DURATION
+		and switch.On("GuardReturnThroughShutter")
+	then
+		local last = guard.returnHeldAt
+		if last == nil or now - last >= 2 then
+			guard.returnHeldAt = now
+			log(`{guard.label} : pas de fondu ({reason}), il avance encore ; il rentre à pied`)
+		end
+		return false
+	end
 	if switch ~= nil and guard.kind == "Day" and switch.On("GuardReturnThroughShutter")
 		and (walking == true or now - guard.returnedAt < 2 * RETURN_MAX_DURATION)
 		and ((guard.returnSeenAt ~= nil and now - guard.returnSeenAt < 0.25) or GuardService._ReturnSeen(guard))
@@ -4991,6 +5127,12 @@ GuardService._ReturnFade = function(guard: Guard, now: number, reason: string, s
 			log(`{guard.label} : pas de fondu ({reason}), un joueur le voit ; il attend d'être hors de vue`)
 		end
 		return false
+	end
+	if IS_STUDIO and guard.kind == "Day" then
+		local _, why = GuardService._ReturnSeenWhy(guard)
+		GuardService._T677Log(string.format("%s : fondu du retour (%s) après %.1f s de retour, %s, %.0f studs de sa réserve ; %s",
+			guard.label, reason, now - guard.returnedAt, if walking == true then "il avançait" else "arrêté",
+			if typeof((guard :: any).returnGoal) == "Vector3" then flat(guard.returnGoal - guard.root.Position).Magnitude else -1, why))
 	end
 	startFade(guard, now, reason, stepTo)
 	return true
@@ -7436,6 +7578,7 @@ GuardService._StoreRunCatch = function(guard: Guard, rec: any, run: StoreRunStep
 	GuardService._Notice.Reset(rec)
 	GuardService._InspectReset(guard)
 	guard.ejectFrom = nil
+	guard.catchSeen, guard.catchHow = seenAt, how -- T-677 (CatchThrowForward) : lu par catch pour la projection
 	catch(guard, player)
 	return true
 end
