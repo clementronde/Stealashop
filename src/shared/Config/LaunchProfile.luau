@@ -30,7 +30,7 @@ local LaunchProfile = {
 		TableCommit = "10472808",
 		Exceptions = "tools/ironix/profil-lancement.exceptions.tsv",
 		Plan = "docs/claude/plan-de-sortie.md",
-		BaseCommit = "85e742f0", -- commit sur lequel le script a tourné (le module est dans le suivant)
+		BaseCommit = "b71d5dbd", -- commit sur lequel le script a tourné (le module est dans le suivant)
 	},
 	-- La règle du profil, dite telle quelle au démarrage.
 	Rule = "DEV moins les exclusions de Cantin (10/12)",
@@ -476,7 +476,6 @@ local LaunchProfile = {
 		"ArmoredVan",
 		"WeeklyLeaderboards",
 		"Analytics",
-		"FittingRoom",
 		"FittingRoomOffInTest",
 		"Gamepad",
 		"SafeZoneSpeed",
@@ -497,7 +496,7 @@ local LaunchProfile = {
 		Tools = 1,
 		WasOff = 65,
 		BeyondDev = 2,
-		Switches = 490, -- lignes de Config/Features le jour de la génération
+		Switches = 491, -- lignes de Config/Features le jour de la génération
 		Functions = 262, -- une paire X / XDev compte pour une fonction
 	},
 }
