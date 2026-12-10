@@ -1,8 +1,9 @@
 -- Steal a Shop, chef 3D (10/12) : un vigile à thème par zone (Guard_Z1 à Guard_Z6), pour Clément.
 -- Clément : « créer des vigiles pour chaque zone. Dans la ville de Noël, il y aura bien sûr le Père Noël qui sera le vigile.
 -- Et préhistoire, ce sera un homme de Cro-Magnon avec une grosse massue. » Z6 = Grèce antique (choix de Clément, 10/12).
---   Z1 marché : boucher (tablier rayé, calot, jambon) · Z2 port pirate : capitaine pirate (tricorne, cache-œil, sabre)
+--   Z1 marché : boucher (toque, tablier taché, hachoir, jambon) · Z2 port pirate : capitaine pirate (tricorne, cache-œil, sabre)
 --   Z3 Noël : Père Noël (lanterne) · Z4 préhistoire : Cro-Magnon (massue, torche) · Z5 Espace : astronaute (visière dorée)
+--   (remix du 10/12 au niveau de détail des anciens Guard_Z : barbe en volume, peau de bête en biais, perroquet, hachoir…)
 --   Z6 Grèce antique : hoplite spartiate (casque à crête, cape, bouclier rond, lance dans le dos, torche de bronze)
 --
 -- À lancer dans Studio en Edit (barre de commande ou MCP), place DEV ou LAB, jamais TEST ni PROD. Rejouable.
@@ -23,7 +24,9 @@
 --   existe déjà), puis changement des modèles dans Assets/Guards. L'aperçu est retiré.
 -- Contrôle (les deux modes) : chaque animation du dossier Animations est jouée image par image (30 i/s,
 --   Animator:StepAnimations, en Edit, sans Play) ; distance des objets tenus (lampe, massue, sabre, bouclier) aux boîtes
---   de la tête, du buste, du bassin et des jambes. Marge voulue : 0,2 stud (règle anim-tool-body-clearance).
+--   de la tête, du buste, du bassin et des jambes. Marge voulue : 0,2 stud (règle anim-tool-body-clearance). Pour chaque
+--   objet tenu, plusieurs tenues sont essayées (variants) : la première qui garde la marge est posée, sinon la meilleure,
+--   signalée « ← À REVOIR ». Les animations ne sont jamais retouchées.
 --
 -- Attention : tools/clement/guards_builder.luau reconstruit Guard_Z1 à Z6 depuis ses données. Le relancer efface ces
 -- thèmes : relancer ce script après lui.
@@ -77,6 +80,19 @@ end
 local WHITE = "F7F7F7"
 local RED = "C4161C"
 
+-- Variantes de tenue essayées par le contrôle (dans l'ordre : la première qui passe la marge est gardée, sinon la
+-- meilleure). shift : décalage (studs non agrandis) de l'origine ou des pièces ; dir : nouvel axe ; k : taille.
+local V = Vector3.new
+local LANTERN_V = { {}, { shift = V(0.15, 0, -0.25) }, { shift = V(0.3, 0, -0.25) }, { shift = V(0.25, 0.1, -0.5) },
+	{ shift = V(0.4, 0.1, -0.5) }, { shift = V(0.3, 0, -0.25), k = 0.8 }, { shift = V(0.45, 0.15, -0.5), k = 0.8 } }
+local TORCH_V = { {}, { dir = V(0.3, 0.35, -0.89) }, { dir = V(0.45, 0.15, -0.88) }, { dir = V(0.6, 0.25, -0.76) },
+	{ dir = V(0.25, -0.05, -0.97) }, { dir = V(0.55, -0.2, -0.81) }, { dir = V(0.45, 0.15, -0.88), k = 0.85 },
+	{ dir = V(0.6, 0.25, -0.76), k = 0.8 } }
+local BLADE_V = { {}, { dir = V(-0.4, -0.4, -0.82) }, { dir = V(-0.35, -0.2, -0.91) }, { dir = V(-0.55, -0.3, -0.78) },
+	{ dir = V(-0.3, -0.1, -0.95) }, { dir = V(-0.5, -0.2, -0.84), k = 0.85 } }
+local SHIELD_V = { {}, { shift = V(-0.12, 0.15, 0) }, { shift = V(-0.12, 0.3, 0), k = 0.88 },
+	{ shift = V(-0.2, 0.35, 0), k = 0.8 }, { shift = V(-0.15, 0.45, 0.1), k = 0.75 }, { shift = V(-0.25, 0.5, 0.1), k = 0.7 } }
+
 local THEMES = {
 	Guard_Z3 = {
 		label = "Père Noël",
@@ -89,22 +105,30 @@ local THEMES = {
 		},
 		accessories = {
 			{ name = "ACC_Z3_Bonnet", part = "Head", attach = "HatAttachment", type = "Hat", parts = {
-				P("Brim", "Cyl", 0.3, 1.36, 1.36, 0, 0.5, 0, WHITE),
-				P("Cap", "Cyl", 0.45, 1.18, 1.18, 0, 0.85, 0.04, RED),
-				P("Mid", "Cyl", 0.42, 0.86, 0.86, 0.12, 1.2, 0.08, RED, R(0, 0, -20)),
-				P("Tip", "Cyl", 0.4, 0.52, 0.52, 0.38, 1.45, 0.1, RED, R(0, 0, -50)),
-				P("Pompom", "Ball", 0.42, 0.42, 0.42, 0.62, 1.58, 0.12, WHITE),
+				P("Brim", "Cyl", 0.36, 1.42, 1.42, 0, 0.5, 0, WHITE, { mat = "Fabric" }),
+				P("Cap", "Cyl", 0.5, 1.22, 1.22, 0, 0.9, 0.04, RED, { mat = "Fabric" }),
+				P("Mid", "Cyl", 0.46, 0.92, 0.92, 0.14, 1.27, 0.1, RED, R(0, 0, -22, { mat = "Fabric" })),
+				P("Tip", "Cyl", 0.44, 0.56, 0.56, 0.45, 1.52, 0.16, RED, R(0, 0, -55, { mat = "Fabric" })),
+				P("Fold", "Cyl", 0.3, 0.36, 0.36, 0.72, 1.5, 0.2, RED, R(0, 0, -95, { mat = "Fabric" })),
+				P("Pompom", "Ball", 0.52, 0.52, 0.52, 0.92, 1.42, 0.22, WHITE, { mat = "Fabric" }),
 			} },
 			{ name = "ACC_Z3_Barbe", part = "Head", attach = "FaceFrontAttachment", type = "Face", parts = {
-				P("BeardTop", "Block", 1.08, 0.5, 0.3, 0, -0.36, -0.5, WHITE),
-				P("BeardMid", "Ell", 1.12, 0.9, 0.6, 0, -0.72, -0.42, WHITE),
-				P("BeardTip", "Ell", 0.72, 0.6, 0.45, 0, -1.08, -0.42, WHITE),
-				P("Moustache", "Ell", 0.66, 0.2, 0.18, 0, -0.12, -0.64, WHITE),
-				P("CurlL", "Ell", 0.3, 0.16, 0.14, -0.38, -0.05, -0.62, WHITE, R(0, 0, -22)),
-				P("CurlR", "Ell", 0.3, 0.16, 0.14, 0.38, -0.05, -0.62, WHITE, R(0, 0, 22)),
-				P("BrowL", "Block", 0.3, 0.09, 0.06, -0.24, 0.3, -0.62, WHITE),
-				P("BrowR", "Block", 0.3, 0.09, 0.06, 0.24, 0.3, -0.62, WHITE),
-				P("Nose", "Ball", 0.22, 0.22, 0.22, 0, 0.03, -0.66, "E8A08A"),
+				P("BeardTop", "Block", 1.24, 0.5, 0.36, 0, -0.36, -0.48, WHITE, { mat = "Fabric" }),
+				P("CheekL", "Ell", 0.5, 0.75, 0.55, -0.48, -0.35, -0.38, WHITE, { mat = "Fabric" }),
+				P("CheekR", "Ell", 0.5, 0.75, 0.55, 0.48, -0.35, -0.38, WHITE, { mat = "Fabric" }),
+				P("BeardMid", "Ell", 1.36, 1.05, 0.75, 0, -0.8, -0.42, WHITE, { mat = "Fabric" }),
+				P("BeardTip", "Ell", 0.95, 0.8, 0.6, 0, -1.25, -0.44, WHITE, { mat = "Fabric" }),
+				P("LumpL", "Ball", 0.46, 0.46, 0.46, -0.38, -1.02, -0.66, WHITE, { mat = "Fabric" }),
+				P("LumpR", "Ball", 0.46, 0.46, 0.46, 0.38, -1.02, -0.66, WHITE, { mat = "Fabric" }),
+				P("LumpLow", "Ball", 0.42, 0.42, 0.42, 0, -1.5, -0.55, WHITE, { mat = "Fabric" }),
+				P("Moustache", "Ell", 0.84, 0.28, 0.24, 0, -0.12, -0.66, WHITE, { mat = "Fabric" }),
+				P("CurlL", "Ell", 0.36, 0.2, 0.18, -0.46, -0.03, -0.63, WHITE, R(0, 0, -25, { mat = "Fabric" })),
+				P("CurlR", "Ell", 0.36, 0.2, 0.18, 0.46, -0.03, -0.63, WHITE, R(0, 0, 25, { mat = "Fabric" })),
+				P("BrowL", "Ell", 0.34, 0.13, 0.1, -0.24, 0.31, -0.62, WHITE, { mat = "Fabric" }),
+				P("BrowR", "Ell", 0.34, 0.13, 0.1, 0.24, 0.31, -0.62, WHITE, { mat = "Fabric" }),
+				P("Nose", "Ball", 0.24, 0.24, 0.24, 0, 0.03, -0.67, "E8A08A"),
+				P("GlassL", "Cyl", 0.04, 0.26, 0.26, -0.22, 0.14, -0.64, "D9B44A", R(0, 90, 0, { flat = true, mat = "Metal" })),
+				P("GlassR", "Cyl", 0.04, 0.26, 0.26, 0.22, 0.14, -0.64, "D9B44A", R(0, 90, 0, { flat = true, mat = "Metal" })),
 			} },
 			{ name = "ACC_Z3_Manteau", part = "UpperTorso", attach = "BodyFrontAttachment", type = "Front", parts = {
 				P("FurFront", "Block", 0.34, 1.6, 0.08, 0, 0, -0.52, WHITE),
@@ -120,11 +144,13 @@ local THEMES = {
 				P("Hem", "Block", 2.12, 0.26, 1.16, 0, -0.22, 0, WHITE),
 			} },
 			{ name = "ACC_Z3_Sac", part = "UpperTorso", attach = "BodyBackAttachment", type = "Back", parts = {
-				P("Sack", "Ell", 1.5, 1.7, 1.1, 0.25, 0.05, 1.05, "9B6B3D", { mat = "Fabric" }),
-				P("Neck", "Cyl", 0.35, 0.5, 0.5, 0.45, 0.95, 1.05, "9B6B3D", { mat = "Fabric" }),
-				P("Rope", "Cyl", 0.12, 0.56, 0.56, 0.45, 0.88, 1.05, "E2B13C"),
-				P("Gift", "Block", 0.5, 0.5, 0.5, 0.6, 1.18, 1.0, "2E8B3E", R(0, 20, 15)),
-				P("Ribbon", "Block", 0.52, 0.12, 0.52, 0.6, 1.18, 1.0, RED, R(0, 20, 15)),
+				P("Sack", "Ell", 1.75, 1.95, 1.25, 0.35, 0.1, 1.12, "9B6B3D", { mat = "Fabric" }),
+				P("Neck", "Cyl", 0.4, 0.55, 0.55, 0.6, 1.08, 1.12, "9B6B3D", { mat = "Fabric" }),
+				P("Rope", "Cyl", 0.12, 0.6, 0.6, 0.6, 1.0, 1.12, "E2B13C"),
+				P("Gift", "Block", 0.55, 0.55, 0.55, 0.65, 1.42, 1.05, "2E8B3E", R(0, 20, 15)),
+				P("Ribbon", "Block", 0.57, 0.12, 0.57, 0.65, 1.42, 1.05, RED, R(0, 20, 15)),
+				P("Gift2", "Block", 0.45, 0.45, 0.45, 0.25, 1.4, 1.2, "2F6FD6", R(0, -15, -10)),
+				P("Ribbon2", "Block", 0.47, 0.1, 0.47, 0.25, 1.4, 1.2, "E2B13C", R(0, -15, -10)),
 				P("Strap", "Block", 0.18, 2.1, 0.06, 0, 0, -0.53, "5C3A1E", R(0, 0, 35)),
 			} },
 			{ name = "ACC_Z3_PoignetGauche", part = "LeftLowerArm", attach = "LeftWristRigAttachment", type = "Front", rel = "attach", parts = {
@@ -141,7 +167,7 @@ local THEMES = {
 			} },
 		},
 		-- Lanterne de Noël tenue par son anneau, devant la main droite (lampe du vigile, lue par Guard/Flashlight).
-		lamp = { origin = Vector3.new(0.12, 0, -0.2), parts = {
+		lamp = { origin = Vector3.new(0.12, 0, -0.2), variants = LANTERN_V, parts = {
 			P("Handle", "Cyl", 0.25, 0.18, 0.18, 0, -0.2, 0, "B8892B", { mat = "Metal" }),
 			P("Roof", "Cyl", 0.16, 0.62, 0.62, 0, -0.38, 0, "B3122E"),
 			P("RoofTop", "Ball", 0.2, 0.2, 0.2, 0, -0.28, 0, "E2B13C", { mat = "Metal" }),
@@ -157,67 +183,79 @@ local THEMES = {
 	Guard_Z4 = {
 		label = "Cro-Magnon",
 		body = {
-			Head = "C48A5C", UpperTorso = "8B5E34", LowerTorso = "8B5E34",
+			Head = "C48A5C", UpperTorso = "C48A5C", LowerTorso = "D9822B",
 			LeftUpperArm = "C48A5C", RightUpperArm = "C48A5C", LeftLowerArm = "C48A5C", RightLowerArm = "C48A5C",
 			LeftHand = "C48A5C", RightHand = "C48A5C",
-			LeftUpperLeg = "7A5230", RightUpperLeg = "7A5230", LeftLowerLeg = "C48A5C", RightLowerLeg = "C48A5C",
-			LeftFoot = "6E4A2C", RightFoot = "6E4A2C",
+			LeftUpperLeg = "D9822B", RightUpperLeg = "D9822B", LeftLowerLeg = "C48A5C", RightLowerLeg = "C48A5C",
+			LeftFoot = "8B5E34", RightFoot = "8B5E34",
 		},
 		accessories = {
 			{ name = "ACC_Z4_Cheveux", part = "Head", attach = "HatAttachment", type = "Hat", parts = {
-				P("Mop", "Ell", 1.42, 0.85, 1.42, 0, 0.48, 0.06, "3B2414"),
-				P("Back", "Block", 1.3, 1.0, 0.45, 0, 0.0, 0.48, "3B2414"),
-				P("Fringe", "Block", 1.2, 0.2, 0.2, 0, 0.44, -0.58, "3B2414"),
-				P("Spike", "Block", 0.3, 0.4, 0.3, -0.45, 0.85, 0, "3B2414", R(0, 0, 25)),
-				P("Spike", "Block", 0.3, 0.4, 0.3, 0.45, 0.85, 0, "3B2414", R(0, 0, -25)),
-				P("Spike", "Block", 0.3, 0.4, 0.3, 0, 0.92, -0.2, "3B2414", R(20, 0, 0)),
-				P("Spike", "Block", 0.3, 0.4, 0.3, 0.1, 0.9, 0.35, "3B2414", R(-20, 0, 0)),
+				P("Mop", "Ell", 1.6, 1.0, 1.6, 0, 0.5, 0.06, "3B2414", { mat = "Fabric" }),
+				P("Back", "Ell", 1.45, 1.4, 0.7, 0, -0.05, 0.45, "3B2414", { mat = "Fabric" }),
+				P("TuftL", "Ell", 0.5, 0.8, 0.6, -0.68, 0.05, 0.05, "3B2414", { mat = "Fabric" }),
+				P("TuftR", "Ell", 0.5, 0.8, 0.6, 0.68, 0.05, 0.05, "3B2414", { mat = "Fabric" }),
+				P("Fringe", "Ell", 1.3, 0.34, 0.3, 0, 0.46, -0.56, "3B2414", { mat = "Fabric" }),
+				P("Spike", "Block", 0.32, 0.5, 0.32, -0.5, 0.95, 0, "3B2414", R(0, 0, 30)),
+				P("Spike", "Block", 0.32, 0.5, 0.32, 0.5, 0.95, 0, "3B2414", R(0, 0, -30)),
+				P("Spike", "Block", 0.32, 0.5, 0.32, 0, 1.05, -0.25, "3B2414", R(25, 0, 0)),
+				P("Spike", "Block", 0.32, 0.5, 0.32, 0.15, 1.0, 0.4, "3B2414", R(-25, 0, 10)),
+				P("Spike", "Block", 0.3, 0.45, 0.3, -0.3, 1.0, 0.35, "3B2414", R(-20, 0, 25)),
+				P("Bone", "Cyl", 0.9, 0.12, 0.12, 0.2, 0.95, 0, "F2EAD8", R(0, 0, 70)),
+				P("BoneEnd", "Ball", 0.2, 0.2, 0.2, 0.36, 1.35, 0, "F2EAD8"),
 			} },
 			{ name = "ACC_Z4_Visage", part = "Head", attach = "FaceFrontAttachment", type = "Face", parts = {
-				P("Brow", "Block", 1.0, 0.16, 0.16, 0, 0.28, -0.62, "2A1A10"),
-				P("Beard", "Block", 1.1, 0.5, 0.32, 0, -0.4, -0.48, "3B2414"),
-				P("BeardLow", "Ell", 1.0, 0.7, 0.5, 0, -0.72, -0.42, "3B2414"),
-				P("Nose", "Ell", 0.3, 0.24, 0.24, 0, 0.0, -0.66, "B57A4E"),
+				P("Brow", "Ell", 1.05, 0.2, 0.2, 0, 0.28, -0.62, "2A1A10", { mat = "Fabric" }),
+				P("Beard", "Block", 1.16, 0.5, 0.34, 0, -0.4, -0.48, "3B2414", { mat = "Fabric" }),
+				P("BeardLow", "Ell", 1.2, 0.95, 0.62, 0, -0.75, -0.42, "3B2414", { mat = "Fabric" }),
+				P("BeardTip", "Ell", 0.7, 0.55, 0.45, 0, -1.12, -0.42, "3B2414", { mat = "Fabric" }),
+				P("Nose", "Ell", 0.34, 0.28, 0.26, 0, 0.0, -0.67, "B57A4E"),
 			} },
 			{ name = "ACC_Z4_Peau", part = "UpperTorso", attach = "BodyFrontAttachment", type = "Front", parts = {
-				P("Strap", "Block", 0.45, 1.9, 1.08, -0.25, 0.1, 0, "6B4423", R(0, 0, -30)),
-				P("Spot", "Block", 0.3, 0.22, 0.05, 0.45, -0.2, -0.53, "5C3A1E"),
-				P("Spot", "Block", 0.26, 0.2, 0.05, -0.55, -0.55, -0.53, "5C3A1E"),
-				P("Spot", "Block", 0.3, 0.22, 0.05, 0.3, 0.2, 0.53, "5C3A1E"),
-				P("Cord", "Block", 1.1, 0.05, 0.05, 0, 0.72, -0.54, "3B2414"),
-				P("Tooth", "Block", 0.12, 0.22, 0.08, -0.36, 0.6, -0.55, "F2EAD8", R(0, 0, 12)),
-				P("Tooth", "Block", 0.12, 0.24, 0.08, -0.18, 0.58, -0.56, "F2EAD8", R(0, 0, 6)),
-				P("Tooth", "Block", 0.14, 0.28, 0.08, 0, 0.56, -0.57, "F2EAD8"),
-				P("Tooth", "Block", 0.12, 0.24, 0.08, 0.18, 0.58, -0.56, "F2EAD8", R(0, 0, -6)),
-				P("Tooth", "Block", 0.12, 0.22, 0.08, 0.36, 0.6, -0.55, "F2EAD8", R(0, 0, -12)),
+				P("Pelt", "Block", 1.05, 2.3, 1.12, 0.1, -0.05, 0, "D9822B", R(0, 0, 32, { mat = "Fabric" })),
+				P("Spot", "Ell", 0.3, 0.22, 0.05, 0.15, 0.2, -0.575, "3B2414", R(0, 0, 32)),
+				P("Spot", "Ell", 0.24, 0.2, 0.05, -0.25, -0.35, -0.575, "3B2414", R(0, 0, 20)),
+				P("Spot", "Ell", 0.26, 0.2, 0.05, 0.5, 0.6, -0.575, "3B2414", R(0, 0, 45)),
+				P("Spot", "Ell", 0.22, 0.18, 0.05, -0.5, -0.7, -0.575, "3B2414"),
+				P("SpotB", "Ell", 0.3, 0.22, 0.05, 0.15, 0.1, 0.575, "3B2414", R(0, 0, 32)),
+				P("SpotB", "Ell", 0.26, 0.2, 0.05, -0.35, -0.5, 0.575, "3B2414"),
+				P("Cord", "Block", 1.0, 0.05, 0.05, -0.1, 0.72, -0.54, "3B2414"),
+				P("Tooth", "Block", 0.12, 0.24, 0.08, -0.4, 0.6, -0.55, "F2EAD8", R(0, 0, 12)),
+				P("Tooth", "Block", 0.14, 0.3, 0.08, -0.15, 0.56, -0.56, "F2EAD8", R(0, 0, 4)),
+				P("Tooth", "Block", 0.12, 0.24, 0.08, 0.1, 0.6, -0.56, "F2EAD8", R(0, 0, -8)),
 			} },
 			{ name = "ACC_Z4_Pagne", part = "LowerTorso", attach = "WaistCenterAttachment", type = "Waist", parts = {
-				P("Belt", "Block", 2.04, 0.18, 1.08, 0, 0.12, 0, "5C3A1E"),
-				P("Hem", "Block", 0.4, 0.5, 0.06, -0.8, -0.35, -0.55, "7A5230", R(0, 0, 8)),
-				P("Hem", "Block", 0.4, 0.42, 0.06, -0.4, -0.31, -0.55, "6B4423", R(0, 0, -8)),
-				P("Hem", "Block", 0.4, 0.52, 0.06, 0, -0.36, -0.55, "7A5230", R(0, 0, 6)),
-				P("Hem", "Block", 0.4, 0.42, 0.06, 0.4, -0.31, -0.55, "6B4423", R(0, 0, -6)),
-				P("Hem", "Block", 0.4, 0.5, 0.06, 0.8, -0.35, -0.55, "7A5230", R(0, 0, -8)),
-				P("Hem", "Block", 0.4, 0.5, 0.06, -0.8, -0.35, 0.55, "7A5230", R(0, 0, -8)),
-				P("Hem", "Block", 0.4, 0.42, 0.06, -0.4, -0.31, 0.55, "6B4423", R(0, 0, 8)),
-				P("Hem", "Block", 0.4, 0.52, 0.06, 0, -0.36, 0.55, "7A5230", R(0, 0, -6)),
-				P("Hem", "Block", 0.4, 0.42, 0.06, 0.4, -0.31, 0.55, "6B4423", R(0, 0, 6)),
-				P("Hem", "Block", 0.4, 0.5, 0.06, 0.8, -0.35, 0.55, "7A5230", R(0, 0, 8)),
+				P("Belt", "Block", 2.06, 0.2, 1.1, 0, 0.12, 0, "5C3A1E", { mat = "Fabric" }),
+				P("Hem", "Block", 0.42, 0.55, 0.06, -0.8, -0.38, -0.56, "D9822B", R(0, 0, 10, { mat = "Fabric" })),
+				P("Hem", "Block", 0.42, 0.45, 0.06, -0.4, -0.33, -0.56, "C26F22", R(0, 0, -10, { mat = "Fabric" })),
+				P("Hem", "Block", 0.42, 0.58, 0.06, 0, -0.39, -0.56, "D9822B", R(0, 0, 6, { mat = "Fabric" })),
+				P("Hem", "Block", 0.42, 0.45, 0.06, 0.4, -0.33, -0.56, "C26F22", R(0, 0, -6, { mat = "Fabric" })),
+				P("Hem", "Block", 0.42, 0.55, 0.06, 0.8, -0.38, -0.56, "D9822B", R(0, 0, -10, { mat = "Fabric" })),
+				P("Hem", "Block", 0.42, 0.55, 0.06, -0.8, -0.38, 0.56, "D9822B", R(0, 0, -10, { mat = "Fabric" })),
+				P("Hem", "Block", 0.42, 0.45, 0.06, -0.4, -0.33, 0.56, "C26F22", R(0, 0, 10, { mat = "Fabric" })),
+				P("Hem", "Block", 0.42, 0.58, 0.06, 0, -0.39, 0.56, "D9822B", R(0, 0, -6, { mat = "Fabric" })),
+				P("Hem", "Block", 0.42, 0.45, 0.06, 0.4, -0.33, 0.56, "C26F22", R(0, 0, 6, { mat = "Fabric" })),
+				P("Hem", "Block", 0.42, 0.55, 0.06, 0.8, -0.38, 0.56, "D9822B", R(0, 0, 10, { mat = "Fabric" })),
+				P("Spot", "Ell", 0.24, 0.18, 0.05, -0.55, -0.3, -0.595, "3B2414"),
+				P("Spot", "Ell", 0.24, 0.18, 0.05, 0.45, -0.25, -0.595, "3B2414"),
 			} },
-			-- Grosse massue en main gauche : de la main vers l'avant, le bas et l'extérieur (loin des jambes).
+			-- Grosse massue noueuse en main gauche : de la main vers l'avant, le bas et l'extérieur (loin des jambes).
 			{ name = "ACC_Z4_Massue", part = "LeftHand", attach = "LeftGripAttachment", type = "Front",
-				axis = { origin = Vector3.new(0, -0.15, 0), dir = Vector3.new(-0.22, -0.5, -0.84) }, check = true, parts = {
-				axial("Grip", "Cyl", 1.3, 0.26, 0.4, "8A5A2B", { mat = "Wood" }),
-				axial("Wrap", "Cyl", 0.5, 0.3, 0.1, "5C3618", { mat = "Fabric" }),
-				axial("Head", "Ell", 1.5, 0.95, 1.65, "7A4A22", { mat = "Wood" }),
-				P("Knot", "Ell", 0.3, 0.25, 0.25, 0, 0, 0, "5C3618", { t = 1.45, radial = Vector3.new(0.42, 0.1, 0) }),
-				P("Knot", "Ell", 0.3, 0.25, 0.25, 0, 0, 0, "5C3618", { t = 1.85, radial = Vector3.new(-0.3, 0.32, 0) }),
-				P("Knot", "Ell", 0.28, 0.22, 0.22, 0, 0, 0, "5C3618", { t = 2.05, radial = Vector3.new(0.1, -0.4, 0) }),
+				axis = { origin = Vector3.new(0, -0.15, 0), dir = Vector3.new(-0.22, -0.5, -0.84) }, check = true, variants = BLADE_V, parts = {
+				axial("Grip", "Cyl", 1.3, 0.28, 0.4, "8A5A2B", { mat = "Wood" }),
+				axial("Wrap", "Cyl", 0.5, 0.32, 0.1, "5C3618", { mat = "Fabric" }),
+				axial("Neck", "Ell", 0.8, 0.6, 1.1, "7A4A22", { mat = "Wood" }),
+				axial("Head", "Ell", 1.7, 1.15, 1.8, "7A4A22", { mat = "Wood" }),
+				P("Knot", "Ball", 0.34, 0.34, 0.34, 0, 0, 0, "5C3618", { t = 1.45, radial = Vector3.new(0.5, 0.1, 0), mat = "Wood" }),
+				P("Knot", "Ball", 0.3, 0.3, 0.3, 0, 0, 0, "5C3618", { t = 1.75, radial = Vector3.new(-0.4, 0.38, 0), mat = "Wood" }),
+				P("Knot", "Ball", 0.32, 0.32, 0.32, 0, 0, 0, "5C3618", { t = 2.05, radial = Vector3.new(0.15, -0.52, 0), mat = "Wood" }),
+				P("Knot", "Ball", 0.28, 0.28, 0.28, 0, 0, 0, "5C3618", { t = 2.25, radial = Vector3.new(0.38, 0.32, 0), mat = "Wood" }),
+				P("Knot", "Ball", 0.3, 0.3, 0.3, 0, 0, 0, "5C3618", { t = 1.6, radial = Vector3.new(-0.2, -0.5, 0), mat = "Wood" }),
 			} },
 		},
 		-- Torche enflammée en main droite, vers le haut et l'avant (lampe du vigile, lue par Guard/Flashlight).
-		lamp = { axis = { origin = Vector3.new(0, -0.15, 0), dir = Vector3.new(0.12, 0.62, -0.78) }, parts = {
-			axial("Handle", "Cyl", 1.5, 0.2, 0.35, "6E4A2C", { mat = "Wood" }),
+		lamp = { axis = { origin = Vector3.new(0, -0.15, 0), dir = Vector3.new(0.12, 0.62, -0.78) }, variants = TORCH_V, parts = {
+			axial("Handle", "Cyl", 1.25, 0.2, 0.5, "6E4A2C", { mat = "Wood" }),
 			axial("Rag", "Cyl", 0.32, 0.28, 1.0, "9B7B5A", { mat = "Fabric" }),
 			axial("Flame", "Ell", 0.55, 0.5, 1.35, "FF7A1A", { neon = true, light = { range = 10, brightness = 1.5, color = "FF9A3A" } }),
 			axial("FlameCore", "Ell", 0.32, 0.3, 1.42, "FFD34D", { neon = true }),
@@ -229,41 +267,55 @@ local THEMES = {
 	Guard_Z1 = {
 		label = "Boucher du marché",
 		body = {
-			Head = "E8B894", UpperTorso = "F2F2F2", LowerTorso = "2B3A55",
-			LeftUpperArm = "F2F2F2", RightUpperArm = "F2F2F2", LeftLowerArm = "E8B894", RightLowerArm = "E8B894",
+			Head = "E8B894", UpperTorso = "8FB8E8", LowerTorso = "2B3A55",
+			LeftUpperArm = "8FB8E8", RightUpperArm = "8FB8E8", LeftLowerArm = "E8B894", RightLowerArm = "E8B894",
 			LeftHand = "E8B894", RightHand = "E8B894",
 			LeftUpperLeg = "2B3A55", RightUpperLeg = "2B3A55", LeftLowerLeg = "2B3A55", RightLowerLeg = "2B3A55",
 			LeftFoot = "1E1E22", RightFoot = "1E1E22",
 		},
 		accessories = {
-			{ name = "ACC_Z1_Calot", part = "Head", attach = "HatAttachment", type = "Hat", parts = {
-				P("Band", "Cyl", 0.22, 1.24, 1.24, 0, 0.5, 0, WHITE),
-				P("Top", "Block", 0.75, 0.36, 1.26, 0, 0.68, 0, WHITE),
+			{ name = "ACC_Z1_Toque", part = "Head", attach = "HatAttachment", type = "Hat", parts = {
+				P("Band", "Cyl", 0.34, 1.28, 1.28, 0, 0.55, 0, WHITE, { mat = "Fabric" }),
+				P("Puff", "Ell", 1.55, 0.85, 1.55, 0, 1.0, 0, WHITE, { mat = "Fabric" }),
+				P("PuffTop", "Ell", 1.3, 0.6, 1.3, 0, 1.32, 0, WHITE, { mat = "Fabric" }),
+				P("Pleat", "Block", 0.06, 0.6, 1.4, -0.35, 1.0, 0, "E2E2E2"),
+				P("Pleat", "Block", 0.06, 0.6, 1.4, 0.35, 1.0, 0, "E2E2E2"),
 			} },
 			{ name = "ACC_Z1_Visage", part = "Head", attach = "FaceFrontAttachment", type = "Face", parts = {
-				P("Moustache", "Ell", 0.72, 0.2, 0.18, 0, -0.12, -0.64, "4A3220"),
+				P("Moustache", "Ell", 0.8, 0.24, 0.2, 0, -0.12, -0.65, "4A3220", { mat = "Fabric" }),
+				P("CurlL", "Ell", 0.3, 0.18, 0.16, -0.48, -0.02, -0.62, "4A3220", R(0, 0, -35, { mat = "Fabric" })),
+				P("CurlR", "Ell", 0.3, 0.18, 0.16, 0.48, -0.02, -0.62, "4A3220", R(0, 0, 35, { mat = "Fabric" })),
 				P("BrowL", "Block", 0.3, 0.1, 0.06, -0.24, 0.3, -0.62, "4A3220"),
 				P("BrowR", "Block", 0.3, 0.1, 0.06, 0.24, 0.3, -0.62, "4A3220"),
+				P("Nose", "Ball", 0.22, 0.22, 0.22, 0, 0.03, -0.66, "E0A080"),
 			} },
 			{ name = "ACC_Z1_Tablier", part = "UpperTorso", attach = "BodyFrontAttachment", type = "Front", parts = {
-				P("Bib", "Block", 1.3, 1.1, 0.06, 0, -0.22, -0.54, "2F5FA8"),
-				P("Stripe", "Block", 0.12, 1.1, 0.07, -0.45, -0.22, -0.545, WHITE),
-				P("Stripe", "Block", 0.12, 1.1, 0.07, -0.15, -0.22, -0.545, WHITE),
-				P("Stripe", "Block", 0.12, 1.1, 0.07, 0.15, -0.22, -0.545, WHITE),
-				P("Stripe", "Block", 0.12, 1.1, 0.07, 0.45, -0.22, -0.545, WHITE),
-				P("StrapL", "Block", 0.12, 0.5, 0.06, -0.45, 0.55, -0.53, "2F5FA8"),
-				P("StrapR", "Block", 0.12, 0.5, 0.06, 0.45, 0.55, -0.53, "2F5FA8"),
-				P("Stain", "Block", 0.22, 0.16, 0.075, 0.3, -0.45, -0.55, "8B1A1A"),
+				P("Bib", "Block", 1.35, 1.15, 0.06, 0, -0.22, -0.54, WHITE, { mat = "Fabric" }),
+				P("StrapL", "Block", 0.14, 0.5, 0.06, -0.48, 0.55, -0.53, WHITE, { mat = "Fabric" }),
+				P("StrapR", "Block", 0.14, 0.5, 0.06, 0.48, 0.55, -0.53, WHITE, { mat = "Fabric" }),
+				P("Pocket", "Block", 0.5, 0.32, 0.07, 0, -0.1, -0.55, "E6E6E6", { mat = "Fabric" }),
+				P("Pencil", "Block", 0.06, 0.35, 0.06, 0.15, 0.05, -0.58, "D9B44A"),
+				P("Stain", "Ell", 0.28, 0.2, 0.075, 0.38, -0.45, -0.555, "8B1A1A"),
+				P("Stain", "Ell", 0.16, 0.14, 0.075, -0.35, -0.6, -0.555, "8B1A1A"),
+				P("Stain", "Ell", 0.12, 0.1, 0.075, 0.45, 0.2, -0.555, "8B1A1A"),
 			} },
 			{ name = "ACC_Z1_TablierBas", part = "LowerTorso", attach = "WaistCenterAttachment", type = "Waist", parts = {
-				P("Tie", "Block", 2.04, 0.12, 1.08, 0, 0.1, 0, WHITE),
-				P("Skirt", "Block", 1.5, 0.9, 0.06, 0, -0.4, -0.56, "2F5FA8"),
-				P("Stripe", "Block", 0.12, 0.9, 0.07, -0.45, -0.4, -0.565, WHITE),
-				P("Stripe", "Block", 0.12, 0.9, 0.07, -0.15, -0.4, -0.565, WHITE),
-				P("Stripe", "Block", 0.12, 0.9, 0.07, 0.15, -0.4, -0.565, WHITE),
-				P("Stripe", "Block", 0.12, 0.9, 0.07, 0.45, -0.4, -0.565, WHITE),
-				P("Ham", "Ell", 0.5, 0.7, 0.45, 0.55, -0.25, 0.62, "B5523B"),
-				P("HamBone", "Cyl", 0.3, 0.12, 0.12, 0.55, 0.18, 0.62, "F2EAD8"),
+				P("Tie", "Block", 2.04, 0.14, 1.08, 0, 0.1, 0, WHITE, { mat = "Fabric" }),
+				P("Skirt", "Block", 1.55, 0.95, 0.06, 0, -0.42, -0.56, WHITE, { mat = "Fabric" }),
+				P("Stain", "Ell", 0.3, 0.22, 0.075, -0.3, -0.5, -0.575, "8B1A1A"),
+				P("Stain", "Ell", 0.14, 0.12, 0.075, 0.4, -0.7, -0.575, "8B1A1A"),
+				P("Ham", "Ell", 0.55, 0.8, 0.5, 0.55, -0.28, 0.64, "B5523B"),
+				P("HamFat", "Ell", 0.45, 0.25, 0.42, 0.55, 0.02, 0.64, "F2D2C0"),
+				P("HamBone", "Cyl", 0.3, 0.12, 0.12, 0.55, 0.22, 0.64, "F2EAD8"),
+				P("Hook", "Block", 0.06, 0.25, 0.06, 0.55, 0.12, 0.6, "8A8A90", { mat = "Metal" }),
+			} },
+			-- Hachoir en main gauche : de la main vers l'avant et le bas, lame vers l'extérieur.
+			{ name = "ACC_Z1_Hachoir", part = "LeftHand", attach = "LeftGripAttachment", type = "Front",
+				axis = { origin = Vector3.new(0, -0.15, 0), dir = Vector3.new(-0.22, -0.5, -0.84) }, check = true, variants = BLADE_V, parts = {
+				axial("Grip", "Cyl", 0.6, 0.2, 0.1, "5C3618", { mat = "Wood" }),
+				P("Rivet", "Ball", 0.08, 0.08, 0.08, 0, 0, 0, "C9CED6", { t = 0.1, radial = Vector3.new(0, 0, -0.1), mat = "Metal" }),
+				P("Blade", "Block", 1.0, 0.75, 0.08, 0, 0, 0, "C9CED6", { t = 0.88, radial = Vector3.new(0, -0.28, 0), mat = "Metal" }),
+				P("Edge", "Block", 1.0, 0.08, 0.09, 0, 0, 0, "EEF2F6", { t = 0.88, radial = Vector3.new(0, -0.62, 0), mat = "Metal" }),
 			} },
 		},
 	},
@@ -280,17 +332,30 @@ local THEMES = {
 		},
 		accessories = {
 			{ name = "ACC_Z2_Tricorne", part = "Head", attach = "HatAttachment", type = "Hat", parts = {
-				P("Brim", "Cyl", 0.12, 1.9, 1.9, 0, 0.5, 0, "1A1A1E"),
-				P("Crown", "Cyl", 0.45, 1.2, 1.2, 0, 0.75, 0, "1A1A1E"),
-				P("FlapR", "Block", 1.25, 0.42, 0.1, 0.65, 0.72, -0.375, "1A1A1E", R(0, -60, 0)),
-				P("FlapL", "Block", 1.25, 0.42, 0.1, -0.65, 0.72, -0.375, "1A1A1E", R(0, 60, 0)),
-				P("FlapB", "Block", 1.25, 0.42, 0.1, 0, 0.72, 0.75, "1A1A1E", R(0, 180, 0)),
-				P("TrimR", "Block", 1.27, 0.06, 0.12, 0.65, 0.94, -0.375, "D4A52A", R(0, -60, 0)),
-				P("TrimL", "Block", 1.27, 0.06, 0.12, -0.65, 0.94, -0.375, "D4A52A", R(0, 60, 0)),
-				P("TrimB", "Block", 1.27, 0.06, 0.12, 0, 0.94, 0.75, "D4A52A", R(0, 180, 0)),
-				P("Skull", "Block", 0.24, 0.24, 0.05, 0, 0.8, -0.61, "F2F2F2"),
-				P("BoneA", "Block", 0.4, 0.06, 0.05, 0, 0.66, -0.61, "F2F2F2", R(0, 0, 30)),
-				P("BoneB", "Block", 0.4, 0.06, 0.05, 0, 0.66, -0.61, "F2F2F2", R(0, 0, -30)),
+				P("Brim", "Cyl", 0.12, 2.1, 2.1, 0, 0.5, 0, "1A1A1E", { mat = "Fabric" }),
+				P("Crown", "Cyl", 0.5, 1.24, 1.24, 0, 0.78, 0, "1A1A1E", { mat = "Fabric" }),
+				P("FlapR", "Block", 1.42, 0.5, 0.1, 0.72, 0.78, -0.42, "1A1A1E", R(0, -60, 0, { mat = "Fabric" })),
+				P("FlapL", "Block", 1.42, 0.5, 0.1, -0.72, 0.78, -0.42, "1A1A1E", R(0, 60, 0, { mat = "Fabric" })),
+				P("FlapB", "Block", 1.42, 0.5, 0.1, 0, 0.78, 0.83, "1A1A1E", R(0, 180, 0, { mat = "Fabric" })),
+				P("TrimR", "Block", 1.44, 0.07, 0.12, 0.72, 1.04, -0.42, "D4A52A", R(0, -60, 0)),
+				P("TrimL", "Block", 1.44, 0.07, 0.12, -0.72, 1.04, -0.42, "D4A52A", R(0, 60, 0)),
+				P("TrimB", "Block", 1.44, 0.07, 0.12, 0, 1.04, 0.83, "D4A52A", R(0, 180, 0)),
+				P("Skull", "Ell", 0.28, 0.28, 0.06, 0, 0.86, -0.63, "F2F2F2"),
+				P("BoneA", "Block", 0.44, 0.07, 0.05, 0, 0.7, -0.63, "F2F2F2", R(0, 0, 30)),
+				P("BoneB", "Block", 0.44, 0.07, 0.05, 0, 0.7, -0.63, "F2F2F2", R(0, 0, -30)),
+				P("Feather", "Ell", 0.2, 0.9, 0.12, -0.55, 1.2, 0.35, "F2F2F2", R(-20, 0, 25, { mat = "Fabric" })),
+			} },
+			-- Perroquet sur l'épaule gauche.
+			{ name = "ACC_Z2_Perroquet", part = "UpperTorso", attach = "LeftShoulderAttachment", type = "Shoulder", parts = {
+				P("Body", "Ell", 0.38, 0.6, 0.4, -0.78, 1.15, 0.08, "D62828"),
+				P("Head", "Ball", 0.34, 0.34, 0.34, -0.78, 1.52, -0.02, "D62828"),
+				P("Beak", "Ell", 0.12, 0.18, 0.2, -0.78, 1.46, -0.2, "F2C230"),
+				P("EyeL", "Ball", 0.07, 0.07, 0.07, -0.93, 1.56, -0.08, "111111"),
+				P("EyeR", "Ball", 0.07, 0.07, 0.07, -0.63, 1.56, -0.08, "111111"),
+				P("WingL", "Ell", 0.12, 0.5, 0.34, -0.97, 1.12, 0.1, "2F6FD6"),
+				P("WingR", "Ell", 0.12, 0.5, 0.34, -0.59, 1.12, 0.1, "2F6FD6"),
+				P("Tail", "Block", 0.14, 0.5, 0.08, -0.78, 0.8, 0.32, "2E8B3E", R(30, 0, 0)),
+				P("TailTip", "Block", 0.1, 0.3, 0.06, -0.78, 0.58, 0.45, "F2C230", R(35, 0, 0)),
 			} },
 			{ name = "ACC_Z2_Visage", part = "Head", attach = "FaceFrontAttachment", type = "Face", parts = {
 				P("Patch", "Block", 0.3, 0.26, 0.06, 0.24, 0.15, -0.62, "111111"),
@@ -317,15 +382,15 @@ local THEMES = {
 			} },
 			-- Sabre en main gauche : de la main vers l'avant, le bas et l'extérieur (comme la massue).
 			{ name = "ACC_Z2_Sabre", part = "LeftHand", attach = "LeftGripAttachment", type = "Front",
-				axis = { origin = Vector3.new(0, -0.15, 0), dir = Vector3.new(-0.22, -0.5, -0.84) }, check = true, parts = {
+				axis = { origin = Vector3.new(0, -0.15, 0), dir = Vector3.new(-0.22, -0.5, -0.84) }, check = true, variants = BLADE_V, parts = {
 				axial("Grip", "Cyl", 0.45, 0.16, 0.05, "3B2414"),
 				P("Guard", "Block", 0.08, 0.5, 0.36, 0, 0, 0, "D4A52A", { t = 0.32, mat = "Metal" }),
 				P("Blade", "Block", 2.0, 0.24, 0.06, 0, 0, 0, "C9CED6", { t = 1.35, mat = "Metal" }),
-				P("Pommel", "Ball", 0.2, 0.2, 0.2, 0, 0, 0, "D4A52A", { t = -0.2, mat = "Metal" }),
+				P("Pommel", "Ball", 0.16, 0.16, 0.16, 0, 0, 0, "D4A52A", { t = -0.12, mat = "Metal" }),
 			} },
 		},
 		-- Lanterne de navire en laiton, tenue par son anneau devant la main droite.
-		lamp = { origin = Vector3.new(0.12, 0, -0.2), parts = {
+		lamp = { origin = Vector3.new(0.12, 0, -0.2), variants = LANTERN_V, parts = {
 			P("Handle", "Cyl", 0.25, 0.18, 0.18, 0, -0.2, 0, "B8892B", { mat = "Metal" }),
 			P("Roof", "Cyl", 0.18, 0.6, 0.6, 0, -0.38, 0, "B8892B", { mat = "Metal" }),
 			P("Glass", "Cyl", 0.5, 0.46, 0.46, 0, -0.74, 0, "FFD27A", { neon = true, light = { range = 8, brightness = 1, color = "FFD27A" } }),
@@ -349,10 +414,15 @@ local THEMES = {
 		},
 		accessories = {
 			{ name = "ACC_Z5_Casque", part = "Head", attach = "HatAttachment", type = "Hat", parts = {
-				P("Shell", "Ball", 1.62, 1.62, 1.62, 0, 0.06, 0, "F5F5F5"),
-				P("Visor", "Ell", 1.1, 0.86, 0.5, 0, 0.08, -0.6, "C9A227", { refl = 0.35 }),
-				P("VisorRim", "Ell", 1.2, 0.96, 0.44, 0, 0.08, -0.56, "BFBFBF"),
-				P("Lamp", "Cyl", 0.12, 0.2, 0.2, 0.62, 0.45, -0.35, "FFFFFF", { neon = true }),
+				P("Shell", "Ball", 1.75, 1.75, 1.75, 0, 0.06, 0, "F5F5F5"),
+				P("VisorRim", "Ell", 1.32, 1.06, 0.5, 0, 0.08, -0.6, "BFBFBF", { mat = "Metal" }),
+				P("Visor", "Ell", 1.2, 0.95, 0.5, 0, 0.08, -0.66, "D4A52A", { refl = 0.5, mat = "Glass" }),
+				P("Shine", "Ell", 0.3, 0.16, 0.1, -0.3, 0.32, -0.88, "FFF4D6", { neon = true }),
+				P("EarL", "Cyl", 0.2, 0.5, 0.5, -0.86, 0.06, 0, "BFBFBF", { flat = true, mat = "Metal" }),
+				P("EarR", "Cyl", 0.2, 0.5, 0.5, 0.86, 0.06, 0, "BFBFBF", { flat = true, mat = "Metal" }),
+				P("Lamp", "Cyl", 0.14, 0.22, 0.22, 0.7, 0.5, -0.4, "FFFFFF", { neon = true }),
+				P("Antenna", "Cyl", 0.6, 0.05, 0.05, -0.55, 0.95, 0.2, "8A8A90", { mat = "Metal" }),
+				P("AntennaTip", "Ball", 0.12, 0.12, 0.12, -0.55, 1.27, 0.2, "D93030", { neon = true }),
 			} },
 			{ name = "ACC_Z5_Combinaison", part = "UpperTorso", attach = "BodyFrontAttachment", type = "Front", parts = {
 				P("Collar", "Cyl", 0.25, 1.5, 1.5, 0, 0.82, 0, "BFBFBF", { mat = "Metal" }),
@@ -364,10 +434,23 @@ local THEMES = {
 				P("Patch", "Block", 0.3, 0.2, 0.05, 0.6, 0.45, -0.53, "2F6FD6"),
 			} },
 			{ name = "ACC_Z5_Sac", part = "UpperTorso", attach = "BodyBackAttachment", type = "Back", parts = {
-				P("Pack", "Block", 1.5, 1.6, 0.6, 0, 0, 0.82, "E6E6E6"),
-				P("TankL", "Cyl", 1.3, 0.36, 0.36, -0.45, 0, 1.18, "BFBFBF", { mat = "Metal" }),
-				P("TankR", "Cyl", 1.3, 0.36, 0.36, 0.45, 0, 1.18, "BFBFBF", { mat = "Metal" }),
-				P("Panel", "Block", 0.5, 0.3, 0.05, 0, 0.55, 1.14, "2F6FD6"),
+				P("Pack", "Block", 1.7, 1.8, 0.75, 0, 0, 0.9, "E6E6E6"),
+				P("Lid", "Block", 1.74, 0.22, 0.8, 0, 0.95, 0.9, "BFBFBF", { mat = "Metal" }),
+				P("TankL", "Cyl", 1.5, 0.4, 0.4, -0.5, -0.05, 1.33, "BFBFBF", { mat = "Metal" }),
+				P("TankR", "Cyl", 1.5, 0.4, 0.4, 0.5, -0.05, 1.33, "BFBFBF", { mat = "Metal" }),
+				P("Panel", "Block", 0.55, 0.35, 0.05, 0, 0.45, 1.29, "2F6FD6"),
+				P("Light", "Block", 0.12, 0.12, 0.05, 0.4, 0.45, 1.29, "35DC5A", { neon = true }),
+			} },
+			{ name = "ACC_Z5_GenouGauche", part = "LeftLowerLeg", attach = "LeftKneeRigAttachment", type = "Front", rel = "attach", parts = {
+				P("Band", "Block", 1.1, 0.24, 1.1, 0, -0.14, 0, "2F6FD6"),
+			} },
+			{ name = "ACC_Z5_GenouDroit", part = "RightLowerLeg", attach = "RightKneeRigAttachment", type = "Front", rel = "attach", parts = {
+				P("Band", "Block", 1.1, 0.24, 1.1, 0, -0.14, 0, "2F6FD6"),
+			} },
+			{ name = "ACC_Z5_DrapeauBras", part = "LeftUpperArm", attach = "LeftShoulderRigAttachment", type = "Front", rel = "attach", parts = {
+				P("Flag", "Block", 0.06, 0.3, 0.45, -0.52, -0.4, 0, "2F6FD6"),
+				P("Stripe", "Block", 0.065, 0.08, 0.45, -0.52, -0.34, 0, WHITE),
+				P("Star", "Block", 0.07, 0.1, 0.1, -0.53, -0.46, -0.1, WHITE),
 			} },
 			{ name = "ACC_Z5_GantGauche", part = "LeftLowerArm", attach = "LeftWristRigAttachment", type = "Front", rel = "attach", parts = {
 				P("Cuff", "Block", 1.1, 0.26, 1.1, 0, 0.14, 0, "2F6FD6"),
@@ -390,11 +473,15 @@ local THEMES = {
 		},
 		accessories = {
 			{ name = "ACC_Z6_Casque", part = "Head", attach = "HatAttachment", type = "Hat", parts = {
-				P("Helmet", "Ball", 1.42, 1.42, 1.42, 0, 0.08, 0, "B07A2A", { mat = "Metal" }),
-				P("SlitH", "Block", 0.72, 0.14, 0.08, 0, 0.14, -0.7, "141414"),
-				P("SlitV", "Block", 0.18, 0.6, 0.08, 0, -0.14, -0.7, "141414"),
-				P("CrestBase", "Block", 0.3, 0.12, 1.4, 0, 0.78, 0, "B07A2A", { mat = "Metal" }),
-				P("Crest", "Block", 0.22, 0.55, 1.7, 0, 1.08, 0.05, "C8102E", { mat = "Fabric" }),
+				P("Helmet", "Ball", 1.45, 1.45, 1.45, 0, 0.08, 0, "B07A2A", { mat = "Metal" }),
+				P("SlitH", "Block", 0.74, 0.14, 0.08, 0, 0.14, -0.71, "141414"),
+				P("SlitV", "Block", 0.2, 0.62, 0.08, 0, -0.14, -0.71, "141414"),
+				P("CheekL", "Block", 0.3, 0.6, 0.1, -0.38, -0.3, -0.62, "B07A2A", R(0, 15, 0, { mat = "Metal" })),
+				P("CheekR", "Block", 0.3, 0.6, 0.1, 0.38, -0.3, -0.62, "B07A2A", R(0, -15, 0, { mat = "Metal" })),
+				P("BrowBand", "Block", 1.3, 0.1, 0.12, 0, 0.34, -0.63, "E2B13C", { mat = "Metal" }),
+				P("CrestBase", "Block", 0.3, 0.14, 1.5, 0, 0.8, 0, "B07A2A", { mat = "Metal" }),
+				P("Crest", "Block", 0.24, 0.8, 2.0, 0, 1.18, 0.05, "C8102E", { mat = "Fabric" }),
+				P("CrestTail", "Block", 0.22, 0.9, 0.3, 0, 0.75, 1.08, "C8102E", R(-15, 0, 0, { mat = "Fabric" })),
 			} },
 			{ name = "ACC_Z6_Cuirasse", part = "UpperTorso", attach = "BodyFrontAttachment", type = "Front", parts = {
 				P("PecL", "Block", 0.7, 0.06, 0.06, -0.35, 0.25, -0.53, "8A5A1E"),
@@ -405,7 +492,11 @@ local THEMES = {
 				P("ClaspR", "Ball", 0.22, 0.22, 0.22, 0.75, 0.68, -0.48, "E2B13C", { mat = "Metal" }),
 			} },
 			{ name = "ACC_Z6_Cape", part = "UpperTorso", attach = "BodyBackAttachment", type = "Back", parts = {
-				P("Cape", "Block", 1.9, 2.6, 0.08, 0, -0.55, 0.58, "A8201A", { mat = "Fabric" }),
+				P("Cape", "Block", 2.0, 2.7, 0.08, 0, -0.6, 0.6, "A8201A", { mat = "Fabric" }),
+				P("ShoulderL", "Block", 0.65, 0.14, 1.12, -0.72, 0.84, 0.04, "A8201A", { mat = "Fabric" }),
+				P("ShoulderR", "Block", 0.65, 0.14, 1.12, 0.72, 0.84, 0.04, "A8201A", { mat = "Fabric" }),
+				P("Fold", "Block", 0.08, 2.5, 0.1, -0.45, -0.6, 0.66, "8A1814", { mat = "Fabric" }),
+				P("Fold", "Block", 0.08, 2.5, 0.1, 0.45, -0.6, 0.66, "8A1814", { mat = "Fabric" }),
 			} },
 			{ name = "ACC_Z6_Lance", part = "UpperTorso", attach = "BodyBackAttachment", type = "Back",
 				axis = { origin = Vector3.new(0.6, -1.6, 0.85), dir = Vector3.new(-0.35, 1, 0) }, parts = {
@@ -422,15 +513,15 @@ local THEMES = {
 				P("Strip", "Block", 0.36, 0.55, 0.06, 0.76, -0.38, -0.55, "6E4A2C"),
 			} },
 			-- Bouclier rond (hoplon) sur l'avant-bras gauche, face vers l'extérieur.
-			{ name = "ACC_Z6_Bouclier", part = "LeftLowerArm", attach = "LeftElbowRigAttachment", type = "Front", check = true, parts = {
+			{ name = "ACC_Z6_Bouclier", part = "LeftLowerArm", attach = "LeftElbowRigAttachment", type = "Front", check = true, variants = SHIELD_V, parts = {
 				P("Disc", "Cyl", 0.14, 2.2, 2.2, -0.62, -0.1, 0, "B07A2A", { flat = true, mat = "Metal" }),
 				P("Inner", "Cyl", 0.16, 1.5, 1.5, -0.63, -0.1, 0, "A8201A", { flat = true }),
 				P("LambdaA", "Block", 0.04, 0.85, 0.12, -0.72, -0.1, -0.15, "F2E6C8", R(-20, 0, 0)),
 				P("LambdaB", "Block", 0.04, 0.85, 0.12, -0.72, -0.1, 0.15, "F2E6C8", R(20, 0, 0)),
 			} },
 		},
-		lamp = { axis = { origin = Vector3.new(0, -0.15, 0), dir = Vector3.new(0.12, 0.62, -0.78) }, parts = {
-			axial("Handle", "Cyl", 1.5, 0.18, 0.35, "B07A2A", { mat = "Metal" }),
+		lamp = { axis = { origin = Vector3.new(0, -0.15, 0), dir = Vector3.new(0.12, 0.62, -0.78) }, variants = TORCH_V, parts = {
+			axial("Handle", "Cyl", 1.25, 0.18, 0.5, "B07A2A", { mat = "Metal" }),
 			axial("Cup", "Cyl", 0.3, 0.42, 1.05, "B07A2A", { mat = "Metal" }),
 			axial("Flame", "Ell", 0.55, 0.5, 1.35, "FF7A1A", { neon = true, light = { range = 10, brightness = 1.5, color = "FF9A3A" } }),
 			axial("FlameCore", "Ell", 0.32, 0.3, 1.42, "FFD34D", { neon = true }),
@@ -557,7 +648,7 @@ local function addAccessory(model: Model, acc, s: number): string?
 	w.C1 = attach.CFrame
 	w.Parent = h
 	accessory.Parent = model
-	return nil
+	return nil, accessory
 end
 
 local function addLamp(model: Model, lamp, s: number): string?
@@ -599,10 +690,10 @@ local function addLamp(model: Model, lamp, s: number): string?
 	grip.Parent = h
 	torch:SetAttribute("ThemeVigile", true)
 	torch.Parent = model
-	return nil
+	return nil, torch
 end
 
-local function applyTheme(model: Model, theme): { string }
+local function applyTheme(model: Model, theme, choice): { string }
 	local errs = {}
 	local s = model:GetScale()
 	-- accessoires d'avant (ACC_Z<n>_*) et lampe posée par ce script
@@ -624,13 +715,13 @@ local function applyTheme(model: Model, theme): { string }
 		end
 	end
 	for _, acc in theme.accessories do
-		local e = addAccessory(model, acc, s)
+		local e = addAccessory(model, choice[acc.name] or acc, s)
 		if e then
 			table.insert(errs, e)
 		end
 	end
 	if theme.lamp then
-		local e = addLamp(model, theme.lamp, s)
+		local e = addLamp(model, choice.lamp or theme.lamp, s)
 		if e then
 			table.insert(errs, e)
 		end
@@ -644,13 +735,18 @@ local function applyTheme(model: Model, theme): { string }
 end
 
 ----------------------------------------------------------------------------------------------------------------------
--- Contrôle des marges pendant les animations (copie dans Workspace, Edit, sans Play)
+-- Contrôle des marges pendant les animations (Edit, sans Play) et choix de la tenue des objets tenus
+-- 1. Les animations du vigile sont jouées une fois, image par image (30 i/s), sur une copie dans Workspace ; le repère
+--    de chaque pièce du corps est noté à chaque image.
+-- 2. Pour chaque objet tenu (lampe, objets marqués check), chaque variante est posée au repos sur une copie, puis suivie
+--    image par image avec la pièce qui la porte : distance aux boîtes de la tête, du buste, du bassin et des jambes.
+-- 3. La première variante qui garde MARGIN partout est retenue ; sinon la meilleure, signalée « ← À REVOIR ».
 ----------------------------------------------------------------------------------------------------------------------
 local BODY = { "Head", "UpperTorso", "LowerTorso", "LeftUpperLeg", "LeftLowerLeg", "RightUpperLeg", "RightLowerLeg" }
 
-local function boxDist(p: Vector3, b: BasePart): number
-	local q = b.CFrame:PointToObjectSpace(p)
-	local h = b.Size / 2
+local function boxDist(p: Vector3, cf: CFrame, size: Vector3): number
+	local q = cf:PointToObjectSpace(p)
+	local h = size / 2
 	local d = Vector3.new(math.max(math.abs(q.X) - h.X, 0), math.max(math.abs(q.Y) - h.Y, 0), math.max(math.abs(q.Z) - h.Z, 0))
 	if d.Magnitude > 0 then
 		return d.Magnitude
@@ -677,37 +773,67 @@ local function samplePoints(part: BasePart): { Vector3 }
 	return pts
 end
 
-local function checkModel(copy: Model, theme): string
-	local hum = copy:FindFirstChildOfClass("Humanoid")
-	local animator = hum and hum:FindFirstChildOfClass("Animator")
-	local folder = copy:FindFirstChild("Animations")
-	if not (animator and folder) then
-		return "contrôle impossible (Animator ou Animations absent)"
+-- Copie de la donnée d'un objet tenu, avec une variante appliquée.
+local function withVariant(spec, v)
+	local k = v.k or 1
+	local shift = v.shift or Vector3.zero
+	local out = table.clone(spec)
+	if spec.axis then
+		out.axis = { origin = spec.axis.origin + shift, dir = v.dir or spec.axis.dir }
+	elseif spec.origin then
+		out.origin = spec.origin + shift
 	end
-	local held = {}
-	for _, d in copy:GetDescendants() do
-		if d:IsA("BasePart") then
-			local a = d:FindFirstAncestorWhichIsA("Accessory")
-			local inTool = d:FindFirstAncestor("TOOL_Guard_Flashlight") ~= nil
-			local checked = false
-			for _, acc in theme.accessories do
-				if acc.check and a and a.Name == acc.name then
-					checked = true
-				end
+	local c0 = spec.parts[1].pos
+	local parts = {}
+	for i, p in spec.parts do
+		local q = table.clone(p)
+		q.size = p.size * k
+		if spec.axis then
+			q.t = p.t * k
+			if p.radial then
+				q.radial = p.radial * k
 			end
-			if inTool or checked then
-				table.insert(held, { part = d, pts = samplePoints(d) })
-			end
+		elseif spec.origin then
+			q.pos = p.pos * k
+		else
+			q.pos = c0 + (p.pos - c0) * k + shift
 		end
+		parts[i] = q
 	end
-	local res = {}
+	out.parts = parts
+	if spec.hitPoint then
+		out.hitPoint = spec.hitPoint * k
+	end
+	if spec.hitT then
+		out.hitT = spec.hitT * k
+	end
+	return out
+end
+
+-- Joue toutes les animations du vigile et note le repère des pièces du corps à chaque image.
+local function recordFrames(src: Model): ({ any }, { string })
+	local frames, notes = {}, {}
+	local rig = src:Clone()
+	local root = rig:FindFirstChild("HumanoidRootPart")
+	local hum = rig:FindFirstChildOfClass("Humanoid")
+	local animator = hum and hum:FindFirstChildOfClass("Animator")
+	local folder = rig:FindFirstChild("Animations")
+	if not (root and root:IsA("BasePart") and animator and folder) then
+		rig:Destroy()
+		table.insert(notes, "contrôle impossible (HumanoidRootPart, Animator ou Animations absent)")
+		return frames, notes
+	end
+	rig.Name = "_RIG_MARGES_VIGILES"
+	rig:PivotTo(CFrame.new(PREVIEW_AT + Vector3.new(0, 40, 0)))
+	root.Anchored = true
+	rig.Parent = workspace
 	for _, anim in folder:GetChildren() do
 		if anim:IsA("Animation") and anim.AnimationId ~= "" then
 			local ok, track = pcall(function()
 				return animator:LoadAnimation(anim)
 			end)
 			if not ok then
-				table.insert(res, `{anim.Name} : non chargée`)
+				table.insert(notes, `{anim.Name} non chargée`)
 				continue
 			end
 			local t0 = os.clock()
@@ -716,33 +842,106 @@ local function checkModel(copy: Model, theme): string
 			end
 			track:Play(0, 1, 1)
 			animator:StepAnimations(0)
-			local best, at, who = math.huge, 0, "?"
 			local n = math.max(1, math.floor(track.Length * 30))
 			for f = 0, n do
 				track.TimePosition = math.min(track.Length, f / 30)
 				animator:StepAnimations(0.0001)
-				for _, e in held do
-					for _, sp in e.pts do
-						local wp = e.part.CFrame:PointToWorldSpace(sp)
-						for _, bn in BODY do
-							local b = copy:FindFirstChild(bn)
-							if b and b:IsA("BasePart") then
-								local d = boxDist(wp, b)
-								if d < best then
-									best, at, who = d, f / 30, `{e.part.Name}/{bn}`
-								end
+				local cf = {}
+				for _, part in rig:GetChildren() do
+					if part:IsA("BasePart") then
+						cf[part.Name] = part.CFrame
+					end
+				end
+				table.insert(frames, { anim = anim.Name, t = f / 30, cf = cf })
+			end
+			track:Stop(0)
+			animator:StepAnimations(0)
+		end
+	end
+	rig:Destroy()
+	return frames, notes
+end
+
+-- Marge la plus petite d'un objet tenu (une variante) sur toutes les images.
+local function evalItem(src: Model, spec, isLamp: boolean, frames): (number, string)
+	local rest = src:Clone()
+	for _, c in rest:GetChildren() do
+		if c.Name == "TOOL_Guard_Flashlight" then
+			c:Destroy()
+		end
+	end
+	local s = rest:GetScale()
+	local err, item
+	if isLamp then
+		err, item = addLamp(rest, spec, s)
+	else
+		err, item = addAccessory(rest, spec, s)
+	end
+	if err or not item then
+		rest:Destroy()
+		return -math.huge, err or "objet non construit"
+	end
+	local mountName = if isLamp then "RightHand" else spec.part
+	local mount = rest:FindFirstChild(mountName)
+	if not (mount and mount:IsA("BasePart")) then
+		rest:Destroy()
+		return -math.huge, `pièce {mountName} absente`
+	end
+	local entries = {}
+	for _, d in item:GetDescendants() do
+		if d:IsA("BasePart") then
+			table.insert(entries, { rel = mount.CFrame:ToObjectSpace(d.CFrame), pts = samplePoints(d), name = d.Name })
+		end
+	end
+	local sizes = {}
+	for _, bn in BODY do
+		local b = rest:FindFirstChild(bn)
+		if b and b:IsA("BasePart") then
+			sizes[bn] = b.Size
+		end
+	end
+	rest:Destroy()
+	local best, info = math.huge, "?"
+	for _, fr in frames do
+		local m = fr.cf[mountName]
+		if m then
+			for _, e in entries do
+				local cf = m * e.rel
+				for _, sp in e.pts do
+					local wp = cf:PointToWorldSpace(sp)
+					for _, bn in BODY do
+						local bcf, bs = fr.cf[bn], sizes[bn]
+						if bcf and bs then
+							local d = boxDist(wp, bcf, bs)
+							if d < best then
+								best, info = d, string.format("%s %.2f s, %s/%s", fr.anim, fr.t, e.name, bn)
 							end
 						end
 					end
 				end
 			end
-			track:Stop(0)
-			animator:StepAnimations(0)
-			table.insert(res, string.format("%s %.2f (%.2f s, %s)%s", anim.Name, best, at, who,
-				if best < MARGIN then " ← À REVOIR" else ""))
 		end
 	end
-	return table.concat(res, " | ")
+	return best, info
+end
+
+-- Choisit la variante d'un objet tenu ; renvoie la donnée retenue et la ligne de rapport.
+local function chooseItem(src: Model, label: string, spec, isLamp: boolean, frames): (any, string)
+	local variants = spec.variants or { {} }
+	local bestSpec, bestM, bestInfo, bestI = spec, -math.huge, "?", 0
+	for i, v in variants do
+		local vs = withVariant(spec, v)
+		local m, info = evalItem(src, vs, isLamp, frames)
+		if m > bestM then
+			bestSpec, bestM, bestInfo, bestI = vs, m, info, i
+		end
+		if m >= MARGIN then
+			bestSpec, bestM, bestInfo, bestI = vs, m, info, i
+			break
+		end
+	end
+	return bestSpec, string.format("  %s : variante %d/%d, marge %.2f (pire : %s)%s", label, bestI, #variants, bestM,
+		bestInfo, if bestM < MARGIN then " ← À REVOIR" else "")
 end
 
 ----------------------------------------------------------------------------------------------------------------------
@@ -809,8 +1008,31 @@ for _, gname in { "Guard_Z1", "Guard_Z2", "Guard_Z3", "Guard_Z4", "Guard_Z5", "G
 	local hum = src:FindFirstChildOfClass("Humanoid")
 	local anims = src:FindFirstChild("Animations")
 	local nAnims = if anims then #anims:GetChildren() else 0
+	-- tenue des objets tenus : choisie sur les animations du modèle d'origine (avant tout changement)
+	local choice, checkLines = {}, {}
+	if CHECK then
+		local frames, notes = recordFrames(src)
+		for _, n in notes do
+			table.insert(checkLines, `  {n}`)
+		end
+		if #frames > 0 then
+			for _, acc in theme.accessories do
+				if acc.check then
+					local spec, line = chooseItem(src, acc.name, acc, false, frames)
+					choice[acc.name] = spec
+					table.insert(checkLines, line)
+				end
+			end
+			if theme.lamp then
+				local spec, line = chooseItem(src, "lampe TOOL_Guard_Flashlight", theme.lamp, true, frames)
+				choice.lamp = spec
+				table.insert(checkLines, line)
+			end
+			table.insert(checkLines, `  ({#frames} images contrôlées)`)
+		end
+	end
 	local target = if DRY_RUN then src:Clone() else src
-	local errs = applyTheme(target, theme)
+	local errs = applyTheme(target, theme, choice)
 	local nParts = 0
 	for _, d in target:GetDescendants() do
 		if d:IsA("BasePart") and (d:FindFirstAncestorWhichIsA("Accessory") or d:FindFirstAncestor("TOOL_Guard_Flashlight")) then
@@ -820,6 +1042,9 @@ for _, gname in { "Guard_Z1", "Guard_Z2", "Guard_Z3", "Guard_Z4", "Guard_Z5", "G
 	log(`{gname} ({theme.label}) : {if DRY_RUN then "aperçu" else "modifié"}, échelle {string.format("%.2f", target:GetScale())}, `
 		.. `Humanoid {if hum then "ok" else "ABSENT"}, {nAnims} animations gardées, {nParts} pièces d'accessoires`
 		.. (if #errs > 0 then ", ERREURS : " .. table.concat(errs, " ; ") else ""))
+	for _, line in checkLines do
+		log(line)
+	end
 	if preview then
 		local copy = if DRY_RUN then target else src:Clone()
 		local root = copy:FindFirstChild("HumanoidRootPart")
@@ -831,9 +1056,6 @@ for _, gname in { "Guard_Z1", "Guard_Z2", "Guard_Z3", "Guard_Z4", "Guard_Z5", "G
 		copy:PivotTo(CFrame.new(PREVIEW_AT + Vector3.new(x, h.HipHeight + root.Size.Y / 2, 0)))
 		root.Anchored = true
 		copy.Parent = preview
-		if CHECK then
-			log(`  marges ({gname}) : {checkModel(copy, theme)}`)
-		end
 		x += 12
 	end
 end
