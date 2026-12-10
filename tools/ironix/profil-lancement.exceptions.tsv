@@ -33,10 +33,13 @@ ShopGlassThrow	non	exclu	Cantin 10/12 : « la défense de la boutique, je suis d
 ShopDefenseMark	non	exclu	Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)	défense de la boutique : après la V1
 ShopLockGate	non	exclu	Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)	défense de la boutique : après la V1
 GlassHealthBar	non	exclu	Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)	défense de la boutique : après la V1
+FittingRoom	non	exclu	Cantin 10/12 : « il faut enlever en V1 candidate et en prod, du coup, le fitting room qui est présent dans les magasins »	cabine d'essayage : retirée des boutiques et de l'arbre en PROD et dans la candidate, gardée dans le DEV
 #
-# --- Outils de test (statut « outil », 10/12) : ils suivent le DEV ; Cantin dit lesquels exclure ---
-AdminForceUnbox	-	outil	a527 (Cantin 28/11, pour une vidéo) ; Features	commande d'admin ForceNextUnbox : l'admin choisit l'objet, le poids et la mutation de SON prochain colis ; allumée dans le DEV (AdminForceUnboxDev), donc dans la candidate
-TutorialSkipInStudio	-	outil	Cantin 06/12 ; Features	dans Studio seulement, un profil neuf saute le tuto ; allumée dans le DEV (X = true), donc dans la candidate ; hors Studio, sans effet
+# --- Outils de test (statut « outil ») : ils suivent le DEV ; Cantin dit lesquels exclure. Règle de Cantin du 10/12 au soir :
+# « le V1 candidate doit représenter tout ce qui se passe pour la prod » : une aide réservée au DEV ou à Studio (tuto sauté,
+# commande d'admin du DEV…) est exclue de la candidate ; seules restent ici les soupapes techniques de séance. ---
+AdminForceUnbox	non	exclu	Cantin 10/12 : « le V1 candidate doit représenter tout ce qui se passe pour la prod »	commande d'admin du DEV (ForceNextUnbox, a527, pour une vidéo) : absente de la PROD, donc éteinte dans la candidate
+TutorialSkipInStudio	non	exclu	Cantin 10/12 : « non, tu le remets en V1 candidate parce que le V1 candidate doit représenter tout ce qui se passe pour la prod »	aide de Studio du DEV (06/12) : dans une séance candidate, un profil neuf a le tuto comme en PROD
 #
 # --- Ajouts de Cantin (07/12 : « Ajoute StoreNoLateEntry, TrainingTiersNoX2 et GuardConeEdgeFix à la candidate ») ---
 # TrainingTiersNoX2 retiré (L-644, Clément 07/12 : « il n'y a plus de training, c'est seulement speed » ; l'échelle redevient ×2 → ×64 Speed, l'interrupteur et son effet n'existent plus).
