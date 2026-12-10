@@ -69,7 +69,7 @@ local function nappe(it, nom, f, dy, colHex, mat)
 			t:SetAttribute("Map030", true)
 			t.Parent = it
 		end
-		t.Size = Vector3.new(f.Size.X - 0.1, 0.1, f.Size.Z - 0.1)
+		t.Size = Vector3.new(math.min(f.Size.X - 0.1, 112.4), 0.1, math.min(f.Size.Z - 0.1, 157.4)) -- jamais plus grand que la salle (le Floor de zone 1 passe sous les murs : 117 x 162)
 		t.CFrame = f.CFrame * CFrame.new(0, dy, 0)
 		t.Color = Color3.fromHex(colHex)
 		t.Material = mat
@@ -111,7 +111,7 @@ for _, P in PLAN do
 		end
 		if not (f and f:IsA("BasePart")) then note("! " .. m.Name .. " : Floor introuvable, magasin saute."); problemes += 1; continue end
 		if f.CFrame.UpVector.Y < 0.99 then note("! " .. m.Name .. " : Floor incline, magasin saute."); problemes += 1; continue end
-		if f.Size.X > 114 or f.Size.Z > 159 then note(("! %s : Floor %.1f x %.1f plus grand que la salle, magasin saute."):format(m.Name, f.Size.X, f.Size.Z)); problemes += 1; continue end
+		if f.Size.X > 118 or f.Size.Z > 163 then note(("! %s : Floor %.1f x %.1f plus grand que la salle, magasin saute."):format(m.Name, f.Size.X, f.Size.Z)); problemes += 1; continue end
 		local top = f.Size.Y / 2
 		local fait = {}
 		if P.sol then
