@@ -39,6 +39,9 @@
 --          (inventaire plein : refusé, rien de noté, Notify ItemsFull) ; puis, après la note, la scène d'ouverture de la
 --          caisse exclusive (MonetizationService.StartGiftReveal, zone safe seulement). Scène lancée : pas de message
 --          pour l'objet montré ; sinon le message « <Rareté> Item: <nom> » tout de suite.
+--          L-738 (Features.DailyJ2J7) : une règle à zone fixe (Zone : J2 Zone3) ou à rareté fixe (Rarity) ; avec AnyZone
+--          (J7 LegendaryAnyZone), la zone est tirée ici (anyZone : chaque zone à chance égale parmi celles qui ont un
+--          objet de cette rareté tirable), puis passée en zone fixe. La zone de référence ne sert qu'à l'étiquette de zone ;
 --   Tool   L-577 (Features.RewardsV2 / RewardsV2Dev, Config/Rewards.DailyV2 : J5) : ToolService.Grant(ToolId), équipé s'il
 --          est plus fort que l'outil en main (règle de la boutique d'armes), puis ShopService.RefreshPlayer (OwnedTools) ;
 --          déjà possédé : Rewards.ToolOwnedCash × son prix (Config/Tools, table active) en argent (DataService.AddCash) ;
@@ -533,6 +536,30 @@ local function giveTool(player: Player, toolId: string): (boolean, string, numbe
 	return true, string.format(MESSAGES.Tool, tool.DisplayName), 0, nil
 end
 
+-- L-738 (Features.DailyJ2J7, règle AnyZone : J7 LegendaryAnyZone) : une zone de Config/Zones tirée au hasard, chaque zone
+-- à chance égale, parmi celles qui ont au moins un objet de rareté `rarity` tirable (Items.ByZone, DrawWeight > 0), lues
+-- maintenant ; nil si aucune.
+local zoneRandom = Random.new()
+local function anyZone(rarity: string): number?
+	local candidates: { number } = {}
+	for zone = 1, #Zones do
+		local byRarity = Items.ByZone[zone]
+		local list = if byRarity then byRarity[rarity] else nil
+		if list then
+			for _, item in list do
+				if item.DrawWeight > 0 then
+					table.insert(candidates, zone)
+					break
+				end
+			end
+		end
+	end
+	if #candidates == 0 then
+		return nil
+	end
+	return candidates[zoneRandom:NextInteger(1, #candidates)]
+end
+
 -- Donne `reward`. Renvoie (true, message, somme d'argent ou 0, ouverture à lancer ou nil) si c'est donné, (false,
 -- raison) si rien n'est donné (la réclamation n'est alors pas notée). Sans yield.
 local function give(player: Player, data: Data, reward: Reward): (boolean, string, number, Reveal?)
@@ -563,10 +590,20 @@ local function give(player: Player, data: Data, reward: Reward): (boolean, strin
 		return true, string.format(MESSAGES.Item, if rarity then rarity.DisplayName else "", name), 0, nil
 	elseif kind == "ZoneBox" then
 		-- a309 (Cantin, 22/11) : colis de zone (règle Rewards.ZoneBox[Rule]) depuis la meilleure zone du joueur.
-		local rule = Rewards.ZoneBox[reward.Rule or ""]
+		local rule: Rewards.ZoneBoxRule? = Rewards.ZoneBox[reward.Rule or ""]
 		if rule == nil then
 			warnOnce(`zoneBoxRule:{tostring(reward.Rule)}`, `règle de colis de zone {tostring(reward.Rule)} absente de Config/Rewards.ZoneBox`)
 			return false, MESSAGES.Unavailable, 0, nil
+		end
+		if rule.AnyZone == true then
+			-- L-738 (Features.DailyJ2J7 : J7 LegendaryAnyZone) : zone tirée ici, puis colis de cette zone fixe.
+			local zone = anyZone(rule.Rarity or "")
+			if zone == nil then
+				warnOnce(`anyZone:{tostring(rule.Rarity)}`, `colis {tostring(reward.Rule)} : aucune zone n'a d'objet {tostring(rule.Rarity)} tirable (Config/Items)`)
+				return false, MESSAGES.Unavailable, 0, nil
+			end
+			local fixed: Rewards.ZoneBoxRule = { ZoneStep = 0, Zone = zone, Rarity = rule.Rarity }
+			rule = fixed
 		end
 		local itemUid, reason, itemId, gift = UnboxService.GiveZoneBoxItem(player, rule, referenceZone(data)) -- a598 : coupé, bestZone(data)
 		if itemUid == nil or itemId == nil or gift == nil then

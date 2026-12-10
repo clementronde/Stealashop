@@ -36,6 +36,9 @@ local Features: any = optional("Features")
 local ProductIds: any = optional("ProductIds")
 -- L-577 (Clément, 01/12) : récompenses du jour v2 (Features.RewardsV2 partout, RewardsV2Dev dans le jeu DEV et TEST).
 local REWARDS_V2: boolean = Features.RewardsV2 == true or (Features.RewardsV2Dev == true and ProductIds.IsDev == true)
+-- L-738 (Clément, 10/12 au soir) : J2 colis de la zone 3, J7 objet Légendaire de n'importe quelle zone (Features.DailyJ2J7
+-- partout, DailyJ2J7Dev dans le jeu DEV et TEST).
+local DAILY_J2J7: boolean = Features.DailyJ2J7 == true or (Features.DailyJ2J7Dev == true and ProductIds.IsDev == true)
 
 -- Une récompense :
 --   Cash   Minutes minutes de revenus (revenu par seconde du joueur au moment où il réclame, bonus
@@ -82,6 +85,10 @@ export type ZoneBoxRule = {
 	TopCount: number?, -- seulement les TopCount meilleures raretés de la zone (Order), avec les poids TopWeights
 	TopWeights: { number }?, -- de la plus basse à la plus haute ; une zone qui a moins de raretés prend les premiers
 	TopBoost: number?, -- sans TopCount : chance de la plus haute rareté de la zone × TopBoost, l'écart pris sur la plus basse
+	-- L-738 (Features.DailyJ2J7) :
+	Zone: number?, -- zone fixe du colis, au lieu de la zone de référence + ZoneStep (bornée aux zones de Config/Zones)
+	Rarity: string?, -- seulement cette rareté (Id de Config/Rarities), à 100 %, que les rayons de la zone l'aient ou non
+	AnyZone: boolean?, -- avec Rarity : zone tirée par RewardService, chaque zone à chance égale, parmi celles qui ont un objet de cette rareté tirable (Items.ByZone)
 }
 
 -- Un palier de temps de jeu : Minutes de jeu dans la journée UTC.
@@ -129,6 +136,16 @@ local Rewards = {
 	} :: { Reward },
 	V2 = REWARDS_V2, -- L-577 : calendrier v2 en service dans ce jeu (Daily = DailyV2)
 
+	-- L-738 (Clément, réponse à L-733, validée par Cantin le 10/12 au soir : « Jour 2 mettre une boîte de zone 3, Jour 7
+	-- mettre une boîte légendaire qui donne un item légendaire de n'importe quelle zone » ; Features.DailyJ2J7 /
+	-- DailyJ2J7Dev) : ces jours remplacent ceux du calendrier en service (v1 ou v2) au chargement ; les autres jours ne
+	-- changent pas. Les deux s'ouvrent tout de suite avec la scène des colis offerts, comme les colis de zone (ZoneBox).
+	DailyJ2J7 = {
+		[2] = { Kind = "ZoneBox", Rule = "Zone3" }, -- avant : colis Épique (v2) ou colis Standard (v1)
+		[7] = { Kind = "ZoneBox", Rule = "LegendaryAnyZone" }, -- avant : colis de zone NextZone (v2) ou colis Épique (v1)
+	} :: { [number]: Reward },
+	J2J7 = DAILY_J2J7, -- L-738 : J2 et J7 de Clément en service dans ce jeu
+
 	-- L-577, V0 proposé : arme déjà possédée (Kind « Tool ») : cette part de son prix (Config/Tools.Price, table active de
 	-- l'économie) en argent, pour que le jour ne soit jamais vide (1 = le prix entier).
 	ToolOwnedCash = 1,
@@ -159,6 +176,13 @@ local Rewards = {
 		-- Épique 60, Légendaire 30, Mythique 10). Validé par Cantin (22/11) : une zone à 2 raretés garde le rapport 60/30 (zone 2 :
 		-- Commun 67, Peu commun 33).
 		NextZone = { ZoneStep = 1, TopCount = 3, TopWeights = { 60, 30, 10 }, Exclude = { "Secret" } },
+		-- L-738 (Clément, 10/12, Features.DailyJ2J7) : J2, « une boîte de zone 3 » : un colis de la zone 3, quelle que soit la
+		-- zone de référence du joueur, aux chances des rayons de la zone 3 (Rarities.ZoneOdds[3]), comme la règle Zone.
+		Zone3 = { ZoneStep = 0, Zone = 3 },
+		-- L-738 : J7, « une boîte légendaire qui donne un item légendaire de n'importe quelle zone » : toujours un Légendaire ;
+		-- zone tirée au hasard, chaque zone à chance égale, parmi celles qui ont au moins un Légendaire tirable au catalogue
+		-- (Items.ByZone, lu au moment du tirage) ; objet par Items.Pick dans cette zone (DrawWeight), comme les rayons.
+		LegendaryAnyZone = { ZoneStep = 0, Rarity = "Legendary", AnyZone = true },
 	} :: { [string]: ZoneBoxRule },
 
 	-- a440 (lot 6 du check-up a417, R13 ; décision C1 de Cantin, 24/11) : avec Features.ZoneBoxEverywhere, l'ancien type
@@ -294,6 +318,16 @@ local Rewards = {
 		ZoneBox = {
 			BestZone = "Box from your best zone",
 			NextZone = "Rare box from the next zone",
+			-- L-738, V0 proposés (2026-12-10) : aperçu du cadeau (Preview) et lignes de palier.
+			Zone3 = "Box from zone 3",
+			LegendaryAnyZone = "Legendary item from any zone",
+		} :: { [string]: string },
+		-- L-738 (Features.DailyJ2J7), V0 proposés (2026-12-10) : DayN.RewardName de UI_Rewards (DailyPage) d'un jour de colis
+		-- de zone, [Rule] = texte court, écrit toujours (RewardsRealGain allumé ou non), comme le nom de l'arme d'un jour
+		-- d'arme. Une règle absente : le texte de Clément.
+		DayZoneBox = {
+			Zone3 = "Zone 3 Box",
+			LegendaryAnyZone = "Legendary Box",
 		} :: { [string]: string },
 		BoxFloor = "%s+ item", -- BoxRarity ou MinRarity : %s = la rareté plancher (Rarities DisplayName), « Epic+ item »
 		BoxDefault = "Random item",
@@ -318,6 +352,14 @@ local Rewards = {
 -- L-577 : calendrier v2 allumé dans ce jeu : Daily = DailyV2 (même longueur, 7 jours), avant le gel.
 if REWARDS_V2 then
 	Rewards.Daily = Rewards.DailyV2
+end
+-- L-738 : J2 et J7 de Clément par-dessus le calendrier en service (copie : DailyV2 et l'ancien Daily restent tels quels).
+if DAILY_J2J7 then
+	local daily = table.clone(Rewards.Daily)
+	for day, reward in Rewards.DailyJ2J7 do
+		daily[day] = reward
+	end
+	Rewards.Daily = daily
 end
 
 export type Rewards = typeof(Rewards)
