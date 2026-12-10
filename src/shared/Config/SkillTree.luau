@@ -495,6 +495,8 @@ if DOOR_BREAKER then
 	door.Effects = { 4, 8, 12, 16, 20 }
 	door.Labels = { [0] = "30 HP", "34 HP", "38 HP", "42 HP", "46 HP", "50 HP" } -- unité « HP » (Cantin 09/12)
 	door.Stat = "Door HP"
+	-- Cantin (10/12, essai des fiches UI) : en PV, jamais en coups (avec Door Breaker, un coup retire 1 à 2 PV).
+	door.Description = "Your shop door gets more HP before it breaks."
 	local breaker: Skill = {
 		Id = "DoorBreaker",
 		BonusKind = "Damage",
