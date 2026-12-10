@@ -1,6 +1,6 @@
 --!nonstrict
--- ui_index_zoneart_z2_z3.luau (UI-012, réponse de Clément le 10/12 : « Yes, replace »). VARIANTE, à ne lancer que si Clément
--- veut l'image tout de suite. À lancer en Edit, dans le DEV ou le LAB (jamais le TEST), par l'exécutant Studio. NON LANCÉ.
+-- ui_index_zoneart_z2_z3.luau (UI-012, réponse de Clément le 10/12 : « Yes, replace »). À lancer en Edit, dans le DEV ou le
+-- LAB (jamais le TEST), par l'exécutant Studio. Lancé dans le DEV le 2026-12-10 (images publiées par Clément le 10/12).
 --
 -- Dans UI_Index_v3, seule la propriété `Image` du ZoneArt des zones 2 et 3 change : Big Ben devient une vue du port pirate,
 -- le torii une vue du village de Noël. Même cadre, même taille, même ScaleType (Crop). Rien d'autre : ni la zone 1, ni les
@@ -11,15 +11,16 @@
 -- Si un jour un écran UI_Index_v4 est livré, passer par assets_zoneart_z2_z3.luau.
 --
 -- IMAGE_Z2 / IMAGE_Z3 : « rbxassetid://<ID de l'image> » relevé par relever_image_zoneart.luau (publication par
--- tools/clement/publier_zoneart_z2_z3.ps1). Vides tant que rien n'est publié : le script ne fait alors rien.
+-- tools/clement/publier_zoneart_z2_z3.ps1) : Decal 111105788286379 -> image 137097338421160 ; Decal 88294692198623 -> image
+-- 132959078478138. Vides, le script ne ferait rien.
 --
 -- DRY_RUN = true : rien n'est écrit. Sauvegarde : ServerStorage/MapBackups/<date>_UI_index_zoneart_avant (copie de
 -- UI_Index_v3, jamais écrasée). Vérifie après écriture que tout le reste de l'écran est identique. Rejouable. Aucun script
 -- laissé dans l'UI.
 
 local DRY_RUN = true
-local IMAGE_Z2 = "" -- ex. "rbxassetid://123456789"
-local IMAGE_Z3 = ""
+local IMAGE_Z2 = "rbxassetid://137097338421160"
+local IMAGE_Z3 = "rbxassetid://132959078478138"
 
 local DEV_PLACE_ID = 131580149465482
 local LAB_PLACE_ID = 97573431489081
