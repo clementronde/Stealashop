@@ -161,6 +161,16 @@ local HUGE_SIZE: boolean = (function(): boolean
 	end)
 	return ok and on == true
 end)()
+-- Cantin 10/12 au soir (Features.PlaceOnUpperFloor / PlaceOnUpperFloorDev) : Shared/UpperFloorPlace, pose sur le sol de
+-- l'étage (même règle qu'UnboxService.findFloor) ; absent (bancs à liste de modules fixe) : le sol du bas, comme avant.
+local UpperFloorPlace: any = (function(): any
+	local found = Shared:FindFirstChild("UpperFloorPlace")
+	if found == nil or not found:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, module = pcall(require, found)
+	return if ok and type(module) == "table" and type((module :: any).Level) == "function" then module else nil
+end)()
 local Balance = require(Config:WaitForChild("Balance"))
 local Bat = require(Config:WaitForChild("Bat"))
 -- a478 : textes de vente, groupe « Menu » (facultatif : bancs à liste de modules fixe).
@@ -850,7 +860,13 @@ local function looksValid(point: Vector3, normal: Vector3): boolean
 		return false
 	end
 	local bottom = bounds.CFrame:PointToWorldSpace(Vector3.new(p.X, -half.Y, p.Z))
-	if normal.Y < Unbox.FloorMinNormalY or math.abs(point.Y - bottom.Y) > Unbox.FloorTolerance then
+	-- Cantin 10/12 au soir : à l'étage, visé plus près de son sol : le sol de l'étage (coupé : le sol du bas, comme avant).
+	local level = bottom
+	local upper = if UpperFloorPlace ~= nil then UpperFloorPlace.Level(plot, bottom) else nil
+	if upper ~= nil and UpperFloorPlace.Aims(bottom, upper, point.Y, (root :: BasePart).Position.Y) then
+		level = upper
+	end
+	if normal.Y < Unbox.FloorMinNormalY or math.abs(point.Y - level.Y) > Unbox.FloorTolerance then
 		return false
 	end
 	-- Cantin 29/11 (bug 2, Config/Weight.HugeSize ; même règle qu'UnboxService.findFloor) : dans sa boutique, on pose où
