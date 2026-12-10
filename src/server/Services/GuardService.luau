@@ -530,6 +530,7 @@ type Guard = {
 	resumePending: boolean?, -- Cantin 10/12 (Features.ChaseResumeCalm) : poursuite relancée par retarget (objet repris), pas encore partie
 	resumeCalm: boolean?, -- Cantin 10/12 : reprise en cours, l'écart de la projection n'est pas rattrapé (Guard/ChaseResume)
 	returnHeldAt: number?, -- Cantin 10/12 (Features.GuardReturnThroughShutter) : dernier fondu du retour retenu (vigile vu), pour la sortie
+	returnSeenAt: number?, -- Cantin 10/12 : dernière fois qu'un joueur l'a vu pendant un fondu retenu (rayons refaits toutes les 0,25 s)
 }
 
 -- Noms du contrat (2.1, 10.4) lus ici.
@@ -4978,8 +4979,12 @@ end
 GuardService._ReturnFade = function(guard: Guard, now: number, reason: string, stepTo: Vector3?, walking: boolean?): boolean
 	local switch = GuardService._Switch
 	if switch ~= nil and guard.kind == "Day" and switch.On("GuardReturnThroughShutter")
-		and (walking == true or now - guard.returnedAt < 2 * RETURN_MAX_DURATION) and GuardService._ReturnSeen(guard)
+		and (walking == true or now - guard.returnedAt < 2 * RETURN_MAX_DURATION)
+		and ((guard.returnSeenAt ~= nil and now - guard.returnSeenAt < 0.25) or GuardService._ReturnSeen(guard))
 	then
+		if guard.returnSeenAt == nil or now - guard.returnSeenAt >= 0.25 then
+			guard.returnSeenAt = now -- rayons refaits au plus 4 fois par seconde (le retour trop long est vu à chaque image)
+		end
 		local last = guard.returnHeldAt
 		if last == nil or now - last >= 2 then
 			guard.returnHeldAt = now
