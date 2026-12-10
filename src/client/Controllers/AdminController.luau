@@ -28,6 +28,11 @@
 --   - RollSection (Cantin 06/12, Features.UnboxItemRoll ; jeu DEV ou Studio seulement) : RollNaturalButton,
 --     RollNormalButton, RollFeintButton posent la variante du défilement d'objets de tes ouvertures (Reveal/RollChoice,
 --     local, décoratif, rien n'est envoyé au serveur). Absente : un repli gris construit sous ForceSection.
+--   - ContextBar (Cantin 10/12, Features.AdminProdSafety ; attributs AdminEnv et AdminProdRules posés par le serveur) :
+--     EnvLabel (« Game: PROD », dit par le serveur), ScopeLabel (« This server · N players »), TargetNameLabel
+--     (« Target: @pseudo ») et TargetAvatar (Players:GetUserThumbnailAsync). Absent : un repli gris construit ici, en
+--     bas de l'écran. Règles de la PROD en vigueur : les boutons des commandes que le serveur refuserait sont cachés
+--     (Visible rendu quand les règles tombent). Attributs absents (interrupteur coupé) : rien ne change.
 -- Ce qui est touché dans l'écran de Clément : Enabled, Visible de AdminButton, des Selected, de MutationTitle /
 -- MutationList et des copies de Template, les textes de StatusLabel, TargetLabel et EntryName. Écran recréé
 -- (ResetOnSpawn) : rebranché, fermé.
@@ -39,6 +44,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Admin = require(Shared:WaitForChild("Config"):WaitForChild("Admin"))
 local AdminLists = require(Shared:WaitForChild("AdminLists"))
+local LiveEvents = require(Shared:WaitForChild("Config"):WaitForChild("LiveEvents")) -- 10/12 : événements permis en PROD
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
 
@@ -63,6 +69,20 @@ type Screen = {
 	kindButtons: { [string]: GuiButton },
 	resetLabel: TextLabel?,
 	resetText: string?,
+	-- Cantin (10/12, AdminProdSafety) : bandeau de contexte, liste des événements, éléments cachés par les règles de la
+	-- PROD (avec leur Visible d'avant, rendu quand les règles tombent).
+	bar: Bar?,
+	events: List?,
+	ruleHidden: { [GuiObject]: boolean },
+}
+
+-- Bandeau de contexte (ContextBar de Clément, sinon le repli gris construit ici).
+type Bar = {
+	frame: GuiObject,
+	env: TextLabel?,
+	scope: TextLabel?,
+	target: TextLabel?,
+	avatar: ImageLabel?,
 }
 
 local SCREEN = "UI_Admin"
@@ -157,6 +177,199 @@ local function targetOrNil(): Player?
 		return chosen
 	end
 	return nil
+end
+
+------------------------------------------------------------------------------
+-- Sûreté en PROD (Cantin, 10/12 ; Features.AdminProdSafety, Config/Admin.ProdSafety) : le serveur pose sur l'admin
+-- l'environnement (EnvAttribute, texte) et les règles de la PROD (RulesAttribute) ; le client ne fait que les montrer
+-- (bandeau) et cacher les boutons que le serveur refuserait. Attributs absents (interrupteur coupé) : rien ne change.
+------------------------------------------------------------------------------
+
+local SAFETY = Admin.ProdSafety
+local BAR_HEIGHT = 40 -- V0 : hauteur du repli gris du bandeau (px)
+local AVATAR_SIZE = 36 -- V0 : côté de l'avatar du repli (px)
+
+local function contextEnv(): string?
+	local env = localPlayer:GetAttribute(SAFETY.EnvAttribute)
+	return if type(env) == "string" then env else nil
+end
+
+local function prodRules(): boolean
+	return localPlayer:GetAttribute(SAFETY.RulesAttribute) == true
+end
+
+-- Ce que le serveur permettrait en PROD (pour l'affichage seulement : le serveur reste seul juge).
+local function prodAllows(commandId: string, text: string?): boolean
+	if table.find(SAFETY.Allowed, commandId) == nil then
+		return false
+	end
+	if commandId == "StartEvent" then
+		return text ~= nil and (text == Admin.StopLiveEvent or LiveEvents.ById[text] ~= nil)
+	end
+	return true
+end
+
+local function labelIn(root: Instance, name: string): TextLabel?
+	local found = Find.path(root, name)
+	return if found and found:IsA("TextLabel") then found :: TextLabel else nil
+end
+
+-- ContextBar de Clément (EnvLabel, ScopeLabel, TargetNameLabel, TargetAvatar), sinon un repli gris construit ici, en bas
+-- de l'écran (au-dessus du reste de UI_Admin), aux mêmes noms.
+local function contextBar(gui: ScreenGui): Bar
+	local existing = Find.path(gui, "ContextBar")
+	if existing and existing:IsA("GuiObject") then
+		local avatar = Find.path(existing, "TargetAvatar")
+		return {
+			frame = existing :: GuiObject,
+			env = labelIn(existing, "EnvLabel"),
+			scope = labelIn(existing, "ScopeLabel"),
+			target = labelIn(existing, "TargetNameLabel"),
+			avatar = if avatar and avatar:IsA("ImageLabel") then avatar :: ImageLabel else nil,
+		}
+	end
+	local frame = Instance.new("Frame")
+	frame.Name = "ContextBar"
+	frame.AnchorPoint = Vector2.new(0.5, 1)
+	frame.Position = UDim2.new(0.5, 0, 1, -8)
+	frame.Size = UDim2.new(0.6, 0, 0, BAR_HEIGHT)
+	frame.ZIndex = 10
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.VerticalAlignment = Enum.VerticalAlignment.Center
+	layout.Padding = UDim.new(0.01, 0)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = frame
+	local avatar = Instance.new("ImageLabel")
+	avatar.Name = "TargetAvatar"
+	avatar.Size = UDim2.new(0, AVATAR_SIZE, 0, AVATAR_SIZE)
+	avatar.LayoutOrder = 1
+	avatar.ZIndex = 10
+	avatar.Parent = frame
+	local function label(name: string, order: number): TextLabel
+		local made = Instance.new("TextLabel")
+		made.Name = name
+		made.Size = UDim2.new(0.3, 0, 1, 0)
+		made.LayoutOrder = order
+		made.TextScaled = true
+		made.BackgroundTransparency = 1
+		made.ZIndex = 10
+		made.Text = ""
+		made.Parent = frame
+		return made
+	end
+	local bar: Bar = {
+		frame = frame,
+		env = label("EnvLabel", 2),
+		scope = label("ScopeLabel", 3),
+		target = label("TargetNameLabel", 4),
+		avatar = avatar,
+	}
+	frame.Parent = gui
+	return bar
+end
+
+local thumbnails: { [number]: string } = {}
+
+local function updateBar(current: Screen)
+	local env = contextEnv()
+	local bar = current.bar
+	if env == nil then
+		-- Interrupteur coupé : pas de bandeau (celui de Clément, s'il existe, est caché).
+		local frame = if bar then bar.frame else Find.path(current.gui, "ContextBar")
+		if frame and frame:IsA("GuiObject") then
+			frame.Visible = false
+		end
+		return
+	end
+	if bar == nil then
+		bar = contextBar(current.gui)
+		current.bar = bar
+	end
+	local shown = bar :: Bar
+	shown.frame.Visible = true
+	if shown.env then
+		shown.env.Text = `Game: {env}`
+	end
+	local count = #Players:GetPlayers()
+	if shown.scope then
+		shown.scope.Text = `This server · {count} player{if count == 1 then "" else "s"}`
+	end
+	local chosen = targetOrNil() or localPlayer
+	if shown.target then
+		shown.target.Text = `Target: @{chosen.Name}{if chosen == localPlayer then " (you)" else ""}`
+	end
+	local avatar = shown.avatar
+	if avatar then
+		local userId = chosen.UserId
+		local cached = thumbnails[userId]
+		avatar.Image = cached or ""
+		if cached == nil then
+			task.spawn(function()
+				local ok, image = pcall(function(): any
+					return Players:GetUserThumbnailAsync(userId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size48x48)
+				end)
+				if ok and type(image) == "string" then
+					thumbnails[userId] = image
+					if (targetOrNil() or localPlayer).UserId == userId then
+						avatar.Image = image
+					end
+				end
+			end)
+		end
+	end
+end
+
+local refreshChoices: (Screen) -> ()
+
+-- Cache (PROD) ou rend (sinon) un élément selon les règles ; garde son Visible d'avant.
+local function ruleHide(current: Screen, object: Instance?, hide: boolean)
+	if object == nil or not object:IsA("GuiObject") then
+		return
+	end
+	local gui = object :: GuiObject
+	local saved = current.ruleHidden[gui]
+	if hide then
+		if saved == nil then
+			current.ruleHidden[gui] = gui.Visible
+		end
+		gui.Visible = false
+	elseif saved ~= nil then
+		current.ruleHidden[gui] = nil
+		gui.Visible = saved
+	end
+end
+
+local function applyRules(current: Screen)
+	local rules = prodRules()
+	local gui = current.gui
+	for _, row in ROWS do
+		ruleHide(current, Find.path(gui, row.button), rules and not prodAllows(row.command))
+	end
+	for _, info in KINDS do
+		ruleHide(current, current.kindButtons[info.button], rules and not prodAllows(info.command))
+	end
+	ruleHide(current, Find.path(gui, "ResetProfileButton"), rules and not prodAllows("ResetProfile"))
+	ruleHide(current, Find.path(gui, "ForceSection.ForceButton"), rules and not prodAllows("ForceNextUnbox"))
+	ruleHide(current, Find.path(gui, "ForceSection.ClearButton"), rules and not prodAllows("ForceNextUnbox"))
+	local events = current.events
+	if events then
+		for _, copy in events.copies do
+			local id = copy:GetAttribute("EntryId")
+			ruleHide(current, copy, rules and not prodAllows("StartEvent", if type(id) == "string" then id else nil))
+		end
+	end
+	-- Sorte de GiveSection refusée en PROD : retour à la première sorte permise.
+	if rules and not prodAllows(KINDS[kindIndex].command) then
+		for index, info in KINDS do
+			if prodAllows(info.command) then
+				kindIndex = index
+				choiceId = nil
+				refreshChoices(current)
+				break
+			end
+		end
+	end
 end
 
 local function send(commandId: string, value: number?, text: string?, text2: string?)
@@ -263,9 +476,10 @@ refreshPlayers = function(current: Screen)
 	end, function(id: string)
 		chooseTarget(current, id)
 	end)
+	updateBar(current) -- 10/12 : cible et nombre de joueurs du bandeau
 end
 
-local function refreshChoices(current: Screen)
+refreshChoices = function(current: Screen)
 	local kind = KINDS[kindIndex]
 	for index, info in KINDS do
 		local button = current.kindButtons[info.button]
@@ -516,6 +730,9 @@ local function bind(gui: ScreenGui)
 		kindButtons = {},
 		resetLabel = if resetLabel and resetLabel:IsA("TextLabel") then resetLabel :: TextLabel else nil,
 		resetText = nil,
+		bar = nil,
+		events = nil,
+		ruleHidden = {},
 	}
 	current.resetText = if current.resetLabel then current.resetLabel.Text else nil
 	screen = current
@@ -614,7 +831,8 @@ local function bind(gui: ScreenGui)
 
 	bindTabs(current, gui)
 
-	fill(current, listOf(gui, "EventList.Template"), AdminLists.Entries("Events"), function(_id: string): boolean
+	current.events = listOf(gui, "EventList.Template")
+	fill(current, current.events, AdminLists.Entries("Events"), function(_id: string): boolean
 		return false
 	end, function(id: string)
 		send("StartEvent", nil, id)
@@ -662,6 +880,7 @@ local function bind(gui: ScreenGui)
 	end))
 	refreshPlayers(current)
 	refreshChoices(current)
+	applyRules(current) -- 10/12 (AdminProdSafety) : boutons refusés en PROD cachés
 end
 
 local function open()
@@ -744,6 +963,16 @@ function AdminController.Start()
 		end)
 	end
 	localPlayer:GetAttributeChangedSignal(ADMIN_ATTRIBUTE):Connect(showButton)
+	-- Cantin (10/12, AdminProdSafety) : environnement ou règles changés par le serveur (simulation posée ou retirée).
+	local function onContext()
+		local current = screen
+		if current then
+			updateBar(current)
+			applyRules(current)
+		end
+	end
+	localPlayer:GetAttributeChangedSignal(SAFETY.EnvAttribute):Connect(onContext)
+	localPlayer:GetAttributeChangedSignal(SAFETY.RulesAttribute):Connect(onContext)
 
 	local playerGui = localPlayer:WaitForChild("PlayerGui")
 	playerGui.ChildAdded:Connect(function(child: Instance)

@@ -1250,6 +1250,16 @@ local Features = {
 	AdminForceUnbox = false,
 	-- a527 : la même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
 	AdminForceUnboxDev = true,
+	-- Cantin (10/12, avant la sortie V1) : panneau admin sûr en PROD (Config/Admin.ProdSafety, AdminService,
+	-- AdminController) : bandeau de contexte dans UI_Admin (environnement dit par le serveur, portée, cible) ; sur un
+	-- serveur PROD (ou simulé : attribut AdminSimulateEnv = "PROD" de ServerScriptService), commandes de test refusées
+	-- par le serveur et cachées à l'écran ; journal durable des commandes en PROD réelle (DataStore AdminLog_v1, groupé
+	-- et borné). Lu à chaque commande. Interrupteur PROD (partout) : false (règle C2 : pas encore de test humain) ;
+	-- false = le panneau exactement comme avant (aucun bandeau, aucun refus de plus, aucune écriture).
+	AdminProdSafety = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev) : bandeau visible ; règles
+	-- de la PROD seulement en simulation (DEV, TEST et Studio : rien ne change sinon).
+	AdminProdSafetyDev = true,
 	-- L-539 (Clément, 28/11 : « Oui, validé ») : tapis Casino, PLOT_Treadmill_Casino, ajouté à la fin de
 	-- Config/Upgrades.TreadmillVariants (MachineVariantService), avec ses rouleaux, son levier et sa lueur en course
 	-- (Config/TreadmillFX.Casino, TreadmillFxController). Lu au chargement de Config/Upgrades : pris au prochain serveur.
