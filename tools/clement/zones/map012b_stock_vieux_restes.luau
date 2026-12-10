@@ -52,6 +52,8 @@ for _, c in ipairs(cibles) do
 	for _, d in ipairs(all) do
 		if d:IsA("BasePart") then n += 1 end
 		if d:IsA("LuaSourceContainer") then scripts += 1 end
+		-- 10/12 (MAP-012d) : un portail sans tag mais nomme ZoneGate_N ou NightPatrol_* bloque aussi
+		if d.Name:match("^ZoneGate_%d$") or d.Name:match("^NightPatrol_") then bloque = true; lines(out, "ARRET : " .. c.nom .. " contient " .. d:GetFullName()) end
 		for _, t in ipairs(CS:GetTags(d)) do tags[t] = (tags[t] or 0) + 1 end
 	end
 	local ts: {string} = {}
