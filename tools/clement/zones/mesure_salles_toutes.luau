@@ -101,6 +101,13 @@ local function mesurer(e)
 		solSource = "dessus de Floor"
 	end
 	local zPlan = win.Position.Z + s * DECALAGE_AVANT
+	-- MAP-026 : navires de la zone 2. Leur Window est posee 1,295 plus loin que le verre d'origine de la coque ; le plan avant de la salle est la face
+	-- interieure des Mur_Devant_* (Salle_Z2/Murs), pas Window + 1,125. Sans ces murs (zones 1, 3, 4), rien ne change.
+	local mdev = m:FindFirstChild("Mur_Devant_G", true)
+	if mdev and mdev:IsA("BasePart") then
+		zPlan = mdev.Position.Z + s * (mdev.Size.Z / 2)
+		note(("   Plan avant : face interieure de Mur_Devant_G (z %s) au lieu de Window + 1,125."):format(f(zPlan)))
+	end
 	note(("   Window : centre (%s, %s, %s), %s x %s x %s ; sens du fond %s z ; centre de salle x %s (%s) ; dessus du sol y %s (%s) ; plan avant z %s."):format(
 		f(win.Position.X), f(win.Position.Y), f(win.Position.Z), f(vL), f(vH), f(wz1 - wz0), s > 0 and "+" or "-", f(xC),
 		(floor and "Floor") or "Window", f(solTop), solSource, f(zPlan)))
