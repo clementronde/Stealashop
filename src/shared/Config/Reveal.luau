@@ -254,6 +254,30 @@ local Reveal = {
 			{ Yaw = 85, Lift = 2 },
 		},
 	},
+	-- Cantin 10/12 (Supérette, rayons serrés ; remplace AisleCamera, refusé : « reviens comme avant […] l'écran recule
+	-- comme il était à la base, mais tu caches l'étagère qui bloque le visuel de l'animation ») : Features.UnboxHideShelves
+	-- / UnboxHideShelvesDev, Reveal/HideShelves (la règle « qu'est-ce qu'une étagère » est dans son en-tête). Chez
+	-- l'ouvreur, la caméra de l'ouverture (et de la révélation hors rig CAM_Reveal) garde sa place d'avant ; les meubles du
+	-- magasin entre elle et la scène sont cachés en entier, en local, avec un fondu, puis rendus exactement. Studs, s.
+	HideShelves = {
+		FadeIn = 0.2, -- V0 : fondu d'entrée (s)
+		FadeOut = 0.3, -- V0 : fondu de sortie (s), aussi sur une fin interrompue
+		Radius = 1, -- V0 : demi-largeur de la boîte du balayage le long de chaque ligne caméra → scène
+		StopShort = 1, -- V0 : le balayage s'arrête à cette distance du point à voir (le rayon d'où vient le colis : jamais)
+		FloorSkin = 0.5, -- V0 : une pièce dont le haut est à moins de cela au-dessus du sol est du sol (jamais cachée)
+		StandReach = 1.5, -- V0 : un meuble est posé au sol : le bas de sa boîte à moins de cela au-dessus du sol
+		MaxHeight = 12, -- V0 : hauteur d'un meuble au plus (la salle de la zone 1 : 23,4 ; murs, plafond : jamais)
+		MaxLength = 44, -- V0 : plus grand côté au sol d'un meuble au plus (rangées de 40 de MAP-028 ; murs : jamais)
+		MaxParts = 600, -- V0 : pièces d'un meuble au plus
+		MaxSiblings = 1500, -- V0 : règle 2 (pièces sœurs qui se touchent) seulement sous un parent d'au plus autant d'enfants
+		Touch = 0.05, -- V0 : écart (studs) sous lequel deux pièces sœurs se touchent (règle 2)
+		DecorMargin = 0.75, -- V0 : décor posé sur le meuble : entièrement dans sa boîte élargie de cela
+		MaxUnits = 6, -- V0 : meubles cachés au plus par ouverture
+		-- Jamais cachés, ni ce qui les contient : pièces du contrat du magasin (Contract/Models), et objets tagués (colis
+		-- et objets des rayons, rayons d'évènement).
+		Protected = { "Window", "WindowFractured", "Shutter", "Door", "Bounds", "SignPart" },
+		Tags = { "ShelfBox", "ShelfItem", "EventShelf" },
+	},
 }
 
 export type Reveal = typeof(Reveal)

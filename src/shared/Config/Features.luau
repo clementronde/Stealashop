@@ -769,6 +769,15 @@ local Features = {
 	UnboxAisleCamera = false,
 	-- Cantin (10/12) : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
 	UnboxAisleCameraDev = false, -- Cantin 10/12 : coupé (la caméra changée met le perso contre une étagère) ; remplacé par le masquage des étagères
+	-- Cantin (10/12, Supérette : « reviens comme avant […] l'écran recule comme il était à la base, mais tu caches
+	-- l'étagère qui bloque le visuel de l'animation ») : chez l'ouvreur, la caméra de l'ouverture et de la révélation garde
+	-- sa place d'avant (plus collée devant le rayon d'en face) et les meubles du magasin qui coupent la vue, du côté de la
+	-- caméra, sont cachés en entier, en local, avec un fondu, puis rendus exactement à la fin (Reveal/HideShelves,
+	-- Config/Reveal.HideShelves). Lu au début de chaque ouverture (Reveal/Unbox.Begin). Interrupteur PROD (partout) :
+	-- false (règle C2) ; false = la caméra d'avant, exactement (rapprochée devant le meuble, ou 12 pièces cachées au plus).
+	UnboxHideShelves = false,
+	-- Cantin (10/12) : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
+	UnboxHideShelvesDev = true,
 	-- L-601 (Clément 02/12 : « la boîte doit être proportionnelle à l'item ») : avec l'espacement v2 (UnboxSpacingV2), le
 	-- colis grossi de l'ouverture vise la taille de l'objet qui en sort (plus grand côté à sa taille de révélation ×
 	-- Config/Unbox.New.BoxFit.Ratio), jamais plus gros qu'avant ni plus petit que le colis du rayon (Reveal/Unbox.growTarget).

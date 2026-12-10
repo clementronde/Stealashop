@@ -143,6 +143,18 @@ local SmokeClear: any = (function(): any
 	local ok, result = pcall(require, module :: any)
 	return if ok and type(result) == "table" then result else nil
 end)()
+-- Cantin 10/12 (Features.UnboxHideShelves) : la caméra garde sa place, les meubles qui coupent la vue sont cachés en
+-- local (Reveal/HideShelves) ; absent : rien (la caméra d'avant).
+local HideShelves: any = (function(): any
+	local found, module = pcall(function(): any
+		return script.Parent:FindFirstChild("HideShelves")
+	end)
+	if not found or module == nil then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 -- a491 (L-429 point 2, Features.BiggerTrophies / BiggerTrophiesDev) : hauteur du colis de l'ouverture au départ
 -- (Config/DisplaySize.Trophies.OpenBoxHeight) ; nil = la hauteur de son modèle, comme avant. Module facultatif (bancs).
 local OPEN_BOX_HEIGHT: number? = nil
@@ -394,6 +406,10 @@ export type State = {
 	baseFov: number?,
 	seeThrough: { Instance }, -- pièces rendues transparentes devant la caméra
 	ignored: { Instance }, -- pièces invisibles que la caméra traverse
+	-- Cantin 10/12 (Features.UnboxHideShelves) : shelves : session de Reveal/HideShelves (ouvreur ; nil : coupé, la caméra
+	-- d'avant) ; shelfSkip : meubles cachés ou à cacher, que les rayons de la caméra traversent (pendant Unbox.Clear).
+	shelves: any?,
+	shelfSkip: { Instance }?,
 	-- Étiquette, contour, arêtes… du vrai colis, éteints tant que la scène dure (a421 : tout ce que muteRule connaît,
 	-- valeur d'avant gardée et remise à la fin) ; shelfAdded : ce qui y arrive pendant la scène.
 	muted: { [Instance]: Muted },
@@ -695,6 +711,12 @@ local function excluded(state: State?, ctx: Context): { Instance }
 		end
 		for _, inst in state.ignored do
 			table.insert(list, inst)
+		end
+		local skip = state.shelfSkip -- Cantin 10/12 (UnboxHideShelves) : pendant Unbox.Clear seulement ; nil : comme avant
+		if skip then
+			for _, inst in skip do
+				table.insert(list, inst)
+			end
 		end
 	end
 	return list
@@ -3054,11 +3076,36 @@ local function clearLine(state: State, from: Vector3, focus: Vector3): Vector3
 	return from
 end
 
+-- Cantin 10/12 (UnboxHideShelves) : points que la caméra doit voir : le point visé, le milieu du colis, le torse du perso.
+local function viewTargets(state: State, focus: Vector3): { Vector3 }
+	local targets = { focus, (state.base.Position + boxTop(state)) / 2 }
+	local torso = torsoOf(state)
+	if torso then
+		table.insert(targets, torso)
+	end
+	return targets
+end
+
 function Unbox.Clear(state: State, from: Vector3, focus: Vector3): Vector3
 	if not state.ctx.Opener or state.destroyed then
 		return from
 	end
-	return roomy(state, clearLine(state, from, focus), focus)
+	local shelves = state.shelves
+	if shelves == nil or HideShelves == nil then
+		return roomy(state, clearLine(state, from, focus), focus)
+	end
+	-- Cantin 10/12 (Features.UnboxHideShelves, Reveal/HideShelves) : la caméra garde sa place d'avant (`from`) : les
+	-- meubles du magasin qui coupent la vue depuis là (et celui juste derrière elle, Room) sont traversés par clearLine
+	-- et roomy (ni rapprochée devant eux, ni pièce cachée une à une), puis ceux de la vue sont cachés en entier depuis
+	-- la place retenue (un mur, jamais caché, peut encore rapprocher la caméra : seuls les meubles entre elle et la
+	-- scène le sont alors).
+	local targets = viewTargets(state, focus)
+	local okLook, skip = pcall(HideShelves.Look, shelves, from, targets, CAM.Room)
+	state.shelfSkip = if okLook and type(skip) == "table" then skip else nil
+	local cam = roomy(state, clearLine(state, from, focus), focus)
+	state.shelfSkip = nil
+	pcall(HideShelves.Claim, shelves, cam, targets)
+	return cam
 end
 
 -- Caméra de l'ouvreur pendant l'ouverture : côté allée, le colis et le perso de profil.
@@ -3305,6 +3352,8 @@ function Unbox.Begin(ctx: Context): State
 		baseFov = nil,
 		seeThrough = {},
 		ignored = {},
+		shelves = nil,
+		shelfSkip = nil,
 		muted = {},
 		shelfAdded = nil,
 		recoilLeft = 0,
@@ -3396,6 +3445,16 @@ function Unbox.Begin(ctx: Context): State
 	end
 	buildBoard(state)
 	placeCharacter(state)
+	if ctx.Opener and HideShelves ~= nil and featureOn("UnboxHideShelves") then
+		-- Cantin 10/12 (Reveal/HideShelves) : meubles du magasin de l'ouverture seulement ; jamais le colis (sa copie, le
+		-- vrai), ni un personnage, ni un meuble qui contiendrait le pied du colis ou le perso.
+		local keep = { point + UP * 0.5 }
+		for _, stand in state.stands do -- places Side et Other du perso
+			table.insert(keep, stand.Position)
+		end
+		local ok, session = pcall(HideShelves.New, { store = ctx.Store, floorY = point.Y, keep = keep, exclude = excluded(nil, ctx) })
+		state.shelves = if ok then session else nil
+	end
 	local pick, resume = ctx.Pick, ctx.Resume
 	if pick ~= nil then
 		-- L-604 : scène de crochetage : le compteur part de ×1 (buildBoard) et monte tout de suite à la luck de base de
@@ -3987,6 +4046,12 @@ function Unbox.Release(state: State, soft: boolean?): ScreenFade?
 		return nil
 	end
 	state.released = true
+	local shelves = state.shelves
+	if shelves ~= nil and HideShelves ~= nil then
+		-- Cantin 10/12 (UnboxHideShelves) : fin normale ou interrompue, les meubles cachés reviennent en fondu (FadeOut),
+		-- exactement à leur état d'avant ; une nouvelle ouverture qui les cache reprend où le fondu en est.
+		pcall(HideShelves.Release, shelves)
+	end
 	if not state.ctx.Opener then
 		return nil
 	end
@@ -4108,6 +4173,8 @@ function Unbox.GetState(state: State): { [string]: any }
 		Zoom = state.zoom.value,
 		Edge = state.edge.value,
 		SeeThrough = #state.seeThrough,
+		-- Cantin 10/12 (UnboxHideShelves) : meubles cachés par cette ouverture (nil : coupé).
+		Shelves = if state.shelves and HideShelves then HideShelves.GetState(state.shelves).Units else nil,
 		Muted = countOf(state.muted), -- a421 : éteints sur le vrai colis
 		Junk = #state.junk,
 		Board = state.board,
