@@ -132,8 +132,10 @@ local List: { ZoneBase } = {
 		Index = 4,
 		Theme = "Jewelry",
 		City = "LOS ANGELES",
-		Stores = { "Jewelry", "Watches & Clocks" },
-		StoreIds = { "Bijouterie", "Horlogerie" },
+		-- L-717 (Clément, 10/12) : zone 4 Préhistoire portée dans la vraie map (STORE_Z4_MammothMart, STORE_Z4_RexCo). Noms
+		-- affichés : les enseignes de Clément (MAMMOTH MART, REX & CO.) ; Theme et City (bandeau d'entrée) gardés (Cantin).
+		Stores = { "Mammoth Mart", "Rex & Co." },
+		StoreIds = { "MammothMart", "RexCo" },
 		SpeedRequired = 3_000_000,
 		Kit = { "Hammer", "Lightning" },
 		ReturnDistance = 450,
@@ -143,8 +145,10 @@ local List: { ZoneBase } = {
 		Index = 5,
 		Theme = "Gallery",
 		City = "PARIS",
-		Stores = { "Art Gallery", "Antiques" },
-		StoreIds = { "GalerieDArt", "Antiquaire" },
+		-- L-718 (Clément, 10/12) : zone 5 Espace posée dans la vraie map (STORE_Z5_UfoMart, STORE_Z5_Lab51). Noms affichés :
+		-- V0 du code (enseignes en symboles, sans lettres) ; Theme et City gardés (Cantin).
+		Stores = { "UFO Mart", "Lab 51" },
+		StoreIds = { "UfoMart", "Lab51" },
 		SpeedRequired = 100_000_000,
 		Kit = { "Sledgehammer", "Plasma" },
 		ReturnDistance = 625,
@@ -154,8 +158,10 @@ local List: { ZoneBase } = {
 		Index = 6,
 		Theme = "Bank",
 		City = "NEW YORK",
-		Stores = { "Bank", "Vault" },
-		StoreIds = { "Banque", "SalleDesCoffres" },
+		-- L-719 (Clément, 10/12) : zone 6 Grèce antique posée dans la vraie map (STORE_Z6_Olympus, STORE_Z6_Sparte). Noms
+		-- affichés : V0 du code (enseignes en symboles, sans lettres) ; Theme et City gardés (Cantin).
+		Stores = { "Olympus", "Sparta" },
+		StoreIds = { "Olympus", "Sparte" },
 		SpeedRequired = 3_000_000_000,
 		Kit = { "AngleGrinder", "Royal" },
 		ReturnDistance = 825,
