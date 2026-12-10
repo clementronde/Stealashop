@@ -17,6 +17,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local CollectionService = game:GetService("CollectionService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -26,6 +27,7 @@ local ATTRIBUTE = "StealthStore" -- StoreHeistService.Stealth.Attribute
 local PROTECTED_ATTRIBUTE = "RevealProtected" -- Shared/ShelfOpenState.ProtectedAttribute
 local CARRYING_ATTRIBUTE = "Carrying" -- CarryService, sur le Player (rareté de l'objet porté)
 local LIGHT_ON_CARRY_SWITCH = "StealthLightOnCarry"
+local ZONE_DIM_SWITCH = "StealthZoneDim"
 local EFFECT_NAME = "StealthDarkness"
 
 local player = Players.LocalPlayer
@@ -43,6 +45,35 @@ end
 
 -- Cantin (05/12, cône de lumière : Features.GuardLightCone) : image plus sombre, Config/Guards.LightCone.Darkness au lieu
 -- des valeurs de Stealth.Darkness (fondus inchangés) ; interrupteur coupé : comme avant. Lu à l'entrée.
+-- Cantin (10/12, Features.StealthZoneDim) : « zone pirate, assombrissement réduit d'environ 20 % ». Facteur d'intensité
+-- de Guards.Stealth.DarknessByZone[zone] (absent ou zone inconnue : 1) ; la zone du magasin d'entrée (attribut
+-- StealthStore = son StoreId, le nom du modèle) vient de l'attribut Zone du NPCStore de ce nom, à défaut de « STORE_Z<n>_ ».
+local function zoneFactor(): number
+	local okOn, on = pcall(function(): boolean
+		local module = Shared:FindFirstChild("LiveFeatures")
+		local live = if module and module:IsA("ModuleScript") then (require(module) :: any) else nil
+		return live ~= nil and live.On(ZONE_DIM_SWITCH) == true
+	end)
+	local stealth = (Guards :: any).Stealth
+	local byZone = if stealth then stealth.DarknessByZone else nil
+	local storeId = player:GetAttribute(ATTRIBUTE)
+	if not (okOn and on == true) or type(byZone) ~= "table" or type(storeId) ~= "string" or storeId == "" then
+		return 1
+	end
+	local zone: any = nil
+	for _, store in CollectionService:GetTagged("NPCStore") do
+		if store.Name == storeId then
+			zone = store:GetAttribute("Zone")
+			break
+		end
+	end
+	if type(zone) ~= "number" then
+		zone = tonumber(string.match(storeId, "^STORE_Z(%d+)_"))
+	end
+	local factor = if type(zone) == "number" then byZone[zone] else nil
+	return if type(factor) == "number" and factor >= 0 and factor <= 1 then factor else 1
+end
+
 local function darkTarget(c: any): { [string]: any }
 	local source = c
 	local okCone, cone = pcall(function(): any
@@ -53,11 +84,20 @@ local function darkTarget(c: any): { [string]: any }
 	if okCone and cone ~= nil then
 		source = cone
 	end
+	local k = zoneFactor()
+	if k == 1 then
+		return {
+			Brightness = source.Brightness,
+			Contrast = source.Contrast,
+			Saturation = source.Saturation,
+			TintColor = source.TintColor,
+		}
+	end
 	return {
-		Brightness = source.Brightness,
-		Contrast = source.Contrast,
-		Saturation = source.Saturation,
-		TintColor = source.TintColor,
+		Brightness = source.Brightness * k,
+		Contrast = source.Contrast * k,
+		Saturation = source.Saturation * k,
+		TintColor = Color3.new(1, 1, 1):Lerp(source.TintColor, k),
 	}
 end
 

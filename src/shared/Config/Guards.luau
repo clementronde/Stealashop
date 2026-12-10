@@ -180,6 +180,10 @@ local Guards = {
 			FadeIn = 1.5, -- s, à l'entrée
 			FadeOut = 0.6, -- s, à la sortie, la capture ou la réapparition
 		},
+		-- Cantin (10/12, Features.StealthZoneDim) : facteur d'intensité de l'image assombrie par zone du magasin d'entrée (Stealth.Darkness et
+		-- LightCone.Darkness : luminosité, contraste, saturation × facteur, teinte ramenée de (1 − facteur) vers le blanc ; fondus
+		-- inchangés). Zone absente = 1. Zone 2 (pirate, « vraiment sombre de base ») : 0,8 = 20 % moins fort.
+		DarknessByZone = { [2] = 0.8 },
 	},
 
 	-- Cantin (05/12 : « il faut que le vigile ait une vraie lampe torche lorsqu'il patrouille » ; Features.GuardFlashlight /

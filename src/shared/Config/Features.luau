@@ -1447,6 +1447,13 @@ local Features = {
 	StealthLightOnCarry = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	StealthLightOnCarryDev = true,
+	-- Cantin (10/12 : « dans la zone pirate, réduis l'assombrissement quand on rentre dans le magasin d'environ 20 % ») :
+	-- l'image assombrie du joueur entré (StealthController) est multipliée par Config/Guards.Stealth.DarknessByZone[zone du
+	-- magasin] (zone 2 : 0,8) ; les autres zones ne changent pas. Client seulement, lu à l'entrée (Shared/LiveFeatures).
+	-- Éteint en PROD (décision C2) ; false = même image dans toutes les zones, comme avant.
+	StealthZoneDim = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	StealthZoneDimDev = true,
 	-- Cantin (06/12, audit L-566) : les effets d'aura et de trail (copies des FX_Aura_* / FX_Trail_* de Clément, pièces
 	-- WeldTo, aura et trail V0) ne sont plus clonés par le serveur sur le personnage (ils passaient par le réseau pour
 	-- tous les joueurs, même lointains) : chaque client les construit lui-même (CosmeticFxController, Shared/CosmeticFx,
