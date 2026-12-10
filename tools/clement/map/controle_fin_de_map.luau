@@ -41,11 +41,14 @@ end
 
 -- 0. tags hors de Workspace
 local function inWs(i) return i:IsDescendantOf(workspace) end
+-- modele que le code clone (boutique du joueur) : ses tags sont voulus, ignores ici (note pour Ironix par le Chef)
+local PLOT_SHOP = game:GetService("ReplicatedStorage"):FindFirstChild("Assets") and game.ReplicatedStorage.Assets:FindFirstChild("Plots") and game.ReplicatedStorage.Assets.Plots:FindFirstChild("PLOT_Shop")
+local function ignore(i) return PLOT_SHOP ~= nil and (i == PLOT_SHOP or i:IsDescendantOf(PLOT_SHOP)) end
 do
 	local hors = {}
 	for _, tg in { "NPCStore", "ZoneGate", "NightWall", "NightPatrol", "SafeZone", "PlayerPlot", "Treadmill", "TruckSpawn" } do
 		local n = 0
-		for _, i in CS:GetTagged(tg) do if not inWs(i) then n += 1 end end
+		for _, i in CS:GetTagged(tg) do if not inWs(i) and not ignore(i) then n += 1 end end
 		if n > 0 then hors[#hors + 1] = ("%s %d"):format(tg, n) end
 	end
 	if #hors > 0 then bad("tags du contrat hors de Workspace (sauvegardes) : " .. table.concat(hors, ", ") .. " -> lancer map/retirer_tags_sauvegardes.luau")
