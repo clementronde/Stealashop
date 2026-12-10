@@ -1,5 +1,8 @@
 -- Steal a Shop, chef animation (10/12) : passant pirate de la zone 2 dans le DEV, au même contrat que NPC_Passerby_Z1_01
--- (L-585). En Edit, SANS Play, SANS caméra ; ne touche que ReplicatedStorage/Assets/Passersby/Models (et MapBackups).
+-- (L-585). En Edit, SANS Play, SANS caméra ; ne touche que ReplicatedStorage/Assets/Passersby/Models (et MapBackups), plus un
+-- dossier temporaire Workspace/_TMP_ChefAnim_Z2, effacé à la fin (et au lancement suivant si une erreur l'a laissé).
+-- 10/12 soir : la signature attendue (447991641, relevé du LAB) est écrite dans le script ; DRY_RUN et APPLY s'arrêtent
+-- sans rien ranger si la tenue bâtie dans le DEV ne la reproduit pas.
 -- Méthode : comme le Z1 (tools/clement/pnj_z1_dev_ranger.luau), le modèle est REBÂTI par code. La construction est la même
 -- que celle du prototype validé du LAB (tools/clement/pnj_zones_lab_build.luau, partie « passant pirate », repasses du 01/12
 -- comprises) : rig R15 standard ×1,0 (HumanoidDescription, couleurs par pièce, pas de BodyColors), Humanoid + Animator,
@@ -186,6 +189,16 @@ for _, a in ANIMS do
 	an.AnimationId = "rbxassetid://" .. tostring(a[2])
 	an.Parent = anims
 end
+-- Comme dans le LAB (npc() de pnj_zones_lab_build.luau), le rig est posé dans le Workspace AVANT les accessoires : Roblox
+-- y redimensionne alors les Handle des accessoires et recale leurs pièces (relevé du LAB du 10/12, signature 447991641 :
+-- Bandana 1,18 au lieu de 1,22, Gilet 1,94 × 1,72 au lieu de 2,0 × 1,62, etc.). Bâti hors du Workspace, le modèle n'aurait
+-- pas ces tailles. Dossier temporaire _TMP_ChefAnim_Z2, effacé à la fin (Edit : pas de physique, rien ne tombe).
+local tmpOld = workspace:FindFirstChild("_TMP_ChefAnim_Z2")
+if tmpOld then tmpOld:Destroy() end
+local tmp = Instance.new("Folder")
+tmp.Name = "_TMP_ChefAnim_Z2"
+tmp.Parent = workspace
+rig.Parent = tmp
 -- au sol à y 0, pivot au centre, face -Z (comme NPC_Passerby_Z1_01)
 rig:PivotTo(CFrame.new(0, 4, 0))
 local bcf, bsize = rig:GetBoundingBox()
@@ -223,6 +236,11 @@ accessory(rig, "ACC_Pirate_Gilet", "UpperTorso", "BodyBackAttachment", {
 for _, d in rig:GetDescendants() do
 	if d:IsA("BasePart") then d.Anchored = false end
 end
+-- attendre le redimensionnement des accessoires par Roblox (Handle du bandana : 1,22 -> 1,18), 3 s au plus
+local bandana = rig:FindFirstChild("ACC_Pirate_Bandana")
+local t0 = os.clock()
+while os.clock() - t0 < 3 and bandana and math.abs(bandana.Handle.Size.X - 1.22) < 0.005 do task.wait(0.1) end
+note(`Handle du bandana après pose dans le Workspace : {string.format("%.3f", bandana.Handle.Size.X)} (LAB : 1,18)`)
 
 -- ------------------------------------------------------------------ contrôles (même contrat que le Z1)
 local nScripts, nParts, nAcc = 0, 0, 0
@@ -255,14 +273,19 @@ end
 local z1hum = z1:FindFirstChildOfClass("Humanoid")
 note(`Z1 : Humanoid {z1hum ~= nil}, Animator {z1hum ~= nil and z1hum:FindFirstChildOfClass("Animator") ~= nil}, Animations {z1:FindFirstChild("Animations") ~= nil}, liaisons des accessoires : {joints(z1)}`)
 note(`Z2 : {nParts} pièces, {nAcc} accessoires, 0 script, 5 Animation, liaisons des accessoires : {joints(rig)}`)
-local _, sig = signature(rig)
-note(`signature de la tenue (à comparer au mode LAB_SIGNATURE dans le LAB) : {sig}`)
+local LAB_SIG = 447991641 -- relevé du LAB du 10/12 (anim002_signature_LAB_2026-12-10.txt, 34 lignes)
+local sigText, sig = signature(rig)
+note(`signature de la tenue : {sig} (LAB : {LAB_SIG}) -> {if sig == LAB_SIG then "IDENTIQUE" else "DIFFÉRENTE"}`)
+if sig ~= LAB_SIG then
+	tmp:Destroy()
+	return table.concat(out, "\n") .. "\nARRÊT : la tenue ne reproduit pas le prototype du LAB ; rien n'est rangé. Lignes du DEV :\n" .. sigText
+end
 local pcf = rig:GetPivot()
 note(`pivot {string.format("%.2f, %.2f, %.2f", pcf.X, pcf.Y, pcf.Z)} ; regard {string.format("%.2f, %.2f, %.2f", pcf.LookVector.X, pcf.LookVector.Y, pcf.LookVector.Z)} (Z1 : {string.format("%.2f", z1:GetPivot().Y)} de haut)`)
 
 local existing = Models:FindFirstChild(NAME)
 if MODE == "DRY_RUN" then
-	rig:Destroy()
+	tmp:Destroy()
 	note(if existing then `DRY_RUN : {NAME} existe déjà ; APPLY le sauvegarderait dans MapBackups/2026-12-10_{NAME}_avant puis le remplacerait` else `DRY_RUN : APPLY rangerait {NAME} dans Passersby/Models`)
 	note("DRY_RUN : rien n'a été modifié")
 	return table.concat(out, "\n")
@@ -281,6 +304,9 @@ if existing then
 	note(`ancien {NAME} sauvegardé dans MapBackups/{bname}`)
 end
 rig.Parent = Models
+tmp:Destroy()
+local _, sig2 = signature(rig)
+assert(sig2 == LAB_SIG, `signature changée après le rangement ({sig2}) : à vérifier`)
 assert(z1.Parent == Models, "NPC_Passerby_Z1_01 a bougé : on arrête")
 note(`APPLY : {NAME} rangé dans ReplicatedStorage/Assets/Passersby/Models ; Z1 intact ; save_place puis ContractChecker`)
 return table.concat(out, "\n")
