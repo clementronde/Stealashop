@@ -30,11 +30,23 @@
 -- de l'écran sont cachés, Visible gardé puis remis). Dès que le joueur est poursuivi, à l'image suivante : HeistHint
 -- caché, tout le reste revient (RUN!, bords rouges qui battent : UiFeelController). Sans HeistHint : comme avant.
 --
+-- L-739 (Clément, 10/12 au soir : « retirer l'UI quand on amène un colis dans la safe zone » ; Features.HeistUiSafeHide /
+-- HeistUiSafeHideDev, lu à chaque image pendant un portage) : le joueur local qui porte un objet (attribut Carrying de
+-- CarryService), est passé hors de la zone safe pendant ce portage, puis y entre (Shared/SafeZone, même test que le reste
+-- du jeu) passe « au calme » (StealCalm) : IsChased, GetGuard, GetDistance et IsClose répondent comme hors poursuite,
+-- même si la fin de poursuite du serveur (ChaseState(false), il abandonne à la ligne) n'est pas encore arrivée ; UI_Chase
+-- s'éteint (HeistHint compris). Tout ce qui les lit suit : HUD rendu, battements de cœur, bulle et contour rouge du
+-- vigile, bords rouges, MUS_Chase ; MusicController coupe aussi MUS_Steal. Le calme reste jusqu'à la fin du portage, ou
+-- jusqu'à ce que le joueur, ressorti de la zone safe avec l'objet, soit poursuivi (ChaseState(true) hors zone safe) :
+-- tout revient. Un voleur chez un joueur (portage commencé et resté dans la zone safe) n'est jamais au calme. Rien
+-- n'est envoyé au serveur ; interrupteur coupé ou Shared/SafeZone absent : exactement comme avant.
+--
 -- API (client) :
 --   ChaseController.IsChased() -> boolean
 --   ChaseController.GetGuard() -> Model?       le vigile qui poursuit le joueur local
 --   ChaseController.GetDistance() -> number?   distance au vigile (studs), nil hors poursuite
 --   ChaseController.IsClose() -> boolean       sous HeartbeatDistance (battements de cœur)
+--   ChaseController.StealCalm() -> boolean     L-739 : objet ramené dans la zone safe, UI du vol retirée
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -101,6 +113,14 @@ local hintSaved: { [GuiObject]: boolean } = {} -- Visible d'origine de ce que le
 type ViewApi = { GetOffset: (model: Model?) -> Vector3 }
 local view: ViewApi? = nil
 local viewSearched = false
+-- L-739 : UI du vol retirée dans la zone safe.
+local SAFE_HIDE_SWITCH = "HeistUiSafeHide"
+local CARRYING_ATTRIBUTE = "Carrying" -- CarryService (Id de rareté tant qu'il porte)
+local safeZone: any = nil -- Shared/SafeZone
+local liveFeatures: any = nil -- Shared/LiveFeatures
+local safeSearched = false
+local carryOutside = false -- pendant ce portage, le joueur est passé hors de la zone safe
+local calm = false
 
 -- 12.34 → « 12,3 ».
 local function format(n: number): string
@@ -153,20 +173,97 @@ local function viewOffset(model: Model?): Vector3
 	return if ok and typeof(offset) == "Vector3" then offset else Vector3.zero
 end
 
+-- L-739 : poursuite montée à l'écran (le serveur poursuit, et le joueur n'est pas au calme dans la zone safe).
+local function shown(): boolean
+	return active and not calm
+end
+
 function ChaseController.IsChased(): boolean
-	return active
+	return shown()
 end
 
 function ChaseController.GetGuard(): Model?
-	return if active then guard else nil
+	return if shown() then guard else nil
 end
 
 function ChaseController.GetDistance(): number?
-	return if active then distance else nil
+	return if shown() then distance else nil
 end
 
 function ChaseController.IsClose(): boolean
-	return active and close
+	return shown() and close
+end
+
+function ChaseController.StealCalm(): boolean
+	return calm
+end
+
+-- L-739 : Shared/SafeZone et Shared/LiveFeatures, cherchés une fois (absents des faux arbres des bancs : jamais au calme).
+local function loadSafeHide()
+	if safeSearched then
+		return
+	end
+	safeSearched = true
+	local shared = ReplicatedStorage:FindFirstChild("Shared")
+	local zoneModule = if shared then shared:FindFirstChild("SafeZone") else nil
+	local liveModule = if shared then shared:FindFirstChild("LiveFeatures") else nil
+	if zoneModule and zoneModule:IsA("ModuleScript") then
+		local ok, result = pcall(require, zoneModule)
+		safeZone = if ok and type(result) == "table" and type((result :: any).Contains) == "function" then result else nil
+	end
+	if liveModule and liveModule:IsA("ModuleScript") then
+		local ok, result = pcall(require, liveModule)
+		liveFeatures = if ok and type(result) == "table" and type((result :: any).On) == "function" then result else nil
+	end
+end
+
+local function safeHideOn(): boolean
+	loadSafeHide()
+	local live = liveFeatures
+	if safeZone == nil or live == nil then
+		return false
+	end
+	local ok, on = pcall(live.On, SAFE_HIDE_SWITCH)
+	return ok and on == true
+end
+
+local function setCalm(value: boolean)
+	if calm == value then
+		return
+	end
+	calm = value
+	screenDirty = true
+	if IS_STUDIO then
+		print(if value
+			then "[Poursuite] zone safe avec l'objet : UI du vol retirée (L-739)"
+			else "[Poursuite] UI du vol de retour (L-739)")
+	end
+end
+
+-- L-739, à chaque image : au calme quand le porteur, passé hors de la zone safe pendant ce portage, y entre ; plus au
+-- calme à la fin du portage, ou s'il est poursuivi hors de la zone safe.
+local function stepCalm()
+	if localPlayer:GetAttribute(CARRYING_ATTRIBUTE) == nil or not safeHideOn() then
+		carryOutside = false
+		setCalm(false)
+		return
+	end
+	local root = rootOf(localPlayer.Character)
+	if root == nil then
+		return -- personnage pas encore là : rien ne change
+	end
+	local ok, inside = pcall(safeZone.Contains, root.Position)
+	if not ok then
+		return
+	end
+	if inside ~= true then
+		carryOutside = true
+		if active then
+			setCalm(false)
+		end
+	elseif carryOutside then
+		setCalm(true)
+	end
 end
 
 -- Poursuite ---------------------------------------------------------------------------------
@@ -366,10 +463,11 @@ local function applyScreen()
 	local api = motionApi()
 	local hintObject = chaseScreen:FindFirstChild(hintName, true)
 	local hint: GuiObject? = if hintObject and hintObject:IsA("GuiObject") then hintObject :: GuiObject else nil
-	local sneaking = not active and hint ~= nil and heistRunning()
+	local chased = shown() -- L-739 : pas au calme dans la zone safe
+	local sneaking = not chased and not calm and hint ~= nil and heistRunning()
 	if sneaking and hint then
 		showHintOnly(chaseScreen, hint)
-	elseif active then
+	elseif chased then
 		restoreHint() -- bascule du palier 1 au palier 2 dans la même image
 		if hint then
 			setVisible(hint, false)
@@ -377,7 +475,7 @@ local function applyScreen()
 	elseif not chaseScreen.Enabled then
 		restoreHint()
 	end
-	if active or sneaking then
+	if chased or sneaking then
 		if api then
 			api.Open(chaseScreen) -- déjà ouvert : rien
 		elseif not chaseScreen.Enabled then
@@ -562,6 +660,7 @@ function ChaseController.Start()
 	if character then
 		task.spawn(watchCharacter, character)
 	end
+	RunService.Heartbeat:Connect(stepCalm) -- L-739 (avant l'écran : il s'éteint dans la même image)
 	RunService.Heartbeat:Connect(update)
 	RunService.Heartbeat:Connect(stepScreen)
 

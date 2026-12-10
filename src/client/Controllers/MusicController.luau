@@ -63,6 +63,9 @@
 --      reste ouverte au vol (StealOpen) à PlotHeistRadius studs au plus ;
 --   3. camion ; 4. fond.
 -- Coupée : rien de tout cela, la musique fait exactement comme avant.
+-- L-739 (Features.HeistUiSafeHide / …Dev, décidé par ChaseController.StealCalm) : objet ramené du couloir dans la zone
+-- safe, pas encore posé : MUS_Steal sort comme à l'arrivée (SafeOutTime, fond après SafeReturnDelay) ; MUS_Chase suit
+-- IsChased, déjà faux au calme. Elle revient si le joueur, ressorti avec l'objet, est poursuivi. Coupé : comme avant.
 --
 -- Rien n'est envoyé au serveur. API (client) :
 --   MusicController.GetState() -> { Track, Levels, Event }
@@ -140,6 +143,7 @@ export type State = {
 -- Ce que ce contrôleur utilise de ChaseController.
 type ChaseApi = {
 	IsChased: () -> boolean,
+	StealCalm: (() -> boolean)?, -- L-739 (absent d'un ancien ChaseController : jamais au calme)
 }
 
 -- Ce que ce contrôleur utilise de HeistController (chronos affichés : storeId → endsAt, heure serveur ; InHeist :
@@ -195,6 +199,7 @@ local plotHitIndex: number? = nil -- boutique de joueur frappée en dernier par 
 local plotHitAt = -math.huge -- heure (os.clock) de ce coup
 local carryEndedAt = -1e9 -- heure (os.clock) de la dernière fin de portage
 local securedAt = -2e9 -- heure (os.clock) du dernier ItemSecured (jamais : loin de carryEndedAt)
+local calmWas = false -- L-739 : ChaseController.StealCalm à la vérification précédente
 -- Cantin 08/12 (passe son, Config/Music.SoundPass) :
 local SOUND_PASS: any = (Music :: any).SoundPass -- réglages (absents d'un ancien Config : rien)
 local duckKeys: { [string]: boolean } = {} -- raisons de baisser en cours (Duck)
@@ -461,11 +466,23 @@ local function truckNear(position: Vector3): boolean
 	return false
 end
 
+-- L-739 (Features.HeistUiSafeHide, décidé par ChaseController) : objet ramené du couloir dans la zone safe, pas encore
+-- posé : MUS_Steal se tait. ChaseController absent, ancien ou en erreur : non.
+local function stealCalm(): boolean
+	local api = chase
+	local calmApi = if api then api.StealCalm else nil
+	if calmApi == nil then
+		return false
+	end
+	local ok, result = pcall(calmApi)
+	return ok and result == true
+end
+
 -- Musique d'événement à jouer, dans l'ordre de priorité, et son événement ; nil : le fond.
 local function eventTrack(position: Vector3?): (string?, EventKind?)
 	if STEAL_ON then
 		-- a477 (L-385) : MUS_Steal, puis MUS_Victim, avant tout le reste.
-		if carrying() and not stealBlocked and ensureTrack(STEAL.StealTrack, STEAL_EFFECT) then
+		if carrying() and not stealBlocked and not stealCalm() and ensureTrack(STEAL.StealTrack, STEAL_EFFECT) then
 			return STEAL.StealTrack, STEAL_KIND
 		end
 		local robbed = theft
@@ -494,6 +511,17 @@ end
 -- Boucle ----------------------------------------------------------------------------------------------
 
 local function check()
+	-- L-739 : à l'entrée au calme, MUS_Steal (si elle s'entend) sort comme à l'arrivée : SafeOutTime s, puis le fond
+	-- attend SafeReturnDelay s.
+	local calmNow = STEAL_ON and stealCalm()
+	if calmNow and not calmWas then
+		local track = if STEAL_TRACK then tracks[STEAL_TRACK] else nil
+		if track and track.Level > 0 then
+			stealOutFast = true
+			holdUntil = os.clock() + STEAL.SafeReturnDelay
+		end
+	end
+	calmWas = calmNow
 	local name, kind = eventTrack(localPosition())
 	if kind == nil then
 		-- a477 (L-385 point 5) : arrivée en zone safe, le fond attend SafeReturnDelay s.
