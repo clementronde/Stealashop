@@ -38,7 +38,7 @@ local GameEnv = require(Config.GameEnv)
 export type Gap = { Switch: string, Want: boolean, Have: any, Source: string }
 export type Structure = {
 	NoSwitch: { string }, -- fonctions du profil ou du tableau sans interrupteur dans Config/Features
-	NotInTable: { string }, -- interrupteurs absents du tableau et des exceptions (lus comme en PROD)
+	NotInTable: { string }, -- interrupteurs absents du profil généré (ajoutés après lui) : lus comme en PROD, profil à régénérer
 	DevVariants: number, -- variantes XDev que le profil éteint
 }
 export type Shop = {

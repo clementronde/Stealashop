@@ -5,8 +5,11 @@
 --
 -- Deux profils :
 --   Dev          le DEV habituel : Config/Features tel qu'il est écrit, strictement comme avant (profil par défaut) ;
---   V1Candidate  la configuration prévue pour la sortie de la V1 (Config/LaunchProfile, généré depuis le tableau de
---                lancement) : chaque fonction lue comme la PROD la lirait le jour J, toute variante XDev éteinte.
+--   V1Candidate  la configuration prévue pour la sortie de la V1 (Config/LaunchProfile, généré par
+--                tools/ironix/profil-lancement.pl). Règle de Cantin du 10/12 : « DEV moins les exclusions de Cantin » :
+--                toute fonction allumée dans le DEV (X ou XDev) est allumée, sauf celles que Cantin a exclues
+--                explicitement (et les outils de test coupés pour une raison technique) ; chaque fonction est lue par
+--                son X, toute variante XDev éteinte.
 --                Achats Robux pendant une séance candidate (chef code et Cantin, 07/12 ; Config/ProductIds) :
 --                  - dans Studio : PERMIS. Un achat y est un achat de test (« This is a test purchase », aucun Robux
 --                    pris, ProcessReceipt appelé comme d'habitude) : c'est là que se testent les prix et les achats ;
