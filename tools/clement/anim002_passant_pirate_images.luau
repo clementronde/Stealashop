@@ -1,11 +1,11 @@
--- ANIM-002 (10/12) : images de contrôle du passant pirate, EN EDIT (pas de Play), à rejouer image par image.
--- Généré par StealAShop-Art/Guards/_scripts/passant_pirate_studio_luau.py (poses de passants_data.py, 30 i/s).
--- Rejouable : changer SHOT (1 à 6), lancer, faire la capture d'écran (720 px de haut au moins, visage visible),
--- recommencer. SHOT = 0 : efface la copie et remet la caméra en Fixed. Rien d'autre n'est touché.
+-- ANIM-002 (10/12) : images de contrÃ´le du passant pirate, EN EDIT (pas de Play), Ã  rejouer image par image.
+-- GÃ©nÃ©rÃ© par StealAShop-Art/Guards/_scripts/passant_pirate_studio_luau.py (poses de passants_data.py, 30 i/s).
+-- Rejouable : changer SHOT (1 Ã  6), lancer, faire la capture d'Ã©cran (720 px de haut au moins, visage visible),
+-- recommencer. SHOT = 0 : efface la copie et remet la camÃ©ra en Fixed. Rien d'autre n'est touchÃ©.
 --   1-3 : Walk image 6 (avant, avant gauche, dos)     4-6 : Shout image 8 (avant, avant gauche, dos)
--- L'original (Workspace/_PROTO_PNJ/PROTO_Passant_Pirate) ne bouge pas : cutOutside coupe toute soudure vers l'extérieur
--- avant le PivotTo de la copie, puis un assert vérifie le pivot de l'original (piège des « bras doublés » du 01/12).
--- Jeton LAB demandé au Chef de projet avant de lancer ; une ligne dans docs/claude/journal-studio.md après.
+-- L'original (Workspace/_PROTO_PNJ/PROTO_Passant_Pirate) ne bouge pas : cutOutside coupe toute soudure vers l'extÃ©rieur
+-- avant le PivotTo de la copie, puis un assert vÃ©rifie le pivot de l'original (piÃ¨ge des Â« bras doublÃ©s Â» du 01/12).
+-- Jeton LAB demandÃ© au Chef de projet avant de lancer ; une ligne dans docs/claude/journal-studio.md aprÃ¨s.
 local SHOT = 1
 local MODEL = "PROTO_Passant_Pirate"
 local SHOTS = {
@@ -24,7 +24,7 @@ local function resetCamera()
 end
 if SHOT == 0 then
 	resetCamera()
-	return "copie effacée ; caméra remise en Fixed dans 1 s (vérifier CameraType par inspect_instance)"
+	return "copie effacÃ©e ; camÃ©ra remise en Fixed dans 1 s (vÃ©rifier CameraType par inspect_instance)"
 end
 local shot = assert(SHOTS[SHOT], "SHOT hors liste")
 local src = workspace._PROTO_PNJ[MODEL]
@@ -44,20 +44,32 @@ local m = src:Clone()
 m.Parent = f
 cutOutside(m)
 m:PivotTo(srcPivot * CFrame.new(30, 0, 0))
-assert((src:GetPivot().Position - srcPivot.Position).Magnitude < 1e-3, "l'original a bougé : on arrête")
--- Accessoires : position relative à la partie du corps qui les porte (AccessoryWeld), relevée avant de poser
+assert((src:GetPivot().Position - srcPivot.Position).Magnitude < 1e-3, "l'original a bougÃ© : on arrÃªte")
+-- Accessoires : position relative Ã  la partie du corps qui les porte, relevÃ©e avant de poser. La liaison est soit un
+-- AccessoryWeld (ancien), soit une AccessoryRigidConstraint (10/12 : cas du LAB) ; la piÃ¨ce du corps est celle hors de l'accessoire.
+local function bodyOf(acc)
+	for _, c in acc:GetDescendants() do
+		if c:IsA("JointInstance") then
+			for _, p in {c.Part0, c.Part1} do if p and not p:IsDescendantOf(acc) then return p end end
+		elseif c:IsA("Constraint") and (c:IsA("RigidConstraint") or c.ClassName == "AccessoryRigidConstraint") then
+			for _, a in {c.Attachment0, c.Attachment1} do
+				if a and not a:IsDescendantOf(acc) and a.Parent:IsA("BasePart") then return a.Parent end
+			end
+		end
+	end
+	return nil
+end
 local offs = {}
 for _, acc in m:GetChildren() do
 	if acc:IsA("Accessory") then
-		local w = acc:FindFirstChild("Handle") and acc.Handle:FindFirstChild("AccessoryWeld")
-		local body = w and w.Part1
-		assert(body, "accessoire sans AccessoryWeld : " .. acc.Name)
+		local body = bodyOf(acc)
+		assert(body, "accessoire sans liaison au corps (ni AccessoryWeld ni AccessoryRigidConstraint) : " .. acc.Name)
 		for _, p in acc:GetDescendants() do
 			if p:IsA("BasePart") then offs[p] = {body, body.CFrame:ToObjectSpace(p.CFrame)} end
 		end
 	end
 end
--- En Edit les AnimationConstraint ne bougent pas les pièces : Part1 = Part0 * C0 * pose * C1:Inverse()
+-- En Edit les AnimationConstraint ne bougent pas les piÃ¨ces : Part1 = Part0 * C0 * pose * C1:Inverse()
 local motors = {}
 for _, j in m:GetDescendants() do
 	if j:IsA("Motor6D") and j.Part0 and j.Part1 then motors[j.Part1] = {Part0 = j.Part0, C0 = j.C0, C1 = j.C1}
@@ -81,12 +93,12 @@ for _ = 1, 20 do
 	end
 end
 for p, o in offs do p.CFrame = o[1].CFrame * o[2] end
-assert((src:GetPivot().Position - srcPivot.Position).Magnitude < 1e-3, "l'original a bougé après la pose : on arrête")
+assert((src:GetPivot().Position - srcPivot.Position).Magnitude < 1e-3, "l'original a bougÃ© aprÃ¨s la pose : on arrÃªte")
 local hrp = m.HumanoidRootPart
 local floor = hrp.CFrame * CFrame.new(0, -(m.Humanoid.HipHeight + hrp.Size.Y / 2), 0)
 local cam = workspace.CurrentCamera
 cam.CameraType = Enum.CameraType.Scriptable
 cam.CFrame = CFrame.lookAt(floor * shot.eye, floor * shot.at)
 cam.Focus = CFrame.new(floor * shot.at)
-cam.FieldOfView = 39.6  -- objectif de 50 mm de l'aperçu (capteur 36 mm)
-return "posé : " .. shot.name .. " (original intact, pivot vérifié) ; capturer, puis SHOT suivant ; SHOT = 0 à la fin"
+cam.FieldOfView = 39.6  -- objectif de 50 mm de l'aperÃ§u (capteur 36 mm)
+return "posÃ© : " .. shot.name .. " (original intact, pivot vÃ©rifiÃ©) ; capturer, puis SHOT suivant ; SHOT = 0 Ã  la fin"

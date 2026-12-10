@@ -102,14 +102,28 @@ for _, p in Z3:GetDescendants() do
 		end
 	end
 end
-local proue = -math.huge
+-- Proue = pieces du navire qui touchent le sol (bas sous Y_SOL_PROUE). Les pieces en l'air (greement, cordes,
+-- beaupre : decision du chef Map, 10/12, apres l'arret sur ENV_Z2_Navire_GreementCorde a x 595,19) ne comptent pas :
+-- elles passent au-dessus de la neige. Elles sont mesurees a part et bloquent seulement au-dela de J_NEW + DEBORD_AERIEN_MAX.
+local Y_SOL_PROUE = 6
+local DEBORD_AERIEN_MAX = 8
+local proue, aerien, aerienNom = -math.huge, -math.huge, "-"
 for _, d in Z2:GetDescendants() do
 	if d:IsA("BasePart") and isStore(d) then
-		local _, x1 = bounds(d)
-		if x1 > proue then proue = x1 end
+		local _, x1, y0 = bounds(d)
+		local enLair = y0 > Y_SOL_PROUE or d.Name:find("Greement") ~= nil or d.Name:find("Corde") ~= nil
+		if enLair then
+			if x1 > aerien then aerien, aerienNom = x1, d:GetFullName() end
+		elseif x1 > proue then
+			proue = x1
+		end
 	end
 end
-note(("1. debut de la neige (J_OLD) : x %.2f (%d dalles plates) ; proue des navires : x %.2f ; nouvelle jonction : x %d."):format(jOld, nNeige, proue, J_NEW))
+note(("1. debut de la neige (J_OLD) : x %.2f (%d dalles plates) ; proue des navires au sol : x %.2f ; pieces en l'air jusqu'a x %.2f (%s) ; nouvelle jonction : x %d."):format(jOld, nNeige, proue, aerien, aerienNom, J_NEW))
+if aerien > J_NEW + DEBORD_AERIEN_MAX then
+	note(("ARRET : une piece en l'air du navire (x %.2f) depasse x %d : a regarder. Rien n'a ete touche."):format(aerien, J_NEW + DEBORD_AERIEN_MAX))
+	return fin()
+end
 if nNeige == 0 or jOld < J_OLD_MIN or jOld > J_OLD_MAX then
 	note(("ARRET : debut de la neige hors de x %d a %d. Rien n'a ete touche."):format(J_OLD_MIN, J_OLD_MAX))
 	return fin()
