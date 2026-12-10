@@ -123,6 +123,37 @@ local Admin = {
 	-- Vague 51 (a167) : Id de StartEvent qui arrête l'événement live en cours (les Id des événements live viennent
 	-- de Config/LiveEvents, ajoutés à la liste « Events » par Shared/AdminLists).
 	StopLiveEvent = "StopLive",
+	-- Cantin (10/12, avant la sortie V1) : panneau admin sûr en PROD, derrière Features.AdminProdSafety / AdminProdSafetyDev
+	-- (AdminService décide, AdminController affiche). Valeurs V0 proposées, à confirmer par Cantin.
+	ProdSafety = {
+		-- Seules commandes permises sur un serveur PROD (vrai ou simulé) : les cadeaux, les événements live et le
+		-- téléport. Toute autre commande y est refusée par le serveur (argent, vitesse, niveaux, compétences, reset,
+		-- prochain colis, potion, gamepass, aura). StartEvent : seulement un Id de Config/LiveEvents ou StopLiveEvent.
+		Allowed = { "GiveItem", "GiveBox", "GiveTrail", "StartEvent", "Teleport" } :: { string },
+		-- Simulation (pour tester sans la PROD) : attribut texte de ServerScriptService, posé à la main (barre de
+		-- commande de Studio en Play côté serveur, ou console serveur F9 du jeu DEV) ; SimulateValue = ce serveur suit
+		-- les règles de la PROD (bandeau « PROD (simulated) »), sans jamais écrire le journal dans une DataStore.
+		SimulateAttribute = "AdminSimulateEnv",
+		SimulateValue = "PROD",
+		-- Attributs posés par le serveur sur chaque admin (le client les lit, il n'en décide rien) : environnement
+		-- (texte montré : PROD, PROD (simulated), DEV, TEST, Studio) et règles de la PROD en vigueur (true, sinon absent).
+		EnvAttribute = "AdminEnv",
+		RulesAttribute = "AdminProdRules",
+		-- Journal durable (PROD réelle seulement) : DataStore LogStore, une clé par jour UTC (« 2026-12-10 »), valeur
+		-- { Entries = { … }, Lost = n, Trimmed = n }. File en mémoire vidée toutes les LogFlushSeconds s et à la fermeture
+		-- du serveur (BindToClose) : une UpdateAsync par jour présent dans la file.
+		LogStore = "AdminLog_v1",
+		LogFlushSeconds = 30,
+		-- Lignes gardées en mémoire au plus entre deux écritures (au-delà : les plus anciennes perdues, comptées dans Lost).
+		LogMaxQueue = 200,
+		-- Lignes gardées au plus par clé de jour (au-delà : les plus anciennes retirées, comptées dans Trimmed).
+		LogMaxPerKey = 1000,
+		-- Longueur maximale des arguments et du message d'une ligne du journal.
+		LogTextMax = 120,
+		Messages = {
+			Refused = "Not allowed on the live game (PROD).",
+		},
+	},
 	-- Textes du jeu (anglais).
 	Messages = {
 		Kicked = "An admin reset your progress. Rejoin to start fresh!",

@@ -706,6 +706,16 @@ for _, entry in {
 } do
 	table.insert(adminElements, { Path = entry.Path, Class = entry.Class, Optional = true, Note = "ForceSection construite par le code (a527)" })
 end
+-- Cantin (10/12, Features.AdminProdSafety) : bandeau de contexte (environnement dit par le serveur, portée, cible et son
+-- avatar), conseillé sous Root ; facultatif : absent, AdminController construit une version grise aux mêmes noms.
+for _, entry in {
+	{ Path = "ContextBar.EnvLabel", Class = "TextLabel" },
+	{ Path = "ContextBar.ScopeLabel", Class = "TextLabel" },
+	{ Path = "ContextBar.TargetNameLabel", Class = "TextLabel" },
+	{ Path = "ContextBar.TargetAvatar", Class = "ImageLabel" },
+} do
+	table.insert(adminElements, { Path = entry.Path, Class = entry.Class, Optional = true, Note = "ContextBar construite par le code (10/12)" })
+end
 table.insert(UI.Screens, {
 	Name = "UI_Admin",
 	Class = "ScreenGui",

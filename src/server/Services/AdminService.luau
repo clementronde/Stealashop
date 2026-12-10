@@ -14,7 +14,9 @@
 --
 -- Remote AdminCommand(commandId, target?, value?, text?, text2?) (Net a contrôlé forme et débit). Dans l'ordre :
 --   1. appelant pas admin : ignoré, une ligne dans la sortie, aucune réponse ;
---   2. commande inconnue de Config/Admin.ById : refusée ;
+--   2. commande inconnue de Config/Admin.ById : refusée ; Cantin (10/12, Features.AdminProdSafety) : sur un serveur
+--      PROD (vrai ou simulé), une commande hors de Config/Admin.ProdSafety.Allowed est refusée, et chaque commande va
+--      dans le journal durable (voir « Sûreté en PROD » plus bas) ;
 --   3. StudioOnly hors de Studio : refusée (« Studio only for now. »), sauf une commande DevOnline sur un serveur
 --      en ligne des jeux DEV et TEST (a506, Config/GameEnv.IsDevLike ; jamais en PROD) ;
 --   4. cible : `target` s'il est un joueur présent sur le serveur, sinon refusée ; absente = l'appelant ;
@@ -170,6 +172,287 @@ end)()
 local AdminService = {}
 AdminService.Priority = 1000 -- en dernier : son OnProfileReleasing passe après celui des autres services
 
+local function log(message: string)
+	print(`[AdminService] {message}`)
+end
+
+------------------------------------------------------------------------------
+-- Sûreté en PROD (Cantin, 10/12 ; Features.AdminProdSafety / AdminProdSafetyDev, Config/Admin.ProdSafety)
+------------------------------------------------------------------------------
+-- Environnement de ce serveur, dit par le serveur seul (attribut Admin.ProdSafety.EnvAttribute sur chaque admin) :
+-- "Studio" (RunService:IsStudio()), "DEV" ou "TEST" (Config/GameEnv : jeu DEV ; jeu TEST ou LAB), "PROD" sinon (sans
+-- Config/GameEnv, bancs à liste de modules fixe : "PROD" hors Studio, comme DEV_LIKE). Simulation : l'attribut
+-- SimulateAttribute = SimulateValue de ServerScriptService, lu à chaque appel, fait de n'importe quel serveur un
+-- « PROD (simulated) » : règles de la PROD, journal en mémoire et dans la sortie, jamais écrit dans une DataStore.
+-- Interrupteur allumé et serveur PROD (vrai ou simulé) :
+--   - une commande absente de ProdSafety.Allowed est refusée (ProdSafety.Messages.Refused), rien ne change ;
+--     StartEvent seulement pour un Id de Config/LiveEvents ou Admin.StopLiveEvent ;
+--   - chaque commande (acceptée, refusée, tentée par un non-admin) va dans le journal : file en mémoire bornée
+--     (LogMaxQueue), vidée toutes les LogFlushSeconds s et à la fermeture du serveur ; en PROD réelle, une UpdateAsync
+--     par jour dans la DataStore LogStore (clé = jour UTC), bornée à LogMaxPerKey lignes ; tout échec = une ligne dans
+--     la sortie, les lignes reviennent dans la file (bornée), le jeu continue.
+-- Interrupteur coupé : rien de tout cela (aucun attribut, aucun refus de plus, aucune file, aucune écriture).
+local SAFETY = Admin.ProdSafety
+local PROD_ALLOWED: { [string]: boolean } = {}
+for _, id in SAFETY.Allowed do
+	PROD_ALLOWED[id] = true
+end
+
+-- Config/GameEnv (DEV, TEST) et Config/ProductIds (IsDev, pour la variante …Dev), cherchés au premier appel ; absents
+-- (bancs à liste de modules fixe) : nil.
+local envModules: { gameEnv: any, productIds: any }? = nil
+local function configModules(): { gameEnv: any, productIds: any }
+	local found = envModules
+	if found ~= nil then
+		return found
+	end
+	local function load(name: string): any
+		local ok, result = pcall(function(): any
+			local module = Shared.Config:FindFirstChild(name)
+			return if module ~= nil then (require :: any)(module) else nil
+		end)
+		return if ok and type(result) == "table" then result else nil
+	end
+	local made = { gameEnv = load("GameEnv"), productIds = load("ProductIds") }
+	envModules = made
+	return made
+end
+
+-- L'interrupteur, lu à chaque appel.
+local function safetyOn(): boolean
+	local features = Features :: any
+	if features.AdminProdSafety == true then
+		return true
+	end
+	if features.AdminProdSafetyDev ~= true then
+		return false
+	end
+	local productIds = configModules().productIds
+	return productIds ~= nil and productIds.IsDev == true
+end
+
+-- Simulation de la PROD demandée sur ce serveur ? (attribut de ServerScriptService, lu à chaque appel)
+local function simulatedProd(): boolean
+	local ok, value = pcall(function(): any
+		return game:GetService("ServerScriptService"):GetAttribute(SAFETY.SimulateAttribute)
+	end)
+	return ok and value == SAFETY.SimulateValue
+end
+
+-- Environnement réel de ce serveur (sans la simulation).
+local function realEnv(): string
+	if IS_STUDIO then
+		return "Studio"
+	end
+	local gameEnv = configModules().gameEnv
+	if gameEnv ~= nil and gameEnv.IsDev == true then
+		return "DEV"
+	elseif gameEnv ~= nil and gameEnv.IsTest == true then
+		return "TEST"
+	end
+	return "PROD"
+end
+
+-- Ce que montre le bandeau, et si les règles de la PROD s'appliquent (interrupteur allumé et serveur PROD).
+local function envState(): (string, boolean, boolean)
+	local simulated = simulatedProd()
+	local env = if simulated then "PROD (simulated)" else realEnv()
+	local prod = simulated or env == "PROD"
+	return env, prod, simulated
+end
+
+-- La commande est-elle permise sur un serveur PROD ?
+local function prodAllows(commandId: string, text: string?): boolean
+	if PROD_ALLOWED[commandId] ~= true then
+		return false
+	end
+	if commandId == "StartEvent" then
+		return text ~= nil and (text == Admin.StopLiveEvent or LiveEvents.ById[text] ~= nil)
+	end
+	return true
+end
+
+-- Journal durable ---------------------------------------------------------------------------------------------------
+type LogEntry = {
+	t: number,
+	by: string,
+	uid: number,
+	cmd: string,
+	target: string?,
+	tuid: number?,
+	args: string,
+	ok: boolean,
+	msg: string,
+	job: string,
+	env: string,
+}
+local logQueue: { LogEntry } = {}
+local logLost = 0 -- lignes perdues (file pleine) pas encore écrites
+local logFlushing = false
+local logStarted = false
+local logStore: any = nil
+
+local function clip(text: string): string
+	return if #text > SAFETY.LogTextMax then string.sub(text, 1, SAFETY.LogTextMax) else text
+end
+
+local function jobId(): string
+	local ok, id = pcall(function(): any
+		return game.JobId
+	end)
+	return if ok and type(id) == "string" then id else ""
+end
+
+local function pushLog(entries: { LogEntry }, atFront: boolean)
+	if atFront then
+		for index = #entries, 1, -1 do
+			table.insert(logQueue, 1, entries[index])
+		end
+	else
+		for _, entry in entries do
+			table.insert(logQueue, entry)
+		end
+	end
+	while #logQueue > SAFETY.LogMaxQueue do
+		table.remove(logQueue, 1) -- les plus anciennes
+		logLost += 1
+	end
+end
+
+-- DataStore du journal, demandée une fois (nil si indisponible : rien n'est écrit, la file attend).
+local function store(): any
+	if logStore ~= nil then
+		return logStore
+	end
+	local ok, result = pcall(function(): any
+		return game:GetService("DataStoreService"):GetDataStore(SAFETY.LogStore)
+	end)
+	if ok and result ~= nil then
+		logStore = result
+		return result
+	end
+	log(`journal : DataStore {SAFETY.LogStore} indisponible ({result}), lignes gardées en mémoire`)
+	return nil
+end
+
+-- Vide la file : en PROD réelle, une UpdateAsync par jour ; sinon (simulation) une ligne dans la sortie. Jamais d'erreur.
+function AdminService.FlushLog()
+	if logFlushing or #logQueue == 0 then
+		return
+	end
+	logFlushing = true
+	local batch = logQueue
+	local lost = logLost
+	logQueue = {}
+	logLost = 0
+	local _, _, simulated = envState()
+	if simulated or realEnv() ~= "PROD" then
+		log(`journal (simulation, aucune écriture) : {#batch} ligne(s) vidée(s){if lost > 0 then `, {lost} perdue(s)` else ""}`)
+		logFlushing = false
+		return
+	end
+	local dataStore = store()
+	if dataStore == nil then
+		pushLog(batch, true)
+		logLost += lost
+		logFlushing = false
+		return
+	end
+	local days: { [string]: { LogEntry } } = {}
+	local order: { string } = {}
+	for _, entry in batch do
+		local day = os.date("!%Y-%m-%d", entry.t) :: string
+		if days[day] == nil then
+			days[day] = {}
+			table.insert(order, day)
+		end
+		table.insert(days[day], entry)
+	end
+	local failed: { LogEntry } = {}
+	for index, day in order do
+		local entries = days[day]
+		local lostHere = if index == 1 then lost else 0
+		local ok, err = pcall(function()
+			dataStore:UpdateAsync(day, function(old: any): any
+				local value = if type(old) == "table" then old else {}
+				local list = if type(value.Entries) == "table" then value.Entries else {}
+				for _, entry in entries do
+					table.insert(list, entry)
+				end
+				local trimmed = 0
+				while #list > SAFETY.LogMaxPerKey do
+					table.remove(list, 1)
+					trimmed += 1
+				end
+				value.Entries = list
+				value.Lost = (if type(value.Lost) == "number" then value.Lost else 0) + lostHere
+				value.Trimmed = (if type(value.Trimmed) == "number" then value.Trimmed else 0) + trimmed
+				return value
+			end)
+		end)
+		if not ok then
+			log(`journal : écriture de {day} ratée ({err}), {#entries} ligne(s) gardée(s) pour plus tard`)
+			for _, entry in entries do
+				table.insert(failed, entry)
+			end
+			if index == 1 then
+				logLost += lost
+			end
+		end
+	end
+	if #failed > 0 then
+		pushLog(failed, true)
+	end
+	logFlushing = false
+end
+
+-- Vidage régulier et à la fermeture, lancés à la première ligne (interrupteur coupé : jamais).
+local function startLog()
+	if logStarted then
+		return
+	end
+	logStarted = true
+	local function loop()
+		task.delay(SAFETY.LogFlushSeconds, loop)
+		AdminService.FlushLog()
+	end
+	task.delay(SAFETY.LogFlushSeconds, loop)
+	pcall(function()
+		game:BindToClose(function()
+			local waited = 0
+			while logFlushing and waited < 10 do
+				waited += task.wait(0.2)
+			end
+			AdminService.FlushLog()
+		end)
+	end)
+end
+
+-- Une ligne du journal (seulement interrupteur allumé et serveur PROD, vrai ou simulé).
+local function journal(admin: Player, commandId: string, targetPlayer: Player?, args: string, ok: boolean, message: string, env: string)
+	startLog()
+	pushLog({
+		{
+			t = os.time(),
+			by = admin.Name,
+			uid = admin.UserId,
+			cmd = clip(tostring(commandId)),
+			target = if targetPlayer then targetPlayer.Name else nil,
+			tuid = if targetPlayer then targetPlayer.UserId else nil,
+			args = clip(args),
+			ok = ok,
+			msg = clip(message),
+			job = jobId(),
+			env = env,
+		},
+	}, false)
+end
+
+-- Bancs : la file du journal (copie), sans la vider.
+function AdminService.PeekLog(): ({ LogEntry }, number)
+	return table.clone(logQueue), logLost
+end
+
 -- a527 : prochain colis choisi par chaque admin (ForceNextUnbox), rendu une fois à StoreHeistService puis effacé.
 type ForcedUnbox = { ItemId: string, Weight: number, Mutation: Mutations.Mutation? }
 local forcedUnbox: { [Player]: ForcedUnbox } = {}
@@ -178,10 +461,6 @@ local groupRanks: { [Player]: number } = {}
 local rankReadAt: { [Player]: number } = {} -- os.clock() de la dernière lecture réussie du rang
 local pendingReset: { [Player]: boolean } = {}
 local random = Random.new()
-
-local function log(message: string)
-	print(`[AdminService] {message}`)
-end
 
 ------------------------------------------------------------------------------
 -- Qui est admin
@@ -208,8 +487,25 @@ function AdminService.IsAdmin(player: Player): boolean
 	return rank ~= nil and rank >= Admin.MinGroupRank
 end
 
+-- Cantin (10/12, AdminProdSafety) : environnement et règles de la PROD sur chaque admin (bandeau et boutons de
+-- UI_Admin) ; retirés pour un non-admin ou interrupteur coupé.
+local function publishEnv(player: Player)
+	local env, prod = nil, nil
+	if safetyOn() and AdminService.IsAdmin(player) then
+		local name, isProd = envState()
+		env, prod = name, if isProd then true else nil
+	end
+	if player:GetAttribute(SAFETY.EnvAttribute) ~= env then
+		player:SetAttribute(SAFETY.EnvAttribute, env)
+	end
+	if player:GetAttribute(SAFETY.RulesAttribute) ~= prod then
+		player:SetAttribute(SAFETY.RulesAttribute, prod)
+	end
+end
+
 local function publishAdmin(player: Player)
 	player:SetAttribute(ADMIN_ATTRIBUTE, if AdminService.IsAdmin(player) then true else nil)
+	publishEnv(player)
 end
 
 local function onPlayerAdded(player: Player)
@@ -842,8 +1138,23 @@ function AdminService.Run(admin: Player, commandId: string, target: Player?, val
 	then
 		rereadRank(admin, group)
 	end
+	-- Cantin (10/12, AdminProdSafety) : interrupteur allumé et serveur PROD (vrai ou simulé) : règles et journal.
+	local safety = safetyOn()
+	local env, prodRules = "", false
+	if safety then
+		env, prodRules = envState()
+	end
+	local function present(candidate: any): Player?
+		if typeof(candidate) == "Instance" and (candidate :: Instance):IsA("Player") and (candidate :: Instance).Parent == Players then
+			return candidate :: Player
+		end
+		return nil
+	end
 	if not AdminService.IsAdmin(admin) then
 		warn(`[AdminService] refusé : {who} n'est pas admin ({commandId})`)
+		if prodRules then
+			journal(admin, commandId, present(target), describe(value, text, text2), false, "Not an admin.", env)
+		end
 		return false, "Not an admin."
 	end
 	local command = Admin.ById[commandId]
@@ -854,11 +1165,21 @@ function AdminService.Run(admin: Player, commandId: string, target: Player?, val
 		if ok then
 			TelemetryService.LogEvent(admin, "AdminCommand", { `Command - {commandId}` })
 		end
+		if prodRules then
+			local aimed = if command ~= nil and command.Target then (if target ~= nil then present(target) else admin) else nil
+			journal(admin, commandId, aimed, describe(value, text, text2), ok, message, env)
+		end
+		if safety then
+			publishEnv(admin)
+		end
 		reply(admin, commandId, ok, message)
 		return ok, message
 	end
 	if command == nil or handler == nil then
 		return finish(false, "Unknown command.")
+	end
+	if prodRules and not prodAllows(commandId, text) then
+		return finish(false, SAFETY.Messages.Refused, if command.Target then (present(target) or admin).Name else nil)
 	end
 	if command.StudioOnly and not IS_STUDIO and not (command.DevOnline and DEV_LIKE) then -- a506 : DevOnline
 		return finish(false, Admin.Messages.StudioOnly)
@@ -900,6 +1221,17 @@ function AdminService.Init()
 	for _, player in Players:GetPlayers() do
 		onPlayerAdded(player)
 	end
+	-- Cantin (10/12, AdminProdSafety) : simulation de la PROD posée ou retirée en cours de partie : bandeau et boutons des
+	-- admins tout de suite à jour (sans ServerScriptService, bancs : rien).
+	pcall(function()
+		game:GetService("ServerScriptService"):GetAttributeChangedSignal(SAFETY.SimulateAttribute):Connect(function()
+			local env = envState()
+			log(`environnement du panneau : {env}{if safetyOn() then "" else " (AdminProdSafety coupé : sans effet)"}`)
+			for _, player in Players:GetPlayers() do
+				publishEnv(player)
+			end
+		end)
+	end)
 	task.delay(Admin.RankRefreshSeconds, refreshRanks)
 	-- a527 : accroche admin de StoreHeistService (ForceNextUnbox), cherchée à l'Init (pas de require au chargement : aucun
 	-- cycle ; absente des faux arbres de bancs : la commande garde son choix, rien ne le lit).
@@ -928,6 +1260,10 @@ function AdminService.Start()
 	local group = groupId()
 	local where = if IS_STUDIO and Admin.StudioEveryone then "Studio : tout le monde est admin" else `{#Admin.UserIds} UserId(s), groupe {group} rang {Admin.MinGroupRank} ou plus`
 	log(`{#Admin.Commands} commandes ; {where}`)
+	if safetyOn() then
+		local env, prod = envState()
+		log(`sûreté PROD : environnement {env}, {if prod then `règles de la PROD ({#SAFETY.Allowed} commandes permises), journal` else "règles inchangées"}`)
+	end
 end
 
 return AdminService
