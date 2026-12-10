@@ -317,6 +317,9 @@ local function changeStock(player: Player, data: Data, id: string, delta: number
 end
 
 function PotionService.GetStock(player: Player, id: string): number
+	if not Potions.On then
+		return 0 -- L-738 : potions retirées de ce serveur, stock du profil gardé sans être montré
+	end
 	local data = DataService.Get(player)
 	return if data then stockOf(data, id) else 0
 end
@@ -324,6 +327,9 @@ end
 -- a162 (codes cadeaux, CodeService) : ajoute `count` potions `id` à l'inventaire. Renvoie false sans rien
 -- changer si l'Id est inconnu, le profil absent ou le plafond MaxStock déjà atteint (sinon borné à MaxStock).
 function PotionService.AddStock(player: Player, id: string, count: number): boolean
+	if not Potions.On then
+		return false -- L-738 : potions retirées de ce serveur (code, roue : refus propre, lot de repli)
+	end
 	local data = DataService.Get(player)
 	if data == nil or Potions.ById[id] == nil or count < 1 or stockOf(data, id) >= Potions.MaxStock then
 		return false
@@ -814,6 +820,9 @@ end
 -- a506 : l'effet `potionId` tout de suite, sans potion, comme « give » du crochet ; pour AdminService (GivePotion en
 -- ligne sur DEV et TEST : le crochet n'y est pas écouté). false : potion inconnue ou joueur pas encore suivi.
 function PotionService.AdminGive(player: Player, potionId: string): boolean
+	if not Potions.On then
+		return false -- L-738 : potions retirées de ce serveur
+	end
 	local potion = Potions.ById[potionId]
 	local state = states[player]
 	if potion == nil or state == nil then
@@ -882,6 +891,15 @@ end
 ------------------------------------------------------------------------------
 
 function PotionService.Init()
+	-- L-738 (Clément « Potion retiré du v1 », Cantin 10/12) : Features.Potions éteint pour ce serveur (Config/Potions.On, lu
+	-- au démarrage) : aucune potion posée, aucun effet (pas d'accroche), PickPotion et UsePotion reçus et ignorés, stock du
+	-- profil (PotionStock) gardé tel quel sans attribut, crochet de test pas écouté.
+	if not Potions.On then
+		Net.Server.PickPotion:Connect(function(_player: Player, _uid: string) end)
+		Net.Server.UsePotion:Connect(function(_player: Player, _potionId: string) end)
+		log("potions retirées de ce serveur (Features.Potions = false) : ni apparition, ni ramassage, ni inventaire, ni effet")
+		return
+	end
 	installHooks()
 	Net.Server.PickPotion:Connect(onPickPotion)
 	Net.Server.UsePotion:Connect(onUsePotion)

@@ -142,6 +142,32 @@ local Quests = {
 	},
 }
 
+-- L-738 (Clément « Potion retiré du v1 », Cantin 10/12 ; Features.Potions) : potions retirées de ce serveur (Config/Potions.On
+-- = false ; module absent d'un faux arbre de banc : rien ne change). Une récompense « potion Money » ne pourrait plus être
+-- donnée (la quête resterait à réclamer) : elle devient le même effet en boost, ×2 argent pendant la durée de la potion
+-- (Potions.Duration / 60 minutes, MonetizationService.AddCashBoost, comme la quête EarnCash), donné tout de suite. Aucune
+-- autre potion n'est une récompense de quête.
+do
+	local found, module = pcall(function(): any
+		return script.Parent:FindFirstChild("Potions")
+	end)
+	local ok, Potions: any = false, nil
+	if found and module ~= nil then
+		ok, Potions = pcall(require, module :: any)
+	end
+	if ok and type(Potions) == "table" and Potions.On == false then
+		for _, quest in Quests.List do
+			local reward = quest.Reward
+			local potion = if reward.Kind == "Potion" then Potions.ById[reward.Potion or ""] else nil
+			if potion ~= nil and potion.Id == "Money" then
+				local minutes: number = potion.Duration / 60
+				quest.Reward = { Kind = "Boost", Minutes = minutes }
+				quest.RewardText = `×2 Cash for {minutes} min` -- même écriture que EarnCash (le boost est toujours ×2)
+			end
+		end
+	end
+end
+
 for _, quest in Quests.List do
 	Quests.ById[quest.Id] = quest
 end

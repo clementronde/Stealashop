@@ -865,6 +865,9 @@ handlers.GivePotion = function(call: Call): (boolean, string)
 	if potion == nil then
 		return false, "Unknown potion."
 	end
+	if not Potions.On then
+		return false, "Potions are off on this server." -- L-738 (Features.Potions)
+	end
 	if IS_STUDIO then
 		setHook(POTION_HOOK, `{call.target.UserId} give {potion.Id}`)
 	elseif not require(script.Parent.PotionService).AdminGive(call.target, potion.Id) then

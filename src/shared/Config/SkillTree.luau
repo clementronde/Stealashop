@@ -77,6 +77,16 @@ local DOOR_BREAKER: boolean = Features.DoorBreaker == true or (Features.DoorBrea
 -- même lecture que Config/Disguise.On (valeur en vigueur, profil compris). Retirée de ce serveur : tuile cachée (HiddenHere).
 local FITTING_ROOM: boolean = not DISGUISE_REMOVED
 	and (Features.FittingRoom == true or (Features.FittingRoomDev == true and ProductIds.IsDev == true))
+-- L-738 (Clément « Potion retiré du v1 », Cantin 10/12) : potions retirées de ce serveur (Config/Potions.On = false, valeur
+-- en vigueur de Features.Potions ; module absent d'un faux arbre de banc : potions allumées, comme avant). Voir le bloc
+-- après Door Breaker.
+local POTIONS_REMOVED: boolean = (function(): boolean
+	local ok, off = pcall(function(): boolean
+		local module = script.Parent:FindFirstChild("Potions")
+		return module ~= nil and (require(module :: any) :: any).On == false
+	end)
+	return ok and off == true
+end)()
 
 -- a467 (L-163, A2 ; L-373, Cameras) : les défenses de la boutique, chacune allumée partout (Features.<nom>) ou dans le
 -- jeu DEV seulement (Features.<nom>Dev et Config/ProductIds.IsDev), comme ItemsV3 / ItemsV3Dev. Seule lecture de ces
@@ -521,6 +531,22 @@ if DOOR_BREAKER then
 	ById.DoorBreaker = breaker
 end
 
+-- L-738 (Clément « Potion retiré du v1 », Cantin 10/12 ; Features.Potions) : potions retirées de ce serveur. Les tuiles
+-- PotionLuck et PotionTime restent dans List (prix de Config/Economy, niveaux sauvegardés gardés sans effet) mais sont
+-- cachées (HiddenHere, comme la cabine d'essayage) et jamais achetables (Coded = 0). Box Luck s'ouvrait après Potion Luck 1 :
+-- elle s'ouvre alors dès le début, comme Potion Luck (une des tuiles autour du centre, OpensWhen nil). Allumées : rien ne change.
+if POTIONS_REMOVED then
+	for _, id in { "PotionLuck", "PotionTime" } do
+		local skill = ById[id]
+		skill.Coded = 0
+		skill.HiddenHere = true
+	end
+	local boxLuck = ById.BoxLuck
+	if boxLuck.OpensWhen ~= nil and boxLuck.OpensWhen.Id == "PotionLuck" then
+		boxLuck.OpensWhen = ById.PotionLuck.OpensWhen
+	end
+end
+
 -- Cantin (09/12, « pour l'arbre de compétences, on retire, ok » ; audit docs/claude/notes/2026-12-08_arbre-competences-audit.md,
 -- sections 3 et 4, V0 en entier) : arbre révisé, allumé partout (Features.SkillTreeV2) ou dans le jeu DEV seulement
 -- (SkillTreeV2Dev et ProductIds.IsDev). Coupé : l'arbre d'au-dessus, tel quel. Allumé :
@@ -630,11 +656,12 @@ local function needsRebirth(skill: Skill, level: number, rebirths: number?): num
 	return needed
 end
 
--- Les compétences que la renaissance numéro `rebirth` ouvre, dans l'ordre de List.
+-- Les compétences que la renaissance numéro `rebirth` ouvre, dans l'ordre de List (L-738 : sauf une tuile cachée sur ce
+-- serveur, comme Potion Time sans potions : la renaissance ne la promet pas).
 local function unlockedBy(rebirth: number): { Skill }
 	local list: { Skill } = {}
 	for _, skill in List do
-		if skill.RequiresRebirth == rebirth then
+		if skill.RequiresRebirth == rebirth and skill.HiddenHere ~= true then
 			table.insert(list, skill)
 		end
 	end
