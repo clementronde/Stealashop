@@ -768,7 +768,7 @@ local Features = {
 	-- début de chaque cinématique. Interrupteur PROD (partout) : false (règle C2) ; false = la caméra d'avant, exactement.
 	UnboxAisleCamera = false,
 	-- Cantin (10/12) : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
-	UnboxAisleCameraDev = true,
+	UnboxAisleCameraDev = false, -- Cantin 10/12 : coupé (la caméra changée met le perso contre une étagère) ; remplacé par le masquage des étagères
 	-- L-601 (Clément 02/12 : « la boîte doit être proportionnelle à l'item ») : avec l'espacement v2 (UnboxSpacingV2), le
 	-- colis grossi de l'ouverture vise la taille de l'objet qui en sort (plus grand côté à sa taille de révélation ×
 	-- Config/Unbox.New.BoxFit.Ratio), jamais plus gros qu'avant ni plus petit que le colis du rayon (Reveal/Unbox.growTarget).
