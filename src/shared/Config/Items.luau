@@ -93,6 +93,9 @@ local Features: any = optional("Features")
 local ProductIds: any = optional("ProductIds")
 -- a429 : catalogue v3 allumé partout (ItemsV3) ou dans le jeu DEV seulement (ItemsV3Dev et ProductIds.IsDev).
 local V3: boolean = Features.ItemsV3 == true or (Features.ItemsV3Dev == true and ProductIds.IsDev == true)
+-- L-699 et L-701 : zones 3 (Noël) et 5 (Espace) du catalogue v3 (CHRISTMAS_V3, SPACE_V3, plus bas), seulement avec la v3.
+local XMAS_SPACE: boolean = V3
+	and (Features.ItemsChristmasSpace == true or (Features.ItemsChristmasSpaceDev == true and ProductIds.IsDev == true))
 
 export type Item = {
 	Id: string, -- ItemId
@@ -929,6 +932,87 @@ local SECRETS_V3: { Entry } = {
 	{ Id = "Secret_ToilettesEnOr", Name = "Solid Gold Toilet", Rarity = "Secret" },
 }
 
+-- L-699 et L-701 (Clément, 10/12 : « Yes, validated ») : 12 objets de Noël en zone 3 et 12 objets de l'Espace en zone 5,
+-- derrière Features.ItemsChristmasSpace (ItemsChristmasSpaceDev dans le jeu DEV), avec le catalogue v3 seulement.
+-- ItemId, noms et ordre de Clément (dans chaque rareté, du moins cher au plus cher ; 4 / 4 / 3 / 1, L-643). Raretés :
+-- Cantin, 10/12 (« comme la zone 2 », précédent du Kraken) : les chances des zones (Config/Rarities) ne changent pas, les
+-- objets descendent pour s'y caler ; la rareté de Clément est en commentaire. Tirés dans cet ordre (LAYOUT_V3) ; les
+-- anciens objets de la zone passent en réserve à leur rang d'avant (reserveOf : revenu inchangé dans les profils).
+-- Catégories « Christmas » et « Space » : V0 du code (les lignes n'en donnent pas). Z5_Meteorite garde l'ItemId du
+-- catalogue v2 (déjà dans des profils) : V2ToV3 le garde tel quel (plus bas). Modèles ITM_ pas encore livrés : bloc V0
+-- à la couleur de la rareté (DisplayService).
+local CHRISTMAS_V3: CategoryEntry = {
+	Id = "Christmas",
+	Name = "Christmas",
+	Items = {
+		{ Id = "Z3_BouleDeNoel", Name = "Glass Ornament", Rarity = "Common" }, -- Peu commun pour Clément
+		{ Id = "Z3_ChaussetteGarnie", Name = "Stuffed Stocking", Rarity = "Common" }, -- Peu commun pour Clément
+		{ Id = "Z3_CouronneDeHoux", Name = "Holly Wreath", Rarity = "Common" }, -- Peu commun pour Clément
+		{ Id = "Z3_ClocheDoree", Name = "Golden Bell", Rarity = "Common" }, -- Peu commun pour Clément
+		{ Id = "Z3_BouleANeige", Name = "Snow Globe", Rarity = "Uncommon" }, -- Rare pour Clément
+		{ Id = "Z3_CasseNoisette", Name = "Nutcracker", Rarity = "Uncommon" }, -- Rare pour Clément
+		{ Id = "Z3_BonhommeDeNeige", Name = "Snowman", Rarity = "Uncommon" }, -- Rare pour Clément
+		{ Id = "Z3_HotteDeCadeaux", Name = "Gift Sack", Rarity = "Uncommon" }, -- Rare pour Clément
+		{ Id = "Z3_SapinDecore", Name = "Decorated Tree", Rarity = "Rare" }, -- Épique pour Clément
+		{ Id = "Z3_RenneDore", Name = "Golden Reindeer", Rarity = "Rare" }, -- Épique pour Clément
+		{ Id = "Z3_FloconDeCristal", Name = "Crystal Snowflake", Rarity = "Rare" }, -- Épique pour Clément
+		{ Id = "Z3_TraineauDuPereNoel", Name = "Santa's Sleigh", Rarity = "Rare" }, -- Légendaire pour Clément, gros lot
+	},
+}
+local SPACE_V3: CategoryEntry = {
+	Id = "Space",
+	Name = "Space",
+	Items = {
+		{ Id = "Z5_PistoletLaser", Name = "Ray Gun", Rarity = "Uncommon" }, -- Épique pour Clément
+		{ Id = "Z5_RobotDore", Name = "Golden Robot", Rarity = "Uncommon" }, -- Épique pour Clément
+		{ Id = "Z5_EtoileTombee", Name = "Fallen Star", Rarity = "Uncommon" }, -- Épique pour Clément
+		{ Id = "Z5_RoverSpatial", Name = "Space Rover", Rarity = "Uncommon" }, -- Épique pour Clément
+		{ Id = "Z5_Meteorite", Name = "Meteorite", Rarity = "Rare" }, -- Légendaire pour Clément ; ItemId du catalogue v2
+		{ Id = "Z5_CombinaisonDoree", Name = "Golden Space Suit", Rarity = "Rare" }, -- Légendaire pour Clément
+		{ Id = "Z5_EpeePlasma", Name = "Plasma Sword", Rarity = "Rare" }, -- Légendaire pour Clément
+		{ Id = "Z5_Fusee", Name = "Golden Rocket", Rarity = "Rare" }, -- Légendaire pour Clément
+		{ Id = "Z5_SoucoupeVolante", Name = "Flying Saucer", Rarity = "Epic" }, -- Mythique pour Clément
+		{ Id = "Z5_AlienEnBocal", Name = "Alien Specimen", Rarity = "Epic" }, -- Mythique pour Clément
+		{ Id = "Z5_PlaneteAnneaux", Name = "Ringed Planet", Rarity = "Epic" }, -- Mythique pour Clément
+		{ Id = "Z5_TrouNoir", Name = "Black Hole", Rarity = "Legendary" }, -- Secret pour Clément, gros lot
+	},
+}
+
+-- L-699 et L-701 : les objets d'une zone passés en réserve, chacun au rang qu'il avait (même calcul que le rangement plus
+-- bas : un rang imposé reste, sinon le suivant de sa rareté) : leur revenu ne change pas.
+local function reserveOf(slots: { Slot }): { Slot }
+	local ranks: { [string]: number } = {}
+	local reserve: { Slot } = {}
+	for _, slot in slots do
+		local forced = slot.Rank
+		local rank: number = (ranks[slot.Rarity] or 0) + 1
+		if forced ~= nil then
+			rank = forced
+		else
+			ranks[slot.Rarity] = rank
+		end
+		table.insert(reserve, { Id = slot.Id, Rarity = slot.Rarity, OutOfDraw = true, Rank = rank })
+	end
+	return reserve
+end
+-- Rangement d'une zone : les objets de `category`, tirés dans leur ordre, puis les anciens objets de la zone en réserve.
+local function themedZone(category: CategoryEntry, old: { Slot }): { Slot }
+	local slots: { Slot } = {}
+	for _, entry in category.Items do
+		table.insert(slots, { Id = entry.Id, Rarity = entry.Rarity })
+	end
+	for _, slot in reserveOf(old) do
+		table.insert(slots, slot)
+	end
+	return slots
+end
+if XMAS_SPACE then
+	table.insert(CATALOG_V3[3], CHRISTMAS_V3)
+	table.insert(CATALOG_V3[5], SPACE_V3)
+	LAYOUT_V3[3] = themedZone(CHRISTMAS_V3, LAYOUT_V3[3])
+	LAYOUT_V3[5] = themedZone(SPACE_V3, LAYOUT_V3[5])
+end
+
 -- a429 : le catalogue actif (Features.ItemsV3, ItemsV3Dev). a497 : son rangement (zone, rareté, rang, tirage) est
 -- LAYOUT_V3 en v3 ; en v2, l'ordre de l'index et les raretés de CATALOG_V2, comme avant (aucun objet hors tirage).
 local CATALOG: { { CategoryEntry } } = if V3 then CATALOG_V3 else CATALOG_V2
@@ -1008,6 +1092,11 @@ end
 -- catalogue v3 s'allume, et non le Ramen de feu de même rang. Sens v2 → v3 seulement : V3ToV2 garde Ramen → Pot de
 -- nouilles et Bus → Peluche géante (catalogue v2 rallumé).
 V2_TO_V3.Z1_PotDeNouilles = "Z2_BusEnGelatine"
+-- L-699 (V0 du chef, 10/12) : avec la zone 5 de l'Espace, la Météorite des profils v2 reste la Météorite (et non le
+-- Croissant Shark de même rang) ; recoupé, V3ToV2 la laisse telle quelle (ItemId du catalogue v2).
+if XMAS_SPACE then
+	V2_TO_V3.Z5_Meteorite = "Z5_Meteorite"
+end
 
 -- a429 : modèles ITM_ de l'autre catalogue (ContractChecker : ni attendus ni « pas au catalogue »).
 local OTHER_ASSETS: { [string]: boolean } = {}
@@ -1024,6 +1113,11 @@ if not V3 then
 			end
 		end
 	end
+end
+-- L-699 : allumé, la Météorite est au catalogue actif, plus « de l'autre catalogue ». Coupé : rien ne change (les
+-- modèles ITM_ de Noël et de l'Espace ne sont pas encore livrés ; à tolérer ici à leur livraison, comme ceux de L-648).
+if XMAS_SPACE then
+	OTHER_ASSETS["ITM_Z5_Meteorite"] = nil :: any
 end
 
 local List: { Item } = {}
