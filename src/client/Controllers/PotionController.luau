@@ -697,6 +697,11 @@ function PotionController.GetState(): State
 end
 
 function PotionController.Start()
+	-- L-738 (Clément « Potion retiré du v1 », Cantin 10/12) : Features.Potions éteint pour ce serveur (Config/Potions.On) :
+	-- rien n'est branché (ni copie au sol, ni contact, ni ligne d'effet, ni voile) ; le serveur n'envoie rien.
+	if not Potions.On then
+		return
+	end
 	itemIdle = sibling(script.Parent, "ItemIdleController")
 	motion = sibling(script.Parent:FindFirstChild("UI"), "Motion")
 	localPlayer:GetAttributeChangedSignal(Settings.VfxAttribute):Connect(function()

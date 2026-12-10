@@ -2053,6 +2053,16 @@ local Features = {
 	AutoCollectPopHud = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AutoCollectPopHudDev = true,
+	-- L-729 / L-738 (Clément « Potion retiré du v1 », validé par Cantin le 10/12 au soir) : potions du couloir, inventaire des
+	-- potions et tuiles PotionLuck / PotionTime de l'arbre. Valeur en vigueur pour CE serveur (profil V1Candidate compris,
+	-- Shared/LiveFeatures), lue une fois au chargement de Config/Potions (Potions.On : pris au prochain serveur). true = le jeu
+	-- d'avant, exactement (le DEV garde les potions : pas de variante Dev ; l'exclusion de la V1 candidate, donc de la PROD,
+	-- est dans Config/LaunchProfile). false : aucune potion dans le couloir (PotionService), PickPotion et UsePotion ignorés,
+	-- aucun effet, aucun stock montré (onglet Potions de UI_Inventory caché, PotionController coupé), tuiles PotionLuck et
+	-- PotionTime cachées et pas achetables (Config/SkillTree : Box Luck s'ouvre alors sans Potion Luck, ni la renaissance 2
+	-- ni rien d'autre ne les cite), récompense « Money potion » de la quête BreakWindow remplacée par le même effet en boost
+	-- (×2 argent 2 min, Config/Quests). Profil qui a déjà des potions ou ces tuiles : gardés tels quels, sans effet.
+	Potions = true,
 }
 
 export type Features = typeof(Features)

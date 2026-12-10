@@ -272,8 +272,10 @@ local HUD = "UI_HUD"
 local HUD_BUTTON = "InventoryButton"
 -- Vague 52 (a170) : l'onglet Boxes est retiré (plus de colis dans l'inventaire) ; s'il est encore dans l'écran
 -- de Clément, BoxesTab et BoxesSection sont cachés (bind).
-local TAB_ORDER: { TabName } = { "Items", "Tools", "Potions" }
-local OLD_BOX_PARTS = { "Tabs.BoxesTab", "BoxesSection" }
+-- L-738 (Clément « Potion retiré du v1 », Cantin 10/12) : potions retirées de ce serveur (Config/Potions.On, Features.Potions) :
+-- pas d'onglet Potions ; PotionsTab et PotionsSection de Clément sont cachés comme l'ancien onglet Boxes.
+local TAB_ORDER: { TabName } = if Potions.On then { "Items", "Tools", "Potions" } else { "Items", "Tools" }
+local OLD_BOX_PARTS: { string } = if Potions.On then { "Tabs.BoxesTab", "BoxesSection" } else { "Tabs.BoxesTab", "BoxesSection", "Tabs.PotionsTab", "PotionsSection" }
 local CARD_PARTS: { [TabName]: { string } } = {
 	-- Vague 34 (L-127 points 3 et 4) : AntiTheft, AntiTheft.LockLabel, CardAlert et son UIScale Pulse en fin de liste.
 	-- a478 (L-380) : HoldButton, HeldPill et SellButton, facultatifs.
@@ -1418,7 +1420,7 @@ local function potionTotal(cards: { PotionCard }): number
 end
 
 local function usePotion(id: string)
-	if net and Potions.ById[id] ~= nil and canSend("UsePotion:" .. id) then
+	if Potions.On and net and Potions.ById[id] ~= nil and canSend("UsePotion:" .. id) then
 		net.Client.UsePotion:Fire(id)
 	end
 end
@@ -1502,6 +1504,9 @@ end
 
 local function refreshPotions(current: Screen)
 	local section = current.sections["Potions"]
+	if section == nil then
+		return -- L-738 : pas d'onglet Potions (potions retirées de ce serveur)
+	end
 	local cards = potionCards()
 	local now = serverNow()
 	syncSection(section, cards, function(card: PotionCard): string
