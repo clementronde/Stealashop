@@ -16,13 +16,13 @@ export type OpenDecision = { Switch: string, V0: string, Source: string, Text: s
 export type Profile = { On: { string }, Off: { string } }
 
 local LaunchProfile = {
-	GeneratedAt = "2026-12-09",
+	GeneratedAt = "2026-12-10",
 	Source = {
 		Table = "docs/claude/liste-lancement.md",
 		TableCommit = "10472808",
 		Exceptions = "tools/ironix/profil-lancement.exceptions.tsv",
 		Plan = "docs/claude/plan-de-sortie.md",
-		BaseCommit = "7bf1cfc2", -- commit sur lequel le script a tourné (le module est dans le suivant)
+		BaseCommit = "b89b22b0", -- commit sur lequel le script a tourné (le module est dans le suivant)
 	},
 	-- Empreinte du contenu des profils (FNV-1a 32 bits), recalculée en jeu : un module retouché à la main se voit.
 	Fingerprint = "d59169e5",
@@ -293,7 +293,7 @@ local LaunchProfile = {
 	-- Lignes du tableau ou des exceptions sans interrupteur dans Config/Features, le jour de la génération.
 	NoSwitch = {} :: { string },
 	-- Interrupteurs de Config/Features absents du tableau et des exceptions, le jour de la génération : X du fichier.
-	NotInTable = {"ServerLuckKeep", "UnboxRollOdds", "SkillTreeBonusText", "SkillTreeV2", "SkillTreeReadable", "DoorBreaker", "RagdollCap", "ChanceDetailsView", "GuardConeInstantRed", "ShopLockButton", "ShutterFallbackLook", "WindowHPScale", "RemoteGuards", "NightFreezeFix", "BigMoneySafe", "ShutdownCashSafe", "SilentFailFix", "Trails21", "StoreSpeedCap", "WitnessPasserby", "StealSaveVictimFirst", "NightRoutes", "WheelUpright"} :: { string },
+	NotInTable = {"ServerLuckKeep", "UnboxRollOdds", "SkillTreeBonusText", "SkillTreeV2", "SkillTreeReadable", "DoorBreaker", "RagdollCap", "ChanceDetailsView", "GuardConeInstantRed", "ShopLockButton", "ShutterFallbackLook", "WindowHPScale", "RemoteGuards", "NightFreezeFix", "BigMoneySafe", "ShutdownCashSafe", "SilentFailFix", "Trails21", "StoreSpeedCap", "WitnessPasserby", "StealSaveVictimFirst", "NightRoutes", "WheelUpright", "CosmeticRobuxBuy"} :: { string },
 	-- Fonctions du tableau sans choix à faire (déjà allumées en PROD) : X du fichier.
 	Untouched = {
 		"RobuxShopPreview",
@@ -334,8 +334,8 @@ local LaunchProfile = {
 		TableBlank = 50,
 		On = 150,
 		Off = 45,
-		Switches = 460, -- lignes de Config/Features le jour de la génération
-		Functions = 247, -- une paire X / XDev compte pour une fonction
+		Switches = 462, -- lignes de Config/Features le jour de la génération
+		Functions = 248, -- une paire X / XDev compte pour une fonction
 	},
 }
 

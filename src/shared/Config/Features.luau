@@ -1893,6 +1893,15 @@ local Features = {
 	WheelUpright = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	WheelUprightDev = true,
+	-- L-440 (Clément 27/11 ; Cantin 09/12 : avant la V1) : bouton violet RobuxBuyButton des cartes de UI_WeaponShop et de
+	-- UI_AuraShop (trails) : prix en Robux (« Soon » tant que le produit n'est pas créé), achat par un produit développeur,
+	-- l'arme ou le trail donné par MonetizationService comme un achat en argent du jeu, sans débit (Config/Monetization
+	-- .ItemRobux, reçu idempotent). Lu au chargement des modules (une clé Feature_CosmeticRobuxBuy du Creator Hub vaut au
+	-- prochain serveur). Éteint en PROD (décision C2 : pas encore de test humain, produits pas créés) ; false = bouton
+	-- caché, aucun reçu de ces produits accepté, comme avant le 27/11.
+	CosmeticRobuxBuy = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	CosmeticRobuxBuyDev = true,
 }
 
 export type Features = typeof(Features)

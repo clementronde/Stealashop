@@ -197,6 +197,21 @@ export type CratePack = {
 	Id: number, -- produit développeur ; 0 = pas encore créé
 }
 
+-- L-440 (Clément 27/11 ; Features.CosmeticRobuxBuy) : une arme ou un trail vendu en Robux, par le bouton violet
+-- RobuxBuyButton de sa carte (UI_WeaponShop, UI_AuraShop). Un produit développeur par objet ; même modèle que Products :
+-- Id PROD ici (Config/ProductIds.Dev[Key] dans le jeu DEV), Price = prix de secours, Ready = don codé.
+export type ItemRobuxKind = "Weapon" | "Trail"
+export type ItemRobuxOffer = {
+	Key: string, -- clé de Config/ProductIds : Weapon<Id de Config/Tools> ou Trail<Id de Config/Cosmetics>
+	Kind: ItemRobuxKind,
+	ItemId: string, -- Id de l'arme (Config/Tools) ou du trail (Config/Cosmetics)
+	Id: number, -- produit développeur du Creator Hub (au nom du groupe) ; 0 = pas encore créé : « Soon », rien vendu
+	-- Prix de secours en Robux, montré seulement quand Roblox ne donne pas le sien (le prix affiché est celui du Creator
+	-- Hub dès que l'Id existe ; L-687 : prix de Clément) ; 0 = pas décidé : « Buy » à la place.
+	Price: number,
+	Ready: boolean, -- don codé (MonetizationService) ; false = « Soon », reçu refusé (NotProcessedYet)
+}
+
 -- a485 (L-351) : interrupteurs de ce jeu, posés avant le gel comme Crate.Live (X partout, ou XDev dans le jeu DEV).
 local function switchOn(name: string): boolean
 	local raw = Features :: any
@@ -334,6 +349,47 @@ local Products: { Product } = {
 	{ Key = "ServerLuck8", Id = 0, Tab = "Boosts", Order = 10, Price = 999, Ready = SERVER_LUCK, CardColor = Color3.fromHex("FFB21A"), Luck = 8, LuckMinutes = 30, DisplayName = "×8 Server Luck", Effect = "Whole server · 30 min", Icon = "UI_Icon_DP_Luck3" },
 }
 
+-- L-440 (Features.CosmeticRobuxBuy) : armes et trails en Robux, un produit par objet. Prix de secours : tableau validé
+-- par Clément (L-687, 09/12 ; docs/claude/gamepasses/prix-robux-armes-trails-v0.md), sauf Magma Hammer à 499 (au lieu de
+-- 299). Les 7 premiers rangs de chaque famille (poings et 6 armes, 7 trails : zones 1 et 2) ne sont pas vendus en Robux :
+-- pas de ligne ici, leur bouton RobuxBuyButton reste caché (comme les auras, retirées, L-645). Tous les Ids à 0 (produits
+-- pas encore créés sur le Creator Hub, au nom du groupe, DEV et PROD) : boutons « Soon », rien vendu. Un objet absent de
+-- la liste de ce jeu (WeaponsV2 ou Trails21 coupé) garde sa ligne, jamais vendue (MonetizationService ne l'indexe pas).
+local ItemRobuxOffers: { ItemRobuxOffer } = {
+	{ Key = "WeaponCrowbar", Kind = "Weapon", ItemId = "Crowbar", Id = 0, Price = 19, Ready = true },
+	{ Key = "WeaponShovel", Kind = "Weapon", ItemId = "Shovel", Id = 0, Price = 29, Ready = true },
+	{ Key = "WeaponCactusClub", Kind = "Weapon", ItemId = "CactusClub", Id = 0, Price = 29, Ready = true },
+	{ Key = "WeaponPickaxe", Kind = "Weapon", ItemId = "Pickaxe", Id = 0, Price = 49, Ready = true },
+	{ Key = "WeaponShipOar", Kind = "Weapon", ItemId = "ShipOar", Id = 0, Price = 49, Ready = true },
+	{ Key = "WeaponHammer", Kind = "Weapon", ItemId = "Hammer", Id = 0, Price = 79, Ready = true },
+	{ Key = "WeaponAnchor", Kind = "Weapon", ItemId = "Anchor", Id = 0, Price = 79, Ready = true },
+	{ Key = "WeaponIcePick", Kind = "Weapon", ItemId = "IcePick", Id = 0, Price = 99, Ready = true },
+	{ Key = "WeaponSledgehammer", Kind = "Weapon", ItemId = "Sledgehammer", Id = 0, Price = 99, Ready = true },
+	{ Key = "WeaponFireAxe", Kind = "Weapon", ItemId = "FireAxe", Id = 0, Price = 149, Ready = true },
+	{ Key = "WeaponObsidianAxe", Kind = "Weapon", ItemId = "ObsidianAxe", Id = 0, Price = 149, Ready = true },
+	{ Key = "WeaponAngleGrinder", Kind = "Weapon", ItemId = "AngleGrinder", Id = 0, Price = 199, Ready = true },
+	{ Key = "WeaponChainsaw", Kind = "Weapon", ItemId = "Chainsaw", Id = 0, Price = 299, Ready = true },
+	{ Key = "WeaponMagmaHammer", Kind = "Weapon", ItemId = "MagmaHammer", Id = 0, Price = 499, Ready = true }, -- L-687 : 499, pas 299
+	{ Key = "TrailWind", Kind = "Trail", ItemId = "Wind", Id = 0, Price = 49, Ready = true },
+	{ Key = "TrailSnow", Kind = "Trail", ItemId = "Snow", Id = 0, Price = 49, Ready = true },
+	{ Key = "TrailFootprints", Kind = "Trail", ItemId = "Footprints", Id = 0, Price = 79, Ready = true },
+	{ Key = "TrailCandyCane", Kind = "Trail", ItemId = "CandyCane", Id = 0, Price = 79, Ready = true },
+	{ Key = "TrailAurora", Kind = "Trail", ItemId = "Aurora", Id = 0, Price = 99, Ready = true },
+	{ Key = "TrailTurbo", Kind = "Trail", ItemId = "Turbo", Id = 0, Price = 99, Ready = true },
+	{ Key = "TrailLightningTrail", Kind = "Trail", ItemId = "LightningTrail", Id = 0, Price = 149, Ready = true },
+	{ Key = "TrailRainbow", Kind = "Trail", ItemId = "Rainbow", Id = 0, Price = 149, Ready = true },
+	{ Key = "TrailComet", Kind = "Trail", ItemId = "Comet", Id = 0, Price = 199, Ready = true },
+	{ Key = "TrailLava", Kind = "Trail", ItemId = "Lava", Id = 0, Price = 199, Ready = true },
+	{ Key = "TrailHyperspace", Kind = "Trail", ItemId = "Hyperspace", Id = 0, Price = 199, Ready = true },
+	{ Key = "TrailGalaxyTrail", Kind = "Trail", ItemId = "GalaxyTrail", Id = 0, Price = 299, Ready = true },
+	{ Key = "TrailPhoenix", Kind = "Trail", ItemId = "Phoenix", Id = 0, Price = 299, Ready = true },
+	{ Key = "TrailBlackHole", Kind = "Trail", ItemId = "BlackHole", Id = 0, Price = 299, Ready = true },
+}
+local ItemRobuxByItem: { [string]: ItemRobuxOffer } = {}
+for _, offer in ItemRobuxOffers do
+	ItemRobuxByItem[offer.ItemId] = offer
+end
+
 -- Vague 63 (L-196 point 3, L-204) : les boutons en situation du HUD (Config/Boosts) aussi dans l'onglet Boosts.
 -- Noms, effets, icônes (UI_Icon_Sleep) et couleurs : maquette de Clément (L-204). a319 (L-303) : la carte « ×2 Speed »
 -- quitte l'onglet Boosts (le boost de 10 min est retiré) : c'est le gamepass DoubleSpeed de l'onglet Gamepasses.
@@ -411,6 +467,20 @@ local Monetization = {
 	ExtraStands = {
 		Gate = switchOn("ExtraStandsGate"),
 		Attribute = "ExtraStandsReady",
+	},
+	-- L-440 (Features.CosmeticRobuxBuy, CosmeticRobuxBuyDev en DEV) : armes et trails en Robux (ItemRobuxOffers plus haut).
+	-- Live = l'interrupteur de ce jeu : false = boutons RobuxBuyButton cachés, aucun reçu de ces produits accepté.
+	-- ByItem : clé = Id de l'arme ou du trail (même espace d'Id que BuyItem, ShopService) ; une clé inconnue renvoie nil.
+	-- Prompt : délai (s) pendant lequel un 2e clic sur le même bouton n'ouvre pas une 2e fenêtre d'achat (V0).
+	ItemRobux = {
+		Live = switchOn("CosmeticRobuxBuy"),
+		Offers = ItemRobuxOffers,
+		ByItem = ItemRobuxByItem,
+		PromptCooldown = 1,
+		-- Textes du bouton (en anglais, L-036 ; V0 : ceux de la boutique Robux).
+		SoonText = "Soon",
+		BuyText = "Buy",
+		TestText = "Not available in test",
 	},
 
 	-- Vague 63 (L-200, L-204) : caisse exclusive de UI_RobuxShop_v2 (section Crate). Montrée seulement avec
@@ -628,6 +698,9 @@ for _, product in Products do
 end
 for _, pack in Monetization.Crate.Packs do
 	pack.Id = ProductIds.Pick(`{Monetization.Crate.KeyPrefix}{pack.Count}`, pack.Id)
+end
+for _, offer in ItemRobuxOffers do -- L-440 : clé Weapon<Id> ou Trail<Id> de Config/ProductIds
+	offer.Id = ProductIds.Pick(offer.Key, offer.Id)
 end
 -- Cantin (07/12 : « laisse le ×3 Luck en attente de décision explicite » ; Features.Luck3OnHold, allumé par le profil
 -- V1Candidate) : la dose ×3 Luck reste montrée (Ready = LUCK_V2) mais pas vendue : son Id est lu 0 dans ce jeu, comme

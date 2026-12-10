@@ -44,6 +44,10 @@
 -- ici réapparaît. Le comptoir et l'écran ne changent pas. L-647 (Cantin, 08/12 : bâtiment gardé en boutique de trails) :
 -- auras retirées, l'invite dit « Trail Shop » (« Aura Shop » sinon), réécrite à chaque changement de l'interrupteur ;
 -- l'étiquette du bâtiment (« TRAILS ») est écrite par HubController (Config/Hub.AurasRemovedLabels).
+-- L-440 (Features.CosmeticRobuxBuy, Shared/ItemRobuxButton) : le bouton violet RobuxBuyButton de chaque carte de trail
+-- (prix dans RobuxPrice : celui de Roblox, « Soon » tant que le produit n'est pas créé) ouvre l'achat en Robux du trail ;
+-- caché avec BuyButton quand le trail est possédé, sur les cartes d'aura (aucun produit) et interrupteur coupé. Price
+-- (argent du jeu) ne change pas.
 --
 -- API (client) :
 --   AuraShopController.Open(anchor)
@@ -80,6 +84,33 @@ end
 local function aurasRemoved(): boolean
 	local merge = auraMerge()
 	return merge ~= nil and merge.On() == true
+end
+
+-- L-440 (Features.CosmeticRobuxBuy) : Shared/ItemRobuxButton (bouton violet RobuxBuyButton, achat en Robux), cherché au
+-- premier besoin ; absent (bancs à liste de modules fixe) : le bouton reste caché, comme avant le 27/11.
+local itemRobuxModule: any = nil
+local function itemRobux(): any
+	if itemRobuxModule == nil then
+		local ok, result = pcall(function(): any
+			local module = Shared:FindFirstChild("ItemRobuxButton")
+			return if module ~= nil then (require :: any)(module) else nil
+		end)
+		itemRobuxModule = if ok and type(result) == "table" then result else false
+	end
+	return if itemRobuxModule ~= false then itemRobuxModule else nil
+end
+
+-- L-440 : bouton Robux d'une carte (prix, ou caché) ; aura (aucun produit) ou sans Shared/ItemRobuxButton : caché.
+local function applyRobux(frame: Instance, id: string, owned: boolean)
+	local helper = itemRobux()
+	if helper ~= nil then
+		helper.Apply(frame, id, owned)
+		return
+	end
+	local button = Find.path(frame, "RobuxBuyButton")
+	if button ~= nil and button:IsA("GuiObject") and (button :: GuiObject).Visible then
+		(button :: GuiObject).Visible = false
+	end
 end
 
 type Kind = "Aura" | "Trail"
@@ -308,6 +339,7 @@ local function refreshRows()
 		if equip then
 			equip.Visible = isOwned
 		end
+		applyRobux(row.frame, def.Id, isOwned) -- L-440 : caché comme BuyButton quand le trail est possédé
 		writeText(label, if isOwned and equippedId(def.Kind) == def.Id then UNEQUIP_TEXT else EQUIP_TEXT)
 	end
 end
@@ -352,6 +384,12 @@ local function buildRows()
 		end)
 		onClick(equip, function()
 			net.Client.EquipCosmetic:Fire(id)
+		end)
+		-- L-440 : RobuxBuyButton ouvre la fenêtre d'achat du produit du trail (Shared/ItemRobuxButton ; le serveur donne).
+		local helper = itemRobux()
+		local robuxButton = if helper ~= nil then helper.Of(frame) else nil
+		onClick(robuxButton, function()
+			helper.Prompt(id, ownedSet()[id] == true)
 		end)
 		table.insert(current.rows, {
 			def = def,
@@ -625,6 +663,11 @@ function AuraShopController.Start()
 		localPlayer:GetAttributeChangedSignal(attribute):Connect(refreshRows)
 	end
 	localPlayer:GetAttributeChangedSignal(OWNED_ATTRIBUTE):Connect(onOwnedForSound)
+	-- L-440 : prix Robux arrivé de Roblox : lignes réécrites.
+	local helper = itemRobux()
+	if helper ~= nil then
+		helper.OnPrice(refreshRows)
+	end
 
 	local playerGui = localPlayer:WaitForChild("PlayerGui")
 	playerGui.ChildAdded:Connect(function(child: Instance)
