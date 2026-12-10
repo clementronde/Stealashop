@@ -29,8 +29,9 @@
 --   signalée « ← À REVOIR ». Les animations ne sont jamais retouchées.
 --
 -- Lampe à thème (contrat TOOL_ : Handle = MeshPart + Attachment HitPoint) : le Handle est une copie du MeshPart de la
---   lampe du jeu (Assets/Guards/TOOL_Guard_Flashlight, sinon la lampe d'un Guard_Z qui n'est pas de ce script), rendu
---   invisible (Transparency 1) ; la lanterne ou la torche sont des pièces de décor soudées sous lui ; HitPoint à la vitre
+--   lampe du jeu (Assets/Guards/TOOL_Guard_Flashlight, sinon la lampe d'un Guard_Z ou d'une sauvegarde Guards_avant_*
+--   qui n'est pas de ce script ; sinon, faute de lampe en MeshPart dans le jeu, le Handle MeshPart d'un outil de
+--   Assets/Tools), rendu invisible (Transparency 1) et réduit à 0,2 stud ; la lanterne ou la torche sont des pièces de décor soudées sous lui ; HitPoint à la vitre
 --   ou à la flamme. Sans MeshPart trouvé, le script s'arrête avant de changer quoi que ce soit.
 --
 -- Attention : tools/clement/guards_builder.luau reconstruit Guard_Z1 à Z6 depuis ses données. Le relancer efface ces
@@ -689,10 +690,44 @@ local function findLampMesh(guardsFolder: Instance?): MeshPart?
 			end
 		end
 	end
+	-- sauvegardes d'avant le thème (ServerStorage/MapBackups/Guards_avant_*)
+	local backups = ServerStorage:FindFirstChild("MapBackups")
+	if backups then
+		for _, b in backups:GetChildren() do
+			if b.Name:sub(1, 13) == "Guards_avant_" then
+				for _, d in b:GetDescendants() do
+					if d.Name == "TOOL_Guard_Flashlight" and d:GetAttribute("ThemeVigile") ~= true then
+						table.insert(places, d)
+					end
+				end
+			end
+		end
+	end
 	for _, place in places do
 		local handle = if place:IsA("MeshPart") and place.Name == "Handle" then place else place:FindFirstChild("Handle", true)
 		if handle and handle:IsA("MeshPart") then
 			return handle
+		end
+	end
+	-- Repli (10/12) : le jeu n'a jamais eu de lampe en MeshPart (le code fabrique la sienne en Part au lancement). Le
+	-- Handle étant invisible et réduit à 0,2 stud, sa forme ne compte pas : on copie le MeshPart Handle d'un outil du jeu
+	-- (Assets/Tools, hors TOOL_Unbox_), seulement pour tenir le contrat TOOL_. Une vraie lampe publiée le remplacera.
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local tools = if assets then assets:FindFirstChild("Tools") else nil
+	if tools then
+		local names = {}
+		for _, t in tools:GetChildren() do
+			if t.Name:sub(1, 5) == "TOOL_" and t.Name:sub(1, 11) ~= "TOOL_Unbox_" then
+				table.insert(names, t.Name)
+			end
+		end
+		table.sort(names) -- choix stable d'une relance à l'autre
+		for _, n in names do
+			local t = tools:FindFirstChild(n)
+			local handle = if t then t:FindFirstChild("Handle") else nil
+			if handle and handle:IsA("MeshPart") then
+				return handle
+			end
 		end
 	end
 	return nil
