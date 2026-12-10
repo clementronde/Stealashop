@@ -207,10 +207,10 @@ local function buildSol()
 	local xs = X0 + 14
 	local w = (X1 - xs) / 16
 	for k = 1, 31, 2 do
-		WB(solF, "Joint_X" .. k, xs + k * w / 2 - 0.125, xs + k * w / 2 + 0.125, 0.09, 0.11, -62, 62, "#6E5F45", "Slate", { q = false, ov = true })
+		WB(solF, "Joint_X" .. k, xs + k * w / 2 - 0.125, xs + k * w / 2 + 0.125, 0.10, 0.13, -62, 62, "#6E5F45", "Slate", { q = false, ov = true })
 	end
 	for i, z in { -48, -16, 16, 48 } do
-		WB(solF, "Joint_Z" .. i, xs + 0.3, X1 - 0.6, 0.09, 0.135, z - 0.125, z + 0.125, "#6E5F45", "Slate", { q = false, ov = true })
+		WB(solF, "Joint_Z" .. i, xs + 0.3, X1 - 0.6, 0.125, 0.16, z - 0.125, z + 0.125, "#6E5F45", "Slate", { q = false, ov = true })
 	end
 end
 
@@ -307,7 +307,7 @@ local function buildFacades()
 		for k = 0, 11 do
 			local u = 59.5 + k * 3.3
 			local pa, pb = U(u, u + 0.7)
-			local ha, hb = U(u, u + 2.4)
+			local ha, hb = U(u + 0.04, u + 2.4) -- bord gauche decale de 0,04 : jamais dans le plan du bord de la cle P
 			SB(1, ("Olympus_Cle_%s%d_P"):format(nm, k), pa, pb, 27.55, 29.65, -1.8, -1.2, C.dore, "Metal", { ov = true })
 			SB(1, ("Olympus_Cle_%s%d_H"):format(nm, k), ha, hb, 29.2, 29.9, -1.9, -1.25, C.dore, "Metal", { ov = true })
 		end
