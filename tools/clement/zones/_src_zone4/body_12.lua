@@ -59,16 +59,18 @@ do
 		cands[#cands + 1] = Vector3.new(sx * (o.X + MARGE), 0, 0)
 		cands[#cands + 1] = Vector3.new(0, 0, sz * (o.Z + MARGE))
 		table.sort(cands, function(p, q) return p.Magnitude < q.Magnitude end)
+		-- 10/12 (2e passage) : la regle de grappe se juge sur le CENTRE DE LA BOITE (point de pose 1056, 120 dans body_04),
+		-- pas sur le pivot du maillage, qui est ailleurs : c'est ce qui donnait A LA MAIN au 1er passage.
 		local ok
 		for _, d in cands do
-			local piv = cycas:GetPivot().Position + d
-			if piv.X <= 1146 and piv.Z >= 104 then ok = d break end
+			local c = cc + d
+			if c.X <= 1146 and c.Z >= 104 then ok = d break end
 		end
 		if ok then
-			note(("   Cycas_A deplace de %s (pivot -> %s)."):format(txt(ok), txt(cycas:GetPivot().Position + ok)))
+			note(("   Cycas_A deplace de %s (centre de la boite -> %s)."):format(txt(ok), txt(cc + ok)))
 			actions[#actions + 1] = function() cycas:PivotTo(cycas:GetPivot() + ok) end
 		else
-			note(("   A LA MAIN : ecarter Cycas_A de %.1f (x) ou %.1f (z) le sortirait de sa grappe (x <= 1146, z >= 104)."):format(o.X + MARGE, o.Z + MARGE))
+			note(("   A LA MAIN : ecarter Cycas_A de %.1f (x) ou %.1f (z) le sortirait de sa grappe (centre x <= 1146, z >= 104 ; centre actuel %s)."):format(o.X + MARGE, o.Z + MARGE, txt(cc)))
 		end
 	end
 end
@@ -95,6 +97,24 @@ do
 			note(("   Canyon_Devant_NO_B glisse de %.1f vers l'ouest (bord est a x %.1f)."):format(recul, dMx.X - recul))
 			actions[#actions + 1] = function() devant:PivotTo(devant:GetPivot() - Vector3.new(recul, 0, 0)) end
 		end
+	end
+end
+
+-- c. (10/12, 2e passage) le module de devant, glisse derriere l'angle, a sa face avant dans le meme plan que celle de l'angle
+--    sur la longueur du recouvrement (21,7) : risque de z-fighting. On le recule de RECUL_Z (vers le fond, loin de la rue).
+local RECUL_Z = 0.6
+do
+	local dMn, dMx = boite(devant)
+	local aMn, aMx = boite(angle)
+	local rx = math.min(dMx.X, aMx.X) - math.max(dMn.X, aMn.X)
+	-- cote nord : la rue est en z = 0, la face avant d'un mur nord est son z le plus petit
+	local dz = math.abs(dMn.Z - aMn.Z)
+	note(("c. Canyon_Devant_NO_B et Canyon_Angle_NO_D : recouvrement en x %.1f ; faces avant a z %.2f et %.2f."):format(rx, dMn.Z, aMn.Z))
+	if rx > 0.5 and dz < 0.3 then
+		note(("   faces avant dans le meme plan : le module recule de %.1f vers le fond (z + %.1f)."):format(RECUL_Z, RECUL_Z))
+		actions[#actions + 1] = function() devant:PivotTo(devant:GetPivot() + Vector3.new(0, 0, RECUL_Z)) end
+	else
+		note("   rien a faire.")
 	end
 end
 

@@ -70,6 +70,17 @@ local function isStore(inst)
 	return false
 end
 local function tagged(inst) return #Tags:GetTags(inst) > 0 end
+-- 10/12 (2e passage) : un Model qui CONTIENT un magasin (ENV_Z2_Navire_Maillages, parent des 2 STORE_) n'est pas traite d'un bloc :
+-- on descend dedans comme dans un dossier, ses STORE_ restent proteges.
+local function contientStore(m)
+	for _, d in m:GetDescendants() do
+		if d:IsA("Model") and (d.Name:match("^STORE_") or Tags:HasTag(d, "NPCStore")) then return true end
+	end
+	return false
+end
+-- un petit Model de decor sans tag a cheval sur la jonction dont le pivot est a moins de RANGER_SI_PIVOT de la jonction
+-- (palmiers Palmier_Mesh_B_08 et _A_10, decision du chef Map 10/12) est range comme le reste de la fin de zone.
+local RANGER_SI_PIVOT = 10
 -- axe local aligne sur x monde : "X" (RightVector), "Z" (LookVector), "Y" (UpVector) ou nil si la piece est tournee
 local function axeX(p)
 	local c = p.CFrame
@@ -144,7 +155,7 @@ local function visit(inst)
 	for _, c in inst:GetChildren() do
 		if isStore(c) or (c:IsA("Model") and (c.Name:match("^STORE_") or Tags:HasTag(c, "NPCStore"))) then
 			-- navire : jamais touche
-		elseif c:IsA("Folder") then
+		elseif c:IsA("Folder") or (c:IsA("Model") and contientStore(c)) then
 			visit(c)
 		elseif c:IsA("Model") then
 			local ok, cf, sz = pcall(function() return c:GetBoundingBox() end)
@@ -154,7 +165,11 @@ local function visit(inst)
 					if x0 >= J_NEW - 0.05 and x1 <= LIM then
 						if tagged(c) then main[#main + 1] = c else ranger[#ranger + 1] = c end
 					elseif x0 < J_NEW - 0.05 and x1 <= LIM then
-						main[#main + 1] = c
+						if not tagged(c) and c:GetPivot().Position.X >= J_NEW - RANGER_SI_PIVOT then
+							ranger[#ranger + 1] = c
+						else
+							main[#main + 1] = c
+						end
 					elseif x1 > LIM then
 						laisse[#laisse + 1] = c
 					end
@@ -212,25 +227,34 @@ local function centerX(g)
 	if g:IsA("Model") then local cf = g:GetBoundingBox(); return cf.Position.X end
 	return g.Position.X
 end
-if not (gates[2] and gates[3] and gates[4]) then
-	note("ARRET : ZoneGate 2, 3 ou 4 introuvable. Rien n'a ete touche.")
-	return fin()
-end
-local s2, s4 = centerX(gates[2]), centerX(gates[4])
+-- 10/12 (2e passage) : la place n'a pas de ZoneGate_3 (seulement 1, 2, 4, 5, 6) ni de NightPatrol_Z3_A/B (la zone 3 a ses propres
+-- reperes Z3_MagasinA/B_01..04 et Z3_Milieu_01, qui restent dans la zone apres le recalage). On ne cree rien : on signale.
+-- Sans ZoneGate 2 ou 4, les NightPatrol_Z2 ne sont pas replaces (signale aussi).
+local s2 = gates[2] and centerX(gates[2])
+local s4 = gates[4] and centerX(gates[4])
 local start = { [2] = s2, [3] = J_NEW, [4] = s4 }
-note(("4. ZoneGate_3 : x %.1f -> %d. Zone 2 = %.1f (x %.1f a %d) ; zone 3 = %.1f (x %d a %.1f)."):format(centerX(gates[3]), J_NEW, J_NEW - s2, s2, J_NEW, s4 - J_NEW, J_NEW, s4))
+if gates[3] then
+	note(("4. ZoneGate_3 : x %.1f -> %d."):format(centerX(gates[3]), J_NEW))
+else
+	note(("4. ZoneGate_3 ABSENT de la place : rien n'est cree. A SIGNALER au Chef de projet (tag ZoneGate du contrat, Zone = 3, a poser a x %d par Clement)."):format(J_NEW))
+end
+if s2 and s4 then
+	note(("   zone 2 = %.1f (x %.1f a %d) ; zone 3 = %.1f (x %d a %.1f)."):format(J_NEW - s2, s2, J_NEW, s4 - J_NEW, J_NEW, s4))
+else
+	note("   ZoneGate 2 ou 4 absent : les NightPatrol ne sont pas replaces.")
+end
 local patrols = {}
 for _, p in Tags:GetTagged("NightPatrol") do
 	local z, ab = p.Name:match("^NightPatrol_Z(%d)_([AB])$")
 	z = tonumber(z)
-	if p:IsA("BasePart") and (z == 2 or z == 3) then
+	if p:IsA("BasePart") and (z == 2 or z == 3) and start[z] and start[z + 1] then
 		local a, b = start[z], start[z + 1]
 		local nx = a + (b - a) * (ab == "A" and 0.25 or 0.75)
 		patrols[#patrols + 1] = { p = p, nx = nx }
 		note(("     %s : x %.1f -> %.1f"):format(p.Name, p.Position.X, nx))
 	end
 end
-note(("   %d NightPatrol des zones 2 et 3 (attendu 4)."):format(#patrols))
+note(("   %d NightPatrol_Z2/Z3_A/B replaces (attendu 2 : seuls NightPatrol_Z2_A et _B existent ; les reperes Z3_* de la zone 3 restent ou ils sont)."):format(#patrols))
 
 local bloque = #main > 0
 if DRY_RUN then
@@ -272,9 +296,11 @@ for _, p in etirer do
 	p.Size = ns; p.CFrame = ncf
 end
 local g3 = gates[3]
-local dx = J_NEW - centerX(g3)
-g3:SetAttribute("OrigX", centerX(g3))
-if g3:IsA("Model") then g3:PivotTo(g3:GetPivot() + Vector3.new(dx, 0, 0)) else g3.CFrame = g3.CFrame + Vector3.new(dx, 0, 0) end
+if g3 then
+	local dx = J_NEW - centerX(g3)
+	g3:SetAttribute("OrigX", centerX(g3))
+	if g3:IsA("Model") then g3:PivotTo(g3:GetPivot() + Vector3.new(dx, 0, 0)) else g3.CFrame = g3.CFrame + Vector3.new(dx, 0, 0) end
+end
 for _, pt in patrols do
 	pt.p:SetAttribute("OrigX", pt.p.Position.X)
 	pt.p.CFrame = pt.p.CFrame + Vector3.new(pt.nx - pt.p.Position.X, 0, 0)
@@ -296,7 +322,7 @@ for _, p in Z2:GetDescendants() do
 		if x1 <= LIM and x1 > chev then chev = x1 end
 	end
 end
-note(("[MAP-012c] ECRITURE faite : %d range(s), %d rognee(s), %d etiree(s), ZoneGate_3 a x %.1f, %d NightPatrol."):format(#ranger, #rogner, #etirer, centerX(g3), #patrols))
+note(("[MAP-012c] ECRITURE faite : %d range(s), %d rognee(s), %d etiree(s), ZoneGate_3 %s, %d NightPatrol."):format(#ranger, #rogner, #etirer, g3 and ("a x " .. string.format("%.1f", centerX(g3))) or "ABSENT (a poser, signale)", #patrols))
 note(("   controle : la neige commence a x %.2f (attendu %d) ; la zone 2 finit a x %.2f (attendu <= %d, hors pieces qui traversent)."):format(trou, J_NEW, chev, J_NEW))
 note("   Puis : save_place, ligne du journal de Studio, captures j23 (jonction depuis le sable et depuis la neige) et vue haute.")
 return fin()
