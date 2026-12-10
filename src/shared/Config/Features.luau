@@ -1648,6 +1648,17 @@ local Features = {
 	ChaseOnTake = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ChaseOnTakeDev = true,
+	-- Cantin (10/12 au soir : « lorsque on chope le colis et qu'on est encore dans le magasin, le vigile ne va pas encore
+	-- nous choper […] C'est seulement lorsqu'on va sortir du magasin qu'il va commencer à nous courir dessus ») : avec
+	-- ChaseOnTake, l'objet pris sans être vu, dans le volume Bounds de son magasin (Shared/StoreZone), ne fait partir
+	-- personne tant que le porteur y reste ; le vigile part de là où il est, avec la poursuite d'aujourd'hui, au moment où
+	-- le porteur en sort (porte ou vitre) avec l'objet (GuardService._ExitWatchTick). Vu dans le magasin (lampe, règles de
+	-- vue actuelles) : poursuite tout de suite, comme avant. Tutoriel, vigiles de nuit, reprise au sol : inchangés. Lu à
+	-- chaque prise et à chaque pas (rallumable sans republier). Éteint en PROD (décision C2) ; false = ChaseOnTake comme
+	-- avant, exactement.
+	ChaseOnStoreExit = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ChaseOnStoreExitDev = true,
 	-- Cantin (05/12 : « retirer le chrono heist vu que y a plus de temps pendant un braquage, et mettre une musique
 	-- tension lors du braquage ») : avec le braquage sous surveillance (StoreStealth et GuardAlert allumés), le chrono
 	-- « HEIST » n'est plus montré au joueur (HeistController le garde pour lui seul : ni HUD, ni tic, ni masque) ; le

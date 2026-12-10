@@ -180,7 +180,8 @@
 -- Cantin (05/12) : Features.GuardFlashlight (Guard/Flashlight, Config/Guards.Flashlight) : lampe torche en main des
 -- vigiles de jour (Guard/DayAlert.Sync : allumée pendant toute la ronde ; détection depuis sa lentille, _EyeOf) et de
 -- nuit (à leur pose) ; Features.ChaseOnTake (_ChaseOnTake) : l'objet pris sur le rayon fait toujours partir un vigile,
--- vu ou pas, à la fin de la grâce (la discrétion de L-602 ne s'applique plus à la prise).
+-- vu ou pas, à la fin de la grâce (la discrétion de L-602 ne s'applique plus à la prise) ; avec Features.ChaseOnStoreExit
+-- (Cantin 10/12 soir ; _DeferToExit, _ExitWatchTick) : pris sans être vu dans son magasin, il part à la sortie du porteur.
 -- Cantin (05/12) : Features.GuardInspect (Guard/Inspect, Config/Guards.Inspect ; _InspectObserve, _InspectStep) : le
 -- vigile de ronde va voir le dernier endroit où il a aperçu un joueur perdu derrière un rayon, y balaie sa lampe, puis
 -- reprend sa ronde ; il se tourne vers la vitrine quand elle casse.
@@ -854,6 +855,15 @@ GuardService._EyeOf = function(guard: any): Vector3
 	return guard.root.Position
 end
 GuardService._ChaseOnTake = nil :: any -- Cantin 05/12 (Features.ChaseOnTake) : posé plus bas, avec _StealthTake
+-- Cantin 10/12 soir (Features.ChaseOnStoreExit) : objets pris sans être vus dont le vigile attend la sortie du porteur,
+-- [payload] = { player, store } ; _ExitWatchTick (posé plus bas, avec _ChaseOnTake) est appelé à chaque pas (step).
+-- Shared/StoreZone cherché sans erreur : les faux arbres des vieux bancs ne l'ont pas (repli : Bounds du magasin).
+GuardService._ExitWatch = setmetatable({}, { __mode = "k" }) :: any
+GuardService._ExitWatchTick = nil :: any
+GuardService._DeferToExit = nil :: any
+GuardService._DeferPickup = nil :: any
+GuardService._InStoreBounds = nil :: any
+GuardService._StoreZone = (if Shared:FindFirstChild("StoreZone") then require(Shared:FindFirstChild("StoreZone") :: any) else nil) :: any
 -- Cantin (05/12, Features.GuardInspect ; Guard/Inspect) : inspection du dernier endroit aperçu. Absent : comme avant.
 GuardService._Inspect = (function(): any
 	local ok, result = pcall(function(): any
@@ -5343,6 +5353,13 @@ local function step()
 	if patrolTick then
 		patrolTick(os.clock()) -- a518 (L-438) : vigiles de ronde posés ou retirés
 	end
+	local exitTick = GuardService._ExitWatchTick
+	if exitTick and next(GuardService._ExitWatch) ~= nil then
+		local ok, err = pcall(exitTick) -- Cantin 10/12 soir (Features.ChaseOnStoreExit) : porteurs sortis du magasin
+		if not ok then
+			warnOnce("exitwatch", `[GuardService] _ExitWatchTick : {err}`)
+		end
+	end
 	if #guards == 0 and #nightGuards == 0 and #driverGuards == 0 then
 		return
 	end
@@ -6235,6 +6252,11 @@ local function onLinkedPickup(player: Player, payload: any, link: Link)
 	-- L-602 : objet jamais vu par un vigile (pris hors de sa vue) : même règle à la reprise (personne s'il ne le voit pas).
 	local stealth: any = GuardService._StealthTake
 	if GuardService._StealthItems[payload] and stealth ~= nil and (stealth :: any)(player, payload, link.store) == true then
+		return
+	end
+	-- Cantin 10/12 soir (Features.ChaseOnStoreExit) : repris au sol dans son magasin sans être vu : il attend la sortie.
+	local deferPickup: any = GuardService._DeferPickup
+	if deferPickup ~= nil and (deferPickup :: any)(player, payload, link.store) == true then
 		return
 	end
 	log(`{player.Name} reprend un objet lié : un vigile de {link.store.Name} ressort`)
@@ -7930,6 +7952,10 @@ GuardService._ChaseOnTake = function(player: Player, payload: any, store: Model)
 	if ok and override ~= nil then
 		return false -- tutoriel : inchangé
 	end
+	-- Cantin 10/12 soir (Features.ChaseOnStoreExit) : pris sans être vu dans le magasin, il attend la sortie du porteur.
+	if switch.On("ChaseOnStoreExit") == true and GuardService._DeferToExit(player, payload, store) then
+		return true
+	end
 	if linkable(payload) then
 		bindLink(payload, store, chasedBy[player]) -- déjà poursuivi par un vigile de jour : lié à celui-là
 		links[payload].carrier = player
@@ -7943,6 +7969,92 @@ GuardService._ChaseOnTake = function(player: Player, payload: any, store: Model)
 		task.spawn(spawnForCarrier, player, payload, store)
 	end
 	return true
+end
+
+-- Cantin (10/12 au soir, Features.ChaseOnStoreExit, avec ChaseOnTake) : `position` est-elle dans le volume Bounds de
+-- `store` ? Shared/StoreZone (Bounds cherché dans tout le magasin, comme la limite de vitesse) ; sans lui, sa pièce Bounds.
+GuardService._InStoreBounds = function(store: Model, position: Vector3): boolean
+	local zone = GuardService._StoreZone
+	if zone ~= nil then
+		return zone.Contains(position) == store
+	end
+	local box = Find.path(store, BOUNDS)
+	return box ~= nil and box:IsA("BasePart") and insideBox((box :: BasePart).CFrame, (box :: BasePart).Size, position)
+end
+-- Appelé par _ChaseOnTake à la prise. true = le vigile attend : `player` est dans le volume Bounds de `store`, aucun
+-- vigile de jour ne le poursuit déjà, et aucun vigile de ronde de ce magasin ne le voit (_InLight : lampe, cône, mur ;
+-- pendant la grâce B, pas vu, comme _StealthTake). L'objet est lié au magasin sans vigile ; _AlertTick le fait partir
+-- s'il voit le porteur dans le magasin (règle du porteur vu) ; _ExitWatchTick à la sortie. false : la règle de
+-- ChaseOnTake (vu, déjà poursuivi, hors du magasin, sans corps).
+GuardService._DeferToExit = function(player: Player, payload: any, store: Model): boolean
+	if chasedBy[player] ~= nil then
+		return false
+	end
+	local root, humanoid = bodyOf(player)
+	if root == nil or humanoid == nil or not GuardService._InStoreBounds(store, root.Position) then
+		return false
+	end
+	local alert = GuardService._DayAlert
+	local graced = alert.Stealth() and GuardService._InGrace(player)
+	if not graced and not hiddenFromNight(player) then
+		for _, guard in guards do
+			if guard.alive and guard.store == store and guard.kind == "Day" and guard.driver == nil and guard.state == "Patrol"
+				and GuardService._InLight(guard, player, root, humanoid) then
+				return false -- vu : il part tout de suite, comme avant
+			end
+		end
+	end
+	if linkable(payload) then
+		bindLink(payload, store, nil)
+		links[payload].carrier = player
+	end
+	GuardService._ExitWatch[payload] = { player = player, store = store }
+	log(`{player.Name} prend un objet de {store.Name} sans être vu : le vigile partira à sa sortie du magasin (ChaseOnStoreExit)`)
+	return true
+end
+-- onLinkedPickup (objet lié repris au sol, sans vigile lié ni poursuivant) : avec ChaseOnTake et ChaseOnStoreExit, la
+-- même règle qu'à la prise (_DeferToExit) ; hors du magasin, vu, tutoriel, coupé : false, la reprise d'avant.
+GuardService._DeferPickup = function(player: Player, payload: any, store: Model): boolean
+	local switch = GuardService._Switch
+	local alert = GuardService._DayAlert
+	if switch == nil or switch.On("ChaseOnTake") ~= true or switch.On("ChaseOnStoreExit") ~= true or alert == nil or not alert.On() then
+		return false
+	end
+	local ok, override = pcall(GuardService.GetSpeedOverride, player, store:GetAttribute("Zone") :: any)
+	if ok and override ~= nil then
+		return false -- tutoriel : inchangé
+	end
+	return GuardService._DeferToExit(player, payload, store)
+end
+-- À chaque pas (step), tant qu'un objet attend : l'entrée s'efface si le porteur est parti, ne porte plus cet objet
+-- (posé, perdu, rangé, revenu au rayon) ou est déjà poursuivi par un vigile de jour (vu dans le magasin). Porteur sorti
+-- du volume Bounds (porte ou vitre), ou interrupteur coupé entre-temps : le vigile part comme à la prise avec
+-- ChaseOnTake (spawnForCarrier : vigile de ronde réveillé là où il est, SingleChaser et plafonds compris), après ce qui
+-- reste de la grâce B.
+GuardService._ExitWatchTick = function()
+	local watch = GuardService._ExitWatch
+	local switch = GuardService._Switch
+	local on = switch ~= nil and switch.On("ChaseOnStoreExit") == true
+	for payload, entry in watch do
+		local player: Player, store: Model = entry.player, entry.store
+		if player.Parent ~= Players or store.Parent == nil or CarryService.GetPayload(player) ~= payload or chasedBy[player] ~= nil then
+			watch[payload] = nil
+			continue
+		end
+		local root = bodyOf(player)
+		if on and (root == nil or GuardService._InStoreBounds(store, root.Position)) then
+			continue
+		end
+		watch[payload] = nil
+		local untilAt = (GuardService :: any)._Grace[player]
+		local delay = if type(untilAt) == "number" then math.max(untilAt - os.clock(), 0) else 0
+		log(`{player.Name} sort de {store.Name} avec l'objet : un vigile part dans {Format.short(delay)} s (ChaseOnStoreExit)`)
+		if delay > 0 then
+			task.delay(delay, spawnForCarrier, player, payload, store)
+		else
+			task.spawn(spawnForCarrier, player, payload, store)
+		end
+	end
 end
 
 -- L-616 (Cantin, 05/12 : braquage sous surveillance ; Features.StoreStealth, avec GuardAlert ; vigile de magasin de jour
