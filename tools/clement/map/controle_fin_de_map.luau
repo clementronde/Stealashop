@@ -1,6 +1,7 @@
 --!nocheck
 -- Passe finale (lot DEV 5, 10/12) : CONTROLE EN LECTURE SEULE de la fin de map et des reperes de gameplay des 6 zones. Rien n'est modifie.
---   1. NightWall : pieces taguees NightWall, couverture en x (doit aller jusqu'a la fin de la zone 6, x 2468 ; bout jouable x 2371,2 = Collision_Fin).
+--   1. NightWall : UN seul mur (Contract/Tags : Count = 1), a l'entree du couloir (x ~30) : la nuit il monte et ferme tout le couloir (NightCycleService).
+--   0. (v2) Tags du contrat hors de Workspace (ServerStorage/MapBackups...) : CollectionService les voit aussi ; tous les comptes ci-dessous ne prennent que Workspace.
 --   2. ZoneGate : 6 reperes, attribut Zone 1 a 6, chacun une seule fois, x croissant avec la zone.
 --   3. NightPatrol : pieces ou modeles tagues NightPatrol, comptes par zone (attribut Zone, sinon zone de leur x) ; au moins 1 par magasin attendu (2 par zone).
 --   4. Magasins : 12 NPCStore, 2 par zone, avec Bounds, Window, Door, SignPart, GuardSpawn, ShelfSlot_01 a 10 (la mesure fine des salles est faite par
@@ -38,10 +39,24 @@ local function bbox(inst)
 	return CFrame.new((mn + mx) / 2), mx - mn
 end
 
+-- 0. tags hors de Workspace
+local function inWs(i) return i:IsDescendantOf(workspace) end
+do
+	local hors = {}
+	for _, tg in { "NPCStore", "ZoneGate", "NightWall", "NightPatrol", "SafeZone", "PlayerPlot", "Treadmill", "TruckSpawn" } do
+		local n = 0
+		for _, i in CS:GetTagged(tg) do if not inWs(i) then n += 1 end end
+		if n > 0 then hors[#hors + 1] = ("%s %d"):format(tg, n) end
+	end
+	if #hors > 0 then bad("tags du contrat hors de Workspace (sauvegardes) : " .. table.concat(hors, ", ") .. " -> lancer map/retirer_tags_sauvegardes.luau")
+	else note("0. aucun tag du contrat hors de Workspace.") end
+end
+
 -- 1. NightWall
 do
 	local x0, x1, n = math.huge, -math.huge, 0
 	for _, w in CS:GetTagged("NightWall") do
+		if not inWs(w) then continue end
 		local cf, s = bbox(w)
 		if cf then
 			n += 1
@@ -50,13 +65,15 @@ do
 		end
 	end
 	note(("1. NightWall : %d objet(s), de x %.1f a %.1f."):format(n, x0, x1))
-	if n == 0 then bad("aucun NightWall") elseif x1 < FIN_X - 100 then bad(("NightWall s'arrete a x %.1f, la zone 6 va jusqu'a %d (bout jouable 2371,2)"):format(x1, FIN_X)) end
+	if n ~= 1 then bad(("%d NightWall dans Workspace, 1 attendu (Contract/Tags)"):format(n))
+	elseif x0 > GATES_X[1] + 20 or x1 < GATES_X[1] - 20 then bad(("NightWall de x %.1f a %.1f : attendu a l'entree du couloir (x ~%.1f)"):format(x0, x1, GATES_X[1])) end
 end
 
 -- 2. ZoneGate
 do
 	local vus, lst = {}, {}
 	for _, g in CS:GetTagged("ZoneGate") do
+		if not inWs(g) then continue end
 		local cf = bbox(g)
 		local z = g:GetAttribute("Zone")
 		lst[#lst + 1] = ("Z%s x %.1f"):format(tostring(z), cf and cf.Position.X or -1)
@@ -80,6 +97,7 @@ do
 	for z = 1, 6 do par[z] = 0 end
 	local n = 0
 	for _, p in CS:GetTagged("NightPatrol") do
+		if not inWs(p) then continue end
 		n += 1
 		local cf = bbox(p)
 		local z = p:GetAttribute("Zone") or (cf and zoneOfX(cf.Position.X)) or 0
