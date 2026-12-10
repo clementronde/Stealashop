@@ -414,9 +414,12 @@ local function geometrie(mp)
 			idx[vid] = #v
 		end
 		local t = {}
-		for _, tid in em:GetTriangles() do
-			local a, b, c = em:GetTriangleVertices(tid)
-			t[#t + 1] = { idx[a], idx[b], idx[c] }
+		-- API actuelle : GetFaces / GetFaceVertices (GetTriangles n'existe plus, DRY_RUN du 10/12) ; une face de plus de 3 sommets est coupee en eventail
+		for _, fid in em:GetFaces() do
+			local fv = em:GetFaceVertices(fid)
+			for i = 2, #fv - 1 do
+				t[#t + 1] = { idx[fv[1]], idx[fv[i]], idx[fv[i + 1]] }
+			end
 		end
 		em:Destroy()
 		return { v = v, t = t }
