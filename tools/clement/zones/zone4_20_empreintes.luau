@@ -1,5 +1,5 @@
 --!nocheck
--- zone4_20 : EMPREINTES DE DINOSAURE de la rue de la zone 4 (Map/Zone_4/Z4_Grappes/Rue_Empreintes), d'apres la revue de DA de rue_z4 (captures finales du 10/12) :
+-- zone4_20 : (A) EMPREINTES DE DINOSAURE de la rue de la zone 4 (Map/Zone_4/Z4_Grappes/Rue_Empreintes), d'apres la revue de DA de rue_z4 (captures finales du 10/12) :
 -- « plaques brun fonce au premier plan, z-fighting ou empreintes mal posees ». Lecture par rayons depuis la camera de rue_z4 (1008, 6, 0) : ce sont les
 -- Empreinte_<n>_Orteil_G/C/D et Empreinte_<n>_Talon. Les orteils ont leur grand cote (Size.Z, 18 a 22) PERPENDICULAIRE a la direction du pied (talon -> orteil) :
 -- ils se lisent comme des planches paralleles, pas comme 3 doigts. Correctif : chaque orteil est tourne (lacet seul) pour que son grand cote suive la direction
@@ -22,6 +22,40 @@ local dossier = z4 and z4:FindFirstChild("Rue_Empreintes", true)
 if not dossier then note("! Map/Zone_4/.../Rue_Empreintes absent"); return fin() end
 local rec = (not DRY_RUN) and CH:TryBeginRecording("zone4_20 " .. MODE) or nil
 local function finRec() if rec then CH:FinishRecording(rec, Enum.FinishRecordingOperation.Commit) end end
+
+-- B. SALLES DE LA ZONE 1 (Superette, Kiosque) : lumieres plus douces (retour du Chef sur z1_interieur_nord_v6, apres l'Ambient #B8A898).
+-- Lecture par rayons : la moitie droite « bleu-gris » est la MEME piece que la gauche (Interior.Ceiling #F7ECD6 et InnerWall_L #F4E4C8, MaterialVariant Studs,
+-- aucune Texture, aucun Decal, aucune SurfaceAppearance) ; le sol est FloorShop #BEE8D2 et FloorTiles #F4F4EF. Les teintes viennent de la lumiere :
+-- la camera (x 150) est sous les lampes x 148/149 (surexposition jaune-orange du mur gauche et du sol) et la moitie x < 120 ne recoit plus que le ciel.
+-- Correctif : Map030c_Lumiere_* 0,6 -> 0,4 ; CeilingLight_* (map030b) 0,9 -> 0,7 ; teinte #FFE2B8 -> #FFEBD2 (moins saturee, sol moins orange).
+-- Attributs Z420_OrigB / Z420_OrigC sur chaque PointLight ; RESTAURER les remet.
+do
+	local z1 = workspace.Map:FindFirstChild("Zone_1")
+	local nB = 0
+	for _, nom in { "STORE_Z1_Superette", "STORE_Z1_Kiosque" } do
+		local st = z1 and z1:FindFirstChild(nom)
+		if not st then note("! " .. nom .. " absent") else
+			for _, l in st:GetDescendants() do
+				if l:IsA("PointLight") and l.Parent and (l.Parent.Name:match("^Map030c_Lumiere_") or l.Parent.Name:match("^CeilingLight")) then
+					nB += 1
+					if MODE == "RESTAURER" then
+						if not DRY_RUN and l:GetAttribute("Z420_OrigB") then
+							l.Brightness = l:GetAttribute("Z420_OrigB"); l.Color = l:GetAttribute("Z420_OrigC")
+							l:SetAttribute("Z420_OrigB", nil); l:SetAttribute("Z420_OrigC", nil)
+						end
+					else
+						local cible = l.Parent.Name:match("^Map030c_") and 0.4 or 0.7
+						if not DRY_RUN then
+							if l:GetAttribute("Z420_OrigB") == nil then l:SetAttribute("Z420_OrigB", l.Brightness); l:SetAttribute("Z420_OrigC", l.Color) end
+							l.Brightness = cible; l.Color = Color3.fromHex("#FFEBD2")
+						end
+					end
+				end
+			end
+		end
+	end
+	note(("B. salles zone 1 : %d PointLight(s) %s (dont les 12 Map030c)."):format(nB, MODE == "RESTAURER" and "remises" or "adoucies"))
+end
 
 if MODE == "RESTAURER" then
 	local n = 0
