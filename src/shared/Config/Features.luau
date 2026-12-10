@@ -437,7 +437,12 @@ local Features = {
 	-- a411 (vague GC6, L-113, feuille de route MAJ 4) : cabine d'essayage (Config/Disguise, DisguiseService, DisguiseController ;
 	-- tuile FittingRoom de Config/SkillTree achetable) : se déguiser en passant d'une zone, dénoncer un magasin, être démasqué
 	-- d'un coup de batte. V0 proposé (Cantin, 23/11) : true en DEV ; false = tuile « Soon », remotes Disguise et Denounce ignorés.
-	FittingRoom = true,
+	-- Cantin (10/12) : « enlever en V1 candidate et en prod [...] le fitting room qui est présent dans les magasins » :
+	-- éteinte en PROD, allumée dans le jeu DEV seulement (FittingRoomDev, Config/ProductIds.IsDev). Éteinte pour un
+	-- serveur (valeur en vigueur, profil V1Candidate compris) : retrait complet comme dans le jeu TEST (Disguise.RemovedHere :
+	-- cabines retirées des boutiques, tuile cachée, remotes ignorés). Niveau déjà acheté : gardé au profil, sans effet.
+	FittingRoom = false,
+	FittingRoomDev = true,
 	-- Cantin (05/12) : « enlever le disguise dans la version test, en physique et dans l'arbre de compétences » : dans le jeu
 	-- TEST seulement (GameEnv.TestGameId), cabines retirées des boutiques, tuile cachée, remotes ignorés (Disguise.RemovedHere).
 	FittingRoomOffInTest = true,

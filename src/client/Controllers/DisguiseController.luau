@@ -571,7 +571,7 @@ local function refresh()
 end
 
 function DisguiseController.Start()
-	if not Features.FittingRoom or Disguise.RemovedHere then
+	if Disguise.RemovedHere then -- fonction éteinte pour ce serveur, ou jeu TEST (Config/Disguise)
 		return
 	end
 	net = require(Shared:WaitForChild("Net"):WaitForChild("Net")) :: any
