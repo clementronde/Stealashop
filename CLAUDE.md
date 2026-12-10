@@ -135,6 +135,7 @@ La liste qui fait foi est dans le code, dossier `src/shared/Contract/` (`Tags.lu
 - **MCP Roblox Studio** (si connecté) : lire l'arbre du jeu, exécuter du Luau dans Studio, insérer et ranger des modèles, poser tags et attributs, lancer et arrêter un test, lire la sortie, faire une capture.
 - **MCP Blender** (si connecté) : modéliser ou retoucher un asset, compter les triangles, vérifier pivot et échelle, faire des rendus d'icônes, exporter en FBX.
 - **Génération 3D (Meshy)** : utile pour un brouillon d'objet, mais elle consomme des crédits. Claude demande toujours avant de lancer une génération payante.
+- **Catalogue de skills game-dev** (accord de Cantin et Clément, 10/12) : quand une tâche Roblox ou de game design bénéficierait d'un avis spécialisé, consulte au besoin le [catalogue de skills game-dev](https://github.com/gamedev-skills/awesome-gamedev-agent-skills). Choisis la fiche selon le problème. `roblox-ui` a déjà été utile pour l'interface mobile. Les fiches généralistes comme `game-ai` peuvent aussi servir, en adaptant leurs conseils à notre jeu et à Luau.
 
 ## Façon de travailler
 
