@@ -2003,6 +2003,19 @@ local Features = {
 	WheelUpright = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	WheelUprightDev = true,
+	-- Cantin 10/12 (« Les textes sont penchés. Il faut que les textes soient tout droits. […] Ce qui est en bas, ça,
+	-- c'est à l'envers parce que c'est en bas, mais ce qui est en haut, c'est à l'endroit. […] Comme une vraie roue. ») :
+	-- prioritaire sur WheelUpright (les deux allumés : celle-ci). Allumé : WheelController ne contre-tourne plus rien ; à
+	-- l'ouverture et au départ du tour, il oriente chaque Segment_NN selon son angle autour du centre (le haut du
+	-- contenu vers le bord de la roue, par rapport à Pointer) : le secteur sous Pointer se lit droit, celui d'en face à
+	-- l'envers, aucun penché de travers ; les parts retournées de Clément sont remises dans le sens des autres, leurs
+	-- textes et icônes gardant leur place (Position en miroir). Le contenu tourne ensuite avec la roue ; Wheel.Hub aussi.
+	-- Le secteur gagnant s'arrête toujours sous Pointer. Visuel seulement, client ; lu à chaque ouverture et à chaque
+	-- tour (rallumable sans republier). Éteint en PROD (décision C2 : pas encore de test humain) ; false = comme avant
+	-- (WheelUpright ou rien), exactement.
+	WheelRealSpin = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	WheelRealSpinDev = true,
 	-- L-440 (Clément 27/11 ; Cantin 09/12 : avant la V1) : bouton violet RobuxBuyButton des cartes de UI_WeaponShop et de
 	-- UI_AuraShop (trails) : prix en Robux (« Soon » tant que le produit n'est pas créé), achat par un produit développeur,
 	-- l'arme ou le trail donné par MonetizationService comme un achat en argent du jeu, sans débit (Config/Monetization

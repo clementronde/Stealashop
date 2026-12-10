@@ -28,7 +28,9 @@
 -- Segment_01 en haut et les suivants dans le sens des aiguilles d'une montre, Pointer en haut.
 -- Seuls sont touchés : Enabled de l'écran, les textes, Visible de Result et de BuySpinButton (a511), l'image des Icon
 -- et Wheel.Rotation ; avec Features.WheelUpright (ou WheelUprightDev en DEV), aussi la Rotation des segments (ou de
--- leurs enfants) et de Wheel.Hub, contre-tournés pour rester à l'endroit (voir applyUpright).
+-- leurs enfants) et de Wheel.Hub, contre-tournés pour rester à l'endroit (voir applyUpright) ; avec
+-- Features.WheelRealSpin (ou WheelRealSpinDev, prioritaire sur WheelUpright), la Rotation des segments (ou de leurs
+-- enfants) et la Position des enfants d'un segment retourné, posées à l'ouverture et au départ du tour (voir applyRealSpin).
 --
 -- API (client) :
 --   WheelController.Open()                                  ouvre l'écran (roue allumée et écran présent)
@@ -64,7 +66,11 @@ type Screen = {
 	upright: { Upright }?, -- Features.WheelUpright : objets contre-tournés (nil tant que pas cherchés)
 }
 
-type Upright = { target: GuiObject, base: number }
+-- index : secteur (nil pour Wheel.Hub) ; inner : enfant d'un segment centré (cadre plein) ; kids : enfants d'un
+-- segment posé autour du centre et leur Position de Clément (WheelRealSpin les place en miroir si le segment est
+-- retourné de 180°) ; mirrored : miroir posé.
+type Kid = { gui: GuiObject, position: UDim2 }
+type Upright = { target: GuiObject, base: number, index: number?, inner: boolean?, kids: { Kid }?, mirrored: boolean? }
 
 local SCREEN = "UI_Wheel"
 local HUD = "UI_HUD"
@@ -432,19 +438,45 @@ local function uprightOn(): boolean
 	return Features.WheelUpright == true or (Features.WheelUprightDev == true and isDev())
 end
 
+-- Cantin 10/12 (Features.WheelRealSpin / WheelRealSpinDev ; prioritaire sur WheelUpright) : « comme une vraie roue ».
+local function realSpinOn(): boolean
+	return Features.WheelRealSpin == true or (Features.WheelRealSpinDev == true and isDev())
+end
+
 local function uprightTargets(current: Screen): { Upright }
 	local found = current.upright
 	if found then
 		return found
 	end
-	local list: { Upright } = {}
-	local function add(target: Instance?)
-		if target and target:IsA("GuiObject") then
-			local gui = target :: GuiObject
-			table.insert(list, { target = gui, base = number(gui.Rotation) })
+	local wheel = current.wheel
+	if wheel and realSpinOn() then
+		-- WheelRealSpin, appelé dès l'ouverture : écran pas encore mis en page (taille nulle), rien n'est touché ni
+		-- gardé, la liste est cherchée au prochain appel.
+		local ok, size = pcall(function()
+			return wheel.AbsoluteSize
+		end)
+		if ok and typeof(size) == "Vector2" and size.X <= 0 then
+			return {}
 		end
 	end
-	local wheel = current.wheel
+	local list: { Upright } = {}
+	local function add(target: Instance?, index: number?, inner: boolean?, withKids: boolean?)
+		if target and target:IsA("GuiObject") then
+			local gui = target :: GuiObject
+			local kids: { Kid }? = nil
+			if withKids then
+				local found: { Kid } = {}
+				for _, child in gui:GetChildren() do
+					local position = if child:IsA("GuiObject") then (child :: GuiObject).Position else nil
+					if typeof(position) == "UDim2" then
+						table.insert(found, { gui = child :: GuiObject, position = position })
+					end
+				end
+				kids = found
+			end
+			table.insert(list, { target = gui, base = number(gui.Rotation), index = index, inner = inner, kids = kids })
+		end
+	end
 	local cx, cy
 	local radius = 0
 	if wheel then
@@ -458,10 +490,10 @@ local function uprightTargets(current: Screen): { Upright }
 		if segment then
 			local sx, sy = centerOf(segment)
 			if cx and cy and sx and sy and math.sqrt((sx - cx) ^ 2 + (sy - cy) ^ 2) > math.max(4, radius) then
-				add(segment) -- posé autour du centre : tourné sur lui-même, sa place sur la roue ne bouge pas
+				add(segment, index, false, true) -- posé autour du centre : tourné sur lui-même, sa place sur la roue ne bouge pas
 			else
 				for _, child in segment:GetChildren() do
-					add(child) -- cadre plein centré (ou mise en page illisible) : ses enfants
+					add(child, index, true) -- cadre plein centré (ou mise en page illisible) : ses enfants
 				end
 			end
 		end
@@ -471,25 +503,103 @@ local function uprightTargets(current: Screen): { Upright }
 	return list
 end
 
+local function setRotation(target: GuiObject, rotation: number)
+	if target.Rotation ~= rotation then
+		target.Rotation = rotation
+	end
+end
+
+-- Angle ramené entre -180 (exclu) et 180.
+local function wrap(angle: number): number
+	local value = angle % 360
+	return if value > 180 then value - 360 else value
+end
+
+-- Place d'un enfant symétrique par rapport au centre de son segment (même place à l'écran une fois le segment
+-- retourné de 180°), dans les mêmes unités (Scale et Offset) que Clément.
+local function mirrored(kid: Kid): UDim2
+	local position = kid.position
+	local anchor = kid.gui.AnchorPoint
+	local size = kid.gui.Size
+	local ax = if typeof(anchor) == "Vector2" then anchor.X else 0
+	local ay = if typeof(anchor) == "Vector2" then anchor.Y else 0
+	local sxs, sxo, sys, syo = 0, 0, 0, 0
+	if typeof(size) == "UDim2" then
+		sxs, sxo, sys, syo = size.X.Scale, size.X.Offset, size.Y.Scale, size.Y.Offset
+	end
+	return UDim2.new(
+		1 - position.X.Scale - (1 - 2 * ax) * sxs,
+		math.round(-position.X.Offset - (1 - 2 * ax) * sxo),
+		1 - position.Y.Scale - (1 - 2 * ay) * sys,
+		math.round(-position.Y.Offset - (1 - 2 * ay) * syo)
+	)
+end
+
+local function setMirror(entry: Upright, flip: boolean)
+	local kids = entry.kids
+	if kids == nil or (entry.mirrored == true) == flip then
+		return
+	end
+	for _, kid in kids do
+		kid.gui.Position = if flip then mirrored(kid) else kid.position
+	end
+	entry.mirrored = flip
+end
+
 local function applyUpright(current: Screen)
 	local wheel = current.wheel
-	if wheel == nil then
-		return
+	if wheel == nil or realSpinOn() then
+		return -- WheelRealSpin : orientation posée à l'ouverture et au départ du tour, le contenu tourne avec la roue
 	end
 	if uprightOn() then
 		local rotation = number(wheel.Rotation)
 		for _, entry in uprightTargets(current) do
-			local want = entry.base - rotation
-			if entry.target.Rotation ~= want then
-				entry.target.Rotation = want
-			end
+			setMirror(entry, false)
+			setRotation(entry.target, entry.base - rotation)
 		end
 	elseif current.upright then
 		for _, entry in current.upright :: { Upright } do
-			if entry.target.Rotation ~= entry.base then
-				entry.target.Rotation = entry.base
-			end
+			setMirror(entry, false)
+			setRotation(entry.target, entry.base)
 		end
+	end
+end
+
+-- Cantin 10/12 (Features.WheelRealSpin) : « Ce qui est en bas, ça, c'est à l'envers parce que c'est en bas, mais ce
+-- qui est en haut, c'est à l'endroit. Comme une vraie roue. » Le contenu de chaque secteur est collé à la roue et
+-- tourne avec elle (aucune contre-rotation) ; chaque secteur est orienté selon son angle autour du centre, le haut de
+-- son contenu vers le bord de la roue : rotation dans la roue = angle du secteur - angle de Pointer (segmentAngles,
+-- pointerAngle). Le secteur qui passe sous Pointer se lit droit, celui d'en face à l'envers, aucun n'est penché de
+-- travers. Un segment de Clément retourné de 180° (parts du bas, lisibles roue à 0) est remis dans le sens des autres
+-- et ses enfants placés en miroir : ils gardent leur place à l'écran (texte au bord, chance près du moyeu). Un segment
+-- centré (cadre plein) : ses enfants tournés. Wheel.Hub tourne avec la roue. Rien d'autre ne change : le secteur
+-- gagnant s'arrête sous Pointer (targetRotation), à l'écart Config/Wheel.Jitter près. Mise en page illisible : rien.
+local function applyRealSpin(current: Screen)
+	if current.wheel == nil then
+		return
+	end
+	local targets = uprightTargets(current)
+	if #targets == 0 then
+		return
+	end
+	local angles = segmentAngles(current)
+	local pointer = pointerAngle(current)
+	for _, entry in targets do
+		local index = entry.index
+		if index == nil then
+			setMirror(entry, false)
+			setRotation(entry.target, entry.base) -- Wheel.Hub : comme Clément l'a posé, il tourne avec la roue
+			continue
+		end
+		local angle = angles[index] or 0
+		local want = wrap(angle - pointer)
+		if entry.inner then
+			local segment = current.segments[index]
+			want = wrap(want - number(if segment then segment.Rotation else 0))
+		end
+		-- Part retournée par Clément : le haut de son cadre regarde le centre au lieu du bord (angle + 90 = vers le bord).
+		setMirror(entry, math.abs(wrap(entry.base - (angle + 90))) > 90)
+		setRotation(entry.target, want)
 	end
 end
 
@@ -534,6 +644,9 @@ local function onWheelResult(index: number, message: string)
 		end
 		refresh()
 		return
+	end
+	if realSpinOn() then
+		applyRealSpin(current) -- Features.WheelRealSpin : secteurs orientés avant le tour, puis ils tournent avec la roue
 	end
 	local rotation = targetRotation(current, index)
 	local tween = TweenService:Create(wheel, TweenInfo.new(Wheel.SpinSeconds, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Rotation = rotation })
@@ -608,7 +721,8 @@ local function bind(gui: ScreenGui)
 	if wheel == nil then
 		reportOnce("wheel", `{SCREEN}.Wheel introuvable : la roue ne tourne pas à l'écran (le lot part en notification)`)
 	else
-		-- Features.WheelUpright : contenu des segments gardé à l'endroit, à chaque image du tour et à l'arrêt.
+		-- Features.WheelUpright : contenu des segments gardé à l'endroit, à chaque image du tour et à l'arrêt
+		-- (rien avec Features.WheelRealSpin, qui oriente à l'ouverture et au départ du tour).
 		table.insert(current.connections, wheel:GetPropertyChangedSignal("Rotation"):Connect(function()
 			applyUpright(current)
 		end))
@@ -652,6 +766,15 @@ local function open()
 	isOpen = true
 	refresh()
 	Motion.Open(current.gui)
+	if realSpinOn() and not spinning then
+		-- Features.WheelRealSpin : secteurs orientés à l'ouverture, puis encore une fois l'écran mis en page.
+		applyRealSpin(current)
+		task.delay(REFRESH, function()
+			if screen == current and isOpen and not spinning and realSpinOn() then
+				applyRealSpin(current)
+			end
+		end)
+	end
 end
 
 local function toggle()
