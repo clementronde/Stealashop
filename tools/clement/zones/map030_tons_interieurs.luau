@@ -23,7 +23,19 @@ local PLAN = {
 	-- le sol de zone 1 a des carreaux poses sur le Floor : la nappe est plus haute (dessus a +0,25) pour passer au-dessus
 	{ zone = "Zone_1", dossier = "Map029_Etageres", sol = { "#C27A4A", Enum.Material.SmoothPlastic }, solDy = 0.20, murs = "#F4E4C8", plafondInt = "#F7ECD6" },
 }
-local MURS = { Int_FlancG = true, Int_FlancD = true, Int_Fond = true }
+local MURS = { Int_FlancG = true, Int_FlancD = true, Int_Fond = true, InnerWall_L = true, InnerWall_R = true, InnerWall_B = true } -- Int_* (gabarit MAP-025), InnerWall_* (zone 1 ; les _Plinthe ne changent pas)
+local PLAFONDS = { Int_Plafond = true, Ceiling = true } -- zone 1 : Ceiling dans Interior (recolore, avec ses Texture : une nappe cacherait les CeilingLight)
+local function teinter(d, hex) -- couleur de la piece et de ses Texture / Decal ; origines gardees en attributs
+	if d:GetAttribute("Map030_OrigColor") == nil then d:SetAttribute("Map030_OrigColor", d.Color) end
+	d.Color = Color3.fromHex(hex)
+	if d:IsA("UnionOperation") and not d.UsePartColor then d:SetAttribute("Map030_OrigUPC", false); d.UsePartColor = true end -- sinon la couleur ne se voit pas
+	for _, t in d:GetChildren() do
+		if t:IsA("Decal") then -- Texture herite de Decal
+			if t:GetAttribute("Map030_OrigColor") == nil then t:SetAttribute("Map030_OrigColor", t.Color3) end
+			t.Color3 = Color3.fromHex(hex)
+		end
+	end
+end
 local NOM_SOL, NOM_PLAF = "Nappe_Sol_M030", "Nappe_Plafond_M030"
 
 local CHS = game:GetService("ChangeHistoryService")
@@ -96,8 +108,14 @@ for _, P in PLAN do
 				if not DRY_RUN then pe.Color = pe:GetAttribute("OrigColor"); pe:SetAttribute("OrigColor", nil) end
 			end
 			for _, d in m:GetDescendants() do
-				local oc = d:IsA("BasePart") and d:GetAttribute("Map030_OrigColor")
-				if oc then n += 1; if not DRY_RUN then d.Color = oc; d:SetAttribute("Map030_OrigColor", nil) end end
+				local oc = d:GetAttribute("Map030_OrigColor")
+				if oc and d:IsA("BasePart") then
+					n += 1
+					if not DRY_RUN then
+						d.Color = oc; d:SetAttribute("Map030_OrigColor", nil)
+						if d:GetAttribute("Map030_OrigUPC") == false then d.UsePartColor = false; d:SetAttribute("Map030_OrigUPC", nil) end
+					end
+				elseif oc and d:IsA("Decal") then if not DRY_RUN then d.Color3 = oc; d:SetAttribute("Map030_OrigColor", nil) end end
 			end
 			note(("%s RESTAURER%s : %d element(s)."):format(m.Name, DRY_RUN and " (DRY_RUN)" or "", n))
 			continue
@@ -113,6 +131,12 @@ for _, P in PLAN do
 		if f.CFrame.UpVector.Y < 0.99 then note("! " .. m.Name .. " : Floor incline, magasin saute."); problemes += 1; continue end
 		if f.Size.X > 118 or f.Size.Z > 163 then note(("! %s : Floor %.1f x %.1f plus grand que la salle, magasin saute."):format(m.Name, f.Size.X, f.Size.Z)); problemes += 1; continue end
 		local top = f.Size.Y / 2
+		-- zone 1 : le sol visible est FloorShop (Interior), pose sur Floor : la nappe se cale sur le plus haut des deux
+		local fs = m:FindFirstChild("FloorShop", true)
+		if fs and fs:IsA("BasePart") then
+			local fsTop = fs.Position.Y + fs.Size.Y / 2 - f.Position.Y
+			if fsTop > top then top = fsTop end
+		end
 		local fait = {}
 		if P.sol then
 			local neuf = nappe(it, NOM_SOL, f, top + (P.solDy or 0.02), P.sol[1], P.sol[2]) -- dessus a +0,07 (au-dessus d'une eventuelle nappe a +0,06 : aucune face commune)
@@ -136,22 +160,19 @@ for _, P in PLAN do
 		if P.murs or P.plafondInt then
 			local nM, plafTrouve = 0, false
 			for _, d in m:GetDescendants() do
-				local hex = (MURS[d.Name] and P.murs) or (d.Name == "Int_Plafond" and P.plafondInt) or nil
+				local hex = (MURS[d.Name] and P.murs) or (PLAFONDS[d.Name] and P.plafondInt) or nil
 				if hex and d:IsA("BasePart") then
 					nM += 1
-					if d.Name == "Int_Plafond" then plafTrouve = true end
-					if not DRY_RUN then
-						if d:GetAttribute("Map030_OrigColor") == nil then d:SetAttribute("Map030_OrigColor", d.Color) end
-						d.Color = Color3.fromHex(hex)
-					end
+					if PLAFONDS[d.Name] then plafTrouve = true end
+					if not DRY_RUN then teinter(d, hex) end
 				end
 			end
-			fait[#fait + 1] = ("%d mur(s)/plafond Int_* recolore(s) (couleur d'origine dans Map030_OrigColor)"):format(nM)
+			fait[#fait + 1] = ("%d mur(s)/plafond recolore(s) (Int_*, InnerWall_*, Ceiling ; couleur d'origine dans Map030_OrigColor)"):format(nM)
 			if P.plafondInt and not plafTrouve then
 				local neuf = nappe(it, NOM_PLAF, f, top + HAUT_SALLE - 0.06 - 0.05, P.plafondInt, Enum.Material.SmoothPlastic)
-				fait[#fait + 1] = ("pas d'Int_Plafond : nappe de plafond %s %s"):format(P.plafondInt, neuf and "posee" or "mise a jour")
+				fait[#fait + 1] = ("ni Int_Plafond ni Ceiling : nappe de plafond %s %s"):format(P.plafondInt, neuf and "posee" or "mise a jour")
 			end
-			if nM == 0 then note("! " .. m.Name .. " : aucun Int_FlancG/D, Int_Fond ni Int_Plafond (murs non recolores).") end
+			if nM == 0 then note("! " .. m.Name .. " : aucun mur ni plafond connu (Int_*, InnerWall_L/R/B, Ceiling) : rien recolore.") end
 		end
 		note(("%s : %s%s"):format(m.Name, table.concat(fait, " ; "), DRY_RUN and " (DRY_RUN, rien ecrit)" or ""))
 	end
