@@ -39,6 +39,16 @@ function ToolIdle.on(): boolean
 	return Features.ToolIdle == true or (Features.ToolIdleDev == true and isDev)
 end
 
+function ToolIdle.ownPosesOn(): boolean
+	return Features.ToolIdleOwnPoses == true or (Features.ToolIdleOwnPosesDev == true and isDev)
+end
+
+-- Repli de la pose propre d'une arme (L-698) : l'animation de la famille d'avant, ou nil si ce nom n'en a pas.
+function ToolIdle.fallbackFor(name: string): string?
+	local old = Tools.IdleFallback[string.sub(name, #ToolIdle.Prefix + 1)]
+	return if old then ToolIdle.Prefix .. old else nil
+end
+
 function ToolIdle.nameFor(tool: Instance, twoHands: boolean): string?
 	local family: string? = nil
 	local toolId = tool:GetAttribute(TOOL_ID_ATTRIBUTE)
@@ -50,7 +60,11 @@ function ToolIdle.nameFor(tool: Instance, twoHands: boolean): string?
 	elseif tool:GetAttribute(HELD_TOOL_ATTRIBUTE) ~= nil and not twoHands then
 		family = Tools.HeldItemIdle
 	end
-	return if family then ToolIdle.Prefix .. family else nil
+	local name = if family then ToolIdle.Prefix .. family else nil
+	if name and not ToolIdle.ownPosesOn() then
+		return ToolIdle.fallbackFor(name) or name
+	end
+	return name
 end
 
 return ToolIdle

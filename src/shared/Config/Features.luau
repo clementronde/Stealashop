@@ -1089,6 +1089,11 @@ local Features = {
 	ToolIdle = false,
 	-- L-562 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
 	ToolIdleDev = true,
+	-- L-698 (Clément 10/12) : la rame, la machette et la massue tiki ont leur propre tenue sur l'épaule (ToolIdle_ShipOar,
+	-- ToolIdle_Machete, ToolIdle_TikiClub). Sans effet si ToolIdle est coupé. PROD : false (C2) ; false, ou animation pas
+	-- encore posée = la famille d'avant (Config/Tools.IdleFallback).
+	ToolIdleOwnPoses = false,
+	ToolIdleOwnPosesDev = true,
 	-- L-562 (Clément 29/11) : Hit_Fists_Kick anime les jambes ; quand le perso bouge (Humanoid.MoveDirection.Magnitude au-
 	-- dessus de Config/AnimFeel.MovingKick.MoveThreshold), le coup tiré est Hit_Fists_Jab ou Hit_Fists_Hook à sa place
 	-- (Shared/Anim/HitVariants.forMotion, HitController). Seulement avec les coups variés. PROD : false (C2) ; false = le
