@@ -13,10 +13,14 @@
 # Rejouable : une piece deja publiee (ID dans le CSV) est sautee ; une operation restee en attente est seulement relue, jamais renvoyee (pas de doublon).
 # Le CSV garde l'empreinte SHA-256 de chaque GLB envoye : si un GLB change apres la publication, le script le signale (il ne renvoie rien tout seul).
 # Un asset publie est permanent : seul le Creator Dashboard peut l'archiver.
-# Le script s'arrete au CSV d'ID : le script de portage (zone4_14, etape 2) n'est pas ecrit ici.
+# A la fin, quand les 20 pieces ont un ID, le script ecrit le portage a partir de zone4_14_mammouth_v11.template.luau :
+#   magasins_v1\zone4_14_mammouth_v11.luau et tools\clement\zones\zone4_14_mammouth_v11.luau (meme contenu).
+# A lancer par l'executant Studio, en Edit dans le DEV (DRY_RUN d'abord), apres zone4_13 (Rex) ; jamais zone4_08 ni zone4_09.
 param(
     [string]$Racine = "C:\Users\Charment\Documents\StealAShop-Art\References\Map\Zones\Zone4_prehistoire\magasins_v1",
     [string]$GroupId = "207192094",
+    [string]$Modele = (Join-Path $PSScriptRoot "zone4_14_mammouth_v11.template.luau"),
+    [string]$SortieRepo = (Join-Path $PSScriptRoot "zone4_14_mammouth_v11.luau"),
     [string]$Suffixe = "_v11",
     [int]$Limite = 0,
     [switch]$VerifierSeulement
@@ -25,6 +29,7 @@ param(
 $Csv = Join-Path $Racine "ids_mammoth_v11.csv"
 $Liste = Join-Path $Racine "pieces_magasins_z4.csv"
 if (-not (Test-Path $Liste)) { Write-Host "Liste absente : $Liste" -ForegroundColor Red; exit 1 }
+if (-not (Test-Path $Modele)) { Write-Host "Modele du portage absent : $Modele" -ForegroundColor Red; exit 1 }
 $pieces = @(Import-Csv $Liste -Delimiter ";" -Encoding utf8 | Where-Object { $_.Magasin -eq "Mammoth" })
 $fichiers = @()
 $manque = @()
@@ -50,12 +55,38 @@ foreach ($f in $fichiers) {
     }
 }
 
+function Ecrire-Portage {
+    $inv = [Globalization.CultureInfo]::InvariantCulture
+    $lignes = @()
+    $sansId = 0
+    foreach ($p in $pieces) {
+        if (-not ($etat[$p.Nom] -and $etat[$p.Nom].AssetId)) { $sansId++; continue }
+        $cast = if ($p.CastShadow -eq "true") { "true" } else { "false" }
+        $cx = [double]::Parse(($p.Centre_X -replace ",", "."), $inv); $cy = [double]::Parse(($p.Centre_Y -replace ",", "."), $inv); $cz = [double]::Parse(($p.Centre_Z -replace ",", "."), $inv)
+        $sx = [double]::Parse(($p.Taille_X -replace ",", "."), $inv); $sy = [double]::Parse(($p.Taille_Y -replace ",", "."), $inv); $sz = [double]::Parse(($p.Taille_Z -replace ",", "."), $inv)
+        $c = "Vector3.new({0}, {1}, {2})" -f $cx.ToString("0.###", $inv), $cy.ToString("0.###", $inv), $cz.ToString("0.###", $inv)
+        $s = "Vector3.new({0}, {1}, {2})" -f $sx.ToString("0.###", $inv), $sy.ToString("0.###", $inv), $sz.ToString("0.###", $inv)
+        $lignes += "`t{ n = `"$($p.Nom)`", id = $($etat[$p.Nom].AssetId), c = $c, s = $s, col = `"$($p.Couleur)`", role = `"$($p.Role)`", ombre = $cast, tri = $($p.Triangles) },"
+    }
+    if ($sansId -gt 0) {
+        Write-Host "$sansId piece(s) sans ID : le portage n'est PAS ecrit. Publie d'abord ($sansId a envoyer)." -ForegroundColor Yellow
+        return
+    }
+    $luau = [IO.File]::ReadAllText($Modele)
+    if (-not $luau.Contains("__LIGNES__")) { Write-Host "Le modele n'a pas de ligne __LIGNES__ : $Modele" -ForegroundColor Red; return }
+    $luau = $luau.Replace("__LIGNES__", ($lignes -join "`n"))
+    $sorties = @((Join-Path $Racine "zone4_14_mammouth_v11.luau"), $SortieRepo)
+    foreach ($sortie in $sorties) { [IO.File]::WriteAllText($sortie, $luau, [Text.UTF8Encoding]::new($false)) }
+    Write-Host "$($lignes.Count) pieces avec un ID : portage ecrit dans $($sorties -join ' et ') (a lancer en Edit dans le DEV, DRY_RUN d'abord, apres zone4_13 ; jamais zone4_08 ni zone4_09)." -ForegroundColor Green
+}
+
 if ($VerifierSeulement) {
     Write-Host "Verification seule : rien n'est envoye, aucune cle demandee." -ForegroundColor Cyan
     foreach ($f in $reste) { Write-Host ("  a envoyer : {0}{1}  ({2} Ko)" -f $f.Nom, $Suffixe, [math]::Round((Get-Item $f.Fichier).Length / 1KB)) }
+    Ecrire-Portage
     exit 0
 }
-if ($reste.Count -eq 0) { Write-Host "Tout est deja publie. IDs dans $Csv" -ForegroundColor Green; exit 0 }
+if ($reste.Count -eq 0) { Write-Host "Tout est deja publie. IDs dans $Csv" -ForegroundColor Green; Ecrire-Portage; exit 0 }
 
 $secure = Read-Host "Cle API Open Cloud du groupe (Assets API : lecture + ecriture)" -AsSecureString
 $cle = [System.Net.NetworkCredential]::new("", $secure).Password
@@ -122,6 +153,5 @@ foreach ($f in $reste) {
 }
 $client.Dispose()
 $cle = $null
-$sans = @($fichiers | Where-Object { -not ($etat[$_.Nom] -and $etat[$_.Nom].AssetId) }).Count
-Write-Host "IDs notes dans $Csv ($($fichiers.Count - $sans) sur $($fichiers.Count) avec un ID)."
-if ($sans -eq 0) { Write-Host "Les 20 pieces ont un ID : le script de portage du Mammouth (etape 2) peut etre ecrit." -ForegroundColor Green }
+Write-Host "IDs notes dans $Csv"
+Ecrire-Portage
