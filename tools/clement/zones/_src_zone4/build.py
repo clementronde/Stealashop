@@ -15,6 +15,7 @@ SCRIPTS = [
     ('06', 'ambiance', 'Zone 4 Prehistoire : ambiance (particules natives, Lighting intact)', ['mesh']),
     ('07', 'repasse', 'Zone 4 Prehistoire : repasse complete (lecture seule)', []),
     ('12', 'chevauchements', 'Zone 4 Prehistoire : les 2 chevauchements laisses par la repasse 07 (cycas A, module de devant nord)', ['mesh']),
+    ('15', 'decor_autour_mammouth', 'Zone 4 Prehistoire : salle et decor autour du Mammouth v11 pose (bouchons des pots, marges du decor, rien devant la vitre)', ['mesh']),
 ]
 for sid, name, title, frags in SCRIPTS:
     head = rd('head.lua').replace('@@TITLE@@', title).replace('@@ID@@', sid).replace('@@NAME@@', name)
