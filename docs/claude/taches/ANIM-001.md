@@ -29,7 +29,17 @@ Les fichiers `.rbxmx` ; la commande de publication ; le texte de liaison sans nu
 - Boucle de 2 s, priorité Action, bras droit seul, sans marqueur ; les 6 `ToolIdle` existantes inchangées.
 
 ## Résultat
-_(à remplir par l'agent)_
+10/12 : choix de Clément « A, the 3 ». On publie seulement `ToolIdle_ShipOar`, `ToolIdle_Machete` et `ToolIdle_TikiClub`. La pelle, la hache de pierre et la massue cactus gardent leur Grip de 90° et leurs coups. Le piolet ne change pas.
+
+Les exports sont relus : boucle, Action, 61 images sur 2 s, aucun marqueur.
+
+Le paquet `paquet-anim-001-idle-3-armes-2026-12-10.md` (dossier des notes) contient :
+- la commande de publication ;
+- la liaison pour Ironix (contrat, `Config/Tools.IdleFamily`) ;
+- le registre, avec les ID à remplir ;
+- le test.
+
+**Statut** : la publication attend Clément. Ensuite, l'exécutant crée les 3 objets `Animation` (ils n'existent pas encore) dans le DEV, avec le jeton.
 
 ## Tests
 _(texte sans numéro)_ Clément, PC, jeu DEV : prends tour à tour la rame, la machette et la massue tiki, reste immobile → l'arme repose sur l'épaule et ne traverse ni la tête ni le buste.
