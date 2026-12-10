@@ -87,11 +87,22 @@ local LANTERN_V = { {}, { shift = V(0.15, 0, -0.25) }, { shift = V(0.3, 0, -0.25
 	{ shift = V(0.4, 0.1, -0.5) }, { shift = V(0.3, 0, -0.25), k = 0.8 }, { shift = V(0.45, 0.15, -0.5), k = 0.8 } }
 local TORCH_V = { {}, { dir = V(0.3, 0.35, -0.89) }, { dir = V(0.45, 0.15, -0.88) }, { dir = V(0.6, 0.25, -0.76) },
 	{ dir = V(0.25, -0.05, -0.97) }, { dir = V(0.55, -0.2, -0.81) }, { dir = V(0.45, 0.15, -0.88), k = 0.85 },
-	{ dir = V(0.6, 0.25, -0.76), k = 0.8 } }
+	{ dir = V(0.6, 0.25, -0.76), k = 0.8 }, { shift = V(0.12, 0.05, 0), dir = V(0.5, 0.3, -0.81) },
+	{ shift = V(0.15, 0.1, -0.1), dir = V(0.6, 0.35, -0.72), k = 0.85 } }
 local BLADE_V = { {}, { dir = V(-0.4, -0.4, -0.82) }, { dir = V(-0.35, -0.2, -0.91) }, { dir = V(-0.55, -0.3, -0.78) },
-	{ dir = V(-0.3, -0.1, -0.95) }, { dir = V(-0.5, -0.2, -0.84), k = 0.85 } }
+	{ dir = V(-0.3, -0.1, -0.95) }, { dir = V(-0.5, -0.2, -0.84), k = 0.85 },
+	{ shift = V(-0.12, 0.05, 0), dir = V(-0.5, -0.25, -0.83) }, { shift = V(-0.15, 0.1, -0.1), dir = V(-0.6, -0.1, -0.79), k = 0.85 },
+	{ shift = V(-0.18, 0.12, -0.1), dir = V(-0.45, 0.1, -0.89), k = 0.8 } }
 local SHIELD_V = { {}, { shift = V(-0.12, 0.15, 0) }, { shift = V(-0.12, 0.3, 0), k = 0.88 },
-	{ shift = V(-0.2, 0.35, 0), k = 0.8 }, { shift = V(-0.15, 0.45, 0.1), k = 0.75 }, { shift = V(-0.25, 0.5, 0.1), k = 0.7 } }
+	{ shift = V(-0.2, 0.35, 0), k = 0.8 }, { shift = V(-0.15, 0.45, 0.1), k = 0.75 }, { shift = V(-0.25, 0.5, 0.1), k = 0.7 },
+	{ shift = V(-0.35, 0.5, 0), k = 0.7 }, { shift = V(-0.45, 0.4, 0), k = 0.8 }, { shift = V(-0.4, 0.6, 0.1), k = 0.65 },
+	-- dernier recours : bouclier rangé dans le dos (entre la cape et la lance)
+	{ alt = { part = "UpperTorso", attach = "BodyBackAttachment", type = "Back", parts = {
+		P("Disc", "Cyl", 0.12, 2.0, 2.0, 0, -0.15, 0.72, "B07A2A", { rot = Vector3.new(0, 90, 0), flat = true, mat = "Metal" }),
+		P("Inner", "Cyl", 0.14, 1.36, 1.36, 0, -0.15, 0.74, "A8201A", { rot = Vector3.new(0, 90, 0), flat = true }),
+		P("LambdaA", "Block", 0.12, 0.78, 0.04, -0.14, -0.15, 0.82, "F2E6C8", { rot = Vector3.new(0, 0, -20) }),
+		P("LambdaB", "Block", 0.12, 0.78, 0.04, 0.14, -0.15, 0.82, "F2E6C8", { rot = Vector3.new(0, 0, 20) }),
+	} } } }
 
 local THEMES = {
 	Guard_Z3 = {
@@ -346,7 +357,7 @@ local THEMES = {
 				P("Feather", "Ell", 0.2, 0.9, 0.12, -0.55, 1.2, 0.35, "F2F2F2", R(-20, 0, 25, { mat = "Fabric" })),
 			} },
 			-- Perroquet sur l'épaule gauche.
-			{ name = "ACC_Z2_Perroquet", part = "UpperTorso", attach = "LeftShoulderAttachment", type = "Shoulder", parts = {
+			{ name = "ACC_Z2_Perroquet", part = "UpperTorso", attach = "LeftCollarAttachment", type = "Shoulder", parts = {
 				P("Body", "Ell", 0.38, 0.6, 0.4, -0.78, 1.15, 0.08, "D62828"),
 				P("Head", "Ball", 0.34, 0.34, 0.34, -0.78, 1.52, -0.02, "D62828"),
 				P("Beak", "Ell", 0.12, 0.18, 0.2, -0.78, 1.46, -0.2, "F2C230"),
@@ -386,7 +397,7 @@ local THEMES = {
 				axial("Grip", "Cyl", 0.45, 0.16, 0.05, "3B2414"),
 				P("Guard", "Block", 0.08, 0.5, 0.36, 0, 0, 0, "D4A52A", { t = 0.32, mat = "Metal" }),
 				P("Blade", "Block", 2.0, 0.24, 0.06, 0, 0, 0, "C9CED6", { t = 1.35, mat = "Metal" }),
-				P("Pommel", "Ball", 0.16, 0.16, 0.16, 0, 0, 0, "D4A52A", { t = -0.12, mat = "Metal" }),
+				P("Pommel", "Ball", 0.14, 0.14, 0.14, 0, 0, 0, "D4A52A", { t = -0.04, mat = "Metal" }),
 			} },
 		},
 		-- Lanterne de navire en laiton, tenue par son anneau devant la main droite.
@@ -499,7 +510,7 @@ local THEMES = {
 				P("Fold", "Block", 0.08, 2.5, 0.1, 0.45, -0.6, 0.66, "8A1814", { mat = "Fabric" }),
 			} },
 			{ name = "ACC_Z6_Lance", part = "UpperTorso", attach = "BodyBackAttachment", type = "Back",
-				axis = { origin = Vector3.new(0.6, -1.6, 0.85), dir = Vector3.new(-0.35, 1, 0) }, parts = {
+				axis = { origin = Vector3.new(0.6, -1.6, 0.95), dir = Vector3.new(-0.35, 1, 0) }, parts = {
 				axial("Shaft", "Cyl", 5.2, 0.14, 2.6, "8A5A2B", { mat = "Wood" }),
 				axial("Tip", "Ell", 0.8, 0.26, 5.5, "B07A2A", { mat = "Metal" }),
 				axial("Butt", "Cyl", 0.3, 0.18, 0.05, "B07A2A", { mat = "Metal" }),
@@ -775,6 +786,12 @@ end
 
 -- Copie de la donnée d'un objet tenu, avec une variante appliquée.
 local function withVariant(spec, v)
+	if v.alt then
+		local out = table.clone(v.alt)
+		out.name = spec.name
+		out.check = spec.check
+		return out
+	end
 	local k = v.k or 1
 	local shift = v.shift or Vector3.zero
 	local out = table.clone(spec)
@@ -863,7 +880,9 @@ local function recordFrames(src: Model): ({ any }, { string })
 end
 
 -- Marge la plus petite d'un objet tenu (une variante) sur toutes les images.
-local function evalItem(src: Model, spec, isLamp: boolean, frames): (number, string)
+-- Les points d'un objet qui sont dans la main qui le tient (le poing les cache) ne comptent pas : à PickUp, le poing
+-- lui-même descend contre la cuisse (animation, non retouchée) ; l'écart du poing seul est donné à part.
+local function evalItem(src: Model, spec, isLamp: boolean, frames): (number, string, number?)
 	local rest = src:Clone()
 	for _, c in rest:GetChildren() do
 		if c.Name == "TOOL_Guard_Flashlight" then
@@ -893,6 +912,9 @@ local function evalItem(src: Model, spec, isLamp: boolean, frames): (number, str
 			table.insert(entries, { rel = mount.CFrame:ToObjectSpace(d.CFrame), pts = samplePoints(d), name = d.Name })
 		end
 	end
+	local isHand = mountName == "RightHand" or mountName == "LeftHand"
+	local mountSize = mount.Size
+	local handPts = if isHand then samplePoints(mount) else {}
 	local sizes = {}
 	for _, bn in BODY do
 		local b = rest:FindFirstChild(bn)
@@ -902,13 +924,28 @@ local function evalItem(src: Model, spec, isLamp: boolean, frames): (number, str
 	end
 	rest:Destroy()
 	local best, info = math.huge, "?"
+	local handMin: number? = if isHand then math.huge else nil
 	for _, fr in frames do
 		local m = fr.cf[mountName]
 		if m then
+			if isHand then
+				for _, hp in handPts do
+					local wp = m:PointToWorldSpace(hp)
+					for _, bn in BODY do
+						local bcf, bs = fr.cf[bn], sizes[bn]
+						if bcf and bs then
+							handMin = math.min(handMin :: number, boxDist(wp, bcf, bs))
+						end
+					end
+				end
+			end
 			for _, e in entries do
 				local cf = m * e.rel
 				for _, sp in e.pts do
 					local wp = cf:PointToWorldSpace(sp)
+					if isHand and boxDist(wp, m, mountSize) < 0.05 then
+						continue
+					end
 					for _, bn in BODY do
 						local bcf, bs = fr.cf[bn], sizes[bn]
 						if bcf and bs then
@@ -922,16 +959,18 @@ local function evalItem(src: Model, spec, isLamp: boolean, frames): (number, str
 			end
 		end
 	end
-	return best, info
+	return best, info, handMin
 end
 
 -- Choisit la variante d'un objet tenu ; renvoie la donnée retenue et la ligne de rapport.
 local function chooseItem(src: Model, label: string, spec, isLamp: boolean, frames): (any, string)
 	local variants = spec.variants or { {} }
 	local bestSpec, bestM, bestInfo, bestI = spec, -math.huge, "?", 0
+	local hand: number? = nil
 	for i, v in variants do
 		local vs = withVariant(spec, v)
-		local m, info = evalItem(src, vs, isLamp, frames)
+		local m, info, h = evalItem(src, vs, isLamp, frames)
+		hand = h
 		if m > bestM then
 			bestSpec, bestM, bestInfo, bestI = vs, m, info, i
 		end
@@ -942,6 +981,7 @@ local function chooseItem(src: Model, label: string, spec, isLamp: boolean, fram
 	end
 	return bestSpec, string.format("  %s : variante %d/%d, marge %.2f (pire : %s)%s", label, bestI, #variants, bestM,
 		bestInfo, if bestM < MARGIN then " ← À REVOIR" else "")
+		.. (if hand then string.format(" ; poing seul : %.2f%s", hand, if hand < MARGIN then " (animation)" else "") else "")
 end
 
 ----------------------------------------------------------------------------------------------------------------------
