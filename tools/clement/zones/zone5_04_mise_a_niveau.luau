@@ -334,7 +334,7 @@ local function purge(grp)
 	NEW = kept
 	return n
 end
-local GA, GB = { x = 1574, z = 94 }, { x = 1548, z = -90 }
+local GA, GB = { x = 1574, z = 94 }, { x = 1556, z = -90 } -- v2 : grappe B + 8 en x (C8 : 36,1 de la meteorite de la transition, 40 attendus)
 local nEnfouis = 0
 local function buildGrappeA()
 	GRP = "A"
@@ -358,7 +358,7 @@ local function buildGrappeB()
 		rocher(g, "Rocher" .. i, x + 19.5 * math.cos(a), z + 19.5 * math.sin(a), 7.2, h, 5.4, math.pi / 2 - a + R(-0.12, 0.12), cols[i % 3 + 1], mats[i % 3 + 1], cols[(i + 1) % 3 + 1])
 	end
 	-- rover d'exploration (cap +x) : chassis, caisse, 6 roues, mat, camera, parabole, panneau
-	local cx, cz = 1507, -93
+	local cx, cz = GB.x - 41, -93 -- v2 : rover lie a la grappe (1507 en v1)
 	mk(g, "Rover_Chassis", "Block", CFrame.new(cx, 2.9, cz), Vector3.new(18, 1.4, 8), C.gun, "Metal", {})
 	mk(g, "Rover_Caisse", "Block", CFrame.new(cx - 1, 5.4, cz), Vector3.new(14, 3.6, 6.8), C.ag, "Metal", {})
 	mk(g, "Rover_Panneau", "Block", CFrame.new(cx - 2, 7.6, cz) * CFrame.Angles(rad(14), 0, 0), Vector3.new(10, 0.35, 6), C.panneau, "SmoothPlastic", {})
@@ -496,9 +496,15 @@ local function buildCotes()
 	table.sort(suite, function(p, q) if p.v.anneau ~= q.v.anneau then return p.v.anneau > q.v.anneau end return p.nom < q.nom end)
 	for i = 1, #suite do suite[i].kind = (i <= nA) and "anneau" or "parabole" end
 	for _, s in SLOTS do
-		local gg = fold(("%s_%s"):format(s.kind, s.nom), g)
-		s.top = gabarit(s.kind, gg, s)
-		s.group = gg
+		-- v2 : un emplacement que la rue ne voit a aucune hauteur (meme 69) n'est pas reconstruit (sa boite reste rangee) : C9 v1 l'a trouve pour Tour_N_09 et Tour_N_10
+		if s.v.parabole == 0 and s.v.anneau == 0 and s.v.dome == 0 then
+			s.skip = true
+			note(("    %s : invisible de la rue a toute hauteur, boite rangee sans gabarit."):format(s.nom))
+		else
+			local gg = fold(("%s_%s"):format(s.kind, s.nom), g)
+			s.top = gabarit(s.kind, gg, s)
+			s.group = gg
+		end
 	end
 end
 
@@ -941,7 +947,9 @@ end
 -- C9. cotes : hauteurs (30, 45, 70), dans l'emprise de l'ancienne boite, visibles de la rue
 do
 	local nVis, lignes = 0, {}
+	local nSkip = 0
 	for _, s in SLOTS do
+		if s.skip then nSkip += 1; lignes[#lignes + 1] = s.nom .. " non construit (invisible)"; continue end
 		local top, a0, a1, z0, z1 = 0, math.huge, -math.huge, math.huge, -math.huge
 		for _, d in s.group:GetDescendants() do
 			if d:IsA("BasePart") then
@@ -956,7 +964,7 @@ do
 		if math.abs(top - cible) > 2.5 then bad(("%s : hauteur %.1f au lieu de %d"):format(s.nom, top, cible)) end
 		if a0 < s.x - s.w / 2 - 2.8 or a1 > s.x + s.w / 2 + 2.8 or z0 < s.zc - s.dpt / 2 - 2.8 or z1 > s.zc + s.dpt / 2 + 2.8 then bad(s.nom .. " : gabarit hors de l'emprise de l'ancienne boite (marge 3)") end
 	end
-	note(("C9. cotes : %d gabarits (%d boite(s) lilas rangee(s)) ; %d visible(s) de la rue ; %s"):format(#SLOTS, #SLOTS, nVis, table.concat(lignes, " ; ")))
+	note(("C9. cotes : %d gabarits (%d boite(s) lilas rangee(s), %d non reconstruite(s) car invisible(s)) ; %d visible(s) de la rue ; %s"):format(#SLOTS - nSkip, #SLOTS, nSkip, nVis, table.concat(lignes, " ; ")))
 	if #SLOTS == 0 then bad("aucune tour de Retouches_02/Fond/Tours trouvee") end
 	if #SLOTS > 0 and nVis < math.ceil(#SLOTS / 2) then bad(("moins de la moitie des gabarits de cote sont visibles de la rue (%d sur %d)"):format(nVis, #SLOTS)) end
 end
