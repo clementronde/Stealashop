@@ -28,7 +28,11 @@ local shot = assert(SHOTS[SHOT], "SHOT hors liste")
 local f = Instance.new("Folder")
 f.Name = TMP
 f.Parent = workspace
-local m = game:GetService("Players"):CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
+local desc = Instance.new("HumanoidDescription")  -- couleurs claires du R15 classique (la description vide sort noire, 10/12)
+desc.HeadColor, desc.LeftArmColor, desc.RightArmColor = Color3.fromRGB(245, 205, 48), Color3.fromRGB(245, 205, 48), Color3.fromRGB(245, 205, 48)
+desc.TorsoColor = Color3.fromRGB(13, 105, 172)
+desc.LeftLegColor, desc.RightLegColor = Color3.fromRGB(164, 189, 71), Color3.fromRGB(164, 189, 71)
+local m = game:GetService("Players"):CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
 for _, d in m:GetDescendants() do if d:IsA("LuaSourceContainer") then d:Destroy() end end
 m.Parent = f
 local BASE = CFrame.new(0, 400, 0)
