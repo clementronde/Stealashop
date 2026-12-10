@@ -39,7 +39,20 @@ Le paquet `paquet-anim-001-idle-3-armes-2026-12-10.md` (dossier des notes) conti
 - le registre, avec les ID à remplir ;
 - le test.
 
-**Statut** : la publication attend Clément. Ensuite, l'exécutant crée les 3 objets `Animation` (ils n'existent pas encore) dans le DEV, avec le jeton.
+**Publiées le 10/12** par Clément, au nom du groupe. Les ID sont dans `StealAShop-Art\Guards\anim_ids_toolidle_epaule_2026-12-10.csv`, au registre de la liaison et dans L-698 (commit 45218ccd) :
+
+| Animation | ID |
+| --- | --- |
+| `ToolIdle_ShipOar` | 83934583974671 |
+| `ToolIdle_Machete` | 103930472025267 |
+| `ToolIdle_TikiClub` | 99735752914094 |
+
+**Statut** : la publication est faite. Il reste la pose dans le DEV, par l'exécutant, avec le jeton, dès que Studio sera rouvert :
+- créer 3 objets `Animation` neufs dans `ReplicatedStorage/Assets/Animations/Player/`, en remplaçant et en supprimant rien d'autre ;
+- vérifier qu'ils se chargent ;
+- écrire une ligne au journal de Studio.
+
+Ensuite viennent le code d'Ironix (L-698) et le test de Clément.
 
 ## Tests
 _(texte sans numéro)_ Clément, PC, jeu DEV : prends tour à tour la rame, la machette et la massue tiki, reste immobile → l'arme repose sur l'épaule et ne traverse ni la tête ni le buste.
