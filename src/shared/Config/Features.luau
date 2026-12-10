@@ -2053,6 +2053,16 @@ local Features = {
 	AutoCollectPopHud = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AutoCollectPopHudDev = true,
+	-- L-739 (Clément, 10/12 au soir : « retirer l'UI quand on amène un colis dans la safe zone ») : le joueur qui entre
+	-- dans la zone safe (Shared/SafeZone, le même test que le reste du jeu) avec un objet porté depuis le couloir
+	-- (il est passé hors de la zone safe pendant ce portage) ne voit plus l'UI du vol ni de la poursuite, avant même de
+	-- poser l'objet : UI_Chase (« RUN! », bords rouges), HUD rendu, battements de cœur, bulle et contour rouge du vigile,
+	-- MUS_Chase et MUS_Steal (fondu d'arrivée). Elle revient s'il ressort avec l'objet et qu'un vigile le poursuit. Gardés :
+	-- l'objet sur la tête (BB_Carry, halo), les chevrons vers sa boutique. Client seul (ChaseController.StealCalm,
+	-- MusicController) ; le serveur ne change pas. Éteint en PROD (décision C2) ; false = exactement comme avant.
+	HeistUiSafeHide = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	HeistUiSafeHideDev = true,
 }
 
 export type Features = typeof(Features)
