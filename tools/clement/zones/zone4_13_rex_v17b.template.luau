@@ -531,7 +531,8 @@ local function controles(listePieces, ecrit)
 	end
 	-- 6c. 12 studs libres devant la vitre : sommets du Rex dans le volume (x +-38,5 ; 1,04 a 35,04 au-dessus de la rue ; 12 studs devant) et autres pieces du pilote
 	local dedans = 0
-	local vMin, vMax = Vector3.new(XC - 38.485, STREET_Y + 1.037, WP.Z), Vector3.new(XC + 38.485, STREET_Y + 35.037, WP.Z + 12)
+	-- tolerance de 0,02 stud en bas (precision des sommets d'un maillage publie) : un sommet pose sur l'appui de la vitre n'est pas « devant » (DRY_RUN du 10/12 : 1 sommet du crane a +0,0004 au-dessus de l'appui)
+	local vMin, vMax = Vector3.new(XC - 38.485, STREET_Y + 1.037 + 0.02, WP.Z), Vector3.new(XC + 38.485, STREET_Y + 35.037, WP.Z + 12)
 	if exact then
 		for _, G in geos do
 			for _, p in G.g.v do
