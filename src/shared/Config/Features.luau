@@ -334,6 +334,15 @@ local Features = {
 	-- passé (C2) : false en PROD, allumé en DEV par BotWalkDev (Config/ProductIds.IsDev). false = Run au retour, comme avant.
 	BotWalk = false,
 	BotWalkDev = true,
+	-- Cantin (10/12 au soir) : « Le bot, dans le bot shop, tu vas le dégager en V1 candidate ainsi qu'en prod. Et du coup,
+	-- dans le tuto, tu vas adapter le tuto pour, entre guillemets, sauter la partie du bot. […] Mais juste tu le gardes de
+	-- ton côté, mais refais le tuto comme s'il n'existait plus. » Pas de variante Dev : le DEV garde le bot, une ligne
+	-- « exclu » du profil l'éteint dans la V1 candidate (donc en PROD). false = aucun bot sur aucun serveur (BotService ne
+	-- prend aucune parcelle : elle reste libre comme une parcelle sans joueur) et le tuto sans ses étapes 11 à 14 (vol sur
+	-- le bot) : il finit après l'aura (ou l'outil, auras retirées), et la liste des tâches perd « Rob another shop » et
+	-- « Bring the stolen item home » (numéros resserrés, Shared/TutorialTasks). Lu au démarrage d'un serveur (BotService.Init),
+	-- pas à chaud : un changement par ConfigService est pris au prochain serveur. true = le bot et le tuto d'avant.
+	BotShop = true,
 	-- a413 (vague GC7, 23/11) : badges du jeu (BadgeService, Config/Badges ; Id à 0 = badge sauté) ; V0 proposé (Cantin, 23/11) : true ; false = aucun badge donné.
 	Badges = true,
 	-- Vague GC6 (a410, MAJ 7) : notifications Roblox hors du jeu (Config/Notifications, NotificationService, demande de

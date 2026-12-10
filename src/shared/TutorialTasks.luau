@@ -21,6 +21,8 @@
 --   Tuto v3 (Cantin 05/12, Config/Tutorial.V3On) : tâches V3.Tasks (sans « Reach Zone 2 ») et textes V3, relus à chaque appel.
 --   Auras retirées (L-645, Features.AurasRemoved : Config/AuraMerge, relu à chaque appel) : sans la tâche de l'étape
 --   Tutorial.AuraStep (« Buy an Aura »), sautée par le serveur.
+--   Sans boutique du bot (Cantin 10/12 au soir, Features.BotShop = false : Config/Tutorial.BotShopOn, relu à chaque appel) :
+--   sans les tâches des étapes du bot (Tutorial.BotSteps), numéros resserrés.
 
 local Tutorial = require(script.Parent.Config.Tutorial)
 local Format = require(script.Parent.Format)
@@ -74,10 +76,50 @@ local tasksV3NoAura = withoutAura(Tutorial.V3.Tasks)
 local byStepV2NoAura = indexOf(tasksV2NoAura)
 local byStepV3NoAura = indexOf(tasksV3NoAura)
 
--- Tâches et index du tuto en cours (v3 ou celui d'aujourd'hui ; L-645 : sans l'aura quand elles sont retirées).
+-- Cantin (10/12 au soir, Features.BotShop = false : Config/Tutorial.BotShopOn) : une liste sans les tâches faites seulement
+-- des étapes du bot (Tutorial.BotSteps : « Rob another shop », « Bring the stolen item home ») ; les numéros se resserrent.
+local function withoutBot(tasks: { Tutorial.Task }): { Tutorial.Task }
+	local botSteps = Tutorial.BotSteps
+	local kept: { Tutorial.Task } = {}
+	for _, task in tasks do
+		local botOnly = #task.Steps > 0
+		for _, step in task.Steps do
+			if not botSteps[step] then
+				botOnly = false
+			end
+		end
+		if not botOnly then
+			table.insert(kept, task)
+		end
+	end
+	return kept
+end
+type List = { tasks: { Tutorial.Task }, byStep: { [number]: number } }
+local function list(tasks: { Tutorial.Task }): List
+	return { tasks = tasks, byStep = indexOf(tasks) }
+end
+local noBotLists: { [string]: List } = {
+	V2 = list(withoutBot(Tutorial.Tasks)),
+	V3 = list(withoutBot(Tutorial.V3.Tasks)),
+	V2NoAura = list(withoutBot(tasksV2NoAura)),
+	V3NoAura = list(withoutBot(tasksV3NoAura)),
+}
+
+-- Boutique du bot dans ce jeu ? (Config/Tutorial.BotShopOn ; absent de Features : oui)
+local function botShopOn(): boolean
+	return Tutorial.BotShopOn() ~= false
+end
+
+-- Tâches et index du tuto en cours (v3 ou celui d'aujourd'hui ; L-645 : sans l'aura quand elles sont retirées ; Cantin
+-- 10/12 : sans les tâches du bot quand sa boutique n'existe plus).
 local function active(): ({ Tutorial.Task }, { [number]: number })
 	local noAura = AuraMerge ~= nil and AuraMerge.On() == true
-	if Tutorial.V3On() then
+	local v3 = Tutorial.V3On()
+	if not botShopOn() then
+		local found = noBotLists[(if v3 then "V3" else "V2") .. (if noAura then "NoAura" else "")]
+		return found.tasks, found.byStep
+	end
+	if v3 then
 		if noAura then
 			return tasksV3NoAura, byStepV3NoAura
 		end
