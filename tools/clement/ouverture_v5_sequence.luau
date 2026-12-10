@@ -13,6 +13,10 @@ Essai 3 (10/12) : l'objet fait comme un ressort (demande de Clément), il s'éti
 étape, et la pile de textes monte, descend et regonfle avec lui ; colonnes deux fois plus larges, derrière l'œuf.
 Paliers de poids (Clément, 10/12) : le compteur bute sur 99 puis 999, l'objet et la pile vibrent en se tassant 0,35 s,
 puis 100 et 1 000 claquent (flash de l'étape, gerbe, onde, ressort), et la montée reprend.
+Essai 4 (10/12, relecture du DA, avis de ChatGPT, ordre du Chef de projet) : contours du jeu éteints en local pendant
+la séquence (ils passaient sur LEGENDARY!) ; paliers : blocage 0,25 s puis 0,375 s, vibration en sinus deux à trois fois
+plus ample, écrasement de 2 puis 3 images, gel de 1 puis 2 images ; ressort porté par la ligne du poids ; halo proche
+de la silhouette entre les frappes ; à COLOSSAL!, LEGENDARY! réduit et l'objet qui ressort plus tôt de son remplissage.
 Sans ouverture_v5_ressort.luau, ce fichier rejoue l'essai 2 (colonnes larges en plus).
 
 Mode d'emploi (Play dans le LAB, aucun Roblox Player à l'écran) :
@@ -41,6 +45,19 @@ local P = workspace:WaitForChild("_PROTO_OUVERTURE_V4", 10)
 local fx = P:WaitForChild("FX_v5", 10)
 assert(fx, "faire tourner d'abord ouverture_v5_particules.luau côté client")
 local ui = P:WaitForChild("Ecran"):WaitForChild("UI")
+-- Essai 4 (relecture du DA) : de 7,3 à 9,5 s de l'essai 3, des traits bleu nuit en pointillé passaient sur « LEGENDARY! ».
+-- Ce sont les contours « façon BD » du jeu (OutlineController : Highlight sur la roue et les comptoirs du hub, à portée
+-- de la caméra) : le calque d'écran est une SurfaceGui sur une pièce invisible, qui n'écrit pas la profondeur, et les
+-- Highlight (DepthMode Occluded) étaient dessinés par-dessus. AlwaysOnTop sur le calque efface tout le calque de la
+-- capture, en Edit comme en Play (essayé le 10/12) : les contours sont donc éteints en local pendant la séquence, à
+-- chaque image (le contrôleur les rallume toutes les 0,25 s). Prototype seulement : dans le vrai jeu, les billboards
+-- de l'ouverture (BB_UnboxOdds, BB_Reveal) sont déjà AlwaysOnTop, et le décor y garde ses contours sous le texte.
+local contoursJeu = {}
+local function noterContour(d)
+	if d:IsA("Highlight") and not d:IsDescendantOf(P) then table.insert(contoursJeu, d) end
+end
+for _, d in workspace:GetDescendants() do noterContour(d) end
+workspace.DescendantAdded:Connect(noterContour)
 
 local lp = Players.LocalPlayer
 local char = lp.Character or lp.CharacterAdded:Wait()
@@ -87,6 +104,9 @@ local function couper()
 	end
 	for _, g in pg:GetChildren() do
 		if g:IsA("ScreenGui") and g.Enabled then g.Enabled = false end
+	end
+	for _, h in contoursJeu do
+		if h.Enabled then h.Enabled = false end
 	end
 end
 
@@ -192,9 +212,11 @@ local function rendreForme()
 	end
 	table.clear(formeV4)
 end
-local function deformer(rx)
-	if math.abs(rx - 1) < 0.002 then return end
-	local function f(v) return Vector3.new(v.X * rx, v.Y, v.Z * rx).Magnitude end
+-- Essai 4 : la hauteur peut aussi changer (écrasement avant un palier de poids) et la taille entière peut être figée
+-- (gel au bam) ; échelle rx sur X et Z, ry sur Y, autour du pied (pivot de la v4 au bas de l'objet).
+local function deformer(rx, ry)
+	if math.abs(rx - 1) < 0.002 and math.abs(ry - 1) < 0.002 then return end
+	local function f(v) return Vector3.new(v.X * rx, v.Y * ry, v.Z * rx).Magnitude end
 	for _, d in deformes do
 		local piv = d.modele:GetPivot()
 		for _, p in d.parts do
@@ -202,67 +224,157 @@ local function deformer(rx)
 			local rel = piv:ToObjectSpace(p.CFrame)
 			local rot = rel - rel.Position
 			p.Size = Vector3.new(p.Size.X * f(rot.RightVector), p.Size.Y * f(rot.UpVector), p.Size.Z * f(rot.LookVector))
-			p.CFrame = piv * CFrame.new(rel.Position.X * rx, rel.Position.Y, rel.Position.Z * rx) * rot
+			p.CFrame = piv * CFrame.new(rel.Position.X * rx, rel.Position.Y * ry, rel.Position.Z * rx) * rot
 		end
 	end
 end
-local function tension(T)
-	return _G.V5R_TENSION and _G.V5R_TENSION(T) or 0
+
+-- Pose de l'objet à l'instant T (essai 4, relecture du DA et avis de ChatGPT) : largeur rx et hauteur ry (taille
+-- entière comprise), et vibration (fraction de la hauteur de l'écran, vers la droite de l'écran).
+--   ressort : étirement mesuré sur la référence (ouverture_v5_ressort.luau) ;
+--   palier de poids, blocage : vibration en sinus piloté par le temps (9 puis 7 Hz ; l'essai 3 tirait au hasard à
+--     chaque image, et ne bougeait que de 3 à 5 px : trop faible pour le DA) ;
+--   écrasement (2 puis 3 images) : Y -5 puis -9 %, X et Z +3 puis +6 %, sans vibration ;
+--   gel (1 puis 2 images) : la pose écrasée reste, taille comprise (la hauteur mesurée continue de monter dans la v4).
+local function pose(T)
+	local rx = 1 / (1 + (_G.V5R_ETIREMENT and _G.V5R_ETIREMENT(T) or 0))
+	local ry, vib = 1, 0
+	local etat = _G.V5R_PALIER and _G.V5R_PALIER(T)
+	if etat then
+		local p = etat.p
+		if etat.phase == "bloc" then
+			vib = etat.k * p.amp * math.sin(2 * math.pi * p.freq * (T - (p.t - p.bloc)))
+		else
+			local s = etat.phase == "gel" and 1 or 1 - (1 - etat.k) ^ 2
+			rx *= 1 + p.ecX * s
+			ry = 1 - p.ecY * s
+			if etat.phase == "gel" and _G.V5R_HAUTEUR then
+				local kT = _G.V5R_HAUTEUR(p.t) / _G.V5R_HAUTEUR(T)
+				rx, ry = rx * kT, ry * kT
+			end
+		end
+	end
+	return rx, ry, vib
 end
-local function ecart(T)
-	-- avant un palier de poids, l'objet se tasse un peu (anticipation, jusqu'à -6 %) avant que le ressort parte
-	return (_G.V5R_ETIREMENT and _G.V5R_ETIREMENT(T) or 0) - 0.06 * tension(T)
-end
--- paliers de poids (Clément, 10/12) : pendant la tension, l'objet et la pile vibrent de plus en plus fort ; une valeur
--- par image de 30 i/s (pas de sinus, qui se replierait sur le tournage), sur l'axe de l'écran
-local function secouer(T)
-	local k = tension(T)
-	if k <= 0 or not deformes[1] then return end
-	local i = math.floor(T * 30)
-	local sx = ((i * 7919) % 17) / 8 - 1 -- -1 à 1, sans motif visible
-	local sy = ((i * 104729) % 13) / 6 - 1
-	local cam = workspace.CurrentCamera.CFrame
-	local _, taille = deformes[1].modele:GetBoundingBox()
-	local dep = (cam.RightVector * sx + cam.UpVector * sy * 0.5) * math.max(taille.X, taille.Z) * 0.04 * k
+local function vibrer(vib)
+	if vib == 0 or not deformes[1] then return end
+	local cam = workspace.CurrentCamera
+	local dist = (cam.CFrame.Position - deformes[1].modele:GetPivot().Position).Magnitude
+	local dep = cam.CFrame.RightVector * vib * 2 * dist * math.tan(math.rad(cam.FieldOfView) / 2)
 	for _, d in deformes do
 		for _, p in d.parts do
 			if not formeV4[p] then formeV4[p] = { p.Size, p.CFrame } end
 			p.CFrame += dep
 		end
 	end
+end
+-- la pile de textes reste collée au haut de l'objet quand sa hauteur change (écrasement, gel) ; pas de vibration
+-- (avis de ChatGPT : texte et caméra sans vibration latérale, les chiffres restent lisibles). Avant deformer().
+local function decalerPile(ry)
+	if math.abs(ry - 1) < 0.002 then return end
 	local pile = ui:FindFirstChild("Pile")
-	if pile and pile.Visible then
-		pile.Position += UDim2.fromOffset(sx * 8 * k, sy * 5 * k)
-	end
+	if not (pile and pile.Visible) then return end
+	local cf, taille = P.Oeuf:GetBoundingBox() -- forme de la v4
+	local bas = cf.Y - taille.Y / 2
+	local cam = workspace.CurrentCamera
+	local a = cam:WorldToViewportPoint(Vector3.new(cf.X, bas + taille.Y, cf.Z))
+	local b = cam:WorldToViewportPoint(Vector3.new(cf.X, bas + taille.Y * ry, cf.Z))
+	pile.Position += UDim2.fromOffset(b.X - a.X, b.Y - a.Y)
 end
 
--- Ressort du texte (mesuré sur la référence, gros mot et ligne du poids suivis image par image) :
--- la pile reste collée au haut de l'œuf (décalage < 1 image) : elle monte, descend et rebondit avec lui, ce que la
--- hauteur mesurée (ouverture_v5_ressort.luau) donne déjà à la v4. Sa taille : +13 % en une image au début de l'étape
--- (déjà dans la v4), retour à la taille d'avant vers +0,2 s, puis elle regrandit en dépassant (+6 à +12 % vers +0,5 s,
--- en même temps que l'œuf s'élargit) et se pose vers +0,8 s. La v4 n'a pas ce second gonflement : il est ajouté ici.
+-- Ressort du texte. Mesuré sur la référence : la pile reste collée au haut de l'œuf (la hauteur mesurée le donne déjà
+-- à la v4) ; la ligne du poids prend +15 à +40 % en une image à chaque étape et revient en 0,25 s ; le gros mot ne
+-- change plus de taille après 12,8 s. Essai 3 : le second gonflement (+10 %) était ajouté à toute la pile, et le couple
+-- sommet-texte respirait moins que dans la référence (ChatGPT, écart n° 1). Essai 4 : seule la ligne du poids fait le
+-- ressort, sur les clés de ChatGPT (+25 % à la 1re image, creux vers 0,23 s, regonfle à +10 % vers 0,54 s, posée à
+-- 0,83 s), interpolées en cosinus d'un extrême au suivant (pas de freinage sur une clé de passage). Aux deux paliers,
+-- la v4 pulse déjà le poids de +31 et +35 % au changement de couleur : seule la seconde moitié s'ajoute.
 local ETAPES_TEXTE = { 9.80, 10.733, 11.567, 12.40, 13.267, 14.167, 15.033 }
-local GONFLE = { { 0, 1 }, { 0.20, 1 }, { 0.35, 1.05 }, { 0.50, 1.10 }, { 0.65, 1.06 }, { 0.80, 1 } }
-local pileEchelle = ui:FindFirstChild("Pile") and ui.Pile:FindFirstChildOfClass("UIScale")
-local function gonflement(T)
+local PULSE_V4 = { [11.567] = true, [13.267] = true }
+local RESSORT_POIDS = { { 0, 1 }, { 1 / 24, 1.25 }, { 0.23, 1 }, { 0.54, 1.10 }, { 0.83, 1 } }
+local function echellePoids(T)
 	for i = #ETAPES_TEXTE, 1, -1 do
-		local u = T - ETAPES_TEXTE[i]
+		local tp = ETAPES_TEXTE[i]
+		local u = T - tp
 		if u >= 0 then
-			if u >= GONFLE[#GONFLE][1] then return 1 end
-			for j = 1, #GONFLE - 1 do
-				local a, b = GONFLE[j], GONFLE[j + 1]
+			if u >= RESSORT_POIDS[#RESSORT_POIDS][1] or (PULSE_V4[tp] and u < 0.23) then return 1 end
+			for j = 1, #RESSORT_POIDS - 1 do
+				local a, b = RESSORT_POIDS[j], RESSORT_POIDS[j + 1]
 				if u <= b[1] then
 					local x = (u - a[1]) / (b[1] - a[1])
-					return a[2] + (b[2] - a[2]) * (1 - math.cos(x * math.pi)) / 2
+					if j > 1 then x = (1 - math.cos(x * math.pi)) / 2 end -- attaque linéaire
+					return a[2] + (b[2] - a[2]) * x
 				end
 			end
 		end
 	end
 	return 1
 end
-local function ressortTexte(T)
-	if pileEchelle and pileEchelle.Parent.Visible and _G.V5R_ETIREMENT then -- la v4 ne repose l'échelle que pile visible
-		pileEchelle.Scale *= gonflement(T)
+local function ressortPoids(T)
+	local poids = ui:FindFirstChild("Pile") and ui.Pile:FindFirstChild("Weight")
+	local e = poids and poids:FindFirstChildOfClass("UIScale")
+	if e and ui.Pile.Visible then e.Scale *= echellePoids(T) end -- la v4 repose cette échelle à chaque image
+end
+
+-- Halo proche de la silhouette entre les frappes (ChatGPT, écart n° 2 : dans la référence, l'aura reste visible ; chez
+-- nous, l'œuf retrouve vite ses couleurs ordinaires). La plaque radiale CoeurFinal de la v4 (1,9 × la largeur de
+-- l'objet, derrière lui, éteinte avant COLOSSAL!) sert de 9,80 à 15,90 s : fond 35 %, +30 % à chaque étape, or doux.
+local anneauxCoeur = {}
+do
+	local g = P:FindFirstChild("CoeurFinal") and P.CoeurFinal:FindFirstChildOfClass("SurfaceGui")
+	if g then
+		for _, f in g:GetChildren() do
+			if f:IsA("Frame") then table.insert(anneauxCoeur, f) end
+		end
+	end
+end
+local HALO = { debut = 9.80, fin = 15.90, fond = 0.35, pulse = 0.30, couleur = Color3.fromHex("FFD25A") }
+local function haloProche(T)
+	if T < HALO.debut or T >= HALO.fin or #anneauxCoeur == 0 then return end
+	local op = HALO.fond
+	for _, tp in ETAPES_TEXTE do
+		local u = T - tp
+		if u >= 0 and u < 0.5 then op = math.max(op, HALO.fond + HALO.pulse * (1 - u / 0.5)) end
+	end
+	op *= math.clamp((T - HALO.debut) / 0.3, 0, 1)
+	local a = op <= 0 and 0 or 1 - (1 - math.min(op, 0.97)) ^ (1 / #anneauxCoeur) -- comme plaqueRadiale de la v4
+	for _, f in anneauxCoeur do
+		f.BackgroundColor3 = HALO.couleur
+		f.BackgroundTransparency = 1 - a
+	end
+end
+
+-- Révélation finale (ChatGPT, écart n° 3 : LEGENDARY! et COLOSSAL! dominent un œuf noyé dans l'éclat). À COLOSSAL! :
+-- LEGENDARY! passe à 78 % en 0,15 s et se rapproche (le nom aussi), et le remplissage clair de l'objet s'efface en
+-- 0,55 s au lieu de 1,6 s, pour que son contour revienne plus tôt (éclat or et rayons de l'onde retirés au même coup).
+local T_CLASSE = 15.90
+local partsTeinte = {}
+for _, d in deformes do
+	if d.modele.Name == "OeufTeinte" then partsTeinte = d.parts end
+end
+local FIN_REMPLISSAGE = { { 0, 0.9 }, { 0.1, 0.55 }, { 0.2, 0.3 }, { 0.35, 0.12 }, { 0.55, 0 } }
+local function finale(T)
+	if T < T_CLASSE then return end
+	local u = T - T_CLASSE
+	local pile = ui:FindFirstChild("Pile")
+	if pile and pile.Visible then
+		local e = 1 - (1 - math.clamp(u / 0.15, 0, 1)) ^ 2
+		local r, n = pile:FindFirstChild("Rarity"), pile:FindFirstChild("ItemName")
+		local s = r and r:FindFirstChildOfClass("UIScale")
+		if s then s.Scale *= 1 - 0.22 * e end
+		if r then r.Position += UDim2.fromOffset(0, 10 * e) end
+		if n then n.Position += UDim2.fromOffset(0, 18 * e) end
+	end
+	local o = 0
+	for j = 1, #FIN_REMPLISSAGE - 1 do
+		local a, b = FIN_REMPLISSAGE[j], FIN_REMPLISSAGE[j + 1]
+		if u <= b[1] then
+			o = a[2] + (b[2] - a[2]) * (u - a[1]) / (b[1] - a[1])
+			break
+		end
+	end
+	for _, pt in partsTeinte do
+		if pt.Material == Enum.Material.Neon then pt.Transparency = math.max(pt.Transparency, 1 - o) end
 	end
 end
 
@@ -369,11 +481,11 @@ _G.V5S_JOUER = function()
 			colonne("ColLavande", 0.45)
 			eclairs(Color3.fromHex("DF69FF"), 2)
 		end },
-		{ 15.90, function() -- COLOSSAL!
+		{ 15.90, function() -- COLOSSAL! (essai 4 : sans l'éclat or ni les rayons de l'onde, l'objet n'est plus noyé)
 			eclairs(OR, 5)
-			emet("Rafale.Eclat", 1); emet("Rafale.EclatOr", 1); emet("Rafale.EtoilesOr", 1)
+			emet("Rafale.Eclat", 1); emet("Rafale.EtoilesOr", 1)
 			emet("Rafale.PaillettesRafale", 24); emet("Rafale.Etoiles", 24)
-			emet("Onde.Onde", 1); emet("Onde.OndeRayons", 1)
+			emet("Onde.Onde", 1)
 			rythmeMontee(2.0)
 		end },
 		{ 16.20, function() colonne("ColFinale", 0.9) end }, -- très large colonne jaune
@@ -396,11 +508,15 @@ _G.V5S_JOUER = function()
 		local ok, err = pcall(function()
 			rendreForme()
 			_G.OV4_FRAME(T) -- caméra, objet, textes, voiles, flashs d'écran, barres
-			deformer(1 / (1 + ecart(T)))
-			ressortTexte(T)
-			secouer(T)
+			suivreOeuf() -- essai 4 : avant la déformation et la vibration, les effets ne tremblent plus avec l'objet
+			local rx, ry, vib = pose(T)
+			decalerPile(ry)
+			deformer(rx, ry)
+			vibrer(vib)
+			ressortPoids(T)
+			haloProche(T)
+			finale(T)
 			couper()
-			suivreOeuf()
 			while evenements[prochain] and evenements[prochain][1] <= T do
 				evenements[prochain][2]()
 				prochain += 1

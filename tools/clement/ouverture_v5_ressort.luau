@@ -9,7 +9,8 @@ analyse/ressort_mesures.md (suivi du contour blanc de l'œuf, 24 i/s, 6 étapes 
   _G.V5R_ETIREMENT(t) : écart du rapport hauteur/largeur à la forme au repos (+0,23 = étiré, -0,15 = écrasé). Le pilote
     (ouverture_v5_sequence.luau) garde la hauteur et divise la largeur par (1 + écart) : même rapport que la référence.
   _G.OV4_POIDS(t), _G.OV4_SEUILS_PALIERS : paliers de poids (le compteur bute sur 99 et 999, puis 100 et 1 000
-    claquent), lus par la v4 ; _G.V5R_TENSION(t) et _G.V5R_PALIERS : vibration et gerbe, lues par le pilote.
+    claquent), lus par la v4 ; _G.V5R_PALIER(t), _G.V5R_HAUTEUR(t) et _G.V5R_PALIERS : vibration, écrasement, gel
+    et gerbe, lus par le pilote (essai 4 ; l'essai 3 avait _G.V5R_TENSION).
 Rien n'est enregistré : tout disparaît à l'arrêt du Play.
 ]]
 
@@ -60,10 +61,12 @@ local function courbe(pts, t)
 	end
 	return pts[#pts][2]
 end
+local GEL = {} -- essai 4 : aux deux paliers de poids, l'étirement repart après le gel de la pose (rempli plus bas)
 _G.V5R_ETIREMENT = function(t)
 	for i = #ETAPES, 1, -1 do
 		local u = t - ETAPES[i]
 		if u >= 0 then
+			u = math.max(0, u - (GEL[ETAPES[i]] or 0))
 			return u <= GABARIT[#GABARIT][1] and courbe(GABARIT, u) or 0
 		end
 	end
@@ -76,14 +79,26 @@ end
 -- Les deux paliers tombent sur des étapes qui ont déjà un flash (11,567 et 13,267) : la rafale d'avant finit sur 99
 -- (puis 999) et y reste ; l'objet vibre de plus en plus fort pendant 0,35 s en se tassant un peu ; puis le chiffre rond
 -- claque avec le flash, une gerbe et le ressort, reste 0,17 s, et la montée reprend.
-local PALIERS_POIDS = { { t = 11.567, avant = 99, rond = 100 }, { t = 13.267, avant = 999, rond = 1000 } }
-local TENU = 0.17 -- secondes pendant lesquelles le chiffre rond reste affiché
-local TENSION = 0.35 -- secondes de vibration avant le chiffre rond
+-- Essai 4 (10/12, relecture du DA et avis de ChatGPT, fiche analyse/ressort_chatgpt_2026-12-10.md) : le compteur
+-- bloque 0,25 s sur 99 et 0,375 s sur 999 ; l'objet vibre de gauche à droite en sinus piloté par le temps (9 puis 7 Hz),
+-- de 50 % à 100 % de l'amplitude (fraction de la hauteur de l'écran : 18 puis 23 px au plus sur une image de 816 px ;
+-- essai 3 : 3 à 5 px, jugé trop faible par le DA ; premier tournage de l'essai 4 : 6 à 10 px, encore discret) ;
+-- il s'écrase 2 puis 3 images (24 i/s) juste avant le bam, sa pose se fige 1 puis 2 images au bam pendant que le
+-- chiffre rond et les particules partent tout de suite, puis l'étirement repart. Chiffre rond tenu 0,17 puis 0,25 s.
+local I = 1 / 24
+local PALIERS_POIDS = {
+	{ t = 11.567, avant = 99, rond = 100, bloc = 0.25, tenu = 0.17, freq = 9, amp = 0.022, ecrase = 2 * I, ecY = 0.05, ecX = 0.03, gel = I },
+	{ t = 13.267, avant = 999, rond = 1000, bloc = 0.375, tenu = 0.25, freq = 7, amp = 0.028, ecrase = 3 * I, ecY = 0.09, ecX = 0.06, gel = 2 * I },
+}
+local P1, P2 = PALIERS_POIDS[1], PALIERS_POIDS[2]
+for _, p in PALIERS_POIDS do
+	GEL[p.t] = p.gel
+end
 local RAFALES = { -- début, de, à, durée (courbe en S sur le logarithme, comme la v4)
-	{ 10.733, 10, 99, 0.45 },
-	{ 11.567 + TENU, 100, 330, 0.40 },
-	{ 12.40, 330, 999, 0.45 },
-	{ 13.267 + TENU, 1000, 1500, 0.40 },
+	{ 10.733, 10, 99, P1.t - P1.bloc - 10.733 }, -- finit sur 99 à 0,25 s du bam
+	{ P1.t + P1.tenu, 100, 330, 0.40 },
+	{ 12.40, 330, 999, P2.t - P2.bloc - 12.40 }, -- finit sur 999 à 0,375 s du bam
+	{ P2.t + P2.tenu, 1000, 1500, 0.40 },
 	{ 14.167, 1500, 2200, 0.45 },
 	{ 15.033, 2200, 3140, 0.45 }, -- 3 140 kg : KG_FINAL de la v4
 }
@@ -94,7 +109,7 @@ _G.OV4_POIDS = function(t)
 		return nil -- montée lente de la v4
 	end
 	for _, p in PALIERS_POIDS do
-		if t >= p.t and t < p.t + TENU then
+		if t >= p.t and t < p.t + p.tenu then
 			return p.rond
 		end
 	end
@@ -110,15 +125,27 @@ _G.OV4_POIDS = function(t)
 	return nil
 end
 _G.V5R_PALIERS = PALIERS_POIDS
--- tension avant un palier : 0 hors des 0,35 s d'avant, puis de 0 à 1 de plus en plus vite
-_G.V5R_TENSION = function(t)
+-- état d'un palier à l'instant t, lu par le pilote : nil hors des paliers, sinon { phase, p, k }
+--   "bloc"   : le compteur bute, l'objet vibre (k de 0,5 à 1, en t²) ;
+--   "ecrase" : 2 ou 3 images avant le bam, l'objet s'écrase (k de 0 à 1 en une image et demie au plus), sans vibrer ;
+--   "gel"    : 1 ou 2 images au bam, la pose écrasée reste figée (taille comprise).
+_G.V5R_PALIER = function(t)
 	for _, p in PALIERS_POIDS do
-		local u = (t - (p.t - TENSION)) / TENSION
-		if u >= 0 and u < 1 then
-			return u * u
+		local debut, ecrase = p.t - p.bloc, p.t - p.ecrase
+		if t >= debut and t < ecrase then
+			local u = (t - debut) / (ecrase - debut)
+			return { phase = "bloc", p = p, k = 0.5 + 0.5 * u * u }
+		elseif t >= ecrase and t < p.t then
+			return { phase = "ecrase", p = p, k = math.clamp((t - ecrase) / (p.ecrase * 0.5), 0, 1) }
+		elseif t >= p.t and t < p.t + p.gel then
+			return { phase = "gel", p = p, k = 1 }
 		end
 	end
-	return 0
+	return nil
+end
+-- hauteur de l'objet à l'écran (table ci-dessus, interpolée) : le pilote s'en sert pour figer sa taille pendant le gel
+_G.V5R_HAUTEUR = function(t)
+	return courbe(_G.OV4_HAUTEUR_ECRAN, t)
 end
 
 return "ressort prêt"
