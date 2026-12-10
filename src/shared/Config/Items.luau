@@ -96,6 +96,10 @@ local V3: boolean = Features.ItemsV3 == true or (Features.ItemsV3Dev == true and
 -- L-699 et L-701 : zones 3 (Noël) et 5 (Espace) du catalogue v3 (CHRISTMAS_V3, SPACE_V3, plus bas), seulement avec la v3.
 local XMAS_SPACE: boolean = V3
 	and (Features.ItemsChristmasSpace == true or (Features.ItemsChristmasSpaceDev == true and ProductIds.IsDev == true))
+-- L-736 : zones 4 (Préhistoire) et 6 (Grèce antique) du catalogue v3 (PREHISTORY_V3, GREECE_V3, plus bas), seulement avec
+-- la v3 ; indépendant de XMAS_SPACE.
+local PREHISTO_GREECE: boolean = V3
+	and (Features.ItemsPrehistoGreece == true or (Features.ItemsPrehistoGreeceDev == true and ProductIds.IsDev == true))
 
 export type Item = {
 	Id: string, -- ItemId
@@ -1011,6 +1015,58 @@ if XMAS_SPACE then
 	table.insert(CATALOG_V3[5], SPACE_V3)
 	LAYOUT_V3[3] = themedZone(CHRISTMAS_V3, LAYOUT_V3[3])
 	LAYOUT_V3[5] = themedZone(SPACE_V3, LAYOUT_V3[5])
+end
+
+-- L-736 (Clément, 10/12 : « J'accepte » ; Cantin, 10/12 : « Oui, lance ») : 12 objets de la Préhistoire en zone 4 et 12
+-- objets de la Grèce antique en zone 6, derrière Features.ItemsPrehistoGreece (ItemsPrehistoGreeceDev dans le jeu DEV),
+-- avec le catalogue v3 seulement. ItemId, noms et ordre de L-736 (4 / 4 / 3 / 1, L-643). Raretés : comme les zones 3 et 5
+-- (Cantin, 10/12, L-710) : les chances des zones (Config/Rarities) ne changent pas, les objets descendent pour s'y caler
+-- (zone 4 : Commun, Peu commun, Rare, Épique ; zone 6 : Rare, Épique, Légendaire, Mythique) ; la rareté proposée dans
+-- L-736 est en commentaire. Pas de Divin : la Foudre de Zeus devient le Mythique de la zone 6. Le Secret de la zone 6
+-- reste les Toilettes en or (SECRETS_V3, tirées comme avant : chance du Secret inchangée). Les anciens objets des deux
+-- zones passent en réserve à leur rang d'avant (reserveOf). Catégories « Prehistory » et « Ancient Greece » : V0 du code.
+-- Modèles ITM_ pas encore livrés : bloc V0 à la couleur de la rareté (DisplayService).
+local PREHISTORY_V3: CategoryEntry = {
+	Id = "Prehistory",
+	Name = "Prehistory",
+	Items = {
+		{ Id = "Z4_FeuDeCamp", Name = "Campfire", Rarity = "Common" }, -- Rare dans L-736
+		{ Id = "Z4_Fossile", Name = "Fossil", Rarity = "Common" }, -- Rare dans L-736
+		{ Id = "Z4_OeufDeDinosaure", Name = "Dino Egg", Rarity = "Common" }, -- Rare dans L-736
+		{ Id = "Z4_Crane", Name = "Dino Skull", Rarity = "Common" }, -- Rare dans L-736
+		{ Id = "Z4_AmbreMoustique", Name = "Amber Mosquito", Rarity = "Uncommon" }, -- Épique dans L-736
+		{ Id = "Z4_TigreDentsDeSabre", Name = "Sabertooth Tiger", Rarity = "Uncommon" }, -- Épique dans L-736
+		{ Id = "Z4_Pterodactyle", Name = "Pterodactyl", Rarity = "Uncommon" }, -- Épique dans L-736
+		{ Id = "Z4_Volcan", Name = "Volcano", Rarity = "Uncommon" }, -- Épique dans L-736
+		{ Id = "Z4_Mammouth", Name = "Mammoth", Rarity = "Rare" }, -- Légendaire dans L-736
+		{ Id = "Z4_Triceratops", Name = "Triceratops", Rarity = "Rare" }, -- Légendaire dans L-736
+		{ Id = "Z4_Brachiosaure", Name = "Brachiosaurus", Rarity = "Rare" }, -- Légendaire dans L-736
+		{ Id = "Z4_TRex", Name = "T-Rex", Rarity = "Epic" }, -- Mythique dans L-736, gros lot
+	},
+}
+local GREECE_V3: CategoryEntry = {
+	Id = "AncientGreece",
+	Name = "Ancient Greece",
+	Items = {
+		{ Id = "Z6_Amphore", Name = "Amphora", Rarity = "Rare" }, -- Légendaire dans L-736
+		{ Id = "Z6_Colonne", Name = "Greek Column", Rarity = "Rare" }, -- Légendaire dans L-736
+		{ Id = "Z6_CasqueSpartiate", Name = "Spartan Helmet", Rarity = "Rare" }, -- Légendaire dans L-736
+		{ Id = "Z6_SandalesDHermes", Name = "Hermes' Winged Sandals", Rarity = "Rare" }, -- Légendaire dans L-736
+		{ Id = "Z6_ArmureSpartiate", Name = "Spartan Armor", Rarity = "Epic" }, -- Mythique dans L-736
+		{ Id = "Z6_BouclierDAthena", Name = "Athena's Shield", Rarity = "Epic" }, -- Mythique dans L-736
+		{ Id = "Z6_Meduse", Name = "Medusa", Rarity = "Epic" }, -- Mythique dans L-736
+		{ Id = "Z6_Parthenon", Name = "Parthenon", Rarity = "Epic" }, -- Mythique dans L-736
+		{ Id = "Z6_Pegase", Name = "Pegasus", Rarity = "Legendary" }, -- Secret dans L-736
+		{ Id = "Z6_Cerbere", Name = "Cerberus", Rarity = "Legendary" }, -- Secret dans L-736
+		{ Id = "Z6_ChevalDeTroie", Name = "Trojan Horse", Rarity = "Legendary" }, -- Secret dans L-736
+		{ Id = "Z6_FoudreDeZeus", Name = "Zeus' Lightning Bolt", Rarity = "Mythic" }, -- Divin ou Secret dans L-736, gros lot
+	},
+}
+if PREHISTO_GREECE then
+	table.insert(CATALOG_V3[4], PREHISTORY_V3)
+	table.insert(CATALOG_V3[6], GREECE_V3)
+	LAYOUT_V3[4] = themedZone(PREHISTORY_V3, LAYOUT_V3[4])
+	LAYOUT_V3[6] = themedZone(GREECE_V3, LAYOUT_V3[6])
 end
 
 -- a429 : le catalogue actif (Features.ItemsV3, ItemsV3Dev). a497 : son rangement (zone, rareté, rang, tirage) est

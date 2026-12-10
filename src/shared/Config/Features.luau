@@ -508,6 +508,14 @@ local Features = {
 	ItemsChristmasSpace = false,
 	-- L-699 et L-701 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
 	ItemsChristmasSpaceDev = true,
+	-- L-736 (Clément, 10/12 ; Cantin, 10/12 : « Oui, lance », raretés calées sur les zones comme en zone 2) : avec le
+	-- catalogue v3, la zone 4 tire les 12 objets de la Préhistoire et la zone 6 les 12 objets de la Grèce antique
+	-- (Config/Items), aux raretés de la zone d'aujourd'hui ; les anciens objets de ces deux zones passent en réserve (hors
+	-- tirage, même revenu dans les profils). Interrupteur PROD (partout) : false (règle C2 : pas encore de test humain) ;
+	-- false = zones 4 et 6 comme avant.
+	ItemsPrehistoGreece = false,
+	-- L-736 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
+	ItemsPrehistoGreeceDev = true,
 	-- a481 (Cantin, 25/11) : nœuds OfflineTime1 et OfflineTime2 de l'arbre de compétences achetables, +30 min de gains
 	-- hors ligne chacun (Config/Offline.CapHours, 5 h au plus, 3 h avec la table 2 de l'économie, a515 ; plafond appliqué par OfflineService). Interrupteur PROD
 	-- (partout) : false (règle C2 : pas encore de test humain) ; false = tuiles « Soon », plafond de base pour tous (Config/Offline.MaxHours).
