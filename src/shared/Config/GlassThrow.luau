@@ -37,6 +37,17 @@ local GlassThrow = {
 		MaxHorizontalSpeed = 230, -- studs/s à plat
 		MaxVerticalSpeed = 60, -- studs/s vers le haut (la chute n'est pas touchée)
 		MaxDistance = 100, -- studs à plat depuis le départ : au-delà, vitesse horizontale nulle (le corps s'arrête)
+		-- Cantin 10/12 : « il faudrait pas que ça s'arrête net […] une courbe dégressive ». Fin de la projection :
+		--   "Curve" (V0) : le corps part à sa vitesse de lancer v0 (bornée par MaxHorizontalSpeed), puis sa vitesse
+		--     horizontale permise baisse avec la distance d parcourue à plat : v0 × (1 − d ÷ MaxDistance)^CurvePower ;
+		--     nulle à MaxDistance. Tout le corps est freiné d'un même facteur (la bascule du torse est gardée).
+		--   "Stop" : l'arrêt net du 09/12 (vitesse libre sous MaxHorizontalSpeed, puis nulle d'un coup à MaxDistance).
+		Falloff = "Curve",
+		-- Forme de la courbe. 0,5 (V0) = freinage constant (v0² ÷ (2 × MaxDistance)) : la vitesse baisse régulièrement
+		-- dans le temps et tombe à zéro pile à MaxDistance (lancer à 225 studs/s : ≈ 253 studs/s², arrêt en ≈ 0,9 s).
+		-- Plus petit (0,25) : garde sa vitesse plus longtemps, puis freine tard. 1 : freine fort au début, puis
+		-- s'approche de MaxDistance sans l'atteindre.
+		CurvePower = 0.5,
 	},
 
 	-- Choix de la vitre (Shared/ShopGlass, repère de la boutique) -------------------------------------------------
