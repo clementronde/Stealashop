@@ -356,6 +356,9 @@ Le détail est dans la note de l'audit. L'essentiel :
 
 ## 3. Points encore à arbitrer
 
+**Pistes après la V1**
+- **Roblox Server Authority** (décision de Cantin du 10/12 ; [documentation Roblox](https://create.roblox.com/docs/projects/server-authority)) : pour la sortie, on garde le correctif T-675 (le vigile poursuit jusqu'à la vraie ligne de la zone safe) ; Cantin valide la poursuite en Play. On ressort cette piste seulement si les testeurs signalent régulièrement des captures où le vigile paraît encore trop loin, ou des désaccords en PvP sur le moment où un porteur est touché ou atteint la zone safe. Une mauvaise trajectoire autour d'une étagère ou à l'intérieur d'un virage reste d'abord un sujet d'IA du vigile. Si ces symptômes persistent : comparer le fonctionnement actuel et Server Authority sur une copie isolée, avec le même parcours et la même latence ; critère principal : le contact que le joueur voit à l'écran correspond-il mieux au verdict du serveur ? Le LAB ne s'envisage qu'avec l'accord de Clément.
+
 **Par Cantin**
 - La **liste des fonctions du lancement**, à partir du tableau que prépare le chef code.
 - La **règle de push candidate** (texte de l'audit) : « aucun nouvel échec inexpliqué, aucune vérification requise manquante, contrôles critiques satisfaits », comparée par banc, assertion et signature normalisée, avec les signatures du typecheck. À décider **après** la fiabilisation des bancs.
