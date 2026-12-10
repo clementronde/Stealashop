@@ -141,7 +141,9 @@ local TreadmillFX = {
 		-- MaxPerSecond (PC) ou MaxPerSecondPhone (téléphone) ; au-delà, chaque apparition regroupe plusieurs gains
 		-- (entiers, même total).
 		-- V0 : 2 à ×1 comme la vidéo (2/s, 1 à 2 visibles), 4 à ×2 (3 visibles, le suivant naît pendant la montée).
-		BasePerSecond = 2,
+		-- Cantin 10/12 soir : « on a l'impression qu'on gagne presque des gains par seconde alors qu'avant, il y avait plein
+		-- de petits pops » : 6 à ×1, la cadence de GainPops.PerSecond qu'il avait validée le 25/11 (avant : 2).
+		BasePerSecond = 6,
 		-- Plafond de lisibilité et de performances (V0 du chef code, 09/12 : « qu'il y en ait beaucoup ») : PC 40/s (×2 à
 		-- ×20 exacts : N fois plus), téléphone 20/s (×2 à ×10 exacts, ×20 regroupées par 2).
 		MaxPerSecond = 40,
