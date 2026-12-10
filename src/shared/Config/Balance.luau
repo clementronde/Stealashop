@@ -66,6 +66,45 @@ local BOX_TIERS: { [string]: BoxTierInfo } = {
 -- durées ne changent pas. 1 = tout comme avant. V0.
 local REAL_SPEED_SCALE = 2
 
+-- Cantin 10/12 (Features.CorridorSpeedScale / CorridorSpeedScaleDev) : « Regarde l'ancienne taille de la map entière,
+-- seulement la zone des magasins, et la nouvelle taille de la zone actuelle ; la différence entre les deux, tu la réadaptes
+-- pour la vitesse réelle dans le jeu. Pas la vitesse en bas à gauche, la vitesse réelle. » Choix de Cantin : « ×2,67,
+-- couloir seulement ». Couloir des 6 zones mesuré dans le Studio DEV (10/12) : ancien (ServerStorage/_ANCIENNES_ZONES)
+-- de x 20 à x 938 = 918 studs ; nouveau (Workspace/Map/Zone_1 à Zone_6) de x 22 à x 2 474 = 2 452 studs ; 2 452 / 918.
+-- Allumé : Stats.RealSpeedScale (la marche hors zone safe et hors magasin, et tout ce qui court contre le joueur : vigiles,
+-- vigiles de nuit, policier, conducteur du camion, porteur d'un objet volé ; Zones, Chase, Night, TruckEvent, vitesse
+-- imposée du tuto dans GuardService et WitnessService) vaut REAL_SPEED_SCALE × CORRIDOR_SPEED_SCALE. Config/Bot le lit
+-- aussi (le bot défend sa boutique, dans le hub : à passer sur HubRealSpeedScale s'il reste). Gardent leur vitesse :
+-- la zone safe et le hub (SafeZoneSpeed), l'intérieur des magasins PNJ (StoreSpeedCap, qui prend SafeZoneSpeed), le garde
+-- du corps de la boutique et le plancher de l'anti-triche (Stats.HubRealSpeedScale). La Speed affichée, les distances et
+-- les durées ne changent pas. Lu une fois, au chargement (serveur et client : la même réponse ; un changement par
+-- ConfigService est pris au prochain serveur). Coupé : facteur 1, tout comme avant.
+local CORRIDOR_SPEED_SCALE = 2.671 -- 2 452 / 918 (longueurs du couloir, nouveau / ancien)
+local CORRIDOR_ON: boolean = (function(): boolean
+	-- Config/Features chargé s'il est là (bancs à liste de modules fixe : coupé). Jamais Config/ProductIds (il requiert ce
+	-- module) : le jeu DEV, TEST ou LAB se lit dans Config/GameEnv (IsDevLike, la règle de ProductIds.IsDev en « Auto »).
+	local found, module = pcall(function(): any
+		return script.Parent:FindFirstChild("Features")
+	end)
+	if not found or module == nil then
+		found, module = pcall(function(): any
+			return (script.Parent :: any).Features
+		end)
+	end
+	if not found or module == nil then
+		return false
+	end
+	local ok, features = pcall(require, module :: any)
+	if not ok or type(features) ~= "table" then
+		return false
+	end
+	local isDev = GAME_ENV ~= nil and GAME_ENV.IsDevLike == true
+	return features.CorridorSpeedScale == true or (features.CorridorSpeedScaleDev == true and isDev)
+end)()
+local CORRIDOR_FACTOR = if CORRIDOR_ON then CORRIDOR_SPEED_SCALE else 1
+-- Le facteur réel du couloir, calculé une fois : tous les lecteurs ont le même nombre au bit près (Zones.PanelCarrySpeed).
+local CORRIDOR_REAL_SPEED_SCALE = REAL_SPEED_SCALE * CORRIDOR_FACTOR
+
 local Balance = {
 	-- Rééquilibrage v2 (Cantin, 2026-11-14 ; docs/claude/notes/equilibrage-v2-proposition.md, section 3) :
 	--   Speed affichée = Vitesse entraînée × M trail
@@ -73,7 +112,11 @@ local Balance = {
 	--   Plus de banc ni de Force : dégâts d'un coup = P arme × M aura (× potion de force). Formulas.
 	--   Ces nombres sont à l'échelle 1 : marche réelle = RealSpeedScale × la formule (32 au départ, 140 au plus).
 	Stats = {
-		RealSpeedScale = REAL_SPEED_SCALE, -- vague 61, voir plus haut (V0)
+		-- vague 61, voir plus haut (V0) ; Cantin 10/12 : × CORRIDOR_SPEED_SCALE avec Features.CorridorSpeedScale (2 ou 5,342)
+		RealSpeedScale = CORRIDOR_REAL_SPEED_SCALE,
+		-- Cantin 10/12 : la zone safe, le hub et l'intérieur des magasins gardent l'échelle de la vague 61 (toujours 2).
+		HubRealSpeedScale = REAL_SPEED_SCALE,
+		CorridorSpeedScale = CORRIDOR_FACTOR, -- Cantin 10/12 : 2,671 allumé, 1 coupé (Features.CorridorSpeedScale)
 		BaseWalkSpeed = 16, -- à l'échelle 1
 		MaxWalkSpeed = 70, -- à l'échelle 1 (plafond réel : 70 × RealSpeedScale) ; une sécurité : Speed 3,2Qa
 		WalkPerDecade = 4, -- V0 proposé (note v2) : WalkSpeed gagné chaque fois que la Speed affichée est multipliée par 10
@@ -242,7 +285,9 @@ local Balance = {
 		-- Objet volé à un joueur (ou au bot) : vitesse FIXE, la même pour tous, quels que soient la Vitesse,
 		-- le trail, l'Adrénaline ou la potion du voleur (Cantin, 2026-11-13 : contre les voleurs trop rapides ;
 		-- remplace le −25 % du doc, 6.1). V0 proposé : 16 = la vitesse d'un joueur neuf, à régler en test.
-		StolenItemWalkSpeed = 16 * REAL_SPEED_SCALE, -- vague 61 : 16 à l'échelle 1 (32 à × 2)
+		-- vague 61 : 16 à l'échelle 1 (32 à × 2) ; Cantin 10/12 : hors zone safe, × CORRIDOR_SPEED_SCALE avec
+		-- Features.CorridorSpeedScale (85,5) ; dans la zone safe, SafeZoneSpeed (34) comme avant
+		StolenItemWalkSpeed = 16 * CORRIDOR_REAL_SPEED_SCALE,
 		CanJump = true,
 		-- V0 proposé, absent du doc (L-071, point 4) : espace (studs) entre le haut de la tête et le
 		-- dessous du colis ou de l'objet porté (CarryAttachment), soudé à la tête. À régler sur la
