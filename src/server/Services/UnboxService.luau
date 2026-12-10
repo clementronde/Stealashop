@@ -42,6 +42,11 @@
 --     sol, tag FloorItem, attribut UnlockAt ; UnboxController y met BB_AntiTheft (minuteur, puis « UNLOCKED! »)
 --     et les invites. Pendant l'antivol : jamais sur un présentoir (DisplayService le refuse), volable
 --     (PvPService, StealFloorItem).
+--     Cantin 10/12 au soir (Features.PlaceOnUpperFloor / PlaceOnUpperFloorDev, Shared/UpperFloorPlace) : le joueur est à
+--     l'étage (Floor_2 montré) et vise plus près du sol de l'étage que de celui du bas : le sol est cherché au niveau de
+--     l'étage (bas de Bounds + hauteur de l'étage), mêmes contrôles, places de l'étage comprises ; Spot garde la hauteur
+--     (remis à l'étage au retour du joueur). Étage parti (niveau rendu, interrupteur coupé) : l'objet retombe au
+--     rez-de-chaussée à l'aplomb (settleUpperItems), ou revient dans l'inventaire s'il tombe sur un présentoir.
 --   - Fini : un Notify au propriétaire ; OpenBox(itemUid) le reprend (antivol retiré) et, vague 44 (a152), le
 --     met en main (HeldItemService.Give, mains libres), sinon dans l'inventaire ; jamais tout seul sur un
 --     présentoir.
@@ -178,6 +183,15 @@ end)()
 local function hugeOn(): boolean
 	return HugeItems ~= nil and HugeItems.On() == true
 end
+-- Cantin 10/12 au soir (Features.PlaceOnUpperFloor / PlaceOnUpperFloorDev ; Shared/UpperFloorPlace) : pose sur le sol de
+-- l'étage, et objet de l'étage qui retombe au rez-de-chaussée quand l'étage n'est plus là. Protégé : absent (faux arbre
+-- d'un banc), tout comme avant.
+local UpperFloorPlace: any = (function(): any
+	local ok, module = pcall(function(): any
+		return require(Shared.UpperFloorPlace)
+	end)
+	return if ok and type(module) == "table" and type(module.Level) == "function" then module else nil
+end)()
 -- Cantin 06/12 (« le poids pour tous les colis du jeu » ; Features.WeightAllBoxes / WeightAllBoxesDev) : Prize/Weigh, le
 -- tirage du poids commun à tous les colis (celui d'un colis de rayon de magasin). Protégé : absent (faux arbre d'un
 -- banc), les objets offerts restent sans poids, comme avant.
@@ -258,6 +272,9 @@ type ShownItem = {
 	unlockAt: number,
 	unlocked: boolean,
 	held: boolean, -- porté par un voleur (PvPService) : ni repris, ni reposé, ni revolé
+	-- Cantin 10/12 au soir (Features.PlaceOnUpperFloor) : posé à l'étage (plus de Unbox.FloorRayUp au-dessus du sol du
+	-- bas) ; retombe au rez-de-chaussée quand l'étage n'est plus là (settleUpperItems).
+	upper: boolean,
 }
 
 
@@ -267,6 +284,7 @@ type Session = {
 	slots: { [number]: Attachment }, -- présentoirs de la parcelle (DisplayService.GetSlots)
 	items: { [string]: ShownItem }, -- vague 31 : objets sous antivol posés au sol, par uid d'objet
 	states: { [number]: StandState? }, -- dernier UnboxState écrit sur chaque présentoir
+	upperLostAt: number?, -- Cantin 10/12 au soir : os.clock() où l'étage a manqué à un objet posé dessus (nil : là)
 }
 
 -- Début du portage d'un objet sorti d'un colis (DEV-060), pour le contrôle du trajet au rangement : la table du
@@ -316,6 +334,10 @@ local FOOTPRINT_LIFT = 0.1
 local SPOT_ROUND = 0.01
 -- V0 proposé, absent du doc : bloc de remplacement d'un objet posé au sol sans modèle (studs).
 local V0_BOX_SIZE = Vector3.new(2, 2, 2)
+-- Cantin 10/12 au soir, V0 proposé, absent du doc : un objet posé à l'étage retombe au rez-de-chaussée quand l'étage
+-- manque depuis ce temps (s) ; laisse à RayonService le temps de montrer l'étage au retour du joueur (contrôle toutes les
+-- secondes). Interrupteur coupé : tout de suite.
+local UPPER_GRACE = 2
 
 -- Messages lus par le joueur (Notify), en anglais (L-036). V0 proposé, absent du doc.
 local MESSAGES = {
@@ -782,15 +804,44 @@ local function insideFootprint(bounds: BasePart, world: Vector3, margin: number)
 	return math.abs(p.X) <= half.X - margin and math.abs(p.Z) <= half.Z - margin
 end
 
--- Le point (monde) est-il à moins de StandClearance studs (à plat) d'un DisplaySlot_xx de la boutique ?
-local function nearStand(session: Session, world: Vector3): boolean
+-- Le point (monde) est-il à moins de StandClearance studs (à plat) d'un DisplaySlot_xx de la boutique ? Cantin 10/12 au
+-- soir (Features.PlaceOnUpperFloor) : `floor` = l'étage Floor_2 pour un point posé à l'étage, ses places comptent aussi.
+local function nearStand(session: Session, world: Vector3, floor: Instance?): boolean
 	for _, slot in session.slots do
 		local offset = slot.WorldPosition - world
 		if Vector3.new(offset.X, 0, offset.Z).Magnitude < Unbox.StandClearance then
 			return true
 		end
 	end
+	if floor ~= nil and UpperFloorPlace ~= nil then
+		for _, slot in UpperFloorPlace.Slots(floor) do
+			local offset = slot.WorldPosition - world
+			if Vector3.new(offset.X, 0, offset.Z).Magnitude < Unbox.StandClearance then
+				return true
+			end
+		end
+	end
 	return false
+end
+
+-- Le bas de Bounds à l'aplomb du point `world` : le niveau du sol du rez-de-chaussée.
+local function bottomAt(bounds: BasePart, world: Vector3): Vector3
+	local p = bounds.CFrame:PointToObjectSpace(world)
+	return (bounds.CFrame:PointToWorldSpace(Vector3.new(p.X, -bounds.Size.Y / 2, p.Z)))
+end
+
+-- Sol de la parcelle sous le niveau `level` (rayon vers le bas, parti de Unbox.FloorRayUp au-dessus) : surface assez plate
+-- à FloorTolerance studs au plus de `level`, ou nil.
+local function floorHit(plot: Model, level: Vector3): Vector3?
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { plot }
+	local origin = level + Vector3.new(0, Unbox.FloorRayUp, 0)
+	local result = Workspace:Raycast(origin, Vector3.new(0, -(Unbox.FloorRayUp + Unbox.FloorTolerance), 0), params)
+	if result == nil or result.Normal.Y < Unbox.FloorMinNormalY or math.abs(result.Position.Y - level.Y) > Unbox.FloorTolerance then
+		return nil
+	end
+	return result.Position
 end
 
 -- Colis ou objet posé au sol, revu au retour du joueur : nil s'il peut rester à sa place. L-141 (2026-11-14) :
@@ -802,7 +853,11 @@ local function placedProblem(session: Session, bounds: BasePart?, world: Vector3
 	if bounds and not insideFootprint(bounds, world, math.max(footprint.X, footprint.Z) / 2) then
 		return "hors du volume Bounds de cette boutique"
 	end
-	if nearStand(session, world) then
+	-- Cantin 10/12 au soir : un objet de l'étage compte aussi les places de l'étage montré.
+	local floor = if bounds and UpperFloorPlace ~= nil and UpperFloorPlace.IsUpper(bottomAt(bounds, world).Y, world.Y)
+		then UpperFloorPlace.Floor(session.plot)
+		else nil
+	if nearStand(session, world, floor) then
 		return "sur un présentoir"
 	end
 	return nil
@@ -878,12 +933,16 @@ local function showItem(player: Player, session: Session, itemUid: string, entry
 	if hugeOn() then
 		HugeItems.FitUnderCeiling(model, base, session.plot)
 	end
+	-- Cantin 10/12 au soir : posé à l'étage (au-dessus du rez-de-chaussée) ?
+	local bounds = boundsOf(session.plot)
+	local upper = bounds ~= nil and UpperFloorPlace ~= nil and UpperFloorPlace.IsUpper(bottomAt(bounds, base.Position).Y, base.Position.Y) == true
 	session.items[itemUid] = {
 		model = model,
 		base = base,
 		unlockAt = unlockAt,
 		unlocked = unlockAt <= serverNow(),
 		held = false,
+		upper = upper,
 	}
 	model.Parent = session.plot
 end
@@ -922,17 +981,24 @@ local function findFloor(player: Player, session: Session, aim: Vector3): (Vecto
 		return nil, "OutsideShop"
 	end
 	-- Le bas de Bounds, à l'aplomb du point visé : le niveau du sol de la boutique.
-	local p = bounds.CFrame:PointToObjectSpace(aim)
-	local bottom = bounds.CFrame:PointToWorldSpace(Vector3.new(p.X, -bounds.Size.Y / 2, p.Z))
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { plot }
-	local origin = bottom + Vector3.new(0, Unbox.FloorRayUp, 0)
-	local result = Workspace:Raycast(origin, Vector3.new(0, -(Unbox.FloorRayUp + Unbox.FloorTolerance), 0), params)
-	if result == nil or result.Normal.Y < Unbox.FloorMinNormalY or math.abs(result.Position.Y - bottom.Y) > Unbox.FloorTolerance then
+	local bottom = bottomAt(bounds, aim)
+	-- Cantin 10/12 au soir (Features.PlaceOnUpperFloor, Shared/UpperFloorPlace) : le joueur est à l'étage montré et vise
+	-- plus près du sol de l'étage que de celui du bas : le sol cherché est celui de l'étage, avec les mêmes contrôles (et
+	-- les places de l'étage en plus). Sinon, ou coupé : le sol du bas, comme avant.
+	local level = bottom
+	local upperFloor: Instance? = nil
+	local upperLevel: Vector3? = if UpperFloorPlace ~= nil then UpperFloorPlace.Level(plot, bottom) else nil
+	if upperLevel ~= nil then
+		local standing = rootOf(player)
+		if UpperFloorPlace.Aims(bottom, upperLevel, aim.Y, if standing then standing.Position.Y else nil) then
+			level = upperLevel
+			upperFloor = UpperFloorPlace.Floor(plot)
+		end
+	end
+	local point = floorHit(plot, level)
+	if point == nil then
 		return nil, "NotFloor"
 	end
-	local point = result.Position
 	-- Cantin 29/11 (bug 2, Weight.HugeSize) : la pose se décide par l'emplacement cliqué, pas par la taille de l'objet :
 	-- un objet énorme tenu en main cache le sol autour du perso, on clique plus loin. Le joueur qui est dans sa boutique
 	-- (pied dans l'emprise de Bounds) pose où il clique ; dehors, la portée d'avant. Coupé : la portée d'avant.
@@ -942,9 +1008,11 @@ local function findFloor(player: Player, session: Session, aim: Vector3): (Vecto
 	if not inShop and not inReach(player, point) then
 		return nil, "TooFar"
 	end
-	if nearStand(session, point) then
+	if nearStand(session, point, upperFloor) then
 		return nil, "Blocked"
 	end
+	-- Cantin 10/12 au soir : allumé, un objet posé à l'autre étage n'occupe pas l'emplacement (boîte à une autre hauteur).
+	local levelsApart = upperLevel ~= nil
 	for _, shown in session.items do
 		if (shown.base.Position - point).Magnitude < Unbox.BoxSpacing then
 			return nil, "Blocked"
@@ -957,7 +1025,8 @@ local function findFloor(player: Player, session: Session, aim: Vector3): (Vecto
 			if ok and typeof(boxCFrame) == "CFrame" and typeof(boxSize) == "Vector3" then
 				local p = (boxCFrame :: CFrame):PointToObjectSpace(point)
 				local half = (boxSize :: Vector3) / 2
-				if math.abs(p.X) <= half.X and math.abs(p.Z) <= half.Z then
+				local sameLevel = not levelsApart or (p.Y >= -half.Y - Unbox.FloorTolerance and p.Y <= half.Y)
+				if sameLevel and math.abs(p.X) <= half.X and math.abs(p.Z) <= half.Z then
 					return nil, "Blocked"
 				end
 			end
@@ -978,12 +1047,89 @@ local function findFloor(player: Player, session: Session, aim: Vector3): (Vecto
 	return point, nil
 end
 
+-- Cantin 10/12 au soir (Features.PlaceOnUpperFloor) : les objets posés à l'étage restent tant que l'étage est là
+-- (interrupteur allumé, Floor_2 montré, objet à la hauteur de son sol). Sinon, l'étage manquant depuis UPPER_GRACE s
+-- (tout de suite avec l'interrupteur coupé), chacun retombe au rez-de-chaussée, à l'aplomb (Spot gardé dans le profil) ;
+-- sur un présentoir du bas : dans l'inventaire, sous antivol, UnlockAt gardé (comme au retour du joueur). Jamais dans le
+-- vide. Un objet porté par un voleur attend d'être revenu.
+local function settleUpperItems(player: Player, session: Session)
+	local anyUpper = false
+	for _, shown in session.items do
+		anyUpper = anyUpper or shown.upper
+	end
+	local bounds = if anyUpper then boundsOf(session.plot) else nil
+	if bounds == nil or UpperFloorPlace == nil then
+		session.upperLostAt = nil
+		return
+	end
+	local stranded: { string } = {}
+	for itemUid, shown in session.items do
+		if shown.upper and not shown.held then
+			local where = shown.base.Position
+			local level = UpperFloorPlace.Level(session.plot, bottomAt(bounds, where))
+			if level == nil or math.abs(where.Y - level.Y) > Unbox.FloorRayUp then
+				table.insert(stranded, itemUid)
+			end
+		end
+	end
+	if #stranded == 0 then
+		session.upperLostAt = nil
+		return
+	end
+	local clock = os.clock()
+	if UpperFloorPlace.On() then
+		local since = session.upperLostAt
+		if since == nil then
+			session.upperLostAt = clock
+			return
+		elseif clock - since < UPPER_GRACE then
+			return
+		end
+	end
+	session.upperLostAt = nil
+	local data = DataService.Get(player)
+	local items = if data and type(data.Items) == "table" then data.Items else nil
+	if items == nil then
+		return
+	end
+	local returned = 0
+	for _, itemUid in stranded do
+		local entry: any = items[itemUid]
+		if not isAntiTheft(entry) or entry.Spot == nil then
+			continue -- advanceItems retire le modèle
+		end
+		local shown = session.items[itemUid]
+		if shown == nil then
+			continue
+		end
+		local above = shown.base.Position
+		local bottom = bottomAt(bounds, above)
+		local ground = floorHit(session.plot, bottom) or bottom
+		local problem = placedProblem(session, bounds, ground)
+		if problem then
+			entry.Spot = nil
+			clearShownItem(session, itemUid)
+			returned += 1
+			warn(`[UnboxService] {player.Name} : objet posé à l'étage {itemUid}, étage parti ({problem} au rez-de-chaussée) : revient dans l'inventaire, sous antivol`)
+		else
+			entry.Spot = spotFrom(session.plot, ground)
+			showItem(player, session, itemUid, entry)
+			log(`{player.Name} : objet {itemUid} posé à l'étage, étage parti : retombé au rez-de-chaussée`)
+		end
+	end
+	if returned > 0 then
+		notify(player, MESSAGES.ItemBackToInventory, INFO_KIND)
+		refreshInventory(player)
+	end
+end
+
 -- Fait avancer les antivols : « UNLOCKED! » au propriétaire quand l'attente est écoulée.
 local function advanceTimers()
 	local now = serverNow()
 	for player, session in sessions do
 		if next(session.items) ~= nil then
 			advanceItems(player, session, now)
+			settleUpperItems(player, session)
 		end
 	end
 end

@@ -2072,6 +2072,17 @@ local Features = {
 	NextZoneCountdown = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	NextZoneCountdownDev = true,
+	-- Cantin (10/12 au soir) : « Lorsque l'on pose un item qui est lock à l'étage du haut, lorsqu'on le pose par terre, ça le
+	-- met à l'étage du bas, alors que ça devrait le mettre à l'étage du haut. » Un objet sous antivol posé par un joueur qui
+	-- est à l'étage (Floor_2 montré : étage acheté) et vise le sol de l'étage se pose sur l'étage, au point visé, avec les
+	-- mêmes contrôles qu'en bas (Shared/UpperFloorPlace, UnboxService.findFloor, aperçu d'InventoryController) ; au
+	-- rez-de-chaussée, rien ne change. L'étage disparu (niveau de boutique rendu, ou interrupteur coupé) : l'objet retombe au
+	-- rez-de-chaussée, à l'aplomb, jamais dans le vide (sur un présentoir : dans l'inventaire, sous antivol). Lu à chaque
+	-- pose et à chaque tour de la boucle d'UnboxService. Éteint en PROD (décision C2 : pas encore de test humain) ;
+	-- false = la pose cherche le sol du bas seulement, comme avant.
+	PlaceOnUpperFloor = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	PlaceOnUpperFloorDev = true,
 }
 
 export type Features = typeof(Features)
