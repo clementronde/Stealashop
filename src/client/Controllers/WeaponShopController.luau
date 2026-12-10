@@ -38,6 +38,9 @@
 -- L-645 (Features.AurasRemoved / AurasRemovedDev, Config/AuraMerge) : Power et Price de chaque carte sont la puissance et
 -- le prix de l'arme en jeu (compensés quand les auras sont retirées, ceux de Config/Tools sinon), réécrits à chaque mise
 -- à jour des lignes (ouverture, achat, équipement) et au changement de l'interrupteur.
+-- L-440 (Features.CosmeticRobuxBuy, Shared/ItemRobuxButton) : le bouton violet RobuxBuyButton de chaque carte (prix dans
+-- RobuxPrice : celui de Roblox, « Soon » tant que le produit n'est pas créé) ouvre l'achat en Robux de l'arme ; caché
+-- avec BuyButton quand l'arme est possédée, et toujours caché interrupteur coupé. Price (argent du jeu) ne change pas.
 --
 -- API (client) :
 --   WeaponShopController.Open(anchor)
@@ -207,6 +210,33 @@ local function auraMerge(): any
 	return if auraMergeModule ~= false then auraMergeModule else nil
 end
 
+-- L-440 (Features.CosmeticRobuxBuy) : Shared/ItemRobuxButton (bouton violet RobuxBuyButton, achat en Robux), cherché au
+-- premier besoin ; absent (bancs à liste de modules fixe) : le bouton reste caché, comme avant le 27/11.
+local itemRobuxModule: any = nil
+local function itemRobux(): any
+	if itemRobuxModule == nil then
+		local ok, result = pcall(function(): any
+			local module = Shared:FindFirstChild("ItemRobuxButton")
+			return if module ~= nil then (require :: any)(module) else nil
+		end)
+		itemRobuxModule = if ok and type(result) == "table" then result else false
+	end
+	return if itemRobuxModule ~= false then itemRobuxModule else nil
+end
+
+-- L-440 : bouton Robux d'une carte (prix, ou caché) ; sans Shared/ItemRobuxButton, caché.
+local function applyRobux(frame: Instance, tool: ToolDef, has: boolean)
+	local helper = itemRobux()
+	if helper ~= nil then
+		helper.Apply(frame, tool.Id, has)
+		return
+	end
+	local button = Find.path(frame, "RobuxBuyButton")
+	if button ~= nil and button:IsA("GuiObject") and (button :: GuiObject).Visible then
+		(button :: GuiObject).Visible = false
+	end
+end
+
 -- Écrit `text` dans le TextLabel `name` de `root` s'il n'y est pas déjà.
 local function writeLabel(root: Instance, name: string, text: string)
 	local found = Find.path(root, name)
@@ -238,6 +268,7 @@ local function refreshRows()
 		if buy then
 			buy.Visible = not has
 		end
+		applyRobux(row.frame, row.tool, has) -- L-440 : caché comme BuyButton quand l'arme est possédée
 		local equip = row.equip
 		if equip then
 			equip.Visible = has
@@ -348,6 +379,15 @@ local function buildRow(template: GuiObject, tool: ToolDef, connections: { RBXSc
 			onEquip(tool)
 		end))
 	end
+	-- L-440 : RobuxBuyButton ouvre la fenêtre d'achat du produit de l'arme (Shared/ItemRobuxButton ; le serveur donne).
+	local helper = itemRobux()
+	local robuxButton = if helper ~= nil then helper.Of(frame) else nil
+	if robuxButton ~= nil and robuxButton:IsA("GuiButton") then
+		table.insert(connections, Motion.Activated(robuxButton :: GuiButton):Connect(function()
+			helper.Prompt(tool.Id, ownedSet()[tool.Id] == true)
+		end))
+	end
+	applyRobux(frame, tool, ownedSet()[tool.Id] == true)
 	frame.Visible = true
 	frame.Parent = template.Parent
 	-- L-176 (a186) : fond, bordure, ombre et décor du palier (rang Order) ; 02/12 : raretés réparties sur toutes les armes.
@@ -600,6 +640,11 @@ function WeaponShopController.Start()
 	local merge = auraMerge()
 	if merge ~= nil then
 		merge.OnChanged(refreshRows)
+	end
+	-- L-440 : prix Robux arrivé de Roblox : cartes réécrites.
+	local helper = itemRobux()
+	if helper ~= nil then
+		helper.OnPrice(refreshRows)
 	end
 
 	CollectionService:GetInstanceAddedSignal(SHOP_TAG):Connect(attach)

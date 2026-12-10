@@ -282,6 +282,22 @@ privée, puis le jour J.
       (`Config/ProductIds.luau` ne contient que la table `Dev`). Chaque offre vendue au lancement existe sur le Creator Hub de
       la PROD au bon prix. `RobuxCrate` et `ServerLuck` (Ids à 0, `2026-12-09_manques-sortie.md` B4) : créer les produits ou
       les laisser éteints ; `Luck3OnHold` reste `false` (carte « Soon »).
+- [ ] **Armes et trails en Robux** (L-440, prix validés par Clément en L-687 ; `Features.CosmeticRobuxBuy`, coupé en PROD) :
+      28 produits développeur à créer **au nom du groupe**, dans la PROD et dans le DEV, un par objet (les 7 premiers
+      rangs de chaque famille, zones 1 et 2, ne sont pas vendus en Robux : pas de produit, bouton caché). Clé de
+      l'offre, nom de l'objet, prix en Robux :
+      armes : `WeaponCrowbar` Crowbar 19, `WeaponShovel` Shovel 29, `WeaponCactusClub` Cactus Club 29, `WeaponPickaxe`
+      Pickaxe 49, `WeaponShipOar` Ship Oar 49, `WeaponHammer` Hammer 79, `WeaponAnchor` Anchor 79, `WeaponIcePick` Ice Pick
+      99, `WeaponSledgehammer` Sledgehammer 99, `WeaponFireAxe` Fire Axe 149, `WeaponObsidianAxe` Obsidian Axe 149,
+      `WeaponAngleGrinder` Angle Grinder 199, `WeaponChainsaw` Chainsaw 299, `WeaponMagmaHammer` Magma Hammer **499** ;
+      trails : `TrailWind` Wind 49, `TrailSnow` Snow 49, `TrailFootprints` Footprints 79, `TrailCandyCane` Candy Cane 79,
+      `TrailAurora` Aurora 99, `TrailTurbo` Turbo 99, `TrailLightningTrail` Lightning 149, `TrailRainbow` Rainbow 149,
+      `TrailComet` Comet 199, `TrailLava` Lava 199, `TrailHyperspace` Hyperspace 199, `TrailGalaxyTrail` Galaxy 299,
+      `TrailPhoenix` Phoenix 299, `TrailBlackHole` Black Hole 299.
+      Id PROD : champ `Id` de la ligne de l'offre dans `Config/Monetization.luau` (`ItemRobuxOffers`) ; Id DEV : même clé
+      dans `Config/ProductIds.luau` (table `Dev`) ; prix de secours déjà posés (champ `Price` de la même ligne). Tant qu'un
+      Id vaut 0 : bouton « Soon ». `tools/prod-check.luau` met un rouge si `CosmeticRobuxBuy` est allumé avec un de ces
+      Ids PROD à 0.
 - [ ] Creator Hub > PROD > Paramètres > Sécurité : accès Studio aux API **coupé** (un Play sur PROD écrirait dans les vrais
       profils) ; `HttpEnabled` coupé.
 - [ ] **Permissions d'utilisation des assets** : animations, sons, images et maillages du groupe autorisés pour

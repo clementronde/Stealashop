@@ -324,6 +324,14 @@ do
 				table.insert(offers, { label = `caisse exclusive x{pack.Count}`, id = pack.Id, ready = true, retired = false, key = "Crate" })
 			end
 		end
+		-- L-440 : armes et trails en Robux (Monetization.ItemRobux) ; vendus seulement avec Features.CosmeticRobuxBuy allumé
+		-- en PROD : un Id à 0 avec Ready est alors un rouge (le bouton dirait « Soon » sur toutes les cartes).
+		if type(Monetization.ItemRobux) == "table" and type(Monetization.ItemRobux.Offers) == "table" then
+			local itemsOn = Features ~= nil and Features.CosmeticRobuxBuy == true
+			for _, offer in Monetization.ItemRobux.Offers do
+				table.insert(offers, { label = `produit {offer.Key} (arme ou trail en Robux)`, id = offer.Id, ready = itemsOn and offer.Ready == true, retired = false, key = offer.Key })
+			end
+		end
 		local sold, unready = 0, 0
 		local seen: { [number]: string } = {}
 		for _, offer in offers do

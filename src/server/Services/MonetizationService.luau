@@ -100,6 +100,13 @@
 --                      09/12 (Features.ServerLuckKeep / ServerLuckKeepDev, Shared/ServerLuckKeep, « Chance du serveur
 --                      gardée à l'arrêt » plus bas) : allumé, le temps pas joué est rendu à chaque acheteur et repris
 --                      à son prochain chargement de profil
+--   Arme ou trail      L-440 (Features.CosmeticRobuxBuy / CosmeticRobuxBuyDev, Monetization.ItemRobux ; boutons
+--   en Robux           RobuxBuyButton de UI_WeaponShop et UI_AuraShop, Shared/ItemRobuxButton) : un produit par objet,
+--                      vendu interrupteur allumé, boutique coupée comprise ; le reçu donne l'objet comme un achat en
+--                      argent du jeu (arme équipée si plus forte, trail ajouté), sans débit (ITEM_ROBUX.grant). Même chemin
+--                      idempotent que les autres produits (PurchaseId, PendingGrants). Objet déjà possédé : rien en
+--                      double, reçu NotProcessedYet (V0 : on ne garde pas des Robux pour rien). Crochet de test Studio :
+--                      MonetizationTest « <joueur> WeaponCrowbar » (clé de l'offre), même Id à 0
 -- M global des revenus (7.1) : (1 + Premium + les autres bonus en %) × ×2 Argent × boost ×2 argent.
 -- V0 : les bonus en % s'additionnent entre eux (DisplayService.GetIncomeBonus : Premium ici, l'index
 -- dans IndexService ; amis, groupe et VIP viendront de la même façon), les ×2 se multiplient
@@ -223,7 +230,8 @@ type CratePack = Monetization.CratePack
 
 -- Un produit développeur en vente : le produit, et son palier pour Ouvrir maintenant ; a285 : le lot de la
 -- caisse exclusive (product = CRATE_PRODUCT).
-type Sale = { product: Product, tier: Tier?, pack: CratePack? }
+-- L-440 : item = l'arme ou le trail vendu en Robux (product : produit propre à l'offre, ITEM_ROBUX.product).
+type Sale = { product: Product, tier: Tier?, pack: CratePack?, item: Monetization.ItemRobuxOffer? }
 
 -- Ce que ce service sait d'un joueur présent.
 type State = {
@@ -283,6 +291,9 @@ local MESSAGES = {
 	-- 01/12 (L-583) : V0 proposé. Reçu payé, restriction du compte confirmée : rien donné ; %s = code d'aide (heldCode).
 	-- 01/12 (Cantin) : V1, aide par le groupe Roblox du jeu ; le joueur garde son code et ne rachète rien.
 	PaidRandomHeld = "This item isn't available on your account, so it wasn't delivered. Don't buy it again: keep your support code %s and ask for help in our Roblox group.",
+	-- L-440 : arme ou trail acheté en Robux (mêmes textes que l'achat en argent du jeu, ShopService). V0.
+	ItemBought = "%s bought!",
+	ItemBoughtEquipped = "%s bought and equipped!",
 }
 
 -- a489 (décision de Cantin, a479) : dose de chance personnelle du produit Luck3 (Config/ShelfOpen.LuckV2). Don seulement
@@ -1144,10 +1155,100 @@ local function grantCrate(player: Player, data: Data, pack: CratePack): string
 	return `caisse ×{pack.Count} : {table.concat(got, ", ")}`
 end
 
+-- L-440 (Features.CosmeticRobuxBuy, Monetization.ItemRobux) : armes et trails en Robux. Une seule table (plafond de 200
+-- registres du module) : products = produit propre à chaque offre (clé = offer.Key, utilisée par les ventes, les dons à
+-- refaire et la sortie) ; fonctions posées ici (problem, cosmetics) et après giveTool (grant).
+local ITEM_ROBUX: any = { products = {}, cosmeticsModule = nil, serviceModule = nil }
+
+-- Config/Cosmetics et CosmeticService, cherchés au premier besoin (bancs à liste de modules fixe : absents = rien).
+function ITEM_ROBUX.optional(key: string, parent: Instance, name: string): any
+	if ITEM_ROBUX[key] == nil then
+		local ok, result = pcall(function(): any
+			local module = parent:FindFirstChild(name)
+			return if module ~= nil then (require :: any)(module) else nil
+		end)
+		ITEM_ROBUX[key] = if ok and type(result) == "table" then result else false
+	end
+	return if ITEM_ROBUX[key] ~= false then ITEM_ROBUX[key] else nil
+end
+function ITEM_ROBUX.cosmetics(): any
+	return ITEM_ROBUX.optional("cosmeticsModule", Shared.Config, "Cosmetics")
+end
+function ITEM_ROBUX.service(): any
+	return ITEM_ROBUX.optional("serviceModule", script.Parent, "CosmeticService")
+end
+
+-- Nom affiché de l'objet de l'offre dans ce jeu, ou nil (arme ou trail absent de la liste de ce jeu : WeaponsV2 ou
+-- Trails21 coupé, trail retiré).
+function ITEM_ROBUX.name(offer: Monetization.ItemRobuxOffer): string?
+	if offer.Kind == "Weapon" then
+		local tool = Tools.ById[offer.ItemId]
+		return if tool ~= nil and offer.ItemId ~= Tools.DefaultId then tool.DisplayName else nil
+	end
+	local cosmetics = ITEM_ROBUX.cosmetics()
+	local def = if cosmetics ~= nil then cosmetics.ById[offer.ItemId] else nil
+	return if def ~= nil and def.Kind == "Trail" and not def.Retired then def.DisplayName else nil
+end
+
+-- Produit propre à une offre (Sale.product), gardé : Ready = don codé et interrupteur allumé dans ce jeu.
+function ITEM_ROBUX.product(offer: Monetization.ItemRobuxOffer): Product
+	local product = ITEM_ROBUX.products[offer.Key]
+	if product == nil then
+		product = {
+			Key = offer.Key :: any,
+			Tab = "Offers",
+			Order = 0,
+			DisplayName = ITEM_ROBUX.name(offer) or offer.ItemId,
+			Effect = "",
+			Icon = "",
+			Price = offer.Price,
+			Id = offer.Id,
+			Ready = offer.Ready == true and Monetization.ItemRobux.Live == true,
+		}
+		ITEM_ROBUX.products[offer.Key] = product
+	end
+	return product
+end
+
+-- Possède-t-il déjà l'objet de l'offre ? (nil : impossible à savoir, service absent)
+function ITEM_ROBUX.owns(player: Player, offer: Monetization.ItemRobuxOffer): boolean?
+	if offer.Kind == "Weapon" then
+		return ToolService.Owns(player, offer.ItemId)
+	end
+	local service = ITEM_ROBUX.service()
+	if service == nil then
+		return nil
+	end
+	local ok, owns = pcall(service.Owns, player, offer.ItemId)
+	return if ok then owns == true else nil
+end
+
+-- Raison de ne pas donner l'objet de l'offre maintenant (reçu laissé à Roblox, NotProcessedYet), ou nil. Objet déjà
+-- possédé : jamais donné deux fois, et le reçu n'est pas accepté (on ne garde pas des Robux pour rien, comme une offre pas
+-- codée ; L-440, V0 à confirmer par Cantin).
+function ITEM_ROBUX.problem(player: Player, offer: Monetization.ItemRobuxOffer): string?
+	if ITEM_ROBUX.name(offer) == nil then
+		return `{offer.ItemId} absent de la liste de ce jeu`
+	end
+	if offer.Kind == "Trail" and ITEM_ROBUX.service() == nil then
+		return "CosmeticService absent"
+	end
+	local owns = ITEM_ROBUX.owns(player, offer)
+	if owns == nil then
+		return `possession de {offer.ItemId} illisible`
+	elseif owns then
+		return `{offer.ItemId} déjà possédé : rien en double`
+	end
+	return nil
+end
+
 -- Raison pour laquelle le profil ne peut pas recevoir ce produit maintenant (rien n'est alors noté),
 -- ou nil.
 local function cannotGrant(player: Player, data: Data, sale: Sale): string?
 	local key = sale.product.Key
+	if sale.item ~= nil then
+		return ITEM_ROBUX.problem(player, sale.item)
+	end
 	if key == "StarterPack" then
 		if monetizationOf(data) == nil or boostsOf(data) == nil then
 			return "profil sans Monetization ou Boosts"
@@ -1446,6 +1547,29 @@ local function giveTool(player: Player, toolId: string): string
 	return if equip then `{toolId} donné et équipé` else `{toolId} donné`
 end
 
+-- L-440 : le don d'une arme ou d'un trail acheté en Robux, exactement comme l'achat en argent du jeu (ShopService) mais
+-- sans débit : l'arme est équipée si elle est plus forte que l'arme équipée (giveTool), le trail ajouté sans être
+-- équipé (CosmeticService.Grant). Un refus lève une erreur : le don passe en PendingGrants (processSale), jamais perdu.
+-- Sans yield.
+function ITEM_ROBUX.grant(player: Player, offer: Monetization.ItemRobuxOffer): string
+	local name = ITEM_ROBUX.name(offer) or offer.ItemId
+	if offer.Kind == "Weapon" then
+		local detail = giveTool(player, offer.ItemId)
+		if not ToolService.Owns(player, offer.ItemId) then
+			error(detail)
+		end
+		local equipped = ToolService.GetEquippedId(player) == offer.ItemId
+		notify(player, string.format(if equipped then MESSAGES.ItemBoughtEquipped else MESSAGES.ItemBought, name))
+		return detail
+	end
+	local service = ITEM_ROBUX.service()
+	if service == nil or service.Grant(player, offer.ItemId) ~= true then
+		error(`CosmeticService.Grant({offer.ItemId}) refusé`)
+	end
+	notify(player, string.format(MESSAGES.ItemBought, name))
+	return `trail {offer.ItemId} donné`
+end
+
 local function grantCashPack(player: Player, product: Product): string
 	-- Revenu actuel, tous les bonus compris (les % de Premium et de l'index, puis les ×2), comme le HUD.
 	local income = DisplayService.GetIncome(player) * DisplayService.GetGlobalMultiplier(player)
@@ -1545,7 +1669,9 @@ end
 -- Le don lui-même (sans yield). Renvoie le détail pour la sortie.
 local function grant(player: Player, data: Data, sale: Sale): string
 	local key = sale.product.Key
-	if key == "StarterPack" then
+	if sale.item ~= nil then
+		return ITEM_ROBUX.grant(player, sale.item) -- L-440 : arme ou trail acheté en Robux
+	elseif key == "StarterPack" then
 		return grantStarterPack(player, data)
 	elseif key == "OpenNow" then
 		return grantOpenNow(player, data, sale.tier :: Tier)
@@ -2116,7 +2242,16 @@ local function onTestAttribute()
 	local crateDigits: string? = string.match(key, `^{CRATE.KeyPrefix}(%d+)$`)
 	local crateCount = if crateDigits then tonumber(crateDigits) else nil
 	local personalLuckTest = key == PERSONAL_LUCK_KEY and OpenLuck.V2 -- a489 : dose Luck3 (pas en vente) testable en Studio
-	if not enabled and crateCount == nil and not personalLuckTest then
+	-- L-440 : une arme ou un trail en Robux (clé Weapon<Id> ou Trail<Id>), interrupteur allumé dans ce jeu, même Id à 0.
+	local itemOffer: Monetization.ItemRobuxOffer? = nil
+	if Monetization.ItemRobux.Live then
+		for _, offer in Monetization.ItemRobux.Offers do
+			if offer.Key == key and ITEM_ROBUX.name(offer) ~= nil then
+				itemOffer = offer
+			end
+		end
+	end
+	if not enabled and crateCount == nil and not personalLuckTest and itemOffer == nil then
 		warn(`[MonetizationService] test : boutique coupée (Features.RobuxShop = false) : seule la caisse exclusive se teste (Crate1, Crate3, Crate10)`)
 		return
 	end
@@ -2128,7 +2263,9 @@ local function onTestAttribute()
 	end
 	local sale: Sale? = nil
 	local tierIndex = tonumber(string.match(key, "^OpenNow(%d)$"))
-	if crateCount then
+	if itemOffer then
+		sale = { product = ITEM_ROBUX.product(itemOffer), tier = nil, item = itemOffer }
+	elseif crateCount then
 		-- a285 : un lot de la caisse exclusive (Crate1, Crate3, Crate10), même don qu'un reçu.
 		for _, pack in CRATE.Packs do
 			if pack.Count == crateCount then
@@ -2306,6 +2443,15 @@ local function buildSales(crateOnly: boolean?): (number, number)
 	-- a285 : un produit par lot de la caisse exclusive (vendu seulement avec CRATE_PRODUCT.Ready).
 	for _, pack in CRATE.Packs do
 		add(pack.Id, { product = CRATE_PRODUCT, tier = nil, pack = pack })
+	end
+	-- L-440 : armes et trails en Robux, avec l'interrupteur de ce jeu (Monetization.ItemRobux.Live), boutique coupée
+	-- comprise (leurs boutons sont dans les boutiques d'armes et de trails) ; un objet absent de ce jeu n'est pas vendu.
+	if Monetization.ItemRobux.Live then
+		for _, offer in Monetization.ItemRobux.Offers do
+			if ITEM_ROBUX.name(offer) ~= nil then
+				add(offer.Id, { product = ITEM_ROBUX.product(offer), tier = nil, item = offer })
+			end
+		end
 	end
 	return passes, products
 end
@@ -2514,7 +2660,7 @@ function MonetizationService.Init()
 			print(`[MonetizationService] caisse exclusive allumée sans la boutique : {crateProducts} lot(s) en vente (Ids à 0 = « Soon »)`)
 		end
 		print("[MonetizationService] ProcessReceipt branché boutique coupée : les reçus hors caisse sont gardés pour plus tard (NotProcessedYet)")
-		if IS_STUDIO and (CRATE_PRODUCT.Ready or OpenLuck.V2) then
+		if IS_STUDIO and (CRATE_PRODUCT.Ready or OpenLuck.V2 or Monetization.ItemRobux.Live) then
 			-- a285 : la caisse exclusive se teste en Studio sans la boutique (aucun achat réel, aucun reçu).
 			-- a489 : la dose Luck3 aussi, avec le modèle R2 (OpenLuck.V2).
 			Workspace:GetAttributeChangedSignal(TEST_ATTRIBUTE):Connect(onTestAttribute)

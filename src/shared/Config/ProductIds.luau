@@ -123,6 +123,37 @@ local Dev: { [string]: number } = {
 	-- Boosts du HUD (Config/Boosts) ; a319 : SpeedBoost retiré (devenu le gamepass DoubleSpeed ; le produit SpeedBoost n'a
 	-- jamais été créé)
 	SleepGuards = 0,
+	-- L-440 (Features.CosmeticRobuxBuy ; Config/Monetization.ItemRobux) : un produit développeur par arme et par trail,
+	-- clé Weapon<Id de Config/Tools> ou Trail<Id de Config/Cosmetics> (L-687 : pas les 7 premiers rangs de chaque
+	-- famille, jamais vendus en Robux). Pas encore créés (au nom du groupe) : « Soon ».
+	WeaponCrowbar = 0,
+	WeaponShovel = 0,
+	WeaponCactusClub = 0,
+	WeaponPickaxe = 0,
+	WeaponShipOar = 0,
+	WeaponHammer = 0,
+	WeaponAnchor = 0,
+	WeaponIcePick = 0,
+	WeaponSledgehammer = 0,
+	WeaponFireAxe = 0,
+	WeaponObsidianAxe = 0,
+	WeaponAngleGrinder = 0,
+	WeaponChainsaw = 0,
+	WeaponMagmaHammer = 0,
+	TrailWind = 0,
+	TrailSnow = 0,
+	TrailFootprints = 0,
+	TrailCandyCane = 0,
+	TrailAurora = 0,
+	TrailTurbo = 0,
+	TrailLightningTrail = 0,
+	TrailRainbow = 0,
+	TrailComet = 0,
+	TrailLava = 0,
+	TrailHyperspace = 0,
+	TrailGalaxyTrail = 0,
+	TrailPhoenix = 0,
+	TrailBlackHole = 0,
 }
 
 local function currentGameId(): number?
