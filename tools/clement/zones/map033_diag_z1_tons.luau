@@ -1,5 +1,5 @@
 --!nocheck
--- MAP-033 : DIAGNOSTIC en lecture seule (rien n'est modifie), apres map030 v4 (captures MAP030_tons_v2) :
+-- MAP-033 : DIAGNOSTIC en lecture seule (rien n est modifie), apres map030 v4 (captures MAP030_tons_v2) ; partie B (lumieres) sur les 12 magasins :
 -- en zone 1, une moitie du plafond et un mur restent lavande, et le creme parait rose. Ce script liste, pour la Superette et le Kiosque :
 --   A. les grandes pieces visibles de la salle (> 20 studs) : chemin, classe, couleur, matiere, Texture/Decal et leur Color3, attribut Map030_OrigColor ;
 --   B. toutes les lumieres (PointLight, SurfaceLight, SpotLight) du magasin : parent, couleur, Brightness, Range ;
@@ -11,17 +11,18 @@ local out = {}
 local function note(s) out[#out + 1] = s; print(s) end
 local map = workspace:FindFirstChild("Map")
 if not map then return "Map absent" end
-local z1 = map:FindFirstChild("Zone_1")
-if not z1 then return "Zone_1 absent" end
+local ZONES_A = { Zone_1 = true } -- partie A (grandes pieces) : zone 1 seulement ; partie B (lumieres) : les 12 magasins
+local function zoneDe(st) local a = st; while a and a.Parent ~= map do a = a.Parent end; return a and a.Name or "?" end
 
 for _, st in CS:GetTagged("NPCStore") do
-	if not st:IsDescendantOf(z1) then continue end
+	if not st:IsDescendantOf(map) then continue end
+	local zA = ZONES_A[zoneDe(st)] == true
 	local b = st:FindFirstChild("Bounds")
 	local bcf = b and b.CFrame or st:GetPivot()
 	note("== " .. st:GetFullName())
-	note("  A. grandes pieces de la salle :")
+	if zA then note("  A. grandes pieces de la salle :") end
 	local n = 0
-	for _, p in st:GetDescendants() do
+	for _, p in (zA and st:GetDescendants() or {}) do
 		if p:IsA("BasePart") and p.Transparency < 0.95 and p.Name ~= "Bounds" then
 			local lp = bcf:PointToObjectSpace(p.Position)
 			local dedans = b == nil or (math.abs(lp.X) < b.Size.X / 2 + 3 and math.abs(lp.Z) < b.Size.Z / 2 + 3)
