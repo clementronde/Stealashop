@@ -1,19 +1,27 @@
 --!strict
--- GÉNÉRÉ par tools/ironix/profil-lancement.pl : ne jamais le modifier à la main. Pour le changer : le tableau
--- docs/claude/liste-lancement.md ou tools/ironix/profil-lancement.exceptions.tsv, puis relancer le script.
+-- GÉNÉRÉ par tools/ironix/profil-lancement.pl : ne jamais le modifier à la main. Pour le changer : Config/Features,
+-- tools/ironix/profil-lancement.exceptions.tsv (exclusions de Cantin, outils de test) ou le tableau
+-- docs/claude/liste-lancement.md, puis relancer le script.
 --
 -- Profil de fonctions « V1Candidate » (Cantin, 07/12) : la configuration prévue pour la sortie de la V1, jouable sur le
 -- jeu DEV pour une séance de validation sans toucher au DEV habituel. Choix du profil et règles : Config/LaunchMode ;
 -- logique : Shared/LaunchProfile (branchée dans Shared/LiveFeatures, avant toute lecture de Config/Features) ; rapport
 -- de démarrage : LaunchProfileService (serveur) et LaunchProfileController (client), lignes « [V1Candidate] ».
--- Règle : une fonction de On a X = true, une fonction de Off a X = false, et TOUTE variante XDev de Config/Features
--- est lue false : le DEV lit ce que la PROD lirait. Une fonction absente des deux listes garde le X du fichier.
+-- Règle : « DEV moins les exclusions de Cantin (10/12) ». Toute fonction allumée dans le DEV (X ou XDev à true dans
+-- Config/Features) est dans On ; elle n'est dans Off que si Cantin l'a exclue explicitement (Excluded), si c'est un outil
+-- de test coupé pour une raison technique (Tools), ou si elle est éteinte aussi dans le DEV (sauf décision de Cantin
+-- d'allumer hors du DEV : BeyondDev). Les « non » d'avant (tableau, Clément, V0 du chef) n'éteignent plus : WasOff les
+-- liste. Shared/LaunchProfile pose X = la valeur du profil et lit TOUTE variante XDev à false : la candidate lit les X.
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 
 export type Note = { Status: string, Source: string, Note: string }
 export type OpenDecision = { Switch: string, V0: string, Source: string, Text: string }
 export type Profile = { On: { string }, Off: { string } }
+export type Excluded = { Switch: string, Source: string, Note: string }
+export type Tool = { Switch: string, Value: string, Dev: boolean, Source: string, Note: string }
+export type WasOff = { Switch: string, Was: string }
+export type BeyondDev = { Switch: string, Source: string }
 
 local LaunchProfile = {
 	GeneratedAt = "2026-12-10",
@@ -22,223 +30,379 @@ local LaunchProfile = {
 		TableCommit = "10472808",
 		Exceptions = "tools/ironix/profil-lancement.exceptions.tsv",
 		Plan = "docs/claude/plan-de-sortie.md",
-		BaseCommit = "5643df13", -- commit sur lequel le script a tourné (le module est dans le suivant)
+		BaseCommit = "e25ca56e", -- commit sur lequel le script a tourné (le module est dans le suivant)
 	},
+	-- La règle du profil, dite telle quelle au démarrage.
+	Rule = "DEV moins les exclusions de Cantin (10/12)",
 	-- Empreinte du contenu des profils (FNV-1a 32 bits), recalculée en jeu : un module retouché à la main se voit.
-	Fingerprint = "d59169e5",
+	Fingerprint = "a521c0cf",
 	Profiles = {
 		V1Candidate = {
-			-- Fonctions allumées (150).
+			-- Fonctions allumées (249).
 			On = {
-				"RobuxShop", -- condition : Cantin 07/12 ; plan 3.2 ; tableau : oui
-				"RobuxCrate", -- condition : Cantin 07/12 ; plan 3.2 ; tableau : oui
-				"ShopTabHitFix", -- tableau : oui
-				"Rebirth", -- tableau : oui
-				"ChaseV3", -- tableau : oui
-				"ChaseContactReach", -- tableau : oui
-				"ChaseRamp", -- ouverte : plan 2 et 3.6 question 2 ; tableau : oui
-				"ChaseCloseFactor", -- tableau : oui
-				"WitnessGhost", -- tableau : oui
-				"Passersby", -- tableau : oui
-				"FullSpeedStick", -- condition : plan 4.4 ; tableau : oui
-				"PadClientText", -- tableau : oui
-				"GuardGaitThrottle", -- tableau : oui
-				"OwnerInventoryState", -- tableau : oui
-				"WindowHPNear", -- tableau : oui
-				"TrainTapSkip", -- tableau : oui
-				"BotWalk", -- tableau : oui
-				"MutationTextureTint", -- tableau : oui
-				"ArmoredVanBurst", -- tableau : oui
-				"ArmoredVanV2", -- tableau : oui
-				"VanClientMotion", -- tableau : oui
-				"VanBillboardDistance", -- tableau : oui
-				"NightWallClientMotion", -- tableau : oui
-				"ShutterClientMotion", -- tableau : oui
-				"LoadingReal", -- tableau : oui
-				"NoIntactDoorEject", -- ouverte : plan 3.3 et 3.6 question 4 ; tableau : non
-				"ShopInsideBackWall", -- ouverte : plan 3.3 et 3.6 question 4 ; tableau : non
-				"ShopBackPieceOffset", -- tableau : oui
-				"ItemsV3", -- tableau : oui
-				"SkillOfflineTime", -- tableau : oui
-				"BdOutlines", -- tableau : oui
-				"BdOutlinesHub", -- tableau : oui
-				"BdOutlinesRarest", -- tableau : oui
-				"StolenOutlineVictimOnly", -- tableau : oui
-				"HeistTension", -- tableau : oui
-				"StealMusic", -- tableau : oui
-				"TreadmillGainPops", -- tableau : oui
-				"PadPredict", -- tableau : oui
-				"InventoryScreen", -- tableau : oui
-				"SecuredFireworks", -- tableau : oui
-				"AuraCarryMode", -- tableau : oui
-				"SecuredCardV2", -- tableau : oui
-				"SafeLineFlash", -- tableau : oui
-				"CrossServerAnnounce", -- tableau : oui
-				"ValueAnnounce", -- tableau : oui
-				"SkillBoxLuck", -- tableau : oui
-				"ServerLuck", -- condition : Cantin 07/12 ; plan 3.2 ; tableau : oui
-				"UnboxBoxClimb", -- condition : plan 3.2 ; tableau : oui
-				"UnboxLuckClimb", -- tableau : oui
-				"UnboxClimbMatchesItem", -- tableau : oui
-				"UnboxHitLuck", -- tableau : oui
-				"LuckTiers", -- tableau : oui
-				"RarityVeil", -- tableau : oui
-				"UnboxCounterV2", -- tableau : oui
-				"UnboxV5", -- tableau : oui
-				"UnboxCounterSteps", -- tableau : oui
-				"UnboxItemRoll", -- tableau : oui
-				"BoxFitsItem", -- tableau : oui
-				"EconomyBT", -- tableau : oui
-				"RebirthBT", -- tableau : oui
-				"LuckModelV2", -- tableau : oui
-				"Luck3OnHold", -- ouverte : Cantin 07/12 ; plan 3.2 et 3.6 question 6 ; absente du tableau
-				"WeightIncomeV2", -- tableau : oui
-				"WeightTail", -- tableau : oui
-				"HugeWeightSize", -- tableau : oui
-				"WeightAllBoxes", -- ouverte : plan 3.2 et 3.6 question 3 ; tableau : oui
-				"LuckAdditive", -- tableau : oui
-				"ZoneBoxEverywhere", -- tableau : oui
-				"UnboxSpacingV2", -- tableau : oui
-				"RevealSpotOutside", -- tableau : oui
-				"UnboxToolGrip", -- tableau : oui
-				"ExtraStandsGate", -- tableau : oui
-				"PanelFocus", -- tableau : oui
-				"BatFreePvP", -- tableau : oui
-				"BatReachV2", -- tableau : oui
-				"HudTouchRails", -- tableau : oui
-				"EventBannerResync", -- tableau : oui
-				"TreadmillSignShown", -- tableau : oui
-				"OwnerSolidWalls", -- tableau : oui
-				"RewardsClaimedGrey", -- tableau : oui
-				"SkillTreePhoneZoom", -- tableau : oui
-				"GuardScale", -- tableau : oui
-				"GuardDayPatrol", -- tableau : oui
-				"GuardCatchRagdoll", -- tableau : oui
-				"GuardCatchRagdollOnly", -- tableau : oui
-				"CatchThrowV2", -- tableau : oui
-				"StrikeFeel", -- tableau : oui
-				"HitVariants", -- tableau : oui
-				"ToolIdle", -- tableau : oui
-				"MovingKickSwap", -- tableau : oui
-				"WeaponsV2", -- tableau : oui
-				"NoHitWhenCaught", -- tableau : oui
-				"OneWindowAtATime", -- tableau : oui
-				"OpenNowOnLocked", -- tableau : oui
-				"DawnBoxAnnounce", -- tableau : oui
-				"ShopInfoSafeZone", -- tableau : oui
-				"ServerWinSound", -- tableau : oui
-				"HeldIncomeAll", -- tableau : oui
-				"HeldItemLevel", -- condition : plan 4.4 ; tableau : oui
-				"HeldItemHandGrip", -- tableau : oui
-				"GainFlyToCounter", -- tableau : oui
-				"DisplayPlaceMoment", -- tableau : oui
-				"BoxZoneTag", -- tableau : oui
-				"AdminForceUnbox", -- tableau : oui
-				"TreadmillCasino", -- tableau : oui
-				"ZoneLuckScale", -- tableau : oui
-				"AntiTheftTag", -- tableau : oui
-				"OwnSignsOnly", -- tableau : oui
-				"SignAtUpgrade", -- tableau : oui
-				"ExclusiveShowcase", -- condition : plan 3.2 ; tableau : oui
-				"RewardsRealGain", -- tableau : oui
-				"GrabRefusedStop", -- tableau : oui
-				"WheelStoreReveal", -- tableau : oui
-				"GiftStoreReveal", -- tableau : oui
-				"RevealCardV2", -- tableau : oui
-				"RebirthKeepAll", -- tableau : oui
-				"RebirthCashWarning", -- ajout : Cantin 08/12 ; RebirthController ; absente du tableau
-				"TrainingTiers", -- tableau : oui
-				"TrainingTierPicker", -- tableau : oui
-				"RobuxPriceStrict", -- tableau : oui
-				"RewardsV2", -- tableau : oui
-				"GuardThroughShutter", -- tableau : oui
-				"SingleChaser", -- tableau : oui
-				"PvPChaseFeel", -- tableau : oui
-				"GiftPreview", -- tableau : oui
-				"RetryAfterCatch", -- tableau : oui
-				"HeistSecuredEvent", -- tableau : oui
-				"HeistZoneReference", -- tableau : oui
-				"TreadmillLock", -- tableau : oui
-				"GuardAlert", -- tableau : oui
-				"StoreStealth", -- tableau : oui
-				"StoreNoLateEntry", -- tableau : oui
-				"StealthLightOnCarry", -- tableau : oui
-				"ClientCosmetics", -- tableau : oui
-				"GuardFlashlight", -- ouverte : plan 3.2 et 3.6 question 12 ; tableau : oui
-				"GuardLightCone", -- ouverte : plan 3.2 et 3.6 question 12 ; tableau : oui
-				"ClientMarkerSounds", -- tableau : oui
-				"GuardPatrolSmooth", -- tableau : oui
-				"GuardNavV2", -- tableau : oui
-				"SettingsFix", -- tableau : oui
-				"ChaseOnTake", -- ouverte : plan 3.2 et 3.6 question 11 ; tableau : oui
-				"HeistNoTimer", -- tableau : oui
-				"ShelfSight", -- tableau : oui
-				"GuardInspect", -- tableau : oui
-				"GuardConeMatch", -- tableau : oui
-				"GuardConeEdgeFix", -- ouverte : Cantin 07/12 ; plan 3.5 ; test T-608 ; absente du tableau
-				"GuardNoticeTrot", -- tableau : oui
-				"TutorialV2", -- tableau : oui
-				"TutorialV3", -- tableau : oui
-				"TruckBoxZoneLuck", -- tableau : oui
+				"RobuxShop", -- éteinte dans le DEV, allumée sur décision de Cantin (condition : Cantin 07/12 ; plan 3.2)
+				"RobuxShopPreview", -- DEV : RobuxShopPreview = true ; avant : tableau : sans choix, déjà allumée en PROD
+				"RobuxCrate", -- DEV : RobuxCrateDev = true ; avant : condition : Cantin 07/12 ; plan 3.2 ; tableau : oui, « avec la boutique Robux (oui, Clément 07/12) »
+				"ShopTabHitFix", -- DEV : ShopTabHitFixDev = true ; avant : tableau : oui, « correctif »
+				"Index", -- DEV : Index = true ; avant : tableau : sans choix, déjà allumée en PROD
+				"Rebirth", -- DEV : Rebirth = true ; avant : tableau : oui, « Cantin 29/11 : la renaissance se décide dans ce tableau (L-545 mis de côté) — proposition : la garder, avec RebirthBT »
+				"NightCycle", -- DEV : NightCycle = true ; avant : tableau : sans choix, déjà allumée en PROD
+				"AntiCheat", -- DEV : AntiCheat = true ; avant : tableau : sans choix, déjà allumée en PROD
+				"TruckEvent", -- DEV : TruckEvent = true ; avant : tableau : sans choix, déjà allumée en PROD
+				"Settings", -- DEV : Settings = true ; avant : tableau : sans choix, déjà allumée en PROD
+				"ChaseV3", -- DEV : ChaseV3Dev = true ; avant : tableau : oui
+				"ChaseContactReach", -- DEV : ChaseContactReachDev = true ; avant : tableau : oui
+				"ChaseRamp", -- DEV : ChaseRampDev = true ; avant : ouverte : plan 2 et 3.6 question 2 ; tableau : oui, « Clément 07/12 : oui ; à vérifier avec ChaseCloseFactor (oui aussi), les deux rapprochent le vigile sous le panneau »
+				"ChaseCloseFactor", -- DEV : ChaseCloseFactorDev = true ; avant : tableau : oui
+				"ChaseIntercept", -- DEV : ChaseInterceptDev = true ; ÉTAIT NON (tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"ChaseStopCatch", -- DEV : ChaseStopCatchDev = true ; ÉTAIT NON (tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"ChaseCloseIntercept", -- DEV : ChaseCloseInterceptDev = true ; ÉTAIT NON (tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"ChaseFaceThief", -- DEV : ChaseFaceThiefDev = true ; ÉTAIT NON (tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"ChaseCloseSmooth", -- DEV : ChaseCloseSmoothDev = true ; ÉTAIT NON (tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"GuardReturnSmooth", -- DEV : GuardReturnSmoothDev = true ; ÉTAIT NON (tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"GuardSignsV2", -- DEV : GuardSignsV2Dev = true ; ÉTAIT NON (tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"GuardRunUnstick", -- DEV : GuardRunUnstickDev = true ; ÉTAIT NON (tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"GuardStoreExitStop", -- DEV : GuardStoreExitStopDev = true ; ÉTAIT NON (tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"ChaseToSafeLine", -- DEV : ChaseToSafeLineDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"WitnessGhost", -- DEV : WitnessGhostDev = true ; avant : tableau : oui
+				"Passersby", -- DEV : PassersbyDev = true ; avant : tableau : oui, « ta demande (L-585) »
+				"PassersbyZ2", -- DEV : PassersbyZ2Dev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"FullSpeedStick", -- DEV : FullSpeedStickDev = true ; avant : condition : plan 4.4 ; tableau : oui, « téléphone et manette »
+				"PadClientText", -- DEV : PadClientTextDev = true ; avant : tableau : oui, « fluidité (audit fps L-561, L-563) »
+				"GuardGaitThrottle", -- DEV : GuardGaitThrottleDev = true ; avant : tableau : oui, « fluidité (audit fps L-561, L-563) »
+				"OwnerInventoryState", -- DEV : OwnerInventoryStateDev = true ; avant : tableau : oui, « fluidité (audit fps L-561, L-563) »
+				"WindowHPNear", -- DEV : WindowHPNearDev = true ; avant : tableau : oui, « fluidité (audit fps L-561, L-563) »
+				"TrainTapSkip", -- DEV : TrainTapSkipDev = true ; avant : tableau : oui, « fluidité (audit fps L-561, L-563) »
+				"FortuneTower", -- DEV : FortuneTower = true ; avant : tableau : sans choix, déjà allumée en PROD
+				"WeeklyChest", -- DEV : WeeklyChest = true ; avant : tableau : sans choix, déjà allumée en PROD
+				"WitnessCrowd", -- DEV : WitnessCrowd = true ; avant : tableau : sans choix, déjà allumée en PROD
+				"Traps", -- DEV : TrapsDev = true ; ÉTAIT NON (tableau : non, « Clément 07/12 : boutique du joueur et défense plus tard ») : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"Quests", -- DEV : Quests = true ; avant : tableau : sans choix, déjà allumée en PROD
+				"Wheel", -- DEV : Wheel = true ; avant : tableau : sans choix, déjà allumée en PROD
+				"NewTraps", -- DEV : NewTrapsDev = true ; ÉTAIT NON (tableau : non, « Clément 07/12 : boutique du joueur et défense plus tard ») : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"HeistPartnerBonus", -- DEV : HeistPartnerBonus = true ; avant : tableau : sans choix, déjà allumée en PROD
+				"UiAttrFx", -- DEV : UiAttrFx = true ; avant : tableau : sans choix, déjà allumée en PROD
+				"FramewispFx", -- DEV : FramewispFx = true ; avant : tableau : sans choix, déjà allumée en PROD
+				"ShopSpy", -- DEV : ShopSpy = true ; avant : tableau : sans choix, déjà allumée en PROD
+				"BotWalk", -- DEV : BotWalkDev = true ; avant : tableau : oui
+				"Badges", -- DEV : Badges = true ; avant : tableau : sans choix, déjà allumée en PROD
+				"ExperienceNotifications", -- DEV : ExperienceNotifications = true ; avant : tableau : sans choix, déjà allumée en PROD
+				"IndexMutations", -- DEV : IndexMutations = true ; avant : tableau : sans choix, déjà allumée en PROD
+				"MutationTextureTint", -- DEV : MutationTextureTintDev = true ; avant : tableau : oui, « ta demande (L-512) »
+				"ShopFloor2", -- DEV : ShopFloor2 = true ; avant : tableau : sans choix, déjà allumée en PROD
+				"ArmoredVan", -- DEV : ArmoredVan = true ; avant : tableau : sans choix, déjà allumée en PROD
+				"VanHitSound", -- DEV : VanHitSoundDev = true ; ÉTAIT NON (tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"ArmoredVanBurst", -- DEV : ArmoredVanBurstDev = true ; avant : tableau : oui, « ta demande (L-457) »
+				"ArmoredVanV2", -- DEV : ArmoredVanV2Dev = true ; avant : tableau : oui, « décision de Cantin (27/11) »
+				"VanClientMotion", -- DEV : VanClientMotionDev = true ; avant : tableau : oui, « fluidité (audit fps L-561, L-563) »
+				"VanBillboardDistance", -- DEV : VanBillboardDistanceDev = true ; avant : tableau : oui
+				"NightWallClientMotion", -- DEV : NightWallClientMotionDev = true ; avant : tableau : oui, « fluidité (audit fps L-561, L-563) »
+				"ShutterClientMotion", -- DEV : ShutterClientMotionDev = true ; avant : tableau : oui, « fluidité (audit fps L-561, L-563) »
+				"WeeklyLeaderboards", -- DEV : WeeklyLeaderboards = true ; avant : tableau : sans choix, déjà allumée en PROD
+				"Analytics", -- DEV : Analytics = true ; avant : tableau : sans choix, déjà allumée en PROD
+				"LoadingReal", -- DEV : LoadingRealDev = true ; avant : tableau : oui
+				"CameraRadar", -- DEV : CameraRadarDev = true ; ÉTAIT NON (tableau : non, « Clément 07/12 : boutique du joueur et défense plus tard ») : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"Cameras", -- DEV : CamerasDev = true ; ÉTAIT NON (tableau : non, « Clément 07/12 : boutique du joueur et défense plus tard ») : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"FittingRoom", -- DEV : FittingRoom = true ; avant : tableau : sans choix, déjà allumée en PROD
+				"FittingRoomOffInTest", -- DEV : FittingRoomOffInTest = true ; avant : tableau : sans choix, déjà allumée en PROD
+				"Gamepad", -- DEV : Gamepad = true ; avant : tableau : sans choix, déjà allumée en PROD
+				"ShopGlassThrow", -- DEV : ShopGlassThrowDev = true ; ÉTAIT NON (tableau : non, « Clément 07/12 : boutique du joueur et défense plus tard ») : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"NoIntactDoorEject", -- DEV : NoIntactDoorEjectDev = true ; avant : ouverte : plan 3.3 et 3.6 question 4 ; tableau : non, « Clément 07/12 : boutique du joueur et défense plus tard (c'est un correctif : Cantin peut le garder) »
+				"ShopInsideBackWall", -- DEV : ShopInsideBackWallDev = true ; avant : ouverte : plan 3.3 et 3.6 question 4 ; tableau : non, « Clément 07/12 : boutique du joueur et défense plus tard (correctif contre le vol à travers le mur : Cantin peut le garder) »
+				"ShopBackPieceOffset", -- DEV : ShopBackPieceOffsetDev = true ; avant : tableau : oui
+				"SafeZoneSpeed", -- DEV : SafeZoneSpeed = true ; avant : tableau : sans choix, déjà allumée en PROD
+				"DenounceRecover", -- DEV : DenounceRecover = true ; avant : tableau : sans choix, déjà allumée en PROD
+				"ItemsV3", -- DEV : ItemsV3Dev = true ; avant : tableau : oui, « Cantin 29/11 : le nouveau catalogue à la sortie »
+				"ItemsChristmasSpace", -- DEV : ItemsChristmasSpaceDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"SkillOfflineTime", -- DEV : SkillOfflineTimeDev = true ; avant : tableau : oui
+				"BdOutlines", -- DEV : BdOutlinesDev = true ; avant : tableau : oui, « contours noirs validés »
+				"BdOutlinesHub", -- DEV : BdOutlinesHubDev = true ; avant : tableau : oui
+				"BdOutlinesRarest", -- DEV : BdOutlinesRarestDev = true ; avant : tableau : oui, « ta demande (L-609) »
+				"StolenOutlineVictimOnly", -- DEV : StolenOutlineVictimOnlyDev = true ; avant : tableau : oui
+				"HeistTension", -- DEV : HeistTensionDev = true ; avant : tableau : oui
+				"StealMusic", -- DEV : StealMusicDev = true ; avant : tableau : oui
+				"TreadmillGainPops", -- DEV : TreadmillGainPopsDev = true ; avant : tableau : oui
+				"TreadmillRhythm", -- DEV : TreadmillRhythmDev = true ; ÉTAIT NON (tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"BubbleSounds", -- DEV : BubbleSoundsDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"TrapSlipSound", -- DEV : TrapSlipSoundDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"PadPredict", -- DEV : PadPredictDev = true ; avant : tableau : oui
+				"EquipBestOrder", -- DEV : EquipBestOrderDev = true ; ÉTAIT NON (tableau : non, « Clément 07/12 : boutique du joueur et défense plus tard ») : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"InventoryScreen", -- DEV : InventoryScreenDev = true ; avant : tableau : oui
+				"SecuredFireworks", -- DEV : SecuredFireworksDev = true ; avant : tableau : oui
+				"AuraCarryMode", -- DEV : AuraCarryModeDev = true ; avant : tableau : oui, « ta demande (L-511) »
+				"SecuredCardV2", -- DEV : SecuredCardV2Dev = true ; avant : tableau : oui, « ta demande (L-405) »
+				"SafeLineFlash", -- DEV : SafeLineFlashDev = true ; avant : tableau : oui
+				"CrossServerAnnounce", -- DEV : CrossServerAnnounceDev = true ; avant : tableau : oui
+				"ValueAnnounce", -- DEV : ValueAnnounceDev = true ; avant : tableau : oui
+				"SkillBoxLuck", -- DEV : SkillBoxLuckDev = true ; avant : tableau : oui
+				"ServerLuck", -- DEV : ServerLuckDev = true ; avant : condition : Cantin 07/12 ; plan 3.2 ; tableau : oui, « avec la boutique Robux (oui, Clément 07/12) »
+				"ServerLuckKeep", -- DEV : ServerLuckKeepDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"UnboxBoxClimb", -- DEV : UnboxBoxClimbDev = true ; avant : condition : plan 3.2 ; tableau : oui, « caisse exclusive : avec la boutique Robux (oui, Clément 07/12) »
+				"UnboxLuckClimb", -- DEV : UnboxLuckClimbDev = true ; avant : tableau : oui
+				"UnboxClimbMatchesItem", -- DEV : UnboxClimbMatchesItemDev = true ; avant : tableau : oui
+				"UnboxHitLuck", -- DEV : UnboxHitLuckDev = true ; avant : tableau : oui
+				"LuckTiers", -- DEV : LuckTiersDev = true ; avant : tableau : oui
+				"RarityVeil", -- DEV : RarityVeilDev = true ; avant : tableau : oui
+				"UnboxCounterV2", -- DEV : UnboxCounterV2Dev = true ; avant : tableau : oui
+				"UnboxV5", -- DEV : UnboxV5Dev = true ; avant : tableau : oui, « Clément 07/12 : oui »
+				"UnboxCounterSteps", -- DEV : UnboxCounterStepsDev = true ; avant : tableau : oui, « ta demande (L-599) »
+				"UnboxItemRoll", -- DEV : UnboxItemRollDev = true ; avant : tableau : oui, « Clément 07/12 : oui »
+				"UnboxRollOdds", -- DEV : UnboxRollOddsDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"UnboxSmokeClear", -- DEV : UnboxSmokeClearDev = true ; ÉTAIT NON (tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"UnboxRevealGrow", -- DEV : UnboxRevealGrowDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"UnboxHideOthers", -- DEV : UnboxHideOthersDev = true ; ÉTAIT NON (tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"UnboxHideShelves", -- DEV : UnboxHideShelvesDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"BoxFitsItem", -- DEV : BoxFitsItemDev = true ; avant : tableau : oui, « ta demande (L-601) »
+				"EconomyBT", -- DEV : EconomyBTDev = true ; avant : tableau : oui, « Cantin 29/11 : la nouvelle économie à la sortie (demandée récemment, on la fait avant la sortie) »
+				"RebirthBT", -- DEV : RebirthBTDev = true ; avant : tableau : oui, « Cantin 29/11 : la renaissance se décide dans ce tableau (L-545 mis de côté) — proposition : oui, variante A de Cantin (L-632) et seul l'argent part (RebirthKeepAll). À allumer avec EconomyBT, RebirthBT, HeistZoneReference et RebirthKeepAll (note 2026-12-08_renaissance-chemin.md) »
+				"LuckModelV2", -- DEV : LuckModelV2Dev = true ; avant : tableau : oui, « va avec la nouvelle économie ; Cantin confirme »
+				"Luck3OnHold", -- éteinte dans le DEV, allumée sur décision de Cantin (ouverte : Cantin 07/12 ; plan 3.2 et 3.6 question 6)
+				"WeightIncomeV2", -- DEV : WeightIncomeV2Dev = true ; avant : tableau : oui, « va avec la nouvelle économie ; Cantin confirme »
+				"WeightTail", -- DEV : WeightTailDev = true ; avant : tableau : oui, « va avec la nouvelle économie ; Cantin confirme »
+				"HugeWeightSize", -- DEV : HugeWeightSizeDev = true ; avant : tableau : oui, « va avec la nouvelle économie ; Cantin confirme »
+				"WeightAllBoxes", -- DEV : WeightAllBoxesDev = true ; avant : ouverte : plan 3.2 et 3.6 question 3 ; tableau : oui, « va avec la nouvelle économie ; Cantin confirme »
+				"LuckAdditive", -- DEV : LuckAdditiveDev = true ; avant : tableau : oui, « va avec la nouvelle économie ; Cantin confirme »
+				"ZoneBoxEverywhere", -- DEV : ZoneBoxEverywhereDev = true ; avant : tableau : oui, « les colis Standard, Premium et Luxe n'existent plus (20/11) »
+				"DisplayRaritySize", -- DEV : DisplayRaritySizeDev = true ; ÉTAIT NON (tableau : non, « Clément 07/12 : boutique du joueur et défense plus tard ») : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"BiggerTrophies", -- DEV : BiggerTrophiesDev = true ; ÉTAIT NON (tableau : non, « Clément 07/12 : boutique du joueur et défense plus tard ») : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"UnboxSpacingV2", -- DEV : UnboxSpacingV2Dev = true ; avant : tableau : oui
+				"RevealSpotOutside", -- DEV : RevealSpotOutsideDev = true ; avant : tableau : oui, « correctif »
+				"UnboxToolGrip", -- DEV : UnboxToolGripDev = true ; avant : tableau : oui
+				"RaritySizeEverywhere", -- DEV : RaritySizeEverywhereDev = true ; ÉTAIT NON (tableau : non, « Clément 07/12 : boutique du joueur et défense plus tard ») : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"RarestFloat", -- DEV : RarestFloatDev = true ; ÉTAIT NON (tableau : non, « Clément 07/12 : boutique du joueur et défense plus tard ») : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"TrainingX4", -- DEV : TrainingX4Dev = true ; ÉTAIT NON (tableau : non, « Clément 07/12 : le ×2 Training n'existe pas, on retire ; remplacé par les paliers TrainingTiers (L-634) ») : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"ExtraStandsGate", -- DEV : ExtraStandsGateDev = true ; avant : tableau : oui, « avec la boutique Robux (oui, Clément 07/12) »
+				"WeeklyNoPrivate", -- DEV : WeeklyNoPrivateDev = true ; ÉTAIT NON (ouverte : plan 3.2 et 3.6 question 10 ; tableau : oui, « classements justes ») : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"PanelFocus", -- DEV : PanelFocusDev = true ; avant : tableau : oui, « règle du 26/11 : une fenêtre ouverte cache le reste »
+				"BatFreePvP", -- DEV : BatFreePvPDev = true ; avant : tableau : oui, « décision de Cantin (26/11) »
+				"BatReachV2", -- DEV : BatReachV2Dev = true ; avant : tableau : oui
+				"HudTouchRails", -- DEV : HudTouchRailsDev = true ; avant : tableau : oui, « retours téléphone (L-614) »
+				"LeaderboardHideDevs", -- DEV : LeaderboardHideDevs = true ; avant : tableau : sans choix, déjà allumée en PROD
+				"EventBannerResync", -- DEV : EventBannerResyncDev = true ; avant : tableau : oui, « correctif »
+				"TreadmillSignShown", -- DEV : TreadmillSignShownDev = true ; avant : tableau : oui
+				"OwnerSolidWalls", -- DEV : OwnerSolidWallsDev = true ; avant : tableau : oui, « ta demande (L-334) »
+				"RewardsClaimedGrey", -- DEV : RewardsClaimedGreyDev = true ; avant : tableau : oui
+				"SkillTreePhoneZoom", -- DEV : SkillTreePhoneZoomDev = true ; avant : tableau : oui, « téléphone »
+				"SkillTreeBonusText", -- DEV : SkillTreeBonusTextDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"SkillTreeV2", -- DEV : SkillTreeV2Dev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"SkillTreeReadable", -- DEV : SkillTreeReadableDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"DoorBreaker", -- DEV : DoorBreakerDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"GuardScale", -- DEV : GuardScaleDev = true ; avant : tableau : oui, « ta demande (L-437) »
+				"GuardDayPatrol", -- DEV : GuardDayPatrolDev = true ; avant : tableau : oui, « ta demande (L-438) »
+				"GuardCatchRagdoll", -- DEV : GuardCatchRagdollDev = true ; avant : tableau : oui
+				"GuardCatchRagdollOnly", -- DEV : GuardCatchRagdollOnlyDev = true ; avant : tableau : oui, « ta demande (L-501) »
+				"CatchThrowV2", -- DEV : CatchThrowV2Dev = true ; avant : tableau : oui, « Clément 07/12 : oui »
+				"RagdollCap", -- DEV : RagdollCapDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"StrikeFeel", -- DEV : StrikeFeelDev = true ; avant : tableau : oui
+				"HitVariants", -- DEV : HitVariantsDev = true ; avant : tableau : oui
+				"ToolIdle", -- DEV : ToolIdleDev = true ; avant : tableau : oui, « ta demande (L-562) »
+				"ToolIdleOwnPoses", -- DEV : ToolIdleOwnPosesDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"MovingKickSwap", -- DEV : MovingKickSwapDev = true ; avant : tableau : oui
+				"WeaponsV2", -- DEV : WeaponsV2Dev = true ; avant : tableau : oui, « 21 armes, ta demande (L-578) »
+				"NoHitWhenCaught", -- DEV : NoHitWhenCaughtDev = true ; avant : tableau : oui, « règle de Cantin »
+				"OneWindowAtATime", -- DEV : OneWindowAtATimeDev = true ; avant : tableau : oui, « règle de Cantin (06/12) »
+				"OpenNowOnLocked", -- DEV : OpenNowOnLockedDev = true ; avant : tableau : oui, « avec la boutique Robux (oui, Clément 07/12) »
+				"DawnBoxAnnounce", -- DEV : DawnBoxAnnounceDev = true ; avant : tableau : oui
+				"ShopInfoSafeZone", -- DEV : ShopInfoSafeZoneDev = true ; avant : tableau : oui
+				"ServerWinSound", -- DEV : ServerWinSoundDev = true ; avant : tableau : oui
+				"HeldIncomeAll", -- DEV : HeldIncomeAllDev = true ; avant : tableau : oui
+				"HeldItemLevel", -- DEV : HeldItemLevelDev = true ; avant : condition : plan 4.4 ; tableau : oui
+				"HeldItemHandGrip", -- DEV : HeldItemHandGripDev = true ; avant : tableau : oui
+				"GainFlyToCounter", -- DEV : GainFlyToCounterDev = true ; avant : tableau : oui
+				"DisplayPlaceMoment", -- DEV : DisplayPlaceMomentDev = true ; avant : tableau : oui
+				"BoxZoneTag", -- DEV : BoxZoneTagDev = true ; avant : tableau : oui
+				"AdminForceUnbox", -- outil de test, suit le DEV : AdminForceUnboxDev = true ; a527 (Cantin 28/11, pour une vidéo) ; Features
+				"AdminProdSafety", -- DEV : AdminProdSafetyDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"TreadmillCasino", -- DEV : TreadmillCasinoDev = true ; avant : tableau : oui, « validé (L-539) »
+				"ZoneLuckScale", -- DEV : ZoneLuckScaleDev = true ; avant : tableau : oui, « va avec la nouvelle économie ; Cantin confirme »
+				"AntiTheftTag", -- DEV : AntiTheftTagDev = true ; avant : tableau : oui
+				"OwnSignsOnly", -- DEV : OwnSignsOnlyDev = true ; avant : tableau : oui
+				"SignAtUpgrade", -- DEV : SignAtUpgradeDev = true ; avant : tableau : oui
+				"ExclusiveShowcase", -- DEV : ExclusiveShowcaseDev = true ; avant : condition : plan 3.2 ; tableau : oui, « avec la boutique Robux (oui, Clément 07/12) »
+				"RewardsRealGain", -- DEV : RewardsRealGainDev = true ; avant : tableau : oui
+				"GrabRefusedStop", -- DEV : GrabRefusedStopDev = true ; avant : tableau : oui, « correctif »
+				"WheelStoreReveal", -- DEV : WheelStoreRevealDev = true ; avant : tableau : oui
+				"GiftStoreReveal", -- DEV : GiftStoreRevealDev = true ; avant : tableau : oui
+				"RevealCardV2", -- DEV : RevealCardV2Dev = true ; avant : tableau : oui
+				"RebirthKeepAll", -- DEV : RebirthKeepAllDev = true ; avant : tableau : oui, « ta décision : seul l'argent part (L-545) »
+				"RebirthCashWarning", -- DEV : RebirthCashWarningDev = true ; avant : ajout : Cantin 08/12 ; RebirthController ; absente du tableau
+				"TrainingTiers", -- DEV : TrainingTiersDev = true ; avant : tableau : oui, « ta demande (L-547) ; Clément 07/12 : pas de palier ×2 Training, les paliers vont de ×4 à ×64 (L-634) »
+				"TrainingTierPicker", -- DEV : TrainingTierPickerDev = true ; avant : tableau : oui, « avec la boutique Robux (oui, Clément 07/12) »
+				"RobuxPriceStrict", -- DEV : RobuxPriceStrictDev = true ; avant : tableau : oui, « avec la boutique Robux (oui, Clément 07/12) »
+				"ChanceDetailsView", -- DEV : ChanceDetailsViewDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"RewardsV2", -- DEV : RewardsV2Dev = true ; avant : tableau : oui
+				"GuardThroughShutter", -- DEV : GuardThroughShutterDev = true ; avant : tableau : oui, « correctif »
+				"SingleChaser", -- DEV : SingleChaserDev = true ; avant : tableau : oui, « Clément 07/12 : oui (réponse A à L-615) ; avec la réponse C à L-618 : personne n'entre après les 10 s (L-635) »
+				"PvPChaseFeel", -- DEV : PvPChaseFeelDev = true ; avant : tableau : oui
+				"GiftPreview", -- DEV : GiftPreviewDev = true ; avant : tableau : oui
+				"RetryAfterCatch", -- DEV : RetryAfterCatchDev = true ; avant : tableau : oui, « mesure pour le tableau de bord »
+				"HeistSecuredEvent", -- DEV : HeistSecuredEventDev = true ; avant : tableau : oui, « mesure pour le tableau de bord »
+				"HeistZoneReference", -- DEV : HeistZoneReferenceDev = true ; avant : tableau : oui, « . À allumer avec EconomyBT, RebirthBT, HeistZoneReference et RebirthKeepAll (note 2026-12-08_renaissance-chemin.md) »
+				"TreadmillLock", -- DEV : TreadmillLockDev = true ; avant : tableau : oui, « ta demande (L-608) »
+				"GuardAlert", -- DEV : GuardAlertDev = true ; avant : tableau : oui, « ta demande (L-602) »
+				"StoreStealth", -- DEV : StoreStealthDev = true ; avant : tableau : oui, « décision durable de Cantin (L-616) ; Clément 07/12 : sans le point (3), personne n'entre après les 10 s (réponse C à L-618, L-635, Cantin confirme) »
+				"StoreNoLateEntry", -- DEV : StoreNoLateEntryDev = true ; avant : tableau : oui, « V0 chef : oui. À allumer avec `SingleChaser` et `StoreStealth` (sans lui, un joueur faible entre derrière un joueur fort et repart sans poursuite). Réponse C de Clément à L-618, accord de Cantin le 07/12. »
+				"StealthLightOnCarry", -- DEV : StealthLightOnCarryDev = true ; avant : tableau : oui
+				"StealthZoneDim", -- DEV : StealthZoneDimDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"ClientCosmetics", -- DEV : ClientCosmeticsDev = true ; avant : tableau : oui, « fluidité (L-566) »
+				"AurasRemoved", -- DEV : AurasRemovedDev = true ; ÉTAIT NON (tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"GuardFlashlight", -- DEV : GuardFlashlightDev = true ; avant : ouverte : plan 3.2 et 3.6 question 12 ; tableau : oui, « il faut d'abord ton modèle de lampe (L-623) »
+				"GuardLightCone", -- DEV : GuardLightConeDev = true ; avant : ouverte : plan 3.2 et 3.6 question 12 ; tableau : oui, « il faut d'abord ton design du cône (L-624, L-628) »
+				"ClientMarkerSounds", -- DEV : ClientMarkerSoundsDev = true ; avant : tableau : oui, « fluidité (L-566) »
+				"GuardPatrolSmooth", -- DEV : GuardPatrolSmoothDev = true ; avant : tableau : oui
+				"GuardNavV2", -- DEV : GuardNavV2Dev = true ; avant : tableau : oui
+				"SettingsFix", -- DEV : SettingsFixDev = true ; avant : tableau : oui, « correctif »
+				"ChaseOnTake", -- DEV : ChaseOnTakeDev = true ; avant : ouverte : plan 3.2 et 3.6 question 11 ; tableau : oui
+				"HeistNoTimer", -- DEV : HeistNoTimerDev = true ; avant : tableau : oui
+				"ShelfSight", -- DEV : ShelfSightDev = true ; avant : tableau : oui, « correctif »
+				"GuardInspect", -- DEV : GuardInspectDev = true ; avant : tableau : oui, « va avec le braquage sous surveillance »
+				"GuardConeMatch", -- DEV : GuardConeMatchDev = true ; avant : tableau : oui, « correctif »
+				"GuardConeEdgeFix", -- DEV : GuardConeEdgeFixDev = true ; avant : ouverte : Cantin 07/12 ; plan 3.5 ; test T-608 ; absente du tableau
+				"GuardNoticeTrot", -- DEV : GuardNoticeTrotDev = true ; avant : tableau : oui
+				"GuardNoticeTrot2x", -- DEV : GuardNoticeTrot2xDev = true ; ÉTAIT NON (tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"GuardLostSearch", -- DEV : GuardLostSearchDev = true ; ÉTAIT NON (tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"GuardStoreCatch", -- DEV : GuardStoreCatchDev = true ; ÉTAIT NON (tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"GuardStateReadable", -- DEV : GuardStateReadableDev = true ; ÉTAIT NON (tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"GuardConeInstantRed", -- DEV : GuardConeInstantRedDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"ShopDefenseMark", -- DEV : ShopDefenseMarkDev = true ; ÉTAIT NON (tableau : non, « Clément 07/12 : défense plus tard (L-605) ») : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"ShopLockGate", -- DEV : ShopLockGateDev = true ; ÉTAIT NON (tableau : non, « Clément 07/12 : défense plus tard (L-606) ») : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"ShopLockButton", -- DEV : ShopLockButtonDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"ShutterFallbackLook", -- DEV : ShutterFallbackLookDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"GlassHealthBar", -- DEV : GlassHealthBarDev = true ; ÉTAIT NON (tableau : non, « Clément 07/12 : défense plus tard (L-610) ») : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"WindowHPScale", -- DEV : WindowHPScaleDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"TutorialV2", -- DEV : TutorialV2Dev = true ; avant : tableau : oui, « ta demande (L-603) »
+				"TutorialV3", -- DEV : TutorialV3Dev = true ; avant : tableau : oui, « décision de Cantin (05/12) »
+				"TutorialSkipInStudio", -- outil de test, suit le DEV : TutorialSkipInStudio = true ; Cantin 06/12 ; Features
+				"Lockpick", -- DEV : LockpickDev = true ; ÉTAIT NON (tableau : non, « Clément 07/12 : le crochetage se joue pendant l'ouverture du colis, pour augmenter la chance de cette ouverture, pas sur l'objet posé sous antivol ; le code actuel est à refaire (L-604) ») : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"LockpickOnOpen", -- DEV : LockpickOnOpenDev = true ; ÉTAIT NON (tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"TruckBoxZoneLuck", -- DEV : TruckBoxZoneLuckDev = true ; avant : tableau : oui
+				"SoundPass", -- DEV : SoundPassDev = true ; ÉTAIT NON (tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"RemoteGuards", -- DEV : RemoteGuardsDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"NightFreezeFix", -- DEV : NightFreezeFixDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"BigMoneySafe", -- DEV : BigMoneySafeDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"ShutdownCashSafe", -- DEV : ShutdownCashSafeDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"SilentFailFix", -- DEV : SilentFailFixDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"Trails21", -- DEV : Trails21Dev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"StoreSpeedCap", -- DEV : StoreSpeedCapDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"WitnessPasserby", -- DEV : WitnessPasserbyDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"StealSaveVictimFirst", -- DEV : StealSaveVictimFirstDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"NightRoutes", -- DEV : NightRoutesDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"WheelUpright", -- DEV : WheelUprightDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"CosmeticRobuxBuy", -- DEV : CosmeticRobuxBuyDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 			},
-			-- Fonctions éteintes (45).
+			-- Fonctions éteintes (10).
 			Off = {
-				"ChaseIntercept", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
-				"ChaseStopCatch", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
-				"ChaseCloseIntercept", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
-				"ChaseFaceThief", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
-				"ChaseCloseSmooth", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
-				"GuardReturnSmooth", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
-				"GuardSignsV2", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
-				"GuardRunUnstick", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
-				"GuardStoreExitStop", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
-				"Traps", -- tableau : non
-				"NewTraps", -- tableau : non
-				"PlayerCollision", -- tableau : non
-				"VanHitSound", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
-				"ArmoredVanBanner", -- tableau : non
-				"NightRefillSpread", -- tableau : non
-				"Bodyguards", -- tableau : non
-				"DoorGuard", -- tableau : non
-				"CameraRadar", -- tableau : non
-				"Cameras", -- tableau : non
-				"ShopGlassThrow", -- tableau : non
-				"TreadmillRhythm", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
-				"EquipBestOrder", -- tableau : non
-				"UnboxSilhouettesPrevZone", -- tableau : non
-				"UnboxSmokeClear", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
-				"UnboxHideOthers", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
-				"V1CandidatePurchases", -- ouverte : chef code et Cantin 07/12 ; Config/ProductIds ; absente du tableau
-				"DisplayRaritySize", -- tableau : non
-				"BiggerTrophies", -- tableau : non
-				"RaritySizeEverywhere", -- tableau : non
-				"RarestFloat", -- tableau : non
-				"TrainingX4", -- tableau : non
-				"WeeklyNoPrivate", -- ouverte : plan 3.2 et 3.6 question 10 ; tableau : oui
-				"AurasRemoved", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
-				"GuardNoticeTrot2x", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
-				"GuardLostSearch", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
-				"GuardStoreCatch", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
-				"GuardStateReadable", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
-				"SeenEdgeSignal", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
-				"ShopDefenseMark", -- tableau : non
-				"ShopLockGate", -- tableau : non
-				"GlassHealthBar", -- tableau : non
-				"Lockpick", -- tableau : non
-				"LockpickOnOpen", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
-				"StoreReqSigns", -- tableau : non
-				"SoundPass", -- tableau : choix vide (V0 : éteinte, la valeur PROD du fichier)
+				"PlayerCollision", -- éteinte aussi dans le DEV ; avant : tableau : non, « les joueurs se traversent, contre le « fling » »
+				"ArmoredVanBanner", -- éteinte aussi dans le DEV ; avant : tableau : non, « ta demande : plus de fourgon dans la bannière (L-598) »
+				"NightRefillSpread", -- éteinte aussi dans le DEV ; avant : tableau : non, « coupé même en DEV »
+				"Bodyguards", -- éteinte aussi dans le DEV ; avant : tableau : non, « Clément 07/12 : défense plus tard »
+				"DoorGuard", -- éteinte aussi dans le DEV ; avant : tableau : non, « retiré (L-488) »
+				"UnboxSilhouettesPrevZone", -- éteinte aussi dans le DEV ; avant : tableau : non, « remplacé par UnboxItemRoll »
+				"UnboxAisleCamera", -- éteinte aussi dans le DEV ; avant : absente du tableau : X du fichier = false, variante Dev éteinte
+				"V1CandidatePurchases", -- outil de test, coupé pour une raison technique (allumé dans le DEV) : chef code et Cantin 07/12 ; Config/ProductIds
+				"SeenEdgeSignal", -- éteinte aussi dans le DEV ; avant : tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)
+				"StoreReqSigns", -- éteinte aussi dans le DEV ; avant : tableau : non, « Cantin : enlever ces panneaux (05/12) »
 			},
 		},
 	} :: { [string]: Profile },
-	-- Valeurs qui ne viennent pas du seul tableau : ajout, exception, condition ou décision ouverte.
+	-- Exclusions explicites de Cantin (statut « exclu ») : seules à éteindre une fonction allumée dans le DEV.
+	Excluded = {
+	} :: { Excluded },
+	-- Outils de test (statut « outil ») : Value = la valeur du profil ; Dev = allumé dans le DEV. À exclure par Cantin s'il le veut.
+	Tools = {
+		{ Switch = "V1CandidatePurchases", Value = "non", Dev = true, Source = "chef code et Cantin 07/12 ; Config/ProductIds", Note = "RAISON TECHNIQUE : soupape de séance, pas une fonction du jeu (true partout dans le fichier = comme avant) ; dans le profil elle coupe les vrais achats ; achats Robux pendant une séance candidate : dans Studio, PERMIS (achats de test : aucun Robux pris, ProcessReceipt appelé ; Cantin 07/12 : « on peut tester les achats sans vraiment acheter ») ; dans le DEV publié, V0 coupés (comme sur le jeu TEST : la boutique s'ouvre avec les offres du jour J, chaque carte dit « Not available in test », aucune fenêtre d'achat, aucun reçu accordé), à permettre seulement sur décision explicite de Cantin (clé Feature_V1CandidatePurchases = true du jeu DEV) ; un client du DEV publié qui n'a pas encore reçu l'état du serveur n'ouvre aucun achat" },
+		{ Switch = "AdminForceUnbox", Value = "oui", Dev = true, Source = "a527 (Cantin 28/11, pour une vidéo) ; Features", Note = "commande d'admin ForceNextUnbox : l'admin choisit l'objet, le poids et la mutation de SON prochain colis ; allumée dans le DEV (AdminForceUnboxDev), donc dans la candidate" },
+		{ Switch = "TutorialSkipInStudio", Value = "oui", Dev = true, Source = "Cantin 06/12 ; Features", Note = "dans Studio seulement, un profil neuf saute le tuto ; allumée dans le DEV (X = true), donc dans la candidate ; hors Studio, sans effet" },
+	} :: { Tool },
+	-- Fonctions que l'ancienne règle éteignait (« non » du tableau, V0 du chef, absente du tableau) et que la règle du 10/12
+	-- allume, parce qu'elles sont allumées dans le DEV : à exclure par Cantin s'il ne les veut pas.
+	WasOff = {
+		{ Switch = "ChaseIntercept", Was = "tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)" },
+		{ Switch = "ChaseStopCatch", Was = "tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)" },
+		{ Switch = "ChaseCloseIntercept", Was = "tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)" },
+		{ Switch = "ChaseFaceThief", Was = "tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)" },
+		{ Switch = "ChaseCloseSmooth", Was = "tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)" },
+		{ Switch = "GuardReturnSmooth", Was = "tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)" },
+		{ Switch = "GuardSignsV2", Was = "tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)" },
+		{ Switch = "GuardRunUnstick", Was = "tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)" },
+		{ Switch = "GuardStoreExitStop", Was = "tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)" },
+		{ Switch = "ChaseToSafeLine", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "PassersbyZ2", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "Traps", Was = "tableau : non, « Clément 07/12 : boutique du joueur et défense plus tard »" },
+		{ Switch = "NewTraps", Was = "tableau : non, « Clément 07/12 : boutique du joueur et défense plus tard »" },
+		{ Switch = "VanHitSound", Was = "tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)" },
+		{ Switch = "CameraRadar", Was = "tableau : non, « Clément 07/12 : boutique du joueur et défense plus tard »" },
+		{ Switch = "Cameras", Was = "tableau : non, « Clément 07/12 : boutique du joueur et défense plus tard »" },
+		{ Switch = "ShopGlassThrow", Was = "tableau : non, « Clément 07/12 : boutique du joueur et défense plus tard »" },
+		{ Switch = "ItemsChristmasSpace", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "TreadmillRhythm", Was = "tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)" },
+		{ Switch = "BubbleSounds", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "TrapSlipSound", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "EquipBestOrder", Was = "tableau : non, « Clément 07/12 : boutique du joueur et défense plus tard »" },
+		{ Switch = "ServerLuckKeep", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "UnboxRollOdds", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "UnboxSmokeClear", Was = "tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)" },
+		{ Switch = "UnboxRevealGrow", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "UnboxHideOthers", Was = "tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)" },
+		{ Switch = "UnboxHideShelves", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "DisplayRaritySize", Was = "tableau : non, « Clément 07/12 : boutique du joueur et défense plus tard »" },
+		{ Switch = "BiggerTrophies", Was = "tableau : non, « Clément 07/12 : boutique du joueur et défense plus tard »" },
+		{ Switch = "RaritySizeEverywhere", Was = "tableau : non, « Clément 07/12 : boutique du joueur et défense plus tard »" },
+		{ Switch = "RarestFloat", Was = "tableau : non, « Clément 07/12 : boutique du joueur et défense plus tard »" },
+		{ Switch = "TrainingX4", Was = "tableau : non, « Clément 07/12 : le ×2 Training n'existe pas, on retire ; remplacé par les paliers TrainingTiers (L-634) »" },
+		{ Switch = "WeeklyNoPrivate", Was = "ouverte : plan 3.2 et 3.6 question 10 ; tableau : oui, « classements justes »" },
+		{ Switch = "SkillTreeBonusText", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "SkillTreeV2", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "SkillTreeReadable", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "DoorBreaker", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "RagdollCap", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "ToolIdleOwnPoses", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "AdminProdSafety", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "ChanceDetailsView", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "StealthZoneDim", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "AurasRemoved", Was = "tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)" },
+		{ Switch = "GuardNoticeTrot2x", Was = "tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)" },
+		{ Switch = "GuardLostSearch", Was = "tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)" },
+		{ Switch = "GuardStoreCatch", Was = "tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)" },
+		{ Switch = "GuardStateReadable", Was = "tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)" },
+		{ Switch = "GuardConeInstantRed", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "ShopDefenseMark", Was = "tableau : non, « Clément 07/12 : défense plus tard (L-605) »" },
+		{ Switch = "ShopLockGate", Was = "tableau : non, « Clément 07/12 : défense plus tard (L-606) »" },
+		{ Switch = "ShopLockButton", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "ShutterFallbackLook", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "GlassHealthBar", Was = "tableau : non, « Clément 07/12 : défense plus tard (L-610) »" },
+		{ Switch = "WindowHPScale", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "Lockpick", Was = "tableau : non, « Clément 07/12 : le crochetage se joue pendant l'ouverture du colis, pour augmenter la chance de cette ouverture, pas sur l'objet posé sous antivol ; le code actuel est à refaire (L-604) »" },
+		{ Switch = "LockpickOnOpen", Was = "tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)" },
+		{ Switch = "SoundPass", Was = "tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)" },
+		{ Switch = "RemoteGuards", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "NightFreezeFix", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "BigMoneySafe", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "ShutdownCashSafe", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "SilentFailFix", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "Trails21", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "StoreSpeedCap", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "WitnessPasserby", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "StealSaveVictimFirst", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "NightRoutes", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "WheelUpright", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "CosmeticRobuxBuy", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+	} :: { WasOff },
+	-- Fonctions éteintes dans le DEV mais allumées dans le profil sur décision de Cantin (ligne « oui » des exceptions).
+	BeyondDev = {
+		{ Switch = "RobuxShop", Source = "Cantin 07/12 ; plan 3.2" },
+		{ Switch = "Luck3OnHold", Source = "Cantin 07/12 ; plan 3.2 et 3.6 question 6" },
+	} :: { BeyondDev },
+	-- Valeurs qui ne viennent pas de la seule règle : ajout, exception, condition, décision ouverte, exclusion, outil.
 	Notes = {
+		AdminForceUnbox = { Status = "outil", Source = "a527 (Cantin 28/11, pour une vidéo) ; Features", Note = "commande d'admin ForceNextUnbox : l'admin choisit l'objet, le poids et la mutation de SON prochain colis ; allumée dans le DEV (AdminForceUnboxDev), donc dans la candidate" },
+		TutorialSkipInStudio = { Status = "outil", Source = "Cantin 06/12 ; Features", Note = "dans Studio seulement, un profil neuf saute le tuto ; allumée dans le DEV (X = true), donc dans la candidate ; hors Studio, sans effet" },
 		GuardConeEdgeFix = { Status = "ouverte", Source = "Cantin 07/12 ; plan 3.5 ; test T-608", Note = "bout du cône et seuil du magasin ; dans la candidate, verdict de Cantin attendu en Play" },
 		NoIntactDoorEject = { Status = "ouverte", Source = "plan 3.3 et 3.6 question 4", Note = "tableau : non (Clément, « Cantin peut le garder ») ; correctif : plus de sortie forcée d'une boutique à la porte intacte ; V0 oui" },
 		ShopInsideBackWall = { Status = "ouverte", Source = "plan 3.3 et 3.6 question 4", Note = "tableau : non (Clément, « Cantin peut le garder ») ; correctif : plus de vol à travers le mur du fond ; V0 oui" },
 		WeeklyNoPrivate = { Status = "ouverte", Source = "plan 3.2 et 3.6 question 10", Note = "tableau : oui ; son test T-361 se joue en PROD, serveurs privés ouverts : impossible avant la sortie ; V0 éteinte, serveurs privés fermés" },
 		RobuxShop = { Status = "condition", Source = "Cantin 07/12 ; plan 3.2", Note = "interface ouverte avec les offres du jour J ; dans Studio les achats sont des achats de test (permis, aucun Robux pris) ; dans le DEV publié aucun achat n'aboutit tant que V1CandidatePurchases reste coupé" },
-		V1CandidatePurchases = { Status = "ouverte", Source = "chef code et Cantin 07/12 ; Config/ProductIds", Note = "achats Robux pendant une séance candidate : dans Studio, PERMIS (achats de test : aucun Robux pris, ProcessReceipt appelé ; Cantin 07/12 : « on peut tester les achats sans vraiment acheter ») ; dans le DEV publié, V0 coupés (comme sur le jeu TEST : la boutique s'ouvre avec les offres du jour J, chaque carte dit « Not available in test », aucune fenêtre d'achat, aucun reçu accordé), à permettre seulement sur décision explicite de Cantin (clé Feature_V1CandidatePurchases = true du jeu DEV) ; un client du DEV publié qui n'a pas encore reçu l'état du serveur n'ouvre aucun achat" },
+		V1CandidatePurchases = { Status = "outil", Source = "chef code et Cantin 07/12 ; Config/ProductIds", Note = "RAISON TECHNIQUE : soupape de séance, pas une fonction du jeu (true partout dans le fichier = comme avant) ; dans le profil elle coupe les vrais achats ; achats Robux pendant une séance candidate : dans Studio, PERMIS (achats de test : aucun Robux pris, ProcessReceipt appelé ; Cantin 07/12 : « on peut tester les achats sans vraiment acheter ») ; dans le DEV publié, V0 coupés (comme sur le jeu TEST : la boutique s'ouvre avec les offres du jour J, chaque carte dit « Not available in test », aucune fenêtre d'achat, aucun reçu accordé), à permettre seulement sur décision explicite de Cantin (clé Feature_V1CandidatePurchases = true du jeu DEV) ; un client du DEV publié qui n'a pas encore reçu l'état du serveur n'ouvre aucun achat" },
 		RobuxCrate = { Status = "condition", Source = "Cantin 07/12 ; plan 3.2", Note = "caisse exclusive visible, « Soon » tant que ses produits manquent (Crate1, Crate3, Crate10 à l'Id 0)" },
 		ServerLuck = { Status = "condition", Source = "Cantin 07/12 ; plan 3.2", Note = "Server Luck visible, « Soon » tant que ses produits manquent (ServerLuck2, 4 et 8 à l'Id 0)" },
 		UnboxBoxClimb = { Status = "condition", Source = "plan 3.2", Note = "ne sert qu'à la caisse exclusive : suit RobuxCrate" },
@@ -253,48 +417,26 @@ local LaunchProfile = {
 		HeldItemLevel = { Status = "condition", Source = "plan 4.4", Note = "aucun test écrit : à écrire et à jouer avant de l'allumer en PROD (règle C2)" },
 		RebirthCashWarning = { Status = "ajout", Source = "Cantin 08/12 ; RebirthController", Note = "l écran de renaissance dit que tout l argent part et ce qui est gardé ; va avec RebirthKeepAll" },
 	} :: { [string]: Note },
-	-- Décisions ouvertes : la valeur du profil est une V0 (Switch vide : décision sans interrupteur).
+	-- Décisions ouvertes : V0 = la valeur du profil (Switch vide : décision sans interrupteur).
 	Open = {
-		{ Switch = "ChaseRamp", V0 = "oui", Source = "plan 2 et 3.6 question 2", Text = "rampe en zones 3 et 6 seulement (Config/Chase) : la sortie telle quelle convient-elle ? V0 oui" },
-		{ Switch = "ChaseIntercept", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
-		{ Switch = "ChaseStopCatch", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
-		{ Switch = "ChaseCloseIntercept", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
-		{ Switch = "ChaseFaceThief", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
-		{ Switch = "ChaseCloseSmooth", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
-		{ Switch = "GuardReturnSmooth", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
-		{ Switch = "GuardSignsV2", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
-		{ Switch = "GuardRunUnstick", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
-		{ Switch = "GuardStoreExitStop", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
-		{ Switch = "VanHitSound", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
+		{ Switch = "GuardConeEdgeFix", V0 = "oui", Source = "Cantin 07/12 ; plan 3.5 ; test T-608", Text = "bout du cône et seuil du magasin ; dans la candidate, verdict de Cantin attendu en Play" },
 		{ Switch = "NoIntactDoorEject", V0 = "oui", Source = "plan 3.3 et 3.6 question 4", Text = "tableau : non (Clément, « Cantin peut le garder ») ; correctif : plus de sortie forcée d'une boutique à la porte intacte ; V0 oui" },
 		{ Switch = "ShopInsideBackWall", V0 = "oui", Source = "plan 3.3 et 3.6 question 4", Text = "tableau : non (Clément, « Cantin peut le garder ») ; correctif : plus de vol à travers le mur du fond ; V0 oui" },
-		{ Switch = "TreadmillRhythm", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
-		{ Switch = "UnboxSmokeClear", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
-		{ Switch = "UnboxHideOthers", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
+		{ Switch = "WeeklyNoPrivate", V0 = "oui", Source = "plan 3.2 et 3.6 question 10", Text = "tableau : oui ; son test T-361 se joue en PROD, serveurs privés ouverts : impossible avant la sortie ; V0 éteinte, serveurs privés fermés [règle du 10/12 : allumée, comme dans le DEV ; l'ancienne V0 « non » ne suffit plus à l'éteindre : à exclure par Cantin s'il ne la veut pas]" },
 		{ Switch = "Luck3OnHold", V0 = "oui", Source = "Cantin 07/12 ; plan 3.2 et 3.6 question 6", Text = "×3 Luck en attente d'une décision explicite (objet payant au hasard, questionnaire de maturité) ; V0 : carte visible, « Soon », rien de vendu" },
-		{ Switch = "V1CandidatePurchases", V0 = "non", Source = "chef code et Cantin 07/12 ; Config/ProductIds", Text = "achats Robux pendant une séance candidate : dans Studio, PERMIS (achats de test : aucun Robux pris, ProcessReceipt appelé ; Cantin 07/12 : « on peut tester les achats sans vraiment acheter ») ; dans le DEV publié, V0 coupés (comme sur le jeu TEST : la boutique s'ouvre avec les offres du jour J, chaque carte dit « Not available in test », aucune fenêtre d'achat, aucun reçu accordé), à permettre seulement sur décision explicite de Cantin (clé Feature_V1CandidatePurchases = true du jeu DEV) ; un client du DEV publié qui n'a pas encore reçu l'état du serveur n'ouvre aucun achat" },
+		{ Switch = "ChaseRamp", V0 = "oui", Source = "plan 2 et 3.6 question 2", Text = "rampe en zones 3 et 6 seulement (Config/Chase) : la sortie telle quelle convient-elle ? V0 oui" },
 		{ Switch = "WeightAllBoxes", V0 = "oui", Source = "plan 3.2 et 3.6 question 3", Text = "revenu des objets offerts selon leur poids (en moyenne ×11,6) : à confirmer par Cantin après T-606 ; V0 oui" },
-		{ Switch = "WeeklyNoPrivate", V0 = "non", Source = "plan 3.2 et 3.6 question 10", Text = "tableau : oui ; son test T-361 se joue en PROD, serveurs privés ouverts : impossible avant la sortie ; V0 éteinte, serveurs privés fermés" },
-		{ Switch = "AurasRemoved", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
+		{ Switch = "ChaseOnTake", V0 = "oui", Source = "plan 3.2 et 3.6 question 11", Text = "annule la « discrétion » voulue par Clément le 05/12 (le vigile part à chaque prise) ; V0 garder, informer Clément" },
 		{ Switch = "GuardFlashlight", V0 = "oui", Source = "plan 3.2 et 3.6 question 12", Text = "attend le modèle de lampe de Clément (L-623) ; allumée dans la candidate avec la version grise du code pour la valider ; à la sortie : V0 attendre sa livraison" },
 		{ Switch = "GuardLightCone", V0 = "oui", Source = "plan 3.2 et 3.6 question 12", Text = "attend le design du cône de Clément (L-624, L-628) ; allumée dans la candidate avec la version grise du code pour la valider ; à la sortie : V0 attendre sa livraison" },
-		{ Switch = "ChaseOnTake", V0 = "oui", Source = "plan 3.2 et 3.6 question 11", Text = "annule la « discrétion » voulue par Clément le 05/12 (le vigile part à chaque prise) ; V0 garder, informer Clément" },
-		{ Switch = "GuardConeEdgeFix", V0 = "oui", Source = "Cantin 07/12 ; plan 3.5 ; test T-608", Text = "bout du cône et seuil du magasin ; dans la candidate, verdict de Cantin attendu en Play" },
-		{ Switch = "GuardNoticeTrot2x", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
-		{ Switch = "GuardLostSearch", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
-		{ Switch = "GuardStoreCatch", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
-		{ Switch = "GuardStateReadable", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
-		{ Switch = "SeenEdgeSignal", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
-		{ Switch = "LockpickOnOpen", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
-		{ Switch = "SoundPass", V0 = "non", Source = "tableau", Text = "colonne « Au lancement ? » vide (ligne ajoutée, pas encore remplie) : V0 = éteinte, la valeur PROD du fichier" },
 		{ Switch = "", V0 = "", Source = "Cantin 07/12 (« uniquement sur le DEV ») ; brief du chef (« DEV/TEST »)", Text = "jeux où le profil peut se charger : V0 le jeu DEV seul (Config/LaunchMode.Games) ; TEST et LAB l'ignorent" },
 		{ Switch = "", V0 = "", Source = "Config/LaunchMode", Text = "en Studio sans attribut, la clé distante du jeu DEV s'applique aussi ; l'attribut « Dev » la bloque ; V0 ainsi" },
 	} :: { OpenDecision },
 	-- Lignes du tableau ou des exceptions sans interrupteur dans Config/Features, le jour de la génération.
 	NoSwitch = {} :: { string },
-	-- Interrupteurs de Config/Features absents du tableau et des exceptions, le jour de la génération : X du fichier.
+	-- Interrupteurs de Config/Features absents du tableau et des exceptions, le jour de la génération (rangés par la règle).
 	NotInTable = {"ChaseToSafeLine", "PassersbyZ2", "ItemsChristmasSpace", "BubbleSounds", "TrapSlipSound", "ServerLuckKeep", "UnboxRollOdds", "UnboxRevealGrow", "UnboxAisleCamera", "UnboxHideShelves", "SkillTreeBonusText", "SkillTreeV2", "SkillTreeReadable", "DoorBreaker", "RagdollCap", "ToolIdleOwnPoses", "AdminProdSafety", "ChanceDetailsView", "StealthZoneDim", "GuardConeInstantRed", "ShopLockButton", "ShutterFallbackLook", "WindowHPScale", "RemoteGuards", "NightFreezeFix", "BigMoneySafe", "ShutdownCashSafe", "SilentFailFix", "Trails21", "StoreSpeedCap", "WitnessPasserby", "StealSaveVictimFirst", "NightRoutes", "WheelUpright", "CosmeticRobuxBuy"} :: { string },
-	-- Fonctions du tableau sans choix à faire (déjà allumées en PROD) : X du fichier.
+	-- Fonctions du tableau sans choix à faire (déjà allumées en PROD), rangées par la règle.
 	Untouched = {
 		"RobuxShopPreview",
 		"Index",
@@ -332,8 +474,13 @@ local LaunchProfile = {
 		TableNo = 24,
 		TableOpen = 0,
 		TableBlank = 50,
-		On = 150,
-		Off = 45,
+		On = 249,
+		Off = 10,
+		DevOn = 248, -- fonctions allumées dans le DEV (X ou XDev) le jour de la génération
+		Excluded = 0,
+		Tools = 3,
+		WasOff = 70,
+		BeyondDev = 2,
 		Switches = 484, -- lignes de Config/Features le jour de la génération
 		Functions = 259, -- une paire X / XDev compte pour une fonction
 	},

@@ -1,16 +1,34 @@
-# Exceptions, ajouts et décisions ouvertes du profil « V1Candidate » (demande de Cantin du 07/12).
+# Exclusions, outils de test, ajouts et décisions ouvertes du profil « V1Candidate » (demandes de Cantin du 07/12 et du 10/12).
 # Lu par tools/ironix/profil-lancement.pl, qui écrit src/shared/Config/LaunchProfile.luau. Après un changement ici ou
 # dans docs/claude/liste-lancement.md : relancer le script (une seule commande, voir son en-tête).
 #
+# Règle du profil depuis le 10/12 (Cantin : « ce qu'il y a dans le V1 candidate, il faut que tu mettes tout ce qu'on a fait
+# dans le DEV, la dernière version […] Sur le DEV il y a des choses qu'on ne veut pas forcément voir à la sortie : dans ce
+# cas, c'est moi qui le dis, et à ce moment-là tu ne le mets pas dans le V1 candidate. Mais pas l'inverse. ») :
+# « DEV moins les exclusions de Cantin ». Toute fonction allumée dans le DEV (X ou XDev à true dans Config/Features) est
+# allumée dans la candidate ; seule une ligne « exclu » l'éteint. Un « non » d'un autre statut (ou du tableau) n'éteint
+# plus rien : le script le liste dans son rapport (« était non selon … »), pour que Cantin l'exclue s'il le veut.
+#
 # Cinq colonnes séparées par UNE tabulation : fonction, valeur, statut, source, note.
 #   fonction  nom de l'interrupteur de Config/Features, sans « Dev » ; « * » : décision ouverte sans interrupteur
-#   valeur    oui | non (dans la candidate) ; « - » pour une ligne « * »
-#   statut    ajout      absente du tableau, décidée
+#   valeur    exclu : non ; outil : « - » (suit le DEV) ou « non » (coupé, raison technique dans la note) ;
+#             autres statuts : la valeur d'avant le 10/12. « oui » garde allumée une fonction éteinte dans le DEV
+#             seulement si la source cite Cantin ; « non » n'éteint plus (listé). « - » pour une ligne « * »
+#   statut    exclu      exclue par Cantin : éteinte dans la candidate. Source OBLIGATOIRE : « Cantin JJ/MM : ses mots »
+#             outil      outil de test (forçage d'admin, aide de Studio, soupape de séance) : suit le DEV, listé à part
+#             ajout      absente du tableau, décidée
 #             exception  valeur différente du tableau, décidée
 #             condition  valeur du tableau, avec une condition que le rapport de démarrage rappelle
-#             ouverte    décision ouverte : la valeur est une V0, à trancher par Cantin
+#             ouverte    décision ouverte, à trancher par Cantin (V0 = la valeur du profil)
 #   source    qui l'a dit, où (plan = docs/claude/plan-de-sortie.md)
 #   note      une phrase, reprise telle quelle dans le module et dans le rapport de démarrage
+#
+# --- Exclusions de Cantin (statut « exclu ») : aucune au 10/12 ---
+# Exemple : NomDeLaFonction	non	exclu	Cantin 11/12 : « ses mots »	pourquoi, en une phrase
+#
+# --- Outils de test (statut « outil », 10/12) : ils suivent le DEV ; Cantin dit lesquels exclure ---
+AdminForceUnbox	-	outil	a527 (Cantin 28/11, pour une vidéo) ; Features	commande d'admin ForceNextUnbox : l'admin choisit l'objet, le poids et la mutation de SON prochain colis ; allumée dans le DEV (AdminForceUnboxDev), donc dans la candidate
+TutorialSkipInStudio	-	outil	Cantin 06/12 ; Features	dans Studio seulement, un profil neuf saute le tuto ; allumée dans le DEV (X = true), donc dans la candidate ; hors Studio, sans effet
 #
 # --- Ajouts de Cantin (07/12 : « Ajoute StoreNoLateEntry, TrainingTiersNoX2 et GuardConeEdgeFix à la candidate ») ---
 # TrainingTiersNoX2 retiré (L-644, Clément 07/12 : « il n'y a plus de training, c'est seulement speed » ; l'échelle redevient ×2 → ×64 Speed, l'interrupteur et son effet n'existent plus).
@@ -22,7 +40,7 @@ ShopInsideBackWall	oui	ouverte	plan 3.3 et 3.6 question 4	tableau : non (Clémen
 WeeklyNoPrivate	non	ouverte	plan 3.2 et 3.6 question 10	tableau : oui ; son test T-361 se joue en PROD, serveurs privés ouverts : impossible avant la sortie ; V0 éteinte, serveurs privés fermés
 # --- Boutique Robux (Cantin 07/12) ---
 RobuxShop	oui	condition	Cantin 07/12 ; plan 3.2	interface ouverte avec les offres du jour J ; dans Studio les achats sont des achats de test (permis, aucun Robux pris) ; dans le DEV publié aucun achat n'aboutit tant que V1CandidatePurchases reste coupé
-V1CandidatePurchases	non	ouverte	chef code et Cantin 07/12 ; Config/ProductIds	achats Robux pendant une séance candidate : dans Studio, PERMIS (achats de test : aucun Robux pris, ProcessReceipt appelé ; Cantin 07/12 : « on peut tester les achats sans vraiment acheter ») ; dans le DEV publié, V0 coupés (comme sur le jeu TEST : la boutique s'ouvre avec les offres du jour J, chaque carte dit « Not available in test », aucune fenêtre d'achat, aucun reçu accordé), à permettre seulement sur décision explicite de Cantin (clé Feature_V1CandidatePurchases = true du jeu DEV) ; un client du DEV publié qui n'a pas encore reçu l'état du serveur n'ouvre aucun achat
+V1CandidatePurchases	non	outil	chef code et Cantin 07/12 ; Config/ProductIds	RAISON TECHNIQUE : soupape de séance, pas une fonction du jeu (true partout dans le fichier = comme avant) ; dans le profil elle coupe les vrais achats ; achats Robux pendant une séance candidate : dans Studio, PERMIS (achats de test : aucun Robux pris, ProcessReceipt appelé ; Cantin 07/12 : « on peut tester les achats sans vraiment acheter ») ; dans le DEV publié, V0 coupés (comme sur le jeu TEST : la boutique s'ouvre avec les offres du jour J, chaque carte dit « Not available in test », aucune fenêtre d'achat, aucun reçu accordé), à permettre seulement sur décision explicite de Cantin (clé Feature_V1CandidatePurchases = true du jeu DEV) ; un client du DEV publié qui n'a pas encore reçu l'état du serveur n'ouvre aucun achat
 RobuxCrate	oui	condition	Cantin 07/12 ; plan 3.2	caisse exclusive visible, « Soon » tant que ses produits manquent (Crate1, Crate3, Crate10 à l'Id 0)
 ServerLuck	oui	condition	Cantin 07/12 ; plan 3.2	Server Luck visible, « Soon » tant que ses produits manquent (ServerLuck2, 4 et 8 à l'Id 0)
 UnboxBoxClimb	oui	condition	plan 3.2	ne sert qu'à la caisse exclusive : suit RobuxCrate

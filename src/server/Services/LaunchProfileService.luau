@@ -11,10 +11,12 @@
 -- Rapport de démarrage (Start, une fois tous les services chargés) quand un profil est chargé ou a été demandé :
 --   - profil chargé et qui l'a choisi (attribut de Studio, clé distante) ; module généré (date, commits, empreinte
 --     écrite et recalculée) ;
---   - nombre d'interrupteurs lus, de fonctions allumées et éteintes ;
---   - ÉCARTS entre le profil (tableau de lancement et exceptions) et les valeurs en vigueur après ConfigService : clé
+--   - nombre d'interrupteurs lus, de fonctions allumées et éteintes ; règle du profil (Cantin, 10/12 : « DEV moins les
+--     exclusions de Cantin ») avec les exclusions, les « non » d'avant allumés par la règle, les outils de test et les
+--     fonctions allumées hors du DEV sur décision de Cantin ;
+--   - ÉCARTS entre le profil (le DEV moins les exclusions) et les valeurs en vigueur après ConfigService : clé
 --     distante ou commande d'admin qui contredit le profil (avec « à chaud » ou « lu au démarrage seulement »), clés
---     changées en route (prises au prochain serveur), interrupteurs absents du tableau, lignes du tableau sans
+--     changées en route (prises au prochain serveur), interrupteurs ajoutés après le profil généré, lignes sans
 --     interrupteur, valeurs lues par les modules de Config (économie, renaissance, catalogue, boutique) différentes
 --     de celles que le profil veut ;
 --   - boutique Robux : offres en vente, « Soon », en attente de décision, cachées ;
@@ -196,7 +198,26 @@ local function compute(): Report?
 		gaps += 1
 		add(`ÉCART : empreinte recalculée {recomputed} : Config/LaunchProfile a été modifié sans le script (relancer tools/ironix/profil-lancement.pl)`)
 	end
-	add(`{#names} interrupteurs lus ; fonctions : {on} allumées, {off} éteintes (profil : {Data.Counts.On} à allumer, {Data.Counts.Off} à éteindre, {#Data.Untouched} sans choix dans le tableau ; {structure.DevVariants} variantes Dev éteintes par le profil)`)
+	add(`{#names} interrupteurs lus ; fonctions : {on} allumées, {off} éteintes (profil : {Data.Counts.On} à allumer, {Data.Counts.Off} à éteindre ; {structure.DevVariants} variantes Dev éteintes par le profil)`)
+	-- Règle du profil (Cantin, 10/12) : tout ce qui est allumé dans le DEV, moins les exclusions explicites de Cantin.
+	local wasOff: { string } = {}
+	for _, entry in Data.WasOff do
+		table.insert(wasOff, entry.Switch)
+	end
+	local excluded: { string } = {}
+	for _, entry in Data.Excluded do
+		table.insert(excluded, `{entry.Switch} ({entry.Source})`)
+	end
+	add(`règle du profil : {Data.Rule} ; {#excluded} exclusion(s) de Cantin{if #excluded > 0 then " : " .. table.concat(excluded, ", ") else ""} ; {#wasOff} fonction(s) que l'ancienne règle éteignait (« non » du tableau, V0 du chef, absente du tableau) allumée(s) parce qu'allumée(s) dans le DEV, à exclure par Cantin s'il ne les veut pas{if #wasOff > 0 then " : " .. table.concat(wasOff, ", ") else ""}`)
+	local tools: { string } = {}
+	for _, tool in Data.Tools do
+		table.insert(tools, `{tool.Switch} = {tool.Value}{if tool.Value == "non" and tool.Dev then " (coupé : raison technique)" else " (suit le DEV)"}`)
+	end
+	local beyond: { string } = {}
+	for _, entry in Data.BeyondDev do
+		table.insert(beyond, entry.Switch)
+	end
+	add(`outils de test ({#tools}), à exclure par Cantin s'il le veut : {if #tools > 0 then table.concat(tools, ", ") else "aucun"} ; allumées hors du DEV sur décision de Cantin ({#beyond}) : {if #beyond > 0 then table.concat(beyond, ", ") else "aucune"}`)
 
 	if active ~= DEFAULT then
 		-- Interrupteurs dont la valeur en vigueur n'est pas celle du profil.
@@ -219,10 +240,13 @@ local function compute(): Report?
 			add(`clés distantes changées en route, prises au prochain serveur seulement : {table.concat(status.pending, ", ")}`)
 		end
 	end
+	-- Interrupteurs ajoutés à Config/Features après la génération du profil : la règle du 10/12 ne les a pas rangés (un
+	-- interrupteur allumé dans le DEV serait lu éteint) : écart, le profil est à régénérer.
 	if #structure.NotInTable > 0 then
-		add(`interrupteurs absents du tableau et des exceptions ({#structure.NotInTable}) : lus comme en PROD (X du fichier, variante Dev éteinte) : {table.concat(structure.NotInTable, ", ")}`)
+		gaps += #structure.NotInTable
+		add(`ÉCART : interrupteurs absents du profil généré ({#structure.NotInTable}), ajoutés après lui : lus comme en PROD (X du fichier, variante Dev éteinte) ; relancer tools/ironix/profil-lancement.pl : {table.concat(structure.NotInTable, ", ")}`)
 	else
-		add("interrupteurs absents du tableau et des exceptions : aucun")
+		add("interrupteurs absents du profil généré : aucun")
 	end
 	if #structure.NoSwitch > 0 then
 		gaps += #structure.NoSwitch
