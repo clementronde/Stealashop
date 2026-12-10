@@ -768,7 +768,6 @@ local function ecrire(store, G, plan, z1, bk, nom, rangerListe)
 				p.CanCollide = s.collide
 				p.CastShadow = false
 				p.CanTouch = false
-				p.CollisionFidelity = Enum.CollisionFidelity.Box
 				p.TopSurface = Enum.SurfaceType.Smooth
 				p.BottomSurface = Enum.SurfaceType.Smooth
 				p.Parent = m

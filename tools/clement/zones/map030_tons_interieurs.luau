@@ -35,8 +35,14 @@ local function storesDe(zoneName, dossier)
 	local z = map:FindFirstChild(zoneName)
 	local t = {}
 	if not z then return t end
+	local CSv = game:GetService("CollectionService")
 	for _, d in z:GetDescendants() do
-		if d.Name == dossier and d.Parent and d.Parent:IsA("Model") then t[#t + 1] = { m = d.Parent, it = d } end
+		if d.Name == dossier then
+			-- le magasin = l'ancetre qui porte le tag NPCStore (en zone 3, le dossier est dans un Model Interior, sous STORE_Z3_*)
+			local m = d.Parent
+			while m and m ~= z and not CSv:HasTag(m, "NPCStore") do m = m.Parent end
+			if m and m ~= z then t[#t + 1] = { m = m, it = d } else note("! " .. d:GetFullName() .. " : aucun ancetre tague NPCStore, saute.") end
+		end
 	end
 	return t
 end
@@ -87,7 +93,13 @@ for _, P in PLAN do
 			note(("%s RESTAURER%s : %d element(s)."):format(m.Name, DRY_RUN and " (DRY_RUN)" or "", n))
 			continue
 		end
-		local f = m:FindFirstChild("Floor", true)
+		local f = m:FindFirstChild("Floor")
+		if not (f and f:IsA("BasePart")) then -- sinon le plus grand Floor du magasin (jamais un petit Floor de decor)
+			f = nil
+			for _, d in m:GetDescendants() do
+				if d.Name == "Floor" and d:IsA("BasePart") and (not f or d.Size.X * d.Size.Z > f.Size.X * f.Size.Z) then f = d end
+			end
+		end
 		if not (f and f:IsA("BasePart")) then note("! " .. m.Name .. " : Floor introuvable, magasin saute."); problemes += 1; continue end
 		if f.CFrame.UpVector.Y < 0.99 then note("! " .. m.Name .. " : Floor incline, magasin saute."); problemes += 1; continue end
 		if f.Size.X > 114 or f.Size.Z > 159 then note(("! %s : Floor %.1f x %.1f plus grand que la salle, magasin saute."):format(m.Name, f.Size.X, f.Size.Z)); problemes += 1; continue end
