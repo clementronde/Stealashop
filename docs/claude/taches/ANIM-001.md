@@ -69,3 +69,6 @@ Note complète : `StealAShop-Art/_Vault/References/roblox-ai/Animation_videos_X_
 - **Retour « arme basse → épaule »** (même vidéo, `…pose_batte_vers_epaule_15ips.jpg`, lecture à 15 i/s, durées reconverties à 30 i/s) : descente 14 images, balayage vers l'extérieur 8, montée de l'avant-bras 6, pose sur l'épaule 6, calage avec dépassement de 1 à 2° puis retour 8. Environ 0,9 s de la main basse à l'épaule. Un arc, pas une ligne droite.
 - **Épéiste « n'importe quel objet »** (`2079585267808125019-1.mp4`) : poses fondées sur la position de la main, pas sur la forme de l'arme ; avant-bras vertical, objet loin du visage. Bon modèle pour 14 armes avec une Grip chacune.
 - Limites : durées estimées à l'œil sur des vidéos compressées (±2 images à 30 i/s) ; aucune vidéo ne donne un angle d'épaule mesuré. Les critères de validation ci-dessus restent la référence.
+
+## Résultat exécutant Studio (10/12, DEV, Edit sans Play)
+Statut : READY_FOR_REVIEW. 3 Animation neuves posées dans ReplicatedStorage/Assets/Animations/Player : ToolIdle_ShipOar, ToolIdle_Machete, ToolIdle_TikiClub (IDs de la tâche). Chacune se charge (KeyframeSequenceProvider : 61 images clés, 2,00 s, boucle, priorité Action). ContractChecker : 3 lignes orange « hors contrat 2.4 », 0 rouge. Place v2065.

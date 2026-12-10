@@ -11,7 +11,7 @@
 -- Si un jour un écran UI_Index_v4 est livré, passer par assets_zoneart_z2_z3.luau.
 --
 -- IMAGE_Z2 / IMAGE_Z3 : « rbxassetid://<ID de l'image> » relevé par relever_image_zoneart.luau (publication par
--- tools/clement/publier_zoneart_z2_z3.ps1) : Decal 111105788286379 -> image 137097338421160 ; Decal 88294692198623 -> image
+-- tools/clement/publier_zoneart_z2_z3.ps1) : Decal 76305972034205 (Z2 v2, republiée le 10/12) -> image 77191378470659 (avant : Decal 111105788286379 -> image 137097338421160) ; Decal 88294692198623 -> image
 -- 132959078478138. Vides, le script ne ferait rien.
 --
 -- DRY_RUN = true : rien n'est écrit. Sauvegarde : ServerStorage/MapBackups/<date>_UI_index_zoneart_avant (copie de
@@ -19,7 +19,7 @@
 -- laissé dans l'UI.
 
 local DRY_RUN = true
-local IMAGE_Z2 = "rbxassetid://137097338421160"
+local IMAGE_Z2 = "rbxassetid://77191378470659"
 local IMAGE_Z3 = "rbxassetid://132959078478138"
 
 local DEV_PLACE_ID = 131580149465482
