@@ -762,6 +762,13 @@ local Features = {
 	UnboxHideOthers = false,
 	-- Cantin (08/12) : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
 	UnboxHideOthersDev = true,
+	-- Cantin (10/12, Supérette : « il y a une étagère juste derrière nous », l'ouverture vue de trop près) : quand le rayon
+	-- d'en face bouche la caméra de l'ouverture ou de la révélation chez l'ouvreur, elle prend un angle dégagé (plus haut,
+	-- puis le long de l'allée), sans rien rendre transparent (Reveal/AisleCamera, Config/Reveal.AisleCamera). Local. Lu au
+	-- début de chaque cinématique. Interrupteur PROD (partout) : false (règle C2) ; false = la caméra d'avant, exactement.
+	UnboxAisleCamera = false,
+	-- Cantin (10/12) : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
+	UnboxAisleCameraDev = true,
 	-- L-601 (Clément 02/12 : « la boîte doit être proportionnelle à l'item ») : avec l'espacement v2 (UnboxSpacingV2), le
 	-- colis grossi de l'ouverture vise la taille de l'objet qui en sort (plus grand côté à sa taille de révélation ×
 	-- Config/Unbox.New.BoxFit.Ratio), jamais plus gros qu'avant ni plus petit que le colis du rayon (Reveal/Unbox.growTarget).

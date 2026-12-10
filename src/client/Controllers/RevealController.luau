@@ -93,6 +93,16 @@ local Card: any = (function(): any
 	local ok, result = pcall(require, module :: any)
 	return if ok and type(result) == "table" then result else nil
 end)()
+-- Cantin 10/12 (Features.UnboxAisleCamera / UnboxAisleCameraDev, Config/Reveal.AisleCamera) : caméra de l'ouvreur
+-- dans une allée serrée (Reveal/AisleCamera, voir aisleTarget). Module absent (arbre d'un banc) : comme avant.
+local AisleCamera: any = (function(): any
+	local module = RevealFolder:FindFirstChild("AisleCamera")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 local function cardV2(): boolean
 	if Card == nil then
 		return false
@@ -275,6 +285,7 @@ local EVENT_SHELF_TAG = "EventShelf"
 local UP = Vector3.new(0, 1, 0)
 
 local scenes: { [string]: Scene } = {}
+local aisleMemos: { [any]: any } = setmetatable({}, { __mode = "k" }) :: any -- Cantin 10/12 : Reveal/AisleCamera, par scène
 local order: { string } = {}
 local started, finished, skipped, doneSent = 0, 0, 0, 0
 local picksStarted, picksFinished = 0, 0 -- L-604 : scènes de crochetage (RevealPick), comptées à part des cinématiques
@@ -949,9 +960,47 @@ local function anchorFrame(scene: Scene): CFrame
 	return scene.base
 end
 
+-- Cantin 10/12 (Features.UnboxAisleCamera, Reveal/AisleCamera) : allée serrée, la caméra de l'ouvreur prend un angle
+-- dégagé au lieu de se coller au rayon d'en face ; nil (coupé, vue dégagée, rien de mieux) : la caméra d'avant.
+local function aisleTarget(scene: Scene, stage: string, focus: Vector3?, from: Vector3?, scale: number): CFrame?
+	if AisleCamera == nil or scene.unbox == nil then
+		return nil
+	end
+	local memo = aisleMemos[scene]
+	if memo == nil then
+		memo = AisleCamera.New()
+		aisleMemos[scene] = memo
+	end
+	if not memo.on then
+		return nil
+	end
+	if focus == nil or from == nil then
+		focus, from = AisleCamera.UnboxAim(scene.unbox, UnboxConfig.New)
+	end
+	if focus == nil or from == nil then
+		return nil
+	end
+	local cam = UnboxConfig.New.Camera
+	local ok, spot = pcall(AisleCamera.Spot, memo, {
+		stage = stage,
+		focus = focus,
+		from = from,
+		scale = scale,
+		store = scene.store,
+		exclude = { fxFolder() },
+		room = cam.Room or 1.2,
+		margin = cam.Margin or 0.6,
+		now = os.clock(),
+	})
+	if ok and typeof(spot) == "Vector3" then
+		return CFrame.lookAt(spot, focus)
+	end
+	return nil
+end
+
 local function cameraTarget(scene: Scene): CFrame
 	if scene.unbox and scene.stage == "Unbox" then
-		return Unbox.CameraTarget(scene.unbox)
+		return aisleTarget(scene, "Unbox", nil, nil, 1) or Unbox.CameraTarget(scene.unbox)
 	end
 	local s = math.max(if scene.fired.Reveal then scene.shownScale else scene.startScale, Reveal.Camera.MinScale)
 	local anchor = anchorFrame(scene)
@@ -972,6 +1021,10 @@ local function cameraTarget(scene: Scene): CFrame
 	end
 	local look = base + UP * (height * CAM.LookHeight)
 	local from = base + scene.aisle * (CAM.Distance * s) + UP * (CAM.Height * s)
+	local aisle = aisleTarget(scene, "Reveal", look, from, s) -- Cantin 10/12 : allée serrée (nil : comme avant)
+	if aisle then
+		return aisle
+	end
 	if scene.unbox then
 		from = Unbox.Clear(scene.unbox, from, look) -- L-234 : jamais dans un mur ni derrière un rayon
 	end
