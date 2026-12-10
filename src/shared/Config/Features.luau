@@ -1968,6 +1968,19 @@ local Features = {
 	WitnessPasserby = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	WitnessPasserbyDev = true,
+	-- Cantin 10/12 au soir : « Dans les nouvelles maps, quand on tape une vitre et que ça met police arrive dans 8, 7, 6…
+	-- il y a personne qui vient pour prendre une photo et appeler la police. Donc la police n'arrive jamais. » (seule la
+	-- zone 1 a des témoins de Clément). Témoins de secours, en attendant les vrais : au démarrage de WitnessService (et
+	-- quand un magasin PNJ apparaît plus tard), chaque magasin PNJ du couloir (StoreId posé par StoreHeistService) qu'aucun
+	-- témoin ne regarde reçoit une copie d'un témoin de Clément (un NPC_Witness_* avec CallPolice de la map, sinon de
+	-- ReplicatedStorage/Assets), nommée NPC_Witness_Z<n>_0<k> (numéro libre), WatchedStore = ce magasin, posée sur le point
+	-- du WitnessPaths de sa zone le plus proche de la vitrine ; ensuite c'est un témoin comme les autres. Un vrai témoin de
+	-- Clément qui regarde ce magasin (au démarrage, ou posé plus tard) : pas de copie, ou la copie est retirée. Aucun témoin
+	-- modèle nulle part : rien (une ligne d'avertissement). Lu au démarrage (pas dans LiveFeatures.Hot). Éteint en PROD
+	-- (décision C2 : pas encore de test humain) ; false = comme avant, exactement.
+	WitnessFallback = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	WitnessFallbackDev = true,
 	-- Cantin 09/12 (« victime d'abord », enquête sur le vol entre joueurs) : après un dépôt d'objet volé, la sauvegarde de
 	-- la victime est écrite et confirmée (Profile.LastSavedData sans l'objet) avant celle du voleur ; écriture ratée :
 	-- nouveaux essais espacés ; victime partie : le voleur tout de suite ; vols proches : un joueur n'est écrit qu'une fois

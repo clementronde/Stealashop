@@ -101,6 +101,17 @@
 --      Walk seulement) est un passant seulement : il se balade (point 1), n'a jamais de magasin (WatchedStore ignoré), donc
 --      ni « ? », ni regard, ni appel, ni photo, ni fuite ; il n'est ni une apparence du déguisement (GetZone) ni le point
 --      d'arrivée d'une dénonciation (Denounce). Aucun membre du rig n'est cherché (ni ici ni ailleurs dans ce service).
+--  12. Témoins de secours (Cantin 10/12 au soir : « la police n'arrive jamais » dans les zones 2 à 6, sans témoin de Clément ;
+--      Features.WitnessFallback / WitnessFallbackDev, coupé : comme avant). Au démarrage, et quand un magasin PNJ apparaît
+--      plus tard (tag NPCStore), chaque magasin du couloir (attribut StoreId posé par StoreHeistService) qu'aucun témoin
+--      ne regarde reçoit une copie du témoin modèle : la copie intacte (prise avant sa mise en jeu) du premier témoin de
+--      la map dont le dossier Animations a CallPolice, sinon un tel NPC_Witness_* de ReplicatedStorage/Assets. La copie
+--      est nommée NPC_Witness_Z<n>_<kk> (premier numéro libre), WatchedStore = le magasin, rangée dans le dossier
+--      Witnesses de la zone (créé pour la partie s'il manque) sous laquelle est son WitnessPaths, et posée debout sur le
+--      point de ce circuit le plus proche de la vitrine, tournée vers elle (HipHeight + moitié du HumanoidRootPart
+--      au-dessus du point, comme Services/PasserbyService). Ensuite elle vit comme un témoin de Clément (points 1 à 10).
+--      Un vrai témoin NPC_Witness_* posé plus tard dans la map est pris en charge ; s'il regarde un magasin qui a une
+--      copie de secours, la copie est retirée. Aucun témoin modèle : rien, une ligne d'avertissement.
 --   La vitre se répare comme avant (chrono de police de WindowService, Balance.Window.BreakTimer, inchangé).
 --
 -- Un témoin sans WatchedStore, ou dont le magasin est introuvable parmi les modèles taggés NPCStore de la
@@ -351,6 +362,11 @@ end
 -- complet, comme avant). Il se balade (Idle, Walk) ; aucun magasin regardé, donc ni « ? », ni appel, ni photo, ni fuite.
 local function passerbyOn(): boolean
 	return Features ~= nil and (Features.WitnessPasserby == true or (Features.WitnessPasserbyDev == true and IS_DEV))
+end
+
+-- Point 12 (Cantin 10/12 au soir) : témoins de secours, Features.WitnessFallback (partout) ou WitnessFallbackDev (jeu DEV).
+local function fallbackOn(): boolean
+	return Features ~= nil and (Features.WitnessFallback == true or (Features.WitnessFallbackDev == true and IS_DEV))
 end
 
 local function isPasserby(model: Model): boolean
@@ -1638,7 +1654,9 @@ end
 -- Nuit (L-117 point 2) --------------------------------------------------------------------------------
 
 -- La nuit, les témoins ne sont pas là (Clément) : retirés du jeu, remis à leur place à l'aube.
+local nightNow = false -- point 12 : une copie de secours posée la nuit est retirée du jeu comme les autres
 local function setNight(night: boolean)
+	nightNow = night
 	local now = os.clock()
 	local changed = 0 -- a269g (Play f81f) : la ligne seulement au vrai passage (pas à chaque phase Warning)
 	for _, w in witnesses do
@@ -1808,15 +1826,21 @@ local function findStore(name: string): Model?
 	return nil
 end
 
--- Les points du circuit du témoin : Attachments WitnessPath_NN du WitnessPaths le plus proche au-dessus
--- de lui, dans l'ordre des numéros (et ce dossier WitnessPaths, a269c).
-local function pathOf(model: Model): ({ Vector3 }, Instance?)
-	local parent = model.Parent
-	local paths: Instance? = nil
-	while parent and parent ~= Workspace and paths == nil do
-		paths = parent:FindFirstChild(PATHS_NAME)
+-- Le WitnessPaths le plus proche au-dessus de `inst`, et le dossier où il est rangé (point 12 : la zone).
+local function pathsAbove(inst: Instance): (Instance?, Instance?)
+	local parent = inst.Parent
+	while parent and parent ~= Workspace do
+		local paths = parent:FindFirstChild(PATHS_NAME)
+		if paths then
+			return paths, parent
+		end
 		parent = parent.Parent
 	end
+	return nil, nil
+end
+
+-- Les points d'un WitnessPaths (Attachments WitnessPath_NN), dans l'ordre des numéros.
+local function pointsOf(paths: Instance?): { Vector3 }
 	type Point = { number: number, position: Vector3 }
 	local points: { Point } = {}
 	if paths then
@@ -1835,7 +1859,14 @@ local function pathOf(model: Model): ({ Vector3 }, Instance?)
 	for _, point in points do
 		table.insert(list, point.position)
 	end
-	return list, paths
+	return list
+end
+
+-- Les points du circuit du témoin : Attachments WitnessPath_NN du WitnessPaths le plus proche au-dessus
+-- de lui, dans l'ordre des numéros (et ce dossier WitnessPaths, a269c).
+local function pathOf(model: Model): ({ Vector3 }, Instance?)
+	local paths = pathsAbove(model)
+	return pointsOf(paths), paths
 end
 
 -- Zone du témoin : celle de son magasin, sinon celle de son nom (NPC_Witness_Z<n>_…), sinon 1.
@@ -2007,6 +2038,271 @@ local function add(model: Model)
 	end
 end
 
+-- Témoins de secours (point 12, Cantin 10/12 au soir) ------------------------------------------------------
+
+local STORE_ID_ATTRIBUTE = "StoreId" -- posé par StoreHeistService sur chaque magasin du couloir qu'il gère
+local WITNESSES_FOLDER = "Witnesses" -- Map/Zone_<n>/Witnesses (Contract/Models)
+local ASSETS_NAME = "Assets" -- ReplicatedStorage/Assets
+
+local fallbackTemplate: Model? = nil -- copie intacte du témoin modèle (hors du jeu)
+local fallbackOf: { [Model]: Model } = {} -- magasin → sa copie de secours
+local fallbackModels: { [Instance]: boolean } = {} -- les copies de secours (pas des témoins de Clément)
+local usedNames: { [string]: boolean } = {} -- noms NPC_Witness_* déjà pris
+
+local function isWitnessModel(inst: Instance): boolean
+	return inst:IsA("Model")
+		and string.sub(inst.Name, 1, #WITNESS_PREFIX) == WITNESS_PREFIX
+		and inst:FindFirstChildOfClass("Humanoid") ~= nil
+end
+
+-- Un témoin modèle : un témoin complet (CallPolice dans son dossier Animations) avec son HumanoidRootPart.
+local function canBeTemplate(model: Model): boolean
+	local folder = AnimPlayer.modelFolder(model)
+	local root = model:FindFirstChild("HumanoidRootPart")
+	return folder ~= nil and folder:FindFirstChild(CALL_ANIM) ~= nil and root ~= nil and root:IsA("BasePart")
+end
+
+-- Une copie intacte de `model`, ou nil (Archivable coupé, HumanoidRootPart pas copié).
+local function pristineCopy(model: Model): Model?
+	local ok, copy = pcall(function(): Instance?
+		return model:Clone()
+	end)
+	if not ok or copy == nil then
+		return nil
+	end
+	local inst = copy :: Instance
+	local root = inst:FindFirstChild("HumanoidRootPart")
+	if not inst:IsA("Model") or root == nil or not root:IsA("BasePart") then
+		inst:Destroy()
+		return nil
+	end
+	return inst :: Model
+end
+
+-- Repli : un témoin complet rangé dans ReplicatedStorage/Assets (par son préfixe de nom, où qu'il soit dedans).
+local function assetTemplate(): Model?
+	local assets = ReplicatedStorage:FindFirstChild(ASSETS_NAME)
+	if assets == nil then
+		return nil
+	end
+	for _, inst in assets:GetDescendants() do
+		if isWitnessModel(inst) and canBeTemplate(inst :: Model) then
+			local copy = pristineCopy(inst :: Model)
+			if copy then
+				return copy
+			end
+		end
+	end
+	return nil
+end
+
+-- NPC_Witness_Z<zone>_<kk> : le premier numéro libre (01, 02…).
+local function freeName(zone: number): string
+	local k = 1
+	while true do
+		local name = string.format("%s_Z%d_%02d", WITNESS_PREFIX, zone, k)
+		if not usedNames[name] then
+			usedNames[name] = true
+			return name
+		end
+		k += 1
+	end
+end
+
+-- Le témoin suivi de ce modèle, ou nil.
+local function witnessOf(model: Instance): WitnessNpc?
+	for _, w in witnesses do
+		if w.model == model then
+			return w
+		end
+	end
+	return nil
+end
+
+-- La copie de secours de `store` quitte le jeu.
+local function retireFallback(store: Model, reason: string)
+	local copy: Model? = fallbackOf[store]
+	if copy == nil then
+		return
+	end
+	fallbackOf[store] = nil
+	local w = witnessOf(copy)
+	if w then
+		remove(w, reason)
+	end
+	fallbackModels[copy] = nil
+	copy:Destroy()
+end
+
+-- Une copie de secours pour `store` s'il est un magasin du couloir qu'aucun témoin ne regarde.
+local function ensureFallback(store: Model)
+	local template = fallbackTemplate
+	local existing: Model? = fallbackOf[store]
+	if template == nil or existing ~= nil or not inMap(store) then
+		return
+	end
+	if type(store:GetAttribute(STORE_ID_ATTRIBUTE)) ~= "string" then
+		return -- pas un magasin du couloir géré par StoreHeistService (ancien magasin, copie de travail)
+	end
+	local watchers = byStore[store]
+	if watchers and #watchers > 0 then
+		return
+	end
+	local zone = store:GetAttribute(ZONE_ATTRIBUTE)
+	if type(zone) ~= "number" or zone < 1 or zone > #Zones or zone % 1 ~= 0 then
+		return
+	end
+	local paths, zoneFolder = pathsAbove(store)
+	local points = pointsOf(paths)
+	if zoneFolder == nil or #points == 0 then
+		warnOnce(`fallback:{store:GetFullName()}`, `{store.Name} : aucun circuit {PATHS_NAME}/WitnessPath_NN au-dessus du magasin : pas de témoin de secours`)
+		return
+	end
+	local window = windowPosition(store)
+	local spot, best = points[1], math.huge
+	for _, point in points do
+		local distance = flat(point - window).Magnitude
+		if distance < best then
+			spot, best = point, distance
+		end
+	end
+	local copy = template:Clone()
+	local root = copy:FindFirstChild("HumanoidRootPart") :: BasePart
+	local humanoid = copy:FindFirstChildOfClass("Humanoid")
+	copy.Name = freeName(zone)
+	copy:SetAttribute(WATCHED_ATTRIBUTE, store.Name)
+	-- Debout sur le point (au sol), tourné vers la vitrine (comme PasserbyService.spawnOne).
+	local center = spot + Vector3.new(0, (if humanoid then humanoid.HipHeight else 0) + root.Size.Y / 2, 0)
+	local look = flat(window - center)
+	local facing = if look.Magnitude > 1e-3 then look.Unit else Vector3.new(0, 0, -1)
+	copy:PivotTo(CFrame.lookAt(center, center + facing) * root.CFrame:ToObjectSpace(copy:GetPivot()))
+	local folder = zoneFolder:FindFirstChild(WITNESSES_FOLDER)
+	if folder == nil then
+		local created = Instance.new("Folder")
+		created.Name = WITNESSES_FOLDER
+		created.Parent = zoneFolder
+		folder = created
+	end
+	fallbackModels[copy] = true
+	copy.Parent = folder
+	add(copy)
+	local w = witnessOf(copy)
+	if w == nil then
+		fallbackModels[copy] = nil
+		copy:Destroy()
+		return
+	end
+	-- WatchedStore donne le magasin par son nom : deux magasins de ce nom dans la map, c'est bien celui-ci.
+	local found = w.store
+	if found ~= store then
+		local list = if found then byStore[found] else nil
+		local at = if list then table.find(list, w) else nil
+		if list and at then
+			table.remove(list, at)
+		end
+		w.store = store
+		w.zone = zoneOf(copy, store)
+		local mine = byStore[store]
+		if mine == nil then
+			mine = {}
+			byStore[store] = mine
+		end
+		table.insert(mine, w)
+	end
+	fallbackOf[store] = copy
+	log(`témoin de secours {copy.Name} pour {store.Name} (zone {zone}), posé sur le circuit à {math.floor(best + 0.5)} studs de la vitrine`)
+	if nightNow then
+		setNight(true) -- la nuit, retiré du jeu comme les autres
+	end
+end
+
+local function safeEnsure(store: Model)
+	local ok, err = pcall(ensureFallback :: any, store)
+	if not ok then
+		warnOnce(`fallback-error:{store:GetFullName()}`, `{store.Name} : témoin de secours non posé : {err}`)
+	end
+end
+
+-- Un magasin PNJ apparu plus tard : dès que StoreHeistService lui a donné son StoreId.
+local function onStoreAdded(inst: Instance)
+	if not inst:IsA("Model") then
+		return
+	end
+	local store = inst :: Model
+	if type(store:GetAttribute(STORE_ID_ATTRIBUTE)) == "string" then
+		safeEnsure(store)
+		return
+	end
+	local connection: RBXScriptConnection? = nil
+	connection = store:GetAttributeChangedSignal(STORE_ID_ATTRIBUTE):Connect(function()
+		if type(store:GetAttribute(STORE_ID_ATTRIBUTE)) == "string" then
+			if connection then
+				connection:Disconnect()
+			end
+			safeEnsure(store)
+		end
+	end)
+end
+
+-- Un vrai témoin posé plus tard dans la map : pris en charge ; il remplace la copie de secours de son magasin.
+local function onDescendantAdded(inst: Instance)
+	if fallbackModels[inst] or not isWitnessModel(inst) or not inMap(inst) or witnessOf(inst) ~= nil then
+		return -- une copie de secours, un témoin déjà suivi (remis à l'aube), ou pas un témoin
+	end
+	local model = inst :: Model
+	usedNames[model.Name] = true
+	task.defer(function()
+		if not inMap(model) or witnessOf(model) ~= nil then
+			return
+		end
+		local ok, err = pcall(add :: any, model)
+		if not ok then
+			warn(`[WitnessService] {model:GetFullName()} : témoin non pris en charge : {err}`)
+			return
+		end
+		local w = witnessOf(model)
+		local store = if w then w.store else nil
+		if store and fallbackOf[store] then
+			retireFallback(store, `{model.Name}, témoin de Clément, regarde {store.Name}`)
+		end
+		if w and nightNow then
+			setNight(true)
+		end
+	end)
+end
+
+-- Au démarrage (après la prise en charge des témoins de la map) : les copies de secours et l'écoute de la suite.
+-- false : aucun témoin modèle, rien n'est fait.
+local function startFallback(): boolean
+	if fallbackTemplate == nil then
+		fallbackTemplate = assetTemplate()
+	end
+	if fallbackTemplate == nil then
+		warn(`[WitnessService] témoins de secours : aucun témoin {WITNESS_PREFIX}_* avec {CALL_ANIM} dans la map ni dans ReplicatedStorage/{ASSETS_NAME} : aucune copie (Features.WitnessFallback)`)
+		return false
+	end
+	for _, inst in CollectionService:GetTagged(STORE_TAG) do
+		if inst:IsA("Model") then
+			safeEnsure(inst :: Model)
+		end
+	end
+	-- Accès protégés : les faux Roblox des bancs n'ont pas tous ces signaux.
+	pcall(function()
+		CollectionService:GetInstanceAddedSignal(STORE_TAG):Connect(function(inst: Instance)
+			task.defer(onStoreAdded, inst) -- après StoreHeistService (StoreId), qui écoute le même signal
+		end)
+		CollectionService:GetInstanceRemovedSignal(STORE_TAG):Connect(function(inst: Instance)
+			if inst:IsA("Model") and fallbackOf[inst :: Model] then
+				retireFallback(inst :: Model, "magasin retiré")
+			end
+		end)
+	end)
+	pcall(function()
+		Workspace.DescendantAdded:Connect(onDescendantAdded)
+	end)
+	return true
+end
+
 -- API --------------------------------------------------------------------------------------------
 
 local NO_WITNESS: { WitnessNpc } = {}
@@ -2166,20 +2462,23 @@ function WitnessService.Denounce(store: Model, players: { Player }): { PoliceCha
 end
 
 function WitnessService.Start()
+	local fallback = fallbackOn() -- point 12
 	for _, descendant in Workspace:GetDescendants() do
-		if
-			descendant:IsA("Model")
-			and string.sub(descendant.Name, 1, #WITNESS_PREFIX) == WITNESS_PREFIX
-			and descendant:FindFirstChildOfClass("Humanoid") ~= nil
-			and inMap(descendant)
-		then
+		if isWitnessModel(descendant) and inMap(descendant) then
+			if fallback then
+				usedNames[descendant.Name] = true
+				if fallbackTemplate == nil and canBeTemplate(descendant :: Model) then
+					fallbackTemplate = pristineCopy(descendant :: Model) -- avant sa mise en jeu (add)
+				end
+			end
 			local ok, err = pcall(add :: any, descendant)
 			if not ok then
 				warn(`[WitnessService] {descendant:GetFullName()} : témoin non pris en charge : {err}`)
 			end
 		end
 	end
-	if #witnesses == 0 then
+	local fallbackReady = fallback and startFallback()
+	if #witnesses == 0 and not fallbackReady then
 		log("aucun témoin NPC_Witness_* dans la map : rien à faire (L-111)")
 		return
 	end
@@ -2193,6 +2492,13 @@ function WitnessService.Start()
 		end
 	end
 	log(`{#witnesses} témoin(s), dont {watching} qui regardent un magasin{if passersby > 0 then ` et {passersby} passant(s) seulement (L-656)` else ""}`)
+	if fallbackReady then
+		local copies = 0
+		for _ in fallbackOf do
+			copies += 1
+		end
+		log(`témoins de secours : {copies} copie(s) de {(fallbackTemplate :: Model).Name} pour les magasins sans témoin`)
+	end
 
 	WindowService.OnHit(function(player: Player, _windowId: string, kind: WindowService.WindowKind, model: Model, _damage: number)
 		if kind == "NPC" then
