@@ -817,6 +817,22 @@ local Features = {
 	UnboxRevealGrow = false,
 	-- L-706 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
 	UnboxRevealGrowDev = true,
+	-- L-725 (Clément 10/12 : « tu gardes les animations de scie, etc. Tu les mets de côté. Juste, il nous faut une
+	-- animation où le mec ouvre le colis. Et ensuite, on a l'animation du colis […] où le colis s'excite, grandit, etc.
+	-- jusqu'à la taille annoncée. Et après ça, donc le colis s'ouvre. Et après, il y a les index qui défilent. Donc en noir,
+	-- les items sont en noir […] jusqu'à arriver au bon objet où il est tombé. Donc au début c'est juste la luck qui
+	-- augmente et après quand le colis est ouvert et qu'il y a les objets, là c'est une chance sur nanana qui monte. » ;
+	-- V0 validée par Cantin le 10/12 au soir) : à l'ouverture d'un colis, plus d'actions d'outils (Unbox_Hammer, Unbox_Saw…
+	-- gardées, pas jouées) : une seule animation Unbox_Open (ANIM-003) ; à son marqueur Impact, le colis grandit par étapes
+	-- jusqu'à sa taille annoncée (une rareté du plan par étape) pendant que seule la luck monte ; puis il s'ouvre et les
+	-- objets défilent en noir jusqu'à l'objet gagné, avec le « 1 IN N » qui monte ; l'objet gagné se révèle en couleur.
+	-- Décoratif et local : plan, rareté, luck et cote du serveur (Config/Unbox.New.OpenSequence, Shared/UnboxPlan,
+	-- Controllers/Reveal/Unbox). Unbox_Open absente : l'ouverture d'aujourd'hui (une ligne d'avertissement). La scène de
+	-- crochetage (LockpickOnOpen) garde ses gestes. Lu à chaque ouverture (Config/LiveFeatures.Hot). Interrupteur PROD
+	-- (partout) : false (règle C2, test T-685) ; false = l'ouverture d'aujourd'hui, exactement.
+	UnboxOpenSequence = false,
+	-- L-725 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
+	UnboxOpenSequenceDev = true,
 	-- Cantin (08/12, « cacher le vigile, et éventuellement les autres joueurs, en local pour la personne qui a
 	-- l'animation d'ouverture ») : pendant sa cinématique d'ouverture (HUD masqué, jusqu'à Land), l'ouvreur ne voit plus
 	-- les vigiles (lampe et cône compris), les autres joueurs ni les témoins proches ; tout est rendu à la fin ; un vigile

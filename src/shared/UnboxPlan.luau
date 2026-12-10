@@ -114,6 +114,95 @@ function UnboxPlan.chargeMax(): number
 	return best / speed()
 end
 
+-- L-725 (Clément 10/12, V0 validée par Cantin le 10/12 au soir) : interrupteur Features.UnboxOpenSequence (partout) ou
+-- UnboxOpenSequenceDev (jeu DEV seulement) : la séquence d'ouverture de Clément (Config/Unbox.New.OpenSequence) : une
+-- seule action, Unbox_Open, puis le colis grandit par étapes (une rareté du plan par étape) jusqu'à sa taille annoncée,
+-- puis l'éclatement et la suite d'avant. Le plan du serveur ne change pas (mêmes raretés, même luck, même cote).
+function UnboxPlan.openSequence(): boolean
+	return featureOn("UnboxOpenSequence")
+end
+
+-- L-725 : la seule action de la séquence (Unbox_Open ; Duration et Impacts : repli codé).
+function UnboxPlan.openAction(): Action
+	return New.OpenSequence.Action
+end
+
+-- L-725 : nombre d'étapes de croissance d'un plan de `count` actions : une par action, au plus Unbox.RevealVfx.Steps
+-- (le nombre d'étapes de VFX-005), au moins 1.
+function UnboxPlan.swellStages(count: number): number
+	local cap = math.max(math.floor(Unbox.RevealVfx.Steps), 1)
+	return math.clamp(math.floor(count), 1, cap)
+end
+
+-- L-725 : écart (s) entre deux étapes de croissance (Unbox.RevealVfx.StepGap, la durée d'un ressort de VFX-005).
+function UnboxPlan.swellGap(): number
+	return math.max(Unbox.RevealVfx.StepGap, 0) / speed()
+end
+
+-- L-725 : action du plan dont la rareté est montrée à l'étape `stage` (sur `stages`) : les actions sont réparties sur les
+-- étapes, la dernière étape montre la dernière action (la rareté où le colis finit, celle d'avant le coup final).
+function UnboxPlan.swellStep(plan: Plan, stage: number, stages: number): number
+	local n = math.max(#plan.Steps, 1)
+	return math.clamp(math.ceil(math.clamp(stage, 0, stages) * n / math.max(stages, 1) - 1e-9), 1, n)
+end
+
+-- L-725 : améliorations du plan (la rareté montrée change d'une action à la suivante) : la taille annoncée du colis en
+-- compte une UpgradeGrow chacune, comme avant.
+function UnboxPlan.swellUpgrades(plan: Plan): number
+	local first = plan.Steps[1]
+	local previous = if first then first.Rarity else nil
+	local n = 0
+	for _, step in plan.Steps do
+		if step.Rarity ~= previous then
+			n += 1
+			previous = step.Rarity
+		end
+	end
+	return n
+end
+
+-- L-725 : luck réelle montrée après l'étape `stage` (sur `stages`) : de ×1 (sans gains des coups) ou de la base (avec) à
+-- la même arrivée qu'avant, atteinte à la dernière étape : plan.Luck, ou base × (1 + tous les gains des coups).
+function UnboxPlan.swellLuck(plan: Plan, stage: number, stages: number): number
+	local n = math.max(stages, 1)
+	local s = math.clamp(stage, 0, n)
+	local base = plan.Luck or 1
+	local hits = plan.Hits
+	if hits ~= nil then
+		return UnboxPlan.hitsFinal(base, hits, UnboxPlan.hitsUpTo(#hits, s, n))
+	end
+	return base ^ (s / n)
+end
+
+-- L-725 : échelle du colis `t` s après le début de la croissance (étape i de (i − 1) × gap à i × gap, `stages` étapes) :
+-- chaque étape monte d'un cran (en logarithme) de 1 vers `target`, jusqu'à cran × `bounce` à mi-étape, puis revient sur
+-- le cran ; avant : 1 ; après la dernière : `target`.
+function UnboxPlan.swellScale(target: number, t: number, stages: number, gap: number, bounce: number): number
+	local n = math.max(math.floor(stages), 1)
+	local goal = math.max(target, 1e-3)
+	if t < 0 then
+		return 1
+	end
+	if gap <= 0 or t >= n * gap then
+		return goal
+	end
+	local function notch(i: number): number
+		return goal ^ (math.clamp(i, 0, n) / n)
+	end
+	local function ease(x: number): number
+		local c = math.clamp(x, 0, 1)
+		return (1 - math.cos(math.pi * c)) / 2
+	end
+	local i = math.clamp(math.floor(t / gap) + 1, 1, n)
+	local u = (t - (i - 1) * gap) / gap
+	local from, to = notch(i - 1), notch(i)
+	local peak = to * math.max(bounce, 1)
+	if u < 0.5 then
+		return from + (peak - from) * ease(u * 2)
+	end
+	return peak + (to - peak) * ease(u * 2 - 1)
+end
+
 function UnboxPlan.boxClimbs(): boolean
 	return featureOn("UnboxBoxClimb")
 end
@@ -1410,7 +1499,22 @@ function UnboxPlan.longest(rarity: string, sizeClass: string, count: number?): n
 	local maxSeconds: any = Reveal.MaxSeconds
 	local budget: number = (maxSeconds[sizeClass] or maxSeconds.Small) - Reveal.Fallback.OpenEnd
 	local tail = New.AfterReveal + math.max(budget, UnboxPlan.tailTime(sizeClass) - New.AfterReveal)
-	return New.Intro + (n - 1) * (step + move) + move + final + afterBurst(rarity, true) + tail
+	local total = New.Intro + (n - 1) * (step + move) + move + final + afterBurst(rarity, true) + tail
+	if UnboxPlan.openSequence() then
+		-- L-725 : la séquence (Unbox_Open coupée à ActionMaxFactor, puis les étapes de croissance) ; le plus long des deux,
+		-- pour qu'un client dont l'animation manque (l'ouverture d'avant) tienne aussi dans le plafond.
+		local open = UnboxPlan.actionLimit(UnboxPlan.openAction())
+		total = math.max(total, New.Intro + open + UnboxPlan.swellStages(n) * UnboxPlan.swellGap() + afterBurst(rarity, true) + tail)
+	end
+	return total
+end
+
+-- L-725 : instant de la révélation (s depuis RevealStarted) d'un plan joué par la séquence aux durées de repli : Intro,
+-- Unbox_Open jusqu'à son Impact, les étapes de croissance, puis l'éclatement et la suite d'avant.
+function UnboxPlan.sequenceRevealAt(plan: Plan, rarity: string): number
+	local open = UnboxPlan.openAction()
+	local impacts = open.Impacts
+	return New.Intro + UnboxPlan.actionTime(open) * (impacts[1] or 1) + UnboxPlan.swellStages(#plan.Steps) * UnboxPlan.swellGap() + afterBurst(rarity)
 end
 
 -- Plafond du serveur (fin de la phase sans RevealDone) et plafond du client (la scène saute à sa fin), pour une
