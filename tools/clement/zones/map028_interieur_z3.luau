@@ -258,7 +258,7 @@ local function lireSlots(store, inv)
 	for k = 1, 10 do
 		local a = store:FindFirstChild(string.format("ShelfSlot_%02d", k), true)
 		if a and a:IsA("Attachment") then
-			local p = inv:PointToObjectSpace(a.WorldPosition)
+			local p = (inv * a.WorldPosition)
 			t[k] = { id = k, att = a, x = p.X, y = a.WorldPosition.Y, z = p.Z }
 		end
 	end
@@ -428,7 +428,7 @@ local function mesurer(store, etiquette, ignorer, extras, slotsPlan)
 	local gs = store:FindFirstChild("GuardSpawn", true)
 	local ok, nbSlotsOk = true, 0
 	if gs then
-		local p = G.inv:PointToObjectSpace(gs.WorldPosition)
+		local p = (G.inv * gs.WorldPosition)
 		local ix, iz, dist = plusProche(G, p.X, p.Z, SEUIL_GARDE, 8)
 		if ix then
 			local reach, n = atteignables(G, ix, iz)
@@ -463,7 +463,7 @@ local function mesurer(store, etiquette, ignorer, extras, slotsPlan)
 		for _, c in gpf:GetChildren() do
 			if c:IsA("BasePart") then
 				n += 1
-				local p = G.inv:PointToObjectSpace(c.Position)
+				local p = (G.inv * c.Position)
 				local ix, iz = celluleDe(G, p.X, p.Z)
 				if G.r[(iz - 1) * G.nx + ix] < SEUIL_GARDE then mal[#mal + 1] = c.Name end
 			end
@@ -724,7 +724,7 @@ end
 -- ================= PILOTE (meme texte dans les deux scripts) =================
 -- Exige : STORES, NOM_MODELE, TITRE, aRanger(store, G) -> liste d'instances a ranger, planDe(store, G) -> plan, cibles[1..10] = {x, z}
 local function refNavire()
-	local nav = trouver("Workspace.Map.Zone_2.STORE_Z2_NavireNord")
+	local z2 = trouver("Workspace.Map.Zone_2"); local nav = z2 and z2:FindFirstChild("STORE_Z2_NavireNord", true)
 	if not nav then note("   (navire de reference introuvable)"); return end
 	local G = grille(nav)
 	local total, libre, garde = G.nx * G.nz, 0, 0
