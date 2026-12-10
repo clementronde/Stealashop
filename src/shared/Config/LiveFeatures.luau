@@ -171,6 +171,8 @@ local LiveFeatures = {
 		SilentFailFixDev = true,
 		ServerLuckKeep = true, -- 09/12 : Shared/ServerLuckKeep.On, à chaque arrêt du serveur et à chaque chargement de profil (serveur seulement)
 		ServerLuckKeepDev = true,
+		ServerLuckStairs = true, -- L-731 : Shared/ServerLuckStairs.On, à chaque demande d'achat (serveur), clic et mise à jour des cartes (client)
+		ServerLuckStairsDev = true,
 		StealSaveVictimFirst = true, -- Cantin 09/12 : PvPService, à chaque dépôt d'un objet volé (serveur seulement)
 		StealSaveVictimFirstDev = true,
 	} ::{ [string]: boolean },
