@@ -2048,6 +2048,14 @@ local Features = {
 	AutoCollectPopHud = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AutoCollectPopHudDev = true,
+	-- L-721 (Clément et Cantin, 10/12) : compte à rebours de la prochaine zone sur le mur NextZoneWall de la zone 6
+	-- (SG_NextZone, Title et Countdown ; Config/NextZone, NextZoneService, NextZoneController). Cantin : « NEW ZONE SOON
+	-- pour l'instant », aucune date tant qu'il n'en a pas confirmé une (clé NextZone_UnixTime de ConfigService). Lu à chaque
+	-- passage (LiveFeatures.Hot). Éteint en PROD (décision C2 : pas encore de test humain) ; false = les textes de Clément
+	-- ne sont jamais touchés.
+	NextZoneCountdown = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	NextZoneCountdownDev = true,
 }
 
 export type Features = typeof(Features)

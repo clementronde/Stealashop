@@ -1117,6 +1117,32 @@ local LeaderboardStatue: ModelSpec = {
 }
 Models.LeaderboardStatue = LeaderboardStatue
 table.insert(Models.List, table.find(Models.List, WeaponShopCounter) or #Models.List + 1, LeaderboardStatue)
+-- L-721 (10/12) : mur de fin de la zone 6, Part grise NextZoneWall (Workspace/Map/Zone_6), SurfaceGui SG_NextZone, deux
+-- TextLabel Title et Countdown, posés par Clément. Trouvé par son nom (pas de tag). NextZoneController (Config/NextZone)
+-- y écrit le compte à rebours de la prochaine zone ; tout est facultatif : sans lui, aucun texte, jamais une erreur.
+local NextZoneWall: ModelSpec = {
+	Key = "NextZoneWall",
+	Label = "mur de la prochaine zone (NextZoneWall)",
+	Category = "Magasins PNJ",
+	Names = { "NextZoneWall" },
+	Class = "BasePart",
+	Parts = {
+		{
+			Name = "SG_NextZone",
+			Class = "SurfaceGui",
+			Optional = true,
+			Note = "facultatif : sans lui, pas de compte à rebours, L-721",
+			Inside = {
+				{ Name = "Title", Class = "TextLabel", Optional = true, Note = "facultatif : « NEW ZONE IN », L-721" },
+				{ Name = "Countdown", Class = "TextLabel", Optional = true, Note = "facultatif : « 7d 00h 00m », L-721" },
+			},
+		},
+	},
+	WarnWhenEmpty = true,
+}
+Models.NextZoneWall = NextZoneWall
+table.insert(Models.List, table.find(Models.List, WeaponShopCounter) or #Models.List + 1, NextZoneWall)
+
 -- a524 (L-466, livré par Clément, v1263) : étoiles de la pose d'un objet sur un présentoir, clonées par GainController
 -- sur le centre de l'objet (Features.DisplayPlaceMoment). Tout est facultatif : sans lui, la pose se fait sans étoiles.
 local DisplayPlaceFx: ModelSpec = {
