@@ -301,7 +301,13 @@ end
 
 -- ======================================================================= pièces qui gêneraient l'approche
 local removed: { [Instance]: boolean } = {}
-for _, op in ops do if op.kind == "destroy" then removed[op.part] = true end end
+-- les pièces retirées, et celles que le script coupe en deux ou raccourcit hors de l'ouverture (O0..O1),
+-- ne gêneront plus le passage ; une MeshPart n'est pas coupée par le script : elle reste comptée
+for _, op in ops do
+	if op.kind == "destroy" or ((op.kind == "split" or op.kind == "trim") and not op.part:IsA("MeshPart")) then
+		removed[op.part] = true
+	end
+end
 -- info = true : on liste sans compter « à voir » (zone qui n'est sur aucun chemin)
 local function approach(zA: number, zB: number, label: string, info: boolean)
 	local lo = Vector3.new(O0, floorTop, math.min(zA, zB))
