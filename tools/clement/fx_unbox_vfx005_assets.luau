@@ -35,23 +35,23 @@ assert(dossierFX, "ReplicatedStorage/Assets/FX absent")
 
 -- ID des Decals publiés (fx_ids.csv), écrits par fx_unbox_vfx005_ids.py ; 0 = pas encore publié
 local DECALS = {
-	Bolt1 = 0, -- FX_UnboxTex_Bolt1
-	Bolt2 = 0, -- FX_UnboxTex_Bolt2
-	ColumnCore = 0, -- FX_UnboxTex_ColumnCore
-	ColumnSoft = 0, -- FX_UnboxTex_ColumnSoft
-	Flare = 0, -- FX_UnboxTex_Flare
-	GlowSoft = 0, -- FX_UnboxTex_GlowSoft
-	GoldBurst = 0, -- FX_UnboxTex_GoldBurst
-	GoldStars4x4 = 0, -- FX_UnboxTex_GoldStars4x4
-	Petals8x8 = 0, -- FX_UnboxTex_Petals8x8
-	RayWave = 0, -- FX_UnboxTex_RayWave
-	RingThin = 0, -- FX_UnboxTex_RingThin
-	Shockwave4x4 = 0, -- FX_UnboxTex_Shockwave4x4
-	SparkStreak = 0, -- FX_UnboxTex_SparkStreak
-	Star4Soft = 0, -- FX_UnboxTex_Star4Soft
-	Star4Thin = 0, -- FX_UnboxTex_Star4Thin
-	Streak = 0, -- FX_UnboxTex_Streak
-	Twinkle4x4 = 0, -- FX_UnboxTex_Twinkle4x4
+	Bolt1 = 135973395497733, -- FX_UnboxTex_Bolt1
+	Bolt2 = 70669991241547, -- FX_UnboxTex_Bolt2
+	ColumnCore = 124974659335241, -- FX_UnboxTex_ColumnCore
+	ColumnSoft = 99888576100408, -- FX_UnboxTex_ColumnSoft
+	Flare = 115765522166802, -- FX_UnboxTex_Flare
+	GlowSoft = 72899754266042, -- FX_UnboxTex_GlowSoft
+	GoldBurst = 130523888667088, -- FX_UnboxTex_GoldBurst
+	GoldStars4x4 = 102433847577911, -- FX_UnboxTex_GoldStars4x4
+	Petals8x8 = 114409944887553, -- FX_UnboxTex_Petals8x8
+	RayWave = 80349548509197, -- FX_UnboxTex_RayWave
+	RingThin = 128976813706361, -- FX_UnboxTex_RingThin
+	Shockwave4x4 = 74751169094627, -- FX_UnboxTex_Shockwave4x4
+	SparkStreak = 114574965303718, -- FX_UnboxTex_SparkStreak
+	Star4Soft = 134631593974040, -- FX_UnboxTex_Star4Soft
+	Star4Thin = 78461223471660, -- FX_UnboxTex_Star4Thin
+	Streak = 111923307974717, -- FX_UnboxTex_Streak
+	Twinkle4x4 = 128433146677703, -- FX_UnboxTex_Twinkle4x4
 }
 -- copies locales du prototype (aperçu dans le LAB seulement)
 local LOCAL = "rbxasset://textures/StealAShopFX/"
