@@ -178,6 +178,17 @@ function PasserbyService.IsEnabled(): boolean
 	return features.Passersby == true or (features.PassersbyDev == true and ProductIds.IsDev == true)
 end
 
+-- Une zone de Passerby.Zones sans Feature suit Passersby seul ; avec Feature (L-705 : PassersbyZ2), il faut aussi
+-- cet interrupteur ou sa variante Dev (jeu DEV et TEST).
+function PasserbyService.IsZoneEnabled(spec: Passerby.ZoneSpec): boolean
+	local name = spec.Feature
+	if name == nil then
+		return true
+	end
+	local features: any = Features
+	return features[name] == true or (features[name .. "Dev"] == true and ProductIds.IsDev == true)
+end
+
 -- Circuit ----------------------------------------------------------------------------------------
 
 -- Les points du circuit WitnessPaths le plus proche au-dessus de `inst`, dans l'ordre des numéros (comme
@@ -602,7 +613,7 @@ local function cartParts(cart: Model): (BasePart?, Attachment?)
 end
 
 -- Une copie de `template` debout sur `at` (au sol), tournée vers `heading`, avec une copie de `cartTemplate` soudée.
-local function spawnOne(template: Model, cartTemplate: Model, at: Vector3, heading: Vector3, label: string): (Model?, Model?)
+local function spawnOne(template: Model, cartTemplate: Model?, at: Vector3, heading: Vector3, label: string): (Model?, Model?)
 	local copy = template:Clone() :: Model? -- nil si Clément a coupé Archivable
 	if copy == nil then
 		return nil, nil
@@ -629,33 +640,38 @@ local function spawnOne(template: Model, cartTemplate: Model, at: Vector3, headi
 	model:PivotTo(rootCFrame * root.CFrame:ToObjectSpace(model:GetPivot()))
 
 	-- Le caddie (L-585) : placé devant les hanches, soudé au HumanoidRootPart, désancré, sans collision ni masse.
-	local cartCopy = cartTemplate:Clone() :: Model?
-	if cartCopy == nil then
-		model:Destroy()
-		return nil, nil
-	end
-	local cart = cartCopy :: Model
-	local cartRoot, anchor = cartParts(cart)
-	if cartRoot == nil or anchor == nil then
-		cart:Destroy()
-		model:Destroy()
-		return nil, nil
-	end
-	cart:PivotTo(root.CFrame * anchor.WorldCFrame:ToObjectSpace(cart:GetPivot()))
-	for _, descendant in cart:GetDescendants() do
-		if descendant:IsA("BasePart") then
-			local part = descendant :: BasePart
-			part.Anchored = false
-			part.CanCollide = false
-			part.Massless = true
+	-- Sans caddie (cartTemplate nil, L-705 : passant pirate de la zone 2) : rien à souder, les deux mains sont libres.
+	local cart: Model? = nil
+	if cartTemplate ~= nil then
+		local cartCopy = cartTemplate:Clone() :: Model?
+		if cartCopy == nil then
+			model:Destroy()
+			return nil, nil
 		end
+		local made = cartCopy :: Model
+		local cartRoot, anchor = cartParts(made)
+		if cartRoot == nil or anchor == nil then
+			made:Destroy()
+			model:Destroy()
+			return nil, nil
+		end
+		made:PivotTo(root.CFrame * anchor.WorldCFrame:ToObjectSpace(made:GetPivot()))
+		for _, descendant in made:GetDescendants() do
+			if descendant:IsA("BasePart") then
+				local part = descendant :: BasePart
+				part.Anchored = false
+				part.CanCollide = false
+				part.Massless = true
+			end
+		end
+		local weld = Instance.new("WeldConstraint")
+		weld.Name = WELD_NAME
+		weld.Part0 = cartRoot
+		weld.Part1 = root
+		weld.Parent = cartRoot
+		made.Parent = model
+		cart = made
 	end
-	local weld = Instance.new("WeldConstraint")
-	weld.Name = WELD_NAME
-	weld.Part0 = cartRoot
-	weld.Part1 = root
-	weld.Parent = cartRoot
-	cart.Parent = model
 
 	for _, state in DISABLED_STATES do
 		humanoid:SetStateEnabled(state, false)
@@ -675,7 +691,7 @@ local function spawnOne(template: Model, cartTemplate: Model, at: Vector3, headi
 	return model, cart
 end
 
-local function spawnZone(spec: Passerby.ZoneSpec, models: Instance, props: Instance)
+local function spawnZone(spec: Passerby.ZoneSpec, models: Instance, props: Instance?)
 	local zone = spec.Zone
 	local count = math.max(math.floor(spec.Count), 0)
 	if count == 0 then
@@ -686,16 +702,21 @@ local function spawnZone(spec: Passerby.ZoneSpec, models: Instance, props: Insta
 		log(`zone {zone} : aucun modèle {Passerby.ModelPrefix}{zone}_NN dans Assets/{Passerby.Folder}/{Passerby.ModelsFolder} : pas de passant`)
 		return
 	end
-	local cartInst = props:FindFirstChild(spec.Cart)
-	if cartInst == nil or not cartInst:IsA("Model") then
-		log(`zone {zone} : caddie {spec.Cart} absent de Assets/{Passerby.Folder}/{Passerby.PropsFolder} : pas de passant`)
-		return
-	end
-	local cartTemplate = cartInst :: Model
-	local cartRoot, anchor = cartParts(cartTemplate)
-	if cartRoot == nil or anchor == nil then
-		log(`zone {zone} : {spec.Cart} sans {Passerby.CartRoot} ou sans son Attachment {Passerby.CartAnchor} : pas de passant`)
-		return
+	-- Sans caddie (spec.Cart nil, L-705) : ni dossier Props, ni caddie à trouver.
+	local cartTemplate: Model? = nil
+	local cartName = spec.Cart
+	if cartName ~= nil then
+		local cartInst = if props then props:FindFirstChild(cartName) else nil
+		if cartInst == nil or not cartInst:IsA("Model") then
+			log(`zone {zone} : caddie {cartName} absent de Assets/{Passerby.Folder}/{Passerby.PropsFolder} : pas de passant`)
+			return
+		end
+		local cartRoot, anchor = cartParts(cartInst :: Model)
+		if cartRoot == nil or anchor == nil then
+			log(`zone {zone} : {cartName} sans {Passerby.CartRoot} ou sans son Attachment {Passerby.CartAnchor} : pas de passant`)
+			return
+		end
+		cartTemplate = cartInst :: Model
 	end
 	local path = circuitOf(zone)
 	if #path < 2 then
@@ -757,7 +778,7 @@ local function spawnZone(spec: Passerby.ZoneSpec, models: Instance, props: Insta
 			warnOnce(`spawn:{label}`, `{label} : pas créé : {err}`)
 		end
 	end
-	log(`zone {zone} : {made} passant(s) avec caddie sur un circuit de {#path} points`)
+	log(`zone {zone} : {made} passant(s){if cartTemplate then " avec caddie" else " sans caddie"} sur un circuit de {#path} points`)
 end
 
 -- API --------------------------------------------------------------------------------------------
@@ -786,11 +807,14 @@ function PasserbyService.Start()
 	local folder = if assets then assets:FindFirstChild(Passerby.Folder) else nil
 	local models = if folder then folder:FindFirstChild(Passerby.ModelsFolder) else nil
 	local props = if folder then folder:FindFirstChild(Passerby.PropsFolder) else nil
-	if models == nil or props == nil then
-		log(`ReplicatedStorage/Assets/{Passerby.Folder}/{Passerby.ModelsFolder} ou /{Passerby.PropsFolder} absent : aucun passant`)
+	if models == nil then
+		log(`ReplicatedStorage/Assets/{Passerby.Folder}/{Passerby.ModelsFolder} absent : aucun passant`)
 		return
 	end
 	for _, spec in Passerby.Zones do
+		if not PasserbyService.IsZoneEnabled(spec) then
+			continue
+		end
 		local ok, err = pcall(spawnZone :: any, spec, models :: Instance, props :: Instance)
 		if not ok then
 			warnOnce(`zone:{spec.Zone}`, `zone {spec.Zone} : {err}`)
