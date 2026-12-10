@@ -176,6 +176,15 @@ local Features = {
 	GuardStoreExitStop = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	GuardStoreExitStopDev = true,
+	-- Cantin (10/12 : « quand on court et qu'on se rapproche de la zone safe, peut-être une seconde juste avant, le vigile
+	-- fait tout d'un coup un demi-tour, alors qu'il devrait suivre jusqu'à la fin ») : un vigile en poursuite dont le point
+	-- visé tombe dans la zone safe (il part de la position estimée du voleur, en avance du retard compensé) ne s'arrête
+	-- plus sur place : il court jusqu'au dernier point hors de la zone safe sur la course du voleur, et abandonne quand le
+	-- joueur y entre vraiment, comme avant (GuardService._SafeLine, même test que l'abandon : Shared/SafeZone). Lu à chaque
+	-- pas (Shared/LiveFeatures). Éteint en PROD (décision C2) ; false = comme avant (arrêt sur place).
+	ChaseToSafeLine = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ChaseToSafeLineDev = true,
 	-- 01/12 (Cantin : « enlève la collision des bots qui se baladent dans la map ») : les joueurs traversent les témoins
 	-- (PNJ qui se promènent dans le couloir ; Npc/NpcAvoid, groupe Witness.Avoid.Group). Éteint en PROD (décision C2).
 	WitnessGhost = false,
