@@ -23,8 +23,16 @@
 #   source    qui l'a dit, où (plan = docs/claude/plan-de-sortie.md)
 #   note      une phrase, reprise telle quelle dans le module et dans le rapport de démarrage
 #
-# --- Exclusions de Cantin (statut « exclu ») : aucune au 10/12 ---
+# --- Exclusions de Cantin (statut « exclu ») ---
 # Exemple : NomDeLaFonction	non	exclu	Cantin 11/12 : « ses mots »	pourquoi, en une phrase
+Traps	non	exclu	Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)	défense de la boutique : après la V1
+NewTraps	non	exclu	Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)	défense de la boutique : après la V1
+CameraRadar	non	exclu	Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)	défense de la boutique : après la V1
+Cameras	non	exclu	Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)	défense de la boutique : après la V1
+ShopGlassThrow	non	exclu	Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)	défense de la boutique : après la V1
+ShopDefenseMark	non	exclu	Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)	défense de la boutique : après la V1
+ShopLockGate	non	exclu	Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)	défense de la boutique : après la V1
+GlassHealthBar	non	exclu	Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)	défense de la boutique : après la V1
 #
 # --- Outils de test (statut « outil », 10/12) : ils suivent le DEV ; Cantin dit lesquels exclure ---
 AdminForceUnbox	-	outil	a527 (Cantin 28/11, pour une vidéo) ; Features	commande d'admin ForceNextUnbox : l'admin choisit l'objet, le poids et la mutation de SON prochain colis ; allumée dans le DEV (AdminForceUnboxDev), donc dans la candidate

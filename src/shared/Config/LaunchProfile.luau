@@ -30,15 +30,15 @@ local LaunchProfile = {
 		TableCommit = "10472808",
 		Exceptions = "tools/ironix/profil-lancement.exceptions.tsv",
 		Plan = "docs/claude/plan-de-sortie.md",
-		BaseCommit = "483da5d3", -- commit sur lequel le script a tourné (le module est dans le suivant)
+		BaseCommit = "85f53a46", -- commit sur lequel le script a tourné (le module est dans le suivant)
 	},
 	-- La règle du profil, dite telle quelle au démarrage.
 	Rule = "DEV moins les exclusions de Cantin (10/12)",
 	-- Empreinte du contenu des profils (FNV-1a 32 bits), recalculée en jeu : un module retouché à la main se voit.
-	Fingerprint = "4973fc58",
+	Fingerprint = "c1c838b4",
 	Profiles = {
 		V1Candidate = {
-			-- Fonctions allumées (252).
+			-- Fonctions allumées (244).
 			On = {
 				"RobuxShop", -- éteinte dans le DEV, allumée sur décision de Cantin (condition : Cantin 07/12 ; plan 3.2)
 				"RobuxShopPreview", -- DEV : RobuxShopPreview = true ; avant : tableau : sans choix, déjà allumée en PROD
@@ -79,10 +79,8 @@ local LaunchProfile = {
 				"FortuneTower", -- DEV : FortuneTower = true ; avant : tableau : sans choix, déjà allumée en PROD
 				"WeeklyChest", -- DEV : WeeklyChest = true ; avant : tableau : sans choix, déjà allumée en PROD
 				"WitnessCrowd", -- DEV : WitnessCrowd = true ; avant : tableau : sans choix, déjà allumée en PROD
-				"Traps", -- DEV : TrapsDev = true ; ÉTAIT NON (tableau : non, « Clément 07/12 : boutique du joueur et défense plus tard ») : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"Quests", -- DEV : Quests = true ; avant : tableau : sans choix, déjà allumée en PROD
 				"Wheel", -- DEV : Wheel = true ; avant : tableau : sans choix, déjà allumée en PROD
-				"NewTraps", -- DEV : NewTrapsDev = true ; ÉTAIT NON (tableau : non, « Clément 07/12 : boutique du joueur et défense plus tard ») : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"HeistPartnerBonus", -- DEV : HeistPartnerBonus = true ; avant : tableau : sans choix, déjà allumée en PROD
 				"UiAttrFx", -- DEV : UiAttrFx = true ; avant : tableau : sans choix, déjà allumée en PROD
 				"FramewispFx", -- DEV : FramewispFx = true ; avant : tableau : sans choix, déjà allumée en PROD
@@ -104,12 +102,9 @@ local LaunchProfile = {
 				"WeeklyLeaderboards", -- DEV : WeeklyLeaderboards = true ; avant : tableau : sans choix, déjà allumée en PROD
 				"Analytics", -- DEV : Analytics = true ; avant : tableau : sans choix, déjà allumée en PROD
 				"LoadingReal", -- DEV : LoadingRealDev = true ; avant : tableau : oui
-				"CameraRadar", -- DEV : CameraRadarDev = true ; ÉTAIT NON (tableau : non, « Clément 07/12 : boutique du joueur et défense plus tard ») : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
-				"Cameras", -- DEV : CamerasDev = true ; ÉTAIT NON (tableau : non, « Clément 07/12 : boutique du joueur et défense plus tard ») : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"FittingRoom", -- DEV : FittingRoom = true ; avant : tableau : sans choix, déjà allumée en PROD
 				"FittingRoomOffInTest", -- DEV : FittingRoomOffInTest = true ; avant : tableau : sans choix, déjà allumée en PROD
 				"Gamepad", -- DEV : Gamepad = true ; avant : tableau : sans choix, déjà allumée en PROD
-				"ShopGlassThrow", -- DEV : ShopGlassThrowDev = true ; ÉTAIT NON (tableau : non, « Clément 07/12 : boutique du joueur et défense plus tard ») : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"NoIntactDoorEject", -- DEV : NoIntactDoorEjectDev = true ; avant : ouverte : plan 3.3 et 3.6 question 4 ; tableau : non, « Clément 07/12 : boutique du joueur et défense plus tard (c'est un correctif : Cantin peut le garder) »
 				"ShopInsideBackWall", -- DEV : ShopInsideBackWallDev = true ; avant : ouverte : plan 3.3 et 3.6 question 4 ; tableau : non, « Clément 07/12 : boutique du joueur et défense plus tard (correctif contre le vol à travers le mur : Cantin peut le garder) »
 				"ShopBackPieceOffset", -- DEV : ShopBackPieceOffsetDev = true ; avant : tableau : oui
@@ -267,11 +262,8 @@ local LaunchProfile = {
 				"GuardStoreCatch", -- DEV : GuardStoreCatchDev = true ; ÉTAIT NON (tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"GuardStateReadable", -- DEV : GuardStateReadableDev = true ; ÉTAIT NON (tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"GuardConeInstantRed", -- DEV : GuardConeInstantRedDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
-				"ShopDefenseMark", -- DEV : ShopDefenseMarkDev = true ; ÉTAIT NON (tableau : non, « Clément 07/12 : défense plus tard (L-605) ») : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
-				"ShopLockGate", -- DEV : ShopLockGateDev = true ; ÉTAIT NON (tableau : non, « Clément 07/12 : défense plus tard (L-606) ») : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"ShopLockButton", -- DEV : ShopLockButtonDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"ShutterFallbackLook", -- DEV : ShutterFallbackLookDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
-				"GlassHealthBar", -- DEV : GlassHealthBarDev = true ; ÉTAIT NON (tableau : non, « Clément 07/12 : défense plus tard (L-610) ») : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"WindowHPScale", -- DEV : WindowHPScaleDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"TutorialV2", -- DEV : TutorialV2Dev = true ; avant : tableau : oui, « ta demande (L-603) »
 				"TutorialV3", -- DEV : TutorialV3Dev = true ; avant : tableau : oui, « décision de Cantin (05/12) »
@@ -293,23 +285,39 @@ local LaunchProfile = {
 				"WheelUpright", -- DEV : WheelUprightDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"CosmeticRobuxBuy", -- DEV : CosmeticRobuxBuyDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 			},
-			-- Fonctions éteintes (10).
+			-- Fonctions éteintes (18).
 			Off = {
+				"Traps", -- EXCLUE par Cantin : Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard) (allumée dans le DEV)
+				"NewTraps", -- EXCLUE par Cantin : Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard) (allumée dans le DEV)
 				"PlayerCollision", -- éteinte aussi dans le DEV ; avant : tableau : non, « les joueurs se traversent, contre le « fling » »
 				"ArmoredVanBanner", -- éteinte aussi dans le DEV ; avant : tableau : non, « ta demande : plus de fourgon dans la bannière (L-598) »
 				"NightRefillSpread", -- éteinte aussi dans le DEV ; avant : tableau : non, « coupé même en DEV »
 				"Bodyguards", -- éteinte aussi dans le DEV ; avant : tableau : non, « Clément 07/12 : défense plus tard »
 				"DoorGuard", -- éteinte aussi dans le DEV ; avant : tableau : non, « retiré (L-488) »
+				"CameraRadar", -- EXCLUE par Cantin : Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard) (allumée dans le DEV)
+				"Cameras", -- EXCLUE par Cantin : Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard) (allumée dans le DEV)
+				"ShopGlassThrow", -- EXCLUE par Cantin : Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard) (allumée dans le DEV)
 				"UnboxSilhouettesPrevZone", -- éteinte aussi dans le DEV ; avant : tableau : non, « remplacé par UnboxItemRoll »
 				"UnboxAisleCamera", -- éteinte aussi dans le DEV ; avant : absente du tableau : X du fichier = false, variante Dev éteinte
 				"V1CandidatePurchases", -- outil de test, coupé pour une raison technique (allumé dans le DEV) : chef code et Cantin 07/12 ; Config/ProductIds
 				"SeenEdgeSignal", -- éteinte aussi dans le DEV ; avant : tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)
+				"ShopDefenseMark", -- EXCLUE par Cantin : Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard) (allumée dans le DEV)
+				"ShopLockGate", -- EXCLUE par Cantin : Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard) (allumée dans le DEV)
+				"GlassHealthBar", -- EXCLUE par Cantin : Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard) (allumée dans le DEV)
 				"StoreReqSigns", -- éteinte aussi dans le DEV ; avant : tableau : non, « Cantin : enlever ces panneaux (05/12) »
 			},
 		},
 	} :: { [string]: Profile },
 	-- Exclusions explicites de Cantin (statut « exclu ») : seules à éteindre une fonction allumée dans le DEV.
 	Excluded = {
+		{ Switch = "Traps", Source = "Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)", Note = "défense de la boutique : après la V1" },
+		{ Switch = "NewTraps", Source = "Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)", Note = "défense de la boutique : après la V1" },
+		{ Switch = "CameraRadar", Source = "Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)", Note = "défense de la boutique : après la V1" },
+		{ Switch = "Cameras", Source = "Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)", Note = "défense de la boutique : après la V1" },
+		{ Switch = "ShopGlassThrow", Source = "Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)", Note = "défense de la boutique : après la V1" },
+		{ Switch = "ShopDefenseMark", Source = "Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)", Note = "défense de la boutique : après la V1" },
+		{ Switch = "ShopLockGate", Source = "Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)", Note = "défense de la boutique : après la V1" },
+		{ Switch = "GlassHealthBar", Source = "Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)", Note = "défense de la boutique : après la V1" },
 	} :: { Excluded },
 	-- Outils de test (statut « outil ») : Value = la valeur du profil ; Dev = allumé dans le DEV. À exclure par Cantin s'il le veut.
 	Tools = {
@@ -334,12 +342,7 @@ local LaunchProfile = {
 		{ Switch = "GuardStoreExitStop", Was = "tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)" },
 		{ Switch = "ChaseToSafeLine", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "PassersbyZ2", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
-		{ Switch = "Traps", Was = "tableau : non, « Clément 07/12 : boutique du joueur et défense plus tard »" },
-		{ Switch = "NewTraps", Was = "tableau : non, « Clément 07/12 : boutique du joueur et défense plus tard »" },
 		{ Switch = "VanHitSound", Was = "tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)" },
-		{ Switch = "CameraRadar", Was = "tableau : non, « Clément 07/12 : boutique du joueur et défense plus tard »" },
-		{ Switch = "Cameras", Was = "tableau : non, « Clément 07/12 : boutique du joueur et défense plus tard »" },
-		{ Switch = "ShopGlassThrow", Was = "tableau : non, « Clément 07/12 : boutique du joueur et défense plus tard »" },
 		{ Switch = "ItemsChristmasSpace", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "TreadmillRhythm", Was = "tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)" },
 		{ Switch = "BubbleSounds", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
@@ -372,11 +375,8 @@ local LaunchProfile = {
 		{ Switch = "GuardStoreCatch", Was = "tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)" },
 		{ Switch = "GuardStateReadable", Was = "tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)" },
 		{ Switch = "GuardConeInstantRed", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
-		{ Switch = "ShopDefenseMark", Was = "tableau : non, « Clément 07/12 : défense plus tard (L-605) »" },
-		{ Switch = "ShopLockGate", Was = "tableau : non, « Clément 07/12 : défense plus tard (L-606) »" },
 		{ Switch = "ShopLockButton", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "ShutterFallbackLook", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
-		{ Switch = "GlassHealthBar", Was = "tableau : non, « Clément 07/12 : défense plus tard (L-610) »" },
 		{ Switch = "WindowHPScale", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "Lockpick", Was = "tableau : non, « Clément 07/12 : le crochetage se joue pendant l'ouverture du colis, pour augmenter la chance de cette ouverture, pas sur l'objet posé sous antivol ; le code actuel est à refaire (L-604) »" },
 		{ Switch = "LockpickOnOpen", Was = "tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)" },
@@ -401,6 +401,14 @@ local LaunchProfile = {
 	} :: { BeyondDev },
 	-- Valeurs qui ne viennent pas de la seule règle : ajout, exception, condition, décision ouverte, exclusion, outil.
 	Notes = {
+		Traps = { Status = "exclu", Source = "Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)", Note = "défense de la boutique : après la V1" },
+		NewTraps = { Status = "exclu", Source = "Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)", Note = "défense de la boutique : après la V1" },
+		CameraRadar = { Status = "exclu", Source = "Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)", Note = "défense de la boutique : après la V1" },
+		Cameras = { Status = "exclu", Source = "Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)", Note = "défense de la boutique : après la V1" },
+		ShopGlassThrow = { Status = "exclu", Source = "Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)", Note = "défense de la boutique : après la V1" },
+		ShopDefenseMark = { Status = "exclu", Source = "Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)", Note = "défense de la boutique : après la V1" },
+		ShopLockGate = { Status = "exclu", Source = "Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)", Note = "défense de la boutique : après la V1" },
+		GlassHealthBar = { Status = "exclu", Source = "Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)", Note = "défense de la boutique : après la V1" },
 		AdminForceUnbox = { Status = "outil", Source = "a527 (Cantin 28/11, pour une vidéo) ; Features", Note = "commande d'admin ForceNextUnbox : l'admin choisit l'objet, le poids et la mutation de SON prochain colis ; allumée dans le DEV (AdminForceUnboxDev), donc dans la candidate" },
 		TutorialSkipInStudio = { Status = "outil", Source = "Cantin 06/12 ; Features", Note = "dans Studio seulement, un profil neuf saute le tuto ; allumée dans le DEV (X = true), donc dans la candidate ; hors Studio, sans effet" },
 		GuardConeEdgeFix = { Status = "ouverte", Source = "Cantin 07/12 ; plan 3.5 ; test T-608", Note = "bout du cône et seuil du magasin ; dans la candidate, verdict de Cantin attendu en Play" },
@@ -480,12 +488,12 @@ local LaunchProfile = {
 		TableNo = 24,
 		TableOpen = 0,
 		TableBlank = 50,
-		On = 252,
-		Off = 10,
+		On = 244,
+		Off = 18,
 		DevOn = 251, -- fonctions allumées dans le DEV (X ou XDev) le jour de la génération
-		Excluded = 0,
+		Excluded = 8,
 		Tools = 3,
-		WasOff = 73,
+		WasOff = 65,
 		BeyondDev = 2,
 		Switches = 490, -- lignes de Config/Features le jour de la génération
 		Functions = 262, -- une paire X / XDev compte pour une fonction
