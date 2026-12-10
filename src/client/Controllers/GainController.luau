@@ -112,6 +112,11 @@
 -- a524 (L-466 ; Features.DisplayPlaceMoment / DisplayPlaceMomentDev, Config/Displayed.PlaceMoment) : allumé, la pose
 --   d'un objet chez le joueur local le blanchit (Highlight passager), tient « +$X/s » PlaceMoment.Hold s, lance
 --   FX_DisplayPlace et fait sauter CashRow.Income à l'arrivée (placeMoment, incomePop).
+-- Cantin (10/12, gamepass Auto Collect ; Features.AutoCollectPopHud / AutoCollectPopHudDev, lu par DisplayService) :
+--   allumé, le serveur pose CashCollectedAuto (part automatique de CashCollected) ; une hausse de CashCollected toute
+--   automatique montre son « +$X » juste au-dessus du nombre Cash de UI_HUD (copie de CashFly.CounterPop, AnchorPoint
+--   bas gauche sur la copie, animation UiMotion.CounterPop, le suivant remplace le précédent : cashGain) au lieu du
+--   BB_Gain au-dessus du joueur. Compteur, son et plaques inchangés ; coupé, l'attribut n'est jamais posé : comme avant.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -154,6 +159,9 @@ local CASH_ROW = "CashRow"
 -- Attributs du Player (mêmes noms dans StatsService, TrainingService et DisplayService).
 local MACHINE_ATTRIBUTE = "TrainingMachine"
 local COLLECTED_ATTRIBUTE = "CashCollected"
+-- Cantin (10/12) : part de CashCollected venue de l'encaissement automatique (DisplayService, posée seulement si
+-- Features.AutoCollectPopHud ou AutoCollectPopHudDev est en vigueur ; jamais posée : comme avant).
+local AUTO_COLLECTED_ATTRIBUTE = "CashCollectedAuto"
 local TRAIL_ATTRIBUTE = "TrailMultiplier" -- posé par StatsService (serveur), vague 47
 
 local SPEED: Kind = {
@@ -287,6 +295,7 @@ local bursts: { [Kind]: Burst } = {}
 local lastValues: { [string]: number } = {}
 local rises: { Rise } = {}
 local collected = 0
+local collectedAuto = 0 -- Cantin (10/12) : hausse de CashCollectedAuto de l'image (encaissement automatique)
 local classifyQueued = false
 local flyer: Flyer? = nil -- case qui attend encore au départ (un nouveau gain s'y ajoute)
 local counterPop: GuiObject? = nil
@@ -1061,11 +1070,13 @@ local function releaseAll(releases: { () -> () })
 	end
 end
 
--- « +$X » à droite du nombre Cash : une copie de CashFly.CounterPop (une seule à la fois).
-local function showCounterPop(refs: HudRefs, amount: number)
+-- « +$X » à droite du nombre Cash : une copie de CashFly.CounterPop (une seule à la fois). Cantin (10/12) : `above`,
+-- juste au-dessus du nombre (bord gauche du texte, AnchorPoint bas gauche sur la copie ; même style et même animation).
+-- false si CounterPop manque.
+local function showCounterPop(refs: HudRefs, amount: number, above: boolean?): boolean
 	local template = typed(refs.fly, "CounterPop", "TextLabel") :: TextLabel?
 	if template == nil then
-		return
+		return false
 	end
 	local previous = counterPop
 	if previous then
@@ -1078,10 +1089,22 @@ local function showCounterPop(refs: HudRefs, amount: number)
 	pop.Visible = true
 	local label = refs.label
 	local origin = refs.screen.AbsolutePosition
-	pop.Position = UDim2.fromOffset(
-		label.AbsolutePosition.X - origin.X + label.TextBounds.X + POP.OffsetX,
-		label.AbsolutePosition.Y - origin.Y + label.AbsoluteSize.Y / 2
-	)
+	if above then
+		local width = math.min(label.TextBounds.X, label.AbsoluteSize.X)
+		local left = label.AbsolutePosition.X - origin.X
+		if label.TextXAlignment == Enum.TextXAlignment.Center then
+			left += (label.AbsoluteSize.X - width) / 2
+		elseif label.TextXAlignment == Enum.TextXAlignment.Right then
+			left += label.AbsoluteSize.X - width
+		end
+		pop.AnchorPoint = Vector2.new(0, 1)
+		pop.Position = UDim2.fromOffset(left, label.AbsolutePosition.Y - origin.Y)
+	else
+		pop.Position = UDim2.fromOffset(
+			label.AbsolutePosition.X - origin.X + label.TextBounds.X + POP.OffsetX,
+			label.AbsolutePosition.Y - origin.Y + label.AbsoluteSize.Y / 2
+		)
+	end
 	local scale = Instance.new("UIScale")
 	scale.Name = COPY_SCALE
 	scale.Scale = POP.From
@@ -1112,6 +1135,19 @@ local function showCounterPop(refs: HudRefs, amount: number)
 		end)
 		fade:Play()
 	end)
+	return true
+end
+
+-- « +$X » d'un revenu de la base. Cantin (10/12, Features.AutoCollectPopHud) : un encaissement automatique (`auto`) le
+-- montre juste au-dessus du nombre Cash du HUD plutôt qu'au-dessus du joueur ; sans UI_HUD ou CounterPop : comme avant.
+local function cashGain(total: number, auto: boolean?)
+	if auto then
+		local refs = hudRefs()
+		if refs and showCounterPop(refs, total, true) then
+			return
+		end
+	end
+	showGain(CASH, total)
 end
 
 local function arrive(amount: number, releases: { () -> () })
@@ -1637,7 +1673,7 @@ local CONTACT_SOUND: boolean = CashFlash ~= nil and CashFlash.SoundOnContact == 
 -- hausse de Cash lui est attribuée, `onLand` appelé à l'arrivée, `sounded` quand son son est parti (a422).
 type PadNote = { at: number, landed: boolean, claimed: boolean, sounded: boolean, onLand: (() -> ())? }
 -- Hausse de CashCollected qui attend sa plaque (au plus MatchWindow s).
-type PadWait = { total: number, releases: { () -> () }, done: boolean }
+type PadWait = { total: number, releases: { () -> () }, done: boolean, auto: boolean? }
 
 local padNotes: { PadNote } = {}
 local padWaits: { PadWait } = {}
@@ -1648,7 +1684,7 @@ local flashToken = 0
 local flashPeaks: { [GuiObject]: number } = setmetatable({}, { __mode = "k" }) :: any -- transparence posée par Clément
 local padPopToken = 0
 local markerSounds: any = nil -- Shared/Anim/MarkerSounds (son Cash_Pad, hauteur au hasard)
-local classic: (total: number, releases: { () -> () }, fromPad: boolean) -> () -- après classify (plus bas)
+local classic: (total: number, releases: { () -> () }, fromPad: boolean, auto: boolean?) -> () -- après classify (plus bas)
 
 -- Rang de la plaque dans la tournée : 1 à la première, +1 si la précédente date de moins de RankWindow s.
 function GainController.FlashRank(previous: number, sinceLast: number): number
@@ -1818,8 +1854,8 @@ end
 -- La hausse d'une plaque : « +$X » au-dessus du joueur tout de suite, compteur et sursaut à l'arrivée du premier billet
 -- d'une des plaques `notes` (ou au bout de LandTimeout s) ; le son au contact (a422), ou à cette arrivée sans
 -- SoundOnContact.
-local function padJuice(total: number, releases: { () -> () }, notes: { PadNote })
-	showGain(CASH, total)
+local function padJuice(total: number, releases: { () -> () }, notes: { PadNote }, auto: boolean?)
+	cashGain(total, auto)
 	if CONTACT_SOUND then
 		-- Plaque restée muette au contact (écran des gains hors ligne fermé entre le remote et la hausse) : son tout de suite.
 		local sounded = false
@@ -1900,13 +1936,13 @@ local function pruneNotes()
 end
 
 -- Hausse de CashCollected (plaque, encaissement automatique ou gains hors ligne) : à une plaque vue, ou elle l'attend.
-local function padOrClassic(total: number, releases: { () -> () })
+local function padOrClassic(total: number, releases: { () -> () }, auto: boolean?)
 	local notes = claimNotes()
 	if #notes > 0 then
-		padJuice(total, releases, notes)
+		padJuice(total, releases, notes, auto)
 		return
 	end
-	local waiting: PadWait = { total = total, releases = releases, done = false }
+	local waiting: PadWait = { total = total, releases = releases, done = false, auto = auto }
 	table.insert(padWaits, waiting)
 	task.delay(CashFlash.MatchWindow, function()
 		if waiting.done then
@@ -1917,7 +1953,7 @@ local function padOrClassic(total: number, releases: { () -> () })
 		if index then
 			table.remove(padWaits, index)
 		end
-		classic(waiting.total, waiting.releases, true) -- aucune plaque : encaissement automatique, comme avant
+		classic(waiting.total, waiting.releases, true, waiting.auto) -- aucune plaque : encaissement automatique, comme avant
 	end)
 end
 
@@ -2124,7 +2160,7 @@ local function onPadCollect(_amount: number?, slot: number?)
 	if waiting then
 		table.remove(padWaits, 1)
 		waiting.done = true
-		padJuice(waiting.total, waiting.releases, { note })
+		padJuice(waiting.total, waiting.releases, { note }, waiting.auto)
 	end
 end
 
@@ -2155,7 +2191,10 @@ local function classify()
 	local list = rises
 	rises = {}
 	local fromPad = collected > 0
+	-- Cantin (10/12) : toute la hausse de CashCollected de l'image vient de l'encaissement automatique (CashCollectedAuto).
+	local auto = collectedAuto > 0 and collectedAuto >= collected
 	collected = 0
+	collectedAuto = 0
 	if #list == 0 then
 		return
 	end
@@ -2169,14 +2208,14 @@ local function classify()
 	end
 	-- a317 (L-299) : une hausse de CashCollected (hors gains hors ligne) va d'abord voir si c'est une plaque vidée.
 	if fromPad and FLASH_ON and not screenOpen(offline) then
-		padOrClassic(total, releases)
+		padOrClassic(total, releases, auto)
 		return
 	end
-	classic(total, releases, fromPad)
+	classic(total, releases, fromPad, auto)
 end
 
 -- Classement d'avant a317 (toujours celui de l'encaissement automatique, des gains hors ligne, des récompenses…).
-function classic(total: number, releases: { () -> () }, fromPad: boolean)
+function classic(total: number, releases: { () -> () }, fromPad: boolean, auto: boolean?)
 	-- Vague 59 (L-184 point 3) : récompense ou prime de l'index, jamais un revenu de la base (plaque, encaissement
 	-- automatique : CashCollected monte aussi ; gains hors ligne) : billets qui volent, avec ou sans FLY.Enabled.
 	if not fromPad and not screenOpen(offline) and (screenOpen(rewards) or indexOpen()) then
@@ -2197,7 +2236,7 @@ function classic(total: number, releases: { () -> () }, fromPad: boolean)
 		if fromPad and feel and not screenOpen(offline) then
 			local ok, held = pcall(feel.Hold, total, releases)
 			if ok and held == true then
-				showGain(CASH, total)
+				cashGain(total, auto)
 				return
 			end
 		end
@@ -2209,14 +2248,14 @@ function classic(total: number, releases: { () -> () }, fromPad: boolean)
 			Motion.PlaySound(FLY.Sound) -- L-117 point 4 : Cash_Collect à chaque ramassage, même sans case
 		end
 		if fromPad or screenOpen(offline) or screenOpen(rewards) then
-			showGain(CASH, total)
+			cashGain(total, auto)
 		end
 		return
 	end
 	if screenOpen(offline) then
 		fly(total, releases, false) -- gains hors ligne réclamés : du centre de l'écran
 	elseif fromPad then
-		showGain(CASH, total)
+		cashGain(total, auto)
 		fly(total, releases, true)
 	elseif screenOpen(rewards) then
 		fly(total, releases, false)
@@ -2678,6 +2717,20 @@ local function onCollected()
 	end
 end
 
+-- Cantin (10/12) : hausse de CashCollectedAuto (posée par le serveur juste avant CashCollected, même image). Absent au
+-- départ : compté depuis 0 (riseOf ne compterait pas la première pose).
+local lastAuto = 0
+local function onCollectedAuto()
+	local value = localPlayer:GetAttribute(AUTO_COLLECTED_ATTRIBUTE)
+	if type(value) ~= "number" or value ~= value then
+		return
+	end
+	if value > lastAuto then
+		collectedAuto += value - lastAuto
+	end
+	lastAuto = value
+end
+
 function GainController.GetActive(): { Gains: number, Flyers: number, Pops: number, Bills: number, IncomeFlies: number, TrainFlies: number }
 	return table.clone(active)
 end
@@ -2755,6 +2808,9 @@ function GainController.Start()
 	riseOf(CASH.Attribute)
 	riseOf(COLLECTED_ATTRIBUTE)
 	localPlayer:GetAttributeChangedSignal(CASH.Attribute):Connect(onCash)
+	local autoNow = localPlayer:GetAttribute(AUTO_COLLECTED_ATTRIBUTE)
+	lastAuto = if type(autoNow) == "number" and autoNow == autoNow then autoNow else 0
+	localPlayer:GetAttributeChangedSignal(AUTO_COLLECTED_ATTRIBUTE):Connect(onCollectedAuto)
 	localPlayer:GetAttributeChangedSignal(COLLECTED_ATTRIBUTE):Connect(onCollected)
 end
 
