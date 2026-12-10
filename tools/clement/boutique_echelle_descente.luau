@@ -1,33 +1,52 @@
 --[[
-	boutique_echelle_descente.luau (OBJ-012, 2026-12-10)
+	boutique_echelle_descente.luau (OBJ-012, 2026-12-10, corrigé le 10/12 après le DRY_RUN du DEV)
 	Clément (09/12) : « Il faut revoir aussi dans la boutique l'échelle et le garde-corps en haut pour que les
 	utilisateurs puissent descendre plus facilement, parce que c'est trop compliqué. »
 
 	À lancer en Edit dans le DEV, avec le jeton DEV, par l'exécutant Studio. Sans Play. Aucun script laissé dans le modèle.
 	Touche seulement `ReplicatedStorage/Assets/Plots/PLOT_Shop/Floor_2` (gabarit) : `HoleRail`, `Ladder` / `ClimbTruss`,
-	et ajoute `ClimbTruss_2`... et `Descente_Marque_F` / `_B`. Aucun nom du contrat PLOT_* ne change (contrôle en fin de
-	script : mêmes DisplaySlot_, CollectPad_, DisplayStand_, DisplayUpgradePoint, StageUpgradePoint, Look_ avant / après).
+	et ajoute `ClimbTruss_2` et `Descente_Marque_F`. Aucun nom du contrat PLOT_* ne change (contrôle en fin de script :
+	mêmes DisplaySlot_, CollectPad_, DisplayStand_, DisplayUpgradePoint, StageUpgradePoint, Look_ avant / après).
 	Les 6 boutiques du hub n'ont pas de Floor_2 (le serveur copie celui du gabarit) : rien d'autre à traiter. Ce script ne
 	relance pas grande_boutique_v1.luau : inutile de relancer hub/rarest_ecarte.luau.
 
-	SOLUTION A (recommandée) : « échelle centrée dans la trémie, ouverte devant et derrière, assez large pour qu'on
-	ne la rate pas ».
-	  1. Garde-corps `HoleRail` : ouverture de OPEN_WIDTH studs (4 par défaut) au milieu des deux côtés parallèles à X
-	     (côté façade z 1,4 et côté mur du fond z 4,6). Les bras latéraux et les poteaux d'angle restent. Les barres qui
-	     traversent l'ouverture sont raccourcies ou coupées en deux ; les poteaux dans l'ouverture sont retirés.
-	  2. `Ladder` : décalée en z pour que `ClimbTruss` soit au milieu de la profondeur de la trémie (z 3,0), de sorte qu'on
-	     l'attrape en venant de la façade comme du fond (marge d'environ 0,6 stud de chaque côté).
-	  3. `ClimbTruss` : montée jusqu'à 3,2 studs au-dessus du plancher (un R15 debout, bassin à environ 3 studs, la touche
-	     en arrivant) et élargie à OPEN_WIDTH par des copies côte à côte (un TrussPart fait 2 studs de large : ClimbTruss,
-	     ClimbTruss_2). Propriétés copiées de l'existant (invisible, collision, etc.).
-	  4. Repère visuel : deux bandes Neon de la couleur du garde-corps au bord de l'ouverture, sur le plancher
-	     (`Descente_Marque_F` et `_B`), sans collision.
-	  5. Rapport des pièces de Floor_2 qui gêneraient l'approche (3 studs devant chaque ouverture, 6 studs de haut).
+	CE QUE LE RELEVÉ DU DEV A MONTRÉ (10/12), et qui change le plan d'origine :
+	  - Le gabarit est au repère monde (pivot 0,0,0, sans rotation). Plancher de l'étage : dessus y 23,7.
+	  - `HoleRail` : 12 pièces, hauteur 3,0 au-dessus du plancher. Il est en U ouvert vers le fond : une lisse de façade
+	    (Front_Top, x -2,2 à 2,2, z 1,4) avec 3 poteaux, deux lisses latérales (Left_Top, Right_Top, z 1,4 à 4,6), et
+	    seulement deux poteaux d'angle (Left_Post2, Right_Post2) au bord du fond. PAS de lisse au fond : le seul bord à
+	    ouvrir est la façade.
+	  - Au fond de la trémie (z 4,6) le plancher continue (Floor2_D, z 4,6 à 8,0), puis la plinthe du mur du fond
+	    (Plinth_B, z 6,5 à 7,6). `ClimbTruss` (2 x 24 x 2, invisible, collision) est posé SUR Floor2_D : x -1 à 1,
+	    z 4,6 à 6,6, y 0,3 à 24,3 (0,6 au-dessus du plancher). Ses barreaux visibles (Ladder) sont collés devant lui, à
+	    z 4,38. Le grimpeur se tient DANS la trémie, face au fond : il lui faut du vide devant le truss (3,2 studs
+	    aujourd'hui). Recentrer le truss au milieu de la trémie (z 3,0, face avant z 2,0) ne laisserait que 0,6 stud
+	    devant lui : le corps du grimpeur passerait dans le bord du plancher de façade. L'échelle reste donc collée au
+	    fond (conception d'origine, qui marche à la montée) ; le décalage « -2,60 » du DRY_RUN n'est pas un défaut.
+	  - Derrière le truss il n'y a pas de passage : 1,9 stud de plancher puis la plinthe. Les 3 pièces de Frame_Etage
+	    signalées (Back_L1/Pane_B : vitre sans collision ; Back_L1/Plinth_B : plinthe de 1,1 de haut ; Belt_B : bande
+	    dont le dessus est à 0,02 du plancher) ne sont sur aucun chemin. Elles ne sont plus comptées « à voir »
+	    (les pièces sans collision ou au ras du plancher sont ignorées) ; la plinthe peut quand même être ouverte
+	    avec OPEN_BACK_PLINTH = true (coupée en deux sur OPEN_WIDTH, même matière et même couleur).
 
-	Sécurité : DRY_RUN = true par défaut : relevé complet imprimé (c'est le relevé OBJ-012), rien d'écrit. Le script
-	s'arrête (rien d'écrit) si le gabarit n'a pas la forme attendue (trémie de 4,4 x 3,2, Ladder/ClimbTruss, HoleRail).
-	Écriture : DRY_RUN = false. Sauvegarde : ServerStorage/MapBackups/2026-12-10_PLOT_Shop_echelle/Floor_2_AVANT (une seule
-	fois). Annuler : ROLLBACK = true (remet Floor_2_AVANT à la place de Floor_2). Rejouable : une seconde passe ne change rien.
+	SOLUTION A (corrigée) :
+	  1. Garde-corps `HoleRail` : ouverture de OPEN_WIDTH studs (4) au milieu de la lisse de façade. Les lisses latérales et
+	     les poteaux d'angle restent. Une lisse qui traverse l'ouverture est coupée en deux ; un poteau dedans est retiré.
+	     (Un éventuel bord du fond est traité de la même façon s'il existe.)
+	  2. `Ladder` / `ClimbTruss` : restent collés au fond (aucun recentrage en z par défaut). LADDER_SHIFT_Z permet d'avancer
+	     l'échelle vers la façade de quelques dixièmes ; le script refuse tout décalage qui laisserait moins de
+	     MIN_FRONT_CLEAR (2,0) devant le truss.
+	  3. `ClimbTruss` élargi à OPEN_WIDTH par des copies côte à côte (un TrussPart fait 2 studs de large : ClimbTruss,
+	     ClimbTruss_2), centrées sur la trémie en x. Le haut n'est PAS monté (TRUSS_ABOVE = 0,6 = tel quel) : un truss
+	     qui dépasse beaucoup le plancher fait poser le grimpeur sur un pilier invisible en arrivant. À remonter
+	     seulement si le test en Play montre qu'on le rate.
+	  4. Repère visuel : une bande Neon de la couleur du garde-corps sur le plancher devant l'ouverture
+	     (`Descente_Marque_F`), sans collision. (Plus de repère `_B` : le fond est fermé par le plancher.)
+
+	Sécurité : DRY_RUN = true par défaut : relevé complet imprimé, rien d'écrit. Le script s'arrête (rien d'écrit) si le
+	gabarit n'a pas la forme attendue (trémie de 4,4 x 3,2, Ladder/ClimbTruss, HoleRail). Écriture : DRY_RUN = false.
+	Sauvegarde : ServerStorage/MapBackups/2026-12-10_PLOT_Shop_echelle/Floor_2_AVANT (une seule fois). Annuler :
+	ROLLBACK = true (remet Floor_2_AVANT à la place de Floor_2). Rejouable : une seconde passe ne change rien.
 	Après l'écriture : save_place, ligne dans docs/claude/journal-studio.md.
 ]]
 
@@ -38,15 +57,18 @@ local History = game:GetService("ChangeHistoryService")
 local DRY_RUN = true
 local ROLLBACK = false
 local OPEN_WIDTH = 4.0 -- ouverture du garde-corps, studs
-local TRUSS_ABOVE = 3.2 -- le TrussPart dépasse du plancher de tant
-local CENTER_LADDER = true
+local TRUSS_ABOVE = 0.6 -- le haut du TrussPart au-dessus du plancher (jamais abaissé ; 0,6 = comme aujourd'hui)
+local LADDER_SHIFT_Z = 0.0 -- avance (négatif) ou recule (positif) l'échelle en z ; 0 = collée au fond, comme livrée
+local MIN_FRONT_CLEAR = 2.0 -- vide minimal devant la face avant du truss, jusqu'au bord de façade de la trémie
 local WIDEN_TRUSS = true
 local MARK_EDGE = true
+local OPEN_BACK_PLINTH = false -- ouvrir aussi la plinthe du mur du fond (inutile : aucun chemin derrière l'échelle)
 local BACKUP_NAME = "2026-12-10_PLOT_Shop_echelle"
 
 -- trémie livrée par grande_boutique_v1 (liaison L-321), repère de la boutique : x -2,2 à 2,2, z 1,4 à 4,6
 local HOLE = { x0 = -2.2, x1 = 2.2, z0 = 1.4, z1 = 4.6 }
 local EDGE_TOL = 0.9 -- une pièce est « sur le bord » si son centre est à moins de 0,9 de la ligne du bord
+local FLUSH_TOL = 0.1 -- une pièce dont le dessus est à moins de 0,1 au-dessus du plancher ne gêne pas le passage
 local EPS = 0.02
 
 local nOk, nEchec, nWarn = 0, 0, 0
@@ -200,16 +222,27 @@ note("TrussPart de grimpe : " .. describe(truss :: BasePart) .. (if (truss :: Ba
 check((truss :: BasePart):IsA("TrussPart"), "ClimbTruss est un TrussPart")
 local ixTX, ixTY = axisIndex(tlc, Vector3.xAxis), axisIndex(tlc, Vector3.yAxis)
 check(ixTX ~= nil and ixTY ~= nil, "ClimbTruss est aligne sur les axes de la boutique")
-local tcz = (tlo.Z + thi.Z) / 2
 local holeCz = (HOLE.z0 + HOLE.z1) / 2
 local holeCx = (HOLE.x0 + HOLE.x1) / 2
-note(("milieu du truss en z %s (milieu de la tremie %s) ; haut du truss %s (plancher %s, soit %s au-dessus) ; bas %s"):format(
-	f(tcz), f(holeCz), f(thi.Y), f(floorTop), f(thi.Y - floorTop), f(tlo.Y)))
+local tFront = tlo.Z
+local tcx = (tlo.X + thi.X) / 2
+note(("truss : face avant z %s, dos z %s (milieu de la tremie z %s, bord du fond z %s) ; haut y %s (plancher %s, soit %s au-dessus) ; bas y %s"):format(
+	f(tFront), f(thi.Z), f(holeCz), f(HOLE.z1), f(thi.Y), f(floorTop), f(thi.Y - floorTop), f(tlo.Y)))
+local flush = math.abs(tFront - HOLE.z1) <= 0.3
+if flush then
+	note("l'echelle est collee au bord du fond de la tremie (posee sur Floor2_D) : conception d'origine, le grimpeur se tient dans la tremie")
+else
+	warn2(("le truss n'est pas colle au bord du fond (face avant z %s, bord z %s) : forme differente de celle relevee le 10/12"):format(f(tFront), f(HOLE.z1)))
+end
+if math.abs(tcx - holeCx) > 0.3 then
+	warn2(("truss decale en x : centre %s pour une tremie centree en %s"):format(f(tcx), f(holeCx)))
+end
 
 -- ======================================================================= classer le garde-corps
 type Op = { kind: string, part: BasePart, a: number?, b: number?, edge: string, why: string }
 local ops: { Op } = {}
 local O0, O1 = holeCx - OPEN_WIDTH / 2, holeCx + OPEN_WIDTH / 2
+local nBackLong, nBackPost = 0, 0
 if okForme then
 	for _, p in railParts do
 		local lo, hi, lc = box(p)
@@ -222,6 +255,9 @@ if okForme then
 		if edge then
 			local a, b = lo.X, hi.X
 			local len = b - a
+			if edge == "fond (z 4,6)" then
+				if len > 1.0 then nBackLong += 1 else nBackPost += 1 end
+			end
 			if len <= 1.0 then
 				if cx > O0 + EPS and cx < O1 - EPS then
 					ops[#ops + 1] = { kind = "destroy", part = p, edge = edge, why = "poteau dans l'ouverture" }
@@ -239,7 +275,22 @@ if okForme then
 			end
 		end
 	end
-	note(("--- garde-corps : %d operations pour une ouverture de %s (x %s..%s) sur les deux bords paralleles a X"):format(#ops, f(OPEN_WIDTH), f(O0), f(O1)))
+	note(("bord du fond du garde-corps : %d lisse(s), %d poteau(x) d'angle (attendu au relevé du 10/12 : 0 lisse, 2 poteaux : le fond est ferme par le plancher)"):format(nBackLong, nBackPost))
+
+	-- plinthe du mur du fond : seulement si demandé (aucun chemin derrière l'échelle)
+	if OPEN_BACK_PLINTH then
+		local pl = (F :: Instance):FindFirstChild("Plinth_B", true)
+		if pl and pl:IsA("BasePart") then
+			local lo, hi = box(pl)
+			if lo.X < O0 - EPS and hi.X > O1 + EPS then
+				ops[#ops + 1] = { kind = "split", part = pl, a = lo.X, b = hi.X, edge = "mur du fond", why = "plinthe ouverte au droit du passage" }
+			end
+		else
+			warn2("OPEN_BACK_PLINTH : Plinth_B introuvable")
+		end
+	end
+
+	note(("--- garde-corps : %d operations pour une ouverture de %s (x %s..%s)"):format(#ops, f(OPEN_WIDTH), f(O0), f(O1)))
 	for _, op in ops do
 		local why = op.why
 		if op.kind ~= "destroy" and op.part:IsA("MeshPart") then why ..= " : MeshPart, a couper a la main (non touchee par le script)" end
@@ -251,10 +302,12 @@ end
 -- ======================================================================= pièces qui gêneraient l'approche
 local removed: { [Instance]: boolean } = {}
 for _, op in ops do if op.kind == "destroy" then removed[op.part] = true end end
-local function approach(zA: number, zB: number, label: string)
+-- info = true : on liste sans compter « à voir » (zone qui n'est sur aucun chemin)
+local function approach(zA: number, zB: number, label: string, info: boolean)
 	local lo = Vector3.new(O0, floorTop, math.min(zA, zB))
 	local hi = Vector3.new(O1, floorTop + 6, math.max(zA, zB))
 	local seen: { string } = {}
+	local ignored: { string } = {}
 	for _, p in partsOf(F :: Instance) do
 		if removed[p] or p:IsDescendantOf(ladder :: Instance) or p.Name:match("^Descente_Marque") then continue end
 		local a, b = box(p)
@@ -263,23 +316,49 @@ local function approach(zA: number, zB: number, label: string)
 				local isEdge = math.abs(((a.Z + b.Z) / 2) - HOLE.z0) <= EDGE_TOL or math.abs(((a.Z + b.Z) / 2) - HOLE.z1) <= EDGE_TOL
 				if not isEdge then continue end -- les bras latéraux sont hors de l'ouverture
 			end
-			seen[#seen + 1] = ("%s (collision %s)"):format(p:GetFullName():gsub("^.-Floor_2%.", ""), tostring(p.CanCollide))
+			local nom = ("%s (collision %s, dessus a %s au-dessus du plancher)"):format(p:GetFullName():gsub("^.-Floor_2%.", ""), tostring(p.CanCollide), f(b.Y - floorTop))
+			if (not p.CanCollide) or b.Y <= floorTop + FLUSH_TOL then
+				ignored[#ignored + 1] = nom
+			else
+				seen[#seen + 1] = nom
+			end
 		end
 	end
-	if #seen > 0 then warn2(("approche %s : %d piece(s) dans la zone : %s"):format(label, #seen, table.concat(seen, ", "))) else check(true, ("approche %s : rien dans les 3 studs devant l'ouverture"):format(label)) end
+	if #ignored > 0 then note(("approche %s : %d piece(s) ignoree(s) (sans collision ou au ras du plancher) : %s"):format(label, #ignored, table.concat(ignored, ", "))) end
+	if #seen > 0 then
+		local msg = ("approche %s : %d piece(s) qui bloquent : %s"):format(label, #seen, table.concat(seen, ", "))
+		if info then note("[info] " .. msg) else warn2(msg) end
+	else
+		check(true, ("approche %s : rien qui bloque dans la zone (3 studs, 6 de haut)"):format(label))
+	end
 end
-approach(HOLE.z0 - 3, HOLE.z0, "cote facade")
-approach(HOLE.z1, math.min(HOLE.z1 + 3, 8), "cote fond")
+approach(HOLE.z0 - 3, HOLE.z0, "cote facade", false)
+if flush and not OPEN_BACK_PLINTH then
+	-- derrière l'échelle : plancher de 1,9 puis plinthe, aucune ouverture au fond : zone sans objet
+	approach(HOLE.z1, math.min(HOLE.z1 + 3, 8), "cote fond (sans objet : l'echelle ferme le fond)", true)
+elseif not flush then
+	approach(HOLE.z1, math.min(HOLE.z1 + 3, 8), "cote fond", false)
+end
 
 -- plan de l'échelle
 local newTop = floorTop + TRUSS_ABOVE
-local dz = if CENTER_LADDER then holeCz - tcz else 0
-if CENTER_LADDER and math.abs(dz) > 1.7 then
-	warn2(("decalage de l'echelle de %s trop grand (> 1,7) : echelle non deplacee, a regarder dans Studio"):format(f(dz)))
-	dz = 0
+local dz = LADDER_SHIFT_Z
+if dz ~= 0 then
+	local clearAfter = (tFront + dz) - HOLE.z0
+	if clearAfter < MIN_FRONT_CLEAR then
+		warn2(("decalage z %s refuse : il ne laisserait que %s studs devant le truss (minimum %s) ; echelle non deplacee"):format(f(dz), f(clearAfter), f(MIN_FRONT_CLEAR)))
+		dz = 0
+	end
+end
+local clearFront = (tFront + dz) - HOLE.z0
+if clearFront >= MIN_FRONT_CLEAR then
+	check(true, ("vide devant le truss : %s studs jusqu'au bord de facade (minimum %s)"):format(f(clearFront), f(MIN_FRONT_CLEAR)))
+else
+	warn2(("peu de vide devant le truss : %s studs (minimum %s) : le grimpeur risque de toucher le bord de facade"):format(f(clearFront), f(MIN_FRONT_CLEAR)))
 end
 local nTruss = if WIDEN_TRUSS and ixTX then math.max(1, math.ceil(OPEN_WIDTH / math.max(0.5, (thi.X - tlo.X)) - 1e-6)) else 1
-note(("plan echelle : decalage z %s, haut du truss -> y %s (%s au-dessus du plancher), %d truss(es) de %s de large"):format(f(dz), f(math.max(thi.Y, newTop)), f(TRUSS_ABOVE), nTruss, f(thi.X - tlo.X)))
+note(("plan echelle : decalage z %s, haut du truss -> y %s (%s au-dessus du plancher), %d truss(es) de %s de large centres sur x %s"):format(
+	f(dz), f(math.max(thi.Y, newTop)), f(math.max(thi.Y, newTop) - floorTop), nTruss, f(thi.X - tlo.X), f(holeCx)))
 
 if not (okForme and ixTX and ixTY) then
 	note("forme inattendue : arret avant toute ecriture")
@@ -345,9 +424,9 @@ for _, op in ops do
 		end
 	end
 end
-check(true, ("garde-corps : %d retirees, %d raccourcies, %d coupees en deux"):format(nDestroy, nTrim, nSplit))
+check(true, ("garde-corps et plinthe : %d retirees, %d raccourcies, %d coupees en deux"):format(nDestroy, nTrim, nSplit))
 
--- 2. échelle
+-- 2. échelle (décalage en z seulement si demandé)
 local function shiftZ(d: number)
 	local v = PV:VectorToWorldSpace(Vector3.new(0, 0, d))
 	if (ladder :: Instance):IsA("Model") then
@@ -361,7 +440,7 @@ if math.abs(dz) > 0.05 then
 	note("echelle decalee en z de " .. f(dz))
 end
 
--- 3. TrussPart : montée et élargissement
+-- 3. TrussPart : élargissement (et montée seulement si TRUSS_ABOVE le demande)
 local tr = truss :: BasePart
 local lo2, hi2, lc2 = box(tr)
 local iy = ixTY :: number
@@ -394,32 +473,32 @@ for i = 1, nTruss do
 	p.Size = Vector3.new(comps[1], comps[2], comps[3])
 	p.CFrame = PV * (CFrame.new(x, (bottom + top) / 2, cz2) * rot)
 end
-check(true, ("ClimbTruss : %d piece(s), y %s..%s (plancher %s), z %s"):format(nTruss, f(bottom), f(top), f(floorTop), f(cz2)))
+check(true, ("ClimbTruss : %d piece(s), y %s..%s (plancher %s), z %s..%s, largeur totale %s"):format(nTruss, f(bottom), f(top), f(floorTop), f(cz2 - (hi2.Z - lo2.Z) / 2), f(cz2 + (hi2.Z - lo2.Z) / 2), f(nTruss * width)))
 
--- 4. repères au sol
+-- 4. repère au sol devant l'ouverture de façade (plus de repère côté fond : le fond est fermé)
+local oldB = (F :: Instance):FindFirstChild("Descente_Marque_B")
+if oldB then oldB:Destroy() end
 if MARK_EDGE then
 	local colorRef = railParts[1] and railParts[1].Color or Color3.fromHex("F2C230")
-	for _, e in { { "Descente_Marque_F", HOLE.z0 - 0.35 }, { "Descente_Marque_B", HOLE.z1 + 0.35 } } do
-		local found = (F :: Instance):FindFirstChild(e[1] :: string)
-		local p: BasePart
-		if found and found:IsA("BasePart") then
-			p = found
-		else
-			p = Instance.new("Part")
-			p.Name = e[1] :: string
-			p.Parent = F
-		end
-		p.Anchored = true
-		p.CanCollide = false
-		p.CanQuery = false
-		p.CanTouch = false
-		p.CastShadow = false
-		p.Material = Enum.Material.Neon
-		p.Color = colorRef
-		p.Size = Vector3.new(OPEN_WIDTH, 0.1, 0.5)
-		p.CFrame = PV * CFrame.new(holeCx, floorTop + 0.05, e[2] :: number)
+	local found = (F :: Instance):FindFirstChild("Descente_Marque_F")
+	local p: BasePart
+	if found and found:IsA("BasePart") then
+		p = found
+	else
+		p = Instance.new("Part")
+		p.Name = "Descente_Marque_F"
+		p.Parent = F
 	end
-	check(true, "reperes Descente_Marque_F et _B poses (Neon, sans collision)")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Material = Enum.Material.Neon
+	p.Color = colorRef
+	p.Size = Vector3.new(OPEN_WIDTH, 0.1, 0.5)
+	p.CFrame = PV * CFrame.new(holeCx, floorTop + 0.05, HOLE.z0 - 0.35)
+	check(true, "repere Descente_Marque_F pose (Neon, sans collision)")
 end
 
 -- 5. contrôles de fin
