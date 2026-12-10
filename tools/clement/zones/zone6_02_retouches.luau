@@ -30,7 +30,7 @@ local ECART = 0.02
 local TMP = "_Z6R_BUILD"
 local AVEC_FOND_RELIEF = false   -- regle de Clement du 10/12 : pas de fond au bout d'une zone
 local X_FIN_RUE = 2371.2         -- face ouest de Collision_Fin (zone6_01) : bout jouable de la rue
-local MUR_H, MUR_W = 120, 2 * 120.375 -- hauteur ; largeur = entre les plans des facades
+local MUR_H, MUR_W = 120, 2 * (120.375 - 0.1) -- hauteur ; largeur = entre les plans des facades, 0,1 en retrait de chaque cote (aucune face commune)
 
 local out = {}
 local function note(s) out[#out + 1] = s end
@@ -54,6 +54,11 @@ local function protege(inst)
 		if PROT[a.Name] or a.Name:match("^ShelfSlot_") or a.Name:match("^Shard_") then return true end
 		a = a.Parent
 	end
+	return false
+end
+local function aTag(inst) -- vrai si inst ou un descendant porte un tag (contrat) : jamais range dans la sauvegarde
+	if #Tags:GetTags(inst) > 0 then return true end
+	for _, d in inst:GetDescendants() do if #Tags:GetTags(d) > 0 then return true end end
 	return false
 end
 local function sansTags(r)
@@ -385,11 +390,13 @@ local function planifier()
 	local fond = zone:FindFirstChild("Fond")
 	if fond then
 		for _, p in fond:GetChildren() do
-			if p.Name ~= "Collision_Fin" and not protege(p) then retrait[#retrait + 1] = p end
+			if p.Name ~= "Collision_Fin" and not protege(p) and not aTag(p) then retrait[#retrait + 1] = p end
 		end
 	end
 	local acro = zone:FindFirstChild("Acropole")
-	if acro then retrait[#retrait + 1] = acro end
+	if acro then
+		if aTag(acro) then note("! Acropole contient une piece taguee : laissee en place, a voir a la main.") else retrait[#retrait + 1] = acro end
+	end
 end
 
 -- ===================================================================================================================================================================
@@ -413,7 +420,7 @@ do
 	w.Size = Vector3.new(1, MUR_H, MUR_W)
 	w.CFrame = CFrame.new(X_FIN_RUE - 0.55, MUR_H / 2 - 2, 0) -- 0,05 devant Collision_Fin : aucune face commune
 	w.Parent = root
-	REG[#REG + 1] = w
+	REG[#REG + 1] = { p = w }
 	local sg = Instance.new("SurfaceGui")
 	sg.Name = "SG_NextZone"
 	sg.Face = Enum.NormalId.Left -- face -X : vers les joueurs qui arrivent de la zone 5
@@ -422,7 +429,7 @@ do
 	sg.LightInfluence = 0
 	sg.ResetOnSpawn = false
 	sg.Parent = w
-	local font = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Black)
+	local font = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Heavy)
 	local function label(nom, texte, cy, h, ratio, col)
 		local t = Instance.new("TextLabel")
 		t.Name = nom
@@ -440,9 +447,9 @@ do
 		t.Parent = sg
 		return t
 	end
-	-- toile 2407 x 1200 px : Title 1492 x 144 (ratio ~10,4), Countdown 1492 x 264 (ratio ~5,65), au milieu de la hauteur de vue (y 20 a 45 studs)
-	label("Title", "NEW ZONE IN", 0.70, 0.12, 10.4, Color3.fromHex("#FFFFFF"))
-	label("Countdown", "7d 00h 00m", 0.80, 0.22, 5.65, Color3.fromHex("#FFFFFF"))
+	-- toile ~2405 x 1200 px : Title 1491 x 144 (ratio ~10,4, haut 0,56 a 0,68), Countdown 1491 x 240 (ratio ~6,2, 0,70 a 0,90) : sans recouvrement, y monde ~10 a 51
+	label("Title", "NEW ZONE IN", 0.62, 0.12, 10.4, Color3.fromHex("#FFFFFF"))
+	label("Countdown", "7d 00h 00m", 0.80, 0.20, 6.2, Color3.fromHex("#FFFFFF"))
 	note(("NextZoneWall pose dans Retouches : x %.2f, %.1f x %.1f (largeur x hauteur), Transparency 0,7, CanCollide ; SG_NextZone (Title, Countdown) sur la face -X."):format(X_FIN_RUE - 0.55, MUR_W, MUR_H))
 end
 planifier()

@@ -349,7 +349,7 @@ local function ailes(st)
 		-- tuyau a 8 pans (Ø 3) dans l'angle exterieur, au-dessus de l'aile, avec colliers et chapeau
 		local pu = s > 0 and (ub - 1.7) or (ua + 1.7)
 		local p = LP(st, pu, 0, d0 - 1.45)
-		oct(g, "Tuyau_" .. nm, p.X, p.Z, 0, H + 6, 3, SILVER, "Metal")
+		oct(g, "Tuyau_" .. nm, p.X, p.Z, 0.03, H + 6, 3, SILVER, "Metal") -- pied a 0,03 (seuil C5 : 0,02) : pas dans le plan du dessous de l'aile (y 0)
 		for k, yy in { H * 0.35, H * 0.75 } do oct(g, ("Tuyau_%s_Collier%d"):format(nm, k), p.X, p.Z, yy, yy + 0.8, 3.8, st.dk, "Metal", 0.03) end
 		oct(g, "Tuyau_" .. nm .. "_Chapeau", p.X, p.Z, H + 6, H + 6.8, 3.7, st.dk, "Metal", 0.03)
 		-- panneau a facettes (3 pans en zigzag) sur l'aile haute
@@ -407,8 +407,8 @@ local function tower(parent, nm, x, zf, sg, w, dpt, h, kind, ci)
 	local col = PAL[ci % #PAL + 1]
 	local mat = (ci % 2 == 0) and "Concrete" or "Metal"
 	WB(g, "Corps", x - w / 2, x + w / 2, 0, h, zmin, zmax, col, mat, {})
-	local function slab(front)                                   -- tranche collee sur la face qui regarde la rue (enfoncee de 0,05 dans le corps)
-		local a, b = za - sg * front, za + sg * 0.05
+	local function slab(front, back)                             -- tranche collee sur la face qui regarde la rue (enfoncee de 0,05 dans le corps, ou de back)
+		local a, b = za - sg * front, za + sg * (back or 0.05)
 		return math.min(a, b), math.max(a, b)
 	end
 	local y, k = 8, 0
@@ -420,7 +420,7 @@ local function tower(parent, nm, x, zf, sg, w, dpt, h, kind, ci)
 		WB(g, "Fenetre" .. k, x - w / 2 + 2, x + w / 2 - 2, y, y + 3.4, w0, w1, NAVY, "Glass", {})
 		if k % 3 == 1 then
 			local lx = x + R(-w / 2 + 4, w / 2 - 4)
-			local l0, l1 = slab(0.38)
+			local l0, l1 = slab(0.38, 0.02) -- dos a 0,02 : jamais dans le plan du dos de la fenetre (0,05)
 			WB(g, "Lumiere" .. k, lx - 1.5, lx + 1.5, y + 0.6, y + 2.8, l0, l1, "#8FDDE8", "Neon", {})
 		end
 		y += 16
@@ -725,7 +725,7 @@ do
 			end
 		end
 	end
-	note(("C5. %d blocs alignes (dont %d neufs) : %d paire(s) de faces coplanaires de meme sens a moins de 0,02 (z-fighting, 0 attendu) %s. Les blocs tournes (anneaux, pans) sont decales de 0,03 par construction."):format(#blocs, nNeufAlign, #zf, table.concat(zf, " | ", 1, math.min(#zf, 4))))
+	note(("C5. %d blocs alignes (dont %d neufs) : %d paire(s) de faces coplanaires de meme sens a moins de 0,02 (z-fighting, 0 attendu) %s. Les blocs tournes (anneaux, pans) sont decales de 0,03 par construction."):format(#blocs, nNeufAlign, #zf, table.concat(zf, " | ", 1, math.min(#zf, 40))))
 	if #zf > 0 then bad("z-fighting possible : voir la liste ci-dessus") end
 end
 
