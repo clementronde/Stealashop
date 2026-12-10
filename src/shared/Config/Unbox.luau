@@ -441,17 +441,17 @@ local Unbox = {
 			FirstInterval = 0.32, -- s, entre le 1er et le 2e objet
 			LastInterval = 0.09, -- s, entre les deux derniers, et entre les objets qui suivent la feinte
 			Curve = 1.5, -- forme : 1 = la vitesse monte régulièrement ; plus grand = les premiers restent lents plus longtemps
-			Land = 0.4, -- Cantin 09/12 : doublé (avant 0.2) ; s, l'objet gagné tremble (SilhouetteShake), puis la surexposition (Overexpose) et la révélation
+			Land = 0.33, -- Cantin 10/12 : 20 % plus rapide (09/12 : 0.4, doublé ; avant 0.2) ; s, l'objet gagné tremble (SilhouetteShake), puis la surexposition (Overexpose) et la révélation
 			-- s, temps en trop (Légendaire et plus) : le premier objet reste jusqu'à ceci de plus, le reste passe avant lui,
 			-- scène vide. 10 : tout le temps en trop va au premier objet, qui apparaît dès la fin de l'éclatement comme la
 			-- première silhouette (avant : 0,5, le colis ouvert attendait seul ; il disparaît maintenant à l'éclatement).
 			FirstHoldMax = 10,
 			FeintChance = 0.25, -- V0 proposée, à choisir en Play : part des ouvertures avec feinte (tirage local décoratif)
-			FeintPause = 0.7, -- Cantin 09/12 : doublé (avant 0.35) ; s, l'objet de la feinte reste posé, sans les sons du défilement (sursaut compris)
+			FeintPause = 0.58, -- Cantin 10/12 : 20 % plus rapide (09/12 : 0.7, doublé ; avant 0.35) ; s, l'objet de la feinte reste posé, sans les sons du défilement (sursaut compris)
 			FeintAfter = { 2, 3 }, -- objets rapides après le sursaut (tirage local entre les deux)
 			FeintCutDelay = 0, -- s après la pose de l'objet de la feinte, les sons du défilement se coupent (net, sans fondu)
 			JoltHop = 0.35, -- studs, sursaut de l'objet posé de la feinte…
-			JoltTime = 0.24, -- Cantin 09/12 : doublé (avant 0.12) ; s, … monté et retombé en ce temps, à la fin de sa pause (au plus la moitié de la pause)
+			JoltTime = 0.2, -- Cantin 10/12 : 20 % plus rapide (09/12 : 0.24, doublé ; avant 0.12) ; s, … monté et retombé en ce temps, à la fin de sa pause (au plus la moitié de la pause)
 			JoltSound = "Unbox_Kick", -- au sursaut
 			-- V0 Cantin 07/12 (« l'animation des items qui défilent : on ne voit pas bien tous les items qui pop, c'est trop
 			-- rapide » ; choix B : la révélation dure un peu plus longtemps, 8 objets bien lisibles). Règle de durée du
@@ -473,8 +473,8 @@ local Unbox = {
 			-- JoltTime doublés, Squeeze coupé (la courbe entière partout) ; les chiffres d'au-dessus sont ceux d'avant.
 			Slow = {
 				Enabled = true, -- interrupteur de la règle (V0 Cantin 07/12)
-				FirstInterval = 0.80, -- Cantin 09/12 : doublé (avant 0.40) ; s, le premier objet reste au moins ceci (avant : 0,32, accéléré en Commun)
-				MinInterval = 0.30, -- Cantin 09/12 : doublé (avant 0.15) ; s, plus aucun intervalle en dessous (avant : 0,09 ou moins)
+				FirstInterval = 0.67, -- Cantin 10/12 : 20 % plus rapide (09/12 : 0.80, doublé ; avant 0.40) ; s, le premier objet reste au moins ceci (avant : 0,32, accéléré en Commun)
+				MinInterval = 0.25, -- Cantin 10/12 : 20 % plus rapide (09/12 : 0.30, doublé ; avant 0.15) ; s, plus aucun intervalle en dessous (avant : 0,09 ou moins)
 				Squeeze = false, -- Cantin 09/12 : doublé (avant true, V0) ; resserrer la courbe avant d'allonger la phase (voir plus haut)
 			},
 			-- Retour de Cantin (08/12, « garde l'impact au moment de l'éclatement, puis dégage le centre dès le premier
