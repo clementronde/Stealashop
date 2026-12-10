@@ -141,6 +141,33 @@ local Features = {
 	GuardReturnSmooth = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	GuardReturnSmoothDev = true,
+	-- Cantin 10/12 (bug 2 de docs/claude/notes/2026-12-10_poursuite-bugs.md : après une capture, l'objet repris, le même
+	-- vigile repartait à 92 puis 139 studs/s et traversait l'écran) : poursuite V3 du vigile de magasin de jour (Guard/ChaseResume,
+	-- Config/Chase.Resume) : à la reprise, l'écart créé par la projection n'est plus rattrapé d'un bond (pas de surplus du
+	-- retour de la loi avant la distance de croisière ; même attente de départ, Chase.StartDelay) ; toute la poursuite, sa
+	-- vitesse est plafonnée à Resume.ZoneCapFactor × la vitesse de zone (jamais sous la marche du voleur), fantôme
+	-- d'interception excepté. Lu à chaque pas (Shared/LiveFeatures). Éteint en PROD (décision C2) ; false = la poursuite
+	-- d'aujourd'hui, exactement.
+	ChaseResumeCalm = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ChaseResumeCalmDev = true,
+	-- Cantin 10/12 (bug 3 : « pas de chemin jusqu'à la réserve (passage fermé) », puis « s'efface (retour trop long) » sous
+	-- les yeux du joueur et réapparaît dans le magasin) : avec GuardThroughShutter, le rideau et la porte de chaque magasin
+	-- PNJ reçoivent un PathfindingModifier PassThrough (Guard/ShutterPass) : le chemin du retour passe le rideau baissé ; et
+	-- un vigile de jour qui rentre ne s'efface plus (rentré à la porte, retour trop long, bloqué, sans chemin) tant qu'un
+	-- joueur le voit (GuardService._ReturnFade), au plus 2 × le délai du retour. Lu toutes les 2 s et à chaque pas du retour
+	-- (Shared/LiveFeatures). Éteint en PROD (décision C2) ; false = le retour d'aujourd'hui, exactement.
+	GuardReturnThroughShutter = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GuardReturnThroughShutterDev = true,
+	-- Cantin 10/12 (bug 4 : « direction = élan du porteur, écart de 162° avec du vigile vers le joueur ») : avec CatchThrowV2,
+	-- la projection d'un porteur attrapé en revenant vers le vigile ne part plus vers le vigile ni derrière lui : la part de
+	-- son élan tournée vers le vigile est retournée (Guard/CatchRagdoll.Forward), la part de côté gardée ; jamais plus de 90°
+	-- de « du vigile vers le joueur ». Lu à chaque capture (Shared/LiveFeatures). Éteint en PROD (décision C2) ; false = la
+	-- projection d'aujourd'hui, exactement.
+	CatchThrowForward = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	CatchThrowForwardDev = true,
 	-- Cantin (08/12 : « le point d'interrogation un peu gris apparaît lorsqu'il n'a rien vu. Le point d'exclamation apparaît une
 	-- fois qu'il a vu le personnage dans le rayon de la lumière ; il commence directement à le poursuivre. Puis […] une fois
 	-- qu'il ne t'a plus en vue, c'est le point d'interrogation qui reprend, rempli de rouge à fond, et qui baisse petit à

@@ -805,6 +805,28 @@ local Chase = {
 		RateMax = 1.6 * K, -- comme Run (GuardService GAIT_SPEED_MAX)
 		Fade = 0.2, -- V0 proposé (Cantin, 23/11) : fondu entre Run et Sprint (s)
 	},
+	-- Cantin 10/12 (Features.ChaseResumeCalm / …Dev, Guard/ChaseResume ; bug 2 de docs/claude/notes/2026-12-10_poursuite-bugs.md :
+	-- « poursuite V3 de … à 139.1 studs/s (écart 80.2, distance de croisière 37.8, sa marche 75.5) »). Le 139 vient du
+	-- retour de la loi V3 (Guard/ChaseLaw.Speed) : marche + ReturnGain × (écart − D) = 75,5 + 1,5 × (80,2 − 37,8) = 139,1,
+	-- plafonné seulement à 3,5 × la marche (264). À la reprise d'un objet tombé (GuardService.retarget), l'écart vient de la
+	-- projection en ragdoll (45 à 100 studs, Guards.CatchRagdoll.V2) : le vigile le rattrapait d'un bond.
+	-- Allumé, vigile de magasin de jour en poursuite V3 :
+	--   1. reprise : la loi compte l'écart au plus à la distance de croisière D tant qu'il ne l'a pas retrouvée (pas de
+	--      surplus du retour) ; il repart à sa vitesse normale de poursuite (max(base, marche) si le voleur s'arrête ou
+	--      revient, sa base ou la marche du voleur s'il fuit) ; D retrouvée une fois : la loi d'avant ;
+	--   2. toute la poursuite (fantôme d'interception engagé excepté, inchangé) : WalkSpeed au plus ZoneCapFactor ×
+	--      Zones[zone].GuardSpeed (la « vitesse de zone » du relevé [CatchThrowV2]), et, avec KeepUpWithThief, jamais
+	--      moins que la marche du voleur (il le tient encore à D au panneau et au-dessus : option A du 29/11).
+	-- Coupé : la loi d'avant, exactement.
+	Resume = {
+		-- V0 : 1,3, le haut de la plage prévue pour le vigile dans le code : Sprint.FromFactor (« au-dessus de 1,3 × la vitesse
+		-- de poursuite de sa zone, il sprinte ») et le dernier point de Guards.CatchRagdoll.V2.Points (Ratio 1,3 : la
+		-- projection plafonne au-delà). Zone 2 : 1,3 × 41,6 = 54 studs/s ; au panneau (marche 39,6) le surplus de retour
+		-- garde 14 studs/s. À régler par Cantin.
+		ZoneCapFactor = 1.3,
+		-- V0 : true (garde l'option A : jamais plus lent que le voleur plus rapide que le plafond) ; false : plafond strict.
+		KeepUpWithThief = true,
+	},
 	-- Qui suit cette règle (false : la vitesse d'avant, voir l'en-tête).
 	Apply = {
 		StoreGuard = true, -- vigile de jour d'un magasin PNJ

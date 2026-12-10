@@ -33,6 +33,7 @@
 --   CatchRagdoll.V2On() -> boolean                  a600 : Features.CatchThrowV2 (…Dev)
 --   CatchRagdoll.ThrowSpeed(speed, reference?) -> number   a600 : vitesse horizontale de projection (avant les murs)
 --   CatchRagdoll.ThrowDirection(impact?, away) -> (Vector3, string)   V2 (03/12) : élan du porteur, sinon arrivée du vigile
+--   CatchRagdoll.Forward(direction, away, source) -> (Vector3, string)   10/12 (CatchThrowForward) : jamais vers le vigile
 --   CatchRagdoll.Velocity(root, direction, params, speed?, air?) -> Vector3
 --   CatchRagdoll.Throw(player, from, antiCheat, cue, impact?) -> boolean   false : rien fait (module, personnage, déjà au sol)
 --   CatchRagdoll.IsDown(player) -> boolean
@@ -60,6 +61,7 @@ local SWITCH = "GuardCatchRagdoll"
 local ONLY_SWITCH = "GuardCatchRagdollOnly" -- a537 (L-501)
 local ONLY_ATTRIBUTE = "RagdollOnly" -- a537 : même nom dans ChaseController (client)
 local V2_SWITCH = "CatchThrowV2" -- a600
+local FORWARD_SWITCH = "CatchThrowForward" -- Cantin 10/12 (bug 4) : projection jamais vers le vigile
 local RAGDOLL_NAME = "GuardRagdoll" -- pièces posées par Shared/Ragdoll pour ce module
 local ACTIVE_GUARDS = "ActiveGuards" -- vigiles en jeu (GuardService), ignorés par les rayons
 local GROUND_NEAR = 2.5 -- a600 : racine à moins de tant de studs du sol en descendant = premier contact (mesure)
@@ -198,13 +200,34 @@ function CatchRagdoll.ThrowDirection(impact: Impact?, away: Vector3): (Vector3, 
 	end
 	local runner = if impact then usable(impact.Runner, v2.RunnerMinSpeed) else nil
 	if runner then
-		return runner, "élan du porteur"
+		return CatchRagdoll.Forward(runner, away, "élan du porteur")
 	end
 	local guard = if impact then usable(impact.Guard, v2.GuardMinSpeed) else nil
 	if guard then
-		return guard, "arrivée du vigile"
+		return CatchRagdoll.Forward(guard, away, "arrivée du vigile")
 	end
 	return away, "du vigile vers le joueur"
+end
+
+-- Cantin 10/12 (Features.CatchThrowForward / …Dev ; bug 4 de docs/claude/notes/2026-12-10_poursuite-bugs.md : « direction =
+-- élan du porteur, écart de 162° avec du vigile vers le joueur ») : un porteur attrapé en revenant vers le vigile (demi-tour,
+-- croisement) a un élan tourné vers lui ; la V2 le projetait dans cet élan, donc vers le vigile ou derrière lui. Allumé :
+-- la part de `direction` qui va vers le vigile (contre `away`, unitaire, du vigile vers le joueur) est retournée, la part de
+-- côté gardée (rebond sur le vigile) : 162° devient 18°, 100° devient 80°, jamais plus de 90°. Direction déjà vers
+-- l'avant, ou interrupteur coupé : `direction` et `source`, exactement.
+function CatchRagdoll.Forward(direction: Vector3, away: Vector3, source: string): (Vector3, string)
+	if not Switch.On(FORWARD_SWITCH) then
+		return direction, source
+	end
+	local along = direction:Dot(away)
+	if along == along and along < 0 then
+		local mirrored = direction - away * (2 * along)
+		if mirrored.Magnitude > 1e-3 then
+			return mirrored.Unit, `{source}, retournée vers l'avant`
+		end
+		return away, `{source}, retournée vers l'avant`
+	end
+	return direction, source
 end
 
 -- a600 : vitesses posées au départ du vol V2. Chaque membre reçoit la vitesse du corps plus celle de la bascule à sa
