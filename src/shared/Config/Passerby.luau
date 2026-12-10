@@ -9,7 +9,9 @@ local DeepFreeze = require(script.Parent.DeepFreeze)
 
 -- Les passants d'une zone : Count copies des modèles NPC_Passerby_Z<n>_<NN> de ReplicatedStorage/Assets/Passersby/Models
 -- (chacun à son tour s'il y en a plusieurs), chacune avec une copie du caddie Cart de Assets/Passersby/Props.
-export type ZoneSpec = { Zone: number, Count: number, Cart: string }
+-- Cart absent (nil) : passant sans caddie, les deux mains libres (zone 2, pirate, L-705). Feature : nom d un interrupteur
+-- de Config/Features (et sa variante Dev) qui doit aussi être allumé pour cette zone ; absent = la zone suit Passersby seul.
+export type ZoneSpec = { Zone: number, Count: number, Cart: string?, Feature: string? }
 
 local Passerby = {
 	-- Assets de Clément (L-585) : ReplicatedStorage/Assets/<Folder>/<ModelsFolder> et /<PropsFolder>.
@@ -23,6 +25,7 @@ local Passerby = {
 
 	Zones = {
 		{ Zone = 1, Count = 3, Cart = "ENV_Z1_Caddie" }, -- V0 proposé (02/12) : 3 passants dans la zone 1 « le marché »
+	{ Zone = 2, Count = 3, Cart = nil, Feature = "PassersbyZ2" }, -- V0 (10/12, L-705) : le passant pirate, 3 dans la zone 2, sans caddie
 	} :: { ZoneSpec },
 
 	-- La balade (sur le circuit WitnessPaths de la zone, comme les témoins) ---------------------------------------------

@@ -187,6 +187,11 @@ local Features = {
 	Passersby = false,
 	-- La même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
 	PassersbyDev = true,
+	-- 10/12 (L-705, Clément) : le passant pirate de la zone 2 (NPC_Passerby_Z2_01, sans caddie), en plus de ceux de la zone 1.
+	-- Il faut aussi Passersby ou PassersbyDev. Coupé : seule la zone 1 a ses passants, comme avant. Éteint en PROD (décision C2).
+	PassersbyZ2 = false,
+	-- La même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
+	PassersbyZ2Dev = true,
 	-- a443 (Cantin, 24/11 : « qu'on ne puisse pas être ralenti ») : dès que le stick (manette, stick virtuel du téléphone)
 	-- sort de la zone morte, le personnage marche à sa pleine vitesse, comme au clavier (Shared/FullStick,
 	-- FullStickController, Config/Gamepad.FullStick). Interrupteur PROD (partout) : false tant qu'un test humain ne l'a pas
