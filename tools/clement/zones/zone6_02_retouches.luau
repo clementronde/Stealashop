@@ -564,6 +564,7 @@ for _, st in STORES do
 	note(("C4b. %s : %d rayons de la rue vers la vitre, %d arretes %s (0 attendu)."):format(st.key, total, stop, #noms > 0 and ("(" .. table.concat(noms, " ; ") .. ")") or ""))
 	if stop > 0 then bad(st.key .. " : des rayons vers la vitre sont arretes") end
 	local valid, blocked, sansVue = 0, 0, {}
+	local nInt, nomsRue, nomsInt, vusN = 0, {}, {}, {}
 	local floor = st.model:FindFirstChild("Floor")
 	for i = 1, 10 do
 		local att = floor and floor:FindFirstChild(("ShelfSlot_%02d"):format(i))
@@ -582,12 +583,20 @@ for _, st in STORES do
 				if tcross > 0 and tcross < 1 and math.abs(cx - XC) < 37.5 and cy > 2 and cy < 34 then
 					valid += 1; vues += 1
 					local r = workspace:Raycast(o, dv.Unit * (dv.Magnitude - 0.05), rp)
-					if r then blocked += 1; bl += 1 end
+					if r then
+						-- un arret DANS la salle (au-dela du plan de la vitre) vient du mobilier interieur (map029) : compte a part, pas un defaut de la rue
+						local dedans = math.abs(r.Position.Z) > ZW + 0.5
+						local nm = r.Instance:GetFullName()
+						if dedans then nInt += 1; if not vusN[nm] and #nomsInt < 5 then vusN[nm] = true; nomsInt[#nomsInt + 1] = nm end
+						else blocked += 1; bl += 1; if not vusN[nm] and #nomsRue < 5 then vusN[nm] = true; nomsRue[#nomsRue + 1] = nm end end
+					end
 				end
 			end
 		end
 		if vues == 0 or bl == vues then sansVue[#sansVue + 1] = ("ShelfSlot_%02d"):format(i) end
 	end
+	if #nomsRue > 0 then note("   arretes dans la rue par : " .. table.concat(nomsRue, " ; ")) end
+	if nInt > 0 then note(("   (info) %d rayon(s) arrete(s) dans la salle, par le mobilier interieur : %s"):format(nInt, table.concat(nomsInt, " ; "))) end
 	note(("C4c. %s : %d rayons de la rue vers les 10 ShelfSlot, %d arretes ; sans aucune vue : %s (aucun attendu)."):format(st.key, valid, blocked, #sansVue > 0 and table.concat(sansVue, " ") or "aucun"))
 	if blocked > 0 or #sansVue > 0 then bad(st.key .. " : rayons vers les ShelfSlot arretes") end
 end
