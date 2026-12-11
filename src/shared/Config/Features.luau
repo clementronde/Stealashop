@@ -1937,6 +1937,17 @@ local Features = {
 	LockpickOnOpen = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	LockpickOnOpenDev = true,
+	-- L-745 / L-749 (Clément, 10/12 : crochetage habillé, « l'écran doit trembler quand il rate ») : habillage de la roue
+	-- (UI_Lockpick) et du pop de la chance (BB_UnboxLuckGain) de Clément (Controllers/UI/LockpickSkin, Config/Lockpick.Skin) :
+	-- chaque texte recopié dans son ombre <Nom>Shadow ; ResultLabel allume GradientGood ou GradientBad au lieu de changer
+	-- TextColor3 ; PressButton.Label dit « PRESS E », ou « TAP! » au tactile ; Dial.Track et Dial.Zone.Fill rouges au raté,
+	-- dorés en série ; textes animés (entrée ×2,4, compte, ressort, fondu ; jamais « MAX! ») ; l'écran tremble au raté ;
+	-- BB_UnboxLuckGain rebranché au-dessus du compteur « ×N LUCK » à chaque test réussi de l'ouverture (Reveal/Unbox.
+	-- SetPickLuck). Client seul, purement visuel. Lu à chaque test (Shared/LiveFeatures, interrupteur chaud). Éteint en PROD
+	-- (décision C2 : pas encore de test humain) ; false = la roue d'aujourd'hui, exactement.
+	LockpickSkin = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	LockpickSkinDev = true,
 	-- Cantin (05/12) : « enlever les écrans devant les magasins pour les prérequis de force et speed ». Panneaux plantés
 	-- StoreReqSign de L-108 point 5 (StoreReqSignController) : false (PROD et DEV) = plus aucun panneau posé ; les aperçus
 	-- de Clément (_PREVIEW_StoreReqSigns) restent retirés en jeu. true = les panneaux reviennent tels qu'avant. Le panneau

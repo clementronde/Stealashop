@@ -91,6 +91,40 @@ local Lockpick = {
 		-- Colis de la scène à chaque test réussi : une réaction existante de Config/Unbox.New.React (« Jump » : petit saut). V0.
 		HitReact = "Jump",
 	},
+
+	-- L-745 / L-749 (Features.LockpickSkin / LockpickSkinDev ; Controllers/UI/LockpickSkin) : habillage du crochetage de
+	-- Clément (UI_Lockpick, BB_UnboxLuckGain) : ombres, dégradés, cercle recoloré, textes animés, écran qui tremble.
+	Skin = {
+		-- Valeurs de la fiche de Clément (L-745, tirées de l'ouverture v5 validée) :
+		EntryFrom = 2.4, -- entrée d'un texte : ×2,4…
+		EntryHold = 1 / 60, -- … tenu une image…
+		EntryTime = 0.2, -- … puis Cubic Out jusqu'à ×1 en 0,2 s
+		CountTime = 0.45, -- Amount compte pendant 0,45 s, puis fait le ressort
+		-- Ressort après le compte : { secondes après la fin du compte, échelle }.
+		Spring = { { 0, 1.25 }, { 0.23, 1 }, { 0.54, 1.1 }, { 0.83, 1 } },
+		SuperFrom = 1.7, -- SuperLuck.Label : Back Out de ×1,7 à ×1…
+		SuperTime = 0.33, -- … en 0,33 s, sans l'entrée ×2,4
+		FadeTime = 0.2, -- sortie : fondu de 0,2 s
+		-- V0 proposé (Cantin, 11/12) : absent de la fiche et de la liaison.
+		CountEase = "Linear", -- courbe du compte de Amount (« Linear » ou « CubicOut »)
+		SpringEase = "SineInOut", -- courbe entre deux clés du ressort
+		GainHold = 1.6, -- s entre l'apparition du pop BB_UnboxLuckGain et son fondu (le ressort finit à 1,28 s)
+		GainAbove = 2.6, -- studs : le pop est posé au-dessus du compteur « ×N LUCK » (BB_UnboxOdds, 2,6 studs de haut)
+		StreakFrom = 2, -- réussites d'affilée à partir desquelles le cercle passe au doré et « x2 STREAK » s'affiche
+		StreakText = "x%d STREAK",
+		SuperText = "SUPER LUCK!", -- toute la série réussie : cadre SuperLuck (Total = le bonus gagné, jamais le maximum)
+		PressKeys = "PRESS E", -- PressButton.Label (et LabelShadow) au clavier et à la manette
+		PressTouch = "TAP!", -- au tactile (UserInputService.PreferredInput = Touch)
+		-- Cercle recoloré selon le résultat (Color des UIGradient de Dial.Track et Dial.Zone.Fill ; haut, bas ; hexadécimal) ; les
+		-- couleurs de Clément sont remises au test suivant et à la fermeture.
+		Colors = {
+			Fail = { Track = { "A62B2B", "5E1212" }, Fill = { "FF7A5C", "F2262E" } },
+			Streak = { Track = { "A6802B", "5E4212" }, Fill = { "FFE45C", "F4B400" } },
+		},
+		-- Écran qui tremble au raté (L-745) : l'ouverture du colis n'a pas de secousse de caméra ; celle de la casse de la
+		-- vitrine (Config/Shatter) sert de modèle, en plus doux. Réglage CAMERA SHAKE du joueur respecté.
+		Shake = { Duration = 0.25, Amplitude = 0.2, Angle = 0.8, Frequency = 18 }, -- s, studs, degrés, oscillations/s
+	},
 }
 
 return DeepFreeze(Lockpick)
