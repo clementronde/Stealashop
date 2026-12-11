@@ -1174,6 +1174,110 @@ function UnboxPlan.rollRise(pool: { RollEntry }, kinds: { string }, won: number,
 	return out
 end
 
+-- L-755 point 1 (Clément 11/12, validé par Cantin le 11/12) : interrupteur Features.UnboxOddsCountUp (partout) ou
+-- UnboxOddsCountUpDev (jeu DEV seulement), avec les cotes du défilement (UnboxRollOdds) : le « 1 IN N » devient un
+-- compteur qui monte en continu jusqu'à la cote de l'objet gagné (countAnchors, countAt). Décoratif et local. Coupé :
+-- la cote de chaque objet, exactement comme avant.
+function UnboxPlan.oddsCountUp(): boolean
+	return featureOn("UnboxOddsCountUp")
+end
+
+-- Échelle du compteur : les nombres que UnboxPlan.oddsText écrit tels quels (Formulas.UnboxOdds : 1 à 99, puis 2
+-- chiffres significatifs : 100, 110… 990, 1 000, 1 100…), tous écrits différemment (« 99 », « 1.1K », « 11K », « 1.1M »).
+local function ladderStep(value: number): number
+	if value < 100 then
+		return 1
+	end
+	return 10 ^ (math.floor(math.log10(value) + 1e-12) - 1)
+end
+
+-- Le plus grand nombre de l'échelle ≤ `value` (au moins 1).
+local function ladderFloor(value: number): number
+	if not (value >= 1) then
+		return 1
+	end
+	if value == math.huge then
+		return value
+	end
+	local step = ladderStep(value)
+	return math.max(math.floor(value / step * (1 + 1e-12)) * step, 1)
+end
+
+-- Le cran suivant et le cran d'avant d'un nombre de l'échelle (le cran d'avant de 1 : 1).
+function UnboxPlan.countNext(value: number): number
+	return ladderFloor(value) + ladderStep(ladderFloor(value))
+end
+
+function UnboxPlan.countPrev(value: number): number
+	return ladderFloor(ladderFloor(value) * (1 - 1e-9))
+end
+
+UnboxPlan.countFloor = ladderFloor
+
+-- Cote montrée par le compteur à l'apparition de chaque objet du défilement (`times` : roll.Times, la dernière entrée
+-- = l'objet gagné). `start` : la cote de l'objet le plus courant du défilement ; `won` : la cote de l'objet gagné (ce
+-- que la carte passe à oddsText). La dernière = oddsShown(won), le nombre exact de la carte ; les autres suivent la
+-- courbe 1 − (1 − u)^Ease (u : part du temps, de la 1re apparition à celle de l'objet gagné) en échelle logarithmique,
+-- arrondies vers le bas sur l'échelle, puis écartées d'un cran au moins d'un objet au suivant (vers le haut, puis sous
+-- la cote gagnée) : jamais deux fois la même à la suite, sauf si l'échelle n'a pas assez de crans entre 1 et la cote
+-- gagnée (colis très courant), où les premiers objets partagent alors le plus petit (jamais une baisse).
+function UnboxPlan.countAnchors(times: { number }, start: number, won: number): { number }
+	local n = #times
+	local target = ladderFloor(UnboxPlan.oddsShown(won))
+	local low = math.min(ladderFloor(start), target)
+	local ease = Unbox.RollOdds.CountUp.Ease
+	ease = if ease == ease and ease > 0 then ease else 1
+	local first, last = times[1] or 0, times[n] or 0
+	local span = last - first
+	local ratio = if target < math.huge then math.log(target / low) else 0
+	local anchors: { number } = {}
+	for i = 1, n do
+		local u = if span > 1e-9 then math.clamp((times[i] - first) / span, 0, 1) elseif n > 1 then (i - 1) / (n - 1) else 1
+		local shaped = 1 - (1 - u) ^ ease
+		anchors[i] = math.min(ladderFloor(low * math.exp(ratio * shaped)), target)
+	end
+	if n == 0 then
+		return anchors
+	end
+	anchors[n] = target
+	for i = 2, n - 1 do
+		anchors[i] = math.max(anchors[i], UnboxPlan.countNext(anchors[i - 1]))
+	end
+	for i = n - 1, 1, -1 do
+		anchors[i] = math.min(anchors[i], UnboxPlan.countPrev(anchors[i + 1]))
+	end
+	return anchors
+end
+
+-- Cote du compteur à l'instant `t` de la phase (même temps que roll.Times) : de l'objet `i` au suivant, elle monte en
+-- continu (échelle logarithmique, arrondie vers le bas) de anchors[i] jusqu'au cran sous anchors[i + 1], qui n'apparaît
+-- qu'avec l'objet suivant ; à partir de l'objet gagné : sa cote exacte. Jamais une baisse quand `t` avance.
+function UnboxPlan.countAt(times: { number }, anchors: { number }, t: number): number
+	local n = math.min(#times, #anchors)
+	if n == 0 then
+		return 1
+	end
+	if t >= times[n] - 1e-9 then
+		return anchors[n]
+	end
+	local i = 1
+	while i < n - 1 and t >= times[i + 1] - 1e-9 do
+		i += 1
+	end
+	local a, b = anchors[i], anchors[i + 1]
+	local dt = times[i + 1] - times[i]
+	if b <= a or dt <= 1e-9 or t <= times[i] then
+		return a
+	end
+	local f = math.clamp((t - times[i]) / dt, 0, 1)
+	return math.clamp(ladderFloor(a * (b / a) ^ f), a, math.max(UnboxPlan.countPrev(b), a))
+end
+
+-- Texte « 1 IN N » d'un nombre du compteur (au format de la carte : UnboxPlan.oddsText).
+function UnboxPlan.countText(value: number): string
+	return string.format(New.OddsText, UnboxPlan.formatOdds(ladderFloor(value)))
+end
+
 -- Texte « ×1.50 LUCK » (New.LuckText, comme BB_ShelfOpen.Row.Luck).
 -- a523 (L-442, Features.LuckTiers) : allumé, au format de Shared/LuckTiers (×9.99, ×99.9, ×999, ×1.5K…), le même
 -- sous ×10. Module absent (faux arbres des bancs) : le format d'avant.

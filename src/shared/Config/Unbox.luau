@@ -598,6 +598,17 @@ local Unbox = {
 Unbox.RollOdds = {
 	Label = "RollOdds", -- nom de l'élément dans BB_UnboxOdds (Contract/UI)
 	Size = 0.8, -- V0 : hauteur du texte V0, en part de celle d'Odds (« petit texte »), centré sur sa place
+	-- L-755 point 1 (Clément 11/12, validé par Cantin le 11/12 ; Features.UnboxOddsCountUp / UnboxOddsCountUpDev ;
+	-- Shared/UnboxPlan.countAnchors et countAt) : le « 1 IN N » monte en continu, de la cote de l'objet le plus courant
+	-- du défilement à la cote exacte de l'objet gagné (atteinte à son apparition), sur l'échelle de Formulas.UnboxOdds
+	-- (entier sous 100, 2 chiffres significatifs au-delà ; écrit « 1.2K », « 60K », « 1.5M »… comme la carte).
+	CountUp = {
+		-- V0 proposé (Cantin, 11/12) : forme de la montée dans le temps du défilement, en échelle logarithmique (chaque
+		-- chiffre de plus compte autant) : 1 − (1 − u)^Ease. 1 = régulière ; 2 = rapide au début puis de plus en plus
+		-- lente vers la cote gagnée ; plus grand = ralentit plus tôt. Deux objets qui se suivent gardent toujours deux
+		-- cotes différentes (un cran de l'échelle au moins), tant que l'échelle en a assez sous la cote gagnée.
+		Ease = 2,
+	},
 }
 
 -- L-706 (VFX-005, essai 4 du LAB validé par Clément le 10/12 ; Features.UnboxRevealGrow / UnboxRevealGrowDev ;
