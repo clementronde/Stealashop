@@ -1554,6 +1554,11 @@ local Features = {
 	ChanceDetailsView = false,
 	-- L-583 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ChanceDetailsViewDev = true,
+	-- Cantin, 11/12 : plus de bouton « Odds » sur les offres de Luck (×3 Luck, Server Luck ×2, ×4, ×8) de la boutique Robux ;
+	-- celui de la caisse exclusive reste (obligation de Roblox pour un achat au hasard). Éteint en PROD ; false = comme avant.
+	LuckOddsHidden = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	LuckOddsHiddenDev = true,
 	-- L-577 (Clément, 01/12) : récompenses du jour v2 (Config/Rewards.DailyV2) : J2 = le colis Épique, J7 = colis de zone NextZone (a598), J5 = une
 	-- arme (Kind « Tool », V0 Sledgehammer ; déjà possédée : son prix en argent, Rewards.ToolOwnedCash). RewardService et
 	-- RewardsController lisent Rewards.Daily. Éteint en PROD (décision C2) ; false = le calendrier d'avant, exactement.
