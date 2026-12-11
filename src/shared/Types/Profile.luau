@@ -339,6 +339,10 @@ export type Data = {
 	-- restreint ce compte : { ProductId, Key, Code (code d'aide montré au joueur), First, Last (os.time()), Seen } ;
 	-- retiré quand le reçu est enfin donné. Champ facultatif, sans changement de version (MonetizationService.heldOf).
 	HeldReceipts: { [string]: any }?,
+	-- L-394 / L-741 (Features.PlayerTitles) : titre montré au-dessus de la tête (PlayerTitleService, Config/Titles), un Id
+	-- de Config/Titles ou "" = aucun. "" dans le gabarit de DataService (absent = aucun), sans changement de version. Gardé
+	-- même si le joueur ne possède plus le titre (groupe illisible un jour) : il n'est alors simplement pas montré.
+	Title: string?,
 	-- a598 (Cantin, 02/12), trois champs facultatifs, sans changement de version, absents du gabarit :
 	GiftPreview: number?, -- aperçu du cadeau du jour (Features.GiftPreview, RewardService) : os.time() du message ; 0 = jamais
 	-- montré (profil qui avait déjà exposé un objet quand l'aperçu est arrivé) ; absent = pas encore décidé

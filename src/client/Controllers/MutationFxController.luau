@@ -53,6 +53,7 @@
 --   MutationFxController.StyleId(mutation) -> string?   Id du style : l'effet, sinon "Size", sinon nil
 --   MutationFxController.StyleTag(tag, label?, mutation?)  étiquette de carte (nil : remise comme avant)
 --   MutationFxController.StyleText(label, mutation?, gate?)  ligne de texte (gate : animer seulement si vrai)
+--   MutationFxController.StyleTextWith(label, style?, gate?)  L-741 : même chose avec un dossier de style donné (titres)
 --   MutationFxController.GetState(model) -> { Effect, Shown, Ghosts, Parts }?   pour les tests
 --   MutationFxController.ClonePristine(model) -> Model   copie sans l'effet posé (a178, socle de l'objet le plus rare)
 --   MutationFxController.GetStats() -> { Tracked, Dressed, Shown, Texts }
@@ -431,7 +432,8 @@ local function applyText(
 	id: string,
 	gradientName: string,
 	textColor: Color3?,
-	gate: (() -> boolean)?
+	gate: (() -> boolean)?,
+	styleOverride: Instance? -- L-741 : dossier de style donné (TitleStyles/<Titre> de BB_PlayerTag) au lieu de MutationStyles/<id>
 ): boolean
 	local key = `{id}/{gradientName}`
 	local previous = savedTexts[holder]
@@ -446,7 +448,7 @@ local function applyText(
 		end
 	end
 	clearText(holder)
-	local style = styleFolder(id)
+	local style = if styleOverride then styleOverride else styleFolder(id)
 	if style == nil then
 		return false
 	end
@@ -536,6 +538,19 @@ function MutationFxController.StyleText(label: Instance?, mutation: any, gate: (
 		return
 	end
 	applyText(label, label, label :: TextLabel, { label }, id, TEXT_GRADIENT, WHITE, gate)
+end
+
+-- L-741 (titres, L-394) : comme StyleText, avec un dossier de style donné qui suit le modèle de MutationStyles
+-- (TitleStyles/<Titre> de BB_PlayerTag : TextGradient, StrokeColor, Motion, MotionPeriod). style nil : remis comme avant.
+function MutationFxController.StyleTextWith(label: Instance?, style: Instance?, gate: (() -> boolean)?)
+	if label == nil or not label:IsA("TextLabel") then
+		return
+	end
+	if style == nil then
+		clearText(label)
+		return
+	end
+	applyText(label, label, label :: TextLabel, { label }, style:GetFullName(), TEXT_GRADIENT, WHITE, gate, style)
 end
 
 -- Allumé à l'écran : visible, et son écran (ScreenGui, BillboardGui) allumé.

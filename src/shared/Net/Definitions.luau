@@ -1169,6 +1169,16 @@ local List: { RemoteDef } = {
 			{ Name = "message", Kind = "string", Min = 0, Max = MAX_MESSAGE_LENGTH },
 		},
 	},
+	{
+		-- L-394 / L-741 (Features.PlayerTitles) : EquipButton d'une carte de l'onglet TITLES de UI_Inventory. titleId =
+		-- un Id de Config/Titles, "" = aucun titre. PlayerTitleService refuse un titre que le joueur ne possède pas (règle
+		-- du serveur, Config/Titles.Owned), sauvegarde le choix et le montre à tous (attribut PlayerTitle).
+		Name = "EquipTitle",
+		Direction = "ClientToServer",
+		Reliable = true,
+		Args = { { Name = "titleId", Kind = "string", Min = 0, Max = 32 } },
+		RatePerSecond = 2, -- V0 proposé (Cantin, 11/12), absent du doc
+	},
 }
 
 -- a486 (économie « B/T ») : avec la table 2 de l'économie, la borne de `value` du remote AdminCommand suit
