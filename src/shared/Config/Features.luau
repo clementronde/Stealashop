@@ -511,7 +511,7 @@ local Features = {
 	-- de sa boutique (le même que ShopInsideBackWall, lu même quand celui-ci est coupé) ; l'étage reste permis. Lu à
 	-- chaque contrôle (Config/LiveFeatures.Hot). Interrupteur PROD (partout) : false (règle C2, pas encore de test
 	-- humain) ; false = emprise de la DepositZone et Bounds seuls, la règle d'avant.
-	DepositInsideOnly = false,
+	DepositInsideOnly = true,
 	-- La même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev), comme les autres nouveautés.
 	DepositInsideOnlyDev = true,
 	-- a540 (L-509, Clément 27/11) : boutique coupée, les pièces fines du fond (ShopStageService) sont posées
@@ -2470,7 +2470,7 @@ local Features = {
 	-- boutique verrouillée) ne joue pas d'impact : le geste reste, ni son du marqueur Impact, ni arrêt sur image, ni retour
 	-- de verre local. Le client le sait d'avance (Shared/RefusedHit, attributs HeistStores et StartedWindow publiés par le
 	-- serveur) ; le message du serveur reste. Lu à chaque coup. Interrupteur PROD : false (règle C2) ; false = comme avant.
-	RefusedHitNoFx = false,
+	RefusedHitNoFx = true,
 	RefusedHitNoFxDev = true,
 	-- Cantin, 11/12 (jeu public) : la vitre revenue (porte PlotDoor/Window intacte) d'une boutique de joueur se traverse
 	-- de l'intérieur vers l'extérieur seulement (Shared/ShopGlassExit). Un non-propriétaire dans la boutique (Shared/ShopInside,
@@ -2480,7 +2480,7 @@ local Features = {
 	-- « porte intacte » et sortie à la reconstruction). Restent : le joueur interdit de cette boutique (RobCooldown) et la
 	-- boutique verrouillée (grille du verrou) : sortie par le serveur comme avant, aucune traversée. Vitre cassée : rien ne
 	-- change. Interrupteur PROD (partout) : false (règle C2 : pas encore de test humain) ; false = exactement comme avant.
-	ShopGlassExitThrough = false,
+	ShopGlassExitThrough = true,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ShopGlassExitThroughDev = true,
 }

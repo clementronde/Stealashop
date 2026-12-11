@@ -276,3 +276,6 @@ ThiefHitByAnyone	false	true
 TreadmillTierButton	false	true
 AdminAnnounce	false	true
 DisplayBestFloor	false	true
+DepositInsideOnly	false	true
+RefusedHitNoFx	false	true
+ShopGlassExitThrough	false	true
