@@ -233,6 +233,12 @@ local Features = {
 	PassersbyZ2 = false,
 	-- La même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
 	PassersbyZ2Dev = true,
+	-- 11/12 (décision de Cantin : « le shout du pirate va se déclencher à la casse », suite de L-705) : à la casse d'une vitrine
+	-- de magasin PNJ, le passant pirate de la zone 2 s'arrête, se tourne vers elle et crie (animation Shout) au lieu de
+	-- s'enfuir. Coupé : il s'enfuit comme avant. Éteint en PROD (décision C2).
+	PasserbyShoutOnBreak = false,
+	-- La même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
+	PasserbyShoutOnBreakDev = true,
 	-- a443 (Cantin, 24/11 : « qu'on ne puisse pas être ralenti ») : dès que le stick (manette, stick virtuel du téléphone)
 	-- sort de la zone morte, le personnage marche à sa pleine vitesse, comme au clavier (Shared/FullStick,
 	-- FullStickController, Config/Gamepad.FullStick). Interrupteur PROD (partout) : false tant qu'un test humain ne l'a pas

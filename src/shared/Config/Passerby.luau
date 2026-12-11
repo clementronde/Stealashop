@@ -11,7 +11,9 @@ local DeepFreeze = require(script.Parent.DeepFreeze)
 -- (chacun à son tour s'il y en a plusieurs), chacune avec une copie du caddie Cart de Assets/Passersby/Props.
 -- Cart absent (nil) : passant sans caddie, les deux mains libres (zone 2, pirate, L-705). Feature : nom d un interrupteur
 -- de Config/Features (et sa variante Dev) qui doit aussi être allumé pour cette zone ; absent = la zone suit Passersby seul.
-export type ZoneSpec = { Zone: number, Count: number, Cart: string?, Feature: string? }
+export type ZoneSpec = { Zone: number, Count: number, Cart: string?, Feature: string?, Shout: boolean? }
+-- Shout : le passant de cette zone crie à la casse (animation Shout, décision de Cantin du 11/12), derrière
+-- Features.PasserbyShoutOnBreak, au lieu de s'enfuir.
 
 local Passerby = {
 	-- Assets de Clément (L-585) : ReplicatedStorage/Assets/<Folder>/<ModelsFolder> et /<PropsFolder>.
@@ -25,7 +27,7 @@ local Passerby = {
 
 	Zones = {
 		{ Zone = 1, Count = 3, Cart = "ENV_Z1_Caddie" }, -- V0 proposé (02/12) : 3 passants dans la zone 1 « le marché »
-	{ Zone = 2, Count = 3, Cart = nil, Feature = "PassersbyZ2" }, -- V0 (10/12, L-705) : le passant pirate, 3 dans la zone 2, sans caddie
+	{ Zone = 2, Count = 3, Cart = nil, Feature = "PassersbyZ2", Shout = true }, -- V0 (10/12, L-705) : le passant pirate, 3 dans la zone 2, sans caddie
 	} :: { ZoneSpec },
 
 	-- La balade (sur le circuit WitnessPaths de la zone, comme les témoins) ---------------------------------------------
@@ -58,6 +60,12 @@ local Passerby = {
 	FleeAnimSpeed = 14, -- V0 proposé (02/12) : vitesse au sol pour laquelle Flee est faite (vitesse de lecture = FleeSpeed / ceci)
 	FleeDistance = 50, -- V0 proposé (02/12)
 	FleeMaxTime = 6, -- V0 proposé (02/12)
+	-- Le cri du pirate (décision de Cantin, 11/12 : « le shout du pirate va se déclencher à la casse »). Vitrine cassée à
+	-- ShoutHearDistance studs ou moins : il s'arrête, se tourne vers elle et joue Shout ShoutTime s (chaque casse relance),
+	-- puis reprend sa balade.
+	ShoutHearDistance = 60, -- V0 proposé (Cantin, 11/12) : comme FleeHearDistance
+	ShoutTime = 4, -- V0 proposé (Cantin, 11/12) : 3 tours de l'animation (1,33 s)
+	ShoutSound = "Passerby_Shout", -- V0 proposé (Cantin, 11/12) : Sound de ReplicatedStorage/Assets/Sounds au marqueur Shout ; absent = muet
 }
 
 export type Passerby = typeof(Passerby)

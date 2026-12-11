@@ -2,6 +2,7 @@
 # Banc a705 (02/12, L-705 : passant pirate de la zone 2, sans caddie). Vrais PasserbyService,
 # Npc/NpcAvoid, Config (Passerby, Features, Witness, DeepFreeze), Contract (Animations, Find) ; faux Roblox propre
 # (harness.luau, repris du harnais a100 des témoins, avec vrais CFrame, Clone, PivotTo, soudure, groupes de collision).
+# Parties (cri du pirate à la casse, 11/12 : on, noshout, loin, Shout absente)
 # Six parties, chacune dans son propre luau : off (PROD : rien), on (DEV : 3 passants, caddie soudé, balade, Look, Flee,
 # nuit, collisions, pauses), noassets, nocircuit, noanchor (une ligne et rien d'autre), noflee (Walk accélérée).
 # « SAUTÉ » sans PasserbyService (avant a705).
@@ -20,10 +21,11 @@ fi
 FILES="server/Services/PasserbyService.luau server/Services/Npc/NpcAvoid.luau"
 for m in DeepFreeze Features Passerby Witness; do FILES="$FILES shared/Config/$m.luau"; done
 for m in Animations Find; do FILES="$FILES shared/Contract/$m.luau"; done
+FILES="$FILES shared/Anim/MarkerSounds.luau"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 total=0; fails=0
-for part in off on cut nomodel noprops; do
+for part in off on cut noshout nomodel noprops; do
 	OUT="$TMP/$part.luau"
 	{
 		if [ "${VERBOSE:-}" = "1" ]; then echo "VERBOSE = true"; else echo "VERBOSE = false"; fi
@@ -32,6 +34,7 @@ for part in off on cut nomodel noprops; do
 		echo "SOURCES = {}"
 		printf '%s\n' $FILES | awk -v root="$SRC" '{ f = $0; p = root "/" f; rs = RS; RS = "^$"; c = ""; getline c < p; close(p); RS = rs; gsub(/\r/, "", c); printf "SOURCES[\"%s\"] = [==========[\n%s\n]==========]\n", f, c }'
 		if [ "$part" = "cut" ]; then echo 'SOURCES["shared/Config/Features.luau"] = (string.gsub(SOURCES["shared/Config/Features.luau"], "PassersbyZ2Dev = true", "PassersbyZ2Dev = false"))'; fi
+		if [ "$part" = "noshout" ]; then echo 'SOURCES["shared/Config/Features.luau"] = (string.gsub(SOURCES["shared/Config/Features.luau"], "PasserbyShoutOnBreakDev = true", "PasserbyShoutOnBreakDev = false"))'; fi
 		tr -d '\r' < "$A590/harness.luau"
 		echo "IS_DEV = IS_DEV_START"
 		tr -d '\r' < "$H/tests.luau"
