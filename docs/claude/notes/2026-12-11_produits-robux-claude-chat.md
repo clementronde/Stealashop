@@ -117,7 +117,7 @@ Clément a vérifié le 11/12 que, dans le jeu PROD, ces gamepasses et produits 
 | Gamepass | 2099849032 | ×2 Training | **×4 Speed** (à confirmer, voir plus bas) | GP_DoubleTraining.png |
 | Gamepass | 2101984255 | ×2 Speed | (inchangé) | GP_DoubleSpeed.png |
 | Gamepass | 2099027027 | Auto Collect | (inchangé) | GP_AutoCollect.png |
-| Gamepass | 2099039016 | Quick Lock / Open | (inchangé) | GP_FastOpen.png |
+| Gamepass | 2099039016 | Fast Open | (inchangé) | GP_FastOpen.png |
 | Gamepass | 2099033063 | +4 Displays | (inchangé) | GP_ExtraStands.png |
 | Gamepass | 2109367253 | ×8 Training | **×8 Speed** | GP_TrainingTier8.png |
 | Gamepass | 2108941461 | ×16 Training | **×16 Speed** | GP_TrainingTier16.png |
@@ -125,11 +125,11 @@ Clément a vérifié le 11/12 que, dans le jeu PROD, ces gamepasses et produits 
 | Gamepass | 2108738091 | ×64 Training | **×64 Speed** | GP_TrainingTier64.png |
 | Produit | 3735788614 | Starter Pack | (inchangé) | DP_StarterPack.png |
 | Produit | 3735788763 | 10 Minutes of Cash | (inchangé) | DP_Cash10.png |
-| Produit | 3735788830 | 30 min de cash | (inchangé) | DP_Cash30.png |
-| Produit | 3735788938 | 60 min de cash | (inchangé) | DP_Cash60.png |
-| Produit | 3735789144 | 180 min de cash | (inchangé) | DP_Cash180.png |
-| Produit | 3735789195 | 300 min de cash | (inchangé) | DP_Cash300.png |
-| Produit | 3735789566 | 720 min de cash | (inchangé) | DP_Cash720.png |
+| Produit | 3735788830 | pack d argent 30 min | (inchangé) | DP_Cash30.png |
+| Produit | 3735788938 | pack d argent 60 min | (inchangé) | DP_Cash60.png |
+| Produit | 3735789144 | pack d argent 180 min | (inchangé) | DP_Cash180.png |
+| Produit | 3735789195 | pack d argent 300 min | (inchangé) | DP_Cash300.png |
+| Produit | 3735789566 | pack d argent 720 min | (inchangé) | DP_Cash720.png |
 | Produit | 3736589743 | ×3 Luck | (inchangé) | DP_Luck3.png |
 
 Notes pour Cantin :
