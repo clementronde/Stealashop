@@ -343,6 +343,9 @@ export type Data = {
 	-- de Config/Titles ou "" = aucun. "" dans le gabarit de DataService (absent = aucun), sans changement de version. Gardé
 	-- même si le joueur ne possède plus le titre (groupe illisible un jour) : il n'est alors simplement pas montré.
 	Title: string?,
+	-- Cantin (11/12) : titre OG gagné (profil créé dans la fenêtre OG, Config/Titles.EarnsOG ; PlayerTitleService) ; false
+	-- dans le gabarit, true pour toujours une fois gagné. Sans changement de version.
+	TitleOG: boolean?,
 	-- a598 (Cantin, 02/12), trois champs facultatifs, sans changement de version, absents du gabarit :
 	GiftPreview: number?, -- aperçu du cadeau du jour (Features.GiftPreview, RewardService) : os.time() du message ; 0 = jamais
 	-- montré (profil qui avait déjà exposé un objet quand l'aperçu est arrivé) ; absent = pas encore décidé

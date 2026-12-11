@@ -283,6 +283,9 @@ local TEMPLATE: Data = {
 	-- L-394 / L-741 (Features.PlayerTitles) : titre montré au-dessus de la tête, un Id de Config/Titles ; "" = aucun
 	-- (PlayerTitleService). Sans changement de version.
 	Title = "",
+	-- Cantin (11/12, Features.PlayerTitles) : titre OG gagné (profil créé la première semaine après la sortie,
+	-- PlayerTitleService) ; true pour toujours une fois gagné, jamais remis à false. Sans changement de version.
+	TitleOG = false,
 }
 
 -- Journal d'une migration : chaque ligne part dans la sortie, préfixée du joueur et de sa clé.
@@ -1183,6 +1186,19 @@ function DataService.Get(player: Player): Data?
 	local profile = profiles[player]
 	if profile ~= nil and profile:IsActive() then
 		return profile.Data
+	end
+	return nil
+end
+
+-- Date de création du profil (secondes unix : ProfileCreateTime de ProfileStore, posé à la toute première arrivée du
+-- compte dans ce jeu, mock compris) ; nil : profil pas chargé, ou date absente (0). Lu par PlayerTitleService (OG).
+function DataService.CreatedAt(player: Player): number?
+	local profile = profiles[player]
+	if profile ~= nil and profile:IsActive() then
+		local created = (profile :: any).FirstSessionTime
+		if type(created) == "number" and created > 0 then
+			return created
+		end
 	end
 	return nil
 end
