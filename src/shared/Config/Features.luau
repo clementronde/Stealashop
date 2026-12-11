@@ -2176,6 +2176,16 @@ local Features = {
 	StealSaveVictimFirst = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	StealSaveVictimFirstDev = true,
+	-- Cantin 11/12 : un voleur qui porte l'objet d'un joueur et qui est sorti de la boutique volée se frappe par n'importe
+	-- qui, zone safe comprise ; frappé par un autre que le propriétaire, l'objet tombe au sol (CarryDrops,
+	-- ramassable par tous, zone safe comprise : le propriétaire qui le ramasse le renvoie sur son présentoir, un autre
+	-- devient le voleur) ; pas ramassé en Bat.DroppedLifetime s : il revient chez son propriétaire. Frappé par le
+	-- propriétaire : comme avant (retour à sa boutique). Vol au bot : comme avant. BatService, CarryService.DropStolen,
+	-- PvPService, Services/PvP/RobRules. Lu à chaque coup et à chaque ramassage. Éteint en PROD (décision C2) ;
+	-- false = comme avant, exactement.
+	ThiefHitByAnyone = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ThiefHitByAnyoneDev = true,
 	-- Cantin 09/12 (vigiles de nuit, Guard/NightRoutes, Config/Night.RoutePause*, Sweep*, RouteStoreCost) : rondes nommées.
 	-- Un point NightPatrol peut porter l'attribut Route (texte) : un vigile par route de la zone, en boucle (Loop), en
 	-- aller-retour (PingPong) ou posté (Post, regard vers le mur de nuit), pause de 2 à 3 s à chaque point avec balayage

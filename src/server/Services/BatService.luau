@@ -32,7 +32,11 @@
 --                    remplacé par PvPService (false par défaut). Seul le propriétaire est concerné :
 --                    les coups d'un autre joueur gardent les règles ci-dessus. Vague 55 (a177, Cantin, 2026-11-15) :
 --                    celui qui casse sa porte, dehors devant elle, compte aussi (PvPService, WindowService.IsBreaking) ;
---          tiers : un objet volé à quelqu'un d'autre (PlayerItem) : ni l'un ni l'autre en zone safe.
+--          tiers : un objet volé à quelqu'un d'autre (PlayerItem) : ni l'un ni l'autre en zone safe. Cantin 11/12
+--                    (Features.ThiefHitByAnyone / …Dev, Services/PvP/RobRules.LooseThief) : partout, zone safe comprise,
+--                    dès que le voleur (d'un vrai joueur) est sorti de la boutique volée ; l'objet tombe alors au sol
+--                    (CarryService.DropStolen) au lieu de revoler chez son propriétaire, et cet objet volé au sol se
+--                    ramasse aussi en zone safe ; le propriétaire qui le ramasse le renvoie sur son présentoir (RobRules.Recover).
 --          Le bouclier débutant ne protège pas un voleur ni un intrus (usage 1, intrus et tiers) : 6.4
 --          ne parle que de « son colis », et sinon un débutant qui vole serait intouchable ;
 --      - pas frappée il y a moins de Bat.HitImmunity (3) s (6.4, pas d'acharnement).
@@ -197,6 +201,17 @@ end)
 local HugeItems: any = optional(function(): Instance?
 	return Shared:FindFirstChild("HugeItems")
 end)
+-- Cantin 11/12 (Features.ThiefHitByAnyone / …Dev ; Services/PvP/RobRules) : absent (faux arbre d'un banc) ou
+-- coupé, la batte d'avant.
+local RobRules: any = optional(function(): Instance?
+	local folder = script.Parent:FindFirstChild("PvP")
+	return if folder then folder:FindFirstChild("RobRules") else nil
+end)
+-- ThiefHitByAnyone : `target` est-il un voleur d'un joueur sorti de la boutique volée (frappé par tous, objet au sol) ?
+local function looseThief(target: Player): boolean
+	local rules = RobRules
+	return rules ~= nil and rules.LooseThief(target) == true
+end
 
 local AntiCheatService = require(script.Parent.AntiCheatService)
 local CarryService = require(script.Parent.CarryService)
@@ -619,7 +634,8 @@ local function candidateFor(
 			return nil, SHIELD_REFUSAL_FREE
 		end
 		usage = "Free"
-	elseif hitterSafe or isInSafeZone(root.Position) then
+	elseif (hitterSafe or isInSafeZone(root.Position)) and not looseThief(other) then
+		-- Cantin 11/12 (ThiefHitByAnyone) : sauf le voleur d'un joueur sorti de la boutique volée, frappé par tous (usage « Thief »).
 		return nil, "zone safe"
 	elseif payload.Kind == "NPCItem" then
 		-- L-112 : l'objet sorti d'un colis ouvert sur le rayon tombe au sol (bouclier compris). Vague 50 (a158) :
@@ -854,13 +870,29 @@ local function applyHit(who: string, hitterRoot: BasePart, target: Candidate, no
 		log(`{who} frappe l'intrus {player.Name} dans sa boutique`)
 	else
 		local ground = groundBelow(target.root, target.humanoid)
-		-- Objet volé : il ne tombe pas, PvPService le rend à son présentoir (OnCarryEnded « Bat »).
-		CarryService.Drop(player, ground)
+		-- Cantin 11/12 (ThiefHitByAnyone) : frappé par un autre que le propriétaire (« Thief ») hors de la boutique volée, l'objet
+		-- tombe au sol (PvPService le garde tenu chez la victime) ; DropStolen absent (faux CarryService) : comme avant.
+		local dropStolen: any = (CarryService :: any).DropStolen
+		local canDrop = dropStolen ~= nil and target.usage == "Thief" and looseThief(player)
+		local dropId: string? = nil
+		if canDrop then
+			dropId = dropStolen(player, ground)
+		end
+		if dropId then
+			batDrops[dropId] = true
+		else
+			-- Objet volé : il ne tombe pas, PvPService le rend à son présentoir (OnCarryEnded « Bat »).
+			CarryService.Drop(player, ground)
+		end
 		if eject then
 			knockDown(player, target.root, target.humanoid, direction) -- a503
 		end
 		stun(player, "Stun")
-		log(`{who} frappe {player.Name} ({target.usage}) : l'objet volé retourne chez son propriétaire`)
+		if dropId then
+			log(`{who} frappe {player.Name} ({target.usage}) : l'objet volé tombe au sol ({dropId})`)
+		else
+			log(`{who} frappe {player.Name} ({target.usage}) : l'objet volé retourne chez son propriétaire`)
+		end
 	end
 end
 
@@ -995,8 +1027,8 @@ local function grabRefusal(player: Player, dropId: string, lenient: boolean): st
 	if stunTokens[player] ~= nil then
 		return "étourdi"
 	end
-	if isInSafeZone(root.Position) then
-		return "en zone safe"
+	if isInSafeZone(root.Position) and not (RobRules ~= nil and RobRules.StolenGrabAnywhere(payload) == true) then
+		return "en zone safe" -- Cantin 11/12 (ThiefHitByAnyone) : sauf l'objet volé à un joueur, tombé d'un coup
 	end
 	local distance = (root.Position - position).Magnitude
 	if HugeItems ~= nil then
@@ -1016,6 +1048,16 @@ local function grabRefusal(player: Player, dropId: string, lenient: boolean): st
 end
 
 local function grant(player: Player, dropId: string)
+	-- Cantin 11/12 (ThiefHitByAnyone) : le propriétaire qui ramasse son objet volé au sol le renvoie sur son présentoir (PvPService).
+	local rules = RobRules
+	if rules ~= nil and rules.StolenGrabAnywhere((CarryService.GetDrop(dropId))) == true then
+		local ok, recovered = pcall(rules.Recover, player, dropId)
+		if ok and recovered == true then
+			batDrops[dropId] = nil
+			log(`{player.Name} reprend son objet volé {dropId} : il retourne sur son présentoir`)
+			return
+		end
+	end
 	if not CarryService.PickUpDrop(player, dropId) then
 		refuse(player, `GrabDropped sur « {dropId} » refusé : CarryService a refusé le ramassage`)
 		return
