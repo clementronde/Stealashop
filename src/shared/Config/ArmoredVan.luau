@@ -115,7 +115,7 @@ local ArmoredVan = {
 	-- l'ouvrir et prendre l'objet. Remplace l'ancien « box is lost ».
 	DropLifetime = 60, -- V0 proposé (Cantin, 24/11) : comme TruckEvent.BoxLifetime, puis il disparaît
 	DropBehind = 5, -- V0 proposé (Cantin, 24/11) : studs derrière l'arrière du fourgon
-	DropSpacing = 4, -- V0 proposé (Cantin, 24/11) : studs entre deux colis côte à côte
+	DropSpacing = 12, -- Cantin 11/12 : ×3 (avant 4) -- V0 proposé (Cantin, 24/11) : studs entre deux colis côte à côte
 	-- a509 (L-457, Clément : « les boîtes qui explosent et qui donnent la possibilité de les ouvrir », comme le camion) :
 	-- à la casse, le colis de chaque casseur récompensé jaillit du fourgon (vol depuis BlastPoint) et retombe derrière lui
 	-- (DropBehind, DropSpacing, DropLifetime), à ouvrir sur place comme les colis du camion ; n'importe qui peut l'ouvrir,

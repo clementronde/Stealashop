@@ -50,8 +50,8 @@ local TruckEvent = {
 	-- la zone suivante avec cette probabilité, sinon un objet de la zone du camion (L-033 : zone 1, Communs seulement).
 	-- Retirée par Cantin le 27/11 (a516) : 0, l'objet sort de la zone du camion, SAUF pour les 2 colis NextZone : a530 (Cantin, 28/11), objet tiré dans la zone du camion + 1, étiquette « ZONE N+1 » (Shared/BoxZoneTag allumé ; camion en zone 6 : zone 6, sans étiquette).
 	NextZoneChance = 0, -- avant : 0.1 (V0)
-	ScatterRadius = 15, -- V0 provisoire, décision d'Ironix du 2026-11-07 : retombent dans ~15 studs autour du camion
-	ScatterMinRadius = 6, -- V0 : pas plus près que 6 studs du centre du camion
+	ScatterRadius = 45, -- Cantin 11/12 : ×3 (avant 15) -- V0 provisoire, décision d'Ironix du 2026-11-07 : retombent dans ~15 studs autour du camion
+	ScatterMinRadius = 18, -- Cantin 11/12 : ×3 (avant 6) -- V0 : pas plus près que 6 studs du centre du camion
 	ScatterSpread = math.rad(50), -- V0 : écart au hasard autour de la direction centre du camion → point de sortie
 	FlightTime = 1.1, -- V0 : durée du vol d'un colis
 	FlightHeight = 9, -- V0 : hauteur de la cloche du vol, au-dessus de la ligne droite
@@ -59,7 +59,7 @@ local TruckEvent = {
 	-- Colis qui ne se chevauchent pas au sol (demande d'Ironix du 2026-11-08, a42) : entre deux colis,
 	-- au moins BoxGap studs bord à bord, d'après la largeur du modèle BOX_<Tier> de Clément. Sans place
 	-- dans le cône de ScatterSpread, le point s'écarte de son côté, puis tout autour, puis plus loin.
-	BoxGap = 1, -- V0 : 1 stud entre deux colis (la largeur d'un colis + 1 stud, centre à centre)
+	BoxGap = 10, -- Cantin 11/12 : ×3 (avant 1 : centre à centre ×3 jusqu à une largeur de 3,5) -- V0 : 1 stud entre deux colis (la largeur d'un colis + 1 stud, centre à centre)
 	BoxFallbackWidth = 2, -- V0 : largeur d'un colis dont le modèle BOX_<Tier> n'est pas livré (bloc gris de CarryService)
 	-- Invite des colis au sol (côté client) : quand plusieurs sont à portée, une seule s'allume, celle du
 	-- colis le plus proche, un colis hors de l'axe de la caméra comptant plus loin : distance ×
