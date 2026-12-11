@@ -175,7 +175,9 @@ local TreadmillFX = {
 		FadeAt = 0.57,
 		FadeTime = 0.18,
 		-- Place (repère de la caméra, BillboardGui.StudsOffset, depuis le HumanoidRootPart) : au-dessus et un peu à gauche
-		-- de la tête, dispersion nulle (vidéo). V0.
+		-- de la tête, dispersion nulle (vidéo). V0. Cantin (11/12, Features.TreadmillPopsScatter) : allumé, Above, Left et les
+		-- colonnes ne servent plus : chaque apparition est tirée autour du joueur avec les réglages de GainPops (RadiusMin à
+		-- MinSpacing, Tries), comme le 25/11.
 		Above = 3.4,
 		Left = 0.8,
 		Scale = 1, -- V0 : échelle de la copie de BB_Gain
