@@ -173,6 +173,17 @@ local Features = {
 	CatchThrowForward = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	CatchThrowForwardDev = true,
+	-- Cantin 11/12 (« le vigile se téléporte quand il m'attrape ») : chez le joueur attrapé, avec ChaseCloseIntercept, le
+	-- fantôme tenu Chase.Close.HoldSeconds s après la capture vise la place du joueur AU MOMENT de la capture (figée), plus
+	-- sa place actuelle (il est projeté en ragdoll à 45-100 studs : le fantôme partait à sa suite, puis revenait d'un coup
+	-- sur le vrai vigile) ; après la capture, l'image rejoint le vrai vigile à Close.CatchReturnSpeed studs/s au plus (plus
+	-- de retour à écart × 6 studs/s), sans suivre le joueur projeté (Shared/GuardView), et le corps affiché revient à l'avant
+	-- du vrai vigile à Close.TurnRate degrés/s au plus (plus de rotation sèche à la fin de ChaseFaceThief). Client seulement
+	-- (GuardViewController, affichage) : place jugée et capture du serveur inchangées. Lu à chaque image
+	-- (Shared/LiveFeatures). Éteint en PROD (décision C2) ; false = l'image d'aujourd'hui, exactement.
+	ChaseCatchHoldFix = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ChaseCatchHoldFixDev = true,
 	-- Cantin (08/12 : « le point d'interrogation un peu gris apparaît lorsqu'il n'a rien vu. Le point d'exclamation apparaît une
 	-- fois qu'il a vu le personnage dans le rayon de la lumière ; il commence directement à le poursuivre. Puis […] une fois
 	-- qu'il ne t'a plus en vue, c'est le point d'interrogation qui reprend, rempli de rouge à fond, et qui baisse petit à

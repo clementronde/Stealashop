@@ -72,6 +72,9 @@ export type Input = {
 	clear: boolean, -- rien entre l'ancre et le voleur (ni mur, ni rayon, ni meuble bas)
 	block: ((from: Vector3, to: Vector3) -> number?)?, -- part libre d'un segment avant un mur (nil : libre)
 	hold: boolean?, -- client : le joueur vient d'être attrapé, le fantôme reste où il est (le vrai vigile vient à lui)
+	-- Cantin 11/12 (Features.ChaseCatchHoldFix, client seulement) : après une capture, l'écart qui fond ne va jamais plus vite
+	-- que ceci (studs/s) ; nil : max(ReturnSpeed, écart × ReturnRate), comme avant (le serveur ne le donne jamais).
+	returnMax: number?,
 }
 
 export type State = {
@@ -623,6 +626,10 @@ function ChaseClose.Step(state: State, cfg: any, now: number, dt: number, input:
 		local off = math.sqrt(ox * ox + oz * oz)
 		if off > 0 then
 			local melt = math.max(cfg.ReturnSpeed, off * cfg.ReturnRate) * step
+			local fastest = input.returnMax
+			if fastest ~= nil and positive(fastest) then
+				melt = math.min(melt, fastest * step) -- Cantin 11/12 (ChaseCatchHoldFix) : rejointe à une vitesse de course
+			end
 			if melt >= off then
 				ox, oz = 0, 0
 			else
