@@ -39,6 +39,7 @@ local Config = Shared:WaitForChild("Config")
 local Tension = require(Config:WaitForChild("HeistTension"))
 local Vfx = require(Config:WaitForChild("Vfx"))
 local Switch = require(Shared:WaitForChild("HeistTension"))
+local TutorialArrows = require(Shared:WaitForChild("TutorialArrows")) -- 11/12 : plus de chevrons une fois le tuto fini
 local Path = require(script.Parent:WaitForChild("Tension"):WaitForChild("Path"))
 local HudMask = require(script.Parent:WaitForChild("UI"):WaitForChild("HudMask"))
 
@@ -410,6 +411,9 @@ local function step(dt: number)
 	updateSpare()
 	local root = if enabled then rootOf() else nil
 	local carrying = root ~= nil and localPlayer:GetAttribute(CARRYING_ATTRIBUTE) ~= nil
+	if carrying and TutorialArrows.Enabled() and not TutorialArrows.Active(localPlayer:GetAttribute("TutorialStep")) then
+		carrying = false -- Features.TutorialArrowsCleanup : tuto fini (ou jamais joué), les chevrons ne sont que pour le tuto
+	end
 	if not carrying or root == nil then
 		if active or #pool > 0 or folder ~= nil then
 			clearChevrons()

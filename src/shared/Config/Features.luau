@@ -1995,6 +1995,13 @@ local Features = {
 	TutorialArrowModel = true,
 	-- L-746, L-454 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialArrowModelDev = true,
+	-- Clément via Cantin (11/12 : « Retirer les flèches après le tuto quand on braque ») : une fois le tuto fini (attribut
+	-- TutorialStep à 0 ou absent), plus aucune flèche du tuto (FX_Tutorial_Arrow, FX_Tutorial_Marker, FX_Tutorial_Highlight)
+	-- ni chevrons de braquage (TensionController, FX_ChaseChevron) ; pendant le tuto, comme avant (Shared/TutorialArrows).
+	-- Éteint en PROD (décision C2) ; false = comme avant.
+	TutorialArrowsCleanup = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TutorialArrowsCleanupDev = true,
 	-- Décision de Cantin (05/12 : « on ne va plus donner d'argent pour aider à acheter l'arme car il va devoir acheter
 	-- "plunger" et tu retires l'étape 9 et refaire l'étape 3 en conséquence ») : tuto v3 (Config/Tutorial.V3,
 	-- TutorialService, TutorialController, Shared/TutorialTasks). Étape 7 : la ventouse (Plunger) à acheter avec l'argent

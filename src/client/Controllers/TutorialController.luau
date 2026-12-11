@@ -109,6 +109,13 @@ local isDev = (function(): boolean
 	end
 	return false
 end)()
+-- Clément via Cantin (11/12) : Features.TutorialArrowsCleanup (TutorialArrowsCleanupDev dans le jeu DEV), voir Shared/TutorialArrows.
+local TutorialArrows = require(Shared:WaitForChild("TutorialArrows")) :: any
+-- Tuto fini (attribut TutorialStep posé à 0 par TutorialService) et nettoyage allumé : plus aucune flèche, même si une
+-- étape est restée en mémoire ou qu un reste traîne dans la caméra.
+local function tutorialOver(): boolean
+	return TutorialArrows.Enabled() and game:GetService("Players").LocalPlayer:GetAttribute("TutorialStep") == 0
+end
 local function v2On(): boolean
 	return Features.TutorialV2 == true or (Features.TutorialV2Dev == true and isDev)
 end
@@ -648,6 +655,14 @@ end
 local function updateArrow()
 	local target = state.target
 	local root, humanoid = rootOf()
+	if tutorialOver() then
+		if arrow then
+			arrow.folder:Destroy()
+			arrow = nil
+		end
+		arrowShown = false
+		return
+	end
 	if state.step <= 0 or state.skipping or target == nil or root == nil or covered() then
 		hideArrow()
 		return
@@ -1028,7 +1043,7 @@ end
 local function updateTargetHighlight()
 	local object = worldObject
 	local point = worldPoint
-	local wanted = object ~= nil and point ~= nil and arrowModelOn() and v2On() and not covered()
+	local wanted = object ~= nil and point ~= nil and arrowModelOn() and v2On() and not covered() and not tutorialOver()
 	if wanted then
 		local root = rootOf()
 		if root ~= nil and (root.Position - (point :: Vector3)).Magnitude <= ARRIVE_RADIUS then
