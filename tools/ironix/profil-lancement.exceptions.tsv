@@ -29,9 +29,7 @@ Traps	non	exclu	Cantin 10/12 : « la défense de la boutique, je suis d'accord a
 NewTraps	non	exclu	Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)	défense de la boutique : après la V1
 CameraRadar	non	exclu	Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)	défense de la boutique : après la V1
 Cameras	non	exclu	Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)	défense de la boutique : après la V1
-ShopGlassThrow	non	exclu	Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)	défense de la boutique : après la V1
 ShopDefenseMark	non	exclu	Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)	défense de la boutique : après la V1
-ShopLockGate	non	exclu	Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)	défense de la boutique : après la V1
 GlassHealthBar	non	exclu	Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)	défense de la boutique : après la V1
 FittingRoom	non	exclu	Cantin 10/12 : « il faut enlever en V1 candidate et en prod, du coup, le fitting room qui est présent dans les magasins »	cabine d'essayage : retirée des boutiques et de l'arbre en PROD et dans la candidate, gardée dans le DEV
 Rebirth	non	exclu	Cantin 10/12 : « il faut retirer tout ce qu'il y a en rapport avec la renaissance, ainsi que le test d'habileté lorsque l'on ouvre un colis […] ça sera pour une prochaine mise à jour, mais on l'enlève en V1 candidate ainsi qu'en prod »	renaissance : pour une prochaine mise à jour
@@ -46,8 +44,6 @@ TrainingTierPicker	non	exclu	Cantin 11/12 : « En V1 candidate, tu vas retirer d
 NightGuards	non	exclu	Cantin 11/12 : « En V1 candidate, retire les vigiles de nuit »	vigiles de nuit retirés en attendant de les refaire
 NightRoutes	non	exclu	Cantin 11/12 : « En V1 candidate, retire les vigiles de nuit »	rondes des vigiles de nuit : sans effet tant que NightGuards est coupé
 RobuxCrate	non	exclu	Cantin 11/12 : « Vérifie si les items dans la caisse sont présents […] si les gens reçoivent bien les items et si les icônes sont bien là. Si tout est clair et net avec cette caisse-là, si tout est OK, tu peux laisser la caisse »	caisse exclusive : objets et icônes présents, mais jamais achetée (aucun produit créé, T-255 pas passé) : hors de la V1
-ShopLock	non	exclu	Cantin 11/12 : « il faut désactiver en prod et en V1 candidate le lock »	verrou de la boutique du joueur (invite E, tuile Lock, remote LockShop) : retiré de la V1 et de la PROD
-ShopLockButton	non	exclu	Cantin 11/12 : « il faut désactiver en prod et en V1 candidate le lock »	bouton rouge et étiquette « LOCK » du verrou de la boutique : retirés avec le verrou
 #
 # --- Outils de test (statut « outil ») : ils suivent le DEV ; Cantin dit lesquels exclure. Règle de Cantin du 10/12 au soir :
 # « le V1 candidate doit représenter tout ce qui se passe pour la prod » : une aide réservée au DEV ou à Studio (tuto sauté,

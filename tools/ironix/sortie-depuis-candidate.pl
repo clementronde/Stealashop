@@ -67,7 +67,7 @@ my $PROFIL = 'V1Candidate';
 my %PROD_OUTIL = (
 	# Soupape de séance (chef code et Cantin 07/12, Config/ProductIds) : true = achats permis, la valeur du fichier de
 	# toujours ; en PROD, ProductIds ne coupe jamais les achats quelle que soit sa valeur.
-	V1CandidatePurchases => 'true',
+	V1CandidatePurchases => 'false', # Cantin 11/12 : achats coupés dans le DEV publié (« dans le dev publié, on s'en fout, tu peux couper ») ; Studio garde ses achats de test, la PROD n'est jamais coupée (ProductIds.purchasesCut)
 );
 
 sub lire {

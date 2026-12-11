@@ -485,9 +485,9 @@ local Features = {
 	-- travers la vitre la plus proche dans le sens du coup, la troue (givre, éclats), atterrit dehors et se relève ;
 	-- le trou se répare (GlassThrowService, GlassThrowController, Config/GlassThrow, remote GlassThrow). Interrupteur
 	-- PROD (partout) : false, V0 proposé (2026-11-23) ; false = le coup pose l'intrus devant la porte, comme avant.
-	ShopGlassThrow = false,
+	ShopGlassThrow = true,
 	-- a315 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev), comme les autres nouveautés.
-	ShopGlassThrowDev = false,
+	ShopGlassThrowDev = true,
 	-- a468 (Cantin, 25/11 : « c'est un truc qui a été fait au tout début du jeu parce qu'avant il n'y avait pas les
 	-- vitres ») : plus de sortie forcée « Only the owner can be inside this shop. » d'une boutique à la porte intacte
 	-- (PvPService, ejectStep) ; on se faisait sortir en passant derrière une boutique du niveau 1 (son volume Bounds
@@ -742,7 +742,7 @@ local Features = {
 	-- montrée tant qu'aucun ×2 ne tourne sur le serveur, la carte ×8 tant qu'aucun ×4 ne tourne (même règle que
 	-- ServerLuckStairs, qui doit être allumé aussi ; RobuxShopController). Éteint en PROD (décision C2 : pas encore de test
 	-- humain) ; false = carte grisée « Needs ×N » comme avant.
-	ServerLuckHideNext = false,
+	ServerLuckHideNext = true,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ServerLuckHideNextDev = true,
 	-- a462 (L-356 Q4, réponse de Clément du 24/11 à L-281) : pendant les coups de l'ouverture de la caisse exclusive, le
@@ -969,7 +969,7 @@ local Features = {
 	-- décision explicite de Cantin (clé Feature_V1CandidatePurchases = true du jeu DEV, ou ligne retirée des exceptions
 	-- du profil) ; dans Studio elle garde les achats de test. Lu par Config/ProductIds au chargement : pris au prochain
 	-- serveur. Côté client, voir aussi Config/ProductIds.PurchasesBlocked (client sans l'état du serveur).
-	V1CandidatePurchases = true,
+	V1CandidatePurchases = false,
 	-- a513 (Cantin, 27/11 ; liaison L-444 b) : poids → revenu proportionnel (10 kg ×1, 100 kg ×10, 10 000 kg ×1 000 :
 	-- Config/Weight.IncomeExponentV2), paliers de poids V2 (10 000 kg à 1 sur 500 : Weight.TiersV2) et prix de la table 2
 	-- remis à l'échelle (Config/Economy, TABLE_2_WEIGHT_V2). Lu par Config/Economy seul (Economy.WeightIncomeV2), au
@@ -1400,7 +1400,7 @@ local Features = {
 	-- L-758 (BOX-001, Cantin 11/12) : colis propres à chaque zone : BOX_Z<n>_<Rareté> pris en premier (sur le rayon et à
 	-- l'ouverture), sinon BOX_<Rareté> (Shared/BoxModel). Interrupteur PROD (partout) : false (règle C2, pas encore de test
 	-- humain) ; false = BOX_<Rareté> comme avant.
-	BoxPerZone = false,
+	BoxPerZone = true,
 	-- L-758 : la même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
 	BoxPerZoneDev = true,
 	-- a527 (Cantin, 28/11, pour une vidéo) : commande d'admin ForceNextUnbox (Config/Admin, AdminService) : l'admin choisit
@@ -1943,15 +1943,15 @@ local Features = {
 	-- seul voleur interdit de cette boutique (RobCooldown_<PlotIndex>, « ROB AGAIN IN »), pendant son interdiction.
 	-- Visuel local seulement (ShopLockGateController) : copie de WIN_Plot_LockGate de Clément, sinon une grille V0 en
 	-- barres. Éteint en PROD (décision C2) ; false = aucune grille, exactement comme avant (le texte seul).
-	ShopLockGate = false,
+	ShopLockGate = true,
 	-- L-606 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	ShopLockGateDev = false,
+	ShopLockGateDev = true,
 	-- Cantin, 09/12 : l'invite « Lock » (E) passe de la porte coulissante au bouton rouge PlotDoor/ShutterButton (repli sur
 	-- la porte s'il manque), avec une petite étiquette « LOCK » au-dessus, vue du propriétaire seul (ShopLockController,
 	-- client). Éteint en PROD (décision C2) ; false = l'invite sur la porte, sans étiquette, exactement comme avant.
-	ShopLockButton = false,
+	ShopLockButton = true,
 	-- Cantin, 09/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	ShopLockButtonDev = false,
+	ShopLockButtonDev = true,
 	-- Cantin, 11/12 (« il faut désactiver en prod et en V1 candidate le lock ») : tout le verrou de la boutique du joueur
 	-- (SkillTree.LockOn). true = comme avant. false = aucune invite « Lock » (E) ni étiquette « LOCK » (ShopLockController),
 	-- remote LockShop refusé et aucun coup ignoré sur la porte (SkillTreeService), tuile « Lock » (Curtain) cachée et pas
@@ -1959,7 +1959,7 @@ local Features = {
 	-- « Lock » (Config/Tutorial). Invite, remote et coups : lus à chaque fois ; tuile et texte du tuto : au chargement.
 	-- Valeur du fichier : true (DEV et état d'aujourd'hui inchangés) ; exclu de la V1 candidate
 	-- (tools/ironix/profil-lancement.exceptions.tsv), donc éteint dans la candidate et dans la sortie qui en part.
-	ShopLock = false,
+	ShopLock = true,
 	-- Cantin, 09/12 : un rideau de magasin PNJ sans aucune pièce visible (zones 2 et 3 : Part Transparency = 1) fait un mur
 	-- invisible chez le voleur ; sa copie locale reçoit alors un rideau métallique V0 (StoreLockController, client, copie
 	-- seulement). Éteint en PROD (décision C2) ; false = comme avant.
@@ -2006,7 +2006,7 @@ local Features = {
 	-- TutorialStep à 0 ou absent), plus aucune flèche du tuto (FX_Tutorial_Arrow, FX_Tutorial_Marker, FX_Tutorial_Highlight)
 	-- ni chevrons de braquage (TensionController, FX_ChaseChevron) ; pendant le tuto, comme avant (Shared/TutorialArrows).
 	-- Éteint en PROD (décision C2) ; false = comme avant.
-	TutorialArrowsCleanup = false,
+	TutorialArrowsCleanup = true,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialArrowsCleanupDev = true,
 	-- Décision de Cantin (05/12 : « on ne va plus donner d'argent pour aider à acheter l'arme car il va devoir acheter
@@ -2353,7 +2353,7 @@ local Features = {
 	-- en erreur à l'arrivée en zone safe : objet gardé sur la tête (plus perdu comme un inventaire plein) ; événement
 	-- HeistEnded (Reason) à chaque fin de portage d'un objet de magasin PNJ ; avertissements de ces chemins sans nom de
 	-- joueur. Éteint en PROD (décision C2 : pas encore de test humain) ; false = le code d'avant, exactement.
-	PromiseFixes = false,
+	PromiseFixes = true,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	PromiseFixesDev = true,
 	-- Cantin 11/12 (PROD publique : « quand les objets sont énormes, on ne peut pas appuyer sur E parce que le bouton E se
@@ -2365,12 +2365,12 @@ local Features = {
 	-- (lâché, pluie d'objets : BatController, BatService), objet posé au sol de la boutique (UnboxController, UnboxService,
 	-- PvPService). Relu à chaque prise et à chaque invite (LiveFeatures.Hot). Interrupteur PROD : false (règle C2) ; false =
 	-- exactement comme avant (invite sur la pièce principale ou au pied, distance au pied ou à l'emplacement).
-	BigItemPrompt = false,
+	BigItemPrompt = true,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	BigItemPromptDev = true,
 	-- Cantin 11/12 : dézoomer plus loin (Player.CameraMaxZoomDistance = Config/Camera.MaxZoomDistance, CameraZoomController).
 	-- Interrupteur PROD : false (règle C2 : pas encore de test humain) ; false = valeur de StarterPlayer comme avant.
-	CameraZoomOut = false,
+	CameraZoomOut = true,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	CameraZoomOutDev = true,
 }
