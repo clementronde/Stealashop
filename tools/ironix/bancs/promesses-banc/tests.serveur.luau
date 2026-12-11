@@ -227,7 +227,13 @@ US.GiveZoneBoxItem = function(...)
 	return a, b, c, d
 end
 local items0 = countKeys(dataOf(ann).Items)
-check(Rewards.Playtime[2].Minutes == 15 and Rewards.Playtime[2].Reward.Kind == "ZoneBox", "palier 15 min = colis de zone")
+local tier15 = nil -- repéré par ses minutes : 4 paliers (Playtime) ou 7 (Playtime7, L-732 : 10 min est le 2e)
+for _, tier in Rewards.Playtime do
+	if tier.Minutes == 15 then
+		tier15 = tier
+	end
+end
+check(tier15 ~= nil and tier15.Reward.Kind == "ZoneBox" and tier15.Reward.Rule == "BestZone", "palier 15 min = colis de la meilleure zone")
 claimPlay(ann, 15)
 US.GiveZoneBoxItem = realZoneBox
 check(countKeys(dataOf(ann).Items) == items0 + 1, `un objet rangé ({countKeys(dataOf(ann).Items) - items0})`)
