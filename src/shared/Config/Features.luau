@@ -1326,6 +1326,11 @@ local Features = {
 	OpenNowOnLocked = true,
 	-- a520 : la même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
 	OpenNowOnLockedDev = true,
+	-- Cantin, 11/12 : plus de carte « Open Now » dans la boutique Robux (onglet Boosts) ; Open Now ne se propose plus que sur
+	-- l'objet verrouillé (E pendant l'antivol, OpenNowOnLocked), même produit, mêmes paliers, reçus livrés. Lu à l'ouverture de
+	-- la boutique (Monetization.OpenNowShopHidden). false = carte montrée, comme avant. Éteint en PROD (règle C2).
+	OpenNowShopHidden = false,
+	OpenNowShopHiddenDev = true, -- la même chose dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev)
 	-- a457 (L-335 point 2, Clément 24/11) : l'annonce des caisses rares part au lever du jour (fin de la nuit), une seule
 	-- phrase « A LEGENDARY box is in Zone 6! » (Config/Announce.DawnBoxText, la plus rare encore sur un rayon), plus quand
 	-- les colis apparaissent la nuit ; l'annonce de jour (Mythique et plus) prend la même phrase. Interrupteur PROD
@@ -1552,7 +1557,6 @@ local Features = {
 	TrainingTierPicker = false,
 	-- L-617 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TrainingTierPickerDev = false,
-	TrainingTierPickerDev = true,
 	-- Clément via Cantin (11/12, jeu public) : avec TrainingTiers, pendant une séance au tapis, un bouton sous le panneau
 	-- du tapis (UpgradeSign) propose le palier Speed suivant le plus haut possédé (×2, puis ×4… ×64 ; rien après ×64 ni
 	-- hors du tapis), prix et achat de la vue des paliers (TreadmillTierButtonController, RobuxShopController.TiersApi).
