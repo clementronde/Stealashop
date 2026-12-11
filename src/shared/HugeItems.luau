@@ -6,7 +6,9 @@
 --   HugeItems.On() -> boolean
 --   HugeItems.ClosestPoint(point, cf, size) -> Vector3     point de la boîte orientée (cf, size) le plus proche de point
 --   HugeItems.BoxDistance(point, cf, size) -> number       distance à ce point (0 dans la boîte)
---   HugeItems.IsLarge(size) -> boolean                     allumé et un côté d'au moins Weight.GrabBoxFrom studs
+--   HugeItems.GrabOn() -> boolean                          On(), ou Features.BigItemPrompt (Shared/BigItemPrompt, Cantin
+--       11/12) : la prise à la boîte (IsLarge, GrabDistance, FollowPoint) vaut aussi sans HugeSize ; le plafond suit On()
+--   HugeItems.IsLarge(size) -> boolean                     GrabOn() et un côté d'au moins Weight.GrabBoxFrom studs
 --   HugeItems.GrabDistance(point, anchor, cf?, size?) -> number
 --       bug 4 : distance de prise. Gros objet (IsLarge) : à sa boîte, d'où qu'on vienne ; sinon (petit objet, boîte
 --       inconnue ou coupé) : à `anchor` (le pied ou le présentoir), comme avant. Jamais plus que la distance à `anchor`.
@@ -52,8 +54,22 @@ function HugeItems.BoxDistance(point: Vector3, cf: CFrame, size: Vector3): numbe
 	return (HugeItems.ClosestPoint(point, cf, size) - point).Magnitude
 end
 
+-- Cantin 11/12 (Features.BigItemPrompt) : Shared/BigItemPrompt, chargé protégé (absent d'un faux arbre de banc : coupé).
+local BigItemPrompt: any = (function(): any
+	local found = script.Parent:FindFirstChild("BigItemPrompt")
+	if found == nil then
+		return nil
+	end
+	local ok, module = pcall(require, found :: any)
+	return if ok and type(module) == "table" then module else nil
+end)()
+
+function HugeItems.GrabOn(): boolean
+	return HugeItems.On() or (BigItemPrompt ~= nil and BigItemPrompt.On() == true)
+end
+
 function HugeItems.IsLarge(size: Vector3?): boolean
-	if not HugeItems.On() or typeof(size) ~= "Vector3" then
+	if not HugeItems.GrabOn() or typeof(size) ~= "Vector3" then
 		return false
 	end
 	local s = size :: Vector3

@@ -195,6 +195,8 @@ local LiveFeatures = {
 		ServerLuckStairsDev = true,
 		StealSaveVictimFirst = true, -- Cantin 09/12 : PvPService, à chaque dépôt d'un objet volé (serveur seulement)
 		StealSaveVictimFirstDev = true,
+		BigItemPrompt = true, -- Cantin 11/12 : Shared/BigItemPrompt.On, à chaque prise (serveur) et à chaque invite (client)
+		BigItemPromptDev = true,
 	} ::{ [string]: boolean },
 	-- Qui peut se servir de la commande d'admin : la même règle que le panneau admin (AdminService.IsAdmin, réglée
 	-- dans Config/Admin : tout le monde en Studio, Admin.UserIds, rang Admin.MinGroupRank du groupe du studio) ; pas

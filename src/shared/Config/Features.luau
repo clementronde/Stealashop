@@ -2325,6 +2325,18 @@ local Features = {
 	PlayerTitles = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	PlayerTitlesDev = true,
+	-- Cantin 11/12 (PROD publique : « quand les objets sont énormes, on ne peut pas appuyer sur E parce que le bouton E se
+	-- trouve en haut ») : la règle des objets posés au sol de la boutique (Shared/HugeItems, bug 4 du 29/11) pour toute
+	-- prise, même sans HugeWeightSize (Shared/BigItemPrompt) : sur un objet dont la boîte a un côté d'au moins
+	-- Weight.GrabBoxFrom studs, l'invite « Grab » suit le point de sa boîte le plus proche du perso (à sa hauteur, plus en
+	-- haut ni au centre) et le serveur accepte la distance à cette boîte ; même maintien. Où : objet sorti d'un colis de
+	-- rayon (magasin PNJ, camion, fourgon blindé, Fortune Tower : HeistController, StoreHeistService), objet tombé au sol
+	-- (lâché, pluie d'objets : BatController, BatService), objet posé au sol de la boutique (UnboxController, UnboxService,
+	-- PvPService). Relu à chaque prise et à chaque invite (LiveFeatures.Hot). Interrupteur PROD : false (règle C2) ; false =
+	-- exactement comme avant (invite sur la pièce principale ou au pied, distance au pied ou à l'emplacement).
+	BigItemPrompt = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	BigItemPromptDev = true,
 }
 
 export type Features = typeof(Features)

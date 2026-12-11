@@ -856,6 +856,14 @@ StoreHeistService.Sight = (function(): any
 	end)
 	return if ok and type(module) == "table" then module else nil
 end)()
+-- Cantin 11/12 (Features.BigItemPrompt) : Shared/BigItemPrompt, lu par reachRefusal (objet sorti énorme pris à la
+-- distance de sa boîte) ; sur la table du module (plafond de 200 registres). Absent : la distance à l'emplacement.
+StoreHeistService.Big = (function(): any
+	local ok, module = pcall(function(): any
+		return require(Shared:FindFirstChild("BigItemPrompt") :: any) :: any
+	end)
+	return if ok and type(module) == "table" then module else nil
+end)()
 
 -- L-604, suite (décision de Clément du 07/12 : « Lock pick, ce sont lors de l'ouverture du colis pour avoir plus de chance
 -- lors de l'ouverture, pas après avoir l'item » ; valeurs de Cantin du 07/12 ; Features.LockpickOnOpen /
@@ -2566,6 +2574,11 @@ local function reachRefusal(player: Player, slot: Slot, lenient: boolean): strin
 		return "hors du volume Bounds"
 	end
 	local distance = (root.Position - slot.Attachment.WorldPosition).Magnitude
+	local big, item = StoreHeistService.Big, slot.Item -- Cantin 11/12 (BigItemPrompt) : objet énorme, à sa boîte
+	if big and item then
+		local ok, d = pcall(big.ReachModel, root.Position, slot.Attachment.WorldPosition, item.Model)
+		distance = if ok and type(d) == "number" and d == d then d else distance
+	end
 	if distance > Balance.Heist.GrabMaxDistance + pad then
 		return `trop loin ({math.round(distance * 10) / 10} studs)`
 	end
