@@ -547,6 +547,18 @@ if POTIONS_REMOVED then
 	end
 end
 
+-- Cantin (11/12, Features.ShopLock) : le verrou de la boutique, allumé sauf ShopLock = false (fichier, profil V1 candidate
+-- ou surcharge sans republier). Relu à chaque appel. Éteint au chargement : tuile Curtain (« Lock ») cachée et jamais
+-- achetable, comme Potion Time sans potions (niveau sauvegardé gardé, sans effet) ; aucune tuile ne s'ouvre après elle.
+local function lockOn(): boolean
+	return (Features :: any).ShopLock ~= false
+end
+if not lockOn() then
+	local curtain = ById.Curtain
+	curtain.Coded = 0
+	curtain.HiddenHere = true
+end
+
 -- Cantin (09/12, « pour l'arbre de compétences, on retire, ok » ; audit docs/claude/notes/2026-12-08_arbre-competences-audit.md,
 -- sections 3 et 4, V0 en entier) : arbre révisé, allumé partout (Features.SkillTreeV2) ou dans le jeu DEV seulement
 -- (SkillTreeV2Dev et ProductIds.IsDev). Coupé : l'arbre d'au-dessus, tel quel. Allumé :
@@ -717,6 +729,9 @@ local SkillTree = {
 	-- a467 (L-163, A2 ; L-373) : une défense allumée ici (Features.<nom>, ou <nom>Dev dans le jeu DEV).
 	-- Lue par SkillTreeService, ShopDefenseService, TrapService et CameraAlertController.
 	DefenseOn = defenseOn,
+	-- Cantin (11/12) : verrou de la boutique allumé (Features.ShopLock, relu à chaque appel). Lu par SkillTreeService,
+	-- ShopLockController (Config/Tutorial lit Features.ShopLock lui-même).
+	LockOn = lockOn,
 }
 
 -- Cantin (08/12, Features.SkillTreeBonusText ; SkillTreeController écrit Bonus[niveau] dans Info.Gain de la tuile) : le

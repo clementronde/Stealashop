@@ -20,6 +20,7 @@ export type LoadingConfig = {
 	PreloadClasses: { string },
 	Tips: { string },
 	AuraTip: { From: string, To: string },
+	LockTip: { From: string, To: string },
 	MaxWait: number,
 	CheckInterval: number,
 	DoneAttribute: string,
@@ -72,6 +73,12 @@ local LoadingConfig: LoadingConfig = {
 		From = "Auras boost your strength, trails boost your speed.",
 		To = "Trails boost your speed. Better weapons hit harder!",
 	},
+	-- Cantin 11/12 (Features.ShopLock à false, V1 candidate ; lu par LoadingScreen comme AuraTip) : verrou de la boutique
+	-- éteint, l'astuce From est remplacée par To (sans « Lock »). V0 proposé.
+	LockTip = {
+		From = "Other players can rob your shop too. Lock it and hit thieves with your bat!",
+		To = "Other players can rob your shop too. Hit thieves with your bat!",
+	},
 	-- a532 (Cantin, 28/11) : vrai déroulé (Features.LoadingReal / LoadingRealDev, lu dès que ReplicatedStorage/Shared
 	-- est là ; éteint : le déroulé ci-dessus, inchangé). LoadingFlow (même dossier) suit les étapes de StepOrder.
 	MaxWait = 45, -- V0 : au-delà, on entre quand même ; une ligne dans la sortie dit les étapes pas finies
@@ -118,5 +125,6 @@ table.freeze(LoadingConfig.Preload)
 table.freeze(LoadingConfig.PreloadClasses)
 table.freeze(LoadingConfig.Tips)
 table.freeze(LoadingConfig.AuraTip)
+table.freeze(LoadingConfig.LockTip)
 
 return table.freeze(LoadingConfig)

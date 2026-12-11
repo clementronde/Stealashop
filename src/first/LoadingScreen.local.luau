@@ -390,8 +390,21 @@ local function readAuraSwitch(shared: Instance): boolean
 	return ok and on == true
 end
 
-local function replaceAuraTip()
-	local swap = Config.AuraTip
+-- Cantin 11/12 (Features.ShopLock, lu dès que Shared est là) : verrou de la boutique éteint (V1 candidate), l'astuce du
+-- verrou est remplacée (LoadingConfig.LockTip) ; absent ou illisible : allumé, comme avant. Protégé comme au-dessus.
+local function readLockOff(shared: Instance): boolean
+	local ok, off = pcall(function(): boolean
+		local config = shared:WaitForChild("Config", 5)
+		local featuresModule = if config then config:WaitForChild("Features", 5) else nil
+		if featuresModule == nil then
+			return false
+		end
+		return (require(featuresModule :: any) :: any).ShopLock == false
+	end)
+	return ok and off == true
+end
+
+local function replaceTip(swap: { From: string, To: string })
 	local list = table.clone(tips)
 	for index, text in list do
 		if text == swap.From then
@@ -399,6 +412,10 @@ local function replaceAuraTip()
 		end
 	end
 	tips = list
+end
+
+local function replaceAuraTip()
+	replaceTip(Config.AuraTip)
 end
 
 local function choose(real: boolean)
@@ -429,6 +446,11 @@ local function decide()
 		task.spawn(function()
 			if readAuraSwitch(shared) then
 				replaceAuraTip() -- L-645
+			end
+		end)
+		task.spawn(function()
+			if readLockOff(shared) then
+				replaceTip(Config.LockTip) -- Cantin 11/12
 			end
 		end)
 	elseif game:IsLoaded() then

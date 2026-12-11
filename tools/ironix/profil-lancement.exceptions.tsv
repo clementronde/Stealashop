@@ -42,6 +42,8 @@ Lockpick	non	exclu	Cantin 10/12 : « il faut retirer tout ce qu'il y a en rappor
 LockpickOnOpen	non	exclu	Cantin 10/12 : « il faut retirer tout ce qu'il y a en rapport avec la renaissance, ainsi que le test d'habileté lorsque l'on ouvre un colis […] ça sera pour une prochaine mise à jour, mais on l'enlève en V1 candidate ainsi qu'en prod »	test d\x27habileté (crochetage) : pour une prochaine mise à jour
 BotShop	non	exclu	Cantin 10/12 : « le bot, dans le bot shop, tu vas le dégager en V1 candidate ainsi qu'en prod »	boutique du bot et étapes du bot du tuto : gardées dans le DEV
 Potions	non	exclu	Cantin 10/12 : « lance tout » (potions retirées de la V1 et de la PROD, réponse de Clément L-738 : « Potion retiré du v1 »)	potions, inventaire des potions, tuiles PotionLuck et PotionTime : gardés dans le DEV
+ShopLock	non	exclu	Cantin 11/12 : « il faut désactiver en prod et en V1 candidate le lock »	verrou de la boutique du joueur (invite E, tuile Lock, remote LockShop) : retiré de la V1 et de la PROD
+ShopLockButton	non	exclu	Cantin 11/12 : « il faut désactiver en prod et en V1 candidate le lock »	bouton rouge et étiquette « LOCK » du verrou de la boutique : retirés avec le verrou
 #
 # --- Outils de test (statut « outil ») : ils suivent le DEV ; Cantin dit lesquels exclure. Règle de Cantin du 10/12 au soir :
 # « le V1 candidate doit représenter tout ce qui se passe pour la prod » : une aide réservée au DEV ou à Studio (tuto sauté,

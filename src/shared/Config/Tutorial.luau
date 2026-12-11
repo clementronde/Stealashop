@@ -234,6 +234,15 @@ local function botShopOn(): boolean
 	return features.BotShop ~= false
 end
 
+-- Cantin (11/12, Features.ShopLock) : verrou de la boutique éteint (V1 candidate) : l'indice ProtectShop ne cite plus
+-- « Lock ». Lu au chargement ; absent de Features (bancs à liste de modules fixe) : allumé, comme avant.
+local SHOP_LOCK_ON: boolean = (function(): boolean
+	if features == nil then
+		features = optionalSibling("Features") or {}
+	end
+	return features.ShopLock ~= false
+end)()
+
 local Tutorial = {
 	-- V0 : interrupteur. false = aucun tutoriel : TutorialService ne pose aucune accroche, ne
 	-- change aucun profil et n'envoie rien (ni bulle, ni flèche, ni funnel).
@@ -346,7 +355,10 @@ local Tutorial = {
 		-- du tuto (bot volé et ramené, ou fin sans bot), affiché MessageDuration s avant de tout cacher. Sans Cameras
 		-- depuis a467 (L-373 : caméras « Soon » en PROD ; texte tranché par Cantin le 25/11).
 		AnyoneCanRob = `Anyone can rob anyone: every shop door breaks in {PvP.DoorHits} hits!`,
-		ProtectShop = "Protect your shop: Reinforced Door and Lock!",
+		-- Cantin 11/12 : sans « Lock » quand Features.ShopLock est éteint (texte V0, 7 mots).
+		ProtectShop = if SHOP_LOCK_ON
+			then "Protect your shop: Reinforced Door and Lock!"
+			else "Protect your shop with a Reinforced Door!",
 		-- Vague 61 (a199, Cantin : « expliquer qu'on te donne de l'argent pour ce tuto ») : étapes 7 et 8, le don versé
 		-- (Tutorial.Gifts) et assez d'argent pour payer ; flèche vers la boutique. V0, 8 mots.
 		ToolGift = `Here's ${TOOL_GIFT} for the tutorial: buy the {TOOL_NAME}!`,
