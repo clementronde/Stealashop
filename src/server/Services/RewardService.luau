@@ -101,6 +101,10 @@
 --       { Day, DailyClaimed, PlaySeconds, PlayClaimed = { minutes… }, WeeklyOn, WeeklyDays, WeeklyClaimed } ;
 --       nil si le profil n'est pas chargé.
 --       Pour les bancs d'essai et la barre de commande.
+--   RewardService.Grant(player, reward, source, sku, mark) -> boolean
+--       11/12 : une récompense donnée comme une réclamation (claim), pour GroupGiftService (cadeau du groupe).
+-- 11/12 (Features.DailyJ2OGTitle) : J2 du calendrier donne en plus le titre OG (TitleOG du profil), noté avec le jour ;
+--   PlayerTitleService.Republish remet les titres possédés tout de suite.
 --
 -- Tester dans Studio (barre de commande serveur ; hors de Studio, l'attribut n'est pas écouté) :
 --   workspace:SetAttribute("RewardTest", "days 1")            avance l'horloge des récompenses d'un jour
@@ -148,7 +152,7 @@ type Data = ProfileTypes.Data
 type RewardsData = ProfileTypes.Rewards
 type Reward = Rewards.Reward
 type WeeklyData = ProfileTypes.WeeklyRewards
-type Source = "Daily" | "Playtime" | "Weekly"
+type Source = "Daily" | "Playtime" | "Weekly" | "Group" -- Group : GroupGiftService (RewardService.Grant)
 
 export type State = {
 	Day: number, -- jour du calendrier d'aujourd'hui (1 à 7)
@@ -733,10 +737,23 @@ local function onClaimDaily(player: Player)
 		return
 	end
 	local reward = Rewards.Daily[calendarDay]
+	-- 11/12 (Features.DailyJ2OGTitle) : J2 donne en plus le titre OG, noté avec le jour (même exécution, sans yield) ; déjà
+	-- possédé : rien de plus.
+	local ogTitle = calendarDay == 2 and data.TitleOG ~= true and switchOn("DailyJ2OGTitle")
 	local claimed = claim(player, data, reward, "Daily", `Day{calendarDay}`, function()
 		rewards.Daily.Streak = calendarDay
 		rewards.Daily.LastDay = day
+		if ogTitle then
+			data.TitleOG = true
+		end
 	end)
+	if claimed and ogTitle then
+		notify(player, MESSAGES.OGTitle, "Success")
+		local titles = lazy(script.Parent, "PlayerTitleService")
+		if titles and titles.Republish then
+			pcall(titles.Republish, player) -- titres possédés et attributs remis tout de suite
+		end
+	end
 	local session = sessions[player]
 	if claimed and session then
 		session.dailyClaimed = true -- a598 : HeistSecured (champ Gift), en mémoire seulement
@@ -1203,6 +1220,17 @@ function RewardService.GetState(player: Player): State?
 		WeeklyDays = weekDays,
 		WeeklyClaimed = weekClaimed,
 	}
+end
+
+-- 11/12 (Features.GroupJoinGift, GroupGiftService) : donne `reward` comme une réclamation (claim : don, puis mark() dans la
+-- même exécution, sans yield ; refus propre : rien de noté, raison au joueur ; erreur pendant le don : noté quand même).
+-- true si c'est donné (ou noté). Profil pas chargé : false, rien de fait.
+function RewardService.Grant(player: Player, reward: Reward, source: Source, sku: string, mark: () -> ()): boolean
+	local data = DataService.Get(player)
+	if data == nil then
+		return false
+	end
+	return claim(player, data, reward, source, sku, mark)
 end
 
 function RewardService.Init()

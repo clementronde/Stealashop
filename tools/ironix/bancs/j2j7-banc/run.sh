@@ -8,6 +8,8 @@
 #   rewards-off   RewardsV2 seul (DailyJ2J7 coupé) : calendrier v2 exactement (J2 Épique, J7 NextZone), règles des colis
 #                 de zone d'avant inchangées, textes de Clément gardés ;
 #   rewards-prod  interrupteurs du fichier (PROD) : calendrier v1 exactement.
+#   rewards-group, rewards-groupoff (11/12, Features.GroupJoinGift et DailyJ2OGTitle) : cadeau unique du groupe du studio
+#                 (GroupGiftService) et titre OG en plus au J2 ; coupés : rien de lu ni de donné (tests-group.luau).
 # Harnais des notes partagées (a598-banc, a150-banc/autres-bancs/a53-banc, a166-banc), retrouvé comme bancs.sh ;
 # NOTES=<dossier> pour forcer. Arbre où le lot 1 est allumé en PROD : passe par sortie-lot1-banc/coupe.sh des notes.
 #   bash run.sh [racine du dépôt]      VERBOSE=1 : sortie complète
@@ -44,7 +46,7 @@ add() {
 	total_checks=$((total_checks + $(printf '%s' "$l" | sed -E 's/.*: ([0-9]+) contrôles.*/\1/')))
 	total_fails=$((total_fails + $(printf '%s' "$l" | sed -E 's/.*, ([0-9]+) raté.*/\1/')))
 }
-for s in on v1 off prod; do
+for s in on v1 off prod group groupoff; do # group, groupoff (11/12) : cadeau du groupe et titre OG du jour 2
 	out=$(bash "$H/rewards.sh" "$ROOT" "$s" 2>&1)
 	printf '%s\n' "$out"
 	add "$out"

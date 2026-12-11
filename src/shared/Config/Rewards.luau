@@ -295,6 +295,25 @@ local Rewards = {
 		Minutes = "%d min", -- Soon : moins d'une heure
 	},
 
+	-- Clément (11/12, validé par Cantin ; Features.GroupJoinGift / GroupJoinGiftDev) : cadeau unique pour avoir rejoint le
+	-- groupe du studio (GroupGiftService). Valeurs V0 proposées (2026-12-11), absentes du doc.
+	GroupGift = {
+		Reward = { Kind = "ZoneBox", Rule = "BestZone" } :: Reward, -- demande : un colis de la meilleure zone (comme le palier de 15 min)
+		FirstDelay = 20, -- V0 : s après le chargement du profil avant la 1re vérification (écran de chargement passé)
+		RecheckSeconds = 120, -- V0 : s entre deux vérifications (un joueur qui rejoint le groupe en jeu reçoit le cadeau sans se reconnecter)
+		ReadTries = 3, -- V0 : essais de GetGroupsAsync par vérification ; tous ratés : rien de décidé, essai suivant à RecheckSeconds
+		RetrySeconds = 2, -- V0 : s entre deux essais
+		-- V0 proposés (2026-12-11), en anglais (L-036) :
+		Messages = {
+			Invite = "Like the game and join the group for a free gift!", -- pas membre : une fois par session
+			Thanks = "Thanks for joining the group: here's your free gift!", -- cadeau donné
+		},
+		-- Studio seulement : workspace:SetAttribute(TestAttribute, "member <joueur>" | "nonmember <joueur>" | "reset <joueur>")
+		-- fait comme si le joueur était membre ou pas (sans lire le groupe) et vérifie tout de suite ; reset remet GroupGift à
+		-- false et oublie le message de la session.
+		TestAttribute = "GroupGiftTest",
+	},
+
 	-- Studio seulement (RewardService) : workspace:SetAttribute(TestAttribute, …), barre de commande serveur :
 	--   « days <n> »               avance l'horloge des récompenses de n jours (tout le serveur) ;
 	--   « play <joueur> <secondes> » ajoute ce temps de jeu à la journée du joueur ;
@@ -314,6 +333,7 @@ local Rewards = {
 		NotYet = "Keep playing to unlock this gift.",
 		TutorialFirst = "Finish the tutorial to claim your daily reward!", -- a286 : V0 du 2026-11-21 (L-224 point 3)
 		Unavailable = "This gift can't be given right now. Try again later.",
+		OGTitle = "New title: OG! Equip it in Inventory > Titles.", -- Features.DailyJ2OGTitle (11/12), V0 : J2 donne le titre OG
 		-- Coffre hebdomadaire (a166), V0 :
 		WeeklyNotYet = "Play on %d different days this week to open the chest.", -- %d = Weekly.DaysNeeded
 		WeeklyAlreadyClaimed = "Weekly chest already opened. Come back on Monday!",

@@ -419,6 +419,24 @@ do -- 3g. Studio et boucle de Start
 	check(w.data[p].TitleOG == true and p:GetAttribute("TitlesOwned") == "Owner,OG,Tester", "O18 Studio : OG gagné et sauvegardé aussi (clé du jeu), les trois titres montrés")
 end
 
+do -- 3i. Republish (11/12, Features.DailyJ2OGTitle : TitleOG noté par RewardService au jour 2 des récompenses)
+	local w = world({ on = ON })
+	w.svc.Init()
+	local p = w.join(90, "")
+	check(p:GetAttribute("TitlesOwned") == nil, "R1 profil sans OG : aucun titre")
+	w.data[p].TitleOG = true
+	local calls = w.groupCalls
+	w.svc.Republish(p)
+	check(p:GetAttribute("TitlesOwned") == "OG" and w.groupCalls == calls, "R2 Republish : OG possédé tout de suite, sans relire le groupe")
+	check(w.svc.Equip(p, "OG") == true and p:GetAttribute("PlayerTitle") == "OG", "R3 OG du jour 2 se choisit")
+	local off = world({ on = false })
+	off.svc.Init()
+	local q = off.join(91, "")
+	off.data[q].TitleOG = true
+	off.svc.Republish(q)
+	check(q:GetAttribute("TitlesOwned") == nil and off.data[q].TitleOG == true, "R4 coupé : Republish ne fait rien, TitleOG gardé")
+end
+
 -- 3h. DataService.CreatedAt (vraie fonction) : date de création du profil ProfileStore, jamais l'heure d'arrivée
 do
 	local ds = readFile("src/server/Services/DataService.luau")
