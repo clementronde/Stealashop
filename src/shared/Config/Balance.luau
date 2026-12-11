@@ -336,6 +336,9 @@ local Balance = {
 		-- ce facteur × la WalkSpeed de ce joueur (colis ou objet porté compris), jamais plus que sa vitesse de course du
 		-- code ; le joueur sorti, la poursuite reprend ses règles (V3, CloseFactor…) sans changement.
 		GuardFactor = 0.92,
+		-- V0 proposé (Cantin, 11/12, L-755 point 2 ; Features.StoreSpeedEase) : la vitesse du joueur passe de celle du couloir à
+		-- celle du magasin (et inversement à la sortie) en ce nombre de secondes, sans à-coup. 0 = saut net, comme avant.
+		EaseSeconds = 0.3,
 	},
 }
 
