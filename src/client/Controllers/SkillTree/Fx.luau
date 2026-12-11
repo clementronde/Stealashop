@@ -395,9 +395,21 @@ end
 ------------------------------------------------------------------------------
 
 -- L'élément tremble de ±Amplitude px, Count allers-retours en Time s, puis revient à sa Position exacte.
+-- Bug Cantin 11/12 (bouton NEED / MAX LEVEL qui descend au spam) : pendant le survol, Motion recentre le bouton
+-- (AnchorPoint 0,5 ; 0,5, Position décalée) ; la base lue alors était la Position recentrée, réécrite telle quelle
+-- après le retour de l'AnchorPoint de Clément = bouton plus bas, et le clic suivant partait de là. La base est
+-- maintenant celle de Clément (Motion.Unplaced), et chaque écriture passe par Motion.Placed (recentré ou non).
+local function motionOf(): any
+	return require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Motion"))
+end
+
 function Fx.shake(object: GuiObject)
+	local m = motionOf()
+	local function placed(position: UDim2): UDim2
+		return if m then m.Placed(object, position) else position
+	end
 	local state = shaking[object]
-	local base = if state then state.base else object.Position
+	local base = if state then state.base else (if m then m.Unplaced(object, object.Position) else object.Position)
 	local token = (if state then state.token else 0) + 1
 	shaking[object] = { base = base, token = token }
 	local step = SHAKE.Time / SHAKE.Count
@@ -407,7 +419,7 @@ function Fx.shake(object: GuiObject)
 			local current = shaking[object]
 			if current and current.token == token then
 				local side = if index % 2 == 1 then SHAKE.Amplitude else -SHAKE.Amplitude
-				Fx.tween(object, stepInfo, { Position = base + UDim2.fromOffset(side, 0) })
+				Fx.tween(object, stepInfo, { Position = placed(base + UDim2.fromOffset(side, 0)) })
 			end
 		end)
 	end
@@ -416,12 +428,12 @@ function Fx.shake(object: GuiObject)
 		if current == nil or current.token ~= token then
 			return
 		end
-		local tween = Fx.tween(object, stepInfo, { Position = base })
+		local tween = Fx.tween(object, stepInfo, { Position = placed(base) })
 		tween.Completed:Connect(function()
 			local last = shaking[object]
 			if last and last.token == token then
 				shaking[object] = nil
-				object.Position = base
+				object.Position = placed(base)
 			end
 		end)
 	end)
