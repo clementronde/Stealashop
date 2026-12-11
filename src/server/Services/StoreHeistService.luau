@@ -4923,6 +4923,21 @@ function StoreHeistService.DrawForZone(zone: number): (Content?, number)
 	return nil, 1
 end
 
+-- Cantin 11/12 (Features.NightTeleportHome, NightCycleService, provisoire) : `player` va être téléporté loin du rayon.
+-- Ses maintiens de prise et d'ouverture sont vidés ; son ouverture en cours (série de crochetage comprise) finit comme
+-- pour un joueur parti : l'objet est tiré et posé sur le rayon, sans réservation, jamais sur sa tête (sinon il le
+-- rangerait chez lui sans course). true s'il avait une ouverture en cours.
+function StoreHeistService.CancelReveal(player: Player, why: string): boolean
+	holds[player] = nil
+	openHolds[player] = nil
+	local session = reveals[player]
+	if session == nil then
+		return false
+	end
+	finishReveal(session, why, true)
+	return true
+end
+
 function StoreHeistService.Init()
 	for _, instance in CollectionService:GetTagged(STORE_TAG) do
 		register(instance)
