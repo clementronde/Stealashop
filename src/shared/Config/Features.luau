@@ -1539,6 +1539,13 @@ local Features = {
 	TrainingTierPicker = false,
 	-- L-617 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TrainingTierPickerDev = true,
+	-- Clément via Cantin (11/12, jeu public) : avec TrainingTiers, pendant une séance au tapis, un bouton sous le panneau
+	-- du tapis (UpgradeSign) propose le palier Speed suivant le plus haut possédé (×2, puis ×4… ×64 ; rien après ×64 ni
+	-- hors du tapis), prix et achat de la vue des paliers (TreadmillTierButtonController, RobuxShopController.TiersApi).
+	-- Éteint en PROD (décision C2) ; false = comme avant (aucun bouton).
+	TreadmillTierButton = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TreadmillTierButtonDev = true,
 	-- L-617 (Cantin, 05/12) : boutique Robux ouverte, une offre en vente dont le prix n'est pas (encore) lu chez Roblox
 	-- écrit « Buy » dans Price, jamais le prix de la Config (RobuxShopController.refreshCard ; Monetization.PriceStrict).
 	-- La vitrine (RobuxShop à false) ne change pas. Éteint en PROD (décision C2) ; false = comme avant (prix de la Config).

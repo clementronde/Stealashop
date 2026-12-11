@@ -69,6 +69,10 @@
 --       a446 (L-305, contours « façon BD », OutlineController) : la pièce qui porte le prochain présentoir verrouillé
 --       (DisplaySlot_xx, même règle que l'invite de repli : nextSlot) de la boutique du joueur local ; nil sans
 --       boutique, au niveau max ou tant que ce présentoir n'est pas chargé. Lecture seule, rien n'est posé.
+--   UpgradeController.GetTreadmillBoard() -> BasePart?
+--       11/12 (Features.TreadmillTierButton, TreadmillTierButtonController) : le Board du panneau UpgradeSign du tapis de
+--       la boutique du joueur local (le « display » du tapis) ; nil sans boutique, sans panneau posé ou au repli (invites).
+--       Lecture seule.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -980,6 +984,18 @@ function UpgradeController.GetBuyableStand(): Instance?
 			local slot = nextSlot(plotModel, level)
 			local holder = if slot then slot.Parent else nil
 			return if holder and holder:IsA("BasePart") then holder else nil
+		end
+	end
+	return nil
+end
+
+function UpgradeController.GetTreadmillBoard(): BasePart?
+	for _, byId in entries do
+		local entry = byId.Treadmill
+		local sign = if entry and entry.owner == localPlayer then entry.sign else nil
+		local board = if sign and sign.Parent then Find.path(sign, BOARD_NAME) else nil
+		if board and board:IsA("BasePart") then
+			return board
 		end
 	end
 	return nil
