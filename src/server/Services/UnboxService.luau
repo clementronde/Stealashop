@@ -232,6 +232,9 @@ type DisplayApi = {
 	GetSlotStates: (player: Player) -> { [number]: string },
 	-- Vague 31 (L-112) : modèle d'un objet sous antivol posé au sol.
 	BuildFloorItem: (ownerUserId: number, pivot: CFrame, itemUid: string, entry: any) -> Model?,
+	-- Cantin (11/12, Features.DisplayBestFloor) : branchés plus bas (Equip Best prend les objets au sol déverrouillés).
+	UnlockedFloorItems: (player: Player) -> { string },
+	TakeUnlockedFloorItem: (player: Player, itemUid: string) -> boolean,
 }
 type InventoryApi = {
 	Refresh: (player: Player) -> (),
@@ -1471,6 +1474,16 @@ local function placeFloorItem(player: Player, data: Data, session: Session, item
 	emitItem(itemPlacedListeners, player, itemUid, entry.Id)
 end
 
+-- Reprise d'un objet posé au sol, antivol fini, d'un seul tenant et sans yield : il redevient un objet libre du profil (ni
+-- antivol, ni heure, ni place au sol) et son modèle part. Partagée par OpenBox (takeFloorItem, qui le met ensuite en main)
+-- et Equip Best (Cantin 11/12, Features.DisplayBestFloor : DisplayService.TakeUnlockedFloorItem, qui l'expose ensuite).
+local function freeFloorItem(session: Session, itemUid: string, entry: any)
+	entry.AntiTheft = nil
+	entry.UnlockAt = nil
+	entry.Spot = nil
+	clearShownItem(session, itemUid)
+end
+
 -- Vague 31 (L-112) : OpenBox(itemUid) sur un objet posé au sol, antivol fini (« UNLOCKED! ») : le propriétaire
 -- le reprend ; il n'est plus sous antivol et va en main s'il a les mains libres (vague 44, a152 : HeldItemService.Give),
 -- sinon dans l'inventaire (barre du bas) ; jamais posé tout seul. Même portée que l'ouverture d'un colis.
@@ -1507,10 +1520,7 @@ local function takeFloorItem(player: Player, session: Session, itemUid: string, 
 		return
 	end
 	-- D'un seul tenant : l'objet redevient un objet libre de l'inventaire, puis va en main (vague 44, a152).
-	entry.AntiTheft = nil
-	entry.UnlockAt = nil
-	entry.Spot = nil
-	clearShownItem(session, itemUid)
+	freeFloorItem(session, itemUid, entry)
 	local name = itemNameOf(entry)
 	refreshInventory(player)
 	local module = script.Parent:FindFirstChild("HeldItemService") -- require protégé : bancs sans lui
@@ -1696,6 +1706,48 @@ function UnboxService.IsFloorHeld(owner: Player, itemUid: string): boolean
 	local session = sessions[owner]
 	local shown = if session then session.items[itemUid] else nil
 	return shown ~= nil and shown.held
+end
+
+-- Cantin (11/12, Features.DisplayBestFloor ; l'interrupteur est lu par DisplayService.EquipBest) : objet posé au sol de
+-- SA boutique, affiché, pas tenu par un voleur, antivol fini (heure serveur ≥ UnlockAt). Sans yield.
+local function unlockedOnFloor(player: Player, itemUid: string): (Session?, any)
+	local session = sessions[player]
+	local shown = if session then session.items[itemUid] else nil
+	local data = DataService.Get(player)
+	local entry: any = if data and type(data.Items) == "table" then data.Items[itemUid] else nil
+	if session == nil or shown == nil or shown.held or not ownsPlot(player, session.plot) then
+		return nil, nil
+	end
+	if not isAntiTheft(entry) or entry.Spot == nil or not isFinite(entry.UnlockAt) or serverNow() < entry.UnlockAt then
+		return nil, nil
+	end
+	return session, entry
+end
+
+DisplayService.UnlockedFloorItems = function(player: Player): { string }
+	local list: { string } = {}
+	local session = sessions[player]
+	if session == nil then
+		return list
+	end
+	for itemUid in session.items do
+		if unlockedOnFloor(player, itemUid) ~= nil then
+			table.insert(list, itemUid)
+		end
+	end
+	table.sort(list)
+	return list
+end
+
+-- La reprise d'OpenBox (freeFloorItem), sans la mise en main ni le Notify : Equip Best l'expose juste après.
+DisplayService.TakeUnlockedFloorItem = function(player: Player, itemUid: string): boolean
+	local session, entry = unlockedOnFloor(player, itemUid)
+	if session == nil then
+		return false
+	end
+	freeFloorItem(session, itemUid, entry)
+	log(`{player.Name} : objet {itemUid} repris du sol par Equip Best`)
+	return true
 end
 
 -- Rareté d'un objet offert (GiveItem) : tirée avec les poids de OddsFor(zone, tier), seulement parmi les

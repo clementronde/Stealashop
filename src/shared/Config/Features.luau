@@ -2031,6 +2031,13 @@ local Features = {
 	DisplayedRemoveHidden = true,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	DisplayedRemoveHiddenDev = true,
+	-- Cantin (11/12, jeu public) : le bouton « Display best » (remote EquipBest, DisplayService.EquipBest) prend aussi les
+	-- objets posés au sol de la boutique, seulement antivol fini (« UNLOCKED! ») : même classement (revenu de l'objet) ;
+	-- un objet au sol choisi est repris comme par OpenBox (UnboxService), puis exposé. Un objet encore sous antivol n'est
+	-- jamais pris. false = comme avant (sol ignoré).
+	DisplayBestFloor = true,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	DisplayBestFloorDev = true,
 	-- Décision de Cantin (05/12 : « on ne va plus donner d'argent pour aider à acheter l'arme car il va devoir acheter
 	-- "plunger" et tu retires l'étape 9 et refaire l'étape 3 en conséquence ») : tuto v3 (Config/Tutorial.V3,
 	-- TutorialService, TutorialController, Shared/TutorialTasks). Étape 7 : la ventouse (Plunger) à acheter avec l'argent

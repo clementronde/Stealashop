@@ -141,6 +141,14 @@
 --       prennent les présentoirs utilisables dans l'ordre de Shared/DisplayOrder, vu depuis l'entrée (rez-de-chaussée puis
 --       étage ; à chaque étage mur gauche, mur droit, puis les présentoirs du milieu ; du plus près de l'entrée au fond) : le meilleur sur le premier, déjà exposés
 --       compris (ils se réordonnent). Renvoie alors le nombre d'objets posés ou déplacés.
+--       Cantin (11/12, Features.DisplayBestFloor / DisplayBestFloorDev) : les objets posés au sol de la boutique, antivol
+--       fini (« UNLOCKED! ») et pas tenus par un voleur, sont aussi candidats, même classement (revenu de l'objet). Un
+--       objet au sol choisi est d'abord REPRIS comme par OpenBox (UnboxService : antivol retiré, modèle au sol parti, sans
+--       la mise en main), puis exposé comme un objet de la réserve. Un objet encore sous antivol n'est jamais pris ; une
+--       reprise refusée laisse l'objet au sol et le suivant prend sa place. Coupé : comme avant (sol ignoré).
+--   DisplayService.UnlockedFloorItems(player) -> { string }  et  DisplayService.TakeUnlockedFloorItem(player, uid) -> boolean
+--       Branchés par UnboxService à son chargement (il requiert ce service : pas de require dans l'autre sens) ; par
+--       défaut : aucun objet, aucune reprise (banc sans UnboxService). Ne doivent pas yield.
 --   Réserve (vague 63, a206 ; L-192 Q3, L-202 point 4 ; Config/Displayed) : champ Reserve du profil, liste d'uids
 --   d'objets ni exposés, ni au coffre-fort, ni sous antivol, au plus ReserveMax (V0 : 30 ; pleine, un objet remplacé
 --   reste hors liste, dans Items). Nettoyée à chaque usage ; publiée dans l'attribut DisplayReserve du Player (uids
@@ -1896,6 +1904,17 @@ local function padClientText(): boolean
 		or (features.PadClientTextDev == true and ProductIds ~= nil and ProductIds.IsDev == true)
 end
 
+-- Cantin (11/12, Features.DisplayBestFloor / DisplayBestFloorDev) : Equip Best prend aussi les objets au sol déverrouillés.
+-- Lu à chaque appui.
+local function displayBestFloor(): boolean
+	local features = Features
+	if features == nil then
+		return false
+	end
+	return features.DisplayBestFloor == true
+		or (features.DisplayBestFloorDev == true and ProductIds ~= nil and ProductIds.IsDev == true)
+end
+
 -- Cantin (10/12, Features.AutoCollectPopHud / AutoCollectPopHudDev) : lu à chaque encaissement automatique.
 local function autoCollectPopHud(): boolean
 	local features = Features
@@ -2918,6 +2937,16 @@ local function presentationOrder(plot: Model, refs: PlotRefs, slots: { number })
 	return DisplayOrder.Sort(plot:GetPivot(), doorAt, stands)
 end
 
+-- Cantin (11/12, Features.DisplayBestFloor) : objets au sol déverrouillés et leur reprise, branchés par UnboxService
+-- (voir l'en-tête). Par défaut : rien.
+function DisplayService.UnlockedFloorItems(_player: Player): { string }
+	return {}
+end
+
+function DisplayService.TakeUnlockedFloorItem(_player: Player, _itemUid: string): boolean
+	return false
+end
+
 -- Equip Best (règle V0 dans l'en-tête ; a484 : ordre des présentoirs avec Features.EquipBestOrder). Sans yield.
 function DisplayService.EquipBest(player: Player): number
 	local data, account, plot = context(player)
@@ -2950,6 +2979,37 @@ function DisplayService.EquipBest(player: Player): number
 			table.insert(candidates, { uid = uid, income = itemIncome(def, entry, uid), shown = displayedAt[uid] ~= nil })
 		end
 	end
+	-- Cantin (11/12, Features.DisplayBestFloor) : objets posés au sol, antivol fini (liste d'UnboxService, revérifiée ici :
+	-- encore sous antivol d'après le profil, UnlockAt passé, ni au coffre-fort ni tenus par un voleur).
+	local onFloor: { [string]: boolean } = {}
+	if displayBestFloor() then
+		local ok, list = pcall(DisplayService.UnlockedFloorItems, player)
+		local now = Workspace:GetServerTimeNow()
+		if ok and type(list) == "table" then
+			for _, uid in list :: { any } do
+				local entry: ItemEntry?, def: ItemDef? = nil, nil
+				if type(uid) == "string" then
+					entry, def = lookup(data, uid)
+				end
+				local unlockAt = if entry then (entry :: any).UnlockAt else nil
+				if
+					entry
+					and def
+					and not onFloor[uid]
+					and isAntiTheft(entry)
+					and type(unlockAt) == "number"
+					and unlockAt <= now
+					and not isInVault(data, uid)
+					and not heldBy[uid]
+				then
+					onFloor[uid] = true
+					table.insert(candidates, { uid = uid, income = itemIncome(def, entry, uid), shown = false })
+				end
+			end
+		elseif not ok then
+			reportOnce("floorlist", `[DisplayService] UnlockedFloorItems : {list}`, "warn")
+		end
+	end
 	table.sort(candidates, function(a: Candidate, b: Candidate): boolean
 		if a.income ~= b.income then
 			return a.income > b.income
@@ -2960,8 +3020,34 @@ function DisplayService.EquipBest(player: Player): number
 		return a.uid < b.uid
 	end)
 	local best: { [string]: boolean } = {}
-	for position = 1, math.min(#slots, #candidates) do
-		best[candidates[position].uid] = true
+	-- Les objets au sol parmi les meilleurs sont repris d'abord (UnboxService, comme OpenBox), avant toute écriture de
+	-- Display : une reprise refusée retire l'objet des candidats (il reste au sol, sous antivol) et le classement suivant
+	-- prend sa place. Une reprise faite en fait un objet libre du profil : même s'il n'était finalement pas exposé, il
+	-- resterait dans Items (la réserve le reprend), jamais perdu ni en double.
+	while true do
+		best = {}
+		local refused: number? = nil
+		for position = 1, math.min(#slots, #candidates) do
+			local uid = candidates[position].uid
+			best[uid] = true
+			if onFloor[uid] then
+				local ok, taken = pcall(DisplayService.TakeUnlockedFloorItem, player, uid)
+				if ok and taken == true and not isAntiTheft(data.Items[uid]) then
+					onFloor[uid] = nil
+				else
+					if not ok then
+						reportOnce("floortake", `[DisplayService] TakeUnlockedFloorItem : {taken}`, "warn")
+					end
+					refused = position
+					break
+				end
+			end
+		end
+		if refused == nil then
+			break
+		end
+		onFloor[candidates[refused].uid] = nil
+		table.remove(candidates, refused)
 	end
 	-- Les exposés qui ne font plus partie des meilleurs retournent dans l'inventaire…
 	-- Vague 63 (a206, L-192 Q3) : … et dans la réserve (au bout, du meilleur au moins bon ; pleine : hors liste).
