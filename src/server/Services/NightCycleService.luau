@@ -51,6 +51,9 @@
 -- Vigiles de nuit : GuardService (ronde, détection au cône de lampe torche, poursuite, capture).
 -- Ce service lui donne les règles de la nuit : IsInCorridor (la cible est-elle encore dans le
 -- couloir ?), les joueurs ignorés (bouclier débutant) et SendHome (attrapé : renvoyé chez lui).
+-- Cantin 11/12 (V1 candidate) : Features.NightGuards coupé = aucun vigile de nuit (StartNightPatrol jamais appelé), le
+-- reste de la nuit inchangé. Features.NightTeleportHome (PROVISOIRE, en attendant de refaire les vigiles de nuit) : à la
+-- tombée de la nuit, chaque joueur qui n'est pas côté safe est téléporté dans sa boutique (teleportHomeAtNightfall).
 --
 -- Bouclier débutant (6.4 : 10 premières minutes de jeu cumulées, PvP.BeginnerShieldDuration) :
 -- NightCycleService.IsShielded(player), point d'accroche que PvPService (DEV-044) pourra remplacer
@@ -202,6 +205,10 @@ local MESSAGES = {
 	NightfallSafe = "Night has fallen: the street is closed.",
 	Dawn = "Dawn: the street is open and the stores are full!",
 	Closed = "The street is closed at night.",
+	-- Cantin 11/12 (Features.NightGuards coupé) : plus de vigile de nuit à annoncer. V0 du texte, absent du doc.
+	NightfallNoGuards = "Night has fallen: get back to the safe zone!",
+	-- Cantin 11/12 (Features.NightTeleportHome, provisoire) : téléporté dans sa boutique à la tombée de la nuit.
+	TeleportedHome = "Night has fallen: back to your shop!",
 }
 
 local IS_STUDIO = RunService:IsStudio()
@@ -783,6 +790,57 @@ local function freezeFixWindow(): number?
 	return if on and type(window) == "number" and window > 0 and window < math.huge then window else nil
 end
 
+-- Cantin 11/12 (V1 candidate) : interrupteurs lus à chaque tombée de la nuit (Config/LiveFeatures.Hot). NightGuards absent
+-- (vieux fichier) : vigiles lancés, comme avant ; NightTeleportHome absent : pas de téléportation.
+local function nightGuardsOn(): boolean
+	return (Features :: any).NightGuards ~= false
+end
+
+local function nightTeleportOn(): boolean
+	return (Features :: any).NightTeleportHome == true
+end
+
+-- ======================================================================================================================
+-- Cantin 11/12 (Features.NightTeleportHome) : solution provisoire, valable seulement en attendant de refaire les vigiles
+-- de nuit ; à retirer quand ils sont refaits.
+-- ======================================================================================================================
+-- `player`, pas côté safe à la tombée de la nuit, est téléporté dans sa boutique : son ouverture de colis en cours est
+-- annulée (StoreHeistService.CancelReveal : l'objet reste sur le rayon, jamais sur sa tête une fois chez lui), il quitte
+-- son siège, puis sendHome (ce qu'il porte est perdu, « NightClosed », comme tout renvoi de nuit ; PlotService.TeleportHome
+-- déclare le déplacement à l'anti-triche ; sans boutique : juste derrière le mur). Ragdoll : déplacé tel quel, il se
+-- relève chez lui (BatService et la capture relèvent là où il est). Poursuite : finie par la zone safe et le portage
+-- perdu. Il garde son passage jusqu'à son arrivée (pas de second renvoi par guardCorridor pendant l'attente du streaming).
+local function teleportHomeAtNightfall(player: Player)
+	local cancelOk, cancelErr = pcall(function()
+		-- Absent d'un faux StoreHeistService (bancs) : rien.
+		local cancel = (StoreHeistService :: any).CancelReveal :: ((Player, string) -> boolean)?
+		if cancel then
+			cancel(player, "renvoi de nuit")
+		end
+	end)
+	if not cancelOk then
+		warn(`[NightCycleService] CancelReveal({player.Name}) : {cancelErr}`)
+	end
+	pcall(function()
+		local _, humanoid = rootOf(player)
+		local seat = if humanoid then humanoid.SeatPart else nil
+		if humanoid and seat then
+			local weld = seat:FindFirstChild("SeatWeld")
+			if weld then
+				weld:Destroy()
+			end
+			humanoid.Sit = false
+		end
+	end)
+	sending[player] = true
+	local moved = sendHome(player)
+	sending[player] = nil
+	if moved then
+		notify(player, MESSAGES.TeleportedHome, "Alert")
+	end
+	log(`{player.Name} dans le couloir à la tombée de la nuit (NightTeleportHome) : {if moved then "téléporté chez lui" else "téléportation impossible"}`)
+end
+
 local function nightfall()
 	table.clear(allowed)
 	local inCorridor = 0
@@ -799,23 +857,43 @@ local function nightfall()
 	-- image), au lieu de tout dans la même (5 à 7 s de gel vus en Studio).
 	-- T-506 (NightFreezeFix) : rayons et vigiles répartis sur `window` s, décalés d'une demi-case ; nil : comme avant.
 	local window = freezeFixWindow()
+	-- Cantin 11/12 (NightTeleportHome) : avant les vigiles de nuit (s'ils restent allumés), qui ne visent plus personne.
+	local teleport = nightTeleportOn()
+	local teleported: { Player } = {}
+	if teleport then
+		for player in allowed do
+			table.insert(teleported, player)
+		end
+		for _, player in teleported do
+			task.spawn(teleportHomeAtNightfall, player)
+		end
+	end
 	local ok, stores = pcall(StoreHeistService.RefillAll, true, window)
 	if not ok then
 		warn(`[NightCycleService] RefillAll : {stores}`)
 	end
-	local guardsOk, guards = pcall(GuardService.StartNightPatrol, {
-		InCorridor = NightCycleService.IsInCorridor,
-		Ignores = ignoredByGuards,
-		SendHome = sendHome,
-	}, window)
-	if not guardsOk then
-		warn(`[NightCycleService] StartNightPatrol : {guards}`)
+	-- Cantin 11/12 (Features.NightGuards coupé, V1 candidate) : aucun vigile de nuit, sans erreur ; le reste de la nuit
+	-- ne change pas.
+	local guardsOn = nightGuardsOn()
+	local guardsOk, guards = true, 0 :: any
+	if guardsOn then
+		guardsOk, guards = pcall(GuardService.StartNightPatrol, {
+			InCorridor = NightCycleService.IsInCorridor,
+			Ignores = ignoredByGuards,
+			SendHome = sendHome,
+		}, window)
+		if not guardsOk then
+			warn(`[NightCycleService] StartNightPatrol : {guards}`)
+		end
 	end
 	for _, player in Players:GetPlayers() do
-		notify(player, if allowed[player] then MESSAGES.NightfallCorridor else MESSAGES.NightfallSafe, "Alert")
+		if not table.find(teleported, player) then -- téléporté : son propre message à l'arrivée
+			local corridorText = if guardsOn then MESSAGES.NightfallCorridor else MESSAGES.NightfallNoGuards
+			notify(player, if allowed[player] then corridorText else MESSAGES.NightfallSafe, "Alert")
+		end
 	end
 	log(
-		`la nuit tombe : mur levé, {inCorridor} joueur(s) dans le couloir avec le passage, rayons de {if ok then stores else "?"} magasin(s) remplis un par image, {if guardsOk then guards else "?"} vigile(s) de nuit{if window then ` (NightFreezeFix : répartis sur {window} s)` else ""}`
+		`la nuit tombe : mur levé, {inCorridor} joueur(s) dans le couloir avec le passage{if teleport then ` ({#teleported} téléporté(s) chez eux, NightTeleportHome)` else ""}, rayons de {if ok then stores else "?"} magasin(s) remplis un par image, {if not guardsOn then "vigiles de nuit coupés (NightGuards)" elseif guardsOk then `{guards} vigile(s) de nuit` else "? vigile(s) de nuit"}{if window then ` (NightFreezeFix : répartis sur {window} s)` else ""}`
 	)
 end
 

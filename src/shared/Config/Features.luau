@@ -2186,6 +2186,25 @@ local Features = {
 	NightRoutes = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	NightRoutesDev = true,
+	-- Cantin 11/12 (V1 candidate : vigiles de nuit retirés) : les vigiles de nuit de base (GuardService.StartNightPatrol,
+	-- lancé par NightCycleService à chaque tombée de la nuit ; rondes, détection, poursuite et capture de nuit, NightRoutes
+	-- compris). Lu à chaque tombée de la nuit (rallumable sans republier). Coupé : aucun vigile de nuit n'apparaît, sans
+	-- erreur ; le reste de la nuit ne change pas (mur du couloir, passage, rayons remplis, gel étalé, renvoi d'un joueur
+	-- entré la nuit, aube). true dans le fichier : le DEV ne change pas ; le profil V1 candidate l'éteint.
+	NightGuards = true,
+	-- ======================================================================================================================
+	-- Cantin 11/12 : solution provisoire, valable seulement en attendant de refaire les vigiles de nuit ; à retirer quand
+	-- ils sont refaits.
+	-- ======================================================================================================================
+	-- À chaque tombée de la nuit (NightCycleService), tout joueur qui n'est pas côté safe (couloir, magasin PNJ, au mur) est
+	-- téléporté dans sa boutique (PlotService.TeleportHome ; sans boutique : juste derrière le mur, côté safe), avec le
+	-- message « Night has fallen: back to your shop! ». Avant : ouverture de colis en cours annulée (StoreHeistService.CancelReveal : l'objet
+	-- reste sur le rayon), siège quitté ; ce qu'il porte est perdu comme pour tout renvoi de nuit (CarryService.Fail
+	-- « NightClosed » : l'objet PNJ retourne à son magasin, l'objet volé à son présentoir), sinon la téléportation le
+	-- rangerait chez lui sans course. Déplacement déclaré à l'anti-triche (PlotService). Lu à chaque tombée de la nuit
+	-- (rallumable sans republier). false dans le fichier, sans variante Dev (dans le DEV les vigiles de nuit restent) :
+	-- allumé par le profil V1 candidate et en PROD ; false = exactement comme avant.
+	NightTeleportHome = false,
 	-- Cantin 09/12 (« au départ la roue est à l'endroit, mais une fois qu'on tourne, il y a des choses à l'endroit et
 	-- d'autres à l'envers ») : la Rotation de Wheel fait tourner aussi ses descendants, et les segments de Clément sont
 	-- inclinés (±22,5° ou ±67,5°) pour être lisibles roue à 0 seulement. Allumé : WheelController contre-tourne chaque
