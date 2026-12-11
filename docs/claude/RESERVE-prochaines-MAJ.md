@@ -47,3 +47,4 @@ Le code, les modèles et l'UI sont toujours dans le jeu : rien n'est à refaire.
 - **Icônes des 9 badges** (L-763) : une par badge, par Clément, puis posées sur le Creator Hub.
 - **Lots de la roue** (L-753) : deux nouveaux lots à la place des secteurs de potions.
 - **Publication en un geste** : la PROD lit le profil et se nettoie seule au démarrage (proposé le 11/12).
+- **Antivol plus long et Open Now à revoir** (Cantin, 11/12) : allonger l'attente avant qu'un objet se déverrouille (aujourd'hui `Config/ShelfOpen.AntiTheft` : Commun 5 s, Peu commun 10 s, Rare 20 s, Épique 30 s, Légendaire 1 min, Mythique 1 min 30, Secret 2 min, Divin 3 min). Open Now n'a que 2 prix, 19 R$ jusqu'à 1 min et 39 R$ jusqu'à 3 min : au-delà de 3 min, revoir les paiements Robux. Les produits coupés 8 min (59 R$) et 15 min (99 R$) existent encore (`Monetization.OpenNow.RetiredTiers`) : on peut les rallumer sans en créer de nouveaux. Nouvelles durées à décider avec Cantin.
