@@ -344,7 +344,8 @@ local WEIGHT_V2_PRICES = {
 	Floor2Costs = { 6_200_000, 7_000_000, 8.4e9, 19e9, 38e9, 3.3e12, 8e12, 28e12 },
 	ToolPrices = { Fists = 0, Wrench = 400, Crowbar = 1_900_000, Hammer = 210_000_000, Sledgehammer = 1.1e12, FireAxe = 800e12, AngleGrinder = 6e15,
 		-- 01/12 (L-579) : les 12 armes intermédiaires, règle a513 v1 puis v2 appliquée à leur prix de la table 2 (comme les autres).
-		Plunger = 110, FryingPan = 190, Machete = 2_700, TikiClub = 28_000, StoneAxe = 210_000, Shovel = 2_200_000, CactusClub = 7_600_000,
+		-- 11/12 (Cantin) : Shovel 2,2 M -> 4,7 M. Auras retirées (L-645) : la Crowbar, arme du kit de la zone 3, coûte 1,9 M + 1,1 M d aura = 3,0 M et passait au-dessus de la Shovel ; 4,7 M = entre la Crowbar (3,0 M) et le Cactus Club (7,6 M).
+		Plunger = 110, FryingPan = 190, Machete = 2_700, TikiClub = 28_000, StoneAxe = 210_000, Shovel = 4_700_000, CactusClub = 7_600_000,
 		Pickaxe = 18_000_000, ShipOar = 62_000_000, Anchor = 7.1e9, IcePick = 84e9, ObsidianAxe = 2.2e15,
 		Chainsaw = 23e15, MagmaHammer = 90e15 }, -- 01/12 (Cantin) : retenus pour l'économie V1 testée (docs/claude/reequilibrage-dossier.md, 1.10)
 	CosmeticPrices = {
