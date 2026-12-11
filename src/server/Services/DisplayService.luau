@@ -1906,6 +1906,34 @@ local function autoCollectPopHud(): boolean
 		or (features.AutoCollectPopHudDev == true and ProductIds ~= nil and ProductIds.IsDev == true)
 end
 
+-- Cantin (11/12, Features.AutoCollectEvery / AutoCollectEveryDev) : « il faut que ça autocollecte toutes les 10 secondes
+-- l argent qu il y a ; ça collecte comme ça fait de base, mais toutes les 10 secondes ». Coupé : à chaque mise à jour
+-- (REFRESH_INTERVAL, 1 s), comme avant. Allumé : un encaissement automatique au plus toutes les AUTO_COLLECT_SECONDS s
+-- par joueur ; les plaques continuent de se remplir entre deux, le ramassage à la main ne change pas.
+local AUTO_COLLECT_SECONDS = 10 -- Cantin 11/12
+local autoCollectAt: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any
+local function autoCollectDue(player: Player, now: number): boolean
+	local features = Features
+	local on = features ~= nil
+		and (
+			features.AutoCollectEvery == true
+			or (features.AutoCollectEveryDev == true and ProductIds ~= nil and ProductIds.IsDev == true)
+		)
+	if not on then
+		return true
+	end
+	local last = autoCollectAt[player]
+	if last == nil then
+		autoCollectAt[player] = now -- premier passage : le compte des 10 s commence à l arrivée
+		return false
+	end
+	if now - last < AUTO_COLLECT_SECONDS then
+		return false
+	end
+	autoCollectAt[player] = now
+	return true
+end
+
 -- $/s reçu par chaque plaque (numéro de présentoir) : même règle qu'accrue.
 local function padRates(set: PadSet, account: Account?): { [number]: number }
 	local rates: { [number]: number } = {}
@@ -2562,7 +2590,7 @@ local function refreshAll()
 		accrue(account, now)
 		publish(player, account, data)
 		-- Encaissement automatique (gamepass, DEV-100) : les plaques vont dans l'argent, où que soit le joueur.
-		if data and account.plot and autoCollect(player) then
+		if data and account.plot and autoCollect(player) and autoCollectDue(player, now) then -- 11/12 : toutes les 10 s
 			cashOut(player, account, "Auto")
 		end
 	end
