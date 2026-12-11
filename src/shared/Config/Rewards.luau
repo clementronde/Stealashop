@@ -39,6 +39,8 @@ local REWARDS_V2: boolean = Features.RewardsV2 == true or (Features.RewardsV2Dev
 -- L-738 (Clément, 10/12 au soir) : J2 colis de la zone 3, J7 objet Légendaire de n'importe quelle zone (Features.DailyJ2J7
 -- partout, DailyJ2J7Dev dans le jeu DEV et TEST).
 local DAILY_J2J7: boolean = Features.DailyJ2J7 == true or (Features.DailyJ2J7Dev == true and ProductIds.IsDev == true)
+-- L-732 / L-741 (Cantin, 11/12) : sept paliers de temps de jeu (Features.Playtime7 partout, Playtime7Dev dans le jeu DEV et TEST).
+local PLAYTIME_7: boolean = Features.Playtime7 == true or (Features.Playtime7Dev == true and ProductIds.IsDev == true)
 
 -- Une récompense :
 --   Cash   Minutes minutes de revenus (revenu par seconde du joueur au moment où il réclame, bonus
@@ -158,6 +160,21 @@ local Rewards = {
 		{ Minutes = 30, Reward = { Kind = "Boost", Minutes = 10 } }, -- V0 3.3 : boost ×2 argent 10 min
 		{ Minutes = 60, Reward = { Kind = "ZoneBox", Rule = "NextZone" } }, -- validé par Cantin, 22/11 : colis rare de la zone suivante
 	} :: { PlaytimeTier },
+
+	-- L-732 / L-741 (Cantin, 11/12 ; Features.Playtime7 / Playtime7Dev) : sept paliers, recopiés dans Playtime au chargement
+	-- quand l'interrupteur est allumé. Le palier est repéré par ses minutes (clé de Claimed dans le profil) : 5, 15 et 30 min
+	-- gardent leur minute, un palier déjà pris sous les 4 anciens ne se redonne pas ; 10, 20 et 45 min sont nouveaux (réclamables
+	-- même si le joueur a déjà pris les anciens) ; 60 min change de gain (Légendaire de n'importe quelle zone, comme J7).
+	PlaytimeV2 = {
+		{ Minutes = 5, Reward = { Kind = "Cash", Minutes = 2 } },
+		{ Minutes = 10, Reward = { Kind = "Cash", Minutes = 5 } },
+		{ Minutes = 15, Reward = { Kind = "ZoneBox", Rule = "BestZone" } },
+		{ Minutes = 20, Reward = { Kind = "ZoneBox", Rule = "NextZone" } },
+		{ Minutes = 30, Reward = { Kind = "Boost", Minutes = 10 } },
+		{ Minutes = 45, Reward = { Kind = "Cash", Minutes = 15 } },
+		{ Minutes = 60, Reward = { Kind = "ZoneBox", Rule = "LegendaryAnyZone" } },
+	} :: { PlaytimeTier },
+	Playtime7 = PLAYTIME_7, -- L-732 : sept paliers en service dans ce jeu (Playtime = PlaytimeV2)
 
 	-- a309 (validé par Cantin, 22/11) : règles des colis de zone (Kind = "ZoneBox"), lues au moment du tirage par
 	-- Shared/ZoneBoxOdds. Zone de référence = la plus haute parmi les objets du joueur (zone 1 sans objet).
@@ -352,6 +369,10 @@ local Rewards = {
 -- L-577 : calendrier v2 allumé dans ce jeu : Daily = DailyV2 (même longueur, 7 jours), avant le gel.
 if REWARDS_V2 then
 	Rewards.Daily = Rewards.DailyV2
+end
+-- L-732 : sept paliers de temps de jeu (Rewards.Playtime = PlaytimeV2), avant le gel.
+if PLAYTIME_7 then
+	Rewards.Playtime = Rewards.PlaytimeV2
 end
 -- L-738 : J2 et J7 de Clément par-dessus le calendrier en service (copie : DailyV2 et l'ancien Daily restent tels quels).
 if DAILY_J2J7 then
