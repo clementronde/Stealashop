@@ -634,6 +634,12 @@ Unbox.RevealVfx = {
 	-- sont réparties également) : au plus Steps étapes, et au moins StepGap s entre deux (la durée d'un ressort), au moins 1.
 	Steps = 7,
 	StepGap = 0.85,
+	-- L-759, V0 proposé (Cantin, 11/12) : durée de Grow à Top (s) par classe de taille quand la révélation joue sans
+	-- animation Grow<Classe> (jamais faite, L-520). Le repli de Config/Reveal.Fallback.GrowTime (0,8 / 1,6 / 2,4 s) ne
+	-- laissait qu'1 ou 2 étapes (ni paliers, ni ressorts visibles). Ici 3, 4 et 6 étapes (essai 4 : 7 en 6,1 s) ; la
+	-- croissance de l'objet s'étire d'autant. Gardé sous le budget de la fin de scène (Config/Reveal.MaxSeconds −
+	-- Fallback.OpenEnd, avec LandHold ; Colossal aussi sous celui de Small + ServerMargin, plafond d'un colis offert).
+	GrowWindow = { Small = 2.6, Large = 3.5, Colossal = 5.2 },
 	-- V0 (essai 4 : le compteur part de 1 kg à la révélation) : poids montré au Reveal, puis monté par étapes jusqu'au poids
 	-- du serveur (le poids lui-même s'il est plus léger).
 	StartWeight = 1,

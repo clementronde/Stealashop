@@ -27,6 +27,7 @@
 --   halo(cfg, plan, t) -> number           opacité au centre du halo or (0 avant la 1re étape).
 --   colorIndex(cfg, kg) -> number          ligne de WeightColors pour ce poids.
 --   rhythm(cfg, moment) -> number          rythme de FX_Unbox_Ambient (AmbientRhythm), 0 si inconnu.
+--   window(cfg, sizeClass, base) -> number L-759 : durée de Grow à Top : GrowWindow[classe] s'il dépasse base, sinon base.
 
 local GrowPlan = {}
 
@@ -122,6 +123,17 @@ end
 function GrowPlan.rhythm(cfg: any, moment: string): number
 	local value = cfg.AmbientRhythm[moment]
 	return if finite(value) then math.max(value, 0) else 0
+end
+
+-- L-759 : sans animation Grow<Classe>, la fenêtre de repli (base) est trop courte pour les étapes ; GrowWindow (par classe,
+-- Small à défaut) la remplace quand il est plus long. Réglage absent ou illisible : base.
+function GrowPlan.window(cfg: any, sizeClass: string, base: number): number
+	local list = cfg.GrowWindow
+	local wanted = if type(list) == "table" then list[sizeClass] or list.Small else nil
+	if finite(wanted) and wanted > 0 and (not finite(base) or wanted > base) then
+		return wanted
+	end
+	return base
 end
 
 -- Instant où la rafale de `step` passe `kg` (nil si elle ne le passe pas).

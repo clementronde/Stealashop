@@ -1948,6 +1948,18 @@ local function begin(payload: Payload)
 		pcall(RevealGrow.Destroy, scene.grow)
 		scene.grow = nil
 	end
+	if scene.grow then
+		-- L-759 : sans animation Grow<Classe> (jamais faite, L-520), Grow → Top durait le repli Reveal.Fallback.GrowTime
+		-- (0,8 / 1,6 / 2,4 s) : 1 ou 2 étapes du poids, ni paliers ni ressorts visibles. La révélation façon œuf prend
+		-- Config/Unbox.RevealVfx.GrowWindow (la croissance de l'objet, Top, Explode et Land suivent). Une piste Grow<Classe>
+		-- livrée garde sa durée (fire, marqueur Grow).
+		local base = scene.timeline.Grow.Top - scene.timeline.Grow.Grow
+		local ok, window = pcall(RevealGrow.Window, scene.grow, payload.SizeClass, base)
+		if ok and type(window) == "number" and window > base then
+			local growTime = { Small = window, [payload.SizeClass] = window }
+			scene.timeline = Logic.fallback(setmetatable({ GrowTime = growTime }, { __index = Reveal.Fallback }), payload.SizeClass)
+		end
+	end
 	if scene.pick then
 		-- L-604 : une scène de crochetage est comptée à part des cinématiques ; sans la nouvelle ouverture (plan illisible,
 		-- module absent, New coupé) il n'y a pas de scène du tout (la roue seule) : jamais l'ancienne cinématique sans objet.
