@@ -6,8 +6,9 @@ Liste préparée le 11/12 pour Cantin, à donner à Claude Chat qui crée les pr
 - tous les prix sont dans le code (`Config/Monetization.ItemRobuxOffers`, prix de L-687) ;
 - les 28 icônes existent dans le DEV (`ReplicatedStorage/Assets/Icons`, vérifié le 11/12).
 
+**Icônes livrées par Clément (L-754)** : les 28 PNG sont dans `docs/claude/produits-robux/icones_28/`, sous les noms de la colonne « Icône ».
+
 **Ce qui manque :**
-- **les fichiers PNG des icônes.** Le Creator Hub demande un fichier image pour l'icône d'un produit, et les PNG sont chez Clément (demande dans la liaison) ;
 - **les Ids**, qu'on récupère après la création.
 
 ---
@@ -24,7 +25,7 @@ Liste préparée le 11/12 pour Cantin, à donner à Claude Chat qui crée les pr
 > - **Name** : la colonne « Nom » ;
 > - **Description** : la colonne « Description » ;
 > - **Price** : la colonne « Prix (Robux) » ;
-> - **Icon** : le fichier PNG de la colonne « Icône » (fichiers fournis à part).
+> - **Icon** : le fichier PNG de la colonne « Icône » (dossier `icones_28` joint).
 >
 > **Règles :**
 > - ne modifie, ne supprime et ne réutilise aucun produit qui existe déjà ;
@@ -97,3 +98,42 @@ Liste préparée le 11/12 pour Cantin, à donner à Claude Chat qui crée les pr
 - **Rappel des V0 de L-696** :
   - les 7 premiers rangs de chaque famille ne sont pas vendus en Robux, donc pas de produit ;
   - un objet déjà possédé à l'arrivée du reçu n'est pas redonné, et Roblox garde l'achat en attente (`NotProcessedYet`).
+
+---
+
+## Deuxième consigne pour Claude Chat : icônes et noms des gamepasses et produits déjà en PROD (L-754)
+
+Clément a vérifié le 11/12 que, dans le jeu PROD, ces gamepasses et produits ont encore l'icône grise par défaut de Roblox. Les images sont dans `docs/claude/produits-robux/icones_gamepasses_produits/`.
+
+> Dans le jeu **PROD** (universe 10774998269), sur le Creator Hub (Monetization > Passes, puis Developer Products) :
+> - remplace l'icône de chaque objet ci-dessous par le fichier indiqué ;
+> - pour les 5 gamepasses marqués « renommer », remplace aussi le nom ;
+> - ne change ni les prix, ni les descriptions, ni rien d'autre ;
+> - à la fin, dis ce qui a été fait, objet par objet.
+
+| Type | Id PROD | Nom actuel | Nouveau nom | Icône (fichier) |
+|---|---|---|---|---|
+| Gamepass | 2098559046 | ×2 Cash | (inchangé) | GP_DoubleCash.png |
+| Gamepass | 2099849032 | ×2 Training | **×4 Speed** (à confirmer, voir plus bas) | GP_DoubleTraining.png |
+| Gamepass | 2101984255 | ×2 Speed | (inchangé) | GP_DoubleSpeed.png |
+| Gamepass | 2099027027 | Auto Collect | (inchangé) | GP_AutoCollect.png |
+| Gamepass | 2099039016 | Quick Lock / Open | (inchangé) | GP_FastOpen.png |
+| Gamepass | 2099033063 | +4 Displays | (inchangé) | GP_ExtraStands.png |
+| Gamepass | 2109367253 | ×8 Training | **×8 Speed** | GP_TrainingTier8.png |
+| Gamepass | 2108941461 | ×16 Training | **×16 Speed** | GP_TrainingTier16.png |
+| Gamepass | 2109745236 | ×32 Training | **×32 Speed** | GP_TrainingTier32.png |
+| Gamepass | 2108738091 | ×64 Training | **×64 Speed** | GP_TrainingTier64.png |
+| Produit | 3735788614 | Starter Pack | (inchangé) | DP_StarterPack.png |
+| Produit | 3735788763 | 10 Minutes of Cash | (inchangé) | DP_Cash10.png |
+| Produit | 3735788830 | 30 min de cash | (inchangé) | DP_Cash30.png |
+| Produit | 3735788938 | 60 min de cash | (inchangé) | DP_Cash60.png |
+| Produit | 3735789144 | 180 min de cash | (inchangé) | DP_Cash180.png |
+| Produit | 3735789195 | 300 min de cash | (inchangé) | DP_Cash300.png |
+| Produit | 3735789566 | 720 min de cash | (inchangé) | DP_Cash720.png |
+| Produit | 3736589743 | ×3 Luck | (inchangé) | DP_Luck3.png |
+
+Notes pour Cantin :
+- **« Nom actuel »** : c'est le nom du jeu. Celui du Creator Hub peut être écrit autrement : Claude Chat retrouve chaque objet par son **Id**.
+- **Produits « Open Now »** (4 paliers, `DP_OpenNow.png`) : leurs Ids ne sont pas dans la table des offres. Le script de Clément les trouve (`tools/clement/poser_icones_creator_hub.ps1 -Jeu PROD`, qui demande une clé API du groupe avec game-pass:write et developer-product:write). À la main : chercher « Open Now » dans Developer Products.
+- **×2 Training → ×4 Speed** : dans le jeu, avec l'échelle de Speed (`TrainingTiers`), ce gamepass vaut ×4 et s'affiche « ×4 Speed ». Si cette échelle n'est pas allumée à la sortie, il faut garder « ×2 Speed ».
+- Les autres images du dossier (VIP, Hydraulic Gloves, Revenge, Instant Shutter, Server Luck) servent aux produits qui ne sont pas encore créés.
