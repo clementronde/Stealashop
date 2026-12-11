@@ -2378,6 +2378,16 @@ local Features = {
 	CameraZoomOut = true,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	CameraZoomOutDev = true,
+	-- Clément (11/12, validé par Cantin) : boîte aux lettres du hub (objet de Clément taggé FeedbackBox, ProximityPrompt « Send
+	-- feedback », écran UI_Feedback ; FeedbackService, FeedbackController, Config/Feedback). Le serveur filtre le texte
+	-- (TextService), borne la longueur, limite à 3 messages par jour et un par minute, et range tout dans la DataStore
+	-- Feedback_v1 (une clé par jour UTC) ; commande d'admin « /feedback ». Lu au démarrage des services et des contrôleurs :
+	-- pris au prochain serveur. Interrupteur PROD (partout) : false (règle C2 : pas encore de test humain) ; false =
+	-- exactement comme avant (aucun prompt, aucun remote traité, aucune écriture).
+	FeedbackBox = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev) ; sans objet taggé dans la
+	-- map, une petite pièce de repli est posée près du point d'apparition (DEV seulement).
+	FeedbackBoxDev = true,
 }
 
 export type Features = typeof(Features)

@@ -460,7 +460,10 @@ do
 	local arg = found and found.Args[1]
 	check(found ~= nil and #found.Args == 1 and arg.Kind == "string" and arg.Min == 0 and arg.Max == Titles.MaxIdLength, "C2 un texte de 0 à MaxIdLength (« » = aucun)")
 	check(found ~= nil and type(found.RatePerSecond) == "number" and found.RatePerSecond > 0, "C3 débit borné")
-	check(defs.List[#defs.List].Name == "EquipTitle", "C4 ajouté en fin de liste")
+	-- 11/12 : d'autres remotes sont ajoutés en fin de liste après lui (SendFeedback, FeedbackResult) : il reste dans les derniers.
+	local tail = {}
+	for index = math.max(1, #defs.List - 2), #defs.List do tail[defs.List[index].Name] = true end
+	check(tail.EquipTitle == true, "C4 ajouté en fin de liste")
 	local feat = readFile("src/shared/Config/Features.luau")
 	check(string.find(feat, "\tPlayerTitles = false,", 1, true) ~= nil and string.find(feat, "\tPlayerTitlesDev = true,", 1, true) ~= nil, "C5 interrupteurs : PROD faux, DEV vrai")
 	local ds = readFile("src/server/Services/DataService.luau")

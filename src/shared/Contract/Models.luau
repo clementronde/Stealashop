@@ -770,7 +770,18 @@ local HubInviteNoob: ModelSpec = {
 }
 Models.HubFreeGift = HubFreeGift
 Models.HubInviteNoob = HubInviteNoob
-for _, spec in { HubFreeGift, HubInviteNoob } do
+-- Cantin (11/12, Features.FeedbackBox) : boîte aux lettres du hub (FeedbackController pose le prompt « Send feedback » sur
+-- l'objet taggé FeedbackBox, Model ou pièce). Tout est facultatif : sans elle, repli du code en DEV seulement.
+local HubMailbox: ModelSpec = {
+	Key = "HubMailbox",
+	Label = "boîte aux lettres du hub",
+	Category = "Hub",
+	Tag = "FeedbackBox",
+	Parts = {},
+	Expected = { "ENV_Hub_Mailbox" },
+}
+Models.HubMailbox = HubMailbox
+for _, spec in { HubFreeGift, HubInviteNoob, HubMailbox } do
 	table.insert(Models.List, table.find(Models.List, WeaponShopCounter) or #Models.List + 1, spec)
 end
 -- Vague 80 (a266, L-165 point 3) : roue de la fortune du hub, posée par Clément le 2026-11-14. Tout est facultatif :

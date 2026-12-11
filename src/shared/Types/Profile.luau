@@ -293,6 +293,9 @@ export type Data = {
 	ZonesReached: { [string]: number }?, -- vague 41 (mesure ZoneReached de la bêta) : [numéro de zone en texte,
 	-- « 3 »] = temps de jeu cumulé (s) à la 1re entrée dans cette zone (TelemetryService). Champ facultatif, sans
 	-- changement de version : absent = aucune zone atteinte depuis la vague 41 ; créé à la 1re entrée.
+	Feedback: { Day: string, Count: number, At: number }?, -- Cantin (11/12, Features.FeedbackBox) : messages de la boîte aux
+	-- lettres envoyés ce jour UTC (Day « AAAA-MM-JJ », Count) et date du dernier (At, os.time()) ; FeedbackService,
+	-- Config/Feedback. Champ facultatif, sans changement de version : absent = aucun message envoyé.
 	Codes: { [string]: number }?, -- a162 (MAJ 0) : codes cadeaux pris par ce profil (CodeService, Config/Codes),
 	-- [code en majuscules] = os.time() du don. Champ facultatif, sans changement de version : absent = aucun.
 	Rebirths: number?, -- vague 51 (a164, DEV-120) : renaissances faites (RebirthService, Config/Rebirths), entier ≥ 0.
