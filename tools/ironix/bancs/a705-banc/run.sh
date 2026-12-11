@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# devprod (11/12, DEV = PROD, Cantin) : ce banc suppose les interrupteurs de main d'avant l'alignement ; il tourne sur une copie de src où le relevé tools/ironix/sortie-v1-candidate.changements.tsv est remis à main (sortie-lot1-banc/coupe.sh) ; arbre sans relevé : tel quel.
+if [ -z "${SORTIE_LOT1_COUPE:-}" ]; then L1="$(cd "$(dirname "$0")" && pwd)"; while [ ! -f "$L1/sortie-lot1-banc/coupe.sh" ] && [ "$L1" != "/" ]; do L1="$(dirname "$L1")"; done; [ -f "$L1/sortie-lot1-banc/coupe.sh" ] || L1="${NOTES_BANCS:-/c/Users/ironi/AppData/Local/Claude-Data/claude_pzs8sxrjxfjjc/side-session-notes/local_8069c51a-7fa2-4234-b865-b99cadfc62e3}"; exec bash "$L1/sortie-lot1-banc/coupe.sh" "$0" "$@"; fi
 # Banc a705 (02/12, L-705 : passant pirate de la zone 2, sans caddie). Vrais PasserbyService,
 # Npc/NpcAvoid, Config (Passerby, Features, Witness, DeepFreeze), Contract (Animations, Find) ; faux Roblox propre
 # (harness.luau, repris du harnais a100 des témoins, avec vrais CFrame, Clone, PivotTo, soudure, groupes de collision).
