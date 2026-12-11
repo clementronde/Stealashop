@@ -195,6 +195,14 @@ local TelemetryService = {}
 -- V0 proposé, absent du doc : après les services qu'il écoute (au départ, DisplayService encaisse les
 -- plaques avant que ce service vide les cumuls) et après TutorialService (200).
 TelemetryService.Priority = 210
+-- 11/12 (Features.PromiseFixes ; sur la table du module) : Shared/PromiseFixes s'il est là ; absent (bancs à liste de
+-- modules fixe) : coupé, le code d'avant.
+TelemetryService.Promise = (function(): any
+	local ok, result = pcall(function(): any
+		return require(Shared.PromiseFixes)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)()
 
 local enabled = false -- Telemetry.Enabled, lu au démarrage
 local pending: { [Player]: { [string]: Pending } } = {}
@@ -539,6 +547,13 @@ local function noteCatch(player: Player, zone: any)
 end
 
 local function onCarryEnded(player: Player, payload: Payload, result: CarryTypes.EndResult, reason: string)
+	-- 11/12 (Features.PromiseFixes) : HeistEnded à chaque fin de portage d'un objet de magasin PNJ, rangé (Secured) ou non
+	-- (raison de CarryService), une fois par fin de portage ; un objet tombé puis repris en a une par portage.
+	local promise = TelemetryService.Promise
+	if payload.Kind == "NPCItem" and promise ~= nil and promise.On() then
+		local why = if result == "Consumed" then "Secured" else reason
+		logEvent(player, "HeistEnded", field("Reason", why), field("Zone", payload.Zone), field("Rarity", payload.Rarity), nil)
+	end
 	-- Vague 50 (a158) : un porteur d'objet (NPCItem) attrapé le lâche (« Dropped », raison « Caught », L-112),
 	-- sauf dans le magasin d'où vient l'objet (« Failed » : il revole sur son rayon).
 	if reason ~= "Caught" or (result ~= "Failed" and result ~= "Dropped") then

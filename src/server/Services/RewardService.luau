@@ -193,6 +193,14 @@ local RewardService = {}
 -- Après MonetizationService (150), dont il appelle AddCashBoost, et TelemetryService (210) : rien ne
 -- dépend de l'ordre (appels en jeu seulement), V0.
 RewardService.Priority = 220
+-- 11/12 (Features.PromiseFixes ; sur la table du module) : Shared/PromiseFixes s'il est là ; absent (bancs à liste de
+-- modules fixe) : coupé, le code d'avant.
+RewardService.Promise = (function(): any
+	local ok, result = pcall(function(): any
+		return require(Shared.PromiseFixes)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)()
 
 local sessions: { [Player]: Session } = {}
 local clockOffset = 0 -- secondes ajoutées à os.time() (test Studio « days »)
@@ -645,10 +653,30 @@ end
 -- Donne `reward`, puis appelle mark() (note la réclamation dans le profil), dans la même exécution.
 -- Refus propre (inventaire plein…) : rien n'est noté, le joueur reçoit la raison. Erreur pendant le don :
 -- noté quand même (jamais deux fois le même don), avertissement. Sans yield.
+-- 11/12 (Features.PromiseFixes, Shared/PromiseFixes) : erreur pendant le don sans rien de changé dans le profil
+-- (empreinte Mark) : rien n'est noté, le joueur est prévenu et peut réclamer de nouveau (RewardClaimed Gift - Error) ; don
+-- passé en partie avant l'erreur : noté comme avant, jamais deux fois (Gift - ErrorPartial).
 local function claim(player: Player, data: Data, reward: Reward, source: Source, sku: string, mark: () -> ()): boolean
 	reward = zoneBoxOf(reward) -- a440
+	local promise = RewardService.Promise
+	local promiseOn = promise ~= nil and promise.On()
+	local before = if promiseOn then promise.Mark(data) else ""
 	local ok, given, message, amount, reveal = pcall(give, player, data, reward)
-	if not ok then
+	if not ok and promiseOn then
+		local partial = promise.Mark(data) ~= before
+		promise.Event(TelemetryService, player, "RewardClaim", { `Source - {source}`, `Sku - {sku}`, `Gift - {if partial then "ErrorPartial" else "Error"}` })
+		if partial then
+			warn(`[RewardService] erreur pendant le don de {source} ({given}) après un début de don : réclamation notée (jamais deux fois), à compenser à la main si quelque chose manque`)
+			mark()
+			notify(player, promise.Messages.RewardPartial, "Warning")
+			publish(player)
+			return true
+		end
+		warn(`[RewardService] erreur pendant le don de {source} ({given}) : rien donné, réclamation pas notée (le joueur peut réessayer)`)
+		notify(player, promise.Messages.RewardRetry, "Warning")
+		publish(player)
+		return false
+	elseif not ok then
 		warn(`[RewardService] {player.Name} : erreur pendant le don de {sku} ({given}) : réclamation notée quand même, à compenser à la main si rien n'est arrivé`)
 		mark()
 		publish(player)

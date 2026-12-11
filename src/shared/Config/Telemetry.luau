@@ -121,6 +121,14 @@ local Events: { [string]: string } = {
 	-- l'objet), Gift (ClaimedThisSession : cadeau du jour réclamé dans cette session, avant ce braquage ; ClaimedEarlier :
 	-- réclamé aujourd'hui dans une session d'avant ; NotClaimed).
 	HeistSecured = "HeistSecured",
+	-- 11/12 (Features.PromiseFixes / PromiseFixesDev, Shared/PromiseFixes) : don d'un achat Robux réussi (MonetizationService :
+	-- reçu neuf ou don à refaire), à comparer aux ventes de Roblox ; valeur = Robux (CurrencySpent du reçu, sinon le prix de
+	-- Config/Monetization) ; champs Product (clé de l'offre), Price (même nombre).
+	RobuxDelivered = "RobuxDelivered",
+	-- 11/12 (idem, TelemetryService) : fin d'un portage d'objet sorti d'un colis de magasin PNJ (NPCItem) ; champs Reason
+	-- (Secured : rangé en zone safe ; sinon la raison de CarryService : InventoryFull, Caught, Anomaly, Invalid, Died, Bat,
+	-- NightClosed, Left…), Zone, Rarity.
+	HeistEnded = "HeistEnded",
 }
 
 local Telemetry = {
