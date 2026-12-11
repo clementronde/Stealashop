@@ -286,6 +286,9 @@ local TEMPLATE: Data = {
 	-- Cantin (11/12, Features.PlayerTitles) : titre OG gagné (profil créé la première semaine après la sortie,
 	-- PlayerTitleService) ; true pour toujours une fois gagné, jamais remis à false. Sans changement de version.
 	TitleOG = false,
+	-- Clément (11/12, Features.GroupJoinGift) : cadeau du groupe du studio donné (GroupGiftService) ; true pour toujours
+	-- une fois donné. Sans changement de version.
+	GroupGift = false,
 }
 
 -- Journal d'une migration : chaque ligne part dans la sortie, préfixée du joueur et de sa clé.

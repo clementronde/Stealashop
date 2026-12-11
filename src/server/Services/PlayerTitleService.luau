@@ -26,6 +26,8 @@
 --   PlayerTitleService.Equip(player, titleId) -> boolean     le traitement d'EquipTitle (bancs, panneau admin plus tard)
 --   PlayerTitleService.Refresh(player)                      relit le groupe et republie (yield)
 --   PlayerTitleService.RefreshOG()                          relit les clés OG, donne OG aux profils de la fenêtre (yield)
+--   PlayerTitleService.Republish(player)                    titres remis d'après le profil, sans relire le groupe (OG du
+--                                                           jour 2, Features.DailyJ2OGTitle, RewardService)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -192,6 +194,14 @@ function PlayerTitleService.Refresh(player: Player)
 	local list = compute(player)
 	if list ~= nil then
 		log(`{player.Name} ({player.UserId}) : rang {info.Rank}, rôle « {info.Role} », titres : {if #list > 0 then table.concat(list, ", ") else "aucun"}`)
+	end
+end
+
+-- 11/12 (Features.DailyJ2OGTitle, RewardService) : titres possédés et attributs remis d'après le profil (TitleOG vient
+-- d'être noté), sans relire le groupe ni yield. Coupé, ou groupe pas encore lu : rien (Refresh le fera).
+function PlayerTitleService.Republish(player: Player)
+	if enabled then
+		compute(player)
 	end
 end
 

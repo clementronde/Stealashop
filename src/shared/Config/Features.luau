@@ -2325,6 +2325,25 @@ local Features = {
 	PlayerTitles = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	PlayerTitlesDev = true,
+	-- Clément (11/12, validé par Cantin ; jeu public) : cadeau pour avoir rejoint la communauté. Roblox ne permet pas de
+	-- vérifier un « like » : le serveur vérifie seulement l'appartenance au groupe du studio (Config/Admin.GroupId ; 0 = le
+	-- groupe propriétaire du jeu) par GroupService:GetGroupsAsync, relu toutes les Rewards.GroupGift.RecheckSeconds s
+	-- (GroupGiftService). Membre, tuto fini : un colis de sa meilleure zone (Rewards.GroupGift.Reward, règle BestZone, ouvert
+	-- avec la scène des colis offerts), donné UNE fois par profil (champ GroupGift, gardé même s'il quitte et rejoint le
+	-- groupe). Pas membre : une fois par session, « Like the game and join the group for a free gift! ». Lu au démarrage
+	-- des services (pris au prochain serveur) et à chaque vérification. Éteint en PROD (décision C2) ; false = rien de lu,
+	-- rien d'envoyé, champ GroupGift jamais écrit.
+	GroupJoinGift = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GroupJoinGiftDev = true,
+	-- Clément (11/12, validé par Cantin) : le jour 2 des récompenses du jour (Rewards.Daily[2], quel que soit le calendrier
+	-- en service) donne EN PLUS le titre OG (champ TitleOG du profil, gardé pour toujours ; Config/Titles,
+	-- PlayerTitleService), noté avec le jour (RewardService.onClaimDaily) : jour refusé (inventaire plein), titre pas donné ;
+	-- titre déjà possédé, rien de plus. La règle d'OG par date de création du compte (OG_EndUnix) reste. Éteint en PROD
+	-- (décision C2) ; false = J2 exactement comme avant.
+	DailyJ2OGTitle = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	DailyJ2OGTitleDev = true,
 }
 
 export type Features = typeof(Features)
