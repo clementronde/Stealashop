@@ -28,9 +28,9 @@ end
 
 print("\n== O. Chance formatée (Shared/ItemOdds)")
 check(Odds.Format(5300000000) == "1 in 5,300,000,000", `O1 « 1 in 5,300,000,000 » ({Odds.Format(5300000000)})`)
-check(Odds.Format(1) == "1 in 1" and Odds.Format(999) == "1 in 999" and Odds.Format(1000) == "1 in 1,000", "O2 1, 999, 1,000")
+check(Odds.Format(1) == "1 in 2" and Odds.Format(2) == "1 in 2" and Odds.Format(999) == "1 in 999" and Odds.Format(1000) == "1 in 1,000", "O2 1, 999, 1,000")
 check(Odds.Format(123456.4) == "1 in 123,456", `O3 arrondi ({Odds.Format(123456.4)})`)
-check(Odds.Format(2e15) == "1 in 2Qa" and Odds.Format(0 / 0) == "1 in 1", `O4 très grand, NaN ({Odds.Format(2e15)})`)
+check(Odds.Format(2e15) == "1 in 2Qa" and Odds.Format(0 / 0) == "1 in 2", `O4 très grand, NaN ({Odds.Format(2e15)})`)
 local box = VfxCfg.RarestDisplay.OddsBox
 local weights = ShelfOpenC.BoxRarityOdds[box]
 local total = 0

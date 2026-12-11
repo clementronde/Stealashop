@@ -21,7 +21,7 @@
 --     WalkSpeed du Player changent ;
 --   - streaming : un magasin qui part emporte son panneau, refait à son retour ; l'arrivée ou le
 --     départ de ReqSignPoint refait la pose.
--- Un élément absent du modèle est ignoré (une ligne en Studio) ; sans le modèle, rien n'est posé.
+-- Un élément absent du modèle est ignoré (une ligne en Studio) ; sans le modèle, panneau gris de repli (code).
 -- Les aperçus de Clément `Workspace/_PREVIEW_StoreReqSigns` (12 panneaux posés au même endroit pour
 -- voir la pose en édition) sont retirés en jeu, côté client seulement, comme _PREVIEW_UpgradeSigns.
 -- ReqCaption (« REQUIRED TO BREAK IN ») est un texte fixe de Clément : pas touché.
@@ -103,7 +103,56 @@ local function sayOnce(key: string, message: string, isProblem: boolean?)
 	end
 end
 
--- Modèle StoreReqSign de Clément, ou nil.
+-- Repli (11/12, Cantin : panneaux remis) : sans le modèle de Clément, un panneau gris construit par le code, avec les
+-- mêmes éléments (Board, SignGui, StoreName, SpeedReq, StrengthReq). Remplacé dès que Clément livre StoreReqSign.
+local fallbackModel: Model? = nil
+local function fallbackTemplate(): Model
+	local cached = fallbackModel
+	if cached then
+		return cached
+	end
+	local model = Instance.new("Model")
+	model.Name = SIGN_NAME
+	local function part(name: string, size: Vector3, offset: CFrame, color: Color3): Part
+		local created = Instance.new("Part")
+		created.Name = name
+		created.Size = size
+		created.CFrame = offset
+		created.Color = color
+		created.Material = Enum.Material.SmoothPlastic
+		created.CanCollide = false
+		created.CanQuery = false
+		created.Anchored = true
+		created.Parent = model
+		return created
+	end
+	part("Post", Vector3.new(0.5, 3, 0.5), CFrame.new(0, 1.5, 0), Color3.fromRGB(90, 90, 96))
+	local board = part("Board", Vector3.new(6, 3.4, 0.3), CFrame.new(0, 4.7, 0), Color3.fromRGB(40, 40, 46))
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "SignGui"
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 50
+	gui.Parent = board
+	local rows: { { any } } = { { STORE_NAME, 0, 0.36 }, { SPEED_NAME, 0.4, 0.28 }, { STRENGTH_NAME, 0.7, 0.28 } }
+	for _, row in rows do
+		local label = Instance.new("TextLabel")
+		label.Name = row[1] :: string
+		label.BackgroundTransparency = 1
+		label.Position = UDim2.fromScale(0, row[2] :: number)
+		label.Size = UDim2.fromScale(1, row[3] :: number)
+		label.TextScaled = true
+		label.Font = Enum.Font.GothamBold
+		label.TextColor3 = Color3.new(1, 1, 1)
+		label.Text = ""
+		label.Parent = gui
+	end
+	model.PrimaryPart = board
+	fallbackModel = model
+	return model
+end
+
+-- Modèle StoreReqSign de Clément, ou le repli gris.
 local function template(): Model?
 	local current: Instance? = ReplicatedStorage
 	for _, segment in UI.BillboardFolder do
@@ -115,9 +164,9 @@ local function template(): Model?
 	end
 	sayOnce(
 		"template",
-		`[StoreReqSignController] {SIGN_NAME} absent de ReplicatedStorage.{table.concat(UI.BillboardFolder, ".")} : pas de panneau devant les magasins (L-108)`
+		`[StoreReqSignController] {SIGN_NAME} absent de ReplicatedStorage.{table.concat(UI.BillboardFolder, ".")} : panneau gris de repli (L-108)`
 	)
-	return nil
+	return fallbackTemplate()
 end
 
 local function textOf(root: Instance, name: string): TextLabel?

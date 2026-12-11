@@ -123,7 +123,7 @@ for _, case in cases do
 	local start = math.min(2, tonumber(final))
 	check(near(values[1], start, 1e-9), "C1 " .. case[2] .. " |" .. final .. " : départ " .. texts[1])
 	check(up and upText, "C2 " .. case[2] .. " |" .. final .. " : jamais vers le bas (" .. table.concat(texts, " → ") .. ")")
-	check(texts[#texts] == "1 IN " .. Plan.formatOdds(tonumber(final)), "C3 " .. case[2] .. " : finit sur la vraie cote (" .. texts[#texts] .. ")")
+	check(texts[#texts] == "1 IN " .. Plan.formatOdds(math.max(tonumber(final), 2)), "C3 " .. case[2] .. " : finit sur la vraie cote (" .. texts[#texts] .. ")")
 	local share = New.OddsClimb.HitsShare
 	local k = New.OddsClimb.Offset
 	check(near(math.log((values[burstAt] + k) / (start + k)), share * math.log((tonumber(final) + k) / (start + k)), 1e-6), "C4 " .. case[2] .. " : l'éclatement à HitsShare de la montée")

@@ -174,7 +174,7 @@ check(Off.oddsCountUp() == false and On.oddsCountUp() == true and ProdOn.oddsCou
 
 local ladderOk, textsOk, stepsOk = true, true, true
 local seenText: { [string]: boolean } = {}
-local value = 1
+local value = 2 -- 1 IN 1 n'existe pas (11/12)
 local count = 0
 while value <= 2e13 do
 	count += 1
@@ -188,16 +188,16 @@ while value <= 2e13 do
 end
 check(ladderOk, `E1 échelle ({count} crans jusqu'à 2e13) : chaque cran est un nombre que la carte écrit tel quel`)
 check(textsOk, "E2 deux crans ne s'écrivent jamais pareil ; même texte que UnboxPlan.oddsText")
-check(stepsOk and On.countPrev(1) == 1 and On.countNext(99) == 100 and On.countNext(990) == 1000 and On.countPrev(1000) == 990,
-	"E3 cran suivant et cran d'avant (99 → 100, 990 → 1 000, 1 000 → 990, rien sous 1)")
+check(stepsOk and On.countPrev(1) == 2 and On.countPrev(2) == 2 and On.countNext(1) == 3 and On.countNext(99) == 100 and On.countNext(990) == 1000 and On.countPrev(1000) == 990,
+	"E3 cran suivant et cran d'avant (99 → 100, 990 → 1 000, 1 000 → 990, rien sous 2 : « 1 IN 1 » n'existe pas)")
 check(On.countText(1100) == "1 IN 1.1K" and On.countText(60000) == "1 IN 60K" and On.countText(1500000) == "1 IN 1.5M",
 	"E4 format du jeu pour les grandes valeurs (1.1K, 60K, 1.5M)")
 local floorOk = true
-for _, x in { 1, 1.4, 2.6, 37.9, 99.99, 100, 104, 999.9, 1049, 1e6 + 3, 123456789 } do
+for _, x in { 2, 2.6, 37.9, 99.99, 100, 104, 999.9, 1049, 1e6 + 3, 123456789 } do
 	local f = On.countFloor(x)
 	floorOk = floorOk and f <= x and On.countNext(f) > x and On.oddsShown(f) == f
 end
-check(floorOk and On.countFloor(0.5) == 1, "E5 arrondi vers le bas sur l'échelle (au moins 1)")
+check(floorOk and On.countFloor(0.5) == 2 and On.countFloor(1) == 2 and On.oddsText(1) == "1 IN 2" and On.oddsText(0.3) == "1 IN 2" and On.countText(1) == "1 IN 2", "E5 arrondi vers le bas sur l'échelle (au moins 2, plancher 1 IN 2)")
 
 ------------------------------------------------------------------------------
 -- 3. Compteur simulé image par image sur de vrais plans de défilement
@@ -205,7 +205,7 @@ check(floorOk and On.countFloor(0.5) == 1, "E5 arrondi vers le bas sur l'échell
 
 -- Nombre de crans de l'échelle entre 1 et `target` compris.
 local function crans(target: number): number
-	local n, x = 1, 1
+	local n, x = 1, 2
 	while x < target do
 		x = On.countNext(x)
 		n += 1
@@ -222,6 +222,7 @@ end
 local scenarios = 0
 local endOk, monoOk, distinctOk, anchorOk, finalTextOk, itemTextOk, aboveOk = true, true, true, true, true, true, true
 local smallOk = true
+local minTwoOk = true
 local firstBad: string? = nil
 for case = 1, 400 do
 	local feint = case % 3 == 0
@@ -234,7 +235,7 @@ for case = 1, 400 do
 	if case % 10 == 1 then
 		won = 2 + math.floor(rand() * 6) -- colis très courants : peu de crans
 	end
-	local start = math.max(1, won * rand() ^ 3)
+	local start = math.max(1, won * rand() ^ 3) -- peut être < 2 : le plancher le relève
 	local anchors = On.countAnchors(times, start, won)
 	local target = On.oddsShown(won)
 	scenarios += 1
@@ -250,9 +251,10 @@ for case = 1, 400 do
 			firstBad = firstBad or `cas {case} : objets {i - 1} et {i} à {anchors[i]} (cible {target}, {n} objets)`
 		end
 		aboveOk = aboveOk and anchors[i - 1] <= target
+		minTwoOk = minTwoOk and anchors[i - 1] >= 2 and anchors[i] >= 2
 	end
 	if not enough then
-		smallOk = smallOk and anchors[n] == target and (n < 2 or anchors[n - 1] < target or target == 1)
+		smallOk = smallOk and anchors[n] == target and (n < 2 or anchors[n - 1] < target or target == 2)
 	end
 	-- Image par image (60 i/s, avec à-coups), comme stepRoll : texte écrit seulement quand le nombre monte.
 	local t, shown, lastText = 0, 0, nil
@@ -269,6 +271,7 @@ for case = 1, 400 do
 				monoOk = false
 				firstBad = firstBad or `cas {case} : baisse à t = {t} ({shown} → {v})`
 			end
+			minTwoOk = minTwoOk and v >= 2 and On.countText(v) ~= "1 IN 1"
 			shown = math.max(shown, v)
 			lastText = On.countText(shown)
 			if atAppear[item] == nil then
@@ -296,6 +299,7 @@ for case = 1, 400 do
 	end
 	itemTextOk = itemTextOk and lastText == On.oddsText(won)
 end
+check(minTwoOk, "C0 plancher : aucune cote du compteur (ancres, image par image, texte) sous 2, jamais « 1 IN 1 »")
 check(endOk, `C1 la dernière cote = celle de la carte (oddsShown de la cote gagnée), {scenarios} défilements`)
 check(finalTextOk and itemTextOk, "C2 le compteur finit exactement sur le texte de la carte (« 1 IN N » de l'objet gagné)")
 check(monoOk, "C3 jamais une baisse, d'une image à l'autre ni d'un objet au suivant" .. (if firstBad and not monoOk then " : " .. firstBad else ""))

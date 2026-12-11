@@ -159,13 +159,15 @@ end
 -- objet avec sa mutation et sa taille sur un emplacement de rayon de sa zone (`chance`, de 0 à 1 : Shared/ItemOdds,
 -- calculée par le serveur ; elle ne dépend plus de la caisse déjà trouvée). Arrondi lisible : à l'entier sous 100,
 -- à 2 chiffres significatifs au-delà (12 000, 23 000 000). nil si la chance est nulle ou illisible.
+-- 11/12 (Cantin : « 1/1 ça n'existe pas, une chance sur 2 minimum ») : plancher d'AFFICHAGE de toute cote « 1 IN N »,
+-- le tirage ne change pas (2 écrit en dur : les bancs extraient cette fonction seule). Voir aussi ItemOdds.Format et UnboxPlan.
 function Formulas.UnboxOdds(chance: number): number?
 	if type(chance) ~= "number" or not (chance > 0 and chance <= 1) then
 		return nil
 	end
 	local n = 1 / chance
 	if n < 100 then
-		return math.max(math.floor(n + 0.5), 1)
+		return math.max(math.floor(n + 0.5), 2) -- plancher d'affichage
 	end
 	local step = 10 ^ (math.floor(math.log10(n)) - 1)
 	local rounded = math.floor(n / step + 0.5) * step

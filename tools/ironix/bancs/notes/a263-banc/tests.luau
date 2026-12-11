@@ -16,7 +16,7 @@ check(UnboxPlan.oddsText(8.4) == "1 IN 8", "O1 cote qui défile 8.4 : « 1 IN 8 
 check(UnboxPlan.oddsText(2.42) == "1 IN 2" and UnboxPlan.oddsText(2.6) == "1 IN 3", "O2 2.42 et 2.6 : « 1 IN 2 », « 1 IN 3 »")
 check(UnboxPlan.oddsText(37) == "1 IN 37" and UnboxPlan.oddsText(37.4) == "1 IN 37", "O3 37 et 37.4 : « 1 IN 37 »")
 check(UnboxPlan.oddsText(1234) == "1 IN 1.2K" and UnboxPlan.oddsText(12345) == "1 IN 12K", "O4 1234 et 12345 : 1.2K, 12K (2 chiffres significatifs)")
-check(UnboxPlan.oddsText(1) == "1 IN 1" and UnboxPlan.oddsText(0.5) == "1 IN 0.5", "O5 bornes : 1, et sous 1 laissé tel quel")
+check(UnboxPlan.oddsText(1) == "1 IN 2" and UnboxPlan.oddsText(0.5) == "1 IN 2" and UnboxPlan.oddsText(2) == "1 IN 2", "O5 bornes : plancher 1 IN 2 (11/12)")
 local same = true
 for _, chance in { 1 / 2, 1 / 9.7, 1 / 37, 1 / 99.4, 1 / 640, 1 / 12000, 1 / 4.8e6, 1 / 2.3e7, 1 / 5.3e9 } do
 	local final = Formulas.UnboxOdds(chance)
