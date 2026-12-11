@@ -613,6 +613,14 @@ local Features = {
 	TreadmillSoundCalm = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TreadmillSoundCalmDev = true,
+	-- Cantin (11/12 : « il faut que les pops du tapis de course soient un peu de partout sur l'écran, pas que au-dessus du
+	-- joueur. Comme avant ») : les apparitions du rythme du tapis (TreadmillRhythm) sortent éparpillées autour du joueur, à la
+	-- place d'a480 (25/11, Config/TreadmillFX.GainPops, Shared/GainPops.Pick), au lieu d'au-dessus et à gauche de la tête en
+	-- colonnes (08/12). Cadence, bulles et son inchangés (GainController.RhythmPop). Lu à chaque apparition (Shared/LiveFeatures).
+	-- Éteint en PROD (décision C2) ; false = comme avant, exactement (au-dessus de la tête, en colonnes).
+	TreadmillPopsScatter = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TreadmillPopsScatterDev = true,
 	-- L-704 (Clément, 10/12) : Trap_Slip joué par TrapController en 3D sur le joueur qui glisse sur la peau de banane (et
 	-- non plus sur le piège). Éteint en PROD ; false = comme avant (son posé sur la Base du piège).
 	TrapSlipSound = false,

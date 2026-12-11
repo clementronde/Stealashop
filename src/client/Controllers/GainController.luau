@@ -977,6 +977,17 @@ function GainController.SpeedColor(): Color3
 	return (FLOAT.Colors :: { [string]: Color3 })[SPEED.Name] or Color3.new(1, 1, 1)
 end
 
+-- Cantin (11/12) : pops du rythme éparpillés autour du joueur comme a480 (Features.TreadmillPopsScatter / TreadmillPopsScatterDev,
+-- lu à chaque apparition ; placement : Config/TreadmillFX.GainPops, Shared/GainPops.Pick). Modules absents : coupé.
+local SCATTER: any = if treadmillFx and GainPops and type(treadmillFx.GainPops) == "table" then treadmillFx.GainPops else nil
+local function scatterOn(): boolean
+	if SCATTER == nil or LiveFeatures == nil then
+		return false
+	end
+	local ok, on = pcall(LiveFeatures.On, "TreadmillPopsScatter")
+	return ok and on == true
+end
+
 -- Une apparition du rythme : copie de BB_Gain (icône et couleur Speed, sans « ×N », comme a480) posée au-dessus et un peu à
 -- gauche de la tête (StudsOffset, repère de la caméra), décalée de `lateral` studs (colonne) ; pop, montée et fondu de la
 -- vidéo (Shared/TreadmillRhythm.Pose). false si rien n'a pu s'afficher.
@@ -998,8 +1009,17 @@ function GainController.RhythmPop(text: string, lateral: number): boolean
 	local row = typed(billboard, "Row", "GuiObject") :: GuiObject?
 	local dressed = dressGain(billboard, template, SPEED, 0, text, true)
 	billboard.Adornee = root
-	billboard.StudsOffsetWorldSpace = Vector3.zero
 	local base = Vector3.new(-spec.Left + lateral, spec.Above, 0)
+	-- Cantin (11/12 : « un peu de partout sur l'écran, pas que au-dessus du joueur, comme avant ») : interrupteur allumé, la
+	-- place d'a480 (25/11) : décalage du monde tiré autour du joueur par GainPops.Pick (réglages de TreadmillFX.GainPops,
+	-- écart avec les apparitions encore visibles) ; Above, Left et la colonne ne servent plus. Coupé : comme avant.
+	local world = Vector3.zero
+	if scatterOn() then
+		world = GainPops.Pick(random, livePops(), SCATTER)
+		table.insert(pops, { offset = world, untilAt = os.clock() + spec.Life })
+		base = Vector3.zero
+	end
+	billboard.StudsOffsetWorldSpace = world
 	billboard.StudsOffset = base
 	if spec.Scale ~= 1 then
 		local s = billboard.Size
