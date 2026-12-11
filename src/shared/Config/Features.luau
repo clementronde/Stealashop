@@ -2154,6 +2154,10 @@ local Features = {
 	AutoCollectPopHud = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AutoCollectPopHudDev = true,
+	-- Cantin (11/12) : encaissement automatique (gamepass Auto Collect) toutes les 10 s au lieu de chaque seconde
+	-- (DisplayService.autoCollectDue, AUTO_COLLECT_SECONDS). PROD false (C2), allumé dans le jeu DEV par AutoCollectEveryDev.
+	AutoCollectEvery = false,
+	AutoCollectEveryDev = true,
 	-- L-721 (Clément et Cantin, 10/12) : compte à rebours de la prochaine zone sur le mur NextZoneWall de la zone 6
 	-- (SG_NextZone, Title et Countdown ; Config/NextZone, NextZoneService, NextZoneController). Cantin : « NEW ZONE SOON
 	-- pour l'instant », aucune date tant qu'il n'en a pas confirmé une (clé NextZone_UnixTime de ConfigService). Lu à chaque
