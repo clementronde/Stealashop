@@ -8,7 +8,7 @@
 -- Body, Inside, Tint (+ Lid, LidTint, LidBow, LidFir, Bands, Rivets, Gem, Posts, Rope, Stone, LidStone, Straps, Handles, LidGem... pour les pièces du couvercle et du décor) et un
 -- triangle FrontMarker (face avant, retiré ici).
 -- Au contrat des colis (10.4) : Body (PrimaryPart, CarryAttachment, LabelPoint), Model Lid (pièces Lid* sans leur préfixe ;
--- la pièce Lid devient Lid/Shell), Tint (couleur plate, recolorée par le code selon la rareté), Inside, OutlineHighlight éteint.
+-- la pièce Lid devient Lid/Shell ; LidTint devient Lid/Ribbon, jamais Lid/Tint), Tint (couleur plate, recolorée par le code selon la rareté), Inside, OutlineHighlight éteint.
 -- Tout ancré, sans collision, CollisionFidelity Box, DoubleSided (corps creux : pas de transparence par l'arrière des parois).
 -- Pivot en bas au centre, face avant vers -Z, taille remise à celle de mesures_lot1.json. Aucun script dans les modèles.
 -- Si un colis du même nom existe déjà dans Assets/Boxes, il est déplacé dans ServerStorage/MapBackups/BOX_ZONES_<date> (jamais
@@ -20,6 +20,9 @@ local SS = game:GetService("ServerStorage")
 
 local DRY_RUN = true -- passer à false SEULEMENT après le oui de Clément
 local ONLY = {} -- ex. { "BOX_Z3_Common" } pour un colis seul ; vide = tous ceux qui ont un ID
+-- true : ne repose rien ; renomme seulement Lid/Tint en Lid/Ribbon sur les BOX_Z<n>_* déjà dans Assets/Boxes (le seul Tint d'un
+-- colis est celui du corps, que le code recolore ; le ContractChecker rougit deux Tint). Sans effet si DRY_RUN = true (liste seulement).
+local RENOMMER_SEULEMENT = false
 
 -- IDS_ZONES_DEBUT
 local IDS = {
@@ -103,6 +106,31 @@ local function findRoot(imported, name)
 	return imported
 end
 
+-- renommage seul ------------------------------------------------------------------------------------------------------
+if RENOMMER_SEULEMENT then
+	local folder = RS:FindFirstChild("Assets") and RS.Assets:FindFirstChild("Boxes")
+	assert(folder, "ReplicatedStorage/Assets/Boxes introuvable")
+	local rec0 = if DRY_RUN then nil else CHS:TryBeginRecording("Modele : Lid/Tint renomme en Lid/Ribbon (colis de zone)")
+	local count = 0
+	for _, m in folder:GetChildren() do
+		if m:IsA("Model") and m.Name:match("^BOX_Z%d_") then
+			local lid0 = m:FindFirstChild("Lid")
+			if lid0 then
+				for _, c in lid0:GetChildren() do
+					if c.Name == "Tint" then
+						count += 1
+						print(string.format("  %s : Lid/Tint -> Lid/Ribbon%s", m.Name, if DRY_RUN then " (DRY_RUN, rien changé)" else ""))
+						if not DRY_RUN then c.Name = "Ribbon" end
+					end
+				end
+			end
+		end
+	end
+	if rec0 then CHS:FinishRecording(rec0, Enum.FinishRecordingOperation.Commit) end
+	print(string.format("[assembler_caisses_zones] renommage seul : %d pièce(s) %s. Rien n'a été reposé.", count, if DRY_RUN then "à renommer" else "renommée(s)"))
+	return
+end
+
 -- liste ---------------------------------------------------------------------------------------------------------------
 local todo = {}
 for name, id in IDS do
@@ -174,7 +202,9 @@ local ok, err = pcall(function()
 						d.Name = "Shell"
 						d.Parent = lid
 					elseif k:sub(1, 3) == "Lid" and #k > 3 then
-						d.Name = k:sub(4)
+						-- jamais « Tint » dans le couvercle : le seul Tint est celui du corps (le code le recolore)
+						local sub = k:sub(4)
+						d.Name = if sub == "Tint" then "Ribbon" else sub
 						d.Parent = lid
 					else
 						d.Name = k

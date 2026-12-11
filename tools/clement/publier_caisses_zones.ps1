@@ -7,7 +7,9 @@
 #   Premier envoi, un seul colis        : pwsh -File tools\clement\publier_caisses_zones.ps1 -Limite 1
 #   Une zone                            : pwsh -File tools\clement\publier_caisses_zones.ps1 -Seulement BOX_Z3_Common,BOX_Z3_Uncommon,BOX_Z3_Rare
 #   Tout le reste                       : pwsh -File tools\clement\publier_caisses_zones.ps1
-#   Refaire un colis déjà publié        : ajouter -Refaire (nouvel asset, nouvel ID)
+#   Refaire un colis déjà publié        : pwsh -File tools\clement\publier_caisses_zones.ps1 -Seulement BOX_Z2_Uncommon -Refaire BOX_Z2_Uncommon
+#                                         (nouvel asset, nouvel ID : remplace l'ancien dans le CSV et dans le bloc IDS du script de pose ;
+#                                          -Refaire * pour tout refaire)
 #
 # Rejouable : un colis déjà « Approved » dans le CSV n'est pas renvoyé ; une opération restée en attente est seulement relue.
 # Après : le CSV (ids_caisses_zones.csv, à côté des GLB) doit être « Approved » partout ; le script écrit aussi les ID dans
@@ -19,7 +21,7 @@ param(
     [string[]]$Seulement = @(),
     [string[]]$Sauf = @(),
     [int]$Limite = 0,
-    [switch]$Refaire,
+    [string[]]$Refaire = @(),
     [switch]$Simulation
 )
 
@@ -27,6 +29,8 @@ Add-Type -AssemblyName System.Net.Http
 # pwsh -File passe « A,B » en une seule chaîne : on la découpe
 $Seulement = @($Seulement | ForEach-Object { $_ -split "," } | Where-Object { $_ })
 $Sauf = @($Sauf | ForEach-Object { $_ -split "," } | Where-Object { $_ })
+$Refaire = @($Refaire | ForEach-Object { $_ -split "," } | Where-Object { $_ })
+function A-Refaire([string]$n) { return ($Refaire -contains $n) -or ($Refaire -contains "*") }
 $Csv = Join-Path $Dossier "ids_caisses_zones.csv"
 $Pose = Join-Path $PSScriptRoot "assembler_caisses_zones.luau"
 if (-not (Test-Path $Dossier)) { Write-Host "Dossier introuvable : $Dossier" -ForegroundColor Red; exit 1 }
@@ -44,7 +48,7 @@ foreach ($f in $fichiers) {
     if ($Seulement.Count -gt 0 -and ($Seulement -notcontains $nom)) { continue }
     if ($Sauf -contains $nom) { continue }
     $deja = $etat.ContainsKey($nom) -and $etat[$nom].AssetId -and ($etat[$nom].Moderation -eq "MODERATION_STATE_APPROVED" -or $etat[$nom].Moderation -eq "Approved")
-    if ($deja -and -not $Refaire) { continue }
+    if ($deja -and -not (A-Refaire $nom)) { continue }
     $liste += [pscustomobject]@{ Nom = $nom; Fichier = $f.FullName; Taille = $f.Length }
 }
 if ($Limite -gt 0) { $liste = $liste | Select-Object -First $Limite }
@@ -55,13 +59,13 @@ if ($Simulation) { Write-Host "Simulation : rien n'est envoyé." -ForegroundColo
 if ($liste.Count -eq 0) { Write-Host "Rien à faire." -ForegroundColor Green }
 
 function Enregistrer-Csv {
-    $lignes = $etat.Values | Sort-Object Nom | Select-Object Nom, Operation, AssetId, Moderation
+    $lignes = $etat.Values | Sort-Object Nom | Select-Object Nom, Operation, AssetId, Moderation, Ancien
     $lignes | Export-Csv $Csv -NoTypeInformation -Encoding utf8
 }
 
 function Ecrire-Ids {
     if (-not (Test-Path $Pose)) { return }
-    $ids = $etat.Values | Where-Object { $_.AssetId } | Sort-Object Nom | ForEach-Object { "`t$($_.Nom) = $($_.AssetId)," }
+    $ids = $etat.Values | Where-Object { $_.AssetId -or $_.Ancien } | Sort-Object Nom | ForEach-Object { $id = if ($_.AssetId) { $_.AssetId } else { $_.Ancien }; "`t$($_.Nom) = $id," }
     $txt = Get-Content $Pose -Raw
     $nouveau = "-- IDS_ZONES_DEBUT`r`nlocal IDS = {`r`n" + ($ids -join "`r`n") + "`r`n}`r`n-- IDS_ZONES_FIN"
     $txt = [regex]::Replace($txt, "-- IDS_ZONES_DEBUT.*?-- IDS_ZONES_FIN", { param($m) $nouveau }, [System.Text.RegularExpressions.RegexOptions]::Singleline)
@@ -89,7 +93,7 @@ if ($liste.Count -gt 0) {
 
     foreach ($c in $liste) {
         $op = ""
-        if ($etat.ContainsKey($c.Nom) -and -not $Refaire -and $etat[$c.Nom].Operation -and -not $etat[$c.Nom].AssetId) { $op = $etat[$c.Nom].Operation }
+        if ($etat.ContainsKey($c.Nom) -and $etat[$c.Nom].Operation -and -not $etat[$c.Nom].AssetId) { $op = $etat[$c.Nom].Operation }
         if (-not $op) {
             $requete = @{
                 assetType = "Model"
@@ -109,13 +113,14 @@ if ($liste.Count -gt 0) {
                 continue
             }
             $op = (($txt | ConvertFrom-Json).path -split '/')[-1]
-            $etat[$c.Nom] = [pscustomobject]@{ Nom = $c.Nom; Operation = $op; AssetId = ""; Moderation = "" }
+            $ancien = if ($etat.ContainsKey($c.Nom)) { if ($etat[$c.Nom].AssetId) { "$($etat[$c.Nom].AssetId)" } else { "$($etat[$c.Nom].Ancien)" } } else { "" }
+            $etat[$c.Nom] = [pscustomobject]@{ Nom = $c.Nom; Operation = $op; AssetId = ""; Moderation = ""; Ancien = $ancien }
             Enregistrer-Csv
         }
         $r = Lire-Operation $op
         if ($r -and $r.assetId) {
             $mod = $r.moderationResult.moderationState
-            $etat[$c.Nom] = [pscustomobject]@{ Nom = $c.Nom; Operation = $op; AssetId = "$($r.assetId)"; Moderation = "$mod" }
+            $etat[$c.Nom] = [pscustomobject]@{ Nom = $c.Nom; Operation = $op; AssetId = "$($r.assetId)"; Moderation = "$mod"; Ancien = "" }
             Enregistrer-Csv
             Write-Host "OK : $($c.Nom) -> $($r.assetId) ($mod)" -ForegroundColor Green
         } else {
