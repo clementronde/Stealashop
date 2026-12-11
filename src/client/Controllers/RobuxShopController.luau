@@ -693,6 +693,11 @@ local function stairsMissing(offer: Offer): number?
 	return luckStairs.Missing(offer.key, luckStairs.Running())
 end
 
+-- Cantin 11/12 (Features.ServerLuckHideNext) : carte ×4 / ×8 cachée tant que son palier ne tourne pas sur le serveur.
+local function stairsHidden(offer: Offer): boolean
+	return stairsNeed(offer) ~= nil and luckStairs.HideNext(offer.key, luckStairs.Running())
+end
+
 -- a485 (brief L-351 point 5, Monetization.ExtraStands.Gate : Features.ExtraStandsGate) : la carte +4 Displays seulement si
 -- le serveur a vu les présentoirs bonus utilisables dans la boutique du joueur (attribut ExtraStandsReady ; dans le
 -- Floor_2 : une fois l'étage acheté, Cantin le 25/11), ou si le gamepass est déjà possédé (carte « Owned ») ; Gate
@@ -724,7 +729,7 @@ end
 local function offersOf(current: Tab): { Offer }
 	local list: { Offer } = {}
 	for _, offer in offers do
-		if offer.tab == current and (offer.key ~= "StarterPack" or starterOffered()) and extraStandsShown(offer) and trainingShown(offer) then
+		if offer.tab == current and (offer.key ~= "StarterPack" or starterOffered()) and extraStandsShown(offer) and trainingShown(offer) and not stairsHidden(offer) then
 			table.insert(list, offer)
 		end
 	end
@@ -1613,7 +1618,13 @@ local function v2State(): string
 		end
 	end
 	-- L-547 : la carte Training montrée (palier suivant) : les cartes sont refaites quand elle change (achat d'un palier).
-	return (if starterOffered() then "S" else "-") .. (if crateShown() then "C" else "-") .. extra .. (trainingCard() or "")
+	local hidden = ""
+	for _, offer in offers do
+		if stairsHidden(offer) then
+			hidden ..= offer.key -- Cantin 11/12 : cartes refaites quand un palier de Server Luck apparaît ou disparaît
+		end
+	end
+	return (if starterOffered() then "S" else "-") .. (if crateShown() then "C" else "-") .. extra .. (trainingCard() or "") .. hidden
 end
 
 -- v2 : toutes les sections à la fois, le pack de départ et la caisse.
