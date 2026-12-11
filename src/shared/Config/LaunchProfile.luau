@@ -30,19 +30,18 @@ local LaunchProfile = {
 		TableCommit = "10472808",
 		Exceptions = "tools/ironix/profil-lancement.exceptions.tsv",
 		Plan = "docs/claude/plan-de-sortie.md",
-		BaseCommit = "2e3e2884", -- commit sur lequel le script a tourné (le module est dans le suivant)
+		BaseCommit = "ad4f99b6", -- commit sur lequel le script a tourné (le module est dans le suivant)
 	},
 	-- La règle du profil, dite telle quelle au démarrage.
 	Rule = "DEV moins les exclusions de Cantin (10/12)",
 	-- Empreinte du contenu des profils (FNV-1a 32 bits), recalculée en jeu : un module retouché à la main se voit.
-	Fingerprint = "5f0d2c00",
+	Fingerprint = "91167b57",
 	Profiles = {
 		V1Candidate = {
-			-- Fonctions allumées (261).
+			-- Fonctions allumées (260).
 			On = {
 				"RobuxShop", -- éteinte dans le DEV, allumée sur décision de Cantin (condition : Cantin 07/12 ; plan 3.2)
 				"RobuxShopPreview", -- DEV : RobuxShopPreview = true ; avant : tableau : sans choix, déjà allumée en PROD
-				"RobuxCrate", -- DEV : RobuxCrateDev = true ; avant : condition : Cantin 07/12 ; plan 3.2 ; tableau : oui, « avec la boutique Robux (oui, Clément 07/12) »
 				"ShopTabHitFix", -- DEV : ShopTabHitFixDev = true ; avant : tableau : oui, « correctif »
 				"Index", -- DEV : Index = true ; avant : tableau : sans choix, déjà allumée en PROD
 				"NightCycle", -- DEV : NightCycle = true ; avant : tableau : sans choix, déjà allumée en PROD
@@ -302,8 +301,9 @@ local LaunchProfile = {
 				"HeistUiSafeHide", -- DEV : HeistUiSafeHideDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"PlayerTitles", -- DEV : PlayerTitlesDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 			},
-			-- Fonctions éteintes (34).
+			-- Fonctions éteintes (35).
 			Off = {
+				"RobuxCrate", -- EXCLUE par Cantin : Cantin 11/12 : « Vérifie si les items dans la caisse sont présents […] si les gens reçoivent bien les items et si les icônes sont bien là. Si tout est clair et net avec cette caisse-là, si tout est OK, tu peux laisser la caisse » (allumée dans le DEV)
 				"Rebirth", -- EXCLUE par Cantin : Cantin 10/12 : « il faut retirer tout ce qu'il y a en rapport avec la renaissance, ainsi que le test d'habileté lorsque l'on ouvre un colis […] ça sera pour une prochaine mise à jour, mais on l'enlève en V1 candidate ainsi qu'en prod » (allumée dans le DEV)
 				"Traps", -- EXCLUE par Cantin : Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard) (allumée dans le DEV)
 				"NewTraps", -- EXCLUE par Cantin : Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard) (allumée dans le DEV)
@@ -343,6 +343,7 @@ local LaunchProfile = {
 	} :: { [string]: Profile },
 	-- Exclusions explicites de Cantin (statut « exclu ») : seules à éteindre une fonction allumée dans le DEV.
 	Excluded = {
+		{ Switch = "RobuxCrate", Source = "Cantin 11/12 : « Vérifie si les items dans la caisse sont présents […] si les gens reçoivent bien les items et si les icônes sont bien là. Si tout est clair et net avec cette caisse-là, si tout est OK, tu peux laisser la caisse »", Note = "caisse exclusive : objets et icônes présents, mais jamais achetée (aucun produit créé, T-255 pas passé) : hors de la V1" },
 		{ Switch = "Rebirth", Source = "Cantin 10/12 : « il faut retirer tout ce qu'il y a en rapport avec la renaissance, ainsi que le test d'habileté lorsque l'on ouvre un colis […] ça sera pour une prochaine mise à jour, mais on l'enlève en V1 candidate ainsi qu'en prod »", Note = "renaissance : pour une prochaine mise à jour" },
 		{ Switch = "Traps", Source = "Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)", Note = "défense de la boutique : après la V1" },
 		{ Switch = "NewTraps", Source = "Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard)", Note = "défense de la boutique : après la V1" },
@@ -493,6 +494,7 @@ local LaunchProfile = {
 		TrainingTierPicker = { Status = "exclu", Source = "Cantin 11/12 : « En V1 candidate, tu vas retirer dans le Robux Shop tous les all tiers […] c'est vraiment pas beau. On les mettra plus tard »", Note = "vue « View all tiers » de la boutique Robux : plus tard" },
 		NightGuards = { Status = "exclu", Source = "Cantin 11/12 : « En V1 candidate, retire les vigiles de nuit »", Note = "vigiles de nuit retirés en attendant de les refaire" },
 		NightRoutes = { Status = "exclu", Source = "Cantin 11/12 : « En V1 candidate, retire les vigiles de nuit »", Note = "rondes des vigiles de nuit : sans effet tant que NightGuards est coupé" },
+		RobuxCrate = { Status = "exclu", Source = "Cantin 11/12 : « Vérifie si les items dans la caisse sont présents […] si les gens reçoivent bien les items et si les icônes sont bien là. Si tout est clair et net avec cette caisse-là, si tout est OK, tu peux laisser la caisse »", Note = "caisse exclusive : objets et icônes présents, mais jamais achetée (aucun produit créé, T-255 pas passé) : hors de la V1" },
 		ShopLock = { Status = "exclu", Source = "Cantin 11/12 : « il faut désactiver en prod et en V1 candidate le lock »", Note = "verrou de la boutique du joueur (invite E, tuile Lock, remote LockShop) : retiré de la V1 et de la PROD" },
 		ShopLockButton = { Status = "exclu", Source = "Cantin 11/12 : « il faut désactiver en prod et en V1 candidate le lock »", Note = "bouton rouge et étiquette « LOCK » du verrou de la boutique : retirés avec le verrou" },
 		AdminForceUnbox = { Status = "exclu", Source = "Cantin 10/12 : « le V1 candidate doit représenter tout ce qui se passe pour la prod »", Note = "commande d'admin du DEV (ForceNextUnbox, a527, pour une vidéo) : absente de la PROD, donc éteinte dans la candidate" },
@@ -503,7 +505,6 @@ local LaunchProfile = {
 		WeeklyNoPrivate = { Status = "ouverte", Source = "plan 3.2 et 3.6 question 10", Note = "tableau : oui ; son test T-361 se joue en PROD, serveurs privés ouverts : impossible avant la sortie ; V0 éteinte, serveurs privés fermés" },
 		RobuxShop = { Status = "condition", Source = "Cantin 07/12 ; plan 3.2", Note = "interface ouverte avec les offres du jour J ; dans Studio les achats sont des achats de test (permis, aucun Robux pris) ; dans le DEV publié aucun achat n'aboutit tant que V1CandidatePurchases reste coupé" },
 		V1CandidatePurchases = { Status = "outil", Source = "chef code et Cantin 07/12 ; Config/ProductIds", Note = "RAISON TECHNIQUE : soupape de séance, pas une fonction du jeu (true partout dans le fichier = comme avant) ; dans le profil elle coupe les vrais achats ; achats Robux pendant une séance candidate : dans Studio, PERMIS (achats de test : aucun Robux pris, ProcessReceipt appelé ; Cantin 07/12 : « on peut tester les achats sans vraiment acheter ») ; dans le DEV publié, V0 coupés (comme sur le jeu TEST : la boutique s'ouvre avec les offres du jour J, chaque carte dit « Not available in test », aucune fenêtre d'achat, aucun reçu accordé), à permettre seulement sur décision explicite de Cantin (clé Feature_V1CandidatePurchases = true du jeu DEV) ; un client du DEV publié qui n'a pas encore reçu l'état du serveur n'ouvre aucun achat" },
-		RobuxCrate = { Status = "condition", Source = "Cantin 07/12 ; plan 3.2", Note = "caisse exclusive visible, « Soon » tant que ses produits manquent (Crate1, Crate3, Crate10 à l'Id 0)" },
 		ServerLuck = { Status = "condition", Source = "Cantin 07/12 ; plan 3.2", Note = "Server Luck visible, « Soon » tant que ses produits manquent (ServerLuck2, 4 et 8 à l'Id 0)" },
 		UnboxBoxClimb = { Status = "condition", Source = "plan 3.2", Note = "ne sert qu'à la caisse exclusive : suit RobuxCrate" },
 		ExclusiveShowcase = { Status = "condition", Source = "plan 3.2", Note = "socle de la caisse exclusive du hub : suit RobuxCrate" },
@@ -573,10 +574,10 @@ local LaunchProfile = {
 		TableNo = 24,
 		TableOpen = 0,
 		TableBlank = 50,
-		On = 261,
-		Off = 34,
+		On = 260,
+		Off = 35,
 		DevOn = 283, -- fonctions allumées dans le DEV (X ou XDev) le jour de la génération
-		Excluded = 24,
+		Excluded = 25,
 		Tools = 1,
 		WasOff = 89,
 		BeyondDev = 3,

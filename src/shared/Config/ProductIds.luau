@@ -113,9 +113,9 @@ local Dev: { [string]: number } = {
 	InstantShutter = 0,
 	Luck3 = 3736587667,
 	-- a485 (L-351) : Shield30 retiré pour de bon (jamais créé) : plus de clé.
-	ServerLuck2 = 0,
-	ServerLuck4 = 0,
-	ServerLuck8 = 0,
+	ServerLuck2 = 3743231996, -- 11/12 : créé par Open Cloud (DEV)
+	ServerLuck4 = 3743232055, -- 11/12 : créé par Open Cloud (DEV)
+	ServerLuck8 = 3743232069, -- 11/12 : créé par Open Cloud (DEV)
 	-- Caisse exclusive
 	Crate1 = 0,
 	Crate3 = 0,

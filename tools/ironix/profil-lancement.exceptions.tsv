@@ -45,6 +45,7 @@ Potions	non	exclu	Cantin 10/12 : « lance tout » (potions retirées de la V1 et
 TrainingTierPicker	non	exclu	Cantin 11/12 : « En V1 candidate, tu vas retirer dans le Robux Shop tous les all tiers […] c'est vraiment pas beau. On les mettra plus tard »	vue « View all tiers » de la boutique Robux : plus tard
 NightGuards	non	exclu	Cantin 11/12 : « En V1 candidate, retire les vigiles de nuit »	vigiles de nuit retirés en attendant de les refaire
 NightRoutes	non	exclu	Cantin 11/12 : « En V1 candidate, retire les vigiles de nuit »	rondes des vigiles de nuit : sans effet tant que NightGuards est coupé
+RobuxCrate	non	exclu	Cantin 11/12 : « Vérifie si les items dans la caisse sont présents […] si les gens reçoivent bien les items et si les icônes sont bien là. Si tout est clair et net avec cette caisse-là, si tout est OK, tu peux laisser la caisse »	caisse exclusive : objets et icônes présents, mais jamais achetée (aucun produit créé, T-255 pas passé) : hors de la V1
 ShopLock	non	exclu	Cantin 11/12 : « il faut désactiver en prod et en V1 candidate le lock »	verrou de la boutique du joueur (invite E, tuile Lock, remote LockShop) : retiré de la V1 et de la PROD
 ShopLockButton	non	exclu	Cantin 11/12 : « il faut désactiver en prod et en V1 candidate le lock »	bouton rouge et étiquette « LOCK » du verrou de la boutique : retirés avec le verrou
 #
@@ -65,7 +66,6 @@ WeeklyNoPrivate	non	ouverte	plan 3.2 et 3.6 question 10	tableau : oui ; son test
 # --- Boutique Robux (Cantin 07/12) ---
 RobuxShop	oui	condition	Cantin 07/12 ; plan 3.2	interface ouverte avec les offres du jour J ; dans Studio les achats sont des achats de test (permis, aucun Robux pris) ; dans le DEV publié aucun achat n'aboutit tant que V1CandidatePurchases reste coupé
 V1CandidatePurchases	non	outil	chef code et Cantin 07/12 ; Config/ProductIds	RAISON TECHNIQUE : soupape de séance, pas une fonction du jeu (true partout dans le fichier = comme avant) ; dans le profil elle coupe les vrais achats ; achats Robux pendant une séance candidate : dans Studio, PERMIS (achats de test : aucun Robux pris, ProcessReceipt appelé ; Cantin 07/12 : « on peut tester les achats sans vraiment acheter ») ; dans le DEV publié, V0 coupés (comme sur le jeu TEST : la boutique s'ouvre avec les offres du jour J, chaque carte dit « Not available in test », aucune fenêtre d'achat, aucun reçu accordé), à permettre seulement sur décision explicite de Cantin (clé Feature_V1CandidatePurchases = true du jeu DEV) ; un client du DEV publié qui n'a pas encore reçu l'état du serveur n'ouvre aucun achat
-RobuxCrate	oui	condition	Cantin 07/12 ; plan 3.2	caisse exclusive visible, « Soon » tant que ses produits manquent (Crate1, Crate3, Crate10 à l'Id 0)
 ServerLuck	oui	condition	Cantin 07/12 ; plan 3.2	Server Luck visible, « Soon » tant que ses produits manquent (ServerLuck2, 4 et 8 à l'Id 0)
 UnboxBoxClimb	oui	condition	plan 3.2	ne sert qu'à la caisse exclusive : suit RobuxCrate
 ExclusiveShowcase	oui	condition	plan 3.2	socle de la caisse exclusive du hub : suit RobuxCrate
