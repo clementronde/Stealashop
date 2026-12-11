@@ -133,6 +133,9 @@
 --     dedans (le point d'attente fait qu'il n'y a d'habitude plus personne ; une reconstruction forcée,
 --     WindowService.Rebuild ou départ du propriétaire, sort même un voleur chargé) ; la fenêtre de vol se ferme.
 -- Le passage du propriétaire reste côté client (PlotDoorController).
+-- Cantin 11/12 (Features.ShopGlassExitThrough / …Dev) : ces deux sorties ne téléportent plus (sauf boutique verrouillée) ;
+-- le non-propriétaire resté dedans porte intacte sort à pied à travers la vitre (Shared/ShopGlassExit,
+-- ShopGlassExitController). La sortie du joueur interdit ne change pas.
 --
 -- Alerte d'intrusion (vague 33, Cantin, 2026-11-13) : la victime est prévenue dès qu'on casse sa porte
 -- ou qu'on entre chez elle pour voler, plus seulement à la prise d'un objet. Intrus d'une boutique dont
@@ -597,6 +600,20 @@ end
 -- cassée) = Shared/ShopInside : dans Bounds et, sous Features.ShopInsideBackWall / …Dev, devant le mur du fond posé.
 -- `inside` (Bounds seul) reste pour le dépôt chez soi.
 local ShopInside = require(Shared.ShopInside)
+-- Cantin 11/12 (Features.ShopGlassExitThrough / …Dev, Shared/ShopGlassExit) : allumé, le non-propriétaire resté dans une
+-- boutique à la porte intacte sort à pied à travers la vitre (ShopGlassExitController) : ni la sortie « porte intacte »
+-- ni celle de la reconstruction ne le téléportent plus, sauf boutique verrouillée (grille) ; le joueur interdit sort comme
+-- avant. Protégé : module absent (faux arbre d'un banc) = éteint, comme avant.
+local GlassExit: any = (function(): any
+	local module = Shared:FindFirstChild("ShopGlassExit")
+	local ok, result = pcall(function(): any
+		return if module ~= nil and module:IsA("ModuleScript") then (require :: any)(module) else nil
+	end)
+	return if ok and type(result) == "table" and type(result.LetsWalkOut) == "function" then result else nil
+end)()
+local function glassExitWalks(plot: Model): boolean
+	return GlassExit ~= nil and GlassExit.LetsWalkOut(plot, Workspace:GetServerTimeNow()) == true
+end
 -- Cantin 29/11 (bug 4, Config/Weight.HugeSize) : un gros objet posé au sol se vole à la distance de sa boîte
 -- (Shared/HugeItems.GrabDistance) ; protégé : absent (faux arbre d'un banc) ou coupé, à son pied comme avant.
 local HugeItems: any = (function(): any
@@ -1147,7 +1164,7 @@ local function ejectStep()
 		-- Parcelle libre comprise : ses murs et sa porte sont solides pour tous, on y serait enfermé.
 		local owner = PlotService.GetOwner(plot)
 		local windowId = WindowService.GetWindowId(plot)
-		if shops[plot] == nil and windowId ~= nil and not WindowService.IsBroken(windowId) and (intactDoorEject() or ShopInside.Enabled()) then
+		if shops[plot] == nil and windowId ~= nil and not WindowService.IsBroken(windowId) and (intactDoorEject() or ShopInside.Enabled()) and not glassExitWalks(plot) then
 			for _, player in ejectFrom(plot, owner) do
 				notice(player, "NotYourShop", MESSAGES.NotYourShop)
 				log(`{player.Name} sorti de {plot.Name} : porte intacte, ce n'est pas sa boutique`)
@@ -2253,6 +2270,9 @@ local function onRebuilt(_windowId: string, model: Model)
 	local shop = shops[model]
 	if shop then
 		closeShop(shop, "porte reconstruite")
+	end
+	if glassExitWalks(model) then
+		return -- Cantin 11/12 : ceux qui sont dedans sortent à pied à travers la vitre (le joueur interdit : ejectStep)
 	end
 	for _, player in ejectFrom(model, PlotService.GetOwner(model)) do
 		notify(player, MESSAGES.DoorBack, "Alert")

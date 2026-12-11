@@ -2457,6 +2457,17 @@ local Features = {
 	-- serveur) ; le message du serveur reste. Lu à chaque coup. Interrupteur PROD : false (règle C2) ; false = comme avant.
 	RefusedHitNoFx = false,
 	RefusedHitNoFxDev = true,
+	-- Cantin, 11/12 (jeu public) : la vitre revenue (porte PlotDoor/Window intacte) d'une boutique de joueur se traverse
+	-- de l'intérieur vers l'extérieur seulement (Shared/ShopGlassExit). Un non-propriétaire dans la boutique (Shared/ShopInside,
+	-- derrière le plan de la vitre) la traverse en sortant (collision coupée sur son seul client, ShopGlassExitController,
+	-- comme le passage du propriétaire) ; une fois sorti (ShopGlassExit.ExitMargin studs devant la vitre), elle redevient
+	-- solide pour lui ; de dehors, rien ne change. Le serveur ne le téléporte plus devant la porte (PvPService : sortie
+	-- « porte intacte » et sortie à la reconstruction). Restent : le joueur interdit de cette boutique (RobCooldown) et la
+	-- boutique verrouillée (grille du verrou) : sortie par le serveur comme avant, aucune traversée. Vitre cassée : rien ne
+	-- change. Interrupteur PROD (partout) : false (règle C2 : pas encore de test humain) ; false = exactement comme avant.
+	ShopGlassExitThrough = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ShopGlassExitThroughDev = true,
 }
 
 export type Features = typeof(Features)
