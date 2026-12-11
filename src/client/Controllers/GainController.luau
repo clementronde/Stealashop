@@ -912,8 +912,9 @@ end
 -- Rythme du tapis (Cantin, 08/12 ; Config/TreadmillFX.Rhythm, TreadmillRhythmController)
 ------------------------------------------------------------------------------
 
-local rhythmVoices = 0 -- copies du son du rythme en cours (au plus Rhythm.Sound.MaxVoices)
-local rhythmSoundAt = -math.huge -- dernier son du rythme (au plus un toutes les Rhythm.Sound.MinGap s)
+-- 11/12 : état du son du rythme dans une table (limite de 200 registres du module) : voices = copies du son en cours (au plus
+-- Rhythm.Sound.MaxVoices), at = dernier son du rythme (au plus un toutes les Rhythm.Sound.MinGap s).
+local rhythmSoundState = { voices = 0, at = -math.huge }
 local rhythmTemplate: Sound? = nil
 local rhythmTemplateLooked = false
 
@@ -942,22 +943,22 @@ local function rhythmSound()
 		return
 	end
 	local now = os.clock()
-	if rhythmVoices >= spec.MaxVoices or now - rhythmSoundAt < spec.MinGap then
+	if rhythmSoundState.voices >= spec.MaxVoices or now - rhythmSoundState.at < spec.MinGap then
 		return
 	end
-	rhythmSoundAt = now
+	rhythmSoundState.at = now
 	local sound = template:Clone()
 	sound.Volume = template.Volume * spec.VolumeScale
 	sound.PlaybackSpeed = template.PlaybackSpeed * (1 + (random:NextNumber() * 2 - 1) * spec.PitchJitter)
 	sound.Parent = game:GetService("SoundService")
-	rhythmVoices += 1
+	rhythmSoundState.voices += 1
 	local done = false
 	local function finish()
 		if done then
 			return
 		end
 		done = true
-		rhythmVoices -= 1
+		rhythmSoundState.voices -= 1
 		sound:Destroy()
 	end
 	sound.Ended:Once(finish)
@@ -979,9 +980,10 @@ end
 
 -- Cantin (11/12) : pops du rythme éparpillés autour du joueur comme a480 (Features.TreadmillPopsScatter / TreadmillPopsScatterDev,
 -- lu à chaque apparition ; placement : Config/TreadmillFX.GainPops, Shared/GainPops.Pick). Modules absents : coupé.
-local SCATTER: any = if treadmillFx and GainPops and type(treadmillFx.GainPops) == "table" then treadmillFx.GainPops else nil
-local function scatterOn(): boolean
-	if SCATTER == nil or LiveFeatures == nil then
+-- 11/12 : une seule locale (limite de 200 registres du module)
+local Scatter: any = { spec = if treadmillFx and GainPops and type(treadmillFx.GainPops) == "table" then treadmillFx.GainPops else nil }
+function Scatter.on(): boolean
+	if Scatter.spec == nil or LiveFeatures == nil then
 		return false
 	end
 	local ok, on = pcall(LiveFeatures.On, "TreadmillPopsScatter")
@@ -1014,8 +1016,8 @@ function GainController.RhythmPop(text: string, lateral: number): boolean
 	-- place d'a480 (25/11) : décalage du monde tiré autour du joueur par GainPops.Pick (réglages de TreadmillFX.GainPops,
 	-- écart avec les apparitions encore visibles) ; Above, Left et la colonne ne servent plus. Coupé : comme avant.
 	local world = Vector3.zero
-	if scatterOn() then
-		world = GainPops.Pick(random, livePops(), SCATTER)
+	if Scatter.on() then
+		world = GainPops.Pick(random, livePops(), Scatter.spec)
 		table.insert(pops, { offset = world, untilAt = os.clock() + spec.Life })
 		base = Vector3.zero
 	end

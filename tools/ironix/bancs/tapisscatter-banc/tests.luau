@@ -143,11 +143,11 @@ local function body(src, header)
 	return string.sub(src, i, j)
 end
 local pop = body(gc, "function GainController.RhythmPop(") or ""
-local on = body(gc, "local function scatterOn(): boolean") or ""
+local on = body(gc, "function Scatter.on(): boolean") or ""
 check(string.find(on, 'pcall(LiveFeatures.On, "TreadmillPopsScatter")', 1, true) ~= nil, "interrupteur lu à chaque apparition (LiveFeatures.On)")
-check(string.find(gc, "local SCATTER: any = if treadmillFx and GainPops and type(treadmillFx.GainPops) == \"table\" then treadmillFx.GainPops else nil", 1, true) ~= nil, "placement : réglages de TreadmillFX.GainPops, même si GainPops est coupé")
-local ifAt = string.find(pop, "if scatterOn() then", 1, true)
-local pickAt = string.find(pop, "world = GainPops.Pick(random, livePops(), SCATTER)", 1, true)
+check(string.find(gc, "local Scatter: any = { spec = if treadmillFx and GainPops and type(treadmillFx.GainPops) == \"table\" then treadmillFx.GainPops else nil }", 1, true) ~= nil, "placement : réglages de TreadmillFX.GainPops, même si GainPops est coupé")
+local ifAt = string.find(pop, "if Scatter.on() then", 1, true)
+local pickAt = string.find(pop, "world = GainPops.Pick(random, livePops(), Scatter.spec)", 1, true)
 local keepAt = string.find(pop, "table.insert(pops, { offset = world, untilAt = os.clock() + spec.Life })", 1, true)
 check(ifAt ~= nil and pickAt ~= nil and keepAt ~= nil and ifAt < pickAt and pickAt < keepAt, "allumé : place tirée par GainPops.Pick, gardée pour l'écart des suivantes")
 check(string.find(pop, "billboard.StudsOffsetWorldSpace = world", 1, true) ~= nil, "allumé : décalage du monde autour du HumanoidRootPart")

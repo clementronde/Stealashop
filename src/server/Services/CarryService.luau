@@ -632,10 +632,13 @@ local function itemLabel(itemId: string, mutation: Mutations.Mutation?, income: 
 	local kg = ItemWeight.Sanitize(weight)
 	fill(gui, WeightConfig.Field, if kg then ItemWeight.Format(kg) else nil)
 	-- L-755 : repli du code si BB_Carry n'a pas de Weight (Carry/WeightLabel, chargé ici : absent d'un faux arbre de banc = rien, jamais d'erreur).
-	local okLabel, weightLabel = pcall(function(): any
-		return require((script.Parent :: any).Carry.WeightLabel)
-	end)
-	if okLabel then
+	local carryFolder = script.Parent:FindFirstChild("Carry")
+	local labelModule: any = if carryFolder then carryFolder:FindFirstChild("WeightLabel") else nil
+	local okLabel, weightLabel = false, nil :: any
+	if labelModule and labelModule:IsA("ModuleScript") then
+		okLabel, weightLabel = pcall(require, labelModule)
+	end
+	if okLabel and weightLabel then
 		weightLabel.Add(gui, if kg then ItemWeight.Format(kg) else nil)
 	end
 	return gui

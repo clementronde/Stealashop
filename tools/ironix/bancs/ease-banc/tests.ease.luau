@@ -30,7 +30,7 @@ local ON = SCENARIO_ON == true
 local label = if ON then "allumé" else "coupé"
 local HUB = Balance.Stats.HubRealSpeedScale
 local SAFE = Balance.SafeZoneSpeed.WalkSpeed
-local MAX = Balance.Stats.MaxWalkSpeed * HUB * 1.7
+local MAX = Balance.Stats.MaxWalkSpeed * HUB * Balance.Stats.CorridorSpeedScale -- 11/12 : facteur lu (1,4 depuis le 11/12)
 local DUR = Balance.StoreSpeedCap.EaseSeconds
 local IN_T = Vector3.new(150, 3, 62)
 local OUT_T = Vector3.new(150, 3, 20)

@@ -382,8 +382,8 @@ local ItemRobuxOffers: { ItemRobuxOffer } = {
 	{ Key = "TrailLava", Kind = "Trail", ItemId = "Lava", Id = 0, Price = 199, Ready = true },
 	{ Key = "TrailHyperspace", Kind = "Trail", ItemId = "Hyperspace", Id = 0, Price = 199, Ready = true },
 	{ Key = "TrailGalaxyTrail", Kind = "Trail", ItemId = "GalaxyTrail", Id = 0, Price = 299, Ready = true },
-	{ Key = "TrailPhoenix", Kind = "Trail", ItemId = "Phoenix", Id = 0, Price = 299, Ready = true },
-	{ Key = "TrailBlackHole", Kind = "Trail", ItemId = "BlackHole", Id = 0, Price = 299, Ready = true },
+	{ Key = "TrailPhoenix", Kind = "Trail", ItemId = "Phoenix", Id = 0, Price = 399, Ready = true }, -- Cantin 11/12 : 399 (était 299, benchmark)
+	{ Key = "TrailBlackHole", Kind = "Trail", ItemId = "BlackHole", Id = 0, Price = 499, Ready = true }, -- Cantin 11/12 : 499 (était 299, benchmark)
 }
 local ItemRobuxByItem: { [string]: ItemRobuxOffer } = {}
 for _, offer in ItemRobuxOffers do

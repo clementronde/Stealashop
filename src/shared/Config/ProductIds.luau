@@ -126,34 +126,34 @@ local Dev: { [string]: number } = {
 	-- L-440 (Features.CosmeticRobuxBuy ; Config/Monetization.ItemRobux) : un produit développeur par arme et par trail,
 	-- clé Weapon<Id de Config/Tools> ou Trail<Id de Config/Cosmetics> (L-687 : pas les 7 premiers rangs de chaque
 	-- famille, jamais vendus en Robux). Pas encore créés (au nom du groupe) : « Soon ».
-	WeaponCrowbar = 0,
-	WeaponShovel = 0,
-	WeaponCactusClub = 0,
-	WeaponPickaxe = 0,
-	WeaponShipOar = 0,
-	WeaponHammer = 0,
-	WeaponAnchor = 0,
-	WeaponIcePick = 0,
-	WeaponSledgehammer = 0,
-	WeaponFireAxe = 0,
-	WeaponObsidianAxe = 0,
-	WeaponAngleGrinder = 0,
-	WeaponChainsaw = 0,
-	WeaponMagmaHammer = 0,
-	TrailWind = 0,
-	TrailSnow = 0,
-	TrailFootprints = 0,
-	TrailCandyCane = 0,
-	TrailAurora = 0,
-	TrailTurbo = 0,
-	TrailLightningTrail = 0,
-	TrailRainbow = 0,
-	TrailComet = 0,
-	TrailLava = 0,
-	TrailHyperspace = 0,
-	TrailGalaxyTrail = 0,
-	TrailPhoenix = 0,
-	TrailBlackHole = 0,
+	WeaponCrowbar = 3743216807, -- 11/12 : créé par Open Cloud (DEV)
+	WeaponShovel = 3743216944, -- 11/12 : créé par Open Cloud (DEV)
+	WeaponCactusClub = 3743216976, -- 11/12 : créé par Open Cloud (DEV)
+	WeaponPickaxe = 3743217004, -- 11/12 : créé par Open Cloud (DEV)
+	WeaponShipOar = 3743217181, -- 11/12 : créé par Open Cloud (DEV)
+	WeaponHammer = 3743217211, -- 11/12 : créé par Open Cloud (DEV)
+	WeaponAnchor = 3743217232, -- 11/12 : créé par Open Cloud (DEV)
+	WeaponIcePick = 3743217262, -- 11/12 : créé par Open Cloud (DEV)
+	WeaponSledgehammer = 3743217447, -- 11/12 : créé par Open Cloud (DEV)
+	WeaponFireAxe = 3743217471, -- 11/12 : créé par Open Cloud (DEV)
+	WeaponObsidianAxe = 3743217499, -- 11/12 : créé par Open Cloud (DEV)
+	WeaponAngleGrinder = 3743217523, -- 11/12 : créé par Open Cloud (DEV)
+	WeaponChainsaw = 3743217690, -- 11/12 : créé par Open Cloud (DEV)
+	WeaponMagmaHammer = 3743217714, -- 11/12 : créé par Open Cloud (DEV)
+	TrailWind = 3743217736, -- 11/12 : créé par Open Cloud (DEV)
+	TrailSnow = 3743217760, -- 11/12 : créé par Open Cloud (DEV)
+	TrailFootprints = 3743217942, -- 11/12 : créé par Open Cloud (DEV)
+	TrailCandyCane = 3743217967, -- 11/12 : créé par Open Cloud (DEV)
+	TrailAurora = 3743217990, -- 11/12 : créé par Open Cloud (DEV)
+	TrailTurbo = 3743218011, -- 11/12 : créé par Open Cloud (DEV)
+	TrailLightningTrail = 3743218163, -- 11/12 : créé par Open Cloud (DEV)
+	TrailRainbow = 3743218182, -- 11/12 : créé par Open Cloud (DEV)
+	TrailComet = 3743218198, -- 11/12 : créé par Open Cloud (DEV)
+	TrailLava = 3743218218, -- 11/12 : créé par Open Cloud (DEV)
+	TrailHyperspace = 3743218394, -- 11/12 : créé par Open Cloud (DEV)
+	TrailGalaxyTrail = 3743218419, -- 11/12 : créé par Open Cloud (DEV)
+	TrailPhoenix = 3743218448, -- 11/12 : créé par Open Cloud (DEV)
+	TrailBlackHole = 3743218481, -- 11/12 : créé par Open Cloud (DEV)
 }
 
 local function currentGameId(): number?

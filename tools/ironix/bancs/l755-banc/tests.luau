@@ -68,7 +68,7 @@ check(count == 1, "un seul Weight")
 section("4. cablage CarryService")
 local src = SOURCES["server/Services/CarryService.luau"]
 check(string.find(src, "weightLabel.Add(gui", 1, true) ~= nil, "itemLabel appelle WeightLabel.Add")
-check(string.find(src, "Carry.WeightLabel", 1, true) ~= nil, "module charge")
+check(string.find(src, 'FindFirstChild("WeightLabel")', 1, true) ~= nil, "module charge")
 
 print(string.format("%d vérification(s), %d échec(s)", CHECKS, FAILS))
 if FAILS > 0 then
