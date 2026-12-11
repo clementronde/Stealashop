@@ -2325,6 +2325,11 @@ local Features = {
 	PlayerTitles = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	PlayerTitlesDev = true,
+	-- Cantin 11/12 : dézoomer plus loin (Player.CameraMaxZoomDistance = Config/Camera.MaxZoomDistance, CameraZoomController).
+	-- Interrupteur PROD : false (règle C2 : pas encore de test humain) ; false = valeur de StarterPlayer comme avant.
+	CameraZoomOut = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	CameraZoomOutDev = true,
 }
 
 export type Features = typeof(Features)
