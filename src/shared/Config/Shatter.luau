@@ -267,6 +267,10 @@ local Shatter = {
 		MinFactor = 0.2, -- bornes du facteur « largeur de la vitre / ReferenceWidth »
 		MaxFactor = 1.3,
 		MinDistance = 80, -- MaxDistance de la copie : jamais en dessous
+		-- Cantin 11/12 (Features.PlotHPBarBig) : la barre des boutiques des joueurs (pas celle des magasins PNJ) est affichée
+		-- 2 fois plus grande, en largeur et en hauteur : « on la met 2 fois plus grande ». Le haut de la barre reste où Clément
+		-- l'a calé (sous la plaque « SHOP N », L-712) : la hauteur gagnée s'ajoute vers le bas, centre de la barre sur HealthBarPoint.
+		PlotBigFactor = 2,
 	},
 	-- L-610 (Clément, 03/12 ; Features.GlassHealthBar / …Dev) : barre de vie BB_GlassHealth des boutiques de joueurs
 	-- (WindowController), à la place de BB_WindowHP (repli). Valeurs de la ligne de liaison.

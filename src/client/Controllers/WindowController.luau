@@ -458,6 +458,10 @@ local function makeBillboard(entry: Entry)
 		if width then
 			HPBarScale.apply(gui, width)
 		end
+		-- Cantin 11/12 : boutique de joueur seulement, 2 fois plus grande (Features.PlotHPBarBig) ; magasins PNJ inchangés.
+		if entry.IsPlot then
+			HPBarScale.plotBig(gui)
+		end
 		local fill = Find.path(gui, "Fill")
 		local label = Find.path(gui, "Label")
 		if fill and fill:IsA("GuiObject") then
