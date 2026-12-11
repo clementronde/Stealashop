@@ -1287,9 +1287,29 @@ end
 -- vague 76), sinon le bloc V0. Seul le modèle change : la rareté est la règle de jeu (prise, contenu).
 -- Vague 32 : étiquette à la rareté seule, attribut BoxRarity ; jamais d'ItemId, de Rarity d'objet ni de
 -- mutation sur le colis.
-local function makeBoxModel(slot: Slot, rarity: string): Model
+-- L-758 : `zone` (zone du colis : celle du rayon, ou du rayon d'événement) choisit BOX_Z<zone>_<Rareté> s'il existe.
+local function makeBoxModel(slot: Slot, rarity: string, zone: number?): Model
+	-- ce fichier sont à la limite des 200 variables locales : Shared/BoxModel est chargé ici, protégé (absent :
+	-- faux arbre d'un banc, BOX_<Rareté>).
+	local BoxModel: any = nil
+	local loaded, module = pcall(function(): any
+		return require(Shared.BoxModel)
+	end)
+	if loaded then
+		BoxModel = module
+	end
 	local model: Model? = nil
-	local template = boxTemplate(BOX_PREFIX .. rarity) or boxTemplate(BOX_PREFIX .. lookOf(rarity))
+	local template: Instance? = nil
+	local modelZone: number? = nil
+	if BoxModel then
+		local picked: Instance?, pickedZone: number? = BoxModel.Pick(boxTemplate, zone, rarity)
+		template, modelZone = picked, pickedZone
+	else
+		template = boxTemplate(BOX_PREFIX .. rarity)
+	end
+	if template == nil then
+		template = boxTemplate(BOX_PREFIX .. lookOf(rarity))
+	end
 	if template then
 		local clone = template:Clone() -- nil si le modèle n'est pas Archivable
 		if clone then
@@ -1325,6 +1345,9 @@ local function makeBoxModel(slot: Slot, rarity: string): Model
 	box:SetAttribute(SLOT_ID_ATTRIBUTE, slot.Id)
 	box:SetAttribute(SLOT_ATTRIBUTE, slot.Name)
 	box:SetAttribute(ShelfOpenState.BoxRarityAttribute, rarity)
+	if BoxModel and modelZone then
+		box:SetAttribute(BoxModel.ZoneAttribute, modelZone) -- le client prend le même modèle à l'ouverture
+	end
 	CollectionService:AddTag(box, SHELF_BOX_TAG)
 	local ok, label = pcall(CarryService.AttachBoxLabel, box, rarity, nil, nil)
 	if not ok then
@@ -1357,7 +1380,7 @@ end
 -- a530 (Cantin, 28/11) : l'objet d'un colis étiqueté est tiré dans la zone de l'étiquette (ShelfBox.Zone, reveal) ;
 -- étiquette éteinte ou zone pas plus haute : aucune, l'objet sort de la zone du rayon comme avant.
 local function placeBox(slot: Slot, rarity: string, from: Vector3?, boxZone: number?)
-	local model = makeBoxModel(slot, rarity)
+	local model = makeBoxModel(slot, rarity, boxZone or slot.Store.Zone)
 	local tagZone: number? = nil
 	if BoxZoneTag then
 		local shown = BoxZoneTag.Shown(boxZone, slot.Store.Zone)

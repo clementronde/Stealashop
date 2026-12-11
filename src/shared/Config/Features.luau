@@ -1390,6 +1390,12 @@ local Features = {
 	BoxZoneTag = true,
 	-- a517 : la même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
 	BoxZoneTagDev = true, -- a530 (Cantin, 28/11) : rallumé, l'objet est tiré dans la zone de l'étiquette
+	-- L-758 (BOX-001, Cantin 11/12) : colis propres à chaque zone : BOX_Z<n>_<Rareté> pris en premier (sur le rayon et à
+	-- l'ouverture), sinon BOX_<Rareté> (Shared/BoxModel). Interrupteur PROD (partout) : false (règle C2, pas encore de test
+	-- humain) ; false = BOX_<Rareté> comme avant.
+	BoxPerZone = false,
+	-- L-758 : la même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
+	BoxPerZoneDev = true,
 	-- a527 (Cantin, 28/11, pour une vidéo) : commande d'admin ForceNextUnbox (Config/Admin, AdminService) : l'admin choisit
 	-- l'objet, le poids et la mutation de SON prochain colis de rayon (StoreHeistService.SetAdminContentOverride, avant
 	-- l'accroche du tuto) ; toute l'ouverture normale se joue. Interrupteur PROD (partout) : false ; false = commande refusée.
