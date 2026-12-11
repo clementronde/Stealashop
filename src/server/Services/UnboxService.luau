@@ -484,7 +484,12 @@ end
 -- Cantin 29/11 (bug 4, Weight.HugeSize) : à portée d'un objet posé dont le pied est en `position` : distance de prise
 -- de HugeItems (gros objet : à sa boîte ; petit : à son pied). Coupé, ou sans modèle : inReach, comme avant.
 local function reachesItem(player: Player, position: Vector3, model: Model?): boolean
-	if not hugeOn() then
+	-- Cantin 11/12 (Features.BigItemPrompt) : la prise à la boîte vaut aussi sans HugeSize (HugeItems.GrabOn).
+	local grabOn: any = if HugeItems ~= nil then HugeItems.GrabOn else nil
+	local okGrab, grab = pcall(function(): any
+		return grabOn()
+	end)
+	if not hugeOn() and not (okGrab and grab == true) then
 		return inReach(player, position)
 	end
 	local root = rootOf(player)

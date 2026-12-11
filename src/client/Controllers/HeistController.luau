@@ -69,6 +69,16 @@ local Rarities = require(Shared:WaitForChild("Config"):WaitForChild("Rarities"))
 local Items = require(Shared:WaitForChild("Config"):WaitForChild("Items"))
 local Mutations = require(Shared:WaitForChild("Config"):WaitForChild("Mutations"))
 local ShelfOpenState = require(Shared:WaitForChild("ShelfOpenState"))
+-- Cantin 11/12 (Features.BigItemPrompt) : invite d'un objet sorti énorme à portée de main (Shared/BigItemPrompt) ;
+-- protégé : absent ou coupé, sur sa pièce principale comme avant.
+local BigItemPrompt: any = (function(): any
+	local found = Shared:FindFirstChild("BigItemPrompt")
+	if found == nil then
+		return nil
+	end
+	local ok, module = pcall(require, found :: any)
+	return if ok and type(module) == "table" then module else nil
+end)()
 
 -- Ce que ce contrôleur utilise d'AnimationController (a09).
 type AnimationApi = {
@@ -473,7 +483,10 @@ local function addItemPrompt(instance: Instance)
 		Net.Client.GrabItem:Fire(slotId, "End") -- fin du maintien
 		playGrab()
 	end)
-	prompt.Parent = anchor
+	-- Cantin 11/12 (Features.BigItemPrompt) : objet énorme, invite au point de sa boîte le plus proche du perso (le
+	-- serveur mesure la même distance, StoreHeistService.reachRefusal) ; sinon sur sa pièce principale comme avant.
+	local point = if BigItemPrompt then BigItemPrompt.Attach(prompt, item, anchor) else nil
+	prompt.Parent = point or anchor
 	itemPrompts[item] = prompt
 	-- a264 : invite rallumée dès la pose, sans attendre le prochain tour de REFRESH_INTERVAL.
 	itemLandedConnections[item] = item:GetAttributeChangedSignal(LANDED_ATTRIBUTE):Connect(refreshItems)

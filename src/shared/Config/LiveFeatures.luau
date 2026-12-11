@@ -197,6 +197,8 @@ local LiveFeatures = {
 		StealSaveVictimFirstDev = true,
 		PromiseFixes = true, -- 11/12 : Shared/PromiseFixes.On, à chaque reçu Robux, réclamation, rangement d'objet et fin de portage (serveur seulement)
 		PromiseFixesDev = true,
+		BigItemPrompt = true, -- Cantin 11/12 : Shared/BigItemPrompt.On, à chaque prise (serveur) et à chaque invite (client)
+		BigItemPromptDev = true,
 	} ::{ [string]: boolean },
 	-- Qui peut se servir de la commande d'admin : la même règle que le panneau admin (AdminService.IsAdmin, réglée
 	-- dans Config/Admin : tout le monde en Studio, Admin.UserIds, rang Admin.MinGroupRank du groupe du studio) ; pas

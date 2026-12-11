@@ -58,6 +58,15 @@ local HugeItems: any = (function(): any
 	local ok, module = pcall(require, found :: any)
 	return if ok and type(module) == "table" and type(module.FollowPoint) == "function" then module else nil
 end)()
+-- Cantin 11/12 (Features.BigItemPrompt) : Shared/BigItemPrompt, protégé (absent ou coupé : comme avant).
+local BigItemPrompt: any = (function(): any
+	local found = Shared:FindFirstChild("BigItemPrompt")
+	if found == nil then
+		return nil
+	end
+	local ok, module = pcall(require, found :: any)
+	return if ok and type(module) == "table" then module else nil
+end)()
 local MarkerSounds = require(Shared:WaitForChild("Anim"):WaitForChild("MarkerSounds"))
 
 -- Ce que ce contrôleur utilise d'AnimationController (a09).
@@ -368,7 +377,12 @@ local function trackDrop(instance: Instance)
 	-- Cantin 28/11, variante A (Weight.HugeSize) : invite au pivot du modèle (au sol, contrat 10.1), pas au centre de sa
 	-- pièce principale, à 200 studs de haut pour un objet de 10 000 kg (hors de MaxActivationDistance). Échec : la pièce.
 	local holder: Instance = part
-	if HUGE_SIZE then
+	-- Cantin 11/12 (Features.BigItemPrompt) : objet énorme (même sans HugeSize), invite au point de sa boîte le plus proche
+	-- du perso, boîte relue pendant la chute (pluie d'objets) ; sinon à sa place d'avant (pivot avec HugeSize, pièce sinon).
+	local big = if BigItemPrompt then BigItemPrompt.Attach(prompt, model, part, if HUGE_SIZE then model:GetPivot().Position else nil) else nil
+	if big then
+		holder = big
+	elseif HUGE_SIZE then
 		pcall(function()
 			local point = Instance.new("Attachment")
 			point.Name = `{PROMPT_NAME}Point`
