@@ -73,6 +73,10 @@
 --                                      et MemoryStore) ; admins de Admin.UserIds seulement ; Features.AdminAbuse / …Dev.
 --                                      Permise en PROD (le service décide) ; toujours dans le journal (AdminLog_v1 en PROD
 --                                      réelle, sortie ailleurs), même sans AdminProdSafety
+--   Announce (11/12, Cantin)           text = message, value = secondes (facultatif) ; arrive par le remote AdminAnnounce
+--                                      (texte long) : AdminAnnounceService.Command, filtré puis montré à TOUS les joueurs de
+--                                      TOUS les serveurs ; admins de Admin.UserIds seulement ; Features.AdminAnnounce / …Dev.
+--                                      Permise en PROD, toujours au journal, comme AdminAbuse
 --
 -- Crochets Studio : écouter des attributs du Workspace ne vaut qu'en Studio (en-têtes de ces services) ; les
 -- commandes qui en dépendent sont StudioOnly. Les ouvrir en ligne : une ligne par service, à décider.
@@ -291,6 +295,9 @@ end
 local function prodAllows(commandId: string, text: string?): boolean
 	if commandId == "AdminAbuse" then
 		return true -- 11/12 : jeu public, AdminAbuseService décide (interrupteur, admins de la liste)
+	end
+	if commandId == "Announce" then
+		return true -- 11/12 : annonces des admins, AdminAnnounceService décide (interrupteur, admins de la liste)
 	end
 	if PROD_ALLOWED[commandId] ~= true then
 		return false
@@ -1005,6 +1012,18 @@ handlers.AdminAbuse = function(call: Call): (boolean, string)
 	return service.Command(call.admin, nonEmpty(call.text), call.value, nonEmpty(call.text2))
 end
 
+-- 11/12 (annonces des admins) : AdminAnnounceService, cherché à l'appel (absent d'un faux arbre de banc : commande refusée).
+handlers.Announce = function(call: Call): (boolean, string)
+	local module = script.Parent:FindFirstChild("AdminAnnounceService")
+	local ok, service = pcall(function(): any
+		return if module ~= nil then (require :: any)(module) else nil
+	end)
+	if not ok or type(service) ~= "table" then
+		return false, "Announcements unavailable."
+	end
+	return service.Command(call.admin, call.text, call.value)
+end
+
 handlers.Teleport = function(call: Call): (boolean, string)
 	local zone = call.value
 	if not isInt(zone, 0, #Zones) then
@@ -1197,7 +1216,7 @@ function AdminService.Run(admin: Player, commandId: string, target: Player?, val
 		env, prodRules = envState()
 	end
 	-- 11/12 (admin abuse) : chaque AdminAbuse va dans le journal, même sans AdminProdSafety (AdminLog_v1 en PROD réelle).
-	local logged = prodRules or commandId == "AdminAbuse"
+	local logged = prodRules or commandId == "AdminAbuse" or commandId == "Announce" -- 11/12 : annonces aussi
 	if logged and env == "" then
 		env = envState()
 	end
@@ -1265,6 +1284,13 @@ function AdminService.Init()
 	Net.Server.AdminCommand:Connect(function(player: Player, commandId: string, target: Player?, value: number?, text: string?, text2: string?)
 		AdminService.Run(player, commandId, target, value, text, text2)
 	end)
+	-- 11/12 (Cantin, Features.AdminAnnounce) : SEND TO ALL SERVERS, texte long ; la commande Announce comme les autres.
+	local announceRemote = (Net.Server :: any).AdminAnnounce -- absent d'un faux Net de banc : rien
+	if announceRemote ~= nil then
+		announceRemote:Connect(function(player: Player, text: string, seconds: number?)
+			AdminService.Run(player, "Announce", nil, seconds, text)
+		end)
+	end
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		groupRanks[player] = nil

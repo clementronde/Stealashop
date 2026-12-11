@@ -2442,6 +2442,14 @@ local Features = {
 	AdminAbuse = true,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AdminAbuseDev = true,
+	-- Cantin (11/12, jeu public) : annonces des admins, onglet ANNOUNCE du panneau admin (AdminController) : un message
+	-- (150 caractères, filtré par Roblox) montré à tous les joueurs de TOUS les serveurs, en haut de l'écran, au-dessus de
+	-- toutes les UI, pendant 3 à 30 s (AdminAnnounceService : MessagingService ; Config/AdminAnnounce ;
+	-- AdminAnnouncementController). Lu à chaque appel. Allumé partout (règle DEV = PROD de Cantin, 11/12) ; false =
+	-- commande refusée, onglet caché, aucun message montré.
+	AdminAnnounce = true,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AdminAnnounceDev = true,
 }
 
 export type Features = typeof(Features)

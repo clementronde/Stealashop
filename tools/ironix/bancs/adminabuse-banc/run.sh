@@ -49,7 +49,7 @@ chk "AdminService : AdminAbuseService.Command appelé" server/Services/AdminServ
 chk "AdminService : AdminAbuse permise en PROD (le service décide)" server/Services/AdminService.luau 'if commandId == "AdminAbuse" then'
 chk "AdminService : AdminAbuse toujours au journal" server/Services/AdminService.luau 'local logged = prodRules or commandId == "AdminAbuse"'
 chk "Config/Admin : commande AdminAbuse" shared/Config/Admin.luau 'Id = "AdminAbuse", Section = "AdminAbuse", Target = false'
-chk "Features : AdminAbuse = false (PROD)" shared/Config/Features.luau '^	AdminAbuse = false,'
+chk "Features : AdminAbuse = true (DEV = PROD, Cantin 11/12)" shared/Config/Features.luau '^	AdminAbuse = true,'
 chk "Features : AdminAbuseDev = true (DEV)" shared/Config/Features.luau '^	AdminAbuseDev = true,'
 chk "Contract/UI : AdminAbuseSection.LaunchAllButton" shared/Contract/UI.luau 'Path = "AdminAbuseSection.LaunchAllButton"'
 chk "Contract/UI : AdminAbuseSection.StopAllButton" shared/Contract/UI.luau 'Path = "AdminAbuseSection.StopAllButton"'

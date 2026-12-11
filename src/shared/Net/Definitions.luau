@@ -1200,6 +1200,33 @@ local List: { RemoteDef } = {
 			{ Name = "message", Kind = "string", Max = MAX_MESSAGE_LENGTH },
 		},
 	},
+	{
+		-- Cantin (11/12, Features.AdminAnnounce) : SEND TO ALL SERVERS de la section ANNOUNCE du panneau admin
+		-- (AdminController). Passe par AdminService.Run comme la commande Announce de Config/Admin (admin, journal, réponse
+		-- AdminResult) ; un remote à part parce que le texte d'AdminCommand est un Id (64 octets). Max = 4 octets ×
+		-- Config/AdminAnnounce.MaxLength (150 caractères UTF-8) ; seconds facultatif (DefaultSeconds). AdminAnnounceService
+		-- nettoie, mesure en caractères, borne la durée, limite le débit par admin et filtre (TextService).
+		Name = "AdminAnnounce",
+		Direction = "ClientToServer",
+		Reliable = true,
+		Args = {
+			{ Name = "text", Kind = "string", Min = 1, Max = 600 },
+			{ Name = "seconds", Kind = "number", Min = 0, Max = 1000, Optional = true },
+		},
+		RatePerSecond = 1, -- V0 proposé (Cantin, 11/12), absent du doc
+	},
+	{
+		-- Cantin (11/12, Features.AdminAnnounce) : annonce d'un admin (texte déjà filtré), à tous les joueurs du serveur ;
+		-- seconds = temps d'affichage qui reste. AdminAnnouncementController la montre en haut de l'écran, au-dessus de
+		-- toutes les UI ; la nouvelle remplace l'ancienne.
+		Name = "AdminAnnouncement",
+		Direction = "ServerToClient",
+		Reliable = true,
+		Args = {
+			{ Name = "text", Kind = "string", Max = 600 },
+			{ Name = "seconds", Kind = "number", Min = 0, Max = 60 },
+		},
+	},
 }
 
 -- a486 (économie « B/T ») : avec la table 2 de l'économie, la borne de `value` du remote AdminCommand suit

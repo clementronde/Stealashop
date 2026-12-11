@@ -2077,4 +2077,31 @@ table.insert(UI.Screens, {
 		{ Path = "Effect", Class = "TextLabel" },
 	} :: { Element },
 })
+
+-- 11/12 (Cantin, Features.AdminAnnounce ; Config/AdminAnnounce) : onglet ANNOUNCE du panneau admin, section AnnounceSection
+-- de Root.Body et son onglet (bouton de Root.Tabs d'attribut Page = « AnnounceSection »). Tout est facultatif : absent,
+-- AdminController construit un repli au style du panneau (copies de CashBox, GiveButton). Bandeau à part UI_Announcement,
+-- facultatif : absent, AdminAnnouncementController construit le sien. En HAUT de l'écran (sous la barre Roblox),
+-- au-dessus de toutes les UI : le code pose son DisplayOrder (Config/AdminAnnounce.DisplayOrder, ou plus) et l'allume.
+for _, screenDef in UI.Screens do
+	if screenDef.Name == "UI_Admin" then
+		for _, element in {
+			{ Path = "AnnounceSection.AnnounceBox", Class = "TextBox" },
+			{ Path = "AnnounceSection.SecondsBox", Class = "TextBox" },
+			{ Path = "AnnounceSection.SendAllButton", Class = BUTTON },
+			{ Path = "AnnounceSection.AnnounceCount", Class = "TextLabel" },
+		} :: { Element } do
+			table.insert(screenDef.Elements, { Path = element.Path, Class = element.Class, Optional = true, Note = "AnnounceSection construite par le code (11/12)" })
+		end
+	end
+end
+table.insert(UI.Screens, {
+	Name = "UI_Announcement",
+	Class = "ScreenGui",
+	Optional = true,
+	Elements = {
+		{ Path = "Banner", Class = "GuiObject" },
+		{ Path = "Banner.Message", Class = "TextLabel" },
+	} :: { Element },
+})
 return UI

@@ -86,6 +86,10 @@ local Commands: { Command } = {
 	-- boost de Config/AdminAbuse pour TOUS les serveurs (AdminAbuseService), admins de UserIds seulement ; text = StopAll
 	-- (AdminAbuse.StopId) l'arrête partout.
 	{ Id = "AdminAbuse", Section = "AdminAbuse", Target = false, Args = "text = boost Id (or StopAll), value = multiplier, text2 = minutes" },
+	-- 11/12 (Cantin ; Features.AdminAnnounce / AdminAnnounceDev) : onglet ANNOUNCE (AnnounceSection). Un message pour TOUS
+	-- les joueurs de TOUS les serveurs (AdminAnnounceService, Config/AdminAnnounce), admins de UserIds seulement. Envoyée
+	-- par le remote AdminAnnounce (texte de 150 caractères, trop long pour AdminCommand).
+	{ Id = "Announce", Section = "Announce", Target = false, Args = "text = message (1 to 150 characters), value = seconds (3 to 30, optional)" },
 }
 
 local ById: { [string]: Command } = {}

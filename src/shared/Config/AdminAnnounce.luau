@@ -1,0 +1,56 @@
+--!strict
+-- Annonces des admins (Cantin, 11/12, jeu public) : section ANNOUNCE du panneau admin (onglet à part, AnnounceSection),
+-- un message envoyé à TOUS les joueurs de TOUS les serveurs, montré en haut de l'écran, au-dessus de toutes les UI.
+-- Lu par AdminAnnounceService (serveur : filtre, MessagingService, validation), AdminService (commande Announce, remote
+-- AdminAnnounce), AdminController (onglet) et AdminAnnouncementController (bandeau). Derrière Features.AdminAnnounce
+-- (partout) / AdminAnnounceDev (jeu DEV, TEST, LAB). Toutes les valeurs sont V0 proposées (Cantin, 11/12), absentes du doc.
+--
+-- V0 : pas de rattrapage. Une annonce ne vit que dans les messages MessagingService : un serveur qui démarre après
+-- l'envoi ne la montre pas, un joueur qui arrive pendant qu'elle est affichée non plus.
+
+local DeepFreeze = require(script.Parent.DeepFreeze)
+
+local AdminAnnounce = {
+	-- Longueur du message en caractères (UTF-8), après nettoyage (balises < > et caractères de contrôle retirés).
+	MinLength = 1,
+	MaxLength = 150,
+	-- Durée d'affichage en secondes (nombre entier) ; DefaultSeconds quand la case du panneau est vide.
+	MinSeconds = 3,
+	MaxSeconds = 30,
+	DefaultSeconds = 8,
+	-- Limite d'envoi : une annonce au plus toutes les Cooldown s par admin (sur le serveur où il joue).
+	Cooldown = 10,
+	-- MessagingService : sujet et version du format { V, Kind = "Announce", Nonce, Text, Seconds, SentAt, By, ByName, Job }.
+	Topic = "AdminAnnounce_v1",
+	Version = 1,
+	-- Écart d'horloge toléré entre deux serveurs (s) : un message daté de plus tard que maintenant + ClockSkew est refusé.
+	ClockSkew = 60,
+	-- Attribut posé sur chaque admin de Config/Admin.UserIds quand l'interrupteur est allumé : l'onglet ANNOUNCE n'est
+	-- montré qu'alors.
+	OnAttribute = "AdminAnnounceOn",
+	-- Bandeau (client) : écran facultatif de Clément (Contract/UI : Banner, Banner.Message), sinon le repli construit par
+	-- le code. DisplayOrder : au-dessus de tous les écrans du jeu (le plus haut connu : UI_Loading, 1000 ; dans le code,
+	-- 100 au plus) ; au moment d'afficher, le contrôleur monte encore au-dessus du plus haut ScreenGui du PlayerGui.
+	Screen = "UI_Announcement",
+	DisplayOrder = 1001,
+	-- Apparition et disparition du bandeau (s).
+	FadeIn = 0.2,
+	FadeOut = 0.25,
+	-- Textes du jeu (anglais), réponses au panneau admin.
+	Messages = {
+		Off = "Announcements are off (Features.AdminAnnounce).",
+		NotListed = "Announcements: listed admins only.",
+		BadLength = "Message must be %d to %d characters.",
+		BadSeconds = "Duration must be %d to %d seconds.",
+		Cooldown = "Wait %d s before the next announcement.",
+		Busy = "Already sending an announcement.",
+		FilterFailed = "Text filter failed: announcement not sent. Try again.",
+		Sent = "Announcement sent to all servers (%d s).",
+		SentFiltered = "Announcement sent to all servers (%d s). Some words were filtered.",
+		SentLocal = "Announcement shown on THIS server only (%s)",
+	},
+}
+
+export type AdminAnnounce = typeof(AdminAnnounce)
+
+return DeepFreeze(AdminAnnounce)

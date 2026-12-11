@@ -40,6 +40,11 @@
 --     attributs du Workspace). Montré seulement quand le serveur a posé AdminAbuseOn = true sur l'admin. Absents : un
 --     repli construit ici au style du panneau (copies d'EventList.Template, de CashBox, de GiveButton et de
 --     ResetProfileButton), et un onglet copié du premier de Root.Tabs.
+--   - AnnounceSection (Cantin 11/12, Features.AdminAnnounce ; Config/AdminAnnounce) : onglet ANNOUNCE (Page =
+--     « AnnounceSection »). AnnounceBox (message, 150 caractères), AnnounceCount (« 12 / 150 »), SecondsBox (durée,
+--     AdminAnnounce.DefaultSeconds si vide), SendAllButton (remote AdminAnnounce : le serveur filtre et l'envoie à TOUS
+--     les serveurs). Montré seulement quand le serveur a posé AdminAnnounceOn = true sur l'admin. Absents : un repli
+--     construit ici (copies de CashBox et de GiveButton) et un onglet copié du premier de Root.Tabs.
 -- Ce qui est touché dans l'écran de Clément : Enabled, Visible de AdminButton, des Selected, de MutationTitle /
 -- MutationList et des copies de Template, les textes de StatusLabel, TargetLabel et EntryName. Écran recréé
 -- (ResetOnSpawn) : rebranché, fermé.
@@ -63,6 +68,15 @@ local AdminAbuse: any = (function(): any
 		return if module then (require :: any)(module) else nil
 	end)
 	return if ok and type(value) == "table" and type(value.Boosts) == "table" then value else nil
+end)()
+
+-- 11/12 (Cantin) : Config/AdminAnnounce, protégée (absente d'un faux arbre de banc : pas d'onglet ANNOUNCE).
+local AdminAnnounce: any = (function(): any
+	local ok, value = pcall(function(): any
+		local module = Shared:WaitForChild("Config"):FindFirstChild("AdminAnnounce")
+		return if module then (require :: any)(module) else nil
+	end)
+	return if ok and type(value) == "table" and type(value.Messages) == "table" then value else nil
 end)()
 
 type Entry = AdminLists.Entry
@@ -818,8 +832,9 @@ local function buildAbuseSection(gui: ScreenGui): Instance?
 	return section
 end
 
--- Onglet de repli : copie du premier bouton de Root.Tabs, attribut Page = AdminAbuseSection, en dernier.
-local function buildAbuseTab(gui: ScreenGui)
+-- Onglet de repli : copie du premier bouton de Root.Tabs, attribut Page = `page` (AdminAbuseSection, AnnounceSection), en
+-- dernier.
+local function buildTab(gui: ScreenGui, page: string, name: string, text: string)
 	local tabs = Find.path(gui, "Tabs")
 	if tabs == nil then
 		return
@@ -828,7 +843,7 @@ local function buildAbuseTab(gui: ScreenGui)
 	local last = 0
 	for _, child in tabs:GetChildren() do
 		if child:IsA("GuiButton") and type(child:GetAttribute("Page")) == "string" then
-			if child:GetAttribute("Page") == ABUSE_SECTION then
+			if child:GetAttribute("Page") == page then
 				return -- l'onglet de Clément
 			end
 			if first == nil or child.LayoutOrder < (first :: GuiButton).LayoutOrder then
@@ -842,22 +857,22 @@ local function buildAbuseTab(gui: ScreenGui)
 		return
 	end
 	local tab = model:Clone()
-	tab.Name = ABUSE_TAB
+	tab.Name = name
 	tab.LayoutOrder = last + 1
-	tab:SetAttribute("Page", ABUSE_SECTION)
+	tab:SetAttribute("Page", page)
 	tab:SetAttribute("Selected", false)
-	setButtonText(tab, "ADMIN ABUSE")
+	setButtonText(tab, text)
 	tab.Parent = tabs
 end
 
--- Onglet et section montrés seulement quand le serveur le permet (AdminAbuseOn) ; sans onglets, la section elle-même.
-local function showAbuse(gui: ScreenGui)
-	local on = abuseOn()
+-- Onglet et section `page` montrés seulement quand le serveur le permet (`on` : AdminAbuseOn, AdminAnnounceOn) ; sans
+-- onglets, la section elle-même.
+local function showPage(gui: ScreenGui, page: string, on: boolean)
 	local tabs = Find.path(gui, "Tabs")
 	local tab: Instance? = nil
 	if tabs then
 		for _, child in tabs:GetChildren() do
-			if child:IsA("GuiButton") and child:GetAttribute("Page") == ABUSE_SECTION then
+			if child:IsA("GuiButton") and child:GetAttribute("Page") == page then
 				tab = child
 			end
 		end
@@ -865,10 +880,14 @@ local function showAbuse(gui: ScreenGui)
 	if tab and tab:IsA("GuiObject") then
 		tab.Visible = on
 	end
-	local section = Find.path(gui, ABUSE_SECTION)
+	local section = Find.path(gui, page)
 	if section and section:IsA("GuiObject") and (tab == nil or not on) then
 		section.Visible = on and tab == nil
 	end
+end
+
+local function showAbuse(gui: ScreenGui)
+	showPage(gui, ABUSE_SECTION, abuseOn())
 end
 
 local function abuseStatusText(): string
@@ -898,7 +917,7 @@ local function bindAbuse(current: Screen, gui: ScreenGui)
 	if section == nil then
 		return
 	end
-	pcall(buildAbuseTab, gui)
+	pcall(buildTab, gui, ABUSE_SECTION, ABUSE_TAB, "ADMIN ABUSE")
 	local root = section :: Instance
 	abuseBoost = abuseBoost or AdminAbuse.Boosts[1].Id
 	abuseFactor = abuseFactor or AdminAbuse.Presets[1]
@@ -972,6 +991,131 @@ local function bindAbuse(current: Screen, gui: ScreenGui)
 			end
 		end)
 	end
+end
+
+------------------------------------------------------------------------------
+-- Annonces des admins (Cantin, 11/12 ; Features.AdminAnnounce, Config/AdminAnnounce, AdminAnnounceService)
+------------------------------------------------------------------------------
+
+local ANNOUNCE_SECTION = "AnnounceSection"
+local ANNOUNCE_TAB = "AnnounceTab"
+
+local function announceOn(): boolean
+	return AdminAnnounce ~= nil and localPlayer:GetAttribute(AdminAnnounce.OnAttribute) == true
+end
+
+local function showAnnounce(gui: ScreenGui)
+	showPage(gui, ANNOUNCE_SECTION, announceOn())
+end
+
+-- Repli de AnnounceSection, au style du panneau (copies de CashBox et de GiveButton) : dans Root.Body (sinon à côté de
+-- GiveSection). nil sans place.
+local function buildAnnounceSection(gui: ScreenGui): Instance?
+	local body = Find.path(gui, "Body")
+	local give = Find.path(gui, "GiveSection")
+	local parent = body or (if give then give.Parent else nil)
+	if parent == nil then
+		reportOnce("announce", `[Admin] {SCREEN}.Body introuvable : {ANNOUNCE_SECTION} pas construite`)
+		return nil
+	end
+	local section = Instance.new("Frame")
+	section.Name = ANNOUNCE_SECTION
+	section.BackgroundTransparency = 1
+	section.Size = UDim2.new(1, 0, 0, 0)
+	section.AutomaticSize = Enum.AutomaticSize.Y
+	section.LayoutOrder = 1001
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 6)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = section
+	local order = 0
+	local function place(object: GuiObject)
+		order += 1
+		object.LayoutOrder = order
+		object.Parent = section
+	end
+	local function label(name: string, text: string)
+		local made = Instance.new("TextLabel")
+		made.Name = name
+		made.BackgroundTransparency = 1
+		made.Size = UDim2.new(1, 0, 0, 28)
+		made.TextScaled = true
+		made.Text = text
+		place(made)
+	end
+	local function box(name: string, placeholder: string, rows: number)
+		local made = copyOr(gui, "CashBox", "TextBox", "TextBox", name)
+		made.Text = ""
+		made.PlaceholderText = placeholder
+		made.ClearTextOnFocus = false
+		made.MultiLine = rows > 1
+		made.TextWrapped = true
+		made.Size = UDim2.new(1, 0, 0, ABUSE_ROW_HEIGHT * rows)
+		place(made)
+	end
+	label("AnnounceTitle", "ANNOUNCE · ALL PLAYERS · ALL SERVERS")
+	box("AnnounceBox", `Message ({AdminAnnounce.MinLength} to {AdminAnnounce.MaxLength} characters)`, 2)
+	label("AnnounceCount", `0 / {AdminAnnounce.MaxLength}`)
+	box("SecondsBox", `Seconds ({AdminAnnounce.MinSeconds} to {AdminAnnounce.MaxSeconds}, {AdminAnnounce.DefaultSeconds} if empty)`, 1)
+	local sendButton = copyOr(gui, "GiveButton", "GuiButton", "TextButton", "SendAllButton")
+	sendButton.Size = UDim2.new(1, 0, 0, ABUSE_ROW_HEIGHT)
+	setButtonText(sendButton, "SEND TO ALL SERVERS")
+	place(sendButton)
+	section.Parent = parent
+	return section
+end
+
+-- Branche AnnounceSection (de Clément, sinon le repli) ; avant bindTabs, qui doit voir l'onglet. Le serveur revalide
+-- tout ; ici, seulement ce qui ferait refuser l'appel par Net (texte vide ou trop long, durée hors bornes).
+local function bindAnnounce(current: Screen, gui: ScreenGui)
+	if AdminAnnounce == nil then
+		return
+	end
+	local section = Find.path(gui, ANNOUNCE_SECTION)
+	if section == nil then
+		local ok, built = pcall(buildAnnounceSection, gui)
+		section = if ok then built else nil
+		if not ok then
+			reportOnce("announce-build", `[Admin] repli de {ANNOUNCE_SECTION} raté : {built}`)
+		end
+	end
+	if section == nil then
+		return
+	end
+	pcall(buildTab, gui, ANNOUNCE_SECTION, ANNOUNCE_TAB, "ANNOUNCE")
+	local root = section :: Instance
+	local messageBox = textBox(root, "AnnounceBox")
+	local secondsBox = textBox(root, "SecondsBox")
+	local count = labelIn(root, "AnnounceCount")
+	if messageBox and count then
+		local box, counter = messageBox :: TextBox, count :: TextLabel
+		local function recount()
+			counter.Text = `{utf8.len(box.Text) or 0} / {AdminAnnounce.MaxLength}`
+		end
+		table.insert(current.connections, box:GetPropertyChangedSignal("Text"):Connect(recount))
+		recount()
+	end
+	onActivated(current, `{ANNOUNCE_SECTION}.SendAllButton`, function()
+		local text = if messageBox then messageBox.Text else ""
+		local length = utf8.len(text)
+		if length == nil or length < AdminAnnounce.MinLength or length > AdminAnnounce.MaxLength then
+			setStatus(string.format(AdminAnnounce.Messages.BadLength, AdminAnnounce.MinLength, AdminAnnounce.MaxLength))
+			return
+		end
+		local secondsText = if secondsBox then secondsBox.Text else ""
+		local seconds = if secondsText == "" then AdminAnnounce.DefaultSeconds else AdminController.ParseNumber(secondsText)
+		if seconds == nil or seconds < AdminAnnounce.MinSeconds or seconds > AdminAnnounce.MaxSeconds then
+			setStatus(string.format(AdminAnnounce.Messages.BadSeconds, AdminAnnounce.MinSeconds, AdminAnnounce.MaxSeconds))
+			return
+		end
+		if net == nil then
+			setStatus("Admin remote unavailable.")
+			return
+		end
+		setStatus(Admin.Messages.Sent)
+		net.Client.AdminAnnounce:Fire(text, math.floor(seconds))
+	end)
+	showAnnounce(gui)
 end
 
 -- Onglets de gauche (Root.Tabs, Clément) : chaque bouton porte l'attribut Page = nom d'une section de Root.Body ; un clic
@@ -1151,6 +1295,7 @@ local function bind(gui: ScreenGui)
 	end
 
 	bindAbuse(current, gui) -- 11/12 : avant bindTabs (onglet de repli)
+	bindAnnounce(current, gui) -- 11/12 (Cantin) : onglet ANNOUNCE, avant bindTabs aussi
 	bindTabs(current, gui)
 
 	current.events = listOf(gui, "EventList.Template")
@@ -1301,6 +1446,14 @@ function AdminController.Start()
 			local current = screen
 			if current then
 				showAbuse(current.gui)
+			end
+		end)
+	end
+	if AdminAnnounce ~= nil then -- 11/12 (Cantin) : onglet ANNOUNCE montré ou caché par le serveur
+		localPlayer:GetAttributeChangedSignal(AdminAnnounce.OnAttribute):Connect(function()
+			local current = screen
+			if current then
+				showAnnounce(current.gui)
 			end
 		end)
 	end

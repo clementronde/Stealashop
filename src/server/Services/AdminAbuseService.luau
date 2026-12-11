@@ -39,6 +39,8 @@
 --   AdminAbuseService.Step()                       fin à l'heure, interrupteur coupé, attribut des admins
 --   AdminAbuseService.Connect()                    abonnement et première lecture (dans Start)
 --   AdminAbuseService.GetState() -> { Active?, LastStopAt, Counts }
+--   11/12, pour AdminAnnounceService : IsListed(userId), CleanName(value), Finite(value), IsDev(), NewNonce(), JobId(),
+--   Publish(topic, message) -> (ok, raison?), Subscribe(topic, receive) -> (ok, raison?)
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
@@ -305,14 +307,35 @@ local function save(message: any, seconds: number): (boolean, string?)
 	return ok, if ok then nil else `MemoryStore : {result}`
 end
 
-local function broadcast(message: any): (boolean, string?)
+-- Publie `message` sur le sujet `topic` (MessagingService) : (vrai, nil) ou (faux, raison). 11/12 : aussi pour les
+-- annonces des admins (AdminAnnounceService).
+local function publish(topic: string, message: any): (boolean, string?)
 	local ok, result = pcall(function()
-		game:GetService("MessagingService"):PublishAsync(AdminAbuse.Topic, message)
+		game:GetService("MessagingService"):PublishAsync(topic, message)
 	end)
+	return ok, if ok then nil else `MessagingService : {result}`
+end
+
+local function broadcast(message: any): (boolean, string?)
+	local ok, err = publish(AdminAbuse.Topic, message)
 	if ok then
 		counts.Sent += 1
 	end
-	return ok, if ok then nil else `MessagingService : {result}`
+	return ok, err
+end
+
+-- Abonnement au sujet `topic` : receive(data) pour chaque message reçu (sous pcall) ; (vrai, nil) ou (faux, raison).
+local function subscribe(topic: string, receive: (any) -> ()): (boolean, string?)
+	local ok, err = pcall(function()
+		game:GetService("MessagingService"):SubscribeAsync(topic, function(packet: any)
+			local data = if type(packet) == "table" then packet.Data else nil
+			local okReceive, errReceive = pcall(receive :: any, data) -- :: any : ancien solveur (pcall à une valeur)
+			if not okReceive then
+				warn(`[AdminAbuseService] réception ({topic}) : {errReceive}`)
+			end
+		end)
+	end)
+	return ok, if ok then nil else tostring(err)
 end
 
 function AdminAbuseService.Poll(): boolean
@@ -469,14 +492,8 @@ end
 
 -- Abonnement au sujet et première lecture du MemoryStore (un boost commencé avant le démarrage de ce serveur).
 function AdminAbuseService.Connect()
-	local ok, err = pcall(function()
-		game:GetService("MessagingService"):SubscribeAsync(AdminAbuse.Topic, function(packet: any)
-			local data = if type(packet) == "table" then packet.Data else nil
-			local okReceive, errReceive = pcall(AdminAbuseService.Receive, data)
-			if not okReceive then
-				warn(`[AdminAbuseService] réception : {errReceive}`)
-			end
-		end)
+	local ok, err = subscribe(AdminAbuse.Topic, function(data: any)
+		AdminAbuseService.Receive(data)
 	end)
 	if not ok then
 		log(`abonnement à {AdminAbuse.Topic} raté : {err} (ce serveur ne reçoit que par la relecture du MemoryStore)`)
@@ -511,5 +528,15 @@ function AdminAbuseService.Start()
 		task.wait(1)
 	end
 end
+
+-- 11/12 (annonces des admins, AdminAnnounceService) : mêmes admins, même nettoyage des noms, même transport.
+AdminAbuseService.IsListed = listed
+AdminAbuseService.CleanName = cleanText
+AdminAbuseService.Finite = finite
+AdminAbuseService.IsDev = isDev
+AdminAbuseService.NewNonce = newNonce
+AdminAbuseService.JobId = jobId
+AdminAbuseService.Publish = publish
+AdminAbuseService.Subscribe = subscribe
 
 return AdminAbuseService
