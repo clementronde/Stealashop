@@ -24,4 +24,4 @@ chk "serveur : cible appliquée = chosen" 'target = chosen' "$S"
 # Toute commande à cible passe par send(...) du client (aucun Fire direct ailleurs) et par Call.target côté serveur.
 t=$((t+1)); if [ "$(grep -c 'AdminCommand:Fire' "$C")" = "1" ]; then echo "ok   un seul point d'envoi"; else echo "FAIL un seul point d'envoi"; n=$((n+1)); fi
 t=$((t+1)); if grep -n 'call\.admin' "$S" | grep -v 'journal\|Name' | grep -qi 'AddCash\|Grant\|Give\|Refresh'; then echo "FAIL un handler agit sur call.admin au lieu de call.target"; n=$((n+1)); else echo "ok   aucun handler d'action sur call.admin"; fi
-if [ $n -eq 0 ]; then echo "admin-cible : $t vérifications, 0 échec"; else echo "admin-cible : $t vérifications, $n échec(s)"; exit 1; fi
+echo "banc admin-cible : $t vérification(s), $n échec(s)"; [ $n -eq 0 ] || exit 1

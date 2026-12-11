@@ -80,7 +80,8 @@ local function readMember(player: Player): boolean?
 	if group == 0 then
 		if not noGroupWarned then
 			noGroupWarned = true
-			warn("[GroupGiftService] aucun groupe (Config/Admin.GroupId = 0 et jeu pas à un groupe) : cadeau du groupe jamais donné")
+			-- print (pas warn) : dans le vrai jeu (au groupe RoundStone Studio) jamais vu ; hors du vrai jeu (bancs, fichier local), un simple avis
+			print("[GroupGiftService] aucun groupe (Config/Admin.GroupId = 0 et jeu pas à un groupe) : cadeau du groupe jamais donné")
 		end
 		return nil
 	end

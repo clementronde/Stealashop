@@ -182,7 +182,11 @@ function BigItemPrompt.Attach(prompt: ProximityPrompt, model: Model, part: BaseP
 		entries[created] = entry
 		prompt.Destroying:Connect(function()
 			entries[created] = nil
-			created:Destroy()
+			-- différé : l'invite est l'enfant de ce point ; le détruire pendant le Destroying de l'invite la redétruisait
+			-- (Destroying à nouveau, boucle : C stack overflow dans le banc robrules, objet au sol repris)
+			task.defer(function()
+				created:Destroy()
+			end)
 		end)
 		onCache, onReadAt = true, os.clock()
 		if stepper == nil then

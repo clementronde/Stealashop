@@ -118,6 +118,15 @@ local function world(gameId, edit)
 		function a:IsA(c) return c == class end
 		return a
 	end
+	-- 11/12 soir : faux task.defer (BigItemPrompt détruit son point en différé) : file vidée par flush()
+	local deferred = {}
+	local fakeTask = { defer = function(f, ...) table.insert(deferred, table.pack(f, ...)) end }
+	local function flush()
+		while #deferred > 0 do
+			local job = table.remove(deferred, 1)
+			job[1](table.unpack(job, 2, job.n))
+		end
+	end
 	local cache = {}
 	local function req(n)
 		local path = n.__path
@@ -126,7 +135,7 @@ local function world(gameId, edit)
 		if edit then src = edit(path, src) end
 		local fn = assert(loadstring(src, "=" .. path))
 		local env = setmetatable({
-			script = n, game = fakeGame, Vector3 = { new = v, zero = v(0, 0, 0) }, typeof = fakeTypeof, Instance = Instance,
+			script = n, game = fakeGame, Vector3 = { new = v, zero = v(0, 0, 0) }, typeof = fakeTypeof, Instance = Instance, task = fakeTask,
 		}, { __index = getfenv(0) })
 		env.require = req
 		setfenv(fn, env)
@@ -145,6 +154,7 @@ local function world(gameId, edit)
 		Unbox = req(shared.Config.Unbox),
 		root = rootPart,
 		heartbeat = heartbeat,
+		flush = flush,
 	}
 end
 
@@ -315,6 +325,7 @@ do
 	check(point2 and point2.WorldPosition == v(0, 0, 0), "suivi : petit objet avec place d'avant (pivot), invite au pivot")
 	-- Invite retirée : Attachment retirée, plus suivie.
 	prompt:Destroy()
+	W.flush()
 	check(point and point.Destroyed == true, "retrait : invite détruite, Attachment détruite")
 	prompt2:Destroy()
 	W.heartbeat:Fire(1 / 60)
