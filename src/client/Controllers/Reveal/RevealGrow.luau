@@ -15,6 +15,8 @@
 --   Top(state)                marqueur Top : poids final, halo retiré ; avec un mot de classe (SizeWord) :
 --                             FX_Unbox_SizeClass, BB_Reveal.SizeClass, Rarity réduite, rythme SizeClass ;
 --   Land(state)               marqueur Land : rythme Land (0), poids final.
+-- Window(state, sizeClass, base) (L-759, avant les moments) : durée de Grow à Top à donner à la croissance de repli
+-- (GrowPlan.window : RevealVfx.GrowWindow s'il dépasse base).
 -- Chaque image : Step(state, dt, view) (effets qui suivent l'objet, colonnes, compteur, halo) ; autour de la pose de
 -- l'objet : Restore(state) avant son ScaleTo / PivotTo, Pose(state, item, scale, right, screenStuds) après (ressort,
 -- écrasement, vibration ; rend la hauteur relative et le décalage pour que BB_Reveal ne vibre pas). Destroy(state) : tout
@@ -173,6 +175,10 @@ function RevealGrow.Begin(opts: Options): State
 		destroyed = false,
 		moments = {},
 	}
+end
+
+function RevealGrow.Window(state: State, sizeClass: string, base: number): number
+	return GrowPlan.window(state.cfg, sizeClass, base)
 end
 
 -- Effets ----------------------------------------------------------------------------------------------------------
