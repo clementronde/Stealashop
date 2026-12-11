@@ -613,6 +613,14 @@ local Features = {
 	TreadmillSoundCalm = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TreadmillSoundCalmDev = true,
+	-- Cantin (11/12 : « il ne faut plus que le son de poursuite se déclenche une fois qu'on a l'item pris dans le magasin ») :
+	-- avec le braquage discret (StoreStealth, GuardAlert), prendre l'objet ne veut plus dire être poursuivi. MusicController ne joue plus
+	-- MUS_Steal (la musique du vol, lancée à la prise : Features.StealMusic) tant qu'aucun vigile ne poursuit le joueur local
+	-- (ChaseController.IsChased) : le fond continue, comme avant la prise ; MUS_Chase part à la poursuite et le fond revient à sa fin.
+	-- Lu à chaque revue (Shared/LiveFeatures). Éteint en PROD (décision C2) ; false = comme avant (MUS_Steal dès la prise).
+	ChaseMusicOnSpotted = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ChaseMusicOnSpottedDev = true,
 	-- L-704 (Clément, 10/12) : Trap_Slip joué par TrapController en 3D sur le joueur qui glisse sur la peau de banane (et
 	-- non plus sur le piège). Éteint en PROD ; false = comme avant (son posé sur la Base du piège).
 	TrapSlipSound = false,
