@@ -178,6 +178,16 @@ local UpperFloorPlace: any = (function(): any
 	local ok, module = pcall(require, found)
 	return if ok and type(module) == "table" and type((module :: any).Level) == "function" then module else nil
 end)()
+-- L-755 point 4 (Cantin 11/12, Features.PlaceRayIgnoreShell) : le rayon de visée de la pose ignore le toit et les murs de la
+-- boutique (Shared/PlaceRay) ; absent (bancs à liste de modules fixe) : un seul rayon, comme avant.
+local PlaceRay: any = (function(): any
+	local found = Shared:FindFirstChild("PlaceRay")
+	if found == nil or not found:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, module = pcall(require, found)
+	return if ok and type(module) == "table" and type((module :: any).Cast) == "function" then module else nil
+end)()
 local Balance = require(Config:WaitForChild("Balance"))
 local Bat = require(Config:WaitForChild("Bat"))
 -- a478 : textes de vente, groupe « Menu » (facultatif : bancs à liste de modules fixe).
@@ -836,6 +846,21 @@ local function boundsOf(current: Model?): BasePart?
 	return if found ~= nil and found:IsA("BasePart") then found :: BasePart else nil
 end
 
+-- Le point touché est-il à la hauteur d'un sol de la boutique (bas, ou étage visé), sur une face tournée vers le haut ?
+-- (La part de looksValid qui dit « sol » ; PlaceRay s'en sert pour écarter toit et murs.)
+local function atFloorLevel(bounds: BasePart, root: BasePart, point: Vector3, normal: Vector3): boolean
+	local p = bounds.CFrame:PointToObjectSpace(point)
+	local half = bounds.Size / 2
+	local bottom = bounds.CFrame:PointToWorldSpace(Vector3.new(p.X, -half.Y, p.Z))
+	-- Cantin 10/12 au soir : à l'étage, visé plus près de son sol : le sol de l'étage (coupé : le sol du bas, comme avant).
+	local level = bottom
+	local upper = if UpperFloorPlace ~= nil then UpperFloorPlace.Level(plot, bottom) else nil
+	if upper ~= nil and UpperFloorPlace.Aims(bottom, upper, point.Y, root.Position.Y) then
+		level = upper
+	end
+	return normal.Y >= Unbox.FloorMinNormalY and math.abs(point.Y - level.Y) <= Unbox.FloorTolerance
+end
+
 -- Point du monde sous (x, y) à l'écran (par défaut : le curseur, ou le dernier appui), et sa normale.
 local function aim(x: number?, y: number?): (Vector3?, Vector3?)
 	local camera = Workspace.CurrentCamera
@@ -871,7 +896,17 @@ local function aim(x: number?, y: number?): (Vector3?, Vector3?)
 		table.insert(ignore, current)
 	end
 	params.FilterDescendantsInstances = ignore
-	local result = Workspace:Raycast(ray.Origin, ray.Direction * AIM_DISTANCE, params)
+	local result: RaycastResult?
+	local shellBounds = boundsOf(plot)
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if PlaceRay ~= nil and shellBounds ~= nil and root ~= nil and root:IsA("BasePart") then
+		-- L-755 point 4 : toit et murs de la boutique écartés (interrupteur coupé : un seul rayon, comme avant).
+		result = PlaceRay.Cast(Workspace, ray.Origin, ray.Direction * AIM_DISTANCE, params, plot, function(point: Vector3, normal: Vector3): boolean
+			return atFloorLevel(shellBounds, root :: BasePart, point, normal)
+		end)
+	else
+		result = Workspace:Raycast(ray.Origin, ray.Direction * AIM_DISTANCE, params)
+	end
 	if result == nil then
 		return nil, nil
 	end
@@ -892,14 +927,7 @@ local function looksValid(point: Vector3, normal: Vector3): boolean
 	if math.abs(p.X) > half.X - margin or math.abs(p.Z) > half.Z - margin then
 		return false
 	end
-	local bottom = bounds.CFrame:PointToWorldSpace(Vector3.new(p.X, -half.Y, p.Z))
-	-- Cantin 10/12 au soir : à l'étage, visé plus près de son sol : le sol de l'étage (coupé : le sol du bas, comme avant).
-	local level = bottom
-	local upper = if UpperFloorPlace ~= nil then UpperFloorPlace.Level(plot, bottom) else nil
-	if upper ~= nil and UpperFloorPlace.Aims(bottom, upper, point.Y, (root :: BasePart).Position.Y) then
-		level = upper
-	end
-	if normal.Y < Unbox.FloorMinNormalY or math.abs(point.Y - level.Y) > Unbox.FloorTolerance then
+	if not atFloorLevel(bounds, root :: BasePart, point, normal) then
 		return false
 	end
 	-- Cantin 29/11 (bug 2, Config/Weight.HugeSize ; même règle qu'UnboxService.findFloor) : dans sa boutique, on pose où

@@ -2173,6 +2173,14 @@ local Features = {
 	PlaceOnUpperFloor = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	PlaceOnUpperFloorDev = true,
+	-- Cantin (11/12, L-755 point 4, V0 validée) : « Caméra éloignée, le clic pour poser un objet ne marche pas : le jeu considère
+	-- que la souris est hors de la boutique, le rayon touche sûrement le toit ou les murs. » Le rayon de visée de la pose
+	-- (InventoryController.aim, Shared/PlaceRay) ignore le toit et les murs de la boutique (tout ce qui, dans la parcelle,
+	-- n'est pas un sol valide, bas ou étage) ; rien ne change à l'écran, le serveur reste seul juge. Éteint en PROD (décision
+	-- C2 : pas encore de test humain) ; false = un seul rayon, comme avant.
+	PlaceRayIgnoreShell = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	PlaceRayIgnoreShellDev = true,
 	-- Cantin (10/12) : « Regarde l'ancienne taille de la map entière, seulement la zone des magasins, et la nouvelle taille de
 	-- la zone actuelle ; la différence entre les deux, tu la réadaptes pour la vitesse réelle dans le jeu. Pas la vitesse en
 	-- bas à gauche, la vitesse réelle. » Choix : « ×2,67, couloir seulement ». Couloir des 6 zones mesuré dans le Studio DEV :
