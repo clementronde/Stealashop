@@ -1356,6 +1356,12 @@ local Features = {
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev) : bandeau visible ; règles
 	-- de la PROD seulement en simulation (DEV, TEST et Studio : rien ne change sinon).
 	AdminProdSafetyDev = true,
+	-- Cantin (11/12 : « il faut que le panneau admin nous permette de mettre éventuellement des événements en prod ») :
+	-- les événements du monde de Config/Admin.OnlineEvents (camion, fourgon, nuit, jour) se lancent aussi hors de Studio
+	-- (avant : Studio seulement), et en PROD avec AdminProdSafety (journal compris). Les cadeaux d argent restent refusés.
+	-- PROD false (C2), allumé dans le jeu DEV (et TEST, LAB) par AdminWorldEventsOnlineDev.
+	AdminWorldEventsOnline = false,
+	AdminWorldEventsOnlineDev = true,
 	-- L-539 (Clément, 28/11 : « Oui, validé ») : tapis Casino, PLOT_Treadmill_Casino, ajouté à la fin de
 	-- Config/Upgrades.TreadmillVariants (MachineVariantService), avec ses rouleaux, son levier et sa lueur en course
 	-- (Config/TreadmillFX.Casino, TreadmillFxController). Lu au chargement de Config/Upgrades : pris au prochain serveur.

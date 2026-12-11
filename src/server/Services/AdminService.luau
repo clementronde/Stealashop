@@ -186,7 +186,7 @@ end
 -- « PROD (simulated) » : règles de la PROD, journal en mémoire et dans la sortie, jamais écrit dans une DataStore.
 -- Interrupteur allumé et serveur PROD (vrai ou simulé) :
 --   - une commande absente de ProdSafety.Allowed est refusée (ProdSafety.Messages.Refused), rien ne change ;
---     StartEvent seulement pour un Id de Config/LiveEvents ou Admin.StopLiveEvent ;
+--     StartEvent seulement pour un Id de Config/LiveEvents ou Admin.StopLiveEvent, ou (11/12, AdminWorldEventsOnline) un Id de Admin.OnlineEvents ;
 --   - chaque commande (acceptée, refusée, tentée par un non-admin) va dans le journal : file en mémoire bornée
 --     (LogMaxQueue), vidée toutes les LogFlushSeconds s et à la fermeture du serveur ; en PROD réelle, une UpdateAsync
 --     par jour dans la DataStore LogStore (clé = jour UTC), bornée à LogMaxPerKey lignes ; tout échec = une ligne dans
@@ -231,6 +231,27 @@ local function safetyOn(): boolean
 	return productIds ~= nil and productIds.IsDev == true
 end
 
+-- Cantin (11/12, Features.AdminWorldEventsOnline / AdminWorldEventsOnlineDev) : événements du monde (Admin.OnlineEvents)
+-- permis hors de Studio et en PROD ; lu à chaque appel.
+local ONLINE_EVENTS: { [string]: boolean } = {}
+for _, id in (Admin :: any).OnlineEvents or {} do
+	ONLINE_EVENTS[id] = true
+end
+local function worldEventsOnline(): boolean
+	local features = Features :: any
+	if features.AdminWorldEventsOnline == true then
+		return true
+	end
+	if features.AdminWorldEventsOnlineDev ~= true then
+		return false
+	end
+	local productIds = configModules().productIds
+	return productIds ~= nil and productIds.IsDev == true
+end
+local function onlineEvent(text: string?): boolean
+	return text ~= nil and ONLINE_EVENTS[text] == true and worldEventsOnline()
+end
+
 -- Simulation de la PROD demandée sur ce serveur ? (attribut de ServerScriptService, lu à chaque appel)
 local function simulatedProd(): boolean
 	local ok, value = pcall(function(): any
@@ -267,7 +288,7 @@ local function prodAllows(commandId: string, text: string?): boolean
 		return false
 	end
 	if commandId == "StartEvent" then
-		return text ~= nil and (text == Admin.StopLiveEvent or LiveEvents.ById[text] ~= nil)
+		return text ~= nil and (text == Admin.StopLiveEvent or LiveEvents.ById[text] ~= nil or onlineEvent(text))
 	end
 	return true
 end
@@ -500,6 +521,14 @@ local function publishEnv(player: Player)
 	end
 	if player:GetAttribute(SAFETY.RulesAttribute) ~= prod then
 		player:SetAttribute(SAFETY.RulesAttribute, prod)
+	end
+	-- 11/12 (AdminWorldEventsOnline) : événements du monde permis hors de Studio, pour l affichage du client.
+	local online: string? = if AdminService.IsAdmin(player) and worldEventsOnline()
+		then table.concat((Admin :: any).OnlineEvents or {}, ",")
+		else nil
+	local onlineAttr = (Admin :: any).OnlineEventsAttribute or "AdminOnlineEvents"
+	if player:GetAttribute(onlineAttr) ~= online then
+		player:SetAttribute(onlineAttr, online)
 	end
 end
 
@@ -918,7 +947,7 @@ handlers.StartEvent = function(call: Call): (boolean, string)
 		return EventService.Stop(who)
 	elseif event ~= nil and LiveEvents.ById[event] ~= nil then
 		return EventService.Launch(event, who)
-	elseif not IS_STUDIO then
+	elseif not IS_STUDIO and not onlineEvent(event) then -- 11/12 : AdminWorldEventsOnline
 		return false, Admin.Messages.StudioOnly
 	end
 	if event == "Truck" then

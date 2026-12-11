@@ -120,6 +120,11 @@ local Admin = {
 	-- remplace celle en jeu), FortuneOpen (la vitrine fermée en jeu s'ouvre, butin), FortuneSeal (elle se referme).
 	-- Van (Cantin, 05/12) : un fourgon blindé tout de suite (crochet ArmoredVanNow d'ArmoredVanService), Studio seulement.
 	Events = { "Truck", "Night", "Day", "Van", "Fortune", "FortuneOpen", "FortuneSeal" },
+	-- Cantin (11/12, Features.AdminWorldEventsOnline) : événements du monde permis hors de Studio, et en PROD (V0 du chef :
+	-- la Fortune Tower reste en Studio, elle est coupée jusqu à la MAJ 2). Attribut posé par le serveur sur chaque admin
+	-- (OnlineEventsAttribute, texte « Truck,Van,… ») quand l interrupteur est allumé : le client ne fait que l afficher.
+	OnlineEvents = { "Truck", "Van", "Night", "Day" },
+	OnlineEventsAttribute = "AdminOnlineEvents",
 	-- Vague 51 (a167) : Id de StartEvent qui arrête l'événement live en cours (les Id des événements live viennent
 	-- de Config/LiveEvents, ajoutés à la liste « Events » par Shared/AdminLists).
 	StopLiveEvent = "StopLive",

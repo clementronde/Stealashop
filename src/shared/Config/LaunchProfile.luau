@@ -30,15 +30,15 @@ local LaunchProfile = {
 		TableCommit = "10472808",
 		Exceptions = "tools/ironix/profil-lancement.exceptions.tsv",
 		Plan = "docs/claude/plan-de-sortie.md",
-		BaseCommit = "f0ad13f6", -- commit sur lequel le script a tourné (le module est dans le suivant)
+		BaseCommit = "b68cafcc", -- commit sur lequel le script a tourné (le module est dans le suivant)
 	},
 	-- La règle du profil, dite telle quelle au démarrage.
 	Rule = "DEV moins les exclusions de Cantin (10/12)",
 	-- Empreinte du contenu des profils (FNV-1a 32 bits), recalculée en jeu : un module retouché à la main se voit.
-	Fingerprint = "e1433a71",
+	Fingerprint = "b7fb701a",
 	Profiles = {
 		V1Candidate = {
-			-- Fonctions allumées (251).
+			-- Fonctions allumées (252).
 			On = {
 				"RobuxShop", -- éteinte dans le DEV, allumée sur décision de Cantin (condition : Cantin 07/12 ; plan 3.2)
 				"RobuxShopPreview", -- DEV : RobuxShopPreview = true ; avant : tableau : sans choix, déjà allumée en PROD
@@ -211,6 +211,7 @@ local LaunchProfile = {
 				"DisplayPlaceMoment", -- DEV : DisplayPlaceMomentDev = true ; avant : tableau : oui
 				"BoxZoneTag", -- DEV : BoxZoneTagDev = true ; avant : tableau : oui
 				"AdminProdSafety", -- DEV : AdminProdSafetyDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"AdminWorldEventsOnline", -- DEV : AdminWorldEventsOnlineDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"TreadmillCasino", -- DEV : TreadmillCasinoDev = true ; avant : tableau : oui, « validé (L-539) »
 				"ZoneLuckScale", -- DEV : ZoneLuckScaleDev = true ; avant : tableau : oui, « va avec la nouvelle économie ; Cantin confirme »
 				"AntiTheftTag", -- DEV : AntiTheftTagDev = true ; avant : tableau : oui
@@ -398,6 +399,7 @@ local LaunchProfile = {
 		{ Switch = "RagdollCap", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "ToolIdleOwnPoses", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "AdminProdSafety", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "AdminWorldEventsOnline", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "ChanceDetailsView", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "DailyJ2J7", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "StealthZoneDim", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
@@ -498,7 +500,7 @@ local LaunchProfile = {
 	-- Lignes du tableau ou des exceptions sans interrupteur dans Config/Features, le jour de la génération.
 	NoSwitch = {} :: { string },
 	-- Interrupteurs de Config/Features absents du tableau et des exceptions, le jour de la génération (rangés par la règle).
-	NotInTable = {"ChaseResumeCalm", "GuardReturnThroughShutter", "CatchThrowForward", "ChaseToSafeLine", "PassersbyZ2", "ItemsChristmasSpace", "ItemsPrehistoGreece", "BubbleSounds", "TreadmillSoundCalm", "TrapSlipSound", "ServerLuckKeep", "ServerLuckStairs", "UnboxRollOdds", "UnboxRevealGrow", "UnboxOpenSequence", "UnboxAisleCamera", "UnboxHideShelves", "SkillTreeBonusText", "SkillTreeV2", "SkillTreeReadable", "DoorBreaker", "RagdollCap", "ToolIdleOwnPoses", "AdminProdSafety", "ChanceDetailsView", "DailyJ2J7", "StealthZoneDim", "ChaseOnStoreExit", "GuardConeInstantRed", "ShopLockButton", "ShutterFallbackLook", "WindowHPScale", "TutorialArrowModel", "LockpickSkin", "RemoteGuards", "NightFreezeFix", "BigMoneySafe", "ShutdownCashSafe", "SilentFailFix", "Trails21", "StoreSpeedCap", "WitnessPasserby", "WitnessFallback", "StealSaveVictimFirst", "NightRoutes", "WheelUpright", "WheelRealSpin", "CosmeticRobuxBuy", "AutoCollectPopHud", "NextZoneCountdown", "PlaceOnUpperFloor", "CorridorSpeedScale", "HeistUiSafeHide", "PlayerTitles"} :: { string },
+	NotInTable = {"ChaseResumeCalm", "GuardReturnThroughShutter", "CatchThrowForward", "ChaseToSafeLine", "PassersbyZ2", "ItemsChristmasSpace", "ItemsPrehistoGreece", "BubbleSounds", "TreadmillSoundCalm", "TrapSlipSound", "ServerLuckKeep", "ServerLuckStairs", "UnboxRollOdds", "UnboxRevealGrow", "UnboxOpenSequence", "UnboxAisleCamera", "UnboxHideShelves", "SkillTreeBonusText", "SkillTreeV2", "SkillTreeReadable", "DoorBreaker", "RagdollCap", "ToolIdleOwnPoses", "AdminProdSafety", "AdminWorldEventsOnline", "ChanceDetailsView", "DailyJ2J7", "StealthZoneDim", "ChaseOnStoreExit", "GuardConeInstantRed", "ShopLockButton", "ShutterFallbackLook", "WindowHPScale", "TutorialArrowModel", "LockpickSkin", "RemoteGuards", "NightFreezeFix", "BigMoneySafe", "ShutdownCashSafe", "SilentFailFix", "Trails21", "StoreSpeedCap", "WitnessPasserby", "WitnessFallback", "StealSaveVictimFirst", "NightRoutes", "WheelUpright", "WheelRealSpin", "CosmeticRobuxBuy", "AutoCollectPopHud", "NextZoneCountdown", "PlaceOnUpperFloor", "CorridorSpeedScale", "HeistUiSafeHide", "PlayerTitles"} :: { string },
 	-- Fonctions du tableau sans choix à faire (déjà allumées en PROD), rangées par la règle.
 	Untouched = {
 		"RobuxShopPreview",
@@ -536,15 +538,15 @@ local LaunchProfile = {
 		TableNo = 24,
 		TableOpen = 0,
 		TableBlank = 50,
-		On = 251,
+		On = 252,
 		Off = 29,
-		DevOn = 269, -- fonctions allumées dans le DEV (X ou XDev) le jour de la génération
+		DevOn = 270, -- fonctions allumées dans le DEV (X ou XDev) le jour de la génération
 		Excluded = 19,
 		Tools = 1,
-		WasOff = 79,
+		WasOff = 80,
 		BeyondDev = 2,
-		Switches = 525, -- lignes de Config/Features le jour de la génération
-		Functions = 280, -- une paire X / XDev compte pour une fonction
+		Switches = 527, -- lignes de Config/Features le jour de la génération
+		Functions = 281, -- une paire X / XDev compte pour une fonction
 	},
 }
 

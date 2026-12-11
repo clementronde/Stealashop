@@ -204,7 +204,10 @@ local function prodAllows(commandId: string, text: string?): boolean
 		return false
 	end
 	if commandId == "StartEvent" then
-		return text ~= nil and (text == Admin.StopLiveEvent or LiveEvents.ById[text] ~= nil)
+		-- 11/12 (AdminWorldEventsOnline) : événements du monde permis, liste posée par le serveur sur l admin.
+		local online = localPlayer:GetAttribute((Admin :: any).OnlineEventsAttribute or "AdminOnlineEvents")
+		local listed = text ~= nil and type(online) == "string" and table.find(string.split(online, ","), text) ~= nil
+		return text ~= nil and (text == Admin.StopLiveEvent or LiveEvents.ById[text] ~= nil or listed)
 	end
 	return true
 end
