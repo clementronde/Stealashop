@@ -48,7 +48,13 @@ $offres = @(
     @{ Cle = "OpenNow2";       Type = "product"; Image = "UI_Icon_DP_OpenNow.png";      PROD = 3735790062; DEV = 3735788288 },
     # Paliers 3 et 4 : vente coupée, jamais supprimés ; on leur pose la même image pour qu'un reçu en attente reste propre.
     @{ Cle = "OpenNow3";       Type = "product"; Image = "UI_Icon_DP_OpenNow.png";      PROD = 3735790266; DEV = 3735788351 },
-    @{ Cle = "OpenNow4";       Type = "product"; Image = "UI_Icon_DP_OpenNow.png";      PROD = 3735790374; DEV = 3735788532 }
+    @{ Cle = "OpenNow4";       Type = "product"; Image = "UI_Icon_DP_OpenNow.png";      PROD = 3735790374; DEV = 3735788532 },
+    # 11/12 (Chef de projet) : paliers ×8 à ×64 (L-596, Ids de Config/Monetization et Config/ProductIds) et ×3 Luck (L-240).
+    @{ Cle = "TrainingTier8";  Type = "pass";    Image = "UI_Icon_GP_x8Training.png";   PROD = 2109367253; DEV = 2104586746 },
+    @{ Cle = "TrainingTier16"; Type = "pass";    Image = "UI_Icon_GP_x16Training.png";  PROD = 2108941461; DEV = 2110710142 },
+    @{ Cle = "TrainingTier32"; Type = "pass";    Image = "UI_Icon_GP_x32Training.png";  PROD = 2109745236; DEV = 2108864025 },
+    @{ Cle = "TrainingTier64"; Type = "pass";    Image = "UI_Icon_GP_x64Training.png";  PROD = 2108738091; DEV = 2108186338 },
+    @{ Cle = "Luck3";          Type = "product"; Image = "UI_Icon_DP_Luck3.png";        PROD = 3736589743; DEV = 3736587667 }
 )
 
 $universe = $jeux[$Jeu].Universe
