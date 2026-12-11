@@ -356,34 +356,34 @@ local Products: { Product } = {
 -- pas encore créés sur le Creator Hub, au nom du groupe, DEV et PROD) : boutons « Soon », rien vendu. Un objet absent de
 -- la liste de ce jeu (WeaponsV2 ou Trails21 coupé) garde sa ligne, jamais vendue (MonetizationService ne l'indexe pas).
 local ItemRobuxOffers: { ItemRobuxOffer } = {
-	{ Key = "WeaponCrowbar", Kind = "Weapon", ItemId = "Crowbar", Id = 0, Price = 19, Ready = true },
-	{ Key = "WeaponShovel", Kind = "Weapon", ItemId = "Shovel", Id = 0, Price = 29, Ready = true },
-	{ Key = "WeaponCactusClub", Kind = "Weapon", ItemId = "CactusClub", Id = 0, Price = 29, Ready = true },
-	{ Key = "WeaponPickaxe", Kind = "Weapon", ItemId = "Pickaxe", Id = 0, Price = 49, Ready = true },
-	{ Key = "WeaponShipOar", Kind = "Weapon", ItemId = "ShipOar", Id = 0, Price = 49, Ready = true },
-	{ Key = "WeaponHammer", Kind = "Weapon", ItemId = "Hammer", Id = 0, Price = 79, Ready = true },
-	{ Key = "WeaponAnchor", Kind = "Weapon", ItemId = "Anchor", Id = 0, Price = 79, Ready = true },
-	{ Key = "WeaponIcePick", Kind = "Weapon", ItemId = "IcePick", Id = 0, Price = 99, Ready = true },
-	{ Key = "WeaponSledgehammer", Kind = "Weapon", ItemId = "Sledgehammer", Id = 0, Price = 99, Ready = true },
-	{ Key = "WeaponFireAxe", Kind = "Weapon", ItemId = "FireAxe", Id = 0, Price = 149, Ready = true },
-	{ Key = "WeaponObsidianAxe", Kind = "Weapon", ItemId = "ObsidianAxe", Id = 0, Price = 149, Ready = true },
-	{ Key = "WeaponAngleGrinder", Kind = "Weapon", ItemId = "AngleGrinder", Id = 0, Price = 199, Ready = true },
-	{ Key = "WeaponChainsaw", Kind = "Weapon", ItemId = "Chainsaw", Id = 0, Price = 299, Ready = true },
-	{ Key = "WeaponMagmaHammer", Kind = "Weapon", ItemId = "MagmaHammer", Id = 0, Price = 499, Ready = true }, -- L-687 : 499, pas 299
-	{ Key = "TrailWind", Kind = "Trail", ItemId = "Wind", Id = 0, Price = 49, Ready = true },
-	{ Key = "TrailSnow", Kind = "Trail", ItemId = "Snow", Id = 0, Price = 49, Ready = true },
-	{ Key = "TrailFootprints", Kind = "Trail", ItemId = "Footprints", Id = 0, Price = 79, Ready = true },
-	{ Key = "TrailCandyCane", Kind = "Trail", ItemId = "CandyCane", Id = 0, Price = 79, Ready = true },
-	{ Key = "TrailAurora", Kind = "Trail", ItemId = "Aurora", Id = 0, Price = 99, Ready = true },
-	{ Key = "TrailTurbo", Kind = "Trail", ItemId = "Turbo", Id = 0, Price = 99, Ready = true },
-	{ Key = "TrailLightningTrail", Kind = "Trail", ItemId = "LightningTrail", Id = 0, Price = 149, Ready = true },
-	{ Key = "TrailRainbow", Kind = "Trail", ItemId = "Rainbow", Id = 0, Price = 149, Ready = true },
-	{ Key = "TrailComet", Kind = "Trail", ItemId = "Comet", Id = 0, Price = 199, Ready = true },
-	{ Key = "TrailLava", Kind = "Trail", ItemId = "Lava", Id = 0, Price = 199, Ready = true },
-	{ Key = "TrailHyperspace", Kind = "Trail", ItemId = "Hyperspace", Id = 0, Price = 199, Ready = true },
-	{ Key = "TrailGalaxyTrail", Kind = "Trail", ItemId = "GalaxyTrail", Id = 0, Price = 299, Ready = true },
-	{ Key = "TrailPhoenix", Kind = "Trail", ItemId = "Phoenix", Id = 0, Price = 399, Ready = true }, -- Cantin 11/12 : 399 (était 299, benchmark)
-	{ Key = "TrailBlackHole", Kind = "Trail", ItemId = "BlackHole", Id = 0, Price = 499, Ready = true }, -- Cantin 11/12 : 499 (était 299, benchmark)
+	{ Key = "WeaponCrowbar", Kind = "Weapon", ItemId = "Crowbar", Id = 3743226914, Price = 19, Ready = true },
+	{ Key = "WeaponShovel", Kind = "Weapon", ItemId = "Shovel", Id = 3743227021, Price = 29, Ready = true },
+	{ Key = "WeaponCactusClub", Kind = "Weapon", ItemId = "CactusClub", Id = 3743227040, Price = 29, Ready = true },
+	{ Key = "WeaponPickaxe", Kind = "Weapon", ItemId = "Pickaxe", Id = 3743227053, Price = 49, Ready = true },
+	{ Key = "WeaponShipOar", Kind = "Weapon", ItemId = "ShipOar", Id = 3743227073, Price = 49, Ready = true },
+	{ Key = "WeaponHammer", Kind = "Weapon", ItemId = "Hammer", Id = 3743227210, Price = 79, Ready = true },
+	{ Key = "WeaponAnchor", Kind = "Weapon", ItemId = "Anchor", Id = 3743227237, Price = 79, Ready = true },
+	{ Key = "WeaponIcePick", Kind = "Weapon", ItemId = "IcePick", Id = 3743227249, Price = 99, Ready = true },
+	{ Key = "WeaponSledgehammer", Kind = "Weapon", ItemId = "Sledgehammer", Id = 3743227272, Price = 99, Ready = true },
+	{ Key = "WeaponFireAxe", Kind = "Weapon", ItemId = "FireAxe", Id = 3743227411, Price = 149, Ready = true },
+	{ Key = "WeaponObsidianAxe", Kind = "Weapon", ItemId = "ObsidianAxe", Id = 3743227439, Price = 149, Ready = true },
+	{ Key = "WeaponAngleGrinder", Kind = "Weapon", ItemId = "AngleGrinder", Id = 3743227461, Price = 199, Ready = true },
+	{ Key = "WeaponChainsaw", Kind = "Weapon", ItemId = "Chainsaw", Id = 3743227494, Price = 299, Ready = true },
+	{ Key = "WeaponMagmaHammer", Kind = "Weapon", ItemId = "MagmaHammer", Id = 3743227645, Price = 499, Ready = true }, -- L-687 : 499, pas 299
+	{ Key = "TrailWind", Kind = "Trail", ItemId = "Wind", Id = 3743227674, Price = 49, Ready = true },
+	{ Key = "TrailSnow", Kind = "Trail", ItemId = "Snow", Id = 3743227691, Price = 49, Ready = true },
+	{ Key = "TrailFootprints", Kind = "Trail", ItemId = "Footprints", Id = 3743227718, Price = 79, Ready = true },
+	{ Key = "TrailCandyCane", Kind = "Trail", ItemId = "CandyCane", Id = 3743227837, Price = 79, Ready = true },
+	{ Key = "TrailAurora", Kind = "Trail", ItemId = "Aurora", Id = 3743227857, Price = 99, Ready = true },
+	{ Key = "TrailTurbo", Kind = "Trail", ItemId = "Turbo", Id = 3743227872, Price = 99, Ready = true },
+	{ Key = "TrailLightningTrail", Kind = "Trail", ItemId = "LightningTrail", Id = 3743227883, Price = 149, Ready = true },
+	{ Key = "TrailRainbow", Kind = "Trail", ItemId = "Rainbow", Id = 3743228001, Price = 149, Ready = true },
+	{ Key = "TrailComet", Kind = "Trail", ItemId = "Comet", Id = 3743228023, Price = 199, Ready = true },
+	{ Key = "TrailLava", Kind = "Trail", ItemId = "Lava", Id = 3743228045, Price = 199, Ready = true },
+	{ Key = "TrailHyperspace", Kind = "Trail", ItemId = "Hyperspace", Id = 3743228066, Price = 199, Ready = true },
+	{ Key = "TrailGalaxyTrail", Kind = "Trail", ItemId = "GalaxyTrail", Id = 3743228181, Price = 299, Ready = true },
+	{ Key = "TrailPhoenix", Kind = "Trail", ItemId = "Phoenix", Id = 3743228199, Price = 399, Ready = true }, -- Cantin 11/12 : 399 (était 299, benchmark)
+	{ Key = "TrailBlackHole", Kind = "Trail", ItemId = "BlackHole", Id = 3743228219, Price = 499, Ready = true }, -- Cantin 11/12 : 499 (était 299, benchmark)
 }
 local ItemRobuxByItem: { [string]: ItemRobuxOffer } = {}
 for _, offer in ItemRobuxOffers do
