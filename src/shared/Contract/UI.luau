@@ -2042,4 +2042,39 @@ table.insert(UI.Screens, {
 	} :: { Element },
 })
 
+-- 11/12 (Clément et Cantin, Features.AdminAbuse ; Config/AdminAbuse) : onglet ADMIN ABUSE du panneau admin, section
+-- AdminAbuseSection de Root.Body et son onglet (bouton de Root.Tabs d'attribut Page = « AdminAbuseSection »). Tout est
+-- facultatif : absent, AdminController construit un repli au style du panneau (copies d'EventList.Template, CashBox,
+-- GiveButton, ResetProfileButton). Bannière à part UI_AdminAbuseBanner, facultative : absente, le boost passe dans
+-- UI_EventBanner (Title, Timer, Effect). En bas ou au milieu de l'écran, jamais en haut.
+for _, screenDef in UI.Screens do
+	if screenDef.Name == "UI_Admin" then
+		for _, element in {
+			{ Path = "AdminAbuseSection.BoostList.Template", Class = BUTTON, Template = true },
+			{ Path = "AdminAbuseSection.BoostList.Template.EntryName", Class = "TextLabel" },
+			{ Path = "AdminAbuseSection.BoostList.Template.Selected" },
+			{ Path = "AdminAbuseSection.FactorList.Template", Class = BUTTON, Template = true },
+			{ Path = "AdminAbuseSection.FactorList.Template.EntryName", Class = "TextLabel" },
+			{ Path = "AdminAbuseSection.FactorList.Template.Selected" },
+			{ Path = "AdminAbuseSection.FactorBox", Class = "TextBox" },
+			{ Path = "AdminAbuseSection.MinutesBox", Class = "TextBox" },
+			{ Path = "AdminAbuseSection.LaunchAllButton", Class = BUTTON },
+			{ Path = "AdminAbuseSection.StopAllButton", Class = BUTTON },
+			{ Path = "AdminAbuseSection.AbuseStatus", Class = "TextLabel" },
+		} :: { Element } do
+			table.insert(screenDef.Elements, { Path = element.Path, Class = element.Class, Template = element.Template, Optional = true, Note = "AdminAbuseSection construite par le code (11/12)" })
+		end
+	end
+end
+table.insert(UI.Screens, {
+	Name = "UI_AdminAbuseBanner",
+	Class = "ScreenGui",
+	Optional = true,
+	Elements = {
+		{ Path = "Title", Class = "TextLabel" },
+		{ Path = "Boost", Class = "TextLabel" },
+		{ Path = "Timer", Class = "TextLabel" },
+		{ Path = "Effect", Class = "TextLabel" },
+	} :: { Element },
+})
 return UI

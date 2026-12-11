@@ -29,14 +29,16 @@
 -- Télémétrie : LiveEventStart et LiveEventEnd (Config/Telemetry) pour chaque joueur présent, champs « Event - <Id> »
 -- et « Source - Schedule|Admin », valeur = nombre de joueurs présents.
 --
--- Pas en V0 : MessagingService. Pour qu'un admin lance un événement sur tous les serveurs : SubscribeAsync sur un
--- sujet « LiveEvent » au démarrage, PublishAsync({ Id, StartsAt, EndsAt }) depuis le panel (commande à part,
--- admins seulement), et chaque serveur reçu l'ajoute comme un créneau (même règle « un seul à la fois »).
+-- Admin abuse (11/12, Features.AdminAbuse ; AdminAbuseService, Config/AdminAbuse) : un boost lancé par un admin sur
+-- tous les serveurs (MessagingService) se pose ici comme une surcouche (SetOverlay) : ses facteurs se multiplient à
+-- ceux de l'événement live en cours, dans Factor et dans les attributs LiveEvent<effet> ; l'événement live, son
+-- planning et sa bannière ne changent pas.
 --
 -- API (serveur) :
 --   EventService.Factor(effect) -> number          facteur de l'effet en cours (1 sans événement)
 --   EventService.GetCurrent() -> Current?          { Id, Source, StartedAt, EndsAt }
 --   EventService.GetJournal() -> { JournalEntry }  copie
+--   EventService.SetOverlay(effects?)              surcouche de l'admin abuse ({ [effet]: facteur }, nil = aucune)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -80,6 +82,7 @@ local current: Running? = nil
 local launched: { [string]: boolean } = {} -- créneaux déjà lancés sur ce serveur (Slot.Key)
 local journal: { JournalEntry } = {}
 local loopStarted = false
+local overlay: { [string]: number } = {} -- 11/12 : surcouche de l'admin abuse (SetOverlay)
 
 local function now(): number
 	return Workspace:GetServerTimeNow()
@@ -100,8 +103,9 @@ local function publish()
 	Workspace:SetAttribute(LiveEvents.IdAttribute, if running then running.Format.Id else nil)
 	Workspace:SetAttribute(LiveEvents.EndsAtAttribute, if running then running.EndsAt else nil)
 	for _, effect in LiveEvents.EffectIds do
-		local factor = if running then running.Format.Effects[effect] else nil
-		Workspace:SetAttribute(LiveEvents.EffectPrefix .. effect, if factor ~= nil and factor ~= 1 then factor else nil)
+		local factor = (if running then running.Format.Effects[effect] else nil) or 1
+		factor *= overlay[effect] or 1 -- 11/12 : admin abuse
+		Workspace:SetAttribute(LiveEvents.EffectPrefix .. effect, if factor ~= 1 then factor else nil)
 	end
 end
 
@@ -163,7 +167,21 @@ end
 function EventService.Factor(effect: string): number
 	local running = current
 	local factor = if running then running.Format.Effects[effect] else nil
-	return factor or 1
+	return (factor or 1) * (overlay[effect] or 1) -- 11/12 : admin abuse
+end
+
+-- 11/12 (admin abuse) : surcouche posée par AdminAbuseService ; seuls les effets connus de LiveEvents, facteurs > 0,
+-- finis et ≠ 1, sont gardés.
+function EventService.SetOverlay(effects: { [string]: number }?)
+	local kept: { [string]: number } = {}
+	local given: { [string]: number } = effects or {}
+	for effect, factor in given do
+		if table.find(LiveEvents.EffectIds, effect) ~= nil and type(factor) == "number" and factor > 0 and factor < math.huge and factor ~= 1 then
+			kept[effect] = factor
+		end
+	end
+	overlay = kept
+	publish()
 end
 
 function EventService.GetCurrent(): Current?

@@ -68,6 +68,11 @@
 --                                      refusée : elle suit le poids). Pour l'admin lui-même : son prochain colis ouvert
 --                                      (StoreHeistService.SetAdminContentOverride, avant le tuto), une seule fois ;
 --                                      effacé à son départ. Refusée si Features.AdminForceUnbox / …Dev est coupé
+--   AdminAbuse (11/12, Clément et Cantin) text = Id d'un boost de Config/AdminAbuse ou AdminAbuse.StopId, value = N,
+--                                      text2 = minutes : AdminAbuseService.Command, sur TOUS les serveurs (MessagingService
+--                                      et MemoryStore) ; admins de Admin.UserIds seulement ; Features.AdminAbuse / …Dev.
+--                                      Permise en PROD (le service décide) ; toujours dans le journal (AdminLog_v1 en PROD
+--                                      réelle, sortie ailleurs), même sans AdminProdSafety
 --
 -- Crochets Studio : écouter des attributs du Workspace ne vaut qu'en Studio (en-têtes de ces services) ; les
 -- commandes qui en dépendent sont StudioOnly. Les ouvrir en ligne : une ligne par service, à décider.
@@ -284,6 +289,9 @@ end
 
 -- La commande est-elle permise sur un serveur PROD ?
 local function prodAllows(commandId: string, text: string?): boolean
+	if commandId == "AdminAbuse" then
+		return true -- 11/12 : jeu public, AdminAbuseService décide (interrupteur, admins de la liste)
+	end
 	if PROD_ALLOWED[commandId] ~= true then
 		return false
 	end
@@ -985,6 +993,18 @@ handlers.StartEvent = function(call: Call): (boolean, string)
 	return false, "Unknown event."
 end
 
+-- 11/12 (admin abuse) : AdminAbuseService, cherché à l'appel (absent d'un faux arbre de banc : commande refusée).
+handlers.AdminAbuse = function(call: Call): (boolean, string)
+	local module = script.Parent:FindFirstChild("AdminAbuseService")
+	local ok, service = pcall(function(): any
+		return if module ~= nil then (require :: any)(module) else nil
+	end)
+	if not ok or type(service) ~= "table" then
+		return false, "Admin abuse unavailable."
+	end
+	return service.Command(call.admin, nonEmpty(call.text), call.value, nonEmpty(call.text2))
+end
+
 handlers.Teleport = function(call: Call): (boolean, string)
 	local zone = call.value
 	if not isInt(zone, 0, #Zones) then
@@ -1176,6 +1196,11 @@ function AdminService.Run(admin: Player, commandId: string, target: Player?, val
 	if safety then
 		env, prodRules = envState()
 	end
+	-- 11/12 (admin abuse) : chaque AdminAbuse va dans le journal, même sans AdminProdSafety (AdminLog_v1 en PROD réelle).
+	local logged = prodRules or commandId == "AdminAbuse"
+	if logged and env == "" then
+		env = envState()
+	end
 	local function present(candidate: any): Player?
 		if typeof(candidate) == "Instance" and (candidate :: Instance):IsA("Player") and (candidate :: Instance).Parent == Players then
 			return candidate :: Player
@@ -1184,7 +1209,7 @@ function AdminService.Run(admin: Player, commandId: string, target: Player?, val
 	end
 	if not AdminService.IsAdmin(admin) then
 		warn(`[AdminService] refusé : {who} n'est pas admin ({commandId})`)
-		if prodRules then
+		if logged then
 			journal(admin, commandId, present(target), describe(value, text, text2), false, "Not an admin.", env)
 		end
 		return false, "Not an admin."
@@ -1197,7 +1222,7 @@ function AdminService.Run(admin: Player, commandId: string, target: Player?, val
 		if ok then
 			TelemetryService.LogEvent(admin, "AdminCommand", { `Command - {commandId}` })
 		end
-		if prodRules then
+		if logged then
 			local aimed = if command ~= nil and command.Target then (if target ~= nil then present(target) else admin) else nil
 			journal(admin, commandId, aimed, describe(value, text, text2), ok, message, env)
 		end

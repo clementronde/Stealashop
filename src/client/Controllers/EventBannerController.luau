@@ -17,10 +17,15 @@
 -- StateAttribute « Soon » ou « Road » et EndsAtAttribute, posés par ArmoredVanService) passe après l'événement live et
 -- avant la chance du serveur : Title et Effect de ArmoredVan.Banner[état], Timer = temps jusqu'au départ (Soon) ou
 -- jusqu'à sa fuite (Road). Config/ArmoredVan absente (bancs) : rien de plus.
+-- 11/12 (admin abuse, Features.AdminAbuse ; Config/AdminAbuse) : le boost lancé sur tous les serveurs (attributs du
+-- Workspace AdminAbuseBoost, AdminAbuseFactor, AdminAbuseEndsAt, posés par AdminAbuseService) se montre dans l'écran
+-- facultatif de Clément UI_AdminAbuseBanner (Title « ADMIN ABUSE », Boost « ×3 LUCK », Effect, Timer), allumé à part ;
+-- sans lui, dans UI_EventBanner, devant tout le reste (l'événement live revient à la fin du boost). Config/AdminAbuse
+-- absente (faux arbre de banc) : rien de plus.
 --
 -- API (client) :
 --   EventBannerController.GetState() -> { Id: string?, Shown: boolean, Timer: string? }
---       Id = Id du format live, ou « ServerLuck » pour la chance du serveur.
+--       Id = Id du format live, « ServerLuck » pour la chance du serveur, ou « AdminAbuse » (bannière partagée).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -37,7 +42,7 @@ export type BannerState = {
 	Timer: string?,
 }
 
-type Content = { Id: string, Title: string, Effect: string, Remaining: number }
+type Content = { Id: string, Title: string, Effect: string, Remaining: number, Boost: string? }
 
 local SCREEN_NAME: string = LiveEvents.BannerScreen
 local REFRESH = 1 -- s entre deux chronos
@@ -88,6 +93,17 @@ local function loadVan(): VanBanner?
 end
 local VAN: VanBanner? = loadVan()
 
+-- 11/12 : Config/AdminAbuse, protégée (absente d'un faux arbre de banc : pas d'admin abuse dans la bannière).
+local ABUSE: any = (function(): any
+	local ok, value = pcall(function(): any
+		local config = Shared:FindFirstChild("Config")
+		local module = if config then config:FindFirstChild("AdminAbuse") else nil
+		return if module then (require :: any)(module) else nil
+	end)
+	return if ok and type(value) == "table" and type(value.ById) == "table" then value else nil
+end)()
+local ABUSE_ID = "AdminAbuse"
+
 local EventBannerController = {}
 
 local shownId: string? = nil
@@ -118,8 +134,44 @@ local function factorLabel(factor: number): string
 	return if factor == math.floor(factor) then string.format("×%d", factor) else string.format("×%.1f", factor)
 end
 
--- Ce que la bannière montre : l'événement live, sinon la chance du serveur ; nil = rien.
+-- 11/12 : le boost d'admin abuse en cours (attributs d'AdminAbuseService) ; nil = aucun.
+local function abuseContent(): Content?
+	local abuse = ABUSE
+	if abuse == nil then
+		return nil
+	end
+	local id = Workspace:GetAttribute(abuse.BoostAttribute)
+	local boost = if type(id) == "string" then abuse.ById[id] else nil
+	local factor = Workspace:GetAttribute(abuse.FactorAttribute)
+	local left = untilAttribute(abuse.EndsAtAttribute)
+	if boost == nil or type(factor) ~= "number" or factor ~= factor or left <= 0 then
+		return nil
+	end
+	local text = abuse.FactorText(factor)
+	return {
+		Id = ABUSE_ID,
+		Title = tostring(abuse.BannerTitle),
+		Effect = string.format(boost.Line, text),
+		Remaining = left,
+		Boost = string.format(boost.Short, text),
+	}
+end
+
+local function abuseScreen(): ScreenGui?
+	local abuse = ABUSE
+	local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	local gui = if abuse and playerGui then playerGui:FindFirstChild(abuse.BannerScreen) else nil
+	return if gui and gui:IsA("ScreenGui") then gui else nil
+end
+
+-- Ce que la bannière montre : l'admin abuse (sans écran à lui), l'événement live, sinon la chance du serveur ; nil = rien.
 local function currentContent(): Content?
+	if abuseScreen() == nil then
+		local abuse = abuseContent()
+		if abuse then
+			return abuse
+		end
+	end
 	local id = Workspace:GetAttribute(LiveEvents.IdAttribute)
 	local format = if type(id) == "string" then LiveEvents.ById[id] else nil
 	if format then
@@ -155,8 +207,28 @@ local function currentContent(): Content?
 	}
 end
 
+-- 11/12 : UI_AdminAbuseBanner de Clément (Title, Boost, Timer, Effect) ; vrai tant qu'il montre un boost.
+local function refreshAbuse(): boolean
+	local gui = abuseScreen()
+	if gui == nil then
+		return false
+	end
+	local content = abuseContent()
+	if content == nil then
+		gui.Enabled = false
+		return false
+	end
+	setText(gui, "Title", content.Title)
+	setText(gui, "Boost", content.Boost or "")
+	setText(gui, "Effect", content.Effect)
+	setText(gui, "Timer", LiveEvents.FormatTimer(content.Remaining))
+	gui.Enabled = true
+	return true
+end
+
 -- Écran à jour (allumé, textes) ; renvoie vrai tant qu'il y a quelque chose à montrer.
 local function refresh(): boolean
+	local abuseShown = refreshAbuse()
 	local content = currentContent()
 	local gui = screen()
 	if content == nil then
@@ -164,7 +236,7 @@ local function refresh(): boolean
 		if gui then
 			gui.Enabled = false
 		end
-		return false
+		return abuseShown
 	end
 	shownId = content.Id
 	timerText = LiveEvents.FormatTimer(content.Remaining)
@@ -240,6 +312,12 @@ function EventBannerController.Start()
 	if LUCK.Enabled then
 		Workspace:GetAttributeChangedSignal(LUCK.Attribute):Connect(onChanged)
 		Workspace:GetAttributeChangedSignal(LUCK.EndsAtAttribute):Connect(onChanged)
+	end
+	local abuse = ABUSE
+	if abuse then -- 11/12 : admin abuse
+		Workspace:GetAttributeChangedSignal(abuse.BoostAttribute):Connect(onChanged)
+		Workspace:GetAttributeChangedSignal(abuse.FactorAttribute):Connect(onChanged)
+		Workspace:GetAttributeChangedSignal(abuse.EndsAtAttribute):Connect(onChanged)
 	end
 	onChanged()
 end
