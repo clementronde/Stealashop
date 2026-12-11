@@ -280,6 +280,9 @@ local TEMPLATE: Data = {
 	-- a515 (Cantin, 27/11) : garde du corps et garde de porte retirés des profils DEV et TEST (removeRetiredDefenses) ;
 	-- true une fois fait. Sans changement de version.
 	DefensesRetired = false,
+	-- L-394 / L-741 (Features.PlayerTitles) : titre montré au-dessus de la tête, un Id de Config/Titles ; "" = aucun
+	-- (PlayerTitleService). Sans changement de version.
+	Title = "",
 }
 
 -- Journal d'une migration : chaque ligne part dans la sortie, préfixée du joueur et de sa clé.

@@ -1962,4 +1962,38 @@ table.insert(UI.Screens, {
 	} :: { Element },
 })
 
+-- L-394 / L-741 (Features.PlayerTitles ; Config/Titles) : nom et titre au-dessus de la tête (PlayerTitleController) et
+-- choix du titre dans l'inventaire (InventoryController). Tout est facultatif : sans BB_PlayerTag, le nom de Roblox reste
+-- et aucun titre n'est montré ; sans l'onglet, le titre ne se choisit pas.
+table.insert(UI.Billboards, {
+	Name = "BB_PlayerTag",
+	Class = "BillboardGui",
+	Optional = true,
+	Elements = {
+		{ Path = "Tag.NameLabel", Class = "TextLabel", Optional = true, Note = "le nom n'est pas écrit (texte de Clément)" },
+		{ Path = "Tag.TitleLabel", Class = "TextLabel", Optional = true, Note = "pas de titre au-dessus des joueurs" },
+		{ Path = "TitleStyles", Class = "Folder", Optional = true, Note = "titres sans style (texte seul, dégradé de Clément)" },
+		{ Path = "TitleStyles.Owner", Class = "Folder", Optional = true, Note = "OWNER sans style" },
+		{ Path = "TitleStyles.OG", Class = "Folder", Optional = true, Note = "OG sans style" },
+		{ Path = "TitleStyles.Tester", Class = "Folder", Optional = true, Note = "TESTER sans style" },
+	} :: { Element },
+})
+for _, screenDef in UI.Screens do
+	if screenDef.Name == "UI_Inventory" then
+		for _, element in {
+			{ Path = "Tabs.TitlesTab", Class = BUTTON, Optional = true, Note = "l'onglet des titres ne s'ouvre pas" },
+			{ Path = "TitlesSection", Optional = true, Note = "pas de choix du titre" },
+			{ Path = "TitlesSection.SectionCount", Optional = true, Note = "le nombre de titres n'est pas écrit" },
+			{ Path = "TitlesSection.Cards", Optional = true, Note = "pas de choix du titre" },
+			{ Path = "TitlesSection.Cards.Template", Class = BUTTON, Template = true, Optional = true, Note = "pas de choix du titre" },
+			{ Path = "TitlesSection.Cards.Template.TitleName", Optional = true, Note = "le titre n'est pas écrit sur la carte" },
+			{ Path = "TitlesSection.Cards.Template.TitleDesc", Optional = true, Note = "pas de description du titre" },
+			{ Path = "TitlesSection.Cards.Template.EquipButton", Class = BUTTON, Optional = true, Note = "le titre se choisit d'un clic sur la carte" },
+			{ Path = "TitlesSection.Cards.Template.EquippedPill", Optional = true, Note = "le titre montré n'est pas marqué" },
+		} :: { Element } do
+			table.insert(screenDef.Elements, element)
+		end
+	end
+end
+
 return UI

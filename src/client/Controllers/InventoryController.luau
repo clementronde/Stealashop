@@ -103,6 +103,13 @@
 --       Confirm (caché) avec YesButton (une fois le prix reçu → DisplayedSell, réponse DisplayedSold) et NoButton.
 --     Objet invendable, refus, NoButton, fermeture de l'écran : Confirm se cache, rien ne change. Mêmes remotes et
 --     mêmes contrôles serveur que la vente depuis UI_Displayed (a314).
+--   - L-394 / L-741 (Features.PlayerTitles / PlayerTitlesDev, lu au démarrage) : onglet Tabs.TitlesTab et section
+--     TitlesSection (Cards.Template : TitleName, TitleDesc, EquipButton, EquippedPill), une carte par titre possédé
+--     (attribut TitlesOwned posé par PlayerTitleService), dans l'ordre de Config/Titles. TitleName prend le texte et le
+--     style du titre (BB_PlayerTag.TitleStyles/<Id>, MutationFxController.StyleTextWith), TitleDesc sa description.
+--     EquipButton : remote EquipTitle(id) ; sur la carte du titre montré (attribut PlayerTitle), EquippedPill est montré
+--     et EquipButton caché ; un clic sur cette carte retire le titre (EquipTitle("")). Le serveur revérifie tout.
+--     Interrupteur coupé : TitlesTab et TitlesSection cachés (comme l'ancien onglet Boxes).
 -- Rien de ce qui compte ne se décide ici : chaque bouton envoie un uid ou un Id que le serveur revérifie.
 -- Seuls sont touchés (2.2, « Libre pour Ironix ») : Enabled de l'écran, les textes, la visibilité, les
 -- cartes clonées (nom, ordre), l'image de leur icône et la teinte (ImageColor3) de leurs rayons, le
@@ -111,7 +118,7 @@
 --
 -- API (client) :
 --   InventoryController.Open() / Close() / Toggle()
---   InventoryController.SelectTab(name)        "Items", "Tools" ou "Potions"
+--   InventoryController.SelectTab(name)        "Items", "Tools", "Potions" ou "Titles" (L-741)
 --   InventoryController.StartPlacing(itemUid)  mode pose de cet objet sous antivol (barre de commande, bancs)
 --   InventoryController.EquipBest()            demande au serveur de poser ses meilleurs objets
 --   InventoryController.GetState() -> { Open, Tab, Placing, Aim, AimValid, Items, Tools, Potions, Loaded }
@@ -190,6 +197,8 @@ local Mutations = require(Config:WaitForChild("Mutations"))
 local Potions = require(Config:WaitForChild("Potions"))
 local Rarities = require(Config:WaitForChild("Rarities"))
 local Tools = require(Config:WaitForChild("Tools"))
+local Titles = require(Config:WaitForChild("Titles")) -- L-741
+local LiveFeatures = require(Shared:WaitForChild("LiveFeatures")) -- L-741 : Features.PlayerTitles
 local Unbox = require(Config:WaitForChild("Unbox"))
 local ShelfOpen = require(Config:WaitForChild("ShelfOpen"))
 local AlertBadge = require(Shared:WaitForChild("AlertBadge"))
@@ -286,6 +295,15 @@ local HUD_BUTTON = "InventoryButton"
 -- pas d'onglet Potions ; PotionsTab et PotionsSection de Clément sont cachés comme l'ancien onglet Boxes.
 local TAB_ORDER: { TabName } = if Potions.On then { "Items", "Tools", "Potions" } else { "Items", "Tools" }
 local OLD_BOX_PARTS: { string } = if Potions.On then { "Tabs.BoxesTab", "BoxesSection" } else { "Tabs.BoxesTab", "BoxesSection", "Tabs.PotionsTab", "PotionsSection" }
+-- L-394 / L-741 : onglet des titres avec Features.PlayerTitles (ou PlayerTitlesDev dans le jeu DEV) ; coupé, TitlesTab et
+-- TitlesSection de Clément sont cachés comme l'ancien onglet Boxes.
+local TITLES_ON = LiveFeatures.On("PlayerTitles")
+if TITLES_ON then
+	table.insert(TAB_ORDER, "Titles")
+else
+	table.insert(OLD_BOX_PARTS, "Tabs.TitlesTab")
+	table.insert(OLD_BOX_PARTS, "TitlesSection")
+end
 local CARD_PARTS: { [TabName]: { string } } = {
 	-- Vague 34 (L-127 points 3 et 4) : AntiTheft, AntiTheft.LockLabel, CardAlert et son UIScale Pulse en fin de liste.
 	-- a478 (L-380) : HoldButton, HeldPill et SellButton, facultatifs.
@@ -294,6 +312,8 @@ local CARD_PARTS: { [TabName]: { string } } = {
 	-- Vague 33 : noms demandés à Clément (Template de PotionsSection), puis ceux du Template de ToolsSection
 	-- pris en V0 tant qu'il n'existe pas.
 	Potions = { "Icon", "PotionName", "PotionStat", "Count", "UseButton", "ActivePill", "ActivePill.TimerLabel", "Rays", "Glow", "HoverOutline", "ToolName", "ToolStat", "EquipButton", "EquipButton.EquipLabel", "EquippedPill" },
+	-- L-394 / L-741 : cartes de titre (UI_Inventory.Root.Window.List.TitlesSection.Cards.Template de Clément).
+	Titles = { "TitleName", "TitleDesc", "EquipButton", "EquippedPill", "HoverOutline" },
 }
 local CARD_BUTTONS = { "PlaceButton", "UnequipButton", "EquipButton", "UseButton", "HoldButton", "SellButton" }
 -- a478 (L-380) : confirmation de vente, groupe de menus, textes du prix (comme UI_Displayed, Config/Displayed).
@@ -495,7 +515,7 @@ end
 -- a119 (L-127 point 5) : style de la mutation sur MutationTag (dégradé, couleurs, mouvement), joué par
 -- MutationFxController s'il est chargé ; sans lui, l'étiquette garde le style de Clément.
 local mutationFx: any = false
-local function styleMutationTag(tag: Instance?, label: Instance?, mutation: any)
+local function loadMutationFx(): any
 	if mutationFx == false then
 		mutationFx = nil
 		local module = script.Parent:FindFirstChild("MutationFxController")
@@ -506,8 +526,19 @@ local function styleMutationTag(tag: Instance?, label: Instance?, mutation: any)
 			end
 		end
 	end
-	if mutationFx then
-		mutationFx.StyleTag(tag, label, mutation)
+	return mutationFx
+end
+local function styleMutationTag(tag: Instance?, label: Instance?, mutation: any)
+	local styler = loadMutationFx()
+	if styler then
+		styler.StyleTag(tag, label, mutation)
+	end
+end
+-- L-741 : style d'un titre (BB_PlayerTag.TitleStyles/<Id>) sur TitleName d'une carte ; style nil : remis comme avant.
+local function styleTitleName(label: Instance?, style: Instance?)
+	local styler = loadMutationFx()
+	if styler then
+		styler.StyleTextWith(label, style)
 	end
 end
 
@@ -1533,6 +1564,58 @@ local function refreshPotions(current: Screen)
 	setText(section.count, tostring(potionTotal(cards)))
 end
 
+-- L-394 / L-741 : style d'un titre, lu sur le billboard modèle de Clément (ReplicatedStorage/Assets/UI/BB_PlayerTag).
+local function titleStyle(id: string): Instance?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local ui = if assets then assets:FindFirstChild("UI") else nil
+	local billboard = if ui then ui:FindFirstChild(Titles.Billboard, true) else nil
+	local styles = if billboard then billboard:FindFirstChild(Titles.StylesFolder) else nil
+	return if styles then styles:FindFirstChild(id) else nil
+end
+
+-- Choix d'un titre ("" = aucun) : le serveur (PlayerTitleService) vérifie qu'il est possédé.
+local function equipTitle(id: string)
+	if net == nil or not canSend("EquipTitle") then
+		return
+	end
+	net.Client.EquipTitle:Fire(id)
+end
+
+local function paintTitle(view: CardView, title: Titles.Title, equipped: boolean)
+	local refs = view.refs
+	local style = titleStyle(title.Id)
+	local label = if style and type(style:GetAttribute("Label")) == "string" then style:GetAttribute("Label") :: string else title.Label
+	setText(refs.TitleName, label)
+	styleTitleName(textHolder(refs.TitleName), style)
+	setText(refs.TitleDesc, title.Desc)
+	setVisible(refs.EquipButton, not equipped)
+	setVisible(refs.EquippedPill, equipped)
+	view.handlers.EquipButton = if equipped then nil else function()
+		equipTitle(title.Id)
+	end
+	-- Un clic sur la carte du titre montré le retire ; sur une autre carte, le montre.
+	view.handlers.Card = function()
+		equipTitle(if equipped then "" else title.Id)
+	end
+end
+
+local function refreshTitles(current: Screen)
+	local section = current.sections["Titles"]
+	if section == nil then
+		return -- interrupteur coupé : pas d'onglet
+	end
+	local owned: { Titles.Title } = {}
+	for _, id in Titles.Unpack(localPlayer:GetAttribute(Titles.OwnedAttribute)) do
+		table.insert(owned, Titles.ById[id])
+	end
+	local shown = localPlayer:GetAttribute(Titles.EquippedAttribute)
+	syncSection(section, owned, function(title: Titles.Title): string
+		return "Title_" .. title.Id
+	end, function(view: CardView, title: Titles.Title)
+		paintTitle(view, title, shown == title.Id)
+	end)
+end
+
 local function refreshCounters(current: Screen)
 	local stored = InventoryState.Stored(state) -- a534 : le compte du serveur (InventoryState.Listed)
 	local displayed = #state.Items - stored
@@ -1603,6 +1686,7 @@ local function refresh()
 	end)
 	refreshTools(current)
 	refreshPotions(current)
+	refreshTitles(current) -- L-741
 	refreshCounters(current)
 	updateTrack(current)
 	if #wanted > 0 then
@@ -1719,7 +1803,8 @@ local function bind(gui: ScreenGui)
 			cards = cards,
 			template = template,
 			borrowed = borrowed,
-			count = if frame then Find.path(frame, "SectionCount.CountLabel") else nil,
+			-- L-741 : le SectionCount de TitlesSection est le texte lui-même (pas de CountLabel dans la maquette).
+			count = if frame then (Find.path(frame, "SectionCount.CountLabel") or (if tabName == "Titles" then Find.path(frame, "SectionCount") else nil)) else nil,
 			button = button,
 			selected = guiObject(button, "Selected"),
 			views = {},
@@ -2233,6 +2318,12 @@ function InventoryController.Start()
 	end)
 	for _, attribute in { OWNED_ATTRIBUTE, SLOTS_ATTRIBUTE } do
 		localPlayer:GetAttributeChangedSignal(attribute):Connect(refresh)
+	end
+	-- L-741 : titres possédés et titre montré (PlayerTitleService).
+	if TITLES_ON then
+		for _, attribute in { Titles.OwnedAttribute, Titles.EquippedAttribute } do
+			localPlayer:GetAttributeChangedSignal(attribute):Connect(refresh)
+		end
 	end
 	-- Vague 34 : un présentoir de plus change les pastilles de la barre du bas (NeedsAction).
 	localPlayer:GetAttributeChangedSignal(SLOTS_ATTRIBUTE):Connect(changed)
