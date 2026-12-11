@@ -13,6 +13,8 @@ local Unbox = require(Config:WaitForChild("Unbox"))
 local Rarities = require(Config:WaitForChild("Rarities"))
 local Reveal = require(Config:WaitForChild("Reveal"))
 local Formulas = require(Config:WaitForChild("Formulas"))
+-- 11/12 (Cantin : « 1/1 ça n'existe pas, une chance sur 2 minimum ») : plancher d'AFFICHAGE de toute cote « 1 IN N » (le tirage ne change pas).
+local MIN_ONE_IN = 2
 
 local New = Unbox.New
 
@@ -1191,16 +1193,16 @@ local function ladderStep(value: number): number
 	return 10 ^ (math.floor(math.log10(value) + 1e-12) - 1)
 end
 
--- Le plus grand nombre de l'échelle ≤ `value` (au moins 1).
+-- Le plus grand nombre de l'échelle ≤ `value` (au moins MIN_ONE_IN : « 1 IN 1 » n'existe pas, Cantin 11/12).
 local function ladderFloor(value: number): number
-	if not (value >= 1) then
-		return 1
+	if not (value >= MIN_ONE_IN) then
+		return MIN_ONE_IN
 	end
 	if value == math.huge then
 		return value
 	end
 	local step = ladderStep(value)
-	return math.max(math.floor(value / step * (1 + 1e-12)) * step, 1)
+	return math.max(math.floor(value / step * (1 + 1e-12)) * step, MIN_ONE_IN)
 end
 
 -- Le cran suivant et le cran d'avant d'un nombre de l'échelle (le cran d'avant de 1 : 1).
@@ -1255,7 +1257,7 @@ end
 function UnboxPlan.countAt(times: { number }, anchors: { number }, t: number): number
 	local n = math.min(#times, #anchors)
 	if n == 0 then
-		return 1
+		return MIN_ONE_IN
 	end
 	if t >= times[n] - 1e-9 then
 		return anchors[n]
@@ -1441,7 +1443,7 @@ end
 -- défilement sont comparées sur ce que le joueur lit.
 function UnboxPlan.oddsShown(value: number): number
 	local rounded = if value >= 1 then Formulas.UnboxOdds(1 / value) else nil
-	return rounded or value
+	return math.max(rounded or value, MIN_ONE_IN)
 end
 
 -- a287 (2026-11-21) : texte de BB_Reveal.Odds, la cote finale du plan envoyé par le serveur (« 1 IN 37 ») ; nil sans

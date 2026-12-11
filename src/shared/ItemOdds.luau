@@ -31,6 +31,8 @@ local ItemWeight = require(script.Parent:WaitForChild("ItemWeight"))
 
 -- Au-delà, les chiffres ne tiennent plus sur le billboard ni dans un double exact : écriture courte.
 local GROUPED_UNTIL = 1e15
+-- 11/12 (Cantin : « 1/1 ça n'existe pas ») : plancher d'affichage de toute cote, comme Formulas.UnboxOdds.
+local MIN_ONE_IN = 2
 
 local ItemOdds = {}
 
@@ -143,7 +145,7 @@ local function grouped(value: number): string
 end
 
 function ItemOdds.Format(oneIn: number): string
-	local value = if oneIn == oneIn then math.max(1, math.round(oneIn)) else 1
+	local value = if oneIn == oneIn then math.max(MIN_ONE_IN, math.round(oneIn)) else MIN_ONE_IN
 	if value >= GROUPED_UNTIL then
 		return `1 in {Format.short(value)}`
 	end

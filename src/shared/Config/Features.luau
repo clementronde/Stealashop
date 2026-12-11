@@ -2044,11 +2044,12 @@ local Features = {
 	LockpickSkinDev = true,
 	-- Cantin (05/12) : « enlever les écrans devant les magasins pour les prérequis de force et speed ». Panneaux plantés
 	-- StoreReqSign de L-108 point 5 (StoreReqSignController) : false (PROD et DEV) = plus aucun panneau posé ; les aperçus
-	-- de Clément (_PREVIEW_StoreReqSigns) restent retirés en jeu. true = les panneaux reviennent tels qu'avant. Le panneau
+	-- de Clément (_PREVIEW_StoreReqSigns) restent retirés en jeu. true = les panneaux reviennent tels qu'avant. 11/12 : Cantin
+	-- les REMET (« les panneaux de vitesse et de force pour casser la vitrine ») : true en PROD et en DEV. Le panneau
 	-- de stats BB_StoreInfo n'est pas touché.
-	StoreReqSigns = false,
+	StoreReqSigns = true,
 	-- La même chose dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	StoreReqSignsDev = false,
+	StoreReqSignsDev = true,
 	-- 05/12 (Cantin : « les colis des camions doivent avoir un ui de luck pareil que selon leur zones comme tous les autres
 	-- colis, juste il n'y a pas l'anim ») : à l'ouverture d'un colis du camion ou du fourgon blindé (rayon d'événement,
 	-- ouverture sans cinématique), le compteur « ×N LUCK » de BB_ShelfOpen est AFFICHÉ à l'échelle de la zone du colis
