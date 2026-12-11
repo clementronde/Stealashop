@@ -88,6 +88,7 @@ local strikeFeel: any = (function(): any
 	return if ok and type(result) == "table" then result else nil
 end)()
 local UnboxPlan = require(Shared:WaitForChild("UnboxPlan"))
+local BoxModel = require(Shared:WaitForChild("BoxModel")) -- L-758 : BOX_Z<n>_<Rareté> (zone du colis) avant BOX_<Rareté>
 -- L-600 : cote « 1 IN » des objets de la zone d'avant (ItemOdds.OneIn sans mutation) ; absent (faux arbres des bancs) :
 -- les objets défilent sans cote.
 local ItemOdds: any = (function(): any
@@ -956,13 +957,18 @@ end
 
 -- a462 (L-356 Q4, UnboxPlan.boxClimbs) : modèle BOX_<Rareté> de Clément (ReplicatedStorage/Assets), ou nil.
 local BOX_PREFIX = "BOX_" -- Contract/Models.Box.Prefix
-local function boxTemplate(rarity: string): Instance?
+local function boxTemplate(rarity: string, zone: any?): Instance?
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
-	local found = if assets then assets:FindFirstChild(BOX_PREFIX .. rarity, true) else nil
-	if found and (found:IsA("Model") or found:IsA("BasePart")) then
-		return found
+	if assets == nil then
+		return nil
 	end
-	return nil
+	return (BoxModel.Pick(assets, zone, rarity)) -- L-758 : modèle de la zone s'il existe, sinon BOX_<Rareté>
+end
+
+-- L-758 : zone du modèle du colis du rayon (attribut posé par le serveur) ; nil sans colis de rayon ou sans modèle de zone.
+local function boxZoneOf(ctx: any): any
+	local shelf = ctx.ShelfBox
+	return if shelf then shelf:GetAttribute(BoxModel.ZoneAttribute) else nil
 end
 
 local function copyOf(source: Instance?): Model?
@@ -1014,7 +1020,7 @@ local function buildBox(state: State)
 	local box = copyOf(ctx.ShelfBox)
 	-- a462 : sans colis de rayon (caisse exclusive, colis offert), le modèle BOX_ de la rareté montrée au départ.
 	if box == nil and UnboxPlan.boxClimbs() then
-		box = copyOf(boxTemplate(ctx.Plan.Steps[1].Rarity))
+		box = copyOf(boxTemplate(ctx.Plan.Steps[1].Rarity, boxZoneOf(ctx)))
 	end
 	-- a491 (L-429 point 2) : trophées plus gros allumés : le colis montré a OPEN_BOX_HEIGHT de haut (swapBox garde cette
 	-- hauteur, UpgradeGrow s'y ajoute) ; le vrai colis du rayon, caché en local, ne change pas.
@@ -1093,7 +1099,7 @@ local function swapBox(state: State, rarity: string): boolean
 	if not UnboxPlan.boxClimbs() then
 		return false
 	end
-	local copy = copyOf(boxTemplate(rarity))
+	local copy = copyOf(boxTemplate(rarity, boxZoneOf(state.ctx)))
 	local old = state.box
 	if copy == nil or old == nil then
 		if copy then

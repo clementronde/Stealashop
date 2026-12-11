@@ -12,6 +12,7 @@
 -- attendu en sont tirés, comme les anciens noms du catalogue v1 que le ContractChecker refuse.
 
 local Items = require(script.Parent.Parent:WaitForChild("Config"):WaitForChild("Items"))
+local BoxModel = require(script.Parent.Parent:WaitForChild("BoxModel")) -- L-758 : noms des colis par zone
 
 export type Part = {
 	Name: string,
@@ -295,12 +296,19 @@ local Box: ModelSpec = {
 		-- n'en garde que Config/ShelfBoxes.MaxOutlines actifs à la fois. a446 : avec les contours « façon BD »
 		-- (Config/Outlines.Enabled), OutlineController le retire côté client et pose FX_Outline (Models.Outline).
 		{ Name = "OutlineHighlight", Class = "Highlight" },
+		-- L-758 (livrés par Clément dans les colis de zone BOX_Z<n>_<Rareté>, 11/12), facultatifs : Lid d'un seul tenant (pas de
+		-- FlapL ni FlapR : ShelfOpen/Logic.lidPlan l'ouvre alors comme un tout, mode Lid), Body (PrimaryPart), Inside, Lid/Ribbon.
+		{ Name = "Body", Optional = true, Note = "colis de zone : PrimaryPart (L-758)" },
+		{ Name = "Inside", Optional = true, Note = "colis de zone : l'intérieur sous le couvercle (L-758)" },
+		{ Name = "Ribbon", Optional = true, Note = "colis de zone : ruban du couvercle, ancien Lid/Tint (L-758)" },
 	},
+	-- L-758 (BOX-001) : les 20 colis par zone BOX_Z<n>_<Rareté> (Shared/BoxModel), facultatifs : orange s'il en manque, le
+	-- code retombe sur BOX_<Rareté>. Contrôlés comme les autres BOX_ (même préfixe).
 	-- Vague 76 (Cantin et Clément, 19/11) : plus de types de colis au contrat. Les colis par rareté (BOX_<Rareté>,
 	-- L-049, L-097 point 3, a79) sont pris en premier par le code ; les anciens BOX_Standard, BOX_Premium et BOX_Luxe
 	-- (MOD-013) restent des replis facultatifs (rayons : selon le temps de prise du colis ; camion, tour de la
 	-- fortune, colis offerts, qui gardent leur type). Tous contrôlés par le préfixe quand ils sont là.
-	Expected = {},
+	Expected = BoxModel.Names(),
 }
 
 local Tool: ModelSpec = {
