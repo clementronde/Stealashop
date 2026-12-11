@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Banc a721 (10/12, L-721 : compte à rebours de la prochaine zone). Vrais Shared/NextZoneCountdown, Config/NextZone,
+# Banc a721 (10/12, L-721 : compte à rebours de la prochaine zone ; 11/12 : date par défaut = prochaine MAJ). Vrais Shared/NextZoneCountdown, Config/NextZone, Config/Codes, Config/LiveEvents,
 # NextZoneController, NextZoneService (via loadstring) et lecture du contrat ; faux Roblox minimal (tests.luau).
 # Usage : bash run.sh <racine du dépôt>
 set -u
@@ -10,7 +10,7 @@ LUAU="$HOME/.rokit/bin/luau.exe"
 OUT="$(mktemp -d)/a721.luau"
 {
 	echo "SOURCES = {}"
-	for f in shared/Config/NextZone.luau shared/NextZoneCountdown.luau client/Controllers/NextZoneController.luau server/Services/NextZoneService.luau shared/Contract/Models.luau shared/Config/Features.luau; do
+	for f in shared/Config/NextZone.luau shared/NextZoneCountdown.luau client/Controllers/NextZoneController.luau server/Services/NextZoneService.luau shared/Contract/Models.luau shared/Config/Features.luau shared/Config/Codes.luau shared/Config/LiveEvents.luau; do
 		printf 'SOURCES["src/%s"] = [==========[\n' "$f"
 		tr -d '\r' < "$ROOT/src/$f"
 		printf '\n]==========]\n'

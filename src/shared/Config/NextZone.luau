@@ -3,17 +3,19 @@
 -- NextZoneWall, SurfaceGui SG_NextZone, TextLabel Title et Countdown, posés par Clément) montre le temps restant avant
 -- la prochaine mise à jour. Lu par NextZoneService (serveur : lit la date) et NextZoneController (client : écrit les
 -- textes). Interrupteurs : Features.NextZoneCountdown (partout) et NextZoneCountdownDev (jeu DEV et TEST).
--- Décision de Cantin (10/12) : « NEW ZONE SOON » pour l'instant, AUCUNE date affichée tant qu'il n'en a pas confirmé une.
+-- Décision de Cantin (11/12, remplace celle du 10/12 « aucune date ») : « la date du mur pour les nouvelles zones, c'est
+-- la date de la prochaine mise à jour, samedi 16 h » : sans date ponctuelle, le mur compte jusqu'au prochain rendez-vous
+-- de la MAJ (Codes.NextUpdateAt, celui d'UpdateCountdown : samedi 16 h de Paris, heure d'été comprise).
 -- Unités : secondes unix (UTC), secondes.
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 
 local NextZone = {
-	-- Date de la prochaine mise à jour, en secondes unix (UTC). 0 = aucune date : le mur dit « NEW ZONE / SOON ».
-	-- Ne jamais écrire ici la date de la mise à jour : elle se règle sans republier par ConfigService (ConfigKey).
+	-- Plus lu par le code depuis le 11/12 (la date par défaut est le prochain rendez-vous de la MAJ) ; gardé à 0.
 	DefaultUnix = 0,
-	-- Creator Hub > le jeu > Configs : clé de type nombre (secondes unix, UTC), publiée. Absente, 0 ou illisible :
-	-- DefaultUnix. DEV et PROD sont deux jeux : chacun a sa propre clé.
+	-- Creator Hub > le jeu > Configs : clé de type nombre (secondes unix, UTC), publiée. > 0 : date ponctuelle (prioritaire).
+	-- Absente, 0 ou illisible : le prochain rendez-vous de la MAJ. Négative (V0 : -1) : « NEW ZONE / SOON », sans
+	-- republier. DEV et PROD sont deux jeux : chacun a sa propre clé.
 	ConfigKey = "NextZone_UnixTime",
 	-- Le serveur relit ConfigService toutes les RefreshSeconds s et pose le résultat dans l'attribut UnixAttribute du
 	-- Workspace (nombre ; 0 = aucune date), que les clients lisent.
@@ -24,7 +26,7 @@ local NextZone = {
 	GuiName = "SG_NextZone",
 	TitleName = "Title",
 	CountdownName = "Countdown",
-	-- Pas de date, ou date passée : le mur dit « NEW ZONE » (Title) et « SOON » (Countdown), deux mots lisibles chacun
+	-- Clé négative, ou date passée (jusqu'à la relecture suivante) : le mur dit « NEW ZONE » (Title) et « SOON » (Countdown), deux mots lisibles chacun
 	-- sur leur étiquette. Avec une date, Title reprend le texte posé par Clément (« NEW ZONE IN »).
 	SoonTitle = "NEW ZONE",
 	SoonCountdown = "SOON",

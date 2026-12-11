@@ -2,7 +2,7 @@
 -- NextZoneController (client ; L-721, Clément et Cantin, 10/12) : écrit le compte à rebours de la prochaine zone sur le mur
 -- de fin de la zone 6 (NextZoneWall > SG_NextZone > Title et Countdown, posés par Clément, cherchés par leur nom dans
 -- Workspace/Map). La date vient de NextZoneService (attribut NextZoneUnix du Workspace) ; l'heure, de workspace:GetServerTimeNow().
--- Mise à jour chaque seconde. Pas de date ou date passée : Title « NEW ZONE » et Countdown « SOON » (Cantin, 10/12 :
+-- Mise à jour chaque seconde. Date par défaut = prochaine MAJ (11/12). Date 0 (clé -1) ou passée : Title « NEW ZONE » et Countdown « SOON » (Cantin, 10/12 :
 -- « NEW ZONE SOON » pour l'instant). Avec une date, Title reprend le texte de Clément. Mur ou étiquette absent : rien,
 -- sans erreur. Interrupteur : Features.NextZoneCountdown / NextZoneCountdownDev ; coupé, aucun texte n'est touché.
 

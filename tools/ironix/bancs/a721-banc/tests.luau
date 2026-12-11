@@ -54,7 +54,7 @@ local function makeEnv(ws, features, isDev, configValue)
 		if key == "DeepFreeze" then return function(t) return t end end
 		return registry[key] or error("require inconnu " .. tostring(key))
 	end
-	for _, n in { "Features", "ProductIds", "NextZone", "DeepFreeze" } do
+	for _, n in { "Features", "ProductIds", "NextZone", "DeepFreeze", "Codes", "LiveEvents" } do
 		node("ModuleScript", n, ConfigF).tag = n
 	end
 	node("ModuleScript", "NextZoneCountdown", Shared).tag = "NextZoneCountdown"
@@ -63,6 +63,9 @@ local function makeEnv(ws, features, isDev, configValue)
 	registry.Features = features
 	registry.ProductIds = { IsDev = isDev }
 	registry.NextZone = load("src/shared/Config/NextZone.luau", setmetatable({ script = holder, require = req }, { __index = _G }))
+	local cfgEnv = function() return setmetatable({ script = holder, require = req }, { __index = _G }) end
+	registry.LiveEvents = load("src/shared/Config/LiveEvents.luau", cfgEnv())
+	registry.Codes = load("src/shared/Config/Codes.luau", cfgEnv())
 	registry.NextZoneCountdown = load("src/shared/NextZoneCountdown.luau", setmetatable({}, { __index = _G }))
 	local rs = node("Folder", "RS")
 	table.insert(rs.kids, Shared)
@@ -86,7 +89,7 @@ local function makeEnv(ws, features, isDev, configValue)
 		task = { spawn = function() end, wait = function() end },
 		warn = function() end,
 	}, { __index = _G })
-	return env, registry.NextZoneCountdown, registry.NextZone
+	return env, registry.NextZoneCountdown, registry.NextZone, registry.Codes
 end
 
 -- 1. Logique pure
@@ -131,14 +134,49 @@ local function modules(ws, features, isDev, configValue)
 end
 local ON = { NextZoneCountdownDev = true }
 
-do -- DEV sans date : « NEW ZONE » / « SOON »
+do -- DEV, clé -1 : « NEW ZONE » / « SOON » (retour sans republier)
 	local ws = build()
 	local t, c = wall(ws)
-	local ctl, svc = modules(ws, ON, true, nil)
+	local ctl, svc = modules(ws, ON, true, -1)
 	svc.Refresh()
-	check(ws:GetAttribute("NextZoneUnix") == 0, "serveur : sans clé, date 0")
+	check(ws:GetAttribute("NextZoneUnix") == 0, "serveur : clé -1, date 0")
 	ctl.Tick()
-	check(t.Text == "NEW ZONE" and c.Text == "SOON", "sans date : NEW ZONE / SOON")
+	check(t.Text == "NEW ZONE" and c.Text == "SOON", "clé -1 : NEW ZONE / SOON")
+end
+do -- clé absente ou 0 : prochain rendez-vous de la MAJ (samedi 16 h Paris), Title de Clément
+	for _, cfg in { "absente", 0 } do
+		local ws = build()
+		local t, c = wall(ws)
+		local ctl, svc = modules(ws, ON, true, if cfg == "absente" then nil else 0)
+		local before = os.time()
+		svc.Refresh()
+		local unix = ws:GetAttribute("NextZoneUnix")
+		check(type(unix) == "number" and unix > before and unix - before <= 7 * 86400, "clé " .. tostring(cfg) .. " : prochain samedi, dans la semaine")
+		check(os.date("!%w", unix) == "6", "clé " .. tostring(cfg) .. " : un samedi")
+		nowServer = unix - 3 * 86400
+		ctl.Tick()
+		check(t.Text == "NEW ZONE IN" and c.Text == "3d 00h 00m", "clé " .. tostring(cfg) .. " : compte à rebours, obtenu " .. c.Text)
+		nowServer = 0
+	end
+end
+do -- ReadUnix : hiver, été, juste après 16 h, bascules d'heure ; clé > 0 prioritaire
+	local _, _, _, codes = makeEnv(build(), {}, true, nil)
+	local ws = build()
+	local _, svc = modules(ws, ON, true, nil)
+	check(svc.ReadUnix(1796983200) == 1797087600, "vendredi 11/12 hiver : samedi 12/12 15:00 UTC (16 h Paris)")
+	check(svc.ReadUnix(1796896800) == 1797087600, "jeudi 10/12 : même samedi")
+	check(svc.ReadUnix(1797087600 - 1) == 1797087600, "1 s avant 16 h : ce samedi")
+	check(svc.ReadUnix(1797087600) == 1797692400, "pile 16 h : samedi suivant")
+	check(svc.ReadUnix(1797087601) == 1797692400, "juste après 16 h : samedi suivant")
+	check(svc.ReadUnix(1783173600 + 1) == 1783778400, "été : samedi 11/07 14:00 UTC (16 h Paris)")
+	check(svc.ReadUnix(1774713600) == 1775311200, "bascule mars : samedi 28/03 16 h UTC -> samedi 04/04 14:00 UTC (été)")
+	check(svc.ReadUnix(1792854000) == 1793458800, "bascule octobre : samedi 24/10 15:00 UTC -> samedi 31/10 15:00 UTC (hiver)")
+	check(svc.ReadUnix(1796983200) == codes.NextUpdateAt(1796983200), "même date que UpdateCountdown (Codes.NextUpdateAt)")
+	local ws2 = build()
+	local _, svc2 = modules(ws2, ON, true, 1900000000)
+	check(svc2.ReadUnix(1796983200) == 1900000000, "clé > 0 : prioritaire sur le samedi")
+	local _, svc3 = modules(build(), ON, true, -1)
+	check(svc3.ReadUnix(1796983200) == 0, "clé -1 : 0 (SOON)")
 end
 do -- date future, puis dernier jour, puis passée
 	local ws = build()
