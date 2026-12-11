@@ -631,6 +631,13 @@ local function itemLabel(itemId: string, mutation: Mutations.Mutation?, income: 
 	-- Vague 62 (a203) : poids « 1,250 kg » dans l'élément facultatif Weight de BB_Carry (nom proposé à Clément), caché sans poids connu.
 	local kg = ItemWeight.Sanitize(weight)
 	fill(gui, WeightConfig.Field, if kg then ItemWeight.Format(kg) else nil)
+	-- L-755 : repli du code si BB_Carry n'a pas de Weight (Carry/WeightLabel, chargé ici : absent d'un faux arbre de banc = rien, jamais d'erreur).
+	local okLabel, weightLabel = pcall(function(): any
+		return require((script.Parent :: any).Carry.WeightLabel)
+	end)
+	if okLabel then
+		weightLabel.Add(gui, if kg then ItemWeight.Format(kg) else nil)
+	end
 	return gui
 end
 

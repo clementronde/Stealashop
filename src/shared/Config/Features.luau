@@ -1309,6 +1309,12 @@ local Features = {
 	HeldIncomeAll = false,
 	-- a469 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev), comme les autres nouveautés.
 	HeldIncomeAllDev = true,
+	-- L-755 point 3b (Clément 11/12, validé par Cantin) : le poids de l'objet porté (« 12.5 kg ») s'affiche sur son étiquette
+	-- BB_Carry même quand Clément n'a pas livré l'élément Weight (repli construit par le code, Carry/WeightLabel). Interrupteur
+	-- PROD (partout) : false (règle C2 : pas encore de test humain) ; false = comme avant.
+	CarryWeightLabel = false,
+	-- L-755 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
+	CarryWeightLabelDev = true,
 	-- a531 (L-500, Cantin 28/11) : objet de l'inventaire tenu en main redressé (Config/HeldItem.Pitch et Roll : il tourne
 	-- sur lui-même, à la même place devant la main, pour rester droit malgré la pose « outil en main » de Roblox ;
 	-- HeldItemService.gripOf). Les outils TOOL_* ne changent pas. Interrupteur PROD (partout) : false (règle C2 : pas
