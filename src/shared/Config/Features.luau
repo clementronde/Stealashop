@@ -2331,6 +2331,16 @@ local Features = {
 	PlayerTitles = true,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	PlayerTitlesDev = true,
+	-- 11/12 (audit de la surveillance de la PROD, Shared/PromiseFixes, lu à chaque appel) : promesses faites au joueur tenues
+	-- ou tracées. Reçu Robux pas livrable (arme ou trail déjà possédé…) : joueur prévenu, PurchaseHeld Stage CannotGrant,
+	-- reçu toujours NotProcessedYet ; événement RobuxDelivered à chaque don Robux réussi ; récompense dont le don plante sans
+	-- rien changer : pas notée (à réclamer de nouveau), joueur prévenu, RewardClaimed Gift - Error ; contrôle d'inventaire
+	-- en erreur à l'arrivée en zone safe : objet gardé sur la tête (plus perdu comme un inventaire plein) ; événement
+	-- HeistEnded (Reason) à chaque fin de portage d'un objet de magasin PNJ ; avertissements de ces chemins sans nom de
+	-- joueur. Éteint en PROD (décision C2 : pas encore de test humain) ; false = le code d'avant, exactement.
+	PromiseFixes = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	PromiseFixesDev = true,
 }
 
 export type Features = typeof(Features)

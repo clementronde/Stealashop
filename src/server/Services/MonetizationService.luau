@@ -366,6 +366,14 @@ MonetizationService.LuckStairs = (function(): any
 	end)
 	return if ok and type(result) == "table" then result else nil
 end)()
+-- 11/12 (Features.PromiseFixes ; sur la table du module, plafond de 200 registres) : Shared/PromiseFixes s'il est là ;
+-- absent (bancs à liste de modules fixe) : coupé. Lu par processSale (reçu pas livrable, RobuxDelivered) et retryPending.
+MonetizationService.Promise = (function(): any
+	local ok, result = pcall(function(): any
+		return require(Shared.PromiseFixes)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)()
 local luckKeep: any = { closed = false, store = nil, storeTried = false, warned = false }
 local luckClock: number? = nil -- os.clock() du dernier décompte ; nil file vide
 -- 29/11 (boucle à la demande) : branche le suivi des boosts s'il ne tourne pas (voir « Suivi des boosts », plus bas).
@@ -1910,7 +1918,8 @@ end
 
 -- Un achat de `sale` (produit `productId`) par `player` (profil chargé), identifié par `purchaseId` : idempotent (voir
 -- l'en-tête). Yield (attente de la sauvegarde ; 01/12 : lecture de la règle des objets payants au hasard).
-local function processSale(player: Player, data: Data, sale: Sale, productId: number, purchaseId: string): Enum.ProductPurchaseDecision
+-- 11/12 (Features.PromiseFixes) : `spent` = CurrencySpent du reçu (RobuxDelivered ; nil : prix de Config/Monetization).
+local function processSale(player: Player, data: Data, sale: Sale, productId: number, purchaseId: string, spent: number?): Enum.ProductPurchaseDecision
 	local purchases = (data :: any).Purchases
 	if type(purchases) ~= "table" then
 		warn(`[MonetizationService] {player.Name} : Purchases illisible dans le profil, reçu {purchaseId} pas traité`)
@@ -1944,7 +1953,20 @@ local function processSale(player: Player, data: Data, sale: Sale, productId: nu
 	end
 	if purchases[purchaseId] == nil and pending[purchaseId] == nil then
 		local problem = cannotGrant(player, data, sale)
-		if problem then
+		local promise = MonetizationService.Promise
+		local promiseOn = promise ~= nil and promise.On()
+		if problem and promiseOn then
+			-- 11/12 (Features.PromiseFixes) : même règle d'argent (rien donné, rien noté, reçu laissé à Roblox : jamais deux
+			-- fois, jamais un paiement accepté sans rien), mais le joueur est prévenu et l'événement PurchaseHeld part.
+			warn(`[MonetizationService] {key} pas donné ({problem}) : reçu laissé à Roblox (NotProcessedYet), joueur prévenu`)
+			promise.Event(TelemetryService, player, "PurchaseHeld", { `Product - {key}`, "Stage - CannotGrant" }, 1)
+			if player.Parent == Players then
+				local owned = sale.item ~= nil and ITEM_ROBUX.owns(player, sale.item) == true
+				local text = if owned then promise.Messages.PurchaseOwned else promise.Messages.PurchaseOnHold
+				notify(player, string.format(text, sale.product.DisplayName))
+			end
+			return Enum.ProductPurchaseDecision.NotProcessedYet
+		elseif problem then
 			warn(`[MonetizationService] {player.Name} : {key} pas donné ({problem}), reçu {purchaseId} laissé pour plus tard`)
 			return Enum.ProductPurchaseDecision.NotProcessedYet
 		end
@@ -1954,6 +1976,18 @@ local function processSale(player: Player, data: Data, sale: Sale, productId: nu
 		prune(purchases, purchaseId)
 		if ok then
 			log(`{player.Name} : {key} donné, reçu {purchaseId} : {detail}`)
+			if promiseOn then
+				-- 11/12 (Features.PromiseFixes) : livraison réussie, une fois par reçu (un reçu rappelé est « déjà donné »).
+				local price = if type(spent) == "number" then spent else promise.Price(sale)
+				promise.Event(TelemetryService, player, "RobuxDelivered", { `Product - {key}`, `Price - {price}` }, price)
+			end
+		elseif promiseOn then
+			-- 29/11 : le joueur a payé : la dette reste dans le profil (Roblox ne rappellera plus le reçu accepté).
+			-- 11/12 (Features.PromiseFixes) : avertissement sans nom de joueur ni reçu (une ligne par défaut).
+			pending[purchaseId] = { ProductId = productId, Key = key, At = os.time(), Tries = 1 }
+			warn(`[MonetizationService] don de {key} en erreur ({detail}) : reçu noté, don à refaire gardé dans PendingGrants (essai 1/{Monetization.Receipts.PendingMaxTries})`)
+			notify(player, MESSAGES.PurchasePending)
+			logPending(player, key, "Failed", 1)
 		else
 			-- 29/11 : le joueur a payé : la dette reste dans le profil (Roblox ne rappellera plus le reçu accepté).
 			pending[purchaseId] = { ProductId = productId, Key = key, At = os.time(), Tries = 1 }
@@ -2013,7 +2047,8 @@ local function handleReceipt(receipt: { [string]: any }): Enum.ProductPurchaseDe
 		log(`{player.Name} : reçu {purchaseId} ({sale.product.Key}) : profil pas chargé, NotProcessedYet`)
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
-	return processSale(player, data, sale, productId, purchaseId)
+	local spent = receipt.CurrencySpent -- 11/12 (Features.PromiseFixes) : RobuxDelivered
+	return processSale(player, data, sale, productId, purchaseId, if type(spent) == "number" then spent else nil)
 end
 
 -- 29/11 (don raté) : redonne les dons à refaire du profil de `player` (voir l'en-tête), chacun une seule fois avec
@@ -2061,6 +2096,12 @@ local function retryPending(player: Player, onLoad: boolean)
 			delivered += 1
 			print(`[MonetizationService] {player.Name} : don à refaire de {key} (reçu {purchaseId}) donné au {tries + 1}e essai : {detail}`)
 			logPending(player, key, "Delivered", tries)
+			local promise = MonetizationService.Promise
+			if promise ~= nil and promise.On() then
+				-- 11/12 (Features.PromiseFixes) : livraison réussie (entrée retirée ci-dessus : une seule fois).
+				local price = promise.Price(sale)
+				promise.Event(TelemetryService, player, "RobuxDelivered", { `Product - {key}`, `Price - {price}` }, price)
+			end
 		else
 			tries += 1
 			entry.Tries = tries

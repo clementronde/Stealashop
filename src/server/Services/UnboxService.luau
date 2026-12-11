@@ -368,6 +368,14 @@ local IS_STUDIO = RunService:IsStudio()
 local REACH = PROMPT_DISTANCE + REACH_TOLERANCE
 
 local UnboxService = {}
+-- 11/12 (Features.PromiseFixes ; sur la table du module) : Shared/PromiseFixes s'il est là ; absent (bancs à liste de
+-- modules fixe) : coupé, le code d'avant.
+UnboxService.Promise = (function(): any
+	local ok, result = pcall(function(): any
+		return require(Shared.PromiseFixes)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)()
 
 local sessions: { [Player]: Session } = {}
 local itemStowedListeners: { ItemListener } = {}
@@ -1224,6 +1232,15 @@ local function stowItem(player: Player, data: Data, payload: any)
 		return
 	end
 	local roomOk, room = pcall(DisplayService.HasInventoryRoom, player)
+	local promise = UnboxService.Promise
+	if not roomOk and promise ~= nil and promise.On() then
+		-- 11/12 (Features.PromiseFixes) : contrôle en erreur (défaut, pas un inventaire plein) : l'objet reste sur la tête
+		-- et stowArrivals réessaie au tour suivant ; un avertissement par portage, sans nom de joueur.
+		if promise.Once(payload) then
+			warn(`[UnboxService] contrôle d'inventaire en erreur à l'arrivée en zone safe ({room}) : objet gardé sur la tête, nouvel essai`)
+		end
+		return
+	end
 	if not (roomOk and room == true) then
 		log(`{player.Name} : inventaire plein, l'objet porté n'est pas rangé`)
 		notify(player, MESSAGES.ItemsFull)
@@ -1243,7 +1260,8 @@ local function stowItem(player: Player, data: Data, payload: any)
 		return
 	end
 	if DataService.Get(player) ~= data then
-		warn(`[UnboxService] {player.Name} : profil perdu pendant le rangement, objet perdu`)
+		-- 11/12 (Features.PromiseFixes) : sans nom de joueur, allumé (Who).
+		warn(`[UnboxService] {if promise ~= nil then promise.Who(player) else `{player.Name} : `}profil perdu pendant le rangement, objet perdu`)
 		return
 	end
 	local itemUid = newUid(data.Items)
@@ -1296,7 +1314,12 @@ local function stowArrivals()
 			if root and isInSafeZone(root.Position) then
 				local ok, err = pcall(stow :: any, player) -- :: any : idem
 				if not ok then
-					warn(`[UnboxService] rangement de l'objet de {player.Name} : {err}`)
+					local promise = UnboxService.Promise
+					if promise ~= nil and promise.On() then
+						warn(`[UnboxService] rangement de l'objet porté : {err}`) -- 11/12 (Features.PromiseFixes) : sans nom de joueur
+					else
+						warn(`[UnboxService] rangement de l'objet de {player.Name} : {err}`)
+					end
 				end
 			end
 		end
