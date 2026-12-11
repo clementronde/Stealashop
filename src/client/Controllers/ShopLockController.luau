@@ -14,6 +14,9 @@
 -- propriétaire seul : rien n'est créé pour les autres boutiques ni rangé dans le modèle de Clément. Une copie de
 -- BB_ShopLock (ReplicatedStorage/Assets, n'importe quel sous-dossier ; texte dans le TextLabel `Label`) remplace
 -- l'étiquette V0 si elle existe. Éteint : la porte et pas d'étiquette, exactement comme avant.
+--
+-- Verrou éteint (Cantin 11/12, Features.ShopLock = false, SkillTree.LockOn ; V1 candidate) : aucune invite ni étiquette,
+-- nulle part ; relu à chaque tour (une surcharge sans republier les fait disparaître ou revenir).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -172,7 +175,8 @@ local function textFor(plot: Model): string
 end
 
 local function refresh()
-	local plot = myPlot()
+	-- Cantin (11/12, Features.ShopLock) : verrou éteint = ni invite ni étiquette (relu à chaque tour).
+	local plot = if SkillTree.LockOn() then myPlot() else nil
 	local button = if plot and buttonEnabled() then anchorOf(buttonOf(plot)) else nil
 	local anchor = button or anchorOf(windowOf(plot))
 	if plot == nil or anchor == nil then

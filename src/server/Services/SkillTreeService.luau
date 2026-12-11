@@ -547,6 +547,10 @@ local function unlock(plot: Model)
 end
 
 local function onLockShop(player: Player)
+	-- Cantin (11/12, Features.ShopLock) : verrou éteint (V1 candidate, sortie qui en part) : demande ignorée, sans réponse.
+	if not SkillTree.LockOn() then
+		return
+	end
 	local plot = PlotService.GetPlot(player)
 	local windowId = if plot then WindowService.GetWindowId(plot) else nil
 	if plot == nil or windowId == nil then
@@ -583,7 +587,7 @@ end
 
 -- Point d'accroche de WindowService : un coup sur la porte d'une boutique verrouillée est ignoré.
 local function lockGate(player: Player, _windowId: string, kind: string, model: Model): boolean
-	if kind ~= "Plot" then
+	if kind ~= "Plot" or not SkillTree.LockOn() then -- Features.ShopLock éteint : aucun coup ignoré
 		return true
 	end
 	local left = lockedFor(model)

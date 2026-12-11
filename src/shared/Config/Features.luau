@@ -1917,6 +1917,14 @@ local Features = {
 	ShopLockButton = false,
 	-- Cantin, 09/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ShopLockButtonDev = true,
+	-- Cantin, 11/12 (« il faut désactiver en prod et en V1 candidate le lock ») : tout le verrou de la boutique du joueur
+	-- (SkillTree.LockOn). true = comme avant. false = aucune invite « Lock » (E) ni étiquette « LOCK » (ShopLockController),
+	-- remote LockShop refusé et aucun coup ignoré sur la porte (SkillTreeService), tuile « Lock » (Curtain) cachée et pas
+	-- achetable, ni promise par la renaissance 1 (un niveau acheté est gardé, sans effet), indice ProtectShop du tuto sans
+	-- « Lock » (Config/Tutorial). Invite, remote et coups : lus à chaque fois ; tuile et texte du tuto : au chargement.
+	-- Valeur du fichier : true (DEV et état d'aujourd'hui inchangés) ; exclu de la V1 candidate
+	-- (tools/ironix/profil-lancement.exceptions.tsv), donc éteint dans la candidate et dans la sortie qui en part.
+	ShopLock = true,
 	-- Cantin, 09/12 : un rideau de magasin PNJ sans aucune pièce visible (zones 2 et 3 : Part Transparency = 1) fait un mur
 	-- invisible chez le voleur ; sa copie locale reçoit alors un rideau métallique V0 (StoreLockController, client, copie
 	-- seulement). Éteint en PROD (décision C2) ; false = comme avant.
