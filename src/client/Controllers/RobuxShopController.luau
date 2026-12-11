@@ -2119,6 +2119,12 @@ function RobuxShopController.Leave(_anchor: Instance?)
 	end
 end
 
+-- 11/12 (Features.TreadmillTierButton, TreadmillTierButtonController) : prix et achat d'un palier Speed par le même chemin
+-- que la vue des paliers (TIERS_API : prix lu chez Roblox, buyTier) ; nil tant que la boutique n'est pas branchée.
+function RobuxShopController.TiersApi(): TiersApi?
+	return if started then TIERS_API else nil
+end
+
 -- Règle Roblox de la caisse (vague 63) -------------------------------------------------------------
 
 -- PolicyService : objets payants au hasard permis pour ce joueur ? Lu une fois, seulement avec la caisse
