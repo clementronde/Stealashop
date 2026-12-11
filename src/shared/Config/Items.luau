@@ -1182,7 +1182,10 @@ for _, themed in
 do
 	if not themed.on then
 		for _, entry in themed.entry.Items do
-			OTHER_ASSETS[`ITM_{entry.Id}`] = true
+			-- La Météorite est un objet du catalogue v2 : en v2 elle est au catalogue actif, jamais « de l'autre ».
+			if V3 or entry.Id ~= "Z5_Meteorite" then
+				OTHER_ASSETS[`ITM_{entry.Id}`] = true
+			end
 		end
 	end
 end
