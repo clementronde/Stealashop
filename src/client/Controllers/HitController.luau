@@ -49,6 +49,13 @@
 -- marqueur Impact, au délai max, au clic suivant, ou au clic sans animation, comme HitWindow.
 -- Le chiffre de dégâts de chaque coup, lui, attend la réponse du serveur (DamageNumberController).
 --
+-- Coup refusé (Cantin 11/12, Features.RefusedHitNoFx / RefusedHitNoFxDev, Shared/RefusedHit) : quand le client sait
+-- d'avance que le serveur refusera le coup avec un message (un seul braquage à la fois, une vitrine à la fois, zone safe,
+-- interdiction de voler la boutique, boutique verrouillée), l'animation du coup se joue et HitWindow part comme avant (le
+-- message vient du serveur), mais sans impact : ni retour de verre (ShatterController.LocalHit), ni son du coup sur le
+-- camion, et la lecture est muette à son marqueur Impact (son de MarkerSounds et arrêt sur image, AnimationController).
+-- Coupé ou module absent : comme avant.
+--
 -- Lu sur les objets (rien n'est cherché par chemin) :
 --   Tool de casse : attribut ToolId (ToolService). La batte (slot 2, attribut BatTool, jamais
 --   ToolId) est ignorée ici : son coup est à BatController ;
@@ -60,6 +67,7 @@
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
@@ -74,6 +82,20 @@ type HitVariantsApi = {
 	forMotion: ((series: { string }, moveMagnitude: number) -> { string })?, -- L-562 (coup de pied en mouvement)
 	StopFade: number,
 }
+-- Cantin 11/12 : coup refusé sans impact (Shared/RefusedHit) ; absent : comme avant.
+type RefusedHitApi = {
+	on: () -> boolean,
+	windowRefused: (target: any) -> string?,
+	setMuted: (track: AnimationTrack, on: boolean) -> (),
+}
+local refusedHit: RefusedHitApi? = (function(): RefusedHitApi?
+	local module = Shared:FindFirstChild("RefusedHit")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result :: any else nil
+end)()
 local hitVariants: HitVariantsApi? = (function(): HitVariantsApi?
 	local anim = Shared:FindFirstChild("Anim")
 	local module = if anim then anim:FindFirstChild("HitVariants") else nil
@@ -130,6 +152,7 @@ type PendingHit = {
 	WindowId: string,
 	Point: Vector3, -- point visé (celui que le serveur calculera), pour le retour local du camion
 	IsWindow: boolean, -- false : cible d'événement
+	Quiet: boolean, -- Cantin 11/12 : coup refusé prévu, sans retour local (Shared/RefusedHit)
 	Tool: Tool,
 	Character: Model,
 	Sent: boolean, -- déjà parti (ou abandonné) : plus rien ne le renvoie
@@ -169,8 +192,9 @@ end
 
 -- Id de la vitrine (ou de la cible d'événement) cassable la plus proche devant le joueur et à
 -- portée, le point de sa boîte le plus proche de lui (même calcul que le serveur), et true si c'est
--- une vitre (false : cible d'événement) ; nil si rien n'est à portée.
-local function findTarget(root: BasePart): (string?, Vector3?, boolean)
+-- une vitre (false : cible d'événement) ; nil si rien n'est à portée. Puis (Cantin 11/12) le modèle
+-- taggé (magasin, parcelle ou cible d'événement) et sa sorte (« NPC », « Plot » ou « Event »).
+local function findTarget(root: BasePart): (string?, Vector3?, boolean, Instance?, string)
 	local origin = root.Position
 	local look = root.CFrame.LookVector
 	local flatLook = Vector3.new(look.X, 0, look.Z)
@@ -178,8 +202,10 @@ local function findTarget(root: BasePart): (string?, Vector3?, boolean)
 	local bestPoint: Vector3? = nil
 	local bestDistance = Balance.Hit.Range
 	local bestIsWindow = false
+	local bestModel: Instance? = nil
+	local bestKind = "Event"
 	-- `object` porte les attributs de WindowService ; sa boîte est ce qu'on frappe.
-	local function consider(object: Instance, isWindow: boolean)
+	local function consider(object: Instance, isWindow: boolean, model: Instance, kind: string)
 		local id = object:GetAttribute(WINDOW_ID_ATTRIBUTE)
 		local maxHP = object:GetAttribute(MAX_HP_ATTRIBUTE)
 		if type(id) ~= "string" or type(maxHP) ~= "number" or maxHP <= 0 or object:GetAttribute(BROKEN_ATTRIBUTE) == true then
@@ -200,6 +226,7 @@ local function findTarget(root: BasePart): (string?, Vector3?, boolean)
 			return -- derrière lui
 		end
 		bestId, bestPoint, bestDistance, bestIsWindow = id, point, distance, isWindow
+		bestModel, bestKind = model, kind
 	end
 	for _, tag in WINDOW_TAGS do
 		for _, model in CollectionService:GetTagged(tag) do
@@ -210,13 +237,13 @@ local function findTarget(root: BasePart): (string?, Vector3?, boolean)
 			if tag == PLOT_TAG and model:GetAttribute(OWNER_ATTRIBUTE) == player.UserId then
 				continue -- sa propre boutique
 			end
-			consider(object, true)
+			consider(object, true, model, if tag == PLOT_TAG then "Plot" else "NPC")
 		end
 	end
 	for _, target in CollectionService:GetTagged(HIT_TARGET_TAG) do
-		consider(target, false)
+		consider(target, false, target, "Event")
 	end
-	return bestId, bestPoint, bestIsWindow
+	return bestId, bestPoint, bestIsWindow, bestModel, bestKind
 end
 
 -- L-562 : Humanoid.MoveDirection.Magnitude du personnage local (0 sans personnage).
@@ -272,11 +299,11 @@ local function canStrike(tool: Tool, character: Model): boolean
 end
 
 -- Envoie le coup au serveur ; sur une cible d'événement, joue au même moment son retour local (son
--- du coup sur le camion). Les vitres ont le leur dans ShatterController.LocalHit.
-local function strike(windowId: string, point: Vector3, isWindow: boolean)
+-- du coup sur le camion), sauf coup refusé prévu (`quiet`). Les vitres ont le leur dans ShatterController.LocalHit.
+local function strike(windowId: string, point: Vector3, isWindow: boolean, quiet: boolean)
 	Net.Client.HitWindow:Fire(windowId)
 	local api = truck
-	if api and not isWindow then
+	if api and not isWindow and not quiet then
 		pcall(api.LocalHit, windowId, point)
 	end
 end
@@ -311,7 +338,7 @@ local function sendHit(hit: PendingHit)
 		return
 	end
 	if canStrike(hit.Tool, hit.Character) then
-		strike(hit.WindowId, hit.Point, hit.IsWindow)
+		strike(hit.WindowId, hit.Point, hit.IsWindow, hit.Quiet)
 	end
 end
 
@@ -328,6 +355,7 @@ local function deferHit(
 	windowId: string,
 	point: Vector3,
 	isWindow: boolean,
+	quiet: boolean,
 	tool: Tool,
 	character: Model,
 	track: AnimationTrack
@@ -336,6 +364,7 @@ local function deferHit(
 		WindowId = windowId,
 		Point = point,
 		IsWindow = isWindow,
+		Quiet = quiet,
 		Tool = tool,
 		Character = character,
 		Sent = false,
@@ -389,15 +418,38 @@ local function onActivated(tool: Tool, due: boolean?)
 	lastHitAt = if now - planned <= MIN_INTERVAL / 4 then planned else now
 	flushPending()
 	local track = playHit(tool)
-	local windowId, point, isWindow = findTarget(root :: BasePart)
+	local windowId, point, isWindow, model, kind = findTarget(root :: BasePart)
+	-- Cantin 11/12 (Shared/RefusedHit) : coup que le serveur refusera avec son message : le geste et HitWindow restent,
+	-- l'impact non (lecture muette au marqueur, pas de retour local). Chaque lecture est réglée, refusée ou non.
+	local quiet = false
+	local refusal = refusedHit
+	if refusal then
+		if windowId and model and refusal.on() then
+			local target = model
+			local ok, reason = pcall(function(): string?
+				return refusal.windowRefused({
+					Player = player,
+					Model = target,
+					Kind = kind,
+					WindowId = windowId,
+					Position = (root :: BasePart).Position,
+					Now = Workspace:GetServerTimeNow(),
+				})
+			end)
+			quiet = ok and reason ~= nil
+		end
+		if track then
+			pcall(refusal.setMuted, track, quiet)
+		end
+	end
 	if windowId and point then
 		if track then
-			deferHit(windowId, point, isWindow, tool, character, track)
+			deferHit(windowId, point, isWindow, quiet, tool, character, track)
 		else
-			strike(windowId, point, isWindow) -- pas d'animation : le coup part au clic
+			strike(windowId, point, isWindow, quiet) -- pas d'animation : le coup part au clic
 		end
 		local api = shatter
-		if api and isWindow then
+		if api and isWindow and not quiet then
 			pcall(api.LocalHit, windowId, point, track) -- retour de verre : vitres seulement
 		end
 	end

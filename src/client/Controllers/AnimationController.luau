@@ -85,6 +85,19 @@ local toolIdle: ToolIdleApi? = (function(): ToolIdleApi?
 	return if ok and type(result) == "table" then result :: any else nil
 end)()
 
+-- Cantin 11/12 (Features.RefusedHitNoFx / …Dev, Shared/RefusedHit) : la lecture d'un coup que le serveur refusera
+-- (HitController la rend muette) ne joue à son marqueur ni son (MarkerSounds) ni arrêt sur image (StrikeFeel).
+-- Absent ou en erreur : comme avant.
+type RefusedHitApi = { isMuted: (track: AnimationTrack?) -> boolean }
+local refusedHit: RefusedHitApi? = (function(): RefusedHitApi?
+	local module = Shared:FindFirstChild("RefusedHit")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" and type((result :: any).isMuted) == "function" then result :: any else nil
+end)()
+
 -- Branchement d'un autre contrôleur sur un marqueur, rebranché à chaque vie du personnage.
 type Sub = { anim: string, marker: string, callback: () -> (), off: (() -> ())? }
 
@@ -137,6 +150,19 @@ local subs: { Sub } = {}
 local carrying = false
 local carryReady = false -- la boucle de portage peut jouer (Grab a posé le colis, ou pas de Grab)
 local carryToken = 0 -- change à chaque SetCarrying : périme une attente de Grab d'avant
+
+-- Cantin 11/12 : la lecture en cours de l'animation `name` est celle d'un coup refusé (Shared/RefusedHit).
+local function impactMuted(name: string): boolean
+	local api = refusedHit
+	if api == nil then
+		return false
+	end
+	local anims = current
+	local track = if anims then anims.tracks[name] else nil
+	local ok, result = pcall(api.isMuted, track)
+	return ok and result == true
+end
+
 local carryAnim: string? = nil
 -- Grab lancés (PlayPlayer) et dernier Grab qui a posé son colis ; appels d'AfterGrab en attente.
 local grabPlays = 0
@@ -563,6 +589,9 @@ function AnimationController.Start()
 	end
 	for _, entry in MarkerSounds.Player do
 		AnimationController.OnMarker(entry.Anim, entry.Marker, function()
+			if impactMuted(entry.Anim) then
+				return -- Cantin 11/12 : coup refusé, pas de son d'impact
+			end
 			MarkerSounds.play(entry.Sound, rootPart())
 		end)
 	end
@@ -579,7 +608,7 @@ function AnimationController.Start()
 				AnimationController.OnMarker(name, spec.Marker or "Impact", function()
 					local anims = current
 					local track = if anims then anims.tracks[name] else nil
-					if track then
+					if track and not impactMuted(name) then -- Cantin 11/12 : coup refusé, pas d'arrêt sur image
 						feel.impact(name, track)
 					end
 				end)

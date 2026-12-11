@@ -185,6 +185,16 @@ local function optionalConfig(name: string): any
 end
 local Features: any = optionalConfig("Features")
 local ProductIds: any = optionalConfig("ProductIds")
+-- Cantin 11/12 (Features.RefusedHitNoFx / …Dev) : Shared/RefusedHit, pour publier la vitrine commencée (voir
+-- publishStarted) ; absent (faux arbre d'un banc) : rien n'est publié.
+local RefusedHit: any = (function(): any
+	local module = Shared:FindFirstChild("RefusedHit")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 
 export type WindowKind = "NPC" | "Plot" | "Event"
 
@@ -672,6 +682,25 @@ local started: { [Player]: Started } = {}
 local startedNoticeAt: { [Player]: number } = {}
 local startedCatchHooked = false
 
+-- Cantin 11/12 (Features.RefusedHitNoFx / …Dev, Shared/RefusedHit) : la vitrine commencée de `player` (WindowId) et l'heure
+-- serveur où son verrou tombe (OneAtATimeDuration s après ce coup), publiées sur le Player : son client sait d'avance
+-- qu'un coup sur une autre vitrine PNJ sera refusé et n'en joue pas l'impact. `window` nil (capture, casse de la vitrine)
+-- ou interrupteur coupé : attributs retirés. Le verrou lui-même reste celui de `started`, inchangé.
+local function publishStarted(player: Player, window: Window?)
+	local api = RefusedHit
+	if api == nil then
+		return
+	end
+	local on = window ~= nil and api.on() == true
+	pcall(function()
+		player:SetAttribute(api.StartedWindowAttribute, if on and window then window.Id else nil)
+		player:SetAttribute(
+			api.StartedUntilAttribute,
+			if on then Workspace:GetServerTimeNow() + Balance.Window.OneAtATimeDuration else nil
+		)
+	end)
+end
+
 -- Coup compté de `player` sur la vitrine de magasin PNJ `window`, encore debout après ce coup : elle devient (ou reste)
 -- sa vitrine commencée, pour Balance.Window.OneAtATimeDuration s de plus. Au premier coup noté, branche la capture
 -- (GuardService.OnCatch : vigile de jour ou de nuit, policier, conducteur) : attrapé, le verrou tombe. GuardService
@@ -687,10 +716,20 @@ local function noteStarted(player: Player, window: Window)
 		if type(onCatch) == "function" then
 			pcall(onCatch, function(caughtPlayer: Player)
 				started[caughtPlayer] = nil
+				publishStarted(caughtPlayer, nil) -- Cantin 11/12
 			end)
 		end
+		-- Cantin 11/12 : vitrine commencée cassée (par lui ou un autre) : le verrou tombe (RebuildToken), l'attribut aussi.
+		subscribe(brokenListeners, function(info: BreakInfo)
+			for other, entry in started do
+				if entry.Window.Id == info.WindowId then
+					publishStarted(other, nil)
+				end
+			end
+		end)
 	end
 	started[player] = { Window = window, Token = window.RebuildToken, At = os.clock() }
+	publishStarted(player, window) -- Cantin 11/12
 end
 
 -- `player` frappe la vitrine de magasin PNJ `window` alors qu'il en a commencé une autre, ni cassée ni laissée depuis
