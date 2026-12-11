@@ -30,7 +30,7 @@ setStrict(true)
 local Balance = sharedModule("Config/Balance")
 local Features = sharedModule("Config/Features")
 local ON = SCENARIO_ON == true
-local K = if ON then 2.671 else 1
+local K = if ON then 1.7 else 1 -- Cantin 11/12 : 1,7 (2,671 le 10/12)
 local HUB = Balance.Stats.HubRealSpeedScale
 local SAFE = Balance.SafeZoneSpeed.WalkSpeed
 local SAFE_STOLEN = SAFE * Balance.SafeZoneSpeed.StolenItemMultiplier

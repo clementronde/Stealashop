@@ -85,8 +85,9 @@ end
 
 local C = 2452 / 918
 check(FACTOR_OFF == 1, `K0a coupé : Balance.Stats.CorridorSpeedScale = 1 (lu {FACTOR_OFF})`)
-check(B.Stats.CorridorSpeedScale == 2.671, `K0b allumé : Balance.Stats.CorridorSpeedScale = 2,671 (lu {B.Stats.CorridorSpeedScale})`)
-check(math.abs(B.Stats.CorridorSpeedScale - C) < 1e-3, `K0c 2,671 = 2 452 / 918 au millième ({C})`)
+-- Cantin 11/12 : facteur 1,7 « à la place » de 2,671 (= 2 452 / 918, le 10/12).
+check(B.Stats.CorridorSpeedScale == 1.7, `K0b allumé : Balance.Stats.CorridorSpeedScale = 1,7 (lu {B.Stats.CorridorSpeedScale})`)
+check(C > 1.7, `K0c 1,7 sous le rapport des longueurs du couloir ({C})`)
 check(Config.Features.CorridorSpeedScale == true, "K0d copie allumée : Features.CorridorSpeedScale")
 local K = B.Stats.CorridorSpeedScale
 for _, row in list do
