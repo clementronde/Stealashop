@@ -24,21 +24,21 @@ export type WasOff = { Switch: string, Was: string }
 export type BeyondDev = { Switch: string, Source: string }
 
 local LaunchProfile = {
-	GeneratedAt = "2026-12-10",
+	GeneratedAt = "2026-12-11",
 	Source = {
 		Table = "docs/claude/liste-lancement.md",
 		TableCommit = "10472808",
 		Exceptions = "tools/ironix/profil-lancement.exceptions.tsv",
 		Plan = "docs/claude/plan-de-sortie.md",
-		BaseCommit = "bedbd124", -- commit sur lequel le script a tourné (le module est dans le suivant)
+		BaseCommit = "f0ad13f6", -- commit sur lequel le script a tourné (le module est dans le suivant)
 	},
 	-- La règle du profil, dite telle quelle au démarrage.
 	Rule = "DEV moins les exclusions de Cantin (10/12)",
 	-- Empreinte du contenu des profils (FNV-1a 32 bits), recalculée en jeu : un module retouché à la main se voit.
-	Fingerprint = "0a24cdd4",
+	Fingerprint = "e1433a71",
 	Profiles = {
 		V1Candidate = {
-			-- Fonctions allumées (247).
+			-- Fonctions allumées (251).
 			On = {
 				"RobuxShop", -- éteinte dans le DEV, allumée sur décision de Cantin (condition : Cantin 07/12 ; plan 3.2)
 				"RobuxShopPreview", -- DEV : RobuxShopPreview = true ; avant : tableau : sans choix, déjà allumée en PROD
@@ -121,6 +121,7 @@ local LaunchProfile = {
 				"TreadmillGainPops", -- DEV : TreadmillGainPopsDev = true ; avant : tableau : oui
 				"TreadmillRhythm", -- DEV : TreadmillRhythmDev = true ; ÉTAIT NON (tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"BubbleSounds", -- DEV : BubbleSoundsDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"TreadmillSoundCalm", -- DEV : TreadmillSoundCalmDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"TrapSlipSound", -- DEV : TrapSlipSoundDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"PadPredict", -- DEV : PadPredictDev = true ; avant : tableau : oui
 				"EquipBestOrder", -- DEV : EquipBestOrderDev = true ; ÉTAIT NON (tableau : non, « Clément 07/12 : boutique du joueur et défense plus tard ») : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
@@ -265,7 +266,9 @@ local LaunchProfile = {
 				"ShutterFallbackLook", -- DEV : ShutterFallbackLookDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"WindowHPScale", -- DEV : WindowHPScaleDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"TutorialV2", -- DEV : TutorialV2Dev = true ; avant : tableau : oui, « ta demande (L-603) »
+				"TutorialArrowModel", -- DEV : TutorialArrowModelDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"TutorialV3", -- DEV : TutorialV3Dev = true ; avant : tableau : oui, « décision de Cantin (05/12) »
+				"LockpickSkin", -- DEV : LockpickSkinDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"TruckBoxZoneLuck", -- DEV : TruckBoxZoneLuckDev = true ; avant : tableau : oui
 				"SoundPass", -- DEV : SoundPassDev = true ; ÉTAIT NON (tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"RemoteGuards", -- DEV : RemoteGuardsDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
@@ -287,6 +290,7 @@ local LaunchProfile = {
 				"PlaceOnUpperFloor", -- DEV : PlaceOnUpperFloorDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"CorridorSpeedScale", -- DEV : CorridorSpeedScaleDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"HeistUiSafeHide", -- DEV : HeistUiSafeHideDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"PlayerTitles", -- DEV : PlayerTitlesDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 			},
 			-- Fonctions éteintes (29).
 			Off = {
@@ -370,6 +374,7 @@ local LaunchProfile = {
 		{ Switch = "ItemsPrehistoGreece", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "TreadmillRhythm", Was = "tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)" },
 		{ Switch = "BubbleSounds", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "TreadmillSoundCalm", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "TrapSlipSound", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "EquipBestOrder", Was = "tableau : non, « Clément 07/12 : boutique du joueur et défense plus tard »" },
 		{ Switch = "ServerLuckKeep", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
@@ -406,6 +411,8 @@ local LaunchProfile = {
 		{ Switch = "ShopLockButton", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "ShutterFallbackLook", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "WindowHPScale", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "TutorialArrowModel", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "LockpickSkin", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "SoundPass", Was = "tableau : choix vide, V0 du chef : éteinte (la valeur PROD du fichier)" },
 		{ Switch = "RemoteGuards", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "NightFreezeFix", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
@@ -426,6 +433,7 @@ local LaunchProfile = {
 		{ Switch = "PlaceOnUpperFloor", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "CorridorSpeedScale", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "HeistUiSafeHide", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "PlayerTitles", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 	} :: { WasOff },
 	-- Fonctions éteintes dans le DEV mais allumées dans le profil sur décision de Cantin (ligne « oui » des exceptions).
 	BeyondDev = {
@@ -490,7 +498,7 @@ local LaunchProfile = {
 	-- Lignes du tableau ou des exceptions sans interrupteur dans Config/Features, le jour de la génération.
 	NoSwitch = {} :: { string },
 	-- Interrupteurs de Config/Features absents du tableau et des exceptions, le jour de la génération (rangés par la règle).
-	NotInTable = {"ChaseResumeCalm", "GuardReturnThroughShutter", "CatchThrowForward", "ChaseToSafeLine", "PassersbyZ2", "ItemsChristmasSpace", "ItemsPrehistoGreece", "BubbleSounds", "TrapSlipSound", "ServerLuckKeep", "ServerLuckStairs", "UnboxRollOdds", "UnboxRevealGrow", "UnboxOpenSequence", "UnboxAisleCamera", "UnboxHideShelves", "SkillTreeBonusText", "SkillTreeV2", "SkillTreeReadable", "DoorBreaker", "RagdollCap", "ToolIdleOwnPoses", "AdminProdSafety", "ChanceDetailsView", "DailyJ2J7", "StealthZoneDim", "ChaseOnStoreExit", "GuardConeInstantRed", "ShopLockButton", "ShutterFallbackLook", "WindowHPScale", "RemoteGuards", "NightFreezeFix", "BigMoneySafe", "ShutdownCashSafe", "SilentFailFix", "Trails21", "StoreSpeedCap", "WitnessPasserby", "WitnessFallback", "StealSaveVictimFirst", "NightRoutes", "WheelUpright", "WheelRealSpin", "CosmeticRobuxBuy", "AutoCollectPopHud", "NextZoneCountdown", "PlaceOnUpperFloor", "CorridorSpeedScale", "HeistUiSafeHide"} :: { string },
+	NotInTable = {"ChaseResumeCalm", "GuardReturnThroughShutter", "CatchThrowForward", "ChaseToSafeLine", "PassersbyZ2", "ItemsChristmasSpace", "ItemsPrehistoGreece", "BubbleSounds", "TreadmillSoundCalm", "TrapSlipSound", "ServerLuckKeep", "ServerLuckStairs", "UnboxRollOdds", "UnboxRevealGrow", "UnboxOpenSequence", "UnboxAisleCamera", "UnboxHideShelves", "SkillTreeBonusText", "SkillTreeV2", "SkillTreeReadable", "DoorBreaker", "RagdollCap", "ToolIdleOwnPoses", "AdminProdSafety", "ChanceDetailsView", "DailyJ2J7", "StealthZoneDim", "ChaseOnStoreExit", "GuardConeInstantRed", "ShopLockButton", "ShutterFallbackLook", "WindowHPScale", "TutorialArrowModel", "LockpickSkin", "RemoteGuards", "NightFreezeFix", "BigMoneySafe", "ShutdownCashSafe", "SilentFailFix", "Trails21", "StoreSpeedCap", "WitnessPasserby", "WitnessFallback", "StealSaveVictimFirst", "NightRoutes", "WheelUpright", "WheelRealSpin", "CosmeticRobuxBuy", "AutoCollectPopHud", "NextZoneCountdown", "PlaceOnUpperFloor", "CorridorSpeedScale", "HeistUiSafeHide", "PlayerTitles"} :: { string },
 	-- Fonctions du tableau sans choix à faire (déjà allumées en PROD), rangées par la règle.
 	Untouched = {
 		"RobuxShopPreview",
@@ -528,15 +536,15 @@ local LaunchProfile = {
 		TableNo = 24,
 		TableOpen = 0,
 		TableBlank = 50,
-		On = 247,
+		On = 251,
 		Off = 29,
-		DevOn = 265, -- fonctions allumées dans le DEV (X ou XDev) le jour de la génération
+		DevOn = 269, -- fonctions allumées dans le DEV (X ou XDev) le jour de la génération
 		Excluded = 19,
 		Tools = 1,
-		WasOff = 75,
+		WasOff = 79,
 		BeyondDev = 2,
-		Switches = 517, -- lignes de Config/Features le jour de la génération
-		Functions = 276, -- une paire X / XDev compte pour une fonction
+		Switches = 525, -- lignes de Config/Features le jour de la génération
+		Functions = 280, -- une paire X / XDev compte pour une fonction
 	},
 }
 
