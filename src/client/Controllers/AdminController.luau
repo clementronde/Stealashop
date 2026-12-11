@@ -33,6 +33,13 @@
 --     (« Target: @pseudo ») et TargetAvatar (Players:GetUserThumbnailAsync). Absent : un repli gris construit ici, en
 --     bas de l'écran. Règles de la PROD en vigueur : les boutons des commandes que le serveur refuserait sont cachés
 --     (Visible rendu quand les règles tombent). Attributs absents (interrupteur coupé) : rien ne change.
+--   - AdminAbuseSection (Clément et Cantin 11/12, Features.AdminAbuse ; Config/AdminAbuse) : onglet ADMIN ABUSE (bouton de
+--     Root.Tabs d'attribut Page = « AdminAbuseSection »). BoostList (un boost par copie du Template), FactorList (×2, ×3,
+--     ×5) ou FactorBox (valeur libre), MinutesBox (durée, AdminAbuse.DefaultMinutes si vide), LaunchAllButton (commande
+--     AdminAbuse pour TOUS les serveurs), StopAllButton (AdminAbuse.StopId), AbuseStatus (boost en cours, lu dans les
+--     attributs du Workspace). Montré seulement quand le serveur a posé AdminAbuseOn = true sur l'admin. Absents : un
+--     repli construit ici au style du panneau (copies d'EventList.Template, de CashBox, de GiveButton et de
+--     ResetProfileButton), et un onglet copié du premier de Root.Tabs.
 -- Ce qui est touché dans l'écran de Clément : Enabled, Visible de AdminButton, des Selected, de MutationTitle /
 -- MutationList et des copies de Template, les textes de StatusLabel, TargetLabel et EntryName. Écran recréé
 -- (ResetOnSpawn) : rebranché, fermé.
@@ -40,6 +47,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Admin = require(Shared:WaitForChild("Config"):WaitForChild("Admin"))
@@ -47,6 +55,15 @@ local AdminLists = require(Shared:WaitForChild("AdminLists"))
 local LiveEvents = require(Shared:WaitForChild("Config"):WaitForChild("LiveEvents")) -- 10/12 : événements permis en PROD
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
+
+-- 11/12 : Config/AdminAbuse, protégée (absente d'un faux arbre de banc : pas d'onglet ADMIN ABUSE).
+local AdminAbuse: any = (function(): any
+	local ok, value = pcall(function(): any
+		local module = Shared:WaitForChild("Config"):FindFirstChild("AdminAbuse")
+		return if module then (require :: any)(module) else nil
+	end)
+	return if ok and type(value) == "table" and type(value.Boosts) == "table" then value else nil
+end)()
 
 type Entry = AdminLists.Entry
 
@@ -658,6 +675,283 @@ local function rollSection(gui: ScreenGui): Instance?
 	return section
 end
 
+------------------------------------------------------------------------------
+-- Admin abuse (Clément et Cantin, 11/12 ; Features.AdminAbuse, Config/AdminAbuse, AdminAbuseService)
+------------------------------------------------------------------------------
+
+local ABUSE_SECTION = "AdminAbuseSection"
+local ABUSE_TAB = "AdminAbuseTab"
+local ABUSE_ROW_HEIGHT = 44 -- px : hauteur minimale d'un bouton sur téléphone
+local abuseBoost: string? = nil -- boost choisi (le premier de Config/AdminAbuse par défaut)
+local abuseFactor: number? = nil -- multiplicateur choisi dans FactorList (FactorBox l'emporte s'il est rempli)
+
+local function abuseOn(): boolean
+	return AdminAbuse ~= nil and localPlayer:GetAttribute(AdminAbuse.OnAttribute) == true
+end
+
+-- Texte d'un bouton copié : le sien (TextButton) et celui de ses étiquettes.
+local function setButtonText(button: Instance, text: string)
+	if button:IsA("TextButton") then
+		button.Text = text
+	end
+	for _, child in button:GetDescendants() do
+		if child:IsA("TextLabel") or child:IsA("TextButton") then
+			(child :: any).Text = text
+		end
+	end
+end
+
+-- Copie de `path` dans l'écran (style du panneau) si c'est un `class`, renommée ; sinon un objet neuf de `newClass`.
+local function copyOr(gui: Instance, path: string, class: string, newClass: string, name: string): any
+	local found = Find.path(gui, path)
+	local made: any = if found and found:IsA(class) then found:Clone() else Instance.new(newClass :: any)
+	made.Name = name
+	made.Visible = true
+	return made
+end
+
+-- Repli de AdminAbuseSection, au style du panneau : dans Root.Body (sinon à côté de GiveSection). nil sans place.
+local function buildAbuseSection(gui: ScreenGui): Instance?
+	local body = Find.path(gui, "Body")
+	local give = Find.path(gui, "GiveSection")
+	local parent = body or (if give then give.Parent else nil)
+	if parent == nil then
+		reportOnce("abuse", `[Admin] {SCREEN}.Body introuvable : {ABUSE_SECTION} pas construite`)
+		return nil
+	end
+	local section = Instance.new("Frame")
+	section.Name = ABUSE_SECTION
+	section.BackgroundTransparency = 1
+	section.Size = UDim2.new(1, 0, 0, 0)
+	section.AutomaticSize = Enum.AutomaticSize.Y
+	section.LayoutOrder = 1000
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 6)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = section
+	local order = 0
+	local function place(object: GuiObject)
+		order += 1
+		object.LayoutOrder = order
+		object.Parent = section
+	end
+	local function title(name: string, text: string)
+		local label = Instance.new("TextLabel")
+		label.Name = name
+		label.BackgroundTransparency = 1
+		label.Size = UDim2.new(1, 0, 0, 28)
+		label.TextScaled = true
+		label.Text = text
+		place(label)
+	end
+	local function list(name: string)
+		local frame = Instance.new("Frame")
+		frame.Name = name
+		frame.BackgroundTransparency = 1
+		frame.Size = UDim2.new(1, 0, 0, 0)
+		frame.AutomaticSize = Enum.AutomaticSize.Y
+		local grid = Instance.new("UIGridLayout")
+		grid.CellSize = UDim2.new(0.31, 0, 0, ABUSE_ROW_HEIGHT)
+		grid.CellPadding = UDim2.new(0.02, 0, 0, 6)
+		grid.SortOrder = Enum.SortOrder.LayoutOrder
+		grid.Parent = frame
+		local template = copyOr(gui, "EventList.Template", "GuiButton", "TextButton", "Template")
+		if template:IsA("TextButton") and template:FindFirstChild("EntryName", true) == nil then
+			local label = Instance.new("TextLabel")
+			label.Name = "EntryName"
+			label.BackgroundTransparency = 1
+			label.Size = UDim2.fromScale(1, 1)
+			label.TextScaled = true
+			label.Parent = template
+			template.Text = ""
+		end
+		template.Visible = false
+		template.Parent = frame
+		place(frame)
+	end
+	local function box(name: string, placeholder: string)
+		local made = copyOr(gui, "CashBox", "TextBox", "TextBox", name)
+		made.Text = ""
+		made.PlaceholderText = placeholder
+		made.ClearTextOnFocus = false
+		made.Size = UDim2.new(1, 0, 0, ABUSE_ROW_HEIGHT)
+		place(made)
+	end
+	local function button(name: string, path: string, text: string)
+		local made = copyOr(gui, path, "GuiButton", "TextButton", name)
+		made.Size = UDim2.new(1, 0, 0, ABUSE_ROW_HEIGHT)
+		setButtonText(made, text)
+		place(made)
+	end
+	title("BoostTitle", "ADMIN ABUSE · ALL SERVERS · Boost")
+	list("BoostList")
+	title("FactorTitle", "Multiplier")
+	list("FactorList")
+	box("FactorBox", `Other multiplier ({AdminAbuse.FactorText(AdminAbuse.MinFactor)} to max)`)
+	box("MinutesBox", `Minutes ({AdminAbuse.MinMinutes} to {AdminAbuse.MaxMinutes}, {AdminAbuse.DefaultMinutes} if empty)`)
+	button("LaunchAllButton", "GiveButton", "LAUNCH ON ALL SERVERS")
+	button("StopAllButton", "ResetProfileButton", "STOP ALL")
+	title("AbuseStatus", "")
+	section.Parent = parent
+	return section
+end
+
+-- Onglet de repli : copie du premier bouton de Root.Tabs, attribut Page = AdminAbuseSection, en dernier.
+local function buildAbuseTab(gui: ScreenGui)
+	local tabs = Find.path(gui, "Tabs")
+	if tabs == nil then
+		return
+	end
+	local first: GuiButton? = nil
+	local last = 0
+	for _, child in tabs:GetChildren() do
+		if child:IsA("GuiButton") and type(child:GetAttribute("Page")) == "string" then
+			if child:GetAttribute("Page") == ABUSE_SECTION then
+				return -- l'onglet de Clément
+			end
+			if first == nil or child.LayoutOrder < (first :: GuiButton).LayoutOrder then
+				first = child
+			end
+			last = math.max(last, child.LayoutOrder)
+		end
+	end
+	local model = first
+	if model == nil then
+		return
+	end
+	local tab = model:Clone()
+	tab.Name = ABUSE_TAB
+	tab.LayoutOrder = last + 1
+	tab:SetAttribute("Page", ABUSE_SECTION)
+	tab:SetAttribute("Selected", false)
+	setButtonText(tab, "ADMIN ABUSE")
+	tab.Parent = tabs
+end
+
+-- Onglet et section montrés seulement quand le serveur le permet (AdminAbuseOn) ; sans onglets, la section elle-même.
+local function showAbuse(gui: ScreenGui)
+	local on = abuseOn()
+	local tabs = Find.path(gui, "Tabs")
+	local tab: Instance? = nil
+	if tabs then
+		for _, child in tabs:GetChildren() do
+			if child:IsA("GuiButton") and child:GetAttribute("Page") == ABUSE_SECTION then
+				tab = child
+			end
+		end
+	end
+	if tab and tab:IsA("GuiObject") then
+		tab.Visible = on
+	end
+	local section = Find.path(gui, ABUSE_SECTION)
+	if section and section:IsA("GuiObject") and (tab == nil or not on) then
+		section.Visible = on and tab == nil
+	end
+end
+
+local function abuseStatusText(): string
+	local id = Workspace:GetAttribute(AdminAbuse.BoostAttribute)
+	local boost: any = if type(id) == "string" then AdminAbuse.ById[id] else nil
+	local factor = Workspace:GetAttribute(AdminAbuse.FactorAttribute)
+	local endsAt = Workspace:GetAttribute(AdminAbuse.EndsAtAttribute)
+	if boost == nil or type(factor) ~= "number" or type(endsAt) ~= "number" or endsAt <= Workspace:GetServerTimeNow() then
+		return "No admin abuse running."
+	end
+	return `Running: {string.format(boost.Short, AdminAbuse.FactorText(factor))} · {LiveEvents.FormatTimer(endsAt - Workspace:GetServerTimeNow())} left`
+end
+
+-- Branche AdminAbuseSection (de Clément, sinon le repli) ; avant bindTabs, qui doit voir l'onglet.
+local function bindAbuse(current: Screen, gui: ScreenGui)
+	if AdminAbuse == nil then
+		return
+	end
+	local section = Find.path(gui, ABUSE_SECTION)
+	if section == nil then
+		local ok, built = pcall(buildAbuseSection, gui)
+		section = if ok then built else nil
+		if not ok then
+			reportOnce("abuse-build", `[Admin] repli de {ABUSE_SECTION} raté : {built}`)
+		end
+	end
+	if section == nil then
+		return
+	end
+	pcall(buildAbuseTab, gui)
+	local root = section :: Instance
+	abuseBoost = abuseBoost or AdminAbuse.Boosts[1].Id
+	abuseFactor = abuseFactor or AdminAbuse.Presets[1]
+	local boosts = listOf(root, "BoostList.Template")
+	local factors = listOf(root, "FactorList.Template")
+	local factorBox = textBox(root, "FactorBox")
+	local minutesBox = textBox(root, "MinutesBox")
+	local status = labelIn(root, "AbuseStatus")
+	local boostEntries: { Entry } = {}
+	for _, boost in AdminAbuse.Boosts do
+		table.insert(boostEntries, { Id = boost.Id, Label = boost.Label })
+	end
+	local function boostChosen(id: string): boolean
+		return id == abuseBoost
+	end
+	fill(current, boosts, boostEntries, boostChosen, function(id: string)
+		abuseBoost = id
+		repaintSelection(boosts, boostChosen)
+	end)
+	local factorEntries: { Entry } = {}
+	for _, preset in AdminAbuse.Presets do
+		table.insert(factorEntries, { Id = tostring(preset), Label = AdminAbuse.FactorText(preset) })
+	end
+	local function factorChosen(id: string): boolean
+		return tonumber(id) == abuseFactor and (factorBox == nil or factorBox.Text == "")
+	end
+	fill(current, factors, factorEntries, factorChosen, function(id: string)
+		abuseFactor = tonumber(id)
+		if factorBox then
+			factorBox.Text = ""
+		end
+		repaintSelection(factors, factorChosen)
+	end)
+	if factorBox then
+		table.insert(current.connections, factorBox:GetPropertyChangedSignal("Text"):Connect(function()
+			repaintSelection(factors, factorChosen)
+		end))
+	end
+	onActivated(current, `{ABUSE_SECTION}.LaunchAllButton`, function()
+		local factor = abuseFactor
+		local typed = if factorBox then factorBox.Text else ""
+		if typed ~= "" then
+			local cleaned = string.gsub(typed, "×", "")
+			cleaned = string.gsub(cleaned, "[xX]", "")
+			factor = AdminController.ParseNumber(cleaned)
+		end
+		if factor == nil then
+			setStatus("Type a multiplier first (2, 2.5).")
+			return
+		end
+		local minutesText = if minutesBox then minutesBox.Text else ""
+		local minutes = if minutesText == "" then AdminAbuse.DefaultMinutes else AdminController.ParseNumber(minutesText)
+		if minutes == nil then
+			setStatus("Type a duration in minutes first.")
+			return
+		end
+		send("AdminAbuse", factor, abuseBoost, tostring(math.floor(minutes)))
+	end)
+	onActivated(current, `{ABUSE_SECTION}.StopAllButton`, function()
+		send("AdminAbuse", nil, AdminAbuse.StopId)
+	end)
+	showAbuse(gui)
+	if status then
+		local label = status :: TextLabel
+		task.spawn(function()
+			while screen == current and label.Parent ~= nil do
+				if isOpen then
+					label.Text = abuseStatusText()
+				end
+				task.wait(1)
+			end
+		end)
+	end
+end
+
 -- Onglets de gauche (Root.Tabs, Clément) : chaque bouton porte l'attribut Page = nom d'une section de Root.Body ; un clic
 -- n'affiche que cette section. Sans onglets, tout reste visible. ForceSection et RollSection (construites par le code)
 -- suivent la page de GiveSection. Page par défaut : le premier onglet dans l'ordre de la liste.
@@ -832,6 +1126,7 @@ local function bind(gui: ScreenGui)
 		end
 	end
 
+	bindAbuse(current, gui) -- 11/12 : avant bindTabs (onglet de repli)
 	bindTabs(current, gui)
 
 	current.events = listOf(gui, "EventList.Template")
@@ -976,6 +1271,14 @@ function AdminController.Start()
 	end
 	localPlayer:GetAttributeChangedSignal(SAFETY.EnvAttribute):Connect(onContext)
 	localPlayer:GetAttributeChangedSignal(SAFETY.RulesAttribute):Connect(onContext)
+	if AdminAbuse ~= nil then -- 11/12 : onglet ADMIN ABUSE montré ou caché par le serveur
+		localPlayer:GetAttributeChangedSignal(AdminAbuse.OnAttribute):Connect(function()
+			local current = screen
+			if current then
+				showAbuse(current.gui)
+			end
+		end)
+	end
 
 	local playerGui = localPlayer:WaitForChild("PlayerGui")
 	playerGui.ChildAdded:Connect(function(child: Instance)

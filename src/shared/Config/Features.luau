@@ -2325,6 +2325,14 @@ local Features = {
 	PlayerTitles = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	PlayerTitlesDev = true,
+	-- Clément (11/12, validé par Cantin, jeu public) : admin abuse, onglet ADMIN ABUSE du panneau admin (AdminController) :
+	-- un boost (Luck, Cash, Speed, Weak glass, Trucks, Potions ; ×N, durée en minutes) lancé sur TOUS les serveurs
+	-- (AdminAbuseService : MessagingService et MemoryStore ; Config/AdminAbuse), bannière « ADMIN ABUSE » pour tous,
+	-- « STOP ALL ». Lu à chaque appel. Interrupteur PROD (partout) : false (règle C2 : pas encore de test humain) ; false =
+	-- commande refusée, onglet caché, aucun message appliqué, aucune bannière.
+	AdminAbuse = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AdminAbuseDev = true,
 }
 
 export type Features = typeof(Features)

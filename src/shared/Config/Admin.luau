@@ -82,6 +82,10 @@ local Commands: { Command } = {
 	-- que l'admin ouvre LUI-MÊME (rayon PNJ ou d'événement) donne cet objet, à ce poids, avec cette mutation d'effet ;
 	-- une seule fois, puis effacé (aussi au départ du joueur). text = ForceClear : choix effacé.
 	{ Id = "ForceNextUnbox", Section = "Force", Target = false, Args = "text = ItemId (or ForceClear), value = kg, text2 = effect mutation Id (optional)" },
+	-- 11/12 (Clément, validé par Cantin ; Features.AdminAbuse / AdminAbuseDev) : onglet ADMIN ABUSE (AdminAbuseSection). Un
+	-- boost de Config/AdminAbuse pour TOUS les serveurs (AdminAbuseService), admins de UserIds seulement ; text = StopAll
+	-- (AdminAbuse.StopId) l'arrête partout.
+	{ Id = "AdminAbuse", Section = "AdminAbuse", Target = false, Args = "text = boost Id (or StopAll), value = multiplier, text2 = minutes" },
 }
 
 local ById: { [string]: Command } = {}

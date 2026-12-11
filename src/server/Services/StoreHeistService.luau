@@ -3524,16 +3524,18 @@ local function startReveal(player: Player, slot: Slot, box: ShelfBox)
 	local store = slot.Store
 	local config = ShelfOpen.Reveal
 	-- La chance liée au temps (montée, police) n'existe pas ici ; le bonus des événements est coupé par V0.
+	-- 11/12 (admin abuse) : bonus des événements coupé, la chance du boost Luck seule compte (AdminAbuseShelfLuck,
+	-- AdminAbuseService) ; allumé, LiveEventShelfLuck la comprend déjà (EventService.SetOverlay).
 	-- a476 (L-374) : la formule commune (Shared/OpenLuck) ; chance du serveur (a247) et BoxLuck toujours comptées.
 	local luck = OpenLuck.Combine({
 		Table = if config.TableLuck then drawLuck() else 1,
-		Event = if config.EventLuck then Workspace:GetAttribute("LiveEventShelfLuck") else nil,
+		Event = if config.EventLuck then Workspace:GetAttribute("LiveEventShelfLuck") else Workspace:GetAttribute("AdminAbuseShelfLuck"),
 		Server = OpenLuck.ServerLuckFor(player), -- 01/12 (L-583) : rien pour un compte restreint ou inconnu
 		Skill = OpenLuck.SkillFactorOf(player),
 	})
 	-- a486 : modèle de chance R2 (OpenLuck.V2) à la place, chance personnelle comprise ; coupé : la ligne d'au-dessus.
 	if OpenLuck.V2 then
-		luck = drawLuckV2(player, config.TableLuck, if config.EventLuck then Workspace:GetAttribute("LiveEventShelfLuck") else nil)
+		luck = drawLuckV2(player, config.TableLuck, if config.EventLuck then Workspace:GetAttribute("LiveEventShelfLuck") else Workspace:GetAttribute("AdminAbuseShelfLuck"))
 	end
 	-- a527 : choix de l'admin d'abord (ForceNextUnbox), avant les accroches du tuto (ni sa chance ni son objet ne passent
 	-- par-dessus). L'objet choisi est traité comme un objet tiré : coups, gains visuels, montée de la caisse jusqu'à sa
