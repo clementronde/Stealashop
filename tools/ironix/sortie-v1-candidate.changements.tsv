@@ -265,3 +265,4 @@ ShopLockButton	false	true
 ShopLockGate	false	true
 TutorialArrowsCleanup	false	true
 V1CandidatePurchases	true	false
+DisplayedRemoveHidden	false	true

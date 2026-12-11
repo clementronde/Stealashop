@@ -2009,6 +2009,11 @@ local Features = {
 	TutorialArrowsCleanup = true,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialArrowsCleanupDev = true,
+	-- Cantin (11/12) : plus de bouton REMOVE (RemoveButton) sur les lignes des objets exposés du panneau UI_Displayed ;
+	-- un objet se retire de sa boutique dans le jeu, plus depuis le panneau (DisplayedController.showButtons). false = comme avant.
+	DisplayedRemoveHidden = true,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	DisplayedRemoveHiddenDev = true,
 	-- Décision de Cantin (05/12 : « on ne va plus donner d'argent pour aider à acheter l'arme car il va devoir acheter
 	-- "plunger" et tu retires l'étape 9 et refaire l'étape 3 en conséquence ») : tuto v3 (Config/Tutorial.V3,
 	-- TutorialService, TutorialController, Shared/TutorialTasks). Étape 7 : la ventouse (Plunger) à acheter avec l'argent

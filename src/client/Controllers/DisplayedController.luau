@@ -100,6 +100,19 @@ local Format = require(Shared:WaitForChild("Format"))
 local InventoryState = require(Shared:WaitForChild("InventoryState"))
 local AlertBadge = require(Shared:WaitForChild("AlertBadge"))
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion")) -- vague 75 : groupe « Menu »
+-- Cantin (11/12) : Features.DisplayedRemoveHidden (ou DisplayedRemoveHiddenDev dans le jeu DEV) cache RemoveButton.
+local FeaturesModule: any = require(Config:WaitForChild("Features"))
+local removeHiddenDev: boolean = (function(): boolean
+	local module = Config:FindFirstChild("ProductIds")
+	if module ~= nil then
+		local ok, result = pcall(require, module :: any)
+		return ok and type(result) == "table" and (result :: any).IsDev == true
+	end
+	return false
+end)()
+local function removeHidden(): boolean
+	return FeaturesModule.DisplayedRemoveHidden == true or (FeaturesModule.DisplayedRemoveHiddenDev == true and removeHiddenDev)
+end
 
 type Entry = InventoryState.ItemEntry
 type RarityFxApi = { Apply: (target: GuiObject, rarityId: string?) -> string? }
@@ -389,7 +402,7 @@ end
 local function showButtons(row: GuiObject, exposedRow: boolean)
 	local remove = guiObject(row, "RemoveButton")
 	if remove then
-		remove.Visible = exposedRow
+		remove.Visible = exposedRow and not removeHidden()
 	end
 	local display = guiObject(row, "DisplayButton")
 	if display then
@@ -550,6 +563,9 @@ local function buildRows(current: Screen, list: { Entry })
 		end
 		local uid = entry.Uid
 		local _ = onClick(Find.path(row, "RemoveButton"), function()
+			if removeHidden() then
+				return
+			end
 			send("UnplaceItem", uid) -- détruite avec la ligne
 		end)
 		wireSell(row, entry) -- a314
