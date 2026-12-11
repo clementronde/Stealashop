@@ -30,6 +30,10 @@
 #        pwsh -File "C:\Users\Charment\Documents\Stealashop\tools\clement\publier_objets_z3.ps1"
 #   3. Un objet refait plus tard (son dossier Final\<Objet> refait, puis preparer_paquet_Z3.py par Blender) :
 #        pwsh -File "C:\Users\Charment\Documents\Stealashop\tools\clement\publier_objets_z3.ps1" -Seulement <Objet> -Refaire <Objet>
+#   4. Un MODELE refait seul (cartes, boucle et icône déjà publiées, gardées telles quelles) : ajouter -ModeleSeul à la commande 3 :
+#        pwsh -File "C:\Users\Charment\Documents\Stealashop\tools\clement\publier_objets_z3.ps1" -Seulement <Objet> -Refaire <Objet> -ModeleSeul
+#      Seule la ligne ITM_Z3_<Objet> (et _glb) va dans l'archive ; seul le FBX repart ; le nouvel ID est écrit dans ids_Z3.csv
+#      et dans assembler_z3_pret.luau (les autres ID sont relus du CSV, inchangés).
 #   Secours si le FBX perd les os, le même objet par le GLB : ... -Seulement BouleDeNoel -Limite 1 -Format glb
 # Rejouable : un fichier déjà publié (ID dans le CSV) est sauté ; une opération restée en attente est seulement relue, jamais
 # renvoyée (pas de doublon).
@@ -47,6 +51,7 @@ param(
     [string]$GroupId = "207192094",
     [int]$Limite = 0,
     [switch]$SansIcones,
+    [switch]$ModeleSeul,
     [switch]$Simulation
 )
 
@@ -78,6 +83,7 @@ function Fichiers-Objet($o) {
     $n = "ITM_Z3_$($o.Objet)"
     $l = @()
     $l += [pscustomobject]@{ Objet = $o.Objet; Type = "Model"; Nom = "$n$suffixe"; Fichier = (Join-Path $Racine "Modeles\$n.$Format"); Mime = $mimeModele; Facultatif = $false }
+    if ($ModeleSeul) { return $l }
     foreach ($c in ($o.Cartes -split '\+')) {
         $l += [pscustomobject]@{ Objet = $o.Objet; Type = "Decal"; Nom = "noel_Z3_$($o.Objet)_$c"; Fichier = (Join-Path $Racine "Cartes\noel_Z3_$($o.Objet)_$c.png"); Mime = "image/png"; Facultatif = $false }
     }
@@ -103,7 +109,7 @@ function Enregistrer-Etat { $etat.Values | Sort-Object Type, Nom | Export-Csv $C
 foreach ($r in $Refaire) {
     $o = $tousManif | Where-Object { $_.Objet -eq $r }
     $n = "ITM_Z3_$r"
-    $noms = @("$n", "${n}_glb", "${n}_Boucle") + @(($o.Cartes -split '\+') | ForEach-Object { "noel_Z3_${r}_$_" })
+    $noms = if ($ModeleSeul) { @("$n", "${n}_glb") } else { @("$n", "${n}_glb", "${n}_Boucle") + @(($o.Cartes -split '\+') | ForEach-Object { "noel_Z3_${r}_$_" }) }
     $anciens = @($noms | Where-Object { $etat[$_] } | ForEach-Object { $etat[$_] })
     if ($anciens.Count -gt 0) {
         if ($Simulation) {

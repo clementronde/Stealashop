@@ -28,7 +28,7 @@ local FORMAT = "fbx"              -- "glb" si les objets ont été publiés avec
 local FLIP = 0                    -- 180 si, après l'import, la face avant regarde à l'envers (comparer aux pirates)
 local SEULEMENT = nil             -- essai ou rattrapage : { "Z3_BouleDeNoel" }
 local IDS = {
--- IDS_Z3_DEBUT (écrit par publier_objets_z3.ps1, 2026-12-11 12:09)
+-- IDS_Z3_DEBUT (écrit par publier_objets_z3.ps1, 2026-12-11 12:54)
 	["Z3_BonhommeDeNeige"] = { model = 96620612158096, modelGlb = 0, color = 125631146417670, metal = 124405520885575, rough = 127058288194530, anim = 0, taille = 3.4 },
 	["Z3_BouleANeige"] = { model = 126431184713350, modelGlb = 0, color = 133164055049310, metal = 75792887816482, rough = 98105669945034, anim = 0, taille = 2.8 },
 	["Z3_BouleDeNoel"] = { model = 84295744273811, modelGlb = 0, color = 137660318290598, metal = 139058548570846, rough = 87607853461630, anim = 0, taille = 2.4 },
@@ -36,7 +36,7 @@ local IDS = {
 	["Z3_ChaussetteGarnie"] = { model = 92457759539434, modelGlb = 0, color = 83151188376519, metal = 104351251158459, rough = 114106470971539, anim = 0, taille = 2.8 },
 	["Z3_ClocheDoree"] = { model = 95019407138570, modelGlb = 0, color = 73022597964755, metal = 79102454476671, rough = 74685653583266, anim = 0, taille = 2.4 },
 	["Z3_CouronneDeHoux"] = { model = 129572080161248, modelGlb = 0, color = 71977476309512, metal = 105515743257573, rough = 102687016117113, anim = 0, taille = 2.6 },
-	["Z3_FloconDeCristal"] = { model = 105424986815032, modelGlb = 0, color = 79773277200078, metal = 79549410374806, rough = 137644951966393, anim = 113608648951243, taille = 3.6 },
+	["Z3_FloconDeCristal"] = { model = 88268219322532, modelGlb = 0, color = 79773277200078, metal = 79549410374806, rough = 137644951966393, anim = 113608648951243, taille = 3.6 },
 	["Z3_HotteDeCadeaux"] = { model = 133505141657346, modelGlb = 0, color = 89741999204709, metal = 118055090656905, rough = 128850561077545, anim = 0, taille = 3.2 },
 	["Z3_RenneDore"] = { model = 137561471472853, modelGlb = 0, color = 121001412028163, metal = 120064609603978, rough = 82836405494336, anim = 79092445078757, taille = 4.2 },
 	["Z3_SapinDecore"] = { model = 118687213226226, modelGlb = 0, color = 138680223112496, metal = 91045624111747, rough = 93012367128392, anim = 96490890966381, taille = 4.0 },
