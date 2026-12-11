@@ -458,6 +458,8 @@ local Monetization = {
 	-- L-583 (Features.ChanceDetailsView, ChanceDetailsViewDev en DEV) : bouton « Chances » et vue « Détails des chances »
 	-- sur les offres au hasard (RobuxShopController, RobuxShop/ChanceView ; chiffres de Shared/ChanceDetails.ForOffer).
 	ChanceView = switchOn("ChanceDetailsView"),
+	-- Cantin, 11/12 (Features.LuckOddsHidden) : ChancesButton caché sur les offres de Luck, gardé sur la caisse exclusive.
+	LuckOddsHidden = switchOn("LuckOddsHidden"),
 	-- a485 (brief L-351 point 5) : +4 Displays proposé seulement si la boutique du joueur a ses présentoirs bonus.
 	-- Gate (Features.ExtraStandsGate dans ce jeu) : MonetizationService pose l'attribut Attribute du Player (true = les
 	-- présentoirs DisplaySlot_21 à 20 + Stands sont utilisables : posés dans la parcelle, ou dans le Floor_2 une fois

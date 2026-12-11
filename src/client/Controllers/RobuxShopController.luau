@@ -432,6 +432,7 @@ local CODE_FALLBACK_ATTRIBUTE = "CodeFallback" -- posé sur le bouton gris const
 -- Server Luck et ×3 Luck, caisse exclusive), qui ouvre la vue des vraies chances avant l'achat. Texte en anglais (L-036),
 -- V0 du chef code.
 local CHANCE_VIEW = Monetization.ChanceView == true
+local LUCK_ODDS_HIDDEN = Monetization.LuckOddsHidden == true -- Features.LuckOddsHidden : pas d'Odds sur les offres de Luck
 local CHANCES_BUTTON = "ChancesButton" -- nom proposé à Clément (Contract/UI : Template des sections, Crate)
 local CHANCES_BUTTON_TEXT = "Odds"
 local CHANCE_SCREEN = "UI_ChanceDetails" -- écran de la vue (RobuxShop/ChanceView.ScreenName), éteint à son arrivée
@@ -1315,7 +1316,9 @@ end
 local function bindChancesButton(frame: GuiObject, key: string, onCrate: boolean): RBXScriptConnection?
 	local chances = if CHANCE_VIEW then chanceDetailsView() else nil
 	local button = guiObject(frame, CHANCES_BUTTON)
-	if chances == nil or not chances.Concerns(key) then
+	local product = Monetization.ProductByKey[key]
+	local luckOffer = key == "Luck3" or (product ~= nil and type(product.Luck) == "number")
+	if chances == nil or not chances.Concerns(key) or (LUCK_ODDS_HIDDEN and luckOffer and not onCrate) then
 		setVisible(button, false)
 		return nil
 	end
