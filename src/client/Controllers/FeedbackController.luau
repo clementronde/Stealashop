@@ -19,6 +19,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Feedback = require(Shared:WaitForChild("Config"):WaitForChild("Feedback"))
 local LiveFeatures = require(Shared:WaitForChild("LiveFeatures"))
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
+local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion")) -- a290 : clic des boutons par Motion.Activated
 
 local PROMPT_NAME = "FeedbackPrompt"
 local CLOSE_DELAY = 1.5 -- s entre « merci » et la fermeture
@@ -191,10 +192,10 @@ local function bindScreen(screen: ScreenGui)
 		(box :: TextBox):GetPropertyChangedSignal("Text"):Connect(refreshCount)
 	end
 	if sendButton then
-		(sendButton :: GuiButton).Activated:Connect(send)
+		Motion.Activated(sendButton :: GuiButton):Connect(send)
 	end
 	if close then
-		(close :: GuiButton).Activated:Connect(FeedbackController.Close)
+		Motion.Activated(close :: GuiButton):Connect(FeedbackController.Close)
 	end
 end
 
