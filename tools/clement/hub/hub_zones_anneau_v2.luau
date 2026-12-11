@@ -34,16 +34,25 @@ local function zoneColor(gui)
 	end
 	return REPLI
 end
--- trait vif : la couleur éclaircie ; halo : la couleur pure ; voile : la couleur très claire
+-- v3 (11/12, capture de la v2 : rouge sorti orange et rose pâle, roue rose délavée) : couleurs pleines et saturées,
+-- et les deux couleurs dites par Clément (« weapon rouge, roue violet ») imposées.
+local IMPOSEES = { Weapon = Color3.fromRGB(255, 40, 40), Wheel = Color3.fromRGB(150, 70, 255) }
+local function imposee(model)
+	for key, c in IMPOSEES do
+		if string.find(model.Name, key) then return c end
+	end
+	return nil
+end
 local function tones(c)
-	local h, s, v = c:ToHSV()
-	return Color3.fromHSV(h, math.max(0, s * 0.75), math.min(1, v * 1.15 + 0.1)), Color3.fromHSV(h, math.min(1, s * 1.05), math.max(0.6, v)), Color3.fromHSV(h, s * 0.5, 1)
+	local h, s = c:ToHSV()
+	local pure = Color3.fromHSV(h, math.max(s, 0.85), 1)
+	return pure, pure, pure
 end
 local PPS = 24 -- pixels par stud de la SurfaceGui
 local CORE_STUDS = 0.32 -- épaisseur du trait vif
-local GLOW_A_STUDS = 0.9
-local GLOW_B_STUDS = 1.9
-local FILL_TRANSPARENCY = 0.9
+local GLOW_A_STUDS = 0.7
+local GLOW_B_STUDS = 1.6
+local FILL_TRANSPARENCY = 0.86
 local MARGIN = 1.0 -- studs ajoutés au rayon de l'ancienne zone
 local Y_TOP = 0.13 -- dessus de l'anneau (le damier est à 0,03, les anciennes zones à 0,07 à 0,12)
 
@@ -94,20 +103,27 @@ for _, z in zones do
 			if old then old.Enabled = true end
 		end
 	else
-		local radius = math.max(z.Size.X, z.Size.Z) / 2 + MARGIN
-		local d = radius * 2
-		local base = zoneColor(old)
+		-- v3 : centre sur ce qui ouvre l'écran (ShopPad des stands, Zone/WheelZone de la roue), sinon sur l'ancienne zone ;
+		-- forme de l'ancienne zone : rectangle à bouts ronds sous les stands (GroundZone), cercle ailleurs (GroundDisc).
+		local trig = model:FindFirstChild("ShopPad", true) or model:FindFirstChild("WheelZone", true) or model:FindFirstChild("Zone", true)
+		if trig and not trig:IsA("BasePart") then trig = nil end
+		local center = trig and trig.Position or z.Position
+		local sx, sz
+		if z.Name == "GroundZone" then sx, sz = z.Size.X, z.Size.Z else local m = math.max(z.Size.X, z.Size.Z); sx, sz = m, m end
+		local d = math.max(sx, sz)
+		local base = imposee(model) or zoneColor(old)
 		local CORE, GLOW, FILL = tones(base)
-		log(("%s : anneau de %.1f studs de diamètre, couleur #%s (ancienne zone %.1f × %.1f, %s)"):format(
-			model:GetFullName(), d, base:ToHex(), z.Size.X, z.Size.Z, z.Name))
+		log(("%s : anneau %.1f × %.1f, couleur #%s, centré sur %s (ancienne zone %.1f × %.1f, %s)"):format(
+			model:GetFullName(), sx, sz, base:ToHex(), trig and trig.Name or "l'ancienne zone", z.Size.X, z.Size.Z, z.Name))
 		if not DRY_RUN then
 			if existing then existing:Destroy() end
 			local p = Instance.new("Part")
 			p.Name = "GroundRing"
 			p.Anchored = true; p.CanCollide = false; p.CanQuery = false; p.CanTouch = false; p.CastShadow = false
 			p.Transparency = 1
-			p.Size = Vector3.new(d, 0.05, d)
-			p.CFrame = CFrame.new(z.Position.X, Y_TOP - 0.025, z.Position.Z)
+			p.Size = Vector3.new(sx, 0.05, sz)
+			local _, yaw = z.CFrame:ToEulerAnglesYXZ()
+			p.CFrame = CFrame.new(center.X, Y_TOP - 0.025, center.Z) * CFrame.Angles(0, yaw, 0)
 			p:SetAttribute("Note", "Anneau au sol v2 (hub_zones_anneau_v2.luau, 11/12) ; l'ancienne zone " .. z.Name .. " garde ses particules, sa SurfaceGui est coupée")
 			local g = Instance.new("SurfaceGui")
 			g.Name = "Ring"
@@ -115,7 +131,7 @@ for _, z in zones do
 			g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 			g.PixelsPerStud = PPS
 			g.LightInfluence = 0
-			pcall(function() g.Brightness = 2 end)
+			pcall(function() g.Brightness = 3 end)
 			g.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 			g.Parent = p
 			-- voile intérieur
@@ -127,8 +143,8 @@ for _, z in zones do
 			fill.Parent = g
 			-- halos puis trait vif, tous centrés sur le même cercle (à GLOW_B de l'extérieur)
 			local inset = math.floor(GLOW_B_STUDS * PPS / 2)
-			strokeFrame(g, "GlowB", GLOW, math.floor(GLOW_B_STUDS * PPS), 0.86, inset)
-			strokeFrame(g, "GlowA", GLOW, math.floor(GLOW_A_STUDS * PPS), 0.6, inset)
+			strokeFrame(g, "GlowB", GLOW, math.floor(GLOW_B_STUDS * PPS), 0.78, inset)
+			strokeFrame(g, "GlowA", GLOW, math.floor(GLOW_A_STUDS * PPS), 0.45, inset)
 			strokeFrame(g, "Core", CORE, math.max(3, math.floor(CORE_STUDS * PPS)), 0, inset)
 			p.Parent = model
 			if old then old.Enabled = false end
