@@ -1895,6 +1895,13 @@ local Features = {
 	TutorialV2 = false,
 	-- L-603 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialV2Dev = true,
+	-- L-746, L-454 (Clément : flèche au sol « B » aux chevrons jaunes détourés ; contour jaune de la cible) : le tuto lit
+	-- le Beam FX_Tutorial_Arrow tel que livré (sa Color blanche, l'image porte ses couleurs) et entoure l'objet de l'étape
+	-- d'un FX_Tutorial_Highlight facultatif (cible trouvée par TutorialV2). Éteint en PROD (décision C2) ; false = le tuto
+	-- d'avant, sans contour.
+	TutorialArrowModel = false,
+	-- L-746, L-454 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TutorialArrowModelDev = true,
 	-- Décision de Cantin (05/12 : « on ne va plus donner d'argent pour aider à acheter l'arme car il va devoir acheter
 	-- "plunger" et tu retires l'étape 9 et refaire l'étape 3 en conséquence ») : tuto v3 (Config/Tutorial.V3,
 	-- TutorialService, TutorialController, Shared/TutorialTasks). Étape 7 : la ventouse (Plunger) à acheter avec l'argent

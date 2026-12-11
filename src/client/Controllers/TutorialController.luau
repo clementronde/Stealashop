@@ -1017,6 +1017,55 @@ local function placeFocus()
 	end
 end
 
+-- L-454, L-746 (Features.TutorialArrowModel, TutorialArrowModelDev dans le jeu DEV) : contour jaune FX_Tutorial_Highlight
+-- de Clément sur l'objet de l'étape (celui que TutorialV2 a trouvé, donc seulement avec v2On). Un seul à la fois, retiré à
+-- l'arrivée, sous un écran qui couvre, à la fin du tuto ou interrupteur éteint. Modèle absent : rien, jamais d'erreur.
+local targetHighlight: Highlight? = nil
+local function arrowModelOn(): boolean
+	return Features.TutorialArrowModel == true or (Features.TutorialArrowModelDev == true and isDev)
+end
+
+local function updateTargetHighlight()
+	local object = worldObject
+	local point = worldPoint
+	local wanted = object ~= nil and point ~= nil and arrowModelOn() and v2On() and not covered()
+	if wanted then
+		local root = rootOf()
+		if root ~= nil and (root.Position - (point :: Vector3)).Magnitude <= ARRIVE_RADIUS then
+			wanted = false
+		end
+	end
+	if not wanted or object == nil or not object:IsA("PVInstance") then
+		if targetHighlight ~= nil then
+			targetHighlight:Destroy()
+			targetHighlight = nil
+		end
+		return
+	end
+	local current = targetHighlight
+	if current ~= nil and current.Parent == nil then
+		current:Destroy()
+		current = nil
+		targetHighlight = nil
+	end
+	if current == nil then
+		local template = asset("FX_Tutorial_Highlight")
+		local camera = Workspace.CurrentCamera
+		if template == nil or not template:IsA("Highlight") or camera == nil then
+			return
+		end
+		local clone = template:Clone() :: Highlight
+		clone.Name = "TutorialHighlight"
+		clone.Enabled = true
+		clone.Parent = camera
+		targetHighlight = clone
+		current = clone
+	end
+	if (current :: Highlight).Adornee ~= object then
+		(current :: Highlight).Adornee = object :: PVInstance
+	end
+end
+
 local function updateFocus()
 	local button = focusTarget()
 	if button ~= focusButton then
@@ -1032,6 +1081,7 @@ local function updateFocus()
 	elseif worldKey ~= nil then
 		worldKey, worldObject, worldPoint, worldSpec = nil, nil, nil, nil
 	end
+	updateTargetHighlight()
 	placeFocus()
 end
 

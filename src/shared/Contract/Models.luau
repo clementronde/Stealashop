@@ -1168,4 +1168,19 @@ for _, name in { "FX_Unbox_SuperLuck", "FX_LuckTier_1", "FX_LuckTier_2", "FX_Luc
 	table.insert(UnboxFx.Expected :: { string }, name)
 end
 
+-- L-454 (livré par Clément, v1356) : contour jaune de la cible du tutoriel, ReplicatedStorage/Assets/FX/
+-- FX_Tutorial_Highlight (Highlight sans Adornee, DepthMode AlwaysOnTop). TutorialController (Features.TutorialArrowModel)
+-- le clone et règle son Adornee sur l'objet de l'étape. Absent : pas de contour, jamais une erreur.
+local TutorialHighlight: ModelSpec = {
+	Key = "TutorialHighlight",
+	Label = "contour jaune de la cible du tutoriel (FX_Tutorial_Highlight)",
+	Category = "Objets",
+	Names = { "FX_Tutorial_Highlight" },
+	Class = "Highlight",
+	Parts = {},
+	Expected = { "FX_Tutorial_Highlight" },
+}
+Models.TutorialHighlight = TutorialHighlight
+table.insert(Models.List, table.find(Models.List, WeaponShopCounter) or #Models.List + 1, TutorialHighlight)
+
 return Models
