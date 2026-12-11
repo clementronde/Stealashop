@@ -254,6 +254,9 @@ local GainFit: any = optionalModule(Shared, "GainFit")
 local RHYTHM: any = if treadmillFx and type(treadmillFx.Rhythm) == "table" then treadmillFx.Rhythm else nil
 local RhythmLogic: any = optionalModule(Shared, "TreadmillRhythm")
 local LiveFeatures: any = optionalModule(Shared, "LiveFeatures")
+-- L-743 (Clément, 10/12 ; Features.TreadmillSoundCalm, lu à chaque son) : le son calme des gains du tapis (Shared/TreadmillSoundCalm,
+-- Config/TreadmillFX.GainPops.Calm et Rhythm.Sound.Calm) ; facultatif : absent, le son d'avant.
+local SoundCalm: any = optionalModule(Shared, "TreadmillSoundCalm")
 
 -- Vague 59 (a192) : gains ponctuels qui volent (Config/HeistFeel.BillFly).
 local BILL = HeistFeel.BillFly
@@ -758,11 +761,43 @@ local function livePops(): { Vector3 }
 	return offsets
 end
 
+-- L-743 : son calme : un seul Sound par nom (cloné une fois, relancé à chaque tic), un tic au plus toutes les Calm.MinGap s
+-- (une seule horloge pour les deux usages), hauteur à peine variée (1 ± Calm.PitchJitter, 0 = fixe). Vrai : le cas est traité
+-- (tic joué, ou muet car trop proche) ; faux : le son d'avant (spec.Calm absent, interrupteur éteint, module absent).
+local calmState = { at = -math.huge, sounds = {} :: { [string]: Sound } }
+local function calmSound(name: string, spec: any, template: Sound?): boolean
+	local calm = spec.Calm
+	if SoundCalm == nil or LiveFeatures == nil or type(calm) ~= "table" then
+		return false
+	end
+	local ok, on = pcall(LiveFeatures.On, "TreadmillSoundCalm")
+	if not ok or on ~= true then
+		return false
+	end
+	local now = os.clock()
+	if template == nil or not SoundCalm.Allow(calmState.at, now, calm.MinGap) then
+		return true
+	end
+	local kept: Sound? = calmState.sounds[name]
+	local sound: Sound = if kept ~= nil and kept.Parent ~= nil then kept else template:Clone()
+	if sound ~= kept then
+		sound.Parent = game:GetService("SoundService")
+		calmState.sounds[name] = sound
+	end
+	calmState.at = now
+	sound.Volume = template.Volume * spec.VolumeScale
+	sound.PlaybackSpeed = template.PlaybackSpeed * (1 + (random:NextNumber() * 2 - 1) * calm.PitchJitter)
+	sound:Stop()
+	sound.TimePosition = 0
+	sound:Play()
+	return true
+end
+
 -- Le son d'une apparition : Assets/Sounds/<GainPops.Sound>, volume × VolumeScale, hauteur au hasard ; muet au-delà de
 -- MaxVoices copies en même temps (pas de saturation à 6 par seconde).
 local function popSound()
 	local spec = POPS
-	if spec == nil or popVoices >= spec.MaxVoices then
+	if spec == nil then
 		return
 	end
 	if not popTemplateLooked then
@@ -776,7 +811,7 @@ local function popSound()
 		end
 	end
 	local template = popTemplate
-	if template == nil then
+	if template == nil or calmSound(spec.Sound, spec, template) or popVoices >= spec.MaxVoices then
 		return
 	end
 	local sound = template:Clone()
@@ -885,8 +920,7 @@ local rhythmTemplateLooked = false
 -- Le son d'une apparition du rythme : Assets/Sounds/<Rhythm.Sound.Name>, sans mitrailler (MinGap, MaxVoices).
 local function rhythmSound()
 	local spec = if RHYTHM then RHYTHM.Sound else nil
-	local now = os.clock()
-	if spec == nil or rhythmVoices >= spec.MaxVoices or now - rhythmSoundAt < spec.MinGap then
+	if spec == nil then
 		return
 	end
 	if not rhythmTemplateLooked then
@@ -901,6 +935,14 @@ local function rhythmSound()
 	end
 	local template = rhythmTemplate
 	if template == nil then
+		return
+	end
+	-- L-743 : son calme (interrupteur allumé) : un seul Sound, 0,3 s entre deux tics ; sinon la règle d'avant.
+	if calmSound(spec.Name, { Calm = spec.Calm, VolumeScale = spec.VolumeScale }, template) then
+		return
+	end
+	local now = os.clock()
+	if rhythmVoices >= spec.MaxVoices or now - rhythmSoundAt < spec.MinGap then
 		return
 	end
 	rhythmSoundAt = now

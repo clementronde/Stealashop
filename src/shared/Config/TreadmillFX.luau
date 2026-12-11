@@ -126,6 +126,9 @@ local TreadmillFX = {
 		VolumeScale = 0.6, -- V0 : volume du modèle × VolumeScale à chaque apparition
 		MaxVoices = 3, -- V0 : au plus 3 copies en même temps ; au-delà, l'apparition reste muette
 		PitchJitter = 0.06, -- V0 : hauteur × (1 ± PitchJitter)
+		-- L-743 (Clément, 10/12 ; Features.TreadmillSoundCalm) : le son calme, qui remplace MaxVoices et PitchJitter : un seul Sound
+		-- relancé, un tic au plus toutes les MinGap s (les autres apparitions restent visibles, muettes), hauteur fixe.
+		Calm = { MaxVoices = 1, MinGap = 0.3, PitchJitter = 0 },
 	},
 	-- Cantin (08/12 : « sur le tapis de course, je veux que les multiplicateurs se voient dans la fréquence des gains et
 	-- dans les foulées du personnage », vidéo de référence) : rythme du tapis. Interrupteur Features.TreadmillRhythm /
@@ -191,7 +194,15 @@ local TreadmillFX = {
 		Label = { Element = "SpeedMultiplier", Name = "RhythmMultiplier", Text = "×%s", Gap = 4, Size = 0.8 },
 		-- Son : Assets/Sounds/<Sound> (le son des gains du tapis) au plus une fois toutes les MinGap s (4 par seconde, la
 		-- cadence de la vidéo à ×2), au plus MaxVoices à la fois. V0.
-		Sound = { Name = "Train_Gain", MinGap = 0.25, VolumeScale = 0.6, PitchJitter = 0.06, MaxVoices = 3 },
+		Sound = {
+			Name = "Train_Gain",
+			MinGap = 0.25,
+			VolumeScale = 0.6,
+			PitchJitter = 0.06,
+			MaxVoices = 3,
+			-- L-743 (Clément, 10/12 ; Features.TreadmillSoundCalm) : remplace MinGap, MaxVoices et PitchJitter (voir GainPops.Calm).
+			Calm = { MaxVoices = 1, MinGap = 0.3, PitchJitter = 0 },
+		},
 	},
 	-- L-539 (Clément, 28/11) : tapis Casino (Features.TreadmillCasino / TreadmillCasinoDev). Noms relevés par le chef 3D
 	-- (journal de Studio, 28/11) : chaque rouleau (Model de 7 MeshParts) tourne d'un bloc autour de l'axe X de son pivot ;
