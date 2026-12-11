@@ -1329,7 +1329,7 @@ local Features = {
 	-- Cantin, 11/12 : plus de carte « Open Now » dans la boutique Robux (onglet Boosts) ; Open Now ne se propose plus que sur
 	-- l'objet verrouillé (E pendant l'antivol, OpenNowOnLocked), même produit, mêmes paliers, reçus livrés. Lu à l'ouverture de
 	-- la boutique (Monetization.OpenNowShopHidden). false = carte montrée, comme avant. Éteint en PROD (règle C2).
-	OpenNowShopHidden = false,
+	OpenNowShopHidden = true,
 	OpenNowShopHiddenDev = true, -- la même chose dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev)
 	-- a457 (L-335 point 2, Clément 24/11) : l'annonce des caisses rares part au lever du jour (fin de la nuit), une seule
 	-- phrase « A LEGENDARY box is in Zone 6! » (Config/Announce.DawnBoxText, la plus rare encore sur un rayon), plus quand
@@ -1561,7 +1561,7 @@ local Features = {
 	-- du tapis (UpgradeSign) propose le palier Speed suivant le plus haut possédé (×2, puis ×4… ×64 ; rien après ×64 ni
 	-- hors du tapis), prix et achat de la vue des paliers (TreadmillTierButtonController, RobuxShopController.TiersApi).
 	-- Éteint en PROD (décision C2) ; false = comme avant (aucun bouton).
-	TreadmillTierButton = false,
+	TreadmillTierButton = true,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TreadmillTierButtonDev = true,
 	-- L-617 (Cantin, 05/12) : boutique Robux ouverte, une offre en vente dont le prix n'est pas (encore) lu chez Roblox
@@ -1581,7 +1581,7 @@ local Features = {
 	ChanceDetailsViewDev = true,
 	-- Cantin, 11/12 : plus de bouton « Odds » sur les offres de Luck (×3 Luck, Server Luck ×2, ×4, ×8) de la boutique Robux ;
 	-- celui de la caisse exclusive reste (obligation de Roblox pour un achat au hasard). Éteint en PROD ; false = comme avant.
-	LuckOddsHidden = false,
+	LuckOddsHidden = true,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	LuckOddsHiddenDev = true,
 	-- L-577 (Clément, 01/12) : récompenses du jour v2 (Config/Rewards.DailyV2) : J2 = le colis Épique, J7 = colis de zone NextZone (a598), J5 = une
@@ -2226,7 +2226,7 @@ local Features = {
 	-- propriétaire : comme avant (retour à sa boutique). Vol au bot : comme avant. BatService, CarryService.DropStolen,
 	-- PvPService, Services/PvP/RobRules. Lu à chaque coup et à chaque ramassage. Éteint en PROD (décision C2) ;
 	-- false = comme avant, exactement.
-	ThiefHitByAnyone = false,
+	ThiefHitByAnyone = true,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ThiefHitByAnyoneDev = true,
 	-- Cantin 09/12 (vigiles de nuit, Guard/NightRoutes, Config/Night.RoutePause*, Sweep*, RouteStoreCost) : rondes nommées.
@@ -2411,7 +2411,7 @@ local Features = {
 	-- Feedback_v1 (une clé par jour UTC) ; commande d'admin « /feedback ». Lu au démarrage des services et des contrôleurs :
 	-- pris au prochain serveur. Interrupteur PROD (partout) : false (règle C2 : pas encore de test humain) ; false =
 	-- exactement comme avant (aucun prompt, aucun remote traité, aucune écriture).
-	FeedbackBox = false,
+	FeedbackBox = true,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev) ; sans objet taggé dans la
 	-- map, une petite pièce de repli est posée près du point d'apparition (DEV seulement).
 	FeedbackBoxDev = true,
@@ -2423,7 +2423,7 @@ local Features = {
 	-- groupe). Pas membre : une fois par session, « Like the game and join the group for a free gift! ». Lu au démarrage
 	-- des services (pris au prochain serveur) et à chaque vérification. Éteint en PROD (décision C2) ; false = rien de lu,
 	-- rien d'envoyé, champ GroupGift jamais écrit.
-	GroupJoinGift = false,
+	GroupJoinGift = true,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	GroupJoinGiftDev = true,
 	-- Clément (11/12, validé par Cantin) : le jour 2 des récompenses du jour (Rewards.Daily[2], quel que soit le calendrier
@@ -2431,7 +2431,7 @@ local Features = {
 	-- PlayerTitleService), noté avec le jour (RewardService.onClaimDaily) : jour refusé (inventaire plein), titre pas donné ;
 	-- titre déjà possédé, rien de plus. La règle d'OG par date de création du compte (OG_EndUnix) reste. Éteint en PROD
 	-- (décision C2) ; false = J2 exactement comme avant.
-	DailyJ2OGTitle = false,
+	DailyJ2OGTitle = true,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	DailyJ2OGTitleDev = true,
 	-- Clément (11/12, validé par Cantin, jeu public) : admin abuse, onglet ADMIN ABUSE du panneau admin (AdminController) :
@@ -2439,7 +2439,7 @@ local Features = {
 	-- (AdminAbuseService : MessagingService et MemoryStore ; Config/AdminAbuse), bannière « ADMIN ABUSE » pour tous,
 	-- « STOP ALL ». Lu à chaque appel. Interrupteur PROD (partout) : false (règle C2 : pas encore de test humain) ; false =
 	-- commande refusée, onglet caché, aucun message appliqué, aucune bannière.
-	AdminAbuse = false,
+	AdminAbuse = true,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AdminAbuseDev = true,
 }

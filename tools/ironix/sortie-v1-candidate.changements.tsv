@@ -266,3 +266,11 @@ ShopLockGate	false	true
 TutorialArrowsCleanup	false	true
 V1CandidatePurchases	true	false
 DisplayedRemoveHidden	false	true
+AdminAbuse	false	true
+DailyJ2OGTitle	false	true
+FeedbackBox	false	true
+GroupJoinGift	false	true
+LuckOddsHidden	false	true
+OpenNowShopHidden	false	true
+ThiefHitByAnyone	false	true
+TreadmillTierButton	false	true
