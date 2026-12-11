@@ -78,6 +78,9 @@ Tags.List = {
 	-- a475 (L-371) : points des feux d'artifice aux coins de la zone safe (pièce, Attachment ou Model), lus par VfxController
 	-- (Config/Vfx.Fireworks, au plus MaxPoints). Posés par Clément le 25/11 : FireworksPoint_N et _S (Map/Hub/Zones). Facultatif.
 	{ Tag = "FireworksPoint", For = "points des feux d'artifice de la zone safe (facultatif, L-371)" },
+	-- Cantin (11/12, Features.FeedbackBox) : boîte aux lettres du hub ENV_Hub_Mailbox (Model ou pièce) ; FeedbackController y
+	-- pose le prompt « Send feedback » (Config/Feedback). Facultatif : pas encore posé, repli de la pièce du code en DEV seulement.
+	{ Tag = "FeedbackBox", For = "boîte aux lettres du hub ENV_Hub_Mailbox (facultatif)" },
 } :: { TagSpec }
 
 -- a436 (lot101, check-up a417 P4) : tags posés par le code lui-même sur ses copies, jamais par Clément. Le

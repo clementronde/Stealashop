@@ -1179,6 +1179,27 @@ local List: { RemoteDef } = {
 		Args = { { Name = "titleId", Kind = "string", Min = 0, Max = 32 } },
 		RatePerSecond = 2, -- V0 proposé (Cantin, 11/12), absent du doc
 	},
+	{
+		-- Cantin (11/12, Features.FeedbackBox) : message de la boîte aux lettres du hub (FeedbackController, UI_Feedback). Max =
+		-- 4 octets × Config/Feedback.MaxLength (300 caractères UTF-8) ; FeedbackService nettoie, mesure en caractères, filtre
+		-- (TextService), limite par jour et par minute, puis range dans la DataStore Feedback_v1.
+		Name = "SendFeedback",
+		Direction = "ClientToServer",
+		Reliable = true,
+		Args = { { Name = "text", Kind = "string", Min = 1, Max = 1200 } },
+		RatePerSecond = 1, -- V0 proposé (Cantin, 11/12), absent du doc
+	},
+	{
+		-- Cantin (11/12) : réponse à SendFeedback, au seul joueur. status = Sent, Empty, TooShort, TooLong, Cooldown, DayLimit,
+		-- FilterFailed, Unavailable ou Disabled ; message = texte anglais de Config/Feedback.Messages.
+		Name = "FeedbackResult",
+		Direction = "ServerToClient",
+		Reliable = true,
+		Args = {
+			{ Name = "status", Kind = "string", Max = 32 },
+			{ Name = "message", Kind = "string", Max = MAX_MESSAGE_LENGTH },
+		},
+	},
 }
 
 -- a486 (économie « B/T ») : avec la table 2 de l'économie, la borne de `value` du remote AdminCommand suit

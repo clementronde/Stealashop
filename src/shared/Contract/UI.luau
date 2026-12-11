@@ -2022,4 +2022,24 @@ for _, screenDef in UI.Screens do
 	end
 end
 
+-- Cantin (11/12, Features.FeedbackBox / FeedbackBoxDev ; FeedbackController, Config/Feedback) : écran de la boîte aux lettres du
+-- hub, ouvert par le prompt « Send feedback » de l'objet taggé FeedbackBox. Noms proposés à Clément, pas encore livrés : écran
+-- facultatif (absent, une version grise construite par le code aux mêmes noms). Le code montre et cache l'écran (Enabled),
+-- écrit CharCount (« 12/300 ») et Status (la réponse du serveur), borne MessageBox à 300 caractères, envoie le texte au clic de
+-- SendButton (le serveur le nettoie, le filtre et décide) et ferme avec CloseButton.
+table.insert(UI.Screens, {
+	Name = "UI_Feedback",
+	Class = "ScreenGui",
+	Optional = true,
+	Elements = {
+		{ Path = "Window", Class = "GuiObject" },
+		{ Path = "Window.Title", Class = "TextLabel", Optional = true, Note = "pas de titre (le code ne l'écrit pas)" },
+		{ Path = "Window.MessageBox", Class = "TextBox" },
+		{ Path = "Window.SendButton", Class = BUTTON },
+		{ Path = "Window.CloseButton", Class = BUTTON, Optional = true, Note = "l'écran ne se ferme qu'avec l'envoi" },
+		{ Path = "Window.CharCount", Class = "TextLabel", Optional = true, Note = "le nombre de caractères n'est pas écrit" },
+		{ Path = "Window.Status", Class = "TextLabel", Optional = true, Note = "la réponse du serveur ne s'écrit qu'en notification" },
+	} :: { Element },
+})
+
 return UI
