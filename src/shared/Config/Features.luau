@@ -2177,7 +2177,7 @@ local Features = {
 	-- la zone actuelle ; la différence entre les deux, tu la réadaptes pour la vitesse réelle dans le jeu. Pas la vitesse en
 	-- bas à gauche, la vitesse réelle. » Choix : « ×2,67, couloir seulement ». Couloir des 6 zones mesuré dans le Studio DEV :
 	-- ancien de x 20 à x 938 = 918 studs, nouveau de x 22 à x 2 474 = 2 452 studs, facteur 2 452 / 918 = 2,671
-	-- (Config/Balance, CORRIDOR_SPEED_SCALE). Allumé : Balance.Stats.RealSpeedScale passe de 2 à 2 × 1,7 (Cantin 11/12 : « fois 1,7 à la place » ; 2,671 le 10/12), donc la marche
+	-- (Config/Balance, CORRIDOR_SPEED_SCALE). Allumé : Balance.Stats.RealSpeedScale passe de 2 à 2 × 1,4 (Cantin 11/12 : « tu mets fois 1,4 et on reste sur ça » ; 2,671 le 10/12), donc la marche
 	-- hors zone safe et hors magasin PNJ (Formulas.WalkSpeed, plafond compris ; porteur d'un objet volé) et tout ce qui court
 	-- contre le joueur dans le couloir (vigiles de jour, vigiles de nuit, policier, conducteur du camion ; Zones, Chase,
 	-- Night, TruckEvent, vitesse imposée du tuto) : même équilibre de poursuite. La zone safe et le hub (SafeZoneSpeed),
