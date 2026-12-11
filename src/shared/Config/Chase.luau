@@ -585,6 +585,10 @@ local Chase = {
 		-- Chez le joueur attrapé, le fantôme finit sa charge et reste au contact HoldSeconds s (l'image ne repart pas vers le
 		-- vrai vigile : c'est lui qui la rejoint, Guard/Close.Settle) ; puis ce qui reste d'écart fond comme d'habitude.
 		HoldSeconds = 1.5, -- V0 Cantin 07/12 soir (s)
+		-- Cantin 11/12 (Features.ChaseCatchHoldFix : « il se téléporte quand il m'attrape ») : après la capture, chez le joueur
+		-- attrapé, l'image rejoint le vrai vigile à au plus ce nombre de studs/s (au lieu de max(ReturnSpeed, écart ×
+		-- ReturnRate), 180 à 450 studs/s pour 30 à 75 studs d'écart) ; = ReturnSpeed : un petit écart fond comme avant.
+		CatchReturnSpeed = 40, -- V0 proposé (Cantin, 11/12) : studs/s, une course de vigile
 		-- Relevé [ChaseLog] (temporaire) : une ligne par contact ou quasi-contact, quand le voleur passe à LogNear × la
 		-- portée d'épaule de la place jugée (ou est attrapé).
 		LogNear = 1.5,

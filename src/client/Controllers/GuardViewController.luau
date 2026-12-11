@@ -67,6 +67,16 @@
 -- jugée par le serveur et retenue au contact sont celles d'avant ; fin de la poursuite : l'avant du vrai vigile revient
 -- (restore). Relevé temporaire [VigieRegard] dans la sortie de Studio.
 --
+-- Cantin 11/12 (Features.ChaseCatchHoldFix : « le vigile se téléporte quand il m'attrape ») : à la capture, le joueur est
+-- projeté en ragdoll à 45-100 studs ; le fantôme tenu Close.HoldSeconds s le poursuivait (sa place ACTUELLE), puis l'écart
+-- de 30 à 75 studs fondait à écart × 6 studs/s : saut visible 1,5 s après la capture. Allumé : pendant le maintien, le
+-- fantôme vise la place du joueur au moment de la capture (caughtPlace, figée) ; après la capture, l'image rejoint le vrai
+-- vigile à Close.CatchReturnSpeed studs/s au plus (fantôme comme image freinée, qui ne suit plus le joueur projeté), et le
+-- corps affiché revient à l'avant du vrai vigile à Close.TurnRate degrés/s (plus de rotation sèche quand ChaseFaceThief
+-- s'arrête). Relevé temporaire [VigieTP] (attribut VigieTPLog = true sur Workspace, posé par le serveur ou ce client) :
+-- une ligne par image pendant TP_LOG_SECONDS s après une capture (écart image − vrai vigile, de combien il a bougé), puis
+-- un bilan.
+--
 -- API (client) :
 --   GuardViewController.GetOffset(model) -> Vector3   écart place affichée − vraie place (0 si aucun)
 --   GuardViewController.IsHeld() -> boolean           la marche du joueur est-elle retenue (contact) ?
@@ -125,6 +135,11 @@ local FACE_SWITCH = "ChaseFaceThief" -- Cantin 08/12 : le corps affiché regarde
 local FACE_TURN_RATE = 540 -- degrés/s, sans Config/Chase.Close.TurnRate
 local FACE_LOG_ANGLE = 45 -- relevé [VigieRegard] : écart d'avant au-delà duquel une ligne est écrite (degrés)
 local FACE_LOG_EVERY = 0.5 -- au plus une ligne par vigile dans ce temps (s)
+local CATCH_FIX_SWITCH = "ChaseCatchHoldFix" -- Cantin 11/12 : plus de « téléportation » de l'image à la capture
+local CATCH_RETURN_SPEED = 40 -- studs/s, sans Config/Chase.Close.CatchReturnSpeed
+local TP_LOG_ATTRIBUTE = "VigieTPLog" -- relevé [VigieTP] : attribut de Workspace (true = allumé)
+local TP_LOG_SECONDS = 3 -- durée du relevé après une capture (s)
+local TP_JUMP = 3 -- relevé : l'écart image − vrai vigile qui bouge de plus que ceci en une image est un « SAUT » (studs)
 
 local IS_STUDIO = RunService:IsStudio()
 
@@ -159,7 +174,14 @@ type Entry = {
 	-- Cantin 08/12 (Features.ChaseFaceThief) :
 	turned: boolean?, -- liens écrits pour tourner le corps seulement (aucun écart de place)
 	faceLogAt: number?, -- dernière ligne [VigieRegard]
+	-- Cantin 11/12 (Features.ChaseCatchHoldFix) :
+	caughtPlace: Vector3?, -- place de ce joueur quand la capture est arrivée (visée du fantôme tenu)
+	wasCaught: boolean?, -- capture vue à l'image d'avant
+	catchEase: boolean?, -- après une capture : rejointe à vitesse de course, jusqu'à l'écart nul
 }
+
+-- Relevé [VigieTP] d'un vigile après une capture (Cantin 11/12).
+type TpLog = { since: number, place: Vector3, lastOffset: Vector3?, maxStep: number, maxGap: number, maxFromPlace: number, jumps: number }
 
 local GuardViewController = {}
 
@@ -182,6 +204,8 @@ local stillSpeed = 0
 local stillSince: number? = nil
 local sideParams: RaycastParams? = nil
 local displaySeconds = 0 -- Cantin 07/12 soir : Chase.ClientView.DisplaySeconds (retenue d'avance du joueur à l'arrêt, Shared/ChaseClose)
+local easedDisplay: any = nil -- Cantin 11/12 : Display à retour constant (CatchReturnSpeed), après une capture
+local tpLogs: { [Model]: TpLog } = {} -- Cantin 11/12 : relevés [VigieTP] en cours
 
 local function note(key: string, message: string)
 	if IS_STUDIO and not warned[key] then
@@ -289,6 +313,38 @@ local function releaseHold()
 			RunService:UnbindFromRenderStep(HOLD_STEP)
 		end)
 	end
+end
+
+-- Cantin 11/12 (Features.ChaseCatchHoldFix) : lu à chaque image. Absent (bancs à liste de modules fixe) : coupé.
+local function catchFixOn(): boolean
+	return LiveFeatures ~= nil and LiveFeatures.On(CATCH_FIX_SWITCH) == true
+end
+
+-- Ce joueur vient d'être attrapé : immobilisé par le serveur (sa marche à 0), ou poursuite finie (`chasing` faux) pendant
+-- que sa marche est retenue au contact (la fin de la poursuite peut arriver une image avant sa marche à 0).
+local function caughtNow(chasing: boolean, now: number): boolean
+	local humanoid = localHumanoid()
+	return (humanoid ~= nil and humanoid.WalkSpeed <= 0) or (not chasing and holdBound and now < holdUntil)
+end
+
+-- Cantin 11/12 (ChaseCatchHoldFix) : vitesse de la rejointe après une capture (Close.CatchReturnSpeed, studs/s).
+local function catchReturnSpeed(): number
+	local cfg: any = if ChaseClose ~= nil then ChaseClose.Config() else nil
+	local value = if type(cfg) == "table" then number(cfg.CatchReturnSpeed, CATCH_RETURN_SPEED) else CATCH_RETURN_SPEED
+	return if value > 0 then value else CATCH_RETURN_SPEED
+end
+
+-- Display de l'image freinée après une capture : l'écart fond à vitesse constante (catchReturnSpeed), jamais plus vite.
+local function catchDisplay(): any
+	local speed = catchReturnSpeed()
+	local cached = easedDisplay
+	if cached == nil or cached.ReturnSpeed ~= speed then
+		cached = table.clone(display)
+		cached.ReturnSpeed = speed
+		cached.ReturnRate = 0
+		easedDisplay = cached
+	end
+	return cached
 end
 
 -- Cantin 07/12 (Shared/ChaseIntercept) : course du joueur à plat, bornée à sa marche (comme le serveur la lit), et sa marche.
@@ -482,7 +538,10 @@ end
 -- celui que le serveur rejoue pour la place qu'il juge (Guard/Close), avec la position et la course du joueur telles
 -- qu'elles sont ici et la place répliquée du vrai vigile. Rend l'écart à ajouter à la vraie place (studs) et si le
 -- fantôme est engagé. Coupé, hors poursuite V3 ou module absent : 0 (l'écart en cours fond d'abord).
-local function stepClose(entry: Entry, real: Vector3, mine: BasePart?, dt: number, chasing: boolean): (number, number, boolean)
+-- Cantin 11/12 (Features.ChaseCatchHoldFix, `easing` : après une capture) : pendant le maintien, le fantôme vise la place
+-- du joueur au moment de la capture (entry.caughtPlace), plus sa place actuelle (projeté en ragdoll) ; l'écart qui fond
+-- ne va jamais plus vite que Close.CatchReturnSpeed.
+local function stepClose(entry: Entry, real: Vector3, mine: BasePart?, dt: number, chasing: boolean, easing: boolean): (number, number, boolean)
 	local on = ChaseClose ~= nil and ChaseClose.On() == true
 	local state = entry.close
 	if state == nil then
@@ -515,24 +574,34 @@ local function stepClose(entry: Entry, real: Vector3, mine: BasePart?, dt: numbe
 		-- est retenue au contact (la fin de la poursuite peut arriver une image avant sa marche à 0). Le fantôme finit sa
 		-- charge et reste au contact Close.HoldSeconds s au plus ; le vrai vigile le rejoint (Guard/Close.Settle), l'image ne
 		-- repart pas vers lui.
-		local humanoid = localHumanoid()
-		local caught = (humanoid ~= nil and humanoid.WalkSpeed <= 0) or (not chasing and holdBound and now < holdUntil)
+		local caught = caughtNow(chasing, now)
 		if caught then
 			if entry.caughtAt == nil then
 				entry.caughtAt = now
+				entry.caughtPlace = at -- Cantin 11/12 : où il était quand la capture est arrivée chez lui
 			end
 		else
 			entry.caughtAt = nil
+			entry.caughtPlace = nil
 		end
 		local caughtAt = entry.caughtAt
 		held = caughtAt ~= nil and now - caughtAt <= number(cfg.HoldSeconds, 0)
+		-- Cantin 11/12 (ChaseCatchHoldFix) : fantôme tenu = il finit sa charge sur la place de la capture, figée.
+		local fixed = held and entry.caughtPlace ~= nil and catchFixOn()
+		local target = if fixed then entry.caughtPlace :: Vector3 else at
+		-- Dès la capture (pas une ou deux images plus tard, à la fin de ChaseLaw) : le fantôme engagé lâche la poursuite et
+		-- passe au maintien ; sinon le joueur qui s'envole sort du cercle qui le retenait au contact, et le plafond OffsetMin le
+		-- ramenait d'un coup vers le vrai vigile.
+		if fixed then
+			pursued = false
+		end
 		-- Rien entre la vraie place du vigile et ce joueur, au même étage (rayons seulement quand il est à portée).
 		local clear = pursued
 			and math.abs(real.Y - at.Y) <= number(display.HeightMax, math.huge)
 			and ChaseClose.Worth(state, cfg, at, real, walk) == true
 			and flatBlock(real, at, at.Y) == nil
 		ghost, engaged = ChaseClose.Step(state, cfg, now, dt, {
-			thief = at,
+			thief = target,
 			velocity = course,
 			walk = walk,
 			anchor = real,
@@ -543,10 +612,12 @@ local function stepClose(entry: Entry, real: Vector3, mine: BasePart?, dt: numbe
 				return flatBlock(from, to, at.Y)
 			end,
 			hold = held,
+			returnMax = if easing then catchReturnSpeed() else nil,
 		})
 	else
 		-- Plus de personnage : l'écart fond.
-		ghost, engaged = ChaseClose.Step(state, cfg, now, dt, { thief = real, velocity = Vector3.zero, walk = 0, anchor = real, speed = 0, chasing = false, clear = false })
+		ghost, engaged = ChaseClose.Step(state, cfg, now, dt, { thief = real, velocity = Vector3.zero, walk = 0, anchor = real, speed = 0, chasing = false, clear = false,
+			returnMax = if easing then catchReturnSpeed() else nil })
 	end
 	local ox, oz = ghost.X - real.X, ghost.Z - real.Z
 	if not engaged and ox == 0 and oz == 0 and not (on and chasing) then
@@ -647,6 +718,78 @@ local function faceThief(entry: Entry, frame: CFrame, place: Vector3, px: number
 	return frame.Rotation + place
 end
 
+-- Relevé temporaire [VigieTP] (Cantin 11/12, à retirer après la preuve) : allumé par l'attribut VigieTPLog = true de
+-- Workspace. À la capture (ou à la fin de la poursuite) de ce joueur par ce vigile : une ligne par image pendant
+-- TP_LOG_SECONDS s, puis un bilan. `place` : la place de ce joueur à ce moment.
+local function startTpLog(model: Model, place: Vector3)
+	if tpLogs[model] ~= nil or Workspace:GetAttribute(TP_LOG_ATTRIBUTE) ~= true then
+		return
+	end
+	tpLogs[model] = { since = os.clock(), place = place, maxStep = 0, maxGap = 0, maxFromPlace = 0, jumps = 0 }
+	print(string.format("[VigieTP] %s : capture (ou fin de poursuite) chez toi, toi à (%.1f, %.1f) ; correctif ChaseCatchHoldFix %s",
+		model.Name, place.X, place.Z, if catchFixOn() then "ALLUMÉ" else "coupé"))
+end
+
+local function stepTpLog(model: Model, log: TpLog, mine: BasePart?)
+	local t = os.clock() - log.since
+	local root = model:FindFirstChild("HumanoidRootPart")
+	if t > TP_LOG_SECONDS or model.Parent == nil or root == nil or not root:IsA("BasePart") then
+		tpLogs[model] = nil
+		print(string.format("[VigieTP] %s : BILAN sur %.1f s : écart image − vrai vigile au plus %.1f studs ; il a bougé au plus de %.2f studs en une image (%d SAUT de plus de %d studs) ; image au plus à %.1f studs du point de capture",
+			model.Name, math.min(t, TP_LOG_SECONDS), log.maxGap, log.maxStep, log.jumps, TP_JUMP, log.maxFromPlace))
+		return
+	end
+	local entry = entries[model]
+	local offset = if entry then entry.offset else Vector3.zero
+	local real = (root :: BasePart).Position
+	local shown = real + offset
+	local gap = math.sqrt(offset.X * offset.X + offset.Z * offset.Z)
+	local last = log.lastOffset
+	local moved = if last then math.sqrt((offset.X - last.X) ^ 2 + (offset.Z - last.Z) ^ 2) else 0
+	log.lastOffset = offset
+	local fromPlace = math.sqrt((shown.X - log.place.X) ^ 2 + (shown.Z - log.place.Z) ^ 2)
+	local toMe = if mine then math.sqrt((shown.X - mine.Position.X) ^ 2 + (shown.Z - mine.Position.Z) ^ 2) else 0
+	log.maxGap = math.max(log.maxGap, gap)
+	log.maxStep = math.max(log.maxStep, moved)
+	log.maxFromPlace = math.max(log.maxFromPlace, fromPlace)
+	if moved > TP_JUMP then
+		log.jumps += 1
+	end
+	local close = if entry then entry.close else nil
+	print(string.format("[VigieTP] %s t=%.2f s | écart image − vrai vigile %.1f studs (a bougé de %.2f)%s | image à %.1f studs du point de capture, %.1f de toi | fantôme tenu=%s",
+		model.Name, t, gap, moved, if moved > TP_JUMP then " << SAUT" else "", fromPlace, toMe,
+		if close ~= nil and close.holding == true then "oui" else "non"))
+end
+
+-- Cantin 11/12 (Features.ChaseCatchHoldFix) : fin de ChaseFaceThief ou du fantôme : l'avant affiché (entry.faceX/Z) revient
+-- vers (wx, wz) (l'avant du vrai vigile) d'au plus Close.TurnRate degrés par seconde, au lieu d'y sauter. Rend le CFrame du
+-- corps affiché à `place` et si l'avant est rejoint.
+local function settleFace(entry: Entry, place: Vector3, wx: number, wz: number, dt: number): (CFrame, boolean)
+	local fx, fz = entry.faceX or wx, entry.faceZ or wz
+	local wanted = math.sqrt(wx * wx + wz * wz)
+	local facing = math.sqrt(fx * fx + fz * fz)
+	local aligned = true
+	if wanted > 1e-3 and facing > 1e-3 then
+		wx, wz, fx, fz = wx / wanted, wz / wanted, fx / facing, fz / facing
+		local angle = math.atan2(fx * wz - fz * wx, fx * wx + fz * wz)
+		local rate = if ChaseClose ~= nil then number(ChaseClose.Config().TurnRate, FACE_TURN_RATE) else FACE_TURN_RATE
+		local most = math.rad(rate) * math.max(dt, 0)
+		if math.abs(angle) <= most then
+			fx, fz = wx, wz
+		else
+			aligned = false
+			local turn = if angle > 0 then most else -most
+			local cos, sin = math.cos(turn), math.sin(turn)
+			fx, fz = fx * cos - fz * sin, fx * sin + fz * cos
+		end
+	end
+	entry.faceX, entry.faceZ = fx, fz
+	if fx * fx + fz * fz > 1e-6 then
+		return CFrame.lookAt(place, place + Vector3.new(fx, 0, fz)), aligned
+	end
+	return CFrame.new(place), true
+end
+
 local function stepEntry(entry: Entry, dt: number, mine: BasePart?): boolean
 	local root = entry.root
 	local real = root.Position
@@ -665,6 +808,18 @@ local function stepEntry(entry: Entry, dt: number, mine: BasePart?): boolean
 		end
 	end
 	local contact = hold ~= nil and not entry.releasing and entry.model:GetAttribute(LAW_ATTRIBUTE) == true
+	-- Cantin 11/12 (Features.ChaseCatchHoldFix ; relevé [VigieTP]) : la capture arrive chez ce joueur ; après elle, l'image
+	-- rejoint le vrai vigile à vitesse de course (`easing`) jusqu'à l'écart nul, ou jusqu'à une nouvelle poursuite.
+	local lawOn = not entry.releasing and entry.model:GetAttribute(LAW_ATTRIBUTE) == true
+	local caught = mine ~= nil and caughtNow(lawOn, os.clock())
+	if caught and not entry.wasCaught then
+		entry.catchEase = true
+		startTpLog(entry.model, if mine then mine.Position else real)
+	elseif lawOn and not caught then
+		entry.catchEase = nil
+	end
+	entry.wasCaught = caught
+	local easing = entry.catchEase == true and catchFixOn()
 	-- Le HumanoidRootPart doit porter l'assemblage (sinon décaler son lien le déplacerait, lui, au lieu du corps), et le
 	-- corps en faire partie (a450 : une AnimationConstraint non cinématique laisse le corps dans son propre assemblage,
 	-- que la réplication replace). Sinon, ou sans aucun lien : image non freinée ; la retenue au contact (a443) reste,
@@ -708,11 +863,14 @@ local function stepEntry(entry: Entry, dt: number, mine: BasePart?): boolean
 	local closeRun = type(published) == "number" and published > 0
 	if ChaseClose ~= nil and (entry.close ~= nil or (closeRun and ChaseClose.On() == true)) then
 		local chasing = not entry.releasing and entry.model:GetAttribute(LAW_ATTRIBUTE) == true
-		sx, sz, ghosted = stepClose(entry, real, mine, dt, chasing)
+		sx, sz, ghosted = stepClose(entry, real, mine, dt, chasing, easing)
 	else
 		sx, sz, intercepting = stepIntercept(entry, real, mine, dt, contact)
 	end
-	local x, z = GuardView.Step(entry.state, display, real.X + sx, real.Z + sz, px, pz, dt, constrained and not ghosted)
+	-- Cantin 11/12 (ChaseCatchHoldFix) : après une capture, l'image freinée ne suit plus le joueur projeté (règles 3 et 4 de
+	-- Shared/GuardView) ; son écart fond à vitesse constante (catchDisplay).
+	local x, z = GuardView.Step(entry.state, if easing then catchDisplay() else display, real.X + sx, real.Z + sz, px, pz, dt,
+		constrained and not ghosted and not easing)
 	entry.image = Vector3.new(x, real.Y, z)
 	if mine and ChaseIntercept ~= nil then
 		-- Vitesse à laquelle l'image approche du joueur, et si elle vient vers lui (joueur à l'arrêt : checkContact).
@@ -742,10 +900,16 @@ local function stepEntry(entry: Entry, dt: number, mine: BasePart?): boolean
 	-- affichée reste celle d'avant au bit près. Coupé : l'orientation d'avant, exactement.
 	local faceOn = mine ~= nil and not entry.releasing and LiveFeatures ~= nil and LiveFeatures.On(FACE_SWITCH) == true
 		and entry.model:GetAttribute(LAW_ATTRIBUTE) == true
-	if not ghosted and not faceOn then
+	-- Cantin 11/12 (ChaseCatchHoldFix) : corps encore tourné (ChaseFaceThief ou fantôme fini) : il revient à l'avant du vrai
+	-- vigile à Close.TurnRate (settleFace) au lieu d'y sauter.
+	local settling = not ghosted and not faceOn and entry.faceX ~= nil and catchFixOn()
+	if not ghosted and not faceOn and not settling then
 		entry.faceX, entry.faceZ = nil, nil
 	end
-	if ox == 0 and oz == 0 and not faceOn then
+	if easing and ox == 0 and oz == 0 and not caught and not settling then
+		entry.catchEase = nil -- rejoint : fin de la rejointe d'après capture
+	end
+	if ox == 0 and oz == 0 and not faceOn and not settling then
 		restore(entry)
 		return true
 	end
@@ -779,6 +943,16 @@ local function stepEntry(entry: Entry, dt: number, mine: BasePart?): boolean
 		entry.faceX, entry.faceZ = fx, fz
 		if fx * fx + fz * fz > 1e-6 then
 			shown = CFrame.lookAt(place, place + Vector3.new(fx, 0, fz))
+		end
+	elseif settling then
+		local look = frame.LookVector
+		local aligned: boolean
+		shown, aligned = settleFace(entry, place, look.X, look.Z, dt)
+		if aligned and ox == 0 and oz == 0 then
+			-- Avant rejoint, aucun écart : les liens d'origine (même orientation, même place).
+			entry.faceX, entry.faceZ = nil, nil
+			restore(entry)
+			return true
 		end
 	elseif mine and (px - x) ^ 2 + (pz - z) ^ 2 > 0.01 then
 		local gap = math.sqrt(ox * ox + oz * oz)
@@ -825,11 +999,15 @@ local function step(dt: number)
 		if not ok then
 			note("step", `image du vigile non freinée ({err})`)
 			forget(model)
-		elseif entry.releasing and not entry.applied then
+		elseif entry.releasing and not entry.applied and not (entry.turned and catchFixOn()) then
+			-- (Cantin 11/12, ChaseCatchHoldFix : corps encore tourné, il revient d'abord à l'avant du vrai vigile.)
 			forget(model)
 		end
 	end
-	if next(entries) == nil and stepConnection then
+	for model, log in tpLogs do
+		pcall(stepTpLog, model, log, mine) -- Cantin 11/12 : relevé [VigieTP]
+	end
+	if next(entries) == nil and next(tpLogs) == nil and stepConnection then
 		stepConnection:Disconnect()
 		stepConnection = nil
 	end
@@ -872,7 +1050,11 @@ local function release(model: Model)
 	if entry == nil then
 		return
 	end
-	if not entry.applied then
+	local mine = localRoot()
+	startTpLog(model, if mine then mine.Position else entry.root.Position) -- Cantin 11/12 : relevé [VigieTP]
+	-- Cantin 11/12 (ChaseCatchHoldFix) : corps encore tourné vers le joueur (ChaseFaceThief) : il revient d'abord à l'avant du
+	-- vrai vigile (settleFace), sans saut.
+	if not entry.applied and not (entry.turned and catchFixOn()) then
 		forget(model)
 		return
 	end
