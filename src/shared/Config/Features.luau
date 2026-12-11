@@ -815,6 +815,17 @@ local Features = {
 	UnboxRollOdds = false,
 	-- Cantin (09/12) : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
 	UnboxRollOddsDev = true,
+	-- L-755 point 1 (retour de Clément du 11/12, validé par Cantin le 11/12) : avec les cotes du défilement (UnboxRollOdds),
+	-- le « 1 IN N » n'est plus la cote de chaque objet (des cotes répétées, « 1 IN 3 », « 1 IN 3 », puis des sauts) : un
+	-- compteur qui monte en continu, à chaque image, du plus courant à la cote exacte de l'objet gagné (celle de la carte,
+	-- du serveur), toujours croissant, qui ralentit à la fin ; deux objets à la suite ne montrent jamais la même cote. Les
+	-- objets gardent leur image, seule l'étiquette change ; l'objet de la feinte montre le compteur, plus sa propre cote.
+	-- Décoratif et local (Shared/UnboxPlan.countAnchors et countAt, Reveal/Unbox, Config/Unbox.RollOdds.CountUp). Lu à
+	-- chaque ouverture (Config/LiveFeatures.Hot). Interrupteur PROD (partout) : false (règle C2) ; false = les cotes par
+	-- objet d'avant, exactement.
+	UnboxOddsCountUp = false,
+	-- L-755 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
+	UnboxOddsCountUpDev = true,
 	-- Retour de Cantin (08/12) : avec le défilement d'objets, la fumée de l'éclatement garde son impact puis dégage le
 	-- centre dès le premier objet ; la fumée posée sur les objets part sur les côtés, basse (Reveal/SmokeClear,
 	-- Config/Unbox.New.ItemRoll.SmokeClear). Décoratif et local. Lu à chaque ouverture (Config/LiveFeatures.Hot).

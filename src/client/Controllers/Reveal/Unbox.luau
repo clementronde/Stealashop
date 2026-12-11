@@ -414,6 +414,11 @@ export type State = {
 	-- cote, le défilement d'avant) ; rollLabel : son texte (BB_UnboxOdds.RollOdds ou le texte V0 du code).
 	rollValues: { number }?,
 	rollLabel: TextLabel?,
+	-- L-755 point 1 (Features.UnboxOddsCountUp) : rollCount : cote du compteur à l'apparition de chaque entrée
+	-- (UnboxPlan.countAnchors ; nil : la cote de chaque objet, comme avant) ; rollCountShown : le nombre écrit (jamais
+	-- une baisse).
+	rollCount: { number }?,
+	rollCountShown: number,
 	smoke: any?, -- Cantin 08/12 (Features.UnboxSmokeClear) : SmokeClear.Scene, avec le défilement seulement ; nil : comme avant
 	spin: number,
 	zoom: Pulse,
@@ -1900,6 +1905,17 @@ local function setupRoll(state: State)
 		table.insert(ids, ctx.ItemId)
 		table.insert(values, won)
 		state.rollValues = values
+		if UnboxPlan.oddsCountUp() then
+			-- L-755 point 1 : le compteur part de l'objet le plus courant du défilement (ni la feinte, ni l'objet gagné) et
+			-- finit sur la cote de la carte (won) à l'apparition de l'objet gagné.
+			local start = won
+			for index, value in values do
+				if index < #values and roll.Kinds[index] ~= "Feint" then
+					start = math.min(start, value)
+				end
+			end
+			state.rollCount = UnboxPlan.countAnchors(roll.Times, start, won)
+		end
 	else
 		ids = UnboxPlan.rollPick(pool, #roll.Times - 1, seed)
 		table.insert(ids, ctx.ItemId)
@@ -1979,8 +1995,8 @@ end
 local function showRollOdds(state: State, index: number)
 	local values = state.rollValues
 	local value = if values then values[index] else nil
-	if value == nil then
-		return
+	if value == nil or state.rollCount ~= nil then
+		return -- L-755 point 1 : avec le compteur, l'étiquette est à stepRollCount
 	end
 	local text = rollLabelOf(state)
 	if text then
@@ -2035,6 +2051,20 @@ local function stepRoll(state: State)
 	end
 	while state.rollIndex < #roll.Times and state.t >= roll.Times[state.rollIndex + 1] - 1e-9 do
 		showRollItem(state, state.rollIndex + 1)
+	end
+	-- L-755 point 1 (Features.UnboxOddsCountUp) : à chaque image, le compteur (UnboxPlan.countAt) à la place de la cote de
+	-- l'objet montré ; le texte ne change que quand le nombre monte, jamais vers le bas. Sans compteur : rien.
+	local anchors = state.rollCount
+	if anchors and state.rollIndex >= 1 then
+		local value = UnboxPlan.countAt(roll.Times, anchors, state.t)
+		if value > state.rollCountShown then
+			state.rollCountShown = value
+			local text = rollLabelOf(state)
+			if text then
+				text.Text = UnboxPlan.countText(value)
+				text.Visible = true
+			end
+		end
 	end
 	local cutAt = roll.CutAt
 	if cutAt and not state.rollCut and state.t >= cutAt - 1e-9 then
@@ -3497,6 +3527,8 @@ function Unbox.Begin(ctx: Context): State
 		rollJolted = false,
 		rollValues = nil,
 		rollLabel = nil,
+		rollCount = nil,
+		rollCountShown = 0,
 		spin = 0,
 		zoom = { value = 0, target = 0, hold = 0 },
 		edge = { value = 0, target = 0, hold = 0 },
