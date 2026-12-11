@@ -39,7 +39,8 @@
 --      son halo, BB_Carry et un contour rouge, vitesse fixe (CarryService). TheftAlert(true,
 --      voleur, itemId) et un Notify à la victime (UI_TheftAlert et Adrénaline : DEV-042).
 --   5. Réussite : le voleur entre dans la DepositZone de SA boutique (contrôlé 10 fois par seconde :
---      emprise au sol de la DepositZone, et dans le volume Bounds de sa boutique).
+--      emprise au sol de la DepositZone, et dans le volume Bounds de sa boutique ; Cantin 11/12, sous
+--      Features.DepositInsideOnly / …Dev : et devant son mur du fond posé, PvP/DepositInside).
 --      Transfert (voir « Transfert sûr ») : l'objet est à lui tout de suite, Source = "PvP", avec sa
 --      zone et sa mutation (DEV-131 : même revenu, même nom, même taille chez le voleur), sur un
 --      présentoir libre (DisplayService.PlaceAuto, le plus proche de lui) sinon dans son inventaire,
@@ -1125,6 +1126,24 @@ local function victimFirstQueue(): any
 	return if victimFirst then victimFirst else nil
 end
 
+-- Cantin 11/12 (Features.DepositInsideOnly / …Dev, PvP/DepositInside, lus à chaque contrôle) : dépôt seulement devant le
+-- mur du fond de sa boutique, plus dans la place derrière. require protégé : sans le module (faux arbres des bancs),
+-- la règle d'avant.
+local depositInside: any = (function(): any
+	local folder = script.Parent:FindFirstChild("PvP")
+	local module = if folder then folder:FindFirstChild("DepositInside") else nil
+	local ok, result = pcall(function(): any
+		return if module ~= nil and module:IsA("ModuleScript") then (require :: any)(module) else nil
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)()
+local function depositAllowed(plot: Model, point: Vector3): boolean
+	if depositInside == nil or not depositInside.On(EjectFeatures, ejectInDevGame) then
+		return true
+	end
+	return depositInside.BeforeBack(plot, point, ShopInside.BackWall(plot))
+end
+
 local function ejectStep()
 	for _, plot in PlotService.GetPlots() do
 		-- Parcelle libre comprise : ses murs et sa porte sont solides pour tous, on y serait enfermé.
@@ -2059,7 +2078,14 @@ local function step()
 		local refs = if plot then refsFor(plot) else nil
 		local zone = if refs then refs.Deposit else nil
 		local bounds = if refs then refs.Bounds else nil
-		if root and zone and overFootprint(zone, root.Position) and (bounds == nil or inside(bounds, root.Position)) then
+		if
+			root
+			and zone
+			and plot
+			and overFootprint(zone, root.Position)
+			and (bounds == nil or inside(bounds, root.Position))
+			and depositAllowed(plot, root.Position)
+		then
 			deposit(theft, root)
 		end
 	end

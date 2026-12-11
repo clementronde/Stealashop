@@ -20,6 +20,7 @@
 --
 --   ShopInside.Enabled() -> boolean
 --   ShopInside.Back(plot) -> number?        z du mur du fond (repère de la boutique), nil : `Bounds` seul
+--   ShopInside.BackWall(plot) -> number?    le même, que l'interrupteur soit allumé ou non (dépôt, PvP/DepositInside)
 --   ShopInside.Contains(plot, bounds, point, margin?) -> boolean
 --       `point` dans `bounds` (agrandi de `margin` studs de chaque côté, 0 par défaut) et, interrupteur allumé, pas
 --       plus de `margin` studs derrière le mur du fond posé.
@@ -54,6 +55,11 @@ function ShopInside.Back(plot: Instance): number?
 	if not enabled then
 		return nil
 	end
+	return ShopInside.BackWall(plot)
+end
+
+-- Cantin 11/12 (PvP/DepositInside) : le même mur du fond, sans regarder l'interrupteur ShopInsideBackWall.
+function ShopInside.BackWall(plot: Instance): number?
 	local level = plot:GetAttribute(LEVEL_ATTRIBUTE)
 	if type(level) == "number" and level >= 2 then
 		local depth = plot:GetAttribute(DEPTH_ATTRIBUTE)

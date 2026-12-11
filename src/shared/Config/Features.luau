@@ -506,6 +506,14 @@ local Features = {
 	ShopInsideBackWall = true,
 	-- a468 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev), comme les autres nouveautés.
 	ShopInsideBackWallDev = true,
+	-- Cantin 11/12 (jeu public, gros bug : un voleur derrière sa boutique y déposait l'objet volé sans y entrer) : le
+	-- dépôt d'un objet volé à un joueur (PvPService, PvP/DepositInside) exige en plus d'être devant le mur du fond posé
+	-- de sa boutique (le même que ShopInsideBackWall, lu même quand celui-ci est coupé) ; l'étage reste permis. Lu à
+	-- chaque contrôle (Config/LiveFeatures.Hot). Interrupteur PROD (partout) : false (règle C2, pas encore de test
+	-- humain) ; false = emprise de la DepositZone et Bounds seuls, la règle d'avant.
+	DepositInsideOnly = false,
+	-- La même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev), comme les autres nouveautés.
+	DepositInsideOnlyDev = true,
 	-- a540 (L-509, Clément 27/11) : boutique coupée, les pièces fines du fond (ShopStageService) sont posées
 	-- ShopGrowth.BackPieceOffset derrière le nouveau fond : plus de scintillement du fond vu de derrière.
 	-- Interrupteur PROD (partout) : false (règle C2) ; false = posées pile sur le fond, comme avant.
