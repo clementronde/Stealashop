@@ -49,6 +49,8 @@
 --
 -- a477 (L-377, L-385, Clément 25/11 ; Config/Music.Steal, Features.StealMusic / StealMusicDev) : musique du vol.
 -- Allumée, l'ordre devient :
+-- Cantin 11/12 (Features.ChaseMusicOnSpotted / …Dev, Shared/ChaseMusicRule) : MUS_Steal ne joue plus à la seule prise : seulement si un vigile
+-- poursuit le joueur local (IsChased) ; sinon le fond continue. MUS_Chase part à la poursuite. Coupé : comme avant.
 --   0a. vol : Steal.StealTrack (MUS_Steal) tant que le joueur local porte un objet volé (attribut Carrying de
 --       CarryService : rayon PNJ comme présentoir d'un joueur), avec ou sans vigile. À la prise (Carrying posé), revue
 --       tout de suite ; MUS_Steal repart du début, monte en TensionFadeIn s, et la piste qui jouait est coupée net
@@ -96,6 +98,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Music = require(Shared:WaitForChild("Config"):WaitForChild("Music"))
+local ChaseMusicRule = require(Shared:WaitForChild("ChaseMusicRule"))
 -- Départ de MUS_Chase (L-095, Clément : « à partir de 1,5 s ») : Config/ChaseFeel.MusicStartAt, 0 sans lui.
 local chaseFeelModule = Shared:WaitForChild("Config"):FindFirstChild("ChaseFeel")
 local CHASE_START_AT: number = if chaseFeelModule and chaseFeelModule:IsA("ModuleScript")
@@ -478,11 +481,25 @@ local function stealCalm(): boolean
 	return ok and result == true
 end
 
+-- Cantin 11/12 (Features.ChaseMusicOnSpotted, lu à chaque revue) : la règle de Shared/ChaseMusicRule ; module ou interrupteur absent : éteinte.
+local function spottedRule(): boolean
+	local module = Shared:FindFirstChild("LiveFeatures")
+	if module == nil or not module:IsA("ModuleScript") then
+		return false
+	end
+	local ok, value = pcall(function(): any
+		return (require(module) :: any).On("ChaseMusicOnSpotted")
+	end)
+	return ok and value == true
+end
+
 -- Musique d'événement à jouer, dans l'ordre de priorité, et son événement ; nil : le fond.
 local function eventTrack(position: Vector3?): (string?, EventKind?)
 	if STEAL_ON then
 		-- a477 (L-385) : MUS_Steal, puis MUS_Victim, avant tout le reste.
-		if carrying() and not stealBlocked and not stealCalm() and ensureTrack(STEAL.StealTrack, STEAL_EFFECT) then
+		local chaseApi = chase
+		local chased = chaseApi ~= nil and chaseApi.IsChased()
+		if ChaseMusicRule.StealAllowed(spottedRule(), carrying(), chased) and not stealBlocked and not stealCalm() and ensureTrack(STEAL.StealTrack, STEAL_EFFECT) then
 			return STEAL.StealTrack, STEAL_KIND
 		end
 		local robbed = theft
