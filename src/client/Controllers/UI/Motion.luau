@@ -1263,6 +1263,16 @@ function Motion.Placed(object: GuiObject, position: UDim2): UDim2
 	return UDim2.new(position.X.Scale + s.X.Scale, position.X.Offset + s.X.Offset, position.Y.Scale + s.Y.Scale, position.Y.Offset + s.Y.Offset)
 end
 
+-- Inverse de Motion.Placed : la Position de Clément (AnchorPoint d'origine) d'un élément lue pendant qu'il est recentré.
+function Motion.Unplaced(object: GuiObject, position: UDim2): UDim2
+	local entry = centerings[object]
+	if entry == nil then
+		return position
+	end
+	local s = entry.shift
+	return UDim2.new(position.X.Scale - s.X.Scale, position.X.Offset - s.X.Offset, position.Y.Scale - s.Y.Scale, position.Y.Offset - s.Y.Offset)
+end
+
 -- L'élément est recentré en ce moment (banc, barre de commande en Studio).
 function Motion.IsCentered(object: GuiObject): boolean
 	return centerings[object] ~= nil
@@ -1785,7 +1795,7 @@ end
 -- MouseLeave), « occupé » (appui tenu, survol gardé après un relâché dans le bord : la zone appuyée décide) et le
 -- décalage du repère de la souris, appris quand elle est sur le bouton (0, ou celui du haut de l'écran).
 local HOVER = UiMotion.HoverWatch
-type Watch = { out: () -> (), busy: () -> boolean, offset: Vector2? }
+type Watch = { out: () -> (), busy: () -> boolean, offset: Vector2?, ambiguous: boolean? }
 local watched: { [GuiObject]: Watch } = setmetatable({}, { __mode = "k" }) :: any
 local mousePoint: Vector2? = nil -- dernier point de la souris (InputChanged, repère d'InputObject.Position)
 
@@ -1795,13 +1805,33 @@ local function inRect(object: GuiObject, point: Vector2, slack: number): boolean
 		and point.Y >= position.Y - slack and point.Y <= position.Y + size.Y + slack
 end
 
-local function learn(object: GuiObject, watch: Watch, point: Vector2)
+-- Bug Cantin 11/12 (le pop d'un bouton s'annule quand la souris arrive par le haut ou par le bas) : le décalage était pris
+-- au premier candidat (0, puis GetGuiInset) dont le rectangle contenait le point. Un bouton plus haut que l'inset (36 px)
+-- contient presque toujours le point pour plusieurs candidats : le mauvais (0) était retenu, la souris était crue 36 px
+-- plus haut, et la zone de sortie se trouvait décalée : survol fini à tort dès que la souris allait dans le haut ou le
+-- bas du bouton. Maintenant : un seul candidat convient = appris ; plusieurs = « ambigu » (le premier est gardé, mais la
+-- sortie n'est comptée que si le point est hors du bouton pour TOUS les candidats), levé dès qu'un point est sans ambiguïté.
+local function candidatesOf(): { Vector2 }
 	local inset = insetOf()
-	for _, candidate in { vec(0, 0), inset, vec(-inset.X, -inset.Y) } do
+	return { vec(0, 0), inset, vec(-inset.X, -inset.Y) }
+end
+
+local function learn(object: GuiObject, watch: Watch, point: Vector2)
+	local first: Vector2? = nil
+	local count = 0
+	for _, candidate in candidatesOf() do
 		if inRect(object, shifted(point, candidate), 0) then
-			watch.offset = candidate
-			return
+			if first == nil then
+				first = candidate
+				count = 1
+			elseif first.X ~= candidate.X or first.Y ~= candidate.Y then
+				count += 1
+			end
 		end
+	end
+	if first ~= nil then
+		watch.offset = first
+		watch.ambiguous = count > 1
 	end
 end
 
@@ -1829,6 +1859,22 @@ local function checkWatch(object: GuiObject, watch: Watch, moved: boolean)
 			learn(object, watch, point) -- premier mouvement sur le bouton après MouseEnter
 		end
 		return
+	end
+	if watch.ambiguous then
+		if moved then
+			learn(object, watch, point) -- un point sans ambiguïté fixe le décalage
+		end
+		if watch.ambiguous then
+			for _, candidate in candidatesOf() do
+				if inRect(object, shifted(point, candidate), HOVER.Slack) then
+					return
+				end
+			end
+			watched[object] = nil
+			watch.out()
+			return
+		end
+		offset = watch.offset :: Vector2
 	end
 	if not inRect(object, shifted(point, offset), HOVER.Slack) then
 		watched[object] = nil
