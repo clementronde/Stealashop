@@ -1906,6 +1906,12 @@ local Features = {
 	WindowHPScale = false,
 	-- L-678 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	WindowHPScaleDev = true,
+	-- Cantin 11/12 (apparence seulement ; Shared/HPBarScale.plotBig, Config/Shatter.HPBar.PlotBigFactor) : la barre de PV des
+	-- boutiques des joueurs (BB_WindowHP mise à l'échelle par L-678, tant que GlassHealthBar est exclu) est affichée 2 fois
+	-- plus grande ; les magasins PNJ ne changent pas. Éteint en PROD (décision C2) ; false = taille d'avant.
+	PlotHPBarBig = false,
+	-- Cantin 11/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	PlotHPBarBigDev = true,
 	-- L-603 (Clément, 03/12 : tuto « horrible, incompréhensible » ; paquet du chef UI du 30/11) : tutoriel plus lisible,
 	-- côté client seulement (TutorialController, Config/Tutorial.V2) : voile d'UI_TutorialFocus allumé autour de la cible
 	-- (remplace L-262 point 2), cibles du monde encadrées (colis, objet, présentoir, plaque verte, tapis, arche de la zone

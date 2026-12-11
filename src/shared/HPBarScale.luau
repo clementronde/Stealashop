@@ -29,6 +29,15 @@ function HPBarScale.enabled(): boolean
 	return features.WindowHPScaleDev == true and (optionalConfig("ProductIds") :: any).IsDev == true
 end
 
+-- Cantin 11/12 : agrandissement des barres des boutiques de joueurs (Features.PlotHPBarBig / PlotHPBarBigDev).
+function HPBarScale.plotBigEnabled(): boolean
+	local features: any = optionalConfig("Features")
+	if features.PlotHPBarBig == true then
+		return true
+	end
+	return features.PlotHPBarBigDev == true and (optionalConfig("ProductIds") :: any).IsDev == true
+end
+
 -- Facteur d'une vitre de `width` studs : width / référence, entre MinFactor et MaxFactor.
 function HPBarScale.factor(width: number): number
 	local cfg = Shatter.HPBar
@@ -67,6 +76,23 @@ function HPBarScale.apply(gui: BillboardGui, width: number): number?
 	gui.StudsOffset = gui.StudsOffset * f
 	gui.MaxDistance = math.max(gui.MaxDistance * f, cfg.MinDistance)
 	return f
+end
+
+-- Cantin 11/12 : barre d'une boutique de joueur affichée PlotBigFactor fois plus grande (Size en Scale et Offset). Le haut
+-- reste en place (la hauteur de Clément est calée sous la plaque « SHOP N ») : StudsOffset.Y baisse de la moitié de la
+-- hauteur gagnée, donc la barre est centrée sur son point d'ancrage quand son décalage valait la moitié de sa hauteur.
+-- Renvoie le facteur, ou nil si éteint. À appeler après `apply`.
+function HPBarScale.plotBig(gui: BillboardGui): number?
+	if not HPBarScale.plotBigEnabled() then
+		return nil
+	end
+	local k = Shatter.HPBar.PlotBigFactor
+	local size = gui.Size
+	local gain = size.Y.Offset * (k - 1) / 2 -- studs : moitié de la hauteur gagnée
+	gui.Size = UDim2.new(size.X.Scale * k, size.X.Offset * k, size.Y.Scale * k, size.Y.Offset * k)
+	local offset = gui.StudsOffset
+	gui.StudsOffset = Vector3.new(offset.X, offset.Y - gain, offset.Z)
+	return k
 end
 
 -- Barres de repli du camion et de la Fortune Tower (copie de BB_WindowHP). Éteint : agrandie de `scale`, comme avant.
