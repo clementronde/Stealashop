@@ -1587,6 +1587,15 @@ local Features = {
 	DailyJ2J7 = false,
 	-- L-738 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	DailyJ2J7Dev = true,
+	-- L-732 / L-741 (Cantin, 11/12 : les 7 cases de la page Playtime) : sept paliers de temps de jeu au lieu de quatre
+	-- (Config/Rewards.PlaytimeV2 : 5 min 2 min de revenus, 10 min 5 min de revenus, 15 min colis de la meilleure zone, 20 min
+	-- colis rare de la zone suivante, 30 min boost ×2 argent 10 min, 45 min 15 min de revenus, 60 min colis Légendaire de
+	-- n'importe quelle zone). Rewards.Playtime prend PlaytimeV2 au chargement. Un palier déjà réclamé aujourd'hui garde sa
+	-- clé (les minutes) : rien n'est donné deux fois, aucun palier n'est perdu. Éteint en PROD (décision C2) ; false = les 4
+	-- paliers d'avant (5, 15, 30, 60), exactement.
+	Playtime7 = false,
+	-- L-732 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	Playtime7Dev = true,
 	-- L-608 (Clément, 03/12 : « une zone en cercle autour du treadmill […] pour sortir, il faut sauter ») : zone de montée
 	-- du tapis = un cercle de Training.Treadmill.LockRadius studs autour du centre de sa bande, entré par n'importe quel
 	-- côté (Shared/TrainingZone) ; au tapis, flèches, ZQSD/WASD et joystick ne font plus descendre (le joueur reste figé

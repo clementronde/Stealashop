@@ -634,11 +634,34 @@ local function rewardIcons(): { [string]: string }
 end
 
 -- Lignes des paliers, clonées une fois par écran depuis List.Template.
-local function buildRows(current: Screen, template: GuiObject, previews: { [number]: Instance })
+-- L-732 (7 paliers, Features.Playtime7 allumé) : les cases d'exemple de Clément (Preview_<rang>) ne servent que si chaque
+-- palier a la sienne ; sinon (4 cases posées pour 7 paliers) aucune n'est reprise, pour ne jamais mettre le texte ou l'icône d'un
+-- autre palier sur une ligne. Quand toutes y sont et que la page n'a aucune grille ni liste (cases posées à leur place),
+-- chaque ligne est la copie de sa case : même place, même taille, même style (la grande case dorée du dernier palier).
+local function buildRows(current: Screen, template: GuiObject, allPreviews: { [number]: Instance })
 	local parent = template.Parent
 	local icons = rewardIcons()
+	local complete = true
+	for rank = 1, #Rewards.Playtime do
+		local found: Instance? = allPreviews[rank]
+		if found == nil then
+			complete = false
+		end
+	end
+	-- Coupé (4 paliers) : comme avant, case par case (une case manquante laisse le texte et l'icône du Template).
+	local previews: { [number]: Instance } = if complete or Rewards.Playtime7 ~= true then allPreviews else {}
+	local placed = complete and Rewards.Playtime7 == true and parent ~= nil
+	if placed and parent ~= nil then
+		for _, class in { "UIListLayout", "UIGridLayout", "UITableLayout", "UIPageLayout" } do
+			if parent:FindFirstChildOfClass(class) ~= nil then
+				placed = false
+			end
+		end
+	end
 	for rank, tier in Rewards.Playtime do
-		local clone: Instance? = template:Clone()
+		local own: Instance? = previews[rank]
+		local source: Instance = if placed and own ~= nil then own else template
+		local clone: Instance? = source:Clone()
 		if clone == nil then
 			return -- Archivable = false : rien à cloner
 		end
