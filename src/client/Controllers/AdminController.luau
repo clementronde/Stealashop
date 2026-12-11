@@ -61,6 +61,7 @@ type Screen = {
 	connections: { RBXScriptConnection },
 	status: TextLabel?,
 	targetLabel: TextLabel?,
+	chipLabel: TextLabel?, -- 11/12 : pastille de l'en-tête (Header.TargetChip.TargetChipLabel), visible sur tous les onglets
 	players: List?,
 	choices: List?,
 	mutations: List?,
@@ -170,6 +171,17 @@ local function setStatus(text: string)
 		label.Text = text
 	end
 end
+
+-- 11/12 (bug Cantin : la pastille du haut restait sur « Target: You ») : le texte de la cible, le même partout
+-- (TargetLabel, pastille d'en-tête). Soi : « Target: You » ; sinon « Target: <DisplayName> (@Name) ».
+local function targetText(chosen: Player?): string
+	if chosen == nil or chosen == localPlayer then
+		return "Target: You"
+	end
+	return `Target: {chosen.DisplayName} (@{chosen.Name})`
+end
+
+local refreshPlayers: (Screen) -> ()
 
 local function targetOrNil(): Player?
 	local chosen = target
@@ -300,7 +312,7 @@ local function updateBar(current: Screen)
 	end
 	local chosen = targetOrNil() or localPlayer
 	if shown.target then
-		shown.target.Text = `Target: @{chosen.Name}{if chosen == localPlayer then " (you)" else ""}`
+		shown.target.Text = targetText(chosen)
 	end
 	local avatar = shown.avatar
 	if avatar then
@@ -382,6 +394,15 @@ local function send(commandId: string, value: number?, text: string?, text2: str
 	end
 	local command = Admin.ById[commandId]
 	local who = if command and command.Target then targetOrNil() else nil
+	if command and command.Target and target ~= nil and who == nil then
+		-- Cible choisie mais partie : ne jamais retomber sur soi sans le dire.
+		target = nil
+		if screen then
+			refreshPlayers(screen)
+		end
+		setStatus("Target left the server. Back to You.")
+		return
+	end
 	setStatus(Admin.Messages.Sent)
 	net.Client.AdminCommand:Fire(commandId, who, value, text, text2)
 end
@@ -446,8 +467,6 @@ local function repaintSelection(list: List?, isChosen: (string) -> boolean)
 	end
 end
 
-local refreshPlayers: (Screen) -> ()
-
 local function chooseTarget(current: Screen, id: string)
 	local userId = tonumber(id)
 	local chosen: Player? = nil
@@ -463,9 +482,12 @@ end
 refreshPlayers = function(current: Screen)
 	local chosen = targetOrNil()
 	target = chosen
-	local label = current.targetLabel
-	if label then
-		label.Text = if chosen then string.format(Admin.Messages.TargetOther, chosen.Name) else Admin.Messages.TargetSelf
+	local text = targetText(chosen)
+	if current.targetLabel then
+		current.targetLabel.Text = text
+	end
+	if current.chipLabel then
+		current.chipLabel.Text = text
 	end
 	local entries: { Entry } = { { Id = tostring(localPlayer.UserId), Label = `{localPlayer.Name} (you)` } }
 	for _, player in Players:GetPlayers() do
@@ -717,6 +739,7 @@ local function bind(gui: ScreenGui)
 
 	local status = Find.path(gui, "StatusLabel")
 	local targetLabel = Find.path(gui, "TargetLabel")
+	local chipLabel = Find.path(gui, "TargetChipLabel")
 	local mutationTitle = Find.path(gui, "MutationTitle")
 	local resetButton = Find.path(gui, "ResetProfileButton")
 	local resetLabel = if resetButton then resetButton:FindFirstChild("Label", true) else nil
@@ -725,6 +748,7 @@ local function bind(gui: ScreenGui)
 		connections = {},
 		status = if status and status:IsA("TextLabel") then status :: TextLabel else nil,
 		targetLabel = if targetLabel and targetLabel:IsA("TextLabel") then targetLabel :: TextLabel else nil,
+		chipLabel = if chipLabel and chipLabel:IsA("TextLabel") then chipLabel :: TextLabel else nil,
 		players = listOf(gui, "PlayerList.Template"),
 		choices = listOf(gui, "ChoiceList.Template"),
 		mutations = listOf(gui, "MutationList.Template"),
@@ -878,6 +902,7 @@ local function bind(gui: ScreenGui)
 	table.insert(current.connections, Players.PlayerRemoving:Connect(function(player: Player)
 		if player == target then
 			target = nil
+			setStatus(`{player.Name} left the server. Target is back to You.`)
 		end
 		task.defer(refreshPlayers, current)
 	end))
