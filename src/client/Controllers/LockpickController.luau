@@ -56,6 +56,17 @@ local NotifyApi: any = (function(): any
 	return if ok and type(result) == "table" and type((result :: any).Show) == "function" then result else nil
 end)()
 
+-- L-745 / L-749 (Features.LockpickSkin) : habillage de l'écran de Clément (UI/LockpickSkin), chargé s'il est là.
+local Skin: any = (function(): any
+	local folder = script.Parent:FindFirstChild("UI")
+	local module = if folder then folder:FindFirstChild("LockpickSkin") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
+
 local FEATURE = "Lockpick"
 local OPEN_FEATURE = "LockpickOnOpen" -- L-604, suite : crochetage pendant l'ouverture d'un colis (Config/Lockpick.OnOpen)
 local OPEN = Settings.OnOpen
@@ -115,6 +126,15 @@ local renderConnection: RBXScriptConnection? = nil
 -- L-604, suite : le crochetage de l'ouverture du colis est allumé (lu à chaque fois : LiveFeatures.Hot).
 local function openFeatureOn(): boolean
 	local ok, value = pcall(LiveFeatures.On, OPEN_FEATURE)
+	return ok and value == true
+end
+
+-- L-745 / L-749 : habillage de l'écran allumé (Features.LockpickSkin, lu à chaque test).
+local function skinOn(): boolean
+	if Skin == nil then
+		return false
+	end
+	local ok, value = pcall(Skin.On)
 	return ok and value == true
 end
 
@@ -390,7 +410,18 @@ end
 local function showResult(text: string, color: Color3?)
 	local current = view
 	local label = if current then current.resultLabel else nil
-	if label then
+	if label and skinOn() then
+		-- L-749 : texte recopié dans ResultLabelShadow ; GradientGood ou GradientBad au lieu de TextColor3 (qui assombrit
+		-- le dégradé) ; entrée animée à chaque nouveau texte. Sans les deux dégradés : TextColor3, comme avant.
+		local changed = label.Text ~= text
+		Skin.SetText(label, text)
+		if color and not Skin.ResultTone(label, color ~= BAD_COLOR) then
+			label.TextColor3 = color
+		end
+		if changed and text ~= "" then
+			Skin.PopIn(label)
+		end
+	elseif label then
 		label.Text = text
 		if color then
 			label.TextColor3 = color
@@ -416,6 +447,10 @@ local function close()
 	if current then
 		for _, connection in current.connections do
 			connection:Disconnect()
+		end
+		if Skin then
+			pcall(Skin.Tint, Find.path(current.screen, "Dial"), nil) -- L-749 : les couleurs de Clément remises
+			pcall(Skin.Restore, { current.resultLabel, current.stepLabel }) -- et l'opacité d'avant le fondu
 		end
 		current.screen.Enabled = false
 	end
@@ -459,6 +494,10 @@ local function openView(): boolean
 			then PRESS_TEXT_TOUCH
 			else PRESS_TEXT_KEYS
 	end
+	-- L-749 : PressButton.Label et LabelShadow de l'écran de Clément : « PRESS E », ou « TAP! » au tactile.
+	if skinOn() then
+		pcall(Skin.Press, button)
+	end
 	-- L-604, suite : version grise posée en bas de l'écran pendant l'ouverture d'un colis ; l'écran reste visible sous
 	-- les masques du HUD (cinématique, poursuite).
 	if resolved.screen:GetAttribute(CODE_FALLBACK_ATTRIBUTE) == true then
@@ -487,6 +526,11 @@ end
 local function onRound(kind: string, step: number, steps: number, origin: number, turn: number, center: number, half: number, _deadline: number, message: string)
 	generation += 1
 	local onOpen = openFeatureOn() -- L-604, suite : série jouée pendant l'ouverture d'un colis (Config/Lockpick.OnOpen)
+	local skin = skinOn()
+	if skin then
+		-- L-745 (règle de Clément) : jamais de maximum affiché (« MAX! » retiré du texte du serveur).
+		message = Skin.Curves.stripMax(message, OPEN.Texts.Max)
+	end
 	if kind == "Step" then
 		if not openView() then
 			return
@@ -500,6 +544,13 @@ local function onRound(kind: string, step: number, steps: number, origin: number
 		end
 		if current.stepLabel then
 			current.stepLabel.Text = `{step}/{steps}`
+			if skin then
+				Skin.SetText(current.stepLabel, `{step}/{steps}`) -- L-749 : StepLabelShadow
+			end
+		end
+		if skin then
+			-- L-749 : cercle doré en série (Config/Lockpick.Skin.StreakFrom réussites), couleurs de Clément sinon.
+			pcall(Skin.Tint, Find.path(current.screen, "Dial"), Skin.Curves.tone("Step", step - 1, Settings.Skin))
 		end
 		-- L-604, suite : le serveur envoie le bonus gagné avec le test suivant (« +1.5 LUCK ») ; sans lui : « NICE! ».
 		showResult(if message ~= "" then message elseif step > 1 then HIT_TEXT else "", GOOD_COLOR)
@@ -524,9 +575,28 @@ local function onRound(kind: string, step: number, steps: number, origin: number
 		return
 	end
 	showResult(message, if kind == "Picked" then GOOD_COLOR else BAD_COLOR)
+	if skin then
+		-- L-749 : cercle rouge au raté, doré à la série finie ; L-745 : l'écran tremble au raté (« Missed! »).
+		local current = view
+		pcall(Skin.Tint, if current then Find.path(current.screen, "Dial") else nil, Skin.Curves.tone(kind, math.huge, Settings.Skin))
+		if kind ~= "Picked" then
+			pcall(Skin.Shake)
+		end
+	end
 	local mine = generation
 	task.delay(if onOpen then OPEN.ResultHold else Settings.ResultHold, function()
 		if generation == mine then
+			local current = view
+			if skin and current then
+				-- L-745 : sortie en fondu (Config/Lockpick.Skin.FadeTime), puis la roue se ferme.
+				local ok, fade = pcall(Skin.FadeOut, { current.resultLabel, current.stepLabel })
+				task.delay(if ok and type(fade) == "number" then fade else 0, function()
+					if generation == mine then
+						close()
+					end
+				end)
+				return
+			end
 			close()
 		end
 	end)

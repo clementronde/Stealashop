@@ -1962,4 +1962,31 @@ table.insert(UI.Screens, {
 	} :: { Element },
 })
 
+-- L-745 / L-749 (Features.LockpickSkin / LockpickSkinDev ; Controllers/UI/LockpickSkin) : habillage du crochetage livré par
+-- Clément (DEV v2179, tools/clement/ui_lockpick_build.luau). Ombres <Nom>Shadow (le code y recopie Text et Visible),
+-- dégradés GradientGood / GradientBad de ResultLabel (allumés au lieu de TextColor3), PressButton.Label et LabelShadow
+-- (« PRESS E » / « TAP! »), Dial.Track et Dial.Zone.Fill (Color de leur UIGradient recolorée selon le résultat).
+-- Tous facultatifs : absent, rien n'est fait.
+for _, screenDef in UI.Screens do
+	if screenDef.Name == "UI_Lockpick" then
+		table.insert(screenDef.Elements, { Path = "StepLabelShadow", Class = "TextLabel", Optional = true, Note = "pas d'ombre sous l'étape" })
+		table.insert(screenDef.Elements, { Path = "ResultLabelShadow", Class = "TextLabel", Optional = true, Note = "pas d'ombre sous le résultat" })
+		table.insert(screenDef.Elements, { Path = "ResultLabel.GradientGood", Class = "UIGradient", Optional = true, Note = "le résultat se colore par TextColor3, comme avant" })
+		table.insert(screenDef.Elements, { Path = "ResultLabel.GradientBad", Class = "UIGradient", Optional = true, Note = "le résultat se colore par TextColor3, comme avant" })
+		table.insert(screenDef.Elements, { Path = "PressButton.Label", Class = "TextLabel", Optional = true, Note = "le texte du bouton reste celui posé par Clément" })
+		table.insert(screenDef.Elements, { Path = "PressButton.LabelShadow", Class = "TextLabel", Optional = true, Note = "pas d'ombre sous le texte du bouton" })
+		table.insert(screenDef.Elements, { Path = "Dial.Track", Class = "GuiObject", Optional = true, Note = "l'anneau ne change pas de couleur" })
+		table.insert(screenDef.Elements, { Path = "Dial.Zone.Fill", Class = "GuiObject", Optional = true, Note = "la zone ne change pas de couleur" })
+	end
+end
+for _, billboard in UI.Billboards do
+	if billboard.Name == "BB_UnboxLuckGain" then
+		table.insert(billboard.Elements, { Path = "AmountShadow", Class = "TextLabel", Optional = true, Note = "pas d'ombre sous le gain" })
+		table.insert(billboard.Elements, { Path = "StreakShadow", Class = "TextLabel", Optional = true, Note = "pas d'ombre sous « x2 STREAK »" })
+		table.insert(billboard.Elements, { Path = "SuperLuck.LabelShadow", Class = "TextLabel", Optional = true, Note = "pas d'ombre sous « SUPER LUCK! »" })
+		table.insert(billboard.Elements, { Path = "SuperLuck.GainShadow", Class = "TextLabel", Optional = true, Note = "pas d'ombre sous le gain du SUPER LUCK!" })
+		table.insert(billboard.Elements, { Path = "SuperLuck.TotalShadow", Class = "TextLabel", Optional = true, Note = "pas d'ombre sous le total" })
+	end
+end
+
 return UI

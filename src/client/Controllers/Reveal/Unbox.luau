@@ -161,6 +161,19 @@ local HideShelves: any = (function(): any
 	local ok, result = pcall(require, module :: any)
 	return if ok and type(result) == "table" then result else nil
 end)()
+-- L-749 (Features.LockpickSkin) : pop BB_UnboxLuckGain de Clément à chaque test de crochetage réussi (UI/LockpickSkin) ;
+-- absent (faux arbres des bancs) : rien.
+local LockpickSkin: any = (function(): any
+	local found, module = pcall(function(): any
+		local folder = script.Parent.Parent:FindFirstChild("UI")
+		return if folder then folder:FindFirstChild("LockpickSkin") else nil
+	end)
+	if not found or module == nil then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 -- a491 (L-429 point 2, Features.BiggerTrophies / BiggerTrophiesDev) : hauteur du colis de l'ouverture au départ
 -- (Config/DisplaySize.Trophies.OpenBoxHeight) ; nil = la hauteur de son modèle, comme avant. Module facultatif (bancs).
 local OPEN_BOX_HEIGHT: number? = nil
@@ -3957,6 +3970,13 @@ function Unbox.SetPickLuck(state: State, luck: number, hits: number?)
 	pickRoll(state, luck)
 	if hits ~= nil and hits > 0 and rose and state.box ~= nil then
 		reactNow(state, PICK_REACT, 1)
+	end
+	if hits ~= nil and hits > 0 and rose and LockpickSkin then
+		-- L-749 (Features.LockpickSkin, lu dans PickGain) : « +1.5 LUCK » au-dessus du compteur ; détruit avec la scène.
+		local ok, made = pcall(LockpickSkin.PickGain, state.board, state.anchor, state.ctx.Folder, hits)
+		if ok and typeof(made) == "Instance" then
+			table.insert(state.created, made :: Instance)
+		end
 	end
 end
 
