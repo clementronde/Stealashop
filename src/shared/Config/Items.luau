@@ -1170,6 +1170,22 @@ if not V3 then
 		end
 	end
 end
+-- L-748 : les zones à thème coupées (XMAS_SPACE, PREHISTO_GREECE) ne sont pas dans CATALOG_V3 : leurs modèles ITM_ et
+-- icônes ICON_ déjà posés dans Assets/Items sont tolérés (reconnus, jamais attendus), comme ceux de L-648.
+for _, themed in
+	{
+		{ on = XMAS_SPACE, entry = CHRISTMAS_V3 },
+		{ on = XMAS_SPACE, entry = SPACE_V3 },
+		{ on = PREHISTO_GREECE, entry = PREHISTORY_V3 },
+		{ on = PREHISTO_GREECE, entry = GREECE_V3 },
+	}
+do
+	if not themed.on then
+		for _, entry in themed.entry.Items do
+			OTHER_ASSETS[`ITM_{entry.Id}`] = true
+		end
+	end
+end
 -- L-699 : allumé, la Météorite est au catalogue actif, plus « de l'autre catalogue ». Coupé : rien ne change (les
 -- modèles ITM_ de Noël et de l'Espace ne sont pas encore livrés ; à tolérer ici à leur livraison, comme ceux de L-648).
 if XMAS_SPACE then
