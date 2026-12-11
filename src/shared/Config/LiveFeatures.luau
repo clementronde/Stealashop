@@ -201,6 +201,8 @@ local LiveFeatures = {
 		PromiseFixesDev = true,
 		BigItemPrompt = true, -- Cantin 11/12 : Shared/BigItemPrompt.On, à chaque prise (serveur) et à chaque invite (client)
 		BigItemPromptDev = true,
+		ThiefHitByAnyone = true, -- Cantin 11/12 : Services/PvP/RobRules, à chaque coup, chute et ramassage (serveur seulement)
+		ThiefHitByAnyoneDev = true,
 	} ::{ [string]: boolean },
 	-- Qui peut se servir de la commande d'admin : la même règle que le panneau admin (AdminService.IsAdmin, réglée
 	-- dans Config/Admin : tout le monde en Studio, Admin.UserIds, rang Admin.MinGroupRank du groupe du studio) ; pas

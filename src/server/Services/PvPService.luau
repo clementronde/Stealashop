@@ -52,6 +52,8 @@
 --      retiré du voleur, départ de la victime (Fail « VictimLeft »), anomalie (ReportAnomaly), plus de
 --      place au dépôt (« NoRoom »), ou toute autre fin de portage : l'objet revient sur son présentoir
 --      d'origine (DisplayService.Release). Rien à défaire : le profil n'a jamais changé.
+--      Cantin 11/12 (Features.ThiefHitByAnyone / …Dev) : frappé hors de la boutique volée par un autre que le
+--      propriétaire, partout, l'objet tombe au sol et se reprend : voir « Voleur frappé par tous », plus bas.
 --
 -- Transfert sûr (6.4, 9.6, 14.3) : l'objet ne change de propriétaire qu'au dépôt, et dans une seule
 -- exécution serveur, sans yield : vérification (les deux joueurs présents et pas en train de partir,
@@ -455,6 +457,15 @@ local function isThrown(player: Player): boolean
 	return api ~= nil and api.IsThrown(player)
 end
 
+-- Cantin 11/12 (Features.ThiefHitByAnyone, Services/PvP/RobRules ; voir « Voleur frappé par tous », plus bas) : ce
+-- service y branche ses points d'accroche. require protégé : absent (faux arbre d'un banc), règle coupée.
+local RobRules: any = (function(): any
+	local ok, module = pcall(function(): any
+		return (require :: any)((script.Parent :: any).PvP.RobRules)
+	end)
+	return if ok and type(module) == "table" and type(module.HitOn) == "function" then module else nil
+end)()
+
 -- Messages lus par les joueurs (Notify), en anglais (L-036) ; nombres par Shared/Format.
 local MESSAGES: { [string]: string } = {
 	DoorSmashed = "%s smashed your shop door! Defend your shop!",
@@ -482,6 +493,9 @@ local MESSAGES: { [string]: string } = {
 	-- Vague 44 (a152, HeldItem.DepositToHand), V0 proposés, absents du doc :
 	StolenToHand = "You stole the %s: it's in your hand, put it on a display!",
 	StolenToBag = "You stole the %s: it went to your inventory.",
+	-- Cantin 11/12 (ThiefHitByAnyone), V0 proposés, absents du doc :
+	DroppedThief = "You dropped the %s!", -- au voleur frappé par un autre que le propriétaire
+	DroppedVictim = "Your %s fell on the ground: grab it back!", -- au propriétaire
 }
 
 local IS_STUDIO = RunService:IsStudio()
@@ -492,6 +506,9 @@ PvPService.Priority = PRIORITY
 local shops: { [Model]: Shop } = {}
 local holds: { [Player]: Hold } = {}
 local thefts: { [Player]: Theft } = {}
+-- Cantin 11/12 (ThiefHitByAnyone) : vols dont l'objet est au sol (CarryService.DropStolen), par payload ; l'objet reste tenu chez
+-- la victime (présentoir vide, profil inchangé) jusqu'à sa reprise, son retour ou le départ de la victime.
+local dropped: { [any]: Theft } = {}
 -- Alerte d'intrusion (vague 33) : intrus annoncés à chaque victime, dans l'ordre d'arrivée.
 local intruders: { [Player]: { Player } } = {}
 -- Interdictions de voler une boutique (voir l'en-tête) : heure serveur de fin, par joueur et par boutique.
@@ -1163,6 +1180,20 @@ local function emitEnded(theft: Theft, result: TheftResult, reason: string)
 	end
 end
 
+-- L'objet tenu revient à sa place chez la victime : présentoir, ou sol pour un objet sous antivol (vague 31 : son
+-- antivol a continué de courir).
+local function restore(theft: Theft)
+	local victim = theft.Victim
+	local floorApi = Floor
+	if theft.Floor then
+		if victim and floorApi then
+			floorApi.ReleaseFloorItem(victim, theft.Uid)
+		end
+	else
+		releaseItem(theft.Plot, victim, theft.Uid, theft.Thief)
+	end
+end
+
 -- Échec : l'objet revient sur son présentoir (le profil de la victime n'a jamais changé).
 local function returnItem(theft: Theft, reason: string)
 	if thefts[theft.Thief] ~= theft then
@@ -1170,15 +1201,7 @@ local function returnItem(theft: Theft, reason: string)
 	end
 	thefts[theft.Thief] = nil
 	local victim = theft.Victim
-	local floorApi = Floor
-	if theft.Floor then
-		-- Vague 31 : l'objet sous antivol revient à sa place au sol (son antivol a continué de courir).
-		if victim and floorApi then
-			floorApi.ReleaseFloorItem(victim, theft.Uid)
-		end
-	else
-		releaseItem(theft.Plot, victim, theft.Uid, theft.Thief)
-	end
+	restore(theft)
 	local name = itemName(theft.ItemId)
 	if victim and present(victim) then
 		Net.Server.TheftAlert:Fire(victim, false)
@@ -1201,13 +1224,136 @@ local function abandon(theft: Theft, reason: string)
 	end
 end
 
-local function onCarryEnded(player: Player, payload: any, _result: string, reason: string)
+-- Voleur frappé par tous (Cantin 11/12, Services/PvP/RobRules) --------------------------------------------------------
+--
+-- Features.ThiefHitByAnyone / …Dev : frappé hors de la boutique volée par un autre que le propriétaire
+-- (BatService, usage « Thief »), le voleur d'un vrai joueur lâche l'objet (CarryService.DropStolen ; OnCarryEnded
+-- « Dropped ») : le vol passe dans `dropped`, l'objet reste tenu chez la victime (profil inchangé, présentoir vide) et le
+-- vol finit pour les écouteurs (OnTheftEnded « Returned », raison « Dropped »). Puis, une seule de ces fins :
+--   - ramassé par le propriétaire (RobRules.Recover, BatService.GrabDropped) : retiré du sol, de retour sur son présentoir ;
+--   - ramassé par un autre (OnCarryStarted, même payload) : il devient le voleur (même vol : mêmes contrôles au dépôt,
+--     trajet compté depuis la reprise ; TheftAlert, OnTheftStarted) ;
+--   - pas ramassé en Bat.DroppedLifetime s (OnDropExpired) : de retour sur son présentoir ;
+--   - victime partie : retiré du sol (CarryService.RemoveDrop), rendu comme pour « VictimLeft ».
+-- Jamais deux exemplaires : l'objet ne change de profil qu'au dépôt (transfert sûr, inchangé) ; jamais perdu : chaque fin
+-- le rend ou le garde tenu. Le vol au bot ne change pas (coupé pour lui).
+
+-- `target` porte un objet volé à un vrai joueur et n'est plus dans la boutique volée.
+local function isOutsideRobbedShop(target: Player): boolean
+	local theft = thefts[target]
+	local root = rootOf(target)
+	if theft == nil or theft.Victim == nil or root == nil then
+		return false
+	end
+	local bounds = refsFor(theft.Plot).Bounds
+	return bounds == nil or not ShopInside.Contains(theft.Plot, bounds, root.Position)
+end
+
+-- L'objet du vol `theft` vient de tomber au sol (ThiefHitByAnyone).
+local function dropTheft(theft: Theft)
+	thefts[theft.Thief] = nil
+	dropped[theft.Payload] = theft
+	local victim = theft.Victim :: Player
+	local name = itemName(theft.ItemId)
+	if present(victim) then
+		Net.Server.TheftAlert:Fire(victim, false)
+		notify(victim, string.format(MESSAGES.DroppedVictim, name), "Alert")
+	end
+	notify(theft.Thief, string.format(MESSAGES.DroppedThief, name), "Alert")
+	log(`vol de {theft.Thief.Name} chez {victim.Name} : {theft.ItemId} tombé au sol (frappé par un autre joueur)`)
+	emitEnded(theft, "Returned", "Dropped")
+end
+
+-- L'objet au sol du vol `theft` revient chez la victime (reprise par elle, fin du temps au sol, départ).
+local function restoreDropped(theft: Theft, why: string)
+	restore(theft)
+	local victim = theft.Victim :: Player
+	if present(victim) then
+		notify(victim, string.format(if theft.Floor then MESSAGES.FloorReturned else MESSAGES.Returned, itemName(theft.ItemId)), "Info")
+	end
+	log(`{theft.ItemId} de {victim.Name}, au sol, rentre chez lui ({why})`)
+end
+
+-- RobRules.Recover : le propriétaire ramasse son objet au sol (BatService a déjà vérifié portée, maintien, mains vides).
+local function recoverDrop(owner: Player, dropId: string): boolean
+	local payload = CarryService.GetDrop(dropId)
+	local theft = if payload then dropped[payload] else nil
+	if theft == nil or theft.Victim ~= owner or CarryService.RemoveDrop(dropId) == nil then
+		return false
+	end
+	dropped[payload] = nil
+	restoreDropped(theft, "repris par son propriétaire")
+	return true
+end
+
+-- Ramassé au sol par un autre (CarryService.PickUpDrop, même payload) : il devient le voleur.
+local function onCarryStarted(player: Player, payload: any)
+	local theft = if type(payload) == "table" then dropped[payload] else nil
+	if theft == nil then
+		return
+	end
+	dropped[payload] = nil
+	local victim = theft.Victim :: Player
+	local root = rootOf(player)
+	if player == victim or not present(victim) or root == nil or thefts[player] ~= nil then
+		-- Le propriétaire (sans RobRules.Recover) ou un vol qui ne peut pas reprendre : l'objet rentre chez lui, le
+		-- portage finit après les autres écouteurs (même ordre que d'habitude : début, puis fin).
+		restoreDropped(theft, `ramassé par {player.Name}, vol pas repris`)
+		task.defer(function()
+			if CarryService.GetPayload(player) == payload then
+				CarryService.FailNoDrop(player, "Recovered")
+			end
+		end)
+		return
+	end
+	theft.Thief = player
+	theft.StartedAt = os.clock()
+	theft.From = root.Position -- contrôle du dépôt depuis la reprise
+	thefts[player] = theft
+	local name = itemName(theft.ItemId)
+	Net.Server.TheftAlert:Fire(victim, true, player, theft.ItemId)
+	notify(victim, string.format(MESSAGES.Stealing, player.DisplayName, name), "Alert")
+	notify(player, string.format(MESSAGES.Grabbed, name), "Info")
+	log(`{player.Name} ramasse au sol {theft.ItemId} ({theft.Uid}) de {victim.Name} : il en devient le voleur`)
+	for _, listener in table.clone(startedListeners) do
+		task.spawn(listener, player, victim, theft.ItemId)
+	end
+end
+
+-- Pas ramassé à temps (CarryService.OnDropExpired) : de retour chez la victime.
+local function onDropExpired(_dropId: string, payload: any, _position: Vector3)
+	local theft = if type(payload) == "table" then dropped[payload] else nil
+	if theft then
+		dropped[payload] = nil
+		restoreDropped(theft, "resté au sol")
+	end
+end
+
+-- Victime partie : ses objets au sol quittent le sol (personne ne doit plus les porter) et sont rendus.
+local function forgetDropped(victim: Player)
+	for payload, theft in table.clone(dropped) do
+		if theft.Victim == victim then
+			dropped[payload] = nil
+			local dropId = CarryService.DropIdOf(payload)
+			if dropId then
+				CarryService.RemoveDrop(dropId)
+			end
+			restoreDropped(theft, "départ de la victime")
+		end
+	end
+end
+
+local function onCarryEnded(player: Player, payload: any, result: string, reason: string)
 	if type(payload) ~= "table" or payload.Kind ~= "PlayerItem" then
 		return
 	end
 	local theft = thefts[player]
 	if theft == nil or theft.Payload ~= payload then
 		return -- déjà réglé (dépôt) : rien à rendre
+	end
+	if result == "Dropped" and theft.Victim ~= nil then
+		dropTheft(theft) -- ThiefHitByAnyone : tombé au sol (seul CarryService.DropStolen lâche un objet volé)
+		return
 	end
 	-- Toute autre fin (batte, mort, départ, anomalie… et un Consume qui ne vient pas d'ici) : l'objet revient.
 	returnItem(theft, reason)
@@ -2124,6 +2270,7 @@ local function onPlayerRemoving(player: Player)
 			abandon(theft, "Left")
 		end
 	end
+	forgetDropped(player) -- Cantin 11/12 (ThiefHitByAnyone) : ses objets au sol
 	intruders[player] = nil
 	for _, shop in table.clone(shops) do
 		if shop.Breaker == player then
@@ -2208,6 +2355,17 @@ function PvPService.Init()
 	-- Vague 33 : porte cassée tant qu'un intrus est dedans.
 	WindowService.AddRebuildGate(rebuildGate)
 	CarryService.OnCarryEnded(onCarryEnded)
+	-- Cantin 11/12 (Features.ThiefHitByAnyone, Services/PvP/RobRules) : points d'accroche et écouteurs des objets volés
+	-- au sol. Absents (faux CarryService ou arbre d'un banc ancien) : règle coupée.
+	local rules: any = RobRules
+	local carry: any = CarryService
+	local wired = rules ~= nil and carry.OnCarryStarted ~= nil and carry.OnDropExpired ~= nil
+	if wired then
+		rules.IsOutsideRobbedShop = isOutsideRobbedShop
+		rules.Recover = recoverDrop
+		carry.OnCarryStarted(onCarryStarted)
+		carry.OnDropExpired(onDropExpired)
+	end
 	PlotService.OnPlotReleased(onPlotReleased)
 	local bat = BatHooks
 	if bat then

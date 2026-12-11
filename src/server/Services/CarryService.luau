@@ -81,6 +81,11 @@
 --       au pied du porteur. Un objet volé à un joueur ne tombe jamais : Fail(player, "Bat"), il
 --       revole chez son propriétaire (6.2, remis par PvPService), et Drop renvoie nil. Un objet
 --       NPCItem (L-112) tombe comme un colis (sans attribut Tier).
+--   CarryService.DropStolen(player, position) -> string?
+--       Cantin 11/12 (Features.ThiefHitByAnyone, BatService) : l'objet volé à un joueur tombe au sol comme un
+--       objet NPCItem (attributs ItemId et mutation compris) ; OnCarryEnded(…, "Dropped", "Bat"). nil sans objet volé.
+--   CarryService.DropIdOf(payload) -> string?      dropId de l'objet au sol de ce payload (même table), nil sinon
+--   CarryService.RemoveDrop(dropId) -> Payload?    retire l'objet du sol sans prévenir personne (ni OnDropExpired)
 --   CarryService.PickUpDrop(player, dropId) -> boolean
 --       Ramassage d'un colis au sol (GrabDropped, 9.4) : le nouveau porteur reçoit le même payload
 --       (même table : même rareté, même objet caché, 6.2), par StartCarry ; le colis quitte le sol
@@ -1106,8 +1111,9 @@ end
 function fall(player: Player, carry: Carry, position: Vector3, reason: string): string
 	local payload = carry.payload
 	local attributes: { [string]: any } = { [BAT_DROP_ATTRIBUTE] = true }
-	if payload.Kind == "NPCItem" then
-		-- a107 : objet déjà visible, son nom va sur l'invite au sol (BatController), pas « Box ».
+	if payload.Kind == "NPCItem" or payload.Kind == "PlayerItem" then
+		-- a107 : objet déjà visible, son nom va sur l'invite au sol (BatController), pas « Box ». Cantin 11/12 (DropStolen) :
+		-- l'objet volé à un joueur aussi.
 		local mutation = payload.Mutation
 		attributes.ItemId = payload.ItemId
 		attributes.MutationSize = if mutation then mutation.Size else nil
@@ -1146,6 +1152,46 @@ function CarryService.Drop(player: Player, position: Vector3): string?
 		at = feetOf(player, carry.humanoid)
 	end
 	return fall(player, carry, at, "Bat")
+end
+
+-- Cantin 11/12 (Features.ThiefHitByAnyone ; appelé par BatService seulement quand elle est allumée) : l'objet
+-- volé à un joueur (PlayerItem) tombe au sol comme un objet NPCItem (même colis au sol, Bat.DroppedLifetime s,
+-- OnCarryEnded(…, "Dropped", "Bat") : PvPService le garde tenu chez la victime). nil, et rien ne change, si le joueur
+-- ne porte pas un objet volé à un joueur.
+function CarryService.DropStolen(player: Player, position: Vector3): string?
+	local carry = carries[player]
+	if carry == nil or carry.payload.Kind ~= "PlayerItem" then
+		return nil
+	end
+	local at = position
+	if not isValidPosition(at) then
+		at = feetOf(player, carry.humanoid)
+	end
+	return fall(player, carry, at, "Bat")
+end
+
+-- Cantin 11/12 (ThiefHitByAnyone) : dropId de l'objet au sol dont le payload est `payload` (même table), nil s'il n'y est pas.
+function CarryService.DropIdOf(payload: any): string?
+	for dropId, drop in drops do
+		if drop.payload == payload then
+			return dropId
+		end
+	end
+	return nil
+end
+
+-- Cantin 11/12 (ThiefHitByAnyone) : retire du sol l'objet `dropId` sans prévenir personne (ni OnDropExpired) ; son appelant
+-- le rend lui-même (PvPService : victime partie). Renvoie son payload, nil s'il n'était plus au sol.
+function CarryService.RemoveDrop(dropId: string): Payload?
+	local drop = if type(dropId) == "string" then drops[dropId] else nil
+	if drop == nil then
+		return nil
+	end
+	drops[dropId] = nil
+	held[keyOf(drop.payload)] = nil
+	task.cancel(drop.timer)
+	drop.visual.model:Destroy()
+	return drop.payload
 end
 
 function CarryService.PickUpDrop(player: Player, dropId: string): boolean
