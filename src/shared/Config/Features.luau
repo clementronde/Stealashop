@@ -599,6 +599,14 @@ local Features = {
 	-- false = comme avant, exactement (un seul son Bubble_Pop à la prise, aucun tic).
 	BubbleSounds = false,
 	BubbleSoundsDev = true,
+	-- L-743 (Clément, 10/12 : l'ancien son du tapis était « un enfer sur Terre ») : le son des gains du tapis (Train_Gain, aux deux
+	-- usages : Config/TreadmillFX.GainPops et Rhythm.Sound) devient calme : une seule voix (un seul Sound relancé), un tic au plus
+	-- toutes les 0,3 s (les gains plus rapprochés restent affichés, sans son), hauteur fixe (Config/…Calm, Shared/TreadmillSoundCalm,
+	-- GainController). Lu à chaque son (Shared/LiveFeatures). Éteint en PROD (décision C2) ; false = comme avant, exactement
+	-- (jusqu'à MaxVoices copies, MinGap du rythme seul, hauteur au hasard).
+	TreadmillSoundCalm = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TreadmillSoundCalmDev = true,
 	-- L-704 (Clément, 10/12) : Trap_Slip joué par TrapController en 3D sur le joueur qui glisse sur la peau de banane (et
 	-- non plus sur le piège). Éteint en PROD ; false = comme avant (son posé sur la Base du piège).
 	TrapSlipSound = false,
