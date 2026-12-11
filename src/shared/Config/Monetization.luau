@@ -758,6 +758,13 @@ function Monetization.OpenNowOnLocked(): boolean
 	return features.OpenNowOnLocked == true or (features.OpenNowOnLockedDev == true and ProductIds.IsDev == true)
 end
 
+-- Cantin, 11/12 : la carte Open Now de la boutique Robux est-elle cachée ? Features.OpenNowShopHidden (partout) ou
+-- OpenNowShopHiddenDev (jeu DEV et TEST). L'offre sur l'objet verrouillé (OpenNowOnLocked) n'en dépend pas.
+function Monetization.OpenNowShopHidden(): boolean
+	local features = Features :: any
+	return features.OpenNowShopHidden == true or (features.OpenNowShopHiddenDev == true and ProductIds.IsDev == true)
+end
+
 -- a520 (L-410) : le palier d'Open Now que E propose pour un objet qui attend encore `remaining` s, ou nil (rien de
 -- proposé) : boutique Robux allumée (Features.RobuxShop), OpenNowOnLocked, achats permis sur ce serveur (pas le jeu
 -- TEST), Open Now codé (Ready) et un palier créé (Id ≠ 0) au-delà de OpenNow.MinRemaining. Même règle côté client
