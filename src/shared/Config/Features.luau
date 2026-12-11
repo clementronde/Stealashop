@@ -2210,8 +2210,9 @@ local Features = {
 	Potions = true,
 	-- L-394 / L-741 (Clément : « Titre pour V1, design déjà fait ») : nom et titre au-dessus de la tête de chaque joueur
 	-- (BB_PlayerTag de Clément, PlayerTitleController ; le nom de Roblox est caché) et choix du titre dans l'onglet TITLES
-	-- de UI_Inventory (InventoryController). Le serveur décide qui possède quel titre (Config/Titles : Owner = propriétaire
-	-- et rôle « Dev » du groupe, Tester = rôle « Beta Tester », OG = liste vide en V0), valide le choix (remote EquipTitle :
+	-- de UI_Inventory (InventoryController). Le serveur décide qui possède quel titre (Config/Titles : Owner = les deux
+	-- comptes de OwnerUserIds, Tester = rôle « Beta Tester », OG = profil créé dans la fenêtre des clés ConfigService
+	-- OG_EndUnix / OG_StartUnix, gardé pour toujours dans le champ TitleOG du profil), valide le choix (remote EquipTitle :
 	-- seulement un titre possédé, ou aucun), le sauvegarde (champ Title du profil) et le montre à tous (attributs
 	-- PlayerTitle et TitlesOwned du Player ; PlayerTitleService). Lu au démarrage des services et des contrôleurs : pris au
 	-- prochain serveur. Interrupteur PROD (partout) : false (règle C2 : pas encore de test humain) ; false = exactement

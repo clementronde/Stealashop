@@ -4,10 +4,15 @@
 -- BB_PlayerTag de Clément sur la tête de chaque joueur) et InventoryController (onglet TITLES de UI_Inventory).
 --
 -- Qui possède quel titre (décidé par le serveur seul, Titles.Owned ; le client ne fait que choisir parmi eux) :
---   Owner   membre du groupe du studio (Config/Admin.GroupId ; 0 = le groupe propriétaire du jeu) de rang OwnerMinRank
---           ou plus (255 : le propriétaire), ou d'un rôle de OwnerRoles ; ou un UserId de OwnerUserIds ;
---   Tester  rôle du groupe de TesterRoles (« Beta Tester », L-155) ; ou un UserId de TesterUserIds ;
---   OG      un UserId de OGUserIds. Règle à décider par Cantin (L-394 : « OG à définir ») : liste vide, personne.
+--   Owner   un UserId de OwnerUserIds, et rien d'autre (Cantin, 11/12 : exactement deux comptes ; plus de règle par
+--           rang ni par rôle du groupe) ;
+--   Tester  rôle du groupe du studio (Config/Admin.GroupId ; 0 = le groupe propriétaire du jeu) de TesterRoles
+--           (« Beta Tester », L-155) ; ou un UserId de TesterUserIds ;
+--   OG      (Cantin, 11/12) les joueurs arrivés la première semaine après la sortie. Gagné une fois pour toutes (champ
+--           TitleOG du profil, gardé même après la fenêtre) quand le profil a été créé dans la fenêtre (Titles.EarnsOG) :
+--           fin = clé ConfigService OGEndKey (secondes unix UTC ; le samedi 16 h de Paris qui suit la sortie ; absente,
+--           0 ou illisible : personne ne le gagne) ; début = clé OGStartKey si > 0 (la sortie), sinon fin − OGWindowSeconds.
+--           Chaque jeu (PROD, DEV, TEST) a ses clés. Aussi : un UserId de OGUserIds (liste vide).
 -- Chaque titre se gagne seul (un compte peut en avoir plusieurs) ; le joueur en montre un seul, ou aucun.
 -- En Studio, avec StudioGrantAll, tout joueur possède tous les titres (pour essayer l'onglet et les styles).
 -- Styles (dégradé, contour, mouvement) : ReplicatedStorage/Assets/UI/BB_PlayerTag/TitleStyles/<Id> de Clément ; Label
@@ -16,7 +21,8 @@
 --
 -- API :
 --   Titles.List, Titles.ById
---   Titles.Owned(info) -> { string }        Id possédés, dans l'ordre de List ; info = { UserId, Rank, Role, Studio }
+--   Titles.Owned(info) -> { string }        Id possédés, dans l'ordre de List ; info = { UserId, Rank, Role, Studio, OG }
+--   Titles.EarnsOG(createdAt, startUnix, endUnix) -> boolean   profil créé à createdAt dans la fenêtre OG (secondes unix)
 --   Titles.Pack(ids) -> string?             « Owner,Tester » pour l'attribut OwnedAttribute ; nil si vide
 --   Titles.Unpack(value) -> { string }      Id connus lus sur l'attribut, dans l'ordre de List, sans doublon
 --   Titles.Sanitize(value) -> string        titre sauvegardé lisible : un Id connu, sinon "" (aucun)
@@ -31,12 +37,13 @@ export type Title = {
 }
 
 -- Ce que le serveur sait d'un joueur pour décider (PlayerTitleService) : rang et nom de rôle dans le groupe du
--- studio (0 et "" : pas membre, ou groupe pas lu).
+-- studio (0 et "" : pas membre, ou groupe pas lu) ; OG : champ TitleOG du profil (OG gagné et sauvegardé).
 export type Info = {
 	UserId: number,
 	Rank: number,
 	Role: string,
 	Studio: boolean,
+	OG: boolean?,
 }
 
 local List: { Title } = {
@@ -55,17 +62,23 @@ end
 local Titles = {
 	List = List,
 	ById = ById,
-	-- Owner : rang minimal dans le groupe du studio. V0 : 255, le propriétaire (comme Config/Admin.MinGroupRank).
-	OwnerMinRank = 255,
-	-- Owner : rôles du groupe qui le donnent aussi, quel que soit leur rang. V0 : « Dev », le rôle d'Ironix (CLAUDE.md).
-	OwnerRoles = { "Dev" } :: { string },
-	-- Owner : comptes hors groupe (aucun en V0).
-	OwnerUserIds = {} :: { number },
+	-- Owner : ces comptes seulement (Cantin, 11/12) : 296770611 (IRONIX01) et 5011925897 (charmentvideo, Clément).
+	-- Les mêmes que Config/Admin.UserIds aujourd'hui, mais une liste à part : un futur admin n'est pas Owner pour autant.
+	OwnerUserIds = { 296770611, 5011925897 } :: { number },
 	-- Tester : rôle « Beta Tester » du groupe (L-155, créé par Clément).
 	TesterRoles = { "Beta Tester" } :: { string },
 	TesterUserIds = {} :: { number },
-	-- OG : à décider par Cantin (question L-741) ; vide = personne ne l'a.
+	-- OG : comptes ajoutés à la main (aucun) ; la règle de la première semaine passe par les clés ci-dessous.
 	OGUserIds = {} :: { number },
+	-- OG (Cantin, 11/12) : clés ConfigService (Creator Hub > le jeu > Configs, type nombre, secondes unix UTC), relues par
+	-- le serveur toutes les OGRefreshSeconds s (sans republier). OGEndKey : fin de la fenêtre, le samedi 16 h de Paris
+	-- qui suit la sortie ; absente, 0, négative ou illisible : personne ne gagne OG. OGStartKey (facultative, V0) : début
+	-- de la fenêtre, la sortie ; absente ou 0 : fin − OGWindowSeconds (une semaine). V0 (Cantin, 11/12) : seul un profil
+	-- CRÉÉ dans la fenêtre gagne OG (un compte déjà venu avant, testeurs compris, ne le gagne pas en se connectant).
+	OGEndKey = "OG_EndUnix",
+	OGStartKey = "OG_StartUnix",
+	OGWindowSeconds = 7 * 86400,
+	OGRefreshSeconds = 60,
 	-- En Studio, tout le monde possède tous les titres (comme Config/Admin.StudioEveryone).
 	StudioGrantAll = true,
 	-- Lecture du groupe à l'arrivée (GroupService:GetGroupsAsync) : essais au plus, et attente (s) entre deux. V0.
@@ -96,13 +109,25 @@ local function ownsTitle(id: string, info: Info): boolean
 		return true
 	end
 	if id == "Owner" then
-		return info.Rank >= Titles.OwnerMinRank or hasRole(Titles.OwnerRoles, info.Role) or has(Titles.OwnerUserIds, info.UserId)
+		return has(Titles.OwnerUserIds, info.UserId)
 	elseif id == "Tester" then
 		return hasRole(Titles.TesterRoles, info.Role) or has(Titles.TesterUserIds, info.UserId)
 	elseif id == "OG" then
-		return has(Titles.OGUserIds, info.UserId)
+		return info.OG == true or has(Titles.OGUserIds, info.UserId)
 	end
 	return false
+end
+
+local function isNumber(value: any): boolean
+	return type(value) == "number" and value == value and value > -math.huge and value < math.huge
+end
+
+function Titles.EarnsOG(createdAt: any, startUnix: any, endUnix: any): boolean
+	if not isNumber(createdAt) or not isNumber(endUnix) or createdAt <= 0 or endUnix <= 0 then
+		return false
+	end
+	local start = if isNumber(startUnix) and startUnix > 0 then startUnix else endUnix - Titles.OGWindowSeconds
+	return createdAt >= start and createdAt < endUnix
 end
 
 function Titles.Owned(info: Info): { string }
