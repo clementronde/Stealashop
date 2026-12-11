@@ -1,6 +1,7 @@
 -- Banc a705 : scénarios (PART, posé par run.sh ; harnais du banc a590). L-705 : passant pirate de la zone 2, sans caddie.
 --   off      : jeu PROD (IsDev faux) : rien n'est créé, ni zone 1 ni zone 2
 --   on       : jeu DEV : zone 1 comme avant (3 avec caddie) et zone 2 : 3 passants SANS caddie, balade, Look, Flee, pas de Shout
+--   noshout  : PasserbyShoutOnBreakDev coupé : à la casse le pirate s'enfuit comme avant (Flee), jamais Shout
 --   cut      : PassersbyZ2Dev coupé : seule la zone 1 a ses passants, comme avant
 --   nomodel  : NPC_Passerby_Z2_01 absent : pas de passant en zone 2, zone 1 intacte, aucun avertissement
 --   noprops  : Assets/Passersby/Props absent : la zone 2 marche, la zone 1 (qui veut son caddie) n'a personne, aucun avertissement
@@ -64,6 +65,19 @@ elseif PART == "cut" then
 	check("cut : zone 1 comme avant (3 avec caddie)", #z1 == 3 and z1[1].Cart ~= nil, #z1)
 	check("cut : aucun passant en zone 2", #z2 == 0, #z2)
 	check("cut : aucun avertissement", #warnings() == 0, warnings()[1])
+elseif PART == "noshout" then
+	local ms = {}
+	for i, s in z2 do
+		ms[i] = s.Model
+		track(s.Model)
+	end
+	advance(1)
+	local r1 = rootOf(ms[1])
+	r1.CFrame = CFrame.lookAt(vec3(510, 3.192, 0), vec3(520, 3.192, 0))
+	ms[1].Humanoid._goal = nil
+	advance(0.3)
+	BROKEN({ WindowId = storeB.Name, Kind = "NPC", Model = storeB, Breaker = { Name = "Ada" }, ImpactPoint = storeB.Window.Position })
+	check("noshout : casse, le pirate s'enfuit (Flee), sans Shout", stateOf(ms[1]).Mode == "Flee" and playing(ms[1], "Flee") and not playing(ms[1], "Shout"))
 elseif PART == "nomodel" then
 	check("nomodel : zone 1 comme avant", #z1 == 3, #z1)
 	check("nomodel : pas de passant en zone 2", #z2 == 0, #z2)
@@ -113,14 +127,24 @@ else
 	advance(0.3)
 	HIT({ Name = "Ada" }, storeB.Name, "NPC", storeB, 1)
 	check("coup (zone 2) : n°1 regarde (Look)", stateOf(ms[1]).Mode == "Look" and playing(ms[1], "Look") and not playing(ms[1], "Shout"))
-	-- Casse : Flee, jamais Shout.
+	-- Casse proche : il crie (Shout), s'arrête, se tourne vers la vitrine, puis reprend sa balade.
 	advance(PassCfg.LookTime + 1)
 	r1.CFrame = CFrame.lookAt(vec3(510, 3.192, 0), vec3(520, 3.192, 0))
 	ms[1].Humanoid._goal = nil
+	rootOf(ms[2]).CFrame = CFrame.lookAt(vec3(575, 3.192, 0), vec3(585, 3.192, 0)) -- loin de la vitrine (70 studs)
+	ms[2].Humanoid._goal = nil
 	advance(0.3)
 	BROKEN({ WindowId = storeB.Name, Kind = "NPC", Model = storeB, Breaker = { Name = "Ada" }, ImpactPoint = storeB.Window.Position })
 	local st = stateOf(ms[1])
-	check("casse (zone 2) : n°1 s'enfuit (Flee), sans Shout", st.Mode == "Flee" and playing(ms[1], "Flee") and not playing(ms[1], "Shout"))
+	check("casse (zone 2) : n°1 crie (Shout), sans Flee ni Walk", st.Mode == "Shout" and playing(ms[1], "Shout") and not playing(ms[1], "Flee") and not playing(ms[1], "Walk"))
+	check("casse (zone 2) : la durée est ShoutTime (V0 Config)", PassCfg.ShoutTime > 0 and PassCfg.ShoutHearDistance > 0)
+	-- Un coup pendant le cri ne le dérange pas.
+	HIT({ Name = "Ada" }, storeB.Name, "NPC", storeB, 1)
+	check("cri : un coup ne le fait pas regarder (Look)", stateOf(ms[1]).Mode == "Shout" and not playing(ms[1], "Look"))
+	-- Un pirate loin (hors ShoutHearDistance) ne crie pas.
+	check("casse loin : le pirate n°2 (70 studs) ne crie pas", stateOf(ms[2]).Mode ~= "Shout" and not playing(ms[2], "Shout"))
+	advance(PassCfg.ShoutTime + 0.5)
+	check("cri fini : il reprend sa balade (Walk, plus de Shout)", stateOf(ms[1]).Mode ~= "Shout" and not playing(ms[1], "Shout") and (playing(ms[1], "Walk") or stateOf(ms[1]).Mode == "Pause"))
 	-- Le bruit d'une vitrine de la zone 2 ne touche pas la zone 1 (trop loin).
 	for _, s in service.GetState() do
 		if s.Zone == 1 then

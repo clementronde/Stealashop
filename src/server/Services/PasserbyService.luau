@@ -30,6 +30,9 @@
 --      circuit, dans le sens qui l'éloigne de la vitrine (Flee, sinon Walk accélérée), à FleeSpeed, jusqu'à
 --      FleeDistance studs de la vitrine ou FleeMaxTime s, puis reprend sa balade dans ce sens. Les coups ne
 --      l'arrêtent pas pendant sa fuite.
+--   4b. Passant pirate (ZoneSpec.Shout, Features.PasserbyShoutOnBreak) : à la casse il ne fuit pas, il s'arrête, se tourne
+--      vers la vitrine et crie (Shout, avec son son au marqueur) ShoutTime s, puis reprend sa balade ; Shout absente :
+--      il s'enfuit comme avant.
 --   5. Nuit (comme les témoins, L-117 point 2) : retiré du jeu (Parent = nil) à la tombée de la nuit, remis où il était
 --      à l'aube (NightCycleService.OnPhaseChanged / IsNight ; absent : présent la nuit).
 --   6. Collisions (comme les témoins) : ses pièces et celles de son caddie passent dans le groupe Witness.Avoid.Group
@@ -76,9 +79,17 @@ local NpcAvoid = (function(): any
 	return if ok and type(result) == "table" then result else nil
 end)() :: any
 
+-- Shared/Anim/MarkerSounds (sons des marqueurs) ; absent : pas de son.
+local MarkerSounds: any = (function(): any
+	local ok, result = pcall(function(): any
+		return require(Shared.Anim.MarkerSounds)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)()
+
 type AnimPlayerT = AnimPlayer.AnimPlayer
 
-export type Mode = "Walk" | "Pause" | "Look" | "Flee"
+export type Mode = "Walk" | "Pause" | "Look" | "Flee" | "Shout"
 
 export type State = {
 	Model: Model,
@@ -109,6 +120,8 @@ type Npc = {
 	progressAt: number,
 	pauseUntil: number,
 	lookUntil: number,
+	shout: boolean, -- sa zone crie à la casse (ZoneSpec.Shout, L-705) : le pirate
+	shoutUntil: number,
 	fleeFrom: Vector3, -- la vitrine cassée
 	fleeUntil: number,
 	turning: boolean,
@@ -125,6 +138,7 @@ local PATHS_NAME = "WitnessPaths"
 local PATH_POINT_PATTERN = "^WitnessPath_(%d+)$"
 local ANIM_LABEL = "Passant"
 local WELD_NAME = "PasserbyCartWeld"
+local ShoutMarker = "Shout"
 
 -- États du Humanoid inutiles à un passant (comme les témoins) : il ne tombe pas quand on le bouscule.
 local DISABLED_STATES = {
@@ -187,6 +201,13 @@ function PasserbyService.IsZoneEnabled(spec: Passerby.ZoneSpec): boolean
 	end
 	local features: any = Features
 	return features[name] == true or (features[name .. "Dev"] == true and ProductIds.IsDev == true)
+end
+
+-- Décision de Cantin (11/12) : à la casse, le passant pirate (zone avec Shout) crie au lieu de fuir. Features.
+-- PasserbyShoutOnBreak, ou PasserbyShoutOnBreakDev dans le jeu DEV et TEST. Coupé : il s'enfuit comme avant.
+function PasserbyService.IsShoutOnBreak(): boolean
+	local features: any = Features
+	return features.PasserbyShoutOnBreak == true or (features.PasserbyShoutOnBreakDev == true and ProductIds.IsDev == true)
 end
 
 -- Circuit ----------------------------------------------------------------------------------------
@@ -426,8 +447,8 @@ local function stopLook(n: Npc)
 end
 
 local function startLook(n: Npc, window: Vector3, now: number)
-	if n.mode == "Flee" then
-		return -- il s'enfuit : il ne s'arrête pas
+	if n.mode == "Flee" or n.mode == "Shout" then
+		return -- il s'enfuit ou il crie : un coup ne le dérange pas
 	end
 	if n.mode ~= "Look" then
 		stopMoving(n)
@@ -438,9 +459,16 @@ local function startLook(n: Npc, window: Vector3, now: number)
 	turnToward(n, window, now)
 end
 
+local function stopShout(n: Npc)
+	n.anims:Stop("Shout")
+	n.turning = false
+end
+
 local function startFlee(n: Npc, window: Vector3, now: number)
 	if n.mode == "Look" then
 		stopLook(n)
+	elseif n.mode == "Shout" then
+		stopShout(n)
 	end
 	n.turning = false
 	local count = #n.path
@@ -470,9 +498,42 @@ local function startFlee(n: Npc, window: Vector3, now: number)
 	log(`{n.label} s'enfuit avec son caddie`)
 end
 
+-- Vitrine cassée, passant pirate : il s'arrête, se tourne vers la vitrine et crie (Shout) ShoutTime s, puis reprend sa
+-- balade. Animation Shout absente : il s'enfuit comme avant (startFlee). Chaque casse relance la durée.
+local function startShout(n: Npc, window: Vector3, now: number)
+	if n.mode == "Flee" then
+		return
+	end
+	if n.mode == "Shout" then
+		n.shoutUntil = now + Passerby.ShoutTime
+		return
+	end
+	local wasLook = n.mode == "Look"
+	if wasLook then
+		stopLook(n)
+	end
+	stopMoving(n)
+	if n.anims:Play("Shout") == nil then
+		startFlee(n, window, now) -- Shout pas livrée : rien de nouveau, la fuite d'avant
+		return
+	end
+	n.mode = "Shout"
+	n.shoutUntil = now + Passerby.ShoutTime
+	turnToward(n, window, now)
+	log(`{n.label} crie vers la vitrine cassée`)
+end
+
 -- Boucle -----------------------------------------------------------------------------------------
 
 local function update(n: Npc, now: number)
+	if n.mode == "Shout" then
+		if now >= n.shoutUntil then
+			stopShout(n)
+			n.mode = "Walk"
+			resetProgress(n, now)
+		end
+		return
+	end
 	if n.mode == "Look" then
 		if now >= n.lookUntil then
 			stopLook(n)
@@ -544,6 +605,8 @@ local function setNight(night: boolean)
 		if night and n.hiddenParent == nil and n.model.Parent ~= nil then
 			if n.mode == "Look" then
 				stopLook(n)
+			elseif n.mode == "Shout" then
+				stopShout(n)
 			end
 			n.turning = false
 			stopMoving(n)
@@ -762,6 +825,8 @@ local function spawnZone(spec: Passerby.ZoneSpec, models: Instance, props: Insta
 				progressAt = now,
 				pauseUntil = 0,
 				lookUntil = 0,
+				shout = spec.Shout == true,
+				shoutUntil = 0,
 				fleeFrom = root.Position,
 				fleeUntil = 0,
 				turning = false,
@@ -771,6 +836,15 @@ local function spawnZone(spec: Passerby.ZoneSpec, models: Instance, props: Insta
 				hiddenParent = nil,
 			}
 			n.anims:Play("Idle")
+			if n.shout then
+				-- Marqueur Shout (images 8 et 28) : un son posé sur le passant ; MarkerSounds.find, absent = muet.
+				n.anims:OnMarker("Shout", ShoutMarker, function()
+					local sound = if MarkerSounds then MarkerSounds.find(Passerby.ShoutSound) else nil
+					if sound then
+						MarkerSounds.playSound(sound, n.root)
+					end
+				end)
+			end
 			table.insert(npcs, n)
 			made += 1
 		end) :: any)
@@ -845,8 +919,14 @@ function PasserbyService.Start()
 		end
 		local window = windowPosition(info.Model)
 		local now = os.clock()
+		local shoutOn = PasserbyService.IsShoutOnBreak()
 		for _, n in npcs do
-			if n.hiddenParent == nil and flat(n.root.Position - window).Magnitude <= Passerby.FleeHearDistance then
+			if n.hiddenParent == nil and n.shout and shoutOn and flat(n.root.Position - window).Magnitude <= Passerby.ShoutHearDistance then
+				local ok, err = pcall(startShout :: any, n, window, now)
+				if not ok then
+					warnOnce(`shout:{n.label}`, `{n.label} : {err}`)
+				end
+			elseif n.hiddenParent == nil and not (n.shout and shoutOn) and flat(n.root.Position - window).Magnitude <= Passerby.FleeHearDistance then
 				local ok, err = pcall(startFlee :: any, n, window, now)
 				if not ok then
 					warnOnce(`flee:{n.label}`, `{n.label} : {err}`)

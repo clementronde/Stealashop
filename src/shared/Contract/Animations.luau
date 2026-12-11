@@ -221,6 +221,9 @@ Animations.Passerby = {
 	{ Name = "Walk", Loop = true, Priority = "Movement" },
 	{ Name = "Look", Loop = true, Priority = "Action" },
 	{ Name = "Flee", Loop = true, Priority = "Movement" },
+	-- Facultative (passant pirate de la zone 2, L-705 ; Cantin, 11/12) : il crie vers la vitrine cassée, marqueur Shout aux
+	-- images 8 et 28 (son). Absente : le passant s'enfuit comme avant, sans erreur.
+	{ Name = "Shout", Loop = true, Priority = "Action", Marker = "Shout" },
 } :: { Anim }
 
 -- Animations du joueur sorties du contrat : le code ne les lit plus. Laissées dans le dossier de Clément, le
