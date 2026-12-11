@@ -18,6 +18,7 @@
 --                                                    règle (autre offre, ou interrupteur coupé)
 --   ServerLuckStairs.Missing(key, running) -> number?  le facteur qui manque (Need) si `running` (facteur en cours, nil
 --                                                    = aucun) ne l'atteint pas ; nil : achat permis
+--   ServerLuckStairs.HideNext(key, running) -> boolean  carte à cacher (palier manquant et ServerLuckHideNext[Dev] allumé)
 --   ServerLuckStairs.Running() -> number?            facteur en cours d'après l'attribut du Workspace (client)
 
 local Workspace = game:GetService("Workspace")
@@ -58,6 +59,15 @@ function ServerLuckStairs.Missing(key: any, running: any): number?
 	end
 	local now = if finite(running) then running else 0
 	return if now >= need then nil else need
+end
+
+-- Features.ServerLuckHideNext (partout) ou ServerLuckHideNextDev (jeu DEV) : Cantin 11/12, la carte de l'offre `key` (×4,
+-- ×8) n'est pas montrée tant que son palier (Missing) ne tourne pas ; il faut aussi que l'escalier soit allumé.
+function ServerLuckStairs.HideNext(key: any, running: any): boolean
+	if Features.ServerLuckHideNext ~= true and not (Features.ServerLuckHideNextDev == true and isDev) then
+		return false
+	end
+	return ServerLuckStairs.Missing(key, running) ~= nil
 end
 
 function ServerLuckStairs.Running(): number?

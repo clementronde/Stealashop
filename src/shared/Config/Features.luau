@@ -738,6 +738,13 @@ local Features = {
 	ServerLuckStairs = true,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ServerLuckStairsDev = true,
+	-- Cantin 11/12 (jeu public) : « ×4 et ×8 pas dispo tant que le ×2 pas acheté, donc pas visibles » : la carte ×4 n'est pas
+	-- montrée tant qu'aucun ×2 ne tourne sur le serveur, la carte ×8 tant qu'aucun ×4 ne tourne (même règle que
+	-- ServerLuckStairs, qui doit être allumé aussi ; RobuxShopController). Éteint en PROD (décision C2 : pas encore de test
+	-- humain) ; false = carte grisée « Needs ×N » comme avant.
+	ServerLuckHideNext = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ServerLuckHideNextDev = true,
 	-- a462 (L-356 Q4, réponse de Clément du 24/11 à L-281) : pendant les coups de l'ouverture de la caisse exclusive, le
 	-- colis monte d'une rareté à chaque action jusqu'à celle tirée par le serveur (MonetizationService, UnboxPlan.draw), et
 	-- le colis montré (caisse, colis de rayon amélioré) prend le modèle BOX_<Rareté> de Clément de sa rareté
