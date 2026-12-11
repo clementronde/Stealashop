@@ -4541,6 +4541,16 @@ StoreHeistService.StealthStep = function()
 	end
 end
 
+-- Cantin 11/12 (coup refusé sans impact, Features.RefusedHitNoFx / …Dev) : Heist/HeistStores publie à chaque pas les
+-- magasins du braquage en cours de chaque joueur (même règle qu'otherHeist), lus par son client. Absent (faux arbre d'un
+-- banc) : rien.
+StoreHeistService.HeistStores = (function(): any
+	local ok, module = pcall(function(): any
+		return require(script.Parent.Heist.HeistStores) :: any
+	end)
+	return if ok and type(module) == "table" and type(module.Publish) == "function" then module else nil
+end)()
+
 local function step()
 	local now = os.clock()
 	stepReveals() -- vague 62
@@ -4588,6 +4598,10 @@ local function step()
 		end
 	end
 	StoreHeistService.StealthStep() -- L-616
+	local heistStores = StoreHeistService.HeistStores -- Cantin 11/12
+	if heistStores then
+		pcall(heistStores.Publish, stores, CarryService.GetPayload)
+	end
 end
 
 local function onBroken(info: WindowService.BreakInfo)

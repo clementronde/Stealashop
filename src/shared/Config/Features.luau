@@ -2450,6 +2450,13 @@ local Features = {
 	AdminAnnounce = true,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AdminAnnounceDev = true,
+	-- Cantin (11/12, jeu public) : un coup de l'outil de casse que le serveur va refuser avec un message (« greedy » : un
+	-- seul braquage à la fois, une vitrine à la fois, zone safe, interdiction de voler une boutique « rob again in 60s »,
+	-- boutique verrouillée) ne joue pas d'impact : le geste reste, ni son du marqueur Impact, ni arrêt sur image, ni retour
+	-- de verre local. Le client le sait d'avance (Shared/RefusedHit, attributs HeistStores et StartedWindow publiés par le
+	-- serveur) ; le message du serveur reste. Lu à chaque coup. Interrupteur PROD : false (règle C2) ; false = comme avant.
+	RefusedHitNoFx = false,
+	RefusedHitNoFxDev = true,
 }
 
 export type Features = typeof(Features)
