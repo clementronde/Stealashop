@@ -2068,6 +2068,13 @@ local Features = {
 	StoreSpeedCap = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	StoreSpeedCapDev = true,
+	-- L-755 point 2 (Clément 11/12 : « ça ressemble à une latence », V0 de Cantin) : la règle ci-dessus est gardée, mais la
+	-- vitesse du joueur passe de celle du couloir à celle du magasin (et inversement à la sortie) en
+	-- Balance.StoreSpeedCap.EaseSeconds (0,3 s) au lieu de tomber d'un coup (StatsService). Lu à chaque contrôle. Éteint en
+	-- PROD (décision C2) ; false = saut net, comme avant, exactement.
+	StoreSpeedEase = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	StoreSpeedEaseDev = true,
 	-- L-656 (Clément 08/12, V0 de Cantin du 09/12 ; T-634) : un témoin NPC_Witness_* dont le dossier Animations n'a pas
 	-- d'objet CallPolice (le pingouin de Noël de la zone 3, rig non R15 avec Idle et Walk seulement) est un « passant
 	-- seulement » : WitnessService le fait se balader sur les WitnessPaths de sa zone (Idle, Walk), sans « ? », sans

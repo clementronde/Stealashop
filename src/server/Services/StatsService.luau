@@ -140,7 +140,15 @@ local safeRule: SafeZoneRule? = nil -- posé par Init
 -- dans la zone safe (même calcul, Refresh). Interrupteur lu à chaque contrôle : coupé, plus personne n'est « dans un
 -- magasin » au contrôle suivant (vitesse rendue). nil : Shared/StoreZone, Config/Features ou les réglages manquent
 -- (require protégés : faux arbres des bancs), comme avant.
-type StoreRule = { walkSpeed: number, interval: number, contains: (Player) -> boolean, on: () -> boolean }
+-- L-755 point 2 (Cantin 11/12, Features.StoreSpeedEase) : easeOn lit l'interrupteur, easeSeconds = Balance.StoreSpeedCap.EaseSeconds (0 : pas de rampe).
+type StoreRule = {
+	walkSpeed: number,
+	interval: number,
+	contains: (Player) -> boolean,
+	on: () -> boolean,
+	easeOn: () -> boolean,
+	easeSeconds: number,
+}
 local function loadStoreRule(): StoreRule?
 	local ok, rule = pcall(function(): StoreRule?
 		local Shared = ReplicatedStorage:FindFirstChild("Shared")
@@ -173,12 +181,21 @@ local function loadStoreRule(): StoreRule?
 			on = function(): boolean
 				return features.StoreSpeedCap == true or (isDev and features.StoreSpeedCapDev == true)
 			end,
+			easeOn = function(): boolean
+				return features.StoreSpeedEase == true or (isDev and features.StoreSpeedEaseDev == true)
+			end,
+			easeSeconds = if isFiniteNonNegative((Balance :: any).StoreSpeedCap.EaseSeconds)
+				then (Balance :: any).StoreSpeedCap.EaseSeconds
+				else 0,
 		}
 	end)
 	return if ok then rule else nil
 end
 local storeRule: StoreRule? = nil -- posé par Init
 local inStore: { [Player]: boolean } = {} -- dans un magasin PNJ au dernier contrôle (interrupteur allumé)
+-- L-755 point 2 (Features.StoreSpeedEase) : rampe de la vitesse à l'entrée ou à la sortie d'un magasin PNJ : de la vitesse
+-- d'avant (from) à la cible, sur duration s (elapsed, en s de Heartbeat). Seul le passage du magasin la lance.
+local easing: { [Player]: { from: number, elapsed: number, duration: number } } = {}
 
 function StatsService.GetTrailMultiplier(_player: Player): number
 	return 1
@@ -251,6 +268,16 @@ function StatsService.Refresh(player: Player)
 					value = 0 -- étourdi ou à l'entraînement : immobile quand même
 				end
 			end
+		end
+	end
+	-- L-755 point 2 : rampe en cours (entrée ou sortie d'un magasin) ; un joueur immobilisé (étourdi, tapis) n'est jamais ralenti en douceur.
+	local ramp = easing[player]
+	if ramp ~= nil then
+		local t = if ramp.duration > 0 then math.min(1, ramp.elapsed / ramp.duration) else 1
+		if t >= 1 then
+			easing[player] = nil
+		elseif value > 0 then
+			value = ramp.from + (value - ramp.from) * t
 		end
 	end
 	applied[player] = value
@@ -369,6 +396,14 @@ local function checkSafeZones()
 				now = ok and inside == true
 			end
 			if (inStore[player] == true) ~= now then
+				-- L-755 point 2 : la vitesse d'avant sert de départ à la rampe (pas si la zone safe change aussi : saut net).
+				if not changed and shop.easeSeconds > 0 then
+					local okEase, easeOn = pcall(shop.easeOn)
+					local before = applied[player]
+					if okEase and easeOn == true and before ~= nil then
+						easing[player] = { from = before, elapsed = 0, duration = shop.easeSeconds }
+					end
+				end
 				if now then
 					inStore[player] = true
 				else
@@ -438,6 +473,7 @@ local function onPlayerRemoving(player: Player)
 	fixedSafeSpeeds[player] = nil
 	inSafeZone[player] = nil
 	inStore[player] = nil
+	easing[player] = nil
 	applied[player] = nil
 	local guard = guards[player]
 	if guard then
@@ -471,6 +507,16 @@ function StatsService.Init()
 			end)
 		end)
 	end
+
+	-- L-755 point 2 : la rampe avance à chaque image (protégé : faux RunService des bancs).
+	pcall(function()
+		RunService.Heartbeat:Connect(function(dt: number)
+			for player, ramp in easing do
+				ramp.elapsed += dt
+				StatsService.Refresh(player)
+			end
+		end)
+	end)
 
 	DataService.OnProfileLoaded(function(player: Player)
 		local data = DataService.Get(player)
