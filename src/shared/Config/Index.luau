@@ -135,6 +135,14 @@ local ZONE_REWARDS: { [number]: ZoneReward } = {
 	{ Item = { Kind = "Aura", Id = "Galaxy" } },
 	{ Item = { Kind = "Trail", Id = "Hyperspace" } },
 }
+-- L-771 (12/12), V0 : zone 7 « Japan » (Features.Zone7, seulement si elle est allumée) : pas de zone suivante à viser, la
+-- meilleure traînée (Void, BlackHole, Features.Trails21) ; sans elle, l'aura Royal (kit des zones 6 et 7).
+if ZONE_COUNT >= 7 then
+	local void = Cosmetics.ById.BlackHole
+	ZONE_REWARDS[7] = if void ~= nil and void.Kind == "Trail"
+		then { Item = { Kind = "Trail", Id = "BlackHole" } }
+		else { Item = { Kind = "Aura", Id = "Royal" } }
+end
 for zone = 1, ZONE_COUNT do
 	local reward = ZONE_REWARDS[zone]
 	assert(reward ~= nil, `Config.Index : pas de récompense pour la zone {zone}`)

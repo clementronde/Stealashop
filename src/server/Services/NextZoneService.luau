@@ -16,6 +16,9 @@ local ProductIds = require(Shared:WaitForChild("Config"):WaitForChild("ProductId
 local Settings = require(Shared:WaitForChild("Config"):WaitForChild("NextZone")) :: any
 local Codes = require(Shared:WaitForChild("Config"):WaitForChild("Codes")) :: any
 
+local MAP_END_TAG = "MapEnd" -- L-771 : Contract/Tags
+local MAP_END_STASH = "MapEndsOff" -- L-771 : dossier de ServerStorage des fins rangées
+
 local NextZoneService = {}
 NextZoneService.Priority = 150
 
@@ -61,7 +64,51 @@ function NextZoneService.Refresh()
 	Workspace:SetAttribute(Settings.UnixAttribute, NextZoneService.ReadUnix())
 end
 
+-- L-771 (12/12, zone 7 « Japan ») : fin du couloir. Chaque fin (tag MapEnd, Contract/Tags : un Model ou un Folder avec
+-- NextZoneWall, Collision_Fin et le décor qui ferme la rue, attribut Zone = la zone qu'il ferme) reste dans la map si elle
+-- ferme la dernière zone allumée (#Config/Zones : 6, 7 avec Features.Zone7) ; les autres sont rangées dans ServerStorage
+-- (dossier MapEndsOff, recréé à chaque serveur), avec tout ce qu'elles contiennent : la zone 7 allumée, le mur de la zone 6
+-- s'ouvre et NextZoneController trouve le mur de la zone 7 (le seul NextZoneWall resté dans la map). Une fin sans Zone
+-- lisible reste en place (le ContractChecker la signale). Aucune fin taguée : rien ne change (comme avant).
+-- Rend le nombre de fins rangées. Modules et services chargés ici (bancs à faux arbre réduit : Start les protège).
+function NextZoneService.ApplyMapEnds(lastZone: number?): number
+	local CollectionService = game:GetService("CollectionService")
+	local ServerStorage = game:GetService("ServerStorage")
+	local Zones = require(Shared:WaitForChild("Config"):WaitForChild("Zones")) :: any
+	local Attributes = require(Shared:WaitForChild("Contract"):WaitForChild("Attributes")) :: any
+	local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find")) :: any
+	local last = lastZone or #Zones
+	local stash: Instance? = nil
+	local moved = 0
+	for _, instance in CollectionService:GetTagged(MAP_END_TAG) do
+		if not Find.inMap(instance) then
+			continue
+		end
+		local zone = instance:GetAttribute(Attributes.Zone.Name)
+		if type(zone) ~= "number" or zone % 1 ~= 0 or zone == last then
+			continue
+		end
+		if stash == nil then
+			local existing = ServerStorage:FindFirstChild(MAP_END_STASH)
+			if existing == nil then
+				local folder = Instance.new("Folder")
+				folder.Name = MAP_END_STASH
+				folder.Parent = ServerStorage
+				existing = folder
+			end
+			stash = existing
+		end
+		instance.Parent = stash
+		moved += 1
+	end
+	return moved
+end
+
 function NextZoneService.Start()
+	local ok, err = pcall(NextZoneService.ApplyMapEnds, nil)
+	if not ok then
+		warn(`[NextZoneService] fins du couloir (MapEnd) : {err}`)
+	end
 	task.spawn(function()
 		while true do
 			local ok, err = pcall(NextZoneService.Refresh)

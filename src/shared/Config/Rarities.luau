@@ -28,23 +28,26 @@ end)()
 -- a497 : catalogue d'objets actif, même règle que Config/Items (qui vérifie qu'ils s'accordent) : v3 avec Features.ItemsV3
 -- (partout) ou Features.ItemsV3Dev dans le jeu DEV (ProductIds.IsDev) ; sans ces modules (bancs) : v2. Les raretés des
 -- zones 1 et 2 suivent le catalogue (ZONE_ODDS_V3, plus bas).
-local CATALOG_V3: boolean = (function(): boolean
-	local function optional(name: string): any
-		local found, module = pcall(function(): any
-			return script.Parent:FindFirstChild(name)
-		end)
-		if found and module ~= nil then
-			local ok, result = pcall(require, module :: any)
-			if ok and type(result) == "table" then
-				return result
-			end
+local function optional(name: string): any
+	local found, module = pcall(function(): any
+		return script.Parent:FindFirstChild(name)
+	end)
+	if found and module ~= nil then
+		local ok, result = pcall(require, module :: any)
+		if ok and type(result) == "table" then
+			return result
 		end
-		return {}
 	end
-	local features: any = optional("Features")
-	local productIds: any = optional("ProductIds")
-	return features.ItemsV3 == true or (features.ItemsV3Dev == true and productIds.IsDev == true)
-end)()
+	return {}
+end
+local FEATURES: any = optional("Features")
+local PRODUCT_IDS: any = optional("ProductIds")
+local CATALOG_V3: boolean = FEATURES.ItemsV3 == true or (FEATURES.ItemsV3Dev == true and PRODUCT_IDS.IsDev == true)
+-- L-771 (12/12) : zone 7 « Japan », avec le catalogue v3 seulement (ses objets n'existent qu'en v3) : Features.Zone7
+-- (partout) ou Zone7Dev dans le jeu DEV (ProductIds.IsDev). Seule source de la décision : Config/Zones et Config/Items
+-- ajoutent la zone 7 si et seulement si ZoneOdds[7] existe (aucun champ de plus dans ce module). Sans ces modules
+-- (bancs) : éteinte.
+local ZONE7: boolean = CATALOG_V3 and (FEATURES.Zone7 == true or (FEATURES.Zone7Dev == true and PRODUCT_IDS.IsDev == true))
 
 export type RarityId = "Common" | "Uncommon" | "Rare" | "Epic" | "Legendary" | "Mythic" | "Secret" | "Divine"
 
@@ -282,6 +285,14 @@ if CATALOG_V3 then
 	-- L-648 puis Cantin 09/12 : la zone 2 (port pirate) garde exactement les chances de l'ancienne zone 2, sans Épique
 	-- (la V0 du 08/12, Rare 1,1 et Épique 0,1 pour le Kraken, est abandonnée ; le Kraken passe Rare, Config/Items).
 	ZONE_ODDS[2] = { Common = 74, Uncommon = 24.8, Rare = 1.2 }
+end
+-- L-771 (12/12), V0 : zone 7 « Japan » = la ligne de la zone 6 décalée d'un cran de rareté, comme la zone 5 l'est de la
+-- zone 4 (Épique, Légendaire et Mythique prennent les 38,9 / 36,4 / 24,235 % de Rare, Épique et Légendaire en zone 6) ;
+-- le Secret, nouveau haut de la zone, prend les 0,465 % du haut de la zone 6 (Mythique 0,42 + Secret 0,045). Pas de Rare :
+-- les 12 objets de Clément sont 4 Épiques, 4 Légendaires, 3 Mythiques et le gros lot, Secret (Config/Items). Revenu moyen
+-- d'un colis ≈ × 100 de la zone 6, comme d'une zone à la suivante avant (× 100 à × 250).
+if ZONE7 then
+	ZONE_ODDS[7] = { Epic = 38.9, Legendary = 36.4, Mythic = 24.235, Secret = 0.465 }
 end
 
 -- [zone] = raretés de la zone, de la plus basse à la plus haute (List) ; [zone][RarityId] = true.

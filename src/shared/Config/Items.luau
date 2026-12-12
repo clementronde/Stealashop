@@ -1069,10 +1069,50 @@ if PREHISTO_GREECE then
 	LAYOUT_V3[6] = themedZone(GREECE_V3, LAYOUT_V3[6])
 end
 
+-- L-771 (Clément, feu vert de Cantin le 12/12) : 12 objets du Japon pour la zone 7, derrière Features.Zone7 (Zone7Dev dans
+-- le jeu DEV), avec le catalogue v3 seulement : la zone 7 existe si et seulement si Config/Rarities.ZoneOdds[7] existe
+-- (Épique, Légendaire, Mythique, Secret ; pas de Rare). ItemId, noms (MAP-031) et ordre de Clément (dans chaque rareté, du
+-- moins cher au plus cher ; 4 / 4 / 3 / 1, L-643). Raretés : celles de Clément, qui tombent juste sur les raretés de la
+-- zone (rien à faire descendre, contrairement aux zones 3 à 6 de L-710). Le gros lot (Renard à neuf queues), V0 : un
+-- Secret, rangé avec les Secrets (Items.Secrets, tirés toutes zones : il peut aussi sortir d'un Secret de la zone 6, à
+-- côté des Toilettes en or ; revenu d'un Secret au rang 2). Un Secret propre à la zone demanderait de changer Items.Pick,
+-- ItemOdds et l'Index. Catégorie « Japan » : V0 du code. Modèles ITM_Z7_ pas encore livrés : bloc V0 à la couleur de la
+-- rareté (DisplayService).
+local ZONE7: boolean = Rarities.ZoneOdds[7] ~= nil
+assert(V3 or not ZONE7, "Config.Items : zone 7 (Rarities.ZoneOdds[7]) sans le catalogue v3")
+local JAPAN_V3: CategoryEntry = {
+	Id = "Japan",
+	Name = "Japan",
+	Items = {
+		{ Id = "Z7_Eventail", Name = "Folding Fan", Rarity = "Epic" },
+		{ Id = "Z7_BolDeRamen", Name = "Ramen Bowl", Rarity = "Epic" },
+		{ Id = "Z7_Shuriken", Name = "Shuriken", Rarity = "Epic" },
+		{ Id = "Z7_ChatPorteBonheur", Name = "Lucky Cat", Rarity = "Epic" },
+		{ Id = "Z7_MasqueDOni", Name = "Oni Mask", Rarity = "Legendary" },
+		{ Id = "Z7_BonsaiCerisier", Name = "Cherry Blossom Bonsai", Rarity = "Legendary" },
+		{ Id = "Z7_CarpeKoi", Name = "Koi Carp", Rarity = "Legendary" },
+		{ Id = "Z7_Katana", Name = "Katana", Rarity = "Legendary" },
+		{ Id = "Z7_ArmureDeSamourai", Name = "Samurai Armor", Rarity = "Mythic" },
+		{ Id = "Z7_TempleMiniature", Name = "Miniature Temple", Rarity = "Mythic" },
+		{ Id = "Z7_DragonJaponais", Name = "Eastern Dragon", Rarity = "Mythic" },
+	},
+}
+local JAPAN_SECRET: Entry = { Id = "Z7_RenardANeufQueues", Name = "Nine-Tailed Fox", Rarity = "Secret" } -- gros lot
+if ZONE7 then
+	CATALOG_V3[7] = { JAPAN_V3 }
+	LAYOUT_V3[7] = themedZone(JAPAN_V3, {})
+end
+
 -- a429 : le catalogue actif (Features.ItemsV3, ItemsV3Dev). a497 : son rangement (zone, rareté, rang, tirage) est
 -- LAYOUT_V3 en v3 ; en v2, l'ordre de l'index et les raretés de CATALOG_V2, comme avant (aucun objet hors tirage).
 local CATALOG: { { CategoryEntry } } = if V3 then CATALOG_V3 else CATALOG_V2
 local SECRETS: { Entry } = if V3 then SECRETS_V3 else SECRETS_V2
+-- L-771 : le gros lot de la zone 7 après les Toilettes en or (rang 2). Pas dans SECRETS_V3 : le renommage v2 ↔ v3 (plus
+-- bas) ne le voit pas (il n'a pas d'objet v2).
+if ZONE7 then
+	SECRETS = table.clone(SECRETS)
+	table.insert(SECRETS, JAPAN_SECRET)
+end
 local function layoutOf(catalog: { { CategoryEntry } }, order: { { string } }): { { Slot } }
 	local entryOf: { [string]: Entry } = {}
 	for _, categories in catalog do
@@ -1178,6 +1218,8 @@ for _, themed in
 		{ on = XMAS_SPACE, entry = SPACE_V3 },
 		{ on = PREHISTO_GREECE, entry = PREHISTORY_V3 },
 		{ on = PREHISTO_GREECE, entry = GREECE_V3 },
+		{ on = ZONE7, entry = JAPAN_V3 }, -- L-771
+		{ on = ZONE7, entry = { Id = "Japan", Name = "Japan", Items = { JAPAN_SECRET } } :: CategoryEntry },
 	}
 do
 	if not themed.on then

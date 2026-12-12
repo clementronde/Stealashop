@@ -219,7 +219,13 @@ local loadedAt: { [Player]: number } = {} -- os.time() du chargement du profil (
 local GATE_TAG = "ZoneGate"
 local SAFE_ZONE_TAG = "SafeZone"
 local INBOX_NAME = "_INBOX_CLEMENT"
-local MAX_ZONE = 6
+-- L-771 (12/12) : zones allumées (#Config/Zones : 6, 7 avec Features.Zone7). Module absent ou illisible (bancs) : 6.
+local MAX_ZONE: number = (function(): number
+	local ok, count = pcall(function(): any
+		return #(require((Shared :: any).Config.Zones) :: any)
+	end)
+	return if ok and type(count) == "number" and count >= 6 then count else 6
+end)()
 
 ------------------------------------------------------------------------------
 -- Outils

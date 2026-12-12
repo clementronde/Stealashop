@@ -48,6 +48,19 @@ local OTHER_ICON_IDS: { string } = { "TOOL_Bat", "BOX_Standard", "BOX_Premium", 
 -- Icônes de colis par rareté (a79, L-097 point 3 : ICON_BOX_<Rareté>, sinon ICON_BOX_<Tier>), de Common à
 -- Divine (Config/Rarities, L-106).
 local Rarities = require(Shared:WaitForChild("Config"):WaitForChild("Rarities"))
+-- L-771 (12/12) : zones allumées (Config/Zones : 6, 7 avec Features.Zone7). Un exemplaire d'un tag par zone (NPCStore,
+-- ZoneGate) d'une zone préparée mais pas encore allumée (Zone = 7, interrupteur éteint) n'est pas compté : Clément pose la
+-- zone 7 avant qu'on l'allume, sans ligne rouge. Module absent (bancs) : 6.
+local ZONE_COUNT: number = (function(): number
+	local module = Shared:WaitForChild("Config"):FindFirstChild("Zones")
+	if module ~= nil then
+		local ok, result = pcall(require, module :: any)
+		if ok and type(result) == "table" and #result > 0 then
+			return #result
+		end
+	end
+	return 6
+end)()
 for _, rarity in Rarities.List do
 	table.insert(OTHER_ICON_IDS, "BOX_" .. rarity.Id)
 end
@@ -565,6 +578,7 @@ local function checkTags()
 		local live: { Instance } = {}
 		local inInbox = 0
 		local inWork = 0 -- a436 : dans un autre dossier de travail en « _ » (vitrine, prototypes…), pas compté
+		local inLater = 0 -- L-771 : zone préparée, pas encore allumée (Zone > ZONE_COUNT), pas comptée
 		for _, inst in CollectionService:GetTagged(spec.Tag) do
 			if isInside(inst, sandbox) or not inst:IsDescendantOf(Workspace) then
 				continue -- un modèle rangé dans Assets n'est pas dans la map
@@ -572,6 +586,11 @@ local function checkTags()
 			if isInside(inst, inbox) then
 				inInbox += 1
 			elseif inMap(inst) then
+				local zoneOf = if spec.PerZone then inst:GetAttribute(zone.Name) else nil
+				if type(zoneOf) == "number" and zoneOf > ZONE_COUNT and zoneOf <= zone.Max then
+					inLater += 1
+					continue
+				end
 				table.insert(live, inst)
 			else
 				inWork += 1
@@ -586,8 +605,12 @@ local function checkTags()
 		end
 
 		local n = #live
-		local count = spec.Count
+		-- L-771 : un tag par zone attend PerZone exemplaires par zone allumée (12 magasins et 6 arches avec 6 zones).
+		local count = if spec.PerZone and spec.Count then spec.PerZone * ZONE_COUNT else spec.Count
 		local inboxText = if inInbox > 0 then `, + {inInbox} dans {INBOX_NAME} (non compté)` else ""
+		if inLater > 0 then
+			inboxText ..= `, + {inLater} d'une zone pas encore allumée (non compté)`
+		end
 		if inWork > 0 then
 			inboxText ..= `, + {inWork} dans un dossier de travail en « _ » (non compté)`
 		end
