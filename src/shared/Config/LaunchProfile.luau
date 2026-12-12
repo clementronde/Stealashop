@@ -30,15 +30,15 @@ local LaunchProfile = {
 		TableCommit = "10472808",
 		Exceptions = "tools/ironix/profil-lancement.exceptions.tsv",
 		Plan = "docs/claude/plan-de-sortie.md",
-		BaseCommit = "3608107b", -- commit sur lequel le script a tourné (le module est dans le suivant)
+		BaseCommit = "ec09e76f", -- commit sur lequel le script a tourné (le module est dans le suivant)
 	},
 	-- La règle du profil, dite telle quelle au démarrage.
 	Rule = "DEV moins les exclusions de Cantin (10/12)",
 	-- Empreinte du contenu des profils (FNV-1a 32 bits), recalculée en jeu : un module retouché à la main se voit.
-	Fingerprint = "74ecb24b",
+	Fingerprint = "51026c05",
 	Profiles = {
 		V1Candidate = {
-			-- Fonctions allumées (315).
+			-- Fonctions allumées (316).
 			On = {
 				"RobuxShop", -- DEV : RobuxShop = true ; avant : condition : Cantin 07/12 ; plan 3.2 ; tableau : oui, « Clément 07/12 : oui ; Cantin crée lui-même les produits et les gamepasses (29/11) »
 				"RobuxShopPreview", -- DEV : RobuxShopPreview = true ; avant : tableau : sans choix, déjà allumée en PROD
@@ -355,6 +355,7 @@ local LaunchProfile = {
 				"LockBrokenDoor", -- DEV : LockBrokenDoorDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"UpgradesList", -- DEV : UpgradesListDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"QuitAnalytics", -- DEV : QuitAnalyticsDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"OutlineDecorFix", -- DEV : OutlineDecorFixDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 			},
 			-- Fonctions éteintes (31).
 			Off = {
@@ -454,6 +455,7 @@ local LaunchProfile = {
 		{ Switch = "LockBrokenDoor", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "UpgradesList", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "QuitAnalytics", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "OutlineDecorFix", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 	} :: { WasOff },
 	-- Fonctions éteintes dans le DEV mais allumées dans le profil sur décision de Cantin (ligne « oui » des exceptions).
 	BeyondDev = {
@@ -518,7 +520,7 @@ local LaunchProfile = {
 	-- Lignes du tableau ou des exceptions sans interrupteur dans Config/Features, le jour de la génération.
 	NoSwitch = {} :: { string },
 	-- Interrupteurs de Config/Features absents du tableau et des exceptions, le jour de la génération (rangés par la règle).
-	NotInTable = {"ChaseResumeCalm", "GuardReturnThroughShutter", "CatchThrowForward", "ChaseCatchHoldFix", "ChaseToSafeLine", "PassersbyZ2", "PasserbyShoutOnBreak", "DepositInsideOnly", "ItemsChristmasSpace", "ItemsPrehistoGreece", "BubbleSounds", "TreadmillSoundCalm", "TreadmillPopsScatter", "ChaseMusicOnSpotted", "TrapSlipSound", "ServerLuckKeep", "ServerLuckStairs", "ServerLuckHideNext", "UnboxRollOdds", "UnboxOddsCountUp", "UnboxRevealGrow", "UnboxOpenSequence", "UnboxAisleCamera", "UnboxHideShelves", "SkillTreeBonusText", "SkillTreeV2", "SkillTreeReadable", "DoorBreaker", "RagdollCap", "ToolIdleOwnPoses", "OpenNowShopHidden", "CarryWeightLabel", "BoxPerZone", "AdminProdSafety", "AdminWorldEventsOnline", "TreadmillTierButton", "ChanceDetailsView", "LuckOddsHidden", "DailyJ2J7", "Playtime7", "StealthZoneDim", "ChaseOnStoreExit", "GuardConeInstantRed", "ShopLockButton", "ShopLock", "ShutterFallbackLook", "WindowHPScale", "PlotHPBarBig", "TutorialArrowModel", "TutorialArrowsCleanup", "DisplayedRemoveHidden", "DisplayBestFloor", "LockpickSkin", "RemoteGuards", "NightFreezeFix", "BigMoneySafe", "ShutdownCashSafe", "SilentFailFix", "Trails21", "StoreSpeedCap", "StoreSpeedEase", "WitnessPasserby", "WitnessFallback", "StealSaveVictimFirst", "ThiefHitByAnyone", "WheelUpright", "WheelRealSpin", "CosmeticRobuxBuy", "AutoCollectPopHud", "AutoCollectEvery", "NextZoneCountdown", "PlaceOnUpperFloor", "PlaceRayIgnoreShell", "CorridorSpeedScale", "HeistUiSafeHide", "PlayerTitles", "PromiseFixes", "BigItemPrompt", "CameraZoomOut", "FeedbackBox", "GroupJoinGift", "DailyJ2OGTitle", "AdminAbuse", "AdminAnnounce", "RefusedHitNoFx", "ShopGlassExitThrough", "BoostButtonReadyOnly", "ShopGlassRebuildWithInside", "TreadmillGoalBoard", "StoreReqSignFlat", "Zone7", "UnboxCamera", "GroupGiftClaim", "BubblesPaid", "FirstHeistEvent", "ToolBoughtEvent", "GuardBlindDuringUnbox", "CashTiers", "SpeedPacks", "VIPPass", "LockTimeLeft", "TrailShopOneTab", "LeaderboardTop100", "CashPadPitchRamp", "TreadmillGainSoundOff", "PlaytimeFixedItem", "PlaytimePolish", "GuardStoreSpeedMatch", "RevealOnCrate", "AdminTargetBoosts", "AdminAbuseThemes", "LockNoCooldown", "ShopAttackerMark", "ShopDefenseFling", "LockBrokenDoor", "UpgradesList", "QuitAnalytics"} :: { string },
+	NotInTable = {"ChaseResumeCalm", "GuardReturnThroughShutter", "CatchThrowForward", "ChaseCatchHoldFix", "ChaseToSafeLine", "PassersbyZ2", "PasserbyShoutOnBreak", "DepositInsideOnly", "ItemsChristmasSpace", "ItemsPrehistoGreece", "BubbleSounds", "TreadmillSoundCalm", "TreadmillPopsScatter", "ChaseMusicOnSpotted", "TrapSlipSound", "ServerLuckKeep", "ServerLuckStairs", "ServerLuckHideNext", "UnboxRollOdds", "UnboxOddsCountUp", "UnboxRevealGrow", "UnboxOpenSequence", "UnboxAisleCamera", "UnboxHideShelves", "SkillTreeBonusText", "SkillTreeV2", "SkillTreeReadable", "DoorBreaker", "RagdollCap", "ToolIdleOwnPoses", "OpenNowShopHidden", "CarryWeightLabel", "BoxPerZone", "AdminProdSafety", "AdminWorldEventsOnline", "TreadmillTierButton", "ChanceDetailsView", "LuckOddsHidden", "DailyJ2J7", "Playtime7", "StealthZoneDim", "ChaseOnStoreExit", "GuardConeInstantRed", "ShopLockButton", "ShopLock", "ShutterFallbackLook", "WindowHPScale", "PlotHPBarBig", "TutorialArrowModel", "TutorialArrowsCleanup", "DisplayedRemoveHidden", "DisplayBestFloor", "LockpickSkin", "RemoteGuards", "NightFreezeFix", "BigMoneySafe", "ShutdownCashSafe", "SilentFailFix", "Trails21", "StoreSpeedCap", "StoreSpeedEase", "WitnessPasserby", "WitnessFallback", "StealSaveVictimFirst", "ThiefHitByAnyone", "WheelUpright", "WheelRealSpin", "CosmeticRobuxBuy", "AutoCollectPopHud", "AutoCollectEvery", "NextZoneCountdown", "PlaceOnUpperFloor", "PlaceRayIgnoreShell", "CorridorSpeedScale", "HeistUiSafeHide", "PlayerTitles", "PromiseFixes", "BigItemPrompt", "CameraZoomOut", "FeedbackBox", "GroupJoinGift", "DailyJ2OGTitle", "AdminAbuse", "AdminAnnounce", "RefusedHitNoFx", "ShopGlassExitThrough", "BoostButtonReadyOnly", "ShopGlassRebuildWithInside", "TreadmillGoalBoard", "StoreReqSignFlat", "Zone7", "UnboxCamera", "GroupGiftClaim", "BubblesPaid", "FirstHeistEvent", "ToolBoughtEvent", "GuardBlindDuringUnbox", "CashTiers", "SpeedPacks", "VIPPass", "LockTimeLeft", "TrailShopOneTab", "LeaderboardTop100", "CashPadPitchRamp", "TreadmillGainSoundOff", "PlaytimeFixedItem", "PlaytimePolish", "GuardStoreSpeedMatch", "RevealOnCrate", "AdminTargetBoosts", "AdminAbuseThemes", "LockNoCooldown", "ShopAttackerMark", "ShopDefenseFling", "LockBrokenDoor", "UpgradesList", "QuitAnalytics", "OutlineDecorFix"} :: { string },
 	-- Fonctions du tableau sans choix à faire (déjà allumées en PROD), rangées par la règle.
 	Untouched = {
 		"RobuxShopPreview",
@@ -574,15 +576,15 @@ local LaunchProfile = {
 		TableNo = 24,
 		TableOpen = 0,
 		TableBlank = 50,
-		On = 315,
+		On = 316,
 		Off = 31,
-		DevOn = 315, -- fonctions allumées dans le DEV (X ou XDev) le jour de la génération
+		DevOn = 316, -- fonctions allumées dans le DEV (X ou XDev) le jour de la génération
 		Excluded = 21,
 		Tools = 1,
-		WasOff = 31,
+		WasOff = 32,
 		BeyondDev = 0,
-		Switches = 654, -- lignes de Config/Features le jour de la génération
-		Functions = 346, -- une paire X / XDev compte pour une fonction
+		Switches = 656, -- lignes de Config/Features le jour de la génération
+		Functions = 347, -- une paire X / XDev compte pour une fonction
 	},
 }
 
