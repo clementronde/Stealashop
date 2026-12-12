@@ -62,7 +62,7 @@ end
 local G = OPTIONS.Graines
 local runs, tls = {}, {}
 for seed = 1, G do
-	local o = { Vitesse = "panneau", Force = "panneau", Timeline = {}, TimelineMax = 3600, Arbre = arbreList, ArbreSecondes = 300, Tuto = true, ArmesSecondes = if ARMES then 300 else nil }
+	local o = { Vitesse = "panneau", Force = "panneau", Timeline = {}, TimelineMax = 3600, Arbre = arbreList, ArbreSecondes = 300, Tuto = true, TutoSpec = { Mode = OPTIONS.TutoMode, Id = OPTIONS.TutoId, Kg = OPTIONS.TutoKg }, Guide = OPTIONS.Guide, ArmesSecondes = if ARMES then 300 else nil }
 	runs[seed] = Joueur.Jouer(Jeu, J, P, seed, o)
 	tls[seed] = o.Timeline
 end
