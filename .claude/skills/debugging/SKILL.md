@@ -11,6 +11,14 @@ description: À utiliser pour un bug de Steal a Shop dont la cause n'est pas év
 - Un réglage de ressenti sans défaut (« trop lent », « trop dur ») : c'est une valeur de jeu, question à Cantin.
 - Une liste « Points à tester » : la méthode de test est dans le skill `retours-testeurs` ; ce skill ne sert qu'au diagnostic d'un point reproduit.
 
+## Pièges
+
+- `execute_luau` a sa propre copie des modules : pour toucher les vrais services, créer un `Script` à l'exécution côté serveur (il disparaît au Stop). Après une modification de `src/`, relancer le Play.
+- Jamais de `require` de Net depuis la barre serveur pendant un Play : cela recrée `Remotes` et coupe les services. Un attribut posé côté Client ne va pas au serveur.
+- PC verrouillé ou Studio réduit : 0 image par seconde, ProximityPrompts morts, `screen_capture` en échec ; seule la logique se teste (compter les `RenderStepped` côté Client).
+- Un Play ou un Team Test déjà ouvert (mode Play dans `list_roblox_studios`) : n'y rien faire, attendre ou s'arrêter et le dire (incident a423).
+- Deux systèmes justes seuls mais faux ensemble : un correctif de plus aggrave ; chercher d'abord à retirer une couche (revue de complexité).
+
 ## L'essentiel
 
 - Pas de correctif sans cause trouvée. Une hypothèse réfutée ne part pas sur `main`.
