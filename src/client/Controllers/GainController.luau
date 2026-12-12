@@ -1875,7 +1875,22 @@ end
 
 -- Le son d'une plaque : Sound (Cash_Pad), PlaybackSpeed × (1 ± PitchJitter) ; a422 : absent, FallbackSound
 -- (Cash_Collect) tel quel, pour qu'un son parte toujours.
+-- L-794 : état de la montée dans un champ du module (le fichier est à la limite des 200 locales).
+GainController._pitch = { step = 0, at = -math.huge } -- cran de la série de plaques en cours, os.clock() du dernier son
 local function padSound()
+	-- L-794 (Features.CashPadPitchRamp) : un cran de plus par plaque d'affilée, plafonné ; PitchJitter à 0 tant que c'est allumé.
+	local ramp: any = CashFlash.PitchRamp
+	local rampOn = type(ramp) == "table" and ramp.Enabled == true
+	if rampOn then
+		local now = os.clock()
+		local pitch = GainController._pitch
+		if now - pitch.at <= ramp.ResetAfter then
+			pitch.step = math.min(pitch.step + 1, ramp.MaxSteps)
+		else
+			pitch.step = 0
+		end
+		pitch.at = now
+	end
 	local name: string = CashFlash.Sound
 	local fallback: string? = CashFlash.FallbackSound
 	local sounds: any = markerSounds
@@ -1889,7 +1904,11 @@ local function padSound()
 			if played then
 				local jitter: number = CashFlash.PitchJitter
 				local base: number = template.PlaybackSpeed
-				played.PlaybackSpeed = base * (1 + (random:NextNumber() * 2 - 1) * jitter)
+				if rampOn then
+					played.PlaybackSpeed = base * (1 + ramp.Step) ^ GainController._pitch.step
+				else
+					played.PlaybackSpeed = base * (1 + (random:NextNumber() * 2 - 1) * jitter)
+				end
 				-- a472 (L-365 point 1) : lu à partir de SoundStart s, pour sauter le « cha » du fichier (le fichier n'est
 				-- pas touché). pcall : un Sound qui refuserait la position joue du début, comme avant.
 				local start: any = CashFlash.SoundStart
@@ -2187,7 +2206,7 @@ local function predictTick()
 end
 
 -- Pour les bancs : ramassages prévus par le client.
-function GainController.GetPredictState(): { On: boolean, Predicted: number, Confirmed: number, Pads: number, Waiting: number }
+function GainController.GetPredictState(): { On: boolean, Predicted: number, Confirmed: number, Pads: number, Waiting: number, PitchStep: number }
 	local pads = 0
 	for _ in ownPads do
 		pads += 1
@@ -2196,7 +2215,7 @@ function GainController.GetPredictState(): { On: boolean, Predicted: number, Con
 	for _ in predicted do
 		waiting += 1
 	end
-	return { On = PREDICT_ON and padZone ~= nil, Predicted = predictCount, Confirmed = confirmCount, Pads = pads, Waiting = waiting }
+	return { On = PREDICT_ON and padZone ~= nil, Predicted = predictCount, Confirmed = confirmCount, Pads = pads, Waiting = waiting, PitchStep = GainController._pitch.step }
 end
 
 -- DisplayController.OnCollect : une de ses plaques vidée par le joueur local (remote CashCollect).
