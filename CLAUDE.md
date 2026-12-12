@@ -196,6 +196,7 @@ Valable pour les sessions Claude de Clément (`git config user.name` = `Clement`
 - **Studio** :
   - un seul agent à la fois, l'exécutant Studio. Le jeton et les ids MCP sont à la ligne 5 de `docs/claude/journal-studio.md` ;
   - avant de toucher un objet, lire ce journal ; après chaque changement, y ajouter une ligne (date, agent, objets touchés, sauvegarde dans `ServerStorage/MapBackups/...`) ;
+  - **chaque travail posé dans une place (Clément, 13/12)** : relire dans Studio qu'il est au bon endroit (chemin exact, noms et tags du contrat), puis prévenir Ironix dans la liaison, à chaque fois et dans le même tour : quoi, où (place, version et chemin), pourquoi et comment le code le trouve ;
   - pas de Play sans l'accord de Clément.
 - **Un seul qui pousse : le Chef de projet**, depuis un dossier temporaire (`git worktree`) à jour d'`origin/main`. Il donne les numéros L-/T- au moment d'écrire.
   - **Accord permanent de Clément (25/11)** : il pousse sans redemander les commits `Docs :`, `Modèle :` et `UI :` quand le ContractChecker n'a aucune ligne rouge. Clément ne valide que le contenu : ce qu'on voit et ce qu'on ressent en jeu.
