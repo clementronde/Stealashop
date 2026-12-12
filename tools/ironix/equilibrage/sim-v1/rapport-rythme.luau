@@ -46,7 +46,7 @@ end
 local G = OPTIONS.Graines
 local marks, runs = {}, {}
 for seed = 1, G do
-	local o = { Vitesse = "panneau", Force = "panneau", Timeline = {}, TimelineMax = 1800, Arbre = arbreList, ArbreSecondes = 300, Tuto = true, ArmesSecondes = if ARMES then 300 else nil }
+	local o = { Vitesse = "panneau", Force = "panneau", Timeline = {}, TimelineMax = 1800, Arbre = arbreList, ArbreSecondes = 300, Tuto = true, TutoSpec = { Mode = OPTIONS.TutoMode, Id = OPTIONS.TutoId, Kg = OPTIONS.TutoKg }, Guide = OPTIONS.Guide, ArmesSecondes = if ARMES then 300 else nil }
 	local out = Joueur.Jouer(Jeu, J, P, seed, o)
 	runs[seed] = out
 	for _, snap in o.Timeline do
@@ -138,6 +138,16 @@ print("PREMIERE COMPETENCE | " .. quart(tree, G))
 print("PLUS LONG TROU 30 MIN | " .. quart(gap, G))
 for z = 2, #J.Zones do
 	print(`ZONE {z} | {quart(zones[z], G)}`)
+end
+-- Étude v4 : zone « ouverte » (Speed du panneau et kit acheté), sans l'attente de la fin de la nuit avant le braquage.
+for z = 2, 3 do
+	local l = {}
+	for _, out in runs do
+		if out.Z[z].Ouverte then
+			table.insert(l, out.Z[z].Ouverte)
+		end
+	end
+	print(`ZONE {z} OUVERTE | {quart(l, G)}`)
 end
 
 -- Intérêt de changer de zone : premiers braquages réussis dans la zone z.

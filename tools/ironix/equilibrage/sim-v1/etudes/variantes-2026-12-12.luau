@@ -103,6 +103,27 @@ elseif string.sub(V, 1, 2) == "v5" then
 	if string.find(opt, "b") then -- Box Luck 2 : 400K -> 250K
 		eco("BoxLuck = { 5_000, 400_000,", "BoxLuck = { 5_000, 250_000,")
 	end
+elseif V == "v6a" or V == "v6b" or V == "v6c" then
+	-- Variantes 6 (étude v4, L-802) : la 5e (v5gb), puis, de a à c, de plus en plus de baisses pour les zones 2 et 3.
+	-- a : tapis, niveaux 5 à 10 : 25K, 60K, 200K, 450K, 900K, 1,6M -> 10K, 30K, 100K, 250K, 500K, 1M.
+	-- b : a + kit de la zone 3 1,75M -> 1M (Crowbar 600K, Fire et Flame 400K) + présentoirs 3 et 4 12K, 40K -> 6K, 20K.
+	-- c : b + revenu de base Commun 3 -> 5 et Peu commun 30 -> 50 (l'écart ×10 entre les deux est gardé).
+	moyenne()
+	if V == "v6a" then
+		kit3(1100000, 650000)
+	else
+		kit3(600000, 400000)
+	end
+	eco("TreadmillCosts = { 150, 450, 6_000, 25_000, 90_000, 400_000, 970_000, 1_400_000, 2_900_000, 5_300_000,", "TreadmillCosts = { 150, 450, 6_000, 10_000, 30_000, 100_000, 250_000, 500_000, 1_000_000, 5_300_000,")
+	eco("Floor2Cost = 3_700_000,", "Floor2Cost = 900_000,")
+	eco("Floor2Costs = { 6_200_000, 7_000_000,", "Floor2Costs = { 1_600_000, 7_000_000,")
+	eco("BoxLuck = { 5_000, 400_000,", "BoxLuck = { 5_000, 250_000,")
+	if V ~= "v6a" then
+		eco("DisplaySlotCosts = { 600, 1_600, 12_000, 40_000,", "DisplaySlotCosts = { 600, 1_600, 6_000, 20_000,")
+	end
+	if V == "v6c" then
+		eco("Income = { Common = 3, Uncommon = 30, Rare = 625,", "Income = { Common = 5, Uncommon = 50, Rare = 625,")
+	end
 elseif V ~= "base" and V ~= "" then
 	error("variante inconnue " .. V)
 end

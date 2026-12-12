@@ -354,12 +354,22 @@ function Joueur.Jouer(Jeu, J, p, seed, o)
 	end
 
 	-- Étude du 12/12 : l'objet du tuto (meilleur Peu commun de la zone 1, chance ×1,5) exposé à t = 0.
+	-- Étude v4 (12/12, L-810) : o.TutoSpec = { Mode = "tire" | "jeu", Id = ItemId ?, Kg = kg ? }. « tire » (défaut, études
+	-- v2 et v3) tire une mutation et un poids ; « jeu » fait comme StoreHeistService (contenu imposé du tuto : ni mutation,
+	-- ni poids tiré, ShelfOpen.Reveal.TutorialWeight kg, ou Kg si donné). Id remplace l'objet du tuto.
 	if o.Tuto then
+		local spec = o.TutoSpec or {}
 		local rng = flux(Jeu, seed, 2900000, 1)
-		local id = J.Items.TutorialItemId
-		local mutation = J.Mutations.Roll(rng)
-		local kg = J.ItemWeight.Roll(rng, J.Tutorial and J.Tutorial.ShelfLuck or 1.5)
-		local item = { Id = id, Zone = 1, Revenu = J.IncomeOf(id, mutation, kg), Source = "tuto" }
+		local id = if spec.Id ~= nil and spec.Id ~= "" then spec.Id else J.Items.TutorialItemId
+		assert(J.Items.ById[id], `objet du tuto inconnu : {id}`)
+		local mutation, kg = nil, nil
+		if spec.Mode == "jeu" then
+			kg = if spec.Kg ~= nil and spec.Kg > 0 then spec.Kg else J.ShelfOpen.Reveal.TutorialWeight
+		else
+			mutation = J.Mutations.Roll(rng)
+			kg = J.ItemWeight.Roll(rng, J.Tutorial and J.Tutorial.ShelfLuck or 1.5)
+		end
+		local item = { Id = id, Zone = J.Items.ById[id].Zone or 1, Revenu = J.IncomeOf(id, mutation, kg), Source = "tuto" }
 		placeRaw(item)
 		out.RefIncome = income()
 		out.TutoRevenu = item.Revenu
@@ -487,11 +497,15 @@ function Joueur.Jouer(Jeu, J, p, seed, o)
 
 		local wantHeist = false
 		if isDay and s.boxes > 0 then
-			if #s.stands < slots() then
+			-- Étude v4 (12/12, L-810) : o.Guide = joueur guidé par l'objectif « Speed de la zone 2 » à l'écran ; en zone 1
+			-- (le tuto), il ne braque plus pour remplir ses présentoirs libres, seulement à la part de temps du profil. Guidé ou
+			-- avec TUTO=jeu, il ne braque pas non plus pour remplacer l'objet du tuto (souvent son meilleur objet), même s'il
+			-- vient d'une zone plus basse (sans quoi un objet du tuto fort retardait la zone 3, à tort).
+			if #s.stands < slots() and not (o.Guide and s.zone == 1) then
 				wantHeist = true
 			else
 				for _, stand in s.stands do
-					if stand.Zone < s.zone then
+					if stand.Zone < s.zone and not (stand.Source == "tuto" and (o.Guide or (o.TutoSpec and o.TutoSpec.Mode == "jeu"))) then
 						wantHeist = true
 						break
 					end

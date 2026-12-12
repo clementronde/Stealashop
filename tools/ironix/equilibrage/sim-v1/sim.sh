@@ -14,6 +14,8 @@
 # dans les modes d'étude) ou ACHATS=armes (en plus, les armes intermédiaires dès qu'elles coûtent 5 min de revenu).
 # Études (rythme, creux, catalogue) : VARIANTE (base | petite | ... | v5gb ; etudes/variantes-2026-12-12.luau). Tous les modes
 # d'étude jouent en PROD (Env prod), avec l'arbre, l'objet du tuto et le profil de PROFIL.
+# Étude v4 (12/12, L-810) : TUTO (tire | jeu), TUTO_ID (ItemId), TUTO_KG (kg), GUIDE (true : joueur guidé par l'objectif de
+# la zone 2) ; variantes v6a, v6b, v6c. Note : docs/claude/notes/2026-12-12_equilibrage-debut-v4.md.
 # Il ne modifie rien : il assemble les vraies sources (src/shared/Config/*, ItemWeight, OpenLuck, EconomyProfile,
 # Format), le chargeur commun et les fichiers de ce dossier en un Luau temporaire, et l'exécute avec le luau de rokit.
 set -eu
@@ -38,7 +40,7 @@ emit() { # emit <clé> <fichier>
 {
   echo "--!nocheck"
   echo "SOURCES = {}"
-  echo "OPTIONS = { Mode = \"${MODE:-temps}\", Graines = ${GRAINES:-101}, Graine = ${GRAINE:-0}, Env = \"${ENV:-v1}\", Profil = \"${PROFIL:-moyen}\", Vitesse = \"${VITESSE:-panneau}\", Force = \"${FORCE:-panneau}\", CadeauZone = ${CADEAU_ZONE:-2}, Achats = \"${ACHATS:-indispensables}\", Variante = \"${VARIANTE:-base}\", Commit = \"$COMMIT\", Sale = \"$SALE\" }"
+  echo "OPTIONS = { Mode = \"${MODE:-temps}\", Graines = ${GRAINES:-101}, Graine = ${GRAINE:-0}, Env = \"${ENV:-v1}\", Profil = \"${PROFIL:-moyen}\", Vitesse = \"${VITESSE:-panneau}\", Force = \"${FORCE:-panneau}\", CadeauZone = ${CADEAU_ZONE:-2}, Achats = \"${ACHATS:-indispensables}\", Variante = \"${VARIANTE:-base}\", TutoMode = \"${TUTO:-tire}\", TutoId = \"${TUTO_ID:-}\", TutoKg = ${TUTO_KG:-0}, Guide = ${GUIDE:-false}, Commit = \"$COMMIT\", Sale = \"$SALE\" }"
   for f in "$S"/Config/*.luau; do
     emit "Config/$(basename "$f" .luau)" "$f"
   done
