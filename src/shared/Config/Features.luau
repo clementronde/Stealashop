@@ -2602,6 +2602,14 @@ local Features = {
 	VIPPass = false,
 	-- L-804 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	VIPPassDev = true,
+	-- L-786 point 1 (Clément 12/12 : « retirer le temps de recharge du verrou ») : plus de recharge de Lock.Cooldown (120) s
+	-- après le verrou de la boutique ; seulement un trou de LOCK_GAP (30, V0 à confirmer par Cantin) s après sa fin, sans
+	-- quoi un verrou relancé aussitôt rendrait la boutique imprenable (SkillTree.LockCooldown, lu à chaque verrou par
+	-- SkillTreeService) ; « Recharges in 120s » retiré de la fiche Lock (au chargement). Éteint en PROD (décision C2) ;
+	-- false = 120 s de recharge, exactement comme avant.
+	LockNoCooldown = false,
+	-- L-786 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	LockNoCooldownDev = true,
 }
 
 export type Features = typeof(Features)

@@ -47,6 +47,8 @@
 --                   (WindowService.AddHitGate ; au voleur, un Notify au plus toutes les LOCK_NOTICE_INTERVAL s),
 --                   attribut LockedUntil de la parcelle = fin (heure serveur), puis Lock.Cooldown (120) s de
 --                   recharge après la fin (attribut LockReadyAt du Player). Verrou levé si la boutique est libérée.
+--                   L-786 (Features.LockNoCooldown / …Dev) : plus de recharge, seulement LOCK_GAP (30, V0) s après la fin
+--                   (SkillTree.LockCooldown, relu à chaque verrou).
 --   Cameras         (a467, L-373 : seulement avec SkillTree.DefenseOn("Cameras"), sinon aucun effet)
 --                   sur chaque coup compté sur la vitrine de sa boutique (WindowService.OnHit, coups refusés
 --                   par les protections exclus) : niveau 1, le propriétaire est alerté dès le 1er coup, une
@@ -587,7 +589,8 @@ local function onLockShop(player: Player)
 	unlock(plot)
 	local token = lockTokens[plot]
 	plot:SetAttribute(Lock.UntilAttribute, now + duration)
-	player:SetAttribute(Lock.ReadyAttribute, now + duration + Lock.Cooldown)
+	-- L-786 (Features.LockNoCooldown) : 30 s (LOCK_GAP) après la fin au lieu de Lock.Cooldown (SkillTree.LockCooldown).
+	player:SetAttribute(Lock.ReadyAttribute, now + duration + SkillTree.LockCooldown())
 	notify(player, string.format(MESSAGES.LockDone, duration), "Success")
 	log(`{player.Name} verrouille sa boutique {duration} s`)
 	task.delay(duration, function()

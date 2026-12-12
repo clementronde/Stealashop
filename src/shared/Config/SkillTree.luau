@@ -559,6 +559,17 @@ if not lockOn() then
 	curtain.HiddenHere = true
 end
 
+-- L-786 point 1 (Clément 12/12 ; Features.LockNoCooldown partout, ou LockNoCooldownDev dans le jeu DEV) : plus de recharge
+-- de Lock.Cooldown s après le verrou, seulement le trou de LOCK_GAP (30) s (V0) après sa fin. Relu à chaque verrou
+-- (SkillTree.LockCooldown) ; la fiche Lock perd son « Recharges in 120s » au chargement.
+local function lockNoCooldownOn(): boolean
+	local features: any = Features
+	return features.LockNoCooldown == true or (features.LockNoCooldownDev == true and ProductIds.IsDev == true)
+end
+if lockNoCooldownOn() then
+	ById.Curtain.Description = "Lock your shop door so nobody can hit it."
+end
+
 -- Cantin (09/12, « pour l'arbre de compétences, on retire, ok » ; audit docs/claude/notes/2026-12-08_arbre-competences-audit.md,
 -- sections 3 et 4, V0 en entier) : arbre révisé, allumé partout (Features.SkillTreeV2) ou dans le jeu DEV seulement
 -- (SkillTreeV2Dev et ProductIds.IsDev). Coupé : l'arbre d'au-dessus, tel quel. Allumé :
@@ -680,6 +691,19 @@ local function unlockedBy(rebirth: number): { Skill }
 	return list
 end
 
+-- Verrou de la boutique (tuile Curtain, L-163, V0) : durée offerte sans achat, recharge après la fin du verrou,
+-- et attribut de la parcelle (heure serveur de la fin du verrou ; absent = ouverte) lu par les clients.
+local LOCK = {
+	BaseDuration = 30,
+	Cooldown = 120,
+	UntilAttribute = "LockedUntil",
+	ReadyAttribute = "LockReadyAt", -- attribut du Player : heure serveur où le verrou se recharge
+}
+-- L-786 (Features.LockNoCooldown) : trou sans verrou possible après la fin d'un verrou, à la place de Lock.Cooldown (s).
+-- V0 (à confirmer par Cantin) : sans lui, un verrou relancé aussitôt rendrait la boutique imprenable. Hors de la table
+-- Lock : coupé, le module reste exactement celui d'avant (banc a486) ; lu par SkillTree.LockCooldown.
+local LOCK_GAP = 30
+
 -- Base sans achat : réparation Balance (RegenPerSecond, 3 %).
 local SkillTree = {
 	List = List,
@@ -702,14 +726,7 @@ local SkillTree = {
 	PlotVisuals = PlotVisuals,
 	SkillVisualsFolder = "SkillVisuals", -- dossier de la boutique : copies EveryStage (V0 proposé, absent du doc)
 	AttributePrefix = "Skill_", -- attribut Skill_<Id> du joueur, posé par le serveur
-	-- Verrou de la boutique (tuile Curtain, L-163, V0) : durée offerte sans achat, recharge après la fin du verrou,
-	-- et attribut de la parcelle (heure serveur de la fin du verrou ; absent = ouverte) lu par les clients.
-	Lock = {
-		BaseDuration = 30,
-		Cooldown = 120,
-		UntilAttribute = "LockedUntil",
-		ReadyAttribute = "LockReadyAt", -- attribut du Player : heure serveur où le verrou se recharge
-	},
+	Lock = LOCK, -- voir LOCK, plus haut
 	RootTile = "RootTile", -- tuile centrale « UPGRADES » : rien ne s'y achète
 	NeverTile = "Tile_Next2", -- « ??? » qui ne s'ouvre jamais (maquette de Clément)
 	-- Tuiles à renaissance (L-173, a183 ; noms proposés par Clément le 2026-11-15, adoptés ; facultatifs).
@@ -732,6 +749,11 @@ local SkillTree = {
 	-- Cantin (11/12) : verrou de la boutique allumé (Features.ShopLock, relu à chaque appel). Lu par SkillTreeService,
 	-- ShopLockController (Config/Tutorial lit Features.ShopLock lui-même).
 	LockOn = lockOn,
+	-- L-786 : secondes entre la fin d'un verrou et le suivant (LOCK_GAP avec Features.LockNoCooldown, sinon Lock.Cooldown),
+	-- relu à chaque appel. Lu par SkillTreeService (attribut LockReadyAt).
+	LockCooldown = function(): number
+		return if lockNoCooldownOn() then LOCK_GAP else LOCK.Cooldown
+	end,
 }
 
 -- Cantin (08/12, Features.SkillTreeBonusText ; SkillTreeController écrit Bonus[niveau] dans Info.Gain de la tuile) : le
