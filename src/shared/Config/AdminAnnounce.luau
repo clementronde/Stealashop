@@ -16,7 +16,7 @@ local AdminAnnounce = {
 	MaxLength = 150,
 	-- Durée d'affichage en secondes (nombre entier) ; DefaultSeconds quand la case du panneau est vide.
 	MinSeconds = 3,
-	MaxSeconds = 30,
+	MaxSeconds = 120, -- 12/12 (Cantin, V0) : de 3 à 120 s, au choix de l'admin (avant : 30)
 	DefaultSeconds = 8,
 	-- Limite d'envoi : une annonce au plus toutes les Cooldown s par admin (sur le serveur où il joue).
 	Cooldown = 10,

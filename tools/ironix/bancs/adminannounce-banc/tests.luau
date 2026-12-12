@@ -270,7 +270,7 @@ local guestA = A.player(STRANGER, "Guest")
 -- 1. Config
 ------------------------------------------------------------------------------
 do
-	check("K1 150 caractères, 3 à 30 s, 8 par défaut", cfg.MinLength == 1 and cfg.MaxLength == 150 and cfg.MinSeconds == 3 and cfg.MaxSeconds == 30 and cfg.DefaultSeconds == 8)
+	check("K1 150 caractères, 3 à 120 s (12/12), 8 par défaut", cfg.MinLength == 1 and cfg.MaxLength == 150 and cfg.MinSeconds == 3 and cfg.MaxSeconds == 120 and cfg.DefaultSeconds == 8)
 	check("K2 une annonce / 10 s par admin", cfg.Cooldown == 10)
 	check("K3 sujet à part de l'admin abuse", cfg.Topic ~= "" and cfg.Topic ~= "AdminAbuse_v1", cfg.Topic)
 	check("K4 écran UI_Announcement", cfg.Screen == "UI_Announcement")
@@ -310,7 +310,8 @@ do
 	check("V10 texte de 151 caractères : refusé", V(message(cfg, { Text = string.rep("a", 151) }), t) == nil)
 	check("V11 150 caractères accentués (300 octets) : accepté", V(message(cfg, { Text = string.rep("é", 150) }), t) ~= nil)
 	check("V12 texte pas une chaîne : refusé", V(message(cfg, { Text = 12 }), t) == nil)
-	check("V13 durée hors bornes ou non entière : refusé", V(message(cfg, { Seconds = 2 }), t) == nil and V(message(cfg, { Seconds = 31 }), t) == nil and V(message(cfg, { Seconds = 5.5 }), t) == nil and V(message(cfg, { Seconds = 0 / 0 }), t) == nil)
+	check("V13 durée hors bornes ou non entière : refusé", V(message(cfg, { Seconds = 2 }), t) == nil and V(message(cfg, { Seconds = 121 }), t) == nil and V(message(cfg, { Seconds = 5.5 }), t) == nil and V(message(cfg, { Seconds = 0 / 0 }), t) == nil)
+	check("V13b 12/12 : 31, 60 et 120 s acceptées", V(message(cfg, { Seconds = 31 }), t) ~= nil and V(message(cfg, { Seconds = 60 }), t) ~= nil and (V(message(cfg, { Seconds = 120 }), t) or {}).Seconds == 120)
 	check("V14 envoi daté du futur (au-delà de ClockSkew) : refusé", V(message(cfg, { SentAt = t + cfg.ClockSkew + 5 }), t) == nil)
 	check("V15 envoi un peu en avance (dans ClockSkew) : accepté", V(message(cfg, { SentAt = t + 10 }), t) ~= nil)
 	check("V16 annonce déjà finie : refusée", V(message(cfg, { SentAt = t - 9, Seconds = 8 }), t) == nil)
@@ -337,7 +338,7 @@ do
 	local ok4 = A.svc.Command(adminA, nil, 8)
 	check("C3 texte vide, blanc, trop long ou absent : refusé", ok == false and ok2 == false and ok3 == false and ok4 == false and msg == lengthMsg and msg2 == lengthMsg and msg3 == lengthMsg, msg3)
 	local results = {}
-	for _, seconds in { 2, 31, 3.5, 0 / 0, math.huge, -1 } do
+	for _, seconds in { 2, 121, 3.5, 0 / 0, math.huge, -1 } do
 		table.insert(results, tostring((A.svc.Command(adminA, "Hello", seconds))))
 	end
 	check("C4 durée hors bornes ou non entière : refusé", table.concat(results, ",") == "false,false,false,false,false,false", table.concat(results, ","))

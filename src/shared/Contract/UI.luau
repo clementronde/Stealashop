@@ -2061,6 +2061,10 @@ for _, screenDef in UI.Screens do
 			{ Path = "AdminAbuseSection.LaunchAllButton", Class = BUTTON },
 			{ Path = "AdminAbuseSection.StopAllButton", Class = BUTTON },
 			{ Path = "AdminAbuseSection.AbuseStatus", Class = "TextLabel" },
+			-- 12/12 (Cantin : plusieurs boosts à la fois) : boosts en cours, un rang par boost, un STOP chacun.
+			{ Path = "AdminAbuseSection.RunningList.Template", Class = "GuiObject", Template = true },
+			{ Path = "AdminAbuseSection.RunningList.Template.EntryName", Class = "TextLabel" },
+			{ Path = "AdminAbuseSection.RunningList.Template.StopButton", Class = BUTTON },
 		} :: { Element } do
 			table.insert(screenDef.Elements, { Path = element.Path, Class = element.Class, Template = element.Template, Optional = true, Note = "AdminAbuseSection construite par le code (11/12)" })
 		end
@@ -2075,6 +2079,11 @@ table.insert(UI.Screens, {
 		{ Path = "Boost", Class = "TextLabel" },
 		{ Path = "Timer", Class = "TextLabel" },
 		{ Path = "Effect", Class = "TextLabel" },
+		-- 12/12 (Cantin : plusieurs boosts à la fois) : un rang par boost quand il y en a plusieurs (Boost montre alors
+		-- « 3 BOOSTS », Effect et Timer vides). Absent : le code dessine son repli (AdminAbuseRows) collé au cadre de Boost.
+		{ Path = "List.Template", Class = "GuiObject", Template = true, Optional = true, Note = "repli du code : rangs gris AdminAbuseRows" },
+		{ Path = "List.Template.RowBoost", Class = "TextLabel", Optional = true, Note = "« ×3 LUCK »" },
+		{ Path = "List.Template.RowTimer", Class = "TextLabel", Optional = true, Note = "absent : le temps va dans RowBoost (« ×3 LUCK  12:34 »)" },
 	} :: { Element },
 })
 

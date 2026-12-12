@@ -68,8 +68,9 @@
 --                                      refusée : elle suit le poids). Pour l'admin lui-même : son prochain colis ouvert
 --                                      (StoreHeistService.SetAdminContentOverride, avant le tuto), une seule fois ;
 --                                      effacé à son départ. Refusée si Features.AdminForceUnbox / …Dev est coupé
---   AdminAbuse (11/12, Clément et Cantin) text = Id d'un boost de Config/AdminAbuse ou AdminAbuse.StopId, value = N,
---                                      text2 = minutes : AdminAbuseService.Command, sur TOUS les serveurs (MessagingService
+--   AdminAbuse (11/12, Clément et Cantin) text = Id d'un boost de Config/AdminAbuse, AdminAbuse.StopId (tous) ou StopOneId
+--                                      (le seul boost de text2), value = N, text2 = durée tapée (12/12 : plusieurs à la fois),
+--                                      AdminAbuseService.Command, sur TOUS les serveurs (MessagingService
 --                                      et MemoryStore) ; admins de Admin.UserIds seulement ; Features.AdminAbuse / …Dev.
 --                                      Permise en PROD (le service décide) ; toujours dans le journal (AdminLog_v1 en PROD
 --                                      réelle, sortie ailleurs), même sans AdminProdSafety

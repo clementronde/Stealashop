@@ -22,6 +22,12 @@
 -- facultatif de Clément UI_AdminAbuseBanner (Title « ADMIN ABUSE », Boost « ×3 LUCK », Effect, Timer), allumé à part ;
 -- sans lui, dans UI_EventBanner, devant tout le reste (l'événement live revient à la fin du boost). Config/AdminAbuse
 -- absente (faux arbre de banc) : rien de plus.
+-- 12/12 (Cantin : plusieurs boosts à la fois) : les boosts en cours sont lus par AdminAbuse.ReadActive (attributs
+-- AdminAbuseList, AdminAbuseFactor_<Id>, AdminAbuseEndsAt_<Id>). Un seul : comme avant. Plusieurs, jamais deux bannières
+-- l'une sur l'autre : dans UI_AdminAbuseBanner, Title = « ADMIN ABUSE », Boost = « 3 BOOSTS », Effect et Timer vides, et
+-- un rang par boost (« ×3 LUCK », « 12:34 ») : copies de List.Template de Clément (RowBoost, RowTimer facultatif), sinon
+-- le repli du code (AdminAbuseRows, rangs gris lisibles sur téléphone) collé au cadre de la bannière, du côté du milieu
+-- de l'écran. Dans UI_EventBanner : Effect = « ×3 LUCK 12:34 · ×2 CASH 5:00 », Timer = le plus proche de la fin.
 --
 -- API (client) :
 --   EventBannerController.GetState() -> { Id: string?, Shown: boolean, Timer: string? }
@@ -134,26 +140,50 @@ local function factorLabel(factor: number): string
 	return if factor == math.floor(factor) then string.format("×%d", factor) else string.format("×%.1f", factor)
 end
 
--- 11/12 : le boost d'admin abuse en cours (attributs d'AdminAbuseService) ; nil = aucun.
+-- 12/12 : les boosts d'admin abuse en cours (attributs d'AdminAbuseService), dans l'ordre de lancement.
+local function abuseList(): { any }
+	local abuse = ABUSE
+	if abuse == nil or type(abuse.ReadActive) ~= "function" then
+		return {}
+	end
+	local ok, list = pcall(abuse.ReadActive, Workspace, Workspace:GetServerTimeNow())
+	return if ok and type(list) == "table" then list else {}
+end
+
+local function shortOf(running: any): string
+	return string.format(running.Boost.Short, (ABUSE :: any).FactorText(running.Factor))
+end
+
+-- 11/12 : le boost d'admin abuse en cours ; 12/12 : plusieurs = une ligne par boost dans Effect. nil = aucun.
 local function abuseContent(): Content?
 	local abuse = ABUSE
-	if abuse == nil then
+	local list = abuseList()
+	if abuse == nil or #list == 0 then
 		return nil
 	end
-	local id = Workspace:GetAttribute(abuse.BoostAttribute)
-	local boost = if type(id) == "string" then abuse.ById[id] else nil
-	local factor = Workspace:GetAttribute(abuse.FactorAttribute)
-	local left = untilAttribute(abuse.EndsAtAttribute)
-	if boost == nil or type(factor) ~= "number" or factor ~= factor or left <= 0 then
-		return nil
+	if #list == 1 then
+		local running = list[1]
+		local text = abuse.FactorText(running.Factor)
+		return {
+			Id = ABUSE_ID,
+			Title = tostring(abuse.BannerTitle),
+			Effect = string.format(running.Boost.Line, text),
+			Remaining = running.Remaining,
+			Boost = string.format(running.Boost.Short, text),
+		}
 	end
-	local text = abuse.FactorText(factor)
+	local parts: { string } = {}
+	local soonest = math.huge
+	for _, running in list do
+		table.insert(parts, `{shortOf(running)} {LiveEvents.FormatTimer(running.Remaining)}`)
+		soonest = math.min(soonest, running.Remaining)
+	end
 	return {
 		Id = ABUSE_ID,
 		Title = tostring(abuse.BannerTitle),
-		Effect = string.format(boost.Line, text),
-		Remaining = left,
-		Boost = string.format(boost.Short, text),
+		Effect = table.concat(parts, " · "),
+		Remaining = soonest,
+		Boost = `{#list} BOOSTS`,
 	}
 end
 
@@ -207,21 +237,153 @@ local function currentContent(): Content?
 	}
 end
 
--- 11/12 : UI_AdminAbuseBanner de Clément (Title, Boost, Timer, Effect) ; vrai tant qu'il montre un boost.
+-- 12/12 : rangs de la liste des boosts (plusieurs à la fois) dans UI_AdminAbuseBanner.
+local ROWS_NAME = "AdminAbuseRows" -- repli du code (sans List.Template de Clément)
+local ROW_HEIGHT = 28 -- px : lisible sur téléphone
+local ROW_GAP = 4
+local rows: { GuiObject } = {}
+local rowsTemplate: GuiObject? = nil -- List.Template de Clément, ou nil (repli)
+
+local function clearRows()
+	for _, row in rows do
+		row:Destroy()
+	end
+	table.clear(rows)
+end
+
+-- Cadre du repli : collé au cadre de la bannière (le parent de Boost), du côté du milieu de l'écran (au-dessous si la
+-- bannière est dans la moitié haute, au-dessus sinon) ; hors d'un cadre qui coupe ses enfants.
+local function fallbackRows(gui: ScreenGui): Frame
+	local existing = gui:FindFirstChild(ROWS_NAME, true)
+	if existing and existing:IsA("Frame") then
+		return existing
+	end
+	local label = Find.path(gui, "Boost")
+	local anchor: GuiObject? = nil
+	if label and label.Parent and label.Parent:IsA("GuiObject") then
+		anchor = label.Parent :: GuiObject
+	elseif label and label:IsA("GuiObject") then
+		anchor = label :: GuiObject
+	end
+	while anchor and anchor.ClipsDescendants and anchor.Parent and anchor.Parent:IsA("GuiObject") do
+		anchor = anchor.Parent :: GuiObject
+	end
+	local frame = Instance.new("Frame")
+	frame.Name = ROWS_NAME
+	frame.BackgroundTransparency = 1
+	frame.AutomaticSize = Enum.AutomaticSize.Y
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, ROW_GAP)
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = frame
+	if anchor then
+		local center = anchor.AbsolutePosition.Y + anchor.AbsoluteSize.Y / 2
+		local lower = center > gui.AbsoluteSize.Y / 2
+		frame.Size = UDim2.new(1, 0, 0, 0)
+		frame.AnchorPoint = Vector2.new(0, if lower then 1 else 0)
+		frame.Position = if lower then UDim2.new(0, 0, 0, -ROW_GAP) else UDim2.new(0, 0, 1, ROW_GAP)
+		frame.ZIndex = anchor.ZIndex + 1
+		frame.Parent = anchor
+	else
+		frame.Size = UDim2.new(0.4, 0, 0, 0)
+		frame.AnchorPoint = Vector2.new(0.5, 1)
+		frame.Position = UDim2.new(0.5, 0, 0.8, 0)
+		frame.Parent = gui
+	end
+	return frame
+end
+
+local function fallbackRow(parent: Instance): GuiObject
+	local row = Instance.new("TextLabel")
+	row.Size = UDim2.new(1, 0, 0, ROW_HEIGHT)
+	row.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+	row.BackgroundTransparency = 0.35
+	row.TextColor3 = Color3.fromRGB(255, 255, 255)
+	row.Font = Enum.Font.GothamBold
+	row.TextScaled = true
+	local limit = Instance.new("UITextSizeConstraint")
+	limit.MaxTextSize = 22
+	limit.MinTextSize = 12
+	limit.Parent = row
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 6)
+	corner.Parent = row
+	row.Parent = parent
+	return row
+end
+
+-- Un rang par boost : copies de List.Template de Clément (RowBoost, RowTimer), sinon le repli du code.
+local function showRows(gui: ScreenGui, list: { any })
+	local found = Find.path(gui, "List.Template")
+	local template: GuiObject? = if found and found:IsA("GuiObject") then found :: GuiObject else nil
+	if template ~= rowsTemplate or (#rows > 0 and not rows[1]:IsDescendantOf(gui)) then -- autre modèle, écran recréé
+		clearRows()
+		rowsTemplate = template
+	end
+	if template then
+		template.Visible = false
+	end
+	while #rows > #list do
+		(table.remove(rows) :: GuiObject):Destroy()
+	end
+	while #rows < #list do
+		local row: GuiObject
+		if template then
+			row = template:Clone()
+			row.Parent = template.Parent
+		else
+			row = fallbackRow(fallbackRows(gui))
+		end
+		row.Name = `Row_{#rows + 1}`
+		row.LayoutOrder = #rows + 1
+		row.Visible = true
+		table.insert(rows, row)
+	end
+	for index, running in list do
+		local row = rows[index]
+		local short = shortOf(running)
+		local timer = LiveEvents.FormatTimer(running.Remaining)
+		local boostLabel = if template then Find.path(row, "RowBoost") else row
+		local timerLabel = if template then Find.path(row, "RowTimer") else nil
+		local both = timerLabel == nil or not timerLabel:IsA("TextLabel")
+		if boostLabel and boostLabel:IsA("TextLabel") then
+			boostLabel.Text = if both then `{short}  {timer}` else short
+		end
+		if not both then
+			(timerLabel :: TextLabel).Text = timer
+		end
+	end
+end
+
+-- 11/12 : UI_AdminAbuseBanner de Clément (Title, Boost, Timer, Effect) ; vrai tant qu'il montre un boost. 12/12 :
+-- plusieurs boosts = un rang par boost (showRows).
 local function refreshAbuse(): boolean
 	local gui = abuseScreen()
 	if gui == nil then
+		clearRows()
 		return false
 	end
-	local content = abuseContent()
-	if content == nil then
+	local list = abuseList()
+	local abuse = ABUSE :: any
+	if #list == 0 then
+		clearRows()
 		gui.Enabled = false
 		return false
 	end
-	setText(gui, "Title", content.Title)
-	setText(gui, "Boost", content.Boost or "")
-	setText(gui, "Effect", content.Effect)
-	setText(gui, "Timer", LiveEvents.FormatTimer(content.Remaining))
+	setText(gui, "Title", tostring(abuse.BannerTitle))
+	if #list == 1 then
+		clearRows()
+		local content = abuseContent() :: Content
+		setText(gui, "Boost", content.Boost or "")
+		setText(gui, "Effect", content.Effect)
+		setText(gui, "Timer", LiveEvents.FormatTimer(content.Remaining))
+	else
+		setText(gui, "Boost", `{#list} BOOSTS`)
+		setText(gui, "Effect", "")
+		setText(gui, "Timer", "")
+		showRows(gui, list)
+	end
 	gui.Enabled = true
 	return true
 end
@@ -314,10 +476,12 @@ function EventBannerController.Start()
 		Workspace:GetAttributeChangedSignal(LUCK.EndsAtAttribute):Connect(onChanged)
 	end
 	local abuse = ABUSE
-	if abuse then -- 11/12 : admin abuse
-		Workspace:GetAttributeChangedSignal(abuse.BoostAttribute):Connect(onChanged)
-		Workspace:GetAttributeChangedSignal(abuse.FactorAttribute):Connect(onChanged)
-		Workspace:GetAttributeChangedSignal(abuse.EndsAtAttribute):Connect(onChanged)
+	if abuse then -- 11/12 : admin abuse ; 12/12 : liste, facteur et fin de chaque boost
+		Workspace.AttributeChanged:Connect(function(name: string)
+			if name == abuse.ListAttribute or string.sub(name, 1, #abuse.FactorPrefix) == abuse.FactorPrefix or string.sub(name, 1, #abuse.EndsAtPrefix) == abuse.EndsAtPrefix then
+				onChanged()
+			end
+		end)
 	end
 	onChanged()
 end
