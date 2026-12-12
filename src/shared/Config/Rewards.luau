@@ -41,6 +41,10 @@ local REWARDS_V2: boolean = Features.RewardsV2 == true or (Features.RewardsV2Dev
 local DAILY_J2J7: boolean = Features.DailyJ2J7 == true or (Features.DailyJ2J7Dev == true and ProductIds.IsDev == true)
 -- L-732 / L-741 (Cantin, 11/12) : sept paliers de temps de jeu (Features.Playtime7 partout, Playtime7Dev dans le jeu DEV et TEST).
 local PLAYTIME_7: boolean = Features.Playtime7 == true or (Features.Playtime7Dev == true and ProductIds.IsDev == true)
+-- L-788 (Clément, 12/12) : la case de 1 h donne un objet fixe (Features.PlaytimeFixedItem partout, PlaytimeFixedItemDev dans le
+-- jeu DEV et TEST). L-792 : page du temps de jeu polie, textes (Features.PlaytimePolish / PlaytimePolishDev).
+local PLAYTIME_FIXED_ITEM: boolean = Features.PlaytimeFixedItem == true or (Features.PlaytimeFixedItemDev == true and ProductIds.IsDev == true)
+local PLAYTIME_POLISH: boolean = Features.PlaytimePolish == true or (Features.PlaytimePolishDev == true and ProductIds.IsDev == true)
 
 -- Une récompense :
 --   Cash   Minutes minutes de revenus (revenu par seconde du joueur au moment où il réclame, bonus
@@ -67,9 +71,12 @@ local PLAYTIME_7: boolean = Features.Playtime7 == true or (Features.Playtime7Dev
 --   Tool   L-577 (Features.RewardsV2) : l'outil ToolId de Config/Tools (ToolService.Grant), équipé s'il est plus fort que
 --          l'outil en main (même règle que la boutique d'armes) ; déjà possédé : ToolOwnedCash × son prix (Config/Tools,
 --          table active de l'économie) en argent à la place.
-export type RewardKind = "Cash" | "Box" | "Boost" | "ZoneBox" | "Tool"
+--   Item   L-788 (Features.PlaytimeFixedItem) : l'objet précis ItemId de Config/Items, donné tout de suite, sans mutation ni
+--          poids tirés (son revenu est celui du catalogue) ; inventaire plein : refusé, comme Box.
+export type RewardKind = "Cash" | "Box" | "Boost" | "ZoneBox" | "Tool" | "Item"
 export type Reward = {
 	Kind: RewardKind,
+	ItemId: string?, -- Item (L-788) : Id de Config/Items
 	Minutes: number?, -- Cash, Boost
 	Tier: string?, -- Box : Standard, Premium, Luxe
 	BoxRarity: string?, -- Box (vague 80) : rareté du colis de rayon (Id de Config/Rarities) ; prime sur Tier
@@ -175,6 +182,12 @@ local Rewards = {
 		{ Minutes = 60, Reward = { Kind = "ZoneBox", Rule = "EpicBestZone" } },
 	} :: { PlaytimeTier },
 	Playtime7 = PLAYTIME_7, -- L-732 : sept paliers en service dans ce jeu (Playtime = PlaytimeV2)
+
+	-- L-788 point 1 (Clément, 12/12 ; Features.PlaytimeFixedItem) : le palier de Minutes minutes donne l'objet ItemId au lieu de
+	-- son colis. V0 : 140M/s demandés ; l'objet du catalogue actif (v3, table 2) le plus proche est Flying Saucer (Z5, Épique,
+	-- rang 1, 156 250 000 $/s ; Golden Cleats No. 10 est à égalité exacte) ; le suivant au-dessus fait 171,9M/s, au-dessous
+	-- 83,2M/s.
+	PlaytimeFixedItem = { Minutes = 60, ItemId = "Z5_SoucoupeVolante" },
 
 	-- a309 (validé par Cantin, 22/11) : règles des colis de zone (Kind = "ZoneBox"), lues au moment du tirage par
 	-- Shared/ZoneBoxOdds. Zone de référence = la plus haute parmi les objets du joueur (zone 1 sans objet).
@@ -412,7 +425,12 @@ local Rewards = {
 			Zone3 = "Zone 3 Box",
 			LegendaryAnyZone = "Legendary Box",
 		} :: { [string]: string },
-		BoxFloor = "%s+ item", -- BoxRarity ou MinRarity : %s = la rareté plancher (Rarities DisplayName), « Epic+ item »
+		Item = "%s\n%s/s", -- L-788 : objet fixe (Kind « Item ») : nom, puis son revenu (Format.short) : « Flying Saucer\n156M/s »
+		-- L-792 point 5 (Features.PlaytimePolish) : PlaytimePage.Progress.NextLabel.
+		NextGift = "NEXT GIFT IN %s", -- %s = « m:ss » (temps jusqu'à la prochaine case)
+		GiftReady = "GIFT READY!", -- une case est prête
+		AllUnlocked = "ALL GIFTS UNLOCKED!", -- les cases sont toutes atteintes
+		BoxFloor = "%s+ item",-- BoxRarity ou MinRarity : %s = la rareté plancher (Rarities DisplayName), « Epic+ item »
 		BoxDefault = "Random item",
 		Tool = "%s", -- L-577 : arme offerte (Kind « Tool ») : %s = son nom (Config/Tools DisplayName), « Sledgehammer »
 		-- L-549 (Features.RewardsRealGain / RewardsRealGainDev), V0 proposés (2026-11-29) : DailyPage de UI_Rewards. Un jour
@@ -439,6 +457,22 @@ end
 -- L-732 : sept paliers de temps de jeu (Rewards.Playtime = PlaytimeV2), avant le gel.
 if PLAYTIME_7 then
 	Rewards.Playtime = Rewards.PlaytimeV2
+end
+-- L-788 : la case de 1 h donne l'objet fixe (copie : PlaytimeV2 et l'ancien Playtime restent tels quels).
+if PLAYTIME_FIXED_ITEM then
+	local tiers: { PlaytimeTier } = {}
+	for _, tier in Rewards.Playtime do
+		if tier.Minutes == Rewards.PlaytimeFixedItem.Minutes then
+			table.insert(tiers, { Minutes = tier.Minutes, Reward = { Kind = "Item", ItemId = Rewards.PlaytimeFixedItem.ItemId } })
+		else
+			table.insert(tiers, tier)
+		end
+	end
+	Rewards.Playtime = tiers
+end
+-- L-792 point 3 : « Zone box » (la phrase d'avant ne tient pas dans la case de 15 min).
+if PLAYTIME_POLISH then
+	Rewards.Texts.ZoneBox.BestZone = "Zone box"
 end
 -- L-738 : J2 et J7 de Clément par-dessus le calendrier en service (copie : DailyV2 et l'ancien Daily restent tels quels).
 if DAILY_J2J7 then

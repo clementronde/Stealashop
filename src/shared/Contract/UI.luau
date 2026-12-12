@@ -338,6 +338,11 @@ local rewardsElements = {
 	-- a303 : icône du type de récompense, image prise dans le Decal UI_Icon_Reward_Cash, _Box ou _Boost de
 	-- ReplicatedStorage/Assets ; cachée tant que ce Decal n'est pas livré.
 	{ Path = "PlaytimePage.List.Template.RewardIcon", Class = "ImageLabel", Optional = true, Note = "pas d'icône par type de récompense (a303)" },
+	-- L-792 point 5 (UI-015, Features.PlaytimePolish) : barre de progression du temps de jeu, écrite par le code ; cachée tant
+	-- qu'elle manque. NextLabel : « NEXT GIFT IN m:ss », « GIFT READY! », « ALL GIFTS UNLOCKED! » ; Track.Fill.Size = fromScale(ratio, 1).
+	{ Path = "PlaytimePage.Progress", Optional = true, Note = "pas de barre de progression du temps de jeu (L-792)" },
+	{ Path = "PlaytimePage.Progress.NextLabel", Optional = true, Note = "pas de texte « NEXT GIFT IN » (L-792)" },
+	{ Path = "PlaytimePage.Progress.Track.Fill", Optional = true, Note = "pas de remplissage de la barre (L-792)" },
 } :: { Element }
 for day = 1, 7 do
 	table.insert(rewardsElements, { Path = `DailyPage.Streak.Day{day}` })
