@@ -2772,6 +2772,14 @@ local Features = {
 	TutorialPlaceGuide = false,
 	-- L-826 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialPlaceGuideDev = true,
+	-- Cantin 13/12 (portail de nuit parfois vu ouvert ou entrouvert chez un joueur, renvoyé au spawn s'il passe) : chez
+	-- chaque client, les pièces du mur de nuit (tag NightWall) posées en absolu à chaque image de la montée et de la
+	-- descente (ClientMotionController.place), au lieu de Model:PivotTo qui décale une pièce arrivée en route (streaming,
+	-- NightTeleportHome). Seulement avec NightWallClientMotion. Lu au démarrage du client. Éteint en PROD (décision C2) ;
+	-- false = rien, comme avant.
+	NightWallClientSync = false,
+	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	NightWallClientSyncDev = true,
 }
 
 export type Features = typeof(Features)

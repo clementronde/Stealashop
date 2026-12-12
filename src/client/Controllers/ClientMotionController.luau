@@ -14,6 +14,16 @@
 --
 -- Sans objet taggé (interrupteurs VanClientMotion, NightWallClientMotion, ShutterClientMotion coupés) : rien ne bouge
 -- ici. API : aucune.
+--
+-- Cantin 13/12 (portail de nuit parfois vu ouvert ou entrouvert, mais renvoi au spawn si on passe ; Features.NightWallClientSync
+-- / …Dev) : Model:PivotTo déplace les pièces PRÉSENTES de l'écart entre la pose demandée et le pivot local du modèle. Une
+-- pièce qui arrive pendant le mouvement (streaming Opportunistic : pièces du mur rechargées, joueur téléporté à sa boutique
+-- à la tombée de la nuit par NightTeleportHome ; ou position du serveur reçue après le départ) arrive à sa place serveur
+-- (l'arrivée) et reçoit quand même le reste du trajet : elle finit décalée de (arrivée − pose à son arrivée), jusqu'à toute
+-- la hauteur de montée (le portail flotte, on passe dessous chez soi, le serveur renvoie). Allumé, pour le mur de nuit
+-- (tag NightWall, Model) : chaque pièce garde sa place dans le modèle, relevée sur le pivot du modèle (que ce client ne
+-- touche plus : c'est celui du serveur), et chaque image la pose en absolu à pose × place (BulkMoveTo) : une pièce arrivée
+-- en route est juste. Rideaux et fourgon : inchangés. Coupé : comme avant.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -23,6 +33,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 
 local EXPLODED_AT_ATTRIBUTE = "ExplodedAt" -- ArmoredVanService (comme ArmoredVanController)
+local NIGHT_WALL_TAG = "NightWall" -- Contract/Tags (mur de nuit, NightCycleService)
 
 type Segment = {
 	From: CFrame,
@@ -46,6 +57,25 @@ local Motion: any = nil
 local segments: { [PVInstance]: Segment } = {}
 local paths: { [PVInstance]: PathWatch } = {}
 local watched: { [PVInstance]: { RBXScriptConnection } } = {}
+-- NightWallClientSync : place de chaque pièce dans son mur (pivot du serveur), par mur suivi.
+local syncOn = false
+local places: { [PVInstance]: { [BasePart]: CFrame } } = {}
+
+-- Pose `target` à `pose` : en absolu pièce par pièce pour un mur suivi (NightWallClientSync), sinon PivotTo (comme avant).
+local function place(target: PVInstance, pose: CFrame)
+	local list = places[target]
+	if list == nil then
+		target:PivotTo(pose)
+		return
+	end
+	local parts: { BasePart } = {}
+	local frames: { CFrame } = {}
+	for part, offset in list do
+		table.insert(parts, part)
+		table.insert(frames, pose * offset)
+	end
+	Workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+end
 
 local function readSegment(target: PVInstance)
 	local from = target:GetAttribute(Motion.FromAttribute)
@@ -59,7 +89,7 @@ local function readSegment(target: PVInstance)
 	if duration <= 0 or Workspace:GetServerTimeNow() >= at + duration then
 		if segments[target] then
 			segments[target] = nil
-			target:PivotTo(to) -- mouvement local arrêté : à sa place serveur
+			place(target, to) -- mouvement local arrêté : à sa place serveur
 		end
 		return
 	end
@@ -114,6 +144,7 @@ local function untrack(instance: Instance)
 	local target = instance :: PVInstance
 	segments[target] = nil
 	paths[target] = nil
+	places[target] = nil
 	local list = watched[target]
 	if list then
 		watched[target] = nil
@@ -142,6 +173,33 @@ local function track(instance: Instance)
 			readPath(target)
 		end),
 	}
+	if syncOn and target:IsA("Model") and CollectionService:HasTag(target, NIGHT_WALL_TAG) then
+		-- Ce client ne bouge plus le pivot du modèle : il reste celui du serveur, comme la place d'une pièce qui arrive.
+		local list: { [BasePart]: CFrame } = {}
+		places[target] = list
+		local pivot = target:GetPivot()
+		for _, descendant in target:GetDescendants() do
+			if descendant:IsA("BasePart") then
+				list[descendant] = pivot:ToObjectSpace(descendant.CFrame)
+			end
+		end
+		table.insert(
+			watched[target],
+			target.DescendantAdded:Connect(function(descendant: Instance)
+				if descendant:IsA("BasePart") then
+					list[descendant] = target:GetPivot():ToObjectSpace(descendant.CFrame)
+				end
+			end)
+		)
+		table.insert(
+			watched[target],
+			target.DescendantRemoving:Connect(function(descendant: Instance)
+				if descendant:IsA("BasePart") then
+					list[descendant] = nil
+				end
+			end)
+		)
+	end
 	readSegment(target)
 	readPath(target)
 end
@@ -152,7 +210,7 @@ local function onFrame()
 	end
 	local now = Workspace:GetServerTimeNow()
 	for target, segment in segments do
-		target:PivotTo(Motion.PoseAt(segment, now))
+		place(target, Motion.PoseAt(segment, now))
 		if now >= segment.StartedAt + segment.Duration then
 			segments[target] = nil
 		end
@@ -172,6 +230,14 @@ function ClientMotionController.Start()
 		return
 	end
 	Motion = require(module :: ModuleScript) :: any
+	pcall(function()
+		local config = Shared:WaitForChild("Config")
+		local isDev = false
+		pcall(function()
+			isDev = (require(config:WaitForChild("ProductIds") :: any) :: any).IsDev == true
+		end)
+		syncOn = Motion.Enabled(require(config:WaitForChild("Features") :: any) :: any, "NightWallClientSync", isDev)
+	end)
 	for _, instance in CollectionService:GetTagged(Motion.Tag) do
 		track(instance)
 	end
