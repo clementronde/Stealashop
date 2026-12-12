@@ -1831,9 +1831,16 @@ end
 -- Cantin 09/12 (Features.StoreSpeedCap) : vigile de jour qui court après un joueur (poursuite, ou course de la ronde) encore
 -- dans un magasin PNJ : au plus Balance.StoreSpeedCap.GuardFactor × la WalkSpeed de ce joueur (Guard/StoreSpeed) ; sinon
 -- `value`. Champ et non locale (limite des 200 locales).
+-- L-795 (Features.GuardStoreSpeedMatch / …Dev) : même course, vigile lui-même dans un magasin PNJ : au plus la vitesse
+-- que le magasin impose au joueur (Guard/StoreSpeed.Match), joueur dedans ou déjà sorti ; la plus basse des deux règles.
 GuardService._StoreCap = function(guard: Guard, value: number): number
 	local helper: any = GuardService._StoreSpeed
-	if helper == nil or guard.kind ~= "Day" or guard.store == nil or not helper.On() then
+	if helper == nil or guard.kind ~= "Day" or guard.store == nil then
+		return value
+	end
+	local capOn = helper.On()
+	local matchOn = type(helper.MatchOn) == "function" and helper.MatchOn() == true
+	if not capOn and not matchOn then
 		return value
 	end
 	local target: Player? = nil
@@ -1842,6 +1849,15 @@ GuardService._StoreCap = function(guard: Guard, value: number): number
 	elseif guard.state == "Patrol" then
 		local rec: any = GuardService._Notices[guard.model]
 		target = if rec ~= nil then rec.target else nil
+	end
+	if target ~= nil and matchOn then
+		local walk = helper.StoreWalk()
+		if walk > 0 and value > walk and helper.GuardInStore((guard :: any).root) then
+			value = helper.Match(value, true, walk)
+		end
+	end
+	if not capOn then
+		return value
 	end
 	if target == nil or type((StatsService :: any).InStore) ~= "function" or (StatsService :: any).InStore(target) ~= true then
 		return value

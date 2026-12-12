@@ -15,14 +15,33 @@
 --   StoreSpeed.On() -> boolean
 --   StoreSpeed.Factor() -> number                                      Balance.StoreSpeedCap.GuardFactor (0 : illisible)
 --   StoreSpeed.Cap(speed, targetWalk, targetInStore, factor) -> number calcul pur (bancs)
+--
+-- L-795 (Clément 12/12, vu en PROD : « le vigile court à sa vitesse max dans le magasin, on ne peut pas lui échapper ») :
+-- interrupteur Features.GuardStoreSpeedMatch (PROD) / GuardStoreSpeedMatchDev (DEV et TEST), lu à chaque appel. Un vigile
+-- de jour qui court après un joueur et qui est LUI-MÊME dans le volume Bounds d'un magasin PNJ (Shared/StoreZone, la
+-- règle du joueur) court au plus à la vitesse que le magasin impose au joueur (Balance.SafeZoneSpeed.WalkSpeed, celle
+-- que StatsService lui donne dans un magasin), où que soit le joueur (encore dedans ou déjà sorti). Sorti du magasin :
+-- rien ne change. S'ajoute à la règle d'au-dessus (la plus basse des deux gagne). Coupé : rien ne change.
+--   StoreSpeed.MatchOn() -> boolean
+--   StoreSpeed.StoreWalk() -> number                                   Balance.SafeZoneSpeed.WalkSpeed (0 : illisible)
+--   StoreSpeed.GuardInStore(root) -> boolean                           ce HumanoidRootPart est dans un magasin PNJ
+--   StoreSpeed.Match(speed, guardInStore, storeWalk) -> number         calcul pur (bancs)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = (ReplicatedStorage :: any).Shared
 local Balance = require(Shared.Config.Balance) :: any
 local Switch = require(script.Parent.Switch) :: any
+-- L-795 : Shared/StoreZone (faux arbres des bancs sans lui : jamais « dans un magasin »).
+local StoreZone: any = (function(): any
+	local ok, result = pcall(function(): any
+		return require((Shared :: any).StoreZone)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)()
 
 local SWITCH = "StoreSpeedCap"
+local MATCH_SWITCH = "GuardStoreSpeedMatch" -- L-795
 
 local StoreSpeed = {}
 
@@ -45,6 +64,32 @@ function StoreSpeed.Cap(speed: number, targetWalk: number, targetInStore: boolea
 		return speed
 	end
 	return math.min(speed, factor * targetWalk)
+end
+
+-- L-795 ----------------------------------------------------------------------------------------------------------------
+
+function StoreSpeed.MatchOn(): boolean
+	return Switch.On(MATCH_SWITCH)
+end
+
+function StoreSpeed.StoreWalk(): number
+	local settings = Balance.SafeZoneSpeed
+	local walk = if type(settings) == "table" then settings.WalkSpeed else nil
+	return if finitePositive(walk) then walk :: number else 0
+end
+
+function StoreSpeed.GuardInStore(root: BasePart?): boolean
+	if StoreZone == nil or root == nil or typeof(root) ~= "Instance" or not (root :: Instance):IsA("BasePart") then
+		return false
+	end
+	return StoreZone.Contains((root :: BasePart).Position) ~= nil
+end
+
+function StoreSpeed.Match(speed: number, guardInStore: boolean, storeWalk: number): number
+	if not guardInStore or not finitePositive(storeWalk) then
+		return speed
+	end
+	return math.min(speed, storeWalk)
 end
 
 return StoreSpeed
