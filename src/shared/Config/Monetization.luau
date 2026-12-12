@@ -274,7 +274,7 @@ local Passes: { Pass } = {
 	{ Key = "DoubleSpeed", Id = 2101984255, Order = 3, Price = 19, Ready = true, CardColor = Color3.fromHex("F2553A"), Multiplier = 2, DisplayName = "×2 Speed", Effect = "×2 speed on the treadmill", Icon = "UI_Icon_SpeedBoost", HudButton = "SpeedBoostButton" },
 	-- a485 (L-351 question 7) : verrou +10 s (avant +30 s). L-804 (12/12) : effet codé, vendu avec Features.VIPPass (Ready) ;
 	-- plus d'aura (retirées le 07/12, L-645) : titre VIP, tag de chat, +10 % de revenus (Monetization.VIP plus bas).
-	{ Key = "VIP", Id = 0, Order = 4, Price = 249, Ready = VIP_PASS, CardColor = Color3.fromHex("8A5CF0"), CurtainBonus = 10, DisplayName = "VIP", Effect = VIP_EFFECT, Icon = "UI_Icon_GP_VIP" },
+	{ Key = "VIP", Id = 2120434036, Order = 4, Price = 249, Ready = VIP_PASS, CardColor = Color3.fromHex("8A5CF0"), CurtainBonus = 10, DisplayName = "VIP", Effect = VIP_EFFECT, Icon = "UI_Icon_GP_VIP" },
 	{ Key = "AutoCollect", Id = 2099027027, Order = 5, Price = 99, Ready = true, CardColor = Color3.fromHex("FFC928"), DisplayName = "Auto Collect", Effect = "Cash collects itself, anywhere", Icon = "UI_Icon_GP_AutoCollect" },
 	-- a485 (L-351 question 3) : « Quick Lock » (avant « Fast Open ») ; clé, attribut PassFastOpen et icône inchangés.
 	{ Key = "FastOpen", Id = 2099039016, Order = 6, Price = 99, Ready = true, CardColor = Color3.fromHex("2FA8F0"), DelayFactor = 0.5, DisplayName = "Quick Lock", Effect = "Anti-theft 2× shorter", Icon = "UI_Icon_GP_FastOpen" },
@@ -295,9 +295,9 @@ local Passes: { Pass } = {
 	-- L-807 (Clément et Cantin, 12/12) : paliers ×4 à ×16 de l'argent, vendus seulement avec Features.CashTiers (Ready). Id = 0 :
 	-- pas encore créés sur le Creator Hub (au nom du groupe, DEV et PROD ; DEV : Config/ProductIds) : « Soon ». Nom, effet,
 	-- icône UI_Icon_GP_x{N}Cash (à dessiner par Clément), couleur et rang : posés par CashTiers plus bas.
-	{ Key = "CashTier4", Id = 0, Order = 1, Price = 49, Ready = CASH_TIERS, Multiplier = 4, DisplayName = "×4 Cash", Effect = "×4 all your income", Icon = "UI_Icon_GP_x4Cash" },
-	{ Key = "CashTier8", Id = 0, Order = 1, Price = 99, Ready = CASH_TIERS, Multiplier = 8, DisplayName = "×8 Cash", Effect = "×8 all your income", Icon = "UI_Icon_GP_x8Cash" },
-	{ Key = "CashTier16", Id = 0, Order = 1, Price = 199, Ready = CASH_TIERS, Multiplier = 16, DisplayName = "×16 Cash", Effect = "×16 all your income", Icon = "UI_Icon_GP_x16Cash" },
+	{ Key = "CashTier4", Id = 2122408070, Order = 1, Price = 49, Ready = CASH_TIERS, Multiplier = 4, DisplayName = "×4 Cash", Effect = "×4 all your income", Icon = "UI_Icon_GP_x4Cash" },
+	{ Key = "CashTier8", Id = 2121100330, Order = 1, Price = 99, Ready = CASH_TIERS, Multiplier = 8, DisplayName = "×8 Cash", Effect = "×8 all your income", Icon = "UI_Icon_GP_x8Cash" },
+	{ Key = "CashTier16", Id = 2121910179, Order = 1, Price = 199, Ready = CASH_TIERS, Multiplier = 16, DisplayName = "×16 Cash", Effect = "×16 all your income", Icon = "UI_Icon_GP_x16Cash" },
 }
 
 -- L-547 (Clément, 28/11 : « d'abord ×2, puis ×4, puis ×8… ») : l'échelle de l'entraînement, du plus bas au plus haut. Les
@@ -372,11 +372,11 @@ local Products: { Product } = {
 	-- sous BUY CASH ; montant = SpeedMinutes minutes du tapis du joueur (SpeedPackAmount), calculé par le serveur au reçu.
 	-- Vendus seulement avec Features.SpeedPacks (Ready). Id = 0 : pas encore créés (au nom du groupe, DEV et PROD) : « Soon ».
 	-- Couleurs : bleu de la Speed (V0, du clair au foncé) ; icônes UI_Icon_DP_Speed_1 à _5 (à dessiner par Clément).
-	{ Key = "Speed10", Id = 0, Tab = "Speed", Order = 1, Price = 19, Ready = SPEED_PACKS, CardColor = Color3.fromHex("5BC8FF"), SpeedMinutes = 10, DisplayName = "10 Minutes of Speed", Effect = "10 min of treadmill", Icon = "UI_Icon_DP_Speed_1" },
-	{ Key = "Speed30", Id = 0, Tab = "Speed", Order = 2, Price = 49, Ready = SPEED_PACKS, CardColor = Color3.fromHex("3FB1F5"), SpeedMinutes = 30, DisplayName = "30 Minutes of Speed", Effect = "30 min of treadmill", Icon = "UI_Icon_DP_Speed_2" },
-	{ Key = "Speed60", Id = 0, Tab = "Speed", Order = 3, Price = 79, Ready = SPEED_PACKS, CardColor = Color3.fromHex("2F95E8"), SpeedMinutes = 60, DisplayName = "1 Hour of Speed", Effect = "1 hour of treadmill", Icon = "UI_Icon_DP_Speed_3" },
-	{ Key = "Speed180", Id = 0, Tab = "Speed", Order = 4, Price = 179, Ready = SPEED_PACKS, CardColor = Color3.fromHex("2A76D6"), SpeedMinutes = 180, DisplayName = "3 Hours of Speed", Effect = "3 hours of treadmill", Icon = "UI_Icon_DP_Speed_4" },
-	{ Key = "Speed480", Id = 0, Tab = "Speed", Order = 5, Price = 399, Ready = SPEED_PACKS, CardColor = Color3.fromHex("2A57C2"), SpeedMinutes = 480, DisplayName = "8 Hours of Speed", Effect = "8 hours of treadmill", Icon = "UI_Icon_DP_Speed_5" },
+	{ Key = "Speed10", Id = 3744198037, Tab = "Speed", Order = 1, Price = 19, Ready = SPEED_PACKS, CardColor = Color3.fromHex("5BC8FF"), SpeedMinutes = 10, DisplayName = "10 Minutes of Speed", Effect = "10 min of treadmill", Icon = "UI_Icon_DP_Speed_1" },
+	{ Key = "Speed30", Id = 3744198045, Tab = "Speed", Order = 2, Price = 49, Ready = SPEED_PACKS, CardColor = Color3.fromHex("3FB1F5"), SpeedMinutes = 30, DisplayName = "30 Minutes of Speed", Effect = "30 min of treadmill", Icon = "UI_Icon_DP_Speed_2" },
+	{ Key = "Speed60", Id = 3744198052, Tab = "Speed", Order = 3, Price = 79, Ready = SPEED_PACKS, CardColor = Color3.fromHex("2F95E8"), SpeedMinutes = 60, DisplayName = "1 Hour of Speed", Effect = "1 hour of treadmill", Icon = "UI_Icon_DP_Speed_3" },
+	{ Key = "Speed180", Id = 3744198064, Tab = "Speed", Order = 4, Price = 179, Ready = SPEED_PACKS, CardColor = Color3.fromHex("2A76D6"), SpeedMinutes = 180, DisplayName = "3 Hours of Speed", Effect = "3 hours of treadmill", Icon = "UI_Icon_DP_Speed_4" },
+	{ Key = "Speed480", Id = 3744198070, Tab = "Speed", Order = 5, Price = 399, Ready = SPEED_PACKS, CardColor = Color3.fromHex("2A57C2"), SpeedMinutes = 480, DisplayName = "8 Hours of Speed", Effect = "8 hours of treadmill", Icon = "UI_Icon_DP_Speed_5" },
 	{
 		Key = "OpenNow",
 		Id = 0, -- inutilisé : un Id par palier, plus bas
