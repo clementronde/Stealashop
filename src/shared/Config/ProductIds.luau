@@ -132,9 +132,9 @@ local Dev: { [string]: number } = {
 	Bubble50 = 3744209597,
 	Bubble100 = 3744209610,
 	-- Caisse exclusive
-	Crate1 = 0,
-	Crate3 = 0,
-	Crate10 = 0,
+	Crate1 = 3744400457, -- 13/12 : créé au nom du groupe (DEV, en vente), 99 R$ ; PROD dans Config/Monetization
+	Crate3 = 3744400478, -- 13/12 (DEV), 249 R$
+	Crate10 = 3744400495, -- 13/12 (DEV), 799 R$
 	-- Boosts du HUD (Config/Boosts) ; a319 : SpeedBoost retiré (devenu le gamepass DoubleSpeed ; le produit SpeedBoost n'a
 	-- jamais été créé)
 	SleepGuards = 3744353533, -- 13/12 : créé au nom du groupe (DEV, en vente), 79 R$ ; PROD dans Config/Boosts

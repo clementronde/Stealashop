@@ -626,9 +626,9 @@ local Monetization = {
 		Live = false, -- a294 : posé plus bas (l'interrupteur de ce jeu), ne pas l'écrire ici
 		UnitPrice = 99, -- prix d'une caisse seule : OldPrice d'un lot = UnitPrice × Count (caché sans remise)
 		Packs = {
-			{ Count = 1, Price = 99, Id = 0 },
-			{ Count = 3, Price = 249, Id = 0 },
-			{ Count = 10, Price = 799, Id = 0 },
+			{ Count = 1, Price = 99, Id = 3744400517 },
+			{ Count = 3, Price = 249, Id = 3744400534 },
+			{ Count = 10, Price = 799, Id = 3744400550 },
 		} :: { CratePack },
 		-- Chances (en %) des cases Odd_1 à Odd_6, de la plus commune à la plus rare ; vide = pas décidées
 		-- (caisse cachée : règle Roblox, chances affichées avant l'achat). Écrites telles quelles dans Odd_n.Chance.

@@ -114,8 +114,9 @@ local function edits(opts)
 		if path == "shared/Config/Features" then
 			sub("\n\tBoostButtonReadyOnly = %a+,", "\n\tBoostButtonReadyOnly = " .. tostring(opts.prod) .. ",")
 			sub("\n\tBoostButtonReadyOnlyDev = %a+,", "\n\tBoostButtonReadyOnlyDev = " .. tostring(opts.dev) .. ",")
-		elseif path == "shared/Config/Boosts" and opts.ready then
-			sub("Id = 0,\n\t\t\tPrice = 79,\n\t\t\tReady = false,", "Id = 7,\n\t\t\tPrice = 79,\n\t\t\tReady = true,")
+		elseif path == "shared/Config/Boosts" then
+			-- 13/12 (Sleeping Guards codé) : Ready suit l'interrupteur SleepGuardsBoost ; le banc le force à chaque passe.
+			sub('Ready = switchOn%("SleepGuardsBoost"%),', "Ready = " .. tostring(opts.ready == true) .. ",")
 		end
 		return src
 	end
