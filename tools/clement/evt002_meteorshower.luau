@@ -7,7 +7,17 @@
 -- (LightEmission 0,85, Brightness 3), cœur blanc-jaune puis orange vif, presque opaque jusqu'à la fin. Budget recalculé ci-dessous.
 -- Sauvegarde : avant de remplacer un FX_Event_MeteorShower existant, il est copié dans ServerStorage/MapBackups/EVT002_<date> et
 -- le nouveau modèle porte AvantVersion, AvantBudgetAlivePerCell, AvantBudgetAliveDesktopMax, AvantBudgetAliveMobileMax.
--- Pas de météorite à l'icône (ICON_Z5_Meteorite est un objet à voler), pas de Trail (invisible en Edit).
+-- V3 (12/12, retour de Clément sur disco_meteor_icones.jpg, référence : l'admin abuse « Meteor » de Grow a Garden, ciel rouge) :
+--   * map un peu rouge (orangé-rouge léger, même dosage que le vert validé de CLOVERFALL V2) : AtmColor #F5C2A8, AtmDecay #D2552D,
+--     CcTint #FFE4D8, contraste +0,02, ColorShiftTop #45180C ; lueurs Glow_Ember braise au lieu de Glow_Violet ;
+--   * une météorite de roche en feu tombe : émetteur Meteorite_Main (2,2), texture = Decal FX_Meteor_Single
+--     (StealAShop-Art/VFX/Events/MeteorShower/FX_Meteor_Single.png, publiée par tools/clement/publier_meteor_pluie.ps1).
+--     Tant que METEOR_DECAL_ID vaut 0 : on GARDE l'icône actuelle (texture de l'émetteur Meteorite_Main du FX_Event_MeteorShower
+--     en place, sinon le Decal ICON_Z5_Meteorite d'Assets/Icons). La météorite garde son sens (roche en bas à gauche, flammes
+--     vers le haut à droite) : Rotation ± 8°, pas de spin ;
+--   * les traits de météore (Meteor_Streak) restent tels quels ; une seule couche d'étoiles de mutation (Diamond, Rainbow).
+--   * volcan : optionnel, décrit dans EVT-002.md, pas construit ici.
+-- Pas de Trail (invisible en Edit).
 -- Construit sur le modèle de FX_Event_Cloverfall V2 (validé par Clément le 12/12, « bien dosé », DEV v2259) : mêmes noms
 -- d'attributs, même RainCell (60 × 1 × 60, à 62 studs du sol), mêmes tailles (2,2 ± 0,4 et 1,4 ± 0,3), même débit (0,27 et 0,21),
 -- même lueur (Rate 0,8). Règles de Clément : pluie d'icônes sur TOUTE la map (le code de Cantin clone la RainCell sur une grille),
@@ -44,10 +54,11 @@ local COMMON = {
 
 local THEME = {
 	Id = "MeteorShower", Display = "METEOR SHOWER", Boost = "Luck ×1,5 + chance de mutations (environ 1 sur 3)", Strength = 1,
-	-- Ciel violet nuit léger (valeurs à FORCE PLEINE ; Strength les mélange avec l'Atmosphere actuel)
-	Atm = { Color = hex("B49AEA"), Decay = hex("6A48B8"), Density = 0.36, Haze = 2, Glare = 0, Offset = 0.35 },
-	Cc = { Tint = hex("E4D8FF"), Saturation = 0, Contrast = 0.02, Brightness = 0 },
-	ColorShiftTop = hex("2A1A5A"),
+	-- V3 : map un peu rouge, orangé-rouge léger (valeurs à FORCE PLEINE ; Strength les mélange avec l'Atmosphere actuel).
+	-- Avant (V2, violet nuit) : AtmColor B49AEA, AtmDecay 6A48B8, CcTint E4D8FF, ColorShiftTop 2A1A5A.
+	Atm = { Color = hex("F5C2A8"), Decay = hex("D2552D"), Density = 0.36, Haze = 2, Glare = 0, Offset = 0.35 },
+	Cc = { Tint = hex("FFE4D8"), Saturation = 0, Contrast = 0.02, Brightness = 0 },
+	ColorShiftTop = hex("45180C"),
 	Music = { Name = "MUS_Event_MeteorShower", Volume = 0.15 },
 	Tilt = 25, -- degrés : la RainCell est roulée autour de Z par le code, toute la pluie tombe en diagonale
 }
@@ -72,6 +83,36 @@ local function mutationSign(effectId: string, fallback: Color3): (string, ColorS
 		end
 	end
 	return STAR_FALLBACK, ColorSequence.new(fallback)
+end
+
+-- ID du Decal « FX_Meteor_Single » publié par publier_meteor_pluie.ps1 (la ligne OK donne le nombre). 0 = pas encore publié.
+local METEOR_DECAL_ID = 0
+local ICON_EMITTER = "Meteorite_Main" -- l'émetteur dont on garde la texture tant que l'ID vaut 0
+local ICON_CURRENT = "ICON_Z5_Meteorite" -- repli : l'icône actuelle dans Assets/Icons
+
+-- Rend (texture, étiquette). Avec un ID : l'ID d'image du Decal lu par InsertService:LoadAsset (Edit, une fois), sinon
+-- rbxassetid://<id> tel quel. Avec 0 : l'icône ACTUELLE (texture de l'émetteur en place, sinon le Decal d'Assets/Icons).
+local function iconTexture(): (string?, string)
+	if METEOR_DECAL_ID > 0 then
+		local ok, tex = pcall(function()
+			local c = game:GetService("InsertService"):LoadAsset(METEOR_DECAL_ID)
+			local d = c:FindFirstChildWhichIsA("Decal", true)
+			local t = if d then d.Texture else ""
+			c:Destroy()
+			return t
+		end)
+		if ok and tex ~= "" then return tex, "FX_Meteor_Single (image " .. tex .. ")" end
+		return "rbxassetid://" .. tostring(METEOR_DECAL_ID), "FX_Meteor_Single (Decal " .. METEOR_DECAL_ID .. ")"
+	end
+	local assets = RS:FindFirstChild("Assets")
+	local fx = assets and assets:FindFirstChild("FX")
+	local cur = fx and fx:FindFirstChild("FX_Event_" .. THEME.Id)
+	local em = cur and cur:FindFirstChild(ICON_EMITTER, true)
+	if em and em:IsA("ParticleEmitter") and em.Texture ~= "" then return em.Texture, "icône actuelle (" .. ICON_EMITTER .. " en place : " .. em.Texture .. ")" end
+	local icons = assets and assets:FindFirstChild("Icons")
+	local dec = icons and icons:FindFirstChild(ICON_CURRENT)
+	if dec and dec:IsA("Decal") and dec.Texture ~= "" then return dec.Texture, "icône actuelle (" .. ICON_CURRENT .. " : " .. dec.Texture .. ")" end
+	return nil, "(introuvable)"
 end
 -- <<< THEME_ICONS
 
@@ -152,24 +193,31 @@ end
 local function makeLayers(): ({ Instance }, string)
 	-- braise claire et vive : cœur blanc-jaune, puis orange franc ; plus de brun sombre (il disparaissait sur le ciel)
 	local ember = cseq({ { 0, hex("FFFBE8") }, { 0.2, hex("FFE08A") }, { 0.6, hex("FF9A2E") }, { 1, hex("FF6A1A") } })
-	local violet = cseq({ { 0, hex("D6B8FF") }, { 1, hex("8A5CFF") } })
+	-- V3 : lueurs de braise (jaune -> orange -> rouge) au lieu des lueurs violettes
+	local braise = cseq({ { 0, hex("FFD27A") }, { 0.5, hex("FF7A2E") }, { 1, hex("E8361E") } })
 	local dTex, dCol = mutationSign("Diamond", hex("7FDBFF"))
 	local rTex, rCol = mutationSign("Rainbow", hex("FFFFFF"))
-	local nTex, nCol = mutationSign("Neon", hex("39FF9C"))
 	local function star(name: string, tex: string, col: ColorSequence, mobile: boolean)
 		return iconEmitter({ Name = name, Texture = tex, Color = col, Rate = 0.09, Life = { 7.8, 8.4 }, Speed = { 6.5, 7.5 }, Size = { 1.8, 0.3 },
 			Spin = 60, LightEmission = 0.4, LightInfluence = 0, ZOffset = 0.5, Mobile = mobile })
 	end
-	return {
-		-- trait de météore : apparaît d'un coup (pas de fondu d'entrée), très rapide, fin ; Squash à inverser si le trait sort en carré gras
-		iconEmitter({ Name = "Meteor_Streak", Texture = SQUARE, Orientation = Enum.ParticleOrientation.VelocityParallel, Squash = seq({ { 0, -4.5 }, { 1, -4.5 } }),
-			Rate = 1.3, Life = { 1.1, 1.3 }, Speed = { 46, 56 }, Spread = 2, Size = { 1.8, 0.3 }, Color = ember, LightEmission = 0.85, LightInfluence = 0, Brightness = 3, ZOffset = 1,
-			Spin = 0, Rotation = 0, Alpha = { { 0, 0 }, { 0.8, 0.05 }, { 1, 1 } }, Mobile = true }),
-		star("Star_Diamond", dTex, dCol, true),
-		star("Star_Rainbow", rTex, rCol, true),
-		star("Star_Neon", nTex, nCol, false),
-		glowEmitter("Glow_Violet", 0.8, violet),
-	}, "signes de mutation (Diamond, Rainbow, Neon) + traits de météore (aucune icône de Assets/Icons)"
+	local rockTex, rockLabel = iconTexture()
+	local layers = {}
+	if rockTex then
+		-- la météorite garde son sens (pas de spin) ; LightInfluence 0 : ses flammes restent vives sous le ciel rouge.
+		-- Même vitesse et même débit que Clover_Main (V2 validée) ; un peu plus rapide serait plus « chute », à juger à l'image.
+		table.insert(layers, iconEmitter({ Name = "Meteorite_Main", Texture = rockTex, Rate = 0.27, Life = { 5.6, 6.2 }, Speed = { 8.5, 11.5 }, Size = { 2.2, 0.4 },
+			Rotation = 8, Spin = 0, LightEmission = 0.15, LightInfluence = 0, ZOffset = 0.5, Mobile = true }))
+	end
+	-- trait de météore (inchangé depuis la V2) : apparaît d'un coup (pas de fondu d'entrée), très rapide, fin
+	table.insert(layers, iconEmitter({ Name = "Meteor_Streak", Texture = SQUARE, Orientation = Enum.ParticleOrientation.VelocityParallel, Squash = seq({ { 0, -4.5 }, { 1, -4.5 } }),
+		Rate = 1.3, Life = { 1.1, 1.3 }, Speed = { 46, 56 }, Spread = 2, Size = { 1.8, 0.3 }, Color = ember, LightEmission = 0.85, LightInfluence = 0, Brightness = 3, ZOffset = 1,
+		Spin = 0, Rotation = 0, Alpha = { { 0, 0 }, { 0.8, 0.05 }, { 1, 1 } }, Mobile = true }))
+	-- signes de mutation : Diamond (gardé sur téléphone) et Rainbow ; Neon retiré pour laisser la place à la météorite
+	table.insert(layers, star("Star_Diamond", dTex, dCol, true))
+	table.insert(layers, star("Star_Rainbow", rTex, rCol, false))
+	table.insert(layers, glowEmitter("Glow_Ember", 0.6, braise)) -- 0,6 (V2 : 0,8) pour laisser le budget à la météorite
+	return layers, "météorite : " .. rockLabel .. " + traits de météore + signes de mutation (Diamond, Rainbow)"
 end
 -- <<< THEME_LAYERS
 
@@ -179,7 +227,7 @@ local function buildTheme(): (Model, { [string]: any })
 	m:SetAttribute("ThemeId", THEME.Id)
 	m:SetAttribute("DisplayName", THEME.Display)
 	m:SetAttribute("Boost", THEME.Boost)
-	m:SetAttribute("Version", "V2 12/12 : traits de météore plus nombreux (Rate 1,3) et plus lumineux (largeur 1,8, LightEmission 0,85, Brightness 3), en diagonale 25°, étoiles de mutation 1,8, lueurs violettes Glow_Violet, ciel violet nuit léger, Strength 1")
+	m:SetAttribute("Version", "V3 12/12 : météorite en feu qui tombe (Meteorite_Main 2,2, Decal FX_Meteor_Single " .. (if METEOR_DECAL_ID > 0 then tostring(METEOR_DECAL_ID) else "pas encore publié : icône actuelle gardée") .. "), map un peu rouge (AtmColor F5C2A8, AtmDecay D2552D, CcTint FFE4D8), lueurs Glow_Ember, traits de météore V2 gardés (Rate 1,3, diagonale 25°), étoiles Diamond et Rainbow 1,8, Strength 1")
 	m:SetAttribute("Strength", THEME.Strength)
 	m:SetAttribute("FadeTime", COMMON.FadeTime)
 	m:SetAttribute("NightFactor", COMMON.NightFactor)
@@ -260,7 +308,8 @@ local model, stats = buildTheme()
 say(string.format("%s : %d émetteurs dans 1 case (%dx%d studs), icône %s", model.Name, stats.Emitters, COMMON.CellSize, COMMON.CellSize, stats.Icon))
 say(string.format("budget : %.1f particules vivantes par case ; au plus %d sur ordinateur (%d cases), %d sur téléphone (%d cases, couches Mobile, Rate ×%.1f), 0 sur appareil faible",
 	stats.Desktop, math.ceil(stats.Desktop * COMMON.MaxCells), COMMON.MaxCells, math.ceil(stats.Mobile * COMMON.MaxCellsMobile), COMMON.MaxCellsMobile, COMMON.RateScaleMobile))
-if stats.Icon == "(introuvable)" then warn("[EVT002] icône du thème introuvable dans Assets/Icons : carrés à la place. Lancer dans le DEV.") end
+if string.find(stats.Icon, "(introuvable)", 1, true) then warn("[EVT002] météorite introuvable (ni METEOR_DECAL_ID, ni Meteorite_Main en place, ni " .. ICON_CURRENT .. ") : pas de couche météorite. Lancer dans le DEV ou coller l'ID.") end
+if METEOR_DECAL_ID <= 0 then warn("[EVT002] METEOR_DECAL_ID vaut 0 : FX_Meteor_Single pas encore publié (publier_meteor_pluie.ps1) ; l'icône actuelle est gardée.") end
 
 local posed: Model? = nil
 if DRY_RUN then

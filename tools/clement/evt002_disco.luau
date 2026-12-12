@@ -2,7 +2,7 @@
 -- Des confettis pastel qui voltigent, des étoiles arc-en-ciel (le signe de la mutation Rainbow, lu sur le vrai FX_Mutation_Rainbow)
 -- et des lueurs arc-en-ciel ; la teinte du ciel et de la lumière change LENTEMENT entre rose, menthe et bleu (attributs Color1 à 3
 -- et CycleTime = un tour complet en 15 s, adouci, jamais un flash). La chance de mutation (environ 1 sur 3) est du code de Cantin.
--- Pas de boule à facettes 3D (un objet qui suivrait la caméra n'a pas de sens dans une pluie de map).
+-- Pas de boule à facettes 3D (un objet qui suivrait la caméra n'a pas de sens dans une pluie de map) : la boule est une icône de la pluie (V3).
 -- Construit sur le modèle de FX_Event_Cloverfall V2 (validé par Clément le 12/12, « bien dosé », DEV v2259) : mêmes noms
 -- d'attributs, même RainCell (60 × 1 × 60, à 62 studs du sol), mêmes tailles (2,2 ± 0,4 et 1,4 ± 0,3), même débit (0,27 et 0,21),
 -- même lueur (Rate 0,8). Règles de Clément : pluie d'icônes sur TOUTE la map (le code de Cantin clone la RainCell sur une grille),
@@ -10,6 +10,14 @@
 --
 -- V2 (12/12, après les captures du DEV v2261) : les confettis ressortaient blancs ; maintenant ColorSequence franche
 -- (rose FF2E93, jaune FFE600, cyan 00E5FF, vert 2EE86B, violet A02EFF), LightEmission 0, LightInfluence 0, taille 1,1.
+-- V3 (12/12, retour de Clément sur disco_meteor_icones.jpg : « l'icône grise ne se lit pas comme une boule disco ») :
+--   * une VRAIE boule disco qui tombe : émetteurs DiscoBall_Main (2,2) et DiscoBall_Small (1,4), texture = Decal FX_DiscoBall_Single
+--     (boule à facettes violettes, roses et cyan, contour sombre ; StealAShop-Art/VFX/Events/Disco/FX_DiscoBall_Single.png,
+--     publiée par tools/clement/publier_discoball_pluie.ps1). Tant que DISCOBALL_DECAL_ID vaut 0 : on GARDE l'icône actuelle
+--     (texture de l'émetteur DiscoBall_Main du FX_Event_Disco en place, sinon le Decal ICON_Exclusive_DiscoBall d'Assets/Icons) ;
+--   * thème un peu violet (comme le vert validé de CLOVERFALL V2) : AtmColor #DCC4F5, AtmDecay #8E5CD6, CcTint #F2E6FF,
+--     ColorShiftTop #2E1A45 ; la teinte qui cycle reste, mais dans les violets (lilas rose, lavande, violet bleuté) ;
+--   * les confettis colorés restent ; une seule couche d'étoiles Rainbow (signe de mutation), lueurs rose-violet-cyan.
 -- Sauvegarde : avant de remplacer un FX_Event_Disco existant, il est copié dans ServerStorage/MapBackups/EVT002_<date> et le
 -- nouveau modèle porte AvantVersion, AvantBudgetAlivePerCell, AvantBudgetAliveDesktopMax, AvantBudgetAliveMobileMax.
 -- À COLLER dans la barre de commande par l'exécutant Studio (LAB d'abord ; le DEV seulement sur demande).
@@ -43,13 +51,15 @@ local COMMON = {
 
 local THEME = {
 	Id = "Disco", Display = "DISCO", Boost = "Speed ×1,5 + Cash ×1,5 + chance de mutations (environ 1 sur 3)", Strength = 1,
-	-- Ciel pervenche léger ; CcTint est la teinte de base, le code la remplace par le cycle Color1 -> Color2 -> Color3
-	Atm = { Color = hex("C8B8F5"), Decay = hex("8F8AE8"), Density = 0.36, Haze = 2, Glare = 0, Offset = 0.35 },
-	Cc = { Tint = hex("F4F2FF"), Saturation = 0.02, Contrast = 0, Brightness = 0 },
-	ColorShiftTop = hex("1E1838"),
+	-- V3 : un peu violet, même dosage que le vert validé de CLOVERFALL V2 (Density 0,36, Haze 2, Strength 1).
+	-- Avant (V2) : AtmColor C8B8F5, AtmDecay 8F8AE8, CcTint F4F2FF, ColorShiftTop 1E1838, cycle rose FFDCEE / menthe D2FAE6 / bleu D6E8FF.
+	-- CcTint est la teinte de base, le code la remplace par le cycle Color1 -> Color2 -> Color3
+	Atm = { Color = hex("DCC4F5"), Decay = hex("8E5CD6"), Density = 0.36, Haze = 2, Glare = 0, Offset = 0.35 },
+	Cc = { Tint = hex("F2E6FF"), Saturation = 0.02, Contrast = 0, Brightness = 0 },
+	ColorShiftTop = hex("2E1A45"),
 	Music = { Name = "MUS_Event_Disco", Volume = 0.15 },
 	Tilt = 0,
-	Cycle = { Time = 15, Colors = { hex("FFDCEE"), hex("D2FAE6"), hex("D6E8FF") } }, -- rose, menthe, bleu ; Time = un tour complet, en secondes
+	Cycle = { Time = 15, Colors = { hex("F6DCFF"), hex("E6DCFF"), hex("DCE2FF") } }, -- lilas rose, lavande, violet bleuté ; Time = un tour complet, en secondes
 }
 
 local SQUARE = "rbxasset://textures/particles/SquareParticle.png"
@@ -72,6 +82,36 @@ local function mutationSign(effectId: string, fallback: Color3): (string, ColorS
 		end
 	end
 	return STAR_FALLBACK, ColorSequence.new(fallback)
+end
+
+-- ID du Decal « FX_DiscoBall_Single » publié par publier_discoball_pluie.ps1 (la ligne OK donne le nombre). 0 = pas encore publié.
+local DISCOBALL_DECAL_ID = 0
+local ICON_EMITTER = "DiscoBall_Main" -- l'émetteur dont on garde la texture tant que l'ID vaut 0
+local ICON_CURRENT = "ICON_Exclusive_DiscoBall" -- repli : l'icône actuelle dans Assets/Icons
+
+-- Rend (texture, étiquette). Avec un ID : l'ID d'image du Decal lu par InsertService:LoadAsset (Edit, une fois), sinon
+-- rbxassetid://<id> tel quel. Avec 0 : l'icône ACTUELLE (texture de l'émetteur en place, sinon le Decal d'Assets/Icons).
+local function iconTexture(): (string?, string)
+	if DISCOBALL_DECAL_ID > 0 then
+		local ok, tex = pcall(function()
+			local c = game:GetService("InsertService"):LoadAsset(DISCOBALL_DECAL_ID)
+			local d = c:FindFirstChildWhichIsA("Decal", true)
+			local t = if d then d.Texture else ""
+			c:Destroy()
+			return t
+		end)
+		if ok and tex ~= "" then return tex, "FX_DiscoBall_Single (image " .. tex .. ")" end
+		return "rbxassetid://" .. tostring(DISCOBALL_DECAL_ID), "FX_DiscoBall_Single (Decal " .. DISCOBALL_DECAL_ID .. ")"
+	end
+	local assets = RS:FindFirstChild("Assets")
+	local fx = assets and assets:FindFirstChild("FX")
+	local cur = fx and fx:FindFirstChild("FX_Event_" .. THEME.Id)
+	local em = cur and cur:FindFirstChild(ICON_EMITTER, true)
+	if em and em:IsA("ParticleEmitter") and em.Texture ~= "" then return em.Texture, "icône actuelle (" .. ICON_EMITTER .. " en place : " .. em.Texture .. ")" end
+	local icons = assets and assets:FindFirstChild("Icons")
+	local dec = icons and icons:FindFirstChild(ICON_CURRENT)
+	if dec and dec:IsA("Decal") and dec.Texture ~= "" then return dec.Texture, "icône actuelle (" .. ICON_CURRENT .. " : " .. dec.Texture .. ")" end
+	return nil, "(introuvable)"
 end
 -- <<< THEME_ICONS
 
@@ -159,18 +199,27 @@ local function makeLayers(): ({ Instance }, string)
 		{ 0.58, hex("00E5FF") }, { 0.62, hex("2EE86B") },
 		{ 0.78, hex("2EE86B") }, { 0.82, hex("A02EFF") }, { 1, hex("A02EFF") },
 	})
-	local arc = cseq({ { 0, hex("FF5BA8") }, { 0.25, hex("FFD24A") }, { 0.5, hex("5BFFB0") }, { 0.75, hex("5BC0FF") }, { 1, hex("B05BFF") } })
+	-- V3 : reflets de boule disco (rose, violet, cyan) au lieu de l'arc-en-ciel complet
+	local arc = cseq({ { 0, hex("FF5BD8") }, { 0.5, hex("B05BFF") }, { 1, hex("5BE8FF") } })
 	local flutter = seq({ { 0, -0.6 }, { 0.2, 0.6 }, { 0.4, -0.6 }, { 0.6, 0.6 }, { 0.8, -0.6 }, { 1, 0.6 } }) -- le confetti se retourne en tombant
 	local rTex, rCol = mutationSign("Rainbow", hex("FFFFFF"))
-	return {
-		iconEmitter({ Name = "Confetti", Texture = SQUARE, Color = vivid, Squash = flutter, Rate = 0.3, Life = { 7, 8 }, Speed = { 7, 9 }, Size = { 1.1, 0.3 },
-			Spin = 300, Rotation = 0, LightEmission = 0, LightInfluence = 0, Mobile = true }),
-		iconEmitter({ Name = "Star_Rainbow_Main", Texture = rTex, Color = rCol, Rate = 0.18, Life = { 5.6, 6.2 }, Speed = { 8.5, 11.5 }, Size = { 2.2, 0.4 },
-			Spin = 60, LightEmission = 0.4, LightInfluence = 0, ZOffset = 0.5, Mobile = true }),
-		iconEmitter({ Name = "Star_Rainbow_Small", Texture = rTex, Color = rCol, Rate = 0.14, Life = { 7.8, 8.4 }, Speed = { 6.5, 7.5 }, Size = { 1.4, 0.3 },
-			Spin = 60, LightEmission = 0.4, LightInfluence = 0, ZOffset = 0.5, Mobile = false }),
-		glowEmitter("Glow_Rainbow", 0.6, arc),
-	}, "confettis + signes de mutation Rainbow (aucune icône de Assets/Icons)"
+	local ballTex, ballLabel = iconTexture()
+	local layers = {}
+	if ballTex then
+		-- la boule pend à son crochet : presque droite (± 10°), tourne à peine ; LightInfluence 0 pour garder ses facettes vives
+		-- sous le ciel violet, une pointe de LightEmission (0,1) pour qu'elle brille sans halo
+		table.insert(layers, iconEmitter({ Name = "DiscoBall_Main", Texture = ballTex, Rate = 0.27, Life = { 5.6, 6.2 }, Speed = { 8.5, 11.5 }, Size = { 2.2, 0.4 },
+			Rotation = 10, Spin = 20, LightEmission = 0.1, LightInfluence = 0, ZOffset = 0.5, Mobile = true }))
+		table.insert(layers, iconEmitter({ Name = "DiscoBall_Small", Texture = ballTex, Rate = 0.21, Life = { 7.8, 8.4 }, Speed = { 6.5, 7.5 }, Size = { 1.4, 0.3 },
+			Rotation = 10, Spin = 20, LightEmission = 0.1, LightInfluence = 0, ZOffset = 0.5, Mobile = false }))
+	end
+	table.insert(layers, iconEmitter({ Name = "Confetti", Texture = SQUARE, Color = vivid, Squash = flutter, Rate = 0.3, Life = { 7, 8 }, Speed = { 7, 9 }, Size = { 1.1, 0.3 },
+		Spin = 300, Rotation = 0, LightEmission = 0, LightInfluence = 0, Mobile = true }))
+	-- signe de mutation : une seule couche d'étoiles Rainbow, plus rare (la boule disco est la vedette)
+	table.insert(layers, iconEmitter({ Name = "Star_Rainbow", Texture = rTex, Color = rCol, Rate = 0.09, Life = { 7.8, 8.4 }, Speed = { 6.5, 7.5 }, Size = { 1.8, 0.3 },
+		Spin = 60, LightEmission = 0.4, LightInfluence = 0, ZOffset = 0.5, Mobile = false }))
+	table.insert(layers, glowEmitter("Glow_Disco", 0.4, arc)) -- 0,4 (V2 : 0,6) pour laisser le budget à la boule
+	return layers, "boule disco : " .. ballLabel .. " + confettis + signes de mutation Rainbow"
 end
 -- <<< THEME_LAYERS
 
@@ -180,7 +229,7 @@ local function buildTheme(): (Model, { [string]: any })
 	m:SetAttribute("ThemeId", THEME.Id)
 	m:SetAttribute("DisplayName", THEME.Display)
 	m:SetAttribute("Boost", THEME.Boost)
-	m:SetAttribute("Version", "V2 12/12 : confettis aux couleurs franches (rose, jaune, cyan, vert, violet ; LightEmission 0, LightInfluence 0, taille 1,1) ; étoiles Rainbow 2,2 et 1,4, lueurs Glow_Rainbow, teinte qui cycle en 15 s, Strength 1")
+	m:SetAttribute("Version", "V3 12/12 : boule disco qui tombe (DiscoBall_Main 2,2 et DiscoBall_Small 1,4, Decal FX_DiscoBall_Single " .. (if DISCOBALL_DECAL_ID > 0 then tostring(DISCOBALL_DECAL_ID) else "pas encore publié : icône actuelle gardée") .. "), thème un peu violet (AtmColor DCC4F5, CcTint F2E6FF, cycle lilas-lavande-violet bleuté en 15 s), confettis francs gardés, étoiles Rainbow 1,8, lueurs Glow_Disco rose-violet-cyan, Strength 1")
 	m:SetAttribute("Strength", THEME.Strength)
 	m:SetAttribute("FadeTime", COMMON.FadeTime)
 	m:SetAttribute("NightFactor", COMMON.NightFactor)
@@ -261,7 +310,8 @@ local model, stats = buildTheme()
 say(string.format("%s : %d émetteurs dans 1 case (%dx%d studs), icône %s", model.Name, stats.Emitters, COMMON.CellSize, COMMON.CellSize, stats.Icon))
 say(string.format("budget : %.1f particules vivantes par case ; au plus %d sur ordinateur (%d cases), %d sur téléphone (%d cases, couches Mobile, Rate ×%.1f), 0 sur appareil faible",
 	stats.Desktop, math.ceil(stats.Desktop * COMMON.MaxCells), COMMON.MaxCells, math.ceil(stats.Mobile * COMMON.MaxCellsMobile), COMMON.MaxCellsMobile, COMMON.RateScaleMobile))
-if stats.Icon == "(introuvable)" then warn("[EVT002] icône du thème introuvable dans Assets/Icons : carrés à la place. Lancer dans le DEV.") end
+if string.find(stats.Icon, "(introuvable)", 1, true) then warn("[EVT002] boule disco introuvable (ni DISCOBALL_DECAL_ID, ni DiscoBall_Main en place, ni " .. ICON_CURRENT .. ") : pas de couche boule. Lancer dans le DEV ou coller l'ID.") end
+if DISCOBALL_DECAL_ID <= 0 then warn("[EVT002] DISCOBALL_DECAL_ID vaut 0 : FX_DiscoBall_Single pas encore publié (publier_discoball_pluie.ps1) ; l'icône actuelle est gardée.") end
 
 local posed: Model? = nil
 if DRY_RUN then
