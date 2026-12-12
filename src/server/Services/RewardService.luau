@@ -118,6 +118,7 @@
 --   workspace:SetAttribute("RewardTest", "weekly <joueur> 4") pose 4 jours comptés cette semaine (coffre allumé)
 --   workspace:SetAttribute("WeeklyChestTest", true)           allume le coffre hebdomadaire
 
+local HttpService = game:GetService("HttpService") -- L-788 : Id de l'objet fixe
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -126,6 +127,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage.Shared
 local Cosmetics = require(Shared.Config.Cosmetics)
 local Features = require(Shared.Config.Features)
+local Formulas = require(Shared.Config.Formulas) -- L-788 : revenu de l'objet fixe
 local Items = require(Shared.Config.Items)
 local Mutations = require(Shared.Config.Mutations)
 local ProductIds = require(Shared.Config.ProductIds) -- L-549 : IsDev (Features.RewardsRealGainDev)
@@ -583,6 +585,37 @@ local function anyZone(rarity: string): number?
 	return candidates[zoneRandom:NextInteger(1, #candidates)]
 end
 
+-- L-788 (Kind « Item », Features.PlaytimeFixedItem) : l'objet précis `itemId`, tout de suite dans l'inventaire, sans mutation
+-- ni poids tirés (son revenu est celui du catalogue), comme les objets offerts (UnboxService.GiveItem) et ceux de l'admin.
+-- Même retour que give ; inventaire plein : refusé, rien de noté.
+local function giveFixedItem(player: Player, data: Data, itemId: string): (boolean, string, number, Reveal?)
+	local def = Items.ById[itemId]
+	local items = (data :: any).Items
+	if def == nil or type(items) ~= "table" then
+		warnOnce(`fixedItem:{itemId}`, `objet fixe {itemId} absent de Config/Items`)
+		return false, MESSAGES.Unavailable, 0, nil
+	end
+	local roomOk, room = pcall(DisplayService.HasInventoryRoom, player)
+	if not (roomOk and room == true) then
+		return false, MESSAGES.ItemsFull, 0, nil
+	end
+	local uid = HttpService:GenerateGUID(false)
+	while items[uid] ~= nil do
+		uid = HttpService:GenerateGUID(false)
+	end
+	items[uid] = { Id = def.Id, Source = "NPC", At = os.time(), Zone = def.Zone or 1 }
+	local IndexService = lazy(script.Parent, "IndexService")
+	local InventoryService = lazy(script.Parent, "InventoryService")
+	if IndexService and IndexService.Discover then
+		pcall(IndexService.Discover, player, def.Id)
+	end
+	if InventoryService and InventoryService.Refresh then
+		pcall(InventoryService.Refresh, player)
+	end
+	local rarity = Rarities.ById[def.Rarity]
+	return true, string.format(MESSAGES.Item, if rarity then rarity.DisplayName else "", def.DisplayName), 0, nil
+end
+
 -- Donne `reward`. Renvoie (true, message, somme d'argent ou 0, ouverture à lancer ou nil) si c'est donné, (false,
 -- raison) si rien n'est donné (la réclamation n'est alors pas notée). Sans yield.
 local function give(player: Player, data: Data, reward: Reward): (boolean, string, number, Reveal?)
@@ -658,6 +691,8 @@ local function give(player: Player, data: Data, reward: Reward): (boolean, strin
 		return true, string.format(MESSAGES.Boost, minutes), 0, nil
 	elseif kind == "Tool" then
 		return giveTool(player, reward.ToolId or "")
+	elseif kind == "Item" then
+		return giveFixedItem(player, data, reward.ItemId or "") -- L-788
 	end
 	return false, MESSAGES.Unavailable, 0, nil
 end
@@ -901,6 +936,10 @@ local function describeGift(player: Player, reward: Reward): string
 		return texts.Box[gift.Tier or "Standard"] or texts.BoxDefault
 	elseif kind == "ZoneBox" then
 		return texts.ZoneBox[gift.Rule or ""] or texts.BoxDefault
+	elseif kind == "Item" then
+		local def = Items.ById[gift.ItemId or ""] -- L-788 : même texte que la case (RewardsController.describe)
+		local income = if def then Formulas.ItemIncome(def.Id) else nil
+		return if def and income then string.format(texts.Item, def.DisplayName, Format.short(income)) else texts.BoxDefault
 	elseif kind == "Tool" then
 		local Tools = lazy(Shared.Config, "Tools")
 		local tool = if Tools then Tools.ById[gift.ToolId or ""] else nil

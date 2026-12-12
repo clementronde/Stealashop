@@ -2602,6 +2602,18 @@ local Features = {
 	VIPPass = false,
 	-- L-804 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	VIPPassDev = true,
+	-- L-788 point 1 (Clément, 12/12) : la case de 1 h du temps de jeu donne un objet précis à environ 140M/s (Config/Rewards.
+	-- PlaytimeFixedItem : Flying Saucer, zone 5, Épique, 156.25M/s, V0) au lieu du colis Épique de la meilleure zone ; sa ligne
+	-- dit son nom et son revenu. Éteint en PROD (décision C2) ; false = comme avant.
+	PlaytimeFixedItem = false,
+	-- L-788 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	PlaytimeFixedItemDev = true,
+	-- L-792 points 1, 3 et 5 (Clément, 12/12) : page du temps de jeu polie : plus de « CLAIMED » écrit dans Timer d'une case prise
+	-- (la coche de Claimed suffit), 15 min « Zone box », barre PlaytimePage.Progress (« NEXT GIFT IN m:ss », « GIFT READY! »,
+	-- « ALL GIFTS UNLOCKED! »). Éteint en PROD (décision C2) ; false = comme avant.
+	PlaytimePolish = false,
+	-- L-792 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	PlaytimePolishDev = true,
 }
 
 export type Features = typeof(Features)

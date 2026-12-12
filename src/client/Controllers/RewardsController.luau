@@ -80,6 +80,8 @@ local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
 local AlertBadge = require(Shared:WaitForChild("AlertBadge"))
 local Format = require(Shared:WaitForChild("Format"))
 local Rarities = require(Config:WaitForChild("Rarities"))
+local Items = require(Config:WaitForChild("Items")) -- L-788 : nom et revenu de l'objet fixe (Kind « Item »)
+local Formulas = require(Config:WaitForChild("Formulas"))
 local ZoneBoxOdds = require(Shared:WaitForChild("ZoneBoxOdds")) -- Cantin 12/12 : zone du tirage des cases Rare et Épique
 local Tools = require(Config:WaitForChild("Tools")) -- L-577 : nom de l'arme d'un jour d'arme (Kind « Tool »)
 
@@ -262,6 +264,12 @@ end)()
 
 local claimedGreyOn = features.RewardsClaimedGrey == true or (features.RewardsClaimedGreyDev == true and isDevGame)
 
+-- L-792 (Features.PlaytimePolish / PlaytimePolishDev) : page du temps de jeu polie (Timer sans « CLAIMED », barre Progress) ;
+-- lu à chaque peinture.
+local function polishOn(): boolean
+	return features.PlaytimePolish == true or (features.PlaytimePolishDev == true and isDevGame)
+end
+
 -- L-549 (Features.RewardsRealGain / RewardsRealGainDev) : vrai gain dans DayN.RewardName et DailyPage.StreakLine ; lu à
 -- chaque peinture.
 local function realGainOn(): boolean
@@ -387,6 +395,13 @@ local function describe(reward: Rewards.Reward): string
 			end
 		end
 		return text
+	elseif kind == "Item" then
+		-- L-788 : « <nom>\n<revenu>/s » de l'objet fixe, revenu du catalogue actif (Formulas.ItemIncome).
+		local def = Items.ById[reward.ItemId or ""]
+		if def == nil then
+			return ""
+		end
+		return string.format(TEXTS.Item, def.DisplayName, Format.short(Formulas.ItemIncome(def.Id)))
 	elseif kind == "Tool" then
 		local tool = Tools.ById[reward.ToolId or ""]
 		return if tool then string.format(TEXTS.Tool, tool.DisplayName) else "" -- L-577
@@ -787,7 +802,66 @@ local function paintGain(row: Row)
 	end
 end
 
+-- L-792 point 5 (Features.PlaytimePolish) : barre PlaytimePage.Progress, cachée si l'élément manque. Progress.NextLabel :
+-- « GIFT READY! » (une case est prête, prioritaire), « ALL GIFTS UNLOCKED! » (toutes atteintes), sinon « NEXT GIFT IN m:ss ».
+-- Progress.Track.Fill.Size = fromScale(ratio, 1) : c(i) = (i - 0,5) / N (repère de la case i) ; avant la case 1 :
+-- c(1) × minutes / minutes de la case 1 ; entre les cases n et n+1 : c(n) + (1/N) × (minutes - minutes de n) / (écart) ; 1 une
+-- fois toutes les cases atteintes. N = nombre de cases (7 en jeu).
+local function progressRatio(played: number): number
+	local tiers = Rewards.Playtime
+	local count = #tiers
+	if count == 0 then
+		return 0
+	end
+	local function center(index: number): number
+		return (index - 0.5) / count
+	end
+	if played >= tiers[count].Minutes then
+		return 1
+	end
+	if played < tiers[1].Minutes then
+		return center(1) * math.max(played, 0) / tiers[1].Minutes
+	end
+	for index = 1, count - 1 do
+		local from, to = tiers[index].Minutes, tiers[index + 1].Minutes
+		if played >= from and played < to then
+			return center(index) + (1 / count) * (played - from) / (to - from)
+		end
+	end
+	return 1
+end
+
+local function paintProgress(current: Screen, status: Status)
+	local progress = guiObject(current.playtimePage, "Progress")
+	if progress == nil then
+		return
+	end
+	setVisible(progress, true)
+	local tiers = Rewards.Playtime
+	local anyReady, allReached = false, #tiers > 0
+	local nextLeft: number? = nil
+	for _, tier in tiers do
+		local left = tier.Minutes * 60 - status.playSeconds
+		if left > 0 then
+			allReached = false
+			if nextLeft == nil or left < nextLeft then
+				nextLeft = left
+			end
+		elseif status.playClaimed[tier.Minutes] ~= true then
+			anyReady = true
+		end
+	end
+	local text = if anyReady then TEXTS.GiftReady elseif allReached or nextLeft == nil then TEXTS.AllUnlocked else string.format(TEXTS.NextGift, clock(nextLeft))
+	setText(Find.path(progress, "NextLabel"), text)
+	local fill = guiObject(progress, "Track.Fill")
+	if fill then
+		local ratio = math.clamp(progressRatio(status.playSeconds / 60), 0, 1)
+		fill.Size = UDim2.fromScale(ratio, 1)
+	end
+end
+
 local function paintRows(current: Screen, status: Status)
+	local polish = polishOn()
 	for _, row in current.rows do
 		paintGain(row)
 		local claimed = status.playClaimed[row.minutes] == true
@@ -795,7 +869,11 @@ local function paintRows(current: Screen, status: Status)
 		local ready = not claimed and left <= 0
 		setVisible(row.claimButton, ready)
 		setVisible(row.claimed, claimed)
-		setText(row.timer, if claimed then CLAIMED_TEXT elseif ready then READY_TEXT else clock(left))
+		-- L-792 point 1 : une case prise n'écrit plus « CLAIMED » dans Timer (la coche de Claimed suffit).
+		setText(row.timer, if claimed then (if polish then "" else CLAIMED_TEXT) elseif ready then READY_TEXT else clock(left))
+	end
+	if polish then
+		paintProgress(current, status)
 	end
 end
 
