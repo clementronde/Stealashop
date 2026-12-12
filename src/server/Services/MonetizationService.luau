@@ -47,6 +47,14 @@
 --
 -- Effets codés, par les points d'accroche des services (chacun garde l'accroche d'avant) :
 --   ×2 Argent          DisplayService.GetIncomeMultiplier × 2
+--   ×2 → ×16 Argent    L-807 (Features.CashTiers / CashTiersDev, Monetization.CashTiers) : ×2 Cash, puis CashTier4 à 16 ;
+--                      même accroche, le plus haut palier possédé seul (Monetization.CashMultiplier), boost ×2 argent par-dessus
+--   Offre VIP          L-804 (Features.VIPPass / VIPPassDev, Monetization.VIP) : +10 % de revenus (GetIncomeBonus, additionné
+--                      à Premium) ; CurtainBonus s de plus au verrou (SkillTreeService.GetLockBonus) ; titre VIP
+--                      (PlayerTitleService.Republish à chaque réponse de Roblox, Equip « VIP » à l'achat sans titre montré) ;
+--                      tag [VIP] du chat côté client (VipChatTagController, attribut PassVIP)
+--   Packs de Speed     L-807 (Features.SpeedPacks / SpeedPacksDev ; MonetizationService.SpeedPacks) : Speed10 à Speed480,
+--                      SpeedMinutes minutes du tapis du joueur (Monetization.SpeedPackAmount), StatsService.AddSpeed
 --   ×2 Entraînement    TrainingService.GetGainMultiplier × 2 (tapis et banc)
 --   ×2 Vitesse         a319 (L-303) : même accroche, × 2 de plus (× 4 avec ×2 Entraînement) ; à la place du boost de
 --                      10 min SpeedBoost de Config/Boosts, jamais vendu (aucun reçu, aucun temps de boost à garder)
@@ -123,8 +131,7 @@
 -- (TelemetryService.LogEconomy, SKU = clé du produit).
 --
 -- Pas codés, juste listés (Ready = false : ni affichés ni vendus) :
---   VIP                tag de chat, aura VIP, +10 % de revenus, rideau +10 s (a485, L-351 question 7 : avant +30 s ;
---                      VIP.CurtainBonus) (plus de coffre-fort, vague 54) : attend l'aura VIP (Clément) et les défenses
+--   (VIP               L-804 : codé, plus haut dans « Offre VIP » ; vendu avec Features.VIPPass / VIPPassDev)
 --   Gants hydrauliques outil exclusif, puissance = 1,5 × le meilleur outil acheté, jamais plus que l'Angle Grinder
 --                      (a485, L-351 question 4 : avant 2,5 × ; PowerFactor, PowerCap) : attend son modèle TOOL_ et sa
 --                      règle de puissance dans ToolService
@@ -379,6 +386,31 @@ MonetizationService.Promise = (function(): any
 	end)
 	return if ok and type(result) == "table" then result else nil
 end)()
+-- L-804 (Features.VIPPass, Monetization.VIP ; sur la table du module, plafond de 200 registres) : offre VIP. Services
+-- voisins cherchés au premier besoin, sans require croisé au chargement (absents d'un banc : rien) : PlayerTitleService
+-- (titre VIP) et SkillTreeService (verrou). Fonctions plus bas (« Offre VIP »).
+MonetizationService.VIP = { modules = {} :: { [string]: any } }
+function MonetizationService.VIP.service(name: string): any
+	local modules = MonetizationService.VIP.modules
+	if modules[name] == nil then
+		local ok, result = pcall(function(): any
+			local module = script.Parent:FindFirstChild(name)
+			return if module ~= nil then (require :: any)(module) else nil
+		end)
+		modules[name] = if ok and type(result) == "table" then result else false
+	end
+	return if modules[name] then modules[name] else nil
+end
+-- Titres du joueur republiés (le titre VIP suit le gamepass), offre VIP allumée seulement. Sans yield.
+function MonetizationService.VIP.republish(player: Player)
+	local titles = if Monetization.VIP.Live then MonetizationService.VIP.service("PlayerTitleService") else nil
+	if titles and type(titles.Republish) == "function" then
+		local ok, err = pcall(titles.Republish, player)
+		if not ok then
+			warn(`[MonetizationService] titres de {player.Name} (VIP) : {err}`)
+		end
+	end
+end
 local luckKeep: any = { closed = false, store = nil, storeTried = false, warned = false }
 local luckClock: number? = nil -- os.clock() du dernier décompte ; nil file vide
 -- 29/11 (boucle à la demande) : branche le suivi des boosts s'il ne tourne pas (voir « Suivi des boosts », plus bas).
@@ -494,6 +526,9 @@ local function setOwned(player: Player, pass: Pass, owned: boolean, why: string)
 	writeCache(player, pass.Key, owned)
 	publishPass(player, pass.Key)
 	setAttribute(player, PASS_KNOWN_PREFIX .. pass.Key, true)
+	if pass.Key == "VIP" then
+		MonetizationService.VIP.republish(player) -- L-804 : titre VIP donné ou retiré avec le gamepass
+	end
 	if before ~= owned then
 		log(`{player.Name} : gamepass {pass.Key} {if owned then "possédé" else "pas possédé"} ({why})`)
 	end
@@ -555,20 +590,26 @@ end
 
 -- Bonus en pour cent de la boutique Robux (fraction) : Roblox Premium. Additionné aux autres bonus en %
 -- (DisplayService.GetIncomeBonus), pas multiplié.
+-- L-804 (Features.VIPPass) : + Monetization.VIP.IncomeBonus avec le gamepass VIP, additionné à Premium (même chemin).
 local function incomeBonus(player: Player): number
+	local bonus = 0
 	if enabled and player.MembershipType == Enum.MembershipType.Premium then
-		return Monetization.Premium.IncomeBonus
+		bonus += Monetization.Premium.IncomeBonus
 	end
-	return 0
+	if Monetization.VIP.Live and hasPass(player, "VIP") then
+		bonus += Monetization.VIP.IncomeBonus
+	end
+	return bonus
 end
 
 -- Multiplicateurs de la boutique Robux : ×2 Argent, boost ×2 argent (DisplayService.GetIncomeMultiplier).
 -- Boutique coupée : hasPass répond toujours non, seul le boost compte (DEV-101).
+-- L-807 (Features.CashTiers) : le plus haut palier possédé de l'échelle ×2 → ×16 Cash (Monetization.CashMultiplier) ; coupé :
+-- ×2 Cash seul, comme avant. Le boost ×2 argent se multiplie toujours par-dessus (règle d'avant gardée).
 local function incomeMultiplier(player: Player): number
-	local multiplier = 1
-	if hasPass(player, "DoubleCash") then
-		multiplier *= passValue("DoubleCash", "Multiplier", 1)
-	end
+	local multiplier = Monetization.CashMultiplier(function(key: string): boolean
+		return hasPass(player, key)
+	end)
 	if boostActive(player) then
 		multiplier *= Monetization.CashBoost.Multiplier
 	end
@@ -1372,6 +1413,70 @@ function MonetizationService.PaidBubbles.grant(player: Player, data: Data, offer
 	return `boost ×{multiplier} noté ({waiting} en attente avant application), {if training then "joueur sur le tapis" else "gardé pour la prochaine séance"}`
 end
 
+-- L-807 (Features.SpeedPacks / SpeedPacksDev, Monetization.SpeedPacks ; ECO-001 section 4) : packs de Speed, produits
+-- Speed10 à Speed480 (SpeedMinutes). Le reçu, par le chemin idempotent commun (PurchaseId, PendingGrants), donne
+-- Monetization.SpeedPackAmount(gain, SpeedMinutes) de Speed (StatsService.AddSpeed), gain = celui d'une seconde de tapis
+-- du joueur au moment du reçu : Formulas.TreadmillGain(niveau du tapis) × gamepasses Speed (Monetization.TrainingMultiplier),
+-- sans bulle, événement ni admin abuse (V0 d'ECO-001). L'attribut Monetization.SpeedPacks.GainAttribute du Player suit ce
+-- gain chaque seconde (tickPlayer), pour le montant des cartes. Sur la table du module (plafond de 200 registres).
+MonetizationService.SpeedPacks = {
+	Text = "+%s Speed added!", -- V0 (anglais, L-036) : montant
+}
+
+-- Gain de Speed d'une seconde de tapis (base des packs), ou nil (profil ou Config/Formulas illisible).
+function MonetizationService.SpeedPacks.gain(player: Player): number?
+	local data = DataService.Get(player)
+	local upgrades = if data then (data :: any).Upgrades else nil
+	local level = if type(upgrades) == "table" then upgrades.Treadmill else nil
+	local formulas = lazy("Formulas", Shared.Config, "Formulas")
+	if type(level) ~= "number" or level ~= level or formulas == nil or type(formulas.TreadmillGain) ~= "function" then
+		return nil
+	end
+	local multiplier = Monetization.TrainingMultiplier(function(key: string): boolean
+		return hasPass(player, key)
+	end)
+	local base: any = (formulas.TreadmillGain :: any)(level)
+	if type(base) ~= "number" then
+		return nil
+	end
+	local value: number = base * multiplier
+	return if value == value and value > 0 and value < math.huge then value else nil
+end
+
+-- Raison de ne pas livrer maintenant (reçu laissé à Roblox, NotProcessedYet), ou nil.
+function MonetizationService.SpeedPacks.problem(player: Player, product: Product): string?
+	local gain = MonetizationService.SpeedPacks.gain(player)
+	if gain == nil then
+		return "gain du tapis illisible (profil Upgrades.Treadmill ou Config/Formulas)"
+	end
+	if Monetization.SpeedPackAmount(gain, product.SpeedMinutes :: number) <= 0 then
+		return `pack {product.Key} mal réglé (SpeedMinutes)`
+	end
+	local stats = lazy("StatsService", script.Parent, "StatsService")
+	if stats == nil or type(stats.AddSpeed) ~= "function" then
+		return "StatsService absent"
+	end
+	return nil
+end
+
+-- Le don : la Speed ajoutée au profil (erreur si refusée : don à refaire, PendingGrants). Sans yield.
+function MonetizationService.SpeedPacks.grant(player: Player, product: Product): string
+	local gain = MonetizationService.SpeedPacks.gain(player) :: number
+	local amount = Monetization.SpeedPackAmount(gain, product.SpeedMinutes :: number)
+	local stats = lazy("StatsService", script.Parent, "StatsService")
+	if stats.AddSpeed(player, amount) == nil then
+		error(`StatsService.AddSpeed({amount}) refusé`)
+	end
+	notify(player, string.format(MonetizationService.SpeedPacks.Text, Format.short(amount)))
+	return `+{amount} Speed ({product.SpeedMinutes} min à {gain}/s)`
+end
+
+-- Attribut du gain (cartes de la boutique), écrit seulement quand il change ; appelé chaque seconde par le suivi (boostStep),
+-- boutique allumée et interrupteur allumé.
+function MonetizationService.SpeedPacks.publish(player: Player)
+	setAttribute(player, Monetization.SpeedPacks.GainAttribute, MonetizationService.SpeedPacks.gain(player))
+end
+
 -- Raison pour laquelle le profil ne peut pas recevoir ce produit maintenant (rien n'est alors noté),
 -- ou nil.
 local function cannotGrant(player: Player, data: Data, sale: Sale): string?
@@ -1426,6 +1531,8 @@ local function cannotGrant(player: Player, data: Data, sale: Sale): string?
 		if finite(sale.product.Luck) < 1 or minutes <= 0 then
 			return "chance du serveur mal réglée (Luck ≥ 1, LuckMinutes > 0)"
 		end
+	elseif sale.product.SpeedMinutes ~= nil then
+		return MonetizationService.SpeedPacks.problem(player, sale.product) -- L-807 : pack de Speed
 	elseif sale.product.Minutes == nil then
 		return `pas de don codé pour {key}`
 	end
@@ -1859,6 +1966,8 @@ local function grant(player: Player, data: Data, sale: Sale): string
 		return grantPersonalLuck(player, data)
 	elseif sale.product.Luck ~= nil then
 		return grantServerLuck(player, sale.product)
+	elseif sale.product.SpeedMinutes ~= nil then
+		return MonetizationService.SpeedPacks.grant(player, sale.product) -- L-807 : pack de Speed
 	end
 	return grantCashPack(player, sale.product)
 end
@@ -2249,6 +2358,14 @@ end
 -- Effets à l'achat d'un gamepass pendant la session.
 local function onPassAcquired(player: Player, pass: Pass)
 	notify(player, string.format(MESSAGES.PassUnlocked, pass.DisplayName))
+	-- L-804 (Features.VIPPass) : titre VIP mis tout de suite à l'achat s'il ne montre aucun titre (son choix est gardé sinon).
+	local titles = if pass.Key == "VIP" and Monetization.VIP.Live then MonetizationService.VIP.service("PlayerTitleService") else nil
+	if titles and type(titles.Equip) == "function" and player:GetAttribute("PlayerTitle") == nil then
+		local ok, err = pcall(titles.Equip, player, Monetization.VIP.TitleId)
+		if not ok then
+			warn(`[MonetizationService] titre VIP de {player.Name} : {err}`)
+		end
+	end
 	if pass.Key == "FastOpen" then
 		local factor = passValue("FastOpen", "DelayFactor", 1)
 		local now = serverNow()
@@ -2686,6 +2803,17 @@ local function installHooks()
 	DisplayService.GetIncomeMultiplier = function(player: Player): number
 		return baseIncome(player) * incomeMultiplier(player)
 	end
+	-- L-804 (Features.VIPPass) : gamepass VIP, CurtainBonus secondes de plus au verrou de la boutique (SkillTreeService ;
+	-- absent d'un banc : rien). Le verrou lui-même reste soumis à Features.ShopLock (SkillTree.LockOn).
+	local skillTree = MonetizationService.VIP.service("SkillTreeService")
+	if skillTree and type(skillTree.GetLockBonus) == "function" then
+		local baseLock: (Player) -> any = skillTree.GetLockBonus
+		skillTree.GetLockBonus = function(player: Player): number
+			local vip = Monetization.PassByKey.VIP
+			local extra = if Monetization.VIP.Live and vip and hasPass(player, "VIP") then finite(vip.CurtainBonus) else 0
+			return finite(baseLock(player)) + extra
+		end
+	end
 	local baseExtra = DisplayService.GetExtraSlots
 	DisplayService.GetExtraSlots = function(player: Player): number
 		local extra = if hasPass(player, "ExtraStands") then passValue("ExtraStands", "Stands", 0) else 0
@@ -2768,6 +2896,12 @@ local function boostStep(dt: number)
 		local ok, err = pcall(tickPlayer :: any, player, state) -- :: any : sans lui, l'ancien solveur croit que pcall ne renvoie qu'une valeur
 		if not ok then
 			warn(`[MonetizationService] suivi de {player.Name} : {err}`)
+		end
+		if enabled and Monetization.SpeedPacks.Live and DataService.Get(player) ~= nil then -- L-807 : gain des packs de Speed
+			local speedOk, speedErr = pcall(MonetizationService.SpeedPacks.publish :: any, player)
+			if not speedOk then
+				warn(`[MonetizationService] gain des packs de Speed de {player.Name} : {speedErr}`)
+			end
 		end
 	end
 	local connection = boostConnection

@@ -9,7 +9,7 @@
 -- erreur (le bouton d'achat ne fait rien, aucun reçu n'est attendu, la carte montre le prix de la
 -- Config). Une fois un Id écrit ici, ne jamais supprimer ni recréer le produit sur le Creator Hub
 -- (liaison 3.5, règle 9).
--- Ready : l'effet est codé. false = ni affichée ni vendue, même avec un Id : VIP, Gants hydrauliques,
+-- Ready : l'effet est codé. false = ni affichée ni vendue, même avec un Id : VIP (L-804 : codé, Ready = Features.VIPPass), Gants hydrauliques,
 -- Vengeance, Rideau instantané et Chance ×3 attendent des modèles, des règles ou la MAJ 2 (liste dans
 -- l'en-tête de MonetizationService ; a485 : le Bouclier 30 min est retiré, L-351). Un reçu d'une offre pas codée n'est jamais
 -- accepté (NotProcessedYet) : on ne garde pas des Robux pour rien.
@@ -53,6 +53,10 @@
 -- du palier suivant ; le plus haut possédé compte (TRAINING_LADDER, TrainingMultiplier, TrainingCardKey plus bas).
 -- L-644 (Clément, 07/12 : « il n'y a plus de training, c'est seulement speed ») : avec les paliers, chaque marche s'appelle
 -- « ×N Speed », effet « ×N speed on the treadmill » ; le plus haut palier possédé compte seul (rien ne se multiplie).
+-- L-807 (Clément et Cantin, 12/12, prix validés) : prix à la baisse (prix de secours, ceux du Creator Hub à poser aussi) :
+-- ×2 Speed 19, ×4 49, ×8 99, ×16 199, ×32 399, ×64 799 ; ×2 Cash 19 ; échelle ×N Cash (Features.CashTiers, CashTiersDev
+-- en DEV : CashTier4, 8, 16 à 49, 99, 199, CashTiers et CashMultiplier plus bas, même logique que l'échelle Speed) ;
+-- packs de Speed (Features.SpeedPacks, SpeedPacksDev en DEV : Speed10 à Speed480, onglet « Speed », SpeedPackAmount).
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 local Boosts = require(script.Parent.Boosts)
@@ -89,8 +93,9 @@ local LUCK_V2 = Features.LuckModelV2 == true or (Features.LuckModelV2Dev == true
 -- Cantin (07/12) : ×3 Luck en attente d'une décision explicite (Features.Luck3OnHold) : montrée, pas vendue (plus bas).
 local LUCK3_ON_HOLD = (Features :: any).Luck3OnHold == true
 
--- Onglets de l'écran (3.1 : Offres, Gamepasses, Argent, Boosts ; Tabs.OffersTab… de L-047).
-export type Tab = "Offers" | "Gamepasses" | "Cash" | "Boosts"
+-- Onglets de l'écran (3.1 : Offres, Gamepasses, Argent, Boosts ; Tabs.OffersTab… de L-047). L-807 : « Speed » = section
+-- BUY SPEED (SpeedSection, sous CashSection ; pas d'onglet à elle : CashTab y mène).
+export type Tab = "Offers" | "Gamepasses" | "Cash" | "Boosts" | "Speed"
 
 export type PassKey =
 	"DoubleCash"
@@ -105,6 +110,9 @@ export type PassKey =
 	| "TrainingTier16"
 	| "TrainingTier32"
 	| "TrainingTier64"
+	| "CashTier4" -- L-807 : paliers ×4 à ×16 de l'argent (CashTiers plus bas)
+	| "CashTier8"
+	| "CashTier16"
 export type ProductKey =
 	"OpenNow"
 	| "Cash10"
@@ -120,6 +128,11 @@ export type ProductKey =
 	| "ServerLuck2"
 	| "ServerLuck4"
 	| "ServerLuck8"
+	| "Speed10" -- L-807 : packs de Speed (SpeedMinutes)
+	| "Speed30"
+	| "Speed60"
+	| "Speed180"
+	| "Speed480"
 	| "Crate" -- a285 : la caisse exclusive (Crate plus bas, pas dans Products : un produit par lot, Crate.Packs)
 
 -- Un gamepass (achat unique, 4.1).
@@ -175,6 +188,7 @@ export type Product = {
 	RetiredTiers: { [number]: OpenNowTier }?,
 	Luck: number?, -- vague 72 (a247) : chance du serveur, facteur de la chance des colis pour tout le serveur
 	LuckMinutes: number?, -- vague 72 (a247) : sa durée (min)
+	SpeedMinutes: number?, -- L-807 : pack de Speed, minutes du tapis du joueur (SpeedPackAmount)
 }
 
 -- Vague 63 (L-196 point 3, L-204) : un boost du HUD (Config/Boosts) montré aussi dans l'onglet Boosts de la
@@ -230,25 +244,37 @@ local TRAINING_X4 = switchOn("TrainingX4")
 -- L-547 (Clément, 28/11) : entraînement en paliers ×2 → ×64, une seule carte (Features.TrainingTiers, TrainingTiersDev).
 -- L-644 (07/12) : noms « ×N Speed » ; TrainingTiersNoX2 (L-634, ×2 Speed hors de l'échelle) retiré.
 local TRAINING_TIERS = switchOn("TrainingTiers")
+-- L-807 (Clément et Cantin, 12/12) : échelle ×N Cash (Features.CashTiers, CashTiersDev) et packs de Speed (Features.SpeedPacks,
+-- SpeedPacksDev).
+local CASH_TIERS = switchOn("CashTiers")
+local SPEED_PACKS = switchOn("SpeedPacks")
+-- L-804 (Clément, accord de Cantin, 12/12) : offre VIP (Features.VIPPass, VIPPassDev). Effet de la carte : « +10s lock »
+-- seulement quand le verrou de la boutique existe dans ce jeu (Features.ShopLock, lu au chargement) : jamais un effet absent.
+local VIP_PASS = switchOn("VIPPass")
+local VIP_EFFECT = if (Features :: any).ShopLock ~= false
+	then "+10% income, VIP title, chat tag, +10s lock"
+	else "+10% income, VIP title, chat tag"
 
 -- Gamepasses (4.1), dans l'ordre de la maquette (×2 CASH, ×2 TRAINING, VIP, AUTO COLLECT, FAST OPEN,
 -- +4 DISPLAYS), puis les Gants hydrauliques. a319 (L-303) : ×2 Speed en 3e, juste après ×2 Training (même famille,
 -- gains du tapis), les suivants décalés d'un rang.
 -- a485 (25/11) : Price = prix de secours (Cantin, 25/11 ; à valider par Clément, L-401), voir l'en-tête.
 local Passes: { Pass } = {
-	{ Key = "DoubleCash", Id = 2098559046, Order = 1, Price = 299, Ready = true, CardColor = Color3.fromHex("45D63A"), Multiplier = 2, DisplayName = "×2 Cash", Effect = "Doubles all your income", Icon = "UI_Icon_GP_x2Cash" },
+	-- L-807 (12/12) : 19 R$ (avant 299).
+	{ Key = "DoubleCash", Id = 2098559046, Order = 1, Price = 19, Ready = true, CardColor = Color3.fromHex("45D63A"), Multiplier = 2, DisplayName = "×2 Cash", Effect = "Doubles all your income", Icon = "UI_Icon_GP_x2Cash" },
 	-- a485 (L-351 question 2) : « ×4 Training » à ×4 avec Features.TrainingX4 ; coupé : « ×2 Training » à ×2, comme avant.
-	-- Icône inchangée (UI_Icon_GP_x2Training, Clément).
-	{ Key = "DoubleTraining", Id = 2099849032, Order = 2, Price = 149, Ready = true, CardColor = Color3.fromHex("FF9A2E"), Multiplier = if TRAINING_X4 then 4 else 2, DisplayName = if TRAINING_X4 then "×4 Training" else "×2 Training", Effect = if TRAINING_X4 then "×4 treadmill gains" else "×2 treadmill gains", Icon = "UI_Icon_GP_x2Training" },
+	-- Icône inchangée (UI_Icon_GP_x2Training, Clément). L-807 (12/12) : 49 R$ (avant 149).
+	{ Key = "DoubleTraining", Id = 2099849032, Order = 2, Price = 49, Ready = true, CardColor = Color3.fromHex("FF9A2E"), Multiplier = if TRAINING_X4 then 4 else 2, DisplayName = if TRAINING_X4 then "×4 Training" else "×2 Training", Effect = if TRAINING_X4 then "×4 treadmill gains" else "×2 treadmill gains", Icon = "UI_Icon_GP_x2Training" },
 	-- a319 (23/11, L-303, décision de Cantin) : « x2 SPEED » du HUD, gamepass permanent (prix : a485 plus bas), à la place
 	-- du boost de 10 min à 29 R$ (Config/Boosts, retiré). Même effet que ce boost : × 2 sur les gains du tapis, multiplié par
 	-- ×2 Training (× 4 avec les deux ; a485 : avec Features.TrainingX4, le plus fort des deux compte) et par les
 	-- événements ; les trails n'y changent rien (ils multiplient la Speed affichée, pas le gain).
 	-- Nom, effet, icône et couleur : ceux de l'ancienne carte « ×2 Speed » de l'onglet Boosts (L-204).
-	-- a485 : 49 R$ (avant 149), aussi écrit par le bouton x2 SPEED du HUD (HudButton).
-	{ Key = "DoubleSpeed", Id = 2101984255, Order = 3, Price = 49, Ready = true, CardColor = Color3.fromHex("F2553A"), Multiplier = 2, DisplayName = "×2 Speed", Effect = "×2 speed on the treadmill", Icon = "UI_Icon_SpeedBoost", HudButton = "SpeedBoostButton" },
-	-- a485 (L-351 question 7) : verrou +10 s (avant +30 s) ; effet pas encore codé (Ready = false).
-	{ Key = "VIP", Id = 0, Order = 4, Price = 249, Ready = false, CardColor = Color3.fromHex("8A5CF0"), CurtainBonus = 10, DisplayName = "VIP", Effect = "+10% income, aura, chat tag, +10s lock", Icon = "UI_Icon_GP_VIP" },
+	-- a485 : 49 R$ (avant 149), aussi écrit par le bouton x2 SPEED du HUD (HudButton). L-807 (12/12) : 19 R$.
+	{ Key = "DoubleSpeed", Id = 2101984255, Order = 3, Price = 19, Ready = true, CardColor = Color3.fromHex("F2553A"), Multiplier = 2, DisplayName = "×2 Speed", Effect = "×2 speed on the treadmill", Icon = "UI_Icon_SpeedBoost", HudButton = "SpeedBoostButton" },
+	-- a485 (L-351 question 7) : verrou +10 s (avant +30 s). L-804 (12/12) : effet codé, vendu avec Features.VIPPass (Ready) ;
+	-- plus d'aura (retirées le 07/12, L-645) : titre VIP, tag de chat, +10 % de revenus (Monetization.VIP plus bas).
+	{ Key = "VIP", Id = 0, Order = 4, Price = 249, Ready = VIP_PASS, CardColor = Color3.fromHex("8A5CF0"), CurtainBonus = 10, DisplayName = "VIP", Effect = VIP_EFFECT, Icon = "UI_Icon_GP_VIP" },
 	{ Key = "AutoCollect", Id = 2099027027, Order = 5, Price = 99, Ready = true, CardColor = Color3.fromHex("FFC928"), DisplayName = "Auto Collect", Effect = "Cash collects itself, anywhere", Icon = "UI_Icon_GP_AutoCollect" },
 	-- a485 (L-351 question 3) : « Quick Lock » (avant « Fast Open ») ; clé, attribut PassFastOpen et icône inchangés.
 	{ Key = "FastOpen", Id = 2099039016, Order = 6, Price = 99, Ready = true, CardColor = Color3.fromHex("2FA8F0"), DelayFactor = 0.5, DisplayName = "Quick Lock", Effect = "Anti-theft 2× shorter", Icon = "UI_Icon_GP_FastOpen" },
@@ -261,10 +287,17 @@ local Passes: { Pass } = {
 	-- PROD ; DEV : Config/ProductIds). Prix V0 proposés le 02/12, à valider par Clément : la suite de ×2 (49, ×2 Speed) et ×4
 	-- (149, ×4 Training) déjà validés en L-401, environ × 1,6 à 2 par marche ; toute l'échelle : 3 095 R$. Nom, effet, icône,
 	-- couleur et rang : posés par TrainingTiers plus bas. L-644 : noms et effets en Speed (jamais montrés sans les paliers).
-	{ Key = "TrainingTier8", Id = 2109367253, Order = 2, Price = 299, Ready = TRAINING_TIERS, Multiplier = 8, DisplayName = "×8 Speed", Effect = "×8 speed on the treadmill", Icon = "UI_Icon_GP_x8Training" },
-	{ Key = "TrainingTier16", Id = 2108941461, Order = 2, Price = 499, Ready = TRAINING_TIERS, Multiplier = 16, DisplayName = "×16 Speed", Effect = "×16 speed on the treadmill", Icon = "UI_Icon_GP_x16Training" },
-	{ Key = "TrainingTier32", Id = 2109745236, Order = 2, Price = 799, Ready = TRAINING_TIERS, Multiplier = 32, DisplayName = "×32 Speed", Effect = "×32 speed on the treadmill", Icon = "UI_Icon_GP_x32Training" },
-	{ Key = "TrainingTier64", Id = 2108738091, Order = 2, Price = 1299, Ready = TRAINING_TIERS, Multiplier = 64, DisplayName = "×64 Speed", Effect = "×64 speed on the treadmill", Icon = "UI_Icon_GP_x64Training" },
+	-- L-807 (12/12, validés par Clément et Cantin) : 99, 199, 399, 799 R$ (avant 299, 499, 799, 1 299).
+	{ Key = "TrainingTier8", Id = 2109367253, Order = 2, Price = 99, Ready = TRAINING_TIERS, Multiplier = 8, DisplayName = "×8 Speed", Effect = "×8 speed on the treadmill", Icon = "UI_Icon_GP_x8Training" },
+	{ Key = "TrainingTier16", Id = 2108941461, Order = 2, Price = 199, Ready = TRAINING_TIERS, Multiplier = 16, DisplayName = "×16 Speed", Effect = "×16 speed on the treadmill", Icon = "UI_Icon_GP_x16Training" },
+	{ Key = "TrainingTier32", Id = 2109745236, Order = 2, Price = 399, Ready = TRAINING_TIERS, Multiplier = 32, DisplayName = "×32 Speed", Effect = "×32 speed on the treadmill", Icon = "UI_Icon_GP_x32Training" },
+	{ Key = "TrainingTier64", Id = 2108738091, Order = 2, Price = 799, Ready = TRAINING_TIERS, Multiplier = 64, DisplayName = "×64 Speed", Effect = "×64 speed on the treadmill", Icon = "UI_Icon_GP_x64Training" },
+	-- L-807 (Clément et Cantin, 12/12) : paliers ×4 à ×16 de l'argent, vendus seulement avec Features.CashTiers (Ready). Id = 0 :
+	-- pas encore créés sur le Creator Hub (au nom du groupe, DEV et PROD ; DEV : Config/ProductIds) : « Soon ». Nom, effet,
+	-- icône UI_Icon_GP_x{N}Cash (à dessiner par Clément), couleur et rang : posés par CashTiers plus bas.
+	{ Key = "CashTier4", Id = 0, Order = 1, Price = 49, Ready = CASH_TIERS, Multiplier = 4, DisplayName = "×4 Cash", Effect = "×4 all your income", Icon = "UI_Icon_GP_x4Cash" },
+	{ Key = "CashTier8", Id = 0, Order = 1, Price = 99, Ready = CASH_TIERS, Multiplier = 8, DisplayName = "×8 Cash", Effect = "×8 all your income", Icon = "UI_Icon_GP_x8Cash" },
+	{ Key = "CashTier16", Id = 0, Order = 1, Price = 199, Ready = CASH_TIERS, Multiplier = 16, DisplayName = "×16 Cash", Effect = "×16 all your income", Icon = "UI_Icon_GP_x16Cash" },
 }
 
 -- L-547 (Clément, 28/11 : « d'abord ×2, puis ×4, puis ×8… ») : l'échelle de l'entraînement, du plus bas au plus haut. Les
@@ -298,6 +331,30 @@ if TRAINING_TIERS then
 	end
 end
 
+-- L-807 (Clément et Cantin, 12/12) : l'échelle de l'argent, comme celle de la vitesse : ×2 Cash (DoubleCash, déjà vendu,
+-- Id, clé et attribut PassDoubleCash inchangés), puis ×4, ×8, ×16 Cash. Avec Features.CashTiers : chaque marche prend le nom
+-- « ×N Cash », la couleur et le rang de la carte ×2 Cash ; le plus haut palier possédé compte seul (CashMultiplier) ; la
+-- boutique ne montre qu'une carte, celle du palier suivant (CashCardKey). Coupé : ×2 Cash seul, comme avant.
+local CASH_LADDER: { { Key: PassKey, Multiplier: number } } = {
+	{ Key = "DoubleCash", Multiplier = 2 },
+	{ Key = "CashTier4", Multiplier = 4 },
+	{ Key = "CashTier8", Multiplier = 8 },
+	{ Key = "CashTier16", Multiplier = 16 },
+}
+local CASH_CARD_COLOR = Color3.fromHex("45D63A") -- celle de la carte ×2 Cash (L-204)
+if CASH_TIERS then
+	for _, step in CASH_LADDER do
+		for _, pass in Passes do
+			if pass.Key == step.Key then
+				pass.Multiplier = step.Multiplier
+				pass.DisplayName = `×{step.Multiplier} Cash`
+				pass.CardColor = CASH_CARD_COLOR
+				pass.Order = 1
+			end
+		end
+	end
+end
+
 -- Produits développeur (4.2). Noms et lignes d'effet : V0 proposés, absents de la maquette.
 local Products: { Product } = {
 	{ Key = "StarterPack", Id = 3735788614, Tab = "Offers", Order = 1, Price = 99, Ready = true, DisplayName = "Starter Pack", Effect = "×2 Cash 1h + Hammer + $2.6K", Icon = "UI_Icon_DP_StarterPack" },
@@ -311,6 +368,15 @@ local Products: { Product } = {
 	{ Key = "Cash180", Id = 3735789144, Tab = "Cash", Order = 4, Price = 249, Ready = true, CardColor = Color3.fromHex("85A739"), Minutes = 180, DisplayName = "3 Hours of Cash", Effect = "3 hours of income", Icon = "UI_Icon_DP_Cash_4" },
 	{ Key = "Cash300", Id = 3735789195, Tab = "Cash", Order = 5, Price = 349, Ready = true, CardColor = Color3.fromHex("E8A618"), Minutes = 300, DisplayName = "5 Hours of Cash", Effect = "5 hours of income", Icon = "UI_Icon_DP_Cash_5" },
 	{ Key = "Cash720", Id = 3735789566, Tab = "Cash", Order = 6, Price = 699, Ready = true, CardColor = Color3.fromHex("FFC21A"), Minutes = 720, DisplayName = "12 Hours of Cash", Effect = "12 hours of income", Icon = "UI_Icon_DP_Cash_6" },
+	-- L-807 (ECO-001 section 4 ; prix validés par Clément et Cantin, 12/12) : 5 packs de Speed, section BUY SPEED (Tab « Speed »)
+	-- sous BUY CASH ; montant = SpeedMinutes minutes du tapis du joueur (SpeedPackAmount), calculé par le serveur au reçu.
+	-- Vendus seulement avec Features.SpeedPacks (Ready). Id = 0 : pas encore créés (au nom du groupe, DEV et PROD) : « Soon ».
+	-- Couleurs : bleu de la Speed (V0, du clair au foncé) ; icônes UI_Icon_DP_Speed_1 à _5 (à dessiner par Clément).
+	{ Key = "Speed10", Id = 0, Tab = "Speed", Order = 1, Price = 19, Ready = SPEED_PACKS, CardColor = Color3.fromHex("5BC8FF"), SpeedMinutes = 10, DisplayName = "10 Minutes of Speed", Effect = "10 min of treadmill", Icon = "UI_Icon_DP_Speed_1" },
+	{ Key = "Speed30", Id = 0, Tab = "Speed", Order = 2, Price = 49, Ready = SPEED_PACKS, CardColor = Color3.fromHex("3FB1F5"), SpeedMinutes = 30, DisplayName = "30 Minutes of Speed", Effect = "30 min of treadmill", Icon = "UI_Icon_DP_Speed_2" },
+	{ Key = "Speed60", Id = 0, Tab = "Speed", Order = 3, Price = 79, Ready = SPEED_PACKS, CardColor = Color3.fromHex("2F95E8"), SpeedMinutes = 60, DisplayName = "1 Hour of Speed", Effect = "1 hour of treadmill", Icon = "UI_Icon_DP_Speed_3" },
+	{ Key = "Speed180", Id = 0, Tab = "Speed", Order = 4, Price = 179, Ready = SPEED_PACKS, CardColor = Color3.fromHex("2A76D6"), SpeedMinutes = 180, DisplayName = "3 Hours of Speed", Effect = "3 hours of treadmill", Icon = "UI_Icon_DP_Speed_4" },
+	{ Key = "Speed480", Id = 0, Tab = "Speed", Order = 5, Price = 399, Ready = SPEED_PACKS, CardColor = Color3.fromHex("2A57C2"), SpeedMinutes = 480, DisplayName = "8 Hours of Speed", Effect = "8 hours of treadmill", Icon = "UI_Icon_DP_Speed_5" },
 	{
 		Key = "OpenNow",
 		Id = 0, -- inutilisé : un Id par palier, plus bas
@@ -470,6 +536,30 @@ local Monetization = {
 	TrainingTiers = {
 		Enabled = TRAINING_TIERS,
 		Ladder = TRAINING_LADDER,
+	},
+	-- L-807 (Features.CashTiers dans ce jeu) : Enabled ; Ladder = l'échelle ×2 → ×16 Cash (CASH_LADDER plus haut).
+	CashTiers = {
+		Enabled = CASH_TIERS,
+		Ladder = CASH_LADDER,
+	},
+	-- L-807 (Features.SpeedPacks dans ce jeu ; ECO-001 section 4) : packs de Speed (produits à SpeedMinutes). Live =
+	-- l'interrupteur de ce jeu ; GainAttribute = attribut du Player posé par MonetizationService (gain de Speed d'une seconde
+	-- de tapis, base des packs : niveau du tapis × gamepasses Speed ; sans bulle, événement ni admin abuse), lu par la
+	-- boutique pour écrire le montant de chaque carte (× le trail, comme le HUD).
+	SpeedPacks = {
+		Live = SPEED_PACKS,
+		GainAttribute = "SpeedPackGain",
+	},
+	-- L-804 (Features.VIPPass dans ce jeu) : offre VIP. Live = l'interrupteur de ce jeu ; IncomeBonus = bonus en pour cent
+	-- (fraction) additionné à Premium et aux autres (DisplayService.GetIncomeBonus) ; TitleId = titre de Config/Titles donné
+	-- au porteur ; ChatTag et ChatTagColor = préfixe du chat (VipChatTagController), dans l'or du titre (ECO-001 section 9).
+	-- Le +10 s du verrou est le CurtainBonus de la ligne VIP (SkillTreeService.GetLockBonus).
+	VIP = {
+		Live = VIP_PASS,
+		IncomeBonus = 0.1,
+		TitleId = "VIP",
+		ChatTag = "[VIP]",
+		ChatTagColor = "#FFC21A",
 	},
 	-- L-617 (Features.TrainingTierPicker, TrainingTierPickerDev en DEV ; seulement avec TrainingTiers) : carte de l'échelle
 	-- « ×A → ×B speed on the treadmill » (L-644) et bouton « View all tiers » (RobuxShopController, RobuxShop/TrainingTiers).
@@ -862,6 +952,60 @@ end
 -- L-547 : `key` est-il un palier de l'échelle de l'entraînement (Features.TrainingTiers allumé) ?
 function Monetization.IsTrainingTier(key: string): boolean
 	return TRAINING_TIERS and table.find(TRAINING_TIER_KEYS, key) ~= nil
+end
+
+-- L-807 (Features.CashTiers) : multiplicateur des revenus venu des gamepasses d'argent, `owns(clé)` disant s'il est possédé.
+-- Allumé : le plus haut palier possédé de l'échelle ×2 → ×16 Cash, seul (×16 et ×2 possédés : ×16) ; coupé : ×2 Cash seul,
+-- comme avant (un palier ×4 à ×16 possédé ne compte pas). 1 sans gamepass. Même calcul côté serveur (MonetizationService,
+-- DisplayService.GetIncomeMultiplier) et client (HudMenuController, pastille CashBoost). Le boost ×2 argent temporaire se
+-- multiplie par-dessus, comme avant (MonetizationService.incomeMultiplier).
+local CASH_TIER_KEYS: { string } = {}
+for _, step in CASH_LADDER do
+	table.insert(CASH_TIER_KEYS, step.Key)
+end
+function Monetization.CashMultiplier(owns: (key: string) -> boolean): number
+	local result = 1
+	local keys: { string } = if CASH_TIERS then CASH_TIER_KEYS else { "DoubleCash" }
+	for _, key in keys do
+		if owns(key) then
+			local pass = PassByKey[key]
+			local value = if pass then pass.Multiplier else nil
+			local factor = if type(value) == "number" and value == value and value > 0 and value < math.huge then value else 1
+			result = math.max(result, factor)
+		end
+	end
+	return result
+end
+
+-- L-807 (Features.CashTiers) : clé du gamepass de la carte Cash de la boutique Robux : le palier juste au-dessus du plus
+-- haut possédé, ou le dernier (×16, « Owned ») s'il est possédé ; ×2 sans aucun palier. nil coupé (cartes comme avant).
+function Monetization.CashCardKey(owns: (key: string) -> boolean): string?
+	if not CASH_TIERS then
+		return nil
+	end
+	local highest = 0
+	for index, key in CASH_TIER_KEYS do
+		if owns(key) then
+			highest = index
+		end
+	end
+	return CASH_TIER_KEYS[math.min(highest + 1, #CASH_TIER_KEYS)]
+end
+
+-- L-807 : `key` est-il un palier de l'échelle de l'argent (Features.CashTiers allumé) ?
+function Monetization.IsCashTier(key: string): boolean
+	return CASH_TIERS and table.find(CASH_TIER_KEYS, key) ~= nil
+end
+
+-- L-807 (Features.SpeedPacks ; ECO-001 section 4) : Speed d'un pack de `minutes` minutes pour un gain de `gainPerSecond`
+-- Speed par seconde de tapis (niveau du tapis × gamepasses Speed) : gain × 60 × minutes, en Speed entière ; 0 pour un gain
+-- illisible (le serveur refuse alors le don, le reçu reste à Roblox).
+function Monetization.SpeedPackAmount(gainPerSecond: number, minutes: number): number
+	local gain = if type(gainPerSecond) == "number" and gainPerSecond == gainPerSecond and gainPerSecond > 0 and gainPerSecond < math.huge
+		then gainPerSecond
+		else 0
+	local span = if type(minutes) == "number" and minutes == minutes and minutes > 0 and minutes < math.huge then minutes else 0
+	return math.floor(gain * 60 * span)
 end
 
 -- Argent d'un pack de `minutes` minutes pour un revenu de `incomePerSecond` $/s (celui du HUD, bonus

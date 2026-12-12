@@ -235,12 +235,6 @@ local function hasPass(key: string): boolean
 	return localPlayer:GetAttribute(PASS_PREFIX .. key) == true
 end
 
-local function passMultiplier(key: string): number
-	local pass = Monetization.PassByKey[key]
-	local value = if pass then pass.Multiplier else nil
-	return if type(value) == "number" and value == value then value else 1
-end
-
 -- Bonus `key` (nom de sa pastille) : montré, texte d'Amount, texte de Timer (« » sans temps restant).
 local function bonusState(key: string, now: number): (boolean, string, string)
 	if key == BONUS.Friend then
@@ -252,7 +246,9 @@ local function bonusState(key: string, now: number): (boolean, string, string)
 	elseif key == BONUS.Cash then
 		local endsAt = localPlayer:GetAttribute(CASH_BOOST_ATTRIBUTE)
 		local left = if type(endsAt) == "number" and endsAt == endsAt then endsAt - now else 0
-		local multiplier = if hasPass("DoubleCash") then passMultiplier("DoubleCash") else 1
+		-- L-807 (Features.CashTiers) : le plus haut palier possédé de l'échelle ×2 → ×16 Cash, comme le serveur
+		-- (Monetization.CashMultiplier) ; coupé : ×2 Cash seul, comme avant.
+		local multiplier = Monetization.CashMultiplier(hasPass)
 		if left > 0 then
 			multiplier *= Monetization.CashBoost.Multiplier
 		end

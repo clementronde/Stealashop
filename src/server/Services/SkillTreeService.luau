@@ -546,6 +546,12 @@ local function unlock(plot: Model)
 	plot:SetAttribute(Lock.UntilAttribute, nil)
 end
 
+-- L-804 : point d'accroche, secondes ajoutées au verrou de `player` (0 par défaut ; MonetizationService le remplace, en
+-- gardant celui d'avant, pour le gamepass VIP). Ne doit pas yield.
+function SkillTreeService.GetLockBonus(_player: Player): number
+	return 0
+end
+
 local function onLockShop(player: Player)
 	-- Cantin (11/12, Features.ShopLock) : verrou éteint (V1 candidate, sortie qui en part) : demande ignorée, sans réponse.
 	if not SkillTree.LockOn() then
@@ -572,6 +578,12 @@ local function onLockShop(player: Player)
 		return
 	end
 	local duration = SkillTreeService.GetEffect(player, "Curtain") or Lock.BaseDuration
+	-- L-804 (Features.VIPPass) : secondes de plus (gamepass VIP : CurtainBonus), par l'accroche GetLockBonus ; une erreur ou
+	-- une valeur pas finie ≥ 0 compte pour 0.
+	local okBonus, bonus = pcall(SkillTreeService.GetLockBonus, player)
+	if okBonus and type(bonus) == "number" and bonus > 0 and bonus < math.huge then
+		duration += bonus
+	end
 	unlock(plot)
 	local token = lockTokens[plot]
 	plot:SetAttribute(Lock.UntilAttribute, now + duration)

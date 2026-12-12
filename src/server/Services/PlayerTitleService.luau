@@ -7,6 +7,8 @@
 --     propriétaire du jeu) sont lus une fois par GroupService:GetGroupsAsync (Titles.GroupReadTries essais, à
 --     Titles.GroupRetrySeconds s d'écart ; tous ratés : rang 0, seules les listes de UserId comptent). Titres possédés =
 --     Titles.Owned, posés en attribut TitlesOwned (« Owner,Tester », absent = aucun) ;
+--   - VIP (L-804, Features.VIPPass) : gamepass VIP (MonetizationService.HasPass) ; MonetizationService appelle Republish
+--     à chaque réponse de Roblox pour ce gamepass et Equip(« VIP ») à l'achat s'il ne montre aucun titre ;
 --   - OG : plus de règle par la date de création du profil (Cantin, 12/12 : OG seulement par le jour 2 des récompenses,
 --     Features.DailyJ2OGTitle, RewardService, champ TitleOG du profil) ; ici OG = TitleOG du profil ou OGUserIds ;
 --   - le titre sauvegardé (champ Title du profil, Titles.Sanitize) est montré à tous par l'attribut PlayerTitle, s'il
@@ -114,6 +116,24 @@ local function publish(player: Player)
 	player:SetAttribute(Titles.EquippedAttribute, shown)
 end
 
+-- L-804 (Features.VIPPass) : gamepass VIP possédé ? MonetizationService cherché au premier besoin (pas de require croisé au
+-- chargement ; absent d'un banc : jamais VIP). Le titre n'est dans Config/Titles qu'avec l'offre VIP allumée.
+local monetizationModule: any = nil
+local function ownsVip(player: Player): boolean
+	if monetizationModule == nil then
+		local ok, result = pcall(function(): any
+			local module = script.Parent:FindFirstChild("MonetizationService")
+			return if module ~= nil then (require :: any)(module) else nil
+		end)
+		monetizationModule = if ok and type(result) == "table" then result else false
+	end
+	if not monetizationModule then
+		return false
+	end
+	local ok, owns = pcall(monetizationModule.HasPass, player, "VIP")
+	return ok and owns == true
+end
+
 -- Titres possédés d'après le groupe lu (infos) et OG sauvegardé, puis attributs (rien tant que le groupe n'est pas lu).
 local function compute(player: Player): { string }?
 	local info = infos[player]
@@ -122,6 +142,7 @@ local function compute(player: Player): { string }?
 	end
 	local data = DataService.Get(player)
 	info.OG = data ~= nil and data.TitleOG == true
+	info.VIP = Titles.ById.VIP ~= nil and ownsVip(player)
 	local list = Titles.Owned(info)
 	owned[player] = list
 	publish(player)

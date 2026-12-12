@@ -11,6 +11,8 @@
 --   OG      (Cantin, 12/12) seulement par le jour 2 des récompenses du jour (Features.DailyJ2OGTitle, RewardService : champ
 --           TitleOG du profil, gardé pour toujours), plus un UserId de OGUserIds (liste à la main, vide). Plus de règle
 --           par la date de création du profil (la fenêtre de la première semaine est retirée).
+--   VIP     (L-804, Features.VIPPass) le gamepass VIP (MonetizationService.HasPass), aussi acheté en cours de partie ;
+--           absent de List quand l'offre VIP est coupée.
 -- Chaque titre se gagne seul (un compte peut en avoir plusieurs) ; le joueur en montre un seul, ou aucun.
 -- En Studio, avec StudioGrantAll, tout joueur possède tous les titres (pour essayer l'onglet et les styles).
 -- Styles (dégradé, contour, mouvement) : ReplicatedStorage/Assets/UI/BB_PlayerTag/TitleStyles/<Id> de Clément ; Label
@@ -41,6 +43,7 @@ export type Info = {
 	Role: string,
 	Studio: boolean,
 	OG: boolean?,
+	VIP: boolean?, -- L-804 : gamepass VIP possédé (MonetizationService.HasPass, lu par PlayerTitleService)
 }
 
 local List: { Title } = {
@@ -49,6 +52,23 @@ local List: { Title } = {
 	{ Id = "OG", Label = "OG", Desc = "OG player" },
 	{ Id = "Tester", Label = "TESTER", Desc = "Beta tester" },
 }
+
+-- L-804 (Clément, accord de Cantin, 12/12 ; Features.VIPPass) : titre « VIP » du gamepass VIP, en dernier, seulement si
+-- l'offre VIP est allumée dans ce jeu (Config/Monetization.VIP.Live, cherché sans erreur : absent d'un banc = coupé).
+-- Coupé : les trois titres d'avant, exactement. Desc : V0 d'ECO-001 section 9 (« VIP pass »).
+do
+	local live = false
+	local ok, found = pcall(function(): any
+		return script.Parent:FindFirstChild("Monetization")
+	end)
+	if ok and found ~= nil then
+		local loaded, monetization = pcall(require, found :: any)
+		live = loaded and type(monetization) == "table" and type(monetization.VIP) == "table" and monetization.VIP.Live == true
+	end
+	if live then
+		table.insert(List, { Id = "VIP", Label = "VIP", Desc = "VIP pass" })
+	end
+end
 
 local ById: { [string]: Title } = {}
 for _, title in List do
@@ -102,6 +122,8 @@ local function ownsTitle(id: string, info: Info): boolean
 		return hasRole(Titles.TesterRoles, info.Role) or has(Titles.TesterUserIds, info.UserId)
 	elseif id == "OG" then
 		return info.OG == true or has(Titles.OGUserIds, info.UserId)
+	elseif id == "VIP" then
+		return info.VIP == true -- L-804 : le gamepass seul (dans la liste seulement offre VIP allumée)
 	end
 	return false
 end
