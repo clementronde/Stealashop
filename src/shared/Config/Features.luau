@@ -2817,6 +2817,12 @@ local Features = {
 	QuestClaimRetry = false,
 	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	QuestClaimRetryDev = true,
+	-- Cantin 13/12 (audit, sécurité X2) : ClaimGroupGift relisait le groupe à chaque clic (jusqu'à 360 lectures par minute).
+	-- Allumé : un CLAIM refusé (pas membre) garde sa réponse 10 s, les clics suivants reçoivent le même message sans lecture
+	-- (un joueur qui rejoint le groupe attend au plus 10 s). Éteint en PROD (décision C2) ; false = une lecture par clic.
+	GroupGiftClaimCache = false,
+	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GroupGiftClaimCacheDev = true,
 }
 
 export type Features = typeof(Features)
