@@ -23,6 +23,22 @@
 --   workspace:SetAttribute("GroupGiftTest", "member <joueur>")     comme s'il était membre (groupe pas lu), vérifié tout de suite
 --   workspace:SetAttribute("GroupGiftTest", "nonmember <joueur>")  comme s'il n'était pas membre, vérifié tout de suite
 --   workspace:SetAttribute("GroupGiftTest", "reset <joueur>")      GroupGift = false, message de la session oublié, vrai groupe relu
+--
+-- Cantin (12/12, Features.GroupGiftClaim / GroupGiftClaimDev, lu ici au démarrage avec GroupJoinGift : pris au prochain
+-- serveur) : Free Gift par CLAIM. Allumé, tout le don automatique ci-dessus est coupé (rien n'est plus donné sans CLAIM) :
+--   - remote ClaimGroupGift (ClaimButton de UI_Rewards.GiftPage, RewardsController) : profil chargé, GroupJoinGift encore
+--     allumé, cadeau pas déjà pris (GroupGift ; l'ancien don automatique déjà reçu compte comme pris : V0), tuto fini ; le
+--     groupe est relu TOUT DE SUITE (readMember, même lecture que le don automatique ; une réclamation à la fois par
+--     joueur) ; membre : GroupGift = true et ×Claim.Factor de chance pendant Claim.Seconds s de jeu, dans la même exécution
+--     (sans yield, profil relu après la lecture) ; sinon un message (Claim.Messages) et rien de noté ;
+--   - la chance : attributs du Player OpenLuck.GiftAttribute (facteur) et GiftEndsAtAttribute (heure serveur de fin), lus
+--     par Shared/OpenLuck (part Gift, multiplie tout) ; le reste en secondes gardé dans le profil (GroupGiftLuckLeft),
+--     réécrit chaque seconde et à la libération du profil, repris au chargement : décompte en ligne seulement (V0) ;
+--   - pour la page : attributs Claim.ClaimedAttribute (cadeau pris) et Claim.MemberAttribute (dernière lecture du groupe :
+--     FirstDelay s après le chargement puis toutes les RecheckSeconds s tant qu'il n'est ni pris ni membre). Pas de
+--     message d'invitation automatique.
+-- Tests Studio, même attribut : « member <joueur> » / « nonmember <joueur> » : réponse forcée pour la session (groupe pas
+-- lu), CLAIM à toucher ensuite ; « reset <joueur> » : GroupGift = false, chance du cadeau retirée (GroupGiftLuckLeft = 0).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -34,12 +50,15 @@ local Admin = require(Shared.Config.Admin)
 local Rewards = require(Shared.Config.Rewards)
 local LiveFeatures = require(Shared.LiveFeatures)
 local Net = require(Shared.Net.Net)
+local OpenLuck = require(Shared.OpenLuck) -- 12/12 : noms des attributs de la chance du cadeau
 
 local DataService = require(script.Parent.DataService)
 local RewardService = require(script.Parent.RewardService)
 
 local GIFT = Rewards.GroupGift
 local SWITCH = "GroupJoinGift"
+local CLAIM_SWITCH = "GroupGiftClaim" -- 12/12
+local CLAIM = GIFT.Claim
 local IS_STUDIO = RunService:IsStudio()
 
 local GroupGiftService = {}
@@ -49,10 +68,14 @@ type Session = {
 	member: boolean?, -- membre vu (true, plus de relecture du groupe) ; Studio : forcé par « member » / « nonmember »
 	invited: boolean?, -- Messages.Invite déjà envoyé dans cette session
 	busy: boolean?, -- lecture du groupe en cours (yield)
+	claiming: boolean?, -- 12/12 : réclamation en cours (lecture du groupe)
+	forced: boolean?, -- 12/12, Studio : réponse « member » / « nonmember » imposée pour la session
 }
 
 local sessions: { [Player]: Session } = {}
 local noGroupWarned = false
+local claimMode = false -- 12/12 : GroupGiftClaim allumé au démarrage (avec GroupJoinGift)
+local lucks: { [Player]: number } = {} -- 12/12 : heure serveur de fin de la chance du cadeau en cours
 
 local function notify(player: Player, message: string, kind: string)
 	local ok, err = pcall(function()
@@ -181,6 +204,188 @@ local function start(player: Player, delay: number): Session
 	return session
 end
 
+------------------------------------------------------------------------------
+-- 12/12 (Features.GroupGiftClaim) : Free Gift par CLAIM, ×2 de chance personnelle
+------------------------------------------------------------------------------
+
+local function now(): number
+	return Workspace:GetServerTimeNow()
+end
+
+local function setAttribute(player: Player, name: string, value: any)
+	if player.Parent == Players and player:GetAttribute(name) ~= value then
+		player:SetAttribute(name, value)
+	end
+end
+
+-- Attributs de la chance du cadeau (nil : aucune).
+local function publishLuck(player: Player, endsAt: number?)
+	setAttribute(player, OpenLuck.GiftAttribute, if endsAt then CLAIM.Factor else nil)
+	setAttribute(player, OpenLuck.GiftEndsAtAttribute, endsAt)
+end
+
+-- Secondes restantes lisibles d'un profil (absent, NaN, négatif : 0 ; jamais plus que Claim.Seconds).
+local function luckLeftOf(data: any): number
+	local left = data.GroupGiftLuckLeft
+	if type(left) ~= "number" or left ~= left or left <= 0 then
+		return 0
+	end
+	return math.min(left, CLAIM.Seconds)
+end
+
+local function startLuck(player: Player, seconds: number)
+	local endsAt = now() + seconds
+	lucks[player] = endsAt
+	publishLuck(player, endsAt)
+end
+
+-- Reste de la chance de `player` écrit dans son profil ; finie : attributs retirés. Sans yield.
+local function syncLuck(player: Player)
+	local endsAt = lucks[player]
+	if endsAt == nil then
+		return
+	end
+	local left = math.max(0, endsAt - now())
+	local data = DataService.Get(player)
+	if data then
+		(data :: any).GroupGiftLuckLeft = left
+	end
+	if left <= 0 then
+		lucks[player] = nil
+		publishLuck(player, nil)
+	end
+end
+
+-- État de la page (cadeau pris) ; la chance se publie à part.
+local function publishClaimed(player: Player, data: any)
+	setAttribute(player, CLAIM.ClaimedAttribute, data.GroupGift == true)
+end
+
+-- Membre (true / false), réponse forcée en Studio comprise ; nil : illisible ou joueur parti. Yield.
+local function memberNow(player: Player, session: Session): boolean?
+	if session.forced ~= nil then
+		return session.forced
+	end
+	return readMember(player)
+end
+
+-- Lecture du groupe pour la page (GiftPage : CLAIM grisé ou pas) : FirstDelay s après le chargement, puis toutes les
+-- RecheckSeconds s tant que le cadeau n'est pas pris et que le joueur n'est pas vu membre. Ne donne rien.
+local function watchMember(player: Player, session: Session)
+	task.wait(GIFT.FirstDelay)
+	while sessions[player] == session do
+		local data = DataService.Get(player)
+		if data == nil or data.GroupGift == true or player:GetAttribute(CLAIM.MemberAttribute) == true then
+			return
+		end
+		if not session.busy and not session.claiming and LiveFeatures.On(SWITCH) then
+			session.busy = true
+			local ok, member = pcall(memberNow :: any, player, session)
+			session.busy = false
+			if sessions[player] ~= session then
+				return
+			end
+			if not ok then
+				warn(`[GroupGiftService] {player.Name} : {member}`)
+			elseif member ~= nil then
+				setAttribute(player, CLAIM.MemberAttribute, member)
+			end
+		end
+		task.wait(GIFT.RecheckSeconds)
+	end
+end
+
+local function onClaimLoaded(player: Player)
+	local data = DataService.Get(player)
+	if data == nil then
+		return
+	end
+	publishClaimed(player, data)
+	local left = luckLeftOf(data)
+	if left > 0 then
+		startLuck(player, left)
+	else
+		(data :: any).GroupGiftLuckLeft = 0
+	end
+	local session: Session = {}
+	sessions[player] = session
+	task.spawn(watchMember, player, session)
+end
+
+local function onClaim(player: Player)
+	local data = DataService.Get(player)
+	local session = sessions[player]
+	if data == nil or session == nil then
+		return
+	end
+	if not LiveFeatures.On(SWITCH) then
+		notify(player, CLAIM.Messages.Unavailable, "Warning")
+		return
+	end
+	if data.GroupGift == true then
+		publishClaimed(player, data)
+		notify(player, CLAIM.Messages.Already, "Info")
+		return
+	end
+	if not tutorialDone(data) then
+		notify(player, CLAIM.Messages.TutorialFirst, "Info")
+		return
+	end
+	if session.claiming then
+		return
+	end
+	session.claiming = true
+	local ok, member = pcall(memberNow :: any, player, session)
+	session.claiming = false
+	if sessions[player] ~= session then
+		return
+	end
+	if not ok then
+		warn(`[GroupGiftService] réclamation de {player.Name} : {member}`)
+		member = nil
+	end
+	if member == nil then
+		notify(player, CLAIM.Messages.Unreadable, "Warning")
+		return
+	end
+	setAttribute(player, CLAIM.MemberAttribute, member)
+	if member == false then
+		notify(player, CLAIM.Messages.NotMember, "Info")
+		return
+	end
+	-- Relu après le yield : profil libéré, ou cadeau déjà pris entre-temps.
+	local fresh = DataService.Get(player)
+	if fresh == nil or fresh.GroupGift == true then
+		return
+	end
+	fresh.GroupGift = true;
+	(fresh :: any).GroupGiftLuckLeft = CLAIM.Seconds
+	startLuck(player, CLAIM.Seconds)
+	publishClaimed(player, fresh)
+	notify(player, CLAIM.Messages.Claimed, "Success")
+	print(`[GroupGiftService] {player.Name} : cadeau du groupe pris, chance ×{CLAIM.Factor} pendant {CLAIM.Seconds} s de jeu`)
+end
+
+local function onClaimTest(command: string, player: Player, data: any)
+	local session = sessions[player]
+	if command == "reset" then
+		data.GroupGift = false
+		data.GroupGiftLuckLeft = 0
+		lucks[player] = nil
+		publishLuck(player, nil)
+		publishClaimed(player, data)
+		setAttribute(player, CLAIM.MemberAttribute, nil)
+		if session then
+			session.forced = nil
+		end
+		print(`[GroupGiftService] test : cadeau du groupe de {player.Name} remis à zéro (chance retirée)`)
+	elseif session and (command == "member" or command == "nonmember") then
+		session.forced = command == "member"
+		setAttribute(player, CLAIM.MemberAttribute, session.forced)
+		print(`[GroupGiftService] test : {player.Name} {if session.forced then "membre" else "pas membre"} pour la session : toucher CLAIM`)
+	end
+end
+
 local function onTestAttribute()
 	local value = Workspace:GetAttribute(GIFT.TestAttribute)
 	if value == nil then
@@ -199,6 +404,10 @@ local function onTestAttribute()
 		warn(`[GroupGiftService] test : « {tostring(value)} » : attendu « member <joueur> », « nonmember <joueur> » ou « reset <joueur> » avec un joueur présent`)
 		return
 	end
+	if claimMode then -- 12/12 : Free Gift par CLAIM
+		onClaimTest(command :: string, player, data)
+		return
+	end
 	if command == "reset" then
 		data.GroupGift = false
 		start(player, 0)
@@ -215,12 +424,42 @@ function GroupGiftService.Init()
 	if not LiveFeatures.On(SWITCH) then
 		return
 	end
-	DataService.OnProfileLoaded(function(player: Player)
-		start(player, GIFT.FirstDelay)
-	end)
-	Players.PlayerRemoving:Connect(function(player: Player)
-		sessions[player] = nil
-	end)
+	claimMode = LiveFeatures.On(CLAIM_SWITCH)
+	if claimMode then
+		-- 12/12 : Free Gift par CLAIM ; plus aucun don automatique.
+		Net.Server.ClaimGroupGift:Connect(onClaim)
+		DataService.OnProfileLoaded(onClaimLoaded)
+		DataService.OnProfileReleasing(function(player: Player)
+			syncLuck(player)
+			lucks[player] = nil
+		end)
+		Players.PlayerRemoving:Connect(function(player: Player)
+			sessions[player] = nil
+			syncLuck(player) -- reste écrit avant la libération du profil, si elle vient après
+			lucks[player] = nil
+		end)
+		local elapsed = 0
+		RunService.Heartbeat:Connect(function(dt: number)
+			elapsed += dt
+			if elapsed < 1 then
+				return
+			end
+			elapsed = 0
+			for player in table.clone(lucks) do
+				local ok, err = pcall(syncLuck :: any, player)
+				if not ok then
+					warn(`[GroupGiftService] chance du cadeau de {player.Name} : {err}`)
+				end
+			end
+		end)
+	else
+		DataService.OnProfileLoaded(function(player: Player)
+			start(player, GIFT.FirstDelay)
+		end)
+		Players.PlayerRemoving:Connect(function(player: Player)
+			sessions[player] = nil
+		end)
+	end
 	if IS_STUDIO then
 		Workspace:GetAttributeChangedSignal(GIFT.TestAttribute):Connect(onTestAttribute)
 	end

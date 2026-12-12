@@ -2890,7 +2890,7 @@ local function drawLuckV2(player: Player, tableOn: boolean, event: any): number
 			end
 		end
 	end
-	return OpenLuck.Combine({ Table = drawn, Event = event, Server = server, Skill = skill, Personal = personal })
+	return OpenLuck.Combine({ Table = drawn, Event = event, Server = server, Skill = skill, Personal = personal, Gift = OpenLuck.GiftFactorOf(player) }) -- 12/12 : cadeau du groupe (GroupGiftClaim)
 end
 
 -- Un objet de la rareté `rarityId` pour un magasin de la zone `zone` : de sa zone, sinon de la zone la
@@ -3172,6 +3172,7 @@ local function startOpening(player: Player, slot: Slot, box: ShelfBox)
 		Event = Workspace:GetAttribute("LiveEventShelfLuck"),
 		Server = OpenLuck.ServerLuckFor(player), -- 01/12 (L-583) : rien pour un compte restreint ou inconnu
 		Skill = OpenLuck.SkillFactorOf(player),
+		Gift = OpenLuck.GiftFactorOf(player), -- 12/12 : cadeau du groupe (GroupGiftClaim), multiplie tout
 	})
 	-- a486 : modèle de chance R2 (OpenLuck.V2) à la place, chance personnelle comprise ; coupé : la ligne d'au-dessus.
 	if OpenLuck.V2 then
@@ -3568,6 +3569,7 @@ local function startReveal(player: Player, slot: Slot, box: ShelfBox)
 		Event = if config.EventLuck then Workspace:GetAttribute("LiveEventShelfLuck") else Workspace:GetAttribute("AdminAbuseShelfLuck"),
 		Server = OpenLuck.ServerLuckFor(player), -- 01/12 (L-583) : rien pour un compte restreint ou inconnu
 		Skill = OpenLuck.SkillFactorOf(player),
+		Gift = OpenLuck.GiftFactorOf(player), -- 12/12 : cadeau du groupe (GroupGiftClaim), multiplie tout
 	})
 	-- a486 : modèle de chance R2 (OpenLuck.V2) à la place, chance personnelle comprise ; coupé : la ligne d'au-dessus.
 	if OpenLuck.V2 then

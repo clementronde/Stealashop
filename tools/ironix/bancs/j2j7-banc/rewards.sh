@@ -43,6 +43,9 @@ case "$SCEN" in
 	group) sed -i -E "s/^(\t)(DailyJ2J7|RewardsV2|HeistZoneReference|GroupJoinGift|DailyJ2OGTitle) = false,/\1\2 = true,/" "$OUT" ;;
 	groupoff) sed -i -E "s/^(\t)(DailyJ2J7|RewardsV2|HeistZoneReference) = false,/\1\2 = true,/" "$OUT" ;;
 esac
+# 12/12 (Features.GroupGiftClaim, copie d avant : rewards.sh.avant-1212f) : ces scénarios vérifient le don automatique d avant,
+# celui qu on retrouve GroupGiftClaim coupé ; le Free Gift par CLAIM a son banc (tools/ironix/bancs/freegift-banc).
+sed -i -E "s/^(\t)GroupGiftClaim = true,/\1GroupGiftClaim = false,/" "$OUT"
 # 11/12 : faux GroupService dans les services du faux Roblox (groupstub.luau) et groupe du studio fixé (Config/Admin.GroupId).
 sed -i -E -e "s/^(\t\tContentProvider = ContentProvider,)\r?$/\1 GroupService = GroupServiceStub,/" -e "s/^(\t)GroupId = 0,/\1GroupId = 777,/" "$OUT"
 out=$("$LUAU" "$(cygpath -w "$OUT")" 2>&1)

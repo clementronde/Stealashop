@@ -50,6 +50,12 @@
 --   OpenLuck.StockOdds(odds, list, factor) -> odds          rareté des colis en rayon avec la chance du serveur
 --   OpenLuck.Additive: boolean                              a513 : bonus additifs (Features.LuckAdditive, LuckAdditiveDev
 --        en DEV et TEST) : Bought = somme des bonus actifs (×1 sans aucun) et Combine = Table × Event × Bought ; coupé : les produits
+--
+-- Cantin (12/12, Features.GroupGiftClaim) : cadeau du groupe = ×2 de chance personnelle 30 min, « globale » : la part Gift
+-- de Combine multiplie TOUT le reste (Table, Event, Server, Skill, Personal ; additif ou non), pour ce joueur seul. Elle
+-- n'entre pas dans Bought (table du ×N, rareté du stock, mutations, roue : inchangés). Attributs du Player GiftLuck (facteur)
+-- et GiftLuckEndsAt (heure serveur de fin), écrits par GroupGiftService seul ; absents : ×1, Combine octet pour octet.
+--   OpenLuck.GiftFactorOf(player) -> number                 PersonalFactor des attributs GiftLuck / GiftLuckEndsAt
 
 local Config = script.Parent:WaitForChild("Config")
 local SkillTree = require(Config:WaitForChild("SkillTree"))
@@ -77,7 +83,11 @@ local OpenLuck = {}
 OpenLuck.SkillId = "BoxLuck"
 OpenLuck.V2 = Features.LuckModelV2 == true or (Features.LuckModelV2Dev == true and ProductIds.IsDev == true)
 
-export type Parts = { Table: any, Event: any, Server: any, Skill: any, Personal: any? }
+export type Parts = { Table: any, Event: any, Server: any, Skill: any, Personal: any?, Gift: any? }
+
+-- Cantin (12/12) : attributs du Player de la chance du cadeau du groupe (GroupGiftService).
+OpenLuck.GiftAttribute = "GiftLuck"
+OpenLuck.GiftEndsAtAttribute = "GiftLuckEndsAt"
 
 local function factor(value: any, minimum: number): number
 	if type(value) == "number" and value == value and value >= minimum and value < math.huge then
@@ -110,12 +120,18 @@ local function stack(server: any, skill: any, personal: any): number
 end
 
 function OpenLuck.Combine(parts: Parts): number
+	local luck: number
 	if OpenLuck.Additive then
-		return factor(parts.Table, 1) * factor(parts.Event, 1e-3) * stack(parts.Server, parts.Skill, parts.Personal)
+		luck = factor(parts.Table, 1) * factor(parts.Event, 1e-3) * stack(parts.Server, parts.Skill, parts.Personal)
+	else
+		luck = factor(parts.Table, 1) * factor(parts.Event, 1e-3) * factor(parts.Server, 1) * factor(parts.Skill, 1)
+		if parts.Personal ~= nil then
+			luck *= factor(parts.Personal, 1)
+		end
 	end
-	local luck = factor(parts.Table, 1) * factor(parts.Event, 1e-3) * factor(parts.Server, 1) * factor(parts.Skill, 1)
-	if parts.Personal ~= nil then
-		luck *= factor(parts.Personal, 1)
+	-- 12/12 (cadeau du groupe) : multiplie tout, additif ou non ; absente ou illisible : ×1.
+	if parts.Gift ~= nil then
+		luck *= factor(parts.Gift, 1)
 	end
 	return luck
 end
@@ -153,6 +169,12 @@ function OpenLuck.PersonalFactorOf(player: Player): number
 	end
 	local now = (workspace :: any):GetServerTimeNow()
 	return OpenLuck.PersonalFactor(player:GetAttribute(config.PersonalAttribute), player:GetAttribute(config.PersonalEndsAtAttribute), now)
+end
+
+-- 12/12 : chance du cadeau du groupe de `player` (×1 sans cadeau en cours) ; avec ou sans V2.
+function OpenLuck.GiftFactorOf(player: Player): number
+	local now = (workspace :: any):GetServerTimeNow()
+	return OpenLuck.PersonalFactor(player:GetAttribute(OpenLuck.GiftAttribute), player:GetAttribute(OpenLuck.GiftEndsAtAttribute), now)
 end
 
 function OpenLuck.Shift(weights: { number }, base: number, isRare: (index: number) -> boolean, multiplier: any): { number }

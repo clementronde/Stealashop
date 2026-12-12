@@ -289,6 +289,9 @@ local TEMPLATE: Data = {
 	-- Clément (11/12, Features.GroupJoinGift) : cadeau du groupe du studio donné (GroupGiftService) ; true pour toujours
 	-- une fois donné. Sans changement de version.
 	GroupGift = false,
+	-- Cantin (12/12, Features.GroupGiftClaim) : secondes de jeu qui restent sur la chance ×2 du cadeau du groupe
+	-- (GroupGiftService), décomptées en ligne seulement ; 0 = aucune. Sans changement de version.
+	GroupGiftLuckLeft = 0,
 }
 
 -- Journal d'une migration : chaque ligne part dans la sortie, préfixée du joueur et de sa clé.

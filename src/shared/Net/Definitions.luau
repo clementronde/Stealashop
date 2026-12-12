@@ -1227,6 +1227,16 @@ local List: { RemoteDef } = {
 			{ Name = "seconds", Kind = "number", Min = 0, Max = 130 }, -- 12/12 : Config/AdminAnnounce.MaxSeconds = 120
 		},
 	},
+	{
+		-- Cantin (12/12, Features.GroupGiftClaim) : ClaimButton de UI_Rewards.GiftPage (ou le bouton gris de repli du code).
+		-- Aucun argument : GroupGiftService relit le groupe du studio tout de suite (membre seulement), refuse un profil qui
+		-- a déjà son cadeau (champ GroupGift) et donne ×2 de chance personnelle 30 min ; réponse par Notify et attributs.
+		Name = "ClaimGroupGift",
+		Direction = "ClientToServer",
+		Reliable = true,
+		Args = {},
+		RatePerSecond = 1, -- V0 (12/12) : chaque appel peut lire le groupe (appel web)
+	},
 }
 
 -- a486 (économie « B/T ») : avec la table 2 de l'économie, la borne de `value` du remote AdminCommand suit

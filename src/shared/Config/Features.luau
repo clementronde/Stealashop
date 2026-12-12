@@ -2534,6 +2534,17 @@ local Features = {
 	UnboxCamera = true,
 	-- L-768 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	UnboxCameraDev = true,
+	-- Cantin (12/12) : Free Gift par CLAIM (avec GroupJoinGift allumé ; GroupGiftService, page GiftPage de UI_Rewards de
+	-- Clément, RewardsController). Plus de don automatique : le joueur touche CLAIM, le serveur relit le groupe du studio
+	-- tout de suite (membre seulement ; un like ne se vérifie pas, la carte LIKE n'est qu'une invitation côté client) et
+	-- donne, une fois par profil (champ GroupGift ; l'ancien don automatique déjà reçu compte comme pris), ×2 de chance
+	-- personnelle pendant 30 min de jeu (Rewards.GroupGift.Claim ; temps gardé dans le profil, décompté en ligne seulement),
+	-- multipliée avec toutes les autres chances des ouvertures (Shared/OpenLuck, part Gift). GiftPage absente : bouton gris
+	-- du code dans UI_Rewards. Lu au démarrage des services (pas dans LiveFeatures.Hot) : pris au prochain serveur. Allumé
+	-- partout (DEV = PROD, Cantin 11/12) ; false = exactement le don automatique d'avant (un colis de la meilleure zone).
+	GroupGiftClaim = true,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GroupGiftClaimDev = true,
 }
 
 export type Features = typeof(Features)

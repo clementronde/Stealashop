@@ -77,7 +77,7 @@ local ZoneBoxOdds = require(Shared:WaitForChild("ZoneBoxOdds")) :: any
 
 local ChanceDetails = {}
 
-export type Parts = { Server: number?, Skill: number?, Personal: number?, Event: number? }
+export type Parts = { Server: number?, Skill: number?, Personal: number?, Event: number?, Gift: number? } -- Gift : cadeau du groupe (12/12)
 export type Line = { Id: string, Rarity: string?, Percent: number }
 
 local function orderOf(rarityId: string): number
@@ -176,7 +176,7 @@ local function luckOutcomes(parts: Parts): { { p: number, luck: number } }
 	for _, entry in entries do
 		local weight = math.max(entry.Weight, 0)
 		if weight > 0 then
-			local combineParts: any = { Table = math.max(entry.Luck, 1), Event = event, Server = parts.Server, Skill = parts.Skill }
+			local combineParts: any = { Table = math.max(entry.Luck, 1), Event = event, Server = parts.Server, Skill = parts.Skill, Gift = parts.Gift } -- Gift : 12/12, cadeau du groupe
 			if OpenLuck.V2 then
 				combineParts.Personal = parts.Personal
 			end
@@ -228,6 +228,7 @@ function ChanceDetails.PartsOf(player: Player): Parts
 		Server = OpenLuck.ServerLuckFor(player),
 		Skill = OpenLuck.SkillFactorOf(player),
 		Personal = OpenLuck.PersonalFactorOf(player),
+		Gift = OpenLuck.GiftFactorOf(player), -- 12/12 : cadeau du groupe (GroupGiftClaim)
 		Event = (workspace :: any):GetAttribute("LiveEventShelfLuck"),
 	}
 end
