@@ -2772,6 +2772,14 @@ local Features = {
 	TutorialPlaceGuide = false,
 	-- L-826 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialPlaceGuideDev = true,
+	-- Cantin, 13/12 (« la carte zZz Sleeping Guards, il faudrait que ça soit disponible ») : boost Robux « Sleeping Guards
+	-- 60s » (Config/Boosts, clé SleepGuards : Ready = cet interrupteur, lu au chargement de Config/Boosts ; pris au prochain
+	-- serveur). À l'achat, vigiles de jour, de nuit et policiers du serveur dorment 60 s (Guard/Sleep, GuardService), annonce
+	-- à tous, puis 5 min de recharge pour tout le serveur (MonetizationService.SleepGuards). Éteint en PROD (décision C2) ;
+	-- false = rien, comme avant (bouton caché, carte « Soon », reçu refusé).
+	SleepGuardsBoost = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	SleepGuardsBoostDev = true,
 }
 
 export type Features = typeof(Features)
