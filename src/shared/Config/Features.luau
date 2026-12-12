@@ -2797,6 +2797,14 @@ local Features = {
 	ArmoredVanSpawnFix = false,
 	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ArmoredVanSpawnFixDev = true,
+	-- Audit du 13/12 (tapis, P1 ; « fais tout » de Cantin) : bulle payée (×10 à ×100) dont le joueur quitte le tapis avant
+	-- la fin de ses crédits (saut, mort, sortie par un service ou une renaissance, départ du jeu) : les crédits pas versés
+	-- reviennent en tête de PaidBubbleBoosts du profil ({ Multiplier, At, Credits }) et sont versés à la prochaine séance,
+	-- une seule fois (BubbleService, à la fin de séance de TrainingService). Bulles gratuites inchangées (rien de rendu).
+	-- Lu à chaque fin de séance. Éteint en PROD (décision C2) ; false = le reste est perdu, comme avant.
+	PaidBubbleKeep = false,
+	-- Audit du 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	PaidBubbleKeepDev = true,
 }
 
 export type Features = typeof(Features)
