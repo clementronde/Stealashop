@@ -319,6 +319,39 @@ local Rewards = {
 		-- fait comme si le joueur était membre ou pas (sans lire le groupe) et vérifie tout de suite ; reset remet GroupGift à
 		-- false et oublie le message de la session.
 		TestAttribute = "GroupGiftTest",
+		-- Cantin (12/12, Features.GroupGiftClaim / GroupGiftClaimDev, avec GroupJoinGift allumé) : le cadeau se prend par
+		-- CLAIM (page GiftPage de UI_Rewards, remote ClaimGroupGift), groupe seulement (un like ne se vérifie pas), une fois
+		-- par profil (champ GroupGift ; l'ancien don automatique déjà reçu compte comme pris). Le cadeau : ×Factor de chance
+		-- personnelle pendant Seconds s de jeu (en ligne seulement : le reste est gardé dans le profil, GroupGiftLuckLeft),
+		-- multiplié avec toutes les autres chances des ouvertures (Shared/OpenLuck, part Gift), pour ce joueur seul. Reward
+		-- ci-dessus n'est alors plus donné. Textes V0 (12/12), en anglais (L-036).
+		Claim = {
+			Factor = 2, -- Cantin 12/12 : ×2 de chance
+			Seconds = 30 * 60, -- Cantin 12/12 : 30 minutes de jeu
+			GroupName = "RoundStone Studio", -- V0 : GroupName de la carte du groupe tant que Roblox n'a pas répondu (GetGroupInfoAsync)
+			RewardText = "×2 LUCK · 30 MIN", -- GiftPage.RewardLabel (V0 de Cantin)
+			-- Attributs du Player écrits par GroupGiftService seul (la chance elle-même : OpenLuck.GiftAttribute et
+			-- OpenLuck.GiftEndsAtAttribute, « GiftLuck » et « GiftLuckEndsAt », heure serveur de fin) :
+			ClaimedAttribute = "GroupGiftClaimed", -- true : cadeau pris (ou ancien don automatique reçu)
+			MemberAttribute = "GroupGiftMember", -- true / false : dernière lecture du groupe par le serveur ; absent : pas encore lu
+			ClaimFxSeconds = 1.5, -- GiftPage.ClaimFx (facultatif) visible ce temps après la réclamation
+			Hints = { -- GiftPage.ClaimHint
+				Join = "Join the group to claim your gift!",
+				Ready = "Ready! Tap CLAIM.",
+				Active = "×2 LUCK active: %s", -- %s = temps de jeu restant (« 29:59 »)
+				Done = "Gift claimed. Thanks for joining!",
+			},
+			FallbackText = "FREE GIFT: ×2 LUCK · 30 MIN", -- repli du code quand GiftPage est absente (bouton gris dans UI_Rewards)
+			FallbackJoinText = "JOIN THE GROUP FOR ×2 LUCK", -- repli, pas encore membre
+			Messages = {
+				Claimed = "×2 Luck for 30 min: thanks for joining the group!",
+				NotMember = "Join the group first to claim your gift.",
+				Already = "You already claimed your group gift.",
+				TutorialFirst = "Finish the tutorial to claim your group gift!",
+				Unreadable = "Couldn't check the group right now. Try again in a moment.",
+				Unavailable = "The group gift isn't available right now.",
+			},
+		},
 	},
 
 	-- Studio seulement (RewardService) : workspace:SetAttribute(TestAttribute, …), barre de commande serveur :

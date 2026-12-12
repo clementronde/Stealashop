@@ -137,6 +137,10 @@ Animations.Player = {
 	{ Name = "ToolIdle_ShipOar", Loop = true, Priority = "Action", UpperBodyOnly = true },
 	{ Name = "ToolIdle_Machete", Loop = true, Priority = "Action", UpperBodyOnly = true },
 	{ Name = "ToolIdle_TikiClub", Loop = true, Priority = "Action", UpperBodyOnly = true },
+	-- Cantin (12/12, Features.GroupGiftClaim) : FACULTATIVE, à faire par Clément : jouée une fois par RewardsController quand le
+	-- joueur prend le cadeau du groupe (CLAIM de UI_Rewards.GiftPage) ; corps entier, sans boucle, aucun marqueur lu.
+	-- Absente : rien ne se joue (orange au ContractChecker).
+	{ Name = "ClaimGift", Loop = false, Priority = "Action" },
 } :: { Anim }
 
 -- 5 animations dans chaque modèle de vigile, de jour comme de nuit (mêmes noms) ; plus PickUp pour les vigiles de

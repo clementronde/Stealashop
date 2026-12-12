@@ -64,7 +64,7 @@
 --
 -- API (client) :
 --   RewardsController.Open()  ouvre l'écran s'il est fermé (zone du cadeau du hub, HubController)
---   RewardsController.GetState() -> { Open, Tab, Day, DailyClaimed, PlaySeconds, Pending, WeeklyDays?, WeeklyReady }
+--   RewardsController.GetState() -> { Open, Tab, Day, DailyClaimed, PlaySeconds, Pending, WeeklyDays?, WeeklyReady, GiftClaimed, GiftReady, GiftLuckLeft }
 --       Pour un test (banc, barre de commande en Studio).
 
 local Players = game:GetService("Players")
@@ -83,7 +83,30 @@ local Rarities = require(Config:WaitForChild("Rarities"))
 local ZoneBoxOdds = require(Shared:WaitForChild("ZoneBoxOdds")) -- Cantin 12/12 : zone du tirage des cases Rare et Épique
 local Tools = require(Config:WaitForChild("Tools")) -- L-577 : nom de l'arme d'un jour d'arme (Kind « Tool »)
 
-type Tab = "Daily" | "Playtime"
+type Tab = "Daily" | "Playtime" | "Gift" -- Gift : Free Gift (Cantin, 12/12, Features.GroupGiftClaim)
+
+-- 12/12 : page Free Gift de Clément (GiftPage) et son onglet ; tout est facultatif. fallback : bouton gris du code quand
+-- GiftPage est absente.
+type Gift = {
+	tab: GuiObject?,
+	selected: GuiObject?,
+	alert: GuiObject?,
+	page: GuiObject?,
+	rewardLabel: Instance?,
+	groupName: Instance?,
+	claimHint: Instance?,
+	likeButton: GuiObject?,
+	likedLabel: GuiObject?,
+	likeCheck: GuiObject?,
+	joinButton: GuiObject?,
+	joinedLabel: GuiObject?,
+	groupCheck: GuiObject?,
+	claimButton: GuiObject?,
+	disabledShade: GuiObject?,
+	claimedPill: GuiObject?,
+	claimFx: GuiObject?,
+	fallback: TextButton?,
+}
 
 -- Une ligne de palier clonée.
 type Row = {
@@ -135,6 +158,7 @@ type Screen = {
 	streakLine: GuiObject?, -- L-549 : DailyPage.StreakLine (facultatif)
 	streakVisible: boolean, -- L-549 : Visible et texte posés par Clément, remis tels quels interrupteur coupé
 	streakText: string,
+	gift: Gift, -- 12/12 : Free Gift
 }
 
 local SCREEN = "UI_Rewards"
@@ -466,12 +490,247 @@ local function weeklyPending(status: Status): boolean
 	return days ~= nil and days >= WEEKLY.DaysNeeded and not status.weeklyClaimed
 end
 
+------------------------------------------------------------------------------
+-- Free Gift (Cantin, 12/12 ; Features.GroupGiftClaim / GroupGiftClaimDev avec GroupJoinGift ; serveur : GroupGiftService ;
+-- valeurs et textes : Config/Rewards.GroupGift.Claim). Onglet Tabs.GiftTab (+ Selected, TabAlert) et page GiftPage de
+-- Clément (UI-013), tous facultatifs. Le cadeau ne dépend que du groupe : CLAIM actif (DisabledShade caché) dès que le
+-- joueur est membre (attribut GroupGiftMember posé par le serveur, ou réponse Joined / AlreadyMember de l'invitation) ;
+-- le serveur relit le groupe à chaque CLAIM et décide. LikeButton coche seulement LikeCard (LikedLabel, Check), côté
+-- client, sans effet sur le cadeau. JoinButton ouvre l'invitation de Roblox (GroupService:PromptJoinAsync). GroupName :
+-- nom lu chez Roblox (GetGroupInfoAsync), sinon Claim.GroupName. RewardLabel : Claim.RewardText. ClaimHint : Claim.Hints
+-- (temps restant de la chance pendant qu'elle court). ClaimedPill visible une fois pris (ClaimButton caché). Au moment
+-- où le cadeau est pris : GiftPage.ClaimFx (facultatif) visible Claim.ClaimFxSeconds s, et l'animation ClaimGift du
+-- joueur (Contract/Animations, facultative) si l'objet Animation existe. GiftPage absente, interrupteur allumé : un seul
+-- warn en Studio et un bouton gris du code dans UI_Rewards (GiftFallback) pour que le cadeau reste réclamable. Coupé :
+-- GiftTab et GiftPage cachés, rien d'envoyé.
+------------------------------------------------------------------------------
+
+local GIFT_CLAIM = Rewards.GroupGift.Claim
+local GIFT_ANIMATION = "ClaimGift" -- Contract/Animations.Player (facultative)
+local GIFT_FALLBACK = "GiftFallback"
+local giftLiked = false -- LikeButton touché dans cette session (côté client seulement)
+local giftJoined = false -- invitation : Joined ou AlreadyMember dans cette session
+local giftPrompting = false
+local giftGroupName: string = GIFT_CLAIM.GroupName
+
+local function giftOn(): boolean
+	local base = features.GroupJoinGift == true or (features.GroupJoinGiftDev == true and isDevGame)
+	local claim = features.GroupGiftClaim == true or (features.GroupGiftClaimDev == true and isDevGame)
+	return base and claim
+end
+
+-- Groupe du studio, même règle que le serveur (Config/Admin.GroupId, sinon le groupe propriétaire du jeu) ; 0 : aucun.
+local function giftGroupId(): number
+	local ok, id = pcall(function(): number
+		local Admin = require(Config:WaitForChild("Admin")) :: any
+		if type(Admin.GroupId) == "number" and Admin.GroupId ~= 0 then
+			return Admin.GroupId
+		end
+		if game.CreatorType == Enum.CreatorType.Group then
+			return game.CreatorId
+		end
+		return 0
+	end)
+	return if ok and type(id) == "number" then id else 0
+end
+
+local function giftClaimed(): boolean
+	return localPlayer:GetAttribute(GIFT_CLAIM.ClaimedAttribute) == true
+end
+
+local function giftMember(): boolean
+	return giftJoined or localPlayer:GetAttribute(GIFT_CLAIM.MemberAttribute) == true
+end
+
+-- Secondes restantes de la chance du cadeau (0 : aucune).
+local function giftLuckLeft(): number
+	local endsAt = localPlayer:GetAttribute("GiftLuckEndsAt") -- OpenLuck.GiftEndsAtAttribute
+	if type(endsAt) ~= "number" or endsAt ~= endsAt then
+		return 0
+	end
+	return math.max(0, endsAt - Workspace:GetServerTimeNow())
+end
+
+-- Le cadeau attend : pas pris (état connu) ; ready : et le joueur est membre.
+local function giftWaiting(): boolean
+	return giftOn() and localPlayer:GetAttribute(GIFT_CLAIM.ClaimedAttribute) == false
+end
+
+local function giftReady(): boolean
+	return giftWaiting() and giftMember()
+end
+
+local function claimGift()
+	if not giftOn() or giftClaimed() or net == nil then
+		return
+	end
+	net.Client.ClaimGroupGift:Fire()
+end
+
+-- Invitation de Roblox à rejoindre le groupe ; `andClaim` (repli) : réclame ensuite si le joueur est membre.
+local function joinGroup(andClaim: boolean)
+	if giftPrompting then
+		return
+	end
+	local groupId = giftGroupId()
+	if groupId == 0 then
+		reportOnce("giftGroup", "aucun groupe (Config/Admin.GroupId = 0 et jeu pas à un groupe) : JoinButton n'ouvre rien")
+		if andClaim then
+			claimGift()
+		end
+		return
+	end
+	giftPrompting = true
+	task.spawn(function()
+		local ok, result = pcall(function(): any
+			return game:GetService("GroupService"):PromptJoinAsync(groupId)
+		end)
+		giftPrompting = false
+		if ok and (result == Enum.GroupMembershipStatus.Joined or result == Enum.GroupMembershipStatus.AlreadyMember) then
+			giftJoined = true
+			if andClaim then
+				claimGift()
+			end
+		elseif not ok then
+			reportOnce("giftPrompt", `invitation au groupe {groupId} : {result}`)
+		end
+	end)
+end
+
+-- Repli gris du code (GiftPage absente) : un bouton dans UI_Rewards, au-dessus de tout.
+local function giftFallback(gui: ScreenGui): TextButton
+	local button = Instance.new("TextButton")
+	button.Name = GIFT_FALLBACK
+	button.AnchorPoint = Vector2.new(0.5, 1)
+	button.Position = UDim2.fromScale(0.5, 0.97)
+	button.Size = UDim2.fromScale(0.34, 0.07)
+	button.BackgroundColor3 = Color3.fromRGB(110, 110, 110)
+	button.TextColor3 = Color3.new(1, 1, 1)
+	button.TextScaled = true
+	button.Font = Enum.Font.GothamBold
+	button.ZIndex = 50
+	button.Visible = false
+	button.Text = GIFT_CLAIM.FallbackText
+	local limit = Instance.new("UISizeConstraint")
+	limit.MinSize = Vector2.new(0, 44)
+	limit.Parent = button
+	button.Parent = gui
+	return button
+end
+
+local function bindGift(gui: ScreenGui, tabs: Instance?): Gift
+	local giftTab = if tabs then guiObject(tabs, "GiftTab") else nil
+	local page = guiObject(gui, "GiftPage")
+	local likeCard = guiObject(page, "LikeCard")
+	local groupCard = guiObject(page, "GroupCard")
+	local claimButton = guiObject(page, "ClaimButton")
+	local gift: Gift = {
+		tab = giftTab,
+		selected = guiObject(giftTab, "Selected"),
+		alert = guiObject(giftTab, TAB_ALERT),
+		page = page,
+		rewardLabel = if page then Find.path(page, "RewardLabel") else nil,
+		groupName = if groupCard then Find.path(groupCard, "GroupName") else nil,
+		claimHint = if page then Find.path(page, "ClaimHint") else nil,
+		likeButton = guiObject(likeCard, "LikeButton"),
+		likedLabel = guiObject(likeCard, "LikedLabel"),
+		likeCheck = guiObject(likeCard, "Check"),
+		joinButton = guiObject(groupCard, "JoinButton"),
+		joinedLabel = guiObject(groupCard, "JoinedLabel"),
+		groupCheck = guiObject(groupCard, "Check"),
+		claimButton = claimButton,
+		disabledShade = guiObject(claimButton, "DisabledShade"),
+		claimedPill = guiObject(page, "ClaimedPill"),
+		claimFx = guiObject(page, "ClaimFx"),
+		fallback = nil,
+	}
+	if page == nil and giftOn() then
+		if IS_STUDIO and not reported.giftPage then
+			reported.giftPage = true
+			warn(`[Rewards] {SCREEN}.GiftPage introuvable : bouton gris de repli du code pour le cadeau du groupe`)
+		end
+		local old = gui:FindFirstChild(GIFT_FALLBACK)
+		if old then
+			old:Destroy()
+		end
+		local ok, button = pcall(giftFallback, gui)
+		if ok then
+			gift.fallback = button
+		else
+			reportOnce("giftFallback", `repli du cadeau du groupe : {button}`)
+		end
+	end
+	return gift
+end
+
+local function paintGift(current: Screen)
+	local gift = current.gift
+	local on = giftOn()
+	local claimed = giftClaimed()
+	local member = giftMember()
+	setVisible(gift.tab, on and gift.page ~= nil)
+	AlertBadge.Set(gift.alert, giftWaiting())
+	local fallback = gift.fallback
+	if fallback then
+		fallback.Visible = on and giftWaiting()
+		local text = if member then GIFT_CLAIM.FallbackText else GIFT_CLAIM.FallbackJoinText
+		if fallback.Text ~= text then
+			fallback.Text = text
+		end
+	end
+	if gift.page == nil or not on or not (isOpen and tab == "Gift") then
+		return
+	end
+	setText(gift.rewardLabel, GIFT_CLAIM.RewardText)
+	setText(gift.groupName, giftGroupName)
+	setVisible(gift.likeButton, not giftLiked)
+	setVisible(gift.likedLabel, giftLiked)
+	setVisible(gift.likeCheck, giftLiked)
+	setVisible(gift.joinButton, not member)
+	setVisible(gift.joinedLabel, member)
+	setVisible(gift.groupCheck, member)
+	setVisible(gift.claimButton, not claimed)
+	setVisible(gift.disabledShade, not member)
+	setVisible(gift.claimedPill, claimed)
+	local left = giftLuckLeft()
+	local hints = GIFT_CLAIM.Hints
+	setText(gift.claimHint, if left > 0 then string.format(hints.Active, clock(left)) elseif claimed then hints.Done elseif member then hints.Ready else hints.Join)
+end
+
+-- Le cadeau vient d'être pris : ClaimFx de la page et animation ClaimGift du joueur, s'ils existent.
+local function giftCelebrate()
+	local current = screen
+	local fx = if current then current.gift.claimFx else nil
+	if fx then
+		fx.Visible = true
+		task.delay(GIFT_CLAIM.ClaimFxSeconds, function()
+			if fx.Parent ~= nil then
+				fx.Visible = false
+			end
+		end)
+	end
+	local ok, err = pcall(function()
+		local AnimPlayer = require(Shared:WaitForChild("Anim"):WaitForChild("AnimPlayer")) :: any
+		local animation = AnimPlayer.findAnimation(AnimPlayer.playerFolder(), GIFT_ANIMATION)
+		local character = localPlayer.Character
+		local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+		local animator = if humanoid then humanoid:FindFirstChildOfClass("Animator") else nil
+		if animation and animator then
+			animator:LoadAnimation(animation):Play()
+		end
+	end)
+	if not ok then
+		reportOnce("giftAnim", `animation {GIFT_ANIMATION} : {err}`)
+	end
+end
+
 -- Une récompense attend : le jour pas réclamé, un palier atteint et pas réclamé, ou le coffre prêt (vague 80 :
--- seulement si l'écran a de quoi le réclamer).
+-- seulement si l'écran a de quoi le réclamer). 12/12 : ou le cadeau du groupe prêt (membre, pas pris).
 local function hasPending(status: Status): boolean
 	local current = screen
 	local weeklyClaimable = current ~= nil and current.weeklyButton ~= nil
-	return dailyPending(status) or playtimePending(status) or (weeklyClaimable and weeklyPending(status))
+	local giftClaimable = current ~= nil and (current.gift.page ~= nil or current.gift.fallback ~= nil)
+	return dailyPending(status) or playtimePending(status) or (weeklyClaimable and weeklyPending(status)) or (giftClaimable and giftReady())
 end
 
 ------------------------------------------------------------------------------
@@ -483,6 +742,8 @@ local function paintTabs(current: Screen)
 	setVisible(current.playtimePage, tab == "Playtime")
 	setVisible(current.dailySelected, tab == "Daily")
 	setVisible(current.playtimeSelected, tab == "Playtime")
+	setVisible(current.gift.page, tab == "Gift") -- 12/12 : Free Gift
+	setVisible(current.gift.selected, tab == "Gift")
 end
 
 local function paintDaily(current: Screen, status: Status)
@@ -571,6 +832,7 @@ local function refresh()
 		AlertBadge.Set(current.dailyAlert, dailyPending(status))
 		AlertBadge.Set(current.playtimeAlert, playtimePending(status))
 		paintWeekly(current, status)
+		paintGift(current) -- 12/12 : pastille de GiftTab et repli, toujours ; la page, ouverte sur son onglet
 	end
 	if current and isOpen then
 		paintDaily(current, status)
@@ -768,6 +1030,7 @@ local function bind(gui: ScreenGui)
 		streakLine = streakLine, -- L-549
 		streakVisible = if streakLine then streakLine.Visible else false,
 		streakText = if streakHolder then (streakHolder :: any).Text else "",
+		gift = bindGift(gui, tabs), -- 12/12 : Free Gift
 	}
 	for index = 1, WEEKLY.DaysNeeded do
 		current.weeklyDays[index] = if weekly then guiObject(weekly, `WeekDays.Day{index}.Done`) else nil
@@ -803,6 +1066,27 @@ local function bind(gui: ScreenGui)
 	end))
 	keep(onClick(playtimeTab, function()
 		selectTab(current, "Playtime")
+	end))
+	-- 12/12 : Free Gift (GiftTab, LikeButton, JoinButton, ClaimButton ; repli GiftFallback)
+	keep(onClick(current.gift.tab, function()
+		if current.gift.page ~= nil and giftOn() then
+			selectTab(current, "Gift")
+		end
+	end))
+	keep(onClick(current.gift.likeButton, function()
+		giftLiked = true
+		refresh()
+	end))
+	keep(onClick(current.gift.joinButton, function()
+		joinGroup(false)
+	end))
+	keep(onClick(current.gift.claimButton, claimGift))
+	keep(onClick(current.gift.fallback, function()
+		if giftMember() then
+			claimGift()
+		else
+			joinGroup(true)
+		end
 	end))
 
 	local template = guiObject(current.playtimePage or gui, "List.Template")
@@ -900,7 +1184,7 @@ function RewardsController.Open()
 	end
 end
 
-function RewardsController.GetState(): { Open: boolean, Tab: string, Day: number, DailyClaimed: boolean, PlaySeconds: number, Pending: boolean, WeeklyDays: number?, WeeklyReady: boolean }
+function RewardsController.GetState(): { Open: boolean, Tab: string, Day: number, DailyClaimed: boolean, PlaySeconds: number, Pending: boolean, WeeklyDays: number?, WeeklyReady: boolean, GiftClaimed: boolean, GiftReady: boolean, GiftLuckLeft: number }
 	local status = readStatus()
 	return {
 		Open = isOpen,
@@ -911,6 +1195,9 @@ function RewardsController.GetState(): { Open: boolean, Tab: string, Day: number
 		Pending = hasPending(status),
 		WeeklyDays = status.weeklyDays,
 		WeeklyReady = weeklyPending(status),
+		GiftClaimed = giftClaimed(), -- 12/12 : Free Gift
+		GiftReady = giftReady(),
+		GiftLuckLeft = giftLuckLeft(),
 	}
 end
 
@@ -920,6 +1207,33 @@ function RewardsController.Start()
 
 	for _, name in { ATTRIBUTES.Day, ATTRIBUTES.DailyClaimed, ATTRIBUTES.DailyLocked, ATTRIBUTES.PlayStart, ATTRIBUTES.PlayClaimed, ATTRIBUTES.WeeklyDays, ATTRIBUTES.WeeklyClaimed, ATTRIBUTES.RefZone } do
 		localPlayer:GetAttributeChangedSignal(name):Connect(refresh)
+	end
+	-- 12/12 (Free Gift) : état du cadeau, chance en cours ; pris pendant la session (false → true) : ClaimFx et ClaimGift.
+	local claimedBefore = localPlayer:GetAttribute(GIFT_CLAIM.ClaimedAttribute)
+	localPlayer:GetAttributeChangedSignal(GIFT_CLAIM.ClaimedAttribute):Connect(function()
+		local claimedNow = localPlayer:GetAttribute(GIFT_CLAIM.ClaimedAttribute)
+		if claimedBefore == false and claimedNow == true then
+			giftCelebrate()
+		end
+		claimedBefore = claimedNow
+		refresh()
+	end)
+	for _, name in { GIFT_CLAIM.MemberAttribute, "GiftLuckEndsAt" } do
+		localPlayer:GetAttributeChangedSignal(name):Connect(refresh)
+	end
+	if giftOn() then
+		task.spawn(function()
+			local groupId = giftGroupId()
+			if groupId == 0 then
+				return
+			end
+			local ok, info = pcall(function(): any
+				return game:GetService("GroupService"):GetGroupInfoAsync(groupId)
+			end)
+			if ok and type(info) == "table" and type(info.Name) == "string" and info.Name ~= "" then
+				giftGroupName = info.Name
+			end
+		end)
 	end
 	local playerGui = localPlayer:WaitForChild("PlayerGui")
 	playerGui.ChildAdded:Connect(function(child: Instance)

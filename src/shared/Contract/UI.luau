@@ -344,6 +344,26 @@ for day = 1, 7 do
 	table.insert(rewardsElements, { Path = `DailyPage.Streak.Day{day}.Today` })
 	table.insert(rewardsElements, { Path = `DailyPage.Streak.Day{day}.Claimed` })
 end
+-- Cantin (12/12, Features.GroupGiftClaim ; UI-013 de Clément) : onglet et page Free Gift, branchés par RewardsController,
+-- tous FACULTATIFS (absents : orange). Le cadeau ne dépend que du groupe : DisabledShade visible tant que le joueur n'est
+-- pas membre ; la carte LIKE n'est qu'une invitation (LikedLabel et Check s'allument au toucher, côté client). RewardLabel,
+-- GroupName et ClaimHint écrits par le code. ClaimFx : effet montré un instant quand le cadeau est pris.
+do
+	local giftNote = "pas de page Free Gift : bouton gris de repli du code dans UI_Rewards (GiftFallback)"
+	for _, path in {
+		"Tabs.GiftTab", "Tabs.GiftTab.Selected", "Tabs.GiftTab.TabAlert",
+		"GiftPage", "GiftPage.GiftTitle", "GiftPage.GiftIcon", "GiftPage.RewardLabel", "GiftPage.RewardNote",
+		"GiftPage.LikeCard", "GiftPage.LikeCard.Title", "GiftPage.LikeCard.Hint", "GiftPage.LikeCard.LikeIcon",
+		"GiftPage.LikeCard.LikedLabel", "GiftPage.LikeCard.Check",
+		"GiftPage.GroupCard", "GiftPage.GroupCard.Title", "GiftPage.GroupCard.GroupName", "GiftPage.GroupCard.GroupIcon",
+		"GiftPage.GroupCard.JoinedLabel", "GiftPage.GroupCard.Check",
+		"GiftPage.ClaimHint", "GiftPage.ClaimButton.DisabledShade", "GiftPage.ClaimedPill", "GiftPage.ClaimFx",
+		-- boutons : classe pas imposée (bouton ou cadre, le code accepte les deux)
+		"GiftPage.LikeCard.LikeButton", "GiftPage.GroupCard.JoinButton", "GiftPage.ClaimButton",
+	} do
+		table.insert(rewardsElements, { Path = path, Optional = true, Note = giftNote })
+	end
+end
 table.insert(UI.Screens, {
 	Name = "UI_Rewards",
 	Class = "ScreenGui",
