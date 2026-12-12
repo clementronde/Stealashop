@@ -366,8 +366,8 @@ local function prodAllows(commandId: string, text: string?): boolean
 	if commandId == "Announce" then
 		return true -- 11/12 : annonces des admins, AdminAnnounceService décide (interrupteur, admins de la liste)
 	end
-	if Admin.ById[commandId] ~= nil and Admin.ById[commandId].Section == "TargetBoost" then
-		return true -- L-797 (vidéos) : AdminTargetService décide (interrupteur, admins de la liste)
+	if Admin.ById[commandId] ~= nil and Admin.ById[commandId].Section == "TargetBoost" and not switchOn("AdminAllowedExact") then
+		return true -- L-797 (vidéos) : AdminTargetService décide (interrupteur, admins de la liste) ; X3 allumé : la liste blanche seule
 	end
 	if PROD_ALLOWED[commandId] ~= true then
 		return false

@@ -2826,6 +2826,12 @@ local Features = {
 	AdminFeatureLog = false,
 	-- Audit 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AdminFeatureLogDev = true,
+	AdminFeatureLogDev = true,
+	-- Audit 13/12 (X3, sécurité) : en PROD, toute commande de la section TargetBoost passait sans figurer dans la liste blanche
+	-- (Admin.ProdSafety.Allowed). Allumé : plus d'exception par section, seuls les Id listés passent (les 4 d'aujourd'hui y
+	-- sont). Comportement identique aujourd'hui ; AdminAbuse et Announce gardent leur exception. Éteint en PROD (décision C2) ;
+	-- false = l'exception de section, comme avant.
+	AdminAllowedExact = false,
 }
 
 export type Features = typeof(Features)
