@@ -86,7 +86,7 @@ local function mutationSign(effectId: string, fallback: Color3): (string, ColorS
 end
 
 -- ID du Decal « FX_Meteor_Single » publié par publier_meteor_pluie.ps1 (la ligne OK donne le nombre). 0 = pas encore publié.
-local METEOR_DECAL_ID = 0
+local METEOR_DECAL_ID = 111075818650455
 local ICON_EMITTER = "Meteorite_Main" -- l'émetteur dont on garde la texture tant que l'ID vaut 0
 local ICON_CURRENT = "ICON_Z5_Meteorite" -- repli : l'icône actuelle dans Assets/Icons
 

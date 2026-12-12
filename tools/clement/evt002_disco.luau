@@ -85,7 +85,7 @@ local function mutationSign(effectId: string, fallback: Color3): (string, ColorS
 end
 
 -- ID du Decal « FX_DiscoBall_Single » publié par publier_discoball_pluie.ps1 (la ligne OK donne le nombre). 0 = pas encore publié.
-local DISCOBALL_DECAL_ID = 0
+local DISCOBALL_DECAL_ID = 98361658677158
 local ICON_EMITTER = "DiscoBall_Main" -- l'émetteur dont on garde la texture tant que l'ID vaut 0
 local ICON_CURRENT = "ICON_Exclusive_DiscoBall" -- repli : l'icône actuelle dans Assets/Icons
 
