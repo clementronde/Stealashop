@@ -9,6 +9,7 @@
 #   bash bancs.sh etat <dossier>                    résumé reconstruit depuis le seul dossier (ne modifie rien)
 #   bash bancs.sh arreter <dossier>                 tue l'arbre de processus du lancement, ses luau.exe et ses jetons
 #   bash bancs.sh arbre [dépôt]                     arbre git du contenu réel de src (modifications locales comprises)
+#   bash bancs.sh historique <id>                   verdict, durée et motif de chaque lancement de <id>, instabilités
 # Le lanceur lu : BANCS_LANCEUR (défaut : run-all-bancs.finale.sh des notes). Il n'est jamais modifié : sa préparation
 # (tout ce qui précède sa boucle, BANCS et filtre ONLY compris) est extraite par extrait.pl et lue en « source ».
 # Chaque banc tourne comme dans le lanceur : jeton.sh timeout <F104_DELAI, 600> bash <script> <argument>, même HOME
@@ -124,6 +125,10 @@ arreter)
 	[ -n "${1:-}" ] && [ -f "$1/meta.txt" ] || b_die "arreter <dossier du lancement>"
 	b_arreter "$1" ""
 	exit 0
+	;;
+historique)
+	[ -n "${1:-}" ] || b_die "historique <id>"
+	exec perl "$b_bt/historique.pl" "$b_racine" "$1"
 	;;
 arbre)
 	b_arbre_src "${1:-$b_depot_defaut}"
