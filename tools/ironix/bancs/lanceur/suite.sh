@@ -16,9 +16,10 @@
 #                                            a171 réutilisable (même empreinte)
 #   bash suite.sh empreinte <a171> [<suite>] empreinte d'un lancement d'a171 et comparaison avec ce que lancerait <suite>
 # Verdict commun (écrit aussi dans <suite>/suite-verdict.txt) :
-#   VERT       tous les scénarios du plan complet ont un reçu SUCCES sur le même arbre src, a171 compris ;
-#   ROUGE      au moins un ECHEC_JEU ou ERREUR_LANCEUR (hors délai dépassé d'a171) : liste donnée ;
-#   INCOMPLET  sinon : reçu absent, a171 au délai (motif « délai dépassé » gardé), versions différentes, a171 sans
+#   VERT       tous les scénarios du plan complet ont un reçu SUCCES (ou DESACTIVE, raison listée) sur le même arbre src,
+#              a171 compris ;
+#   ROUGE      au moins un ECHEC_JEU, ERREUR_BANC, ERREUR_INFRA (ou ERREUR_LANCEUR d avant le 13/12) : liste donnée ;
+#   INCOMPLET  sinon : reçu absent, DELAI (délai dépassé, jamais un échec du jeu), INCOMPLET, versions différentes, a171 sans
 #              empreinte prouvée identique, src modifié hors commit. La suite reste INCOMPLET jusqu'à un verdict d'a171.
 # « Même version » = même arbre git de src (git rev-parse <commit>:src), pas le même commit : un commit de docs seules
 # garde les reçus. Les bancs ne lisent du dépôt que src (vérifié le 06/12 : les couches copient src, tools, docs et
@@ -138,7 +139,7 @@ s_a171_valide() {
 }
 
 s_verdict() {
-	local suite="${1%/}" a171="${2:-}" out cle r v fin motif rouges="" incomplets="" notes="" n=0 ok=0 raison
+	local suite="${1%/}" a171="${2:-}" out cle r v fin motif verifs rouges="" incomplets="" notes="" desactives="" n=0 ok=0 raison
 	[ -f "$suite/meta.txt" ] && [ -f "$suite/plan.tsv" ] || s_die "verdict : $suite n'est pas un dossier de lancement"
 	[ -s "$suite/entrees-completes.txt" ] || s_die "verdict : $suite/entrees-completes.txt absent"
 	[ -z "$a171" ] && [ -f "$suite/a171.txt" ] && a171="$(head -1 "$suite/a171.txt")"
@@ -175,19 +176,25 @@ s_verdict() {
 		if [ "$cle" = a171 ] && [ -n "$a171" ]; then r="$a171/recus/a171.recu"; else r="$suite/recus/$cle.recu"; fi
 		[ -f "$r" ] || { incomplets+="$cle (pas de reçu) ; "; continue; }
 		# Une seule lecture du reçu : fin, verdict, motif.
-		IFS=$'\t' read -r fin v motif < <(awk -F': ' '$1=="fin_du_recu"{f=$2} $1=="verdict"{v=$2} $1=="motif"{sub(/^motif: ?/,""); m=$0} END{printf "%s\t%s\t%s\n", f, v, m}' "$r")
+		IFS=$'\t' read -r fin v verifs motif < <(awk -F': ' 'BEGIN{n="?"} $1=="fin_du_recu"{f=$2} $1=="verdict"{v=$2} $1=="verifications"{n=$2} $1=="motif"{sub(/^motif: ?/,""); m=$0} END{printf "%s\t%s\t%s\t%s\n", f, v, n, m}' "$r")
 		[ "$fin" = oui ] || { incomplets+="$cle (pas de reçu final) ; "; continue; }
+		# Anciens reçus (avant le 13/12) : délai dépassé classé ECHEC_JEU = DELAI ; SUCCES à 0 vérification = DESACTIVE
+		# (« SAUTÉ », « remplacé ») ou INCOMPLET (même règle que resume.pl).
+		[ "$v" = ECHEC_JEU ] && [ "${motif#délai dépassé}" != "$motif" ] && v=DELAI
+		if [ "$v" = SUCCES ] && [ "$verifs" = 0 ] && [ "${motif#*sans nombre}" = "$motif" ]; then
+			case "$motif" in *SAUTÉ*|*remplacé*) v=DESACTIVE ;; *) v=INCOMPLET ;; esac
+		fi
 		case "$v" in
 			SUCCES) ok=$((ok + 1)) ;;
-			ECHEC_JEU)
-				if [ "$cle" = a171 ] && [ "${motif#délai dépassé}" != "$motif" ]; then incomplets+="a171 ($motif) ; "
-				else rouges+="$cle ($motif) ; "; fi ;;
+			DESACTIVE) ok=$((ok + 1)); desactives+="$cle ; " ;;
+			DELAI|INCOMPLET) incomplets+="$cle ($v : $motif) ; " ;;
 			*) rouges+="$cle ($v : $motif) ; " ;;
 		esac
 	done < "$suite/entrees-completes.txt"
 	if [ -n "$rouges" ]; then v=ROUGE; elif [ -n "$incomplets$notes" ]; then v=INCOMPLET; else v=VERT; fi
 	{
-		echo "Scénarios du plan complet : $n ; SUCCES : $ok"
+		echo "Scénarios du plan complet : $n ; SUCCES ou DESACTIVE : $ok"
+		[ -n "$desactives" ] && echo "DESACTIVE (raison dans chaque reçu) : ${desactives% ; }"
 		[ -n "$rouges" ] && echo "En échec : ${rouges% ; }"
 		[ -n "$incomplets" ] && echo "Incomplets : ${incomplets% ; }"
 		[ -n "$notes" ] && echo "Version : ${notes% ; }"

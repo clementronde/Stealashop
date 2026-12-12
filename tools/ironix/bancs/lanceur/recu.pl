@@ -2,16 +2,22 @@
 # Outillage des bancs (28/11) : reçu d'un scénario, d'après son journal brut et sa trace (bancs.sh l'écrit dans un
 # fichier temporaire puis le renomme : un reçu présent est toujours complet).
 #   perl recu.pl <dossier du lancement> <clé> <id> <script> <argument> <code de sortie> <début s> <fin s> <dossier du lanceur>
-# Verdicts :
-#   ERREUR_LANCEUR : la préparation du banc a échoué : script introuvable ou illisible (code 127, « Can't open perl
-#                    script »), correctif arrêté (code non nul), message du lanceur « pas appliqué » / « introuvable ».
-#                    Motif = la ligne d'erreur. Les comptes du banc ne sont pas retenus. Un correctif sans effet n'est
-#                    qu'une « info ».
-#   ECHEC_JEU      : une assertion du banc est fausse (règle du lanceur a291 : toutes les lignes de comptes, scénario
-#                    arrêté avant la fin = échec, pas de résumé = échec, délai dépassé = échec, code de sortie non
-#                    nul = échec même avec des comptes sans échec).
-#   SUCCES         : sinon (un banc « SAUTÉ » ou à 0 vérification est un SUCCES signalé comme tel dans le motif).
-# INCOMPLET n'est jamais écrit dans un reçu : c'est l'absence de reçu (voir resume.pl).
+# Verdicts (13/12 : un reçu n'est SUCCES que si le banc a vraiment vérifié quelque chose) :
+#   ERREUR_INFRA : l'outillage casse, pas le banc : script de l'entrée introuvable, commande introuvable (code 126/127,
+#                  luau.exe absent), fork raté sous charge (« cd: null directory », perl "/x.pl" sans dossier).
+#   ERREUR_BANC  : le banc lui-même casse : correctif arrêté ou « pas appliqué » / « introuvable », fichier du banc
+#                  absent (.sh, .pl, .sed, .luau), require manquant, erreur Luau de mise en place (« introuvable »,
+#                  « absent », « membre inconnu »…).
+#                  Les comptes du banc ne sont pas retenus. Un correctif sans effet n'est qu'une « info ».
+#   DELAI        : délai dépassé (code 124 ou 137, timeout du lanceur) : jamais un échec du jeu, à relancer au calme.
+#   ECHEC_JEU    : une assertion du banc est fausse (une ligne de comptes à N échec(s), une ligne « ÉCHEC » non comptée),
+#                  une erreur Luau dans le code du jeu ou non attribuée, ou un code de sortie non nul malgré des comptes
+#                  sans échec.
+#   INCOMPLET    : le banc s'arrête avant la fin (« arrêté avant la fin » sans erreur lue), sans ligne de comptes, ou fait
+#                  0 vérification sans dire pourquoi. (Côté résumé, un scénario sans reçu est aussi INCOMPLET.)
+#   DESACTIVE    : 0 vérification, volontairement : le banc dit « SAUTÉ » ou « remplacé », avec sa raison (dans le motif).
+#   SUCCES       : au moins une vérification réelle, aucun échec, code 0 (« X OK » sans nombre compte pour 1).
+# Anciens reçus : ERREUR_LANCEUR (avant le 13/12) = ERREUR_INFRA ou ERREUR_BANC ; ECHEC_JEU « délai dépassé » = DELAI.
 use strict;
 use warnings;
 my ($run, $cle, $id, $script, $arg, $rc, $t0, $t1, $H) = @ARGV;
@@ -34,7 +40,7 @@ for (@tr) {
 	push @chemin, rel($c[2]) unless $cv{ $c[2] }++;
 }
 # Correctifs vus : par fichier de correctif, cibles et nombre de fichiers changés (info seulement).
-my (%corr, @ordreCorr, @leTrace, @leJournal);
+my (%corr, @ordreCorr, @leTrace);
 for (@tr) {
 	my @c = split /\t/;
 	next unless $c[0] eq 'correctif';
@@ -46,24 +52,37 @@ for (@tr) {
 	push @{ $corr{$f}{sans} }, base($cible) . ($chg eq '2' ? ' (en-tête seul)' : '') unless $chg eq '1';
 	if ($code ne '0') { push @leTrace, "correctif " . rel($f) . " arrêté (code $code) sur " . base($cible); }
 }
-# ERREUR_LANCEUR = le correctif ou la préparation ÉCHOUE (code non nul, script introuvable ou illisible, message du
-# lanceur « pas appliqué », « motif … introuvable »). Un correctif qui tourne sans erreur et ne change rien n'est PAS une
-# erreur (ex. a262-banc/patch.pl pour a126 : ni lecture de Tier ni patches/a126.pl, rien à faire ; il s'arrête de
-# lui-même quand un motif requis manque) : c'est noté en « info ».
+# Erreurs lues dans le journal (13/12) : de l'outillage (ERREUR_INFRA) ou du banc lui-même (ERREUR_BANC). Un correctif qui
+# tourne sans erreur et ne change rien n'est PAS une erreur (ex. a262-banc/patch.pl pour a126 : ni lecture de Tier ni
+# patches/a126.pl, rien à faire ; il s'arrête de lui-même quand un motif requis manque) : c'est noté en « info ».
+my (@infra, @banc);
 for (@out) {
-	if (/^ÉCHEC \S+ : .*(correctif|pas appliqué|introuvable|illisible)/ || /patch\.pl : .*(introuvable|illisible)/
-		|| /Can't open perl script/ || /: cd: null directory/ || /\.(sh|pl|sed): No such file or directory/) {
-		(my $l = $_) =~ s/^\s+//; push @leJournal, substr($l, 0, 300);
-	}
+	(my $l = $_) =~ s/^\s+//; $l = substr($l, 0, 300);
+	if (/: cd: null directory/ || /Can't open perl script "\/[^\/"]*"/ || /: command not found/ || /luau\.exe: No such file/) { push @infra, $l; }
+	elsif (/^ÉCHEC \S+ : .*(correctif|pas appliqué|introuvable|illisible)/ || /patch\.pl : .*(introuvable|illisible)/
+		|| /Can't open perl script/ || /\.(sh|pl|sed|luau): No such file or directory/) { push @banc, $l; }
 }
-push @leJournal, "script de l'entrée introuvable : " . rel($script) if !-f $script;
-push @leJournal, "commande introuvable (code 127)" if $rc eq '127' && -f $script;
-# Motif = les lignes d'erreur du journal ; à défaut, les codes non nuls relevés par les cales.
-my %u; my @le = grep { !$u{$_}++ } (@leJournal ? @leJournal : @leTrace);
+push @infra, "script de l'entrée introuvable : " . rel($script) if !-f $script;
+push @infra, "commande introuvable (code $rc)" if ($rc eq '127' || $rc eq '126') && -f $script && !@infra;
+@banc = @leTrace unless @banc; # à défaut de ligne du journal, les correctifs arrêtés (code non nul) relevés par les cales
+my %u; @infra = grep { !$u{$_}++ } @infra; @banc = grep { !$u{$_}++ } @banc;
+# Erreurs Luau non rattrapées : la ligne qui précède « stacktrace: ». Dans un module de src = le jeu ; require manquant ou
+# mise en place du banc (faux Roblox, motif de correctif) = le banc ; sinon non attribuée (comptée contre le jeu).
+my (@luaJeu, @luaBanc, @luaAutre);
+for my $i (1 .. $#out) {
+	next unless $out[$i] =~ /^stacktrace:/ && $out[$i - 1] =~ /\S/ && $out[$i - 1] !~ /^stacktrace:/;
+	my $m = substr($out[$i - 1] =~ s/^\s+//r, 0, 240);
+	if ($m =~ /Error requiring module|could not resolve|Unknown require|module not found/i) { push @luaBanc, "require manquant : $m"; }
+	elsif ($m =~ /\[string "(?:src\/)?(?:server|client|shared|first)\/[^"]+"\]:\d+:/ || $m =~ /(?:^|[\s:])src\/\S+\.luau:\d+:/) { push @luaJeu, $m; }
+	elsif ($m =~ /introuvable|absente?s?\b|remplacement|membre inconnu|motif|\bsans \S+$/) { push @luaBanc, $m; }
+	else { push @luaAutre, $m; }
+}
+# Lignes « ÉCHEC … » d'une assertion (pas celles du lanceur sur un correctif) : elles doivent se retrouver dans les comptes.
+my @echecs = grep { /^\s*ÉCHEC\b/ && !/^ÉCHEC \S+ : .*(correctif|pas appliqué|introuvable|illisible)/ } @out;
 my @comptes = grep { /vérification\(s\)|réussi\(s\)/ } @out;
 # Autres formats de résumé (chef code, 28/11), ramenés à « N vérification(s), M échec(s) » :
 #   « a539 : 9 OK, 0 KO »  (OK + KO vérifications, KO échecs) ;
-#   « a540-banc OK »       (dernière ligne du journal, code 0, aucune ligne « KO … » : succès sans nombre, 0 vérification).
+#   « a540-banc OK »       (dernière ligne du journal, code 0, aucune ligne « KO … » : succès sans nombre, compté pour 1).
 # Sans ligne de comptes reconnue, toujours pas un succès.
 my $sansNombre;
 for (@out) {
@@ -72,39 +91,53 @@ for (@out) {
 my ($derniere) = grep { /\S/ } reverse @out;
 if (defined $derniere && $derniere =~ /^(\S+) OK\s*$/ && $rc eq '0' && !grep { /^\s*KO\b/ } @out) {
 	$sansNombre = $1;
-	push @comptes, "$1 : 0 vérification(s), 0 échec(s) (résumé « $1 OK » sans nombre)";
+	push @comptes, "$1 : 1 vérification(s), 0 échec(s) (résumé « $1 OK » sans nombre, compté pour 1)";
 }
 my @enfants = grep { /^\s*\S.*? : \d+ (contrôles|vérification\(s\)|réussi\(s\))/ && !/^banc / } @out;
 my $tv = 0;
 for (@comptes) { $tv += $1 while /(\d+) (?:vérification|réussi)\(s\)/g; }
 my $resumeComptes = join(' ', @comptes); $resumeComptes = substr($resumeComptes, 0, 300);
+my @sautes = map { substr(s/^\s+//r, 0, 240) } grep { /SAUTÉ|remplacé par le banc/ } @out;
+my $trois = sub { my @l = @_; join(' | ', @l[0 .. ($#l < 2 ? $#l : 2)]); };
 my ($verdict, $motif);
-if (@le) {
-	$verdict = 'ERREUR_LANCEUR';
-	$motif = join(' ; ', @le);
-	$motif .= " ; comptes du banc non retenus" . (@comptes ? " ($resumeComptes)" : " (aucun)");
+if (@infra) {
+	$verdict = 'ERREUR_INFRA';
+	$motif = join(' ; ', @infra) . " ; comptes du banc non retenus" . (@comptes ? " ($resumeComptes)" : " (aucun)");
+} elsif (@banc) {
+	$verdict = 'ERREUR_BANC';
+	$motif = join(' ; ', @banc) . " ; comptes du banc non retenus" . (@comptes ? " ($resumeComptes)" : " (aucun)");
 } elsif ($rc eq '124' || $rc eq '137') {
-	$verdict = 'ECHEC_JEU'; $motif = "délai dépassé (code $rc, timeout du lanceur) ; " . (@comptes ? $resumeComptes : 'pas de résumé');
-} elsif (!@comptes) {
-	$verdict = 'ECHEC_JEU'; $motif = "pas de résumé (aucune ligne de comptes, code $rc)";
+	$verdict = 'DELAI'; $motif = "délai dépassé (code $rc, timeout du lanceur, pas un échec du jeu) ; " . (@comptes ? $resumeComptes : 'pas de résumé');
 } elsif (grep { /[1-9][0-9]* échec/ } @comptes) {
 	$verdict = 'ECHEC_JEU';
 	my @f = grep { /ÉCHEC|ERREUR/ } @out;
-	$motif = "assertion fausse : $resumeComptes" . (@f ? " ; " . join(' | ', map { substr(s/^\s+//r, 0, 160) } @f[0 .. ($#f < 2 ? $#f : 2)]) : '');
+	$motif = "assertion fausse : $resumeComptes" . (@f ? " ; " . $trois->(map { substr(s/^\s+//r, 0, 160) } @f) : '');
+} elsif (@luaJeu) {
+	$verdict = 'ECHEC_JEU'; $motif = "erreur Luau dans le code du jeu : " . $trois->(@luaJeu);
+} elsif (@luaBanc) {
+	$verdict = 'ERREUR_BANC'; $motif = "erreur Luau du banc : " . $trois->(@luaBanc) . (@comptes ? " ; comptes non retenus ($resumeComptes)" : '');
+} elsif (@luaAutre) {
+	$verdict = 'ECHEC_JEU'; $motif = "erreur Luau non attribuée (banc ou jeu : lire le journal) : " . $trois->(@luaAutre);
+} elsif (@echecs) {
+	$verdict = 'ECHEC_JEU'; $motif = scalar(@echecs) . " ligne(s) ÉCHEC absentes des comptes : " . $trois->(map { substr(s/^\s+//r, 0, 160) } @echecs) . (@comptes ? " ; $resumeComptes" : '');
 } elsif (grep { /arrêtée? avant la fin/ } @out) {
-	$verdict = 'ECHEC_JEU'; $motif = "scénario arrêté avant la fin (erreur Luau) ; $resumeComptes";
+	$verdict = 'INCOMPLET'; $motif = "scénario arrêté avant la fin ; " . (@comptes ? $resumeComptes : 'pas de résumé');
+} elsif (!@comptes) {
+	$verdict = 'INCOMPLET'; $motif = "pas de résumé (aucune ligne de comptes, code $rc)";
 } elsif ($rc ne '0') {
-	# chef code (28/11) : un code de sortie non nul n'est jamais un succès, même avec des comptes sans échec (ex. a31 :
-	# erreur Luau après son résumé).
-	my ($err) = grep { /^\S+\.luau:\d+: / || /^stacktrace:/ } @out;
+	# chef code (28/11) : un code de sortie non nul n'est jamais un succès, même avec des comptes sans échec.
+	my ($err) = grep { /^\S+\.luau:\d+: / } @out;
 	$verdict = 'ECHEC_JEU';
 	$motif = "code de sortie $rc malgré des comptes sans échec ; $resumeComptes" . (defined $err ? " ; " . substr($err, 0, 200) : '');
+} elsif ($tv == 0) {
+	if (@sautes) { $verdict = 'DESACTIVE'; $motif = "0 vérification, volontairement : " . $trois->(@sautes); }
+	else { $verdict = 'INCOMPLET'; $motif = "0 vérification, sans raison donnée (ni « SAUTÉ » ni « remplacé ») ; $resumeComptes"; }
 } else {
 	$verdict = 'SUCCES';
-	$motif = defined $sansNombre ? "résumé sans nombre (« $sansNombre OK »)"
-		: $tv == 0 ? '0 vérification' . ((grep { /SAUTÉ/ } @out) ? ' (banc SAUTÉ)' : (grep { /remplacé par le banc/ } @out) ? ' (banc remplacé)' : '') : '';
+	$motif = defined $sansNombre ? "résumé sans nombre (« $sansNombre OK », compté pour 1 vérification)" : '';
 }
 my @infos;
+push @infos, "partie sautée : $_" for ($verdict eq "SUCCES" ? @sautes : ());
 for my $f (@ordreCorr) {
 	next if $glob{$f};
 	if (@{ $corr{$f}{sans} || [] }) { push @infos, "correctif " . rel($f) . " sans substitution (pas une erreur) sur " . join(', ', @{ $corr{$f}{sans} }); }

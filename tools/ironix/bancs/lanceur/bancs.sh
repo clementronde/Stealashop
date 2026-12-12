@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Outillage des bancs, 1re livraison (28/11) : plan d'un lancement extrait du lanceur ACTUEL, un dossier par lancement,
-# un reçu par scénario, quatre verdicts (SUCCES, ECHEC_JEU, ERREUR_LANCEUR, INCOMPLET).
+# un reçu par scénario. Verdicts (13/12, détail dans recu.pl) : SUCCES, DESACTIVE, ECHEC_JEU, ERREUR_BANC, ERREUR_INFRA,
+# DELAI, INCOMPLET ; « lancer » et « etat » ne rendent 0 que si tout est SUCCES ou DESACTIVE (au moins un SUCCES).
 # Code testé (13/12) : meta.txt, chaque reçu et le résumé notent l arbre git du contenu réel de src (modifications locales
 # comprises) au début, celui de la fin, et « src_change_pendant » s ils diffèrent (le lancement n est alors jamais vert).
 #   bash bancs.sh planifier [ids…]                  plan (sans luau ni jeton) ; sans id : toutes les entrées BANCS
@@ -64,7 +65,7 @@ b_preparer() {
 	) || return 3
 	( export TMPDIR="$d/tmp-plan"; ONLY="$sel"; source "$d/preparation.sh" "$repo" >/dev/null 2>&1; printf '%s\n' "${BANCS[@]}" > "$d/entrees-retenues.txt" ) || return 3
 	rm -rf "$d/tmp-plan" "$d/globaux0.tsv"
-	[ -s "$d/entrees-completes.txt" ] || { echo "ERREUR_LANCEUR (préparation du plan) : tableau BANCS vide après lecture du lanceur" >&2; return 3; }
+	[ -s "$d/entrees-completes.txt" ] || { echo "ERREUR_INFRA (préparation du plan) : tableau BANCS vide après lecture du lanceur" >&2; return 3; }
 	perl "$b_bt/plan.pl" "$lh" "$d/entrees-completes.txt" "$d/entrees-retenues.txt" "$sel" "$d/globaux.tsv" "$d" || return 3
 }
 
@@ -172,7 +173,7 @@ b_delai="${F104_DELAI:-600}"
 	echo "utilisateur: $(git -C "$b_repo" config user.name 2>/dev/null)"
 } > "$b_run/meta.txt"
 if ! b_preparer "$b_run" "$b_repo" "$b_sel"; then
-	echo "ERREUR_LANCEUR : préparation du plan impossible (voir preparation.out ou la sortie d'erreur)" > "$b_run/fin.txt"
+	echo "ERREUR_INFRA : préparation du plan impossible (voir preparation.out ou la sortie d'erreur)" > "$b_run/fin.txt"
 	perl "$b_bt/resume.pl" "$b_run" 2>/dev/null; echo "dossier : $b_run"; exit 3
 fi
 b_jeton="$(dirname "$b_lanceur")/r1-outils/jeton.sh"
@@ -251,7 +252,7 @@ export TMPDIR="$b_run/tmp" R1_RUN="$b_run/tmp/r1"
 ONLY="$b_sel"
 source "$b_run/preparation.sh" "$b_repo" > /dev/null 2>&1
 if ! printf '%s\n' "${BANCS[@]}" | cmp -s - "$b_run/entrees-retenues.txt"; then
-	echo "ERREUR_LANCEUR : les entrées lues au lancement diffèrent du plan" > "$b_run/fin.txt"; perl "$b_bt/resume.pl" "$b_run"; exit 3
+	echo "ERREUR_INFRA : les entrées lues au lancement diffèrent du plan" > "$b_run/fin.txt"; perl "$b_bt/resume.pl" "$b_run"; exit 3
 fi
 [ -n "$b_jobs" ] || b_jobs="$(bash "$b_jeton" --n)"
 b_un() { # clé id script argument
@@ -276,8 +277,8 @@ done < "$b_run/plan.tsv"
 wait
 echo "terminé le $(date '+%Y-%m-%d %H:%M:%S')" > "$b_run/fin.txt"
 b_note_fin_src
-perl "$b_bt/resume.pl" "$b_run" > "$b_run/resume.txt" 2>&1
+perl "$b_bt/resume.pl" "$b_run" > "$b_run/resume.txt" 2>&1; b_rc=$?
 cat "$b_run/resume.txt"
-# src changé pendant le lancement : le code testé n est pas connu, jamais un succès (13/12).
-grep -q "^src_change_pendant:" "$b_run/meta.txt" && exit 1
-grep -q '^Verdicts : SUCCES [0-9]*, ECHEC_JEU 0, ERREUR_LANCEUR 0, INCOMPLET 0$' "$b_run/resume.txt"
+# Code de sortie = celui de resume.pl (13/12) : 0 seulement si tout est SUCCES ou DESACTIVE, avec au moins un SUCCES, et
+# si src n a pas changé pendant le lancement.
+exit "$b_rc"
