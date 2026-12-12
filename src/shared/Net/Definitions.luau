@@ -962,6 +962,8 @@ local List: { RemoteDef } = {
 		-- Vague 64 (a214, bulles ×N du tapis ; Config/Bubbles), absent du tableau 9.4 : une bulle apparaît pour le seul
 		-- joueur en séance sur le tapis. Rien de sensible : la valeur est tirée par le serveur, qui seul verse le gain.
 		-- lifetime = secondes avant qu'elle disparaisse (Bubbles.Lifetime).
+		-- 12/12 (Features.BubblesPaid) : price = prix en Robux d'une bulle payante (Config/Monetization.BubblesPaid), absent
+		-- pour une bulle gratuite ; le client l'affiche seulement : c'est le serveur qui ouvre la fenêtre d'achat.
 		Name = "BubbleSpawn",
 		Direction = "ServerToClient",
 		Reliable = true,
@@ -969,6 +971,7 @@ local List: { RemoteDef } = {
 			id("bubbleId"),
 			{ Name = "multiplier", Kind = "int", Min = 1, Max = 1000 },
 			{ Name = "lifetime", Kind = "number", Min = 0, Max = 60 },
+			{ Name = "price", Kind = "int", Min = 1, Max = 100000, Optional = true },
 		},
 	},
 	{
@@ -986,6 +989,8 @@ local List: { RemoteDef } = {
 	{
 		-- Vague 64 (a214) : clic sur une bulle. BubbleService vérifie tout (bulle à lui, pas expirée, pas déjà prise,
 		-- joueur toujours sur le tapis, Bubbles.ClaimMinGap) et calcule le gain lui-même.
+		-- 12/12 (Features.BubblesPaid) : sur une bulle payante, mêmes contrôles, puis le serveur ouvre la fenêtre d'achat de
+		-- son produit (au plus une par Bubbles.PaidPromptGap s) ; rien n'est donné ici, seulement au reçu.
 		Name = "ClaimBubble",
 		Direction = "ClientToServer",
 		Reliable = true,

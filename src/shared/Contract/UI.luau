@@ -2137,4 +2137,20 @@ table.insert(UI.Billboards, {
 		{ Path = "BandOpen", Class = "GuiObject", Optional = true, Note = "variante A seulement" },
 	} :: { Element },
 })
+-- 12/12 (décision de Cantin, demande de Clément ; Features.BubblesPaid) : bulle payante du tapis (×10 et plus), facultative.
+-- BubbleController en pose une copie comme BB_TrainBubble ; Button reçoit le clic (le serveur ouvre la fenêtre d'achat),
+-- MultiplierLabel reçoit « ×N », PriceLabel reçoit « R$ N » (Config/Bubbles.Client.PriceText), Shine visible à partir de
+-- Config/Bubbles.Client.ShineFrom ; l'icône Robux est dans le modèle (aucun nom lu). Absente ou sans Button : repli
+-- construit par le code (doré, liseré, prix).
+table.insert(UI.Billboards, {
+	Name = "BB_TrainBubblePaid",
+	Class = "BillboardGui",
+	Optional = true,
+	Elements = {
+		{ Path = "Button", Class = BUTTON },
+		{ Path = "MultiplierLabel", Class = "TextLabel", Optional = true, Note = "la bulle payante n'affiche pas son « ×N »" },
+		{ Path = "PriceLabel", Class = "TextLabel", Optional = true, Note = "la bulle payante n'affiche pas son prix" },
+		{ Path = "Shine", Class = "GuiObject", Optional = true, Note = "pas d'éclat à elle" },
+	} :: { Element },
+})
 return UI

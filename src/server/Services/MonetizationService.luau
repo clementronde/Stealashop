@@ -111,6 +111,10 @@
 --                      idempotent que les autres produits (PurchaseId, PendingGrants). Objet déjà possédé : rien en
 --                      double, reçu NotProcessedYet (V0 : on ne garde pas des Robux pour rien). Crochet de test Studio :
 --                      MonetizationTest « <joueur> WeaponCrowbar » (clé de l'offre), même Id à 0
+--   Bulle payante      12/12 (Features.BubblesPaid / BubblesPaidDev, Monetization.BubblesPaid, Config/Bubbles.Paid) : un
+--   du tapis           produit par bulle (Bubble10, 20, 50, 100 en V0), fenêtre ouverte par BubbleService ; le reçu note le
+--                      boost dans PaidBubbleBoosts du profil, appliqué à la prochaine seconde de tapis (MonetizationService
+--                      .PaidBubbles, BubbleService.PaidGranted) ; livré même interrupteur coupé
 -- M global des revenus (7.1) : (1 + Premium + les autres bonus en %) × ×2 Argent × boost ×2 argent.
 -- V0 : les bonus en % s'additionnent entre eux (DisplayService.GetIncomeBonus : Premium ici, l'index
 -- dans IndexService ; amis, groupe et VIP viendront de la même façon), les ×2 se multiplient
@@ -235,7 +239,8 @@ type CratePack = Monetization.CratePack
 -- Un produit développeur en vente : le produit, et son palier pour Ouvrir maintenant ; a285 : le lot de la
 -- caisse exclusive (product = CRATE_PRODUCT).
 -- L-440 : item = l'arme ou le trail vendu en Robux (product : produit propre à l'offre, ITEM_ROBUX.product).
-type Sale = { product: Product, tier: Tier?, pack: CratePack?, item: Monetization.ItemRobuxOffer? }
+-- 12/12 (BubblesPaid) : bubble = la bulle payante du tapis achetée (product : produit propre, MonetizationService.PaidBubbles).
+type Sale = { product: Product, tier: Tier?, pack: CratePack?, item: Monetization.ItemRobuxOffer?, bubble: Monetization.BubbleOffer? }
 
 -- Ce que ce service sait d'un joueur présent.
 type State = {
@@ -1262,12 +1267,120 @@ function ITEM_ROBUX.problem(player: Player, offer: Monetization.ItemRobuxOffer):
 	return nil
 end
 
+-- 12/12 (décision de Cantin, demande de Clément ; Features.BubblesPaid / BubblesPaidDev, Config/Monetization.BubblesPaid,
+-- Config/Bubbles.Paid) : bulles du tapis payantes dès ×10. Un produit par bulle (Bubble<N>) ; la fenêtre d'achat est
+-- ouverte par BubbleService (clic sur la bulle, contrôlé par le serveur). Le reçu, par le chemin idempotent commun
+-- (PurchaseId, PendingGrants), note le boost dans le profil (PaidBubbleBoosts, { Multiplier, At }), dans la même exécution
+-- que le PurchaseId, puis prévient BubbleService (PaidGranted), qui l'applique à la prochaine seconde de tapis. Reçus
+-- livrés même interrupteur coupé ou bulle disparue (rien n'est perdu après un paiement). Sur la table du module (plafond
+-- de 200 registres). Crochet de test Studio : MonetizationTest « <joueur> Bubble50 », même Id à 0, interrupteur allumé.
+MonetizationService.PaidBubbles = {
+	Field = "PaidBubbleBoosts",
+	products = {} :: { [string]: Product },
+	bubbles = nil :: any, -- Config/Bubbles (lu au premier besoin)
+	service = nil :: any, -- BubbleService (cherché au premier besoin ; absent d'un banc : le boost attend dans le profil)
+	-- V0 (anglais, L-036) : %d = multiplicateur.
+	TextNow = "×%d Speed bubble: go go go!",
+	TextSaved = "×%d Speed bubble saved: it starts on your next treadmill run!",
+}
+
+-- Multiplicateur du produit `key` : celui de Config/Bubbles.Paid, sinon celui du nom (« Bubble<N> » : un reçu d'une bulle
+-- retirée de la liste entre-temps est quand même livré) ; nil si illisible.
+function MonetizationService.PaidBubbles.multiplier(key: string): number?
+	local self = MonetizationService.PaidBubbles
+	if self.bubbles == nil then
+		local ok, result = pcall(function(): any
+			return require(Shared.Config.Bubbles) :: any
+		end)
+		self.bubbles = if ok and type(result) == "table" then result else false
+	end
+	local value: any = nil
+	if self.bubbles then
+		for _, paid in self.bubbles.Paid do
+			if paid.ProductKey == key then
+				value = paid.Multiplier
+			end
+		end
+	end
+	if value == nil then
+		value = tonumber(string.match(key, "^Bubble(%d+)$"))
+	end
+	return if type(value) == "number" and value >= 1 and value <= 1000 and value == math.floor(value) then value else nil
+end
+
+-- Produit propre à une offre (Sale.product), gardé. Ready = toujours (don codé ; vendu seulement si Id ≠ 0).
+function MonetizationService.PaidBubbles.product(offer: Monetization.BubbleOffer): Product
+	local self = MonetizationService.PaidBubbles
+	local product = self.products[offer.Key]
+	if product == nil then
+		local multiplier = self.multiplier(offer.Key)
+		local made: any = {
+			Key = offer.Key :: any,
+			Tab = "Boosts",
+			Order = 0,
+			DisplayName = `×{multiplier or "?"} Speed Bubble`,
+			Effect = "",
+			Icon = "",
+			Price = offer.Price,
+			Id = offer.Id,
+			Ready = true,
+		}
+		product = made
+		self.products[offer.Key] = made
+	end
+	return product :: Product
+end
+
+-- Raison de ne pas livrer maintenant (reçu laissé à Roblox, NotProcessedYet), ou nil.
+function MonetizationService.PaidBubbles.problem(data: Data, offer: Monetization.BubbleOffer): string?
+	if MonetizationService.PaidBubbles.multiplier(offer.Key) == nil then
+		return `multiplicateur de {offer.Key} illisible`
+	end
+	local list = (data :: any)[MonetizationService.PaidBubbles.Field]
+	if list ~= nil and type(list) ~= "table" then
+		return `{MonetizationService.PaidBubbles.Field} du profil illisible`
+	end
+	return nil
+end
+
+-- Le don : le boost noté dans le profil (avant tout appel qui pourrait échouer), puis BubbleService prévenu (pcall : son
+-- erreur ne défait rien, le boost reste noté et sera appliqué par sa boucle). Sans yield.
+function MonetizationService.PaidBubbles.grant(player: Player, data: Data, offer: Monetization.BubbleOffer): string
+	local self = MonetizationService.PaidBubbles
+	local multiplier = self.multiplier(offer.Key) :: number
+	local profile: any = data
+	if type(profile[self.Field]) ~= "table" then
+		profile[self.Field] = {}
+	end
+	table.insert(profile[self.Field], { Multiplier = multiplier, At = os.time() })
+	local waiting = #profile[self.Field]
+	local training = TrainingService.IsTraining(player)
+	if self.service == nil then
+		local ok, result = pcall(function(): any
+			local module = script.Parent:FindFirstChild("BubbleService")
+			return if module ~= nil then (require :: any)(module) else nil
+		end)
+		self.service = if ok and type(result) == "table" then result else false
+	end
+	if self.service then
+		local ok, err = pcall(self.service.PaidGranted, player, multiplier)
+		if not ok then
+			warn(`[MonetizationService] BubbleService.PaidGranted : {err} (boost gardé dans le profil)`)
+		end
+	end
+	notify(player, string.format(if training then self.TextNow else self.TextSaved, multiplier))
+	return `boost ×{multiplier} noté ({waiting} en attente avant application), {if training then "joueur sur le tapis" else "gardé pour la prochaine séance"}`
+end
+
 -- Raison pour laquelle le profil ne peut pas recevoir ce produit maintenant (rien n'est alors noté),
 -- ou nil.
 local function cannotGrant(player: Player, data: Data, sale: Sale): string?
 	local key = sale.product.Key
 	if sale.item ~= nil then
 		return ITEM_ROBUX.problem(player, sale.item)
+	end
+	if sale.bubble ~= nil then
+		return MonetizationService.PaidBubbles.problem(data, sale.bubble) -- 12/12 : bulle payante du tapis
 	end
 	if key == "StarterPack" then
 		if monetizationOf(data) == nil or boostsOf(data) == nil then
@@ -1734,6 +1847,8 @@ local function grant(player: Player, data: Data, sale: Sale): string
 	local key = sale.product.Key
 	if sale.item ~= nil then
 		return ITEM_ROBUX.grant(player, sale.item) -- L-440 : arme ou trail acheté en Robux
+	elseif sale.bubble ~= nil then
+		return MonetizationService.PaidBubbles.grant(player, data, sale.bubble) -- 12/12 : bulle payante du tapis
 	elseif key == "StarterPack" then
 		return grantStarterPack(player, data)
 	elseif key == "OpenNow" then
@@ -2347,7 +2462,9 @@ local function onTestAttribute()
 			end
 		end
 	end
-	if not enabled and crateCount == nil and not personalLuckTest and itemOffer == nil then
+	-- 12/12 (BubblesPaid) : une bulle payante (clé Bubble<N>), interrupteur allumé dans ce jeu, même Id à 0.
+	local bubbleOffer: Monetization.BubbleOffer? = if Monetization.BubblesPaid.Live then Monetization.BubblesPaid.ByKey[key] else nil
+	if not enabled and crateCount == nil and not personalLuckTest and itemOffer == nil and bubbleOffer == nil then
 		warn(`[MonetizationService] test : boutique coupée (Features.RobuxShop = false) : seule la caisse exclusive se teste (Crate1, Crate3, Crate10)`)
 		return
 	end
@@ -2361,6 +2478,8 @@ local function onTestAttribute()
 	local tierIndex = tonumber(string.match(key, "^OpenNow(%d)$"))
 	if itemOffer then
 		sale = { product = ITEM_ROBUX.product(itemOffer), tier = nil, item = itemOffer }
+	elseif bubbleOffer then
+		sale = { product = MonetizationService.PaidBubbles.product(bubbleOffer), tier = nil, bubble = bubbleOffer }
 	elseif crateCount then
 		-- a285 : un lot de la caisse exclusive (Crate1, Crate3, Crate10), même don qu'un reçu.
 		for _, pack in CRATE.Packs do
@@ -2548,6 +2667,11 @@ local function buildSales(crateOnly: boolean?): (number, number)
 				add(offer.Id, { product = ITEM_ROBUX.product(offer), tier = nil, item = offer })
 			end
 		end
+	end
+	-- 12/12 (BubblesPaid) : bulles payantes du tapis, boutique coupée comprise et même interrupteur coupé : un reçu payé est
+	-- toujours livré (l'interrupteur ne décide que de l'apparition des bulles, BubbleService).
+	for _, offer in Monetization.BubblesPaid.Offers do
+		add(offer.Id, { product = MonetizationService.PaidBubbles.product(offer), tier = nil, bubble = offer })
 	end
 	return passes, products
 end
@@ -2756,7 +2880,7 @@ function MonetizationService.Init()
 			print(`[MonetizationService] caisse exclusive allumée sans la boutique : {crateProducts} lot(s) en vente (Ids à 0 = « Soon »)`)
 		end
 		print("[MonetizationService] ProcessReceipt branché boutique coupée : les reçus hors caisse sont gardés pour plus tard (NotProcessedYet)")
-		if IS_STUDIO and (CRATE_PRODUCT.Ready or OpenLuck.V2 or Monetization.ItemRobux.Live) then
+		if IS_STUDIO and (CRATE_PRODUCT.Ready or OpenLuck.V2 or Monetization.ItemRobux.Live or Monetization.BubblesPaid.Live) then
 			-- a285 : la caisse exclusive se teste en Studio sans la boutique (aucun achat réel, aucun reçu).
 			-- a489 : la dose Luck3 aussi, avec le modèle R2 (OpenLuck.V2).
 			Workspace:GetAttributeChangedSignal(TEST_ATTRIBUTE):Connect(onTestAttribute)

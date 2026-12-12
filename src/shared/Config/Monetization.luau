@@ -212,6 +212,14 @@ export type ItemRobuxOffer = {
 	Ready: boolean, -- don codé (MonetizationService) ; false = « Soon », reçu refusé (NotProcessedYet)
 }
 
+-- 12/12 (Features.BubblesPaid ; Config/Bubbles.Paid) : une bulle payante du tapis, un produit développeur par
+-- multiplicateur. Key = ProductKey de Config/Bubbles.Paid (« Bubble<N> », clé de Config/ProductIds).
+export type BubbleOffer = {
+	Key: string,
+	Id: number, -- produit développeur du Creator Hub (au nom du groupe) ; 0 = pas encore créé : la bulle n'apparaît pas
+	Price: number, -- Robux, montré sur la bulle (prix du code = prix de Roblox, Cantin 11/12)
+}
+
 -- a485 (L-351) : interrupteurs de ce jeu, posés avant le gel comme Crate.Live (X partout, ou XDev dans le jeu DEV).
 local function switchOn(name: string): boolean
 	local raw = Features :: any
@@ -390,6 +398,20 @@ for _, offer in ItemRobuxOffers do
 	ItemRobuxByItem[offer.ItemId] = offer
 end
 
+-- 12/12 (décision de Cantin, demande de Clément ; Features.BubblesPaid / BubblesPaidDev) : bulles du tapis payantes dès
+-- ×10, un produit par multiplicateur de Config/Bubbles.Paid. Prix : V0 à valider (19, 29, 49, 79). Ids à 0 : produits
+-- pas encore créés (au nom du groupe, DEV et PROD) : ces bulles n'apparaissent pas.
+local BubbleOffers: { BubbleOffer } = {
+	{ Key = "Bubble10", Id = 0, Price = 19 },
+	{ Key = "Bubble20", Id = 0, Price = 29 },
+	{ Key = "Bubble50", Id = 0, Price = 49 },
+	{ Key = "Bubble100", Id = 0, Price = 79 },
+}
+local BubbleOfferByKey: { [string]: BubbleOffer } = {}
+for _, offer in BubbleOffers do
+	BubbleOfferByKey[offer.Key] = offer
+end
+
 -- Vague 63 (L-196 point 3, L-204) : les boutons en situation du HUD (Config/Boosts) aussi dans l'onglet Boosts.
 -- Noms, effets, icônes (UI_Icon_Sleep) et couleurs : maquette de Clément (L-204). a319 (L-303) : la carte « ×2 Speed »
 -- quitte l'onglet Boosts (le boost de 10 min est retiré) : c'est le gamepass DoubleSpeed de l'onglet Gamepasses.
@@ -483,6 +505,15 @@ local Monetization = {
 		SoonText = "Soon",
 		BuyText = "Buy",
 		TestText = "Not available in test",
+	},
+	-- 12/12 (Features.BubblesPaid, BubblesPaidDev en DEV ; Config/Bubbles.Paid) : bulles payantes du tapis. Live =
+	-- l'interrupteur de ce jeu (lu au chargement : pris au prochain serveur) : false = aucune bulle payante, ×10 et ×20
+	-- gratuits comme avant. Les reçus de ces produits sont livrés même coupé (rien n'est perdu après un paiement).
+	-- ByKey : clé = ProductKey ; une clé inconnue renvoie nil.
+	BubblesPaid = {
+		Live = switchOn("BubblesPaid"),
+		Offers = BubbleOffers,
+		ByKey = BubbleOfferByKey,
 	},
 
 	-- Vague 63 (L-200, L-204) : caisse exclusive de UI_RobuxShop_v2 (section Crate). Montrée seulement avec
@@ -710,6 +741,9 @@ for _, pack in Monetization.Crate.Packs do
 	pack.Id = ProductIds.Pick(`{Monetization.Crate.KeyPrefix}{pack.Count}`, pack.Id)
 end
 for _, offer in ItemRobuxOffers do -- L-440 : clé Weapon<Id> ou Trail<Id> de Config/ProductIds
+	offer.Id = ProductIds.Pick(offer.Key, offer.Id)
+end
+for _, offer in BubbleOffers do -- 12/12 : clé Bubble<N> de Config/ProductIds
 	offer.Id = ProductIds.Pick(offer.Key, offer.Id)
 end
 -- Cantin (07/12 : « laisse le ×3 Luck en attente de décision explicite » ; Features.Luck3OnHold, allumé par le profil

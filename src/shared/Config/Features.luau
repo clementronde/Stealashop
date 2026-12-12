@@ -2534,6 +2534,15 @@ local Features = {
 	UnboxCamera = true,
 	-- L-768 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	UnboxCameraDev = true,
+	-- 12/12 (décision de Cantin, demande de Clément) : bulles du tapis payantes dès ×10 (Config/Bubbles.Paid : ×10, ×20,
+	-- ×50, ×100 en V0 ; un produit développeur par bulle, Config/Monetization.BubblesPaid, prix V0 19, 29, 49, 79). Un clic
+	-- ouvre la fenêtre d'achat (BubbleService) ; le boost n'est donné qu'au reçu (MonetizationService, idempotent) et
+	-- gardé dans le profil jusqu'à la prochaine seconde de tapis. Produit pas créé (Id 0) : la bulle n'apparaît pas (le
+	-- tirage se fait sur les autres). Les ×2 à ×7 restent gratuites. Lu au chargement de Config/Monetization : pris au
+	-- prochain serveur. Allumé partout (DEV = PROD, Cantin 11/12) ; false = exactement comme avant (×10 et ×20 gratuits).
+	BubblesPaid = true,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	BubblesPaidDev = true,
 }
 
 export type Features = typeof(Features)
