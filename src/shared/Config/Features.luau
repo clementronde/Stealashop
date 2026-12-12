@@ -2759,6 +2759,19 @@ local Features = {
 	TutorialTrainCheer = false,
 	-- L-821 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialTrainCheerDev = true,
+	-- L-827 (Clément, 12/12) : aux étapes 1 et 2 du tuto, un repère « SMASH! » rebondit sur la vitrine visée par la flèche
+	-- (BB_SmashHint de Clément, sinon un repli ; TutorialGuideController, Config/Tutorial.SmashHint). Lu à chaque image
+	-- (rallumable sans republier). Éteint en PROD (décision C2) ; false = rien, comme avant.
+	TutorialSmashHint = false,
+	-- L-827 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TutorialSmashHintDev = true,
+	-- L-826 (décision de Clément, 12/12 : garder le geste et le montrer) : indice PlaceFloorItem du tuto (objet sous antivol à
+	-- poser au sol de sa boutique), anneau qui pulse à l'endroit où le poser et, dans sa boutique, grosse invite « Put it down
+	-- to unlock it! » avec le vrai geste (TutorialGuideController, Config/Tutorial.PlaceGuide). Lu à chaque passe. Éteint en
+	-- PROD (décision C2) ; false = rien, comme avant.
+	TutorialPlaceGuide = false,
+	-- L-826 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TutorialPlaceGuideDev = true,
 }
 
 export type Features = typeof(Features)
