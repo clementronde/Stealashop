@@ -2113,4 +2113,22 @@ table.insert(UI.Screens, {
 		{ Path = "Banner.Message", Class = "TextLabel" },
 	} :: { Element },
 })
+-- L-770 partie 3 a (UI-013, Clément, 12/12 ; validé par Cantin) : BB_TreadmillGoal, copiée par TreadmillGoalController
+-- (Features.TreadmillGoalBoard / …Dev) au-dessus du Board de l'UpgradeSign du tapis de la boutique du joueur. Le code écrit
+-- Title (« NEXT ZONE »), Panel.Goal (« 3K SPEED »), Panel.Progress.Fill (Size X = ratio), Panel.Hint (tout ouvert : compte
+-- à rebours ou « SOON ») ; BandNext / BandOpen = variante A seulement. Billboard facultatif : absent, rien n'apparaît.
+table.insert(UI.Billboards, {
+	Name = "BB_TreadmillGoal",
+	Class = "BillboardGui",
+	Optional = true,
+	Elements = {
+		{ Path = "Title", Class = "TextLabel" },
+		{ Path = "Panel.Goal", Class = "TextLabel" },
+		{ Path = "Panel.Hint", Class = "TextLabel" },
+		{ Path = "Panel.Progress", Class = "GuiObject" },
+		{ Path = "Panel.Progress.Fill", Class = "GuiObject" },
+		{ Path = "BandNext", Class = "GuiObject", Optional = true, Note = "variante A seulement" },
+		{ Path = "BandOpen", Class = "GuiObject", Optional = true, Note = "variante A seulement" },
+	} :: { Element },
+})
 return UI

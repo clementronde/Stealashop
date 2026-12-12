@@ -2502,6 +2502,12 @@ local Features = {
 	ShopGlassRebuildWithInside = true,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ShopGlassRebuildWithInsideDev = true,
+	-- L-770 3a (UI-013, Clément via Cantin, 12/12) : TreadmillGoalController pose BB_TreadmillGoal (vitesse de la zone suivante,
+	-- barre ; « NEW ZONE » et compte à rebours quand tout est ouvert) au-dessus du panneau du tapis. Allumé partout (DEV = PROD) ;
+	-- false = rien n'est posé. Modèle absent : rien.
+	TreadmillGoalBoard = true,
+	-- La même chose dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TreadmillGoalBoardDev = true,
 }
 
 export type Features = typeof(Features)
