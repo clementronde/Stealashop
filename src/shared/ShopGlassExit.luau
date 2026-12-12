@@ -22,7 +22,7 @@
 --   ShopGlassExit.LetsWalkOut(plot, now) -> boolean     serveur : On() et pas verrouillée
 --   ShopGlassExit.RebuildWithInside(plot, now) -> boolean
 --       serveur (Cantin 12/12, Features.ShopGlassRebuildWithInside / …Dev) : la porte cassée se reconstruit à son heure
---       même avec un non-propriétaire dedans ; LetsWalkOut(plot, now) en plus (sinon il serait enfermé : ancienne attente)
+--       même avec un non-propriétaire dedans (qui garde le droit de voler tant qu'il y reste, PvPService) ; LetsWalkOut(plot, now) en plus (sinon il serait enfermé : ancienne attente)
 --   ShopGlassExit.Outward(boxCf, boxSize, boundsCenter, point) -> number
 --       distance signée du point au plan milieu de la vitre (boîte boxCf, boxSize ; axe mince = normale), positive du
 --       côté rue (à l'opposé du centre de Bounds), négative dedans
