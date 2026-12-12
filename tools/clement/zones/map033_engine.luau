@@ -1,4 +1,10 @@
--- MAP-033 : MOTEUR COMMUN des scripts map033_z1 a z6 (option B de Clement, 12/12 : zones 150, 300, 300, 330, 360, 390). v2 « COUPE DE BANDE ».
+-- MAP-033 : MOTEUR COMMUN des scripts map033_z1 a z6 (option B de Clement, 12/12 : zones 150, 300, 300, 330, 360, 390). v3 « COUPE DE BANDE + DEPLACEMENT ».
+-- v3 (arbitrages du 12/12 soir apres le refus de la v2) : (1) un GRAND REPERE (les LANDMARKS plus gros decors) n'est jamais retire : il est DEPLACE d'un bloc, le plus
+-- pres possible, dans un vide (sinon ce qui le gene est retire) ; le petit decor touche par une bande est deplace s'il trouve un vide (MOVE_MAX studs), sinon retire ;
+-- (2) plusieurs bandes par cote (jusqu'a BAND_MAX_N) et retrait ASYMETRIQUE : chaque cote peut retirer jusqu'a DMAX studs de moins ou de plus que son retrait nominal, le
+-- magasin se translate de l'ecart (les vitrines restent au milieu exact, a +-0,5) et ce qui se heurte est deplace ou retire ; (3) la garde (vide entre decors, distance aux
+-- magasins) baisse par paliers jusqu'a GAP_FLOOR / APRON_FLOOR ; (4) si la cible est hors d'atteinte sans casser la DA, la zone prend la longueur LA PLUS PROCHE (jusqu'a
+-- MAX_OVER studs de plus, par pas de 5) et le dit ; (5) quand rien n'est possible, la sortie liste les decors interdits qui bloquent.
 -- Script autonome genere par map033_build.py a partir de map033_engine.luau (gabarit : ne pas le coller tel quel dans Studio).
 --
 -- PRINCIPE (une zone, dans le DEV, jamais la PROD, Edit sans Play) :
@@ -41,7 +47,15 @@ local STRUCT_MAX = CFG.STRUCT_MAX or 60  -- taille mini max d'un groupe de piece
 local BAND_MAX_N = CFG.BAND_MAX_N or 3   -- nombre maximal de bandes par cote
 local MIN_SEP = CFG.MIN_SEP or 20        -- studs mini entre deux bandes
 local APRON = CFG.APRON or 12            -- distance mini entre une bande et le bloc des magasins
-local LANDMARKS = CFG.LANDMARKS or 8
+local LANDMARKS = CFG.LANDMARKS or 12
+local LM_COST = CFG.LM_COST or 100
+local DMAX = CFG.DMAX or 30          -- le magasin peut se translater de DMAX studs au plus par rapport a ses voisins pour absorber un retrait asymetrique
+local DISP = CFG.DISP or 12          -- cout (en pieces) d'un stud de translation du magasin
+local MAX_OVER = CFG.MAX_OVER or 30  -- si la cible est hors d'atteinte : longueur la plus proche, au plus MAX_OVER studs de plus
+local GAP_FLOOR = CFG.GAP_FLOOR or 3
+local APRON_FLOOR = CFG.APRON_FLOOR or 4
+local MOVE_MAX = CFG.MOVE_MAX or 60  -- deplacement maximal d'un decor (studs, en x)
+local MV_GAP = CFG.MV_GAP or 1.5     -- vide mini autour d'un decor deplace
 local FIXED_WINDOW = CFG.FIXED_WINDOW or 150
 local FRONT_CLEAR = 12
 local RAYS_NX, RAYS_NY = 21, 15
@@ -73,20 +87,36 @@ local BK_NAME = ("%s_MAP033_avant_z%d"):format(DATE, N)
 -- PURE-BEGIN
 local function ovl(a0, a1, b0, b1) return math.min(a1, b1) - math.max(a0, b0) end
 
--- cout d'une fenetre [wa, wb] : somme des poids des decors qui la touchent ; un decor « keep » (contrat, magasins, fixes) = interdit (1e12)
-local function windowCost(units, wa, wb)
-	local c = 0
-	for _, u in units do
-		if u.xb > wa and u.xa < wb then
-			if u.keep then return 1e12 end
-			c += u.w
-		end
+-- nombre d'entrees d'un tableau trie dont la cle est < t (strict) ou <= t
+local function countBefore(arr, t, strict)
+	local lo, hi = 0, #arr
+	while lo < hi do
+		local mid = (lo + hi + 1) // 2
+		local k = arr[mid]
+		if (strict and k < t) or ((not strict) and k <= t) then lo = mid else hi = mid - 1 end
 	end
-	return c
+	return lo
 end
 
--- choisit 1 a nMax bandes de largeur totale `width`, fenetres [a - m, b + m] dans [lo, hi], separees d'au moins minSep ; cout minimal
-local function chooseBands(units, lo, hi, width, m, minSep, nMax)
+-- modele de cout : sommes cumulees des poids et des interdits, triees par bord gauche (xa) et par bord droit (xb)
+local function buildModel(us)
+	local byA, byB = table.clone(us), table.clone(us)
+	table.sort(byA, function(p, q) return p.xa < q.xa end)
+	table.sort(byB, function(p, q) return p.xb < q.xb end)
+	local M = { aKey = {}, aW = { 0 }, aK = { 0 }, bKey = {}, bW = { 0 }, bK = { 0 } }
+	for i, u in byA do M.aKey[i] = u.xa; M.aW[i + 1] = M.aW[i] + u.w; M.aK[i + 1] = M.aK[i] + (u.keep and 1 or 0) end
+	for i, u in byB do M.bKey[i] = u.xb; M.bW[i + 1] = M.bW[i] + u.w; M.bK[i + 1] = M.bK[i] + (u.keep and 1 or 0) end
+	return M
+end
+-- poids des decors qui touchent ]wa, wb[ et nombre d'interdits (« keep ») dedans
+local function modelCost(M, wa, wb)
+	local ia = countBefore(M.aKey, wb, true)
+	local ib = countBefore(M.bKey, wa, false)
+	return M.aW[ia + 1] - M.bW[ib + 1], M.aK[ia + 1] - M.bK[ib + 1]
+end
+
+-- 1 a nMax bandes de largeur totale `width` (fenetres [a - m, b + m] dans [lo, hi], separees d'au moins minSep), cout minimal, aucune fenetre sur un interdit
+local function chooseBands(M, lo, hi, width, m, minSep, nMax)
 	if width <= 1e-9 then return { n = 0, bands = {}, cost = 0 } end
 	local best
 	for n = 1, nMax do
@@ -95,19 +125,21 @@ local function chooseBands(units, lo, hi, width, m, minSep, nMax)
 		for _ = 1, n do
 			local bestA, bestC
 			local a = lo + m
-			while a + wi + m <= hi + 1e-9 do
+			local amax = hi - wi - m
+			while a <= amax + 1e-9 do
 				local wa, wb = a - m, a + wi + m
 				local clash = false
 				for _, c in chosen do
 					if wa < c.b + m + minSep and wb > c.a - m - minSep then clash = true break end
 				end
 				if not clash then
-					local c = windowCost(units, wa, wb)
-					if not bestC or c < bestC - 1e-9 then bestA, bestC = a, c end
+					local c, k = modelCost(M, wa, wb)
+					if k == 0 and (not bestC or c < bestC - 1e-9) then bestA, bestC = a, c end
 				end
-				a += 1
+				if a >= amax - 1e-9 then break end
+				a = math.min(a + 1, amax)
 			end
-			if not bestA or bestC >= 1e11 then ok = false break end
+			if not bestA then ok = false break end
 			chosen[#chosen + 1] = { a = bestA, b = bestA + wi, cost = bestC }
 			total += bestC
 		end
@@ -116,21 +148,41 @@ local function chooseBands(units, lo, hi, width, m, minSep, nMax)
 	return best
 end
 
--- W(x) : x apres suppression des bandes (triees) ; une piece entierement dans une bande s'effondre sur son bord
-local function makeW(bands)
-	return function(x)
-		local s = 0
-		for _, b in bands do
-			if x >= b.b then s += b.b - b.a elseif x > b.a then s += x - b.a end
+-- un cote : retrait `e` libre autour du retrait nominal (le magasin se translate de l'ecart d = e - nominal, au plus dmax), cout = decor perdu + disp * |d|
+local function planSide(M, lo, hi, nominal, dmax, disp, m, minSep, nMax)
+	local best
+	for d = 0, dmax do
+		for _, sg in { -1, 1 } do
+			if not (d == 0 and sg == 1) then
+				local e = nominal + sg * d
+				if e >= -1e-9 then
+					local r
+					if e < 0.01 then r = { n = 0, bands = {}, cost = 0 } else r = chooseBands(M, lo, hi, e, m, minSep, nMax) end
+					if r then
+						local tot = r.cost + disp * d
+						if not best or tot < best.total - 1e-9 then best = { e = math.max(e, 0), dev = sg * d, bands = r.bands, n = r.n, cost = r.cost, total = tot } end
+					end
+				end
+			end
 		end
-		return x - s
 	end
+	return best
 end
--- somme des largeurs des bandes qui finissent avant x
-local function cutBefore(bands, x)
-	local s = 0
-	for _, b in bands do if b.b <= x + 1e-9 then s += b.b - b.a end end
-	return s
+
+-- fonction lineaire par morceaux x -> x + decalage (knots tries par x d'entree : { entree, sortie })
+local function makeKnotW(knots)
+	return function(x)
+		if x <= knots[1][1] then return x + (knots[1][2] - knots[1][1]) end
+		for i = 2, #knots do
+			local k0, k1 = knots[i - 1], knots[i]
+			if x <= k1[1] then
+				if k1[1] - k0[1] < 1e-9 then return k1[2] end
+				return k0[2] + (x - k0[1]) * (k1[2] - k0[2]) / (k1[1] - k0[1])
+			end
+		end
+		local kl = knots[#knots]
+		return x + (kl[2] - kl[1])
+	end
 end
 -- PURE-END
 
@@ -473,13 +525,13 @@ for _, u in units do
 	end
 	if u.keep and u.kind == "rigid" then nKeep += 1 end
 end
--- reperes de la zone : les LANDMARKS plus gros decors comptent 50 fois plus
+-- reperes de la zone : les LANDMARKS plus gros decors sont deplaces (jamais retires) et comptent LM_COST de plus dans le choix des bandes
 local rig = {}
 for _, u in units do if u.kind == "rigid" and not u.keep then rig[#rig + 1] = u end end
 local function volOf(u) return (u.e[2] - u.e[1]) * (u.e[6] - u.e[5]) * math.max(1, u.e[4]) end
 table.sort(rig, function(a1, b1) return volOf(a1) > volOf(b1) end)
 local landmarks = {}
-for i = 1, math.min(LANDMARKS, #rig) do rig[i].w = rig[i].w * 50; rig[i].landmark = true; landmarks[#landmarks + 1] = rig[i] end
+for i = 1, math.min(LANDMARKS, #rig) do rig[i].w = rig[i].w + LM_COST; rig[i].landmark = true; landmarks[#landmarks + 1] = rig[i] end
 local function nameStem(u)
 	local nm = u.inst and u.inst.Name or (u.parts[1] and u.parts[1].Name) or "?"
 	return (nm:gsub("[_%d]+$", ""))
@@ -492,61 +544,258 @@ do
 	note("   grands reperes gardes (jamais retires) : " .. table.concat(t, " ; "))
 end
 
--- ---------------------------------------------------------------- 4. choix des bandes
-local m = GAPMIN / 2
+-- ---------------------------------------------------------------- 4. choix du plan de bandes
 local costUnits = {}
 for _, u in units do
 	if u.kind == "rigid" or u.kind == "store" or u.kind == "fix0" or u.kind == "fixR" then
 		costUnits[#costUnits + 1] = { xa = u.xa, xb = u.xb, w = u.w, keep = u.keep }
 	end
 end
-local bandsE = chooseBands(costUnits, entryStart, Sx0 - APRON, wE, m, MIN_SEP, BAND_MAX_N)
-local bandsX = chooseBands(costUnits, Sx1 + APRON, exitEnd, wX, m, MIN_SEP, BAND_MAX_N)
-local function bandLine(label, r, w)
-	if not r then return ("   %s : AUCUNE bande de %s studs possible sans toucher un decor interdit (plage trop etroite ou occupee par un repere)."):format(label, f1(w)) end
-	local t = {}
-	for _, b in r.bands do t[#t + 1] = ("x %s a %s (%s)"):format(f1(b.a), f1(b.b), f1(b.b - b.a)) end
-	return ("   %s : %d bande(s) %s ; pieces de decor perdues (poids) %s"):format(label, r.n, table.concat(t, " ; "), f1(r.cost))
+local CM = buildModel(costUnits)
+local paramSets = {}
+local function addPS(ap, gp)
+	for _, q in paramSets do if math.abs(q[1] - ap) < 0.01 and math.abs(q[2] - gp) < 0.01 then return end end
+	paramSets[#paramSets + 1] = { ap, gp }
 end
-note("4. bandes choisies (plus bas cout, une fenetre de " .. f1(m) .. " studs de garde de chaque cote) :")
-note(bandLine("avant les magasins", bandsE, wE))
-note(bandLine("apres les magasins", bandsX, wX))
-local bands = {}
-local noBands = not bandsE or not bandsX
-if not noBands then
-	for _, b in bandsE.bands do bands[#bands + 1] = b end
-	for _, b in bandsX.bands do bands[#bands + 1] = b end
+addPS(APRON, GAPMIN)
+addPS(APRON, math.max(GAP_FLOOR, GAPMIN * 0.6))
+addPS(math.max(APRON_FLOOR, APRON * 0.6), math.max(GAP_FLOOR, GAPMIN * 0.6))
+addPS(APRON_FLOOR, GAP_FLOOR)
+local plan
+local tried = {}
+do
+	local Tc = TARGET
+	while Tc <= math.min(L - 1, TARGET + MAX_OVER) + 1e-9 and not plan do
+		local wEc, wXc = (cx - B0) - Tc / 2, (B1 - cx) - Tc / 2
+		if wEc >= 0 and wXc >= 0 then
+			for _, ps in paramSets do
+				local ap, gp = ps[1], ps[2]
+				local mm = gp / 2
+				local pe = planSide(CM, entryStart, Sx0 - ap, wEc, DMAX, DISP, mm, MIN_SEP, BAND_MAX_N)
+				local px = planSide(CM, Sx1 + ap, exitEnd, wXc, DMAX, DISP, mm, MIN_SEP, BAND_MAX_N)
+				tried[#tried + 1] = ("longueur %s, garde au magasin %s, vide entre decors %s : avant %s, apres %s"):format(f1(Tc), f1(ap), f1(gp), pe and "ok" or "AUCUNE bande", px and "ok" or "AUCUNE bande")
+				if pe and px then plan = { T = Tc, wE = wEc, wX = wXc, apron = ap, gap = gp, pe = pe, px = px }; break end
+			end
+		end
+		if not plan then Tc += 5 end
+	end
+end
+for i, s in tried do if i <= 12 then note("   essai : " .. s) end end
+if not plan then
+	local bl = {}
+	for _, u in units do
+		if u.keep and (u.kind == "rigid" or u.kind == "fix0" or u.kind == "fixR") and u.xb > entryStart and u.xa < exitEnd and (u.xa < Sx0 - 2 or u.xb > Sx1 + 2) then bl[#bl + 1] = u end
+	end
+	table.sort(bl, function(p1, p2) return (p1.xb - p1.xa) > (p2.xb - p2.xa) end)
+	for i = 1, math.min(10, #bl) do
+		note(("   bloqueur (decor interdit dans la plage) : %s (%s, %d pieces, x %s a %s)"):format(nameStem(bl[i]), bl[i].kind, #bl[i].parts, f1(bl[i].xa), f1(bl[i].xb)))
+	end
+end
+local noBands = plan == nil
+local bands, Wf = {}, function(x) return x end
+local Lnew = L
+local m = GAPMIN / 2
+if plan then
+	wE, wX = plan.wE, plan.wX
+	Lnew = plan.T
+	m = plan.gap / 2
+	local R = L - Lnew
+	for _, b in plan.pe.bands do bands[#bands + 1] = { a = b.a, b = b.b, side = "E" } end
+	for _, b in plan.px.bands do bands[#bands + 1] = { a = b.a, b = b.b, side = "X" } end
 	table.sort(bands, function(p1, p2) return p1.a < p2.a end)
+	local knots = { { B0, B0 } }
+	local c = 0
+	for _, b in bands do
+		if b.side == "E" then knots[#knots + 1] = { b.a, b.a - c }; c += b.b - b.a; knots[#knots + 1] = { b.b, b.b - c } end
+	end
+	knots[#knots + 1] = { Sx0, Sx0 - wE }
+	knots[#knots + 1] = { Sx1, Sx1 - wE }
+	c = R - plan.px.e
+	for _, b in bands do
+		if b.side == "X" then knots[#knots + 1] = { b.a, b.a - c }; c += b.b - b.a; knots[#knots + 1] = { b.b, b.b - c } end
+	end
+	knots[#knots + 1] = { B1, B1 - R }
+	Wf = makeKnotW(knots)
+	local function bl(label, r, nominal)
+		local t = {}
+		for _, b in r.bands do t[#t + 1] = ("x %s a %s (%s)"):format(f1(b.a), f1(b.b), f1(b.b - b.a)) end
+		return ("   %s : retrait %s (nominal %s, le magasin se translate de %+.1f) en %d bande(s) %s ; poids de decor touche %s"):format(label, f1(r.e), f1(nominal), r.dev, r.n, #t > 0 and table.concat(t, " ; ") or "-", f1(r.cost))
+	end
+	note(("4. plan : zone de %s studs%s ; garde au magasin %s, vide entre decors %s"):format(f1(Lnew), Lnew > TARGET + 0.01 and (" (cible " .. TARGET .. " : LA PLUS PROCHE ATTEIGNABLE)") or "", f1(plan.apron), f1(plan.gap)))
+	note(bl("avant les magasins", plan.pe, plan.wE))
+	note(bl("apres les magasins", plan.px, plan.wX))
+else
+	note("4. plan : AUCUN (ni a la cible ni jusqu'a +" .. MAX_OVER .. " studs) : voir les essais ci-dessus.")
 end
-local Lnew = L - wE - wX
-local Wf = noBands and function(x) return x end or makeW(bands)
+local function sh(x) return Wf(x) - x end
 
--- ---------------------------------------------------------------- 5. plan : retires, coupes, glissements
+-- ---------------------------------------------------------------- 5. plan : deplacements, retraits, coupes
 local shiftOf, resizeOf, dead = {}, {}, {}
 local removedUnits, removedParts = {}, 0
+local relocUnits = {}
 local cutN, cutGone = 0, 0
 local totalDecorParts = 0
 for _, u in units do if u.kind == "rigid" then totalDecorParts += #u.parts end end
-if not noBands then
+local lostLandmarkList = {}
+if plan then
+	local R = L - Lnew
+	-- grille des obstacles (coordonnees finales)
+	local gridU = {}
+	local function addEntry(u, s)
+		local e = u.e
+		local en = { u = u, box = { e[1] + s, e[2] + s, e[3], e[4], e[5], e[6] } }
+		u.entry = en
+		for cx2 = math.floor(en.box[1] / CELL), math.floor(en.box[2] / CELL) do
+			for cz2 = math.floor(en.box[5] / CELL), math.floor(en.box[6] / CELL) do
+				local key = cx2 * 100003 + cz2
+				local c = gridU[key]
+				if not c then c = {}; gridU[key] = c end
+				c[#c + 1] = en
+			end
+		end
+	end
+	local function conflictsFor(u, s, margin, onlyNew)
+		local e = u.e
+		local bx = { e[1] + s - margin, e[2] + s + margin, e[3], e[4], e[5] - margin, e[6] + margin }
+		local res, seen = {}, {}
+		for cx2 = math.floor(bx[1] / CELL), math.floor(bx[2] / CELL) do
+			for cz2 = math.floor(bx[5] / CELL), math.floor(bx[6] / CELL) do
+				for _, en in gridU[cx2 * 100003 + cz2] or {} do
+					if not en.dead and not seen[en] and en.u ~= u then
+						seen[en] = true
+						local ob = en.box
+						if ovl(bx[1], bx[2], ob[1], ob[2]) > 0 and ovl(bx[5], bx[6], ob[5], ob[6]) > 0 and ovl(bx[3], bx[4], ob[3], ob[4]) > 0.1 then
+							local isNew = true
+							if onlyNew then
+								local o = en.u.e
+								if ovl(e[1], e[2], o[1], o[2]) > -0.2 and ovl(e[5], e[6], o[5], o[6]) > -0.2 and ovl(e[3], e[4], o[3], o[4]) > 0.1 then isNew = false end
+							end
+							if isNew then res[#res + 1] = en end
+						end
+					end
+				end
+			end
+		end
+		return res
+	end
+	local function setShift(u, s)
+		u.s = s
+		for _, p in u.parts do shiftOf[p] = s end
+	end
+	local function removeUnit(u, why)
+		u.removedWhy = why
+		removedUnits[#removedUnits + 1] = u
+		removedParts += #u.parts
+		for _, p in u.parts do dead[p] = true; shiftOf[p] = nil end
+		if u.entry then u.entry.dead = true end
+	end
+	local winLo, winHi = {}, {}
+	for i, b in bands do winLo[i] = b.a - m; winHi[i] = b.b + m end
+	local function hitBand(u)
+		for i = 1, #bands do
+			if u.xb > winLo[i] and u.xa < winHi[i] then return i end
+		end
+		return nil
+	end
+	-- 1. les fixes et le bloc des magasins : places d'abord (et le devant des vitres, 12 studs, comme obstacle)
+	for _, st in S do
+		local wbx = box[st.win]
+		local zlo, zhi
+		if st.zs > 0 then zlo, zhi = st.plane - FRONT_CLEAR, st.plane + 1 else zlo, zhi = -(st.plane + 1), -(st.plane - FRONT_CLEAR) end
+		addEntry({ e = { wbx[1], wbx[2], 0.3, wbx[4], zlo, zhi }, keep = true, kind = "front", parts = {}, w = 0, cxu = (wbx[1] + wbx[2]) / 2 }, -wE)
+	end
 	for _, u in units do
 		local k = u.kind
-		if k == "rigid" then
-			local hit = false
-			for _, b in bands do if u.xb > b.a - m and u.xa < b.b + m then hit = true break end end
-			if hit and not u.keep then
-				removedUnits[#removedUnits + 1] = u
-				removedParts += #u.parts
-				for _, p in u.parts do dead[p] = true end
+		if k == "store" then setShift(u, -wE); addEntry(u, -wE)
+		elseif k == "fix0" then u.s = 0; addEntry(u, 0)
+		elseif k == "fixR" then setShift(u, -R); addEntry(u, -R)
+		elseif k == "rigid" and u.keep then
+			local s
+			if u.xb > Sx0 - 2 and u.xa < Sx1 + 2 then s = -wE else s = sh(u.cxu) end
+			setShift(u, s); addEntry(u, s)
+		end
+	end
+	-- 2. decors mobiles : ceux qui ne touchent aucune bande gardent leur glissement, les autres (et ceux qui se heurtent) sont deplaces
+	local mov = {}
+	for _, u in units do if u.kind == "rigid" and not u.keep then mov[#mov + 1] = u end end
+	table.sort(mov, function(p1, p2)
+		if (p1.landmark and true or false) ~= (p2.landmark and true or false) then return p1.landmark and true or false end
+		return volOf(p1) > volOf(p2)
+	end)
+	local queue = {}
+	for _, u in mov do
+		local flat = u.e[4] <= 1.2
+		local hb = hitBand(u)
+		if hb then
+			u.hitBand = hb
+			queue[#queue + 1] = u
+		else
+			local s = sh(u.cxu)
+			if flat then setShift(u, s)
+			elseif #conflictsFor(u, s, 0, true) == 0 then setShift(u, s); addEntry(u, s)
+			else u.hitBand = nil; u.squeezed = true; queue[#queue + 1] = u end
+		end
+	end
+	-- 3. deplacement : le plus pres possible de sa place, du cote le plus proche, sans toucher un autre decor ; sinon retire (jamais un grand repere : on retire alors ce qui le gene)
+	local zmin, zmax = B0 + 0.5, B0 + Lnew - 0.5
+	local nReloc, nSqueezeMoves = 0, 0
+	for _, u in queue do
+		local flat = u.e[4] <= 1.2
+		if flat then
+			removeUnit(u, "bande")
+		else
+			local sL, sR
+			if u.hitBand then
+				sL = sh(bands[u.hitBand].a); sR = sh(bands[u.hitBand].b)
 			else
-				u.s = -cutBefore(bands, u.cxu)
-				for _, p in u.parts do shiftOf[p] = u.s end
+				sL = sh(u.cxu); sR = sL
 			end
-		elseif k == "store" then u.s = -cutBefore(bands, u.cxu); for _, p in u.parts do shiftOf[p] = u.s end
-		elseif k == "fix0" then u.s = 0
-		elseif k == "fixR" then u.s = -(wE + wX); for _, p in u.parts do shiftOf[p] = u.s end
-		elseif k == "soft" or k == "point" then
-			u.s = Wf(u.cxu) - u.cxu
-			for _, p in u.parts do shiftOf[p] = u.s end
+			local cand = {}
+			for o = 0, MOVE_MAX do
+				cand[#cand + 1] = sL - o
+				if o > 0 or math.abs(sR - sL) > 0.01 then cand[#cand + 1] = sR + o end
+			end
+			local chosen
+			for _, s in cand do
+				if u.e[1] + s >= zmin and u.e[2] + s <= zmax and #conflictsFor(u, s, MV_GAP, false) == 0 then chosen = s break end
+			end
+			if not chosen and u.landmark then
+				local bestS, bestW, bestList
+				for _, s in cand do
+					if u.e[1] + s >= zmin and u.e[2] + s <= zmax then
+						local cl = conflictsFor(u, s, MV_GAP, false)
+						local w, okc = 0, true
+						for _, en in cl do
+							local cu = en.u
+							if cu.keep or cu.landmark or cu.kind ~= "rigid" then okc = false break end
+							w += cu.w
+						end
+						if okc and (not bestW or w < bestW) then bestS, bestW, bestList = s, w, cl end
+					end
+				end
+				if bestS then
+					for _, en in bestList do removeUnit(en.u, "gene un grand repere deplace") end
+					chosen = bestS
+				end
+			end
+			if chosen then
+				setShift(u, chosen); addEntry(u, chosen)
+				relocUnits[#relocUnits + 1] = u
+			else
+				if u.landmark then
+					lostLandmarkList[#lostLandmarkList + 1] = u
+					removeUnit(u, "repere sans place")
+				else
+					removeUnit(u, u.hitBand and "bande" or "heurte")
+				end
+			end
+		end
+	end
+	-- 4. soft, points, sols
+	for _, u in units do
+		local k = u.kind
+		if k == "soft" or k == "point" then
+			setShift(u, Wf(u.cxu) - u.cxu)
 		elseif k == "cont" then
 			local p = u.inst
 			local nx0, nx1 = Wf(u.xa), Wf(u.xb)
@@ -558,7 +807,7 @@ if not noBands then
 		end
 	end
 end
--- liste de ce qui est retire (nom, nombre)
+-- liste de ce qui est retire et de ce qui est deplace (nom, nombre)
 local agg, aggOrder = {}, {}
 for _, u in removedUnits do
 	local s = nameStem(u)
@@ -567,15 +816,30 @@ for _, u in removedUnits do
 	a2.n += 1; a2.parts += #u.parts
 end
 table.sort(aggOrder, function(p1, p2) return agg[p1].parts > agg[p2].parts end)
+local aggR, aggROrder, relocParts = {}, {}, 0
+for _, u in relocUnits do
+ if not u.removedWhy then
+	local s = nameStem(u)
+	local a2 = aggR[s]
+	if not a2 then a2 = { n = 0, parts = 0, lm = false }; aggR[s] = a2; aggROrder[#aggROrder + 1] = s end
+	a2.n += 1; a2.parts += #u.parts
+	if u.landmark then a2.lm = true end
+	relocParts += #u.parts
+ end
+end
+table.sort(aggROrder, function(p1, p2) return aggR[p1].parts > aggR[p2].parts end)
 local frac = totalDecorParts > 0 and removedParts / totalDecorParts or 0
-note(("5. plan : %d decor(s) retire(s) (%d pieces sur %d de decor, %.0f %%) ; %d pieces de sol ou de mur coupees (rejointes), %d reduites a rien."):format(#removedUnits, removedParts, totalDecorParts, frac * 100, cutN, cutGone))
+note(("5. plan : %d decor(s) deplace(s) (%d pieces), %d decor(s) retire(s) (%d pieces sur %d de decor, %.0f %%) ; %d pieces de sol ou de mur coupees (rejointes), %d reduites a rien."):format(#relocUnits, relocParts, #removedUnits, removedParts, totalDecorParts, frac * 100, cutN, cutGone))
+for i, s in aggROrder do
+	if i <= 25 then note(("      deplace : %s x %d (%d pieces)%s"):format(s, aggR[s].n, aggR[s].parts, aggR[s].lm and " [grand repere]" or "")) end
+end
 for i, s in aggOrder do
 	if i <= 25 then note(("      retire : %s x %d (%d pieces)"):format(s, agg[s].n, agg[s].parts)) end
 end
-if #aggOrder > 25 then note(("      ... et %d autres noms"):format(#aggOrder - 25)) end
+if #aggOrder > 25 then note(("      ... et %d autres noms retires"):format(#aggOrder - 25)) end
+for _, u in lostLandmarkList do note(("      GRAND REPERE SANS PLACE : %s (%d pieces, x %s a %s)"):format(nameStem(u), #u.parts, f1(u.xa), f1(u.xb))) end
 
-local lostLandmarks = 0
-for _, u in removedUnits do if u.landmark then lostLandmarks += 1 end end
+local lostLandmarks = #lostLandmarkList
 -- boites apres
 local after = {}
 local moved = {}
@@ -781,9 +1045,9 @@ end
 
 -- ---------------------------------------------------------------- 7. decision
 local refus = {}
-if noBands then refus[#refus + 1] = "aucune bande possible (plage trop etroite ou occupee par un repere)" end
+if noBands then refus[#refus + 1] = "aucun plan de bandes possible (voir les essais)" end
 if frac > MAX_REMOVED_FRAC and not ALLOW_HEAVY then refus[#refus + 1] = ("%.0f %% du decor retire (plus de %.0f %%, ALLOW_HEAVY = false)"):format(frac * 100, MAX_REMOVED_FRAC * 100) end
-if lostLandmarks > 0 and not ALLOW_LANDMARK_LOSS then refus[#refus + 1] = ("%d grand(s) repere(s) retire(s)"):format(lostLandmarks) end
+if lostLandmarks > 0 and not ALLOW_LANDMARK_LOSS then refus[#refus + 1] = ("%d grand(s) repere(s) sans place (ALLOW_LANDMARK_LOSS = false)"):format(lostLandmarks) end
 if tears > 0 and not ALLOW_TEARS then refus[#refus + 1] = ("%d piece(s) a cheval (ALLOW_TEARS = false)"):format(tears) end
 if newOv > 0 and not ALLOW_NEW_OVERLAPS then refus[#refus + 1] = ("%d chevauchement(s) nouveau(x) (ALLOW_NEW_OVERLAPS = false)"):format(newOv) end
 if frontNew > 0 then refus[#refus + 1] = ("%d piece(s) nouvelle(s) devant une vitre"):format(frontNew) end
@@ -844,6 +1108,11 @@ zf:SetAttribute("Map033_B1old", B1)
 zf:SetAttribute("Map033_RetraitAvant", wE)
 zf:SetAttribute("Map033_RetraitApres", wX)
 zf:SetAttribute("Map033_Retires", table.concat(removedNames, ", "))
+do
+	local rn = {}
+	for _, sname in aggROrder do rn[#rn + 1] = ("%s x%d"):format(sname, aggR[sname].n) end
+	zf:SetAttribute("Map033_Deplaces", table.concat(rn, ", "))
+end
 CS:SetWaypoint(("MAP033 z%d apres"):format(N))
 note(("   %d unites glissees, %d pieces coupees et rejointes, %d decors retires (%d pieces de sol ou de mur supprimees)."):format(nShift, nResize, nRem, nDel))
 
