@@ -35,7 +35,7 @@ En cas de doute, le doc partagé gagne (section 0, puis journal). Ne jamais inve
 
 ## Chaque session, et les tests en jeu
 
-- **Début de session, pour les deux** : `git pull`, puis `bash tools/liaison-sommaire.sh` (une ligne par demande ; mode d'emploi en tête de la liaison) ; lire en entier seulement les lignes utiles (la liaison dépasse 500 Ko) ; dire à la personne ce qui l'attend et ce qui a changé. Demandes fermées : [docs/Liaison-Historique.md](docs/Liaison-Historique.md). Qui est qui : `git config user.name` = `Ironix` ou `Clement`.
+- **Début de session, pour les deux** : `git pull`, puis `bash tools/liaison-sommaire.sh` (une ligne par demande ; mode d'emploi en tête de la liaison), puis `bash tools/inventaire-skills.sh` (silencieux sans changement ; un skill, agent ou plugin ajouté, modifié ou retiré → skill `integration-skills`) ; lire en entier seulement les lignes utiles (la liaison dépasse 500 Ko) ; dire à la personne ce qui l'attend et ce qui a changé. Demandes fermées : [docs/Liaison-Historique.md](docs/Liaison-Historique.md). Qui est qui : `git config user.name` = `Ironix` ou `Clement`.
 - Ce que l'autre doit faire, livrer ou savoir s'écrit dans la liaison et se pousse dans le même tour.
 - **Côté code, depuis le 28/11** : un seul chef code. Ses règles (demandes groupées, V1 choisie par Cantin, bancs fiables, plus d'essais automatiques dans le LAB depuis le 01/12 ; tests et Play : ci-dessous) et son point de reprise : section 0 de [docs/claude/passation-chef-code-2026-11-28.md](docs/claude/passation-chef-code-2026-11-28.md).
 - **Tests en jeu, pour les deux** : une seule liste, « Tests à faire » de la liaison (lignes `- T-0NN`), affichée à la fin du sommaire.
@@ -165,6 +165,7 @@ Une ressource principale par situation ; plusieurs seulement si la tâche est co
 | Retour de joueur ou de testeur | skill `retours-testeurs`, puis `debugging` |
 | Session difficile | rétrospective, sur demande seulement |
 | Agent à lancer | agent du projet (`.claude/agents/`) si sa mission correspond, sinon `general-purpose` |
+| Skill, agent ou plugin nouveau, modifié ou retiré | skill `integration-skills` |
 
 Outils : MCP Roblox Studio et MCP Blender (si connectés) ; Meshy (brouillon 3D, payant : toujours demander avant) ; [catalogue de skills game-dev](https://github.com/gamedev-skills/awesome-gamedev-agent-skills) (Cantin et Clément, 10/12) pour un avis spécialisé Roblox ou game design, fiche choisie selon le problème (`roblox-ui`, `game-ai`…), conseils adaptés au jeu et à Luau.
 
