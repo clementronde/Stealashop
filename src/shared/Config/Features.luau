@@ -2483,6 +2483,12 @@ local Features = {
 	ShopGlassExitThrough = true,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ShopGlassExitThroughDev = true,
+	-- L-770 g (12/12) : dans le couloir, « GUARDS SLEEP 60s » (SleepButton, Config/Boosts, Ready = false) s'affichait sous « x2 SPEED »
+	-- au même endroit. true : un bouton en situation (HudMenuController) dont le boost n'est pas prêt (Ready faux ou Id ≤ 0) reste
+	-- caché même quand sa règle est vraie ; false : exactement comme avant. Interrupteur PROD (partout) : true (DEV = PROD).
+	BoostButtonReadyOnly = true,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	BoostButtonReadyOnlyDev = true,
 }
 
 export type Features = typeof(Features)
