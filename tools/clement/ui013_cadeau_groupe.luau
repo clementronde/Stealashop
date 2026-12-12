@@ -8,7 +8,7 @@
 -- change dans UI_Rewards : DailyPage, PlaytimePage, leurs onglets, l'en-tête et la croix restent tels quels.
 --
 -- Boutons : seulement des clones de boutons validés du HUD (UI_HUD.LeftRail) : ClaimButton = clone du vert (RobuxShopButton,
--- texte « CLAIM », icône du cadeau), JoinButton = clone du bleu (IndexButton, texte « JOIN »). Aucun bouton inventé.
+-- texte « CLAIM », icône du cadeau), JoinButton et LikeButton = clones du bleu (IndexButton, textes « JOIN » et « LIKE »). Aucun bouton inventé.
 -- Seuls le texte (Label et LabelShadow) et l'image de Icon changent.
 --
 -- Deux phases rejouables, par la constante STYLED :
@@ -23,12 +23,15 @@
 --   UI_Rewards.Root.Window.GiftPage (Frame, caché par défaut ; le code l'affiche avec son onglet)
 --     GiftTitle (TextLabel « FREE GIFT ») ; GiftIcon (ImageLabel) ; RewardLabel (TextLabel : le gain, écrit par le code) ;
 --     RewardNote (TextLabel « ONE TIME ONLY »)
---     LikeCard (Frame) : Title, Hint, LikeIcon, OptionalLabel (aucune coche : le like ne se vérifie pas)
---     GroupCard (Frame) : Title, GroupName (TextLabel, nom du groupe écrit par le code), GroupIcon,
+--     LikeCard (Frame, étape 1, obligatoire) : Title, Hint, LikeIcon,
+--       LikeButton (clone du bleu ; au toucher le code note « a touché LIKE », côté serveur, une seule fois),
+--       LikedLabel (« LIKED! », caché), Check (coche verte, cachée). Un like ne se vérifie pas : seul le toucher est noté.
+--     GroupCard (Frame, étape 2) : Title, GroupName (TextLabel, nom du groupe écrit par le code), GroupIcon,
 --       JoinButton (clone du bleu ; ouvre l'invitation de Roblox pour le groupe), JoinedLabel (« JOINED! », caché),
---       Check (ImageLabel ou Frame coche verte, caché)
---     ClaimHint (TextLabel : « JOIN THE GROUP TO CLAIM! » / « READY TO CLAIM! » / « CLAIMED! »)
---     ClaimButton (clone du vert) ; ClaimButton.DisabledShade (Frame noir 55 %, visible = bouton grisé, cliquable pour rien)
+--       Check (coche verte, cachée)
+--     ClaimHint (TextLabel : « DO THE 2 STEPS TO CLAIM! » / « READY TO CLAIM! » / « CLAIMED! »)
+--     ClaimButton (clone du vert) ; ClaimButton.DisabledShade (Frame noir 55 %, visible = bouton grisé : tant que les DEUX
+--       étapes ne sont pas cochées)
 --     ClaimedPill (Frame « CLAIMED », caché ; remplace ClaimButton quand le cadeau est pris)
 --
 -- DRY_RUN = true : rien n'est écrit, le script dit ce qu'il ferait. Aucun script laissé dans l'UI.
@@ -273,12 +276,28 @@ local like = card("LikeCard", 410, Color3.fromRGB(77, 163, 255), Color3.fromRGB(
 local group = card("GroupCard", 797, Color3.fromRGB(213, 139, 242), Color3.fromRGB(116, 36, 176))
 
 text("Title", like, "LIKE THE GAME", 10, 140, 350, 48, { max = 32, stroke = 0.11, z = 6 }, CW, CH)
-text("Hint", like, "TAP THE THUMBS-UP ON THE GAME PAGE", 20, 200, 330, 110, { max = 28, stroke = 0.1, z = 6 }, CW, CH)
+text("Hint", like, "HIT THE THUMBS-UP ON THE GAME PAGE", 20, 200, 330, 80, { max = 28, stroke = 0.1, z = 6 }, CW, CH)
 image("LikeIcon", like, 130, 20, 110, 110, "", CW, CH) -- pouce levé : image à poser (pas de Decal au dépôt), voir la maquette
-local pill = box("OptionalPill", like, 95, 366, 180, 44, Color3.fromRGB(10, 13, 21), CW, CH)
-pill.ZIndex = 5
-style(pill, { corner = 0.1, stroke = 0.06 })
-text("OptionalLabel", pill, "OPTIONAL", 0, 0, 180, 44, { max = 28, stroke = 0.08, color = Color3.fromRGB(255, 217, 28), z = 6 }, 180, 44)
+-- Étape 1 obligatoire (Clément, 12/12 : « Pas optionnal de like ») : LikeButton (clone du bleu validé) puis LIKED! + coche.
+local likeButton = cloneButton(blueSrc, "LikeButton", like, "LIKE", "UI_Icon_Invite", 25, 290, 330, 102)
+do
+	local p, s = place(25, 290, 330, 102, CW, CH)
+	likeButton.Position = p
+	likeButton.Size = s
+	likeButton.ZIndex = 6
+	-- pas de Decal de pouce au dépôt : l'icône du clone est celle de LikeIcon (même image à poser), sinon vide
+	local icon = likeButton:FindFirstChild("Icon", true)
+	if icon and icon:IsA("ImageLabel") then
+		icon.Image = ""
+	end
+end
+local liked = text("LikedLabel", like, "LIKED!", 15, 290, 340, 80, { title = true, max = 64, stroke = 0.1, top = Color3.fromRGB(184, 255, 106), bottom = Color3.fromRGB(43, 224, 0), z = 6 }, CW, CH)
+liked.Visible = false
+local likeCheck = box("Check", like, 305, -22, 80, 80, Color3.fromRGB(72, 255, 20), CW, CH)
+likeCheck.ZIndex = 8
+likeCheck.Visible = false
+style(likeCheck, { corner = 0.5, stroke = 0.06 })
+text("CheckMark", likeCheck, "✓", 0, 0, 80, 80, { max = 60, stroke = 0.1, z = 9 }, 80, 80)
 
 text("Title", group, "JOIN THE GROUP", 10, 140, 350, 48, { max = 32, stroke = 0.11, z = 6 }, CW, CH)
 text("GroupName", group, "ROUNDSTONE STUDIO", 20, 200, 330, 70, { max = 28, stroke = 0.1, z = 6 }, CW, CH)
@@ -300,15 +319,10 @@ check.Visible = false
 style(check, { corner = 0.5, stroke = 0.06 })
 text("CheckMark", check, "✓", 0, 0, 80, 80, { max = 60, stroke = 0.1, z = 9 }, 80, 80)
 
-for _, c in { like, group } do
-	local badge = box("Step", c, -18, -18, 72, 72, Color3.fromRGB(255, 255, 255), CW, CH)
-	badge.ZIndex = 8
-	style(badge, { corner = 0.5, stroke = 0.07 })
-	text("StepNumber", badge, if c == like then "1" else "2", 0, 0, 72, 72, { title = true, max = 44, stroke = 0, color = Color3.fromRGB(27, 27, 36), z = 9 }, 72, 72)
-end
+-- Pas de pastilles « 1 » et « 2 » (Clément, 12/12 : « revoit les numéros ») : l'ordre se lit de gauche à droite.
 
 -- Pied : indice, bouton CLAIM (clone du vert) et pastille CLAIMED
-text("ClaimHint", page, "JOIN THE GROUP TO CLAIM!", 20, 500, 380, 80, { max = 30, stroke = 0.11, color = Color3.fromRGB(255, 217, 28) })
+text("ClaimHint", page, "DO THE 2 STEPS TO CLAIM!", 20, 500, 380, 80, { max = 30, stroke = 0.11, color = Color3.fromRGB(255, 217, 28) })
 local claim = cloneButton(greenSrc, "ClaimButton", page, "CLAIM", "UI_Icon_Gift", 640, 490, 360, 112)
 claim.ZIndex = 3
 local shade = make("Frame", "DisabledShade", claim, {

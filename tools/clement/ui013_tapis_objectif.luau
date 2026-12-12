@@ -1,36 +1,34 @@
 --!nonstrict
 -- ui013_tapis_objectif.luau (UI-013, demande de Clément du 12/12 : « un UI sur le tapis pour dire la valeur de speed à
--- atteindre pour aller à la prochaine zone »). À lancer en Edit par l'exécutant Studio, dans le LAB (ou le DEV), jamais le
--- TEST. NON LANCÉ à l'écriture de ce fichier.
+-- atteindre pour aller à la prochaine zone » ; 2e retour : « pourquoi autant d'info ? » -> version épurée). À lancer en Edit
+-- par l'exécutant Studio, dans le LAB (ou le DEV), jamais le TEST. NON LANCÉ à l'écriture de ce fichier.
 --
--- Crée le billboard modèle `BB_TreadmillGoal` dans ReplicatedStorage/Assets/UI (contrat : un BillboardGui par nom, copié par le
--- code d'Ironix sur le tapis du joueur ; jamais posé dans le Workspace). Maquette Figma « Steal a Shop — UI », page Actuel,
--- section « UI-013 » (BB_TreadmillGoal : en cours / toutes les zones ouvertes).
+-- Crée le billboard modèle `BB_TreadmillGoal` dans ReplicatedStorage/Assets/UI (un BillboardGui par nom, copié par le code
+-- d'Ironix sur le tapis du joueur ; jamais posé dans le Workspace). Maquette Figma « Steal a Shop — UI », page Actuel, section
+-- « UI-013 » : variante A (bandeau) et variante B (sans bandeau), chacune « en cours » / « toutes les zones ouvertes ».
+-- Une seule chose à lire : la vitesse à atteindre, en gros. Pas de nom de zone, pas de chaussure, pas de badge, pas de texte
+-- dans la barre.
 --
--- Deux phases rejouables, par la constante STYLED :
---   STYLED = false : version GRISE, les bons noms et la bonne hiérarchie, aucun style (rectangles gris, texte par défaut).
---   STYLED = true  : habillage (fond noir bleuté, bandeau bleu en relief, gros mot en dégradé, barre verte, Luckiest Guy
---                    pour le titre, Montserrat Black (GothamBlack) pour le reste), SANS changer un seul nom.
--- Le script détruit puis recrée BB_TreadmillGoal à chaque lancement (sauvegarde de l'ancien s'il existe).
+-- Constantes :
+--   VARIANT = "A" ou "B" (celle que Clément choisit ; la B n'a ni BandNext ni BandOpen).
+--   STYLED  = false : version GRISE, les bons noms, aucun style ; true : habillage, SANS changer un nom.
+--   DRY_RUN = true : rien n'est écrit, le script dit ce qu'il ferait.
+-- Le script détruit puis recrée BB_TreadmillGoal à chaque lancement (sauvegarde de l'ancien s'il existe). Rejouable.
 --
--- Noms lus par le code (contrat proposé ; l'écran d'Ironix écrit seulement Text, Size.X.Scale de Fill et Visible) :
---   BB_TreadmillGoal (BillboardGui, 260 × 114 px, MaxDistance 60, AlwaysOnTop false)
---     BandNext  (Frame)    bandeau bleu « prochaine zone » ; visible quand une zone reste à ouvrir
---     BandOpen  (Frame)    bandeau or « tout est ouvert » ; caché par défaut
---     Title     (TextLabel) « NEXT ZONE » ou « ALL ZONES OPEN »
---     ZoneBadge (Frame)    pastille avec le numéro de la zone visée (facultative) ; ZoneBadge.Number (TextLabel)
---     Panel     (Frame)
---       ZoneName  (TextLabel)  nom de la zone visée (Zones[n].Theme en capitales)
---       SpeedIcon (ImageLabel) icône Speed, jamais écrite
---       Goal      (TextLabel)  « 3K SPEED » ; tout ouvert : « NEW ZONE »
---       Progress  (Frame)      piste de la barre
---         Fill      (Frame)    Size = {ratio, 0},{1, 0} avec ratio = vitesse du joueur / vitesse requise, entre 0 et 1
---         Label     (TextLabel) « 1.2K / 3K »
---       Hint      (TextLabel)  tout ouvert seulement : « IN 2d 04h » (compte à rebours de la prochaine zone) ou « SOON » ; caché sinon
---
--- DRY_RUN = true : rien n'est écrit, le script dit ce qu'il ferait. Aucun script laissé dans l'UI.
+-- Noms lus par le code (l'écran d'Ironix écrit seulement Text, Size de Fill et Visible) :
+--   BB_TreadmillGoal (BillboardGui, 240 × 98 px (A) ou 240 × 92 px (B), MaxDistance 60, AlwaysOnTop false)
+--     BandNext (Frame, variante A seulement) bandeau bleu ; visible quand une zone reste à ouvrir
+--     BandOpen (Frame, variante A seulement) bandeau or ; caché par défaut, visible quand tout est ouvert
+--     Title    (TextLabel) « NEXT ZONE » ou « ALL ZONES OPEN »
+--     Panel    (Frame)
+--       Goal     (TextLabel) « 3K SPEED » ; tout ouvert : « NEW ZONE »
+--       Progress (Frame)     piste de la barre (sans texte) ; caché quand tout est ouvert
+--         Fill     (Frame)     Size = {ratio, 0},{1, 0}, ratio = vitesse du joueur / vitesse requise, entre 0 et 1
+--       Hint     (TextLabel) caché par défaut ; tout ouvert : « IN 2d 04h » (compte à rebours) ou « SOON »
+-- Aucun script laissé dans l'UI.
 
 local DRY_RUN = true
+local VARIANT = "A"
 local STYLED = true
 
 local DEV_PLACE_ID = 131580149465482
@@ -47,24 +45,14 @@ assert(
 	game.PlaceId == DEV_PLACE_ID or game.PlaceId == LAB_PLACE_ID,
 	`ui013_tapis_objectif : place {game.PlaceId} refusée (seulement le DEV {DEV_PLACE_ID} ou le LAB {LAB_PLACE_ID}).`
 )
+assert(VARIANT == "A" or VARIANT == "B", "ui013_tapis_objectif : VARIANT doit valoir \"A\" ou \"B\".")
 
 local assets = ReplicatedStorage:FindFirstChild("Assets")
 local uiFolder = assets and assets:FindFirstChild("UI")
 assert(uiFolder, "ui013_tapis_objectif : ReplicatedStorage/Assets/UI introuvable.")
 
--- Icône Speed : le Decal de Assets/Icons (nom donné par la page « _Icônes importées » de Figma), vide s'il n'existe pas.
-local function decalImage(decalName)
-	local icons = assets:FindFirstChild("Icons")
-	local decal = icons and icons:FindFirstChild(decalName)
-	if decal and decal:IsA("Decal") then
-		return decal.Texture
-	end
-	warn(`[UI-013] Decal {decalName} introuvable dans Assets/Icons : image laissée vide.`)
-	return ""
-end
-
 local existing = uiFolder:FindFirstChild(NAME)
-print(`[UI-013] {if DRY_RUN then "DRY_RUN, rien n'est écrit" else "écriture"} ; phase {if STYLED then "habillée" else "grise"} ; {if existing then "BB_TreadmillGoal existe (sera sauvegardé puis recréé)" else "BB_TreadmillGoal à créer"}`)
+print(`[UI-013] {if DRY_RUN then "DRY_RUN, rien n'est écrit" else "écriture"} ; variante {VARIANT} ; phase {if STYLED then "habillée" else "grise"} ; {if existing then "BB_TreadmillGoal existe (sauvegardé puis recréé)" else "BB_TreadmillGoal à créer"}`)
 if DRY_RUN then
 	return
 end
@@ -77,13 +65,13 @@ if existing then
 	copy.Name = `{os.date("!%Y-%m-%d")}_{BACKUP_TAG}`
 	local old = backups:FindFirstChild(copy.Name)
 	if old then
-		old:Destroy() -- une seule sauvegarde par jour : la première reste utile, mais on ne garde pas de doublon de même nom
+		old:Destroy()
 	end
 	copy.Parent = backups
 	existing:Destroy()
 end
 
--- Aides de construction ---------------------------------------------------------------------------------------------
+-- Aides ---------------------------------------------------------------------------------------------------------------
 local function make(className, name, parent, props)
 	local inst = Instance.new(className)
 	inst.Name = name
@@ -94,18 +82,38 @@ local function make(className, name, parent, props)
 	return inst
 end
 
-local function frame(name, parent, pos, size, color)
+local function frame(name, parent, pos, size, color, z)
 	return make("Frame", name, parent, {
 		Position = pos,
 		Size = size,
 		BackgroundColor3 = color or Color3.fromRGB(160, 160, 160),
 		BorderSizePixel = 0,
 		BackgroundTransparency = if STYLED then 0 else 0.3,
+		ZIndex = z or 1,
 	})
 end
 
+local function look(parent, o)
+	if not STYLED then
+		return
+	end
+	if o.corner then
+		make("UICorner", "UICorner", parent, { CornerRadius = UDim.new(o.corner, 0) })
+	end
+	if o.top then
+		make("UIGradient", "UIGradient", parent, { Color = ColorSequence.new(o.top, o.bottom), Rotation = 90 })
+	end
+	if o.stroke then
+		make("UIStroke", "UIStroke", parent, {
+			Color = o.strokeColor or Color3.fromRGB(0, 0, 0),
+			Thickness = o.stroke,
+			StrokeSizingMode = Enum.StrokeSizingMode.ScaledSize,
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		})
+	end
+end
+
 local function label(name, parent, text, pos, size, o)
-	o = o or {}
 	local t = make("TextLabel", name, parent, {
 		Position = pos,
 		Size = size,
@@ -118,120 +126,75 @@ local function label(name, parent, text, pos, size, o)
 		TextYAlignment = Enum.TextYAlignment.Center,
 		ZIndex = o.z or 5,
 	})
-	make("UITextSizeConstraint", "UITextSizeConstraint", t, { MinTextSize = 11, MaxTextSize = o.max or 60 })
+	make("UITextSizeConstraint", "UITextSizeConstraint", t, { MinTextSize = 11, MaxTextSize = o.max })
 	if STYLED then
 		t.Font = if o.title then Enum.Font.LuckiestGuy else Enum.Font.GothamBlack
-		local stroke = make("UIStroke", "UIStroke", t, {
+		make("UIStroke", "UIStroke", t, {
 			Color = o.strokeColor or Color3.fromRGB(0, 0, 0),
-			Thickness = o.stroke or 0.09,
+			Thickness = o.stroke,
 			StrokeSizingMode = Enum.StrokeSizingMode.ScaledSize,
 			ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual,
 			LineJoinMode = Enum.LineJoinMode.Round,
 		})
-		if o.gradient then
-			make("UIGradient", "UIGradient", t, { Color = o.gradient, Rotation = 90 })
+		if o.top then
+			make("UIGradient", "UIGradient", t, { Color = ColorSequence.new(o.top, o.bottom), Rotation = 90 })
 		end
 	end
 	return t
 end
 
-local function gradient(parent, top, bottom)
-	if STYLED then
-		make("UIGradient", "UIGradient", parent, { Color = ColorSequence.new(top, bottom), Rotation = 90 })
-	end
-end
-
-local function corner(parent, scale)
-	if STYLED then
-		make("UICorner", "UICorner", parent, { CornerRadius = UDim.new(scale, 0) })
-	end
-end
-
-local function outline(parent, thickness, color)
-	if STYLED then
-		make("UIStroke", "UIStroke", parent, {
-			Color = color or Color3.fromRGB(0, 0, 0),
-			Thickness = thickness,
-			StrokeSizingMode = Enum.StrokeSizingMode.ScaledSize,
-			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-		})
-	end
-end
-
--- Billboard (260 × 114 px comme la maquette ; Cantin pose Adornee, StudsOffset et la copie par joueur) -----------------
+-- Billboard : mêmes proportions que la maquette (240 × 98 ou 240 × 92 px) ------------------------------------------------
+local W = 240
+local H = if VARIANT == "A" then 98 else 92
 local bb = make("BillboardGui", NAME, uiFolder, {
-	Size = UDim2.fromOffset(260, 114),
+	Size = UDim2.fromOffset(W, H),
 	AlwaysOnTop = false,
 	MaxDistance = 60,
 	LightInfluence = 0,
 	ResetOnSpawn = false,
 	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 })
-
-local W, H = 260, 114
-local function px(x, y, w, h)
-	return UDim2.fromScale(x / W, y / H), UDim2.fromScale(w / W, h / H)
+local function at(x, y, w, h, parentW, parentH)
+	return UDim2.fromScale(x / parentW, y / parentH), UDim2.fromScale(w / parentW, h / parentH)
 end
 
--- Panneau
-do
-	local p, s = px(0, 22, 260, 92)
-	local panel = frame("Panel", bb, p, s, Color3.fromRGB(14, 18, 28))
-	panel.ZIndex = 1
-	gradient(panel, Color3.fromRGB(27, 34, 51), Color3.fromRGB(10, 13, 21))
-	corner(panel, 0.07)
-	outline(panel, 0.04)
+local LIME_TOP, LIME_BOTTOM = Color3.fromRGB(255, 241, 118), Color3.fromRGB(124, 255, 26)
+local panelY = if VARIANT == "A" then 22 else 0
+local panelH = H - panelY
+local panelPos, panelSize = at(0, panelY, W, panelH, W, H)
+local panel = frame("Panel", bb, panelPos, panelSize, Color3.fromRGB(14, 18, 28), 1)
+look(panel, { corner = 0.08, top = if VARIANT == "A" then Color3.fromRGB(27, 34, 51) else Color3.fromRGB(34, 43, 64), bottom = Color3.fromRGB(10, 13, 21), stroke = 0.04 })
 
-	local zp, zs = px(4, 14, 252, 18)
-	label("ZoneName", panel, "PIRATE PORT", UDim2.fromScale(zp.X.Scale, 14 / 92), UDim2.fromScale(zs.X.Scale, 18 / 92), { max = 16, stroke = 0.1 })
-	local ip = make("ImageLabel", "SpeedIcon", panel, {
-		Position = UDim2.fromScale(12 / W, 30 / 92),
-		Size = UDim2.fromScale(34 / W, 34 / 92),
-		BackgroundTransparency = 1,
-		Image = if STYLED then decalImage("UI_Icon_Speed") else "",
-		ScaleType = Enum.ScaleType.Fit,
-		ZIndex = 5,
-	})
-	make("UIAspectRatioConstraint", "UIAspectRatioConstraint", ip, { AspectRatio = 1 })
-	local gold = ColorSequence.new(Color3.fromRGB(255, 241, 118), Color3.fromRGB(124, 255, 26))
-	label("Goal", panel, "3K SPEED", UDim2.fromScale(50 / W, 30 / 92), UDim2.fromScale(200 / W, 34 / 92), { max = 30, stroke = 0.12, gradient = gold })
-	local track = frame("Progress", panel, UDim2.fromScale(14 / W, 66 / 92), UDim2.fromScale(232 / W, 20 / 92), Color3.fromRGB(5, 7, 12))
-	track.ZIndex = 3
-	corner(track, 0.2)
-	outline(track, 0.12)
-	local fill = frame("Fill", track, UDim2.fromScale(0, 0), UDim2.fromScale(0.4, 1), Color3.fromRGB(72, 255, 20))
-	fill.ZIndex = 4
-	gradient(fill, Color3.fromRGB(154, 255, 9), Color3.fromRGB(72, 255, 20))
-	corner(fill, 0.2)
-	label("Label", track, "1.2K / 3K", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), { max = 14, stroke = 0.12, z = 6 })
-	local hint = label("Hint", panel, "IN 2d 04h", UDim2.fromScale(50 / W, 56 / 92), UDim2.fromScale(200 / W, 20 / 92), { max = 16, stroke = 0.1 })
-	hint.Visible = false
+if VARIANT == "A" then
+	local bp, bs = at(-6, 0, 252, 32, W, H)
+	local bandNext = frame("BandNext", bb, bp, bs, Color3.fromRGB(98, 177, 232), 2)
+	look(bandNext, { corner = 0.12, top = Color3.fromRGB(165, 216, 253), bottom = Color3.fromRGB(98, 177, 232), stroke = 0.09 })
+	local bandOpen = frame("BandOpen", bb, bp, bs, Color3.fromRGB(255, 194, 28), 2)
+	bandOpen.Visible = false
+	look(bandOpen, { corner = 0.12, top = Color3.fromRGB(255, 233, 138), bottom = Color3.fromRGB(255, 194, 28), stroke = 0.09 })
+	local tp, ts = at(-6, 2, 252, 28, W, H)
+	label("Title", bb, "NEXT ZONE", tp, ts, { title = true, max = 24, stroke = 0.14, strokeColor = Color3.fromRGB(27, 27, 36), z = 6 })
+	local gp, gs = at(6, 12, 228, 36, W, panelH)
+	label("Goal", panel, "3K SPEED", gp, gs, { max = 34, stroke = 0.12, top = LIME_TOP, bottom = LIME_BOTTOM, z = 5 })
+else
+	local tp, ts = at(4, 6, 232, 18, W, H)
+	label("Title", bb, "NEXT ZONE", tp, ts, { max = 16, stroke = 0.14, color = Color3.fromRGB(165, 216, 253), z = 6 })
+	local gp, gs = at(4, 22, 232, 42, W, panelH)
+	label("Goal", panel, "3K SPEED", gp, gs, { max = 42, stroke = 0.13, top = LIME_TOP, bottom = LIME_BOTTOM, z = 5 })
 end
 
--- Bandeaux en relief (dépassent du panneau de 8 px de chaque côté), puis titre et pastille
-do
-	local bp, bs = px(-8, 0, 276, 32)
-	local bandNext = frame("BandNext", bb, bp, bs, Color3.fromRGB(98, 177, 232))
-	bandNext.ZIndex = 2
-	gradient(bandNext, Color3.fromRGB(165, 216, 253), Color3.fromRGB(98, 177, 232))
-	corner(bandNext, 0.12)
-	outline(bandNext, 0.1)
-	local open = frame("BandOpen", bb, bp, bs, Color3.fromRGB(255, 194, 28))
-	open.ZIndex = 2
-	open.Visible = false
-	gradient(open, Color3.fromRGB(255, 233, 138), Color3.fromRGB(255, 194, 28))
-	corner(open, 0.12)
-	outline(open, 0.1)
+-- Barre de progression, sans texte
+local barY = if VARIANT == "A" then 52 else 68
+-- Variante A : le panneau commence à y = 22, la barre est à y = 52 dans le panneau (74 sur 98) ; variante B : y = 68.
+local trackPos, trackSize = at(14, barY, 212, 14, W, panelH)
+local track = frame("Progress", panel, trackPos, trackSize, Color3.fromRGB(5, 7, 12), 3)
+look(track, { corner = 0.25, stroke = 0.2 })
+local fill = frame("Fill", track, UDim2.fromScale(0, 0), UDim2.fromScale(0.4, 1), Color3.fromRGB(72, 255, 20), 4)
+look(fill, { corner = 0.25, top = Color3.fromRGB(154, 255, 9), bottom = Color3.fromRGB(72, 255, 20) })
 
-	label("Title", bb, "NEXT ZONE", UDim2.fromScale(0.12, 2 / H), UDim2.fromScale(0.76, 28 / H), { title = true, max = 24, stroke = 0.14, strokeColor = Color3.fromRGB(27, 27, 36), z = 6 })
+-- Indice (tout ouvert seulement)
+local hp, hs = at(6, barY - 2, 228, 18, W, panelH)
+local hint = label("Hint", panel, "IN 2d 04h", hp, hs, { max = 16, stroke = 0.12, z = 5 })
+hint.Visible = false
 
-	local zp, zs = px(-16, -8, 40, 44)
-	local badge = frame("ZoneBadge", bb, zp, zs, Color3.fromRGB(255, 255, 255))
-	badge.ZIndex = 7
-	gradient(badge, Color3.fromRGB(255, 255, 255), Color3.fromRGB(201, 214, 230))
-	corner(badge, 0.5) -- V0 : pastille ronde (la maquette montre un hexagone ; une image d'hexagone pourra la remplacer)
-	outline(badge, 0.08)
-	label("Number", badge, "2", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), { title = true, max = 26, stroke = 0, color = Color3.fromRGB(27, 27, 36), z = 8 })
-end
-
-print(`[UI-013] {NAME} créé dans ReplicatedStorage/Assets/UI ({if STYLED then "habillé" else "gris"}).`)
+print(`[UI-013] {NAME} créé dans ReplicatedStorage/Assets/UI (variante {VARIANT}, {if STYLED then "habillé" else "gris"}).`)
