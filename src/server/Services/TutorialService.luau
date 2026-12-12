@@ -229,6 +229,7 @@
 --   TutorialService.GetStep(player) -> number    étape en cours, 0 sans tuto en cours
 --   TutorialService.IsActive(player) -> boolean  tuto en cours (résultats garantis possibles)
 --   TutorialService.Reset(player) -> boolean     STUDIO SEULEMENT, voir le crochet de test
+--   TutorialService.OnStepChanged(player, step, outcome)  L-811 : point d'accroche des changements d'étape (voir plus bas)
 
 local AnalyticsService = game:GetService("AnalyticsService")
 local CollectionService = game:GetService("CollectionService")
@@ -429,6 +430,14 @@ local GATE_REACH = 15
 
 local TutorialService = {}
 TutorialService.Priority = 200 -- après les services dont il remplace les accroches
+
+-- L-811 (Features.QuitAnalytics ; TelemetryService, Telemetry/Quit) : point d'accroche à chaque changement d'étape du tuto
+-- d'un joueur (step 0 = plus de tuto) ; outcome : Start (début ou reprise), Forward (en avant, par rang), Back (retour du
+-- braquage), Skip (Passer), End (fin par le jeu ou par le profil). Remplacé par TelemetryService ; sans yield ; une erreur
+-- est ignorée. Ne change rien au tuto.
+function TutorialService.OnStepChanged(_player: Player, _step: number, _outcome: string) end
+-- L-811 : vrai pendant le changement d'étape fait par Passer (onSkip), pour l'outcome Skip.
+TutorialService._Skipping = false
 
 local sessions: { [Player]: Session } = {}
 -- Étapes du funnel déjà envoyées (ou franchies d'après le profil), par nouveau joueur.
@@ -1259,6 +1268,7 @@ local function setStep(session: Session, data: Data, step: number, why: string)
 		logFunnel(session.player, FUNNEL_BOT_ESCAPE)
 	end
 	log(`{session.player.Name} : étape {previous} → {step} ({why})`)
+	pcall(TutorialService.OnStepChanged, session.player, step, if TutorialService._Skipping then "Skip" elseif rank(step) > rank(previous) then "Forward" else "Back") -- L-811
 end
 
 -- Fin du tuto (fini, passé) : plus rien pour ce joueur, tout est caché chez lui.
@@ -1274,6 +1284,7 @@ local function finish(session: Session, data: Data?, why: string)
 	player:SetAttribute(HINT_ATTRIBUTE, nil)
 	Net.Server.TutorialStep:Fire(player, 0)
 	log(`{player.Name} : tuto terminé à l'étape {session.step} ({why})`)
+	pcall(TutorialService.OnStepChanged, player, 0, if TutorialService._Skipping then "Skip" else "End") -- L-811
 end
 
 -- Vague 52 (L-163) : fin du tuto par le jeu. Done = true tout de suite (un départ pendant le message ne
@@ -1284,6 +1295,7 @@ local function endByGame(session: Session, data: Data, why: string)
 	session.outroWhy = why
 	log(`{session.player.Name} : fin du tuto à l'étape {session.step} ({why}), message ProtectShop`)
 	send(session, session.step, "ProtectShop", nil)
+	pcall(TutorialService.OnStepChanged, session.player, 0, if TutorialService._Skipping then "Skip" else "End") -- L-811
 end
 
 local function showShieldMessage(session: Session)
@@ -1767,6 +1779,7 @@ local function start(player: Player)
 	end
 	local session = newSession(player, step)
 	sessions[player] = session
+	pcall(TutorialService.OnStepChanged, player, step, "Start") -- L-811
 	evaluate(session)
 end
 
@@ -1985,7 +1998,9 @@ local function onSkip(player: Player)
 		return
 	end
 	if not Tutorial.SkipOneStep then
+		TutorialService._Skipping = true -- L-811 : outcome Skip
 		finish(session, data, "passé par le joueur")
+		TutorialService._Skipping = false
 		return
 	end
 	-- Vague 60 (a197, Cantin) : Passer saute UNE étape, dans l'ordre du jeu (voir l'en-tête, « Passer »).
@@ -2007,12 +2022,15 @@ local function onSkip(player: Player)
 		session.chaseSkipped = true
 	end
 	-- Étape 12 (13 demande l'objet du bot en main) et 13 (la dernière) : passer finit le tuto.
+	TutorialService._Skipping = true -- L-811 : outcome Skip (seulement l'étape passée, pas l'enchaînement de evaluate)
 	if nextStep == nil then
 		endByGame(session, data, `étape {step} passée par le joueur, dernière étape`)
+		TutorialService._Skipping = false
 		return
 	end
 	session.messageUntil = 0 -- un message de fin du bouclier en cours ne cache plus l'étape suivante
 	setStep(session, data, nextStep, `étape {step} passée par le joueur`)
+	TutorialService._Skipping = false
 	evaluate(session)
 end
 

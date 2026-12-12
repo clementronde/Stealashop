@@ -105,6 +105,11 @@
 --       valeur = temps de jeu cumulé (s, comme ZoneReached) ; champs Tool, Zone (plus haute de ZonesReached, 0 sans zone),
 --       Rebirths. Le prix reste dans la dépense d'économie Tool (même SKU) ; coupé : rien envoyé.
 --   Les entonnoirs sont dans FunnelService (Config/Funnels).
+--   L-811 (Clément 12/12, fiche ANA-001 ; Features.QuitAnalytics / QuitAnalyticsDev) : quand et pourquoi le joueur quitte,
+--       module Telemetry/Quit (son en-tête dit tout) : SessionEnd, QuitAfter, TutorialStepTime, FirstUnbox, ReturnVisit et le
+--       battement SessionPulse ; champs LastLeaveAt, LastMoment, LastPhase, FirstUnboxAt du profil. Branché ici : départ
+--       (DataService.OnProfileReleasing, Players.PlayerRemoving, game:BindToClose), zones du relevé (ZoneEnter), événement
+--       Rebirth (action Rebirth), étapes du tuto (TutorialService.OnStepChanged remplacé). Module absent (bancs) : rien.
 --
 -- Noms et champs : texte sans virgule, guillemet ni apostrophe, droits ou typographiques (Roblox refuse
 -- l'événement sinon, « Event field … is invalid », vu en Studio le 2026-11-07 pour le funnel). Au
@@ -128,6 +133,7 @@
 --       il ajoute un événement On…, branché ici.
 --   TelemetryService.LogEvent(player, key, fields?, value?) -> boolean
 --       key = clé de Telemetry.Events ; fields : jusqu'à 3 textes ; value : nombre (1 par défaut).
+--       L-811 : key « Rebirth » note aussi l'action Rebirth (Telemetry/Quit).
 --   TelemetryService.GetRefusalCount(player) -> number
 --       Vague 41 : demandes du joueur refusées par Net depuis son arrivée (0 si aucune).
 --   TelemetryService.GetPlaySeconds(player) -> number?
@@ -231,6 +237,15 @@ local MAX_ZONE: number = (function(): number
 		return #(require((Shared :: any).Config.Zones) :: any)
 	end)
 	return if ok and type(count) == "number" and count >= 6 then count else 6
+end)()
+-- L-811 (Features.QuitAnalytics) : module Telemetry/Quit s'il est là (bancs à liste de modules fixe : absent, rien).
+local Quit: any = (function(): any
+	local ok, result = pcall(function(): any
+		local folder = script.Parent:FindFirstChild("Telemetry")
+		local module = if folder then folder:FindFirstChild("Quit") else nil
+		return if module then (require :: any)(module) else nil
+	end)
+	return if ok and type(result) == "table" then result else nil
 end)()
 
 ------------------------------------------------------------------------------
@@ -806,10 +821,13 @@ local function checkZone(player: Player, points: { [number]: Vector3 })
 	end
 	local position = root.Position
 	local zone = zoneAt(position, points)
+	local okSafe, safe = pcall(GuardService.IsInSafeZone :: any, position) -- :: any : voir send
+	if Quit then -- L-811 : ZoneEnter (zone 0 : hub ou avant la 1re arche)
+		pcall(Quit.Zone, player, if okSafe and safe == true then 0 else zone)
+	end
 	if zone == 0 then
 		return
 	end
-	local okSafe, safe = pcall(GuardService.IsInSafeZone :: any, position) -- :: any : voir send
 	if okSafe and safe == true then
 		return -- dans le hub (une boutique peut être au-delà d'une arche le long de l'axe)
 	end
@@ -887,6 +905,89 @@ local function checkNames(): (number, { string })
 	return bad, custom
 end
 
+------------------------------------------------------------------------------
+-- L-811 : départ du joueur (Telemetry/Quit)
+------------------------------------------------------------------------------
+
+-- Features.QuitAnalytics, ou QuitAnalyticsDev dans le jeu DEV : lu à chaque envoi (Shared/LiveFeatures).
+local function quitOn(): boolean
+	return Features.QuitAnalytics == true or (Features.QuitAnalyticsDev == true and ProductIds.IsDev == true)
+end
+
+-- Module d'un service voisin s'il est là (bancs : absent = nil).
+local function sibling(name: string): any
+	local ok, result = pcall(function(): any
+		local module = script.Parent:FindFirstChild(name)
+		return if module then (require :: any)(module) else nil
+	end)
+	return if ok and type(result) == "table" then result else nil
+end
+
+-- Serveur en fermeture (ProfileStore.IsClosing, posé au début de son BindToClose) : LastAction Shutdown.
+local function serverClosing(): boolean
+	local ok, closing = pcall(function(): any
+		local packages = (script.Parent :: any).Parent:FindFirstChild("Packages")
+		local module = if packages then packages:FindFirstChild("ProfileStore") else nil
+		return if module then (require :: any)(module).IsClosing else false
+	end)
+	return ok and closing == true
+end
+
+local function startQuit()
+	local quit = Quit
+	local okMarket, market = pcall(function(): any
+		return game:GetService("MarketplaceService")
+	end)
+	quit.Start({
+		LogEvent = logEvent,
+		Field = field,
+		On = quitOn,
+		Closing = serverClosing,
+		Telemetry = Telemetry,
+		Tutorial = Tutorial,
+		Items = Items,
+		Shared = Shared,
+		Players = Players,
+		Marketplace = if okMarket then market else nil,
+		DataService = DataService,
+		CarryService = CarryService,
+		GuardService = GuardService,
+		NightCycleService = NightCycleService,
+		PvPService = PvPService,
+		ShopService = ShopService,
+		DisplayService = DisplayService,
+		WindowService = sibling("WindowService"),
+		UnboxService = sibling("UnboxService"),
+		Net = Net,
+		Spawn = function(fn: () -> ())
+			task.spawn(fn)
+		end,
+	})
+	-- Étapes du tuto : accroche de TutorialService remplacée, celle d'avant gardée et appelée après.
+	local tutorial = sibling("TutorialService")
+	if tutorial and type(tutorial.OnStepChanged) == "function" then
+		local previous: any = tutorial.OnStepChanged
+		tutorial.OnStepChanged = function(player: Player, step: number, outcome: string)
+			pcall(quit.StepChanged, player, step, outcome)
+			previous(player, step, outcome)
+		end
+	end
+	-- Départ : écritures du profil encore possibles (OnProfileReleasing) ; PlayerRemoving pour un profil déjà fermé ;
+	-- BindToClose pour un serveur qui ferme (LastAction Shutdown).
+	DataService.OnProfileReleasing(function(player: Player)
+		quit.Leave(player, false)
+	end)
+	Players.PlayerRemoving:Connect(function(player: Player)
+		pcall(quit.Leave, player, false)
+		task.defer(quit.Forget, player)
+	end)
+	pcall(function()
+		game:BindToClose(function()
+			quit.Close()
+		end)
+	end)
+end
+
 function TelemetryService.LogEconomy(player: Player, kind: string, amount: number, sku: string?, fields: { string }?): boolean
 	local extra = fields or {}
 	return logEconomy(player, kind, amount, sku, extra[1], extra[2])
@@ -899,6 +1000,9 @@ end
 
 function TelemetryService.LogEvent(player: Player, key: string, fields: { string }?, value: number?): boolean
 	local extra = fields or {}
+	if key == "Rebirth" and Quit then
+		pcall(Quit.Action, player, "Rebirth") -- L-811 : dernière action avant un départ
+	end
 	return logEvent(player, key, extra[1], extra[2], extra[3], value)
 end
 
@@ -967,6 +1071,9 @@ function TelemetryService.Init()
 		caughtAt[player] = nil
 	end)
 	task.spawn(zoneLoop) -- vague 41 : ZoneReached
+	if Quit then
+		startQuit()
+	end
 	-- Départ : DisplayService a déjà encaissé les plaques (il s'abonne avant ce service).
 	DataService.OnProfileReleasing(flushPlayer)
 	Players.PlayerRemoving:Connect(function(player: Player)
