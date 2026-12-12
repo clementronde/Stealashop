@@ -47,6 +47,10 @@
 --
 -- Effets codés, par les points d'accroche des services (chacun garde l'accroche d'avant) :
 --   ×2 Argent          DisplayService.GetIncomeMultiplier × 2
+--   ×2 → ×16 Argent    L-807 (Features.CashTiers / CashTiersDev, Monetization.CashTiers) : ×2 Cash, puis CashTier4 à 16 ;
+--                      même accroche, le plus haut palier possédé seul (Monetization.CashMultiplier), boost ×2 argent par-dessus
+--   Packs de Speed     L-807 (Features.SpeedPacks / SpeedPacksDev ; MonetizationService.SpeedPacks) : Speed10 à Speed480,
+--                      SpeedMinutes minutes du tapis du joueur (Monetization.SpeedPackAmount), StatsService.AddSpeed
 --   ×2 Entraînement    TrainingService.GetGainMultiplier × 2 (tapis et banc)
 --   ×2 Vitesse         a319 (L-303) : même accroche, × 2 de plus (× 4 avec ×2 Entraînement) ; à la place du boost de
 --                      10 min SpeedBoost de Config/Boosts, jamais vendu (aucun reçu, aucun temps de boost à garder)
@@ -564,11 +568,12 @@ end
 
 -- Multiplicateurs de la boutique Robux : ×2 Argent, boost ×2 argent (DisplayService.GetIncomeMultiplier).
 -- Boutique coupée : hasPass répond toujours non, seul le boost compte (DEV-101).
+-- L-807 (Features.CashTiers) : le plus haut palier possédé de l'échelle ×2 → ×16 Cash (Monetization.CashMultiplier) ; coupé :
+-- ×2 Cash seul, comme avant. Le boost ×2 argent se multiplie toujours par-dessus (règle d'avant gardée).
 local function incomeMultiplier(player: Player): number
-	local multiplier = 1
-	if hasPass(player, "DoubleCash") then
-		multiplier *= passValue("DoubleCash", "Multiplier", 1)
-	end
+	local multiplier = Monetization.CashMultiplier(function(key: string): boolean
+		return hasPass(player, key)
+	end)
 	if boostActive(player) then
 		multiplier *= Monetization.CashBoost.Multiplier
 	end
@@ -1372,6 +1377,70 @@ function MonetizationService.PaidBubbles.grant(player: Player, data: Data, offer
 	return `boost ×{multiplier} noté ({waiting} en attente avant application), {if training then "joueur sur le tapis" else "gardé pour la prochaine séance"}`
 end
 
+-- L-807 (Features.SpeedPacks / SpeedPacksDev, Monetization.SpeedPacks ; ECO-001 section 4) : packs de Speed, produits
+-- Speed10 à Speed480 (SpeedMinutes). Le reçu, par le chemin idempotent commun (PurchaseId, PendingGrants), donne
+-- Monetization.SpeedPackAmount(gain, SpeedMinutes) de Speed (StatsService.AddSpeed), gain = celui d'une seconde de tapis
+-- du joueur au moment du reçu : Formulas.TreadmillGain(niveau du tapis) × gamepasses Speed (Monetization.TrainingMultiplier),
+-- sans bulle, événement ni admin abuse (V0 d'ECO-001). L'attribut Monetization.SpeedPacks.GainAttribute du Player suit ce
+-- gain chaque seconde (tickPlayer), pour le montant des cartes. Sur la table du module (plafond de 200 registres).
+MonetizationService.SpeedPacks = {
+	Text = "+%s Speed added!", -- V0 (anglais, L-036) : montant
+}
+
+-- Gain de Speed d'une seconde de tapis (base des packs), ou nil (profil ou Config/Formulas illisible).
+function MonetizationService.SpeedPacks.gain(player: Player): number?
+	local data = DataService.Get(player)
+	local upgrades = if data then (data :: any).Upgrades else nil
+	local level = if type(upgrades) == "table" then upgrades.Treadmill else nil
+	local formulas = lazy("Formulas", Shared.Config, "Formulas")
+	if type(level) ~= "number" or level ~= level or formulas == nil or type(formulas.TreadmillGain) ~= "function" then
+		return nil
+	end
+	local multiplier = Monetization.TrainingMultiplier(function(key: string): boolean
+		return hasPass(player, key)
+	end)
+	local base: any = (formulas.TreadmillGain :: any)(level)
+	if type(base) ~= "number" then
+		return nil
+	end
+	local value: number = base * multiplier
+	return if value == value and value > 0 and value < math.huge then value else nil
+end
+
+-- Raison de ne pas livrer maintenant (reçu laissé à Roblox, NotProcessedYet), ou nil.
+function MonetizationService.SpeedPacks.problem(player: Player, product: Product): string?
+	local gain = MonetizationService.SpeedPacks.gain(player)
+	if gain == nil then
+		return "gain du tapis illisible (profil Upgrades.Treadmill ou Config/Formulas)"
+	end
+	if Monetization.SpeedPackAmount(gain, product.SpeedMinutes :: number) <= 0 then
+		return `pack {product.Key} mal réglé (SpeedMinutes)`
+	end
+	local stats = lazy("StatsService", script.Parent, "StatsService")
+	if stats == nil or type(stats.AddSpeed) ~= "function" then
+		return "StatsService absent"
+	end
+	return nil
+end
+
+-- Le don : la Speed ajoutée au profil (erreur si refusée : don à refaire, PendingGrants). Sans yield.
+function MonetizationService.SpeedPacks.grant(player: Player, product: Product): string
+	local gain = MonetizationService.SpeedPacks.gain(player) :: number
+	local amount = Monetization.SpeedPackAmount(gain, product.SpeedMinutes :: number)
+	local stats = lazy("StatsService", script.Parent, "StatsService")
+	if stats.AddSpeed(player, amount) == nil then
+		error(`StatsService.AddSpeed({amount}) refusé`)
+	end
+	notify(player, string.format(MonetizationService.SpeedPacks.Text, Format.short(amount)))
+	return `+{amount} Speed ({product.SpeedMinutes} min à {gain}/s)`
+end
+
+-- Attribut du gain (cartes de la boutique), écrit seulement quand il change ; appelé chaque seconde par le suivi (boostStep),
+-- boutique allumée et interrupteur allumé.
+function MonetizationService.SpeedPacks.publish(player: Player)
+	setAttribute(player, Monetization.SpeedPacks.GainAttribute, MonetizationService.SpeedPacks.gain(player))
+end
+
 -- Raison pour laquelle le profil ne peut pas recevoir ce produit maintenant (rien n'est alors noté),
 -- ou nil.
 local function cannotGrant(player: Player, data: Data, sale: Sale): string?
@@ -1426,6 +1495,8 @@ local function cannotGrant(player: Player, data: Data, sale: Sale): string?
 		if finite(sale.product.Luck) < 1 or minutes <= 0 then
 			return "chance du serveur mal réglée (Luck ≥ 1, LuckMinutes > 0)"
 		end
+	elseif sale.product.SpeedMinutes ~= nil then
+		return MonetizationService.SpeedPacks.problem(player, sale.product) -- L-807 : pack de Speed
 	elseif sale.product.Minutes == nil then
 		return `pas de don codé pour {key}`
 	end
@@ -1859,6 +1930,8 @@ local function grant(player: Player, data: Data, sale: Sale): string
 		return grantPersonalLuck(player, data)
 	elseif sale.product.Luck ~= nil then
 		return grantServerLuck(player, sale.product)
+	elseif sale.product.SpeedMinutes ~= nil then
+		return MonetizationService.SpeedPacks.grant(player, sale.product) -- L-807 : pack de Speed
 	end
 	return grantCashPack(player, sale.product)
 end
@@ -2768,6 +2841,12 @@ local function boostStep(dt: number)
 		local ok, err = pcall(tickPlayer :: any, player, state) -- :: any : sans lui, l'ancien solveur croit que pcall ne renvoie qu'une valeur
 		if not ok then
 			warn(`[MonetizationService] suivi de {player.Name} : {err}`)
+		end
+		if enabled and Monetization.SpeedPacks.Live and DataService.Get(player) ~= nil then -- L-807 : gain des packs de Speed
+			local speedOk, speedErr = pcall(MonetizationService.SpeedPacks.publish :: any, player)
+			if not speedOk then
+				warn(`[MonetizationService] gain des packs de Speed de {player.Name} : {speedErr}`)
+			end
 		end
 	end
 	local connection = boostConnection

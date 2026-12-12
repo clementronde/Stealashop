@@ -50,6 +50,10 @@
 --     possédé (×2 → ×64, Monetization.TrainingCardKey : nom, effet, prix et icône UI_Icon_GP_x{N}Training de ce
 --     palier) ; le dernier possédé (×64) : « Owned ». Palier pas encore créé (Id 0) : « Soon ».
 --     L-644 (Clément, 07/12) : noms « ×N Speed » (Config/Monetization), plus jamais « Training » à l'écran.
+--     L-807 (Features.CashTiers) : de même une seule carte Cash, le palier suivant de l'échelle ×2 → ×16 Cash
+--     (Monetization.CashCardKey), « Owned » au dernier. L-807 (Features.SpeedPacks) : packs de Speed dans SpeedSection
+--     (BUY SPEED, sous CashSection ; absente : copie de CashSection faite ici), Effect « +1.38M Speed · 10 min of
+--     treadmill » (attribut SpeedPackGain du serveur × trail, Monetization.SpeedPackAmount).
 --     L-617 (Features.TrainingTierPicker, Monetization.TrainingPicker) : la carte Training écrit dans Effect
 --     « ×A → ×B speed on the treadmill » (A = gain actuel, Monetization.TrainingMultiplier ; B = celui du palier de la
 --     carte ; ×64 possédé : « ×64 speed on the treadmill ») et montre TiersButton (« View all tiers » ; caché ailleurs ;
@@ -348,13 +352,21 @@ local TABS: { { Tab: Tab, Path: string } } = {
 	{ Tab = "Cash", Path = "Tabs.CashTab" },
 	{ Tab = "Boosts", Path = "Tabs.BoostsTab" },
 }
-local TAB_RANK: { [string]: number } = { Offers = 1, Gamepasses = 2, Cash = 3, Boosts = 4 }
--- Sections à cartes de la v2 (L-200), dans l'ordre de la liste.
+local TAB_RANK: { [string]: number } = { Offers = 1, Gamepasses = 2, Cash = 3, Boosts = 4, Speed = 5 }
+-- Sections à cartes de la v2 (L-200), dans l'ordre de la liste. L-807 (Features.SpeedPacks) : SpeedSection, BUY SPEED sous
+-- BUY CASH ; absente de l'écran de Clément : une copie de CashSection faite ici (speedSectionFallback).
 local SECTIONS: { { Tab: Tab, Name: string } } = {
 	{ Tab = "Gamepasses", Name = "GamepassesSection" },
 	{ Tab = "Boosts", Name = "BoostsSection" },
 	{ Tab = "Cash", Name = "CashSection" },
+	{ Tab = "Speed", Name = "SpeedSection" },
 }
+local SPEED_SECTION = "SpeedSection"
+local CASH_SECTION = "CashSection"
+-- L-807 : texte de la carte d'un pack de Speed (« +1.38M Speed · 10 min of treadmill » : montant, effet) et titre de la
+-- copie de CashSection (« CASH » remplacé par « SPEED » dans ses textes hors Grid). En anglais (L-036), V0.
+local SPEED_PACK_TEXT = "+%s Speed · %s"
+local TRAIL_ATTRIBUTE = "TrailMultiplier" -- posé par StatsService (Speed affichée = Speed × trail, comme le HUD)
 
 -- Attributs du Player posés par DisplayService et MonetizationService (mêmes noms là-bas).
 local INCOME_ATTRIBUTE = "Income"
@@ -726,11 +738,22 @@ local function trainingShown(offer: Offer): boolean
 	end
 	return offer.key == trainingCard()
 end
+-- L-807 (Features.CashTiers, Monetization.CashCardKey) : une seule carte Cash, celle du palier suivant le plus haut possédé
+-- (×2 → ×16), « Owned » au dernier ; les autres paliers cachés. Coupé : comme avant (×2 Cash seul, paliers pas Ready).
+local function cashCard(): string?
+	return Monetization.CashCardKey(passOwned)
+end
+local function cashShown(offer: Offer): boolean
+	if offer.pass == nil or not Monetization.IsCashTier(offer.key) then
+		return true
+	end
+	return offer.key == cashCard()
+end
 
 local function offersOf(current: Tab): { Offer }
 	local list: { Offer } = {}
 	for _, offer in offers do
-		if offer.tab == current and (offer.key ~= "StarterPack" or starterOffered()) and extraStandsShown(offer) and trainingShown(offer) and not stairsHidden(offer) and not (offer.key == "OpenNow" and Monetization.OpenNowShopHidden()) then
+		if offer.tab == current and (offer.key ~= "StarterPack" or starterOffered()) and extraStandsShown(offer) and trainingShown(offer) and cashShown(offer) and not stairsHidden(offer) and not (offer.key == "OpenNow" and Monetization.OpenNowShopHidden()) then
 			table.insert(list, offer)
 		end
 	end
@@ -946,6 +969,17 @@ local function effectOf(offer: Offer): string
 	if product.Minutes then
 		local amount = Monetization.CashPackAmount(numberAttribute(INCOME_ATTRIBUTE) or 0, product.Minutes)
 		return string.format(CASH_PACK_TEXT, Format.money(amount), offer.effect)
+	end
+	if product.SpeedMinutes then
+		-- L-807 : montant du serveur (gain du tapis, attribut SpeedPackGain) en Speed affichée (× trail, comme le HUD) ; sans
+		-- gain encore reçu : l'effet seul.
+		local gain = numberAttribute(Monetization.SpeedPacks.GainAttribute)
+		if gain == nil or gain <= 0 then
+			return offer.effect
+		end
+		local trail = numberAttribute(TRAIL_ATTRIBUTE)
+		local amount = Monetization.SpeedPackAmount(gain, product.SpeedMinutes) * (if trail and trail > 0 then trail else 1)
+		return string.format(SPEED_PACK_TEXT, Format.short(amount), offer.effect)
 	end
 	if product.Tiers then
 		local remaining = openNowRemaining()
@@ -1627,7 +1661,8 @@ local function v2State(): string
 			hidden ..= offer.key -- Cantin 11/12 : cartes refaites quand un palier de Server Luck apparaît ou disparaît
 		end
 	end
-	return (if starterOffered() then "S" else "-") .. (if crateShown() then "C" else "-") .. extra .. (trainingCard() or "") .. hidden
+	-- L-807 : la carte Cash montrée (palier suivant) aussi : cartes refaites à l'achat d'un palier.
+	return (if starterOffered() then "S" else "-") .. (if crateShown() then "C" else "-") .. extra .. (trainingCard() or "") .. (cashCard() or "") .. hidden
 end
 
 -- v2 : toutes les sections à la fois, le pack de départ et la caisse.
@@ -1944,6 +1979,46 @@ local function removePreviews(parent: Instance)
 	end
 end
 
+-- L-807 (Features.SpeedPacks) : SpeedSection absente de l'écran de Clément : une copie de CashSection (copie du joueur
+-- seulement), nommée SpeedSection, juste sous elle dans List.Content (LayoutOrder suivant, les blocs d'après décalés d'un
+-- cran) ; « CASH » devient « SPEED » dans ses textes hors Grid (titre « BUY SPEED »). Faite avant toute retouche des
+-- hauteurs (fitGrid), cartes d'exemple déjà retirées. nil sans CashSection.
+local function speedSectionFallback(gui: ScreenGui): GuiObject?
+	local cash = guiObject(gui, CASH_SECTION)
+	if cash == nil or cash.Parent == nil then
+		return nil
+	end
+	local copy = cash:Clone()
+	copy.Name = SPEED_SECTION
+	local grid = copy:FindFirstChild("Grid")
+	for _, child in (if grid then grid:GetChildren() else {}) :: { Instance } do
+		if child:IsA("GuiObject") and child.Name ~= TEMPLATE_NAME then
+			child:Destroy() -- cartes déjà clonées dans CashSection (aucune à la 1re liaison) : jamais en double
+		end
+	end
+	for _, item in copy:GetDescendants() do
+		if (item:IsA("TextLabel") or item:IsA("TextButton")) and (grid == nil or not item:IsDescendantOf(grid)) then
+			local label = item :: TextLabel
+			label.Text = (string.gsub(string.gsub(label.Text, "CASH", "SPEED"), "Cash", "Speed"))
+		end
+	end
+	local parent = cash.Parent :: Instance
+	local order = cash.LayoutOrder
+	if type(order) == "number" then
+		for _, sibling in parent:GetChildren() do
+			local other = if sibling:IsA("GuiObject") and sibling ~= cash then (sibling :: GuiObject).LayoutOrder else nil
+			if type(other) == "number" and other > order then
+				(sibling :: GuiObject).LayoutOrder = other + 1
+			end
+		end
+		copy.LayoutOrder = order + 1
+	end
+	copy:SetAttribute(CODE_FALLBACK_ATTRIBUTE, true)
+	copy.Parent = parent
+	reportOnce("v2:speedFallback", `[RobuxShop] {SCREEN}.{SPEED_SECTION} absente : copie de {CASH_SECTION} faite par le code (L-807)`)
+	return copy
+end
+
 -- v2 (L-200) : sections, pack de départ et caisse.
 local function bindV2(current: Shop, keep: (RBXScriptConnection?) -> ())
 	local gui = current.gui
@@ -1954,6 +2029,18 @@ local function bindV2(current: Shop, keep: (RBXScriptConnection?) -> ())
 	end
 	for _, entry in SECTIONS do
 		local frame = guiObject(gui, entry.Name)
+		if frame == nil and entry.Name == SPEED_SECTION then
+			-- L-807 : sans packs de Speed dans ce jeu, rien (pas de copie, ni ligne dans la sortie) : comme avant.
+			if not Monetization.SpeedPacks.Live then
+				continue
+			end
+			-- pcall : une copie ratée ne doit jamais empêcher la boutique de s'ouvrir (section absente, comme avant).
+			local copied, made = pcall(speedSectionFallback, gui)
+			if not copied then
+				reportOnce("v2:speedFallbackError", `[RobuxShop] copie de {CASH_SECTION} en {SPEED_SECTION} impossible : {made}`)
+			end
+			frame = if copied then made else nil
+		end
 		if frame == nil then
 			reportOnce(`v2:{entry.Name}`, `[RobuxShop] {SCREEN}.{entry.Name} introuvable : ses offres ne sont pas montrées`)
 		else

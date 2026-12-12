@@ -96,6 +96,10 @@ local Dev: { [string]: number } = {
 	TrainingTier16 = 2110710142,
 	TrainingTier32 = 2108864025,
 	TrainingTier64 = 2108186338,
+	-- L-807 : paliers ×4 à ×16 de l'argent (Features.CashTiers), pas encore créés (au nom du groupe)
+	CashTier4 = 0,
+	CashTier8 = 0,
+	CashTier16 = 0,
 	HydraulicGloves = 0,
 	-- Produits développeur
 	StarterPack = 3735786424,
@@ -116,6 +120,12 @@ local Dev: { [string]: number } = {
 	ServerLuck2 = 3743231996, -- 11/12 : créé par Open Cloud (DEV)
 	ServerLuck4 = 3743232055, -- 11/12 : créé par Open Cloud (DEV)
 	ServerLuck8 = 3743232069, -- 11/12 : créé par Open Cloud (DEV)
+	-- L-807 : packs de Speed (Features.SpeedPacks), pas encore créés (au nom du groupe)
+	Speed10 = 0,
+	Speed30 = 0,
+	Speed60 = 0,
+	Speed180 = 0,
+	Speed480 = 0,
 	-- Caisse exclusive
 	Crate1 = 0,
 	Crate3 = 0,

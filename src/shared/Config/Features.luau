@@ -2569,6 +2569,21 @@ local Features = {
 	ToolBoughtEvent = true,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ToolBoughtEventDev = true,
+	-- L-807 (Clément et Cantin, 12/12) : échelle ×N Cash comme l'échelle Speed (Config/Monetization.CashTiers) : ×2 Cash
+	-- (DoubleCash, 19 R$), puis les gamepasses CashTier4, CashTier8, CashTier16 (49, 99, 199 R$) ; le plus haut palier
+	-- possédé compte seul (Monetization.CashMultiplier, revenus et pastille du HUD), une seule carte dans la boutique, celle
+	-- du palier suivant. Éteint en PROD (décision C2) ; false = ×2 Cash seul, exactement comme avant (paliers ni montrés ni
+	-- comptés, même possédés).
+	CashTiers = false,
+	-- L-807 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	CashTiersDev = true,
+	-- L-807 (ECO-001 section 4) : 5 packs de Speed en Robux (produits Speed10, Speed30, Speed60, Speed180, Speed480 : 19, 49,
+	-- 79, 179, 399 R$), section BUY SPEED sous BUY CASH de la boutique Robux ; montant = minutes du tapis du joueur
+	-- (Monetization.SpeedPackAmount), calculé par le serveur au reçu. Éteint en PROD (décision C2) ; false = ni cartes ni
+	-- section, reçus de ces produits gardés par Roblox (NotProcessedYet), exactement comme avant.
+	SpeedPacks = false,
+	-- L-807 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	SpeedPacksDev = true,
 }
 
 export type Features = typeof(Features)

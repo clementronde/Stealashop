@@ -1396,6 +1396,10 @@ do
 		table.insert(elements, { Path = `{section}.Grid.Template.ChancesButton`, Class = BUTTON, Optional = true, Note = "un bouton gris du code « Odds » sur les cartes au hasard (L-583)" })
 	end
 	table.insert(elements, { Path = "Crate.ChancesButton", Class = BUTTON, Optional = true, Note = "un bouton gris du code « Odds » en haut à droite de la caisse (L-583)" })
+	-- L-807 (Features.SpeedPacks) : section BUY SPEED des packs de Speed, sous CashSection, même gabarit de carte ; nom proposé
+	-- à Clément, pas encore livré.
+	table.insert(elements, { Path = "SpeedSection", Class = "GuiObject", Optional = true, Note = "une copie de CashSection faite par le code, titre « BUY SPEED » (L-807)" })
+	table.insert(elements, { Path = "SpeedSection.Grid.Template", Optional = true, Template = true, Note = "une copie de CashSection faite par le code (L-807)" })
 	table.insert(elements, { Path = "Featured", Class = "GuiObject", Optional = true, Note = "pas de pack de départ dans la v2" })
 	table.insert(elements, { Path = "Featured.BuyButton", Class = BUTTON, Optional = true, Note = "le pack de départ ne s'achète pas" })
 	table.insert(elements, { Path = "Featured.Timer", Optional = true, Note = "le temps restant du pack de départ n'est pas écrit" })
