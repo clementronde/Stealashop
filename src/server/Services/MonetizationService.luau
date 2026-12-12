@@ -112,6 +112,8 @@
 --                      escalier ; leur fenêtre d'achat est ouverte ici (remote PromptServerLuck) seulement si ×2 (pour
 --                      le ×4) ou ×4 (pour le ×8) au moins tourne sur le serveur, sinon refus et message ; un reçu payé est
 --                      toujours livré, même si le palier a fini entre-temps
+--                      Audit du 13/12 (Features.ServerLuckPolicyServer / ServerLuckPolicyServerDev) : cette fenêtre n'est
+--                      ouverte que si la règle des objets payants au hasard du compte, lue par le serveur, dit « allowed »
 --   Arme ou trail      L-440 (Features.CosmeticRobuxBuy / CosmeticRobuxBuyDev, Monetization.ItemRobux ; boutons
 --   en Robux           RobuxBuyButton de UI_WeaponShop et UI_AuraShop, Shared/ItemRobuxButton) : un produit par objet,
 --                      vendu interrupteur allumé, boutique coupée comprise ; le reçu donne l'objet comme un achat en
@@ -413,6 +415,21 @@ function MonetizationService.VIP.republish(player: Player)
 			warn(`[MonetizationService] titres de {player.Name} (VIP) : {err}`)
 		end
 	end
+end
+-- Audit du 13/12 (achats ; agents/audit-1312/achats-rapport.md) : interrupteurs de l'audit (Features.ServerLuckPolicyServer…),
+-- lus par Shared/LiveFeatures.On au moment de l'action ; module absent (banc à liste de modules fixe) : tous coupés, comme
+-- avant. Sur la table du module (plafond de 200 registres).
+MonetizationService.Audit = {
+	live = (function(): any
+		local ok, result = pcall(function(): any
+			return require(Shared.LiveFeatures)
+		end)
+		return if ok and type(result) == "table" then result else nil
+	end)(),
+}
+function MonetizationService.Audit.on(name: string): boolean
+	local live = MonetizationService.Audit.live
+	return live ~= nil and live.On(name) == true
 end
 local luckKeep: any = { closed = false, store = nil, storeTried = false, warned = false }
 local luckClock: number? = nil -- os.clock() du dernier décompte ; nil file vide
@@ -1721,6 +1738,16 @@ local function onPromptServerLuck(player: Player, key: any)
 	end
 	if product.Id == 0 then
 		return
+	end
+	-- Audit du 13/12 (I2, Features.ServerLuckPolicyServer) : objet payant au hasard, la règle Roblox du compte lue par le
+	-- serveur avant de proposer l'achat (yield au 1er appel du joueur seulement) ; autre chose que « allowed » : aucune
+	-- fenêtre (le client montre déjà la raison sur la carte).
+	if MonetizationService.Audit.on("ServerLuckPolicyServer") then
+		local verdict = MonetizationService.PaidRandomPolicy(player)
+		if verdict ~= "allowed" or player.Parent ~= Players then
+			log(`{player.Name} : {product.Key} refusé (objets payants au hasard : {verdict}), aucune fenêtre d'achat`)
+			return
+		end
 	end
 	local ok, err = pcall(function()
 		MarketplaceService:PromptProductPurchase(player, product.Id)
