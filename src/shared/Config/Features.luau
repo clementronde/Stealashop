@@ -2602,6 +2602,14 @@ local Features = {
 	VIPPass = false,
 	-- L-804 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	VIPPassDev = true,
+	-- L-797 (Clément, 12/12, pour ses vidéos) : boosts d'un admin pour UN joueur ciblé du panneau (section TargetBoostSection
+	-- de UI_Admin ; AdminTargetService, Config/AdminTarget) : méga tirage (chance de sa prochaine ouverture × N), méga lock
+	-- (porte de sa boutique verrouillée N s, même verrou du jeu éteint), méga force (vitrine PNJ cassée d'un coup pendant N s),
+	-- titre donné pour la session. Admins de Config/Admin.UserIds seulement. Éteint en PROD (décision C2) ; false = commandes
+	-- refusées, section cachée, aucune accroche n'agit, exactement comme avant.
+	AdminTargetBoosts = false,
+	-- L-797 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AdminTargetBoostsDev = true,
 }
 
 export type Features = typeof(Features)

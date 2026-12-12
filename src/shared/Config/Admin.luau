@@ -91,6 +91,13 @@ local Commands: { Command } = {
 	-- les joueurs de TOUS les serveurs (AdminAnnounceService, Config/AdminAnnounce), admins de UserIds seulement. Envoyée
 	-- par le remote AdminAnnounce (texte de 150 caractères, trop long pour AdminCommand).
 	{ Id = "Announce", Section = "Announce", Target = false, Args = "text = message (1 to 150 characters), value = seconds (3 to 120, optional)" },
+	-- L-797 (Clément, 12/12, vidéos ; Features.AdminTargetBoosts / AdminTargetBoostsDev ; Config/AdminTarget) : section
+	-- TargetBoostSection, pour le joueur ciblé (AdminTargetService ; admins de UserIds seulement, permises en PROD, toujours au
+	-- journal). text = Config/AdminTarget.ClearText retire le boost ou le titre donné.
+	{ Id = "MegaLuck", Section = "TargetBoost", Target = true, Args = "value = luck factor (more than 1, up to 1000) for the next box, or text = Clear" },
+	{ Id = "MegaLock", Section = "TargetBoost", Target = true, Args = "text = duration (10s to 24h: 45s, 10, 90m, 2h) or Clear" },
+	{ Id = "MegaForce", Section = "TargetBoost", Target = true, Args = "text = duration (10s to 24h; 5 min if empty) or Clear" },
+	{ Id = "GiveTitle", Section = "TargetBoost", Target = true, Args = "text = title Id of Config/Titles (this session), or Clear" },
 }
 
 local ById: { [string]: Command } = {}

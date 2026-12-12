@@ -50,6 +50,10 @@
 --     AdminAnnounce.DefaultSeconds si vide), SendAllButton (remote AdminAnnounce : le serveur filtre et l'envoie à TOUS
 --     les serveurs). Montré seulement quand le serveur a posé AdminAnnounceOn = true sur l'admin. Absents : un repli
 --     construit ici (copies de CashBox et de GiveButton) et un onglet copié du premier de Root.Tabs.
+--   - TargetBoostSection (L-797, Clément 12/12, Features.AdminTargetBoosts ; Config/AdminTarget) : onglet TARGET BOOSTS
+--     (Page = « TargetBoostSection »), boosts du joueur ciblé (méga tirage, méga lock, méga force, titre) ; branchée par le
+--     module Admin/TargetBoosts (noms, repli gris et onglet de repli : son en-tête). Montrée seulement quand le serveur a
+--     posé AdminTargetOn = true sur l'admin.
 -- Ce qui est touché dans l'écran de Clément : Enabled, Visible de AdminButton, des Selected, de MutationTitle /
 -- MutationList et des copies de Template, les textes de StatusLabel, TargetLabel et EntryName. Écran recréé
 -- (ResetOnSpawn) : rebranché, fermé.
@@ -84,6 +88,17 @@ local AdminAnnounce: any = (function(): any
 	return if ok and type(value) == "table" and type(value.Messages) == "table" then value else nil
 end)()
 
+-- L-797 (Clément 12/12) : section TargetBoostSection (boosts du joueur ciblé), module Admin/TargetBoosts, protégé (absent
+-- d'un faux arbre de banc : pas de section).
+local TargetBoosts: any = (function(): any
+	local ok, value = pcall(function(): any
+		local folder = script.Parent:FindFirstChild("Admin")
+		local module = if folder then folder:FindFirstChild("TargetBoosts") else nil
+		return if module then (require :: any)(module) else nil
+	end)
+	return if ok and type(value) == "table" and type(value.Bind) == "function" then value else nil
+end)()
+
 type Entry = AdminLists.Entry
 
 -- Une liste de l'écran : son Template et les copies posées.
@@ -111,6 +126,7 @@ type Screen = {
 	bar: Bar?,
 	events: List?,
 	ruleHidden: { [GuiObject]: boolean },
+	targetBoosts: any?, -- L-797 : contexte de la section TargetBoostSection (Admin/TargetBoosts)
 }
 
 -- Bandeau de contexte (ContextBar de Clément, sinon le repli gris construit ici).
@@ -1404,6 +1420,41 @@ local function bind(gui: ScreenGui)
 
 	bindAbuse(current, gui) -- 11/12 : avant bindTabs (onglet de repli)
 	bindAnnounce(current, gui) -- 11/12 (Cantin) : onglet ANNOUNCE, avant bindTabs aussi
+	if TargetBoosts ~= nil then -- L-797 : onglet TARGET BOOSTS (Admin/TargetBoosts), avant bindTabs aussi
+		current.targetBoosts = {
+			gui = gui,
+			reportOnce = reportOnce,
+			copyOr = copyOr,
+			setButtonText = setButtonText,
+			buildTab = buildTab,
+			showPage = showPage,
+			listOf = listOf,
+			fill = function(list: List?, entries: { Entry }, isChosen: (string) -> boolean, onClick: (string) -> ())
+				fill(current, list, entries, isChosen, onClick)
+			end,
+			repaintSelection = repaintSelection,
+			onActivated = function(path: string, handler: () -> ())
+				onActivated(current, path, handler)
+			end,
+			textBox = textBox,
+			labelIn = labelIn,
+			send = send,
+			setStatus = setStatus,
+			chosen = function(): Player
+				return targetOrNil() or localPlayer
+			end,
+			alive = function(): boolean
+				return screen == current
+			end,
+			isOpen = function(): boolean
+				return isOpen
+			end,
+		}
+		local ok, err = pcall(TargetBoosts.Bind, current.targetBoosts)
+		if not ok then
+			reportOnce("target-boosts", `[Admin] TargetBoostSection pas branchée : {err}`)
+		end
+	end
 	bindTabs(current, gui)
 
 	current.events = listOf(gui, "EventList.Template")
@@ -1554,6 +1605,14 @@ function AdminController.Start()
 			local current = screen
 			if current then
 				showAbuse(current.gui)
+			end
+		end)
+	end
+	if TargetBoosts ~= nil then -- L-797 : onglet TARGET BOOSTS montré ou caché par le serveur
+		localPlayer:GetAttributeChangedSignal(TargetBoosts.OnAttributeName()):Connect(function()
+			local current = screen
+			if current and current.targetBoosts then
+				TargetBoosts.Show(current.targetBoosts)
 			end
 		end)
 	end

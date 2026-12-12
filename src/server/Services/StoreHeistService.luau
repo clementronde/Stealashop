@@ -728,6 +728,11 @@ local IS_STUDIO = RunService:IsStudio()
 
 local StoreHeistService = {}
 StoreHeistService.Priority = PRIORITY
+-- L-797 (Features.AdminTargetBoosts) : accroche du méga tirage d'un admin, posée par AdminTargetService : fn(player) ->
+-- facteur de la chance de CETTE ouverture (le méga tirage est pris : une seule fois), lue au lancement d'une ouverture au
+-- contenu tiré (ni tuto, ni ForceNextUnbox) ; un nombre fini > 1 multiplie la chance, autre chose ne change rien. nil :
+-- aucune accroche, comme avant.
+StoreHeistService.AdminLuckBoost = nil :: ((Player) -> any)?
 -- a595 (audit fps L-561, L-563) : deux interrupteurs, chacun partout ou en DEV seulement (Config/ProductIds.IsDev).
 --   - Features.ShutterClientMotion / ShutterClientMotionDev : le rideau n'est plus déplacé à chaque image par le
 --     serveur ; Shared/ClientMotion pose le mouvement (même durée, vitesse constante SHUTTER_FALL_SPEED à la chute, même
@@ -3195,6 +3200,13 @@ local function startOpening(player: Player, slot: Slot, box: ShelfBox)
 	if minLuck and minLuck > luck and minLuck < math.huge then
 		luck = minLuck
 	end
+	-- L-797 : méga tirage d'un admin (accroche AdminLuckBoost), comme dans startReveal (ici : rayons d'événement).
+	if not (forced and not store.Event) and StoreHeistService.AdminLuckBoost ~= nil then
+		local okBoost, boost = pcall(StoreHeistService.AdminLuckBoost :: any, player)
+		if okBoost and type(boost) == "number" and boost > 1 and boost < math.huge then
+			luck *= boost
+		end
+	end
 	local delay = ShelfOpenState.revealDelay(luck)
 	local openAt = Workspace:GetServerTimeNow()
 	local opening: Opening = { ByUserId = player.UserId, Luck = luck, OpenAt = openAt }
@@ -3597,6 +3609,13 @@ local function startReveal(player: Player, slot: Slot, box: ShelfBox)
 	local pending: Content = { Rarity = box.Rarity, ItemId = "", Mutation = nil }
 	local given = if adminContent then pending else contentFor(player, slot, pending)
 	local imposed = given ~= pending
+	-- L-797 : méga tirage d'un admin pour ce joueur (accroche AdminLuckBoost), sur un contenu tiré seulement.
+	if not adminContent and not imposed and not luckForced and StoreHeistService.AdminLuckBoost ~= nil then
+		local okBoost, boost = pcall(StoreHeistService.AdminLuckBoost :: any, player)
+		if okBoost and type(boost) == "number" and boost > 1 and boost < math.huge then
+			luck *= boost
+		end
+	end
 	-- L-604 (LockpickOnOpen ; StoreHeistService.Pick) : série de crochetage AVANT le tirage. La chance tirée ci-dessus est
 	-- la base de cette ouverture ; l'objet n'est tiré, plus bas, qu'à la fin de la série, avec la luck finale. Jamais sur
 	-- un contenu ou une chance imposés (tuto). Dès maintenant, comme pendant la cinématique : colis marqué (plus d'invite,

@@ -2119,6 +2119,34 @@ table.insert(UI.Screens, {
 	} :: { Element },
 })
 
+-- L-797 (Clément, 12/12, vidéos ; Features.AdminTargetBoosts ; Config/AdminTarget) : onglet TARGET BOOSTS du panneau admin,
+-- section TargetBoostSection de Root.Body et son onglet (bouton de Root.Tabs d'attribut Page = « TargetBoostSection »). Boosts
+-- du joueur choisi dans TargetSection.PlayerList (la ligne « joueur ciblé » existe déjà : TargetLabel et la pastille
+-- d'en-tête TargetChipLabel). Tout est facultatif : absent, Controllers/Admin/TargetBoosts construit un repli gris au style
+-- du panneau (copies de CashBox, GiveButton, ResetProfileButton, EventList.Template) et un onglet copié du premier de
+-- Root.Tabs.
+for _, screenDef in UI.Screens do
+	if screenDef.Name == "UI_Admin" then
+		for _, element in {
+			{ Path = "TargetBoostSection.BoostStatus", Class = "TextLabel" },
+			{ Path = "TargetBoostSection.MegaLuckBox", Class = "TextBox" },
+			{ Path = "TargetBoostSection.MegaLuckButton", Class = BUTTON },
+			{ Path = "TargetBoostSection.MegaLockBox", Class = "TextBox" },
+			{ Path = "TargetBoostSection.MegaLockButton", Class = BUTTON },
+			{ Path = "TargetBoostSection.MegaForceBox", Class = "TextBox" },
+			{ Path = "TargetBoostSection.MegaForceButton", Class = BUTTON },
+			{ Path = "TargetBoostSection.ClearBoostsButton", Class = BUTTON },
+			{ Path = "TargetBoostSection.TitleList.Template", Class = BUTTON, Template = true },
+			{ Path = "TargetBoostSection.TitleList.Template.EntryName", Class = "TextLabel" },
+			{ Path = "TargetBoostSection.TitleList.Template.Selected" },
+			{ Path = "TargetBoostSection.GiveTitleButton", Class = BUTTON },
+			{ Path = "TargetBoostSection.RemoveTitleButton", Class = BUTTON },
+		} :: { Element } do
+			table.insert(screenDef.Elements, { Path = element.Path, Class = element.Class, Template = element.Template, Optional = true, Note = "TargetBoostSection construite par le code (L-797)" })
+		end
+	end
+end
+
 -- 11/12 (Cantin, Features.AdminAnnounce ; Config/AdminAnnounce) : onglet ANNOUNCE du panneau admin, section AnnounceSection
 -- de Root.Body et son onglet (bouton de Root.Tabs d'attribut Page = « AnnounceSection »). Tout est facultatif : absent,
 -- AdminController construit un repli au style du panneau (copies de CashBox, GiveButton). Bandeau à part UI_Announcement,
