@@ -22,8 +22,8 @@ local Feedback = {
 	MaxLength = 300,
 	-- Au plus PerDay messages par joueur et par jour UTC (compté dans le profil, valable sur tous les serveurs), et au
 	-- moins CooldownSeconds s entre deux.
-	PerDay = 3,
-	CooldownSeconds = 60,
+	PerDay = 5,
+	CooldownSeconds = 25,
 	-- Prompt de proximité (côté client).
 	PromptAction = "Send feedback",
 	PromptObject = "Mailbox",
@@ -48,7 +48,7 @@ local Feedback = {
 		Empty = "Write a message first.",
 		TooShort = "Write a bit more (at least %d characters).",
 		TooLong = "Too long (at most %d characters).",
-		Cooldown = "Please wait a minute before sending another message.",
+		Cooldown = "Please wait a few seconds before sending another message.",
 		DayLimit = "That's enough for today, thank you! Come back tomorrow.",
 		FilterFailed = "We couldn't check your message right now. Try again later.",
 		Unavailable = "Feedback is not available right now.",
