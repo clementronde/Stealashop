@@ -9,7 +9,9 @@
 --   Income        × revenus des présentoirs, tout le serveur (DisplayService.GetIncomeMultiplier ; exclu des
 --                 gains hors ligne comme les boosts : MonetizationService.GetTemporaryIncomeMultiplier)
 --   ShelfLuck     × chance tirée à l'ouverture d'un colis de rayon (StoreHeistService.startOpening) : les
---                 raretés au-dessus du seuil sortent plus souvent, « ×N LUCK » affiché monte plus haut
+--                 raretés au-dessus du seuil sortent plus souvent, « ×N LUCK » affiché monte plus haut ; colis des
+--                 magasins PNJ (startReveal) seulement avec Config/ShelfOpen.Reveal.EventLuck (Features.LuckRushEffect,
+--                 Cantin 13/12, décision n° 10), sinon camion et fourgon seuls
 --   TruckDelay    × délai entre deux camions (TruckEventService : tirage et attente en cours)
 --   PotionDelay   × délai entre deux potions (PotionService.spawnInterval)
 --   WindowHealth  × PV des vitrines PNJ (WindowService.computeMaxHP, recalculé à chaque tick)

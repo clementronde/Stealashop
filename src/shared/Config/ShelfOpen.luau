@@ -22,6 +22,32 @@
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 
+-- Cantin 13/12 (décision n° 10 ; Features.LuckRushEffect, ou LuckRushEffectDev dans le jeu DEV, Config/ProductIds.IsDev) :
+-- allumé, Reveal.EventLuck (plus bas) vaut true. Config/Features et Config/ProductIds cherchés sans erreur (bancs à liste
+-- de modules fixe : sans Config/Features, coupé ; sans Config/ProductIds, PROD).
+local LUCK_RUSH_EFFECT: boolean = (function(): boolean
+	local function sibling(name: string): any
+		local found, module = pcall(function(): any
+			return script.Parent:FindFirstChild(name)
+		end)
+		if not found or module == nil then
+			return nil
+		end
+		local ok, result = pcall(require, module :: any)
+		return if ok and type(result) == "table" then result else nil
+	end
+	local features = sibling("Features")
+	if features == nil then
+		return false
+	elseif features.LuckRushEffect == true then
+		return true
+	elseif features.LuckRushEffectDev ~= true then
+		return false
+	end
+	local ids = sibling("ProductIds")
+	return ids ~= nil and ids.IsDev == true
+end)()
+
 export type LuckEntry = {
 	Luck: number, -- chance tirée, ≥ 1
 	Weight: number, -- poids relatif, > 0
@@ -101,7 +127,13 @@ local ShelfOpen = {
 		-- Bonus de chance des événements (attribut LiveEventShelfLuck du Workspace) : coupé (Cantin : la chance ne
 		-- vient que de la boîte pour l'instant). true = multiplié comme avant. La montée de la chance avec le temps
 		-- et sa coupure par la police n'existent pas dans ce déroulé (aucune attente).
-		EventLuck = false,
+		-- Cantin 13/12 (décision n° 10 : « que tu la mettes avec un effet, avec l'effet qui était dédié à cela ») : avec
+		-- Features.LuckRushEffect (LUCK_RUSH_EFFECT plus haut), true : l'événement LUCK ×3 (Config/LiveEvents, LuckRush,
+		-- ShelfLuck = 3) retrouve son effet d'origine (a167 : la chance tirée × LiveEventShelfLuck), perdu par les colis des
+		-- magasins PNJ à la vague 62. Même place que le boost Luck de l'admin abuse : la part Event d'OpenLuck.Combine (×N tiré ×
+		-- Event × chance achetée), jamais dans la chance achetée (table du ×N). LiveEventShelfLuck comprend déjà ce boost
+		-- (EventService.SetOverlay) et remplace alors AdminAbuseShelfLuck : jamais compté deux fois. Coupé : false, comme avant.
+		EventLuck = LUCK_RUSH_EFFECT,
 		-- Plafond de la cinématique par classe de taille (ItemWeight.SizeClassFor), en s : sans RevealDone de
 		-- l'ouvreur, elle finit là. Le client se coupe lui-même à Reveal.MaxSeconds (a204 : 6, 8 et 10 s) ; ici
 		-- 2 s de marge au-dessus. Classe inconnue : DefaultMaxSeconds.

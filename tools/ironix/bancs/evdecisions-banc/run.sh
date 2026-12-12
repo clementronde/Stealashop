@@ -2,6 +2,9 @@
 # Banc evdecisions (décisions de Cantin du 13/12 sur les événements, docs/claude/notes/2026-12-13_decisions-cantin.md) :
 #   admin    n° 9 : Night et Day retirés de l'admin en ligne (Features.AdminEventCleanup / Dev ; Config/Admin.OnlineEvents) ;
 #            vrais AdminService et Config/Admin sur le faux Roblox du banc a98 (notes/a98-banc/harness.luau, lu sur place).
+#   luckrush n° 10 : l'événement LUCK ×3 retrouve son effet sur les colis des magasins PNJ (Features.LuckRushEffect / Dev ;
+#            Config/ShelfOpen.Reveal.EventLuck) ; vrais EventService, Config/LiveEvents, Config/ShelfOpen, Shared/OpenLuck, et
+#            les expressions de la part Event extraites du texte de StoreHeistService (startReveal, startOpening).
 # Chaque partie joue une passe coupée (comme avant, le défaut) et une passe allumée ; attentes en littéraux.
 #   bash run.sh [racine du dépôt] [parties…]      VERBOSE=1 : sortie complète
 set -u
@@ -12,7 +15,7 @@ shift || true
 SRC="$ROOT/src"
 LUAU="$HOME/.rokit/bin/luau.exe"
 NAME="banc evdecisions"
-PARTS="${*:-admin}"
+PARTS="${*:-admin luckrush}"
 T="$(mktemp -d)"
 trap 'rm -rf "${T:?}"' EXIT
 
@@ -31,6 +34,14 @@ build_admin() {
 	sources $files
 	tr -d '\r' < "$H/../notes/a98-banc/harness.luau"
 	tr -d '\r' < "$H/admin.luau"
+}
+
+build_luckrush() {
+	if [ "${VERBOSE:-}" = "1" ]; then echo "VERBOSE = true"; else echo "VERBOSE = false"; fi
+	echo "SOURCES = {}"
+	sources server/Services/EventService.luau server/Services/StoreHeistService.luau shared/OpenLuck.luau \
+		shared/Config/DeepFreeze.luau shared/Config/Features.luau shared/Config/LiveEvents.luau shared/Config/ShelfOpen.luau
+	tr -d '\r' < "$H/luckrush.luau"
 }
 
 checks=0

@@ -2818,6 +2818,14 @@ local Features = {
 	AdminEventCleanup = false,
 	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AdminEventCleanupDev = true,
+	-- Cantin 13/12 (décision n° 10 : l'événement Luck Rush n'est pas retiré, il retrouve son effet) : l'événement live LUCK ×3
+	-- (Config/LiveEvents, LuckRush, ShelfLuck = 3) multiplie de nouveau par 3 la chance des ouvertures de colis des magasins
+	-- PNJ (perdu à la vague 62 ; camion et fourgon l'avaient gardé). Config/ShelfOpen.Reveal.EventLuck = true : StoreHeistService
+	-- (startReveal) et la vue des chances (ChanceDetails) lisent LiveEventShelfLuck, qui comprend le boost Luck de l'admin abuse,
+	-- à la place d'AdminAbuseShelfLuck. Lu au chargement de Config/ShelfOpen. Éteint en PROD (décision C2) ; false = comme avant.
+	LuckRushEffect = false,
+	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	LuckRushEffectDev = true,
 }
 
 export type Features = typeof(Features)
