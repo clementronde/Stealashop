@@ -100,6 +100,10 @@
 --       vitrine de magasin PNJ (WindowService.OnHit, Kind NPC), une seule fois par capture ; joueur = l'attrapé ; valeur =
 --       secondes entières depuis la capture ; champs Zone (vitrine frappée), CaughtZone (capture).
 --   HeistSecured (RewardService, par LogEvent) : voir Config/Telemetry.
+--   Cantin 12/12 : FirstHeistZone (RewardService, par LogEvent ; voir Config/Telemetry et RewardService) ;
+--   ToolBought (Features.ToolBoughtEvent / ToolBoughtEventDev) : outil acheté (ShopService.OnPurchase, genre Tool) ;
+--       valeur = temps de jeu cumulé (s, comme ZoneReached) ; champs Tool, Zone (plus haute de ZonesReached, 0 sans zone),
+--       Rebirths. Le prix reste dans la dépense d'économie Tool (même SKU) ; coupé : rien envoyé.
 --   Les entonnoirs sont dans FunnelService (Config/Funnels).
 --
 -- Noms et champs : texte sans virgule, guillemet ni apostrophe, droits ou typographiques (Roblox refuse
@@ -126,6 +130,8 @@
 --       key = clé de Telemetry.Events ; fields : jusqu'à 3 textes ; value : nombre (1 par défaut).
 --   TelemetryService.GetRefusalCount(player) -> number
 --       Vague 41 : demandes du joueur refusées par Net depuis son arrivée (0 si aucune).
+--   TelemetryService.GetPlaySeconds(player) -> number?
+--       Cantin 12/12 : temps de jeu cumulé (s), celui de ZoneReached (Lifetime.PlaySeconds + session) ; nil sans profil.
 -- Point d'accroche (OfflineService le remplace en gardant celui d'avant) :
 --   TelemetryService.ClaimOfflineShare(player, amount) -> number
 --       Appelé à chaque encaissement (amount $) : la part qui vient des gains hors ligne, retirée de ce
@@ -752,6 +758,43 @@ local function playSeconds(player: Player, data: ProfileTypes.Data): number
 	return math.floor(base + math.max(0, now - (loadedAt[player] or now)))
 end
 
+-- Cantin 12/12 (Features.ToolBoughtEvent, ou ToolBoughtEventDev dans le jeu DEV) : lu à chaque achat (Shared/LiveFeatures).
+local function toolBoughtOn(): boolean
+	return Features.ToolBoughtEvent == true or (Features.ToolBoughtEventDev == true and ProductIds.IsDev == true)
+end
+
+-- Renaissances faites (Data.Rebirths, comme RebirthService : entier ≥ 0, illisible = 0).
+local function rebirthsOf(data: ProfileTypes.Data): number
+	local value = (data :: any).Rebirths
+	if type(value) ~= "number" or value ~= value or value < 1 or value == math.huge then
+		return 0
+	end
+	return math.floor(value)
+end
+
+-- Cantin 12/12 : ToolBought, outil acheté à la boutique d'armes (ShopService.OnPurchase, genre Tool). Le prix est déjà dans
+-- la dépense d'économie Tool (onPurchase) : seuls le temps de jeu, la zone et les renaissances manquaient. Coupé : rien.
+local function onToolBought(player: Player, kind: string, id: string, _price: number, _level: number?)
+	if kind ~= "Tool" or not toolBoughtOn() then
+		return
+	end
+	local data = DataService.Get(player)
+	if data == nil then
+		return
+	end
+	local best = 0
+	local reached: any = data.ZonesReached
+	if type(reached) == "table" then
+		for key in reached do
+			local zone = tonumber(key)
+			if zone and zone >= 1 and zone <= MAX_ZONE and zone % 1 == 0 and zone > best then
+				best = zone
+			end
+		end
+	end
+	logEvent(player, "ToolBought", field("Tool", id), field("Zone", best), field("Rebirths", rebirthsOf(data)), playSeconds(player, data))
+end
+
 -- 1re entrée dans une zone : ZoneReached, une fois par zone et par profil (champ ZonesReached). Passer de la
 -- zone 1 à la zone 3 entre deux relevés compte aussi la zone 2 (même temps de jeu).
 local function checkZone(player: Player, points: { [number]: Vector3 })
@@ -859,6 +902,13 @@ function TelemetryService.LogEvent(player: Player, key: string, fields: { string
 	return logEvent(player, key, extra[1], extra[2], extra[3], value)
 end
 
+-- Cantin 12/12 : temps de jeu cumulé (s) du joueur, le même que ZoneReached (Lifetime.PlaySeconds + session) ; nil si son
+-- profil n'est pas chargé.
+function TelemetryService.GetPlaySeconds(player: Player): number?
+	local data = DataService.Get(player)
+	return if data then playSeconds(player, data) else nil
+end
+
 -- Vague 41 : nombre de demandes refusées par Net depuis l'arrivée du joueur (0 si aucune).
 function TelemetryService.GetRefusalCount(player: Player): number
 	return refusals[player] or 0
@@ -896,6 +946,7 @@ function TelemetryService.Init()
 
 	DisplayService.OnCashOut(onCashOut)
 	ShopService.OnPurchase(onPurchase)
+	ShopService.OnPurchase(onToolBought) -- Cantin 12/12 : l'interrupteur est lu à chaque achat
 	PvPService.OnTheftEnded(onTheftEnded)
 	BatService.OnHit(onBatHit)
 	CarryService.OnCarryEnded(onCarryEnded)

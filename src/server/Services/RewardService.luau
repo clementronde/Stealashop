@@ -93,6 +93,10 @@
 --   Features.HeistZoneReference : zone de référence des colis offerts (Box, ZoneBox : J2, J4, J7, paliers 15 et 60 min,
 --     coffre) = BestHeistZone du profil (record noté par UnboxService ; 0 : zone 1), initialisé une fois au chargement
 --     d'un profil sans le champ (initHeistZone : objets AntiTheft, sinon ZonesReached, sinon 0) ; coupé : bestZone.
+-- Cantin 12/12 (Features.FirstHeistEvent / FirstHeistEventDev ; coupé : rien d'écrit ni d'envoyé) : événement FirstHeistZone au
+--   premier objet de magasin PNJ rangé de chaque zone, une fois par profil (champ FirstHeists) ; valeur = temps de jeu
+--   cumulé (TelemetryService.GetPlaySeconds) ; champs Zone, Rebirths, Origin (New, Old). Règles, exclusions, reconnexion,
+--   renaissance et anciens profils : section « premier braquage réussi par zone » plus bas.
 --
 -- API (côté serveur) :
 --   RewardService.GetDay() -> number
@@ -992,34 +996,194 @@ local function firstDay(data: Data): number
 	return (first :: number) // DAY
 end
 
--- UnboxService.OnItemStowed : objet de magasin PNJ rangé sous antivol (braquage réussi), événement HeistSecured.
-local function onItemStowed(player: Player, itemUid: string, itemId: string, storeId: string?)
-	if not switchOn("HeistSecuredEvent") then
-		return
-	end
+-- Un objet rangé (UnboxService.OnItemStowed) vient-il d'un magasin PNJ, et de quelle zone ? false pour le camion, le fourgon,
+-- la Fortune Tower, la pluie (StoreId « Truck_… »), un rayon d'événement ou un StoreId inconnu ; sinon true et la zone du
+-- magasin (StoreHeistService.OriginOf, comme le record d'UnboxService ; pas celle d'une étiquette). Sans StoreHeistService
+-- (bancs) : true et la zone de l'objet.
+local function storeZoneOf(data: Data, itemUid: string, itemId: string, storeId: string?): (boolean, number?)
 	if type(storeId) ~= "string" or string.sub(storeId, 1, 6) == "Truck_" then
-		return -- camion, fourgon, Fortune Tower, pluie : pas un magasin PNJ
-	end
-	local data = DataService.Get(player)
-	local rewards = rewardsOf(player, data)
-	if data == nil then
-		return
+		return false, nil
 	end
 	local entry = (data :: any).Items[itemUid]
 	local def = Items.ById[itemId]
 	local zone = if type(entry) == "table" and type(entry.Zone) == "number" then entry.Zone elseif def then def.Zone else nil
-	-- Magasin d'origine (StoreHeistService.OriginOf, comme le record d'UnboxService) : rayon d'événement ou StoreId inconnu,
-	-- pas un magasin PNJ ; sinon la zone du magasin (pas celle d'une étiquette). Sans StoreHeistService : la zone de l'objet.
 	local StoreHeist = lazy(script.Parent, "StoreHeistService")
 	if StoreHeist and type(StoreHeist.OriginOf) == "function" then
 		local ok, storeZone, isEvent = pcall(StoreHeist.OriginOf, storeId)
 		if ok and isEvent ~= false then
-			return
+			return false, nil
 		end
 		if ok and type(storeZone) == "number" then
 			zone = storeZone
 		end
 	end
+	return true, zone
+end
+
+------------------------------------------------------------------------------
+-- Cantin 12/12 (Features.FirstHeistEvent / FirstHeistEventDev) : premier braquage réussi par zone (FirstHeistZone)
+------------------------------------------------------------------------------
+-- Ce qui compte : exactement l'objet de HeistSecured, un objet sorti d'un colis du rayon d'un magasin PNJ de la zone z (et
+-- pas d'un rayon d'événement), porté jusqu'à la zone safe et rangé sous antivol (UnboxService.stowItem, seul à émettre
+-- OnItemStowed). Les cadeaux (calendrier, paliers, coffre, roue, quêtes, codes, cadeau du groupe), les objets de l'admin
+-- (GiveItem, GiveBox), du tuto (dons) et de la boutique Robux entrent dans Items sans passer par là : jamais comptés ; le
+-- camion, le fourgon, la Fortune Tower et la pluie sont écartés par storeZoneOf ; un vol à un joueur (PvP, PlayerItem) ne
+-- se range pas par là. Comptent aussi (vrai objet d'un magasin rapporté par ce joueur) : l'objet tombé ramassé et rapporté,
+-- celui que la police remet au dénonciateur (DisguiseService), le braquage du tuto (magasin de la zone 1, contenu imposé)
+-- et le colis dont un admin a choisi le contenu (ForceNextUnbox : vrai braquage, seul le contenu change).
+-- Une fois par profil et par zone : Data.FirstHeists (Types/Profile), écrit avant l'envoi, sauvegardé avec le profil (une
+-- reconnexion ne renvoie rien ; seule une perte de sauvegarde ou un retour en arrière du profil, ou ResetProfile de l'admin,
+-- peut faire renvoyer une zone). La renaissance garde FirstHeists (RebirthService n'y touche pas) : elle ne relance rien.
+-- Anciens profils (V0) : au premier chargement avec l'interrupteur, un profil qui a déjà des braquages (Lifetime.Heists > 0,
+-- compté à chaque objet rangé depuis le 07/11 ; illisible : pareil) est noté Old, avec Since = son temps de jeu ; les zones
+-- déjà braquées prouvées par le profil (BestHeistZone, objets Source NPC encore sous antivol) valent -1 : rien n'est envoyé
+-- pour elles. Les autres zones envoient « Origin - Old » (le premier braquage a pu être fait avant le suivi). Un profil sans
+-- braquage est New (« Origin - New ») même s'il a du temps de jeu : aucun premier braquage n'a pu être manqué. Un objet rangé
+-- pendant une coupure de l'interrupteur (écart entre Lifetime.Heists et FirstHeists.Heists) passe le profil en Old, de même.
+-- Coupé : rien n'est lu, écrit ni envoyé.
+
+-- Lifetime.Heists du profil (entier ≥ 0), nil s'il est illisible.
+local function heistCount(data: Data): number?
+	local lifetime: any = data.Lifetime
+	local heists = if type(lifetime) == "table" then lifetime.Heists else nil
+	if type(heists) ~= "number" or heists ~= heists or heists < 0 or heists == math.huge then
+		return nil
+	end
+	return math.floor(heists)
+end
+
+-- Temps de jeu cumulé (s) de TelemetryService (même calcul que ZoneReached), nil s'il ne le donne pas.
+local function playedOf(player: Player): number?
+	local getter = (TelemetryService :: any).GetPlaySeconds
+	if type(getter) ~= "function" then
+		return nil
+	end
+	local ok, seconds = pcall(getter, player)
+	if ok and type(seconds) == "number" and seconds == seconds and seconds >= 0 and seconds < math.huge then
+		return math.floor(seconds)
+	end
+	return nil
+end
+
+-- Renaissances faites (Data.Rebirths, comme RebirthService : illisible = 0).
+local function rebirthsOf(data: Data): number
+	local value = (data :: any).Rebirths
+	if type(value) ~= "number" or value ~= value or value < 1 or value == math.huge then
+		return 0
+	end
+	return math.floor(value)
+end
+
+-- Zones déjà braquées que le profil prouve (record BestHeistZone, objets Source NPC encore sous antivol, sauf `skipUid`) : -1.
+local function provenZones(data: Data, skipUid: string?): { [string]: number }
+	local zones: { [string]: number } = {}
+	local function mark(zone: any)
+		if type(zone) == "number" and zone == zone and zone >= 1 and Zones[math.floor(zone)] ~= nil then
+			zones[tostring(math.floor(zone))] = -1
+		end
+	end
+	mark((data :: any).BestHeistZone)
+	if type(data.Items) == "table" then
+		for uid, entry in data.Items do
+			if uid ~= skipUid and type(entry) == "table" and entry.Source == "NPC" and entry.AntiTheft == true then
+				local def = Items.ById[entry.Id]
+				mark(if type(entry.Zone) == "number" then entry.Zone elseif def then def.Zone else nil)
+			end
+		end
+	end
+	return zones
+end
+
+-- Le suivi du profil, créé ou réparé. `heists` = Lifetime.Heists avant l'objet en cours (nil : illisible) ; `skipUid` = l'objet
+-- en cours de rangement (pas une preuve d'avant ; ouvert à ce moment-là, rare : interrupteur allumé en cours de session
+-- avant le compte suivant, un BestHeistZone déjà monté par cet objet compte comme preuve, au plus une zone perdue). Sans yield.
+local function firstHeistsOf(player: Player, data: Data, played: number, heists: number?, skipUid: string?): ProfileTypes.FirstHeists
+	local track: any = (data :: any).FirstHeists
+	if type(track) ~= "table" or type(track.Zones) ~= "table" then
+		local old = heists == nil or heists > 0
+		track = { Old = old, Since = played, Heists = heists or 0, Zones = if old then provenZones(data, skipUid) else {} }
+		;(data :: any).FirstHeists = track
+		log(`{player.Name} : suivi des premiers braquages ouvert ({if old then "Old" else "New"}, {played} s de jeu)`)
+		return track
+	end
+	if type(track.Old) ~= "boolean" then
+		track.Old = true
+	end
+	if type(track.Since) ~= "number" or track.Since ~= track.Since then
+		track.Since = played
+	end
+	if type(track.Heists) ~= "number" or track.Heists ~= track.Heists then
+		track.Heists = heists or 0
+	end
+	if heists ~= nil and heists > track.Heists then
+		-- Objets rangés pendant une coupure de l'interrupteur : premiers braquages peut-être manqués.
+		track.Old = true
+		track.Since = played
+		track.Heists = heists
+		for key, value in provenZones(data, skipUid) do
+			if track.Zones[key] == nil then
+				track.Zones[key] = value
+			end
+		end
+		log(`{player.Name} : braquages faits pendant une coupure du suivi, profil passé en Old`)
+	end
+	return track
+end
+
+-- Chargement du profil ou compte (Tick), interrupteur allumé : ouvre le suivi s'il manque, repère une coupure.
+local function openFirstHeists(player: Player, data: Data)
+	if not switchOn("FirstHeistEvent") then
+		return
+	end
+	local played = playedOf(player)
+	if played ~= nil then
+		firstHeistsOf(player, data, played, heistCount(data), nil)
+	end
+end
+
+-- Un objet rangé (après Lifetime.Heists + 1 d'UnboxService, même exécution) : suivi tenu à jour pour TOUT objet rangé ;
+-- FirstHeistZone si c'est un objet de magasin PNJ d'une zone pas encore notée.
+local function noteFirstHeist(player: Player, data: Data, itemUid: string, isStore: boolean, zone: number?)
+	local played = playedOf(player)
+	if played == nil then
+		return
+	end
+	local heists = heistCount(data)
+	local track = firstHeistsOf(player, data, played, if heists ~= nil then math.max(0, heists - 1) else nil, itemUid)
+	if heists ~= nil and heists > track.Heists then
+		track.Heists = heists
+	end
+	if not isStore or type(zone) ~= "number" or Zones[zone] == nil then
+		return
+	end
+	local key = tostring(zone)
+	if track.Zones[key] ~= nil then
+		return
+	end
+	track.Zones[key] = played -- noté avant l'envoi : jamais deux fois
+	local origin = if track.Old then "Old" else "New"
+	TelemetryService.LogEvent(player, "FirstHeistZone", { `Zone - {key}`, `Rebirths - {rebirthsOf(data)}`, `Origin - {origin}` }, played)
+end
+
+-- UnboxService.OnItemStowed : objet rangé sous antivol ; événements HeistSecured et FirstHeistZone (objet de magasin PNJ).
+local function onItemStowed(player: Player, itemUid: string, itemId: string, storeId: string?)
+	local heistOn = switchOn("HeistSecuredEvent")
+	local firstOn = switchOn("FirstHeistEvent")
+	if not heistOn and not firstOn then
+		return
+	end
+	local data = DataService.Get(player)
+	if data == nil then
+		return
+	end
+	local isStore, zone = storeZoneOf(data, itemUid, itemId, storeId)
+	if firstOn then
+		noteFirstHeist(player, data, itemUid, isStore, zone)
+	end
+	if not heistOn or not isStore then
+		return
+	end
+	local rewards = rewardsOf(player, data)
 	local days = math.max(0, today() - firstDay(data))
 	local cap = Telemetry.HeistDayCap
 	local dayText = if days >= cap then `{cap}+` else tostring(days)
@@ -1098,6 +1262,7 @@ local function onProfileLoaded(player: Player)
 	if switchOn("HeistSecuredEvent") then
 		firstDay(data)
 	end
+	openFirstHeists(player, data) -- Cantin 12/12 (FirstHeistEvent)
 	if switchOn("HeistZoneReference") and (data :: any).BestHeistZone == nil then
 		initHeistZone(player, data)
 	end
@@ -1128,6 +1293,10 @@ local function tick()
 		local session = sessions[player]
 		if session and session.preview then
 			checkPreview(player, session) -- a598
+		end
+		local data = DataService.Get(player)
+		if data and (data :: any).FirstHeists == nil then
+			openFirstHeists(player, data) -- Cantin 12/12 : FirstHeistEvent allumé en cours de session
 		end
 	end
 end

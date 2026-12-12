@@ -138,6 +138,14 @@ export type PendingGrant = {
 	Tries: number, -- essais de don ratés, celui du reçu compris
 }
 
+-- Cantin 12/12 (Features.FirstHeistEvent, RewardService) : suivi des premiers braquages par zone (voir Data.FirstHeists).
+export type FirstHeists = {
+	Old: boolean,
+	Since: number,
+	Heists: number,
+	Zones: { [string]: number },
+}
+
 -- Boosts temporaires (v3) : secondes restantes, comptées seulement pendant le jeu.
 export type Boosts = {
 	Cash: number, -- boost ×2 argent (pack de départ ; récompenses plus tard)
@@ -364,6 +372,13 @@ export type Data = {
 	-- (Features.HeistZoneReference, UnboxService) ; 0 = aucun braquage ; ne monte qu'à un record, jamais touché par un cadeau.
 	-- Posé une seule fois au chargement, interrupteur allumé (RewardService.initHeistZone, transition validée par Cantin le
 	-- 02/12 : objets AntiTheft, sinon ZonesReached, sinon 0) ; absent (interrupteur jamais allumé) : rien n'est noté.
+	-- Cantin 12/12 (Features.FirstHeistEvent, RewardService) : suivi des premiers braquages par zone (événement FirstHeistZone).
+	-- Champ facultatif, sans changement de version, absent du gabarit ; créé au 1er chargement avec l'interrupteur, jamais
+	-- remis à zéro (la renaissance n'y touche pas). Zones : [numéro de zone en texte] = temps de jeu cumulé (s) au 1er braquage
+	-- réussi de cette zone, ou -1 (inconnu : déjà braqué avant le suivi, rien n'est envoyé). Old : true si le profil avait
+	-- déjà des braquages avant le suivi (ou pendant une coupure de l'interrupteur). Since : temps de jeu (s) au début du suivi
+	-- complet. Heists : Lifetime.Heists vu par le suivi (un écart au chargement = braquages faits pendant une coupure).
+	FirstHeists: FirstHeists?,
 	PendingGrants: { [string]: PendingGrant }?, -- 29/11 (don raté) : [PurchaseId] = achat Robux payé dont le don a levé
 	-- une erreur (MonetizationService) ; noté dans Purchases quand même (jamais deux dons du reçu), redonné plus tard et
 	-- retiré dans la même exécution que le don réussi. Champ facultatif, sans changement de version : {} dans le gabarit

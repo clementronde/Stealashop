@@ -286,3 +286,5 @@ StoreReqSignFlat	false	true
 UnboxCamera	false	true
 GroupGiftClaim	false	true
 BubblesPaid	false	true
+FirstHeistEvent	false	true
+ToolBoughtEvent	false	true
