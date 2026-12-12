@@ -2815,6 +2815,13 @@ local Features = {
 	GrantEffectLast = false,
 	-- Audit du 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	GrantEffectLastDev = true,
+	-- Audit du 13/12 (achats, M1 ; « fais tout » de Cantin) : le message « +X Speed added! » d'un pack de Speed
+	-- (MonetizationService.SpeedPacks.grant) montre la Speed affichée, × le trail équipé (StatsService.GetTrailMultiplier),
+	-- comme la carte de la boutique (RobuxShopController : SpeedPackGain × TrailMultiplier) ; la Speed donnée ne change pas.
+	-- Lu à chaque don (pris au prochain serveur). Éteint en PROD (décision C2) ; false = montant brut, comme avant.
+	SpeedPackMessageFix = false,
+	-- Audit du 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	SpeedPackMessageFixDev = true,
 }
 
 export type Features = typeof(Features)

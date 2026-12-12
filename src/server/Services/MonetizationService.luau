@@ -1451,6 +1451,8 @@ end
 -- du joueur au moment du reçu : Formulas.TreadmillGain(niveau du tapis) × gamepasses Speed (Monetization.TrainingMultiplier),
 -- sans bulle, événement ni admin abuse (V0 d'ECO-001). L'attribut Monetization.SpeedPacks.GainAttribute du Player suit ce
 -- gain chaque seconde (tickPlayer), pour le montant des cartes. Sur la table du module (plafond de 200 registres).
+-- Audit du 13/12 (Features.SpeedPackMessageFix / SpeedPackMessageFixDev) : le message montre ce montant × le trail (Speed
+-- affichée), comme la carte ; coupé : le montant brut.
 MonetizationService.SpeedPacks = {
 	Text = "+%s Speed added!", -- V0 (anglais, L-036) : montant
 }
@@ -1496,6 +1498,18 @@ function MonetizationService.SpeedPacks.grant(player: Player, product: Product):
 	local gain = MonetizationService.SpeedPacks.gain(player) :: number
 	local amount = Monetization.SpeedPackAmount(gain, product.SpeedMinutes :: number)
 	local stats = lazy("StatsService", script.Parent, "StatsService")
+	if MonetizationService.Audit.on("SpeedPackMessageFix") then
+		-- Audit du 13/12 (M1) : le message montre la Speed affichée (× trail, comme la carte : SpeedPackGain × TrailMultiplier,
+		-- même repli à 1 que StatsService) ; texte prêt avant le don ; la Speed donnée ne change pas.
+		local ok, trail = pcall(stats.GetTrailMultiplier, player)
+		local factor = if ok and type(trail) == "number" and trail == trail and trail > 0 and trail < math.huge then trail else 1
+		local text = string.format(MonetizationService.SpeedPacks.Text, Format.short(amount * factor))
+		if stats.AddSpeed(player, amount) == nil then
+			error(`StatsService.AddSpeed({amount}) refusé`)
+		end
+		notify(player, text)
+		return `+{amount} Speed ({product.SpeedMinutes} min à {gain}/s)`
+	end
 	if stats.AddSpeed(player, amount) == nil then
 		error(`StatsService.AddSpeed({amount}) refusé`)
 	end
