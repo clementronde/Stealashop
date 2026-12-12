@@ -2569,6 +2569,17 @@ local Features = {
 	ToolBoughtEvent = true,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ToolBoughtEventDev = true,
+	-- Clément (12/12, L-806 : « quand on ouvre une boîte, le pirate ne doit pas nous attendre pour nous attraper. Il doit
+	-- passer comme s'il ne nous voyait pas quand on est en ouverture de boîte. Mais après l'ouverture de boîte, il peut nous
+	-- attraper ») : pendant l'ouverture d'un colis de rayon (attribut RevealProtected du Player, crochetage et cinématique,
+	-- jusqu'à l'objet en main), le vigile de ronde de jour qui le suivait, courait vers lui ou le cherchait le lâche sur-le-
+	-- champ et reprend sa ronde (ni trot ni course vers lui, ni recherche à sa place, ni « ! ») ; il ne le repère déjà plus
+	-- pendant l'ouverture (vague 62). Fin de l'ouverture : tout reprend (grâce, repérage, poursuite, capture). Poursuite
+	-- déjà en cours (états Wait et Chase) : inchangée, le vigile reste figé (Chase.WaitAfterReveal). Guard/UnboxBlind, lu à
+	-- chaque contrôle (rallumable sans republier). Éteint en PROD (décision C2) ; false = exactement comme avant.
+	GuardBlindDuringUnbox = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GuardBlindDuringUnboxDev = true,
 }
 
 export type Features = typeof(Features)
