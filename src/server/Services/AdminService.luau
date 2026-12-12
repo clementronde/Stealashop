@@ -589,6 +589,17 @@ local function denyLine(userId: number): (boolean, string)
 	return true, if skipped > 0 then ` (+{skipped} more)` else ""
 end
 
+-- Audit 13/12 (K4, Features.AdminFeatureLog) : /feature (LiveFeaturesService) change un interrupteur à chaud ; une ligne « Feature »
+-- (qui, interrupteur=valeur, « reset » pour le retour au défaut) va dans le journal durable, même sans AdminProdSafety. Ne bloque
+-- jamais la commande : appelée sous pcall par l'appelant, aucune erreur ne remonte.
+function AdminService.LogFeatureChange(admin: Player, flag: string, value: boolean?)
+	if not switchOn("AdminFeatureLog") then
+		return
+	end
+	local env = envState()
+	journal(admin, "Feature", nil, `{flag}={if value == nil then "reset" else tostring(value)}`, true, "Feature changed.", env)
+end
+
 -- Bancs : la file du journal (copie), sans la vider.
 function AdminService.PeekLog(): ({ LogEntry }, number)
 	return table.clone(logQueue), logLost

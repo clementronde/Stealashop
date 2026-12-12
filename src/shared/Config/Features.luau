@@ -2819,6 +2819,12 @@ local Features = {
 	AdminDenyLogThrottle = false,
 	-- Audit 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AdminDenyLogThrottleDev = true,
+	-- Audit 13/12 (K4, config) : un interrupteur changé par la commande /feature (LiveFeaturesService) ne laissait qu'un print.
+	-- Allumé : une ligne « Feature » (qui, quel interrupteur, quelle valeur) va aussi dans le journal durable AdminLog_v1
+	-- (PROD réelle seulement, comme les autres commandes) ; la commande n'est jamais bloquée. Éteint en PROD (décision C2) ;
+	-- false = print seulement, comme avant.
+	AdminFeatureLog = false,
+	-- Audit 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 }
 
 export type Features = typeof(Features)
