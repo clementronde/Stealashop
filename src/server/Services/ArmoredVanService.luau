@@ -1402,7 +1402,10 @@ function ArmoredVanService.Start()
 	if NightCycleService.GetPhase() == "Day" then
 		dayStartedAt = -math.huge
 	end
-	if IS_STUDIO then
+	-- Cantin (13/12, « l'event ne marchait pas ») : le bouton Van de l'admin en ligne (Features.AdminWorldEventsOnline, 11/12)
+	-- pose ce même attribut ; il n'était écouté que dans Studio. Un attribut du Workspace ne se pose que côté serveur.
+	local features = Features :: any
+	if IS_STUDIO or features.AdminWorldEventsOnline == true or (features.AdminWorldEventsOnlineDev == true and IS_DEV) then
 		Workspace:GetAttributeChangedSignal(TEST_ATTRIBUTE):Connect(onTest)
 	end
 	local model = if findAsset(ArmoredVan.Asset) then ArmoredVan.Asset else `{ArmoredVan.Asset} pas encore rangé, repli en blocs`

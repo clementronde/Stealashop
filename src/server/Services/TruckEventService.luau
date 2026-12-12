@@ -1757,7 +1757,16 @@ function TruckEventService.Start()
 		return
 	end
 	nextSpawnAt = os.clock() + randomInterval()
-	if IS_STUDIO then
+	-- Cantin (13/12, « l'event truck ne marchait pas ») : le bouton Truck de l'admin en ligne (Features.AdminWorldEventsOnline,
+	-- 11/12) pose ce même attribut ; il n'était écouté que dans Studio. Un attribut du Workspace ne se pose que côté serveur.
+	local features = Features :: any
+	local isDev = (function(): boolean
+		local ok, ids = pcall(function(): any
+			return require(Shared.Config.ProductIds)
+		end)
+		return ok and type(ids) == "table" and ids.IsDev == true
+	end)()
+	if IS_STUDIO or features.AdminWorldEventsOnline == true or (features.AdminWorldEventsOnlineDev == true and isDev) then
 		Workspace:GetAttributeChangedSignal(SKIP_ATTRIBUTE):Connect(onSkip)
 	end
 	local delivered = if findTemplate() then TRUCK_ASSET else `{TRUCK_ASSET} pas encore rangé dans Assets, aucun camion`
