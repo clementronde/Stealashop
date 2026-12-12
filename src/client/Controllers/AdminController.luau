@@ -420,6 +420,8 @@ local function applyRules(current: Screen)
 		ruleHide(current, current.kindButtons[info.button], rules and not prodAllows(info.command))
 	end
 	ruleHide(current, Find.path(gui, "ResetProfileButton"), rules and not prodAllows("ResetProfile"))
+	-- Cantin (13/12) : en PROD, plus d'onglet RESET non plus (sa section n'a plus rien à montrer).
+	ruleHide(current, Find.path(gui, "Tabs.ResetTab"), rules and not prodAllows("ResetProfile"))
 	ruleHide(current, Find.path(gui, "ForceSection.ForceButton"), rules and not prodAllows("ForceNextUnbox"))
 	ruleHide(current, Find.path(gui, "ForceSection.ClearButton"), rules and not prodAllows("ForceNextUnbox"))
 	local events = current.events
