@@ -1589,9 +1589,13 @@ local Features = {
 	ChanceDetailsViewDev = true,
 	-- Cantin, 11/12 : plus de bouton « Odds » sur les offres de Luck (×3 Luck, Server Luck ×2, ×4, ×8) de la boutique Robux ;
 	-- celui de la caisse exclusive reste (obligation de Roblox pour un achat au hasard). Éteint en PROD ; false = comme avant.
-	LuckOddsHidden = true,
-	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	LuckOddsHiddenDev = true,
+	-- Cantin, 13/12 (décision n° 2, audit colis P1) : coupé partout, le bouton « Odds » revient sur les offres de Luck. La
+	-- règle Roblox des objets payants au hasard compte les boosts de luck : leurs chances se montrent avant l'achat, tenues
+	-- à jour pendant le boost. La vue compte maintenant l'admin abuse et le méga tirage (Shared/ChanceDetails.PartsOf).
+	-- true = de nouveau caché (pas dans LiveFeatures.Hot : republier).
+	LuckOddsHidden = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev). Cantin, 13/12 : coupé aussi.
+	LuckOddsHiddenDev = false,
 	-- L-577 (Clément, 01/12) : récompenses du jour v2 (Config/Rewards.DailyV2) : J2 = le colis Épique, J7 = colis de zone NextZone (a598), J5 = une
 	-- arme (Kind « Tool », V0 Sledgehammer ; déjà possédée : son prix en argent, Rewards.ToolOwnedCash). RewardService et
 	-- RewardsController lisent Rewards.Daily. Éteint en PROD (décision C2) ; false = le calendrier d'avant, exactement.
