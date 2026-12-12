@@ -2804,6 +2804,13 @@ local Features = {
 	AdminEventGuards = false,
 	-- Audit 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AdminEventGuardsDev = true,
+	-- Cantin 13/12 (audit, inventaire P2) : une arme gagnée par l'Index (Wrench zone 1, Sledgehammer zone 4) n'apparaissait dans
+	-- l'inventaire et la boutique d'armes qu'au prochain achat ou à la reconnexion (IndexService.grantItem n'appelait pas
+	-- ShopService.RefreshPlayer, comme le font RewardService et MonetizationService). Allumé : l'attribut OwnedTools est
+	-- republié tout de suite après le don. Éteint en PROD (décision C2) ; false = comme avant.
+	IndexToolRefresh = false,
+	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	IndexToolRefreshDev = true,
 }
 
 export type Features = typeof(Features)
