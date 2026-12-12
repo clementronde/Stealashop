@@ -35,7 +35,7 @@
 --   CatchRagdoll.ThrowDirection(impact?, away) -> (Vector3, string)   V2 (03/12) : élan du porteur, sinon arrivée du vigile
 --   CatchRagdoll.Forward(direction, away, source) -> (Vector3, string)   10/12 (CatchThrowForward) : jamais vers le vigile
 --   CatchRagdoll.Velocity(root, direction, params, speed?, air?) -> Vector3
---   CatchRagdoll.Throw(player, from, antiCheat, cue, impact?) -> boolean   false : rien fait (module, personnage, déjà au sol)
+--   CatchRagdoll.Throw(player, from, antiCheat, cue, impact?) -> boolean   false : rien fait (module, personnage, déjà au sol ; RagdollStateFix : dans un autre ragdoll)
 --   CatchRagdoll.IsDown(player) -> boolean
 
 local Players = game:GetService("Players")
@@ -62,6 +62,7 @@ local ONLY_SWITCH = "GuardCatchRagdollOnly" -- a537 (L-501)
 local ONLY_ATTRIBUTE = "RagdollOnly" -- a537 : même nom dans ChaseController (client)
 local V2_SWITCH = "CatchThrowV2" -- a600
 local FORWARD_SWITCH = "CatchThrowForward" -- Cantin 10/12 (bug 4) : projection jamais vers le vigile
+local STATE_FIX_SWITCH = "RagdollStateFix" -- audit 13/12 n° 8 : pas de ragdoll par-dessus celui de la batte ou de la vitre
 local RAGDOLL_NAME = "GuardRagdoll" -- pièces posées par Shared/Ragdoll pour ce module
 local ACTIVE_GUARDS = "ActiveGuards" -- vigiles en jeu (GuardService), ignorés par les rayons
 local GROUND_NEAR = 2.5 -- a600 : racine à moins de tant de studs du sol en descendant = premier contact (mesure)
@@ -315,6 +316,12 @@ function CatchRagdoll.Throw(player: Player, from: Vector3, antiCheat: any, cue: 
 	local root = character:FindFirstChild("HumanoidRootPart")
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	if root == nil or not root:IsA("BasePart") or humanoid == nil or humanoid.Health <= 0 then
+		return false
+	end
+	-- Audit 13/12 n° 8 (Features.RagdollStateFix / …Dev) : déjà au sol dans le ragdoll de la batte ou de la vitre
+	-- (PlatformStand posé par le serveur) ; un second ragdoll garderait cet état et le rendrait à son relevé, après celui
+	-- de l'autre : figé jusqu'au Reset. Rien ici : la capture garde étourdissement, objet, scène et poussée de secours.
+	if Switch.On(STATE_FIX_SWITCH) and humanoid.PlatformStand then
 		return false
 	end
 	local body = root :: BasePart
