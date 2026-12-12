@@ -754,6 +754,12 @@ local SkillTree = {
 	LockCooldown = function(): number
 		return if lockNoCooldownOn() then LOCK_GAP else LOCK.Cooldown
 	end,
+	-- L-800 d (Clément 12/12 ; Features.LockBrokenDoor partout, ou LockBrokenDoorDev dans le jeu DEV) : verrou accepté porte
+	-- cassée, la porte se referme (SkillTreeService). Relu à chaque appel.
+	LockBrokenDoorOn = function(): boolean
+		local features: any = Features
+		return features.LockBrokenDoor == true or (features.LockBrokenDoorDev == true and ProductIds.IsDev == true)
+	end,
 }
 
 -- Cantin (08/12, Features.SkillTreeBonusText ; SkillTreeController écrit Bonus[niveau] dans Info.Gain de la tuile) : le

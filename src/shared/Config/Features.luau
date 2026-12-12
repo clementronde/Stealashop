@@ -2610,6 +2610,28 @@ local Features = {
 	LockNoCooldown = false,
 	-- L-786 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	LockNoCooldownDev = true,
+	-- L-800 a (Clément 12/12, vu en PROD : « dès qu'un joueur commence à taper la vitre de ta boutique, il passe en rouge et
+	-- le propriétaire peut le frapper ») : le marquage de L-605 (contour rouge chez le propriétaire seul, ShopMarkController ;
+	-- batte du propriétaire partout tant que la marque dure, PvPService), sans le reste de L-605 (l'interdiction garde ses
+	-- 60 s) ; marque de PvP.AttackerMarkDuration (20, V0) s après le dernier coup sur la porte (Services/PvP/ShopAttack).
+	-- Éteint en PROD (décision C2) ; false = comme avant (ShopDefenseMark seul décide).
+	ShopAttackerMark = false,
+	-- L-800 a : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ShopAttackerMarkDev = true,
+	-- L-800 b (Clément 12/12 : « il est projeté très loin dans la map ») : le coup de batte du propriétaire sur un intrus, un
+	-- casseur de sa porte ou un marqué (usage « Intruder ») le projette en ragdoll à PvP.DefenseFling.Distance (60, V0)
+	-- studs environ, vers l'extérieur de la parcelle (BatService.Fling), au lieu de le laisser tomber sur place ; pas s'il
+	-- porte un objet, ni s'il passe déjà à travers une vitre (GlassThrowService). Éteint en PROD (décision C2) ; false = comme avant.
+	ShopDefenseFling = false,
+	-- L-800 b : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ShopDefenseFlingDev = true,
+	-- L-800 d (Clément 12/12 : « on doit pouvoir verrouiller même quand la vitre est cassée ») : le verrou (LockShop) est
+	-- accepté porte cassée ; il referme alors la porte (WindowService.Rebuild, PV max) : la fenêtre de vol se ferme et les
+	-- non-propriétaires sont sortis, comme à toute reconstruction d'une boutique verrouillée (PvPService). Éteint en PROD
+	-- (décision C2) ; false = « Your door is broken: you can't lock it now! », comme avant.
+	LockBrokenDoor = false,
+	-- L-800 d : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	LockBrokenDoorDev = true,
 }
 
 export type Features = typeof(Features)

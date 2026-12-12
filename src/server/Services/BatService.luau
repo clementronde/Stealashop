@@ -115,6 +115,8 @@
 --       la boutique et PvP.KickRobCooldown s sans la voler, comme après un coup du propriétaire). Les
 --       écouteurs d'OnHit ne sont pas appelés : le bot n'est pas un Player.
 --   BatService.IsRagdolled(player) -> boolean   a503 : au sol après un coup de batte libre (avant le relevé)
+--   BatService.Fling(player, direction, distance, airTime) -> boolean
+--       L-800 b : projection en ragdoll vers `direction` (voir la fonction) ; PvPService l'appelle (Features.ShopDefenseFling).
 --
 -- a503 (décision de Cantin du 26/11) : PvP libre à la batte, sous Features.BatFreePvP (PROD) ou Features.BatFreePvPDev
 -- (jeu DEV, Config/ProductIds.IsDev), lu à chaque coup (Config/LiveFeatures.Hot). Coupé : tout ce qui précède, intact.
@@ -728,11 +730,12 @@ end
 
 -- Vitesse d'éjection : Bat.RagdollBackSpeed dans le sens du coup, et vers le haut de quoi rester Bat.RagdollAirTime s
 -- en l'air sur sol plat ; chacune réduite pour s'arrêter à Bat.RagdollWallMargin du premier mur ou plafond.
-local function ejectVelocity(root: BasePart, direction: Vector3): Vector3
+-- L-800 b (BatService.Fling) : `speedOverride` studs/s et `airOverride` s à la place des deux valeurs de Bat.
+local function ejectVelocity(root: BasePart, direction: Vector3, speedOverride: number?, airOverride: number?): Vector3
 	local g = gravity()
-	local air = math.max(Bat.RagdollAirTime, 1e-3)
+	local air = math.max(airOverride or Bat.RagdollAirTime, 1e-3)
 	local margin = Bat.RagdollWallMargin
-	local speed = Bat.RagdollBackSpeed
+	local speed = speedOverride or Bat.RagdollBackSpeed
 	local wall = if speed > 0 then obstacle(root.Position, direction * (speed * air + margin)) else nil
 	if wall then
 		speed = math.max(wall - margin, 0) / air
@@ -780,7 +783,7 @@ end
 
 -- La cible part en ragdoll dans `direction` (horizontale, unitaire) ; relevée Bat.RagdollTime s plus tard. false :
 -- rien n'est fait (module absent, déjà au sol, pas de personnage).
-local function knockDown(player: Player, root: BasePart, humanoid: Humanoid, direction: Vector3): boolean
+local function knockDown(player: Player, root: BasePart, humanoid: Humanoid, direction: Vector3, launch: Vector3?): boolean
 	local character = player.Character
 	if Ragdoll == nil or GlassThrowConfig == nil or character == nil or fallen[player] ~= nil then
 		return false
@@ -807,7 +810,7 @@ local function knockDown(player: Player, root: BasePart, humanoid: Humanoid, dir
 		humanoid:ChangeState(Enum.HumanoidStateType.Physics)
 	end)
 	Ragdoll.SetOwner(character, nil) -- le serveur simule le vol
-	local velocity = ejectVelocity(root, direction)
+	local velocity = launch or ejectVelocity(root, direction) -- L-800 b : `launch` donné par BatService.Fling
 	if RagdollCap then
 		velocity = RagdollCap.Clamp(velocity)
 	end
@@ -825,6 +828,21 @@ local function knockDown(player: Player, root: BasePart, humanoid: Humanoid, dir
 		standUp(state, true)
 	end)
 	return true
+end
+
+-- L-800 b (Features.ShopDefenseFling, appelé par PvPService après le coup « Intruder » du propriétaire) : `player` part en
+-- ragdoll dans `direction` (à plat), lancé pour parcourir `distance` studs en `airTime` s de vol sur sol plat (montée de
+-- Workspace.Gravity × airTime ÷ 2) ; même ragdoll, relevé (Bat.RagdollTime) et plafond (Shared/RagdollCap) que le coup
+-- libre, vitesse réduite devant un mur ou un plafond (Bat.RagdollWallMargin). false : rien de fait (ragdoll indisponible,
+-- déjà au sol, pas de personnage vivant, direction nulle, valeurs pas positives). Sans yield.
+function BatService.Fling(player: Player, direction: Vector3, distance: number, airTime: number): boolean
+	local root, humanoid = bodyOf(player)
+	local horizontal = flat(direction)
+	if root == nil or humanoid == nil or horizontal.Magnitude < 1e-3 or not (distance > 0) or not (airTime > 0) then
+		return false
+	end
+	local unit = horizontal.Unit
+	return knockDown(player, root, humanoid, unit, ejectVelocity(root, unit, distance / airTime, airTime))
 end
 
 -- L'effet du coup (`who` : nom du frappeur pour la sortie de Studio). Les écouteurs sont prévenus par l'appelant.
