@@ -556,6 +556,11 @@ local function buildOffers()
 	end
 	-- Vague 63 : boosts du HUD, montrés même pas codés (« Soon » au clic, comme leur bouton du HUD).
 	for _, boost in Monetization.ShopBoosts do
+		-- Cantin (13/12) : pas de carte « Soon » pour un boost pas encore en vente (Sleeping Guards) ; elle revient seule
+		-- quand son effet est allumé (Boost.Ready).
+		if boost.Boost.Ready ~= true then
+			continue
+		end
 		local offer: Offer = {
 			key = boost.Key,
 			tab = "Boosts",
