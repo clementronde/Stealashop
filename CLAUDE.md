@@ -1,6 +1,6 @@
 # CLAUDE.md — Steal a Shop
 
-Lu à chaque session. Les procédures détaillées sont dans les skills (`.claude/skills/`) nommés ici.
+Lu à chaque session. Les procédures détaillées sont dans les skills (`.claude/skills/`) nommés ici ; les règles d'un système de code, dans `.claude/rules/` (chargées en touchant ses fichiers).
 
 ## Le jeu en bref
 
@@ -114,8 +114,7 @@ Le code retrouve tout par **tags** et par **noms convenus**, jamais par chemin. 
 
 - Luau `--!strict`, serveur autoritaire : le client demande, le serveur décide (argent, PV, raretés, prix).
 - Chaque remote est validé côté serveur (liste : `src/shared/Net/Definitions.luau` ; la section 9.4 du doc est ancienne) ; aucune valeur sensible ne vient du client.
-- Sauvegarde avec ProfileStore ; achats Robux idempotents (`PurchaseId` stocké).
-- Toute fonction nouvelle passe derrière un interrupteur de `Config/Features`. En PROD, à la sortie, seul ce qui a passé un test humain (liste « Tests à faire » de la liaison) est allumé ; le reste est codé, éteint en PROD, doit pouvoir se rallumer sans republier, et peut rester allumé en DEV par sa variante `…Dev` (décision C2 de Cantin, 24/11).
+- Toute fonction nouvelle passe derrière un interrupteur de `Config/Features`. En PROD, à la sortie, seul ce qui a passé un test humain (liste « Tests à faire » de la liaison) est allumé ; le reste est codé, éteint en PROD et doit pouvoir se rallumer sans republier (décision C2 de Cantin, 24/11).
 
 ### Avant toute livraison
 
