@@ -80,6 +80,7 @@ local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
 local AlertBadge = require(Shared:WaitForChild("AlertBadge"))
 local Format = require(Shared:WaitForChild("Format"))
 local Rarities = require(Config:WaitForChild("Rarities"))
+local ZoneBoxOdds = require(Shared:WaitForChild("ZoneBoxOdds")) -- Cantin 12/12 : zone du tirage des cases Rare et Épique
 local Tools = require(Config:WaitForChild("Tools")) -- L-577 : nom de l'arme d'un jour d'arme (Kind « Tool »)
 
 type Tab = "Daily" | "Playtime"
@@ -350,7 +351,18 @@ local function describe(reward: Rewards.Reward): string
 		end
 		return TEXTS.Box[reward.Tier or "Standard"] or TEXTS.BoxDefault
 	elseif kind == "ZoneBox" then
-		return TEXTS.ZoneBox[reward.Rule or ""] or TEXTS.BoxDefault -- a309 : colis de zone
+		local text = TEXTS.ZoneBox[reward.Rule or ""] or TEXTS.BoxDefault -- a309 : colis de zone
+		-- Cantin 12/12 : règle à rareté fixe sans AnyZone (RareBestZone, EpicBestZone) : on ajoute la zone réelle du tirage pour ce
+		-- joueur, par la fonction du serveur, d'après sa zone de référence répliquée (RefZone) ; attribut absent : le texte seul.
+		local rule = Rewards.ZoneBox[reward.Rule or ""]
+		local reference = localPlayer:GetAttribute(ATTRIBUTES.RefZone)
+		if rule and rule.Rarity ~= nil and rule.AnyZone ~= true and type(reference) == "number" then
+			local zone = ZoneBoxOdds.RarityZone(rule.Rarity, reference)
+			if zone ~= nil then
+				return string.format(TEXTS.ZoneBoxIn, text, zone)
+			end
+		end
+		return text
 	elseif kind == "Tool" then
 		local tool = Tools.ById[reward.ToolId or ""]
 		return if tool then string.format(TEXTS.Tool, tool.DisplayName) else "" -- L-577
@@ -906,7 +918,7 @@ function RewardsController.Start()
 	-- Peut attendre que le serveur ait créé les remotes.
 	net = require(Shared:WaitForChild("Net"):WaitForChild("Net") :: ModuleScript) :: any
 
-	for _, name in { ATTRIBUTES.Day, ATTRIBUTES.DailyClaimed, ATTRIBUTES.DailyLocked, ATTRIBUTES.PlayStart, ATTRIBUTES.PlayClaimed, ATTRIBUTES.WeeklyDays, ATTRIBUTES.WeeklyClaimed } do
+	for _, name in { ATTRIBUTES.Day, ATTRIBUTES.DailyClaimed, ATTRIBUTES.DailyLocked, ATTRIBUTES.PlayStart, ATTRIBUTES.PlayClaimed, ATTRIBUTES.WeeklyDays, ATTRIBUTES.WeeklyClaimed, ATTRIBUTES.RefZone } do
 		localPlayer:GetAttributeChangedSignal(name):Connect(refresh)
 	end
 	local playerGui = localPlayer:WaitForChild("PlayerGui")

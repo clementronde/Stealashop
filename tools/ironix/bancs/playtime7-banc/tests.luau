@@ -49,11 +49,12 @@ else
 end
 
 local cashMin = Rewards.MinCashPerMinute
--- Attendus écrits en dur, selon le catalogue actif du banc (v2 : zone 1 = Commun ; zone 2 = Commun, Peu commun ; v3 : zone 1
--- = Commun, Peu commun ; zone 2 = + Rare) ; zone 3 = Commun à Rare ; zone 4 = jusqu'à Épique ; Épique seulement dès la zone 4.
+-- Cantin 12/12 : Rare et Épique toujours vrais. Attendus écrits en dur, jamais recalculés avec ZoneBoxOdds : la zone du joueur si la
+-- rareté y existe, sinon la première zone qui l'a. Catalogue v2 (celui du banc) : Rare dès la zone 3 ; v3 : dès la zone 2 ; Épique
+-- dès la zone 4 dans les deux.
 local V3 = sharedModule("Config/Rarities").CatalogV3 == true
-local ZONE1 = if V3 then "Uncommon" else "Common" -- repli de Rare et d'Épique en zone 1
-local ZONE2 = if V3 then "Rare" else "Uncommon" -- repli de Rare et d'Épique en zone 2
+local RARE_FIRST = if V3 then 2 else 3
+local EPIC_FIRST = 4
 local function claimed(p)
 	return table.concat(stateOf(p).PlayClaimed, ",")
 end
@@ -100,13 +101,13 @@ if SCENARIO == "on" then
 	claimPlay(ada, 45)
 	local g45 = giftsSince(ada, keys)
 	check(dataOf(ada).Cash == cash and #g45 == 1 and claimed(ada) == "5,10,15,20,30,45", "45 min : un objet, pas d'argent")
-	-- zone 1 : pas de Rare (Rarities.ZoneOdds[1] : Commun et Peu commun) : repli sur la plus proche en dessous
-	check(g45[1] and g45[1].entry.Zone == 1 and rarityOf(g45[1].entry) == ZONE1, `45 min, joueur de zone 1 : repli {ZONE1} de la zone 1 ({g45[1] and g45[1].entry.Id}, zone {g45[1] and g45[1].entry.Zone})`)
+	-- zone 1 : pas de Rare dans la zone du joueur : la première zone qui en a, jamais une rareté plus basse
+	check(g45[1] and g45[1].entry.Zone == RARE_FIRST and rarityOf(g45[1].entry) == "Rare", `45 min, joueur de zone 1 : Rare de la première zone qui en a ({RARE_FIRST}) ({g45[1] and g45[1].entry.Id}, zone {g45[1] and g45[1].entry.Zone})`)
 	addPlay(ada, 900)
 	keys = itemKeys(ada)
 	claimPlay(ada, 60)
 	local g60 = giftsSince(ada, keys)
-	check(#g60 == 1 and g60[1].entry.Zone == 1 and rarityOf(g60[1].entry) == ZONE1, `60 min, joueur de zone 1 : repli {ZONE1} de la zone 1 ({g60[1] and g60[1].entry.Id})`)
+	check(#g60 == 1 and g60[1].entry.Zone == EPIC_FIRST and rarityOf(g60[1].entry) == "Epic", `60 min, joueur de zone 1 : Épique de la zone {EPIC_FIRST} ({g60[1] and g60[1].entry.Id})`)
 	check(claimed(ada) == "5,10,15,20,30,45,60", "7 paliers réclamés")
 	check(#eventsOf(ada, "RewardClaim") == 7, "7 événements RewardClaim")
 	-- tout redemandé : rien ne bouge
@@ -166,12 +167,12 @@ if SCENARIO == "on" then
 	check(dataOf(old).Cash == cash and #giftsSince(old, keys) == 0 and old:GetAttribute("CashBoostEndsAt") == boostEnds, "10, 20, 45 redemandés : rien de plus (ni argent, ni objet, boost inchangé)")
 
 	section("45 et 60 min : un objet Rare puis Épique de la zone de référence du joueur, jamais d'une autre zone")
-	-- Attendus : voir ZONE1 et ZONE2 plus haut ; zone 2, rien au-dessus de Rare, même pour 60 min.
 	local cases = {
-		{ ref = 2, r45 = ZONE2, r60 = ZONE2 },
-		{ ref = 3, r45 = "Rare", r60 = "Rare" },
-		{ ref = 4, r45 = "Rare", r60 = "Epic" },
-		{ ref = 6, r45 = "Rare", r60 = "Epic" },
+		{ ref = 2, z45 = RARE_FIRST, z60 = EPIC_FIRST },
+		{ ref = 3, z45 = 3, z60 = EPIC_FIRST },
+		{ ref = 4, z45 = 4, z60 = 4 },
+		{ ref = 5, z45 = 5, z60 = 5 },
+		{ ref = 6, z45 = 6, z60 = 6 },
 	}
 	for _, case in cases do
 		for round = 1, 3 do
@@ -183,11 +184,11 @@ if SCENARIO == "on" then
 			keys = itemKeys(pl)
 			claimPlay(pl, 45)
 			local a = giftsSince(pl, keys)
-			check(#a == 1 and a[1].entry.Zone == case.ref and rarityOf(a[1].entry) == case.r45, `zone {case.ref}, 45 min : {case.r45} de la zone {case.ref} ({a[1] and a[1].entry.Id}, zone {a[1] and a[1].entry.Zone})`)
+			check(#a == 1 and a[1].entry.Zone == case.z45 and rarityOf(a[1].entry) == "Rare", `joueur de zone {case.ref}, 45 min : Rare de la zone {case.z45} ({a[1] and a[1].entry.Id}, zone {a[1] and a[1].entry.Zone})`)
 			keys = itemKeys(pl)
 			claimPlay(pl, 60)
 			local b = giftsSince(pl, keys)
-			check(#b == 1 and b[1].entry.Zone == case.ref and rarityOf(b[1].entry) == case.r60, `zone {case.ref}, 60 min : {case.r60} de la zone {case.ref} ({b[1] and b[1].entry.Id}, zone {b[1] and b[1].entry.Zone})`)
+			check(#b == 1 and b[1].entry.Zone == case.z60 and rarityOf(b[1].entry) == "Epic", `joueur de zone {case.ref}, 60 min : Épique de la zone {case.z60} ({b[1] and b[1].entry.Id}, zone {b[1] and b[1].entry.Zone})`)
 			check(claimed(pl) == "45,60", "45 et 60 notés")
 			keys = itemKeys(pl)
 			claimPlay(pl, 45)
@@ -214,7 +215,7 @@ if SCENARIO == "on" then
 	keys = itemKeys(f)
 	claimPlay(f, 60)
 	local gf = giftsSince(f, keys)
-	check(#gf == 1 and rarityOf(gf[1].entry) == ZONE1 and gf[1].entry.Zone == 1 and claimed(f) == "60", "une place libérée : colis donné (zone 1, repli) et noté")
+	check(#gf == 1 and rarityOf(gf[1].entry) == "Epic" and gf[1].entry.Zone == EPIC_FIRST and claimed(f) == "60", "une place libérée : Épique de la zone 4 donné et noté")
 elseif not ON then
 	section("coupé : les 4 paliers d'avant, 10, 20 et 45 min inconnus")
 	local ada = join("Ada", newProfile8(), 50)
@@ -239,7 +240,9 @@ elseif not ON then
 end
 
 section("écran UI_Rewards : lignes des paliers")
-local u = join("Ecran", newProfile8(), 900)
+local screenData = newProfile8()
+screenData.BestHeistZone = 5 -- Cantin 12/12 : joueur de zone 5, pour le texte « Rare box · Zone 5 » des cases de 45 et 60 min
+local u = join("Ecran", screenData, 900)
 advance(1.5)
 buildUi(u)
 if FULL then
@@ -286,8 +289,14 @@ elseif ON then
 	-- 3 cases d'exemple seulement : aucune reprise, jamais le texte ou l'icône d'un autre palier.
 	local r5, r10, r60 = rowOf(5), rowOf(10), rowOf(60)
 	check(r5 and r10 and r60, "lignes Tier_5, Tier_10, Tier_60")
-	check(r5 and r5.icon.Image == "rbxassetid://600" and r5.frame:GetAttribute("Slot") == nil, "3 cases d'exemple pour 7 paliers : Preview_1 pas reprise (icône du Template)")
-	check(r10 and string.sub(r10.name.Text, 1, 7) == "10 min:" and r10.icon.Image == "rbxassetid://600" and r60 and string.sub(r60.name.Text, 1, 7) == "60 min:", "10 et 60 min : leur propre texte, icône du Template")
+	-- Cantin 12/12 : la case écrit la rareté et la zone réelle du tirage pour CE joueur (RewardRefZone, ZoneBoxOdds.RarityZone).
+	check(u:GetAttribute("RewardRefZone") == 5, "attribut RewardRefZone = 5 (joueur de zone 5)")
+	check(rowOf(45) and rowOf(45).name.Text == "45 min: Rare box · Zone 5", `45 min, zone 5 : « Rare box · Zone 5 » ({rowOf(45) and rowOf(45).name.Text})`)
+	check(rowOf(60) and rowOf(60).name.Text == "60 min: Epic box · Zone 5", `60 min, zone 5 : « Epic box · Zone 5 » ({rowOf(60) and rowOf(60).name.Text})`)
+	-- La fonction partagée, attendus écrits en dur (même règle côté serveur et côté client).
+	local RZ = sharedModule("ZoneBoxOdds").RarityZone
+	check(RZ("Rare", 1) == RARE_FIRST and RZ("Epic", 1) == EPIC_FIRST and RZ("Rare", 3) == 3 and RZ("Epic", 3) == EPIC_FIRST, "RarityZone : zone 1 et 3")
+	check(RZ("Rare", 5) == 5 and RZ("Epic", 5) == 5 and RZ("Rare", 6) == 6 and RZ("Epic", 99) == 6 and RZ("Divine", 5) == nil, "RarityZone : zones 5 et 6, bornée, rareté sans zone")
 	local leftovers = 0
 	for _, child in UI.list:GetChildren() do
 		if string.sub(child.Name, 1, 8) == "Preview_" then

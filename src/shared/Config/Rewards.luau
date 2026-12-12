@@ -273,6 +273,9 @@ local Rewards = {
 		-- (RewardDayCash1, 3, 6) : la somme que ClaimDaily verserait maintenant pour ce jour (RewardService.cashAmount, le
 		-- calcul du versement), remise à jour à chaque compte (Tick). Absents (nil) quand l'interrupteur est coupé.
 		DayCash = "RewardDayCash",
+		-- Cantin 12/12 : zone de référence du joueur (colis offerts, RewardService.referenceZone), pour le texte des cases de 45 et
+		-- 60 min (« Rare box · Zone 2 »). Remise à jour à chaque compte (Tick).
+		RefZone = "RewardRefZone",
 	},
 
 	-- a598 (Cantin, 02/12 ; Features.GiftPreview / GiftPreviewDev) : aperçu du cadeau du jour, une fois par profil, par un
@@ -362,9 +365,13 @@ local Rewards = {
 			-- L-738, V0 proposés (2026-12-10) : aperçu du cadeau (Preview) et lignes de palier.
 			Zone3 = "Box from zone 3",
 			LegendaryAnyZone = "Legendary item from any zone",
+			-- Cantin 12/12 : sans zone connue du client (attribut RefZone absent), ces deux textes ; sinon ZoneBoxIn.
 			RareBestZone = "Rare box",
 			EpicBestZone = "Epic box",
 		} :: { [string]: string },
+		-- Cantin 12/12, V0 de format : case d'une règle à rareté fixe (RareBestZone, EpicBestZone) : %s = le texte de la règle, %d = la
+		-- zone réelle du tirage pour ce joueur (ZoneBoxOdds.RarityZone) : « Rare box · Zone 2 ».
+		ZoneBoxIn = "%s · Zone %d",
 		-- L-738 (Features.DailyJ2J7), V0 proposés (2026-12-10) : DayN.RewardName de UI_Rewards (DailyPage) d'un jour de colis
 		-- de zone, [Rule] = texte court, écrit toujours (RewardsRealGain allumé ou non), comme le nom de l'arme d'un jour
 		-- d'arme. Une règle absente : le texte de Clément.

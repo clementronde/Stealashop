@@ -130,6 +130,7 @@ local Rewards = require(Shared.Config.Rewards)
 local Telemetry = require(Shared.Config.Telemetry) -- a598 : HeistDayCap
 local Tutorial = require(Shared.Config.Tutorial) -- a598 : numéro de l'étape DisplayItem
 local Zones = require(Shared.Config.Zones)
+local ZoneBoxOdds = require(Shared.ZoneBoxOdds)
 local Format = require(Shared.Format)
 local Net = require(Shared.Net.Net)
 local ProfileTypes = require(Shared.Types.Profile)
@@ -387,6 +388,9 @@ local function realGainOn(): boolean
 	return Features.RewardsRealGain == true or (Features.RewardsRealGainDev == true and ProductIds.IsDev == true)
 end
 
+-- Cantin 12/12 : définie plus bas (zone de référence des colis offerts), lue par publish.
+local referenceZone: (Data) -> number
+
 -- Remet les attributs du joueur d'accord avec son profil.
 local function publish(player: Player)
 	local rewards = rewardsOf(player, DataService.Get(player))
@@ -415,6 +419,9 @@ local function publish(player: Player)
 		table.insert(list, tostring(minutes))
 	end
 	setAttribute(player, ATTRIBUTES.PlayClaimed, table.concat(list, ","))
+	-- Cantin 12/12 : zone de référence, pour que la case des paliers de 45 et 60 min écrive la zone réelle du tirage.
+	local profile = DataService.Get(player)
+	setAttribute(player, ATTRIBUTES.RefZone, if profile then referenceZone(profile) else nil)
 	if weeklyOn() then
 		local week, weekDays, weekClaimed = touchWeek(rewards, day)
 		setAttribute(player, ATTRIBUTES.WeeklyDays, weekDays)
@@ -456,7 +463,7 @@ end
 -- a598 (Features.HeistZoneReference) : zone de référence des colis offerts = BestHeistZone du profil (record des
 -- braquages, UnboxService ; 0 = aucun : zone 1), bornée aux zones de Config/Zones. Coupé, ou profil sans le champ (d'avant
 -- a598, transition à choisir par Cantin) : bestZone, la plus haute zone des objets possédés, comme avant.
-local function referenceZone(data: Data): number
+function referenceZone(data: Data): number
 	local best = (data :: any).BestHeistZone
 	if type(best) ~= "number" or best ~= best or not switchOn("HeistZoneReference") then
 		return bestZone(data)
@@ -617,35 +624,15 @@ local function give(player: Player, data: Data, reward: Reward): (boolean, strin
 			local fixed: Rewards.ZoneBoxRule = { ZoneStep = 0, Zone = zone, Rarity = rule.Rarity }
 			rule = fixed
 		elseif rule.Rarity ~= nil then
-			-- Cantin 12/12 (RareBestZone, EpicBestZone : paliers de 45 et 60 min) : rareté fixe dans la zone de référence du
-			-- joueur ; si cette zone n'a pas d'objet tirable de cette rareté (Rare en zone 1, Épique en zones 1 à 3), la rareté
-			-- tirable la plus proche en dessous (sinon le colis échouerait, rien de noté, le palier resterait bloqué).
-			local zone = math.clamp(referenceZone(data), 1, #Zones)
-			local wanted = Rarities.ById[rule.Rarity]
-			local byRarity = Items.ByZone[zone]
-			local chosen: string? = nil
-			if wanted ~= nil and byRarity ~= nil then
-				for index = #Rarities.List, 1, -1 do
-					local candidate = Rarities.List[index]
-					local list = byRarity[candidate.Id]
-					if candidate.Order <= wanted.Order and list ~= nil then
-						for _, item in list do
-							if item.DrawWeight > 0 then
-								chosen = candidate.Id
-								break
-							end
-						end
-					end
-					if chosen ~= nil then
-						break
-					end
-				end
-			end
-			if chosen == nil then
-				warnOnce(`zoneBoxRarity:{tostring(reward.Rule)}:{zone}`, `colis {tostring(reward.Rule)} : aucun objet tirable en zone {zone} à {rule.Rarity} ou en dessous (Config/Items)`)
+			-- Cantin 12/12 (RareBestZone, EpicBestZone : paliers de 45 et 60 min) : toujours la vraie rareté. Zone = la zone de
+			-- référence du joueur si la rareté y est tirable, sinon la première zone où elle l'est (ZoneBoxOdds.RarityZone, la même
+			-- fonction que le texte de la case, RewardsController). Jamais une rareté plus basse.
+			local zone = ZoneBoxOdds.RarityZone(rule.Rarity, referenceZone(data))
+			if zone == nil then
+				warnOnce(`zoneBoxRarity:{tostring(reward.Rule)}`, `colis {tostring(reward.Rule)} : aucune zone n'a de {rule.Rarity} (Config/Rarities.ZoneOdds)`)
 				return false, MESSAGES.Unavailable, 0, nil
 			end
-			local fixed: Rewards.ZoneBoxRule = { ZoneStep = 0, Zone = zone, Rarity = chosen }
+			local fixed: Rewards.ZoneBoxRule = { ZoneStep = 0, Zone = zone, Rarity = rule.Rarity }
 			rule = fixed
 		end
 		local itemUid, reason, itemId, gift = UnboxService.GiveZoneBoxItem(player, rule, referenceZone(data)) -- a598 : coupé, bestZone(data)
