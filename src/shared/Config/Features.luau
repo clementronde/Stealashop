@@ -2789,6 +2789,14 @@ local Features = {
 	NightWallClientSync = false,
 	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	NightWallClientSyncDev = true,
+	-- Cantin (13/12 : « un texte qui apparaît pour l'armored van […] sauf qu'il n'apparaît pas ») : l'annonce « The armored
+	-- van drives through the corridor in 60 s! » (et la bannière « Soon ») ne part que pour un départ qui se fera à l'heure
+	-- (ArmoredVanService.LeavesOnTime) ; avant, elle partait aussi quand le fourgon devait attendre le jour suivant (fin du
+	-- jour, nuit, alerte, camion), soit environ un départ sur deux. Départs et règles inchangés. Lu au démarrage du serveur.
+	-- Éteint en PROD (décision C2) ; false = annonce à chaque départ, comme avant.
+	ArmoredVanSpawnFix = false,
+	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ArmoredVanSpawnFixDev = true,
 }
 
 export type Features = typeof(Features)
