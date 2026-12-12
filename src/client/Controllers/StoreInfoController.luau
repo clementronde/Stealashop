@@ -65,6 +65,7 @@ local UI = require(Contract:WaitForChild("UI"))
 local Format = require(Shared:WaitForChild("Format"))
 -- Textes, couleurs et modèles communs avec les panneaux des arches (ZoneGateController).
 local AdvicePanel = require(Shared:WaitForChild("AdvicePanel"))
+local SignPose = require(Shared:WaitForChild("SignPose"))
 
 export type Level = AdvicePanel.Level
 export type AnchorKind = "InfoPoint" | "Window"
@@ -99,7 +100,12 @@ local INFO_POINT_NAME = "InfoPoint" -- contrat 10.4, facultatif (L-044)
 local WINDOW_NAME = "Window" -- contrat 10.4
 local SIGN_NAME = "SignPart" -- contrat 10.4 : l'enseigne du magasin
 -- Suivis dans le magasin : leur arrivée ou leur départ refait l'accroche.
-local WATCHED: { [string]: boolean } = { [INFO_POINT_NAME] = true, [WINDOW_NAME] = true, [SIGN_NAME] = true }
+local WATCHED: { [string]: boolean } = {
+	[INFO_POINT_NAME] = true,
+	[WINDOW_NAME] = true,
+	[SIGN_NAME] = true,
+	[SignPose.POINT_NAME] = true, -- L-772 : un ReqSignPoint Flat cache le panneau
+}
 -- Texte de L-044 (exemples de Clément : « Mini Mart », « HP 35 », « Damage 1 », « Speed 16 » ;
 -- ceux de Damage et de Speed sont dans Shared/AdvicePanel).
 local HP_TEXT = "HP %s"
@@ -282,6 +288,12 @@ local function place(panel: Panel)
 	local store = panel.Store
 	if panels[store] ~= panel then
 		return -- magasin oublié entre-temps (sorti du streaming)
+	end
+	-- L-772 (12/12) : un magasin dont le ReqSignPoint porte Flat = true (Features.StoreReqSignFlat) a son panneau de zone
+	-- couché devant la vitre (StoreReqSignController) : plus de BB_StoreInfo en hauteur pour lui.
+	if SignPose.storeIsFlat(store) then
+		clearGui(panel)
+		return
 	end
 	local anchor: Instance? = nil
 	local kind: AnchorKind? = nil

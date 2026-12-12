@@ -55,6 +55,11 @@ local Attributes = {
 	-- Côté d'une vitre de boutique taguée ShopGlass (a315, L-291) : Front (la rue), Left, Right ou Back, dans le repère de la
 	-- boutique. Facultatif : sans lui, GlassThrowService le déduit du nom (Pane_L…, Pane_R…, Pane_F…, Pane_B…) ou de la
 	-- place de la vitre dans Bounds ; absent ou faux, ContractChecker le signale en orange.
+	-- Pose à plat du panneau de zone (L-772, 12/12 ; StoreReqSignController, SignPose.placeFlat ; Features.StoreReqSignFlat) :
+	-- booléen posé sur l'Attachment ReqSignPoint d'un magasin PNJ. true = le panneau « Strength … / Speed … » est couché au
+	-- sol, face du dessus en haut, haut du texte vers la vitre (le LookVector du point pointe vers la rue), à 0,05 stud
+	-- au-dessus du sol sous le point ; BB_StoreInfo n'est plus affiché pour ce magasin. Facultatif : absent = debout.
+	Flat = { Name = "Flat" },
 	GlassSide = { Name = "GlassSide", Values = { "Front", "Left", "Right", "Back" } },
 	-- Rondes nommées des vigiles de nuit (Cantin 09/12, Features.NightRoutes ; server/Services/Guard/NightRoutes), sur un
 	-- point taggé NightPatrol (avec Zone, comme avant). Tous facultatifs : sans eux, la ronde d'avant. Le ContractChecker
