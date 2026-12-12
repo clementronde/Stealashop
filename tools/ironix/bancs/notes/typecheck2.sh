@@ -9,6 +9,8 @@
 # Cache : le résultat de la racine A est rangé sous une clé = sha1 du contenu de tout src/ (chemins relatifs compris),
 # de la version de luau-lsp, du fichier de définitions, de rojo et du format de ce script ; une référence déjà analysée
 # (même contenu, n'importe quel dossier) n'est pas réanalysée. La racine B n'est jamais lue dans le cache.
+# Code de sortie (13/12) : 2 = luau-lsp introuvable ; 3 = analyse coupée ou plantée, ou rojo en échec (rien vérifié) ;
+# 4 = des « Unknown require » (modules non vérifiés : la comparaison est affichée mais ne valide rien) ; 0 sinon.
 set -u
 H="$(cd "$(dirname "$0")" && pwd)"
 LSP="${LUAU_LSP:-$(ls -d "$(cygpath -u "$USERPROFILE")"/.vscode/extensions/johnnymorganz.luau-lsp-*-win32-x64/bin/server.exe 2>/dev/null | sort -V | tail -1)}"
@@ -51,7 +53,7 @@ run() { # $1 racine, $2 nom, $3 1 = cache permis
 	else need="$SOLVERS"; fi
 	if [ -n "$need" ]; then
 		printf '{ "name": "S", "tree": { "$className": "DataModel", "ReplicatedStorage": { "Shared": { "$path": "%s/src/shared" } }, "ServerScriptService": { "Server": { "$path": "%s/src/server" } }, "StarterPlayer": { "StarterPlayerScripts": { "Client": { "$path": "%s/src/client" } } } } }' "$R" "$R" "$R" > "$W/$2/default.project.json"
-		"$ROJO" sourcemap "$(cygpath -w "$W/$2/default.project.json")" -o "$(cygpath -w "$W/$2/sourcemap.json")" > /dev/null 2>&1
+		"$ROJO" sourcemap "$(cygpath -w "$W/$2/default.project.json")" -o "$(cygpath -w "$W/$2/sourcemap.json")" > /dev/null 2>&1 || { echo "typecheck : rojo sourcemap a échoué ($ROJO) : rien vérifié" >&2; exit 3; }
 		sed -i 's#//?/##g' "$W/$2/sourcemap.json"
 		files=$(cd "$1" && find src -name "*.luau" ! -path "*/Packages/*" | sort)
 		if [ "${TC_PAR:-1}" = "1" ]; then
@@ -71,6 +73,9 @@ run() { # $1 racine, $2 nom, $3 1 = cache permis
 				rm -rf "$CACHE/$key.ancien"
 			fi
 		fi
+		# Analyse coupée (timeout 280 : code 124) ou plantée (ni 0 ni 1) : arrêt visible, jamais « 0 erreurs » (13/12). Après le
+		# cache, qui ne range que les analyses à 0 ou 1.
+		for s in $need; do case "$(cat "$W/$2/$s.status" 2>/dev/null)" in 0|1) ;; *) echo "typecheck : analyse $2 $s coupée ou plantée (code $(cat "$W/$2/$s.status" 2>/dev/null)) : rien vérifié" >&2; tail -3 "$W/$2/$s.txt" >&2; exit 3 ;; esac; done
 	fi
 	if [ "${NEW_ONLY:-}" = "1" ]; then
 		echo "$2 : ancien solveur non lancé (NEW_ONLY=1), nouveau $(wc -l < "$W/$2/new.errs") ; require inconnus : $(grep -c 'Unknown require' "$W/$2/new.errs")"
@@ -86,3 +91,7 @@ for solver in $SOLVERS; do
 done
 echo "--- erreurs du solveur new dans B, avec lignes"
 cut -c1-200 "$W/B/new.errs"
+# require inconnus (13/12) : les modules qu'ils chargent ne sont pas vérifiés (sourcemap ou luau-lsp en défaut ; 546 le
+# 12/12 avec luau-lsp 1.70.1) : comparaison donnée, mais jamais une validation.
+n_req="$(cat "$W"/[AB]/*.errs 2>/dev/null | grep -c 'Unknown require')"
+[ "$n_req" = 0 ] || { echo "ATTENTION : $n_req « Unknown require » dans A et B : les modules concernés ne sont pas vérifiés ; code de sortie 4" >&2; exit 4; }

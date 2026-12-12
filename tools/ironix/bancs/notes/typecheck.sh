@@ -2,6 +2,7 @@
 # Compare les erreurs de types (luau-lsp, ancien et nouveau solveur) entre deux racines du dépôt.
 #   bash typecheck.sh <racine A> <racine B>
 #   TYPECHECK_DIR=<dossier de travail> : un dossier par agent quand plusieurs tournent en même temps
+# Code de sortie (13/12) : 2 = luau-lsp introuvable ; 3 = analyse coupée ou plantée, ou rojo en échec ; 4 = « Unknown require ».
 set -u
 W="${TYPECHECK_DIR:-$TEMP/lsp_cmp}"
 rm -rf "$W" && mkdir -p "$W"
@@ -14,7 +15,7 @@ run() { # $1 racine, $2 nom
 	R="$(cygpath -m "$1")"
 	mkdir -p "$W/$2"
 	printf '{ "name": "S", "tree": { "$className": "DataModel", "ReplicatedStorage": { "Shared": { "$path": "%s/src/shared" } }, "ServerScriptService": { "Server": { "$path": "%s/src/server" } }, "StarterPlayer": { "StarterPlayerScripts": { "Client": { "$path": "%s/src/client" } } } } }' "$R" "$R" "$R" > "$W/$2/default.project.json"
-	"$ROJO" sourcemap "$(cygpath -w "$W/$2/default.project.json")" -o "$(cygpath -w "$W/$2/sourcemap.json")" > /dev/null 2>&1
+	"$ROJO" sourcemap "$(cygpath -w "$W/$2/default.project.json")" -o "$(cygpath -w "$W/$2/sourcemap.json")" > /dev/null 2>&1 || { echo "typecheck : rojo sourcemap a échoué ($ROJO) : rien vérifié" >&2; exit 3; }
 	sed -i 's#//?/##g' "$W/$2/sourcemap.json"
 	local files
 	files=$(cd "$1" && find src -name "*.luau" ! -path "*/Packages/*" | sort)
@@ -22,6 +23,9 @@ run() { # $1 racine, $2 nom
 		local flag=""
 		if [ "$solver" = "new" ]; then flag="--flag:LuauSolverV2=true"; fi
 		(cd "$1" && timeout 280 "$LSP" analyze $flag --platform=roblox --sourcemap="$(cygpath -m "$W/$2/sourcemap.json")" --definitions=@roblox="$DEF" $files > "$W/$2/$solver.txt" 2>&1)
+		local st=$?
+		# Analyse coupée (timeout 280 : code 124) ou plantée (ni 0 ni 1) : arrêt visible, jamais « 0 erreurs » (13/12).
+		case $st in 0|1) ;; *) echo "typecheck : analyse $2 $solver coupée ou plantée (code $st) : rien vérifié" >&2; tail -3 "$W/$2/$solver.txt" >&2; exit 3 ;; esac
 		grep -E "TypeError|SyntaxError" "$W/$2/$solver.txt" | tr '\134' '/' | sed -E 's#^.*/src/#src/#; s# \[[^]]*\]##; s#\(([0-9]+),[0-9]+\)#:\1#' | sort -u > "$W/$2/$solver.errs"
 		sed -E 's#\.luau:[0-9]+:#.luau:#' "$W/$2/$solver.errs" | sort | uniq -c | sed 's/^ *//' > "$W/$2/$solver.norm"
 	done
@@ -35,3 +39,6 @@ for solver in old new; do
 done
 echo "--- erreurs du solveur new dans B, avec lignes"
 cut -c1-200 "$W/B/new.errs"
+# require inconnus (13/12) : les modules qu'ils chargent ne sont pas vérifiés : comparaison donnée, jamais une validation.
+n_req="$(cat "$W"/[AB]/*.errs 2>/dev/null | grep -c 'Unknown require')"
+[ "$n_req" = 0 ] || { echo "ATTENTION : $n_req « Unknown require » dans A et B : les modules concernés ne sont pas vérifiés ; code de sortie 4" >&2; exit 4; }
