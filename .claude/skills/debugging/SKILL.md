@@ -9,7 +9,7 @@ description: À utiliser pour un bug de Steal a Shop dont la cause n'est pas év
 
 - La cause se lit tout de suite (faute de frappe, nom du contrat, valeur de `Config`) : corriger, banc, fini.
 - Un réglage de ressenti sans défaut (« trop lent », « trop dur ») : c'est une valeur de jeu, question à Cantin.
-- Une liste « Points à tester » : la méthode de test est dans CLAUDE.md (« Tests des retours testeurs ») ; ce skill ne sert qu'au diagnostic d'un point reproduit.
+- Une liste « Points à tester » : la méthode de test est dans le skill `retours-testeurs` ; ce skill ne sert qu'au diagnostic d'un point reproduit.
 
 ## L'essentiel
 

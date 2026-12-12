@@ -16,7 +16,7 @@ description: À utiliser quand on ajoute ou change un interrupteur de Config/Fea
 - **Jamais de publication PROD sans l'accord explicite de Cantin**, dans le chat, pour cette publication-là. Les autres jeux : seulement quand Cantin le demande. Le LAB, jamais (atelier de Clément).
 - **DEV = PROD** (Cantin, 11/12) : ce qui est allumé dans le DEV part en PROD. Une fonction en test peut rester `XDev = true` ; avant chaque publication, elle est validée (`X = true`) ou rangée dans la Réserve (`XDev = false`).
 - **Décision C2** (CLAUDE.md) : en PROD, seul ce qui a passé un test humain est allumé ; le reste est éteint et se rallume sans republier.
-- Les 4 jeux (PROD, DEV, LAB, TEST) et leurs Id sont dans CLAUDE.md, section « Tests des retours testeurs ».
+- Les 4 jeux (PROD, DEV, LAB, TEST) et leurs Id sont dans CLAUDE.md, section « Les 4 jeux, sécurité et publication ».
 
 ## Ajouter un interrupteur
 
