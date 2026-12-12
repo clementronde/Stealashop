@@ -275,6 +275,7 @@
 --   GuardService.GetLinkedGuard(payload) -> Model?   a114 : le vigile lié à cet objet (NPCItem), s'il est en jeu
 --   GuardService.IsChased(player) -> boolean
 --   GuardService.IsStunned(player) -> boolean   étourdi par une capture (vigile, police, conducteur, nuit) ; a113, pour a411
+--   GuardService.IsAsleep() -> boolean          Cantin 13/12 : vigiles et policiers endormis (Guard/Sleep), pour WitnessService
 --   GuardService.GetGuard(player) -> Model?    le vigile qui poursuit ce joueur
 --   GuardService.GetReturningGuards(store) -> { BasePart }
 --       HumanoidRootPart des vigiles de jour de ce magasin (Model) qui rentrent vers sa réserve, à
@@ -424,6 +425,9 @@ export type DriverChase = {
 	GiveUpReason: string?, -- pour la sortie, quand Keeps devient faux
 	-- Policier (L-118 point 3) : renvoie le joueur attrapé à la base, Night.SendHomeDelay s après le coup.
 	SendHome: ((player: Player) -> boolean)?,
+	-- Cantin 13/12 (Guard/Sleep) : true pour un policier (WitnessService) : endormi par le boost Sleeping Guards, pas envoyé
+	-- pendant le sommeil ; absent : conducteur du camion, jamais endormi.
+	Police: boolean?,
 }
 
 -- Règles de la nuit, données par NightCycleService à StartNightPatrol.
@@ -814,6 +818,15 @@ end)() :: any
 GuardService._NightRoutes = (function(): any
 	local ok, result = pcall(function(): any
 		return require((script.Parent :: any).Guard.NightRoutes)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)() :: any
+-- Cantin 13/12 (Features.SleepGuardsBoost / …Dev, boost Robux « Sleeping Guards 60s ») : vigiles de jour, de nuit et
+-- policiers endormis pour tout le serveur (Guard/Sleep : update, spawnGuard, retarget, StartDriverChase, IsInGuardLight).
+-- Absent (faux arbres des bancs plus anciens) : jamais endormis, comme avant.
+GuardService._Sleep = (function(): any
+	local ok, result = pcall(function(): any
+		return require((script.Parent :: any).Guard.Sleep)
 	end)
 	return if ok and type(result) == "table" then result else nil
 end)() :: any
@@ -5230,6 +5243,10 @@ local function update(guard: Guard, now: number)
 		despawn(guard, "sorti du jeu")
 		return
 	end
+	-- Cantin 13/12 (Guard/Sleep, boost Sleeping Guards) : endormi, il abandonne sa poursuite et ne fait plus rien ce tour.
+	if GuardService._Sleep and GuardService._Sleep.Hold(guard, now) then
+		return
+	end
 	-- L-602 (Features.GuardAlert) : jauge et lampe du vigile de jour ; jauge pleine, il vient de partir en poursuite.
 	local alertTick: any = GuardService._AlertTick
 	if guard.kind == "Day" and alertTick ~= nil and (alertTick :: any)(guard, now) == true then
@@ -5497,6 +5514,10 @@ end
 -- (GuardService._WakePatroller) au lieu d'en faire sortir un nouveau du GuardSpawn.
 local function spawnGuard(player: Player?, store: Model, zone: number, template: Model, label: string, intruder: boolean?): Guard?
 	if player then
+		if GuardService._Sleep and GuardService._Sleep.Blocks() then
+			log(`{store.Name} : vigiles endormis (Sleeping Guards), pas de vigile pour {player.Name}`)
+			return nil -- Cantin 13/12 (Guard/Sleep) : personne ne sort, ni vigile de ronde réveillé
+		end
 		if chasedBy[player] ~= nil then
 			return nil -- un vigile par voleur (Balance.Guard.PerThief)
 		end
@@ -6171,6 +6192,10 @@ end
 -- Le colis que suit le vigile vient d'être ramassé par `player` : nouvelle poursuite, comme un
 -- vigile qui vient d'apparaître (Wait : REACTION_DELAY s sans capture, puis Chase).
 local function retarget(guard: Guard, player: Player)
+	if GuardService._Sleep and GuardService._Sleep.Blocks(guard) then
+		log(`{guard.label} : endormi (Sleeping Guards), ne repart pas pour {player.Name}`)
+		return -- Cantin 13/12 (Guard/Sleep) : pas de demi-tour pendant le sommeil
+	end
 	-- Vague 53 (point d'a157) : ramassé en zone safe, aucune poursuite ne repart ; le vigile qui suivait le
 	-- colis au sol l'abandonne et rentre, celui qui rentrait continue.
 	local body = bodyOf(player)
@@ -6535,7 +6560,17 @@ function GuardService.ChaseIntruder(player: Player, store: Model): boolean
 	return chasedBy[player] ~= nil
 end
 
+-- Cantin 13/12 (Guard/Sleep) : vigiles et policiers endormis par le boost Sleeping Guards (WitnessService : le témoin
+-- garde son appel et la police part au réveil).
+function GuardService.IsAsleep(): boolean
+	return GuardService._Sleep ~= nil and GuardService._Sleep.Asleep()
+end
+
 function GuardService.StartDriverChase(chase: DriverChase): Model?
+	if GuardService._Sleep and GuardService._Sleep.RefusesDriver(chase) then
+		log(`policier pour {chase.Target.Name} pas envoyé : endormi (Sleeping Guards)`)
+		return nil -- Cantin 13/12 (Guard/Sleep) : policiers endormis ; le conducteur du camion, lui, part
+	end
 	local ok, result = pcall(spawnDriver, chase)
 	if not ok then
 		warn(`[GuardService] conducteur non créé : {result}`)
@@ -8177,8 +8212,8 @@ end
 -- d'ouverture de colis sous la lampe.)
 function GuardService.IsInGuardLight(player: Player, store: Model): boolean
 	local alert = GuardService._DayAlert
-	if alert == nil or not alert.Stealth() then
-		return false
+	if alert == nil or not alert.Stealth() or (GuardService._Sleep and GuardService._Sleep.Blocks()) then
+		return false -- Cantin 13/12 (Guard/Sleep) : vigiles endormis, leur lampe n'éclaire personne
 	end
 	local root, humanoid = bodyOf(player)
 	if root == nil or humanoid == nil or hiddenFromNight(player) then
@@ -8212,6 +8247,10 @@ function GuardService.Start()
 	end
 	if GuardService._ShutterPass then
 		GuardService._ShutterPass.Start() -- a599 : rideau et porte traversés par les vigiles (GuardThroughShutter)
+	end
+	if GuardService._Sleep then
+		-- Cantin 13/12 : abandon, arrêt, et fin d'une capture en cours (retour) des vigiles endormis.
+		GuardService._Sleep.Bind(GuardService, giveUp, stop, releaseFollow, startReturn)
 	end
 	CarryService.OnCarryStarted(onCarryStarted)
 	CarryService.OnCarryEnded(onCarryEnded)

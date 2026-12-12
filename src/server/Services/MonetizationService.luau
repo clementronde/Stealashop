@@ -123,6 +123,9 @@
 --   du tapis           produit par bulle (Bubble10, 20, 50, 100 en V0), fenêtre ouverte par BubbleService ; le reçu note le
 --                      boost dans PaidBubbleBoosts du profil, appliqué à la prochaine seconde de tapis (MonetizationService
 --                      .PaidBubbles, BubbleService.PaidGranted) ; livré même interrupteur coupé
+--   Sleeping Guards    13/12 (Features.SleepGuardsBoost / SleepGuardsBoostDev ; Config/Boosts.SleepGuards, Ready) : vigiles de
+--                      jour, de nuit et policiers du serveur endormis Duration s (Guard/Sleep), annonce à tous ; sans
+--                      recharge, un rachat remet la fin à Duration s d'ici (MonetizationService.SleepGuards)
 -- M global des revenus (7.1) : (1 + Premium + les autres bonus en %) × ×2 Argent × boost ×2 argent.
 -- V0 : les bonus en % s'additionnent entre eux (DisplayService.GetIncomeBonus : Premium ici, l'index
 -- dans IndexService ; amis, groupe et VIP viendront de la même façon), les ×2 se multiplient
@@ -1477,6 +1480,87 @@ function MonetizationService.SpeedPacks.publish(player: Player)
 	setAttribute(player, Monetization.SpeedPacks.GainAttribute, MonetizationService.SpeedPacks.gain(player))
 end
 
+-- Cantin 13/12 (Features.SleepGuardsBoost / SleepGuardsBoostDev, lus au chargement de Config/Boosts : Ready) : boost Robux
+-- « Sleeping Guards 60s » (Config/Boosts, clé SleepGuards ; carte Monetization.ShopBoosts et bouton SleepButton du HUD, même
+-- produit). Le reçu, par le chemin idempotent commun (PurchaseId, PendingGrants), endort vigiles et policiers du serveur
+-- (Guard/Sleep.Start) et l'annonce à tous, à chaque achat. Aucune recharge (Cantin 13/12) : un rachat, même pendant le
+-- sommeil, est livré et remet la fin à 60 s d'ici (pas de cumul). Vendu boutique allumée seulement (le bouton et la carte ne
+-- s'achètent pas sans elle). Sur la table du module (plafond de 200 registres).
+MonetizationService.SleepGuards = {
+	Key = "SleepGuards",
+	product = nil :: Product?,
+	sleep = nil :: any, -- Guard/Sleep (cherché au premier besoin ; absent d'un banc : reçu pas livrable)
+}
+
+-- L'entrée de Config/Boosts et son produit (Sale.product), gardé ; nil sans l'entrée.
+function MonetizationService.SleepGuards.productOf(): Product?
+	local self = MonetizationService.SleepGuards
+	if self.product == nil then
+		for _, shopBoost in Monetization.ShopBoosts do
+			local boost = shopBoost.Boost
+			if shopBoost.Key == self.Key then
+				local made: any = {
+					Key = self.Key,
+					Tab = "Boosts",
+					Order = shopBoost.Order,
+					DisplayName = shopBoost.DisplayName,
+					Effect = shopBoost.Effect,
+					Icon = shopBoost.Icon,
+					Price = boost.Price,
+					Id = boost.Id,
+					Ready = boost.Ready == true,
+					Boost = boost,
+				}
+				self.product = made
+			end
+		end
+	end
+	return self.product
+end
+
+function MonetizationService.SleepGuards.module(): any
+	local self = MonetizationService.SleepGuards
+	if self.sleep == nil then
+		local ok, result = pcall(function(): any
+			return (require :: any)((script.Parent :: any).Guard.Sleep)
+		end)
+		self.sleep = if ok and type(result) == "table" then result else false
+	end
+	return if self.sleep then self.sleep else nil
+end
+
+-- Raison de ne pas livrer maintenant (reçu laissé à Roblox, NotProcessedYet), ou nil.
+function MonetizationService.SleepGuards.problem(): string?
+	local sleep = MonetizationService.SleepGuards.module()
+	if sleep == nil or sleep.Config == nil then
+		return "Guard/Sleep absent"
+	end
+	if not sleep.Bound() then
+		-- Relecture du 13/12 : GuardService.Start n'a pas lié Guard/Sleep (planté avant) : l'effet ne serait que partiel.
+		return "Guard/Sleep pas lié à GuardService (GuardService.Start)"
+	end
+	return nil -- Cantin 13/12 : aucune recharge, un rachat est toujours livré
+end
+
+-- Le don : vigiles endormis (erreur si refusé : don à refaire, PendingGrants), puis l'annonce à tous. Sans yield.
+function MonetizationService.SleepGuards.grant(player: Player, product: Product): string
+	local sleep = MonetizationService.SleepGuards.module()
+	local ok, detail = sleep.Start()
+	if not ok then
+		error(`Guard/Sleep.Start refusé ({detail})`)
+	end
+	local boost: any = (product :: any).Boost
+	local template = if boost and type(boost.Announce) == "string" then boost.Announce else "%s put the guards to sleep!"
+	local message = string.format(template, player.DisplayName)
+	local sent, err = pcall(function()
+		Announce.send(message, nil, product.Icon, message)
+	end)
+	if not sent then
+		warn(`[MonetizationService] annonce de Sleeping Guards : {err}`)
+	end
+	return `{detail}, par {player.Name}`
+end
+
 -- Raison pour laquelle le profil ne peut pas recevoir ce produit maintenant (rien n'est alors noté),
 -- ou nil.
 local function cannotGrant(player: Player, data: Data, sale: Sale): string?
@@ -1533,6 +1617,8 @@ local function cannotGrant(player: Player, data: Data, sale: Sale): string?
 		end
 	elseif sale.product.SpeedMinutes ~= nil then
 		return MonetizationService.SpeedPacks.problem(player, sale.product) -- L-807 : pack de Speed
+	elseif key == MonetizationService.SleepGuards.Key then
+		return MonetizationService.SleepGuards.problem() -- 13/12 : Sleeping Guards (recharge du serveur)
 	elseif sale.product.Minutes == nil then
 		return `pas de don codé pour {key}`
 	end
@@ -1968,6 +2054,8 @@ local function grant(player: Player, data: Data, sale: Sale): string
 		return grantServerLuck(player, sale.product)
 	elseif sale.product.SpeedMinutes ~= nil then
 		return MonetizationService.SpeedPacks.grant(player, sale.product) -- L-807 : pack de Speed
+	elseif key == MonetizationService.SleepGuards.Key then
+		return MonetizationService.SleepGuards.grant(player, sale.product) -- 13/12 : Sleeping Guards
 	end
 	return grantCashPack(player, sale.product)
 end
@@ -2789,6 +2877,12 @@ local function buildSales(crateOnly: boolean?): (number, number)
 	-- toujours livré (l'interrupteur ne décide que de l'apparition des bulles, BubbleService).
 	for _, offer in Monetization.BubblesPaid.Offers do
 		add(offer.Id, { product = MonetizationService.PaidBubbles.product(offer), tier = nil, bubble = offer })
+	end
+	-- 13/12 (Features.SleepGuardsBoost) : Sleeping Guards (Config/Boosts), boutique allumée et interrupteur allumé (Ready) ;
+	-- coupé : pas en vente ici, son reçu répond NotProcessedYet (produit absent), comme avant.
+	local sleepProduct = if crateOnly then nil else MonetizationService.SleepGuards.productOf()
+	if sleepProduct and sleepProduct.Ready then
+		add(sleepProduct.Id, { product = sleepProduct, tier = nil })
 	end
 	return passes, products
 end

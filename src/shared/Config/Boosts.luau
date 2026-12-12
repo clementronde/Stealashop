@@ -21,10 +21,25 @@
 -- pose encore : Cooldown reste caché.
 -- a285 (21/11, L-067) : Id = produit de PROD ; dans le jeu DEV, Config/ProductIds le remplace par celui de DEV
 -- (clé = Key ; 0 tant qu'il n'y est pas créé), avant le gel du module.
+-- Cantin, 13/12 (Features.SleepGuardsBoost / SleepGuardsBoostDev) : « zZz » (SleepGuards) est codé. Ready = cet
+-- interrupteur, lu au chargement de ce module (pris au prochain serveur). Effet : Guard/Sleep (GuardService) ; reçu :
+-- MonetizationService.SleepGuards (idempotent, PurchaseId) ; sans recharge (Cantin 13/12) : un rachat remet les 60 s.
+-- Produits créés au nom du groupe : PROD ici, DEV dans Config/ProductIds.
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
+-- 13/12 : Config/Features chargé s'il est là (bancs à liste de modules fixe) ; sans lui, rien n'est prêt.
+local Features: any = (function(): any
+	local module = script.Parent:FindFirstChild("Features")
+	if module ~= nil then
+		local ok, result = pcall(require, module :: any)
+		if ok and type(result) == "table" then
+			return result
+		end
+	end
+	return {}
+end)()
 -- a285 : Config/ProductIds chargé s'il est là (bancs d'essai à liste de modules fixe) ; sans lui, les Ids de PROD.
-local ProductIds: { Pick: (key: string, prodId: number) -> number } = (function(): any
+local ProductIds: { Pick: (key: string, prodId: number) -> number, IsDev: boolean? } = (function(): any
 	local module = script.Parent:FindFirstChild("ProductIds")
 	if module ~= nil then
 		local ok, result = pcall(require, module :: any)
@@ -53,28 +68,38 @@ export type Boost = {
 	[string]: any,
 }
 
+-- 13/12 : interrupteur de ce jeu, lu au chargement (X partout, ou XDev dans le jeu DEV, TEST, LAB), comme Config/Monetization.
+local function switchOn(name: string): boolean
+	return Features[name] == true or (Features[name .. "Dev"] == true and ProductIds.IsDev == true)
+end
+
 local Boosts = {
 	SoonText = "Soon",
 	List = {
 		-- a319 : « x2 vitesse » (SpeedBoost) retiré, devenu le gamepass DoubleSpeed (Config/Monetization).
-		-- « zZz » : endort tous les vigiles et policiers du serveur pendant 60 s (les « Zzz » existent déjà) ;
-		-- tout le serveur en profite (moment partagé, « X a endormi les vigiles ! »), puis 5 min de recharge pour
-		-- tout le serveur, qui part de l'achat. Autre règle possible, à choisir par Clément : le joueur seul
-		-- (les vigiles l'ignorent 60 s), 39 R$, 2 min de recharge pour lui.
+		-- « zZz » : endort tous les vigiles et policiers du serveur pendant 60 s ;
+		-- tout le serveur en profite (moment partagé, « X a endormi les vigiles ! »). Règle de Cantin (13/12) : sans
+		-- recharge, un rachat remet les 60 s à partir de l'achat.
+		-- 13/12 : codé (Guard/Sleep) avec la règle « tout le serveur » ; conducteurs du camion exclus (ni vigiles ni
+		-- policiers). Aucun « Zzz » n'existe pour un vigile (seul FX_AfkZzz, prototype du joueur AFK hors du jeu) :
+		-- aucun visuel ; EndsAtAttribute, heure serveur de fin du sommeil, pour en brancher un plus tard.
 		{
 			Key = "SleepGuards",
 			Button = "SleepButton",
 			ShowWhen = "InCorridor",
 			MinZone = 1,
-			Id = 0,
+			Id = 3744353548, -- 13/12 : produit de PROD, au nom du groupe (hors vente jusqu'à l'allumage)
 			Price = 79,
-			Ready = false,
+			Ready = switchOn("SleepGuardsBoost"), -- 13/12 (Features.SleepGuardsBoost / SleepGuardsBoostDev)
 			Duration = 60,
 			Scope = "Server",
 			Targets = { "Guards", "NightGuards", "Police" },
-			Cooldown = 300,
-			CooldownAttribute = "SleepCooldownEndsAt",
-			CooldownHolder = "Workspace",
+			-- Cantin 13/12 : plus de recharge. N'importe qui rachète à tout moment, même pendant le sommeil ; un rachat
+			-- remet le sommeil à Duration s depuis l'achat (pas de cumul). Ni Cooldown ni CooldownAttribute : le bouton du
+			-- HUD reste cliquable (avant : 300 s sur Workspace.SleepCooldownEndsAt, jamais vendu).
+			Cooldown = 0,
+			EndsAtAttribute = "GuardsSleepEndsAt", -- 13/12 : Workspace, heure serveur de fin du sommeil (Guard/Sleep)
+			Announce = "%s put the guards to sleep!", -- 13/12 : V0 (anglais, L-036), annoncé à tous ; %s = DisplayName
 		},
 	} :: { Boost },
 }
