@@ -76,7 +76,7 @@ local Steps: { Step } = {
 	{ Index = 5, Id = "DisplayItem", At = 29, Goal = "Antivol de 5 s, reprendre l'objet (en main), le poser sur un présentoir (5 $/s), premier encaissement", Bubble = "Display your item to earn cash!" },
 	{ Index = 6, Id = "Train", At = 49, Goal = "Le tapis s'allume, TrainDuration (10 s, vague 61) d'entraînement guidé (plus de banc, v2)", Bubble = "Train on the treadmill" },
 	{ Index = 7, Id = "BuyTool", At = 62, Goal = "Le jeu donne le prix de la clé à molette (ToolGift, vague 61), flèche vers la boutique d'armes, l'acheter", Bubble = "Buy the Wrench!" },
-	{ Index = 8, Id = "BuyAura", At = 72, Goal = "Le jeu donne le prix de la première aura (AuraGift, vague 61), flèche vers la boutique d'auras, l'acheter", Bubble = "An aura multiplies your strength!" },
+	{ Index = 8, Id = "BuyAura", At = 72, Goal = "Le jeu donne le prix de la première aura (AuraGift, vague 61), flèche vers la boutique d'auras, l'acheter", Bubble = "A trail boosts your speed!" },
 	{ Index = 9, Id = "GoToZone2", At = 82, Goal = "Objectif affiché : la zone 2 (Speed 3K, Strength 10), passer son arche", Bubble = "Next goal: Zone 2!" },
 	-- Étape 10 : message de fin du bouclier débutant (texte du doc, voir ShieldEndMessage). Vague 61 : sans
 	-- WaitShieldEnd, elle ne se joue plus (passage immédiat à l'étape 11, ou fin sans bot) ; gardée pour Tutorial.Step.
@@ -144,7 +144,7 @@ local Todos: { [number]: Todo } = {
 	[5] = { Do = "Display it, then step on the green pad" },
 	[6] = { Do = "Stand on the treadmill", Need = "Train {have} / {need}", NeedFormat = "Seconds" },
 	[7] = { Do = "Go to the Weapon Shop and buy it", Need = "Earn cash: {have} / {need} to buy the " .. TOOL_NAME, NeedFormat = "Money" },
-	[8] = { Do = "Go to the Aura Shop and buy one", Need = "Earn cash: {have} / {need} to buy an Aura", NeedFormat = "Money" },
+	[8] = { Do = "Go to the Trail Shop and buy one", Need = "Earn cash: {have} / {need} to buy a Trail", NeedFormat = "Money" },
 	-- Vague 61 (a199) : plus de « Speed: 12 / 3K » à l'étape 9, lu comme une Speed à atteindre avant d'y aller (l'arche ne
 	-- bloque pas). Avant : Need = "Speed: {have} / {need} to outrun Zone 2 guards", NeedFormat = "Short".
 	[9] = { Do = "Walk through the Zone 2 gate" },
@@ -160,7 +160,7 @@ local Tasks: { Task } = {
 	{ Id = "Display", Steps = { 5 }, Goal = "Display your item", Why = "Displayed items earn cash every second" },
 	{ Id = "Train", Steps = { 6 }, Goal = "Train your Speed", Why = "Speed helps you escape the guards" },
 	{ Id = "BuyTool", Steps = { 7 }, Goal = "Buy the " .. TOOL_NAME, Why = "A better tool breaks windows faster" },
-	{ Id = "BuyAura", Steps = { 8 }, Goal = "Buy an Aura", Why = "An aura multiplies your strength" },
+	{ Id = "BuyAura", Steps = { 8 }, Goal = "Buy a Trail", Why = "A trail boosts your speed" },
 	{ Id = "Zone2", Steps = { 9 }, Goal = "Reach Zone 2", Why = "Zone 2 stores have better items" },
 }
 -- Vague 61 (a199) : sans attente du bouclier, l'étape 10 ne se joue plus : pas de tâche « Get ready for PvP ».
@@ -362,7 +362,7 @@ local Tutorial = {
 		-- Vague 61 (a199, Cantin : « expliquer qu'on te donne de l'argent pour ce tuto ») : étapes 7 et 8, le don versé
 		-- (Tutorial.Gifts) et assez d'argent pour payer ; flèche vers la boutique. V0, 8 mots.
 		ToolGift = `Here's ${TOOL_GIFT} for the tutorial: buy the {TOOL_NAME}!`,
-		AuraGift = `Here's ${AURA_GIFT} for the tutorial: buy an Aura!`,
+		AuraGift = `Here's ${AURA_GIFT} for the tutorial: buy a Trail!`,
 		-- L-645 (Features.AurasRemoved) : le même indice, avec le don compensé (clé à molette + l'aura de son kit).
 		ToolGiftMerged = `Here's ${TOOL_GIFT_MERGED} for the tutorial: buy the {TOOL_NAME}!`,
 		-- Tuto v3 (Cantin 05/12 ; Features.TutorialV3), étape 3 avec le braquage sous surveillance (L-616, StoreStealth). V0,
