@@ -110,7 +110,7 @@ local function factorOk(factor: number?): boolean
 end
 
 -- Durée tapée, en minutes : « 15 », « 2.5 », « 2,5 », « 90m », « 45s », « 2h », « 1h30 », « 1h 30min » (un nombre sans
--- unité compte en minutes) ; ou un nombre de minutes. nil si illisible. Bornes : MinMinutes à MaxMinutes (à vérifier).
+-- unité compte en minutes ; un nombre qui suit « m » ou « min » compte en secondes : « 1m30 » = 1 min 30 s ; après « h » il compte en minutes : « 1h30 ») ; ou un nombre de minutes. nil si illisible. Bornes : MinMinutes à MaxMinutes (à vérifier).
 local UNITS: { [string]: number } = { [""] = 1, m = 1, mn = 1, min = 1, h = 60, s = 1 / 60, sec = 1 / 60 }
 local function parseMinutes(value: any): number?
 	if type(value) == "number" then
@@ -124,10 +124,13 @@ local function parseMinutes(value: any): number?
 		return nil
 	end
 	local total, used = 0, 0
+	local previous = ""
 	for rawDigits, rawUnit in string.gmatch(text, "([%d%.,]+)(%a*)") do
 		local digits, unit = tostring(rawDigits), tostring(rawUnit)
 		local number = decimal(digits)
-		local scale = UNITS[unit]
+		-- « 1m30 » : le nombre nu qui suit des minutes compte en secondes.
+		local scale = if unit == "" and (previous == "m" or previous == "mn" or previous == "min") then 1 / 60 else UNITS[unit]
+		previous = unit
 		if number == nil or scale == nil then
 			return nil
 		end
@@ -193,8 +196,8 @@ local AdminAbuse = {
 	-- 12/12 (V0) : garde-fou contre les fautes de frappe et l'overflow, le même pour tous les boosts ; ×1 refusé.
 	MinFactor = MIN_FACTOR,
 	MaxFactor = MAX_FACTOR,
-	-- 12/12 (V0) : durée en minutes, décimales permises (30 s à 24 h), et celle du panneau quand la case est vide.
-	MinMinutes = 0.5,
+	-- 12/12 (V0) : durée en minutes, décimales permises (1 s à 24 h ; Cantin 12/12 : « très libre sur la durée »), et celle du panneau quand la case est vide.
+	MinMinutes = 1 / 60,
 	MaxMinutes = 1440,
 	DefaultMinutes = 15,
 	-- Text de la commande AdminAbuse : StopId arrête tous les boosts sur tous les serveurs ; StopOneId arrête le seul
@@ -242,7 +245,7 @@ local AdminAbuse = {
 		NotListed = "Admin abuse: listed admins only.",
 		UnknownBoost = "Unknown boost.",
 		BadFactor = "Multiplier must be %s to %s, not ×1 (e.g. 2, 2.5, 0.5).",
-		BadMinutes = "Duration must be %s to %s (e.g. 15, 2.5, 90m, 2h, 1h30).",
+		BadMinutes = "Duration must be %s to %s (e.g. 15, 90m, 2h, 1h30, 45s).",
 		Started = "ADMIN ABUSE %s for %s on all servers",
 		Replaced = "ADMIN ABUSE %s for %s on all servers (replaces %s)",
 		StartedLocal = "ADMIN ABUSE %s for %s on THIS server only (%s)",

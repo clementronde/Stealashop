@@ -2494,7 +2494,8 @@ local Features = {
 	-- vitrine ») : la porte cassée d'une boutique de joueur se reconstruit à son heure normale même si un non-propriétaire
 	-- est dedans (PvPService : le point d'attente de la reconstruction ne compte plus les intrus). Ceux qui sont dedans ne
 	-- sont pas téléportés : ils sortent à pied à travers la vitre (ShopGlassExitThrough), un voleur chargé garde son objet ;
-	-- plus aucun vol une fois la vitre revenue (fenêtre de vol fermée). N'agit que si la traversée de la vitre vaut pour
+	-- celui qui est encore dedans à ce moment garde le droit de voler (présentoir, sol, sortie à travers la vitre, dépôt) tant
+	-- qu'il n'en est pas sorti ; un intrus sorti, ou venu après, doit recasser la vitre (PvPService : Shop.Sealed et Inside). N'agit que si la traversée de la vitre vaut pour
 	-- cette boutique (ShopGlassExit.LetsWalkOut : ShopGlassExitThrough allumé et boutique pas verrouillée), sinon l'ancienne
 	-- attente. La réparation après l'éjection d'un intrus (coup du propriétaire) attend toujours que la boutique soit vide.
 	-- Lu à chaque contrôle du point d'attente (4 fois par seconde). Allumé partout (DEV = PROD, Cantin 11/12) ; false =

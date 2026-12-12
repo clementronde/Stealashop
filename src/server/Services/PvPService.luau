@@ -139,8 +139,9 @@
 -- ShopGlassExitController). La sortie du joueur interdit ne change pas.
 -- Cantin 12/12 (Features.ShopGlassRebuildWithInside / …Dev) : la porte cassée d'un vrai joueur se reconstruit à son heure
 -- même avec un intrus dedans (le point d'attente ne compte plus les intrus, voir rebuildGate) ; il n'est pas sorti, il
--- sort à pied à travers la vitre ; la fenêtre de vol se ferme (plus de prise), un objet déjà porté reste porté. De dehors,
--- il faut recasser la porte. Seulement quand la vitre se traverse pour cette boutique (ShopGlassExit.LetsWalkOut).
+-- sort à pied à travers la vitre ; la fenêtre de vol reste ouverte POUR LUI (Shop.Sealed, Shop.Inside : prise au présentoir
+-- ou au sol, sortie avec l'objet, dépôt) tant qu'il reste dans Bounds (sealedStep : sorti, il perd son droit). De dehors,
+-- il faut recasser la porte (nouvelle casse = nouvelle fenêtre pour tous). Seulement quand la vitre se traverse pour cette boutique (ShopGlassExit.LetsWalkOut).
 --
 -- Alerte d'intrusion (vague 33, Cantin, 2026-11-13) : la victime est prévenue dès qu'on casse sa porte
 -- ou qu'on entre chez elle pour voler, plus seulement à la prise d'un objet. Intrus d'une boutique dont
@@ -255,6 +256,8 @@ type Shop = {
 	Victim: Player?,
 	WindowId: string,
 	Breaker: Player?, -- celui qui a cassé la porte (alerte d'intrusion)
+	Sealed: boolean?, -- Cantin 12/12 : porte reconstruite avec des intrus dedans (ShopGlassRebuildWithInside) : seuls ceux de Inside volent encore
+	Inside: { [Player]: boolean }?, -- ceux qui étaient dans Bounds à la reconstruction et n'en sont pas ressortis
 }
 
 type Hold = {
@@ -1033,6 +1036,55 @@ local function reannounce(victim: Player, list: { Player })
 	end
 end
 
+-- Cantin 12/12 : non-propriétaires (profil chargé, présents, hors interdits) dans Bounds de la boutique `shop`.
+local function insideNow(shop: Shop): { [Player]: boolean }
+	local set: { [Player]: boolean } = {}
+	local bounds = refsFor(shop.Plot).Bounds
+	if bounds == nil then
+		return set
+	end
+	for _, player in Players:GetPlayers() do
+		if player ~= shop.Victim and present(player) and DataService.Get(player) ~= nil and banLeft(player, shop.Plot) <= 0 then
+			local root = rootOf(player)
+			if root and ShopInside.Contains(shop.Plot, bounds, root.Position) then
+				set[player] = true
+			end
+		end
+	end
+	return set
+end
+
+local function countOf(set: { [Player]: boolean }): number
+	local n = 0
+	for _ in set do
+		n += 1
+	end
+	return n
+end
+
+-- Cantin 12/12 : boutique à porte reconstruite avec des intrus restés dedans : un intrus sorti (ou parti) perd son
+-- droit (il doit recasser) ; plus personne dedans, ou vitre qui ne se traverse plus (verrou), la fenêtre se ferme.
+local function sealedStep()
+	for _, shop in table.clone(shops) do
+		local inside = shop.Inside
+		if shop.Sealed ~= true or inside == nil then
+			continue
+		end
+		local bounds = refsFor(shop.Plot).Bounds
+		for player in table.clone(inside) do
+			local root = if present(player) then rootOf(player) else nil
+			if bounds == nil or root == nil or not ShopInside.Contains(shop.Plot, bounds, root.Position) then
+				inside[player] = nil
+			end
+		end
+		if next(inside) == nil then
+			closeShop(shop, "plus aucun intrus dedans après la reconstruction")
+		elseif not glassExitWalks(shop.Plot) then
+			closeShop(shop, "vitre verrouillée après la reconstruction")
+		end
+	end
+end
+
 -- 10 fois par seconde : intrus nouveaux annoncés, intrus partis retirés (réannonce).
 local function intrusionStep()
 	local seen: { [Player]: boolean } = {}
@@ -1600,6 +1652,9 @@ local function shopRefusal(player: Player, plot: Model): (string?, string?, stri
 	local shop = shops[plot]
 	if shop == nil or shop.Victim ~= victim then
 		return "boutique fermée (porte intacte ou reconstruite)", nil, nil
+	end
+	if shop.Sealed == true and not (shop.Inside ~= nil and shop.Inside[player] == true) then
+		return "porte reconstruite : il faut la recasser", nil, nil
 	end
 	if not present(player) or (victim and not present(victim)) then
 		return "départ en cours", nil, nil
@@ -2283,7 +2338,7 @@ local function step()
 		end
 	end
 	-- a477 (L-377) : chaque étape à part, une étape en erreur ne coupe plus les suivantes (l'alerte d'intrusion en dernier).
-	for _, sub in { deathStep, ejectStep, repairStep, intrusionStep } do
+	for _, sub in { deathStep, ejectStep, repairStep, sealedStep, intrusionStep } do
 		xpcall(sub, warnSubStep)
 	end
 	xpcall(markStep, warnSubStep) -- L-605 : marques (à part, même protection)
@@ -2320,7 +2375,17 @@ local function onRebuilt(_windowId: string, model: Model)
 	repairWhenEmpty[model] = nil
 	local shop = shops[model]
 	if shop then
-		closeShop(shop, "porte reconstruite")
+		-- Cantin 12/12 (Features.ShopGlassRebuildWithInside) : ceux qui sont encore dedans gardent leur droit de voler
+		-- (présentoir, sol, sortie à travers la vitre, dépôt) tant qu'ils n'en sortent pas ; les autres doivent recasser.
+		local inside = if shop.Victim ~= nil and rebuildsWithInside(model) then insideNow(shop) else nil
+		if inside ~= nil and next(inside) ~= nil then
+			shop.Sealed = true
+			shop.Inside = inside
+			shop.Breaker = nil
+			log(`{model.Name} : porte reconstruite, {countOf(inside)} intrus restent dedans et peuvent encore voler`)
+		else
+			closeShop(shop, "porte reconstruite")
+		end
 	end
 	if glassExitWalks(model) then
 		return -- Cantin 11/12 : ceux qui sont dedans sortent à pied à travers la vitre (le joueur interdit : ejectStep)
