@@ -350,6 +350,19 @@ type Session = {
 
 local IS_STUDIO = RunService:IsStudio()
 
+-- Audit 13/12 (T2, T5) : Features.TutorialStep7Guide et TutorialStoreClosedSkip (variantes Dev dans le jeu DEV : Config/ProductIds
+-- chargé s'il est là ; sans lui, jeu PROD), relus à chaque appel (LiveFeatures). Coupés : comme avant.
+local IS_DEV: boolean = (function(): boolean
+	local ok, ids = pcall(function(): any
+		return require(Shared.Config.ProductIds)
+	end)
+	return ok and type(ids) == "table" and ids.IsDev == true
+end)()
+local function auditOn(name: string): boolean
+	local f = Features :: any
+	return f[name] == true or (f[name .. "Dev"] == true and IS_DEV)
+end
+
 -- Étapes (Config/Tutorial.Steps, même ordre).
 local STEP_ARRIVE = 1 -- ArriveAtPlot
 local STEP_HIT = 2 -- HitWindow
@@ -650,15 +663,24 @@ end
 
 -- Un magasin de la zone du tuto ouvert (chrono de 10 s) dont la vitrine est à StoreNearRadius studs
 -- au plus de `position` : son StoreId, le plus proche.
-local function openStoreNear(position: Vector3?): string?
+local function openStoreNear(position: Vector3?, player: Player): string?
 	if position == nil then
 		return nil
 	end
 	local best: string? = nil
 	local bestDistance = math.huge
+	local skipClosed = auditOn("TutorialStoreClosedSkip")
 	for _, store in tutorialStores() do
 		local id = StoreHeistService.GetStoreId(store)
 		if id and StoreHeistService.IsOpen(id) then
+			-- Audit 13/12 (T5) : magasin ouvert par un autre, chrono fini (HeistEndsAt passé), où ce joueur ne peut plus
+			-- entrer (StoreNoLateEntry) et où il n'est pas (StealthStore) : pas une cible pour « Sneak into the store! ».
+			if skipClosed and StoreHeistService.NoLateEntry() then
+				local endsAt = store:GetAttribute("HeistEndsAt")
+				if type(endsAt) == "number" and Workspace:GetServerTimeNow() > endsAt and player:GetAttribute("StealthStore") ~= id then
+					continue
+				end
+			end
 			local distance = windowDistance(store, position) or (store:GetPivot().Position - position).Magnitude
 			if distance <= Tutorial.StoreNearRadius and distance < bestDistance then
 				best, bestDistance = id, distance
@@ -1331,7 +1353,7 @@ local function transition(session: Session, data: Data, position: Vector3?, carr
 		if carrying or stored then
 			return nil, nil
 		end
-		local open = openStoreNear(position)
+		local open = openStoreNear(position, session.player)
 		if open then
 			session.storeId = open
 			return STEP_GRAB, "objet perdu, magasin encore ouvert"
@@ -1339,7 +1361,7 @@ local function transition(session: Session, data: Data, position: Vector3?, carr
 		return STEP_HIT, "objet perdu"
 	end
 	if step <= STEP_HIT then
-		local open = openStoreNear(position)
+		local open = openStoreNear(position, session.player)
 		if open then
 			session.storeId = open
 			return STEP_GRAB, "vitrine cassée"
@@ -1462,6 +1484,32 @@ local function stealthHint(session: Session, store: Model): string?
 	return if os.clock() < session.litUntil then "GuardLight" else nil
 end
 
+-- Étape 5 : l'objet du tuto au sol (antivol, puis « Take »), exposé (encaisser), en main, en inventaire ou à poser.
+-- Aussi l'étape 7 du tuto v3 quand rien n'est exposé (Features.TutorialStep7Guide, audit 13/12 T2).
+local function displayGuidance(player: Player, data: Data): (string?, Vector3?)
+	local floorUid, floorItem = findAntiTheftItem(data, true)
+	if floorUid and floorItem and next(data.Display) == nil then
+		-- L-112 : objet au sol sous antivol (volable), puis « UNLOCKED! » et l'invite « Take » (vague 52 :
+		-- a152, l'objet repris va en main).
+		local unlockAt = floorItem.UnlockAt
+		local unlocked = type(unlockAt) == "number" and serverNow() >= unlockAt
+		return if unlocked then "TakeUnlocked" else "WaitUnlock", floorItemTarget(player, floorUid) or shopTarget(player)
+	end
+	if next(data.Display) ~= nil then
+		return "CollectCash", collectTarget(player)
+	end
+	if holdsStoredItem(player, data) then
+		return "DisplayUnlocked", freeSlotTarget(player, data) -- vague 52 : en main, l'invite « Display »
+	end
+	if hasStoredItem(data) then
+		return "PlaceItem", freeSlotTarget(player, data)
+	end
+	if findAntiTheftItem(data, false) ~= nil then
+		return "PlaceFloorItem", shopTarget(player)
+	end
+	return nil, freeSlotTarget(player, data)
+end
+
 -- Indice et cible de la flèche pour l'étape en cours (voir l'en-tête), avant le passage par la porte.
 local function rawGuidance(session: Session, data: Data, position: Vector3?): (string?, Vector3?)
 	local player = session.player
@@ -1508,27 +1556,7 @@ local function rawGuidance(session: Session, data: Data, position: Vector3?): (s
 		local hint = if npcPayload(player) == nil and findAntiTheftItem(data, false) ~= nil then "PlaceFloorItem" else nil
 		return hint, shopTarget(player)
 	elseif step == STEP_DISPLAY then
-		local floorUid, floorItem = findAntiTheftItem(data, true)
-		if floorUid and floorItem and next(data.Display) == nil then
-			-- L-112 : objet au sol sous antivol (volable), puis « UNLOCKED! » et l'invite « Take » (vague 52 :
-			-- a152, l'objet repris va en main).
-			local unlockAt = floorItem.UnlockAt
-			local unlocked = type(unlockAt) == "number" and serverNow() >= unlockAt
-			return if unlocked then "TakeUnlocked" else "WaitUnlock", floorItemTarget(player, floorUid) or shopTarget(player)
-		end
-		if next(data.Display) ~= nil then
-			return "CollectCash", collectTarget(player)
-		end
-		if holdsStoredItem(player, data) then
-			return "DisplayUnlocked", freeSlotTarget(player, data) -- vague 52 : en main, l'invite « Display »
-		end
-		if hasStoredItem(data) then
-			return "PlaceItem", freeSlotTarget(player, data)
-		end
-		if findAntiTheftItem(data, false) ~= nil then
-			return "PlaceFloorItem", shopTarget(player)
-		end
-		return nil, freeSlotTarget(player, data)
+		return displayGuidance(player, data)
 	elseif step == STEP_TRAIN then
 		if player:GetAttribute(MACHINE_ATTRIBUTE) ~= nil then
 			return nil, nil
@@ -1538,6 +1566,11 @@ local function rawGuidance(session: Session, data: Data, position: Vector3?): (s
 		return if treadmill then "StandOnTreadmill" else nil, treadmill
 	elseif step == STEP_TOOL then
 		if data.Cash < toolPrice() then
+			-- Audit 13/12 (T2) : tuto v3, rien d'exposé (Passer à 5 : objet resté au sol, ou volé) : pas d'argent à
+			-- encaisser ni de plaque ; on reprend le guidage de l'étape 5 au lieu d'un CollectCash sans flèche.
+			if v3() and next(data.Display) == nil and auditOn("TutorialStep7Guide") then
+				return displayGuidance(player, data)
+			end
 			return "CollectCash", collectTarget(player)
 		end
 		-- Vague 61 : le don versé, l'indice le dit (« Here's $300 for the tutorial: buy the Wrench! »).
