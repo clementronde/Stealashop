@@ -10,6 +10,7 @@
 --           haute parmi les objets du joueur (zone 1 sans objet), rareté = la Rank-ième de Rarities.ZoneRarities[zone],
 --           plancher (cette rareté ou mieux, poids du colis au-dessus), dans toutes les zones, Secret compris ;
 --           inventaire plein : refusé (« InventoryFull »), rien n'est noté (la quête reste à réclamer) ;
+--           Cantin 13/12 (Features.GiftZoneFromHeist) : zone = la plus haute zone braquée (giftZone) ;
 --   Boost   MonetizationService.AddCashBoost ;
 --   Potion  PotionService.AddStock ; stock plein : refusé (« PotionFull ») ;
 --   ZoneBox a309 (Cantin, 22/11) : UnboxService.GiveZoneBoxItem avec la règle Rewards.ZoneBox[Rule], la même zone de
@@ -36,6 +37,7 @@ local Rewards = require(Shared.Config.Rewards)
 local Wheel = require(Shared.Config.Wheel)
 local Zones = require(Shared.Config.Zones)
 local Format = require(Shared.Format)
+local LiveFeatures = require(Shared.LiveFeatures) -- Cantin 13/12 : GiftZoneFromHeist
 
 local Services = script.Parent.Parent
 local DataService = require(Services.DataService)
@@ -80,6 +82,18 @@ local function bestZone(data: any): number
 	return best
 end
 
+-- Cantin 13/12 (décision n° 1 de l'audit, sa règle du 02/12 « un cadeau ne fait jamais monter » ; Features.GiftZoneFromHeist) :
+-- la zone de référence de RewardService (referenceZone) : BestHeistZone, la plus haute zone braquée (0 = aucune : zone 1),
+-- bornée aux zones de Config/Zones ; HeistZoneReference coupé, ou profil sans le champ : bestZone. Les objets offerts ne
+-- comptent plus. Coupé : bestZone, comme avant.
+local function giftZone(data: any): number
+	local best = data.BestHeistZone
+	if not LiveFeatures.On("GiftZoneFromHeist") or not LiveFeatures.On("HeistZoneReference") or type(best) ~= "number" or best ~= best then
+		return bestZone(data)
+	end
+	return math.clamp(math.floor(best), 1, #Zones)
+end
+
 function Grant.CashAmount(player: Player, minutes: number): number
 	local income = finite(DisplayService.GetIncome(player)) * finite(DisplayService.GetGlobalMultiplier(player))
 	return math.floor(math.max(math.max(income, 0) * 60 * minutes, Rewards.MinCashPerMinute * minutes))
@@ -105,7 +119,7 @@ function Grant.Give(player: Player, prize: Prize): (boolean, string, number, str
 		end
 		return true, string.format(MESSAGES.Cash, Format.money(amount)), amount, nil, nil
 	elseif kind == "Box" then
-		local zone = bestZone(data)
+		local zone = giftZone(data)
 		local list = Rarities.ZoneRarities[zone]
 		if list == nil or #list == 0 then
 			return false, MESSAGES.Unavailable, 0, "Unavailable", nil
@@ -135,7 +149,7 @@ function Grant.Give(player: Player, prize: Prize): (boolean, string, number, str
 		if rule == nil then
 			return false, MESSAGES.Unavailable, 0, "Unavailable", nil
 		end
-		local itemUid, reason, itemId, gift = UnboxService.GiveZoneBoxItem(player, rule, bestZone(data))
+		local itemUid, reason, itemId, gift = UnboxService.GiveZoneBoxItem(player, rule, giftZone(data))
 		if itemUid == nil or itemId == nil or gift == nil then
 			if reason == "InventoryFull" then
 				return false, MESSAGES.ItemsFull, 0, "InventoryFull", nil
