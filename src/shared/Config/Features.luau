@@ -2825,6 +2825,7 @@ local Features = {
 	-- false = print seulement, comme avant.
 	AdminFeatureLog = false,
 	-- Audit 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AdminFeatureLogDev = true,
 }
 
 export type Features = typeof(Features)
