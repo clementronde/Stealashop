@@ -2819,6 +2819,12 @@ local Features = {
 	RagdollStateFix = false,
 	-- Audit 13/12 n° 8 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	RagdollStateFixDev = true,
+	-- Audit 13/12 n° 7 (décision de Cantin) : le propriétaire d'une boutique peut frapper à la batte un joueur encore dans son
+	-- tuto quand il se défend (BatService : usages Defend, son voleur, et Intruder, intrus de sa boutique). Thief et Box : la
+	-- cible en tuto reste protégée. Lu à chaque coup. Éteint en PROD (décision C2) ; false = toute cible en tuto refusée, comme avant.
+	TutorialDefendAllowed = false,
+	-- Audit 13/12 n° 7 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TutorialDefendAllowedDev = true,
 }
 
 export type Features = typeof(Features)
