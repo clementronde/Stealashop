@@ -129,7 +129,8 @@
 --   - cibles protégées (busyReason) : RevealProtected (ouverture d'un colis, caisse Robux : déjà vrai coupé), au sol ou
 --     assommée par la batte (ragdolls, stunTokens), projetée à travers une vitre (GlassThrowService.IsThrown),
 --     attrapée par un vigile, la police ou un conducteur, scène de capture comprise (GuardService.IsStunned, et
---     GuardService._CatchShow.IsPending : objet en route vers la main du vigile), dans le tuto (TutorialService.IsActive ;
+--     GuardService._CatchShow.IsPending : objet en route vers la main du vigile ; audit 13/12 n° 8, Features.RagdollStateFix :
+--     encore au sol après la capture, GuardService._CatchRagdoll.IsDown), dans le tuto (TutorialService.IsActive ;
 --     pas pour le bot, qui joue sa poursuite du tuto) ;
 --   - effet : la cible hors zone safe (tout usage sauf Intruder, que PvPService sort de la boutique comme avant, et Unmask, que
 --     DisguiseService rhabille par ApplyDescription) part
@@ -493,6 +494,12 @@ local function busyReason(target: Player, byBot: boolean): string?
 	end
 	if guard ~= nil and type(guard._CatchShow) == "table" and says(guard._CatchShow, "IsPending", target) then
 		return "objet en route vers la main du vigile"
+	end
+	-- Audit 13/12 n° 8 (Features.RagdollStateFix / …Dev) : encore au sol après une capture (Guard/CatchRagdoll, glissade
+	-- au-delà de l'étourdissement) ; frappée, elle garderait l'état du ragdoll de la capture et resterait figée.
+	if Features ~= nil and (Features.RagdollStateFix == true or (Features.RagdollStateFixDev == true and ProductIds ~= nil and ProductIds.IsDev == true))
+		and guard ~= nil and type(guard._CatchRagdoll) == "table" and says(guard._CatchRagdoll, "IsDown", target) then
+		return "au sol après une capture (ragdoll du vigile)"
 	end
 	if not byBot and says(service("TutorialService"), "IsActive", target) then
 		return "dans le tuto"

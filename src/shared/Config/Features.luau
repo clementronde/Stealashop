@@ -2811,6 +2811,14 @@ local Features = {
 	IndexToolRefresh = false,
 	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	IndexToolRefreshDev = true,
+	-- Audit 13/12 n° 8 (Cantin « fais tout ») : frappé à la batte puis attrapé par un vigile, ou l'inverse, le joueur ne
+	-- reste plus figé (PlatformStand vrai jusqu'au Reset) : Guard/CatchRagdoll.Throw ne lance pas son ragdoll sur un joueur
+	-- déjà au sol dans celui de la batte ou de la vitre (la capture garde étourdissement, objet, scène et poussée de secours),
+	-- et BatService.busyReason refuse une cible encore au sol après une capture (CatchRagdoll.IsDown). Lu à chaque capture
+	-- et à chaque coup de batte. Éteint en PROD (décision C2) ; false = les deux ragdolls l'un sur l'autre, comme avant.
+	RagdollStateFix = false,
+	-- Audit 13/12 n° 8 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	RagdollStateFixDev = true,
 }
 
 export type Features = typeof(Features)
