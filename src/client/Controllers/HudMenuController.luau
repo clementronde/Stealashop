@@ -22,6 +22,8 @@
 --     montrés seulement quand leur règle (ShowWhen) est vraie ; Price.Amount = le prix Robux de la Config ;
 --     Cooldown = la recharge restante (« 4:12 », attribut serveur CooldownAttribute), caché sans recharge. Aucun
 --     achat : l'effet n'est pas codé (Ready = false) et Features.RobuxShop = false ; un clic montre « Soon ».
+--     L-770 g (12/12, Features.BoostButtonReadyOnly) : allumé, un bouton dont l'effet n'est pas prêt (Ready faux ou Id ≤ 0)
+--     reste caché même quand sa règle est vraie (plus de « GUARDS SLEEP » sous « x2 SPEED ») ; coupé : comme avant.
 --     Visible n'est écrit que quand la règle change : un masquage par un autre contrôleur (poursuite) tient.
 --   - a319 (23/11, L-303, décision de Cantin) : SpeedBoostButton « x2 SPEED » vend le gamepass permanent DoubleSpeed
 --     (Config/Monetization, champ HudButton ; plus le boost de 10 min). Price.Amount = son prix ; montré partout (plus
@@ -57,6 +59,7 @@ local Features = require(Config:WaitForChild("Features"))
 local HudConfig = require(Config:WaitForChild("Hud"))
 local Hub = require(Config:WaitForChild("Hub"))
 local Monetization = require(Config:WaitForChild("Monetization"))
+local ProductIds = require(Config:WaitForChild("ProductIds"))
 local SkillTree = require(Config:WaitForChild("SkillTree"))
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local Format = require(Shared:WaitForChild("Format"))
@@ -343,11 +346,20 @@ local function ruleHolds(boost: Boost): boolean
 	return false
 end
 
+-- L-770 g (12/12) : Features.BoostButtonReadyOnly (PROD) ou ...Dev (DEV, TEST, LAB seulement).
+local function boostReadyOnly(): boolean
+	return Features.BoostButtonReadyOnly == true or (Features.BoostButtonReadyOnlyDev == true and ProductIds.IsDev == true)
+end
+
 local function refresh()
 	local now = Workspace:GetServerTimeNow()
 	for _, boost in Boosts.List do
 		local key = boost.Key
+		-- L-770 g : un bouton dont l'effet n'est pas prêt (Ready faux ou Id ≤ 0) reste caché même quand sa règle est vraie.
 		local on = ruleHolds(boost)
+		if on and boostReadyOnly() and not (boost.Ready and boost.Id > 0) then
+			on = false
+		end
 		local buttons: { GuiButton } = boostButtons[key] or {}
 		local labels: { TextLabel } = cooldownLabels[key] or {}
 		if shown[key] ~= on then
