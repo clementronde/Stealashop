@@ -877,6 +877,22 @@ function Monetization.PurchasesBlocked(): (boolean, string?)
 	return ProductIds.PurchasesDisabled == true, nil
 end
 
+-- L-821 (13/12, V0 du chef) : le tuto est-il en cours pour ce joueur (attribut TutorialStep différent de 0 et de nil, posé
+-- par TutorialService) ET Features.TutorialNoPaidOffers (partout) ou TutorialNoPaidOffersDev (jeu DEV, TEST, LAB) allumé ?
+-- Vrai : aucune offre payante montrée ni surgissant (bulles payantes du tapis, boutons ×2 Speed et ×N, boosts du HUD).
+-- Elles reviennent seules à la fin du tuto. Ne touche à aucun achat demandé par le joueur lui-même (boutique Robux du menu).
+-- Lu à chaque appel (surcharges sans republier). Coupé : toujours faux, comme avant.
+function Monetization.TutorialNoPaidOffersAt(step: any): boolean
+	return switchOn("TutorialNoPaidOffers") and step ~= nil and step ~= 0
+end
+
+function Monetization.TutorialNoPaidOffers(player: Instance?): boolean
+	if player == nil then
+		return false
+	end
+	return Monetization.TutorialNoPaidOffersAt(player:GetAttribute("TutorialStep"))
+end
+
 -- a520 (L-410) : E sur son objet encore sous antivol propose-t-il Open Now ? Features.OpenNowOnLocked (partout) ou
 -- OpenNowOnLockedDev (jeu DEV et TEST), lus à chaque appel (surcharges sans republier, Shared/LiveFeatures).
 function Monetization.OpenNowOnLocked(): boolean

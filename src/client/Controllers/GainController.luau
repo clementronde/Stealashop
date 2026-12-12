@@ -2829,6 +2829,36 @@ function GainController.GetActive(): { Gains: number, Flyers: number, Pops: numb
 	return table.clone(active)
 end
 
+-- L-821 (13/12, V0 du chef ; Features.TutorialTrainCheer / TutorialTrainCheerDev, lu à chaque fin d'étape) : à la fin de
+-- l'étape 6 du tuto (le tapis, TutorialStep 6 → 7), une petite fête « +X Speed! » : la Speed gagnée pendant l'étape
+-- (attribut Speed à la sortie moins celui à l'entrée), avec le BB_Gain et la pulsation du compteur Speed qui existent
+-- déjà. Aucun visuel neuf, aucun remote. Coupé ou rien gagné : rien. Champs du module (fichier à la limite des locales).
+GainController._cheerBase = -1 -- -1 : pas d'étape 6 en cours
+function GainController._onTutorialStep()
+	local step = localPlayer:GetAttribute("TutorialStep")
+	local speed = localPlayer:GetAttribute("Speed")
+	if step == 6 then
+		if GainController._cheerBase < 0 and type(speed) == "number" and speed == speed then
+			GainController._cheerBase = speed
+		end
+		return
+	end
+	local base = GainController._cheerBase
+	GainController._cheerBase = -1
+	if base < 0 or step ~= 7 or type(speed) ~= "number" or speed ~= speed or LiveFeatures == nil then
+		return
+	end
+	local ok, on = pcall(LiveFeatures.On, "TutorialTrainCheer")
+	if not ok or on ~= true then
+		return
+	end
+	local gain = speed - base
+	if gain > 0 then
+		floatGain(SPEED, gain, nil, `+{Format.short(gain)} Speed!`, true)
+		pulseSpeed(1, 1)
+	end
+end
+
 function GainController.Start()
 	hud = sibling("HudController")
 	rewards = sibling("RewardsController")
@@ -2906,6 +2936,8 @@ function GainController.Start()
 	lastAuto = if type(autoNow) == "number" and autoNow == autoNow then autoNow else 0
 	localPlayer:GetAttributeChangedSignal(AUTO_COLLECTED_ATTRIBUTE):Connect(onCollectedAuto)
 	localPlayer:GetAttributeChangedSignal(COLLECTED_ATTRIBUTE):Connect(onCollected)
+	GainController._onTutorialStep() -- L-821 : étape 6 déjà en cours à l'arrivée
+	localPlayer:GetAttributeChangedSignal("TutorialStep"):Connect(GainController._onTutorialStep)
 end
 
 return GainController
