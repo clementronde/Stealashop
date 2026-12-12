@@ -22,10 +22,10 @@ local MODE = "POSER" -- "POSER" | "RESTAURER"
 local COLOR = Color3.fromHex("4FD2FF")
 local RING_NAME = "TreadmillRing"
 local PPS = 24 -- pixels par stud de la SurfaceGui
-local CORE_STUDS = 0.32
-local GLOW_A_STUDS = 0.7
-local GLOW_B_STUDS = 1.6
-local FILL_TRANSPARENCY = 0.86
+local CORE_STUDS = 0.6 -- v2 (23:00) : trait plus épais pour être bien visible (v1 : 0,32)
+local GLOW_A_STUDS = 1.2 -- v1 : 0,7
+local GLOW_B_STUDS = 2.4 -- v1 : 1,6
+local FILL_TRANSPARENCY = 0.72 -- v1 : 0,86
 local Y_ABOVE_GROUND = 0.1 -- dessus de l'anneau au-dessus du sol (Ground_Plaza à 0)
 local BACKUP_NAME = "2026-12-12_obj018_anneau_tapis_avant"
 
