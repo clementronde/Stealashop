@@ -23,6 +23,7 @@ my $trace = "$run/journaux/$cle.trace";
 my @out = lit($log);
 my @tr = lit($trace);
 my %glob = map { (split /\t/)[1] => 1 } lit("$run/globaux.tsv");
+my %meta = map { /^([^:]+):\s?(.*)$/ ? ($1 => $2) : () } lit("$run/meta.txt");
 # Chemin réellement suivi : scripts .sh lancés par bash (trace des cales), sans le jeton.
 my (@chemin, %cv, $tScript);
 for (@tr) {
@@ -111,6 +112,9 @@ for my $f (@ordreCorr) {
 my $fmt = sub { my @t = localtime(shift); sprintf('%04d-%02d-%02d %02d:%02d:%02d', $t[5] + 1900, $t[4] + 1, @t[3, 2, 1, 0]); };
 print "id: $id\n";
 print "cle: $cle\n";
+print "commit: " . ($meta{commit} // "?") . "\n";
+print "arbre_src: " . ($meta{arbre_src} // "?") . "\n";
+print "src_modifie: $meta{src_modifie}\n" if $meta{src_modifie};
 print "verdict: $verdict\n";
 print "motif: $motif\n";
 print "duree_s: " . ($t1 - $t0) . "\n";

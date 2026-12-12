@@ -30,6 +30,14 @@ my $n = scalar @plan;
 print "RÉSUMÉ DU LANCEMENT $run\n";
 print "État : $etat\n";
 print "Commit testé : " . ($meta{commit} // '?') . ($meta{src_modifie} ? " (src modifié : $meta{src_modifie})" : '') . "\n";
+# Code réellement testé (13/12) : arbre git du contenu de src au début, comparé à celui du commit et à celui de la fin.
+if ($meta{arbre_src}) {
+	print "Code testé : arbre src $meta{arbre_src} "
+		. (($meta{arbre_commit} // '') eq $meta{arbre_src} ? "(identique au commit)" : "(DIFFÉRENT du commit : le verdict ne vaut pas pour le commit)") . "\n";
+	print "src changé pendant : " . ($meta{src_change_pendant} // (defined $meta{arbre_src_fin} ? 'non' : 'inconnu (lancement pas fini)')) . "\n";
+} else {
+	print "Code testé : inconnu (lancement d'avant le 13/12, sans arbre src)\n";
+}
 print "Dépôt : " . ($meta{depot} // '?') . "\n";
 print "Lanceur : " . ($meta{lanceur} // '?') . " (sha256 " . substr($meta{lanceur_sha256} // '?', 0, 16) . "…, copie : lanceur.sh)\n";
 print "Début : " . ($meta{debut} // '?') . (@fin > 1 ? " ; $fin[1]" : '') . "\n";

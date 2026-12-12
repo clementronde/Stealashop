@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Outillage des bancs, 1re livraison (28/11) : plan d'un lancement extrait du lanceur ACTUEL, un dossier par lancement,
 # un reçu par scénario, quatre verdicts (SUCCES, ECHEC_JEU, ERREUR_LANCEUR, INCOMPLET).
+# Code testé (13/12) : meta.txt, chaque reçu et le résumé notent l arbre git du contenu réel de src (modifications locales
+# comprises) au début, celui de la fin, et « src_change_pendant » s ils diffèrent (le lancement n est alors jamais vert).
 #   bash bancs.sh planifier [ids…]                  plan (sans luau ni jeton) ; sans id : toutes les entrées BANCS
 #   bash bancs.sh lancer [--repo D] [--jobs N] ids…  lance ces scénarios, dossier .lancements-bancs/<date>-<commit>[-k]/
 #   bash bancs.sh etat <dossier>                    résumé reconstruit depuis le seul dossier (ne modifie rien)
@@ -32,6 +34,15 @@ b_racine="${BANCS_LANCEMENTS:-$b_depot_defaut/.lancements-bancs}"
 b_jetons="${R1_JETONS_DIR:-$b_depot_defaut/.jetons-bancs}"
 export R1_JETONS_DIR="$b_jetons" # r1-outils/jeton.sh prend ses jetons au même endroit que « arreter » les rend
 b_die() { echo "bancs.sh : $*" >&2; exit 2; }
+# b_arbre_src <dépôt> : arbre git du contenu RÉEL de src (modifications non commitées et fichiers non suivis compris),
+# calculé dans une copie de l'index (celui du dépôt n'est pas touché). Égal à « git rev-parse <commit>:src » quand src
+# est propre : c'est l'empreinte du code sur lequel les bancs tournent (13/12).
+b_arbre_src() {
+	local i a; i="$(mktemp)"
+	cp "$(git -C "$1" rev-parse --path-format=absolute --git-path index 2>/dev/null)" "$i" 2>/dev/null
+	a="$(GIT_INDEX_FILE="$i" git -C "$1" add -A -- src 2>/dev/null && GIT_INDEX_FILE="$i" git -C "$1" write-tree --prefix=src/ 2>/dev/null)"
+	rm -f "$i"; echo "${a:-?}"
+}
 
 # b_preparer <dossier> <dépôt> <sélection> : lanceur.sh (copie), preparation.sh, globaux.tsv, entrees-*.txt, plan.*
 b_preparer() {
@@ -111,7 +122,7 @@ arreter)
 	exit 0
 	;;
 lancer) ;;
-*) sed -n '2,15p' "$0"; exit 2 ;;
+*) sed -n '2,/^set -u$/{/^set -u$/!p}' "$0"; exit 2 ;;
 esac
 
 # ---- lancer ----
@@ -130,6 +141,13 @@ b_repo="$(cd "$b_repo" && pwd)" || b_die "dépôt introuvable"
 b_sel="${b_ids[*]:-}"
 b_sha="$(git -C "$b_repo" rev-parse HEAD 2>/dev/null || echo inconnu)"
 b_sale="$(git -C "$b_repo" status --porcelain -- src 2>/dev/null | wc -l | tr -d ' ')"
+b_arbre0="$(b_arbre_src "$b_repo")"
+# Fin du lancement : arbre réel de src à la fin ; différent du début = des bancs ont pu tester un autre code.
+b_note_fin_src() {
+	local a; a="$(b_arbre_src "$b_repo")"
+	echo "arbre_src_fin: $a" >> "$b_run/meta.txt"
+	[ "$a" = "$b_arbre0" ] || echo "src_change_pendant: arbre src $b_arbre0 au début, $a à la fin (HEAD $(git -C "$b_repo" rev-parse --short HEAD 2>/dev/null), $(date '+%H:%M:%S')) : des bancs ont pu tester un autre code" >> "$b_run/meta.txt"
+}
 mkdir -p "$b_racine" || b_die "racine des lancements : $b_racine"
 # Hors suivi git sans toucher au .gitignore du dépôt (en plus de la ligne /.lancements-bancs/ de .git/info/exclude).
 [ -f "$b_racine/.gitignore" ] || printf '*\n' > "$b_racine/.gitignore"
@@ -142,6 +160,8 @@ b_delai="${F104_DELAI:-600}"
 	echo "pid: $$"
 	echo "winpid: $(cat /proc/$$/winpid 2>/dev/null)"
 	echo "commit: $b_sha"
+	echo "arbre_commit: $(git -C "$b_repo" rev-parse "$b_sha:src" 2>/dev/null || echo '?')"
+	echo "arbre_src: $b_arbre0"
 	[ "$b_sale" != 0 ] && echo "src_modifie: $b_sale fichier(s) de src modifié(s) ou non suivi(s)"
 	echo "depot: $b_repo"
 	echo "lanceur: $b_lanceur"
@@ -219,6 +239,7 @@ b_signal() {
 	trap '' INT TERM
 	echo "interrompu par un signal le $(date '+%Y-%m-%d %H:%M:%S')" > "$b_run/fin.txt"
 	b_arreter "$b_run" "$$" >> "$b_run/arret.txt" 2>&1
+	b_note_fin_src
 	perl "$b_bt/resume.pl" "$b_run" > "$b_run/resume.txt" 2>&1
 	cat "$b_run/resume.txt"
 	exit 130
@@ -254,6 +275,9 @@ while IFS=$'\t' read -r b_c b_i b_s b_a b_st _; do
 done < "$b_run/plan.tsv"
 wait
 echo "terminé le $(date '+%Y-%m-%d %H:%M:%S')" > "$b_run/fin.txt"
+b_note_fin_src
 perl "$b_bt/resume.pl" "$b_run" > "$b_run/resume.txt" 2>&1
 cat "$b_run/resume.txt"
+# src changé pendant le lancement : le code testé n est pas connu, jamais un succès (13/12).
+grep -q "^src_change_pendant:" "$b_run/meta.txt" && exit 1
 grep -q '^Verdicts : SUCCES [0-9]*, ECHEC_JEU 0, ERREUR_LANCEUR 0, INCOMPLET 0$' "$b_run/resume.txt"

@@ -41,9 +41,12 @@ s_die() { echo "suite.sh : $*" >&2; exit 2; }
 
 s_meta() { sed -n "s/^$2: //p" "$1/meta.txt" 2>/dev/null | head -1; } # <dossier> <clé>
 s_recu() { sed -n "s/^$2: //p" "$1" 2>/dev/null | head -1; }          # <reçu> <clé>
-# Arbre git de src au commit testé ; dépôt du lancement, sinon le dépôt principal (worktree d'agent déjà supprimé).
+# Arbre git de src réellement testé (meta arbre_src, bancs.sh depuis le 13/12) ; à défaut, celui du commit testé, lu dans le
+# dépôt du lancement, sinon le dépôt principal (worktree d agent déjà supprimé).
 s_arbre() {
-	local c; c="$(s_meta "$1" commit)"
+	local c; c="$(s_meta "$1" arbre_src)"
+	[ -n "$c" ] && [ "$c" != "?" ] && { echo "$c"; return; }
+	c="$(s_meta "$1" commit)"
 	git -C "$(s_meta "$1" depot)" rev-parse "$c:src" 2>/dev/null || git -C "$s_depot" rev-parse "$c:src" 2>/dev/null || echo "?"
 }
 
@@ -60,13 +63,7 @@ s_jetons_pris() {
 
 # s_dossier_de <sortie de bancs.sh> : dossier écrit par bancs.sh (ligne « lancement : <dossier> »)
 s_dossier_de() { sed -n 's/^lancement : \(.*\) ([0-9]* scénario.*$/\1/p' "$1" | head -1; }
-# État de src dans le dépôt lancé (commit HEAD et changements non commités) : un changement pendant une phase
-# (fusion ou push d un autre) fait tester deux versions sous un seul commit ; noté src_change_pendant (verdict INCOMPLET).
-s_etat_src() { { git -C "$1" rev-parse HEAD:src; git -C "$1" status --porcelain -- src; } 2>/dev/null | sha256sum | cut -c1-16; }
-s_note_src() { # <dossier> <état avant> <dépôt> <phase>
-	local e; e="$(s_etat_src "$3")"
-	[ "$e" = "$2" ] || echo "src_change_pendant: $4 (HEAD $(git -C "$3" rev-parse --short HEAD) à la fin, $(date '+%H:%M:%S')) : des bancs ont pu tester un autre src que le commit noté" >> "$1/meta.txt"
-}
+# src changé pendant une phase : noté par bancs.sh (src_change_pendant, arbre réel de src au début et à la fin ; verdict INCOMPLET).
 
 # ---- empreinte d'a171 ----
 # s_empreinte_calc <trace> <lanceur.sh> <arbre src> <globaux.tsv> : texte de l'empreinte, recalculé avec les fichiers
@@ -220,7 +217,6 @@ s_phase_a171() {
 		[ "$t" = 0 ] && echo "phase a171 : attente de la fin des bancs déjà partis (jetons pris : $(s_jetons_pris))"
 		sleep 5; t=$((t + 5))
 	done
-	local e0; e0="$(s_etat_src "$repo")"
 	log="$(mktemp)"
 	R1_RESERVE_OK=$$ F104_DELAI="${SUITE_A171_DELAI:-1500}" bash "$s_bancs" lancer --repo "$repo" a171 > "$log" 2>&1 &
 	pid=$!
@@ -234,7 +230,6 @@ s_phase_a171() {
 	[ -n "$d" ] && [ -d "$d" ] || { echo "suite.sh : dossier du lancement d'a171 introuvable" >&2; return 3; }
 	[ "$max" -gt 1 ] && echo "phase_non_reservee: jusqu'à $max jetons pris pendant a171 (un autre banc a tourné)" >> "$d/meta.txt"
 	[ -n "$suite" ] && echo "suite_phase1: ${suite%/}" >> "$d/meta.txt"
-	s_note_src "$d" "$e0" "$repo" "phase a171"
 	s_empreinte_ecrire "$d"
 	echo "phase a171 : $(s_meta "$d" empreinte_a171 | sed 's/^/empreinte /')$(grep -m1 '^non_prouvable:' "$d/empreinte-a171.txt" | sed 's/^/ ; /')"
 	S_A171="$d"
@@ -282,13 +277,11 @@ fi
 s_ids="$(bash "$s_bancs" planifier --tsv 2>/dev/null | awk -F'\t' 'NR > 1 && $2 != "a171" { print $2 }' | sort -u | tr '\n' ' ')"
 [ -n "${SUITE_IDS:-}" ] && s_ids="$SUITE_IDS" # essai du script sur une petite sélection (jamais pour une vraie suite)
 [ -n "$s_ids" ] || s_die "plan vide (bancs.sh planifier --tsv)"
-s_e0="$(s_etat_src "$s_repo")"
 s_log="$(mktemp)"
 echo "phase 1 : $(echo $s_ids | wc -w) scénario(s), a171 à part"
 bash "$s_bancs" lancer --repo "$s_repo" "${s_jobs[@]}" $s_ids 2>&1 | tee "$s_log"
 s_suite="$(s_dossier_de "$s_log")"; rm -f "$s_log"
 [ -n "$s_suite" ] && [ -d "$s_suite" ] || s_die "dossier de la phase 1 introuvable"
-s_note_src "$s_suite" "$s_e0" "$s_repo" "phase 1"
 # ---- phase 2 : a171, réutilisé seulement si son empreinte est identique ----
 S_A171=""
 if [ "$s_relancer" = 0 ] && S_A171="$(s_a171_valide "$s_suite")"; then
