@@ -371,6 +371,16 @@ local function sanitize(data: Data): number
 			fixed += 1
 			continue
 		end
+		-- L-801 : Lock ou Offline Time acheté au-delà du niveau 2 avec la liste (Features.UpgradesList), interrupteur coupé
+		-- ici : niveau gardé tel quel dans le profil (son effet est borné à MaxLevel à la lecture, levelIn), aucune perte
+		-- quand l'interrupteur se rallume.
+		if not renamed and (skill.Id == "Curtain" or skill.Id == "OfflineTime") and value > skill.MaxLevel and value <= 4 and value == math.floor(value) then
+			if clean[skill.Id] == nil then
+				count += 1
+			end
+			clean[skill.Id] = value
+			continue
+		end
 		local level = math.clamp(math.floor(value), 0, skill.MaxLevel)
 		if level ~= value then
 			fixed += 1

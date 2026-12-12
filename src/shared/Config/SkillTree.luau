@@ -143,6 +143,9 @@ export type Skill = {
 	-- fichier, pour chaque compétence.
 	BonusKind: BonusKind?,
 	Bonus: { [number]: string }?,
+	-- L-801 (Features.UpgradesList) : onglet de la liste UI_Upgrades, « Defense », « Attack » ou « Money » ; nil : pas
+	-- dans la liste (et toujours nil coupé).
+	Category: string?,
 }
 
 -- Unités du bonus (Cantin, 08/12 : « le bonus actuel de ce qu'on a acheté », dans l'unité du nœud ; niveau 0 = rien
@@ -633,6 +636,96 @@ if SKILL_TREE_V2 then
 	Removed.OfflineTime2 = "Tile_OfflineTime2"
 end
 
+-- L-801 (Clément 12/12, UPG-001 : « une liste en 3 onglets remplace l'arbre » ; Features.UpgradesList partout, ou
+-- UpgradesListDev dans le jeu DEV ; lu au chargement). Allumé (avec l'arbre révisé, SkillTreeV2) :
+--   - Category par nœud de la liste (écran UI_Upgrades, UpgradesListController) : Defense (Reinforced Door, Door Repair,
+--     Lock), Attack (Door Breaker), Money (Box Luck, Offline Time) ; un nœud sans Category n'est pas dans la liste ;
+--   - Lock (Curtain) : 4 niveaux, 60, 90, 120 et 150 s (+30 s par niveau, 30 s offertes), sans renaissance ; prix des
+--     niveaux 1 et 2 inchangés, 3 et 4 = niveaux 4 et 5 de Reinforced Door (fin de la « marche P » d'UPG-001), V0 ;
+--   - Offline Time : 4 niveaux, +30 min chacun (Config/Offline.CapHours) ; prix V0 : l'ancien niveau 1, la moyenne
+--     géométrique des deux anciens, l'ancien niveau 2, puis la même marche encore (arrondis à 2 chiffres) ;
+--   - premières marches adoucies (L-770) de Reinforced Door, Door Breaker, Door Repair et Box Luck : niveau 2 ÷ 4,
+--     niveau 3 ÷ 2 (V0, la ligne L-801 ne donne pas de facteur ; sim-v1 du 12/12, joueur moyen : 5 min de revenu =
+--     28K à 5 min de jeu, 104K à 10 min, 2,6M à 30 min).
+-- Coupé : l'arbre d'au-dessus, tel quel. Un niveau déjà acheté garde son rang (rien n'est remboursé).
+local UPGRADES_LIST: boolean = Features.UpgradesList == true or (Features.UpgradesListDev == true and ProductIds.IsDev == true)
+if UPGRADES_LIST then
+	-- 2 chiffres significatifs (1.85e6 → 1.9e6).
+	local function round2(value: number): number
+		if value <= 0 then
+			return value
+		end
+		local scale = 10 ^ (math.floor(math.log10(value)) - 1)
+		return math.floor(value / scale + 0.5) * scale
+	end
+	local categories: { [string]: string } = {
+		GlassThickness = "Defense",
+		GlassRegen = "Defense",
+		Curtain = "Defense",
+		DoorBreaker = "Attack",
+		BoxLuck = "Money",
+		OfflineTime = "Money",
+	}
+	for id, category in categories do
+		local skill = ById[id]
+		if skill then
+			skill.Category = category
+		end
+	end
+	for _, id in { "GlassThickness", "DoorBreaker", "GlassRegen", "BoxLuck" } do
+		local skill = ById[id]
+		if skill and #skill.Prices >= 3 then
+			local prices = table.clone(skill.Prices) -- la table de Config/Economy n'est jamais changée
+			prices[2] = round2(prices[2] / 4)
+			prices[3] = round2(prices[3] / 2)
+			skill.Prices = prices
+		end
+	end
+	local curtain, door = ById.Curtain, ById.GlassThickness
+	if curtain and door and #curtain.Prices >= 2 and #door.Prices >= 5 then
+		curtain.MaxLevel = 4
+		curtain.Effects = { 60, 90, 120, 150 }
+		curtain.Labels = { [0] = "30s", "60s", "90s", "120s", "150s" }
+		-- Niveaux 4 et 5 de Reinforced Door : l'adoucissement ci-dessus ne les touche pas.
+		curtain.Prices = { curtain.Prices[1], curtain.Prices[2], door.Prices[4], door.Prices[5] }
+		curtain.RequiresRebirth = nil
+		if curtain.Coded > 0 then
+			curtain.Coded = 4 -- verrou éteint (Features.ShopLock = false) : reste 0 et caché
+		end
+	end
+	local offline = ById.OfflineTime
+	if offline and #offline.Prices == 2 then
+		local found, module = pcall(function(): any
+			return script.Parent:FindFirstChild("Offline")
+		end)
+		local ok, settings: any = false, nil
+		if found and module ~= nil then
+			ok, settings = pcall(require, module :: any)
+		end
+		local base: number = if ok and type(settings) == "table" and type(settings.MaxHours) == "number" then settings.MaxHours else 4
+		local step: number = if ok and type(settings) == "table" and type(settings.SkillBonusHours) == "number"
+			then settings.SkillBonusHours
+			else 0.5
+		local function hoursLabel(hours: number): string
+			local whole = math.floor(hours)
+			local minutes = math.floor((hours - whole) * 60 + 0.5)
+			return if minutes > 0 then string.format("%dh%02d max", whole, minutes) else string.format("%dh max", whole)
+		end
+		local p1, p2 = offline.Prices[1], offline.Prices[2]
+		local middle = round2(math.sqrt(p1 * p2))
+		offline.MaxLevel = 4
+		offline.Prices = { p1, middle, p2, round2(p2 * p2 / middle) }
+		offline.Effects = { step, 2 * step, 3 * step, 4 * step }
+		offline.Labels = { [0] = hoursLabel(base) }
+		for level = 1, 4 do
+			offline.Labels[level] = hoursLabel(base + level * step)
+		end
+		if offline.Coded > 0 then
+			offline.Coded = 4
+		end
+	end
+end
+
 -- Visuels de la boutique liés à une compétence (règle de Cantin du 2026-11-13) : cachés tant que le propriétaire
 -- n'a pas Level dans Id, quel que soit le niveau de la boutique (ShopWallsService). Reconnus par le nom de la pièce
 -- (n'importe où dans la parcelle, copies Stage_j comprises) ; une pièce peut aussi porter l'attribut
@@ -716,6 +809,10 @@ local SkillTree = {
 	V2 = (if SKILL_TREE_V2 then true else nil) :: boolean?,
 	Refunded = (if SKILL_TREE_V2 then Refunded else nil) :: { [string]: { number } }?,
 	Merged = (if SKILL_TREE_V2 then Merged else nil) :: { [string]: { string } }?,
+	-- L-801 (Features.UpgradesList, lu au chargement) : la liste UI_Upgrades remplace l'arbre sur ce serveur ; nil coupé.
+	-- ListTabs = ordre des onglets (Category de chaque nœud). Coupé, les deux sont nil : module exactement celui d'avant (a486).
+	UpgradesList = (if UPGRADES_LIST then true else nil) :: boolean?,
+	ListTabs = (if UPGRADES_LIST then { "Defense", "Attack", "Money" } else nil) :: { string }?,
 	-- Mur visible de la boutique (ShopWallsService) : attribut de la parcelle et attributs des pièces de Clément.
 	WallsLevelAttribute = "WallsLevel",
 	ShowFromWalls = "ShowFromWalls",

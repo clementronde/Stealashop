@@ -2632,6 +2632,15 @@ local Features = {
 	LockBrokenDoor = false,
 	-- L-800 d : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	LockBrokenDoorDev = true,
+	-- L-801 (Clément 12/12, UPG-001 : « une liste en 3 onglets remplace l'arbre ») : le bouton Upgrades du HUD ouvre la liste
+	-- UI_Upgrades (onglets Defense, Attack, Money ; UpgradesListController, repli gris du code tant que l'écran de Clément
+	-- manque) au lieu de l'arbre UI_SkillTree ; Config/SkillTree : Category par nœud, Lock à 4 niveaux (60 à 150 s) sans
+	-- renaissance, Offline Time à 4 niveaux (Config/Offline), premières marches adoucies (niveau 2 ÷ 4, niveau 3 ÷ 2) de
+	-- Reinforced Door, Door Breaker, Door Repair et Box Luck. Lu au chargement (Config/SkillTree, Config/Offline). Le Lock
+	-- reste soumis à Features.ShopLock. Éteint en PROD (décision C2) ; false = l'arbre et ses prix, exactement comme avant.
+	UpgradesList = false,
+	-- L-801 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	UpgradesListDev = true,
 }
 
 export type Features = typeof(Features)
