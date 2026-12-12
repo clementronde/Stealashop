@@ -11,6 +11,13 @@ description: À utiliser quand le chef code découpe un travail en plusieurs age
 - Un agent de lecture ou de recherche seul (Explore, avis) : un brief libre de 5 lignes suffit.
 - Les sessions de Clément : leur organisation est dans CLAUDE.md (« Organisation des sessions de Clément »).
 
+## Pièges
+
+- Rebase raté, sortie masquée par un pipe, puis push : fusion partielle sur main (11/12). `git merge origin/main`, `&&`, `git status` avant de pousser.
+- Un agent qui lance le typecheck sans la recette (skill `bancs`) peut lire un faux « 0 erreur » : la nommer dans le brief.
+- Depuis le téléphone (Remote Control), `start_session` est refusé : passer par l'outil Agent.
+- Un worktree d'agent peut partir d'`origin/main` et non de la branche de fusion : sans le champ Base vérifié, il manque les fusions locales non poussées.
+
 ## L'essentiel
 
 1. **Pas de plafond.** Toute tâche prête et indépendante part tout de suite, dans le même message que les autres.

@@ -13,6 +13,15 @@ Outils : `tools/ironix/bancs/lanceur/` (`bancs.sh`, `suite.sh`, `recu.pl`, `resu
 - Bug dont la cause est inconnue : skill `debugging` d'abord, le banc vient après pour reproduire.
 - Ne jamais lancer `run-all-bancs.sh` à la main : tout passe par `bancs.sh` ou `suite.sh`.
 
+## Pièges
+
+- Suite lancée pendant une fusion ou sous charge : les délais s'enchaînent (13 rouges d'a171 le 05/12 étaient des délais). Relancer seul, au calme.
+- Environ 80 scripts de bancs appellent un `coupe.sh` qui remet des interrupteurs à leur valeur d'avant la sortie : vert ne veut pas dire « vert en config PROD » (a27 « prod » ne passe que grâce à lui). Braquage, nuit, tuto, événements : ne pas conclure « marche en PROD » sans un passage sans `coupe.sh`.
+- Un banc vert peut laisser passer le défaut (attribut posé mais jamais lu, faux Roblox trop simple, montant recalculé avec la formule du code) : pour un bug, le banc doit d'abord rougir sur le symptôme.
+- Typecheck « 0 erreur » sans les 27 de l'ancien solveur = rien vérifié (12/12). Ne pas l'analyser sur `C:\StealAShop` même (même disque : faux « Unknown require ») : copies de `src` dans le scratchpad.
+- Jamais de `find /` sous Git Bash (il parcourt /proc et survit au `TaskStop`) ; après un arrêt, vérifier qu'aucun `luau.exe` ni `find.exe` ne tourne.
+- Ne recopier aucune commande ou durée de banc en mémoire ni dans un brief (« run-all-bancs.sh, ~140 s » a envoyé un diagnostic sur la mauvaise entrée) : renvoyer à ce skill.
+
 ## L'essentiel
 
 1. Un agent lance ses **bancs ciblés** (ceux qu'il touche) et le typecheck. La **suite complète** se lance une seule fois, par le chef, au calme, après les fusions.

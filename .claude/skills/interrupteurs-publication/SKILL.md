@@ -11,6 +11,13 @@ description: À utiliser quand on ajoute ou change un interrupteur de Config/Fea
 - Changer une valeur de `Config` (prix, durée) sans nouveau comportement : pas d'interrupteur, pas de profil.
 - Côté Clément : jamais (pas de `src/`, pas de publication du code).
 
+## Pièges
+
+- `Features.luau` est en CRLF : `sed -i`, `awk` et `grep -v` le passent en LF (et le `grep` de Git Bash cache les `\r`). Outil Edit, ou `perl -pi -e 's/\r?\n/\r\n/'` pour remettre.
+- Un pipe derrière `profil-lancement.pl --verifier` masque sa sortie 1 (« pas à jour ») : lire le code de retour, enchaîner par `&&`.
+- Deux motifs de lecture coexistent (`LiveFeatures.On("X")` et l'ancien `X or (XDev and IsDev)`) : chercher les deux avant de dire qu'un interrupteur n'est jamais lu ; chaque ligne de `tools/ironix/orphelins.sh` se vérifie à la main.
+- Les bancs et Studio hors ligne prennent les Ids PROD ; seuls DEV et TEST prennent `ProductIds.Dev` : un achat testé en banc ne dit rien des Ids DEV.
+
 ## L'essentiel
 
 - **Jamais de publication PROD sans l'accord explicite de Cantin**, dans le chat, pour cette publication-là. Les autres jeux : seulement quand Cantin le demande. Le LAB, jamais (atelier de Clément).
