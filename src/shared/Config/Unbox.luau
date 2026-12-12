@@ -290,6 +290,9 @@ local Unbox = {
 			-- Vague 75 (a259, T-222) : de la caméra du joueur à celle de l'ouverture en fondu (départ et arrivée en douceur)
 			-- en ce temps (s), au lieu du lissage du repli qui partait d'un coup (3 images de 3,4 à 2,2 studs à 15 images/s).
 			BlendIn = 0.6, -- V0 : la durée de l'Intro
+			-- L-772 (Clément 12/12 : colis agrandis) : la caméra recule (jusqu'à Max studs) si le haut du colis montré + Room
+			-- studs (la cote au-dessus) dépasse Share de la moitié haute de l'image (champ de vision Fov) ; sinon Distance.
+			FitTop = { Room = 1.5, Share = 0.8, Fov = 70, Max = 24 }, -- V0
 		},
 
 		-- Réactions du colis à chaque Impact : aller et retour en Time s (un coup de pied le pousse, puis il revient).
