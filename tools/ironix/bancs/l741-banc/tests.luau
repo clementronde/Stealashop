@@ -123,18 +123,12 @@ do
 	check(same(owned(42, 0, "", false), {}), "T12 listes remises à vide")
 end
 
--- 1b. Fenêtre OG (Titles.EarnsOG) : fin = samedi 19/12/2026 16 h de Paris (15 h UTC)
-local END = 1797692400
+-- 1b. 12/12 (Cantin) : plus de fenêtre OG de la première semaine (ni EarnsOG, ni clés ConfigService)
+local END = 1797692400 -- ancienne fin de fenêtre, gardée pour les profils d'essai
 local DAY = 86400
 do
-	check(Titles.OGEndKey == "OG_EndUnix" and Titles.OGStartKey == "OG_StartUnix" and Titles.OGWindowSeconds == 7 * DAY, "E1 clés OG_EndUnix, OG_StartUnix ; fenêtre d'une semaine")
-	check(Titles.EarnsOG(END - 3600, 0, END) == true, "E2 profil créé 1 h avant la fin : OG")
-	check(Titles.EarnsOG(END - 7 * DAY, 0, END) == true and Titles.EarnsOG(END - 7 * DAY - 1, 0, END) == false, "E3 sans début : fenêtre = fin − 7 jours, bornes")
-	check(Titles.EarnsOG(END, 0, END) == false and Titles.EarnsOG(END + 10, 0, END) == false, "E4 profil créé à la fin ou après : pas OG")
-	check(Titles.EarnsOG(END - 3600, 0, 0) == false and Titles.EarnsOG(END - 3600, 0, nil) == false and Titles.EarnsOG(END - 3600, 0, -1) == false, "E5 clé de fin absente, 0 ou négative : personne")
-	check(Titles.EarnsOG(nil, 0, END) == false and Titles.EarnsOG(0, 0, END) == false and Titles.EarnsOG(0 / 0, 0, END) == false, "E6 date de création absente ou fausse : pas OG")
-	check(Titles.EarnsOG(END - 3 * DAY, END - 2 * DAY, END) == false and Titles.EarnsOG(END - 2 * DAY, END - 2 * DAY, END) == true, "E7 avec OG_StartUnix (la sortie) : un profil d'avant la sortie n'a pas OG")
-	check(Titles.EarnsOG(END - DAY, 0 / 0, END) == true, "E8 début illisible : fin − 7 jours")
+	check(Titles.EarnsOG == nil and Titles.OGEndKey == nil and Titles.OGStartKey == nil and Titles.OGWindowSeconds == nil and Titles.OGRefreshSeconds == nil, "E1 plus de EarnsOG, de clés OG_EndUnix ni OG_StartUnix, de fenêtre ni de relecture dans Config/Titles")
+	check(#Titles.OGUserIds == 0, "E2 OGUserIds (liste à la main) reste, vide")
 end
 
 -- 2. Attribut et profil : Pack, Unpack, Sanitize, CanEquip
@@ -357,66 +351,37 @@ do -- 3e. Interrupteur coupé
 	w.svc.Start()
 	check(w.groupCalls == 0, "S25 coupé : aucun appel au groupe")
 	local q = w.join(51, "", END - 3600)
-	w.config.OG_EndUnix = END
-	w.svc.RefreshOG()
 	check(w.configCalls == 0 and w.data[q].TitleOG == false, "S26 coupé : clés OG jamais lues, TitleOG pas écrit")
 end
 
-do -- 3f. OG : la première semaine après la sortie, gardé pour toujours
-	local w = world({ on = ON, config = { OG_EndUnix = END } })
+do -- 3f. OG (12/12) : plus de fenêtre de la première semaine ; seul le jour 2 (TitleOG noté par RewardService) le donne
+	local w = world({ on = ON, config = { OG_EndUnix = END, OG_StartUnix = END - 7 * DAY } })
 	w.svc.Init()
-	local early = w.join(60, "", END - 3600) -- arrivé avant la lecture des clés
-	check(w.data[early].TitleOG == false and early:GetAttribute("TitlesOwned") == nil, "O1 clés pas encore lues : rien")
-	w.svc.RefreshOG()
-	check(w.configCalls == 1 and w.data[early].TitleOG == true, "O2 relecture des clés : profil créé dans la fenêtre, TitleOG sauvegardé")
-	check(early:GetAttribute("TitlesOwned") == "OG" and early:GetAttribute("PlayerTitle") == nil, "O3 OG possédé tout de suite, rien montré tant qu'il ne le choisit pas")
-	check(w.svc.Equip(early, "OG") == true and early:GetAttribute("PlayerTitle") == "OG" and w.data[early].Title == "OG", "O4 OG se choisit")
-	local p = w.join(61, "", END - 2 * DAY) -- clés déjà lues : gagné au chargement du profil
-	check(w.data[p].TitleOG == true and p:GetAttribute("TitlesOwned") == "OG", "O5 profil créé pendant la fenêtre : OG au chargement")
-	local late = w.join(62, "", END + 60)
-	check(w.data[late].TitleOG == false and late:GetAttribute("TitlesOwned") == nil, "O6 profil créé après la fin : pas OG")
-	local old = w.join(63, "", END - 30 * DAY) -- testeur venu avant la sortie, qui revient pendant la fenêtre
-	check(w.data[old].TitleOG == false and old:GetAttribute("TitlesOwned") == nil, "O7 profil créé avant la fenêtre : pas OG en se connectant pendant (V0)")
-	local unknown = w.join(64, "", nil)
-	check(w.data[unknown].TitleOG == false, "O8 date de création absente : pas OG")
-	local owner = w.join(296770611, "", END - 3600)
-	check(owner:GetAttribute("TitlesOwned") == "Owner,OG", "O9 Owner et OG se cumulent")
-	-- La fenêtre se ferme, puis la clé est retirée : OG reste
-	w.config = {}
-	w.svc.RefreshOG()
-	check(w.data[early].TitleOG == true and w.data[p].TitleOG == true and early:GetAttribute("PlayerTitle") == "OG", "O10 clé retirée : OG gardé (profils déjà là)")
-	local back = w.join(65, "OG", END - 30 * DAY, true) -- revient après la fin, OG sauvegardé
-	check(back:GetAttribute("TitlesOwned") == "OG" and back:GetAttribute("PlayerTitle") == "OG", "O11 après la fin : OG sauvegardé gardé et montré")
-	local fresh = w.join(66, "", END - 3600) -- clé absente : personne
-	check(w.data[fresh].TitleOG == false and fresh:GetAttribute("TitlesOwned") == nil, "O12 clé absente : personne ne gagne OG")
-	-- ConfigService en erreur : la fenêtre d'avant reste
-	w.config = { OG_EndUnix = END }
-	w.svc.RefreshOG()
-	w.config = "fail"
-	w.svc.RefreshOG()
-	check(w.data[fresh].TitleOG == true, "O13 clé reposée : le profil créé dans la fenêtre gagne OG à la relecture")
-	local after = w.join(67, "", END - 60)
-	check(w.data[after].TitleOG == true, "O14 ConfigService en erreur : fenêtre d'avant gardée")
-	-- Clé de début : la sortie
-	w.config = { OG_EndUnix = END, OG_StartUnix = END - 2 * DAY }
-	w.svc.RefreshOG()
-	local pre = w.join(68, "", END - 3 * DAY)
-	local post = w.join(69, "", END - DAY)
-	check(w.data[pre].TitleOG == false and w.data[post].TitleOG == true, "O15 OG_StartUnix : profil d'avant la sortie pas OG, d'après OG")
-	-- Clé 0 : personne, mais OG gagné gardé
-	w.config = { OG_EndUnix = 0 }
-	w.svc.RefreshOG()
-	local zero = w.join(70, "", END - 3600)
-	check(w.data[zero].TitleOG == false and w.data[post].TitleOG == true, "O16 clé à 0 : personne de plus, OG gagné gardé")
+	w.svc.Start()
+	check(w.svc.RefreshOG == nil, "O1 RefreshOG n'existe plus")
+	local early = w.join(60, "", END - 3600)
+	check(w.data[early].TitleOG == false and early:GetAttribute("TitlesOwned") == nil, "O2 profil créé dans l'ancienne fenêtre (clés posées) : pas OG")
+	local old = w.join(61, "", END - 30 * DAY)
+	local late = w.join(62, "", END + DAY)
+	local unknown = w.join(63, "", nil)
+	check(w.data[old].TitleOG == false and w.data[late].TitleOG == false and w.data[unknown].TitleOG == false, "O3 profil ancien, tardif ou sans date : pas OG non plus")
+	check(w.configCalls == 0, "O4 ConfigService jamais lu")
+	w.svc.Refresh(early)
+	check(w.data[early].TitleOG == false and early:GetAttribute("TitlesOwned") == nil, "O5 Refresh : toujours pas OG")
+	-- Jour 2 réclamé : TitleOG déjà vrai dans le profil (RewardService), OG possédé au chargement
+	local j2 = w.join(64, "OG", END - 3600, true)
+	check(j2:GetAttribute("TitlesOwned") == "OG" and j2:GetAttribute("PlayerTitle") == "OG", "O6 TitleOG du jour 2 sauvegardé : OG possédé et montré")
+	local owner = w.join(296770611, "", END - 3600, true)
+	check(owner:GetAttribute("TitlesOwned") == "Owner,OG", "O7 Owner et OG (jour 2) se cumulent")
 end
 
 do -- 3g. Studio et boucle de Start
 	local w = world({ on = ON, studio = true, config = { OG_EndUnix = END }, stopOnWait = true })
 	w.svc.Init()
 	w.svc.Start()
-	check(w.configCalls == 1 and w.waits == 1, "O17 Start : clés lues une fois, puis attente de OGRefreshSeconds")
+	check(w.configCalls == 0 and w.waits == nil, "O17 Start : plus de boucle ni de lecture des clés OG")
 	local p = w.join(80, "", END - 3600)
-	check(w.data[p].TitleOG == true and p:GetAttribute("TitlesOwned") == "Owner,OG,Tester", "O18 Studio : OG gagné et sauvegardé aussi (clé du jeu), les trois titres montrés")
+	check(w.data[p].TitleOG == false and p:GetAttribute("TitlesOwned") == "Owner,OG,Tester", "O18 Studio : les trois titres montrés (StudioGrantAll), TitleOG pas écrit")
 end
 
 do -- 3i. Republish (11/12, Features.DailyJ2OGTitle : TitleOG noté par RewardService au jour 2 des récompenses)

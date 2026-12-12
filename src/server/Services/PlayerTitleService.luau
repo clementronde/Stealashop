@@ -7,11 +7,8 @@
 --     propriétaire du jeu) sont lus une fois par GroupService:GetGroupsAsync (Titles.GroupReadTries essais, à
 --     Titles.GroupRetrySeconds s d'écart ; tous ratés : rang 0, seules les listes de UserId comptent). Titres possédés =
 --     Titles.Owned, posés en attribut TitlesOwned (« Owner,Tester », absent = aucun) ;
---   - OG (Cantin, 11/12) : les clés OG_EndUnix et OG_StartUnix de ConfigService sont relues toutes les
---     Titles.OGRefreshSeconds s (sans republier ; illisibles : les valeurs d'avant, 0 au départ = personne). Un profil
---     créé dans la fenêtre (DataService.CreatedAt, Titles.EarnsOG) gagne OG : TitleOG = true dans le profil, pour
---     toujours (jamais remis à false, même clé retirée ou fenêtre finie). Vérifié au chargement du profil et à chaque
---     relecture des clés ;
+--   - OG : plus de règle par la date de création du profil (Cantin, 12/12 : OG seulement par le jour 2 des récompenses,
+--     Features.DailyJ2OGTitle, RewardService, champ TitleOG du profil) ; ici OG = TitleOG du profil ou OGUserIds ;
 --   - le titre sauvegardé (champ Title du profil, Titles.Sanitize) est montré à tous par l'attribut PlayerTitle, s'il
 --     est possédé ; sinon rien n'est montré, mais le choix reste sauvegardé (un groupe illisible ce jour-là ne l'efface
 --     pas) ;
@@ -25,7 +22,6 @@
 --   PlayerTitleService.Owned(player) -> { string }?          titres possédés (nil : pas encore lus)
 --   PlayerTitleService.Equip(player, titleId) -> boolean     le traitement d'EquipTitle (bancs, panneau admin plus tard)
 --   PlayerTitleService.Refresh(player)                      relit le groupe et republie (yield)
---   PlayerTitleService.RefreshOG()                          relit les clés OG, donne OG aux profils de la fenêtre (yield)
 --   PlayerTitleService.Republish(player)                    titres remis d'après le profil, sans relire le groupe (OG du
 --                                                           jour 2, Features.DailyJ2OGTitle, RewardService)
 
@@ -48,50 +44,11 @@ local PlayerTitleService = {}
 local enabled = false
 local owned: { [Player]: { string } } = {}
 local infos: { [Player]: Titles.Info } = {} -- ce que le serveur a lu du groupe, par joueur
--- Fenêtre OG en vigueur (secondes unix) : clés OGStartKey et OGEndKey ; 0 = absente (fin 0 : personne ne gagne OG).
-local ogStart, ogEnd = 0, 0
-local ogWarned = false
 
 local function log(message: string)
 	if IS_STUDIO then
 		print(`[PlayerTitleService] {message}`)
 	end
-end
-
--- Relit les clés OG (yield). ConfigService illisible : les valeurs d'avant restent (0 au démarrage).
-local function readOGWindow()
-	local ok, snapshot = pcall(function(): any
-		return game:GetService("ConfigService"):GetConfigAsync()
-	end)
-	if not ok or snapshot == nil then
-		if not ogWarned then
-			ogWarned = true
-			warn(`[PlayerTitleService] ConfigService illisible ({tostring(snapshot)}) : fenêtre OG inchangée`)
-		end
-		return
-	end
-	local function value(key: string): number
-		local okValue, raw = pcall(function(): any
-			return snapshot:GetValue(key)
-		end)
-		return if okValue and type(raw) == "number" and raw == raw then raw else 0
-	end
-	ogStart = value(Titles.OGStartKey)
-	ogEnd = value(Titles.OGEndKey)
-end
-
--- Profil chargé créé dans la fenêtre OG : TitleOG = true, une fois pour toutes. true si OG vient d'être gagné.
-local function awardOG(player: Player): boolean
-	local data = DataService.Get(player)
-	if data == nil or data.TitleOG == true then
-		return false
-	end
-	if not Titles.EarnsOG(DataService.CreatedAt(player), ogStart, ogEnd) then
-		return false
-	end
-	data.TitleOG = true
-	log(`{player.Name} ({player.UserId}) : OG gagné (profil créé le {DataService.CreatedAt(player)}, fenêtre {ogStart} à {ogEnd})`)
-	return true
 end
 
 -- Groupe du studio : celui de Config/Admin, sinon le groupe propriétaire du jeu (même règle qu'AdminService) ; 0 = aucun.
@@ -171,9 +128,8 @@ local function compute(player: Player): { string }?
 	return list
 end
 
--- Profil chargé : OG gagné s'il est dans la fenêtre, puis titres et attributs.
+-- Profil chargé : titres et attributs.
 local function onProfileLoaded(player: Player)
-	awardOG(player)
 	compute(player)
 end
 
@@ -202,18 +158,6 @@ end
 function PlayerTitleService.Republish(player: Player)
 	if enabled then
 		compute(player)
-	end
-end
-
-function PlayerTitleService.RefreshOG()
-	if not enabled then
-		return
-	end
-	readOGWindow()
-	for _, player in Players:GetPlayers() do
-		if awardOG(player) then
-			compute(player)
-		end
 	end
 end
 
@@ -258,16 +202,6 @@ function PlayerTitleService.Start()
 	if not enabled then
 		return
 	end
-	task.spawn(function()
-		while true do
-			local ok, err = pcall(PlayerTitleService.RefreshOG :: any) -- :: any : sinon l'ancien solveur croit que pcall ne renvoie qu'une valeur
-			if not ok and not ogWarned then
-				ogWarned = true
-				warn(`[PlayerTitleService] fenêtre OG : {err}`)
-			end
-			task.wait(Titles.OGRefreshSeconds)
-		end
-	end)
 	for _, player in Players:GetPlayers() do
 		if owned[player] == nil then
 			task.spawn(PlayerTitleService.Refresh, player)

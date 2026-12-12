@@ -179,7 +179,7 @@ local GOOD = "The shop is great but the guard is too fast!"
 -- 1. Valeurs et règles de la config
 ------------------------------------------------------------------------------
 check(Feedback.MinLength == 10 and Feedback.MaxLength == 300, "bornes V0 10 à 300 caractères")
-check(Feedback.PerDay == 3 and Feedback.CooldownSeconds == 60, "V0 : 3 par jour, 60 s entre deux")
+check(Feedback.PerDay == 5 and Feedback.CooldownSeconds == 25, "Cantin 12/12 : 5 par jour, 25 s entre deux")
 check(Feedback.Store == "Feedback_v1" and Feedback.Tag == "FeedbackBox", "DataStore Feedback_v1, tag FeedbackBox")
 check(Feedback.Normalize("  hello\r\nworld\0\1  ") == "hello\nworld", "Normalize : fin de ligne unifiée, contrôle retiré, espaces retirés")
 check(Feedback.Normalize("a\n\n\n\n\nb") == "a\n\nb", "Normalize : au plus deux sauts de ligne")
@@ -290,23 +290,29 @@ do
 	local service = fresh()
 	local p = player()
 	check(service.Submit(p, GOOD) == "Sent", "1er message : Sent")
-	now += 30
-	check(service.Submit(p, GOOD) == "Cooldown", "30 s plus tard : Cooldown")
-	now += 29
-	check(service.Submit(p, GOOD) == "Cooldown", "59 s plus tard : Cooldown")
+	now += 24
+	check(service.Submit(p, GOOD) == "Cooldown", "24 s plus tard : Cooldown")
 	now += 1
-	check(service.Submit(p, GOOD) == "Sent", "60 s plus tard : Sent (2e)")
-	now += 60
+	check(service.Submit(p, GOOD) == "Sent", "25 s plus tard : Sent (2e)")
+	local p26 = player()
+	check(service.Submit(p26, GOOD) == "Sent", "autre joueur, 1er message : Sent")
+	now += 26
+	check(service.Submit(p26, GOOD) == "Sent", "26 s plus tard : Sent (2e)")
+	now += 25
 	check(service.Submit(p, GOOD) == "Sent", "3e message du jour : Sent")
-	now += 60
-	check(service.Submit(p, GOOD) == "DayLimit", "4e message du jour : DayLimit")
-	check(env.profiles[p].Feedback.Count == 3 and service.QueueSize() == 3, "limite : 3 comptés, 3 en file")
+	now += 25
+	check(service.Submit(p, GOOD) == "Sent", "4e message du jour : Sent")
+	now += 25
+	check(service.Submit(p, GOOD) == "Sent", "5e message du jour : Sent")
+	now += 25
+	check(service.Submit(p, GOOD) == "DayLimit", "6e message du jour : DayLimit")
+	check(env.profiles[p].Feedback.Count == 5 and service.QueueSize() == 7, "limite : 5 comptés pour p, 7 en file au total (5 + 2 de l'autre joueur)")
 	now = 1796947200 + 86400
 	check(service.Submit(p, GOOD) == "Sent", "jour suivant (UTC) : Sent")
 	check(env.profiles[p].Feedback.Day == "2026-12-12" and env.profiles[p].Feedback.Count == 1, "jour suivant : compte remis à 1")
-	-- autre serveur : le profil dit déjà 3 aujourd'hui, ce serveur n'a rien en mémoire
+	-- autre serveur : le profil dit déjà 5 aujourd'hui, ce serveur n'a rien en mémoire
 	local other = player()
-	env.profiles[other].Feedback = { Day = Feedback.DayKey(now), Count = 3, At = now - 3600 }
+	env.profiles[other].Feedback = { Day = Feedback.DayKey(now), Count = 5, At = now - 3600 }
 	check(service.Submit(other, GOOD) == "DayLimit", "limite du jour valable sur tous les serveurs (profil)")
 	local recent = player()
 	env.profiles[recent].Feedback = { Day = Feedback.DayKey(now), Count = 1, At = now - 10 }
