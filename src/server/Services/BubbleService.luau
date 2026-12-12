@@ -147,6 +147,17 @@ end
 -- bulles payantes pas en vente dans ce jeu.
 local function drawTable(player: Player?): { Chance }
 	if not paidLive(player) then
+		-- L-821 (Cantin, 13/12) : bulles payantes allumées mais joueur dans son tuto (TutorialNoPaidOffers) : ni bulle
+		-- payante, ni ×10 ou ×20 gratuites ; seulement les bulles gratuites de PaidChances (sous ×PaidFrom).
+		if player ~= nil and paidLive(nil) then
+			local free: { Chance } = {}
+			for _, chance in Bubbles.PaidChances do
+				if chance.ProductKey == nil then
+					table.insert(free, chance)
+				end
+			end
+			return free
+		end
 		return Bubbles.Chances :: any
 	end
 	local list: { Chance } = {}

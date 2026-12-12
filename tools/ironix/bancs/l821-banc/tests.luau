@@ -48,7 +48,7 @@ check(Mon.TutorialNoPaidOffers(nil) == false, "pas de joueur : jamais bloqué")
 
 ---------------------------------------------------------------- 2. tirage des bulles
 -- Régression attrapée : une bulle payante tirée pour un joueur au tuto (allumé) ; le tirage changé hors tuto ou coupé ;
--- une chance mal remise à l'échelle (tuto : table gratuite d'avant, ×10 et ×20 gratuits).
+-- une chance mal remise à l'échelle (tuto : bulles gratuites sous ×10 seulement, Cantin 13/12).
 section("2 tirage")
 local ada = join("Ada", newProfile8(), 81)
 advance(2)
@@ -58,14 +58,16 @@ ada:SetAttribute("TutorialStep", 6)
 local keysTuto, freeBig = paidKeys(ada)
 if ON then
 	check(next(keysTuto) == nil, "tuto, allumé : aucune bulle payante tirée")
-	check(freeBig, "tuto, allumé : ×10 et ×20 gratuits (table d'avant)")
-	local expect = { { 0, 2 }, { 54.99, 2 }, { 55, 3 }, { 77, 4 }, { 97.5, 10 }, { 99.5, 20 }, { 99.999, 20 } }
+	check(not freeBig, "tuto, allumé : ni ×10 ni ×20 gratuits (Cantin 13/12)")
+	-- Attendus calculés à la main : bulles gratuites sous ×10 de PaidChances (×2 54,7 ; ×3 22 ; ×4 11 ; ×5 6 ; ×7 3,5 ;
+	-- total 97,2), roll remis à l'échelle : bornes 56,28, 78,91, 90,23, 96,40 sur 100.
+	local expect = { { 0, 2 }, { 56.2, 2 }, { 56.4, 3 }, { 78.8, 3 }, { 79.0, 4 }, { 90.1, 4 }, { 90.3, 5 }, { 96.3, 5 }, { 96.5, 7 }, { 99.999, 7 } }
 	local ok, bad = true, ""
 	for _, pair in expect do
 		local m, key = realDraw(pair[1], ada)
 		if m ~= pair[2] or key ~= nil then ok = false bad ..= ` {pair[1]}→{m}` end
 	end
-	check(ok, `tuto, allumé : tirage d'avant exactement{bad}`)
+	check(ok, `tuto, allumé : tirage gratuit sous ×10 exactement{bad}`)
 else
 	check(keysTuto.Bubble10 ~= nil and keysTuto.Bubble50 ~= nil, "tuto, coupé : bulles payantes tirées comme avant")
 end
