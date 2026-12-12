@@ -2811,6 +2811,13 @@ local Features = {
 	IndexToolRefresh = false,
 	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	IndexToolRefreshDev = true,
+	-- Cantin 13/12 (audit, inventaire I2x ; L-770 1a « écran vide ») : l'état de l'inventaire n'est envoyé au propriétaire que
+	-- s'il change (InventoryService) et, si le client avait manqué le premier envoi, rien ne le lui renvoyait. Allumé : le
+	-- client demande une fois, au démarrage, l'état courant (remote InventoryStateAsk) et le serveur le lui renvoie une
+	-- fois par session. N'agit qu'avec OwnerInventoryState. Éteint en PROD (décision C2) ; false = comme avant.
+	InventoryStateResend = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	InventoryStateResendDev = true,
 }
 
 export type Features = typeof(Features)
