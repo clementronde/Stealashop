@@ -45,7 +45,7 @@ end
 local J = Jeu.Monde({ Env = OPTIONS.Env })
 local profils, gainInfo = Joueur.Profils(J)
 local P = if OPTIONS.Profil == "chanceux" then profils.Chanceux else profils.Moyen
-local O = { Vitesse = VITESSE, Force = FORCE }
+local O = { Vitesse = VITESSE, Force = FORCE, ArmesSecondes = if OPTIONS.Achats == "armes" then 300 else nil }
 
 local function enTete()
 	print(`# sim-v1 — économie candidate V1`)

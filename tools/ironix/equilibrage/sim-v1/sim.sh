@@ -5,11 +5,19 @@
 #   MODE=arme   bash tools/ironix/equilibrage/sim-v1/sim.sh      Shovel candidate contre la Crowbar
 #   MODE=reperes bash tools/ironix/equilibrage/sim-v1/sim.sh     repères de la conversion des profils
 #   MODE=tout   bash tools/ironix/equilibrage/sim-v1/sim.sh      tout
+#   MODE=rythme bash ...                                         30 premières minutes, zones 2 à 6, braquages par zone (étude v2)
+#   MODE=creux  bash ...                                         périodes creuses : ce qui les ouvre et les ferme (étude v3)
+#   MODE=catalogue bash ...                                      prix du tapis, présentoirs, trails, armes, auras, arbre (étude v3)
 # Variables : GRAINES (101), GRAINE (0 = graine médiane de la zone 6), ENV (v1 | dev | prod), PROFIL (moyen |
-# chanceux), VITESSE (panneau | aucune), FORCE (panneau | chrono), CADEAU_ZONE (2), RACINE (autre dépôt).
+# chanceux | debutant), VITESSE (panneau | aucune), FORCE (panneau | chrono), CADEAU_ZONE (2), RACINE (autre dépôt).
+# Comportement d'achat : ACHATS=indispensables (défaut : tapis, trails utiles, présentoirs, kits ; arbre et objet du tuto seulement
+# dans les modes d'étude) ou ACHATS=armes (en plus, les armes intermédiaires dès qu'elles coûtent 5 min de revenu).
+# Études (rythme, creux, catalogue) : VARIANTE (base | petite | ... | v5gb ; etudes/variantes-2026-12-12.luau). Tous les modes
+# d'étude jouent en PROD (Env prod), avec l'arbre, l'objet du tuto et le profil de PROFIL.
 # Il ne modifie rien : il assemble les vraies sources (src/shared/Config/*, ItemWeight, OpenLuck, EconomyProfile,
 # Format), le chargeur commun et les fichiers de ce dossier en un Luau temporaire, et l'exécute avec le luau de rokit.
 set -eu
+case "${ACHATS:-indispensables}" in indispensables | armes) ;; *) echo "ACHATS inconnu : ${ACHATS} (indispensables | armes)" >&2; exit 2 ;; esac
 H="$(cd "$(dirname "$0")" && pwd)"
 ROOT="${RACINE:-$(cd "$H/../../../.." && pwd)}"
 LUAU="${LUAU:-$HOME/.rokit/bin/luau.exe}"
@@ -30,7 +38,7 @@ emit() { # emit <clé> <fichier>
 {
   echo "--!nocheck"
   echo "SOURCES = {}"
-  echo "OPTIONS = { Mode = \"${MODE:-temps}\", Graines = ${GRAINES:-101}, Graine = ${GRAINE:-0}, Env = \"${ENV:-v1}\", Profil = \"${PROFIL:-moyen}\", Vitesse = \"${VITESSE:-panneau}\", Force = \"${FORCE:-panneau}\", CadeauZone = ${CADEAU_ZONE:-2}, Commit = \"$COMMIT\", Sale = \"$SALE\" }"
+  echo "OPTIONS = { Mode = \"${MODE:-temps}\", Graines = ${GRAINES:-101}, Graine = ${GRAINE:-0}, Env = \"${ENV:-v1}\", Profil = \"${PROFIL:-moyen}\", Vitesse = \"${VITESSE:-panneau}\", Force = \"${FORCE:-panneau}\", CadeauZone = ${CADEAU_ZONE:-2}, Achats = \"${ACHATS:-indispensables}\", Variante = \"${VARIANTE:-base}\", Commit = \"$COMMIT\", Sale = \"$SALE\" }"
   for f in "$S"/Config/*.luau; do
     emit "Config/$(basename "$f" .luau)" "$f"
   done
@@ -41,7 +49,11 @@ emit() { # emit <clé> <fichier>
     emit "Outil/$m" "$H/$m.luau"
   done
   tr -d '\r' < "$ROOT/tools/ironix/commun/charge.luau"
-  tr -d '\r' < "${RAPPORT_LUAU:-$H/rapport.luau}"
+  case "${MODE:-temps}" in
+    rythme) tr -d '\r' < "$H/etudes/variantes-2026-12-12.luau"; tr -d '\r' < "$H/rapport-rythme.luau" ;;
+    creux | catalogue) tr -d '\r' < "$H/etudes/variantes-2026-12-12.luau"; tr -d '\r' < "$H/rapport-creux.luau" ;;
+    *) tr -d '\r' < "${RAPPORT_LUAU:-$H/rapport.luau}" ;;
+  esac
 } > "$OUT"
 winpath() { if command -v cygpath >/dev/null 2>&1; then cygpath -w "$1"; else echo "$1"; fi; }
 "$LUAU" "$(winpath "$OUT")"

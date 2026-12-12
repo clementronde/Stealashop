@@ -12,6 +12,7 @@ MODE=cadeau GRAINE=18 bash tools/ironix/equilibrage/sim-v1/sim.sh    # caisse «
 MODE=arme bash tools/ironix/equilibrage/sim-v1/sim.sh                # Shovel candidate contre la Crowbar (≈ 75 s)
 MODE=reperes bash tools/ironix/equilibrage/sim-v1/sim.sh             # repères de la conversion des profils
 MODE=tout bash tools/ironix/equilibrage/sim-v1/sim.sh                # les quatre
+# Études du 12/12 (section 8) : MODE=rythme, creux ou catalogue, avec VARIANTE, PROFIL=debutant, ACHATS=indispensables ou armes
 bash tools/ironix/equilibrage/sim-v1/historique/a513.sh 9d1c4fde     # l'ancien simulateur d'a513 v2 (22 h 31)
 ```
 
@@ -25,7 +26,7 @@ Variables : `GRAINES` (101 ; graines 1 à N), `GRAINE` (0 = la graine dont la zo
 - `rapport.luau` : le rapport ; il commence toujours par commit, catalogue, interrupteurs, profil, définition des jalons et hypothèse de Speed.
 - `historique/` : l'archive du simulateur d'a513 v2 (section 3).
 
-Chargeur commun : deux ajouts (`oublieModules()`, et `FindFirstChild`/`WaitForChild` qui trouvent un dossier comme `Config`) ; `tools/ironix/poursuite/modele.sh` relancé : il marche comme avant.
+Chargeur commun : deux ajouts (`oublieModules()`, et `FindFirstChild`/`WaitForChild` qui trouvent un dossier comme `Config`) ; `tools/ironix/poursuite/modele.sh`, `tableaux.sh` et `orphelins.sh` relancés le 12/12 : ils marchent comme avant.
 
 ### 1.1 Interrupteurs de la candidate V1 (allumés en mémoire, environnement PROD)
 
@@ -173,3 +174,93 @@ Les prix de la table 2 sans poids V2 (a497) ont été pris égaux à ceux de la 
 6. **Les repères de conversion** : figer la liste des 6 armes repères dans `EconomyProfile` avant d'ajouter les 14 armes (V0 proposée), ou accepter que la conversion change entre deux armes.
 
 **Restent des propositions non arbitrées** (rien de cela n'est dans le jeu) : le **plafonnement des cadeaux en objets** (caisse Épique, fourgon, roue, palier de 60 min) ; le **catalogue v5.2 au lancement** (L-559, validé par Clément, pas codé ; la V1 décidée le 29/11 est le v3) ; les **valeurs des nouvelles armes** (Power, prix, zones des 14 armes de L-579).
+
+## 8. Deux comportements d'achat, deux profils de plus, trois rapports d'étude (12/12/2026)
+
+Cette section vient des études v1 à v3 de l'équilibrage du début (L-802 et L-803). Le simulateur est maintenant dans `main`. Rien dans `src/` n'a changé.
+
+### 8.1 Mode d'emploi
+
+```bash
+# Le comportement par défaut et les modes ci-dessus sont inchangés (mêmes sorties qu'avant, vérifié).
+MODE=rythme VARIANTE=v5gb PROFIL=debutant ACHATS=indispensables bash tools/ironix/equilibrage/sim-v1/sim.sh
+MODE=rythme VARIANTE=v5gb PROFIL=debutant ACHATS=armes          bash tools/ironix/equilibrage/sim-v1/sim.sh
+MODE=creux  VARIANTE=base PROFIL=debutant ACHATS=armes          bash tools/ironix/equilibrage/sim-v1/sim.sh
+MODE=catalogue VARIANTE=v5gb bash tools/ironix/equilibrage/sim-v1/sim.sh   # prix du tapis, des armes, de l'arbre…
+```
+
+| Variable | Valeurs | Effet |
+| --- | --- | --- |
+| `ACHATS` | `indispensables` (défaut), `armes` | Le comportement d'achat (8.2). Vaut pour tous les modes. |
+| `PROFIL` | `moyen` (défaut), `chanceux`, `debutant` | Le profil du joueur (8.3). |
+| `MODE` | `rythme`, `creux`, `catalogue` en plus de `temps`, `cadeau`, `arme`, `reperes`, `tout` | Les rapports d'étude (8.4). |
+| `VARIANTE` | `base` (défaut), `petite`, `moyenne`, `forte`, `q15`, `q175`, `q20`, `q175t`, `q175s`, `comp`, `q175l`, `v5` + lettres (`v5gb`…) | Une proposition de valeurs (8.5). Seulement pour `rythme`, `creux` et `catalogue`. |
+
+Les trois modes d'étude jouent en PROD (`Env = prod`) : les interrupteurs de la V1 sont maintenant allumés dans `Config/Features`, donc `ENV=v1` donne le même monde (le simulateur ne les change plus s'ils sont déjà allumés). Ils donnent au joueur l'arbre de compétences (une tuile s'achète dès qu'elle coûte au plus 5 min de revenu) et l'objet du tuto exposé à t = 0. Les modes par défaut (`temps`…) gardent le joueur de la v1 : ni arbre, ni objet du tuto.
+
+### 8.2 Les deux comportements
+
+- **`ACHATS=indispensables`** : tapis, trails utiles, présentoirs, et le kit (arme + aura) qui ouvre la zone suivante. C'est le joueur de la v1 et de l'étude v2. Il n'achète aucune arme qu'il ne lui faut pas pour la vitrine suivante.
+- **`ACHATS=armes`** : la même chose, plus les armes intermédiaires. Règle : la moins chère des armes plus fortes que la sienne, utilisables dans sa zone, dès qu'elle coûte **au plus 5 min de revenu** (`ArmesSecondes = 300`). Elle compte comme un progrès si la force monte d'**au moins 50 %**.
+
+### 8.3 Les profils
+
+| Profil | Trajets | Rattrapé | Flânerie |
+| --- | --- | --- | --- |
+| `moyen` | ×1,2 | 8 sur 100 | 1,25 |
+| `debutant` | ×2,27 | 25 sur 100 | 1,5 |
+
+Le reste (60 % de tapes, moitié des bulles, moitié des colis, 2 sessions de 45 min) est le même. Les trois valeurs du débutant sont celles de l'étude, **pas une mesure de production**.
+
+### 8.4 Les rapports
+
+- **`rythme`** (étude v2) : revenus à 5, 10, 15, 20 et 30 min ; premier objet ; premier achat significatif ; première hausse de revenu de +25 % ; première compétence ; plus long creux des 30 premières minutes ; temps d'arrivée dans les zones 2 à 6 ; braquages de chaque zone (part des parties où l'objet est utile, et où le présentoir est libre) ; revenu de l'objet du tuto ; durées entre zones.
+- **`creux`** (étude v3, 60 min) : achats avant 30 min (part des parties et moment médian) ; progrès par tranche de 5 min ; pour chaque creux de plus de 5 min, ce qui l'ouvre, ce qui le ferme, la zone, ce qu'attend le joueur.
+- **`catalogue`** : les prix de ce que le joueur peut acheter (tapis, présentoirs, trails, armes avec leur temps de casse, auras, arbre) dans la variante choisie.
+
+### 8.5 Les variantes (fichier d'étude daté)
+
+`tools/ironix/equilibrage/sim-v1/etudes/variantes-2026-12-12.luau`. Une variante change **en mémoire** des lignes de `Config/Economy` et `Config/Weight`. Elle décrit **une proposition**, pas le jeu : `base` est le jeu tel quel. Si une ligne de Config a changé depuis, le simulateur s'arrête et dit quelle ligne manque : il faut alors mettre à jour le fichier d'étude. Un nouveau lot d'études = un nouveau fichier daté (et une ligne dans `sim.sh`).
+
+### 8.6 « Progrès significatif » et « période creuse »
+
+Un **progrès significatif** est l'un de ces événements :
+
+- le premier objet exposé (revenu > 0), ou une hausse du revenu de **+25 %** ou plus (braquage, objet posé) ;
+- l'achat d'un niveau de tapis, d'un présentoir ou d'une tuile de l'arbre ;
+- l'achat d'un trail dont le multiplicateur est au moins **25 % plus haut** que celui qu'on a ;
+- l'achat du kit d'arme de la zone suivante, ou (avec `ACHATS=armes`) d'une arme qui augmente la force d'au moins **50 %**.
+
+Une **période creuse** est un intervalle de **plus de 5 min** entre deux progrès significatifs, en comptant t = 0 et la fin de la fenêtre (30 min pour `rythme`, 60 min pour `creux`) comme bornes. **L'entraînement sans achat compte comme creux** : le joueur court sur le tapis, sa Speed monte, mais rien ne change à l'écran. L'entrée dans une zone n'est pas un progrès (le rapport `creux` donne aussi la variante qui la compte : « définition avec entrée de zone »).
+
+### 8.7 Chiffres de référence reproduits
+
+Profil `debutant`, 101 parties, `rythme`, `main` du 12/12 : `VARIANTE=v5gb` avec `ACHATS=armes` donne zone 2 en 11,5 min, zone 3 en 43,1 min, creux de plus de 5 min dans 17 % des parties et 64 % de braquages de zone 2 avec présentoir libre. `VARIANTE=base` avec `ACHATS=armes` : 14,0 min, 51,7 min, 43 %, 20 %. Avec `ACHATS=indispensables`, `v5gb` : 13,0 min, 47,8 min, 28 %, 51 %. Ces sorties sont identiques, ligne par ligne, aux fichiers de l'étude.
+
+## 9. Limites actuelles
+
+Le simulateur compte l'argent, la vitesse et la force d'un joueur **seul**, sur la moyenne. Il ne dit pas ce que ressent un vrai joueur. À lire avec ces limites :
+
+**Ce qui est simplifié**
+
+- **Bulles du tapis** : seulement la moyenne, dans le gain (valeur moyenne d'une bulle ÷ délai moyen, fois la part prise). Pas de bulle isolée, pas de chance.
+- **Cadeaux du temps de jeu**, **roue**, **camion**, **fourgon blindé**, **Fortune Tower**, **pluie** : absents. Seul le cadeau en caisse Épique a son mode (`cadeau`).
+- **Arbre de compétences** : on simule l'achat des tuiles, **pas leurs effets** (sauf ce que les prix de Config changent déjà). Une tuile « chance » ne change donc ni les colis ni les mutations.
+- **PvP et vols entre joueurs** : aucun. Personne ne vole la boutique du joueur simulé, et il ne vole personne.
+- **Poursuite** : pas de vigile ni de course. Un braquage est une durée (trajet, casse, ouverture, retour) multipliée par le facteur du profil, avec une chance d'être rattrapé.
+- **Séances de 45 min** : deux par jour, avec le hors ligne payé entre elles. Un vrai joueur joue des séances très différentes (5 min, 3 h).
+- **Une seule partie à la fois**, seul sur son serveur, sans serveur plein ni chance de serveur.
+
+**Le comportement des débutants réels est supposé**
+
+- Le simulateur achète **au mieux** (le meilleur achat selon son plan), expose ses meilleurs objets et **impose la Speed du panneau** avant de passer en zone suivante. Un vrai débutant achète au hasard, garde des objets faibles et peut entrer sans la Speed (le jeu ne l'impose pas).
+- Les trois valeurs du profil `debutant` (×2,27, 25 %, 1,5) ont été choisies pour coller à ce qu'on croit. **Elles ne viennent d'aucune mesure.**
+
+**Comment l'améliorer avec les données de production**
+
+1. **`ZoneReached`** : l'heure d'arrivée de chaque joueur dans chaque zone, donne la vraie courbe des zones 2 et 3 à comparer à la médiane simulée.
+2. **`HeistSecured`** : les braquages réussis (zone, objet, temps depuis le début), donnent le vrai rythme de braquage et la vraie part de rattrapés pour caler `Caught` et `Trip`.
+3. **Futur événement du premier braquage par zone** : permettrait de mesurer ce que le simulateur appelle « premier braquage » (la définition (b) de la section 1.3) sans le déduire.
+4. Caler ensuite `Debutant` (et un profil « régulier ») sur les médianes et quartiles réels, puis mettre à jour la table de la section 8.3. Tant que ce n'est pas fait, n'utiliser les chiffres que **en relatif** (une variante contre une autre, avec le même profil).
+
+**Le mode `cadeau` ne tourne plus** sur `main` du 12/12 : il s'arrête sur « Rewards.Daily[J7] n'est plus un colis de rareté » (le J7 est maintenant un objet Légendaire de n'importe quelle zone, L-738). Le résultat est le même avant et après ce travail. Pour `MODE=tout`, cela vaut aussi. À reprendre si on veut rejouer la caisse Épique.

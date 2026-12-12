@@ -55,6 +55,13 @@ function Joueur.Profils(J)
 			Gain = gainOf(0.6, 0.5), Flanerie = 1.25, Part = 0.5, Caught = 0.08, Trip = 1.2, HeistShare = 0.25, BoundShare = 0.4, Session = session,
 			Chance = { Personal = 3, Server = 2, Skill = 1.5 },
 		},
+		-- Le débutant du 12/12 (études v2 et v3) : trajets ×2,27, rattrapé 1 fois sur 4, flânerie 1,5 au lieu de 1,25.
+		-- Le reste est celui du joueur moyen. Valeurs de l'étude, pas mesurées en production (note, « Limites actuelles »).
+		Debutant = {
+			Id = "Débutant",
+			Texte = "le joueur moyen, mais trajets ×2,27, rattrapé 25 fois sur 100 et 50 % de flânerie (1,5)",
+			Gain = gainOf(0.6, 0.5), Flanerie = 1.5, Part = 0.5, Caught = 0.25, Trip = 2.27, HeistShare = 0.25, BoundShare = 0.4, Session = session,
+		},
 	}, { BulleMoyenne = mean, BulleDelai = every, TapBonus = J.Training.Treadmill.TapBonus }
 end
 
@@ -91,7 +98,10 @@ function Joueur.Jouer(Jeu, J, p, seed, o)
 	local cycleLength = J.Night.DayDuration + J.Night.NightDuration
 	local maxSeconds = (o.MaxHeures or 3000) * 3600
 	local s = { t = 0, away = 0, cash = 0, speed = 0, level = 0, tools = { [1] = true }, auras = {}, trail = 0, standLevel = 0, stands = {}, zone = 1, boxes = 0, cycle = -1, heistTime = 0, trainTime = 0, session = 0, spent = 0, n = 0, gifts = 0 }
-	local out = { Z = {}, Achats = {}, Braquages = 0, Rattrape = 0, Cadeau = nil, Graine = seed, Journal = {} }
+	local out = { Z = {}, Achats = {}, Braquages = 0, Rattrape = 0, Cadeau = nil, Graine = seed, Journal = {}, Events = {}, Heists = {}, RefIncome = 0, Tree = {} }
+	local function event(kind)
+		table.insert(out.Events, { T = s.t, Kind = kind })
+	end
 	for z = 1, zoneCount do
 		out.Z[z] = { Duree = 0, Gagne = 0 }
 	end
@@ -175,6 +185,13 @@ function Joueur.Jouer(Jeu, J, p, seed, o)
 			s.heistTime += real
 		end
 		s.t += real
+		if o.Timeline then
+			while s.t >= (o.NextMark or 60) and (o.NextMark or 60) <= (o.TimelineMax or 3600) do
+				local m = o.NextMark or 60
+				table.insert(o.Timeline, { T = m, Income = income(), Cash = s.cash, Speed = shown(), Level = s.level + 1, Trail = s.trail, Zone = s.zone, Stands = #s.stands, Slots = slots(), Heists = out.Braquages, Spent = s.spent, Tools = table.clone(s.tools) })
+				o.NextMark = m + 60
+			end
+		end
 		if p.Session then
 			s.session += real
 			if s.session >= p.Session.Length then
@@ -190,6 +207,15 @@ function Joueur.Jouer(Jeu, J, p, seed, o)
 		s.cash -= cost
 		s.spent += cost
 		table.insert(out.Achats, { Kind = kind, Name = name, T = s.t, Price = cost, Zone = s.zone, Income = income() })
+		if kind == "Trail" then
+			for i, tr in J.Trails do
+				if tr.Id == name and tr.Multiplier >= 1.25 * trailOf(s.trail) then
+					event("Trail")
+				end
+			end
+		elseif kind == "Tapis" or kind == "Presentoir" or kind == "Arme" or kind == "Arbre" then
+			event(kind)
+		end
 	end
 
 	local function note(z, field, value)
@@ -230,7 +256,19 @@ function Joueur.Jouer(Jeu, J, p, seed, o)
 		return need, kitReal, choice
 	end
 
+	local placeRaw
 	local function place(item)
+		local before = income()
+		local free = #s.stands < slots()
+		placeRaw(item)
+		local after = income()
+		table.insert(out.Heists, { T = s.t, Zone = item.Zone, HeistZone = s.zone, Before = before, After = after, Free = free, Revenu = item.Revenu })
+		if after > 0 and after >= 1.25 * out.RefIncome and after > out.RefIncome then
+			event(if out.RefIncome == 0 then "PremierObjet" else "Revenu")
+			out.RefIncome = after
+		end
+	end
+	function placeRaw(item)
 		local entry = { Income = item.Revenu, Zone = item.Zone, Source = item.Source, Id = item.Id }
 		if #s.stands < slots() then
 			table.insert(s.stands, entry)
@@ -315,6 +353,18 @@ function Joueur.Jouer(Jeu, J, p, seed, o)
 		end
 	end
 
+	-- Étude du 12/12 : l'objet du tuto (meilleur Peu commun de la zone 1, chance ×1,5) exposé à t = 0.
+	if o.Tuto then
+		local rng = flux(Jeu, seed, 2900000, 1)
+		local id = J.Items.TutorialItemId
+		local mutation = J.Mutations.Roll(rng)
+		local kg = J.ItemWeight.Roll(rng, J.Tutorial and J.Tutorial.ShelfLuck or 1.5)
+		local item = { Id = id, Zone = 1, Revenu = J.IncomeOf(id, mutation, kg), Source = "tuto" }
+		placeRaw(item)
+		out.RefIncome = income()
+		out.TutoRevenu = item.Revenu
+	end
+
 	while s.t < maxSeconds and out.Z[zoneCount].PremierBraquage == nil do
 		for z = 2, zoneCount do
 			if out.Z[z].Panneau == nil and shown() >= J.Zones[z].SpeedRequired then
@@ -380,6 +430,57 @@ function Joueur.Jouer(Jeu, J, p, seed, o)
 						s.standLevel += 1
 						bought = true
 					end
+				end
+			end
+		end
+
+		-- Arbre (étude du 12/12) : un niveau s'achète dès qu'il coûte au plus o.ArbreSecondes s de revenu et que l'argent est là.
+		if o.Arbre then
+			local again = true
+			while again do
+				again = false
+				local I = income()
+				for _, sk in o.Arbre do
+					local lv = out.Tree[sk.Id] or 0
+					local price = sk.Prices[lv + 1]
+					local open = sk.OpensWhen == nil or (out.Tree[sk.OpensWhen.Id] or 0) >= sk.OpensWhen.Level
+					if price and open and price <= (o.ArbreSecondes or 300) * I and s.cash >= price then
+						buy("Arbre", `{sk.Id} {lv + 1}`, price)
+						out.Tree[sk.Id] = lv + 1
+						if out.PremiereCompetence == nil then
+							out.PremiereCompetence = s.t
+						end
+						again = true
+					end
+				end
+			end
+		end
+
+		-- Étude v3 (12/12) : armes intermédiaires (déjà dans le jeu) achetées comme l arbre : la moins chère qui frappe plus fort,
+		-- utilisable dans la zone, dès qu elle coûte au plus o.ArmesSecondes s de revenu. Progrès significatif si la force
+		-- monte d au moins 50 % (la vitrine casse deux fois plus vite environ).
+		if o.ArmesSecondes then
+			local again = true
+			while again do
+				again = false
+				local I = income()
+				local cur = 0
+				for i, tool in J.Armes do
+					if s.tools[i] then cur = math.max(cur, tool.Power) end
+				end
+				local best, bi = math.huge, nil
+				for i, tool in J.Armes do
+					if not s.tools[i] and tool.Power > cur and (tool.TargetZones[1] or 1) <= s.zone and tool.Price < best then
+						best, bi = tool.Price, i
+					end
+				end
+				if bi and best <= o.ArmesSecondes * I and s.cash >= best then
+					s.cash -= best
+					s.spent += best
+					table.insert(out.Achats, { Kind = "ArmeInter", Name = J.Armes[bi].Id, T = s.t, Price = best, Zone = s.zone, Income = I })
+					if J.Armes[bi].Power >= 1.5 * cur then event("Arme") end
+					s.tools[bi] = true
+					again = true
 				end
 			end
 		end

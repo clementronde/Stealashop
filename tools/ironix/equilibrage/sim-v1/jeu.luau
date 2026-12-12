@@ -61,7 +61,10 @@ end
 local function patchFeatures(sources, noms)
 	local texte = sources["Config/Features"]
 	for _, nom in noms do
-		texte = remplace(texte, `\n\t{nom} = false,`, `\n\t{nom} = true,`, 1, "Config/Features")
+		-- Déjà allumé dans le jeu (la candidate est entrée en PROD) : rien à changer ; sinon on l'allume.
+		if string.find(texte, `\n\t{nom} = true,`, 1, true) == nil then
+			texte = remplace(texte, `\n\t{nom} = false,`, `\n\t{nom} = true,`, 1, "Config/Features")
+		end
 	end
 	sources["Config/Features"] = texte
 end
