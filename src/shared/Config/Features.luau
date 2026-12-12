@@ -2620,6 +2620,12 @@ local Features = {
 	-- comme avant (hauteur 1 ± PitchJitter).
 	CashPadPitchRamp = false,
 	CashPadPitchRampDev = true,
+	-- L-809 (Clément, 12/12 : « retirer le tic fort du tapis de course et laisser seulement le tic faible du ×4 / ×2 ») :
+	-- le son Train_Gain des gains du tapis (Config/TreadmillFX GainPops.Sound et Rhythm.Sound), mis à Volume 0 par Clément
+	-- dans le DEV v2256, n'est plus joué (GainController._gainSoundOff). Éteint en PROD (décision C2) ; false = comme avant.
+	TreadmillGainSoundOff = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TreadmillGainSoundOffDev = true,
 	-- L-788 point 1 (Clément, 12/12) : la case de 1 h du temps de jeu donne un objet précis à environ 140M/s (Config/Rewards.
 	-- PlaytimeFixedItem : Flying Saucer, zone 5, Épique, 156.25M/s, V0) au lieu du colis Épique de la meilleure zone ; sa ligne
 	-- dit son nom et son revenu. Éteint en PROD (décision C2) ; false = comme avant.

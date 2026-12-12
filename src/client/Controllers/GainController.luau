@@ -275,6 +275,17 @@ local IS_STUDIO = RunService:IsStudio()
 
 local GainController = {}
 
+-- L-809 (Clément, 12/12 ; Features.TreadmillGainSoundOff / TreadmillGainSoundOffDev, lu à chaque son) : le tic fort
+-- des gains du tapis (Assets/Sounds/Train_Gain : GainPops.Sound et Rhythm.Sound, mis à Volume 0 par Clément dans le
+-- DEV v2256) n'est plus joué du tout. Coupé : comme avant. Champ du module (fichier à la limite des 200 locales).
+function GainController._gainSoundOff(): boolean
+	if LiveFeatures == nil then
+		return false
+	end
+	local ok, on = pcall(LiveFeatures.On, "TreadmillGainSoundOff")
+	return ok and on == true
+end
+
 -- a178 : « ×12 » → « ˣ¹² » (chiffres et × en exposant Unicode ; « . » → « · » ; tout autre caractère gardé).
 local SUPERSCRIPT: { [string]: string } = {
 	["×"] = "ˣ", ["0"] = "⁰", ["1"] = "¹", ["2"] = "²", ["3"] = "³", ["4"] = "⁴",
@@ -797,7 +808,7 @@ end
 -- MaxVoices copies en même temps (pas de saturation à 6 par seconde).
 local function popSound()
 	local spec = POPS
-	if spec == nil then
+	if spec == nil or GainController._gainSoundOff() then
 		return
 	end
 	if not popTemplateLooked then
@@ -921,7 +932,7 @@ local rhythmTemplateLooked = false
 -- Le son d'une apparition du rythme : Assets/Sounds/<Rhythm.Sound.Name>, sans mitrailler (MinGap, MaxVoices).
 local function rhythmSound()
 	local spec = if RHYTHM then RHYTHM.Sound else nil
-	if spec == nil then
+	if spec == nil or GainController._gainSoundOff() then
 		return
 	end
 	if not rhythmTemplateLooked then
