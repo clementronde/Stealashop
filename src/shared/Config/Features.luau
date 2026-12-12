@@ -2797,6 +2797,15 @@ local Features = {
 	ArmoredVanSpawnFix = false,
 	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ArmoredVanSpawnFixDev = true,
+	-- Audit 13/12 n° 9 (casseur bloqué « greedy ») : « un seul braquage à la fois » suit la règle écrite en tête de
+	-- StoreHeistService : le magasin d'un casseur ne compte plus comme braquage en cours une fois son chrono HEIST fini
+	-- (ChronoOver), même encore ouvert parce qu'un autre joueur est dedans (StoreStealth). Avant : le casseur jamais entré
+	-- était refusé (« Easy there, greedy! ») sur toutes les autres vitrines PNJ tant que l'autre restait dedans. Lu à chaque
+	-- coup sur une vitrine PNJ (StoreHeistService.otherHeist) et à chaque pas (Heist/HeistStores.Ids, ce que sait le client).
+	-- Éteint en PROD (décision C2) ; false = comme avant.
+	HeistGreedyFix = false,
+	-- Audit 13/12 n° 9 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	HeistGreedyFixDev = true,
 }
 
 export type Features = typeof(Features)

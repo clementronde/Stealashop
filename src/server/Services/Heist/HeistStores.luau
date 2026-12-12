@@ -8,6 +8,8 @@
 -- qu'un coup sur la vitrine d'un magasin absent de la liste, quand elle n'est pas vide, sera refusé : il n'en joue pas
 -- l'impact (HitController). La règle elle-même reste dans StoreHeistService, inchangée.
 -- Interrupteur coupé : attribut retiré, rien d'autre.
+-- Audit 13/12 n° 9 (Features.HeistGreedyFix / …Dev, lu à chaque appel d'Ids, comme otherHeist) : un magasin dont le chrono
+-- est fini (ChronoOver) n'en fait plus partie, même resté ouvert pour un autre joueur dedans. Coupé : comme avant.
 --
 -- API (serveur) :
 --   HeistStores.Ids(player, stores, payload) -> { string }   magasins de son braquage en cours (non triés, doublons possibles)
@@ -17,9 +19,10 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local RefusedHit = require(ReplicatedStorage.Shared.RefusedHit)
+local LiveFeatures = require(ReplicatedStorage.Shared.LiveFeatures)
 
--- Ce qui est lu d'un magasin de StoreHeistService.
-export type StoreLike = { Id: string, Open: boolean, Breaker: Player?, Locked: { [Player]: any } }
+-- Ce qui est lu d'un magasin de StoreHeistService (ChronoOver absent : chrono pas fini).
+export type StoreLike = { Id: string, Open: boolean, Breaker: Player?, Locked: { [Player]: any }, ChronoOver: boolean? }
 
 local UNKNOWN_STORE = "?" -- même repli qu'otherHeist
 
@@ -27,8 +30,9 @@ local HeistStores = {}
 
 function HeistStores.Ids(player: Player, stores: { [any]: StoreLike }, payload: any): { string }
 	local ids: { string } = {}
+	local chronoRule = LiveFeatures.On("HeistGreedyFix") -- audit 13/12 n° 9
 	for _, store in stores do
-		if store.Open and store.Breaker == player and not store.Locked[player] then
+		if store.Open and store.Breaker == player and not store.Locked[player] and not (chronoRule and store.ChronoOver == true) then
 			table.insert(ids, store.Id)
 		end
 	end

@@ -4636,12 +4636,27 @@ local function onBroken(info: WindowService.BreakInfo)
 	openStore(store, info.Breaker)
 end
 
+-- Audit 13/12 n° 9 (Features.HeistGreedyFix / …Dev) : sur la table du module (plafond de 200 registres). Allumé : le
+-- magasin dont le chrono est fini (ChronoOver) ne compte plus comme braquage en cours de son casseur, même resté ouvert
+-- pour un autre joueur dedans (L-118, StoreStealth) ; même règle dans Heist/HeistStores. Lu à chaque appel. Coupé : comme
+-- avant (magasin ouvert = braquage en cours). Shared/LiveFeatures absent (faux arbre d'un banc) : coupé.
+StoreHeistService.GreedyFix = (function(): () -> boolean
+	local ok, live = pcall(function(): any
+		return require(Shared.LiveFeatures)
+	end)
+	return function(): boolean
+		return ok and type(live) == "table" and live.On("HeistGreedyFix") == true
+	end
+end)()
+
 -- Un seul braquage à la fois (voir l'en-tête) : le magasin du braquage en cours de `player` qui
 -- n'est pas `target`, ou nil (pas de braquage en cours, ou seulement dans `target`).
 local function otherHeist(player: Player, target: Store): string?
+	local chronoRule = StoreHeistService.GreedyFix() -- audit 13/12 n° 9
 	for _, store in stores do
 		-- L-118 : sorti du magasin (fermé pour lui), son braquage là-bas est fini, sauf l'objet qu'il porte.
-		if store ~= target and store.Open and store.Breaker == player and not store.Locked[player] then
+		-- Audit 13/12 n° 9 (HeistGreedyFix) : chrono fini aussi, même magasin resté ouvert pour un autre joueur.
+		if store ~= target and store.Open and store.Breaker == player and not store.Locked[player] and not (chronoRule and store.ChronoOver) then
 			return store.Id
 		end
 	end
