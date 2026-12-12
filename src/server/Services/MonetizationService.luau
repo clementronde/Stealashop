@@ -24,6 +24,9 @@
 --     exécution, sans yield. Une erreur pendant le don : le PurchaseId est noté quand même (jamais deux fois le
 --     même don), avec un don à refaire dans PendingGrants du profil ({ ProductId, Key, At, Tries = 1 }), sauvegardé
 --     avec lui ; le joueur lit MESSAGES.PurchasePending, la télémétrie reçoit PurchasePending (Stage Failed) ;
+--     audit du 13/12 (Features.GrantEffectLast / GrantEffectLastDev) : pack d'argent, pack de départ et Server Luck font
+--     leur effet qui ne se refait pas (argent, tranche de chance) en dernier pas qui peut lever une erreur ; ce qui suit
+--     (boost, télémétrie, publication, annonce) est protégé : une erreur là ne fait jamais redonner le don en entier ;
 --   - dons à refaire (29/11) : redonnés Receipts.PendingFirstDelay s après le chargement du profil, puis toutes les
 --     Receipts.PendingRetry s tant que le joueur est là (retryPending) ; un don réussi retire son entrée dans la même
 --     exécution, sans yield, puis demande une sauvegarde. Produit pas vendu sur ce serveur ou cannotGrant : essai
@@ -430,6 +433,15 @@ MonetizationService.Audit = {
 function MonetizationService.Audit.on(name: string): boolean
 	local live = MonetizationService.Audit.live
 	return live ~= nil and live.On(name) == true
+end
+-- Features.GrantEffectLast : un pas fait après l'effet définitif d'un don (boost, télémétrie, publication, annonce) ; une
+-- erreur n'est qu'un avertissement : le don est fait et noté, il ne passe pas en PendingGrants (jamais redonné en entier).
+function MonetizationService.Audit.after(what: string, fn: (...any) -> ...any, ...: any): (boolean, any)
+	local ok, result = pcall(fn, ...)
+	if not ok then
+		warn(`[MonetizationService] {what} en erreur après le don ({result}) : don fait, pas refait`)
+	end
+	return ok, result
 end
 local luckKeep: any = { closed = false, store = nil, storeTried = false, warned = false }
 local luckClock: number? = nil -- os.clock() du dernier décompte ; nil file vide
@@ -1770,6 +1782,22 @@ local function grantServerLuck(player: Player, product: Product): string
 	advanceLuck()
 	local index = activeLuck()
 	local running = if index then luckQueue[index].multiplier else nil
+	if MonetizationService.Audit.on("GrantEffectLast") then
+		-- Audit du 13/12 (I1) : message prêt avant ; la tranche en file est le dernier pas qui peut lever une erreur ;
+		-- publication, suivi et annonce après, protégés (une erreur ne fait jamais redonner la chance).
+		local label, length = `×{multiplier}`, `{minutes} min`
+		local queued = if running and running > multiplier then running else nil
+		local message = if queued
+			then string.format(config.Messages.Queued, player.DisplayName, label, length, `×{queued}`)
+			else string.format(config.Messages.Started, player.DisplayName, label, length)
+		table.insert(luckQueue, { multiplier = multiplier, remaining = minutes * 60, by = player.DisplayName, userId = player.UserId })
+		luckClock = luckClock or os.clock()
+		local after = MonetizationService.Audit.after
+		after("publication de la chance du serveur", publishLuck)
+		after("suivi de la chance du serveur", startBoostLoop)
+		after("annonce de la chance du serveur", Announce.serverLuck, player, multiplier, minutes, queued, product.Icon, message)
+		return `chance du serveur {label} {length}{if queued then ` en attente derrière ×{queued}` else ""} ({#luckQueue} tranche(s))`
+	end
 	table.insert(luckQueue, { multiplier = multiplier, remaining = minutes * 60, by = player.DisplayName, userId = player.UserId })
 	luckClock = luckClock or os.clock()
 	publishLuck()
@@ -1971,6 +1999,17 @@ local function grantCashPack(player: Player, product: Product): string
 	local income = DisplayService.GetIncome(player) * DisplayService.GetGlobalMultiplier(player)
 	local minutes = product.Minutes :: number
 	local amount = Monetization.CashPackAmount(income, minutes)
+	if MonetizationService.Audit.on("GrantEffectLast") then
+		-- Audit du 13/12 (I1) : textes prêts avant ; l'argent est le dernier pas qui peut lever une erreur ; la télémétrie
+		-- après, protégée (une erreur ne fait jamais redonner le pack).
+		local shown, perSecond = Format.money(amount), Format.money(income)
+		if DataService.AddCash(player, amount) == nil then
+			error(`DataService.AddCash({amount}) refusé`)
+		end
+		MonetizationService.Audit.after("télémétrie du pack d'argent", TelemetryService.LogEconomy, player, "Robux", amount, product.Key)
+		notify(player, string.format(MESSAGES.CashPack, shown))
+		return `{shown} ({minutes} min à {perSecond}/s)`
+	end
 	if DataService.AddCash(player, amount) == nil then
 		error(`DataService.AddCash({amount}) refusé`)
 	end
@@ -2048,6 +2087,24 @@ local function grantStarterPack(player: Player, data: Data): string
 	local state = states[player]
 	if state then
 		clearStarterOffer(player, state)
+	end
+	if MonetizationService.Audit.on("GrantEffectLast") then
+		-- Audit du 13/12 (I1) : l'outil d'abord (le redonner ne double rien : ToolService.Grant et Equip), puis l'argent,
+		-- dernier pas qui peut lever une erreur ; boost et télémétrie après, protégés (une erreur ne fait jamais redonner le
+		-- pack). Le joueur reçoit la même chose qu'avant.
+		local shown = Format.money(pack.Cash)
+		local toolText = giveTool(player, pack.Tool)
+		if DataService.AddCash(player, pack.Cash) == nil then
+			error(`DataService.AddCash({pack.Cash}) refusé`)
+		end
+		local after = MonetizationService.Audit.after
+		local boostOk, boosted = after("boost du pack de départ", addBoost, player, pack.BoostSeconds)
+		after("télémétrie du pack de départ", TelemetryService.LogEconomy, player, "Robux", pack.Cash, "StarterPack")
+		notify(player, string.format(MESSAGES.StarterPack, shown))
+		if again then
+			warn(`[MonetizationService] {player.Name} : pack de départ acheté une 2e fois (fenêtre d'achat ouverte sans l'écran) : redonné, il a payé`)
+		end
+		return `{shown}, {toolText}, boost {if boostOk and boosted == true then "prolongé" else "refusé"}`
 	end
 	if DataService.AddCash(player, pack.Cash) == nil then
 		error(`DataService.AddCash({pack.Cash}) refusé`)

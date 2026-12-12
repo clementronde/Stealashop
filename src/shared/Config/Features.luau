@@ -2806,6 +2806,15 @@ local Features = {
 	ServerLuckPolicyServer = false,
 	-- Audit du 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ServerLuckPolicyServerDev = true,
+	-- Audit du 13/12 (achats, I1 ; « fais tout » de Cantin) : dans le don d'un pack d'argent, du pack de départ et d'une
+	-- Server Luck (MonetizationService grantCashPack, grantStarterPack, grantServerLuck), l'effet qui ne se refait pas
+	-- (argent, tranche de chance) est le dernier pas qui peut lever une erreur : l'outil du pack de départ (sans double) avant,
+	-- boost, télémétrie, publication et annonce après, protégés. Une erreur là n'est qu'un avertissement : le don ne passe
+	-- plus en PendingGrants pour être redonné en entier (argent ou chance en double). Lu à chaque don (pris au prochain
+	-- serveur). Éteint en PROD (décision C2) ; false = l'ordre d'avant, comme avant.
+	GrantEffectLast = false,
+	-- Audit du 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GrantEffectLastDev = true,
 }
 
 export type Features = typeof(Features)
