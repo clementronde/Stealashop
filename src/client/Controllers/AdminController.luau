@@ -39,7 +39,12 @@
 --     AdminAbuse pour TOUS les serveurs), StopAllButton (AdminAbuse.StopId), AbuseStatus (boost en cours, lu dans les
 --     attributs du Workspace). Montré seulement quand le serveur a posé AdminAbuseOn = true sur l'admin. Absents : un
 --     repli construit ici au style du panneau (copies d'EventList.Template, de CashBox, de GiveButton et de
---     ResetProfileButton), et un onglet copié du premier de Root.Tabs.
+--     ResetProfileButton), et un onglet copié du premier de Root.Tabs. 12/12 (Cantin : « hyper libre ») : FactorBox
+--     accepte n'importe quel facteur permis (« 2.5 », « ×0,5 » ; AdminAbuse.ParseFactor, de MinFactor à MaxFactor),
+--     MinutesBox une durée tapée (« 2.5 », « 90m », « 2h », « 1h30 » ; AdminAbuse.ParseMinutes), envoyée telle quelle
+--     (le serveur la relit) ; plusieurs boosts à la fois : RunningList (une copie du Template par boost en cours,
+--     EntryName « ×3 LUCK · 12:34 left », StopButton = commande AdminAbuse StopOneId de ce seul boost), absente : un repli
+--     construit ici dans la section (même de Clément).
 --   - AnnounceSection (Cantin 11/12, Features.AdminAnnounce ; Config/AdminAnnounce) : onglet ANNOUNCE (Page =
 --     « AnnounceSection »). AnnounceBox (message, 150 caractères), AnnounceCount (« 12 / 150 »), SecondsBox (durée,
 --     AdminAnnounce.DefaultSeconds si vide), SendAllButton (remote AdminAnnounce : le serveur filtre et l'envoie à TOUS
@@ -821,15 +826,54 @@ local function buildAbuseSection(gui: ScreenGui): Instance?
 	end
 	title("BoostTitle", "ADMIN ABUSE · ALL SERVERS · Boost")
 	list("BoostList")
-	title("FactorTitle", "Multiplier")
+	title("FactorTitle", "Multiplier (shortcuts, or type any)")
 	list("FactorList")
-	box("FactorBox", `Other multiplier ({AdminAbuse.FactorText(AdminAbuse.MinFactor)} to max)`)
-	box("MinutesBox", `Minutes ({AdminAbuse.MinMinutes} to {AdminAbuse.MaxMinutes}, {AdminAbuse.DefaultMinutes} if empty)`)
+	box("FactorBox", `Multiplier: any number {AdminAbuse.FactorText(AdminAbuse.MinFactor)} to {AdminAbuse.FactorText(AdminAbuse.MaxFactor)} (2.5, 0.5…)`)
+	box("MinutesBox", `Duration: {AdminAbuse.MinutesText(AdminAbuse.MinMinutes)} to {AdminAbuse.MinutesText(AdminAbuse.MaxMinutes)} (15, 2.5, 90m, 2h, 1h30 ; {AdminAbuse.DefaultMinutes} min if empty)`)
 	button("LaunchAllButton", "GiveButton", "LAUNCH ON ALL SERVERS")
-	button("StopAllButton", "ResetProfileButton", "STOP ALL")
 	title("AbuseStatus", "")
+	order += 1 -- place de RunningList (buildRunningList)
+	button("StopAllButton", "ResetProfileButton", "STOP ALL")
 	section.Parent = parent
 	return section
+end
+
+-- 12/12 : repli de AdminAbuseSection.RunningList (boosts en cours, un STOP chacun), au style du panneau, en bas de la
+-- section (de Clément ou du code), au-dessus de STOP ALL du repli.
+local function buildRunningList(gui: ScreenGui, section: Instance): Instance
+	local frame = Instance.new("Frame")
+	frame.Name = "RunningList"
+	frame.BackgroundTransparency = 1
+	frame.Size = UDim2.new(1, 0, 0, 0)
+	frame.AutomaticSize = Enum.AutomaticSize.Y
+	local stopAll = Find.path(section, "StopAllButton")
+	frame.LayoutOrder = if stopAll and stopAll:IsA("GuiObject") then stopAll.LayoutOrder - 1 else 999
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 6)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = frame
+	local template = Instance.new("Frame")
+	template.Name = "Template"
+	template.BackgroundTransparency = 1
+	template.Size = UDim2.new(1, 0, 0, ABUSE_ROW_HEIGHT)
+	template.Visible = false
+	local label = Instance.new("TextLabel")
+	label.Name = "EntryName"
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.new(0.68, 0, 1, 0)
+	label.TextScaled = true
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.Text = ""
+	label.Parent = template
+	local stop = copyOr(gui, "ResetProfileButton", "GuiButton", "TextButton", "StopButton")
+	stop.AnchorPoint = Vector2.new(1, 0)
+	stop.Position = UDim2.new(1, 0, 0, 0)
+	stop.Size = UDim2.new(0.3, 0, 1, 0)
+	setButtonText(stop, "STOP")
+	stop.Parent = template
+	template.Parent = frame
+	frame.Parent = section
+	return frame
 end
 
 -- Onglet de repli : copie du premier bouton de Root.Tabs, attribut Page = `page` (AdminAbuseSection, AnnounceSection), en
@@ -890,15 +934,21 @@ local function showAbuse(gui: ScreenGui)
 	showPage(gui, ABUSE_SECTION, abuseOn())
 end
 
-local function abuseStatusText(): string
-	local id = Workspace:GetAttribute(AdminAbuse.BoostAttribute)
-	local boost: any = if type(id) == "string" then AdminAbuse.ById[id] else nil
-	local factor = Workspace:GetAttribute(AdminAbuse.FactorAttribute)
-	local endsAt = Workspace:GetAttribute(AdminAbuse.EndsAtAttribute)
-	if boost == nil or type(factor) ~= "number" or type(endsAt) ~= "number" or endsAt <= Workspace:GetServerTimeNow() then
+-- 12/12 : boosts en cours (attributs du Workspace posés par le serveur), dans l'ordre de lancement.
+local function abuseRunning(): { any }
+	local ok, list = pcall(AdminAbuse.ReadActive, Workspace, Workspace:GetServerTimeNow())
+	return if ok and type(list) == "table" then list else {}
+end
+
+local function abuseRowText(running: any): string
+	return `{string.format(running.Boost.Short, AdminAbuse.FactorText(running.Factor))} · {LiveEvents.FormatTimer(running.Remaining)} left`
+end
+
+local function abuseStatusText(list: { any }): string
+	if #list == 0 then
 		return "No admin abuse running."
 	end
-	return `Running: {string.format(boost.Short, AdminAbuse.FactorText(factor))} · {LiveEvents.FormatTimer(endsAt - Workspace:GetServerTimeNow())} left`
+	return if #list == 1 then `Running: {abuseRowText(list[1])}` else `{#list} boosts running on all servers`
 end
 
 -- Branche AdminAbuseSection (de Clément, sinon le repli) ; avant bindTabs, qui doit voir l'onglet.
@@ -956,41 +1006,99 @@ local function bindAbuse(current: Screen, gui: ScreenGui)
 			repaintSelection(factors, factorChosen)
 		end))
 	end
+	-- 12/12 : facteur et durée tapés ; le serveur revalide tout (ici, seulement pour répondre tout de suite).
 	onActivated(current, `{ABUSE_SECTION}.LaunchAllButton`, function()
 		local factor = abuseFactor
 		local typed = if factorBox then factorBox.Text else ""
-		if typed ~= "" then
-			local cleaned = string.gsub(typed, "×", "")
-			cleaned = string.gsub(cleaned, "[xX]", "")
-			factor = AdminController.ParseNumber(cleaned)
+		if string.match(typed, "%S") ~= nil then
+			factor = AdminAbuse.ParseFactor(typed)
 		end
-		if factor == nil then
-			setStatus("Type a multiplier first (2, 2.5).")
+		if factor == nil or not AdminAbuse.FactorOk(factor) then
+			setStatus(string.format(AdminAbuse.Messages.BadFactor, AdminAbuse.FactorText(AdminAbuse.MinFactor), AdminAbuse.FactorText(AdminAbuse.MaxFactor)))
 			return
 		end
-		local minutesText = if minutesBox then minutesBox.Text else ""
-		local minutes = if minutesText == "" then AdminAbuse.DefaultMinutes else AdminController.ParseNumber(minutesText)
-		if minutes == nil then
-			setStatus("Type a duration in minutes first.")
+		local minutesText = if minutesBox then (string.gsub(minutesBox.Text, "^%s*(.-)%s*$", "%1")) else ""
+		if minutesText == "" then
+			minutesText = tostring(AdminAbuse.DefaultMinutes)
+		end
+		local minutes = AdminAbuse.ParseMinutes(minutesText)
+		if minutes == nil or minutes < AdminAbuse.MinMinutes or minutes > AdminAbuse.MaxMinutes then
+			setStatus(string.format(AdminAbuse.Messages.BadMinutes, AdminAbuse.MinutesText(AdminAbuse.MinMinutes), AdminAbuse.MinutesText(AdminAbuse.MaxMinutes)))
 			return
 		end
-		send("AdminAbuse", factor, abuseBoost, tostring(math.floor(minutes)))
+		send("AdminAbuse", factor, abuseBoost, minutesText)
 	end)
 	onActivated(current, `{ABUSE_SECTION}.StopAllButton`, function()
 		send("AdminAbuse", nil, AdminAbuse.StopId)
 	end)
-	showAbuse(gui)
-	if status then
-		local label = status :: TextLabel
-		task.spawn(function()
-			while screen == current and label.Parent ~= nil do
-				if isOpen then
-					label.Text = abuseStatusText()
-				end
-				task.wait(1)
-			end
-		end)
+	-- 12/12 : boosts en cours, un STOP chacun (RunningList de Clément, sinon le repli).
+	if Find.path(root, "RunningList.Template") == nil then
+		local ok, err = pcall(buildRunningList, gui, root)
+		if not ok then
+			reportOnce("abuse-running", `[Admin] repli de {ABUSE_SECTION}.RunningList raté : {err}`)
+		end
 	end
+	local foundRow = Find.path(root, "RunningList.Template")
+	local rowTemplate: GuiObject? = if foundRow and foundRow:IsA("GuiObject") then foundRow :: GuiObject else nil
+	if rowTemplate then
+		rowTemplate.Visible = false
+	end
+	local rowCopies: { GuiObject } = {}
+	local rowKey = ""
+	local function refreshRunning(list: { any })
+		local template = rowTemplate
+		if template == nil then
+			return
+		end
+		local ids: { string } = {}
+		for _, running in list do
+			table.insert(ids, running.Boost.Id)
+		end
+		local key = table.concat(ids, ",")
+		if key ~= rowKey then
+			rowKey = key
+			for _, copy in rowCopies do
+				copy:Destroy()
+			end
+			table.clear(rowCopies)
+			for index, id in ids do
+				local copy = template:Clone()
+				copy.Name = `Running_{index}`
+				copy.LayoutOrder = index
+				copy.Visible = true
+				copy:SetAttribute("EntryId", id)
+				copy.Parent = template.Parent
+				local stop = Find.path(copy, "StopButton")
+				if stop and stop:IsA("GuiButton") then
+					table.insert(current.connections, Motion.Activated(stop :: GuiButton):Connect(function()
+						send("AdminAbuse", nil, AdminAbuse.StopOneId, id)
+					end))
+				end
+				table.insert(rowCopies, copy)
+			end
+		end
+		for index, running in list do
+			local label = labelIn(rowCopies[index], "EntryName")
+			if label then
+				label.Text = abuseRowText(running)
+			end
+		end
+	end
+	showAbuse(gui)
+	local label = status
+	task.spawn(function()
+		while screen == current do
+			if isOpen then
+				local list = abuseRunning()
+				local statusLabel: TextLabel? = label
+				if statusLabel ~= nil and statusLabel.Parent ~= nil then
+					statusLabel.Text = abuseStatusText(list)
+				end
+				refreshRunning(list)
+			end
+			task.wait(1)
+		end
+	end)
 end
 
 ------------------------------------------------------------------------------

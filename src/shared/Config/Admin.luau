@@ -84,12 +84,13 @@ local Commands: { Command } = {
 	{ Id = "ForceNextUnbox", Section = "Force", Target = false, Args = "text = ItemId (or ForceClear), value = kg, text2 = effect mutation Id (optional)" },
 	-- 11/12 (Clément, validé par Cantin ; Features.AdminAbuse / AdminAbuseDev) : onglet ADMIN ABUSE (AdminAbuseSection). Un
 	-- boost de Config/AdminAbuse pour TOUS les serveurs (AdminAbuseService), admins de UserIds seulement ; text = StopAll
-	-- (AdminAbuse.StopId) l'arrête partout.
-	{ Id = "AdminAbuse", Section = "AdminAbuse", Target = false, Args = "text = boost Id (or StopAll), value = multiplier, text2 = minutes" },
+	-- (AdminAbuse.StopId) les arrête tous partout, text = Stop (StopOneId) arrête le seul boost de text2. 12/12 : plusieurs
+	-- boosts à la fois, multiplicateur et durée tapés (Config/AdminAbuse : bornes, formats).
+	{ Id = "AdminAbuse", Section = "AdminAbuse", Target = false, Args = "text = boost Id (or StopAll, or Stop with text2 = boost Id), value = multiplier (0.1 to 100), text2 = duration (15, 2.5, 90m, 2h, 1h30)" },
 	-- 11/12 (Cantin ; Features.AdminAnnounce / AdminAnnounceDev) : onglet ANNOUNCE (AnnounceSection). Un message pour TOUS
 	-- les joueurs de TOUS les serveurs (AdminAnnounceService, Config/AdminAnnounce), admins de UserIds seulement. Envoyée
 	-- par le remote AdminAnnounce (texte de 150 caractères, trop long pour AdminCommand).
-	{ Id = "Announce", Section = "Announce", Target = false, Args = "text = message (1 to 150 characters), value = seconds (3 to 30, optional)" },
+	{ Id = "Announce", Section = "Announce", Target = false, Args = "text = message (1 to 150 characters), value = seconds (3 to 120, optional)" },
 }
 
 local ById: { [string]: Command } = {}

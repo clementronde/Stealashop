@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Banc adminabuse (11/12, Clément et Cantin : admin abuse sur tous les serveurs ; Features.AdminAbuse / AdminAbuseDev).
+# Banc adminabuse (11/12, Clément et Cantin : admin abuse sur tous les serveurs ; Features.AdminAbuse / AdminAbuseDev ;
+# 12/12 : plusieurs boosts à la fois, facteur et durée tapés, arrêt d'un seul, format 1 encore compris).
 # Vrais Config/AdminAbuse, Config/LiveEvents, DeepFreeze, AdminAbuseService et EventService (via loadstring) ; faux Roblox
 # minimal (tests.luau) : plusieurs serveurs qui partagent un faux MessagingService (bus) et un faux MemoryStore, une horloge
 # commune. Puis lecture (grep) du branchement : AdminService, Config/Admin, Features, Contract/UI, StoreHeistService,
@@ -55,11 +56,19 @@ chk "Contract/UI : AdminAbuseSection.LaunchAllButton" shared/Contract/UI.luau 'P
 chk "Contract/UI : AdminAbuseSection.StopAllButton" shared/Contract/UI.luau 'Path = "AdminAbuseSection.StopAllButton"'
 chk "Contract/UI : écran UI_AdminAbuseBanner" shared/Contract/UI.luau 'Name = "UI_AdminAbuseBanner"'
 chk "StoreHeistService : chance du boost Luck lue à l ouverture" server/Services/StoreHeistService.luau 'else Workspace:GetAttribute("AdminAbuseShelfLuck"),'
-chk "AdminController : lancement sur tous les serveurs" client/Controllers/AdminController.luau 'send("AdminAbuse", factor, abuseBoost, tostring(math.floor(minutes)))'
+chk "AdminController : lancement sur tous les serveurs (durée tapée envoyée telle quelle)" client/Controllers/AdminController.luau 'send("AdminAbuse", factor, abuseBoost, minutesText)'
+chk "AdminController : facteur tapé lu par AdminAbuse.ParseFactor" client/Controllers/AdminController.luau 'factor = AdminAbuse.ParseFactor(typed)'
+chk "AdminController : STOP d'un seul boost (RunningList)" client/Controllers/AdminController.luau 'send("AdminAbuse", nil, AdminAbuse.StopOneId, id)'
+chk "AdminController : liste des boosts en cours (AdminAbuse.ReadActive)" client/Controllers/AdminController.luau 'pcall(AdminAbuse.ReadActive, Workspace'
 chk "AdminController : STOP ALL" client/Controllers/AdminController.luau 'send("AdminAbuse", nil, AdminAbuse.StopId)'
 chk "AdminController : onglet seulement si le serveur le permet" client/Controllers/AdminController.luau 'GetAttribute(AdminAbuse.OnAttribute) == true'
 chk "AdminController : section branchée avant les onglets" client/Controllers/AdminController.luau '^	bindAbuse(current, gui)'
 chk "EventBannerController : bannière ADMIN ABUSE" client/Controllers/EventBannerController.luau 'Title = tostring(abuse.BannerTitle),'
+chk "EventBannerController : un rang par boost quand il y en a plusieurs" client/Controllers/EventBannerController.luau 'showRows(gui, list)'
+chk "EventBannerController : boosts lus par AdminAbuse.ReadActive" client/Controllers/EventBannerController.luau 'pcall(abuse.ReadActive, Workspace'
+chk "Contract/UI : UI_AdminAbuseBanner.List.Template facultatif" shared/Contract/UI.luau 'Path = "List.Template", Class = "GuiObject", Template = true, Optional = true'
+chk "Contract/UI : AdminAbuseSection.RunningList.Template.StopButton" shared/Contract/UI.luau 'Path = "AdminAbuseSection.RunningList.Template.StopButton"'
+chk "Net : AdminCommand.value accepte un facteur décimal (Min = 0)" shared/Net/Definitions.luau '{ Name = "value", Kind = "number", Min = 0, Max = 1e15, Optional = true }'
 total=$(printf '%s' "$line" | sed -E 's/.* : ([0-9]+) vérification.*/\1/')
 fails=$(printf '%s' "$line" | sed -E 's/.*, ([0-9]+) échec.*/\1/')
 total=$((total + k)); fails=$((fails + n))

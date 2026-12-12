@@ -59,6 +59,7 @@ chk "Features : AdminAnnounceDev = true" shared/Config/Features.luau '^	AdminAnn
 chk "LaunchProfile : AdminAnnounce dans On" shared/Config/LaunchProfile.luau '"AdminAnnounce", -- DEV'
 chk "Net : remote AdminAnnounce (client vers serveur)" shared/Net/Definitions.luau 'Name = "AdminAnnounce",'
 chk "Net : remote AdminAnnouncement (serveur vers clients)" shared/Net/Definitions.luau 'Name = "AdminAnnouncement",'
+chk "Net : AdminAnnouncement porte jusqu'à 120 s (12/12)" shared/Net/Definitions.luau '{ Name = "seconds", Kind = "number", Min = 0, Max = 130 }'
 chk "Contract/UI : écran UI_Announcement" shared/Contract/UI.luau 'Name = "UI_Announcement"'
 chk "Contract/UI : AnnounceSection.SendAllButton" shared/Contract/UI.luau 'Path = "AnnounceSection.SendAllButton"'
 chk "AdminController : envoi par le remote AdminAnnounce" client/Controllers/AdminController.luau 'net.Client.AdminAnnounce:Fire(text, math.floor(seconds))'

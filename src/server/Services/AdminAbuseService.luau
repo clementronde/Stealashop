@@ -1,44 +1,48 @@
 --!strict
--- AdminAbuseService (Clément, validé par Cantin, 11/12, jeu public) : l'admin abuse, un boost choisi par un admin dans
--- l'onglet ADMIN ABUSE du panneau (commande AdminAbuse d'AdminService), joué sur TOUS les serveurs du jeu à la fois.
+-- AdminAbuseService (Clément, validé par Cantin, 11/12, jeu public) : l'admin abuse, des boosts choisis par un admin dans
+-- l'onglet ADMIN ABUSE du panneau (commande AdminAbuse d'AdminService), joués sur TOUS les serveurs du jeu à la fois.
 -- Boosts, bornes, textes : Config/AdminAbuse. Derrière Features.AdminAbuse (partout) / AdminAbuseDev (jeu DEV, TEST,
 -- LAB : Config/ProductIds.IsDev), lus à chaque appel (LiveFeatures : se rallume sans republier).
 --
 -- Qui : un admin de Config/Admin.UserIds (IRONIX01, charmentvideo) ; en Studio, tout le monde (Admin.StudioEveryone).
 -- Un admin par le seul rang du groupe n'y a pas droit (les autres serveurs ne peuvent pas relire son rang).
 --
--- Lancement (Command) : boost connu, N arrondi au dixième entre AdminAbuse.MinFactor et le Max du boost, durée entière
--- de MinMinutes à MaxMinutes minutes ; refusé si un boost tourne déjà (V0 : un seul à la fois, « STOP ALL » d'abord).
+-- 12/12 (Cantin : « hyper libre sur tout ») : plusieurs boosts en même temps, un par boost de Config (donc par effet).
+-- Lancement (Command) : boost connu, N tapé (AdminAbuse.ParseFactor, arrondi au centième, AdminAbuse.FactorOk : de
+-- MinFactor à MaxFactor, ≠ 1), durée tapée (AdminAbuse.ParseMinutes, de MinMinutes à MaxMinutes). Le même boost relancé
+-- remplace celui en cours (facteur et fin ; V0 : jamais multiplié à lui-même) ; deux boosts différents jouent ensemble.
 -- Le message { V, Kind = "Start", Nonce, Boost, Factor, StartsAt, EndsAt, By, ByName, Job } (heures du serveur,
 -- Workspace:GetServerTimeNow, la même sur tous les serveurs) est :
 --   1. appliqué tout de suite sur ce serveur ;
---   2. écrit dans le MemoryStore (SortedMap AdminAbuse.StoreName, clé StoreKey, expiration = fin + StoreMargin) : un
---      serveur qui démarre pendant le boost le lit (Connect) et le rejoint pour le temps qui reste ; chaque serveur le
---      relit toutes les PollSeconds s (un message perdu est rattrapé) ;
+--   2. écrit dans le MemoryStore (SortedMap AdminAbuse.StoreName, clé StoreKeyPrefix .. Id du boost, expiration = fin +
+--      StoreMargin) : un serveur qui démarre pendant les boosts lit toutes les clés (Connect) et les rejoint pour le
+--      temps qui reste ; chaque serveur les relit toutes les PollSeconds s (un message perdu est rattrapé) ;
 --   3. publié sur le sujet AdminAbuse.Topic (MessagingService) : les autres serveurs l'appliquent dans la seconde.
--- Arrêt (StopId, « STOP ALL ») : un message { Kind = "Stop", At } par les trois mêmes voies ; il arrête partout le boost
--- commencé avant At, et un Start plus ancien que le dernier Stop reçu est ignoré (messages dans le désordre).
--- Chaque message reçu (MessagingService ou MemoryStore) est revalidé (Validate) : version, expéditeur de Admin.UserIds,
--- boost connu, N et durée dans les bornes, heures finies et pas dans le futur (ClockSkew), boost pas fini ; refusé =
--- une ligne dans la sortie, rien ne change. Fin à l'heure : Step (chaque seconde) retire le boost à EndsAt.
+-- Arrêt : STOP ALL (StopId) = { Kind = "Stop", At } (clé StopAllKey), il arrête partout les boosts commencés avant At ;
+-- arrêt d'un seul (StopOneId, Id du boost en text2) = { Kind = "Stop", Boost, At } (clé du boost). Un Start plus ancien
+-- que le dernier arrêt qui le vise est ignoré (messages dans le désordre : l'ordre d'arrivée ne change rien).
+-- Chaque message reçu (MessagingService ou MemoryStore) est revalidé (Validate) : version (1 ou 2 : un message du format
+-- du 11/12 est compris, son Stop arrête tout ; un boost retiré, Potions, est refusé sans erreur), expéditeur de
+-- Admin.UserIds, boost connu, N et durée dans les bornes, heures finies et pas dans le futur (ClockSkew), boost pas fini ;
+-- refusé = une ligne dans la sortie, rien ne change. Fin à l'heure : Step (chaque seconde) retire chaque boost à EndsAt.
 --
--- Effets : EventService.SetOverlay (facteurs de AdminAbuse.EffectsOf, multipliés à l'événement live en cours).
--- Attributs du Workspace (bannière, client) : AdminAbuseBoost, AdminAbuseFactor, AdminAbuseEndsAt, et
--- AdminAbuseShelfLuck pour le boost Luck (chance de l'ouverture, StoreHeistService.startReveal). Attribut
--- AdminAbuseOn = true sur chaque admin de UserIds quand l'interrupteur est allumé (onglet du panneau).
--- MessagingService ou MemoryStore absents ou en erreur (Studio sans accès aux API, bancs) : une ligne dans la sortie,
--- le boost joue sur ce serveur seul (réponse « THIS server only »).
+-- Effets : EventService.SetOverlay (facteurs de AdminAbuse.EffectsOf de chaque boost, multipliés à l'événement live en
+-- cours). Attributs du Workspace (bannière, panneau : AdminAbuse.ReadActive) : AdminAbuseList (Ids, ordre de lancement),
+-- AdminAbuseFactor_<Id>, AdminAbuseEndsAt_<Id>, et AdminAbuseShelfLuck pour le boost Luck (chance de l'ouverture,
+-- StoreHeistService.startReveal). Attribut AdminAbuseOn = true sur chaque admin de UserIds quand l'interrupteur est
+-- allumé (onglet du panneau). MessagingService ou MemoryStore absents ou en erreur (Studio sans accès aux API, bancs) :
+-- une ligne dans la sortie, le boost joue sur ce serveur seul (réponse « THIS server only »).
 --
 -- API (serveur, bancs) :
 --   AdminAbuseService.IsOn() -> boolean
---   AdminAbuseService.Command(admin, text?, value?, text2?) -> (ok, message)   text = Id du boost ou StopId,
---                                                                              value = N, text2 = minutes
+--   AdminAbuseService.Command(admin, text?, value?, text2?) -> (ok, message)   text = Id du boost, StopId ou StopOneId,
+--                                                                              value = N, text2 = durée (ou Id à arrêter)
 --   AdminAbuseService.Validate(data, now) -> (message?, raison?)
 --   AdminAbuseService.Receive(data) -> boolean     message de MessagingService : appliqué ?
---   AdminAbuseService.Poll() -> boolean            relit le MemoryStore : appliqué ?
+--   AdminAbuseService.Poll() -> boolean            relit le MemoryStore : quelque chose appliqué ?
 --   AdminAbuseService.Step()                       fin à l'heure, interrupteur coupé, attribut des admins
 --   AdminAbuseService.Connect()                    abonnement et première lecture (dans Start)
---   AdminAbuseService.GetState() -> { Active?, LastStopAt, Counts }
+--   AdminAbuseService.GetState() -> { Active: { Active }, ById, LastStopAt, StoppedAt, Counts }   Active : ordre de lancement
 --   11/12, pour AdminAnnounceService : IsListed(userId), CleanName(value), Finite(value), IsDev(), NewNonce(), JobId(),
 --   Publish(topic, message) -> (ok, raison?), Subscribe(topic, receive) -> (ok, raison?)
 
@@ -68,8 +72,9 @@ local MESSAGES = AdminAbuse.Messages
 
 local AdminAbuseService = {}
 
-local active: Active? = nil
-local lastStopAt = -math.huge
+local boosts: { [string]: Active } = {} -- 12/12 : boosts en cours, par Id de boost
+local stoppedAt: { [string]: number } = {} -- 12/12 : dernier arrêt reçu de chaque boost seul (StopOneId)
+local lastStopAt = -math.huge -- dernier STOP ALL reçu
 local loopStarted = false
 local counts = { Sent = 0, Received = 0, Applied = 0, Refused = 0 }
 
@@ -142,32 +147,53 @@ local function events(): any
 	return if ok and type(result) == "table" then result else nil
 end
 
--- Effets (EventService) et attributs du Workspace selon le boost en cours.
+-- Boosts en cours dans l'ordre de lancement (puis Id, pour un ordre stable).
+local function ordered(): { Active }
+	local list: { Active } = {}
+	for _, entry in boosts do
+		table.insert(list, entry)
+	end
+	table.sort(list, function(a: Active, b: Active): boolean
+		if a.StartsAt ~= b.StartsAt then
+			return a.StartsAt < b.StartsAt
+		end
+		return a.Boost < b.Boost
+	end)
+	return list
+end
+
+-- Effets (EventService) et attributs du Workspace selon les boosts en cours.
 local function publishState()
-	local current = active
-	local boost = if current then AdminAbuse.ById[current.Boost] else nil
-	local effects = if current and boost then AdminAbuse.EffectsOf(boost, current.Factor) else nil
-	Workspace:SetAttribute(AdminAbuse.BoostAttribute, if current then current.Boost else nil)
-	Workspace:SetAttribute(AdminAbuse.FactorAttribute, if current then current.Factor else nil)
-	Workspace:SetAttribute(AdminAbuse.EndsAtAttribute, if current then current.EndsAt else nil)
-	Workspace:SetAttribute(AdminAbuse.LuckAttribute, if effects then effects.ShelfLuck else nil)
+	local list = ordered()
+	local effects: { [string]: number } = {}
+	local ids: { string } = {}
+	for _, entry in list do
+		local boost = AdminAbuse.ById[entry.Boost]
+		if boost then
+			for effect, factor in AdminAbuse.EffectsOf(boost, entry.Factor) do
+				effects[effect] = (effects[effect] or 1) * factor
+			end
+			table.insert(ids, entry.Boost)
+		end
+	end
+	for _, boost in AdminAbuse.Boosts do
+		local entry = boosts[boost.Id]
+		Workspace:SetAttribute(AdminAbuse.FactorPrefix .. boost.Id, if entry then entry.Factor else nil)
+		Workspace:SetAttribute(AdminAbuse.EndsAtPrefix .. boost.Id, if entry then entry.EndsAt else nil)
+	end
+	Workspace:SetAttribute(AdminAbuse.ListAttribute, if #ids > 0 then table.concat(ids, ",") else nil)
+	Workspace:SetAttribute(AdminAbuse.LuckAttribute, effects.ShelfLuck)
 	local service = events()
 	if service and type(service.SetOverlay) == "function" then
-		local ok, err = pcall(service.SetOverlay, effects)
+		local ok, err = pcall(service.SetOverlay, if next(effects) ~= nil then effects else nil)
 		if not ok then
 			warn(`[AdminAbuseService] EventService.SetOverlay : {err}`)
 		end
 	end
 end
 
-local function setActive(nextActive: Active?, why: string)
-	active = nextActive
-	publishState()
-	if nextActive then
-		log(`{shortOf(nextActive.Boost, nextActive.Factor)} jusqu'à {os.date("!%H:%M:%S", math.floor(nextActive.EndsAt))} UTC : {why}`)
-	else
-		log(`fin : {why}`)
-	end
+local function untilText(entry: Active): string
+	return `jusqu'à {os.date("!%H:%M:%S", math.floor(entry.EndsAt))} UTC`
 end
 
 ------------------------------------------------------------------------------
@@ -178,7 +204,7 @@ function AdminAbuseService.Validate(data: any, t: number): (any, string?)
 	if type(data) ~= "table" then
 		return nil, "pas une table"
 	end
-	if data.V ~= AdminAbuse.Version then
+	if type(data.V) ~= "number" or table.find(AdminAbuse.Versions, data.V) == nil then
 		return nil, "version inconnue"
 	end
 	local nonce = cleanText(data.Nonce)
@@ -195,7 +221,15 @@ function AdminAbuseService.Validate(data: any, t: number): (any, string?)
 		if at == nil or at > t + AdminAbuse.ClockSkew then
 			return nil, "heure d'arrêt fausse"
 		end
-		return { V = AdminAbuse.Version, Kind = "Stop", Nonce = nonce, At = at, By = by, ByName = name }, nil
+		local target: string? = nil
+		if data.V >= 2 and data.Boost ~= nil then -- format 1 : un Stop arrête tout
+			local boost = if type(data.Boost) == "string" then AdminAbuse.ById[data.Boost] else nil
+			if boost == nil then
+				return nil, "boost à arrêter inconnu"
+			end
+			target = boost.Id
+		end
+		return { V = data.V, Kind = "Stop", Nonce = nonce, Boost = target, At = at, By = by, ByName = name }, nil
 	elseif data.Kind ~= "Start" then
 		return nil, "sorte inconnue"
 	end
@@ -204,7 +238,7 @@ function AdminAbuseService.Validate(data: any, t: number): (any, string?)
 		return nil, "boost inconnu"
 	end
 	local factor = finite(data.Factor)
-	if factor == nil or factor < AdminAbuse.MinFactor or factor > boost.Max then
+	if factor == nil or not AdminAbuse.FactorOk(factor) then
 		return nil, "multiplicateur hors bornes"
 	end
 	local startsAt, endsAt = finite(data.StartsAt), finite(data.EndsAt)
@@ -219,11 +253,11 @@ function AdminAbuseService.Validate(data: any, t: number): (any, string?)
 		return nil, "déjà fini"
 	end
 	return {
-		V = AdminAbuse.Version,
+		V = data.V,
 		Kind = "Start",
 		Nonce = nonce,
 		Boost = boost.Id,
-		Factor = factor,
+		Factor = AdminAbuse.RoundFactor(factor),
 		StartsAt = startsAt,
 		EndsAt = endsAt,
 		By = by,
@@ -231,40 +265,60 @@ function AdminAbuseService.Validate(data: any, t: number): (any, string?)
 	}, nil
 end
 
--- Applique un message déjà validé ; vrai si l'état a changé.
+-- Applique un message déjà validé ; vrai si l'état a changé. L'ordre d'arrivée des messages ne change pas le résultat.
 local function apply(message: any, source: string): boolean
 	if not AdminAbuseService.IsOn() then
 		return false
 	end
 	if message.Kind == "Stop" then
-		if message.At > lastStopAt then
-			lastStopAt = message.At
+		local target: string? = message.Boost
+		if target == nil then
+			lastStopAt = math.max(lastStopAt, message.At)
+		else
+			stoppedAt[target] = math.max(stoppedAt[target] or -math.huge, message.At)
 		end
-		local current = active
-		if current and current.StartsAt <= message.At then
-			counts.Applied += 1
-			setActive(nil, `arrêté par {message.ByName} ({source})`)
-			return true
+		local removed: { string } = {}
+		for id, entry in boosts do
+			if (target == nil or target == id) and entry.StartsAt <= message.At then
+				boosts[id] = nil
+				table.insert(removed, shortOf(id, entry.Factor))
+			end
 		end
-		return false
+		if #removed == 0 then
+			return false
+		end
+		counts.Applied += 1
+		publishState()
+		log(`fin de {table.concat(removed, ", ")} : arrêté par {message.ByName} ({source})`)
+		return true
 	end
-	if message.StartsAt < lastStopAt then
-		return false -- plus ancien que le dernier arrêt
+	local id: string = message.Boost
+	if message.StartsAt <= lastStopAt or message.StartsAt <= (stoppedAt[id] or -math.huge) then
+		return false -- plus ancien que le dernier arrêt qui le vise
 	end
-	local current = active
-	if current and (current.Nonce == message.Nonce or current.StartsAt > message.StartsAt) then
-		return false -- déjà en cours, ou plus ancien que celui en cours
+	local current = boosts[id]
+	if current then
+		if current.Nonce == message.Nonce or current.StartsAt > message.StartsAt then
+			return false -- déjà en cours, ou plus ancien que celui en cours
+		end
+		if current.StartsAt == message.StartsAt and current.Nonce > message.Nonce then
+			return false -- même seconde : le même gagnant sur tous les serveurs
+		end
 	end
 	counts.Applied += 1
-	setActive({
+	local entry: Active = {
 		Nonce = message.Nonce,
-		Boost = message.Boost,
+		Boost = id,
 		Factor = message.Factor,
 		StartsAt = message.StartsAt,
 		EndsAt = message.EndsAt,
 		By = message.By,
 		ByName = message.ByName,
-	}, `lancé par {message.ByName} ({source})`)
+	}
+	boosts[id] = entry
+	publishState()
+	local replaced = if current then ` (remplace {shortOf(id, current.Factor)})` else ""
+	log(`{shortOf(id, entry.Factor)} {untilText(entry)}{replaced} : lancé par {message.ByName} ({source})`)
 	return true
 end
 
@@ -296,13 +350,13 @@ local function sortedMap(): (any, string?)
 	return nil, `MemoryStore indisponible : {result}`
 end
 
-local function save(message: any, seconds: number): (boolean, string?)
+local function save(key: string, message: any, seconds: number): (boolean, string?)
 	local map, err = sortedMap()
 	if map == nil then
 		return false, err
 	end
 	local ok, result = pcall(function()
-		map:SetAsync(AdminAbuse.StoreKey, message, math.max(1, math.ceil(seconds)))
+		map:SetAsync(key, message, math.max(1, math.ceil(seconds)))
 	end)
 	return ok, if ok then nil else `MemoryStore : {result}`
 end
@@ -338,6 +392,8 @@ local function subscribe(topic: string, receive: (any) -> ()): (boolean, string?
 	return ok, if ok then nil else tostring(err)
 end
 
+-- 12/12 : relit toutes les clés du MemoryStore (un Start ou un Stop par boost, le dernier STOP ALL, l'ancienne clé du
+-- format 1) et applique chaque message valide ; vrai si quelque chose a changé.
 function AdminAbuseService.Poll(): boolean
 	if not AdminAbuseService.IsOn() then
 		return false
@@ -347,18 +403,26 @@ function AdminAbuseService.Poll(): boolean
 		log(`relecture : {err}`)
 		return false
 	end
-	local ok, value = pcall(function(): any
-		return map:GetAsync(AdminAbuse.StoreKey)
+	local ok, items = pcall(function(): any
+		return map:GetRangeAsync(Enum.SortDirection.Ascending, AdminAbuse.StoreRange)
 	end)
 	if not ok then
-		log(`relecture : MemoryStore : {value}`)
+		log(`relecture : MemoryStore : {items}`)
 		return false
 	end
-	if value == nil then
+	if type(items) ~= "table" then
 		return false
 	end
-	local message = AdminAbuseService.Validate(value, now())
-	return message ~= nil and apply(message, "MemoryStore")
+	local t = now()
+	local changed = false
+	for _, item in items do
+		local value = if type(item) == "table" then item.value else nil
+		local message = if value ~= nil then AdminAbuseService.Validate(value, t) else nil
+		if message ~= nil and apply(message, "MemoryStore") then
+			changed = true
+		end
+	end
+	return changed
 end
 
 local function jobId(): string
@@ -380,9 +444,9 @@ local function newNonce(): string
 	return `{string.sub(jobId(), 1, 20)}-{math.floor(now())}-{nonceCount}`
 end
 
--- Écrit et publie `message` ; texte de la réponse selon ce qui est passé (une des deux voies suffit aux autres serveurs).
-local function send(message: any, seconds: number): (boolean, string?)
-	local saved, saveErr = save(message, seconds)
+-- Écrit (clé `key`) et publie `message` ; texte de la réponse selon ce qui est passé (une des deux voies suffit).
+local function send(key: string, message: any, seconds: number): (boolean, string?)
+	local saved, saveErr = save(key, message, seconds)
 	local sent, sendErr = broadcast(message)
 	if not saved then
 		log(`écriture ratée : {saveErr}`)
@@ -397,22 +461,33 @@ end
 -- Commande (AdminService a déjà vérifié que l'appelant est admin)
 ------------------------------------------------------------------------------
 
-local function stopAll(admin: Player): (boolean, string)
+-- Arrête tous les boosts (target nil) ou le seul `target`, partout.
+local function stop(admin: Player, target: string?): (boolean, string)
+	-- Jamais avant le début d'un boost visé (un lancement et un arrêt dans la même milliseconde).
+	local at = now()
+	for id, entry in boosts do
+		if target == nil or target == id then
+			at = math.max(at, entry.StartsAt)
+		end
+	end
 	local message = {
 		V = AdminAbuse.Version,
 		Kind = "Stop",
 		Nonce = newNonce(),
-		At = now(),
+		Boost = target,
+		At = at,
 		By = admin.UserId,
 		ByName = admin.Name,
 		Job = jobId(),
 	}
 	apply(message, "ce serveur")
-	local ok, err = send(message, AdminAbuse.MaxMinutes * 60 + AdminAbuse.StoreMargin)
-	if ok then
-		return true, MESSAGES.Stopped
+	local key = if target then AdminAbuse.StoreKeyPrefix .. target else AdminAbuse.StopAllKey
+	local ok, err = send(key, message, AdminAbuse.MaxMinutes * 60 + AdminAbuse.StoreMargin)
+	if target then
+		local label = (AdminAbuse.ById[target] :: AdminAbuse.Boost).Label
+		return true, if ok then string.format(MESSAGES.StoppedOne, label) else string.format(MESSAGES.StoppedOneLocal, label, tostring(err))
 	end
-	return true, string.format(MESSAGES.StoppedLocal, tostring(err))
+	return true, if ok then MESSAGES.Stopped else string.format(MESSAGES.StoppedLocal, tostring(err))
 end
 
 function AdminAbuseService.Command(admin: Player, text: string?, value: number?, text2: string?): (boolean, string)
@@ -423,33 +498,38 @@ function AdminAbuseService.Command(admin: Player, text: string?, value: number?,
 		return false, MESSAGES.NotListed
 	end
 	if text == AdminAbuse.StopId then
-		return stopAll(admin)
+		return stop(admin, nil)
+	end
+	if text == AdminAbuse.StopOneId then
+		local target = if text2 ~= nil then AdminAbuse.ById[text2] else nil
+		if target == nil then
+			return false, MESSAGES.UnknownBoost
+		end
+		return stop(admin, target.Id)
 	end
 	local boost = if text ~= nil then AdminAbuse.ById[text] else nil
 	if boost == nil then
 		return false, MESSAGES.UnknownBoost
 	end
 	local raw = finite(value)
-	local factor = if raw then math.round(raw * 10) / 10 else nil
-	if factor == nil or factor < AdminAbuse.MinFactor or factor > boost.Max then
-		return false, string.format(MESSAGES.BadFactor, AdminAbuse.FactorText(AdminAbuse.MinFactor), AdminAbuse.FactorText(boost.Max))
+	local factor = if raw then AdminAbuse.RoundFactor(raw) else nil
+	if factor == nil or raw == nil or not AdminAbuse.FactorOk(raw) then
+		return false, string.format(MESSAGES.BadFactor, AdminAbuse.FactorText(AdminAbuse.MinFactor), AdminAbuse.FactorText(AdminAbuse.MaxFactor))
 	end
-	local minutes = if text2 ~= nil then finite(tonumber(text2)) else nil
-	if minutes == nil or minutes ~= math.floor(minutes) or minutes < AdminAbuse.MinMinutes or minutes > AdminAbuse.MaxMinutes then
-		return false, string.format(MESSAGES.BadMinutes, AdminAbuse.MinMinutes, AdminAbuse.MaxMinutes)
+	local minutes = AdminAbuse.ParseMinutes(text2)
+	if minutes == nil or minutes < AdminAbuse.MinMinutes or minutes > AdminAbuse.MaxMinutes then
+		return false, string.format(MESSAGES.BadMinutes, AdminAbuse.MinutesText(AdminAbuse.MinMinutes), AdminAbuse.MinutesText(AdminAbuse.MaxMinutes))
 	end
-	AdminAbuseService.Step() -- un boost fini mais pas encore relevé ne bloque pas
-	local current = active
-	if current then
-		return false, string.format(MESSAGES.Running, `ADMIN ABUSE {shortOf(current.Boost, current.Factor)}`)
-	end
-	local t = now()
+	AdminAbuseService.Step() -- un boost fini mais pas encore relevé ne compte pas comme remplacé
+	local current = boosts[boost.Id]
+	-- Toujours après le dernier arrêt qui le viserait (un arrêt et un lancement dans la même milliseconde).
+	local t = math.max(now(), lastStopAt + 0.001, (stoppedAt[boost.Id] or -math.huge) + 0.001, if current then current.StartsAt + 0.001 else -math.huge)
 	local message = {
 		V = AdminAbuse.Version,
 		Kind = "Start",
 		Nonce = newNonce(),
 		Boost = boost.Id,
-		Factor = factor,
+		Factor = factor :: number,
 		StartsAt = t,
 		EndsAt = t + minutes * 60,
 		By = admin.UserId,
@@ -457,12 +537,16 @@ function AdminAbuseService.Command(admin: Player, text: string?, value: number?,
 		Job = jobId(),
 	}
 	apply(message, "ce serveur")
-	local shown = shortOf(boost.Id, factor)
-	local ok, err = send(message, minutes * 60 + AdminAbuse.StoreMargin)
-	if ok then
-		return true, string.format(MESSAGES.Started, shown, `{minutes} min`)
+	local shown = shortOf(boost.Id, factor :: number)
+	local duration = AdminAbuse.MinutesText(minutes)
+	local ok, err = send(AdminAbuse.StoreKeyPrefix .. boost.Id, message, minutes * 60 + AdminAbuse.StoreMargin)
+	if not ok then
+		return true, string.format(MESSAGES.StartedLocal, shown, duration, tostring(err))
 	end
-	return true, string.format(MESSAGES.StartedLocal, shown, `{minutes} min`, tostring(err))
+	if current then
+		return true, string.format(MESSAGES.Replaced, shown, duration, shortOf(current.Boost, current.Factor))
+	end
+	return true, string.format(MESSAGES.Started, shown, duration)
 end
 
 ------------------------------------------------------------------------------
@@ -471,11 +555,17 @@ end
 
 function AdminAbuseService.Step()
 	local on = AdminAbuseService.IsOn()
-	local current = active
-	if current and now() >= current.EndsAt then
-		setActive(nil, "temps écoulé")
-	elseif current and not on then
-		setActive(nil, "interrupteur coupé")
+	local t = now()
+	local ended: { string } = {}
+	for id, entry in boosts do
+		if not on or t >= entry.EndsAt then
+			boosts[id] = nil
+			table.insert(ended, shortOf(id, entry.Factor))
+		end
+	end
+	if #ended > 0 then
+		publishState()
+		log(`fin de {table.concat(ended, ", ")} : {if on then "temps écoulé" else "interrupteur coupé"}`)
 	end
 	for _, player in Players:GetPlayers() do
 		local want: boolean? = if on and listed(player.UserId) then true else nil
@@ -485,12 +575,18 @@ function AdminAbuseService.Step()
 	end
 end
 
-function AdminAbuseService.GetState(): { Active: Active?, LastStopAt: number, Counts: { [string]: number } }
-	local current = active
-	return { Active = if current then table.clone(current) else nil, LastStopAt = lastStopAt, Counts = table.clone(counts) }
+function AdminAbuseService.GetState(): { Active: { Active }, ById: { [string]: Active }, LastStopAt: number, StoppedAt: { [string]: number }, Counts: { [string]: number } }
+	local list: { Active } = {}
+	local byId: { [string]: Active } = {}
+	for _, entry in ordered() do
+		local copy = table.clone(entry)
+		table.insert(list, copy)
+		byId[copy.Boost] = copy
+	end
+	return { Active = list, ById = byId, LastStopAt = lastStopAt, StoppedAt = table.clone(stoppedAt), Counts = table.clone(counts) }
 end
 
--- Abonnement au sujet et première lecture du MemoryStore (un boost commencé avant le démarrage de ce serveur).
+-- Abonnement au sujet et première lecture du MemoryStore (des boosts commencés avant le démarrage de ce serveur).
 function AdminAbuseService.Connect()
 	local ok, err = subscribe(AdminAbuse.Topic, function(data: any)
 		AdminAbuseService.Receive(data)

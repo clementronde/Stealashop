@@ -1224,7 +1224,7 @@ local List: { RemoteDef } = {
 		Reliable = true,
 		Args = {
 			{ Name = "text", Kind = "string", Max = 600 },
-			{ Name = "seconds", Kind = "number", Min = 0, Max = 60 },
+			{ Name = "seconds", Kind = "number", Min = 0, Max = 130 }, -- 12/12 : Config/AdminAnnounce.MaxSeconds = 120
 		},
 	},
 }
