@@ -2823,6 +2823,12 @@ local Features = {
 	GroupGiftClaimCache = false,
 	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	GroupGiftClaimCacheDev = true,
+	-- Cantin 13/12 (audit, événements EV7) : si l'abonnement MessagingService échoue au démarrage (AdminAnnounceService,
+	-- CrossServerAnnounce), le serveur ne recevait plus d'annonce jusqu'à sa fermeture. Allumé : l'abonnement est relancé toutes
+	-- les 60 s jusqu'à ce qu'il passe. Éteint en PROD (décision C2) ; false = comme avant.
+	AnnounceResubscribe = false,
+	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AnnounceResubscribeDev = true,
 }
 
 export type Features = typeof(Features)
