@@ -66,8 +66,10 @@ local ORANGE_FROM: number = Balance.StorePanel.OrangeFrom -- 50 % (5.3)
 -- couleur compare les dégâts du joueur à ceux de l'équipe (force × 2) : un joueur seul au niveau du panneau est
 -- orange, jamais vert (vert seulement s'il casse seul, avec Hydraulic Gloves par exemple).
 local TEAM_TEXT = " ×%d players"
+-- L-771 : la zone 6 garde sa règle à deux quand la zone 7 s'ajoute (Features.Zone7) ; même borne que Config/Zones.
+local TEAM_FROM_ZONE = 6
 local function teamSize(zone: Zones.Zone): number
-	return if zone.Index == #Zones then math.max(1, Balance.WindowHP.LastZoneTeamSize) else 1
+	return if zone.Index == #Zones or zone.Index >= TEAM_FROM_ZONE then math.max(1, Balance.WindowHP.LastZoneTeamSize) else 1
 end
 local function teamSuffix(zone: Zones.Zone): string
 	local players = teamSize(zone)

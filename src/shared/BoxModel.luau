@@ -11,7 +11,7 @@
 --   BoxModel.ByZone                              { [zone] = { raretés livrées } } (les 20 modèles du contrat)
 --   BoxModel.Enabled() -> boolean
 --   BoxModel.NameFor(zone, rarity) -> string     "BOX_Z3_Rare"
---   BoxModel.Names() -> { string }                les 20 noms du contrat (facultatifs)
+--   BoxModel.Names() -> { string }                les 20 noms du contrat (facultatifs) ; 23 avec la zone 7 (L-771)
 --   BoxModel.Pick(source, zone, rarity) -> (Instance?, number?)
 --       source : un dossier (cherché en profondeur) ou une fonction nom -> Instance?. Rend le modèle et la zone prise
 --       (nil si c'est le BOX_<rareté> de repli), ou nil, nil si aucun des deux n'existe.
@@ -44,7 +44,21 @@ BoxModel.ByZone = {
 	[4] = { "Common", "Uncommon", "Rare", "Epic" },
 	[5] = { "Uncommon", "Rare", "Epic", "Legendary" },
 	[6] = { "Rare", "Epic", "Legendary", "Mythic" },
+	-- L-771 (12/12) : zone 7 « Japan », lue seulement si elle est allumée (Features.Zone7 : Config/Rarities.ZoneOdds[7]).
+	[7] = { "Epic", "Legendary", "Mythic" },
 } :: { [number]: { string } }
+
+-- L-771 : zones allumées (Config/Rarities.ZoneOdds ; 6 sans la zone 7). Module absent ou illisible (bancs) : les 6 d'avant.
+local ZONE_COUNT: number = (function(): number
+	local module = Config:FindFirstChild("Rarities")
+	if module ~= nil then
+		local ok, result = pcall(require, module :: any)
+		if ok and type(result) == "table" and type((result :: any).ZoneOdds) == "table" and (result :: any).ZoneOdds[7] ~= nil then
+			return 7
+		end
+	end
+	return 6
+end)()
 
 function BoxModel.Enabled(): boolean
 	return Features.BoxPerZone == true or (Features.BoxPerZoneDev == true and isDev)
@@ -56,7 +70,7 @@ end
 
 function BoxModel.Names(): { string }
 	local names: { string } = {}
-	for zone = 1, 6 do
+	for zone = 1, ZONE_COUNT do
 		for _, rarity in BoxModel.ByZone[zone] do
 			table.insert(names, BoxModel.NameFor(zone, rarity))
 		end
@@ -73,7 +87,7 @@ function BoxModel.Pick(source: Instance | (string) -> Instance?, zone: any, rari
 		local found: Instance? = if type(source) == "function" then (source :: any)(name) else (source :: Instance):FindFirstChild(name, true)
 		return if isBox(found) then found else nil
 	end
-	if type(zone) == "number" and zone == zone and zone >= 1 and zone <= 6 and BoxModel.Enabled() then
+	if type(zone) == "number" and zone == zone and zone >= 1 and zone < ZONE_COUNT + 1 and BoxModel.Enabled() then
 		local whole = math.floor(zone)
 		local model = find(BoxModel.NameFor(whole, rarity))
 		if model then

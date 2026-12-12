@@ -1,7 +1,8 @@
 --!strict
 -- Les 6 zones de magasins PNJ du couloir (Partie 1, section 4).
 -- Zones[n] = zone n. Le code retrouve les magasins par le tag `NPCStore` et
--- l'attribut `Zone` (1 à 6), jamais par leur nom.
+-- l'attribut `Zone` (1 à 6), jamais par leur nom. L-771 : une 7e zone (Japan) avec Features.Zone7 / Zone7Dev ; partout,
+-- le nombre de zones est #Zones (6 éteinte, 7 allumée).
 --
 -- Rééquilibrage v2, passes 1 à 3 (Cantin, 2026-11-14 ; docs/claude/notes/equilibrage-v2-proposition.md,
 -- sections « Passe 3 du 14/11 (8 s) », P2.2, P2.3 et 4.1 ; V0 proposés). Chaque zone fixe deux choses, SpeedRequired et son kit (Kit) ;
@@ -47,6 +48,21 @@ local ECO: any = (function(): any
 	return nil
 end)()
 
+-- L-771 (12/12) : zone 7 « Japan » allumée ? Config/Rarities décide (Features.Zone7 / Zone7Dev, catalogue v3) : la zone 7
+-- existe ici si et seulement si Rarities.ZoneOdds[7] existe. Chargé s'il est là (bancs à liste de modules fixe : éteinte).
+local ZONE7: boolean = (function(): boolean
+	local found, module = pcall(function(): any
+		return script.Parent:FindFirstChild("Rarities")
+	end)
+	if found and module ~= nil then
+		local ok, result = pcall(require, module :: any)
+		if ok and type(result) == "table" and type(result.ZoneOdds) == "table" then
+			return result.ZoneOdds[7] ~= nil
+		end
+	end
+	return false
+end)()
+
 export type Zone = {
 	Index: number,
 	Theme: string, -- nom affiché de la zone, en anglais (catalogue 10.5, liaison L-036)
@@ -89,6 +105,9 @@ type ZoneBase = {
 	WindowHP: number?, -- fixé seulement pour la zone 1 (vague 61) ; sinon calculé
 	ReturnDistance: number,
 	BaseIncome: number,
+	-- L-771 : Speed demandée avec la table 2 de l'économie pour une zone que Config/Economy.SpeedRequired n'a pas encore
+	-- (la zone 7 : ses tables s'arrêtent à la zone 6, lues aussi par la conversion des profils). Seulement la zone 7.
+	EcoSpeedRequired: number?,
 }
 
 local List: { ZoneBase } = {
@@ -166,6 +185,37 @@ local List: { ZoneBase } = {
 	},
 }
 
+-- L-771 (Clément, feu vert de Cantin le 12/12) : zone 7 « Japan », derrière Features.Zone7 / Zone7Dev (voir ZONE7 plus
+-- haut ; éteinte : les 6 zones d'avant, exactement). Chaque nombre est une V0 qui prolonge les zones 1 à 6 :
+--   Stores, StoreIds : enseignes de Clément (MAP-031), nord puis sud ; modèles STORE_Z7_ShogunsArmory (nord) et
+--     STORE_Z7_NineTailsShrine (sud), sur le modèle NavireNord / NavireSud, MammothMart / RexCo… ;
+--   SpeedRequired : table 1 = 100B (× 33 et × 30 en alternance : 3K, 100K, 3M, 100M, 3B, puis × 33) ; table 2 =
+--     3,2Qa (× 107 comme des zones 2 à 5 : 30T × 107 ; marche au panneau 55,4 à l'échelle 1, + 6 comme de zone en zone
+--     jusqu'à la zone 5 ; 155 studs/s dans le couloir) ;
+--   Kit : la meilleure arme et la meilleure aura qui existent (Magma Hammer 200K × Royal ×20 = 4M, × 2 de la zone 6) ;
+--     pas encore d'arme propre à la zone 7 (aucun modèle) ;
+--   WindowHP : règle des zones de fin (Balance.WindowHP, deux joueurs au kit en 6 s, comme la zone 6) : 50,847 × 4M ;
+--   GuardSpeed : la règle du vigile de jour (0,9 × marche du panneau + 1, × l'échelle réelle) ;
+--   ReturnDistance : + 225 (75, 175, 300, 450, 625, 825 : + 25 d'écart à chaque zone) = 1 050 ;
+--   BaseIncome : × 8 (plus lu par Formulas.ItemIncome depuis la vague 76 ; gardé pour la forme de la table).
+if ZONE7 then
+	table.insert(List, {
+		Index = 7,
+		Theme = "Japan", -- bandeau sans ville, comme les zones 1 à 6
+		Stores = { "Shogun's Armory", "Nine Tails Shrine" },
+		StoreIds = { "ShogunsArmory", "NineTailsShrine" },
+		SpeedRequired = 100_000_000_000,
+		EcoSpeedRequired = 3_200_000_000_000_000,
+		-- Magma Hammer n'existe qu'avec Features.WeaponsV2 (Config/Tools) ; sans lui, le kit de la zone 6.
+		Kit = { if Tools.ById.MagmaHammer ~= nil then "MagmaHammer" else "AngleGrinder", "Royal" },
+		ReturnDistance = 1_050,
+		BaseIncome = 200_000,
+	})
+end
+-- L-771 : la zone 6 garde sa règle des PV « dernière zone » (à deux joueurs, Balance.WindowHP) quand la zone 7 s'ajoute :
+-- ses PV ne changent pas ; la zone 7 suit la même règle. Shared/AdvicePanel (« ×2 players ») suit la même borne.
+local TEAM_FROM_ZONE = 6
+
 local stats = Balance.Stats
 local window = Balance.Window
 
@@ -195,7 +245,7 @@ local GUARD_MARGIN = 1
 -- panneaux 22, 28, 34, 40 comme avant, 49,4 en zone 6 ; les PV des vitrines ne bougent pas, les armes non plus.
 if ECO ~= nil then
 	for index, base in List do
-		local speedRequired = ECO.SpeedRequired[index]
+		local speedRequired = ECO.SpeedRequired[index] or (if ECO.Version == 2 then base.EcoSpeedRequired else nil)
 		assert(type(speedRequired) == "number", `Config/Zones : SpeedRequired de la zone {index} absent de Config/Economy`)
 		base.SpeedRequired = speedRequired
 	end
@@ -222,7 +272,8 @@ for index, base in List do
 		StoreIds = base.StoreIds,
 		SpeedRequired = base.SpeedRequired,
 		Kit = base.Kit,
-		WindowHP = base.WindowHP or math.round((if index == #List then LAST_HP_PER_DAMAGE else SOLO_HP_PER_DAMAGE) * damage),
+		WindowHP = base.WindowHP
+			or math.round((if index == #List or index >= TEAM_FROM_ZONE then LAST_HP_PER_DAMAGE else SOLO_HP_PER_DAMAGE) * damage),
 		AdvisedDamage = damage,
 		AdvisedSpeed = walk * SPEED_SCALE,
 		-- Calculée à l'échelle 1 (arrondi à 0,1 comme avant), puis × RealSpeedScale (vague 61).

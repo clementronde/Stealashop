@@ -2515,6 +2515,16 @@ local Features = {
 	StoreReqSignFlat = true,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	StoreReqSignFlatDev = true,
+	-- L-771 (Clément, feu vert de Cantin le 12/12) : zone 7 « Japan » (SHOGUN'S ARMORY, NINE TAILS SHRINE), pour la mise à
+	-- jour du 18/12. Allumé (avec le catalogue v3) : Config/Rarities.ZoneOdds[7] (Épique, Légendaire, Mythique, Secret),
+	-- Config/Zones[7] (vitesse, kit, PV, vigile, retour), les 11 objets Z7_ de Config/Items et le Renard à neuf queues parmi
+	-- les Secrets, les colis BOX_Z7_<Rareté> (Shared/BoxModel), et la fin de map de la zone 7 (tag MapEnd, NextZoneService).
+	-- Lu au chargement des modules (pas dans LiveFeatures.Hot) : pris au prochain serveur. ÉTEINT PARTOUT, DEV compris
+	-- (exception à la règle DEV = PROD, 12/12) : la map et les modèles de la zone 7 ne sont pas encore posés ; on l'allume
+	-- quand Clément les aura posés. false = exactement le jeu d'avant (6 zones).
+	Zone7 = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev). Éteinte aussi (voir Zone7).
+	Zone7Dev = false,
 }
 
 export type Features = typeof(Features)

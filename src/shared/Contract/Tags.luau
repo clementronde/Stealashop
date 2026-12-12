@@ -39,6 +39,12 @@ Tags.List = {
 	{ Tag = "SafeZone", For = "zone safe" },
 	-- Une arche à l'entrée de chaque zone (section 4, MOD-028).
 	{ Tag = "ZoneGate", Count = 6, PerZone = 1, NeedsZone = true, For = "arches de zone" },
+	-- L-771 (12/12, zone 7 « Japan ») : fin du couloir au bout d'une zone, un Model ou un Folder qui regroupe tout ce qui
+	-- ferme la rue au bout de cette zone (NextZoneWall et son SG_NextZone, Collision_Fin, décor qui coupe la rue), avec
+	-- l'attribut Zone = la zone qu'il ferme (6 ou 7). NextZoneService garde dans la map celui de la dernière zone allumée
+	-- (#Config/Zones) et range les autres dans ServerStorage (la zone 7 allumée : la fin de la zone 6 s'ouvre). Facultatif :
+	-- sans lui, la map reste telle quelle (comme avant).
+	{ Tag = "MapEnd", PerZone = 1, NeedsZone = true, For = "fins du couloir, une par zone qui peut fermer la rue (facultatif)" },
 	-- Un mur géant à l'entrée du couloir (section 5.12).
 	{ Tag = "NightWall", Count = 1, For = "mur de nuit" },
 	{ Tag = "NightPatrol", For = "points de ronde des vigiles de nuit" },

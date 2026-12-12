@@ -1254,6 +1254,28 @@ do
 	end
 end
 
+-- L-771 (12/12, zone 7 « Japan », Features.Zone7) : les arguments « zone de 1 à 6 » (Max = 6 plus haut : scaleZone de
+-- RevealPick et RevealStarted, zone de Disguise) acceptent la zone 7 quand elle est allumée (Config/Rarities.ZoneOdds[7] :
+-- la même décision que Config/Zones). Remplacé ici, après coup ; éteinte ou sans le module (bancs) : rien ne change.
+do
+	local found, module = pcall(function(): any
+		return (script.Parent :: any).Parent:FindFirstChild("Config"):FindFirstChild("Rarities")
+	end)
+	if found and module ~= nil then
+		local ok, result = pcall(require, module :: any)
+		local odds: any = if ok and type(result) == "table" then (result :: any).ZoneOdds else nil
+		if type(odds) == "table" and odds[7] ~= nil then
+			for _, def in List do
+				for _, arg in def.Args do
+					if (arg.Name == "scaleZone" or (def.Name == "Disguise" and arg.Name == "zone")) and arg.Max == 6 then
+						arg.Max = 7
+					end
+				end
+			end
+		end
+	end
+end
+
 return {
 	List = List,
 	Budgets = Budgets,
