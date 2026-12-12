@@ -2508,6 +2508,13 @@ local Features = {
 	TreadmillGoalBoard = true,
 	-- La même chose dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TreadmillGoalBoardDev = true,
+	-- L-772 (12/12, Clément, feu vert de Cantin) : panneau de zone « Strength … / Speed … » COUCHÉ au sol devant la vitre, au
+	-- lieu du billboard BB_StoreInfo en hauteur, pour les magasins dont le ReqSignPoint porte Flat = true (Contract/Attributes.Flat ;
+	-- StoreReqSignController, SignPose.placeFlat ; StoreInfoController se tait pour ces magasins). Demande aussi StoreReqSigns.
+	-- Allumé partout (DEV = PROD) ; false = les panneaux comme avant (debout, BB_StoreInfo en hauteur).
+	StoreReqSignFlat = true,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	StoreReqSignFlatDev = true,
 }
 
 export type Features = typeof(Features)

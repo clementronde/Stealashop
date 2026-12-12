@@ -21,6 +21,10 @@
 --     WalkSpeed du Player changent ;
 --   - streaming : un magasin qui part emporte son panneau, refait à son retour ; l'arrivée ou le
 --     départ de ReqSignPoint refait la pose.
+--   - L-772 (12/12) : si le ReqSignPoint porte l'attribut Flat = true (et Features.StoreReqSignFlat est allumé), le panneau
+--     est COUCHÉ au sol devant la vitre (SignPose.placeFlat) : seul Board reste, face du dessus à 0,05 stud au-dessus du
+--     sol (rayon vers le bas, sans les joueurs ; sinon la hauteur du point), haut du texte vers la vitre, lisible depuis
+--     la chaussée, ni collision ni toucher ni requête ; BB_StoreInfo n'est plus posé pour ce magasin (StoreInfoController).
 -- Un élément absent du modèle est ignoré (une ligne en Studio) ; sans le modèle, panneau gris de repli (code).
 -- Les aperçus de Clément `Workspace/_PREVIEW_StoreReqSigns` (12 panneaux posés au même endroit pour
 -- voir la pose en édition) sont retirés en jeu, côté client seulement, comme _PREVIEW_UpgradeSigns.
@@ -80,6 +84,9 @@ local SPEED_NAME = "SpeedReq"
 local STRENGTH_NAME = "StrengthReq"
 local SIGN_FOLDER = "StoreReqSigns" -- dossier local du Workspace
 local PREVIEW_FOLDER = "_PREVIEW_StoreReqSigns" -- aperçus de Clément, retirés en jeu (L-108)
+local FLAT_LIFT = 0.05 -- L-772 : face du dessus du panneau couché au-dessus du sol
+local FLAT_RAY_UP = 3 -- rayon vers le sol : départ au-dessus du point
+local FLAT_RAY_DOWN = 40
 
 local IS_STUDIO = RunService:IsStudio()
 
@@ -190,16 +197,46 @@ local function folder(): Folder
 	return created
 end
 
--- Copie du modèle, debout au point, face de Board tournée comme le LookVector du point (UpgradeSign).
-local function placeModel(source: Model, point: Attachment, store: Model): Model
+-- Hauteur du sol sous le point (L-772) : rayon vers le bas qui ignore les joueurs et les panneaux ; sans sol trouvé
+-- (pas encore streamé), la hauteur du point, que Clément pose au sol.
+local function groundY(point: Attachment): number
+	local position = point.WorldCFrame.Position
+	local ignore: { Instance } = { folder() }
+	for _, player in Players:GetPlayers() do
+		if player.Character then
+			table.insert(ignore, player.Character)
+		end
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = ignore
+	local hit = Workspace:Raycast(position + Vector3.new(0, FLAT_RAY_UP, 0), Vector3.new(0, -FLAT_RAY_DOWN, 0), params)
+	return if hit then hit.Position.Y else position.Y
+end
+
+-- Copie du modèle, debout au point, face de Board tournée comme le LookVector du point (UpgradeSign). Point Flat = true
+-- (L-772, Features.StoreReqSignFlat) : seul Board reste, couché au sol, face du dessus 0,05 stud au-dessus du sol.
+local function placeModel(source: Model, point: Attachment, store: Model, isFlat: boolean): Model
 	local model = source:Clone()
 	model.Name = `{SIGN_NAME}_{store.Name}`
 	local found = Find.path(model, BOARD_NAME)
 	local board: BasePart? = if found and found:IsA("BasePart") then found else nil
-	SignPose.place(model, board, point, store:GetPivot().LookVector) -- même règle qu'UpgradeSign
+	if isFlat then
+		SignPose.placeFlat(model, board, point, groundY(point) + FLAT_LIFT, store:GetPivot().LookVector)
+		for _, descendant in model:GetDescendants() do
+			if descendant:IsA("BasePart") and descendant ~= board and board and not board:IsDescendantOf(descendant) then
+				descendant:Destroy() -- poteau et décor : inutiles à plat (après la pose : le pivot du modèle reste valide)
+			end
+		end
+	else
+		SignPose.place(model, board, point, store:GetPivot().LookVector) -- même règle qu'UpgradeSign
+	end
 	for _, descendant in model:GetDescendants() do
 		if descendant:IsA("BasePart") then
 			descendant.Anchored = true
+			if isFlat then
+				descendant.CanCollide, descendant.CanQuery, descendant.CanTouch = false, false, false
+			end
 		end
 	end
 	return model
@@ -254,7 +291,7 @@ local function place(sign: Sign)
 	end
 	clearModel(sign)
 	local zone = Zones[sign.Zone]
-	local model = placeModel(source, point, store)
+	local model = placeModel(source, point, store, SignPose.flatEnabled() and SignPose.isFlatPoint(point))
 	local storeName = textOf(model, STORE_NAME)
 	if storeName then
 		storeName.Text = StoreInfoController.StoreNameOf(store, zone)

@@ -282,3 +282,4 @@ ShopGlassExitThrough	false	true
 BoostButtonReadyOnly	false	true
 ShopGlassRebuildWithInside	false	true
 TreadmillGoalBoard	false	true
+StoreReqSignFlat	false	true

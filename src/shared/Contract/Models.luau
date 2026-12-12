@@ -105,7 +105,9 @@ local Store: ModelSpec = {
 			Note = "facultatif : sans lui, le panneau BB_StoreInfo se pose au-dessus de Window, L-044",
 		},
 		-- Point de pose du panneau planté StoreReqSign devant le magasin (L-108 point 5), dans Bounds
-		-- chez Clément. Facultatif : sans lui, pas de panneau (StoreReqSignController).
+		-- chez Clément. Facultatif : sans lui, pas de panneau (StoreReqSignController). L-772 : son attribut facultatif
+		-- Flat (booléen, Attributes.Flat) = true couche le panneau au sol devant la vitre, face du dessus en haut, haut du
+		-- texte vers la vitre ; le LookVector du point pointe vers la rue ; BB_StoreInfo se cache pour ce magasin.
 		{
 			Name = "ReqSignPoint",
 			Class = "Attachment",
@@ -300,7 +302,7 @@ local Box: ModelSpec = {
 		-- FlapL ni FlapR : ShelfOpen/Logic.lidPlan l'ouvre alors comme un tout, mode Lid), Body (PrimaryPart), Inside, Lid/Ribbon.
 		{ Name = "Body", Optional = true, Note = "colis de zone : PrimaryPart (L-758)" },
 		{ Name = "Inside", Optional = true, Note = "colis de zone : l'intérieur sous le couvercle (L-758)" },
-		{ Name = "Ribbon", Optional = true, Note = "colis de zone : ruban du couvercle, ancien Lid/Tint (L-758)" },
+		{ Name = "Ribbon", Optional = true, Silent = true, Note = "colis de zone : ruban du couvercle, ancien Lid/Tint (L-758) ; L-772 : rien d'écrit s'il manque, 5 colis seulement l'ont" },
 	},
 	-- L-758 (BOX-001) : les 20 colis par zone BOX_Z<n>_<Rareté> (Shared/BoxModel), facultatifs : orange s'il en manque, le
 	-- code retombe sur BOX_<Rareté>. Contrôlés comme les autres BOX_ (même préfixe).
