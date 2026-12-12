@@ -616,6 +616,37 @@ local function give(player: Player, data: Data, reward: Reward): (boolean, strin
 			end
 			local fixed: Rewards.ZoneBoxRule = { ZoneStep = 0, Zone = zone, Rarity = rule.Rarity }
 			rule = fixed
+		elseif rule.Rarity ~= nil then
+			-- Cantin 12/12 (RareBestZone, EpicBestZone : paliers de 45 et 60 min) : rareté fixe dans la zone de référence du
+			-- joueur ; si cette zone n'a pas d'objet tirable de cette rareté (Rare en zone 1, Épique en zones 1 à 3), la rareté
+			-- tirable la plus proche en dessous (sinon le colis échouerait, rien de noté, le palier resterait bloqué).
+			local zone = math.clamp(referenceZone(data), 1, #Zones)
+			local wanted = Rarities.ById[rule.Rarity]
+			local byRarity = Items.ByZone[zone]
+			local chosen: string? = nil
+			if wanted ~= nil and byRarity ~= nil then
+				for index = #Rarities.List, 1, -1 do
+					local candidate = Rarities.List[index]
+					local list = byRarity[candidate.Id]
+					if candidate.Order <= wanted.Order and list ~= nil then
+						for _, item in list do
+							if item.DrawWeight > 0 then
+								chosen = candidate.Id
+								break
+							end
+						end
+					end
+					if chosen ~= nil then
+						break
+					end
+				end
+			end
+			if chosen == nil then
+				warnOnce(`zoneBoxRarity:{tostring(reward.Rule)}:{zone}`, `colis {tostring(reward.Rule)} : aucun objet tirable en zone {zone} à {rule.Rarity} ou en dessous (Config/Items)`)
+				return false, MESSAGES.Unavailable, 0, nil
+			end
+			local fixed: Rewards.ZoneBoxRule = { ZoneStep = 0, Zone = zone, Rarity = chosen }
+			rule = fixed
 		end
 		local itemUid, reason, itemId, gift = UnboxService.GiveZoneBoxItem(player, rule, referenceZone(data)) -- a598 : coupé, bestZone(data)
 		if itemUid == nil or itemId == nil or gift == nil then

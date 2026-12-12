@@ -33,10 +33,12 @@ local v2 = Rewards.PlaytimeV2
 check(v2[1].Reward.Kind == "Cash" and v2[1].Reward.Minutes == 2, "5 min : 2 min de revenus")
 check(v2[2].Reward.Kind == "Cash" and v2[2].Reward.Minutes == 5, "10 min : 5 min de revenus")
 check(v2[3].Reward.Kind == "ZoneBox" and v2[3].Reward.Rule == "BestZone", "15 min : colis de la meilleure zone")
-check(v2[4].Reward.Kind == "ZoneBox" and v2[4].Reward.Rule == "NextZone", "20 min : colis rare de la zone suivante")
-check(v2[5].Reward.Kind == "Boost" and v2[5].Reward.Minutes == 10, "30 min : boost 10 min")
-check(v2[6].Reward.Kind == "Cash" and v2[6].Reward.Minutes == 15, "45 min : 15 min de revenus")
-check(v2[7].Reward.Kind == "ZoneBox" and v2[7].Reward.Rule == "LegendaryAnyZone", "60 min : Légendaire de n'importe quelle zone")
+check(v2[4].Reward.Kind == "Boost" and v2[4].Reward.Minutes == 10, "20 min : x2 cash pendant 10 min (page de Clément)")
+check(v2[5].Reward.Kind == "Cash" and v2[5].Reward.Minutes == 25, "30 min : 25 min de revenus")
+check(v2[6].Reward.Kind == "ZoneBox" and v2[6].Reward.Rule == "RareBestZone", "45 min : colis Rare de la zone du joueur")
+check(v2[7].Reward.Kind == "ZoneBox" and v2[7].Reward.Rule == "EpicBestZone", "60 min : colis Épique de la zone du joueur")
+check(Rewards.ZoneBox.RareBestZone.Rarity == "Rare" and Rewards.ZoneBox.RareBestZone.AnyZone == nil and Rewards.ZoneBox.EpicBestZone.Rarity == "Epic" and Rewards.ZoneBox.EpicBestZone.AnyZone == nil, "règles RareBestZone et EpicBestZone : rareté fixe, pas AnyZone")
+check(Rewards.Texts.ZoneBox.RareBestZone == "Rare box" and Rewards.Texts.ZoneBox.EpicBestZone == "Epic box", "textes « Rare box » et « Epic box »")
 if ON then
 	check(Rewards.Playtime == Rewards.PlaytimeV2, "allumé : Playtime est PlaytimeV2")
 else
@@ -47,6 +49,11 @@ else
 end
 
 local cashMin = Rewards.MinCashPerMinute
+-- Attendus écrits en dur, selon le catalogue actif du banc (v2 : zone 1 = Commun ; zone 2 = Commun, Peu commun ; v3 : zone 1
+-- = Commun, Peu commun ; zone 2 = + Rare) ; zone 3 = Commun à Rare ; zone 4 = jusqu'à Épique ; Épique seulement dès la zone 4.
+local V3 = sharedModule("Config/Rarities").CatalogV3 == true
+local ZONE1 = if V3 then "Uncommon" else "Common" -- repli de Rare et d'Épique en zone 1
+local ZONE2 = if V3 then "Rare" else "Uncommon" -- repli de Rare et d'Épique en zone 2
 local function claimed(p)
 	return table.concat(stateOf(p).PlayClaimed, ",")
 end
@@ -81,20 +88,25 @@ if SCENARIO == "on" then
 	keys = itemKeys(ada)
 	claimPlay(ada, 20)
 	local g20 = giftsSince(ada, keys)
-	check(#g20 == 1 and claimed(ada) == "5,10,15,20", "20 min : un objet (colis de la zone suivante)")
-	check(g20[1] and g15[1] and g20[1].entry.Zone >= g15[1].entry.Zone, "20 min : zone au moins égale à celle du 15 min")
+	check(#g20 == 0 and claimed(ada) == "5,10,15,20" and near(ada:GetAttribute("CashBoostEndsAt") or 0, serverTime() + 600, 1.5), "20 min : aucun objet, boost x2 jusqu'à maintenant + 10 min")
 	addPlay(ada, 600)
-	claimPlay(ada, 30)
-	check(near(ada:GetAttribute("CashBoostEndsAt") or 0, serverTime() + 600, 1.5), "30 min : boost jusqu'à maintenant + 10 min")
 	cash = dataOf(ada).Cash
+	keys = itemKeys(ada)
+	claimPlay(ada, 30)
+	check(dataOf(ada).Cash == cash + 25 * cashMin and #giftsSince(ada, keys) == 0, `30 min : 25 min de revenus, +{25 * cashMin} $ ({dataOf(ada).Cash - cash}), aucun objet`)
 	addPlay(ada, 900)
+	cash = dataOf(ada).Cash
+	keys = itemKeys(ada)
 	claimPlay(ada, 45)
-	check(dataOf(ada).Cash == cash + 15 * cashMin, `45 min : 15 min de revenus, +{15 * cashMin} $ ({dataOf(ada).Cash - cash})`)
+	local g45 = giftsSince(ada, keys)
+	check(dataOf(ada).Cash == cash and #g45 == 1 and claimed(ada) == "5,10,15,20,30,45", "45 min : un objet, pas d'argent")
+	-- zone 1 : pas de Rare (Rarities.ZoneOdds[1] : Commun et Peu commun) : repli sur la plus proche en dessous
+	check(g45[1] and g45[1].entry.Zone == 1 and rarityOf(g45[1].entry) == ZONE1, `45 min, joueur de zone 1 : repli {ZONE1} de la zone 1 ({g45[1] and g45[1].entry.Id}, zone {g45[1] and g45[1].entry.Zone})`)
 	addPlay(ada, 900)
 	keys = itemKeys(ada)
 	claimPlay(ada, 60)
 	local g60 = giftsSince(ada, keys)
-	check(#g60 == 1 and rarityOf(g60[1].entry) == "Legendary", `60 min : un objet Légendaire ({g60[1] and g60[1].entry.Id})`)
+	check(#g60 == 1 and g60[1].entry.Zone == 1 and rarityOf(g60[1].entry) == ZONE1, `60 min, joueur de zone 1 : repli {ZONE1} de la zone 1 ({g60[1] and g60[1].entry.Id})`)
 	check(claimed(ada) == "5,10,15,20,30,45,60", "7 paliers réclamés")
 	check(#eventsOf(ada, "RewardClaim") == 7, "7 événements RewardClaim")
 	-- tout redemandé : rien ne bouge
@@ -138,18 +150,51 @@ if SCENARIO == "on" then
 	check(dataOf(old).Rewards.Playtime.Claimed["5"] == 111 and dataOf(old).Rewards.Playtime.Claimed["60"] == 114, "dates des anciens paliers inchangées")
 	claimPlay(old, 10)
 	check(dataOf(old).Cash == cash + 5 * cashMin, "10 min (nouveau) : donné à qui a déjà les anciens")
+	keys = itemKeys(old)
 	claimPlay(old, 45)
-	check(dataOf(old).Cash == cash + 20 * cashMin, "45 min (nouveau) : donné")
+	check(dataOf(old).Cash == cash + 5 * cashMin and #giftsSince(old, keys) == 1, "45 min (nouveau) : un objet, pas d'argent")
 	keys = itemKeys(old)
 	claimPlay(old, 20)
-	check(#giftsSince(old, keys) == 1, "20 min (nouveau) : un objet")
+	local boostEnds = old:GetAttribute("CashBoostEndsAt")
+	check(#giftsSince(old, keys) == 0 and boostEnds ~= nil and near(boostEnds, serverTime() + 600, 1.5), "20 min (nouveau) : boost x2 10 min, aucun objet")
 	check(claimed(old) == "5,10,15,20,30,45,60", "7 paliers vus pris")
 	cash = dataOf(old).Cash
 	keys = itemKeys(old)
 	for _, m in { 10, 20, 45 } do
 		claimPlay(old, m)
 	end
-	check(dataOf(old).Cash == cash and #giftsSince(old, keys) == 0, "10, 20, 45 redemandés : rien de plus")
+	check(dataOf(old).Cash == cash and #giftsSince(old, keys) == 0 and old:GetAttribute("CashBoostEndsAt") == boostEnds, "10, 20, 45 redemandés : rien de plus (ni argent, ni objet, boost inchangé)")
+
+	section("45 et 60 min : un objet Rare puis Épique de la zone de référence du joueur, jamais d'une autre zone")
+	-- Attendus : voir ZONE1 et ZONE2 plus haut ; zone 2, rien au-dessus de Rare, même pour 60 min.
+	local cases = {
+		{ ref = 2, r45 = ZONE2, r60 = ZONE2 },
+		{ ref = 3, r45 = "Rare", r60 = "Rare" },
+		{ ref = 4, r45 = "Rare", r60 = "Epic" },
+		{ ref = 6, r45 = "Rare", r60 = "Epic" },
+	}
+	for _, case in cases do
+		for round = 1, 3 do
+			local d = newProfile8()
+			d.BestHeistZone = case.ref
+			d.Rewards.Playtime = { Day = RewardService.GetDay(), Seconds = 4000, Claimed = {} }
+			local pl = join(`Ref{case.ref}x{round}`, d, 80 + case.ref)
+			advance(1.5)
+			keys = itemKeys(pl)
+			claimPlay(pl, 45)
+			local a = giftsSince(pl, keys)
+			check(#a == 1 and a[1].entry.Zone == case.ref and rarityOf(a[1].entry) == case.r45, `zone {case.ref}, 45 min : {case.r45} de la zone {case.ref} ({a[1] and a[1].entry.Id}, zone {a[1] and a[1].entry.Zone})`)
+			keys = itemKeys(pl)
+			claimPlay(pl, 60)
+			local b = giftsSince(pl, keys)
+			check(#b == 1 and b[1].entry.Zone == case.ref and rarityOf(b[1].entry) == case.r60, `zone {case.ref}, 60 min : {case.r60} de la zone {case.ref} ({b[1] and b[1].entry.Id}, zone {b[1] and b[1].entry.Zone})`)
+			check(claimed(pl) == "45,60", "45 et 60 notés")
+			keys = itemKeys(pl)
+			claimPlay(pl, 45)
+			claimPlay(pl, 60)
+			check(#giftsSince(pl, keys) == 0, "45 et 60 redemandés : rien de plus")
+		end
+	end
 
 	section("coupure de l'interrupteur après réclamation : la clé d'un palier neuf reste sans effet")
 	check(dataOf(old).Rewards.Playtime.Claimed["10"] ~= nil, "Claimed[« 10 »] noté dans le profil (clé = minutes)")
@@ -169,7 +214,7 @@ if SCENARIO == "on" then
 	keys = itemKeys(f)
 	claimPlay(f, 60)
 	local gf = giftsSince(f, keys)
-	check(#gf == 1 and rarityOf(gf[1].entry) == "Legendary" and claimed(f) == "60", "une place libérée : Légendaire donné et noté")
+	check(#gf == 1 and rarityOf(gf[1].entry) == ZONE1 and gf[1].entry.Zone == 1 and claimed(f) == "60", "une place libérée : colis donné (zone 1, repli) et noté")
 elseif not ON then
 	section("coupé : les 4 paliers d'avant, 10, 20 et 45 min inconnus")
 	local ada = join("Ada", newProfile8(), 50)
