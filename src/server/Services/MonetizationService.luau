@@ -1535,6 +1535,10 @@ function MonetizationService.SleepGuards.problem(): string?
 	if sleep == nil or sleep.Config == nil then
 		return "Guard/Sleep absent"
 	end
+	if not sleep.Bound() then
+		-- Relecture du 13/12 : GuardService.Start n'a pas lié Guard/Sleep (planté avant) : l'effet ne serait que partiel.
+		return "Guard/Sleep pas lié à GuardService (GuardService.Start)"
+	end
 	return nil -- Cantin 13/12 : aucune recharge, un rachat est toujours livré
 end
 

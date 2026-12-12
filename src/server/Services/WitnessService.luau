@@ -342,6 +342,14 @@ local DISABLED_STATES = {
 local IS_STUDIO = RunService:IsStudio()
 
 local WitnessService = {}
+-- Cantin 13/12 (Guard/Sleep, boost Sleeping Guards) : police endormie ? Lu par dispatch et update (appel tenu ouvert, police
+-- partie au réveil). Champ et non locale ; GuardService sans IsAsleep (bancs plus anciens) : jamais endormie, comme avant.
+WitnessService.GuardsAsleep = function(): boolean
+	local ok, asleep = pcall(function(): any
+		return (GuardService :: any).IsAsleep()
+	end)
+	return ok and asleep == true
+end
 
 local witnesses: { WitnessNpc } = {}
 local byStore: { [Model]: { WitnessNpc } } = {}
@@ -1410,6 +1418,7 @@ local function launchPolice(w: WitnessNpc, store: Model, now: number): { PoliceC
 				Tired = true,
 				GiveUpReason = "poursuite trop longue",
 				SendHome = sendHome, -- L-118 point 3 : attrapé, renvoyé à la base
+				Police = true, -- Cantin 13/12 (Guard/Sleep) : endormi par le boost Sleeping Guards
 			})
 			if model then
 				local entry: PoliceChase = { Player = player, Police = model }
@@ -1432,6 +1441,11 @@ end
 -- La police part : son du téléphone, policier, message aux joueurs vus. Une fois par appel.
 local function dispatch(w: WitnessNpc, now: number)
 	if w.state ~= "Call" or w.dispatched then
+		return
+	end
+	-- Cantin 13/12 (boost Sleeping Guards) : police endormie : l'appel reste en cours (pas « parti »), elle part au réveil
+	-- (marqueur Call suivant, ou CallMarkerMaxWait dans update, qui tient l'appel ouvert pendant le sommeil).
+	if WitnessService.GuardsAsleep() then
 		return
 	end
 	w.dispatched = true
@@ -1740,7 +1754,8 @@ local function update(w: WitnessNpc, now: number)
 		if not w.dispatched and now - w.callStartedAt >= Witness.CallMarkerMaxWait then
 			dispatch(w, now) -- pas de marqueur Call (animation pas livrée ou pas encore chargée)
 		end
-		if now - w.callStartedAt >= Witness.CallDuration then
+		-- Cantin 13/12 : police endormie (Sleeping Guards), appel pas encore parti : il continue d'appeler jusqu'au réveil.
+		if now - w.callStartedAt >= Witness.CallDuration and (w.dispatched or not WitnessService.GuardsAsleep()) then
 			if not w.dispatched then
 				dispatch(w, now)
 			end

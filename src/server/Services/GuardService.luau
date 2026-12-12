@@ -275,6 +275,7 @@
 --   GuardService.GetLinkedGuard(payload) -> Model?   a114 : le vigile lié à cet objet (NPCItem), s'il est en jeu
 --   GuardService.IsChased(player) -> boolean
 --   GuardService.IsStunned(player) -> boolean   étourdi par une capture (vigile, police, conducteur, nuit) ; a113, pour a411
+--   GuardService.IsAsleep() -> boolean          Cantin 13/12 : vigiles et policiers endormis (Guard/Sleep), pour WitnessService
 --   GuardService.GetGuard(player) -> Model?    le vigile qui poursuit ce joueur
 --   GuardService.GetReturningGuards(store) -> { BasePart }
 --       HumanoidRootPart des vigiles de jour de ce magasin (Model) qui rentrent vers sa réserve, à
@@ -424,6 +425,9 @@ export type DriverChase = {
 	GiveUpReason: string?, -- pour la sortie, quand Keeps devient faux
 	-- Policier (L-118 point 3) : renvoie le joueur attrapé à la base, Night.SendHomeDelay s après le coup.
 	SendHome: ((player: Player) -> boolean)?,
+	-- Cantin 13/12 (Guard/Sleep) : true pour un policier (WitnessService) : endormi par le boost Sleeping Guards, pas envoyé
+	-- pendant le sommeil ; absent : conducteur du camion, jamais endormi.
+	Police: boolean?,
 }
 
 -- Règles de la nuit, données par NightCycleService à StartNightPatrol.
@@ -6556,6 +6560,12 @@ function GuardService.ChaseIntruder(player: Player, store: Model): boolean
 	return chasedBy[player] ~= nil
 end
 
+-- Cantin 13/12 (Guard/Sleep) : vigiles et policiers endormis par le boost Sleeping Guards (WitnessService : le témoin
+-- garde son appel et la police part au réveil).
+function GuardService.IsAsleep(): boolean
+	return GuardService._Sleep ~= nil and GuardService._Sleep.Asleep()
+end
+
 function GuardService.StartDriverChase(chase: DriverChase): Model?
 	if GuardService._Sleep and GuardService._Sleep.RefusesDriver(chase) then
 		log(`policier pour {chase.Target.Name} pas envoyé : endormi (Sleeping Guards)`)
@@ -8239,7 +8249,8 @@ function GuardService.Start()
 		GuardService._ShutterPass.Start() -- a599 : rideau et porte traversés par les vigiles (GuardThroughShutter)
 	end
 	if GuardService._Sleep then
-		GuardService._Sleep.Bind(GuardService, giveUp, stop) -- Cantin 13/12 : abandon et arrêt des vigiles endormis
+		-- Cantin 13/12 : abandon, arrêt, et fin d'une capture en cours (retour) des vigiles endormis.
+		GuardService._Sleep.Bind(GuardService, giveUp, stop, releaseFollow, startReturn)
 	end
 	CarryService.OnCarryStarted(onCarryStarted)
 	CarryService.OnCarryEnded(onCarryEnded)

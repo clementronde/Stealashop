@@ -11,6 +11,8 @@ if [ -z "${SORTIE_LOT1_COUPE:-}" ]; then L1="$(cd "$(dirname "$0")" && pwd)"; wh
 #              30 s restantes, pas de vigile ni de policier pour un nouveau vol, réveil 60 s après le rachat
 #   gardeoff   même déroulé sans sommeil (mesure « avant » : capture, vigile pour le 2e vol)
 #   garderonde vigile de ronde figé 60 s, puis il reprend sa ronde
+#   gardecatch achat pendant une capture (Catch) : figé, puis au réveil il rentre et reprend sa ronde (ni objet suivi, ni
+#              départ pour qui le ramasse)
 #   bash run.sh [racine du dépôt] [passes…]      VERBOSE=1 : sortie complète
 set -u
 ME="$(cd "$(dirname "$0")" && pwd)"
@@ -28,7 +30,7 @@ shift || true
 SRC="$ROOT/src"
 LUAU="$HOME/.rokit/bin/luau.exe"
 LABEL="banc sleepguards (boost Robux Sleeping Guards)"
-PASSES="${*:-mon-on mon-off garde gardeoff garderonde}"
+PASSES="${*:-mon-on mon-off garde gardeoff garderonde gardecatch}"
 if ! [ -f "$SRC/server/Services/Guard/Sleep.luau" ] || ! grep -q "SleepGuardsBoost = " "$SRC/shared/Config/Features.luau" 2>/dev/null; then
 	echo "$LABEL : SAUTÉ, pas de Guard/Sleep : 0 vérification(s), 0 échec(s)"
 	exit 0
@@ -97,9 +99,9 @@ for PASS in $PASSES; do
 		} > "$OUT"
 		run "$PASS" "$OUT"
 		;;
-	garde | gardeoff | garderonde)
+	garde | gardeoff | garderonde | gardecatch)
 		COPY="$(copy "$PASS" false)" || { failed=$((failed + 1)); continue; }
-		if [ "$PASS" = "garderonde" ]; then
+		if [ "$PASS" = "garderonde" ] || [ "$PASS" = "gardecatch" ]; then
 			# Vigiles de ronde (Features.GuardDayPatrol, remis à false par coupe.sh : état de main d'avant la sortie).
 			perl -pi -e 's/^(\t)GuardDayPatrol = false,/${1}GuardDayPatrol = true,/' "$COPY/shared/Config/Features.luau"
 			grep -q "^	GuardDayPatrol = true," "$COPY/shared/Config/Features.luau" || { echo "  $PASS : GuardDayPatrol pas posé"; failed=$((failed + 1)); continue; }

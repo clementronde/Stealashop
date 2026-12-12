@@ -10,19 +10,24 @@
 -- pendant le sommeil, et un rachat remet la fin à Duration s depuis ce rachat (pas de cumul). Pendant le sommeil :
 --   - Hold (GuardService.update, chaque image) : une poursuite en cours s'arrête (giveUp, comme un abandon), le vigile
 --     s'arrête net sur place, Run et Walk coupés, et plus rien ne bouge : ni pas, ni repérage, ni jauge, ni capture ;
+--     une capture en cours (Catch) se termine en retour (relecture du 13/12 : ni objet tombé suivi, ni départ pour qui le
+--     ramasse, au réveil il reprend sa ronde) ;
 --     un vigile qui s'efface (Fade) finit de s'effacer. À la fin, il reprend où il en était (ronde, retour), ses
 --     minuteurs décalés du temps dormi, comme le gel de la cinématique d'ouverture (vague 62), sa marche relancée ;
 --   - Blocks (GuardService.spawnGuard, retarget) : aucun vigile ne sort pour un voleur, aucun ne fait demi-tour ;
---   - RefusesDriver (GuardService.StartDriverChase) : aucun policier n'est envoyé (V0) ;
+--   - RefusesDriver (GuardService.StartDriverChase) : aucun policier n'est envoyé ; le témoin qui appelle garde son appel
+--     en cours et la police part à son réveil (WitnessService, GuardService.IsAsleep) ;
 --   - Blocks (GuardService.IsInGuardLight) : la lampe n'éclaire personne.
--- Les conducteurs du camion (StartDriverChase sans SendHome) ne dorment pas (V0 : ni vigiles ni policiers).
+-- Policier : poursuite de StartDriverChase marquée Police = true (WitnessService). Les conducteurs du camion ne dorment
+-- pas (V0 : ni vigiles ni policiers).
 -- Attribut du Workspace : EndsAtAttribute (GuardsSleepEndsAt, heure serveur de fin du sommeil ; aucun « Zzz » n'existe
 -- pour un vigile : rien ne le lit encore). Aucune recharge posée (SleepCooldownEndsAt jamais écrit : le bouton du HUD
 -- reste cliquable). État perdu si le serveur s'arrête (V0).
 --
 -- API :
 --   Sleep.Config -> Boost?                         l'entrée SleepGuards de Config/Boosts (nil : absente)
---   Sleep.Bind(service, giveUp, stop)              GuardService.Start : ses fonctions d'abandon et d'arrêt
+--   Sleep.Bind(service, giveUp, stop, releaseFollow, startReturn)   GuardService.Start : ses fonctions
+--   Sleep.Bound() -> boolean                       liées (sinon MonetizationService refuse le reçu, NotProcessedYet)
 --   Sleep.Asleep(now?) -> boolean                  sommeil en cours (now : os.clock)
 --   Sleep.Start() -> (boolean, string)             endort tout, ou remet la fin à Duration s (rachat) ; false seulement
 --                                                  sans Config (entrée absente, Duration illisible)
@@ -59,6 +64,8 @@ local state = {
 	service = nil :: any,
 	giveUp = nil :: ((any, string) -> ())?,
 	stop = nil :: ((any) -> ())?,
+	releaseFollow = nil :: ((any) -> ())?,
+	startReturn = nil :: ((any, number) -> ())?,
 }
 -- [guard] = { at = os.clock de l'endormissement, gaits = { [nom] = vitesse de lecture } }
 local frozen: { [any]: any } = setmetatable({}, { __mode = "k" }) :: any
@@ -67,10 +74,18 @@ local function positive(value: any): number
 	return if type(value) == "number" and value == value and value > 0 and value < math.huge then value else 0
 end
 
-function Sleep.Bind(service: any, giveUp: (any, string) -> (), stop: (any) -> ())
+function Sleep.Bind(service: any, giveUp: (any, string) -> (), stop: (any) -> (), releaseFollow: (any) -> (), startReturn: (any, number) -> ())
 	state.service = service
 	state.giveUp = giveUp
 	state.stop = stop
+	state.releaseFollow = releaseFollow
+	state.startReturn = startReturn
+end
+
+-- Relecture du 13/12 : GuardService.Start a lié ses fonctions (sinon un sommeil n'aurait qu'une partie de son effet :
+-- MonetizationService refuse alors le reçu).
+function Sleep.Bound(): boolean
+	return state.giveUp ~= nil and state.stop ~= nil and state.releaseFollow ~= nil and state.startReturn ~= nil
 end
 
 function Sleep.Asleep(now: number?): boolean
@@ -96,13 +111,17 @@ function Sleep.Start(): (boolean, string)
 	return true, `vigiles et policiers endormis {duration} s{if again then ` (rachat : fin remise à {duration} s d'ici)` else ""}`
 end
 
+-- Policier : poursuite de StartDriverChase marquée Police (WitnessService) ; le conducteur du camion ne l'est pas.
+local function isPolice(chase: any): boolean
+	return type(chase) == "table" and chase.Police == true
+end
+
 function Sleep.Affects(guard: any): boolean
 	local kind = guard.kind
 	if kind == "Day" or kind == "Night" then
 		return true
 	end
-	local driver = guard.driver
-	return kind == "Driver" and driver ~= nil and driver.SendHome ~= nil -- policier (WitnessService), pas le camion
+	return kind == "Driver" and isPolice(guard.driver)
 end
 
 function Sleep.Blocks(guard: any?): boolean
@@ -110,29 +129,42 @@ function Sleep.Blocks(guard: any?): boolean
 end
 
 function Sleep.RefusesDriver(chase: any): boolean
-	return Sleep.Asleep() and type(chase) == "table" and chase.SendHome ~= nil
+	return Sleep.Asleep() and isPolice(chase)
 end
 
--- L'endormissement : poursuite abandonnée, arrêt net, inspection et repérage oubliés, allures coupées (gardées pour le réveil).
-local function fallAsleep(guard: any, now: number)
-	local giveUp, stop = state.giveUp :: (any, string) -> (), state.stop :: (any) -> ()
-	if PURSUIT[guard.state] then
-		giveUp(guard, REASON)
-	end
-	local gaits = {}
+-- Arrêt net : allures coupées (vitesse de lecture gardée dans `gaits` si donné, pour le réveil), élan à l'horizontale coupé.
+local function halt(guard: any, gaits: { [string]: number }?)
 	for _, name in GAITS do
 		if guard.anims:IsPlaying(name) then
-			local track: any = guard.anims:GetTrack(name)
-			local speed = if track ~= nil then track.Speed else nil
-			gaits[name] = if type(speed) == "number" and speed > 0 then speed else 1
+			if gaits then
+				local track: any = guard.anims:GetTrack(name)
+				local speed = if track ~= nil then track.Speed else nil
+				gaits[name] = if type(speed) == "number" and speed > 0 then speed else 1
+			end
 			guard.anims:Stop(name)
 		end
 	end
-	frozen[guard] = { at = now, gaits = gaits }
 	local root = guard.root
 	local velocity = root.AssemblyLinearVelocity
-	root.AssemblyLinearVelocity = Vector3.new(0, velocity.Y, 0)
-	stop(guard)
+	root.AssemblyLinearVelocity = Vector3.new(0, velocity.Y, 0);
+	(state.stop :: (any) -> ())(guard)
+end
+
+-- L'endormissement : poursuite abandonnée, capture en cours finie (il rentrera, sans suivre l'objet ni repartir pour qui
+-- le ramasse), arrêt net, inspection et repérage oubliés, allures coupées (gardées pour le réveil).
+local function fallAsleep(guard: any, now: number)
+	if PURSUIT[guard.state] then
+		(state.giveUp :: (any, string) -> ())(guard, REASON)
+	elseif guard.state == "Catch" then
+		-- Relecture du 13/12 (règle de Cantin : au réveil il reprend sa ronde) : sans ça, la fin de Catch le relance sur
+		-- celui qui a ramassé l'objet (retargetLinked) ou vers l'objet tombé (followAfterCatch).
+		(state.releaseFollow :: (any) -> ())(guard)
+		guard.thrown = nil;
+		(state.startReturn :: (any, number) -> ())(guard, now)
+	end
+	local gaits = {}
+	halt(guard, gaits)
+	frozen[guard] = { at = now, gaits = gaits }
 	local service = state.service
 	for _, reset in { service._NoticeReset, service._InspectReset } do
 		if type(reset) == "function" then
@@ -178,7 +210,7 @@ local function wakeUp(guard: any, rec: any, now: number)
 end
 
 function Sleep.Hold(guard: any, now: number): boolean
-	if state.giveUp == nil or not Sleep.Affects(guard) then
+	if not Sleep.Bound() or not Sleep.Affects(guard) then
 		return false
 	end
 	local rec = frozen[guard]
@@ -189,7 +221,8 @@ function Sleep.Hold(guard: any, now: number): boolean
 		if rec == nil then
 			fallAsleep(guard, now)
 		elseif PURSUIT[guard.state] then
-			state.giveUp(guard, REASON) -- remis en poursuite par un autre chemin : abandonnée aussi
+			(state.giveUp :: (any, string) -> ())(guard, REASON) -- remis en poursuite par un autre chemin : abandonnée aussi
+			halt(guard, nil) -- relecture du 13/12 : et arrêté net (pas de Walk sur place)
 		end
 		return true
 	end

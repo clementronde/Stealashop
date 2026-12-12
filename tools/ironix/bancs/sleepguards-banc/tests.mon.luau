@@ -74,6 +74,22 @@ local bob = join("Bob", newProfile8(), 82)
 advance(3)
 
 if ON then
+	---------------------------------------------------------------- 0b. Guard/Sleep pas lié
+	-- Régression attrapée (relecture du 13/12) : GuardService.Start planté avant Sleep.Bind : reçu accepté (payé) pour un
+	-- sommeil qui n'arrête aucun vigile.
+	section("0b pas lié à GuardService")
+	check(Sleep.Bound() == false, "ce banc n'a pas de GuardService : Guard/Sleep pas lié")
+	local r0 = decision(receipt(ann, ID, "SG-0"))
+	check(r0 == "NotProcessedYet", `reçu SG-0 pas lié : NotProcessedYet ({r0})`)
+	check(not Sleep.Asleep() and savedWith("SG-0") == nil and dataOf(ann).Purchases["SG-0"] == nil, "rien donné, rien noté")
+	local pending0 = dataOf(ann).PendingGrants
+	check(pending0 == nil or pending0["SG-0"] == nil, "aucune dette PendingGrants")
+	check(announces(bob, "put the guards to sleep!") == 0, "aucune annonce")
+	-- Lié comme GuardService.Start le fait (fonctions sans effet : ce banc n'a pas de vigile).
+	local noop = function() end
+	Sleep.Bind({}, noop, noop, noop, noop)
+	check(Sleep.Bound() == true, "lié")
+
 	---------------------------------------------------------------- 1. achat
 	-- Régressions attrapées : reçu accepté sans endormir ; sommeil sans reçu noté (payé deux fois au rappel) ; fin du sommeil
 	-- absente ou fausse ; recharge posée ; annonce manquante chez un autre joueur ; argent donné par erreur.

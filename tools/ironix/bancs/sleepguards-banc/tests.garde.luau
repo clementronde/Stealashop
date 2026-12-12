@@ -6,6 +6,7 @@
 --                vigile, aucun policier ; réveil 60 s après le rachat, il repart (marche) sans reprendre la poursuite
 --   gardeoff     même déroulé sans sommeil (mesure « avant ») : voleur arrêté attrapé, vigile pour le 2e vol
 --   garderonde   vigile de ronde (Features.GuardDayPatrol allumé par run.sh) : figé 60 s, puis il reprend sa ronde
+--   gardecatch   achat pendant une capture : au réveil il rentre et reprend sa ronde (relecture du 13/12)
 -- Attendus écrits en littéraux (60 s, rachat à 30 s, distances), jamais recalculés par Guard/Sleep.
 -- Revue pr-test-analyzer : chaque contrôle dit la régression qu'il attrape.
 local SG = A193_SCENARIO
@@ -16,11 +17,12 @@ check(Sleep ~= nil and type(Sleep.Hold) == "function", "G0 Guard/Sleep chargé p
 check(Sleep ~= nil and Sleep.Config ~= nil and Sleep.Config.Duration == 60 and (Sleep.Config.Cooldown or 0) == 0 and Sleep.Config.CooldownAttribute == nil,
 	"G0 Config/Boosts.SleepGuards : 60 s de sommeil, aucune recharge")
 check(Sleep ~= nil and Sleep.Affects({ kind = "Day" }) and Sleep.Affects({ kind = "Night" })
-	and Sleep.Affects({ kind = "Driver", driver = { SendHome = function() end } })
-	and not Sleep.Affects({ kind = "Driver", driver = {} }),
+	and Sleep.Affects({ kind = "Driver", driver = { Police = true } })
+	and not Sleep.Affects({ kind = "Driver", driver = { SendHome = function() end } }),
 	"G0 concernés : vigile de jour, de nuit, policier ; pas le conducteur du camion")
 check(Sleep ~= nil and not Sleep.Asleep() and not Sleep.Blocks(),
 	"G0 au départ : personne ne dort (régression : vigiles endormis sans achat)")
+check(Sleep ~= nil and Sleep.Bound() == true, "G0 lié par GuardService.Start (sinon le reçu est refusé)")
 
 local function displacement(model, seconds)
 	local root = model:FindFirstChild("HumanoidRootPart")
@@ -80,9 +82,24 @@ if SG == "garde" or SG == "gardeoff" then
 			local P2, model2 = start249(speedFor(30))
 			check(model2 == nil and not Guard.IsChased(P2), "G11 vol pendant le sommeil : aucun vigile ne sort (régression : spawnGuard non bloqué)")
 			check(Carry.IsCarrying(P2), "G12 le 2e voleur porte son objet (le vol lui-même marche)")
-			-- Un policier demandé pendant le sommeil (WitnessService) n'est pas envoyé.
-			local police = Guard.StartDriverChase({ Target = P2, SendHome = function() return true end })
-			check(police == nil, "G13 policier demandé pendant le sommeil : pas envoyé")
+			-- Un policier demandé pendant le sommeil (WitnessService : Police = true) est refusé avant sa création : la sonde note
+			-- chaque champ lu en dehors de Target et Police (spawnDriver lirait Template, Spawn…).
+			local probeRead = {}
+			local function probe()
+				return setmetatable({ Target = P2, Police = true }, {
+					__index = function(_, k)
+						probeRead[k] = true
+						return nil
+					end,
+				})
+			end
+			local police = Guard.StartDriverChase(probe())
+			local readNames = {}
+			for k in probeRead do
+				table.insert(readNames, tostring(k))
+			end
+			check(police == nil and #readNames == 0, "G13 policier demandé pendant le sommeil : refusé avant sa création (champs lus : " .. table.concat(readNames, ", ") .. ")")
+			check(Guard.IsAsleep() == true, "G13b GuardService.IsAsleep vrai (le témoin garde son appel)")
 			check(Sleep.Blocks() and Sleep.Asleep(), "G14 toujours endormis à " .. fmt(now() - startedAt) .. " s")
 			-- 61 s après le 1er achat : sans rachat ils seraient réveillés ; ici toujours endormis, le vigile toujours sur place.
 			local rootG = model:FindFirstChild("HumanoidRootPart")
@@ -100,6 +117,11 @@ if SG == "garde" or SG == "gardeoff" then
 				advance(FRAME)
 			end
 			check(not Sleep.Asleep() and not Sleep.Blocks(), "G17 réveillés 61 s après le rachat")
+			check(Guard.IsAsleep() == false, "G17b GuardService.IsAsleep faux au réveil")
+			-- Témoin de la sonde : réveillés, la même demande va jusqu'à la création du policier (elle lit le reste de la poursuite).
+			table.clear(probeRead)
+			Guard.StartDriverChase(probe())
+			check(next(probeRead) ~= nil, "G17c réveillés : la demande de policier n'est plus refusée d'office (la sonde voit la création)")
 			check(model.Parent ~= nil, "G18a toujours en jeu au réveil (loin de sa réserve, il n'a pas pu rentrer en dormant)")
 			if model.Parent ~= nil then
 				local moved = displacement(model, 6)
@@ -116,6 +138,95 @@ if SG == "garde" or SG == "gardeoff" then
 			advance(10)
 			local P2, model2 = start249(speedFor(30))
 			check(model2 ~= nil, "G11 sans sommeil : un vigile sort pour le 2e vol (mesure « avant »)")
+		end
+	end
+end
+
+if SG == "gardecatch" then
+	-- Relecture du 13/12 : achat pendant la capture (état Catch) : au réveil, il ne suit pas l'objet tombé ni ne repart pour
+	-- qui le ramasse ; il rentre et reprend sa ronde (Features.GuardDayPatrol allumé par run.sh : c'est le vigile de ronde
+	-- du 1er magasin qui part).
+	advance(3)
+	local P, model = start249(speedFor(30))
+	check(model ~= nil, "C1 braquage du 1er magasin, un vigile poursuit le voleur")
+	if model then
+		local root = model:FindFirstChild("HumanoidRootPart")
+		local center = STORE_A:FindFirstChild("Bounds").Position
+		advance(3)
+		local payload = Carry.GetPayload(P)
+		stop(P)
+		local rec = follow249(P, model, 14)
+		check(rec.caught ~= nil, "C2 voleur arrêté : attrapé (le vigile est en Catch)")
+		if rec.caught then
+			local startedAt = now()
+			check(Sleep.Start() == true, "C3 achat pendant la capture")
+			local catchSpot = root.Position
+			local homeAtSleep = horizontal(catchSpot, center)
+			-- Un 2e joueur ramasse l'objet tombé pendant le sommeil (dans la rue), 1 s après l'achat : sans le correctif, le vigile
+			-- lié, resté en Catch, repartirait pour lui à la fin de Catch (retargetLinked).
+			advance(1)
+			local dropId = if payload then Carry.DropIdOf(payload) else nil
+			check(dropId ~= nil, "C5b l'objet est tombé au sol à la capture")
+			local P2 = nil
+			if dropId then
+				local _, dropAt = Carry.GetDrop(dropId)
+				P2 = thief(speedFor(30))
+				rootOf(P2).CFrame = CFrame.new((dropAt or catchSpot) + Vector3.new(2, 0, 0))
+				advance(0.5)
+				check(Carry.PickUpDrop(P2, dropId) == true and Carry.IsCarrying(P2), "C5c un 2e joueur ramasse l'objet pendant le sommeil")
+				stop(P2)
+				advance(1)
+				check(not Guard.IsChased(P2), "C5d endormi : personne ne part pour lui")
+			end
+			local maxD = displacement(model, 20)
+			check(maxD < 1.5, "C4 endormi juste après la capture : il ne bouge plus (" .. fmt(maxD) .. " studs)")
+			check(not Guard.IsChased(P), "C5 personne n'est poursuivi")
+			while now() - startedAt < 61 do
+				advance(FRAME)
+			end
+			check(not Sleep.Asleep(), "C6 réveillés à 61 s")
+			local chased = false
+			local t0 = now()
+			while now() - t0 < 8 and model.Parent ~= nil do
+				advance(FRAME)
+				chased = chased or chaserOf(P) == model
+				chased = chased or (P2 ~= nil and chaserOf(P2) == model)
+			end
+			local homeNow = horizontal(root.Position, center)
+			print(string.format("  mesure %s : à la capture %.1f studs du magasin, 8 s après le réveil %.1f (déplacé de %.1f depuis la capture)",
+				SG, homeAtSleep, homeNow, horizontal(root.Position, catchSpot)))
+			check(not chased, "C7 au réveil, il ne repart après personne")
+			check(homeNow < homeAtSleep - 10, "C8 au réveil, il rentre vers son magasin (" .. fmt(homeAtSleep) .. " → " .. fmt(homeNow) .. " studs ; régression : il garde l'objet tombé)")
+			-- Ronde du magasin reprise : lui, revenu à temps, ou, retour de plus de 20 s (règle d'avant : « retour trop long »,
+			-- il s'efface), le vigile de ronde reposé dans le magasin.
+			local box = STORE_A:FindFirstChild("Bounds")
+			local function patrolInStore(): boolean
+				local active = Workspace:FindFirstChild("ActiveGuards")
+				for _, m in (if active then active:GetChildren() else {}) do
+					local r = m:FindFirstChild("HumanoidRootPart")
+					if r and m:GetAttribute("GuardPatrol") == true then
+						local p = box.CFrame:Inverse() * r.Position
+						if math.abs(p.X) <= box.Size.X / 2 + 0.5 and math.abs(p.Z) <= box.Size.Z / 2 + 0.5 then
+							return true
+						end
+					end
+				end
+				return false
+			end
+			local back = nil
+			t0 = now()
+			while now() - t0 < 40 do
+				advance(FRAME)
+				chased = chased or (model.Parent ~= nil and chaserOf(P) == model)
+				chased = chased or (P2 ~= nil and model.Parent ~= nil and chaserOf(P2) == model)
+				if patrolInStore() then
+					back = now() - t0
+					break
+				end
+			end
+			print(string.format("  mesure %s : ronde du magasin reprise %s s plus tard, vigile %s", SG, fmt(back), if model.Parent then "rentré" else "effacé (retour trop long)"))
+			check(back ~= nil, "C9 la ronde du magasin reprend (" .. fmt(back) .. " s après)")
+			check(not chased, "C10 jusque-là, il n'est reparti après personne")
 		end
 	end
 end
