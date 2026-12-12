@@ -2,7 +2,10 @@
 # Suite complète en deux phases (décisions de Cantin du 05/12 soir et du 06/12) : a171 est lancé une seule fois par suite,
 # par la vraie entrée du lanceur, dans une phase réservée où les autres bancs sont finis ; ses 23 scénarios restent en
 # série. Ne modifie ni bancs.sh, ni recu.pl, ni le lanceur.
-#   bash suite.sh lancer [--repo D] [--jobs N] [--relancer-a171]
+#   bash suite.sh lancer [--repo D] [--jobs N] [--relancer-a171] [--forcer]
+#        refus de démarrer (13/12), sauf --forcer : src du dépôt (contenu réel, bancs.sh arbre) différent d origin/main
+#                  (git fetch tenté), ou plus de luau.exe en cours que de jetons pris (bancs hors jetons : la suite aurait
+#                  des délais) ;
 #        phase 1 : tous les bancs du lanceur sauf a171 (bancs.sh lancer <ids>) ;
 #        phase 2 : a171 seul, délai SUITE_A171_DELAI (1500 s par défaut) ; le créneau est réservé (fichier
 #                  .jetons-bancs/reserve : jeton.sh fait attendre tout autre banc avant de lui donner un jeton), puis
@@ -15,6 +18,9 @@
 #   bash suite.sh verdict <suite> [<a171>]   verdict commun ; sans <a171> : celui de <suite>/a171.txt, sinon un reçu
 #                                            a171 réutilisable (même empreinte)
 #   bash suite.sh empreinte <a171> [<suite>] empreinte d'un lancement d'a171 et comparaison avec ce que lancerait <suite>
+#   bash suite.sh arreter <dossier>          arrête la suite qui a lancé ce dossier (phase 1 ou a171) : suite.sh d abord (sinon
+#                                            il enchaînerait), sa réservation, puis chacun de ses lancements pas finis
+#                                            (bancs.sh arreter) ; un dossier lancé hors suite : bancs.sh arreter seul
 # Verdict commun (écrit aussi dans <suite>/suite-verdict.txt) :
 #   VERT       tous les scénarios du plan complet ont un reçu SUCCES (ou DESACTIVE, raison listée) sur le même arbre src,
 #              a171 compris ;
@@ -205,6 +211,19 @@ s_verdict() {
 	[ "$v" = VERT ]
 }
 
+# Garde de départ d une suite complète (13/12, session a171 du 05/12 : 3 h 37 de suites sans verdict utile) : 0 si src
+# du dépôt = origin/main et aucun luau.exe hors jetons ; raisons sur l erreur sinon.
+s_garde() {
+	local a m nl nj img="${SUITE_IMAGE_LUAU:-luau.exe}" raisons=""
+	timeout 30 git -C "$1" fetch -q origin 2>/dev/null || echo "suite.sh : git fetch origin impossible, comparaison avec l origin/main local" >&2
+	a="$(bash "$s_bancs" arbre "$1")"; m="$(git -C "$1" rev-parse origin/main:src 2>/dev/null || echo '?')"
+	[ "$a" = "$m" ] || raisons+="src de $1 (arbre ${a:0:8}, modifications locales comprises) diffère d origin/main (arbre ${m:0:8}) : une suite ne vaut que pour un code poussé ; "
+	nl="$(tasklist.exe //FI "IMAGENAME eq $img" //NH 2>/dev/null | grep -ci "^$img")"; nj="$(s_jetons_pris)"
+	[ "${nl:-0}" -le "$nj" ] || raisons+="$nl $img en cours pour $nj jeton(s) pris : bancs hors jetons (orphelins d un arrêt ?) ; "
+	[ -z "$raisons" ] && return 0
+	echo "suite.sh : suite refusée : ${raisons% ; } (--forcer pour passer outre)" >&2; return 1
+}
+
 # Phase a171 : réserve le créneau, attend qu'aucun jeton ne soit pris, lance a171 seul, note tout jeton pris par un
 # autre pendant la phase, écrit l'empreinte. <suite> (facultatif) : dossier de la phase 1, noté dans le meta d'a171.
 s_phase_a171() {
@@ -245,11 +264,23 @@ s_phase_a171() {
 s_tmp="$(mktemp -d)"
 trap 'rm -rf "$s_tmp"' EXIT
 s_cmd="${1:-}"; shift || true
-s_repo="$s_depot"; s_jobs=(); s_relancer=0
+s_repo="$s_depot"; s_jobs=(); s_relancer=0; s_forcer=0
 case "$s_cmd" in
 verdict)
 	[ -n "${1:-}" ] || s_die "verdict <dossier de la suite> [<dossier d'a171>]"
 	s_verdict "$1" "${2:-}"; r=$?; rm -rf "$s_tmp"; exit $r
+	;;
+arreter)
+	[ -f "${1:-}/meta.txt" ] || s_die "arreter <dossier d un lancement (phase 1 ou a171)>"
+	si="$(s_meta "${1%/}" suite_id)"; sp="${si%%-*}"
+	if [ -z "$si" ]; then bash "$s_bancs" arreter "${1%/}"; rm -rf "$s_tmp"; exit 0; fi
+	# suite.sh d abord (PID vérifié : toujours un suite.sh), sinon il enchaînerait sur la phase suivante.
+	if grep -q "suite\.sh" "/proc/$sp/cmdline" 2>/dev/null; then kill -9 "$sp" && echo "suite.sh (PID $sp) arrêté"; else echo "suite.sh (PID $sp) déjà fini"; fi
+	[ "$(cat "$s_reserve" 2>/dev/null)" = "$sp" ] && rm -f "$s_reserve" && echo "réservation d a171 levée"
+	for d in $(grep -lx "suite_id: $si" "$s_racine"/*/meta.txt 2>/dev/null); do
+		d="${d%/meta.txt}"; [ -f "$d/fin.txt" ] || bash "$s_bancs" arreter "$d"
+	done
+	rm -rf "$s_tmp"; exit 0
 	;;
 empreinte)
 	[ -d "${1:-}" ] || s_die "empreinte <dossier d'a171> [<dossier de la suite>]"
@@ -265,12 +296,15 @@ a171|lancer)
 			--repo) s_repo="$2"; shift 2 ;;
 			--jobs) s_jobs=(--jobs "$2"); shift 2 ;;
 			--relancer-a171) s_relancer=1; shift ;;
+			--forcer) s_forcer=1; shift ;;
 			*) s_die "option inconnue : $1" ;;
 		esac
 	done
 	;;
-*) sed -n '2,31p' "$0"; exit 2 ;;
+*) sed -n '2,/^set -u$/{/^set -u$/!p}' "$0"; exit 2 ;;
 esac
+# Chaque lancement de cette suite note suite_id (bancs.sh), lu par « arreter ».
+export BANCS_SUITE_ID="$$-$(date +%s)"
 # Fin : dossier temporaire et réservation (si la phase a171 est coupée).
 trap 'rm -rf "$s_tmp"; [ "$(cat "$s_reserve" 2>/dev/null)" = $$ ] && rm -f "$s_reserve"' EXIT
 
@@ -281,6 +315,7 @@ if [ "$s_cmd" = a171 ]; then
 fi
 
 # ---- lancer : phase 1 ----
+if [ "$s_forcer" = 0 ]; then s_garde "$s_repo" || { rm -rf "$s_tmp"; exit 2; }; fi
 s_ids="$(bash "$s_bancs" planifier --tsv 2>/dev/null | awk -F'\t' 'NR > 1 && $2 != "a171" { print $2 }' | sort -u | tr '\n' ' ')"
 [ -n "${SUITE_IDS:-}" ] && s_ids="$SUITE_IDS" # essai du script sur une petite sélection (jamais pour une vraie suite)
 [ -n "$s_ids" ] || s_die "plan vide (bancs.sh planifier --tsv)"

@@ -8,6 +8,7 @@
 #   bash bancs.sh lancer [--repo D] [--jobs N] ids…  lance ces scénarios, dossier .lancements-bancs/<date>-<commit>[-k]/
 #   bash bancs.sh etat <dossier>                    résumé reconstruit depuis le seul dossier (ne modifie rien)
 #   bash bancs.sh arreter <dossier>                 tue l'arbre de processus du lancement, ses luau.exe et ses jetons
+#   bash bancs.sh arbre [dépôt]                     arbre git du contenu réel de src (modifications locales comprises)
 # Le lanceur lu : BANCS_LANCEUR (défaut : run-all-bancs.finale.sh des notes). Il n'est jamais modifié : sa préparation
 # (tout ce qui précède sa boucle, BANCS et filtre ONLY compris) est extraite par extrait.pl et lue en « source ».
 # Chaque banc tourne comme dans le lanceur : jeton.sh timeout <F104_DELAI, 600> bash <script> <argument>, même HOME
@@ -96,6 +97,8 @@ b_arreter() {
 		for p in "${tous[@]}"; do if [ "$p" = "$jp" ] && [ "$p" != "$epargne" ]; then rm -rf "$j"; rendus+="$(basename "$j") "; fi; done
 	done
 	[ -z "$epargne" ] && [ -d "$run/tmp" ] && rm -rf "$run/tmp"
+	# Arrêt à la main : la fin est écrite, le résumé dit « arrêté » (le lancement n est jamais vert).
+	[ -z "$epargne" ] && [ ! -f "$run/fin.txt" ] && echo "arrêté par « arreter » le $(date '+%Y-%m-%d %H:%M:%S')" > "$run/fin.txt"
 	echo "arrêt de $base : $n arbre(s) de processus tué(s) ; luau.exe du lancement tués : ${tues:-aucun} ; jetons rendus : ${rendus:-aucun}"
 }
 
@@ -120,6 +123,10 @@ etat)
 arreter)
 	[ -n "${1:-}" ] && [ -f "$1/meta.txt" ] || b_die "arreter <dossier du lancement>"
 	b_arreter "$1" ""
+	exit 0
+	;;
+arbre)
+	b_arbre_src "${1:-$b_depot_defaut}"
 	exit 0
 	;;
 lancer) ;;
@@ -171,6 +178,7 @@ b_delai="${F104_DELAI:-600}"
 	echo "selection: $b_sel"
 	echo "delai_s: $b_delai"
 	echo "utilisateur: $(git -C "$b_repo" config user.name 2>/dev/null)"
+	[ -n "${BANCS_SUITE_ID:-}" ] && echo "suite_id: $BANCS_SUITE_ID" # lancé par suite.sh (PID-heure) : « suite.sh arreter » arrête aussi la suite
 } > "$b_run/meta.txt"
 if ! b_preparer "$b_run" "$b_repo" "$b_sel"; then
 	echo "ERREUR_INFRA : préparation du plan impossible (voir preparation.out ou la sortie d'erreur)" > "$b_run/fin.txt"
