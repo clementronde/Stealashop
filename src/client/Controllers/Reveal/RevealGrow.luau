@@ -58,6 +58,9 @@ export type Options = {
 	RarityColor: (rarity: string) -> Color3?,
 	SizeWord: string?, -- « COLOSSAL! » ; nil : pas de classe de taille montrée
 	View: View?, -- première pose (avant la première image : le colis au sol)
+	-- L-768 (Features.UnboxCamera) : chaque évènement des étapes du poids joué (Flash, Step, Milestone, Side, Accent), son
+	-- n° d'étape et la couleur de la ligne du poids montrée (Flash, Milestone) ; nil : rien. Une erreur là-bas est ignorée.
+	OnEvent: ((kind: string, step: number, color: Color3?) -> ())?,
 }
 
 type EmitterBase = { e: ParticleEmitter, size: NumberSequence, speed: NumberRange, accel: Vector3 }
@@ -584,15 +587,19 @@ local function playEvent(state: State, event: GrowPlan.Event)
 	local cfg = state.cfg
 	local plan = state.plan :: GrowPlan.Plan
 	local kind = event.Kind
+	local tint: Color3? = nil -- L-768 : couleur de la ligne du poids montrée (OnEvent)
 	if kind == "Flash" or kind == "Step" then
 		local step = plan.Steps[event.Step]
 		local shown = if step and step.Milestone then step.Milestone.At else (if step then step.From else plan.Start)
+		tint = weightColor(state, shown)
 		if kind == "Flash" then
-			spawn(state, cfg.Fx.WeightFlash, { weight = weightColor(state, shown) })
+			spawn(state, cfg.Fx.WeightFlash, { weight = tint })
 		else
 			spawn(state, cfg.Fx.WeightStep, nil)
 		end
 	elseif kind == "Milestone" then
+		local step = plan.Steps[event.Step]
+		tint = weightColor(state, if step and step.Milestone then step.Milestone.At else plan.Start)
 		spawn(state, cfg.Fx.WeightMilestone, nil)
 	elseif kind == "Side" then
 		spawn(state, cfg.Fx.SideColumns, nil)
@@ -602,6 +609,10 @@ local function playEvent(state: State, event: GrowPlan.Event)
 		spawn(state, cfg.Fx.TierColumn, { color = color, core = hex(accent.Core, WHITE), bolts = color, boltCount = accent.Bolts })
 	end
 	note(state, `{kind}:{event.Step}`)
+	local hook = state.opts.OnEvent
+	if hook then
+		pcall(hook, kind, event.Step, tint)
+	end
 end
 
 -- Chaque image ------------------------------------------------------------------------------------------------------

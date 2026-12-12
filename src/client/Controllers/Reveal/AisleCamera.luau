@@ -103,7 +103,14 @@ function AisleCamera.UnboxAim(state: any, new: any): (Vector3?, Vector3?)
 		local focus = base.Position
 			+ (state.side0 :: Vector3) * (new.StandSide * 0.5)
 			+ UP * (cam.LookHeight + (state.camLift or 0))
-		local from = focus + base.LookVector * cam.Distance + UP * (cam.Height - cam.LookHeight)
+		-- L-772 : même recul que Unbox.CameraTarget pour un colis montré grossi (New.Camera.FitTop) ; sans hauteur : Distance.
+		local distance = cam.Distance
+		local fit = cam.FitTop
+		if type(fit) == "table" and type(state.boxHeight) == "number" then
+			local top = state.boxHeight * math.max(state.tierScale or 1, 1) + fit.Room - cam.LookHeight
+			distance = math.max(distance, math.min(top / (fit.Share * math.tan(math.rad(fit.Fov) / 2)), fit.Max))
+		end
+		local from = focus + base.LookVector * distance + UP * (cam.Height - cam.LookHeight)
 		return focus, from
 	end)
 	if not ok or typeof(focus) ~= "Vector3" or typeof(from) ~= "Vector3" then

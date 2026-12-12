@@ -2525,6 +2525,15 @@ local Features = {
 	Zone7 = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev). Éteinte aussi (voir Zone7).
 	Zone7Dev = false,
+	-- L-768 (VFX-005, essai 4 validé par Clément le 10/12 ; feu vert de Cantin le 12/12) : la mise en scène de l'ouverture
+	-- du colis chez l'ouvreur (Reveal/UnboxCinema, Config/Unbox.Cinema) : rapprochement sous un halo blanc, orbite autour de
+	-- l'objet, taille à l'écran qui pulse à chaque étape du poids, barres noires (UI_Unbox.BarTop / BarBottom), flashs
+	-- teintés (UI_Unbox.Flash), secousses, assombrissement ; le texte de BB_Reveal vibre avec l'objet aux paliers. Client
+	-- seul, décoratif. Lu au début de chaque ouverture et relu pendant (Config/LiveFeatures.Hot : coupé à chaud, tout est
+	-- retiré). Allumé partout (DEV = PROD, Cantin 11/12, test T- à écrire) ; false = exactement l'ouverture d'avant.
+	UnboxCamera = true,
+	-- L-768 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	UnboxCameraDev = true,
 }
 
 export type Features = typeof(Features)

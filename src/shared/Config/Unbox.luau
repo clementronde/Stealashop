@@ -290,6 +290,9 @@ local Unbox = {
 			-- Vague 75 (a259, T-222) : de la caméra du joueur à celle de l'ouverture en fondu (départ et arrivée en douceur)
 			-- en ce temps (s), au lieu du lissage du repli qui partait d'un coup (3 images de 3,4 à 2,2 studs à 15 images/s).
 			BlendIn = 0.6, -- V0 : la durée de l'Intro
+			-- L-772 (Clément 12/12 : colis agrandis) : la caméra recule (jusqu'à Max studs) si le haut du colis montré + Room
+			-- studs (la cote au-dessus) dépasse Share de la moitié haute de l'image (champ de vision Fov) ; sinon Distance.
+			FitTop = { Room = 1.5, Share = 0.8, Fov = 70, Max = 24 }, -- V0
 		},
 
 		-- Réactions du colis à chaque Impact : aller et retour en Time s (un coup de pied le pousse, puis il revient).
@@ -678,6 +681,98 @@ Unbox.RevealVfx = {
 	ScaleStep = 0.02, -- V0 : écart relatif d'échelle des effets sous lequel ils ne sont pas re-dimensionnés (téléphone)
 	BoardScale = "RevealGrowScale", -- UIScale posé par le code sur Weight ou Rarity de BB_Reveal s'ils n'en ont pas
 	SizeLabel = "SizeClass", -- élément facultatif de BB_Reveal (Contract/UI) : le mot de la classe de taille
+}
+
+-- L-768 (VFX-005, essai 4 validé par Clément le 10/12 ; Features.UnboxCamera / UnboxCameraDev ; Reveal/UnboxCinema ;
+-- fiche docs/claude/vfx/camera-eclairs-VFX-005.md) : la mise en scène de l'ouverture chez l'ouvreur seul : rapprochement
+-- sous un halo blanc, orbite autour de l'objet, taille de l'objet à l'écran qui pulse à chaque étape du poids, barres
+-- noires, flashs d'écran teintés, secousses aux coups, assombrissement. Toutes les valeurs sont les V0 de la fiche (essai 4).
+-- Temps en s ; Screen = hauteur de l'objet à l'écran (part de la hauteur de l'écran) ; amplitudes en part de la hauteur.
+Unbox.Cinema = {
+	Camera = {
+		Fov = 70, -- champ de vision de référence du cadrage (le zoom de l'ouverture s'y ajoute, il n'est pas compensé)
+		-- Rapprochement : After s après Burst, en Time s (Cubic InOut), fini au plus tard au début du défilement ; si le
+		-- défilement arrive plus tôt (New.BurstHold), After et Time sont raccourcis, jamais sous MinTime (le halo le cache).
+		PushIn = { After = 0.25, Time = 1.1, MinTime = 0.35, AfterShare = 0.3 },
+		Elevation = { Start = 14, End = 26 }, -- degrés ; Sine InOut de la 1re étape du poids jusqu'à Top
+		-- Vitesse d'orbite (°/s, sens inverse des aiguilles vu de dessus), rampes linéaires : défilement RollFrom → RollTo
+		-- en RollRamp ; révélation → RevealTo en RevealRamp ; Top → TopTo en TopRamp.
+		Orbit = { RollFrom = 15, RollTo = 25, RollRamp = 2.8, RevealTo = 22, RevealRamp = 1.5, TopTo = 13, TopRamp = 0.55 },
+		-- Magasin étroit (un mur à moins de TightShare × la distance voulue, sondé au début du défilement) : balayage
+		-- borné à ±OrbitMaxDeg autour du cap de départ (aller-retour en douceur). À l'air libre : pas de borne.
+		OrbitMaxDeg = 70,
+		TightShare = 0.7,
+		TightProbes = 12,
+		Distance = { Min = 4, Max = 60 }, -- studs (distance = hauteur de l'objet / (2 · tan(Fov/2) · Screen))
+		Screen = {
+			RollStart = 0.098, Odds = 0.088, OddsAt = 0.6, RollEnd = 0.070, RollEndTime = 2.2,
+			Reveal = 0.068, PopDip = 0.048, PopDipFrom = 0.13, PopDipTo = 0.30, PopBack = 0.084, PopBackAt = 0.70,
+			Settle = 0.096, SettleAt = 1.30,
+			StepRest = { 0.103, 0.133, 0.161, 0.180, 0.201, 0.212 }, -- niveau avant chaque étape du poids
+			StepPeak = 1.22, StepPeakAt = 0.27, StepBack = 0.6, -- pic à chaque étape (× le niveau), puis retour
+			Top = 0.24, TopSettle = 0.203, TopSettleTime = 0.37, Hold = 0.200, HoldAt = 0.8,
+		},
+		-- Point visé au-dessus de l'objet (place du texte) : part de la hauteur de l'écran.
+		AimAbove = { Odds = 0.075, OddsTime = 0.6, Late = 0.117, LateTime = 0.78, Reveal = 0.14, RevealFrom = 0.73, RevealTo = 1.73 },
+	},
+	-- Barres noires : épaisseur (part de la hauteur), entrée à Burst en In s (Quad Out), sortie à Land en Out s, largeur
+	-- Wide × l'écran (le roulis ne montre pas leurs bouts). Bump : Amount (épaississement), Time (s).
+	Bars = {
+		Top = 0.082,
+		Bottom = 0.085,
+		In = 0.25,
+		Out = 0.57,
+		Wide = 1.2,
+		Bump = {
+			Tier = { Amount = 0.011, Time = 0.4 },
+			Reveal = { Amount = 0.019, Time = 0.6 },
+			Step = { Amount = 0.010, Time = 0.33 },
+			Top = { Amount = 0.016, Time = 0.6 },
+		},
+	},
+	-- Flashs plein écran : Alpha (opacité), Tint (nil : couleur de la rareté ou de la ligne du poids), Fall (descente, s) ; la
+	-- teinte est mêlée à White de blanc ; tenue Hold s (TopHold à Top) ; au plus PerSecond flashs par seconde (au-delà,
+	-- opacité / 2) ; jamais au-dessus de Max.
+	Flash = {
+		Burst = { Alpha = 0.15, Tint = "F4FFE1", Fall = 0.6 },
+		Tier = { Alpha = 0.36, Fall = 0.2 },
+		Reveal = { Alpha = 0.5, Tint = "FFD75A", Fall = 0.35 },
+		Step = { Alpha = 0.29, Fall = 0.17 },
+		Side = { Alpha = 0.12, Tint = "F38270", Fall = 0.22 },
+		Accent = { Alpha = 0.14, Tint = "F874D1", Fall = 0.30 },
+		Top = { Alpha = 0.42, Tint = "FFE36A", Fall = 0.45 },
+		Hold = 0.04, TopHold = 0.08, White = 0.5, PerSecond = 3, Max = 0.5,
+	},
+	-- Secousses : décalage de la caméra en parallèle (aucune rotation), carré à Hz, amplitude qui décroît à zéro ;
+	-- Time (s), Amp (amplitude verticale, part de la hauteur), Roll (roulis des barres seules, °) ; l'horizontale = Across
+	-- × la verticale.
+	Shake = {
+		Hz = 12,
+		Across = 0.5,
+		Tier = { Time = 0.25, Amp = 0.042, Roll = 0.6 },
+		Reveal = { Time = 0.28, Amp = 0.052, Roll = 0.7 },
+		Step = { Time = 0.18, Amp = 0.022, Roll = 0.35 },
+		Top = { Time = 0.28, Amp = 0.044, Roll = 0.7 },
+	},
+	-- Assombrissement (ColorCorrectionEffect local sous la caméra) : niveau 0 à 1 (Odds = le plus sombre), monté en
+	-- OddsTime ; Brightness et teinte au niveau Odds ; rendu d'un coup à Top. Late : aux deux tiers de la croissance.
+	Dim = { Odds = 0.44, OddsTime = 0.75, Reveal = 0.38, Grow = 0.40, GrowAfter = 0.2, Late = 0.35, LateShare = 2 / 3,
+		Brightness = -0.12, Tint = "D6DCFF" },
+	-- Halo blanc à Burst (cache le rapprochement) : opacité Max en In s, tenu, effacé en Out s à la fin du rapprochement ;
+	-- diamètre Size × la hauteur de l'écran ; Rings anneaux empilés (dégradé radial).
+	Halo = { Color = "F4FFE1", Max = 0.9, In = 0.5, Out = 0.12, Size = 0.9, Rings = 12 },
+	-- Téléphone (PreferredInput tactile) : secousses, flashs, roulis et orbite adoucis (facteurs).
+	Phone = { Shake = 0.5, Flash = 0.6, Roll = 0.5, Orbit = 0.7 },
+	-- « Réduire les mouvements » (Settings.VfxReduced ou GuiService.ReducedMotionEnabled) : la caméra ne bouge pas (ni
+	-- rapprochement, ni orbite, ni pulsation, ni secousse), barres fixes, flashs et halo à ReducedFlash au plus.
+	ReducedFlash = 0.15,
+	-- Écrans : éléments facultatifs de UI_Unbox (Contract/UI) ; absents : dessinés par le code dans FallbackScreen, juste
+	-- au-dessus de UI_Unbox (DisplayOrder + 1, sinon FallbackOrder).
+	Ui = { Screen = "UI_Unbox", Flash = "Flash", BarTop = "BarTop", BarBottom = "BarBottom", FallbackScreen = "UnboxCinema", FallbackOrder = 20 },
+	HotCheck = 0.5, -- s : l'interrupteur est relu tant que la scène joue (coupé à chaud : tout est retiré, caméra d'avant)
+	-- Garde-fou : l'ouvreur à plus de TeleportCut studs (+ 2 × la largeur finale de l'objet) du colis avant Land
+	-- (téléporté) : la cinématique finit, caméra rendue.
+	TeleportCut = 40,
 }
 
 export type Unbox = typeof(Unbox)

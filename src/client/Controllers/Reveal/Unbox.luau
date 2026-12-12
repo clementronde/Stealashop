@@ -1025,8 +1025,12 @@ local function buildBox(state: State)
 	-- a491 (L-429 point 2) : trophées plus gros allumés : le colis montré a OPEN_BOX_HEIGHT de haut (swapBox garde cette
 	-- hauteur, UpgradeGrow s'y ajoute) ; le vrai colis du rayon, caché en local, ne change pas.
 	-- a536 (L-502) : espacement v2 : le colis garde la taille de son modèle jusqu'au grossissement (growTarget).
+	-- L-772 (Clément 12/12 : colis agrandis, 2,1 à 3,5 studs de haut) : jamais plus petit que son modèle (OPEN_BOX_HEIGHT
+	-- est un minimum : un colis déjà plus haut garde sa hauteur mesurée).
 	if state.grown then
-		adoptBox(state, box or block(Vector3.new(2, 1.6, 2), KRAFT), OPEN_BOX_HEIGHT)
+		local shown = box or block(Vector3.new(2, 1.6, 2), KRAFT)
+		local height = OPEN_BOX_HEIGHT
+		adoptBox(state, shown, if height then math.max(height, extents(shown).Y) else nil)
 	else
 		adoptBox(state, box or block(Vector3.new(2, 1.6, 2), KRAFT), nil)
 	end
@@ -1037,7 +1041,8 @@ end
 -- taille du colis du rayon (un petit objet : le colis ne grossit pas, un gros : comme avant).
 local function growTarget(state: State): number
 	local height = OPEN_BOX_HEIGHT
-	local base = if height and state.boxHeight > 0 then height / state.boxHeight else 1
+	-- L-772 : un colis agrandi plus haut que OPEN_BOX_HEIGHT ne rapetisse pas en grossissant (avant : 3 / 3,5 = ×0,86).
+	local base = if height and state.boxHeight > 0 then math.max(height / state.boxHeight, 1) else 1
 	local target = base * state.growPending
 	local fit = state.boxFit
 	if fit and state.boxHeight > 0 then
@@ -3297,7 +3302,16 @@ function Unbox.CameraTarget(state: State): CFrame
 	local foot = state.base.Position
 	-- Vague 74 : la caméra reste du côté de la première place, et monte avec les pieds du perso (L-258).
 	local focus = foot + state.side0 * (New.StandSide * 0.5) + UP * (CAM.LookHeight + state.camLift)
-	local from = focus + aisle * CAM.Distance + UP * (CAM.Height - CAM.LookHeight)
+	-- L-772 (colis agrandis) : la caméra recule si le colis montré (et la cote au-dessus, FitTop.Room) dépasse FitTop.Share
+	-- de la moitié haute de l'image ; un colis jusqu'à 3,5 studs sans amélioration : Distance, comme avant.
+	local distance = CAM.Distance
+	local fit = CAM.FitTop
+	if type(fit) == "table" then
+		local top = state.boxHeight * math.max(state.tierScale, 1) + fit.Room - CAM.LookHeight
+		local need = top / (fit.Share * math.tan(math.rad(fit.Fov) / 2))
+		distance = math.max(distance, math.min(need, fit.Max))
+	end
+	local from = focus + aisle * distance + UP * (CAM.Height - CAM.LookHeight)
 	return CFrame.lookAt(Unbox.Clear(state, from, focus), focus)
 end
 
@@ -3452,7 +3466,8 @@ function Unbox.Begin(ctx: Context): State
 		floor = CFrame.new(point) * home.Rotation,
 		box = nil,
 		boxScale0 = 1,
-		boxHeight = 1.6,
+		-- L-772 : mesurée sur le colis du rayon (repli : celle du bloc V0) ; reprise sur le colis montré par buildBox.
+		boxHeight = if shelfBox and shelfBox:IsA("Model") then extents(shelfBox).Y else 1.6,
 		tierScale = 1,
 		spacing = spacing,
 		-- L-725 : avec la séquence, le colis garde la taille de son modèle jusqu'à sa croissance (stepSwell).
