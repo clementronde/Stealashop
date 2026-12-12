@@ -71,6 +71,19 @@ local LockedSkip: any = (function(): any
 	local ok, result = pcall(require, module :: any)
 	return if ok and type(result) == "table" and type((result :: any).LockedSkipTier) == "function" then result else nil
 end)()
+-- L-796 (Features.LockTimeLeft) : Shared/LiveFeatures, protégé (absent : faux arbres des bancs, interrupteur coupé).
+local function lockTimeLeftOn(): boolean
+	local module = Shared:FindFirstChild("LiveFeatures")
+	if module == nil or not module:IsA("ModuleScript") then
+		return false
+	end
+	local ok, live = pcall(require, module :: any)
+	if not ok or type(live) ~= "table" or type((live :: any).On) ~= "function" then
+		return false
+	end
+	local okOn, on = pcall((live :: any).On, "LockTimeLeft")
+	return okOn and on == true
+end
 local UnboxFolder = script.Parent:WaitForChild("Unbox")
 -- Vague 34 : module d'aide des chaînes ; absent (faux arbres des bancs d'avant la vague 34), pas de chaînes.
 local AntiTheftChains = if UnboxFolder:FindFirstChild("AntiTheftChains")
@@ -91,6 +104,7 @@ type FloorView = {
 	timeLabel: TextLabel?,
 	lockIcon: GuiObject?, -- vague 63 (L-202 point 3) : cadenas doré de BB_AntiTheft, caché à « UNLOCKED! »
 	ownerPrompt: ProximityPrompt?,
+	itemName: string, -- L-796 : nom de l'objet, base du ObjectText de l'invite (« Unlocks in m:ss » s'y ajoute)
 	stealPrompt: ProximityPrompt?,
 	unlocked: boolean,
 	seenLocked: boolean, -- vu sous antivol ici (le son de « UNLOCKED! » ne part qu'à la fin vue)
@@ -319,6 +333,14 @@ local function refreshFloorView(view: FloorView, now: number, origin: Vector3?)
 		if ownerPrompt.ActionText ~= text then
 			ownerPrompt.ActionText = text
 		end
+		-- L-796 (Features.LockTimeLeft) : « Unlocks in m:ss » dans l'invite (ObjectText), d'après UnlockAt (heure serveur) ;
+		-- le nom seul revient une fois l'antivol fini (ou interrupteur coupé).
+		local objectText = if not unlocked and lockTimeLeftOn()
+			then `{view.itemName} - Unlocks in {floorTimeText(remaining)}`
+			else view.itemName
+		if ownerPrompt.ObjectText ~= objectText then
+			ownerPrompt.ObjectText = objectText
+		end
 	end
 	local stealPrompt = view.stealPrompt
 	if stealPrompt then
@@ -382,6 +404,7 @@ local function addFloorView(inst: Instance)
 		timeLabel = floorLabel(gui, "TimeLabel"),
 		lockIcon = lockIconOf(gui),
 		ownerPrompt = nil,
+		itemName = name,
 		stealPrompt = nil,
 		unlocked = false,
 		seenLocked = false,

@@ -437,7 +437,37 @@ end
 local auraTabHidden: GuiObject? = nil
 
 -- L-645 : auras retirées, onglet Auras masqué et onglet Trails choisi ; rendues, l'onglet masqué ici réapparaît.
+local trailTabHidden: GuiObject? = nil
+
+-- L-786 point 2 (Features.TrailShopOneTab) : Shared/LiveFeatures, protégé (absent : onglet visible, comme avant).
+local function oneTabOn(): boolean
+	local module = Shared:FindFirstChild("LiveFeatures")
+	if module == nil or not module:IsA("ModuleScript") then
+		return false
+	end
+	local ok, live = pcall(require, module :: any)
+	if not ok or type(live) ~= "table" or type((live :: any).On) ~= "function" then
+		return false
+	end
+	local okOn, on = pcall((live :: any).On, "TrailShopOneTab")
+	return okOn and on == true
+end
+
 local function applyAuraTab(current: Shop)
+	-- L-786 point 2 : auras retirées et interrupteur allumé, l'onglet Trails (le seul qui reste) est masqué aussi.
+	local trailsTab = guiObject(current.gui, "Tabs.TrailsTab")
+	if aurasRemoved() and oneTabOn() then
+		if trailsTab and trailsTab.Visible then
+			trailsTab.Visible = false
+			trailTabHidden = trailsTab
+		end
+	elseif trailTabHidden ~= nil then
+		local hidden = trailTabHidden
+		trailTabHidden = nil
+		if hidden == trailsTab and hidden.Parent ~= nil then
+			hidden.Visible = true
+		end
+	end
 	local aurasTab = guiObject(current.gui, "Tabs.AurasTab")
 	if aurasRemoved() then
 		if aurasTab and aurasTab.Visible then

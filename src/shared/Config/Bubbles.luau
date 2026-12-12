@@ -98,7 +98,7 @@ local Bubbles = {
 		-- contrat UI) ; absent : le repli doré ci-dessous avec un liseré (Fallback.Paid*) et le prix. PriceText : texte du
 		-- prix (%d = Robux, prix de Config/Monetization.BubblesPaid envoyé par le serveur).
 		PaidTemplate = "BB_TrainBubblePaid",
-		PriceText = "R$ %d",
+		PriceText = "%d", -- L-790 : la bulle payante porte déjà l'icône Robux
 		-- Taille à l'écran (Offset, la même à toute distance) : fiche « 127 px sur 1080, soit 11,8 % de la hauteur » ;
 		-- V0 : au moins 48 px (doigt, 44 px au moins), au plus 140 px.
 		ScreenFraction = 0.118,
