@@ -24,6 +24,18 @@ local ONLY = {} -- ex. { "BOX_Z3_Common" } pour un colis seul ; vide = tous ceux
 -- colis est celui du corps, que le code recolore ; le ContractChecker rougit deux Tint). Sans effet si DRY_RUN = true (liste seulement).
 local RENOMMER_SEULEMENT = false
 
+-- MAP-032 (12/12, retours de Clement : « revoir la taille des caisses »). Taille des colis de zone, a une echelle de R15 (5 studs).
+-- SCALE : facteur applique a chaque colis BOX_Z<n>_<Rarete> (Model:ScaleTo autour du pivot, bas au centre : le colis reste pose sur son ShelfSlot ;
+-- le pivot du couvercle est recalcule). 1 = comme avant (rien ne change tant qu'on n'y touche pas). Un nombre pour toutes les zones, ou une table par zone.
+-- PROPOSE (mesures dans docs/claude/taches/MAP-032.md) : SCALE = { [1] = 2.6, [2] = 2.4, [3] = 1.9, [4] = 2.2, [5] = 1.9, [6] = 1.7 }
+-- (colis de 2,1 a 3,5 studs de haut, 2,2 a 4,4 de large, 2,3 a 3,4 de profondeur ; unique : 2.2). Attribut BoxScale pose sur le modele.
+local SCALE = 1
+-- true : ne repose rien (pas de LoadAsset) ; remet seulement a l'echelle SCALE les BOX_Z<n>_* deja dans Assets/Boxes. Idempotent : ScaleTo prend une
+-- echelle absolue (relancer ne cumule pas). DRY_RUN = true liste : echelle actuelle -> cible, taille actuelle -> taille prevue.
+local ECHELLE_SEULEMENT = false
+-- Meme chose pour les BOX_<Rarete> de repli (1,6 x 1,1, prises quand un BOX_Z<n>_<Rarete> manque) ; 1 = on n'y touche pas. Propose : 2.0.
+local SCALE_REPLI = 1
+
 -- IDS_ZONES_DEBUT
 local IDS = {
 	BOX_Z1_Common = 88196858449462,
@@ -99,6 +111,28 @@ local function cleanName(n)
 	return (n:gsub("_mesh$", ""):gsub("%.%d%d%d$", ""))
 end
 
+local function scaleFor(zone)
+	if type(SCALE) == "table" then return SCALE[zone] or 1 end
+	return SCALE
+end
+
+local function modelParts(m)
+	local l = {}
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") then table.insert(l, d) end
+	end
+	return l
+end
+
+-- Charniere du couvercle (bas du couvercle, bord arriere +Z), comme a la creation ; refaite apres un ScaleTo.
+local function fixLidPivot(model)
+	local lid = model:FindFirstChild("Lid")
+	if not (lid and lid:IsA("Model") and model.PrimaryPart) then return end
+	local _, mx = aabb(modelParts(model))
+	local lidMn = (aabb(modelParts(lid)))
+	lid.WorldPivot = CFrame.new(Vector3.new(model:GetPivot().Position.X, lidMn.Y, mx.Z))
+end
+
 local function findRoot(imported, name)
 	for _, d in imported:GetDescendants() do
 		if d.Name == name and (d:IsA("Model") or d:IsA("Folder")) then return d end
@@ -128,6 +162,45 @@ if RENOMMER_SEULEMENT then
 	end
 	if rec0 then CHS:FinishRecording(rec0, Enum.FinishRecordingOperation.Commit) end
 	print(string.format("[assembler_caisses_zones] renommage seul : %d pièce(s) %s. Rien n'a été reposé.", count, if DRY_RUN then "à renommer" else "renommée(s)"))
+	return
+end
+
+-- remise à l'échelle seule (MAP-032) -------------------------------------------------------------------------------------
+if ECHELLE_SEULEMENT then
+	local folder = RS:FindFirstChild("Assets") and RS.Assets:FindFirstChild("Boxes")
+	assert(folder, "ReplicatedStorage/Assets/Boxes introuvable")
+	local REPLI = { BOX_Common = true, BOX_Uncommon = true, BOX_Rare = true, BOX_Epic = true, BOX_Legendary = true, BOX_Mythic = true, BOX_Secret = true, BOX_Divine = true }
+	local rec2 = if DRY_RUN then nil else CHS:TryBeginRecording("Modele : echelle des colis (SCALE, MAP-032)")
+	local count, skipped = 0, 0
+	local lines = {}
+	for _, m in folder:GetChildren() do
+		if m:IsA("Model") then
+			local zone = tonumber(m.Name:match("^BOX_Z(%d)_"))
+			local target = nil
+			if zone then target = scaleFor(zone) elseif REPLI[m.Name] then target = SCALE_REPLI end
+			if target then
+				local cur = m:GetScale()
+				local mn, mx = aabb(modelParts(m))
+				local d = mx - mn
+				local k = target / cur
+				if math.abs(k - 1) < 0.001 then
+					skipped += 1
+					table.insert(lines, string.format("  %s : déjà à l'échelle %.2f (%.2f x %.2f x %.2f), rien à faire", m.Name, cur, d.X, d.Z, d.Y))
+				else
+					count += 1
+					table.insert(lines, string.format("  %s : échelle %.2f -> %.2f ; %.2f x %.2f x %.2f -> %.2f x %.2f x %.2f (large x profond x haut)", m.Name, cur, target, d.X, d.Z, d.Y, d.X * k, d.Z * k, d.Y * k))
+					if not DRY_RUN then
+						m:ScaleTo(target)
+						if zone then fixLidPivot(m) end
+						m:SetAttribute("BoxScale", target)
+					end
+				end
+			end
+		end
+	end
+	if rec2 then CHS:FinishRecording(rec2, Enum.FinishRecordingOperation.Commit) end
+	for _, l in lines do print(l) end
+	print(string.format("[assembler_caisses_zones] échelle seule : %d colis %s, %d déjà à la cible. Rien n'a été reposé. DRY_RUN = %s", count, if DRY_RUN then "à mettre à l'échelle" else "mis à l'échelle", skipped, tostring(DRY_RUN)))
 	return
 end
 
@@ -280,6 +353,13 @@ local ok, err = pcall(function()
 		end
 		lidMn = (aabb(lidList))
 		lid.WorldPivot = CFrame.new(Vector3.new(target.X, lidMn.Y, mx.Z))
+		-- MAP-032 : taille de zone (SCALE) ; ScaleTo autour du pivot (bas au centre), charnière du couvercle refaite.
+		local scale = scaleFor(spec.zone)
+		if scale ~= 1 then
+			model:ScaleTo(scale)
+			fixLidPivot(model)
+			model:SetAttribute("BoxScale", scale)
+		end
 		local hl = Instance.new("Highlight")
 		hl.Name = "OutlineHighlight"
 		hl.Enabled = false
