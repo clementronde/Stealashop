@@ -2,7 +2,10 @@
 # Suite complète en deux phases (décisions de Cantin du 05/12 soir et du 06/12) : a171 est lancé une seule fois par suite,
 # par la vraie entrée du lanceur, dans une phase réservée où les autres bancs sont finis ; ses 23 scénarios restent en
 # série. Ne modifie ni bancs.sh, ni recu.pl, ni le lanceur.
-#   bash suite.sh lancer [--repo D] [--jobs N] [--relancer-a171]
+#   bash suite.sh lancer [--repo D] [--jobs N] [--relancer-a171] [--forcer]
+#        refus de démarrer (13/12), sauf --forcer : src du dépôt (contenu réel, bancs.sh arbre) différent d origin/main
+#                  (git fetch tenté), ou plus de luau.exe en cours que de jetons pris (bancs hors jetons : la suite aurait
+#                  des délais) ;
 #        phase 1 : tous les bancs du lanceur sauf a171 (bancs.sh lancer <ids>) ;
 #        phase 2 : a171 seul, délai SUITE_A171_DELAI (1500 s par défaut) ; le créneau est réservé (fichier
 #                  .jetons-bancs/reserve : jeton.sh fait attendre tout autre banc avant de lui donner un jeton), puis
@@ -15,10 +18,14 @@
 #   bash suite.sh verdict <suite> [<a171>]   verdict commun ; sans <a171> : celui de <suite>/a171.txt, sinon un reçu
 #                                            a171 réutilisable (même empreinte)
 #   bash suite.sh empreinte <a171> [<suite>] empreinte d'un lancement d'a171 et comparaison avec ce que lancerait <suite>
+#   bash suite.sh arreter <dossier>          arrête la suite qui a lancé ce dossier (phase 1 ou a171) : suite.sh d abord (sinon
+#                                            il enchaînerait), sa réservation, puis chacun de ses lancements pas finis
+#                                            (bancs.sh arreter) ; un dossier lancé hors suite : bancs.sh arreter seul
 # Verdict commun (écrit aussi dans <suite>/suite-verdict.txt) :
-#   VERT       tous les scénarios du plan complet ont un reçu SUCCES sur le même arbre src, a171 compris ;
-#   ROUGE      au moins un ECHEC_JEU ou ERREUR_LANCEUR (hors délai dépassé d'a171) : liste donnée ;
-#   INCOMPLET  sinon : reçu absent, a171 au délai (motif « délai dépassé » gardé), versions différentes, a171 sans
+#   VERT       tous les scénarios du plan complet ont un reçu SUCCES (ou DESACTIVE, raison listée) sur le même arbre src,
+#              a171 compris ;
+#   ROUGE      au moins un ECHEC_JEU, ERREUR_BANC, ERREUR_INFRA (ou ERREUR_LANCEUR d avant le 13/12) : liste donnée ;
+#   INCOMPLET  sinon : reçu absent, DELAI (délai dépassé, jamais un échec du jeu), INCOMPLET, versions différentes, a171 sans
 #              empreinte prouvée identique, src modifié hors commit. La suite reste INCOMPLET jusqu'à un verdict d'a171.
 # « Même version » = même arbre git de src (git rev-parse <commit>:src), pas le même commit : un commit de docs seules
 # garde les reçus. Les bancs ne lisent du dépôt que src (vérifié le 06/12 : les couches copient src, tools, docs et
@@ -41,9 +48,12 @@ s_die() { echo "suite.sh : $*" >&2; exit 2; }
 
 s_meta() { sed -n "s/^$2: //p" "$1/meta.txt" 2>/dev/null | head -1; } # <dossier> <clé>
 s_recu() { sed -n "s/^$2: //p" "$1" 2>/dev/null | head -1; }          # <reçu> <clé>
-# Arbre git de src au commit testé ; dépôt du lancement, sinon le dépôt principal (worktree d'agent déjà supprimé).
+# Arbre git de src réellement testé (meta arbre_src, bancs.sh depuis le 13/12) ; à défaut, celui du commit testé, lu dans le
+# dépôt du lancement, sinon le dépôt principal (worktree d agent déjà supprimé).
 s_arbre() {
-	local c; c="$(s_meta "$1" commit)"
+	local c; c="$(s_meta "$1" arbre_src)"
+	[ -n "$c" ] && [ "$c" != "?" ] && { echo "$c"; return; }
+	c="$(s_meta "$1" commit)"
 	git -C "$(s_meta "$1" depot)" rev-parse "$c:src" 2>/dev/null || git -C "$s_depot" rev-parse "$c:src" 2>/dev/null || echo "?"
 }
 
@@ -60,13 +70,7 @@ s_jetons_pris() {
 
 # s_dossier_de <sortie de bancs.sh> : dossier écrit par bancs.sh (ligne « lancement : <dossier> »)
 s_dossier_de() { sed -n 's/^lancement : \(.*\) ([0-9]* scénario.*$/\1/p' "$1" | head -1; }
-# État de src dans le dépôt lancé (commit HEAD et changements non commités) : un changement pendant une phase
-# (fusion ou push d un autre) fait tester deux versions sous un seul commit ; noté src_change_pendant (verdict INCOMPLET).
-s_etat_src() { { git -C "$1" rev-parse HEAD:src; git -C "$1" status --porcelain -- src; } 2>/dev/null | sha256sum | cut -c1-16; }
-s_note_src() { # <dossier> <état avant> <dépôt> <phase>
-	local e; e="$(s_etat_src "$3")"
-	[ "$e" = "$2" ] || echo "src_change_pendant: $4 (HEAD $(git -C "$3" rev-parse --short HEAD) à la fin, $(date '+%H:%M:%S')) : des bancs ont pu tester un autre src que le commit noté" >> "$1/meta.txt"
-}
+# src changé pendant une phase : noté par bancs.sh (src_change_pendant, arbre réel de src au début et à la fin ; verdict INCOMPLET).
 
 # ---- empreinte d'a171 ----
 # s_empreinte_calc <trace> <lanceur.sh> <arbre src> <globaux.tsv> : texte de l'empreinte, recalculé avec les fichiers
@@ -141,7 +145,7 @@ s_a171_valide() {
 }
 
 s_verdict() {
-	local suite="${1%/}" a171="${2:-}" out cle r v fin motif rouges="" incomplets="" notes="" n=0 ok=0 raison
+	local suite="${1%/}" a171="${2:-}" out cle r v fin motif verifs rouges="" incomplets="" notes="" desactives="" n=0 ok=0 raison
 	[ -f "$suite/meta.txt" ] && [ -f "$suite/plan.tsv" ] || s_die "verdict : $suite n'est pas un dossier de lancement"
 	[ -s "$suite/entrees-completes.txt" ] || s_die "verdict : $suite/entrees-completes.txt absent"
 	[ -z "$a171" ] && [ -f "$suite/a171.txt" ] && a171="$(head -1 "$suite/a171.txt")"
@@ -178,19 +182,25 @@ s_verdict() {
 		if [ "$cle" = a171 ] && [ -n "$a171" ]; then r="$a171/recus/a171.recu"; else r="$suite/recus/$cle.recu"; fi
 		[ -f "$r" ] || { incomplets+="$cle (pas de reçu) ; "; continue; }
 		# Une seule lecture du reçu : fin, verdict, motif.
-		IFS=$'\t' read -r fin v motif < <(awk -F': ' '$1=="fin_du_recu"{f=$2} $1=="verdict"{v=$2} $1=="motif"{sub(/^motif: ?/,""); m=$0} END{printf "%s\t%s\t%s\n", f, v, m}' "$r")
+		IFS=$'\t' read -r fin v verifs motif < <(awk -F': ' 'BEGIN{n="?"} $1=="fin_du_recu"{f=$2} $1=="verdict"{v=$2} $1=="verifications"{n=$2} $1=="motif"{sub(/^motif: ?/,""); m=$0} END{printf "%s\t%s\t%s\t%s\n", f, v, n, m}' "$r")
 		[ "$fin" = oui ] || { incomplets+="$cle (pas de reçu final) ; "; continue; }
+		# Anciens reçus (avant le 13/12) : délai dépassé classé ECHEC_JEU = DELAI ; SUCCES à 0 vérification = DESACTIVE
+		# (« SAUTÉ », « remplacé ») ou INCOMPLET (même règle que resume.pl).
+		[ "$v" = ECHEC_JEU ] && [ "${motif#délai dépassé}" != "$motif" ] && v=DELAI
+		if [ "$v" = SUCCES ] && [ "$verifs" = 0 ] && [ "${motif#*sans nombre}" = "$motif" ]; then
+			case "$motif" in *SAUTÉ*|*remplacé*) v=DESACTIVE ;; *) v=INCOMPLET ;; esac
+		fi
 		case "$v" in
 			SUCCES) ok=$((ok + 1)) ;;
-			ECHEC_JEU)
-				if [ "$cle" = a171 ] && [ "${motif#délai dépassé}" != "$motif" ]; then incomplets+="a171 ($motif) ; "
-				else rouges+="$cle ($motif) ; "; fi ;;
+			DESACTIVE) ok=$((ok + 1)); desactives+="$cle ; " ;;
+			DELAI|INCOMPLET) incomplets+="$cle ($v : $motif) ; " ;;
 			*) rouges+="$cle ($v : $motif) ; " ;;
 		esac
 	done < "$suite/entrees-completes.txt"
 	if [ -n "$rouges" ]; then v=ROUGE; elif [ -n "$incomplets$notes" ]; then v=INCOMPLET; else v=VERT; fi
 	{
-		echo "Scénarios du plan complet : $n ; SUCCES : $ok"
+		echo "Scénarios du plan complet : $n ; SUCCES ou DESACTIVE : $ok"
+		[ -n "$desactives" ] && echo "DESACTIVE (raison dans chaque reçu) : ${desactives% ; }"
 		[ -n "$rouges" ] && echo "En échec : ${rouges% ; }"
 		[ -n "$incomplets" ] && echo "Incomplets : ${incomplets% ; }"
 		[ -n "$notes" ] && echo "Version : ${notes% ; }"
@@ -199,6 +209,19 @@ s_verdict() {
 	# À l'écran, chaque ligne coupée à 600 caractères ; la liste complète reste dans le fichier.
 	awk -v f="$out" '{ if (length($0) > 600) print substr($0, 1, 600) " … (suite dans " f ")"; else print }' "$out"
 	[ "$v" = VERT ]
+}
+
+# Garde de départ d une suite complète (13/12, session a171 du 05/12 : 3 h 37 de suites sans verdict utile) : 0 si src
+# du dépôt = origin/main et aucun luau.exe hors jetons ; raisons sur l erreur sinon.
+s_garde() {
+	local a m nl nj img="${SUITE_IMAGE_LUAU:-luau.exe}" raisons=""
+	timeout 30 git -C "$1" fetch -q origin 2>/dev/null || echo "suite.sh : git fetch origin impossible, comparaison avec l origin/main local" >&2
+	a="$(bash "$s_bancs" arbre "$1")"; m="$(git -C "$1" rev-parse origin/main:src 2>/dev/null || echo '?')"
+	[ "$a" = "$m" ] || raisons+="src de $1 (arbre ${a:0:8}, modifications locales comprises) diffère d origin/main (arbre ${m:0:8}) : une suite ne vaut que pour un code poussé ; "
+	nl="$(tasklist.exe //FI "IMAGENAME eq $img" //NH 2>/dev/null | grep -ci "^$img")"; nj="$(s_jetons_pris)"
+	[ "${nl:-0}" -le "$nj" ] || raisons+="$nl $img en cours pour $nj jeton(s) pris : bancs hors jetons (orphelins d un arrêt ?) ; "
+	[ -z "$raisons" ] && return 0
+	echo "suite.sh : suite refusée : ${raisons% ; } (--forcer pour passer outre)" >&2; return 1
 }
 
 # Phase a171 : réserve le créneau, attend qu'aucun jeton ne soit pris, lance a171 seul, note tout jeton pris par un
@@ -220,7 +243,6 @@ s_phase_a171() {
 		[ "$t" = 0 ] && echo "phase a171 : attente de la fin des bancs déjà partis (jetons pris : $(s_jetons_pris))"
 		sleep 5; t=$((t + 5))
 	done
-	local e0; e0="$(s_etat_src "$repo")"
 	log="$(mktemp)"
 	R1_RESERVE_OK=$$ F104_DELAI="${SUITE_A171_DELAI:-1500}" bash "$s_bancs" lancer --repo "$repo" a171 > "$log" 2>&1 &
 	pid=$!
@@ -234,7 +256,6 @@ s_phase_a171() {
 	[ -n "$d" ] && [ -d "$d" ] || { echo "suite.sh : dossier du lancement d'a171 introuvable" >&2; return 3; }
 	[ "$max" -gt 1 ] && echo "phase_non_reservee: jusqu'à $max jetons pris pendant a171 (un autre banc a tourné)" >> "$d/meta.txt"
 	[ -n "$suite" ] && echo "suite_phase1: ${suite%/}" >> "$d/meta.txt"
-	s_note_src "$d" "$e0" "$repo" "phase a171"
 	s_empreinte_ecrire "$d"
 	echo "phase a171 : $(s_meta "$d" empreinte_a171 | sed 's/^/empreinte /')$(grep -m1 '^non_prouvable:' "$d/empreinte-a171.txt" | sed 's/^/ ; /')"
 	S_A171="$d"
@@ -243,11 +264,23 @@ s_phase_a171() {
 s_tmp="$(mktemp -d)"
 trap 'rm -rf "$s_tmp"' EXIT
 s_cmd="${1:-}"; shift || true
-s_repo="$s_depot"; s_jobs=(); s_relancer=0
+s_repo="$s_depot"; s_jobs=(); s_relancer=0; s_forcer=0
 case "$s_cmd" in
 verdict)
 	[ -n "${1:-}" ] || s_die "verdict <dossier de la suite> [<dossier d'a171>]"
 	s_verdict "$1" "${2:-}"; r=$?; rm -rf "$s_tmp"; exit $r
+	;;
+arreter)
+	[ -f "${1:-}/meta.txt" ] || s_die "arreter <dossier d un lancement (phase 1 ou a171)>"
+	si="$(s_meta "${1%/}" suite_id)"; sp="${si%%-*}"
+	if [ -z "$si" ]; then bash "$s_bancs" arreter "${1%/}"; rm -rf "$s_tmp"; exit 0; fi
+	# suite.sh d abord (PID vérifié : toujours un suite.sh), sinon il enchaînerait sur la phase suivante.
+	if grep -q "suite\.sh" "/proc/$sp/cmdline" 2>/dev/null; then kill -9 "$sp" && echo "suite.sh (PID $sp) arrêté"; else echo "suite.sh (PID $sp) déjà fini"; fi
+	[ "$(cat "$s_reserve" 2>/dev/null)" = "$sp" ] && rm -f "$s_reserve" && echo "réservation d a171 levée"
+	for d in $(grep -lx "suite_id: $si" "$s_racine"/*/meta.txt 2>/dev/null); do
+		d="${d%/meta.txt}"; [ -f "$d/fin.txt" ] || bash "$s_bancs" arreter "$d"
+	done
+	rm -rf "$s_tmp"; exit 0
 	;;
 empreinte)
 	[ -d "${1:-}" ] || s_die "empreinte <dossier d'a171> [<dossier de la suite>]"
@@ -263,12 +296,15 @@ a171|lancer)
 			--repo) s_repo="$2"; shift 2 ;;
 			--jobs) s_jobs=(--jobs "$2"); shift 2 ;;
 			--relancer-a171) s_relancer=1; shift ;;
+			--forcer) s_forcer=1; shift ;;
 			*) s_die "option inconnue : $1" ;;
 		esac
 	done
 	;;
-*) sed -n '2,31p' "$0"; exit 2 ;;
+*) sed -n '2,/^set -u$/{/^set -u$/!p}' "$0"; exit 2 ;;
 esac
+# Chaque lancement de cette suite note suite_id (bancs.sh), lu par « arreter ».
+export BANCS_SUITE_ID="$$-$(date +%s)"
 # Fin : dossier temporaire et réservation (si la phase a171 est coupée).
 trap 'rm -rf "$s_tmp"; [ "$(cat "$s_reserve" 2>/dev/null)" = $$ ] && rm -f "$s_reserve"' EXIT
 
@@ -279,16 +315,15 @@ if [ "$s_cmd" = a171 ]; then
 fi
 
 # ---- lancer : phase 1 ----
+if [ "$s_forcer" = 0 ]; then s_garde "$s_repo" || { rm -rf "$s_tmp"; exit 2; }; fi
 s_ids="$(bash "$s_bancs" planifier --tsv 2>/dev/null | awk -F'\t' 'NR > 1 && $2 != "a171" { print $2 }' | sort -u | tr '\n' ' ')"
 [ -n "${SUITE_IDS:-}" ] && s_ids="$SUITE_IDS" # essai du script sur une petite sélection (jamais pour une vraie suite)
 [ -n "$s_ids" ] || s_die "plan vide (bancs.sh planifier --tsv)"
-s_e0="$(s_etat_src "$s_repo")"
 s_log="$(mktemp)"
 echo "phase 1 : $(echo $s_ids | wc -w) scénario(s), a171 à part"
 bash "$s_bancs" lancer --repo "$s_repo" "${s_jobs[@]}" $s_ids 2>&1 | tee "$s_log"
 s_suite="$(s_dossier_de "$s_log")"; rm -f "$s_log"
 [ -n "$s_suite" ] && [ -d "$s_suite" ] || s_die "dossier de la phase 1 introuvable"
-s_note_src "$s_suite" "$s_e0" "$s_repo" "phase 1"
 # ---- phase 2 : a171, réutilisé seulement si son empreinte est identique ----
 S_A171=""
 if [ "$s_relancer" = 0 ] && S_A171="$(s_a171_valide "$s_suite")"; then

@@ -27,7 +27,7 @@ une(qr/^\trest="\$\{entry#\*:\}"; script="\$\{rest%%:\*\}"; arg="\$\{rest#\*:\}"
 une(qr/^\t\( bash "\$H\/r1-outils\/jeton\.sh" timeout "\$\{F104_DELAI:-600\}" bash "\$script" "\$arg" > "\$OUTDIR\/\$i\.out" 2>&1 \) &/, 'commande d un banc (jeton, timeout, bash script argument)');
 une(qr/^if \[ -n "\$\{ONLY:-\}" \]; then\s*$/, 'filtre ONLY');
 if (!@err && !($iH < $iB && $iB < $iJ)) { push @err, "ordre inattendu : H (ligne " . ($iH + 1) . "), BANCS (" . ($iB + 1) . "), JOBS (" . ($iJ + 1) . ")"; }
-if (@err) { print STDERR "ERREUR_LANCEUR (préparation du plan) : $_\n" for @err; exit 3; }
+if (@err) { print STDERR "ERREUR_INFRA (préparation du plan) : $_\n" for @err; exit 3; }
 (my $q = $dir) =~ s/(["\\\$`])/\\$1/g;
 $l[$iH] = "H=\"$q\" # bancs/lanceur/extrait.pl : ligne H du lanceur, dossier écrit en dur";
 print "$l[$_]\n" for 0 .. $iJ - 1;

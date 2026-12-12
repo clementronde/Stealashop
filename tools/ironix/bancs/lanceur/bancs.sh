@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
 # Outillage des bancs, 1re livraison (28/11) : plan d'un lancement extrait du lanceur ACTUEL, un dossier par lancement,
-# un reçu par scénario, quatre verdicts (SUCCES, ECHEC_JEU, ERREUR_LANCEUR, INCOMPLET).
+# un reçu par scénario. Verdicts (13/12, détail dans recu.pl) : SUCCES, DESACTIVE, ECHEC_JEU, ERREUR_BANC, ERREUR_INFRA,
+# DELAI, INCOMPLET ; « lancer » et « etat » ne rendent 0 que si tout est SUCCES ou DESACTIVE (au moins un SUCCES).
+# Code testé (13/12) : meta.txt, chaque reçu et le résumé notent l arbre git du contenu réel de src (modifications locales
+# comprises) au début, celui de la fin, et « src_change_pendant » s ils diffèrent (le lancement n est alors jamais vert).
 #   bash bancs.sh planifier [ids…]                  plan (sans luau ni jeton) ; sans id : toutes les entrées BANCS
 #   bash bancs.sh lancer [--repo D] [--jobs N] ids…  lance ces scénarios, dossier .lancements-bancs/<date>-<commit>[-k]/
 #   bash bancs.sh etat <dossier>                    résumé reconstruit depuis le seul dossier (ne modifie rien)
 #   bash bancs.sh arreter <dossier>                 tue l'arbre de processus du lancement, ses luau.exe et ses jetons
+#   bash bancs.sh arbre [dépôt]                     arbre git du contenu réel de src (modifications locales comprises)
+#   bash bancs.sh historique <id>                   verdict, durée et motif de chaque lancement de <id>, instabilités
 # Le lanceur lu : BANCS_LANCEUR (défaut : run-all-bancs.finale.sh des notes). Il n'est jamais modifié : sa préparation
 # (tout ce qui précède sa boucle, BANCS et filtre ONLY compris) est extraite par extrait.pl et lue en « source ».
 # Chaque banc tourne comme dans le lanceur : jeton.sh timeout <F104_DELAI, 600> bash <script> <argument>, même HOME
@@ -32,6 +37,15 @@ b_racine="${BANCS_LANCEMENTS:-$b_depot_defaut/.lancements-bancs}"
 b_jetons="${R1_JETONS_DIR:-$b_depot_defaut/.jetons-bancs}"
 export R1_JETONS_DIR="$b_jetons" # r1-outils/jeton.sh prend ses jetons au même endroit que « arreter » les rend
 b_die() { echo "bancs.sh : $*" >&2; exit 2; }
+# b_arbre_src <dépôt> : arbre git du contenu RÉEL de src (modifications non commitées et fichiers non suivis compris),
+# calculé dans une copie de l'index (celui du dépôt n'est pas touché). Égal à « git rev-parse <commit>:src » quand src
+# est propre : c'est l'empreinte du code sur lequel les bancs tournent (13/12).
+b_arbre_src() {
+	local i a; i="$(mktemp)"
+	cp "$(git -C "$1" rev-parse --path-format=absolute --git-path index 2>/dev/null)" "$i" 2>/dev/null
+	a="$(GIT_INDEX_FILE="$i" git -C "$1" add -A -- src 2>/dev/null && GIT_INDEX_FILE="$i" git -C "$1" write-tree --prefix=src/ 2>/dev/null)"
+	rm -f "$i"; echo "${a:-?}"
+}
 
 # b_preparer <dossier> <dépôt> <sélection> : lanceur.sh (copie), preparation.sh, globaux.tsv, entrees-*.txt, plan.*
 b_preparer() {
@@ -53,7 +67,7 @@ b_preparer() {
 	) || return 3
 	( export TMPDIR="$d/tmp-plan"; ONLY="$sel"; source "$d/preparation.sh" "$repo" >/dev/null 2>&1; printf '%s\n' "${BANCS[@]}" > "$d/entrees-retenues.txt" ) || return 3
 	rm -rf "$d/tmp-plan" "$d/globaux0.tsv"
-	[ -s "$d/entrees-completes.txt" ] || { echo "ERREUR_LANCEUR (préparation du plan) : tableau BANCS vide après lecture du lanceur" >&2; return 3; }
+	[ -s "$d/entrees-completes.txt" ] || { echo "ERREUR_INFRA (préparation du plan) : tableau BANCS vide après lecture du lanceur" >&2; return 3; }
 	perl "$b_bt/plan.pl" "$lh" "$d/entrees-completes.txt" "$d/entrees-retenues.txt" "$sel" "$d/globaux.tsv" "$d" || return 3
 }
 
@@ -84,6 +98,8 @@ b_arreter() {
 		for p in "${tous[@]}"; do if [ "$p" = "$jp" ] && [ "$p" != "$epargne" ]; then rm -rf "$j"; rendus+="$(basename "$j") "; fi; done
 	done
 	[ -z "$epargne" ] && [ -d "$run/tmp" ] && rm -rf "$run/tmp"
+	# Arrêt à la main : la fin est écrite, le résumé dit « arrêté » (le lancement n est jamais vert).
+	[ -z "$epargne" ] && [ ! -f "$run/fin.txt" ] && echo "arrêté par « arreter » le $(date '+%Y-%m-%d %H:%M:%S')" > "$run/fin.txt"
 	echo "arrêt de $base : $n arbre(s) de processus tué(s) ; luau.exe du lancement tués : ${tues:-aucun} ; jetons rendus : ${rendus:-aucun}"
 }
 
@@ -110,8 +126,16 @@ arreter)
 	b_arreter "$1" ""
 	exit 0
 	;;
+historique)
+	[ -n "${1:-}" ] || b_die "historique <id>"
+	exec perl "$b_bt/historique.pl" "$b_racine" "$1"
+	;;
+arbre)
+	b_arbre_src "${1:-$b_depot_defaut}"
+	exit 0
+	;;
 lancer) ;;
-*) sed -n '2,15p' "$0"; exit 2 ;;
+*) sed -n '2,/^set -u$/{/^set -u$/!p}' "$0"; exit 2 ;;
 esac
 
 # ---- lancer ----
@@ -130,6 +154,13 @@ b_repo="$(cd "$b_repo" && pwd)" || b_die "dépôt introuvable"
 b_sel="${b_ids[*]:-}"
 b_sha="$(git -C "$b_repo" rev-parse HEAD 2>/dev/null || echo inconnu)"
 b_sale="$(git -C "$b_repo" status --porcelain -- src 2>/dev/null | wc -l | tr -d ' ')"
+b_arbre0="$(b_arbre_src "$b_repo")"
+# Fin du lancement : arbre réel de src à la fin ; différent du début = des bancs ont pu tester un autre code.
+b_note_fin_src() {
+	local a; a="$(b_arbre_src "$b_repo")"
+	echo "arbre_src_fin: $a" >> "$b_run/meta.txt"
+	[ "$a" = "$b_arbre0" ] || echo "src_change_pendant: arbre src $b_arbre0 au début, $a à la fin (HEAD $(git -C "$b_repo" rev-parse --short HEAD 2>/dev/null), $(date '+%H:%M:%S')) : des bancs ont pu tester un autre code" >> "$b_run/meta.txt"
+}
 mkdir -p "$b_racine" || b_die "racine des lancements : $b_racine"
 # Hors suivi git sans toucher au .gitignore du dépôt (en plus de la ligne /.lancements-bancs/ de .git/info/exclude).
 [ -f "$b_racine/.gitignore" ] || printf '*\n' > "$b_racine/.gitignore"
@@ -142,6 +173,8 @@ b_delai="${F104_DELAI:-600}"
 	echo "pid: $$"
 	echo "winpid: $(cat /proc/$$/winpid 2>/dev/null)"
 	echo "commit: $b_sha"
+	echo "arbre_commit: $(git -C "$b_repo" rev-parse "$b_sha:src" 2>/dev/null || echo '?')"
+	echo "arbre_src: $b_arbre0"
 	[ "$b_sale" != 0 ] && echo "src_modifie: $b_sale fichier(s) de src modifié(s) ou non suivi(s)"
 	echo "depot: $b_repo"
 	echo "lanceur: $b_lanceur"
@@ -150,9 +183,10 @@ b_delai="${F104_DELAI:-600}"
 	echo "selection: $b_sel"
 	echo "delai_s: $b_delai"
 	echo "utilisateur: $(git -C "$b_repo" config user.name 2>/dev/null)"
+	[ -n "${BANCS_SUITE_ID:-}" ] && echo "suite_id: $BANCS_SUITE_ID" # lancé par suite.sh (PID-heure) : « suite.sh arreter » arrête aussi la suite
 } > "$b_run/meta.txt"
 if ! b_preparer "$b_run" "$b_repo" "$b_sel"; then
-	echo "ERREUR_LANCEUR : préparation du plan impossible (voir preparation.out ou la sortie d'erreur)" > "$b_run/fin.txt"
+	echo "ERREUR_INFRA : préparation du plan impossible (voir preparation.out ou la sortie d'erreur)" > "$b_run/fin.txt"
 	perl "$b_bt/resume.pl" "$b_run" 2>/dev/null; echo "dossier : $b_run"; exit 3
 fi
 b_jeton="$(dirname "$b_lanceur")/r1-outils/jeton.sh"
@@ -219,6 +253,7 @@ b_signal() {
 	trap '' INT TERM
 	echo "interrompu par un signal le $(date '+%Y-%m-%d %H:%M:%S')" > "$b_run/fin.txt"
 	b_arreter "$b_run" "$$" >> "$b_run/arret.txt" 2>&1
+	b_note_fin_src
 	perl "$b_bt/resume.pl" "$b_run" > "$b_run/resume.txt" 2>&1
 	cat "$b_run/resume.txt"
 	exit 130
@@ -230,7 +265,7 @@ export TMPDIR="$b_run/tmp" R1_RUN="$b_run/tmp/r1"
 ONLY="$b_sel"
 source "$b_run/preparation.sh" "$b_repo" > /dev/null 2>&1
 if ! printf '%s\n' "${BANCS[@]}" | cmp -s - "$b_run/entrees-retenues.txt"; then
-	echo "ERREUR_LANCEUR : les entrées lues au lancement diffèrent du plan" > "$b_run/fin.txt"; perl "$b_bt/resume.pl" "$b_run"; exit 3
+	echo "ERREUR_INFRA : les entrées lues au lancement diffèrent du plan" > "$b_run/fin.txt"; perl "$b_bt/resume.pl" "$b_run"; exit 3
 fi
 [ -n "$b_jobs" ] || b_jobs="$(bash "$b_jeton" --n)"
 b_un() { # clé id script argument
@@ -254,6 +289,9 @@ while IFS=$'\t' read -r b_c b_i b_s b_a b_st _; do
 done < "$b_run/plan.tsv"
 wait
 echo "terminé le $(date '+%Y-%m-%d %H:%M:%S')" > "$b_run/fin.txt"
-perl "$b_bt/resume.pl" "$b_run" > "$b_run/resume.txt" 2>&1
+b_note_fin_src
+perl "$b_bt/resume.pl" "$b_run" > "$b_run/resume.txt" 2>&1; b_rc=$?
 cat "$b_run/resume.txt"
-grep -q '^Verdicts : SUCCES [0-9]*, ECHEC_JEU 0, ERREUR_LANCEUR 0, INCOMPLET 0$' "$b_run/resume.txt"
+# Code de sortie = celui de resume.pl (13/12) : 0 seulement si tout est SUCCES ou DESACTIVE, avec au moins un SUCCES, et
+# si src n a pas changé pendant le lancement.
+exit "$b_rc"
