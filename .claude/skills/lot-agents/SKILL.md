@@ -83,7 +83,7 @@ Le rapport d'un agent est une liste d'affirmations : chacune se prouve (`fichier
 
 - **Léger** (texte, doc, log, nom du contrat) : `git diff --stat` limité aux fichiers du lot ; rien dans `src/` hors périmètre.
 - **Moyen** (gameplay sans argent) : léger, plus le reçu des bancs pertinents (bon arbre `src`, plus de 0 vérification, passe « coupé » présente), les appelants de chaque fonction modifiée (`Grep`), les deux nombres du typecheck.
-- **Profond** (argent, sauvegardes, achats Robux, sécurité, PROD) : moyen, plus un **relecteur indépendant**. Il reçoit le diff `BASE..HEAD`, le brief, les règles métier, les fonctions concernées et les bancs existants, jamais le raisonnement de l'agent. Question posée : « quelle régression passerait au vert ? » (pr-test-analyzer). Il ignore le style et ne relève que ce qui casse ou manque au regard du brief. Il rend Critique, Important, Mineur avec `fichier:ligne` et les points non vérifiables ; le chef tranche chacun.
+- **Profond** (argent, sauvegardes, achats Robux, sécurité, PROD) : moyen, plus l'agent `relecteur-profond` (`.claude/agents/relecteur-profond.md`), à qui le chef donne le diff `BASE..HEAD`, le brief et les règles métier, jamais le raisonnement de l'agent ; le chef tranche chacun de ses points.
 
 Un retour de relecteur se vérifie avant d'être appliqué et ne passe jamais au-dessus d'une décision de Cantin ou de Clément.
 
