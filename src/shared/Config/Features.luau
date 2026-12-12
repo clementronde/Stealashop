@@ -2602,6 +2602,15 @@ local Features = {
 	VIPPass = false,
 	-- L-804 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	VIPPassDev = true,
+	-- L-795 point 1 (Clément 12/12, vu en PROD : « le vigile court à sa vitesse max dans le magasin, on ne peut pas lui
+	-- échapper ») : un vigile de jour qui court après un joueur et qui est lui-même dans le volume Bounds d'un magasin PNJ
+	-- (Shared/StoreZone) court au plus à la vitesse que le magasin impose au joueur (Balance.SafeZoneSpeed.WalkSpeed, lue
+	-- comme StatsService), joueur encore dedans ou déjà sorti ; dehors, rien ne change (Guard/StoreSpeed.Match,
+	-- GuardService._StoreCap). Lu à chaque pas (rallumable sans republier). Éteint en PROD (décision C2) ; false = comme
+	-- avant, exactement.
+	GuardStoreSpeedMatch = false,
+	-- L-795 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GuardStoreSpeedMatchDev = true,
 }
 
 export type Features = typeof(Features)
