@@ -2811,6 +2811,13 @@ local Features = {
 	IndexToolRefresh = false,
 	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	IndexToolRefreshDev = true,
+	-- Cantin 13/12 (décision n° 9 de l'audit) : Night et Day retirés des événements du monde permis en ligne
+	-- (Config/Admin.OnlineEvents : Truck, Van) ; hors de Studio, NightCycleService.SkipTo les refusait toujours, avec le faux
+	-- message « Day/night cycle is off. ». En PROD, leurs boutons sont cachés ; Studio garde son raccourci. Lu au chargement
+	-- de Config/Admin. Éteint en PROD (décision C2) ; false = Night et Day dans la liste en ligne, comme avant.
+	AdminEventCleanup = false,
+	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AdminEventCleanupDev = true,
 }
 
 export type Features = typeof(Features)

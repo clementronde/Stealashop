@@ -38,6 +38,32 @@ local ECO: any = (function(): any
 	return nil
 end)()
 
+-- Cantin 13/12 (décision n° 9 ; Features.AdminEventCleanup, ou AdminEventCleanupDev dans le jeu DEV, Config/ProductIds.IsDev) :
+-- allumé, Night et Day ne sont plus dans OnlineEvents (plus bas). Config/Features et Config/ProductIds cherchés sans erreur
+-- (bancs à liste de modules fixe : sans Config/Features, coupé ; sans Config/ProductIds, PROD).
+local EVENT_CLEANUP: boolean = (function(): boolean
+	local function sibling(name: string): any
+		local found, module = pcall(function(): any
+			return script.Parent:FindFirstChild(name)
+		end)
+		if not found or module == nil then
+			return nil
+		end
+		local ok, result = pcall(require, module :: any)
+		return if ok and type(result) == "table" then result else nil
+	end
+	local features = sibling("Features")
+	if features == nil then
+		return false
+	elseif features.AdminEventCleanup == true then
+		return true
+	elseif features.AdminEventCleanupDev ~= true then
+		return false
+	end
+	local ids = sibling("ProductIds")
+	return ids ~= nil and ids.IsDev == true
+end)()
+
 export type Command = {
 	Id: string,
 	Section: string,
@@ -139,7 +165,9 @@ local Admin = {
 	-- Cantin (11/12, Features.AdminWorldEventsOnline) : événements du monde permis hors de Studio, et en PROD (V0 du chef :
 	-- la Fortune Tower reste en Studio, elle est coupée jusqu à la MAJ 2). Attribut posé par le serveur sur chaque admin
 	-- (OnlineEventsAttribute, texte « Truck,Van,… ») quand l interrupteur est allumé : le client ne fait que l afficher.
-	OnlineEvents = { "Truck", "Van", "Night", "Day" },
+	-- Cantin 13/12 (décision n° 9, EVENT_CLEANUP plus haut) : sans Night ni Day (SkipTo les refuse toujours hors de Studio) ;
+	-- coupé : la liste d'avant.
+	OnlineEvents = if EVENT_CLEANUP then { "Truck", "Van" } else { "Truck", "Van", "Night", "Day" },
 	OnlineEventsAttribute = "AdminOnlineEvents",
 	-- Vague 51 (a167) : Id de StartEvent qui arrête l'événement live en cours (les Id des événements live viennent
 	-- de Config/LiveEvents, ajoutés à la liste « Events » par Shared/AdminLists).
