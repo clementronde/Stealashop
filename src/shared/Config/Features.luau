@@ -2806,6 +2806,14 @@ local Features = {
 	HeistGreedyFix = false,
 	-- Audit 13/12 n° 9 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	HeistGreedyFixDev = true,
+	-- Audit 13/12 n° 10 (inventaire plein) : un colis (rayon PNJ, ou rayon d'événement : camion, fourgon, Fortune Tower) ne
+	-- s'ouvre plus quand l'inventaire d'objets est plein (DisplayService.HasInventoryRoom, le contrôle d'UnboxService.stowItem
+	-- à l'arrivée en zone safe) : « Your inventory is full: make room before opening a box. », au début comme à la fin du
+	-- maintien (StoreHeistService.FullGuard). Avant : l'ouverture se faisait, puis l'objet était perdu en zone safe. Lu à
+	-- chaque ouverture. Éteint en PROD (décision C2) ; false = comme avant.
+	UnboxFullInventoryGuard = false,
+	-- Audit 13/12 n° 10 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	UnboxFullInventoryGuardDev = true,
 }
 
 export type Features = typeof(Features)
