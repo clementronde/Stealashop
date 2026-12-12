@@ -87,7 +87,7 @@ local Dev: { [string]: number } = {
 	DoubleCash = 2099561059,
 	DoubleTraining = 2098985017,
 	DoubleSpeed = 2099495015, -- a319 (L-303) : x2 SPEED, gamepass permanent (a485 : 49 R$, Config/Monetization)
-	VIP = 0,
+	VIP = 2121573950, -- L-804 : créé le 12/12 (249 R$)
 	AutoCollect = 2101906271,
 	FastOpen = 2098265079,
 	ExtraStands = 2100029033,
@@ -96,10 +96,10 @@ local Dev: { [string]: number } = {
 	TrainingTier16 = 2110710142,
 	TrainingTier32 = 2108864025,
 	TrainingTier64 = 2108186338,
-	-- L-807 : paliers ×4 à ×16 de l'argent (Features.CashTiers), pas encore créés (au nom du groupe)
-	CashTier4 = 0,
-	CashTier8 = 0,
-	CashTier16 = 0,
+	-- L-807 : paliers ×4 à ×16 de l'argent (Features.CashTiers), créés dans le DEV le 12/12 (PROD : à créer)
+	CashTier4 = 2120464113,
+	CashTier8 = 2120398049,
+	CashTier16 = 2121195842,
 	HydraulicGloves = 0,
 	-- Produits développeur
 	StarterPack = 3735786424,
@@ -120,12 +120,12 @@ local Dev: { [string]: number } = {
 	ServerLuck2 = 3743231996, -- 11/12 : créé par Open Cloud (DEV)
 	ServerLuck4 = 3743232055, -- 11/12 : créé par Open Cloud (DEV)
 	ServerLuck8 = 3743232069, -- 11/12 : créé par Open Cloud (DEV)
-	-- L-807 : packs de Speed (Features.SpeedPacks), pas encore créés (au nom du groupe)
-	Speed10 = 0,
-	Speed30 = 0,
-	Speed60 = 0,
-	Speed180 = 0,
-	Speed480 = 0,
+	-- L-807 : packs de Speed (Features.SpeedPacks), créés dans le DEV le 12/12 (PROD : à créer)
+	Speed10 = 3744146567,
+	Speed30 = 3744146642,
+	Speed60 = 3744146652,
+	Speed180 = 3744146658,
+	Speed480 = 3744146665,
 	-- Caisse exclusive
 	Crate1 = 0,
 	Crate3 = 0,
