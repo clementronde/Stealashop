@@ -379,6 +379,17 @@ export type Data = {
 	-- déjà des braquages avant le suivi (ou pendant une coupure de l'interrupteur). Since : temps de jeu (s) au début du suivi
 	-- complet. Heists : Lifetime.Heists vu par le suivi (un écart au chargement = braquages faits pendant une coupure).
 	FirstHeists: FirstHeists?,
+	-- L-811 (Clément, 12/12, fiche ANA-001 ; Features.QuitAnalytics, TelemetryService/Telemetry/Quit) : quatre champs
+	-- facultatifs, sans changement de version, absents du gabarit (un profil d'avant se charge tel quel ; rien n'est écrit
+	-- interrupteur coupé). Les trois premiers sont écrits au départ du joueur (OnProfileReleasing) et lus au retour
+	-- (événement ReturnVisit) :
+	LastLeaveAt: number?, -- os.time() du dernier départ ; absent : jamais parti depuis l'interrupteur (pas de ReturnVisit)
+	LastMoment: string?, -- moment fort de moins de Telemetry.Quit.MomentWindow s au départ (Telemetry.Quit.Moments), ou « None »
+	LastPhase: string?, -- phase au départ : « Tuto<n> », « Heist », « Night » ou « PostTuto »
+	-- Premier objet sorti d'un colis (événement FirstUnbox, une fois par profil) : os.time() de l'envoi ; 0 = profil neuf
+	-- qui n'a pas encore pris d'objet ; -1 = profil qui avait déjà joué quand le suivi est arrivé (jamais envoyé). Posé au
+	-- 1er chargement avec l'interrupteur.
+	FirstUnboxAt: number?,
 	PendingGrants: { [string]: PendingGrant }?, -- 29/11 (don raté) : [PurchaseId] = achat Robux payé dont le don a levé
 	-- une erreur (MonetizationService) ; noté dans Purchases quand même (jamais deux dons du reçu), redonné plus tard et
 	-- retiré dans la même exécution que le don réussi. Champ facultatif, sans changement de version : {} dans le gabarit

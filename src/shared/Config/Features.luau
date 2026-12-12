@@ -2641,6 +2641,14 @@ local Features = {
 	GuardStoreSpeedMatch = false,
 	-- L-795 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	GuardStoreSpeedMatchDev = true,
+	-- L-811 (Clément, 12/12, fiche ANA-001) : savoir quand et pourquoi le joueur quitte. TelemetryService (Telemetry/Quit)
+	-- envoie SessionEnd, QuitAfter, TutorialStepTime, FirstUnbox, ReturnVisit et un battement SessionPulse toutes les
+	-- Config/Telemetry.Quit.PulseInterval s, et écrit au départ les champs LastLeaveAt, LastMoment, LastPhase et FirstUnboxAt
+	-- du profil. Rien ne change dans le jeu. Lu à chaque usage (rallumable sans republier). Éteint en PROD (V0 de la décision
+	-- C2) ; false = rien d'envoyé ni d'écrit, comme avant.
+	QuitAnalytics = false,
+	-- L-811 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	QuitAnalyticsDev = true,
 }
 
 export type Features = typeof(Features)

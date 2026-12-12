@@ -140,6 +140,46 @@ local Events: { [string]: string } = {
 	-- (Secured : rangé en zone safe ; sinon la raison de CarryService : InventoryFull, Caught, Anomaly, Invalid, Died, Bat,
 	-- NightClosed, Left…), Zone, Rarity.
 	HeistEnded = "HeistEnded",
+	-- L-811 (Clément, 12/12, fiche ANA-001 ; Features.QuitAnalytics / QuitAnalyticsDev, TelemetryService/Telemetry/Quit) :
+	-- quand et pourquoi le joueur quitte. Champs en listes fermées (Quit plus bas), au format « Label - valeur ».
+	-- Départ du joueur (PlayerRemoving, ou BindToClose : LastAction Shutdown) ; valeur = durée de la session (s) ; champs
+	-- LastAction, Phase, Cohort.
+	SessionEnd = "SessionEnd",
+	-- Au départ, seulement si un moment fort a eu lieu dans les Quit.MomentWindow dernières secondes (le plus récent) ;
+	-- valeur = secondes depuis ce moment ; champs Moment, Rarity (de l'objet du moment, sinon None), Cohort.
+	QuitAfter = "QuitAfter",
+	-- Fin d'une étape du tuto (en avant, passée, ou départ pendant l'étape), une fois par étape et par session ; valeur =
+	-- secondes depuis la 1re entrée dans l'étape pendant la session ; champs Step (« <Index>_<Id> »), Outcome (Done,
+	-- Skipped, Left).
+	TutorialStepTime = "TutorialStepTime",
+	-- Premier objet sorti d'un colis PNJ et pris (CarryService.OnCarryStarted, NPCItem), une fois par profil (champ
+	-- FirstUnboxAt) ; valeur = $/s de l'objet ; champs Rarity, Zone, Tutorial (Yes, No).
+	FirstUnbox = "FirstUnbox",
+	-- Chargement d'un profil qui a déjà quitté depuis l'interrupteur (champ LastLeaveAt) ; valeur = heures depuis ce
+	-- départ (au dixième) ; champs LastMoment, Gap (SameDay, D1, D2-7, D8+), PrevPhase.
+	ReturnVisit = "ReturnVisit",
+	-- Battement (fiche ANA-001, V0 : un envoi au départ peut se perdre) : toutes les Quit.PulseInterval s pour chaque
+	-- joueur chargé ; valeur = durée de la session (s) ; champs LastAction, Phase, Cohort (comme SessionEnd).
+	SessionPulse = "SessionPulse",
+}
+
+-- L-811 (fiche ANA-001) : réglages des événements du départ (TelemetryService/Telemetry/Quit). Valeurs V0 de la fiche.
+local Quit = {
+	-- Battement SessionPulse (s) : 2 envois par minute et par joueur, 12 à 6 joueurs sur les 240 de Roblox.
+	PulseInterval = 30,
+	-- QuitAfter : un moment fort plus vieux que ça au départ ne part pas (et LastMoment du profil vaut None).
+	MomentWindow = 300,
+	-- LastAction vaut Idle au départ quand la dernière action utile date de plus de IdleAfter s.
+	IdleAfter = 60,
+	-- Relevé des actions sans événement de service (tapis, objet exposé), en s.
+	PollInterval = 1,
+	-- Listes fermées des champs (jamais un texte libre).
+	Actions = {
+		"Treadmill", "WindowHit", "WindowBroken", "Unbox", "Carry", "Secured", "Display", "CashOut", "ShopOpen",
+		"ShopClose", "Purchase", "RobuxPrompt", "Caught", "Died", "Robbed", "StealPvP", "ZoneEnter", "Rebirth", "Idle",
+		"Shutdown",
+	},
+	Moments = { "FirstSecured", "Secured", "Robbed", "Caught", "Died", "FirstUnbox", "Purchase", "RobuxPrompt" },
 }
 
 local Telemetry = {
@@ -163,6 +203,7 @@ local Telemetry = {
 	HeistDayCap = 14,
 	Economy = Economy,
 	Events = Events,
+	Quit = Quit, -- L-811
 }
 
 export type Telemetry = typeof(Telemetry)
