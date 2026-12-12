@@ -57,7 +57,7 @@ local SPARKLES = "rbxasset://textures/particles/sparkles_main.dds"
 
 -- >>> THEME_ICONS
 -- ID du Decal « FX_Cash_Single » publié par publier_billet_pluie.ps1 (la ligne OK donne le nombre). 0 = pas encore publié.
-local CASH_DECAL_ID = 0
+local CASH_DECAL_ID = 94296243873228
 local CASH_FALLBACK_COLOR = hex("5ED13A") -- vert billet, pour le carré de secours quand l'ID vaut 0
 
 -- Rend (texture, étiquette). L'ID d'un Decal ne sert pas toujours d'image de particule : on essaie d'abord de lire l'ID d'image
