@@ -296,11 +296,27 @@ local function dropBoxOutline(highlight: Instance)
 	end)
 end
 
+-- L-812 : du décor (arbre, buisson du jardin du hub : tag WindSway ou nom ENV_Nature_*, lui ou un ancêtre) n'est jamais
+-- interactif : pas de contour (L-305). Seulement avec Outlines.DecorFix.
+local function isDecor(inst: Instance): boolean
+	if Outlines.DecorFix ~= true then
+		return false
+	end
+	local current: Instance? = inst
+	while current ~= nil and current ~= Workspace and current ~= game do
+		if CollectionService:HasTag(current, Outlines.DecorTag) or startsWith(current.Name, Outlines.DecorNamePrefix) then
+			return true
+		end
+		current = current.Parent
+	end
+	return false
+end
+
 local function register(target: Instance, kind: string)
 	if candidates[target] or not (target:IsA("Model") or target:IsA("BasePart")) then
 		return
 	end
-	if inWorkFolder(target) then
+	if inWorkFolder(target) or isDecor(target) then
 		return
 	end
 	candidates[target] = {
@@ -714,6 +730,24 @@ local function refresh(cameraPosition: Vector3)
 		end
 		if not highlight.Enabled then
 			highlight.Enabled = true
+		end
+	end
+	-- L-812 : une place sans élément ne garde ni contour ni Adornee (un Highlight recyclé ne vise jamais du décor), et une
+	-- place dont l'Adornee n'est pas l'élément qu'elle sert est remise sur lui.
+	if Outlines.DecorFix == true then
+		for _, slot in slots do
+			local candidate = slot.Candidate
+			local highlight = slot.Highlight
+			if candidate == nil then
+				if highlight.Enabled then
+					highlight.Enabled = false
+				end
+				if highlight.Adornee ~= nil then
+					highlight.Adornee = nil
+				end
+			elseif highlight.Adornee ~= candidate.Target then
+				highlight.Adornee = candidate.Target
+			end
 		end
 	end
 end

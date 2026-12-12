@@ -2723,6 +2723,12 @@ local Features = {
 	QuitAnalytics = false,
 	-- L-811 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	QuitAnalyticsDev = true,
+	-- L-812 (Clément, 12/12) : un arbre et un buisson du décor du jardin du hub (tag WindSway, ENV_Nature_*) avaient un contour
+	-- noir en Play. OutlineController refuse le décor (tag WindSway, nom ENV_Nature_*) et éteint puis vide tout Highlight de
+	-- sa réserve qui vise autre chose qu'un élément suivi. false = comme avant.
+	OutlineDecorFix = false,
+	-- L-812 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	OutlineDecorFixDev = true,
 }
 
 export type Features = typeof(Features)

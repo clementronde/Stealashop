@@ -68,6 +68,11 @@ local Outlines = {
 	-- ou BdOutlinesRarestDev (jeu DEV), avec PinnedEnabled.
 	PinRarest = (Features.BdOutlinesRarest == true or (Features.BdOutlinesRarestDev == true and ProductIds.IsDev == true)),
 	RarestTag = "RarestItem", -- Config/Vfx.Rarest.CopyTag
+	-- L-812 : le décor (tag WindSway, nom ENV_Nature_*) n'a jamais de contour ; un Highlight de la réserve sans élément est
+	-- vidé. Features.OutlineDecorFix, ou OutlineDecorFixDev (jeu DEV).
+	DecorFix = (Features.OutlineDecorFix == true or (Features.OutlineDecorFixDev == true and ProductIds.IsDev == true)),
+	DecorTag = "WindSway",
+	DecorNamePrefix = "ENV_Nature_",
 
 	-- Invite affichée (ProximityPromptService.PromptShown) : l'élément de la liste qui la contient ; sinon (invite
 	-- posée à côté, comme celle d'un colis, sur le ShelfSlot_xx de son rayon) l'élément de la liste le plus proche de
