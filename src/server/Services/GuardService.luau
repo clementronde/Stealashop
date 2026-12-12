@@ -1032,6 +1032,16 @@ GuardService._SignsV2 = nil :: any
 GuardService._SignsV2Clear = nil :: any
 GuardService._Unstick = nil :: any -- Cantin 08/12 (Features.GuardRunUnstick)
 GuardService._ExitStop = nil :: any -- Cantin 08/12 (Features.GuardStoreExitStop) : posé plus bas, avec _NoticeStep
+GuardService._LetGo = nil :: any -- posés plus bas, avec _ExitStop
+GuardService._UnboxBlindStop = nil :: any
+-- Clément 12/12 (L-806, Features.GuardBlindDuringUnbox ; Guard/UnboxBlind) : le vigile de ronde lâche le joueur qui ouvre
+-- un colis. Absent (faux arbres des bancs) : comme avant.
+GuardService._UnboxBlind = (function(): any
+	local ok, result = pcall(function(): any
+		return require((script.Parent :: any).Guard.UnboxBlind)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)() :: any
 GuardService._SignLog = nil :: any
 GuardService._BlockLog = nil :: any
 -- Cantin 08/12 : noms des attributs de signe (champ : limite des 200 locales). Cherché sans erreur : les faux arbres des
@@ -7253,6 +7263,10 @@ GuardService._NoticeObserve = function(guard: Guard, box: any, seenAt: { [Player
 		rec = notice.New()
 		GuardService._Notices[guard.model] = rec
 	end
+	-- Clément 12/12 (L-806, Features.GuardBlindDuringUnbox) : le joueur qu'il suivait ou cherchait ouvre un colis : lâché.
+	if GuardService._UnboxBlindStop(guard, rec, now) then
+		return true
+	end
 	-- Cantin 08/12 (Features.GuardStoreExitStop) : le joueur sans objet qu'il poursuivait a passé la porte : il s'arrête là.
 	if present ~= nil and GuardService._ExitStop(guard, rec, box, present, now) then
 		return true
@@ -7809,6 +7823,16 @@ GuardService._ExitStop = function(guard: Guard, rec: any, box: any, present: { [
 	if not okCarry or carrying == true then
 		return false -- porteur : la poursuite d'aujourd'hui
 	end
+	GuardService._LetGo(guard, rec, inspection, st, searching, now)
+	if IS_STUDIO then
+		print(string.format("[VigieSortie] %s : %s est sorti du magasin sans objet : il s'arrête à la porte, rentre à la marche et reprend sa ronde (ni poursuite dehors ni épuisement)",
+			guard.label, player.Name))
+	end
+	return true
+end
+-- Le vigile de ronde lâche le joueur qu'il suivait (Guard/Notice) et la recherche en cours (Guard/Inspect, `searching`) :
+-- marche de ronde, chemin remis à neuf, signe « ? » rouge et joueur cherché oubliés (_ExitStop, _UnboxBlindStop).
+GuardService._LetGo = function(guard: Guard, rec: any, inspection: any, st: any, searching: boolean, now: number)
 	if rec.phase ~= "Idle" then
 		GuardService._NoticeEnd(guard, rec, now)
 	end
@@ -7835,10 +7859,24 @@ GuardService._ExitStop = function(guard: Guard, rec: any, box: any, present: { [
 		st.lost = nil
 		st.searchPlayer = nil
 	end
-	if IS_STUDIO then
-		print(string.format("[VigieSortie] %s : %s est sorti du magasin sans objet : il s'arrête à la porte, rentre à la marche et reprend sa ronde (ni poursuite dehors ni épuisement)",
-			guard.label, player.Name))
+end
+-- Clément 12/12 (L-806, Features.GuardBlindDuringUnbox ; Guard/UnboxBlind) : le joueur que le vigile de ronde suit, court
+-- attraper ou cherche ouvre un colis (RevealProtected) : lâché tout de suite, la ronde reprend (_LetGo), comme s'il n'était
+-- pas là ; il n'est déjà plus compté par le contrôle de _AlertTick. Rend true s'il le lâche. Coupé : false, comme avant.
+GuardService._UnboxBlindStop = function(guard: Guard, rec: any, now: number): boolean
+	local blind: any = GuardService._UnboxBlind
+	if blind == nil then
+		return false
 	end
+	local st = GuardService._StoreRunStates[guard.model]
+	local inspection = GuardService._Inspections[guard.model]
+	local player: Player? = blind.Target(rec, inspection, st)
+	if player == nil then
+		return false
+	end
+	local searching = inspection ~= nil and inspection.phase ~= "Idle" and inspection.search == true
+	GuardService._LetGo(guard, rec, inspection, st, searching, now)
+	log(`{guard.label} : {player.Name} ouvre un colis, il ne le voit plus et reprend sa ronde (GuardBlindDuringUnbox, L-806)`)
 	return true
 end
 
