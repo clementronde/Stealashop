@@ -2811,6 +2811,14 @@ local Features = {
 	IndexToolRefresh = false,
 	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	IndexToolRefreshDev = true,
+	-- Cantin 13/12 (audit, décision n° 5) : les colis du camion et du fourgon d'une zone ne donnent que les raretés que
+	-- cette zone peut donner, comme les rayons des magasins PNJ (avant : un Secret de la zone 6 sortait en zones 1 à 5,
+	-- 3 % d'une caisse Légendaire du camion de zone 5). Lu par StoreHeistService.drawShelfContent (VehicleZoneRarity)
+	-- à chaque tirage : un Secret ou une Divine que la zone n'a pas (Rarities.Allows) descend à la rareté en dessous.
+	-- Éteint en PROD (décision C2) ; false = comme avant.
+	VehicleBoxZoneRarity = false,
+	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	VehicleBoxZoneRarityDev = true,
 }
 
 export type Features = typeof(Features)

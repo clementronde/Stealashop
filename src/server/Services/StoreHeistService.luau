@@ -853,6 +853,20 @@ StoreHeistService.TruckLuck = (function(): any
 	}
 end)()
 
+-- Cantin 13/12 (audit, décision n° 5 ; Features.VehicleBoxZoneRarity / VehicleBoxZoneRarityDev) : un colis du camion ou du
+-- fourgon (drawShelfContent avec zonesOnly) ne donne que les raretés de sa zone, comme un rayon de magasin. Sur la table
+-- du module (plafond de 200 registres). Lu à chaque tirage. Coupé : un Secret sort de toute zone (zone 6), comme avant.
+StoreHeistService.VehicleZoneRarity = (function(): () -> boolean
+	local f = Features :: any
+	local isDev = false
+	pcall(function()
+		isDev = (require(Shared.Config.ProductIds) :: any).IsDev == true
+	end)
+	return function(): boolean
+		return f.VehicleBoxZoneRarity == true or (f.VehicleBoxZoneRarityDev == true and isDev)
+	end
+end)()
+
 -- Cantin 05/12 (Features.ShelfSight / ShelfSightDev) : Shared/ShelfSight, lu par reachRefusal (ouverture et prise refusées
 -- à travers une étagère) ; sur la table du module (plafond de 200 registres). Module absent : nil, la distance seule.
 StoreHeistService.Sight = (function(): any
@@ -3009,7 +3023,7 @@ local function drawShelfContent(
 	zones: { number }?,
 	floor: boolean?,
 	sizeOdds: { [string]: number }?,
-	zonesOnly: boolean?, -- vague 56 (a181) : rareté absente de `zones` (hors Secret, Divine) : la rareté en dessous
+	zonesOnly: boolean?, -- vague 56 (a181) : rareté absente de `zones` (hors Secret, Divine ; 13/12 : VehicleZoneRarity) : la rareté en dessous
 	opener: Player? -- 01/12 (L-583) : l'ouvreur, pour la chance du serveur des mutations (nil : celle du serveur)
 ): (Content?, string)
 	-- Vague 76 (Cantin et Clément, 19/11) : sur un rayon de magasin (pas d'événement, `floor` absent), l'objet n'est
@@ -3019,8 +3033,14 @@ local function drawShelfContent(
 	if info == nil then
 		return nil, wanted
 	end
+	local zoneRarityOnly = zonesOnly == true and StoreHeistService.VehicleZoneRarity()
 	for order = info.Order, 1, -1 do
 		local rarityId: string = Rarities.List[order].Id
+		-- Cantin 13/12 (VehicleZoneRarity) : un Secret ou une Divine que la zone n'a pas (Rarities.Allows) descend à la
+		-- rareté en dessous, comme les autres raretés absentes ; coupé : toutes zones (drawItemNear), comme avant.
+		if zoneRarityOnly and Items.AllZones[rarityId] ~= nil and not Rarities.Allows(zone, rarityId) then
+			continue
+		end
 		local itemId = (if zones then drawItemIn(zones, rarityId) else nil)
 			or (if zonesOnly and not Items.AllZones[rarityId] then nil else drawItemNear(zone, rarityId))
 		if itemId then
@@ -4718,7 +4738,8 @@ export type EventShelfOptions = {
 	ItemZones: { number }?, -- zones des objets de rareté rangée par zone (nil : règle des magasins)
 	SizeOdds: { [string]: number }?, -- tailles garanties ({ Huge = 80, Colossal = 20 }), nil : comme en magasin
 	-- Vague 56 (a181, L-166 Q5, camion) : à chaque sortie, objet de Zone + 1 avec cette probabilité, sinon de Zone ;
-	-- jamais d'une autre zone (rareté absente : la rareté en dessous ; Secret et Divine : toutes zones). nil : ItemZones.
+	-- jamais d'une autre zone (rareté absente : la rareté en dessous ; Secret et Divine : toutes zones, sauf avec
+	-- VehicleZoneRarity : seulement si la zone les a, Cantin 13/12). nil : ItemZones.
 	NextZoneChance: number?,
 	-- a516 (fourgon blindé V2) : chance de chaque ouverture au moins MinLuck (×3 : la chance tirée, sinon 3). nil : la chance tirée.
 	MinLuck: number?,
