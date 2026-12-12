@@ -124,9 +124,8 @@
 --                      boost dans PaidBubbleBoosts du profil, appliqué à la prochaine seconde de tapis (MonetizationService
 --                      .PaidBubbles, BubbleService.PaidGranted) ; livré même interrupteur coupé
 --   Sleeping Guards    13/12 (Features.SleepGuardsBoost / SleepGuardsBoostDev ; Config/Boosts.SleepGuards, Ready) : vigiles de
---                      jour, de nuit et policiers du serveur endormis Duration s (Guard/Sleep), annonce à tous, recharge du
---                      serveur Cooldown s depuis l'achat (SleepCooldownEndsAt) ; reçu pendant la recharge : NotProcessedYet
---                      (MonetizationService.SleepGuards)
+--                      jour, de nuit et policiers du serveur endormis Duration s (Guard/Sleep), annonce à tous ; sans
+--                      recharge, un rachat remet la fin à Duration s d'ici (MonetizationService.SleepGuards)
 -- M global des revenus (7.1) : (1 + Premium + les autres bonus en %) × ×2 Argent × boost ×2 argent.
 -- V0 : les bonus en % s'additionnent entre eux (DisplayService.GetIncomeBonus : Premium ici, l'index
 -- dans IndexService ; amis, groupe et VIP viendront de la même façon), les ×2 se multiplient
@@ -1484,10 +1483,9 @@ end
 -- Cantin 13/12 (Features.SleepGuardsBoost / SleepGuardsBoostDev, lus au chargement de Config/Boosts : Ready) : boost Robux
 -- « Sleeping Guards 60s » (Config/Boosts, clé SleepGuards ; carte Monetization.ShopBoosts et bouton SleepButton du HUD, même
 -- produit). Le reçu, par le chemin idempotent commun (PurchaseId, PendingGrants), endort vigiles et policiers du serveur
--- (Guard/Sleep.Start) et l'annonce à tous. Pendant la recharge du serveur (Cooldown s depuis l'achat), un reçu n'est pas
--- livrable : règle commune des reçus pas livrables (cannotGrant : rien donné, rien noté, NotProcessedYet ; Roblox le rappelle
--- plus tard). Vendu boutique allumée seulement (le bouton et la carte ne s'achètent pas sans elle). Sur la table du module
--- (plafond de 200 registres).
+-- (Guard/Sleep.Start) et l'annonce à tous, à chaque achat. Aucune recharge (Cantin 13/12) : un rachat, même pendant le
+-- sommeil, est livré et remet la fin à 60 s d'ici (pas de cumul). Vendu boutique allumée seulement (le bouton et la carte ne
+-- s'achètent pas sans elle). Sur la table du module (plafond de 200 registres).
 MonetizationService.SleepGuards = {
 	Key = "SleepGuards",
 	product = nil :: Product?,
@@ -1537,11 +1535,7 @@ function MonetizationService.SleepGuards.problem(): string?
 	if sleep == nil or sleep.Config == nil then
 		return "Guard/Sleep absent"
 	end
-	local left = sleep.CooldownLeft()
-	if left > 0 then
-		return `recharge du serveur en cours ({math.ceil(left)} s)`
-	end
-	return nil
+	return nil -- Cantin 13/12 : aucune recharge, un rachat est toujours livré
 end
 
 -- Le don : vigiles endormis (erreur si refusé : don à refaire, PendingGrants), puis l'annonce à tous. Sans yield.

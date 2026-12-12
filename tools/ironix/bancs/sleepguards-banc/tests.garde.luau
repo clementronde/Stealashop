@@ -2,25 +2,25 @@
 -- tests.a249.luau et tests.luau d'a193 (harnais d'a518 et L-602, l602-banc/assemble.sh). Vrai GuardService, vrai Guard/Sleep.
 -- Le sommeil est lancé ici par Guard/Sleep.Start (le reçu Robux est testé par la partie monétisation, tests.mon.luau).
 --   garde        poursuite en cours, sommeil : poursuite finie, vigile arrêté sur place 60 s, voleur arrêté jamais attrapé,
---                nouveau vol : aucun vigile, aucun policier ; à 60 s il repart (marche) sans reprendre la poursuite ;
---                recharge : un 2e Start refusé jusqu'à 300 s, puis accepté
+--                rachat à 30 s restantes : fin remise à 60 s du rachat (Cantin 13/12, sans recharge) ; nouveau vol : aucun
+--                vigile, aucun policier ; réveil 60 s après le rachat, il repart (marche) sans reprendre la poursuite
 --   gardeoff     même déroulé sans sommeil (mesure « avant ») : voleur arrêté attrapé, vigile pour le 2e vol
 --   garderonde   vigile de ronde (Features.GuardDayPatrol allumé par run.sh) : figé 60 s, puis il reprend sa ronde
--- Attendus écrits en littéraux (60 s, 300 s, distances), jamais recalculés par Guard/Sleep.
+-- Attendus écrits en littéraux (60 s, rachat à 30 s, distances), jamais recalculés par Guard/Sleep.
 -- Revue pr-test-analyzer : chaque contrôle dit la régression qu'il attrape.
 local SG = A193_SCENARIO
 local ON_SG = SG == "garde" or SG == "garderonde"
 local Sleep = Guard._Sleep
 section(`sleepguards {SG}`)
 check(Sleep ~= nil and type(Sleep.Hold) == "function", "G0 Guard/Sleep chargé par GuardService (régression : module absent, rien ne dort)")
-check(Sleep ~= nil and Sleep.Config ~= nil and Sleep.Config.Duration == 60 and Sleep.Config.Cooldown == 300,
-	"G0 Config/Boosts.SleepGuards : 60 s de sommeil, 300 s de recharge")
+check(Sleep ~= nil and Sleep.Config ~= nil and Sleep.Config.Duration == 60 and (Sleep.Config.Cooldown or 0) == 0 and Sleep.Config.CooldownAttribute == nil,
+	"G0 Config/Boosts.SleepGuards : 60 s de sommeil, aucune recharge")
 check(Sleep ~= nil and Sleep.Affects({ kind = "Day" }) and Sleep.Affects({ kind = "Night" })
 	and Sleep.Affects({ kind = "Driver", driver = { SendHome = function() end } })
 	and not Sleep.Affects({ kind = "Driver", driver = {} }),
 	"G0 concernés : vigile de jour, de nuit, policier ; pas le conducteur du camion")
-check(Sleep ~= nil and not Sleep.Asleep() and not Sleep.Blocks() and Sleep.CooldownLeft() == 0,
-	"G0 au départ : personne ne dort, aucune recharge (régression : vigiles endormis sans achat)")
+check(Sleep ~= nil and not Sleep.Asleep() and not Sleep.Blocks(),
+	"G0 au départ : personne ne dort (régression : vigiles endormis sans achat)")
 
 local function displacement(model, seconds)
 	local root = model:FindFirstChild("HumanoidRootPart")
@@ -49,10 +49,9 @@ if SG == "garde" or SG == "gardeoff" then
 			local ok, detail = Sleep.Start()
 			check(ok == true, "G3 Start accepté (" .. tostring(detail) .. ")")
 			local endsAt = Workspace:GetAttribute("GuardsSleepEndsAt")
-			local coolAt = Workspace:GetAttribute("SleepCooldownEndsAt")
 			local serverNow = Workspace:GetServerTimeNow()
 			check(type(endsAt) == "number" and math.abs(endsAt - serverNow - 60) < 0.1, "G4 GuardsSleepEndsAt = heure serveur + 60 s (" .. fmt(endsAt and endsAt - serverNow) .. ")")
-			check(type(coolAt) == "number" and math.abs(coolAt - serverNow - 300) < 0.1, "G5 SleepCooldownEndsAt = heure serveur + 300 s (" .. fmt(coolAt and coolAt - serverNow) .. ")")
+			check(Workspace:GetAttribute("SleepCooldownEndsAt") == nil, "G5 aucune recharge posée (SleepCooldownEndsAt absent : bouton du HUD cliquable)")
 			advance(2 * FRAME)
 			check(not Guard.IsChased(P) and chaserOf(P) == nil, "G6 poursuite finie dès l'image suivante (régression : poursuite qui continue)")
 			check(Carry.IsCarrying(P), "G7 le voleur garde son objet")
@@ -65,6 +64,18 @@ if SG == "garde" or SG == "gardeoff" then
 			check(#CATCHES == catches0, "G8 voleur arrêté 30 s : jamais attrapé (régression : capture pendant le sommeil)")
 			check(maxD < 1.5, "G9 vigile resté sur place (" .. fmt(maxD) .. " studs ; régression : il marche ou rentre endormi)")
 			check(Carry.IsCarrying(P), "G10 le voleur porte toujours l'objet")
+			-- Rachat à 30 s restantes (Cantin 13/12 : aucune recharge, la fin repart à 60 s du rachat, sans cumul).
+			while now() - startedAt < 30 do
+				advance(FRAME)
+			end
+			local rebuyAt = now()
+			local serverRebuy = Workspace:GetServerTimeNow()
+			local ok2, detail2 = Sleep.Start()
+			check(ok2 == true, "G15 rachat pendant le sommeil : accepté (" .. tostring(detail2) .. ")")
+			local endsAt2 = Workspace:GetAttribute("GuardsSleepEndsAt")
+			check(type(endsAt2) == "number" and math.abs(endsAt2 - serverRebuy - 60) < 0.1,
+				"G15b fin remise à 60 s du rachat (" .. fmt(endsAt2 and endsAt2 - serverRebuy) .. " ; pas 90, pas 30)")
+			check(Workspace:GetAttribute("SleepCooldownEndsAt") == nil, "G15c aucune recharge posée")
 			-- Un 2e voleur braque l'autre magasin pendant le sommeil : aucun vigile ne sort.
 			local P2, model2 = start249(speedFor(30))
 			check(model2 == nil and not Guard.IsChased(P2), "G11 vol pendant le sommeil : aucun vigile ne sort (régression : spawnGuard non bloqué)")
@@ -73,18 +84,22 @@ if SG == "garde" or SG == "gardeoff" then
 			local police = Guard.StartDriverChase({ Target = P2, SendHome = function() return true end })
 			check(police == nil, "G13 policier demandé pendant le sommeil : pas envoyé")
 			check(Sleep.Blocks() and Sleep.Asleep(), "G14 toujours endormis à " .. fmt(now() - startedAt) .. " s")
-			local ok2 = Sleep.Start()
-			check(ok2 == false, "G15 2e Start pendant le sommeil : refusé (recharge)")
-			-- Réveil à 60 s.
-			while now() - startedAt < 59 do
-				advance(FRAME)
-			end
-			check(Sleep.Asleep(), "G16 encore endormis à 59 s")
-			check(model.Parent == nil or horizontal(model:FindFirstChild("HumanoidRootPart").Position, rootOf(P).Position) > 0, "G16b vigile encore là (ou effacé)")
+			-- 61 s après le 1er achat : sans rachat ils seraient réveillés ; ici toujours endormis, le vigile toujours sur place.
+			local rootG = model:FindFirstChild("HumanoidRootPart")
+			local frozenAt = rootG.Position
 			while now() - startedAt < 61 do
 				advance(FRAME)
 			end
-			check(not Sleep.Asleep() and not Sleep.Blocks(), "G17 réveillés à 61 s")
+			check(Sleep.Asleep(), "G16 encore endormis 61 s après le 1er achat (rachat à 30 s)")
+			check(model.Parent ~= nil and horizontal(rootG.Position, frozenAt) < 1.5, "G16b vigile toujours figé à 61 s")
+			while now() - rebuyAt < 59 do
+				advance(FRAME)
+			end
+			check(Sleep.Asleep(), "G16c encore endormis 59 s après le rachat")
+			while now() - rebuyAt < 61 do
+				advance(FRAME)
+			end
+			check(not Sleep.Asleep() and not Sleep.Blocks(), "G17 réveillés 61 s après le rachat")
 			check(model.Parent ~= nil, "G18a toujours en jeu au réveil (loin de sa réserve, il n'a pas pu rentrer en dormant)")
 			if model.Parent ~= nil then
 				local moved = displacement(model, 6)
@@ -93,13 +108,8 @@ if SG == "garde" or SG == "gardeoff" then
 			end
 			check(not Guard.IsChased(P), "G19 il ne reprend pas la poursuite du voleur arrêté (sommeil = poursuite abandonnée)")
 			check(#CATCHES == catches0, "G20 aucune capture jusque-là")
-			-- Recharge du serveur : 300 s depuis l'achat.
-			check(Sleep.CooldownLeft() > 200 and Sleep.CooldownLeft() <= 240, "G21 recharge restante ≈ 239 s (" .. fmt(Sleep.CooldownLeft()) .. ")")
-			check(Sleep.Start() == false, "G22 Start pendant la recharge : refusé")
-			advance(300 - (now() - startedAt) + 0.5)
-			check(Sleep.CooldownLeft() == 0, "G23 recharge finie à 300 s")
 			local ok3 = Sleep.Start()
-			check(ok3 == true and Sleep.Asleep(), "G24 après la recharge, nouvel achat accepté")
+			check(ok3 == true and Sleep.Asleep(), "G24 nouvel achat après le réveil : accepté")
 		else
 			check(#CATCHES > catches0, "G8 sans sommeil : voleur arrêté attrapé (mesure « avant »)")
 			check(not Sleep.Asleep(), "G9 personne ne dort")

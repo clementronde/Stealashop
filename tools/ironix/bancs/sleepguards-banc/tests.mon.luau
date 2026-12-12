@@ -3,7 +3,8 @@
 -- Guard/Sleep, Config/Boosts et Config/Monetization sur le faux Roblox d'a53 (comme l807). Le jeu du banc n'est pas DEV :
 -- Ids de PROD (Config/Boosts : 3744353548). Passe SG_PASS (run.sh) : « on » (Features.SleepGuardsBoost = true) ou « off »
 -- (false ; SleepGuardsBoostDev reste true : il ne doit pas compter hors du jeu DEV).
--- Attendus en littéraux (79 R$, 60 s, 300 s, Id 3744353548), jamais recalculés par le code testé.
+-- Règle de Cantin (13/12) : aucune recharge ; un rachat, même pendant le sommeil, remet la fin à 60 s de ce rachat.
+-- Attendus en littéraux (79 R$, 60 s, Id 3744353548), jamais recalculés par le code testé.
 -- Revue pr-test-analyzer : chaque contrôle dit la régression qu'il attrape.
 local PASS = SG_PASS
 local ON = PASS == "on"
@@ -46,7 +47,8 @@ end
 
 ---------------------------------------------------------------- 0. Config
 -- Régressions attrapées : Ready qui ne suit pas l'interrupteur (vendu coupé, ou jamais vendu allumé) ; la variante Dev qui
--- allume la PROD ; Id de PROD perdu ; prix ou durées changés ; la carte de la boutique qui ne voit pas le même boost.
+-- allume la PROD ; Id de PROD perdu ; prix ou durée changés ; une recharge revenue (Cooldown, attribut lu par le HUD) ; la
+-- carte de la boutique qui ne voit pas le même boost.
 section(`0 Config (passe {PASS})`)
 local entry = nil
 for _, b in Boosts.List do
@@ -54,9 +56,10 @@ for _, b in Boosts.List do
 		entry = b
 	end
 end
-check(entry ~= nil and entry.Id == ID and entry.Price == 79 and entry.Duration == 60 and entry.Cooldown == 300, "SleepGuards : Id PROD 3744353548, 79 R$, 60 s, 300 s")
+check(entry ~= nil and entry.Id == ID and entry.Price == 79 and entry.Duration == 60, "SleepGuards : Id PROD 3744353548, 79 R$, 60 s")
+check(entry ~= nil and (entry.Cooldown == nil or entry.Cooldown == 0) and entry.CooldownAttribute == nil,
+	"aucune recharge (Cooldown 0, pas de CooldownAttribute : bouton du HUD toujours cliquable)")
 check(entry ~= nil and entry.Ready == ON, `Ready = {tostring(ON)} (SleepGuardsBoost ; SleepGuardsBoostDev ignoré hors DEV)`)
-check(entry ~= nil and entry.CooldownAttribute == "SleepCooldownEndsAt" and entry.CooldownHolder == "Workspace", "recharge : SleepCooldownEndsAt sur Workspace (lu par le HUD)")
 local card = nil
 for _, sb in Mon.ShopBoosts do
 	if sb.Key == "SleepGuards" then
@@ -64,7 +67,7 @@ for _, sb in Mon.ShopBoosts do
 	end
 end
 check(card ~= nil and card.Boost.Ready == ON and card.Boost.Id == ID and card.Boost.Price == 79, "carte « Sleeping Guards 60s » : même produit, même Ready")
-check(Sleep ~= nil and not Sleep.Asleep() and Sleep.CooldownLeft() == 0, "personne ne dort au départ")
+check(Sleep ~= nil and not Sleep.Asleep(), "personne ne dort au départ")
 
 local ann = join("Ann", newProfile8(), 81)
 local bob = join("Bob", newProfile8(), 82)
@@ -72,59 +75,61 @@ advance(3)
 
 if ON then
 	---------------------------------------------------------------- 1. achat
-	-- Régressions attrapées : reçu accepté sans endormir ; sommeil sans reçu noté (payé deux fois au rappel) ; recharge ou fin
-	-- du sommeil absentes ou fausses ; annonce manquante chez un autre joueur ; argent donné par erreur.
+	-- Régressions attrapées : reçu accepté sans endormir ; sommeil sans reçu noté (payé deux fois au rappel) ; fin du sommeil
+	-- absente ou fausse ; recharge posée ; annonce manquante chez un autre joueur ; argent donné par erreur.
 	section("1 achat")
 	local cash0 = dataOf(ann).Cash
-	local serverNow = Workspace:GetServerTimeNow()
+	local t1 = Workspace:GetServerTimeNow()
 	local r1 = decision(receipt(ann, ID, "SG-1"))
 	check(r1 == "PurchaseGranted", `reçu SG-1 : PurchaseGranted ({r1})`)
 	check(Sleep.Asleep(), "vigiles endormis")
 	check(savedWith("SG-1") ~= nil, "PurchaseId SG-1 sauvegardé")
 	local endsAt = Workspace:GetAttribute("GuardsSleepEndsAt")
-	local coolAt = Workspace:GetAttribute("SleepCooldownEndsAt")
-	check(type(endsAt) == "number" and math.abs(endsAt - serverNow - 60) < 0.5, `fin du sommeil à +60 s ({tostring(endsAt and endsAt - serverNow)})`)
-	check(type(coolAt) == "number" and math.abs(coolAt - serverNow - 300) < 0.5, `fin de recharge à +300 s ({tostring(coolAt and coolAt - serverNow)})`)
-	check(announces(ann, "Ann put the guards to sleep!") == 1 and announces(bob, "Ann put the guards to sleep!") == 1, "annonce « Ann put the guards to sleep! » à Ann et à Bob, une fois")
+	check(type(endsAt) == "number" and math.abs(endsAt - t1 - 60) < 0.5, `fin du sommeil à +60 s ({tostring(endsAt and endsAt - t1)})`)
+	check(Workspace:GetAttribute("SleepCooldownEndsAt") == nil, "aucune recharge posée (SleepCooldownEndsAt absent)")
+	check(announces(ann, "Ann put the guards to sleep!") == 1 and announces(bob, "Ann put the guards to sleep!") == 1,
+		"annonce « Ann put the guards to sleep! » à Ann et à Bob, une fois")
 	check(dataOf(ann).Cash == cash0, "aucun argent donné")
 
 	---------------------------------------------------------------- 2. reçu rejoué
-	-- Régression attrapée : un rappel du même reçu endort une 2e fois (recharge repoussée, annonce en double).
+	-- Régression attrapée : un rappel du même reçu redonne (fin repoussée, annonce en double).
 	section("2 reçu rejoué")
 	advance(10)
 	local r1b = decision(receipt(ann, ID, "SG-1"))
 	check(r1b == "PurchaseGranted", `même PurchaseId rappelé : PurchaseGranted ({r1b})`)
-	check(Workspace:GetAttribute("SleepCooldownEndsAt") == coolAt and Workspace:GetAttribute("GuardsSleepEndsAt") == endsAt, "rien de redonné : fin et recharge inchangées")
+	check(Workspace:GetAttribute("GuardsSleepEndsAt") == endsAt, "rien de redonné : fin inchangée (+60 s du 1er achat)")
 	check(announces(bob, "put the guards to sleep!") == 1, "pas de 2e annonce")
 
-	---------------------------------------------------------------- 3. 2e achat pendant la recharge
-	-- Régressions attrapées : un 2e achat accepté (payé sans effet, ou sommeil prolongé) ; reçu noté sans don (jamais rappelé) ;
-	-- dette créée (PendingGrants) pour un refus.
-	section("3 achat pendant la recharge")
-	advance(20)
+	---------------------------------------------------------------- 3. rachat pendant le sommeil
+	-- Régressions attrapées : rachat refusé (recharge revenue : payé sans effet) ; durées cumulées (30 + 60 = 90 s restantes) ;
+	-- fin pas remise ; reçu pas noté ; annonce manquante.
+	section("3 rachat à 30 s restantes")
+	advance(20) -- 30 s après SG-1 : il reste 30 s
+	local t2 = Workspace:GetServerTimeNow()
 	local r2 = decision(receipt(bob, ID, "SG-2"))
-	check(r2 == "NotProcessedYet", `reçu SG-2 pendant la recharge : NotProcessedYet ({r2})`)
-	check(dataOf(bob).Purchases["SG-2"] == nil and savedWith("SG-2") == nil, "SG-2 pas noté (Roblox le rappellera)")
-	local pending = dataOf(bob).PendingGrants
-	check(pending == nil or pending["SG-2"] == nil, "aucune dette PendingGrants")
-	check(Workspace:GetAttribute("SleepCooldownEndsAt") == coolAt and Workspace:GetAttribute("GuardsSleepEndsAt") == endsAt, "fin et recharge inchangées")
-	check(announces(bob, "Bob put the guards to sleep!") == 0, "pas d'annonce pour Bob")
-
-	---------------------------------------------------------------- 4. réveil et fin de recharge
-	-- Régressions attrapées : sommeil sans fin ; recharge qui dure toujours ; reçu rappelé jamais livré après la recharge.
-	section("4 réveil, puis recharge finie")
-	advance(31) -- 1 + 10 + 20 + 31 = 62 s après l'achat (à une image près)
-	check(not Sleep.Asleep(), "réveillés à 62 s")
-	local r2b = decision(receipt(bob, ID, "SG-2"))
-	check(r2b == "NotProcessedYet", "toujours en recharge à 62 s : NotProcessedYet")
-	advance(240)
-	check(Sleep.CooldownLeft() == 0, "recharge finie à 302 s")
-	local serverNow2 = Workspace:GetServerTimeNow()
-	local r2c = decision(receipt(bob, ID, "SG-2"))
-	check(r2c == "PurchaseGranted" and Sleep.Asleep(), `SG-2 rappelé après la recharge : livré ({r2c})`)
+	check(r2 == "PurchaseGranted", `rachat SG-2 pendant le sommeil : PurchaseGranted ({r2})`)
 	check(savedWith("SG-2") ~= nil, "SG-2 sauvegardé")
-	check(math.abs(Workspace:GetAttribute("SleepCooldownEndsAt") - serverNow2 - 300) < 0.5, "nouvelle recharge de 300 s depuis ce reçu")
-	check(announces(ann, "Bob put the guards to sleep!") == 1, "annonce de Bob à Ann")
+	local endsAt2 = Workspace:GetAttribute("GuardsSleepEndsAt")
+	check(type(endsAt2) == "number" and math.abs(endsAt2 - t2 - 60) < 0.5, `fin remise à +60 s du rachat ({tostring(endsAt2 and endsAt2 - t2)} ; pas 90)`)
+	check(type(endsAt2) == "number" and math.abs(endsAt2 - t1 - 90) < 0.5, `soit 90 s après le 1er achat ({tostring(endsAt2 and endsAt2 - t1)})`)
+	check(announces(ann, "Bob put the guards to sleep!") == 1 and announces(bob, "Bob put the guards to sleep!") == 1, "annonce de Bob à tous")
+	check(Workspace:GetAttribute("SleepCooldownEndsAt") == nil, "toujours aucune recharge posée")
+
+	---------------------------------------------------------------- 4. fin du sommeil
+	-- Régressions attrapées : réveil à l'ancienne fin (60 s du 1er achat) malgré le rachat ; sommeil sans fin ; rachat rejoué
+	-- qui redonne.
+	section("4 fin du sommeil")
+	advance(31) -- 61 s après SG-1, 31 s après SG-2
+	check(Sleep.Asleep(), "encore endormis 61 s après le 1er achat (rachat à 30 s)")
+	local r2b = decision(receipt(bob, ID, "SG-2"))
+	check(r2b == "PurchaseGranted" and Workspace:GetAttribute("GuardsSleepEndsAt") == endsAt2, "SG-2 rappelé : rien de redonné, fin inchangée")
+	check(announces(ann, "Bob put the guards to sleep!") == 1, "pas de 2e annonce de Bob")
+	advance(27) -- 88 s après SG-1
+	check(Sleep.Asleep(), "encore endormis à 88 s")
+	advance(3) -- 91 s après SG-1
+	check(not Sleep.Asleep(), "réveillés à 91 s (60 s après le rachat)")
+	local r3 = decision(receipt(ann, ID, "SG-3"))
+	check(r3 == "PurchaseGranted" and Sleep.Asleep(), "nouvel achat après le réveil : livré, endormis de nouveau")
 else
 	---------------------------------------------------------------- 1. coupé
 	-- Régressions attrapées : vendu coupé (reçu accepté, vigiles endormis) ; attributs posés coupé.

@@ -5,9 +5,9 @@
 -- le jeu DEV), lus au chargement de Config/Boosts (Ready). Interrupteur coupé : Start n'est jamais appelé (aucun reçu
 -- livré), tout le reste répond « éveillé » : exactement comme avant.
 --
--- Règle (Config/Boosts, V0 retenue) : à l'achat, les vigiles de jour, les vigiles de nuit et les policiers du serveur
--- dorment Duration s (60) ; tout le serveur en profite ; puis Cooldown s (300) de recharge pour tout le serveur, depuis
--- l'achat (Start refuse pendant la recharge). Pendant le sommeil :
+-- Règle (Config/Boosts ; Cantin 13/12) : à l'achat, les vigiles de jour, les vigiles de nuit et les policiers du serveur
+-- dorment Duration s (60) ; tout le serveur en profite. Aucune recharge : n'importe qui rachète à tout moment, même
+-- pendant le sommeil, et un rachat remet la fin à Duration s depuis ce rachat (pas de cumul). Pendant le sommeil :
 --   - Hold (GuardService.update, chaque image) : une poursuite en cours s'arrête (giveUp, comme un abandon), le vigile
 --     s'arrête net sur place, Run et Walk coupés, et plus rien ne bouge : ni pas, ni repérage, ni jauge, ni capture ;
 --     un vigile qui s'efface (Fade) finit de s'effacer. À la fin, il reprend où il en était (ronde, retour), ses
@@ -16,16 +16,16 @@
 --   - RefusesDriver (GuardService.StartDriverChase) : aucun policier n'est envoyé (V0) ;
 --   - Blocks (GuardService.IsInGuardLight) : la lampe n'éclaire personne.
 -- Les conducteurs du camion (StartDriverChase sans SendHome) ne dorment pas (V0 : ni vigiles ni policiers).
--- Attributs du Workspace, heure serveur : CooldownAttribute (SleepCooldownEndsAt, lu par HudMenuController : recharge
--- affichée, clic refusé) et EndsAtAttribute (GuardsSleepEndsAt, fin du sommeil ; aucun « Zzz » n'existe pour un vigile :
--- rien ne le lit encore). État perdu si le serveur s'arrête (V0).
+-- Attribut du Workspace : EndsAtAttribute (GuardsSleepEndsAt, heure serveur de fin du sommeil ; aucun « Zzz » n'existe
+-- pour un vigile : rien ne le lit encore). Aucune recharge posée (SleepCooldownEndsAt jamais écrit : le bouton du HUD
+-- reste cliquable). État perdu si le serveur s'arrête (V0).
 --
 -- API :
 --   Sleep.Config -> Boost?                         l'entrée SleepGuards de Config/Boosts (nil : absente)
 --   Sleep.Bind(service, giveUp, stop)              GuardService.Start : ses fonctions d'abandon et d'arrêt
 --   Sleep.Asleep(now?) -> boolean                  sommeil en cours (now : os.clock)
---   Sleep.CooldownLeft() -> number                 s de recharge restantes (0 : achetable)
---   Sleep.Start() -> (boolean, string)             endort tout ; false pendant la recharge (rien ne change)
+--   Sleep.Start() -> (boolean, string)             endort tout, ou remet la fin à Duration s (rachat) ; false seulement
+--                                                  sans Config (entrée absente, Duration illisible)
 --   Sleep.Affects(guard) -> boolean                vigile de jour ou de nuit, ou policier
 --   Sleep.Blocks(guard?) -> boolean                sommeil en cours, et ce vigile concerné (sans argument : tout vigile)
 --   Sleep.RefusesDriver(chase) -> boolean          policier demandé pendant le sommeil
@@ -56,7 +56,6 @@ end)()
 
 local state = {
 	untilClock = 0, -- os.clock de fin du sommeil
-	cooldownClock = 0, -- os.clock de fin de la recharge
 	service = nil :: any,
 	giveUp = nil :: ((any, string) -> ())?,
 	stop = nil :: ((any) -> ())?,
@@ -78,34 +77,23 @@ function Sleep.Asleep(now: number?): boolean
 	return (now or os.clock()) < state.untilClock
 end
 
-function Sleep.CooldownLeft(): number
-	return math.max(0, state.cooldownClock - os.clock())
-end
-
 function Sleep.Start(): (boolean, string)
 	local cfg = Sleep.Config
 	if cfg == nil then
 		return false, `Config/Boosts sans {KEY}`
 	end
-	local left = Sleep.CooldownLeft()
-	if left > 0 then
-		return false, `recharge en cours ({math.ceil(left)} s)`
-	end
-	local duration, cooldown = positive(cfg.Duration), positive(cfg.Cooldown)
+	local duration = positive(cfg.Duration)
 	if duration <= 0 then
 		return false, `{KEY}.Duration illisible`
 	end
 	local clock = os.clock()
+	local again = clock < state.untilClock
+	-- Un rachat pendant le sommeil remet la fin à `duration` s d'ici (pas de cumul) ; les vigiles déjà endormis le restent.
 	state.untilClock = clock + duration
-	state.cooldownClock = clock + cooldown
-	local serverNow = Workspace:GetServerTimeNow()
 	if type(cfg.EndsAtAttribute) == "string" then
-		Workspace:SetAttribute(cfg.EndsAtAttribute, serverNow + duration)
+		Workspace:SetAttribute(cfg.EndsAtAttribute, Workspace:GetServerTimeNow() + (state.untilClock - clock)) -- même fin
 	end
-	if type(cfg.CooldownAttribute) == "string" then
-		Workspace:SetAttribute(cfg.CooldownAttribute, serverNow + cooldown)
-	end
-	return true, `vigiles et policiers endormis {duration} s, recharge du serveur {cooldown} s`
+	return true, `vigiles et policiers endormis {duration} s{if again then ` (rachat : fin remise à {duration} s d'ici)` else ""}`
 end
 
 function Sleep.Affects(guard: any): boolean

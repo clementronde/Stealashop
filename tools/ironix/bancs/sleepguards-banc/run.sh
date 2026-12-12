@@ -4,11 +4,11 @@
 if [ -z "${SORTIE_LOT1_COUPE:-}" ]; then L1="$(cd "$(dirname "$0")" && pwd)"; while [ ! -f "$L1/sortie-lot1-banc/coupe.sh" ] && [ "$L1" != "/" ]; do L1="$(dirname "$L1")"; done; [ -f "$L1/sortie-lot1-banc/coupe.sh" ] || L1="${NOTES_BANCS:-/c/Users/ironi/AppData/Local/Claude-Data/claude_pzs8sxrjxfjjc/side-session-notes/local_8069c51a-7fa2-4234-b865-b99cadfc62e3}"; exec bash "$L1/sortie-lot1-banc/coupe.sh" "$0" "$@"; fi
 # Banc sleepguards (13/12, Cantin : « la carte zZz Sleeping Guards, il faudrait que ça soit disponible » ;
 # Features.SleepGuardsBoost / SleepGuardsBoostDev, Guard/Sleep, MonetizationService.SleepGuards).
-#   mon-on     interrupteur allumé : reçu livré (sommeil 60 s, recharge 300 s, annonce à tous), reçu rejoué sans 2e sommeil,
-#              2e achat pendant la recharge NotProcessedYet sans rien noter, livré une fois la recharge finie
+#   mon-on     interrupteur allumé : reçu livré (sommeil 60 s, annonce à tous, aucune recharge), reçu rejoué sans rien
+#              redonner, rachat à 30 s restantes livré (fin remise à 60 s du rachat, sans cumul), réveil à cette fin
 #   mon-off    coupé : Ready faux, reçu NotProcessedYet, rien ne dort, aucun attribut
-#   garde      vrai GuardService (harnais d'a518 et L-602) : poursuite finie, vigile sur place, pas de capture, pas de
-#              vigile ni de policier pour un nouveau vol, réveil à 60 s, recharge 300 s
+#   garde      vrai GuardService (harnais d'a518 et L-602) : poursuite finie, vigile sur place, pas de capture, rachat à
+#              30 s restantes, pas de vigile ni de policier pour un nouveau vol, réveil 60 s après le rachat
 #   gardeoff   même déroulé sans sommeil (mesure « avant » : capture, vigile pour le 2e vol)
 #   garderonde vigile de ronde figé 60 s, puis il reprend sa ronde
 #   bash run.sh [racine du dépôt] [passes…]      VERBOSE=1 : sortie complète
