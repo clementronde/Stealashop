@@ -21,6 +21,9 @@
 -- l'un ni l'autre). Elle porte l'attribut `BatTool` = true et jamais `ToolId` : HitController,
 -- TutorialController et WindowService (IsHoldingTool) ne la prennent pas pour un outil de casse.
 -- Son coup : BatService (serveur) et BatController (client).
+-- L-824 (Features.TutorialSafe / …Dev) : pendant le tuto (attribut TutorialStep > 0 du Player, posé par TutorialService),
+-- pas de batte : retirée au début, jamais redonnée, attribut BatHidden = true sur le Player ; donnée (et BatHidden
+-- retiré) dès que TutorialStep repasse à 0. Le tuto n'en a besoin à aucune étape (portes cassées à l'outil).
 --
 -- API (serveur) :
 --   ToolService.GetHitDamage(player) -> number
@@ -73,6 +76,20 @@ local AuraMerge: any = (function(): any
 	return if ok and type(result) == "table" then result else nil
 end)()
 
+-- L-824 (Features.TutorialSafe, ou TutorialSafeDev dans le jeu DEV) : pas de batte pendant le tuto. Config/Features et
+-- Config/ProductIds chargés s'ils sont là (bancs à liste de modules fixe) ; sans eux : coupé, la batte d'avant.
+local TutorialSafeConfig: { Features: any, IsDev: boolean } = (function()
+	local function load(name: string): any
+		local ok, result = pcall(function(): any
+			local module = Shared.Config:FindFirstChild(name)
+			return if module ~= nil then (require :: any)(module) else nil
+		end)
+		return if ok and type(result) == "table" then result else nil
+	end
+	local ids = load("ProductIds")
+	return { Features = load("Features"), IsDev = ids ~= nil and ids.IsDev == true }
+end)()
+
 type Data = ProfileTypes.Data
 type ToolDef = Tools.Tool
 
@@ -80,6 +97,10 @@ type ToolDef = Tools.Tool
 local TOOL_ID_ATTRIBUTE = "ToolId"
 -- Attribut du Tool de la batte (true). Même nom dans BatController et HitController.
 local BAT_ATTRIBUTE = "BatTool"
+-- L-824 : attribut du Player posé par TutorialService (étape en cours, 0 ou absent : pas de tuto) ; attribut posé ici,
+-- true tant que la batte est retenue pendant le tuto (lu par HotbarController et InventoryController).
+local TUTORIAL_STEP_ATTRIBUTE = "TutorialStep"
+local BAT_HIDDEN_ATTRIBUTE = "BatHidden"
 -- Attribut du Player lu par le HUD (même nom dans HudController).
 local DAMAGE_ATTRIBUTE = "Damage"
 -- Attribut du Player posé par StatsService : la Force, qui entre dans les dégâts.
@@ -263,10 +284,35 @@ local function hasLiveTool(player: Player): boolean
 	return isLive(player, liveTools[player])
 end
 
+-- L-824 : batte retenue, interrupteur allumé et tuto en cours (TutorialStep > 0, relu à chaque appel).
+local function batHidden(player: Player): boolean
+	local features = TutorialSafeConfig.Features
+	if features == nil or not (features.TutorialSafe == true or (features.TutorialSafeDev == true and TutorialSafeConfig.IsDev)) then
+		return false
+	end
+	local step = player:GetAttribute(TUTORIAL_STEP_ATTRIBUTE)
+	return type(step) == "number" and step > 0
+end
+
 -- Donne la batte si elle manque, seulement une fois l'outil de casse donné : elle arrive après lui
--- dans le Backpack, donc en slot 2 (Bat.HotbarSlot).
+-- dans le Backpack, donc en slot 2 (Bat.HotbarSlot). L-824 : pendant le tuto, la retire à la place.
 local function ensureBat(player: Player)
-	if player.Parent ~= Players or not hasLiveTool(player) or isLive(player, liveBats[player]) then
+	if player.Parent ~= Players then
+		return
+	end
+	if batHidden(player) then
+		local old = liveBats[player]
+		liveBats[player] = nil
+		if old then
+			old:Destroy()
+		end
+		player:SetAttribute(BAT_HIDDEN_ATTRIBUTE, true)
+		return
+	end
+	if player:GetAttribute(BAT_HIDDEN_ATTRIBUTE) ~= nil then
+		player:SetAttribute(BAT_HIDDEN_ATTRIBUTE, nil)
+	end
+	if not hasLiveTool(player) or isLive(player, liveBats[player]) then
 		return
 	end
 	local backpack = player:FindFirstChildOfClass("Backpack")
@@ -328,6 +374,10 @@ local function watchPlayer(player: Player)
 		if child:IsA("Backpack") then
 			task.defer(ensureTool, player)
 		end
+	end)
+	-- L-824 : début du tuto (batte retirée) et fin (TutorialStep à 0 : batte donnée).
+	player:GetAttributeChangedSignal(TUTORIAL_STEP_ATTRIBUTE):Connect(function()
+		ensureBat(player)
 	end)
 	task.defer(ensureTool, player)
 end

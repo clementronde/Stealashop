@@ -2729,6 +2729,20 @@ local Features = {
 	OutlineDecorFix = false,
 	-- L-812 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	OutlineDecorFixDev = true,
+	-- L-824 (Clément, 12/12) : la première minute sans risque. Pendant son tuto (attribut TutorialStep > 0), le joueur n'a
+	-- pas de batte (ToolService ne la donne pas, attribut BatHidden ; barre du bas et inventaire sans elle) : elle arrive
+	-- à la fin du tuto. Et personne ne braque sa boutique (TutorialService.IsActive de la victime) : coups sur sa porte,
+	-- prises au présentoir et au sol refusés, avec « This player is still in the tutorial! » (PvPService). Lu à chaque
+	-- coup, prise ou changement d'étape. false = comme avant.
+	TutorialSafe = false,
+	-- L-824 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TutorialSafeDev = true,
+	-- L-824 point 3 (Clément, 12/12 : les joueurs croient que la batte casse les vitres) : un coup de batte dans le vide
+	-- devant la vitrine intacte d'un magasin PNJ affiche « Use your tool to break windows! » (Bat.Messages.UseTool), au
+	-- plus une fois toutes les Bat.GlassHintInterval s (BatService). Ni dégâts ni arme changés. false = comme avant.
+	BatGlassHint = false,
+	-- L-824 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	BatGlassHintDev = true,
 }
 
 export type Features = typeof(Features)

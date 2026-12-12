@@ -45,7 +45,8 @@
 --      en Studio, une ligne avec la raison du refus de chaque joueur à REFUSAL_LOG_RANGE fois la
 --      portée au plus). Coup dans le vide alors qu'une cible à portée a été refusée pour son
 --      bouclier : Notify au frappeur (Bat.Messages.TargetShielded), au plus toutes les
---      SHIELD_NOTICE_INTERVAL s.
+--      SHIELD_NOTICE_INTERVAL s. L-824 (Features.BatGlassHint / …Dev) : sinon, coup dans le vide devant la vitrine
+--      intacte d'un magasin PNJ : Notify Bat.Messages.UseTool (« Use your tool to break windows! »), voir glassHint.
 --
 -- L'effet, dans cet ordre (aucune attente entre le choix de la cible et le Drop) :
 --   - immunité de la cible pour Bat.HitImmunity s ;
@@ -914,6 +915,48 @@ local function applyHit(who: string, hitterRoot: BasePart, target: Candidate, no
 	end
 end
 
+-- L-824 point 3 (Clément, 12/12 ; Features.BatGlassHint, ou BatGlassHintDev dans le jeu DEV, lus à chaque coup) : un coup
+-- dans le vide devant la vitrine intacte d'un magasin PNJ (tag NPCStore, enfant Window ; à Balance.Hit.Range studs au plus
+-- de sa boîte, devant le frappeur, comme l'outil de casse) affiche Bat.Messages.UseTool, au plus une fois toutes les
+-- Bat.GlassHintInterval s par joueur. Rien d'autre : ni dégâts, ni arme changée.
+local lastGlassHint: { [Player]: number } = {}
+local function glassHint(player: Player, root: BasePart, now: number)
+	local features = Features
+	if
+		features == nil
+		or not (features.BatGlassHint == true or (features.BatGlassHintDev == true and ProductIds ~= nil and ProductIds.IsDev == true))
+		or now - (lastGlassHint[player] or -math.huge) < Bat.GlassHintInterval
+	then
+		return
+	end
+	local origin = root.Position
+	local look = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+	for _, store in CollectionService:GetTagged("NPCStore") do
+		local window = store:FindFirstChild("Window") or store:FindFirstChild("Window", true)
+		if window == nil or window:GetAttribute("Broken") == true then
+			continue
+		end
+		local cf: CFrame, size: Vector3
+		if window:IsA("BasePart") then
+			cf, size = window.CFrame, window.Size
+		elseif window:IsA("Model") then
+			cf, size = window:GetBoundingBox()
+		else
+			continue
+		end
+		local p = cf:PointToObjectSpace(origin)
+		local h = size / 2
+		local closest = cf:PointToWorldSpace(Vector3.new(math.clamp(p.X, -h.X, h.X), math.clamp(p.Y, -h.Y, h.Y), math.clamp(p.Z, -h.Z, h.Z)))
+		local offset = closest - origin
+		local flat = Vector3.new(offset.X, 0, offset.Z)
+		if offset.Magnitude <= Balance.Hit.Range and (flat.Magnitude < 0.01 or look.Magnitude < 0.01 or flat.Unit:Dot(look.Unit) >= 0) then
+			lastGlassHint[player] = now
+			Net.Server.Notify:Fire(player, Bat.Messages.UseTool, "Warning")
+			return
+		end
+	end
+end
+
 local function onSwingBat(player: Player)
 	local now = os.clock()
 	if now - (lastSwingAt[player] or -math.huge) + COOLDOWN_TOLERANCE < Bat.Cooldown then
@@ -981,6 +1024,8 @@ local function onSwingBat(player: Player)
 		if (shieldRefused or freeShieldRefused) and now - (lastShieldNotice[player] or -math.huge) >= SHIELD_NOTICE_INTERVAL then
 			lastShieldNotice[player] = now
 			Net.Server.Notify:Fire(player, if shieldRefused then Bat.Messages.TargetShielded else Bat.Messages.TargetShieldedFree, "Info")
+		elseif not (shieldRefused or freeShieldRefused) then
+			glassHint(player, root, now) -- L-824
 		end
 		return
 	end
@@ -1183,6 +1228,7 @@ function BatService.Init()
 		holds[player] = nil
 		lastRefusal[player] = nil
 		lastShieldNotice[player] = nil
+		lastGlassHint[player] = nil
 		local state = fallen[player]
 		if state then
 			standUp(state, false) -- a503
