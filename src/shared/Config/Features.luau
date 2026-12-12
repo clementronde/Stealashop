@@ -2610,6 +2610,15 @@ local Features = {
 	AdminTargetBoosts = false,
 	-- L-797 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AdminTargetBoostsDev = true,
+	-- L-791 (Clément, 12/12 ; EVT-001, EVT-002) : admin abuse À THÈME, en plus de Features.AdminAbuse : un bouton par thème
+	-- dans l'onglet ADMIN ABUSE (Config/AdminAbuse.Themes : CLOVERFALL, ×2 Luck), qui lance ses boosts et son décor chez
+	-- chaque client (EventThemeController : fondu de l'Atmosphere, du ColorCorrection et de ColorShift_Top locaux, pluie
+	-- d'icônes FX_Event_<Id> autour de la caméra, musique facultative ; jamais ClockTime, ni le mur de nuit, ni les vigiles),
+	-- nom du thème dans la bannière ; messages MessagingService de format 3. Éteint en PROD (décision C2) ; false = ni
+	-- bouton, ni décor, format 3 ignoré, exactement comme avant.
+	AdminAbuseThemes = false,
+	-- L-791 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AdminAbuseThemesDev = true,
 }
 
 export type Features = typeof(Features)

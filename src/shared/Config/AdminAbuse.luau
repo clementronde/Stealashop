@@ -63,6 +63,58 @@ end
 local MIN_FACTOR = 0.1
 local MAX_FACTOR = 100
 
+-- L-791 (EVT-001, EVT-002 ; Features.AdminAbuseThemes / AdminAbuseThemesDev) : admin abuse À THÈME. Un thème = des boosts
+-- de la liste plus haut (lancés comme à la main, indépendants ensuite) et un décor joué chez chaque client
+-- (EventThemeController : fondu de la lumière locale, pluie d'icônes, musique), lu sur le modèle Fx de
+-- ReplicatedStorage/Assets/FX (« FX_Event_<Id> » de Clément : TOUTES les valeurs de lumière, de pluie et de musique sont
+-- ses attributs, le code ne les recopie pas). Un seul thème à la fois : le dernier lancé remplace l'autre (ses boosts à
+-- lui restent jusqu'à leur fin). Ajouter un thème = une ligne ici (Id en lettres et chiffres, boosts connus) + l'objet
+-- FX_Event_<Id> de Clément ; rien d'autre. Seul CLOVERFALL est validé (Clément 12/12, V2 « bien dosé ») ; MONEY RAIN,
+-- METEOR SHOWER et DISCO attendent la validation de leurs boosts (EVT-001).
+--   Id, DisplayName (bannière, bouton), Label (bouton du panneau), Boosts ({ Boost = Id de boost, Factor = N }),
+--   DefaultMinutes (durée quand la case du panneau est vide), Line (bannière, une ligne), Fx (nom du modèle de décor).
+export type ThemeBoost = { Boost: string, Factor: number }
+export type Theme = {
+	Id: string,
+	DisplayName: string,
+	Label: string,
+	Boosts: { ThemeBoost },
+	DefaultMinutes: number,
+	Line: string,
+	Fx: string,
+}
+
+local Themes: { Theme } = {
+	-- Demande de Clément (12/12) : « x2 luck, trèfles qui tombent, ciel vert » ; 6 min (EVT-001, V0).
+	{ Id = "Cloverfall", DisplayName = "CLOVERFALL", Label = "Cloverfall", Boosts = { { Boost = "Luck", Factor = 2 } }, DefaultMinutes = 6, Line = "Clovers are falling: ×2 luck on every box!", Fx = "FX_Event_Cloverfall" },
+}
+
+local ThemeById: { [string]: Theme } = {}
+for _, theme in Themes do
+	assert(ThemeById[theme.Id] == nil, `Config.AdminAbuse : thème en double {theme.Id}`)
+	assert(not string.find(theme.Id, "[^%w]"), `Config.AdminAbuse : Id de thème {theme.Id} pas en lettres et chiffres`)
+	for _, entry in theme.Boosts do
+		assert(ById[entry.Boost] ~= nil, `Config.AdminAbuse : thème {theme.Id}, boost inconnu {entry.Boost}`)
+		assert(entry.Factor >= MIN_FACTOR and entry.Factor <= MAX_FACTOR and entry.Factor ~= 1, `Config.AdminAbuse : thème {theme.Id}, facteur hors bornes`)
+	end
+	ThemeById[theme.Id] = theme
+end
+
+local THEME_ATTRIBUTE = "AdminAbuseTheme"
+local THEME_ENDS_AT_ATTRIBUTE = "AdminAbuseThemeEndsAt"
+
+-- L-791 : thème en cours d'après les attributs du Workspace (posés par AdminAbuseService seul) ; nil sans thème, thème
+-- inconnu ou fini. `now` = heure du serveur.
+local function readTheme(workspace: Instance, now: number): { Theme: Theme, EndsAt: number, Remaining: number }?
+	local id = workspace:GetAttribute(THEME_ATTRIBUTE)
+	local endsAt = workspace:GetAttribute(THEME_ENDS_AT_ATTRIBUTE)
+	local theme = if type(id) == "string" then ThemeById[id] else nil
+	if theme == nil or type(endsAt) ~= "number" or endsAt ~= endsAt or endsAt <= now then
+		return nil
+	end
+	return { Theme = theme, EndsAt = endsAt, Remaining = endsAt - now }
+end
+
 local function finite(value: any): number?
 	return if type(value) == "number" and value == value and value > -math.huge and value < math.huge then value else nil
 end
@@ -234,6 +286,30 @@ local AdminAbuse = {
 	LuckAttribute = "AdminAbuseShelfLuck",
 	-- Attribut posé sur chaque admin de UserIds quand l'interrupteur est allumé : l'onglet ADMIN ABUSE n'est montré qu'alors.
 	OnAttribute = "AdminAbuseOn",
+	-- L-791 (Features.AdminAbuseThemes / …Dev) : admin abuse à thème (voir Themes plus haut).
+	Themes = Themes,
+	ThemeById = ThemeById,
+	-- Text de la commande AdminAbuse qui lance un thème : ThemePrefix .. Id (« Theme:Cloverfall » ; jamais un Id de boost,
+	-- qui n'a que des lettres et des chiffres), text2 = durée tapée (vide : DefaultMinutes du thème), value ignorée.
+	-- Arrêt du seul thème : StopOneId avec text2 = ThemeStopId (ses boosts restent) ; STOP ALL arrête aussi le thème.
+	ThemePrefix = "Theme:",
+	ThemeStopId = "Theme",
+	-- Messages MessagingService du thème : format 3 (Kind « Theme » ou « ThemeStop »), lus seulement thèmes allumés ; les
+	-- boosts d'un thème partent en format 2 (Version), compris aussi par un serveur plus ancien. Clé ThemeKey du MemoryStore.
+	ThemeVersion = 3,
+	ThemeKey = "Theme",
+	-- Attributs du Workspace posés par AdminAbuseService seul : Id du thème en cours et sa fin (heure du serveur).
+	ThemeAttribute = THEME_ATTRIBUTE,
+	ThemeEndsAtAttribute = THEME_ENDS_AT_ATTRIBUTE,
+	-- Attribut posé sur chaque admin de UserIds quand les thèmes sont allumés : boutons de ThemeList montrés seulement alors.
+	ThemesOnAttribute = "AdminAbuseThemesOn",
+	-- Décor : dossier des modèles FX_Event_<Id> sous ReplicatedStorage (Assets/FX).
+	FxPath = "Assets/FX",
+	-- Point 7 de L-791 : un événement live de Config/LiveEvents qui porte un thème (même décor, même contrôleur), Id de
+	-- l'événement → Id du thème. V0 : aucun (ITEM RAIN sans thème tant que Clément n'en a pas choisi un) ; exemple :
+	-- ItemRain = "Cloverfall". Un thème d'admin abuse en cours passe devant.
+	LiveEventThemes = {} :: { [string]: string },
+	ReadTheme = readTheme,
 	-- Écran facultatif de Clément (Contract/UI) : Title, Boost, Timer, Effect (un boost), List.Template (RowBoost,
 	-- RowTimer : un rang par boost quand il y en a plusieurs ; absent, le code dessine son repli au même endroit).
 	-- Absent : UI_EventBanner (Title, Timer, Effect), où les boosts passent devant l'événement live.
@@ -253,6 +329,13 @@ local AdminAbuse = {
 		StoppedLocal = "Admin abuse stopped on THIS server only (%s)",
 		StoppedOne = "%s stopped on all servers",
 		StoppedOneLocal = "%s stopped on THIS server only (%s)",
+		-- L-791 : thèmes.
+		ThemesOff = "Themed admin abuse is off (Features.AdminAbuseThemes).",
+		UnknownTheme = "Unknown theme.",
+		ThemeStarted = "%s (%s) for %s on all servers",
+		ThemeStartedLocal = "%s (%s) for %s on THIS server only (%s)",
+		ThemeStopped = "Theme stopped on all servers (boosts keep running)",
+		ThemeStoppedLocal = "Theme stopped on THIS server only (%s)",
 	},
 	FactorText = factorText,
 	RoundFactor = roundFactor,

@@ -44,7 +44,10 @@
 --     MinutesBox une durée tapée (« 2.5 », « 90m », « 2h », « 1h30 » ; AdminAbuse.ParseMinutes), envoyée telle quelle
 --     (le serveur la relit) ; plusieurs boosts à la fois : RunningList (une copie du Template par boost en cours,
 --     EntryName « ×3 LUCK · 12:34 left », StopButton = commande AdminAbuse StopOneId de ce seul boost), absente : un repli
---     construit ici dans la section (même de Clément).
+--     construit ici dans la section (même de Clément). L-791 (Features.AdminAbuseThemes, attribut AdminAbuseThemesOn posé
+--     par le serveur) : ThemeList (un bouton par thème de Config/AdminAbuse.Themes : commande AdminAbuse, text =
+--     ThemePrefix .. Id, text2 = MinutesBox ou rien), absente : un repli copié de BoostList.Template en haut de la
+--     section ; le thème en cours a son rang dans RunningList (STOP = StopOneId avec ThemeStopId).
 --   - AnnounceSection (Cantin 11/12, Features.AdminAnnounce ; Config/AdminAnnounce) : onglet ANNOUNCE (Page =
 --     « AnnounceSection »). AnnounceBox (message, 150 caractères), AnnounceCount (« 12 / 150 »), SecondsBox (durée,
 --     AdminAnnounce.DefaultSeconds si vide), SendAllButton (remote AdminAnnounce : le serveur filtre et l'envoie à TOUS
@@ -840,6 +843,10 @@ local function buildAbuseSection(gui: ScreenGui): Instance?
 		setButtonText(made, text)
 		place(made)
 	end
+	if type(AdminAbuse.Themes) == "table" and #AdminAbuse.Themes > 0 then -- L-791 : thèmes (montrés si le serveur le permet)
+		title("ThemeTitle", "THEMES · boosts + sky + falling icons (duration below)")
+		list("ThemeList")
+	end
 	title("BoostTitle", "ADMIN ABUSE · ALL SERVERS · Boost")
 	list("BoostList")
 	title("FactorTitle", "Multiplier (shortcuts, or type any)")
@@ -1047,6 +1054,72 @@ local function bindAbuse(current: Screen, gui: ScreenGui)
 	onActivated(current, `{ABUSE_SECTION}.StopAllButton`, function()
 		send("AdminAbuse", nil, AdminAbuse.StopId)
 	end)
+	-- L-791 : un bouton par thème (ThemeList de Clément, sinon un repli au style de BoostList dans la section) ; un clic
+	-- lance le thème avec la durée de MinutesBox (vide : celle du thème). Montrés seulement si le serveur a posé
+	-- AdminAbuseThemesOn sur l'admin.
+	local themeList: List? = nil
+	local hasThemes = type(AdminAbuse.Themes) == "table" and #AdminAbuse.Themes > 0
+	if hasThemes and Find.path(root, "ThemeList.Template") == nil then
+		local ok, err = pcall(function()
+			local frame = Instance.new("Frame")
+			frame.Name = "ThemeList"
+			frame.BackgroundTransparency = 1
+			frame.Size = UDim2.new(1, 0, 0, 0)
+			frame.AutomaticSize = Enum.AutomaticSize.Y
+			frame.LayoutOrder = 0
+			local grid = Instance.new("UIGridLayout")
+			grid.CellSize = UDim2.new(0.31, 0, 0, ABUSE_ROW_HEIGHT)
+			grid.CellPadding = UDim2.new(0.02, 0, 0, 6)
+			grid.SortOrder = Enum.SortOrder.LayoutOrder
+			grid.Parent = frame
+			local template = copyOr(root, "BoostList.Template", "GuiButton", "TextButton", "Template")
+			template.Visible = false
+			template.Parent = frame
+			frame.Parent = root
+		end)
+		if not ok then
+			reportOnce("abuse-themes", `[Admin] repli de {ABUSE_SECTION}.ThemeList raté : {err}`)
+		end
+	end
+	if hasThemes then
+		themeList = listOf(root, "ThemeList.Template")
+		local themeEntries: { Entry } = {}
+		for _, def in AdminAbuse.Themes do
+			local parts: { string } = {}
+			for _, entry in def.Boosts do
+				local boost = AdminAbuse.ById[entry.Boost]
+				if boost then
+					table.insert(parts, string.format(boost.Short, AdminAbuse.FactorText(entry.Factor)))
+				end
+			end
+			table.insert(themeEntries, { Id = def.Id, Label = `{def.DisplayName} ({table.concat(parts, " + ")})` })
+		end
+		fill(current, themeList, themeEntries, function(_id: string): boolean
+			return false
+		end, function(id: string)
+			local typed = if minutesBox then (string.gsub(minutesBox.Text, "^%s*(.-)%s*$", "%1")) else ""
+			if typed ~= "" then
+				local minutes = AdminAbuse.ParseMinutes(typed)
+				if minutes == nil or minutes < AdminAbuse.MinMinutes or minutes > AdminAbuse.MaxMinutes then
+					setStatus(string.format(AdminAbuse.Messages.BadMinutes, AdminAbuse.MinutesText(AdminAbuse.MinMinutes), AdminAbuse.MinutesText(AdminAbuse.MaxMinutes)))
+					return
+				end
+			end
+			send("AdminAbuse", nil, AdminAbuse.ThemePrefix .. id, if typed ~= "" then typed else nil)
+		end)
+	end
+	local function showThemes()
+		local on = hasThemes and localPlayer:GetAttribute(AdminAbuse.ThemesOnAttribute) == true
+		local holder = if themeList then themeList.template.Parent else nil
+		if holder and holder:IsA("GuiObject") then
+			holder.Visible = on
+		end
+		local themeTitle = Find.path(root, "ThemeTitle")
+		if themeTitle and themeTitle:IsA("GuiObject") then
+			themeTitle.Visible = on
+		end
+	end
+	showThemes()
 	-- 12/12 : boosts en cours, un STOP chacun (RunningList de Clément, sinon le repli).
 	if Find.path(root, "RunningList.Template") == nil then
 		local ok, err = pcall(buildRunningList, gui, root)
@@ -1061,14 +1134,22 @@ local function bindAbuse(current: Screen, gui: ScreenGui)
 	end
 	local rowCopies: { GuiObject } = {}
 	local rowKey = ""
+	-- Un rang par boost en cours, et d'abord le thème en cours (L-791 : STOP = StopOneId avec ThemeStopId, ses boosts restent).
 	local function refreshRunning(list: { any })
 		local template = rowTemplate
 		if template == nil then
 			return
 		end
+		local running = if hasThemes then AdminAbuse.ReadTheme(Workspace, Workspace:GetServerTimeNow()) else nil
 		local ids: { string } = {}
-		for _, running in list do
-			table.insert(ids, running.Boost.Id)
+		local texts: { string } = {}
+		if running then
+			table.insert(ids, AdminAbuse.ThemeStopId)
+			table.insert(texts, `{running.Theme.DisplayName} (theme) · {LiveEvents.FormatTimer(running.Remaining)} left`)
+		end
+		for _, entry in list do
+			table.insert(ids, entry.Boost.Id)
+			table.insert(texts, abuseRowText(entry))
 		end
 		local key = table.concat(ids, ",")
 		if key ~= rowKey then
@@ -1093,10 +1174,10 @@ local function bindAbuse(current: Screen, gui: ScreenGui)
 				table.insert(rowCopies, copy)
 			end
 		end
-		for index, running in list do
+		for index, text in texts do
 			local label = labelIn(rowCopies[index], "EntryName")
 			if label then
-				label.Text = abuseRowText(running)
+				label.Text = text
 			end
 		end
 	end
@@ -1111,6 +1192,7 @@ local function bindAbuse(current: Screen, gui: ScreenGui)
 					statusLabel.Text = abuseStatusText(list)
 				end
 				refreshRunning(list)
+				showThemes() -- L-791
 			end
 			task.wait(1)
 		end

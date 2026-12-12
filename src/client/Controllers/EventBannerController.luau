@@ -28,6 +28,8 @@
 -- un rang par boost (« ×3 LUCK », « 12:34 ») : copies de List.Template de Clément (RowBoost, RowTimer facultatif), sinon
 -- le repli du code (AdminAbuseRows, rangs gris lisibles sur téléphone) collé au cadre de la bannière, du côté du milieu
 -- de l'écran. Dans UI_EventBanner : Effect = « ×3 LUCK 12:34 · ×2 CASH 5:00 », Timer = le plus proche de la fin.
+-- L-791 (Features.AdminAbuseThemes ; AdminAbuse.ReadTheme) : thème en cours = son nom à la place de « ADMIN ABUSE » dans
+-- Title (les deux écrans), et sa ligne (Theme.Line) dans Effect de UI_EventBanner quand un seul boost tourne. Le temps reste.
 --
 -- API (client) :
 --   EventBannerController.GetState() -> { Id: string?, Shown: boolean, Timer: string? }
@@ -187,6 +189,23 @@ local function abuseContent(): Content?
 	}
 end
 
+-- L-791 (Features.AdminAbuseThemes ; attributs AdminAbuseTheme et AdminAbuseThemeEndsAt d'AdminAbuseService) : thème en
+-- cours, sinon nil.
+local function abuseTheme(): any
+	local abuse = ABUSE
+	if abuse == nil or type(abuse.ReadTheme) ~= "function" then
+		return nil
+	end
+	local ok, running = pcall(abuse.ReadTheme, Workspace, Workspace:GetServerTimeNow())
+	return if ok and type(running) == "table" then running else nil
+end
+
+-- L-791 : titre de la bannière : le nom du thème en cours (« CLOVERFALL »), sinon `title` (« ADMIN ABUSE »).
+local function themedTitle(title: string): string
+	local running = abuseTheme()
+	return if running then tostring(running.Theme.DisplayName) else title
+end
+
 local function abuseScreen(): ScreenGui?
 	local abuse = ABUSE
 	local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
@@ -199,6 +218,13 @@ local function currentContent(): Content?
 	if abuseScreen() == nil then
 		local abuse = abuseContent()
 		if abuse then
+			local running = abuseTheme() -- L-791 : nom du thème et sa ligne (un seul boost en cours)
+			if running then
+				abuse.Title = tostring(running.Theme.DisplayName)
+				if abuse.Boost ~= nil and not string.find(abuse.Boost, "BOOSTS", 1, true) then
+					abuse.Effect = tostring(running.Theme.Line)
+				end
+			end
 			return abuse
 		end
 	end
@@ -371,7 +397,7 @@ local function refreshAbuse(): boolean
 		gui.Enabled = false
 		return false
 	end
-	setText(gui, "Title", tostring(abuse.BannerTitle))
+	setText(gui, "Title", themedTitle(tostring(abuse.BannerTitle))) -- L-791 : nom du thème en cours
 	if #list == 1 then
 		clearRows()
 		local content = abuseContent() :: Content
@@ -478,7 +504,7 @@ function EventBannerController.Start()
 	local abuse = ABUSE
 	if abuse then -- 11/12 : admin abuse ; 12/12 : liste, facteur et fin de chaque boost
 		Workspace.AttributeChanged:Connect(function(name: string)
-			if name == abuse.ListAttribute or string.sub(name, 1, #abuse.FactorPrefix) == abuse.FactorPrefix or string.sub(name, 1, #abuse.EndsAtPrefix) == abuse.EndsAtPrefix then
+			if name == abuse.ListAttribute or string.sub(name, 1, #abuse.FactorPrefix) == abuse.FactorPrefix or string.sub(name, 1, #abuse.EndsAtPrefix) == abuse.EndsAtPrefix or (abuse.ThemeAttribute ~= nil and (name == abuse.ThemeAttribute or name == abuse.ThemeEndsAtAttribute)) then
 				onChanged()
 			end
 		end)

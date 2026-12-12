@@ -2097,6 +2097,10 @@ for _, screenDef in UI.Screens do
 			{ Path = "AdminAbuseSection.RunningList.Template", Class = "GuiObject", Template = true },
 			{ Path = "AdminAbuseSection.RunningList.Template.EntryName", Class = "TextLabel" },
 			{ Path = "AdminAbuseSection.RunningList.Template.StopButton", Class = BUTTON },
+			-- L-791 (Features.AdminAbuseThemes) : un bouton par thème (Config/AdminAbuse.Themes : « CLOVERFALL (×2 LUCK) ») ;
+			-- un clic lance le thème avec la durée de MinutesBox. Le thème en cours a aussi son rang dans RunningList (STOP).
+			{ Path = "AdminAbuseSection.ThemeList.Template", Class = BUTTON, Template = true },
+			{ Path = "AdminAbuseSection.ThemeList.Template.EntryName", Class = "TextLabel" },
 		} :: { Element } do
 			table.insert(screenDef.Elements, { Path = element.Path, Class = element.Class, Template = element.Template, Optional = true, Note = "AdminAbuseSection construite par le code (11/12)" })
 		end
