@@ -2602,6 +2602,18 @@ local Features = {
 	VIPPass = false,
 	-- L-804 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	VIPPassDev = true,
+	-- L-789 (retour de Clément du 12/12 sur L-781, accord de Cantin) : à l'ouverture d'un colis, c'est la caisse qui
+	-- grandit, pas l'objet. Avec la séquence (UnboxOpenSequence) et la révélation façon œuf (UnboxRevealGrow) : pendant la
+	-- croissance du colis, la montée du poids par étapes (ressort, paliers, éclairs, halo, flashs et secousses de
+	-- UnboxCamera) se joue sur le colis, qui blanchit et grandit en proportion de l'objet qu'il contient ; poids, classe de
+	-- taille et « 1 IN X » sur BB_RevealCrate posé sur le colis ; un tout petit objet coupe la montée ; durée selon le
+	-- poids, la taille et la rareté (Config/Unbox.Crate). L'objet révélé passe ensuite à sa taille sans étapes. Client seul,
+	-- décoratif (Shared/UnboxPlan.crate*, Reveal/Unbox, RevealController, Reveal/RevealGrow) ; plafonds de la scène
+	-- allongés d'autant (UnboxPlan.longest). Lu au début de chaque ouverture (Config/LiveFeatures.Hot). Éteint en PROD
+	-- (décision C2) ; false = exactement l'ouverture de L-781.
+	RevealOnCrate = false,
+	-- L-789 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	RevealOnCrateDev = true,
 }
 
 export type Features = typeof(Features)

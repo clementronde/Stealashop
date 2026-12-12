@@ -1318,6 +1318,20 @@ table.insert(UI.Billboards, {
 		{ Path = "SizeClass", Class = "TextLabel", Optional = true, Note = "le mot de la classe de taille (« COLOSSAL! ») n'est pas écrit" },
 	} :: { Element },
 })
+-- L-789 (Features.RevealOnCrate ; Config/Unbox.Crate.Board) : texte posé sur le colis pendant sa croissance, au-dessus de
+-- BB_UnboxOdds (qui garde la luck) : Weight monte par étapes (couleurs et ressort de BB_Reveal.Weight, UIGradient
+-- facultatif), SizeClass montré à la fin de la montée, Odds = « 1 IN X ». Facultatif : absent, une copie de BB_Reveal
+-- (ou le billboard du code), dont les lignes de l'objet (ItemName, Rarity, Mutation, Income, NewBadge) sont cachées.
+table.insert(UI.Billboards, {
+	Name = "BB_RevealCrate",
+	Class = "BillboardGui",
+	Optional = true,
+	Elements = {
+		{ Path = "Weight", Class = "TextLabel", Optional = true, Note = "le poids n'est pas écrit sur le colis" },
+		{ Path = "SizeClass", Class = "TextLabel", Optional = true, Note = "la classe de taille n'est pas écrite sur le colis" },
+		{ Path = "Odds", Class = "TextLabel", Optional = true, Note = "le « 1 IN X » n'est pas écrit sur le colis" },
+	} :: { Element },
+})
 
 
 -- Poids des objets (vague 62, a203 ; noms proposés à Clément, tous facultatifs) : « 1,250 kg » (Shared/ItemWeight.Format)

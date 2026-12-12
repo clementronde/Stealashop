@@ -52,6 +52,12 @@
 -- chaque montée de rareté et au Reveal), poids de BB_Reveal monté par étapes entre Grow et Top (ressort de l'objet,
 -- paliers 99 → 100 et 999 → 1 000, halo or), classe de taille à Top (BB_Reveal.SizeClass, Rarity réduite). Poids et
 -- rareté du serveur. Coupé : comme avant.
+-- L-789 (Features.RevealOnCrate / RevealOnCrateDev, lu au début de la scène ; Config/Unbox.Crate) : c'est la caisse qui
+-- grandit. Avec la révélation de L-706 et la séquence de L-725, la montée du poids (Grow, étapes, Pose, Top) se joue sur
+-- le colis pendant sa croissance (ctx.Crate de Reveal/Unbox) : BB_RevealCrate posé sur le colis (poids, classe de taille,
+-- « 1 IN X »), blanchiment (Highlight local), effets et mise en scène de L-768 sur le colis ; texte et blanchiment
+-- retirés à l'éclatement. L'objet révélé passe ensuite à sa taille en Crate.ItemGrow s (BB_Reveal : poids final, sans
+-- classe de taille). Coupé, ou sans la séquence : l'ouverture de L-781 telle quelle.
 --
 -- API (client, pour un banc ou la barre de commande) :
 --   RevealController.Play(payload)  joue une scène comme RevealStarted (payload = table aux noms du contrat)
@@ -274,6 +280,16 @@ type Scene = {
 	itemWidth: number, -- L-706 : plus grand côté à plat de l'objet à la taille 1 (studs)
 	cinema: any, -- L-768 : état de Reveal/UnboxCinema (nil : l'ouverture d'avant)
 	cinemaCheck: number, -- L-768 : secondes avant de relire l'interrupteur
+	-- L-789 (Features.RevealOnCrate, lu au début de la scène) : c'est la caisse qui grandit. crateOn : montée du poids sur
+	-- le colis (prise par Reveal/Unbox avec la séquence) ; crateLive : de son début à l'éclatement ; crateBoard :
+	-- BB_RevealCrate posé sur le colis, crateLift (studs au-dessus de l'accroche de BB_UnboxOdds) ; crateLight : blanchiment ;
+	-- crateStepT : scene.t de la dernière étape du poids.
+	crateOn: boolean,
+	crateLive: boolean,
+	crateBoard: BillboardGui?,
+	crateLift: number,
+	crateLight: Highlight?,
+	crateStepT: number?,
 }
 
 -- L-604 : passage de la scène de crochetage à la cinématique (handOverPick) : place du perso et luck montrée à ce moment
@@ -1369,6 +1385,128 @@ local function cinemaOn(scene: Scene, moment: string, info: any?)
 	end
 end
 
+-- L-789 (Features.RevealOnCrate ; Config/Unbox.Crate) : c'est la caisse qui grandit, pas l'objet -----------------------
+
+-- Billboard du texte sur le colis : BB_RevealCrate de Clément (facultatif), sinon une copie de BB_Reveal, sinon celui du
+-- code ; poids (Board de RevealGrow), classe de taille (cachée jusqu'à Top), « 1 IN X » (la cote finale du plan) ; les
+-- lignes de l'objet (nom, rareté, mutation, revenu, NEW!) cachées : il n'est pas encore sorti. Accroché à la pièce de
+-- BB_UnboxOdds, Crate.BoardLift studs au-dessus du haut du colis (la luck reste sur BB_UnboxOdds, dessous).
+local function crateBoard(scene: Scene, anchor: BasePart): BillboardGui
+	local C = (UnboxConfig :: any).Crate
+	local current: Instance? = ReplicatedStorage
+	for _, segment in UI.BillboardFolder do
+		current = if current then current:FindFirstChild(segment) else nil
+	end
+	local own = if current then current:FindFirstChild(C.Board) else nil
+	local template: BillboardGui? = if own and own:IsA("BillboardGui") then own else boardTemplate()
+	local board: BillboardGui = if template then template:Clone() else v0Board()
+	for _, name in { "ItemName", "Rarity", "Mutation", "Income", Reveal.Card.NewBadge } do
+		local line = Find.path(board, name)
+		if line and line:IsA("GuiObject") then
+			line.Visible = false
+		end
+	end
+	local payload = scene.payload
+	setText(board, "Weight", if payload.Weight > 0 then Logic.formatWeight(payload.Weight) else nil, nil)
+	setText(board, "Odds", if UnboxPlan then UnboxPlan.finalOddsText(payload.Plan, scaleOf(payload)) else nil, nil)
+	scene.crateLift = UnboxConfig.New.OddsBelowTop + C.BoardLift
+	board.Name = "RevealCrateBoard"
+	board.StudsOffsetWorldSpace = Vector3.new(0, scene.crateLift, 0)
+	board.Adornee = anchor
+	board.Parent = fxFolder()
+	table.insert(scene.created, board)
+	return board
+end
+
+-- Début de la croissance du colis (Reveal/Unbox, Impact d'Unbox_Open) : texte posé sur le colis, montée du poids par
+-- étapes sur `window` s (Grow de RevealGrow), mise en scène (assombrissement) sur la même fenêtre, blanchiment.
+local function crateBegin(scene: Scene, window: number)
+	local grow = scene.grow
+	local unbox = scene.unbox
+	if grow == nil or unbox == nil or scene.crateLive then
+		return
+	end
+	scene.crateLive = true
+	local box, _, _, _, anchor = Unbox.CrateView(unbox)
+	if anchor then
+		local ok, board = pcall(crateBoard, scene, anchor)
+		if ok then
+			scene.crateBoard = board
+			pcall(RevealGrow.Board, grow, board)
+		else
+			sayOnce("crate:board", `montée sur le colis L-789 (billboard) : {board}`)
+		end
+	end
+	pcall(RevealGrow.Grow, grow, window)
+	cinemaOn(scene, "Grow", window)
+	if box and not lowEnd() then
+		local light = Instance.new("Highlight")
+		light.Adornee = box -- jamais sans Adornee (un Highlight sans Adornee prendrait tout le dossier _RevealFX)
+		light.Name = "RevealCrateWhite"
+		light.FillColor = Color3.fromHex((UnboxConfig :: any).Crate.White.Color)
+		light.FillTransparency = 1
+		light.OutlineTransparency = 1
+		light.DepthMode = Enum.HighlightDepthMode.Occluded
+		light.Parent = fxFolder()
+		scene.crateLight = light
+		table.insert(scene.created, light)
+	end
+end
+
+-- Fin de la montée (avant la tenue et l'éclatement) : classe de taille et poids final sur le colis, coup de Top.
+local function crateTop(scene: Scene)
+	if scene.grow then
+		pcall(RevealGrow.Top, scene.grow)
+	end
+	cinemaOn(scene, "Top")
+end
+
+-- Chaque image pendant la croissance, après la pose du colis : ressort, écrasement et vibration (Pose de RevealGrow, comme
+-- pour l'objet ; avec la mise en scène, le texte vibre avec le colis), blanchiment.
+local function cratePose(scene: Scene, box: Model, scale: number, progress: number)
+	local grow = scene.grow
+	local camera = Workspace.CurrentCamera
+	local shift = Vector3.zero
+	if grow and camera then
+		local distance = (camera.CFrame.Position - box:GetPivot().Position).Magnitude
+		if not scene.opener then
+			distance = Reveal.Camera.Distance * math.max(scale, Reveal.Camera.MinScale)
+		end
+		local screen = 2 * distance * math.tan(math.rad(camera.FieldOfView) / 2)
+		local ok, _, offset = pcall(RevealGrow.Pose, grow, box, scale, camera.CFrame.RightVector, screen)
+		if ok and typeof(offset) == "Vector3" then
+			shift = offset
+		end
+	end
+	local board = scene.crateBoard
+	if board then
+		board.StudsOffsetWorldSpace = Vector3.new(0, scene.crateLift, 0) + (if scene.cinema then shift else Vector3.zero)
+	end
+	local light = scene.crateLight
+	if light then
+		if light.Adornee ~= box then
+			light.Adornee = box -- un BOX_ de rareté plus haute a pris sa place (swapBox)
+		end
+		local since = if scene.crateStepT then scene.t - scene.crateStepT else nil
+		light.FillTransparency = 1 - UnboxPlan.crateWhite(progress, since)
+	end
+end
+
+-- Le colis éclate (ou la scène passe à la révélation) : texte et blanchiment retirés.
+local function dropCrate(scene: Scene)
+	scene.crateLive = false
+	local board = scene.crateBoard
+	if board then
+		scene.crateBoard = nil
+		board:Destroy()
+	end
+	local light = scene.crateLight
+	if light then
+		scene.crateLight = nil
+		light:Destroy()
+	end
+end
+
 local function soundAt(scene: Scene): Instance?
 	if scene.opener then
 		return nil -- SoundService : entendu sans distance
@@ -1378,6 +1516,7 @@ local function soundAt(scene: Scene): Instance?
 end
 
 local function onReveal(scene: Scene)
+	dropCrate(scene) -- L-789 : rien du colis ne reste à la révélation (éclatement sauté : plafond MaxSeconds)
 	local store = scene.store
 	if store then
 		local box = taggedIn(SHELF_BOX_TAG, store, scene.slot, scene.payload.SlotName)
@@ -1617,6 +1756,7 @@ local function stepStage(scene: Scene, dt: number)
 		end
 		if scene.stage == "Unbox" then
 			if event == "Burst" then
+				dropCrate(scene) -- L-789 : le texte et le blanchiment partent avec le colis
 				fire(scene, "Open")
 				cinemaOn(scene, "Burst", UnboxConfig.New.BurstHold) -- L-768 : barres, halo, rapprochement avant le défilement
 			elseif event == "Reveal" then
@@ -1749,6 +1889,21 @@ end
 -- L-706 : où sont l'objet et la caméra pour Reveal/RevealGrow (effets au pied de l'objet, tournés vers la caméra, à
 -- l'échelle de la distance ; un spectateur : la distance de la caméra de l'ouvreur pour la taille montrée).
 local function growView(scene: Scene): any
+	local unbox = scene.unbox
+	if scene.crateOn and unbox and not scene.fired.Reveal then
+		-- L-789 : jusqu'à l'éclatement, les effets (éclairs, colonnes, halo) suivent le colis à sa taille.
+		local ok, box, foot, height, width = pcall(Unbox.CrateView, unbox)
+		if ok and box and typeof(foot) == "Vector3" then
+			local center = foot + UP * (height * 0.5)
+			local camera = Workspace.CurrentCamera
+			local position = if camera then camera.CFrame.Position else nil
+			local distance = Reveal.Camera.Distance * math.max(height / math.max(scene.itemHeight, 0.1), Reveal.Camera.MinScale)
+			if scene.opener and position then
+				distance = (position - center).Magnitude
+			end
+			return { Foot = foot, Center = center, Width = math.max(width, 0.1), CameraPosition = position, Distance = distance }
+		end
+	end
 	local scale = math.max(if scene.fired.Reveal then scene.shownScale else scene.startScale, 0.01)
 	local foot = anchorFrame(scene).Position
 	local center = foot + UP * (scene.itemHeight * scale * 0.5)
@@ -2004,6 +2159,28 @@ local function beginUnbox(scene: Scene, slotFrame: CFrame, aisleDir: Vector3)
 				end
 			end
 			else nil,
+		-- L-789 (Features.RevealOnCrate, avec la révélation de L-706) : la montée du poids se joue sur le colis pendant sa
+		-- croissance (pris seulement avec la séquence de L-725) ; nil : la croissance de L-725 telle quelle.
+		Crate = if scene.crateOn
+			then {
+				Weight = payload.Weight,
+				Word = sizeWord(payload.Weight) ~= nil,
+				Begin = function(window: number)
+					crateBegin(scene, window)
+				end,
+				Top = function()
+					crateTop(scene)
+				end,
+				Restore = function()
+					if scene.grow then
+						pcall(RevealGrow.Restore, scene.grow)
+					end
+				end,
+				Pose = function(box: Model, scale: number, progress: number)
+					cratePose(scene, box, scale, progress)
+				end,
+			}
+			else nil,
 	})
 	if not ok then
 		warn(`[Reveal] nouvelle ouverture impossible ({state}) : cinématique d'avant`)
@@ -2013,6 +2190,8 @@ local function beginUnbox(scene: Scene, slotFrame: CFrame, aisleDir: Vector3)
 		hideLocal(scene, shelfBox) -- le vrai colis reste sur son rayon, caché : c'est sa copie locale qui saute dans l'allée
 	end
 	scene.unbox = state
+	-- L-789 : sans la séquence (Unbox_Open absente…), Reveal/Unbox n'a pas pris la montée sur le colis : la révélation d'avant.
+	scene.crateOn = scene.crateOn and state.crate ~= nil
 	-- a517 : « ZONE N » sur le billboard de l'ouverture (BB_UnboxOdds) : celle du colis offert (RevealStarted), sinon celle
 	-- du colis du rayon (attribut BoxZone, posé par le serveur) ; sans zone, ZoneTag reste caché.
 	if BoxZoneTag then
@@ -2123,6 +2302,12 @@ local function begin(payload: Payload)
 		itemWidth = 1,
 		cinema = nil,
 		cinemaCheck = 0,
+		crateOn = false,
+		crateLive = false,
+		crateBoard = nil,
+		crateLift = 0,
+		crateLight = nil,
+		crateStepT = nil,
 	}
 	-- L-568 : interrupteur lu une fois par scène ; Index lu avant que l'objet n'y entre (au retour en zone safe).
 	scene.v2 = cardV2()
@@ -2153,6 +2338,9 @@ local function begin(payload: Payload)
 			View = growView(scene),
 			-- L-768 : chaque étape du poids fait pulser la taille à l'écran (flash, secousse aux étapes claires).
 			OnEvent = function(kind: string, stepIndex: number, tint: Color3?)
+				if kind == "Flash" or kind == "Step" then
+					scene.crateStepT = scene.t -- L-789 : le colis blanchit d'un coup à chaque étape
+				end
 				local cinema = scene.cinema
 				if cinema then
 					pcall(UnboxCinema.Event, cinema, kind, stepIndex, tint)
@@ -2180,7 +2368,14 @@ local function begin(payload: Payload)
 		scene.cinema = if ok then state else nil
 		scene.cinemaCheck = (UnboxConfig :: any).Cinema.HotCheck
 	end
+	-- L-789 : la montée sur le colis, avec la révélation de L-706 seulement (jamais une scène de crochetage) ; interrupteur
+	-- lu ici, gardé jusqu'à la fin de la scène.
+	scene.crateOn = scene.grow ~= nil and UnboxPlan ~= nil and type(UnboxPlan.revealOnCrate) == "function"
+		and UnboxPlan.revealOnCrate() == true
 	beginUnbox(scene, slotFrame or CFrame.new(at), aisleDir)
+	if scene.unbox == nil then
+		scene.crateOn = false
+	end
 	if scene.grow and scene.unbox == nil then
 		pcall(RevealGrow.Destroy, scene.grow)
 		scene.grow = nil
@@ -2188,7 +2383,13 @@ local function begin(payload: Payload)
 	if scene.cinema and scene.unbox == nil then
 		stopCinema(scene) -- L-768 : pas de nouvelle ouverture, pas de mise en scène
 	end
-	if scene.grow then
+	if scene.crateOn then
+		-- L-789 : la montée s'est jouée sur le colis ; l'objet révélé passe à sa taille finale en Crate.ItemGrow s, sans
+		-- étapes (Top, Explode et Land suivent). Une piste Grow<Classe> livrée garde sa durée (fire, marqueur Grow).
+		local time = (UnboxConfig :: any).Crate.ItemGrow
+		local itemGrow = { Small = time, [payload.SizeClass] = time }
+		scene.timeline = Logic.fallback(setmetatable({ GrowTime = itemGrow }, { __index = Reveal.Fallback }), payload.SizeClass)
+	elseif scene.grow then
 		-- L-759 : sans animation Grow<Classe> (jamais faite, L-520), Grow → Top durait le repli Reveal.Fallback.GrowTime
 		-- (0,8 / 1,6 / 2,4 s) : 1 ou 2 étapes du poids, ni paliers ni ressorts visibles. La révélation façon œuf prend
 		-- Config/Unbox.RevealVfx.GrowWindow (la croissance de l'objet, Top, Explode et Land suivent). Une piste Grow<Classe>
@@ -2348,6 +2549,8 @@ function RevealController.GetState(): { [string]: any }
 				Handed = scene.handed ~= nil, -- L-604 : cinématique qui suit une scène de crochetage
 				Grow = if scene.grow then RevealGrow.GetState(scene.grow) else nil, -- L-706
 				Cinema = if scene.cinema then UnboxCinema.GetState(scene.cinema) else nil, -- L-768
+				-- L-789 : montée sur le colis (On), en cours (Live), texte et blanchiment posés.
+				Crate = { On = scene.crateOn, Live = scene.crateLive, Board = scene.crateBoard, White = scene.crateLight },
 			})
 		end
 	end

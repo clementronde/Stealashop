@@ -775,6 +775,42 @@ Unbox.Cinema = {
 	TeleportCut = 40,
 }
 
+-- L-789 (retour de Clément du 12/12 sur L-781, accord de Cantin ; Features.RevealOnCrate / RevealOnCrateDev ; Shared/
+-- UnboxPlan.crate*, Reveal/Unbox, RevealController) : c'est la caisse qui grandit, pas l'objet. Avec la séquence de L-725
+-- (Unbox_Open) et la révélation de L-706, la montée du poids par étapes (ressort, paliers, éclairs, halo, flashs et
+-- secousses de L-768) se joue sur le colis pendant sa croissance, avant l'éclatement ; son texte (poids, classe de taille,
+-- « 1 IN X ») est sur BB_RevealCrate posé sur le colis (la luck reste sur BB_UnboxOdds) ; le colis blanchit en montant.
+-- Puis l'éclatement, le défilement et la révélation d'avant ; l'objet révélé passe à sa taille finale en ItemGrow s, sans
+-- étapes. Toutes les valeurs sont V0 (Clément n'en a pas donné). Temps en s.
+Unbox.Crate = {
+	-- Taille : hauteur visée du colis = plus grand côté de l'objet à sa taille finale × Ratio, jamais sous sa hauteur sur
+	-- le rayon (×1) ni au-dessus de MaxScale × cette hauteur.
+	Ratio = 1.0, -- V0 (comme New.BoxFit.Ratio, L-601)
+	MaxScale = 3, -- V0 : un colis de 3 studs monte au plus à 9 studs (plafond d'un magasin)
+	-- Tout petit objet (plus grand côté final sous TinySide studs) : la montée est coupée à Cut s, sans tenue de fin.
+	TinySide = 1.5, -- V0
+	Cut = 0.9, -- V0 : 1 étape du poids
+	-- Durée de la montée = Min + (Max − Min) × (Mix.Weight × w + Mix.Size × s + Mix.Rarity × r), chaque part de 0 à 1 :
+	-- w = log10(poids) / log10(HeavyKg) ; s = (taille visée sans plafond − 1) / (MaxScale − 1) ; r = rang de la rareté
+	-- (Commun 0, la plus haute 1). Une étape du poids toutes les RevealVfx.StepGap s (0,85).
+	Min = 1.7, -- V0 : 2 étapes
+	Max = 6.0, -- V0 : 7 étapes (essai 4 : 6,1 s)
+	HeavyKg = 1000, -- V0
+	Mix = { Weight = 0.4, Size = 0.3, Rarity = 0.3 }, -- V0
+	-- Tenue de fin : la classe de taille (« COLOSSAL! ») reste TopHold s sur le colis avant l'éclatement ; sans classe de
+	-- taille, PlainHold s.
+	TopHold = 0.6, -- V0
+	PlainHold = 0.25, -- V0
+	ItemGrow = 0.4, -- V0 : de la taille de révélation à la taille finale (Config/Reveal.Fallback.GrowTime d'avant)
+	-- Billboard du texte sur le colis (Contract/UI, facultatif ; absent : une copie de BB_Reveal, sinon le billboard du
+	-- code, lignes de l'objet cachées), BoardLift studs au-dessus du haut du colis (BB_UnboxOdds reste dessous).
+	Board = "BB_RevealCrate",
+	BoardLift = 2.5, -- V0
+	-- Blanchiment (Highlight local sur le colis, ni contour ni LowEnd) : opacité = Base × avancement de la montée + Pulse
+	-- à chaque étape du poids (effacé en PulseTime s), au plus Max.
+	White = { Color = "FFFFFF", Base = 0.45, Pulse = 0.35, PulseTime = 0.35, Max = 0.85 }, -- V0
+}
+
 export type Unbox = typeof(Unbox)
 
 return DeepFreeze(Unbox)

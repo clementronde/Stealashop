@@ -28,6 +28,9 @@
 --                L-706 à chaque montée), seule la luck « ×N LUCK » monte (UnboxPlan.swellLuck, même arrivée) ; puis
 --                l'éclatement, et les objets du défilement en noir (le « 1 IN N » monte), l'objet gagné en couleur à la
 --                révélation. Unbox_Open absente ou scène de crochetage : l'ouverture d'avant ;
+--                L-789 (ctx.Crate, Features.RevealOnCrate) : le colis vise une taille en proportion de l'objet, sa
+--                croissance dure selon le poids, la taille et la rareté (coupée pour un tout petit objet), la montée du
+--                poids s'y joue (RevealController), puis la classe de taille y est tenue avant l'éclatement ;
 --   Burst        moment fort de la dernière action : le colis éclate (FX_Unbox_Burst, FX_RevealSmash pour un objet
 --                géant), le perso recule ; évènement « Burst » ;
 --   Silhouettes  une silhouette noire par rareté, de la plus basse à la rareté gagnée (objets de la zone, la dernière
@@ -272,7 +275,24 @@ export type Context = {
 	-- BB_UnboxOdds posé ; « Tier » : la rareté montrée monte ; « Reveal » : l'objet sort), avec la rareté montrée.
 	-- nil (interrupteur coupé, scène de crochetage) : rien.
 	Vfx: ((moment: string, rarity: string) -> ())?,
+	-- L-789 (Features.RevealOnCrate, lu par RevealController ; Config/Unbox.Crate) : c'est la caisse qui grandit. Avec la
+	-- séquence (seq) seulement : le colis grandit en proportion de l'objet (UnboxPlan.crateTarget), sa croissance dure
+	-- UnboxPlan.crateWindow s, puis la classe de taille y reste crateHold s avant l'éclatement. Appels (une erreur là-bas
+	-- n'arrête rien) : Begin(fenêtre) au début de la croissance, Top() à sa fin ; à chaque image où le colis est posé :
+	-- Restore() avant sa mise à l'échelle, Pose(colis, échelle, avancement de 0 à 1) après. Weight : kg du serveur ; Word :
+	-- l'objet a une classe de taille (« COLOSSAL! »). nil : coupé, la croissance de L-725 telle quelle.
+	Crate: {
+		Weight: number,
+		Word: boolean,
+		Begin: (window: number) -> (),
+		Top: () -> (),
+		Restore: () -> (),
+		Pose: (box: Model, scale: number, progress: number) -> (),
+	}?,
 }
+
+-- L-789 : montée sur le colis de cette scène (Context.Crate pris avec la séquence) : taille visée, durée, tenue de fin.
+type Crate = { target: number, window: number, hold: number, tiny: boolean, side: number, topT: number? }
 
 type Pulse = { value: number, target: number, hold: number }
 type Muted = { property: string, off: any, was: any } -- a421 : propriété éteinte, sa valeur éteinte, celle d'avant
@@ -470,6 +490,7 @@ export type State = {
 	swellCount: number,
 	swellGap: number,
 	swellIndex: number,
+	crate: Crate?, -- L-789 (ctx.Crate) : nil, la croissance de L-725 telle quelle
 }
 
 local Unbox = {}
@@ -822,6 +843,22 @@ local function vfx(state: State, moment: string, rarity: string)
 	end
 end
 
+-- L-789 (ctx.Crate) : appel de la montée sur le colis transmis à RevealController ; une erreur là-bas n'arrête jamais
+-- l'ouverture.
+local crateWarned: { [string]: boolean } = {}
+local function crateHook(state: State, name: string, ...: any)
+	local hooks: any = state.ctx.Crate
+	local fn = if state.crate and hooks then hooks[name] else nil
+	if type(fn) ~= "function" then
+		return
+	end
+	local ok, err = pcall(fn, ...)
+	if not ok and not crateWarned[name] then
+		crateWarned[name] = true
+		warn(`[Unbox] montée sur le colis L-789 ({name}) : {err}`)
+	end
+end
+
 -- Vague 75 (L-261) : l'effet `name` fait-il de la fumée (un émetteur SOUNDS.SmokeEmitter, L-254) ? Lu sur le modèle,
 -- aussi en LowEnd où l'effet n'est pas posé.
 local function fxHasSmoke(name: string?): boolean
@@ -936,6 +973,7 @@ local function poseBox(state: State, dt: number)
 		offset += Vector3.new((math.random() - 0.5) * 2 * amplitude, 0, (math.random() - 0.5) * 2 * amplitude)
 	end
 	local scale = state.boxScale0 * state.tierScale * (1 - squash)
+	crateHook(state, "Restore") -- L-789 : la forme d'origine avant ScaleTo / PivotTo (le ressort ne se cumule pas)
 	if math.abs(scale - state.appliedScale) > 1e-3 then
 		state.appliedScale = scale
 		scaleTo(box, scale)
@@ -951,6 +989,12 @@ local function poseBox(state: State, dt: number)
 		pcall(function()
 			lid:PivotTo(frame * rest * CFrame.new(0, REACT.LidLift * lidUp, 0) * CFrame.Angles(REACT.LidTilt * lidUp, 0, 0))
 		end)
+	end
+	local crate = state.crate
+	if crate and state.phase == "Swell" then
+		-- L-789 : ressort, écrasement et vibration de la montée du poids, blanchiment (ctx.Crate.Pose).
+		local window = crate.window
+		crateHook(state, "Pose", box, state.tierScale, if window > 0 then math.clamp(state.t / window, 0, 1) else 1)
 	end
 	state.anchor.CFrame = CFrame.new(pivot.Position + UP * math.max(state.boxHeight * state.tierScale - New.OddsBelowTop, 0))
 end
@@ -1040,6 +1084,10 @@ end
 -- L-601 (Features.BoxFitsItem) : la hauteur visée suit l'objet (boxFit), jamais au-dessus de celle d'avant ni sous la
 -- taille du colis du rayon (un petit objet : le colis ne grossit pas, un gros : comme avant).
 local function growTarget(state: State): number
+	local crate = state.crate
+	if crate then
+		return crate.target -- L-789 : en proportion de l'objet qu'il contient (UnboxPlan.crateTarget)
+	end
 	local height = OPEN_BOX_HEIGHT
 	-- L-772 : un colis agrandi plus haut que OPEN_BOX_HEIGHT ne rapetisse pas en grossissant (avant : 3 / 3,5 = ×0,86).
 	local base = if height and state.boxHeight > 0 then math.max(height / state.boxHeight, 1) else 1
@@ -2336,6 +2384,17 @@ local function stepSwell(state: State)
 		state.climbRate = (1 - state.climbP) / math.max(window - state.t, 1e-3)
 	end
 	if state.t >= window and state.swellIndex >= n and not climbing then
+		local crate = state.crate
+		if crate then
+			-- L-789 : fin de la montée sur le colis : classe de taille et poids final (Top), tenus crate.hold s, puis l'éclatement.
+			if crate.topT == nil then
+				crate.topT = state.t
+				crateHook(state, "Top")
+			end
+			if state.t < (crate.topT :: number) + crate.hold then
+				return
+			end
+		end
 		finishGrow(state)
 		burst(state)
 	end
@@ -2354,6 +2413,10 @@ local function startSwell(state: State)
 		pcall(function()
 			rattle.Looped = true
 		end)
+	end
+	local crate = state.crate
+	if crate then
+		crateHook(state, "Begin", crate.window) -- L-789 : la montée du poids commence sur le colis
 	end
 	stepSwell(state)
 end
@@ -3588,6 +3651,7 @@ function Unbox.Begin(ctx: Context): State
 		swellCount = if seq then UnboxPlan.swellStages(#ctx.Plan.Steps) else 0,
 		swellGap = if seq then UnboxPlan.swellGap() else 0,
 		swellIndex = 0,
+		crate = nil,
 	}
 	-- a536 (L-502) : le colis grossit dans le nuage de la téléportation sur le couvercle avant Unbox_Slam : après un
 	-- Stomp sur le couvercle, la dernière action y est aussi précédée d'une téléportation (Top à Top).
@@ -3600,6 +3664,29 @@ function Unbox.Begin(ctx: Context): State
 		state.hitImpacts += #state.moves[index].Action.Impacts
 	end
 	buildBox(state)
+	local crateCtx = ctx.Crate
+	if seq and crateCtx ~= nil then
+		-- L-789 : la caisse grandit en proportion de l'objet qu'elle contient : plus grand côté de l'objet à sa taille finale
+		-- (ctx.ItemFinalScale ; objet sans modèle : illisible, montée coupée comme un tout petit objet), hauteur du colis
+		-- montré ; durée selon le poids, cette taille et la rareté ; les étapes de croissance se partagent la durée.
+		local template = itemTemplate(ctx.ItemId)
+		local size: Vector3? = if template and template:IsA("Model")
+			then extents(template)
+			elseif template and template:IsA("BasePart") then template.Size
+			else nil
+		local side = if size then math.max(size.X, size.Y, size.Z) * math.max(ctx.ItemFinalScale or ctx.ItemScale, 0) else 0
+		local target, tiny = UnboxPlan.crateTarget(side, state.boxHeight)
+		local window = UnboxPlan.crateWindow(crateCtx.Weight, side, state.boxHeight, ctx.Rarity)
+		state.crate = {
+			target = target,
+			window = window,
+			hold = UnboxPlan.crateHold(tiny, crateCtx.Word),
+			tiny = tiny,
+			side = side,
+			topT = nil,
+		}
+		state.swellGap = window / math.max(state.swellCount, 1)
+	end
 	if UnboxPlan.prevZone() then
 		-- L-600 (Clément 02/12, Cantin 05/12) : en zone N ≥ 2 (zone du magasin, sinon celle de l'échelle de la scène), tous
 		-- les objets de la zone N − 1, du plus courant au plus rare, chacun avec son « 1 IN » sans mutation (à l'échelle
@@ -4004,12 +4091,35 @@ end
 -- autre ouverture n'est pas connu d'avance). Lecture seule.
 function Unbox.BurstIn(state: State): number?
 	if not state.destroyed and state.phase == "Swell" then
+		local crate = state.crate
+		if crate then
+			return math.max(state.swellCount * state.swellGap + crate.hold - state.t, 0) -- L-789 : tenue de fin comprise
+		end
 		return math.max(state.swellCount * state.swellGap - state.t, 0) -- L-725 : fin de la croissance du colis
 	end
 	if state.destroyed or state.phase ~= "Charge" then
 		return nil
 	end
 	return math.max(state.chargeTime - state.t, 0)
+end
+
+-- L-789 (ctx.Crate) : le colis montré pendant sa montée : son modèle, son pied (au sol de l'allée), sa hauteur et sa
+-- largeur montrées (studs), la pièce où s'accroche BB_UnboxOdds (sous le haut du colis, New.OddsBelowTop) ; nil sans
+-- montée sur le colis, ou une fois le colis éclaté.
+function Unbox.CrateView(state: State): (Model?, Vector3?, number, number, BasePart?)
+	local box = state.box
+	if state.destroyed or state.crate == nil or box == nil then
+		return nil, nil, 0, 0, nil
+	end
+	local scale = math.max(state.tierScale, 0)
+	local width = 0
+	local ok, size = pcall(function(): Vector3
+		return box:GetExtentsSize()
+	end)
+	if ok and typeof(size) == "Vector3" then
+		width = math.max(size.X, size.Z)
+	end
+	return box, state.floor.Position, state.boxHeight * scale, width, state.anchor
 end
 
 -- L-604 (Features.LockpickOnOpen ; RevealController.Pick, remote RevealPick) : scène de crochetage seulement. La luck de
@@ -4412,6 +4522,18 @@ function Unbox.GetState(state: State): { [string]: any }
 		Seq = state.seq, -- L-725 : séquence de Clément (Unbox_Open, croissance par étapes, défilement en noir)
 		SwellCount = state.swellCount,
 		SwellIndex = state.swellIndex,
+		SwellGap = state.swellGap,
+		-- L-789 : montée sur le colis (nil : coupée) : taille visée, durée, tenue, tout petit objet, côté de l'objet, Top passé.
+		Crate = if state.crate
+			then {
+				Target = state.crate.target,
+				Window = state.crate.window,
+				Hold = state.crate.hold,
+				Tiny = state.crate.tiny,
+				Side = state.crate.side,
+				Topped = state.crate.topT ~= nil,
+			}
+			else nil,
 		Pick = state.ctx.Pick ~= nil, -- L-604 : scène de crochetage
 		Resumed = state.ctx.Resume ~= nil, -- L-604 : cinématique qui suit une scène de crochetage
 		OddsTo = if state.oddsT >= 0 then state.oddsTo else state.odds, -- L-604 : arrivée du défilement en cours

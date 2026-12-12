@@ -21,6 +21,8 @@
 -- l'objet : Restore(state) avant son ScaleTo / PivotTo, Pose(state, item, scale, right, screenStuds) après (ressort,
 -- écrasement, vibration ; rend la hauteur relative et le décalage pour que BB_Reveal ne vibre pas). Destroy(state) : tout
 -- retiré, pose de l'objet rendue.
+-- L-789 (Features.RevealOnCrate) : les mêmes appels, faits sur le colis pendant sa croissance (Board : BB_RevealCrate,
+-- Grow, Pose : le colis, Top avant l'éclatement), puis Board une 2e fois sur BB_Reveal de l'objet (poids final).
 --
 -- Effets (Assets/FX, tous facultatifs : absent = rien, sans erreur ; LowEnd : aucun effet ni ressort de l'objet) :
 --   - copie posée au pied de l'objet, −Z vers la caméra (en lacet), ScaleTo(distance / RefCameraDistance), recalculé
@@ -112,6 +114,7 @@ export type State = {
 	board: BoardRefs,
 	view: View?,
 	parts: { BasePart }?,
+	partsOf: Model?, -- L-789 : modèle de `parts` (le colis, puis l'objet : la liste est refaite au changement)
 	deformed: { [BasePart]: { size: Vector3, frame: CFrame } },
 	freezeScale: number?,
 	destroyed: boolean,
@@ -173,6 +176,7 @@ function RevealGrow.Begin(opts: Options): State
 		board = { color = 0, weightBase = 1, rarityBase = 1 },
 		view = opts.View,
 		parts = nil,
+		partsOf = nil,
 		deformed = {},
 		freezeScale = nil,
 		destroyed = false,
@@ -481,6 +485,9 @@ function RevealGrow.Board(state: State, board: Instance)
 	end
 	local cfg = state.cfg
 	local refs = state.board
+	-- L-789 : un 2e billboard (celui de l'objet après celui du colis) est repeint en entier (texte et couleur du poids).
+	refs.text = nil
+	refs.color = 0
 	refs.weight = textLabel(board, "Weight")
 	refs.rarity = textLabel(board, "Rarity")
 	refs.size = textLabel(board, cfg.SizeLabel)
@@ -738,7 +745,7 @@ function RevealGrow.Pose(state: State, item: Model, shownScale: number, right: V
 		return 1, Vector3.zero
 	end
 	local parts = state.parts
-	if parts == nil then
+	if parts == nil or state.partsOf ~= item then
 		local list: { BasePart } = {}
 		for _, d in item:GetDescendants() do
 			if d:IsA("BasePart") then
@@ -749,6 +756,7 @@ function RevealGrow.Pose(state: State, item: Model, shownScale: number, right: V
 			table.insert(list, item.PrimaryPart)
 		end
 		state.parts = list
+		state.partsOf = item
 		parts = list
 	end
 	local pivot = item:GetPivot()

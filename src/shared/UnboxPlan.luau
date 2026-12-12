@@ -205,6 +205,99 @@ function UnboxPlan.swellScale(target: number, t: number, stages: number, gap: nu
 	return peak + (to - peak) * ease(u * 2 - 1)
 end
 
+-- L-789 (Clément 12/12 ; Features.RevealOnCrate / RevealOnCrateDev ; valeurs : Config/Unbox.Crate) : c'est la caisse qui
+-- grandit, pas l'objet (la montée du poids de L-706 se joue sur le colis pendant sa croissance de L-725). Calculs purs,
+-- communs au client (Reveal/Unbox) et aux plafonds (longest). Réglages absents : coupé.
+local function crateConfig(): any
+	local crate = (Unbox :: any).Crate
+	return if type(crate) == "table" then crate else nil
+end
+
+function UnboxPlan.revealOnCrate(): boolean
+	return crateConfig() ~= nil and featureOn("RevealOnCrate")
+end
+
+local function finiteNumber(x: any): boolean
+	return type(x) == "number" and x == x and x > -math.huge and x < math.huge
+end
+
+-- Taille visée du colis (× sa hauteur de départ `boxHeight`) pour un objet dont le plus grand côté à sa taille finale
+-- est `side` studs : side × Ratio / boxHeight, entre 1 et MaxScale ; puis vrai si l'objet est tout petit (side sous
+-- TinySide, ou illisible) : sa montée est coupée (crateWindow, crateHold).
+function UnboxPlan.crateTarget(side: number, boxHeight: number): (number, boolean)
+	local C = crateConfig()
+	if C == nil then
+		return 1, false
+	end
+	local readable = finiteNumber(side) and side > 0
+	local tiny = not readable or side < C.TinySide
+	if not readable or not finiteNumber(boxHeight) or boxHeight <= 0 then
+		return 1, tiny
+	end
+	return math.clamp(side * C.Ratio / boxHeight, 1, math.max(C.MaxScale, 1)), tiny
+end
+
+-- Durée (s) de la montée sur le colis : Cut pour un tout petit objet ; sinon Min + (Max − Min) × (Mix.Weight × w +
+-- Mix.Size × s + Mix.Rarity × r), w = log10(poids) / log10(HeavyKg), s = (taille visée sans plafond − 1) / (MaxScale − 1),
+-- r = rang de la rareté (Commun 0, la plus haute 1), chacun ramené entre 0 et 1.
+function UnboxPlan.crateWindow(weight: number, side: number, boxHeight: number, rarity: string): number
+	local C = crateConfig()
+	if C == nil then
+		return 0
+	end
+	local _, tiny = UnboxPlan.crateTarget(side, boxHeight)
+	if tiny then
+		return math.max(C.Cut, 0)
+	end
+	local heavy = math.log10(math.max(C.HeavyKg, 10))
+	local w = if finiteNumber(weight) and weight > 1 then math.clamp(math.log10(weight) / heavy, 0, 1) else 0
+	local raw = if finiteNumber(boxHeight) and boxHeight > 0 then side * C.Ratio / boxHeight else 1
+	local span = math.max(C.MaxScale, 1) - 1
+	local s = if span > 0 then math.clamp((raw - 1) / span, 0, 1) else 0
+	local top = 1
+	for _, info in Rarities.List do
+		top = math.max(top, info.Order)
+	end
+	local r = if top > 1 then math.clamp((orderOf(rarity) - 1) / (top - 1), 0, 1) else 0
+	local mix = C.Mix
+	local f = math.clamp(mix.Weight * w + mix.Size * s + mix.Rarity * r, 0, 1)
+	return math.max(C.Min + (C.Max - C.Min) * f, 0)
+end
+
+-- Tenue (s) de la classe de taille sur le colis avant l'éclatement : 0 pour un tout petit objet (montée coupée), TopHold
+-- avec une classe de taille (« COLOSSAL! »), sinon PlainHold.
+function UnboxPlan.crateHold(tiny: boolean, word: boolean): number
+	local C = crateConfig()
+	if C == nil or tiny then
+		return 0
+	end
+	return math.max(if word then C.TopHold else C.PlainHold, 0)
+end
+
+-- Plus longue montée sur le colis, tenue comprise (plafonds du serveur et du client).
+function UnboxPlan.crateMax(): number
+	local C = crateConfig()
+	if C == nil then
+		return 0
+	end
+	return math.max(C.Max, C.Cut, C.Min, 0) + math.max(C.TopHold, C.PlainHold, 0)
+end
+
+-- Opacité du blanchiment du colis : White.Base × `progress` (0 à 1, avancement de la montée) + White.Pulse effacé en
+-- White.PulseTime s après la dernière étape du poids (`sinceStep` s ; nil : aucune), au plus White.Max.
+function UnboxPlan.crateWhite(progress: number, sinceStep: number?): number
+	local C = crateConfig()
+	if C == nil then
+		return 0
+	end
+	local W = C.White
+	local o = W.Base * math.clamp(if finiteNumber(progress) then progress else 0, 0, 1)
+	if sinceStep and finiteNumber(sinceStep) and sinceStep >= 0 and W.PulseTime > 0 and sinceStep < W.PulseTime then
+		o += W.Pulse * (1 - sinceStep / W.PulseTime)
+	end
+	return math.clamp(o, 0, W.Max)
+end
+
 function UnboxPlan.boxClimbs(): boolean
 	return featureOn("UnboxBoxClimb")
 end
@@ -1610,7 +1703,11 @@ function UnboxPlan.longest(rarity: string, sizeClass: string, count: number?): n
 		-- L-725 : la séquence (Unbox_Open coupée à ActionMaxFactor, puis les étapes de croissance) ; le plus long des deux,
 		-- pour qu'un client dont l'animation manque (l'ouverture d'avant) tienne aussi dans le plafond.
 		local open = UnboxPlan.actionLimit(UnboxPlan.openAction())
-		total = math.max(total, New.Intro + open + UnboxPlan.swellStages(n) * UnboxPlan.swellGap() + afterBurst(rarity, true) + tail)
+		local swell = UnboxPlan.swellStages(n) * UnboxPlan.swellGap()
+		if UnboxPlan.revealOnCrate() then
+			swell = math.max(swell, UnboxPlan.crateMax()) -- L-789 : la montée sur le colis (tenue comprise) ; la fin d'avant gardée
+		end
+		total = math.max(total, New.Intro + open + swell + afterBurst(rarity, true) + tail)
 	end
 	return total
 end
