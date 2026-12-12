@@ -2032,6 +2032,8 @@ table.insert(UI.Billboards, {
 		{ Path = "TitleStyles.Owner", Class = "Folder", Optional = true, Note = "OWNER sans style" },
 		{ Path = "TitleStyles.OG", Class = "Folder", Optional = true, Note = "OG sans style" },
 		{ Path = "TitleStyles.Tester", Class = "Folder", Optional = true, Note = "TESTER sans style" },
+		-- L-804 (Features.VIPPass) : style du titre VIP (ECO-001 section 9 : dégradé or, contour violet, reflet « Shine »).
+		{ Path = "TitleStyles.VIP", Class = "Folder", Optional = true, Note = "VIP sans style (texte « VIP » seul)" },
 	} :: { Element },
 })
 for _, screenDef in UI.Screens do

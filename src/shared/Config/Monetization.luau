@@ -9,7 +9,7 @@
 -- erreur (le bouton d'achat ne fait rien, aucun reçu n'est attendu, la carte montre le prix de la
 -- Config). Une fois un Id écrit ici, ne jamais supprimer ni recréer le produit sur le Creator Hub
 -- (liaison 3.5, règle 9).
--- Ready : l'effet est codé. false = ni affichée ni vendue, même avec un Id : VIP, Gants hydrauliques,
+-- Ready : l'effet est codé. false = ni affichée ni vendue, même avec un Id : VIP (L-804 : codé, Ready = Features.VIPPass), Gants hydrauliques,
 -- Vengeance, Rideau instantané et Chance ×3 attendent des modèles, des règles ou la MAJ 2 (liste dans
 -- l'en-tête de MonetizationService ; a485 : le Bouclier 30 min est retiré, L-351). Un reçu d'une offre pas codée n'est jamais
 -- accepté (NotProcessedYet) : on ne garde pas des Robux pour rien.
@@ -248,6 +248,12 @@ local TRAINING_TIERS = switchOn("TrainingTiers")
 -- SpeedPacksDev).
 local CASH_TIERS = switchOn("CashTiers")
 local SPEED_PACKS = switchOn("SpeedPacks")
+-- L-804 (Clément, accord de Cantin, 12/12) : offre VIP (Features.VIPPass, VIPPassDev). Effet de la carte : « +10s lock »
+-- seulement quand le verrou de la boutique existe dans ce jeu (Features.ShopLock, lu au chargement) : jamais un effet absent.
+local VIP_PASS = switchOn("VIPPass")
+local VIP_EFFECT = if (Features :: any).ShopLock ~= false
+	then "+10% income, VIP title, chat tag, +10s lock"
+	else "+10% income, VIP title, chat tag"
 
 -- Gamepasses (4.1), dans l'ordre de la maquette (×2 CASH, ×2 TRAINING, VIP, AUTO COLLECT, FAST OPEN,
 -- +4 DISPLAYS), puis les Gants hydrauliques. a319 (L-303) : ×2 Speed en 3e, juste après ×2 Training (même famille,
@@ -266,8 +272,9 @@ local Passes: { Pass } = {
 	-- Nom, effet, icône et couleur : ceux de l'ancienne carte « ×2 Speed » de l'onglet Boosts (L-204).
 	-- a485 : 49 R$ (avant 149), aussi écrit par le bouton x2 SPEED du HUD (HudButton). L-807 (12/12) : 19 R$.
 	{ Key = "DoubleSpeed", Id = 2101984255, Order = 3, Price = 19, Ready = true, CardColor = Color3.fromHex("F2553A"), Multiplier = 2, DisplayName = "×2 Speed", Effect = "×2 speed on the treadmill", Icon = "UI_Icon_SpeedBoost", HudButton = "SpeedBoostButton" },
-	-- a485 (L-351 question 7) : verrou +10 s (avant +30 s) ; effet pas encore codé (Ready = false).
-	{ Key = "VIP", Id = 0, Order = 4, Price = 249, Ready = false, CardColor = Color3.fromHex("8A5CF0"), CurtainBonus = 10, DisplayName = "VIP", Effect = "+10% income, aura, chat tag, +10s lock", Icon = "UI_Icon_GP_VIP" },
+	-- a485 (L-351 question 7) : verrou +10 s (avant +30 s). L-804 (12/12) : effet codé, vendu avec Features.VIPPass (Ready) ;
+	-- plus d'aura (retirées le 07/12, L-645) : titre VIP, tag de chat, +10 % de revenus (Monetization.VIP plus bas).
+	{ Key = "VIP", Id = 0, Order = 4, Price = 249, Ready = VIP_PASS, CardColor = Color3.fromHex("8A5CF0"), CurtainBonus = 10, DisplayName = "VIP", Effect = VIP_EFFECT, Icon = "UI_Icon_GP_VIP" },
 	{ Key = "AutoCollect", Id = 2099027027, Order = 5, Price = 99, Ready = true, CardColor = Color3.fromHex("FFC928"), DisplayName = "Auto Collect", Effect = "Cash collects itself, anywhere", Icon = "UI_Icon_GP_AutoCollect" },
 	-- a485 (L-351 question 3) : « Quick Lock » (avant « Fast Open ») ; clé, attribut PassFastOpen et icône inchangés.
 	{ Key = "FastOpen", Id = 2099039016, Order = 6, Price = 99, Ready = true, CardColor = Color3.fromHex("2FA8F0"), DelayFactor = 0.5, DisplayName = "Quick Lock", Effect = "Anti-theft 2× shorter", Icon = "UI_Icon_GP_FastOpen" },
@@ -542,6 +549,17 @@ local Monetization = {
 	SpeedPacks = {
 		Live = SPEED_PACKS,
 		GainAttribute = "SpeedPackGain",
+	},
+	-- L-804 (Features.VIPPass dans ce jeu) : offre VIP. Live = l'interrupteur de ce jeu ; IncomeBonus = bonus en pour cent
+	-- (fraction) additionné à Premium et aux autres (DisplayService.GetIncomeBonus) ; TitleId = titre de Config/Titles donné
+	-- au porteur ; ChatTag et ChatTagColor = préfixe du chat (VipChatTagController), dans l'or du titre (ECO-001 section 9).
+	-- Le +10 s du verrou est le CurtainBonus de la ligne VIP (SkillTreeService.GetLockBonus).
+	VIP = {
+		Live = VIP_PASS,
+		IncomeBonus = 0.1,
+		TitleId = "VIP",
+		ChatTag = "[VIP]",
+		ChatTagColor = "#FFC21A",
 	},
 	-- L-617 (Features.TrainingTierPicker, TrainingTierPickerDev en DEV ; seulement avec TrainingTiers) : carte de l'échelle
 	-- « ×A → ×B speed on the treadmill » (L-644) et bouton « View all tiers » (RobuxShopController, RobuxShop/TrainingTiers).

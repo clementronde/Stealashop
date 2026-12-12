@@ -2584,6 +2584,13 @@ local Features = {
 	SpeedPacks = false,
 	-- L-807 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	SpeedPacksDev = true,
+	-- L-804 (Clément, accord de Cantin, 12/12) : offre VIP (gamepass VIP, 249 R$) : +10 % de revenus (additionné à Premium),
+	-- titre « VIP » au-dessus de la tête (Config/Titles, mis à l'achat s'il n'en montre aucun), tag [VIP] dans le chat
+	-- (VipChatTagController), +10 s au verrou de la boutique (CurtainBonus, SkillTreeService.GetLockBonus). Éteint en PROD
+	-- (décision C2) ; false = carte VIP cachée, rien de tout ça, exactement comme avant.
+	VIPPass = false,
+	-- L-804 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	VIPPassDev = true,
 }
 
 export type Features = typeof(Features)
