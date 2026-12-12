@@ -2,6 +2,11 @@
 -- Des traits de météore en diagonale (carrés SquareParticle étirés dans le sens de la vitesse, braise orange, jamais un PNG plat
 -- ni un tube), des étoiles de mutation (Diamond, Rainbow, Neon, prises sur les vrais FX_Mutation_*) et des lueurs violettes ;
 -- ciel violet nuit léger. La chance de mutation elle-même (environ 1 sur 3) est du code de Cantin : ici seuls les signes.
+-- V2 (12/12, après les captures du DEV v2261) : au débit réel (0,35 par case) on ne voyait presque aucun météore et les traits
+-- étaient pâles sur le ciel. Maintenant : Rate 1,3 par case (environ 1,6 vivants par case), trait plus large (1,8), additif franc
+-- (LightEmission 0,85, Brightness 3), cœur blanc-jaune puis orange vif, presque opaque jusqu'à la fin. Budget recalculé ci-dessous.
+-- Sauvegarde : avant de remplacer un FX_Event_MeteorShower existant, il est copié dans ServerStorage/MapBackups/EVT002_<date> et
+-- le nouveau modèle porte AvantVersion, AvantBudgetAlivePerCell, AvantBudgetAliveDesktopMax, AvantBudgetAliveMobileMax.
 -- Pas de météorite à l'icône (ICON_Z5_Meteorite est un objet à voler), pas de Trail (invisible en Edit).
 -- Construit sur le modèle de FX_Event_Cloverfall V2 (validé par Clément le 12/12, « bien dosé », DEV v2259) : mêmes noms
 -- d'attributs, même RainCell (60 × 1 × 60, à 62 studs du sol), mêmes tailles (2,2 ± 0,4 et 1,4 ± 0,3), même débit (0,27 et 0,21),
@@ -103,7 +108,7 @@ local function iconEmitter(s: any): ParticleEmitter
 	if s.Squash then e.Squash = s.Squash end
 	e.LightEmission = s.LightEmission or 0
 	e.LightInfluence = s.LightInfluence or 0.25
-	e.Brightness = 1
+	e.Brightness = s.Brightness or 1
 	e.Drag = 0
 	e.ZOffset = s.ZOffset or 0
 	e.LockedToPart = false
@@ -145,7 +150,8 @@ end
 
 -- >>> THEME_LAYERS
 local function makeLayers(): ({ Instance }, string)
-	local ember = cseq({ { 0, hex("FFF1D0") }, { 0.25, hex("FFA24D") }, { 1, hex("7A3A22") } })
+	-- braise claire et vive : cœur blanc-jaune, puis orange franc ; plus de brun sombre (il disparaissait sur le ciel)
+	local ember = cseq({ { 0, hex("FFFBE8") }, { 0.2, hex("FFE08A") }, { 0.6, hex("FF9A2E") }, { 1, hex("FF6A1A") } })
 	local violet = cseq({ { 0, hex("D6B8FF") }, { 1, hex("8A5CFF") } })
 	local dTex, dCol = mutationSign("Diamond", hex("7FDBFF"))
 	local rTex, rCol = mutationSign("Rainbow", hex("FFFFFF"))
@@ -157,8 +163,8 @@ local function makeLayers(): ({ Instance }, string)
 	return {
 		-- trait de météore : apparaît d'un coup (pas de fondu d'entrée), très rapide, fin ; Squash à inverser si le trait sort en carré gras
 		iconEmitter({ Name = "Meteor_Streak", Texture = SQUARE, Orientation = Enum.ParticleOrientation.VelocityParallel, Squash = seq({ { 0, -4.5 }, { 1, -4.5 } }),
-			Rate = 0.35, Life = { 1.1, 1.3 }, Speed = { 46, 56 }, Spread = 2, Size = { 1.2, 0.2 }, Color = ember, LightEmission = 0.35, LightInfluence = 0,
-			Spin = 0, Rotation = 0, Alpha = { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } }, Mobile = true }),
+			Rate = 1.3, Life = { 1.1, 1.3 }, Speed = { 46, 56 }, Spread = 2, Size = { 1.8, 0.3 }, Color = ember, LightEmission = 0.85, LightInfluence = 0, Brightness = 3, ZOffset = 1,
+			Spin = 0, Rotation = 0, Alpha = { { 0, 0 }, { 0.8, 0.05 }, { 1, 1 } }, Mobile = true }),
 		star("Star_Diamond", dTex, dCol, true),
 		star("Star_Rainbow", rTex, rCol, true),
 		star("Star_Neon", nTex, nCol, false),
@@ -173,7 +179,7 @@ local function buildTheme(): (Model, { [string]: any })
 	m:SetAttribute("ThemeId", THEME.Id)
 	m:SetAttribute("DisplayName", THEME.Display)
 	m:SetAttribute("Boost", THEME.Boost)
-	m:SetAttribute("Version", "V1 12/12 : sur le modèle de CLOVERFALL V2 (traits de météore en diagonale 25°, étoiles de mutation 1,8, lueurs violettes Glow_Violet, ciel violet nuit léger, Strength 1)")
+	m:SetAttribute("Version", "V2 12/12 : traits de météore plus nombreux (Rate 1,3) et plus lumineux (largeur 1,8, LightEmission 0,85, Brightness 3), en diagonale 25°, étoiles de mutation 1,8, lueurs violettes Glow_Violet, ciel violet nuit léger, Strength 1")
 	m:SetAttribute("Strength", THEME.Strength)
 	m:SetAttribute("FadeTime", COMMON.FadeTime)
 	m:SetAttribute("NightFactor", COMMON.NightFactor)
@@ -262,7 +268,26 @@ if DRY_RUN then
 	say("DRY_RUN : rien n'a été posé. Mettre DRY_RUN = false pour écrire dans " .. DEST)
 else
 	local old = (destParent :: Instance):FindFirstChild(model.Name)
-	if old then old:Destroy() end
+	if old then
+		-- sauvegarde d'abord (copie dans ServerStorage/MapBackups/EVT002_<date>), puis les attributs « Avant » sur le nouveau modèle
+		local SS = game:GetService("ServerStorage")
+		local mb = SS:FindFirstChild("MapBackups") or Instance.new("Folder")
+		mb.Name = "MapBackups"
+		mb.Parent = SS
+		local bkName = "EVT002_" .. os.date("%Y-%m-%d")
+		local bk = mb:FindFirstChild(bkName) or Instance.new("Folder")
+		bk.Name = bkName
+		bk.Parent = mb
+		local copy = old:Clone()
+		copy.Name = model.Name .. "_Avant_" .. os.date("%H%M%S")
+		copy.Parent = bk
+		model:SetAttribute("AvantVersion", old:GetAttribute("Version"))
+		model:SetAttribute("AvantBudgetAlivePerCell", old:GetAttribute("BudgetAlivePerCell"))
+		model:SetAttribute("AvantBudgetAliveDesktopMax", old:GetAttribute("BudgetAliveDesktopMax"))
+		model:SetAttribute("AvantBudgetAliveMobileMax", old:GetAttribute("BudgetAliveMobileMax"))
+		say("ancien modèle sauvegardé :", copy:GetFullName())
+		old:Destroy()
+	end
 	model.Parent = destParent
 	posed = model
 	say("posé :", model:GetFullName())

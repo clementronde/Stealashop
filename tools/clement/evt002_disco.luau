@@ -8,6 +8,10 @@
 -- même lueur (Rate 0,8). Règles de Clément : pluie d'icônes sur TOUTE la map (le code de Cantin clone la RainCell sur une grille),
 -- petites et peu nombreuses, ciel légèrement teinté, aucune icône ajoutée dans l'UI. Aucun script dans le modèle, aucun Highlight.
 --
+-- V2 (12/12, après les captures du DEV v2261) : les confettis ressortaient blancs ; maintenant ColorSequence franche
+-- (rose FF2E93, jaune FFE600, cyan 00E5FF, vert 2EE86B, violet A02EFF), LightEmission 0, LightInfluence 0, taille 1,1.
+-- Sauvegarde : avant de remplacer un FX_Event_Disco existant, il est copié dans ServerStorage/MapBackups/EVT002_<date> et le
+-- nouveau modèle porte AvantVersion, AvantBudgetAlivePerCell, AvantBudgetAliveDesktopMax, AvantBudgetAliveMobileMax.
 -- À COLLER dans la barre de commande par l'exécutant Studio (LAB d'abord ; le DEV seulement sur demande).
 --   DRY_RUN = true  : construit en mémoire, imprime le rapport et le budget, ne pose RIEN.
 --   DRY_RUN = false : DEST = "LAB" pose Workspace/_PROTO_EVT_Pluie/FX_Event_Disco ;
@@ -146,13 +150,21 @@ end
 
 -- >>> THEME_LAYERS
 local function makeLayers(): ({ Instance }, string)
-	local pastel = cseq({ { 0, hex("FF8FC8") }, { 0.33, hex("8FFFC8") }, { 0.66, hex("8FC8FF") }, { 1, hex("FFE38F") } })
+	-- V2 : couleurs FRANCHES (rose, jaune, cyan, vert, violet), par paliers courts : chaque confetti change de couleur en tombant.
+	-- SquareParticle est blanc pur : il ne blanchit pas ; ce qui blanchissait V1, c'étaient les pastels + LightEmission 0,25 +
+	-- LightInfluence 0,5 (soleil et teinte du ciel par-dessus). Ici LightEmission 0 et LightInfluence 0.
+	local vivid = cseq({
+		{ 0, hex("FF2E93") }, { 0.18, hex("FF2E93") }, { 0.22, hex("FFE600") },
+		{ 0.38, hex("FFE600") }, { 0.42, hex("00E5FF") },
+		{ 0.58, hex("00E5FF") }, { 0.62, hex("2EE86B") },
+		{ 0.78, hex("2EE86B") }, { 0.82, hex("A02EFF") }, { 1, hex("A02EFF") },
+	})
 	local arc = cseq({ { 0, hex("FF5BA8") }, { 0.25, hex("FFD24A") }, { 0.5, hex("5BFFB0") }, { 0.75, hex("5BC0FF") }, { 1, hex("B05BFF") } })
 	local flutter = seq({ { 0, -0.6 }, { 0.2, 0.6 }, { 0.4, -0.6 }, { 0.6, 0.6 }, { 0.8, -0.6 }, { 1, 0.6 } }) -- le confetti se retourne en tombant
 	local rTex, rCol = mutationSign("Rainbow", hex("FFFFFF"))
 	return {
-		iconEmitter({ Name = "Confetti", Texture = SQUARE, Color = pastel, Squash = flutter, Rate = 0.3, Life = { 7, 8 }, Speed = { 7, 9 }, Size = { 0.9, 0.3 },
-			Spin = 300, Rotation = 0, LightEmission = 0.25, LightInfluence = 0.5, Mobile = true }),
+		iconEmitter({ Name = "Confetti", Texture = SQUARE, Color = vivid, Squash = flutter, Rate = 0.3, Life = { 7, 8 }, Speed = { 7, 9 }, Size = { 1.1, 0.3 },
+			Spin = 300, Rotation = 0, LightEmission = 0, LightInfluence = 0, Mobile = true }),
 		iconEmitter({ Name = "Star_Rainbow_Main", Texture = rTex, Color = rCol, Rate = 0.18, Life = { 5.6, 6.2 }, Speed = { 8.5, 11.5 }, Size = { 2.2, 0.4 },
 			Spin = 60, LightEmission = 0.4, LightInfluence = 0, ZOffset = 0.5, Mobile = true }),
 		iconEmitter({ Name = "Star_Rainbow_Small", Texture = rTex, Color = rCol, Rate = 0.14, Life = { 7.8, 8.4 }, Speed = { 6.5, 7.5 }, Size = { 1.4, 0.3 },
@@ -168,7 +180,7 @@ local function buildTheme(): (Model, { [string]: any })
 	m:SetAttribute("ThemeId", THEME.Id)
 	m:SetAttribute("DisplayName", THEME.Display)
 	m:SetAttribute("Boost", THEME.Boost)
-	m:SetAttribute("Version", "V1 12/12 : sur le modèle de CLOVERFALL V2 (confettis, étoiles Rainbow 2,2 et 1,4, lueurs Glow_Rainbow, teinte qui cycle en 15 s, Strength 1)")
+	m:SetAttribute("Version", "V2 12/12 : confettis aux couleurs franches (rose, jaune, cyan, vert, violet ; LightEmission 0, LightInfluence 0, taille 1,1) ; étoiles Rainbow 2,2 et 1,4, lueurs Glow_Rainbow, teinte qui cycle en 15 s, Strength 1")
 	m:SetAttribute("Strength", THEME.Strength)
 	m:SetAttribute("FadeTime", COMMON.FadeTime)
 	m:SetAttribute("NightFactor", COMMON.NightFactor)
@@ -257,7 +269,26 @@ if DRY_RUN then
 	say("DRY_RUN : rien n'a été posé. Mettre DRY_RUN = false pour écrire dans " .. DEST)
 else
 	local old = (destParent :: Instance):FindFirstChild(model.Name)
-	if old then old:Destroy() end
+	if old then
+		-- sauvegarde d'abord (copie dans ServerStorage/MapBackups/EVT002_<date>), puis les attributs « Avant » sur le nouveau modèle
+		local SS = game:GetService("ServerStorage")
+		local mb = SS:FindFirstChild("MapBackups") or Instance.new("Folder")
+		mb.Name = "MapBackups"
+		mb.Parent = SS
+		local bkName = "EVT002_" .. os.date("%Y-%m-%d")
+		local bk = mb:FindFirstChild(bkName) or Instance.new("Folder")
+		bk.Name = bkName
+		bk.Parent = mb
+		local copy = old:Clone()
+		copy.Name = model.Name .. "_Avant_" .. os.date("%H%M%S")
+		copy.Parent = bk
+		model:SetAttribute("AvantVersion", old:GetAttribute("Version"))
+		model:SetAttribute("AvantBudgetAlivePerCell", old:GetAttribute("BudgetAlivePerCell"))
+		model:SetAttribute("AvantBudgetAliveDesktopMax", old:GetAttribute("BudgetAliveDesktopMax"))
+		model:SetAttribute("AvantBudgetAliveMobileMax", old:GetAttribute("BudgetAliveMobileMax"))
+		say("ancien modèle sauvegardé :", copy:GetFullName())
+		old:Destroy()
+	end
 	model.Parent = destParent
 	posed = model
 	say("posé :", model:GetFullName())

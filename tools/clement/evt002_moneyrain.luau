@@ -5,8 +5,13 @@
 --
 -- Règles de Clément : pluie d'icônes sur TOUTE la map (le code de Cantin clone la RainCell sur une grille), petites et peu
 -- nombreuses, ciel légèrement teinté, aucune icône ajoutée dans l'UI. Aucun script dans le modèle, aucun Highlight.
--- Icône : UI_Icon_DP_Cash_1 (liasse de billets, déjà publiée, dans Assets/Icons). Si un jour on publie un billet seul,
--- l'appeler ICON_EVT_Cash dans Assets/Icons : le script le prend en premier. Aucune publication, aucun téléchargement ici.
+-- V2 (12/12, corrections après les captures du DEV v2261) : l'icône UI_Icon_DP_Cash_1 était le badge vert « 10 MIN » d'un pack
+-- de gamepass (texte lisible). Remplacée par un BILLET SEUL sans texte : icône « Single_Bill » de Filwarka (pack Monnaies, usage
+-- commercial et retouche permis), recadrée en 256 px : StealAShop-Art/VFX/Events/MoneyRain/FX_Cash_Single.png, publiée par
+-- tools/clement/publier_billet_pluie.ps1 (Decal du groupe). Tant que CASH_DECAL_ID vaut 0, le script n'utilise JAMAIS le badge :
+-- carré vert à la place (avertissement). Aucune publication, aucun téléchargement ici.
+-- Sauvegarde : avant de remplacer un FX_Event_MoneyRain existant, il est copié dans ServerStorage/MapBackups/EVT002_<date> et le
+-- nouveau modèle porte les attributs AvantVersion, AvantBudgetAlivePerCell, AvantBudgetAliveDesktopMax, AvantBudgetAliveMobileMax.
 --
 -- À COLLER dans la barre de commande par l'exécutant Studio (LAB d'abord ; le DEV seulement sur demande).
 --   DRY_RUN = true  : construit en mémoire, imprime le rapport et le budget, ne pose RIEN.
@@ -51,16 +56,23 @@ local SQUARE = "rbxasset://textures/particles/SquareParticle.png"
 local SPARKLES = "rbxasset://textures/particles/sparkles_main.dds"
 
 -- >>> THEME_ICONS
-local ICON_NAMES = { "ICON_EVT_Cash", "UI_Icon_DP_Cash_1" }
+-- ID du Decal « FX_Cash_Single » publié par publier_billet_pluie.ps1 (la ligne OK donne le nombre). 0 = pas encore publié.
+local CASH_DECAL_ID = 0
+local CASH_FALLBACK_COLOR = hex("5ED13A") -- vert billet, pour le carré de secours quand l'ID vaut 0
 
+-- Rend (texture, étiquette). L'ID d'un Decal ne sert pas toujours d'image de particule : on essaie d'abord de lire l'ID d'image
+-- du Decal par InsertService:LoadAsset (Edit, une fois), sinon rbxassetid://<id> tel quel.
 local function iconTexture(): (string?, string?)
-	local assets = RS:FindFirstChild("Assets")
-	local icons = assets and assets:FindFirstChild("Icons")
-	for _, name in ICON_NAMES do
-		local d = icons and icons:FindFirstChild(name)
-		if d and d:IsA("Decal") and d.Texture ~= "" then return d.Texture, name end
-	end
-	return nil, nil
+	if CASH_DECAL_ID <= 0 then return nil, nil end
+	local ok, tex = pcall(function()
+		local c = game:GetService("InsertService"):LoadAsset(CASH_DECAL_ID)
+		local d = c:FindFirstChildWhichIsA("Decal", true)
+		local t = if d then d.Texture else ""
+		c:Destroy()
+		return t
+	end)
+	if ok and tex ~= "" then return tex, "FX_Cash_Single (image " .. tex .. ")" end
+	return "rbxassetid://" .. tostring(CASH_DECAL_ID), "FX_Cash_Single (Decal " .. CASH_DECAL_ID .. ")"
 end
 -- <<< THEME_ICONS
 
@@ -142,8 +154,8 @@ local function makeLayers(): ({ Instance }, string)
 	local cash, cashName = iconTexture()
 	local gold = cseq({ { 0, hex("FFF0A0") }, { 1, hex("FFC83C") } })
 	return {
-		iconEmitter({ Name = "Cash_Main", Texture = cash or SQUARE, Rate = 0.27, Life = { 5.6, 6.2 }, Speed = { 8.5, 11.5 }, Size = { 2.2, 0.4 }, Mobile = true }),
-		iconEmitter({ Name = "Cash_Small", Texture = cash or SQUARE, Rate = 0.21, Life = { 7.8, 8.4 }, Speed = { 6.5, 7.5 }, Size = { 1.4, 0.3 }, Mobile = false }),
+		iconEmitter({ Name = "Cash_Main", Texture = cash or SQUARE, Color = if cash then nil else ColorSequence.new(CASH_FALLBACK_COLOR), Rate = 0.27, Life = { 5.6, 6.2 }, Speed = { 8.5, 11.5 }, Size = { 2.2, 0.4 }, Mobile = true }),
+		iconEmitter({ Name = "Cash_Small", Texture = cash or SQUARE, Color = if cash then nil else ColorSequence.new(CASH_FALLBACK_COLOR), Rate = 0.21, Life = { 7.8, 8.4 }, Speed = { 6.5, 7.5 }, Size = { 1.4, 0.3 }, Mobile = false }),
 		glowEmitter("Glow_Gold", 0.8, gold),
 	}, cashName or "(introuvable)"
 end
@@ -155,7 +167,7 @@ local function buildTheme(): (Model, { [string]: any })
 	m:SetAttribute("ThemeId", THEME.Id)
 	m:SetAttribute("DisplayName", THEME.Display)
 	m:SetAttribute("Boost", THEME.Boost)
-	m:SetAttribute("Version", "V1 12/12 : sur le modèle de CLOVERFALL V2 (billets 2,2 et 1,4, lueurs dorées Glow_Gold, ciel crème doré, Strength 1)")
+	m:SetAttribute("Version", "V2 12/12 : billet seul sans texte (FX_Cash_Single, Filwarka Single_Bill) au lieu du badge 10 MIN ; billets 2,2 et 1,4, lueurs dorées Glow_Gold, ciel crème doré, Strength 1")
 	m:SetAttribute("Strength", THEME.Strength)
 	m:SetAttribute("FadeTime", COMMON.FadeTime)
 	m:SetAttribute("NightFactor", COMMON.NightFactor)
@@ -236,7 +248,7 @@ local model, stats = buildTheme()
 say(string.format("%s : %d émetteurs dans 1 case (%dx%d studs), icône %s", model.Name, stats.Emitters, COMMON.CellSize, COMMON.CellSize, stats.Icon))
 say(string.format("budget : %.1f particules vivantes par case ; au plus %d sur ordinateur (%d cases), %d sur téléphone (%d cases, couches Mobile, Rate ×%.1f), 0 sur appareil faible",
 	stats.Desktop, math.ceil(stats.Desktop * COMMON.MaxCells), COMMON.MaxCells, math.ceil(stats.Mobile * COMMON.MaxCellsMobile), COMMON.MaxCellsMobile, COMMON.RateScaleMobile))
-if stats.Icon == "(introuvable)" then warn("[EVT002] icône du thème introuvable dans Assets/Icons : carrés à la place. Lancer dans le DEV.") end
+if CASH_DECAL_ID <= 0 then warn("[EVT002] CASH_DECAL_ID vaut 0 : billet pas encore publié (publier_billet_pluie.ps1), carrés verts à la place. Ne pas poser dans le DEV avant.") end
 
 local posed: Model? = nil
 if DRY_RUN then
@@ -244,7 +256,26 @@ if DRY_RUN then
 	say("DRY_RUN : rien n'a été posé. Mettre DRY_RUN = false pour écrire dans " .. DEST)
 else
 	local old = (destParent :: Instance):FindFirstChild(model.Name)
-	if old then old:Destroy() end
+	if old then
+		-- sauvegarde d'abord (copie dans ServerStorage/MapBackups/EVT002_<date>), puis les attributs « Avant » sur le nouveau modèle
+		local SS = game:GetService("ServerStorage")
+		local mb = SS:FindFirstChild("MapBackups") or Instance.new("Folder")
+		mb.Name = "MapBackups"
+		mb.Parent = SS
+		local bkName = "EVT002_" .. os.date("%Y-%m-%d")
+		local bk = mb:FindFirstChild(bkName) or Instance.new("Folder")
+		bk.Name = bkName
+		bk.Parent = mb
+		local copy = old:Clone()
+		copy.Name = model.Name .. "_Avant_" .. os.date("%H%M%S")
+		copy.Parent = bk
+		model:SetAttribute("AvantVersion", old:GetAttribute("Version"))
+		model:SetAttribute("AvantBudgetAlivePerCell", old:GetAttribute("BudgetAlivePerCell"))
+		model:SetAttribute("AvantBudgetAliveDesktopMax", old:GetAttribute("BudgetAliveDesktopMax"))
+		model:SetAttribute("AvantBudgetAliveMobileMax", old:GetAttribute("BudgetAliveMobileMax"))
+		say("ancien modèle sauvegardé :", copy:GetFullName())
+		old:Destroy()
+	end
 	model.Parent = destParent
 	posed = model
 	say("posé :", model:GetFullName())
