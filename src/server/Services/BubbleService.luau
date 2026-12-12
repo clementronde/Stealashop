@@ -105,15 +105,26 @@ local function dataService(): any
 end
 
 -- Bulles payantes allumées dans ce jeu (Config/Monetization.BubblesPaid.Live).
-local function paidLive(): boolean
+local function paidLive(player: Player?): boolean
 	local config = monetization()
 	local paid = if config then config.BubblesPaid else nil
-	return paid ~= nil and paid.Live == true
+	if paid == nil or paid.Live ~= true then
+		return false
+	end
+	-- L-821 : pas de bulle payante pendant le tuto (Features.TutorialNoPaidOffers) ; elles reviennent à la fin du tuto.
+	local gate: any = config.TutorialNoPaidOffers
+	if player ~= nil and gate ~= nil then
+		local ok, blocked = pcall(gate, player)
+		if ok and blocked == true then
+			return false
+		end
+	end
+	return true
 end
 
 -- Offre de la bulle payante `key` en vente maintenant dans ce jeu (allumé, Id ≠ 0, achats pas coupés), ou nil.
-local function paidOffer(key: string?): any
-	if key == nil or not paidLive() then
+local function paidOffer(key: string?, player: Player?): any
+	if key == nil or not paidLive(player) then
 		return nil
 	end
 	local config = monetization()
@@ -134,21 +145,21 @@ end
 
 -- Table du tirage en vigueur : Bubbles.Chances (bulles payantes coupées, comme avant), ou Bubbles.PaidChances sans les
 -- bulles payantes pas en vente dans ce jeu.
-local function drawTable(): { Chance }
-	if not paidLive() then
+local function drawTable(player: Player?): { Chance }
+	if not paidLive(player) then
 		return Bubbles.Chances :: any
 	end
 	local list: { Chance } = {}
 	for _, chance in Bubbles.PaidChances do
-		if chance.ProductKey == nil or paidOffer(chance.ProductKey) ~= nil then
+		if chance.ProductKey == nil or paidOffer(chance.ProductKey, player) ~= nil then
 			table.insert(list, chance)
 		end
 	end
 	return list
 end
 
-function BubbleService.Draw(roll: number): (number, string?)
-	local list = drawTable()
+function BubbleService.Draw(roll: number, player: Player?): (number, string?)
+	local list = drawTable(player)
 	-- Coupé : roll tel quel (total 100, comme avant) ; allumé : remis à l'échelle des bulles en vente.
 	local scaled = roll
 	if list ~= (Bubbles.Chances :: any) then
@@ -170,8 +181,8 @@ function BubbleService.Draw(roll: number): (number, string?)
 end
 
 local function spawnBubble(player: Player, state: State, now: number)
-	local multiplier, key = BubbleService.Draw(rng:NextNumber(0, 100))
-	local offer = paidOffer(key)
+	local multiplier, key = BubbleService.Draw(rng:NextNumber(0, 100), player)
+	local offer = paidOffer(key, player)
 	if key ~= nil and offer == nil then
 		return -- plus en vente (ne devrait pas arriver : le tirage les a écartées) : sautée
 	end
@@ -318,7 +329,7 @@ function BubbleService.Claim(player: Player, id: string): (boolean, string | num
 	if fresh.product ~= nil and now < fresh.expiresAt then
 		-- 12/12 (BubblesPaid) : bulle payante : la fenêtre d'achat de SON produit (prix et Id du serveur) ; elle reste,
 		-- rien n'est donné ici (seulement au reçu, MonetizationService).
-		local offer = paidOffer(fresh.product)
+		local offer = paidOffer(fresh.product, player)
 		if offer == nil then
 			return false, "NotForSale"
 		end

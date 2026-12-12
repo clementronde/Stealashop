@@ -331,7 +331,8 @@ local function step()
 		if part then
 			local isIn, entered = HubZone.step(showcase.inside, part.CFrame, part.Size, position)
 			showcase.inside = isIn
-			if entered and not prime then
+			-- L-821 : pas de fenêtre d'achat qui surgit pendant le tuto (Features.TutorialNoPaidOffers) ; le clic reste libre.
+			if entered and not prime and not Monetization.TutorialNoPaidOffers(localPlayer) then
 				buy()
 			end
 		end

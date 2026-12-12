@@ -87,6 +87,10 @@ function TreadmillTierButtonController.OfferKey(attribute: (name: string) -> any
 	if not switchOn() or tiers == nil or tiers.Enabled ~= true then
 		return nil
 	end
+	-- L-821 : pas d'offre payante pendant le tuto (Features.TutorialNoPaidOffers) ; elle revient à la fin du tuto.
+	if Monetization.TutorialNoPaidOffersAt(attribute("TutorialStep")) then
+		return nil
+	end
 	if attribute(MACHINE_ATTRIBUTE) ~= MACHINE_TREADMILL then
 		return nil
 	end

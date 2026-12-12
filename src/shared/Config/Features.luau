@@ -2729,6 +2729,22 @@ local Features = {
 	OutlineDecorFix = false,
 	-- L-812 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	OutlineDecorFixDev = true,
+	-- L-821 (Clément, 12/12 ; V0 du chef 13/12) : un nouveau joueur quitte au tuto, sur le tapis (étape 6), devant des offres
+	-- payantes. Allumé : aucune offre payante tant que le tuto est en cours (attribut TutorialStep différent de 0) : plus de
+	-- bulle payante du tapis (BubbleService), boutons ×2 Speed et ×N Speed du tapis et boosts du HUD cachés (HudMenuController,
+	-- TreadmillTierButtonController), plus de fenêtre d'achat qui s'ouvre en entrant dans la zone de la caisse exclusive du
+	-- hub (ExclusiveShowcaseController). Elles reviennent à la fin du tuto ; le bouton de la boutique Robux du menu reste, et
+	-- le serveur ne change rien pour un achat demandé par le joueur. Lu à chaque usage (Monetization.TutorialNoPaidOffers).
+	-- Éteint en PROD (décision C2) ; false = comme avant.
+	TutorialNoPaidOffers = false,
+	-- L-821 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TutorialNoPaidOffersDev = true,
+	-- L-821 : à la fin de l'étape 6 du tuto (le tapis), une petite fête « +X Speed! » avec la Speed gagnée pendant l'étape
+	-- (GainController, BB_Gain et pulsation du compteur existants, aucun visuel neuf). Lu à chaque fin d'étape. Éteint en PROD
+	-- (décision C2) ; false = rien, comme avant.
+	TutorialTrainCheer = false,
+	-- L-821 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TutorialTrainCheerDev = true,
 }
 
 export type Features = typeof(Features)

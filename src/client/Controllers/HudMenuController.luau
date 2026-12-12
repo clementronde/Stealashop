@@ -285,6 +285,10 @@ end
 -- réponse de Roblox reçue par le serveur, pas possédé. 07/12 : et achats pas fermés (purchasesOff). L-644 : et pas sous
 -- le plus haut palier possédé de l'échelle Speed (includedTier).
 local function passOnSale(pass: Pass): boolean
+	-- L-821 : pas d'offre payante pendant le tuto (Features.TutorialNoPaidOffers) ; elle revient à la fin du tuto.
+	if Monetization.TutorialNoPaidOffers(localPlayer) then
+		return false
+	end
 	return Features.RobuxShop == true
 		and pass.Ready
 		and pass.Id > 0
@@ -354,6 +358,10 @@ local function refresh()
 		-- L-770 g : un bouton dont l'effet n'est pas prêt (Ready faux ou Id ≤ 0) reste caché même quand sa règle est vraie.
 		local on = ruleHolds(boost)
 		if on and boostReadyOnly() and not (boost.Ready and boost.Id > 0) then
+			on = false
+		end
+		-- L-821 : pas d'offre payante pendant le tuto (Features.TutorialNoPaidOffers).
+		if on and Monetization.TutorialNoPaidOffers(localPlayer) then
 			on = false
 		end
 		local buttons: { GuiButton } = boostButtons[key] or {}
