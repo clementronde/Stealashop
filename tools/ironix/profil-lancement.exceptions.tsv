@@ -65,7 +65,6 @@ V1CandidatePurchases	non	outil	chef code et Cantin 07/12 ; Config/ProductIds	RAI
 ServerLuck	oui	condition	Cantin 07/12 ; plan 3.2	Server Luck visible, « Soon » tant que ses produits manquent (ServerLuck2, 4 et 8 à l'Id 0)
 UnboxBoxClimb	oui	condition	plan 3.2	ne sert qu'à la caisse exclusive : suit RobuxCrate
 ExclusiveShowcase	oui	condition	plan 3.2	socle de la caisse exclusive du hub : suit RobuxCrate
-Luck3OnHold	oui	ouverte	Cantin 07/12 ; plan 3.2 et 3.6 question 6	×3 Luck en attente d'une décision explicite (objet payant au hasard, questionnaire de maturité) ; V0 : carte visible, « Soon », rien de vendu
 NightTeleportHome	oui	ajout	Cantin 11/12 : « quand la nuit est là, tu vas faire téléporter tout le monde à leur magasin […] cette option-là, elle est valable juste parce qu'on attend de refaire bien les vigiles de nuit »	provisoire : à la tombée de la nuit, tout joueur hors zone safe rentre à sa boutique (vigiles de nuit retirés)
 # --- « oui » du tableau avec une question du plan encore ouverte ---
 ChaseRamp	oui	ouverte	plan 2 et 3.6 question 2	rampe en zones 3 et 6 seulement (Config/Chase) : la sortie telle quelle convient-elle ? V0 oui

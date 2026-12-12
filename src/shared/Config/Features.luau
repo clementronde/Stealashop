@@ -965,7 +965,7 @@ local Features = {
 	-- reçu accepté, comme la caisse exclusive et la Server Luck sans produit). false partout = comme avant, rien ne
 	-- change (le DEV habituel compris). Allumé par le profil V1Candidate (Config/LaunchProfile, décision ouverte) ; un
 	-- seul interrupteur, sans variante Dev. Lu par Config/Monetization au chargement : pris au prochain serveur.
-	Luck3OnHold = true,
+	Luck3OnHold = false, -- Cantin 13/12 : « oui » au déblocage (même contrôle PolicyService que la Server Luck)
 	-- Chef code (07/12, sécurité avant toute séance « V1 candidate ») : achats Robux pendant une séance V1 candidate.
 	-- Ce n'est pas une fonction du jeu mais une soupape : true (ici, partout) = comme avant, rien ne change (PROD, DEV
 	-- habituel, TEST). false = achats COUPÉS sur ce serveur, exactement comme sur le jeu TEST (Config/ProductIds :
