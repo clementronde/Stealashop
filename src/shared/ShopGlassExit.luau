@@ -20,6 +20,9 @@
 --   ShopGlassExit.Locked(plot, now) -> boolean          verrou du propriétaire en cours (heure serveur)
 --   ShopGlassExit.Banned(player, plot, now) -> boolean  joueur interdit de cette boutique (heure serveur)
 --   ShopGlassExit.LetsWalkOut(plot, now) -> boolean     serveur : On() et pas verrouillée
+--   ShopGlassExit.RebuildWithInside(plot, now) -> boolean
+--       serveur (Cantin 12/12, Features.ShopGlassRebuildWithInside / …Dev) : la porte cassée se reconstruit à son heure
+--       même avec un non-propriétaire dedans ; LetsWalkOut(plot, now) en plus (sinon il serait enfermé : ancienne attente)
 --   ShopGlassExit.Outward(boxCf, boxSize, boundsCenter, point) -> number
 --       distance signée du point au plan milieu de la vitre (boîte boxCf, boxSize ; axe mince = normale), positive du
 --       côté rue (à l'opposé du centre de Bounds), négative dedans
@@ -85,6 +88,11 @@ end
 
 function ShopGlassExit.LetsWalkOut(plot: Instance, now: number): boolean
 	return ShopGlassExit.On() and not ShopGlassExit.Locked(plot, now)
+end
+
+function ShopGlassExit.RebuildWithInside(plot: Instance, now: number): boolean
+	local on = Features.ShopGlassRebuildWithInside == true or (Features.ShopGlassRebuildWithInsideDev == true and isDev)
+	return on and ShopGlassExit.LetsWalkOut(plot, now)
 end
 
 function ShopGlassExit.Outward(boxCf: CFrame, boxSize: Vector3, boundsCenter: Vector3, point: Vector3): number
