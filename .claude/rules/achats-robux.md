@@ -11,4 +11,4 @@ paths:
 - Objets payants au hasard (caisse exclusive, Luck3, Server Luck, tours de roue) : `ArePaidRandomItemsRestricted` (PolicyService) lu par le serveur avant de proposer l'achat et avant de donner (`PaidRandomPolicy`).
 - Prix du code (`Config/Monetization`) = prix Roblox, tarification régionale et gérée coupée ; offre créée au nom du groupe, hors vente, mise en vente quand son interrupteur s'allume. Recette Open Cloud : `.claude/skills/interrupteurs-publication/references/prix-robux.md`.
 - Ids PROD dans `Config/Monetization` et `Config/Boosts`, DEV dans `Config/ProductIds` ; un Id posé ne se supprime ni ne se réutilise. TEST : achats coupés (`PurchasesDisabled`).
-- Relecture profonde avant fusion (skill `lot-agents`) : « quelle régression passerait au vert ? ».
+- Relecture profonde avant fusion (agent `relecteur-profond`, skill `lot-agents`) : « quelle régression passerait au vert ? ».

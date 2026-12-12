@@ -8,7 +8,7 @@ Lu à chaque session. Les procédures détaillées sont dans les skills (`.claud
 - Boucle : s'entraîner sur le tapis (vitesse) et acheter armes et auras (dégâts ; auras retirées le 07/12, L-645, d'abord en DEV, leur bonus passé sur les armes) → casser la vitrine d'un magasin PNJ → ouvrir sur place un colis du rayon et prendre l'objet qui en sort → semer le vigile → exposer l'objet dans sa boutique → encaisser des $/s → améliorer → braquer plus loin, ou braquer un autre joueur. Plus de banc ni de stat Force depuis le 14/11.
 - 6 zones de magasins PNJ dans un couloir, de plus en plus rares et dures selon la puissance et la vitesse. Cycle jour/nuit : la nuit, un mur ferme le couloir et des vigiles de nuit patrouillent.
 - Sortie du MVP quand il est prêt (peut-être bientôt, sans presser), puis une mise à jour par samedi ; les dates des docs ne donnent que l'ordre des tâches.
-- Tout le contenu prévu se code maintenant (23/11) ; en PROD, seul ce qui a passé un test humain est allumé (décision C2, « Code (Ironix) »).
+- Tout le contenu prévu se code maintenant (23/11) ; en PROD, ce qui touche l'argent, les achats, les sauvegardes ou la première minute du joueur ne s'allume qu'après un test humain passé ; le reste après un banc vert et l'accord de Cantin (décision C2 du 24/11, précisée le 13/12 ; « Code (Ironix) »).
 
 ## Qui fait quoi
 
@@ -114,7 +114,7 @@ Le code retrouve tout par **tags** et par **noms convenus**, jamais par chemin. 
 
 - Luau `--!strict`, serveur autoritaire : le client demande, le serveur décide (argent, PV, raretés, prix).
 - Chaque remote est validé côté serveur (liste : `src/shared/Net/Definitions.luau` ; la section 9.4 du doc est ancienne) ; aucune valeur sensible ne vient du client.
-- Toute fonction nouvelle passe derrière un interrupteur de `Config/Features`. En PROD, à la sortie, seul ce qui a passé un test humain (liste « Tests à faire » de la liaison) est allumé ; le reste est codé, éteint en PROD et doit pouvoir se rallumer sans republier (décision C2 de Cantin, 24/11).
+- Toute fonction nouvelle passe derrière un interrupteur de `Config/Features`. En PROD, ce qui touche l'argent, les achats, les sauvegardes ou la première minute du joueur ne s'allume qu'après un test humain passé (liste « Tests à faire » de la liaison) ; le reste après un banc vert et l'accord de Cantin ; tout ce qui est éteint en PROD doit pouvoir se rallumer sans republier (décision C2 du 24/11, précisée le 13/12).
 
 ### Avant toute livraison
 
