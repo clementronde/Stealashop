@@ -2275,4 +2275,16 @@ table.insert(UI.Billboards, {
 	Optional = true,
 	Elements = {} :: { Element },
 })
+-- L-826 (décision de Clément 12/12 ; Features.TutorialPlaceGuide) : grosse invite de la pose au sol (tuto, objet sous antivol,
+-- joueur dans sa boutique). TutorialGuideController allume l'écran (Enabled) et écrit Title (« Put it down to unlock it! ») et
+-- Gesture (le geste : touche sur PC, case de la barre sur téléphone). Facultatif : sans lui, repli gris TutorialPlaceHintV0.
+table.insert(UI.Screens, {
+	Name = "UI_PlaceHint",
+	Class = "ScreenGui",
+	Optional = true,
+	Elements = {
+		{ Path = "Title", Class = "TextLabel" },
+		{ Path = "Gesture", Class = "TextLabel" },
+	} :: { Element },
+})
 return UI

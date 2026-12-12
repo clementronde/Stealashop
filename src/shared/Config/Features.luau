@@ -2735,6 +2735,13 @@ local Features = {
 	TutorialSmashHint = false,
 	-- L-827 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialSmashHintDev = true,
+	-- L-826 (décision de Clément, 12/12 : garder le geste et le montrer) : indice PlaceFloorItem du tuto (objet sous antivol à
+	-- poser au sol de sa boutique), anneau qui pulse à l'endroit où le poser et, dans sa boutique, grosse invite « Put it down
+	-- to unlock it! » avec le vrai geste (TutorialGuideController, Config/Tutorial.PlaceGuide). Lu à chaque passe. Éteint en
+	-- PROD (décision C2) ; false = rien, comme avant.
+	TutorialPlaceGuide = false,
+	-- L-826 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TutorialPlaceGuideDev = true,
 }
 
 export type Features = typeof(Features)

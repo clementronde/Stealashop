@@ -399,6 +399,34 @@ local Tutorial = {
 		Size = Vector2.new(7, 2.5), -- repli : studs (largeur, hauteur)
 	},
 
+	-- L-826 (décision de Clément du 12/12 : « on garde le geste, mais on le montre » ; Features.TutorialPlaceGuide,
+	-- TutorialPlaceGuideDev dans le jeu DEV ; TutorialGuideController). Indice Hint du serveur (étapes 4 et 5 : objet sous
+	-- antivol dans l'inventaire, à poser au sol de sa boutique) : anneau qui pulse au point Point de sa boutique (le point que
+	-- vise déjà la flèche du tuto), copie de RingAsset de Clément (ReplicatedStorage/Assets, Model ou pièce, pivot en bas au
+	-- centre ; facultatif) sinon un anneau V0 ; dans sa boutique, grosse invite (écran Screen de Clément, facultatif, Contract/UI,
+	-- sinon un repli gris) : Title et le vrai geste (Gesture : touche de sa case de la barre sur PC, la case sur téléphone, ou
+	-- l'inventaire ; {key} = numéro de la case). Textes en anglais (L-036). V0 proposés, absents du doc, sauf Title (Clément).
+	PlaceGuide = {
+		Hint = "PlaceFloorItem",
+		Point = "SpawnPoint", -- Attachment de la parcelle (contrat 10.4) : sol près de l'entrée, cible de la flèche (TutorialService.shopTarget)
+		RingAsset = "FX_Tutorial_PlaceRing",
+		Pulse = 0.15, -- l'anneau grossit de 15 % puis revient
+		Period = 1, -- s
+		RingRadius = 3, -- repli : studs
+		RingWidth = 0.6, -- repli : studs
+		RingColor = Color3.fromRGB(255, 197, 46), -- repli : l'or de la flèche V0 (#FFC52E)
+		Screen = "UI_PlaceHint",
+		Title = "Put it down to unlock it!",
+		Gesture = {
+			PcPlacing = "Click the floor to put it down",
+			PhonePlacing = "Tap the floor to put it down",
+			PcSlot = "Press {key}, then click the floor",
+			PhoneSlot = "Tap your item in the bar, then tap the floor",
+			PcInventory = "Open your inventory, press Place, then click the floor",
+			PhoneInventory = "Open your inventory, tap Place, then tap the floor",
+		},
+	},
+
 	-- Vague 73 (a256, L-242 point 5, UI_TutorialFocus de Clément ; Throw a Seed, section 6 de
 	-- docs/claude/notes/2026-11-17_throw-a-seed-a-reprendre.md) : à l'étape où il faut cliquer un bouton d'une
 	-- boutique, ce bouton est mis en avant (Focus posé sur lui, Margin px autour ; son UIStroke Veil, l'ancien voile, suit

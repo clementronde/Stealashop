@@ -20,7 +20,7 @@ trap 'rm -rf "$(dirname "$OUT")"' EXIT
 {
 	if [ "${VERBOSE:-}" = "1" ]; then echo "VERBOSE = true"; else echo "VERBOSE = false"; fi
 	echo "SOURCES = {}"
-	for f in $(cd "$ROOT/src" && find shared -name '*.luau' | sort) "$CTRL" client/Controllers/TutorialController.luau; do
+	for f in $(cd "$ROOT/src" && find shared -name '*.luau' | sort) "$CTRL" client/Controllers/TutorialController.luau server/Services/TutorialService.luau; do
 		printf 'SOURCES["%s"] = [==========[\n' "$f"
 		tr -d '\r' < "$ROOT/src/$f"
 		printf '\n]==========]\n'
