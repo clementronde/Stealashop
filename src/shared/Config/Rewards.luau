@@ -463,7 +463,7 @@ if PLAYTIME_FIXED_ITEM then
 	local tiers: { PlaytimeTier } = {}
 	for _, tier in Rewards.Playtime do
 		if tier.Minutes == Rewards.PlaytimeFixedItem.Minutes then
-			table.insert(tiers, { Minutes = tier.Minutes, Reward = { Kind = "Item", ItemId = Rewards.PlaytimeFixedItem.ItemId } })
+			table.insert(tiers, { Minutes = tier.Minutes, Reward = ({ Kind = "Item", ItemId = Rewards.PlaytimeFixedItem.ItemId } :: any) })
 		else
 			table.insert(tiers, tier)
 		end

@@ -677,7 +677,7 @@ check(inside(beginU, "if seq and crateCtx ~= nil then") and inside(beginU, "Unbo
 	"T1 Unbox.Begin : montée prise avec la séquence seulement (taille, durée, écart des étapes)")
 check(inside(beginU, "math.max(ctx.ItemFinalScale or ctx.ItemScale, 0)"), "T2 Unbox.Begin : taille FINALE de l'objet")
 local rc = src(RC)
-check(inside(rc, "scene.crateOn = scene.grow ~= nil and UnboxPlan ~= nil") and inside(rc, "UnboxPlan.revealOnCrate() == true")
+check(inside(rc, "scene.crateOn = scene.grow ~= nil and UnboxPlan ~= nil") and inside(rc, "(UnboxPlan.revealOnCrate :: any)() == true")
 	and inside(rc, "scene.crateOn = scene.crateOn and state.crate ~= nil") and inside(rc, "if scene.unbox == nil then\n\t\tscene.crateOn = false"),
 	"T3 RevealController : interrupteur lu au début de la scène, gardé seulement si Reveal/Unbox a pris la montée")
 check(inside(rc, "Crate = if scene.crateOn\n\t\t\tthen {") and inside(rc, "crateBegin(scene, window)") and inside(rc, "crateTop(scene)")

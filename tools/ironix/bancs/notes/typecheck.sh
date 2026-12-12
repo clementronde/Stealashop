@@ -5,7 +5,8 @@
 set -u
 W="${TYPECHECK_DIR:-$TEMP/lsp_cmp}"
 rm -rf "$W" && mkdir -p "$W"
-LSP=/c/Users/user/.vscode/extensions/johnnymorganz.luau-lsp-1.70.1-win32-x64/bin/server.exe
+LSP="${LUAU_LSP:-$(ls -d "$(cygpath -u "$USERPROFILE")"/.vscode/extensions/johnnymorganz.luau-lsp-*-win32-x64/bin/server.exe 2>/dev/null | sort -V | tail -1)}"
+[ -x "$LSP" ] || { echo "typecheck : luau-lsp introuvable ($LSP) : rien vérifié" >&2; exit 2; }
 DEF="$(cygpath -m "$APPDATA/Code/User/globalStorage/johnnymorganz.luau-lsp/globalTypes.PluginSecurity.d.luau")"
 ROJO="$HOME/.rokit/tool-storage/rojo-rbx/rojo/7.7.0/rojo.exe"
 run() { # $1 racine, $2 nom

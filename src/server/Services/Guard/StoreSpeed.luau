@@ -34,10 +34,13 @@ local Balance = require(Shared.Config.Balance) :: any
 local Switch = require(script.Parent.Switch) :: any
 -- L-795 : Shared/StoreZone (faux arbres des bancs sans lui : jamais « dans un magasin »).
 local StoreZone: any = (function(): any
-	local ok, result = pcall(function(): any
-		return require((Shared :: any).StoreZone)
-	end)
-	return if ok and type(result) == "table" then result else nil
+	local module = Shared:FindFirstChild("StoreZone")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module)
+	local value: any = result
+	return if ok and type(value) == "table" then value else nil
 end)()
 
 local SWITCH = "StoreSpeedCap"

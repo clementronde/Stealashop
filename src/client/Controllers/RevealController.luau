@@ -2371,7 +2371,7 @@ local function begin(payload: Payload)
 	-- L-789 : la montée sur le colis, avec la révélation de L-706 seulement (jamais une scène de crochetage) ; interrupteur
 	-- lu ici, gardé jusqu'à la fin de la scène.
 	scene.crateOn = scene.grow ~= nil and UnboxPlan ~= nil and type(UnboxPlan.revealOnCrate) == "function"
-		and UnboxPlan.revealOnCrate() == true
+		and (UnboxPlan.revealOnCrate :: any)() == true
 	beginUnbox(scene, slotFrame or CFrame.new(at), aisleDir)
 	if scene.unbox == nil then
 		scene.crateOn = false
