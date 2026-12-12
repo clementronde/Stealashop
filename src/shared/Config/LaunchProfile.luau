@@ -30,7 +30,7 @@ local LaunchProfile = {
 		TableCommit = "10472808",
 		Exceptions = "tools/ironix/profil-lancement.exceptions.tsv",
 		Plan = "docs/claude/plan-de-sortie.md",
-		BaseCommit = "316a5b6f", -- commit sur lequel le script a tourné (le module est dans le suivant)
+		BaseCommit = "0b4cf191", -- commit sur lequel le script a tourné (le module est dans le suivant)
 	},
 	-- La règle du profil, dite telle quelle au démarrage.
 	Rule = "DEV moins les exclusions de Cantin (10/12)",
@@ -335,9 +335,9 @@ local LaunchProfile = {
 				"FirstHeistEvent", -- DEV : FirstHeistEvent = true ; avant : absente du tableau : X du fichier = true, variante Dev éteinte
 				"ToolBoughtEvent", -- DEV : ToolBoughtEvent = true ; avant : absente du tableau : X du fichier = true, variante Dev éteinte
 				"GuardBlindDuringUnbox", -- DEV : GuardBlindDuringUnboxDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
-				"CashTiers", -- DEV : CashTiersDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
-				"SpeedPacks", -- DEV : SpeedPacksDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
-				"VIPPass", -- DEV : VIPPassDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"CashTiers", -- DEV : CashTiers = true ; avant : absente du tableau : X du fichier = true, variante Dev éteinte
+				"SpeedPacks", -- DEV : SpeedPacks = true ; avant : absente du tableau : X du fichier = true, variante Dev éteinte
+				"VIPPass", -- DEV : VIPPass = true ; avant : absente du tableau : X du fichier = true, variante Dev éteinte
 				"LockTimeLeft", -- DEV : LockTimeLeftDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"TrailShopOneTab", -- DEV : TrailShopOneTabDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"LeaderboardTop100", -- DEV : LeaderboardTop100Dev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
@@ -441,9 +441,6 @@ local LaunchProfile = {
 		{ Switch = "ShopLockGate", Was = "tableau : non, « Clément 07/12 : défense plus tard (L-606) »" },
 		{ Switch = "StoreReqSigns", Was = "tableau : non, « Cantin : enlever ces panneaux (05/12) »" },
 		{ Switch = "GuardBlindDuringUnbox", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
-		{ Switch = "CashTiers", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
-		{ Switch = "SpeedPacks", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
-		{ Switch = "VIPPass", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "LockTimeLeft", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "TrailShopOneTab", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "LeaderboardTop100", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
@@ -593,7 +590,7 @@ local LaunchProfile = {
 		DevOn = 322, -- fonctions allumées dans le DEV (X ou XDev) le jour de la génération
 		Excluded = 21,
 		Tools = 1,
-		WasOff = 38,
+		WasOff = 35,
 		BeyondDev = 0,
 		Switches = 668, -- lignes de Config/Features le jour de la génération
 		Functions = 353, -- une paire X / XDev compte pour une fonction
