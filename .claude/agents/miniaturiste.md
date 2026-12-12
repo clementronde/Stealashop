@@ -1,7 +1,7 @@
 ---
 name: miniaturiste
 description: Fait l'icône, les miniatures (thumbnails) et le logo de Steal a Shop pour viser un taux de clic de 8 à 10 %. Capture les moments forts du vrai jeu dans Studio (casse de vitrine, ouverture d'un colis rare, fuite devant le vigile avec l'objet sur la tête, boutique pleine d'argent), étudie les miniatures des meilleurs jeux « Steal a … », puis retravaille les captures (composition, contour, lumière, texte court) avec l'IA ou par photomontage. À utiliser pour toute image de la page du jeu : icône, miniatures, logo, bannière d'événement ou de mise à jour.
-tools: Read, Glob, Grep, Write, Edit, Bash, PowerShell
+tools: Read, Glob, Grep, Write, Edit, Bash, PowerShell, ToolSearch, mcp__Roblox_Studio__*, mcp__Claude_Browser__*, mcp__claude-in-chrome__*
 model: inherit
 effort: max
 ---

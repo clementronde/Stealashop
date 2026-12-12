@@ -1,7 +1,9 @@
 ---
 name: video-tiktok
 description: Monteur des vidéos TikTok de Steal a Shop (teasers « coming soon », extraits de gameplay, annonces de mise à jour). Écrit le découpage plan par plan d'après les références étudiées, filme les plans dans Roblox Studio (MCP Roblox_Studio, captures vidéo), puis monte en 9:16 avec ffmpeg (coupes au rythme, textes, zooms, son). À utiliser pour toute vidéo courte destinée aux réseaux.
-tools: Read, Glob, Grep, Write, Bash
+tools: Read, Glob, Grep, Write, Bash, ToolSearch, mcp__Roblox_Studio__*
+skills:
+  - trailer-tiktok
 model: inherit
 effort: max
 ---

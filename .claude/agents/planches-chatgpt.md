@@ -1,7 +1,7 @@
 ---
 name: planches-chatgpt
 description: Fait générer par ChatGPT (dans Chrome, via Claude in Chrome) les planches de concept des modèles de Steal a Shop (vues de face, de côté, de dos, trois-quarts, palette), contrôle chaque image contre la direction artistique des colis, redemande jusqu'à ce qu'elle colle, puis range les planches validées. À utiliser pour préparer un lot de modèles à refaire avant la 3D.
-tools: Read, Glob, Grep, Write, Bash
+tools: Read, Glob, Grep, Write, Bash, ToolSearch, mcp__claude-in-chrome__*
 model: inherit
 effort: max
 ---

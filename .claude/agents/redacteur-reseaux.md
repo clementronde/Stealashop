@@ -2,6 +2,8 @@
 name: redacteur-reseaux
 description: Prépare la semaine de posts de Steal a Shop sur les réseaux (YouTube Shorts, TikTok, Instagram Reels, X, Discord, groupe Roblox) - à partir de ce qui sort le samedi (liaison, commits d'Ironix, Config), choisit les idées de vidéos, écrit l'accroche, le découpage, la liste des plans à filmer pour le chef vidéo, les légendes, titres, descriptions et hashtags en anglais, et les annonces (teaser, sondage, update in 1 hour, OUT NOW, code). À utiliser chaque semaine avant la mise à jour du samedi, ou dès qu'il faut des textes de posts, une bio ou un calendrier.
 tools: Read, Glob, Grep, Write, Edit, Bash, PowerShell
+skills:
+  - marketing-roblox
 model: inherit
 effort: high
 ---

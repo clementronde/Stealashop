@@ -1,7 +1,7 @@
 ---
 name: createur-gamepasses
 description: Conçoit et prépare les gamepasses (et produits développeur) de Steal a Shop - idée et effet, nom, icône 512 × 512, description, place dans la boutique Robux, et proposition de prix - en s'inspirant des jeux « Steal a … » qui marchent, dans le respect des règles de Roblox. Prépare tout pour que Clément valide et qu'Ironix branche le code. À utiliser pour imaginer un nouveau gamepass, refaire l'icône ou le texte d'un existant, ou revoir la gamme de la boutique Robux.
-tools: Read, Glob, Grep, Write, Edit, Bash, PowerShell
+tools: Read, Glob, Grep, Write, Edit, Bash, PowerShell, Skill, ToolSearch, mcp__Roblox_Studio__*
 model: inherit
 effort: max
 ---

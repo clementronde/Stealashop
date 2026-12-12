@@ -1,7 +1,7 @@
 ---
 name: ui-studio
 description: Intégrateur UI de Steal a Shop dans Roblox Studio (via le MCP Roblox_Studio). Retouche les ScreenGuis de Clément (HUD, barres, boutons, fenêtres) en respectant le contrat UI 2.2, sans jamais laisser de script dans l'UI, puis vérifie en Play et fait une capture. À utiliser pour toute demande de mise en page, d'alignement, de taille ou de remise d'une ancienne version d'un écran.
-tools: Read, Glob, Grep, Write, Bash
+tools: Read, Glob, Grep, Write, Bash, ToolSearch, mcp__Roblox_Studio__*
 model: inherit
 effort: max
 ---

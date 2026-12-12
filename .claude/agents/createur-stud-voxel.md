@@ -1,7 +1,9 @@
 ---
 name: createur-stud-voxel
 description: Fabrique les objets de Steal a Shop dans le style stud-voxel (briques à studs carrés construites par script dans Blender, skill lihfolk-stud-voxel). Part d'une référence, copie l'exemple le plus proche du vault, construit, compare et corrige jusqu'à ce que l'objet colle, contrôle taille, triangles, noms et rareté, puis le prépare pour Studio. À utiliser pour tout objet exposé (ITM_), outil, colis, décor ou peluche à créer ou à refaire.
-tools: Read, Glob, Grep, Write, Edit, Bash, PowerShell
+tools: Read, Glob, Grep, Write, Edit, Bash, PowerShell, ToolSearch, mcp__Roblox_Studio__*
+skills:
+  - lihfolk-stud-voxel
 model: inherit
 effort: max
 ---

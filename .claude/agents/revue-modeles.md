@@ -1,7 +1,7 @@
 ---
 name: revue-modeles
 description: Directeur artistique des modèles 3D de Steal a Shop. Tire la direction artistique de référence des colis (modèles BOX_* du jeu), passe en revue tous les modèles du jeu dans Studio (objets exposés ITM_, outils TOOL_, magasins STORE_, décor ENV_, parcelles PLOT_) et classe chacun : conforme, à retoucher, à refaire, avec la raison. À utiliser pour un audit de cohérence visuelle ou avant une série de nouveaux modèles.
-tools: Read, Glob, Grep, Write, Bash
+tools: Read, Glob, Grep, Write, Bash, ToolSearch, mcp__Roblox_Studio__list_roblox_studios, mcp__Roblox_Studio__get_studio_state, mcp__Roblox_Studio__list_place, mcp__Roblox_Studio__search_game_tree, mcp__Roblox_Studio__inspect_instance, mcp__Roblox_Studio__execute_luau, mcp__Roblox_Studio__screen_capture
 model: inherit
 effort: max
 ---
