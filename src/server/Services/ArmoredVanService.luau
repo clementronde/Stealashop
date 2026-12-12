@@ -62,6 +62,7 @@
 --   ArmoredVanService.HoldsTruck() -> boolean         a425 : vrai si un camion ne doit pas apparaître maintenant
 --   ArmoredVanService.BlocksTruck(untilDeparture, active, waiting, sinceVan) -> boolean   règle pure (bancs)
 --   ArmoredVanService.TruckAllowsVan(truckInPlay, sinceTruck) -> boolean                  règle pure (bancs)
+--   ArmoredVanService.LeavesOnTime(phase, untilPhaseEnd, sinceDawn, untilDeparture) -> boolean   13/12 : règle pure (bancs)
 --   ArmoredVanService.DropOffsets(count) -> { number }   écarts latéraux des colis tombés (bancs)
 --   ArmoredVanService.V2Threshold(zone) -> number        a516 : seuil fixe de la zone (bancs)
 --   ArmoredVanService.V2Step(elapsed) -> (palier, zone)  a516 : palier en cours `elapsed` s après le départ (bancs)
@@ -187,6 +188,13 @@ local VanMotion: any = if (Features :: any).VanClientMotion == true or ((Feature
 		return require(Shared:FindFirstChild("ClientMotion") :: any) :: any
 	end)
 	else nil
+-- Cantin (13/12 : « un texte qui apparaît pour l'armored van […] sauf qu'il n'apparaît pas » ; Features.ArmoredVanSpawnFix
+-- / ArmoredVanSpawnFixDev) : l'annonce « dans 60 s » partait avant chaque départ à l'horaire, même quand il ne pouvait pas
+-- partir à l'heure (moins de TravelTime s avant l'alerte, nuit, alerte, camion) : il attendait alors le jour suivant, sans
+-- autre annonce que « waits for daylight ». Allumé : l'annonce (et la bannière « Soon ») ne part que pour un départ qui
+-- se fera à l'heure (LeavesOnTime) ; le départ et ses règles ne changent pas. Coupé : annonce à chaque départ, comme avant.
+local SPAWN_FIX: boolean = (Features :: any).ArmoredVanSpawnFix == true or ((Features :: any).ArmoredVanSpawnFixDev == true and IS_DEV)
+local SOON_MARGIN = 2 -- s : écart entre os.time (horaire), l'heure serveur et le pas de TICK s
 
 local ArmoredVanService = {}
 ArmoredVanService.Priority = 135 -- V0 : après NightCycleService (120) et TruckEventService (130)
@@ -292,6 +300,20 @@ end
 -- a425 (L-318 Q1) : le fourgon peut-il partir ? Aucun camion en jeu, et le dernier parti depuis TruckGap s au moins.
 function ArmoredVanService.TruckAllowsVan(truckInPlay: boolean, sinceTruck: number): boolean
 	return not truckInPlay and sinceTruck >= ArmoredVan.TruckGap
+end
+
+-- Cantin 13/12 (ArmoredVanSpawnFix) : le départ dû dans `untilDeparture` s se fera-t-il à l'heure ? Mêmes règles que
+-- dayAllows au moment du départ : de jour, au moins DawnDelay s après l'aube et TravelTime s avant l'alerte ; la nuit, aube
+-- au moins DawnDelay s avant le départ (une nuit raccourcie finit plus tôt : toujours vrai) ; alerte : non. Marge de
+-- SOON_MARGIN s du côté prudent. `untilPhaseEnd` : s avant la fin de la phase ; `sinceDawn` : s depuis l'aube.
+function ArmoredVanService.LeavesOnTime(phase: string, untilPhaseEnd: number, sinceDawn: number, untilDeparture: number): boolean
+	if phase == "Day" then
+		return sinceDawn + untilDeparture >= ArmoredVan.DawnDelay + SOON_MARGIN
+			and untilPhaseEnd - untilDeparture >= ArmoredVan.TravelTime + SOON_MARGIN
+	elseif phase == "Night" then
+		return untilPhaseEnd + ArmoredVan.DawnDelay + SOON_MARGIN <= untilDeparture
+	end
+	return false
 end
 
 -- a425 (L-325) : écarts latéraux (studs) de `count` colis côte à côte, centrés derrière le fourgon.
@@ -1275,9 +1297,20 @@ local function step()
 	local roadFree = ArmoredVanService.TruckAllowsVan(truckInPlay(), os.clock() - truckSeenAt)
 	if slot - now <= ArmoredVan.WarnBefore and announcedSlot ~= slot then
 		announcedSlot = slot
-		announce(string.format(ArmoredVan.Messages.Soon, math.max(0, slot - now)), ArmoredVan.Messages.SoonDetail)
-		if van == nil and roadFree and NightCycleService.GetPhase() == "Day" then
-			setState("Soon", Workspace:GetServerTimeNow() + math.max(0, slot - now))
+		local untilSlot = math.max(0, slot - now)
+		if SPAWN_FIX then
+			-- Cantin 13/12 : annonce et bannière seulement pour un départ qui se fera à l'heure.
+			local serverNow = Workspace:GetServerTimeNow()
+			local phase = NightCycleService.GetPhase()
+			if van == nil and roadFree and ArmoredVanService.LeavesOnTime(phase, NightCycleService.GetPhaseEndsAt() - serverNow, os.clock() - dayStartedAt, untilSlot) then
+				announce(string.format(ArmoredVan.Messages.Soon, untilSlot), ArmoredVan.Messages.SoonDetail)
+				setState("Soon", serverNow + untilSlot)
+			end
+		else
+			announce(string.format(ArmoredVan.Messages.Soon, untilSlot), ArmoredVan.Messages.SoonDetail)
+			if van == nil and roadFree and NightCycleService.GetPhase() == "Day" then
+				setState("Soon", Workspace:GetServerTimeNow() + untilSlot)
+			end
 		end
 	end
 	if startedSlot ~= last then
