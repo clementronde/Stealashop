@@ -19,6 +19,11 @@
 --     Cantin (09/12), rythme du tapis allumé : BubbleGone(id, "Claimed") arrive sans gain (bonus de durée crédité
 --     seconde par seconde) : aucun « +X », l'effet de rythme le remplace (TreadmillRhythmController) ;
 --     BubbleGone(id, "Expired" ou "Cleared") : elle gonfle un peu puis rétrécit (Expire, Shrink), sans son ;
+--   - 12/12 (Features.BubblesPaid, décision de Cantin, demande de Clément) : BubbleSpawn avec un 4e argument (prix en
+--     Robux) = bulle payante : copie de BB_TrainBubblePaid de Clément s'il existe (PriceLabel reçoit « R$ N »), sinon le
+--     repli doré avec un liseré et le prix. Un clic envoie ClaimBubble (au plus un par Bubbles.PaidPromptGap s) : le
+--     serveur ouvre la fenêtre d'achat ; la bulle reste (petit rebond) et ne part qu'au reçu (BubbleGone « Claimed ») ou
+--     à son expiration. Le client ne décide de rien (prix affiché seulement) ;
 --   - grosses valeurs (N ≥ ShineFrom) : le premier UIGradient du bouton tourne (ShineDegreesPerSecond) ;
 --   - « animations réduites » (Settings.VfxReduced ou ReducedMotionEnabled de Roblox) : aucun tween ni rotation, la
 --     bulle apparaît et part d'un coup ;
@@ -52,6 +57,7 @@ local SCALE_NAME = "PopScale"
 local BUTTON_NAME = "Button"
 local LABEL_NAME = "MultiplierLabel"
 local SHINE_NAME = "Shine"
+local PRICE_NAME = "PriceLabel" -- 12/12 (BubblesPaid) : prix d'une bulle payante (« R$ N »)
 local MULTIPLIER_TEXT = "×%d"
 -- Essais de place pour une nouvelle bulle (la première assez loin des autres est gardée).
 local PLACE_TRIES = 12
@@ -70,6 +76,7 @@ type View = {
 	phase: Phase,
 	token: number, -- change à chaque clic (délai de ClaimTimeout)
 	tween: Tween?,
+	price: number?, -- 12/12 (BubblesPaid) : bulle payante (prix en Robux) ; nil : gratuite
 }
 
 local BubbleController = {}
@@ -80,6 +87,7 @@ local net: any = nil
 local gains: { NoteBubble: (gain: number) -> () }? = nil -- GainController (vague 65, a215), s'il est là
 local spinner: RBXScriptConnection? = nil
 local warnedTemplate = false
+local lastPaidClick = -math.huge -- 12/12 (BubblesPaid) : os.clock() du dernier clic sur une bulle payante
 
 local function reduced(): boolean
 	if Settings.VfxReduced(localPlayer) then
@@ -152,11 +160,12 @@ local function playTween(view: View, t: Tween)
 	view.tween = t
 end
 
--- Le modèle de Clément (BillboardGui avec un bouton Button), ou nil.
-local function template(): BillboardGui?
+-- Le modèle de Clément `name` (BillboardGui avec un bouton Button), ou nil. 12/12 : BB_TrainBubble, ou BB_TrainBubblePaid
+-- pour une bulle payante.
+local function template(name: string): BillboardGui?
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
 	local ui = if assets then assets:FindFirstChild("UI") else nil
-	local model = if ui then ui:FindFirstChild(SPEC.Template) else nil
+	local model = if ui then ui:FindFirstChild(name) else nil
 	if model and model:IsA("BillboardGui") then
 		local button = model:FindFirstChild(BUTTON_NAME, true)
 		if button and button:IsA("GuiButton") then
@@ -164,16 +173,17 @@ local function template(): BillboardGui?
 		end
 		if IS_STUDIO and not warnedTemplate then
 			warnedTemplate = true
-			warn(`[BubbleController] {SPEC.Template} sans bouton {BUTTON_NAME} : bulle de repli construite par le code`)
+			warn(`[BubbleController] {name} sans bouton {BUTTON_NAME} : bulle de repli construite par le code`)
 		end
 	end
 	return nil
 end
 
--- Repli construit par le code : disque à dégradé, anneau sombre, « ×N » en bas à droite.
-local function buildFallback(multiplier: number, size: number, shine: boolean): BillboardGui
+-- Repli construit par le code : disque à dégradé, anneau sombre, « ×N » en bas à droite. 12/12 (BubblesPaid) : price
+-- (bulle payante) = couleurs dorées, liseré doré plus épais et « R$ N » au-dessus du disque.
+local function buildFallback(multiplier: number, size: number, shine: boolean, price: number?): BillboardGui
 	local gui = Instance.new("BillboardGui")
-	gui.Name = SPEC.Template
+	gui.Name = if price ~= nil then SPEC.PaidTemplate else SPEC.Template
 	-- De la place autour du disque pour le « ×N » qui déborde et pour le gonflement.
 	gui.Size = UDim2.fromOffset(math.ceil(size * 1.5), math.ceil(size * 1.5))
 	gui.ClipsDescendants = false
@@ -226,6 +236,35 @@ local function buildFallback(multiplier: number, size: number, shine: boolean): 
 	outline.Thickness = math.max(1.5, labelHeight * 0.1)
 	outline.Color = FALLBACK.LabelStroke
 	outline.Parent = label
+
+	if price ~= nil then
+		-- 12/12 (BubblesPaid) : liseré doré et prix.
+		gradient.Color = ColorSequence.new(FALLBACK.ShineTop, FALLBACK.ShineBottom)
+		ring.Color = FALLBACK.PaidStroke
+		ring.Thickness = math.max(3, size * FALLBACK.PaidStrokeFraction)
+		local priceHeight = math.max(14, math.floor(size * FALLBACK.PriceFraction))
+		local tag = Instance.new("TextLabel")
+		tag.Name = PRICE_NAME
+		tag.AnchorPoint = Vector2.new(0.5, 1)
+		tag.Position = UDim2.new(0.5, 0, 0, math.floor(priceHeight * 0.4))
+		tag.Size = UDim2.fromOffset(math.floor(size * 0.9), priceHeight)
+		tag.BackgroundColor3 = FALLBACK.PriceBackground
+		tag.BorderSizePixel = 0
+		tag.Font = Enum.Font.GothamBlack
+		tag.TextScaled = true
+		tag.TextColor3 = FALLBACK.PriceColor
+		tag.Text = string.format(SPEC.PriceText, price)
+		tag.ZIndex = 2
+		tag.Parent = button
+		local tagCorner = Instance.new("UICorner")
+		tagCorner.CornerRadius = UDim.new(0.5, 0)
+		tagCorner.Parent = tag
+		local tagStroke = Instance.new("UIStroke")
+		tagStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		tagStroke.Thickness = 2
+		tagStroke.Color = FALLBACK.PaidStroke
+		tagStroke.Parent = tag
+	end
 
 	return gui
 end
@@ -348,6 +387,28 @@ local function claim(view: View)
 	if view.phase ~= "Idle" or views[view.id] ~= view then
 		return
 	end
+	if view.price ~= nil then
+		-- 12/12 (BubblesPaid) : bulle payante : le serveur ouvre la fenêtre d'achat ; elle reste à l'écran (partie seulement
+		-- au reçu, BubbleGone « Claimed »). Un petit rebond, au plus un envoi par Bubbles.PaidPromptGap s.
+		local now = os.clock()
+		if now - lastPaidClick < Bubbles.PaidPromptGap then
+			return
+		end
+		lastPaidClick = now
+		if net then
+			net.Client.ClaimBubble:Fire(view.id)
+		end
+		if not reduced() then
+			local grow = tween(view.scale, SPEC.Claim, { Scale = SPEC.Claim.To })
+			playTween(view, grow)
+			grow.Completed:Once(function(state: Enum.PlaybackState)
+				if state == Enum.PlaybackState.Completed and view.phase == "Idle" then
+					playTween(view, tween(view.scale, SPEC.Claim, { Scale = 1 }))
+				end
+			end)
+		end
+		return
+	end
 	view.phase = "Claiming"
 	view.token += 1
 	local token = view.token
@@ -371,7 +432,7 @@ local function claim(view: View)
 	end)
 end
 
-local function onSpawn(id: string, multiplier: number, lifetime: number)
+local function onSpawn(id: string, multiplier: number, lifetime: number, price: number?)
 	if not Bubbles.Enabled or views[id] ~= nil then
 		return
 	end
@@ -379,9 +440,11 @@ local function onSpawn(id: string, multiplier: number, lifetime: number)
 	if root == nil then
 		return -- pas de perso : le serveur la fera expirer
 	end
+	-- 12/12 (BubblesPaid) : prix envoyé par le serveur = bulle payante (son modèle à elle, ou le repli doré).
+	local paidPrice: number? = if type(price) == "number" and price > 0 then price else nil
 	local size = diameter()
 	local shine = multiplier >= SPEC.ShineFrom
-	local model = template()
+	local model = template(if paidPrice ~= nil then SPEC.PaidTemplate else SPEC.Template)
 	local gui: BillboardGui
 	if model then
 		gui = model:Clone()
@@ -393,8 +456,12 @@ local function onSpawn(id: string, multiplier: number, lifetime: number)
 		if shineObject and shineObject:IsA("GuiObject") then
 			shineObject.Visible = shine
 		end
+		local priceLabel = if paidPrice ~= nil then gui:FindFirstChild(PRICE_NAME, true) else nil
+		if priceLabel and priceLabel:IsA("TextLabel") then
+			priceLabel.Text = string.format(SPEC.PriceText, paidPrice :: number)
+		end
 	else
-		gui = buildFallback(multiplier, size, shine)
+		gui = buildFallback(multiplier, size, shine, paidPrice)
 	end
 	local button = gui:FindFirstChild(BUTTON_NAME, true) :: GuiButton
 	button.Active = true
@@ -428,6 +495,7 @@ local function onSpawn(id: string, multiplier: number, lifetime: number)
 		phase = "Idle",
 		token = 0,
 		tween = nil,
+		price = paidPrice,
 	}
 	views[id] = view
 	button.Activated:Connect(function()

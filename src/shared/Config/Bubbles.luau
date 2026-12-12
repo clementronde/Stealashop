@@ -52,6 +52,30 @@ local Bubbles = {
 	BoostCreditsBig = 3,
 	BigFrom = 10,
 
+	-- 12/12 (décision de Cantin, demande de Clément ; Features.BubblesPaid / BubblesPaidDev, lus une fois par
+	-- Config/Monetization.BubblesPaid.Live) : bulles payantes. Allumé, les bulles de Chances à partir de ×PaidFrom ne
+	-- sortent plus gratuites : à leur place, celles de Paid, chacune vendue par son produit développeur ProductKey (Id et
+	-- prix : Config/Monetization.BubblesPaid). Un clic ouvre la fenêtre d'achat (serveur) ; le boost (mêmes crédits qu'une
+	-- bulle gratuite : BoostCreditsBig dès ×BigFrom) n'est donné qu'au reçu (MonetizationService), gardé dans le profil
+	-- jusqu'à la prochaine seconde de tapis (BubbleService). Une bulle payante dont le produit n'est pas créé dans ce jeu
+	-- (Id 0) ou achats coupés (jeu TEST) : jamais tirée (le tirage se fait sur les autres, chances remises à l'échelle).
+	-- Coupé : exactement comme avant (Chances, ×10 et ×20 gratuits).
+	-- La liste n'est pas fixée (Clément : 10, 20, 50, 100 ou 10, 20, 30… 100) : une ligne par bulle payante, ProductKey
+	-- = « Bubble<N> » (une ligne de plus dans Config/Monetization.BubblesPaid). Le total des chances reste 100 : l'écart
+	-- est pris ou rendu à la première bulle gratuite de Chances (×2 ; PaidChances, calculé plus bas).
+	PaidFrom = 10,
+	Paid = {
+		{ Multiplier = 10, Percent = 2, ProductKey = "Bubble10" }, -- chance de l'ancienne ×10 gratuite
+		{ Multiplier = 20, Percent = 0.5, ProductKey = "Bubble20" }, -- chance de l'ancienne ×20 gratuite
+		{ Multiplier = 50, Percent = 0.2, ProductKey = "Bubble50" }, -- V0
+		{ Multiplier = 100, Percent = 0.1, ProductKey = "Bubble100" }, -- V0
+	},
+	-- V0 : secondes au moins entre deux fenêtres d'achat ouvertes par des clics sur des bulles payantes (serveur et client).
+	PaidPromptGap = 1.5,
+	-- Calculé plus bas (ne pas l'écrire) : tirage avec bulles payantes allumées = bulles de Chances sous ×PaidFrom (la
+	-- première reprend l'écart), puis celles de Paid (ProductKey posé).
+	PaidChances = {} :: { { Multiplier: number, Percent: number, ProductKey: string? } },
+
 	-- Sons des bulles (L-703, Clément 10/12 ; Features.BubbleSounds / BubbleSoundsDev, Shared/BubbleSounds), dans
 	-- ReplicatedStorage/Assets/Sounds (sous-dossiers compris), cherchés par leur nom. Volume et vitesse sont posés sur
 	-- chaque Sound par Clément : le code ne les multiplie qu'au plus (hauteur ±Jitter, jamais le volume), jamais ne les
@@ -70,6 +94,11 @@ local Bubbles = {
 		-- Modèle de Clément dans ReplicatedStorage/Assets/UI (noms proposés : Button, MultiplierLabel, Shine ; contrat
 		-- UI facultatif). Absent : repli construit par le code.
 		Template = "BB_TrainBubble",
+		-- 12/12 (BubblesPaid) : bulle payante, modèle facultatif de Clément (Button, MultiplierLabel, PriceLabel, Shine ;
+		-- contrat UI) ; absent : le repli doré ci-dessous avec un liseré (Fallback.Paid*) et le prix. PriceText : texte du
+		-- prix (%d = Robux, prix de Config/Monetization.BubblesPaid envoyé par le serveur).
+		PaidTemplate = "BB_TrainBubblePaid",
+		PriceText = "R$ %d",
 		-- Taille à l'écran (Offset, la même à toute distance) : fiche « 127 px sur 1080, soit 11,8 % de la hauteur » ;
 		-- V0 : au moins 48 px (doigt, 44 px au moins), au plus 140 px.
 		ScreenFraction = 0.118,
@@ -115,9 +144,36 @@ local Bubbles = {
 			LabelStroke = Color3.fromHex("000000"),
 			LabelFraction = 0.3, -- hauteur du « ×N » / diamètre (fiche : 30 px pour 127, soit 0,24 ; un peu plus gros pour le téléphone)
 			LabelRotation = -10,
+			-- 12/12 (BubblesPaid, V0) : repli d'une bulle payante : couleurs dorées (Shine*), liseré doré plus épais
+			-- (PaidStroke, PaidStrokeFraction du diamètre, au moins 3 px) et prix « R$ N » au-dessus du disque (PriceFraction
+			-- du diamètre en hauteur, texte PriceColor sur un fond PriceBackground arrondi).
+			PaidStroke = Color3.fromHex("FFD34D"),
+			PaidStrokeFraction = 0.07,
+			PriceFraction = 0.26,
+			PriceColor = Color3.fromHex("FFFFFF"),
+			PriceBackground = Color3.fromHex("1B7A2E"),
 		},
 	},
 }
+
+-- 12/12 (BubblesPaid) : table du tirage avec bulles payantes, total 100 (l'écart va à la première bulle gratuite).
+do
+	local list = Bubbles.PaidChances
+	local total = 0
+	for _, chance in Bubbles.Chances do
+		if chance.Multiplier < Bubbles.PaidFrom then
+			table.insert(list, { Multiplier = chance.Multiplier, Percent = chance.Percent, ProductKey = nil })
+			total += chance.Percent
+		end
+	end
+	for _, paid in Bubbles.Paid do
+		table.insert(list, { Multiplier = paid.Multiplier, Percent = paid.Percent, ProductKey = paid.ProductKey })
+		total += paid.Percent
+	end
+	if list[1] ~= nil and list[1].ProductKey == nil then
+		list[1].Percent = math.max(0, list[1].Percent + 100 - total)
+	end
+end
 
 export type Bubbles = typeof(Bubbles)
 

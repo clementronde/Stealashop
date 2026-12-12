@@ -19,16 +19,36 @@
 --   - bulle pas prise à temps : BubbleGone(id, "Expired") ; joueur descendu du tapis (ou parti) : toutes ses bulles
 --     sont retirées (BubbleGone(id, "Cleared")), et le compte repart de zéro à la séance suivante.
 --   Bubbles.Enabled = false : aucune bulle (celles en cours sont retirées).
+--   Bulles payantes (12/12, décision de Cantin, demande de Clément ; Features.BubblesPaid / BubblesPaidDev, lus par
+--   Config/Monetization.BubblesPaid.Live) : allumé, la valeur est tirée dans Bubbles.PaidChances, sans les bulles dont
+--   le produit n'est pas en vente dans ce jeu (Id 0, achats coupés : chances des autres remises à l'échelle) ; une bulle
+--   payante part avec son prix (BubbleSpawn, 4e argument). ClaimBubble sur elle : mêmes contrôles, puis la fenêtre
+--   d'achat de SON produit est ouverte ici (MarketplaceService, au plus une par Bubbles.PaidPromptGap s) ; la bulle
+--   reste, rien n'est donné. Le reçu (MonetizationService, idempotent) note le boost dans le profil
+--   (PaidBubbleBoosts = { { Multiplier, At } }, le plus ancien d'abord) et appelle PaidGranted : la bulle payante de ce
+--   multiplicateur encore à l'écran part (« Claimed »). Chaque passage, un joueur en séance sur le tapis sans bonus de
+--   bulle en cours (TrainingService.BubbleMultiplier = 1) reçoit le plus ancien boost payé : mêmes crédits qu'une bulle
+--   gratuite (BoostCreditsBig dès ×BigFrom), ou rythme coupé, le gain d'un coup (BubbleGone « Claimed » à un id P<n>
+--   puis StatsService.AddSpeed). V0 du chef code (rien n'est jamais perdu après un paiement) : descendu du tapis, parti
+--   ou bulle disparue entre le clic et le reçu, le boost attend dans le profil la prochaine seconde de tapis, sans
+--   limite de temps ; un boost payé pendant un bonus en cours attend sa fin (jamais écrasé). Coupé : comme avant.
 --
 -- API (côté serveur ; bancs) :
---   BubbleService.Draw(roll) -> number         multiplicateur pour un tirage roll dans [0, 100[ (Bubbles.Chances)
+--   BubbleService.Draw(roll) -> (number, string?)
+--                                                multiplicateur pour un tirage roll dans [0, 100[ (Bubbles.Chances ;
+--                                                bulles payantes allumées : PaidChances en vente, remises à l'échelle),
+--                                                et ProductKey d'une bulle payante
 --   BubbleService.Claim(player, id) -> (boolean, string | number)
 --                                                ce que fait ClaimBubble : (true, gain) ou (false, raison) ; gain = 0
 --                                                pour un bonus de durée (rythme allumé) ; raisons :
 --                                                « NotTraining », « Rate », « Unknown » (pas à lui, déjà prise,
 --                                                inconnue), « TooSoon » (a275 : apparue il y a moins de
---                                                Bubbles.ClaimMinAge s, elle reste à prendre), « Expired »
---   BubbleService.GetBubbles(player) -> { { id, multiplier, expiresAt } }   copie des bulles en cours
+--                                                Bubbles.ClaimMinAge s, elle reste à prendre), « Expired » ; bulle
+--                                                payante : « Prompted » (fenêtre d'achat ouverte), « PromptGap »,
+--                                                « NotForSale », « PromptFailed » (jamais true : rien n'est donné)
+--   BubbleService.PaidGranted(player, multiplier)  12/12 : appelé par MonetizationService après avoir noté un boost
+--                                                payé dans le profil (sans yield)
+--   BubbleService.GetBubbles(player) -> { { id, multiplier, expiresAt, product?, price? } }   copie des bulles en cours
 --   BubbleService.Step(now)                     un passage de la boucle (Heartbeat), pour les bancs
 
 local Players = game:GetService("Players")
@@ -40,13 +60,17 @@ local Net = require(ReplicatedStorage.Shared.Net.Net)
 local StatsService = require(script.Parent.StatsService)
 local TrainingService = require(script.Parent.TrainingService)
 
-export type Bubble = { id: string, multiplier: number, expiresAt: number }
+-- 12/12 (BubblesPaid) : product = ProductKey d'une bulle payante (nil : gratuite), price = son prix en Robux.
+export type Bubble = { id: string, multiplier: number, expiresAt: number, product: string?, price: number? }
 
 type State = {
 	bubbles: { Bubble },
 	nextSpawnAt: number,
 	lastClaimAt: number,
+	lastPromptAt: number, -- 12/12 : os.clock() de la dernière fenêtre d'achat ouverte (bulle payante)
 }
+
+type Chance = { Multiplier: number, Percent: number, ProductKey: string? }
 
 local BubbleService = {}
 
@@ -54,30 +78,162 @@ local states: { [Player]: State } = {}
 local serial = 0
 local rng = Random.new()
 
+-- 12/12 (BubblesPaid) : boosts payés pas encore appliqués, champ du profil (créé par MonetizationService).
+local OWED_FIELD = "PaidBubbleBoosts"
+local OWED_MAX_MULTIPLIER = 1000 -- borne d'une entrée relue (valeur abîmée), celle de BubbleSpawn
+
+-- Config/Monetization et DataService, cherchés au premier besoin (bancs à liste de modules fixe : absents = aucune
+-- bulle payante, rien à appliquer).
+local optionals: { [string]: any } = {}
+local function optional(parent: Instance, name: string): any
+	local found = optionals[name]
+	if found == nil then
+		local ok, result = pcall(function(): any
+			local module = parent:FindFirstChild(name)
+			return if module ~= nil and module:IsA("ModuleScript") then (require :: any)(module) else nil
+		end)
+		found = if ok and type(result) == "table" then result else false
+		optionals[name] = found
+	end
+	return if found ~= false then found else nil
+end
+local function monetization(): any
+	return optional(ReplicatedStorage.Shared.Config, "Monetization")
+end
+local function dataService(): any
+	return optional(script.Parent, "DataService")
+end
+
+-- Bulles payantes allumées dans ce jeu (Config/Monetization.BubblesPaid.Live).
+local function paidLive(): boolean
+	local config = monetization()
+	local paid = if config then config.BubblesPaid else nil
+	return paid ~= nil and paid.Live == true
+end
+
+-- Offre de la bulle payante `key` en vente maintenant dans ce jeu (allumé, Id ≠ 0, achats pas coupés), ou nil.
+local function paidOffer(key: string?): any
+	if key == nil or not paidLive() then
+		return nil
+	end
+	local config = monetization()
+	local offer = config.BubblesPaid.ByKey[key]
+	if offer == nil or type(offer.Id) ~= "number" or offer.Id == 0 then
+		return nil
+	end
+	local ok, blocked = pcall(config.PurchasesBlocked)
+	if not ok or blocked == true then
+		return nil
+	end
+	return offer
+end
+
 local function interval(): number
 	return rng:NextNumber(Bubbles.SpawnMin, Bubbles.SpawnMax)
 end
 
-function BubbleService.Draw(roll: number): number
-	local total = 0
-	for _, chance in Bubbles.Chances do
-		total += chance.Percent
-		if roll < total then
-			return chance.Multiplier
+-- Table du tirage en vigueur : Bubbles.Chances (bulles payantes coupées, comme avant), ou Bubbles.PaidChances sans les
+-- bulles payantes pas en vente dans ce jeu.
+local function drawTable(): { Chance }
+	if not paidLive() then
+		return Bubbles.Chances :: any
+	end
+	local list: { Chance } = {}
+	for _, chance in Bubbles.PaidChances do
+		if chance.ProductKey == nil or paidOffer(chance.ProductKey) ~= nil then
+			table.insert(list, chance)
 		end
 	end
-	return Bubbles.Chances[#Bubbles.Chances].Multiplier
+	return list
+end
+
+function BubbleService.Draw(roll: number): (number, string?)
+	local list = drawTable()
+	-- Coupé : roll tel quel (total 100, comme avant) ; allumé : remis à l'échelle des bulles en vente.
+	local scaled = roll
+	if list ~= (Bubbles.Chances :: any) then
+		local sum = 0
+		for _, chance in list do
+			sum += chance.Percent
+		end
+		scaled = roll * sum / 100
+	end
+	local total = 0
+	for _, chance in list do
+		total += chance.Percent
+		if scaled < total then
+			return chance.Multiplier, chance.ProductKey
+		end
+	end
+	local last = list[#list]
+	return last.Multiplier, last.ProductKey
 end
 
 local function spawnBubble(player: Player, state: State, now: number)
+	local multiplier, key = BubbleService.Draw(rng:NextNumber(0, 100))
+	local offer = paidOffer(key)
+	if key ~= nil and offer == nil then
+		return -- plus en vente (ne devrait pas arriver : le tirage les a écartées) : sautée
+	end
 	serial += 1
+	local price: number? = if offer then math.clamp(math.floor(tonumber(offer.Price) or 1), 1, 100000) else nil
 	local bubble: Bubble = {
 		id = `B{serial}`,
-		multiplier = BubbleService.Draw(rng:NextNumber(0, 100)),
+		multiplier = multiplier,
 		expiresAt = now + Bubbles.Lifetime,
+		product = if offer then key else nil,
+		price = price,
 	}
 	table.insert(state.bubbles, bubble)
-	Net.Server.BubbleSpawn:Fire(player, bubble.id, bubble.multiplier, Bubbles.Lifetime)
+	if price ~= nil then
+		Net.Server.BubbleSpawn:Fire(player, bubble.id, bubble.multiplier, Bubbles.Lifetime, price)
+	else
+		Net.Server.BubbleSpawn:Fire(player, bubble.id, bubble.multiplier, Bubbles.Lifetime)
+	end
+end
+
+-- 12/12 (BubblesPaid) : boosts payés de ce joueur pas encore appliqués (liste du profil, la plus ancienne d'abord), ou
+-- nil (aucun, profil pas chargé, DataService absent).
+local function owedOf(player: Player): { any }?
+	local service = dataService()
+	local data = if service then service.Get(player) else nil
+	local list = if data then (data :: any)[OWED_FIELD] else nil
+	return if type(list) == "table" and list[1] ~= nil then list else nil
+end
+
+-- 12/12 (BubblesPaid) : applique le plus ancien boost payé si le joueur est en séance sur le tapis et qu'aucun bonus de
+-- bulle ne tourne (sinon il attend : jamais écrasé). Sans yield. true : une entrée retirée (appliquée ou illisible).
+local function applyOwed(player: Player): boolean
+	if not TrainingService.IsTraining(player) then
+		return false
+	end
+	local list = owedOf(player)
+	if list == nil or TrainingService.BubbleMultiplier(player) > 1 then
+		return false
+	end
+	local entry = table.remove(list, 1)
+	local multiplier = if type(entry) == "table" then entry.Multiplier else nil
+	if not (type(multiplier) == "number" and multiplier >= 1 and multiplier <= OWED_MAX_MULTIPLIER) then
+		warn(`[BubbleService] {player.Name} : boost payé illisible ({tostring(multiplier)}) retiré de {OWED_FIELD}`)
+		return true
+	end
+	local credits = if multiplier >= Bubbles.BigFrom then Bubbles.BoostCreditsBig else Bubbles.BoostCredits
+	if TrainingService.BubbleBoost(player, multiplier, credits) then
+		return true
+	end
+	-- Rythme coupé : le gain d'un coup, comme une bulle gratuite (annoncé avant la hausse de Speed, à un id à part).
+	local gain = TrainingService.GainPerSecond(player) * multiplier
+	if not (gain == gain and gain > 0 and gain < math.huge) then
+		table.insert(list, 1, entry) -- gain illisible : gardé, réessayé au passage suivant
+		return false
+	end
+	serial += 1
+	Net.Server.BubbleGone:Fire(player, `P{serial}`, "Claimed", gain)
+	if StatsService.AddSpeed(player, gain) == nil then
+		table.insert(list, 1, entry)
+		return false
+	end
+	return true
 end
 
 -- Retire toutes les bulles du joueur (descendu du tapis, parti, bulles coupées).
@@ -102,7 +258,7 @@ local function stepPlayer(player: Player, now: number)
 	local state = states[player]
 	if state == nil then
 		-- Début de séance : la première bulle vient après un intervalle, comme les suivantes.
-		state = { bubbles = {}, nextSpawnAt = now + interval(), lastClaimAt = -math.huge }
+		state = { bubbles = {}, nextSpawnAt = now + interval(), lastClaimAt = -math.huge, lastPromptAt = -math.huge }
 		states[player] = state
 	end
 	local current = state :: State
@@ -119,6 +275,7 @@ local function stepPlayer(player: Player, now: number)
 		end
 		current.nextSpawnAt = now + interval()
 	end
+	applyOwed(player) -- 12/12 (BubblesPaid) : un boost payé en attente, s'il y en a un
 end
 
 function BubbleService.Step(now: number)
@@ -158,6 +315,27 @@ function BubbleService.Claim(player: Player, id: string): (boolean, string | num
 	if now < fresh.expiresAt - Bubbles.Lifetime + Bubbles.ClaimMinAge then
 		return false, "TooSoon"
 	end
+	if fresh.product ~= nil and now < fresh.expiresAt then
+		-- 12/12 (BubblesPaid) : bulle payante : la fenêtre d'achat de SON produit (prix et Id du serveur) ; elle reste,
+		-- rien n'est donné ici (seulement au reçu, MonetizationService).
+		local offer = paidOffer(fresh.product)
+		if offer == nil then
+			return false, "NotForSale"
+		end
+		if now - state.lastPromptAt < Bubbles.PaidPromptGap then
+			return false, "PromptGap"
+		end
+		state.lastPromptAt = now
+		local ok, err = pcall(function()
+			-- Cherché ici (bancs dont le faux Roblox n'a pas MarketplaceService : jamais appelé sans bulle payante).
+			game:GetService("MarketplaceService"):PromptProductPurchase(player, offer.Id)
+		end)
+		if not ok then
+			warn(`[BubbleService] fenêtre d'achat de {fresh.product} : {err}`)
+			return false, "PromptFailed"
+		end
+		return false, "Prompted"
+	end
 	local bubble = table.remove(state.bubbles, found) :: Bubble
 	if now >= bubble.expiresAt then
 		Net.Server.BubbleGone:Fire(player, bubble.id, "Expired")
@@ -183,6 +361,23 @@ function BubbleService.Claim(player: Player, id: string): (boolean, string | num
 		gain = 0 -- profil plus chargé : rien de versé (le client oublie l'annonce après Hud.BubbleGain.Window)
 	end
 	return true, gain
+end
+
+-- 12/12 (BubblesPaid) : un boost ×multiplier payé vient d'être noté dans le profil (MonetizationService, après le
+-- PurchaseId) : la bulle payante de ce multiplicateur encore à l'écran part (« Claimed »), puis le boost est appliqué
+-- tout de suite si c'est possible (sinon au passage où il le devient). Sans yield.
+function BubbleService.PaidGranted(player: Player, multiplier: number)
+	local state = states[player]
+	if state ~= nil then
+		for index, bubble in state.bubbles do
+			if bubble.product ~= nil and bubble.multiplier == multiplier then
+				table.remove(state.bubbles, index)
+				Net.Server.BubbleGone:Fire(player, bubble.id, "Claimed")
+				break
+			end
+		end
+	end
+	applyOwed(player)
 end
 
 function BubbleService.GetBubbles(player: Player): { Bubble }
