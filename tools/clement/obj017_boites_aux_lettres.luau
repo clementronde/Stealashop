@@ -21,7 +21,7 @@
 
 local MODE = "POSER" -- "POSER" ou "RESTAURER"
 local DRY_RUN = true
-local MODEL_ID = 0 -- ID du GLB publié (écrit par publier_boite_aux_lettres.ps1)
+local MODEL_ID = 100974757433434 -- ID du GLB publié (écrit par publier_boite_aux_lettres.ps1)
 local MODEL_NAME = "ENV_Hub_Mailbox" -- à confirmer par Cantin (L-805) : « ou PLOT_Mailbox si tu préfères »
 local TAG = "FeedbackBox"
 local PLOT_ATTRIBUTE = "PlotIndex"
