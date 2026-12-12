@@ -2676,6 +2676,45 @@ local Features = {
 	AdminAbuseThemes = false,
 	-- L-791 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AdminAbuseThemesDev = true,
+	-- L-786 point 1 (Clément 12/12 : « retirer le temps de recharge du verrou ») : plus de recharge de Lock.Cooldown (120) s
+	-- après le verrou de la boutique ; seulement un trou de LOCK_GAP (30, V0 à confirmer par Cantin) s après sa fin, sans
+	-- quoi un verrou relancé aussitôt rendrait la boutique imprenable (SkillTree.LockCooldown, lu à chaque verrou par
+	-- SkillTreeService) ; « Recharges in 120s » retiré de la fiche Lock (au chargement). Éteint en PROD (décision C2) ;
+	-- false = 120 s de recharge, exactement comme avant.
+	LockNoCooldown = false,
+	-- L-786 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	LockNoCooldownDev = true,
+	-- L-800 a (Clément 12/12, vu en PROD : « dès qu'un joueur commence à taper la vitre de ta boutique, il passe en rouge et
+	-- le propriétaire peut le frapper ») : le marquage de L-605 (contour rouge chez le propriétaire seul, ShopMarkController ;
+	-- batte du propriétaire partout tant que la marque dure, PvPService), sans le reste de L-605 (l'interdiction garde ses
+	-- 60 s) ; marque de PvP.AttackerMarkDuration (20, V0) s après le dernier coup sur la porte (Services/PvP/ShopAttack).
+	-- Éteint en PROD (décision C2) ; false = comme avant (ShopDefenseMark seul décide).
+	ShopAttackerMark = false,
+	-- L-800 a : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ShopAttackerMarkDev = true,
+	-- L-800 b (Clément 12/12 : « il est projeté très loin dans la map ») : le coup de batte du propriétaire sur un intrus, un
+	-- casseur de sa porte ou un marqué (usage « Intruder ») le projette en ragdoll à PvP.DefenseFling.Distance (60, V0)
+	-- studs environ, vers l'extérieur de la parcelle (BatService.Fling), au lieu de le laisser tomber sur place ; pas s'il
+	-- porte un objet, ni s'il passe déjà à travers une vitre (GlassThrowService). Éteint en PROD (décision C2) ; false = comme avant.
+	ShopDefenseFling = false,
+	-- L-800 b : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ShopDefenseFlingDev = true,
+	-- L-800 d (Clément 12/12 : « on doit pouvoir verrouiller même quand la vitre est cassée ») : le verrou (LockShop) est
+	-- accepté porte cassée ; il referme alors la porte (WindowService.Rebuild, PV max) : la fenêtre de vol se ferme et les
+	-- non-propriétaires sont sortis, comme à toute reconstruction d'une boutique verrouillée (PvPService). Éteint en PROD
+	-- (décision C2) ; false = « Your door is broken: you can't lock it now! », comme avant.
+	LockBrokenDoor = false,
+	-- L-800 d : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	LockBrokenDoorDev = true,
+	-- L-801 (Clément 12/12, UPG-001 : « une liste en 3 onglets remplace l'arbre ») : le bouton Upgrades du HUD ouvre la liste
+	-- UI_Upgrades (onglets Defense, Attack, Money ; UpgradesListController, repli gris du code tant que l'écran de Clément
+	-- manque) au lieu de l'arbre UI_SkillTree ; Config/SkillTree : Category par nœud, Lock à 4 niveaux (60 à 150 s) sans
+	-- renaissance, Offline Time à 4 niveaux (Config/Offline), premières marches adoucies (niveau 2 ÷ 4, niveau 3 ÷ 2) de
+	-- Reinforced Door, Door Breaker, Door Repair et Box Luck. Lu au chargement (Config/SkillTree, Config/Offline). Le Lock
+	-- reste soumis à Features.ShopLock. Éteint en PROD (décision C2) ; false = l'arbre et ses prix, exactement comme avant.
+	UpgradesList = false,
+	-- L-801 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	UpgradesListDev = true,
 }
 
 export type Features = typeof(Features)

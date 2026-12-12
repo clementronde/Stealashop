@@ -92,6 +92,17 @@ local PvP = {
 	-- propriétaire, batte du propriétaire partout) pendant ce nombre de secondes après son dernier coup compté, prolongé
 	-- tant qu'il est dans la boutique. V0 (même durée que le surlignage des caméras, ShopDefense / SkillTree) :
 	DefenseMarkDuration = 30,
+	-- L-800 a (Features.ShopAttackerMark, Services/PvP/ShopAttack) : durée de la marque (s après le dernier coup compté sur
+	-- la porte, prolongée tant qu'il est dans la boutique), à la place de DefenseMarkDuration. V0 :
+	AttackerMarkDuration = 20,
+	-- L-800 b (Features.ShopDefenseFling, BatService.Fling) : projection en ragdoll de l'attaquant frappé par le propriétaire,
+	-- vers l'extérieur de la parcelle. Distance = studs à plat visés (vol + glissade, freinés par Shared/RagdollCap) ;
+	-- AirTime = s en l'air sur sol plat (montée de Workspace.Gravity × AirTime ÷ 2, 58,9 studs/s à 0,6 s, sous le plafond
+	-- RagdollCap.MaxVerticalSpeed 60). V0 :
+	DefenseFling = {
+		Distance = 60,
+		AirTime = 0.6,
+	},
 }
 
 export type PvP = typeof(PvP)

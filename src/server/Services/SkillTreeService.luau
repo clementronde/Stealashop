@@ -47,6 +47,10 @@
 --                   (WindowService.AddHitGate ; au voleur, un Notify au plus toutes les LOCK_NOTICE_INTERVAL s),
 --                   attribut LockedUntil de la parcelle = fin (heure serveur), puis Lock.Cooldown (120) s de
 --                   recharge après la fin (attribut LockReadyAt du Player). Verrou levé si la boutique est libérée.
+--                   L-786 (Features.LockNoCooldown / …Dev) : plus de recharge, seulement LOCK_GAP (30, V0) s après la fin
+--                   (SkillTree.LockCooldown, relu à chaque verrou).
+--                   L-800 d (Features.LockBrokenDoor / …Dev) : accepté porte cassée ; la porte est alors refaite
+--                   (WindowService.Rebuild) juste après la pose du verrou : fenêtre de vol fermée, intrus sortis (PvPService).
 --   Cameras         (a467, L-373 : seulement avec SkillTree.DefenseOn("Cameras"), sinon aucun effet)
 --                   sur chaque coup compté sur la vitrine de sa boutique (WindowService.OnHit, coups refusés
 --                   par les protections exclus) : niveau 1, le propriétaire est alerté dès le 1er coup, une
@@ -367,6 +371,16 @@ local function sanitize(data: Data): number
 			fixed += 1
 			continue
 		end
+		-- L-801 : Lock ou Offline Time acheté au-delà du niveau 2 avec la liste (Features.UpgradesList), interrupteur coupé
+		-- ici : niveau gardé tel quel dans le profil (son effet est borné à MaxLevel à la lecture, levelIn), aucune perte
+		-- quand l'interrupteur se rallume.
+		if not renamed and (skill.Id == "Curtain" or skill.Id == "OfflineTime") and value > skill.MaxLevel and value <= 4 and value == math.floor(value) then
+			if clean[skill.Id] == nil then
+				count += 1
+			end
+			clean[skill.Id] = value
+			continue
+		end
 		local level = math.clamp(math.floor(value), 0, skill.MaxLevel)
 		if level ~= value then
 			fixed += 1
@@ -573,7 +587,9 @@ local function onLockShop(player: Player)
 		notify(player, string.format(MESSAGES.LockCooldown, math.ceil(readyAt - now)), "Warning")
 		return
 	end
-	if WindowService.IsBroken(windowId :: string) then
+	-- L-800 d (Features.LockBrokenDoor) : accepté porte cassée ; la porte se referme juste après la pose du verrou (plus bas).
+	local broken = WindowService.IsBroken(windowId :: string)
+	if broken and not SkillTree.LockBrokenDoorOn() then
 		notify(player, MESSAGES.LockBroken, "Warning")
 		return
 	end
@@ -587,7 +603,13 @@ local function onLockShop(player: Player)
 	unlock(plot)
 	local token = lockTokens[plot]
 	plot:SetAttribute(Lock.UntilAttribute, now + duration)
-	player:SetAttribute(Lock.ReadyAttribute, now + duration + Lock.Cooldown)
+	-- L-786 (Features.LockNoCooldown) : 30 s (LOCK_GAP) après la fin au lieu de Lock.Cooldown (SkillTree.LockCooldown).
+	player:SetAttribute(Lock.ReadyAttribute, now + duration + SkillTree.LockCooldown())
+	-- L-800 d : verrou posé d'abord, puis la porte refaite (PV max) : à cette reconstruction, la boutique verrouillée ferme sa
+	-- fenêtre de vol et en sort les non-propriétaires (PvPService.onRebuilt : la vitre ne se traverse pas sous la grille).
+	if broken and WindowService.Rebuild(windowId :: string) then
+		log(`{player.Name} verrouille sa boutique porte cassée : porte refaite`)
+	end
 	notify(player, string.format(MESSAGES.LockDone, duration), "Success")
 	log(`{player.Name} verrouille sa boutique {duration} s`)
 	task.delay(duration, function()

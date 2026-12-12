@@ -1088,6 +1088,11 @@ local function focusTile(current: Screen): Tile?
 end
 
 local function open()
+	-- L-801 (Features.UpgradesList, Config/SkillTree.UpgradesList) : la liste UI_Upgrades remplace l'arbre ; le bouton du HUD
+	-- l'ouvre (UpgradesListController), l'arbre ne s'ouvre plus.
+	if SkillTree.UpgradesList == true then
+		return
+	end
 	local current = currentScreen()
 	if current == nil then
 		reportOnce("screen", `[SkillTree] écran {SCREEN} absent de PlayerGui : le bouton Upgrades n'ouvre rien`)

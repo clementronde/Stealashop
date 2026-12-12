@@ -1,0 +1,630 @@
+--!strict
+-- UpgradesListController (L-801, Clément 12/12, UPG-001 : « une liste en 3 onglets remplace l'arbre » ; client). Allumé
+-- seulement avec Features.UpgradesList / …Dev, lu au chargement par Config/SkillTree (SkillTree.UpgradesList) ; coupé, ce
+-- contrôleur ne fait rien et le bouton Upgrades ouvre l'arbre comme avant (SkillTreeController).
+--
+-- Rôle : UI_HUD.SkillTreeButton (tous ses exemplaires) ouvre et ferme l'écran UI_Upgrades de Clément ; tant qu'il manque
+-- dans PlayerGui, un repli gris construit par le code (ScreenGui UI_UpgradesFallback, mêmes noms, aucune couleur de
+-- Clément). Onglets Defense, Attack, Money (SkillTree.ListTabs) ; une ligne par compétence dont Category est l'onglet
+-- (Config/SkillTree), dans l'ordre de SkillTree.List, sauf une compétence cachée sur ce serveur (HiddenHere) ou retirée.
+-- Le serveur décide de tout (SkillTreeService, remote BuySkill) : le client n'envoie qu'un Id ; un 2e appui sur le même
+-- bouton est ignoré tant que la réponse n'est pas arrivée (PENDING_TIMEOUT). Le niveau vient de l'attribut Skill_<Id>
+-- du joueur, l'argent de l'attribut Cash.
+--
+-- Noms lus dans UI_Upgrades (Contract/UI ; noms proposés par l'équipe de Clément, UPG-001, section « Écran ») :
+--   Tabs.DefenseTab, Tabs.AttackTab, Tabs.MoneyTab (chacun : Selected, visible sur l'onglet choisi ; TabAlert, visible
+--   quand une ligne de l'onglet s'achète avec l'argent du joueur) ; Window.CloseButton ; Window.List (ScrollingFrame) et
+--   son Template caché, cloné par le code (les lignes Preview_<Id> d'exemple sont cachées) ; dans le Template :
+--   IconTile.Icon (image de Config/SkillTree si Icon), SkillName, Pips.Pip_1 à Pip_5 (chacun avec Fill, visible si le
+--   niveau est acheté ; pastilles au-delà de MaxLevel cachées), LevelLabel (« LV 1/4 »), ValueLabel (« 60s → 90s »,
+--   « 150s » au dernier niveau), BuyButton (PriceLabel, Shade visible quand l'argent manque), MaxBadge (MaxLabel),
+--   LockedBadge (LockedLabel : « OPENS AFTER REINFORCED DOOR LV 1 », « REACH REBIRTH 1 », « SOON »). Window.ComingSoonLabel
+--   n'est pas lu. Un élément absent est sauté. Seuls Visible, Text et Icon.Image sont écrits.
+--
+-- API (client ; barre de commande en Studio, bancs) :
+--   UpgradesListController.Open() / .Close() / .Toggle()
+--   UpgradesListController.SelectTab(name) -> boolean       « Defense », « Attack » ou « Money »
+--   UpgradesListController.GetState() -> { Enabled, Open, Tab, Rows = { [Id] = état }, Fallback }
+--       état : « Buy », « Need », « Max », « Locked » ou « Soon »
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = Shared:WaitForChild("Config")
+local SkillTree = require(Config:WaitForChild("SkillTree"))
+local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
+local Format = require(Shared:WaitForChild("Format"))
+local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
+
+type Skill = SkillTree.Skill
+type RowState = "Buy" | "Need" | "Max" | "Locked" | "Soon"
+type Row = {
+	skill: Skill,
+	frame: GuiObject,
+	state: RowState,
+}
+type Screen = {
+	gui: ScreenGui,
+	list: Instance,
+	template: GuiObject,
+	tabs: { [string]: GuiObject },
+	rows: { Row },
+	connections: { RBXScriptConnection },
+	fallback: boolean,
+}
+
+local SCREEN = "UI_Upgrades"
+local FALLBACK = "UI_UpgradesFallback"
+local HUD = "UI_HUD"
+local HUD_BUTTON = "SkillTreeButton"
+local REMOTE = "BuySkill"
+local CASH_ATTRIBUTE = "Cash" -- posé par DataService sur le Player
+local PENDING_TIMEOUT = 1 -- s, comme SkillTreeController
+local MAX_PIPS = 5
+local PREVIEW_PREFIX = "Preview_"
+-- Textes du jeu en anglais (L-036), V0 à valider par Clément.
+local TEXT = {
+	Title = "UPGRADES",
+	Level = "LV %d/%d",
+	Value = "%s → %s",
+	None = "None",
+	Max = "MAX",
+	Opens = "OPENS AFTER %s LV %d",
+	Rebirth = "REACH REBIRTH %d",
+	Soon = "SOON",
+	Tabs = { Defense = "DEFENSE", Attack = "ATTACK", Money = "MONEY" } :: { [string]: string },
+}
+
+local localPlayer = Players.LocalPlayer
+
+local UpgradesListController = {}
+
+local screen: Screen? = nil
+local isOpen = false
+-- Onglets dans l'ordre (SkillTree.ListTabs, nil coupé : ce contrôleur ne fait alors rien).
+local TABS: { string } = SkillTree.ListTabs or { "Defense", "Attack", "Money" }
+local tab: string = TABS[1]
+local pending: { [string]: number } = {}
+local hudBound: { [Instance]: boolean } = {}
+local net: any = nil
+local reported: { [string]: boolean } = {}
+
+local function enabled(): boolean
+	return SkillTree.UpgradesList == true
+end
+
+local function reportOnce(key: string, message: string)
+	if not reported[key] then
+		reported[key] = true
+		warn(message)
+	end
+end
+
+local function setText(object: Instance?, text: string)
+	if object and (object:IsA("TextLabel") or object:IsA("TextButton") or object:IsA("TextBox")) then
+		if (object :: any).Text ~= text then
+			(object :: any).Text = text
+		end
+	end
+end
+
+local function setVisible(object: Instance?, visible: boolean)
+	if object and object:IsA("GuiObject") and (object :: GuiObject).Visible ~= visible then
+		(object :: GuiObject).Visible = visible
+	end
+end
+
+local function levelOf(id: string): number
+	local value = localPlayer:GetAttribute(SkillTree.AttributePrefix .. id)
+	return if type(value) == "number" and value == value then math.max(0, math.floor(value)) else 0
+end
+
+local function cashOf(): number
+	local value = localPlayer:GetAttribute(CASH_ATTRIBUTE)
+	return if type(value) == "number" then value else 0
+end
+
+-- Compétences de l'onglet `category`, dans l'ordre de SkillTree.List.
+local function skillsOf(category: string): { Skill }
+	local list: { Skill } = {}
+	for _, skill in SkillTree.List do
+		if skill.Category == category and skill.HiddenHere ~= true and SkillTree.Removed[skill.Id] == nil then
+			table.insert(list, skill)
+		end
+	end
+	return list
+end
+
+-- État d'une ligne, le prix du niveau suivant et le texte de la ligne fermée.
+local function stateOf(skill: Skill): (RowState, number?, string?)
+	local level = levelOf(skill.Id)
+	if level >= skill.MaxLevel then
+		return "Max", nil, nil
+	end
+	local rebirth = SkillTree.NeedsRebirth(skill, level, SkillTree.RebirthsOf(localPlayer:GetAttribute(SkillTree.RebirthsAttribute)))
+	if rebirth ~= nil then
+		return "Locked", nil, string.format(TEXT.Rebirth, rebirth)
+	end
+	local opens = skill.OpensWhen
+	if opens and levelOf(opens.Id) < opens.Level then
+		local neighbour = SkillTree.ById[opens.Id]
+		local name = string.upper(if neighbour then neighbour.DisplayName else opens.Id)
+		return "Locked", nil, string.format(TEXT.Opens, name, opens.Level)
+	end
+	local nextLevel = level + 1
+	local price = skill.Prices[nextLevel]
+	if nextLevel > skill.Coded or type(price) ~= "number" then
+		return "Soon", nil, TEXT.Soon
+	end
+	if cashOf() >= price then
+		return "Buy", price, nil
+	end
+	return "Need", price, nil
+end
+
+local function labelAt(skill: Skill, level: number): string
+	return skill.Labels[level] or (if level == 0 then TEXT.None else `level {level}`)
+end
+
+local function fillRow(row: Row)
+	local skill, frame = row.skill, row.frame
+	local level = math.min(levelOf(skill.Id), skill.MaxLevel)
+	local state, price, reason = stateOf(skill)
+	row.state = state :: any -- :: any : l'ancien solveur lit les états en string
+	setText(Find.path(frame, "SkillName"), skill.DisplayName)
+	setText(Find.path(frame, "LevelLabel"), string.format(TEXT.Level, level, skill.MaxLevel))
+	setText(
+		Find.path(frame, "ValueLabel"),
+		if level >= skill.MaxLevel then labelAt(skill, level) else string.format(TEXT.Value, labelAt(skill, level), labelAt(skill, level + 1))
+	)
+	local icon = Find.path(frame, "IconTile.Icon")
+	if icon and skill.Icon and (icon:IsA("ImageLabel") or icon:IsA("ImageButton")) and (icon :: any).Image ~= skill.Icon then
+		(icon :: any).Image = skill.Icon
+	end
+	local pips = Find.path(frame, "Pips")
+	if pips then
+		for index = 1, MAX_PIPS do
+			local pip = Find.path(pips, `Pip_{index}`)
+			setVisible(pip, index <= skill.MaxLevel)
+			if pip then
+				setVisible(Find.path(pip, "Fill"), index <= level)
+			end
+		end
+	end
+	local buy = Find.path(frame, "BuyButton")
+	setVisible(buy, state == "Buy" or state == "Need")
+	if buy and price then
+		setText(Find.path(buy, "PriceLabel"), Format.money(price))
+		setVisible(Find.path(buy, "Shade"), state == "Need")
+	end
+	local maxBadge = Find.path(frame, "MaxBadge")
+	setVisible(maxBadge, state == "Max")
+	if maxBadge then
+		setText(Find.path(maxBadge, "MaxLabel"), TEXT.Max)
+	end
+	local locked = Find.path(frame, "LockedBadge")
+	setVisible(locked, state == "Locked" or state == "Soon")
+	if locked and reason then
+		setText(Find.path(locked, "LockedLabel"), reason)
+	end
+end
+
+local function sendBuy(id: string)
+	local api = net
+	if api == nil then
+		reportOnce("net", `[UpgradesList] Net pas encore prêt : {REMOTE}({id}) pas envoyé`)
+		return
+	end
+	local ok, err = pcall(function()
+		api.Client[REMOTE]:Fire(id)
+	end)
+	if not ok then
+		reportOnce("fire", `[UpgradesList] {REMOTE} : envoi impossible ({err})`)
+	end
+end
+
+local function onBuy(row: Row)
+	local skill = row.skill
+	if stateOf(skill) ~= "Buy" then
+		return -- argent manquant, ligne fermée ou au maximum : le serveur refuserait
+	end
+	local sentAt = pending[skill.Id]
+	if sentAt ~= nil and os.clock() - sentAt < PENDING_TIMEOUT then
+		return -- réponse du serveur pas encore arrivée
+	end
+	pending[skill.Id] = os.clock()
+	sendBuy(skill.Id)
+end
+
+local function clearRows(current: Screen)
+	for _, row in current.rows do
+		row.frame:Destroy()
+	end
+	table.clear(current.rows)
+end
+
+-- Lignes de l'onglet choisi, clonées du Template.
+local function buildRows(current: Screen)
+	clearRows(current)
+	for order, skill in skillsOf(tab) do
+		local frame = current.template:Clone()
+		frame.Name = `Row_{skill.Id}`
+		frame.LayoutOrder = order
+		frame.Visible = true
+		local row: Row = { skill = skill, frame = frame, state = "Soon" }
+		local buy = Find.path(frame, "BuyButton")
+		if buy and buy:IsA("GuiButton") then
+			Motion.Activated(buy :: GuiButton):Connect(function()
+				onBuy(row)
+			end)
+		end
+		fillRow(row)
+		frame.Parent = current.list
+		table.insert(current.rows, row)
+	end
+end
+
+-- Un onglet a-t-il une ligne qui s'achète avec l'argent du joueur ?
+local function tabHasBuy(category: string): boolean
+	for _, skill in skillsOf(category) do
+		if stateOf(skill) == "Buy" then
+			return true
+		end
+	end
+	return false
+end
+
+local function refreshTabs(current: Screen)
+	for name, button in current.tabs do
+		setVisible(Find.path(button, "Selected"), name == tab)
+		setVisible(Find.path(button, "TabAlert"), tabHasBuy(name))
+	end
+end
+
+local function refresh()
+	local current = screen
+	if current == nil or current.gui.Parent == nil then
+		return
+	end
+	for _, row in current.rows do
+		fillRow(row)
+	end
+	refreshTabs(current)
+end
+
+------------------------------------------------------------------------------
+-- Écran (celui de Clément, sinon le repli gris)
+------------------------------------------------------------------------------
+
+local function close()
+	if not isOpen then
+		return
+	end
+	isOpen = false
+	local current = screen
+	if current and current.gui.Parent ~= nil then
+		Motion.Close(current.gui)
+	end
+end
+
+local function unbind(current: Screen)
+	for _, connection in current.connections do
+		connection:Disconnect()
+	end
+	table.clear(current.connections)
+	clearRows(current)
+end
+
+local function selectTab(name: string): boolean
+	if not table.find(TABS, name) then
+		return false
+	end
+	tab = name
+	local current = screen
+	if current and current.gui.Parent ~= nil then
+		buildRows(current)
+		refreshTabs(current)
+	end
+	return true
+end
+
+local function bind(gui: ScreenGui, fallback: boolean): Screen?
+	local list = Find.path(gui, "List")
+	local template = if list then Find.path(list, "Template") else nil
+	if list == nil or template == nil or not template:IsA("GuiObject") then
+		reportOnce(`template:{gui.Name}`, `[UpgradesList] {gui.Name} : List.Template introuvable, écran pas branché`)
+		return nil
+	end
+	local old = screen
+	if old then
+		unbind(old)
+	end
+	local current: Screen = {
+		gui = gui,
+		list = list,
+		template = template :: GuiObject,
+		tabs = {},
+		rows = {},
+		connections = {},
+		fallback = fallback,
+	}
+	(template :: GuiObject).Visible = false
+	for _, child in list:GetChildren() do
+		if string.sub(child.Name, 1, #PREVIEW_PREFIX) == PREVIEW_PREFIX then
+			setVisible(child, false) -- lignes d'exemple de la maquette
+		end
+	end
+	for _, name in TABS do
+		local button = Find.path(gui, `Tabs.{name}Tab`)
+		if button and button:IsA("GuiObject") then
+			current.tabs[name] = button :: GuiObject
+			if button:IsA("GuiButton") then
+				table.insert(
+					current.connections,
+					Motion.Activated(button :: GuiButton):Connect(function()
+						selectTab(name)
+					end)
+				)
+			end
+		end
+	end
+	local closeButton = Find.path(gui, "CloseButton")
+	if closeButton and closeButton:IsA("GuiButton") then
+		table.insert(current.connections, Motion.Activated(closeButton :: GuiButton):Connect(close))
+	end
+	gui.Enabled = false
+	Motion.SetCloser(gui, close) -- un autre écran du groupe ScreenGroup s'ouvre
+	screen = current
+	isOpen = false
+	return current
+end
+
+local function make(className: string, props: { [string]: any }, parent: Instance?): any
+	local object = Instance.new(className)
+	for key, value in props do
+		(object :: any)[key] = value
+	end
+	if parent then
+		object.Parent = parent
+	end
+	return object
+end
+
+local GREY = Color3.fromRGB(70, 70, 70)
+local DARK = Color3.fromRGB(40, 40, 40)
+local LIGHT = Color3.fromRGB(150, 150, 150)
+local WHITE = Color3.new(1, 1, 1)
+
+local function label(name: string, parent: Instance, position: UDim2, size: UDim2, text: string?): TextLabel
+	return make("TextLabel", {
+		Name = name,
+		Position = position,
+		Size = size,
+		BackgroundTransparency = 1,
+		Text = text or "",
+		TextScaled = true,
+		TextColor3 = WHITE,
+		Font = Enum.Font.GothamBold,
+	}, parent)
+end
+
+-- Repli gris (version grise, aucune couleur ni image de Clément), mêmes noms que le contrat.
+local function buildFallback(playerGui: Instance): ScreenGui
+	local gui = make("ScreenGui", { Name = FALLBACK, ResetOnSpawn = false, Enabled = false }, nil)
+	local tabs = make("Frame", {
+		Name = "Tabs",
+		Position = UDim2.fromScale(0.08, 0.2),
+		Size = UDim2.fromScale(0.14, 0.45),
+		BackgroundTransparency = 1,
+	}, gui)
+	make("UIListLayout", { Padding = UDim.new(0.04, 0), SortOrder = Enum.SortOrder.LayoutOrder }, tabs)
+	for order, name in TABS do
+		local button = make("TextButton", {
+			Name = `{name}Tab`,
+			LayoutOrder = order,
+			Size = UDim2.fromScale(1, 0.28),
+			BackgroundColor3 = GREY,
+			Text = TEXT.Tabs[name] or string.upper(name),
+			TextScaled = true,
+			TextColor3 = WHITE,
+			Font = Enum.Font.GothamBold,
+		}, tabs)
+		make("Frame", { Name = "Selected", Position = UDim2.fromScale(0, 0.9), Size = UDim2.fromScale(1, 0.1), BackgroundColor3 = WHITE, Visible = false }, button)
+		label("TabAlert", button, UDim2.fromScale(0.85, 0), UDim2.fromScale(0.15, 0.5), "!").Visible = false
+	end
+	local window = make("Frame", {
+		Name = "Window",
+		Position = UDim2.fromScale(0.24, 0.12),
+		Size = UDim2.fromScale(0.6, 0.76),
+		BackgroundColor3 = DARK,
+	}, gui)
+	local header = make("Frame", { Name = "Header", Size = UDim2.fromScale(1, 0.12), BackgroundColor3 = GREY }, window)
+	label("Title", header, UDim2.fromScale(0.05, 0.1), UDim2.fromScale(0.7, 0.8), TEXT.Title)
+	make("TextButton", {
+		Name = "CloseButton",
+		Position = UDim2.fromScale(0.9, 0.01),
+		Size = UDim2.fromScale(0.09, 0.1),
+		BackgroundColor3 = LIGHT,
+		Text = "X",
+		TextScaled = true,
+		Font = Enum.Font.GothamBold,
+	}, window)
+	local list = make("ScrollingFrame", {
+		Name = "List",
+		Position = UDim2.fromScale(0.02, 0.14),
+		Size = UDim2.fromScale(0.96, 0.84),
+		BackgroundTransparency = 1,
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollBarThickness = 6,
+	}, window)
+	make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, list)
+	local row = make("Frame", { Name = "Template", Size = UDim2.new(1, -8, 0, 64), BackgroundColor3 = GREY, Visible = false }, list)
+	local iconTile = make("Frame", { Name = "IconTile", Position = UDim2.fromScale(0.01, 0.1), Size = UDim2.fromScale(0.08, 0.8), BackgroundColor3 = DARK }, row)
+	make("ImageLabel", { Name = "Icon", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, iconTile)
+	label("SkillName", row, UDim2.fromScale(0.11, 0.05), UDim2.fromScale(0.3, 0.45))
+	label("LevelLabel", row, UDim2.fromScale(0.11, 0.55), UDim2.fromScale(0.12, 0.4))
+	label("ValueLabel", row, UDim2.fromScale(0.42, 0.2), UDim2.fromScale(0.3, 0.6))
+	local pips = make("Frame", { Name = "Pips", Position = UDim2.fromScale(0.25, 0.6), Size = UDim2.fromScale(0.15, 0.3), BackgroundTransparency = 1 }, row)
+	for index = 1, MAX_PIPS do
+		local pip = make("Frame", {
+			Name = `Pip_{index}`,
+			Position = UDim2.fromScale((index - 1) * 0.2, 0),
+			Size = UDim2.fromScale(0.16, 1),
+			BackgroundColor3 = DARK,
+		}, pips)
+		make("Frame", { Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, Visible = false }, pip)
+	end
+	local buy = make("TextButton", {
+		Name = "BuyButton",
+		Position = UDim2.fromScale(0.75, 0.12),
+		Size = UDim2.fromScale(0.23, 0.76), -- 64 px de haut : au moins 44 px sur téléphone
+		BackgroundColor3 = LIGHT,
+		Text = "",
+	}, row)
+	label("PriceLabel", buy, UDim2.fromScale(0.05, 0.1), UDim2.fromScale(0.9, 0.8))
+	make("Frame", { Name = "Shade", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.5, Visible = false }, buy)
+	local maxBadge = make("Frame", { Name = "MaxBadge", Position = UDim2.fromScale(0.75, 0.12), Size = UDim2.fromScale(0.23, 0.76), BackgroundColor3 = DARK, Visible = false }, row)
+	label("MaxLabel", maxBadge, UDim2.fromScale(0.05, 0.1), UDim2.fromScale(0.9, 0.8), TEXT.Max)
+	local lockedBadge = make("Frame", { Name = "LockedBadge", Position = UDim2.fromScale(0.75, 0.12), Size = UDim2.fromScale(0.23, 0.76), BackgroundColor3 = DARK, Visible = false }, row)
+	label("LockedLabel", lockedBadge, UDim2.fromScale(0.05, 0.1), UDim2.fromScale(0.9, 0.8))
+	gui.Parent = playerGui
+	return gui
+end
+
+-- L'écran de Clément s'il est dans PlayerGui, sinon le repli (construit au premier besoin).
+local function currentScreen(): Screen?
+	local current = screen
+	local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
+	if playerGui == nil then
+		return current
+	end
+	local clement = playerGui:FindFirstChild(SCREEN)
+	if clement and clement:IsA("ScreenGui") then
+		if current and current.gui == clement then
+			return current
+		end
+		local bound = bind(clement :: ScreenGui, false)
+		if bound then
+			return bound
+		end
+		-- Écran de Clément sans List.Template : le repli, plus bas.
+		current = screen
+	end
+	if current and current.gui.Parent ~= nil then
+		return current
+	end
+	local fallback = playerGui:FindFirstChild(FALLBACK)
+	if fallback == nil or not fallback:IsA("ScreenGui") then
+		reportOnce("fallback", `[UpgradesList] {SCREEN} absent de PlayerGui : repli gris du code`)
+		fallback = buildFallback(playerGui)
+	end
+	return bind(fallback :: ScreenGui, true)
+end
+
+local function open()
+	if not enabled() then
+		return
+	end
+	local current = currentScreen()
+	if current == nil then
+		return
+	end
+	isOpen = true
+	buildRows(current)
+	refreshTabs(current)
+	Motion.Open(current.gui)
+end
+
+local function toggle()
+	if isOpen then
+		close()
+	else
+		open()
+	end
+end
+
+local function bindHud(gui: Instance)
+	if hudBound[gui] then
+		return
+	end
+	hudBound[gui] = true
+	for _, found in Find.all(gui, HUD_BUTTON) do
+		if found:IsA("GuiButton") then
+			Motion.Activated(found :: GuiButton):Connect(toggle)
+		end
+	end
+end
+
+------------------------------------------------------------------------------
+-- API
+------------------------------------------------------------------------------
+
+function UpgradesListController.Open()
+	if not isOpen then
+		open()
+	end
+end
+
+function UpgradesListController.Close()
+	close()
+end
+
+function UpgradesListController.Toggle()
+	toggle()
+end
+
+function UpgradesListController.SelectTab(name: string): boolean
+	return selectTab(name)
+end
+
+function UpgradesListController.GetState(): { Enabled: boolean, Open: boolean, Tab: string, Rows: { [string]: string }, Fallback: boolean }
+	local rows: { [string]: string } = {}
+	local current = screen
+	if current then
+		for _, row in current.rows do
+			rows[row.skill.Id] = row.state
+		end
+	end
+	return { Enabled = enabled(), Open = isOpen, Tab = tab, Rows = rows, Fallback = current ~= nil and current.fallback }
+end
+
+function UpgradesListController.Start()
+	if not enabled() then
+		return -- coupé : l'arbre, comme avant
+	end
+	for _, skill in SkillTree.List do
+		if skill.Category ~= nil then
+			localPlayer:GetAttributeChangedSignal(SkillTree.AttributePrefix .. skill.Id):Connect(function()
+				pending[skill.Id] = nil
+				refresh()
+			end)
+		end
+	end
+	localPlayer:GetAttributeChangedSignal(CASH_ATTRIBUTE):Connect(refresh)
+	localPlayer:GetAttributeChangedSignal(SkillTree.RebirthsAttribute):Connect(refresh)
+
+	local playerGui = localPlayer:WaitForChild("PlayerGui")
+	playerGui.ChildAdded:Connect(function(child: Instance)
+		if child.Name == HUD and child:IsA("ScreenGui") then
+			bindHud(child)
+		end
+	end)
+	local hud = playerGui:FindFirstChild(HUD)
+	if hud and hud:IsA("ScreenGui") then
+		bindHud(hud)
+	end
+
+	-- Peut attendre que le serveur ait créé les remotes : en dernier.
+	local ok, result = pcall(function(): any
+		return require(Shared:WaitForChild("Net"):WaitForChild("Net")) :: any
+	end)
+	if ok then
+		net = result
+	else
+		reportOnce("net", `[UpgradesList] Net introuvable : les achats ne partent pas ({result})`)
+	end
+end
+
+return UpgradesListController

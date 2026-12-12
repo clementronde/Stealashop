@@ -47,9 +47,14 @@ local SKILLS_ENABLED: boolean = Features.SkillOfflineTime == true
 local SKILL_IDS = { "OfflineTime1", "OfflineTime2" } -- V0 proposé le 25/11 (a481)
 local MERGED_SKILL_ID = "OfflineTime" -- Cantin 09/12 (Features.SkillTreeV2) : les deux nœuds fusionnés, 2 niveaux
 local SKILL_BONUS_HOURS = 0.5 -- Cantin, 25/11 : +30 min par nœud
+-- L-801 (Clément 12/12, UPG-001 ; Features.UpgradesList / …Dev, lu au chargement, comme Config/SkillTree) : le nœud
+-- fusionné OfflineTime a 4 niveaux (+30 min chacun) au lieu de 2. Coupé : 2, comme avant.
+local MERGED_LEVELS: number = if Features.UpgradesList == true or (Features.UpgradesListDev == true and ProductIds.IsDev == true)
+	then 4
+	else #SKILL_IDS
 -- Cantin, 25/11 : 5 h au plus, nœuds compris (garde-fou) ; a515 (Cantin, 27/11) : le plafond de base plus les deux
--- nœuds, 5 h avec la table 1, 3 h avec la table 2.
-local MAX_CAP_HOURS = MAX_HOURS + #SKILL_IDS * SKILL_BONUS_HOURS
+-- nœuds, 5 h avec la table 1, 3 h avec la table 2. L-801 : plus 4 niveaux (7 h, 4 h).
+local MAX_CAP_HOURS = MAX_HOURS + MERGED_LEVELS * SKILL_BONUS_HOURS
 
 -- a481 : plafond (h) d'un joueur d'après les niveaux de son arbre (champ SkillTree du profil, [Id] = niveau) :
 -- MAX_HOURS, plus SKILL_BONUS_HOURS par nœud de SKILL_IDS acheté (niveau ≥ 1) quand SKILLS_ENABLED, borné à
@@ -72,7 +77,7 @@ local function capHours(tree: { [string]: any }?): number
 	-- ce champ : rien ne change pour lui.
 	local merged = tree[MERGED_SKILL_ID]
 	if type(merged) == "number" and merged == merged and merged >= 1 and merged < math.huge then
-		hours += SKILL_BONUS_HOURS * math.min(math.floor(merged), #SKILL_IDS)
+		hours += SKILL_BONUS_HOURS * math.min(math.floor(merged), MERGED_LEVELS) -- L-801 : 4 niveaux avec UpgradesList
 	end
 	return math.min(hours, math.max(MAX_HOURS, MAX_CAP_HOURS))
 end

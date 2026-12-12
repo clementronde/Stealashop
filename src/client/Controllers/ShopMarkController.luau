@@ -1,6 +1,6 @@
 --!strict
 -- ShopMarkController (L-605, Clément 03/12 ; Features.ShopDefenseMark partout, ou ShopDefenseMarkDev dans le jeu DEV,
--- Config/ProductIds.IsDev) : « Quand quelqu'un tape notre base et rentre dans notre base, il doit être marqué d'un contour
+-- Config/ProductIds.IsDev ; L-800 a, 12/12 : ou Features.ShopAttackerMark / …Dev) : « Quand quelqu'un tape notre base et rentre dans notre base, il doit être marqué d'un contour
 -- rouge à travers les murs. » Le serveur décide tout (PvPService, « Marquage du casseur ») : il pose sur le joueur marqué
 -- l'attribut ShopMark_<PlotIndex> (heure serveur de la fin de sa marque sur cette boutique). Ce contrôleur n'envoie rien.
 --
@@ -125,9 +125,15 @@ function ShopMarkController.Start()
 	local ids = load("ProductIds")
 	local isDev = ids ~= nil and ids.IsDev == true
 	-- Relu à chaque rafraîchissement : un interrupteur changé sans republier (Shared/LiveFeatures) suit.
+	-- L-800 a (Clément 12/12) : ou Features.ShopAttackerMark / …Dev (même marque, posée par PvPService).
 	local function readEnabled(): boolean
 		return features ~= nil
-			and (features.ShopDefenseMark == true or (features.ShopDefenseMarkDev == true and isDev))
+			and (
+				features.ShopDefenseMark == true
+				or (features.ShopDefenseMarkDev == true and isDev)
+				or features.ShopAttackerMark == true
+				or (features.ShopAttackerMarkDev == true and isDev)
+			)
 	end
 	Players.PlayerRemoving:Connect(removeHighlight)
 	RunService.Heartbeat:Connect(function(dt: number)

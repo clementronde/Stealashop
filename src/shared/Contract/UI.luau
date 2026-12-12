@@ -2230,4 +2230,40 @@ table.insert(UI.Billboards, {
 		{ Path = "Shine", Class = "GuiObject", Optional = true, Note = "pas d'éclat à elle" },
 	} :: { Element },
 })
+-- L-801 (Clément 12/12, UPG-001 ; Features.UpgradesList) : liste des améliorations en 3 onglets, écran UI_Upgrades, branché
+-- par UpgradesListController. Facultatif tant qu'il n'est pas livré : sans lui, repli gris construit par le code
+-- (UI_UpgradesFallback, mêmes noms). Noms proposés par l'équipe de Clément (UPG-001, section « Écran »), gardés tels quels.
+-- Une seule liste, filtrée par onglet (Category de Config/SkillTree) ; Template caché, cloné par le code.
+local upgradesElements = {
+	{ Path = "Window.CloseButton", Class = BUTTON },
+	{ Path = "Window.List", Class = "ScrollingFrame" },
+	{ Path = "Window.List.Template", Template = true },
+	{ Path = "Window.List.Template.SkillName", Class = "TextLabel" },
+	{ Path = "Window.List.Template.LevelLabel", Class = "TextLabel" },
+	{ Path = "Window.List.Template.ValueLabel", Class = "TextLabel" },
+	{ Path = "Window.List.Template.BuyButton", Class = BUTTON },
+	{ Path = "Window.List.Template.BuyButton.PriceLabel", Class = "TextLabel" },
+	{ Path = "Window.List.Template.BuyButton.Shade", Optional = true, Note = "le bouton ne s'assombrit pas quand l'argent manque" },
+	{ Path = "Window.List.Template.IconTile.Icon", Class = "ImageLabel", Optional = true, Note = "pas d'icône sur la ligne" },
+	{ Path = "Window.List.Template.Pips", Optional = true, Note = "pas de pastilles de niveau (LevelLabel seul)" },
+	{ Path = "Window.List.Template.MaxBadge", Optional = true, Note = "au niveau max, la ligne n'a plus de bouton ni de plaque" },
+	{ Path = "Window.List.Template.MaxBadge.MaxLabel", Class = "TextLabel", Optional = true, Note = "« MAX » pas écrit par le code" },
+	{ Path = "Window.List.Template.LockedBadge", Optional = true, Note = "une ligne fermée n'a ni cadenas ni motif" },
+	{ Path = "Window.List.Template.LockedBadge.LockedLabel", Class = "TextLabel", Optional = true, Note = "le motif d'une ligne fermée n'est pas écrit" },
+} :: { Element }
+for index = 1, 5 do
+	table.insert(upgradesElements, { Path = `Window.List.Template.Pips.Pip_{index}`, Optional = true, Note = `pastille {index} absente` })
+	table.insert(upgradesElements, { Path = `Window.List.Template.Pips.Pip_{index}.Fill`, Optional = true, Note = `pastille {index} jamais remplie` })
+end
+for _, name in { "DefenseTab", "AttackTab", "MoneyTab" } do
+	table.insert(upgradesElements, { Path = `Tabs.{name}`, Class = BUTTON })
+	table.insert(upgradesElements, { Path = `Tabs.{name}.Selected`, Optional = true, Note = "l'onglet choisi n'est pas marqué" })
+	table.insert(upgradesElements, { Path = `Tabs.{name}.TabAlert`, Optional = true, Note = "pas de pastille « ! » sur l'onglet" })
+end
+table.insert(UI.Screens, {
+	Name = "UI_Upgrades",
+	Class = "ScreenGui",
+	Optional = true,
+	Elements = upgradesElements,
+})
 return UI

@@ -356,6 +356,19 @@ local function defenseMarkOn(): boolean
 	return features ~= nil
 		and (features.ShopDefenseMark == true or (features.ShopDefenseMarkDev == true and markInDevGame))
 end
+-- L-800 (Clément 12/12 ; Features.ShopAttackerMark, Features.ShopDefenseFling ; Services/PvP/ShopAttack) : marquage de
+-- L-605 seul (sans ses 30 s d'interdiction), marque de PvP.AttackerMarkDuration s ; coup « Intruder » du propriétaire qui
+-- projette l'attaquant loin de la parcelle (kickOut, BatService.Fling). require protégé : absent (faux arbre d'un banc), coupé.
+local ShopAttack: any = (function(): any
+	local ok, module = pcall(function(): any
+		return (require :: any)((script.Parent :: any).PvP.ShopAttack)
+	end)
+	return if ok and type(module) == "table" and type(module.MarkOn) == "function" then module else nil
+end)()
+-- Marquage allumé : L-605 (ShopDefenseMark) ou L-800 a (ShopAttackerMark).
+local function markingOn(): boolean
+	return defenseMarkOn() or (ShopAttack ~= nil and ShopAttack.MarkOn() == true)
+end
 -- Durée d'une interdiction de voler une boutique : PvP.DefenseKickCooldown (30) avec L-605, sinon PvP.KickRobCooldown.
 local function robCooldown(): number
 	local seconds = (PvP :: any).DefenseKickCooldown
@@ -408,6 +421,8 @@ type BatApi = {
 	OnHit: (listener: (hitter: Player, target: Player, usage: string, payload: any) -> ()) -> () -> (),
 	-- Vague 37 : coups du bot (absent d'un ancien BatService).
 	OnBotHit: ((listener: (plot: Model, target: Player, usage: string, payload: any) -> ()) -> () -> ())?,
+	-- L-800 b : projection en ragdoll (absent d'un ancien BatService).
+	Fling: ((player: Player, direction: Vector3, distance: number, airTime: number) -> boolean)?,
 }
 local batModule = script.Parent:FindFirstChild("BatService")
 local batLoaded: boolean, batResult: any = false, nil
@@ -805,7 +820,7 @@ local function isMarked(player: Player, plot: Model): boolean
 	if endsAt == nil then
 		return false
 	end
-	if not defenseMarkOn() or endsAt <= Workspace:GetServerTimeNow() then
+	if not markingOn() or endsAt <= Workspace:GetServerTimeNow() then
 		clearMark(player, plot)
 		return false
 	end
@@ -813,8 +828,12 @@ local function isMarked(player: Player, plot: Model): boolean
 end
 
 -- Marque `player` sur `plot` jusqu'à maintenant + PvP.DefenseMarkDuration s (une marque plus longue est gardée).
+-- L-800 a (ShopAttackerMark) : PvP.AttackerMarkDuration s à la place.
 local function mark(player: Player, plot: Model)
 	local duration = (PvP :: any).DefenseMarkDuration
+	if ShopAttack ~= nil and type(duration) == "number" then
+		duration = ShopAttack.MarkDuration(duration)
+	end
 	if type(duration) ~= "number" or duration <= 0 then
 		return
 	end
@@ -2063,7 +2082,7 @@ end
 
 -- L-605 (voir « Marquage du casseur ») : un coup compté sur la porte de la boutique d'un vrai joueur marque le frappeur.
 local function onWindowHit(player: Player, windowId: string, kind: string, _model: Model, _damage: number)
-	if kind ~= "Plot" or not defenseMarkOn() then
+	if kind ~= "Plot" or not markingOn() then -- L-800 a : ou ShopAttackerMark
 		return
 	end
 	local plot = plotOfWindow(windowId)
@@ -2156,7 +2175,10 @@ local function throwThrough(hitter: Player, target: Player, plot: Model, bounds:
 	return thrown == true
 end
 
-local function kickOut(plot: Model, target: Player, why: string, duration: number?, hitter: Player?): boolean
+-- L-800 b (Features.ShopDefenseFling ; `intruderHit` : coup « Intruder » du propriétaire) : l'attaquant, pas projeté à
+-- travers une vitre et les mains vides, part en ragdoll vers l'extérieur de la parcelle (du centre de Bounds vers lui ;
+-- sorti devant la porte d'abord s'il était dedans), PvP.DefenseFling.Distance studs environ (BatService.Fling).
+local function kickOut(plot: Model, target: Player, why: string, duration: number?, hitter: Player?, intruderHit: boolean?): boolean
 	local seconds = duration or robCooldown()
 	-- a177 : frappé pendant qu'il casse la porte ; L-605 : ou marqué pour l'avoir frappée (lu avant ban, qui l'efface).
 	local breaker = breaking(plot, target) or isMarked(target, plot)
@@ -2164,6 +2186,23 @@ local function kickOut(plot: Model, target: Player, why: string, duration: numbe
 	local bounds = refsFor(plot).Bounds
 	local thrown = hitter ~= nil and bounds ~= nil and throwThrough(hitter, target, plot, bounds)
 	local moved = thrown or (bounds ~= nil and putOut(target, plot, bounds))
+	local attack, bat = ShopAttack, BatHooks
+	local fling = if bat then bat.Fling else nil
+	if intruderHit and hitter and bounds and not thrown and attack and fling and attack.FlingOn() and not isCarrying(target) then
+		local root, hitterRoot = rootOf(target), rootOf(hitter)
+		local direction = if root
+			then attack.Direction(bounds.Position, root.Position, if hitterRoot then root.Position - hitterRoot.Position else nil)
+			else nil
+		if direction then
+			local distance, airTime = attack.FlingSettings()
+			local ok, flung = pcall(fling, target, direction, distance, airTime)
+			if not ok then
+				warn(`[PvPService] BatService.Fling : {flung}`)
+			elseif flung then
+				log(`{target.Name} projeté loin de {plot.Name} par {hitter.Name} ({distance} studs visés)`)
+			end
+		end
+	end
 	local windowId = WindowService.GetWindowId(plot)
 	if windowId and WindowService.IsBroken(windowId) then
 		repairWhenEmpty[plot] = true
@@ -2187,7 +2226,7 @@ local function onBatHit(hitter: Player, target: Player, usage: string, _payload:
 	if plot == nil or not present(target) then
 		return
 	end
-	if kickOut(plot, target, if usage == "Intruder" then `frappé dans la boutique par {hitter.Name}` else `frappé par {hitter.Name} avec son objet`, nil, hitter) then
+	if kickOut(plot, target, if usage == "Intruder" then `frappé dans la boutique par {hitter.Name}` else `frappé par {hitter.Name} avec son objet`, nil, hitter, usage == "Intruder") then
 		notify(hitter, string.format(MESSAGES.IntruderOut, target.DisplayName), "Success")
 		log(`{target.Name} sorti de {plot.Name} par son propriétaire {hitter.Name}`)
 	end
