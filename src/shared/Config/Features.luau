@@ -2602,6 +2602,14 @@ local Features = {
 	VIPPass = false,
 	-- L-804 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	VIPPassDev = true,
+	-- L-796 (Clément, 12/12) : l'invite E du propriétaire sur un objet sous antivol écrit « <Objet> - Unlocks in m:ss »
+	-- (ObjectText, relu chaque dixième de seconde d'après UnlockAt, heure serveur). false = le nom seul, comme avant.
+	LockTimeLeft = false,
+	LockTimeLeftDev = true,
+	-- L-786 point 2 (Clément) : l'onglet Tabs.TrailsTab de la boutique de trails est masqué à l'exécution quand les auras
+	-- sont retirées (un seul onglet, Visible seulement, StarterGui inchangé). false = onglet visible, comme avant.
+	TrailShopOneTab = false,
+	TrailShopOneTabDev = true,
 }
 
 export type Features = typeof(Features)
