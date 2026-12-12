@@ -26,6 +26,7 @@
 
 local DRY_RUN = true
 local STYLED = true
+local BUILD_BANNER = false -- 12/12 : Clément n'aime pas la bannière : false = ne la crée, ne la sauvegarde et ne la détruit pas.
 
 local DEV_PLACE_ID = 131580149465482
 local LAB_PLACE_ID = 97573431489081
@@ -55,7 +56,7 @@ local oldTab = tabs and tabs:FindFirstChild(TAB)
 
 print(
 	`[UI-014 admin abuse] {if DRY_RUN then "DRY_RUN, rien n'est écrit" else "écriture"} ; phase {if STYLED then "habillée" else "grise"} ; `
-		.. `bannière {if oldBanner then "existe (sauvegardée puis recréée)" else "à créer"} ; `
+		.. `bannière {if not BUILD_BANNER then "NON TOUCHÉE (BUILD_BANNER = false)" elseif oldBanner then "existe (sauvegardée puis recréée)" else "à créer"} ; `
 		.. `UI_Admin {if admin then "trouvé" else "ABSENT (la bannière seule sera faite)"} ; `
 		.. `section {if oldSection then "existe (recréée)" else "à créer"} ; onglet {if oldTab then "existe (recréé)" else "à créer"} ; `
 		.. `lignes de {ROW} px ; rangs de la bannière 26 px ; texte 11 à 16 px`
@@ -79,10 +80,10 @@ backup.Parent = backups
 if admin then
 	admin:Clone().Parent = backup
 end
-if oldBanner then
+if BUILD_BANNER and oldBanner then
 	oldBanner:Clone().Parent = backup
 end
-if oldBanner then
+if BUILD_BANNER and oldBanner then
 	oldBanner:Destroy()
 end
 if oldSection then
@@ -603,7 +604,9 @@ local function buildAdmin()
 	end
 end
 
-buildBanner()
+if BUILD_BANNER then
+	buildBanner()
+end
 local doneAdmin = false
 if admin and body and tabs then
 	buildAdmin()
@@ -612,5 +615,5 @@ else
 	warn("[UI-014 admin abuse] UI_Admin, Body ou Tabs introuvable : fenêtre Admin non faite.")
 end
 print(
-	`[UI-014 admin abuse] {BANNER} créé ({if STYLED then "habillé" else "gris"}) ; AdminAbuseSection + onglet : {if doneAdmin then "créés" else "non faits"} ; sauvegarde : ServerStorage/MapBackups/{folderName}.`
+	`[UI-014 admin abuse] {BANNER} {if BUILD_BANNER then "créé (" .. (if STYLED then "habillé" else "gris") .. ")" else "non touché"} ; AdminAbuseSection + onglet : {if doneAdmin then "créés" else "non faits"} ; sauvegarde : ServerStorage/MapBackups/{folderName}.`
 )
