@@ -169,10 +169,10 @@ local Rewards = {
 		{ Minutes = 5, Reward = { Kind = "Cash", Minutes = 2 } },
 		{ Minutes = 10, Reward = { Kind = "Cash", Minutes = 5 } },
 		{ Minutes = 15, Reward = { Kind = "ZoneBox", Rule = "BestZone" } },
-		{ Minutes = 20, Reward = { Kind = "ZoneBox", Rule = "NextZone" } },
-		{ Minutes = 30, Reward = { Kind = "Boost", Minutes = 10 } },
-		{ Minutes = 45, Reward = { Kind = "Cash", Minutes = 15 } },
-		{ Minutes = 60, Reward = { Kind = "ZoneBox", Rule = "LegendaryAnyZone" } },
+		{ Minutes = 20, Reward = { Kind = "Boost", Minutes = 10 } },
+		{ Minutes = 30, Reward = { Kind = "Cash", Minutes = 25 } },
+		{ Minutes = 45, Reward = { Kind = "ZoneBox", Rule = "RareBestZone" } },
+		{ Minutes = 60, Reward = { Kind = "ZoneBox", Rule = "EpicBestZone" } },
 	} :: { PlaytimeTier },
 	Playtime7 = PLAYTIME_7, -- L-732 : sept paliers en service dans ce jeu (Playtime = PlaytimeV2)
 
@@ -200,6 +200,10 @@ local Rewards = {
 		-- zone tirée au hasard, chaque zone à chance égale, parmi celles qui ont au moins un Légendaire tirable au catalogue
 		-- (Items.ByZone, lu au moment du tirage) ; objet par Items.Pick dans cette zone (DrawWeight), comme les rayons.
 		LegendaryAnyZone = { ZoneStep = 0, Rarity = "Legendary", AnyZone = true },
+		-- Cantin 12/12 (page de Clément, L-760 ; paliers de 45 et 60 min) : un colis de la zone de référence du joueur, toujours de cette rareté
+		-- (100 %). Rareté absente de cette zone : RewardService prend la plus proche en dessous qui y a un objet tirable.
+		RareBestZone = { ZoneStep = 0, Rarity = "Rare" },
+		EpicBestZone = { ZoneStep = 0, Rarity = "Epic" },
 	} :: { [string]: ZoneBoxRule },
 
 	-- a440 (lot 6 du check-up a417, R13 ; décision C1 de Cantin, 24/11) : avec Features.ZoneBoxEverywhere, l'ancien type
@@ -269,6 +273,9 @@ local Rewards = {
 		-- (RewardDayCash1, 3, 6) : la somme que ClaimDaily verserait maintenant pour ce jour (RewardService.cashAmount, le
 		-- calcul du versement), remise à jour à chaque compte (Tick). Absents (nil) quand l'interrupteur est coupé.
 		DayCash = "RewardDayCash",
+		-- Cantin 12/12 : zone de référence du joueur (colis offerts, RewardService.referenceZone), pour le texte des cases de 45 et
+		-- 60 min (« Rare box · Zone 2 »). Remise à jour à chaque compte (Tick).
+		RefZone = "RewardRefZone",
 	},
 
 	-- a598 (Cantin, 02/12 ; Features.GiftPreview / GiftPreviewDev) : aperçu du cadeau du jour, une fois par profil, par un
@@ -358,7 +365,13 @@ local Rewards = {
 			-- L-738, V0 proposés (2026-12-10) : aperçu du cadeau (Preview) et lignes de palier.
 			Zone3 = "Box from zone 3",
 			LegendaryAnyZone = "Legendary item from any zone",
+			-- Cantin 12/12 : sans zone connue du client (attribut RefZone absent), ces deux textes ; sinon ZoneBoxIn.
+			RareBestZone = "Rare box",
+			EpicBestZone = "Epic box",
 		} :: { [string]: string },
+		-- Cantin 12/12, V0 de format : case d'une règle à rareté fixe (RareBestZone, EpicBestZone) : %s = le texte de la règle, %d = la
+		-- zone réelle du tirage pour ce joueur (ZoneBoxOdds.RarityZone) : « Rare box · Zone 2 ».
+		ZoneBoxIn = "%s · Zone %d",
 		-- L-738 (Features.DailyJ2J7), V0 proposés (2026-12-10) : DayN.RewardName de UI_Rewards (DailyPage) d'un jour de colis
 		-- de zone, [Rule] = texte court, écrit toujours (RewardsRealGain allumé ou non), comme le nom de l'arme d'un jour
 		-- d'arme. Une règle absente : le texte de Clément.

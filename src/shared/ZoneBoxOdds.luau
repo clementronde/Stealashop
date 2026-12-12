@@ -30,6 +30,11 @@
 --       La zone du colis : bestZone + ZoneStep, entre 1 et la dernière zone (voir plus haut) ; nil si aucune zone.
 --   ZoneBoxOdds.Chances(rule, zone, source?) -> { Entry }
 --       Les raretés possibles, de la plus basse à la plus haute, Chance en pour cent (total 100) ; vide si aucune.
+--   ZoneBoxOdds.RarityZone(rarity, referenceZone, source?) -> number?
+--       Cantin 12/12 (règles à rareté fixe RareBestZone, EpicBestZone) : la zone où tirer un objet de cette rareté pour un
+--       joueur de cette zone de référence : la sienne (bornée à 1 et à la dernière zone) si la rareté y est tirable
+--       (Rarities.ZoneOdds > 0), sinon la PREMIÈRE zone où elle l'est ; nil si aucune. Jamais une rareté plus basse. Lue par
+--       le serveur (RewardService, tirage) et le client (RewardsController, texte de la case) : une seule règle.
 --   ZoneBoxOdds.Draw(chances, roll) -> Entry?
 --       La rareté tirée pour roll dans [0, 1) (Random:NextNumber()) ; nil si chances est vide.
 --   source = { Rarities = …, Zones = … } : tables à lire à la place de Config/Rarities et Config/Zones (bancs).
@@ -117,6 +122,29 @@ function ZoneBoxOdds.Zone(rule: Rule, bestZone: number, source: Source?): number
 		zone -= 1
 	end
 	return if zone >= 1 then zone else nil
+end
+
+function ZoneBoxOdds.RarityZone(rarity: string, referenceZone: number, source: Source?): number?
+	local rarities = raritiesOf(source)
+	local last = #zonesOf(source)
+	local function drawable(zone: number): boolean
+		local odds = rarities.ZoneOdds[zone]
+		local value = if type(odds) == "table" then odds[rarity] else nil
+		return finite(value) and value > 0
+	end
+	if last < 1 then
+		return nil
+	end
+	local own = math.clamp(if finite(referenceZone) then math.floor(referenceZone) else 1, 1, last)
+	if drawable(own) then
+		return own
+	end
+	for zone = 1, last do
+		if drawable(zone) then
+			return zone
+		end
+	end
+	return nil
 end
 
 function ZoneBoxOdds.Chances(rule: Rule, zone: number, source: Source?): { Entry }
