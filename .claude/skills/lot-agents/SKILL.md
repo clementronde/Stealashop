@@ -1,0 +1,84 @@
+---
+name: lot-agents
+description: À utiliser quand le chef code découpe un travail en plusieurs agents, écrit le brief d'un agent ou d'un lot, ou fusionne des branches d'agents.
+---
+
+# Lots d'agents (chef code)
+
+## Quand ne pas s'en servir
+
+- Une tâche de quelques appels : le chef la fait seul.
+- Un agent de lecture ou de recherche seul (Explore, avis) : un brief libre de 5 lignes suffit.
+- Les sessions de Clément : leur organisation est dans CLAUDE.md (« Organisation des sessions de Clément »).
+
+## L'essentiel
+
+1. **Pas de plafond.** Toute tâche prête et indépendante part tout de suite, dans le même message que les autres.
+2. **Un seul écrivain par fichier**, même en worktrees séparés. Exception, les registres `Config/Features`, `Config/LiveFeatures` et `Config/LaunchProfile` : chaque agent n'y ajoute que son bloc en fin de table, et le chef les règle à la fusion.
+3. Un fichier nécessaire qui n'est dans aucun « Possède » : la demande ne part pas tant que le chef ne l'a pas attribué.
+4. Deux tâches qui changent la même règle de jeu vont au même agent, ou leur comportement commun est écrit dans les deux briefs avant de coder. Seul un lot « Bloqué par » attend.
+5. Le brief ne recopie pas CLAUDE.md : il y renvoie et donne seulement la tâche.
+6. **Modèle explicite** à chaque lancement : Fable ou Opus pour le complexe (poursuite, argent, sauvegardes), Sonnet ou Haiku pour le simple et le mécanique.
+7. **Agent du projet** (`.claude/agents/`) quand sa description correspond à la mission ; sinon `general-purpose`. Un agent qui écrit du code travaille en worktree.
+
+## Le brief d'un agent
+
+Gabarit complet d'un lot (règles communes, vérifier, rendre) : [references/gabarit-brief.md](references/gabarit-brief.md). Par agent, ces champs :
+
+```
+Objectif : L-NNN, ce qui doit changer pour le joueur (une phrase).
+Possède : fichiers que tu écris (personne d'autre ne les écrit).
+Lit : fichiers et ressources lus seulement (Config, Contract, liaison par grep -m1 "^| L-NNN |").
+Outils et compétences : skills, agents, MCP utiles. Signale s'il en manque un ;
+  ne prétends jamais avoir utilisé un outil absent.
+Bloqué par : lot ou « aucun » (et l'accord sur le comportement commun s'il y en a un).
+Fini quand : 1 à 3 critères vérifiables (banc, grep, sortie), écrits avant de coder.
+Base : <commit>. Vérifie `git rev-parse HEAD` avant tout ; s'il diffère, arrête-toi et dis-le.
+Modèle : <modèle>.
+```
+
+## Ce que l'agent rend
+
+- Mission importante (code, plusieurs fichiers, bancs) : rapport complet dans un fichier dont le brief donne le chemin, `C:\StealAShop\agents\<lot>\<id>-rapport.md`.
+- Réponse au chef, 4 lignes : statut, commits, dossier du lancement de bancs, une question au plus.
+- Statuts :
+  - **FAIT** : critères « Fini quand » tenus, preuves dans le rapport ;
+  - **FAIT AVEC RÉSERVES** : livré, mais un doute ou une V0 à trancher (écrit) ;
+  - **BESOIN DE CONTEXTE** : une info manque, l'agent dit laquelle ;
+  - **BLOQUÉ** : 3 essais ratés ou base différente ; le rapport dit ce qui a été tenté.
+- Les bancs passent **après** le commit de l'agent.
+
+## Escalade
+
+1. L'agent s'arrête au 3e essai raté sur le même point (skill `debugging`, règle des trois tentatives) et rend BLOQUÉ.
+2. Le chef relance un **agent neuf sur un modèle supérieur**, avec le rapport, pour revoir hypothèses et architecture.
+3. Toujours sans cause : on va voir Cantin, message court avec la question précise.
+
+Petites corrections de même forme : un seul agent pour toutes.
+
+## Fusion
+
+1. D'abord les lots qui en bloquent d'autres.
+2. Pour chaque branche, dans le dépôt de fusion à jour : `git merge --no-ff --no-commit <branche>`. **Jamais de rebase.** Pas de pipe derrière une commande dont le code de retour compte : enchaîner par `&&`.
+3. Conflit hors registres : le résoudre à la main, puis `git add` des fichiers nommés.
+4. Puis `bash .claude/skills/lot-agents/fusion-lot.sh` : garde les deux côtés de `Features`, régénère `LaunchProfile`, vérifie et commit. Il s'arrête avec un message à la moindre anomalie : la lire, ne pas forcer.
+5. Jamais `git add -A`, `git add .`, `git add docs` ni `git commit -a` (vidéos de Clément). Relire `git diff --cached --stat`.
+6. Bancs : une passe ciblée sur **l'union des ids** rapportés par les agents (`tools/ironix/bancs/lanceur/bancs.sh lancer --repo …`), puis **une seule** suite complète (`suite.sh`) au calme : aucun agent ne lance de bancs, créneau d'a171, rien ne change dans `src` pendant qu'elle tourne.
+7. Avant le push : `git merge origin/main` (jamais `rebase`), puis `git status` sans merge ni rebase en cours.
+8. Un lot coupé en deux : la partie restante va tout de suite dans la passation (section 0) avec son numéro.
+
+## Relecture du chef, selon le risque
+
+Le rapport d'un agent est une liste d'affirmations : chacune se prouve (`fichier:ligne`, reçu de banc, sortie).
+
+- **Léger** (texte, doc, log, nom du contrat) : `git diff --stat` limité aux fichiers du lot ; rien dans `src/` hors périmètre.
+- **Moyen** (gameplay sans argent) : léger, plus le reçu des bancs pertinents (bon arbre `src`, plus de 0 vérification, passe « coupé » présente), les appelants de chaque fonction modifiée (`Grep`), les deux nombres du typecheck.
+- **Profond** (argent, sauvegardes, achats Robux, sécurité, PROD) : moyen, plus un **relecteur indépendant**. Il reçoit le diff `BASE..HEAD`, le brief, les règles métier, les fonctions concernées et les bancs existants, jamais le raisonnement de l'agent. Question posée : « quelle régression passerait au vert ? » (pr-test-analyzer). Il rend Critique, Important, Mineur avec `fichier:ligne` et les points non vérifiables ; le chef tranche chacun.
+
+Un retour de relecteur se vérifie avant d'être appliqué et ne passe jamais au-dessus d'une décision de Cantin ou de Clément.
+
+## Quatre statuts dans les comptes rendus
+
+`Codé` (commit) · `Vérifié auto` (dossier du reçu, arbre `src`) · `Validé T-0NN` (qui, date) · `En PROD` (publication).
+
+« Sans objet » quand une étape ne s'applique pas (doc : pas de banc). Code en PROD ne veut pas dire actif en PROD : l'interrupteur `X` peut être à `false` (skill `interrupteurs-publication`).

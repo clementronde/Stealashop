@@ -1,0 +1,69 @@
+# Gabarit de brief de lot (à copier dans `C:\StealAShop\agents\brief-<date>-<lot>.md`)
+
+Tiré du brief réel du lot du tuto (`agents/brief-1312-tuto.md`, 13/12), complété des champs du skill. Remplacer les `<…>`. Ce qui ne s'applique pas se retire.
+
+---
+
+# Règles communes : lot <nom> (<date>, demandes de <qui>, accord de Cantin)
+
+Tu codes pour le jeu Roblox « Steal a Shop » (Luau `--!strict`, serveur autoritaire). Écris en français.
+
+## Base
+
+Ton worktree part de `main` à `<commit>`. Lance d'abord `git rev-parse HEAD` : s'il ne donne pas `<commit>`, arrête-toi et rends BLOQUÉ (« base différente »).
+
+## Avant de coder
+
+- Lis `C:\StealAShop\CLAUDE.md` (règles du projet).
+- Lis tes lignes de la liaison : `grep -m1 "^| L-NNN |" docs/Liaison-Code-Visuel.md`. Jamais tout le fichier (plus de 500 Ko).
+- Un point flou : prends la V0 (les mots de Clément, sinon ce que propose la ligne). Note chaque V0 et chaque question dans ton rapport ; ne bloque pas dessus.
+- Cherche d'abord ce qui existe (`Grep`). Les valeurs viennent de `src/shared/Config` ; une valeur inventée est écrite « V0 » dans le rapport.
+- Écris tes critères « Fini quand » avant de coder s'ils manquent.
+
+## Règles de code
+
+- Fonction nouvelle ou comportement changé : derrière un interrupteur neuf, bloc `X = false` / `XDev = true` **en fin de table** de `Config/Features` (skill `interrupteurs-publication`). Ne régénère pas `Config/LaunchProfile` : le chef le fait à la fusion.
+- Fichiers de `src/` en CRLF : outil Edit, jamais sed, awk ni `grep -v` pour écrire.
+- `<pièges connus du lot : fichier à 0 locale de marge, module à ne pas toucher…>`
+- Aucun visuel (couleurs, tailles, positions). S'il manque un élément d'UI, repli simple et rapport « ce que Clément doit poser » (noms dans `src/shared/Contract/UI.luau`).
+- Chaque remote est validé côté serveur.
+- Ne touche à aucun fichier d'un autre lot (liste en bas).
+
+## Vérifier (après ton commit)
+
+- Typecheck A/B : `git archive <commit de base> src | tar -x -C <A>` et `cp -r src <B>`, puis `bash /c/Users/ironi/AppData/Local/Claude-Data/claude_pzs8sxrjxfjjc/side-session-notes/local_8069c51a-7fa2-4234-b865-b99cadfc62e3/typecheck.sh <A> <B>` : aucune erreur nouvelle (référence : ancien solveur 27, nouveau 0). Jamais typecheck2 sur le dépôt.
+- Banc de la demande : `tools/ironix/bancs/<id>-banc/run.sh` (modèle : un banc récent, `l806-banc`, `l807-banc`), interrupteur allumé = nouveau comportement, coupé = comme avant ; attentes en littéraux, jamais recalculées par la formule testée.
+- Bancs de ce que tu touches : ids trouvés par grep de tes fichiers dans le lanceur (`run-all-bancs.finale.sh`, cité en tête de `bancs.sh`), puis `bash tools/ironix/bancs/lanceur/bancs.sh lancer --repo <ton worktree> <ids…>`. Une seule passe, à la fin.
+- Un banc existant qui rate seulement parce que ta demande change exprès son attente : dis lequel et quelle attente, ne le modifie pas.
+- Pas de Studio, pas de Play, rien sur Roblox (ni produit, ni publication).
+- 3 essais ratés sur le même point : arrête-toi (statut BLOQUÉ, ce que tu as tenté).
+
+## Rendre
+
+- Un commit par demande : `Code : L-NNN, <résumé>` + ligne `Co-Authored-By: …`. `git add` de fichiers nommés. Ne pousse rien, ne touche ni à la liaison ni à `main`.
+- Rapport complet dans `C:\StealAShop\agents\<lot>\<id>-rapport.md` :
+  - branche et commits, fichiers touchés, interrupteurs ;
+  - critères « Fini quand » et leur preuve (`fichier:ligne`, dossier du lancement de bancs) ;
+  - V0 prises et questions pour Cantin ou Clément (une ligne chacune, avec ta V0) ;
+  - ce que Clément doit poser ;
+  - outils prévus et indisponibles ;
+  - un texte de test humain d'une ligne par demande (ce qui est déjà vérifié, ce qui reste à jouer).
+- Réponse au chef, 4 lignes : `FAIT` | `FAIT AVEC RÉSERVES` | `BESOIN DE CONTEXTE` | `BLOQUÉ` ; commits ; dossier du lancement ; une question au plus.
+
+## Lots (qui touche quoi)
+
+<Comment le système commun se lit (ex. `TutorialService.IsActive`, attribut `TutorialStep`) et ce qu'aucun lot ne retouche.>
+
+1. **<nom>** (L-NNN)
+   - Objectif : …
+   - Possède : …
+   - Lit : …
+   - Outils et compétences : …
+   - Bloqué par : aucun
+   - Fini quand : …
+   - Modèle : …
+2. …
+
+## Journal du lot (tenu par le chef, survit à la compaction)
+
+- `<lot> : fait (commits)` · `Décision : quoi — pourquoi — coût si faux` · `Reste : …`
