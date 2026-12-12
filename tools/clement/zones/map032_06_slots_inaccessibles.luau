@@ -123,11 +123,17 @@ for _, st in stores do
 			local l = bounds.CFrame:PointToObjectSpace(pt)
 			return math.abs(l.X) <= bounds.Size.X / 2 and math.abs(l.Z) <= bounds.Size.Z / 2
 		end
+		-- 12/12 (apres le lot DEV) : le rayon de sol ignore les pieces non collisionnees (RespectCanCollide), sinon un decor decoratif sans collision comptait
+		-- comme sol refuse. map032_07 reprend ce test et diagnostique/corrige un acces barre.
+		local accParams = RaycastParams.new()
+		accParams.FilterType = Enum.RaycastFilterType.Exclude
+		accParams.FilterDescendantsInstances = filtre(att.Parent:IsA("BasePart") and att.Parent or nil)
+		accParams.RespectCanCollide = true
 		for _, r in RAYONS do
 			for a = 0, ANGLES - 1 do
 				local ang = a / ANGLES * math.pi * 2
 				local p0 = pos + Vector3.new(math.cos(ang) * r, 1.5, math.sin(ang) * r)
-				local fl = workspace:Raycast(p0, Vector3.new(0, -14, 0), rayParams)
+				local fl = workspace:Raycast(p0, Vector3.new(0, -14, 0), accParams)
 				if fl and fl.Instance.CanCollide and dedans(fl.Position) and math.abs(fl.Position.Y - pos.Y) <= 8 then
 					local cap = CFrame.new(fl.Position + Vector3.new(0, 2.3, 0))
 					local libre = true

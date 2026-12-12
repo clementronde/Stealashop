@@ -33,7 +33,11 @@ local SCALE = 1
 -- true : ne repose rien (pas de LoadAsset) ; remet seulement a l'echelle SCALE les BOX_Z<n>_* deja dans Assets/Boxes. Idempotent : ScaleTo prend une
 -- echelle absolue (relancer ne cumule pas). DRY_RUN = true liste : echelle actuelle -> cible, taille actuelle -> taille prevue.
 local ECHELLE_SEULEMENT = false
--- Meme chose pour les BOX_<Rarete> de repli (1,6 x 1,1, prises quand un BOX_Z<n>_<Rarete> manque) ; 1 = on n'y touche pas. Propose : 2.0.
+-- Meme chose pour les BOX_<Rarete> de repli (1,6 x 1,1, prises quand un BOX_Z<n>_<Rarete> manque) ; 1 = on n'y touche pas. Un nombre, ou une table
+-- { defaut = 2.0, BOX_Divine = 1.6 } (cle = nom du colis ; BOX_Divine a des ailes de 3,15 de large a l'echelle 1 : a 2.0 il faisait 6,3, a 1.6 il fait 5,0
+-- pour un corps de 3,3 x 2,2, l'echelle des autres colis).
+-- LOT DU 12/12 APRES RETOURS : SCALE = { [1]=2.2, [2]=2.4, [3]=1.9, [4]=2.2, [5]=1.9, [6]=1.7 } (zone 1 baissee de 2.6 a 2.2 : etagere de 3 studs de profondeur),
+-- SCALE_REPLI = { defaut = 2.0, BOX_Divine = 1.6 }.
 local SCALE_REPLI = 1
 
 -- IDS_ZONES_DEBUT
@@ -177,7 +181,10 @@ if ECHELLE_SEULEMENT then
 		if m:IsA("Model") then
 			local zone = tonumber(m.Name:match("^BOX_Z(%d)_"))
 			local target = nil
-			if zone then target = scaleFor(zone) elseif REPLI[m.Name] then target = SCALE_REPLI end
+			if zone then target = scaleFor(zone)
+			elseif REPLI[m.Name] then
+				if type(SCALE_REPLI) == "table" then target = SCALE_REPLI[m.Name] or SCALE_REPLI.defaut or 1 else target = SCALE_REPLI end
+			end
 			if target then
 				local cur = m:GetScale()
 				local mn, mx = aabb(modelParts(m))
