@@ -443,10 +443,12 @@ do
 	local arg = found and found.Args[1]
 	check(found ~= nil and #found.Args == 1 and arg.Kind == "string" and arg.Min == 0 and arg.Max == Titles.MaxIdLength, "C2 un texte de 0 à MaxIdLength (« » = aucun)")
 	check(found ~= nil and type(found.RatePerSecond) == "number" and found.RatePerSecond > 0, "C3 débit borné")
-	-- 11/12 : d'autres remotes sont ajoutés en fin de liste après lui (SendFeedback, FeedbackResult) : il reste dans les derniers.
-	local tail = {}
-	for index = math.max(1, #defs.List - 2), #defs.List do tail[defs.List[index].Name] = true end
-	check(tail.EquipTitle == true, "C4 ajouté en fin de liste")
+	-- 12/12 : d'autres remotes sont ajoutés après lui (SendFeedback, AdminAnnounce…) : il garde sa place, juste avant SendFeedback (ajouté après lui le 11/12).
+	local at, after = nil, nil
+	for index, def in defs.List do
+		if def.Name == "EquipTitle" then at = index elseif def.Name == "SendFeedback" then after = index end
+	end
+	check(at ~= nil and after ~= nil and after == at + 1, "C4 ajouté en fin de liste (avant les remotes du 11/12)")
 	local feat = readFile("src/shared/Config/Features.luau")
 	check(string.find(feat, "\tPlayerTitles = false,", 1, true) ~= nil and string.find(feat, "\tPlayerTitlesDev = true,", 1, true) ~= nil, "C5 interrupteurs : PROD faux, DEV vrai")
 	local ds = readFile("src/server/Services/DataService.luau")
