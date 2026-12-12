@@ -37,6 +37,23 @@ export type StatSpec = {
 
 local LOG_SCALE = 1e13 -- V0 : log10(1e36) × 1e13 = 3,6e14 < 2^53
 
+-- L-793 : Features.LeaderboardTop100 (ou ...Dev dans le jeu DEV) : 100 lignes au lieu de 10. Modules facultatifs (bancs).
+local function optionalModule(name: string): any
+	local found, module = pcall(function(): any
+		return script.Parent:FindFirstChild(name)
+	end)
+	if found and module ~= nil then
+		local ok, result = pcall(require, module :: any)
+		if ok and type(result) == "table" then
+			return result
+		end
+	end
+	return {}
+end
+local Features: any = optionalModule("Features")
+local ProductIds: any = optionalModule("ProductIds")
+local TOP100 = Features.LeaderboardTop100 == true or (Features.LeaderboardTop100Dev == true and ProductIds.IsDev == true)
+
 local Leaderboard = {
 	Tag = "Leaderboard", -- L-165 : tag des panneaux
 	StatAttribute = "Stat", -- L-165 : attribut texte du panneau, Income ou Speed
@@ -50,7 +67,9 @@ local Leaderboard = {
 		Speed = { Title = "Fastest", Store = "Leaderboard_Speed", Log = false },
 	} :: { [string]: StatSpec },
 	DevSuffix = "_DEV", -- V0 : ajouté au nom des stores quand les profils sont ceux du jeu DEV
-	Rows = 10, -- V0 : lignes affichées par panneau
+	Rows = if TOP100 then 100 else 10, -- L-793 : lignes affichées par panneau (100 : GetSortedAsync ne rend pas plus de 100 par page)
+	PlainRows = 10, -- L-793 : lignes d'un panneau dont List n'est pas une ScrollingFrame (rien à faire défiler)
+	MaxPage = 100, -- L-793 : taille de page maximale de GetSortedAsync
 	-- Cantin (05/12) : les comptes des deux développeurs (IRONIX01, charmentvideo) ne sont jamais écrits ni montrés dans
 	-- les classements (de tout temps, de la semaine, statues du n° 1), dans tous les jeux (Features.LeaderboardHideDevs).
 	-- Par UserId : un pseudo peut changer.
