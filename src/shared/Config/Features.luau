@@ -2659,6 +2659,23 @@ local Features = {
 	RevealOnCrate = false,
 	-- L-789 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	RevealOnCrateDev = true,
+	-- L-797 (Clément, 12/12, pour ses vidéos) : boosts d'un admin pour UN joueur ciblé du panneau (section TargetBoostSection
+	-- de UI_Admin ; AdminTargetService, Config/AdminTarget) : méga tirage (chance de sa prochaine ouverture × N), méga lock
+	-- (porte de sa boutique verrouillée N s, même verrou du jeu éteint), méga force (vitrine PNJ cassée d'un coup pendant N s),
+	-- titre donné pour la session. Admins de Config/Admin.UserIds seulement. Éteint en PROD (décision C2) ; false = commandes
+	-- refusées, section cachée, aucune accroche n'agit, exactement comme avant.
+	AdminTargetBoosts = false,
+	-- L-797 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AdminTargetBoostsDev = true,
+	-- L-791 (Clément, 12/12 ; EVT-001, EVT-002) : admin abuse À THÈME, en plus de Features.AdminAbuse : un bouton par thème
+	-- dans l'onglet ADMIN ABUSE (Config/AdminAbuse.Themes : CLOVERFALL, ×2 Luck), qui lance ses boosts et son décor chez
+	-- chaque client (EventThemeController : fondu de l'Atmosphere, du ColorCorrection et de ColorShift_Top locaux, pluie
+	-- d'icônes FX_Event_<Id> autour de la caméra, musique facultative ; jamais ClockTime, ni le mur de nuit, ni les vigiles),
+	-- nom du thème dans la bannière ; messages MessagingService de format 3. Éteint en PROD (décision C2) ; false = ni
+	-- bouton, ni décor, format 3 ignoré, exactement comme avant.
+	AdminAbuseThemes = false,
+	-- L-791 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AdminAbuseThemesDev = true,
 }
 
 export type Features = typeof(Features)

@@ -1,0 +1,615 @@
+--!strict
+-- EventThemeController (L-791, Clément 12/12 ; EVT-001, EVT-002 ; Features.AdminAbuseThemes / AdminAbuseThemesDev) : le
+-- décor d'un admin abuse à thème, joué chez ce client seulement (rien ne passe par le serveur, qui ne pose que les attributs
+-- du Workspace AdminAbuseTheme et AdminAbuseThemeEndsAt ; Config/AdminAbuse.ReadTheme). Un événement live peut aussi porter
+-- un thème (Config/AdminAbuse.LiveEventThemes, point 7 de L-791 : ITEM RAIN) ; un thème d'admin abuse passe devant.
+--
+-- Le modèle ReplicatedStorage/Assets/FX/<Theme.Fx> de Clément (« FX_Event_<Id> », sans script) est la source de TOUTES les
+-- valeurs (ses attributs ; absents : la valeur du jeu reste) :
+--   - lumière : fondu de FadeTime s (2) de l'Atmosphere, du ColorCorrectionEffect de Lighting et de Lighting.ColorShift_Top
+--     vers le thème, mélangés aux valeurs d'avant (relues au démarrage) par Strength (× NightFactor la nuit, attribut
+--     NightPhase = « Night » du Workspace) : AtmColor, AtmDecay, AtmDensity, AtmHaze, AtmGlare, AtmOffset, CcTint,
+--     CcSaturationDelta, CcContrastDelta, CcBrightnessDelta (écarts), ColorShiftTop ; Disco : Color1, Color2, Color3 et
+--     CycleTime (CcTint qui glisse en continu de l'une à l'autre, ColorShiftTop au quart de cette teinte). JAMAIS ClockTime,
+--     Brightness, Ambient, OutdoorAmbient (SkyController), ni le mur de nuit, ni les vigiles. À la fin ou au STOP : fondu
+--     de retour, puis retour exact aux valeurs relues au démarrage ;
+--   - pluie : la RainCell (PrimaryPart) clonée sur une grille de RainCellSize studs alignée sur le monde, à RainTopY studs
+--     au-dessus du sol (Y 0), roulée de RainTilt degrés autour de Z ; les RainMaxCells cases les plus proches de la caméra
+--     à moins de RainActiveRadius ; une case au-delà de RainOffRadius s'éteint (détruite 10 s plus tard). Clément (V2) veut
+--     la pluie PARTOUT dans la vue, toits compris : pas de test de case couverte ; à la place, émetteurs éteints tant que
+--     la caméra est sous un toit (rayon vers le haut, murs invisibles traversés) et pendant l'ouverture d'un colis du joueur
+--     local (RevealController). Téléphone (PreferredInput tactile) : RainMaxCellsMobile, émetteurs sans attribut Mobile
+--     retirés, Rate × RainRateScaleMobile. Appareil faible (ShatterController.IsLowEnd) ou LowEnd = « TintOnly » sur un
+--     appareil faible : lumière seule, aucune pluie ;
+--   - musique : MusicName (Sound de Assets/Music, facultatif : absent, rien), en boucle à MusicVolume, avec le fondu.
+-- Un seul thème à la fois : un nouveau fait d'abord sortir l'ancien (fondu), puis entre.
+--
+-- API (client, bancs) :
+--   EventThemeController.Blend(orig, attrs, k, tint?) -> valeurs   pure : valeurs de lumière à la force k (0 = orig exact)
+--   EventThemeController.Wanted(adminTheme?, liveEventId?, liveEndsAt?, now, map) -> Id?   pure : thème voulu
+--   EventThemeController.GetState() -> { Theme: string?, Weight: number, Cells: number, RainOn: boolean }
+
+local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = Shared:WaitForChild("Config")
+
+local function optional(name: string): any
+	local ok, value = pcall(function(): any
+		local module = Config:FindFirstChild(name)
+		return if module then (require :: any)(module) else nil
+	end)
+	return if ok and type(value) == "table" then value else nil
+end
+
+local AdminAbuse: any = optional("AdminAbuse")
+local LiveEvents: any = optional("LiveEvents")
+local Features: any = optional("Features")
+local ProductIds: any = optional("ProductIds")
+local Music: any = optional("Music")
+
+local EventThemeController = {}
+
+local RAIN_STEP = 0.25 -- s entre deux relevés de la grille et du toit
+local CELL_LINGER = 10 -- s : une case éteinte laisse finir ses gouttes
+local NIGHT_PHASE = "Night"
+
+export type Values = {
+	AtmColor: Color3?,
+	AtmDecay: Color3?,
+	AtmDensity: number?,
+	AtmHaze: number?,
+	AtmGlare: number?,
+	AtmOffset: number?,
+	CcTint: Color3?,
+	CcSaturation: number?,
+	CcContrast: number?,
+	CcBrightness: number?,
+	ShiftTop: Color3,
+}
+
+local function num(value: any, fallback: number): number
+	return if type(value) == "number" and value == value and value > -math.huge and value < math.huge then value else fallback
+end
+
+local function color(value: any): Color3?
+	return if typeof(value) == "Color3" then value else nil
+end
+
+local function lerpN(a: number, b: number, t: number): number
+	return a + (b - a) * t
+end
+
+-- Valeurs de lumière à la force `k` (0 à 1) : orig mélangé aux attributs du thème ; `tint` (Disco) remplace CcTint et
+-- ColorShiftTop (au quart). Un attribut absent : la valeur d'origine. Pure (bancs).
+function EventThemeController.Blend(orig: Values, attrs: { [string]: any }, k: number, tint: Color3?): Values
+	local t = math.clamp(k, 0, 1)
+	local function mixColor(from: Color3?, to: Color3?): Color3?
+		if from == nil then
+			return nil
+		end
+		return if to ~= nil then from:Lerp(to, t) else from
+	end
+	local function mixNum(from: number?, to: any): number?
+		if from == nil then
+			return nil
+		end
+		return if type(to) == "number" then lerpN(from, to, t) else from
+	end
+	local function addNum(from: number?, delta: any): number?
+		if from == nil then
+			return nil
+		end
+		return from + num(delta, 0) * t
+	end
+	local shiftTarget = color(attrs.ColorShiftTop)
+	if tint ~= nil then
+		shiftTarget = Color3.new(tint.R * 0.25, tint.G * 0.25, tint.B * 0.25)
+	end
+	return {
+		AtmColor = mixColor(orig.AtmColor, color(attrs.AtmColor)),
+		AtmDecay = mixColor(orig.AtmDecay, color(attrs.AtmDecay)),
+		AtmDensity = mixNum(orig.AtmDensity, attrs.AtmDensity),
+		AtmHaze = mixNum(orig.AtmHaze, attrs.AtmHaze),
+		AtmGlare = mixNum(orig.AtmGlare, attrs.AtmGlare),
+		AtmOffset = mixNum(orig.AtmOffset, attrs.AtmOffset),
+		CcTint = mixColor(orig.CcTint, tint or color(attrs.CcTint)),
+		CcSaturation = addNum(orig.CcSaturation, attrs.CcSaturationDelta),
+		CcContrast = addNum(orig.CcContrast, attrs.CcContrastDelta),
+		CcBrightness = addNum(orig.CcBrightness, attrs.CcBrightnessDelta),
+		ShiftTop = (mixColor(orig.ShiftTop, shiftTarget) :: Color3),
+	}
+end
+
+-- Thème voulu : celui de l'admin abuse s'il y en a un, sinon celui de l'événement live en cours (`map` : Id d'événement →
+-- Id de thème), s'il n'est pas fini. Pure (bancs).
+function EventThemeController.Wanted(adminTheme: string?, liveEventId: any, liveEndsAt: any, now: number, map: { [string]: string }): string?
+	if adminTheme ~= nil then
+		return adminTheme
+	end
+	if type(liveEventId) ~= "string" then
+		return nil
+	end
+	local id = map[liveEventId]
+	if id == nil or (type(liveEndsAt) == "number" and liveEndsAt <= now) then
+		return nil
+	end
+	return id
+end
+
+-- Teinte Disco au temps `t` : Color1 → Color2 → Color3 → Color1, un tour en `cycle` s, adoucie (jamais un flash).
+local function cycleTint(attrs: { [string]: any }, t: number): Color3?
+	local c1, c2, c3 = color(attrs.Color1), color(attrs.Color2), color(attrs.Color3)
+	if c1 == nil or c2 == nil or c3 == nil then
+		return nil
+	end
+	local cycle = math.max(num(attrs.CycleTime, 15), 1)
+	local p = (t % cycle) / cycle * 3
+	local i = math.floor(p)
+	local f = p - i
+	f = f * f * (3 - 2 * f)
+	local list = { c1, c2, c3, c1 }
+	return list[i + 1]:Lerp(list[i + 2], f)
+end
+
+------------------------------------------------------------------------------
+-- État
+------------------------------------------------------------------------------
+
+type Cell = { part: BasePart, cx: number, cz: number }
+
+type Active = {
+	id: string,
+	model: Instance,
+	attrs: { [string]: any },
+	orig: Values,
+	atm: Atmosphere?,
+	cc: ColorCorrectionEffect?,
+	weight: number, -- 0 à 1, fondu
+	k: number, -- force appliquée (Strength × nuit), suivie en douceur
+	folder: Instance?,
+	template: BasePart?,
+	cells: { [string]: Cell },
+	rainOn: boolean,
+	lastRain: number,
+	sound: Sound?,
+	musicVolume: number,
+}
+
+local active: Active? = nil
+local wanted: string? = nil
+local loop: RBXScriptConnection? = nil
+local missing: { [string]: boolean } = {} -- décors introuvables déjà signalés (une ligne chacun)
+
+local function on(): boolean
+	if AdminAbuse == nil or type(AdminAbuse.ThemeById) ~= "table" or Features == nil then
+		return false
+	end
+	if Features.AdminAbuseThemes == true then
+		return true
+	end
+	return Features.AdminAbuseThemesDev == true and ProductIds ~= nil and ProductIds.IsDev == true
+end
+
+local function controller(name: string): any
+	local ok, value = pcall(function(): any
+		local module = script.Parent:FindFirstChild(name)
+		return if module then (require :: any)(module) else nil
+	end)
+	return if ok and type(value) == "table" then value else nil
+end
+
+local function lowEnd(): boolean
+	local shatter = controller("ShatterController")
+	if shatter == nil or type(shatter.IsLowEnd) ~= "function" then
+		return false
+	end
+	local ok, result = pcall(shatter.IsLowEnd)
+	return ok and result == true
+end
+
+local function isPhone(): boolean
+	local ok, phone = pcall(function(): boolean
+		local input = game:GetService("UserInputService")
+		local preferred = (input :: any).PreferredInput
+		if preferred ~= nil then
+			return preferred == (Enum :: any).PreferredInput.Touch
+		end
+		return input.TouchEnabled and not input.KeyboardEnabled
+	end)
+	return ok and phone == true
+end
+
+-- Ouverture d'un colis du joueur local en cours (cinématique) : pluie éteinte.
+local function revealing(): boolean
+	local reveal = controller("RevealController")
+	if reveal == nil or type(reveal.GetState) ~= "function" then
+		return false
+	end
+	local ok, list = pcall(reveal.GetState)
+	if not ok or type(list) ~= "table" then
+		return false
+	end
+	for _, scene in list do
+		if type(scene) == "table" and scene.Opener == true then
+			return true
+		end
+	end
+	return false
+end
+
+local function fxModel(id: string): Instance?
+	local def = AdminAbuse.ThemeById[id]
+	if def == nil then
+		return nil
+	end
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local fx = if assets then assets:FindFirstChild("FX") else nil
+	return if fx then fx:FindFirstChild(def.Fx) else nil
+end
+
+local function readOrig(atm: Atmosphere?, cc: ColorCorrectionEffect?): Values
+	return {
+		AtmColor = if atm then atm.Color else nil,
+		AtmDecay = if atm then atm.Decay else nil,
+		AtmDensity = if atm then atm.Density else nil,
+		AtmHaze = if atm then atm.Haze else nil,
+		AtmGlare = if atm then atm.Glare else nil,
+		AtmOffset = if atm then atm.Offset else nil,
+		CcTint = if cc then cc.TintColor else nil,
+		CcSaturation = if cc then cc.Saturation else nil,
+		CcContrast = if cc then cc.Contrast else nil,
+		CcBrightness = if cc then cc.Brightness else nil,
+		ShiftTop = Lighting.ColorShift_Top,
+	}
+end
+
+local function write(state: Active, values: Values)
+	local atm, cc = state.atm, state.cc
+	if atm and atm.Parent then
+		atm.Color = values.AtmColor or atm.Color
+		atm.Decay = values.AtmDecay or atm.Decay
+		atm.Density = values.AtmDensity or atm.Density
+		atm.Haze = values.AtmHaze or atm.Haze
+		atm.Glare = values.AtmGlare or atm.Glare
+		atm.Offset = values.AtmOffset or atm.Offset
+	end
+	if cc and cc.Parent then
+		cc.TintColor = values.CcTint or cc.TintColor
+		cc.Saturation = values.CcSaturation or cc.Saturation
+		cc.Contrast = values.CcContrast or cc.Contrast
+		cc.Brightness = values.CcBrightness or cc.Brightness
+	end
+	Lighting.ColorShift_Top = values.ShiftTop
+end
+
+------------------------------------------------------------------------------
+-- Pluie
+------------------------------------------------------------------------------
+
+local function setEmitters(part: Instance, enabled: boolean)
+	for _, child in part:GetDescendants() do
+		if child:IsA("ParticleEmitter") then
+			child.Enabled = enabled
+		end
+	end
+end
+
+-- Caméra sous un toit : un rayon vers le haut touche une pièce visible avant RainTopY (murs invisibles traversés).
+local function underRoof(state: Active, origin: Vector3, height: number): boolean
+	local ignore: { Instance } = {}
+	if state.folder then
+		table.insert(ignore, state.folder)
+	end
+	local character = Players.LocalPlayer.Character
+	if character then
+		table.insert(ignore, character)
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	for _ = 1, 4 do
+		params.FilterDescendantsInstances = ignore
+		local hit = Workspace:Raycast(origin, Vector3.new(0, math.max(height, 1), 0), params)
+		if hit == nil then
+			return false
+		end
+		local part = hit.Instance
+		if part:IsA("BasePart") and part.Transparency >= 1 then
+			table.insert(ignore, part)
+		else
+			return true
+		end
+	end
+	return false
+end
+
+local function stepRain(state: Active)
+	local template = state.template
+	local folder = state.folder
+	local camera = Workspace.CurrentCamera
+	if template == nil or folder == nil or camera == nil then
+		return
+	end
+	local attrs = state.attrs
+	local phone = isPhone()
+	local size = math.max(num(attrs.RainCellSize, 60), 10)
+	local topY = num(attrs.RainTopY, 62)
+	local activeR = num(attrs.RainActiveRadius, 150)
+	local offR = math.max(num(attrs.RainOffRadius, 190), activeR)
+	local maxCells = math.floor(if phone then num(attrs.RainMaxCellsMobile, 9) else num(attrs.RainMaxCells, 16))
+	local scale = num(attrs.RainRateScaleMobile, 0.8)
+	local tilt = math.rad(num(attrs.RainTilt, 0))
+	local p = camera.CFrame.Position
+	local x0, z0 = math.floor(p.X / size), math.floor(p.Z / size)
+	local reach = math.ceil(activeR / size)
+	local candidates: { { key: string, cx: number, cz: number, d: number } } = {}
+	for ix = x0 - reach, x0 + reach do
+		for iz = z0 - reach, z0 + reach do
+			local cx, cz = (ix + 0.5) * size, (iz + 0.5) * size
+			local d = math.sqrt((cx - p.X) ^ 2 + (cz - p.Z) ^ 2)
+			if d <= activeR then
+				table.insert(candidates, { key = `{ix},{iz}`, cx = cx, cz = cz, d = d })
+			end
+		end
+	end
+	table.sort(candidates, function(a: { d: number }, b: { d: number }): boolean
+		return a.d < b.d
+	end)
+	local keep: { [string]: boolean } = {}
+	local count = 0
+	for _, c in candidates do
+		if count >= maxCells then
+			break
+		end
+		keep[c.key] = true
+		count += 1
+		if state.cells[c.key] == nil then
+			local part = template:Clone()
+			part.Anchored = true
+			part.CanCollide = false
+			part.CanQuery = false
+			part.CanTouch = false
+			part.Transparency = 1
+			part.CFrame = CFrame.new(c.cx, topY, c.cz) * CFrame.Angles(0, 0, tilt)
+			for _, child in part:GetDescendants() do
+				if child:IsA("ParticleEmitter") then
+					if phone and child:GetAttribute("Mobile") ~= true then
+						child:Destroy()
+					elseif phone then
+						child.Rate *= scale
+					end
+				end
+			end
+			setEmitters(part, state.rainOn)
+			part.Parent = folder
+			state.cells[c.key] = { part = part, cx = c.cx, cz = c.cz }
+		end
+	end
+	for key, cell in state.cells do
+		local d = math.sqrt((cell.cx - p.X) ^ 2 + (cell.cz - p.Z) ^ 2)
+		if not keep[key] and d > offR then
+			setEmitters(cell.part, false)
+			task.delay(CELL_LINGER, function()
+				cell.part:Destroy()
+			end)
+			state.cells[key] = nil
+		end
+	end
+	-- Émetteurs : seulement thème bien entré, caméra à ciel ouvert, pas d'ouverture de colis du joueur.
+	local want = state.weight > 0.5 and wanted == state.id and not revealing() and not underRoof(state, p, topY - p.Y)
+	if want ~= state.rainOn then
+		state.rainOn = want
+		for _, cell in state.cells do
+			setEmitters(cell.part, want)
+		end
+	end
+end
+
+------------------------------------------------------------------------------
+-- Entrée, sortie, tour
+------------------------------------------------------------------------------
+
+local function musicVolumeScale(): number
+	local attribute = if Music and type(Music.VolumeAttribute) == "string" then Music.VolumeAttribute else nil
+	local value = if attribute then Players.LocalPlayer:GetAttribute(attribute) else nil
+	return if type(value) == "number" then math.clamp(value, 0, 1) else 1
+end
+
+local function findMusic(name: any): Sound?
+	if type(name) ~= "string" or name == "" then
+		return nil
+	end
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local folder = if assets then assets:FindFirstChild("Music") else nil
+	local found = if folder then folder:FindFirstChild(name, true) else nil
+	return if found and found:IsA("Sound") then found else nil
+end
+
+local function enter(id: string): Active?
+	local model = fxModel(id)
+	if model == nil then
+		if not missing[id] then
+			missing[id] = true
+			warn(`[EventThemeController] décor du thème {id} introuvable (Assets/FX) : rien n'est joué`)
+		end
+		return nil
+	end
+	local attrs = model:GetAttributes()
+	local atm = Lighting:FindFirstChildOfClass("Atmosphere")
+	local cc = Lighting:FindFirstChildOfClass("ColorCorrectionEffect")
+	local state: Active = {
+		id = id,
+		model = model,
+		attrs = attrs,
+		orig = readOrig(atm, cc),
+		atm = atm,
+		cc = cc,
+		weight = 0,
+		k = 0,
+		folder = nil,
+		template = nil,
+		cells = {},
+		rainOn = false,
+		lastRain = 0,
+		sound = nil,
+		musicVolume = num(attrs.MusicVolume, 0.15),
+	}
+	local tintOnly = lowEnd()
+	if not tintOnly then
+		local cell = (if model:IsA("Model") then model.PrimaryPart else nil) or model:FindFirstChild("RainCell")
+		if cell and cell:IsA("BasePart") then
+			local folder = Instance.new("Folder")
+			folder.Name = "EventThemeRain"
+			folder.Parent = Workspace.CurrentCamera or Workspace
+			state.folder = folder
+			state.template = cell
+		end
+	end
+	local music = findMusic(attrs.MusicName)
+	if music then
+		local sound = music:Clone()
+		sound.Looped = true
+		sound.Volume = 0
+		sound.Parent = game:GetService("SoundService")
+		sound:Play()
+		state.sound = sound
+	end
+	return state
+end
+
+local function leave(state: Active)
+	write(state, state.orig) -- retour exact aux valeurs relues au démarrage
+	local folder = state.folder
+	if folder then
+		for _, cell in state.cells do
+			setEmitters(cell.part, false)
+		end
+		task.delay(CELL_LINGER, function()
+			folder:Destroy()
+		end)
+	end
+	local sound = state.sound
+	if sound then
+		sound:Stop()
+		sound:Destroy()
+	end
+end
+
+local function step(dt: number)
+	local state = active
+	if state == nil then
+		local id = wanted
+		if id == nil then
+			if loop then
+				loop:Disconnect()
+				loop = nil
+			end
+			return
+		end
+		state = enter(id)
+		active = state
+		if state == nil then
+			wanted = nil
+			return
+		end
+	end
+	local current = state :: Active
+	local fade = math.max(num(current.attrs.FadeTime, 2), 0.1)
+	local entering = wanted == current.id
+	current.weight = math.clamp(current.weight + (if entering then dt else -dt) / fade, 0, 1)
+	if not entering and current.weight <= 0 then
+		leave(current)
+		active = nil
+		return
+	end
+	local night = Workspace:GetAttribute("NightPhase") == NIGHT_PHASE
+	local targetK = math.clamp(num(current.attrs.Strength, 1), 0, 1) * (if night then num(current.attrs.NightFactor, 0.5) else 1)
+	current.k += (targetK - current.k) * math.clamp(dt / fade, 0, 1) -- la nuit change en douceur
+	if current.k == 0 then
+		current.k = targetK
+	end
+	local w = current.weight
+	local smooth = w * w * (3 - 2 * w)
+	local tint = cycleTint(current.attrs, os.clock())
+	write(current, EventThemeController.Blend(current.orig, current.attrs, smooth * current.k, tint))
+	local sound = current.sound
+	if sound then
+		sound.Volume = current.musicVolume * smooth * musicVolumeScale()
+	end
+	current.lastRain += dt
+	if current.lastRain >= RAIN_STEP then
+		current.lastRain = 0
+		local ok, err = pcall(stepRain :: any, current) -- :: any : ancien solveur (pcall à une valeur)
+		if not ok then
+			warn(`[EventThemeController] pluie : {err}`)
+		end
+	end
+end
+
+local function refresh()
+	local id: string? = nil
+	if on() then
+		local now = Workspace:GetServerTimeNow()
+		local ok, running = pcall(AdminAbuse.ReadTheme, Workspace, now)
+		local adminId = if ok and type(running) == "table" then running.Theme.Id else nil
+		local liveId = if LiveEvents then Workspace:GetAttribute(LiveEvents.IdAttribute) else nil
+		local liveEnds = if LiveEvents then Workspace:GetAttribute(LiveEvents.EndsAtAttribute) else nil
+		id = EventThemeController.Wanted(adminId, liveId, liveEnds, now, AdminAbuse.LiveEventThemes or {})
+		if id ~= nil and AdminAbuse.ThemeById[id] == nil then
+			id = nil
+		end
+	end
+	wanted = id
+	if (id ~= nil or active ~= nil) and loop == nil then
+		loop = RunService.Heartbeat:Connect(function(dt: number)
+			local ok, err = pcall(step :: any, dt) -- :: any : ancien solveur (pcall à une valeur)
+			if not ok then
+				warn(`[EventThemeController] {err}`)
+			end
+		end)
+	end
+end
+
+function EventThemeController.GetState(): { Theme: string?, Weight: number, Cells: number, RainOn: boolean }
+	local state = active
+	local cells = 0
+	if state then
+		for _ in state.cells do
+			cells += 1
+		end
+	end
+	return { Theme = if state then state.id else nil, Weight = if state then state.weight else 0, Cells = cells, RainOn = state ~= nil and state.rainOn }
+end
+
+function EventThemeController.Start()
+	if AdminAbuse == nil or type(AdminAbuse.ReadTheme) ~= "function" then
+		return
+	end
+	local names: { [string]: boolean } = {
+		[AdminAbuse.ThemeAttribute] = true,
+		[AdminAbuse.ThemeEndsAtAttribute] = true,
+	}
+	if LiveEvents then
+		names[LiveEvents.IdAttribute] = true
+		names[LiveEvents.EndsAtAttribute] = true
+	end
+	Workspace.AttributeChanged:Connect(function(name: string)
+		if names[name] then
+			refresh()
+		end
+	end)
+	-- Fin à l'heure sans changement d'attribut (serveur en retard d'un tour), interrupteur à chaud : relu chaque seconde.
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			refresh()
+		end
+	end)
+	refresh()
+end
+
+return EventThemeController

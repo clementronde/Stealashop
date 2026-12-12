@@ -78,6 +78,10 @@
 --                                      (texte long) : AdminAnnounceService.Command, filtré puis montré à TOUS les joueurs de
 --                                      TOUS les serveurs ; admins de Admin.UserIds seulement ; Features.AdminAnnounce / …Dev.
 --                                      Permise en PROD, toujours au journal, comme AdminAbuse
+--   MegaLuck, MegaLock, MegaForce,     L-797 (Clément 12/12, vidéos ; Features.AdminTargetBoosts / …Dev ; Config/AdminTarget) :
+--   GiveTitle                          pour la cible, AdminTargetService.Command (méga tirage de sa prochaine ouverture,
+--                                      verrou de sa boutique, vitrine PNJ cassée d'un coup, titre de la session) ; admins de
+--                                      Admin.UserIds seulement ; permises en PROD, toujours au journal, comme AdminAbuse
 --
 -- Crochets Studio : écouter des attributs du Workspace ne vaut qu'en Studio (en-têtes de ces services) ; les
 -- commandes qui en dépendent sont StudioOnly. Les ouvrir en ligne : une ligne par service, à décider.
@@ -299,6 +303,9 @@ local function prodAllows(commandId: string, text: string?): boolean
 	end
 	if commandId == "Announce" then
 		return true -- 11/12 : annonces des admins, AdminAnnounceService décide (interrupteur, admins de la liste)
+	end
+	if Admin.ById[commandId] ~= nil and Admin.ById[commandId].Section == "TargetBoost" then
+		return true -- L-797 (vidéos) : AdminTargetService décide (interrupteur, admins de la liste)
 	end
 	if PROD_ALLOWED[commandId] ~= true then
 		return false
@@ -1013,6 +1020,24 @@ handlers.AdminAbuse = function(call: Call): (boolean, string)
 	return service.Command(call.admin, nonEmpty(call.text), call.value, nonEmpty(call.text2))
 end
 
+-- L-797 (Clément, 12/12, vidéos) : MegaLuck, MegaLock, MegaForce et GiveTitle pour la cible, AdminTargetService, cherché à
+-- l'appel (absent d'un faux arbre de banc : commande refusée).
+local function targetBoost(commandId: string): Handler
+	return function(call: Call): (boolean, string)
+		local module = script.Parent:FindFirstChild("AdminTargetService")
+		local ok, service = pcall(function(): any
+			return if module ~= nil then (require :: any)(module) else nil
+		end)
+		if not ok or type(service) ~= "table" then
+			return false, "Target boosts unavailable."
+		end
+		return service.Command(call.admin, commandId, call.target, call.value, nonEmpty(call.text))
+	end
+end
+for _, id in { "MegaLuck", "MegaLock", "MegaForce", "GiveTitle" } do
+	handlers[id] = targetBoost(id)
+end
+
 -- 11/12 (annonces des admins) : AdminAnnounceService, cherché à l'appel (absent d'un faux arbre de banc : commande refusée).
 handlers.Announce = function(call: Call): (boolean, string)
 	local module = script.Parent:FindFirstChild("AdminAnnounceService")
@@ -1218,6 +1243,9 @@ function AdminService.Run(admin: Player, commandId: string, target: Player?, val
 	end
 	-- 11/12 (admin abuse) : chaque AdminAbuse va dans le journal, même sans AdminProdSafety (AdminLog_v1 en PROD réelle).
 	local logged = prodRules or commandId == "AdminAbuse" or commandId == "Announce" -- 11/12 : annonces aussi
+	if Admin.ById[commandId] ~= nil and Admin.ById[commandId].Section == "TargetBoost" then
+		logged = true -- L-797 : boosts d'un joueur ciblé, toujours au journal
+	end
 	if logged and env == "" then
 		env = envState()
 	end

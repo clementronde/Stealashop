@@ -26,6 +26,12 @@
 --   PlayerTitleService.Refresh(player)                      relit le groupe et republie (yield)
 --   PlayerTitleService.Republish(player)                    titres remis d'après le profil, sans relire le groupe (OG du
 --                                                           jour 2, Features.DailyJ2OGTitle, RewardService)
+--   PlayerTitleService.AdminGrant(player, titleId?) -> (ok, raison?)   L-797 (panneau admin, AdminTargetService ; derrière
+--                                                           Features.AdminTargetBoosts, vérifié par l'appelant) : titre de
+--                                                           Config/Titles donné pour la SESSION (jamais sauvegardé comme
+--                                                           possédé) et montré tout de suite ; nil = titres donnés retirés
+--                                                           et plus aucun titre montré. Raisons : « Off », « NotReady »,
+--                                                           « Unknown ». Sans appel, rien ne change.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -46,6 +52,7 @@ local PlayerTitleService = {}
 local enabled = false
 local owned: { [Player]: { string } } = {}
 local infos: { [Player]: Titles.Info } = {} -- ce que le serveur a lu du groupe, par joueur
+local granted: { [Player]: { string } } = {} -- L-797 : titres donnés par un admin pour la session (AdminGrant)
 
 local function log(message: string)
 	if IS_STUDIO then
@@ -144,6 +151,14 @@ local function compute(player: Player): { string }?
 	info.OG = data ~= nil and data.TitleOG == true
 	info.VIP = Titles.ById.VIP ~= nil and ownsVip(player)
 	local list = Titles.Owned(info)
+	local extra = granted[player] -- L-797 : titres donnés par un admin (session)
+	if extra ~= nil then
+		for _, id in extra do
+			if table.find(list, id) == nil then
+				table.insert(list, id)
+			end
+		end
+	end
 	owned[player] = list
 	publish(player)
 	return list
@@ -201,6 +216,36 @@ function PlayerTitleService.Equip(player: Player, titleId: string): boolean
 	return true
 end
 
+-- L-797 (voir l'en-tête) : titre donné par un admin pour la session, ou retiré (nil). Sans yield.
+function PlayerTitleService.AdminGrant(player: Player, titleId: string?): (boolean, string?)
+	if not enabled then
+		return false, "Off"
+	end
+	local data = DataService.Get(player)
+	if infos[player] == nil or data == nil then
+		return false, "NotReady"
+	end
+	if titleId == nil then
+		granted[player] = nil
+		data.Title = ""
+		compute(player)
+		log(`{player.Name} : titres donnés par un admin retirés, aucun titre montré`)
+		return true, nil
+	end
+	if Titles.ById[titleId] == nil then
+		return false, "Unknown"
+	end
+	local list = granted[player] or {}
+	granted[player] = list
+	if table.find(list, titleId) == nil then
+		table.insert(list, titleId)
+	end
+	data.Title = titleId
+	compute(player)
+	log(`{player.Name} : titre « {titleId} » donné par un admin (session)`)
+	return true, nil
+end
+
 function PlayerTitleService.Init()
 	enabled = LiveFeatures.On("PlayerTitles")
 	if not enabled then
@@ -216,6 +261,7 @@ function PlayerTitleService.Init()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		owned[player] = nil
 		infos[player] = nil
+		granted[player] = nil
 	end)
 end
 
