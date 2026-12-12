@@ -333,7 +333,7 @@ do
 	check("K2b un seul boost par effet", unique)
 	check("K3 raccourcis ×2 ×3 ×5", table.concat(cfg.Presets, ",") == "2,3,5")
 	check("K4 garde-fou : facteur de 0.1 à 100", cfg.MinFactor == 0.1 and cfg.MaxFactor == 100)
-	check("K4b durée de 0.5 à 1440 min, 15 par défaut", cfg.MinMinutes == 0.5 and cfg.MaxMinutes == 1440 and cfg.DefaultMinutes == 15)
+	check("K4b durée de 1 s (1/60 min) à 1440 min, 15 par défaut", near(cfg.MinMinutes, 1 / 60) and cfg.MaxMinutes == 1440 and cfg.DefaultMinutes == 15)
 	check("K5 StopId et StopOneId jamais un boost", cfg.StopId == "StopAll" and cfg.StopOneId == "Stop" and cfg.ById.StopAll == nil and cfg.ById.Stop == nil)
 	check("K5b format 2, formats 1 et 2 compris, même sujet", cfg.Version == 2 and table.concat(cfg.Versions, ",") == "1,2" and cfg.Topic == "AdminAbuse_v1")
 	local FT = cfg.FactorText
@@ -344,7 +344,7 @@ do
 	check("K7b facteur illisible : nil", PF("abc") == nil and PF("2..5") == nil and PF("-2") == nil and PF("") == nil and PF(nil) == nil and PF("1e5") == nil)
 	local PM = cfg.ParseMinutes
 	check("K8 durée tapée : 15, 2.5, 2,5, 90m, 2h, 1h30, 1h 30min, 24h", PM("15") == 15 and PM("2.5") == 2.5 and PM("2,5") == 2.5 and PM("90m") == 90 and PM("2h") == 120 and PM("1h30") == 90 and PM("1h 30min") == 90 and PM("24h") == 1440)
-	check("K8b durée en secondes : 45s = 0.75 min, 30 s = 0.5 min", near(PM("45s"), 0.75) and near(PM("30 s"), 0.5), PM("45s"))
+	check("K8b durée en secondes : 45s = 0.75 min, 30 s = 0.5 min, 1s, 1m30 = 1,5 min, 1h30 = 90", near(PM("45s"), 0.75) and near(PM("30 s"), 0.5) and near(PM("1s"), 1 / 60) and near(PM("1m30"), 1.5) and PM("1h30") == 90 and PM("90") == 90, PM("45s"))
 	check("K8c durée illisible : nil", PM("abc") == nil and PM("-5") == nil and PM("") == nil and PM("1e5") == nil and PM("5x") == nil and PM(nil) == nil)
 	local MT = cfg.MinutesText
 	check("K9 textes de durée : 30 s, 15 min, 2.5 min, 1 h 30, 24 h", MT(0.5) == "30 s" and MT(15) == "15 min" and MT(2.5) == "2.5 min" and MT(90) == "1 h 30" and MT(1440) == "24 h", MT(90))
@@ -381,8 +381,8 @@ do
 	check("V11b ×1.004 (×1 une fois arrondi) : refusé", V(startMessage(cfg, { Factor = 1.004 }), t) == nil)
 	check("V11c facteur gardé au centième (2.964 → 2.96)", (V(startMessage(cfg, { Factor = 2.964 }), t) or {}).Factor == 2.96)
 	check("V12 durée au-delà de 24 h : refusé", V(startMessage(cfg, { EndsAt = t + 1440 * 60 + 60 }), t) == nil)
-	check("V13 durée sous 30 s : refusé", V(startMessage(cfg, { EndsAt = t + 10 }), t) == nil)
-	check("V14 bornes de durée acceptées (30 s et 24 h)", V(startMessage(cfg, { EndsAt = t + 30 }), t) ~= nil and V(startMessage(cfg, { EndsAt = t + 86400 }), t) ~= nil)
+	check("V13 durée sous 1 s : refusé, 10 s accepté", V(startMessage(cfg, { EndsAt = t }), t) == nil and V(startMessage(cfg, { EndsAt = t + 10 }), t) ~= nil)
+	check("V14 bornes de durée acceptées (1 s et 24 h)", V(startMessage(cfg, { EndsAt = t + 1 }), t) ~= nil and V(startMessage(cfg, { EndsAt = t + 86400 }), t) ~= nil)
 	check("V15 début dans le futur (au-delà de ClockSkew) : refusé", V(startMessage(cfg, { StartsAt = t + cfg.ClockSkew + 5, EndsAt = t + cfg.ClockSkew + 605 }), t) == nil)
 	check("V16 début un peu en avance (dans ClockSkew) : accepté", V(startMessage(cfg, { StartsAt = t + 10, EndsAt = t + 610 }), t) ~= nil)
 	check("V17 boost déjà fini : refusé", V(startMessage(cfg, { StartsAt = t - 700, EndsAt = t - 100 }), t) == nil)
@@ -423,13 +423,13 @@ do
 	ok, msg = A.abuse.Command(adminA, "Luck", 101, "10")
 	check("C4b message des bornes du facteur", msg == "Multiplier must be ×0.1 to ×100, not ×1 (e.g. 2, 2.5, 0.5).", msg)
 	results = {}
-	for _, minutes in { "0", "0.4", "1441", "25h", "abc", "", "-5", "1e5", "10x" } do
+	for _, minutes in { "0", "0.01", "1441", "25h", "abc", "", "-5", "1e5", "10x" } do
 		table.insert(results, tostring((A.abuse.Command(adminA, "Luck", 3, minutes))))
 	end
 	table.insert(results, tostring((A.abuse.Command(adminA, "Luck", 3, nil))))
 	check("C5 durée hors bornes ou illisible : refusé", table.concat(results, ",") == "false,false,false,false,false,false,false,false,false,false", table.concat(results, ","))
 	ok, msg = A.abuse.Command(adminA, "Luck", 3, "abc")
-	check("C5b message des bornes de durée", msg == "Duration must be 30 s to 24 h (e.g. 15, 2.5, 90m, 2h, 1h30).", msg)
+	check("C5b message des bornes de durée", msg == "Duration must be 1 s to 24 h (e.g. 15, 90m, 2h, 1h30, 45s).", msg)
 	local okS, msgS = A.abuse.Command(adminA, cfg.StopOneId, nil, "Godmode")
 	local okS2 = A.abuse.Command(adminA, cfg.StopOneId, nil, nil)
 	check("C5c arrêt d'un boost inconnu ou absent : refusé", okS == false and msgS == M.UnknownBoost and okS2 == false)

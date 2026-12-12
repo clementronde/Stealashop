@@ -829,7 +829,7 @@ local function buildAbuseSection(gui: ScreenGui): Instance?
 	title("FactorTitle", "Multiplier (shortcuts, or type any)")
 	list("FactorList")
 	box("FactorBox", `Multiplier: any number {AdminAbuse.FactorText(AdminAbuse.MinFactor)} to {AdminAbuse.FactorText(AdminAbuse.MaxFactor)} (2.5, 0.5…)`)
-	box("MinutesBox", `Duration: {AdminAbuse.MinutesText(AdminAbuse.MinMinutes)} to {AdminAbuse.MinutesText(AdminAbuse.MaxMinutes)} (15, 2.5, 90m, 2h, 1h30 ; {AdminAbuse.DefaultMinutes} min if empty)`)
+	box("MinutesBox", `Duration: {AdminAbuse.MinutesText(AdminAbuse.MinMinutes)} to {AdminAbuse.MinutesText(AdminAbuse.MaxMinutes)} (15, 90m, 2h, 1h30, 45s ; {AdminAbuse.DefaultMinutes} min if empty)`)
 	button("LaunchAllButton", "GiveButton", "LAUNCH ON ALL SERVERS")
 	title("AbuseStatus", "")
 	order += 1 -- place de RunningList (buildRunningList)
