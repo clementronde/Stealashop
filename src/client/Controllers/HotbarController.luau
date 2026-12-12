@@ -206,6 +206,9 @@ local MAX_SLOTS = HotbarLayout.Size -- cases gardées (décision d'Ironix, vague
 
 local TOOL_ID_ATTRIBUTE = "ToolId" -- ToolService : l'outil de casse
 local BAT_ATTRIBUTE = "BatTool" -- ToolService : la batte
+-- L-824 (Features.TutorialSafe) : posé par ToolService sur le Player tant que la batte est retenue (tuto) ; sa case garde
+-- sa place dans la disposition mais se montre vide.
+local BAT_HIDDEN_ATTRIBUTE = "BatHidden"
 local TOOL_ICON_PREFIX = "TOOL_" -- « ICON_TOOL_Fists » (L-090)
 local BAT_ICON = "TOOL_Bat" -- « ICON_TOOL_Bat » (L-092 2a)
 -- Noms des cartes de UI_Inventory (InventoryController) : Item_<uid>, Tool_<Id>, Tool_Bat.
@@ -605,9 +608,10 @@ local function buildSlots(api: InventoryApi): { Slot }
 	stock = found
 	syncLayout(order, loaded)
 	local list: { Slot } = {}
+	local batHidden = localPlayer:GetAttribute(BAT_HIDDEN_ATTRIBUTE) == true -- L-824
 	for rank = 1, count do
 		local id = layout[rank]
-		local slot = if id ~= nil and id ~= HotbarLayout.Empty then stock[id] else nil
+		local slot = if id ~= nil and id ~= HotbarLayout.Empty and not (batHidden and id == HotbarLayout.Bat) then stock[id] else nil
 		table.insert(list, slot or emptySlot(rank))
 	end
 	return list
@@ -1357,6 +1361,7 @@ function HotbarController.Start()
 	api.SetCardDrag({ Press = onCardPress, Suppress = suppressed }) -- glisser une carte de UI_Inventory (vague 25)
 	localPlayer:GetAttributeChangedSignal(HotbarLayout.Attribute):Connect(queueRefresh)
 	localPlayer:GetAttributeChangedSignal(InventoryState.Attribute):Connect(queueRefresh)
+	localPlayer:GetAttributeChangedSignal(BAT_HIDDEN_ATTRIBUTE):Connect(queueRefresh) -- L-824
 	task.spawn(function()
 		-- Peut attendre que le serveur ait créé les remotes ; la disposition est envoyée ensuite.
 		net = require(Shared:WaitForChild("Net"):WaitForChild("Net") :: ModuleScript) :: any

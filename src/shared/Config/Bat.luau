@@ -67,7 +67,10 @@ local Bat = {
 		BoxKnockedDown = "You got hit! Your item fell to the ground.", -- V0 : au porteur frappé (usage 2)
 		TargetShielded = "Beginner shield: you can't knock their item down yet.", -- V0 : au frappeur (6.4)
 		TargetShieldedFree = "Beginner shield: you can't hit them yet.", -- a503, V0 : au frappeur, cible qui ne porte rien
+		UseTool = "Use your tool to break windows!", -- L-824 (Features.BatGlassHint), texte de Clément : batte sur une vitrine PNJ
 	},
+	-- L-824 (Features.BatGlassHint) : au plus un message UseTool toutes les GlassHintInterval s par joueur. V0 :
+	GlassHintInterval = 5,
 }
 
 export type Bat = typeof(Bat)

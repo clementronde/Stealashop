@@ -343,6 +343,7 @@ local SLOTS_ATTRIBUTE = "DisplaySlotsUnlocked" -- DisplayService
 local CARRYING_ATTRIBUTE = "Carrying" -- CarryService
 local TOOL_ID_ATTRIBUTE = "ToolId" -- ToolService : l'outil de casse
 local BAT_ATTRIBUTE = "BatTool" -- ToolService : la batte
+local BAT_HIDDEN_ATTRIBUTE = "BatHidden" -- L-824 (ToolService) : batte retenue pendant le tuto, pas de carte Tool_Bat
 local BOUNDS = "Bounds"
 local NPC_STORE_TAG = "NPCStore" -- contrat 2.1 (vitrines à casser, avec les parcelles PlayerPlot)
 local WINDOW_NAME = "Window" -- enfant obligatoire (10.4)
@@ -1132,6 +1133,9 @@ local function toolCards(): { ToolCard }
 				icon = TOOL_ICON_PREFIX .. def.Id,
 			})
 		end
+	end
+	if localPlayer:GetAttribute(BAT_HIDDEN_ATTRIBUTE) == true then
+		return list -- L-824
 	end
 	table.insert(list, {
 		key = BAT_KEY,
@@ -2344,7 +2348,7 @@ function InventoryController.Start()
 		readState()
 		refresh()
 	end)
-	for _, attribute in { OWNED_ATTRIBUTE, SLOTS_ATTRIBUTE } do
+	for _, attribute in { OWNED_ATTRIBUTE, SLOTS_ATTRIBUTE, BAT_HIDDEN_ATTRIBUTE } do
 		localPlayer:GetAttributeChangedSignal(attribute):Connect(refresh)
 	end
 	-- L-741 : titres possédés et titre montré (PlayerTitleService).

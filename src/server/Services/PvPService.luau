@@ -87,6 +87,9 @@
 -- d'immunité après un vol subi, plus d'anti-racket. Restent : 3 s d'immunité aux coups de batte
 -- (DEV-043, BatService) ; l'argent n'est jamais volé (ni Cash ni la caisse ne sont lus ou
 -- écrits ici) ; transfert sûr. Le bouclier débutant ne protège plus que le colis PNJ porté (BatService).
+-- L-824 (Clément, 12/12 ; Features.TutorialSafe / …Dev) : la boutique d'un joueur dans son tuto (TutorialService.IsActive)
+-- ne se braque pas : coups sur sa porte (canBeHit) et prises au présentoir ou au sol (shopRefusal) refusés, Notify
+-- « This player is still in the tutorial! » au voleur (au plus un par NOTICE_INTERVAL s). Le bot n'est jamais concerné.
 --
 -- Défense par le propriétaire (Cantin, 2026-11-12) : BatService.IsIntruder est remplacé ici : le
 -- propriétaire frappe à la batte tout autre joueur qui est dans le volume Bounds de SA boutique, même
@@ -522,6 +525,7 @@ local MESSAGES: { [string]: string } = {
 	-- Cantin 11/12 (ThiefHitByAnyone), V0 proposés, absents du doc :
 	DroppedThief = "You dropped the %s!", -- au voleur frappé par un autre que le propriétaire
 	DroppedVictim = "Your %s fell on the ground: grab it back!", -- au propriétaire
+	TutorialSafe = "This player is still in the tutorial!", -- L-824 (Features.TutorialSafe), V0 : voleur refusé
 }
 
 local IS_STUDIO = RunService:IsStudio()
@@ -896,6 +900,34 @@ local function releaseItem(plot: Model, victim: Player?, uid: string, thief: Pla
 	end
 end
 
+-- L-824 (Clément, 12/12 ; Features.TutorialSafe, ou TutorialSafeDev dans le jeu DEV, mêmes modules que L-605, relus à
+-- chaque appel) : `victim` (un vrai joueur ; le bot n'a pas de tuto) est dans son tuto (TutorialService.IsActive, require
+-- au premier besoin : tous les services sont chargés ; absent ou en erreur : pas protégé, la règle d'avant).
+local tutorialApi: any = nil
+local function tutorialSafe(victim: Player?): boolean
+	local features = markFeatures
+	if
+		victim == nil
+		or features == nil
+		or not (features.TutorialSafe == true or (features.TutorialSafeDev == true and markInDevGame))
+	then
+		return false
+	end
+	if tutorialApi == nil then
+		local module = script.Parent:FindFirstChild("TutorialService")
+		local ok, result = pcall(function(): any
+			return if module ~= nil then (require :: any)(module) else nil
+		end)
+		tutorialApi = if ok and type(result) == "table" and type(result.IsActive) == "function" then result else false
+	end
+	local api = tutorialApi
+	if api == false then
+		return false
+	end
+	local ok, active = pcall(api.IsActive, victim)
+	return ok and active == true
+end
+
 -- Remplace WindowService.CanBeHit (voir l'en-tête).
 local function canBeHit(player: Player, windowId: string): boolean
 	local plot = plotOfWindow(windowId)
@@ -910,6 +942,10 @@ local function canBeHit(player: Player, windowId: string): boolean
 			end
 		elseif not isBotPlot(plot) then
 			return false -- boutique libre
+		end
+		if tutorialSafe(victim) then
+			notice(player, "TutorialSafe", MESSAGES.TutorialSafe) -- L-824
+			return false
 		end
 		local left = banLeft(player, plot)
 		if left > 0 then
@@ -1684,6 +1720,9 @@ local function shopRefusal(player: Player, plot: Model): (string?, string?, stri
 	end
 	if thefts[player] or isCarrying(player) then
 		return "mains pleines", nil, nil
+	end
+	if tutorialSafe(victim) then
+		return "victime dans son tuto (L-824)", "TutorialSafe", MESSAGES.TutorialSafe
 	end
 	local left = banLeft(player, plot)
 	if left > 0 then
