@@ -266,6 +266,55 @@ local function onlineEvent(text: string?): boolean
 	return text ~= nil and ONLINE_EVENTS[text] == true and worldEventsOnline()
 end
 
+-- 13/12 (audit EV2, Features.AdminEventGuards / AdminEventGuardsDev) : le camion et le fourgon lancés par l'admin en ligne
+-- suivent les règles des départs automatiques (jamais ensemble, jamais de nuit ni pendant l'alerte) ; lu à chaque appel.
+local function eventGuardsOn(): boolean
+	local features = Features :: any
+	if features.AdminEventGuards == true then
+		return true
+	end
+	if features.AdminEventGuardsDev ~= true then
+		return false
+	end
+	local productIds = configModules().productIds
+	return productIds ~= nil and productIds.IsDev == true
+end
+local function vanActive(): boolean
+	local module = script.Parent:FindFirstChild("ArmoredVanService")
+	if module == nil or not module:IsA("ModuleScript") then
+		return false
+	end
+	local ok, api = pcall(require, module)
+	if not ok or type(api) ~= "table" or type((api :: any).IsActive) ~= "function" then
+		return false
+	end
+	local okActive, active = pcall((api :: any).IsActive)
+	return okActive and active == true
+end
+local function truckActive(): boolean
+	for _, truck in CollectionService:GetTagged("EventTruck") do
+		if truck:IsDescendantOf(Workspace) then
+			return true
+		end
+	end
+	return false
+end
+-- Message de refus d'un véhicule lancé par l'admin (event = "Truck" ou "Van"), nil si permis.
+local function vehicleRefusal(event: string): string?
+	if not eventGuardsOn() then
+		return nil
+	end
+	if NightCycleService.GetPhase() ~= "Day" then
+		return "Night or night alert: no vehicle now (wait for the day)."
+	end
+	if event == "Truck" and vanActive() then
+		return "The armored van is on the road: no truck now."
+	elseif event == "Van" and truckActive() then
+		return "A truck is in play: no armored van now."
+	end
+	return nil
+end
+
 -- Simulation de la PROD demandée sur ce serveur ? (attribut de ServerScriptService, lu à chaque appel)
 local function simulatedProd(): boolean
 	local ok, value = pcall(function(): any
@@ -986,11 +1035,19 @@ handlers.StartEvent = function(call: Call): (boolean, string)
 				return false, "A Fortune vault is in play: no truck now."
 			end
 		end
+		local refusal = vehicleRefusal("Truck")
+		if refusal ~= nil then
+			return false, refusal
+		end
 		setHook(TRUCK_HOOK, zone)
 		return true, `Truck sent to zone {zone}`
 	elseif event == "Van" then
 		if not Features.ArmoredVan then
 			return false, "Armored van is off (Features.ArmoredVan)."
+		end
+		local refusal = vehicleRefusal("Van")
+		if refusal ~= nil then
+			return false, refusal
 		end
 		setHook(VAN_HOOK, true) -- remplace le fourgon en jeu s'il y en a un
 		return true, "Armored van started"

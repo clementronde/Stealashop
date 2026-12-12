@@ -2797,6 +2797,13 @@ local Features = {
 	ArmoredVanSpawnFix = false,
 	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ArmoredVanSpawnFixDev = true,
+	-- Audit 13/12 (EV2, effet de bord de f3db0ddf) : le camion et le fourgon lancés par l'admin en ligne suivent les règles des
+	-- départs automatiques : pas de camion pendant le fourgon, pas de fourgon pendant un camion, aucun véhicule la nuit ni
+	-- pendant l'alerte ; le refus donne un message clair à l'admin. Éteint en PROD (décision C2) ; false = l'admin passe
+	-- outre, comme avant.
+	AdminEventGuards = false,
+	-- Audit 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AdminEventGuardsDev = true,
 }
 
 export type Features = typeof(Features)
