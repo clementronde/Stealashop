@@ -145,6 +145,38 @@ La liste qui fait foi est dans le code, dossier `src/shared/Contract/` (`Tags.lu
 - Une décision nouvelle se note dans le journal des décisions du doc partagé (section 15), pas seulement dans le chat. Si elle change ce qu'est le jeu (une règle, un système ajouté ou retiré, un interrupteur PROD), la section 0 « Le jeu aujourd'hui » se corrige dans le même tour.
 - Git : messages de commit en français, préfixés `Docs :`, `Modèle :`, `UI :` ou `Code :`. Ne jamais pousser sur `main` sans accord explicite (côté Clément, l'accord permanent ci-dessous en tient lieu pour le Chef de projet).
 
+## Principes de méthode (Cantin, 13/12 ; pour tous, sous-agents compris)
+
+La profondeur suit la difficulté réelle. Une petite tâche évidente se fait tout de suite, sans plan ni question. L'analyse grandit avec le risque : argent, sauvegardes, achats, PROD, économie.
+
+- **Comprendre avant de coder.**
+  - Lire le code touché et ce qui en dépend : appelants, remotes, `Contract/`, interrupteurs, bancs.
+  - Pour un bug, chercher la cause réelle avant de corriger.
+  - Vérifier qu'un système du projet ne fait pas déjà le travail.
+  - Les choix techniques courants se prennent seul : la V0 et les hypothèses sont dites dans le compte rendu.
+  - Une question seulement pour un vrai arbitrage : intention à deux lectures, valeur de jeu, coût, PROD.
+  - Une contradiction ou une conséquence importante se signale avant d'agir.
+- **Simple.**
+  - La solution la plus simple qui couvre toute la demande.
+  - Ni abstraction, ni paramètre, ni fonction « pour plus tard ».
+  - Réutiliser l'existant quand il convient.
+  - Un correctif qui en contredit un autre est un signal : chercher si simplifier la logique règle le problème pour de bon, puis le proposer, ou le faire si c'est la tâche.
+  - Penser au coût serveur, client, réseau et téléphone : travail par frame, remotes, instances.
+- **Ciblé.**
+  - Chaque ligne changée se justifie par la tâche.
+  - Garder le style et l'architecture en place ; ne pas « améliorer » le voisin.
+  - Retirer ce que ses propres changements rendent inutile, et rien d'autre.
+  - Un problème vu hors du périmètre se signale à part.
+  - Ne jamais toucher un fichier en cours chez un autre agent ou chez Clément.
+- **Vérifiable.**
+  - Pour une tâche complexe, écrire les critères de réussite avant de coder.
+  - Bug : le reproduire (banc, log ou Play), trouver la cause, corriger, puis vérifier.
+  - Changement important : lancer les bancs des systèmes voisins et regarder le coût.
+  - Un banc calcule ses attentes sans la formule qu'il teste : jamais de recalcul tautologique.
+  - Le compte rendu sépare ce qui est vérifié automatiquement, ce qui reste supposé et ce que Cantin doit jouer.
+  - Ressenti et gameplay : le Play de Cantin fait foi ; les logs servent seulement à lever un doute précis.
+- **Sous-agents.** Ils reçoivent ce fichier : leur brief n'en recopie rien. Il donne seulement le but, les fichiers permis et interdits, les critères de réussite et le format du rapport.
+
 ## Organisation des sessions de Clément (depuis le 05/12/2026)
 
 Valable pour les sessions Claude de Clément (`git config user.name` = `Clement`). Ironix garde sa propre façon de faire. Elle remplace celle du 25/11 (sept chefs permanents), qui faisait monter chaque conversation à 500 000 jetons et plus.
