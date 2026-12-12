@@ -1,42 +1,48 @@
--- MAP-033 : MOTEUR COMMUN des scripts map033_z1 a z6 (option B de Clement, 12/12 : zones 150, 300, 300, 330, 360, 390).
+-- MAP-033 : MOTEUR COMMUN des scripts map033_z1 a z6 (option B de Clement, 12/12 : zones 150, 300, 300, 330, 360, 390). v2 « COUPE DE BANDE ».
 -- Script autonome genere par map033_build.py a partir de map033_engine.luau (gabarit : ne pas le coller tel quel dans Studio).
 --
 -- PRINCIPE (une zone, dans le DEV, jamais la PROD, Edit sans Play) :
---   La zone garde son entree (ZoneGate_n) ou elle est ; elle se raccourcit de R = L - TARGET studs, en deux endroits : avant le bloc des magasins
---   (retrait wE) et apres (retrait wX), tels que les vitrines tombent au milieu EXACT de la zone neuve : wE = (cx - B0) - TARGET/2, wX = (B1 - cx) - TARGET/2
---   (cx = centre x des deux vitrines, mesure ; B0 et B1 = ZoneGate de la zone et de la suivante, ou fin du sol pour la zone 6).
---   Rien n'est supprime ni deforme dans les « grappes » : on regroupe. Le sol VIDE entre les grappes se resserre (retrait proportionnel a la place libre,
---   jamais sous GAPMIN studs de vide entre deux grappes). Les pieces longues et simples (sol, trottoirs, murs pleins : Part bloc, axe aligne, >= 14 studs)
---   se raccourcissent a cet endroit ; tout le reste glisse d'un bloc, sans deformation.
---   Ce qui est classe : store (modele NPCStore/STORE_ : glisse de wE, intact) ; rigid (pieces ou modeles : glissent d'un bloc avec leur grappe) ;
---   cont (Part droite >= 14 studs, sans Decal ni SurfaceGui : etiree/raccourcie) ; mark (petite piece plate de marquage : glisse, eclaircie si deux se chevauchent) ;
---   soft (decor de fond : falaises, skyline, ciel... : glisse d'apres son centre, hors des grappes) ; point (reperes : NightPatrol, TruckSpawn, Witness*,
---   Trajets, PNJ ; glissent d'apres leur centre) ; fix0 / fixR (entree et fin de la zone : transition, portique... : ne se raccourcissent pas).
---   Les magasins gardent leur salle, leurs enfants, tags et attributs (PivotTo d'un bloc). Les ZoneGate, NightPatrol_Zn_A/B, NightWall, murs invisibles,
---   fin de map et les zones suivantes : map033_translation_suite.luau (apres les 5 scripts de zone).
+--   La zone garde son entree (ZoneGate_n) ou elle est ; elle se raccourcit de R = L - TARGET studs par la COUPE DE BANDES en x, loin des magasins :
+--   wE studs avant le bloc des magasins et wX apres, tels que les vitrines tombent au milieu EXACT de la zone neuve :
+--     wE = (cx - B0) - TARGET/2, wX = (B1 - cx) - TARGET/2 (cx = centre x des deux vitrines, mesure ; B0 et B1 = ZoneGate de la zone et de la suivante, ou fin du sol).
+--   Pour chaque cote le script CHOISIT 1, 2 ou 3 bandes (largeur totale = le retrait) la ou il y a le moins de decor a perdre, entre les grappes :
+--   cout d'une bande = nombre de pieces du decor non contractuel qui touche la bande (plus GAPMIN/2 de chaque cote, pour que ce qui reste
+--   ne se touche pas apres la fermeture) ; les repères (les LANDMARKS plus gros decors de la zone) coutent 50 fois plus : on les garde.
+--   Tout ce qui touche une bande est RETIRE en entier (la sauvegarde avant_z<n> garde tout, on le retrouve par RESTAURER) :
+--   arbres, bancs, caisses, lampadaires, rochers, petites facades et maisons (groupes de pieces qui se touchent, 60 studs au plus).
+--   Les sols et pieces longues qui traversent la bande (Part droite : sol, trottoirs, marquages longs, murs tres longs) sont COUPES et se recollent
+--   sans trou ; le reste glisse d'un bloc vers l'entree de la zone. Fonds (falaises, skyline, ciel) et reperes (NightPatrol, TruckSpawn, PNJ...) glissent d'apres
+--   leur centre sans etre retires. JAMAIS touches : magasins (STORE_*, tag NPCStore), ZoneGate, NightPatrol, TruckSpawn, FortuneVaultSpawn, PlayerPlot, fin de map,
+--   PNJ (modeles a Humanoid), tout objet qui chevauche le bloc des magasins ou l'entree/la fin fixes de la zone (ils glissent d'un bloc).
+--   Les ZoneGate, NightPatrol_Zn_A/B, murs invisibles et les zones suivantes : map033_translation_suite.luau (apres les scripts de zone).
 -- DRY_RUN = true par defaut : rien n'est ecrit (ni sauvegarde). Sauvegarde : ServerStorage/MapBackups/2026-12-12_MAP033_avant_z<n> (tags retires du clone, notes
 -- dans l'attribut Map033_Tags). Retour : MODE = "RESTAURER". Attribut Map033_Z<n> sur la zone contre le double passage.
 -- Jamais de Lighting, de Script, de Highlight, ni les 4 dossiers d'Ironix, ni les _BENCH_*.
 -- ZONE 6 (Grece) : cible 390 studs. Genere par map033_build.py : ne pas modifier ici.
-local CFG = { ZONE = 6, TARGET = 390, GAPMIN = 10, LANES = 1, CONT_TALL = 40, FIXED_ENTRY = { "Transition" }, FIXED_EXIT = { "Fond" }, SOFT = { "Skyline" }, SPLIT = {  } }
+local CFG = { ZONE = 6, TARGET = 390, GAPMIN = 10, FIXED_ENTRY = { "Transition" }, FIXED_EXIT = { "Fond" }, SOFT = { "Skyline" }, SPLIT = {  } }
 
 local DRY_RUN = true
 local MODE = "APPLIQUER"            -- "APPLIQUER" | "RESTAURER"
-local ALLOW_SHORTFALL = false       -- true : ecrire meme si la longueur atteinte depasse la cible (place libre insuffisante)
 local ALLOW_TEARS = false           -- true : ecrire meme s'il reste des pieces voisines qui glissent differemment
 local ALLOW_NEW_OVERLAPS = false    -- true : ecrire meme avec des chevauchements nouveaux
+local ALLOW_LANDMARK_LOSS = false  -- true : ecrire meme si un grand repere est retire
+local ALLOW_HEAVY = false           -- true : ecrire meme si plus de MAX_REMOVED_FRAC des pieces du decor sont retirees
+local MAX_REMOVED_FRAC = CFG.MAX_REMOVED_FRAC or 0.45
 local DEV_PLACE_ID = 131580149465482
 local DATE = "2026-12-12"
 local MAX_LIST = 40
 
 local N = CFG.ZONE
 local TARGET = CFG.TARGET
-local GAPMIN = CFG.GAPMIN or 10
-local LANES = CFG.LANES or 1
-local LANE_Z = CFG.LANE_Z or 64
+local GAPMIN = CFG.GAPMIN or 10          -- vide mini entre deux decors voisins apres la fermeture d'une bande (m = GAPMIN / 2 de chaque cote)
 local ATOMIC_MAX = CFG.ATOMIC_MAX or 80
 local CONT_MIN = CFG.CONT_MIN or 14
-local CONT_TALL = CFG.CONT_TALL or 40   -- longueur mini d'une piece HAUTE (> 4 studs) etiree ; le sol et les trottoirs bas : CONT_MIN
+local CONT_TALL = CFG.CONT_TALL or 120   -- longueur mini d'une piece HAUTE (mur) coupee et recollee ; en dessous, un mur haut est un decor retirable
+local STRUCT_MAX = CFG.STRUCT_MAX or 60  -- taille mini max d'un groupe de pieces qui se touchent (une maison, un decor) : retire en entier
+local BAND_MAX_N = CFG.BAND_MAX_N or 3   -- nombre maximal de bandes par cote
+local MIN_SEP = CFG.MIN_SEP or 20        -- studs mini entre deux bandes
+local APRON = CFG.APRON or 12            -- distance mini entre une bande et le bloc des magasins
+local LANDMARKS = CFG.LANDMARKS or 8
 local FIXED_WINDOW = CFG.FIXED_WINDOW or 150
 local FRONT_CLEAR = 12
 local RAYS_NX, RAYS_NY = 21, 15
@@ -68,106 +74,64 @@ local BK_NAME = ("%s_MAP033_avant_z%d"):format(DATE, N)
 -- PURE-BEGIN
 local function ovl(a0, a1, b0, b1) return math.min(a1, b1) - math.max(a0, b0) end
 
--- intervalles {x0,x1,...} -> liste triee fusionnee (ecart <= tol)
-local function mergeIntervals(list, tol)
-	table.sort(list, function(a, b) return a[1] < b[1] end)
-	local res = {}
-	for _, it in list do
-		local last = res[#res]
-		if last and it[1] <= last[2] + tol then
-			if it[2] > last[2] then last[2] = it[2] end
-		else
-			res[#res + 1] = { it[1], it[2] }
+-- cout d'une fenetre [wa, wb] : somme des poids des decors qui la touchent ; un decor « keep » (contrat, magasins, fixes) = interdit (1e12)
+local function windowCost(units, wa, wb)
+	local c = 0
+	for _, u in units do
+		if u.xb > wa and u.xa < wb then
+			if u.keep then return 1e12 end
+			c += u.w
 		end
 	end
-	return res
+	return c
 end
 
--- clusters d'une voie : seeds (avant, bloc, apres) + intervalles rigides. Retourne un « plan de voie » sans retrait encore :
--- { cl = {{x0,x1}}, iF, iB, iK (indices des clusters avant, bloc, apres), gapsE = {{g0,g1,i}}, gapsX = {...}, capE, capX }
-local function laneClusters(rigid, entryStart, exitEnd, bx0, bx1, gapMin)
-	local list = {}
-	for _, it in rigid do list[#list + 1] = { it[1], it[2] } end
-	list[#list + 1] = { -1e9, entryStart }
-	list[#list + 1] = { bx0, bx1 }
-	list[#list + 1] = { exitEnd, 1e9 }
-	local cl = mergeIntervals(list, 0.3)
-	local iF, iK, iB
-	for i, c in cl do
-		if c[1] <= entryStart and c[2] >= entryStart and not iF then iF = i end
-		if c[1] <= bx0 + 1e-6 and c[2] >= bx1 - 1e-6 and not iK then iK = i end
-		if c[1] <= exitEnd and c[2] >= exitEnd and not iB then iB = i end
-	end
-	local P = { cl = cl, iF = iF, iK = iK, iB = iB, gapsE = {}, gapsX = {}, capE = 0, capX = 0 }
-	for i = iF, iK - 1 do
-		local g = { cl[i][2], cl[i + 1][1], i }
-		g.rem = math.max(0, (g[2] - g[1]) - gapMin)
-		P.gapsE[#P.gapsE + 1] = g
-		P.capE += g.rem
-	end
-	for i = iK, iB - 1 do
-		local g = { cl[i][2], cl[i + 1][1], i }
-		g.rem = math.max(0, (g[2] - g[1]) - gapMin)
-		P.gapsX[#P.gapsX + 1] = g
-		P.capX += g.rem
-	end
-	return P
-end
-
--- retraits (a = entree, b = sortie) avec a - b = delta (delta = wE - wX), a <= min(wE, capE), b <= min(wX, capX), a,b >= 0
-local function solveRemoval(wE, wX, capE, capX)
-	local delta = wE - wX
-	local bmax = math.min(wX, capX, math.min(wE, capE) - delta)
-	local bmin = math.max(0, -delta)
-	if bmax < bmin - 1e-9 then return nil end
-	local b = bmax
-	return b + delta, b
-end
-
--- fonction W d'une voie : retrait a (entree) et b (sortie) repartis au prorata de la place libre de chaque vide
-local function buildWarp(P, a, b)
-	local off = {}
-	local cum = 0
-	for i = 1, #P.cl do off[i] = 0 end
-	local function alloc(gaps, r, cap)
-		for _, g in gaps do
-			local share = cap > 0 and r * g.rem / cap or 0
-			g.r = share
+-- choisit 1 a nMax bandes de largeur totale `width`, fenetres [a - m, b + m] dans [lo, hi], separees d'au moins minSep ; cout minimal
+local function chooseBands(units, lo, hi, width, m, minSep, nMax)
+	if width <= 1e-9 then return { n = 0, bands = {}, cost = 0 } end
+	local best
+	for n = 1, nMax do
+		local wi = width / n
+		local chosen, total, ok = {}, 0, true
+		for _ = 1, n do
+			local bestA, bestC
+			local a = lo + m
+			while a + wi + m <= hi + 1e-9 do
+				local wa, wb = a - m, a + wi + m
+				local clash = false
+				for _, c in chosen do
+					if wa < c.b + m + minSep and wb > c.a - m - minSep then clash = true break end
+				end
+				if not clash then
+					local c = windowCost(units, wa, wb)
+					if not bestC or c < bestC - 1e-9 then bestA, bestC = a, c end
+				end
+				a += 1
+			end
+			if not bestA or bestC >= 1e11 then ok = false break end
+			chosen[#chosen + 1] = { a = bestA, b = bestA + wi, cost = bestC }
+			total += bestC
 		end
+		if ok and (not best or total < best.cost - 1e-9) then best = { n = n, bands = chosen, cost = total } end
 	end
-	alloc(P.gapsE, a, P.capE)
-	alloc(P.gapsX, b, P.capX)
-	local byGap = {}
-	for _, g in P.gapsE do byGap[g[3]] = g.r end
-	for _, g in P.gapsX do byGap[g[3]] = g.r end
-	for i = 2, #P.cl do
-		cum += byGap[i - 1] or 0
-		off[i] = -cum
-	end
-	local knots = {}
-	for i, c in P.cl do
-		knots[#knots + 1] = { c[1], c[1] + off[i] }
-		knots[#knots + 1] = { c[2], c[2] + off[i] }
-	end
-	local function W(x)
-		if x <= knots[1][1] then return x + off[1] end
-		local last = knots[#knots]
-		if x >= last[1] then return x + off[#P.cl] end
-		-- recherche binaire du segment
-		local lo, hi = 1, #knots
-		while hi - lo > 1 do
-			local mid = (lo + hi) // 2
-			if knots[mid][1] <= x then lo = mid else hi = mid end
+	return best
+end
+
+-- W(x) : x apres suppression des bandes (triees) ; une piece entierement dans une bande s'effondre sur son bord
+local function makeW(bands)
+	return function(x)
+		local s = 0
+		for _, b in bands do
+			if x >= b.b then s += b.b - b.a elseif x > b.a then s += x - b.a end
 		end
-		local k0, k1 = knots[lo], knots[hi]
-		if k1[1] - k0[1] < 1e-9 then return k1[2] end
-		return k0[2] + (x - k0[1]) * (k1[2] - k0[2]) / (k1[1] - k0[1])
+		return x - s
 	end
-	local function offAt(x)
-		for i, c in P.cl do if x >= c[1] - 1e-6 and x <= c[2] + 1e-6 then return off[i] end end
-		return W(x) - x
-	end
-	return { W = W, off = off, offAt = offAt, knots = knots }
+end
+-- somme des largeurs des bandes qui finissent avant x
+local function cutBefore(bands, x)
+	local s = 0
+	for _, b in bands do if b.b <= x + 1e-9 then s += b.b - b.a end end
+	return s
 end
 -- PURE-END
 
@@ -342,39 +306,57 @@ local wX = (B1 - cx) - TARGET / 2
 note(("   vitrines au centre x %s ; milieu actuel de la zone %s (ecart %+.2f) ; retrait necessaire : %s avant les magasins, %s apres (total %s)."):format(f2(cx), f2((B0 + B1) / 2), cx - (B0 + B1) / 2, f2(wE), f2(wX), f2(wE + wX)))
 if wE < 0 or wX < 0 then note("ARRET : un retrait est negatif : la cible est trop longue pour cette zone decentree. Rien n'a ete touche."); return fin() end
 
+
 -- ---------------------------------------------------------------- 3. classement des pieces en unites
-local units = {}
-local entryStart, exitEnd = B0, B1
-local kinds = { store = 0, rigid = 0, cont = 0, mark = 0, soft = 0, point = 0, fix0 = 0, fixR = 0 }
+local CONTRACT_TAGS = { "NPCStore", "PlayerPlot", "ZoneGate", "NightWall", "NightPatrol", "TruckSpawn", "FortuneVaultSpawn", "SafeZone", "Treadmill", "WeaponShop", "AuraShop", "RobuxShop", "PawnShop" }
+local function contractTagged(i)
+	for _, t in CONTRACT_TAGS do if Tags:HasTag(i, t) then return true end end
+	return false
+end
 local function hasTag(i)
 	for _, t in PROT_TAGS do if Tags:HasTag(i, t) then return true end end
 	return false
 end
-local function addUnit(inst, kind)
-	local e = ext(inst)
-	if not e then return end
-	local u = { inst = inst, kind = kind, e = e, cz = (e[5] + e[6]) / 2, cxu = (e[1] + e[2]) / 2 }
-	if inst:IsA("BasePart") then u.parts = { inst } else
+local units = {}
+local kinds = { store = 0, rigid = 0, cont = 0, soft = 0, point = 0, fix0 = 0, fixR = 0 }
+local entryStart, exitEnd = B0, B1
+local function addUnit(inst, kind, partsList)
+	local e
+	if partsList then
+		for _, p in partsList do
+			local b = box[p]
+			if not e then e = { b[1], b[2], b[3], b[4], b[5], b[6] }
+			else
+				e[1] = math.min(e[1], b[1]); e[2] = math.max(e[2], b[2]); e[3] = math.min(e[3], b[3])
+				e[4] = math.max(e[4], b[4]); e[5] = math.min(e[5], b[5]); e[6] = math.max(e[6], b[6])
+			end
+		end
+	else
+		e = ext(inst)
+	end
+	if not e then return nil end
+	local u = { inst = inst, kind = kind, e = e, xa = e[1], xb = e[2], cxu = (e[1] + e[2]) / 2 }
+	if partsList then u.parts = partsList
+	elseif inst:IsA("BasePart") then u.parts = { inst }
+	else
 		u.parts = {}
 		for _, d in inst:GetDescendants() do if d:IsA("BasePart") then u.parts[#u.parts + 1] = d end end
 	end
-	if LANES == 3 then u.lane = (u.cz > LANE_Z and 2) or (u.cz < -LANE_Z and 3) or 1 else u.lane = 1 end
+	u.w = math.max(1, #u.parts)
 	units[#units + 1] = u
 	kinds[kind] += 1
 	return u
 end
-local function flatSmall(p, e)
-	return (e[4] - e[3]) <= 0.8 and (e[2] - e[1]) < CONT_MIN
-end
 local function isContPart(p, e)
 	if p.ClassName ~= "Part" or p.Shape ~= Enum.PartType.Block then return false end
 	if not axisX(p) then return false end
-	local len = e[2] - e[1]
-	if len < CONT_MIN then return false end
-	if len < CONT_TALL and e[4] > 4 then return false end   -- un mur ou une maison de moins de CONT_TALL studs reste entier
 	if #Tags:GetTags(p) > 0 then return false end
 	for _, c in p:GetChildren() do if c:IsA("SurfaceGui") or c:IsA("Decal") then return false end end
-	return true
+	local len, th = e[2] - e[1], e[4] - e[3]
+	if len >= CONT_TALL then return true end                                  -- mur tres long : coupe et recolle
+	if e[4] <= 4 and th <= 3 and len >= CONT_MIN then return true end        -- sol, trottoir, bordure basse
+	if th <= 0.8 and e[4] <= 1.5 and len >= CONT_MIN then return true end    -- marquage long, dalle mince
+	return false
 end
 -- reperes et PNJ : chaque piece (ou chaque modele a Humanoid) est un point qui glisse d'apres son centre
 local function visitPoint(c)
@@ -383,6 +365,7 @@ local function visitPoint(c)
 	if c:IsA("Model") and c:FindFirstChildWhichIsA("Humanoid", true) then addUnit(c, "point"); return end
 	for _, d in c:GetChildren() do visitPoint(d) end
 end
+local loose = {}
 local function visit(inst, mode)
 	if inst:IsA("BasePart") then
 		local e = ext(inst)
@@ -391,8 +374,7 @@ local function visit(inst, mode)
 		if mode == "soft" then addUnit(inst, "soft"); return end
 		if mode == "fix0" or mode == "fixR" then addUnit(inst, mode); return end
 		if isContPart(inst, e) then addUnit(inst, "cont"); return end
-		if flatSmall(inst, e) then addUnit(inst, "mark"); return end
-		addUnit(inst, "rigid")
+		loose[#loose + 1] = inst
 		return
 	end
 	if not isCont(inst) then return end
@@ -420,115 +402,187 @@ local function visit(inst, mode)
 	for _, c in inst:GetChildren() do visit(c, mode) end
 end
 for _, c in zf:GetChildren() do visit(c, nil) end
--- fixe : etendue qui borne les plages de travail
-for _, u in units do
-	if u.kind == "fix0" then entryStart = math.max(entryStart, u.e[2]) end
-	if u.kind == "fixR" then exitEnd = math.min(exitEnd, u.e[1]) end
-end
-if entryStart >= Sx0 - 1 then note(("   ATTENTION : l'entree fixe (x %s) touche le bloc des magasins (x %s) : retrait avant les magasins impossible."):format(f1(entryStart), f1(Sx0))) end
-if exitEnd <= Sx1 + 1 then note(("   ATTENTION : la fin fixe (x %s) touche le bloc des magasins (x %s) : retrait apres les magasins impossible."):format(f1(exitEnd), f1(Sx1))) end
-note(("3. unites : %d magasins, %d rigides, %d pieces longues etirables, %d marquages, %d decors de fond, %d reperes/PNJ, %d fixes a l'entree, %d fixes a la fin ; plage de travail x %s a %s (magasins x %s a %s)."):format(
-	kinds.store, kinds.rigid, kinds.cont, kinds.mark, kinds.soft, kinds.point, kinds.fix0, kinds.fixR, f1(entryStart), f1(exitEnd), f1(Sx0), f1(Sx1)))
 
--- ---------------------------------------------------------------- 4. voies, grappes, vides
-local laneCount = LANES == 3 and 3 or 1
-local laneName = { "rue", "nord", "sud" }
-local lanePlan = {}
-local capE, capX = math.huge, math.huge
-for ln = 1, laneCount do
-	local rig = {}
-	for _, u in units do
-		if u.kind == "rigid" and u.lane == ln then rig[#rig + 1] = { u.e[1], u.e[2], u } end
-	end
-	local P = laneClusters(rig, entryStart, exitEnd, Sx0, Sx1, GAPMIN)
-	P.ln = ln
-	lanePlan[ln] = P
-	capE = math.min(capE, P.capE); capX = math.min(capX, P.capX)
-	local biggest = {}
-	for i, c in P.cl do if i ~= P.iF and i ~= P.iB then biggest[#biggest + 1] = c end end
-	table.sort(biggest, function(a, b) return (a[2] - a[1]) > (b[2] - b[1]) end)
-	local bl = {}
-	for k = 1, math.min(4, #biggest) do bl[#bl + 1] = ("%s..%s"):format(f1(biggest[k][1]), f1(biggest[k][2])) end
-	note(("   voie %s : %d unites rigides en %d grappes ; place libre avant les magasins %s (sur %d vides), apres %s (sur %d vides) [vide min conserve %s] ; plus grandes grappes : %s"):format(
-		laneName[ln], #rig, #P.cl - 3, f1(P.capE), #P.gapsE, f1(P.capX), #P.gapsX, f1(GAPMIN), table.concat(bl, " ; ")))
-	if P.iF == P.iK then note(("      voie %s : la grappe de l'entree touche le bloc des magasins : AUCUNE place avant."):format(laneName[ln])) end
-	if P.iK == P.iB then note(("      voie %s : le bloc des magasins touche la grappe de la fin : AUCUNE place apres."):format(laneName[ln])) end
-end
-local a, b = solveRemoval(wE, wX, capE, capX)
-local shortfall = false
-if not a then
-	note(("   ECHEC : place libre insuffisante (avant %s, apres %s) pour garder les vitrines au milieu avec un retrait de %s / %s."):format(f1(capE), f1(capX), f1(wE), f1(wX)))
-	a, b = 0, 0
-end
-local Lnew = L - a - b
-if Lnew > TARGET + 0.5 then shortfall = true end
-note(("4. retrait possible : %s avant les magasins (voulu %s), %s apres (voulu %s) -> longueur atteinte %s pour une cible de %d%s."):format(
-	f2(a), f2(wE), f2(b), f2(wX), f2(Lnew), TARGET, shortfall and (" : MANQUE %s studs (place libre insuffisante)"):format(f1(Lnew - TARGET)) or " : cible atteinte"))
-local warps = {}
-for ln = 1, laneCount do warps[ln] = buildWarp(lanePlan[ln], a, b) end
-local function laneOfZ(z)
-	if LANES ~= 3 then return 1 end
-	return (z > LANE_Z and 2) or (z < -LANE_Z and 3) or 1
-end
-
--- ---------------------------------------------------------------- 5. plan : nouvelles boites
-local shiftOf, resizeOf, dead = {}, {}, {}
-local contStats = { resized = 0, collapsed = 0, deformed = {} }
-local function Wl(ln, x) return warps[ln].W(x) end
-for _, u in units do
-	local k = u.kind
-	local s
-	if k == "store" then s = -a
-	elseif k == "fix0" then s = 0
-	elseif k == "fixR" then s = -(a + b)
-	elseif k == "rigid" then s = warps[u.lane].offAt(u.cxu)
-	elseif k == "soft" or k == "point" or k == "mark" then s = Wl(u.lane, u.cxu) - u.cxu
-	end
-	if k == "cont" then
-		local p = u.inst
-		local e = u.e
-		local ln = laneOfZ(u.cz)
-		local nx0, nx1 = Wl(ln, e[1]), Wl(ln, e[2])
-		local ol, nl = e[2] - e[1], nx1 - nx0
-		if nl < 0.05 then
-			dead[p] = true; contStats.collapsed += 1
-		elseif math.abs(nx0 - e[1]) > 0.001 or math.abs(nx1 - e[2]) > 0.001 then
-			resizeOf[p] = { nx0, nx1 }; contStats.resized += 1
-			if nl < 0.25 * ol then contStats.deformed[#contStats.deformed + 1] = ("%s (%s -> %s)"):format(pathOf(p), f1(ol), f1(nl)) end
+-- pieces isolees : groupes de pieces qui se touchent (une maison, un decor), 60 studs au plus
+do
+	local par, gx0, gx1, gz0, gz1 = {}, {}, {}, {}, {}
+	local function find(i) while par[i] ~= i do par[i] = par[par[i]]; i = par[i] end return i end
+	local grid = {}
+	for i, p in loose do
+		par[i] = i
+		local b = box[p]
+		gx0[i], gx1[i], gz0[i], gz1[i] = b[1], b[2], b[5], b[6]
+		for cx2 = math.floor((b[1] - TOUCH) / CELL), math.floor((b[2] + TOUCH) / CELL) do
+			for cz2 = math.floor((b[5] - TOUCH) / CELL), math.floor((b[6] + TOUCH) / CELL) do
+				local key = cx2 * 100003 + cz2
+				local c = grid[key]
+				if not c then c = {}; grid[key] = c end
+				c[#c + 1] = i
+			end
 		end
-		u.s = 0
-	else
-		u.s = s
-		for _, p in u.parts do shiftOf[p] = s end
+	end
+	for i, p in loose do
+		local b = box[p]
+		local seen = {}
+		for cx2 = math.floor((b[1] - TOUCH) / CELL), math.floor((b[2] + TOUCH) / CELL) do
+			for cz2 = math.floor((b[5] - TOUCH) / CELL), math.floor((b[6] + TOUCH) / CELL) do
+				for _, j in grid[cx2 * 100003 + cz2] or {} do
+					if j > i and not seen[j] then
+						seen[j] = true
+						local bj = box[loose[j]]
+						if ovl(b[1], b[2], bj[1], bj[2]) >= -TOUCH and ovl(b[3], b[4], bj[3], bj[4]) >= -TOUCH and ovl(b[5], b[6], bj[5], bj[6]) >= -TOUCH then
+							local ri, rj = find(i), find(j)
+							if ri ~= rj then
+								local nx0, nx1 = math.min(gx0[ri], gx0[rj]), math.max(gx1[ri], gx1[rj])
+								local nz0, nz1 = math.min(gz0[ri], gz0[rj]), math.max(gz1[ri], gz1[rj])
+								if (nx1 - nx0) <= STRUCT_MAX and (nz1 - nz0) <= STRUCT_MAX * 2 then
+									par[rj] = ri
+									gx0[ri], gx1[ri], gz0[ri], gz1[ri] = nx0, nx1, nz0, nz1
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	local groups = {}
+	for i, p in loose do
+		local r = find(i)
+		local g = groups[r]
+		if not g then g = {}; groups[r] = g end
+		g[#g + 1] = p
+	end
+	for _, g in groups do
+		if #g == 1 then addUnit(g[1], "rigid") else addUnit(nil, "rigid", g) end
 	end
 end
--- marquages : eclaircir ceux qui se chevauchent apres glissement
-local marks = {}
-for _, u in units do if u.kind == "mark" then marks[#marks + 1] = u end end
-table.sort(marks, function(m1, m2) return m1.e[1] + m1.s < m2.e[1] + m2.s end)
-local keptMarks, thinned = {}, 0
-for _, m in marks do
-	local mb2 = { m.e[1] + m.s, m.e[2] + m.s, m.e[3], m.e[4], m.e[5], m.e[6] }
-	local clash = false
-	for i = #keptMarks, 1, -1 do
-		local k2 = keptMarks[i]
-		if k2[2] < mb2[1] - 0.5 then break end
-		if ovl(mb2[1], mb2[2], k2[1], k2[2]) > 0.05 and ovl(mb2[3], mb2[4], k2[3], k2[4]) > 0.02 and ovl(mb2[5], mb2[6], k2[5], k2[6]) > 0.05 then clash = true; break end
-	end
-	if clash then dead[m.inst] = true; thinned += 1 else keptMarks[#keptMarks + 1] = mb2 end
+for _, u in units do
+	if u.kind == "fix0" then entryStart = math.max(entryStart, u.xb) end
+	if u.kind == "fixR" then exitEnd = math.min(exitEnd, u.xa) end
 end
-note(("5. plan : %d pieces longues raccourcies, %d reduites a rien (retirees), %d marquages eclaircis (chevauchements apres glissement), %d pieces de forme deformees a plus de 75 %%."):format(
-	contStats.resized, contStats.collapsed, thinned, #contStats.deformed))
-for i, s in contStats.deformed do if i <= 10 then note("      tres raccourcie : " .. s) end end
+-- decors a ne jamais retirer (keep) : contrat, bloc des magasins, entree et fin fixes
+local nKeep = 0
+for _, u in units do
+	u.keep = (u.kind == "store" or u.kind == "fix0" or u.kind == "fixR")
+	if u.kind == "rigid" then
+		if u.xb > Sx0 - 2 and u.xa < Sx1 + 2 then u.keep = true end
+		if u.xa < entryStart + 1 or u.xb > exitEnd - 1 then u.keep = true end
+		if not u.keep then
+			for _, p in u.parts do if contractTagged(p) then u.keep = true break end end
+		end
+	end
+	if u.keep and u.kind == "rigid" then nKeep += 1 end
+end
+-- reperes de la zone : les LANDMARKS plus gros decors comptent 50 fois plus
+local rig = {}
+for _, u in units do if u.kind == "rigid" and not u.keep then rig[#rig + 1] = u end end
+local function volOf(u) return (u.e[2] - u.e[1]) * (u.e[6] - u.e[5]) * math.max(1, u.e[4]) end
+table.sort(rig, function(a1, b1) return volOf(a1) > volOf(b1) end)
+local landmarks = {}
+for i = 1, math.min(LANDMARKS, #rig) do rig[i].w = rig[i].w * 50; rig[i].landmark = true; landmarks[#landmarks + 1] = rig[i] end
+local function nameStem(u)
+	local nm = u.inst and u.inst.Name or (u.parts[1] and u.parts[1].Name) or "?"
+	return (nm:gsub("[_%d]+$", ""))
+end
+note(("3. unites : %d magasins, %d decors retirables ou fixes (%d « keep » : sur le bloc des magasins ou fixes), %d pieces longues coupables, %d decors de fond, %d reperes/PNJ, %d fixes a l'entree, %d fixes a la fin ; plage x %s a %s ; magasins x %s a %s."):format(
+	kinds.store, kinds.rigid, nKeep, kinds.cont, kinds.soft, kinds.point, kinds.fix0, kinds.fixR, f1(entryStart), f1(exitEnd), f1(Sx0), f1(Sx1)))
+do
+	local t = {}
+	for i = 1, math.min(6, #landmarks) do t[#t + 1] = ("%s (%d pieces, x %s a %s)"):format(nameStem(landmarks[i]), #landmarks[i].parts, f1(landmarks[i].xa), f1(landmarks[i].xb)) end
+	note("   grands reperes gardes (jamais retires) : " .. table.concat(t, " ; "))
+end
 
+-- ---------------------------------------------------------------- 4. choix des bandes
+local m = GAPMIN / 2
+local costUnits = {}
+for _, u in units do
+	if u.kind == "rigid" or u.kind == "store" or u.kind == "fix0" or u.kind == "fixR" then
+		costUnits[#costUnits + 1] = { xa = u.xa, xb = u.xb, w = u.w, keep = u.keep }
+	end
+end
+local bandsE = chooseBands(costUnits, entryStart, Sx0 - APRON, wE, m, MIN_SEP, BAND_MAX_N)
+local bandsX = chooseBands(costUnits, Sx1 + APRON, exitEnd, wX, m, MIN_SEP, BAND_MAX_N)
+local function bandLine(label, r, w)
+	if not r then return ("   %s : AUCUNE bande de %s studs possible sans toucher un decor interdit (plage trop etroite ou occupee par un repere)."):format(label, f1(w)) end
+	local t = {}
+	for _, b in r.bands do t[#t + 1] = ("x %s a %s (%s)"):format(f1(b.a), f1(b.b), f1(b.b - b.a)) end
+	return ("   %s : %d bande(s) %s ; pieces de decor perdues (poids) %s"):format(label, r.n, table.concat(t, " ; "), f1(r.cost))
+end
+note("4. bandes choisies (plus bas cout, une fenetre de " .. f1(m) .. " studs de garde de chaque cote) :")
+note(bandLine("avant les magasins", bandsE, wE))
+note(bandLine("apres les magasins", bandsX, wX))
+local bands = {}
+local noBands = not bandsE or not bandsX
+if not noBands then
+	for _, b in bandsE.bands do bands[#bands + 1] = b end
+	for _, b in bandsX.bands do bands[#bands + 1] = b end
+	table.sort(bands, function(p1, p2) return p1.a < p2.a end)
+end
+local Lnew = L - wE - wX
+local Wf = noBands and function(x) return x end or makeW(bands)
+
+-- ---------------------------------------------------------------- 5. plan : retires, coupes, glissements
+local shiftOf, resizeOf, dead = {}, {}, {}
+local removedUnits, removedParts = {}, 0
+local cutN, cutGone = 0, 0
+local totalDecorParts = 0
+for _, u in units do if u.kind == "rigid" then totalDecorParts += #u.parts end end
+if not noBands then
+	for _, u in units do
+		local k = u.kind
+		if k == "rigid" then
+			local hit = false
+			for _, b in bands do if u.xb > b.a - m and u.xa < b.b + m then hit = true break end end
+			if hit and not u.keep then
+				removedUnits[#removedUnits + 1] = u
+				removedParts += #u.parts
+				for _, p in u.parts do dead[p] = true end
+			else
+				u.s = -cutBefore(bands, u.cxu)
+				for _, p in u.parts do shiftOf[p] = u.s end
+			end
+		elseif k == "store" then u.s = -cutBefore(bands, u.cxu); for _, p in u.parts do shiftOf[p] = u.s end
+		elseif k == "fix0" then u.s = 0
+		elseif k == "fixR" then u.s = -(wE + wX); for _, p in u.parts do shiftOf[p] = u.s end
+		elseif k == "soft" or k == "point" then
+			u.s = Wf(u.cxu) - u.cxu
+			for _, p in u.parts do shiftOf[p] = u.s end
+		elseif k == "cont" then
+			local p = u.inst
+			local nx0, nx1 = Wf(u.xa), Wf(u.xb)
+			if nx1 - nx0 < 0.05 then
+				dead[p] = true; cutGone += 1
+			elseif math.abs(nx0 - u.xa) > 0.001 or math.abs(nx1 - u.xb) > 0.001 then
+				resizeOf[p] = { nx0, nx1 }; cutN += 1
+			end
+		end
+	end
+end
+-- liste de ce qui est retire (nom, nombre)
+local agg, aggOrder = {}, {}
+for _, u in removedUnits do
+	local s = nameStem(u)
+	local a2 = agg[s]
+	if not a2 then a2 = { n = 0, parts = 0 }; agg[s] = a2; aggOrder[#aggOrder + 1] = s end
+	a2.n += 1; a2.parts += #u.parts
+end
+table.sort(aggOrder, function(p1, p2) return agg[p1].parts > agg[p2].parts end)
+local frac = totalDecorParts > 0 and removedParts / totalDecorParts or 0
+note(("5. plan : %d decor(s) retire(s) (%d pieces sur %d de decor, %.0f %%) ; %d pieces de sol ou de mur coupees (rejointes), %d reduites a rien."):format(#removedUnits, removedParts, totalDecorParts, frac * 100, cutN, cutGone))
+for i, s in aggOrder do
+	if i <= 25 then note(("      retire : %s x %d (%d pieces)"):format(s, agg[s].n, agg[s].parts)) end
+end
+if #aggOrder > 25 then note(("      ... et %d autres noms"):format(#aggOrder - 25)) end
+
+local lostLandmarks = 0
+for _, u in removedUnits do if u.landmark then lostLandmarks += 1 end end
 -- boites apres
 local after = {}
 local moved = {}
 for _, p in allParts do
 	local bb = box[p]
-	if dead[p] then
-		after[p] = nil
-	else
+	if not dead[p] then
 		local r = resizeOf[p]
 		local s = shiftOf[p] or 0
 		if r then after[p] = { r[1], r[2], bb[3], bb[4], bb[5], bb[6] }; moved[p] = true
@@ -577,8 +631,7 @@ local gridAfter = buildGrid(function(p) return after[p] end)
 local gridBefore = buildGrid(function(p) return box[p] end)
 local ownerOf = {}
 for _, u in units do for _, p in u.parts do ownerOf[p] = u end end
--- chevauchements nouveaux
-local softKind = { soft = true, point = true, mark = true }
+local softKind = { soft = true, point = true }
 local softOv = 0
 local newOv, newZf, ovList = 0, 0, {}
 local tears, tearList = 0, {}
@@ -607,14 +660,14 @@ for _, p in allParts do
 		end
 	end
 end
--- pieces « a cheval » : deux pieces rigides qui se touchaient et ne glissent plus pareil
+-- pieces « a cheval » : deux decors rigides qui se touchaient et ne glissent plus pareil
 for _, p in allParts do
 	local up = ownerOf[p]
-	if up and up.kind == "rigid" and after[p] then
+	if up and (up.kind == "rigid" or up.kind == "store") and after[p] then
 		local bb = box[p]
 		for _, q in neighbours(gridBefore, bb) do
 			local uq = ownerOf[q]
-			if q ~= p and ord[q] > ord[p] and uq and uq ~= up and uq.kind == "rigid" and after[q] then
+			if q ~= p and ord[q] > ord[p] and uq and uq ~= up and (uq.kind == "rigid" or uq.kind == "store") and after[q] then
 				local qb = box[q]
 				if ovl(bb[1], bb[2], qb[1], qb[2]) >= -TOUCH and ovl(bb[3], bb[4], qb[3], qb[4]) >= -TOUCH and ovl(bb[5], bb[6], qb[5], qb[6]) >= -TOUCH then
 					if math.abs((shiftOf[p] or 0) - (shiftOf[q] or 0)) > 0.05 then
@@ -626,7 +679,7 @@ for _, p in allParts do
 		end
 	end
 end
-note(("6. controles virtuels : chevauchements NOUVEAUX %d dont %d avec face commune (z-fighting) [%d autres avec du decor de fond, un repere ou un marquage : informatif] ; pieces a cheval (2 pieces qui se touchaient et glissent differemment) : %d."):format(newOv, newZf, softOv, tears))
+note(("6. controles virtuels : chevauchements NOUVEAUX %d dont %d avec face commune (z-fighting) [%d autres avec du decor de fond ou un repere : informatif] ; pieces a cheval (2 decors qui se touchaient et glissent differemment) : %d."):format(newOv, newZf, softOv, tears))
 for _, s in ovList do note("      chevauche : " .. s) end
 for _, s in tearList do note("      a cheval : " .. s) end
 
@@ -634,7 +687,8 @@ for _, s in tearList do note("      a cheval : " .. s) end
 local frontNew = 0
 for _, st in S do
 	local wb = box[st.win]
-	local x0, x1 = wb[1] - a, wb[2] - a
+	local sh = shiftOf[st.win] or 0
+	local x0, x1 = wb[1] + sh, wb[2] + sh
 	local zA, zB
 	if st.zs > 0 then zA, zB = st.plane - FRONT_CLEAR, st.plane - 0.6 else zA, zB = -(st.plane - 0.6), -(st.plane - FRONT_CLEAR) end
 	local hits = {}
@@ -643,15 +697,14 @@ for _, st in S do
 		local ob = after[o]
 		if ob and not (ownerOf[o] and ownerOf[o].kind == "store") and o.Transparency < 0.95 and ob[4] > 1.2 and not hasTag(o) then
 			if ovl(x0, x1, ob[1], ob[2]) > 0.05 and ovl(zA, zB, ob[5], ob[6]) > 0.05 and ovl(0.3, wb[4], ob[3], ob[4]) > 0.05 then
-				-- nouveau seulement si la piece ne glisse pas comme le magasin
-				if math.abs((shiftOf[o] or 0) - (-a)) > 0.01 or resizeOf[o] then hits[#hits + 1] = o end
+				if math.abs((shiftOf[o] or 0) - sh) > 0.01 or resizeOf[o] then hits[#hits + 1] = o end
 			end
 		end
 	end
 	frontNew += #hits
 	note(("   devant la vitre de %s (x %s a %s, %d studs libres) : %d piece(s) nouvelle(s) en travers%s"):format(st.store.Name, f1(x0), f1(x1), FRONT_CLEAR, #hits, #hits > 0 and (" ex. " .. pathOf(hits[1])) or ""))
 end
--- sol : trous aux jonctions (echantillons de la voie centrale et des deux trottoirs)
+-- sol : trous (echantillons de la rue et des deux trottoirs)
 local function holes(getBox, xa, xb)
 	local n, list = 0, {}
 	local g = buildGrid(getBox, function(p) local bb = getBox(p); return bb and bb[4] >= -2 and bb[4] <= 3.5 and (bb[2] - bb[1]) >= 6 and (bb[6] - bb[5]) >= 6 end)
@@ -671,10 +724,9 @@ local function holes(getBox, xa, xb)
 end
 local hB, hBl = holes(function(p) return box[p] end, B0, B1)
 local hA, hAl = holes(function(p) return after[p] end, B0, B0 + Lnew)
-note(("   jonctions de sol : %d echantillon(s) sans sol avant (sur la zone de %s), %d apres (sur %s)%s"):format(hB, f1(L), hA, f1(Lnew), hA > hB and (" ; nouveaux trous : " .. table.concat(hAl, ", ")) or " : pas de trou nouveau"))
--- centrage
+note(("   jonctions de sol : %d echantillon(s) sans sol avant (zone de %s), %d apres (zone de %s)%s"):format(hB, f1(L), hA, f1(Lnew), hA > hB and (" ; NOUVEAUX TROUS : " .. table.concat(hAl, ", ")) or " : pas de trou nouveau"))
 for _, st in S do
-	local newCx = st.cx - a
+	local newCx = st.cx + (shiftOf[st.win] or 0)
 	local newMid = B0 + Lnew / 2
 	note(("   centrage : %s vitre x %s -> %s ; milieu de la zone neuve %s ; ecart %+.2f %s"):format(st.store.Name, f2(st.cx), f2(newCx), f2(newMid), newMid - newCx, math.abs(newMid - newCx) <= 0.5 and "ok" or "HORS TOLERANCE"))
 end
@@ -730,12 +782,13 @@ end
 
 -- ---------------------------------------------------------------- 7. decision
 local refus = {}
-if shortfall and not ALLOW_SHORTFALL then refus[#refus + 1] = ("longueur atteinte %s > cible %d (ALLOW_SHORTFALL = false)"):format(f1(Lnew), TARGET) end
+if noBands then refus[#refus + 1] = "aucune bande possible (plage trop etroite ou occupee par un repere)" end
+if frac > MAX_REMOVED_FRAC and not ALLOW_HEAVY then refus[#refus + 1] = ("%.0f %% du decor retire (plus de %.0f %%, ALLOW_HEAVY = false)"):format(frac * 100, MAX_REMOVED_FRAC * 100) end
+if lostLandmarks > 0 and not ALLOW_LANDMARK_LOSS then refus[#refus + 1] = ("%d grand(s) repere(s) retire(s)"):format(lostLandmarks) end
 if tears > 0 and not ALLOW_TEARS then refus[#refus + 1] = ("%d piece(s) a cheval (ALLOW_TEARS = false)"):format(tears) end
 if newOv > 0 and not ALLOW_NEW_OVERLAPS then refus[#refus + 1] = ("%d chevauchement(s) nouveau(x) (ALLOW_NEW_OVERLAPS = false)"):format(newOv) end
 if frontNew > 0 then refus[#refus + 1] = ("%d piece(s) nouvelle(s) devant une vitre"):format(frontNew) end
 if hA > hB then refus[#refus + 1] = "nouveaux trous dans le sol" end
-if a <= 0 and b <= 0 then refus[#refus + 1] = "aucun retrait possible" end
 note("7. decision : " .. (#refus == 0 and "ECRITURE possible." or ("ECRITURE REFUSEE : " .. table.concat(refus, " ; "))))
 if DRY_RUN then
 	note(("[MAP033 z%d] DRY_RUN termine : rien n'a ete ecrit."):format(N))
@@ -766,10 +819,21 @@ untag(bk)
 for _, d in bk:GetDescendants() do untag(d) end
 bk.Parent = MB
 note(("8. sauvegarde : ServerStorage/MapBackups/%s (%d pieces ; tags retires du clone sur %d objets, notes dans Map033_Tags)."):format(bkName, #bk:GetDescendants(), nTags))
-local nShift, nResize, nDel = 0, 0, 0
+local nShift, nResize, nDel, nRem = 0, 0, 0, 0
+local removedNames = {}
+for _, s in aggOrder do removedNames[#removedNames + 1] = ("%s x%d"):format(s, agg[s].n) end
+for _, u in removedUnits do
+	if u.inst then
+		if u.inst.Parent then u.inst:Destroy(); nRem += 1 end
+	else
+		for _, p in u.parts do if p.Parent then p:Destroy() end end
+		nRem += 1
+	end
+end
 for _, u in units do
-	if u.kind ~= "cont" and u.kind ~= "mark" or (u.kind == "mark" and not dead[u.inst]) then
-		if math.abs(u.s or 0) > 0.0005 then shiftInst(u.inst, u.s); nShift += 1 end
+	if u.kind ~= "cont" and u.kind ~= "rigid_removed" and not (u.parts[1] and dead[u.parts[1]]) and math.abs(u.s or 0) > 0.0005 then
+		if u.inst then shiftInst(u.inst, u.s) else for _, p in u.parts do shiftInst(p, u.s) end end
+		nShift += 1
 	end
 end
 for p, r in resizeOf do resizeX(p, r[1], r[2]); nResize += 1 end
@@ -778,10 +842,11 @@ zf:SetAttribute(ATT, f2(Lnew))
 zf:SetAttribute("Map033_Lold", L)
 zf:SetAttribute("Map033_B0", B0)
 zf:SetAttribute("Map033_B1old", B1)
-zf:SetAttribute("Map033_RetraitAvant", a)
-zf:SetAttribute("Map033_RetraitApres", b)
+zf:SetAttribute("Map033_RetraitAvant", wE)
+zf:SetAttribute("Map033_RetraitApres", wX)
+zf:SetAttribute("Map033_Retires", table.concat(removedNames, ", "))
 CS:SetWaypoint(("MAP033 z%d apres"):format(N))
-note(("   %d unites glissees, %d pieces raccourcies, %d retirees."):format(nShift, nResize, nDel))
+note(("   %d unites glissees, %d pieces coupees et rejointes, %d decors retires (%d pieces de sol ou de mur supprimees)."):format(nShift, nResize, nRem, nDel))
 
 -- controles apres
 local okAll = true
