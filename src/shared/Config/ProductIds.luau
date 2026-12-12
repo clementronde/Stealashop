@@ -126,6 +126,11 @@ local Dev: { [string]: number } = {
 	Speed60 = 3744146652,
 	Speed180 = 3744146658,
 	Speed480 = 3744146665,
+	-- 12/12 soir (Cantin) : bulles payantes du tapis (Features.BubblesPaid), 3, 5, 9, 19 R$
+	Bubble10 = 3744209572,
+	Bubble20 = 3744209585,
+	Bubble50 = 3744209597,
+	Bubble100 = 3744209610,
 	-- Caisse exclusive
 	Crate1 = 0,
 	Crate3 = 0,

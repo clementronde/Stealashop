@@ -148,7 +148,7 @@ do
 	for _, o in Mon.BubblesPaid.Offers do
 		prices[o.Key] = o.Price
 	end
-	check(prices.Bubble10 == 19 and prices.Bubble20 == 29 and prices.Bubble50 == 49 and prices.Bubble100 == 79, "prix V0 19, 29, 49, 79")
+	check(prices.Bubble10 == 3 and prices.Bubble20 == 5 and prices.Bubble50 == 9 and prices.Bubble100 == 19, "prix 3, 5, 9, 19 (Cantin, 12/12 soir)")
 	check(Mon.BubblesPaid.Live == PAID, `Monetization.BubblesPaid.Live = {tostring(Mon.BubblesPaid.Live)} (attendu {tostring(PAID)})`)
 	local by = Mon.BubblesPaid.ByKey
 	if IDS then
@@ -216,7 +216,7 @@ advance(0.2)
 forceNext(50, "Bubble50")
 local e50 = waitSpawn(ada)
 if PAID and IDS then
-	check(e50 ~= nil and e50.args[2] == 50 and e50.args[4] == 49, `bulle ×50 envoyée avec son prix 49 ({e50 and e50.args[2]}, {e50 and tostring(e50.args[4])})`)
+	check(e50 ~= nil and e50.args[2] == 50 and e50.args[4] == 9, `bulle ×50 envoyée avec son prix 9 ({e50 and e50.args[2]}, {e50 and tostring(e50.args[4])})`)
 	local id = e50 and e50.args[1]
 	local speed0 = speedOf(ada)
 	advance(0.5)
@@ -248,7 +248,7 @@ end
 forceNext(10, if PAID then "Bubble10" else nil)
 local e10 = waitSpawn(ada)
 if PAID and IDS then
-	check(e10 ~= nil and e10.args[4] == 19, "×10 payante : prix 19")
+	check(e10 ~= nil and e10.args[4] == 3, "×10 payante : prix 3")
 elseif PAID then
 	check(e10 == nil, "Ids à 0 : ×10 payante jamais envoyée")
 else

@@ -465,13 +465,13 @@ for _, offer in ItemRobuxOffers do
 end
 
 -- 12/12 (décision de Cantin, demande de Clément ; Features.BubblesPaid / BubblesPaidDev) : bulles du tapis payantes dès
--- ×10, un produit par multiplicateur de Config/Bubbles.Paid. Prix : V0 à valider (19, 29, 49, 79). Ids à 0 : produits
--- pas encore créés (au nom du groupe, DEV et PROD) : ces bulles n'apparaissent pas.
+-- ×10, un produit par multiplicateur de Config/Bubbles.Paid. Prix (Cantin, 12/12 soir) : 3, 5, 9, 19 R$, calés sur les packs de Speed (une bulle = 3 s × N de tapis ; environ 2 à 3 fois le tarif d un pack). Produits
+-- créés le 12/12 dans le DEV et la PROD (Ids PROD ici, DEV dans Config/ProductIds).
 local BubbleOffers: { BubbleOffer } = {
-	{ Key = "Bubble10", Id = 0, Price = 19 },
-	{ Key = "Bubble20", Id = 0, Price = 29 },
-	{ Key = "Bubble50", Id = 0, Price = 49 },
-	{ Key = "Bubble100", Id = 0, Price = 79 },
+	{ Key = "Bubble10", Id = 3744209772, Price = 3 },
+	{ Key = "Bubble20", Id = 3744209787, Price = 5 },
+	{ Key = "Bubble50", Id = 3744209809, Price = 9 },
+	{ Key = "Bubble100", Id = 3744209822, Price = 19 },
 }
 local BubbleOfferByKey: { [string]: BubbleOffer } = {}
 for _, offer in BubbleOffers do
