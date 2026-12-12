@@ -204,6 +204,11 @@ end
 ------------------------------------------------------------------------------
 
 local function attach(instance: Instance)
+	-- L-805 (12/12) : une boîte devant chaque boutique de joueur (PlotIndex 1 à 6) ; celle du modèle de parcelle rangé
+	-- (ReplicatedStorage/Assets/Plots/PLOT_Shop) n'a pas d'invite, ses copies posées dans Workspace en ont une.
+	if not instance:IsDescendantOf(workspace) then
+		return
+	end
 	local part: BasePart? = nil
 	if instance:IsA("BasePart") then
 		part = instance
