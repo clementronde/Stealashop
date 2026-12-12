@@ -385,6 +385,20 @@ local Tutorial = {
 	MarkerPeriod = 1.2,
 	MarkerBobClement = true, -- false : le repère de Clément reste posé sur la cible (comme avant la vague 73)
 
+	-- L-827 (Clément 12/12 : les nouveaux joueurs ne comprennent pas qu'il faut casser la vitre ; Features.TutorialSmashHint,
+	-- TutorialSmashHintDev dans le jeu DEV ; TutorialGuideController). Aux étapes 1 et 2, sans indice du serveur (ni nuit, ni
+	-- vitrine en reconstruction), un repère rebondit sur la vitrine visée par la flèche : copie du billboard Asset de Clément
+	-- (ReplicatedStorage/Assets/UI, facultatif, Contract/UI ; le code n'y écrit rien, il le pose sur la vitre et le fait
+	-- rebondir par StudsOffsetWorldSpace), sinon un repli V0 qui écrit Text. V0 proposés, absents du doc.
+	SmashHint = {
+		Asset = "BB_SmashHint",
+		Text = "SMASH!",
+		Bob = 0.6, -- studs d'amplitude du rebond
+		Period = 0.7, -- s
+		MaxDistance = 400, -- repli : studs, visible de loin
+		Size = Vector2.new(7, 2.5), -- repli : studs (largeur, hauteur)
+	},
+
 	-- Vague 73 (a256, L-242 point 5, UI_TutorialFocus de Clément ; Throw a Seed, section 6 de
 	-- docs/claude/notes/2026-11-17_throw-a-seed-a-reprendre.md) : à l'étape où il faut cliquer un bouton d'une
 	-- boutique, ce bouton est mis en avant (Focus posé sur lui, Margin px autour ; son UIStroke Veil, l'ancien voile, suit

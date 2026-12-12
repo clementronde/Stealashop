@@ -2729,6 +2729,12 @@ local Features = {
 	OutlineDecorFix = false,
 	-- L-812 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	OutlineDecorFixDev = true,
+	-- L-827 (Clément, 12/12) : aux étapes 1 et 2 du tuto, un repère « SMASH! » rebondit sur la vitrine visée par la flèche
+	-- (BB_SmashHint de Clément, sinon un repli ; TutorialGuideController, Config/Tutorial.SmashHint). Lu à chaque image
+	-- (rallumable sans republier). Éteint en PROD (décision C2) ; false = rien, comme avant.
+	TutorialSmashHint = false,
+	-- L-827 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TutorialSmashHintDev = true,
 }
 
 export type Features = typeof(Features)

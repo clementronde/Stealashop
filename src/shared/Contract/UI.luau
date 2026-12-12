@@ -2266,4 +2266,13 @@ table.insert(UI.Screens, {
 	Optional = true,
 	Elements = upgradesElements,
 })
+-- L-827 (Clément 12/12 ; Features.TutorialSmashHint) : repère « SMASH! » posé sur la vitrine visée par le tuto (étapes 1 et
+-- 2), dans ReplicatedStorage/Assets/UI. TutorialGuideController en pose une copie sur la vitre (Adornee) et la fait rebondir
+-- (StudsOffsetWorldSpace, autour de celui de Clément) ; il n'y écrit rien. Facultatif : sans lui, repli V0 écrit par le code.
+table.insert(UI.Billboards, {
+	Name = "BB_SmashHint",
+	Class = "BillboardGui",
+	Optional = true,
+	Elements = {} :: { Element },
+})
 return UI
