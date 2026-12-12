@@ -23,19 +23,29 @@ description: À utiliser quand le chef code découpe un travail en plusieurs age
 
 ## Le brief d'un agent
 
-Gabarit complet d'un lot (règles communes, vérifier, rendre) : [references/gabarit-brief.md](references/gabarit-brief.md). Par agent, ces champs :
+Gabarit complet d'un lot (règles communes, vérifier, rendre) : [references/gabarit-brief.md](references/gabarit-brief.md). Par agent, ces champs ; ceux marqués * seulement s'ils existent pour la mission (une mission courte garde Objectif, Possède, Fini quand) :
 
 ```
-Objectif : L-NNN, ce qui doit changer pour le joueur (une phrase).
+Objectif : L-NNN, le résultat attendu tel que le joueur (ou Cantin, Clément) le verra (une phrase).
+Références * : motif existant à suivre (fichier, système, banc modèle) ; ne pas réinventer.
+Éléments originaux * : chemins des vidéos, captures, journaux, mots exacts de Cantin ou Clément.
+  Joindre le chemin, ne pas paraphraser.
+À préserver * : comportements et contraintes qui ne doivent pas bouger (coupé = comme avant,
+  contrat de noms, économie, interdits du lot).
+Mesure * : chiffres cibles s'il y en a (durée, prix, studs, coût par image).
 Possède : fichiers que tu écris (personne d'autre ne les écrit).
 Lit : fichiers et ressources lus seulement (Config, Contract, liaison par grep -m1 "^| L-NNN |").
 Outils et compétences : skills, agents, MCP utiles. Signale s'il en manque un ;
   ne prétends jamais avoir utilisé un outil absent.
 Bloqué par : lot ou « aucun » (et l'accord sur le comportement commun s'il y en a un).
 Fini quand : 1 à 3 critères vérifiables (banc, grep, sortie), écrits avant de coder.
+Vérifie toi-même : la commande qui le prouve (banc, typecheck, grep) ; rends la commande
+  et sa sortie, pas un « tout passe ».
 Base : <commit>. Vérifie `git rev-parse HEAD` avant tout ; s'il diffère, arrête-toi et dis-le.
 Modèle : <modèle>.
 ```
+
+Le brief dit **quoi** et **pourquoi**, jamais **comment** : l'agent choisit l'implémentation. Il ne recopie ni le CLAUDE.md (l'agent le reçoit ; pas `Explore` ni `Plan`) ni ce que le code montre déjà. Pas de MAJUSCULES ni d'« IMPORTANT » : une règle absolue passe par un hook ou une interdiction, pas par le ton. Un agent spécialisé du projet (`.claude/agents/`) reçoit le même brief, sans répéter sa propre fiche.
 
 ## Ce que l'agent rend
 
@@ -73,7 +83,7 @@ Le rapport d'un agent est une liste d'affirmations : chacune se prouve (`fichier
 
 - **Léger** (texte, doc, log, nom du contrat) : `git diff --stat` limité aux fichiers du lot ; rien dans `src/` hors périmètre.
 - **Moyen** (gameplay sans argent) : léger, plus le reçu des bancs pertinents (bon arbre `src`, plus de 0 vérification, passe « coupé » présente), les appelants de chaque fonction modifiée (`Grep`), les deux nombres du typecheck.
-- **Profond** (argent, sauvegardes, achats Robux, sécurité, PROD) : moyen, plus un **relecteur indépendant**. Il reçoit le diff `BASE..HEAD`, le brief, les règles métier, les fonctions concernées et les bancs existants, jamais le raisonnement de l'agent. Question posée : « quelle régression passerait au vert ? » (pr-test-analyzer). Il rend Critique, Important, Mineur avec `fichier:ligne` et les points non vérifiables ; le chef tranche chacun.
+- **Profond** (argent, sauvegardes, achats Robux, sécurité, PROD) : moyen, plus un **relecteur indépendant**. Il reçoit le diff `BASE..HEAD`, le brief, les règles métier, les fonctions concernées et les bancs existants, jamais le raisonnement de l'agent. Question posée : « quelle régression passerait au vert ? » (pr-test-analyzer). Il ignore le style et ne relève que ce qui casse ou manque au regard du brief. Il rend Critique, Important, Mineur avec `fichier:ligne` et les points non vérifiables ; le chef tranche chacun.
 
 Un retour de relecteur se vérifie avant d'être appliqué et ne passe jamais au-dessus d'une décision de Cantin ou de Clément.
 
