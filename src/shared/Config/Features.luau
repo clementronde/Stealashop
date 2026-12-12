@@ -2610,6 +2610,16 @@ local Features = {
 	-- sont retirées (un seul onglet, Visible seulement, StarterGui inchangé). false = onglet visible, comme avant.
 	TrailShopOneTab = false,
 	TrailShopOneTabDev = true,
+	-- L-793 (Clément, 12/12) : classements de vitesse et d'argent jusqu'au top 100 (Config/Leaderboard.Rows 10 -> 100) ; les
+	-- panneaux dont List est une ScrollingFrame montrent les 100, les autres gardent 10 lignes. Éteint en PROD (décision C2) ;
+	-- false = 10 lignes, comme avant.
+	LeaderboardTop100 = false,
+	LeaderboardTop100Dev = true,
+	-- L-794 (Clément, 12/12) : le son des billets monte d'un cran à chaque plaque prise d'affilée (Config/CashFlash.PitchRamp),
+	-- plafond, retour au ton de base après une pause. Éteint en PROD tant que Clément n'a pas testé ; false = son de plaque
+	-- comme avant (hauteur 1 ± PitchJitter).
+	CashPadPitchRamp = false,
+	CashPadPitchRampDev = true,
 }
 
 export type Features = typeof(Features)

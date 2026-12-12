@@ -268,7 +268,7 @@ local function readAll()
 			continue
 		end
 		local ok, result = pcall(function(): any
-			local pages = store:GetSortedAsync(false, Leaderboard.Rows + HIDDEN_COUNT)
+			local pages = store:GetSortedAsync(false, math.min(Leaderboard.MaxPage, Leaderboard.Rows + HIDDEN_COUNT))
 			return pages:GetCurrentPage()
 		end)
 		if not ok or type(result) ~= "table" then
@@ -401,7 +401,7 @@ local function renderBoard(board: Instance)
 	else
 		rows = LeaderboardService.Rows(stat :: string)
 	end
-	local shown = if extra and list:IsA("ScrollingFrame") then extra.MaxRows else Leaderboard.Rows
+	local shown = if extra and list:IsA("ScrollingFrame") then extra.MaxRows elseif list:IsA("ScrollingFrame") then Leaderboard.Rows else math.min(Leaderboard.Rows, Leaderboard.PlainRows)
 	for _, row in rows do
 		if row.Rank > shown then
 			break

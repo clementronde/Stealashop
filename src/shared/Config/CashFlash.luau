@@ -86,6 +86,16 @@ local CashFlash = {
 	-- ne rejoue ni le son ni le voile ; pas de remote (le serveur a refusé) : rien d'autre ne bouge.
 	-- Interrupteurs : Features.PadPredict (partout, PROD compris) et Features.PadPredictDev (jeu DEV seulement,
 	-- Config/ProductIds.IsDev). Coupé : son et voile au remote CashCollect, comme avant (a422).
+	-- L-794 (Clément, 12/12 ; Features.CashPadPitchRamp / CashPadPitchRampDev) : le son de plaque monte d'un cran à chaque plaque
+	-- prise d'affilée : PlaybackSpeed = base × (1 + Step)^cran, cran + 1 par plaque (au plus MaxSteps) si la précédente date
+	-- de ResetAfter s ou moins, sinon retour à 0. PitchJitter vaut 0 tant que la montée est allumée. Valeurs V0 de L-794
+	-- (Clément tranche à l'écoute ; essais 0,05 / 10 / 1,6 et 0,04 / 12 / 2). Éteint : comme avant.
+	PitchRamp = {
+		Enabled = Features.CashPadPitchRamp == true or (Features.CashPadPitchRampDev == true and ProductIds.IsDev == true),
+		Step = 0.06,
+		MaxSteps = 8,
+		ResetAfter = 1.2,
+	},
 	Predict = {
 		Enabled = Features.PadPredict == true or (Features.PadPredictDev == true and ProductIds.IsDev == true),
 		ConfirmWindow = 1, -- V0 proposé, absent du doc : secondes (un ping lent et la cadence de 0,1 s du serveur y tiennent)
