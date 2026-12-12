@@ -143,6 +143,15 @@ else
 	check(prompts(bob, ID.ServerLuck2) == 1 and prompts(cy, ID.ServerLuck2) == 1, "coupé, comme avant : fenêtre ouverte pour Bob et Cy (défaut I2)")
 end
 
+-- Régression attrapée : « illisible » gardé pour la session (le compte permis ne peut plus jamais acheter).
+section("A2b règle de Cy lisible ensuite : fenêtre ouverte")
+A584_FAIL.Cy = nil
+ask(cy, "ServerLuck2")
+check(prompts(cy, ID.ServerLuck2) == (if FIXED then 1 else 2), `Cy, règle relue « allowed » : fenêtre ×2 ouverte ({prompts(cy, ID.ServerLuck2)})`)
+if FIXED then
+	check(cy:GetAttribute("PaidRandomItems") == "allowed", "règle de Cy relue à la demande et gardée « allowed »")
+end
+
 section("A3 ×2 en cours : ×4")
 check(decision(receipt(ada, ID.ServerLuck2, "A-SL2")) == "PurchaseGranted" and Workspace:GetAttribute("ServerLuck") == 2, "×2 d'Ada livré : ×2 tourne")
 ask(ada, "ServerLuck4")
@@ -292,6 +301,31 @@ do
 	check(pendingOf(hal) == 0, "aucun don à refaire")
 	retryWindow()
 	check(dataOf(hal).Cash == cash0 + 3100 and pendingOf(hal) == 0, "rien de plus après les nouveaux essais")
+end
+
+-- Régressions attrapées : l'ordre nouveau qui perd un don payé quand l'erreur vient AVANT l'effet (AddCash refusé) : plus
+-- de don à refaire, ou un don à refaire qui redonne l'outil ou le boost en double.
+section("B6 argent refusé (avant l'effet) : don à refaire, donné une fois")
+do
+	local kim = join("Kim", newProfile8(), 101)
+	advance(6)
+	local cash0 = dataOf(kim).Cash
+	local t0 = Workspace:GetServerTimeNow()
+	local real = DataService.AddCash
+	DataService.AddCash = function()
+		return nil
+	end
+	local r1 = decision(receipt(kim, ID.Cash10, "B-REF1"))
+	local r2 = decision(receipt(kim, ID.StarterPack, "B-REF2"))
+	DataService.AddCash = real
+	check(r1 == "PurchaseGranted" and r2 == "PurchaseGranted", `reçus Cash10 et StarterPack : PurchaseGranted ({r1}, {r2})`)
+	check(dataOf(kim).Cash == cash0 and pendingOf(kim) == 2, `rien d'argent donné, deux dons à refaire ({pendingOf(kim)})`)
+	retryWindow()
+	check(dataOf(kim).Cash == cash0 + 3100, `nouvel essai : 500 $ + 2 600 $, une fois ({dataOf(kim).Cash - cash0})`)
+	check(owns(kim, "Hammer") and dataOf(kim).Tools.Equipped == "Hammer" and pendingOf(kim) == 0, "Hammer équipé, plus rien en attente")
+	local left = boostLeft(kim, t0)
+	check(type(left) == "number" and left > 3590 and left <= 3600 + 66, `un seul ×2 argent ({tostring(left)} s)`)
+	check(#telemetry(kim, "StarterPack") == 1 and #telemetry(kim, "Cash10") == 1, "une télémétrie « Robux » par pack")
 end
 
 ---------------------------------------------------------------- C. message d'un pack de Speed (M1)
