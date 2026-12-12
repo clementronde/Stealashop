@@ -79,6 +79,16 @@ type Data = ProfileTypes.Data
 
 local IS_STUDIO = RunService:IsStudio()
 
+-- Audit 13/12 (Features.IndexToolRefresh / IndexToolRefreshDev, jeu DEV : Config/ProductIds chargé s'il est là ; sans lui,
+-- jeu PROD) : une arme donnée republie OwnedTools (ShopService.RefreshPlayer, comme RewardService). Coupé : comme avant.
+local IS_DEV: boolean = (function(): boolean
+	local ok, ids = pcall(function(): any
+		return require(Shared.Config.ProductIds)
+	end)
+	return ok and type(ids) == "table" and ids.IsDev == true
+end)()
+local TOOL_REFRESH: boolean = (Features :: any).IndexToolRefresh == true or ((Features :: any).IndexToolRefreshDev == true and IS_DEV)
+
 -- Messages lus par le joueur (Notify), en anglais (L-036). V0 proposé, absent du doc : %d = numéro de
 -- la zone (celui des arches, « ZONE 3 »), %s = la récompense à réclamer (Index.ZoneRewardText).
 local MESSAGES = {
@@ -223,7 +233,11 @@ end
 local function grantItem(player: Player, kind: string, id: string): boolean
 	local ok, result = pcall(function(): any
 		if kind == "Weapon" then
-			return (require(script.Parent.ToolService) :: any).Grant(player, id)
+			local granted = (require(script.Parent.ToolService) :: any).Grant(player, id)
+			if granted == true and TOOL_REFRESH then
+				(require(script.Parent.ShopService) :: any).RefreshPlayer(player) -- attribut OwnedTools (inventaire, boutique d'armes)
+			end
+			return granted
 		end
 		return (require(script.Parent.CosmeticService) :: any).Grant(player, id)
 	end)
