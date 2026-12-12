@@ -2489,6 +2489,19 @@ local Features = {
 	BoostButtonReadyOnly = true,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	BoostButtonReadyOnlyDev = true,
+	-- Cantin, 12/12 (jeu public : « elle doit se refermer même s'il y a quelqu'un à l'intérieur […] il va pouvoir sortir à
+	-- partir de l'intérieur […] les autres gens ne puissent pas re-rentrer à l'intérieur : ils vont devoir casser la
+	-- vitrine ») : la porte cassée d'une boutique de joueur se reconstruit à son heure normale même si un non-propriétaire
+	-- est dedans (PvPService : le point d'attente de la reconstruction ne compte plus les intrus). Ceux qui sont dedans ne
+	-- sont pas téléportés : ils sortent à pied à travers la vitre (ShopGlassExitThrough), un voleur chargé garde son objet ;
+	-- plus aucun vol une fois la vitre revenue (fenêtre de vol fermée). N'agit que si la traversée de la vitre vaut pour
+	-- cette boutique (ShopGlassExit.LetsWalkOut : ShopGlassExitThrough allumé et boutique pas verrouillée), sinon l'ancienne
+	-- attente. La réparation après l'éjection d'un intrus (coup du propriétaire) attend toujours que la boutique soit vide.
+	-- Lu à chaque contrôle du point d'attente (4 fois par seconde). Allumé partout (DEV = PROD, Cantin 11/12) ; false =
+	-- exactement comme avant.
+	ShopGlassRebuildWithInside = true,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ShopGlassRebuildWithInsideDev = true,
 }
 
 export type Features = typeof(Features)

@@ -280,3 +280,4 @@ DepositInsideOnly	false	true
 RefusedHitNoFx	false	true
 ShopGlassExitThrough	false	true
 BoostButtonReadyOnly	false	true
+ShopGlassRebuildWithInside	false	true

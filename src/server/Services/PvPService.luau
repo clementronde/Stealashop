@@ -137,6 +137,10 @@
 -- Cantin 11/12 (Features.ShopGlassExitThrough / …Dev) : ces deux sorties ne téléportent plus (sauf boutique verrouillée) ;
 -- le non-propriétaire resté dedans porte intacte sort à pied à travers la vitre (Shared/ShopGlassExit,
 -- ShopGlassExitController). La sortie du joueur interdit ne change pas.
+-- Cantin 12/12 (Features.ShopGlassRebuildWithInside / …Dev) : la porte cassée d'un vrai joueur se reconstruit à son heure
+-- même avec un intrus dedans (le point d'attente ne compte plus les intrus, voir rebuildGate) ; il n'est pas sorti, il
+-- sort à pied à travers la vitre ; la fenêtre de vol se ferme (plus de prise), un objet déjà porté reste porté. De dehors,
+-- il faut recasser la porte. Seulement quand la vitre se traverse pour cette boutique (ShopGlassExit.LetsWalkOut).
 --
 -- Alerte d'intrusion (vague 33, Cantin, 2026-11-13) : la victime est prévenue dès qu'on casse sa porte
 -- ou qu'on entre chez elle pour voler, plus seulement à la prise d'un objet. Intrus d'une boutique dont
@@ -934,7 +938,21 @@ end
 -- Point d'attente de la reconstruction (WindowService.AddRebuildGate, vague 33) : la porte d'une boutique
 -- (joueur ou bot) reste cassée tant qu'un non-propriétaire présent, profil chargé et vivant est dans son
 -- volume Bounds. true pour toute autre vitrine, et pour une boutique libre.
-local function rebuildGate(_windowId: string, model: Model?): boolean
+-- Cantin 12/12 (Features.ShopGlassRebuildWithInside / …Dev, Shared/ShopGlassExit.RebuildWithInside) : allumé, la porte
+-- de la boutique d'un vrai joueur n'attend plus ses intrus pour la reconstruction automatique (WindowService) : elle
+-- revient à son heure, ceux qui sont dedans restent (onRebuilt ne les sort pas, la traversée de la vitre les laisse
+-- sortir à pied, un voleur chargé avec son objet), de dehors il faut la recasser. Seulement si la vitre se traverse pour
+-- cette boutique (LetsWalkOut : ShopGlassExitThrough et pas de verrou), sinon l'ancienne attente. La boutique du bot et
+-- la réparation après une éjection (tryRepair, qui lit noIntruder) attendent toujours que la boutique soit vide.
+local function rebuildsWithInside(plot: Model): boolean
+	local found: any = if GlassExit ~= nil then GlassExit.RebuildWithInside else nil -- absent d'un ancien module
+	local rebuildWithInside: ((Instance, number) -> boolean)? = if type(found) == "function" then found else nil
+	return rebuildWithInside ~= nil
+		and PlotService.GetOwner(plot) ~= nil
+		and rebuildWithInside(plot, Workspace:GetServerTimeNow()) == true
+end
+
+local function noIntruder(model: Model?): boolean
 	if model == nil or not table.find(PlotService.GetPlots(), model) then
 		return true
 	end
@@ -955,6 +973,13 @@ local function rebuildGate(_windowId: string, model: Model?): boolean
 		end
 	end
 	return true
+end
+
+local function rebuildGate(_windowId: string, model: Model?): boolean
+	if model ~= nil and table.find(PlotService.GetPlots(), model) and rebuildsWithInside(model) then
+		return true
+	end
+	return noIntruder(model)
 end
 
 -- Alerte d'intrusion (voir l'en-tête) ---------------------------------------------------------------------
@@ -2027,8 +2052,8 @@ local function tryRepair(plot: Model)
 		repairWhenEmpty[plot] = nil
 		return
 	end
-	if not rebuildGate(windowId, plot) then
-		return -- il reste un intrus : la porte attend qu'il sorte ou soit éjecté
+	if not noIntruder(plot) then
+		return -- il reste un intrus : la porte attend qu'il sorte ou soit éjecté (même avec ShopGlassRebuildWithInside)
 	end
 	repairWhenEmpty[plot] = nil
 	if WindowService.Rebuild(windowId) then
