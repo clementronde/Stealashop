@@ -16,7 +16,8 @@
 -- Réclamation : la vérification, le don (Prize/Grant) et la note (Claimed) se font dans la même exécution, sans
 -- yield : un double clic trouve la quête déjà réclamée. Un refus propre (inventaire d'objets plein, stock de potions
 -- plein) ne note rien : la quête reste à réclamer (Notify avec la raison). Un don qui lève une erreur est noté quand
--- même (avertissement) : jamais deux fois le même don.
+-- même (avertissement) : jamais deux fois le même don ; sauf si QuestClaimRetry est allumé et que le profil n'a pas changé
+-- (rien donné) : pas noté, le joueur réclame de nouveau.
 --
 -- Télémétrie : argent d'une récompense en économie (genre QuestReward, SKU Quest_<Id>) ; chaque réclamation en
 -- événement QuestClaimed (champs Quest, Gift).
@@ -298,6 +299,27 @@ end
 -- Réclamation
 ------------------------------------------------------------------------------
 
+-- Audit 13/12 (Features.QuestClaimRetry / QuestClaimRetryDev, jeu DEV : Config/ProductIds chargé s'il est là) : don en
+-- erreur et profil inchangé (Shared/SilentFailFix.Mark, comme la roue et les codes) : quête pas notée, à réclamer de
+-- nouveau. Coupé : comme avant.
+local IS_DEV: boolean = (function(): boolean
+	local ok, ids = pcall(function(): any
+		return require(Shared.Config.ProductIds)
+	end)
+	return ok and type(ids) == "table" and ids.IsDev == true
+end)()
+local SilentFix: any = (function(): any
+	local ok, result = pcall(function(): any
+		return require(Shared.SilentFailFix)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)()
+local GRANT_ERROR = "Something went wrong: your reward wasn't claimed. Try again."
+
+local function retryOn(): boolean
+	return SilentFix ~= nil and ((Features :: any).QuestClaimRetry == true or ((Features :: any).QuestClaimRetryDev == true and IS_DEV))
+end
+
 local function onClaimQuest(player: Player, slot: number)
 	if not on() or not present[player] then
 		return
@@ -319,8 +341,14 @@ local function onClaimQuest(player: Player, slot: number)
 		return
 	end
 	local sku = `Quest_{quest.Id}`
+	local mark = if retryOn() then SilentFix.Mark(DataService.Get(player)) else nil
 	local ok, given, message, amount = pcall(Grant.Give :: any, player, quest.Reward)
-	if not ok then
+	if not ok and mark ~= nil and SilentFix.Mark(DataService.Get(player)) == mark then
+		warn(`[QuestService] {player.Name} : erreur pendant le don de {sku} ({given}) : rien donné, quête pas notée, à réclamer de nouveau`)
+		notify(player, GRANT_ERROR, "Warning")
+		publish(player)
+		return
+	elseif not ok then
 		warn(`[QuestService] {player.Name} : erreur pendant le don de {sku} ({given}) : quête notée réclamée quand même, à compenser à la main si rien n'est arrivé`)
 		entry.Claimed = os.time()
 		publish(player)

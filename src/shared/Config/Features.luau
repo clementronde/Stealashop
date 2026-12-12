@@ -2811,6 +2811,12 @@ local Features = {
 	IndexToolRefresh = false,
 	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	IndexToolRefreshDev = true,
+	-- Cantin 13/12 (audit, récompenses E9) : une erreur pendant le don d'une récompense de quête notait la quête réclamée sans
+	-- rien donner. Allumé : si le profil n'a pas changé (Shared/SilentFailFix.Mark), la quête n'est pas notée, le joueur est
+	-- prévenu et peut réclamer de nouveau ; don passé en partie : noté comme avant. Éteint en PROD (décision C2) ; false = comme avant.
+	QuestClaimRetry = false,
+	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	QuestClaimRetryDev = true,
 }
 
 export type Features = typeof(Features)
