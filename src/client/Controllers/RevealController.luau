@@ -129,6 +129,18 @@ local RevealGrow: any = (function(): any
 	local ok, result = pcall(require, module :: any)
 	return if ok and type(result) == "table" then result else nil
 end)()
+-- L-768 (VFX-005, essai 4 ; Features.UnboxCamera / UnboxCameraDev, lu au début de chaque ouverture et relu pendant ;
+-- Reveal/UnboxCinema, Config/Unbox.Cinema) : la mise en scène de l'ouverture chez l'ouvreur (rapprochement sous un halo,
+-- orbite, taille à l'écran qui pulse, barres, flashs, secousses, assombrissement), en calque de la caméra (updateCamera).
+-- Module absent (arbre d'un banc), réglages absents ou interrupteur coupé : l'ouverture d'avant, exactement.
+local UnboxCinema: any = (function(): any
+	local module = RevealFolder:FindFirstChild("UnboxCinema")
+	if module == nil or not module:IsA("ModuleScript") or type((UnboxConfig :: any).Cinema) ~= "table" then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 -- L-706 : « animations réduites » (Reveal/Card.Reduced : Settings.VfxReduced ou ReducedMotionEnabled de Roblox).
 local function reducedMotion(): boolean
 	if Card and type(Card.Reduced) == "function" then
@@ -260,6 +272,8 @@ type Scene = {
 	preCut: boolean, -- Cantin 08/12 (passe son) : musique déjà coupée avant l'éclatement (MusicController.Silence)
 	grow: any, -- L-706 : état de Reveal/RevealGrow (nil : la révélation d'avant)
 	itemWidth: number, -- L-706 : plus grand côté à plat de l'objet à la taille 1 (studs)
+	cinema: any, -- L-768 : état de Reveal/UnboxCinema (nil : l'ouverture d'avant)
+	cinemaCheck: number, -- L-768 : secondes avant de relire l'interrupteur
 }
 
 -- L-604 : passage de la scène de crochetage à la cinématique (handOverPick) : place du perso et luck montrée à ce moment
@@ -930,8 +944,24 @@ local function stepFocus(scene: Scene, dt: number)
 	end
 end
 
+-- L-768 : la mise en scène retirée tout de suite (barres, flash, halo, assombrissement) ; la caméra n'a plus de calque.
+-- Idempotent (UnboxCinema.Destroy).
+local function stopCinema(scene: Scene)
+	local cinema = scene.cinema
+	if cinema == nil then
+		return
+	end
+	scene.cinema = nil
+	pcall(UnboxCinema.Destroy, cinema)
+end
+
 -- soft (f70c4) : fin normale (Land), retour au jeu en douceur ; sinon (mort, départ, nouvelle cinématique) d'un coup.
+-- L-768 : sauf en fin normale (les barres sortent en Cinema.Bars.Out s, retirées à la fin de la scène), la mise en scène
+-- est retirée d'un coup.
 local function releaseOpener(scene: Scene, soft: boolean?)
+	if soft ~= true then
+		stopCinema(scene)
+	end
 	local fade = if scene.unbox then Unbox.Release(scene.unbox, soft == true) else nil
 	if soft == true and scene.cameraTaken then
 		startReturn(scene, fade)
@@ -1031,6 +1061,44 @@ local function cameraTarget(scene: Scene): CFrame
 	return CFrame.lookAt(from, look)
 end
 
+-- L-768 (Reveal/UnboxCinema) : calque « cinéma » sur l'image calculée par updateCamera. Weight 0 : l'image d'avant (avec
+-- la secousse seule) ; sinon le plan de la mise en scène, mêlé à l'image d'avant pendant le rapprochement : orbite autour
+-- du centre de l'objet au cap de départ (celui de la caméra d'avant) + Sweep, à l'élévation Elevation, à la distance qui
+-- donne à l'objet la hauteur Screen de l'écran (champ de vision de référence Cinema.Camera.Fov), visée Aim au-dessus ;
+-- jamais dans un mur (Unbox.Clear, à chaque image). Secousse : décalage parallèle (aucune rotation de la caméra).
+local function cinemaLayer(scene: Scene, cinema: any, base: CFrame): CFrame
+	local C = UnboxConfig.Cinema.Camera
+	local shot = UnboxCinema.Shot(cinema)
+	local tanHalf = math.tan(math.rad(C.Fov) / 2)
+	local height = math.max(scene.itemHeight * math.max(scene.shownScale, 0.01), 0.3)
+	local center = anchorFrame(scene).Position + UP * (height * 0.5)
+	local out = base
+	if shot.Weight > 0 then
+		local distance = math.clamp(height / (2 * tanHalf * shot.Screen), C.Distance.Min, C.Distance.Max)
+		local azimuth = UnboxCinema.Azimuth(cinema)
+		if azimuth == nil then
+			local offset = base.Position - center
+			azimuth = math.atan2(offset.X, offset.Z)
+			UnboxCinema.SetAzimuth(cinema, azimuth)
+		end
+		local az = (azimuth :: number) + math.rad(shot.Sweep)
+		local el = math.rad(shot.Elevation)
+		local direction = Vector3.new(math.sin(az) * math.cos(el), math.sin(el), math.cos(az) * math.cos(el))
+		local focus = center + UP * (distance * tanHalf * 2 * shot.Aim)
+		local from = center + direction * distance
+		if scene.unbox then
+			from = Unbox.Clear(scene.unbox, from, focus) -- L-234 : jamais dans un mur ni derrière un rayon
+		end
+		local shotFrame = CFrame.lookAt(from, focus)
+		out = if shot.Weight >= 1 then shotFrame else base:Lerp(shotFrame, shot.Weight)
+	end
+	if shot.ShakeX ~= 0 or shot.ShakeY ~= 0 then
+		local screen = 2 * math.max((out.Position - center).Magnitude, 1) * tanHalf
+		out = out + out.RightVector * (shot.ShakeX * screen) + out.UpVector * (shot.ShakeY * screen)
+	end
+	return out
+end
+
 local function updateCamera(scene: Scene, dt: number)
 	if not scene.cameraTaken then
 		return
@@ -1057,6 +1125,13 @@ local function updateCamera(scene: Scene, dt: number)
 	else
 		local alpha = 1 - math.exp(-Reveal.Camera.Smooth * dt)
 		result = camera.CFrame:Lerp(target, alpha)
+	end
+	local cinema = scene.cinema
+	if cinema then
+		local ok, layered = pcall(cinemaLayer, scene, cinema, result)
+		if ok and typeof(layered) == "CFrame" then
+			result = layered
+		end
 	end
 	pcall(function()
 		camera.CFrame = result
@@ -1218,6 +1293,82 @@ local function itemCenter(scene: Scene): Vector3
 	return anchorFrame(scene).Position + UP * (scene.itemHeight * scene.shownScale * 0.5)
 end
 
+-- L-768 : magasin étroit ? Au début du défilement, TightProbes rayons partent du centre de l'objet tout autour, à
+-- l'élévation de départ et à la distance voulue : un obstacle (ni perso ni PNJ, ni volume invisible, ni la scène) à moins
+-- de TightShare × cette distance borne l'orbite (UnboxCinema.Tight).
+local function cinemaTight(scene: Scene, cinema: any)
+	local C = UnboxConfig.Cinema.Camera
+	local tanHalf = math.tan(math.rad(C.Fov) / 2)
+	local height = math.max(scene.itemHeight * math.max(scene.shownScale, 0.01), 0.3)
+	local center = anchorFrame(scene).Position + UP * (height * 0.5)
+	local want = math.clamp(height / (2 * tanHalf * C.Screen.RollStart), C.Distance.Min, C.Distance.Max)
+	local exclude: { Instance } = { fxFolder() }
+	for _, player in Players:GetPlayers() do
+		if player.Character then
+			table.insert(exclude, player.Character)
+		end
+	end
+	for part in scene.hidden do
+		table.insert(exclude, part)
+	end
+	local count = math.max(math.floor(C.TightProbes), 1)
+	local el = math.rad(C.Elevation.Start)
+	for i = 0, count - 1 do
+		local az = 2 * math.pi * i / count
+		local ray = Vector3.new(math.sin(az) * math.cos(el), math.sin(el), math.cos(az) * math.cos(el)) * want
+		local skip = table.clone(exclude)
+		for _ = 1, 6 do
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Exclude
+			params.FilterDescendantsInstances = skip
+			params.RespectCanCollide = true
+			local hit = Workspace:Raycast(center, ray, params)
+			if hit == nil then
+				break
+			end
+			local part = hit.Instance
+			local model = part:FindFirstAncestorWhichIsA("Model")
+			while model and model:FindFirstChildOfClass("Humanoid") == nil do
+				model = model:FindFirstAncestorWhichIsA("Model")
+			end
+			if model then
+				table.insert(skip, model)
+			elseif part:IsA("BasePart") and part.Transparency >= 0.95 then
+				table.insert(skip, part)
+			else
+				if (hit.Position - center).Magnitude < C.TightShare * want then
+					UnboxCinema.Tight(cinema)
+					return
+				end
+				break
+			end
+		end
+	end
+end
+
+-- L-768 : moment de la mise en scène (Reveal/UnboxCinema) ; un moment sauté avant lui est joué juste avant (Burst avant
+-- Roll, Roll avant Reveal) ; une erreur là-bas n'arrête jamais la cinématique.
+local function cinemaOn(scene: Scene, moment: string, info: any?)
+	local cinema = scene.cinema
+	if cinema == nil then
+		return
+	end
+	if moment == "Roll" then
+		cinemaOn(scene, "Burst", UnboxConfig.New.BurstHold)
+	elseif moment == "Reveal" then
+		cinemaOn(scene, "Roll")
+	end
+	local before = cinema.rollT
+	local ok, err = pcall(UnboxCinema.On, cinema, moment, info)
+	if not ok then
+		sayOnce(`cinema:{moment}`, `mise en scène L-768 ({moment}) : {err}`)
+		return
+	end
+	if moment == "Roll" and before == nil and cinema.rollT ~= nil then
+		pcall(cinemaTight, scene, cinema)
+	end
+end
+
 local function soundAt(scene: Scene): Instance?
 	if scene.opener then
 		return nil -- SoundService : entendu sans distance
@@ -1286,6 +1437,7 @@ local function onLand(scene: Scene)
 			net.Client.RevealDone:Fire(scene.id)
 		end
 		scene.returnFocus = itemCenter(scene)
+		cinemaOn(scene, "Land") -- L-768 : les barres sortent pendant le retour au jeu
 		releaseOpener(scene, true) -- f70c4 : retour au jeu en douceur (Config/Reveal.Return)
 	end
 end
@@ -1319,6 +1471,7 @@ fire = function(scene: Scene, marker: string)
 			musicSilence(scene, hold) -- Cantin 08/12 (passe son) : éclatement pas prévu d'avance : la coupure part avec lui
 		end
 	elseif marker == "Reveal" then
+		cinemaOn(scene, "Reveal") -- L-768 : avant les effets du Reveal (flash, secousse, pop de la taille à l'écran)
 		onReveal(scene)
 		musicDuck(scene, false) -- Cantin 08/12 (passe son) : l'objet est révélé, la musique revient
 	elseif marker == "Grow" then
@@ -1330,24 +1483,32 @@ fire = function(scene: Scene, marker: string)
 			end)
 			scene.topAt = if ok and type(at) == "number" and at > (scene.growAt :: number) then at else nil
 		end
-		if scene.grow then
+		if scene.grow or scene.cinema then
 			-- L-706 : étapes du poids réparties de Grow à Top (Top de la piste : son image clé « Top », sinon sa fin ; repli :
 			-- GrowTime de la classe).
+			-- L-768 : la mise en scène (élévation, assombrissement) suit la même fenêtre.
 			local window = scene.timeline.Grow.Top - scene.timeline.Grow.Grow
 			if scene.mode == "Anim" and track and track.Length > 0 then
 				local topAt = scene.topAt or track.Length
 				local span = (topAt - (scene.growAt :: number)) / math.max(track.Speed, 1e-3)
 				window = if span > 0 then span else window
 			end
-			pcall(RevealGrow.Grow, scene.grow, window)
+			if scene.grow then
+				pcall(RevealGrow.Grow, scene.grow, window)
+			end
+			cinemaOn(scene, "Grow", window)
 		end
 	elseif marker == "Top" then
 		if scene.grow then
 			pcall(RevealGrow.Top, scene.grow) -- L-706 : classe de taille, poids final
 		end
+		cinemaOn(scene, "Top") -- L-768
 	elseif marker == "Explode" then
 		if Logic.breaksCeiling(scene.payload.SizeClass) then
 			onExplode(scene)
+			if scene.payload.SizeClass == "Colossal" then
+				cinemaOn(scene, "Explode") -- L-768 : la vue de loin de cameraTarget reprend (secousses et flashs gardés)
+			end
 		end
 	elseif marker == "Land" then
 		onLand(scene)
@@ -1457,6 +1618,7 @@ local function stepStage(scene: Scene, dt: number)
 		if scene.stage == "Unbox" then
 			if event == "Burst" then
 				fire(scene, "Open")
+				cinemaOn(scene, "Burst", UnboxConfig.New.BurstHold) -- L-768 : barres, halo, rapprochement avant le défilement
 			elseif event == "Reveal" then
 				fire(scene, "Reveal")
 			elseif event == "Done" then
@@ -1578,7 +1740,9 @@ local function updateItem(scene: Scene, dt: number)
 	local primary = item.PrimaryPart
 	if board and primary then
 		local top = anchorFrame(scene).Position.Y + scene.itemHeight * scene.shownScale * stretch
-		board.StudsOffsetWorldSpace = Vector3.new(0, top - primary.Position.Y + (scene.cardLift or Reveal.BoardOffset), 0) - shake
+		-- L-768 (essai 4) : avec la mise en scène, le texte vibre avec l'objet aux paliers (décalage gardé).
+		local kept = if scene.cinema then Vector3.zero else shake
+		board.StudsOffsetWorldSpace = Vector3.new(0, top - primary.Position.Y + (scene.cardLift or Reveal.BoardOffset), 0) - kept
 	end
 end
 
@@ -1630,6 +1794,7 @@ local function finish(scene: Scene, reason: string)
 		picksFinished += 1
 	end
 	musicDuck(scene, false) -- Cantin 08/12 (passe son)
+	stopCinema(scene) -- L-768 : barres, flash, halo et assombrissement retirés, quelle que soit la fin
 	stopTrack(scene)
 	if scene.unbox then
 		Unbox.Destroy(scene.unbox)
@@ -1670,6 +1835,40 @@ local function finish(scene: Scene, reason: string)
 	end
 end
 
+-- L-768 : avant Land, l'interrupteur est relu toutes les Cinema.HotCheck s (coupé à chaud : tout est retiré, la caméra
+-- d'avant reprend) ; l'ouvreur téléporté loin du colis (TeleportCut + 2 × la largeur finale de l'objet) : la cinématique
+-- finit, caméra rendue ; le défilement (ou les silhouettes) commence : moment Roll. Puis les écrans avancent.
+local BEFORE_ROLL = { Intro = true, Action = true, Gap = true, Charge = true, Swell = true, Burst = true }
+local function cinemaStep(scene: Scene, dt: number)
+	local cinema = scene.cinema
+	if cinema == nil then
+		return
+	end
+	local C = UnboxConfig.Cinema
+	if scene.stage ~= "Hold" then
+		scene.cinemaCheck -= dt
+		if scene.cinemaCheck <= 0 then
+			scene.cinemaCheck = C.HotCheck
+			if not UnboxCinema.Enabled() then
+				stopCinema(scene)
+				return
+			end
+		end
+		local root = rootOf(localPlayer)
+		local limit = C.TeleportCut + 2 * scene.itemWidth * math.max(scene.payload.Scale, 1)
+		if root and (root.Position - scene.base.Position).Magnitude > limit then
+			finish(scene, "ouvreur téléporté")
+			return
+		end
+		local unbox = scene.unbox
+		local phase = if unbox then unbox.phase else nil
+		if type(phase) == "string" and not BEFORE_ROLL[phase] then
+			cinemaOn(scene, "Roll")
+		end
+	end
+	pcall(UnboxCinema.Step, cinema, dt)
+end
+
 local function step(dt: number)
 	for _, id in table.clone(order) do
 		local scene = scenes[id]
@@ -1688,6 +1887,12 @@ local function step(dt: number)
 			fire(scene, "Land")
 		end
 		stepStage(scene, dt)
+		if scene.cinema then
+			cinemaStep(scene, dt) -- L-768
+			if scenes[id] ~= scene then
+				continue -- finie (ouvreur téléporté)
+			end
+		end
 		updateItem(scene, dt)
 		updateCamera(scene, dt)
 		if scene.grow then
@@ -1788,10 +1993,14 @@ local function beginUnbox(scene: Scene, slotFrame: CFrame, aisleDir: Vector3)
 			return y + scene.itemHeight * math.max(scene.shownScale, 0)
 		end,
 		-- L-706 : moments de la révélation « façon œuf » (nil : interrupteur coupé ou scène de crochetage).
-		Vfx = if scene.grow
+		-- L-768 : et de la mise en scène (montée de rareté : flash, secousse, barres).
+		Vfx = if scene.grow or scene.cinema
 			then function(moment: string, rarity: string)
 				if scene.grow then
 					RevealGrow.On(scene.grow, moment, rarity)
+				end
+				if moment == "Tier" then
+					cinemaOn(scene, "Tier", rarity)
 				end
 			end
 			else nil,
@@ -1912,6 +2121,8 @@ local function begin(payload: Payload)
 		preCut = false,
 		grow = nil,
 		itemWidth = 1,
+		cinema = nil,
+		cinemaCheck = 0,
 	}
 	-- L-568 : interrupteur lu une fois par scène ; Index lu avant que l'objet n'y entre (au retour en zone safe).
 	scene.v2 = cardV2()
@@ -1940,13 +2151,42 @@ local function begin(payload: Payload)
 			end,
 			SizeWord = sizeWord(payload.Weight),
 			View = growView(scene),
+			-- L-768 : chaque étape du poids fait pulser la taille à l'écran (flash, secousse aux étapes claires).
+			OnEvent = function(kind: string, stepIndex: number, tint: Color3?)
+				local cinema = scene.cinema
+				if cinema then
+					pcall(UnboxCinema.Event, cinema, kind, stepIndex, tint)
+				end
+			end,
 		})
 		scene.grow = if ok then state else nil
+	end
+	-- L-768 : la mise en scène, chez l'ouvreur, avec la nouvelle ouverture seulement (jamais une scène de crochetage) ;
+	-- interrupteur lu ici (et relu pendant la scène, cinemaStep).
+	if UnboxCinema and isOpener and not scene.pick and payload.Plan ~= nil and UnboxCinema.Enabled() then
+		local ok, state = pcall(UnboxCinema.Begin, {
+			Config = (UnboxConfig :: any).Cinema,
+			Reduced = reducedMotion(),
+			Phone = UnboxCinema.IsPhone(),
+			LowEnd = lowEnd(),
+			Gui = localPlayer:FindFirstChildOfClass("PlayerGui"),
+			Camera = Workspace.CurrentCamera,
+			RarityColor = function(id: string): Color3?
+				local rarity = Rarities.ById[id]
+				return if rarity then rarity.Color else nil
+			end,
+			Rarity = payload.Rarity,
+		})
+		scene.cinema = if ok then state else nil
+		scene.cinemaCheck = (UnboxConfig :: any).Cinema.HotCheck
 	end
 	beginUnbox(scene, slotFrame or CFrame.new(at), aisleDir)
 	if scene.grow and scene.unbox == nil then
 		pcall(RevealGrow.Destroy, scene.grow)
 		scene.grow = nil
+	end
+	if scene.cinema and scene.unbox == nil then
+		stopCinema(scene) -- L-768 : pas de nouvelle ouverture, pas de mise en scène
 	end
 	if scene.grow then
 		-- L-759 : sans animation Grow<Classe> (jamais faite, L-520), Grow → Top durait le repli Reveal.Fallback.GrowTime
@@ -2107,6 +2347,7 @@ function RevealController.GetState(): { [string]: any }
 				Pick = scene.pick, -- L-604 : scène de crochetage
 				Handed = scene.handed ~= nil, -- L-604 : cinématique qui suit une scène de crochetage
 				Grow = if scene.grow then RevealGrow.GetState(scene.grow) else nil, -- L-706
+				Cinema = if scene.cinema then UnboxCinema.GetState(scene.cinema) else nil, -- L-768
 			})
 		end
 	end

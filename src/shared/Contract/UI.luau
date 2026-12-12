@@ -1595,6 +1595,12 @@ table.insert(UI.Screens, {
 	Optional = true,
 	Elements = {
 		{ Path = "EdgeGlow", Class = "ImageLabel", Optional = true, Note = "pas de fondu des bords pendant l'ouverture du colis, L-246" },
+		-- L-768 (VFX-005, essai 4 ; Features.UnboxCamera, Reveal/UnboxCinema) : flash plein écran teinté (le code règle
+		-- BackgroundColor3 et BackgroundTransparency) et barres noires du haut et du bas (le code règle leur épaisseur, leur
+		-- roulis et Visible). Active = false conseillé. Absents : dessinés par le code (Frames) juste au-dessus de UI_Unbox.
+		{ Path = "Flash", Class = "GuiObject", Optional = true, Note = "flash d'écran de l'ouverture dessiné par le code, L-768" },
+		{ Path = "BarTop", Class = "GuiObject", Optional = true, Note = "barre noire du haut dessinée par le code, L-768" },
+		{ Path = "BarBottom", Class = "GuiObject", Optional = true, Note = "barre noire du bas dessinée par le code, L-768" },
 	} :: { Element },
 })
 table.insert(UI.Billboards, {
