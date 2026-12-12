@@ -1,6 +1,8 @@
 ---
 name: retours-testeurs
 description: À utiliser quand Cantin envoie une liste « Points à tester » de retours de testeurs (avec un numéro et un pseudo) : méthode de test en jeu sur la place DEV, règles de sécurité et format du rapport.
+context: fork
+background: false
 ---
 
 # Tests des retours testeurs (Cantin, 05/12)
