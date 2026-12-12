@@ -169,6 +169,8 @@ local Admin = {
 		LogMaxQueue = 200,
 		-- Lignes gardées au plus par clé de jour (au-delà : les plus anciennes retirées, comptées dans Trimmed).
 		LogMaxPerKey = 1000,
+		-- Audit 13/12 (AdminDenyLogThrottle) : au plus une ligne du journal (et un warn) par non-admin et par intervalle (secondes), par serveur.
+		DenyLogSeconds = 60,
 		-- Longueur maximale des arguments et du message d'une ligne du journal.
 		LogTextMax = 120,
 		Messages = {

@@ -232,6 +232,19 @@ local function configModules(): { gameEnv: any, productIds: any }
 	return made
 end
 
+-- Un interrupteur de l'audit du 13/12 (Features.<nom> / <nom>Dev), lu à chaque appel.
+local function switchOn(name: string): boolean
+	local features = Features :: any
+	if features[name] == true then
+		return true
+	end
+	if features[name .. "Dev"] ~= true then
+		return false
+	end
+	local productIds = configModules().productIds
+	return productIds ~= nil and productIds.IsDev == true
+end
+
 -- L'interrupteur, lu à chaque appel.
 local function safetyOn(): boolean
 	local features = Features :: any
@@ -378,6 +391,7 @@ type LogEntry = {
 	msg: string,
 	job: string,
 	env: string,
+	na: boolean?, -- AdminDenyLogThrottle : tentative d'un non-admin (retirée avant les lignes des admins quand tout est plein)
 }
 local logQueue: { LogEntry } = {}
 local logLost = 0 -- lignes perdues (file pleine) pas encore écrites
@@ -396,6 +410,20 @@ local function jobId(): string
 	return if ok and type(id) == "string" then id else ""
 end
 
+-- Retire une ligne d'une liste pleine : la plus ancienne ; avec denyFirst, d'abord la plus ancienne tentative de non-admin.
+local function dropOne(list: { any }, denyFirst: boolean)
+	local index = 1
+	if denyFirst then
+		for i, entry in list do
+			if type(entry) == "table" and entry.na == true then
+				index = i
+				break
+			end
+		end
+	end
+	table.remove(list, index)
+end
+
 local function pushLog(entries: { LogEntry }, atFront: boolean)
 	if atFront then
 		for index = #entries, 1, -1 do
@@ -406,8 +434,9 @@ local function pushLog(entries: { LogEntry }, atFront: boolean)
 			table.insert(logQueue, entry)
 		end
 	end
+	local denyFirst = switchOn("AdminDenyLogThrottle")
 	while #logQueue > SAFETY.LogMaxQueue do
-		table.remove(logQueue, 1) -- les plus anciennes
+		dropOne(logQueue, denyFirst) -- les plus anciennes (tentatives de non-admins d'abord si denyFirst)
 		logLost += 1
 	end
 end
@@ -462,6 +491,7 @@ function AdminService.FlushLog()
 		table.insert(days[day], entry)
 	end
 	local failed: { LogEntry } = {}
+	local denyFirst = switchOn("AdminDenyLogThrottle")
 	for index, day in order do
 		local entries = days[day]
 		local lostHere = if index == 1 then lost else 0
@@ -474,7 +504,7 @@ function AdminService.FlushLog()
 				end
 				local trimmed = 0
 				while #list > SAFETY.LogMaxPerKey do
-					table.remove(list, 1)
+					dropOne(list, denyFirst)
 					trimmed += 1
 				end
 				value.Entries = list
@@ -522,7 +552,7 @@ local function startLog()
 end
 
 -- Une ligne du journal (seulement interrupteur allumé et serveur PROD, vrai ou simulé).
-local function journal(admin: Player, commandId: string, targetPlayer: Player?, args: string, ok: boolean, message: string, env: string)
+local function journal(admin: Player, commandId: string, targetPlayer: Player?, args: string, ok: boolean, message: string, env: string, denied: boolean?)
 	startLog()
 	pushLog({
 		{
@@ -537,8 +567,26 @@ local function journal(admin: Player, commandId: string, targetPlayer: Player?, 
 			msg = clip(message),
 			job = jobId(),
 			env = env,
+			na = if denied == true then true else nil,
 		},
 	}, false)
+end
+
+-- Audit 13/12 (X1, AdminDenyLogThrottle) : une tentative de non-admin laisse-t-elle une ligne (et un warn) ? Au plus une par
+-- joueur et par SAFETY.DenyLogSeconds s ; les autres sont comptées et annoncées dans la ligne suivante.
+local denyLast: { [number]: number } = {}
+local denySkipped: { [number]: number } = {}
+local function denyLine(userId: number): (boolean, string)
+	local now = os.clock()
+	local last = denyLast[userId]
+	if last ~= nil and now - last < SAFETY.DenyLogSeconds then
+		denySkipped[userId] = (denySkipped[userId] or 0) + 1
+		return false, ""
+	end
+	local skipped = denySkipped[userId] or 0
+	denyLast[userId] = now
+	denySkipped[userId] = nil
+	return true, if skipped > 0 then ` (+{skipped} more)` else ""
 end
 
 -- Bancs : la file du journal (copie), sans la vider.
@@ -1313,9 +1361,15 @@ function AdminService.Run(admin: Player, commandId: string, target: Player?, val
 		return nil
 	end
 	if not AdminService.IsAdmin(admin) then
-		warn(`[AdminService] refusé : {who} n'est pas admin ({commandId})`)
-		if logged then
-			journal(admin, commandId, present(target), describe(value, text, text2), false, "Not an admin.", env)
+		local write, more = true, ""
+		if switchOn("AdminDenyLogThrottle") then
+			write, more = denyLine(admin.UserId) -- X1 : une ligne par joueur et par minute
+		end
+		if write then
+			warn(`[AdminService] refusé : {who} n'est pas admin ({commandId})`)
+			if logged then
+				journal(admin, commandId, present(target), describe(value, text, text2), false, "Not an admin." .. more, env, true)
+			end
 		end
 		return false, "Not an admin."
 	end
@@ -1379,6 +1433,8 @@ function AdminService.Init()
 	end
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(function(player: Player)
+		denyLast[player.UserId] = nil
+		denySkipped[player.UserId] = nil
 		groupRanks[player] = nil
 		rankReadAt[player] = nil
 		forcedUnbox[player] = nil -- a527 : le choix du prochain colis part avec le joueur
