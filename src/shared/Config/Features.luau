@@ -2555,6 +2555,20 @@ local Features = {
 	BubblesPaid = true,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	BubblesPaidDev = true,
+	-- Cantin (12/12) : événement custom FirstHeistZone (RewardService) : temps de jeu cumulé au PREMIER objet volé dans un
+	-- magasin PNJ de chaque zone et rangé sous antivol (ni cadeau, ni camion, fourgon, Fortune Tower, pluie, ni objet donné
+	-- par l'admin), une fois par profil et par zone, renaissance comprise ; champs Zone, Rebirths, Origin (New / Old : profil
+	-- qui avait déjà braqué avant le suivi). Profil : champ facultatif FirstHeists. Mesure seulement. Allumé partout (DEV =
+	-- PROD, Cantin 11/12) ; false = rien envoyé ni écrit, exactement comme avant.
+	FirstHeistEvent = true,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	FirstHeistEventDev = true,
+	-- Cantin (12/12) : événement custom ToolBought (TelemetryService) : à chaque outil acheté à la boutique d'armes, le temps
+	-- de jeu cumulé, l'outil, la plus haute zone atteinte et les renaissances (le prix reste dans la dépense d'économie Tool).
+	-- Mesure seulement. Allumé partout (DEV = PROD, Cantin 11/12) ; false = rien envoyé, exactement comme avant.
+	ToolBoughtEvent = true,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ToolBoughtEventDev = true,
 }
 
 export type Features = typeof(Features)

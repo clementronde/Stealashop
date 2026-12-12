@@ -121,6 +121,17 @@ local Events: { [string]: string } = {
 	-- l'objet), Gift (ClaimedThisSession : cadeau du jour réclamé dans cette session, avant ce braquage ; ClaimedEarlier :
 	-- réclamé aujourd'hui dans une session d'avant ; NotClaimed).
 	HeistSecured = "HeistSecured",
+	-- Cantin 12/12 (Features.FirstHeistEvent / FirstHeistEventDev, RewardService) : PREMIER braquage réussi d'un profil dans
+	-- une zone (même objet que HeistSecured : objet de magasin PNJ de la zone, rapporté et rangé sous antivol), une fois par
+	-- profil et par zone (champ FirstHeists du profil, gardé à la renaissance) ; valeur = temps de jeu cumulé (s, comme
+	-- ZoneReached) ; champs Zone (du magasin), Rebirths (renaissances faites), Origin (New : tous les braquages du profil
+	-- sont suivis ; Old : profil qui avait déjà braqué avant le suivi, ce premier braquage mesuré peut ne pas être le vrai).
+	FirstHeistZone = "FirstHeistZone",
+	-- Cantin 12/12 (Features.ToolBoughtEvent / ToolBoughtEventDev, TelemetryService) : outil acheté à la boutique d'armes
+	-- (ShopService.OnPurchase, genre Tool ; le prix est déjà dans la dépense d'économie Tool, SKU = Id) ; valeur = temps de
+	-- jeu cumulé (s) ; champs Tool (Id), Zone (plus haute zone atteinte, ZonesReached ; 0 : jamais entré dans le couloir),
+	-- Rebirths. Un outil ne s'achète qu'une fois par vie de renaissance (ShopService refuse un outil possédé).
+	ToolBought = "ToolBought",
 	-- 11/12 (Features.PromiseFixes / PromiseFixesDev, Shared/PromiseFixes) : don d'un achat Robux réussi (MonetizationService :
 	-- reçu neuf ou don à refaire), à comparer aux ventes de Roblox ; valeur = Robux (CurrencySpent du reçu, sinon le prix de
 	-- Config/Monetization) ; champs Product (clé de l'offre), Price (même nombre).
