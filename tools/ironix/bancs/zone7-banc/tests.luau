@@ -108,6 +108,7 @@ local function world(gameId, edit)
 	local W = {
 		Features = req(shared.Config.Features),
 		Zones = req(shared.Config.Zones),
+		Balance = req(shared.Config.Balance),
 		Rarities = req(shared.Config.Rarities),
 		Items = req(shared.Config.Items),
 		Formulas = req(shared.Config.Formulas),
@@ -210,7 +211,9 @@ for _, case in { { "DEV + Zone7Dev", DEV_GAME, DEV_ON }, { "PROD + Zone7", 0, PR
 	check(W.Zones[6].WindowHP == 101694915, tag .. " : la zone 6 garde ses PV (101 694 915)")
 	check(z.AdvisedSpeed > 155.0 and z.AdvisedSpeed < 155.3, tag .. " : marche conseillée ≈ 155,1, obtenu " .. tostring(z.AdvisedSpeed))
 	check(z.GuardSpeed > 142.4 and z.GuardSpeed < 142.6, tag .. " : vigile ≈ 142,5, obtenu " .. tostring(z.GuardSpeed))
-	check(z.ReturnDistance == 1050, tag .. " : distance de retour 1 050")
+	-- L-873 : 569 avec la map courte (Balance.ShortCorridor, DEV et TEST), 1 050 coupé.
+	local returnDistance = if W.Balance.ShortCorridor then 569 else 1050
+	check(z.ReturnDistance == returnDistance, tag .. ` : distance de retour {returnDistance}`)
 	check(z.AdvisedSpeed > W.Zones[6].AdvisedSpeed and z.SpeedRequired > W.Zones[6].SpeedRequired, tag .. " : plus dur que la zone 6")
 	-- Raretés.
 	local o = W.Rarities.ZoneOdds[7]

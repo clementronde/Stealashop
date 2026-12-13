@@ -80,9 +80,11 @@ local REAL_SPEED_SCALE = 2
 -- les durées ne changent pas. Lu une fois, au chargement (serveur et client : la même réponse ; un changement par
 -- ConfigService est pris au prochain serveur). Coupé : facteur 1, tout comme avant.
 local CORRIDOR_SPEED_SCALE = 1.4 -- Cantin 11/12 : « au lieu de fois 1,7, tu mets fois 1,4 et on reste sur ça » (1,7 plus tôt le 11/12 ; 2,671 = 2 452 / 918, longueurs du couloir)
-local CORRIDOR_ON: boolean = (function(): boolean
+-- Interrupteur `name` de Config/Features allumé ici (name, ou nameDev dans le jeu DEV, TEST ou LAB), lu une fois au chargement.
+local featureOn: (string) -> boolean = (function(): (string) -> boolean
 	-- Config/Features chargé s'il est là (bancs à liste de modules fixe : coupé). Jamais Config/ProductIds (il requiert ce
 	-- module) : le jeu DEV, TEST ou LAB se lit dans Config/GameEnv (IsDevLike, la règle de ProductIds.IsDev en « Auto »).
+	local features: any = nil
 	local found, module = pcall(function(): any
 		return script.Parent:FindFirstChild("Features")
 	end)
@@ -91,21 +93,34 @@ local CORRIDOR_ON: boolean = (function(): boolean
 			return (script.Parent :: any).Features
 		end)
 	end
-	if not found or module == nil then
-		return false
-	end
-	local ok, features = pcall(require, module :: any)
-	if not ok or type(features) ~= "table" then
-		return false
+	if found and module ~= nil then
+		local ok, result = pcall(require, module :: any)
+		if ok and type(result) == "table" then
+			features = result
+		end
 	end
 	local isDev = GAME_ENV ~= nil and GAME_ENV.IsDevLike == true
-	return features.CorridorSpeedScale == true or (features.CorridorSpeedScaleDev == true and isDev)
+	return function(name: string): boolean
+		return features ~= nil and (features[name] == true or (features[name .. "Dev"] == true and isDev))
+	end
 end)()
+local CORRIDOR_ON: boolean = featureOn("CorridorSpeedScale")
 local CORRIDOR_FACTOR = if CORRIDOR_ON then CORRIDOR_SPEED_SCALE else 1
 -- Le facteur réel du couloir, calculé une fois : tous les lecteurs ont le même nombre au bit près (Zones.PanelCarrySpeed).
 local CORRIDOR_REAL_SPEED_SCALE = REAL_SPEED_SCALE * CORRIDOR_FACTOR
 
+-- L-873 (Clément 13/12, L-892 point 3 : « ×1,4 gardé, distances ramenées à la nouvelle longueur » ; Features.ShortCorridor
+-- / ShortCorridorDev) : map courte du DEV, mesurée par MCP le 13/12 (lecture seule) : ZoneGate_1 à _6 à x 30,4 / 138,2 /
+-- 328,2 / 553,2 / 783,2 / 1 033,2, fin x 1 351,2 (zones 107,8 / 190 / 225 / 230 / 250 / 318, couloir 1 320,8 au lieu de
+-- 2 437,6 : rapport 0,5418) ; vitrines à |z| 64,5 au lieu de 120,4 (rapport 0,5357). Allumé, Config/Zones (ReturnDistance),
+-- Chase (V3.HoldDistance), TruckEvent (arrivée, colis au sol) et Witness (foule, fuite) prennent leurs valeurs ramenées
+-- (rapport et règle de chaque valeur : agents/fix-1412b/l873-rapport.md). CORRIDOR_SPEED_SCALE (1,4), les vitesses, les
+-- temps de zone et l'économie ne changent pas. Coupé (PROD, ancienne map) : les valeurs d'avant, exactement.
+local SHORT_CORRIDOR: boolean = featureOn("ShortCorridor")
+
 local Balance = {
+	-- L-873 : map courte du DEV (voir SHORT_CORRIDOR plus haut) ; lu au chargement par Zones, Chase, TruckEvent, Witness.
+	ShortCorridor = SHORT_CORRIDOR,
 	-- Rééquilibrage v2 (Cantin, 2026-11-14 ; docs/claude/notes/equilibrage-v2-proposition.md, section 3) :
 	--   Speed affichée = Vitesse entraînée × M trail
 	--   WalkSpeed      = min(70, 16 + 4 × log10(1 + Speed affichée / 100)) : « un zéro de plus = +4 de marche »

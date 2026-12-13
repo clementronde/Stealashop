@@ -129,7 +129,9 @@ local function common(W, tag)
 	check(t1.SpeedRequired[2] == 3000 and t2.SpeedRequired[2] == 15000 and t3.SpeedRequired[2] == 15000,
 		tag .. " : repères de conversion des profils inchangés (3K, 15K, 15K)")
 	check(W.Economy.Active.Zone1SpeedRequired == 60 and W.Chase.Zone1SpeedRequired == 60, tag .. " : Zone1SpeedRequired inchangé (60, Economy et Chase), pas lu par l exception")
-	check(W.Zones[2].ReturnDistance == 175 and W.Zones[2].BaseIncome == 8, tag .. " : trajet et revenu de la zone 2 inchangés")
+	-- L-873 : trajet de la zone 2 ramené à 97 avec la map courte (Balance.ShortCorridor, DEV et TEST), 175 coupé.
+	local returnDistance = if W.Balance.ShortCorridor then 97 else 175
+	check(W.Zones[2].ReturnDistance == returnDistance and W.Zones[2].BaseIncome == 8, tag .. ` : trajet ({returnDistance}) et revenu de la zone 2 inchangés par Zone2Easy`)
 end
 
 local function increasing(W, tag)
