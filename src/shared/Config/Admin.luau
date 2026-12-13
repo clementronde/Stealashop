@@ -178,7 +178,7 @@ local Admin = {
 		-- Seules commandes permises sur un serveur PROD (vrai ou simulé) : les cadeaux, les événements live et le
 		-- téléport. Toute autre commande y est refusée par le serveur (argent, vitesse, niveaux, compétences, reset,
 		-- prochain colis, potion, gamepass, aura). StartEvent : seulement un Id de Config/LiveEvents ou StopLiveEvent.
-		Allowed = { "GiveItem", "GiveBox", "GiveTrail", "StartEvent", "Teleport" } :: { string },
+		Allowed = { "GiveItem", "GiveBox", "GiveTrail", "StartEvent", "Teleport", "MegaLuck", "MegaLock", "MegaForce", "GiveTitle" } :: { string },
 		-- Simulation (pour tester sans la PROD) : attribut texte de ServerScriptService, posé à la main (barre de
 		-- commande de Studio en Play côté serveur, ou console serveur F9 du jeu DEV) ; SimulateValue = ce serveur suit
 		-- les règles de la PROD (bandeau « PROD (simulated) »), sans jamais écrire le journal dans une DataStore.
@@ -197,6 +197,8 @@ local Admin = {
 		LogMaxQueue = 200,
 		-- Lignes gardées au plus par clé de jour (au-delà : les plus anciennes retirées, comptées dans Trimmed).
 		LogMaxPerKey = 1000,
+		-- Audit 13/12 (AdminDenyLogThrottle) : au plus une ligne du journal (et un warn) par non-admin et par intervalle (secondes), par serveur.
+		DenyLogSeconds = 60,
 		-- Longueur maximale des arguments et du message d'une ligne du journal.
 		LogTextMax = 120,
 		Messages = {

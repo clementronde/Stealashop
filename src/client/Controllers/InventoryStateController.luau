@@ -30,7 +30,13 @@ function InventoryStateController.Init()
 	end)
 	if not ok then
 		warn(`[InventoryStateController] remote InventoryStateText pas écouté : {err}`)
+		return
 	end
+	-- 13/12 (Features.InventoryStateResend) : une fois à l'écoute, demande l'état courant au cas où le premier envoi
+	-- serait arrivé avant ; le serveur ignore la demande interrupteur coupé.
+	pcall(function()
+		Net.Client.InventoryStateAsk:Fire()
+	end)
 end
 
 return InventoryStateController

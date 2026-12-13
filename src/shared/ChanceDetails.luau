@@ -9,8 +9,10 @@
 -- Colis de rayon de magasin PNJ (StoreHeistService.startReveal, drawLuckV2, drawShelfContent) :
 --   chance appliquée = OpenLuck.Combine({ Table = ×N tiré, Event, Server, Skill, Personal (modèle V2) }) ; ×N tiré dans
 --   ShelfOpen.LuckTable (×1 seul si ShelfOpen.Reveal.TableLuck est coupé), et, en V2 avec une luck achetée > ×1, dans
---   OpenLuck.LuckTable(table, achetée) (×8 et ×10 multipliés, pris sur ×1) ; événement compté seulement si
---   ShelfOpen.Reveal.EventLuck. Rareté de l'objet : ShelfBoxes.ContentWeights(caisse, chance, zone). Objet : par
+--   OpenLuck.LuckTable(table, achetée) (×8 et ×10 multipliés, pris sur ×1) ; Event = le bonus que startReveal passe
+--   (LiveEventShelfLuck si ShelfOpen.Reveal.EventLuck, sinon AdminAbuseShelfLuck : PartsOf choisit), puis le méga tirage
+--   d'un admin (Mega, AdminLuckBoost) multiplié par-dessus. Rareté de l'objet : ShelfBoxes.ContentWeights(caisse, chance,
+--   zone). Objet : par
 --   DrawWeight dans sa rareté (Items.Pick), dans la zone, sinon la zone la plus proche qui en a (drawItemNear).
 --   Probabilité d'un objet « toutes versions » : tailles et mutations d'effet confondues.
 -- Roue (WheelService) : secteurs de Wheel.LuckyWeights(chance, OpenLuck.Shift), chance = OpenLuck.Bought({ Server,
@@ -19,7 +21,8 @@
 --   fixes, la luck n'y joue pas. Chances par objet final sur un tour complet = P(secteur) × P(rareté) × part de l'objet.
 --
 -- API (toutes les probabilités en pour cent, 0 à 100) :
---   ChanceDetails.Parts : { Server: number?, Skill: number?, Personal: number?, Event: number? }   bonus du joueur
+--   ChanceDetails.Parts : { Server: number?, Skill: number?, Personal: number?, Event: number?, Gift: number?, Mega: number? }
+--        bonus du joueur ; Event : le bonus d'événement compté par le serveur (voir PartsOf), Mega : méga tirage d'un admin
 --   ChanceDetails.Box(zone, boxRarity, parts) -> { Rarities: { Line }, Items: { Line } }?
 --        Line = { Id: string, Rarity: string?, Percent: number } ; triés du plus rare au plus commun, puis par Id
 --   ChanceDetails.Shelf(zone, parts) -> { { Box: string, BoxPercent: number, Rarities: { Line }, Items: { Line } } }
@@ -44,6 +47,9 @@
 --   ChanceDetails.PartsOf(player) -> Parts   01/12 (L-583) : les bonus qui pèsent VRAIMENT sur ce joueur, comme le serveur
 --        les lit (Server : OpenLuck.ServerLuckFor, rien pour un compte restreint ou inconnu ; Skill ; Personal ; Event :
 --        LiveEventShelfLuck) ; pour « après l'achat », le facteur envisagé se pose ensuite dans Parts.
+--        13/12 (audit, colis P3 ; décision n° 2 de Cantin) : Event comme StoreHeistService.startReveal, la luck de l'admin
+--        abuse (AdminAbuse.LuckAttribute du Workspace) quand ShelfOpen.Reveal.EventLuck est coupé ; Mega : le méga tirage
+--        posé par un admin sur ce joueur (AdminTarget.LuckAttribute), pris par sa prochaine ouverture.
 --
 -- 08/12 (L-583, plan de sortie section 6 : vue « Détails des chances » avant l'achat ; Features.ChanceDetailsView) :
 --   ChanceDetails.Crate() -> { Rarities: { Line }, Items: { Line } }   caisse exclusive (Monetization.Crate : Odds et Items,
@@ -72,12 +78,14 @@ local Zones = require(Config:WaitForChild("Zones")) :: any
 local Wheel = require(Config:WaitForChild("Wheel")) :: any
 local Rewards = require(Config:WaitForChild("Rewards")) :: any
 local Monetization = require(Config:WaitForChild("Monetization")) :: any
+local AdminAbuse = require(Config:WaitForChild("AdminAbuse")) :: any
+local AdminTarget = require(Config:WaitForChild("AdminTarget")) :: any
 local OpenLuck = require(Shared:WaitForChild("OpenLuck")) :: any
 local ZoneBoxOdds = require(Shared:WaitForChild("ZoneBoxOdds")) :: any
 
 local ChanceDetails = {}
 
-export type Parts = { Server: number?, Skill: number?, Personal: number?, Event: number?, Gift: number? } -- Gift : cadeau du groupe (12/12)
+export type Parts = { Server: number?, Skill: number?, Personal: number?, Event: number?, Gift: number?, Mega: number? } -- Gift : cadeau du groupe (12/12) ; Mega : méga tirage d'un admin (13/12)
 export type Line = { Id: string, Rarity: string?, Percent: number }
 
 local function orderOf(rarityId: string): number
@@ -154,10 +162,12 @@ local function spread(items: { [string]: Line }, zone: number, rarityId: string,
 end
 
 -- Les ×N possibles et leur probabilité (somme 1), et la chance appliquée pour chacun : comme drawLuckV2 (V2) ou
--- startReveal (avant V2).
+-- startReveal (avant V2), puis × le méga tirage (startReveal : luck *= boost).
 local function luckOutcomes(parts: Parts): { { p: number, luck: number } }
 	local reveal = ShelfOpen.Reveal or {}
-	local event = if reveal.EventLuck then parts.Event else nil
+	local event = parts.Event -- 13/12 : PartsOf y met déjà le bonus que startReveal compte (événement ou admin abuse)
+	local mega = parts.Mega
+	local boost = if type(mega) == "number" and mega > 1 and mega < math.huge then mega else 1
 	local entries: { any } = if reveal.TableLuck then ShelfOpen.LuckTable else { { Luck = 1, Weight = 1 } }
 	if OpenLuck.V2 and reveal.TableLuck then
 		local bought = OpenLuck.Bought({ Server = parts.Server, Skill = parts.Skill, Personal = parts.Personal })
@@ -180,7 +190,7 @@ local function luckOutcomes(parts: Parts): { { p: number, luck: number } }
 			if OpenLuck.V2 then
 				combineParts.Personal = parts.Personal
 			end
-			table.insert(out, { p = weight / total, luck = OpenLuck.Combine(combineParts) })
+			table.insert(out, { p = weight / total, luck = OpenLuck.Combine(combineParts) * boost })
 		end
 	end
 	return out
@@ -224,12 +234,15 @@ function ChanceDetails.Box(zone: number, boxRarity: string, parts: Parts?): { Ra
 end
 
 function ChanceDetails.PartsOf(player: Player): Parts
+	local reveal = ShelfOpen.Reveal or {}
 	return {
 		Server = OpenLuck.ServerLuckFor(player),
 		Skill = OpenLuck.SkillFactorOf(player),
 		Personal = OpenLuck.PersonalFactorOf(player),
 		Gift = OpenLuck.GiftFactorOf(player), -- 12/12 : cadeau du groupe (GroupGiftClaim)
-		Event = (workspace :: any):GetAttribute("LiveEventShelfLuck"),
+		-- 13/12 (audit, colis P3) : le bonus que startReveal passe à drawLuckV2 ; l'admin abuse quand EventLuck est coupé.
+		Event = (workspace :: any):GetAttribute(if reveal.EventLuck then "LiveEventShelfLuck" else AdminAbuse.LuckAttribute),
+		Mega = (player :: any):GetAttribute(AdminTarget.LuckAttribute), -- 13/12 : méga tirage d'un admin (prochaine ouverture)
 	}
 end
 

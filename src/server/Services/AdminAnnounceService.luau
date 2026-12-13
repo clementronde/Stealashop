@@ -273,13 +273,33 @@ function AdminAnnounceService.GetState(): { Last: Shown?, Counts: { [string]: nu
 	return { Last = if current then table.clone(current) else nil, Counts = table.clone(counts) }
 end
 
+-- Audit 13/12 (Features.AnnounceResubscribe / AnnounceResubscribeDev) : abonnement raté au démarrage = relancé toutes les
+-- RESUBSCRIBE_SECONDS s jusqu'à ce qu'il passe (avant : plus aucune annonce reçue jusqu'à la fermeture du serveur).
+local RESUBSCRIBE_SECONDS = 60
+local function resubscribeOn(): boolean
+	local features = Features :: any
+	return features.AnnounceResubscribe == true or (features.AnnounceResubscribeDev == true and AdminAbuseService.IsDev())
+end
+
 function AdminAnnounceService.Connect()
-	local ok, err = AdminAbuseService.Subscribe(AdminAnnounce.Topic, function(data: any)
-		AdminAnnounceService.Receive(data)
-	end)
-	if not ok then
-		log(`abonnement à {AdminAnnounce.Topic} raté : {err} (annonces des autres serveurs pas reçues)`)
+	local function subscribe(): boolean
+		local ok, err = AdminAbuseService.Subscribe(AdminAnnounce.Topic, function(data: any)
+			AdminAnnounceService.Receive(data)
+		end)
+		if not ok then
+			log(`abonnement à {AdminAnnounce.Topic} raté : {err} (annonces des autres serveurs pas reçues)`)
+		end
+		return ok
 	end
+	if subscribe() or not resubscribeOn() then
+		return
+	end
+	task.spawn(function()
+		repeat
+			task.wait(RESUBSCRIBE_SECONDS)
+		until subscribe()
+		log(`abonnement à {AdminAnnounce.Topic} rétabli`)
+	end)
 end
 
 function AdminAnnounceService.Start()

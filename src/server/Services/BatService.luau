@@ -129,8 +129,10 @@
 --   - cibles protégées (busyReason) : RevealProtected (ouverture d'un colis, caisse Robux : déjà vrai coupé), au sol ou
 --     assommée par la batte (ragdolls, stunTokens), projetée à travers une vitre (GlassThrowService.IsThrown),
 --     attrapée par un vigile, la police ou un conducteur, scène de capture comprise (GuardService.IsStunned, et
---     GuardService._CatchShow.IsPending : objet en route vers la main du vigile), dans le tuto (TutorialService.IsActive ;
---     pas pour le bot, qui joue sa poursuite du tuto) ;
+--     GuardService._CatchShow.IsPending : objet en route vers la main du vigile ; audit 13/12 n° 8, Features.RagdollStateFix :
+--     encore au sol après la capture, GuardService._CatchRagdoll.IsDown), dans le tuto (TutorialService.IsActive ;
+--     pas pour le bot, qui joue sa poursuite du tuto, ni, audit 13/12 n° 7 (Features.TutorialDefendAllowed), pour le
+--     propriétaire qui se défend : usages Defend et Intruder) ;
 --   - effet : la cible hors zone safe (tout usage sauf Intruder, que PvPService sort de la boutique comme avant, et Unmask, que
 --     DisguiseService rhabille par ApplyDescription) part
 --     en ragdoll (Shared/Ragdoll, réglages de Config/GlassThrow) : le serveur prend son personnage, lui donne une
@@ -427,6 +429,15 @@ local function shielded(player: Player): boolean
 end
 
 -- a503 : PvP libre allumé (Features.BatFreePvP, ou BatFreePvPDev dans le jeu DEV), lu à chaque coup.
+-- Audit 13/12 n° 7 (décision de Cantin) : Features.TutorialDefendAllowed, ou …Dev dans le jeu DEV, lu à chaque coup.
+local function tutoDefendAllowed(): boolean
+	local features = Features
+	if features == nil then
+		return false
+	end
+	return features.TutorialDefendAllowed == true or (features.TutorialDefendAllowedDev == true and ProductIds ~= nil and ProductIds.IsDev == true)
+end
+
 local function freePvP(): boolean
 	local features = Features
 	if features == nil then
@@ -479,8 +490,9 @@ end
 
 -- a503 (PvP libre) : la cible est dans une animation où on ne la frappe pas ; la raison, sinon nil. `byBot` : coup du
 -- bot, qui frappe aussi pendant le tuto (sa poursuite en fait partie). L'ouverture d'un colis (RevealProtected) est
--- refusée avant, interrupteur coupé ou non.
-local function busyReason(target: Player, byBot: boolean): string?
+-- refusée avant, interrupteur coupé ou non. `tutoDefend` : le propriétaire se défend (usage Defend ou Intruder) contre
+-- une cible encore dans son tuto (Features.TutorialDefendAllowed) : la protection du tuto ne s'applique pas à ce coup.
+local function busyReason(target: Player, byBot: boolean, tutoDefend: boolean): string?
 	if fallen[target] ~= nil or stunTokens[target] ~= nil then
 		return "déjà au sol ou assommé par la batte"
 	end
@@ -494,7 +506,13 @@ local function busyReason(target: Player, byBot: boolean): string?
 	if guard ~= nil and type(guard._CatchShow) == "table" and says(guard._CatchShow, "IsPending", target) then
 		return "objet en route vers la main du vigile"
 	end
-	if not byBot and says(service("TutorialService"), "IsActive", target) then
+	-- Audit 13/12 n° 8 (Features.RagdollStateFix / …Dev) : encore au sol après une capture (Guard/CatchRagdoll, glissade
+	-- au-delà de l'étourdissement) ; frappée, elle garderait l'état du ragdoll de la capture et resterait figée.
+	if Features ~= nil and (Features.RagdollStateFix == true or (Features.RagdollStateFixDev == true and ProductIds ~= nil and ProductIds.IsDev == true))
+		and guard ~= nil and type(guard._CatchRagdoll) == "table" and says(guard._CatchRagdoll, "IsDown", target) then
+		return "au sol après une capture (ragdoll du vigile)"
+	end
+	if not byBot and not tutoDefend and says(service("TutorialService"), "IsActive", target) then
 		return "dans le tuto"
 	end
 	return nil
@@ -585,7 +603,13 @@ local function candidateFor(
 	end
 	local free = freePvP() -- a503
 	if free then
-		local busy = busyReason(other, hitter == nil)
+		-- Défense du propriétaire contre une cible en tuto : son voleur (objet qu'il porte) ou un intrus de sa boutique.
+		local tutoDefend = false
+		if hitter ~= nil and tutoDefendAllowed() and says(service("TutorialService"), "IsActive", other) then
+			local held = CarryService.GetPayload(other)
+			tutoDefend = (held ~= nil and held.Kind == "PlayerItem" and held.VictimUserId == hitter.UserId) or isIntruder(hitter, other)
+		end
+		local busy = busyReason(other, hitter == nil, tutoDefend)
 		if busy then
 			return nil, busy
 		end

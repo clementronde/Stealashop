@@ -58,6 +58,10 @@ local RewardService = require(script.Parent.RewardService)
 local GIFT = Rewards.GroupGift
 local SWITCH = "GroupJoinGift"
 local CLAIM_SWITCH = "GroupGiftClaim" -- 12/12
+-- Audit 13/12 (Features.GroupGiftClaimCache / GroupGiftClaimCacheDev) : un CLAIM refusé (pas membre) garde sa réponse
+-- DENIED_KEEP s ; les clics suivants reçoivent le même message sans relire le groupe. Coupé : une lecture par clic.
+local CACHE_SWITCH = "GroupGiftClaimCache"
+local DENIED_KEEP = 10
 local CLAIM = GIFT.Claim
 local IS_STUDIO = RunService:IsStudio()
 
@@ -70,6 +74,7 @@ type Session = {
 	busy: boolean?, -- lecture du groupe en cours (yield)
 	claiming: boolean?, -- 12/12 : réclamation en cours (lecture du groupe)
 	forced: boolean?, -- 12/12, Studio : réponse « member » / « nonmember » imposée pour la session
+	deniedAt: number?, -- audit 13/12 : os.clock() du dernier CLAIM refusé (pas membre) ; nil sinon
 }
 
 local sessions: { [Player]: Session } = {}
@@ -334,6 +339,10 @@ local function onClaim(player: Player)
 	if session.claiming then
 		return
 	end
+	if session.deniedAt ~= nil and os.clock() - session.deniedAt < DENIED_KEEP and LiveFeatures.On(CACHE_SWITCH) then
+		notify(player, CLAIM.Messages.NotMember, "Info")
+		return
+	end
 	session.claiming = true
 	local ok, member = pcall(memberNow :: any, player, session)
 	session.claiming = false
@@ -349,6 +358,7 @@ local function onClaim(player: Player)
 		return
 	end
 	setAttribute(player, CLAIM.MemberAttribute, member)
+	session.deniedAt = if member == false then os.clock() else nil
 	if member == false then
 		notify(player, CLAIM.Messages.NotMember, "Info")
 		return

@@ -1589,9 +1589,13 @@ local Features = {
 	ChanceDetailsViewDev = true,
 	-- Cantin, 11/12 : plus de bouton « Odds » sur les offres de Luck (×3 Luck, Server Luck ×2, ×4, ×8) de la boutique Robux ;
 	-- celui de la caisse exclusive reste (obligation de Roblox pour un achat au hasard). Éteint en PROD ; false = comme avant.
-	LuckOddsHidden = true,
-	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	LuckOddsHiddenDev = true,
+	-- Cantin, 13/12 (décision n° 2, audit colis P1) : coupé partout, le bouton « Odds » revient sur les offres de Luck. La
+	-- règle Roblox des objets payants au hasard compte les boosts de luck : leurs chances se montrent avant l'achat, tenues
+	-- à jour pendant le boost. La vue compte maintenant l'admin abuse et le méga tirage (Shared/ChanceDetails.PartsOf).
+	-- true = de nouveau caché (pas dans LiveFeatures.Hot : republier).
+	LuckOddsHidden = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev). Cantin, 13/12 : coupé aussi.
+	LuckOddsHiddenDev = false,
 	-- L-577 (Clément, 01/12) : récompenses du jour v2 (Config/Rewards.DailyV2) : J2 = le colis Épique, J7 = colis de zone NextZone (a598), J5 = une
 	-- arme (Kind « Tool », V0 Sledgehammer ; déjà possédée : son prix en argent, Rewards.ToolOwnedCash). RewardService et
 	-- RewardsController lisent Rewards.Daily. Éteint en PROD (décision C2) ; false = le calendrier d'avant, exactement.
@@ -2811,6 +2815,79 @@ local Features = {
 	IndexToolRefresh = false,
 	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	IndexToolRefreshDev = true,
+	-- Audit 13/12 n° 8 (Cantin « fais tout ») : frappé à la batte puis attrapé par un vigile, ou l'inverse, le joueur ne
+	-- reste plus figé (PlatformStand vrai jusqu'au Reset) : Guard/CatchRagdoll.Throw ne lance pas son ragdoll sur un joueur
+	-- déjà au sol dans celui de la batte ou de la vitre (la capture garde étourdissement, objet, scène et poussée de secours),
+	-- et BatService.busyReason refuse une cible encore au sol après une capture (CatchRagdoll.IsDown). Lu à chaque capture
+	-- et à chaque coup de batte. Éteint en PROD (décision C2) ; false = les deux ragdolls l'un sur l'autre, comme avant.
+	RagdollStateFix = false,
+	-- Audit 13/12 n° 8 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	RagdollStateFixDev = true,
+	-- Cantin 13/12 (audit, inventaire I2x ; L-770 1a « écran vide ») : l'état de l'inventaire n'est envoyé au propriétaire que
+	-- s'il change (InventoryService) et, si le client avait manqué le premier envoi, rien ne le lui renvoyait. Allumé : le
+	-- client demande une fois, au démarrage, l'état courant (remote InventoryStateAsk) et le serveur le lui renvoie une
+	-- fois par session. N'agit qu'avec OwnerInventoryState. Éteint en PROD (décision C2) ; false = comme avant.
+	InventoryStateResend = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	InventoryStateResendDev = true,
+	-- Audit 13/12 n° 7 (décision de Cantin) : le propriétaire d'une boutique peut frapper à la batte un joueur encore dans son
+	-- tuto quand il se défend (BatService : usages Defend, son voleur, et Intruder, intrus de sa boutique). Thief et Box : la
+	-- cible en tuto reste protégée. Lu à chaque coup. Éteint en PROD (décision C2) ; false = toute cible en tuto refusée, comme avant.
+	TutorialDefendAllowed = false,
+	-- Audit 13/12 n° 7 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TutorialDefendAllowedDev = true,
+	-- Cantin 13/12 (audit, récompenses E9) : une erreur pendant le don d'une récompense de quête notait la quête réclamée sans
+	-- rien donner. Allumé : si le profil n'a pas changé (Shared/SilentFailFix.Mark), la quête n'est pas notée, le joueur est
+	-- prévenu et peut réclamer de nouveau ; don passé en partie : noté comme avant. Éteint en PROD (décision C2) ; false = comme avant.
+	QuestClaimRetry = false,
+	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	QuestClaimRetryDev = true,
+	-- Cantin 13/12 (audit, sécurité X2) : ClaimGroupGift relisait le groupe à chaque clic (jusqu'à 360 lectures par minute).
+	-- Allumé : un CLAIM refusé (pas membre) garde sa réponse 10 s, les clics suivants reçoivent le même message sans lecture
+	-- (un joueur qui rejoint le groupe attend au plus 10 s). Éteint en PROD (décision C2) ; false = une lecture par clic.
+	GroupGiftClaimCache = false,
+	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GroupGiftClaimCacheDev = true,
+	-- Cantin 13/12 (audit, événements EV7) : si l'abonnement MessagingService échoue au démarrage (AdminAnnounceService,
+	-- CrossServerAnnounce), le serveur ne recevait plus d'annonce jusqu'à sa fermeture. Allumé : l'abonnement est relancé toutes
+	-- les 60 s jusqu'à ce qu'il passe. Éteint en PROD (décision C2) ; false = comme avant.
+	AnnounceResubscribe = false,
+	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AnnounceResubscribeDev = true,
+	-- Audit 13/12 (X1, sécurité) : un non-admin qui envoie des commandes d'admin en rafale remplissait le journal AdminLog_v1
+	-- (une ligne par tentative, clé du jour coupée à LogMaxPerKey) et en chassait les lignes des vrais admins sur tous les
+	-- serveurs. Allumé : au plus une ligne (et un warn) par joueur et par minute et par serveur (Admin.ProdSafety.DenyLogSeconds,
+	-- avec le nombre de tentatives passées sous silence), et quand la file ou la clé du jour est pleine, les lignes de non-admins
+	-- partent avant celles des admins. Éteint en PROD (décision C2) ; false = une ligne par tentative, comme avant.
+	AdminDenyLogThrottle = false,
+	-- Audit 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AdminDenyLogThrottleDev = true,
+	-- Audit 13/12 (K4, config) : un interrupteur changé par la commande /feature (LiveFeaturesService) ne laissait qu'un print.
+	-- Allumé : une ligne « Feature » (qui, quel interrupteur, quelle valeur) va aussi dans le journal durable AdminLog_v1
+	-- (PROD réelle seulement, comme les autres commandes) ; la commande n'est jamais bloquée. Éteint en PROD (décision C2) ;
+	-- false = print seulement, comme avant.
+	AdminFeatureLog = false,
+	-- Audit 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AdminFeatureLogDev = true,
+	-- Audit 13/12 (X3, sécurité) : en PROD, toute commande de la section TargetBoost passait sans figurer dans la liste blanche
+	-- (Admin.ProdSafety.Allowed). Allumé : plus d'exception par section, seuls les Id listés passent (les 4 d'aujourd'hui y
+	-- sont). Comportement identique aujourd'hui ; AdminAbuse et Announce gardent leur exception. Éteint en PROD (décision C2) ;
+	-- false = l'exception de section, comme avant.
+	AdminAllowedExact = false,
+	-- Cantin 13/12 (audit tuto, T2) : tuto v3, un joueur qui a cliqué « Passer » à l'étape 5 arrivait à l'étape 7 sans rien
+	-- d'exposé : « Step on the green pad to collect! » sans flèche ni plaque, l'objet resté au sol oublié. Allumé : quand
+	-- l'argent manque et que rien n'est exposé, l'étape 7 reprend le guidage de l'étape 5 (TakeUnlocked, DisplayUnlocked,
+	-- PlaceItem). Éteint en PROD (décision C2) ; false = comme avant.
+	TutorialStep7Guide = false,
+	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TutorialStep7GuideDev = true,
+	-- Cantin 13/12 (audit tuto, T5) : « Sneak into the store! » visait un magasin ouvert par un autre joueur dont le chrono
+	-- était fini : StoreNoLateEntry refoule le joueur en tuto. Allumé (avec StoreNoLateEntry) : un tel magasin, où le joueur
+	-- n'est pas, n'est plus une cible du tuto (HeistEndsAt passé, attribut StealthStore autre). Éteint en PROD (décision C2) ;
+	-- false = comme avant.
+	TutorialStoreClosedSkip = false,
+	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TutorialStoreClosedSkipDev = true,
 	-- Cantin 13/12 (décision n° 9 de l'audit) : Night et Day retirés des événements du monde permis en ligne
 	-- (Config/Admin.OnlineEvents : Truck, Van) ; hors de Studio, NightCycleService.SkipTo les refusait toujours, avec le faux
 	-- message « Day/night cycle is off. ». En PROD, leurs boutons sont cachés ; Studio garde son raccourci. Lu au chargement

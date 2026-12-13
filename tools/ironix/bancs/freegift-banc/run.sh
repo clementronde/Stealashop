@@ -6,6 +6,7 @@
 #          relu tout de suite, multiplié avec le reste, temps gardé à la reconnexion (en ligne seulement), ancien don déjà
 #          reçu = pris, groupe illisible, tuto pas fini, plus aucun don automatique ;
 #   auto   GroupGiftClaim coupé : le don automatique d'avant (un colis de la meilleure zone), aucun CLAIM branché ;
+#   cache  GroupGiftClaimCache allumé : un CLAIM refusé garde sa réponse 10 s (une lecture pour plusieurs clics) ;
 #   off    GroupJoinGift coupé (GroupGiftClaim allumé) : rien de lu, rien de donné, CLAIM sans effet.
 #   bash run.sh [racine du dépôt]      VERBOSE=1 : sortie complète
 set -u
@@ -41,7 +42,7 @@ if [ "$n" != "3" ]; then echo "  ÉCHEC sources : Gift passée $n fois à OpenLu
 n=$(grep -c "Gift = OpenLuck.GiftFactorOf(player)" "$ROOT/src/shared/ChanceDetails.luau")
 total_checks=$((total_checks + 1))
 if [ "$n" != "1" ]; then echo "  ÉCHEC sources : Gift absente de ChanceDetails.PartsOf"; total_fails=$((total_fails + 1)); fi
-for SCEN in claim auto off; do
+for SCEN in claim auto off cache; do
 	TMP="$(mktemp -d)"
 	SRC="$ROOT/src"
 	if grep -q "ShelfOpen = true" "$SRC/shared/Config/Features.luau"; then
@@ -60,6 +61,7 @@ for SCEN in claim auto off; do
 	case "$SCEN" in
 		auto) sed -i -E "s/^(\t)GroupGiftClaim = true,/\1GroupGiftClaim = false,/" "$OUT" ;;
 		off) sed -i -E "s/^(\t)GroupJoinGift = true,/\1GroupJoinGift = false,/" "$OUT" ;;
+		cache) sed -i -E "s/^(\t)GroupGiftClaimCache = false,/\1GroupGiftClaimCache = true,/" "$OUT" ;;
 	esac
 	sed -i -E -e "s/^(\t\tContentProvider = ContentProvider,)\r?$/\1 GroupService = GroupServiceStub,/" -e "s/^(\t)GroupId = 0,/\1GroupId = 777,/" "$OUT"
 	out=$("$LUAU" "$(cygpath -w "$OUT")" 2>&1)

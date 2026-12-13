@@ -1242,6 +1242,16 @@ local List: { RemoteDef } = {
 		Args = {},
 		RatePerSecond = 1, -- V0 (12/12) : chaque appel peut lire le groupe (appel web)
 	},
+	{
+		-- Cantin 13/12 (audit I2x, Features.InventoryStateResend) : le client demande une fois, au démarrage, l'état de son
+		-- inventaire s'il a manqué le premier envoi (InventoryStateText). Aucun argument ; InventoryService ne renvoie que
+		-- le texte déjà calculé, une fois par session.
+		Name = "InventoryStateAsk",
+		Direction = "ClientToServer",
+		Reliable = true,
+		Args = {},
+		RatePerSecond = 1,
+	},
 }
 
 -- a486 (économie « B/T ») : avec la table 2 de l'économie, la borne de `value` du remote AdminCommand suit

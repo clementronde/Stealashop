@@ -79,14 +79,18 @@ function LiveFeaturesService.Handle(player: Player, text: string): (boolean, str
 	end
 	local name = flagNamed(word) or word
 	local action = string.lower(words[3] or "")
-	if CLEAR[action] then
-		return LiveFeatures.SetAdmin(player, name, nil)
+	local value: boolean? = nil
+	if not CLEAR[action] then
+		value = VALUES[action]
+		if value == nil then
+			return false, Settings.Messages.BadValue
+		end
 	end
-	local value = VALUES[action]
-	if value == nil then
-		return false, Settings.Messages.BadValue
+	local ok, message = LiveFeatures.SetAdmin(player, name, value)
+	if ok then
+		pcall(AdminService.LogFeatureChange, player, name, value) -- K4 : trace durable, jamais bloquante
 	end
-	return LiveFeatures.SetAdmin(player, name, value)
+	return ok, message
 end
 
 local function reply(player: Player, ok: boolean, message: string)

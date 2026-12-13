@@ -108,6 +108,7 @@ type State = {
 	holdUntil: { [string]: number }, -- [itemUid] = os.clock() avant lequel l'objet n'est pas montré
 	written: string?, -- dernier texte écrit dans l'attribut
 	sent: string?, -- 02/12 (Features.OwnerInventoryState) : dernier texte envoyé au propriétaire (InventoryStateText)
+	resent: boolean?, -- 13/12 (Features.InventoryStateResend) : le renvoi demandé par le client a déjà eu lieu
 }
 
 -- Avant leur tri.
@@ -157,6 +158,15 @@ local function ownerOnly(): boolean
 	end
 	return features.OwnerInventoryState == true
 		or (features.OwnerInventoryStateDev == true and ProductIds ~= nil and ProductIds.IsDev == true)
+end
+
+local function resendOn(): boolean
+	local features = Features
+	if features == nil then
+		return false
+	end
+	return features.InventoryStateResend == true
+		or (features.InventoryStateResendDev == true and ProductIds ~= nil and ProductIds.IsDev == true)
 end
 
 local InventoryService = {}
@@ -541,11 +551,24 @@ function InventoryService.GetState(player: Player): InventoryState.State
 	return InventoryState.Decode(player:GetAttribute(InventoryState.Attribute))
 end
 
+-- 13/12 (Features.InventoryStateResend) : le client dit qu'il écoute ; le dernier texte envoyé lui est renvoyé, une seule
+-- fois par session (rien d'envoyé encore : le premier envoi, à venir, lui arrivera de toute façon). Aucun
+-- OnInventoryState : le serveur a déjà réagi à ce texte.
+local function onStateAsk(player: Player)
+	local state = states[player]
+	if state == nil or state.resent == true or state.sent == nil or not ownerOnly() or not resendOn() then
+		return
+	end
+	state.resent = true
+	Net.Server.InventoryStateText:Fire(player, state.sent)
+end
+
 function InventoryService.Init()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		states[player] = nil
 	end)
 	DataService.OnProfileLoaded(guardedSync)
+	Net.Server.InventoryStateAsk:Connect(onStateAsk)
 	Net.Server.PlaceItemAuto:Connect(onPlaceItemAuto)
 	Net.Server.UnplaceItem:Connect(onUnplaceItem)
 	Net.Server.TakeDisplayItem:Connect(onTakeDisplayItem)
