@@ -58,18 +58,19 @@
 --     l'image LockOpen (LockOpenIcon de Clément, sinon une copie de LockIcon) en 180 ms, le vert tient 350 ms ;
 --   - plaque : coins sur son périmètre à l'écran (D1 STEP ON THE GREEN PAD, D2 COLLECT MORE CASH), carte BB_TutorialGoal
 --     seulement en D2, posée sur la plaque ;
---   - Steps (trois chevrons à l'écran) : seulement si aucun chevron n'est posé au sol (TutorialController.GetState().Chevrons) ;
+--   - Steps (trois chevrons à l'écran) : seulement avec Features.TutorialV4Marks ;
 --   - GO TO YOUR SHOP : à V4.ShopNear studs du seuil, la consigne s'efface, l'enseigne et les chevrons restent ;
 --   - consigne : l'ancienne s'efface en 60 ms, puis la nouvelle apparaît en 60 ms (jamais les deux ensemble) ;
 --   - CheckIcon : montré seulement s'il a une image.
 -- L-893 (Clément 13/12 au soir : « une seule flèche, un seul rectangle » ; Features.TutorialV4Marks, éteint) : ni coins dorés,
--- ni Steps, ni marque du futur présentoir ; la seule flèche est EdgeArrow, tant que la cible n'est pas à l'écran (les
--- flèches au sol et en l'air de TutorialController sont coupées aussi). La carte BB_TutorialGoal : seulement avec COLLECT MORE
--- CASH (D2), jamais au-dessus du tapis. Allumé : le guidage de L-883 tel quel.
+-- ni Steps, ni marque du futur présentoir, ni carte BB_TutorialGoal (la somme reste en sous-ligne de COLLECT MORE CASH) ;
+-- une seule flèche, EdgeArrow : au bord tant que la cible n'est pas à l'écran, sinon juste au-dessus d'elle, pointe vers le bas
+-- (sauf si la main la montre, ou à V4.ArrowArrive studs) ; jamais de flèche au sol ni en l'air (TutorialController). Le voile
+-- et le rectangle sobre sur la cible : Focus de TutorialController. Allumé : coins, Steps, carte de L-883.
 --
 -- API (client) :
 --   TutorialV4Controller.GetState() -> { On, Key, Text, Sub, Gesture, Demo, Gui, Corners, Input, Edge, Goal, Fallback, Aid,
---       Revalidate, Shelter, NextSpot, LockOpen, Quiet, Perimeter, LockFull, ObjectiveText, DemoShown }
+--       Revalidate, Shelter, NextSpot, LockOpen, Quiet, Perimeter, LockFull, ObjectiveText, DemoShown, TargetArrow }
 
 local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
@@ -1642,6 +1643,7 @@ end
 local lastGuide: TutorialV4.Guide? = nil
 local lastInput: string = "Keyboard"
 local edgeShown = false
+local targetArrowShown = false -- L-893 : EdgeArrow posée au-dessus de la cible à l'écran
 local fallbackShown = false
 local aidState = TutorialV4.AidNew(os.clock()) -- aide graduée (section 14 V2)
 local aidBase = "" -- signature du progrès sans l'approche de la cible
@@ -1710,6 +1712,7 @@ end
 local wantedText = ""
 local wantedSub: string? = nil
 local textChangedAt: number? = nil
+local textSettled = false -- transition finie et appliquée : rien à refaire à chaque image
 
 local function animateText(clock: number, still: boolean)
 	local objective = clementObjective or fallbackObjective
@@ -1721,10 +1724,14 @@ local function animateText(clock: number, still: boolean)
 		textChangedAt = nil
 		setText(objective.label, wantedText)
 		setText(objective.sub, wantedSub)
-		setTextFade(objective.label, 0)
-		setTextFade(objective.sub, 0)
+		if not textSettled then
+			textSettled = true
+			setTextFade(objective.label, 0)
+			setTextFade(objective.sub, 0)
+		end
 		return
 	end
+	textSettled = false
 	local which, share = TutorialV4.TextPhase(clock - at)
 	if which == "new" then
 		setText(objective.label, wantedText)
@@ -2023,8 +2030,6 @@ local function refresh()
 	if step >= 4 and step <= 7 and not ctx.insideShop and root and target then
 		ctx.doorDistance = (root.Position - target).Magnitude
 	end
-	-- L-883 : chevrons au sol à l'écran (TutorialController) : Steps, leur repli à l'écran, ne se montre pas.
-	ctx.chevrons = if type(tutorial.Chevrons) == "number" then tutorial.Chevrons else 0
 	-- L-893 : marques en plus de la flèche de bord (Features.TutorialV4Marks) ; éteint : ni coins, ni Steps.
 	local marks = TutorialV4.On(Features, isDev, "TutorialV4Marks")
 	ctx.marks = marks
@@ -2157,11 +2162,20 @@ local function refresh()
 		local edge = objective.edge
 		local camera = Workspace.CurrentCamera
 		local ex, ey, angle = nil, nil, nil
+		local onTarget = false
 		if target and camera and result.Gestures and result.Gui == nil then
 			local projected = camera:WorldToViewportPoint(target)
 			ex, ey, angle = TutorialV4.EdgePoint(projected.X, projected.Y, projected.Z, camera.ViewportSize.X, camera.ViewportSize.Y)
+			-- L-893 : la cible à l'écran, sans marques : la même flèche au-dessus d'elle, pointe vers le bas, tant qu'aucune main
+			-- ne la montre déjà et qu'on n'y est pas.
+			local far = root == nil or (root.Position - target).Magnitude > V4.ArrowArrive
+			if ex == nil and not marks and result.Demo == nil and far then
+				ex, ey, angle = TutorialV4.TargetArrow(projected.X, projected.Y, projected.Z, camera.ViewportSize.X, camera.ViewportSize.Y)
+				onTarget = ex ~= nil
+			end
 		end
 		edgeShown = ex ~= nil
+		targetArrowShown = onTarget
 		if edge then
 			setVisible(edge, edgeShown)
 			if ex and ey and angle then
@@ -2277,6 +2291,7 @@ function TutorialV4Controller.GetState(): { [string]: any }
 		CornersFallback = cornersShown and cornersFallback,
 		Input = lastInput,
 		Edge = edgeShown,
+		TargetArrow = targetArrowShown, -- L-893 : la flèche est au-dessus de la cible à l'écran (sinon au bord)
 		Goal = if guide then guide.Goal else false,
 		Fallback = fallbackShown,
 		Aid = aidLevel, -- tranche 2 : aide graduée (0, 1 : geste démontré)

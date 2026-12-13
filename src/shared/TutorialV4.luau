@@ -22,8 +22,7 @@
 --   TutorialV4.HoldHand(since) -> number                    transparence de la main depuis l'appui sur la caisse (0 → 1)
 --   TutorialV4.RingShown(progress, releasedSince?, fromProgress?) -> number   anneau : maintien, ou retour à zéro après relâche
 --   TutorialV4.RingRotations(progress) -> (right, left)     rotations des UIGradient des deux moitiés (départ à midi, horaire)
---   TutorialV4.ChevronLit(t, rank) -> boolean               chevron rank (1 = le plus proche du joueur) allumé à l'instant t
---   TutorialV4.ChevronSpots(distance) -> { number }         distances (studs, depuis les pieds) des copies de chevrons
+--   TutorialV4.TargetArrow(vx, vy, z, w, h) -> (x?, y?, angle?)   L-893 : la flèche au-dessus de la cible à l'écran
 --   TutorialV4.TextPhase(since) -> ("old" | "new", transparency)   changement de consigne, jamais les deux ensemble
 --   TutorialV4.LockOpen(since) -> (closedT, openT, shown)   cadenas qui s'ouvre : fondu vers LockOpen, puis le vert tient
 
@@ -83,8 +82,6 @@ export type Context = {
 	shelter: boolean?,
 	-- L-883 : studs entre le joueur et le seuil de sa porte (la cible du serveur hors de sa boutique, étapes 4 à 7).
 	doorDistance: number?,
-	-- L-883 : copies de FX_Tutorial_Chevrons posées au sol et à l'écran (TutorialController) ; Steps n'en est que le repli.
-	chevrons: number?,
 	-- L-893 (Features.TutorialV4Marks) : les marques en plus de la flèche de bord (coins, Steps) ; faux : aucune.
 	marks: boolean?,
 	-- Aide graduée (section 14 V2, AidStep) : 1 = démontrer le geste ; revalidate : la cible pulse (revalidée).
@@ -623,6 +620,7 @@ local function unmarked(g: Guide, ctx: Context): Guide
 	end
 	g.Corners = false
 	g.Pulse = false
+	g.Goal = false -- L-893 : la somme reste en sous-ligne de la consigne (« $60 / $110 »), sans carte
 	if g.Demo == "Steps" then
 		g.Demo = nil
 	end
@@ -650,10 +648,6 @@ function TutorialV4.Resolve(ctx: Context): Guide
 	if ctx.revalidate then
 		g.Revalidate = true
 		g.Pulse = g.Pulse or g.Corners
-	end
-	-- L-883 : Steps (trois chevrons à l'écran) n'est que le repli des chevrons posés au sol : rien à l'écran s'ils se voient.
-	if g.Demo == "Steps" and (ctx.chevrons or 0) > 0 then
-		g.Demo = nil
 	end
 	return unmarked(g, ctx)
 end
@@ -716,24 +710,16 @@ function TutorialV4.RingRotations(progress: number): (number, number)
 	return right + 180, left + 180
 end
 
--- Chevron de rang `rank` d'une copie (1 = le plus proche du joueur) allumé : un de plus toutes les ChevronStep s, du plus proche
--- au plus loin, boucle de ChevronLoop s.
-function TutorialV4.ChevronLit(t: number, rank: number): boolean
-	return (t % V4.ChevronLoop) >= (rank - 1) * V4.ChevronStep
-end
-
--- Distances depuis les pieds des copies de chevrons sur la droite joueur → cible, `distance` studs jusqu'au bord de la cible :
--- chaque copie entière avant le bord.
-function TutorialV4.ChevronSpots(distance: number): { number }
-	local spots: { number } = {}
-	for index = 1, V4.ChevronGroups do
-		local at = V4.ChevronAhead + (index - 1) * V4.ChevronSpacing
-		if at + V4.ChevronHalf > distance then
-			break
-		end
-		table.insert(spots, at)
+-- L-893 (Clément : « une seule flèche qui pointe vers la zone à atteindre, jamais posée sur le joueur ; hors de l'écran, seule
+-- EdgeArrow ») : la cible à l'écran ((vx, vy) en px, z : profondeur, (w, h) : l'écran), la flèche juste au-dessus d'elle,
+-- pointe vers le bas : (parts de l'écran, angle 90°, 0 = vers la droite, sens horaire) ; nil : derrière ou hors de l'écran
+-- (EdgePoint s'en charge).
+function TutorialV4.TargetArrow(vx: number, vy: number, z: number, w: number, h: number): (number?, number?, number?)
+	if z <= 0 or w <= 0 or h <= 0 or vx < 0 or vx > w or vy < 0 or vy > h then
+		return nil, nil, nil
 	end
-	return spots
+	local x, y = TutorialV4.SafePosition(vx / w, math.max(V4.EdgeMargin, vy / h - V4.TargetArrowLift))
+	return x, y, 90
 end
 
 -- Changement de consigne, `since` s après : l'ancienne s'efface (TextOut), puis la nouvelle apparaît (TextIn) ; transparence

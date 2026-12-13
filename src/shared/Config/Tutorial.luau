@@ -582,18 +582,11 @@ local Tutorial = {
 		-- 150 ms en tout), jamais les deux ensemble.
 		TextOut = 0.06,
 		TextIn = 0.06,
-		-- L-883 (4) : FX_Tutorial_Chevrons de Clément : ChevronGroups copies posées sur la droite joueur → cible (seuil de la porte,
-		-- bord de la plaque), la première à ChevronAhead studs des pieds, puis tous les ChevronSpacing studs, chacune entière avant
-		-- le bord (ChevronHalf studs de son centre à sa pointe ; V0 : 3 chevrons espacés de 1,8 stud) ; seules celles qui sont à
-		-- l'écran. Dans chaque copie, un chevron s'allume toutes les ChevronStep s, du plus proche au plus loin, boucle de
-		-- ChevronLoop s ; éteint = transparence ChevronDim au moins (V0). Mouvements réduits : tous allumés.
-		ChevronGroups = 3,
-		ChevronAhead = 5,
-		ChevronSpacing = 6,
-		ChevronHalf = 2.4,
-		ChevronStep = 0.14,
-		ChevronLoop = 0.9,
-		ChevronDim = 0.65,
+		-- L-893 (Clément : « une seule flèche qui pointe vers la zone à atteindre ») : la cible à l'écran, EdgeArrow juste
+		-- au-dessus d'elle (TargetArrowLift : part de la hauteur de l'écran), pointe vers le bas ; à ArrowArrive studs au plus,
+		-- plus de flèche (on y est). V0.
+		TargetArrowLift = 0.09,
+		ArrowArrive = 6,
 		-- L-883 (4), E : à ShopNear studs au plus du seuil de sa porte, la consigne s'efface (« près ») ; l'enseigne BB_YourShop et
 		-- les chevrons restent. V0 (polish de ChatGPT, « environ 8 studs »).
 		ShopNear = 8,
