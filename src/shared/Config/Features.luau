@@ -2850,6 +2850,26 @@ local Features = {
 	AnnounceResubscribe = false,
 	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AnnounceResubscribeDev = true,
+	-- Audit 13/12 (X1, sécurité) : un non-admin qui envoie des commandes d'admin en rafale remplissait le journal AdminLog_v1
+	-- (une ligne par tentative, clé du jour coupée à LogMaxPerKey) et en chassait les lignes des vrais admins sur tous les
+	-- serveurs. Allumé : au plus une ligne (et un warn) par joueur et par minute et par serveur (Admin.ProdSafety.DenyLogSeconds,
+	-- avec le nombre de tentatives passées sous silence), et quand la file ou la clé du jour est pleine, les lignes de non-admins
+	-- partent avant celles des admins. Éteint en PROD (décision C2) ; false = une ligne par tentative, comme avant.
+	AdminDenyLogThrottle = false,
+	-- Audit 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AdminDenyLogThrottleDev = true,
+	-- Audit 13/12 (K4, config) : un interrupteur changé par la commande /feature (LiveFeaturesService) ne laissait qu'un print.
+	-- Allumé : une ligne « Feature » (qui, quel interrupteur, quelle valeur) va aussi dans le journal durable AdminLog_v1
+	-- (PROD réelle seulement, comme les autres commandes) ; la commande n'est jamais bloquée. Éteint en PROD (décision C2) ;
+	-- false = print seulement, comme avant.
+	AdminFeatureLog = false,
+	-- Audit 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AdminFeatureLogDev = true,
+	-- Audit 13/12 (X3, sécurité) : en PROD, toute commande de la section TargetBoost passait sans figurer dans la liste blanche
+	-- (Admin.ProdSafety.Allowed). Allumé : plus d'exception par section, seuls les Id listés passent (les 4 d'aujourd'hui y
+	-- sont). Comportement identique aujourd'hui ; AdminAbuse et Announce gardent leur exception. Éteint en PROD (décision C2) ;
+	-- false = l'exception de section, comme avant.
+	AdminAllowedExact = false,
 }
 
 export type Features = typeof(Features)
