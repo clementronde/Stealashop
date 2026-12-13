@@ -264,6 +264,10 @@ end
 -- Prompt sur chaque boîte
 ------------------------------------------------------------------------------
 
+-- L-805 (13/12, Features.FeedbackPromptStreaming) : boîtes suivies après leur tag (StreamingEnabled), clés faibles.
+local streamingOn = false
+local watched: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+
 local function attach(instance: Instance)
 	-- L-805 (12/12) : une boîte devant chaque boutique de joueur (PlotIndex 1 à 6) ; celle du modèle de parcelle rangé
 	-- (ReplicatedStorage/Assets/Plots/PLOT_Shop) n'a pas d'invite, ses copies posées dans Workspace en ont une.
@@ -276,7 +280,32 @@ local function attach(instance: Instance)
 	elseif instance:IsA("Model") then
 		part = instance.PrimaryPart or instance:FindFirstChildWhichIsA("BasePart", true)
 	end
-	if part == nil or part:FindFirstChild(PROMPT_NAME) then
+	if streamingOn then
+		-- L-805 (13/12) : avec StreamingEnabled, le Model taggé arrive chez le client avant ses pièces (PromptAnchor
+		-- comprise) : l'invite se pose quand une pièce arrive, va sur PromptAnchor dès que PrimaryPart est connue, et
+		-- revient quand la pièce ressort puis rentre du streaming. Jamais deux invites par boîte.
+		if not watched[instance] and instance:IsA("Model") then
+			watched[instance] = true
+			instance.DescendantAdded:Connect(function(descendant: Instance)
+				if descendant:IsA("BasePart") then
+					attach(instance)
+				end
+			end)
+			instance:GetPropertyChangedSignal("PrimaryPart"):Connect(function()
+				attach(instance)
+			end)
+		end
+		if part == nil then
+			return
+		end
+		local existing = instance:FindFirstChild(PROMPT_NAME, true)
+		if existing ~= nil then
+			if existing.Parent ~= part then
+				existing.Parent = part
+			end
+			return
+		end
+	elseif part == nil or part:FindFirstChild(PROMPT_NAME) then
 		return
 	end
 	local prompt = Instance.new("ProximityPrompt")
@@ -299,6 +328,7 @@ function FeedbackController.Start()
 		return
 	end
 	kindOn = LiveFeatures.On("FeedbackKind")
+	streamingOn = LiveFeatures.On("FeedbackPromptStreaming")
 	net = require(Shared:WaitForChild("Net"):WaitForChild("Net") :: ModuleScript) :: any
 	local playerGui = localPlayer:WaitForChild("PlayerGui")
 	local existing = playerGui:FindFirstChild(Feedback.ScreenName)

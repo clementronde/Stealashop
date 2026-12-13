@@ -3314,6 +3314,14 @@ local Features = {
 	TutorialV4Marks = false,
 	-- L-893 : la même chose dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialV4MarksDev = false,
+	-- L-805 (Clément 13/12 au soir : « l'écran de feedback ne fonctionne pas » à la boîte aux lettres) : avec StreamingEnabled,
+	-- le Model ENV_Hub_Mailbox taggé FeedbackBox arrive chez le client avant ses pièces ; FeedbackController ne posait
+	-- l'invite « Send feedback » qu'une fois, sans pièce : aucune invite, écran jamais ouvert. Allumé : l'invite se pose à
+	-- l'arrivée des pièces, va sur PromptAnchor (PrimaryPart) et revient après un aller-retour du streaming. Lu au démarrage
+	-- de FeedbackController (pris au prochain Play ou serveur). Éteint en PROD (C2) ; false = une seule tentative, comme avant.
+	FeedbackPromptStreaming = false,
+	-- L-805 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	FeedbackPromptStreamingDev = true,
 }
 
 export type Features = typeof(Features)
