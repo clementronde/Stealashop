@@ -1,5 +1,11 @@
 --!nonstrict
 -- tut002_guidage.luau (TUT-002, liaison L-878 : « le tuto est refait, visuels du nouveau guidage »).
+-- v5.1 (13/12 nuit, VALIDÉE : TUT-002.md section v5 ; planche docs/claude/tuto/TUT-002_v5_1_planche.jpg) : V51 = true. Voile sombre 0,22 écrit dans
+--   UI_TutorialFocus.Focus.Veil (le rectangle Focus.Ring ne change pas) ; flèche rouge PNG UI_Tuto_ArrowRed (Decal 108657823130433, image
+--   101161860039872) sur EdgeArrow (carré, +90 degrés) et sur PointerArrow (nouveau : flèche qui pointe la cible, pointe vers le bas) ; GroundArrow
+--   (nouveau : le chevron jaune FX_Tutorial_Arrow_B, 71395170386812, aplati à 60 %, cloné par le code une fois par marque : la ligne au sol) ; plus de
+--   bouton SKIP (retiré s'il existe, jamais construit) ; NON construits en v5.1 : BB_TutorialTarget (coins dorés), BB_TutorialGoal, BB_YourShop,
+--   FX_Tutorial_Chevrons, Steps, HandClick (ils restent tels quels dans le jeu : le code les coupe ; V51 = false les reconstruit comme en v4).
 -- v2 (13/12, après le refus « trop IA » de Clément) : main au choix (gant de voleur ou blocs d'avatar), quatre coins dorés
 -- de même lumière, anneau de maintien SUR la caisse, cadenas qui s'ouvre, ventouse en vrai rendu (icône du jeu si elle
 -- existe), enseigne sur une plaque, chevrons larges et plats, ombre de la consigne.
@@ -39,6 +45,8 @@
 
 local DRY_RUN = true
 local STYLE = false
+local V51 = true -- v5.1 validée (13/12 nuit) : ni coins dorés, ni Goal, ni YourShop, ni chevrons empilés, ni Steps, ni HandClick, ni SKIP
+local VEIL_TRANSPARENCY = 0.22 -- UI_TutorialFocus.Focus.Veil : #05091A à 78 % (avant 0,42)
 local DATE = "2026-12-13"
 
 -- Les situations du tuto et leurs consignes (anglais, majuscules, 6 mots au plus) : PROPOSITIONS, le code choisit.
@@ -64,7 +72,9 @@ local IMAGES = {
 	HandCursorClick = 140200807698707, -- UI_Tuto_HandCursorClick.png (clic : légèrement enfoncée, petits traits d'impact)
 	HandGlove = 0, -- réserve
 	Steps = 78175466565072, -- UI_Icon_Tuto_Steps.png : v4 = trois chevrons (plus de semelles), repli écran de FX_Tutorial_Chevrons
-	EdgeArrow = 126678153641140,
+	EdgeArrow = 126678153641140, -- v5.1 : n'est plus utilisée (remplacée par ArrowRed)
+	ArrowRed = 101161860039872, -- v5.1 : UI_Tuto_ArrowRed.png (image ; le Decal est 108657823130433), flèche rouge #FF2834 à contour #040435, pointe vers le haut
+	GroundArrowImage = 71395170386812, -- FX_Tutorial_Arrow_B (chevron jaune à contour, déjà publié)
 	Check = 0, -- PNG en _reserve : la coche n'est montrée dans aucune vue v4 ; CheckIcon reste gris tant qu'elle n'est pas décidée
 	LockClosed = 125374493717943,
 	LockOpen = 130618930545293,
@@ -378,8 +388,8 @@ local ok, err = pcall(function()
 	set(edge, "Position", UDim2.fromScale(0.96, 0.5)) -- le code le place au bord et le tourne
 	set(edge, "Size", UDim2.fromScale(0.07, 0.145)) -- 48 px de haut sur 844 × 332
 	set(edge, "Visible", false)
-	aspect(edge, 0.88)
-	paintImage(edge, "EdgeArrow")
+	aspect(edge, if V51 then 1 else 0.88) -- v5.1 : la flèche rouge (PNG carré, pointe vers le haut) : le code ajoute 90 degrés à la rotation
+	paintImage(edge, if V51 then "ArrowRed" else "EdgeArrow")
 
 	local bar = buildBar(
 		oRoot,
@@ -410,8 +420,10 @@ local ok, err = pcall(function()
 	local hand = gestureItem("Hand", HAND, UDim2.fromScale(0.226, 0.226), 1) -- 88 px d'image sur 390 px de haut (la main visible fait environ 57 px, sans pouce) ; sur PC 132 px (le code règle)
 	set(hand, "AnchorPoint", TIPS[HAND])
 	-- Version clic (facultative) : même place, même taille ; le code bascule Hand <-> HandClick au contact, avec son anneau.
+	if not V51 then
 	local handClick = gestureItem("HandClick", "HandCursorClick", UDim2.fromScale(0.226, 0.226), 1)
 	set(handClick, "AnchorPoint", TIPS.HandCursorClick)
+	end
 	-- PC : la MEME main (plus de flèche) ; le nom Cursor reste, le code lit Cursor au lieu de Hand quand la souris est le dernier appareil.
 	local cursor = gestureItem("Cursor", HAND, UDim2.fromScale(0.226, 0.226), 1)
 	set(cursor, "AnchorPoint", TIPS[HAND]) -- le bout du doigt est le point visé
@@ -423,8 +435,11 @@ local ok, err = pcall(function()
 	set(ringFill, "BackgroundTransparency", 1)
 	set(ringFill, "BorderSizePixel", 0)
 	set(ringFill, "Image", if STYLE then imageOf("RingFill") else "")
+	if not V51 then
 	gestureItem("Steps", "Steps", UDim2.fromScale(0.14, 0.14), 1) -- v4 : trois chevrons empilés, pointe vers le haut (repli écran ; en jeu, poser FX_Tutorial_Chevrons au sol jusqu'au bord de la plaque)
+	end
 
+	if not V51 then
 	-- 3. BB_TutorialTarget : les quatre coins dorés (pièces d'or épaisses) ---------------------------------------------------------------
 	local target = billboard(uiRoot, "BB_TutorialTarget", UDim2.fromScale(6, 4), Vector3.zero)
 	table.insert(built, target)
@@ -445,6 +460,7 @@ local ok, err = pcall(function()
 		paintImage(corner, c[1])
 	end
 
+	end
 	-- 4. BB_TutorialLock : cadenas 40 x 44 px (64 x 70 PC) + secondes 22 px (34 PC), écart 3 px (5) ; secondes-objet 12 px (20) ; consigne-cadenas 16 px (26) ------
 	local lock = billboard(uiRoot, "BB_TutorialLock", UDim2.fromScale(2.4, 3.2), Vector3.new(0, 2.6, 0))
 	table.insert(built, lock)
@@ -459,6 +475,7 @@ local ok, err = pcall(function()
 	set(timer, "TextXAlignment", Enum.TextXAlignment.Center)
 	textStyle(timer, GOLD, 11, 48)
 
+	if not V51 then
 	-- 5. BB_TutorialGoal : la carte vers la ventouse (comme une carte de la Trail Shop) ------------------------------------
 	local goal = billboard(uiRoot, "BB_TutorialGoal", UDim2.fromScale(9, 3.28), Vector3.new(0, 3.4, 0)) -- carte 170 x 62 px (280 x 102 PC), 24 à 28 px au-dessus de la plaque (40 à 44 PC)
 	table.insert(built, goal)
@@ -693,6 +710,58 @@ local ok, err = pcall(function()
 	model.Parent = fxRoot
 	table.insert(built, model)
 	note(`{CHEVRONS} : {pieces} pièces`)
+	end
+
+	-- 8. v5.1 : voile 0,22, SKIP retiré, flèche rouge, ligne de flèches jaunes -----------------------------------------------------------
+	-- Voile et rectangle : UI_TutorialFocus existe déjà (DEV) ; seul Focus.Veil change (jamais Focus.Ring : blanc, 3 px).
+	local focus = StarterGui:FindFirstChild("UI_TutorialFocus")
+	local veil = focus and focus:FindFirstChild("Veil", true)
+	local stroke = veil and (if veil:IsA("UIStroke") then veil else veil:FindFirstChildOfClass("UIStroke"))
+	if stroke then
+		if DRY_RUN then
+			note(`UI_TutorialFocus.Veil : Transparency {stroke.Transparency} -> {VEIL_TRANSPARENCY} (DRY_RUN, non écrit)`)
+		else
+			set(stroke, "Transparency", VEIL_TRANSPARENCY)
+			if stroke.Color ~= INK then
+				set(stroke, "Color", INK)
+			end
+		end
+	else
+		note("UI_TutorialFocus.Veil introuvable : voile non réglé (à faire par la pose de Cantin)")
+	end
+	-- Plus de bouton SKIP : tout élément nommé Skip… des deux écrans est retiré (aucun n'est construit ici).
+	for _, screen in { objective, gesture } do
+		for _, d in screen:GetDescendants() do
+			if string.sub(string.lower(d.Name), 1, 4) == "skip" then
+				note(`SKIP retiré : {d:GetFullName()}`)
+				d:Destroy()
+			end
+		end
+	end
+	-- Flèche rouge qui pointe la cible (au-dessus du bord haut du rectangle, pointe vers le bas : rotation 180, posée par le code) ;
+	-- même image sur EdgeArrow (bord de l'écran, cible hors champ). Hauteur 44 px sur 390 = 0,113.
+	local pointer = ensure(oRoot, "ImageLabel", "PointerArrow")
+	set(pointer, "AnchorPoint", Vector2.new(0.5, 1))
+	set(pointer, "Position", UDim2.fromScale(0.5, 0.5))
+	set(pointer, "Size", UDim2.fromScale(0.113, 0.113))
+	set(pointer, "Rotation", 180)
+	set(pointer, "Visible", false)
+	set(pointer, "Active", false)
+	aspect(pointer, 1)
+	paintImage(pointer, "ArrowRed")
+	-- Ligne de flèches jaunes au sol (modèle copié par le code, un par marque, de 1 à 5, tous les 46 px) : FX_Tutorial_Arrow_B, aplatie
+	-- à 60 % (largeur / hauteur = 1 / 0,6), 40 px de large près du joueur (0,047 de 844) ; le code règle taille et rotation.
+	local ground = ensure(gRoot, "ImageLabel", "GroundArrow")
+	set(ground, "AnchorPoint", Vector2.new(0.5, 0.5))
+	set(ground, "Position", UDim2.fromScale(0.5, 0.5))
+	set(ground, "Size", UDim2.fromScale(0.047, 0.047 * 844 / 390 * 0.6))
+	set(ground, "Visible", false)
+	set(ground, "Active", false)
+	set(ground, "ZIndex", 3)
+	paintImage(ground, "GroundArrowImage")
+	local arrowAspect = ensure(ground, "UIAspectRatioConstraint", "Aspect")
+	set(arrowAspect, "AspectRatio", 1 / 0.6)
+	set(arrowAspect, "DominantAxis", Enum.DominantAxis.Width)
 end)
 
 -- Vérification : aucun script, aucun Highlight, aucune forme Neon ------------------------------------------------------
