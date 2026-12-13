@@ -60,7 +60,7 @@
 
 ## 5. Jeu (code, Cantin)
 
-- [ ] E1. **Quick Lock devient Long Lock** : le verrou dure **2 fois plus longtemps** (aujourd'hui `DelayFactor = 0.5` dans `Config/Monetization`, carte FastOpen) ; nom, texte et icône à changer.
+- [ ] E1 (corrigé le 14/12 : **ne pas toucher `DelayFactor`**, qui règle l'antivol des objets ; Long Lock = durée du verrou de boutique × 2, `docs/claude/gamepasses/LongLock.md`, 2 icônes à valider, question : l'antivol 2× plus court de l'ancien Quick Lock disparaît-il ?). **Quick Lock devient Long Lock** : le verrou dure **2 fois plus longtemps** (aujourd'hui `DelayFactor = 0.5` dans `Config/Monetization`, carte FastOpen) ; nom, texte et icône à changer.
 - [ ] E2. **Plus aucun temps de recharge du verrou** : il reste 30 s (`LOCK_GAP`, L-786) ; Clément confirme 0 (13/12) : le verrou reste **manuel** (le joueur doit appuyer à chaque fois), donc un joueur AFK perd sa protection.
 - [ ] E3. **Ouverture d'un colis (v5) beaucoup trop rapide**, on ne comprend rien : revenir à un rythme lisible (VFX-011 : nous ; minutage dans le code : Cantin).
 - [ ] E4. **Tous les événements** (Money Rain, Disco, Meteor, Speed) avec leur décor (EVT-002).
