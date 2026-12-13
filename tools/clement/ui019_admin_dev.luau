@@ -262,6 +262,21 @@ local function hudButton(kind, name, str, parent, props)
 	end
 	b.Text = ""
 	b.Visible = true
+	-- icône cachée : le libellé prend toute la largeur du bouton (il restait à droite, 10 px sur 44 px de haut) ; 11 à 18 px (13/12)
+	for _, n in { "Label", "LabelShadow" } do
+		local t = b:FindFirstChild(n)
+		if t and t:IsA("TextLabel") then
+			t.AnchorPoint = Vector2.new(0.5, 0.5)
+			t.Size = UDim2.fromScale(0.86, 0.62)
+			t.Position = UDim2.fromScale(0.5, if n == "Label" then 0.5 else 0.53)
+			t.TextXAlignment = Enum.TextXAlignment.Center
+			t.TextYAlignment = Enum.TextYAlignment.Center
+			local c = t:FindFirstChildOfClass("UITextSizeConstraint") or Instance.new("UITextSizeConstraint")
+			c.MinTextSize = 11
+			c.MaxTextSize = 18
+			c.Parent = t
+		end
+	end
 	b:SetAttribute("UI019Clone", true)
 	b:SetAttribute("UI019Kind", kind)
 	for key, value in props or {} do
@@ -345,7 +360,8 @@ local function dressBox(box, o)
 			TextColor3 = GOLD,
 			TextScaled = true,
 			AnchorPoint = if o.side == "left" then Vector2.new(0, 0.5) else Vector2.new(1, 0.5),
-			Position = if o.side == "left" then UDim2.new(0, 5, 0.5, 0) else UDim2.new(1, -5, 0.5, 0),
+			-- le UIPadding de la boîte décale aussi ses enfants : on le compense pour que la pastille reste au bord (13/12)
+			Position = if o.side == "left" then UDim2.new(0, 5 - left, 0.5, 0) else UDim2.new(1, right - 5, 0.5, 0),
 			Size = UDim2.new(0, w, 1, -10),
 			ZIndex = 3,
 		})
