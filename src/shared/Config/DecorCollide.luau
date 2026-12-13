@@ -17,9 +17,9 @@
 -- Cantin, 14/12 (précision) : « tu ne dois pas retirer la collision de tout […] les parasols, les petits poteaux en
 -- plein milieu de la map, tout ça. […] si jamais tu as un doute, tu ne fais pas, tu me demandes ». Names ne garde donc
 -- que le décor clairement cosmétique ; un décor douteux (cachette, appui, mur, sur quoi on monte) n'y entre qu'après
--- son accord : ajouter son motif ici suffit (patinoire et sapin de la zone 3, soucoupe, robot, fusée et rochers de la
--- zone 5, abribus, clôtures, statues, arbres et rochers du jardin du hub : en attente au 14/12).
--- Inventaire de la place DEV (lecture, 13/12) : 283 pièces prises, toutes du décor ci-dessous ; sols, routes,
+-- son accord : ajouter son motif ici suffit. Cantin 14/12 : oui pour l'abribus, la patinoire, le sapin et le gros
+-- décor de la zone 5 ; non pour le jardin du hub (clôtures, statues, arbres et rochers restent solides).
+-- Inventaire de la place DEV (lecture, 13/12) : 394 pièces prises, toutes du décor ci-dessous ; sols, routes,
 -- trottoirs, murs, façades, magasins, parcelles, comptoirs du hub, roue, statues des classements, navires : intacts.
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
@@ -42,6 +42,13 @@ local DecorCollide = {
 		"^ENV_Prop_Bench$", -- jardin du hub : bancs
 		"^ENV_Prop_LampPost$", -- jardin du hub : lampadaires
 		"^ENV_Prop_Planter_Marble$", -- jardin du hub : jardinières de marbre (4 studs)
+		-- Cantin 14/12 (réponse à la liste « à demander ») : oui pour ces décors.
+		"^AbriBus", -- zone 1 : abribus (toit et panneau)
+		"^Patinoire$", -- zone 3 : bandes de la patinoire, devant le magasin sud
+		"^Sapin$", -- zone 3 : tronc et pied du grand sapin, devant le magasin nord
+		"^Grappes$", -- zone 5 : soucoupe, robot, fusée du trottoir (socles et pas de tir compris)
+		"^Grappe_", -- zone 5 : soucoupe écrasée (Retouches_04/Grappe_A)
+		"^Meteo_Roche", -- zone 5 : rochers de météorite de l'entrée
 	},
 	-- Jamais pris, même dans un décor de Names : assets du contrat (magasins PNJ et leurs enfants Window, Door, Shutter,
 	-- Bounds…, parcelles, objets, colis, outils). Ajouter ici le nom d'un décor qu'on veut garder solide.

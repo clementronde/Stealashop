@@ -4,7 +4,7 @@
 -- collision de tout »). Vrais Server/Services/DecorCollideService, Config/DecorCollide, Contract/Tags et
 -- Config/DeepFreeze sur un faux Workspace : une map avec du petit décor (étals, bancs, mâts, lampadaires, jardinières)
 -- et des pièces « jamais » (sol, murs, magasin PNJ tagué et ses enfants du contrat, parcelle, mur de nuit, pièce
--- d'un tag du contrat, décor douteux pas encore accordé : clôture, arbre, patinoire, abribus, roue du hub).
+-- d'un tag du contrat, jardin du hub refusé par Cantin le 14/12 : clôture, statue, arbre, rocher ; roue du hub). Décor accordé par Cantin le 14/12 : abribus, patinoire, sapin, grappes, soucoupe et rochers de la zone 5.
 -- Passe BANC_PASS (run.sh) :
 --   on   jeu DEV, valeurs du fichier (DecorNoCollide = false, DecorNoCollideDev = true) : seules les pièces du décor
 --        retenu passent dans le groupe DecorPass (non collidable avec Players, NightPass, Guards), CanCollide, CanQuery
@@ -274,8 +274,8 @@ local function makeMap(Workspace)
 	P(lamp, "Pole", "D")
 	P(lamp, "Base", "D")
 	P(lamp, "Bulb", "K", { Tags = { "NightLight" } }) -- tag du contrat : protégée
-	local abri = build(street, "Model", "AbriBus_S") -- douteux, pas accordé : garde sa collision
-	P(abri, "Toit", "K")
+	local abri = build(street, "Model", "AbriBus_S") -- accordé par Cantin le 14/12
+	P(abri, "Toit", "D")
 	local poubelle = build(build(street, "Folder", "Trottoir_Retrait"), "Model", "Poubelle_Retrait")
 	P(poubelle, "Cuve", "D")
 	P(poubelle.Parent, "Dalles_Retrait", "K") -- dalle voisine de la poubelle : sol
@@ -295,10 +295,10 @@ local function makeMap(Workspace)
 	P(build(garden, "Model", "ENV_Prop_Bench"), "Seat", "D")
 	P(build(garden, "Model", "ENV_Prop_LampPost"), "Post", "D")
 	P(build(garden, "Model", "ENV_Prop_Planter_Marble", { Tags = { "WindSway" } }), "Pot", "D") -- WindSway ne protège pas
-	P(build(garden, "Model", "ENV_Prop_Fence"), "Rail", "K") -- douteux : pas accordé
-	P(build(garden, "Model", "ENV_Prop_Statue_Trophy"), "Statue", "K") -- douteux
-	P(build(garden, "Model", "ENV_Nature_Tree_Oak", { Tags = { "WindSway" } }), "Trunk", "K") -- douteux
-	P(build(garden, "Model", "ENV_Nature_Rock_Boulder"), "Rock", "K") -- douteux
+	P(build(garden, "Model", "ENV_Prop_Fence"), "Rail", "K") -- refusé par Cantin le 14/12 (jardin du hub)
+	P(build(garden, "Model", "ENV_Prop_Statue_Trophy"), "Statue", "K") -- refusé
+	P(build(garden, "Model", "ENV_Nature_Tree_Oak", { Tags = { "WindSway" } }), "Trunk", "K") -- refusé
+	P(build(garden, "Model", "ENV_Nature_Rock_Boulder"), "Rock", "K") -- refusé
 	local plot = build(build(hub, "Folder", "Shops"), "Model", "PLOT_Shop_01", { Tags = { "PlayerPlot" } })
 	P(build(plot, "Model", "Banc"), "Seat", "K") -- banc dans une parcelle : jamais
 	P(build(plot, "Model", "Treadmill_Belt", { Tags = { "Treadmill" } }), "Belt", "K")
@@ -307,15 +307,20 @@ local function makeMap(Workspace)
 	-- Entrée : mur de nuit
 	local entry = build(map, "Folder", "Entry")
 	P(build(entry, "Model", "NightWall", { Tags = { "NightWall" } }), "Bar", "K")
-	-- Zone 3 : étals de Noël (pièces nommées Etal* dans un dossier Etals), patinoire et sapin (douteux)
+	-- Zone 3 : étals de Noël (pièces nommées Etal* dans un dossier Etals), patinoire et sapin (accordés le 14/12)
 	local z3 = build(build(build(map, "Folder", "Zone_3"), "Folder", "Z3_Decor"), "Folder", "Decor")
 	local etals = build(z3, "Folder", "Etals")
 	P(etals, "Etal0_couronnes_Comptoir", "D")
 	P(etals, "Etal0_couronnes_Fond", "D")
-	P(build(z3, "Folder", "Patinoire"), "Patinoire_Bande_1", "K")
-	P(build(z3, "Folder", "Sapin"), "Sapin_Tronc", "K")
-	-- Zone 5 : grappes (douteux)
-	P(build(build(map, "Folder", "Zone_5"), "Folder", "Grappes"), "Tete", "K")
+	P(build(z3, "Folder", "Patinoire"), "Patinoire_Bande_1", "D")
+	P(build(z3, "Folder", "Sapin"), "Sapin_Tronc", "D")
+	-- Zone 5 : grappes, soucoupe écrasée, rochers (accordés le 14/12) ; le sol de la zone reste solide
+	local z5 = build(map, "Folder", "Zone_5")
+	P(build(build(z5, "Folder", "Grappes"), "Model", "B_Alien_Robot_Pistolet"), "Tete", "D")
+	P(build(build(z5, "Folder", "Retouches_04"), "Model", "Grappe_A"), "Soucoupe_Pont_0", "D")
+	local transition = build(z5, "Folder", "Transition")
+	P(transition, "Meteo_Roche_1", "D")
+	P(transition, "Route_Transition", "K")
 	-- Hors de la map : jamais
 	P(build(Workspace, "Model", "Etal_Hors_Map"), "Table", "K")
 	parts.map = map
@@ -363,18 +368,18 @@ local IS_DEV = ON -- on : jeu DEV ; off : jeu PROD
 do
 	local w = newWorld(FILE, IS_DEV)
 	local parts = makeMap(w.Workspace)
-	check(#parts.D == 17, "1.0 arbre du banc : 17 pièces de décor retenu (compte à la main)")
-	check(#parts.K == 25, "1.0 arbre du banc : 25 pièces « jamais » (compte à la main)")
+	check(#parts.D == 23, "1.0 arbre du banc : 23 pièces de décor retenu (compte à la main)")
+	check(#parts.K == 22, "1.0 arbre du banc : 22 pièces « jamais » (compte à la main)")
 	w.service.Start()
 	if ON then
 		local ok, name = passed(parts.D)
 		check(ok, "1a allumé : chaque pièce du décor retenu dans DecorPass, toujours solide" .. why(name))
 		local ok2, name2 = intact(parts.K)
-		check(ok2, "1b allumé : aucune pièce « jamais » touchée (sol, magasin, parcelle, tags, décor douteux, hors map)" .. why(name2))
+		check(ok2, "1b allumé : aucune pièce « jamais » touchée (sol, magasin, parcelle, tags, jardin du hub refusé, hors map)" .. why(name2))
 		local ok3, name3 = queryTouchKept(parts.D)
 		check(ok3, "1c allumé : CanQuery et CanTouch gardés sur le décor" .. why(name3))
 		check(parts.already[1].CanCollide == false and parts.already[1].CollisionGroup == "Default", "1d pièce déjà sans collision : inchangée")
-		check(w.printed ~= nil and string.find(w.printed, "17 pièce", 1, true) ~= nil, "1e sortie : 17 pièces prises annoncées")
+		check(w.printed ~= nil and string.find(w.printed, "23 pièce", 1, true) ~= nil, "1e sortie : 23 pièces prises annoncées")
 		check(parts.map.DescendantAdded:Live() == 1, "1f une seule connexion sur la map (pièces ajoutées ensuite)")
 		check(parts.glass.CollisionGroup == "GlassBarrier" and parts.glass.CanCollide == true, "1g pièce d'un étal déjà dans un autre groupe : laissée à son groupe")
 	else
