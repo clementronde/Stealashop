@@ -407,7 +407,7 @@ local function showWeak(watch: Watch, zone: number, untilAt: number)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = TOO_WEAK_NAME
 	gui.Size = UDim2.fromScale(spec.Size.X, spec.Size.Y)
-	gui.AlwaysOnTop = true
+	gui.AlwaysOnTop = true -- TOO WEAK : billboard du code (PlayerGui), jamais celui de Clément
 	gui.LightInfluence = 0
 	gui.ResetOnSpawn = false
 	gui.Adornee = adornee
@@ -726,10 +726,9 @@ function ArmoredVanController.Start()
 	local client = if okNet and type(Net) == "table" then (Net :: any).Client else nil
 	if type(client) == "table" and client.WindowHit ~= nil then
 		client.WindowHit:Connect(function(windowId: string, _point: Vector3, hitter: Player?, damage: number?)
-			local ok, err = pcall(onWindowHit, windowId, hitter, damage)
-			if not ok then
+			xpcall(onWindowHit, function(err: any)
 				warn(`[ArmoredVanController] coup trop faible : {err}`)
-			end
+			end, windowId, hitter, damage)
 		end)
 	end
 end
