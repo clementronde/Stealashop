@@ -56,6 +56,9 @@
 --   exclus). Les éclats arrachés par les coups suivent la même simulation. Le verre creusé
 --   disparaît à WindowBroken, juste avant la casse ; rien ne reste à la reconstruction ni quand la
 --   vitre sort du streaming : verre creusé et éclats sont retirés, la vraie vitre est remontrée.
+--   L-869 (Clément 13/12, VFX-010 ; Features.WindowGlintsHide, ou WindowGlintsHideDev dans le jeu DEV, lu quand la vitre
+--   commence à se creuser) : les Decal FX_WindowGlints (Config.Shatter.GlintsDecal), enfants des pièces cachées, sont cachés
+--   avec elles (LocalTransparencyModifier) et rendus à leur valeur d'avant avec la vitre (showWindow). Coupé : comme avant.
 --   Qui « participe » (a frappé la vitre il y a moins de Break.ParticipantWindow) reçoit tout ;
 --   les autres, flash et tremblement atténués par la distance, sans texte.
 --
@@ -91,6 +94,20 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"):WaitForChild("Shatter"))
+-- L-869 : Features.WindowGlintsHide / …Dev et ProductIds.IsDev, chargés s'ils sont là (bancs à liste de modules fixe) ; sans
+-- eux : coupé, comme avant.
+local function optionalConfig(name: string): any
+	local module = Shared:WaitForChild("Config"):FindFirstChild(name)
+	if module and module:IsA("ModuleScript") then
+		local ok, result = pcall(require, module :: any)
+		if ok and type(result) == "table" then
+			return result
+		end
+	end
+	return nil
+end
+local FeaturesCfg: any = optionalConfig("Features") or {}
+local ProductIdsCfg: any = optionalConfig("ProductIds") or {}
 local Settings = require(Shared:WaitForChild("Config"):WaitForChild("Settings"))
 local MarkerSounds = require(Shared:WaitForChild("Anim"):WaitForChild("MarkerSounds"))
 -- a519 (L-448) : arrêt sur image partagé avec l'arrêt au marqueur Impact (Shared/Anim/StrikeFeel.hold), pour que deux
@@ -133,6 +150,8 @@ type Variant = { Name: string, Shards: { BasePart }, Glass: Glass, Impact: Vecto
 
 -- Pièce de la vraie vitre cachée en local pendant qu'elle est creusée, et son réglage d'avant.
 type Hidden = { Part: BasePart, Modifier: number }
+-- L-869 : Decal FX_WindowGlints d'une pièce cachée, et son LocalTransparencyModifier d'avant.
+type HiddenGlint = { Decal: Decal, Modifier: number }
 
 -- Coup qui attend son calcul de creux ; Extra = coups fusionnés dans celui-ci (file pleine).
 type CarveJob = { Point: Vector3, Extra: number }
@@ -143,6 +162,7 @@ type CarveState = {
 	Glass: Glass,
 	Look: BasePart, -- pièce de la vitre dont on reprend le verre (matériau, couleur…)
 	Hidden: { Hidden },
+	Glints: { HiddenGlint }, -- L-869 : reflets cachés avec la vitre (vide, interrupteur coupé)
 	Pieces: { BasePart }, -- verre creusé, accroché au cadre
 	Radius: number, -- taille du creux après le dernier calcul (studs)
 	Depth: number,
@@ -1421,6 +1441,16 @@ local function showWindow(state: CarveState)
 		hidden.Part.LocalTransparencyModifier = hidden.Modifier -- même sortie du streaming : elle peut revenir
 	end
 	table.clear(state.Hidden)
+	for _, glint in state.Glints do
+		glint.Decal.LocalTransparencyModifier = glint.Modifier -- L-869
+	end
+	table.clear(state.Glints)
+end
+
+-- L-869 : reflets cachés avec la vitre creusée (Features.WindowGlintsHide, ou …Dev dans le jeu DEV).
+local function glintsHide(): boolean
+	return FeaturesCfg.WindowGlintsHide == true
+		or (FeaturesCfg.WindowGlintsHideDev == true and ProductIdsCfg.IsDev == true)
 end
 
 -- Vitre remise à neuf (casse, reconstruction, sortie du streaming) : le verre creusé disparaît tout
@@ -1527,15 +1557,26 @@ local function carveState(windowId: string): CarveState?
 	proxy.CFrame = glass.CFrame
 	proxy.Parent = getFxFolder()
 	local hidden: { Hidden } = {}
+	local glints: { HiddenGlint } = {}
+	local hideGlints = glintsHide()
 	for _, part in parts do
 		table.insert(hidden, { Part = part, Modifier = part.LocalTransparencyModifier })
 		part.LocalTransparencyModifier = 1
+		if hideGlints then
+			for _, child in part:GetChildren() do
+				if child.Name == Config.GlintsDecal and child:IsA("Decal") then
+					table.insert(glints, { Decal = child, Modifier = child.LocalTransparencyModifier })
+					child.LocalTransparencyModifier = 1
+				end
+			end
+		end
 	end
 	local state: CarveState = {
 		Window = window,
 		Glass = glass,
 		Look = look,
 		Hidden = hidden,
+		Glints = glints,
 		Pieces = { proxy },
 		Radius = 0,
 		Depth = 0,

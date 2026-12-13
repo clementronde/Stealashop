@@ -3223,6 +3223,23 @@ local Features = {
 	FreeGiftSteps = false,
 	-- L-884 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	FreeGiftStepsDev = true,
+	-- L-889 (Clément 13/12, UI-022 v4) : une seule barre de PV de vitre à la fois (BB_WindowHP des magasins PNJ, BB_GlassHealth
+	-- des boutiques), celle de la vitre la plus proche du joueur local, posée SUR la vitre au point visé puis au point d'impact
+	-- de ses coups, en pixels écran, plus petite et plus effacée avec la distance, cachée au-delà (fondu) ; première vitre du
+	-- tuto visible de plus loin ; fissures Cracks_FirstHit, Cracks_75, Cracks_50, Cracks_25 de Clément montrées aux seuils,
+	-- seulement si elles existent (WindowController ; réglages : attributs du billboard, défauts Config/Shatter.OnGlass). Lu
+	-- à chaque tour de WindowController (0,2 s). Éteint en PROD (C2) ; false = comme avant (une barre par vitre entamée ou
+	-- proche, au-dessus de la vitre, taille du modèle).
+	WindowHPOnGlass = false,
+	-- L-889 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	WindowHPOnGlassDev = true,
+	-- L-869 (Clément 13/12, VFX-010) : les Decal FX_WindowGlints (reflets, enfants de la pièce Window des magasins PNJ) sont
+	-- cachés avec la vitre : à la casse côté serveur (WindowService, Transparency d'avant remise à la reconstruction) et
+	-- pendant que la vitre est creusée côté client (ShatterController, LocalTransparencyModifier d'avant remis). Lu à chaque
+	-- casse et à chaque premier coup. Éteint en PROD (C2) ; false = comme avant (les reflets restent sur une vitre cassée).
+	WindowGlintsHide = false,
+	-- L-869 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	WindowGlintsHideDev = true,
 }
 
 export type Features = typeof(Features)

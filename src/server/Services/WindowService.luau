@@ -222,6 +222,7 @@ type Window = {
 	Object: Instance, -- l'objet nommé Window (BasePart ou Model)
 	Parts: { BasePart }, -- ses pièces
 	Saved: { [BasePart]: SavedPart }, -- leur état d'avant la casse
+	SavedGlints: { [Decal]: number }, -- L-869 (Features.WindowGlintsHide) : Transparency d'avant la casse des Decal FX_WindowGlints
 	Zone: number, -- magasin PNJ ; 0 pour une parcelle
 	OwnerUserId: number, -- parcelle ; 0 = libre
 	HP: number,
@@ -446,12 +447,32 @@ local function refill(window: Window)
 	window.Object:SetAttribute(MAX_HP_ATTRIBUTE, window.MaxHP)
 end
 
+-- L-869 (Clément 13/12, VFX-010) : Decal de reflets FX_WindowGlints (Config/Shatter.GlintsDecal) cachés avec la vitre.
+-- Features.WindowGlintsHide, ou WindowGlintsHideDev dans le jeu DEV, lu à chaque casse ; coupé : les reflets restent, comme avant.
+local function glintsHide(): boolean
+	local features = Features
+	if features == nil then
+		return false
+	end
+	return features.WindowGlintsHide == true
+		or (features.WindowGlintsHideDev == true and ProductIds ~= nil and ProductIds.IsDev == true)
+end
+
 local function hideGlass(window: Window)
+	local glints = glintsHide()
 	for _, part in window.Parts do
 		window.Saved[part] = { CanCollide = part.CanCollide, CanQuery = part.CanQuery, Transparency = part.Transparency }
 		part.CanCollide = false
 		part.CanQuery = false
 		part.Transparency = 1
+		if glints then
+			for _, child in part:GetChildren() do
+				if child.Name == Shatter.GlintsDecal and child:IsA("Decal") then
+					window.SavedGlints[child] = child.Transparency
+					child.Transparency = 1
+				end
+			end
+		end
 	end
 end
 
@@ -462,6 +483,11 @@ local function restoreGlass(window: Window)
 		part.Transparency = saved.Transparency
 	end
 	table.clear(window.Saved)
+	-- L-869 : valeur d'avant la casse (remise même si l'interrupteur a été coupé entre-temps).
+	for decal, transparency in window.SavedGlints do
+		decal.Transparency = transparency
+	end
+	table.clear(window.SavedGlints)
 end
 
 local function rebuild(window: Window): boolean
@@ -1104,6 +1130,7 @@ local function register(instance: Instance, kind: WindowKind)
 		Object = object,
 		Parts = parts,
 		Saved = {},
+		SavedGlints = {},
 		Zone = zone,
 		OwnerUserId = if kind == "Plot" then readOwner(model) else 0,
 		HP = 0,
@@ -1250,6 +1277,7 @@ function WindowService.AddTarget(model: Model, maxHP: number, box: (() -> (CFram
 		Object = model,
 		Parts = {},
 		Saved = {},
+		SavedGlints = {},
 		Zone = 0,
 		OwnerUserId = 0,
 		HP = maxHP,
