@@ -2423,4 +2423,24 @@ table.insert(UI.Billboards, {
 		{ Path = "Title", Class = "TextLabel" },
 	} :: { Element },
 })
+-- L-894 (Features.UnboxChestV5 ; Reveal/Chest, Config/RevealChest.Screen) : écran modèle facultatif des textes de
+-- l'ouverture v5 (style de l'essai 4 du LAB), un ScreenGui dans Assets/UI, cloné chez l'ouvreur (renommé ChestOpenText,
+-- hors HudMask). Chaque ligne est un cadre (Luck, OneIn, Number, ItemName, Rarity, SizeClass, Weight, Income) qui contient
+-- un TextLabel Fill (son UIGradient : les couleurs posées par le code) et, s'il veut une ombre, un TextLabel Shadow ; le
+-- code écrit les textes, la taille (UIScale) et la place de la pile. Clover : l'ImageLabel du trèfle unique. Absent (ou
+-- une ligne absente) : les textes construits par le code (Config/RevealChest.Text, recopiés de la démo).
+do
+	local chestElements: { Element } = {}
+	for _, name in { "Luck", "OneIn", "Number", "ItemName", "Rarity", "SizeClass", "Weight", "Income" } do
+		table.insert(chestElements, { Path = name, Class = "GuiObject", Optional = true, Note = `ligne {name} construite par le code (L-894)` })
+	end
+	table.insert(chestElements, { Path = "Clover", Class = "ImageLabel", Optional = true, Note = "trèfle unique du code (texture de FX_Clover_Single ou de la pluie de trèfles)" })
+	table.insert(UI.Billboards, {
+		Name = "UI_ChestOpen",
+		Class = "ScreenGui",
+		Optional = true,
+		Elements = chestElements,
+	})
+end
+
 return UI

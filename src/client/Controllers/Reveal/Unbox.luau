@@ -3246,6 +3246,12 @@ local function place(ctx: Context): (Vector3, Vector3)
 	return Vector3.new(point.X, y, point.Z), direction
 end
 
+-- L-894 (Features.UnboxChestV5, Reveal/Chest) : où poser le colis au sol de l'allée, la même règle que cette ouverture
+-- (lit SlotFrame, AisleHint, Store, ShelfBox et Folder de `ctx`).
+function Unbox.Place(ctx: Context): (Vector3, Vector3)
+	return place(ctx)
+end
+
 -- Sphère lancée de `origin` le long de `direction` (Workspace:Spherecast), sans tenir compte de CanCollide ; nil sans
 -- contact (ou dans un faux Workspace de banc qui ne la connaît pas).
 local function spherecast(origin: Vector3, radius: number, direction: Vector3, exclude: { Instance }): RaycastResult?
