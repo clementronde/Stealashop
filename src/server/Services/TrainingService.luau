@@ -37,7 +37,11 @@
 --   - L-608 (Clément, 03/12 ; Features.TreadmillLock / TreadmillLockDev, Shared/TrainingZone.locked) : allumé, la zone
 --     du tapis est un cercle de Training.Treadmill.LockRadius studs autour de sa bande, où l'on monte par n'importe quel
 --     côté (calculs dans Shared/TrainingZone, rien de changé ici) ; au tapis, bouger ne fait plus descendre : le client
---     n'envoie TrainLeave qu'au saut (TrainingController). Le reste (vitesse 0, gains, fin de séance) ne change pas.
+--     n'envoie TrainLeave qu'au saut (TrainingController). Le reste (vitesse 0, gains, fin de séance) ne change pas ;
+--   - L-825 (Clément, 12/12 ; Features.TreadmillZoneEnter / TreadmillZoneEnterDev, TrainingZone.zoneEnter) : allumé, la zone
+--     du tapis est sa UseZone, où l'on monte par n'importe quel côté (console, retombée d'un saut, haut), sans condition de
+--     bord ni de hauteur (calculs dans Shared/TrainingZone, rien de changé ici : propriétaire seul, blocage après une
+--     descente et départs du tuto restent) ; coupé, EntryEdges et le cercle d'avant.
 --
 -- Gains (v2) : chaque seconde passée sur le tapis rapporte Formulas.TreadmillGain(niveau) en Vitesse, soit
 --   2^(niveau affiché − 1) : 1 par seconde au niveau 1 (profil neuf, Upgrades.Treadmill = 0), ×2 à chaque

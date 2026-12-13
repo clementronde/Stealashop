@@ -3022,6 +3022,14 @@ local Features = {
 	OffersUnderDisplay = false,
 	-- L-835 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	OffersUnderDisplayDev = true,
+	-- L-825 (Clément, 12/12, en PROD : des joueurs sautent par-dessus le tapis et retombent sur la console sans monter) : la zone
+	-- d'un tapis est sa UseZone (anneau au sol TreadmillRing, L-844) ; y entrer par n'importe quel côté, console comprise, en
+	-- retombant d'un saut ou par le haut, fait monter et courir tout de suite, sans condition de bord ni de hauteur de la bande
+	-- (Shared/TrainingZone.zoneEnter). Seul le propriétaire monte ; la descente volontaire bloque comme avant. Lu à chaque
+	-- contrôle. Éteint en PROD (décision C2) ; false = EntryEdges (côtés et arrière) et le cercle d'L-608, exactement comme avant.
+	TreadmillZoneEnter = false,
+	-- L-825 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TreadmillZoneEnterDev = true,
 }
 
 export type Features = typeof(Features)
