@@ -139,6 +139,11 @@ local ArmoredVan = {
 		Soon = "The armored van drives through the corridor in %d s!", -- annonce, %d = secondes
 		SoonDetail = "Heist of the century · hit it together", -- petite ligne de l'annonce
 		Delayed = "The armored van waits for daylight.", -- départ dû la nuit
+		-- Cantin 13/12 (décision n° 11 ; Features.AdminEventCleanup / Dev, ArmoredVanService.step) : à la place de Delayed, qui
+		-- partait aussi de jour. AfterNight : le fourgon ne partira qu'après la nuit (nuit, alerte, ou moins de TravelTime s
+		-- de jour). DelayedDawn : juste après l'aube, il part dans DawnDelay s au plus (V0).
+		AfterNight = "The armored van comes back after the night.",
+		DelayedDawn = "The armored van leaves in a few seconds.",
 		DelayedTruck = "The armored van waits for the truck to leave.", -- a425 : départ dû pendant le camion (V0)
 		Started = "HEIST OF THE CENTURY! The armored van is in the corridor!",
 		StartedDetail = "Break it together · top 3 get the best box",
