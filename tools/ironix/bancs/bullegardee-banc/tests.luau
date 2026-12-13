@@ -292,10 +292,11 @@ check("E4 crédit normal", same(e4, { 8 }), fmt(e4))
 jump()
 away()
 
--- F. Bulle gratuite prise pendant un ×100 payé (relance d'aujourd'hui, P3 pas tranchée), puis saut ---------------------
+-- F. Bulle gratuite prise pendant un ×100 payé, attente coupée (relance d aujourd hui), puis saut : au plus 3 crédits ×100 en tout ---------------------
 DRAWS = { 2 }
 check("F0 monte", mount())
 run(2.5)
+local fromF = #CREDITS
 grantPaid(100)
 check("F1 boost ×100 appliqué", TrainingService.BubbleMultiplier(P) == 100)
 bubble = nil
@@ -314,15 +315,22 @@ LEAVE:Fire(P) -- saut tout de suite après la prise
 frame(0.001)
 print(`  mesure F : après le saut, profil {owedText()}`)
 if KEEP_ON then
-	check("F4 les 3 crédits ×100 du bonus relancé rendus", owedIs(100, 3), owedText())
+	check("F4 seul le reste payé (1 crédit ×100) rendu, pas les 3 de la relance", owedIs(100, 1), owedText())
 else
 	check("F4 rien de rendu" .. tag, #owed() == 0, owedText())
 end
 away()
 check("F5 remonte", mount())
 local f6 = take(4)
-check("F6 crédits au retour" .. tag, same(f6, if KEEP_ON then { 800, 800, 800, 8 } else { 8, 8, 8, 8 }), fmt(f6))
+check("F6 crédits au retour" .. tag, same(f6, if KEEP_ON then { 800, 8, 8, 8 } else { 8, 8, 8, 8 }), fmt(f6))
 check("F7 profil vide", #owed() == 0, owedText())
+local paid100 = 0
+for i = fromF + 1, #CREDITS do
+	if CREDITS[i].d == 800 then
+		paid100 += 1
+	end
+end
+check("F8 au plus 3 crédits ×100 par achat, toutes séances confondues" .. tag, paid100 == (if KEEP_ON then 3 else 2), paid100)
 jump()
 away()
 
@@ -335,6 +343,15 @@ if KEEP_ON then
 	check("H2 profil vide", #owed() == 0, owedText())
 	jump()
 	away()
+	for _, bad in { 0, -2 } do
+		DATA[P].PaidBubbleBoosts = { { Multiplier = 100, At = 1, Credits = bad } }
+		check(`H3 monte (Credits = {bad})`, mount())
+		local h3 = take(2)
+		check(`H4 Credits = {bad} : aucun crédit ×100`, same(h3, { 8, 8 }), fmt(h3))
+		check(`H5 entrée retirée (Credits = {bad})`, #owed() == 0, owedText())
+		jump()
+		away()
+	end
 end
 
 -- G. Départ du jeu pendant un ×100 payé, profil sauvegardé puis rechargé (deux fois) ------------------------------------

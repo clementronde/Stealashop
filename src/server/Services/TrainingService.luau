@@ -836,6 +836,13 @@ function TrainingService.BubbleMultiplier(player: Player): number
 	return boostOf(sessions[player])
 end
 
+-- Audit du 13/12 (PaidBubbleKeep) : crédits pas encore versés du bonus de bulle en cours (0 sans bulle).
+function TrainingService.BubbleLeft(player: Player): number
+	local session = sessions[player]
+	local boost = if session then session.boost else nil
+	return if boost then boost.left else 0
+end
+
 -- Cantin (09/12) : bonus de bulle (voir l'en-tête) : les `credits` prochains crédits × multiplier. La plus forte garde
 -- la place ; le compte de crédits repart d'ici.
 function TrainingService.BubbleBoost(player: Player, multiplier: number, credits: number): boolean
