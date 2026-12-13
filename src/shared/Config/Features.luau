@@ -2593,7 +2593,7 @@ local Features = {
 	-- (porte de sa boutique verrouillée N s, même verrou du jeu éteint), méga force (vitrine PNJ cassée d'un coup pendant N s),
 	-- titre donné pour la session. Admins de Config/Admin.UserIds seulement. Éteint en PROD (décision C2) ; false = commandes
 	-- refusées, section cachée, aucune accroche n'agit, exactement comme avant.
-	AdminTargetBoosts = false,
+	AdminTargetBoosts = true, -- Cantin 14/12 : « met en prod seulement le dernier panel admin »
 	-- L-797 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AdminTargetBoostsDev = true,
 	-- L-791 (Clément, 12/12 ; EVT-001, EVT-002) : admin abuse À THÈME, en plus de Features.AdminAbuse : un bouton par thème
@@ -2602,7 +2602,7 @@ local Features = {
 	-- d'icônes FX_Event_<Id> autour de la caméra, musique facultative ; jamais ClockTime, ni le mur de nuit, ni les vigiles),
 	-- nom du thème dans la bannière ; messages MessagingService de format 3. Éteint en PROD (décision C2) ; false = ni
 	-- bouton, ni décor, format 3 ignoré, exactement comme avant.
-	AdminAbuseThemes = false,
+	AdminAbuseThemes = true, -- Cantin 14/12 : « met en prod seulement le dernier panel admin »
 	-- L-791 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AdminAbuseThemesDev = true,
 	-- L-786 point 1 (Clément 12/12 : « retirer le temps de recharge du verrou ») : plus de recharge de Lock.Cooldown (120) s
@@ -2730,7 +2730,7 @@ local Features = {
 	-- départs automatiques : pas de camion pendant le fourgon, pas de fourgon pendant un camion, aucun véhicule la nuit ni
 	-- pendant l'alerte ; le refus donne un message clair à l'admin. Éteint en PROD (décision C2) ; false = l'admin passe
 	-- outre, comme avant.
-	AdminEventGuards = false,
+	AdminEventGuards = true, -- Cantin 14/12 : « met en prod seulement le dernier panel admin »
 	-- Audit 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AdminEventGuardsDev = true,
 	-- Cantin 13/12 (audit, inventaire P2) : une arme gagnée par l'Index (Wrench zone 1, Sledgehammer zone 4) n'apparaissait dans
@@ -2784,14 +2784,14 @@ local Features = {
 	-- serveurs. Allumé : au plus une ligne (et un warn) par joueur et par minute et par serveur (Admin.ProdSafety.DenyLogSeconds,
 	-- avec le nombre de tentatives passées sous silence), et quand la file ou la clé du jour est pleine, les lignes de non-admins
 	-- partent avant celles des admins. Éteint en PROD (décision C2) ; false = une ligne par tentative, comme avant.
-	AdminDenyLogThrottle = false,
+	AdminDenyLogThrottle = true, -- Cantin 14/12 : « met en prod seulement le dernier panel admin »
 	-- Audit 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AdminDenyLogThrottleDev = true,
 	-- Audit 13/12 (K4, config) : un interrupteur changé par la commande /feature (LiveFeaturesService) ne laissait qu'un print.
 	-- Allumé : une ligne « Feature » (qui, quel interrupteur, quelle valeur) va aussi dans le journal durable AdminLog_v1
 	-- (PROD réelle seulement, comme les autres commandes) ; la commande n'est jamais bloquée. Éteint en PROD (décision C2) ;
 	-- false = print seulement, comme avant.
-	AdminFeatureLog = false,
+	AdminFeatureLog = true, -- Cantin 14/12 : « met en prod seulement le dernier panel admin »
 	-- Audit 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AdminFeatureLogDev = true,
 	-- Audit 13/12 (X3, sécurité) : en PROD, toute commande de la section TargetBoost passait sans figurer dans la liste blanche
@@ -2895,7 +2895,7 @@ local Features = {
 	-- daylight. » de jour : « The armored van comes back after the night. » s'il ne partira qu'après la nuit, sinon « The
 	-- armored van leaves in a few seconds. » (juste après l'aube) ; lu à chaque départ en attente (ArmoredVanService.step).
 	-- Éteint en PROD (décision C2) ; false = Night et Day dans la liste en ligne et « waits for daylight », comme avant.
-	AdminEventCleanup = false,
+	AdminEventCleanup = true, -- Cantin 14/12 : « met en prod seulement le dernier panel admin »
 	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AdminEventCleanupDev = true,
 	-- Cantin 13/12 (décision n° 10 : l'événement Luck Rush n'est pas retiré, il retrouve son effet) : l'événement live LUCK ×3
@@ -3065,7 +3065,7 @@ local Features = {
 	-- 14/12 : dons d'argent et de vitesse permis en PROD aux admins de Config/Admin.UserIds, au journal (Admin.PanelV5.ProdGive).
 	-- Éteint en PROD (décision C2 : argent, test humain d'abord) ; false = le panneau d'avant (AdminAbuseHere et ResetStat refusées,
 	-- dons d'argent et de vitesse refusés en PROD).
-	AdminPanelV5 = false,
+	AdminPanelV5 = true, -- Cantin 14/12 : « met en prod seulement le dernier panel admin »
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AdminPanelV5Dev = true,
 	-- L-858 (Clément, 13/12) : plaque des boutiques des joueurs retirée (PlotDoor.NameSign, Header, LabelGui_Front) ; lu à l'Init
@@ -3202,7 +3202,7 @@ local Features = {
 	-- (EventThemeController ; seulement thèmes allumés, AdminAbuseThemes) ; (4) bouton Potion de GIVE caché quand
 	-- Features.Potions est éteint (AdminController). Lu à chaque annonce, à chaque relevé du thème et à chaque construction du
 	-- panneau. Éteint en PROD (C2) ; false = comme avant.
-	AdminL880 = false,
+	AdminL880 = true, -- Cantin 14/12 : « met en prod seulement le dernier panel admin »
 	-- L-880 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AdminL880Dev = true,
 	-- L-885 (Clément, 13/12 ; écran des chances UI_ChanceDetails, L-583, UI-025) : (1) titre « DROP CHANCES (%) » ; (2) l'écran
@@ -3318,33 +3318,33 @@ local Features = {
 	-- ligne vide ScopeRow de la maquette (copies des boutons de l'onglet ANNOUNCE ; sans eux, repli gris dans ScopeRow), au lieu
 	-- d'une ligne grise ajoutée en bas de la section. Lu par Admin/PanelV5.Scope à chaque ouverture du panneau (panneau v5 allumé).
 	-- Éteint en PROD (décision C2) ; false = comme avant (ligne grise en bas).
-	AdminScopeRows = false,
+	AdminScopeRows = true, -- Cantin 14/12 : « met en prod seulement le dernier panel admin »
 	-- L-892 point 2 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AdminScopeRowsDev = true,
 	-- L-892 point 7 / L-857, onglet 9 (Clément 13/12) : onglet LOG du panneau Admin (historique des actions admin : qui, quoi,
 	-- quand, sur quel serveur). AdminService garde en mémoire les commandes de ce serveur ; AdminPanelService les envoie, avec en
 	-- PROD réelle les clés de jour du journal durable AdminLog_v1 (lecture seule). Lu à chaque commande et à chaque demande ;
 	-- panneau v5 allumé. Éteint en PROD (décision C2) ; false = comme avant (aucun onglet LOG, rien gardé en mémoire).
-	AdminLogTab = false,
+	AdminLogTab = true, -- Cantin 14/12 : « met en prod seulement le dernier panel admin »
 	-- L-857 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AdminLogTabDev = true,
 	-- L-892 point 7 / L-857, onglet 6 (Clément 13/12) : onglet MAIL du panneau Admin (messages des boîtes aux lettres, DataStore
 	-- Feedback_v1, un jour UTC à la fois, lecture seule ; jamais en Studio). AdminPanelService, lu à chaque demande ; panneau v5
 	-- allumé. Éteint en PROD (décision C2) ; false = comme avant (aucun onglet MAIL ; « /feedback » reste).
-	AdminMailTab = false,
+	AdminMailTab = true, -- Cantin 14/12 : « met en prod seulement le dernier panel admin »
 	-- L-857 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AdminMailTabDev = true,
 	-- L-892 point 7 / L-857, onglet 5 (Clément 13/12) : préréglages de l'onglet ABUSE du panneau Admin (Config/AdminAbuse.BoostPresets :
 	-- WEEKEND, CLOVERFALL, SPEED HOUR). Un appui remplit les lignes ; LAUNCH EVENT les lance comme à la main (aucune commande neuve).
 	-- Lu par Admin/PanelV6 à chaque ouverture du panneau (panneau v5 allumé). Éteint en PROD (décision C2) ; false = comme avant.
-	AdminAbusePresets = false,
+	AdminAbusePresets = true, -- Cantin 14/12 : « met en prod seulement le dernier panel admin »
 	-- L-857 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AdminAbusePresetsDev = true,
 	-- L-892 point 7 / L-857, onglet 4 (Clément 13/12 ; règle acceptée : noms de Config/LiveFeatures.Hot seulement, 24 h) : onglet
 	-- SWITCHES du panneau Admin, interrupteurs en direct sur ce serveur ou sur tous (AdminSwitchesService : surcharge d'admin de
 	-- LiveFeatures, MessagingService et MemoryStore, retirée au bout de 24 h ; Config/Admin.PanelV6.Switches). Lu à chaque demande ;
 	-- au démarrage du serveur pour l'abonnement. Éteint en PROD (décision C2) ; false = comme avant (« /feature » seul, ce serveur).
-	AdminSwitchesTab = false,
+	AdminSwitchesTab = true, -- Cantin 14/12 : « met en prod seulement le dernier panel admin »
 	-- L-857 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AdminSwitchesTabDev = true,
 	-- Cantin 14/12 (Play DEV, map courte : « l'armored van ne va pas jusqu'au bout de la zone 6, il s'arrête au bout de la
