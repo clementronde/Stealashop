@@ -13,6 +13,12 @@
 -- Sauvegarde : avant de remplacer un FX_Event_MoneyRain existant, il est copié dans ServerStorage/MapBackups/EVT002_<date> et le
 -- nouveau modèle porte les attributs AvantVersion, AvantBudgetAlivePerCell, AvantBudgetAliveDesktopMax, AvantBudgetAliveMobileMax.
 --
+-- V4 (13/12, « refaire les ambiances » sur le modèle de CLOVERFALL V2) : seul le CIEL change (le billet FX_Cash_Single 94296243873228,
+-- les tailles, le débit, les lueurs dorées Glow_Gold et le budget restent). Sur les captures du 12/12 le ciel restait bleu : ici
+-- AtmOffset 0.6 + Color/Decay dorés saturés ; essais à l'image par _G.EVT002_MoneyRain_REGLER({ AtmOffset = 0.45 / 0.6 / 0.8 }).
+-- Ajouts du script : garde Edit + DEV/LAB, relevé partagé de la lumière (_G.EVT002_LIGHT_ORIG), mode APERCU (pluie + ciel) retiré par
+-- _G.EVT002_MoneyRain_OFF(), _REGLER pour essayer des valeurs sans rien écrire dans le modèle.
+--
 -- À COLLER dans la barre de commande par l'exécutant Studio (LAB d'abord ; le DEV seulement sur demande).
 --   DRY_RUN = true  : construit en mémoire, imprime le rapport et le budget, ne pose RIEN.
 --   DRY_RUN = false : DEST = "LAB" pose Workspace/_PROTO_EVT_Pluie/FX_Event_MoneyRain ;
@@ -33,6 +39,15 @@ local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Lighting = game:GetService("Lighting")
 
+-- Garde (V4, 13/12) : Edit seulement ; DEV ou LAB seulement (jamais PROD, TEST ni un Play) ; DEST = "DEV" seulement dans la place DEV.
+local DEV_PLACE_ID, LAB_GAME_ID = 131580149465482, 10779757060
+local FORCER = false -- true seulement si l'exécutant a vérifié à la main qu'il est dans le DEV ou le LAB (place jamais sauvegardée : ids à 0)
+local IN_DEV = game.PlaceId == DEV_PLACE_ID
+local IN_LAB = game.GameId == LAB_GAME_ID
+assert(not RunService:IsRunning(), "Edit seulement : arrêter le Play ou le serveur")
+assert(IN_DEV or IN_LAB or FORCER, "DEV ou LAB seulement (PlaceId " .. tostring(game.PlaceId) .. ", GameId " .. tostring(game.GameId) .. ")")
+assert(DEST ~= "DEV" or IN_DEV or FORCER, "DEST = DEV : seulement dans la place DEV")
+
 local function hex(h: string): Color3 return Color3.fromHex(h) end
 local function say(...) print("[EVT002 MoneyRain]", ...) end
 
@@ -44,9 +59,12 @@ local COMMON = {
 
 local THEME = {
 	Id = "MoneyRain", Display = "MONEY RAIN", Boost = "Cash ×2", Strength = 1, -- comme CLOVERFALL V2 : Strength 1, couleurs déjà dosées
-	-- Ciel crème doré léger (valeurs à FORCE PLEINE ; Strength les mélange avec l'Atmosphere actuel)
-	Atm = { Color = hex("F5E08C"), Decay = hex("E0B040"), Density = 0.36, Haze = 2, Glare = 0, Offset = 0.35 },
-	Cc = { Tint = hex("FFF0C8"), Saturation = 0, Contrast = 0, Brightness = 0 },
+	-- V4 : ciel doré léger. Un ciel bleu multiplié par un jaune devient gris-vert : la teinte passe donc surtout par l'Atmosphere
+	-- (Color/Decay saturés comme le vert validé 96F58C, et AtmOffset plus haut : c'est lui qui laisse la brume colorer le ciel à
+	-- texture), le CcTint restant presque neutre. Valeurs à FORCE PLEINE ; Strength les mélange avec l'Atmosphere actuel.
+	-- Avant (V3) : AtmColor F5E08C, AtmDecay E0B040, AtmOffset 0.35, CcTint FFF0C8 (ciel resté bleu sur les captures).
+	Atm = { Color = hex("FFE27A"), Decay = hex("E8B02C"), Density = 0.36, Haze = 2, Glare = 0, Offset = 0.6 },
+	Cc = { Tint = hex("FFF6D8"), Saturation = 0, Contrast = 0, Brightness = 0 },
 	ColorShiftTop = hex("3A2E10"),
 	Music = { Name = "MUS_Event_MoneyRain", Volume = 0.15 },
 	Tilt = 0,
@@ -167,7 +185,7 @@ local function buildTheme(): (Model, { [string]: any })
 	m:SetAttribute("ThemeId", THEME.Id)
 	m:SetAttribute("DisplayName", THEME.Display)
 	m:SetAttribute("Boost", THEME.Boost)
-	m:SetAttribute("Version", "V2 12/12 : billet seul sans texte (FX_Cash_Single, Filwarka Single_Bill) au lieu du badge 10 MIN ; billets 2,2 et 1,4, lueurs dorées Glow_Gold, ciel crème doré, Strength 1")
+	m:SetAttribute("Version", "V4 13/12 : ciel doré qui se voit (AtmColor FFE27A, AtmDecay E8B02C, AtmOffset 0.6, CcTint FFF6D8) ; billet seul FX_Cash_Single (Decal 94296243873228), billets 2,2 et 1,4, lueurs dorées Glow_Gold, Strength 1")
 	m:SetAttribute("Strength", THEME.Strength)
 	m:SetAttribute("FadeTime", COMMON.FadeTime)
 	m:SetAttribute("NightFactor", COMMON.NightFactor)
@@ -214,6 +232,12 @@ local function buildTheme(): (Model, { [string]: any })
 		stats.Emitters += 1
 		stats.Desktop += e:GetAttribute("Vivantes")
 		if e:GetAttribute("Mobile") then stats.Mobile += e:GetAttribute("Vivantes") * COMMON.RateScaleMobile end
+	end
+	-- V4 : icône du thème pour la pastille « en bas à droite » (ThemeIcon de UI_AdminAbuseBanner) : lue sur le modèle, pas dans une table du code.
+	local mainIcon = cell:FindFirstChild("Cash_Main")
+	if mainIcon and mainIcon:IsA("ParticleEmitter") and mainIcon.Texture ~= SQUARE then
+		m:SetAttribute("ThemeIcon", mainIcon.Texture) -- image de la couche principale (rbxassetid://…)
+		m:SetAttribute("ThemeIconDecalId", CASH_DECAL_ID) -- Decal du groupe, 0 = pas encore publié
 	end
 	m:SetAttribute("BudgetAlivePerCell", math.floor(stats.Desktop * 10) / 10)
 	m:SetAttribute("BudgetAliveDesktopMax", math.ceil(stats.Desktop * COMMON.MaxCells))
@@ -321,19 +345,28 @@ end
 -- 3. Ciel et lumière : fondu de FadeTime s, retour exact à l'original. Jamais ClockTime ni Ambient (SkyController les écrit).
 local orig: any = nil
 local fadeToken = 0
+-- Réglage à l'image (_REGLER) : des valeurs d'essai qui passent devant les attributs du modèle, SANS les écrire dans l'asset.
+local overrides: { [string]: any } = {}
+local function attr(mdl: Instance, name: string): any
+	local o = overrides[name]
+	if o ~= nil then return o end
+	return mdl:GetAttribute(name)
+end
 local function lerpN(a: number, b: number, t: number): number return a + (b - a) * t end
 _G["EVT002_" .. THEME.Id .. "_LUMIERE"] = function(on: boolean, factor: number?)
 	local mdl = assert(themeModel(), "FX_Event_" .. THEME.Id .. " introuvable")
 	local atm = Lighting:FindFirstChildOfClass("Atmosphere")
 	local cc = Lighting:FindFirstChildOfClass("ColorCorrectionEffect")
 	assert(atm and cc, "Lighting sans Atmosphere ou ColorCorrection")
+	orig = _G.EVT002_LIGHT_ORIG -- relevé partagé entre les 5 scripts : jamais un ciel déjà teinté pris pour l'original
 	if not orig then
 		orig = { Color = atm.Color, Decay = atm.Decay, Density = atm.Density, Haze = atm.Haze, Glare = atm.Glare, Offset = atm.Offset,
 			Tint = cc.TintColor, Sat = cc.Saturation, Con = cc.Contrast, Bri = cc.Brightness, Shift = Lighting.ColorShift_Top }
+		_G.EVT002_LIGHT_ORIG = orig
 	end
-	local k = if on then math.clamp((mdl:GetAttribute("Strength") or 1) * (factor or 1), 0, 1) else 0
-	local fade = mdl:GetAttribute("FadeTime") or 2
-	local cycleTime = mdl:GetAttribute("CycleTime") :: number?
+	local k = if on then math.clamp((attr(mdl, "Strength") or 1) * (factor or 1), 0, 1) else 0
+	local fade = attr(mdl, "FadeTime") or 2
+	local cycleTime = attr(mdl, "CycleTime") :: number?
 	fadeToken += 1
 	local token = fadeToken
 	local from = { atm.Color, atm.Decay, atm.Density, atm.Haze, atm.Glare, atm.Offset, cc.TintColor, cc.Saturation, cc.Contrast, cc.Brightness, Lighting.ColorShift_Top }
@@ -343,21 +376,21 @@ _G["EVT002_" .. THEME.Id .. "_LUMIERE"] = function(on: boolean, factor: number?)
 		local i = math.floor(ph)
 		local f = ph - i
 		f = f * f * (3 - 2 * f)
-		return (mdl:GetAttribute("Color" .. (i % n + 1)) :: Color3):Lerp(mdl:GetAttribute("Color" .. ((i + 1) % n + 1)) :: Color3, f)
+		return (attr(mdl, "Color" .. (i % n + 1)) :: Color3):Lerp(attr(mdl, "Color" .. ((i + 1) % n + 1)) :: Color3, f)
 	end
 	local function targets(now: number): { any }
-		local tint = mdl:GetAttribute("CcTint")
-		local shift = mdl:GetAttribute("ColorShiftTop")
+		local tint = attr(mdl, "CcTint")
+		local shift = attr(mdl, "ColorShiftTop")
 		if cycleTime and on then
 			tint = cycleColor(now)
 			shift = Color3.new(tint.R * 0.25, tint.G * 0.25, tint.B * 0.25) -- un quart de la teinte sur le haut des faces
 		end
 		return {
-			orig.Color:Lerp(mdl:GetAttribute("AtmColor"), k), orig.Decay:Lerp(mdl:GetAttribute("AtmDecay"), k),
-			lerpN(orig.Density, mdl:GetAttribute("AtmDensity"), k), lerpN(orig.Haze, mdl:GetAttribute("AtmHaze"), k),
-			lerpN(orig.Glare, mdl:GetAttribute("AtmGlare"), k), lerpN(orig.Offset, mdl:GetAttribute("AtmOffset"), k),
-			orig.Tint:Lerp(tint, k), orig.Sat + mdl:GetAttribute("CcSaturationDelta") * k,
-			orig.Con + mdl:GetAttribute("CcContrastDelta") * k, orig.Bri + mdl:GetAttribute("CcBrightnessDelta") * k,
+			orig.Color:Lerp(attr(mdl, "AtmColor"), k), orig.Decay:Lerp(attr(mdl, "AtmDecay"), k),
+			lerpN(orig.Density, attr(mdl, "AtmDensity"), k), lerpN(orig.Haze, attr(mdl, "AtmHaze"), k),
+			lerpN(orig.Glare, attr(mdl, "AtmGlare"), k), lerpN(orig.Offset, attr(mdl, "AtmOffset"), k),
+			orig.Tint:Lerp(tint, k), orig.Sat + attr(mdl, "CcSaturationDelta") * k,
+			orig.Con + attr(mdl, "CcContrastDelta") * k, orig.Bri + attr(mdl, "CcBrightnessDelta") * k,
 			orig.Shift:Lerp(shift, k),
 		}
 	end
@@ -387,10 +420,44 @@ _G["EVT002_" .. THEME.Id .. "_LUMIERE"] = function(on: boolean, factor: number?)
 			cc.TintColor, cc.Saturation, cc.Contrast, cc.Brightness = orig.Tint, orig.Sat, orig.Con, orig.Bri
 			Lighting.ColorShift_Top = orig.Shift
 			orig = nil
+			_G.EVT002_LIGHT_ORIG = nil
 			say("lumière remise à l'original")
 		end
 	end)
 	say(on and ("lumière vers " .. THEME.Id .. " (force " .. k .. ", fondu " .. fade .. " s)") or "retour à l'original")
 end
 
-say("prêt. _G.EVT002_" .. THEME.Id .. "_LUMIERE(true) puis (false)")
+-- 4. Mode APERCU (V4) : ciel + pluie d'aperçu, retirés d'un coup par _OFF() ------------------------------------------------
+local ID = THEME.Id
+local lastFactor = 1
+local function valeurs(mdl: Instance)
+	local names = { "Strength", "AtmColor", "AtmDecay", "AtmDensity", "AtmHaze", "AtmGlare", "AtmOffset", "CcTint", "CcSaturationDelta", "CcContrastDelta", "CcBrightnessDelta", "ColorShiftTop" }
+	for _, n in names do
+		local v = attr(mdl, n)
+		if typeof(v) == "Color3" then v = "#" .. (v :: Color3):ToHex() end
+		say("  " .. n .. " = " .. tostring(v))
+	end
+end
+-- _REGLER({ AtmOffset = 0.7, Strength = 0.8 }[, facteur]) : essaie des valeurs de ciel sur l'aperçu (fondu de 2 s). Rien n'est écrit dans le
+-- modèle : l'exécutant note les valeurs gardées dans son rapport, le Chef les reporte dans THEME. _REGLER({}) imprime les valeurs en cours.
+_G["EVT002_" .. ID .. "_REGLER"] = function(values: { [string]: any }?, factor: number?)
+	local mdl = assert(themeModel(), "FX_Event_" .. ID .. " introuvable")
+	for k, v in (values or {}) do overrides[k] = v end
+	lastFactor = factor or lastFactor
+	_G["EVT002_" .. ID .. "_LUMIERE"](true, lastFactor)
+	say("valeurs d'essai (facteur " .. lastFactor .. ") :")
+	valeurs(mdl)
+end
+-- _OFF() : retire la pluie d'aperçu ET remet le ciel, la lumière et ColorShift_Top EXACTEMENT comme avant (valeurs relevées au premier appel).
+_G["EVT002_" .. ID .. "_OFF"] = function()
+	_G["EVT002_" .. ID .. "_APERCU_STOP"]()
+	overrides = {}
+	if _G.EVT002_LIGHT_ORIG then _G["EVT002_" .. ID .. "_LUMIERE"](false) end
+	say("aperçu retiré")
+end
+if APERCU and not DRY_RUN then
+	_G["EVT002_" .. ID .. "_LUMIERE"](true)
+	say("APERCU : pluie et ciel en place. Essais de ciel : _G.EVT002_" .. ID .. "_REGLER({ AtmOffset = 0.7 }). Retrait : _G.EVT002_" .. ID .. "_OFF()")
+end
+
+say("prêt. _G.EVT002_" .. ID .. "_REGLER({...}) pour le ciel, puis _G.EVT002_" .. ID .. "_OFF()")

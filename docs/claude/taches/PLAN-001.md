@@ -81,3 +81,20 @@
 ## Journal
 
 - 13/12, 23 h : plan ouvert (Chef de projet), d'après le message de Clément.
+
+## Prototype Figma → Roblox (F1 de PLAN-001)
+
+Fait le 13/12 par l'agent UI, sur le Daily 844 (`1014:6212`) et le Daily 667 (`1014:6673`). Rien posé dans Studio, rien poussé.
+
+**Livrables** : `tools/clement/figma2roblox/` (extracteur `figma_extract.js` pour `use_figma`, convertisseur `f2r_convert.py`, plan commun `f2r_plan.py`, rendu `f2r_render.py`, planche `f2r_board.py`, essai à vide `test_luau_stub.py`, README avec les constantes de calibrage) ; script généré `tools/clement/f2r_ui015_daily.luau` (DRY_RUN = true, construit `UI_Rewards_F2R`, Enabled = false, sans toucher à `UI_Rewards`) ; planche `StealAShop-Art/Captures/2026-12-13_F2R/planche_figma_vs_rendu.png`.
+
+**Ce qui marche** : lecture de 217 calques (pages Temps de jeu et Free Gift écartées) ; 212 instances construites avec les noms des calques Figma (`Day1`…`Day7`, `DayLabel`, `RewardName`, `RewardValue`, `DailyClaimButton`, `ClaimLabel`, `CloseButton`, `Tabs`…) ; cadres texte fusionnés en un TextLabel (39) ; dégradés, contours, coins, images (tuiles comprises), ombres dures. Le script passe la syntaxe Luau et tourne avec de faux Instance (noms clés présents, `Enabled = false`). Rendu du JSON contre l'export Figma : 0 boîte décalée de plus de 1 px sur 177 aux deux tailles ; pixels différents 8,2 % (844) et 9,9 % (667), dont 3,1 % et 3,7 % hors zones de texte. Écarts hors texte connus : icône du jour 2 (image corrompue dans Figma, remplacée par la vraie caisse Zone 3), lueur floue du jour 3 (liseré net), étoiles (approximation). Le texte du rendu utilise Arial Black et Impact, il n'est donc pas comparable.
+
+**Ce qui reste** :
+- 4 images sans ID publié, à publier par Clément : Pattern (`2ad3da3d`), Rays (`799494ab`), Quilt (`48d6dcc4`), Selected (`ef60b00a`) ; PNG dans `tools/clement/figma2roblox/data/images/`. Vérifier que la couronne (`99920440823806`) et la lueur (`130850617844067`) du DEV sont bien les images de la maquette.
+- Constantes de calibrage non mesurées (taille du texte, hauteur de ligne, contours, coins) : à mesurer une fois en Studio (README).
+- Texte et contours en pixels exacts seulement à 844 de large ; deux UIStroke (cadre + texte) sur un même TextLabel (2 cas) à vérifier en Studio.
+- Non géré : ombres floues, masques, mode de fusion, dégradés radiaux, espacement des lettres.
+- Pas encore fait : Temps de jeu, Free Gift, boutique, améliorations (relancer l'extracteur sur chaque cadre).
+
+**Prochaine étape** : l'exécutant Studio lance `f2r_ui015_daily.luau` dans le LAB (DRY_RUN puis réel), active `UI_Rewards_F2R` sur une copie `_PHONE_CLAUDE`, capture en Play à 844 × 390 (accord de Clément requis) et la place à côté de l'export Figma ; on corrige les constantes de calibrage d'après l'écart, puis on généralise aux autres onglets.

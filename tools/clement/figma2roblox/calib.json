@@ -1,0 +1,8 @@
+{
+ "_comment": "constantes de calibrage Figma -> Roblox ; voir README. Valeurs par d\u00e9faut non mesur\u00e9es.",
+ "text_k": 1.0,
+ "line_natural": 1.2,
+ "text_stroke_k": 1.0,
+ "frame_stroke_k": 1.0,
+ "corner_k": 1.0
+}
