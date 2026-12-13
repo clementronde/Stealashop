@@ -27,7 +27,7 @@ LUAU="$HOME/.rokit/bin/luau.exe"
 FILES="shared server/Services/RewardService.luau server/Services/GroupGiftService.luau server/Services/InventoryService.luau server/Services/IndexService.luau server/Services/MonetizationService.luau server/Services/DataService.luau server/Services/DisplayService.luau server/Services/PlotService.luau server/Services/TrainingService.luau server/Services/UnboxService.luau server/Services/StatsService.luau server/Services/ToolService.luau server/Services/ShopService.luau client/Controllers/RewardsController.luau client/Controllers/UI client/Controllers/UnboxController.luau client/Controllers/InventoryController.luau client/Controllers/Unbox"
 total_checks=0
 total_fails=0
-for SCEN in on nopopup off favold favnew; do
+for SCEN in on nopopup off favold favnew nested nestoff; do
 	TMP="$(mktemp -d)"
 	SRC="$ROOT/src"
 	if grep -q "ShelfOpen = true" "$SRC/shared/Config/Features.luau"; then
@@ -47,6 +47,9 @@ for SCEN in on nopopup off favold favnew; do
 	# Notre interrupteur : X selon le scénario, XDev coupé (le harnais n'est pas le jeu DEV).
 	if [ "$SCEN" = "off" ]; then V=false; else V=true; fi
 	sed -i -E "s/^(\t)FreeGiftSteps = (true|false),/\1FreeGiftSteps = $V,/; s/^(\t)FreeGiftStepsDev = (true|false),/\1FreeGiftStepsDev = false,/" "$OUT"
+	# L-884 (LikePopupButtons) : allumé sauf « nestoff » ; Dev coupé (le harnais n'est pas le jeu DEV).
+	if [ "$SCEN" = "nestoff" ]; then V=false; else V=true; fi
+	sed -i -E "s/^(\t)LikePopupButtons = (true|false),/\1LikePopupButtons = $V,/; s/^(\t)LikePopupButtonsDev = (true|false),/\1LikePopupButtonsDev = false,/" "$OUT"
 	# L-884 (FavoritePopup abandonnée) : FavoriteNativeOnly seulement dans « favnew », Dev coupé.
 	if [ "$SCEN" = "favnew" ]; then V=true; else V=false; fi
 	sed -i -E "s/^(\t)FavoriteNativeOnly = (true|false),/\1FavoriteNativeOnly = $V,/; s/^(\t)FavoriteNativeOnlyDev = (true|false),/\1FavoriteNativeOnlyDev = false,/" "$OUT"

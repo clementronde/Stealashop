@@ -3428,6 +3428,19 @@ local Features = {
 	AdminAnnounceBig = false,
 	-- L-895 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AdminAnnounceBigDev = true,
+	-- L-884 (LikePopup v18c de Clément, UI_Rewards) : un clic sur n'importe quel GuiButton descendant de ConfirmButton ou
+	-- CancelButton (Pill, CrossArt) fait la même action que le bouton, une seule fois par clic (RewardsController, lu au
+	-- branchement de la page). Éteint en PROD (C2) ; false = le bouton seul, comme avant.
+	LikePopupButtons = false,
+	-- L-884 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	LikePopupButtonsDev = true,
+	-- L-583 (UI-025 v2, UI_ChanceDetails de Clément) : les Heading de Shelf, Rarities et Items restent fixes (« ITEM RARITY »,
+	-- « BOX ON SHELF ») ; le code écrit ou cache Heading.NowTitle, AfterTitle et WhenActiveTitle selon l'offre
+	-- (RobuxShop/ChanceView, lu à chaque rafraîchissement ; la version grise du code garde ses Heading). Éteint en PROD (C2) ;
+	-- false = Heading réécrits, comme avant.
+	ChanceHeadingTitles = false,
+	-- L-583 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ChanceHeadingTitlesDev = true,
 }
 
 export type Features = typeof(Features)
