@@ -76,6 +76,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local Rewards = require(Config:WaitForChild("Rewards"))
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
+local Icons = require(Shared:WaitForChild("Contract"):WaitForChild("Icons")) -- L-862 : ICON_<ItemId> de l'objet fixe
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
 local AlertBadge = require(Shared:WaitForChild("AlertBadge"))
 local Format = require(Shared:WaitForChild("Format"))
@@ -98,6 +99,7 @@ type Gift = {
 	alert: GuiObject?,
 	page: GuiObject?,
 	rewardLabel: Instance?,
+	giftIcon: Instance?, -- L-862 : GiftPage.GiftIcon
 	groupName: Instance?,
 	claimHint: Instance?,
 	likeButton: GuiObject?,
@@ -295,6 +297,23 @@ end
 -- L-881 point 1 (Features.RewardsUnboxTidy / RewardsUnboxTidyDev) : lu à chaque construction des cases du temps de jeu.
 local function tidyOn(): boolean
 	return features.RewardsUnboxTidy == true or (features.RewardsUnboxTidyDev == true and isDevGame)
+end
+
+-- L-862 (Features.RewardsIcons / RewardsIconsDev) : coches des repères pris, images des objets fixes ; lu à chaque peinture.
+local function iconsOn(): boolean
+	return features.RewardsIcons == true or (features.RewardsIconsDev == true and isDevGame)
+end
+
+-- L-862 : image d'un objet du catalogue : le Decal OBJ3D_<ItemId> d'Assets/Icons s'il existe (Texture non vide), sinon
+-- ICON_<ItemId> (Shared/Contract/Icons) ; nil si aucun des deux (l'image de Clément reste).
+local function itemImage(itemId: string): string?
+	local assets = ReplicatedStorage:FindFirstChild(ASSETS_FOLDER)
+	local folder = if assets then assets:FindFirstChild(Icons.Folder[2]) else nil
+	local decal = if folder then folder:FindFirstChild("OBJ3D_" .. itemId, true) else nil
+	if decal ~= nil and decal:IsA("Decal") and (decal :: Decal).Texture ~= "" then
+		return (decal :: Decal).Texture
+	end
+	return Icons.get(itemId)
 end
 
 -- L-549 (Features.RewardsRealGain / RewardsRealGainDev) : vrai gain dans DayN.RewardName et DailyPage.StreakLine ; lu à
@@ -731,6 +750,7 @@ local function bindGift(gui: ScreenGui, tabs: Instance?): Gift
 		alert = guiObject(giftTab, TAB_ALERT),
 		page = page,
 		rewardLabel = if page then Find.path(page, "RewardLabel") else nil,
+		giftIcon = if page then Find.path(page, "GiftIcon") else nil,
 		groupName = if groupCard then Find.path(groupCard, "GroupName") else nil,
 		claimHint = if page then Find.path(page, "ClaimHint") else nil,
 		likeButton = guiObject(likeCard, "LikeButton"),
@@ -789,6 +809,12 @@ local function paintGift(current: Screen)
 		return
 	end
 	setText(gift.rewardLabel, GIFT_CLAIM.RewardText)
+	if iconsOn() and Rewards.GroupGiftItemOn == true and isImage(gift.giftIcon) then -- L-862 : image de l'objet offert
+		local image = itemImage(Rewards.GroupGiftItem.ItemId)
+		if image and (gift.giftIcon :: any).Image ~= image then
+			(gift.giftIcon :: any).Image = image
+		end
+	end
 	setText(gift.groupName, giftGroupName)
 	setVisible(gift.likeButton, not giftLiked)
 	setVisible(gift.likedLabel, giftLiked)
@@ -954,6 +980,11 @@ local function paintProgress(current: Screen, status: Status)
 	if fill then
 		local ratio = math.clamp(progressRatio(status.playSeconds / 60), 0, 1)
 		fill.Size = UDim2.fromScale(ratio, 1)
+	end
+	if iconsOn() then -- L-862 : coche du repère i visible seulement quand la case i est prise
+		for rank, tier in tiers do
+			setVisible(guiObject(progress, `Marker_{rank}.ClaimedBadge`), status.playClaimed[tier.Minutes] == true)
+		end
 	end
 end
 
@@ -1281,6 +1312,13 @@ local function buildRows(current: Screen, template: GuiObject, allPreviews: { [n
 		local previewIcon = if preview then Find.path(preview, "Icon") else nil
 		if isImage(icon) and isImage(previewIcon) then
 			(icon :: any).Image = (previewIcon :: any).Image
+		end
+		-- L-862 : objet fixe (case de 1 h) : son image 3D (OBJ3D_) ou son icône (ICON_), sinon celle de Clément.
+		if iconsOn() and tier.Reward.Kind == "Item" and tier.Reward.ItemId ~= nil and isImage(icon) then
+			local image = itemImage(tier.Reward.ItemId)
+			if image then
+				(icon :: any).Image = image
+			end
 		end
 		-- a303 : icône du type de récompense, seulement si RewardIcon et le Decal existent tous les deux.
 		local rewardIcon = Find.path(frame, "RewardIcon")

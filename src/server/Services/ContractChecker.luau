@@ -75,7 +75,8 @@ for _, list in { Cosmetics.Auras, Cosmetics.Trails } do
 end
 -- Vague 63 (a210, L-206) : en plus, tout nom qui commence par ICON_Aura_ ou ICON_Trail_ est une icône de boutique (les
 -- 8 icônes d'auras de L-179 avant Features.NewAuras comprises) : jamais « hors catalogue », seulement un Decal.
-local SHOP_ICON_PREFIXES: { string } = { "ICON_Aura_", "ICON_Trail_" }
+-- L-864 : de même ICON_SKILL_ (tuiles de l'arbre, BoxLuck, OfflineTime) et ICON_WHEEL_ (segments de la roue).
+local SHOP_ICON_PREFIXES: { string } = { "ICON_Aura_", "ICON_Trail_", "ICON_SKILL_", "ICON_WHEEL_" }
 -- Modèle du vigile de nuit (Assets/Guards/NightGuard, nom lu aussi par GuardService) : sa liste
 -- d'animations a Arrest en plus (Animations.NightGuard, L-076).
 local NIGHT_GUARD_NAME = "NightGuard"
