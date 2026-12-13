@@ -2378,7 +2378,13 @@ table.insert(UI.Screens, {
 		{ Path = "Hand", Optional = true, Note = "pas de main (tactile)" },
 		{ Path = "Cursor", Optional = true, Note = "pas de curseur (souris)" },
 		{ Path = "HoldRing", Optional = true, Note = "pas d'anneau de maintien" },
+		-- Tranche 2 : progression du maintien (0 à 1) par un UIGradient de Fill (Transparency en marche nette ; créé par le code
+		-- dans la copie du joueur s'il manque), ou la taille X d'un Frame.
+		{ Path = "HoldRing.Fill", Optional = true, Note = "anneau de maintien sans progression" },
 		{ Path = "Steps", Optional = true, Note = "pas de pas (marcher)" },
+		-- Tranche 2 (décision 5, ITEM SECURED) : vignette qui vole de l'objet porté à sa case (barre ou sac), invisible : le code
+		-- en fait une copie, y met l'image de l'objet (celle de sa case) et ne change que Position et Visible.
+		{ Path = "FlyIcon", Class = "ImageLabel", Optional = true, Note = "vignette du repli gris du code" },
 	} :: { Element },
 })
 table.insert(UI.Billboards, {
@@ -2398,6 +2404,9 @@ table.insert(UI.Billboards, {
 	Optional = true,
 	Elements = {
 		{ Path = "LockIcon", Optional = true, Note = "cadenas sans icône" },
+		-- Tranche 2 (décision 13) : le cadenas ouvert (image LockOpen), caché ; à la fin de l'antivol le code cache LockIcon et
+		-- montre celui-ci V4.LockOpenTime s. Absent : le cadenas disparaît à la fin, comme avant.
+		{ Path = "LockOpenIcon", Optional = true, Note = "pas de cadenas qui s'ouvre" },
 		{ Path = "TimerLabel", Class = "TextLabel" },
 	} :: { Element },
 })
