@@ -215,6 +215,8 @@ local LiveFeatures = {
 		ThiefHitByAnyoneDev = true,
 		UnboxCinemaV2 = true, -- L-843 : RevealController, au début de chaque ouverture (client seulement, décoratif)
 		UnboxCinemaV2Dev = true,
+		TutorialNightRescue = true, -- Cantin 14/12 : NightCycleService, à chaque tombée de la nuit, joueur par joueur (serveur seulement)
+		TutorialNightRescueDev = true,
 	} ::{ [string]: boolean },
 	-- Qui peut se servir de la commande d'admin : la même règle que le panneau admin (AdminService.IsAdmin, réglée
 	-- dans Config/Admin : tout le monde en Studio, Admin.UserIds, rang Admin.MinGroupRank du groupe du studio) ; pas

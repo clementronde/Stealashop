@@ -1,0 +1,596 @@
+--!nonstrict
+-- tut002_guidage.luau (TUT-002, liaison L-878 : « le tuto est refait, visuels du nouveau guidage »).
+-- Maquette Figma « Steal a Shop — UI », page Actuel, section « TUT-002 (13/12) » (893:4549).
+-- À lancer en Edit par l'exécutant Studio, dans le LAB (ou le DEV), jamais le TEST. NON LANCÉ à l'écriture de ce fichier.
+--
+-- Ce que le script pose (les NOMS de L-878, aucun nom inventé hors des enfants utiles) :
+--   StarterGui/UI_TutorialObjective (ScreenGui, éteint, DisplayOrder 70) :
+--       Root (plein écran, transparent) > ObjectiveLabel, CheckIcon, EdgeArrow, ProgressBar > Fill
+--   StarterGui/UI_TutorialGesture (ScreenGui, éteint, DisplayOrder 72, laisse passer les clics) :
+--       Root (plein écran) > Hand, Cursor, HoldRing, Steps
+--   ReplicatedStorage/Assets/UI :
+--       BB_TutorialTarget : CornerTL, CornerTR, CornerBL, CornerBR (les quatre coins dorés)
+--       BB_TutorialLock   : LockIcon, TimerLabel
+--       BB_TutorialGoal   : ToolIcon, AmountLabel, ProgressBar > Fill, NextLabel (+ Card, le fond de la carte)
+--       BB_YourShop       : Title
+--   ReplicatedStorage/Assets/FX :
+--       FX_Tutorial_Chevrons : Model, Root (PrimaryPart invisible) + Chevron_1 (le plus loin, vers la cible) à Chevron_3
+--
+-- Version GRISE (STYLE = false) : les bons noms, les tailles en Scale + UIAspectRatioConstraint, TextScaled + TextWrapped,
+-- les images remplacées par un fond gris ; AUCUNE couleur de l'habillage.
+-- Habillage (STYLE = true, à lancer APRÈS le oui de Clément sur la maquette) : police GothamBlack (Luckiest Guy pour YOUR SHOP),
+-- blanc + contour #05091A (UIStroke ScaledSize 0,09, jointure arrondie), or #FFD91C, barres à coins droits (fond bleu nuit,
+-- remplissage vert lime plus clair en haut), carte du billboard en dégradé bleu nuit, chevrons en voxels or à contour #040435.
+-- Les images viennent de IMAGES (ID des Decals publiés au nom du groupe, 0 = pas publié : l'élément reste gris).
+-- Aucun Highlight, aucune forme Neon, aucun Script laissé.
+--
+-- DRY_RUN = true : travaille sur des COPIES dans ServerStorage/_TMP_TUT002 (détruit à la fin) et dit ce qu'il ferait ;
+-- rien n'est écrit dans StarterGui ni dans ReplicatedStorage. Rejouable (ne recrée que ce qui manque, ne remet que ce qui
+-- diffère ; seul FX_Tutorial_Chevrons est reconstruit à chaque passage).
+-- Sauvegarde (hors DRY_RUN) : ServerStorage/MapBackups/<date>_UI_TUT002_avant (copies de ce qui existe déjà sous ces noms).
+
+local DRY_RUN = true
+local STYLE = false
+local DATE = "2026-12-13"
+
+-- ID des Decals publiés (StealAShop-Art/Icons/Tuto_2026-12-13, ligne à ajouter à publier_icones_manquantes.ps1).
+local IMAGES = {
+	Hand = 0,
+	Cursor = 0,
+	Steps = 0,
+	EdgeArrow = 0,
+	Check = 0,
+	LockClosed = 0,
+	LockOpen = 0,
+	RingTrack = 0,
+	RingFill = 0,
+	Corner = 0, -- coin doré en haut à gauche ; les trois autres sont le même, tourné de 90, 180 et 270
+	PlungerSilhouette = 0,
+}
+
+local DEV_PLACE_ID = 131580149465482
+local LAB_PLACE_ID = 97573431489081
+local OBJECTIVE_SCREEN = "UI_TutorialObjective"
+local GESTURE_SCREEN = "UI_TutorialGesture"
+local BILLBOARDS = { "BB_TutorialTarget", "BB_TutorialLock", "BB_TutorialGoal", "BB_YourShop" }
+local CHEVRONS = "FX_Tutorial_Chevrons"
+
+local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
+local StarterGui = game:GetService("StarterGui")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+assert(RunService:IsEdit(), "tut002_guidage : à lancer en Edit, pas en Play.")
+assert(
+	game.PlaceId == DEV_PLACE_ID or game.PlaceId == LAB_PLACE_ID,
+	`tut002_guidage : place {game.PlaceId} refusée (seulement le DEV {DEV_PLACE_ID} ou le LAB {LAB_PLACE_ID}).`
+)
+
+local INK = Color3.fromHex("#05091A")
+local NAVY = Color3.fromHex("#040435")
+local GOLD = Color3.fromHex("#FFD91C")
+local WHITE = Color3.fromRGB(255, 255, 255)
+local LIME = Color3.fromHex("#8DFF2A")
+local GREY = Color3.fromRGB(128, 128, 128)
+
+local changes = {}
+local function note(message)
+	table.insert(changes, message)
+end
+
+-- Écrit une propriété seulement si elle diffère (et la note).
+local function set(inst, prop, value)
+	if inst[prop] ~= value then
+		inst[prop] = value
+		note(`{inst.Name}.{prop}`)
+	end
+end
+
+-- Crée l'enfant s'il manque (retourne l'enfant et s'il vient d'être créé).
+local function ensure(parent, class, name)
+	local found = parent:FindFirstChild(name)
+	if found ~= nil and found.ClassName == class then
+		return found, false
+	end
+	if found ~= nil then
+		found:Destroy()
+		note(`remplacé (mauvaise classe) : {parent.Name}.{name}`)
+	end
+	local inst = Instance.new(class)
+	inst.Name = name
+	inst.Parent = parent
+	note(`créé : {parent.Name}.{name} ({class})`)
+	return inst, true
+end
+
+local function imageOf(key)
+	local id = IMAGES[key]
+	if id ~= nil and id ~= 0 then
+		return "rbxassetid://" .. tostring(id)
+	end
+	return ""
+end
+
+-- Image : habillage + ID publié, sinon un fond gris (le nom est là, le dessin viendra).
+local function paintImage(label, key)
+	local image = if STYLE then imageOf(key) else ""
+	set(label, "Image", image)
+	set(label, "ScaleType", Enum.ScaleType.Fit)
+	if image ~= "" then
+		set(label, "BackgroundTransparency", 1)
+	else
+		set(label, "BackgroundColor3", GREY)
+		set(label, "BackgroundTransparency", 0.45)
+	end
+	set(label, "BorderSizePixel", 0)
+end
+
+local function aspect(inst, ratio)
+	local c = ensure(inst, "UIAspectRatioConstraint", "Aspect")
+	set(c, "AspectRatio", ratio)
+	set(c, "DominantAxis", Enum.DominantAxis.Height)
+end
+
+local function textBase(label, text)
+	set(label, "BackgroundTransparency", 1)
+	set(label, "TextScaled", true)
+	set(label, "TextWrapped", true)
+	set(label, "Text", text)
+	set(label, "BorderSizePixel", 0)
+end
+
+-- Habillage d'un texte : GothamBlack, contour arrondi en ScaledSize 0,09 (jamais 1,4 : ce serait un pavé noir).
+local function textStyle(label, color, minSize, maxSize, font)
+	local limit = ensure(label, "UITextSizeConstraint", "SizeLimit")
+	set(limit, "MinTextSize", minSize)
+	set(limit, "MaxTextSize", maxSize)
+	if not STYLE then
+		return
+	end
+	set(label, "Font", font or Enum.Font.GothamBlack)
+	set(label, "TextColor3", color)
+	local stroke = ensure(label, "UIStroke", "Contour")
+	set(stroke, "StrokeSizingMode", Enum.StrokeSizingMode.ScaledSize)
+	set(stroke, "Thickness", 0.09)
+	set(stroke, "Color", INK)
+	set(stroke, "LineJoinMode", Enum.LineJoinMode.Round)
+end
+
+-- Barre de progression, coins DROITS (règle du 13/12) : fond bleu nuit, bord sombre fin, remplissage vert lime plus clair en haut.
+local function buildBar(parent, anchor, position, size, minSize, maxSize)
+	local bar = ensure(parent, "Frame", "ProgressBar")
+	set(bar, "AnchorPoint", anchor)
+	set(bar, "Position", position)
+	set(bar, "Size", size)
+	set(bar, "BorderSizePixel", 0)
+	if minSize ~= nil then
+		local limit = ensure(bar, "UISizeConstraint", "SizeLimit")
+		set(limit, "MinSize", minSize)
+		set(limit, "MaxSize", maxSize)
+	end
+	local fill = ensure(bar, "Frame", "Fill")
+	set(fill, "Size", UDim2.fromScale(0, 1)) -- la largeur est posée par le code (0 à 1)
+	set(fill, "BorderSizePixel", 0)
+	local gloss = ensure(fill, "Frame", "Gloss")
+	set(gloss, "Size", UDim2.fromScale(1, 0.4))
+	set(gloss, "BorderSizePixel", 0)
+	if STYLE then
+		set(bar, "BackgroundColor3", Color3.fromHex("#0B1233"))
+		set(bar, "BackgroundTransparency", 0)
+		local stroke = ensure(bar, "UIStroke", "Bord")
+		set(stroke, "StrokeSizingMode", Enum.StrokeSizingMode.ScaledSize)
+		set(stroke, "Thickness", 0.09)
+		set(stroke, "Color", NAVY)
+		set(fill, "BackgroundColor3", Color3.fromHex("#5BE82B"))
+		set(gloss, "BackgroundColor3", Color3.fromHex("#B8FF72"))
+		set(gloss, "BackgroundTransparency", 0.25)
+	else
+		set(bar, "BackgroundColor3", Color3.fromRGB(40, 40, 40))
+		set(fill, "BackgroundColor3", GREY)
+		set(gloss, "BackgroundTransparency", 1)
+	end
+	return bar
+end
+
+local function screenGui(parent, name, order)
+	local gui, created = ensure(parent, "ScreenGui", name)
+	if created then
+		set(gui, "Enabled", false) -- le code l'allume
+		set(gui, "ResetOnSpawn", false)
+	end
+	set(gui, "DisplayOrder", order)
+	set(gui, "IgnoreGuiInset", true)
+	set(gui, "ZIndexBehavior", Enum.ZIndexBehavior.Sibling)
+	return gui
+end
+
+local function fullRoot(gui)
+	local root = ensure(gui, "Frame", "Root")
+	set(root, "Size", UDim2.fromScale(1, 1))
+	set(root, "BackgroundTransparency", 1)
+	set(root, "BorderSizePixel", 0)
+	set(root, "Active", false) -- ne mange aucun clic
+	return root
+end
+
+local function billboard(parent, name, size, offset)
+	local bb = ensure(parent, "BillboardGui", name)
+	set(bb, "Size", size) -- en studs (échelle d'un BillboardGui) ; le code l'ajuste à la cible
+	set(bb, "StudsOffsetWorldSpace", offset)
+	set(bb, "AlwaysOnTop", true) -- visible à travers la vitre et dans l'ombre du magasin
+	set(bb, "LightInfluence", 0)
+	set(bb, "MaxDistance", 120)
+	set(bb, "Active", false)
+	set(bb, "ResetOnSpawn", false)
+	return bb
+end
+
+-- Racines de travail : l'endroit réel, ou des copies en DRY_RUN.
+local guiRoot, uiRoot, fxRoot = StarterGui, nil, nil
+local tmp = nil
+local assets = ReplicatedStorage:FindFirstChild("Assets")
+assert(assets ~= nil, "ReplicatedStorage/Assets introuvable.")
+local realUi = assets:FindFirstChild("UI")
+local realFx = assets:FindFirstChild("FX")
+assert(realUi ~= nil and realFx ~= nil, "Assets/UI ou Assets/FX introuvable : rien n'est créé à leur place.")
+
+if DRY_RUN then
+	local old = ServerStorage:FindFirstChild("_TMP_TUT002")
+	if old then
+		old:Destroy()
+	end
+	tmp = Instance.new("Folder")
+	tmp.Name = "_TMP_TUT002"
+	tmp.Parent = ServerStorage
+	guiRoot = Instance.new("Folder")
+	guiRoot.Name = "StarterGui"
+	guiRoot.Parent = tmp
+	uiRoot = Instance.new("Folder")
+	uiRoot.Name = "UI"
+	uiRoot.Parent = tmp
+	fxRoot = Instance.new("Folder")
+	fxRoot.Name = "FX"
+	fxRoot.Parent = tmp
+	for _, name in { OBJECTIVE_SCREEN, GESTURE_SCREEN } do
+		local src = StarterGui:FindFirstChild(name)
+		if src then
+			src:Clone().Parent = guiRoot
+		end
+	end
+	for _, name in BILLBOARDS do
+		local src = realUi:FindFirstChild(name)
+		if src then
+			src:Clone().Parent = uiRoot
+		end
+	end
+	local srcFx = realFx:FindFirstChild(CHEVRONS)
+	if srcFx then
+		srcFx:Clone().Parent = fxRoot
+	end
+else
+	uiRoot = realUi
+	fxRoot = realFx
+	local backups = ServerStorage:FindFirstChild("MapBackups")
+	if backups == nil then
+		backups = Instance.new("Folder")
+		backups.Name = "MapBackups"
+		backups.Parent = ServerStorage
+	end
+	local backupName = `{DATE}_UI_TUT002_avant`
+	if backups:FindFirstChild(backupName) == nil then
+		local folder = Instance.new("Folder")
+		folder.Name = backupName
+		for _, name in { OBJECTIVE_SCREEN, GESTURE_SCREEN } do
+			local src = StarterGui:FindFirstChild(name)
+			if src then
+				src:Clone().Parent = folder
+			end
+		end
+		for _, name in BILLBOARDS do
+			local src = realUi:FindFirstChild(name)
+			if src then
+				src:Clone().Parent = folder
+			end
+		end
+		local srcFx = realFx:FindFirstChild(CHEVRONS)
+		if srcFx then
+			srcFx:Clone().Parent = folder
+		end
+		folder.Parent = backups
+	end
+end
+
+local built = {} -- ce qui a été posé, pour la vérification finale
+
+local ok, err = pcall(function()
+	-- 1. UI_TutorialObjective ---------------------------------------------------------------------------------------
+	local objective = screenGui(guiRoot, OBJECTIVE_SCREEN, 70)
+	table.insert(built, objective)
+	local oRoot = fullRoot(objective)
+
+	local label = ensure(oRoot, "TextLabel", "ObjectiveLabel")
+	set(label, "AnchorPoint", Vector2.new(0.5, 0.5))
+	set(label, "Position", UDim2.fromScale(0.5, 0.13)) -- même place que le texte validé de TUT-001
+	set(label, "Size", UDim2.fromScale(0.62, 0.11))
+	textBase(label, "OBJECTIVE")
+	set(label, "TextXAlignment", Enum.TextXAlignment.Center)
+	textStyle(label, WHITE, 18, 56)
+
+	local check = ensure(oRoot, "ImageLabel", "CheckIcon")
+	set(check, "AnchorPoint", Vector2.new(0.5, 0.5))
+	set(check, "Position", UDim2.fromScale(0.5, 0.13))
+	set(check, "Size", UDim2.fromScale(0.08, 0.16)) -- 53 px de haut sur 844 × 332
+	set(check, "Visible", false)
+	aspect(check, 1)
+	paintImage(check, "Check")
+
+	local edge = ensure(oRoot, "ImageLabel", "EdgeArrow")
+	set(edge, "AnchorPoint", Vector2.new(0.5, 0.5))
+	set(edge, "Position", UDim2.fromScale(0.96, 0.5)) -- le code le place au bord et le tourne
+	set(edge, "Size", UDim2.fromScale(0.07, 0.145)) -- 48 px de haut sur 844 × 332
+	set(edge, "Visible", false)
+	aspect(edge, 0.88)
+	paintImage(edge, "EdgeArrow")
+
+	local bar = buildBar(
+		oRoot,
+		Vector2.new(0.5, 0),
+		UDim2.fromScale(0.5, 0.2),
+		UDim2.fromScale(0.36, 0.045),
+		Vector2.new(160, 14),
+		Vector2.new(520, 24)
+	)
+	set(bar, "Visible", false) -- tapis et antivol seulement
+
+	-- 2. UI_TutorialGesture -----------------------------------------------------------------------------------------
+	local gesture = screenGui(guiRoot, GESTURE_SCREEN, 72)
+	table.insert(built, gesture)
+	local gRoot = fullRoot(gesture)
+	local function gestureItem(name, key, size, ratio)
+		local item = ensure(gRoot, "ImageLabel", name)
+		set(item, "AnchorPoint", Vector2.new(0.5, 0.5))
+		set(item, "Position", UDim2.fromScale(0.5, 0.5)) -- posé par le code, sur la cible ou l'invite native
+		set(item, "Size", size)
+		set(item, "Visible", false)
+		set(item, "Active", false)
+		aspect(item, ratio)
+		paintImage(item, key)
+		return item
+	end
+	gestureItem("Hand", "Hand", UDim2.fromScale(0.1, 0.2), 0.67) -- 66 px de haut (cible tactile)
+	gestureItem("Cursor", "Cursor", UDim2.fromScale(0.07, 0.16), 0.71)
+	local ring = gestureItem("HoldRing", "RingTrack", UDim2.fromScale(0.13, 0.22), 1)
+	local ringFill = ensure(ring, "ImageLabel", "Fill") -- l'anneau doré ; la progression passe par son UIGradient (code)
+	set(ringFill, "Size", UDim2.fromScale(1, 1))
+	set(ringFill, "BackgroundTransparency", 1)
+	set(ringFill, "BorderSizePixel", 0)
+	set(ringFill, "Image", if STYLE then imageOf("RingFill") else "")
+	gestureItem("Steps", "Steps", UDim2.fromScale(0.1, 0.2), 0.88)
+
+	-- 3. BB_TutorialTarget : les quatre coins dorés ---------------------------------------------------------------
+	local target = billboard(uiRoot, "BB_TutorialTarget", UDim2.fromScale(6, 4), Vector3.zero)
+	table.insert(built, target)
+	local corners = {
+		{ "CornerTL", Vector2.new(0, 0), 0 },
+		{ "CornerTR", Vector2.new(1, 0), 90 },
+		{ "CornerBR", Vector2.new(1, 1), 180 },
+		{ "CornerBL", Vector2.new(0, 1), 270 },
+	}
+	for _, c in corners do
+		local corner = ensure(target, "ImageLabel", c[1])
+		set(corner, "AnchorPoint", c[2])
+		set(corner, "Position", UDim2.fromScale(c[2].X, c[2].Y))
+		set(corner, "Size", UDim2.fromScale(0.3, 0.3)) -- carré grâce à l'aspect 1, collé à son coin
+		set(corner, "Rotation", c[3])
+		aspect(corner, 1)
+		paintImage(corner, "Corner")
+	end
+
+	-- 4. BB_TutorialLock : cadenas et secondes restantes ----------------------------------------------------------
+	local lock = billboard(uiRoot, "BB_TutorialLock", UDim2.fromScale(2.4, 3.2), Vector3.new(0, 2.6, 0))
+	table.insert(built, lock)
+	local lockIcon = ensure(lock, "ImageLabel", "LockIcon")
+	set(lockIcon, "Size", UDim2.fromScale(1, 0.64))
+	set(lockIcon, "Position", UDim2.fromScale(0, 0))
+	paintImage(lockIcon, "LockClosed") -- le code passe à LockOpen quand l'objet se libère
+	local timer = ensure(lock, "TextLabel", "TimerLabel")
+	set(timer, "Size", UDim2.fromScale(1, 0.32))
+	set(timer, "Position", UDim2.fromScale(0, 0.68))
+	textBase(timer, "5s")
+	set(timer, "TextXAlignment", Enum.TextXAlignment.Center)
+	textStyle(timer, GOLD, 11, 48)
+
+	-- 5. BB_TutorialGoal : la jauge vers la ventouse ----------------------------------------------------------------
+	local goal = billboard(uiRoot, "BB_TutorialGoal", UDim2.fromScale(9, 3.2), Vector3.new(0, 3, 0))
+	table.insert(built, goal)
+	local card = ensure(goal, "Frame", "Card")
+	set(card, "Size", UDim2.fromScale(1, 1))
+	set(card, "BorderSizePixel", 0)
+	set(card, "ZIndex", 1)
+	if STYLE then
+		set(card, "BackgroundColor3", WHITE)
+		local gradient = ensure(card, "UIGradient", "Degrade")
+		set(gradient, "Color", ColorSequence.new(Color3.fromHex("#1B2F95"), Color3.fromHex("#080D33")))
+		set(gradient, "Rotation", 90)
+		local corner = ensure(card, "UICorner", "Coins")
+		set(corner, "CornerRadius", UDim.new(0.06, 0))
+		local stroke = ensure(card, "UIStroke", "Bord")
+		set(stroke, "StrokeSizingMode", Enum.StrokeSizingMode.ScaledSize)
+		set(stroke, "Thickness", 0.04)
+		set(stroke, "Color", NAVY)
+	else
+		set(card, "BackgroundColor3", Color3.fromRGB(40, 40, 40))
+	end
+	local toolIcon = ensure(goal, "ImageLabel", "ToolIcon")
+	set(toolIcon, "AnchorPoint", Vector2.new(0, 0.5))
+	set(toolIcon, "Position", UDim2.fromScale(0.04, 0.5))
+	set(toolIcon, "Size", UDim2.fromScale(0.2, 0.84))
+	set(toolIcon, "ZIndex", 3)
+	aspect(toolIcon, 0.557) -- 303 × 544
+	paintImage(toolIcon, "PlungerSilhouette")
+	local nextLabel = ensure(goal, "TextLabel", "NextLabel")
+	set(nextLabel, "Position", UDim2.fromScale(0.27, 0.07))
+	set(nextLabel, "Size", UDim2.fromScale(0.7, 0.22))
+	set(nextLabel, "ZIndex", 3)
+	textBase(nextLabel, "NEXT • PLUNGER")
+	set(nextLabel, "TextXAlignment", Enum.TextXAlignment.Left)
+	textStyle(nextLabel, GOLD, 11, 36)
+	local amount = ensure(goal, "TextLabel", "AmountLabel")
+	set(amount, "Position", UDim2.fromScale(0.27, 0.3))
+	set(amount, "Size", UDim2.fromScale(0.7, 0.36))
+	set(amount, "ZIndex", 3)
+	set(amount, "RichText", true)
+	textBase(amount, "$X / $Y") -- le code écrit « <font color=\"#8DFF2A\">$65</font> / $110 » (prix lu dans Config/Tools)
+	set(amount, "TextXAlignment", Enum.TextXAlignment.Left)
+	textStyle(amount, WHITE, 11, 48)
+	local goalBar = buildBar(
+		goal,
+		Vector2.new(0, 0),
+		UDim2.fromScale(0.27, 0.72),
+		UDim2.fromScale(0.69, 0.17),
+		nil,
+		nil
+	)
+	set(goalBar, "ZIndex", 3)
+
+	-- 6. BB_YourShop : l'enseigne locale ------------------------------------------------------------------------------
+	local yourShop = billboard(uiRoot, "BB_YourShop", UDim2.fromScale(10, 3), Vector3.new(0, 3, 0))
+	table.insert(built, yourShop)
+	local title = ensure(yourShop, "TextLabel", "Title")
+	set(title, "Size", UDim2.fromScale(1, 1))
+	set(title, "RichText", true)
+	textBase(title, if STYLE then `YOUR <font color="#FFD91C">SHOP</font>` else "YOUR SHOP")
+	set(title, "TextXAlignment", Enum.TextXAlignment.Center)
+	textStyle(title, WHITE, 11, 60, Enum.Font.LuckiestGuy)
+
+	-- 7. FX_Tutorial_Chevrons : trois chevrons or à plat, pointe vers -Z (reconstruit à chaque passage) --------------
+	local PX = 0.6 -- côté d'un voxel, en studs
+	local SPACING = 3.8 -- entre deux chevrons, en studs
+	local ART = {
+		"...X...",
+		"..XXX..",
+		".XX.XX.",
+		"XX...XX",
+		"X.....X",
+	}
+	local old = fxRoot:FindFirstChild(CHEVRONS)
+	if old then
+		old:Destroy()
+		note(`reconstruit : {CHEVRONS}`)
+	else
+		note(`créé : {CHEVRONS} (Model)`)
+	end
+	local model = Instance.new("Model")
+	model.Name = CHEVRONS
+	local function inert(p)
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Material = Enum.Material.SmoothPlastic
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+	end
+	local root = Instance.new("Part")
+	root.Name = "Root"
+	root.Size = Vector3.new(1, 0.2, 1)
+	root.CFrame = CFrame.new(0, 0.1, 0)
+	root.Transparency = 1
+	inert(root)
+	root.PivotOffset = CFrame.new(0, -0.1, 0)
+	root.Parent = model
+	model.PrimaryPart = root
+
+	local rows, cols = #ART, #ART[1]
+	local white = {}
+	for r = 1, rows do
+		for c = 1, cols do
+			if ART[r]:sub(c, c) == "X" then
+				white[r .. ":" .. c] = true
+			end
+		end
+	end
+	local dark = {} -- le contour : les voxels voisins du dessin, sur une grille agrandie d'un voxel
+	for r = 0, rows + 1 do
+		for c = 0, cols + 1 do
+			if not white[r .. ":" .. c] then
+				for dr = -1, 1 do
+					for dc = -1, 1 do
+						if white[(r + dr) .. ":" .. (c + dc)] then
+							dark[r .. ":" .. c] = true
+						end
+					end
+				end
+			end
+		end
+	end
+	local faceColor = if STYLE then GOLD else GREY
+	local edgeColor = if STYLE then NAVY else Color3.fromRGB(60, 60, 60)
+	local pieces = 0
+	local function runs(parent, set2, name, color, y0, h, zShift)
+		for r = 0, rows + 1 do
+			local c = 0
+			while c <= cols + 1 do
+				if set2[r .. ":" .. c] then
+					local start = c
+					while set2[r .. ":" .. (c + 1)] do
+						c += 1
+					end
+					local n = c - start + 1
+					local x = ((start + c) / 2 - (cols + 1) / 2) * PX
+					local z = (r - (rows + 1) / 2) * PX + zShift
+					local p = Instance.new("Part")
+					p.Name = name
+					p.Size = Vector3.new(n * PX, h, PX)
+					p.Color = color
+					inert(p)
+					p.CFrame = CFrame.new(x, y0 + h / 2, z)
+					p.Parent = parent
+					pieces += 1
+				end
+				c += 1
+			end
+		end
+	end
+	for i = 1, 3 do
+		local chevron = Instance.new("Model")
+		chevron.Name = "Chevron_" .. i
+		local zShift = (i - 2) * SPACING -- Chevron_1 devant (vers -Z, vers la cible), Chevron_3 derrière
+		runs(chevron, dark, "Edge", edgeColor, 0.02, 0.12, zShift)
+		runs(chevron, white, "Face", faceColor, 0.02, 0.18, zShift)
+		chevron.Parent = model
+	end
+	model.Parent = fxRoot
+	table.insert(built, model)
+	note(`{CHEVRONS} : {pieces} pièces`)
+end)
+
+-- Vérification : aucun script, aucun Highlight, aucune forme Neon ------------------------------------------------------
+local problems = {}
+for _, inst in built do
+	for _, d in inst:GetDescendants() do
+		if d:IsA("LuaSourceContainer") then
+			table.insert(problems, `script trouvé : {d:GetFullName()}`)
+		elseif d:IsA("Highlight") then
+			table.insert(problems, `Highlight trouvé : {d:GetFullName()}`)
+		elseif d:IsA("BasePart") and d.Material == Enum.Material.Neon then
+			table.insert(problems, `Neon trouvé : {d:GetFullName()}`)
+		end
+	end
+end
+
+if tmp then
+	tmp:Destroy()
+end
+if not ok then
+	error("tut002_guidage : " .. tostring(err))
+end
+assert(#problems == 0, "tut002_guidage : " .. table.concat(problems, " ; "))
+
+local report = `tut002_guidage ({DRY_RUN and "DRY_RUN, rien n'est écrit" or "ÉCRIT"}, STYLE={tostring(STYLE)}) : {#changes} changements`
+print(report)
+for _, line in changes do
+	print("  " .. line)
+end
+return report

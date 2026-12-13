@@ -89,6 +89,10 @@ for _, t in Tags:GetTagged("NPCStore") do
 			local ecart = win.Position.X - milieu
 			note(("%s (zone %s) : vitre x %s, %s du milieu, taille %s, contrat %s, ShelfSlot %d, Shard %d"):format(t.Name, tostring(k), f1(win.Position.X), f1(ecart), tostring(win.Size), #manque == 0 and "ok" or "INCOMPLET", nSlots, nShard))
 			if math.abs(ecart) > 0.5 then bang(("%s : vitre a %s du milieu de la zone (seuil 0,5)"):format(t.Name, f1(ecart))) end
+			do -- plan v2 : la face de la vitre est au bord de la chaussee (|z| = 64, a 0,5 pres)
+				local fr = math.abs(win.Position.Z) - win.Size.Z / 2
+				if math.abs(fr - 64) > 0.5 then bang(("%s : face de la vitre a |z| = %s au lieu de 64"):format(t.Name, f1(fr))) end
+			end
 			if k == 1 and (not premiere or win.Position.X - win.Size.X / 2 < premiere) then premiere = win.Position.X - win.Size.X / 2 end
 			-- rayons rue -> vitre
 			local ex = { win }
@@ -112,6 +116,24 @@ for _, t in Tags:GetTagged("NPCStore") do
 			if ar > 0 then bang(("%s : %d / %d rayons rue -> vitre arretes"):format(t.Name, ar, tot)) end
 		else bang(t.Name .. " : vitre ou zone illisible") end
 	end
+end
+-- plan v2 : plus rien entre la chaussee et les facades (bande |z| de 64,5 a 118), hors magasins et hors pieces invisibles
+do
+	local inStore, nStrip, ex = {}, 0, nil
+	for _, t in Tags:GetTagged("NPCStore") do if t:IsDescendantOf(mapF) then for _, d in t:GetDescendants() do inStore[d] = true end end end
+	for k = 1, 6 do
+		local zf = mapF:FindFirstChild("Zone_" .. k)
+		if zf then for _, d in zf:GetDescendants() do
+			if d:IsA("BasePart") and not inStore[d] and d.Transparency < 0.9 and d.Name ~= "Bounds" and not d:FindFirstAncestorWhichIsA("Humanoid") then
+				local c, s = d.Position, d.Size
+				local r = (math.abs(d.CFrame.RightVector.Z) * s.X + math.abs(d.CFrame.UpVector.Z) * s.Y + math.abs(d.CFrame.LookVector.Z) * s.Z) / 2
+				local a0, a1 = math.abs(c.Z) - r, math.abs(c.Z) + r
+				if a0 >= 64.5 and a1 <= 118 then nStrip += 1; ex = ex or d:GetFullName():gsub("^Workspace%.Map%.", "") end
+			end
+		end end
+	end
+	note(("bande entre la chaussee et les facades : %d pieces visibles%s"):format(nStrip, ex and (" ex. " .. ex) or ""))
+	if nStrip > 0 then bang(("%d pieces restent dans la bande entre la chaussee et les facades (plan v2 : rien au-dela de la route)"):format(nStrip)) end
 end
 note(("%d magasins PNJ lus (12 attendus) ; rayons rue -> vitre : %d arretes sur %d"):format(nStores, tousArretes, tousRayons))
 if nStores ~= 12 then bang(nStores .. " magasins NPCStore au lieu de 12") end
