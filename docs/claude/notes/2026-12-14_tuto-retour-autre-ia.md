@@ -1,4 +1,4 @@
-# Steal a Shop • Refonte du tutoriel
+# Steal a Shop • Refonte du tutoriel • V2 avec analyse mobile
 
 Document de conception pour Cantin, Clément et Claude • base DEV 341db1d7. Les valeurs proposées sont à vérifier en Play.
 
@@ -35,7 +35,59 @@ Document de conception pour Cantin, Clément et Claude • base DEV 341db1d7. Le
 
 _Source • capture fournie, axe du 7 au 13 décembre. L’expérience, les filtres et la version ne sont pas visibles. Chaque perte désigne un jalon suivant non compté à la lecture. Elle ne prouve ni un départ du jeu, ni sa cause._
 
-## 02 · Où vont les 31 joueurs après la plaque ?
+## 02 · Le premier vol creuse l’écart
+
+
+> 158 des 207 arrivées sont sur mobile si les deux captures portent sur le même groupe. Après le premier coup, 92 des 112 joueurs mobiles atteignent la prise de l’objet, contre 38 sur 39 sur les autres appareils.
+
+### Les dix jalons • taux de passage depuis la ligne précédente
+
+| Jalon atteint | Mobile | Baisse mobile | Autres appareils estimés |
+|---|---|---|---|
+| Arrivée | 158 | — | 49 |
+| Premier coup | 112 · 70,89 % | 46 | 39 · 79,59 % |
+| Vitre cassée | 101 · 90,18 % | 11 | 38 · 97,44 % |
+| Premier objet porté | 92 · 91,09 % | 9 | 38 · 100 % |
+| Retour en SAFE | 90 · 97,83 % | 2 | 38 · 100 % |
+| Objet posé | 76 · 84,44 % | 14 | 33 · 86,84 % |
+| Antivol levé | 76 · 100 % | 0 | 33 · 100 % |
+| Objet exposé | 70 · 92,11 % | 6 | 31 · 93,94 % |
+| Premier encaissement | 69 · 98,57 % | 1 | 30 · 96,77 % |
+| Premier achat | 46 · 66,67 % | 23 | 22 · 73,33 % |
+
+**Le volume** — Avant le premier coup, 46 joueurs mobiles manquent au jalon suivant. Avec les 11 puis les 9 suivants, 66 sur 158 ne sont pas comptés au premier butin. Cela représente 59 % de la baisse totale de 112 joueurs sur mobile.
+
+**La différence entre appareils** — Du premier coup au premier objet, le passage atteint 82,14 % sur mobile et 97,44 % ailleurs. Entre le retour SAFE et l’achat, il atteint 51,11 % et 57,89 %. Le second passage reste difficile sur les deux groupes.
+
+**Lire les chiffres avec prudence** — Le taux global mobile au premier achat vaut 46 / 158, soit 29,11 %. Le 13,61 % sous le tableau est la moyenne affichée par cohorte. La comparaison hors mobile (22 / 49, soit 44,90 %) repose sur la soustraction des effectifs des deux tableaux.
+
+_Source • deux captures Creator Hub fournies par Cantin. Vérifier même expérience, mêmes dates, mêmes filtres hors appareil et segmentation exclusive. Les 49 autres joueurs peuvent utiliser différents appareils. Le petit effectif limite la portée des écarts. Une étape manquante n’établit ni un départ ni sa cause._
+
+## 03 · Vérifier le geste qui manque
+
+
+> Cantin joue sur un profil neuf au tactile. Claude prépare les jalons et examine les résultats. Clément observe la lisibilité à taille réelle. Garder les mêmes réglages économiques sur les deux parcours.
+
+### Quatre essais courts, sans indication orale
+
+| Situation à provoquer | Réponse attendue du guide | Ce que Claude doit distinguer |
+|---|---|---|
+| 1 · Rester loin de la vitre puis la longer | Montrer le verre du bon magasin et le chemin vers sa face accessible. À portée, remplacer le chemin par le geste. | Contrôle disponible, nuit, cible visible, portée atteinte, tentative puis impact accepté. Un contact tactile ne garantit pas une perte de PV. |
+| 2 · Frapper une fois, attendre puis recommencer | Conserver le contour et la jauge. Montrer le geste répété sur la vraie zone active. Masquer l’aide à la casse. | Aucun deuxième essai, deuxième essai refusé, portée perdue ou vitre déjà cassée par un autre joueur. Distinguer l’appui bref du maintien. |
+| 3 · Laisser la vitre casser puis hésiter | Déplacer le repère à travers la brèche. Montrer le vrai délai d’entrée. Si le rideau est fermé, recalculer la cible. | Droit d’entrée, seuil franchi, expiration du délai et vitrine déjà ouverte au premier contact. Le cas assisté reste à part. |
+| 4 · Entrer, passer sous la lampe et ouvrir | Guider vers le couvert. À l’abri, afficher le vrai geste Open. Après l’ouverture, montrer Take si nécessaire. | Lampe bloquante, colis indisponible, maintien interrompu, ouverture finie, objet réellement porté. Le compteur de prises seul ne suffit pas. |
+
+### Choisir une correction selon l’observation
+
+**Peu de joueurs arrivent à portée** — Tester en premier le point de départ, la visibilité de la vitre, le trajet et l’arrivée de nuit. Un plus gros bouton n’aide que les joueurs déjà proches.
+
+**Les tentatives arrivent, les impacts manquent** — Vérifier l’équipement, la zone tactile, les superpositions d’interface et la validation serveur avant de réécrire les textes. Éviter les traces par image et les coordonnées tactiles brutes.
+
+**Les impacts passent, la prise reste basse** — Séparer l’entrée, la lampe et l’ouverture. Faire une correction à la fois. Comparer les résultats à version, temps d’observation et appareil équivalents, avec effectifs visibles.
+
+_Ne modifier ni les statistiques historiques ni l’économie pour ce test. Conserver un seul signal par jalon et résumer les refus par motif. Mesurer aussi la seconde tentative autonome et la fin du tutoriel sans Skip._
+
+## 04 · Où vont les 31 joueurs après la plaque ?
 
 
 > Un joueur peut quitter la plaque avec quelques dollars, gagner de la Speed et devoir immédiatement faire demi-tour pour encaisser le reste. Testons ce détour avant de conclure que le tapis est trop long.
@@ -60,12 +112,12 @@ _Source • capture fournie, axe du 7 au 13 décembre. L’expérience, les filt
 
 **Ne pas conclure trop vite** — Dans la capture, 128 des 130 porteurs atteignent SAFE et les 109 poses atteignent le déverrouillage. Garder la fuite et les 5 s d’antivol pour le premier essai. Traiter les risques de perte sans affaiblir d’emblée le vigile.
 
-## 03 · Le premier braquage
+## 05 · Le premier braquage
 
 
 > Le débutant doit savoir où aller, quel geste faire et ce que ce geste a changé. Le premier défi est d’obtenir un coup volontaire, puis de le faire répéter.
 
-**Recommandation pour Cantin et Clément** — Tester d’abord le départ, l’achat et la pose. Garder les 7 étapes, l’achat de la ventouse et la pose manuelle. Séparer le test de compréhension du changement de valeur du Legendary.
+**Recommandation pour Cantin et Clément** — Tester tout le premier vol au tactile, puis l’achat et la pose. Garder les 7 étapes, l’achat de la ventouse et la pose manuelle. Séparer le test de compréhension du changement de valeur du Legendary.
 
 ### Priorités dans l’ordre de réalisation
 
@@ -82,7 +134,7 @@ _Source • capture fournie, axe du 7 au 13 décembre. L’expérience, les filt
 
 _Estimations de conception au commit 341db1d7, hors création d’assets et validation. Config = valeur ou libellé · petit = quelques heures · moyen = environ un jour · gros = plusieurs jours. Aucun changement appliqué._
 
-## 04 · Enlever les blocages
+## 06 · Enlever les blocages
 
 
 > Activer les protections et les mesures dès le premier lot DEV. Les réglages de durée se choisissent après observation, une variable à la fois.
@@ -102,7 +154,7 @@ _Estimations de conception au commit 341db1d7, hors création d’assets et vali
 
 **Ordre de test** — Construire le premier essai sur profil DEV neuf. Traiter les risques de perte ou de blocage avant d’exposer la variante à un joueur public. Toute modification du cycle, de l’économie ou des contrôles reste à valider.
 
-## 05 · De la vitre au premier gain
+## 07 · De la vitre au premier gain
 
 
 > Le rapport estime 95 secondes sans chronométrage. La cible de 90 secondes pour un deuxième vol arrive donc avant la fin estimée du tuto actuel.
@@ -128,7 +180,7 @@ _Estimations de conception au commit 341db1d7, hors création d’assets et vali
 
 **Limite de la comparaison** — Les guides documentent les gestes. Les repères à 30 et 60 s ci-dessus sont des objectifs Steal a Shop. Aucun chrono comparable de comptes neufs n’a été vérifié chez les concurrents. La zone 2 reste un objectif libre.
 
-## 06 · Un coup, puis un autre
+## 08 · Un coup, puis un autre
 
 
 > « SMASH! » identifie une cible. Pour enseigner la répétition, faire réagir la vitre à chaque coup accepté et montrer immédiatement le geste suivant.
@@ -151,7 +203,7 @@ _Estimations de conception au commit 341db1d7, hors création d’assets et vali
 
 _Schéma tactile indicatif. Les 15 PV de base ne garantissent pas 15 gestes. La régénération, les coups des autres et les coups refusés modifient le total. Afficher l’état serveur de la vitre. Vérifier qu’un débutant lent peut effectivement finir._
 
-## 07 · De la brèche au butin
+## 09 · De la brèche au butin
 
 
 > Une fois à l’intérieur, retirer le compte à rebours. Le novice peut prendre son temps. Le danger et le geste à faire doivent rester distincts.
@@ -174,7 +226,7 @@ _Schéma tactile indicatif. Les 15 PV de base ne garantissent pas 15 gestes. La 
 
 **À trancher dans le code** — Vérifier les déclencheurs de poursuite malgré la jauge neutralisée. Si aucun ne part, garder l’instruction de fuite sans alarme mensongère. Sous la lampe, retirer le blocage visuel dès que l’ouverture est permise.
 
-## 08 · L’objet doit rester reconnaissable
+## 10 · L’objet doit rester reconnaissable
 
 
 > À la ligne SAFE, le nouveau voit son trésor disparaître. Son icône, sa couleur et son nom court doivent rester les mêmes jusqu’à l’encaissement.
@@ -194,7 +246,7 @@ _Schéma tactile indicatif. Les 15 PV de base ne garantissent pas 15 gestes. La 
 
 _Schémas d’intention pour Clément. Les positions et les chiffres sont illustratifs. Respecter l’interface et les contrôles réellement actifs. Aucun déplacement de la caméra après la prise de contrôle._
 
-## 09 · Faire comprendre le premier dollar
+## 11 · Faire comprendre le premier dollar
 
 
 > La plaque verte sert à récupérer l’argent produit. Le tapis augmente la vitesse. La ventouse permet de casser la prochaine vitrine plus vite. Chaque bénéfice doit être visible au moment utile.
@@ -215,7 +267,7 @@ _Schémas d’intention pour Clément. Les positions et les chiffres sont illust
 
 _Si une autre arme admissible est déjà possédée, respecter la règle existante. Si l’encaissement automatique est actif, reconnaître le crédit réel et enseigner la plaque sans y bloquer le joueur._
 
-## 10 · Une cible, un geste, un résultat
+## 12 · Une cible, un geste, un résultat
 
 
 > Conserver l’identité de Steal a Shop. La priorité se lit à la forme, au mouvement et au texte, y compris sans son ou en niveaux de gris.
@@ -245,7 +297,7 @@ _Si une autre arme admissible est déjà possédée, respecter la règle existan
 
 _Les valeurs entre crochets représentent des glyphes à récupérer du jeu. Adapter à la dernière entrée. Ne jamais afficher un bouton supposé. Tester le plus petit écran disponible, l’encoche et les textes longs._
 
-## 11 · Protéger la première victoire
+## 13 · Protéger la première victoire
 
 
 > Le risque majeur de la nuit est de reprendre au joueur un butin qu’il a déjà vu sortir. Ma recommandation privilégie une exception locale, à valider avant développement.
@@ -271,7 +323,7 @@ _Les valeurs entre crochets représentent des glyphes à récupérer du jeu. Ada
 
 _Un raccourci de nuit ne peut s’appliquer qu’à un premier objet de tuto identifié, sans duplication, ni extension au PvP. À défaut de garantie technique, tester cette règle séparément en DEV._
 
-## 12 · Un guide qui suit l’état réel
+## 14 · Un guide qui suit l’état réel
 
 
 > Conserver les identifiants persistés 1 à 14 et les dix événements historiques. Les consignes intermédiaires sont calculées à partir de la situation présente.
@@ -295,7 +347,7 @@ _Un raccourci de nuit ne peut s’appliquer qu’à un premier objet de tuto ide
 
 **Ne pas figer la seconde boucle** — Reprendre les aides seulement si le joueur les demande ou s’il n’a jamais eu l’occasion d’apprendre le geste. La progression vers Pirate Port doit refléter les vrais prérequis. Une arche libre ne prouve pas qu’un braquage est possible.
 
-## 13 · Vérifier l’apprentissage réel
+## 15 · Vérifier l’apprentissage réel
 
 
 > Un bon indicateur de compréhension est le nombre de nouveaux qui repartent, cassent une vitre et sécurisent un deuxième objet de leur propre initiative.
@@ -320,7 +372,7 @@ _Un raccourci de nuit ne peut s’appliquer qu’à un premier objet de tuto ide
 
 _L’entonnoir Roblox peut compter les étapes intermédiaires sautées comme acquises. Distinguer événements directs et jalons imputés. Afficher les effectifs et les départs. Comparer uniquement des cohortes à temps d’observation égal._
 
-## 14 · Le test décisif se fait sans coach
+## 16 · Le test décisif se fait sans coach
 
 
 > Inviter le joueur à essayer le jeu avec une seule phrase. « Joue comme si tu venais de trouver ce jeu sur Roblox. » Observer ses gestes avant de lui demander ce qu’il a compris.
@@ -346,7 +398,7 @@ _L’entonnoir Roblox peut compter les étapes intermédiaires sautées comme ac
 
 **Critère de décision proposé** — Un blocage sans issue ou un objet perdu par le guide interdit de valider le lot. Si deux novices bloquent au même geste, le retravailler avant d’ajouter des consignes ailleurs. Un petit panel sert à trouver les défauts, pas à annoncer un taux de rétention.
 
-## 15 · Le premier lot à confier à Claude
+## 17 · Le premier lot à confier à Claude
 
 
 > Référence de travail • rapport fourni sur le DEV, commit 341db1d7. Les comportements réels de la version publiée et les durées restent à confirmer. Les propositions de ce document sont à tester.
@@ -355,7 +407,7 @@ _L’entonnoir Roblox peut compter les étapes intermédiaires sautées comme ac
 
 **Mission** — Relis le code actuel et compare-le au rapport. En DEV, prépare une première variante qui rend la frappe répétée, l’entrée, la pose et le premier achat compréhensibles sur téléphone et PC. Conserve les sept étapes, les identifiants, la validation serveur, le geste manuel de pose, l’achat de la ventouse et l’absence de Skip.
 
-**Premier lot** — Traite les priorités 1 à 8. Instrumente aussi tout le passage entre encaissement et achat. Distingue coups tentés et acceptés, entrée assistée et casse personnelle. Compare les mêmes profils avant et après. Prépare les variantes de nuit, du Legendary et du tapis séparément pour arbitrage.
+**Premier lot** — Traite les priorités 1 à 8 et teste tout le parcours mobile jusqu’à la prise du butin (pages 2 et 3). Instrumente aussi tout le passage entre encaissement et achat. Distingue coups tentés et acceptés, entrée assistée et casse personnelle. Compare les mêmes profils avant et après. Prépare les variantes de nuit, du Legendary et du tapis séparément pour arbitrage.
 
 **Livraison** — Fournis à Clément les cibles et états nécessaires, ajoute des tests de régression et prépare un Play court pour Cantin. Signale les écarts entre le code et cette proposition. Aucun changement de PROD, d’achat réel ou de données de joueurs.
 
@@ -383,4 +435,4 @@ _L’entonnoir Roblox peut compter les étapes intermédiaires sautées comme ac
 
 - [7 · Roblox Creator Hub · Événements personnalisés](https://create.roblox.com/docs/production/analytics/custom-events)
 
-_Sans Play ni vidéo, la taille réelle, le cadrage, le ressenti et les causes des départs restent inconnus. Mesurer d’abord l’accès au premier impact, le trajet de la plaque à l’achat et la pose. Confirmer la version et les filtres de la capture._
+_Sans Play ni vidéo, la taille réelle, le cadrage, le ressenti et les causes des départs restent inconnus. Mesurer d’abord le premier vol, le trajet de la plaque à l’achat et la pose. Confirmer les filtres des deux captures._
