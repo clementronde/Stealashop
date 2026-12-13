@@ -63,6 +63,39 @@ local ZONE7: boolean = (function(): boolean
 	return false
 end)()
 
+-- Zone 2 facile (Cantin, 14/12 : « tu réduis la difficulté de la zone 2, juste la zone 2 […] après le tuto, elle peut direct
+-- aller à la zone 2 » ; Features.Zone2Easy / Zone2EasyDev, lu au chargement : pris au prochain serveur). Allumé, avec la
+-- table 2 de l'économie, la zone 2 demande ce que le nouveau a en sortant du tuto, plus que la zone 1 sur chaque chiffre :
+--   SpeedRequired = Economy.Zone1SpeedRequired (60 : ce que donnent les 10 s de tapis du tuto, déjà le minimum du vigile
+--                   de la zone 1, Config/Chase) au lieu de 15K ;
+--   AdvisedDamage = puissance de la ventouse (Plunger, l'arme achetée au tuto v3, Config/Tutorial.V3.ToolToBuy ; arme de
+--                   la zone 1, sans multiplicateur d'aura) : 2 au lieu de 10 (Wrench × Spark) ;
+--   WindowHP      = la règle commune (Balance.WindowHP) sur ces 2 dégâts : 54 au lieu de 272, cassée en 6,5 s à la ventouse ;
+--   AdvisedSpeed, GuardSpeed, PanelCarrySpeed : la règle commune sur la Speed 60 (vigile de jour 15,8 à l'échelle 1 au
+--                   lieu de 20,8 ; marche au panneau 16,5 au lieu de 22) : au panneau, la poursuite reste celle de toutes
+--                   les zones (le vigile tient son écart), pour un joueur qui sort du tuto.
+-- Kit, revenus, raretés, prix, table de l'économie (conversion des profils) et zones 1, 3 à 7 : inchangés. Le Kit reste
+-- { Wrench, Spark } : Config/AuraMerge y lit l'aura de la zone 2 (puissance ×2 des armes de la zone 2). Coupé, sans la
+-- ventouse (Features.WeaponsV2) ou avec la table 1 : la zone 2 d'avant, exactement.
+local ZONE2_EASY_TOOL = "Plunger"
+local ZONE2_EASY: boolean = (function(): boolean
+	local function optional(name: string): any
+		local found, module = pcall(function(): any
+			return script.Parent:FindFirstChild(name)
+		end)
+		if found and module ~= nil then
+			local ok, result = pcall(require, module :: any)
+			if ok and type(result) == "table" then
+				return result
+			end
+		end
+		return {}
+	end
+	local features, env = optional("Features"), optional("GameEnv")
+	local on = features.Zone2Easy == true or (features.Zone2EasyDev == true and env.IsDevLike == true)
+	return on and ECO ~= nil and type(ECO.Zone1SpeedRequired) == "number" and Tools.ById[ZONE2_EASY_TOOL] ~= nil
+end)()
+
 export type Zone = {
 	Index: number,
 	Theme: string, -- nom affiché de la zone, en anglais (catalogue 10.5, liaison L-036)
@@ -250,6 +283,10 @@ if ECO ~= nil then
 		base.SpeedRequired = speedRequired
 	end
 end
+-- Zone 2 facile (voir ZONE2_EASY plus haut) : la Speed du tuto, avant le calcul de la marche et du vigile.
+if ZONE2_EASY then
+	List[2].SpeedRequired = ECO.Zone1SpeedRequired
+end
 
 local Zones: { Zone } = {}
 for index, base in List do
@@ -263,6 +300,9 @@ for index, base in List do
 		auraMultiplier = aura.Multiplier
 	end
 	local damage = tool.Power * auraMultiplier
+	if ZONE2_EASY and index == 2 then
+		damage = Tools.ById[ZONE2_EASY_TOOL].Power -- la ventouse du tuto (voir ZONE2_EASY)
+	end
 	local walk = walkFor(base.SpeedRequired)
 	Zones[index] = {
 		Index = base.Index,
