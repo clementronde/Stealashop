@@ -2945,6 +2945,18 @@ local Features = {
 	RewardIncomeNoTemp = false,
 	-- Décision n° 4 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	RewardIncomeNoTempDev = true,
+	-- Décision de Cantin du 14/12 (« la 4, oui, tu corriges » ; audit 13/12 n° 10, suite) : un objet porté n'est plus jamais
+	-- perdu à cause d'un inventaire plein. (1) Prise refusée, inventaire plein (DisplayService.HasInventoryRoom), au début
+	-- comme à la fin du maintien : objet sorti sur un rayon PNJ ou d'événement (GrabItem : camion, fourgon, Fortune Tower) et
+	-- objet au sol (GrabDropped : coup de batte, capture, voleur frappé, pluie d'objets ; sauf le propriétaire qui reprend
+	-- son objet volé) ; « Your inventory is full: display or sell an item first. », au plus un par 3 s ; l'objet reste où il
+	-- était (le vol chez un joueur refusait déjà). (2) Inventaire rempli pendant le portage : l'objet est rangé quand même à
+	-- l'arrivée (UnboxService.stowItem) ou au dépôt chez soi (PvPService), au-delà de Balance.Display.InventoryMax ; le
+	-- plafond bloque toujours les prises suivantes. Lu à chaque prise et chaque arrivée. Éteint en PROD (décision C2) ;
+	-- false = comme avant (objet rendu à son rayon ou à sa victime à l'arrivée).
+	CarryNeverLost = false,
+	-- Décision du 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	CarryNeverLostDev = true,
 }
 
 export type Features = typeof(Features)

@@ -1301,6 +1301,67 @@ function CarryService.OnDropExpired(listener: DropExpiredListener): () -> ()
 	return subscribe(dropExpiredListeners, listener)
 end
 
+-- Décision de Cantin du 14/12 (Features.CarryNeverLost / …Dev) : un objet porté n'est jamais perdu à cause d'un inventaire
+-- plein. Sur la table du module (plafond de 200 registres), pour les prises de StoreHeistService (GrabItem) et de
+-- BatService (GrabDropped) ; UnboxService (arrivée en zone safe) et PvPService (dépôt) lisent l'interrupteur eux-mêmes.
+--   CarryService.NeverLost.On() -> boolean          interrupteur en vigueur (LiveFeatures.On, lu à chaque appel)
+--   CarryService.NeverLost.Refuse(player) -> boolean
+--       true : allumé et inventaire plein (DisplayService.HasInventoryRoom = false) : la prise est refusée, Notify
+--       Message au plus un par NoticeInterval s. false : rien à dire (coupé, place libre, DisplayService absent d'un
+--       faux arbre de banc ou contrôle en erreur : prise permise, comme avant). Sans yield. DisplayService et Net chargés
+--       au premier appel (pas de require croisé au chargement).
+CarryService.NeverLost = (function(): any
+	local okLive, live = pcall(function(): any
+		return require(Shared.LiveFeatures)
+	end)
+	local display: any = nil
+	local notifyRemote: any = nil
+	local tried = false
+	local guard = {
+		Message = "Your inventory is full: display or sell an item first.", -- celui du rangement refusé (UnboxService, InventoryService)
+		NoticeInterval = 3, -- comme StoreHeistService.FullGuard : un seul message pour le début et la fin du maintien
+		Notice = setmetatable({}, { __mode = "k" }) :: any, -- [Player] = os.clock du dernier message
+	}
+	function guard.On(): boolean
+		return okLive and type(live) == "table" and live.On("CarryNeverLost") == true
+	end
+	function guard.Refuse(player: Player): boolean
+		if not guard.On() then
+			return false
+		end
+		if not tried then
+			tried = true
+			local module = script.Parent:FindFirstChild("DisplayService")
+			if module and module:IsA("ModuleScript") then
+				local ok, result = pcall(require, module)
+				if ok and type(result) == "table" and type(result.HasInventoryRoom) == "function" then
+					display = result
+				end
+			end
+			local okNet, net = pcall(function(): any
+				return (require(Shared.Net.Net) :: any).Server.Notify
+			end)
+			notifyRemote = if okNet then net else nil
+		end
+		if display == nil then
+			return false
+		end
+		local ok, room = pcall(display.HasInventoryRoom, player)
+		if not ok or room ~= false then
+			return false
+		end
+		local t = os.clock()
+		if notifyRemote ~= nil and t - (guard.Notice[player] or -math.huge) >= guard.NoticeInterval then
+			guard.Notice[player] = t
+			pcall(function()
+				notifyRemote:Fire(player, guard.Message, "Warning")
+			end)
+		end
+		return true
+	end
+	return guard
+end)()
+
 function CarryService.Init()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		finish(player, "Failed", "Left")
