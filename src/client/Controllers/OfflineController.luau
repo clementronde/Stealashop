@@ -54,6 +54,53 @@ local function loadingDone(): boolean
 end
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
 
+-- L-881 point 6 (Features.RewardsUnboxTidy / RewardsUnboxTidyDev, lu à chaque vérification) : pendant une scène (masque
+-- de HudMask qui cache l'écran : ouverture d'un colis, poursuite, capture ; ou caméra tenue par une scène, retour de la
+-- caméra compris), l'écran n'est ni ouvert ni compté fermé : il attend la fin. Avant : rouvert sous le masque (Enabled
+-- gardé « allumé » par HudMask), il revenait à l'écran au Pop, sur la fin de l'ouverture. Modules absents (bancs) : coupé.
+local tidyOn: () -> boolean = (function(): () -> boolean
+	local config = Shared:FindFirstChild("Config")
+	local function load(name: string): any
+		local module = if config ~= nil then config:FindFirstChild(name) else nil
+		if module == nil or not module:IsA("ModuleScript") then
+			return nil
+		end
+		local ok, result = pcall(require, module)
+		return if ok and type(result) == "table" then result else nil
+	end
+	local features, ids = load("Features"), load("ProductIds")
+	local isDev = ids ~= nil and ids.IsDev == true
+	return function(): boolean
+		return features ~= nil and (features.RewardsUnboxTidy == true or (features.RewardsUnboxTidyDev == true and isDev))
+	end
+end)()
+local hudMask: any = (function(): any
+	local ui = script.Parent:FindFirstChild("UI")
+	local module = if ui then ui:FindFirstChild("HudMask") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module)
+	return if ok and type(result) == "table" then result else nil
+end)()
+
+local function inScene(gui: ScreenGui): boolean
+	local mask: any = hudMask
+	if mask ~= nil then
+		local okMask, masked = pcall(function(): boolean
+			return mask.IsMasked(gui) == true
+		end)
+		if okMask and masked == true then
+			return true
+		end
+	end
+	local ok, scripted = pcall(function(): boolean
+		local camera = workspace.CurrentCamera
+		return camera ~= nil and camera.CameraType == Enum.CameraType.Scriptable
+	end)
+	return ok and scripted == true
+end
+
 -- Ce que ce contrôleur utilise de NotifyController.
 type NotifyApi = { Show: (message: string, kind: string?) -> () }
 
@@ -277,6 +324,9 @@ local function check()
 			fallback()
 		end
 		return
+	end
+	if tidyOn() and inScene(current.gui) then
+		return -- L-881 point 6 : la scène finit d'abord
 	end
 	if isOpen and not current.gui.Enabled then
 		isOpen = false -- éteint par ailleurs
