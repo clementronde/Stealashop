@@ -592,7 +592,7 @@ local Tutorial = {
 		ArrowTop = 0.236,
 		ArrowInside = 0.08,
 		ArrowArrive = 6,
-		ArrowRedImage = "",
+		ArrowRedImage = "rbxassetid://101161860039872", -- UI_Tuto_ArrowRed publiée par Clément (L-893, 13/12 soir)
 		-- Ligne au sol (v5.1, c) : l'image de FX_Tutorial_Arrow (le chevron jaune B, pointe vers le haut), en UI au-dessus du
 		-- voile, du pied du joueur à la cible : une marque toutes les PathStep (46 px), PathCount au plus, la dernière à
 		-- PathEndGap (8 px) de la cible ; largeur PathNear (40 px) près du joueur, PathFar (27 px) près de la cible ; hauteur
