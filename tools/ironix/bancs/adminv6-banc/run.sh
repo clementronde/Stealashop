@@ -2,6 +2,11 @@
 # Banc adminv6 (L-892 points 2 et 7, Clément 13/12 ; L-880 point 2, L-857) : panneau Admin v6.
 #   P. Vrai module client Admin/PanelV5 sur un faux arbre d'UI : boutons THIS SERVER / ALL SERVERS d'ABUSE et THEMES posés dans
 #      la ligne vide ScopeRow de la maquette (Features.AdminScopeRows / …Dev) ; coupé = la ligne grise d'avant.
+#   L, J, O. Onglet LOG (AdminLogTab) : AdminPanelService (refus, bornes, journal AdminLog_v1 en PROD), vrai AdminService (lignes
+#      gardées), module client Admin/PanelV6 (repli gris, filtres). M : onglet MAIL (AdminMailTab, Feedback_v1, 7 jours, Studio).
+#   R, S. Préréglages d'ABUSE (AdminAbusePresets) : client (lignes remplies, LAUNCH d'avant) et vrai AdminAbuseService (refus).
+#   W. Onglet SWITCHES (AdminSwitchesTab) : vrais AdminPanelService et AdminSwitchesService sur plusieurs faux serveurs.
+# Passe coupée : coupe.sh (adminv5 et l880 sur une copie de src, interrupteurs v6 à false).
 # Chaque partie s'ajoute quand son interrupteur existe (sinon : non lancée, rien n'est compté).
 # Usage : bash run.sh [racine du dépôt]      VERBOSE=1 : lignes ok
 set -u
