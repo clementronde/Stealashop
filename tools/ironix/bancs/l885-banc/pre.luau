@@ -23,8 +23,18 @@ end
 for _, name in { "RobuxShop", "RobuxCrate", "ServerLuck", "LuckModelV2", "ChanceDetailsView" } do
 	turnOn(name)
 end
+-- Depuis T-819 (Cantin 14/12) ChanceDropScreen est allumé dans le dépôt : "on"/"clement" l'allument (déjà vrai : rien à
+-- changer), "off" coupe X ET XDev (un remplacement introuvable arrête le banc).
+local function turnOff(name)
+	if string.find(SOURCES[FEATURES], "\n\t" .. name .. " = false,", 1, true) == nil then
+		replaceIn(FEATURES, "\n\t" .. name .. " = true,", "\n\t" .. name .. " = false,")
+	end
+end
 if VARIANTE == "on" or VARIANTE == "clement" then
-	replaceIn(FEATURES, "\n\tChanceDropScreen = false,", "\n\tChanceDropScreen = true,")
+	turnOn("ChanceDropScreen")
+else
+	turnOff("ChanceDropScreen")
+	turnOff("ChanceDropScreenDev")
 end
 
 -- Faux Net du client (comme l617 : pas de serveur ni de dossier Remotes).

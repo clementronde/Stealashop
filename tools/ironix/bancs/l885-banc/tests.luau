@@ -142,7 +142,7 @@ end
 
 ---------------------------------------------------------------- A interrupteurs
 section("A interrupteurs")
-check(REPO_SWITCHES.ChanceDropScreen == "false" and REPO_SWITCHES.ChanceDropScreenDev == "true", `dépôt : ChanceDropScreen false en PROD, true en DEV ({REPO_SWITCHES.ChanceDropScreen}, {REPO_SWITCHES.ChanceDropScreenDev})`)
+check(REPO_SWITCHES.ChanceDropScreen == "true" and REPO_SWITCHES.ChanceDropScreenDev == "true", `dépôt : ChanceDropScreen true en PROD et en DEV (T-819 passé) ({REPO_SWITCHES.ChanceDropScreen}, {REPO_SWITCHES.ChanceDropScreenDev})`)
 check(Monetization.ChanceDrop == ON, `Monetization.ChanceDrop = {tostring(ON)}`)
 
 ---------------------------------------------------------------- B arrondi (ChanceDetails.Texts), littéraux
