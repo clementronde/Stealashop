@@ -181,7 +181,7 @@ end
 
 -- Repli construit par le code : disque à dégradé, anneau sombre, « ×N » en bas à droite. 12/12 (BubblesPaid) : price
 -- (bulle payante) = couleurs dorées, liseré doré plus épais et « R$ N » au-dessus du disque.
-local function buildFallback(multiplier: number, size: number, shine: boolean, price: number?): BillboardGui
+local function buildFallback(multiplier: number, size: number, shine: boolean, price: number?, showPrice: boolean): BillboardGui
 	local gui = Instance.new("BillboardGui")
 	gui.Name = if price ~= nil then SPEC.PaidTemplate else SPEC.Template
 	-- De la place autour du disque pour le « ×N » qui déborde et pour le gonflement.
@@ -242,6 +242,8 @@ local function buildFallback(multiplier: number, size: number, shine: boolean, p
 		gradient.Color = ColorSequence.new(FALLBACK.ShineTop, FALLBACK.ShineBottom)
 		ring.Color = FALLBACK.PaidStroke
 		ring.Thickness = math.max(3, size * FALLBACK.PaidStrokeFraction)
+	end
+	if price ~= nil and showPrice then
 		local priceHeight = math.max(14, math.floor(size * FALLBACK.PriceFraction))
 		local tag = Instance.new("TextLabel")
 		tag.Name = PRICE_NAME
@@ -442,6 +444,9 @@ local function onSpawn(id: string, multiplier: number, lifetime: number, price: 
 	end
 	-- 12/12 (BubblesPaid) : prix envoyé par le serveur = bulle payante (son modèle à elle, ou le repli doré).
 	local paidPrice: number? = if type(price) == "number" and price > 0 then price else nil
+	-- L-861 (Features.RobuxTierCards / RobuxTierCardsDev, lu à chaque bulle) : la bulle payante n'affiche plus son prix (le
+	-- ×N reste ; le clic ouvre toujours la fenêtre d'achat de Roblox par le serveur). Coupé : le prix comme avant.
+	local showPrice = not LiveFeatures.On("RobuxTierCards")
 	local size = diameter()
 	local shine = multiplier >= SPEC.ShineFrom
 	local model = template(if paidPrice ~= nil then SPEC.PaidTemplate else SPEC.Template)
@@ -458,10 +463,21 @@ local function onSpawn(id: string, multiplier: number, lifetime: number, price: 
 		end
 		local priceLabel = if paidPrice ~= nil then gui:FindFirstChild(PRICE_NAME, true) else nil
 		if priceLabel and priceLabel:IsA("TextLabel") then
-			priceLabel.Text = string.format(SPEC.PriceText, paidPrice :: number)
+			if showPrice then
+				priceLabel.Text = string.format(SPEC.PriceText, paidPrice :: number)
+			else
+				-- L-861 : ni le prix ni son cadre (le parent de PriceLabel s'il n'est pas le bouton : pastille et icône Robux),
+				-- sur cette copie seulement ; le modèle de Clément n'est pas touché.
+				local holder = priceLabel.Parent
+				if holder and holder ~= gui:FindFirstChild(BUTTON_NAME, true) and holder:IsA("GuiObject") then
+					(holder :: GuiObject).Visible = false
+				else
+					priceLabel.Visible = false
+				end
+			end
 		end
 	else
-		gui = buildFallback(multiplier, size, shine, paidPrice)
+		gui = buildFallback(multiplier, size, shine, paidPrice, showPrice)
 	end
 	local button = gui:FindFirstChild(BUTTON_NAME, true) :: GuiButton
 	button.Active = true
