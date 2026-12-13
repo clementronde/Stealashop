@@ -265,7 +265,7 @@ local function cloneButton(src, name, parent, chars, iconDecal, x, y, w, h, pare
 	local icon = b:FindFirstChild("Icon", true)
 	if icon and icon:IsA("ImageLabel") then
 		if iconDecal then
-			icon.Image = decalImage(iconDecal)
+			icon.Image = decalImage(iconDecal) or "" -- 13/12 : UI_Icon_Gift absent d'Assets/Icons
 		else
 			icon.Visible = false
 		end
@@ -298,7 +298,7 @@ if selected then
 end
 local tabIcon = giftTab:FindFirstChild("TabIcon")
 if tabIcon and tabIcon:IsA("ImageLabel") then
-	tabIcon.Image = decalImage("UI_Icon_Gift")
+	tabIcon.Image = decalImage("UI_Icon_Gift") or ""
 end
 local tabLabel = giftTab:FindFirstChild("TabLabel")
 if tabLabel and tabLabel:IsA("TextLabel") then
@@ -360,8 +360,15 @@ local function cardStatus(c, name, chars, x, y, w, h, cw, ch)
 end
 -- v6 : JOIN (le groupe, seule étape qui débloque) est le VERT validé (RobuxShopButton) ; LIKE et FAVORITE restent le bleu validé (IndexButton).
 local function cardButton(c, name, chars, x, y, w, cw, ch, src)
-	local b = cloneButton(src or blueSrc, name, c, chars, nil, x * K, y * K, w * K, 47 * K, cw * K, ch * K)
+	-- 13/12 (Clément) : « tout vert les boutons, pas de différence de couleur, le texte des boutons sur une ligne »
+	local b = cloneButton(src or greenSrc or blueSrc, name, c, chars, nil, x * K, y * K, w * K, 47 * K, cw * K, ch * K)
 	b.ZIndex = 6
+	for _, d in b:GetDescendants() do
+		if d:IsA("TextLabel") or d:IsA("TextButton") then
+			d.TextWrapped = false
+			d.TextScaled = true
+		end
+	end
 	return b
 end
 
@@ -379,7 +386,11 @@ end
 -- Libellé SOUS l'élément (y 99, 30 de haut ; le bouton commence en y 130).
 local function equalCard(name, x, topColor, bottomColor, titleChars, decalName)
 	local c = card(name, x, 8, CW, CH, topColor, bottomColor)
-	text("Title", c, titleChars, 4 * K, 99 * K, 92 * K, 30 * K, { max = 24, stroke = 0.11, z = 6 }, CW * K, CH * K)
+	local title = text("Title", c, titleChars, 4 * K, 99 * K, 92 * K, 30 * K, { max = 24, stroke = 0.11, z = 6 }, CW * K, CH * K)
+	if title then
+		title.TextWrapped = false -- 13/12 : une seule ligne
+		title.TextScaled = true
+	end
 	howToShot(c, decalName)
 	return c
 end
@@ -407,7 +418,7 @@ cardCheck(favorite, CW, CH)
 local group = equalCard("GroupCard", 374, Color3.fromRGB(213, 139, 242), Color3.fromRGB(116, 36, 176), "Join group", "UI_HowTo_JoinGroup")
 local groupName = text("GroupName", group, "ROUNDSTONE STUDIO", 4 * K, 100 * K, 92 * K, 16 * K, { max = 30, stroke = 0.1, z = 6 }, CW * K, CH * K)
 groupName.Visible = false -- v7 : le nom du groupe est dans la capture ; le code peut l'écrire, il reste caché
-hiddenIcon(group, "GroupIcon", decalImage("UI_Icon_Invite"))
+hiddenIcon(group, "GroupIcon", decalImage("UI_Icon_Invite") or "")
 cardButton(group, "JoinButton", "JOIN", 6, 130, 88, CW, CH, greenSrc)
 cardStatus(group, "JoinedLabel", "JOINED!", 6, 142, 88, 24, CW, CH)
 cardCheck(group, CW, CH)

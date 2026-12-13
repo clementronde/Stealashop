@@ -285,7 +285,7 @@ local template4 = list:FindFirstChild("Preview_4")
 local clipSource = template4 and template4:FindFirstChild("RaysClip")
 
 -- 1 à 5 : les 7 cases ------------------------------------------------------------------------------------------------
-list.CanvasSize = UDim2.fromScale(1, 1)
+list.CanvasSize = UDim2.fromScale(0.94, 0.6995) -- 13/12 (exécutant) : (1, 1) coupait la 2e rangée et la case 1 HOUR
 list.Position = LIST_POS
 list.Size = LIST_SIZE
 local pad = list:FindFirstChildOfClass("UIPadding")
