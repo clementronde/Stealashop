@@ -3112,6 +3112,13 @@ local Features = {
 	DecorNoCollide = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	DecorNoCollideDev = true,
+	-- Cantin 14/12 (« tu fais tout ce qu'il a dit », doc de l'autre IA sur le tuto, sections 01, 12, 13) : mesures du tuto (Services/
+	-- TutorialTelemetry : événements TutoAction et TutoDelay, jalons directs, délais en tranches ; rien d'autre ne change). Appelé
+	-- par le tuto ; coupé = rien envoyé, rien suivi. Lu à chaque appel. Éteint en PROD (décision C2 : allumé après un test et
+	-- l'accord de Cantin) ; false = comme avant.
+	TutorialTelemetry = false,
+	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TutorialTelemetryDev = true,
 }
 
 export type Features = typeof(Features)

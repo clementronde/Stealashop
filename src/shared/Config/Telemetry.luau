@@ -132,6 +132,11 @@ local Events: { [string]: string } = {
 	-- jeu cumulé (s) ; champs Tool (Id), Zone (plus haute zone atteinte, ZonesReached ; 0 : jamais entré dans le couloir),
 	-- Rebirths. Un outil ne s'achète qu'une fois par vie de renaissance (ShopService refuse un outil possédé).
 	ToolBought = "ToolBought",
+	-- Cantin 14/12 (Features.TutorialTelemetry / TutorialTelemetryDev, Services/TutorialTelemetry) : mesures du tuto. TutoAction :
+	-- un jalon ou un geste (valeur 1 ; champs Action, Variant, Route). TutoDelay : un délai (valeur = secondes ; champs Action,
+	-- Bucket = tranche de durée, Route). Détail et calculs dans l'en-tête du module.
+	TutoAction = "TutoAction",
+	TutoDelay = "TutoDelay",
 	-- 11/12 (Features.PromiseFixes / PromiseFixesDev, Shared/PromiseFixes) : don d'un achat Robux réussi (MonetizationService :
 	-- reçu neuf ou don à refaire), à comparer aux ventes de Roblox ; valeur = Robux (CurrencySpent du reçu, sinon le prix de
 	-- Config/Monetization) ; champs Product (clé de l'offre), Price (même nombre).
