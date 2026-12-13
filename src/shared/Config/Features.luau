@@ -2904,6 +2904,31 @@ local Features = {
 	VehicleBoxZoneRarity = false,
 	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	VehicleBoxZoneRarityDev = true,
+	-- Audit du 13/12 (achats, I2 ; « fais tout » de Cantin) : la fenêtre d'achat ×2, ×4 ou ×8 Server Luck ouverte par le
+	-- serveur (remote PromptServerLuck, MonetizationService onPromptServerLuck) ne l'est que si la règle Roblox des objets
+	-- payants au hasard, lue par le serveur (PolicyService, PaidRandomPolicy), dit « allowed » : jamais pour un compte
+	-- restreint ou dont la règle est encore illisible (même règle que les reçus, les tours de roue et la carte du client).
+	-- L'escalier L-731 passe d'abord (son message est inchangé). Lu à chaque demande (pris au prochain serveur). Éteint en
+	-- PROD (décision C2) ; false = fenêtre ouverte sans lire la règle, comme avant.
+	ServerLuckPolicyServer = false,
+	-- Audit du 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ServerLuckPolicyServerDev = true,
+	-- Audit du 13/12 (achats, I1 ; « fais tout » de Cantin) : dans le don d'un pack d'argent, du pack de départ et d'une
+	-- Server Luck (MonetizationService grantCashPack, grantStarterPack, grantServerLuck), l'effet qui ne se refait pas
+	-- (argent, tranche de chance) est le dernier pas qui peut lever une erreur : l'outil du pack de départ (sans double) avant,
+	-- boost, télémétrie, publication et annonce après, protégés. Une erreur là n'est qu'un avertissement : le don ne passe
+	-- plus en PendingGrants pour être redonné en entier (argent ou chance en double). Lu à chaque don (pris au prochain
+	-- serveur). Éteint en PROD (décision C2) ; false = l'ordre d'avant, comme avant.
+	GrantEffectLast = false,
+	-- Audit du 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GrantEffectLastDev = true,
+	-- Audit du 13/12 (achats, M1 ; « fais tout » de Cantin) : le message « +X Speed added! » d'un pack de Speed
+	-- (MonetizationService.SpeedPacks.grant) montre la Speed affichée, × le trail équipé (StatsService.GetTrailMultiplier),
+	-- comme la carte de la boutique (RobuxShopController : SpeedPackGain × TrailMultiplier) ; la Speed donnée ne change pas.
+	-- Lu à chaque don (pris au prochain serveur). Éteint en PROD (décision C2) ; false = montant brut, comme avant.
+	SpeedPackMessageFix = false,
+	-- Audit du 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	SpeedPackMessageFixDev = true,
 }
 
 export type Features = typeof(Features)
