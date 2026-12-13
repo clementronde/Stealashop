@@ -85,6 +85,8 @@ export type Context = {
 	doorDistance: number?,
 	-- L-883 : copies de FX_Tutorial_Chevrons posées au sol et à l'écran (TutorialController) ; Steps n'en est que le repli.
 	chevrons: number?,
+	-- L-893 (Features.TutorialV4Marks) : les marques en plus de la flèche de bord (coins, Steps) ; faux : aucune.
+	marks: boolean?,
 	-- Aide graduée (section 14 V2, AidStep) : 1 = démontrer le geste ; revalidate : la cible pulse (revalidée).
 	aid: number?,
 	revalidate: boolean?,
@@ -516,7 +518,7 @@ local function buyGuide(ctx: Context): Guide
 	local cash = ctx.cash or ctx.have or 0
 	local fallback = displayGuide(ctx) -- rien d'exposé : le guidage de l'étape 5 (TutorialStep7Guide)
 	if fallback then
-		return withGoal(fallback, ctx)
+		return fallback -- L-893 : la carte de l'arme seulement avec COLLECT MORE CASH (D2)
 	end
 	if ctx.hint == "CollectCash" then
 		local ready = ctx.padReady or 0
@@ -536,21 +538,22 @@ local function buyGuide(ctx: Context): Guide
 		g.Sub = TutorialV4.Fill(SUBS.Money, { have = money(cash), need = money(price) })
 		return withGoal(g, ctx)
 	end
+	-- L-893 : la carte de l'arme (BB_TutorialGoal) seulement avec COLLECT MORE CASH (D2), jamais ailleurs.
 	if ctx.shopOpen then
 		local g = guide("BuyTool", { tool = tool })
 		g.Gui = "Buy"
 		g.Gesture = nil
-		return withGoal(g, ctx)
+		return g
 	end
 	if ctx.promptShown == "Shop" then
 		local g = guide("OpenShop")
 		g.Gesture = promptGesture(ctx, false)
 		g.Demo = demoFor(ctx.input, false)
-		return withGoal(g, ctx)
+		return g
 	end
 	local g = guide("GoToToolShop", { shop = V4.ShopName })
 	g.Demo = "Steps"
-	return withGoal(g, ctx)
+	return g
 end
 
 -- La consigne unique (sections 06 à 12), avant l'aide graduée.
@@ -601,7 +604,7 @@ local function resolve(ctx: Context): Guide
 		idle.Corners = true
 		return idle
 	elseif step == 6 then
-		return withGoal(trainGuide(ctx), ctx)
+		return trainGuide(ctx) -- L-893 : jamais la ventouse au-dessus du tapis (la carte : COLLECT MORE CASH seulement)
 	elseif step == 7 then
 		return buyGuide(ctx)
 	end
@@ -610,6 +613,20 @@ local function resolve(ctx: Context): Guide
 	none.Text = ""
 	none.Gestures = false
 	return none
+end
+
+-- L-893 (Features.TutorialV4Marks éteint) : une seule flèche (celle du bord, tant que la cible n'est pas à l'écran) : ni coins
+-- sur la cible, ni Steps (le repli à l'écran des chevrons au sol, éteints eux aussi).
+local function unmarked(g: Guide, ctx: Context): Guide
+	if ctx.marks then
+		return g
+	end
+	g.Corners = false
+	g.Pulse = false
+	if g.Demo == "Steps" then
+		g.Demo = nil
+	end
+	return g
 end
 
 -- Consignes où le geste est de marcher (l'aide montre des pas) ; les autres : appui, clic (main, curseur).
@@ -625,7 +642,7 @@ local WALK: { [string]: boolean } = {
 function TutorialV4.Resolve(ctx: Context): Guide
 	local g = resolve(ctx)
 	if not g.Gestures or g.Text == "" then
-		return g
+		return unmarked(g, ctx)
 	end
 	if (ctx.aid or 0) >= 1 and g.Demo == nil and g.Gui ~= "Buy" then
 		g.Demo = if WALK[g.Key] then "Steps" else demoFor(ctx.input, false)
@@ -638,7 +655,7 @@ function TutorialV4.Resolve(ctx: Context): Guide
 	if g.Demo == "Steps" and (ctx.chevrons or 0) > 0 then
 		g.Demo = nil
 	end
-	return g
+	return unmarked(g, ctx)
 end
 
 ------------------------------------------------------------------------------

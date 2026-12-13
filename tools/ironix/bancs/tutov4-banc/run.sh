@@ -67,7 +67,7 @@ run_one() { # $1 = étiquette, $2 = fichier assemblé, $3 = motif de la ligne de
 {
 	if [ "${VERBOSE:-}" = "1" ]; then echo "VERBOSE = true"; else echo "VERBOSE = false"; fi
 	echo "SOURCES = {}"
-	for f in $(cd "$SRC" && find shared -name '*.luau' | sort) server/Services/TutorialService.luau client/Controllers/TutorialController.luau client/Controllers/TutorialGuideController.luau client/Controllers/TutorialV4Controller.luau; do
+	for f in $(cd "$SRC" && find shared -name '*.luau' | sort) server/Services/TutorialService.luau client/Controllers/TutorialController.luau client/Controllers/TutorialGuideController.luau client/Controllers/TutorialV4Controller.luau client/Controllers/WeaponShopController.luau; do
 		printf 'SOURCES["%s"] = [==========[\n' "$f"
 		tr -d '\r' < "$SRC/$f"
 		printf '\n]==========]\n'

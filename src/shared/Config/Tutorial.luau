@@ -597,6 +597,15 @@ local Tutorial = {
 		-- L-883 (4), E : à ShopNear studs au plus du seuil de sa porte, la consigne s'efface (« près ») ; l'enseigne BB_YourShop et
 		-- les chevrons restent. V0 (polish de ChatGPT, « environ 8 studs »).
 		ShopNear = 8,
+		-- L-893 (Clément 13/12 au soir, décision de Cantin du 14/12 : « mets le voile sombre de Clément ») : sans
+		-- Features.TutorialV4Marks, le cadre de UI_TutorialFocus (voile sur tout l'écran, rectangle sobre qui ne respire pas)
+		-- se pose sur la cible du monde de V2.World, et en plus sur celles-ci (règle de V2.World ; Name : la pièce de ce nom
+		-- près du point visé) : la vitrine des étapes 1 et 2, le comptoir de la boutique d'armes à l'étape 7.
+		World = {
+			Step1 = { Name = "Window", KeepNear = true },
+			Step2 = { Name = "Window", KeepNear = true },
+			Step7 = { Tag = "WeaponShop" },
+		} :: { [string]: { Tag: string?, Name: string?, KeepNear: boolean? } },
 		-- Décision 5 (section 10 V2, ITEM SECURED) : la vignette de l'objet vole jusqu'à sa case (barre ou sac) en FlyTime s.
 		FlyTime = 0.6, -- V0 proposé
 		-- Décision 11 (section 09 V2, GET OUT OF THE LIGHT) : point hors du faisceau cherché sur des cercles autour du joueur

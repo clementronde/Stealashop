@@ -62,6 +62,10 @@
 --   - GO TO YOUR SHOP : à V4.ShopNear studs du seuil, la consigne s'efface, l'enseigne et les chevrons restent ;
 --   - consigne : l'ancienne s'efface en 60 ms, puis la nouvelle apparaît en 60 ms (jamais les deux ensemble) ;
 --   - CheckIcon : montré seulement s'il a une image.
+-- L-893 (Clément 13/12 au soir : « une seule flèche, un seul rectangle » ; Features.TutorialV4Marks, éteint) : ni coins dorés,
+-- ni Steps, ni marque du futur présentoir ; la seule flèche est EdgeArrow, tant que la cible n'est pas à l'écran (les
+-- flèches au sol et en l'air de TutorialController sont coupées aussi). La carte BB_TutorialGoal : seulement avec COLLECT MORE
+-- CASH (D2), jamais au-dessus du tapis. Allumé : le guidage de L-883 tel quel.
 --
 -- API (client) :
 --   TutorialV4Controller.GetState() -> { On, Key, Text, Sub, Gesture, Demo, Gui, Corners, Input, Edge, Goal, Fallback, Aid,
@@ -2021,6 +2025,9 @@ local function refresh()
 	end
 	-- L-883 : chevrons au sol à l'écran (TutorialController) : Steps, leur repli à l'écran, ne se montre pas.
 	ctx.chevrons = if type(tutorial.Chevrons) == "number" then tutorial.Chevrons else 0
+	-- L-893 : marques en plus de la flèche de bord (Features.TutorialV4Marks) ; éteint : ni coins, ni Steps.
+	local marks = TutorialV4.On(Features, isDev, "TutorialV4Marks")
+	ctx.marks = marks
 	local inventory = stateOf("InventoryController")
 	if inventory then
 		ctx.inventoryOpen = inventory.Open == true
@@ -2227,7 +2234,8 @@ local function refresh()
 		hideLock()
 	end
 	-- Décision 13 : pendant l'antivol, le futur présentoir en fond discret.
-	updateNextSpot(if hint == "WaitUnlock" and not hidden then nextSpot() else nil)
+	-- L-893 : la marque grise disparaît sans Features.TutorialV4Marks (le plus sobre).
+	updateNextSpot(if hint == "WaitUnlock" and not hidden and marks then nextSpot() else nil)
 	updateShopSign(step >= 4 and step <= 7 and not ctx.insideShop and not hidden)
 	-- Décision 5 : à la confirmation SAFE, la vignette vole vers sa vraie case (barre), sinon vers le sac.
 	if flyPending then

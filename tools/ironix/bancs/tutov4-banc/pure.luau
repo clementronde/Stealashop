@@ -217,7 +217,12 @@ ex, ey, angle = V4.EdgePoint(-500, 900, 10, 1000, 600)
 check(near(ex, 0.06) and near(ey, 0.55) and angle ~= nil and math.abs(angle - 149.03624346792648) < 1e-6, `en bas à gauche : remonté hors du joystick (0,06 ; 0,55) ({ex}, {ey}, {angle})`)
 
 ---------------------------------------------------------------- consigne unique : étapes 1 et 2 (section 08 du document V2)
+-- L-883 / L-893 (attente changée exprès, copie : pure.luau.avant-l883) : les attentes d'avant décrivent le guidage AVEC ses
+-- marques (Features.TutorialV4Marks allumé : coins, Steps) ; R les garde, RP (plus bas) teste le guidage sobre (éteint).
 local function R(t: { [string]: any })
+	if t.marks == nil then
+		t.marks = true
+	end
 	return V4.Resolve(t :: any)
 end
 local g = R({ step = 1, input = "Touch", targetDistance = 42.7, storeName = "MINI MART", holdingTool = true, reach = 8 })
@@ -307,7 +312,8 @@ check(g.Key == "TryRing" and g.Text == "TRY THE GOLD RING", "pose refusée : TRY
 
 ---------------------------------------------------------------- étape 5 (section 11)
 g = R({ step = 5, hint = "WaitUnlock", input = "Touch", have = 3, need = 5 })
-check(g.Key == "Unlocking" and g.Lock == 3 and g.Sub == "3s" and near(g.Progress, 0.4) and not g.Gestures, "antivol : UNLOCKING..., 3s, barre à 0,4, aucun geste")
+-- L-883 (2) (attente changée exprès) : phase passive, le cadenas et ses secondes seulement (plus de ligne « 3s » ni de barre).
+check(g.Key == "Unlocking" and g.Text == "WAIT FOR IT TO UNLOCK" and g.Lock == 3 and g.Sub == nil and g.Progress == nil and not g.Gestures and not g.Corners, "antivol : WAIT FOR IT TO UNLOCK, cadenas à 3 s, ni ligne ni barre ni coins, aucun geste")
 g = R({ step = 5, hint = "TakeUnlocked", input = "Touch", promptShown = "TakeFloor", promptAction = "Take" })
 check(g.Key == "TakeItem" and g.Gesture == "TAP TAKE", "déverrouillé : TAKE YOUR ITEM, TAP TAKE")
 g = R({ step = 5, hint = "PlaceItem", input = "Keyboard", slotKey = "4" })
@@ -315,7 +321,8 @@ check(g.Key == "SelectItem" and g.Gui == "Item" and g.Gesture == "PRESS 4", "lib
 g = R({ step = 5, hint = "DisplayUnlocked", input = "Touch", heldIncome = 30.4, promptShown = "Display", promptAction = "Display" })
 check(g.Key == "DisplayItem" and g.Sub == "$30/s · DISPLAY IT TO EARN" and g.Gesture == "TAP DISPLAY", "en main : DISPLAY YOUR ITEM, $30/s · DISPLAY IT TO EARN")
 g = R({ step = 5, hint = "CollectCash", input = "Touch", padReady = 12.6, toolPrice = 110, cash = 5 })
-check(g.Key == "StepOnPad" and g.Text == "STEP ON THE GREEN PAD" and g.Sub == "$12 READY" and g.Goal and near(g.GoalProgress, 5 / 110), "exposé : STEP ON THE GREEN PAD, $12 READY, jauge vers l'arme")
+-- L-883 (3) (attente changée exprès) : D1 sans la carte, coins sur le périmètre de la plaque.
+check(g.Key == "StepOnPad" and g.Text == "STEP ON THE GREEN PAD" and g.Sub == "$12 READY" and not g.Goal and g.Perimeter, "exposé : STEP ON THE GREEN PAD (D1), $12 READY, sans carte, coins sur le périmètre")
 g = R({ step = 5, hint = "CollectCash", input = "Touch", padReady = 0, toolPrice = 110, cash = 0 })
 check(g.Sub == "EARNING CASH", "plaque vide : EARNING CASH")
 g = R({ step = 5, hint = "StealAgain", input = "Touch" })
@@ -325,7 +332,8 @@ check(g.Key == "RunToSafety", "nouvel objet sur la tête : RUN TO SAFETY! d'abor
 
 ---------------------------------------------------------------- étape 6 (section 06 du document V2 : tapis)
 g = R({ step = 6, hint = "StandOnTreadmill", input = "Touch", have = 0, need = 5, toolPrice = 110, cash = 30 })
-check(g.Key == "StepOnTreadmill" and g.Sub == "SPEED HELPS YOU ESCAPE" and near(g.Progress, 0) and g.Goal, "pas encore monté : STEP ON THE TREADMILL, SPEED HELPS YOU ESCAPE")
+-- L-893 (attente changée exprès) : jamais la ventouse au-dessus du tapis.
+check(g.Key == "StepOnTreadmill" and g.Sub == "SPEED HELPS YOU ESCAPE" and near(g.Progress, 0) and not g.Goal, "pas encore monté : STEP ON THE TREADMILL, SPEED HELPS YOU ESCAPE, sans la carte de la ventouse")
 g = R({ step = 6, hint = "StandOnTreadmill", input = "Touch", have = 2, need = 5 })
 check(g.Key == "BackOnTreadmill" and g.Text == "GET BACK ON THE TREADMILL" and g.Sub == "3 SECONDS LEFT" and near(g.Progress, 0.4), "descendu à 2 s sur 5 : GET BACK ON THE TREADMILL, 3 SECONDS LEFT, rien remis à zéro")
 g = R({ step = 6, input = "Touch", have = 3, need = 5, onTreadmill = true, speed = 23.7 })
@@ -333,19 +341,19 @@ check(g.Key == "StayOnTreadmill" and g.Sub == "SPEED 23" and near(g.Progress, 0.
 
 ---------------------------------------------------------------- étape 7 (sections 04 et 11)
 g = R({ step = 7, hint = "CollectCash", input = "Touch", cash = 60, toolPrice = 110, padReady = 0, have = 60, need = 110 })
-check(g.Key == "CollectMore" and g.Sub == "$60 / $110" and not g.Gestures and g.Goal, "plaque vide : COLLECT MORE CASH, $60 / $110")
+check(g.Key == "CollectMore" and g.Sub == "$60 / $110" and not g.Gestures and g.Goal and near(g.GoalProgress, 60 / 110) and g.Perimeter and g.Corners, "plaque vide : COLLECT MORE CASH (D2), $60 / $110, la carte, coins gardés")
 g = R({ step = 7, hint = "CollectCash", input = "Touch", cash = 60, toolPrice = 110, padReady = 70 })
-check(g.Key == "StepOnPad" and g.Sub == "$60 / $110 · $70 READY" and g.Pulse, "en poche + prêt ≥ prix : la plaque pulse, $60 / $110 · $70 READY")
+check(g.Key == "StepOnPad" and g.Sub == "$60 / $110 · $70 READY" and g.Pulse and not g.Goal, "en poche + prêt ≥ prix : la plaque pulse, $60 / $110 · $70 READY, sans carte (D1)")
 g = R({ step = 7, hint = "CollectCash", input = "Touch", cash = 60, toolPrice = 110, padReady = 20 })
 check(g.Key == "StepOnPad" and not g.Pulse, "pas assez même avec la plaque : pas de pulsation")
 g = R({ step = 7, input = "Touch", cash = 120, toolPrice = 110, toolName = "PLUNGER" })
-check(g.Key == "GoToToolShop" and g.Text == "GO TO THE TOOL SHOP" and g.Goal, "assez d'argent : GO TO THE TOOL SHOP")
+check(g.Key == "GoToToolShop" and g.Text == "GO TO THE TOOL SHOP" and not g.Goal, "assez d'argent : GO TO THE TOOL SHOP, sans carte (L-893 : la carte seulement en D2)")
 g = R({ step = 7, input = "Keyboard", cash = 120, toolPrice = 110, toolName = "PLUNGER", promptShown = "Shop", promptKey = "E", promptAction = "Shop" })
 check(g.Key == "OpenShop" and g.Gesture == "PRESS E", "au comptoir : OPEN THE SHOP, PRESS E (invite native)")
 g = R({ step = 7, input = "Touch", cash = 120, toolPrice = 110, toolName = "PLUNGER", shopOpen = true })
 check(g.Key == "BuyTool" and g.Text == "BUY THE PLUNGER" and g.Gui == "Buy", "boutique ouverte : BUY THE PLUNGER, Buy encadré")
 g = R({ step = 7, hint = "WaitUnlock", input = "Touch", have = 2, need = 5, cash = 0, toolPrice = 110 })
-check(g.Key == "Unlocking" and g.Goal, "étape 7 sans rien d'exposé : le guidage de l'étape 5, avec la jauge")
+check(g.Key == "Unlocking" and not g.Goal, "étape 7 sans rien d'exposé : le guidage de l'étape 5, sans carte (L-893)")
 
 ---------------------------------------------------------------- nuit, fin, étapes sautées
 g = R({ step = 1, hint = "NightClosed", input = "Touch", nightLeft = 83 })
@@ -450,10 +458,13 @@ end
 check(has(S, "Net.Server.TutorialShopOpened:Connect(onShopOpened)") and has(S, "if session == nil or session.step ~= STEP_TOOL or not v4() then") and has(S, "<= Tutorial.V4.ShopOpenRange then") and has(S, 'tAction(player, "ShopOpened")'), "serveur : ShopOpened cru seulement tuto v4, étape 7, près d'un comptoir")
 check(has(TC, "shopOpenedRemote:Fire()") and has(TC, "if open and not shopWasOpen and shopOpenedRemote ~= nil then"), "client : un envoi par ouverture (TutorialController, tuto v4 seulement)")
 check(has(TC, 'if state.hint == "GuardLight" and targetOverride ~= nil and v4On() then targetOverride else state.target') and has(VC, "pcall(controller.SetTargetOverride, point)"), "lampe : la flèche vers le point hors lumière (SetTargetOverride), tuto v4 seulement")
-check(has(VC, 'Find.path(current, "LockOpenIcon")') and has(VC, "lockOpenUntil = clock + V4.LockOpenTime"), "cadenas : LockOpenIcon à la fin de l'antivol")
+-- L-883 (attente changée exprès) : LockOpenIcon de Clément, sinon une copie de LockIcon avec l'image LockOpen ; fondu puis vert.
+check(has(VC, 'Find.path(billboard, "LockOpenIcon")') and has(VC, "copy.Image = V4.LockOpenImage") and has(VC, "lockOpenAt = clock") and has(VC, "TutorialV4.LockOpen(since)"), "cadenas : LockOpenIcon (ou copie de LockIcon avec LockOpen) à la fin de l'antivol")
 check(has(VC, 'Find.path(gesture.gui, "FlyIcon")') and has(VC, "flyPending = not reducedMotion()") and has(VC, "local destination = itemSlot or bag"), "vignette : FlyIcon vers la case, sinon le sac, pas de vol si mouvements réduits")
-check(has(VC, 'Find.path(ring, "Fill")') and has(VC, 'fill:FindFirstChildOfClass("UIGradient")'), "HoldRing.Fill lu (UIGradient ou Frame)")
-check(has(VC, 'updateNextSpot(if hint == "WaitUnlock" and not hidden then nextSpot() else nil)'), "futur présentoir montré pendant l'antivol seulement")
+-- L-883 (attente changée exprès) : anneau de midi dans le sens horaire, deux moitiés découpées et masquées.
+check(has(VC, 'ring:FindFirstChild("Fill")') and has(VC, "clip.ClipsDescendants = true") and has(VC, "TutorialV4.RingRotations(p)"), "HoldRing.Fill lu (deux moitiés tournées, ou Frame)")
+-- L-893 (attente changée exprès) : la marque grise seulement avec Features.TutorialV4Marks.
+check(has(VC, 'updateNextSpot(if hint == "WaitUnlock" and not hidden and marks then nextSpot() else nil)'), "futur présentoir : pendant l'antivol seulement, et seulement avec les marques")
 check(has(S, 'player:SetAttribute(MISS_ATTRIBUTE, miss)') and has(S, "if miss and v4() then"), "serveur : erreur de geste publiée (tuto v4 seulement)")
 check(has("shared/Contract/UI.luau", '{ Path = "LockOpenIcon", Optional = true') and has("shared/Contract/UI.luau", '{ Path = "FlyIcon", Class = "ImageLabel", Optional = true') and has("shared/Contract/UI.luau", '{ Path = "HoldRing.Fill", Optional = true'), "Contract/UI : LockOpenIcon, FlyIcon, HoldRing.Fill facultatifs")
 
@@ -461,7 +472,7 @@ check(has("shared/Contract/UI.luau", '{ Path = "LockOpenIcon", Optional = true')
 -- Régressions attrapées : geste choisi par TouchEnabled (téléphone hybride) ; un remote envoyé par le client ; un script ou un
 -- Highlight créé ; repli posé sur le joystick ; voile sur la barre ; une ligne PROD lue par le client.
 check(has(VC, "PreferredInput") and not has(VC, "TouchEnabled") and not has(VC, "KeyboardEnabled"), "geste : UserInputService.PreferredInput, jamais TouchEnabled")
-check(has(VC, "x, y = TutorialV4.SafePosition(x, y)"), "démonstration : hors des zones du joystick et du saut (SafePosition)")
+check(has(VC, "demoX, demoY = TutorialV4.SafePosition(x, y)"), "démonstration : hors des zones du joystick et du saut (SafePosition)")
 check(has(VC, 'root.Position = UDim2.fromScale(0.5, 0.78)') and has(VC, 'goal.Position = UDim2.fromScale(0.98, 0.42)'), "repli : ligne au-dessus de la barre (0,5 ; 0,78), jauge à droite au milieu (0,98 ; 0,42)")
 local gx, gy = V4.SafePosition(0.98, 0.42)
 check(near(gx, 0.98) and near(gy, 0.42), "jauge du repli hors de la zone du saut")
@@ -469,13 +480,116 @@ check(not has(VC, "Instance.new(\"Highlight\")") and not has(VC, "Instance.new(\
 check(not has(VC, "FireServer") and not has(VC, ":Fire(") and not has(VC, "Net.Client"), "rien d'envoyé au serveur")
 check(has(VC, "UIAspectRatioConstraint") and not has(VC, "fromOffset"), "repli : tailles en Scale, UIAspectRatioConstraint, aucune taille en pixels")
 check(has(TC, "wantedVeil = V2.Veil and focusButton ~= nil and focusButton ~= guiOverride"), "voile seulement pour la carte d'une boutique, jamais sur la barre")
-check(has(TC, "or not v2On() or v4On() then") and has(TC, "and v2On() and not v4On() and not covered()"), "v4 : ni cadre ni voile ni contour sur une cible du monde (coins à la place)")
+-- L-893 (attente changée exprès, décision de Cantin du 14/12 : le voile de Clément) : le cadre de V2 ne revient qu'avec le v4 sans
+-- marques (voile, rectangle sobre) ; avec marques, toujours ni cadre ni voile ; jamais de contour.
+check(has(TC, "or not worldFocusOn() then") and has(TC, "return (v2On() and not v4On()) or v4Plain()") and has(TC, "and v2On() and not v4On() and not covered()"), "v4 : cadre de la cible du monde seulement sans marques ; jamais de contour")
 check(has(TC, "if v2On() and not v4On() and not state.skipping"), "v4 : plus de « Done! » (coche à la place)")
 check(has(GC, "updateInvite(wanted and not v4, plot)") and has(GC, "Logic.Placing(sibling(\"InventoryController\"))"), "v4 : anneau seulement en mode pose, jamais la grosse invite")
 check(has(S, "WindowService.OnHit(onHitAccepted :: any)") and has(S, "player:SetAttribute(HIT_AT_ATTRIBUTE, Workspace:GetServerTimeNow())"), "coup accepté : WindowService.OnHit, attribut TutorialHitAt (tuto v4)")
 check(has(S, 'tAction(player, "HitAccepted", windowId)') and has(S, 'tAction(player, "ControlTaken")'), "mesures : HitAccepted avec la vitre en variante, ControlTaken au début")
 check(has("shared/Contract/UI.luau", 'Name = "UI_TutorialObjective",') and has("shared/Contract/UI.luau", 'Name = "BB_TutorialTarget",') and has("shared/Contract/UI.luau", 'Name = "UI_TutorialGesture",') and has("shared/Contract/UI.luau", 'Name = "BB_YourShop",') and has("shared/Contract/UI.luau", 'Name = "BB_TutorialLock",') and has("shared/Contract/UI.luau", 'Name = "BB_TutorialGoal",'), "Contract/UI : les six éléments du tuto v4 (L-878), facultatifs")
-check(has(TC, 'chevronsAsset:IsA("Model")') and has(TC, "chevrons:PivotTo(CFrame.lookAt(at, at + flat.Unit))"), "chevrons de Clément (Model, pointe -Z) posés vers la cible, à la place du Beam")
-check(has(VC, 'shownDemo.Position = UDim2.fromScale(x, y - bob)') and has(VC, "root.Active = false"), "geste : l'élément montré est posé (Root plein écran qui laisse passer les clics)")
+-- L-883 (attente changée exprès) : trois copies sur la droite joueur → bord de la cible, pointe vers ce bout.
+check(has(TC, 'chevronsAsset:IsA("Model")') and has(TC, "group.model:PivotTo(CFrame.lookAt(at, Vector3.new(finish.X, at.Y, finish.Z)))") and has(TC, "TutorialV4.ChevronSpots(flat.Magnitude)"), "chevrons de Clément (Model, pointe -Z) posés vers le bord de la cible, à la place du Beam")
+check(has(VC, "object.Position = UDim2.new(demoX, 0, demoY, depth)") and has(VC, "root.Active = false"), "geste : la main posée sur le point visé (bout du doigt), enfoncée de quelques px (Root plein écran qui laisse passer les clics)")
+
+---------------------------------------------------------------- L-883 : mouvements du guidage v4 de Clément, attentes en littéraux
+-- Régressions attrapées : une durée de la tape changée ; la main qui ne s'enfonce pas (ou de 8 px au tactile) ; l'anneau qui part
+-- d'ailleurs que de midi ou à l'envers ; l'anneau à moitié plein avant l'appui ; l'ancienne et la nouvelle consigne ensemble ;
+-- les chevrons dans le mauvais ordre ; une copie de chevrons qui dépasse le bord ; le cadenas qui reste.
+check(C.TapRest == 0.40 and C.TapDown == 0.09 and C.TapContact == 0.14 and C.TapBack == 0.12 and C.TapDepthTouch == 5 and C.TapDepthMouse == 8 and C.TapScale == 0.94, "tape : 0,40 s, 90 ms, 140 ms, 120 ms ; 5 px (8 sur PC) ; échelle 0,94")
+check(C.HoldHandFade == 0.08 and C.RingReset == 0.12 and C.LockOpenTurn == 0.18 and C.LockOpenHold == 0.35, "main effacée en 80 ms, anneau à zéro en 120 ms, cadenas : 180 ms puis 350 ms")
+check(C.LockOpenImage == "rbxassetid://130618930545293", "image LockOpen : l'ID donné par Clément")
+check(C.TextOut + C.TextIn >= 0.1 - 1e-9 and C.TextOut + C.TextIn <= 0.15 + 1e-9, "transition de consigne : 100 à 150 ms")
+check(C.ChevronStep == 0.14 and C.ChevronLoop == 0.9 and C.ChevronGroups == 3, "chevrons : un toutes les 140 ms, boucle de 900 ms, trois copies")
+local d, sc, ct = V4.Tap(0.2, "Touch")
+check(d == 0 and sc == 1 and ct == false, "tape, 0,2 s : repos")
+d, sc, ct = V4.Tap(0.445, "Touch")
+check(near(d, 2.5) and near(sc, 0.97) and ct == false, `tape, mi-descente : 2,5 px, échelle 0,97 ({d}, {sc})`)
+d, sc, ct = V4.Tap(0.5, "Touch")
+check(near(d, 5) and near(sc, 0.94) and ct == true, "tape, 0,5 s : contact, 5 px, échelle 0,94")
+d, sc, ct = V4.Tap(0.5, "Keyboard")
+check(near(d, 8) and ct == true, "souris : 8 px")
+d, sc, ct = V4.Tap(0.69, "Touch")
+check(near(d, 2.5) and near(sc, 0.97) and ct == false, `tape, mi-retour : 2,5 px ({d})`)
+d, sc, ct = V4.Tap(0.95, "Touch")
+check(d == 0 and sc == 1 and ct == false, "boucle de 0,75 s : 0,95 s = repos")
+check(near(V4.HoldHand(0.04), 0.5) and V4.HoldHand(0.1) == 1 and V4.HoldHand(0) == 0, "main sur la caisse : effacée en 80 ms")
+check(V4.RingShown(nil, nil, nil) == 0 and near(V4.RingShown(0.3), 0.3) and V4.RingShown(1.4) == 1, "anneau : vide sans appui, la progression pendant le maintien")
+check(near(V4.RingShown(nil, 0.06, 0.8), 0.4) and V4.RingShown(nil, 0.2, 0.8) == 0, "relâché : retour à zéro en 120 ms")
+local rr, rl = V4.RingRotations(0)
+check(rr == 180 and rl == 360, "anneau vide : moitié droite masquée (180°), gauche masquée (360°)")
+rr, rl = V4.RingRotations(0.25)
+check(near(rr, 270) and near(rl, 360), "un quart (midi → 3 h) : droite à 270°, gauche vide")
+rr, rl = V4.RingRotations(0.5)
+check(near(rr, 360) and near(rl, 360), "moitié : droite pleine")
+rr, rl = V4.RingRotations(0.75)
+check(near(rr, 360) and near(rl, 450), "trois quarts : gauche à 450°")
+rr, rl = V4.RingRotations(1)
+check(near(rr, 360) and near(rl, 540), "plein : 360°, 540°")
+check(V4.ChevronLit(0, 1) and not V4.ChevronLit(0.1, 2) and V4.ChevronLit(0.15, 2) and not V4.ChevronLit(0.27, 3) and V4.ChevronLit(0.29, 3), "chevrons : le plus proche d'abord, un de plus toutes les 140 ms")
+check(not V4.ChevronLit(0.95, 2) and V4.ChevronLit(0.95, 1), "boucle de 900 ms : à 0,95 s, seul le plus proche")
+local spots = V4.ChevronSpots(20)
+check(#spots == 3 and spots[1] == 5 and spots[2] == 11 and spots[3] == 17, "chevrons : trois copies à 5, 11, 17 studs (bord à 20)")
+spots = V4.ChevronSpots(15)
+check(#spots == 2, "bord à 15 studs : deux copies entières")
+check(#V4.ChevronSpots(7) == 0 and #V4.ChevronSpots(8) == 1, "bord à 7 studs : aucune ; à 8 : une")
+local which, tr = V4.TextPhase(0.03)
+check(which == "old" and near(tr, 0.5), "consigne : d'abord l'ancienne s'efface")
+which, tr = V4.TextPhase(0.09)
+check(which == "new" and near(tr, 0.5), "puis la nouvelle apparaît (jamais les deux)")
+which, tr = V4.TextPhase(0.2)
+check(which == "new" and tr == 0, "transition finie")
+local lc, lo, ls = V4.LockOpen(0.09)
+check(near(lc, 0.5) and near(lo, 0.5) and ls, "cadenas, 90 ms : fondu à mi-chemin")
+lc, lo, ls = V4.LockOpen(0.3)
+check(lc == 1 and lo == 0 and ls, "cadenas, 300 ms : le vert seul")
+lc, lo, ls = V4.LockOpen(0.6)
+check(not ls, "cadenas, 600 ms : parti (180 + 350 ms)")
+-- Consigne : E « près », Steps repli des chevrons.
+g = R({ step = 4, hint = "PlaceFloorItem", input = "Touch", insideShop = false, doorDistance = 6 })
+check(g.Key == "GoToShop" and g.Quiet, "E près (6 studs du seuil) : la consigne s'efface")
+g = R({ step = 4, hint = "PlaceFloorItem", input = "Touch", insideShop = false, doorDistance = 12 })
+check(g.Key == "GoToShop" and not g.Quiet and g.Demo == "Steps", "E loin : la consigne, Steps sans chevrons au sol")
+g = R({ step = 4, hint = "PlaceFloorItem", input = "Touch", insideShop = false, doorDistance = 12, chevrons = 2 })
+check(g.Demo == nil, "chevrons posés au sol : Steps (leur repli) ne se montre pas")
+
+---------------------------------------------------------------- L-893 : un seul guidage (Features.TutorialV4Marks éteint)
+-- Régressions attrapées : des coins dorés revenus ; une deuxième flèche (Steps, chevrons, repère, Pointer) ; la ventouse au-dessus
+-- du tapis ; la carte ailleurs qu'à COLLECT MORE CASH ; une marque allumée en PROD ou au DEV sans demande.
+check(has(F, "\tTutorialV4Marks = false,") and has(F, "\tTutorialV4MarksDev = false,"), "Features : TutorialV4Marks éteint partout (le DEV sobre)")
+check(Features.TutorialV4Marks == false and Features.TutorialV4MarksDev == false, "Config/Features chargé : marques éteintes")
+local function RP(t: { [string]: any })
+	t.marks = false
+	return V4.Resolve(t :: any)
+end
+g = RP({ step = 1, input = "Touch", targetDistance = 5, holdingTool = true, reach = 8 })
+check(g.Key == "Smash" and not g.Corners and g.Demo == "Hand", "sobre, à portée : la main, aucun coin")
+g = RP({ step = 1, input = "Touch", targetDistance = 42.7, storeName = "MINI MART", holdingTool = true, reach = 8 })
+check(g.Key == "GoToStore" and g.Demo == nil and not g.Corners, "sobre, loin : ni Steps ni coins (la flèche de bord seule)")
+g = RP({ step = 1, input = "Touch", targetDistance = 42.7, storeName = "MINI MART", holdingTool = true, reach = 8, aid = 1 })
+check(g.Demo == nil, "sobre, aide : jamais Steps")
+g = RP({ step = 3, input = "Touch", revalidate = true })
+check(not g.Corners and not g.Pulse, "sobre, revalidation : rien ne pulse")
+g = RP({ step = 5, hint = "WaitUnlock", input = "Touch", have = 3, need = 5 })
+check(not g.Corners and g.Lock == 3, "sobre, antivol : aucun coin, le cadenas")
+g = RP({ step = 5, hint = "CollectCash", input = "Touch", padReady = 12, toolPrice = 110, cash = 5 })
+check(g.Key == "StepOnPad" and not g.Corners and not g.Goal and g.Demo == nil, "sobre, D1 : ni coins ni carte ni Steps")
+g = RP({ step = 6, hint = "StandOnTreadmill", input = "Touch", have = 0, need = 5, toolPrice = 110, cash = 30 })
+check(not g.Goal and not g.Corners, "sobre, tapis : jamais la ventouse au-dessus")
+g = RP({ step = 7, hint = "CollectCash", input = "Touch", cash = 60, toolPrice = 110, padReady = 0 })
+check(g.Key == "CollectMore" and g.Goal and not g.Corners and g.Sub == "$60 / $110", "sobre, D2 : la carte $60 / $110, sans coins")
+g = RP({ step = 7, input = "Touch", cash = 120, toolPrice = 110, toolName = "PLUNGER", shopOpen = true })
+check(g.Key == "BuyTool" and not g.Goal and g.Gui == "Buy", "sobre, boutique ouverte : Buy encadré (Focus), sans la carte")
+check(has(TC, "or covered() or v4Plain() then") and has(TC, "and not v4Plain() -- L-893"), "TutorialController : ni flèche au sol, ni repère, ni Pointer avec le v4 sans marques")
+check(has(TC, "return v4On() and not (Features.TutorialV4Marks == true or (Features.TutorialV4MarksDev == true and isDev))"), "TutorialController lit TutorialV4Marks à chaque appel")
+check(has(VC, 'local marks = TutorialV4.On(Features, isDev, "TutorialV4Marks")') and has(VC, "ctx.marks = marks"), "TutorialV4Controller lit TutorialV4Marks à chaque passe")
+check(has(TC, "and v2On() and not v4On() and not covered()"), "v4 : jamais le contour FX_Tutorial_Highlight")
+check(has(TC, "if v4Plain() then\r\n\t\twantedVeil = V2.Veil") or has(TC, "if v4Plain() then\n\t\t-- L-893"), "v4 sans marques : le voile de Focus à chaque étape")
+check(has(TC, "local breath = if v4Plain() then 1 else"), "v4 sans marques : rectangle sobre, qui ne respire pas")
+check(C.World and C.World.Step1 and C.World.Step1.Name == "Window" and C.World.Step7 and C.World.Step7.Tag == "WeaponShop", "v4 sans marques : la vitrine (étapes 1, 2) et le comptoir (étape 7) éclairés aussi")
+-- Un seul prix de la ventouse : la même formule partout (client du tuto, serveur du tuto, boutique d'armes).
+local WS = "client/Controllers/WeaponShopController.luau"
+check(has(VC, "local price = if merge ~= nil then merge.ToolPrice(tool) else tool.Price") and has(S, "return if AuraMerge ~= nil then AuraMerge.ToolPrice(wanted) else wanted.Price"), "prix de la ventouse : AuraMerge.ToolPrice(Config/Tools) au client et au serveur du tuto")
+check(has(WS, "local price: number = if merge then merge.ToolPrice(tool) else tool.Price"), "boutique d'armes : le même prix (AuraMerge.ToolPrice)")
 
 print(`banc tutov4 (pur) : {checks} vérification(s), {fails} échec(s)`)

@@ -3258,6 +3258,15 @@ local Features = {
 	WindowGlintsHide = false,
 	-- L-869 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	WindowGlintsHideDev = true,
+	-- L-893 (Clément 13/12 au soir, tuto du DEV « une catastrophe » : « une seule flèche », « un seul rectangle ») : avec le tuto
+	-- v4 (TutorialV4), les marques EN PLUS de la flèche de bord (EdgeArrow, seulement tant que la cible n'est pas à l'écran) :
+	-- coins dorés BB_TutorialTarget, chevrons au sol FX_Tutorial_Chevrons (ou flèche FX_Tutorial_Arrow) et repère en l'air
+	-- FX_Tutorial_Marker de TutorialController, flèche Pointer du Focus, Steps (repli des chevrons à l'écran), marque grise du
+	-- futur présentoir. Éteint (le DEV d'aujourd'hui) : aucune de ces marques, une seule flèche ; true = le guidage de L-883 tel
+	-- qu'il est (rallumable sans republier). Sans le tuto v4 : sans effet (le tuto d'avant garde ses flèches).
+	TutorialV4Marks = false,
+	-- L-893 : la même chose dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TutorialV4MarksDev = false,
 }
 
 export type Features = typeof(Features)
