@@ -73,10 +73,13 @@
 -- de Clément s'il est livré, sinon FX_Tutorial_Arrow ou la flèche V0) ; Focus encadre aussi l'élément d'écran choisi par le
 -- v4 (SetGuiTarget : case de la barre, sac), sans voile (le voile reste pour la carte d'une boutique ouverte) ; son de
 -- l'étape passée : UI_Tuto_Check s'il est livré, sinon UI_Success comme avant.
+-- L-883 (guidage v4 de Clément, DEV v2368) : FX_Tutorial_Chevrons en Config/Tutorial.V4.ChevronGroups copies au sol sur la
+-- droite joueur → bord de la cible (seuil de sa porte, bord de la plaque), pointe vers ce bout, seules celles à l'écran,
+-- un chevron de plus allumé toutes les ChevronStep s (Shared/TutorialV4.ChevronLit, ChevronSpots).
 --
 -- API (client) :
 --   TutorialController.GetState() -> { Step, Hint, Text, Target, Shown, Fallback, Arrow, Have, Need, Tasks, Focus,
---       V2, World, Done, V4, WorldObject }
+--       V2, World, Done, V4, WorldObject, Chevrons }
 --   TutorialController.SetGuiTarget(object?)   tuto v4 : élément d'écran à encadrer (nil : aucun), posé par TutorialV4Controller
 --   TutorialController.SetTargetOverride(point?)   tuto v4, tranche 2 : sous la lampe (indice GuardLight, sans cible du
 --       serveur), le point hors lumière trouvé par TutorialV4Controller ; la flèche y va (nil : pas de flèche, comme avant)
@@ -96,6 +99,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Tutorial = require(Shared:WaitForChild("Config"):WaitForChild("Tutorial"))
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local TutorialTasks = require(Shared:WaitForChild("TutorialTasks"))
+local TutorialV4 = require(Shared:WaitForChild("TutorialV4")) -- L-883 : allumage et pose des chevrons (fonctions pures)
 -- a532 : bulle cachée tant que l'écran de chargement n'est pas fermé (Features.LoadingReal / LoadingRealDev).
 -- Shared/LoadingGate absent (anciens arbres) : rien n'attend.
 local loadingGateModule = Shared:FindFirstChild("LoadingGate")
@@ -173,7 +177,6 @@ local FALLBACK_NAME = "TutorialV0" -- écran de repli, fait par le code tant que
 local SKIP_TEXT = "Skip" -- texte du bouton Passer du repli (anglais, L-036)
 local EQUIP_HINT_RADIUS = 20 -- studs : EquipFists près de la vitrine sans outil en main
 local ARRIVE_RADIUS = 6 -- studs : la flèche se cache près de la cible
-local CHEVRONS_AHEAD = 5 -- V0, tuto v4 : studs entre les pieds du joueur et les chevrons de Clément (vers la cible)
 local REFRESH_INTERVAL = 0.2 -- s entre deux mises à jour de la bulle
 local ARROW_COLOR = Color3.fromRGB(255, 197, 46) -- or de la planche 10.6 (#FFC52E)
 local MARKER_HEIGHT = 3.5 -- studs au-dessus de la cible (repère V0)
@@ -185,6 +188,7 @@ local FOCUS_FRAME = "Focus"
 local FOCUS_POINTER = "Pointer"
 local FOCUS_VEIL = "Veil" -- vague 75 : UIStroke de Focus qui assombrissait le reste de l'écran (L-242 point 5)
 local V2 = Tutorial.V2 -- L-603
+local V4 = Tutorial.V4 -- L-883 : chevrons au sol
 local STEP_BOT_ESCAPE = 14 -- L-603 : l'étape 14 se joue entre 12 et 13 (rang 12,5, comme TutorialService)
 
 type View = {
@@ -203,8 +207,14 @@ type Arrow = {
 	beam: Beam,
 	marker: PVInstance,
 	markerV0: boolean,
-	chevrons: PVInstance?, -- tuto v4 : FX_Tutorial_Chevrons de Clément (Model : Root et Chevron_1 à 3, pointe vers -Z), à la place du Beam
+	-- Tuto v4 : copies de FX_Tutorial_Chevrons de Clément (Model : Root et Chevron_1 à 3, pointe vers -Z), à la place du Beam ;
+	-- L-883 : V4.ChevronGroups copies sur la droite joueur → cible, et pour chacune ses chevrons du plus proche au plus loin.
+	chevrons: { ChevronGroup }?,
 }
+
+-- L-883 : une copie de FX_Tutorial_Chevrons ; ranks[1] = les pièces du chevron le plus proche du joueur (Chevron_3, le plus en
+-- arrière : Chevron_1 est vers la cible), avec leur transparence d'origine.
+type ChevronGroup = { model: Model, ranks: { { parts: { BasePart }, base: { number } } }, lit: { boolean } }
 
 local TutorialController = {}
 
@@ -241,6 +251,8 @@ local shown = false
 local fallback: View? = nil
 local arrow: Arrow? = nil
 local arrowShown = false
+local chevronsShown = 0 -- L-883 : copies de FX_Tutorial_Chevrons posées au sol et à l'écran
+local boxOf: (object: Instance) -> (CFrame?, Vector3?) -- défini plus bas (Lecture du monde) ; L-883 : bord de la cible
 local boundButton: GuiButton? = nil
 local skipConnection: RBXScriptConnection? = nil
 local skipRemote: any = nil
@@ -627,13 +639,34 @@ local function makeArrow(): Arrow?
 
 	local beam: Beam
 	-- Tuto v4 : les chevrons au sol de Clément (FX_Tutorial_Chevrons, Model dans Assets/FX) à la place du Beam, s'ils sont livrés.
+	-- L-883 : V4.ChevronGroups copies (posées et allumées par updateArrow).
 	local chevronsAsset = if v4On() then asset("FX_Tutorial_Chevrons") else nil
-	local chevrons: PVInstance? = nil
+	local chevrons: { ChevronGroup }? = nil
 	if chevronsAsset and chevronsAsset:IsA("Model") then
-		local copy = chevronsAsset:Clone() :: Model
-		makeInert(copy)
-		copy.Parent = folder
-		chevrons = copy
+		local groups: { ChevronGroup } = {}
+		for _ = 1, V4.ChevronGroups do
+			local copy = chevronsAsset:Clone() :: Model
+			makeInert(copy)
+			local ranks = {}
+			for rank = 1, 3 do
+				local chevron = copy:FindFirstChild(`Chevron_{4 - rank}`)
+				local parts: { BasePart } = {}
+				local base: { number } = {}
+				if chevron then
+					local list: { Instance } = chevron:GetDescendants()
+					table.insert(list, chevron)
+					for _, inst in list do
+						if inst:IsA("BasePart") then
+							table.insert(parts, inst :: BasePart)
+							table.insert(base, (inst :: BasePart).Transparency)
+						end
+					end
+				end
+				table.insert(ranks, { parts = parts, base = base })
+			end
+			table.insert(groups, { model = copy, ranks = ranks, lit = { true, true, true } })
+		end
+		chevrons = groups
 	end
 	local template = asset(Tutorial.ArrowAsset)
 	if template and template:IsA("Beam") then
@@ -683,10 +716,52 @@ local function hideArrow()
 		arrow.marker.Parent = nil
 		local chevrons = arrow.chevrons
 		if chevrons then
-			chevrons.Parent = nil
+			for _, group in chevrons do
+				group.model.Parent = nil
+			end
 		end
 	end
 	arrowShown = false
+	chevronsShown = 0
+end
+
+-- L-883 : mouvements réduits (réglage de Roblox, lu sans erreur s'il manque).
+local function reducedMotion(): boolean
+	local ok, value = pcall(function(): any
+		return (game:GetService("GuiService") :: any).ReducedMotionEnabled
+	end)
+	return ok and value == true
+end
+
+-- L-883 (4) : allume les chevrons d'une copie (un de plus toutes les V4.ChevronStep s, du plus proche au plus loin) ; seules les
+-- pièces dont l'état change sont touchées. Éteint : transparence V4.ChevronDim au moins.
+local function lightChevrons(group: ChevronGroup, clock: number, still: boolean)
+	for rank, entry in group.ranks do
+		local lit = still or TutorialV4.ChevronLit(clock, rank)
+		if group.lit[rank] ~= lit then
+			group.lit[rank] = lit
+			for index, part in entry.parts do
+				local base = entry.base[index]
+				part.Transparency = if lit then base else math.max(base, V4.ChevronDim)
+			end
+		end
+	end
+end
+
+-- L-883 (3) et (4) : le bout de la droite des chevrons : le bord de l'objet visé (plaque : sa boîte, point le plus proche des
+-- pieds), sinon la cible (seuil de la porte, vitrine).
+local function chevronsEnd(feet: Vector3, target: Vector3): Vector3
+	local object = worldObject
+	local cf: CFrame?, size: Vector3? = nil, nil
+	if object ~= nil and (object :: Instance).Parent ~= nil then
+		cf, size = boxOf(object :: Instance)
+	end
+	if cf == nil or size == nil then
+		return target
+	end
+	local p = (cf :: CFrame):PointToObjectSpace(feet)
+	local half = (size :: Vector3) / 2
+	return ((cf :: CFrame):PointToWorldSpace(Vector3.new(math.clamp(p.X, -half.X, half.X), p.Y, math.clamp(p.Z, -half.Z, half.Z))))
 end
 
 local function updateArrow()
@@ -699,6 +774,7 @@ local function updateArrow()
 			arrow = nil
 		end
 		arrowShown = false
+		chevronsShown = 0
 		return
 	end
 	if state.step <= 0 or state.skipping or target == nil or root == nil or covered() then
@@ -724,19 +800,43 @@ local function updateArrow()
 	current.to.Position = target
 	local chevrons = current.chevrons
 	if chevrons then
-		-- Tuto v4 : les chevrons de Clément devant le joueur, la pointe (-Z) vers la cible ; le Beam reste éteint.
+		-- Tuto v4, L-883 (3) et (4) : les copies de Clément au sol sur la droite joueur → bord de la cible (seuil de la porte,
+		-- bord de la plaque), chacune entière avant le bord, la pointe (-Z) tournée vers ce bout (CFrame.lookAt) ; seules
+		-- celles qui sont à l'écran ; un chevron de plus allumé toutes les V4.ChevronStep s. Le Beam reste éteint.
 		local feet = current.from.Position
-		local flat = Vector3.new(target.X - feet.X, 0, target.Z - feet.Z)
-		if flat.Magnitude > 0.1 then
-			local at = feet + flat.Unit * math.min(CHEVRONS_AHEAD, flat.Magnitude / 2)
-			chevrons:PivotTo(CFrame.lookAt(at, at + flat.Unit))
+		local finish = chevronsEnd(feet, target)
+		local flat = Vector3.new(finish.X - feet.X, 0, finish.Z - feet.Z)
+		local spots = if flat.Magnitude > 0.1 then TutorialV4.ChevronSpots(flat.Magnitude) else {}
+		local camera = Workspace.CurrentCamera
+		local clock = os.clock()
+		local still = reducedMotion()
+		local count = 0
+		for index, group in chevrons do
+			local distance = spots[index]
+			local onScreen = false
+			if distance ~= nil and camera ~= nil then
+				local at = feet + flat.Unit * distance
+				local view, visible = camera:WorldToViewportPoint(at)
+				onScreen = visible and view.Z > 0
+				if onScreen then
+					group.model:PivotTo(CFrame.lookAt(at, Vector3.new(finish.X, at.Y, finish.Z)))
+				end
+			end
+			if onScreen then
+				count += 1
+				lightChevrons(group, clock, still)
+				if group.model.Parent == nil then
+					group.model.Parent = current.folder
+				end
+			elseif group.model.Parent ~= nil then
+				group.model.Parent = nil
+			end
 		end
-		if chevrons.Parent == nil then
-			chevrons.Parent = current.folder
-		end
+		chevronsShown = count
 		current.beam.Enabled = false
 	else
 		current.beam.Enabled = true
+		chevronsShown = 0
 	end
 	if current.marker.Parent == nil then
 		current.marker.Parent = current.folder
@@ -858,7 +958,7 @@ for _, x in { -1, 1 } do
 end
 
 -- Boîte englobante d'un objet (Model ou BasePart), sinon nil.
-local function boxOf(object: Instance): (CFrame?, Vector3?)
+function boxOf(object: Instance): (CFrame?, Vector3?)
 	if object:IsA("Model") then
 		local ok, cf, size = pcall(function(): (CFrame, Vector3)
 			return (object :: Model):GetBoundingBox()
@@ -1476,6 +1576,7 @@ function TutorialController.GetState(): { [string]: any }
 		Done = doneLabel ~= nil,
 		V4 = v4On(), -- Cantin 14/12
 		WorldObject = worldObject, -- tuto v4 : l'objet de la cible du monde (V2.World), pour les coins de TutorialV4Controller
+		Chevrons = chevronsShown, -- L-883 : copies de FX_Tutorial_Chevrons au sol et à l'écran (Steps n'en est que le repli)
 	}
 end
 

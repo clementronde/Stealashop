@@ -17,6 +17,15 @@
 --       level 0 : rien ; 1 : démontrer le geste (MissRepeat erreurs identiques, ou IdleAid s d'inaction près de la cible) ;
 --       revalidate : vrai une fois toutes les IdleRevalidate s sans progrès (cible et invite revalidées)
 --   TutorialV4.Shelter(x, z, lit, allowed) -> (number?, number?)   section 09 V2 : point au sol hors lumière le plus proche
+-- L-883 (guidage v4 validé par Clément, posé dans le DEV v2368), mouvements en fonctions pures (temps en s) :
+--   TutorialV4.Tap(t, input) -> (depthPx, scale, contact)   main qui tape, boucle TapRest + TapDown + TapContact + TapBack
+--   TutorialV4.HoldHand(since) -> number                    transparence de la main depuis l'appui sur la caisse (0 → 1)
+--   TutorialV4.RingShown(progress, releasedSince?, fromProgress?) -> number   anneau : maintien, ou retour à zéro après relâche
+--   TutorialV4.RingRotations(progress) -> (right, left)     rotations des UIGradient des deux moitiés (départ à midi, horaire)
+--   TutorialV4.ChevronLit(t, rank) -> boolean               chevron rank (1 = le plus proche du joueur) allumé à l'instant t
+--   TutorialV4.ChevronSpots(distance) -> { number }         distances (studs, depuis les pieds) des copies de chevrons
+--   TutorialV4.TextPhase(since) -> ("old" | "new", transparency)   changement de consigne, jamais les deux ensemble
+--   TutorialV4.LockOpen(since) -> (closedT, openT, shown)   cadenas qui s'ouvre : fondu vers LockOpen, puis le vert tient
 
 local Tutorial = require(script.Parent.Config.Tutorial)
 
@@ -72,6 +81,10 @@ export type Context = {
 	nightLeft: number?, -- s avant l'aube (NightPhaseEndsAt), phase Night
 	-- Sous la lampe : un point hors lumière atteignable a été trouvé (la flèche y va), sinon la limite seulement.
 	shelter: boolean?,
+	-- L-883 : studs entre le joueur et le seuil de sa porte (la cible du serveur hors de sa boutique, étapes 4 à 7).
+	doorDistance: number?,
+	-- L-883 : copies de FX_Tutorial_Chevrons posées au sol et à l'écran (TutorialController) ; Steps n'en est que le repli.
+	chevrons: number?,
 	-- Aide graduée (section 14 V2, AidStep) : 1 = démontrer le geste ; revalidate : la cible pulse (revalidée).
 	aid: number?,
 	revalidate: boolean?,
@@ -92,6 +105,8 @@ export type Guide = {
 	Pulse: boolean, -- la cible pulse (plaque : argent en poche + prêt sur la plaque ≥ prix)
 	Gestures: boolean, -- faux : aucun geste ni démonstration (ouverture engagée, attente imposée)
 	Revalidate: boolean, -- aide graduée : 8 s sans progrès, cible et invite revalidées (le client les relit, la cible pulse)
+	Quiet: boolean, -- L-883 (E « près ») : la consigne s'efface, le reste (enseigne, chevrons) reste
+	Perimeter: boolean, -- L-883 (D1, D2) : coins sur le périmètre de la plaque (sa boîte vue à l'écran)
 }
 
 -- Aide graduée (section 14 V2) : état par joueur, tenu par le client.
@@ -218,6 +233,8 @@ local function guide(key: string, vars: { [string]: any }?): Guide
 		Pulse = false,
 		Gestures = true,
 		Revalidate = false,
+		Quiet = false,
+		Perimeter = false,
 	}
 end
 
@@ -357,6 +374,8 @@ local function bringGuide(ctx: Context): Guide
 	if not ctx.insideShop then
 		local g = guide("GoToShop")
 		g.Demo = "Steps"
+		-- L-883 (4) : « loin » = consigne + chevrons ; « près » du seuil = la consigne s'efface, l'enseigne reste.
+		g.Quiet = ctx.doorDistance ~= nil and ctx.doorDistance <= V4.ShopNear
 		return g
 	end
 	if ctx.placing then
@@ -400,17 +419,13 @@ local function displayGuide(ctx: Context): Guide?
 	if hint == "PlaceFloorItem" then
 		return bringGuide(ctx)
 	elseif hint == "WaitUnlock" then
+		-- L-883 (2) : phase passive, « WAIT FOR IT TO UNLOCK » : ni main ni coins sur l'objet, ni barre ; seulement le cadenas
+		-- et ses secondes au-dessus de l'objet (BB_TutorialLock, ou ses secondes seules si le badge d'antivol du jeu se voit).
 		local g = guide("Unlocking")
-		g.Corners = true
 		g.Gestures = false
 		local left = ctx.have
 		if left ~= nil then
 			g.Lock = math.max(0, left)
-			g.Sub = TutorialV4.Fill(SUBS.Unlock, { seconds = math.ceil(math.max(0, left)) })
-			local total = ctx.need
-			if total ~= nil and total > 0 then
-				g.Progress = math.clamp(1 - left / total, 0, 1)
-			end
 		end
 		return g
 	elseif hint == "TakeUnlocked" then
@@ -451,9 +466,11 @@ local function displayGuide(ctx: Context): Guide?
 	return nil
 end
 
+-- L-883 (3) D1 : « STEP ON THE GREEN PAD », coins sur le périmètre de la plaque et chevrons jusqu'à son bord, sans la carte.
 local function padGuide(ctx: Context, key: string): Guide
 	local g = guide(key)
 	g.Corners = true
+	g.Perimeter = true
 	g.Demo = "Steps"
 	local ready = ctx.padReady
 	if ready ~= nil and ready >= 1 then
@@ -506,14 +523,17 @@ local function buyGuide(ctx: Context): Guide
 		-- Assez en poche et sur la plaque : marcher sur la plaque ; sinon, encaisser ce qui est prêt et attendre.
 		local g = guide(if ready >= 1 then "StepOnPad" else "CollectMore")
 		g.Corners = true
+		g.Perimeter = true
 		g.Demo = if ready >= 1 then "Steps" else nil
 		g.Gestures = ready >= 1
 		g.Pulse = ready >= 1 and cash + ready >= price
 		if ready >= 1 then
+			-- L-883 (3) : D1 (plaque à encaisser), sans la carte.
 			g.Sub = TutorialV4.Fill(SUBS.MoneyReady, { have = money(cash), need = money(price), ready = money(ready) })
-		else
-			g.Sub = TutorialV4.Fill(SUBS.Money, { have = money(cash), need = money(price) })
+			return g
 		end
+		-- L-883 (3) : D2 après l'encaissement, « COLLECT MORE CASH » avec BB_TutorialGoal, coins gardés.
+		g.Sub = TutorialV4.Fill(SUBS.Money, { have = money(cash), need = money(price) })
 		return withGoal(g, ctx)
 	end
 	if ctx.shopOpen then
@@ -575,7 +595,7 @@ local function resolve(ctx: Context): Guide
 			return g
 		end
 		if hint == "CollectCash" then
-			return withGoal(padGuide(ctx, "StepOnPad"), ctx)
+			return padGuide(ctx, "StepOnPad") -- L-883 (3) : D1, la carte vient seulement avec COLLECT MORE CASH (D2)
 		end
 		local idle = guide("DisplayItem")
 		idle.Corners = true
@@ -614,7 +634,118 @@ function TutorialV4.Resolve(ctx: Context): Guide
 		g.Revalidate = true
 		g.Pulse = g.Pulse or g.Corners
 	end
+	-- L-883 : Steps (trois chevrons à l'écran) n'est que le repli des chevrons posés au sol : rien à l'écran s'ils se voient.
+	if g.Demo == "Steps" and (ctx.chevrons or 0) > 0 then
+		g.Demo = nil
+	end
 	return g
+end
+
+------------------------------------------------------------------------------
+-- L-883 : mouvements (temps en s, valeurs de Config/Tutorial.V4)
+------------------------------------------------------------------------------
+
+-- Main qui tape (Hand, Cursor) : (enfoncement en px, échelle, contact) à l'instant t de la boucle. Contact : HandClick à la
+-- place de la main, s'il est livré. Souris (Keyboard) : TapDepthMouse px, sinon TapDepthTouch.
+function TutorialV4.Tap(t: number, input: Input): (number, number, boolean)
+	local depth = if input == "Keyboard" then V4.TapDepthMouse else V4.TapDepthTouch
+	local loop = V4.TapRest + V4.TapDown + V4.TapContact + V4.TapBack
+	local phase = t % loop
+	local function at(share: number): (number, number)
+		return depth * share, 1 + (V4.TapScale - 1) * share
+	end
+	if phase < V4.TapRest then
+		return 0, 1, false
+	end
+	phase -= V4.TapRest
+	if phase < V4.TapDown then
+		local d, s = at(phase / V4.TapDown)
+		return d, s, false
+	end
+	phase -= V4.TapDown
+	if phase < V4.TapContact then
+		local d, s = at(1)
+		return d, s, true
+	end
+	phase -= V4.TapContact
+	local d, s = at(1 - math.min(1, phase / V4.TapBack))
+	return d, s, false
+end
+
+-- Transparence de la main depuis l'appui sur la caisse : elle s'efface en HoldHandFade s.
+function TutorialV4.HoldHand(since: number): number
+	return math.clamp(since / V4.HoldHandFade, 0, 1)
+end
+
+-- Remplissage montré de l'anneau (0 à 1) : la progression du maintien ; relâché (releasedSince s, depuis fromProgress) : le
+-- retour à zéro en RingReset s. Jamais rempli sans appui.
+function TutorialV4.RingShown(progress: number?, releasedSince: number?, fromProgress: number?): number
+	if progress ~= nil then
+		return math.clamp(progress, 0, 1)
+	end
+	if releasedSince ~= nil and fromProgress ~= nil and releasedSince < V4.RingReset then
+		return math.clamp(fromProgress, 0, 1) * (1 - releasedSince / V4.RingReset)
+	end
+	return 0
+end
+
+-- Anneau rempli de midi dans le sens horaire jusqu'à progress (0 à 1), en deux moitiés (droite : 0 à 50 %, gauche : 50 à
+-- 100 %), chacune une copie de l'image découpée par sa moitié, masquée par un UIGradient en marche nette (transparent sur la
+-- première moitié de son axe) : rotation du dégradé de chaque moitié, en degrés (axe tourné dans le sens horaire de l'écran).
+function TutorialV4.RingRotations(progress: number): (number, number)
+	local angle = math.clamp(progress, 0, 1) * 360
+	local right = math.clamp(angle, 0, 180)
+	local left = math.clamp(angle, 180, 360)
+	return right + 180, left + 180
+end
+
+-- Chevron de rang `rank` d'une copie (1 = le plus proche du joueur) allumé : un de plus toutes les ChevronStep s, du plus proche
+-- au plus loin, boucle de ChevronLoop s.
+function TutorialV4.ChevronLit(t: number, rank: number): boolean
+	return (t % V4.ChevronLoop) >= (rank - 1) * V4.ChevronStep
+end
+
+-- Distances depuis les pieds des copies de chevrons sur la droite joueur → cible, `distance` studs jusqu'au bord de la cible :
+-- chaque copie entière avant le bord.
+function TutorialV4.ChevronSpots(distance: number): { number }
+	local spots: { number } = {}
+	for index = 1, V4.ChevronGroups do
+		local at = V4.ChevronAhead + (index - 1) * V4.ChevronSpacing
+		if at + V4.ChevronHalf > distance then
+			break
+		end
+		table.insert(spots, at)
+	end
+	return spots
+end
+
+-- Changement de consigne, `since` s après : l'ancienne s'efface (TextOut), puis la nouvelle apparaît (TextIn) ; transparence
+-- du texte montré.
+function TutorialV4.TextPhase(since: number): ("old" | "new", number)
+	if since < V4.TextOut then
+		return "old", math.clamp(since / V4.TextOut, 0, 1)
+	end
+	local inside = since - V4.TextOut
+	if inside < V4.TextIn then
+		return "new", 1 - inside / V4.TextIn
+	end
+	return "new", 0
+end
+
+-- Cadenas qui s'ouvre, `since` s après la fin de l'antivol : (transparence du cadenas fermé, de LockOpen, montré). Fondu
+-- en LockOpenTurn s, puis le vert tient LockOpenHold s.
+function TutorialV4.LockOpen(since: number): (number, number, boolean)
+	if since < 0 then
+		return 0, 1, true
+	end
+	if since < V4.LockOpenTurn then
+		local share = since / V4.LockOpenTurn
+		return share, 1 - share, true
+	end
+	if since < V4.LockOpenTurn + V4.LockOpenHold then
+		return 1, 0, true
+	end
+	return 1, 0, false
 end
 
 function TutorialV4.AidNew(now: number): AidState

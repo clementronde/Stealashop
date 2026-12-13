@@ -2346,7 +2346,9 @@ table.insert(UI.Screens, {
 -- Tuto v4 (Cantin 14/12, Features.TutorialV4 ; L-878, demande à Clément) : écrans et billboards lus par TutorialV4Controller,
 -- tous facultatifs : sans eux, un repli gris fait par le code (sauf BB_TutorialLock : le temps reste sur l'objet, BB_AntiTheft).
 -- Seuls Enabled, les textes, Visible, Position (Root du geste, EdgeArrow), Rotation (EdgeArrow) et la taille X des Fill sont
--- touchés ; billboards : copie posée sur la cible (Adornee), Size en studs suivant la cible (BB_TutorialTarget).
+-- touchés ; billboards : copie posée sur la cible (Adornee), Size en studs suivant la cible (BB_TutorialTarget). L-883 : en
+-- plus, la transparence des textes et des images (transitions, main qui s'efface, cadenas qui s'ouvre), Image (cadenas
+-- ouvert), un UIScale dans la copie de la main pendant la tape.
 table.insert(UI.Screens, {
 	Name = "UI_TutorialObjective",
 	Class = "ScreenGui",
@@ -2380,11 +2382,16 @@ table.insert(UI.Screens, {
 	Optional = true,
 	Elements = {
 		{ Path = "Root" },
+		-- L-883 : Hand (tactile) et Cursor (souris) sont la même main, bout du doigt à leur AnchorPoint (le code pose Position sur
+		-- le point visé, l'enfonce de quelques px et règle un UIScale de la copie pendant la tape).
 		{ Path = "Hand", Optional = true, Note = "pas de main (tactile)" },
 		{ Path = "Cursor", Optional = true, Note = "pas de curseur (souris)" },
+		-- L-883 : la main au contact (140 ms de chaque tape), à la place de Hand ou Cursor.
+		{ Path = "HandClick", Optional = true, Note = "la main ne change pas d'image au contact" },
 		{ Path = "HoldRing", Optional = true, Note = "pas d'anneau de maintien" },
-		-- Tranche 2 : progression du maintien (0 à 1) par un UIGradient de Fill (Transparency en marche nette ; créé par le code
-		-- dans la copie du joueur s'il manque), ou la taille X d'un Frame.
+		-- Progression du maintien (0 à 1), L-883 : de midi dans le sens horaire ; Fill (ImageLabel) caché dans la copie du joueur et
+		-- remplacé par deux copies de son image découpées par moitié, masquées par un UIGradient tourné par le code ; ou la taille
+		-- X d'un Frame.
 		{ Path = "HoldRing.Fill", Optional = true, Note = "anneau de maintien sans progression" },
 		{ Path = "Steps", Optional = true, Note = "pas de pas (marcher)" },
 		-- Tranche 2 (décision 5, ITEM SECURED) : vignette qui vole de l'objet porté à sa case (barre ou sac), invisible : le code
@@ -2409,9 +2416,10 @@ table.insert(UI.Billboards, {
 	Optional = true,
 	Elements = {
 		{ Path = "LockIcon", Optional = true, Note = "cadenas sans icône" },
-		-- Tranche 2 (décision 13) : le cadenas ouvert (image LockOpen), caché ; à la fin de l'antivol le code cache LockIcon et
-		-- montre celui-ci V4.LockOpenTime s. Absent : le cadenas disparaît à la fin, comme avant.
-		{ Path = "LockOpenIcon", Optional = true, Note = "pas de cadenas qui s'ouvre" },
+		-- Le cadenas ouvert (image LockOpen), caché ; L-883 : à la fin de l'antivol, fondu de LockIcon vers lui en
+		-- V4.LockOpenTurn s, puis V4.LockOpenHold s. Absent (DEV v2368) : le code en fait une copie de LockIcon avec
+		-- V4.LockOpenImage.
+		{ Path = "LockOpenIcon", Optional = true, Note = "copie de LockIcon avec l'image LockOpen (code)" },
 		{ Path = "TimerLabel", Class = "TextLabel" },
 	} :: { Element },
 })

@@ -559,9 +559,44 @@ local Tutorial = {
 		IdleRevalidate = 8,
 		AidNear = 12, -- V0 proposé, absent du document
 		AidCloser = 2, -- V0 proposé
-		-- Décision 13 (section 11 V2) : le cadenas ouvert (LockOpenIcon de BB_TutorialLock) reste LockOpenTime s après la fin de
-		-- l'antivol. V0 proposé.
-		LockOpenTime = 0.8,
+		-- L-883 (guidage v4 validé par Clément, DEV v2368) : à la fin de l'antivol, le cadenas fermé passe à l'image LockOpen
+		-- (l'anse monte et se décale) en LockOpenTurn s, puis le vert tient LockOpenHold s et le cadenas part. Image LockOpen :
+		-- ID d'image donné par Clément dans la liaison (le cadenas fermé est son LockIcon).
+		LockOpenTurn = 0.18,
+		LockOpenHold = 0.35,
+		LockOpenImage = "rbxassetid://130618930545293",
+		-- L-883 (1) : la main (Hand au tactile, Cursor à la souris, même image ; bout du doigt à AnchorPoint) tape : repos TapRest s,
+		-- descente de TapDepthTouch px (TapDepthMouse sur PC) à l'échelle TapScale en TapDown s, contact TapContact s (HandClick
+		-- s'il est livré), retour TapBack s : une boucle de 0,75 s. Sur la caisse, la main s'efface en HoldHandFade s dès l'appui,
+		-- HoldRing suit le maintien (départ à midi, sens horaire) et revient à zéro en RingReset s si on relâche.
+		TapRest = 0.40,
+		TapDown = 0.09,
+		TapContact = 0.14,
+		TapBack = 0.12,
+		TapDepthTouch = 5,
+		TapDepthMouse = 8,
+		TapScale = 0.94,
+		HoldHandFade = 0.08,
+		RingReset = 0.12,
+		-- L-883 (5) : changement de consigne : l'ancienne s'efface en TextOut s, puis la nouvelle apparaît en TextIn s (100 à
+		-- 150 ms en tout), jamais les deux ensemble.
+		TextOut = 0.06,
+		TextIn = 0.06,
+		-- L-883 (4) : FX_Tutorial_Chevrons de Clément : ChevronGroups copies posées sur la droite joueur → cible (seuil de la porte,
+		-- bord de la plaque), la première à ChevronAhead studs des pieds, puis tous les ChevronSpacing studs, chacune entière avant
+		-- le bord (ChevronHalf studs de son centre à sa pointe ; V0 : 3 chevrons espacés de 1,8 stud) ; seules celles qui sont à
+		-- l'écran. Dans chaque copie, un chevron s'allume toutes les ChevronStep s, du plus proche au plus loin, boucle de
+		-- ChevronLoop s ; éteint = transparence ChevronDim au moins (V0). Mouvements réduits : tous allumés.
+		ChevronGroups = 3,
+		ChevronAhead = 5,
+		ChevronSpacing = 6,
+		ChevronHalf = 2.4,
+		ChevronStep = 0.14,
+		ChevronLoop = 0.9,
+		ChevronDim = 0.65,
+		-- L-883 (4), E : à ShopNear studs au plus du seuil de sa porte, la consigne s'efface (« près ») ; l'enseigne BB_YourShop et
+		-- les chevrons restent. V0 (polish de ChatGPT, « environ 8 studs »).
+		ShopNear = 8,
 		-- Décision 5 (section 10 V2, ITEM SECURED) : la vignette de l'objet vole jusqu'à sa case (barre ou sac) en FlyTime s.
 		FlyTime = 0.6, -- V0 proposé
 		-- Décision 11 (section 09 V2, GET OUT OF THE LIGHT) : point hors du faisceau cherché sur des cercles autour du joueur
@@ -633,7 +668,7 @@ local Tutorial = {
 			OpenInventory = "OPEN YOUR INVENTORY",
 			PlaceFloor = "PLACE IT ON THE FLOOR",
 			TryRing = "TRY THE GOLD RING",
-			Unlocking = "UNLOCKING...",
+			Unlocking = "WAIT FOR IT TO UNLOCK", -- L-883 (2) : phase passive, ni main ni coins
 			DisplayItem = "DISPLAY YOUR ITEM",
 			StepOnPad = "STEP ON THE GREEN PAD",
 			StepOnTreadmill = "STEP ON THE TREADMILL",
