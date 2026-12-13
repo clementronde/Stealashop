@@ -15,6 +15,11 @@
 --                                      PROD réelle seulement, les PanelV6.LogDays dernières clés de jour du journal durable
 --                                      AdminLog_v1 (GetAsync, lecture seule, copie gardée LogCacheSeconds s) ; sans doublon, de
 --                                      la plus récente à la plus ancienne, PanelV6.LogMax au plus. Arguments ignorés.
+--   Mail (Features.AdminMailTab / …Dev) a = jour UTC « AAAA-MM-JJ » (vide : aujourd'hui) parmi les PanelV6.MailDays derniers,
+--                                      sinon refusé : messages de ce jour de la DataStore Config/Feedback.Store (Feedback_v1,
+--                                      GetAsync, lecture seule, copie MailCacheSeconds s ; jamais en Studio), texte déjà filtré
+--                                      par FeedbackService, coupé à MailTextMax caractères, MailMax au plus (les plus récents) ;
+--                                      Days = jours proposés, Count = nombre de messages du jour.
 -- Attribut posé sur chaque admin de UserIds à son arrivée : PanelV6.TabsAttribute = onglets permis (« Log ») ; aucun : absent.
 --
 -- API (bancs) :
@@ -29,6 +34,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage.Shared
 local Admin = require(Shared.Config.Admin)
 local Features = require(Shared.Config.Features)
+local Feedback = require(Shared.Config.Feedback)
 local Net = require(Shared.Net.Net)
 
 local AdminService = require(script.Parent.AdminService)
@@ -155,11 +161,73 @@ local function handleLog(_admin: Player): (any, string?)
 end
 
 ------------------------------------------------------------------------------
+-- MAIL
+------------------------------------------------------------------------------
+
+local mailCache: { [string]: { at: number, entries: { any } } } = {}
+
+-- Messages d'un jour UTC de la DataStore des boîtes aux lettres (lecture seule ; jamais en Studio, comme FeedbackService).
+local function readMail(day: string): { any }
+	local cached = mailCache[day]
+	if cached ~= nil and os.clock() - cached.at < SETTINGS.MailCacheSeconds then
+		return cached.entries
+	end
+	local entries: { any } = {}
+	local ok, value = pcall(function(): any
+		return game:GetService("DataStoreService"):GetDataStore(Feedback.Store):GetAsync(day)
+	end)
+	if ok and type(value) == "table" and type(value.Entries) == "table" then
+		entries = value.Entries
+	elseif not ok then
+		warn(`[AdminPanelService] boîte aux lettres {day} illisible : {value}`)
+	end
+	mailCache[day] = { at = os.clock(), entries = entries }
+	return entries
+end
+
+-- a = jour « AAAA-MM-JJ » (vide : aujourd'hui), parmi les PanelV6.MailDays derniers jours UTC ; sinon refusé.
+local function handleMail(_admin: Player, a: string?): (any, string?)
+	local now = os.time()
+	local days: { string } = {}
+	for back = 0, SETTINGS.MailDays - 1 do
+		table.insert(days, os.date("!%Y-%m-%d", now - back * 86400) :: string)
+	end
+	local day = if a == nil or a == "" then days[1] else a
+	if table.find(days, day) == nil then
+		return nil, SETTINGS.Messages.BadDay
+	end
+	if IS_STUDIO then
+		return { Day = day, Days = days, Count = 0, Entries = {} }, SETTINGS.Messages.MailStudio
+	end
+	local list: { any } = {}
+	for _, entry in readMail(day) do
+		if type(entry) == "table" and type(entry.t) == "number" and type(entry.text) == "string" then
+			table.insert(list, {
+				t = entry.t,
+				uid = if type(entry.uid) == "number" then entry.uid else 0,
+				zone = if type(entry.zone) == "number" then entry.zone else 0,
+				kind = text(entry.kind, 8),
+				text = string.sub(entry.text, 1, SETTINGS.MailTextMax),
+			})
+		end
+	end
+	table.sort(list, function(x: any, y: any): boolean
+		return x.t > y.t
+	end)
+	local count = #list
+	while #list > SETTINGS.MailMax do
+		table.remove(list)
+	end
+	return { Day = day, Days = days, Count = count, Entries = list }, nil
+end
+
+------------------------------------------------------------------------------
 -- Appels
 ------------------------------------------------------------------------------
 
 local TABS: { Tab } = {
 	{ Id = "Log", Switch = "AdminLogTab", Handle = handleLog },
+	{ Id = "Mail", Switch = "AdminMailTab", Handle = handleMail },
 }
 local byId: { [string]: Tab } = {}
 for _, tab in TABS do
@@ -220,7 +288,7 @@ function AdminPanelService.Request(player: Player, tab: string, a: string?, b: s
 	if message ~= nil then
 		reply(player, tab, payload ~= nil, message)
 	end
-	return true, if payload ~= nil then payload else message
+	return payload ~= nil, if payload ~= nil then payload else message
 end
 
 -- Onglets permis à cet admin (« Log »), nil s'il n'y en a aucun ou s'il n'est pas admin de la liste.

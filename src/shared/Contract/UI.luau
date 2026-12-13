@@ -2248,6 +2248,16 @@ for _, screenDef in UI.Screens do
 			{ Path = "LogSection.LogList.Template.Who", Class = "TextLabel" },
 			{ Path = "LogSection.LogList.Template.Action", Class = "TextLabel" },
 			{ Path = "LogSection.LogList.Template.Server", Class = "TextLabel" },
+			-- MAIL (Features.AdminMailTab ; Page = « MailSection ») : un jour par copie de DayList.Template, un message par copie de MailList.
+			{ Path = "MailSection", Class = "GuiObject" },
+			{ Path = "MailSection.DayList.Template", Class = "GuiObject", Template = true },
+			{ Path = "MailSection.DayList.Template.DayButton", Class = BUTTON },
+			{ Path = "MailSection.CountLabel", Class = "TextLabel" },
+			{ Path = "MailSection.MailList.Template", Class = "GuiObject", Template = true },
+			{ Path = "MailSection.MailList.Template.SenderName", Class = "TextLabel" },
+			{ Path = "MailSection.MailList.Template.When", Class = "TextLabel" },
+			{ Path = "MailSection.MailList.Template.MessageText", Class = "TextLabel" },
+			{ Path = "MailSection.MailList.Template.Avatar", Class = "ImageLabel" },
 		}
 		for _, element in v6 do
 			table.insert(screenDef.Elements, { Path = element.Path, Class = element.Class, Template = element.Template, Optional = true, Note = "panneau v6 : repli du code (L-892)" })

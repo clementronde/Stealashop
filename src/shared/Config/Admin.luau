@@ -269,10 +269,18 @@ local Admin = {
 		LogMax = 100,
 		LogDays = 2,
 		LogCacheSeconds = 30,
+		-- MAIL : jours proposés (aujourd'hui et les MailDays − 1 d'avant, jours UTC comme les clés de Feedback_v1), messages envoyés
+		-- au plus (les plus récents), caractères gardés par message, durée de la copie d'une clé de jour lue (s).
+		MailDays = 7,
+		MailMax = 50,
+		MailTextMax = 300,
+		MailCacheSeconds = 30,
 		Messages = {
 			Off = "This admin tab is off.",
 			Wait = "Too fast, wait a second.",
 			Unknown = "Unknown admin tab.",
+			BadDay = "Pick one of the last 7 days.",
+			MailStudio = "Studio: mailbox messages are read on the online game only.",
 		},
 	},
 	Commands = Commands,

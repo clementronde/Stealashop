@@ -3272,6 +3272,12 @@ local Features = {
 	AdminLogTab = false,
 	-- L-857 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AdminLogTabDev = true,
+	-- L-892 point 7 / L-857, onglet 6 (Clément 13/12) : onglet MAIL du panneau Admin (messages des boîtes aux lettres, DataStore
+	-- Feedback_v1, un jour UTC à la fois, lecture seule ; jamais en Studio). AdminPanelService, lu à chaque demande ; panneau v5
+	-- allumé. Éteint en PROD (décision C2) ; false = comme avant (aucun onglet MAIL ; « /feedback » reste).
+	AdminMailTab = false,
+	-- L-857 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AdminMailTabDev = true,
 }
 
 export type Features = typeof(Features)

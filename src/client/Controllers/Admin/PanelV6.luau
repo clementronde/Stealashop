@@ -6,6 +6,9 @@
 --
 --   - LOG (LogSection, onglet LogTab ; Features.AdminLogTab) : FilterAll, FilterMe, FilterBans, FilterEvents (filtre local, le
 --     choisi a Selected) ; LogList.Template copié par ligne : Time, Who, Action, Server. Demandé à chaque appui sur l'onglet.
+--   - MAIL (MailSection, onglet MailTab ; Features.AdminMailTab) : DayList.Template (DayButton) copié par jour proposé par le
+--     serveur, le jour choisi a Selected ; CountLabel ; MailList.Template par message : SenderName (pseudo retrouvé par
+--     Players:GetNameFromUserIdAsync), When, MessageText, Avatar (facultatif, tête du joueur). Un appui sur un jour le demande.
 -- Sections absentes : un repli gris aux mêmes noms dans Root.Body, et un onglet copié du premier de Root.Tabs (ctx.buildTab).
 --
 -- API (AdminController) :
@@ -120,7 +123,7 @@ local function grayButtons(ctx: any, rowName: string, names: { { string } }): Fr
 	return row
 end
 
--- Liste grise : un cadre `listName` et son Template caché, une étiquette par champ (`fields` = { { nom, largeur } }).
+-- Liste grise : un cadre `listName` et son Template caché, une étiquette par champ (`fields` = { { nom, largeur, "TextButton"? } }).
 local function grayList(listName: string, fields: { { any } }, rows: number?): Frame
 	local frame = Instance.new("Frame")
 	frame.Name = listName
@@ -141,7 +144,15 @@ local function grayList(listName: string, fields: { { any } }, rows: number?): F
 	line.SortOrder = Enum.SortOrder.LayoutOrder
 	line.Parent = template
 	for index, field in fields do
-		local label = grayLabel(field[1], "", field[2], index)
+		local label: any = grayLabel(field[1], "", field[2], index)
+		if field[3] == "TextButton" then -- champ bouton (jour de MAIL…)
+			local button = Instance.new("TextButton")
+			button.Name = field[1]
+			button.Size = label.Size
+			button.TextScaled = true
+			button.LayoutOrder = index
+			label = button
+		end
 		label.TextWrapped = true
 		label.Parent = template
 	end
@@ -283,11 +294,127 @@ local function bindLog(ctx: any)
 end
 
 ------------------------------------------------------------------------------
+-- MAIL
+------------------------------------------------------------------------------
+
+local MAIL_SECTION = "MailSection"
+local mailState = { day = nil :: string?, ctx = nil :: any }
+local names: { [number]: string } = {}
+local heads: { [number]: string } = {}
+
+-- Pseudo d'un UserId (Players:GetNameFromUserIdAsync, une fois par joueur) ; `done(name)` quand il arrive.
+local function nameOf(userId: number, done: (string) -> ())
+	local known = names[userId]
+	if known ~= nil then
+		done(known)
+		return
+	end
+	task.spawn(function()
+		local ok, name = pcall(function(): any
+			return Players:GetNameFromUserIdAsync(userId)
+		end)
+		if ok and type(name) == "string" then
+			names[userId] = name
+			done(name)
+		end
+	end)
+end
+
+local function headOf(userId: number, done: (string) -> ())
+	local known = heads[userId]
+	if known ~= nil then
+		done(known)
+		return
+	end
+	task.spawn(function()
+		local ok, image = pcall(function(): any
+			return Players:GetUserThumbnailAsync(userId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size48x48)
+		end)
+		if ok and type(image) == "string" then
+			heads[userId] = image
+			done(image)
+		end
+	end)
+end
+
+-- « 2026-12-14 » → « 14/12 ».
+function PanelV6.DayLabel(day: string): string
+	local _, month, date = string.match(day, "^(%d+)%-(%d+)%-(%d+)$")
+	return if month and date then `{date}/{month}` else day
+end
+
+local function paintMail(data: any)
+	local ctx = mailState.ctx
+	if ctx == nil then
+		return
+	end
+	local root = Find.path(ctx.gui, MAIL_SECTION)
+	if root == nil then
+		return
+	end
+	mailState.day = if type(data.Day) == "string" then data.Day else mailState.day
+	local days: { string } = if type(data.Days) == "table" then data.Days else {}
+	render(Find.path(root, "DayList.Template"), days, function(copy: Instance, day: string)
+		local button = Find.path(copy, "DayButton") or copy
+		setText(copy, "DayButton", PanelV6.DayLabel(day))
+		if copy:IsA("TextButton") and Find.path(copy, "DayButton") == nil then
+			(copy :: any).Text = PanelV6.DayLabel(day)
+		end
+		mark(copy, day == mailState.day)
+		if button:IsA("GuiButton") then
+			ctx.connect(ctx.activated(button):Connect(function()
+				ctx.query("Mail", day)
+			end))
+		end
+	end)
+	local entries: { any } = if type(data.Entries) == "table" then data.Entries else {}
+	local count = if type(data.Count) == "number" then data.Count else #entries
+	setText(root, "CountLabel", `{count} message{if count == 1 then "" else "s"} · {PanelV6.DayLabel(mailState.day or "")}`)
+	render(Find.path(root, "MailList.Template"), entries, function(copy: Instance, entry: any)
+		local userId = if type(entry.uid) == "number" then entry.uid else 0
+		local stamp: number = if type(entry.t) == "number" then entry.t else 0
+		local kind = if type(entry.kind) == "string" then `[{string.upper(entry.kind)}] ` else ""
+		setText(copy, "SenderName", tostring(userId))
+		setText(copy, "When", `{tostring(os.date("%H:%M", stamp))} · zone {tostring(entry.zone)}`)
+		setText(copy, "MessageText", kind .. tostring(entry.text))
+		nameOf(userId, function(name: string)
+			setText(copy, "SenderName", name)
+		end)
+		local avatar = Find.path(copy, "Avatar")
+		if avatar and avatar:IsA("ImageLabel") then
+			headOf(userId, function(image: string)
+				(avatar :: ImageLabel).Image = image
+			end)
+		end
+	end)
+end
+
+local function bindMail(ctx: any)
+	local root = section(ctx, MAIL_SECTION, "MAIL · mailbox messages", 1011, function(_frame: Instance, place: (GuiObject) -> ())
+		local days = grayList("DayList", { { "DayButton", 1, "TextButton" } })
+		place(days)
+		local count = grayLabel("CountLabel", "", 1, 0)
+		count.Size = UDim2.new(1, 0, 0, 28)
+		place(count)
+		place(grayList("MailList", { { "SenderName", 0.2 }, { "When", 0.2 }, { "MessageText", 0.6 } }, 3))
+	end)
+	if root == nil then
+		return
+	end
+	mailState.ctx = ctx
+	pcall(ctx.buildTab, ctx.gui, MAIL_SECTION, "MailTab", "MAIL")
+	onTab(ctx, MAIL_SECTION, function()
+		ctx.query("Mail", mailState.day)
+	end)
+end
+
+------------------------------------------------------------------------------
 -- Branchement
 ------------------------------------------------------------------------------
 
 local TABS: { { id: string, page: string, bind: (any) -> () } } = {
 	{ id = "Log", page = LOG_SECTION, bind = bindLog },
+	{ id = "Mail", page = MAIL_SECTION, bind = bindMail },
 }
 
 local bound: { [Instance]: { [string]: boolean } } = setmetatable({}, { __mode = "k" }) :: any
@@ -323,6 +450,8 @@ function PanelV6.Receive(tab: string, json: string)
 	if tab == "Log" and type(data.Entries) == "table" then
 		logState.entries = data.Entries
 		paintLog()
+	elseif tab == "Mail" then
+		paintMail(data)
 	end
 end
 

@@ -123,7 +123,7 @@ function newServer(env)
 	local NetF = node("Folder", "Net", SharedF)
 	local services = node("Folder", "Services")
 	srv.services = services
-	for _, name in { "Admin", "DeepFreeze", "AdminAbuse", "LiveFeatures" } do
+	for _, name in { "Admin", "DeepFreeze", "AdminAbuse", "LiveFeatures", "Feedback" } do
 		node("ModuleScript", name, ConfigF)._key = `src/shared/Config/{name}.luau`
 	end
 	node("ModuleScript", "Features", ConfigF)._value = env.features

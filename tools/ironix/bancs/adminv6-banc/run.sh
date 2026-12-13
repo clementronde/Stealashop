@@ -60,7 +60,7 @@ CLIENT="shared/Config/Admin.luau shared/Config/AdminAbuse.luau shared/Config/Liv
 monter "$T/p.luau" "$CLIENT" fauxclient.luau tests.portee.luau
 partie P "$T/p.luau"
 
-SERVER="shared/Config/Admin.luau shared/Config/DeepFreeze.luau shared/Config/AdminAbuse.luau shared/Config/LiveFeatures.luau server/Services/AdminPanelService.luau server/Services/AdminSwitchesService.luau"
+SERVER="shared/Config/Admin.luau shared/Config/Feedback.luau shared/Config/DeepFreeze.luau shared/Config/AdminAbuse.luau shared/Config/LiveFeatures.luau server/Services/AdminPanelService.luau server/Services/AdminSwitchesService.luau"
 
 # L : onglet LOG (AdminPanelService ; AdminService bouché) -------------------------------------------------------------------------
 if grep -q "AdminLogTab = " "$F"; then
@@ -83,6 +83,12 @@ if grep -q "AdminLogTab = " "$F"; then
 	# O : module client Admin/PanelV6 (onglets v6) sur un faux arbre d'UI.
 	monter "$T/o.luau" "$CLIENT client/Controllers/Admin/PanelV6.luau" fauxclient.luau tests.onglets.luau
 	partie O "$T/o.luau"
+fi
+
+# M : onglet MAIL (AdminPanelService ; AdminService bouché ; faux DataStore Feedback_v1) ------------------------------------------
+if grep -q "AdminMailTab = " "$F"; then
+	monter "$T/m.luau" "$SERVER" fauxserveur.luau tests.mail.luau
+	partie M "$T/m.luau"
 fi
 
 echo "$NAME : $total vérification(s), $fails échec(s)"

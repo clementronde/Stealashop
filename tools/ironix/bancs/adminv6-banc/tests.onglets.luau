@@ -74,4 +74,38 @@ do
 	localPlayer:SetAttribute("AdminPanelTabs", "Log")
 end
 
+-- 3. MAIL ------------------------------------------------------------------------------------------------------------------------
+if SOURCES["src/client/Controllers/Admin/PanelV6.luau"] and string.find(SOURCES["src/client/Controllers/Admin/PanelV6.luau"], "MAIL_SECTION", 1, true) then
+	table.clear(QUERIES)
+	localPlayer:SetAttribute("AdminPanelTabs", "Log")
+	PanelV6.Bind(ctx)
+	check("O16 MAIL absent de l'attribut : pas de section", body:FindFirstChild("MailSection") == nil)
+	localPlayer:SetAttribute("AdminPanelTabs", "Log,Mail")
+	local tab = node("TextButton", "MailTab", tabs)
+	tab:SetAttribute("Page", "MailSection")
+	PanelV6.Bind(ctx)
+	local section = body:FindFirstChild("MailSection")
+	check("O17 MAIL permis : repli gris aux noms du contrat", section ~= nil and section:FindFirstChild("DayList", true) ~= nil and section.DayList.Template:FindFirstChild("DayButton") ~= nil and section:FindFirstChild("CountLabel", true) ~= nil and section.MailList.Template:FindFirstChild("MessageText") ~= nil)
+	click(tab)
+	check("O18 appui sur l'onglet : demande Mail (aujourd'hui)", #QUERIES == 1 and QUERIES[1].tab == "Mail" and QUERIES[1].a == nil)
+	DECODE["m1"] = {
+		Day = "2026-12-14",
+		Days = { "2026-12-14", "2026-12-13", "2026-12-12" },
+		Count = 3,
+		Entries = {
+			{ t = 1765700000, uid = 102, zone = 1, text = "Hello team" },
+			{ t = 1765690000, uid = 101, zone = 2, kind = "bug", text = "The guard is too fast" },
+		},
+	}
+	PanelV6.Receive("Mail", "m1")
+	local days = names(section.DayList)
+	check("O19 un bouton par jour proposé, « 14/12 », le jour choisi allumé", #days == 3 and days[1].DayButton.Text == "14/12" and days[1]:GetAttribute("Selected") == true and days[2]:GetAttribute("Selected") == false)
+	local rows = names(section.MailList)
+	check("O20 un message par ligne, catégorie devant le texte", #rows == 2 and rows[2].MessageText.Text == "[BUG] The guard is too fast" and rows[1].SenderName.Text == "102")
+	check("O21 CountLabel", section.CountLabel.Text == "3 messages · 14/12", section.CountLabel.Text)
+	click(days[2].DayButton)
+	check("O22 appui sur un jour : demande ce jour", QUERIES[#QUERIES].tab == "Mail" and QUERIES[#QUERIES].a == "2026-12-13")
+	check("O23 DayLabel", PanelV6.DayLabel("2026-01-05") == "05/01")
+end
+
 print(`banc adminv6 O : {checks} vérification(s), {fails} échec(s)`)
