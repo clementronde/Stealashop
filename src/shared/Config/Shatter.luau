@@ -297,6 +297,7 @@ local Shatter = {
 		LabelMinScale = 0.55, -- texte caché sous 55 % de taille (11 px au plus petit)
 		TutorialDistHide = 26, -- première vitre du tuto (TutorialSteps) : visible jusqu'à 26 studs, même sans arme
 		AimLiftPx = 40, -- centre de la barre à 40 px (avant la mise à l'échelle) au-dessus du point visé, puis du point d'impact
+		HeadLift = 3, -- studs au-dessus du centre du HumanoidRootPart : la barre se pose juste au-dessus de la tête du joueur (Cantin 14/12, T-823 ; V0)
 		HoldPx = 12, -- après le premier coup, un nouvel impact à moins de 12 px à l'écran ne déplace pas la barre
 		-- Réglages du code (pas d'attribut).
 		FadeIn = 0.10, -- s

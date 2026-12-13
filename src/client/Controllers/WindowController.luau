@@ -115,6 +115,7 @@ type Look = {
 	SizeOffset: Vector2,
 	StudsOffset: Vector3,
 	MaxDistance: number,
+	AlwaysOnTop: boolean,
 	Adornee: Instance?,
 	LabelVisible: boolean,
 	Fades: { Fade },
@@ -360,6 +361,7 @@ local function releaseFocus()
 	gui.SizeOffset = look.SizeOffset
 	gui.StudsOffset = look.StudsOffset
 	gui.MaxDistance = look.MaxDistance
+	gui.AlwaysOnTop = look.AlwaysOnTop
 	gui.Adornee = look.Adornee :: any -- nil compris (accroche d'origine, que refresh revoit)
 	for _, fade in look.Fades do
 		(fade.Object :: any)[fade.Property] = fade.Value
@@ -628,6 +630,7 @@ local function saveLook(entry: Entry, gui: BillboardGui): Look
 		SizeOffset = gui.SizeOffset,
 		StudsOffset = gui.StudsOffset,
 		MaxDistance = gui.MaxDistance,
+		AlwaysOnTop = gui.AlwaysOnTop,
 		Adornee = gui.Adornee,
 		LabelVisible = if label then label.Visible else true,
 		Fades = fades,
@@ -668,6 +671,10 @@ local function stepFocus(dt: number)
 		end
 	end
 	local target = focusImpact or (if position then closestPoint(entry.Window, position) else nil)
+	-- Cantin 14/12 (T-823) : la barre se tient juste au-dessus de la tête du joueur (même X et Z sur la vitre), dans la vitre.
+	if target and position then
+		target = closestPoint(entry.Window, Vector3.new(target.X, position.Y + OnGlass.HeadLift, target.Z)) or target
+	end
 	local shown = focusAnchor
 	if target then
 		shown = if shown then shown:Lerp(target, 1 - math.exp(-3 * dt / OnGlass.Smooth)) else target
@@ -721,6 +728,7 @@ local function setFocus(entry: Entry)
 	gui.Enabled = false
 	gui.StudsOffset = Vector3.zero
 	gui.MaxDistance = math.huge
+	gui.AlwaysOnTop = true -- Clément 13/12 (L-889) : la barre passe devant le nom des joueurs
 	gui.Adornee = aimAttachment()
 	focusStep = RunService.Heartbeat:Connect(stepFocus)
 	refresh(entry, rootPosition()) -- texte et Fill à jour avant la première image
