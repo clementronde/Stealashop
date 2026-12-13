@@ -27,7 +27,7 @@ local DRY_RUN = true -- passer à false SEULEMENT après le oui de Clément
 local RESTAURER = false -- true : remet la transparence d'avant et retire les Decals de reflets
 local TRANSPARENCY = 0.35
 local COULEUR_VITRE = Color3.fromHex("#7CC0FF") -- variantes de la planche apercu_vitre_bleus.png : A #9FD3FF, B #7CC0FF, C #5AA8F0 ; nil = ne pas toucher la couleur
-local GLINT_TEXTURE = "" -- ID du PNG publié (nombre ou rbxassetid://...). Vide : écriture refusée, sauf SANS_REFLETS
+local GLINT_TEXTURE = "rbxassetid://106878056405528" -- publié le 13/12 par Clément ; ID du PNG publié (nombre ou rbxassetid://...). Vide : écriture refusée, sauf SANS_REFLETS
 local SANS_REFLETS = false -- true : seulement la transparence, pas de Decal
 local SEULEMENT = "" -- nom d'un magasin (ex. "STORE_Z1_Superette") : un essai sur une seule vitre avant de généraliser
 local DECAL_NAME = "FX_WindowGlints"
