@@ -30,6 +30,9 @@
 -- de l'écran. Dans UI_EventBanner : Effect = « ×3 LUCK 12:34 · ×2 CASH 5:00 », Timer = le plus proche de la fin.
 -- L-791 (Features.AdminAbuseThemes ; AdminAbuse.ReadTheme) : thème en cours = son nom à la place de « ADMIN ABUSE » dans
 -- Title (les deux écrans), et sa ligne (Theme.Line) dans Effect de UI_EventBanner quand un seul boost tourne. Le temps reste.
+-- L-851 (Features.EventPillsV4 / …Dev, EventPillsController) : allumé, les boosts (admin abuse, événement live, chance du
+-- serveur) passent par le ruban et les pastilles de l'autre contrôleur : ici ne reste que le fourgon blindé, et
+-- UI_AdminAbuseBanner reste éteint (le carré « SPEED WEEKEND » disparaît). Coupé : tout comme avant.
 --
 -- API (client) :
 --   EventBannerController.GetState() -> { Id: string?, Shown: boolean, Timer: string? }
@@ -111,6 +114,27 @@ local ABUSE: any = (function(): any
 	return if ok and type(value) == "table" and type(value.ById) == "table" then value else nil
 end)()
 local ABUSE_ID = "AdminAbuse"
+
+-- L-851 : mêmes règles que EventPillsController.On (Features.EventPillsV4, ou …Dev avec ProductIds.IsDev) ; Config absente
+-- (faux arbre de banc) : coupé. Relu à chaque appel (LiveFeatures peut changer sans republier).
+local function pillsOn(): boolean
+	local ok, on = pcall(function(): boolean
+		local config = Shared:FindFirstChild("Config")
+		if config == nil or config:FindFirstChild("Features") == nil then
+			return false
+		end
+		local features: any = require(config:WaitForChild("Features") :: any)
+		if features.EventPillsV4 == true then
+			return true
+		end
+		if features.EventPillsV4Dev ~= true or config:FindFirstChild("ProductIds") == nil then
+			return false
+		end
+		local ids: any = require(config:WaitForChild("ProductIds") :: any)
+		return ids.IsDev == true
+	end)
+	return ok and on == true
+end
 
 local EventBannerController = {}
 
@@ -215,7 +239,8 @@ end
 
 -- Ce que la bannière montre : l'admin abuse (sans écran à lui), l'événement live, sinon la chance du serveur ; nil = rien.
 local function currentContent(): Content?
-	if abuseScreen() == nil then
+	local pills = pillsOn() -- L-851 : boosts dans les pastilles, ici le fourgon seul
+	if not pills and abuseScreen() == nil then
 		local abuse = abuseContent()
 		if abuse then
 			local running = abuseTheme() -- L-791 : nom du thème et sa ligne (un seul boost en cours)
@@ -230,7 +255,7 @@ local function currentContent(): Content?
 	end
 	local id = Workspace:GetAttribute(LiveEvents.IdAttribute)
 	local format = if type(id) == "string" then LiveEvents.ById[id] else nil
-	if format then
+	if format and not pills then
 		return { Id = format.Id, Title = format.DisplayName, Effect = format.Effect, Remaining = untilAttribute(LiveEvents.EndsAtAttribute) }
 	end
 	local van = VAN -- a425 : le fourgon blindé, annoncé ou en route
@@ -242,7 +267,7 @@ local function currentContent(): Content?
 			return { Id = VAN_ID, Title = text.Title, Effect = text.Effect, Remaining = left }
 		end
 	end
-	if not LUCK.Enabled then
+	if pills or not LUCK.Enabled then
 		return nil
 	end
 	-- 01/12 (L-583) : la chance du serveur ne compte pas pour un compte restreint ou dont la règle est encore inconnue
@@ -388,6 +413,11 @@ local function refreshAbuse(): boolean
 	local gui = abuseScreen()
 	if gui == nil then
 		clearRows()
+		return false
+	end
+	if pillsOn() then -- L-851
+		clearRows()
+		gui.Enabled = false
 		return false
 	end
 	local list = abuseList()

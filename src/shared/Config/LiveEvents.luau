@@ -270,8 +270,25 @@ local function formatTimer(seconds: number): string
 	return string.format("%d:%02d", minutes, secs)
 end
 
+-- L-851 (Features.EventPillsV4) : ruban et pastille de chaque format et de la chance du serveur. Id du format (ou « ServerLuck »)
+-- → Factor (« ×3 » ; absent : pas de ×N, le facteur de la chance du serveur vient de l'attribut), Short (« LUCK »),
+-- Color (« #RRGGBB »), Icon (rbxassetid de l'image du décor) ou Glyph (signe de repli sans image). Valeurs V0.
+local Pills: { [string]: { Factor: string?, Short: string, Color: string, Icon: string?, Glyph: string? } } = {
+	AdminAbuse = { Factor = "×2", Short = "CASH", Color = "#5CFF4A", Icon = "rbxassetid://70607106051026" },
+	LuckRush = { Factor = "×3", Short = "LUCK", Color = "#5CFF4A", Icon = "rbxassetid://115034674544322" },
+	SaleNight = { Factor = "×2", Short = "WEAK GLASS", Color = "#6FD6FF", Glyph = "💥" },
+	PotionRain = { Factor = "×5", Short = "POTIONS", Color = "#C77DFF", Glyph = "🧪" },
+	ItemRain = { Short = "ITEM RAIN", Color = "#FFD23F", Glyph = "🎁" },
+	TrainingWeekend = { Factor = "×2", Short = "SPEED", Color = "#FFD23F", Glyph = "⚡" },
+	ServerLuck = { Short = "LUCK", Color = "#5CFF4A", Icon = "rbxassetid://115034674544322" },
+}
+for id in Pills do
+	assert(ById[id] ~= nil or id == "ServerLuck", `Config.LiveEvents : pastille sur un format inconnu {id}`)
+end
+
 local LiveEvents = {
 	EffectIds = EffectIds,
+	Pills = Pills,
 	Formats = Formats,
 	ById = ById,
 	Weekly = Weekly,

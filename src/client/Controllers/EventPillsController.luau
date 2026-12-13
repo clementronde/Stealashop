@@ -1,0 +1,584 @@
+--!strict
+-- EventPillsController (client ; L-851, Clément 13/12, UI-016 v4 validée ; Features.EventPillsV4 / EventPillsV4Dev) : à
+-- chaque boost en cours (admin abuse, événement live, chance du serveur), un RUBAN sans fond en haut (« ×2 LUCK 6 MIN », de
+-- la couleur de l'événement, contour noir, 10 s, puis il s'efface) et une PASTILLE en bas à droite (la vraie icône, ×N blanc à
+-- contour noir en bas à droite) avec sa BULLE au survol (PC) ou au toucher (téléphone) : nom, ligne `Line`, « 5:42 LEFT ».
+-- Police Montserrat Heavy à contour noir. Rien n'est envoyé au serveur, rien n'est décidé ici : l'état vient des attributs
+-- du Workspace (AdminAbuseService, EventService, MonetizationService), comme EventBannerController.
+--
+-- Écran construit par le code (Clément l'autorise ; sa version Studio reprendrait les mêmes noms) : UI_EventPills
+--   Ribbon (Frame, liste) > Ribbon_<Clé> (TextLabel, un par boost)
+--   Pills (Frame, liste) > Pill_<Clé> (Frame) > Icon (ImageLabel) ou Glyph (TextLabel de repli), FactorLabel (TextLabel,
+--     « ×2 », absent si le boost n'a pas de ×N), Hit (TextButton transparent : survol, toucher), Bubble (Frame) > BubbleName,
+--     BubbleLine, BubbleTimer (TextLabel).
+-- Clé = « Live_<Id> », « ServerLuck » ou « Abuse_<Id du boost> ». Allumé : EventBannerController ne montre plus que le
+-- fourgon blindé dans UI_EventBanner (le carré « SPEED WEEKEND » disparaît) et laisse UI_AdminAbuseBanner éteint.
+--
+-- API (client) :
+--   EventPillsController.On() -> boolean                       interrupteur lu à chaque appel
+--   EventPillsController.Collect(workspace, now, luckAllowed) -> { Entry }   pure : boosts en cours, dans l'ordre
+--   EventPillsController.RibbonText(entry) -> string           « ×2 LUCK 6 MIN »
+--   EventPillsController.DurationText(seconds) -> string       « 6 MIN », « 45 S », « 1 H 30 »
+--   EventPillsController.GetState() -> { Ribbons: { string }, Pills: { string }, Open: string? }
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local LiveEvents = require(Shared:WaitForChild("Config"):WaitForChild("LiveEvents"))
+local Monetization = require(Shared:WaitForChild("Config"):WaitForChild("Monetization"))
+
+export type Entry = {
+	Key: string,
+	Name: string, -- bulle : nom (le thème en cours pour un boost de thème)
+	Line: string, -- bulle : l'effet
+	Short: string, -- ruban : « LUCK »
+	Factor: string?, -- « ×2 », absent = pas de ×N
+	Color: string, -- « #RRGGBB »
+	Icon: string?,
+	Glyph: string?,
+	EndsAt: number,
+	Remaining: number,
+	Sig: string, -- change quand le boost est relancé (autre facteur ou autre fin) : nouveau ruban
+}
+
+local RIBBON_SECONDS = 10
+local REFRESH = 1
+local YELLOW = "#FFD23F"
+local LUCK = Monetization.ServerLuck
+
+-- Config/AdminAbuse, protégée (absente d'un faux arbre de banc : pas d'admin abuse).
+local ABUSE: any = (function(): any
+	local ok, value = pcall(function(): any
+		local config = Shared:FindFirstChild("Config")
+		local module = if config then config:FindFirstChild("AdminAbuse") else nil
+		return if module then (require :: any)(module) else nil
+	end)
+	return if ok and type(value) == "table" and type(value.ById) == "table" then value else nil
+end)()
+
+local EventPillsController = {}
+
+-- Interrupteur : Features.EventPillsV4, ou EventPillsV4Dev dans le jeu DEV (ProductIds.IsDev). Config absente (faux arbre
+-- de banc) : coupé, comme avant.
+function EventPillsController.On(): boolean
+	local ok, on = pcall(function(): boolean
+		local config = Shared:FindFirstChild("Config")
+		if config == nil or config:FindFirstChild("Features") == nil then
+			return false
+		end
+		local features: any = require(config:WaitForChild("Features") :: any)
+		if features.EventPillsV4 == true then
+			return true
+		end
+		if features.EventPillsV4Dev ~= true or config:FindFirstChild("ProductIds") == nil then
+			return false
+		end
+		local ids: any = require(config:WaitForChild("ProductIds") :: any)
+		return ids.IsDev == true
+	end)
+	return ok and on == true
+end
+
+local function finite(value: any): number?
+	return if type(value) == "number" and value == value and value > -math.huge and value < math.huge then value else nil
+end
+
+local function factorLabel(factor: number): string
+	return if factor == math.floor(factor) then string.format("×%d", factor) else string.format("×%.1f", factor)
+end
+
+function EventPillsController.DurationText(seconds: number): string
+	if seconds < 60 then
+		return string.format("%d S", math.max(1, math.round(seconds)))
+	end
+	local minutes = math.round(seconds / 60)
+	if minutes < 60 then
+		return `{minutes} MIN`
+	end
+	local hours, rest = minutes // 60, minutes % 60
+	return if rest == 0 then `{hours} H` else `{hours} H {rest}`
+end
+
+function EventPillsController.RibbonText(entry: Entry): string
+	local duration = EventPillsController.DurationText(entry.Remaining)
+	return if entry.Factor then `{entry.Factor} {entry.Short} {duration}` else `{entry.Short} {duration}`
+end
+
+-- Les boosts en cours, dans l'ordre : événement live, chance du serveur, boosts d'admin abuse (ordre de lancement).
+function EventPillsController.Collect(workspace: Instance, now: number, luckAllowed: boolean): { Entry }
+	local list: { Entry } = {}
+	-- Événement live (EventService).
+	local id = workspace:GetAttribute(LiveEvents.IdAttribute)
+	local format = if type(id) == "string" then LiveEvents.ById[id] else nil
+	local pill = if format then LiveEvents.Pills[format.Id] else nil
+	local endsAt = finite(workspace:GetAttribute(LiveEvents.EndsAtAttribute))
+	if format and pill and endsAt and endsAt > now then
+		table.insert(list, {
+			Key = `Live_{format.Id}`,
+			Name = format.DisplayName,
+			Line = format.Effect,
+			Short = pill.Short,
+			Factor = pill.Factor,
+			Color = pill.Color,
+			Icon = pill.Icon,
+			Glyph = pill.Glyph,
+			EndsAt = endsAt,
+			Remaining = endsAt - now,
+			Sig = tostring(math.floor(endsAt)),
+		})
+	end
+	-- Chance du serveur (MonetizationService), pas pour un compte restreint (L-583).
+	local luck = LiveEvents.Pills.ServerLuck
+	local luckFactor = finite(workspace:GetAttribute(LUCK.Attribute))
+	local luckEnds = finite(workspace:GetAttribute(LUCK.EndsAtAttribute))
+	if LUCK.Enabled and luckAllowed and luck and luckFactor and luckEnds and luckFactor > 1 and luckEnds > now then
+		table.insert(list, {
+			Key = "ServerLuck",
+			Name = "SERVER LUCK",
+			Line = string.upper(LUCK.Banner.Effect),
+			Short = luck.Short,
+			Factor = factorLabel(luckFactor),
+			Color = luck.Color,
+			Icon = luck.Icon,
+			Glyph = luck.Glyph,
+			EndsAt = luckEnds,
+			Remaining = luckEnds - now,
+			Sig = `{luckFactor}|{math.floor(luckEnds)}`,
+		})
+	end
+	-- Admin abuse : un boost = une pastille ; le thème en cours (CLOVERFALL) donne son nom aux boosts qu'il a lancés.
+	local abuse = ABUSE
+	if abuse and type(abuse.ReadActive) == "function" then
+		local ok, running = pcall(abuse.ReadActive, workspace, now)
+		local themeRunning: any = nil
+		if ok and type(running) == "table" and #running > 0 and type(abuse.ReadTheme) == "function" then
+			local okTheme, found = pcall(abuse.ReadTheme, workspace, now)
+			themeRunning = if okTheme and type(found) == "table" then found else nil
+		end
+		for _, item in if ok and type(running) == "table" then running else {} do
+			local boost = item.Boost
+			local text = abuse.FactorText(item.Factor)
+			local name = tostring(boost.Name)
+			if themeRunning then
+				for _, entry in themeRunning.Theme.Boosts do
+					if entry.Boost == boost.Id then
+						name = tostring(themeRunning.Theme.DisplayName)
+					end
+				end
+			end
+			table.insert(list, {
+				Key = `Abuse_{boost.Id}`,
+				Name = name,
+				Line = string.upper(string.format(boost.Line, text)),
+				Short = tostring(boost.Name),
+				Factor = text,
+				Color = tostring(boost.Color),
+				Icon = boost.Icon,
+				Glyph = boost.Glyph,
+				EndsAt = item.EndsAt,
+				Remaining = item.Remaining,
+				Sig = `{item.Factor}|{math.floor(item.EndsAt)}`,
+			})
+		end
+	end
+	return list
+end
+
+---------------------------------------------------------------- écran
+local function isTouch(): boolean
+	local ok, touch = pcall(function(): boolean
+		local input = game:GetService("UserInputService") :: any
+		return input.PreferredInput == (Enum :: any).PreferredInput.Touch
+	end)
+	return ok and touch == true
+end
+
+local function make(class: string, props: { [string]: any }, parent: Instance?): any
+	local object: any = (Instance.new :: any)(class)
+	for key, value in props do
+		object[key] = value
+	end
+	if parent then
+		object.Parent = parent
+	end
+	return object
+end
+
+local function color(hex: string): Color3
+	return Color3.fromHex(hex)
+end
+
+local function heavy(): Font
+	return Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Heavy)
+end
+
+-- Texte Montserrat Heavy à contour noir (jointure arrondie : pas de pointes).
+local function styleText(label: any, size: number, hex: string, stroke: number)
+	label.BackgroundTransparency = 1
+	label.FontFace = heavy()
+	label.TextSize = size
+	label.TextColor3 = color(hex)
+	local outline: any = make("UIStroke", { Color = Color3.new(0, 0, 0), Thickness = stroke }, label)
+	pcall(function()
+		outline.LineJoinMode = Enum.LineJoinMode.Round
+	end)
+end
+
+type PillUi = { Frame: any, Bubble: any, Name: any, Line: any, Timer: any, Factor: any?, Entry: Entry }
+
+local gui: any = nil
+local ribbonFrame: any = nil
+local pillsFrame: any = nil
+local pills: { [string]: PillUi } = {}
+local order: { string } = {}
+local ribbons: { [string]: any } = {}
+local ribbonKeys: { string } = {}
+local known: { [string]: string } = {}
+local openKey: string? = nil
+local openToken = 0
+local loop: thread? = nil
+
+local function ensureGui(): boolean
+	if gui ~= nil and gui.Parent ~= nil then
+		return true
+	end
+	local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	if playerGui == nil then
+		return false
+	end
+	local touch = isTouch()
+	gui = make("ScreenGui", { Name = "UI_EventPills", ResetOnSpawn = false, IgnoreGuiInset = false, DisplayOrder = 8 }, playerGui)
+	ribbonFrame = make("Frame", {
+		Name = "Ribbon",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0.02),
+		Size = UDim2.fromScale(0.9, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+	}, gui)
+	make("UIListLayout", {
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		Padding = UDim.new(0, 2),
+	}, ribbonFrame)
+	-- Bas à droite ; sur téléphone au-dessus du bouton de saut de Roblox.
+	pillsFrame = make("Frame", {
+		Name = "Pills",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(1, 1),
+		Position = if touch then UDim2.fromScale(0.985, 0.62) else UDim2.fromScale(0.99, 0.97),
+		Size = if touch then UDim2.fromScale(0.5, 0.17) else UDim2.fromScale(0.4, 0.11),
+	}, gui)
+	make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		HorizontalAlignment = Enum.HorizontalAlignment.Right,
+		VerticalAlignment = Enum.VerticalAlignment.Bottom,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Padding = UDim.new(0, 6),
+	}, pillsFrame)
+	return true
+end
+
+local function closeBubble()
+	local key = openKey
+	openKey = nil
+	openToken += 1
+	local ui = if key then pills[key] else nil
+	if ui then
+		ui.Bubble.Visible = false
+	end
+end
+
+local function openBubble(key: string)
+	if openKey == key then
+		return
+	end
+	closeBubble()
+	local ui = pills[key]
+	if ui == nil then
+		return
+	end
+	openKey = key
+	ui.Bubble.Visible = true
+	if isTouch() then -- le toucher n'a pas de « quitter » : la bulle se referme seule
+		local token = openToken
+		task.delay(5, function()
+			if openToken == token then
+				closeBubble()
+			end
+		end)
+	end
+end
+
+local function buildPill(entry: Entry): PillUi
+	local touch = isTouch()
+	local text = if touch then 16 else 22
+	local frame = make("Frame", { Name = `Pill_{entry.Key}`, BackgroundTransparency = 1, Size = UDim2.fromScale(0, 1), ZIndex = 2 }, pillsFrame)
+	make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height }, frame)
+	if entry.Icon then
+		make("ImageLabel", { Name = "Icon", BackgroundTransparency = 1, Image = entry.Icon, ScaleType = Enum.ScaleType.Fit, Size = UDim2.fromScale(1, 1), ZIndex = 2 }, frame)
+	else
+		local glyph = make("TextLabel", { Name = "Glyph", Text = entry.Glyph or "?", TextScaled = true, Size = UDim2.fromScale(1, 1), ZIndex = 2 }, frame)
+		styleText(glyph, 24, "#FFFFFF", 2)
+	end
+	local factor: any = nil
+	if entry.Factor then
+		factor = make("TextLabel", {
+			Name = "FactorLabel",
+			Text = entry.Factor,
+			TextScaled = true,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			AnchorPoint = Vector2.new(1, 1),
+			Position = UDim2.fromScale(1, 1),
+			Size = UDim2.fromScale(0.6, 0.4),
+			ZIndex = 4,
+		}, frame)
+		styleText(factor, 24, "#FFFFFF", 2)
+	end
+	-- Zone de survol et de toucher : toute la pastille (66 px et plus sur téléphone).
+	local hit = make("TextButton", { Name = "Hit", Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 5 }, frame)
+	local bubble = make("Frame", {
+		Name = "Bubble",
+		Visible = false,
+		BackgroundColor3 = Color3.fromRGB(16, 16, 22),
+		BackgroundTransparency = 0.05,
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, 0, 0, -6),
+		Size = UDim2.fromOffset(0, 0),
+		AutomaticSize = Enum.AutomaticSize.XY,
+		ZIndex = 10,
+	}, frame)
+	make("UICorner", { CornerRadius = UDim.new(0, 3) }, bubble)
+	make("UIStroke", { Color = Color3.new(0, 0, 0), Thickness = 2 }, bubble)
+	make("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6) }, bubble)
+	make("UISizeConstraint", { MaxSize = Vector2.new(300, 400) }, bubble)
+	make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 2) }, bubble)
+	local function line(name: string, order: number, hex: string): any
+		local label = make("TextLabel", {
+			Name = name,
+			Text = "",
+			LayoutOrder = order,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextWrapped = true,
+			Size = UDim2.fromOffset(0, 0),
+			AutomaticSize = Enum.AutomaticSize.XY,
+			ZIndex = 10,
+		}, bubble)
+		styleText(label, text, hex, 2)
+		return label
+	end
+	local ui: PillUi = {
+		Frame = frame,
+		Bubble = bubble,
+		Name = line("BubbleName", 1, entry.Color),
+		Line = line("BubbleLine", 2, "#FFFFFF"),
+		Timer = line("BubbleTimer", 3, YELLOW),
+		Factor = factor,
+		Entry = entry,
+	}
+	local key = entry.Key
+	hit.MouseEnter:Connect(function()
+		if not isTouch() then
+			openBubble(key)
+		end
+	end)
+	hit.MouseLeave:Connect(function()
+		if openKey == key and not isTouch() then
+			closeBubble()
+		end
+	end)
+	hit.Activated:Connect(function()
+		if isTouch() then
+			if openKey == key then
+				closeBubble()
+			else
+				openBubble(key)
+			end
+		end
+	end)
+	return ui
+end
+
+local function removeRibbon(key: string, fade: boolean)
+	local label = ribbons[key]
+	ribbons[key] = nil
+	local at = table.find(ribbonKeys, key)
+	if at then
+		table.remove(ribbonKeys, at)
+	end
+	if label == nil then
+		return
+	end
+	if fade then
+		local ok = pcall(function()
+			local tween = game:GetService("TweenService"):Create(label, TweenInfo.new(0.4), { TextTransparency = 1 })
+			tween:Play()
+			task.delay(0.45, function()
+				label:Destroy()
+			end)
+		end)
+		if not ok then
+			label:Destroy()
+		end
+	else
+		label:Destroy()
+	end
+end
+
+local function addRibbon(entry: Entry)
+	local key = entry.Key
+	if ribbons[key] then
+		removeRibbon(key, false)
+	end
+	local touch = isTouch()
+	local label = make("TextLabel", {
+		Name = `Ribbon_{key}`,
+		Text = EventPillsController.RibbonText(entry),
+		Size = UDim2.fromScale(1, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		TextWrapped = true,
+		LayoutOrder = #ribbonKeys + 1,
+	}, ribbonFrame)
+	styleText(label, if touch then 22 else 40, entry.Color, 3)
+	ribbons[key] = label
+	table.insert(ribbonKeys, key)
+	task.delay(RIBBON_SECONDS, function()
+		if ribbons[key] == label then
+			removeRibbon(key, true)
+		end
+	end)
+end
+
+local function clearAll()
+	closeBubble()
+	for key in table.clone(ribbons) do
+		removeRibbon(key, false)
+	end
+	for _, ui in pills do
+		ui.Frame:Destroy()
+	end
+	table.clear(pills)
+	table.clear(order)
+	table.clear(known)
+	if gui then
+		gui:Destroy()
+		gui = nil
+	end
+end
+
+local function luckAllowed(): boolean
+	return Players.LocalPlayer:GetAttribute("PaidRandomItems") == "allowed"
+end
+
+-- Écran à jour ; vrai tant qu'il y a un boost (les chronos de la bulle tournent).
+local function refresh(): boolean
+	if not EventPillsController.On() then
+		clearAll()
+		return false
+	end
+	local list = EventPillsController.Collect(Workspace, Workspace:GetServerTimeNow(), luckAllowed())
+	if #list == 0 then
+		clearAll()
+		return false
+	end
+	if not ensureGui() then
+		return false
+	end
+	local present: { [string]: boolean } = {}
+	for index, entry in list do
+		present[entry.Key] = true
+		if known[entry.Key] ~= entry.Sig then -- nouveau boost, ou relancé : un ruban de 10 s
+			known[entry.Key] = entry.Sig
+			addRibbon(entry)
+			local old = pills[entry.Key]
+			if old then -- relancé : pastille refaite (icône, ×N)
+				if openKey == entry.Key then
+					closeBubble()
+				end
+				old.Frame:Destroy()
+				pills[entry.Key] = nil
+			end
+		end
+		local ui = pills[entry.Key]
+		if ui == nil then
+			ui = buildPill(entry)
+			pills[entry.Key] = ui
+		end
+		ui.Entry = entry
+		ui.Frame.LayoutOrder = index
+		ui.Name.Text = entry.Name
+		ui.Line.Text = entry.Line
+		ui.Timer.Text = `{LiveEvents.FormatTimer(entry.Remaining)} LEFT`
+	end
+	for key, ui in table.clone(pills) do
+		if not present[key] then
+			if openKey == key then
+				closeBubble()
+			end
+			ui.Frame:Destroy()
+			pills[key] = nil
+			known[key] = nil
+			if ribbons[key] then
+				removeRibbon(key, false)
+			end
+		end
+	end
+	table.clear(order)
+	for _, entry in list do
+		table.insert(order, entry.Key)
+	end
+	return true
+end
+
+local function onChanged()
+	if not refresh() or loop ~= nil then
+		return
+	end
+	loop = task.spawn(function()
+		while true do
+			task.wait(REFRESH)
+			if not refresh() then
+				break
+			end
+		end
+		loop = nil
+	end)
+end
+
+function EventPillsController.GetState(): { Ribbons: { string }, Pills: { string }, Open: string? }
+	return { Ribbons = table.clone(ribbonKeys), Pills = table.clone(order), Open = openKey }
+end
+
+function EventPillsController.Start()
+	local watched: { [string]: boolean } = { [LiveEvents.IdAttribute] = true, [LiveEvents.EndsAtAttribute] = true }
+	if LUCK.Enabled then
+		watched[LUCK.Attribute] = true
+		watched[LUCK.EndsAtAttribute] = true
+	end
+	local abuse = ABUSE
+	Workspace.AttributeChanged:Connect(function(name: string)
+		if
+			watched[name]
+			or (
+				abuse ~= nil
+				and (
+					name == abuse.ListAttribute
+					or string.sub(name, 1, #abuse.FactorPrefix) == abuse.FactorPrefix
+					or string.sub(name, 1, #abuse.EndsAtPrefix) == abuse.EndsAtPrefix
+					or name == abuse.ThemeAttribute
+					or name == abuse.ThemeEndsAtAttribute
+				)
+			)
+		then
+			onChanged()
+		end
+	end)
+	pcall(function()
+		Players.LocalPlayer:GetAttributeChangedSignal("PaidRandomItems"):Connect(onChanged)
+	end)
+	onChanged()
+end
+
+return EventPillsController

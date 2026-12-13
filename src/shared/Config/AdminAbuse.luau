@@ -25,6 +25,12 @@ export type Boost = {
 	Label: string,
 	Short: string,
 	Line: string,
+	-- L-851 (Features.EventPillsV4) : pastille et ruban. Name = nom dans la bulle ; Color = « #RRGGBB » du ruban et du nom ;
+	-- Icon = image de l'événement (rbxassetid), Glyph = signe de repli quand il n'y a pas encore d'image.
+	Name: string,
+	Color: string,
+	Icon: string?,
+	Glyph: string?,
 }
 
 -- Un boost en cours, lu dans les attributs du Workspace (ReadActive, client) : temps qui reste en secondes.
@@ -38,16 +44,16 @@ export type Running = {
 local Boosts: { Boost } = {
 	-- Chance tirée à l'ouverture d'un colis de rayon (ShelfLuck ; comptée même quand ShelfOpen.Reveal.EventLuck est
 	-- coupé, par l'attribut LuckAttribute plus bas).
-	{ Id = "Luck", Effect = "ShelfLuck", Invert = false, Label = "Luck", Short = "%s LUCK", Line = "%s luck on every box!" },
+	{ Id = "Luck", Effect = "ShelfLuck", Invert = false, Label = "Luck", Short = "%s LUCK", Line = "%s luck on every box!", Name = "LUCK", Color = "#5CFF4A", Icon = "rbxassetid://115034674544322" },
 	-- Revenus des présentoirs (Income), hors gains hors ligne.
-	{ Id = "Cash", Effect = "Income", Invert = false, Label = "Cash", Short = "%s CASH", Line = "%s cash for everyone!" },
+	{ Id = "Cash", Effect = "Income", Invert = false, Label = "Cash", Short = "%s CASH", Line = "%s cash for everyone!", Name = "CASH", Color = "#5CFF4A", Icon = "rbxassetid://70607106051026" },
 	-- Gains de vitesse du tapis (TrainingGain ; L-644 : « il n'y a plus de training, c'est seulement speed »). Pas la
 	-- vitesse de marche.
-	{ Id = "Speed", Effect = "TrainingGain", Invert = false, Label = "Speed", Short = "%s SPEED", Line = "%s speed from treadmills!" },
+	{ Id = "Speed", Effect = "TrainingGain", Invert = false, Label = "Speed", Short = "%s SPEED", Line = "%s speed from treadmills!", Name = "SPEED", Color = "#FFD23F", Glyph = "⚡" },
 	-- PV des vitrines PNJ divisés par N (WindowHealth = 1 / N).
-	{ Id = "Glass", Effect = "WindowHealth", Invert = true, Label = "Weak glass", Short = "%s WEAK GLASS", Line = "Store windows %s weaker!" },
+	{ Id = "Glass", Effect = "WindowHealth", Invert = true, Label = "Weak glass", Short = "%s WEAK GLASS", Line = "Store windows %s weaker!", Name = "WEAK GLASS", Color = "#6FD6FF", Glyph = "💥" },
 	-- Camions N fois plus fréquents (TruckDelay = 1 / N).
-	{ Id = "Trucks", Effect = "TruckDelay", Invert = true, Label = "Trucks", Short = "%s TRUCKS", Line = "Trucks %s more often!" },
+	{ Id = "Trucks", Effect = "TruckDelay", Invert = true, Label = "Trucks", Short = "%s TRUCKS", Line = "Trucks %s more often!", Name = "TRUCKS", Color = "#FF9A3C", Glyph = "🚚" },
 }
 
 local ById: { [string]: Boost } = {}
