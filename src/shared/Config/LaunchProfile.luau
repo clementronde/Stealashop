@@ -30,7 +30,7 @@ local LaunchProfile = {
 		TableCommit = "10472808",
 		Exceptions = "tools/ironix/profil-lancement.exceptions.tsv",
 		Plan = "docs/claude/plan-de-sortie.md",
-		BaseCommit = "9fa6f25a", -- commit sur lequel le script a tourné (le module est dans le suivant)
+		BaseCommit = "7e62a5ca", -- commit sur lequel le script a tourné (le module est dans le suivant)
 	},
 	-- La règle du profil, dite telle quelle au démarrage.
 	Rule = "DEV moins les exclusions de Cantin (10/12)",
@@ -332,7 +332,7 @@ local LaunchProfile = {
 				"BubblesPaid", -- DEV : BubblesPaid = true ; avant : absente du tableau : X du fichier = true, variante Dev éteinte
 				"FirstHeistEvent", -- DEV : FirstHeistEvent = true ; avant : absente du tableau : X du fichier = true, variante Dev éteinte
 				"ToolBoughtEvent", -- DEV : ToolBoughtEvent = true ; avant : absente du tableau : X du fichier = true, variante Dev éteinte
-				"GuardBlindDuringUnbox", -- DEV : GuardBlindDuringUnboxDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"GuardBlindDuringUnbox", -- DEV : GuardBlindDuringUnbox = true ; avant : absente du tableau : X du fichier = true, variante Dev éteinte
 				"CashTiers", -- DEV : CashTiers = true ; avant : absente du tableau : X du fichier = true, variante Dev éteinte
 				"SpeedPacks", -- DEV : SpeedPacks = true ; avant : absente du tableau : X du fichier = true, variante Dev éteinte
 				"VIPPass", -- DEV : VIPPass = true ; avant : absente du tableau : X du fichier = true, variante Dev éteinte
@@ -340,27 +340,27 @@ local LaunchProfile = {
 				"TrailShopOneTab", -- DEV : TrailShopOneTabDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"LeaderboardTop100", -- DEV : LeaderboardTop100Dev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"CashPadPitchRamp", -- DEV : CashPadPitchRampDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
-				"TreadmillGainSoundOff", -- DEV : TreadmillGainSoundOffDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
-				"PlaytimeFixedItem", -- DEV : PlaytimeFixedItemDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
-				"PlaytimePolish", -- DEV : PlaytimePolishDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"TreadmillGainSoundOff", -- DEV : TreadmillGainSoundOff = true ; avant : absente du tableau : X du fichier = true, variante Dev éteinte
+				"PlaytimeFixedItem", -- DEV : PlaytimeFixedItem = true ; avant : absente du tableau : X du fichier = true, variante Dev éteinte
+				"PlaytimePolish", -- DEV : PlaytimePolish = true ; avant : absente du tableau : X du fichier = true, variante Dev éteinte
 				"GuardStoreSpeedMatch", -- DEV : GuardStoreSpeedMatchDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"RevealOnCrate", -- DEV : RevealOnCrateDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"AdminTargetBoosts", -- DEV : AdminTargetBoostsDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"AdminAbuseThemes", -- DEV : AdminAbuseThemesDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
-				"LockNoCooldown", -- DEV : LockNoCooldownDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"LockNoCooldown", -- DEV : LockNoCooldown = true ; avant : absente du tableau : X du fichier = true, variante Dev éteinte
 				"ShopAttackerMark", -- DEV : ShopAttackerMarkDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"ShopDefenseFling", -- DEV : ShopDefenseFlingDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"LockBrokenDoor", -- DEV : LockBrokenDoorDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
-				"UpgradesList", -- DEV : UpgradesListDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"UpgradesList", -- DEV : UpgradesList = true ; avant : absente du tableau : X du fichier = true, variante Dev éteinte
 				"QuitAnalytics", -- DEV : QuitAnalyticsDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
-				"OutlineDecorFix", -- DEV : OutlineDecorFixDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"OutlineDecorFix", -- DEV : OutlineDecorFix = true ; avant : absente du tableau : X du fichier = true, variante Dev éteinte
 				"TutorialSafe", -- DEV : TutorialSafeDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"BatGlassHint", -- DEV : BatGlassHintDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"TutorialNoPaidOffers", -- DEV : TutorialNoPaidOffersDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"TutorialTrainCheer", -- DEV : TutorialTrainCheerDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"TutorialSmashHint", -- DEV : TutorialSmashHintDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"TutorialPlaceGuide", -- DEV : TutorialPlaceGuideDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
-				"SleepGuardsBoost", -- DEV : SleepGuardsBoostDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"SleepGuardsBoost", -- DEV : SleepGuardsBoost = true ; avant : absente du tableau : X du fichier = true, variante Dev éteinte
 				"NightWallClientSync", -- DEV : NightWallClientSyncDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"ArmoredVanSpawnFix", -- DEV : ArmoredVanSpawnFixDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"AdminEventGuards", -- DEV : AdminEventGuardsDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
@@ -375,23 +375,23 @@ local LaunchProfile = {
 				"AdminFeatureLog", -- DEV : AdminFeatureLogDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"TutorialStep7Guide", -- DEV : TutorialStep7GuideDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"TutorialStoreClosedSkip", -- DEV : TutorialStoreClosedSkipDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
-				"PaidBubbleKeep", -- DEV : PaidBubbleKeepDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"PaidBubbleKeep", -- DEV : PaidBubbleKeep = true ; avant : absente du tableau : X du fichier = true, variante Dev éteinte
 				"VehicleBoxZoneRarity", -- DEV : VehicleBoxZoneRarityDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
-				"ServerLuckPolicyServer", -- DEV : ServerLuckPolicyServerDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
-				"GrantEffectLast", -- DEV : GrantEffectLastDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
-				"SpeedPackMessageFix", -- DEV : SpeedPackMessageFixDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"ServerLuckPolicyServer", -- DEV : ServerLuckPolicyServer = true ; avant : absente du tableau : X du fichier = true, variante Dev éteinte
+				"GrantEffectLast", -- DEV : GrantEffectLast = true ; avant : absente du tableau : X du fichier = true, variante Dev éteinte
+				"SpeedPackMessageFix", -- DEV : SpeedPackMessageFix = true ; avant : absente du tableau : X du fichier = true, variante Dev éteinte
 				"HeistGreedyFix", -- DEV : HeistGreedyFixDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"UnboxFullInventoryGuard", -- DEV : UnboxFullInventoryGuardDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"LeaderboardIncomeNow", -- DEV : LeaderboardIncomeNowDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"GiftZoneFromHeist", -- DEV : GiftZoneFromHeistDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"AdminEventCleanup", -- DEV : AdminEventCleanupDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"LuckRushEffect", -- DEV : LuckRushEffectDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
-				"FreeBubbleWaitsPaid", -- DEV : FreeBubbleWaitsPaidDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"FreeBubbleWaitsPaid", -- DEV : FreeBubbleWaitsPaid = true ; avant : absente du tableau : X du fichier = true, variante Dev éteinte
 				"StowSaveNow", -- DEV : StowSaveNowDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
-				"Luck3Stack", -- DEV : Luck3StackDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"Luck3Stack", -- DEV : Luck3Stack = true ; avant : absente du tableau : X du fichier = true, variante Dev éteinte
 				"PaidEffectKept", -- DEV : PaidEffectKeptDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
-				"RewardIncomeNoTemp", -- DEV : RewardIncomeNoTempDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
-				"BubbleNoneDuringBoost", -- DEV : BubbleNoneDuringBoostDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"RewardIncomeNoTemp", -- DEV : RewardIncomeNoTemp = true ; avant : absente du tableau : X du fichier = true, variante Dev éteinte
+				"BubbleNoneDuringBoost", -- DEV : BubbleNoneDuringBoost = true ; avant : absente du tableau : X du fichier = true, variante Dev éteinte
 				"CarryNeverLost", -- DEV : CarryNeverLostDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"ShopLockNoReentry", -- DEV : ShopLockNoReentryDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"FallSafetyNet", -- DEV : FallSafetyNetDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
@@ -488,32 +488,24 @@ local LaunchProfile = {
 		{ Switch = "WeeklyNoPrivate", Was = "ouverte : plan 3.2 et 3.6 question 10 ; tableau : oui, « classements justes »" },
 		{ Switch = "ShopLockGate", Was = "tableau : non, « Clément 07/12 : défense plus tard (L-606) »" },
 		{ Switch = "StoreReqSigns", Was = "tableau : non, « Cantin : enlever ces panneaux (05/12) »" },
-		{ Switch = "GuardBlindDuringUnbox", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "LockTimeLeft", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "TrailShopOneTab", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "LeaderboardTop100", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "CashPadPitchRamp", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
-		{ Switch = "TreadmillGainSoundOff", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
-		{ Switch = "PlaytimeFixedItem", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
-		{ Switch = "PlaytimePolish", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "GuardStoreSpeedMatch", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "RevealOnCrate", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "AdminTargetBoosts", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "AdminAbuseThemes", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
-		{ Switch = "LockNoCooldown", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "ShopAttackerMark", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "ShopDefenseFling", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "LockBrokenDoor", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
-		{ Switch = "UpgradesList", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "QuitAnalytics", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
-		{ Switch = "OutlineDecorFix", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "TutorialSafe", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "BatGlassHint", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "TutorialNoPaidOffers", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "TutorialTrainCheer", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "TutorialSmashHint", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "TutorialPlaceGuide", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
-		{ Switch = "SleepGuardsBoost", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "NightWallClientSync", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "ArmoredVanSpawnFix", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "AdminEventGuards", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
@@ -528,23 +520,15 @@ local LaunchProfile = {
 		{ Switch = "AdminFeatureLog", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "TutorialStep7Guide", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "TutorialStoreClosedSkip", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
-		{ Switch = "PaidBubbleKeep", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "VehicleBoxZoneRarity", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
-		{ Switch = "ServerLuckPolicyServer", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
-		{ Switch = "GrantEffectLast", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
-		{ Switch = "SpeedPackMessageFix", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "HeistGreedyFix", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "UnboxFullInventoryGuard", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "LeaderboardIncomeNow", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "GiftZoneFromHeist", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "AdminEventCleanup", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "LuckRushEffect", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
-		{ Switch = "FreeBubbleWaitsPaid", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "StowSaveNow", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
-		{ Switch = "Luck3Stack", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "PaidEffectKept", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
-		{ Switch = "RewardIncomeNoTemp", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
-		{ Switch = "BubbleNoneDuringBoost", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "CarryNeverLost", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "ShopLockNoReentry", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "FallSafetyNet", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
@@ -682,7 +666,7 @@ local LaunchProfile = {
 		DevOn = 366, -- fonctions allumées dans le DEV (X ou XDev) le jour de la génération
 		Excluded = 22,
 		Tools = 1,
-		WasOff = 80,
+		WasOff = 64,
 		BeyondDev = 0,
 		Switches = 761, -- lignes de Config/Features le jour de la génération
 		Functions = 400, -- une paire X / XDev compte pour une fonction

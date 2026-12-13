@@ -2507,7 +2507,7 @@ local Features = {
 	-- pendant l'ouverture (vague 62). Fin de l'ouverture : tout reprend (grâce, repérage, poursuite, capture). Poursuite
 	-- déjà en cours (états Wait et Chase) : inchangée, le vigile reste figé (Chase.WaitAfterReveal). Guard/UnboxBlind, lu à
 	-- chaque contrôle (rallumable sans republier). Éteint en PROD (décision C2) ; false = exactement comme avant.
-	GuardBlindDuringUnbox = false,
+	GuardBlindDuringUnbox = true,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	GuardBlindDuringUnboxDev = true,
 	-- L-807 (Clément et Cantin, 12/12) : échelle ×N Cash comme l'échelle Speed (Config/Monetization.CashTiers) : ×2 Cash
@@ -2552,19 +2552,19 @@ local Features = {
 	-- L-809 (Clément, 12/12 : « retirer le tic fort du tapis de course et laisser seulement le tic faible du ×4 / ×2 ») :
 	-- le son Train_Gain des gains du tapis (Config/TreadmillFX GainPops.Sound et Rhythm.Sound), mis à Volume 0 par Clément
 	-- dans le DEV v2256, n'est plus joué (GainController._gainSoundOff). Éteint en PROD (décision C2) ; false = comme avant.
-	TreadmillGainSoundOff = false,
+	TreadmillGainSoundOff = true,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TreadmillGainSoundOffDev = true,
 	-- L-788 point 1 (Clément, 12/12) : la case de 1 h du temps de jeu donne un objet précis à environ 140M/s (Config/Rewards.
 	-- PlaytimeFixedItem : Flying Saucer, zone 5, Épique, 156.25M/s, V0) au lieu du colis Épique de la meilleure zone ; sa ligne
 	-- dit son nom et son revenu. Éteint en PROD (décision C2) ; false = comme avant.
-	PlaytimeFixedItem = false,
+	PlaytimeFixedItem = true,
 	-- L-788 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	PlaytimeFixedItemDev = true,
 	-- L-792 points 1, 3 et 5 (Clément, 12/12) : page du temps de jeu polie : plus de « CLAIMED » écrit dans Timer d'une case prise
 	-- (la coche de Claimed suffit), 15 min « Zone box », barre PlaytimePage.Progress (« NEXT GIFT IN m:ss », « GIFT READY! »,
 	-- « ALL GIFTS UNLOCKED! »). Éteint en PROD (décision C2) ; false = comme avant.
-	PlaytimePolish = false,
+	PlaytimePolish = true,
 	-- L-792 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	PlaytimePolishDev = true,
 	-- L-795 point 1 (Clément 12/12, vu en PROD : « le vigile court à sa vitesse max dans le magasin, on ne peut pas lui
@@ -2610,7 +2610,7 @@ local Features = {
 	-- quoi un verrou relancé aussitôt rendrait la boutique imprenable (SkillTree.LockCooldown, lu à chaque verrou par
 	-- SkillTreeService) ; « Recharges in 120s » retiré de la fiche Lock (au chargement). Éteint en PROD (décision C2) ;
 	-- false = 120 s de recharge, exactement comme avant.
-	LockNoCooldown = false,
+	LockNoCooldown = true,
 	-- L-786 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	LockNoCooldownDev = true,
 	-- L-800 a (Clément 12/12, vu en PROD : « dès qu'un joueur commence à taper la vitre de ta boutique, il passe en rouge et
@@ -2641,7 +2641,7 @@ local Features = {
 	-- renaissance, Offline Time à 4 niveaux (Config/Offline), premières marches adoucies (niveau 2 ÷ 4, niveau 3 ÷ 2) de
 	-- Reinforced Door, Door Breaker, Door Repair et Box Luck. Lu au chargement (Config/SkillTree, Config/Offline). Le Lock
 	-- reste soumis à Features.ShopLock. Éteint en PROD (décision C2) ; false = l'arbre et ses prix, exactement comme avant.
-	UpgradesList = false,
+	UpgradesList = true,
 	-- L-801 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	UpgradesListDev = true,
 	-- L-811 (Clément, 12/12, fiche ANA-001) : savoir quand et pourquoi le joueur quitte. TelemetryService (Telemetry/Quit)
@@ -2655,7 +2655,7 @@ local Features = {
 	-- L-812 (Clément, 12/12) : un arbre et un buisson du décor du jardin du hub (tag WindSway, ENV_Nature_*) avaient un contour
 	-- noir en Play. OutlineController refuse le décor (tag WindSway, nom ENV_Nature_*) et éteint puis vide tout Highlight de
 	-- sa réserve qui vise autre chose qu'un élément suivi. false = comme avant.
-	OutlineDecorFix = false,
+	OutlineDecorFix = true,
 	-- L-812 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	OutlineDecorFixDev = true,
 	-- L-824 (Clément, 12/12) : la première minute sans risque. Pendant son tuto (attribut TutorialStep > 0), le joueur n'a
@@ -2707,7 +2707,7 @@ local Features = {
 	-- à tous (MonetizationService.SleepGuards) ; sans recharge, un rachat remet les 60 s depuis l'achat (Cantin, 13/12).
 	-- Éteint en PROD (décision C2) ;
 	-- false = rien, comme avant (bouton caché, carte « Soon », reçu refusé).
-	SleepGuardsBoost = false,
+	SleepGuardsBoost = true,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	SleepGuardsBoostDev = true,
 	-- Cantin 13/12 (portail de nuit parfois vu ouvert ou entrouvert chez un joueur, renvoyé au spawn s'il passe) : chez
@@ -2819,7 +2819,7 @@ local Features = {
 	-- reviennent en tête de PaidBubbleBoosts du profil ({ Multiplier, At, Credits }) et sont versés à la prochaine séance,
 	-- une seule fois (BubbleService, à la fin de séance de TrainingService). Bulles gratuites inchangées (rien de rendu).
 	-- Lu à chaque fin de séance. Éteint en PROD (décision C2) ; false = le reste est perdu, comme avant.
-	PaidBubbleKeep = false,
+	PaidBubbleKeep = true,
 	-- Audit du 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	PaidBubbleKeepDev = true,
 	-- Cantin 13/12 (audit, décision n° 5) : les colis du camion et du fourgon d'une zone ne donnent que les raretés que
@@ -2836,7 +2836,7 @@ local Features = {
 	-- restreint ou dont la règle est encore illisible (même règle que les reçus, les tours de roue et la carte du client).
 	-- L'escalier L-731 passe d'abord (son message est inchangé). Lu à chaque demande (pris au prochain serveur). Éteint en
 	-- PROD (décision C2) ; false = fenêtre ouverte sans lire la règle, comme avant.
-	ServerLuckPolicyServer = false,
+	ServerLuckPolicyServer = true,
 	-- Audit du 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ServerLuckPolicyServerDev = true,
 	-- Audit du 13/12 (achats, I1 ; « fais tout » de Cantin) : dans le don d'un pack d'argent, du pack de départ et d'une
@@ -2845,14 +2845,14 @@ local Features = {
 	-- boost, télémétrie, publication et annonce après, protégés. Une erreur là n'est qu'un avertissement : le don ne passe
 	-- plus en PendingGrants pour être redonné en entier (argent ou chance en double). Lu à chaque don (pris au prochain
 	-- serveur). Éteint en PROD (décision C2) ; false = l'ordre d'avant, comme avant.
-	GrantEffectLast = false,
+	GrantEffectLast = true,
 	-- Audit du 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	GrantEffectLastDev = true,
 	-- Audit du 13/12 (achats, M1 ; « fais tout » de Cantin) : le message « +X Speed added! » d'un pack de Speed
 	-- (MonetizationService.SpeedPacks.grant) montre la Speed affichée, × le trail équipé (StatsService.GetTrailMultiplier),
 	-- comme la carte de la boutique (RobuxShopController : SpeedPackGain × TrailMultiplier) ; la Speed donnée ne change pas.
 	-- Lu à chaque don (pris au prochain serveur). Éteint en PROD (décision C2) ; false = montant brut, comme avant.
-	SpeedPackMessageFix = false,
+	SpeedPackMessageFix = true,
 	-- Audit du 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	SpeedPackMessageFixDev = true,
 	-- Audit 13/12 n° 9 (casseur bloqué « greedy ») : « un seul braquage à la fois » suit la règle écrite en tête de
@@ -2910,7 +2910,7 @@ local Features = {
 	-- relance plus (5 crédits au lieu de 3) : elle est prise, annoncée, puis attend la fin du boost payé et s'applique alors
 	-- normalement (BubbleService). Le boost payé donne exactement ce qui est vendu. Lu à chaque prise. Éteint en PROD
 	-- (décision C2) ; false = la plus forte garde la place et le compte repart, comme avant.
-	FreeBubbleWaitsPaid = false,
+	FreeBubbleWaitsPaid = true,
 	-- Audit du 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	FreeBubbleWaitsPaidDev = true,
 	-- Audit 13/12 (sauvegardes S1 cause 2, lot L6c) : un objet rapporté d'un braquage (magasin PNJ, camion, fourgon, Fortune
@@ -2925,7 +2925,7 @@ local Features = {
 	-- qui reste (MonetizationService grantPersonalLuck : fin = la plus tardive de maintenant et de la fin en cours, + 30 min ;
 	-- facteur toujours ×3, sans plafond) ; avant, la dose repartait de 30 min et le reste payé était perdu. Lu à chaque don.
 	-- Éteint en PROD (décision C2) ; false = comme avant.
-	Luck3Stack = false,
+	Luck3Stack = true,
 	-- Décision n° 3 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	Luck3StackDev = true,
 	-- Décision n° 13 de Cantin (13/12, audit achats I3) : un gamepass déjà payé garde son effet quand sa vente est coupée.
@@ -2943,14 +2943,14 @@ local Features = {
 	-- revenu ÷ MonetizationService.GetRewardTemporary ; les permanents (×N Cash, VIP, Premium, amis) restent. Les écrans
 	-- (boutique Robux, récompenses) lisent le même revenu (attribut RewardIncome). Lu à chaque gain et chaque seconde
 	-- (attribut). Éteint en PROD (décision C2) ; false = temporaires comptés, comme avant.
-	RewardIncomeNoTemp = false,
+	RewardIncomeNoTemp = true,
 	-- Décision n° 4 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	RewardIncomeNoTempDev = true,
 	-- Cantin 14/12 (« pas censé avoir 2 bulles en même temps, c'est une bulle par écran à chaque fois ») : aucune bulle du tapis
 	-- n'apparaît pendant le bonus d'une bulle, gratuite ou payée, ni quand un boost payé attend d'être appliqué ; la suivante
 	-- vient Bubbles.SpawnMin à SpawnMax s après la fin du bonus (BubbleService.stepPlayer). Lu à chaque passage. Éteint en
 	-- PROD (décision C2) ; false = une bulle peut apparaître pendant un bonus, comme avant.
-	BubbleNoneDuringBoost = false,
+	BubbleNoneDuringBoost = true,
 	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	BubbleNoneDuringBoostDev = true,
 	-- Décision de Cantin du 14/12 (« la 4, oui, tu corriges » ; audit 13/12 n° 10, suite) : un objet porté n'est plus jamais
