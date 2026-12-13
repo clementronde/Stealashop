@@ -1,0 +1,406 @@
+﻿Image (base 0);Temps MP4 (s);Phase (transitions repérées sur le film);Image, geste, caméra, VFX;Texte visible;Sons attendus sur la phase selon le code, noms abrégés et SoundId, attribution non mesurée;Niveau RMS du mix (dBFS);Moyenne RVB sur 255
+0;0,0000;Hors ouverture;HUD présent, vue gênée par le décor;HUD;;-33,9;43
+1;0,0667;Hors ouverture;HUD présent, vue gênée par le décor;HUD;;-33,9;43
+2;0,1000;Hors ouverture;HUD présent, vue gênée par le décor;HUD;;-34,0;43
+3;0,1333;Hors ouverture;HUD présent, vue gênée par le décor;HUD;;-33,5;43
+4;0,1667;Hors ouverture;HUD présent, vue gênée par le décor;HUD;;-33,5;43
+5;0,2000;Hors ouverture;HUD présent, vue gênée par le décor;HUD;;-34,8;43
+6;0,2667;Hors ouverture;HUD présent, vue gênée par le décor;HUD;;-35,1;43
+7;0,3000;Hors ouverture;HUD présent, vue gênée par le décor;HUD;;-35,0;43
+8;0,3333;Hors ouverture;HUD présent, vue gênée par le décor;HUD;;-34,4;43
+9;0,3667;Hors ouverture;HUD présent, vue gênée par le décor;HUD;;-34,7;43
+10;0,4000;Hors ouverture;HUD présent, vue gênée par le décor;HUD;;-34,8;43
+11;0,4667;Hors ouverture;HUD présent, vue gênée par le décor;HUD;;-35,2;43
+12;0,5000;Hors ouverture;HUD présent, vue gênée par le décor;HUD;;-35,1;43
+13;0,5333;Hors ouverture;HUD présent, vue gênée par le décor;HUD;;-35,1;43
+14;0,5667;Hors ouverture;HUD présent, vue gênée par le décor;HUD;;-35,9;43
+15;0,6333;Hors ouverture;HUD présent, vue gênée par le décor;HUD;;-37,0;43
+16;0,6667;Hors ouverture;HUD présent, vue gênée par le décor;HUD;;-36,1;43
+17;0,8000;Entrée;HUD masqué, traversée du rayon, caméra se dégage;aucune cote ou pile de gain lisible;;-34,8;45
+18;0,8333;Entrée;HUD masqué, traversée du rayon, caméra se dégage;aucune cote ou pile de gain lisible;;-34,7;54
+19;0,8667;Entrée;HUD masqué, traversée du rayon, caméra se dégage;aucune cote ou pile de gain lisible;;-34,8;54
+20;0,9000;Entrée;HUD masqué, traversée du rayon, caméra se dégage;aucune cote ou pile de gain lisible;;-35,3;58
+21;0,9333;Entrée;HUD masqué, traversée du rayon, caméra se dégage;aucune cote ou pile de gain lisible;;-36,2;64
+22;0,9667;Entrée;HUD masqué, traversée du rayon, caméra se dégage;aucune cote ou pile de gain lisible;;-36,6;73
+23;1,0000;Entrée;HUD masqué, traversée du rayon, caméra se dégage;aucune cote ou pile de gain lisible;;-37,2;67
+24;1,0667;Entrée;HUD masqué, traversée du rayon, caméra se dégage;aucune cote ou pile de gain lisible;;-39,3;75
+25;1,1000;Entrée;HUD masqué, traversée du rayon, caméra se dégage;aucune cote ou pile de gain lisible;;-40,5;77
+26;1,1333;Entrée;HUD masqué, traversée du rayon, caméra se dégage;aucune cote ou pile de gain lisible;;-40,8;84
+27;1,1667;Entrée;HUD masqué, traversée du rayon, caméra se dégage;aucune cote ou pile de gain lisible;;-42,4;87
+28;1,2000;Sortie;Colis orange à droite, joueur à gauche, rapprochement;aucune cote ou pile de gain lisible;;-42,9;88
+29;1,2333;Sortie;Colis orange à droite, joueur à gauche, rapprochement;aucune cote ou pile de gain lisible;;-38,9;88
+30;1,2667;Sortie;Colis orange à droite, joueur à gauche, rapprochement;aucune cote ou pile de gain lisible;;-27,2;85
+31;1,3000;Sortie;Colis orange à droite, joueur à gauche, rapprochement;aucune cote ou pile de gain lisible;;-33,1;82
+32;1,3333;Sortie;Colis orange à droite, joueur à gauche, rapprochement;aucune cote ou pile de gain lisible;;-32,2;83
+33;1,3667;Sortie;Colis orange à droite, joueur à gauche, rapprochement;aucune cote ou pile de gain lisible;;-33,3;84
+34;1,4000;Sortie;Colis orange à droite, joueur à gauche, rapprochement;aucune cote ou pile de gain lisible;;-33,3;85
+35;1,4333;Prise;Buste penché, mains sur les rabats, légère avance;aucune cote ou pile de gain lisible;;-34,0;86
+36;1,4667;Prise;Buste penché, mains sur les rabats, légère avance;aucune cote ou pile de gain lisible;;-34,0;88
+37;1,5333;Prise;Buste penché, mains sur les rabats, légère avance;aucune cote ou pile de gain lisible;;-35,3;87
+38;1,5667;Prise;Buste penché, mains sur les rabats, légère avance;aucune cote ou pile de gain lisible;;-36,2;86
+39;1,6000;Prise;Buste penché, mains sur les rabats, légère avance;aucune cote ou pile de gain lisible;;-36,3;86
+40;1,6333;Prise;Buste penché, mains sur les rabats, légère avance;aucune cote ou pile de gain lisible;;-37,8;86
+41;1,6667;Prise;Buste penché, mains sur les rabats, légère avance;aucune cote ou pile de gain lisible;;-38,1;86
+42;1,7000;Prise;Buste penché, mains sur les rabats, légère avance;aucune cote ou pile de gain lisible;;-38,3;86
+43;1,7333;Prise;Buste penché, mains sur les rabats, légère avance;aucune cote ou pile de gain lisible;;-39,5;86
+44;1,7667;Prise;Buste penché, mains sur les rabats, légère avance;aucune cote ou pile de gain lisible;;-40,3;86
+45;1,8000;Prise;Buste penché, mains sur les rabats, légère avance;aucune cote ou pile de gain lisible;;-39,5;86
+46;1,8333;Prise;Buste penché, mains sur les rabats, légère avance;aucune cote ou pile de gain lisible;;-40,4;86
+47;1,8667;Prise;Buste penché, mains sur les rabats, légère avance;aucune cote ou pile de gain lisible;;-38,8;86
+48;1,9000;Prise;Buste penché, mains sur les rabats, légère avance;aucune cote ou pile de gain lisible;;-37,8;86
+49;1,9333;Prise;Buste penché, mains sur les rabats, légère avance;aucune cote ou pile de gain lisible;;-32,2;87
+50;1,9667;Impact;Les mains remontent, le couvercle se soulève, éclaircie;aucune cote ou pile de gain lisible;Rattle 9113721238, OddsTick 15675032796 si hausse;-22,4;86
+51;2,0000;Impact;Les mains remontent, le couvercle se soulève, éclaircie;aucune cote ou pile de gain lisible;Rattle 9113721238, OddsTick 15675032796 si hausse;-15,7;134
+52;2,0333;Impact;Les mains remontent, le couvercle se soulève, éclaircie;aucune cote ou pile de gain lisible;Rattle 9113721238, OddsTick 15675032796 si hausse;-20,2;117
+53;2,0667;Impact;Les mains remontent, le couvercle se soulève, éclaircie;aucune cote ou pile de gain lisible;Rattle 9113721238, OddsTick 15675032796 si hausse;-22,6;106
+54;2,1000;Impact;Les mains remontent, le couvercle se soulève, éclaircie;aucune cote ou pile de gain lisible;Rattle 9113721238, OddsTick 15675032796 si hausse;-23,9;98
+55;2,1333;Impact;Les mains remontent, le couvercle se soulève, éclaircie;aucune cote ou pile de gain lisible;Rattle 9113721238, OddsTick 15675032796 si hausse;-31,5;91
+56;2,1667;Impact;Les mains remontent, le couvercle se soulève, éclaircie;aucune cote ou pile de gain lisible;Rattle 9113721238, OddsTick 15675032796 si hausse;-36,3;84
+57;2,2000;Rebond;Rabats retombent, retour des couleurs, caméra de face;aucune cote ou pile de gain lisible;Rattle 9113721238 en boucle jusqu’à la rupture;-37,2;80
+58;2,2333;Rebond;Rabats retombent, retour des couleurs, caméra de face;aucune cote ou pile de gain lisible;Rattle 9113721238 en boucle jusqu’à la rupture;-39,0;77
+59;2,3000;Rebond;Rabats retombent, retour des couleurs, caméra de face;aucune cote ou pile de gain lisible;Rattle 9113721238 en boucle jusqu’à la rupture;-42,5;73
+60;2,3333;Rebond;Rabats retombent, retour des couleurs, caméra de face;aucune cote ou pile de gain lisible;Rattle 9113721238 en boucle jusqu’à la rupture;-45,3;70
+61;2,3667;Rebond;Rabats retombent, retour des couleurs, caméra de face;aucune cote ou pile de gain lisible;Rattle 9113721238 en boucle jusqu’à la rupture;-46,2;68
+62;2,4000;Rebond;Rabats retombent, retour des couleurs, caméra de face;aucune cote ou pile de gain lisible;Rattle 9113721238 en boucle jusqu’à la rupture;-46,2;67
+63;2,4333;Rebond;Rabats retombent, retour des couleurs, caméra de face;aucune cote ou pile de gain lisible;Rattle 9113721238 en boucle jusqu’à la rupture;-40,7;65
+64;2,4667;Rebond;Rabats retombent, retour des couleurs, caméra de face;aucune cote ou pile de gain lisible;Rattle 9113721238 en boucle jusqu’à la rupture;-35,3;66
+65;2,5000;Rebond;Rabats retombent, retour des couleurs, caméra de face;aucune cote ou pile de gain lisible;Rattle 9113721238 en boucle jusqu’à la rupture;-32,2;66
+66;2,5333;Rebond;Rabats retombent, retour des couleurs, caméra de face;aucune cote ou pile de gain lisible;Rattle 9113721238 en boucle jusqu’à la rupture;-34,0;66
+67;2,5667;Rebond;Rabats retombent, retour des couleurs, caméra de face;aucune cote ou pile de gain lisible;Rattle 9113721238 en boucle jusqu’à la rupture;-34,7;66
+68;2,6333;Rebond;Rabats retombent, retour des couleurs, caméra de face;aucune cote ou pile de gain lisible;Rattle 9113721238 en boucle jusqu’à la rupture;-37,5;64
+69;2,6667;Rebond;Rabats retombent, retour des couleurs, caméra de face;aucune cote ou pile de gain lisible;Rattle 9113721238 en boucle jusqu’à la rupture;-37,1;63
+70;2,7000;Rebond;Rabats retombent, retour des couleurs, caméra de face;aucune cote ou pile de gain lisible;Rattle 9113721238 en boucle jusqu’à la rupture;-36,6;62
+71;2,7333;Rebond;Rabats retombent, retour des couleurs, caméra de face;aucune cote ou pile de gain lisible;Rattle 9113721238 en boucle jusqu’à la rupture;-37,4;62
+72;2,7667;Rebond;Rabats retombent, retour des couleurs, caméra de face;aucune cote ou pile de gain lisible;Rattle 9113721238 en boucle jusqu’à la rupture;-34,8;62
+73;2,8000;Rebond;Rabats retombent, retour des couleurs, caméra de face;aucune cote ou pile de gain lisible;Rattle 9113721238 en boucle jusqu’à la rupture;-30,8;62
+74;2,8667;Rebond;Rabats retombent, retour des couleurs, caméra de face;aucune cote ou pile de gain lisible;Rattle 9113721238 en boucle jusqu’à la rupture;-30,6;62
+75;2,9000;Rebond;Rabats retombent, retour des couleurs, caméra de face;aucune cote ou pile de gain lisible;Rattle 9113721238 en boucle jusqu’à la rupture;-29,6;62
+76;2,9333;Rebond;Rabats retombent, retour des couleurs, caméra de face;aucune cote ou pile de gain lisible;Rattle 9113721238 en boucle jusqu’à la rupture;-32,3;62
+77;2,9667;Poussée;Carton pâlit, nouveau rebond, cadre se resserre;aucune cote ou pile de gain lisible;OddsTick 15675032796 si hausse, TierNote 15675043410 si montée de rareté;-35,1;69
+78;3,0000;Poussée;Carton pâlit, nouveau rebond, cadre se resserre;aucune cote ou pile de gain lisible;OddsTick 15675032796 si hausse, TierNote 15675043410 si montée de rareté;-36,7;69
+79;3,0333;Poussée;Carton pâlit, nouveau rebond, cadre se resserre;aucune cote ou pile de gain lisible;OddsTick 15675032796 si hausse, TierNote 15675043410 si montée de rareté;-37,2;70
+80;3,0667;Poussée;Carton pâlit, nouveau rebond, cadre se resserre;aucune cote ou pile de gain lisible;OddsTick 15675032796 si hausse, TierNote 15675043410 si montée de rareté;-32,1;71
+81;3,1000;Poussée;Carton pâlit, nouveau rebond, cadre se resserre;aucune cote ou pile de gain lisible;OddsTick 15675032796 si hausse, TierNote 15675043410 si montée de rareté;-28,9;73
+82;3,1333;Poussée;Carton pâlit, nouveau rebond, cadre se resserre;aucune cote ou pile de gain lisible;OddsTick 15675032796 si hausse, TierNote 15675043410 si montée de rareté;-28,9;74
+83;3,1667;Poussée;Carton pâlit, nouveau rebond, cadre se resserre;aucune cote ou pile de gain lisible;OddsTick 15675032796 si hausse, TierNote 15675043410 si montée de rareté;-28,2;75
+84;3,2000;Poussée;Carton pâlit, nouveau rebond, cadre se resserre;aucune cote ou pile de gain lisible;OddsTick 15675032796 si hausse, TierNote 15675043410 si montée de rareté;-28,1;77
+85;3,2333;Poussée;Carton pâlit, nouveau rebond, cadre se resserre;aucune cote ou pile de gain lisible;OddsTick 15675032796 si hausse, TierNote 15675043410 si montée de rareté;-30,7;79
+86;3,2667;Poussée;Carton pâlit, nouveau rebond, cadre se resserre;aucune cote ou pile de gain lisible;OddsTick 15675032796 si hausse, TierNote 15675043410 si montée de rareté;-34,9;81
+87;3,3000;Pic de taille;Face du carton presque plein écran, bras à gauche;aucune cote ou pile de gain lisible;Rattle 9113721238;-32,3;84
+88;3,3333;Pic de taille;Face du carton presque plein écran, bras à gauche;aucune cote ou pile de gain lisible;Rattle 9113721238;-33,9;88
+89;3,3667;Pic de taille;Face du carton presque plein écran, bras à gauche;aucune cote ou pile de gain lisible;Rattle 9113721238;-32,4;90
+90;3,4000;Pic de taille;Face du carton presque plein écran, bras à gauche;aucune cote ou pile de gain lisible;Rattle 9113721238;-30,4;97
+91;3,4333;Pic de taille;Face du carton presque plein écran, bras à gauche;aucune cote ou pile de gain lisible;Rattle 9113721238;-30,4;99
+92;3,4667;Pic de taille;Face du carton presque plein écran, bras à gauche;aucune cote ou pile de gain lisible;Rattle 9113721238;-30,7;102
+93;3,5000;Pic de taille;Face du carton presque plein écran, bras à gauche;aucune cote ou pile de gain lisible;Rattle 9113721238;-32,2;102
+94;3,5333;Pic de taille;Face du carton presque plein écran, bras à gauche;aucune cote ou pile de gain lisible;Rattle 9113721238;-32,4;98
+95;3,5667;Pic de taille;Face du carton presque plein écran, bras à gauche;aucune cote ou pile de gain lisible;Rattle 9113721238;-39,6;95
+96;3,6333;Repli;Caisse se rétracte, joueur encore hors cadre en partie;aucune cote ou pile de gain lisible;Rattle 9113721238;-41,6;86
+97;3,6667;Repli;Caisse se rétracte, joueur encore hors cadre en partie;aucune cote ou pile de gain lisible;Rattle 9113721238;-35,6;85
+98;3,7000;Repli;Caisse se rétracte, joueur encore hors cadre en partie;aucune cote ou pile de gain lisible;Rattle 9113721238;-33,3;82
+99;3,7333;Repli;Caisse se rétracte, joueur encore hors cadre en partie;aucune cote ou pile de gain lisible;Rattle 9113721238;-33,3;81
+100;3,7667;Repli;Caisse se rétracte, joueur encore hors cadre en partie;aucune cote ou pile de gain lisible;Rattle 9113721238;-29,7;80
+101;3,8000;Repli;Caisse se rétracte, joueur encore hors cadre en partie;aucune cote ou pile de gain lisible;Rattle 9113721238;-30,9;80
+102;3,8333;Repli;Caisse se rétracte, joueur encore hors cadre en partie;aucune cote ou pile de gain lisible;Rattle 9113721238;-29,6;79
+103;3,8667;Repli;Caisse se rétracte, joueur encore hors cadre en partie;aucune cote ou pile de gain lisible;Rattle 9113721238;-17,2;79
+104;3,9333;Poussée;Flash blanc, puis éclair violet au-dessus du couvercle;aucune cote ou pile de gain lisible;OddsTick 15675032796 si hausse, TierNote 15675043410 si montée de rareté;-20,9;144
+105;3,9667;Poussée;Flash blanc, puis éclair violet au-dessus du couvercle;aucune cote ou pile de gain lisible;OddsTick 15675032796 si hausse, TierNote 15675043410 si montée de rareté;-21,9;138
+106;4,0000;Poussée;Flash blanc, puis éclair violet au-dessus du couvercle;aucune cote ou pile de gain lisible;OddsTick 15675032796 si hausse, TierNote 15675043410 si montée de rareté;-24,1;120
+107;4,0333;Poussée;Flash blanc, puis éclair violet au-dessus du couvercle;aucune cote ou pile de gain lisible;OddsTick 15675032796 si hausse, TierNote 15675043410 si montée de rareté;-28,2;112
+108;4,0667;Poussée;Flash blanc, puis éclair violet au-dessus du couvercle;aucune cote ou pile de gain lisible;OddsTick 15675032796 si hausse, TierNote 15675043410 si montée de rareté;-28,0;108
+109;4,1000;Poussée;Flash blanc, puis éclair violet au-dessus du couvercle;aucune cote ou pile de gain lisible;OddsTick 15675032796 si hausse, TierNote 15675043410 si montée de rareté;-27,1;100
+110;4,1333;Poussée;Flash blanc, puis éclair violet au-dessus du couvercle;aucune cote ou pile de gain lisible;OddsTick 15675032796 si hausse, TierNote 15675043410 si montée de rareté;-25,8;99
+111;4,1667;Poussée;Flash blanc, puis éclair violet au-dessus du couvercle;aucune cote ou pile de gain lisible;OddsTick 15675032796 si hausse, TierNote 15675043410 si montée de rareté;-26,8;116
+112;4,2000;Poussée;Flash blanc, puis éclair violet au-dessus du couvercle;aucune cote ou pile de gain lisible;OddsTick 15675032796 si hausse, TierNote 15675043410 si montée de rareté;-29,6;114
+113;4,2333;Poussée;Flash blanc, puis éclair violet au-dessus du couvercle;aucune cote ou pile de gain lisible;OddsTick 15675032796 si hausse, TierNote 15675043410 si montée de rareté;-30,7;109
+114;4,2667;Poussée;Flash blanc, puis éclair violet au-dessus du couvercle;aucune cote ou pile de gain lisible;OddsTick 15675032796 si hausse, TierNote 15675043410 si montée de rareté;-36,5;109
+115;4,3000;Dernier ressort;Carton repart vers les bords, éclair se dissipe;aucune cote ou pile de gain lisible;Rattle 9113721238;-32,9;112
+116;4,3333;Dernier ressort;Carton repart vers les bords, éclair se dissipe;aucune cote ou pile de gain lisible;Rattle 9113721238;-29,9;113
+117;4,3667;Dernier ressort;Carton repart vers les bords, éclair se dissipe;aucune cote ou pile de gain lisible;Rattle 9113721238;-28,9;116
+118;4,4000;Dernier ressort;Carton repart vers les bords, éclair se dissipe;aucune cote ou pile de gain lisible;Rattle 9113721238;-28,2;124
+119;4,4333;Dernier ressort;Carton repart vers les bords, éclair se dissipe;aucune cote ou pile de gain lisible;Rattle 9113721238;-25,8;130
+120;4,4667;Dernier ressort;Carton repart vers les bords, éclair se dissipe;aucune cote ou pile de gain lisible;Rattle 9113721238;-27,6;134
+121;4,5000;Dernier ressort;Carton repart vers les bords, éclair se dissipe;aucune cote ou pile de gain lisible;Rattle 9113721238;-28,9;135
+122;4,5333;Dernier ressort;Carton repart vers les bords, éclair se dissipe;aucune cote ou pile de gain lisible;Rattle 9113721238;-27,4;132
+123;4,5667;Dernier ressort;Carton repart vers les bords, éclair se dissipe;aucune cote ou pile de gain lisible;Rattle 9113721238;-27,1;130
+124;4,6000;Dernier ressort;Carton repart vers les bords, éclair se dissipe;aucune cote ou pile de gain lisible;Rattle 9113721238;-28,9;122
+125;4,6333;Dernier ressort;Carton repart vers les bords, éclair se dissipe;aucune cote ou pile de gain lisible;Rattle 9113721238;-28,7;120
+126;4,6667;Dernier ressort;Carton repart vers les bords, éclair se dissipe;aucune cote ou pile de gain lisible;Rattle 9113721238;-30,8;119
+127;4,7000;Dernier ressort;Carton repart vers les bords, éclair se dissipe;aucune cote ou pile de gain lisible;Rattle 9113721238;-31,9;119
+128;4,7333;Dernier ressort;Carton repart vers les bords, éclair se dissipe;aucune cote ou pile de gain lisible;Rattle 9113721238;-31,7;119
+129;4,7667;Dernier ressort;Carton repart vers les bords, éclair se dissipe;aucune cote ou pile de gain lisible;Rattle 9113721238;-31,3;119
+130;4,8000;Dernier ressort;Carton repart vers les bords, éclair se dissipe;aucune cote ou pile de gain lisible;Rattle 9113721238;-34,1;119
+131;4,8667;Dernier ressort;Carton repart vers les bords, éclair se dissipe;aucune cote ou pile de gain lisible;Rattle 9113721238;-34,7;119
+132;4,9000;Sommet;Voile or, retrait, carton encore fermé;aucune cote ou pile de gain lisible;Rattle 9113721238;-33,8;179
+133;4,9333;Sommet;Voile or, retrait, carton encore fermé;aucune cote ou pile de gain lisible;Rattle 9113721238;-34,0;176
+134;4,9667;Sommet;Voile or, retrait, carton encore fermé;aucune cote ou pile de gain lisible;Rattle 9113721238;-33,9;175
+135;5,0000;Sommet;Voile or, retrait, carton encore fermé;aucune cote ou pile de gain lisible;Rattle 9113721238;-32,3;169
+136;5,0333;Sommet;Voile or, retrait, carton encore fermé;aucune cote ou pile de gain lisible;Rattle 9113721238;-32,3;166
+137;5,0667;Sommet;Voile or, retrait, carton encore fermé;aucune cote ou pile de gain lisible;Rattle 9113721238;-33,9;161
+138;5,1000;Sommet;Voile or, retrait, carton encore fermé;aucune cote ou pile de gain lisible;Rattle 9113721238;-34,4;158
+139;5,1333;Rupture;Caisse disparue, débris et fumée décentrée, recul et barres;aucune cote ou pile de gain lisible;Burst 9114016128 + Smoke 9116405618 + Open 9125724621;-34,1;171
+140;5,1667;Rupture;Caisse disparue, débris et fumée décentrée, recul et barres;aucune cote ou pile de gain lisible;Burst 9114016128 + Smoke 9116405618 + Open 9125724621;-31,3;164
+141;5,2000;Rupture;Caisse disparue, débris et fumée décentrée, recul et barres;aucune cote ou pile de gain lisible;Burst 9114016128 + Smoke 9116405618 + Open 9125724621;-20,1;159
+142;5,2333;Rupture;Caisse disparue, débris et fumée décentrée, recul et barres;aucune cote ou pile de gain lisible;Burst 9114016128 + Smoke 9116405618 + Open 9125724621;-17,7;159
+143;5,2667;Rupture;Caisse disparue, débris et fumée décentrée, recul et barres;aucune cote ou pile de gain lisible;Burst 9114016128 + Smoke 9116405618 + Open 9125724621;-17,5;149
+144;5,3000;Rupture;Caisse disparue, débris et fumée décentrée, recul et barres;aucune cote ou pile de gain lisible;Burst 9114016128 + Smoke 9116405618 + Open 9125724621;-16,1;144
+145;5,3333;Rupture;Caisse disparue, débris et fumée décentrée, recul et barres;aucune cote ou pile de gain lisible;Burst 9114016128 + Smoke 9116405618 + Open 9125724621;-16,7;124
+146;5,3667;Rupture;Caisse disparue, débris et fumée décentrée, recul et barres;aucune cote ou pile de gain lisible;Burst 9114016128 + Smoke 9116405618 + Open 9125724621;-18,8;120
+147;5,4000;Rupture;Caisse disparue, débris et fumée décentrée, recul et barres;aucune cote ou pile de gain lisible;Burst 9114016128 + Smoke 9116405618 + Open 9125724621;-19,4;108
+148;5,4333;Recul;Nuage à gauche, petits carrés en chute, personnage de nouveau entier;aucune cote ou pile de gain lisible;queues de rupture;-26,7;105
+149;5,4667;Ombre 1;Petit objet noir, deux fumées latérales, barres noires;aucune cote ou pile de gain lisible;Silhouette 9116406610;-30,7;97
+150;5,5000;Ombre 1;Petit objet noir, deux fumées latérales, barres noires;aucune cote ou pile de gain lisible;Silhouette 9116406610;-26,1;94
+151;5,5333;Ombre 1;Petit objet noir, deux fumées latérales, barres noires;aucune cote ou pile de gain lisible;Silhouette 9116406610;-22,8;89
+152;5,5667;Ombre 1;Petit objet noir, deux fumées latérales, barres noires;aucune cote ou pile de gain lisible;Silhouette 9116406610;-26,1;88
+153;5,6000;Ombre 1;Petit objet noir, deux fumées latérales, barres noires;aucune cote ou pile de gain lisible;Silhouette 9116406610;-28,2;85
+154;5,6333;Ombre 1;Petit objet noir, deux fumées latérales, barres noires;aucune cote ou pile de gain lisible;Silhouette 9116406610;-27,4;84
+155;5,7000;Ombre 1;Petit objet noir, deux fumées latérales, barres noires;aucune cote ou pile de gain lisible;Silhouette 9116406610;-28,1;82
+156;5,7333;Ombre 1;Petit objet noir, deux fumées latérales, barres noires;aucune cote ou pile de gain lisible;Silhouette 9116406610;-30,6;80
+157;5,7667;Ombre 1;Petit objet noir, deux fumées latérales, barres noires;aucune cote ou pile de gain lisible;Silhouette 9116406610;-31,8;78
+158;5,8000;Ombre 1;Petit objet noir, deux fumées latérales, barres noires;aucune cote ou pile de gain lisible;Silhouette 9116406610;-33,8;78
+159;5,8333;Ombre 1;Petit objet noir, deux fumées latérales, barres noires;aucune cote ou pile de gain lisible;Silhouette 9116406610;-32,0;78
+160;5,8667;Ombre 1;Petit objet noir, deux fumées latérales, barres noires;aucune cote ou pile de gain lisible;Silhouette 9116406610;-30,9;77
+161;5,9000;Ombre 1;Petit objet noir, deux fumées latérales, barres noires;aucune cote ou pile de gain lisible;Silhouette 9116406610;-31,5;77
+162;5,9333;Ombre 1;Petit objet noir, deux fumées latérales, barres noires;aucune cote ou pile de gain lisible;Silhouette 9116406610;-32,8;77
+163;5,9667;Ombre 1;Petit objet noir, deux fumées latérales, barres noires;aucune cote ou pile de gain lisible;Silhouette 9116406610;-32,8;76
+164;6,0000;Ombre 1;Petit objet noir, deux fumées latérales, barres noires;aucune cote ou pile de gain lisible;Silhouette 9116406610;-36,1;77
+165;6,0333;Ombre 1;Petit objet noir, deux fumées latérales, barres noires;aucune cote ou pile de gain lisible;Silhouette 9116406610;-36,5;77
+166;6,0667;Ombre 1;Petit objet noir, deux fumées latérales, barres noires;aucune cote ou pile de gain lisible;Silhouette 9116406610;-37,1;77
+167;6,1000;Ombre 1;Petit objet noir, deux fumées latérales, barres noires;aucune cote ou pile de gain lisible;Silhouette 9116406610;-34,8;78
+168;6,1333;Ombre 1;Petit objet noir, deux fumées latérales, barres noires;aucune cote ou pile de gain lisible;Silhouette 9116406610;-35,0;78
+169;6,1667;Ombre 2;Étoiles seules au début, recul et fumées;aucune cote ou pile de gain lisible;Silhouette 9116406610;-31,0;78
+170;6,2000;Ombre 2;Étoiles seules au début, recul et fumées;aucune cote ou pile de gain lisible;Silhouette 9116406610;-23,6;78
+171;6,2333;Ombre 2;Étoiles seules au début, recul et fumées;aucune cote ou pile de gain lisible;Silhouette 9116406610;-24,8;77
+172;6,2667;Ombre 2;Étoiles seules au début, recul et fumées;aucune cote ou pile de gain lisible;Silhouette 9116406610;-30,6;76
+173;6,3000;Ombre 2;Étoiles seules au début, recul et fumées;aucune cote ou pile de gain lisible;Silhouette 9116406610;-33,7;75
+174;6,3667;Ombre 2;Étoiles seules au début, recul et fumées;aucune cote ou pile de gain lisible;Silhouette 9116406610;-34,4;73
+175;6,4000;Ombre 2;Étoiles seules au début, recul et fumées;aucune cote ou pile de gain lisible;Silhouette 9116406610;-34,6;72
+176;6,4333;Ombre 2;Étoiles seules au début, recul et fumées;aucune cote ou pile de gain lisible;Silhouette 9116406610;-35,3;69
+177;6,4667;Ombre 2;Étoiles seules au début, recul et fumées;aucune cote ou pile de gain lisible;Silhouette 9116406610;-33,8;68
+178;6,5000;Ombre 2 lisible;Volume rectangulaire noir en rotation;aucune cote ou pile de gain lisible;queue de Silhouette;-33,9;65
+179;6,5333;Ombre 2 lisible;Volume rectangulaire noir en rotation;aucune cote ou pile de gain lisible;queue de Silhouette;-32,6;65
+180;6,5667;Ombre 2 lisible;Volume rectangulaire noir en rotation;aucune cote ou pile de gain lisible;queue de Silhouette;-30,6;62
+181;6,6000;Ombre 2 lisible;Volume rectangulaire noir en rotation;aucune cote ou pile de gain lisible;queue de Silhouette;-32,2;62
+182;6,6333;Ombre 2 lisible;Volume rectangulaire noir en rotation;aucune cote ou pile de gain lisible;queue de Silhouette;-32,6;60
+183;6,6667;Ombre 2 lisible;Volume rectangulaire noir en rotation;aucune cote ou pile de gain lisible;queue de Silhouette;-34,4;59
+184;6,7333;Ombre 2 lisible;Volume rectangulaire noir en rotation;aucune cote ou pile de gain lisible;queue de Silhouette;-34,9;60
+185;6,7667;Ombre 2 lisible;Volume rectangulaire noir en rotation;aucune cote ou pile de gain lisible;queue de Silhouette;-30,2;61
+186;6,8000;Ombre 3;Nouvelle forme noire, sol très présent;aucune cote ou pile de gain lisible;Silhouette 9116406610;-25,9;62
+187;6,8333;Ombre 3;Nouvelle forme noire, sol très présent;aucune cote ou pile de gain lisible;Silhouette 9116406610;-23,0;64
+188;6,8667;Ombre 3;Nouvelle forme noire, sol très présent;aucune cote ou pile de gain lisible;Silhouette 9116406610;-28,5;64
+189;6,9000;Ombre 3;Nouvelle forme noire, sol très présent;aucune cote ou pile de gain lisible;Silhouette 9116406610;-32,0;64
+190;6,9333;Ombre 3;Nouvelle forme noire, sol très présent;aucune cote ou pile de gain lisible;Silhouette 9116406610;-34,5;63
+191;6,9667;Ombre 3;Nouvelle forme noire, sol très présent;aucune cote ou pile de gain lisible;Silhouette 9116406610;-33,5;63
+192;7,0000;Ombre 3;Nouvelle forme noire, sol très présent;aucune cote ou pile de gain lisible;Silhouette 9116406610;-33,3;64
+193;7,0333;Ombre 3;Nouvelle forme noire, sol très présent;aucune cote ou pile de gain lisible;Silhouette 9116406610;-32,7;64
+194;7,0667;Ombre 3;Nouvelle forme noire, sol très présent;aucune cote ou pile de gain lisible;Silhouette 9116406610;-31,8;64
+195;7,1000;Ombre 3;Nouvelle forme noire, sol très présent;aucune cote ou pile de gain lisible;Silhouette 9116406610;-31,6;64
+196;7,1333;Ombre 3;Nouvelle forme noire, sol très présent;aucune cote ou pile de gain lisible;Silhouette 9116406610;-32,3;64
+197;7,1667;Ombre 3;Nouvelle forme noire, sol très présent;aucune cote ou pile de gain lisible;Silhouette 9116406610;-33,3;64
+198;7,2000;Ombre 3;Nouvelle forme noire, sol très présent;aucune cote ou pile de gain lisible;Silhouette 9116406610;-34,9;63
+199;7,2333;Ombre 3;Nouvelle forme noire, sol très présent;aucune cote ou pile de gain lisible;Silhouette 9116406610;-32,2;64
+200;7,2667;Ombre 3;Nouvelle forme noire, sol très présent;aucune cote ou pile de gain lisible;Silhouette 9116406610;-34,7;63
+201;7,3000;Ombre 3;Nouvelle forme noire, sol très présent;aucune cote ou pile de gain lisible;Silhouette 9116406610;-33,9;64
+202;7,3333;Ombre 4;Autre volume sombre, personnage à gauche;aucune cote ou pile de gain lisible;Silhouette 9116406610;-31,1;64
+203;7,3667;Ombre 4;Autre volume sombre, personnage à gauche;aucune cote ou pile de gain lisible;Silhouette 9116406610;-23,7;64
+204;7,4000;Ombre 4;Autre volume sombre, personnage à gauche;aucune cote ou pile de gain lisible;Silhouette 9116406610;-24,4;64
+205;7,4333;Ombre 4;Autre volume sombre, personnage à gauche;aucune cote ou pile de gain lisible;Silhouette 9116406610;-29,5;64
+206;7,5000;Ombre 4;Autre volume sombre, personnage à gauche;aucune cote ou pile de gain lisible;Silhouette 9116406610;-31,9;64
+207;7,5333;Ombre 4;Autre volume sombre, personnage à gauche;aucune cote ou pile de gain lisible;Silhouette 9116406610;-33,2;64
+208;7,5667;Ombre 4;Autre volume sombre, personnage à gauche;aucune cote ou pile de gain lisible;Silhouette 9116406610;-33,1;63
+209;7,6000;Ombre 4;Autre volume sombre, personnage à gauche;aucune cote ou pile de gain lisible;Silhouette 9116406610;-32,4;63
+210;7,6667;Ombre 4;Autre volume sombre, personnage à gauche;aucune cote ou pile de gain lisible;Silhouette 9116406610;-30,4;64
+211;7,7000;Ombre 4;Autre volume sombre, personnage à gauche;aucune cote ou pile de gain lisible;Silhouette 9116406610;-30,2;64
+212;7,7333;Ombre 4;Autre volume sombre, personnage à gauche;aucune cote ou pile de gain lisible;Silhouette 9116406610;-32,2;64
+213;7,7667;Ombre 4;Autre volume sombre, personnage à gauche;aucune cote ou pile de gain lisible;Silhouette 9116406610;-32,1;64
+214;7,8000;Ombre 4;Autre volume sombre, personnage à gauche;aucune cote ou pile de gain lisible;Silhouette 9116406610;-30,1;64
+215;7,8333;Ombre 5;Changement plus rapide, fumées et petits éclats;aucune cote ou pile de gain lisible;Silhouette 9116406610;-23,3;64
+216;7,8667;Ombre 5;Changement plus rapide, fumées et petits éclats;aucune cote ou pile de gain lisible;Silhouette 9116406610;-25,1;64
+217;7,9000;Ombre 5;Changement plus rapide, fumées et petits éclats;aucune cote ou pile de gain lisible;Silhouette 9116406610;-31,0;64
+218;7,9333;Ombre 5;Changement plus rapide, fumées et petits éclats;aucune cote ou pile de gain lisible;Silhouette 9116406610;-33,7;64
+219;7,9667;Ombre 5;Changement plus rapide, fumées et petits éclats;aucune cote ou pile de gain lisible;Silhouette 9116406610;-32,8;64
+220;8,0000;Ombre 5;Changement plus rapide, fumées et petits éclats;aucune cote ou pile de gain lisible;Silhouette 9116406610;-31,6;64
+221;8,0333;Ombre 5;Changement plus rapide, fumées et petits éclats;aucune cote ou pile de gain lisible;Silhouette 9116406610;-33,4;64
+222;8,1000;Ombre 5;Changement plus rapide, fumées et petits éclats;aucune cote ou pile de gain lisible;Silhouette 9116406610;-35,1;63
+223;8,1333;Ombre 5;Changement plus rapide, fumées et petits éclats;aucune cote ou pile de gain lisible;Silhouette 9116406610;-35,6;63
+224;8,1667;Ombre 5;Changement plus rapide, fumées et petits éclats;aucune cote ou pile de gain lisible;Silhouette 9116406610;-35,2;64
+225;8,2000;Ombre 5;Changement plus rapide, fumées et petits éclats;aucune cote ou pile de gain lisible;Silhouette 9116406610;-32,1;64
+226;8,2333;Ombre 6;Volume suivant, centre toujours sombre;aucune cote ou pile de gain lisible;Silhouette 9116406610;-23,6;64
+227;8,2667;Ombre 6;Volume suivant, centre toujours sombre;aucune cote ou pile de gain lisible;Silhouette 9116406610;-23,2;64
+228;8,3000;Ombre 6;Volume suivant, centre toujours sombre;aucune cote ou pile de gain lisible;Silhouette 9116406610;-26,1;64
+229;8,3333;Ombre 6;Volume suivant, centre toujours sombre;aucune cote ou pile de gain lisible;Silhouette 9116406610;-28,0;64
+230;8,3667;Ombre 6;Volume suivant, centre toujours sombre;aucune cote ou pile de gain lisible;Silhouette 9116406610;-26,6;64
+231;8,4000;Ombre 6;Volume suivant, centre toujours sombre;aucune cote ou pile de gain lisible;Silhouette 9116406610;-30,1;63
+232;8,4333;Ombre 6;Volume suivant, centre toujours sombre;aucune cote ou pile de gain lisible;Silhouette 9116406610;-30,8;63
+233;8,4667;Ombre 6;Volume suivant, centre toujours sombre;aucune cote ou pile de gain lisible;Silhouette 9116406610;-33,9;63
+234;8,5000;Ombre 6;Volume suivant, centre toujours sombre;aucune cote ou pile de gain lisible;Silhouette 9116406610;-31,6;63
+235;8,5667;Ombre 7;Dernier leurre, changement court;aucune cote ou pile de gain lisible;Silhouette 9116406610;-23,1;63
+236;8,6000;Ombre 7;Dernier leurre, changement court;aucune cote ou pile de gain lisible;Silhouette 9116406610;-28,7;64
+237;8,6333;Ombre 7;Dernier leurre, changement court;aucune cote ou pile de gain lisible;Silhouette 9116406610;-33,6;64
+238;8,6667;Ombre 7;Dernier leurre, changement court;aucune cote ou pile de gain lisible;Silhouette 9116406610;-34,4;64
+239;8,7000;Ombre 7;Dernier leurre, changement court;aucune cote ou pile de gain lisible;Silhouette 9116406610;-33,1;64
+240;8,7333;Ombre 7;Dernier leurre, changement court;aucune cote ou pile de gain lisible;Silhouette 9116406610;-34,0;64
+241;8,7667;Ombre 7;Dernier leurre, changement court;aucune cote ou pile de gain lisible;Silhouette 9116406610;-30,2;64
+242;8,8000;Ombre gagnante;Silhouette de la canette se fixe;aucune cote ou pile de gain lisible;Silhouette 9116406610 + Suspense 9120286081;-23,8;63
+243;8,8333;Ombre gagnante;Silhouette de la canette se fixe;aucune cote ou pile de gain lisible;Silhouette 9116406610 + Suspense 9120286081;-29,9;63
+244;8,8667;Ombre gagnante;Silhouette de la canette se fixe;aucune cote ou pile de gain lisible;Silhouette 9116406610 + Suspense 9120286081;-35,5;64
+245;8,9000;Ombre gagnante;Silhouette de la canette se fixe;aucune cote ou pile de gain lisible;Silhouette 9116406610 + Suspense 9120286081;-36,8;64
+246;8,9333;Ombre gagnante;Silhouette de la canette se fixe;aucune cote ou pile de gain lisible;Silhouette 9116406610 + Suspense 9120286081;-35,5;64
+247;8,9667;Ombre gagnante;Silhouette de la canette se fixe;aucune cote ou pile de gain lisible;Silhouette 9116406610 + Suspense 9120286081;-34,1;64
+248;9,0333;Ombre gagnante;Silhouette de la canette se fixe;aucune cote ou pile de gain lisible;Silhouette 9116406610 + Suspense 9120286081;-34,6;64
+249;9,0667;Ombre gagnante;Silhouette de la canette se fixe;aucune cote ou pile de gain lisible;Silhouette 9116406610 + Suspense 9120286081;-35,2;64
+250;9,1000;Blanc;Canette blanche, même axe, barres encore présentes;aucune cote ou pile de gain lisible;queue de Suspense;-35,8;66
+251;9,1333;Blanc;Canette blanche, même axe, barres encore présentes;aucune cote ou pile de gain lisible;queue de Suspense;-35,9;66
+252;9,1667;Blanc;Canette blanche, même axe, barres encore présentes;aucune cote ou pile de gain lisible;queue de Suspense;-28,2;66
+253;9,2000;Blanc;Canette blanche, même axe, barres encore présentes;aucune cote ou pile de gain lisible;queue de Suspense;-13,2;66
+254;9,2333;Révélation;Colonne or, onde au sol, voile chaud et canette en couleur;aucune cote ou pile de gain lisible;UpgradePop 15675055424 + Confetti 9116384485 + RarityLow 9126073001;-20,0;118
+255;9,2667;Révélation;Colonne or, onde au sol, voile chaud et canette en couleur;aucune cote ou pile de gain lisible;UpgradePop 15675055424 + Confetti 9116384485 + RarityLow 9126073001;-21,8;114
+256;9,3000;Révélation;Colonne or, onde au sol, voile chaud et canette en couleur;aucune cote ou pile de gain lisible;UpgradePop 15675055424 + Confetti 9116384485 + RarityLow 9126073001;-10,9;103
+257;9,3333;Révélation;Colonne or, onde au sol, voile chaud et canette en couleur;aucune cote ou pile de gain lisible;UpgradePop 15675055424 + Confetti 9116384485 + RarityLow 9126073001;-9,4;98
+258;9,4000;Révélation;Colonne or, onde au sol, voile chaud et canette en couleur;aucune cote ou pile de gain lisible;UpgradePop 15675055424 + Confetti 9116384485 + RarityLow 9126073001;-10,3;90
+259;9,4333;Révélation;Colonne or, onde au sol, voile chaud et canette en couleur;aucune cote ou pile de gain lisible;UpgradePop 15675055424 + Confetti 9116384485 + RarityLow 9126073001;-10,1;87
+260;9,4667;Révélation;Colonne or, onde au sol, voile chaud et canette en couleur;aucune cote ou pile de gain lisible;UpgradePop 15675055424 + Confetti 9116384485 + RarityLow 9126073001;-13,4;84
+261;9,5000;Révélation;Colonne or, onde au sol, voile chaud et canette en couleur;aucune cote ou pile de gain lisible;UpgradePop 15675055424 + Confetti 9116384485 + RarityLow 9126073001;-13,3;80
+262;9,5333;Croissance;Voile se retire, éclats autour de la canette;aucune cote ou pile de gain lisible;GrowSmall 9117297453 si Small;-10,5;76
+263;9,5667;Croissance;Voile se retire, éclats autour de la canette;aucune cote ou pile de gain lisible;GrowSmall 9117297453 si Small;-12,2;75
+264;9,6000;Croissance;Voile se retire, éclats autour de la canette;aucune cote ou pile de gain lisible;GrowSmall 9117297453 si Small;-16,1;74
+265;9,6333;Croissance;Voile se retire, éclats autour de la canette;aucune cote ou pile de gain lisible;GrowSmall 9117297453 si Small;-16,0;73
+266;9,6667;Croissance;Voile se retire, éclats autour de la canette;aucune cote ou pile de gain lisible;GrowSmall 9117297453 si Small;-15,8;71
+267;9,7333;Croissance;Voile se retire, éclats autour de la canette;aucune cote ou pile de gain lisible;GrowSmall 9117297453 si Small;-17,1;70
+268;9,7667;Croissance;Voile se retire, éclats autour de la canette;aucune cote ou pile de gain lisible;GrowSmall 9117297453 si Small;-17,3;69
+269;9,8000;Croissance;Voile se retire, éclats autour de la canette;aucune cote ou pile de gain lisible;GrowSmall 9117297453 si Small;-18,6;68
+270;9,8333;Croissance;Voile se retire, éclats autour de la canette;aucune cote ou pile de gain lisible;GrowSmall 9117297453 si Small;-19,3;68
+271;9,8667;Croissance;Voile se retire, éclats autour de la canette;aucune cote ou pile de gain lisible;GrowSmall 9117297453 si Small;-20,6;68
+272;9,9000;Croissance;Voile se retire, éclats autour de la canette;aucune cote ou pile de gain lisible;GrowSmall 9117297453 si Small;-21,3;68
+273;9,9333;Sommet objet;Deuxième flash or, canette toujours au centre;aucune cote ou pile de gain lisible;queues des sons précédents;-20,5;131
+274;10,0000;Sommet objet;Deuxième flash or, canette toujours au centre;aucune cote ou pile de gain lisible;queues des sons précédents;-21,9;125
+275;10,0333;Sommet objet;Deuxième flash or, canette toujours au centre;aucune cote ou pile de gain lisible;queues des sons précédents;-20,5;122
+276;10,0667;Sommet objet;Deuxième flash or, canette toujours au centre;aucune cote ou pile de gain lisible;queues des sons précédents;-20,3;110
+277;10,1000;Sommet objet;Deuxième flash or, canette toujours au centre;aucune cote ou pile de gain lisible;queues des sons précédents;-21,7;106
+278;10,1333;Sommet objet;Deuxième flash or, canette toujours au centre;aucune cote ou pile de gain lisible;queues des sons précédents;-21,9;98
+279;10,1667;Sommet objet;Deuxième flash or, canette toujours au centre;aucune cote ou pile de gain lisible;queues des sons précédents;-21,0;96
+280;10,2333;Sommet objet;Deuxième flash or, canette toujours au centre;aucune cote ou pile de gain lisible;queues des sons précédents;-20,6;88
+281;10,2667;Sommet objet;Deuxième flash or, canette toujours au centre;aucune cote ou pile de gain lisible;queues des sons précédents;-21,0;87
+282;10,3000;Tenue;Canette nette sur le parquet, retour des couleurs;aucune cote ou pile de gain lisible;queues des sons précédents;-20,8;84
+283;10,3333;Tenue;Canette nette sur le parquet, retour des couleurs;aucune cote ou pile de gain lisible;queues des sons précédents;-21,8;83
+284;10,3667;Tenue;Canette nette sur le parquet, retour des couleurs;aucune cote ou pile de gain lisible;queues des sons précédents;-21,8;81
+285;10,4000;Tenue;Canette nette sur le parquet, retour des couleurs;aucune cote ou pile de gain lisible;queues des sons précédents;-21,1;81
+286;10,4333;Tenue;Canette nette sur le parquet, retour des couleurs;aucune cote ou pile de gain lisible;queues des sons précédents;-21,0;80
+287;10,4667;Tenue;Canette nette sur le parquet, retour des couleurs;aucune cote ou pile de gain lisible;queues des sons précédents;-21,6;80
+288;10,5000;Tenue;Canette nette sur le parquet, retour des couleurs;aucune cote ou pile de gain lisible;queues des sons précédents;-21,3;81
+289;10,5333;Tenue;Canette nette sur le parquet, retour des couleurs;aucune cote ou pile de gain lisible;queues des sons précédents;-21,3;82
+290;10,5667;Tenue;Canette nette sur le parquet, retour des couleurs;aucune cote ou pile de gain lisible;queues des sons précédents;-21,8;81
+291;10,6000;Tenue;Canette nette sur le parquet, retour des couleurs;aucune cote ou pile de gain lisible;queues des sons précédents;-20,7;81
+292;10,6667;Tenue;Canette nette sur le parquet, retour des couleurs;aucune cote ou pile de gain lisible;queues des sons précédents;-20,0;80
+293;10,7000;Tenue;Canette nette sur le parquet, retour des couleurs;aucune cote ou pile de gain lisible;queues des sons précédents;-21,1;80
+294;10,7333;Tenue;Canette nette sur le parquet, retour des couleurs;aucune cote ou pile de gain lisible;queues des sons précédents;-20,9;80
+295;10,7667;Tenue;Canette nette sur le parquet, retour des couleurs;aucune cote ou pile de gain lisible;queues des sons précédents;-20,5;81
+296;10,8000;Tenue;Canette nette sur le parquet, retour des couleurs;aucune cote ou pile de gain lisible;queues des sons précédents;-20,7;81
+297;10,8333;Tenue;Canette nette sur le parquet, retour des couleurs;aucune cote ou pile de gain lisible;queues des sons précédents;-21,2;81
+298;10,8667;Retour;Barres retirées, HUD réapparaît, caméra repart;HUD;Land 9113535217 si Small + UI_Whoosh 15675024286 au retour;-16,9;86
+299;10,9000;Retour;Barres retirées, HUD réapparaît, caméra repart;HUD;Land 9113535217 si Small + UI_Whoosh 15675024286 au retour;-19,7;87
+300;10,9333;Retour;Barres retirées, HUD réapparaît, caméra repart;HUD;Land 9113535217 si Small + UI_Whoosh 15675024286 au retour;-20,0;92
+301;10,9667;Retour;Barres retirées, HUD réapparaît, caméra repart;HUD;Land 9113535217 si Small + UI_Whoosh 15675024286 au retour;-19,9;96
+302;11,0000;Retour;Barres retirées, HUD réapparaît, caméra repart;HUD;Land 9113535217 si Small + UI_Whoosh 15675024286 au retour;-19,1;99
+303;11,0333;Retour;Barres retirées, HUD réapparaît, caméra repart;HUD;Land 9113535217 si Small + UI_Whoosh 15675024286 au retour;-19,0;101
+304;11,0667;Retour;Barres retirées, HUD réapparaît, caméra repart;HUD;Land 9113535217 si Small + UI_Whoosh 15675024286 au retour;-17,9;103
+305;11,1333;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-17,8;108
+306;11,1667;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-17,7;110
+307;11,2333;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-19,4;130
+308;11,2667;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-19,9;134
+309;11,3333;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-20,4;132
+310;11,3667;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-20,2;134
+311;11,4000;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-22,3;136
+312;11,4333;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-22,1;135
+313;11,4667;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-23,8;138
+314;11,5000;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-25,8;137
+315;11,5333;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-27,1;137
+316;11,5667;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-26,2;131
+317;11,6000;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-28,4;131
+318;11,6667;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-29,2;130
+319;11,7000;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-28,6;130
+320;11,7333;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-29,1;130
+321;11,7667;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-30,3;130
+322;11,8000;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-32,2;130
+323;11,8333;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-32,6;130
+324;11,8667;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-32,4;130
+325;11,9000;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-33,3;130
+326;11,9667;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-32,7;130
+327;12,0000;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-33,5;130
+328;12,0333;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-34,5;130
+329;12,0667;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-35,6;131
+330;12,1333;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-36,2;131
+331;12,1667;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-34,5;130
+332;12,2333;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-35,9;131
+333;12,2667;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-35,6;131
+334;12,3000;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-35,8;131
+335;12,3667;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-36,6;135
+336;12,4000;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-35,8;135
+337;12,4333;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-35,9;134
+338;12,4667;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-36,2;135
+339;12,5333;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-36,4;147
+340;12,5667;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-34,5;147
+341;12,6333;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-35,5;131
+342;12,6667;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-34,9;130
+343;12,7000;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-34,7;130
+344;12,7333;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-35,4;130
+345;12,7667;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-34,3;130
+346;12,8000;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-34,2;130
+347;12,8333;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-33,8;130
+348;12,8667;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-35,5;130
+349;12,9333;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-35,8;130
+350;12,9667;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-35,8;130
+351;13,0000;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-33,7;131
+352;13,0333;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-33,4;130
+353;13,0667;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-33,9;130
+354;13,1000;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-34,5;130
+355;13,1333;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-33,2;131
+356;13,1667;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-34,7;131
+357;13,2333;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-35,3;131
+358;13,2667;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-34,4;131
+359;13,3000;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-35,4;134
+360;13,3333;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-36,0;134
+361;13,3667;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-35,6;134
+362;13,4000;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-35,6;134
+363;13,4333;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-36,2;145
+364;13,4667;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-37,4;145
+365;13,5000;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-23,9;144
+366;13,5333;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-28,5;143
+367;13,6000;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-28,9;146
+368;13,6333;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-28,8;136
+369;13,6667;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-29,4;136
+370;13,7000;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-28,8;130
+371;13,7333;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-28,2;130
+372;13,7667;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-30,0;130
+373;13,8333;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-32,4;130
+374;13,8667;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-32,9;130
+375;13,9000;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-35,6;130
+376;13,9333;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-35,6;130
+377;13,9667;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-38,7;130
+378;14,0000;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-34,8;131
+379;14,0667;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-33,9;131
+380;14,1000;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-33,8;131
+381;14,1333;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-33,9;131
+382;14,1667;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-33,8;131
+383;14,2000;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-32,6;131
+384;14,2333;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-33,2;131
+385;14,3000;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-34,1;134
+386;14,3333;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-34,0;133
+387;14,3667;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-33,3;134
+388;14,4000;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-34,7;135
+389;14,4333;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-35,2;144
+390;14,4667;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-35,1;145
+391;14,5333;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-35,5;144
+392;14,5667;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-35,7;136
+393;14,6000;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-35,1;136
+394;14,6333;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-35,9;136
+395;14,6667;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-36,3;136
+396;14,7000;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-36,1;136
+397;14,7667;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-36,3;130
+398;14,8000;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-36,0;130
+399;14,8333;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-37,0;130
+400;14,8667;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-37,1;130
+401;14,9333;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-38,1;130
+402;14,9667;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-36,1;130
+403;15,0000;Hors ouverture;Retour vers la rue, HUD normal;HUD;;-36,4;130
+404;15,0333;Hors ouverture;Retour vers la rue, HUD normal;HUD;;None;130
