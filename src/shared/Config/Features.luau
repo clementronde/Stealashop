@@ -3178,6 +3178,13 @@ local Features = {
 	TutorialGuardNoCatch = false,
 	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialGuardNoCatchDev = true,
+	-- Bug de Cantin (14/12) : après l'ouverture d'un colis depuis les récompenses (daily, temps de jeu), le voile noir de
+	-- Clément (UI_Veil) restait à l'écran et bloquait tous les clics : HudMask l'avait gardé « allumé » pendant
+	-- l'ouverture et le rallumait à sa fin, alors que UiMotionController l'avait éteint entre-temps. Allumé : l'extinction
+	-- du voile passe aussi par HudMask.SetShown (UiMotionController). Éteint en PROD (C2) ; false = comme avant.
+	VeilMaskFix = false,
+	-- Bug de Cantin (14/12) : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	VeilMaskFixDev = true,
 }
 
 export type Features = typeof(Features)

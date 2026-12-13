@@ -59,6 +59,7 @@ type HudMaskApi = {
 	Push: (string, { HideScreens: { string }?, KeepScreens: { string }?, YieldTo: { string }? }) -> (),
 	Pop: (string) -> (),
 	IsShown: ((ScreenGui) -> boolean)?, -- a492
+	SetShown: ((ScreenGui, boolean) -> ())?, -- a508 (lu par le correctif VeilMaskFix)
 }
 local hudMask: HudMaskApi? = (function(): HudMaskApi?
 	local module = UI:FindFirstChild("HudMask")
@@ -118,6 +119,24 @@ local panelFocus: PanelFocusApi? = (function(): PanelFocusApi?
 	return if ok and type(result) == "table" then result :: any else nil
 end)()
 local panelScreens: { [ScreenGui]: boolean } = {} -- a492 : fenêtres de PanelFocus.IsPanel suivies
+-- Cantin 14/12 (Features.VeilMaskFix, ou VeilMaskFixDev dans le jeu DEV) : lu à chaque extinction du voile. Config/Features
+-- ou Config/ProductIds absents (bancs) : coupé.
+local veilMaskFixOn: () -> boolean = (function(): () -> boolean
+	local config = Shared:FindFirstChild("Config")
+	local function load(name: string): any
+		local module = if config ~= nil then config:FindFirstChild(name) else nil
+		if module == nil or not module:IsA("ModuleScript") then
+			return nil
+		end
+		local ok, result = pcall(require, module)
+		return if ok and type(result) == "table" then result else nil
+	end
+	local features, ids = load("Features"), load("ProductIds")
+	local isDev = ids ~= nil and ids.IsDev == true
+	return function(): boolean
+		return features ~= nil and (features.VeilMaskFix == true or (features.VeilMaskFixDev == true and isDev))
+	end
+end)()
 local hideKey = "" -- écrans de Hide masqués en ce moment, joints par des virgules ("" : masque retiré)
 local awayWanted = false
 local awayRecheck = 0
@@ -408,6 +427,13 @@ local function updateVeil()
 	end
 	local function off()
 		state.gui.Enabled = false
+		-- Cantin 14/12 (Features.VeilMaskFix / …Dev) : voile éteint pendant un masque (ouverture d'un colis depuis les
+		-- récompenses : HudMask l'avait gardé « allumé ») : le masque le saura et ne le rallumera plus à sa fin (avant :
+		-- voile noir resté à l'écran, plus aucun clic).
+		local mask = hudMask
+		if veilMaskFixOn() and mask ~= nil and mask.SetShown ~= nil then
+			mask.SetShown(state.gui, false)
+		end
 		state.frame.BackgroundTransparency = state.alpha -- valeurs de Clément remises
 		state.gui.DisplayOrder = state.order
 	end
