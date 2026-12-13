@@ -67,6 +67,10 @@
 --        Row = { Id, Rarity, Now, After?, Active? } en pour cent ; une ligne qui n'existe que d'un côté vaut 0 de l'autre.
 --   ChanceDetails.Text(percent) -> string   le texte affiché d'une probabilité (« 3.19% », « 0.0042% », « 0% ») :
 --        2 décimales, plus pour les très petites (deux chiffres significatifs), jamais « 0% » pour une chance non nulle
+--   ChanceDetails.Texts(percents) -> { string }   13/12 (L-885, Features.ChanceDropScreen) : les textes d'UNE colonne (lignes
+--        qui s'additionnent, ordre conservé), jamais « < » : chaque chance arrondie à 4 décimales après son premier chiffre
+--        non nul (au moins 2 décimales écrites, 10 au plus) ; si la colonne fait 100 % (à 1e-6 près), la plus grande ligne
+--        prend l'écart d'arrondi pour que la somme écrite soit exactement 100 % (aucune autre ligne ne bouge)
 
 local Shared = script.Parent
 local Config = Shared:WaitForChild("Config")
@@ -536,6 +540,63 @@ function ChanceDetails.ForOffer(key: string, now: Parts?, zone: number): OfferVi
 		})
 	end
 	return view
+end
+
+-- L-885 : grille de 1e-10 point, en entiers (un double les tient exactement jusqu'à 100 %).
+local GRID_DIGITS = 10
+local GRID_ONE = 10 ^ GRID_DIGITS
+
+local function decimalsFor(percent: number): number
+	local exponent = math.floor(math.log10(percent))
+	if percent >= 10 ^ (exponent + 1) then
+		exponent += 1
+	elseif percent < 10 ^ exponent then
+		exponent -= 1
+	end
+	return math.clamp(4 - exponent, 2, GRID_DIGITS)
+end
+
+local function gridText(units: number, minDecimals: number): string
+	local whole = math.floor(units / GRID_ONE)
+	local fraction = string.format(`%0{GRID_DIGITS}d`, units - whole * GRID_ONE)
+	local decimals = minDecimals
+	while decimals < GRID_DIGITS and units % 10 ^ (GRID_DIGITS - decimals) ~= 0 do
+		decimals += 1
+	end
+	local digits = string.sub(fraction, 1, decimals)
+	while #digits > 2 and string.sub(digits, -1) == "0" do
+		digits = string.sub(digits, 1, -2)
+	end
+	return string.format("%d.%s%%", whole, digits)
+end
+
+function ChanceDetails.Texts(percents: { number }): { string }
+	local units: { number } = {}
+	local decimals: { number } = {}
+	local sum, total, largest = 0, 0, 0
+	for index, percent in percents do
+		local value = if percent ~= percent or percent <= 0 then 0 else percent
+		sum += value
+		decimals[index] = if value > 0 then decimalsFor(value) else 2
+		local step = 10 ^ (GRID_DIGITS - decimals[index])
+		local rounded = math.floor(value * 10 ^ decimals[index] + 0.5)
+		units[index] = if value > 0 then math.max(rounded, 1) * step else 0 -- jamais 0 pour une chance non nulle
+		total += units[index]
+		if value > (percents[largest] or 0) then
+			largest = index
+		end
+	end
+	if largest > 0 and math.abs(sum - 100) < 1e-6 then
+		local fixed = units[largest] + (100 * GRID_ONE - total)
+		if fixed > 0 then
+			units[largest] = fixed
+		end
+	end
+	local out: { string } = {}
+	for index in percents do
+		out[index] = if units[index] <= 0 then "0%" else gridText(units[index], decimals[index])
+	end
+	return out
 end
 
 function ChanceDetails.Text(percent: number): string

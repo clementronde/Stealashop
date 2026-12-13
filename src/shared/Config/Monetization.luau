@@ -578,6 +578,9 @@ local Monetization = {
 	-- L-583 (Features.ChanceDetailsView, ChanceDetailsViewDev en DEV) : bouton « Chances » et vue « Détails des chances »
 	-- sur les offres au hasard (RobuxShopController, RobuxShop/ChanceView ; chiffres de Shared/ChanceDetails.ForOffer).
 	ChanceView = switchOn("ChanceDetailsView"),
+	-- L-885 (Features.ChanceDropScreen, ChanceDropScreenDev en DEV) : le ChancesButton de repli du code est une pastille (au
+	-- moins 44 px de large et de haut). Le reste de L-885 (RobuxShop/ChanceView) lit l'interrupteur à chaque ouverture.
+	ChanceDrop = switchOn("ChanceDropScreen"),
 	-- Cantin, 11/12 (Features.LuckOddsHidden) : ChancesButton caché sur les offres de Luck, gardé sur la caisse exclusive.
 	LuckOddsHidden = switchOn("LuckOddsHidden"),
 	-- a485 (brief L-351 point 5) : +4 Displays proposé seulement si la boutique du joueur a ses présentoirs bonus.

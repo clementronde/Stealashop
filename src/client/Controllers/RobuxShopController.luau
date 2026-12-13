@@ -1393,7 +1393,7 @@ local function bindChancesButton(frame: GuiObject, key: string, onCrate: boolean
 		made.Text = CHANCES_BUTTON_TEXT
 		made:SetAttribute(CODE_FALLBACK_ATTRIBUTE, true)
 		local minSize = Instance.new("UISizeConstraint")
-		minSize.MinSize = Vector2.new(0, 44)
+		minSize.MinSize = Vector2.new(if Monetization.ChanceDrop == true then 44 else 0, 44) -- L-885 : pastille, tap de 44 px
 		minSize.Parent = made
 		made.Parent = frame
 		button = made

@@ -3196,6 +3196,15 @@ local Features = {
 	RewardsUnboxTidy = false,
 	-- L-881 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	RewardsUnboxTidyDev = true,
+	-- L-885 (Clément, 13/12 ; écran des chances UI_ChanceDetails, L-583, UI-025) : (1) titre « DROP CHANCES (%) » ; (2) l'écran
+	-- s'ouvre sur la meilleure zone du joueur (la plus haute zone de ses objets ou où il se trouve), les flèches gardent les
+	-- autres zones ; (3) des pourcentages vrais, jamais « <0.01% » : arrondis à 4 décimales après le premier chiffre non nul,
+	-- somme 100 % par colonne, avec la mention « Probabilities are rounded… » (règle Roblox des objets payants au hasard) ;
+	-- (4) le bouton Odds de repli du code est une pastille, zone de tap de 44 px. Lu à chaque ouverture (RobuxShop/ChanceView,
+	-- RobuxShopController). Éteint en PROD (décision C2) ; false = comme avant (Shared/ChanceDetails.Text, titre « Real chances »).
+	ChanceDropScreen = false,
+	-- L-885 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ChanceDropScreenDev = true,
 }
 
 export type Features = typeof(Features)

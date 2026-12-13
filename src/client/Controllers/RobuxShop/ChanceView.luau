@@ -19,6 +19,11 @@
 -- du code aux mêmes noms (attribut CodeFallback) ; le code ne touche que les textes, la visibilité, les clones des Template,
 -- l'attribut Selected des onglets (couleur seulement dans la version grise) et Enabled. Il ne vend rien et n'envoie rien.
 --
+-- L-885 (Features.ChanceDropScreen) : titre « DROP CHANCES (%) » ; l'écran s'ouvre sur la meilleure zone du joueur (la plus
+-- haute zone de ses objets, InventoryState, ou celle où il se trouve) ; pourcentages de ChanceDetails.Texts (jamais « < »,
+-- somme 100 % par colonne) et mention « Probabilities are rounded… » (Root.RoundNote s'il existe, sinon à la suite de Note).
+-- Coupé : comme avant.
+--
 -- API :
 --   ChanceView.ScreenName      "UI_ChanceDetails"
 --   ChanceView.FallbackName    "UI_ChanceDetailsFallback" (écran de Clément présent mais incomplet)
@@ -42,6 +47,8 @@ local ShelfOpen = require(Config:WaitForChild("ShelfOpen")) :: any
 local Zones = require(Config:WaitForChild("Zones")) :: any
 local ChanceDetails = require(Shared:WaitForChild("ChanceDetails")) :: any
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find")) :: any
+local LiveFeatures = require(Shared:WaitForChild("LiveFeatures")) :: any
+local InventoryState = require(Shared:WaitForChild("InventoryState")) :: any
 
 export type Api = {
 	zone: () -> number?,
@@ -79,7 +86,11 @@ local TEXT = {
 	Items = "Each item (all versions) · %s",
 	CrateRarities = "Item rarity",
 	CrateItems = "Each item",
+	-- L-885 (Features.ChanceDropScreen)
+	DropTitle = "DROP CHANCES (%)",
+	Rounding = "Probabilities are rounded to 4 decimal places after the first non-zero digit.",
 }
+local ROUND_NOTE = "RoundNote" -- L-885 : élément facultatif de Clément (hors contrat) ; sinon la mention suit Note
 
 local localPlayer = Players.LocalPlayer
 
@@ -89,6 +100,7 @@ type View = {
 	root: GuiObject,
 	title: Instance?,
 	note: Instance?,
+	roundNote: Instance?,
 	zoneBar: GuiObject?,
 	zonePrev: GuiObject?,
 	zoneNext: GuiObject?,
@@ -197,6 +209,10 @@ local function buildSection(parent: Instance, name: string, order: number, nameF
 	return section
 end
 
+local function dropOn(): boolean
+	return LiveFeatures.On("ChanceDropScreen")
+end
+
 local function buildFallback(name: string, displayOrder: number): ScreenGui
 	local screen = Instance.new("ScreenGui")
 	screen.Name = name
@@ -290,6 +306,12 @@ local function buildFallback(name: string, displayOrder: number): ScreenGui
 	buildSection(body, "Shelf", 1, "BoxName")
 	buildSection(body, "Rarities", 2, "RarityName")
 	buildSection(body, "Items", 3, "ItemName")
+	local roundNote = newText("TextLabel", ROUND_NOTE, root, "") -- L-885 : vide et caché tant que Features.ChanceDropScreen est coupé
+	roundNote.Visible = false
+	roundNote.Position = UDim2.fromScale(0.03, 0.91)
+	roundNote.Size = UDim2.fromScale(0.94, 0.07)
+	roundNote.TextXAlignment = Enum.TextXAlignment.Left
+	roundNote.TextColor3 = Color3.fromRGB(200, 200, 200)
 	return screen
 end
 
@@ -331,6 +353,7 @@ local function viewOf(screen: Instance): View?
 		root = root,
 		title = Find.path(screen, "Root.Title"),
 		note = Find.path(screen, "Root.Note"),
+		roundNote = Find.path(screen, "Root." .. ROUND_NOTE),
 		zoneBar = zoneBar,
 		zonePrev = if zoneBar then gui(zoneBar, "PrevButton") else nil,
 		zoneNext = if zoneBar then gui(zoneBar, "NextButton") else nil,
@@ -489,19 +512,57 @@ local function hasColumn(offer: any, column: string): boolean
 	return table.find(offer.Columns, column) ~= nil
 end
 
-local function writeRow(frame: GuiObject, nameField: string, name: string, line: Line, offer: any)
+-- L-885 : textes d'une colonne (ChanceDetails.Texts) pour chaque ligne d'une liste ; texts[colonne][Id] = texte.
+type Texts = { [string]: { [string]: string } }
+
+local function textsOf(lines: { Line }): Texts
+	local out: Texts = {}
+	for _, column in { "Now", "After", "Active" } do
+		local values: { number } = {}
+		for index, line in lines do
+			values[index] = (line :: any)[column] or 0
+		end
+		local written = ChanceDetails.Texts(values)
+		local byId: { [string]: string } = {}
+		for index, line in lines do
+			byId[line.Id] = written[index]
+		end
+		out[column] = byId
+	end
+	return out
+end
+
+local function writeRow(frame: GuiObject, nameField: string, name: string, line: Line, offer: any, texts: Texts?)
+	local function percent(column: string, value: number): string
+		return if texts then texts[column][line.Id] else ChanceDetails.Text(value)
+	end
 	setText(Find.path(frame, nameField), name)
-	setText(Find.path(frame, "Now"), ChanceDetails.Text(line.Now))
+	setText(Find.path(frame, "Now"), percent("Now", line.Now))
 	local after, active = Find.path(frame, "After"), Find.path(frame, "WhenActive")
 	local showAfter, showActive = hasColumn(offer, "After"), hasColumn(offer, "Active")
 	setVisible(after, showAfter)
 	setVisible(active, showActive)
 	if showAfter then
-		setText(after, ChanceDetails.Text(line.After or 0))
+		setText(after, percent("After", line.After or 0))
 	end
 	if showActive then
-		setText(active, ChanceDetails.Text(line.Active or 0))
+		setText(active, percent("Active", line.Active or 0))
 	end
+end
+
+-- L-885 : la meilleure zone du joueur : la plus haute zone de ses objets (état d'inventaire reçu du serveur ; le record
+-- BestHeistZone du profil n'est pas répliqué), au moins celle où il se trouve, sinon la zone 1.
+local function bestZone(current: number?): number
+	local best = if current ~= nil and Zones[current] ~= nil then current else 1
+	local state = InventoryState.Decode(localPlayer:GetAttribute(InventoryState.Attribute))
+	for _, entry in state.Items do
+		local def = Items.ById[entry.ItemId]
+		local itemZone = if def then def.Zone else nil
+		if type(itemZone) == "number" and Zones[itemZone] ~= nil and itemZone > best then
+			best = itemZone
+		end
+	end
+	return best
 end
 
 local function cloneRows(current: View, section: Section, lines: { Line }, prefix: string)
@@ -573,8 +634,28 @@ function ChanceView.Refresh()
 	local shown = chosenBox(offer)
 	local name = if shown and not crate then boxName(shown.Box) else ""
 
-	setText(current.title, string.format(TEXT.Title, offerName(key)))
-	setText(current.note, noteOf(offer))
+	local drop = dropOn()
+	if current.screen:GetAttribute(CODE_FALLBACK_ATTRIBUTE) == true then
+		local body = Find.path(current.screen, "Root.Body")
+		if body and body:IsA("GuiObject") then
+			body.Size = UDim2.fromScale(0.94, if drop then 0.59 else 0.66) -- L-885 : la place de la mention d'arrondi
+		end
+	end
+	setText(current.title, if drop then TEXT.DropTitle else string.format(TEXT.Title, offerName(key)))
+	if drop then
+		local noteText = noteOf(offer)
+		local roundNote = current.roundNote
+		if roundNote then
+			setText(current.note, noteText)
+			setText(roundNote, TEXT.Rounding)
+			setVisible(roundNote, true)
+		else
+			setText(current.note, noteText .. "\n" .. TEXT.Rounding)
+		end
+	else
+		setText(current.note, noteOf(offer))
+		setVisible(current.roundNote, false)
+	end
 	setVisible(current.zoneBar, not crate)
 	setText(current.zoneName, string.format(TEXT.Zone, zone))
 	setVisible(current.zonePrev, zone > 1)
@@ -640,23 +721,27 @@ function ChanceView.Refresh()
 			end
 		end
 	end
-	for _, line in offer.Shelf or {} do
+	local shelfLines: { Line } = offer.Shelf or {}
+	local shelfTexts = if drop then textsOf(shelfLines) else nil
+	for _, line in shelfLines do
 		local frame = rowFrame(current.shelf, "Shelf_", line.Id)
 		if frame then
-			writeRow(frame, "BoxName", boxName(line.Id), line, offer)
+			writeRow(frame, "BoxName", boxName(line.Id), line, offer, shelfTexts)
 		end
 	end
 	if shown then
+		local rarityTexts = if drop then textsOf(shown.Rarities) else nil
 		for _, line in shown.Rarities do
 			local frame = rowFrame(current.rarities, "Rarity_", line.Id)
 			if frame then
-				writeRow(frame, "RarityName", rarityName(line.Id), line, offer)
+				writeRow(frame, "RarityName", rarityName(line.Id), line, offer, rarityTexts)
 			end
 		end
+		local itemTexts = if drop then textsOf(shown.Items) else nil
 		for _, line in shown.Items do
 			local frame = rowFrame(current.items, "Item_", line.Id)
 			if frame then
-				writeRow(frame, "ItemName", itemName(line.Id), line, offer)
+				writeRow(frame, "ItemName", itemName(line.Id), line, offer, itemTexts)
 			end
 		end
 	end
@@ -702,7 +787,11 @@ function ChanceView.Open(key: string, api: Api)
 		current.screen.DisplayOrder = api.displayOrder + 1 -- version grise du code : au-dessus de la boutique
 	end
 	local wanted = api.zone()
-	zone = if wanted ~= nil and Zones[wanted] ~= nil then wanted else 1
+	if dropOn() then
+		zone = bestZone(wanted) -- L-885 : la meilleure zone du joueur d'abord, les flèches gardent les autres
+	else
+		zone = if wanted ~= nil and Zones[wanted] ~= nil then wanted else 1
+	end
 	box = nil
 	currentKey = key
 	current.screen.Enabled = true
