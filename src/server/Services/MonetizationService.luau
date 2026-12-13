@@ -131,6 +131,12 @@
 --   Sleeping Guards    13/12 (Features.SleepGuardsBoost / SleepGuardsBoostDev ; Config/Boosts.SleepGuards, Ready) : vigiles de
 --                      jour, de nuit et policiers du serveur endormis Duration s (Guard/Sleep), annonce à tous ; sans
 --                      recharge, un rachat remet la fin à Duration s d'ici (MonetizationService.SleepGuards)
+--   Invisible          L-832 (Features.InvisibleBoost / InvisibleBoostDev ; Config/Boosts.Invisible, Live et Ready = Live et Id ≠ 0) :
+--                      l'acheteur invisible pour les autres joueurs et les vigiles Duration s, sauf objet tenu ou porté
+--                      (InvisibleService, attribut InvisibleEndsAt du Player ; rendu : InvisibleController ; vigiles :
+--                      Guard/Invisible) ; carte de l'onglet Boosts seulement (Cantin 14/12) ; sans recharge, un rachat remet la
+--                      fin à Duration s d'ici (MonetizationService.Invisible). Crochet de test Studio : MonetizationTest
+--                      « <joueur> Invisible », même Id à 0 et boutique coupée
 -- M global des revenus (7.1) : (1 + Premium + les autres bonus en %) × ×2 Argent × boost ×2 argent.
 -- V0 : les bonus en % s'additionnent entre eux (DisplayService.GetIncomeBonus : Premium ici, l'index
 -- dans IndexService ; amis, groupe et VIP viendront de la même façon), les ×2 se multiplient
@@ -1610,6 +1616,86 @@ function MonetizationService.SleepGuards.grant(player: Player, product: Product)
 	return `{detail}, par {player.Name}`
 end
 
+-- L-832 (décision de Cantin, 13/12 ; Features.InvisibleBoost / InvisibleBoostDev, lus au chargement de Config/Boosts : Live,
+-- Ready) : boost Robux « Invisible » (Config/Boosts, clé Invisible). Cantin 14/12 : acheté par la carte « Invisible 2min » de
+-- l'onglet Boosts (Monetization.ShopBoosts, seulement Ready), aucun bouton à l'écran. Le reçu, par le chemin idempotent
+-- commun (PurchaseId, PendingGrants), rend l'acheteur invisible pour les autres joueurs et les vigiles tant qu'il ne tient
+-- rien (InvisibleService.Grant : attribut de fin sur le Player ; Guard/Invisible). Aucune recharge : un rachat est livré et
+-- remet la fin à Duration s d'ici. Vendu boutique allumée et produit créé (Ready) ; crochet de test Studio avec Live, même
+-- boutique coupée et Id à 0. Sur la table du module (plafond de 200 registres).
+MonetizationService.Invisible = {
+	Key = "Invisible",
+	product = nil :: Product?,
+	service = nil :: any, -- InvisibleService (cherché au premier besoin ; absent d'un banc : reçu pas livrable)
+}
+
+-- L'entrée de Config/Boosts et son produit (Sale.product), gardé ; nil sans l'entrée.
+function MonetizationService.Invisible.productOf(): Product?
+	local self = MonetizationService.Invisible
+	if self.product == nil then
+		local boosts: any = require(Shared.Config.Boosts) -- ici : pas un local de plus en tête (plafond de 200 registres)
+		for _, boost in boosts.List do
+			if boost.Key == self.Key then
+				local made: any = {
+					Key = self.Key,
+					Tab = "Boosts",
+					DisplayName = boost.DisplayName,
+					Effect = boost.Effect,
+					Icon = boost.Icon,
+					Price = boost.Price,
+					Id = boost.Id,
+					Ready = boost.Ready == true,
+					Live = boost.Live == true,
+					Boost = boost,
+				}
+				self.product = made
+			end
+		end
+	end
+	return self.product
+end
+
+-- Interrupteur allumé dans ce jeu (Live), produit créé ou non : crochet de test Studio.
+function MonetizationService.Invisible.live(): boolean
+	local product: any = MonetizationService.Invisible.productOf()
+	return product ~= nil and product.Live == true
+end
+
+function MonetizationService.Invisible.module(): any
+	local self = MonetizationService.Invisible
+	if self.service == nil then
+		local ok, result = pcall(function(): any
+			return (require :: any)((script.Parent :: any).InvisibleService)
+		end)
+		self.service = if ok and type(result) == "table" then result else false
+	end
+	return if self.service then self.service else nil
+end
+
+-- Raison de ne pas livrer maintenant (reçu laissé à Roblox, NotProcessedYet), ou nil.
+function MonetizationService.Invisible.problem(player: Player): string?
+	local service = MonetizationService.Invisible.module()
+	if service == nil or service.Config == nil then
+		return "InvisibleService absent"
+	end
+	if service.Config.Live ~= true then
+		return "Invisible coupé (Features.InvisibleBoost, InvisibleBoostDev en DEV)"
+	end
+	if player.Parent ~= Players then
+		return "joueur absent"
+	end
+	return nil -- Cantin 13/12 : aucune recharge, un rachat est toujours livré
+end
+
+-- Le don : invisible Duration s (erreur si refusé : don à refaire, PendingGrants). Sans yield.
+function MonetizationService.Invisible.grant(player: Player): string
+	local ok, detail = MonetizationService.Invisible.module().Grant(player)
+	if not ok then
+		error(`InvisibleService.Grant refusé ({detail})`)
+	end
+	return detail
+end
+
 -- Raison pour laquelle le profil ne peut pas recevoir ce produit maintenant (rien n'est alors noté),
 -- ou nil.
 local function cannotGrant(player: Player, data: Data, sale: Sale): string?
@@ -1668,6 +1754,8 @@ local function cannotGrant(player: Player, data: Data, sale: Sale): string?
 		return MonetizationService.SpeedPacks.problem(player, sale.product) -- L-807 : pack de Speed
 	elseif key == MonetizationService.SleepGuards.Key then
 		return MonetizationService.SleepGuards.problem() -- 13/12 : Sleeping Guards (recharge du serveur)
+	elseif key == MonetizationService.Invisible.Key then
+		return MonetizationService.Invisible.problem(player) -- L-832 : Invisible
 	elseif sale.product.Minutes == nil then
 		return `pas de don codé pour {key}`
 	end
@@ -2173,6 +2261,8 @@ local function grant(player: Player, data: Data, sale: Sale): string
 		return MonetizationService.SpeedPacks.grant(player, sale.product) -- L-807 : pack de Speed
 	elseif key == MonetizationService.SleepGuards.Key then
 		return MonetizationService.SleepGuards.grant(player, sale.product) -- 13/12 : Sleeping Guards
+	elseif key == MonetizationService.Invisible.Key then
+		return MonetizationService.Invisible.grant(player) -- L-832 : Invisible
 	end
 	return grantCashPack(player, sale.product)
 end
@@ -2786,7 +2876,9 @@ local function onTestAttribute()
 	end
 	-- 12/12 (BubblesPaid) : une bulle payante (clé Bubble<N>), interrupteur allumé dans ce jeu, même Id à 0.
 	local bubbleOffer: Monetization.BubbleOffer? = if Monetization.BubblesPaid.Live then Monetization.BubblesPaid.ByKey[key] else nil
-	if not enabled and crateCount == nil and not personalLuckTest and itemOffer == nil and bubbleOffer == nil then
+	-- L-832 : Invisible testable interrupteur allumé (Live), boutique coupée comprise (comme Luck3), même Id à 0.
+	local invisibleLive = key == MonetizationService.Invisible.Key and MonetizationService.Invisible.live()
+	if not enabled and crateCount == nil and not personalLuckTest and itemOffer == nil and bubbleOffer == nil and not invisibleLive then
 		warn(`[MonetizationService] test : boutique coupée (Features.RobuxShop = false) : seule la caisse exclusive se teste (Crate1, Crate3, Crate10)`)
 		return
 	end
@@ -2819,11 +2911,12 @@ local function onTestAttribute()
 		-- 14/12 : Sleeping Guards n'est pas dans ProductByKey (carte de l'onglet Boosts) : son produit, comme au reçu.
 		local product = Monetization.ProductByKey[key]
 			or (if key == MonetizationService.SleepGuards.Key then MonetizationService.SleepGuards.productOf() else nil)
+			or (if key == MonetizationService.Invisible.Key then MonetizationService.Invisible.productOf() else nil) -- L-832
 		if product and product.Tiers == nil then
 			sale = { product = product, tier = nil }
 		end
 	end
-	if sale == nil or not (sale.product.Ready or personalLuckTest) then
+	if sale == nil or not (sale.product.Ready or personalLuckTest or invisibleLive) then
 		warn(`[MonetizationService] test : « {key} » n'est ni un gamepass ni un produit codé (OpenNow1 et OpenNow2 pour Ouvrir maintenant ; Crate1, Crate3, Crate10 avec Monetization.Crate.Live : Features.RobuxCrate, ou RobuxCrateDev dans le jeu DEV)`)
 		return
 	end
@@ -3028,6 +3121,12 @@ local function buildSales(crateOnly: boolean?): (number, number)
 	local sleepProduct = if crateOnly then nil else MonetizationService.SleepGuards.productOf()
 	if sleepProduct and sleepProduct.Ready then
 		add(sleepProduct.Id, { product = sleepProduct, tier = nil })
+	end
+	-- L-832 (Features.InvisibleBoost) : Invisible (Config/Boosts), boutique allumée, interrupteur allumé et produit créé
+	-- (Ready) ; sinon pas en vente ici, son reçu répond NotProcessedYet (produit absent).
+	local invisibleProduct = if crateOnly then nil else MonetizationService.Invisible.productOf()
+	if invisibleProduct and invisibleProduct.Ready then
+		add(invisibleProduct.Id, { product = invisibleProduct, tier = nil })
 	end
 	return passes, products
 end
@@ -3265,7 +3364,7 @@ function MonetizationService.Init()
 			print(`[MonetizationService] caisse exclusive allumée sans la boutique : {crateProducts} lot(s) en vente (Ids à 0 = « Soon »)`)
 		end
 		print("[MonetizationService] ProcessReceipt branché boutique coupée : les reçus hors caisse sont gardés pour plus tard (NotProcessedYet)")
-		if IS_STUDIO and (CRATE_PRODUCT.Ready or OpenLuck.V2 or Monetization.ItemRobux.Live or Monetization.BubblesPaid.Live) then
+		if IS_STUDIO and (CRATE_PRODUCT.Ready or OpenLuck.V2 or Monetization.ItemRobux.Live or Monetization.BubblesPaid.Live or MonetizationService.Invisible.live()) then
 			-- a285 : la caisse exclusive se teste en Studio sans la boutique (aucun achat réel, aucun reçu).
 			-- a489 : la dose Luck3 aussi, avec le modèle R2 (OpenLuck.V2).
 			Workspace:GetAttributeChangedSignal(TEST_ATTRIBUTE):Connect(onTestAttribute)

@@ -3047,6 +3047,16 @@ local Features = {
 	GiftZoneVanWeekly = false,
 	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	GiftZoneVanWeeklyDev = true,
+	-- L-832 (décisions de Cantin, 13 et 14/12) : boost Robux « Invisible » (Config/Boosts, clé Invisible ; gardé en plus de
+	-- Sleeping Guards), acheté par la carte « Invisible 2min » de l'onglet Boosts de la boutique Robux, aucun bouton à l'écran.
+	-- À l'achat, le joueur est invisible 120 s pour les autres joueurs (avatar, nom et titre cachés chez eux,
+	-- InvisibleController) ET pour les vigiles, policiers et conducteurs (Guard/Invisible) tant qu'il ne tient ni ne porte
+	-- d'objet ; le contour rouge d'attaquant le montre ; sans recharge, un rachat remet les 120 s (InvisibleService,
+	-- MonetizationService.Invisible). Lu au chargement de Config/Boosts (pris au prochain serveur) ; vendu seulement avec un
+	-- produit créé (Id ≠ 0). Éteint en PROD (décision C2) ; false = rien, comme avant (ni carte, ni effet, reçu refusé).
+	InvisibleBoost = false,
+	-- L-832 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	InvisibleBoostDev = true,
 }
 
 export type Features = typeof(Features)

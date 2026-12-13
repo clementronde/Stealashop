@@ -830,6 +830,15 @@ GuardService._Sleep = (function(): any
 	end)
 	return if ok and type(result) == "table" then result else nil
 end)() :: any
+-- L-832 (Cantin 14/12, Features.InvisibleBoost / …Dev, boost Robux « Invisible ») : joueur invisible sans objet tenu ni porté,
+-- pas vu des vigiles, policiers et conducteurs (Guard/Invisible : hiddenFromNight, spawnGuard, StartDriverChase, update).
+-- Absent (faux arbres des bancs plus anciens) : personne n'est caché, comme avant.
+GuardService._Invisible = (function(): any
+	local ok, result = pcall(function(): any
+		return require((script.Parent :: any).Guard.Invisible)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)() :: any
 -- a599 (02/12, Features.GuardThroughShutter / …Dev) : rideau et porte des magasins PNJ traversés par les vigiles
 -- (Guard/ShutterPass, lancé par Start). Absent (faux arbres des bancs plus anciens) : comme avant.
 GuardService._ShutterPass = (function(): any
@@ -4845,6 +4854,9 @@ end
 
 -- Potion d'invisibilité (GuardService.IsHiddenFromNight, voir l'en-tête) : une erreur compte pour false.
 local function hiddenFromNight(player: Player): boolean
+	if GuardService._Invisible and GuardService._Invisible.Hidden(player) then
+		return true -- L-832 (Guard/Invisible) : invisible sans objet, pas vu (repérage de nuit, jauge, lampe)
+	end
 	local ok, hidden = pcall(GuardService.IsHiddenFromNight, player)
 	if not ok then
 		warnOnce("hook:IsHiddenFromNight", `IsHiddenFromNight : {hidden} (joueur visible)`)
@@ -5247,6 +5259,10 @@ local function update(guard: Guard, now: number)
 	if GuardService._Sleep and GuardService._Sleep.Hold(guard, now) then
 		return
 	end
+	-- L-832 (Guard/Invisible) : sa cible est devenue invisible sans objet : il la perd et abandonne.
+	if GuardService._Invisible and GuardService._Invisible.Hold(guard, now) then
+		return
+	end
 	-- L-602 (Features.GuardAlert) : jauge et lampe du vigile de jour ; jauge pleine, il vient de partir en poursuite.
 	local alertTick: any = GuardService._AlertTick
 	if guard.kind == "Day" and alertTick ~= nil and (alertTick :: any)(guard, now) == true then
@@ -5517,6 +5533,10 @@ local function spawnGuard(player: Player?, store: Model, zone: number, template:
 		if GuardService._Sleep and GuardService._Sleep.Blocks() then
 			log(`{store.Name} : vigiles endormis (Sleeping Guards), pas de vigile pour {player.Name}`)
 			return nil -- Cantin 13/12 (Guard/Sleep) : personne ne sort, ni vigile de ronde réveillé
+		end
+		if GuardService._Invisible and GuardService._Invisible.Hidden(player) then
+			log(`{store.Name} : {player.Name} invisible sans objet (boost Invisible), pas de vigile`)
+			return nil -- L-832 (Guard/Invisible) : pas vu, personne ne sort pour lui
 		end
 		if chasedBy[player] ~= nil then
 			return nil -- un vigile par voleur (Balance.Guard.PerThief)
@@ -6570,6 +6590,10 @@ function GuardService.StartDriverChase(chase: DriverChase): Model?
 	if GuardService._Sleep and GuardService._Sleep.RefusesDriver(chase) then
 		log(`policier pour {chase.Target.Name} pas envoyé : endormi (Sleeping Guards)`)
 		return nil -- Cantin 13/12 (Guard/Sleep) : policiers endormis ; le conducteur du camion, lui, part
+	end
+	if GuardService._Invisible and GuardService._Invisible.Hidden(chase.Target) then
+		log(`poursuite de {chase.Target.Name} pas lancée : invisible sans objet (boost Invisible)`)
+		return nil -- L-832 (Guard/Invisible) : pas vu, ni policier ni conducteur pour lui
 	end
 	local ok, result = pcall(spawnDriver, chase)
 	if not ok then
@@ -8251,6 +8275,9 @@ function GuardService.Start()
 	if GuardService._Sleep then
 		-- Cantin 13/12 : abandon, arrêt, et fin d'une capture en cours (retour) des vigiles endormis.
 		GuardService._Sleep.Bind(GuardService, giveUp, stop, releaseFollow, startReturn)
+	end
+	if GuardService._Invisible then
+		GuardService._Invisible.Bind(giveUp) -- L-832 : abandon d'une cible devenue invisible sans objet
 	end
 	CarryService.OnCarryStarted(onCarryStarted)
 	CarryService.OnCarryEnded(onCarryEnded)
