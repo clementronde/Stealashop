@@ -221,6 +221,32 @@ if SCENARIO == "claim" then
 		check(q:GetAttribute(OpenLuck.GiftAttribute) == nil and dataOf(q).GroupGiftLuckLeft == 0, "NaN : aucune chance, remis à 0")
 		leave(q)
 	end
+elseif SCENARIO == "cache" then
+	-- Audit 13/12 (X2, Features.GroupGiftClaimCache) : un CLAIM refusé garde sa réponse 10 s ; sinon une lecture par clic.
+	-- Attentes en littéraux : 1 lecture pour 3 clics, puis 1 de plus après 10 s, puis le cadeau donné une fois.
+	section("CLAIM refusé répété : une seule lecture du groupe")
+	do
+		local p = join("Cache", freshProfile(2), 3301)
+		local keys = itemKeys(p)
+		wait(GIFT.FirstDelay + 1) -- lecture de la page faite
+		local calls = GROUP_CALLS
+		claim(p)
+		claim(p)
+		claim(p)
+		check(GROUP_CALLS == calls + 1, `3 CLAIM refusés de suite : 1 seule lecture ({GROUP_CALLS - calls})`)
+		check(#notifies(p, MSG.NotMember) == 3, "le joueur reçoit le même message à chaque clic")
+		check(dataOf(p).GroupGift ~= true and #giftsSince(p, keys) == 0, "rien donné, rien noté")
+		wait(10)
+		claim(p)
+		check(GROUP_CALLS == calls + 2, `après 10 s : le groupe est relu ({GROUP_CALLS - calls})`)
+		GROUP_MEMBERS[3301] = true
+		wait(10)
+		claim(p)
+		check(GROUP_CALLS == calls + 3 and dataOf(p).GroupGift == true and OpenLuck.GiftFactorOf(p) == 2, "devenu membre : relu, cadeau donné")
+		claim(p)
+		check(#notifies(p, MSG.Already) == 1 and GROUP_CALLS == calls + 3, "2e CLAIM : déjà pris, pas de lecture")
+		leave(p)
+	end
 elseif SCENARIO == "auto" then
 	section("GroupGiftClaim coupé : don automatique d'avant")
 	do

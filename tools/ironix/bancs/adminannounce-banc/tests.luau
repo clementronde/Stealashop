@@ -80,6 +80,35 @@ local fakeOs = setmetatable({ clock = function()
 	return CLOCK.c
 end }, { __index = os })
 
+-- Mini ordonnanceur (task.spawn / task.wait) sur CLOCK.t : runTasks(dt) avance l'heure et reprend les attentes échues.
+local WAITING = {}
+local TASKLIB = {
+	spawn = function(fn, ...)
+		local co = coroutine.create(fn)
+		local ok, err = coroutine.resume(co, ...)
+		if not ok then
+			error(err)
+		end
+		return co
+	end,
+	wait = function(seconds)
+		table.insert(WAITING, { co = coroutine.running(), at = CLOCK.t + seconds })
+		return coroutine.yield()
+	end,
+}
+local function runTasks(dt)
+	CLOCK.t += dt
+	for _, entry in table.clone(WAITING) do
+		if entry.at <= CLOCK.t then
+			table.remove(WAITING, table.find(WAITING, entry))
+			local ok, err = coroutine.resume(entry.co)
+			if not ok then
+				error(err)
+			end
+		end
+	end
+end
+
 local function messagingFor(server)
 	local service = {}
 	function service:PublishAsync(topic, data)
@@ -94,6 +123,9 @@ local function messagingFor(server)
 		end
 	end
 	function service:SubscribeAsync(topic, fn)
+		if BUS.subFail then
+			error("abonnement refusé (faux)")
+		end
 		table.insert(BUS.subs, { topic = topic, fn = fn, server = server })
 		return { Disconnect = function() end }
 	end
@@ -151,7 +183,7 @@ local function newServer(name, opts)
 	for _, n in { "AdminAbuseService", "AdminAnnounceService" } do
 		node("ModuleScript", n, ServicesF)
 	end
-	server.features = { AdminAnnounce = opts.prod == true, AdminAnnounceDev = true, AdminAbuseDev = true }
+	server.features = { AdminAnnounce = opts.prod == true, AdminAnnounceDev = true, AdminAbuseDev = true, AnnounceResubscribeDev = opts.resub == true }
 	local fakes = {
 		Admin = { UserIds = { IRONIX, CLEMENT }, StudioEveryone = true },
 		Features = server.features,
@@ -197,6 +229,7 @@ local function newServer(name, opts)
 				require = req,
 				Enum = FakeEnum,
 				os = fakeOs,
+				task = TASKLIB,
 				print = function(...)
 					local text = table.concat({ ... }, " ")
 					table.insert(server.logs, text)
@@ -523,6 +556,107 @@ do
 	check("D6 seuls les ScreenGui comptent", controller.TopOrder(playerGui, tall) == cfg.DisplayOrder)
 	check("D7 GetState avant toute annonce", controller.GetState().Count == 0 and controller.GetState().Shown == nil)
 	local _ = loading
+end
+
+------------------------------------------------------------------------------
+-- 10. Audit 13/12 (EV7, Features.AnnounceResubscribe) : abonnement raté au démarrage, relancé toutes les 60 s
+------------------------------------------------------------------------------
+do
+	local function subsOf(server)
+		local n = 0
+		for _, sub in BUS.subs do
+			if sub.server == server then
+				n += 1
+			end
+		end
+		return n
+	end
+	-- AdminAnnounceService : variante Dev allumée (jeu DEV) ou coupée
+	for _, resub in { true, false } do
+		local tag = if resub then "R" else "Q"
+		BUS.subFail = true
+		local S = newServer("S" .. tag, { resub = resub })
+		S.svc.Connect()
+		check(tag .. "1 abonnement raté : aucun abonnement", subsOf(S) == 0)
+		runTasks(59)
+		check(tag .. "2 avant 60 s : pas de nouvel essai", subsOf(S) == 0)
+		runTasks(2)
+		check(tag .. "3 60 s : " .. (if resub then "nouvel essai raté, toujours aucun abonnement" else "rien (interrupteur coupé : comme avant)"), subsOf(S) == 0)
+		BUS.subFail = false
+		runTasks(60)
+		if resub then
+			check(tag .. "4 l'abonnement passe : un abonnement", subsOf(S) == 1)
+			runTasks(300)
+			check(tag .. "5 plus d'essai ensuite : toujours un seul", subsOf(S) == 1)
+			local before = #S.fired
+			local sender = newServer("T", { resub = true })
+			sender.svc.Connect()
+			local okSend = sender.svc.Command(sender.player(IRONIX, "IRONIX01"), "Retry works", 4)
+			check(tag .. "6 une annonce d'un autre serveur est reçue par le serveur rétabli", okSend == true and S.fired[#S.fired] ~= nil and S.fired[#S.fired].text == "Retry works" and #S.fired == before + 1)
+		else
+			check(tag .. "4 coupé : jamais d'abonnement", subsOf(S) == 0)
+		end
+		BUS.subFail = false
+	end
+	-- CrossServerAnnounce : même règle (SecuredTier.On faux, comme Features[name] ou Features[name .. "Dev"])
+	local function newCross(resub)
+		local server = { name = "X" .. tostring(resub) }
+		local fakes = {
+			SecuredCard = { Cross = { Topic = "CrossTopic" } },
+			SecuredTier = { On = function(name)
+				return name == "CrossServerAnnounce" or (name == "AnnounceResubscribe" and resub)
+			end },
+			CarryService = { OnCarryEnded = function() end },
+		}
+		local proxy
+		proxy = function(n)
+			return setmetatable({ Name = n }, { __index = function(_, key)
+				if key == "WaitForChild" or key == "FindChild" then
+					return function(_self, child)
+						return proxy(child)
+					end
+				end
+				return nil
+			end })
+		end
+		local game = { JobId = "job-cross" }
+		function game:GetService(n)
+			if n == "MessagingService" then
+				return messagingFor(server)
+			end
+			if n == "ReplicatedStorage" then
+				return proxy("ReplicatedStorage")
+			end
+			return { GetPlayers = function() return {} end }
+		end
+		local env = setmetatable({
+			game = game,
+			script = { Parent = proxy("Services") },
+			require = function(m)
+				return fakes[m.Name] or {}
+			end,
+			task = TASKLIB,
+			os = fakeOs,
+			print = function() end,
+			warn = function() end,
+		}, { __index = _G })
+		local fn = assert(loadstring(assert(SOURCES["src/server/Services/CrossServerAnnounce.luau"]), "=CrossServerAnnounce"))
+		setfenv(fn, env)
+		return fn(), server
+	end
+	for _, resub in { true, false } do
+		local tag = if resub then "CR" else "CQ"
+		BUS.subFail = true
+		local cross, server = newCross(resub)
+		cross.Start()
+		check(tag .. "1 abonnement raté : aucun abonnement", subsOf(server) == 0)
+		BUS.subFail = false
+		runTasks(61)
+		check(tag .. "2 " .. (if resub then "60 s après, le serveur est abonné" else "coupé : jamais abonné (comme avant)"), subsOf(server) == (if resub then 1 else 0))
+		runTasks(300)
+		check(tag .. "3 un seul abonnement au plus", subsOf(server) == (if resub then 1 else 0))
+	end
+	BUS.subFail = false
 end
 
 print(`banc adminannounce : {checks} vérification(s), {fails} échec(s)`)

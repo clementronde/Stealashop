@@ -2832,6 +2832,24 @@ local Features = {
 	TutorialDefendAllowed = false,
 	-- Audit 13/12 n° 7 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialDefendAllowedDev = true,
+	-- Cantin 13/12 (audit, récompenses E9) : une erreur pendant le don d'une récompense de quête notait la quête réclamée sans
+	-- rien donner. Allumé : si le profil n'a pas changé (Shared/SilentFailFix.Mark), la quête n'est pas notée, le joueur est
+	-- prévenu et peut réclamer de nouveau ; don passé en partie : noté comme avant. Éteint en PROD (décision C2) ; false = comme avant.
+	QuestClaimRetry = false,
+	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	QuestClaimRetryDev = true,
+	-- Cantin 13/12 (audit, sécurité X2) : ClaimGroupGift relisait le groupe à chaque clic (jusqu'à 360 lectures par minute).
+	-- Allumé : un CLAIM refusé (pas membre) garde sa réponse 10 s, les clics suivants reçoivent le même message sans lecture
+	-- (un joueur qui rejoint le groupe attend au plus 10 s). Éteint en PROD (décision C2) ; false = une lecture par clic.
+	GroupGiftClaimCache = false,
+	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GroupGiftClaimCacheDev = true,
+	-- Cantin 13/12 (audit, événements EV7) : si l'abonnement MessagingService échoue au démarrage (AdminAnnounceService,
+	-- CrossServerAnnounce), le serveur ne recevait plus d'annonce jusqu'à sa fermeture. Allumé : l'abonnement est relancé toutes
+	-- les 60 s jusqu'à ce qu'il passe. Éteint en PROD (décision C2) ; false = comme avant.
+	AnnounceResubscribe = false,
+	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AnnounceResubscribeDev = true,
 }
 
 export type Features = typeof(Features)

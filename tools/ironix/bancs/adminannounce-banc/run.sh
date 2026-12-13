@@ -26,7 +26,7 @@ OUT="$T/adminannounce.luau"
 	if [ "${VERBOSE:-}" = "1" ]; then echo "VERBOSE = true"; else echo "VERBOSE = false"; fi
 	echo "MAX_LITERAL_ORDER = ${MAX_ORDER:-nil}"
 	echo "SOURCES = {}"
-	for f in shared/Config/AdminAnnounce.luau shared/Config/AdminAbuse.luau shared/Config/DeepFreeze.luau server/Services/AdminAbuseService.luau server/Services/AdminAnnounceService.luau client/Controllers/AdminAnnouncementController.luau; do
+	for f in shared/Config/AdminAnnounce.luau shared/Config/AdminAbuse.luau shared/Config/DeepFreeze.luau server/Services/AdminAbuseService.luau server/Services/AdminAnnounceService.luau server/Services/CrossServerAnnounce.luau client/Controllers/AdminAnnouncementController.luau; do
 		printf 'SOURCES["src/%s"] = [==========[\n' "$f"
 		tr -d '\r' < "$SRC/$f"
 		printf '\n]==========]\n'

@@ -212,21 +212,33 @@ function CrossServerAnnounce.Start()
 			warn(`[CrossServerAnnounce] objet ramené : {err}`)
 		end
 	end)
-	local ok, err = pcall(function()
-		messaging():SubscribeAsync(CROSS.Topic, function(message: any)
-			local data = if type(message) == "table" then message.Data else nil
-			if type(data) ~= "table" or data.JobId == game.JobId then
-				return -- son propre envoi : déjà annoncé ici
-			end
-			local shown, receiveErr = pcall(CrossServerAnnounce.Receive, data)
-			if not shown then
-				warn(`[CrossServerAnnounce] réception : {receiveErr}`)
-			end
+	local function subscribe(): boolean
+		local ok, err = pcall(function()
+			messaging():SubscribeAsync(CROSS.Topic, function(message: any)
+				local data = if type(message) == "table" then message.Data else nil
+				if type(data) ~= "table" or data.JobId == game.JobId then
+					return -- son propre envoi : déjà annoncé ici
+				end
+				local shown, receiveErr = pcall(CrossServerAnnounce.Receive, data)
+				if not shown then
+					warn(`[CrossServerAnnounce] réception : {receiveErr}`)
+				end
+			end)
 		end)
-	end)
-	if not ok then
-		print(`[CrossServerAnnounce] MessagingService indisponible : pas d'annonce entre serveurs ({err})`)
+		if not ok then
+			print(`[CrossServerAnnounce] MessagingService indisponible : pas d'annonce entre serveurs ({err})`)
+		end
+		return ok
 	end
+	-- Audit 13/12 (Features.AnnounceResubscribe) : abonnement raté = relancé toutes les 60 s jusqu'à ce qu'il passe.
+	if subscribe() or not SecuredTier.On("AnnounceResubscribe") then
+		return
+	end
+	task.spawn(function()
+		repeat
+			task.wait(60)
+		until subscribe()
+	end)
 end
 
 return CrossServerAnnounce
