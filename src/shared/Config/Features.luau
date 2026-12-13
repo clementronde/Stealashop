@@ -3056,7 +3056,7 @@ local Features = {
 	-- produit créé (Id ≠ 0). Éteint en PROD (décision C2) ; false = rien, comme avant (ni carte, ni effet, reçu refusé).
 	InvisibleBoost = false,
 	-- L-832 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	InvisibleBoostDev = true,
+	InvisibleBoostDev = false,
 }
 
 export type Features = typeof(Features)

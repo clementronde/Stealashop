@@ -78,3 +78,4 @@ HeldItemLevel	oui	condition	plan 4.4	aucun test écrit : à écrire et à jouer 
 # --- Décisions ouvertes sans interrupteur ---
 *	-	ouverte	Cantin 07/12 (« uniquement sur le DEV ») ; brief du chef (« DEV/TEST »)	jeux où le profil peut se charger : V0 le jeu DEV seul (Config/LaunchMode.Games) ; TEST et LAB l'ignorent
 *	-	ouverte	Config/LaunchMode	en Studio sans attribut, la clé distante du jeu DEV s'applique aussi ; l'attribut « Dev » la bloque ; V0 ainsi
+InvisibleBoost	non	exclu	Cantin 14/12 : « pour cette tâche-là, on va pas la sortir maintenant en prod. Tu la mets en réserve aux prochaines mises à jour »	Invisible (L-832) : carte de l onglet Boosts, invisible aux joueurs et aux vigiles sans objet ; codé, éteint partout (Réserve)
