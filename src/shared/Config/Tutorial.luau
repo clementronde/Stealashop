@@ -550,6 +550,31 @@ local Tutorial = {
 		AidFirst = 1.5,
 		AidSecond = 4,
 		IdleAid = 4,
+		-- Aide graduée (section 14 V2, tranche 2) : démonstration après MissRepeat erreurs identiques (coup refusé pour le même
+		-- motif, maintien relâché trop tôt, pose refusée, appui sans les poings) ou IdleAid s d'inaction à AidNear studs au plus
+		-- de la cible (ou sur un élément d'écran) ; toutes les IdleRevalidate s sans progrès : cible et invite revalidées, la
+		-- cible pulse. Réarmée par un progrès réel (consigne, étape, coup accepté, progression, ou AidCloser studs gagnés vers
+		-- la cible) ; suspendue pendant chargement, ouverture, nuit et attente imposée. V0 du document (4 s, 8 s, deux erreurs).
+		MissRepeat = 2,
+		IdleRevalidate = 8,
+		AidNear = 12, -- V0 proposé, absent du document
+		AidCloser = 2, -- V0 proposé
+		-- Décision 13 (section 11 V2) : le cadenas ouvert (LockOpenIcon de BB_TutorialLock) reste LockOpenTime s après la fin de
+		-- l'antivol. V0 proposé.
+		LockOpenTime = 0.8,
+		-- Décision 5 (section 10 V2, ITEM SECURED) : la vignette de l'objet vole jusqu'à sa case (barre ou sac) en FlyTime s.
+		FlyTime = 0.6, -- V0 proposé
+		-- Décision 11 (section 09 V2, GET OUT OF THE LIGHT) : point hors du faisceau cherché sur des cercles autour du joueur
+		-- (ShelterRadii studs, ShelterDirections directions), dans le magasin (à ShelterWall studs de ses bords), atteignable en
+		-- ligne droite, à ShelterMargin studs de plus que la marge du corps du serveur (Guards.ConeMatch.BodyMargin). V0 proposés.
+		ShelterRadii = { 3, 5, 7, 9, 12, 15 } :: { number },
+		ShelterDirections = 16,
+		ShelterWall = 1.5,
+		ShelterMargin = 1,
+		ShelterRefresh = 0.3, -- s entre deux recherches (le point gardé tant qu'il reste hors lumière)
+		-- Section 15 V2 (mesure ShopOpened) : la boutique d'armes ouverte n'est crue qu'à ShopOpenRange studs au plus d'un
+		-- comptoir WeaponShop (l'écran se ferme à 14 studs, WeaponShopController). V0 proposé.
+		ShopOpenRange = 20,
 		-- V0 : s pendant lesquelles « ITEM SECURED » reste après le rangement à la ligne SAFE (section 08), puis la suite.
 		SecuredTime = 1.5,
 		-- V0 : s de la coche (remplace « Done! », décision 14).
@@ -640,18 +665,22 @@ local Tutorial = {
 			Next = "NEXT • {tool}",
 			ThenPlace = "THEN PLACE",
 			BatTip = "SAFE ZONE: ONLY TO DEFEND YOUR SHOP",
+			LightEdge = "STEP OUT OF THE BEAM", -- sous la lampe, sans point hors lumière fiable : la limite (tache au sol)
 		} :: { [string]: string },
 		-- Section 10 : gestes selon l'entrée (Keyboard = souris et clavier, Touch, Gamepad). {key} : touche réelle de l'invite
 		-- ou de la case (lue dans le jeu), {action} : texte de l'invite. Absent : aucun geste écrit (« ne jamais afficher un
 		-- bouton supposé »).
 		Gestures = {
-			HitRepeat = { Keyboard = "CLICK REPEATEDLY", Touch = "TAP REPEATEDLY", Gamepad = "PRESS R2 REPEATEDLY" },
-			HitAgain = { Keyboard = "CLICK AGAIN", Touch = "TAP AGAIN", Gamepad = "PRESS R2 AGAIN" },
+			-- Manette (tranche 2) : {key} = le nom du bouton lu sur la manette branchée (Shared/Gamepad.KeyText) : activation de
+			-- l'outil (ButtonR2), case suivante de la barre (Config/Gamepad.HotbarNext, R1) et pose (Config/Gamepad.Place, R2),
+			-- seulement avec Features.Gamepad (sinon aucun geste écrit).
+			HitRepeat = { Keyboard = "CLICK REPEATEDLY", Touch = "TAP REPEATEDLY", Gamepad = "PRESS {key} REPEATEDLY" },
+			HitAgain = { Keyboard = "CLICK AGAIN", Touch = "TAP AGAIN", Gamepad = "PRESS {key} AGAIN" },
 			Hold = { Keyboard = "HOLD {key}", Touch = "HOLD {action}", Gamepad = "HOLD {key}" },
 			Press = { Keyboard = "PRESS {key}", Touch = "TAP {action}", Gamepad = "PRESS {key}" },
-			SelectSlot = { Keyboard = "PRESS {key}", Touch = "TAP YOUR ITEM" },
-			SelectFists = { Keyboard = "PRESS {key}", Touch = "TAP YOUR FISTS" },
-			PlaceFloor = { Keyboard = "CLICK THE FLOOR", Touch = "TAP THE FLOOR" },
+			SelectSlot = { Keyboard = "PRESS {key}", Touch = "TAP YOUR ITEM", Gamepad = "PRESS {key}" },
+			SelectFists = { Keyboard = "PRESS {key}", Touch = "TAP YOUR FISTS", Gamepad = "PRESS {key}" },
+			PlaceFloor = { Keyboard = "CLICK THE FLOOR", Touch = "TAP THE FLOOR", Gamepad = "PRESS {key}" },
 			OpenBag = { Keyboard = "CLICK THE BAG", Touch = "TAP THE BAG" },
 		} :: { [string]: { [string]: string } },
 	},

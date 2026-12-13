@@ -216,11 +216,15 @@
 --   - Features.TutorialTrain5 : étape 6 en V4.TrainDuration (5) s ; Features.TutorialBatLater (avec v4) : fin BreakFaster
 --     (V4.OutroFirst s) puis StealAnother (flèche vers une vitrine de la zone 1), sans TutorialOutro (la batte arrive à la fin,
 --     TutorialSafe), attribut TutorialBatTip du Player posé à la fin (explication au premier équipement, client) ;
+--   - tranche 2 (aide graduée, section 14 V2) : coup refusé pour une erreur de geste (trop loin, outil pas en main, depuis la
+--     zone safe) aux étapes 1 à 3 : attributs TutorialMiss (TooFar, NoTool, SafeZone) et TutorialMissAt (heure du serveur) du
+--     Player, lus par le client (deux erreurs identiques : le geste est démontré), retirés à la fin ;
 --   - Features.TutorialSpawnSafe : PlotService.GetSpawnOverride remplacé (étapes 1 à 3, rien de sécurisé ni d'exposé : côté sûr
 --     de l'arche de la zone 1, tourné vers la vitrine visée, poings en main par ToolService.HoldTool).
 -- Mesures (agent B, server/Services/TutorialTelemetry, chargé s'il est là : sinon rien) : Action ControlTaken, HitTried,
 -- HitAccepted (variante = la vitre), OwnBreak, AssistedEntry, SafeReached, Placed, Displayed, TreadmillEnter, TreadmillLeave,
--- Collected, Bought, SecondSteal ; Delay SafeToPlace, UnlockToDisplay, TreadmillTime, TrainToBuy. Envoyées allumé ou éteint
+-- Collected, Bought, SecondSteal, ShopOpened (tranche 2 : remote TutorialShopOpened du client, tuto v4 seulement, étape 7,
+-- près d'un comptoir) ; Delay SafeToPlace, UnlockToDisplay, TreadmillTime, TrainToBuy. Envoyées allumé ou éteint
 -- (comparaison avant / après), variante « V4 » ou « V3 » sauf HitAccepted.
 --
 -- Funnel d'onboarding (14.2) : AnalyticsService:LogOnboardingFunnelStepEvent(player, n, nom), dans
@@ -417,6 +421,15 @@ local function trainDuration(): number
 	return if auditOn("TutorialTrain5") then Tutorial.V4.TrainDuration else Tutorial.TrainDuration
 end
 local HIT_AT_ATTRIBUTE = "TutorialHitAt" -- v4 : heure du serveur du dernier coup accepté (étapes 1 à 3)
+-- v4, aide graduée (section 14 V2, tranche 2) : dernier coup refusé pour une erreur de geste (motif court, heure du serveur),
+-- lu par le client (deux erreurs identiques : le geste est démontré). Les autres refus (vitrine déjà cassée…) ne comptent pas.
+local MISS_ATTRIBUTE = "TutorialMiss"
+local MISS_AT_ATTRIBUTE = "TutorialMissAt"
+local MISS_KEYS: { [string]: string } = {
+	["trop loin"] = "TooFar",
+	["outil pas en main"] = "NoTool",
+	["depuis la zone safe"] = "SafeZone",
+}
 local BAT_TIP_ATTRIBUTE = "TutorialBatTip" -- v4 (TutorialBatLater) : explication de la batte à son premier équipement
 
 -- Mesures de l'agent B (server/Services/TutorialTelemetry) : chargé au premier appel s'il est là, protégé ; absent : rien.
@@ -1626,6 +1639,8 @@ local function finish(session: Session, data: Data?, why: string)
 	player:SetAttribute(OUTRO_ATTRIBUTE, nil) -- Cantin 14/12 : après le 0, la batte reste donnée (ToolService)
 	player:SetAttribute(HINT_ATTRIBUTE, nil)
 	player:SetAttribute(HIT_AT_ATTRIBUTE, nil)
+	player:SetAttribute(MISS_ATTRIBUTE, nil)
+	player:SetAttribute(MISS_AT_ATTRIBUTE, nil)
 	-- Tuto v4 (TutorialBatLater) : l'explication de la batte attend son premier équipement (client). Fin par le jeu seulement.
 	if batLater() and session.outroUntil > 0 then
 		player:SetAttribute(BAT_TIP_ATTRIBUTE, true)
@@ -2427,6 +2442,11 @@ local function onHitWindow(player: Player, windowId: string)
 		local reason = refusalOf(player, store, windowId)
 		if reason then
 			hits[reason] = (hits[reason] or 0) + 1
+			local miss = MISS_KEYS[reason]
+			if miss and v4() then
+				player:SetAttribute(MISS_ATTRIBUTE, miss)
+				player:SetAttribute(MISS_AT_ATTRIBUTE, Workspace:GetServerTimeNow())
+			end
 		end
 		tAction(player, "HitTried")
 		milestone(session, "FirstTry", reason)
@@ -2470,6 +2490,30 @@ local function onHitAccepted(player: Player, windowId: string, kind: string, _mo
 	milestone(session, "FirstImpact", hitSummary(session))
 	if v4() then
 		player:SetAttribute(HIT_AT_ATTRIBUTE, Workspace:GetServerTimeNow())
+	end
+end
+
+-- Section 15 V2 (mesure ShopOpened, tranche 2) : la boutique d'armes s'ouvre chez le client (invite du comptoir, écran
+-- UI_WeaponShop), le serveur ne le voit pas ; le client du tuto v4 l'annonce par le remote TutorialShopOpened (sans argument,
+-- 1 par seconde au plus). Cru seulement pendant le tuto v4, à l'étape 7, joueur vivant à V4.ShopOpenRange studs au plus
+-- d'un comptoir WeaponShop de la map ; sinon ignoré. Rien d'autre ne change (ni étape, ni argent, ni achat).
+local function onShopOpened(player: Player)
+	local session = sessions[player]
+	if session == nil or session.step ~= STEP_TOOL or not v4() then
+		return
+	end
+	local root = rootOf(player)
+	local character = player.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	if root == nil or humanoid == nil or humanoid.Health <= 0 then
+		return
+	end
+	for _, counter in CollectionService:GetTagged(WEAPON_SHOP_TAG) do
+		local at = if inMap(counter) then positionOf(counter) else nil
+		if at and (at - root.Position).Magnitude <= Tutorial.V4.ShopOpenRange then
+			tAction(player, "ShopOpened")
+			return
+		end
 	end
 end
 
@@ -2778,6 +2822,10 @@ function TutorialService.Init()
 	installHooks()
 	Net.Server.HitWindow:Connect(onHitWindow)
 	Net.Server.TutorialSkip:Connect(onSkip)
+	-- Tranche 2 (mesure ShopOpened) : protégé, un faux Net de banc plus ancien peut ne pas avoir ce remote.
+	pcall(function()
+		Net.Server.TutorialShopOpened:Connect(onShopOpened)
+	end)
 	WindowService.OnBroken(onBroken)
 	-- Cantin 14/12 : coups acceptés (mesures, tuto v4) ; protégé : un faux WindowService de banc peut ne pas l'avoir.
 	pcall(function()

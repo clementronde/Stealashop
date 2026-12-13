@@ -12,6 +12,11 @@
 --   TutorialV4.Clock(seconds) -> string                   « 1:05 », « 45s »
 --   TutorialV4.Gesture(kind, input, key?, action?) -> string?
 --   TutorialV4.Resolve(ctx) -> Guide
+--   TutorialV4.AidNew(now) -> AidState                   aide graduée (section 14 V2), une par joueur (client)
+--   TutorialV4.AidStep(state, now, mark, suspended, near, miss?) -> (level, revalidate)
+--       level 0 : rien ; 1 : démontrer le geste (MissRepeat erreurs identiques, ou IdleAid s d'inaction près de la cible) ;
+--       revalidate : vrai une fois toutes les IdleRevalidate s sans progrès (cible et invite revalidées)
+--   TutorialV4.Shelter(x, z, lit, allowed) -> (number?, number?)   section 09 V2 : point au sol hors lumière le plus proche
 
 local Tutorial = require(script.Parent.Config.Tutorial)
 
@@ -30,7 +35,8 @@ export type Context = {
 	reach: number?, -- portée d'un coup (Balance.Hit.Range)
 	storeName: string?, -- enseigne du magasin visé (« MINI MART »)
 	holdingTool: boolean?,
-	toolKey: string?, -- touche de la case de l'outil de casse (« 1 »)
+	toolKey: string?, -- touche de la case de l'outil de casse (« 1 » ; manette : le bouton de la case suivante, « R1 »)
+	hitKey: string?, -- manette : bouton qui active l'outil (« R2 », lu sur la manette)
 	hitAccepted: boolean?, -- un coup accepté par le serveur sur cette vitrine (attribut TutorialHitAt)
 	sinceHit: number?, -- s depuis le dernier coup accepté
 	-- Étape 3
@@ -48,7 +54,8 @@ export type Context = {
 	inventoryOpen: boolean?,
 	placing: boolean?, -- mode pose de l'inventaire
 	aimValid: boolean?, -- mode pose : la pose visée est-elle acceptée ?
-	slotKey: string?, -- touche de la case de la barre du bas qui tient l'objet du tuto (nil : pas dans la barre)
+	slotKey: string?, -- touche de la case de la barre du bas qui tient l'objet du tuto (nil : pas dans la barre ; manette : « R1 »)
+	placeKey: string?, -- manette : bouton de la pose (« R2 »)
 	-- Étape 5
 	heldIncome: number?, -- $/s de l'objet en main (attribut HeldIncome du Tool)
 	padReady: number?, -- $ prêts sur la plaque visée
@@ -63,8 +70,11 @@ export type Context = {
 	shopOpen: boolean?, -- boutique d'armes ouverte
 	-- Nuit (consignes seulement : la règle est à NightCycleService)
 	nightLeft: number?, -- s avant l'aube (NightPhaseEndsAt), phase Night
-	-- Aide graduée : s sans progrès sur la même consigne
-	idle: number?,
+	-- Sous la lampe : un point hors lumière atteignable a été trouvé (la flèche y va), sinon la limite seulement.
+	shelter: boolean?,
+	-- Aide graduée (section 14 V2, AidStep) : 1 = démontrer le geste ; revalidate : la cible pulse (revalidée).
+	aid: number?,
+	revalidate: boolean?,
 }
 
 export type Guide = {
@@ -81,6 +91,16 @@ export type Guide = {
 	GoalProgress: number?, -- 0 à 1 : argent en poche / prix de l'arme
 	Pulse: boolean, -- la cible pulse (plaque : argent en poche + prêt sur la plaque ≥ prix)
 	Gestures: boolean, -- faux : aucun geste ni démonstration (ouverture engagée, attente imposée)
+	Revalidate: boolean, -- aide graduée : 8 s sans progrès, cible et invite revalidées (le client les relit, la cible pulse)
+}
+
+-- Aide graduée (section 14 V2) : état par joueur, tenu par le client.
+export type AidState = {
+	mark: string, -- signature du dernier progrès réel
+	since: number, -- heure du dernier progrès (ou de la fin de la suspension)
+	missKey: string?, -- dernière erreur
+	misses: number, -- erreurs identiques de suite depuis le dernier progrès
+	checks: number, -- revalidations faites depuis le dernier progrès
 }
 
 local TutorialV4 = {}
@@ -197,6 +217,7 @@ local function guide(key: string, vars: { [string]: any }?): Guide
 		GoalProgress = nil,
 		Pulse = false,
 		Gestures = true,
+		Revalidate = false,
 	}
 end
 
@@ -213,7 +234,7 @@ local function promptGesture(ctx: Context, hold: boolean): string?
 end
 
 local function idleAid(ctx: Context): boolean
-	return (ctx.idle or 0) >= V4.IdleAid
+	return (ctx.aid or 0) >= 1
 end
 
 -- Étapes 1 et 2 (section 06).
@@ -247,14 +268,14 @@ local function windowGuide(ctx: Context): Guide
 	if not ctx.hitAccepted then
 		local g = guide("Smash")
 		g.Corners = true
-		g.Gesture = TutorialV4.Gesture("HitRepeat", ctx.input)
+		g.Gesture = TutorialV4.Gesture("HitRepeat", ctx.input, ctx.hitKey)
 		g.Demo = demoFor(ctx.input, false)
 		return g
 	end
 	local g = guide("KeepHitting")
 	g.Corners = true
 	local since = ctx.sinceHit or 0
-	g.Gesture = TutorialV4.Gesture(if since >= V4.AidSecond then "HitAgain" else "HitRepeat", ctx.input)
+	g.Gesture = TutorialV4.Gesture(if since >= V4.AidSecond then "HitAgain" else "HitRepeat", ctx.input, ctx.hitKey)
 	-- 1,5 s sans deuxième coup : la démonstration (deux gestes espacés) ; avant, le texte seul suffit.
 	g.Demo = if since >= V4.AidFirst then demoFor(ctx.input, false) else nil
 	return g
@@ -279,9 +300,15 @@ local function heistGuide(ctx: Context): Guide
 		g.Demo = "Steps"
 		return g
 	elseif hint == "GuardLight" then
-		-- Sous la lampe : le guidage du colis s'arrête (pas de flèche, aucun geste d'ouverture).
+		-- Sous la lampe : le guidage du colis s'arrête (aucun geste d'ouverture). Un point hors lumière atteignable trouvé
+		-- (Shelter) : la flèche y va et les pas le montrent ; sinon la limite à franchir (la tache au sol), sans flèche.
 		local g = guide("OutOfLight")
-		g.Gestures = false
+		if ctx.shelter then
+			g.Demo = "Steps"
+		else
+			g.Sub = SUBS.LightEdge
+			g.Gestures = false
+		end
 		return g
 	elseif hint == "WaitReveal" then
 		-- Ouverture engagée : aucun geste jusqu'à la restitution du contrôle.
@@ -334,7 +361,7 @@ local function bringGuide(ctx: Context): Guide
 	end
 	if ctx.placing then
 		local g = guide(if ctx.aimValid == false then "TryRing" else "PlaceFloor")
-		g.Gesture = TutorialV4.Gesture("PlaceFloor", ctx.input)
+		g.Gesture = TutorialV4.Gesture("PlaceFloor", ctx.input, ctx.placeKey)
 		g.Demo = if idleAid(ctx) then demoFor(ctx.input, false) else nil
 		return g
 	end
@@ -506,8 +533,8 @@ local function buyGuide(ctx: Context): Guide
 	return withGoal(g, ctx)
 end
 
--- La consigne unique (sections 06 à 12).
-function TutorialV4.Resolve(ctx: Context): Guide
+-- La consigne unique (sections 06 à 12), avant l'aide graduée.
+local function resolve(ctx: Context): Guide
 	local step, hint = ctx.step, ctx.hint
 	-- Sécurité d'abord : nuit (consignes ; la règle est à NightCycleService).
 	if hint == "Night" then
@@ -563,6 +590,85 @@ function TutorialV4.Resolve(ctx: Context): Guide
 	none.Text = ""
 	none.Gestures = false
 	return none
+end
+
+-- Consignes où le geste est de marcher (l'aide montre des pas) ; les autres : appui, clic (main, curseur).
+local WALK: { [string]: boolean } = {
+	GoToStore = true, GetCloser = true, GoInside = true, FindOpenStore = true, GoToBox = true, OutOfLight = true,
+	TakeItem = true, RunToSafety = true, GoToShop = true, DisplayItem = true, StepOnPad = true, StepOnTreadmill = true,
+	BackOnTreadmill = true, GoToToolShop = true, StealAnother = true,
+}
+
+-- La consigne unique, avec l'aide graduée (section 14 V2) : niveau 1, le geste est démontré s'il ne l'était pas encore (des
+-- pas pour une consigne de marche, sinon la main ou le curseur ; jamais la carte d'une boutique, que Focus montre déjà) ;
+-- revalidation : la cible pulse. Rien pendant une attente imposée (Gestures faux).
+function TutorialV4.Resolve(ctx: Context): Guide
+	local g = resolve(ctx)
+	if not g.Gestures or g.Text == "" then
+		return g
+	end
+	if (ctx.aid or 0) >= 1 and g.Demo == nil and g.Gui ~= "Buy" then
+		g.Demo = if WALK[g.Key] then "Steps" else demoFor(ctx.input, false)
+	end
+	if ctx.revalidate then
+		g.Revalidate = true
+		g.Pulse = g.Pulse or g.Corners
+	end
+	return g
+end
+
+function TutorialV4.AidNew(now: number): AidState
+	return { mark = "", since = now, missKey = nil, misses = 0, checks = 0 }
+end
+
+-- Aide graduée (section 14 V2). mark : signature du progrès réel (elle change : tout est réarmé) ; suspended : chargement,
+-- animation, nuit ou attente imposée (le temps ne compte pas, rien n'est montré) ; near : près de la cible (ou un élément
+-- d'écran visé) ; miss : une erreur constatée à cette passe (motif court), sinon nil.
+function TutorialV4.AidStep(state: AidState, now: number, mark: string, suspended: boolean, near: boolean, miss: string?): (number, boolean)
+	if mark ~= state.mark then
+		state.mark = mark
+		state.since = now
+		state.missKey = nil
+		state.misses = 0
+		state.checks = 0
+	end
+	if suspended then
+		state.since = now
+		return 0, false
+	end
+	if miss ~= nil then
+		if miss == state.missKey then
+			state.misses += 1
+		else
+			state.missKey = miss
+			state.misses = 1
+		end
+	end
+	local idle = now - state.since
+	local revalidate = false
+	if idle >= V4.IdleRevalidate * (state.checks + 1) then
+		state.checks += 1
+		revalidate = true
+	end
+	local level = if state.misses >= V4.MissRepeat or (near and idle >= V4.IdleAid) or state.checks > 0 then 1 else 0
+	return level, revalidate
+end
+
+-- Section 09 V2 (GET OUT OF THE LIGHT) : le point au sol hors lumière le plus proche de (x, z), sur les cercles
+-- V4.ShelterRadii (V4.ShelterDirections directions chacun, en partant de +X) : lit(x, z) dit s'il est éclairé, allowed(x, z)
+-- s'il est atteignable (dans le magasin, place pour se tenir, chemin libre). nil : aucun point fiable.
+function TutorialV4.Shelter(x: number, z: number, lit: (number, number) -> boolean, allowed: (number, number) -> boolean): (number?, number?)
+	local count = math.max(1, V4.ShelterDirections)
+	for _, radius in V4.ShelterRadii do
+		for index = 0, count - 1 do
+			local angle = index * 2 * math.pi / count
+			local px, pz = x + math.cos(angle) * radius, z + math.sin(angle) * radius
+			if not lit(px, pz) and allowed(px, pz) then
+				return px, pz
+			end
+		end
+	end
+	return nil, nil
 end
 
 return TutorialV4

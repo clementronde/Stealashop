@@ -137,6 +137,12 @@ do
 	fireAsClient(NOVA, "HitWindow", SUPERETTE)
 	step(0.6)
 	check(#telemetryOf(NOVA, "HitTried") == 2 and #telemetryOf(NOVA, "HitAccepted") == 1, "coup sans outil : tenté, pas accepté")
+	-- Tranche 2 (aide graduée) : l'erreur de geste publiée au client, tuto v4 seulement.
+	if ON then
+		check(NOVA:GetAttribute("TutorialMiss") == "NoTool" and type(NOVA:GetAttribute("TutorialMissAt")) == "number", `coup refusé sans outil : TutorialMiss = NoTool ({tostring(NOVA:GetAttribute("TutorialMiss"))})`)
+	else
+		check(NOVA:GetAttribute("TutorialMiss") == nil and NOVA:GetAttribute("TutorialMissAt") == nil, "éteint : jamais d'attribut TutorialMiss")
+	end
 	holdTool(NOVA, true)
 	breakWindow(SUPERETTE, NOVA)
 	step(0.6)
@@ -166,6 +172,11 @@ do
 		check(not hintsSent(NOVA).FindOpenStore, "éteint : jamais FindOpenStore")
 	end
 	STORES[SUPERETTE]:SetAttribute("HeistEndsAt", nil)
+	-- Tranche 2 : boutique ouverte annoncée hors de l'étape 7 : ignorée.
+	-- (pas d'un contrôle entier : la phase des contrôles du service ne change pas pour la suite du banc)
+	fireAsClient(NOVA, "TutorialShopOpened")
+	step(Tutorial.Tick)
+	check(#telemetryOf(NOVA, "ShopOpened") == 0, "TutorialShopOpened à l'étape 3 : ignoré")
 	box1 = makeShelfBox(SUPERETTE, Vector3.new(62, 3, 45))
 	box2 = makeShelfBox(SUPERETTE, Vector3.new(62, 3, 52))
 	moveTo(NOVA, Vector3.new(63, 3, 40))
@@ -275,6 +286,26 @@ do
 	step(0.6)
 	local on = telemetryOf(NOVA, "TreadmillEnter")
 	check(#on == 1 and on[1].variant == (if ON then "V4-5s" else "V3-10s") and #telemetryOf(NOVA, "TreadmillLeave") == 1 and #telemetryOf(NOVA, "Delay:TreadmillTime") == 1, `mesures du tapis : montée, descente, temps ({on[1] and on[1].variant})`)
+	-- Tranche 2 (mesure ShopOpened, section 15 V2) : étape 7, cru seulement près d'un comptoir de la map, tuto v4 allumé.
+	check(TutorialService.GetStep(NOVA) == 7, "étape 7 avant l'achat")
+	-- Envois espacés de 3 contrôles (le remote passe 1 appel par seconde au plus).
+	moveTo(NOVA, Vector3.new(0, 3, 0))
+	fireAsClient(NOVA, "TutorialShopOpened")
+	step(3 * Tutorial.Tick)
+	check(#telemetryOf(NOVA, "ShopOpened") == 0, "boutique annoncée loin de tout comptoir (45 studs) : ignorée")
+	moveTo(NOVA, Vector3.new(500, 3, 505))
+	fireAsClient(NOVA, "TutorialShopOpened")
+	step(3 * Tutorial.Tick)
+	check(#telemetryOf(NOVA, "ShopOpened") == 0, "près du comptoir de l'inbox (hors map) : ignorée")
+	moveTo(NOVA, Vector3.new(-20, 3, -30))
+	fireAsClient(NOVA, "TutorialShopOpened")
+	step(3 * Tutorial.Tick)
+	check(#telemetryOf(NOVA, "ShopOpened") == (if ON then 1 else 0), `à 10 studs du comptoir : {if ON then "ShopOpened mesuré" else "éteint : ignoré"}`)
+	fireAsClient(NOVA, "TutorialShopOpened")
+	fireAsClient(NOVA, "TutorialShopOpened")
+	step(3 * Tutorial.Tick)
+	check(#telemetryOf(NOVA, "ShopOpened") == (if ON then 2 else 0), `deux envois de suite : un seul passe (1 par seconde) ({#telemetryOf(NOVA, "ShopOpened")})`)
+	moveTo(NOVA, Vector3.new(0, 3, 0))
 	local tool = if Tools.ById.Plunger then "Plunger" else "Wrench"
 	table.insert(data.Tools.Owned, tool)
 	step(0.6)
@@ -297,6 +328,7 @@ do
 	check(NOVA:GetAttribute("TutorialStep") == 0, "puis tout est caché (étape 0)")
 	check(NOVA:GetAttribute("TutorialBatTip") == (if ON then true else nil), `explication de la batte à son premier équipement : {tostring(NOVA:GetAttribute("TutorialBatTip"))}`)
 	check(NOVA:GetAttribute("TutorialHitAt") == nil, "attribut TutorialHitAt retiré à la fin")
+	check(NOVA:GetAttribute("TutorialMiss") == nil and NOVA:GetAttribute("TutorialMissAt") == nil, "attributs TutorialMiss retirés à la fin")
 	for _, listener in table.clone(ITEM_STOWED) do
 		taskLib.spawn(listener, NOVA, "second", "Z1_Donut")
 	end

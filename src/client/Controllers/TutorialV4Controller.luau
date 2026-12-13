@@ -29,8 +29,27 @@
 --     (encaissement) ; absents : rien (les sons du jeu restent). UI_Tuto_Check : TutorialController (étape passée).
 -- Rien n'est envoyé au serveur ; aucun script, aucun Highlight ; les copies vivent dans le PlayerGui ou la caméra.
 --
+-- Tranche 2 (Cantin 14/12, même document, points restés partiels) :
+--   - aide graduée (section 14) : TutorialV4.AidStep ; erreurs identiques = coup refusé pour le même motif (attributs
+--     TutorialMiss / TutorialMissAt du serveur), appui sans les poings, appui trop loin, maintien relâché trop tôt, pose
+--     refusée ; 4 s d'inaction près de la cible : le geste démontré ; toutes les 8 s sans progrès : invite et cible relues, la
+--     cible pulse ; réarmée par un progrès réel ; suspendue pendant chargement, ouverture, nuit, attente imposée ;
+--   - ITEM SECURED (décision 5) : la vignette de l'objet (image de sa case, sinon ICON_<ItemId>) vole de l'objet porté à sa
+--     case de la barre, ou au sac ; FlyIcon d'UI_TutorialGesture s'il est livré, sinon un repli gris (immobile si les
+--     mouvements sont réduits : pas de vol) ;
+--   - antivol (décision 13) : LockOpenIcon de BB_TutorialLock montré V4.LockOpenTime s à la fin (LockIcon caché), et le
+--     futur présentoir (premier présentoir libre de sa boutique) marqué en fond par des coins gris discrets (repli du code) ;
+--   - lampe (décision 11) : point au sol hors de toute lampe le plus proche (TutorialV4.Shelter : cône de Shared/
+--     GuardLightCone avec la marge du corps du serveur, rayons masqués par un meuble, dans le magasin, place libre, chemin
+--     droit libre), flèche par TutorialController.SetTargetOverride ; sans point fiable : la limite (« STEP OUT OF THE
+--     BEAM »), sans flèche ;
+--   - HoldRing.Fill : progression du maintien (UIGradient de Fill, ou taille X d'un Frame) ;
+--   - manette : gestes des cases (Config/Gamepad.HotbarNext), de la pose (Place) et de la frappe (ButtonR2) avec le nom du
+--     bouton lu sur la manette (Shared/Gamepad.KeyText) ; cases et pose seulement avec Features.Gamepad.
+--
 -- API (client) :
---   TutorialV4Controller.GetState() -> { On, Key, Text, Sub, Gesture, Demo, Gui, Corners, Input, Edge, Goal, Fallback }
+--   TutorialV4Controller.GetState() -> { On, Key, Text, Sub, Gesture, Demo, Gui, Corners, Input, Edge, Goal, Fallback, Aid,
+--       Revalidate, Shelter, NextSpot, LockOpen }
 
 local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
@@ -38,6 +57,7 @@ local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
@@ -49,8 +69,13 @@ local Balance = require(ConfigFolder:WaitForChild("Balance"))
 local Items = require(ConfigFolder:WaitForChild("Items")) :: any
 local Rarities = require(ConfigFolder:WaitForChild("Rarities")) :: any
 local Tools = require(ConfigFolder:WaitForChild("Tools")) :: any
+local Guards = require(ConfigFolder:WaitForChild("Guards")) :: any
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
+local Icons = require(Shared:WaitForChild("Contract"):WaitForChild("Icons"))
 local TutorialV4 = require(Shared:WaitForChild("TutorialV4"))
+local GuardLightCone = require(Shared:WaitForChild("GuardLightCone")) :: any
+local WitnessGauge = require(Shared:WaitForChild("WitnessGauge")) :: any
+local GamepadShared = require(Shared:WaitForChild("Gamepad")) :: any
 
 local isDev = (function(): boolean
 	local module = ConfigFolder:FindFirstChild("ProductIds")
@@ -106,6 +131,12 @@ local TOOL_ID_ATTRIBUTE = "ToolId"
 local BAT_ATTRIBUTE = "BatTool"
 local HELD_INCOME_ATTRIBUTE = "HeldIncome"
 local HIT_AT_ATTRIBUTE = "TutorialHitAt"
+local MISS_ATTRIBUTE = "TutorialMiss" -- tranche 2 : coup refusé pour une erreur de geste (TutorialService)
+local MISS_AT_ATTRIBUTE = "TutorialMissAt"
+local DISPLAY_TAG = "DisplayItem" -- DisplayService : objet exposé (attributs OwnerUserId, DisplaySlot)
+local SLOT_FORMAT = "DisplaySlot_%02d" -- contrat 10.4 (TutorialService.freeSlotTarget)
+local SLOTS_ATTRIBUTE = "DisplaySlotsUnlocked" -- DisplayService : présentoirs débloqués
+local FLY_SCREEN = "TutorialFlyV4"
 local BAT_TIP_ATTRIBUTE = "TutorialBatTip"
 local FALLBACK_OBJECTIVE = "TutorialObjectiveV0"
 local FALLBACK_GESTURE = "TutorialGestureV0"
@@ -332,8 +363,9 @@ local function promptKey(prompt: ProximityPrompt, input: string): string?
 	return nil
 end
 
--- Barre du bas : (rang de la case de l'objet du tuto, son élément), (rang des poings, son élément), le sac.
-local function hotbarTargets(antiTheft: boolean): (number?, GuiObject?, number?, GuiObject?, GuiObject?)
+-- Barre du bas : (rang de la case de l'objet du tuto, son élément), (rang des poings, son élément), le sac, et l'ItemId de
+-- la case de l'objet.
+local function hotbarTargets(antiTheft: boolean): (number?, GuiObject?, number?, GuiObject?, GuiObject?, string?)
 	local hotbar = stateOf("HotbarController")
 	local gui = playerGui()
 	local screen = if gui then gui:FindFirstChild(HOTBAR_SCREEN) else nil
@@ -344,21 +376,22 @@ local function hotbarTargets(antiTheft: boolean): (number?, GuiObject?, number?,
 	local bag = if screen then screen:FindFirstChild(BAG_BUTTON, true) else nil
 	local bagObject = if bag and bag:IsA("GuiObject") then bag :: GuiObject else nil
 	if type(hotbar) ~= "table" or hotbar.Enabled ~= true or type(hotbar.Slots) ~= "table" then
-		return nil, nil, nil, nil, bagObject
+		return nil, nil, nil, nil, bagObject, nil
 	end
 	local count = if type(hotbar.Count) == "number" then hotbar.Count else 0
-	local itemRank, itemKey, toolRank, toolKey = nil, nil, nil, nil
+	local itemRank, itemKey, toolRank, toolKey, itemId = nil, nil, nil, nil, nil
 	for index, slot in hotbar.Slots do
 		if index > count or type(slot) ~= "table" then
 			break
 		end
 		if itemRank == nil and slot.Kind == "Item" and (slot.AntiTheft == true) == antiTheft then
 			itemRank, itemKey = index, slot.Key
+			itemId = if type(slot.Id) == "string" then slot.Id else nil
 		elseif toolRank == nil and slot.Kind == "Tool" then
 			toolRank, toolKey = index, slot.Key
 		end
 	end
-	return itemRank, element(itemKey), toolRank, element(toolKey), bagObject
+	return itemRank, element(itemKey), toolRank, element(toolKey), bagObject, itemId
 end
 
 -- Argent prêt sur la plaque visée (attributs PadCash, PadRate, PadAt de DisplayService), nil sans plaque lue.
@@ -552,6 +585,12 @@ end
 local function asGui(inst: Instance?): GuiObject?
 	return if inst and inst:IsA("GuiObject") then inst :: GuiObject else nil
 end
+local function setVisible(object: GuiObject?, visible: boolean)
+	if object and object.Visible ~= visible then
+		object.Visible = visible
+	end
+end
+
 -- Remplissage d'une barre : seule la taille X (Scale) change.
 local function setFillOf(fill: GuiObject?, ratio: number?)
 	if fill and ratio then
@@ -640,6 +679,17 @@ local function makeGesture(gui: Instance): Gesture
 		label.Text = DEMO_TEXT[name]
 		label.Visible = false
 		label.Parent = root
+		if name == "HoldRing" then
+			-- Tranche 2 : progression du maintien du repli (taille X de Fill), en bas de l'étiquette.
+			local fill = Instance.new("Frame")
+			fill.Name = "Fill"
+			fill.AnchorPoint = Vector2.new(0, 1)
+			fill.Position = UDim2.fromScale(0, 1)
+			fill.Size = UDim2.fromScale(0, 0.12)
+			fill.BackgroundColor3 = GOLD
+			fill.BorderSizePixel = 0
+			fill.Parent = label
+		end
 		demos[name] = label
 	end
 	screen.Parent = gui
@@ -817,7 +867,25 @@ local function showCorners(object: Instance?, point: Vector3, pulse: boolean)
 end
 
 local lock: BillboardGui? = nil
-local function updateLock(object: Instance?, seconds: number?)
+-- seconds : secondes d'antivol restantes (cadenas fermé) ; open : l'antivol vient de finir (LockOpenIcon, s'il est livré).
+local function updateLock(object: Instance?, seconds: number?, open: boolean?)
+	if object ~= nil and open and seconds == nil then
+		local current = lock
+		local openIcon = if current then asGui(Find.path(current, "LockOpenIcon")) else nil
+		if current == nil or current.Parent == nil or openIcon == nil then
+			if current and current.Enabled then
+				current.Enabled = false -- pas d'image du cadenas ouvert : il disparaît, comme avant
+			end
+			return
+		end
+		setVisible(asGui(Find.path(current, "LockIcon")), false)
+		setVisible(openIcon, true)
+		local timer = asLabel(Find.path(current, "TimerLabel"))
+		if timer and timer.Text ~= "" then
+			timer.Text = ""
+		end
+		return
+	end
 	if object == nil or seconds == nil then
 		if lock and lock.Enabled then
 			lock.Enabled = false
@@ -845,6 +913,8 @@ local function updateLock(object: Instance?, seconds: number?)
 	end
 	anchor.CFrame = CFrame.new(cf.Position + Vector3.new(0, size.Y / 2 + 2, 0))
 	billboard.Adornee = anchor
+	setVisible(asGui(Find.path(billboard, "LockIcon")), true)
+	setVisible(asGui(Find.path(billboard, "LockOpenIcon")), false)
 	local timer = asLabel(Find.path(billboard, "TimerLabel"))
 	if timer then
 		local text = `{math.ceil(seconds)}s`
@@ -955,6 +1025,377 @@ local function updateShopSign(wanted: boolean)
 end
 
 ------------------------------------------------------------------------------
+-- Tranche 2 : manette, lampe, futur présentoir, vignette, maintien
+------------------------------------------------------------------------------
+
+-- Manette : (bouton qui active l'outil, case suivante de la barre, pose), lus sur la manette branchée. Cases et pose : seulement
+-- avec Features.Gamepad (Config/Gamepad, sinon nil : aucun geste écrit) ; l'outil s'active toujours par ButtonR2 (Roblox).
+local function padKeys(): (string?, string?, string?)
+	local okHit, hit = pcall(GamepadShared.KeyText, Enum.KeyCode.ButtonR2)
+	local okPad, pad = pcall(GamepadShared.Config)
+	local hitKey = if okHit and type(hit) == "string" then hit else nil
+	if not okPad or type(pad) ~= "table" then
+		return hitKey, nil, nil
+	end
+	local okNext, nextKey = pcall(GamepadShared.KeyText, pad.HotbarNext)
+	local okPlace, placeKey = pcall(GamepadShared.KeyText, pad.Place)
+	return hitKey, if okNext and type(nextKey) == "string" then nextKey else nil, if okPlace and type(placeKey) == "string" then placeKey else nil
+end
+
+-- Lampe (décision 11, section 09) : magasin PNJ où se tient le joueur (volume Bounds), sa pièce Bounds.
+local function storeBoundsAt(position: Vector3): BasePart?
+	for _, store in CollectionService:GetTagged(STORE_TAG) do
+		local bounds = store:FindFirstChild(BOUNDS) or Find.path(store, BOUNDS)
+		if bounds and bounds:IsA("BasePart") and distanceToBox((bounds :: BasePart).CFrame, (bounds :: BasePart).Size, position) <= 0 then
+			return bounds :: BasePart
+		end
+	end
+	return nil
+end
+
+type Lamp = { eye: Vector3, look: Vector3 }
+
+-- Les lampes des vigiles de jour (tag de WitnessGauge, HumanoidRootPart) assez proches pour compter, et leurs modèles.
+local function lampsNear(position: Vector3, reach: number): ({ Lamp }, { Instance })
+	local lamps: { Lamp } = {}
+	local models: { Instance } = {}
+	for _, tagged in CollectionService:GetTagged(WitnessGauge.GuardTag) do
+		local root = if tagged:IsA("Model") and tagged:IsDescendantOf(Workspace) then tagged:FindFirstChild("HumanoidRootPart") else nil
+		if root and root:IsA("BasePart") then
+			table.insert(models, tagged)
+			local eye = GuardLightCone.Origin(root :: BasePart)
+			if (eye - position).Magnitude <= reach then
+				table.insert(lamps, { eye = eye, look = (root :: BasePart).CFrame.LookVector })
+			end
+		end
+	end
+	return lamps, models
+end
+
+local shelterPoint: Vector3? = nil
+local shelterAt = -math.huge
+local shelterNone = false
+
+-- Point au sol hors lumière le plus proche, atteignable (voir l'en-tête) ; kept : le point d'avant, gardé s'il l'est encore
+-- (la flèche ne saute pas d'un point à l'autre) ; nil : aucun point fiable.
+local function findShelter(root: BasePart, kept: Vector3?): Vector3?
+	local bounds = storeBoundsAt(root.Position)
+	if bounds == nil then
+		return nil
+	end
+	local alert = Guards.Alert
+	local match = Guards.ConeMatch
+	local margin = (if type(match) == "table" and type(match.BodyMargin) == "number" then match.BodyMargin else 1) + V4.ShelterMargin
+	local reachMargin = if type(match) == "table" and type(match.RangeMargin) == "number" then match.RangeMargin else 0
+	local farthest = V4.ShelterRadii[#V4.ShelterRadii] or 0
+	local lamps, guardModels = lampsNear(root.Position, alert.Range + margin + reachMargin + farthest)
+	local threeD = GuardLightCone.ThreeD() == true
+	-- Ni le joueur, ni les vigiles, ni les repères du tuto ne cachent ou ne bloquent (comme les rayons de GuardService).
+	local flat: { Instance } = table.clone(guardModels)
+	local character = localPlayer.Character
+	if character then
+		table.insert(flat, character)
+	end
+	local own = worldFolder()
+	if own then
+		table.insert(flat, own)
+	end
+	local rays = RaycastParams.new()
+	rays.FilterType = Enum.RaycastFilterType.Exclude
+	rays.FilterDescendantsInstances = flat
+	rays.RespectCanCollide = true
+	rays.IgnoreWater = true
+	local overlap = OverlapParams.new()
+	overlap.FilterType = Enum.RaycastFilterType.Exclude
+	overlap.FilterDescendantsInstances = flat
+	overlap.RespectCanCollide = true
+	local y = root.Position.Y
+	local function blocked(from: Vector3, to: Vector3): boolean
+		return Workspace:Raycast(from, to - from, rays) ~= nil
+	end
+	-- Éclairé : dans le cône d'une lampe (marge du corps comprise) et vu par un des rayons du serveur (torse, genou, tête).
+	local function lit(x: number, z: number): boolean
+		local body = Vector3.new(x, y, z)
+		for _, lamp in lamps do
+			local inside = GuardLightCone.Touch(lamp.look, body - lamp.eye, threeD, margin, reachMargin)
+			if inside then
+				for _, h in { 0, -1.5, 1.5 } do
+					if not blocked(lamp.eye, body + Vector3.new(0, h, 0)) then
+						return true
+					end
+				end
+			end
+		end
+		return false
+	end
+	local half = bounds.Size / 2
+	local function allowed(x: number, z: number): boolean
+		local p = bounds.CFrame:PointToObjectSpace(Vector3.new(x, bounds.Position.Y, z))
+		if math.abs(p.X) > half.X - V4.ShelterWall or math.abs(p.Z) > half.Z - V4.ShelterWall then
+			return false
+		end
+		local body = Vector3.new(x, y, z)
+		if blocked(root.Position, body) or blocked(root.Position - Vector3.new(0, 1.5, 0), body - Vector3.new(0, 1.5, 0)) then
+			return false
+		end
+		if #Workspace:GetPartBoundsInBox(CFrame.new(x, y + 0.25, z), Vector3.new(2, 4, 2), overlap) > 0 then
+			return false
+		end
+		return blocked(body, body - Vector3.new(0, 8, 0)) -- un sol sous le point
+	end
+	if kept and not lit(kept.X, kept.Z) and allowed(kept.X, kept.Z) then
+		return kept
+	end
+	local sx, sz = TutorialV4.Shelter(root.Position.X, root.Position.Z, lit, allowed)
+	if sx == nil or sz == nil then
+		return nil
+	end
+	local hit = Workspace:Raycast(Vector3.new(sx, y, sz), Vector3.new(0, -8, 0), rays)
+	return if hit then hit.Position else Vector3.new(sx, y - 3, sz)
+end
+
+-- Le point gardé tant qu'il reste hors lumière et atteignable ; cherché de nouveau au plus toutes les V4.ShelterRefresh s
+-- (une seconde après un échec).
+local function shelterFor(wanted: boolean, clock: number): Vector3?
+	if not wanted then
+		shelterPoint, shelterNone = nil, false
+		return nil
+	end
+	local root = rootPart()
+	if root == nil then
+		return nil
+	end
+	local wait = if shelterNone then 1 else V4.ShelterRefresh
+	if clock - shelterAt >= wait then
+		shelterAt = clock
+		local ok, point = pcall(findShelter, root, shelterPoint)
+		local found: Vector3? = if ok then point else nil
+		shelterPoint = found
+		shelterNone = found == nil
+	end
+	return shelterPoint
+end
+
+local overrideSent: Vector3? = nil
+local function sendTargetOverride(point: Vector3?)
+	if point == overrideSent then
+		return
+	end
+	overrideSent = point
+	local controller = sibling("TutorialController")
+	if controller and type(controller.SetTargetOverride) == "function" then
+		pcall(controller.SetTargetOverride, point)
+	end
+end
+
+-- Futur présentoir (décision 13) : le premier présentoir libre de sa boutique (même règle que TutorialService.freeSlotTarget).
+local function nextSpot(): Vector3?
+	local plot = myPlot()
+	if plot == nil then
+		return nil
+	end
+	local used: { [number]: boolean } = {}
+	for _, display in CollectionService:GetTagged(DISPLAY_TAG) do
+		local slot = display:GetAttribute("DisplaySlot")
+		if display:GetAttribute("OwnerUserId") == localPlayer.UserId and type(slot) == "number" then
+			used[slot] = true
+		end
+	end
+	local unlocked = localPlayer:GetAttribute(SLOTS_ATTRIBUTE)
+	local count = if type(unlocked) == "number" and unlocked >= 1 then math.floor(unlocked) else 1
+	local index = 1
+	for candidate = 1, count do
+		if not used[candidate] then
+			index = candidate
+			break
+		end
+	end
+	local slot = Find.path(plot, string.format(SLOT_FORMAT, index))
+	return if slot then centerOf(slot) or (if slot:IsA("Attachment") then (slot :: Attachment).WorldPosition else nil) else nil
+end
+
+-- Coins gris et discrets (repli du code, aucun visuel de Clément) sur le futur présentoir, derrière le décor.
+local spotMark: BillboardGui? = nil
+local function updateNextSpot(point: Vector3?)
+	local current = spotMark
+	if point == nil then
+		if current and current.Enabled then
+			current.Enabled = false
+		end
+		return
+	end
+	if current == nil or current.Parent == nil then
+		local made = makeCorners()
+		made.Name = "TutorialNextSpotV0"
+		for _, stroke in made:GetDescendants() do
+			if stroke:IsA("Frame") and stroke.BackgroundTransparency < 1 then
+				stroke.BackgroundColor3 = Color3.fromRGB(200, 200, 200)
+				stroke.BackgroundTransparency = 0.55
+			end
+		end
+		made.AlwaysOnTop = false
+		made.ResetOnSpawn = false
+		made.Size = UDim2.fromScale(POINT_BOX.X, POINT_BOX.Y)
+		made.Parent = playerGui()
+		spotMark = made
+		current = made
+	end
+	local mark = current :: BillboardGui
+	local anchor = anchorPart("SpotAnchor")
+	if anchor == nil then
+		return
+	end
+	anchor.CFrame = CFrame.new(point + Vector3.new(0, POINT_BOX.Y / 2, 0))
+	if mark.Adornee ~= anchor then
+		mark.Adornee = anchor
+	end
+	if not mark.Enabled then
+		mark.Enabled = true
+	end
+end
+
+-- ITEM SECURED (décision 5) : la vignette vole de l'objet porté (au-dessus de la tête) à sa case ou au sac.
+local flyGui: ScreenGui? = nil
+local function flyScreen(): ScreenGui?
+	local gui = playerGui()
+	if gui == nil then
+		return nil
+	end
+	local current = flyGui
+	if current == nil or current.Parent ~= gui then
+		local screen = Instance.new("ScreenGui")
+		screen.Name = FLY_SCREEN
+		screen.ResetOnSpawn = false
+		screen.DisplayOrder = 7
+		screen.Parent = gui
+		flyGui = screen
+		current = screen
+	end
+	return current
+end
+
+local function screenPoint(object: GuiObject, screen: ScreenGui): Vector2
+	local center = object.AbsolutePosition + object.AbsoluteSize / 2
+	local holder = object:FindFirstAncestorWhichIsA("ScreenGui")
+	local ownInset = if holder then holder.IgnoreGuiInset else false
+	if ownInset ~= screen.IgnoreGuiInset then
+		local inset = GuiService:GetGuiInset()
+		center += if ownInset then -inset else inset
+	end
+	return center
+end
+
+local function startFly(image: string?, destination: GuiObject): boolean
+	local screen = flyScreen()
+	local camera = Workspace.CurrentCamera
+	local root = rootPart()
+	if screen == nil or camera == nil or root == nil or screen.AbsoluteSize.X <= 0 or screen.AbsoluteSize.Y <= 0 then
+		return false
+	end
+	local view = camera:WorldToViewportPoint(root.Position + Vector3.new(0, 4, 0))
+	local inset = if screen.IgnoreGuiInset then Vector2.zero else GuiService:GetGuiInset()
+	local from = if view.Z > 0 then Vector2.new(view.X, view.Y) - inset else screen.AbsoluteSize / 2
+	local to = screenPoint(destination, screen)
+	local size = screen.AbsoluteSize
+	local icon: GuiObject
+	local gesture = clementGesture
+	local template = if gesture then asGui(Find.path(gesture.gui, "FlyIcon")) else nil
+	if template and template:IsA("ImageLabel") then
+		icon = template:Clone()
+	else
+		local made = Instance.new("ImageLabel")
+		made.Name = "FlyIcon"
+		made.Size = UDim2.fromScale(0.07, 0.07)
+		made.BackgroundColor3 = GREY
+		made.BackgroundTransparency = 0.2
+		made.BorderSizePixel = 0
+		made.ScaleType = Enum.ScaleType.Fit
+		local ratio = Instance.new("UIAspectRatioConstraint")
+		ratio.Parent = made
+		icon = made
+	end
+	icon.AnchorPoint = Vector2.new(0.5, 0.5)
+	if image and image ~= "" then
+		(icon :: ImageLabel).Image = image
+	end
+	icon.Position = UDim2.fromScale(from.X / size.X, from.Y / size.Y)
+	icon.Visible = true
+	icon.Parent = screen
+	local tween = TweenService:Create(icon, TweenInfo.new(V4.FlyTime, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+		Position = UDim2.fromScale(to.X / size.X, to.Y / size.Y),
+	})
+	tween.Completed:Connect(function()
+		icon:Destroy()
+	end)
+	tween:Play()
+	return true
+end
+
+-- Image de l'objet : celle de sa case (Icon, contrat de la barre), sinon ICON_<ItemId> (Contract/Icons).
+local function itemImage(slot: GuiObject?, itemId: string?): string?
+	local icon = if slot then Find.path(slot, "Icon") else nil
+	if icon and (icon:IsA("ImageLabel") or icon:IsA("ImageButton")) and (icon :: any).Image ~= "" then
+		return (icon :: any).Image
+	end
+	if itemId then
+		local ok, texture = pcall(Icons.get, itemId)
+		return if ok then texture else nil
+	end
+	return nil
+end
+
+-- HoldRing.Fill : progression du maintien (0 à 1). UIGradient de Fill (Transparency en marche nette, créé dans la copie du
+-- joueur s'il manque, comme le prévoit la maquette TUT-002), sinon la taille X d'un Frame (repli).
+local holdPrompt: ProximityPrompt? = nil
+local holdShown = -1
+local function setHoldFill(progress: number)
+	local gesture = clementGesture or fallbackGesture
+	local ring = if gesture then gesture.demos.HoldRing else nil
+	local fill = if ring then asGui(Find.path(ring, "Fill")) else nil
+	if fill == nil then
+		return
+	end
+	local p = math.clamp(progress, 0, 1)
+	if math.abs(p - holdShown) < 0.01 then
+		return
+	end
+	holdShown = p
+	if fill:IsA("Frame") then
+		setFillOf(fill, p)
+		return
+	end
+	local gradient = fill:FindFirstChildOfClass("UIGradient")
+	if gradient == nil then
+		local made = Instance.new("UIGradient")
+		made.Name = "Progress"
+		made.Parent = fill
+		gradient = made
+	end
+	local sequence: NumberSequence
+	if p <= 0.001 then
+		sequence = NumberSequence.new(1)
+	elseif p >= 0.998 then
+		sequence = NumberSequence.new(0)
+	else
+		sequence = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(p, 0),
+			NumberSequenceKeypoint.new(p + 0.001, 1),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+	end
+	(gradient :: UIGradient).Transparency = sequence
+end
+
+local function holdProgress(): number
+	local prompt, began = holdPrompt, holdBegan
+	if prompt == nil or began == nil or prompt.HoldDuration <= 0 then
+		return 0
+	end
+	return (os.clock() - began) / prompt.HoldDuration
+end
+
+------------------------------------------------------------------------------
 -- Boucle
 ------------------------------------------------------------------------------
 
@@ -962,8 +1403,17 @@ local lastGuide: TutorialV4.Guide? = nil
 local lastInput: string = "Keyboard"
 local edgeShown = false
 local fallbackShown = false
-local idleKey = ""
-local idleSince = os.clock()
+local aidState = TutorialV4.AidNew(os.clock()) -- aide graduée (section 14 V2)
+local aidBase = "" -- signature du progrès sans l'approche de la cible
+local aidBest = math.huge -- distance à la cible la plus courte depuis ce progrès
+local aidCloser = 0 -- AidCloser studs gagnés vers la cible : un progrès de plus
+local aidLevel = 0
+local pendingMiss: string? = nil -- erreur constatée depuis la dernière passe (appui, maintien, pose)
+local lastMissAt: any = nil
+local revalidateUntil = 0
+local lockOpenUntil = 0
+local flyPending = false
+local flyItemId: string? = nil -- l'objet sorti du colis (étape 3), pour sa vignette si sa case n'en a pas
 local checkUntil = 0
 local lastStep = 0
 local lastHint: string? = nil
@@ -984,12 +1434,6 @@ local function setText(label: TextLabel?, text: string?)
 	local visible = value ~= ""
 	if label.Visible ~= visible then
 		label.Visible = visible
-	end
-end
-
-local function setVisible(object: GuiObject?, visible: boolean)
-	if object and object.Visible ~= visible then
-		object.Visible = visible
 	end
 end
 
@@ -1028,6 +1472,9 @@ local function hideAll()
 	updateLock(nil, nil)
 	updateShopSign(false)
 	updateGoalBoard(false, nil, 0, 0, nil, "")
+	updateNextSpot(nil)
+	sendTargetOverride(nil)
+	shelterFor(false, 0)
 	local tutorial = sibling("TutorialController")
 	if tutorial and type(tutorial.SetGuiTarget) == "function" then
 		pcall(tutorial.SetGuiTarget, nil)
@@ -1079,9 +1526,11 @@ local function refresh()
 	end
 	if wasCarrying and not carrying and hint == "PlaceFloorItem" then
 		securedUntil = clock + V4.SecuredTime
+		flyPending = not reducedMotion() -- décision 5 : la vignette vole vers sa case (pas de vol si mouvements réduits)
 	end
 	if lastHint == "WaitUnlock" and hint == "TakeUnlocked" then
 		playSound("UI_Tuto_Unlock")
+		lockOpenUntil = clock + V4.LockOpenTime -- décision 13 : le cadenas s'ouvre
 	end
 	if lastStep == 5 and step == 6 then
 		playSound("UI_Tuto_Coin")
@@ -1095,6 +1544,15 @@ local function refresh()
 		end
 		lastHitAt = hitAt
 	end
+	-- Aide graduée : coup refusé pour une erreur de geste (serveur), compté comme une erreur.
+	local missAt = localPlayer:GetAttribute(MISS_AT_ATTRIBUTE)
+	if missAt ~= lastMissAt then
+		local miss = localPlayer:GetAttribute(MISS_ATTRIBUTE)
+		if type(missAt) == "number" and type(miss) == "string" then
+			pendingMiss = miss
+		end
+		lastMissAt = missAt
+	end
 
 	-- Contexte de TutorialV4.Resolve.
 	local ctx: TutorialV4.Context = ({ step = step, hint = hint, input = input } :: any) :: TutorialV4.Context
@@ -1103,7 +1561,9 @@ local function refresh()
 	ctx.carrying = carrying
 	ctx.have = if type(tutorial.Have) == "number" then tutorial.Have else nil
 	ctx.need = if type(tutorial.Need) == "number" then tutorial.Need else nil
-	ctx.idle = clock - idleSince
+	local hitKey, nextKey, placeKey = padKeys()
+	ctx.hitKey = hitKey
+	ctx.placeKey = placeKey
 	local worldObject: Instance? = if typeof(tutorial.WorldObject) == "Instance" then tutorial.WorldObject else nil
 	if step == 1 or step == 2 then
 		local window, store = nil, nil
@@ -1141,6 +1601,15 @@ local function refresh()
 	ctx.holdReleased = clock - releasedAt < V4.ReleasedTime
 	if hint == "GrabItem" then
 		ctx.itemRarity, ctx.itemName = shelfItemInfo(worldObject)
+		local id = if worldObject then worldObject:GetAttribute("ItemId") else nil
+		flyItemId = if type(id) == "string" then id else flyItemId
+	end
+	-- Lampe (décision 11) : sous la lampe, le point hors lumière le plus proche ; la flèche y va.
+	local shelter = shelterFor(step == 3 and hint == "GuardLight" and not covered(), clock)
+	ctx.shelter = shelter ~= nil
+	sendTargetOverride(shelter)
+	if shelter then
+		target = shelter
 	end
 	ctx.secured = clock < securedUntil
 	ctx.insideShop = insideShop()
@@ -1150,11 +1619,14 @@ local function refresh()
 		ctx.placing = inventory.Placing ~= nil
 		ctx.aimValid = if inventory.Placing ~= nil and type(inventory.AimValid) == "boolean" then inventory.AimValid else nil
 	end
-	local itemRank, itemSlot, toolRank, toolSlot, bag = hotbarTargets(hint == "PlaceFloorItem")
-	ctx.slotKey = if itemRank and input ~= "Gamepad" then tostring(itemRank) else nil
-	ctx.toolKey = if toolRank then tostring(toolRank) else nil
-	if itemRank and input == "Gamepad" then
-		ctx.slotKey = nil
+	local itemRank, itemSlot, toolRank, toolSlot, bag, slotItemId = hotbarTargets(hint == "PlaceFloorItem")
+	-- Manette : la case suivante de la barre (R1, Features.Gamepad) ; sinon le chiffre de la case.
+	if input == "Gamepad" then
+		ctx.slotKey = if itemRank then nextKey else nil
+		ctx.toolKey = if toolRank then nextKey else nil
+	else
+		ctx.slotKey = if itemRank then tostring(itemRank) else nil
+		ctx.toolKey = if toolRank then tostring(toolRank) else nil
 	end
 	local held = heldTool(HELD_INCOME_ATTRIBUTE)
 	local income = if held then held:GetAttribute(HELD_INCOME_ATTRIBUTE) else nil
@@ -1177,16 +1649,62 @@ local function refresh()
 	end
 
 	local result = TutorialV4.Resolve(ctx)
+	-- Aide graduée (section 14 V2) : progrès réel = étape, indice du serveur, coup accepté, progression (tapis, argent,
+	-- antivol), poings en main, portage, rangement, entrée dans sa boutique, inventaire, mode pose, invite native apparue,
+	-- boutique ouverte, tapis, ou AidCloser studs gagnés vers la cible. Pas la consigne seule : « KEEP HOLDING », « TRY THE
+	-- GOLD RING » ou « GET CLOSER » qui reviennent ne réarment pas (deux erreurs identiques doivent pouvoir se suivre).
+	-- Suspendue pendant chargement, attente imposée (ouverture, antivol, tapis : pas de geste) et nuit ; près de la cible :
+	-- AidNear studs, ou un élément d'écran visé.
+	local base = table.concat({
+		tostring(step),
+		hint or "",
+		tostring(hitAt),
+		tostring(ctx.have),
+		tostring(ctx.holdingTool),
+		tostring(carrying),
+		tostring(ctx.secured),
+		tostring(ctx.insideShop),
+		tostring(ctx.inventoryOpen),
+		tostring(ctx.placing),
+		ctx.promptShown or "",
+		tostring(ctx.shopOpen),
+		tostring(ctx.onTreadmill),
+	}, "|")
+	local distance: number? = ctx.targetDistance or (if root and target then (root.Position - target).Magnitude else nil)
+	if base ~= aidBase then
+		aidBase, aidBest, aidCloser = base, distance or math.huge, 0
+	elseif distance and distance < aidBest - V4.AidCloser then
+		aidBest, aidCloser = distance, aidCloser + 1
+	end
+	local suspended = covered() or not result.Gestures or result.Text == "" or hint == "Night" or hint == "NightClosed"
+	local near = result.Gui ~= nil or (distance ~= nil and distance <= V4.AidNear)
+	local miss = pendingMiss
+	pendingMiss = nil
+	local level, revalidate = TutorialV4.AidStep(aidState, clock, `{base}|{aidCloser}`, suspended, near, miss)
+	aidLevel = level
+	if revalidate then
+		revalidateUntil = clock + 1.5
+		-- Cible et invite revalidées : l'invite montrée relue, la parcelle et les coins retrouvés.
+		local shown = shownPrompt
+		if shown and (not shown.Enabled or not shown:IsDescendantOf(Workspace)) then
+			shownPrompt = nil
+		end
+		myPlotCache = nil
+		if corners then
+			corners:Destroy()
+			corners = nil
+		end
+	end
+	if level > 0 or clock < revalidateUntil then
+		ctx.aid = level
+		ctx.revalidate = clock < revalidateUntil
+		result = TutorialV4.Resolve(ctx)
+	end
 	if step <= 0 and clock < batTipUntil then
 		result = TutorialV4.Resolve(({ step = 0, input = input } :: any) :: TutorialV4.Context)
 		result.Key = "BatTip"
 		result.Text = V4.Texts.BatTip
 		result.Sub = V4.Subs.BatTip
-	end
-	-- Aide graduée (section 14) : le temps sans progrès se compte par consigne ; une consigne neuve repart de zéro.
-	if result.Key ~= idleKey then
-		idleKey = result.Key
-		idleSince = clock
 	end
 	lastGuide = result
 
@@ -1275,8 +1793,26 @@ local function refresh()
 	else
 		hideCorners()
 	end
-	updateLock(if result.Lock ~= nil then worldObject else nil, result.Lock)
+	local lockOpen = hint == "TakeUnlocked" and clock < lockOpenUntil and not hidden
+	updateLock(if result.Lock ~= nil or lockOpen then worldObject else nil, result.Lock, lockOpen)
+	-- Décision 13 : pendant l'antivol, le futur présentoir en fond discret.
+	updateNextSpot(if hint == "WaitUnlock" and not hidden then nextSpot() else nil)
 	updateShopSign(step >= 4 and step <= 7 and not ctx.insideShop and not hidden)
+	-- Décision 5 : à la confirmation SAFE, la vignette vole vers sa vraie case (barre), sinon vers le sac.
+	if flyPending then
+		if not ctx.secured or hidden then
+			flyPending = false
+		else
+			local destination = itemSlot or bag
+			if destination and destination.Visible then
+				flyPending = false
+				pcall(startFly, itemImage(itemSlot, slotItemId or flyItemId), destination)
+			end
+		end
+	end
+	if holdBegan == nil then
+		setHoldFill(0)
+	end
 end
 
 function TutorialV4Controller.GetState(): { [string]: any }
@@ -1295,6 +1831,11 @@ function TutorialV4Controller.GetState(): { [string]: any }
 		Edge = edgeShown,
 		Goal = if guide then guide.Goal else false,
 		Fallback = fallbackShown,
+		Aid = aidLevel, -- tranche 2 : aide graduée (0, 1 : geste démontré)
+		Revalidate = if guide then guide.Revalidate else false,
+		Shelter = shelterPoint, -- point hors lumière visé sous la lampe
+		NextSpot = spotMark ~= nil and spotMark.Enabled,
+		LockOpen = lock ~= nil and lock.Enabled and lockOpenUntil > os.clock(),
 	}
 end
 
@@ -1311,25 +1852,60 @@ function TutorialV4Controller.Start()
 		end
 	end)
 	-- Maintien du colis relâché trop tôt : « KEEP HOLDING UNTIL FULL » (section 07).
+	-- Maintien d'une invite du tuto (colis, objet sorti) : progression de HoldRing.Fill (tranche 2).
+	local function holdKind(prompt: ProximityPrompt): boolean
+		local kind = promptKind(prompt)
+		return kind == "OpenBox" or kind == "TakeShelf"
+	end
 	ProximityPromptService.PromptButtonHoldBegan:Connect(function(prompt: ProximityPrompt)
-		if promptKind(prompt) == "OpenBox" then
+		if holdKind(prompt) then
 			holdBegan = os.clock()
+			holdPrompt = prompt
 		end
 	end)
 	ProximityPromptService.PromptButtonHoldEnded:Connect(function(prompt: ProximityPrompt)
 		local began = holdBegan
 		holdBegan = nil
-		if began and promptKind(prompt) == "OpenBox" and os.clock() - began < prompt.HoldDuration - 0.05 then
-			releasedAt = os.clock()
+		holdPrompt = nil
+		if began and holdKind(prompt) and os.clock() - began < prompt.HoldDuration - 0.05 then
+			if promptKind(prompt) == "OpenBox" then
+				releasedAt = os.clock()
+			end
+			pendingMiss = "HoldReleased" -- aide graduée : maintien relâché trop tôt
 		end
 	end)
 	ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt)
-		if promptKind(prompt) == "OpenBox" then
+		if holdKind(prompt) then
 			holdBegan = nil
+			holdPrompt = nil
+		end
+	end)
+	-- Aide graduée : appui sur le monde qui ne peut pas réussir (sans les poings, trop loin de la vitre, pose refusée).
+	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
+		local guide = lastGuide
+		if processed or guide == nil or not on() then
+			return
+		end
+		local kind = input.UserInputType
+		local press = kind == Enum.UserInputType.MouseButton1
+			or kind == Enum.UserInputType.Touch
+			or input.KeyCode == Enum.KeyCode.ButtonR2
+		if not press then
+			return
+		end
+		if guide.Key == "SelectFists" then
+			pendingMiss = "NoTool"
+		elseif guide.Key == "GetCloser" then
+			pendingMiss = "TooFar"
+		elseif guide.Key == "TryRing" then
+			pendingMiss = "BadPlace"
 		end
 	end)
 	local elapsed = REFRESH
 	RunService.Heartbeat:Connect(function(dt: number)
+		if holdBegan ~= nil then
+			pcall(setHoldFill, holdProgress()) -- chaque image pendant un maintien
+		end
 		elapsed += dt
 		if elapsed >= REFRESH then
 			elapsed = 0

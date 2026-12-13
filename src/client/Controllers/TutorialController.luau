@@ -78,6 +78,10 @@
 --   TutorialController.GetState() -> { Step, Hint, Text, Target, Shown, Fallback, Arrow, Have, Need, Tasks, Focus,
 --       V2, World, Done, V4, WorldObject }
 --   TutorialController.SetGuiTarget(object?)   tuto v4 : élément d'écran à encadrer (nil : aucun), posé par TutorialV4Controller
+--   TutorialController.SetTargetOverride(point?)   tuto v4, tranche 2 : sous la lampe (indice GuardLight, sans cible du
+--       serveur), le point hors lumière trouvé par TutorialV4Controller ; la flèche y va (nil : pas de flèche, comme avant)
+-- Tuto v4, tranche 2 (mesure ShopOpened, section 15 V2) : à l'étape 7, l'ouverture de UI_WeaponShop (Enabled passé à vrai)
+-- envoie TutorialShopOpened une fois par ouverture (le serveur vérifie l'étape et la distance au comptoir).
 --       Ce qui est affiché, pour un test dans Studio (barre de commande côté client). Tasks : les lignes de la
 --       liste (Shared/TutorialTasks.Row), vide sans tuto. L-603 : V2 (interrupteur allumé), World (une cible du monde
 --       encadrée), Done (« Done! » affiché).
@@ -162,6 +166,7 @@ local SAME_POINT = 1 -- studs : la cible reçue est cette vitrine (le serveur vi
 -- Étapes où le joueur doit frapper la vitrine (Config/Tutorial.Steps).
 local STEP_ARRIVE = 1
 local STEP_HIT = 2
+local STEP_TOOL = 7 -- tuto v4, tranche 2 : mesure ShopOpened (étape 7, acheter l'arme)
 
 -- V0 proposés, absents du doc :
 local FALLBACK_NAME = "TutorialV0" -- écran de repli, fait par le code tant que UI_Tutorial manque
@@ -254,6 +259,9 @@ local doneLabel: Instance? = nil -- label passé en vert, et sa couleur d'avant
 local doneColor: Color3? = nil
 local hiddenTasks: GuiObject? = nil -- liste Tasks de Clément cachée par l'objectif en une ligne
 local guiOverride: GuiObject? = nil -- tuto v4 : élément d'écran choisi par TutorialV4Controller (SetGuiTarget)
+local targetOverride: Vector3? = nil -- tuto v4, tranche 2 : point hors lumière sous la lampe (SetTargetOverride)
+local shopOpenedRemote: any = nil -- tuto v4, tranche 2 : TutorialShopOpened (nil : remote absent)
+local shopWasOpen = false
 
 ------------------------------------------------------------------------------
 -- Lecture du monde
@@ -682,7 +690,8 @@ local function hideArrow()
 end
 
 local function updateArrow()
-	local target = state.target
+	-- Tuto v4, tranche 2 : sous la lampe, le serveur n'envoie pas de cible ; le point hors lumière du client, s'il en a un.
+	local target = if state.hint == "GuardLight" and targetOverride ~= nil and v4On() then targetOverride else state.target
 	local root, humanoid = rootOf()
 	if tutorialOver() then
 		if arrow then
@@ -1289,8 +1298,19 @@ local function render()
 		shown = false
 		updateArrow()
 		updateFocus()
+		-- Tranche 2 (mesure ShopOpened) : une fois par ouverture de la boutique d'armes, à l'étape 7.
+		local gui = playerGui()
+		local shop = if gui then gui:FindFirstChild("UI_WeaponShop") else nil
+		local open = state.step == STEP_TOOL and shop ~= nil and shop:IsA("ScreenGui") and (shop :: ScreenGui).Enabled
+		if open and not shopWasOpen and shopOpenedRemote ~= nil then
+			pcall(function()
+				shopOpenedRemote:Fire()
+			end)
+		end
+		shopWasOpen = open
 		return
 	end
+	shopWasOpen = false
 	local v2 = v2On()
 	local oneLine = v2 and V2.OneLine
 	local rows: { TutorialTasks.Row } = {}
@@ -1464,12 +1484,22 @@ function TutorialController.SetGuiTarget(object: GuiObject?)
 	guiOverride = object
 end
 
+-- Tuto v4, tranche 2 : point hors lumière (indice GuardLight) choisi par TutorialV4Controller ; nil : aucun.
+function TutorialController.SetTargetOverride(point: Vector3?)
+	targetOverride = point
+end
+
 function TutorialController.Start()
 	if not Tutorial.Enabled then
 		return
 	end
 	local Net = require(Shared:WaitForChild("Net"):WaitForChild("Net")) :: any
 	skipRemote = Net.Client.TutorialSkip
+	-- Tranche 2 : protégé, un arbre ou un faux Net sans ce remote laisse la mesure de côté.
+	local okShop, shopRemote = pcall(function(): any
+		return Net.Client.TutorialShopOpened
+	end)
+	shopOpenedRemote = if okShop then shopRemote else nil
 	Net.Client.TutorialStep:Connect(onStep)
 
 	local elapsed = 0

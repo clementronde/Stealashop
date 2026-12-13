@@ -248,6 +248,16 @@ local List: { RemoteDef } = {
 		RatePerSecond = 1, -- V0 proposé, absent du doc
 	},
 	{
+		-- Tuto v4, tranche 2 (Cantin 14/12, document de l'autre IA, section 15 : mesure ShopOpened) : le client annonce
+		-- l'ouverture de la boutique d'armes (écran UI_WeaponShop) à l'étape 7. Aucun argument ; TutorialService ne le croit
+		-- que pendant le tuto v4, à l'étape 7, près d'un comptoir WeaponShop, et n'en fait qu'une mesure (TutorialTelemetry).
+		Name = "TutorialShopOpened",
+		Direction = "ClientToServer",
+		Reliable = true,
+		Args = {},
+		RatePerSecond = 1, -- V0 proposé
+	},
+	{
 		-- Ajout de la vague 19 (DEV-101, 2026-11-09), absent du tableau 9.4 : bouton DailyClaimButton de
 		-- UI_Rewards. Aucun argument : RewardService décide du jour (heure du serveur, minuit UTC) et de la
 		-- récompense (Config/Rewards) ; une seule réclamation par jour UTC.

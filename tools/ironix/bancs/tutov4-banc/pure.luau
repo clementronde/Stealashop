@@ -188,12 +188,16 @@ end
 check(V4.InputOf("Touch") == "Touch" and V4.InputOf("Gamepad") == "Gamepad" and V4.InputOf("KeyboardAndMouse") == "Keyboard" and V4.InputOf(nil) == "Keyboard", "InputOf : Touch, Gamepad, sinon clavier et souris")
 check(V4.Fill("GO TO THE {store}", { store = "KIOSK" }) == "GO TO THE KIOSK" and V4.Fill("A {x} B", {}) == "A {x} B", "Fill")
 check(V4.Clock(65) == "1:05" and V4.Clock(44.2) == "45s" and V4.Clock(-3) == "0s" and V4.Clock(120) == "2:00", "Clock : 1:05, 45s, 0s, 2:00")
-check(V4.Gesture("HitRepeat", "Touch") == "TAP REPEATEDLY" and V4.Gesture("HitRepeat", "Keyboard") == "CLICK REPEATEDLY" and V4.Gesture("HitRepeat", "Gamepad") == "PRESS R2 REPEATEDLY", "frapper en série selon l'entrée (section 12)")
+-- Tranche 2 (attente changée exprès, copie : pure.luau.avant-tutov4b) : à la manette, le nom du bouton lu sur la manette
+-- branchée (« glyphes à récupérer du jeu », section 12), jamais « R2 » supposé.
+check(V4.Gesture("HitRepeat", "Touch") == "TAP REPEATEDLY" and V4.Gesture("HitRepeat", "Keyboard") == "CLICK REPEATEDLY" and V4.Gesture("HitRepeat", "Gamepad", "RT") == "PRESS RT REPEATEDLY", "frapper en série selon l'entrée (section 12), bouton lu sur la manette")
+check(V4.Gesture("HitRepeat", "Gamepad") == nil and V4.Gesture("HitAgain", "Gamepad", "R2") == "PRESS R2 AGAIN", "manette : sans bouton lu, aucun geste ; PRESS R2 AGAIN")
 check(V4.Gesture("HitAgain", "Touch") == "TAP AGAIN" and V4.Gesture("HitAgain", "Keyboard") == "CLICK AGAIN", "aide à 4 s : TAP AGAIN, CLICK AGAIN")
 check(V4.Gesture("Hold", "Keyboard", "E", "Open") == "HOLD E" and V4.Gesture("Hold", "Touch", nil, "Open") == "HOLD OPEN" and V4.Gesture("Hold", "Gamepad", "X", "Open") == "HOLD X", "maintien : HOLD E, HOLD OPEN, HOLD X")
 check(V4.Gesture("Hold", "Gamepad", nil, "Open") == nil and V4.Gesture("Press", "Keyboard", "", "Shop") == nil, "touche réelle inconnue : aucun geste (jamais un bouton supposé)")
-check(V4.Gesture("SelectSlot", "Keyboard", "3") == "PRESS 3" and V4.Gesture("SelectSlot", "Touch", "3") == "TAP YOUR ITEM" and V4.Gesture("SelectSlot", "Gamepad", "3") == nil, "choisir sa case : PRESS 3, TAP YOUR ITEM, rien à la manette")
-check(V4.Gesture("PlaceFloor", "Touch") == "TAP THE FLOOR" and V4.Gesture("PlaceFloor", "Keyboard") == "CLICK THE FLOOR" and V4.Gesture("PlaceFloor", "Gamepad") == nil, "poser : TAP THE FLOOR, CLICK THE FLOOR")
+check(V4.Gesture("SelectSlot", "Keyboard", "3") == "PRESS 3" and V4.Gesture("SelectSlot", "Touch", "3") == "TAP YOUR ITEM" and V4.Gesture("SelectSlot", "Gamepad", "R1") == "PRESS R1" and V4.Gesture("SelectSlot", "Gamepad") == nil, "choisir sa case : PRESS 3, TAP YOUR ITEM, manette : la case suivante (R1, Features.Gamepad), sinon rien")
+check(V4.Gesture("PlaceFloor", "Gamepad", "R2") == "PRESS R2" and V4.Gesture("SelectFists", "Gamepad", "RB") == "PRESS RB", "manette : pose (Config/Gamepad.Place) et poings (case suivante)")
+check(V4.Gesture("PlaceFloor", "Touch") == "TAP THE FLOOR" and V4.Gesture("PlaceFloor", "Keyboard") == "CLICK THE FLOOR" and V4.Gesture("PlaceFloor", "Gamepad") == nil, "poser : TAP THE FLOOR, CLICK THE FLOOR, manette sans bouton lu : rien")
 -- Zones du joystick (bas gauche) et du saut (bas droite) : rien n'y est posé.
 local x, y = V4.SafePosition(0.1, 0.9)
 check(near(x, 0.1) and near(y, 0.55), "bas gauche (joystick) : remonté à 0,55")
@@ -225,7 +229,11 @@ check(g.Key == "SelectFists" and g.Gui == "Tool" and g.Gesture == "PRESS 1" and 
 g = R({ step = 1, input = "Touch", targetDistance = 20, holdingTool = false, toolKey = "1", reach = 8 })
 check(g.Gesture == "TAP YOUR FISTS" and g.Demo == "Hand", "tactile : TAP YOUR FISTS, main")
 g = R({ step = 1, input = "Gamepad", targetDistance = 20, holdingTool = false, toolKey = "1", reach = 8 })
-check(g.Key == "SelectFists" and g.Gesture == nil and g.Demo == nil, "manette : pas de geste supposé")
+check(g.Key == "SelectFists" and g.Gesture == "PRESS 1" and g.Demo == nil, "manette : la touche reçue (le contrôleur y met la case suivante, R1)")
+g = R({ step = 1, input = "Gamepad", targetDistance = 20, holdingTool = false, reach = 8 })
+check(g.Key == "SelectFists" and g.Gesture == nil and g.Demo == nil, "manette sans Features.Gamepad (pas de touche) : pas de geste supposé")
+g = R({ step = 1, input = "Gamepad", targetDistance = 5, holdingTool = true, reach = 8, hitKey = "RT" })
+check(g.Key == "Smash" and g.Gesture == "PRESS RT REPEATEDLY", "manette à portée : PRESS RT REPEATEDLY (bouton lu)")
 g = R({ step = 1, input = "Touch", targetDistance = 12, holdingTool = true, reach = 8 })
 check(g.Key == "GetCloser" and g.Text == "GET CLOSER TO THE GLASS" and g.Corners and g.Gesture == nil, "près, hors portée : GET CLOSER TO THE GLASS, pas de geste de frappe")
 g = R({ step = 1, input = "Touch", targetDistance = 5, holdingTool = true, reach = 8 })
@@ -256,10 +264,14 @@ g = R({ step = 3, hint = "FindOpenStore", input = "Touch" })
 check(g.Text == "FIND AN OPEN STORE", "entrée fermée pour lui : FIND AN OPEN STORE")
 g = R({ step = 3, hint = "GuardLight", input = "Touch", promptShown = "OpenBox", promptAction = "Open" })
 check(g.Key == "OutOfLight" and g.Text == "GET OUT OF THE LIGHT" and not g.Gestures and g.Gesture == nil, "dans la lampe : GET OUT OF THE LIGHT, aucun geste d'ouverture")
+check(g.Sub == "STEP OUT OF THE BEAM" and g.Demo == nil, "sans point hors lumière fiable : la limite à franchir, sans flèche ni pas")
+g = R({ step = 3, hint = "GuardLight", input = "Touch", shelter = true, promptShown = "OpenBox", promptAction = "Open" })
+check(g.Key == "OutOfLight" and g.Gestures and g.Demo == "Steps" and g.Sub == nil and g.Gesture == nil and not g.Corners, "point hors lumière trouvé : pas vers lui, toujours aucun geste d'ouverture ni coins sur le colis")
 g = R({ step = 3, input = "Touch" })
 check(g.Key == "GoToBox" and g.Corners and g.Demo == nil, "dedans, loin du colis : GO TO THE BOX, coins")
-g = R({ step = 3, input = "Touch", idle = 5 })
-check(g.Demo == "Steps", "4 s sans progrès : démonstration")
+-- Tranche 2 (attente changée exprès) : l'aide vient d'AidStep (niveau 1), plus d'un simple compteur par consigne.
+g = R({ step = 3, input = "Touch", aid = 1 })
+check(g.Demo == "Steps", "aide graduée niveau 1 : démonstration (pas vers le colis)")
 g = R({ step = 3, input = "Touch", promptShown = "OpenBox", promptAction = "Open" })
 check(g.Key == "OpenBox" and g.Gesture == "HOLD OPEN" and g.Demo == "HoldRing", "invite Open montrée (tactile) : OPEN THE BOX, HOLD OPEN, anneau")
 g = R({ step = 3, input = "Keyboard", promptShown = "OpenBox", promptKey = "E", promptAction = "Open" })
@@ -346,6 +358,104 @@ g = R({ step = 7, hint = "StealAnother", input = "Touch" })
 check(g.Key == "StealAnother" and g.Text == "STEAL ANOTHER ITEM", "puis STEAL ANOTHER ITEM")
 g = R({ step = 9, input = "Touch" })
 check(g.Text == "" and not g.Gestures, "étape sautée : ligne vide")
+
+---------------------------------------------------------------- tranche 2 : aide graduée (section 14 V2), attentes en littéraux
+-- Régressions attrapées : l'aide qui vient sans être près de la cible ; une erreur isolée qui déclenche la démonstration ; deux
+-- erreurs différentes comptées comme identiques ; un progrès qui ne réarme pas ; le temps qui court pendant une attente
+-- imposée ; la revalidation qui ne revient pas toutes les 8 s.
+check(C.MissRepeat == 2 and C.IdleRevalidate == 8 and C.AidNear == 12 and C.AidCloser == 2, "aide : deux erreurs, 8 s, 12 studs, 2 studs")
+local A = V4.AidNew(100)
+local lvl, rv = V4.AidStep(A, 100, "a", false, true, nil)
+check(lvl == 0 and rv == false, "départ : rien")
+lvl = V4.AidStep(A, 103.9, "a", false, true, nil)
+check(lvl == 0, "3,9 s près de la cible : rien")
+lvl = V4.AidStep(A, 104.1, "a", false, false, nil)
+check(lvl == 0, "4,1 s loin de la cible : rien (près de la cible seulement)")
+lvl = V4.AidStep(A, 104.2, "a", false, true, nil)
+check(lvl == 1, "4,2 s près de la cible : le geste démontré")
+lvl = V4.AidStep(A, 104.3, "b", false, true, nil)
+check(lvl == 0, "progrès réel (signature changée) : réarmée")
+lvl = V4.AidStep(A, 104.4, "b", false, false, "TooFar")
+check(lvl == 0, "une erreur : rien")
+lvl = V4.AidStep(A, 104.5, "b", false, false, "NoTool")
+check(lvl == 0 and A.misses == 1, "deux erreurs différentes : rien")
+lvl = V4.AidStep(A, 104.6, "b", false, false, "NoTool")
+check(lvl == 1 and A.misses == 2, "deux erreurs identiques de suite : le geste démontré, même loin")
+lvl = V4.AidStep(A, 104.7, "c", false, false, nil)
+check(lvl == 0 and A.misses == 0, "progrès : erreurs oubliées")
+lvl = V4.AidStep(A, 110, "c", true, true, nil)
+check(lvl == 0, "attente imposée (suspendue) : rien")
+lvl = V4.AidStep(A, 113, "c", false, true, nil)
+check(lvl == 0, "3 s après la suspension : rien (le temps suspendu ne compte pas)")
+lvl, rv = V4.AidStep(A, 118.05, "c", false, false, nil)
+check(lvl == 1 and rv == true, "8 s sans progrès : revalidation, aide gardée même loin")
+lvl, rv = V4.AidStep(A, 118.5, "c", false, false, nil)
+check(lvl == 1 and rv == false, "revalidation une fois")
+lvl, rv = V4.AidStep(A, 126.1, "c", false, false, nil)
+check(rv == true and A.checks == 2, "16 s : revalidée de nouveau")
+-- La consigne avec l'aide.
+g = R({ step = 2, input = "Touch", targetDistance = 5, holdingTool = true, reach = 8, hitAccepted = true, sinceHit = 0.5, aid = 1 })
+check(g.Key == "KeepHitting" and g.Demo == "Hand", "deux coups refusés avant 1,5 s : la main tout de suite")
+g = R({ step = 4, hint = "PlaceFloorItem", input = "Keyboard", insideShop = true, inventoryOpen = true, aid = 1 })
+check(g.Key == "SelectItem" and g.Demo == "Cursor", "inventaire ouvert, aide : le curseur (pas des pas)")
+g = R({ step = 7, input = "Touch", cash = 120, toolPrice = 110, toolName = "PLUNGER", shopOpen = true, aid = 1 })
+check(g.Key == "BuyTool" and g.Demo == nil, "boutique ouverte : pas de démonstration (Focus montre déjà Buy)")
+g = R({ step = 5, hint = "WaitUnlock", input = "Touch", have = 3, need = 5, aid = 1, revalidate = true })
+check(g.Demo == nil and not g.Revalidate, "attente imposée : ni aide ni revalidation")
+g = R({ step = 3, input = "Touch", revalidate = true })
+check(g.Revalidate and g.Pulse and g.Corners, "revalidation : la cible pulse")
+g = R({ step = 1, input = "Touch", targetDistance = 42.7, storeName = "MINI MART", holdingTool = true, reach = 8, aid = 1 })
+check(g.Demo == "Steps", "loin, aide : toujours des pas")
+
+---------------------------------------------------------------- tranche 2 : point hors lumière (section 09 V2), attentes en littéraux
+-- Lampe en (0 ; 0) vers +X, demi-angle 40°, portée 35 ; joueur en (10 ; 0). Cercles 3, 5 : tout éclairé (17,5° et 30° au plus) ;
+-- cercle 7 : 90° → (10 ; 7) à 35° éclairé, 112,5° → (7,321216 ; 6,467157) à 41,5° dans l'ombre : le premier trouvé.
+check(#C.ShelterRadii == 6 and C.ShelterRadii[1] == 3 and C.ShelterRadii[3] == 7 and C.ShelterDirections == 16, "cercles 3 à 15 studs, 16 directions")
+local function litCone(px: number, pz: number): boolean
+	local d = math.sqrt(px * px + pz * pz)
+	return px > 0 and d <= 35 and math.deg(math.atan2(math.abs(pz), px)) <= 40
+end
+local sx, sz = V4.Shelter(10, 0, litCone, function(px, pz)
+	return math.abs(px) <= 20 and math.abs(pz) <= 20
+end)
+check(sx ~= nil and math.abs(sx - 7.321216) < 1e-4 and math.abs(sz - 6.467157) < 1e-4, `point hors lumière le plus proche (7,32 ; 6,47) : ({tostring(sx)}, {tostring(sz)})`)
+-- Mur au-delà de z = 4 : 112,5° (z 6,47) et 135° (5,05 ; 4,95) refusés ; 157,5° (3,53 ; 2,68) à 37,2° et 180°, 202,5° éclairés ;
+-- 225° → (5,050253 ; -4,949747) à 44,4° dans l'ombre.
+sx, sz = V4.Shelter(10, 0, litCone, function(px, pz)
+	return pz <= 4
+end)
+check(sx ~= nil and math.abs(sx - 5.050253) < 1e-4 and math.abs(sz + 4.949747) < 1e-4, `mur au-delà de z = 4 : l'autre côté (5,05 ; -4,95) ({tostring(sx)}, {tostring(sz)})`)
+sx, sz = V4.Shelter(10, 0, function()
+	return true
+end, function()
+	return true
+end)
+check(sx == nil and sz == nil, "tout éclairé : aucun point (la limite seulement)")
+sx = V4.Shelter(10, 0, function()
+	return false
+end, function()
+	return false
+end)
+check(sx == nil, "rien d'atteignable : aucun point (jamais une flèche trompeuse)")
+
+---------------------------------------------------------------- tranche 2 : branchements (vignette, cadenas, présentoir, maintien, ShopOpened)
+local D = "shared/Net/Definitions.luau"
+check(has(D, 'Name = "TutorialShopOpened",'), "remote TutorialShopOpened défini")
+do
+	local text = SOURCES[D] or ""
+	local from = string.find(text, 'Name = "TutorialShopOpened",', 1, true)
+	local block = if from then string.sub(text, from, from + 200) else ""
+	check(string.find(block, 'Direction = "ClientToServer"', 1, true) ~= nil and string.find(block, "Args = {},", 1, true) ~= nil and string.find(block, "RatePerSecond = 1,", 1, true) ~= nil, "TutorialShopOpened : client → serveur, aucun argument, 1 par seconde")
+end
+check(has(S, "Net.Server.TutorialShopOpened:Connect(onShopOpened)") and has(S, "if session == nil or session.step ~= STEP_TOOL or not v4() then") and has(S, "<= Tutorial.V4.ShopOpenRange then") and has(S, 'tAction(player, "ShopOpened")'), "serveur : ShopOpened cru seulement tuto v4, étape 7, près d'un comptoir")
+check(has(TC, "shopOpenedRemote:Fire()") and has(TC, "if open and not shopWasOpen and shopOpenedRemote ~= nil then"), "client : un envoi par ouverture (TutorialController, tuto v4 seulement)")
+check(has(TC, 'if state.hint == "GuardLight" and targetOverride ~= nil and v4On() then targetOverride else state.target') and has(VC, "pcall(controller.SetTargetOverride, point)"), "lampe : la flèche vers le point hors lumière (SetTargetOverride), tuto v4 seulement")
+check(has(VC, 'Find.path(current, "LockOpenIcon")') and has(VC, "lockOpenUntil = clock + V4.LockOpenTime"), "cadenas : LockOpenIcon à la fin de l'antivol")
+check(has(VC, 'Find.path(gesture.gui, "FlyIcon")') and has(VC, "flyPending = not reducedMotion()") and has(VC, "local destination = itemSlot or bag"), "vignette : FlyIcon vers la case, sinon le sac, pas de vol si mouvements réduits")
+check(has(VC, 'Find.path(ring, "Fill")') and has(VC, 'fill:FindFirstChildOfClass("UIGradient")'), "HoldRing.Fill lu (UIGradient ou Frame)")
+check(has(VC, 'updateNextSpot(if hint == "WaitUnlock" and not hidden then nextSpot() else nil)'), "futur présentoir montré pendant l'antivol seulement")
+check(has(S, 'player:SetAttribute(MISS_ATTRIBUTE, miss)') and has(S, "if miss and v4() then"), "serveur : erreur de geste publiée (tuto v4 seulement)")
+check(has("shared/Contract/UI.luau", '{ Path = "LockOpenIcon", Optional = true') and has("shared/Contract/UI.luau", '{ Path = "FlyIcon", Class = "ImageLabel", Optional = true') and has("shared/Contract/UI.luau", '{ Path = "HoldRing.Fill", Optional = true'), "Contract/UI : LockOpenIcon, FlyIcon, HoldRing.Fill facultatifs")
 
 ---------------------------------------------------------------- branchements et interdits (sections 12 et 14)
 -- Régressions attrapées : geste choisi par TouchEnabled (téléphone hybride) ; un remote envoyé par le client ; un script ou un
