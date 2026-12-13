@@ -1300,6 +1300,15 @@ local function stowItem(player: Player, data: Data, payload: any)
 	discover(player, def.Id)
 	refreshInventory(player)
 	emitItem(itemStowedListeners, player, itemUid, def.Id, payload.StoreId) -- a598 : StoreId (HeistSecured, RewardService)
+	-- Audit 13/12 (sauvegardes S1 cause 2, lot L6c ; Features.StowSaveNow / StowSaveNowDev, lu à chaque rangement) :
+	-- sauvegarde tout de suite (une écriture, en tâche de fond), après l'Index et les écouteurs ci-dessus, au lieu
+	-- d'attendre la sauvegarde automatique. Shared/LiveFeatures absent (faux arbre d'un banc) ou coupé : comme avant.
+	local okLive, live = pcall(function(): any
+		return require(Shared.LiveFeatures)
+	end)
+	if okLive and type(live) == "table" and live.On("StowSaveNow") == true then
+		DataService.Save(player)
+	end
 end
 
 local function stow(player: Player)

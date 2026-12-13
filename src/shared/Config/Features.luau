@@ -2962,6 +2962,14 @@ local Features = {
 	GiftZoneFromHeist = false,
 	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	GiftZoneFromHeistDev = true,
+	-- Audit 13/12 (sauvegardes S1 cause 2, lot L6c) : un objet rapporté d'un braquage (magasin PNJ, camion, fourgon, Fortune
+	-- Tower, pluie d'objets) est sauvegardé tout de suite à son arrivée en zone safe (UnboxService.stowItem,
+	-- DataService.Save : une écriture en tâche de fond, avec le braquage compté et ce qu'écrivent l'Index, les quêtes et les
+	-- récompenses du rangement), au lieu d'attendre la sauvegarde automatique (5 min) : un serveur qui plante ou une session
+	-- reprise ailleurs ne le perd plus. Lu à chaque rangement. Éteint en PROD (décision C2) ; false = comme avant.
+	StowSaveNow = false,
+	-- Audit 13/12 (lot L6c) : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	StowSaveNowDev = true,
 }
 
 export type Features = typeof(Features)
