@@ -13,7 +13,7 @@ local function adminStub()
 	}
 end
 local function features()
-	return { AdminPanelV5 = false, AdminPanelV5Dev = true, AdminSwitchesTab = false, AdminSwitchesTabDev = true, ChaseOnTake = true, NightGuards = true }
+	return { AdminPanelV5 = false, AdminPanelV5Dev = true, AdminSwitchesTab = false, AdminSwitchesTabDev = true, ChaseOnTake = true, GuardScale = true }
 end
 local function server(job, flags)
 	local srv = newServer({ studio = false, jobId = job, features = flags or features(), isDev = true, modules = { AdminService = adminStub() } })
@@ -93,7 +93,7 @@ do
 	check("W10 nom hors de Hot : refusé, rien de changé", ok == false and good == false and msg == "AdminLogTab is not a live switch (Config/LiveFeatures.Hot)." and next(A.live.overrides) == nil, msg)
 	ok = request("PromiseFixes", "off", "all")
 	good, msg = lastReply(A)
-	check("W11 verrouillé (reçus Robux) : refusé, rien envoyé", ok == false and msg == "PromiseFixes is locked here (Robux, receipts or saves): Creator Hub only." and next(MEMORY["AdminSwitches_v1"] or {}) == nil, msg)
+	check("W11 verrouillé (reçus Robux) : refusé, rien envoyé", ok == false and msg == "PromiseFixes is not allowed from the panel (Creator Hub only)." and next(MEMORY["AdminSwitches_v1"] or {}) == nil, msg)
 	ok = request("ChaseOnTake", "maybe", "here")
 	good, msg = lastReply(A)
 	check("W12 action inconnue : refusée", ok == false and msg == "Use on, off or reset.", msg)
@@ -117,15 +117,15 @@ end
 -- 5. ALL SERVERS ------------------------------------------------------------------------------------------------------------------------
 local C
 do
-	local ok = request("NightGuards", "off", "all")
-	check("W18 ALL SERVERS : appliqué ici et sur l'autre serveur", ok == true and A.live.overrides.NightGuards == false and B.live.overrides.NightGuards == false)
-	local item = MEMORY["AdminSwitches_v1"] and MEMORY["AdminSwitches_v1"]["Switch_NightGuards"]
+	local ok = request("GuardScale", "off", "all")
+	check("W18 ALL SERVERS : appliqué ici et sur l'autre serveur", ok == true and A.live.overrides.GuardScale == false and B.live.overrides.GuardScale == false)
+	local item = MEMORY["AdminSwitches_v1"] and MEMORY["AdminSwitches_v1"]["Switch_GuardScale"]
 	check("W19 écrit dans le MemoryStore pour 24 h (+ marge)", item ~= nil and item.ends == TIME + 86400 + 120 and item.value.By == 296770611)
 	C = server("job-C")
 	C.switches.Connect()
-	check("W20 un serveur qui démarre après le reprend (MemoryStore)", C.live.overrides.NightGuards == false)
+	check("W20 un serveur qui démarre après le reprend (MemoryStore)", C.live.overrides.GuardScale == false)
 	local _, msg = lastReply(A)
-	check("W21 réponse : envoyé à tous les serveurs", msg == "NightGuards off sent to ALL servers (24 h).", msg)
+	check("W21 réponse : envoyé à tous les serveurs", msg == "GuardScale off sent to ALL servers (24 h).", msg)
 end
 
 -- 6. Messages forgés ou périmés --------------------------------------------------------------------------------------------------------
@@ -150,26 +150,26 @@ end
 
 -- 7. Ordre et reset de tous les serveurs -------------------------------------------------------------------------------------------
 do
-	local older = { V = 1, Kind = "Switch", Nonce = "old-1", Name = "NightGuards", Value = true, Reset = false, At = TIME - 30, EndsAt = TIME + 3000, By = 296770611, ByName = "x" }
-	check("W31 message plus ancien que le changement en cours : ignoré", B.switches.Receive(older) == false and B.live.overrides.NightGuards == false)
-	request("NightGuards", "reset", "all")
-	check("W32 reset ALL SERVERS : retiré partout", A.live.overrides.NightGuards == nil and B.live.overrides.NightGuards == nil and C.live.overrides.NightGuards == nil)
+	local older = { V = 1, Kind = "Switch", Nonce = "old-1", Name = "GuardScale", Value = true, Reset = false, At = TIME - 30, EndsAt = TIME + 3000, By = 296770611, ByName = "x" }
+	check("W31 message plus ancien que le changement en cours : ignoré", B.switches.Receive(older) == false and B.live.overrides.GuardScale == false)
+	request("GuardScale", "reset", "all")
+	check("W32 reset ALL SERVERS : retiré partout", A.live.overrides.GuardScale == nil and B.live.overrides.GuardScale == nil and C.live.overrides.GuardScale == nil)
 	older.Nonce = "old-2"
-	check("W33 après le reset, un message plus ancien rejoué : ignoré", B.switches.Receive(older) == false and B.live.overrides.NightGuards == nil)
-	request("NightGuards", "off", "all")
+	check("W33 après le reset, un message plus ancien rejoué : ignoré", B.switches.Receive(older) == false and B.live.overrides.GuardScale == nil)
+	request("GuardScale", "off", "all")
 	advance(1)
-	C.live.overrides.NightGuards = false
-	request("NightGuards", "reset", "here") -- sur A seulement
+	C.live.overrides.GuardScale = false
+	request("GuardScale", "reset", "here") -- sur A seulement
 	A.switches.Poll()
-	check("W34 reset THIS SERVER après un ALL : la relecture ne le remet pas ici", A.live.overrides.NightGuards == nil and B.live.overrides.NightGuards == false, tostring(A.live.overrides.NightGuards))
+	check("W34 reset THIS SERVER après un ALL : la relecture ne le remet pas ici", A.live.overrides.GuardScale == nil and B.live.overrides.GuardScale == false, tostring(A.live.overrides.GuardScale))
 end
 
 -- 8. Fin au bout de 24 h --------------------------------------------------------------------------------------------------------
 do
 	advance(86400 + 5)
-	check("W35 24 h après : surcharge retirée sur chaque serveur", B.live.overrides.NightGuards == nil and C.live.overrides.NightGuards == nil)
+	check("W35 24 h après : surcharge retirée sur chaque serveur", B.live.overrides.GuardScale == nil and C.live.overrides.GuardScale == nil)
 	B.switches.Poll()
-	check("W36 la relecture du MemoryStore ne la remet pas (finie)", B.live.overrides.NightGuards == nil)
+	check("W36 la relecture du MemoryStore ne la remet pas (finie)", B.live.overrides.GuardScale == nil)
 end
 
 -- 9. Messagerie en panne : le MemoryStore suffit --------------------------------------------------------------------------------
@@ -195,6 +195,76 @@ do
 	check("W41 /feature changé depuis : la liste ne montre plus la portée du panneau", find(p, "ChaseOnTake").Scope == nil and find(p, "ChaseOnTake").Value == false)
 	advance(86400 + 5)
 	check("W42 fin des 24 h : le /feature posé entre-temps n'est pas effacé", A.live.overrides.ChaseOnTake == false)
+end
+
+-- 11. Relecture profonde du 14/12 : liste d'autorisés, surcharge d'avant, même seconde, reset ---------------------------------------
+do
+	-- Liste attendue, en littéraux (copie de Config/Admin.PanelV6.Switches.Allowed validée au 14/12 ; à changer avec elle) : tout nom
+	-- permis par le serveur doit y être, et rien d'autre.
+	local EXPECTED = { "GuardScale", "GuardScaleDev", "GuardDayPatrol", "GuardDayPatrolDev", "GuardAlert", "GuardAlertDev", "GuardFlashlight","GuardFlashlightDev", "GuardLightCone", "GuardLightConeDev", "GuardPatrolSmooth", "GuardPatrolSmoothDev", "GuardNavV2","GuardNavV2Dev", "NightRoutes", "NightRoutesDev", "GuardInspect", "GuardInspectDev", "GuardConeMatch", "GuardConeMatchDev","GuardConeEdgeFix", "GuardConeEdgeFixDev", "GuardNoticeTrot", "GuardNoticeTrotDev", "GuardNoticeTrot2x","GuardNoticeTrot2xDev", "GuardConeInstantRed", "GuardConeInstantRedDev", "GuardStateReadable", "GuardStateReadableDev","SeenEdgeSignal", "SeenEdgeSignalDev", "GuardLostSearch", "GuardLostSearchDev", "GuardReturnSmooth", "GuardReturnSmoothDev","GuardReturnThroughShutter", "GuardReturnThroughShutterDev", "GuardSignsV2", "GuardSignsV2Dev", "GuardRunUnstick","GuardRunUnstickDev", "GuardStoreExitStop", "GuardStoreExitStopDev", "ChaseCloseFactor", "ChaseCloseFactorDev","ChaseIntercept", "ChaseInterceptDev", "ChaseCloseIntercept", "ChaseCloseInterceptDev", "ChaseFaceThief","ChaseFaceThiefDev", "ChaseCloseSmooth", "ChaseCloseSmoothDev", "ChaseResumeCalm", "ChaseResumeCalmDev", "ChaseOnTake","ChaseOnTakeDev", "ChaseOnStoreExit", "ChaseOnStoreExitDev", "ChaseToSafeLine", "ChaseToSafeLineDev", "StealthLightOnCarry","StealthLightOnCarryDev", "StealthZoneDim", "StealthZoneDimDev", "ChaseMusicOnSpotted", "ChaseMusicOnSpottedDev","SoundPass", "SoundPassDev", "TreadmillSoundCalm", "TreadmillSoundCalmDev", "TreadmillGainSoundOff","TreadmillGainSoundOffDev", "ClientMarkerSounds", "ClientMarkerSoundsDev", "VanBillboardDistance", "VanBillboardDistanceDev","CarryWeightLabel", "CarryWeightLabelDev", "UnboxItemRoll", "UnboxItemRollDev", "UnboxRollOdds", "UnboxRollOddsDev","UnboxOddsCountUp", "UnboxOddsCountUpDev", "UnboxSmokeClear", "UnboxSmokeClearDev", "UnboxRevealGrow", "UnboxRevealGrowDev","UnboxHideOthers", "UnboxHideOthersDev", "UnboxHideShelves", "UnboxHideShelvesDev", "UnboxCamera", "UnboxCameraDev","UnboxCinemaV2", "UnboxCinemaV2Dev", "TreadmillPopsScatter", "TreadmillPopsScatterDev", "ShopTabHitFix", "ShopTabHitFixDev","LockpickSkin", "LockpickSkinDev", "HeistNoTimer", "HeistNoTimerDev", "IndexMutations", }
+	local expected = {}
+	for _, name in EXPECTED do
+		expected[name] = true
+	end
+	local Live = A.config("LiveFeatures")
+	local extra, missing, hotCount = {}, {}, 0
+	for name, on in Live.Hot do
+		if on == true then
+			hotCount += 1
+			local permitted = A.switches.Permitted(name)
+			if permitted and not expected[name] then
+				table.insert(extra, name)
+			elseif expected[name] and not permitted then
+				table.insert(missing, name)
+			end
+		end
+	end
+	check("W43 chaque nom de Hot permis est dans la liste d'autorisés attendue (et réciproquement)", #extra == 0 and #missing == 0 and #EXPECTED == 107, "en trop : " .. table.concat(extra, ",") .. " ; manquants : " .. table.concat(missing, ","))
+	local locked = true
+	for _, name in { "TutorialNightRescue", "DepositInsideOnly", "ThiefHitByAnyone", "DenounceRecover", "HeistPartnerBonus", "TreadmillRhythm", "LockpickOnOpen", "PromiseFixes", "NightGuards", "NightTeleportHome", "ShelfSight", "StoreStealth", "GuardCatchRagdoll", "ChaseStopCatch", "GuardStoreCatch", "UnboxOpenSequence", "RevealOnCrate", "ServerLuckHideNext", "TutorialSkipInStudio" } do
+		if A.switches.Permitted(name) then
+			locked = false
+			print("  permis à tort : " .. name)
+		end
+	end
+	check("W44 argent, objets, sauvegardes, achats, première minute, captures : verrouillés", locked and hotCount >= 107)
+	-- Un nom ajouté plus tard à Hot reste verrouillé.
+	local original = SOURCES["src/shared/Config/LiveFeatures.luau"]
+	SOURCES["src/shared/Config/LiveFeatures.luau"] = (string.gsub(original, "\tHot = {\n", "\tHot = {\n\t\tBrandNewSwitch = true,\n", 1))
+	local N = server("job-N")
+	SOURCES["src/shared/Config/LiveFeatures.luau"] = original
+	local newHot = N.config("LiveFeatures").Hot.BrandNewSwitch == true
+	local permitted, why = N.switches.Permitted("BrandNewSwitch")
+	local listed = nil
+	for _, entry in N.switches.List() do
+		if entry.Name == "BrandNewSwitch" then
+			listed = entry
+		end
+	end
+	check("W45 nom nouveau dans Hot : verrouillé (refusé, « locked » dans la liste)", newHot and permitted == false and why == "%s is not allowed from the panel (Creator Hub only)." and listed ~= nil and listed.Locked == true)
+
+	-- « /feature GuardAlert off » posé AVANT un changement du panneau : il revient à la fin des 24 h.
+	A.live.overrides.GuardAlert = false
+	request("GuardAlert", "on", "here")
+	check("W46 le panneau change GuardAlert (ON)", A.live.overrides.GuardAlert == true)
+	request("GuardAlert", "on", "here") -- deuxième changement du panneau : la surcharge d'avant reste celle du /feature
+	advance(86400 + 5)
+	check("W47 24 h + 5 s : le /feature d'avant (OFF) est remis, pas le défaut", A.live.overrides.GuardAlert == false, tostring(A.live.overrides.GuardAlert))
+
+	-- Deux changements de tous les serveurs dans la même seconde : le plus grand nonce gagne, dans les deux ordres d'arrivée.
+	local function packet(nonce, value)
+		return { V = 1, Kind = "Switch", Nonce = nonce, Name = "GuardInspect", Value = value, Reset = false, At = TIME, EndsAt = TIME + 3600, By = 296770611, ByName = "x" }
+	end
+	B.switches.Receive(packet("same-b", false))
+	B.switches.Receive(packet("same-a", true))
+	C.switches.Receive(packet("same-a", true))
+	C.switches.Receive(packet("same-b", false))
+	check("W48 même seconde : même résultat sur deux serveurs, quel que soit l'ordre", B.live.overrides.GuardInspect == false and C.live.overrides.GuardInspect == false)
+
+	-- Reset ALL marqué réussi seulement s'il passe ici aussi.
+	local okFirst = A.switches.Command(owner, "GuardInspect", "reset", "all")
+	local okSecond, msg = A.switches.Command(owner, "GuardInspect", "reset", "all")
+	check("W49 deuxième reset dans la même seconde (rien à faire) : pas marqué réussi", okFirst == true and okSecond == false and msg == "Switch not changed.", msg)
 end
 
 results("W")

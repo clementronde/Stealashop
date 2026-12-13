@@ -244,6 +244,9 @@ function PanelV6.FilterLog(entries: { any }, filter: string, me: number): { any 
 end
 
 local function logText(entry: any): string
+	if entry.na == true then
+		return `{entry.cmd} ✗ not an admin` -- relecture du 14/12 : rien d'autre d'un non-admin
+	end
 	local target = if type(entry.target) == "string" then ` → {entry.target}` else ""
 	local args = if type(entry.args) == "string" and entry.args ~= "" then ` {entry.args}` else ""
 	local result = if entry.ok == true then "" else ` ✗ {entry.msg}`

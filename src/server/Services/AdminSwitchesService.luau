@@ -6,9 +6,11 @@
 --
 -- Un changement = une surcharge d'admin de Shared/LiveFeatures (LiveFeatures.SetAdmin : la même que la commande « /feature »), pour
 -- Switches.Hours h au plus : à la fin, la surcharge est retirée (retour à ConfigService ou au fichier). Seuls les noms de
--- Config/LiveFeatures.Hot (lus au moment de l'action, client et serveur d'accord) et hors de Switches.Blocked (Robux, reçus,
--- sauvegardes : rallumés par Creator Hub ou « /feature » seulement, décision C2) ; value = true, false ou nil (« reset » : retour
--- au défaut).
+-- Config/LiveFeatures.Hot (lus au moment de l'action, client et serveur d'accord) ET de la liste d'autorisés Switches.Allowed
+-- (relecture profonde du 14/12 : vigiles, poursuite, sons, décor ; tout autre nom, et tout nom ajouté plus tard à Hot, reste
+-- verrouillé : Creator Hub ou « /feature » seulement, décision C2) ; value = true, false ou nil (« reset » : retour au défaut).
+-- À la fin des 24 h, la surcharge d'admin d'avant le premier changement du panneau (« /feature ») est remise, si la valeur en
+-- vigueur est toujours celle du panneau ; un « /feature » posé entre-temps n'est pas touché.
 --   - THIS SERVER : appliqué ici seulement.
 --   - ALL SERVERS : message { V = 1, Kind = "Switch", Nonce, Name, Value, Reset, At, EndsAt, By, ByName, Job } (os.time()) appliqué
 --     ici, écrit dans le MemoryStore (SortedMap Switches.StoreName, clé KeyPrefix .. Name, expiration EndsAt + StoreMargin : un
@@ -43,7 +45,8 @@ local S = Admin.PanelV6.Switches
 local IS_STUDIO = RunService:IsStudio()
 local MAX_SECONDS = S.Hours * 3600
 
-export type Applied = { Scope: string, At: number, EndsAt: number, Nonce: string, Value: boolean }
+-- Prev : surcharge d'admin en place avant le premier changement du panneau (« /feature »), remise à la fin ; nil = aucune.
+export type Applied = { Scope: string, At: number, EndsAt: number, Nonce: string, Value: boolean, Prev: boolean? }
 
 local AdminSwitchesService = {}
 
@@ -95,8 +98,8 @@ function AdminSwitchesService.Permitted(name: any): (boolean, string?)
 	if type(name) ~= "string" or (LiveSettings.Hot :: any)[name] ~= true then
 		return false, S.Messages.NotHot
 	end
-	if table.find(S.Blocked, name) ~= nil then
-		return false, S.Messages.Locked
+	if table.find(S.Allowed, name) == nil then
+		return false, S.Messages.Locked -- pas dans la liste d'autorisés : verrouillé
 	end
 	return true, nil
 end
@@ -111,7 +114,20 @@ local function override(who: any, name: string, value: boolean?): (boolean, stri
 	return okSet == true, if type(message) == "string" then message else ""
 end
 
--- Fin d'une surcharge (Hours h) : retirée si c'est toujours elle.
+-- Surcharge d'admin à remettre à la fin : celle d'avant le premier changement du panneau encore en cours, sinon celle en place.
+local function previous(name: string): boolean?
+	local current = applied[name]
+	if current ~= nil then
+		return current.Prev
+	end
+	if LiveFeatures.Source(name) == "Admin" then
+		local value = LiveFeatures.Get(name)
+		return if type(value) == "boolean" then value else nil
+	end
+	return nil
+end
+
+-- Fin d'une surcharge (Hours h) : si c'est toujours elle, la surcharge d'avant (Prev) revient (nil : retour au défaut).
 local function expireLater(name: string, nonce: string, seconds: number, who: any)
 	task.delay(math.max(0, seconds), function()
 		local current = applied[name]
@@ -119,8 +135,8 @@ local function expireLater(name: string, nonce: string, seconds: number, who: an
 			applied[name] = nil
 			-- Relecture du 14/12 : un « /feature » posé entre-temps (autre valeur) n'est pas effacé.
 			if LiveFeatures.Source(name) == "Admin" and LiveFeatures.Get(name) == current.Value then
-				override(who, name, nil)
-				log(`{name} : surcharge de 24 h finie, retour au défaut`)
+				override(who, name, current.Prev)
+				log(`{name} : surcharge de 24 h finie, {if current.Prev == nil then "retour au défaut" else "/feature d'avant remis"}`)
 			end
 		end
 	end)
@@ -178,8 +194,8 @@ local function apply(message: any, source: string): boolean
 	local now = os.time()
 	local name: string = message.Name
 	local current = applied[name]
-	if current ~= nil and (current.Nonce == message.Nonce or current.At > message.At) then
-		return false -- déjà appliqué, ou plus ancien que le changement en cours
+	if current ~= nil and (current.Nonce == message.Nonce or current.At > message.At or (current.At == message.At and current.Nonce > message.Nonce)) then
+		return false -- déjà appliqué, ou plus ancien que le changement en cours (même seconde : le plus grand nonce gagne)
 	end
 	local who = { Name = message.ByName, UserId = message.By }
 	if message.Reset then
@@ -195,12 +211,13 @@ local function apply(message: any, source: string): boolean
 	if message.EndsAt <= now or (resetAt[name] or -math.huge) >= message.At then
 		return false -- fini, ou effacé par un reset plus récent
 	end
+	local prev = previous(name)
 	local ok, why = override(who, name, message.Value)
 	if not ok then
 		log(`{name} : message de tous les serveurs refusé ({why})`)
 		return false
 	end
-	applied[name] = { Scope = "All", At = message.At, EndsAt = message.EndsAt, Nonce = message.Nonce, Value = message.Value }
+	applied[name] = { Scope = "All", At = message.At, EndsAt = message.EndsAt, Nonce = message.Nonce, Value = message.Value, Prev = prev }
 	expireLater(name, message.Nonce, message.EndsAt - now, who)
 	log(`{name} = {tostring(message.Value)} sur tous les serveurs ({source}, {message.ByName})`)
 	return true
@@ -295,13 +312,14 @@ function AdminSwitchesService.Command(admin: Player, name: string?, action: stri
 	local nonce = newNonce()
 	local ok, message
 	if scope == "here" then
+		local prev = previous(flag)
 		ok, message = override(admin, flag, value)
 		if ok then
 			if value == nil then
 				applied[flag] = nil
 				resetAt[flag] = now -- un changement de tous les serveurs plus ancien ne revient pas ici à la relecture
 			else
-				applied[flag] = { Scope = "Here", At = now, EndsAt = now + MAX_SECONDS, Nonce = nonce, Value = value }
+				applied[flag] = { Scope = "Here", At = now, EndsAt = now + MAX_SECONDS, Nonce = nonce, Value = value, Prev = prev }
 				expireLater(flag, nonce, MAX_SECONDS, admin)
 			end
 			message = string.format(S.Messages.Here, flag, action :: string)
@@ -310,8 +328,7 @@ function AdminSwitchesService.Command(admin: Player, name: string?, action: stri
 		local packet = { V = 1, Kind = "Switch", Nonce = nonce, Name = flag, Value = value, Reset = value == nil, At = now, EndsAt = now + MAX_SECONDS, By = admin.UserId, ByName = admin.Name, Job = jobId() }
 		local clean = AdminSwitchesService.Validate(packet, now)
 		ok = clean ~= nil and apply(clean, "ce serveur")
-		if ok or value == nil then
-			ok = true
+		if ok then -- relecture profonde du 14/12 : un reset n'est marqué réussi que s'il passe ici aussi
 			AdminSwitchesService.Connect()
 			local map = sortedMap()
 			local saved = map ~= nil and pcall(function()
@@ -340,7 +357,7 @@ function AdminSwitchesService.List(): { any }
 	table.sort(names)
 	local out: { any } = {}
 	for _, name in names do
-		local current = applied[name]
+		local current: Applied? = applied[name]
 		if current ~= nil and (LiveFeatures.Source(name) ~= "Admin" or LiveFeatures.Get(name) ~= current.Value) then
 			current = nil -- « /feature » changé ou retiré depuis : la portée et la fin du panneau ne valent plus
 		end
@@ -350,7 +367,7 @@ function AdminSwitchesService.List(): { any }
 			Source = LiveFeatures.Source(name),
 			Scope = if current then current.Scope else nil,
 			EndsAt = if current then current.EndsAt else nil,
-			Locked = if table.find(S.Blocked, name) ~= nil then true else nil,
+			Locked = if AdminSwitchesService.Permitted(name) then nil else true,
 		})
 	end
 	return out

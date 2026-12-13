@@ -146,15 +146,18 @@ local function handleLog(_admin: Player): (any, string?)
 			return
 		end
 		seen[key] = true
+		-- Relecture profonde du 14/12 : tentative d'un non-admin (na) : seulement la commande, son UserId et l'heure.
+		local denied = entry.na == true
 		table.insert(list, {
 			t = entry.t,
-			by = text(entry.by, 40) or "?",
+			by = if denied then "not admin" else text(entry.by, 40) or "?",
 			uid = if type(entry.uid) == "number" then entry.uid else 0,
 			cmd = text(entry.cmd, 40),
-			target = text(entry.target, 40),
-			args = text(entry.args, 120) or "",
+			target = if denied then nil else text(entry.target, 40),
+			args = if denied then "" else text(entry.args, 120) or "",
 			ok = entry.ok == true,
-			msg = text(entry.msg, 120) or "",
+			msg = if denied then "" else text(entry.msg, 120) or "",
+			na = if denied then true else nil,
 			job = string.sub(text(entry.job, 64) or "", 1, 8),
 			env = text(entry.env, 24) or "",
 		})

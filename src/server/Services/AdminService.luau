@@ -602,9 +602,18 @@ local function remember(entry: LogEntry)
 	if not logTabOn() then
 		return
 	end
+	if entry.na == true then
+		-- Relecture profonde du 14/12 : d'un non-admin, seulement la commande, qui et quand (ni arguments ni message : texte
+		-- libre d'un joueur). Une copie : la ligne du journal durable ne change pas.
+		entry = table.clone(entry)
+		entry.args = ""
+		entry.msg = ""
+		entry.target = nil
+		entry.tuid = nil
+	end
 	table.insert(recent, entry)
 	while #recent > Admin.PanelV6.RecentMax do
-		table.remove(recent, 1)
+		dropOne(recent, true) -- d'abord la plus ancienne tentative de non-admin (un non-admin ne chasse pas les lignes des admins)
 	end
 end
 

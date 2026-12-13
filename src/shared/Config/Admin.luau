@@ -276,36 +276,36 @@ local Admin = {
 		MailTextMax = 300,
 		MailCacheSeconds = 30,
 		-- SWITCHES (AdminSwitchesService ; règle acceptée par Clément le 13/12 : noms de Config/LiveFeatures.Hot seulement, 24 h) :
-		-- surcharge d'admin de LiveFeatures sur ce serveur ou sur tous, retirée au bout de Hours h. Blocked : interrupteurs de Hot
-		-- qui touchent aux achats Robux, aux reçus ou aux sauvegardes, montrés verrouillés (décision C2 : Creator Hub ou
-		-- « /feature » seulement). Tous les serveurs : MessagingService (Topic) et MemoryStore (SortedMap StoreName, une clé
+		-- surcharge d'admin de LiveFeatures sur ce serveur ou sur tous, retirée au bout de Hours h. Allowed (relecture profonde du
+		-- 14/12, V0 à faire valider par Cantin) : les SEULS interrupteurs pilotables depuis le panneau, en littéraux, pris dans Hot :
+		-- vigiles et poursuite, discrétion côté client, sons, décor des ouvertures et de l'UI. Jamais l'argent, les objets, les
+		-- sauvegardes, les achats, la première minute ou le tuto, le PvP. Tout autre nom de Hot (et tout nom ajouté plus tard à Hot)
+		-- est verrouillé : Creator Hub ou « /feature » seulement (décision C2).
+		-- Tous les serveurs : MessagingService (Topic) et MemoryStore (SortedMap StoreName, une clé
 		-- KeyPrefix .. nom, expiration fin + StoreMargin s, StoreRange clés relues toutes les PollSeconds s) ; ClockSkew = écart
 		-- d'horloge toléré (s) entre deux serveurs.
 		Switches = {
 			Hours = 24,
-			Blocked = {
-				"PromiseFixes",
-				"PromiseFixesDev",
-				"ServerLuckKeep",
-				"ServerLuckKeepDev",
-				"ServerLuckStairs",
-				"ServerLuckStairsDev",
-				"SilentFailFix",
-				"SilentFailFixDev",
-				"StealSaveVictimFirst",
-				"StealSaveVictimFirstDev",
-				-- Relecture de sécurité du 14/12 : écriture du profil (réglages), garde anti-triche des remotes, achats et dons
-				-- d'auras, objets donnés (poids, chance des colis de camion).
-				"SettingsFix",
-				"SettingsFixDev",
-				"RemoteGuards",
-				"RemoteGuardsDev",
-				"AurasRemoved",
-				"AurasRemovedDev",
-				"WeightAllBoxes",
-				"WeightAllBoxesDev",
-				"TruckBoxZoneLuck",
-				"TruckBoxZoneLuckDev",
+			Allowed = {
+				"GuardScale", "GuardScaleDev", "GuardDayPatrol", "GuardDayPatrolDev", "GuardAlert", "GuardAlertDev", "GuardFlashlight",
+				"GuardFlashlightDev", "GuardLightCone", "GuardLightConeDev", "GuardPatrolSmooth", "GuardPatrolSmoothDev", "GuardNavV2",
+				"GuardNavV2Dev", "NightRoutes", "NightRoutesDev", "GuardInspect", "GuardInspectDev", "GuardConeMatch", "GuardConeMatchDev",
+				"GuardConeEdgeFix", "GuardConeEdgeFixDev", "GuardNoticeTrot", "GuardNoticeTrotDev", "GuardNoticeTrot2x",
+				"GuardNoticeTrot2xDev", "GuardConeInstantRed", "GuardConeInstantRedDev", "GuardStateReadable", "GuardStateReadableDev",
+				"SeenEdgeSignal", "SeenEdgeSignalDev", "GuardLostSearch", "GuardLostSearchDev", "GuardReturnSmooth", "GuardReturnSmoothDev",
+				"GuardReturnThroughShutter", "GuardReturnThroughShutterDev", "GuardSignsV2", "GuardSignsV2Dev", "GuardRunUnstick",
+				"GuardRunUnstickDev", "GuardStoreExitStop", "GuardStoreExitStopDev", "ChaseCloseFactor", "ChaseCloseFactorDev",
+				"ChaseIntercept", "ChaseInterceptDev", "ChaseCloseIntercept", "ChaseCloseInterceptDev", "ChaseFaceThief",
+				"ChaseFaceThiefDev", "ChaseCloseSmooth", "ChaseCloseSmoothDev", "ChaseResumeCalm", "ChaseResumeCalmDev", "ChaseOnTake",
+				"ChaseOnTakeDev", "ChaseOnStoreExit", "ChaseOnStoreExitDev", "ChaseToSafeLine", "ChaseToSafeLineDev", "StealthLightOnCarry",
+				"StealthLightOnCarryDev", "StealthZoneDim", "StealthZoneDimDev", "ChaseMusicOnSpotted", "ChaseMusicOnSpottedDev",
+				"SoundPass", "SoundPassDev", "TreadmillSoundCalm", "TreadmillSoundCalmDev", "TreadmillGainSoundOff",
+				"TreadmillGainSoundOffDev", "ClientMarkerSounds", "ClientMarkerSoundsDev", "VanBillboardDistance", "VanBillboardDistanceDev",
+				"CarryWeightLabel", "CarryWeightLabelDev", "UnboxItemRoll", "UnboxItemRollDev", "UnboxRollOdds", "UnboxRollOddsDev",
+				"UnboxOddsCountUp", "UnboxOddsCountUpDev", "UnboxSmokeClear", "UnboxSmokeClearDev", "UnboxRevealGrow", "UnboxRevealGrowDev",
+				"UnboxHideOthers", "UnboxHideOthersDev", "UnboxHideShelves", "UnboxHideShelvesDev", "UnboxCamera", "UnboxCameraDev",
+				"UnboxCinemaV2", "UnboxCinemaV2Dev", "TreadmillPopsScatter", "TreadmillPopsScatterDev", "ShopTabHitFix", "ShopTabHitFixDev",
+				"LockpickSkin", "LockpickSkinDev", "HeistNoTimer", "HeistNoTimerDev", "IndexMutations",
 			} :: { string },
 			Topic = "AdminSwitches_v1",
 			StoreName = "AdminSwitches_v1",
@@ -316,7 +316,7 @@ local Admin = {
 			ClockSkew = 60,
 			Messages = {
 				NotHot = "%s is not a live switch (Config/LiveFeatures.Hot).",
-				Locked = "%s is locked here (Robux, receipts or saves): Creator Hub only.",
+				Locked = "%s is not allowed from the panel (Creator Hub only).",
 				BadAction = "Use on, off or reset.",
 				BadScope = "Pick THIS SERVER or ALL SERVERS.",
 				Here = "%s %s on THIS server (24 h).",

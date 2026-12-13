@@ -153,7 +153,7 @@ do
 	local list = service.Recent()
 	check("J4 chaque commande gardée (GiveCash refusé en PROD à un admin par le seul rang), refus et non-admin compris, /feature aussi", cmds(list) == "GiveCash/false,Nope/false,GiveCash/false,AdminAbuse/true,Feature/true", cmds(list))
 	check("J5 ligne : qui, cible, arguments, serveur", list[1].by == "Owner" and list[1].target == "Owner" and list[1].args == "value=10" and list[1].job == "job-adminv6")
-	check("J6 tentative d'un non-admin marquée", list[3].by == "Guest" and list[3].na == true and list[3].msg == "Not an admin.")
+	check("J6 tentative d'un non-admin : marquée, ni arguments ni message ni cible gardés (relecture du 14/12)", list[3].by == "Guest" and list[3].na == true and list[3].args == "" and list[3].msg == "" and list[3].target == nil, list[3].args)
 	check("J7 /feature : interrupteur et valeur", list[5].args == "ChaseOnTake=false")
 	local queue = service.PeekLog()
 	check("J8 journal comme avant : les deux GiveCash (PROD) et AdminAbuse, ni Nope ni /feature", #queue == 3 and queue[3].cmd == "AdminAbuse", #queue)
@@ -167,6 +167,19 @@ do
 	list = service.Recent()
 	check("J10 au plus 100 lignes, les plus anciennes retirées", #list == 100 and list[100].args == "value=120" and list[1].args == "value=21", list[1].args)
 	check("J11 RealEnv : PROD hors Studio sans Config/GameEnv", service.RealEnv() == "PROD")
+	-- Plein (100 lignes d'admin, value=21 à 120) : une tentative de non-admin part avant toute ligne d'admin.
+	fire(guest, "GiveCash", guest, 7)
+	list = service.Recent()
+	local denied = 0
+	for _, e in list do
+		if e.na then
+			denied += 1
+		end
+	end
+	check("J12 plein : la tentative de non-admin est retirée la première, la plus ancienne ligne d'admin reste", denied == 0 and #list == 100 and list[1].args == "value=21", list[1].args)
+	fire(owner, "GiveCash", owner, 2000)
+	list = service.Recent()
+	check("J13 plein, sans tentative de non-admin : la plus ancienne ligne part", #list == 100 and list[1].args == "value=22" and list[100].args == "value=2000", list[1].args)
 end
 
 print(`banc adminv6 J : {CHECKS} vérification(s), {FAILS} échec(s)`)

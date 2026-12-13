@@ -131,6 +131,18 @@ do
 	local ok = Panel.Request(owner, "Log")
 	local payload = lastPayload()
 	check("L21 octets d'un caractère incomplet retirés", ok == true and payload.Entries[1].args == "text=\"caf" and utf8.len(payload.Entries[1].args) ~= nil, payload.Entries[1].args)
+	-- Relecture profonde du 14/12 : d'une tentative de non-admin (na, ici du journal durable), seulement commande, UserId, heure.
+	REAL_ENV = "PROD"
+	DATASTORE.days["AdminLog_v1/" .. os.date("!%Y-%m-%d", TIME)] = { Entries = {
+		{ t = TIME - 5, by = "Troll", uid = 42, cmd = "Announce", target = "Victim", args = "text=\"insult\"", ok = false, msg = "Not an admin.", job = "j", env = "PROD", na = true },
+	} }
+	RECENT = {}
+	advance(40)
+	Panel.Request(owner, "Log")
+	payload = lastPayload()
+	local e = payload.Entries[1]
+	check("L22 non-admin : ni arguments, ni message, ni cible, ni pseudo envoyés aux admins", e ~= nil and e.cmd == "Announce" and e.uid == 42 and e.args == "" and e.msg == "" and e.target == nil and e.by == "not admin" and e.na == true, if e then e.args else "nil")
+	REAL_ENV = "DEV"
 end
 
 results("L")
