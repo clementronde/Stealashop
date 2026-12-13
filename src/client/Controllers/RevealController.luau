@@ -2613,7 +2613,7 @@ local function begin(payload: Payload)
 	beginChest(scene, slotFrame or CFrame.new(at), aisleDir) -- L-894 : avant tout le reste ; nil : l'ouverture d'aujourd'hui
 	-- L-706 : la révélation « façon œuf », avec la nouvelle ouverture seulement ; posée avant elle (BB_UnboxOdds apparaît
 	-- dans Unbox.Begin), retirée s'il n'y a pas de nouvelle ouverture.
-	if RevealGrow and scene.chest == nil and not scene.pick and payload.Plan ~= nil and RevealGrow.Enabled() then
+	if RevealGrow and not scene.pick and payload.Plan ~= nil and RevealGrow.Enabled() and scene.chest == nil then
 		local assets = ReplicatedStorage:FindFirstChild("Assets")
 		local ok, state = pcall(RevealGrow.Begin, {
 			Config = (UnboxConfig :: any).RevealVfx,
@@ -2644,7 +2644,7 @@ local function begin(payload: Payload)
 	end
 	-- L-768 : la mise en scène, chez l'ouvreur, avec la nouvelle ouverture seulement (jamais une scène de crochetage) ;
 	-- interrupteur lu ici (et relu pendant la scène, cinemaStep).
-	if UnboxCinema and scene.chest == nil and isOpener and not scene.pick and payload.Plan ~= nil and UnboxCinema.Enabled() then
+	if UnboxCinema and isOpener and not scene.pick and payload.Plan ~= nil and UnboxCinema.Enabled() and scene.chest == nil then
 		local ok, state = pcall(UnboxCinema.Begin, {
 			Config = (UnboxConfig :: any).Cinema,
 			Reduced = reducedMotion(),

@@ -217,8 +217,8 @@ check(string.find(beginChest, "Weight = payload.Weight,", 1, true) and string.fi
 	and string.find(beginChest, "Rarity = payload.Rarity,", 1, true) and string.find(beginChest, "Plan = plan,", 1, true)
 	and string.find(beginChest, "IncomeText = incomeText(payload),", 1, true) ~= nil, "beginChest : objet, rareté, poids, plan et revenu du serveur (RevealStarted)")
 local begin = body(RC, "local function begin(payload: Payload)")
-check(string.find(begin, "if RevealGrow and scene.chest == nil and not scene.pick", 1, true) ~= nil
-	and string.find(begin, "if UnboxCinema and scene.chest == nil and isOpener", 1, true) ~= nil
+check(string.find(begin, "if RevealGrow and not scene.pick and payload.Plan ~= nil and RevealGrow.Enabled() and scene.chest == nil then", 1, true) ~= nil
+	and string.find(begin, "if UnboxCinema and isOpener and not scene.pick and payload.Plan ~= nil and UnboxCinema.Enabled() and scene.chest == nil then", 1, true) ~= nil
 	and string.find(begin, "if scene.chest == nil then\n\t\tbeginUnbox(scene, slotFrame or CFrame.new(at), aisleDir)\n\tend", 1, true) ~= nil,
 	"begin : sans scene.chest, RevealGrow, UnboxCinema et Reveal/Unbox comme avant ; avec, aucun des trois (jamais deux ouvertures)")
 check(string.find(begin, "if scene.chest then\n\t\tscene.stage = \"Chest\"", 1, true) ~= nil, "begin : étape « Chest » menée par Reveal/Chest")
