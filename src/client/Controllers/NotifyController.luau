@@ -1,7 +1,8 @@
 --!strict
 -- NotifyController (client) : affiche les messages `Notify` du serveur (Net/Definitions :
 -- Notify(message, kind?), kind = "Info", "Warning" (refus : son UI_Deny), "Alert" (avertissement sans
--- son, même allure que Warning) ou une autre catégorie libre).
+-- son, même allure que Warning), "InventoryFull" (L-842 : alerte rouge au centre, Controllers/UI/InventoryFullAlert, à la
+-- place du message du bas ; aide absente : comme Warning) ou une autre catégorie libre).
 --
 -- Écran, dans cet ordre :
 --   - `UI_Toast` de Clément (L-095 point 3 ; note docs/claude/notes/ui-feel2-horsligne-poursuite-barre.md) :
@@ -56,6 +57,8 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local UiMotion = require(Shared:WaitForChild("Config"):WaitForChild("UiMotion"))
+-- L-842 : genre des refus « inventaire plein » (Shared/InventoryFullAlert, envoyé par le serveur interrupteur allumé).
+local INVENTORY_FULL_KIND: string = require(Shared:WaitForChild("InventoryFullAlert")).Kind
 
 type Listener = (message: string, kind: string?) -> ()
 
@@ -219,6 +222,22 @@ local function notifySound(kind: string?)
 			play(name)
 		end
 	end)
+end
+
+-- L-842 : l'alerte « inventaire plein » (Controllers/UI/InventoryFullAlert) ; true si elle est montrée (ou prolongée).
+local function inventoryFull(): boolean
+	local folder = script.Parent:FindFirstChild("UI")
+	local module = if folder then folder:FindFirstChild("InventoryFullAlert") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return false
+	end
+	local ok, shown = pcall(function(): boolean
+		return (require(module :: any) :: any).Show() == true
+	end)
+	if not ok then
+		once(`inventoryFull:{shown}`, tostring(shown), true)
+	end
+	return ok and shown == true
 end
 
 local function textFor(entry: Entry): string
@@ -647,6 +666,17 @@ end
 function NotifyController.Show(message: string, kind: string?)
 	if IS_STUDIO then
 		print(`[Notify{if kind then " " .. kind else ""}] {message}`)
+	end
+	-- L-842 (Features.InventoryFullAlert, décidé par le serveur) : refus « inventaire plein », l'alerte rouge au centre de
+	-- l'écran avec son son, à la place du message du bas. Aide absente ou en erreur : le refus « Warning » d'avant.
+	if kind == INVENTORY_FULL_KIND then
+		if inventoryFull() then
+			for _, listener in table.clone(listeners) do
+				task.spawn(listener, message, kind)
+			end
+			return
+		end
+		kind = UiMotion.Sounds.DenyKind
 	end
 	xpcall(display, function(err: any)
 		once(`error:{err}`, tostring(err), true)

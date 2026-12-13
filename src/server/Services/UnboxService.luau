@@ -1262,7 +1262,7 @@ local function stowItem(player: Player, data: Data, payload: any)
 	end
 	if not (roomOk and room == true) and not overCap then
 		log(`{player.Name} : inventaire plein, l'objet porté n'est pas rangé`)
-		notify(player, MESSAGES.ItemsFull)
+		notify(player, MESSAGES.ItemsFull, require(Shared.InventoryFullAlert).KindFor("Warning")) -- L-842
 		CarryService.Fail(player, "InventoryFull")
 		return
 	end

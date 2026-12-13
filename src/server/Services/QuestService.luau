@@ -342,7 +342,7 @@ local function onClaimQuest(player: Player, slot: number)
 	end
 	local sku = `Quest_{quest.Id}`
 	local mark = if retryOn() then SilentFix.Mark(DataService.Get(player)) else nil
-	local ok, given, message, amount = pcall(Grant.Give :: any, player, quest.Reward)
+	local ok, given, message, amount, reason = pcall(Grant.Give :: any, player, quest.Reward)
 	if not ok and mark ~= nil and SilentFix.Mark(DataService.Get(player)) == mark then
 		warn(`[QuestService] {player.Name} : erreur pendant le don de {sku} ({given}) : rien donné, quête pas notée, à réclamer de nouveau`)
 		notify(player, GRANT_ERROR, "Warning")
@@ -356,7 +356,8 @@ local function onClaimQuest(player: Player, slot: number)
 	end
 	if not given then
 		log(`{player.Name} : {sku} refusé ({message})`)
-		notify(player, message, "Warning")
+		-- L-842 (Features.InventoryFullAlert) : inventaire plein (Prize/Grant), genre « InventoryFull » (alerte du client).
+		notify(player, message, if reason == "InventoryFull" then require(Shared.InventoryFullAlert).KindFor("Warning") else "Warning")
 		publish(player)
 		return
 	end

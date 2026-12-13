@@ -609,7 +609,8 @@ local function notice(player: Player, key: string, message: string)
 		return
 	end
 	byKey[key] = now
-	notify(player, message, "Warning")
+	-- L-842 (Features.InventoryFullAlert) : refus de prise pour inventaire plein, genre « InventoryFull » (alerte du client).
+	notify(player, message, if key == "FullInventory" then require(Shared.InventoryFullAlert).KindFor("Warning") else "Warning")
 end
 
 local function itemName(itemId: string): string
@@ -1598,7 +1599,7 @@ local function deposit(theft: Theft, root: BasePart)
 		end
 	end
 	if not room then
-		notify(thief, if theft.Floor or toHand then MESSAGES.FullInventory else MESSAGES.Full, "Warning")
+		notify(thief, if theft.Floor or toHand then MESSAGES.FullInventory else MESSAGES.Full, if theft.Floor or toHand then require(Shared.InventoryFullAlert).KindFor("Warning") else "Warning") -- L-842
 		abandon(theft, "NoRoom")
 		return
 	end
