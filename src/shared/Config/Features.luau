@@ -2952,6 +2952,13 @@ local Features = {
 	BubbleNoneDuringBoost = false,
 	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	BubbleNoneDuringBoostDev = true,
+	-- L-835 (Clément, 12/12, PROD) : l'offre « ×N SPEED » du tapis est dans la colonne de droite du HUD, sous DisplayedButton
+	-- (SpeedBoostButton), seulement pendant une séance au tapis ; plus de billboard vert sous le panneau du tapis, et aucun
+	-- bouton de gamepass ailleurs (HudMenuController, TreadmillTierButtonController). Allume ce qui touche les achats : test
+	-- humain d'abord (décision C2). Éteint en PROD ; false = comme avant (billboard et bouton partout où le pass est en vente).
+	OffersUnderDisplay = false,
+	-- L-835 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	OffersUnderDisplayDev = true,
 }
 
 export type Features = typeof(Features)
