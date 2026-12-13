@@ -733,6 +733,14 @@ StoreHeistService.Priority = PRIORITY
 -- contenu tiré (ni tuto, ni ForceNextUnbox) ; un nombre fini > 1 multiplie la chance, autre chose ne change rien. nil :
 -- aucune accroche, comme avant.
 StoreHeistService.AdminLuckBoost = nil :: ((Player) -> any)?
+-- Cantin 14/12 (Features.TutorialNightRescue, NightCycleService) : marque serveur du premier objet du tuto. Contents :
+-- contenus imposés par l'accroche du tuto (contentFor : seul TutorialService pose SetContentOverride) ; Payloads : les
+-- payloads faits de ces contenus (payloadFor). Clés faibles : rien n'est gardé après l'objet. Champ du module, pas de
+-- local en plus (limite de 200 registres du fichier). Lu par IsTutorialPayload et HasTutorialReveal.
+StoreHeistService.TutorialMark = {
+	Contents = setmetatable({}, { __mode = "k" }) :: any,
+	Payloads = setmetatable({}, { __mode = "k" }) :: any,
+}
 -- a595 (audit fps L-561, L-563) : deux interrupteurs, chacun partout ou en DEV seulement (Config/ProductIds.IsDev).
 --   - Features.ShutterClientMotion / ShutterClientMotionDev : le rideau n'est plus déplacé à chaque image par le
 --     serveur ; Shared/ClientMotion pose le mouvement (même durée, vitesse constante SHUTTER_FALL_SPEED à la chute, même
@@ -2777,6 +2785,7 @@ local function contentFor(player: Player, slot: Slot, base: Content): Content
 	log(`accroche du tuto : {player.Name} reçoit un objet {rarity} ({itemId}) au lieu d'un colis {base.Rarity}`)
 	-- Jamais de mutation pour le colis du tuto (DEV-131) : un contenu remplacé n'en a aucune.
 	local content: Content = { Rarity = rarity, ItemId = itemId, Mutation = nil }
+	StoreHeistService.TutorialMark.Contents[content] = true -- Cantin 14/12 : objet imposé par l'accroche du tuto (TutorialNightRescue)
 	return content
 end
 
@@ -2842,7 +2851,7 @@ end
 local function payloadFor(slot: Slot, info: ItemInfo): NPCItemPayload
 	local store = slot.Store
 	local content = info.Content
-	return {
+	local payload: NPCItemPayload = {
 		Kind = "NPCItem",
 		ItemId = content.ItemId,
 		Rarity = content.Rarity,
@@ -2853,6 +2862,10 @@ local function payloadFor(slot: Slot, info: ItemInfo): NPCItemPayload
 		Luck = info.Luck,
 		Weight = content.Weight,
 	}
+	if StoreHeistService.TutorialMark.Contents[content] then
+		StoreHeistService.TutorialMark.Payloads[payload] = true -- Cantin 14/12 : premier objet du tuto (TutorialNightRescue)
+	end
+	return payload
 end
 
 -- `player` prend l'objet sorti posé sur `slot` : portage NPCItem (CarryService), rayon vidé, magasin
@@ -3743,6 +3756,10 @@ local function startReveal(player: Player, slot: Slot, box: ShelfBox)
 	elseif imposed then
 		-- Contenu imposé par le tuto, sans tirage : ni mutation, ni poids tiré.
 		content = { Rarity = given.Rarity, ItemId = given.ItemId, Mutation = nil, Weight = config.TutorialWeight }
+		-- Cantin 14/12 (TutorialNightRescue) : la marque du tuto suit cette nouvelle table (contentFor a marqué `given`).
+		if StoreHeistService.TutorialMark.Contents[given] then
+			StoreHeistService.TutorialMark.Contents[content] = true
+		end
 	else
 		local drawn, wanted = drawShelfContent(box.Rarity, store.Zone, luck, nil, nil, nil, nil, player)
 		drawnRarity = wanted
@@ -5112,6 +5129,36 @@ function StoreHeistService.CancelReveal(player: Player, why: string): boolean
 		return false
 	end
 	finishReveal(session, why, true)
+	return true
+end
+
+-- Cantin 14/12 (Features.TutorialNightRescue, NightCycleService) : marque serveur du premier objet du tuto.
+-- IsTutorialPayload : `payload` (objet porté ou au sol, même table) vient d'un contenu imposé par l'accroche du tuto.
+-- HasTutorialReveal : l'ouverture en cours de `player` a déjà tiré un tel contenu (attribué au lancement) ; false sans
+-- ouverture ou pendant une série de crochetage (rien de tiré).
+function StoreHeistService.IsTutorialPayload(payload: any): boolean
+	return StoreHeistService.TutorialMark.Payloads[payload] == true
+end
+
+function StoreHeistService.HasTutorialReveal(player: Player): boolean
+	local session = reveals[player]
+	if session == nil or session.Ended or session.Pick ~= nil then
+		return false
+	end
+	return StoreHeistService.TutorialMark.Contents[session.Info.Content] == true
+end
+
+-- Cantin 14/12 (Features.TutorialNightRescue) : finit tout de suite l'ouverture en cours de `player`, comme sa fin normale
+-- (remote RevealDone : objet sur sa tête, sinon posé sur le rayon et réservé) ; ses maintiens sont vidés comme par
+-- CancelReveal. true si une ouverture a fini ; false sans ouverture ou pendant une série de crochetage (rien n'est tiré).
+function StoreHeistService.FinishReveal(player: Player, why: string): boolean
+	holds[player] = nil
+	openHolds[player] = nil
+	local session = reveals[player]
+	if session == nil or session.Ended or session.Pick ~= nil then
+		return false
+	end
+	finishReveal(session, why)
 	return true
 end
 
