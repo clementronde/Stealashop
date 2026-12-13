@@ -3103,6 +3103,15 @@ local Features = {
 	StoreInfoFar = false,
 	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	StoreInfoFarDev = true,
+	-- Cantin (14/12) : « stand de fruits, stand de t-shirts, stand fresh veg, les bancs, tout ça, même les poteaux […] ça
+	-- nous arrête net et on se fait attraper » : DecorCollideService met le seul petit décor cosmétique de Workspace/Map
+	-- (règle de Config/DecorCollide : noms, exceptions, tags du contrat jamais touchés) dans un groupe de collision que
+	-- les joueurs et les vigiles traversent ; CanCollide reste vrai (le décor cache toujours le voleur au vigile). Au Start
+	-- puis pour chaque pièce ajoutée sous la map ; lu une fois au Start (pris au prochain serveur). Éteint en PROD
+	-- (décision C2) ; false = rien, ni groupe ni pièce touchée, comme avant.
+	DecorNoCollide = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	DecorNoCollideDev = true,
 }
 
 export type Features = typeof(Features)
