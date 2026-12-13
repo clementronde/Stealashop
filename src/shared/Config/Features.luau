@@ -3231,6 +3231,16 @@ local Features = {
 	RewardsIcons = false,
 	-- L-862 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	RewardsIconsDev = true,
+	-- L-890 et L-861 (Clément 13/12, lot ROBUX-BULLES) : affichage seulement. Boutique Robux (RobuxShopController) : une seule
+	-- carte par échelle de paliers, celle du prochain palier à acheter : Server Luck (×2, puis ×4 quand un ×2 tourne, ×8
+	-- quand un ×4 tourne ; ×8 en cours : ×8, qui prolonge), Cash et Speed (TrainingTiers, CashTiers) ; plus de carte grisée
+	-- « Needs ×N » ; dernier palier possédé : « MAX » à la place de « Owned ». Bulles payantes du tapis (BubbleController) : le
+	-- prix n'est plus affiché (ni PriceLabel et son cadre, ni le prix du repli doré), le ×N reste. Prix, produits et achats
+	-- inchangés (règle serveur de L-731 comprise). Lu à chaque rafraîchissement de la boutique et à chaque bulle.
+	-- Éteint en PROD (décision C2) ; false = boutique et bulles comme avant.
+	RobuxTierCards = false,
+	-- L-890 et L-861 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	RobuxTierCardsDev = true,
 }
 
 export type Features = typeof(Features)

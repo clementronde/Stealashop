@@ -131,6 +131,9 @@
 -- (pour le ×4) ou ×4 (pour le ×8) ne tourne pas sur le serveur (attribut ServerLuck du Workspace), carte grisée
 -- (Monetization.ServerLuck.Stairs.LockedColor, comme CardColor) et « Needs ×N » à la place du prix ; l'achat passe par le
 -- serveur (remote PromptServerLuck), qui refuse et le dit sans palier. Coupé : comme avant.
+-- L-890 (Features.RobuxTierCards / RobuxTierCardsDev) : une seule carte Server Luck, le prochain palier d'après le facteur
+-- en cours (luckCard), jamais de carte grisée « Needs ×N » ; dernier palier possédé de Cash et de Speed : « MAX » dans
+-- Owned. Mêmes produits et même chemin d'achat (la carte montrée est achetée comme avant). Coupé : comme avant.
 --
 -- Vague 73 (a253 ; L-242 point 3, L-243, L-247) :
 --   - lots de la caisse : Count = « Buy x1 », « Buy x3 », « Buy x10 » ; Effect de nouveau écrit dans les cartes clonées
@@ -160,6 +163,7 @@ local Monetization = require(Config:WaitForChild("Monetization"))
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local Format = require(Shared:WaitForChild("Format"))
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
+local LiveFeatures = require(Shared:WaitForChild("LiveFeatures"))
 -- L-731 (Features.ServerLuckStairs, lu à chaque appel) : Shared/ServerLuckStairs s'il est là ; absent : aucune règle.
 local luckStairs: any = (function(): any
 	local module = Shared:FindFirstChild("ServerLuckStairs")
@@ -755,10 +759,53 @@ local function cashShown(offer: Offer): boolean
 	return offer.key == cashCard()
 end
 
+-- L-890 (Features.RobuxTierCards / RobuxTierCardsDev, lu à chaque rafraîchissement) : une seule carte Server Luck, celle du
+-- prochain palier d'après le facteur qui tourne sur le serveur (attribut ServerLuck du Workspace) : le plus petit facteur
+-- au-dessus ; au plus haut (×8 en cours) : le plus haut, qui se rachète pour prolonger. Le serveur garde sa règle (L-731).
+-- Coupé : nil, les cartes comme avant.
+local function tierCardsOn(): boolean
+	return LiveFeatures.On("RobuxTierCards")
+end
+local function luckCard(): string?
+	if not tierCardsOn() then
+		return nil
+	end
+	local value = Workspace:GetAttribute(Monetization.ServerLuck.Attribute)
+	local running = if type(value) == "number" and value == value then value else 0
+	local nextKey, nextLuck, topKey, topLuck = nil, math.huge, nil, -math.huge
+	for _, offer in offers do
+		local product = offer.product
+		local luck = if product then product.Luck else nil
+		if type(luck) == "number" then
+			if luck > running and luck < nextLuck then
+				nextKey, nextLuck = offer.key, luck
+			end
+			if luck > topLuck then
+				topKey, topLuck = offer.key, luck
+			end
+		end
+	end
+	return nextKey or topKey
+end
+local function luckShown(offer: Offer): boolean
+	local product = offer.product
+	if product == nil or product.Luck == nil then
+		return true
+	end
+	local key = luckCard()
+	return key == nil or offer.key == key
+end
+-- L-890 : dernier palier possédé d'une échelle de gamepasses (Cash, Speed) : « MAX » à la place de « Owned » (seule la
+-- carte du dernier palier peut être possédée et montrée, trainingShown et cashShown cachent les autres).
+local MAX_TEXT = "MAX"
+local function ladderTop(offer: Offer): boolean
+	return offer.pass ~= nil and tierCardsOn() and (Monetization.IsTrainingTier(offer.key) or Monetization.IsCashTier(offer.key))
+end
+
 local function offersOf(current: Tab): { Offer }
 	local list: { Offer } = {}
 	for _, offer in offers do
-		if offer.tab == current and (offer.key ~= "StarterPack" or starterOffered()) and extraStandsShown(offer) and trainingShown(offer) and cashShown(offer) and not stairsHidden(offer) and not (offer.key == "OpenNow" and Monetization.OpenNowShopHidden()) then
+		if offer.tab == current and (offer.key ~= "StarterPack" or starterOffered()) and extraStandsShown(offer) and trainingShown(offer) and cashShown(offer) and luckShown(offer) and not stairsHidden(offer) and not (offer.key == "OpenNow" and Monetization.OpenNowShopHidden()) then
 			table.insert(list, offer)
 		end
 	end
@@ -1097,7 +1144,9 @@ local function refreshCard(card: Card)
 	-- L-731 : palier de Server Luck manquant : « Needs ×N » à la place du prix et carte
 	-- grisée ; rendue (prix, CardColor de l'offre) dès que le palier tourne. Jeu TEST ou achats fermés : leur texte reste. Chef code 10/12 soir : une offre pas encore en vente (Id à 0, « Soon ») garde « Soon » : on ne
 	-- promet pas un achat qui n'existe pas (banc v1cand).
-	local missing = stairsMissing(offer)
+	-- L-890 (RobuxTierCards) : jamais de carte verrouillée ; la seule carte montrée est le palier suivant (l'achat passe
+	-- toujours par le serveur, qui revérifie).
+	local missing = if tierCardsOn() then nil else stairsMissing(offer)
 	if missing and not unsold and not PURCHASES_OFF and not purchasesOff() then
 		setText(card.frame, "Price", string.format(Monetization.ServerLuck.Stairs.LockedText, missing))
 	end
@@ -1111,6 +1160,17 @@ local function refreshCard(card: Card)
 		local tiered = offer.product ~= nil and (offer.product :: Product).Tiers ~= nil
 		setVisible(card.owned, owned)
 		setVisible(card.buy, not owned and (id ~= nil or unsold or tiered))
+		local ownedBox = card.owned
+		if owned and card.cloned and ownedBox and ladderTop(offer) then
+			-- L-890 : le texte du cadre Owned de Clément (lui-même ou son premier TextLabel), sur cette copie seulement.
+			local holder = textHolder(ownedBox) :: any
+			if holder then
+				local written = matchCase(holder.Text, MAX_TEXT)
+				if holder.Text ~= written then
+					holder.Text = written
+				end
+			end
+		end
 	end
 	refreshExtras(card, price)
 end
@@ -1672,7 +1732,8 @@ local function v2State(): string
 		end
 	end
 	-- L-807 : la carte Cash montrée (palier suivant) aussi : cartes refaites à l'achat d'un palier.
-	return (if starterOffered() then "S" else "-") .. (if crateShown() then "C" else "-") .. extra .. (trainingCard() or "") .. (cashCard() or "") .. hidden
+	-- L-890 : la carte Server Luck montrée (palier suivant) aussi : cartes refaites quand le facteur en cours change.
+	return (if starterOffered() then "S" else "-") .. (if crateShown() then "C" else "-") .. extra .. (trainingCard() or "") .. (cashCard() or "") .. hidden .. (luckCard() or "")
 end
 
 -- v2 : toutes les sections à la fois, le pack de départ et la caisse.
