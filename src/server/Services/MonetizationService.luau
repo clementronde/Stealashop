@@ -2028,7 +2028,8 @@ end
 
 local function grantCashPack(player: Player, product: Product): string
 	-- Revenu actuel, tous les bonus compris (les % de Premium et de l'index, puis les ×2), comme le HUD.
-	local income = DisplayService.GetIncome(player) * DisplayService.GetGlobalMultiplier(player)
+	-- Décision n° 4 (Features.RewardIncomeNoTemp) : sans les multiplicateurs temporaires (GetRewardTemporary ; 1 coupé).
+	local income = DisplayService.GetIncome(player) * DisplayService.GetGlobalMultiplier(player) / MonetizationService.GetRewardTemporary(player)
 	local minutes = product.Minutes :: number
 	local amount = Monetization.CashPackAmount(income, minutes)
 	if MonetizationService.Audit.on("GrantEffectLast") then
@@ -2879,6 +2880,32 @@ function MonetizationService.GetTemporaryIncomeMultiplier(player: Player): numbe
 	return 1
 end
 
+-- Décision n° 4 de Cantin (13/12, Features.RewardIncomeNoTemp, lu à chaque appel ; audit économie E3) : la part temporaire à
+-- retirer du revenu (DisplayService.GetIncome × GetGlobalMultiplier) des gains en « minutes de revenus » : récompenses
+-- (RewardService.cashAmount), roue et quêtes (Prize/Grant.CashAmount), packs d'argent Robux (grantCashPack). C'est
+-- MonetizationService.GetTemporaryIncomeMultiplier lu sur la table du module, accroches comprises (boost ×2 argent, potion
+-- Money, événement live dont le ×2 du samedi, admin abuse : EventService.Factor), la même base que le hors ligne
+-- (OfflineService.GetIncome) ; les permanents (×N Cash, VIP, Premium, amis) restent. 1 coupé, ou pour une valeur illisible
+-- (erreur, ≤ 0, infinie) : le revenu divisé par 1 ne change pas d'un bit, comme avant. Sans yield.
+function MonetizationService.GetRewardTemporary(player: Player): number
+	if not MonetizationService.Audit.on("RewardIncomeNoTemp") then
+		return 1
+	end
+	local ok, value = pcall(MonetizationService.GetTemporaryIncomeMultiplier, player)
+	return if ok and type(value) == "number" and value > 0 and value < math.huge then value else 1
+end
+
+-- Décision n° 4 : attribut Monetization.RewardIncomeAttribute du joueur (profil chargé) = le revenu par seconde de ces gains,
+-- lu par les écrans (RewardsController, RobuxShopController) à la place d'Income pour écrire le montant qui sera versé ;
+-- `on` faux (interrupteur coupé) : retiré, les écrans lisent Income comme avant. Chaque seconde (pendingStep). Sans yield.
+function MonetizationService.Decisions.publishRewardIncome(player: Player, on: boolean)
+	local value: number? = nil
+	if on and DataService.Get(player) ~= nil then
+		value = finite(DisplayService.GetIncome(player)) * finite(DisplayService.GetGlobalMultiplier(player)) / MonetizationService.GetRewardTemporary(player)
+	end
+	setAttribute(player, Monetization.RewardIncomeAttribute, value)
+end
+
 function MonetizationService.AddCashBoost(player: Player, seconds: number): boolean
 	return addBoost(player, seconds) -- boutique coupée comprise (DEV-101, voir l'en-tête)
 end
@@ -3139,7 +3166,12 @@ local function pendingStep(dt: number)
 		return
 	end
 	pendingElapsed = 0
+	local rewardIncome = MonetizationService.Audit.on("RewardIncomeNoTemp") -- décision n° 4 : attribut des écrans
 	for player, state in states do
+		local incomeOk, incomeErr = pcall(MonetizationService.Decisions.publishRewardIncome :: any, player, rewardIncome)
+		if not incomeOk then
+			warn(`[MonetizationService] revenu des gains en minutes de {player.Name} : {incomeErr}`)
+		end
 		local pendingAt = state.pendingAt
 		if pendingAt and os.clock() >= pendingAt then
 			local onLoad = state.pendingLoad == true

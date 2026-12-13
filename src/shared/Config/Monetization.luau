@@ -749,6 +749,10 @@ local Monetization = {
 	CashPacks = {
 		MinPerMinute = 50,
 	},
+	-- Décision n° 4 de Cantin (13/12, Features.RewardIncomeNoTemp) : attribut du Player posé par le serveur (MonetizationService,
+	-- chaque seconde) : le revenu par seconde des gains en « minutes de revenus » (packs d'argent, récompenses), celui du HUD
+	-- sans les multiplicateurs temporaires ; absent coupé. Lu par RobuxShopController et RewardsController à la place d'Income.
+	RewardIncomeAttribute = "RewardIncome",
 
 	-- Ouvrir maintenant (4.2) : V0 proposé, absent du doc : pas proposé sous 10 s d'attente restante
 	-- (le colis serait prêt avant la fin de l'achat).

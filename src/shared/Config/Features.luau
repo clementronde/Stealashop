@@ -2962,6 +2962,15 @@ local Features = {
 	PaidEffectKept = false,
 	-- Décision n° 13 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	PaidEffectKeptDev = true,
+	-- Décision n° 4 de Cantin (13/12, audit économie E3) : les gains en « minutes de revenus » (récompenses de RewardService,
+	-- packs d'argent Robux ; roue et quêtes par Prize/Grant.CashAmount) ne comptent plus les multiplicateurs temporaires
+	-- (boost ×2 argent, potion Money, événement live dont le ×2 du samedi, admin abuse), comme le hors ligne et le classement :
+	-- revenu ÷ MonetizationService.GetRewardTemporary ; les permanents (×N Cash, VIP, Premium, amis) restent. Les écrans
+	-- (boutique Robux, récompenses) lisent le même revenu (attribut RewardIncome). Lu à chaque gain et chaque seconde
+	-- (attribut). Éteint en PROD (décision C2) ; false = temporaires comptés, comme avant.
+	RewardIncomeNoTemp = false,
+	-- Décision n° 4 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	RewardIncomeNoTempDev = true,
 }
 
 export type Features = typeof(Features)

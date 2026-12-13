@@ -383,8 +383,10 @@ local function dailyLocked(data: Data?): boolean
 end
 
 -- « X min de revenus » (V0 3.3) : revenu actuel bonus compris, au moins MinCashPerMinute $ par minute.
+-- Décision n° 4 de Cantin (13/12, Features.RewardIncomeNoTemp) : sans les multiplicateurs temporaires (boost ×2 argent,
+-- événement live, admin abuse : MonetizationService.GetRewardTemporary, 1 coupé), comme le hors ligne ; publish (L-549) suit.
 local function cashAmount(player: Player, minutes: number): number
-	local income = finite(DisplayService.GetIncome(player)) * finite(DisplayService.GetGlobalMultiplier(player))
+	local income = finite(DisplayService.GetIncome(player)) * finite(DisplayService.GetGlobalMultiplier(player)) / MonetizationService.GetRewardTemporary(player)
 	return math.floor(math.max(math.max(income, 0) * 60 * minutes, Rewards.MinCashPerMinute * minutes))
 end
 
