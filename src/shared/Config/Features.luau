@@ -3196,6 +3196,15 @@ local Features = {
 	RewardsUnboxTidy = false,
 	-- L-881 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	RewardsUnboxTidyDev = true,
+	-- L-880 (Clément, UI-019 ; points 1, 3 et 4 de « À toi ») : (1) au fondu d'une ligne d'annonce (UI_AnnounceChat), le cercle
+	-- AvatarRing et les UIStroke s'effacent aussi (AdminAnnouncementController) ; (3) un admin abuse Luck de ×2 ou plus lance le
+	-- décor du thème de Config/AdminAbuse.BoostThemes (CLOVERFALL : pluie de trèfles, ciel vert), comme LUCK ×3
+	-- (EventThemeController ; seulement thèmes allumés, AdminAbuseThemes) ; (4) bouton Potion de GIVE caché quand
+	-- Features.Potions est éteint (AdminController). Lu à chaque annonce, à chaque relevé du thème et à chaque construction du
+	-- panneau. Éteint en PROD (C2) ; false = comme avant.
+	AdminL880 = false,
+	-- L-880 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AdminL880Dev = true,
 }
 
 export type Features = typeof(Features)

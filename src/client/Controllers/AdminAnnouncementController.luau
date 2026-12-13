@@ -220,6 +220,27 @@ local function panelV5On(): boolean
 	return ok and on == true
 end
 
+-- L-880 : Features.AdminL880 (partout) ou AdminL880Dev (jeu DEV, TEST, LAB), lus à chaque effacement ; sans les modules : coupé.
+local function l880On(): boolean
+	local ok, on = pcall(function(): boolean
+		local config = Shared:WaitForChild("Config")
+		local features = config:FindFirstChild("Features")
+		if features == nil then
+			return false
+		end
+		local flags = (require :: any)(features)
+		if flags.AdminL880 == true then
+			return true
+		end
+		if flags.AdminL880Dev ~= true then
+			return false
+		end
+		local ids = config:FindFirstChild("ProductIds")
+		return ids ~= nil and (require :: any)(ids).IsDev == true
+	end)
+	return ok and on == true
+end
+
 type Chat = { gui: ScreenGui, root: GuiObject, line: GuiObject }
 
 local chat: Chat? = nil
@@ -340,8 +361,13 @@ local function dropLine(view: Chat, line: GuiObject, fade: number)
 	end
 	table.remove(chatLines, index)
 	local info = TweenInfo.new(math.max(fade, 0), Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local ringsToo = l880On()
 	for _, object in line:GetDescendants() do
-		if object:IsA("TextLabel") then
+		if ringsToo and object:IsA("UIStroke") then
+			TweenService:Create(object, info, { Transparency = 1 }):Play() -- L-880 : contours encre
+		elseif ringsToo and object:IsA("Frame") then
+			TweenService:Create(object, info, { BackgroundTransparency = 1 }):Play() -- L-880 : cercle AvatarRing
+		elseif object:IsA("TextLabel") then
 			TweenService:Create(object, info, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
 		elseif object:IsA("ImageLabel") then
 			TweenService:Create(object, info, { ImageTransparency = 1 }):Play()

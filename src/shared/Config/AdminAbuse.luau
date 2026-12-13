@@ -317,6 +317,10 @@ local AdminAbuse = {
 	-- Cantin 14/12 : l'événement LUCK ×3 (LuckRush) prend le décor CLOVERFALL de Clément (décor seul : son ×3 reste celui
 	-- de Config/LiveEvents, les boosts du thème ne sont pas lancés). Montré seulement thèmes allumés (AdminAbuseThemes).
 	LiveEventThemes = { LuckRush = "Cloverfall" } :: { [string]: string },
+	-- L-880 point 3 (Clément ; Features.AdminL880) : un admin abuse (boost lancé à la main, sans thème) qui porte aussi un décor :
+	-- Id du boost → { Theme = Id du thème, MinFactor = facteur à partir duquel le décor part }. Décor seul (les boosts du thème
+	-- ne sont pas lancés). Un thème d'admin abuse en cours passe devant. V0 : Luck ×2 ou plus → CLOVERFALL.
+	BoostThemes = { Luck = { Theme = "Cloverfall", MinFactor = 2 } } :: { [string]: { Theme: string, MinFactor: number } },
 	ReadTheme = readTheme,
 	-- Écran facultatif de Clément (Contract/UI) : Title, Boost, Timer, Effect (un boost), List.Template (RowBoost,
 	-- RowTimer : un rang par boost quand il y en a plusieurs ; absent, le code dessine son repli au même endroit).
