@@ -2304,6 +2304,13 @@ local upgradesElements = {
 	{ Path = "Window.List.Template.Pips", Optional = true, Note = "pas de pastilles de niveau (LevelLabel seul)" },
 	{ Path = "Window.List.Template.MaxBadge", Optional = true, Note = "au niveau max, la ligne n'a plus de bouton ni de plaque" },
 	{ Path = "Window.List.Template.MaxBadge.MaxLabel", Class = "TextLabel", Optional = true, Note = "« MAX » pas écrit par le code" },
+	-- L-801 v4 (Features.UpgradesBestTag) : « BEST » sur la meilleure ligne achetable (une seule par onglet) ; BestOutline : son
+	-- contour doré (GuiObject ou UIStroke, nom proposé) ; ComingSoon : cadre « MORE UPGRADES COMING SOON » des onglets courts.
+	{ Path = "Window.List.Template.BestTag", Optional = true, Note = "pas d'étiquette BEST sur la meilleure ligne" },
+	{ Path = "Window.List.Template.BestTag.BestLabel", Class = "TextLabel", Optional = true, Note = "texte BEST de l'étiquette (non écrit par le code)" },
+	{ Path = "Window.List.Template.BestOutline", Optional = true, Note = "pas de contour doré sur la meilleure ligne" },
+	{ Path = "Window.List.ComingSoon", Optional = true, Note = "pas de cadre « MORE UPGRADES COMING SOON »" },
+	{ Path = "Window.List.ComingSoon.ComingSoonLabel", Class = "TextLabel", Optional = true, Note = "texte du cadre (non écrit par le code)" },
 	{ Path = "Window.List.Template.LockedBadge", Optional = true, Note = "une ligne fermée n'a ni cadenas ni motif" },
 	{ Path = "Window.List.Template.LockedBadge.LockedLabel", Class = "TextLabel", Optional = true, Note = "le motif d'une ligne fermée n'est pas écrit" },
 } :: { Element }

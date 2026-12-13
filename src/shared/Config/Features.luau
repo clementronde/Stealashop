@@ -3314,6 +3314,21 @@ local Features = {
 	TutorialV4Marks = false,
 	-- L-893 : la même chose dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialV4MarksDev = false,
+	-- L-801 v4 (Clément 13/12 soir, écran UI_Upgrades v4 validé) : UpgradesListController montre BestTag (« BEST », et son contour
+	-- doré BestOutline s'il existe) sur UNE seule ligne par onglet, la moins chère que le joueur peut payer maintenant (aucune
+	-- si rien n'est payable), et ComingSoon (« MORE UPGRADES COMING SOON ») quand l'onglet a moins de 4 lignes. Prix et effets
+	-- des améliorations inchangés. Lu à chaque rafraîchissement (rallumable sans republier). Éteint en PROD (C2) ; false =
+	-- BestTag et ComingSoon restent cachés, comme avant.
+	UpgradesBestTag = false,
+	-- L-801 v4 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	UpgradesBestTagDev = true,
+	-- L-884 (décision de Clément 13/12 soir : « FAVORITE et JOIN : uniquement les fenêtres natives de Roblox ») : FavoritePopup est
+	-- abandonnée ; RewardsController ne l'ouvre plus (erreur ou réponse Failed de la fenêtre de favori de Roblox : l'étape est
+	-- faite tout de suite, comme sans fenêtre posée). LikePopup inchangée. Lu au branchement de la page. Éteint en PROD (C2) ;
+	-- false = le repli FavoritePopup comme avant.
+	FavoriteNativeOnly = false,
+	-- L-884 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	FavoriteNativeOnlyDev = true,
 }
 
 export type Features = typeof(Features)

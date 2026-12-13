@@ -73,6 +73,7 @@ local joinedLabel = make("TextLabel", { Name = "JoinedLabel", Text = "JOINED!", 
 local claimButton = make("TextButton", { Name = "ClaimButton", Text = "CLAIM" }, page)
 local shade = make("Frame", { Name = "DisabledShade", Visible = true }, claimButton)
 local popup, confirm, checking, spinner, checkingLabel, cancel
+local favPopup
 if POPUP then
 	-- Posée visible exprès : le code la cache au branchement.
 	popup = make("Frame", { Name = "LikePopup", Visible = true }, window)
@@ -82,6 +83,14 @@ if POPUP then
 	spinner = make("ImageLabel", { Name = "Spinner", Rotation = 0 }, checking)
 	checkingLabel = make("TextLabel", { Name = "CheckingLabel", Text = "" }, checking)
 	cancel = make("TextButton", { Name = "CancelButton", Text = "X" }, popup)
+end
+if SCENARIO == "favold" or SCENARIO == "favnew" then
+	-- FavoritePopup (abandonnée, L-884 13/12 soir), posée visible exprès : le code la cache au branchement.
+	favPopup = make("Frame", { Name = "FavoritePopup", Visible = true }, window)
+	make("TextButton", { Name = "ConfirmButton", Text = "I FAVORITED IT" }, favPopup)
+	local fc = make("Frame", { Name = "Checking", Visible = false }, favPopup)
+	make("ImageLabel", { Name = "Spinner" }, fc)
+	make("TextLabel", { Name = "CheckingLabel", Text = "" }, fc)
 end
 -- Cases du temps de jeu comme dans le DEV : 7 exemples Preview_<n> avec RewardDesc ; la 7e porte « 1 HOUR » / « Epic box ».
 make("TextLabel", { Name = "RewardDesc", Text = "" }, UI.template)
@@ -209,6 +218,24 @@ if SCENARIO == "on" then
 	flush()
 	advance(1)
 	check(#notifies(p, CLAIM.Messages.Already) == 1 and p:GetAttribute("GiftLuckEndsAt") == luck, "2e CLAIM : « already claimed », rien de redonné")
+elseif SCENARIO == "favold" or SCENARIO == "favnew" then
+	check(favPopup.Visible == false, "FavoritePopup cachée au branchement")
+	section("FAVORITE : fenêtre de Roblox impossible (erreur), puis réponse Failed")
+	FAVORITE_ERROR = "HTTP 403 (faux AvatarEditorService)"
+	click(favButton)
+	advance(0.3)
+	if SCENARIO == "favold" then
+		check(favPopup.Visible == true and favLabel.Visible == false, "avant : l'erreur ouvre FavoritePopup, FAVORITE pas fait")
+	else
+		check(favPopup.Visible == false, "FavoritePopup jamais ouverte (fenêtres natives seulement)")
+		check(favLabel.Visible == true and favCheck.Visible == true and favButton.Visible == false, "erreur de la fenêtre de Roblox : FAVORITE fait tout de suite")
+	end
+	check(#FAVORITE_CALLS == 1, "la fenêtre native de Roblox a bien été tentée")
+	check(shade.Visible == true, "FAVORITE ne débloque pas CLAIM")
+	check(popup.Visible == false, "LikePopup non touchée")
+	click(likeButton)
+	advance(0.1)
+	check(popup.Visible == true and confirm.Visible == true, "LikePopup inchangée : s'ouvre sur « I LIKED IT »")
 elseif SCENARIO == "nopopup" then
 	section("sans LikePopup : LIKE coché au toucher")
 	click(likeButton)
