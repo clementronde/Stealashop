@@ -3161,6 +3161,14 @@ local Features = {
 	TutorialSpawnSafe = false,
 	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialSpawnSafeDev = true,
+	-- Cantin 14/12 (« tu réduis la difficulté de la zone 2, juste la zone 2 […] après le tuto, elle peut direct aller à la zone
+	-- 2 ») : panneaux de la zone 2 à ce qu'a le nouveau en sortant du tuto (Speed 30, Strength 2 de la ventouse, vitrine 54 PV),
+	-- vigile de jour et marche au panneau recalculés sur cette Speed ; zones 1, 3 à 7, revenus et prix inchangés (Config/Zones,
+	-- ZONE2_EASY). Lu au chargement de Config/Zones (pris au prochain serveur). Éteint en PROD (décision C2 : première minute
+	-- du joueur, allumé après un test humain) ; false = la zone 2 d'avant, exactement.
+	Zone2Easy = false,
+	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST) seulement (Config/GameEnv.IsDevLike, comme Config/Tools).
+	Zone2EasyDev = true,
 }
 
 export type Features = typeof(Features)
