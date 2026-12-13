@@ -6,6 +6,8 @@
 -- Mêmes règles que les récompenses (RewardService, Config/Rewards) :
 --   Cash    minutes × 60 × revenu par seconde du joueur (DisplayService.GetIncome × GetGlobalMultiplier, bonus
 --           compris), au moins Rewards.MinCashPerMinute $ par minute ; DataService.AddCash ;
+--           décision n° 4 de Cantin (13/12, Features.RewardIncomeNoTemp) : sans les multiplicateurs temporaires
+--           (÷ MonetizationService.GetRewardTemporary, 1 coupé), comme RewardService et les packs d'argent ;
 --   Box     UnboxService.GiveBoxRarityItem (vague 81, a268) : objet d'un colis de rayon d'une rareté, zone = la plus
 --           haute parmi les objets du joueur (zone 1 sans objet), rareté = la Rank-ième de Rarities.ZoneRarities[zone],
 --           plancher (cette rareté ou mieux, poids du colis au-dessus), dans toutes les zones, Secret compris ;
@@ -95,7 +97,8 @@ local function giftZone(data: any): number
 end
 
 function Grant.CashAmount(player: Player, minutes: number): number
-	local income = finite(DisplayService.GetIncome(player)) * finite(DisplayService.GetGlobalMultiplier(player))
+	-- Décision n° 4 (Features.RewardIncomeNoTemp) : lots d'argent de la roue et des quêtes, objectif « gagner X » des quêtes.
+	local income = finite(DisplayService.GetIncome(player)) * finite(DisplayService.GetGlobalMultiplier(player)) / MonetizationService.GetRewardTemporary(player)
 	return math.floor(math.max(math.max(income, 0) * 60 * minutes, Rewards.MinCashPerMinute * minutes))
 end
 

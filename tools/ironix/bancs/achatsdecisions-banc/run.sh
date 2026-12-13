@@ -18,7 +18,7 @@ if [ -z "${SORTIE_LOT1_COUPE:-}" ]; then L1="$(cd "$(dirname "$0")" && pwd)"; wh
 # MonetizationService.GetRewardTemporary ; sinon « EN ATTENTE » (ATTENTE_GRANT=1, sans échec) ; ATTENTE_GRANT=0 : échec.
 #   bash run.sh [racine du dépôt] [passes…]      VERBOSE=1 : sortie complète
 set -u
-ATTENTE_GRANT="${ATTENTE_GRANT:-1}"
+ATTENTE_GRANT="${ATTENTE_GRANT:-0}" # Prize/Grant branché (patch du lot achats-decisions posé) : roue et quêtes contrôlées, absentes = échec
 ME="$(cd "$(dirname "$0")" && pwd)"
 if [ -z "${NOTES:-}" ]; then
 	BASE="${LOCALAPPDATA:-$HOME/AppData/Local}"
