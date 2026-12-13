@@ -1,7 +1,46 @@
 --!nocheck
--- ui018_bandeau_achat.luau (UI-018 v3, 13/12 : retour de Clément, modèle Snipe for Animals).
+-- v7.4 (13/12 soir, Clément : « toujours pas bon ») : (1) le titre du ruban est centré sur la face (boîte à y 2 ; 0,0 / 0,0 / +0,5 px à 844 / 667 / PC) ; (2) nom et prix à 13 px,
+--   haut des lettres = haut de la tuile (0 px), billets de 10 px dont le centre est celui des chiffres, barre de temps y 63,2 (bas = bas de la tuile), sans chevauchement.
+-- v7.3 (13/12 soir, Clément : « le titre et la frame du titre doivent être comme les autres UI ») : le ruban est le titre des fenêtres validées (lues dans le DEV :
+--   UI_Rewards, UI_Index_v3, UI_RobuxShop_v2) : MÊME LARGEUR que le corps (272, plus de débord de 6 px de chaque côté), plus de rayures, titre à gauche (x 0,0286 de
+--   la largeur), Luckiest Guy, 12 px ; croix = clone de celle des récompenses, 17 px (0,71 du ruban ; référence 0,70), dedans, en haut à droite (marge 0,0122).
+--   Le libellé de BUY / GO est centré sur la FACE du bouton, sans la bande d'ombre (BUY_FACE_CENTER = 0,452 de la hauteur). Seule la couleur change selon le Kind.
+-- v7.2 (13/12 soir, Clément : « comment tu peux me faire valider ça ») : (1) BUY ne dépasse plus du cadre : le cadre est le CORPS du bandeau, sous le ruban
+--   (y 30 à 76 de maquette, contour du ruban compris, centre y 53) ; BUY (80 × 26, x 182, y 40, contour de 3 compris) garde 6 px de marge au moins à droite, en haut
+--   et en bas ; (2) la tuile d'icône passe de 44 à 26 (x 10, y 40) : elle tient dans le corps avec 7 px de marge au moins ; (3) la ligne « nom + billets + prix »
+--   (12 px), la tuile et BUY sont sur la MÊME ligne médiane, y 53 (ROW_CY) ; la barre de temps passe SOUS la ligne de texte (x 47, y 64, 124 × 3) ; (4) la zone de
+--   toucher de BUY / GO reste de 44 px de haut au moins : BuyButton et GoButton sont un TextButton TRANSPARENT de 44 (dépasse en invisible) qui contient le bouton
+--   vert validé Pill (80 × 26, texte 15 px). Les noms du contrat ne changent pas. Écart de centre mesuré (PIL, captures à taille réelle 844 et 667) : 0,5 px au pire.
+-- v7.1 (13/12 soir) : le PRIX revient À DROITE DU NOM, sur la même ligne (« SNOW · $180K », « MACHETE · $2.7K ») ; en v7 il était SOUS le nom, ce que Clément
+--   avait déjà refusé (v5). Taille du bandeau inchangée (272 × 76). Pour que la ligne tienne : BUY/GO passent de 96 à 84 de large (x 184, toujours 44 px de haut),
+--   le nom et le prix font 12 px (v7 : 18 et 13). ItemName : boîte de 70 (x 58, y 31, 26 de haut), TextScaled + TextWrapped, 11 à 12 px : un nom court tient sur
+--   une ligne (MACHETE 64 px), un nom long passe sur DEUX lignes dans la boîte (DISPLAY / STANDS) sans jamais descendre sous 11 px. Le code, après avoir écrit
+--   ItemName, place PriceIcon juste après le texte (ItemName.Position X + TextBounds.X + 4) et Price juste après PriceIcon (comme en v5). Au pire : MACHETE
+--   finit en x 177, BUY commence en x 184 (7 d'air). Les noms du contrat ne changent pas.
+-- v7 (13/12 soir, retours de Clément sur la v6) : (1) NEW TRAIL / NEW WEAPON / NEW UPGRADE / NEW ZONE « beaucoup trop gros pour l'écran » : le bandeau est
+--   réduit NETTEMENT, 272 × 76 px de maquette (avant 372 × 95), 36 % de la largeur de l'écran au plus (avant 50 %), 340 px de large au plus (avant 461) ;
+--   le sous-titre disparaît (le ruban dit déjà « NEW TRAIL UNLOCKED! »), le prix passe SOUS le nom, BUY/GO font 84 × 44 px (v7.1 ; 44 px de haut au moins), la croix
+--   fait 20 px dans le ruban de 24 px, texte de 11 px au moins. Le bandeau DESCEND du haut de l'écran (hors écran → sa place, sous la barre Roblox),
+--   RESTE 7 SECONDES et REMONTE si le joueur ne clique pas (c'est le code qui l'anime : Banner.Position, à écrire dans la liaison) ;
+--   (2) le BLOC de vitesse est REFUSÉ (« je ne comprends rien, beaucoup trop gros ») : l'écran UI_TreadmillGoal disparaît de ce script (l'ancien est copié
+--   dans MapBackups puis supprimé). La vitesse du tapis revient au billboard BB_TreadmillGoal (L-778), version simple : tools/clement/ui013_tapis_objectif.luau.
+-- v6 (13/12 nuit, retours de Clément sur la v5 : « c'est pas mal ») : (1) la CROIX du bandeau n'est plus aussi haute que son ruban : réduite par le centre
+--   (30 px au lieu de 44, 80 % de la face du ruban au plus, règle du 13/12 ; UI-026), centrée sur la face du ruban ; (2) le panneau de vitesse du tapis devient
+--   un BLOC comme les bandeaux : même cadre (372 × 95, 50 % × 30 % de l'écran), même fond sombre, ruban bleu « SPEED » en relief (même famille que NEW TRAIL),
+--   puis en gros la vitesse (SpeedValue, avec la chaussure) et NEXT: ZONE n à droite, et la barre (même style qu'avant : rail #30394F, contour #070A12, lime
+--   #A5F637 > #62CB12) pleine largeur dessous avec « 9.4K / 15K ». SpeedLabel (« Speed: ») disparaît : le ruban dit SPEED. Pas de croix sur ce bloc.
+-- ui018_bandeau_achat.luau (UI-018 v5, 13/12 soir : retours de Clément sur la v4 ; v4 = critique ChatGPT appliquée sur la v3, modèle Snipe for Animals).
+-- v5 : (1) le PRIX passe À DROITE DU NOM sur la même ligne (« SNOW · $180K », « MACHETE · $2.7K ») : billets validés (PriceIcon), vert, mêmes tailles ;
+--   le nom tient dans une boîte de 100 px (TextScaled, 11 px au moins) et le prix dans 71 px : l'ensemble ne dépasse jamais x 236, donc ne touche jamais
+--   BUY (x 244), même à 667 × 317 ; le code place PriceIcon juste après le texte du nom (voir « Ligne nom + prix » ci-dessous) ;
+--   (2) bandeau de zone : sous-titre « YOU CAN NOW ENTER » puis « ZONE 2 » (ZONE 3, ZONE 4… : numéro de la zone) à la place de « PIRATE PORT » ; l'image
+--   du bateau pirate est gardée (une image par zone) ; le panneau de vitesse écrit « NEXT: ZONE 2 » (même règle). Le reste ne bouge pas.
 -- À lancer en Edit par l'exécutant Studio, dans le LAB (ou le DEV), jamais le TEST. NON LANCÉ à l'écriture de ce fichier.
--- Maquette : Figma « Steal a Shop — UI », page Actuel, section « UI-018 v3 (13/12) » (la v1 et la v2 restent à côté, intactes).
+-- Maquette : Figma « Steal a Shop — UI », page Actuel, section « UI-018 v5 (13/12 soir) » (v1 à v4 restent à côté, intactes).
+-- v4 (décisions du Chef de projet) : le bandeau ne dépasse JAMAIS 30 % de la hauteur de l'écran (667 × 317 : 95 px) ; marges réduites, pas les
+-- textes ; BUY / GO et croix de 44 px au moins ; croix DANS le ruban ; sous-titre 13 px ; tuile claire pour la zone ; barre de temps à rail
+-- visible, à gauche de BUY (décollée) ; panneau de vitesse : barre 280 × 28, rayon 14, rail visible, « Speed: » et « NEXT: » sans espace avant
+-- les deux-points. RÈGLE DE PRIORITÉ : sur le tapis, le panneau de vitesse passe d'abord ; le bandeau attend que le joueur descende du tapis.
 -- Références (mise en page seulement, jamais une entrée de générateur) : StealAShop-Art/References/UI/Snipe_for_Animals_2026-12-13/.
 --
 -- Construit DEUX écrans neufs (rien d'autre n'est touché ; UI_HUD et UI_Rewards sont seulement LUS pour cloner leurs boutons) :
@@ -13,10 +52,12 @@
 --                         le code montre celui du Kind et cache les autres) ; chacun a RibbonLip, RibbonFace > Stripe_1..
 --       Title (TextLabel, Luckiest Guy) « NEW TRAIL UNLOCKED! », « NEW WEAPON UNLOCKED! », « NEW UPGRADE UNLOCKED! », « NEW ZONE UNLOCKED! »
 --       IconTile (Frame) > Icon (ImageLabel)   l'image de l'article, ou l'icône de la zone (le code écrit Image)
---       Subtitle (TextLabel)    « YOU CAN NOW BUY » (zone : « YOU CAN NOW ENTER »), petit, gris
---       ItemName (TextLabel)    nom en grand, couleur vive (dégradé jaune), depuis Config (jamais écrit ici)
---       PriceIcon (ImageLabel)  les billets validés (UI_Icon_Reward_Cash) ; caché pour une zone
---       Price (TextLabel)       montant en vert, depuis Config ; caché pour une zone
+--       Subtitle (TextLabel)    « YOU CAN NOW BUY » (zone : « YOU CAN NOW ENTER »), 13 px, #D6DEEF
+--       ItemName (TextLabel)    nom en grand, dégradé jaune #FFF58A > #FFCB32, depuis Config (jamais écrit ici), SUR LA MÊME LIGNE que le prix
+--                               (boîte de 100 px, TextScaled, 11 px au moins) ; zone : « ZONE <n> » ; attributs PositionZone / SizeZone (UDim2) :
+--                               pour Kind = Zone, le code les applique (nom plus grand, pas de prix)
+--       PriceIcon (ImageLabel)  les billets validés (UI_Icon_Reward_Cash), à droite du nom ; caché pour une zone
+--       Price (TextLabel)       montant en vert, depuis Config, à droite des billets (boîte de 50 px) ; caché pour une zone
 --       BuyButton (TextButton)  « BUY » : ouvre la boutique sur l'article (clone du vert Shop validé)
 --       GoButton (TextButton)   « GO » : pour Kind = Zone (BuyButton caché) ; le code téléporte le joueur sur la ligne SAFE ZONE
 --       CloseButton (TextButton) la croix rouge des récompenses
@@ -26,9 +67,9 @@
 --    un seul élément, pas deux ; modèle : « Portée : 30.6M / SUIVANT : CIRQUE / 30.6M / 40M » de Snipe for Animals).
 --   UI_TreadmillGoal (ScreenGui, ScreenInsets = TopbarSafeInsets, ResetOnSpawn = false)
 --     Panel (Frame, invisible au départ : le code le montre quand le joueur est sur son tapis)
---       SpeedRow (Frame) > SpeedIcon (ImageLabel), SpeedLabel (« Speed : »), SpeedValue (« 9.4K »)
---       NextLabel (TextLabel)   « NEXT : PIRATE PORT » (tout ouvert : « ALL ZONES OPEN »)
---       Bar (Frame, style barre de PV : coins droits) > Fill (Frame, Size X = vitesse / vitesse requise), BarLabel (« 9.4K / 15K »)
+--       SpeedRow (Frame) > SpeedIcon (ImageLabel), SpeedLabel (« Speed: »), SpeedValue (« 9.4K »)
+--       NextLabel (TextLabel)   « NEXT: ZONE 2 » (ZONE 3, ZONE 4… ; tout ouvert : « ALL ZONES OPEN »)
+--       Bar (Frame, rail #30394F, coins 0,5) > Fill (Frame, coins 0,5, Size X = vitesse / vitesse requise), BarLabel (« 9.4K / 15K »)
 --       Hint (TextLabel, caché) tout ouvert : « NEW ZONE IN 2d 04h » ou « SOON »
 --
 -- Deux phases (comme ui013_cadeau_groupe) :
@@ -37,21 +78,20 @@
 --                    sans soleil ni icône), CloseButton = clone de UI_Rewards.Root.Window.CloseButton. Jamais un bouton inventé.
 -- Polices : titres en Luckiest Guy ; tout le reste en Montserrat Black (Enum.Font.GothamBlack), contour UIStroke ScaledSize 0,09,
 -- jointure ROUND (sans pointes). Coins presque droits (0,055) ; la barre de vitesse et le Fill ont des coins DROITS (recette UI-022).
--- Tout en Scale : Banner a UIAspectRatioConstraint 320/138 et UISizeConstraint (320 × 138 au moins pour que BUY fasse 44 px ;
--- 461 × 199 au plus) ; Panel a UIAspectRatioConstraint 280/86 et UISizeConstraint (280 × 86 au moins ; 430 × 132 au plus).
+-- Tout en Scale : Banner a Size = (0,50 ; 0,30) de l'écran, UIAspectRatioConstraint 372/95 (FitWithinMaxSize, donc jamais plus de 30 % de la
+-- hauteur) et UISizeConstraint (372 × 95 au moins pour que BUY fasse 44 px ; 461 × 117,7 au plus) ; Panel a UIAspectRatioConstraint 280/92
+-- et UISizeConstraint (280 × 92 au moins ; 430 × 141 au plus). À mesurer dans le LAB aux 5 tailles (les deux contraintes ensemble).
 --
 -- Constantes :
 --   DRY_RUN = true : rien n'est écrit ; le script dit ce qu'il ferait et imprime les mesures aux 6 tailles.
 --   PREVIEW_KIND = nil | "Trail" | "Weapon" | "Upgrade" | "Zone" : pour une capture, montre le bandeau avec un exemple de la
 --     maquette (Snow, Machete, Display Stands, Pirate Port : textes de maquette, le code écrit les vrais depuis Config).
---   PREVIEW_GOAL = true : montre le Panel de vitesse avec l'exemple de la maquette (9.4K / 15K).
 -- Rejouable : un ancien écran est copié dans ServerStorage/MapBackups/<date>_UI_NextPurchase_avant (ou _UI_TreadmillGoal_avant)
 -- puis remplacé. Aucun script laissé dans l'UI.
 
 local DRY_RUN = true
 local STYLED = false
 local PREVIEW_KIND = nil
-local PREVIEW_GOAL = false
 
 local DEV_PLACE_ID = 131580149465482
 local LAB_PLACE_ID = 97573431489081
@@ -70,37 +110,32 @@ assert(
 local hex = Color3.fromHex
 local SCREEN_BANNER, SCREEN_GOAL = "UI_NextPurchase", "UI_TreadmillGoal"
 
--- Maquette : le bandeau est dessiné à 320 × 138, le panneau de vitesse à 280 × 86 ; tout est posé en fractions de ces tailles ----
-local W, H = 320, 138
-local MIN_W, MAX_W = 320, 461 -- 461 = 0,24 de 1920 (Snipe 22,7 %, Throw a Seed 24,9 %)
-local SCREEN_W_FRACTION = 0.38 -- 320 px sur un téléphone de 844 px
-local GW, GH = 280, 86
-local GMIN_W, GMAX_W = 280, 430
-local GOAL_W_FRACTION = 0.34
+-- Maquette : le bandeau est dessiné à 372 × 95 (k = 1), le panneau de vitesse à 280 × 92 ; tout est posé en fractions de ces tailles ----
+local W, H = 272, 76 -- v7 : 272 × 76 (avant 372 × 95)
+local MIN_W, MAX_W = 272, 340 -- v7 : 340 = 0,18 de 1920 (avant 461)
+local BOX_W_FRACTION, BOX_H_FRACTION = 0.36, 0.30 -- Banner.Size : au plus 36 % de la largeur et 30 % de la hauteur (v7 : avant 50 %)
+local SHOW_SECONDS = 7 -- le bandeau reste 7 s puis remonte (animé par le code)
 local TOPBAR_INSET = 36 -- barre Roblox ; ScreenInsets le règle en vrai
 local SIZES = { { 844, 332 }, { 667, 317 }, { 1024, 710 }, { 1366, 710 }, { 1920, 1022 }, { 844, 390 } }
 
-local worst, worstBuy, worstGoal = math.huge, math.huge, math.huge
+local worst, worstBuy, worstShare = math.huge, math.huge, 0
 for _, size in SIZES do
 	local sw, sh = size[1], size[2]
-	local bw = math.clamp(SCREEN_W_FRACTION * sw, MIN_W, MAX_W)
-	local k = bw / W
-	local bh = H * k
-	local small = 12 * k -- Subtitle (12 px à la maquette) est le plus petit texte du bandeau
+	-- UIAspectRatioConstraint (FitWithinMaxSize) dans Size = (0,36 ; 0,30) de l'écran sous la barre Roblox, puis UISizeConstraint
+	local k = math.clamp(math.min(BOX_W_FRACTION * sw / W, BOX_H_FRACTION * (sh - TOPBAR_INSET) / H), MIN_W / W, MAX_W / W)
+	local bw, bh = W * k, H * k
+	local small = 11 * k -- v7.1 : plus de sous-titre ; nom et prix à 12 px, un nom long réduit à 11 px au plus bas
 	worst = math.min(worst, small)
 	worstBuy = math.min(worstBuy, 44 * k)
-	local gw = math.clamp(GOAL_W_FRACTION * sw, GMIN_W, GMAX_W)
-	local gk = gw / GW
-	worstGoal = math.min(worstGoal, 15 * gk) -- BarLabel (15 px à la maquette)
+	worstShare = math.max(worstShare, bh / sh)
 	print(
-		`[UI-018 v3] {sw}×{sh} : bandeau {math.floor(bw)}×{math.floor(bh)} px ({string.format("%.0f", 100 * bh / sh)} % de la hauteur), BUY/GO {math.floor(118 * k)}×{math.floor(44 * k)} px, `
-			.. `croix {math.floor(46 * k)} px, plus petit texte {string.format("%.1f", small)} px ; haut à {TOPBAR_INSET + 4} px, bas à {math.floor(TOPBAR_INSET + 4 + bh)} px ; `
-			.. `panneau de vitesse {math.floor(gw)}×{math.floor(GH * gk)} px, plus petit texte {string.format("%.1f", 15 * gk)} px`
+		`[UI-018 v7.1] {sw}×{sh} : bandeau {math.floor(bw)}×{math.floor(bh)} px ({string.format("%.1f", 100 * bw / sw)} % de la largeur, {string.format("%.1f", 100 * bh / sh)} % de la hauteur), BUY/GO (zone de toucher) {math.floor(80 * k)}×{math.floor(44 * k)} px, Pill {math.floor(80 * k)}×{math.floor(26 * k)} px, `
+			.. `croix {math.floor(20 * k)} px, ruban {math.floor(24 * k)} px, plus petit texte {string.format("%.1f", small)} px ; haut à {TOPBAR_INSET + 4} px, bas à {math.floor(TOPBAR_INSET + 4 + bh)} px`
 	)
 end
+assert(worstShare <= 0.30 + 1e-6, `ui018_bandeau_achat : le bandeau prend {worstShare} de la hauteur, 30 % au plus.`)
 assert(worst >= 11, `ui018_bandeau_achat : texte le plus petit {worst} px, il en faut 11 au moins.`)
 assert(worstBuy >= 44, `ui018_bandeau_achat : BUY de {worstBuy} px, il en faut 44 au moins.`)
-assert(worstGoal >= 11, `ui018_bandeau_achat : texte de la barre de vitesse {worstGoal} px, il en faut 11 au moins.`)
 
 local hud = StarterGui:FindFirstChild("UI_HUD")
 local leftRail = hud and hud:FindFirstChild("LeftRail")
@@ -114,10 +149,10 @@ if STYLED then
 end
 local oldBanner, oldGoal = StarterGui:FindFirstChild(SCREEN_BANNER), StarterGui:FindFirstChild(SCREEN_GOAL)
 print(
-	`[UI-018 v3] {if DRY_RUN then "DRY_RUN, rien n'est écrit" else "écriture"} ; phase {if STYLED then "habillée" else "grise"} ; `
+	`[UI-018 v7] {if DRY_RUN then "DRY_RUN, rien n'est écrit" else "écriture"} ; phase {if STYLED then "habillée" else "grise"} ; `
 		.. `{SCREEN_BANNER} {if oldBanner then "existe (copie en sauvegarde puis recréé)" else "à créer"} ; `
-		.. `{SCREEN_GOAL} {if oldGoal then "existe (copie en sauvegarde puis recréé)" else "à créer"} ; `
-		.. `plus petit texte {string.format("%.1f", worst)} px (≥ 11), BUY/GO {math.floor(worstBuy)} px (≥ 44), croix 46 px au moins.`
+		.. `{SCREEN_GOAL} {if oldGoal then "existe : copié en sauvegarde puis SUPPRIMÉ (le bloc de vitesse est refusé)" else "absent"} ; `
+		.. `plus petit texte {string.format("%.1f", worst)} px (≥ 11), BUY/GO {math.floor(worstBuy)} px (≥ 44), bandeau {string.format("%.1f", 100 * worstShare)} % de la hauteur au plus (≤ 30).`
 )
 if DRY_RUN then
 	return
@@ -242,7 +277,8 @@ local function icons(name)
 end
 
 -- Bouton validé : clone du vert Shop, sans soleil ni icône (pas de soleil sur un bouton d'achat, règle du 26/11) ---------------
-local function greenButton(name, text, x, y, w, h, parent)
+local BUY_FACE_CENTER = 23.5 / 2 / 26 -- v7.3 : centre vertical de la face (sans l'ombre) dans le bouton de 26 px
+local function greenButton(name, text, x, y, w, h, parent, pw, ph)
 	if STYLED then
 		local b = greenSrc:Clone()
 		b.Name = name
@@ -256,9 +292,19 @@ local function greenButton(name, text, x, y, w, h, parent)
 				d.Position = UDim2.new(0.5, 0, d.Position.Y.Scale, 0) -- recentré : plus d'icône à gauche
 			end
 		end
+		-- v7.3 : le libellé est centré sur la FACE du bouton, sans l'ombre : face = 23,5 px sur 26 (bande d'ombre de 2,5 px en bas),
+		-- soit un centre à 0,452 de la hauteur (le vert Shop d'origine : 0,4585). LabelShadow garde son décalage d'origine.
+		local labelNode, shadowNode = b:FindFirstChild("Label"), b:FindFirstChild("LabelShadow")
+		if labelNode and labelNode:IsA("TextLabel") then
+			local shadowDelta = if shadowNode and shadowNode:IsA("TextLabel") then shadowNode.Position.Y.Scale - labelNode.Position.Y.Scale else 0
+			labelNode.Position = UDim2.new(labelNode.Position.X.Scale, 0, BUY_FACE_CENTER, 0)
+			if shadowNode and shadowNode:IsA("TextLabel") then
+				shadowNode.Position = UDim2.new(shadowNode.Position.X.Scale, 0, BUY_FACE_CENTER + shadowDelta, 0)
+			end
+		end
 		b.AnchorPoint = Vector2.new(0, 0)
-		b.Position = UDim2.fromScale(x / W, y / H)
-		b.Size = UDim2.fromScale(w / W, h / H)
+		b.Position = UDim2.fromScale(x / (pw or W), y / (ph or H))
+		b.Size = UDim2.fromScale(w / (pw or W), h / (ph or H))
 		b.Visible = true
 		b.ZIndex = 7
 		b.Parent = parent
@@ -272,7 +318,7 @@ local function greenButton(name, text, x, y, w, h, parent)
 end
 
 -- 1. Bandeau -----------------------------------------------------------------------------------------------------------
--- Ruban par Kind : face en dégradé, rebord sombre à contour noir, rayures diagonales claires.
+-- Ruban par Kind : face en dégradé, rebord sombre à contour noir, rayures diagonales claires (10 % seulement, v4).
 local STYLES = {
 	Trail = { top = "#AADBFF", bottom = "#62B1E8", lip = "#366180" }, -- bleu Index
 	Weapon = { top = "#FFC15A", bottom = "#FF8A1E", lip = "#B85A0A" }, -- orange de l'inventaire
@@ -291,7 +337,7 @@ local SAMPLE = {
 	Weapon = { name = "MACHETE", price = "$2.7K", icon = "ICON_TOOL_Machete", sub = "YOU CAN NOW BUY" },
 	Upgrade = { name = "DISPLAY STANDS", price = "$34K", icon = "UI_Icon_Upgrades", sub = "YOU CAN NOW BUY" },
 	-- icône de zone : UI_Icon_Zone2 (à préparer, StealAShop-Art/Icons/Zones_2026-12-13/), sinon le bateau pirate de l'Index
-	Zone = { name = "PIRATE PORT", price = "", icon = "UI_Icon_Zone2", fallbackIcon = "ICON_Z2_BateauPirate", sub = "YOU CAN NOW ENTER" },
+	Zone = { name = "ZONE 2", price = "", icon = "UI_Icon_Zone2", fallbackIcon = "ICON_Z2_BateauPirate", sub = "YOU CAN NOW ENTER" },
 }
 
 local gui = make("ScreenGui", SCREEN_BANNER, StarterGui, {
@@ -302,10 +348,11 @@ local gui = make("ScreenGui", SCREEN_BANNER, StarterGui, {
 	DisplayOrder = 20,
 })
 
+-- Banner : au plus 50 % de la largeur et 30 % de la hauteur de l'écran (FitWithinMaxSize), jamais plus petit que 372 × 95
 local banner = make("Frame", "Banner", gui, {
 	AnchorPoint = Vector2.new(0.5, 0),
 	Position = UDim2.new(0.5, 0, 0, 4),
-	Size = UDim2.fromScale(SCREEN_W_FRACTION, 0),
+	Size = UDim2.fromScale(BOX_W_FRACTION, BOX_H_FRACTION),
 	BackgroundTransparency = 1,
 	BorderSizePixel = 0,
 	Visible = PREVIEW_KIND ~= nil,
@@ -323,55 +370,64 @@ make("UISizeConstraint", "UISizeConstraint", banner, {
 banner:SetAttribute("Kind", PREVIEW_KIND or "")
 banner:SetAttribute("ItemId", "")
 
--- Corps sombre (fond noir bleuté, contour noir), sous le ruban
-local body = frameIn(px(0, 18, 320, 120), "Body", banner, hex("#0B1226"), 1, 0.055)
+-- Corps sombre (fond noir bleuté, contour noir), commence sous le ruban
+local body = frameIn(px(0, 14, 272, 62), "Body", banner, hex("#0B1226"), 1, 0.055)
 if STYLED then
 	gradient(body, "#142040", "#070C1A")
 	stroke(body, 0.03, Color3.new(0, 0, 0), Enum.ApplyStrokeMode.Border)
 end
 
--- Un jeu de décors par Kind (le code montre celui du Kind, cache les autres)
-for kind, s in STYLES do
-	local style = make("Frame", `Style{kind}`, banner, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = PREVIEW_KIND == kind, ZIndex = 2 })
-	local lip = frameIn(px(-6, 4, 332, 34), "RibbonLip", style, hex(s.lip), 2, 0.055)
+-- Un jeu de décors par Kind (le code montre celui du Kind, cache les autres). Ruban : face 38 px + rebord de 3 px, la croix de 44 px est dedans.
+-- Ruban : lip + face (+ rayures et reflet habillés) dans `style` ; utilisé par les trois Kind du bandeau ET par le bloc de vitesse (v6)
+local function buildRibbon(style, s)
+local lip = frameIn(px(0, 3, 272, 24), "RibbonLip", style, hex(s.lip), 2, 0.055)
 	if STYLED then
 		stroke(lip, 0.03, Color3.new(0, 0, 0), Enum.ApplyStrokeMode.Border)
 	end
-	local face = frameIn(px(-6, 0, 332, 34), "RibbonFace", style, hex(s.top), 3, 0.055)
+	local face = frameIn(px(0, 0, 272, 24), "RibbonFace", style, hex(s.top), 3, 0.055)
 	face.ClipsDescendants = true
 	if STYLED then
 		gradient(face, s.top, s.bottom)
-		-- rayures diagonales : des Frames inclinés (Rotation), clippés par le ruban ; une tous les 36 px
-		for i = 0, 9 do
-			local stripe = make("Frame", `Stripe_{i + 1}`, face, {
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromScale((i * 36 + 4) / 332, 0.5),
-				Size = UDim2.fromScale(16 / 332, 2.4),
-				BackgroundColor3 = Color3.new(1, 1, 1),
-				BackgroundTransparency = 0.64,
-				BorderSizePixel = 0,
-				Rotation = 20, -- le haut penche vers la droite, comme la maquette
-				ZIndex = 3,
-			})
-			stripe.Name = `Stripe_{i + 1}`
-		end
-		local gloss = frameIn(px(-4, 2, 328, 8), "RibbonGloss", style, Color3.new(1, 1, 1), 4, 0.1)
-		gloss.BackgroundTransparency = 0.78
+		-- v7.3 : plus de rayures (la fenêtre de référence a un ruban uni en dégradé, sans motif)
+		local gloss = frameIn(px(2, 1.5, 268, 5), "RibbonGloss", style, Color3.new(1, 1, 1), 4, 0.1)
+		gloss.BackgroundTransparency = 0.9
 	end
 end
 
-label("Title", banner, "", 0, 1, 276, 32, 6, Enum.TextXAlignment.Center, nil, nil, { title = true }).Text = if PREVIEW_KIND then TITLES[PREVIEW_KIND] else ""
+for kind, s in STYLES do
+	local style = make("Frame", `Style{kind}`, banner, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = PREVIEW_KIND == kind, ZIndex = 2 })
+	buildRibbon(style, s)
+end
+
+-- Titre : Luckiest Guy, 20 px à la maquette, centré dans le ruban à gauche de la croix ; contour fin (la lettre reste lisible)
+-- v7.3 : comme le titre des fenêtres validées (Rewards, Index) : à gauche (x 0,0286 de la largeur = 7,8 px), hauteur 0,86 du ruban, Luckiest Guy ;
+-- une seule taille de police : 12 px (le rapport de la fenêtre de référence donnerait 10 px, sous le minimum de 11 px)
+-- v7.4 : boîte posée 2 px plus bas (y 2) : le glyphe de Luckiest Guy est plus haut que le centre de sa boîte ; centré sur la face du ruban (24 px) à 0,5 px près
+local titleLabel = label("Title", banner, "", 7.8, 2, 220, 24, 6, Enum.TextXAlignment.Left, nil, nil, { title = true })
+titleLabel.Text = if PREVIEW_KIND then TITLES[PREVIEW_KIND] else ""
+local titleLimit = titleLabel:FindFirstChildOfClass("UITextSizeConstraint")
+if titleLimit then
+	titleLimit.MinTextSize = 11
+	titleLimit.MaxTextSize = 12
+end
 local sample = PREVIEW_KIND and SAMPLE[PREVIEW_KIND]
 
--- Tuile d'icône (fond bleu nuit, bord clair, petits points) > Icon
-local tile = frameIn(px(10, 46, 60, 60), "IconTile", banner, hex("#2B4C9B"), 3, 0.08)
+-- Tuile d'icône 42 px (bord clair, petits points) > Icon ; claire pour la zone (le bateau ne se perd plus), sombre pour le reste
+local TILE = 26 -- v7.2 : 26 (avant 44), sur la ligne médiane
+local tile = frameIn(px(10, 53.2 - TILE / 2, TILE, TILE), "IconTile", banner, hex("#2B4C9B"), 3, 0.08)
 if STYLED then
-	gradient(tile, "#2B4C9B", "#142457")
+	if PREVIEW_KIND == "Zone" then
+		gradient(tile, "#A9E2FF", "#4C9DEB") -- le code pose la même chose quand Kind = Zone (couleurs du fond de IconTile)
+	else
+		gradient(tile, "#2B4C9B", "#142457")
+	end
 	stroke(tile, 0.04, Color3.new(0, 0, 0), Enum.ApplyStrokeMode.Border)
 	local edge = make("Frame", "TileEdge", tile, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 4 })
 	make("UICorner", "UICorner", edge, { CornerRadius = UDim.new(0.08, 0) })
 	stroke(edge, 0.037, hex("#A5D9FF"), Enum.ApplyStrokeMode.Border)
 end
+tile:SetAttribute("ZoneFirstColor", "#A9E2FF")
+tile:SetAttribute("ZoneSecondColor", "#4C9DEB")
 local icon = make("ImageLabel", "Icon", tile, {
 	Size = UDim2.fromScale(0.86, 0.86),
 	Position = UDim2.fromScale(0.07, 0.07),
@@ -385,40 +441,94 @@ if sample then
 	if image then
 		icon.Image = image
 	else
-		warn(`[UI-018 v3] Decal {sample.icon} introuvable dans Assets/Icons : Icon laissé vide.`)
+		warn(`[UI-018 v7] Decal {sample.icon} introuvable dans Assets/Icons : Icon laissé vide.`)
 	end
 end
 
-local subtitle = label("Subtitle", banner, sample and sample.sub or "", 80, 43, 228, 15, 7, Enum.TextXAlignment.Left, nil, nil, { noStroke = true })
-if STYLED then
-	subtitle.TextColor3 = hex("#AEB6CC")
+-- Colonne de texte x 62 à 236 (174 px) : sous-titre 13 px, puis UNE ligne « nom + prix » (v5) ; la barre de temps est dessous, à gauche de BUY.
+-- Ligne nom + prix (y 60, 22 de haut) : nom dans x 62 à 162 (100 px), billets de 16 px, montant dans 50 px : 62 + 100 + 24 + 50 = 236 au plus,
+-- donc jamais au-delà de x 236 ; BUY commence à x 244 (8 px d'air au pire). Texte du nom : TextScaled, 11 px au moins ; un nom long (DISPLAY STANDS) rétrécit.
+-- Le code, après avoir écrit ItemName, place PriceIcon et Price juste après le texte : PriceIcon.Position X = ItemName.Position X + TextBounds.X + 4 px
+-- (TextBounds de ItemName lu après l'écriture du texte), Price juste à droite de PriceIcon ; si le nom fait toute sa boîte, les positions d'ici s'appliquent.
+-- v7 : plus de sous-titre (le ruban dit déjà NEW … UNLOCKED!) : Subtitle reste dans l'arbre (nom du contrat) mais caché.
+-- v7.1 : colonne de texte x 58 à 178 : UNE ligne « nom + billets + prix » centrée en y 44 (centre de la tuile) ; BUY commence à x 184.
+local subtitle = label("Subtitle", banner, sample and sample.sub or "", 58, 8, 106, 12, 7, Enum.TextXAlignment.Left, nil, nil, { noStroke = true })
+subtitle.Visible = false
+local ROW_CY = 53.2 -- v7.2 : ligne médiane du corps du bandeau, sous le ruban (y 30,3 à 76)
+-- v7.4 : nom et prix à 13 px (12 avant), le HAUT des lettres à la hauteur du haut de la tuile (y 40,2) : le centre de la boîte est à 43,7 (cap 13 px = 9,1 px,
+-- centre de la lettre 1 px sous le centre de la boîte). 14 px ne tient pas : MACHETE + billets + $2.7K ferait 134 px pour 129 px avant BUY.
+local NAME_X, NAME_W, NAME_H = 46, 76, 26
+local TEXT_CY = 43.7 -- centre vertical des boîtes du nom et du prix
+local itemName = label("ItemName", banner, sample and sample.name or "", NAME_X, TEXT_CY - NAME_H / 2, NAME_W, NAME_H, 7, Enum.TextXAlignment.Left, "#FFF58A", "#FFCB32")
+local nameCap = itemName:FindFirstChildOfClass("UITextSizeConstraint")
+if nameCap then
+	nameCap.MinTextSize, nameCap.MaxTextSize = 11, 13 -- v7.4 : 13 px au plus, 11 au pire (nom long sur deux lignes)
 end
-label("ItemName", banner, sample and sample.name or "", 80, 56, 228, 28, 7, Enum.TextXAlignment.Left, "#FFF27A", "#FFC21A")
-local priceIcon = make("ImageLabel", "PriceIcon", banner, merge(px(80, 88, 24, 24), {
+itemName.TextSize = 13
+-- Kind = Zone : pas de ligne de prix, le nom prend la place (le code applique ces deux attributs)
+itemName:SetAttribute("PositionZone", px(58, 28, 118, 34).Position)
+itemName:SetAttribute("SizeZone", px(58, 28, 118, 34).Size)
+if PREVIEW_KIND == "Zone" then
+	itemName.Position, itemName.Size = itemName:GetAttribute("PositionZone"), itemName:GetAttribute("SizeZone")
+end
+-- position statique d'après la largeur du texte d'exemple (le code refait ce calcul avec ItemName.TextBounds.X)
+local TextService = game:GetService("TextService")
+local nameTextW = math.min(NAME_W, TextService:GetTextSize(sample and sample.name or "", 13, Enum.Font.GothamBlack, Vector2.new(1e4, 1e4)).X)
+local iconX = NAME_X + nameTextW + 3
+local BUY_X_LEFT = 182 - 3 -- bord gauche de BUY, contour de 3 compris
+local priceIcon = make("ImageLabel", "PriceIcon", banner, merge(px(iconX, 39.2, 10, 10), {
 	BackgroundTransparency = 1,
 	ScaleType = Enum.ScaleType.Fit,
 	Image = icons("UI_Icon_Reward_Cash") or "rbxassetid://122984746669099", -- les billets validés (liasse plate, motif « $ »)
 	Visible = not (PREVIEW_KIND == "Zone"),
 	ZIndex = 7,
 }))
-label("Price", banner, sample and sample.price or "", 108, 86, 82, 28, 7, Enum.TextXAlignment.Left, "#C8FF5A", "#48FF14").Visible = not (PREVIEW_KIND == "Zone")
+local price = label("Price", banner, sample and sample.price or "", iconX + 13, TEXT_CY - 8, 46, 16, 7, Enum.TextXAlignment.Left, "#C8FF5A", "#48FF14")
+price.Visible = not (PREVIEW_KIND == "Zone")
+local priceCap = price:FindFirstChildOfClass("UITextSizeConstraint")
+if priceCap then
+	priceCap.MinTextSize, priceCap.MaxTextSize = 11, 13
+end
+price.TextSize = 13
+assert(iconX + 13 + 46 <= BUY_X_LEFT, "ui018_bandeau_achat : la ligne nom + prix touche BUY.")
 
--- BuyButton et GoButton au même endroit, un seul visible (GoButton pour Kind = Zone)
-local buy = greenButton("BuyButton", "BUY", 192, 86, 118, 44, banner)
-local go = greenButton("GoButton", "GO", 192, 86, 118, 44, banner)
+-- BuyButton et GoButton au même endroit (120 × 44), un seul visible (GoButton pour Kind = Zone)
+-- v7.2 : BUY / GO = TextButton transparent de 44 de haut (zone de toucher, dépasse en invisible) qui contient le bouton vert validé Pill (80 × 26)
+local BUY_X, BUY_W, BUY_H = 182, 80, 26
+assert(BUY_X + BUY_W + 3 + 6 <= W, "ui018_bandeau_achat : BUY a moins de 6 px de marge à droite (contour de 3 compris).")
+assert(ROW_CY - BUY_H / 2 - 3 - 30.3 >= 6 and 76 - (ROW_CY + BUY_H / 2 + 3) >= 6, "ui018_bandeau_achat : BUY a moins de 6 px de marge en haut ou en bas.")
+assert(10 - 3 >= 6 and ROW_CY - TILE / 2 - 3 - 30.3 >= 6 and 76 - (ROW_CY + TILE / 2 + 3) >= 6, "ui018_bandeau_achat : la tuile a moins de 6 px de marge.")
+local function actionButton(name, text)
+	local holder = make("TextButton", name, banner, merge(px(BUY_X, ROW_CY - 22, BUY_W, 44), {
+		BackgroundTransparency = 1,
+		Text = "",
+		AutoButtonColor = false,
+		ZIndex = 7,
+	}))
+	make("UISizeConstraint", "MinHeight", holder, { MinSize = Vector2.new(0, 44) })
+	if STYLED then
+		greenButton("Pill", text, 0, (44 - BUY_H) / 2, BUY_W, BUY_H, holder, BUY_W, 44)
+	else
+		holder.Text = text
+		holder.BackgroundTransparency = 0.3
+	end
+	return holder
+end
+local buy = actionButton("BuyButton", "BUY")
+local go = actionButton("GoButton", "GO")
 buy.Visible = PREVIEW_KIND ~= "Zone"
 go.Visible = PREVIEW_KIND == "Zone"
 
--- CloseButton : en grise, un TextButton « X » ; habillé, la croix des récompenses ----------------------------------------
+-- CloseButton : en grise, un TextButton « X » ; habillé, la croix des récompenses, 44 px, DANS le ruban -------------------------
 local close
 if STYLED then
 	close = closeSrc:Clone()
 	close.Name = "CloseButton"
 	close.AnchorPoint = Vector2.new(0, 0)
-	close.Position = UDim2.fromScale(282 / W, -12 / H)
-	close.Size = UDim2.fromScale(46 / W, 46 / H)
+	close.Position = UDim2.fromScale((W - 3.3 - 17) / W, 4 / H) -- v7.3 : 17 px = 0,71 du ruban (la référence : 0,70), marge droite 0,0122 de la largeur (référence : 0,0122)
+	close.Size = UDim2.fromScale(17 / W, 17 / H)
 	local limit = close:FindFirstChildOfClass("UISizeConstraint") or Instance.new("UISizeConstraint")
-	limit.MinSize = Vector2.new(46, 46)
+	limit.MinSize = Vector2.new(17, 17) -- v7.3 : croix de 17 px ; zone de toucher à 44 px : voir la fiche (règle du 13/12)
 	limit.Parent = close
 	for _, d in close:GetDescendants() do
 		if d:IsA("GuiObject") then
@@ -429,96 +539,29 @@ if STYLED then
 	close.Visible = true
 	close.Parent = banner
 else
-	close = make("TextButton", "CloseButton", banner, merge(px(282, -12, 46, 46), {
+	close = make("TextButton", "CloseButton", banner, merge(px(W - 3.3 - 17, 4, 17, 17), {
 		Text = "X",
 		BackgroundColor3 = Color3.fromRGB(160, 160, 160),
 		ZIndex = 8,
 	}))
 end
 
--- Barre de temps : le code vide Fill (Size X de 1 à 0) en 6 s ; fine, coins droits, orange (demande de Clément)
-local bar = frameIn(px(10, 132, 300, 5), "TimerBar", banner, hex("#0A0F1E"), 6, 0)
+-- Barre de temps : le code vide Fill (Size X de 1 à 0) en 6 s ; 4 px, rail #30394E visible, bouts arrondis, à gauche de BUY (8 px d'écart)
+local bar = frameIn(px(46, 63.2, 124, 3), "TimerBar", banner, hex("#30394E"), 6, 0.5) -- v7.4 : sous le texte, x 46 à 170, le bas de la barre (y 66,2) = le bas de la tuile
 bar.ClipsDescendants = true
 local fill = make("Frame", "Fill", bar, {
 	Size = UDim2.fromScale(if PREVIEW_KIND then 0.62 else 1, 1),
-	BackgroundColor3 = if STYLED then hex("#FFB020") else Color3.fromRGB(200, 200, 200),
+	BackgroundColor3 = if STYLED then hex("#FFA51F") else Color3.fromRGB(200, 200, 200),
 	BackgroundTransparency = if STYLED then 0 else 0.3,
 	BorderSizePixel = 0,
 	ZIndex = 7,
 })
 if STYLED then
-	gradient(fill, "#FFC21A", "#FF8A1E")
-	make("UIStroke", "UIStroke", bar, { Color = Color3.new(0, 0, 0), Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, LineJoinMode = Enum.LineJoinMode.Miter })
+	make("UICorner", "UICorner", fill, { CornerRadius = UDim.new(0.5, 0) })
+	gradient(fill, "#FFC21A", "#FFA51F")
+	make("UIStroke", "UIStroke", bar, { Color = Color3.new(0, 0, 0), Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, LineJoinMode = Enum.LineJoinMode.Round })
 end
 
--- 2. Vitesse sur le tapis (un seul élément : remplace BB_TreadmillGoal) -------------------------------------------------
-local goalGui = make("ScreenGui", SCREEN_GOAL, StarterGui, {
-	ResetOnSpawn = false,
-	IgnoreGuiInset = false,
-	ScreenInsets = Enum.ScreenInsets.TopbarSafeInsets,
-	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-	DisplayOrder = 19, -- sous le bandeau : un bandeau affiché cache le Panel (règle de la liaison)
-})
-local panel = make("Frame", "Panel", goalGui, {
-	AnchorPoint = Vector2.new(0.5, 0),
-	Position = UDim2.new(0.5, 0, 0, 4),
-	Size = UDim2.fromScale(GOAL_W_FRACTION, 0),
-	BackgroundTransparency = 1,
-	BorderSizePixel = 0,
-	Visible = PREVIEW_GOAL,
-})
-make("UIAspectRatioConstraint", "UIAspectRatioConstraint", panel, { AspectRatio = GW / GH, AspectType = Enum.AspectType.FitWithinMaxSize, DominantAxis = Enum.DominantAxis.Width })
-make("UISizeConstraint", "UISizeConstraint", panel, { MinSize = Vector2.new(GMIN_W, GH), MaxSize = Vector2.new(GMAX_W, GMAX_W * GH / GW) })
+-- 2. (v7) Plus d'écran UI_TreadmillGoal : la vitesse du tapis est le billboard BB_TreadmillGoal (tools/clement/ui013_tapis_objectif.luau, L-778).
 
-local row = make("Frame", "SpeedRow", panel, merge(gpx(20, 0, 240, 36), { BackgroundTransparency = 1, ZIndex = 5 }))
-make("ImageLabel", "SpeedIcon", row, merge(pxIn(240, 36, 0, 1, 34, 34), {
-	BackgroundTransparency = 1,
-	ScaleType = Enum.ScaleType.Fit,
-	Image = icons("UI_Icon_Speed") or "",
-	ZIndex = 6,
-}))
-labelIn(pxIn(240, 36, 40, 0, 96, 36), "SpeedLabel", row, "Speed :", 6, Enum.TextXAlignment.Right)
-labelIn(pxIn(240, 36, 142, 0, 98, 36), "SpeedValue", row, PREVIEW_GOAL and "9.4K" or "", 6, Enum.TextXAlignment.Left, "#E6FF6A", "#52E41A")
-labelIn(gpx(0, 38, 280, 20), "NextLabel", panel, PREVIEW_GOAL and "NEXT : PIRATE PORT" or "", 6, Enum.TextXAlignment.Center)
-labelIn(gpx(0, 60, 280, 22), "Hint", panel, "", 6, Enum.TextXAlignment.Center).Visible = false
-
--- Barre : recette UI-022 (coins droits, piste bleu nuit #10152E, bord #05070F fin, lime en dégradé + reflet, texte centré)
-local gbar = make("Frame", "Bar", panel, merge(gpx(0, 60, 280, 22), {
-	BackgroundColor3 = if STYLED then hex("#10152E") else Color3.fromRGB(160, 160, 160),
-	BackgroundTransparency = if STYLED then 0.06 else 0.3,
-	BorderSizePixel = 0,
-	ClipsDescendants = true,
-	ZIndex = 5,
-}))
-local gfill = make("Frame", "Fill", gbar, {
-	Size = UDim2.fromScale(if PREVIEW_GOAL then 9.4 / 15 else 0, 1),
-	BackgroundColor3 = if STYLED then Color3.new(1, 1, 1) else Color3.fromRGB(200, 200, 200),
-	BackgroundTransparency = if STYLED then 0 else 0.3,
-	BorderSizePixel = 0,
-	ZIndex = 6,
-})
-if STYLED then
-	make("UIStroke", "UIStroke", gbar, { Color = hex("#05070F"), Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, LineJoinMode = Enum.LineJoinMode.Miter })
-	make("UIGradient", "UIGradient", gfill, {
-		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, hex("#C6FF4F")),
-			ColorSequenceKeypoint.new(0.5, hex("#7DE81A")),
-			ColorSequenceKeypoint.new(1, hex("#55C410")),
-		}),
-		Rotation = 90,
-	})
-	local gloss = make("Frame", "FillGloss", gfill, {
-		Size = UDim2.fromScale(1, 0.42),
-		BackgroundColor3 = Color3.new(1, 1, 1),
-		BackgroundTransparency = 0.78,
-		BorderSizePixel = 0,
-		ZIndex = 7,
-	})
-	gloss.Name = "FillGloss"
-end
-local barLabel = labelIn(UDim2.fromScale(0, 0), "BarLabel", gbar, PREVIEW_GOAL and "9.4K / 15K" or "", 8, Enum.TextXAlignment.Center)
-barLabel.AnchorPoint = Vector2.new(0.5, 0.5)
-barLabel.Position = UDim2.fromScale(0.5, 0.5)
-barLabel.Size = UDim2.fromScale(0.94, 0.78)
-
-print(`[UI-018 v3] {SCREEN_BANNER} et {SCREEN_GOAL} créés (phase {if STYLED then "habillée" else "grise"}, aperçu bandeau {tostring(PREVIEW_KIND)}, aperçu vitesse {tostring(PREVIEW_GOAL)}). Sauvegarde : MapBackups/{os.date("!%Y-%m-%d")}_UI_NextPurchase_avant et _UI_TreadmillGoal_avant (si l'écran existait).`)
+print(`[UI-018 v7] {SCREEN_BANNER} créé (phase {if STYLED then "habillée" else "grise"}, aperçu bandeau {tostring(PREVIEW_KIND)}). {SCREEN_GOAL} supprimé s'il existait (copie : MapBackups/{os.date("!%Y-%m-%d")}_UI_TreadmillGoal_avant). Sauvegarde du bandeau : MapBackups/{os.date("!%Y-%m-%d")}_UI_NextPurchase_avant.`)
