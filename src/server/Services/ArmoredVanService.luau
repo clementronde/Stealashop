@@ -68,6 +68,16 @@
 --   ArmoredVanService.V2Step(elapsed) -> (palier, zone)  a516 : palier en cours `elapsed` s après le départ (bancs)
 --   ArmoredVanService.V2BreakAt(perSecond) -> (palier?, s?)   a516 : casse d'un serveur à ce débit de dégâts (bancs)
 --   ArmoredVanService.V2Carry(progress) -> number        a533 : progression gardée au changement de palier (bancs)
+--   ArmoredVanService.ProgressText(progress) -> string   14/12 : texte du pourcentage de la jauge V2 (VanGaugeDecimals)
+--   ArmoredVanService.StepAttributes(step) -> (zone?, seuil?)   14/12 : attributs du palier (nil : VanTooWeak coupé)
+--   ArmoredVanService.RoutePoints(points, model) -> { Vector3 }  14/12 : trajet du fourgon (VanRouteEnd ; coupé : points)
+--
+--   8. Cantin 14/12 (Play DEV, map courte) : Features.VanRouteEnd / VanRouteEndDev : le trajet va jusqu'au mur de fin du
+--      couloir (NextZoneWall) au lieu de s'arrêter à l'arche de la zone 6 (son début), et part l'arrière du fourgon sur
+--      l'arche de la zone 1 (Shared/VanRoute) ; même TravelTime. Features.VanGaugeDecimals / …Dev : « 42.37 % » sur la
+--      jauge V2. Features.VanTooWeak / …Dev : attributs StepZone et StepThreshold du fourgon (zone et seuil du palier en
+--      cours, posés au départ et à chaque palier), lus par ArmoredVanController pour le message « TOO WEAK » du frappeur.
+--      Coupés : comme avant (aucun attribut de plus).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -195,6 +205,24 @@ local VanMotion: any = if (Features :: any).VanClientMotion == true or ((Feature
 -- se fera à l'heure (LeavesOnTime) ; le départ et ses règles ne changent pas. Coupé : annonce à chaque départ, comme avant.
 local SPAWN_FIX: boolean = (Features :: any).ArmoredVanSpawnFix == true or ((Features :: any).ArmoredVanSpawnFixDev == true and IS_DEV)
 local SOON_MARGIN = 2 -- s : écart entre os.time (horaire), l'heure serveur et le pas de TICK s
+-- Cantin 14/12 : interrupteurs lus à chaque usage (surcharges sans republier : Features est la table vivante en jeu).
+local function featureOn(name: string): boolean
+	local features = Features :: any
+	return features[name] == true or (features[name .. "Dev"] == true and IS_DEV)
+end
+-- Cantin 14/12 (VanRouteEnd) : bouts du trajet (Shared/VanRoute) et nom du mur de fin (Config/NextZone.WallName),
+-- protégés (absents d'un faux arbre de banc : trajet d'avant).
+local VanRoute: any = optional(function(): any
+	return require(Shared:FindFirstChild("VanRoute") :: any) :: any
+end)
+local END_WALL: string? = (function(): string?
+	local config = optional(function(): any
+		return require(Shared.Config:FindFirstChild("NextZone") :: any) :: any
+	end)
+	return if config ~= nil and type(config.WallName) == "string" then config.WallName else nil
+end)()
+local STEP_ZONE_ATTRIBUTE = "StepZone" -- Cantin 14/12 (VanTooWeak) : zone du palier en cours
+local STEP_THRESHOLD_ATTRIBUTE = "StepThreshold" -- Cantin 14/12 (VanTooWeak) : seuil du palier en cours
 
 local ArmoredVanService = {}
 ArmoredVanService.Priority = 135 -- V0 : après NightCycleService (120) et TruckEventService (130)
@@ -654,6 +682,15 @@ local function attachBar(model: Model, maxHP: number)
 	model:GetAttributeChangedSignal(HP_ATTRIBUTE):Connect(refresh)
 end
 
+-- Cantin 14/12 (Features.VanGaugeDecimals / …Dev, lu à chaque coup) : « 42.37 % », deux décimales arrondies vers le bas
+-- (jamais « 100.00 % » avant la casse) ; coupé : « 42 % », comme avant.
+function ArmoredVanService.ProgressText(progress: number): string
+	if featureOn("VanGaugeDecimals") then
+		return string.format(V2CFG.ProgressDecimals, math.floor(progress * 10000 + 1e-6) / 100)
+	end
+	return `{math.floor(progress * 100)} %`
+end
+
 -- a516 (V2) : jauge en 6 paliers au-dessus du fourgon, copie de BB_VanGauge de Clément (Assets/UI) ou repli construit ici
 -- (Title, Steps/Step_n avec Current et Done, Bar/Fill, ProgressText ; Config/ArmoredVan.V2). Renvoie la fonction qui la
 -- remplit (palier en cours, part du seuil atteinte), appelée par le serveur (répliquée).
@@ -758,7 +795,7 @@ local function attachGauge(model: Model, current: Van): () -> ()
 			fill.Size = UDim2.fromScale(progress, fill.Size.Y.Scale)
 		end
 		if text and text:IsA("TextLabel") then
-			text.Text = `{math.floor(progress * 100)} %`
+			text.Text = ArmoredVanService.ProgressText(progress)
 		end
 		for index, mark in marks do
 			if mark.Current and mark.Current:IsA("GuiObject") then
@@ -810,6 +847,25 @@ end
 -- appelé seulement après un coup).
 local checkV2: (current: Van) -> ()
 
+-- Cantin 14/12 (Features.VanTooWeak / …Dev) : zone et seuil du palier en cours, en attributs du fourgon (au départ et à
+-- chaque palier ; lus par le client du frappeur pour le message « TOO WEAK »). Coupé : rien n'est posé.
+function ArmoredVanService.StepAttributes(step: number): (number?, number?)
+	local zone = V2CFG.StepZones[step]
+	if zone == nil or not featureOn("VanTooWeak") then
+		return nil, nil
+	end
+	return zone, ArmoredVanService.V2Threshold(zone)
+end
+
+local function publishStep(current: Van)
+	local zone, threshold = ArmoredVanService.StepAttributes(current.Step)
+	if zone == nil then
+		return
+	end
+	current.Model:SetAttribute(STEP_ZONE_ATTRIBUTE, zone)
+	current.Model:SetAttribute(STEP_THRESHOLD_ATTRIBUTE, threshold)
+end
+
 -- a533 (Cantin, 28/11) : passe au palier du moment ; à un nouveau palier, la progression est gardée (V2Carry, toujours
 -- < 1 : aucune casse ici). Vrai si le palier a changé.
 local function advanceV2(current: Van): boolean
@@ -820,7 +876,45 @@ local function advanceV2(current: Van): boolean
 	end
 	current.Step = step
 	current.Progress = ArmoredVanService.V2Carry(current.Progress)
+	publishStep(current)
 	return true
+end
+
+-- Cantin 14/12 (VanRouteEnd) : positions des murs de fin du couloir (NextZoneWall, cherchés par leur nom dans
+-- Workspace/Map, hors des dossiers de travail).
+local function endWalls(): { Vector3 }
+	local walls: { Vector3 } = {}
+	if END_WALL == nil then
+		return walls
+	end
+	local root = Workspace:FindFirstChild("Map") or Workspace
+	for _, descendant in root:GetDescendants() do
+		if descendant.Name == END_WALL and descendant:IsA("PVInstance") and inMap(descendant) then
+			table.insert(walls, (descendant :: PVInstance):GetPivot().Position)
+		end
+	end
+	return walls
+end
+
+-- Cantin 14/12 (VanRouteEnd) : trajet prolongé jusqu'au mur de fin (Shared/VanRoute), d'après la boîte du modèle (pivot
+-- en bas au centre, avant vers −Z) : `rear` = de pivot à l'arrière, `front` = de pivot à l'avant. Coupé : `points`.
+function ArmoredVanService.RoutePoints(points: { Vector3 }, model: Model): { Vector3 }
+	if VanRoute == nil or not featureOn(VanRoute.Switch) then
+		return points
+	end
+	local boxFrame, size = model:GetBoundingBox()
+	local centerZ = model:GetPivot():PointToObjectSpace(boxFrame.Position).Z
+	local rear = centerZ + size.Z / 2
+	local front = size.Z / 2 - centerZ
+	local ok, result, extended = pcall(VanRoute.Ends, points, endWalls(), rear, front, ArmoredVan.RouteEndMargin)
+	if not ok or type(result) ~= "table" then
+		warnOnce("route", `trajet jusqu'au mur de fin : {tostring(result)} ; trajet d'arche à arche`)
+		return points
+	end
+	if not extended then
+		warnOnce("routeEnd", `aucun mur {tostring(END_WALL)} devant la dernière arche : le fourgon s'arrête à l'arche`)
+	end
+	return result
 end
 
 local function spawnVan(): boolean
@@ -837,6 +931,7 @@ local function spawnVan(): boolean
 		return false
 	end
 	prepare(model)
+	points = ArmoredVanService.RoutePoints(points, model) -- Cantin 14/12 (VanRouteEnd) ; coupé : inchangé
 	local damages: { number } = {}
 	for _, player in Players:GetPlayers() do
 		local ok, damage = pcall(ToolService.GetHitDamage, player)
@@ -919,6 +1014,7 @@ local function spawnVan(): boolean
 		local refresh = attachGauge(model, current)
 		current.Refresh = refresh
 		refresh()
+		publishStep(current) -- Cantin 14/12 (VanTooWeak)
 	else
 		attachBar(model, maxHP)
 	end

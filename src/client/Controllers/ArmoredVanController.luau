@@ -28,10 +28,18 @@
 --
 --   - Décompte (Cantin 14/12, Features.VanCountdown / …Dev ; Shared/VanCountdown) : le Timer de la jauge « NEXT ZONE IN 14s »
 --     descend chaque seconde d'après EndsAt ; coupé : le texte fixe de Clément.
+--   - Coup trop faible (Cantin 14/12, Features.VanTooWeak / …Dev, lu à chaque coup ; Config/ArmoredVan.V2.TooWeak) : chez
+--     le frappeur seulement, un coup validé par le serveur (WindowHit, déjà reçu : aucun remote de plus) qui ajoute moins
+--     de MaxShare de la progression du palier (dégâts / attribut StepThreshold du fourgon, posé par le serveur) montre
+--     au-dessus de la jauge, en rouge, « TOO WEAK FOR ZONE 6! EASIER IN 14s » (zone = attribut StepZone ; secondes =
+--     Shared/VanCountdown, réécrites chaque seconde) pendant ShowSeconds s, au plus une fois toutes les EverySeconds s.
+--     Billboard créé ici (PlayerGui, taille en studs, UIAspectRatioConstraint), jamais dans le modèle ni la jauge de
+--     Clément. Coupé (ou attributs absents) : rien.
 --
 -- Coupé par Config/Features.ArmoredVan = false. API : aucune.
 
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -109,10 +117,31 @@ local REST_SPEED = 4
 local SOUND_MAX_LIFETIME = 10
 -- Billboard (Cantin 06/12) : la taille tenue au plancher ou au plafond n'est réécrite que si elle bouge de plus de 1 %.
 local BAR_FACTOR_STEP = 0.01
+-- Coup trop faible (Cantin 14/12) : attributs posés par ArmoredVanService (StepZone, StepThreshold) et WindowService
+-- (WindowId) ; le billboard du message ; sa hauteur n'est réécrite que si elle bouge de plus de LIFT_STEP studs.
+local TOO_WEAK_SWITCH = "VanTooWeak"
+local STEP_ZONE_ATTRIBUTE = "StepZone"
+local STEP_THRESHOLD_ATTRIBUTE = "StepThreshold"
+local WINDOW_ID_ATTRIBUTE = "WindowId"
+local HEALTH_BAR_POINT = "HealthBarPoint"
+local TOO_WEAK_NAME = "VanTooWeak"
+local LIFT_STEP = 0.05
+
+-- Message « TOO WEAK » affiché (un seul à la fois).
+type Weak = {
+	Gui: BillboardGui,
+	Label: TextLabel,
+	Watch: Watch,
+	Zone: number,
+	Until: number, -- os.clock() local de sa fin
+	Lift: number,
+}
 
 local ArmoredVanController = {}
 
 local watches: { [Model]: Watch } = {}
+local weak: Weak? = nil
+local weakShownAt = -math.huge
 local blasts: { Blast } = {}
 local random = Random.new()
 local blinkSide = -1
@@ -327,6 +356,131 @@ local function updateCountdown(watch: Watch)
 				bar.TimerText = text
 			end
 		end
+	end
+end
+
+-- Coup trop faible (Cantin 14/12, Features.VanTooWeak / …Dev) ---------------------------------------------------------
+
+-- Texte du message : zone du palier, secondes du décompte de la jauge (Shared/VanCountdown, même calcul) ; nil sans EndsAt.
+local function weakText(watch: Watch, zone: number): string?
+	local endsAt = watch.Model:GetAttribute(ENDS_AT_ATTRIBUTE)
+	if type(endsAt) ~= "number" then
+		return nil
+	end
+	local v2 = (ArmoredVan :: any).V2
+	local spec = v2.TooWeak
+	local texts = { Next = string.format(spec.Text, zone), Last = string.format(spec.LastText, zone) }
+	return VanCountdown.Text(endsAt - Workspace:GetServerTimeNow(), ArmoredVan.TravelTime, v2.StepTime, #v2.StepZones, texts)
+end
+
+-- Hauteur du message au-dessus de son point : juste au-dessus de la jauge (son décalage et sa hauteur en studs, réglée
+-- par VanBillboard), sinon au-dessus du point.
+local function weakLift(watch: Watch): number
+	local spec = (ArmoredVan :: any).V2.TooWeak
+	local top = 0
+	for _, bar in watch.Bars do
+		local gui = bar.Gui
+		top = math.max(top, gui.StudsOffset.Y + gui.StudsOffsetWorldSpace.Y + gui.Size.Y.Scale / 2)
+	end
+	return top + spec.Gap + spec.Size.Y / 2
+end
+
+local function hideWeak()
+	local current = weak
+	weak = nil
+	if current then
+		current.Gui:Destroy()
+	end
+end
+
+local function showWeak(watch: Watch, zone: number, untilAt: number)
+	local spec = (ArmoredVan :: any).V2.TooWeak
+	local text = weakText(watch, zone)
+	local player = Players.LocalPlayer
+	local playerGui = if player then player:FindFirstChildOfClass("PlayerGui") else nil
+	local point = watch.Model:FindFirstChild(HEALTH_BAR_POINT, true)
+	local adornee: Instance? = if point and point:IsA("Attachment") then point else watch.Model.PrimaryPart
+	if text == nil or playerGui == nil or adornee == nil then
+		return
+	end
+	local lift = weakLift(watch)
+	local gui = Instance.new("BillboardGui")
+	gui.Name = TOO_WEAK_NAME
+	gui.Size = UDim2.fromScale(spec.Size.X, spec.Size.Y)
+	gui.AlwaysOnTop = true
+	gui.LightInfluence = 0
+	gui.ResetOnSpawn = false
+	gui.Adornee = adornee
+	gui.StudsOffsetWorldSpace = Vector3.new(0, lift, 0)
+	local label = Instance.new("TextLabel")
+	label.Name = "Message"
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.TextColor3 = Color3.fromRGB(spec.Color[1], spec.Color[2], spec.Color[3])
+	label.TextStrokeColor3 = Color3.new(0, 0, 0)
+	label.TextStrokeTransparency = 0
+	label.Text = text
+	local ratio = Instance.new("UIAspectRatioConstraint")
+	ratio.AspectRatio = spec.Size.X / spec.Size.Y
+	ratio.Parent = label
+	label.Parent = gui
+	gui.Parent = playerGui
+	weak = { Gui = gui, Label = label, Watch = watch, Zone = zone, Until = untilAt, Lift = lift }
+end
+
+-- Coup validé par le serveur (WindowHit) : rien si ce n'est pas le coup de ce joueur sur un fourgon suivi.
+local function onWindowHit(windowId: string, hitter: Player?, damage: number?)
+	if hitter == nil or hitter ~= Players.LocalPlayer or type(damage) ~= "number" or damage ~= damage or damage <= 0 then
+		return
+	end
+	if not LiveFeatures.On(TOO_WEAK_SWITCH) then
+		return
+	end
+	local spec = (ArmoredVan :: any).V2.TooWeak
+	for model, watch in watches do
+		if watch.Exploded or model:GetAttribute(WINDOW_ID_ATTRIBUTE) ~= windowId then
+			continue
+		end
+		local threshold = model:GetAttribute(STEP_THRESHOLD_ATTRIBUTE)
+		local zone = model:GetAttribute(STEP_ZONE_ATTRIBUTE)
+		if type(threshold) ~= "number" or threshold <= 0 or type(zone) ~= "number" then
+			return
+		end
+		if damage / threshold >= spec.MaxShare then
+			return
+		end
+		local now = os.clock()
+		if weak ~= nil or now - weakShownAt < spec.EverySeconds then
+			return
+		end
+		weakShownAt = now
+		showWeak(watch, zone, now + spec.ShowSeconds)
+		return
+	end
+end
+
+-- Chaque image, tant que le message est là : retiré à la fin, à la casse ou au départ du fourgon ; texte réécrit quand
+-- la seconde change ; hauteur suivie (la jauge change de taille avec la distance).
+local function updateWeak()
+	local current = weak
+	if current == nil then
+		return
+	end
+	local watch = current.Watch
+	if os.clock() >= current.Until or watch.Exploded or watches[watch.Model] ~= watch or not LiveFeatures.On(TOO_WEAK_SWITCH) then
+		hideWeak()
+		return
+	end
+	local text = weakText(watch, current.Zone)
+	if text and current.Label.Text ~= text then
+		current.Label.Text = text
+	end
+	local lift = weakLift(watch)
+	if math.abs(lift - current.Lift) > LIFT_STEP then
+		current.Lift = lift
+		current.Gui.StudsOffsetWorldSpace = Vector3.new(0, lift, 0)
 	end
 end
 
@@ -545,6 +699,9 @@ local function onFrame(dt: number)
 			updateCountdown(watch)
 		end
 	end
+	if weak ~= nil then
+		updateWeak() -- Cantin 14/12 (VanTooWeak)
+	end
 	for index = #blasts, 1, -1 do
 		if not stepBlast(blasts[index], dt) then
 			table.remove(blasts, index)
@@ -562,6 +719,19 @@ function ArmoredVanController.Start()
 	CollectionService:GetInstanceAddedSignal(TAG):Connect(track)
 	CollectionService:GetInstanceRemovedSignal(TAG):Connect(untrack)
 	RunService.RenderStepped:Connect(onFrame)
+	-- Cantin 14/12 (VanTooWeak) : écho des coups validés (WindowHit, déjà envoyé au frappeur), protégé (absent : rien).
+	local okNet, Net = pcall(function(): any
+		return require(Shared:WaitForChild("Net"):WaitForChild("Net")) :: any
+	end)
+	local client = if okNet and type(Net) == "table" then (Net :: any).Client else nil
+	if type(client) == "table" and client.WindowHit ~= nil then
+		client.WindowHit:Connect(function(windowId: string, _point: Vector3, hitter: Player?, damage: number?)
+			local ok, err = pcall(onWindowHit, windowId, hitter, damage)
+			if not ok then
+				warn(`[ArmoredVanController] coup trop faible : {err}`)
+			end
+		end)
+	end
 end
 
 return ArmoredVanController
