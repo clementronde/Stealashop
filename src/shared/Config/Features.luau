@@ -3009,6 +3009,12 @@ local Features = {
 	FeedbackKind = false,
 	-- L-858 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	FeedbackKindDev = true,
+	-- L-851 (Clément 13/12, UI-016 v4 validée) : chaque boost (admin abuse, événement live, chance du serveur) = un ruban sans
+	-- fond de 10 s en haut, puis une pastille (icône + ×N) en bas à droite avec sa bulle (EventPillsController) ; le carré
+	-- « SPEED WEEKEND » et la bannière de Clément ne montrent plus que le fourgon. Éteint = la bannière d'aujourd'hui.
+	EventPillsV4 = false,
+	-- L-851 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	EventPillsV4Dev = true,
 }
 
 export type Features = typeof(Features)
