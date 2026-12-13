@@ -15,7 +15,7 @@ Le code, les modèles et l'UI sont toujours dans le jeu : rien n'est à refaire.
 **Vue d'ensemble** :
 - **Fonctions** : 9 ensembles, rangés par thème (section 1).
 - **Outils de développement** : 2, éteints eux aussi (section 2).
-- **Idées en attente** : 6, jamais codées (section 3).
+- **Idées en attente** : 7, jamais codées (section 3).
 
 À tenir à jour : ajouter une ligne dès que Cantin retire quelque chose, retirer la ligne quand c'est remis en jeu.
 
@@ -42,6 +42,8 @@ Le code, les modèles et l'UI sont toujours dans le jeu : rien n'est à refaire.
 | Tuto sauté dans Studio | Pas de tuto au Play de Studio | `TutorialSkipInStudio` | Éteint : un Play de Studio a le tuto comme en PROD |
 
 ## 3. Idées et demandes en attente (pas encore codées)
+
+- **Mode lent dans le HUD** (L-899, Clément 13/12 soir, « à faire après cette mise à jour ») : un bouton bascule qui fait marcher le joueur à la vitesse de la zone sûre (au lieu de sa vitesse entraînée), un second appui rend la vitesse normale ; bouton et icône par Clément quand on le lance ; côté code : la bascule, la vitesse lue dans `Config`, et une proposition pour le couloir (gardé ou coupé pendant une fuite).
 
 - **Dézoom qui suit la taille de l'objet** (Cantin, 14/12 : « note pour une prochaine mise à jour : il faut qu'on puisse dézoomer encore plus, et plus l'item est gros, avec le poids, plus […] elle suive la grosseur de l'item ; il est tellement petit qu'on voit pas ce que c'est ; il faut que ça suive le poids proportionnellement ») : la distance de dézoom maximale de la caméra (et ce qui doit rester lisible avec un objet énorme) grandit avec la taille de l'objet tenu ou porté, donc avec son poids (`Config/Weight`, courbe de taille). Précision de Cantin (14/12) : ce qui est trop petit, c'est **toute l'UI de l'objet** (nom, poids, revenu, rareté au-dessus d'un objet énorme) : elle doit grandir proportionnellement à la taille de l'objet (son poids).
 
