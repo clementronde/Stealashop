@@ -138,6 +138,7 @@ local Dev: { [string]: number } = {
 	-- Boosts du HUD (Config/Boosts) ; a319 : SpeedBoost retiré (devenu le gamepass DoubleSpeed ; le produit SpeedBoost n'a
 	-- jamais été créé)
 	SleepGuards = 3744353533, -- 13/12 : créé au nom du groupe (DEV, en vente), 79 R$ ; PROD dans Config/Boosts
+	Invisible = 0, -- L-832 : pas encore créé (au nom du groupe, 79 R$) ; 0 = Ready faux, rien vendu ; PROD dans Config/Boosts
 	-- L-440 (Features.CosmeticRobuxBuy ; Config/Monetization.ItemRobux) : un produit développeur par arme et par trail,
 	-- clé Weapon<Id de Config/Tools> ou Trail<Id de Config/Cosmetics> (L-687 : pas les 7 premiers rangs de chaque
 	-- famille, jamais vendus en Robux). Pas encore créés (au nom du groupe) : « Soon ».

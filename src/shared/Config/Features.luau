@@ -2952,6 +2952,15 @@ local Features = {
 	BubbleNoneDuringBoost = false,
 	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	BubbleNoneDuringBoostDev = true,
+	-- L-832 (décision de Cantin, 13/12) : boost Robux « Invisible » (Config/Boosts, clé Invisible, bouton InvisibleButton du
+	-- couloir ; gardé en plus de Sleeping Guards). À l'achat, le joueur est invisible pour les autres joueurs 120 s (avatar,
+	-- nom et titre cachés chez eux, InvisibleController) ; visible tant qu'il tient un objet ; le contour rouge d'attaquant le
+	-- montre ; les vigiles le voient toujours ; sans recharge, un rachat remet les 120 s (InvisibleService,
+	-- MonetizationService.Invisible). Lu au chargement de Config/Boosts (pris au prochain serveur) ; vendu seulement avec un
+	-- produit créé (Id ≠ 0). Éteint en PROD (décision C2) ; false = rien, comme avant (aucun bouton, aucun effet, reçu refusé).
+	InvisibleBoost = false,
+	-- L-832 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	InvisibleBoostDev = true,
 }
 
 export type Features = typeof(Features)
