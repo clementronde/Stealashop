@@ -200,6 +200,29 @@
 -- la clé à molette) suit le prix compensé de l'arme (Tutorial.ToolGift + le prix de l'aura de son kit) et son indice
 -- devient ToolGiftMerged. Plus de tâche « Buy an Aura » (Shared/TutorialTasks).
 --
+-- Tuto v4 (Cantin 14/12 : « tu fais tout ce qu'il te dit » ; document docs/claude/notes/2026-12-14_tuto-retour-autre-ia.md ;
+-- Features.TutorialV4, TutorialV4Dev dans le jeu DEV, relu à chaque contrôle ; Config/Tutorial.V4). Éteint : tout ce qui
+-- précède, intact. Allumé, mêmes étapes, mêmes transitions et mêmes événements ; seuls indices et cibles changent (v4Guidance) :
+--   - étapes 1 et 2 : le magasin visé reste celui choisi tant qu'il est attaquable (vitrine intacte, ou ouvert et où il peut
+--     encore entrer) ; sinon le premier attaquable de la zone 1 (la Supérette d'abord) ; aucun : WaitWindow, sans flèche (jamais
+--     une porte condamnée). Le passage à l'étape 3 exige aussi que l'entrée lui soit permise (règle de TutorialStoreClosedSkip) ;
+--   - étape 3 : SneakIn vise la brèche (V4.BreachDepth studs derrière la vitre) ; entrée fermée pour lui : FindOpenStore (un autre
+--     magasin de la zone 1 attaquable) ou WaitWindow ; GuardLight sans flèche ; le colis visé reste le même tant qu'il est fermé ;
+--   - étape 4, objet sur la tête : la sortie du magasin (dedans), puis la ligne SAFE (point d'apparition du tuto), puis sa
+--     boutique ; étapes 5 et 7 : objet porté → sa boutique ; plus aucun objet → StealAgain (vitrine de la zone 1 ; l'objet
+--     garanti ne l'est plus après l'étape 3 : jamais de double cadeau) ; antivol : have = secondes restantes, need = sa durée ;
+--   - coup accepté par WindowService (OnHit) aux étapes 1 à 3 : attribut TutorialHitAt du Player (heure du serveur), lu par le
+--     client pour « KEEP HITTING THE GLASS » et l'aide graduée ;
+--   - Features.TutorialTrain5 : étape 6 en V4.TrainDuration (5) s ; Features.TutorialBatLater (avec v4) : fin BreakFaster
+--     (V4.OutroFirst s) puis StealAnother (flèche vers une vitrine de la zone 1), sans TutorialOutro (la batte arrive à la fin,
+--     TutorialSafe), attribut TutorialBatTip du Player posé à la fin (explication au premier équipement, client) ;
+--   - Features.TutorialSpawnSafe : PlotService.GetSpawnOverride remplacé (étapes 1 à 3, rien de sécurisé ni d'exposé : côté sûr
+--     de l'arche de la zone 1, tourné vers la vitrine visée, poings en main par ToolService.HoldTool).
+-- Mesures (agent B, server/Services/TutorialTelemetry, chargé s'il est là : sinon rien) : Action ControlTaken, HitTried,
+-- HitAccepted (variante = la vitre), OwnBreak, AssistedEntry, SafeReached, Placed, Displayed, TreadmillEnter, TreadmillLeave,
+-- Collected, Bought, SecondSteal ; Delay SafeToPlace, UnlockToDisplay, TreadmillTime, TrainToBuy. Envoyées allumé ou éteint
+-- (comparaison avant / après), variante « V4 » ou « V3 » sauf HitAccepted.
+--
 -- Funnel d'onboarding (14.2) : AnalyticsService:LogOnboardingFunnelStepEvent(player, n, nom), dans
 -- un pcall (refusé en Studio et côté client : la sortie de Studio l'écrit). Pour les nouveaux joueurs
 -- seulement : un profil qui a commencé le tuto (Step ≥ 1), fini ou passé compris ; jamais un ancien
@@ -346,6 +369,19 @@ type Session = {
 	forced: boolean,
 	-- Tuto v3 : os.clock() jusqu'où l'indice GuardLight reste affiché (étape 3, lampe d'un vigile).
 	litUntil: number,
+	-- Tuto v4 (Cantin 14/12) : vitrine cassée par lui (OwnBreak / AssistedEntry), colis visé gardé, début du message de fin, et
+	-- les instants des mesures (os.clock) : rangement, déverrouillage, entrée à l'étape 7, montée sur le tapis.
+	ownBreak: string?,
+	boxModel: Model?,
+	outroStart: number,
+	storedAt: number?,
+	unlockedAt: number?,
+	displayed: boolean,
+	treadmillSince: number?,
+	toolAt: number?,
+	-- Journal des jalons (un signal par jalon, section 03 du document V2) et coups résumés par motif (tentés, acceptés, refus).
+	milestones: { [string]: boolean },
+	hits: { [string]: number },
 }
 
 local IS_STUDIO = RunService:IsStudio()
@@ -368,6 +404,86 @@ end
 local OUTRO_ATTRIBUTE = "TutorialOutro"
 local function outroHint(): string
 	return if auditOn("TutorialBatOutro") then "BatOutro" else "ProtectShop"
+end
+
+-- Tuto v4 (Cantin 14/12, voir l'en-tête) : interrupteurs relus à chaque appel.
+local function v4(): boolean
+	return auditOn("TutorialV4")
+end
+local function batLater(): boolean
+	return v4() and auditOn("TutorialBatLater")
+end
+local function trainDuration(): number
+	return if auditOn("TutorialTrain5") then Tutorial.V4.TrainDuration else Tutorial.TrainDuration
+end
+local HIT_AT_ATTRIBUTE = "TutorialHitAt" -- v4 : heure du serveur du dernier coup accepté (étapes 1 à 3)
+local BAT_TIP_ATTRIBUTE = "TutorialBatTip" -- v4 (TutorialBatLater) : explication de la batte à son premier équipement
+
+-- Mesures de l'agent B (server/Services/TutorialTelemetry) : chargé au premier appel s'il est là, protégé ; absent : rien.
+local telemetryModule: any = nil
+local function telemetry(): any
+	if telemetryModule == nil then
+		telemetryModule = false
+		local module = script.Parent:FindFirstChild("TutorialTelemetry")
+		if module and module:IsA("ModuleScript") then
+			local ok, result = pcall(require, module :: any)
+			if ok and type(result) == "table" then
+				telemetryModule = result
+			end
+		end
+	end
+	return if telemetryModule == false then nil else telemetryModule
+end
+local function variant(): string
+	return if v4() then "V4" else "V3"
+end
+local function tAction(player: Player, action: string, label: string?)
+	local api = telemetry()
+	if api and type(api.Action) == "function" then
+		pcall(api.Action, player, action, label or variant())
+	end
+end
+local function tDelay(player: Player, action: string, seconds: number)
+	local api = telemetry()
+	if api and type(api.Delay) == "function" and seconds == seconds and seconds >= 0 then
+		pcall(api.Delay, player, action, seconds)
+	end
+end
+
+-- Cantin 14/12 (document V2, section 03 : « un seul signal par jalon et résumer les refus par motif ») : une ligne
+-- « [TutoV4] » par jalon et par joueur, dans la sortie du serveur (Studio, et jeu DEV tuto v4 allumé : console F9), avec le
+-- temps depuis le début du tuto et le résumé des coups. Jamais en PROD (IsDev faux), jamais tuto v4 éteint hors Studio.
+local function traceOn(): boolean
+	return IS_STUDIO or (IS_DEV and v4())
+end
+
+-- Résumé des coups du tuto (tentés, acceptés, refus par motif), pour le journal des jalons.
+local function hitSummary(session: Session): string
+	local hits = session.hits
+	local parts = { `{hits.Tried or 0} tenté(s), {hits.Accepted or 0} accepté(s)` }
+	local reasons: { string } = {}
+	for reason, count in hits do
+		if reason ~= "Tried" and reason ~= "Accepted" then
+			table.insert(reasons, `{reason} {count}`)
+		end
+	end
+	table.sort(reasons)
+	if #reasons > 0 then
+		table.insert(parts, "refus : " .. table.concat(reasons, ", "))
+	end
+	return table.concat(parts, " ; ")
+end
+
+-- Un jalon, une seule fois par session (voir traceOn).
+local function milestone(session: Session, name: string, detail: string?)
+	if session.milestones[name] then
+		return
+	end
+	session.milestones[name] = true
+	if traceOn() then
+		local at = math.floor((os.clock() - session.startedAt) * 10) / 10
+		print(`[TutoV4] {session.player.Name} : jalon {name} à {at} s, étape {session.step}{if detail then " (" .. detail .. ")" else ""}`)
+	end
 end
 
 -- Étapes (Config/Tutorial.Steps, même ordre).
@@ -460,6 +576,8 @@ function TutorialService.OnStepChanged(_player: Player, _step: number, _outcome:
 TutorialService._Skipping = false
 
 local sessions: { [Player]: Session } = {}
+-- Cantin 14/12 (mesures) : os.clock() de la fin du tuto dans cette session, jusqu'au premier objet rapporté (SecondSteal).
+local afterTutorial: { [Player]: number } = {}
 -- Étapes du funnel déjà envoyées (ou franchies d'après le profil), par nouveau joueur.
 local funnels: { [Player]: { [number]: boolean } } = {}
 local funnelWarned = false
@@ -676,7 +794,7 @@ local function openStoreNear(position: Vector3?, player: Player): string?
 	end
 	local best: string? = nil
 	local bestDistance = math.huge
-	local skipClosed = auditOn("TutorialStoreClosedSkip")
+	local skipClosed = auditOn("TutorialStoreClosedSkip") or v4() -- tuto v4 : jamais une entrée fermée pour lui (décision 7)
 	for _, store in tutorialStores() do
 		local id = StoreHeistService.GetStoreId(store)
 		if id and StoreHeistService.IsOpen(id) then
@@ -1296,8 +1414,203 @@ local function setStep(session: Session, data: Data, step: number, why: string)
 	if previous == STEP_BOT_CHASE and step == STEP_BOT_HOME then
 		logFunnel(session.player, FUNNEL_BOT_ESCAPE)
 	end
+	-- Cantin 14/12 (mesures, agent B) : entrée par sa propre casse ou par une vitrine ouverte par un autre ; achat de l'arme.
+	if step == STEP_GRAB and previous <= STEP_HIT then
+		local own = session.ownBreak ~= nil and session.ownBreak == session.storeId
+		tAction(session.player, if own then "OwnBreak" else "AssistedEntry")
+		milestone(session, if own then "OwnBreak" else "AssistedEntry", hitSummary(session))
+	elseif step == STEP_PLACE and previous == STEP_GRAB then
+		milestone(session, "Carry")
+	elseif step == STEP_TOOL then
+		milestone(session, "TrainDone")
+	end
+	if step == STEP_TOOL then
+		session.toolAt = os.clock()
+	elseif previous == STEP_TOOL and rank(step) > STEP_TOOL then
+		tAction(session.player, "Bought")
+		milestone(session, "Bought")
+		local since = session.toolAt
+		if since then
+			tDelay(session.player, "TrainToBuy", os.clock() - since)
+		end
+	end
 	log(`{session.player.Name} : étape {previous} → {step} ({why})`)
 	pcall(TutorialService.OnStepChanged, session.player, step, if TutorialService._Skipping then "Skip" elseif rank(step) > rank(previous) then "Forward" else "Back") -- L-811
+end
+
+------------------------------------------------------------------------------
+-- Tuto v4 (Cantin 14/12 ; voir l'en-tête) : indices et cibles calculés depuis l'état réel
+------------------------------------------------------------------------------
+
+-- Point au sol devant la vitre d'un magasin (centre de Window), et la direction vers l'intérieur (vers Bounds).
+local function windowPoint(store: Model): Vector3?
+	return positionOf(Find.path(store, WINDOW)) or store:GetPivot().Position
+end
+
+local function inward(store: Model): (Vector3?, Vector3?, number)
+	local window = Find.path(store, WINDOW)
+	local cframe, size = boxOf(window)
+	if cframe == nil or size == nil then
+		return nil, nil, 0
+	end
+	local center = positionOf(Find.path(store, BOUNDS)) or store:GetPivot().Position
+	local flat = Vector3.new(center.X - cframe.Position.X, 0, center.Z - cframe.Position.Z)
+	if flat.Magnitude < 1e-3 then
+		return cframe.Position, nil, size.Y
+	end
+	return cframe.Position, flat.Unit, size.Y
+end
+
+-- Décision 8 : la brèche, V4.BreachDepth studs derrière la vitre, au pied de la vitre (dans le magasin) ; side = -1 : devant.
+local function breachPoint(store: Model, side: number?): Vector3?
+	local at, direction, height = inward(store)
+	if at == nil then
+		return windowPoint(store)
+	end
+	local floor = Vector3.new(at.X, at.Y - height / 2, at.Z)
+	if direction == nil then
+		return floor
+	end
+	return floor + direction * Tutorial.V4.BreachDepth * (side or 1)
+end
+
+-- Il peut encore entrer dans ce magasin ouvert (règle de StoreHeistService : après le chrono, avec StoreNoLateEntry, plus
+-- personne de nouveau n'entre).
+local function enterable(store: Model, id: string, player: Player): boolean
+	if not StoreHeistService.NoLateEntry() then
+		return true
+	end
+	local endsAt = store:GetAttribute("HeistEndsAt")
+	return not (type(endsAt) == "number" and Workspace:GetServerTimeNow() > endsAt and player:GetAttribute("StealthStore") ~= id)
+end
+
+-- Décision 7 : magasin attaquable par lui : ouvert et où il peut entrer, sinon vitrine intacte.
+local function attackable(store: Model, player: Player): boolean
+	local id = StoreHeistService.GetStoreId(store)
+	if id == nil then
+		return false
+	end
+	if StoreHeistService.IsOpen(id) then
+		return enterable(store, id, player)
+	end
+	return not WindowService.IsBroken(id)
+end
+
+-- Étapes 1 et 2 : le magasin visé (gardé tant qu'il est attaquable), sinon le premier attaquable (la Supérette d'abord).
+local function pickStore(session: Session): Model?
+	local player = session.player
+	local id = session.storeId
+	local current = if id then StoreHeistService.GetStoreModel(id) else nil
+	if current and attackable(current, player) then
+		return current
+	end
+	local first = defaultStore()
+	local candidates: { Model } = if first then { first } else {}
+	for _, store in tutorialStores() do
+		if store ~= first then
+			table.insert(candidates, store)
+		end
+	end
+	for _, store in candidates do
+		if attackable(store, player) then
+			session.storeId = StoreHeistService.GetStoreId(store)
+			return store
+		end
+	end
+	return nil
+end
+
+-- Étape 3, entrée fermée pour lui : un autre magasin attaquable de la zone 1 (sa brèche s'il est ouvert, sinon sa vitrine).
+local function otherStore(session: Session): Vector3?
+	for _, store in tutorialStores() do
+		local id = StoreHeistService.GetStoreId(store)
+		if id and id ~= session.storeId and attackable(store, session.player) then
+			return if StoreHeistService.IsOpen(id) then breachPoint(store) else windowPoint(store)
+		end
+	end
+	return nil
+end
+
+-- Étape 3 : le colis visé reste le même tant qu'il est fermé et posé sur ce rayon ; sinon le plus proche.
+local function stableBox(session: Session, store: Model, position: Vector3?): Vector3?
+	local box = session.boxModel
+	if
+		box
+		and box.Parent ~= nil
+		and box:IsDescendantOf(store)
+		and CollectionService:HasTag(box, SHELF_BOX_TAG)
+		and box:GetAttribute(ShelfOpenState.StateAttribute) == nil
+		and box:GetAttribute(LANDED_ATTRIBUTE) ~= false
+	then
+		return box:GetPivot().Position
+	end
+	local best: Model? = nil
+	local bestDistance = math.huge
+	for _, inst in CollectionService:GetTagged(SHELF_BOX_TAG) do
+		if inst:IsA("Model") and inst:IsDescendantOf(store) and inst:GetAttribute(ShelfOpenState.StateAttribute) == nil and inst:GetAttribute(LANDED_ATTRIBUTE) ~= false then
+			local distance = if position then ((inst :: Model):GetPivot().Position - position).Magnitude else 0
+			if distance < bestDistance then
+				best, bestDistance = inst :: Model, distance
+			end
+		end
+	end
+	session.boxModel = best
+	return if best then best:GetPivot().Position else nil
+end
+
+-- Décision 11.2 : point d'apparition du tuto, côté sûr de l'arche de la zone 1 (V4.SpawnBack studs derrière elle), décalé
+-- vers la vitrine `store` le long de l'arche (à V4.SpawnSideMargin studs au moins de ses bords), et la direction de la
+-- vitrine. nil sans arche, sans zone safe, ou point hors de la zone safe.
+local function tutorialSpot(store: Model?): (Vector3?, Vector3?)
+	local gate = taggedInMap(GATE_TAG, Tutorial.TutorialZone)
+	local cframe, size = boxOf(gate)
+	local safe = positionOf(taggedInMap(SAFE_ZONE_TAG))
+	if cframe == nil or size == nil or safe == nil then
+		return nil, nil
+	end
+	local wide = size.Z >= size.X -- l'arche est large en Z (local) : la profondeur est en X
+	local right = cframe:PointToWorldSpace(Vector3.new(1, 0, 0)) - cframe.Position -- RightVector
+	local look = cframe:PointToWorldSpace(Vector3.new(0, 0, -1)) - cframe.Position -- LookVector
+	local depth = if wide then right else look
+	local lateral = if wide then look else right
+	local halfDepth = (if wide then size.X else size.Z) / 2
+	local halfWide = (if wide then size.Z else size.X) / 2
+	local toSafe = safe - cframe.Position
+	local sign = if toSafe:Dot(depth) >= 0 then 1 else -1
+	local window = if store then windowPoint(store) else nil
+	local side = if window then (window - cframe.Position):Dot(lateral) else 0
+	local room = math.max(0, halfWide - Tutorial.V4.SpawnSideMargin)
+	side = math.clamp(side, -room, room)
+	local point = cframe.Position + depth * sign * (halfDepth + Tutorial.V4.SpawnBack) + lateral * side
+	point = Vector3.new(point.X, cframe.Position.Y - size.Y / 2, point.Z)
+	if not isInSafeZone(point + Vector3.new(0, 3, 0)) then
+		return nil, nil
+	end
+	local facing = if window then Vector3.new(window.X - point.X, 0, window.Z - point.Z) else -depth * sign
+	return point, facing
+end
+
+-- Étape 4, objet sur la tête : la sortie du magasin (dedans), puis la ligne SAFE, puis sa boutique.
+local function carryTarget(session: Session, position: Vector3?): Vector3?
+	local player = session.player
+	if position and not isInSafeZone(position) then
+		local store = storeOf(session)
+		local bounds = if store then Find.path(store, BOUNDS) else nil
+		local cframe, size = boxOf(bounds)
+		if store and cframe and size and insideBox(cframe, size, position) then
+			return breachPoint(store, -1)
+		end
+		local spot = tutorialSpot(storeOf(session))
+		if spot then
+			return spot
+		end
+	end
+	return shopTarget(player)
+end
+
+-- Étapes 5 et 7 : plus aucun objet (ni au sol, ni exposé, ni dans l'inventaire, ni porté).
+local function nothingLeft(player: Player, data: Data): boolean
+	return next(data.Items) == nil and npcPayload(player) == nil
 end
 
 -- Fin du tuto (fini, passé) : plus rien pour ce joueur, tout est caché chez lui.
@@ -1312,9 +1625,31 @@ local function finish(session: Session, data: Data?, why: string)
 	player:SetAttribute(STEP_ATTRIBUTE, 0)
 	player:SetAttribute(OUTRO_ATTRIBUTE, nil) -- Cantin 14/12 : après le 0, la batte reste donnée (ToolService)
 	player:SetAttribute(HINT_ATTRIBUTE, nil)
+	player:SetAttribute(HIT_AT_ATTRIBUTE, nil)
+	-- Tuto v4 (TutorialBatLater) : l'explication de la batte attend son premier équipement (client). Fin par le jeu seulement.
+	if batLater() and session.outroUntil > 0 then
+		player:SetAttribute(BAT_TIP_ATTRIBUTE, true)
+	end
+	if session.outroUntil > 0 then
+		afterTutorial[player] = os.clock()
+		milestone(session, "End", hitSummary(session))
+	end
 	Net.Server.TutorialStep:Fire(player, 0)
 	log(`{player.Name} : tuto terminé à l'étape {session.step} ({why})`)
 	pcall(TutorialService.OnStepChanged, player, 0, if TutorialService._Skipping then "Skip" else "End") -- L-811
+end
+
+-- Tuto v4 (Features.TutorialBatLater) : message de fin et sa cible : BreakFaster V4.OutroFirst s, puis StealAnother vers
+-- une vitrine attaquable de la zone 1 ; sinon le message d'avant, sans cible.
+local function outroOf(session: Session): (string, Vector3?)
+	if not batLater() then
+		return outroHint(), nil
+	end
+	if os.clock() - session.outroStart < Tutorial.V4.OutroFirst then
+		return "BreakFaster", nil
+	end
+	local store = pickStore(session)
+	return "StealAnother", if store then windowPoint(store) else nil
 end
 
 -- Vague 52 (L-163) : fin du tuto par le jeu. Done = true tout de suite (un départ pendant le message ne
@@ -1323,12 +1658,15 @@ local function endByGame(session: Session, data: Data, why: string)
 	data.Tutorial.Done = true
 	session.outroUntil = os.clock() + Tutorial.MessageDuration
 	session.outroWhy = why
-	-- Cantin 14/12 (Features.TutorialBatOutro) : la batte arrive avec ce message, qui l'explique.
-	if auditOn("TutorialBatOutro") then
+	session.outroStart = os.clock()
+	-- Cantin 14/12 (Features.TutorialBatOutro) : la batte arrive avec ce message, qui l'explique. Tuto v4 avec TutorialBatLater :
+	-- la batte arrive à la fin (TutorialSafe), son explication au premier équipement.
+	if auditOn("TutorialBatOutro") and not batLater() then
 		session.player:SetAttribute(OUTRO_ATTRIBUTE, true)
 	end
-	log(`{session.player.Name} : fin du tuto à l'étape {session.step} ({why}), message {outroHint()}`)
-	send(session, session.step, outroHint(), nil)
+	local outro, outroTarget = outroOf(session)
+	log(`{session.player.Name} : fin du tuto à l'étape {session.step} ({why}), message {outro}`)
+	send(session, session.step, outro, outroTarget)
 	pcall(TutorialService.OnStepChanged, session.player, 0, if TutorialService._Skipping then "Skip" else "End") -- L-811
 end
 
@@ -1402,8 +1740,8 @@ local function transition(session: Session, data: Data, position: Vector3?, carr
 			return STEP_TRAIN, "premier encaissement"
 		end
 	elseif step == STEP_TRAIN then
-		if session.trainSeconds >= Tutorial.TrainDuration then
-			return STEP_TOOL, `{Tutorial.TrainDuration} s d'entraînement`
+		if session.trainSeconds >= trainDuration() then
+			return STEP_TOOL, `{trainDuration()} s d'entraînement`
 		end
 	elseif step == STEP_TOOL then
 		if ownsToolToBuy(data) then
@@ -1620,6 +1958,71 @@ local function rawGuidance(session: Session, data: Data, position: Vector3?): (s
 	return nil, nil
 end
 
+-- Indice, cible, et (have, need) quand le v4 les donne (antivol), depuis le guidage d'avant.
+local function v4Guidance(session: Session, data: Data, position: Vector3?): (string?, Vector3?, number?, number?)
+	local hint, target = rawGuidance(session, data, position)
+	if hint == "ShieldEnd" or hint == "Night" or hint == "NightClosed" then
+		return hint, target, nil, nil
+	end
+	local player = session.player
+	local step = session.step
+	if step <= STEP_HIT then
+		local store = pickStore(session)
+		if store == nil then
+			return "WaitWindow", nil, nil, nil
+		end
+		return nil, windowPoint(store), nil, nil
+	elseif step == STEP_GRAB then
+		-- Entré dans un autre magasin de la zone 1 que celui de son braquage : c'est celui-là.
+		local inside = player:GetAttribute("StealthStore")
+		if type(inside) == "string" and inside ~= session.storeId then
+			local model = StoreHeistService.GetStoreModel(inside)
+			if model and model:GetAttribute(ZONE_ATTRIBUTE) == Tutorial.TutorialZone then
+				session.storeId = inside
+				hint, target = rawGuidance(session, data, position)
+			end
+		end
+		local store = storeOf(session)
+		local id = session.storeId
+		if hint == "SneakIn" and store and id then
+			if enterable(store, id, player) then
+				return hint, breachPoint(store), nil, nil
+			end
+			local other = otherStore(session)
+			if other then
+				return "FindOpenStore", other, nil, nil
+			end
+			return "WaitWindow", nil, nil, nil
+		elseif hint == "GuardLight" then
+			return hint, nil, nil, nil -- sous la lampe : pas de flèche vers le colis (section 07)
+		elseif hint == nil and store then
+			return nil, stableBox(session, store, position) or target, nil, nil
+		end
+		return hint, target, nil, nil
+	elseif step == STEP_PLACE then
+		if npcPayload(player) ~= nil then
+			return nil, carryTarget(session, position), nil, nil
+		end
+		return hint, target, nil, nil
+	elseif step == STEP_DISPLAY or step == STEP_TOOL then
+		if npcPayload(player) ~= nil then
+			return nil, shopTarget(player), nil, nil -- un nouvel objet sur la tête : chez lui
+		end
+		if nothingLeft(player, data) and (step == STEP_DISPLAY or data.Cash < toolPrice()) then
+			local store = pickStore(session)
+			return "StealAgain", if store then windowPoint(store) else nil, nil, nil
+		end
+		if hint == "WaitUnlock" then
+			local _, item = findAntiTheftItem(data, true)
+			local unlockAt = if item then item.UnlockAt else nil
+			if type(unlockAt) == "number" then
+				return hint, target, math.max(0, math.ceil(unlockAt - serverNow())), Tutorial.AntiTheftDelay
+			end
+		end
+	end
+	return hint, target, nil, nil
+end
+
 -- Indice et cible de la flèche. Vague 60 (a197, Cantin) : la flèche vise la cible exacte de l'étape ; elle ne passe
 -- plus d'abord par la porte de la boutique du joueur (throughDoor), sauf avec Tutorial.ArrowViaDoor (ancienne règle).
 local function guidance(session: Session, data: Data, position: Vector3?): (string?, Vector3?)
@@ -1637,7 +2040,7 @@ end
 local function progressOf(session: Session, data: Data): (number?, number?)
 	local step = session.step
 	if step == STEP_TRAIN then
-		return math.floor(session.trainSeconds), Tutorial.TrainDuration
+		return math.floor(session.trainSeconds), trainDuration()
 	elseif step == STEP_TOOL or step == STEP_AURA then
 		local price = if step == STEP_TOOL then toolPrice() else cheapestAura()
 		if price > 0 and price < math.huge then
@@ -1677,7 +2080,8 @@ local function evaluate(session: Session)
 		if os.clock() >= session.outroUntil then
 			finish(session, nil, session.outroWhy)
 		else
-			send(session, session.step, outroHint(), nil)
+			local outro, outroTarget = outroOf(session)
+			send(session, session.step, outro, outroTarget)
 		end
 		return
 	end
@@ -1749,8 +2153,32 @@ local function evaluate(session: Session)
 		return
 	end
 
-	local hint, target = guidance(session, data, position)
-	local have, need = progressOf(session, data)
+	local hint: string?, target: Vector3?, have: number?, need: number?
+	if v4() then
+		local v4Have: number?, v4Need: number?
+		hint, target, v4Have, v4Need = v4Guidance(session, data, position)
+		have, need = progressOf(session, data)
+		if v4Have ~= nil and v4Need ~= nil then
+			have, need = v4Have, v4Need
+		end
+	else
+		hint, target = guidance(session, data, position)
+		have, need = progressOf(session, data)
+	end
+	-- Cantin 14/12 (mesures) : déverrouillage vu, puis exposition (délai depuis le déverrouillage).
+	if session.step == STEP_DISPLAY then
+		if hint == "TakeUnlocked" and session.unlockedAt == nil then
+			session.unlockedAt = os.clock()
+		end
+		if not session.displayed and next(data.Display) ~= nil then
+			session.displayed = true
+			tAction(player, "Displayed")
+			local since = session.unlockedAt
+			if since then
+				tDelay(player, "UnlockToDisplay", os.clock() - since)
+			end
+		end
+	end
 	send(session, session.step, hint, target, have, need)
 end
 
@@ -1776,6 +2204,16 @@ local function newSession(player: Player, step: number): Session
 		chaseSkipped = false,
 		forced = false,
 		litUntil = 0,
+		ownBreak = nil,
+		boxModel = nil,
+		outroStart = 0,
+		storedAt = nil,
+		unlockedAt = nil,
+		displayed = false,
+		treadmillSince = nil,
+		toolAt = nil,
+		milestones = {},
+		hits = {},
 	}
 end
 
@@ -1825,12 +2263,18 @@ local function start(player: Player)
 	local session = newSession(player, step)
 	sessions[player] = session
 	pcall(TutorialService.OnStepChanged, player, step, "Start") -- L-811
+	-- Cantin 14/12 (mesures, agent B) : prise de contrôle d'un nouveau joueur (départ des délais).
+	if step == STEP_ARRIVE then
+		tAction(player, "ControlTaken")
+		milestone(session, "ControlTaken")
+	end
 	evaluate(session)
 end
 
 local function stop(player: Player)
 	sessions[player] = nil
 	funnels[player] = nil
+	afterTutorial[player] = nil
 end
 
 ------------------------------------------------------------------------------
@@ -1842,6 +2286,9 @@ local function inTutorialHeist(player: Player): boolean
 	local session = sessions[player]
 	return session ~= nil and session.step <= STEP_PLACE
 end
+
+-- V0 : s après le placement à l'apparition avant de mettre les poings en main (ToolService rend l'outil à l'apparition, defer).
+local SPAWN_FISTS_DELAY = 0.5
 
 local function installHooks()
 	StoreHeistService.SetContentOverride(function(player: Player, drawn: StoreHeistService.OverrideInfo): StoreHeistService.OverrideResult?
@@ -1880,6 +2327,44 @@ local function installHooks()
 		end
 		return Tutorial.ShelfLuck
 	end)
+	-- Cantin 14/12 (tuto v4, décision 11.2 ; Features.TutorialSpawnSafe, relu à chaque apparition) : aux étapes 1 à 3, sans
+	-- objet sécurisé ni exposé et sans portage, apparition côté sûr de l'arche de la zone 1, tournée vers la vitrine visée ;
+	-- aux étapes 1 et 2, poings en main (ToolService.HoldTool) juste après. Sinon : sa boutique, comme avant.
+	local baseSpawn: any = (PlotService :: any).GetSpawnOverride
+	;(PlotService :: any).GetSpawnOverride = function(player: Player): (Vector3?, Vector3?)
+		local session = sessions[player]
+		local data = DataService.Get(player)
+		if
+			session ~= nil
+			and data ~= nil
+			and auditOn("TutorialSpawnSafe")
+			and session.step <= STEP_GRAB
+			and next(data.Items) == nil
+			and next(data.Display) == nil
+			and npcPayload(player) == nil
+		then
+			local store = if session.step <= STEP_HIT then pickStore(session) else storeOf(session)
+			local point, look = tutorialSpot(store or defaultStore())
+			if point then
+				if session.step <= STEP_HIT then
+					task.delay(SPAWN_FISTS_DELAY, function()
+						if sessions[player] == session and session.step <= STEP_HIT then
+							local hold = (ToolService :: any).HoldTool
+							if type(hold) == "function" then
+								pcall(hold, player)
+							end
+						end
+					end)
+				end
+				milestone(session, "SpawnSafe")
+				return point, look
+			end
+		end
+		if type(baseSpawn) == "function" then
+			return (baseSpawn :: any)(player)
+		end
+		return nil, nil
+	end
 	-- L-112 : antivol raccourci de l'objet du tuto posé pendant le tuto (les 5 s du 1er colis d'avant).
 	local baseAntiTheft = UnboxService.GetAntiTheftDelay
 	UnboxService.GetAntiTheftDelay = function(player: Player, itemId: string): number
@@ -1907,12 +2392,45 @@ local function plausibleHit(player: Player, store: Model): boolean
 	return distance ~= nil and distance <= Balance.Hit.ServerMaxDistance
 end
 
+-- Cantin 14/12 (document V2, section 03) : motif probable d'un coup refusé, lu comme WindowService (outil, vie, portée, zone
+-- safe, vitrine déjà cassée) ; nil : coup plausible (accepté ou refusé par une autre règle : une vitrine à la fois, capture…).
+local function refusalOf(player: Player, store: Model, windowId: string): string?
+	local character = player.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	local root = rootOf(player)
+	if humanoid == nil or humanoid.Health <= 0 or root == nil then
+		return "pas de personnage vivant"
+	elseif not ToolService.IsHoldingTool(player) then
+		return "outil pas en main"
+	elseif WindowService.IsBroken(windowId) then
+		return "vitrine déjà cassée"
+	end
+	local distance = windowDistance(store, root.Position)
+	if distance == nil or distance > Balance.Hit.ServerMaxDistance then
+		return "trop loin"
+	elseif isInSafeZone(root.Position) then
+		return "depuis la zone safe"
+	end
+	return nil
+end
+
 local function onHitWindow(player: Player, windowId: string)
 	local session = sessions[player]
 	if session == nil and funnels[player] == nil then
 		return
 	end
 	local store = StoreHeistService.GetStoreModel(windowId)
+	-- Cantin 14/12 (mesures) : chaque coup tenté aux étapes 1 à 3, et son motif de refus probable (journal des jalons).
+	if session and store and session.step <= STEP_GRAB then
+		local hits = session.hits
+		hits.Tried = (hits.Tried or 0) + 1
+		local reason = refusalOf(player, store, windowId)
+		if reason then
+			hits[reason] = (hits[reason] or 0) + 1
+		end
+		tAction(player, "HitTried")
+		milestone(session, "FirstTry", reason)
+	end
 	if store == nil or not plausibleHit(player, store) then
 		return
 	end
@@ -1933,9 +2451,25 @@ local function onBroken(info: WindowService.BreakInfo)
 		if session.step <= STEP_HIT then
 			if session.player == info.Breaker and info.Model:GetAttribute(ZONE_ATTRIBUTE) == Tutorial.TutorialZone then
 				session.storeId = info.WindowId
+				session.ownBreak = info.WindowId -- Cantin 14/12 (mesures) : casse personnelle
 			end
 			evaluate(session)
 		end
+	end
+end
+
+-- Cantin 14/12 : coup validé et compté par WindowService (OnHit) sur une vitrine de magasin PNJ, aux étapes 1 à 3 du tuto.
+-- Tuto v4 : attribut TutorialHitAt (heure du serveur), lu par le client (KEEP HITTING THE GLASS, aide graduée).
+local function onHitAccepted(player: Player, windowId: string, kind: string, _model: Model, _damage: number)
+	local session = sessions[player]
+	if session == nil or kind ~= "NPC" or session.step > STEP_GRAB then
+		return
+	end
+	session.hits.Accepted = (session.hits.Accepted or 0) + 1
+	tAction(player, "HitAccepted", windowId) -- variante = la vitre (deuxième coup sur la même vitre, agent B)
+	milestone(session, "FirstImpact", hitSummary(session))
+	if v4() then
+		player:SetAttribute(HIT_AT_ATTRIBUTE, Workspace:GetServerTimeNow())
 	end
 end
 
@@ -1974,7 +2508,19 @@ local function onItemStowed(player: Player, _itemUid: string, _itemId: string)
 	logFunnel(player, FUNNEL_SAFE)
 	local session = sessions[player]
 	if session then
+		session.storedAt = os.clock()
+		tAction(player, "SafeReached")
+		milestone(session, "SafeReached")
 		evaluate(session)
+	else
+		-- Cantin 14/12 (mesures, section 15 « autonomie ») : un objet rapporté après la fin du tuto, dans V4.AutonomyWindow s.
+		local endedAt = afterTutorial[player]
+		if endedAt ~= nil then
+			afterTutorial[player] = nil
+			if os.clock() - endedAt <= Tutorial.V4.AutonomyWindow then
+				tAction(player, "SecondSteal")
+			end
+		end
 	end
 end
 
@@ -1983,6 +2529,14 @@ local function onItemPlaced(player: Player, _itemUid: string, _itemId: string)
 	logFunnel(player, FUNNEL_PLACED)
 	local session = sessions[player]
 	local data = DataService.Get(player)
+	if session then
+		tAction(player, "Placed")
+		milestone(session, "Placed")
+		local since = session.storedAt
+		if since then
+			tDelay(player, "SafeToPlace", os.clock() - since)
+		end
+	end
 	if session and data and session.step <= STEP_PLACE then
 		setStep(session, data, STEP_DISPLAY, "objet posé au sol")
 	end
@@ -1998,6 +2552,8 @@ local function onCashOut(player: Player, amount: number, source: string)
 	logFunnel(player, FUNNEL_CASHOUT)
 	local session = sessions[player]
 	if session then
+		tAction(player, "Collected")
+		milestone(session, "Collected")
 		if session.step == STEP_DISPLAY then
 			session.cashedOut = true
 		end
@@ -2093,6 +2649,23 @@ local function tick(dt: number)
 				session.trainSeconds += dt
 				session.used[machine] = true
 			end
+			-- Cantin 14/12 (mesures) : montées et descentes du tapis pendant l'étape 6, et le temps passé dessus.
+			local on = machine == "Treadmill"
+			if on and session.treadmillSince == nil then
+				session.treadmillSince = os.clock()
+				tAction(player, "TreadmillEnter", `{variant()}-{trainDuration()}s`)
+				milestone(session, "TreadmillEnter")
+			elseif not on and session.treadmillSince ~= nil then
+				local since = session.treadmillSince :: number
+				session.treadmillSince = nil
+				tAction(player, "TreadmillLeave", `{variant()}-{trainDuration()}s`)
+				tDelay(player, "TreadmillTime", os.clock() - since)
+			end
+		elseif session.treadmillSince ~= nil then
+			local since = session.treadmillSince :: number
+			session.treadmillSince = nil
+			tAction(player, "TreadmillLeave", `{variant()}-{trainDuration()}s`)
+			tDelay(player, "TreadmillTime", os.clock() - since)
 		end
 		evaluate(session)
 	end
@@ -2148,6 +2721,8 @@ local function resetPlayer(player: Player): boolean
 	sessions[player] = session
 	funnels[player] = {}
 	log(`{player.Name} : tuto relancé depuis l'étape 1 (crochet de test)`)
+	tAction(player, "ControlTaken")
+	milestone(session, "ControlTaken", "crochet de test")
 	logFunnel(player, FUNNEL_PLOT)
 	evaluate(session)
 	return true
@@ -2204,6 +2779,10 @@ function TutorialService.Init()
 	Net.Server.HitWindow:Connect(onHitWindow)
 	Net.Server.TutorialSkip:Connect(onSkip)
 	WindowService.OnBroken(onBroken)
+	-- Cantin 14/12 : coups acceptés (mesures, tuto v4) ; protégé : un faux WindowService de banc peut ne pas l'avoir.
+	pcall(function()
+		WindowService.OnHit(onHitAccepted :: any)
+	end)
 	CarryService.OnCarryStarted(onCarryStarted)
 	CarryService.OnCarryEnded(onCarryEnded)
 	UnboxService.OnItemStowed(onItemStowed)

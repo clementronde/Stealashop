@@ -3130,6 +3130,37 @@ local Features = {
 	TutorialNightRescue = false,
 	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialNightRescueDev = true,
+	-- Cantin 14/12 (« tu fais tout ce qu'il te dit » : refonte du guidage du tuto, docs/claude/notes/2026-12-14_tuto-retour-
+	-- autre-ia.md) : tuto v4, une seule consigne calculée depuis l'état réel (Shared/TutorialV4, Config/Tutorial.V4) : ligne
+	-- d'objectif au-dessus de la barre (UI_TutorialObjective), geste selon l'entrée (UI_TutorialGesture), coins dorés sur la
+	-- cible (BB_TutorialTarget), cadenas de l'antivol, coche au lieu de « Done! », cibles serveur stables (magasin ouvert ou
+	-- attaquable, brèche, sortie puis ligne SAFE), fin « BREAK WINDOWS FASTER » puis « STEAL ANOTHER ITEM ». Lu à chaque contrôle
+	-- (TutorialService) et à chaque image (TutorialController, TutorialGuideController, TutorialV4Controller). Mêmes étapes,
+	-- mêmes événements. Éteint en PROD (décision C2, première minute) ; false = le tuto d'avant, exactement.
+	TutorialV4 = false,
+	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TutorialV4Dev = true,
+	-- Cantin 14/12 (décision 10 du document : « tester 5 s au lieu de 10 ») : étape 6, Config/Tutorial.V4.TrainDuration (5 s
+	-- cumulées, progression gardée en descendant) au lieu de TrainDuration (10). Lu à chaque contrôle (TutorialService).
+	-- Variante à arbitrer, indépendante de TutorialV4. Éteint en PROD (décision C2) ; false = 10 s, comme avant.
+	TutorialTrain5 = false,
+	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TutorialTrain5Dev = true,
+	-- Cantin 14/12 (décision 11.3 : « Reporter la batte au premier équipement ») : avec TutorialV4, la fin du tuto ne parle
+	-- plus de la batte (ni BatOutro ni ProtectShop : BREAK WINDOWS FASTER puis STEAL ANOTHER ITEM) ; la batte arrive à la fin
+	-- du tuto (TutorialSafe) et son explication courte la première fois qu'il la prend en main dans la session (attribut
+	-- TutorialBatTip du Player, TutorialV4Controller). Prime sur TutorialBatOutro, qui ne change pas. Lu à la fin du tuto.
+	-- Éteint en PROD (décision C2, première minute) ; false = la fin d'avant (BatOutro ou ProtectShop).
+	TutorialBatLater = false,
+	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TutorialBatLaterDev = true,
+	-- Cantin 14/12 (décision 11.2 : réapparition) : aux étapes 1 à 3, sans objet sécurisé, le nouveau apparaît du côté sûr de
+	-- la ligne SAFE, devant l'arche de la zone 1, tourné vers la vitrine visée (PlotService.GetSpawnOverride, remplacé par
+	-- TutorialService), poings en main. Ensuite : chez lui, comme avant. Lu à chaque apparition. Éteint en PROD (décision C2,
+	-- première minute) ; false = apparition dans sa boutique, comme avant.
+	TutorialSpawnSafe = false,
+	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TutorialSpawnSafeDev = true,
 }
 
 export type Features = typeof(Features)

@@ -32,6 +32,12 @@
 -- Après la pose : l'indice change (WaitUnlock), anneau et invite partent ; le temps restant de l'antivol est sur l'objet
 -- (BB_AntiTheft.TimeLabel d'UnboxController, et L-796 dans son invite). Coupé : rien n'est créé.
 --
+-- Tuto v4 (Cantin 14/12 ; Features.TutorialV4, TutorialV4Dev dans le jeu DEV, relu à chaque passe) : une seule action
+-- principale à l'écran (décision 14). Allumé : pas de repère « SMASH! » (les coins dorés et la ligne d'objectif de
+-- TutorialV4Controller le remplacent), pas de grosse invite UI_PlaceHint (la ligne d'objectif dit le geste), et l'anneau
+-- seulement une fois le mode pose confirmé (section 01 : « activer l'anneau uniquement une fois le mode pose confirmé »).
+-- Éteint : comme avant.
+--
 -- API (client) :
 --   TutorialGuideController.GetState() -> { Smash: boolean, SmashFallback: boolean, Window: Instance?, Ring: boolean,
 --       RingFallback: boolean, Invite: boolean, InviteFallback: boolean, Gesture: string? }   (barre de commande)
@@ -127,6 +133,15 @@ end
 -- L-826 : repères de la pose au sol voulus ? L'indice PlaceFloorItem du serveur (étapes 4 et 5).
 function Logic.PlaceWanted(on: boolean, hint: any): boolean
 	return on and hint == PLACE.Hint
+end
+
+-- Tuto v4 : l'inventaire est-il en mode pose (InventoryController.GetState().Placing) ?
+function Logic.Placing(inventory: any): boolean
+	if type(inventory) ~= "table" or type(inventory.GetState) ~= "function" then
+		return false
+	end
+	local ok, result = pcall(inventory.GetState)
+	return ok and type(result) == "table" and result.Placing ~= nil
 end
 
 -- Échelle de l'anneau à l'instant t : 1 → 1 + amount → 1 en period s.
@@ -229,7 +244,7 @@ local lastWindow: BasePart? = nil -- dernière vitrine visée par la flèche (la
 local smashShown = false
 
 local function smashOn(): boolean
-	return Logic.On(Features, isDev, "TutorialSmashHint")
+	return Logic.On(Features, isDev, "TutorialSmashHint") and not Logic.On(Features, isDev, "TutorialV4")
 end
 
 -- La vitrine dont le centre est le point visé, sinon nil.
@@ -741,8 +756,10 @@ local function updatePlace(hint: string?)
 	end
 	local wanted = Logic.PlaceWanted(true, hint)
 	local plot = if wanted then myPlot() else nil
-	updateRing(wanted, plot)
-	updateInvite(wanted, plot)
+	-- Tuto v4 : l'anneau seulement en mode pose, jamais la grosse invite (la ligne d'objectif dit le geste).
+	local v4 = Logic.On(Features, isDev, "TutorialV4")
+	updateRing(wanted and (not v4 or Logic.Placing(sibling("InventoryController"))), plot)
+	updateInvite(wanted and not v4, plot)
 end
 
 ------------------------------------------------------------------------------
