@@ -69,7 +69,7 @@
 ## 6. Méthode (pour que ça n'arrive plus)
 
 - [ ] F1. **Outil Figma → Roblox** (pixel perfect sans refaire à la main) : prototype sur le Daily 844 (`1014:6212`), puis Temps de jeu, Free Gift, boutique, améliorations.
-- [ ] F2. **Rapport** : pourquoi PROD ≠ DEV ≠ maquettes, notre organisation, comment font les gros studios ; analyse par ChatGPT ; propositions à Clément et Cantin (`docs/claude/notes/2026-12-13_rapport_ecarts_organisation.md`).
+- [x] F2 (13/12, 23 h 30 : rapport écrit, avis de ChatGPT dans `docs/claude/notes/2026-12-13_avis_chatgpt_organisation.md` ; ses 5 changements dans l'ordre : vue « DEV seulement » (faite : `docs/claude/DEV_SEULEMENT.md`, `tools/clement/dev_seulement.py`), ménage des 526 tests (tri obsolète / doublon / automatisable / groupé, risque R0 à R3, 12 parcours de jeu) + menu de test en jeu, TEST comme préproduction, tickets GitHub, puis l'outil Figma ; limite de travaux simultanés, définition de « terminé », identifiant de version testée ; décision C2 gardée mais « adaptée au risque, sur une version identifiée »). **Rapport** : pourquoi PROD ≠ DEV ≠ maquettes, notre organisation, comment font les gros studios ; analyse par ChatGPT ; propositions à Clément et Cantin (`docs/claude/notes/2026-12-13_rapport_ecarts_organisation.md`).
 - [ ] F3. Règle déjà en place : un écran n'est « fait » qu'après capture dans le vrai jeu à 844 × 390, comparée à la maquette.
 
 ## Questions à Clément (une à la fois)
