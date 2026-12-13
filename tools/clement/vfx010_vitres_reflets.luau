@@ -6,13 +6,14 @@
 -- DRY_RUN = true (défaut) : ne change rien, liste ce qui serait fait, vitre par vitre.
 --
 -- Ce que le script fait, sur la pièce « Window » de chaque modèle taggé NPCStore (BasePart, Part ou MeshPart) :
---   1. Transparency -> TRANSPARENCY (0,35). La couleur ne change pas (bleu #BFE6FF, sable #EBDDB5 sur les navires : décision MAP-013c).
---      L'ancienne valeur est gardée dans l'attribut VFX010_TransparencyAvant (RESTAURER = true la remet).
+--   1. Transparency -> TRANSPARENCY (0,35) ; Color -> COULEUR_VITRE (un bleu plus franc que #BFE6FF, retour de Clément 13/12 :
+--      « plus bleu peut-être »). Les navires (zone 2, verre crème #EBDDB5, MAP-013c) gardent leur couleur : seule leur transparence change.
+--      Les anciennes valeurs sont gardées dans les attributs VFX010_TransparencyAvant et VFX010_CouleurAvant (RESTAURER = true les remet).
 --   2. Un Decal « FX_WindowGlints » (le PNG de reflets, FX_Window_Glints.png) sur la face de la vitre qui regarde la rue,
 --      étiré sur toute la vitre (la vitre fait 77 x 34 ; l'image est dessinée pour ce rapport, les bandes restent à 45 degrés).
 --      Face rue = le côté opposé à l'intérieur du magasin (Bounds, sinon Floor, sinon le pivot du modèle).
 -- Sauvegarde : ServerStorage/MapBackups/2026-12-13_vfx010_vitres/<Magasin>/Window (copie de la vitre avant changement).
--- Jamais touché : WindowFractured et ses Shard_*, les vitres des boutiques des joueurs (Hub/Shops/PLOT_Shop_xx/PlotDoor/Window :
+-- Jamais touché : la couleur des navires, WindowFractured et ses Shard_*, les vitres des boutiques des joueurs (Hub/Shops/PLOT_Shop_xx/PlotDoor/Window :
 -- des Model à deux vantaux, pas des NPCStore), Highlight (aucun), Reflectance, Material, CanCollide.
 -- Idempotent : relancé, il remet les mêmes valeurs sans doubler le Decal ni écraser la valeur d'origine ni la sauvegarde.
 -- Annulable : ChangeHistoryService (Ctrl+Z), ou RESTAURER = true, ou la copie de sauvegarde.
@@ -25,6 +26,7 @@
 local DRY_RUN = true -- passer à false SEULEMENT après le oui de Clément
 local RESTAURER = false -- true : remet la transparence d'avant et retire les Decals de reflets
 local TRANSPARENCY = 0.35
+local COULEUR_VITRE = Color3.fromHex("#7CC0FF") -- variantes de la planche apercu_vitre_bleus.png : A #9FD3FF, B #7CC0FF, C #5AA8F0 ; nil = ne pas toucher la couleur
 local GLINT_TEXTURE = "" -- ID du PNG publié (nombre ou rbxassetid://...). Vide : écriture refusée, sauf SANS_REFLETS
 local SANS_REFLETS = false -- true : seulement la transparence, pas de Decal
 local SEULEMENT = "" -- nom d'un magasin (ex. "STORE_Z1_Superette") : un essai sur une seule vitre avant de généraliser
@@ -90,6 +92,11 @@ if not RESTAURER and not SANS_REFLETS then
 end
 
 ---------------------------------------------------------------- vitrines
+
+-- Le navire garde son verre crème (MAP-013c) : reconnu au nom du magasin ou à l'attribut que MAP-013c a posé sur la vitre.
+local function isNavire(store: Instance, window: Instance): boolean
+	return string.find(string.lower(store.Name), "navire", 1, true) ~= nil or window:GetAttribute("MAP013C_ColorAvant") ~= nil
+end
 
 local function insideMap(instance: Instance): boolean
 	local map = workspace:FindFirstChild("Map")
@@ -219,6 +226,8 @@ for _, store in stores do
 		table.insert(warnings, `rapport {string.format("%.2f", aspect)} (PNJ dessiné pour {string.format("%.2f", ASPECT_REFERENCE)}) : les bandes ne seront plus à 45 degrés`)
 	end
 	local before = window:GetAttribute("VFX010_TransparencyAvant")
+	local colorBefore = window:GetAttribute("VFX010_CouleurAvant")
+	local recolor = COULEUR_VITRE ~= nil and not isNavire(store, window)
 	local current = window.Transparency
 	local line = `{label} : {string.format("%.1f x %.1f x %.2f", size.X, size.Y, size.Z)}, transparence {string.format("%.2f", current)}`
 	if RESTAURER then
@@ -227,13 +236,17 @@ for _, store in stores do
 		if not DRY_RUN then
 			window.Transparency = target
 			window:SetAttribute("VFX010_TransparencyAvant", nil)
+			if typeof(colorBefore) == "Color3" then
+				window.Color = colorBefore
+			end
+			window:SetAttribute("VFX010_CouleurAvant", nil)
 			local decal = window:FindFirstChild(DECAL_NAME)
 			if decal then
 				decal:Destroy()
 			end
 		end
 	else
-		line ..= ` -> {string.format("%.2f", TRANSPARENCY)}, reflets face {face.Name}`
+		line ..= ` -> {string.format("%.2f", TRANSPARENCY)}, couleur {if recolor then "#" .. (COULEUR_VITRE :: Color3):ToHex() else "inchangée" .. (if COULEUR_VITRE ~= nil then " (navire)" else "")}, reflets face {face.Name}`
 		if not DRY_RUN then
 			if not backupWindow(store, window) then
 				say(`[ECHEC] {label} : sauvegarde impossible, vitre non touchée`)
@@ -244,6 +257,12 @@ for _, store in stores do
 				window:SetAttribute("VFX010_TransparencyAvant", current)
 			end
 			window.Transparency = TRANSPARENCY
+			if recolor then
+				if typeof(colorBefore) ~= "Color3" then
+					window:SetAttribute("VFX010_CouleurAvant", window.Color)
+				end
+				window.Color = COULEUR_VITRE :: Color3
+			end
 			if not SANS_REFLETS then
 				local decal = window:FindFirstChild(DECAL_NAME)
 				if decal == nil or not decal:IsA("Decal") then
