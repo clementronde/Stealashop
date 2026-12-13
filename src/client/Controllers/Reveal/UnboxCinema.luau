@@ -33,6 +33,14 @@
 -- secousses, flashs, roulis et orbite adoucis (Cinema.Phone) ; « Réduire les mouvements » (opts.Reduced) : Weight 0 et
 -- aucune secousse (la caméra ne bouge pas), barres fixes, flashs et halo à ReducedFlash au plus ; LowEnd : ni halo ni
 -- assombrissement.
+--
+-- L-843 point 1 (Features.UnboxCinemaV2 / UnboxCinemaV2Dev, lu au début de chaque ouverture : opts.V2 ; valeurs :
+-- Cinema.V2 ; coupé : tout ce qui précède, à l'identique). La caisse est cadrée de près dès le début (SetCrate, chaque
+-- image avant l'éclatement), puis l'objet (Shot.Mix : 0 la caisse, 1 l'objet, passage en PushIn) ; distance bornée à
+-- V2.Distance.Max (Distance) ; orbite d'un seul sens bornée à V2.OrbitMax, aucune en magasin étroit ; secousses
+-- verticales seules, en sinus, plus courtes ; plus de halo à disques (un flash plein écran à l'éclatement) ; Grow et Top
+-- reçus avant l'éclatement (montée sur la caisse, L-789) sont ceux de la caisse : ils ne prennent plus la place de ceux
+-- de l'objet.
 
 local UnboxCinema = {}
 
@@ -50,6 +58,7 @@ export type Options = {
 	RarityColor: (rarity: string) -> Color3?,
 	Rarity: string?,
 	WeightColor: Color3?, -- repli d'un flash d'étape sans teinte
+	V2: boolean?, -- L-843 : Features.UnboxCinemaV2 (nil ou false : la mise en scène de L-768 telle quelle)
 }
 
 export type Shot = {
@@ -60,6 +69,7 @@ export type Shot = {
 	Aim: number,
 	ShakeX: number,
 	ShakeY: number,
+	Mix: number, -- L-843 (V2) : 0 la caisse cadrée, 1 l'objet (toujours 1 en V1)
 }
 
 type Saved = { visible: boolean, transparency: number, color: Color3, size: UDim2, rotation: number }
@@ -112,6 +122,13 @@ export type State = {
 	ui: Ui,
 	cc: Instance?,
 	moments: { string },
+	-- L-843 (V2) : interrupteur lu au début ; caisse cadrée (taille à l'écran qui pulse aux étapes de la montée, centre et
+	-- hauteur montrés, hauteur de départ) ; tant que la caisse n'a pas été vue, crateCenter est nil.
+	v2: boolean,
+	crateScreen: Track,
+	crateCenter: Vector3?,
+	crateHeight: number,
+	crateRef: number?,
 }
 
 local WHITE = Color3.new(1, 1, 1)
@@ -134,6 +151,26 @@ function UnboxCinema.Enabled(): boolean
 		return (require(Config:WaitForChild("ProductIds")) :: any).IsDev == true
 	end)
 	return ok and on == true
+end
+
+-- L-843 : Features.UnboxCinemaV2 allumé partout, ou UnboxCinemaV2Dev dans le jeu DEV. Module absent ou en erreur : éteint.
+function UnboxCinema.V2Enabled(): boolean
+	local ok, on = pcall(function(): boolean
+		local Config = game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config")
+		local Features = require(Config:WaitForChild("Features")) :: any
+		if Features.UnboxCinemaV2 == true then
+			return true
+		end
+		if Features.UnboxCinemaV2Dev ~= true then
+			return false
+		end
+		return (require(Config:WaitForChild("ProductIds")) :: any).IsDev == true
+	end)
+	return ok and on == true
+end
+
+function UnboxCinema.IsV2(state: State): boolean
+	return state.v2
 end
 
 -- Téléphone : UserInputService.PreferredInput tactile ; sans la propriété (vieux moteur) : tactile sans clavier.
@@ -332,8 +369,9 @@ local function buildUi(state: State)
 		clement.Enabled = true
 		ui.enabled = clement
 	end
-	-- Halo blanc de l'éclatement : anneaux empilés au centre (dégradé radial), jamais en LowEnd.
-	if not state.opts.LowEnd then
+	-- Halo blanc de l'éclatement : anneaux empilés au centre (dégradé radial), jamais en LowEnd ; jamais en V2 (L-843 : un
+	-- flash plein écran à la place).
+	if not state.opts.LowEnd and not state.v2 then
 		local halo = state.cfg.Halo
 		local screen = fallbackScreen(state, gui, order)
 		local count = math.max(math.floor(halo.Rings), 1)
@@ -390,6 +428,11 @@ function UnboxCinema.Begin(opts: Options): State
 		ui = { screen = nil, flash = nil, top = nil, bottom = nil, rings = {}, made = {}, saved = {}, enabled = nil, source = {} },
 		cc = nil,
 		moments = {},
+		v2 = opts.V2 == true and type(cfg.V2) == "table",
+		crateScreen = track(if type(cfg.V2) == "table" then cfg.V2.Crate.Screen else 0),
+		crateCenter = nil,
+		crateHeight = 0,
+		crateRef = nil,
 	}
 	local ok, err = pcall(function()
 		buildUi(state)
@@ -456,7 +499,7 @@ end
 
 local function hit(state: State, name: string, tint: Color3?, hold: number?)
 	flash(state, state.cfg.Flash[name], tint, hold)
-	shake(state, state.cfg.Shake[name])
+	shake(state, if state.v2 then state.cfg.V2.Shake[name] else state.cfg.Shake[name]) -- L-843 : plus courtes en V2
 	bump(state, state.cfg.Bars.Bump[name])
 end
 
@@ -470,6 +513,20 @@ function UnboxCinema.On(state: State, moment: string, info: any?)
 	local cam = cfg.Camera
 	local S = cam.Screen
 	local now = state.t
+	if state.v2 and state.burstT == nil and (moment == "Grow" or moment == "Top") then
+		-- L-843 : Grow et Top avant l'éclatement = la montée sur la caisse (L-789) ; ceux de l'objet viendront après.
+		if moment == "Grow" then
+			local window = if type(info) == "number" and info > 0 then info else 2.6
+			local D = cfg.Dim
+			local late = math.max(window * D.LateShare, D.GrowAfter + 0.35)
+			plan(state.dim, now, { { D.GrowAfter, nil }, { D.GrowAfter + 0.3, D.Grow }, { late, D.Grow }, { late + 0.3, D.Late } })
+		else
+			hit(state, "Top", nil, cfg.Flash.TopHold)
+			plan(state.dim, now, { { 0, 0 } })
+		end
+		note(state, `Crate{moment}`)
+		return
+	end
 	if moment == "Burst" then
 		if state.burstT ~= nil then
 			return
@@ -483,6 +540,12 @@ function UnboxCinema.On(state: State, moment: string, info: any?)
 		end
 		state.pushStart = now + after
 		state.pushTime = time
+		if state.v2 then
+			-- L-843 : un flash plein écran, plus de halo à disques ; la caméra passe de la caisse à l'objet sans s'éloigner.
+			flash(state, cfg.V2.BurstFlash, nil, cfg.V2.BurstHold)
+			note(state, moment)
+			return
+		end
 		flash(state, cfg.Flash.Burst, nil, nil)
 		local H = cfg.Halo
 		local peak = if state.opts.Reduced then math.min(H.Max, cfg.ReducedFlash) else H.Max
@@ -566,7 +629,14 @@ function UnboxCinema.Event(state: State, kind: string, step: number, tint: Color
 	local cam = cfg.Camera
 	local S = cam.Screen
 	local now = state.t
-	if kind == "Flash" or kind == "Step" then
+	if (kind == "Flash" or kind == "Step") and state.v2 and state.burstT == nil then
+		-- L-843 : étape de la montée sur la caisse : c'est la caisse qui pulse à l'écran (pic StepPeak, puis retour).
+		local base = cfg.V2.Crate.Screen
+		plan(state.crateScreen, now, { { S.StepPeakAt, base * S.StepPeak, "quadOut" }, { S.StepPeakAt + S.StepBack, base, "sine" } })
+		if kind == "Flash" then
+			hit(state, "Step", tint or state.opts.WeightColor, nil)
+		end
+	elseif kind == "Flash" or kind == "Step" then
 		state.steps += 1
 		local rest = S.StepRest
 		local index = math.clamp(if step > 0 then step else state.steps, 1, #rest)
@@ -611,7 +681,8 @@ end
 -- Chaque image -------------------------------------------------------------------------------------------------------
 
 local function shakeAt(state: State): (number, number)
-	local hz = state.cfg.Shake.Hz
+	local v2 = state.v2
+	local hz = if v2 then state.cfg.V2.Shake.Hz else state.cfg.Shake.Hz
 	local y, roll = 0, 0
 	for i = #state.shakes, 1, -1 do
 		local s = state.shakes[i]
@@ -620,7 +691,11 @@ local function shakeAt(state: State): (number, number)
 			table.remove(state.shakes, i)
 			continue
 		end
-		local sign = if math.floor((state.t - s.t0) * hz) % 2 == 0 then 1 else -1
+		-- L-843 : en V2, un sinus (plus de signal carré).
+		local sign = if v2
+			then math.sin(2 * math.pi * hz * (state.t - s.t0))
+			elseif math.floor((state.t - s.t0) * hz) % 2 == 0 then 1
+			else -1
 		local k = (1 - u) * sign
 		if math.abs(s.amp * k) > math.abs(y) then
 			y = s.amp * k
@@ -767,7 +842,47 @@ function UnboxCinema.Step(state: State, dt: number)
 	end
 end
 
+-- L-843 (V2) : le plan de la mise en scène dès le début (caisse cadrée en V2.Crate.In s), puis de la caisse à l'objet en
+-- PushIn après l'éclatement ; orbite d'un seul sens bornée, aucune en magasin étroit ; secousse verticale seule.
+local function shotV2(state: State): Shot
+	local cfg = state.cfg
+	local V2 = cfg.V2
+	local weight, mix = 0, 0
+	if not state.destroyed and not state.opts.Reduced and not state.exploded then
+		weight = ease("cubic", clamp01(state.t / math.max(V2.Crate.In, 1e-3)))
+		if state.burstT ~= nil and state.t >= state.pushStart then
+			mix = ease("cubic", clamp01((state.t - state.pushStart) / math.max(state.pushTime, 1e-3)))
+		end
+		if state.crateCenter == nil then
+			-- Caisse jamais vue : pas de plan avant l'éclatement, puis le rapprochement de la V1 (aucune coupure).
+			weight = math.min(weight, if state.burstT ~= nil and state.t >= state.pushStart then mix else 0)
+		end
+	end
+	local sweep = 0
+	local limit = V2.OrbitMax
+	if not state.tight and limit > 0 then
+		sweep = limit * (1 - math.exp(-math.max(state.sweep, 0) / limit)) -- monte en douceur vers limit, jamais de retour
+	end
+	local y = 0
+	if not state.destroyed then
+		y = shakeAt(state)
+	end
+	return {
+		Weight = weight,
+		Sweep = sweep,
+		Elevation = valueAt(state.elevation, state.t),
+		Screen = math.max(valueAt(state.screen, state.t), 0.02), -- l'objet ; la caisse : UnboxCinema.Crate
+		Aim = valueAt(state.aim, state.t),
+		ShakeX = 0,
+		ShakeY = y,
+		Mix = mix,
+	}
+end
+
 function UnboxCinema.Shot(state: State): Shot
+	if state.v2 then
+		return shotV2(state)
+	end
 	local cfg = state.cfg
 	local weight = 0
 	if not state.destroyed and not state.opts.Reduced and not state.exploded and state.t >= state.pushStart then
@@ -790,7 +905,43 @@ function UnboxCinema.Shot(state: State): Shot
 		Aim = valueAt(state.aim, state.t),
 		ShakeX = y * cfg.Shake.Across,
 		ShakeY = y,
+		Mix = 1,
 	}
+end
+
+-- L-843 (V2) : distance (studs) de la caméra au centre visé pour tenir `ref` studs à la part `screen` de la hauteur de
+-- l'écran (champ de vision Camera.Fov) ; plus loin si `height` (la hauteur montrée) dépasse V2.ScreenMax de l'écran ;
+-- toujours dans [V2.Distance.Min, V2.Distance.Max].
+function UnboxCinema.Distance(state: State, ref: number, screen: number, height: number): number
+	local cfg = state.cfg
+	local V2 = cfg.V2
+	local twoTan = 2 * math.tan(math.rad(cfg.Camera.Fov) / 2)
+	local want = math.max(ref, 0) / (twoTan * math.max(screen, 0.02))
+	local fit = math.max(height, 0) / (twoTan * math.max(V2.ScreenMax, 0.02))
+	return math.clamp(math.max(want, fit), V2.Distance.Min, V2.Distance.Max)
+end
+
+-- L-843 (V2) : la caisse montrée (centre, hauteur en studs), donnée par RevealController à chaque image avant
+-- l'éclatement ; ignoré ensuite (le dernier cadrage de la caisse sert de départ au passage vers l'objet).
+function UnboxCinema.SetCrate(state: State, center: Vector3, height: number)
+	if state.destroyed or state.burstT ~= nil or height ~= height or height <= 0 then
+		return
+	end
+	state.crateCenter = center
+	state.crateHeight = height
+	if state.crateRef == nil then
+		state.crateRef = height
+	end
+end
+
+-- L-843 (V2) : centre et distance du cadrage de la caisse (nil : la caisse n'a pas encore été vue).
+function UnboxCinema.Crate(state: State): (Vector3?, number)
+	local center = state.crateCenter
+	if center == nil then
+		return nil, 0
+	end
+	local screen = math.max(valueAt(state.crateScreen, state.t), 0.02)
+	return center, UnboxCinema.Distance(state, state.crateRef or state.crateHeight, screen, state.crateHeight)
 end
 
 -- Fin -----------------------------------------------------------------------------------------------------------------
@@ -863,6 +1014,9 @@ function UnboxCinema.GetState(state: State): { [string]: any }
 		Made = #ui.made,
 		PushStart = state.pushStart,
 		PushTime = state.pushTime,
+		V2 = state.v2, -- L-843
+		Mix = shot.Mix,
+		Rings = #ui.rings,
 	}
 end
 

@@ -3030,6 +3030,16 @@ local Features = {
 	TreadmillZoneEnter = false,
 	-- L-825 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TreadmillZoneEnterDev = true,
+	-- L-843 point 1 (retours PROD de Clément du 12/12, accord de Cantin du 14/12 ; Reveal/UnboxCinema, RevealController,
+	-- Config/Unbox.Cinema.V2) : mise en scène de l'ouverture v2, avec UnboxCamera : la caisse cadrée de près tant qu'elle
+	-- vit, puis l'objet (distance au plus Cinema.V2.Distance.Max) ; orbite d'un seul sens bornée, aucune en magasin
+	-- étroit ; secousses verticales seules, plus courtes ; l'objet ne tourne plus ; plus de halo à disques (un flash plein
+	-- écran) ; Grow et Top de la montée sur la caisse (L-789) ne prennent plus la place de ceux de l'objet. Client seul,
+	-- décoratif ; lu au début de chaque ouverture (Config/LiveFeatures.Hot). Première minute (décision C2) : éteint en PROD
+	-- jusqu'au test de Clément ; false = exactement la mise en scène de L-768.
+	UnboxCinemaV2 = false,
+	-- L-843 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	UnboxCinemaV2Dev = true,
 }
 
 export type Features = typeof(Features)

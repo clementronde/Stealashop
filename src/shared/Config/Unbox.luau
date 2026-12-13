@@ -704,6 +704,7 @@ Unbox.Cinema = {
 		TightShare = 0.7,
 		TightProbes = 12,
 		Distance = { Min = 4, Max = 60 }, -- studs (distance = hauteur de l'objet / (2 · tan(Fov/2) · Screen))
+		-- L-843 (UnboxCinemaV2) : ces Screen sont repris tels quels par la V2 (V0, à remesurer par le chef VFX).
 		Screen = {
 			RollStart = 0.098, Odds = 0.088, OddsAt = 0.6, RollEnd = 0.070, RollEndTime = 2.2,
 			Reveal = 0.068, PopDip = 0.048, PopDipFrom = 0.13, PopDipTo = 0.30, PopBack = 0.084, PopBackAt = 0.70,
@@ -773,6 +774,33 @@ Unbox.Cinema = {
 	-- Garde-fou : l'ouvreur à plus de TeleportCut studs (+ 2 × la largeur finale de l'objet) du colis avant Land
 	-- (téléporté) : la cinématique finit, caméra rendue.
 	TeleportCut = 40,
+	-- L-843 point 1 (retours PROD de Clément du 12/12 : caméra trop loin, objet qui bouge de gauche à droite, sphères ;
+	-- Features.UnboxCinemaV2 / UnboxCinemaV2Dev, lu au début de chaque ouverture). Ce qui change, le reste de Cinema est
+	-- gardé (Screen compris). Toutes les valeurs : V0 chef code, à caler avec Clément.
+	V2 = {
+		-- Distance caméra-centre visé (studs) : jamais au-delà de Max (60 en V1).
+		Distance = { Min = 4, Max = 18 },
+		-- Part de la hauteur de l'écran au-delà de laquelle la caméra recule (caisse qui grandit, gros objet), bornée à Max.
+		ScreenMax = 0.5,
+		-- Caisse cadrée tant qu'elle vit (avant l'éclatement) : Screen = sa hauteur à l'écran à sa taille de départ (elle
+		-- grandit ensuite à l'écran, jusqu'à ScreenMax) ; cadrage pris en In s (Cubic InOut) dès le début de l'ouverture ;
+		-- caméra côté allée (où sort l'objet). À l'éclatement, passage de la caisse à l'objet en PushIn (After, Time).
+		Crate = { Screen = 0.25, In = 0.8 },
+		-- Orbite : un seul sens, au plus OrbitMax ° au total (approche en douceur, jamais de retour) ; magasin étroit
+		-- (Camera.TightShare) : pas d'orbite du tout. L'objet ne tourne plus sur lui-même pendant la mise en scène.
+		OrbitMax = 40,
+		-- Secousses verticales seules, en sinus (Hz), plus courtes que la V1 (Shake) ; mêmes amplitudes.
+		Shake = {
+			Hz = 10,
+			Tier = { Time = 0.15, Amp = 0.042, Roll = 0.6 },
+			Reveal = { Time = 0.17, Amp = 0.052, Roll = 0.7 },
+			Step = { Time = 0.11, Amp = 0.022, Roll = 0.35 },
+			Top = { Time = 0.17, Amp = 0.044, Roll = 0.7 },
+		},
+		-- Plus de halo à disques à l'éclatement : un flash plein écran (Flash, tenu BurstHold s ; borné à Flash.Max).
+		BurstFlash = { Alpha = 0.5, Tint = "F4FFE1", Fall = 0.45 },
+		BurstHold = 0.12,
+	},
 }
 
 -- L-789 (retour de Clément du 12/12 sur L-781, accord de Cantin ; Features.RevealOnCrate / RevealOnCrateDev ; Shared/

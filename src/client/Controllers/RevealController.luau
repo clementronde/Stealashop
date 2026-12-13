@@ -1082,7 +1082,61 @@ end
 -- du centre de l'objet au cap de départ (celui de la caméra d'avant) + Sweep, à l'élévation Elevation, à la distance qui
 -- donne à l'objet la hauteur Screen de l'écran (champ de vision de référence Cinema.Camera.Fov), visée Aim au-dessus ;
 -- jamais dans un mur (Unbox.Clear, à chaque image). Secousse : décalage parallèle (aucune rotation de la caméra).
+-- L-843 (Features.UnboxCinemaV2, Cinema.V2) : calque v2. Avant l'éclatement, la caisse montrée par Reveal/Unbox est cadrée
+-- de près (UnboxCinema.SetCrate à chaque image, puis Crate) ; après, de la caisse à l'objet (Shot.Mix) ; distance bornée
+-- à Cinema.V2.Distance.Max (UnboxCinema.Distance) ; cap côté allée (là où sort l'objet, comme Unbox.CameraTarget) ;
+-- jamais dans un mur (Unbox.Clear) ; secousse verticale seule. Caisse pas encore vue avant l'éclatement : l'image d'avant.
+local function cinemaLayerV2(scene: Scene, cinema: any, base: CFrame): CFrame
+	local C = UnboxConfig.Cinema.Camera
+	local unbox: any = scene.unbox
+	if unbox and cinema.burstT == nil then
+		local box = unbox.box
+		if box and box.Parent ~= nil then
+			local ok, frame, size = pcall(function()
+				return box:GetBoundingBox()
+			end)
+			if ok and typeof(frame) == "CFrame" and typeof(size) == "Vector3" then
+				UnboxCinema.SetCrate(cinema, frame.Position, size.Y)
+			end
+		end
+	end
+	local shot = UnboxCinema.Shot(cinema)
+	local tanHalf = math.tan(math.rad(C.Fov) / 2)
+	local height = math.max(scene.itemHeight * math.max(scene.shownScale, 0.01), 0.3)
+	local center = anchorFrame(scene).Position + UP * (height * 0.5)
+	local out = base
+	local crateCenter, crateDistance = UnboxCinema.Crate(cinema)
+	if shot.Weight > 0 and (crateCenter ~= nil or cinema.burstT ~= nil) then
+		local distance = UnboxCinema.Distance(cinema, height, shot.Screen, height)
+		local mix = if crateCenter then shot.Mix else 1
+		local aimAt = center
+		if crateCenter and mix < 1 then
+			aimAt = crateCenter:Lerp(center, mix)
+			distance = crateDistance + (distance - crateDistance) * mix
+		end
+		UnboxCinema.SetAzimuth(cinema, math.atan2(scene.aisle.X, scene.aisle.Z))
+		local az = (UnboxCinema.Azimuth(cinema) or 0) + math.rad(shot.Sweep)
+		local el = math.rad(shot.Elevation)
+		local direction = Vector3.new(math.sin(az) * math.cos(el), math.sin(el), math.cos(az) * math.cos(el))
+		local focus = aimAt + UP * (distance * tanHalf * 2 * shot.Aim)
+		local from = aimAt + direction * distance
+		if scene.unbox then
+			from = Unbox.Clear(scene.unbox, from, focus) -- L-234 : jamais dans un mur ni derrière un rayon
+		end
+		local shotFrame = CFrame.lookAt(from, focus)
+		out = if shot.Weight >= 1 then shotFrame else base:Lerp(shotFrame, shot.Weight)
+	end
+	if shot.ShakeY ~= 0 then
+		local screen = 2 * math.max((out.Position - center).Magnitude, 1) * tanHalf
+		out = out + out.UpVector * (shot.ShakeY * screen)
+	end
+	return out
+end
+
 local function cinemaLayer(scene: Scene, cinema: any, base: CFrame): CFrame
+	if UnboxCinema.IsV2(cinema) then
+		return cinemaLayerV2(scene, cinema, base) -- L-843
+	end
 	local C = UnboxConfig.Cinema.Camera
 	local shot = UnboxCinema.Shot(cinema)
 	local tanHalf = math.tan(math.rad(C.Fov) / 2)
@@ -1318,6 +1372,9 @@ local function cinemaTight(scene: Scene, cinema: any)
 	local height = math.max(scene.itemHeight * math.max(scene.shownScale, 0.01), 0.3)
 	local center = anchorFrame(scene).Position + UP * (height * 0.5)
 	local want = math.clamp(height / (2 * tanHalf * C.Screen.RollStart), C.Distance.Min, C.Distance.Max)
+	if UnboxCinema.IsV2(cinema) then
+		want = UnboxCinema.Distance(cinema, height, C.Screen.RollStart, height) -- L-843 : distance bornée de la V2
+	end
 	local exclude: { Instance } = { fxFolder() }
 	for _, player in Players:GetPlayers() do
 		if player.Character then
@@ -1844,7 +1901,9 @@ local function updateItem(scene: Scene, dt: number)
 	if item == nil then
 		return
 	end
-	if scene.mode ~= "Anim" or scene.rig == nil then
+	-- L-843 : l'objet ne tourne pas sur lui-même pendant la mise en scène v2 (la caméra seule bouge).
+	local still = scene.cinema ~= nil and UnboxCinema.IsV2(scene.cinema)
+	if (scene.mode ~= "Anim" or scene.rig == nil) and not still then
 		scene.spin += Reveal.Fallback.Spin * dt
 	end
 	local grow = scene.grow
@@ -2364,6 +2423,7 @@ local function begin(payload: Payload)
 				return if rarity then rarity.Color else nil
 			end,
 			Rarity = payload.Rarity,
+			V2 = UnboxCinema.V2Enabled(), -- L-843 : lu au début de chaque ouverture (Config/LiveFeatures.Hot)
 		})
 		scene.cinema = if ok then state else nil
 		scene.cinemaCheck = (UnboxConfig :: any).Cinema.HotCheck
