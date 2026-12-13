@@ -22,6 +22,7 @@ local DATE = "2026-12-13"
 local DEV_PLACE_ID = 131580149465482
 local LAB_UNIVERSE_ID = 10779757060
 local RECENTRER = false -- true : translate chaque magasin (PivotTo) pour que la vitre soit au milieu exact de sa zone neuve (a +-0,5) ; a juger apres le DRY_RUN
+local EPAISSEUR_MIN = 0.05 -- plancher d'epaisseur (13/12, decision du Chef) : une dimension qui passerait sous 0,05 est ramenee a 0,05 ; une piece deja plus fine garde sa taille d'origine ; les positions sont reduites normalement
 local THIN = 12 -- murs invisibles : une dimension <= 12 est une epaisseur, gardee telle quelle
 local ABS_VEC = { ShutterClosedPivot = true, Map032_Avant = true }
 local ABS_X = { OrigX = true, Map033_OrigX = true }
@@ -111,7 +112,7 @@ local lim = mapF:FindFirstChild("LimitesInvisibles")
 local npc = {}
 for _, r in roots do for _, d in r.inst:GetDescendants() do if d:IsA("Humanoid") and d.Parent then npc[d.Parent] = true end end end
 local function inNPC(inst) local p = inst; while p and p ~= workspace do if npc[p] then return true end p = p.Parent end return false end
-local L = { parts = {}, npcs = {}, att = {}, lights = {}, emit = {}, beams = {}, tex = {}, sgui = {}, prompts = 0, attrDone = {}, attrOther = {}, tiny = {}, welds = 0 }
+local L = { parts = {}, npcs = {}, att = {}, lights = {}, emit = {}, beams = {}, tex = {}, sgui = {}, prompts = 0, attrDone = {}, attrOther = {}, tiny = {}, floored = {}, welds = 0 }
 for m in npc do L.npcs[#L.npcs + 1] = m end
 for _, r in roots do
 	local function visit(d)
@@ -119,7 +120,8 @@ for _, r in roots do
 			if not inNPC(d) then
 				L.parts[#L.parts + 1] = d
 				local s = d.Size
-				if math.min(s.X, s.Y, s.Z) * K < 0.05 then L.tiny[#L.tiny + 1] = d end
+				if math.min(s.X, s.Y, s.Z) < EPAISSEUR_MIN then L.tiny[#L.tiny + 1] = d
+				elseif math.min(s.X, s.Y, s.Z) * K < EPAISSEUR_MIN then L.floored[#L.floored + 1] = d end
 			end
 		elseif inNPC(d) then return
 		elseif d:IsA("Attachment") then L.att[#L.att + 1] = d
@@ -144,7 +146,7 @@ for _, r in roots do
 end
 note(("1. Inventaire : %d dossiers de zone ; %d pieces a mettre a l'echelle ; %d modeles avec Humanoid (position seulement) ; %d Attachment ; %d lumieres ; %d ParticleEmitter ; %d Beam ; %d Texture ; %d SurfaceGui (PixelsPerStud) ; %d ProximityPrompt (NON mis a l'echelle) ; %d Weld/Motor6D (non touches)."):format(#roots, #L.parts, #L.npcs, #L.att, #L.lights, #L.emit, #L.beams, #L.tex, #L.sgui, L.prompts, L.welds))
 note(("   attributs en position absolue a transformer : %d ; attributs Vector3/CFrame NON listes (a lire a la main) : %d%s"):format(#L.attrDone, #L.attrOther, #L.attrOther > 0 and (" ex. " .. L.attrOther[1]) or ""))
-note(("   pieces dont une dimension passerait sous 0,05 : %d%s"):format(#L.tiny, #L.tiny > 0 and (" ex. " .. L.tiny[1]:GetFullName():gsub("^Workspace%.Map%.", "")) or ""))
+note(("   pieces dont une dimension passerait sous 0,05 : %d ramenees au plancher de %s (position reduite, epaisseur 0,05) ; %d deja plus fines (taille gardee, seule la position est reduite) ; seuil d'arret : plus de 200 pieces encore sous le plancher%s"):format(#L.floored, f2(EPAISSEUR_MIN), #L.tiny, #L.tiny > 0 and (" ex. " .. L.tiny[1]:GetFullName():gsub("^Workspace%.Map%.", "")) or ""))
 if lim then note(("   Map/LimitesInvisibles : %d murs (epaisseur <= %d gardee)."):format(#lim:GetChildren(), THIN)) end
 
 -- ---------------------------------------------------------------- 2. portes, longueurs, vitrines (avant -> apres prevu)
@@ -343,7 +345,9 @@ note(("6. Sauvegarde : ServerStorage/MapBackups/%s (%d dossiers)."):format(BK_NA
 for _, p in L.parts do
 	local c = p.CFrame
 	local np = Tp(c.Position)
-	p.Size = p.Size * K
+	local sz = p.Size
+	local function ax(v) local w = v * K; if w >= EPAISSEUR_MIN then return w end return math.min(v, EPAISSEUR_MIN) end
+	p.Size = Vector3.new(ax(sz.X), ax(sz.Y), ax(sz.Z))
 	p.CFrame = CFrame.new(np) * (c - c.Position)
 end
 for _, m in L.npcs do

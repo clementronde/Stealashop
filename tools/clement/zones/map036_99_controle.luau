@@ -51,6 +51,14 @@ for k = 1, 6 do
 end
 note(("total %s studs ; marche a 44,8 studs/s : %d s ; porte 1 a x %s"):format(f1(total), math.floor(total / 44.8 + 0.5), f1(G[1])))
 
+local function tire(from, to, rp) -- rayon qui ignore ce qui est invisible (Transparency >= 0,9) : Bounds, calques, plaques
+	local ex = rp.FilterDescendantsInstances
+	for _ = 1, 8 do
+		local r = workspace:Raycast(from, to - from, rp)
+		if r and r.Instance.Transparency >= 0.9 then ex[#ex + 1] = r.Instance; rp.FilterDescendantsInstances = ex else return r end
+	end
+	return nil
+end
 -- magasins
 local rp = RaycastParams.new()
 rp.FilterType = Enum.RaycastFilterType.Exclude
@@ -84,7 +92,8 @@ for _, t in Tags:GetTagged("NPCStore") do
 			if k == 1 and (not premiere or win.Position.X - win.Size.X / 2 < premiere) then premiere = win.Position.X - win.Size.X / 2 end
 			-- rayons rue -> vitre
 			local ex = { win }
-			for _, n in { "WindowFractured", "Shutter" } do local o = t:FindFirstChild(n); if o then ex[#ex + 1] = o end end
+			for _, n in { "WindowFractured", "Shutter", "Bounds" } do local o = t:FindFirstChild(n); if o then ex[#ex + 1] = o end end
+			for _, c in t:GetChildren() do if c:IsA("MeshPart") then ex[#ex + 1] = c end end -- collision Box des coques de navire : pas un obstacle
 			rp.FilterDescendantsInstances = ex
 			local s = win.Position.Z > 0 and 1 or -1
 			local ar, tot = 0, 0
@@ -94,7 +103,7 @@ for _, t in Tags:GetTagged("NPCStore") do
 					local py = win.Position.Y + (j / 14 - 0.5) * (win.Size.Y - 1)
 					local from = Vector3.new(px, py, s * 20)
 					local to = Vector3.new(px, py, win.Position.Z - s * 0.5)
-					local r = workspace:Raycast(from, to - from, rp)
+					local r = tire(from, to, rp)
 					tot += 1
 					if r and (r.Position - to).Magnitude > 1.2 then ar += 1 end
 				end
@@ -117,7 +126,7 @@ if z1 then
 	for _, n in { "STORE_Z1_Superette", "STORE_Z1_Kiosque" } do
 		local s = z1:FindFirstChild(n)
 		local w = s and s:FindFirstChild("Window")
-		if w then fen[#fen + 1] = w; for _, c in { "Window", "WindowFractured", "Shutter" } do local o = s:FindFirstChild(c); if o then ex[#ex + 1] = o end end end
+		if w then fen[#fen + 1] = w; for _, c in { "Window", "WindowFractured", "Shutter", "Bounds" } do local o = s:FindFirstChild(c); if o then ex[#ex + 1] = o end end end
 	end
 	rp.FilterDescendantsInstances = ex
 	local pts = { Vector3.new(-7, 5, 0), Vector3.new(15, 5, -100), Vector3.new(15, 5, -60), Vector3.new(15, 5, 0), Vector3.new(15, 5, 60), Vector3.new(15, 5, 100) }
@@ -127,7 +136,7 @@ if z1 then
 		for _, w in fen do for _, dx in { -0.3, 0, 0.3 } do
 			local to = w.Position + w.CFrame.RightVector * (dx * w.Size.X)
 			tot += 1
-			local r = workspace:Raycast(from, to - from, rp)
+			local r = tire(from, to, rp)
 			if r == nil or (r.Position - to).Magnitude < 2 then vus += 1; v += 1 end
 		end end
 		lignes[#lignes + 1] = ("(%s ; %s) %d"):format(f1(from.X), f1(from.Z), v)
