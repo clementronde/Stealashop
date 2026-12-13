@@ -31,7 +31,9 @@
 --      dès que l'alerte de la nuit commence (ou la nuit, si on y saute : Messages.SealedNight).
 --   4. À 0 PV (WindowService.OnBroken, Kind « Event ») : ouverte. Sa vitre Window (et ses pièces) devient
 --      invisible et ne bloque plus rien, son contour OutlineHighlight s'éteint, attribut OpenedAt (heure
---      serveur, pour un effet de Clément). a440 (Features.ZoneBoxEverywhere) : la rareté des caisses est celle d'un
+--      serveur, pour un effet de Clément). L-796 v3 (Features.FortuneVaultBreak / …Dev) : son dossier BreaksAway (murs,
+--      toit, façade : facultatif) est caché de même, images, lumières et effets compris ; ShatterController joue les
+--      morceaux de son WindowFractured. a440 (Features.ZoneBoxEverywhere) : la rareté des caisses est celle d'un
 --      colis de zone (FortuneTower.ZoneBox, mêmes chances que RarityOdds ; lootOdds) au lieu de RarityOdds.
 --      Butin : LootCount caisses LootTier (Luxe) sur un rayon
 --      d'événement de StoreHeistService (AddEventShelf, vague 42, demande de Cantin du 2026-11-14 ; StoreId
@@ -111,6 +113,7 @@ local WINDOW_NAME = "Window"
 local HEALTH_BAR_POINT = "HealthBarPoint"
 local LOOT_SPAWN_FORMAT = "LootSpawn_%02d"
 local OUTLINE_NAME = "OutlineHighlight"
+local BREAKS_AWAY_NAME = "BreaksAway" -- L-796 v3 : dossier de Clément (murs, toit, façade) caché avec la porte
 local SPAWN_TAG = "FortuneVaultSpawn" -- point d'apparition, au contrat depuis la vague 42 (Contract/Tags, facultatif)
 -- Lus ailleurs.
 local ASSETS_NAME = "Assets"
@@ -550,6 +553,43 @@ local function lootPoints(model: Model, count: number): { Vector3 }
 	return points
 end
 
+-- L-796 v3 (Features.FortuneVaultBreak / …Dev) : lu à chaque ouverture ; Shared/LiveFeatures protégé (absent des faux arbres
+-- des bancs plus anciens : coupé, comme avant).
+local function vaultBreakOn(): boolean
+	local ok, on = pcall(function(): any
+		return (require :: any)(Shared.LiveFeatures).On("FortuneVaultBreak")
+	end)
+	return ok and on == true
+end
+
+-- Cache `root` et tout ce qu'il contient : pièces invisibles, sans collision, sans requête ni toucher ; L-796 v3 (`all`) :
+-- aussi les images, écrans, lumières et effets accrochés (le dossier BreaksAway : murs, toit, enseigne, néons).
+local function hideAll(root: Instance, all: boolean)
+	local instances: { Instance } = root:GetDescendants()
+	table.insert(instances, root)
+	for _, instance in instances do
+		if instance:IsA("BasePart") then
+			local part = instance :: BasePart
+			part.Transparency = 1
+			part.CanCollide = false
+			part.CanTouch = false
+			part.CanQuery = false
+		elseif not all then
+			continue
+		elseif instance:IsA("Decal") then -- Texture compris
+			(instance :: Decal).Transparency = 1
+		elseif
+			instance:IsA("LayerCollector")
+			or instance:IsA("Light")
+			or instance:IsA("ParticleEmitter")
+			or instance:IsA("Beam")
+			or instance:IsA("Trail")
+		then
+			(instance :: any).Enabled = false
+		end
+	end
+end
+
 local function openVault(vault: Vault, breaker: Player?)
 	if current ~= vault or vault.State ~= "Active" then
 		return
@@ -558,19 +598,13 @@ local function openVault(vault: Vault, breaker: Player?)
 	local model = vault.Model
 	local window = Find.path(model, WINDOW_NAME)
 	if window then
-		local parts: { Instance } = if window:IsA("BasePart") then { window } else {}
-		for _, descendant in window:GetDescendants() do
-			table.insert(parts, descendant)
-		end
-		for _, instance in parts do
-			if instance:IsA("BasePart") then
-				local part = instance :: BasePart
-				part.Transparency = 1
-				part.CanCollide = false
-				part.CanTouch = false
-				part.CanQuery = false
-			end
-		end
+		hideAll(window, false)
+	end
+	-- L-796 v3 : tout ce qui enferme le coffre (BreaksAway de Clément) disparaît avec la porte ; ses morceaux sont joués par
+	-- ShatterController. Sans dossier ou coupé : la porte seule, comme avant.
+	local breaksAway = model:FindFirstChild(BREAKS_AWAY_NAME, true)
+	if breaksAway and vaultBreakOn() then
+		hideAll(breaksAway, true)
 	end
 	local outline = model:FindFirstChild(OUTLINE_NAME, true)
 	if outline and outline:IsA("Highlight") then
