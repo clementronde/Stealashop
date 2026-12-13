@@ -8,6 +8,32 @@ local A, B = "STORE_Z1_Superette", "STORE_Z1_Kiosque"
 
 local function main()
 	print("== Banc refusedhit, scénario " .. MODE)
+	-- Lot vitres (13/12, L-889, Features.WindowHPOnGlassDev allumé dans le scénario regle) : propriétés de Roblox absentes du
+	-- faux d'a16 (ajout pur, aucune vérification changée) : BillboardGui.SizeOffset sur les modèles de barres, et
+	-- Camera.ViewportSize / WorldToViewportPoint (projection en perspective) sur la caméra du monde. Copie d'avant :
+	-- tests.luau.avant-vitres.
+	do
+		local function known(inst, key, value)
+			rawget(inst, "_known")[key] = true
+			if rawget(inst, "_props")[key] == nil then
+				rawget(inst, "_props")[key] = value
+			end
+		end
+		for _, gui in ReplicatedStorage.Assets.UI:GetDescendants() do
+			if gui:IsA("BillboardGui") then
+				known(gui, "SizeOffset", Vector2.new(0, 0))
+			end
+		end
+		local cam = Workspace.CurrentCamera
+		known(cam, "ViewportSize", Vector2.new(1280, 720))
+		known(cam, "WorldToViewportPoint", function(self, p)
+			local q = self.CFrame:PointToObjectSpace(p)
+			local depth = -q.Z
+			local focal = 360 / math.tan(math.rad(self.FieldOfView) / 2)
+			local d = if depth > 1e-3 then depth else 1e-3
+			return Vector3.new(640 + q.X * focal / d, 360 - q.Y * focal / d, depth), depth > 0
+		end)
+	end
 	-- Boutique de OTHER (UserId 2), à l'écart des magasins : sa porte est une vitrine « Plot ».
 	local plot = new("Model", { Name = "PLOT_Test" })
 	plot.WorldPivot = CFrame.new(-40, 0, 20)
