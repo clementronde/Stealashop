@@ -17,7 +17,9 @@
 -- Ici le contour est un UIStroke (Roblox ne dessine pas un TextStroke arrondi) : à l'effacement, il faut aussi jouer
 -- UIStroke.Transparency, sinon le contour reste noir sur le décor ; idem BackgroundTransparency de AvatarRing (demande à Cantin, liaison de UI-019).
 --
--- Rejouable : l'écran est refait de zéro (le Template est simple). Constantes : DRY_RUN = true (rien n'écrit).
+-- 13/12 (retour de Clément) : les annonces longues tiennent à 667 × 317 : message plafonné à 2 lignes (« … » ensuite), police 12 (nom) et 14
+-- (message), avatar 40 px, 4 px sous la barre ; pire cas calculé plus bas (bas de la pile à 307 px sur 317).
+-- Rejouable : l écran est refait de zéro (le Template est simple). Constantes : DRY_RUN = true (rien n'écrit).
 -- Sauvegarde : ServerStorage/MapBackups/<date>_UI_announce_chat.
 
 local DRY_RUN = true
@@ -34,6 +36,23 @@ assert(
 	`ui_announce_chat : place {game.PlaceId} refusée (seulement le DEV {DEV_PLACE_ID} ou le LAB {LAB_PLACE_ID}).`
 )
 
+-- Mesures (px) : voir le calcul du pire cas juste dessous.
+local RING_PX = 40 -- cercle (44 avant) ; l image fait 28 px dedans (rien de rogné) : gagne 4 px par ligne
+local MAX_TEXT_PX = 460 -- largeur max d un message : au-delà, il passe à la ligne (Root fait 0,8 de l écran : 485 px utiles à 667 px)
+local AUTHOR_PX, MESSAGE_PX = 12, 14 -- tailles par rôle (13 et 15 avant) ; 12 px de police = 15 px de ligne, 14 = 17
+local AUTHOR_LINE, MESSAGE_LINE = 15, 17
+local MESSAGE_MAX_LINES = 2 -- au-delà : « … » (voir le calcul plus bas)
+local LINE_GAP, COL_GAP = 3, 2
+
+-- Pire cas à 667 × 317 (13/12 : 5 lignes de 3 lignes de texte faisaient 354 px, bas à 364 px, hors écran) : barre Roblox 36 px + 4 px,
+-- puis 5 lignes dont le texte occupe NOM (15 px) + 2 px + MESSAGE plafonné à 2 lignes (34 px) = 51 px (l avatar de 40 px est plus bas),
+-- plus 4 espaces de 3 px : 5 × 51 + 12 = 267 px ; bas de la pile à 36 + 4 + 267 = 307 px sur 317 : tout tient, rien de coupé.
+-- Un message de plus de 2 lignes (≈ 104 signes à 460 px de large) finit par « … » : proposé à Cantin de limiter la case ANNOUNCE à 100 signes.
+local STACK_TOP, STACK_MAX_LINES = 36 + 4, 5
+local worstLine = math.max(RING_PX, AUTHOR_LINE + COL_GAP + MESSAGE_MAX_LINES * MESSAGE_LINE)
+local worstBottom = STACK_TOP + STACK_MAX_LINES * worstLine + (STACK_MAX_LINES - 1) * LINE_GAP
+print(`[UI-019 chat] pire cas : {STACK_MAX_LINES} lignes de {worstLine} px, bas de la pile à {worstBottom} px (écrans de 317 px et plus : {if worstBottom <= 317 then "tient" else "DÉPASSE"})`)
+assert(worstBottom <= 317, "ui_announce_chat : 5 lignes ne tiennent pas à 667 × 317.")
 local old = StarterGui:FindFirstChild("UI_AnnounceChat")
 print(`[UI-019 chat] {if DRY_RUN then "DRY_RUN, rien n'est écrit" else "écriture"} ; UI_AnnounceChat {if old then "existe (sauvegardé puis refait)" else "à créer"}`)
 if DRY_RUN then
@@ -61,8 +80,6 @@ local FONT = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeig
 local INK = Color3.fromRGB(27, 27, 36)
 local GOLD = Color3.fromRGB(255, 217, 28)
 local WHITE = Color3.new(1, 1, 1)
-local RING_PX = 44 -- cercle ; l'image fait 32 px dedans (rien de rogné)
-local MAX_TEXT_PX = 380 -- largeur max d'un message : au-delà, il passe à la ligne
 
 local function new(class, name, parent, props)
 	local made = Instance.new(class)
@@ -86,13 +103,13 @@ local function inkStroke(label, thickness)
 	return s
 end
 
-local function text(parent, name, color, size)
+local function text(parent, name, color, size, maxLines)
 	local l = new("TextLabel", name, parent, {
 		BackgroundTransparency = 1,
 		FontFace = FONT,
 		Text = if name == "AuthorLabel" then "Name" else "Message",
 		TextColor3 = color,
-		TextSize = size, -- tailles par rôle : 13 le nom, 15 le message ; le jeu les met à l'échelle avec l'écran
+		TextSize = size, -- tailles par rôle : 12 le nom, 14 le message
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextScaled = false, -- d'abord : TextScaled remet TextWrapped à true
 		TextWrapped = true,
@@ -102,7 +119,11 @@ local function text(parent, name, color, size)
 	})
 	inkStroke(l, 0.09)
 	-- AutomaticSize XY + largeur max : le texte passe à la ligne au-delà de MAX_TEXT_PX
-	new("UISizeConstraint", "UISizeConstraint", l, { MaxSize = Vector2.new(MAX_TEXT_PX, math.huge) })
+	-- Annonce très longue : au plus maxLines lignes puis « … » (le texte complet reste celui que l admin a tapé, 150 signes au plus) ;
+	-- c est ce plafond qui fait tenir 5 lignes à 667 × 317 (calcul plus bas).
+	l.TextTruncate = Enum.TextTruncate.AtEnd
+	local lineH = if name == "AuthorLabel" then AUTHOR_LINE else MESSAGE_LINE
+	new("UISizeConstraint", "UISizeConstraint", l, { MaxSize = Vector2.new(if name == "AuthorLabel" then 200 else MAX_TEXT_PX, (maxLines or 1) * lineH) })
 	return l
 end
 
@@ -122,7 +143,7 @@ gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 local root = new("Frame", "Root", gui, {
 	BackgroundTransparency = 1,
 	AnchorPoint = Vector2.new(0.5, 0),
-	Position = UDim2.new(0.5, 0, 0, 10), -- haut du milieu, 10 px sous la barre ; jamais sur le joystick
+	Position = UDim2.new(0.5, 0, 0, 4), -- haut du milieu, 4 px sous la barre (10 avant) ; jamais sur le joystick
 	Size = UDim2.new(0.8, 0, 0, 0),
 	AutomaticSize = Enum.AutomaticSize.Y,
 })
@@ -131,7 +152,7 @@ new("UIListLayout", "UIListLayout", root, {
 	FillDirection = Enum.FillDirection.Vertical,
 	HorizontalAlignment = Enum.HorizontalAlignment.Center,
 	SortOrder = Enum.SortOrder.LayoutOrder,
-	Padding = UDim.new(0, 6),
+	Padding = UDim.new(0, LINE_GAP),
 })
 
 local line = new("Frame", "Line", root, {
@@ -177,11 +198,11 @@ new("UIListLayout", "UIListLayout", col, {
 	FillDirection = Enum.FillDirection.Vertical,
 	HorizontalAlignment = Enum.HorizontalAlignment.Left,
 	SortOrder = Enum.SortOrder.LayoutOrder,
-	Padding = UDim.new(0, 4), -- un espace entre le nom et le message
+	Padding = UDim.new(0, COL_GAP), -- un espace entre le nom et le message
 })
-new("UIPadding", "UIPadding", col, { PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 2), PaddingLeft = UDim.new(0, 2), PaddingRight = UDim.new(0, 2) })
-text(col, "AuthorLabel", GOLD, 13).LayoutOrder = 1
-text(col, "MessageLabel", WHITE, 15).LayoutOrder = 2
+new("UIPadding", "UIPadding", col, { PaddingTop = UDim.new(0, 0), PaddingBottom = UDim.new(0, 0), PaddingLeft = UDim.new(0, 2), PaddingRight = UDim.new(0, 2) })
+text(col, "AuthorLabel", GOLD, AUTHOR_PX, 1).LayoutOrder = 1
+text(col, "MessageLabel", WHITE, MESSAGE_PX, MESSAGE_MAX_LINES).LayoutOrder = 2
 
 gui.Parent = StarterGui
 
