@@ -2946,6 +2946,14 @@ local Features = {
 	UnboxFullInventoryGuard = false,
 	-- Audit 13/12 n° 10 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	UnboxFullInventoryGuardDev = true,
+	-- Audit 13/12 (n° 5, lot L6a) : le record « Most money/s » et le classement de la semaine gardaient un boost qui venait
+	-- de finir (×2 argent, événement, admin abuse) ou le bonus d'un ami qui venait de partir : LeaderboardService divisait
+	-- l'attribut Income, remis au plus une fois par seconde, par le facteur du moment lu en direct. Allumé : le revenu affiché
+	-- est recalculé au même instant que ce facteur (LeaderboardService.recordIncome, lu à chaque calcul du record). Les
+	-- records déjà gonflés restent (décision de Cantin). Éteint en PROD (décision C2) ; false = l'attribut, comme avant.
+	LeaderboardIncomeNow = false,
+	-- Audit 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	LeaderboardIncomeNowDev = true,
 }
 
 export type Features = typeof(Features)

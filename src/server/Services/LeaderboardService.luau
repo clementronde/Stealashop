@@ -119,9 +119,37 @@ local function momentaryFactor(player: Player): number
 	return 1
 end
 
+-- Audit 13/12 (n° 5, lot L6a ; Features.LeaderboardIncomeNow, LeaderboardIncomeNowDev dans le jeu DEV) : revenu affiché
+-- du joueur. L'attribut Income n'est remis qu'au prochain passage de DisplayService (au plus une fois par seconde) alors
+-- que momentaryFactor est lu en direct : à la fin d'un boost ou d'un événement, ou au départ d'un ami, le record gardait
+-- le boost. Allumé : recalculé maintenant, comme DisplayService pose l'attribut (revenu exposé × M global, arrondi par
+-- Formulas.RoundIncome ; 0 sans objet exposé, compte déjà oublié au départ compris). Coupé, ou DisplayService illisible
+-- (une ligne) : l'attribut, comme avant.
+local function shownIncome(player: Player): number
+	local read, on = pcall(function(): boolean
+		return (require(ReplicatedStorage.Shared.LiveFeatures) :: any).On("LeaderboardIncomeNow") == true
+	end)
+	if read and on then
+		local ok, value = pcall(function(): number
+			local Display = require(script.Parent.DisplayService) :: any
+			local exposed = Display.GetIncome(player)
+			if not (type(exposed) == "number" and exposed > 0) then
+				return 0
+			end
+			local Formulas = require(ReplicatedStorage.Shared.Config.Formulas) :: any
+			return Formulas.RoundIncome(exposed * Display.GetGlobalMultiplier(player))
+		end)
+		if ok then
+			return finite(value)
+		end
+		sayOnce("incomeNow", `revenu du moment illisible ({tostring(value)}) : record à l'attribut Income`)
+	end
+	return finite(player:GetAttribute(INCOME_ATTRIBUTE))
+end
+
 -- Revenu par seconde qui compte pour le record « Most money/s » (sans les boosts du moment).
 local function recordIncome(player: Player): number
-	return finite(player:GetAttribute(INCOME_ATTRIBUTE)) / momentaryFactor(player)
+	return shownIncome(player) / momentaryFactor(player)
 end
 
 function LeaderboardService.RecordIncome(player: Player): number
