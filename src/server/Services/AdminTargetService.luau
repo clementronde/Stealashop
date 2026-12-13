@@ -14,6 +14,7 @@
 --     porte de SA boutique jusqu'à la fin, que le verrou du jeu (Features.ShopLock, SkillTree.LockOn) soit allumé ou non.
 --     Attribut LockedUntil de la parcelle (SkillTree.Lock.UntilAttribute) posé à la fin du méga lock (grille et texte du
 --     verrou chez les clients), remis s'il est effacé ou raccourci en route (fin du verrou normal), retiré à la fin.
+--     L-823 (Features.ShopLockNoReentry / …Dev) : porte cassée refaite à la pose (WindowService.Rebuild).
 --   - Méga force : fin gardée par joueur (attribut AdminMegaForceEndsAt) ; accroche WindowService.GetHitDamageMultiplier
 --     (chaînée, celle d'avant gardée) : un coup sur la vitrine d'un magasin PNJ retire ses PV max × Margin (casse d'un
 --     coup). Le genre de la cible est lu par un point d'accroche AddHitGate (appelé juste avant les dégâts, il laisse
@@ -354,6 +355,30 @@ local function commandLuck(target: Player, value: number?, text: string?): (bool
 	return true, string.format(MESSAGES.LuckSet, AdminAbuse.FactorText(factor), target.Name)
 end
 
+-- L-823 (Features.ShopLockNoReentry / …Dev) : sous le méga lock, une porte déjà cassée laissait entrer tout le monde sous
+-- la grille (le serveur ne sort personne d'une boutique à la porte cassée). Elle est refaite (PV max) juste après la pose
+-- du verrou, comme le verrou porte cassée (L-800 d) : PvPService ferme la fenêtre de vol et sort les non-propriétaires.
+local function noReentryOn(): boolean
+	local features = Features :: any
+	return features.ShopLockNoReentry == true or (features.ShopLockNoReentryDev == true and isDev())
+end
+
+local function rebuildBrokenDoor(plot: Instance)
+	local windows = sibling("WindowService")
+	if not noReentryOn() or windows == nil or type(windows.GetWindowId) ~= "function" or type(windows.IsBroken) ~= "function" or type(windows.Rebuild) ~= "function" then
+		return
+	end
+	local ok, rebuilt = pcall(function(): boolean
+		local id = windows.GetWindowId(plot)
+		return type(id) == "string" and windows.IsBroken(id) == true and windows.Rebuild(id) == true
+	end)
+	if ok and rebuilt then
+		log(`méga lock sur {plot.Name} : porte cassée refaite`)
+	elseif not ok then
+		warn(`[AdminTargetService] porte du méga lock : {rebuilt}`)
+	end
+end
+
 local function commandLock(target: Player, text: string?): (boolean, string)
 	if isClear(text) then
 		endLock(target, "retiré par un admin")
@@ -377,6 +402,7 @@ local function commandLock(target: Player, text: string?): (boolean, string)
 	-- Relancé plus court : la fin affichée suit le nouveau méga lock.
 	plot:SetAttribute(lockAttribute(), lock.EndsAt)
 	setAttribute(target, AdminTarget.LockEndsAtAttribute, lock.EndsAt)
+	rebuildBrokenDoor(plot)
 	return true, string.format(MESSAGES.LockSet, target.Name, durationText(duration))
 end
 
