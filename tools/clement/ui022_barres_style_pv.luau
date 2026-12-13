@@ -8,6 +8,19 @@
 -- écrit par le code, voir la liaison). Coups rapprochés : le code fusionne les flashs blancs et ne fait trembler que Bar (jamais
 -- Label). Le vert lime reste partout (règle de Clément) : la couleur selon les PV est une question pour Clément, pas dans ce script.
 --
+-- V3 (13/12, PV de la vitre beaucoup plus visibles ; maquette Figma, section « UI-022 v3 (13/12) », planche
+-- Captures/2026-12-13_UI022_v3/planche_UI022_v3.png) : le remplissage passe au dégradé lime en 6 points (cassure à 40 %) et le reflet
+-- FillGloss devient une bande DROITE de 16 % de la hauteur, #F3FFD0, de 34 % à 0 % d'opacité (UIGradient de transparence), collée à la
+-- part verte (elle est enfant de Fill : elle suit le vert et disparaît avec lui). Mêmes noms, mêmes tailles de billboard. Le placement
+-- au point d'impact, l'apparition à moins de 10 studs, le -1 et les fissures sont du code (texte de liaison de UI-022 v3).
+--
+-- V4 (13/12 soir, « très cool, le style est joli » ; maquette Figma, section « UI-022 v4 (13/12 soir) », planche
+-- Captures/2026-12-13_UI022_v4/planche_UI022_v4.png) : le STYLE ne change pas. La barre de la vitre (BB_WindowHP et BB_GlassHealth) est
+-- posée SUR la vitre, à hauteur de frappe, et suit le joueur : le billboard reçoit des attributs de distance (DIST_ATTRS, valeurs à
+-- tester par Cantin, lus par le code, aucun nom du contrat ne change). Le texte « x/y HP » passe au contour fort (GLASS_TEXT_STROKE 0,13,
+-- jointure arrondie) et reste au-dessus de la part perdue blanche (ZIndex du Label au-dessus de Fill et Flash). Le « -1 », les fissures,
+-- la distance et le placement sont du code (texte de liaison de UI-022 v4).
+--
 -- Une seule recette (style « barre de PV » de Clément) : COINS DROITS (aucun UICorner), piste bleu nuit #10152E un peu transparente,
 -- bord sombre fin #05070F (jointure Miter), remplissage vert lime en dégradé (#C6FF4F > #7DE81A > #55C410, plus clair en haut) + reflet
 -- FillGloss, texte « x/y » blanc GothamBlack à contour sombre #05070F en jointure ARRONDIE, centré sur toute la barre, sans tenons.
@@ -45,13 +58,39 @@ local TRACK_TRANSPARENCY = 0.06
 local STROKE_COLOR = Color3.fromHex("#05070F")
 local SCREEN_STROKE_PX = 1.5 -- bord d'une barre d'écran (FixedSize)
 local BILLBOARD_STROKE = 0.07 -- bord d'une barre de billboard (ScaledSize), à régler en capture
-local FILL_GRADIENT = ColorSequence.new({
+local FILL_GRADIENT = ColorSequence.new({ -- V3 : 6 points, cassure nette entre 39 % et 41 %
 	ColorSequenceKeypoint.new(0, Color3.fromHex("#C6FF4F")),
-	ColorSequenceKeypoint.new(0.5, Color3.fromHex("#7DE81A")),
+	ColorSequenceKeypoint.new(0.12, Color3.fromHex("#B9FC42")),
+	ColorSequenceKeypoint.new(0.39, Color3.fromHex("#A3F632")),
+	ColorSequenceKeypoint.new(0.41, Color3.fromHex("#7DE81A")),
+	ColorSequenceKeypoint.new(0.72, Color3.fromHex("#6AD715")),
 	ColorSequenceKeypoint.new(1, Color3.fromHex("#55C410")),
 })
-local GLOSS_TRANSPARENCY, GLOSS_HEIGHT = 0.78, 0.42
+local GLOSS_COLOR = Color3.fromHex("#F3FFD0") -- V3 : reflet droit, jaune-vert très pâle
+local GLOSS_HEIGHT = 0.16 -- V3 : 16 % de la hauteur du remplissage (avant 42 %)
+local GLOSS_TRANSPARENCY = NumberSequence.new({ -- V3 : 34 % d'opacité en haut, 0 % en bas de la bande
+	NumberSequenceKeypoint.new(0, 0.66),
+	NumberSequenceKeypoint.new(0.25, 0.73),
+	NumberSequenceKeypoint.new(0.75, 0.87),
+	NumberSequenceKeypoint.new(1, 1),
+})
 local TEXT_STROKE = 0.09
+local GLASS_TEXT_STROKE = 0.13 -- V4 : contour fort du texte de la vitre (maquette : 3,3 px sur 21 px)
+-- V4 : la barre de la vitre s'estompe avec la distance au point de vitre visé (studs) ; Cantin règle les valeurs en jeu.
+local DIST_ATTRS = {
+	DistFull = 8, -- au contact : taille 100 %, opacité 100 %, texte
+	DistMid = 14, -- moyen : taille 70 %, opacité 75 %
+	DistFar = 20, -- loin : taille 45 %, opacité 35 %, texte caché sous 55 % de taille (11 px)
+	DistHide = 20, -- au-delà : cachée (fondu 0,18 s)
+	ScaleMid = 0.7,
+	ScaleFar = 0.45,
+	AlphaMid = 0.75,
+	AlphaFar = 0.35,
+	LabelMinScale = 0.55,
+	TutorialDistHide = 26, -- première vitre du tuto : visible de plus loin, même sans arme
+	AimLiftPx = 40, -- hauteur au-dessus du point visé puis du point d'impact (px écran, avant mise à l'échelle)
+	HoldPx = 12, -- on ignore les écarts d'impact sous 12 px après le premier coup
+}
 local TEXT_BOX_H = 0.86 -- V2 : hauteur du Label (TextScaled) en fraction de la barre ; ≈ 72 % de la hauteur de la barre en corps de police (interligne ≈ 1,2)
 local MIN_SCREEN_TEXT = 11
 local GLASS_FILL_WIDTH = 0.93 -- attribut FillWidth lu par WindowController (Config/Shatter.GlassHealth.FillWidthAttribute)
@@ -144,14 +183,18 @@ local function styleFill(fill)
 	gloss.AnchorPoint = Vector2.zero
 	gloss.Position = UDim2.fromScale(0, 0)
 	gloss.Size = UDim2.fromScale(1, GLOSS_HEIGHT)
-	gloss.BackgroundColor3 = Color3.new(1, 1, 1)
-	gloss.BackgroundTransparency = GLOSS_TRANSPARENCY
+	gloss.BackgroundColor3 = GLOSS_COLOR
+	gloss.BackgroundTransparency = 0 -- la transparence vient du UIGradient ci-dessous (V3)
 	gloss.BorderSizePixel = 0
 	gloss.ZIndex = fill.ZIndex
+	local glossGradient = gloss:FindFirstChildOfClass("UIGradient") or new("UIGradient", {}, gloss)
+	glossGradient.Rotation = 90
+	glossGradient.Color = ColorSequence.new(Color3.new(1, 1, 1))
+	glossGradient.Transparency = GLOSS_TRANSPARENCY
 end
 
 -- texte : GothamBlack blanc, contour sombre en jointure ARRONDIE, TextScaled + TextWrapped ; center = centré sur toute la barre
-local function styleText(label, center, screen)
+local function styleText(label, center, screen, strokeThickness)
 	label.Font = Enum.Font.GothamBlack
 	label.TextColor3 = Color3.new(1, 1, 1)
 	label.TextScaled = true
@@ -168,7 +211,7 @@ local function styleText(label, center, screen)
 	local stroke = label:FindFirstChildOfClass("UIStroke") or new("UIStroke", {}, label)
 	stroke.Color = STROKE_COLOR
 	stroke.Transparency = 0
-	stroke.Thickness = TEXT_STROKE
+	stroke.Thickness = strokeThickness or TEXT_STROKE
 	stroke.StrokeSizingMode = Enum.StrokeSizingMode.ScaledSize
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
 	stroke.LineJoinMode = Enum.LineJoinMode.Round
@@ -242,7 +285,13 @@ for _, name in { "BB_WindowHP", "BB_TruckHP", "BB_FortuneHP" } do
 	end
 	styleTrack(bar, true)
 	styleFill(fill)
-	styleText(label, false, false)
+	local glass = (name == "BB_WindowHP")
+	styleText(label, false, false, if glass then GLASS_TEXT_STROKE else nil)
+	if glass then
+		for attr, value in DIST_ATTRS do
+			bb:SetAttribute(attr, value) -- V4 : lus par le code (distance, fondu, taille)
+		end
+	end
 	label.ZIndex = fill.ZIndex + 3
 	done += 1
 end
@@ -323,7 +372,10 @@ if CREATE_GLASS then
 		}, bar)
 		styleTrack(bar, true)
 		styleFill(fill)
-		styleText(label, true, false)
+		styleText(label, true, false, GLASS_TEXT_STROKE)
+		for attr, value in DIST_ATTRS do
+			bb:SetAttribute(attr, value)
+		end
 		done += 1
 	end
 end
