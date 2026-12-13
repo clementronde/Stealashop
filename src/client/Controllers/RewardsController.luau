@@ -111,6 +111,23 @@ type Gift = {
 	claimedPill: GuiObject?,
 	claimFx: GuiObject?,
 	fallback: TextButton?,
+	-- L-884 (Features.FreeGiftSteps) : carte FAVORITE et fenêtres LikePopup / FavoritePopup de Clément (facultatives).
+	favoriteButton: GuiObject?,
+	favoritedLabel: GuiObject?,
+	favoriteCheck: GuiObject?,
+	likePopup: Popup?,
+	favoritePopup: Popup?,
+}
+
+-- L-884 : une fenêtre d'étape (LikePopup, FavoritePopup) : ConfirmButton (« I LIKED IT »), puis Checking (Spinner qui
+-- tourne, CheckingLabel écrit par le code) ; CancelButton (facultatif) la ferme.
+type Popup = {
+	frame: GuiObject,
+	confirm: GuiObject,
+	checking: GuiObject?,
+	spinner: GuiObject?,
+	label: Instance?,
+	cancel: GuiObject?,
 }
 
 -- Une ligne de palier clonée.
@@ -541,6 +558,61 @@ local giftJoined = false -- invitation : Joined ou AlreadyMember dans cette sess
 local giftPrompting = false
 local giftGroupName: string = GIFT_CLAIM.GroupName
 
+-- L-884 (Clément 13/12 ; Features.FreeGiftSteps / FreeGiftStepsDev, lu à chaque toucher) : chaque étape de la page ouvre une
+-- fenêtre. LIKE : LikePopup de Clément (« I LIKED IT », puis « CHECKING... » Steps.CheckSeconds s : Roblox n'a aucune API de
+-- like) ; FAVORITE : la fenêtre de favori de Roblox (AvatarEditorService:PromptSetFavorite sur la place) ; erreur ou réponse
+-- Failed : même traitement que LIKE (FavoritePopup de Clément, sinon fait tout de suite) ; refus du joueur : rien. JOIN :
+-- comme avant. Côté client seulement, pour la session : LIKE et FAVORITE ne débloquent rien (seul le groupe, vérifié par le
+-- serveur). Coupé : LIKE coché au toucher et FAVORITE sans effet, comme avant ; les fenêtres restent cachées.
+local STEPS = Rewards.GroupGift.Steps
+local giftFavorited = false -- FAVORITE fait dans cette session
+local favoriteWaitUntil = 0 -- os.clock() jusqu'auquel la fenêtre de favori de Roblox attend sa réponse ; 0 : aucune
+local favoriteConnected = false -- PromptSetFavoriteCompleted écouté (au 1er FAVORITE)
+local checkToken = 0 -- change à chaque « CHECKING... » lancé ou annulé
+local checkingPopup: Popup? = nil -- fenêtre en « CHECKING... »
+
+local function stepsOn(): boolean
+	return features.FreeGiftSteps == true or (features.FreeGiftStepsDev == true and isDevGame)
+end
+
+local function hidePopup(popup: Popup?)
+	if popup then
+		setVisible(popup.frame, false)
+		setVisible(popup.confirm, true)
+		setVisible(popup.checking, false)
+	end
+end
+
+-- Fenêtres fermées (page quittée, écran fermé) ; un « CHECKING... » en cours est annulé (l'étape n'est pas faite).
+local function closePopups(gift: Gift)
+	if checkingPopup ~= nil then
+		checkToken += 1
+		checkingPopup = nil
+	end
+	hidePopup(gift.likePopup)
+	hidePopup(gift.favoritePopup)
+end
+
+-- Fenêtre `name` de l'écran, cachée ; nil sans elle ou sans son ConfirmButton.
+local function bindPopup(gui: ScreenGui, name: string): Popup?
+	local frame = guiObject(gui, name)
+	local confirm = guiObject(frame, "ConfirmButton")
+	if frame == nil or confirm == nil then
+		return nil
+	end
+	local checking = guiObject(frame, "Checking")
+	local popup: Popup = {
+		frame = frame,
+		confirm = confirm,
+		checking = checking,
+		spinner = guiObject(checking, "Spinner"),
+		label = if checking then Find.path(checking, "CheckingLabel") else nil,
+		cancel = guiObject(frame, "CancelButton"),
+	}
+	hidePopup(popup)
+	return popup
+end
+
 local function giftOn(): boolean
 	local base = features.GroupJoinGift == true or (features.GroupJoinGiftDev == true and isDevGame)
 	local claim = features.GroupGiftClaim == true or (features.GroupGiftClaimDev == true and isDevGame)
@@ -651,6 +723,7 @@ local function bindGift(gui: ScreenGui, tabs: Instance?): Gift
 	local page = guiObject(gui, "GiftPage")
 	local likeCard = guiObject(page, "LikeCard")
 	local groupCard = guiObject(page, "GroupCard")
+	local favoriteCard = guiObject(page, "FavoriteCard") -- L-884
 	local claimButton = guiObject(page, "ClaimButton")
 	local gift: Gift = {
 		tab = giftTab,
@@ -671,6 +744,11 @@ local function bindGift(gui: ScreenGui, tabs: Instance?): Gift
 		claimedPill = guiObject(page, "ClaimedPill"),
 		claimFx = guiObject(page, "ClaimFx"),
 		fallback = nil,
+		favoriteButton = guiObject(favoriteCard, "FavoriteButton"), -- L-884
+		favoritedLabel = guiObject(favoriteCard, "FavoritedLabel"),
+		favoriteCheck = guiObject(favoriteCard, "Check"),
+		likePopup = bindPopup(gui, "LikePopup"),
+		favoritePopup = bindPopup(gui, "FavoritePopup"),
 	}
 	if page == nil and giftOn() then
 		if IS_STUDIO and not reported.giftPage then
@@ -707,6 +785,7 @@ local function paintGift(current: Screen)
 		end
 	end
 	if gift.page == nil or not on or not (isOpen and tab == "Gift") then
+		closePopups(gift) -- L-884
 		return
 	end
 	setText(gift.rewardLabel, GIFT_CLAIM.RewardText)
@@ -717,6 +796,11 @@ local function paintGift(current: Screen)
 	setVisible(gift.joinButton, not member)
 	setVisible(gift.joinedLabel, member)
 	setVisible(gift.groupCheck, member)
+	if stepsOn() then -- L-884 : coupé, la carte FAVORITE reste telle que Clément l'a posée
+		setVisible(gift.favoriteButton, not giftFavorited)
+		setVisible(gift.favoritedLabel, giftFavorited)
+		setVisible(gift.favoriteCheck, giftFavorited)
+	end
 	setVisible(gift.claimButton, not claimed)
 	setVisible(gift.disabledShade, not member)
 	setVisible(gift.claimedPill, claimed)
@@ -956,6 +1040,121 @@ local function claimWeekly()
 		return
 	end
 	net.Client.ClaimWeekly:Fire()
+end
+
+------------------------------------------------------------------------------
+-- L-884 : étapes LIKE et FAVORITE de la page Free Gift (Features.FreeGiftSteps), client seulement
+------------------------------------------------------------------------------
+
+local function openPopup(popup: Popup)
+	if checkingPopup ~= nil then
+		return
+	end
+	setVisible(popup.confirm, true)
+	setVisible(popup.checking, false)
+	setVisible(popup.frame, true)
+end
+
+-- ConfirmButton touché : « CHECKING... » Steps.CheckSeconds s (Spinner tourne), puis fenêtre fermée et étape faite.
+local function startCheck(popup: Popup, onDone: () -> ())
+	if checkingPopup ~= nil or not popup.frame.Visible then
+		return
+	end
+	checkToken += 1
+	local token = checkToken
+	checkingPopup = popup
+	setVisible(popup.confirm, false)
+	setVisible(popup.checking, true)
+	setText(popup.label, STEPS.CheckingText)
+	task.spawn(function()
+		local elapsed = 0
+		while token == checkToken and elapsed < STEPS.CheckSeconds do
+			local spinner = popup.spinner
+			if spinner then
+				spinner.Rotation = (elapsed * STEPS.SpinDegreesPerSecond) % 360
+			end
+			elapsed += task.wait()
+		end
+		if token ~= checkToken then
+			return -- fenêtre fermée ou page quittée : étape pas faite
+		end
+		checkingPopup = nil
+		hidePopup(popup)
+		onDone()
+		refresh()
+	end)
+end
+
+local function cancelPopup(popup: Popup)
+	if checkingPopup == popup then
+		checkToken += 1
+		checkingPopup = nil
+	end
+	hidePopup(popup)
+end
+
+local function likeStep(current: Screen)
+	if giftLiked then
+		return
+	end
+	local popup = current.gift.likePopup
+	if popup == nil then
+		reportOnce("likePopup", `{SCREEN}.LikePopup (avec ConfirmButton) introuvable : LIKE coché au toucher, comme avant`)
+		giftLiked = true
+		refresh()
+		return
+	end
+	openPopup(popup)
+end
+
+-- Fenêtre de favori de Roblox impossible (erreur, place non publiée, réponse Failed) : même traitement que LIKE.
+local function favoriteFallback(current: Screen?)
+	local popup = if current then current.gift.favoritePopup else nil
+	if popup then
+		openPopup(popup)
+	else
+		giftFavorited = true
+		refresh()
+	end
+end
+
+local function onFavoriteResult(result: any)
+	if favoriteWaitUntil == 0 then
+		return -- pas notre fenêtre, ou réponse arrivée après FavoriteWaitSeconds
+	end
+	favoriteWaitUntil = 0
+	if result == Enum.AvatarPromptResult.Success then
+		giftFavorited = true
+		refresh()
+	elseif result == Enum.AvatarPromptResult.Failed then
+		reportOnce("favoriteFailed", "fenêtre de favori de Roblox : Failed ; repli comme LIKE")
+		favoriteFallback(screen)
+	end
+	-- PermissionDenied : le joueur a refusé ; rien de fait, FAVORITE reste à toucher.
+end
+
+local function favoriteStep(current: Screen)
+	if giftFavorited or checkingPopup ~= nil or os.clock() < favoriteWaitUntil then
+		return
+	end
+	local ok, err = pcall(function()
+		local service = game:GetService("AvatarEditorService")
+		if not favoriteConnected then
+			service.PromptSetFavoriteCompleted:Connect(onFavoriteResult)
+			favoriteConnected = true
+		end
+		local placeId = game.PlaceId
+		if type(placeId) ~= "number" or placeId <= 0 then
+			error("place non publiée (PlaceId = 0)")
+		end
+		service:PromptSetFavorite(placeId, Enum.AvatarItemType.Asset, true)
+	end)
+	if ok then
+		favoriteWaitUntil = os.clock() + STEPS.FavoriteWaitSeconds
+	else
+		reportOnce("favoritePrompt", `fenêtre de favori de Roblox : {err} ; repli comme LIKE`)
+		favoriteFallback(current)
+	end
 end
 
 ------------------------------------------------------------------------------
@@ -1212,9 +1411,40 @@ local function bind(gui: ScreenGui)
 		end
 	end))
 	keep(onClick(current.gift.likeButton, function()
+		if stepsOn() then -- L-884 : la fenêtre LikePopup
+			likeStep(current)
+			return
+		end
 		giftLiked = true
 		refresh()
 	end))
+	-- L-884 : FAVORITE (coupé : sans effet, comme avant) et boutons des fenêtres d'étape.
+	keep(onClick(current.gift.favoriteButton, function()
+		if stepsOn() then
+			favoriteStep(current)
+		end
+	end))
+	local likePopup, favoritePopup = current.gift.likePopup, current.gift.favoritePopup
+	if likePopup then
+		keep(onClick(likePopup.confirm, function()
+			startCheck(likePopup, function()
+				giftLiked = true
+			end)
+		end))
+		keep(onClick(likePopup.cancel, function()
+			cancelPopup(likePopup)
+		end))
+	end
+	if favoritePopup then
+		keep(onClick(favoritePopup.confirm, function()
+			startCheck(favoritePopup, function()
+				giftFavorited = true
+			end)
+		end))
+		keep(onClick(favoritePopup.cancel, function()
+			cancelPopup(favoritePopup)
+		end))
+	end
 	keep(onClick(current.gift.joinButton, function()
 		joinGroup(false)
 	end))
