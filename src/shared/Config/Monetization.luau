@@ -251,6 +251,11 @@ local SPEED_PACKS = switchOn("SpeedPacks")
 -- L-804 (Clément, accord de Cantin, 12/12) : offre VIP (Features.VIPPass, VIPPassDev). Effet de la carte : « +10s lock »
 -- seulement quand le verrou de la boutique existe dans ce jeu (Features.ShopLock, lu au chargement) : jamais un effet absent.
 local VIP_PASS = switchOn("VIPPass")
+-- Décision n° 13 de Cantin (13/12, Features.PaidEffectKept ; audit achats I3) : un gamepass déjà payé garde son effet quand
+-- sa vente est coupée. CashTiers, TrainingTiers et VIPPass ne décident plus que de la vente (Ready, cartes) ; la possession
+-- donne l'effet (CashMultiplier, TrainingMultiplier, VIP.Live plus bas ; boutique coupée : MonetizationService). Lu au
+-- chargement, comme ces interrupteurs. Coupé : comme avant.
+local PAID_EFFECT_KEPT = switchOn("PaidEffectKept")
 local VIP_EFFECT = if (Features :: any).ShopLock ~= false
 	then "+10% income, VIP title, chat tag, +10s lock"
 	else "+10% income, VIP title, chat tag"
@@ -551,8 +556,10 @@ local Monetization = {
 	-- (fraction) additionné à Premium et aux autres (DisplayService.GetIncomeBonus) ; TitleId = titre de Config/Titles donné
 	-- au porteur ; ChatTag et ChatTagColor = préfixe du chat (VipChatTagController), dans l'or du titre (ECO-001 section 9).
 	-- Le +10 s du verrou est le CurtainBonus de la ligne VIP (SkillTreeService.GetLockBonus).
+	-- Décision n° 13 (Features.PaidEffectKept) : Live = les effets du gamepass VIP possédé (revenu, titre, tag, verrou) sont
+	-- donnés, VIPPass coupé compris ; la vente suit toujours VIPPass seul (Ready de la ligne VIP). Coupé : VIPPass, comme avant.
 	VIP = {
-		Live = VIP_PASS,
+		Live = VIP_PASS or PAID_EFFECT_KEPT,
 		IncomeBonus = 0.1,
 		TitleId = "VIP",
 		ChatTag = "[VIP]",
@@ -739,6 +746,10 @@ local Monetization = {
 	CashPacks = {
 		MinPerMinute = 50,
 	},
+	-- Décision n° 4 de Cantin (13/12, Features.RewardIncomeNoTemp) : attribut du Player posé par le serveur (MonetizationService,
+	-- chaque seconde) : le revenu par seconde des gains en « minutes de revenus » (packs d'argent, récompenses), celui du HUD
+	-- sans les multiplicateurs temporaires ; absent coupé. Lu par RobuxShopController et RewardsController à la place d'Income.
+	RewardIncomeAttribute = "RewardIncome",
 
 	-- Ouvrir maintenant (4.2) : V0 proposé, absent du doc : pas proposé sous 10 s d'attente restante
 	-- (le colis serait prêt avant la fin de l'achat).
@@ -932,6 +943,8 @@ local TRAINING_TIER_KEYS: { string } = {}
 for _, step in TRAINING_LADDER do
 	table.insert(TRAINING_TIER_KEYS, step.Key)
 end
+-- Décision n° 13 (Features.PaidEffectKept) : TrainingTiers coupé (paliers plus vendus), un palier ×8 à ×64 possédé garde son
+-- effet (×N, le plus haut l'emporte sur le calcul d'avant) ; ×2 Speed et ×2 / ×4 Training comptent comme avant.
 function Monetization.TrainingMultiplier(owns: (key: string) -> boolean): number
 	local result = 1
 	local keys: { string } = if TRAINING_TIERS then TRAINING_TIER_KEYS else TRAINING_PASSES
@@ -941,6 +954,15 @@ function Monetization.TrainingMultiplier(owns: (key: string) -> boolean): number
 			local value = if pass then pass.Multiplier else nil
 			local factor = if type(value) == "number" and value == value and value > 0 and value < math.huge then value else 1
 			result = if Monetization.TrainingLadder then math.max(result, factor) else result * factor
+		end
+	end
+	if PAID_EFFECT_KEPT and not TRAINING_TIERS then
+		for _, key in TRAINING_TIER_KEYS do
+			if table.find(TRAINING_PASSES, key) == nil and owns(key) then
+				local pass = PassByKey[key]
+				local value = if pass then pass.Multiplier else nil
+				result = math.max(result, if type(value) == "number" and value == value and value > 0 and value < math.huge then value else 1)
+			end
 		end
 	end
 	return result
@@ -976,9 +998,11 @@ local CASH_TIER_KEYS: { string } = {}
 for _, step in CASH_LADDER do
 	table.insert(CASH_TIER_KEYS, step.Key)
 end
+-- Décision n° 13 (Features.PaidEffectKept) : CashTiers coupé (paliers plus vendus), un palier ×4 à ×16 possédé garde son
+-- effet : toute l'échelle compte, le plus haut seul (×2 Cash seul possédé : ×2, comme avant).
 function Monetization.CashMultiplier(owns: (key: string) -> boolean): number
 	local result = 1
-	local keys: { string } = if CASH_TIERS then CASH_TIER_KEYS else { "DoubleCash" }
+	local keys: { string } = if CASH_TIERS or PAID_EFFECT_KEPT then CASH_TIER_KEYS else { "DoubleCash" }
 	for _, key in keys do
 		if owns(key) then
 			local pass = PassByKey[key]

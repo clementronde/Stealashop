@@ -2920,6 +2920,31 @@ local Features = {
 	StowSaveNow = false,
 	-- Audit 13/12 (lot L6c) : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	StowSaveNowDev = true,
+	-- Décision n° 3 de Cantin (13/12, audit achats I4) : un rachat de ×3 Luck (Luck3) pendant une dose AJOUTE 30 min au temps
+	-- qui reste (MonetizationService grantPersonalLuck : fin = la plus tardive de maintenant et de la fin en cours, + 30 min ;
+	-- facteur toujours ×3, sans plafond) ; avant, la dose repartait de 30 min et le reste payé était perdu. Lu à chaque don.
+	-- Éteint en PROD (décision C2) ; false = comme avant.
+	Luck3Stack = false,
+	-- Décision n° 3 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	Luck3StackDev = true,
+	-- Décision n° 13 de Cantin (13/12, audit achats I3) : un gamepass déjà payé garde son effet quand sa vente est coupée.
+	-- CashTiers, TrainingTiers et VIPPass ne décident plus que de la vente : un palier ×4 à ×16 Cash ou ×8 à ×64 Speed possédé
+	-- compte toujours (Config/Monetization CashMultiplier, TrainingMultiplier), le VIP possédé garde revenu, titre, tag et
+	-- verrou (Monetization.VIP.Live) ; RobuxShop coupé : rien n'est vendu, mais la possession est lue à l'arrivée et les
+	-- accroches des gamepasses sont branchées (MonetizationService.Init, hasPass). Lu au chargement (pris au prochain
+	-- serveur), comme ces interrupteurs. Éteint en PROD (décision C2) ; false = couper la vente retire l'effet, comme avant.
+	PaidEffectKept = false,
+	-- Décision n° 13 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	PaidEffectKeptDev = true,
+	-- Décision n° 4 de Cantin (13/12, audit économie E3) : les gains en « minutes de revenus » (récompenses de RewardService,
+	-- packs d'argent Robux ; roue et quêtes par Prize/Grant.CashAmount) ne comptent plus les multiplicateurs temporaires
+	-- (boost ×2 argent, potion Money, événement live dont le ×2 du samedi, admin abuse), comme le hors ligne et le classement :
+	-- revenu ÷ MonetizationService.GetRewardTemporary ; les permanents (×N Cash, VIP, Premium, amis) restent. Les écrans
+	-- (boutique Robux, récompenses) lisent le même revenu (attribut RewardIncome). Lu à chaque gain et chaque seconde
+	-- (attribut). Éteint en PROD (décision C2) ; false = temporaires comptés, comme avant.
+	RewardIncomeNoTemp = false,
+	-- Décision n° 4 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	RewardIncomeNoTempDev = true,
 }
 
 export type Features = typeof(Features)

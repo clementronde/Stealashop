@@ -972,7 +972,10 @@ local function effectOf(offer: Offer): string
 		return offer.effect
 	end
 	if product.Minutes then
-		local amount = Monetization.CashPackAmount(numberAttribute(INCOME_ATTRIBUTE) or 0, product.Minutes)
+		-- Décision n° 4 (Features.RewardIncomeNoTemp) : le revenu sans les multiplicateurs temporaires posé par le serveur, celui
+		-- du versement (Monetization.RewardIncomeAttribute) ; absent (coupé) : Income, comme avant.
+		local income = numberAttribute(Monetization.RewardIncomeAttribute) or numberAttribute(INCOME_ATTRIBUTE)
+		local amount = Monetization.CashPackAmount(income or 0, product.Minutes)
 		return string.format(CASH_PACK_TEXT, Format.money(amount), offer.effect)
 	end
 	if product.SpeedMinutes then
@@ -2365,7 +2368,7 @@ function RobuxShopController.Start()
 		end)
 	end
 
-	local watched = { INCOME_ATTRIBUTE, STARTER_ATTRIBUTE, OPEN_NOW_ATTRIBUTE, Monetization.ExtraStands.Attribute, "PaidRandomItems" } -- a485 ; 01/12 (L-583) : règle du serveur
+	local watched = { INCOME_ATTRIBUTE, STARTER_ATTRIBUTE, OPEN_NOW_ATTRIBUTE, Monetization.ExtraStands.Attribute, "PaidRandomItems", Monetization.RewardIncomeAttribute } -- a485 ; 01/12 (L-583) : règle du serveur ; décision n° 4 (13/12)
 	for _, pass in Monetization.Passes do
 		table.insert(watched, PASS_ATTRIBUTE_PREFIX .. pass.Key)
 	end

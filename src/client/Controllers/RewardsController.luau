@@ -183,6 +183,8 @@ local PROGRESS_FORMAT = "%d/%d" -- a166 : jours de connexion de la semaine
 local WEEKLY = Rewards.Weekly
 local TEXTS = Rewards.Texts -- a303 : gain de chaque palier
 local INCOME_ATTRIBUTE = "Income" -- a303 : revenu par seconde bonus compris, posé par DisplayService (comme le HUD)
+-- Décision n° 4 (13/12) : revenu des gains en minutes, sans les temporaires, posé par MonetizationService (absent coupé).
+local REWARD_INCOME_ATTRIBUTE = (require(Config:WaitForChild("Monetization")) :: any).RewardIncomeAttribute
 local ASSETS_FOLDER = "Assets" -- a303 : Decals des icônes de récompense, dans ReplicatedStorage
 -- V0 proposé, absent du doc : cadence (s) des minuteurs et de la pastille.
 local REFRESH = 0.25
@@ -353,8 +355,11 @@ local function clock(seconds: number): string
 end
 
 -- a303 : revenu par seconde répliqué (attribut Income du Player), ou nil s'il n'est pas encore posé ou illisible.
+-- Décision n° 4 (13/12, Features.RewardIncomeNoTemp) : d'abord le revenu sans les multiplicateurs temporaires posé par le
+-- serveur (Config/Monetization.RewardIncomeAttribute), celui que RewardService verse ; absent (coupé) : Income, comme avant.
 local function incomeNow(): number?
-	local value = localPlayer:GetAttribute(INCOME_ATTRIBUTE)
+	local permanent = localPlayer:GetAttribute(REWARD_INCOME_ATTRIBUTE)
+	local value = if permanent ~= nil then permanent else localPlayer:GetAttribute(INCOME_ATTRIBUTE)
 	if type(value) == "number" and value == value and value < math.huge then
 		return value
 	end

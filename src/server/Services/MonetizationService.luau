@@ -443,6 +443,12 @@ function MonetizationService.Audit.after(what: string, fn: (...any) -> ...any, .
 	end
 	return ok, result
 end
+-- Décisions de Cantin du 13/12 (docs/claude/notes/2026-12-13_decisions-cantin.md), sur la table du module (plafond de 200
+-- registres). n° 13 (Features.PaidEffectKept, lu une fois au démarrage dans Init, comme Features.RobuxShop) : boutique coupée,
+-- passKept = vrai : un gamepass possédé garde son effet (possession lue à l'arrivée, attributs Pass<Key>, accroches des
+-- services) ; rien n'est vendu (ni carte, ni fenêtre d'achat, ni fin d'achat écoutée). Coupé : boutique coupée = aucun
+-- gamepass, comme avant. Les interrupteurs d'une offre (CashTiers, TrainingTiers, VIPPass) : Config/Monetization.
+MonetizationService.Decisions = { passKept = false }
 local luckKeep: any = { closed = false, store = nil, storeTried = false, warned = false }
 local luckClock: number? = nil -- os.clock() du dernier décompte ; nil file vide
 -- 29/11 (boucle à la demande) : branche le suivi des boosts s'il ne tourne pas (voir « Suivi des boosts », plus bas).
@@ -510,7 +516,7 @@ end
 ------------------------------------------------------------------------------
 
 local function hasPass(player: Player, key: string): boolean
-	if not enabled then
+	if not enabled and not MonetizationService.Decisions.passKept then
 		return false
 	end
 	local state = states[player]
@@ -1947,11 +1953,23 @@ luckKeep.resume = function(player: Player)
 end
 
 -- a489 : dose Luck3 : fin = maintenant + PersonalMinutes (un 2e achat la fait repartir, sans cumul du facteur). Sans yield.
+-- Décision n° 3 de Cantin (13/12, Features.Luck3Stack, lu à chaque don) : un rachat pendant une dose AJOUTE PersonalMinutes
+-- au temps qui reste (fin = la plus tardive de maintenant et de la fin du profil, + PersonalMinutes) ; facteur toujours
+-- ×PersonalFactor, sans plafond (Config/ShelfOpen.LuckV2 n'en a pas). La fin du profil est écrite en dernier pas qui peut
+-- lever une erreur : un don refait (PendingGrants) repart de la fin d'avant, jamais 2 × 30 min pour un achat. Coupé : avant.
 local function grantPersonalLuck(player: Player, data: Data): string
 	local boosts = boostsOf(data) :: ProfileTypes.Boosts
 	local factor, minutes = LUCK_V2.PersonalFactor, LUCK_V2.PersonalMinutes
 	local now = serverNow()
 	local before = finite(boosts.PersonalLuckEndsAt) - now
+	if MonetizationService.Audit.on("Luck3Stack") then
+		local stacked = math.max(now, now + before) + minutes * 60
+		publishPersonalLuck(player, factor, stacked)
+		startBoostLoop()
+		boosts.PersonalLuckEndsAt = stacked
+		notify(player, string.format(MESSAGES.PersonalLuck, tostring(factor), tostring(minutes)))
+		return `chance personnelle ×{factor} {minutes} min{if before > 0 then ` (dose en cours, {duration(before)} restantes : + {minutes} min, fin dans {duration(stacked - now)})` else ""}`
+	end
 	local endsAt = now + minutes * 60
 	boosts.PersonalLuckEndsAt = endsAt
 	publishPersonalLuck(player, factor, endsAt)
@@ -2010,7 +2028,8 @@ end
 
 local function grantCashPack(player: Player, product: Product): string
 	-- Revenu actuel, tous les bonus compris (les % de Premium et de l'index, puis les ×2), comme le HUD.
-	local income = DisplayService.GetIncome(player) * DisplayService.GetGlobalMultiplier(player)
+	-- Décision n° 4 (Features.RewardIncomeNoTemp) : sans les multiplicateurs temporaires (GetRewardTemporary ; 1 coupé).
+	local income = DisplayService.GetIncome(player) * DisplayService.GetGlobalMultiplier(player) / MonetizationService.GetRewardTemporary(player)
 	local minutes = product.Minutes :: number
 	local amount = Monetization.CashPackAmount(income, minutes)
 	if MonetizationService.Audit.on("GrantEffectLast") then
@@ -2644,7 +2663,7 @@ local function onPlayerAdded(player: Player)
 		return
 	end
 	states[player] = { known = {}, owned = {}, bought = {}, sessionStart = nil, boostUntil = nil, boostEndsAt = nil, starterEndsAt = nil, pendingAt = nil, pendingLoad = nil }
-	if enabled then
+	if enabled or MonetizationService.Decisions.passKept then -- décision n° 13 : possession lue boutique coupée aussi
 		task.spawn(checkPasses, player)
 	end
 	task.spawn(primePolicy, player) -- 01/12 (L-583) : règle des objets payants au hasard (attribut PaidRandomItems)
@@ -2668,7 +2687,7 @@ local function onProfileLoaded(player: Player)
 	for key in state.known do
 		writeCache(player, key, state.owned[key] == true)
 	end
-	if enabled then
+	if enabled or MonetizationService.Decisions.passKept then -- décision n° 13 : effets du client (HUD) boutique coupée aussi
 		for _, pass in Monetization.Passes do
 			publishPass(player, pass.Key)
 		end
@@ -2859,6 +2878,32 @@ function MonetizationService.GetTemporaryIncomeMultiplier(player: Player): numbe
 		return Monetization.CashBoost.Multiplier
 	end
 	return 1
+end
+
+-- Décision n° 4 de Cantin (13/12, Features.RewardIncomeNoTemp, lu à chaque appel ; audit économie E3) : la part temporaire à
+-- retirer du revenu (DisplayService.GetIncome × GetGlobalMultiplier) des gains en « minutes de revenus » : récompenses
+-- (RewardService.cashAmount), roue et quêtes (Prize/Grant.CashAmount), packs d'argent Robux (grantCashPack). C'est
+-- MonetizationService.GetTemporaryIncomeMultiplier lu sur la table du module, accroches comprises (boost ×2 argent, potion
+-- Money, événement live dont le ×2 du samedi, admin abuse : EventService.Factor), la même base que le hors ligne
+-- (OfflineService.GetIncome) ; les permanents (×N Cash, VIP, Premium, amis) restent. 1 coupé, ou pour une valeur illisible
+-- (erreur, ≤ 0, infinie) : le revenu divisé par 1 ne change pas d'un bit, comme avant. Sans yield.
+function MonetizationService.GetRewardTemporary(player: Player): number
+	if not MonetizationService.Audit.on("RewardIncomeNoTemp") then
+		return 1
+	end
+	local ok, value = pcall(MonetizationService.GetTemporaryIncomeMultiplier, player)
+	return if ok and type(value) == "number" and value > 0 and value < math.huge then value else 1
+end
+
+-- Décision n° 4 : attribut Monetization.RewardIncomeAttribute du joueur (profil chargé) = le revenu par seconde de ces gains,
+-- lu par les écrans (RewardsController, RobuxShopController) à la place d'Income pour écrire le montant qui sera versé ;
+-- `on` faux (interrupteur coupé) : retiré, les écrans lisent Income comme avant. Chaque seconde (pendingStep). Sans yield.
+function MonetizationService.Decisions.publishRewardIncome(player: Player, on: boolean)
+	local value: number? = nil
+	if on and DataService.Get(player) ~= nil then
+		value = finite(DisplayService.GetIncome(player)) * finite(DisplayService.GetGlobalMultiplier(player)) / MonetizationService.GetRewardTemporary(player)
+	end
+	setAttribute(player, Monetization.RewardIncomeAttribute, value)
 end
 
 function MonetizationService.AddCashBoost(player: Player, seconds: number): boolean
@@ -3121,7 +3166,12 @@ local function pendingStep(dt: number)
 		return
 	end
 	pendingElapsed = 0
+	local rewardIncome = MonetizationService.Audit.on("RewardIncomeNoTemp") -- décision n° 4 : attribut des écrans
 	for player, state in states do
+		local incomeOk, incomeErr = pcall(MonetizationService.Decisions.publishRewardIncome :: any, player, rewardIncome)
+		if not incomeOk then
+			warn(`[MonetizationService] revenu des gains en minutes de {player.Name} : {incomeErr}`)
+		end
 		local pendingAt = state.pendingAt
 		if pendingAt and os.clock() >= pendingAt then
 			local onLoad = state.pendingLoad == true
@@ -3137,7 +3187,10 @@ end
 
 function MonetizationService.Init()
 	enabled = Features.RobuxShop == true
-	if enabled then
+	-- Décision n° 13 (Features.PaidEffectKept) : boutique coupée, les gamepasses possédés gardent leurs effets (mêmes
+	-- accroches que boutique allumée ; le bonus Premium reste lié à la boutique, comme avant) ; rien n'est vendu.
+	MonetizationService.Decisions.passKept = not enabled and MonetizationService.Audit.on("PaidEffectKept")
+	if enabled or MonetizationService.Decisions.passKept then
 		installHooks()
 	else
 		-- Boutique coupée : seul le boost ×2 argent des récompenses reste (DEV-101, voir l'en-tête).
@@ -3195,7 +3248,11 @@ function MonetizationService.Init()
 	end)
 
 	if not enabled then
-		print("[MonetizationService] Features.RobuxShop = false : boutique Robux coupée (ni gamepass, ni bonus de revenus) ; seul le boost ×2 argent des récompenses reste")
+		if MonetizationService.Decisions.passKept then
+			print("[MonetizationService] Features.RobuxShop = false : boutique Robux coupée, rien n'est vendu ; gamepasses déjà possédés gardés (Features.PaidEffectKept, décision n° 13) et boost ×2 argent des récompenses")
+		else
+			print("[MonetizationService] Features.RobuxShop = false : boutique Robux coupée (ni gamepass, ni bonus de revenus) ; seul le boost ×2 argent des récompenses reste")
+		end
 		-- a294 : caisse allumée (Monetization.Crate.Live : jeu DEV avec Features.RobuxCrateDev, ou Features.RobuxCrate)
 		-- et boutique coupée : ses seuls lots sont vendus (reçus idempotents comme les autres).
 		-- a485 (risque Robux d'a442) : ProcessReceipt branché dans tous les cas, caisse coupée comprise : tout autre reçu
