@@ -3185,6 +3185,17 @@ local Features = {
 	VeilMaskFix = false,
 	-- Bug de Cantin (14/12) : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	VeilMaskFixDev = true,
+	-- L-881 (Clément 13/12, Play du DEV ; « Oui, lance L-881 » de Cantin) : récompenses et ouverture du colis propres sur
+	-- téléphone et PC. Allumé : (1) RewardsController ne reclone pas les cases du temps de jeu d'un écran déjà branché (il
+	-- reprend ses Tier_*) ; (2) RevealController recule la caméra de l'ouvreur tant que la caisse dépasse 60 % de la largeur
+	-- de l'image (Reveal/CrateFit) ; (3) BB_UnboxOdds caché tant que le texte du colis (RevealCrateBoard) ou la carte de
+	-- l'objet (RevealBoard) est là ; (4) le poids de repli de BB_Carry (Carry/WeightLabel, serveur) tient dans la place libre
+	-- du cadre ; (5) NotifyController garde les messages du bas pendant l'ouverture (masque Reveal) et les montre après ;
+	-- (6) OfflineController n'ouvre pas UI_Offline tant qu'un masque le cache ou qu'une scène tient la caméra. Lu à chaque
+	-- usage (début de scène pour 2 et 3). Éteint en PROD (C2) ; false = comme avant.
+	RewardsUnboxTidy = false,
+	-- L-881 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	RewardsUnboxTidyDev = true,
 }
 
 export type Features = typeof(Features)

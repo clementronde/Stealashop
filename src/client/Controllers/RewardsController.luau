@@ -275,6 +275,11 @@ local function polishOn(): boolean
 	return features.PlaytimePolish == true or (features.PlaytimePolishDev == true and isDevGame)
 end
 
+-- L-881 point 1 (Features.RewardsUnboxTidy / RewardsUnboxTidyDev) : lu à chaque construction des cases du temps de jeu.
+local function tidyOn(): boolean
+	return features.RewardsUnboxTidy == true or (features.RewardsUnboxTidyDev == true and isDevGame)
+end
+
 -- L-549 (Features.RewardsRealGain / RewardsRealGainDev) : vrai gain dans DayN.RewardName et DailyPage.StreakLine ; lu à
 -- chaque peinture.
 local function realGainOn(): boolean
@@ -1058,10 +1063,14 @@ local function buildRows(current: Screen, template: GuiObject, allPreviews: { [n
 			end
 		end
 	end
+	-- L-881 point 1 (Features.RewardsUnboxTidy) : écran déjà branché une fois (ses Preview_* retirées, ses Tier_* là) :
+	-- chaque case reprend sa ligne Tier_<minutes> au lieu d'une nouvelle copie du Template posée en (0, 0) sur la case 1.
+	local reuse = parent ~= nil and tidyOn()
 	for rank, tier in Rewards.Playtime do
 		local own: Instance? = previews[rank]
 		local source: Instance = if placed and own ~= nil then own else template
-		local clone: Instance? = source:Clone()
+		local existing: Instance? = if reuse and parent then parent:FindFirstChild(string.format(ROW_FORMAT, tier.Minutes)) else nil
+		local clone: Instance? = if existing and existing:IsA("GuiObject") then existing else source:Clone()
 		if clone == nil then
 			return -- Archivable = false : rien à cloner
 		end
@@ -1093,7 +1102,10 @@ local function buildRows(current: Screen, template: GuiObject, allPreviews: { [n
 			name = Find.path(frame, "RewardName"),
 			desc = Find.path(frame, "RewardDesc"),
 			reward = tier.Reward,
-			label = (if preview then textOf(Find.path(preview, "RewardName")) else nil) or string.format(GIFT_TEXT, tier.Minutes),
+			-- L-881 point 1 : ligne reprise, son texte (repris d'une Preview au 1er branchement) est gardé.
+			label = (if preview then textOf(Find.path(preview, "RewardName")) else nil)
+				or (if existing and Find.path(frame, "RewardDesc") ~= nil then textOf(Find.path(frame, "RewardName")) else nil)
+				or string.format(GIFT_TEXT, tier.Minutes),
 		}
 		paintGain(row)
 		local minutes = tier.Minutes

@@ -20,6 +20,8 @@ local Switch = require(script.Parent.Parent.Guard.Switch) :: any
 
 local SWITCH = "CarryWeightLabel"
 local STROKE = Color3.fromHex("#1B1B24")
+local TIDY_SWITCH = "RewardsUnboxTidy" -- L-881 point 4
+local TIDY_MIN = 0.15 -- L-881, V0 : hauteur minimale du repli (part du cadre) quand les lignes de Clément le remplissent
 
 local WeightLabel = {}
 
@@ -46,6 +48,19 @@ function WeightLabel.Add(gui: BillboardGui, text: string?): boolean
 	label.TextStrokeTransparency = 0
 	label.TextStrokeColor3 = STROKE
 	label.Text = text
+	-- L-881 point 4 (Features.RewardsUnboxTidy / RewardsUnboxTidyDev, lu à chaque objet soulevé) : BB_Carry de Clément range
+	-- ses lignes par un UIListLayout (alignées en bas) qui place aussi ce repli, en tête : à 0,45 de haut il débordait
+	-- au-dessus du cadre (« 1.5 kg » coupé par le haut de l'écran). Allumé : sa hauteur = la place que les lignes visibles
+	-- laissent libre (au moins TIDY_MIN), il tient dans le cadre. Sans UIListLayout : comme avant.
+	if Switch.On(TIDY_SWITCH) and gui:FindFirstChildOfClass("UIListLayout") ~= nil then
+		local used = 0
+		for _, child in gui:GetChildren() do
+			if child:IsA("GuiObject") and child.Visible then
+				used += child.Size.Y.Scale
+			end
+		end
+		label.Size = UDim2.fromScale(0.8, math.clamp(1 - used, TIDY_MIN, 0.45))
+	end
 	label.Parent = gui
 	return true
 end

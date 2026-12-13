@@ -109,6 +109,16 @@ local AisleCamera: any = (function(): any
 	local ok, result = pcall(require, module :: any)
 	return if ok and type(result) == "table" then result else nil
 end)()
+-- L-881 points 2 et 3 (Features.RewardsUnboxTidy / RewardsUnboxTidyDev, lu au début de chaque ouverture ; Reveal/CrateFit) :
+-- caméra du repli reculée tant que la caisse remplit l'image ; un seul billboard de stats à la fois. Module absent : comme avant.
+local CrateFit: any = (function(): any
+	local module = RevealFolder:FindFirstChild("CrateFit")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 local function cardV2(): boolean
 	if Card == nil then
 		return false
@@ -290,6 +300,9 @@ type Scene = {
 	crateLift: number,
 	crateLight: Highlight?,
 	crateStepT: number?,
+	-- L-881 (Features.RewardsUnboxTidy, lu au début de la scène) : tidy ; oddsHidden : BB_UnboxOdds éteint par syncOdds.
+	tidy: boolean,
+	oddsHidden: BillboardGui?,
 }
 
 -- L-604 : passage de la scène de crochetage à la cinématique (handOverPick) : place du perso et luck montrée à ce moment
@@ -1169,6 +1182,49 @@ local function cinemaLayer(scene: Scene, cinema: any, base: CFrame): CFrame
 	return out
 end
 
+-- L-881 point 2 (scene.tidy ; Reveal/CrateFit) : caméra de l'ouvreur hors rig CAM_Reveal, caisse encore là (avant
+-- l'éclatement) : reculée dans l'axe de sa visée tant que la caisse dépasse 60 % de la largeur de l'image
+-- (ou 80 % de sa hauteur ; valeurs dans Reveal/CrateFit), puis Unbox.Clear (jamais derrière un mur ; les meubles
+-- de la nouvelle vue sont cachés).
+-- Un mur qui la rapprocherait plus près qu'avant : l'image d'avant.
+local function fitCrate(scene: Scene, camera: Camera, frame: CFrame): CFrame
+	local unbox: any = scene.unbox
+	local box: Model? = if unbox then unbox.box else nil
+	if not scene.opener or CrateFit == nil or Unbox == nil or scene.mode == "Anim" or box == nil or box.Parent == nil then
+		return frame
+	end
+	local ok, boxFrame, size = pcall(function()
+		return (box :: Model):GetBoundingBox()
+	end)
+	local viewport = camera.ViewportSize
+	if not ok or typeof(boxFrame) ~= "CFrame" or typeof(size) ~= "Vector3" or viewport.X <= 0 or viewport.Y <= 0 then
+		return frame
+	end
+	local corners: { Vector3 } = {}
+	for _, sx in { -0.5, 0.5 } do
+		for _, sy in { -0.5, 0.5 } do
+			for _, sz in { -0.5, 0.5 } do
+				table.insert(corners, boxFrame * Vector3.new(sx * size.X, sy * size.Y, sz * size.Z))
+			end
+		end
+	end
+	local tanHalf = math.tan(math.rad(camera.FieldOfView) / 2)
+	local back = CrateFit.Back(frame.Position, frame.LookVector, frame.RightVector, frame.UpVector, corners, tanHalf, viewport.X / viewport.Y)
+	if type(back) ~= "number" or back <= 0 then
+		return frame
+	end
+	local center = boxFrame.Position
+	local from = frame.Position - frame.LookVector * back
+	local okClear, cleared = pcall(Unbox.Clear, unbox, from, center)
+	if okClear and typeof(cleared) == "Vector3" then
+		from = cleared
+	end
+	if (from - center).Magnitude <= (frame.Position - center).Magnitude then
+		return frame
+	end
+	return CFrame.new(from) * frame.Rotation
+end
+
 local function updateCamera(scene: Scene, dt: number)
 	if not scene.cameraTaken then
 		return
@@ -1201,6 +1257,12 @@ local function updateCamera(scene: Scene, dt: number)
 		local ok, layered = pcall(cinemaLayer, scene, cinema, result)
 		if ok and typeof(layered) == "CFrame" then
 			result = layered
+		end
+	end
+	if scene.tidy then
+		local okFit, fitted = pcall(fitCrate, scene, camera, result) -- L-881 point 2
+		if okFit and typeof(fitted) == "CFrame" then
+			result = fitted
 		end
 	end
 	pcall(function()
@@ -1277,6 +1339,30 @@ local function incomeText(payload: Payload): string?
 	return `+{Format.money(Formulas.RoundIncome(base * safe))}/s` -- a493 : même arrondi que la boutique
 end
 
+-- L-881 point 3 (scene.tidy) : un seul billboard de stats à la fois. BB_UnboxOdds (copie « UnboxOdds » de Reveal/Unbox)
+-- éteint tant que le texte du colis (RevealCrateBoard) ou la carte de l'objet (RevealBoard) est là, rallumé quand le texte
+-- du colis part avant la carte (défilement). Seul son Enabled est touché, et seulement s'il était allumé.
+local function syncOdds(scene: Scene)
+	if not scene.tidy then
+		return
+	end
+	local unbox: any = scene.unbox
+	local odds: Instance? = if unbox then unbox.board else nil
+	if odds == nil or not odds:IsA("BillboardGui") or odds.Parent == nil then
+		return
+	end
+	local board = odds :: BillboardGui
+	if scene.crateBoard ~= nil or scene.board ~= nil then
+		if board.Enabled then
+			board.Enabled = false
+			scene.oddsHidden = board
+		end
+	elseif scene.oddsHidden == board then
+		scene.oddsHidden = nil
+		board.Enabled = true
+	end
+end
+
 local function showBoard(scene: Scene)
 	local item = scene.item
 	local adornee = if item then (item.PrimaryPart or item:FindFirstChildWhichIsA("BasePart", true)) else nil
@@ -1319,6 +1405,7 @@ local function showBoard(scene: Scene)
 	board.Parent = fxFolder()
 	scene.board = board
 	table.insert(scene.created, board)
+	syncOdds(scene) -- L-881 point 3
 end
 
 local function burst(scene: Scene, center: Vector3)
@@ -1489,6 +1576,7 @@ local function crateBegin(scene: Scene, window: number)
 		local ok, board = pcall(crateBoard, scene, anchor)
 		if ok then
 			scene.crateBoard = board
+			syncOdds(scene) -- L-881 point 3
 			pcall(RevealGrow.Board, grow, board)
 		else
 			sayOnce("crate:board", `montée sur le colis L-789 (billboard) : {board}`)
@@ -1556,6 +1644,7 @@ local function dropCrate(scene: Scene)
 	if board then
 		scene.crateBoard = nil
 		board:Destroy()
+		syncOdds(scene) -- L-881 point 3
 	end
 	local light = scene.crateLight
 	if light then
@@ -2367,9 +2456,15 @@ local function begin(payload: Payload)
 		crateLift = 0,
 		crateLight = nil,
 		crateStepT = nil,
+		tidy = false,
+		oddsHidden = nil,
 	}
 	-- L-568 : interrupteur lu une fois par scène ; Index lu avant que l'objet n'y entre (au retour en zone safe).
 	scene.v2 = cardV2()
+	if CrateFit then
+		local okTidy, tidy = pcall(CrateFit.Enabled) -- L-881 points 2 et 3
+		scene.tidy = okTidy and tidy == true
+	end
 	if scene.v2 and Card then
 		scene.isNew = Card.IsNew(payload.Opener, payload.ItemId)
 	end

@@ -478,6 +478,35 @@ local function inTutorial(): boolean
 	return type(step) == "number" and step > 0
 end
 
+-- L-881 point 5 (Features.RewardsUnboxTidy / RewardsUnboxTidyDev, lu à chaque message et à chaque image où un message
+-- attend) : pendant l'ouverture d'un colis (masque Config/Reveal.MaskKey de HudMask, de l'ouverture à Land), les messages
+-- de UI_Toast attendent dans la file du tuto et partent tous à la fin de la scène (avant : « Quest complete! » par-dessus
+-- la scène et la barre d'outils). Modules absents (bancs) : coupé.
+local sceneHold: () -> boolean = (function(): () -> boolean
+	local config = Shared:FindFirstChild("Config")
+	local function load(parent: Instance?, name: string): any
+		local module = if parent ~= nil then parent:FindFirstChild(name) else nil
+		if module == nil or not module:IsA("ModuleScript") then
+			return nil
+		end
+		local ok, result = pcall(require, module)
+		return if ok and type(result) == "table" then result else nil
+	end
+	local features, ids, reveal = load(config, "Features"), load(config, "ProductIds"), load(config, "Reveal")
+	local mask = load(script.Parent:FindFirstChild("UI"), "HudMask")
+	local isDev = ids ~= nil and ids.IsDev == true
+	local key: string = if reveal ~= nil and type(reveal.MaskKey) == "string" then reveal.MaskKey else "Reveal"
+	return function(): boolean
+		if features == nil or mask == nil or type(mask.IsActive) ~= "function" then
+			return false
+		end
+		if not (features.RewardsUnboxTidy == true or (features.RewardsUnboxTidyDev == true and isDev)) then
+			return false
+		end
+		return mask.IsActive(key) == true
+	end
+end)()
+
 -- Un message de UI_Toast encore là, ou en train de s'effacer.
 local function toastBusy(): boolean
 	if os.clock() < toastFreeAt then
@@ -523,7 +552,8 @@ local function display(message: string, kind: string?, count: number?, queued: b
 		end
 	end
 	-- Vague 38 : pendant le tuto, un seul message à la fois dans UI_Toast ; les autres attendent leur tour.
-	if not queued and inTutorial() and (toastBusy() or #pending > 0) then
+	-- L-881 point 5 : pendant l'ouverture d'un colis, tous attendent (sceneHold).
+	if not queued and ((inTutorial() and (toastBusy() or #pending > 0)) or sceneHold()) then
 		local _, toastReady = toastTemplate(playerGui)
 		if toastReady then
 			enqueue(message, kind, repeats)
@@ -627,7 +657,9 @@ local function step()
 			local _, template = toastTemplate(playerGui)
 			toastReady = template
 		end
-		if not inTutorial() or toastReady == nil then
+		if toastReady ~= nil and sceneHold() then
+			-- L-881 point 5 : l'ouverture du colis joue encore, tout attend
+		elseif not inTutorial() or toastReady == nil then
 			local waiting = pending
 			pending = {}
 			for _, item in waiting do
