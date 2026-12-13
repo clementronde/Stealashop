@@ -3119,6 +3119,15 @@ local Features = {
 	TutorialTelemetry = false,
 	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialTelemetryDev = true,
+	-- Cantin 14/12 (« pour le tuto, il faudrait que le vigile n'attrape jamais le joueur […] il lui reste tout le temps à la
+	-- même distance […] seulement pour le tuto et pas pour la zone 1 ») : joueur en tuto (TutorialStep > 0) poursuivi par un
+	-- vigile de jour ou de nuit : jamais attrapé, le vigile court jusqu'à Config/Guards.TutorialHold.Distance studs de lui puis
+	-- tient cette distance (GuardService, Guard/TutoHold). Tout autre joueur, zone 1 comprise : rien ne change. Lu à chaque
+	-- image de la poursuite et à chaque capture. Éteint en PROD (décision C2 : allumé après un test et l'accord de Cantin) ;
+	-- false = comme avant.
+	TutorialGuardNoCatch = false,
+	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TutorialGuardNoCatchDev = true,
 }
 
 export type Features = typeof(Features)

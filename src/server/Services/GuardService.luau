@@ -315,6 +315,8 @@
 --   GuardService.SetFeelChaser(player, model?)
 --       a599 (Features.PvPChaseFeel) : poursuivant hors vigile annoncé par ChaseState tant qu'aucun vigile ne poursuit
 --       `player` (vol chez un joueur, PvPChaseFeelService) ; nil : retiré.
+-- Cantin 14/12 (Features.TutorialGuardNoCatch, Guard/TutoHold, Config/Guards.TutorialHold) : joueur en tuto (TutorialStep > 0)
+-- poursuivi par un vigile de jour ou de nuit : jamais attrapé, le vigile court jusqu'à la distance réglée puis la tient.
 -- a599 (02/12, Cantin), chacun derrière son interrupteur (X en PROD, XDev en DEV) : GuardThroughShutter (Guard/ShutterPass :
 -- rideau et porte des magasins PNJ dans un groupe de collision que « Guards » traverse) ; SingleChaser (_SingleChaser :
 -- un seul vigile de jour par magasin, celui qui rentre fait demi-tour au lieu qu'un nouveau sorte).
@@ -957,6 +959,17 @@ GuardService._Close = (function(): any
 end)() :: any
 GuardService._InterceptOn = nil :: any
 GuardService._StopCatchOn = nil :: any
+-- Cantin 14/12 (Features.TutorialGuardNoCatch, Guard/TutoHold) : joueur en tuto (TutorialStep > 0) poursuivi par un vigile
+-- de jour ou de nuit : poursuite simple (followsDistanceRule), distance tenue à chaque image et aucune capture
+-- (_TutoHoldStep, dans chaseStep), pas de course pour l'attraper dans le magasin (_StoreRunSpeed). Absent : comme avant.
+GuardService._TutoHold = (function(): any
+	local ok, result = pcall(function(): any
+		return require((script.Parent :: any).Guard.TutoHold)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)() :: any
+GuardService._TutoHoldOn = nil :: any
+GuardService._TutoHoldStep = nil :: any
 -- Cantin (07/12) : relevé temporaire [ChaseLog] de la poursuite (Guard/ChaseLog ; attribut ChaseLog du Workspace, Studio
 -- et DEV seulement) : départ, fin et capture écrits ici ; demi-tour et arrêt par Guard/Intercept et Guard/StopCatch.
 -- Absent ou attribut absent : rien.
@@ -2282,9 +2295,38 @@ GuardService._StopCatchOn = function(guard: Guard): any
 	return if stopCatch.On() or stopCatch.Watching() then stopCatch else nil -- Watching : relevé [ChaseLog] seul
 end
 
+-- Cantin 14/12 (Features.TutorialGuardNoCatch, Guard/TutoHold) : ce vigile poursuit-il un joueur en tuto sous la règle du
+-- tuto ? Coupé, module absent, autre joueur, policier ou conducteur : non.
+GuardService._TutoHoldOn = function(guard: Guard, player: Player?): boolean
+	local hold: any = GuardService._TutoHold
+	return hold ~= nil and hold.Applies(guard.kind, player) == true
+end
+-- À chaque image de chaseStep, avant la capture : true = joueur en tuto, la capture est refusée ; poursuite partie sous
+-- cette règle (sans loi de distance) : WalkSpeed = Guard/TutoHold.Speed (il court jusqu'à la distance, puis la tient).
+GuardService._TutoHoldStep = function(guard: Guard, player: Player, targetRoot: BasePart, targetHumanoid: Humanoid): boolean
+	if not GuardService._TutoHoldOn(guard, player) then
+		return false
+	end
+	if guard.chasePhase == nil then
+		local hold: any = GuardService._TutoHold
+		-- Écart jusqu'à la position reçue (pas l'estimée, jusqu'à 8 studs devant : à l'arrêt du joueur, il serait déjà sur lui).
+		local offset = flat(targetRoot.Position - guard.root.Position)
+		local gap = offset.Magnitude
+		local away = if gap > 1e-3 then flat(targetRoot.AssemblyLinearVelocity):Dot(offset.Unit) else 0
+		local speed: number = hold.Speed(hold.Config(), guard.speed, targetHumanoid.WalkSpeed, gap, away)
+		if math.abs(speed - guard.humanoid.WalkSpeed) > 0.05 then
+			setWalkSpeed(guard, speed)
+		end
+	end
+	return true
+end
+
 local function followsDistanceRule(guard: Guard, player: Player): boolean
 	if Zones[guard.zone] == nil then
 		return false
+	end
+	if GuardService._TutoHoldOn(guard, player) then
+		return false -- Cantin 14/12 (TutorialGuardNoCatch) : poursuite simple, distance tenue par _TutoHoldStep
 	end
 	local kind = ruleKindOf(guard)
 	local applies = if kind == "Store"
@@ -4426,6 +4468,10 @@ local function chaseStep(guard: Guard, now: number)
 		local near: boolean
 		near, announced = GuardService._ClientView.Announced(guard.root, player, targetRoot, targetHumanoid, now, rayParams)
 		touch = near
+	end
+	-- Cantin 14/12 (Features.TutorialGuardNoCatch) : joueur en tuto : distance tenue, jamais attrapé.
+	if GuardService._TutoHoldStep(guard, player, targetRoot, targetHumanoid) then
+		touch = false
 	end
 	if touch then
 		if how ~= "vue" then
@@ -7590,6 +7636,9 @@ GuardService._StoreRunSpeed = function(guard: Guard, player: Player): (number?, 
 	end
 	if player.Parent ~= Players or chasedBy[player] ~= nil or stunTokens[player] ~= nil or RevealState.IsProtected(player) then
 		return nil, nil, nil
+	end
+	if GuardService._TutoHoldOn(guard, player) then
+		return nil, nil, nil -- Cantin 14/12 (TutorialGuardNoCatch) : joueur en tuto, pas de course pour l'attraper : le trot d'avant
 	end
 	local root, humanoid = bodyOf(player)
 	if root == nil or humanoid == nil then
