@@ -431,13 +431,10 @@ local function placeBanner(target: View)
 	if banner == nil or target.fallback then
 		return
 	end
-	local base = bannerBase[banner]
-	if base == nil then
-		base = banner.Position
-		bannerBase[banner] = base
-	end
+	local base: UDim2 = bannerBase[banner] or banner.Position
+	bannerBase[banner] = base
 	local stackY = banner:GetAttribute(POLICE_STACK_ATTRIBUTE)
-	local want = base :: UDim2
+	local want = base
 	if type(stackY) == "number" and v4On() then
 		local hudModule = script.Parent:FindFirstChild("HudController")
 		local ok, police = pcall(function(): any
