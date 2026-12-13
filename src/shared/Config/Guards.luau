@@ -445,6 +445,19 @@ local Guards = {
 	-- d'un magasin PNJ fait toujours partir le vigile de jour de ce magasin, vu ou pas, à la fin de la grâce
 	-- Stealth.CarryGrace (comptée depuis la fin de la cinématique ; sans grâce en cours : tout de suite). Plafonds
 	-- inchangés (un vigile par voleur, SingleChaser, MaxPerStore, MaxActivePerServer). Pas de réglage propre.
+
+	-- Cantin 14/12 (Features.TutorialGuardNoCatch / …Dev ; Guard/TutoHold) : joueur en tuto (TutorialStep > 0) poursuivi
+	-- par un vigile de jour ou de nuit : jamais attrapé ; le vigile court jusqu'à Distance studs de lui, puis tient cette
+	-- distance. Lu au chargement de Guard/TutoHold. V0, à juger en Play.
+	TutorialHold = {
+		-- V0 (studs, à plat, jusqu'à la position du joueur reçue par le serveur) : 2,5 × la portée de capture (4) ; le corps d'un
+		-- vigile à 1,5 fait environ 3 studs de large, l'arrêt d'un vigile lancé en coûte 1 à 2 : jamais au contact ni à pousser.
+		-- Assez près pour rester « sur ses talons » (environ un corps et demi de vigile entre eux) quand le joueur s'arrête ; en
+		-- course, il le voit plus loin, de sa marche × le retard du réseau (banc tutoguard, 67 ms de ping : vu à 19 et 20 studs à 21 et 31 studs/s).
+		Distance = 10,
+		-- Plus loin, il revient comme dans la poursuite V3 (Chase.V3.ReturnGain, au plus (1 + ReturnSurplusFactor) × la marche du
+		-- joueur) : il le rejoint même quand le vigile lent du tuto (Tutorial.GuardSpeed) est moins rapide que lui.
+	},
 }
 
 export type Guards = typeof(Guards)
