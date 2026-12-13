@@ -99,5 +99,11 @@ if grep -q "AdminAbusePresets = " "$F"; then
 	partie S "$T/s.luau"
 fi
 
+# W : onglet SWITCHES (AdminPanelService, AdminSwitchesService ; plusieurs serveurs) ------------------------------------------------
+if grep -q "AdminSwitchesTab = " "$F"; then
+	monter "$T/w.luau" "$SERVER" fauxserveur.luau tests.switches.luau
+	partie W "$T/w.luau"
+fi
+
 echo "$NAME : $total vérification(s), $fails échec(s)"
 [ "$fails" -eq 0 ]

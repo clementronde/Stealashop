@@ -9,6 +9,11 @@
 --   - MAIL (MailSection, onglet MailTab ; Features.AdminMailTab) : DayList.Template (DayButton) copié par jour proposé par le
 --     serveur, le jour choisi a Selected ; CountLabel ; MailList.Template par message : SenderName (pseudo retrouvé par
 --     Players:GetNameFromUserIdAsync), When, MessageText, Avatar (facultatif, tête du joueur). Un appui sur un jour le demande.
+--   - SWITCHES (SwitchesSection, onglet SwitchesTab ; Features.AdminSwitchesTab) : portée ScopeThisButton / ScopeAllButton (THIS
+--     SERVER par défaut, ctx.scope = Admin/PanelV5.Scope), SwitchSearchBox (filtre local), SwitchList.Template par interrupteur de
+--     Config/LiveFeatures.Hot : EntryName, State (« ON · file », « OFF · admin · all servers, 23 h left », « locked »), ToggleButton
+--     (caché si verrouillé). ALL SERVERS : confirmation par ConfirmDialog (DialogTitle, DialogText, DialogYesButton, DialogNoButton,
+--     voile ConfirmScrim) de la maquette, sinon par un second appui dans les 5 s. Le serveur revalide tout (AdminSwitchesService).
 --   - Préréglages de l'onglet ABUSE (Features.AdminAbusePresets, côté client seulement ; Config/AdminAbuse.BoostPresets) :
 --     AdminAbuseSection.PresetRow.Template (PresetButton) copié par préréglage ; un appui remplit RowFactorBox et RowMinutesBox des
 --     lignes (les autres vidées), puis LAUNCH EVENT lance comme à la main. SavePresetButton caché (rien n'est sauvegardé).
@@ -412,6 +417,158 @@ local function bindMail(ctx: any)
 end
 
 ------------------------------------------------------------------------------
+-- SWITCHES
+------------------------------------------------------------------------------
+
+local SWITCHES_SECTION = "SwitchesSection"
+local CONFIRM_WINDOW = 5 -- s : second appui qui confirme ALL SERVERS sans ConfirmDialog
+local switchState = { entries = {} :: { any }, ctx = nil :: any, armed = nil :: { name: string, at: number }? }
+local switchHere: (() -> boolean)? = nil -- portée choisie (ctx.scope) : vrai = THIS SERVER
+
+local function stateText(entry: any): string
+	if entry.Locked == true then
+		return `{if entry.Value then "ON" else "OFF"} · locked`
+	end
+	local scope = ""
+	if entry.Scope == "Here" or entry.Scope == "All" then
+		local left = if type(entry.EndsAt) == "number" then math.max(0, entry.EndsAt - os.time()) else 0
+		scope = ` · {if entry.Scope == "All" then "all servers" else "this server"}, {math.ceil(left / 3600)} h left`
+	end
+	return `{if entry.Value then "ON" else "OFF"} · {string.lower(tostring(entry.Source))}{scope}`
+end
+
+-- ConfirmDialog de la maquette (DialogTitle, DialogText, DialogYesButton, DialogNoButton ; voile ConfirmScrim), sinon nil.
+local function confirmDialog(ctx: any): Instance?
+	local dialog = Find.path(ctx.gui, "ConfirmDialog")
+	if dialog and dialog:IsA("GuiObject") and Find.path(dialog, "DialogYesButton") and Find.path(dialog, "DialogNoButton") then
+		return dialog
+	end
+	return nil
+end
+
+local function send(ctx: any, name: string, action: string, here: boolean)
+	ctx.query("Switches", name, action, if here then "here" else "all")
+end
+
+-- Appui sur ToggleButton : THIS SERVER part tout de suite ; ALL SERVERS demande une confirmation (ConfirmDialog, sinon un second
+-- appui dans les CONFIRM_WINDOW s).
+function PanelV6.Toggle(ctx: any, entry: any)
+	if entry.Locked == true then
+		ctx.setStatus(`{entry.Name} is locked (Creator Hub only).`)
+		return
+	end
+	local action = if entry.Value then "off" else "on"
+	local getter = switchHere
+	local here = getter == nil or getter() == true
+	if here then
+		send(ctx, entry.Name, action, true)
+		return
+	end
+	local dialog = confirmDialog(ctx)
+	if dialog ~= nil then
+		local box = dialog :: GuiObject
+		setText(box, "DialogTitle", "ALL SERVERS")
+		setText(box, "DialogText", `Turn {entry.Name} {string.upper(action)} on ALL servers for 24 h?`)
+		local scrim = Find.path(ctx.gui, "ConfirmScrim")
+		local function close()
+			box.Visible = false
+			if scrim and scrim:IsA("GuiObject") then
+				scrim.Visible = false
+			end
+		end
+		local yes = Find.path(box, "DialogYesButton") :: Instance
+		local no = Find.path(box, "DialogNoButton") :: Instance
+		local connections: { any } = {}
+		local function done()
+			for _, connection in connections do
+				connection:Disconnect()
+			end
+			close()
+		end
+		local onYes = ctx.activated(yes):Connect(function()
+			done()
+			send(ctx, entry.Name, action, false)
+		end)
+		local onNo = ctx.activated(no):Connect(done)
+		table.insert(connections, onYes)
+		table.insert(connections, onNo)
+		box.Visible = true
+		if scrim and scrim:IsA("GuiObject") then
+			scrim.Visible = true
+		end
+		return
+	end
+	local armed = switchState.armed
+	local now = os.clock()
+	if armed ~= nil and armed.name == entry.Name and now - armed.at <= CONFIRM_WINDOW then
+		switchState.armed = nil
+		send(ctx, entry.Name, action, false)
+		return
+	end
+	switchState.armed = { name = entry.Name, at = now }
+	ctx.setStatus(`Tap again to turn {entry.Name} {string.upper(action)} on ALL servers (24 h).`)
+end
+
+local function paintSwitches()
+	local ctx = switchState.ctx
+	if ctx == nil then
+		return
+	end
+	local root = Find.path(ctx.gui, SWITCHES_SECTION)
+	if root == nil then
+		return
+	end
+	local search = Find.path(root, "SwitchSearchBox")
+	local query = string.lower(if search and search:IsA("TextBox") then search.Text else "")
+	local shown: { any } = {}
+	for _, entry in switchState.entries do
+		if type(entry.Name) == "string" and (query == "" or string.find(string.lower(entry.Name), query, 1, true) ~= nil) then
+			table.insert(shown, entry)
+		end
+	end
+	render(Find.path(root, "SwitchList.Template"), shown, function(copy: Instance, entry: any)
+		setText(copy, "EntryName", entry.Name)
+		setText(copy, "State", stateText(entry))
+		local toggle = Find.path(copy, "ToggleButton")
+		if toggle and toggle:IsA("GuiButton") then
+			ctx.setButtonText(toggle, if entry.Value then "TURN OFF" else "TURN ON")
+			toggle.Visible = entry.Locked ~= true
+			ctx.connect(ctx.activated(toggle):Connect(function()
+				PanelV6.Toggle(ctx, entry)
+			end))
+		end
+	end)
+end
+
+local function bindSwitches(ctx: any)
+	local root = section(ctx, SWITCHES_SECTION, "SWITCHES · live (24 h)", 1012, function(_frame: Instance, place: (GuiObject) -> ())
+		local search = ctx.copyOr(ctx.gui, "SearchBox", "TextBox", "TextBox", "SwitchSearchBox")
+		search.Text = ""
+		search.PlaceholderText = "Search a switch"
+		search.Size = UDim2.new(1, 0, 0, ROW_HEIGHT)
+		place(search)
+		place(grayList("SwitchList", { { "EntryName", 0.45 }, { "State", 0.3 }, { "ToggleButton", 0.25, "TextButton" } }, 2))
+	end)
+	if root == nil then
+		return
+	end
+	switchState.ctx = ctx
+	switchHere = nil
+	if type(ctx.scope) == "function" then
+		local getter: any = (ctx.scope :: any)(root, SWITCHES_SECTION)
+		switchHere = getter
+	end
+	pcall(ctx.buildTab, ctx.gui, SWITCHES_SECTION, "SwitchesTab", "SWITCHES")
+	local search = Find.path(root :: Instance, "SwitchSearchBox")
+	if search and search:IsA("TextBox") then
+		ctx.connect(search:GetPropertyChangedSignal("Text"):Connect(paintSwitches))
+	end
+	onTab(ctx, SWITCHES_SECTION, function()
+		ctx.query("Switches")
+	end)
+end
+
+------------------------------------------------------------------------------
 -- ABUSE : préréglages (Features.AdminAbusePresets / …Dev ; Config/AdminAbuse.BoostPresets)
 ------------------------------------------------------------------------------
 
@@ -522,6 +679,7 @@ end
 local TABS: { { id: string, page: string, bind: (any) -> () } } = {
 	{ id = "Log", page = LOG_SECTION, bind = bindLog },
 	{ id = "Mail", page = MAIL_SECTION, bind = bindMail },
+	{ id = "Switches", page = SWITCHES_SECTION, bind = bindSwitches },
 }
 
 local bound: { [Instance]: { [string]: boolean } } = setmetatable({}, { __mode = "k" }) :: any
@@ -559,6 +717,9 @@ function PanelV6.Receive(tab: string, json: string)
 		paintLog()
 	elseif tab == "Mail" then
 		paintMail(data)
+	elseif tab == "Switches" and type(data.Entries) == "table" then
+		switchState.entries = data.Entries
+		paintSwitches()
 	end
 end
 

@@ -117,6 +117,13 @@ end
 function Node:IsFocused()
 	return false
 end
+function Node:GetPropertyChangedSignal(prop)
+	local node = self
+	return { Connect = function(_, fn)
+		rawset(node, "_changed_" .. prop, fn)
+		return { Disconnect = function() end }
+	end }
+end
 function Node:IsDescendantOf(other)
 	local p = rawget(self, "_parent")
 	while p do

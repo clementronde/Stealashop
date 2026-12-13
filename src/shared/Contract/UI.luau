@@ -2263,6 +2263,22 @@ for _, screenDef in UI.Screens do
 			{ Path = "AdminAbuseSection.PresetRow.Template", Class = "GuiObject", Template = true },
 			{ Path = "AdminAbuseSection.PresetRow.Template.PresetButton", Class = BUTTON },
 			{ Path = "AdminAbuseSection.SavePresetButton", Class = BUTTON },
+			-- SWITCHES (Features.AdminSwitchesTab ; Page = « SwitchesSection ») : une copie de Template par interrupteur de Hot.
+			{ Path = "SwitchesSection", Class = "GuiObject" },
+			{ Path = "SwitchesSection.ScopeThisButton", Class = BUTTON },
+			{ Path = "SwitchesSection.ScopeAllButton", Class = BUTTON },
+			{ Path = "SwitchesSection.SwitchSearchBox", Class = "TextBox" },
+			{ Path = "SwitchesSection.SwitchList.Template", Class = "GuiObject", Template = true },
+			{ Path = "SwitchesSection.SwitchList.Template.EntryName", Class = "TextLabel" },
+			{ Path = "SwitchesSection.SwitchList.Template.State", Class = "TextLabel" },
+			{ Path = "SwitchesSection.SwitchList.Template.ToggleButton", Class = BUTTON },
+			-- Confirmation d'une action sur ALL SERVERS (maquette v6 passe 2) : voile et fenêtre cachés par défaut.
+			{ Path = "ConfirmScrim", Class = "GuiObject" },
+			{ Path = "ConfirmDialog", Class = "GuiObject" },
+			{ Path = "ConfirmDialog.DialogTitle", Class = "TextLabel" },
+			{ Path = "ConfirmDialog.DialogText", Class = "TextLabel" },
+			{ Path = "ConfirmDialog.DialogYesButton", Class = BUTTON },
+			{ Path = "ConfirmDialog.DialogNoButton", Class = BUTTON },
 		}
 		for _, element in v6 do
 			table.insert(screenDef.Elements, { Path = element.Path, Class = element.Class, Template = element.Template, Optional = true, Note = "panneau v6 : repli du code (L-892)" })

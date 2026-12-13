@@ -1580,6 +1580,11 @@ local function bind(gui: ScreenGui)
 				remote:Fire(tab, a, b, c)
 			end,
 		}
+		-- L-857 : portée THIS SERVER / ALL SERVERS d'une section v6 (SWITCHES), la même que celle du panneau v5.
+		local v5ctx: any = current.v5
+		v5ctx.scope = function(section: Instance, key: string): () -> boolean
+			return PanelV5.Scope(v5ctx, section, key)
+		end
 	end
 
 	onActivated(current, "CloseButton", close)

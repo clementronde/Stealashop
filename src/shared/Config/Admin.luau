@@ -275,6 +275,44 @@ local Admin = {
 		MailMax = 50,
 		MailTextMax = 300,
 		MailCacheSeconds = 30,
+		-- SWITCHES (AdminSwitchesService ; règle acceptée par Clément le 13/12 : noms de Config/LiveFeatures.Hot seulement, 24 h) :
+		-- surcharge d'admin de LiveFeatures sur ce serveur ou sur tous, retirée au bout de Hours h. Blocked : interrupteurs de Hot
+		-- qui touchent aux achats Robux, aux reçus ou aux sauvegardes, montrés verrouillés (décision C2 : Creator Hub ou
+		-- « /feature » seulement). Tous les serveurs : MessagingService (Topic) et MemoryStore (SortedMap StoreName, une clé
+		-- KeyPrefix .. nom, expiration fin + StoreMargin s, StoreRange clés relues toutes les PollSeconds s) ; ClockSkew = écart
+		-- d'horloge toléré (s) entre deux serveurs.
+		Switches = {
+			Hours = 24,
+			Blocked = {
+				"PromiseFixes",
+				"PromiseFixesDev",
+				"ServerLuckKeep",
+				"ServerLuckKeepDev",
+				"ServerLuckStairs",
+				"ServerLuckStairsDev",
+				"SilentFailFix",
+				"SilentFailFixDev",
+				"StealSaveVictimFirst",
+				"StealSaveVictimFirstDev",
+			} :: { string },
+			Topic = "AdminSwitches_v1",
+			StoreName = "AdminSwitches_v1",
+			KeyPrefix = "Switch_",
+			StoreMargin = 120,
+			StoreRange = 200,
+			PollSeconds = 60,
+			ClockSkew = 60,
+			Messages = {
+				NotHot = "%s is not a live switch (Config/LiveFeatures.Hot).",
+				Locked = "%s is locked here (Robux, receipts or saves): Creator Hub only.",
+				BadAction = "Use on, off or reset.",
+				BadScope = "Pick THIS SERVER or ALL SERVERS.",
+				Here = "%s %s on THIS server (24 h).",
+				All = "%s %s sent to ALL servers (24 h).",
+				AllFailed = "%s %s on this server only: other servers not reached.",
+				Refused = "Switch not changed.",
+			},
+		},
 		Messages = {
 			Off = "This admin tab is off.",
 			Wait = "Too fast, wait a second.",

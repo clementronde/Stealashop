@@ -3284,6 +3284,13 @@ local Features = {
 	AdminAbusePresets = false,
 	-- L-857 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AdminAbusePresetsDev = true,
+	-- L-892 point 7 / L-857, onglet 4 (Clément 13/12 ; règle acceptée : noms de Config/LiveFeatures.Hot seulement, 24 h) : onglet
+	-- SWITCHES du panneau Admin, interrupteurs en direct sur ce serveur ou sur tous (AdminSwitchesService : surcharge d'admin de
+	-- LiveFeatures, MessagingService et MemoryStore, retirée au bout de 24 h ; Config/Admin.PanelV6.Switches). Lu à chaque demande ;
+	-- au démarrage du serveur pour l'abonnement. Éteint en PROD (décision C2) ; false = comme avant (« /feature » seul, ce serveur).
+	AdminSwitchesTab = false,
+	-- L-857 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AdminSwitchesTabDev = true,
 }
 
 export type Features = typeof(Features)

@@ -20,6 +20,9 @@
 --                                      GetAsync, lecture seule, copie MailCacheSeconds s ; jamais en Studio), texte déjà filtré
 --                                      par FeedbackService, coupé à MailTextMax caractères, MailMax au plus (les plus récents) ;
 --                                      Days = jours proposés, Count = nombre de messages du jour.
+--   Switches (Features.AdminSwitchesTab) sans a : interrupteurs de Config/LiveFeatures.Hot (AdminSwitchesService.List) ; a = nom,
+--   / …Dev                             b = on, off ou reset, c = here ou all : AdminSwitchesService.Command (journal compris), puis la
+--                                      liste à jour ; réussite ou refus dans AdminResult.
 -- Attribut posé sur chaque admin de UserIds à son arrivée : PanelV6.TabsAttribute = onglets permis (« Log ») ; aucun : absent.
 --
 -- API (bancs) :
@@ -38,6 +41,7 @@ local Feedback = require(Shared.Config.Feedback)
 local Net = require(Shared.Net.Net)
 
 local AdminService = require(script.Parent.AdminService)
+local AdminSwitchesService = require(script.Parent.AdminSwitchesService)
 
 local SETTINGS = Admin.PanelV6
 local IS_STUDIO = RunService:IsStudio()
@@ -45,7 +49,8 @@ local DENY_SECONDS = 60
 
 local AdminPanelService = {}
 
-type Handler = (admin: Player, a: string?, b: string?, c: string?) -> (any, string?)
+-- Réponse : contenu (liste) ou nil, message facultatif, et réussite de l'action (absente : contenu présent).
+type Handler = (admin: Player, a: string?, b: string?, c: string?) -> (any, string?, boolean?)
 type Tab = { Id: string, Switch: string, Handle: Handler }
 
 -- Config/ProductIds (IsDev, pour la variante …Dev), cherché au premier appel ; absent (bancs) : nil.
@@ -222,12 +227,29 @@ local function handleMail(_admin: Player, a: string?): (any, string?)
 end
 
 ------------------------------------------------------------------------------
+-- SWITCHES
+------------------------------------------------------------------------------
+
+-- Sans a : la liste. a = nom de l'interrupteur, b = on, off ou reset, c = here ou all (AdminSwitchesService revalide tout) ;
+-- la liste à jour part toujours avec la réponse.
+local function handleSwitches(admin: Player, a: string?, b: string?, c: string?): (any, string?, boolean?)
+	local message: string? = nil
+	local good: boolean? = nil
+	if a ~= nil and a ~= "" then
+		local ok, text = AdminSwitchesService.Command(admin, a, b, c)
+		message, good = text, ok
+	end
+	return { Entries = AdminSwitchesService.List(), Hours = SETTINGS.Switches.Hours }, message, good
+end
+
+------------------------------------------------------------------------------
 -- Appels
 ------------------------------------------------------------------------------
 
 local TABS: { Tab } = {
 	{ Id = "Log", Switch = "AdminLogTab", Handle = handleLog },
 	{ Id = "Mail", Switch = "AdminMailTab", Handle = handleMail },
+	{ Id = "Switches", Switch = "AdminSwitchesTab", Handle = handleSwitches },
 }
 local byId: { [string]: Tab } = {}
 for _, tab in TABS do
@@ -267,7 +289,7 @@ function AdminPanelService.Request(player: Player, tab: string, a: string?, b: s
 		return false, SETTINGS.Messages.Wait
 	end
 	lastAt[player] = now
-	local ok, payload, message = pcall(def.Handle, player, a, b, c)
+	local ok, payload, message, good = pcall(def.Handle :: any, player, a, b, c) -- :: any : ancien solveur (pcall à une valeur)
 	if not ok then
 		warn(`[AdminPanelService] erreur de l'onglet {tab} : {payload}`)
 		reply(player, tab, false, "Server error.")
@@ -286,9 +308,9 @@ function AdminPanelService.Request(player: Player, tab: string, a: string?, b: s
 		end
 	end
 	if message ~= nil then
-		reply(player, tab, payload ~= nil, message)
+		reply(player, tab, if good ~= nil then good == true else payload ~= nil, message)
 	end
-	return payload ~= nil, if payload ~= nil then payload else message
+	return if good ~= nil then good == true else payload ~= nil, if payload ~= nil then payload else message
 end
 
 -- Onglets permis à cet admin (« Log »), nil s'il n'y en a aucun ou s'il n'est pas admin de la liste.

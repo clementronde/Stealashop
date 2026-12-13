@@ -128,11 +128,37 @@ function newServer(env)
 	end
 	node("ModuleScript", "Features", ConfigF)._value = env.features
 	node("ModuleScript", "ProductIds", ConfigF)._value = { IsDev = env.isDev == true }
+	-- Shared/LiveFeatures bouché : surcharges d'admin notées (règle d'admin = UserIds de Config/Admin en littéraux), valeur et source.
+	local live = { overrides = {}, calls = {} }
+	function live.SetAdmin(who, name, value)
+		table.insert(live.calls, { who = who, name = name, value = value })
+		if not (env.studio or who.UserId == 296770611 or who.UserId == 5011925897) then
+			return false, "Not allowed."
+		end
+		live.overrides[name] = value
+		return true, "ok"
+	end
+	function live.Get(name)
+		if live.overrides[name] ~= nil then
+			return live.overrides[name]
+		end
+		return env.features[name]
+	end
+	function live.Source(name)
+		return if live.overrides[name] ~= nil then "Admin" else "File"
+	end
+	srv.live = live
+	node("ModuleScript", "LiveFeatures", SharedF)._value = live
 	local net = { Server = { AdminResult = signal(), AdminPanelData = signal(), AdminPanel = signal(), Notify = signal() } }
 	srv.net = net
 	node("ModuleScript", "Net", NetF)._value = net
 	for name, value in env.modules or {} do
 		node("ModuleScript", name, services)._value = value
+	end
+	for _, name in { "AdminPanelService", "AdminSwitchesService", "AdminAbuseService" } do
+		if services:FindFirstChild(name) == nil then
+			node("ModuleScript", name, services)._key = `src/server/Services/{name}.luau`
+		end
 	end
 	local Players = { LocalPlayer = nil }
 	Players.PlayerAdded = signal()
