@@ -87,7 +87,7 @@ end
 
 ------------------------------------------------------------------------ interrupteur
 local file = src("shared/Config/Features.luau")
-check(string.find(file, "\n\tRewardsUnboxTidy = false,", 1, true) ~= nil, "F1 fichier : RewardsUnboxTidy = false (PROD, décision C2)")
+check(string.find(file, "\n\tRewardsUnboxTidy = true,", 1, true) ~= nil, "F1 fichier : RewardsUnboxTidy = true (T-817 passé, Cantin 14/12)")
 check(string.find(file, "\n\tRewardsUnboxTidyDev = true,", 1, true) ~= nil, "F2 fichier : RewardsUnboxTidyDev = true (DEV)")
 check(loadFit({ RewardsUnboxTidy = false, RewardsUnboxTidyDev = true }, false).Enabled() == false, "F3 PROD (pas DEV) : coupé")
 check(loadFit({ RewardsUnboxTidy = false, RewardsUnboxTidyDev = true }, true).Enabled() == true, "F4 jeu DEV : allumé")

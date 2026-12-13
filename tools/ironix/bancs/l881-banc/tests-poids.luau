@@ -38,7 +38,7 @@ local ON = POIDS_PASS == "on"
 Switch.tidy = ON
 
 print("-- interrupteur")
-check(Features.RewardsUnboxTidy == false and Features.RewardsUnboxTidyDev == true, "fichier : PROD coupé, DEV allumé")
+check(Features.RewardsUnboxTidy == true and Features.RewardsUnboxTidyDev == true, "fichier : PROD et DEV allumés (T-817 passé)")
 
 -- BB_Carry tel que relevé dans le DEV (mutation : ligne Mutation visible).
 local function carry(withLayout, mutation)
