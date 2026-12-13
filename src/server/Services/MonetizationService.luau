@@ -443,6 +443,12 @@ function MonetizationService.Audit.after(what: string, fn: (...any) -> ...any, .
 	end
 	return ok, result
 end
+-- Décisions de Cantin du 13/12 (docs/claude/notes/2026-12-13_decisions-cantin.md), sur la table du module (plafond de 200
+-- registres). n° 13 (Features.PaidEffectKept, lu une fois au démarrage dans Init, comme Features.RobuxShop) : boutique coupée,
+-- passKept = vrai : un gamepass possédé garde son effet (possession lue à l'arrivée, attributs Pass<Key>, accroches des
+-- services) ; rien n'est vendu (ni carte, ni fenêtre d'achat, ni fin d'achat écoutée). Coupé : boutique coupée = aucun
+-- gamepass, comme avant. Les interrupteurs d'une offre (CashTiers, TrainingTiers, VIPPass) : Config/Monetization.
+MonetizationService.Decisions = { passKept = false }
 local luckKeep: any = { closed = false, store = nil, storeTried = false, warned = false }
 local luckClock: number? = nil -- os.clock() du dernier décompte ; nil file vide
 -- 29/11 (boucle à la demande) : branche le suivi des boosts s'il ne tourne pas (voir « Suivi des boosts », plus bas).
@@ -510,7 +516,7 @@ end
 ------------------------------------------------------------------------------
 
 local function hasPass(player: Player, key: string): boolean
-	if not enabled then
+	if not enabled and not MonetizationService.Decisions.passKept then
 		return false
 	end
 	local state = states[player]
@@ -2656,7 +2662,7 @@ local function onPlayerAdded(player: Player)
 		return
 	end
 	states[player] = { known = {}, owned = {}, bought = {}, sessionStart = nil, boostUntil = nil, boostEndsAt = nil, starterEndsAt = nil, pendingAt = nil, pendingLoad = nil }
-	if enabled then
+	if enabled or MonetizationService.Decisions.passKept then -- décision n° 13 : possession lue boutique coupée aussi
 		task.spawn(checkPasses, player)
 	end
 	task.spawn(primePolicy, player) -- 01/12 (L-583) : règle des objets payants au hasard (attribut PaidRandomItems)
@@ -2680,7 +2686,7 @@ local function onProfileLoaded(player: Player)
 	for key in state.known do
 		writeCache(player, key, state.owned[key] == true)
 	end
-	if enabled then
+	if enabled or MonetizationService.Decisions.passKept then -- décision n° 13 : effets du client (HUD) boutique coupée aussi
 		for _, pass in Monetization.Passes do
 			publishPass(player, pass.Key)
 		end
@@ -3149,7 +3155,10 @@ end
 
 function MonetizationService.Init()
 	enabled = Features.RobuxShop == true
-	if enabled then
+	-- Décision n° 13 (Features.PaidEffectKept) : boutique coupée, les gamepasses possédés gardent leurs effets (mêmes
+	-- accroches que boutique allumée ; le bonus Premium reste lié à la boutique, comme avant) ; rien n'est vendu.
+	MonetizationService.Decisions.passKept = not enabled and MonetizationService.Audit.on("PaidEffectKept")
+	if enabled or MonetizationService.Decisions.passKept then
 		installHooks()
 	else
 		-- Boutique coupée : seul le boost ×2 argent des récompenses reste (DEV-101, voir l'en-tête).
@@ -3207,7 +3216,11 @@ function MonetizationService.Init()
 	end)
 
 	if not enabled then
-		print("[MonetizationService] Features.RobuxShop = false : boutique Robux coupée (ni gamepass, ni bonus de revenus) ; seul le boost ×2 argent des récompenses reste")
+		if MonetizationService.Decisions.passKept then
+			print("[MonetizationService] Features.RobuxShop = false : boutique Robux coupée, rien n'est vendu ; gamepasses déjà possédés gardés (Features.PaidEffectKept, décision n° 13) et boost ×2 argent des récompenses")
+		else
+			print("[MonetizationService] Features.RobuxShop = false : boutique Robux coupée (ni gamepass, ni bonus de revenus) ; seul le boost ×2 argent des récompenses reste")
+		end
 		-- a294 : caisse allumée (Monetization.Crate.Live : jeu DEV avec Features.RobuxCrateDev, ou Features.RobuxCrate)
 		-- et boutique coupée : ses seuls lots sont vendus (reçus idempotents comme les autres).
 		-- a485 (risque Robux d'a442) : ProcessReceipt branché dans tous les cas, caisse coupée comprise : tout autre reçu

@@ -2953,6 +2953,15 @@ local Features = {
 	Luck3Stack = false,
 	-- Décision n° 3 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	Luck3StackDev = true,
+	-- Décision n° 13 de Cantin (13/12, audit achats I3) : un gamepass déjà payé garde son effet quand sa vente est coupée.
+	-- CashTiers, TrainingTiers et VIPPass ne décident plus que de la vente : un palier ×4 à ×16 Cash ou ×8 à ×64 Speed possédé
+	-- compte toujours (Config/Monetization CashMultiplier, TrainingMultiplier), le VIP possédé garde revenu, titre, tag et
+	-- verrou (Monetization.VIP.Live) ; RobuxShop coupé : rien n'est vendu, mais la possession est lue à l'arrivée et les
+	-- accroches des gamepasses sont branchées (MonetizationService.Init, hasPass). Lu au chargement (pris au prochain
+	-- serveur), comme ces interrupteurs. Éteint en PROD (décision C2) ; false = couper la vente retire l'effet, comme avant.
+	PaidEffectKept = false,
+	-- Décision n° 13 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	PaidEffectKeptDev = true,
 }
 
 export type Features = typeof(Features)
