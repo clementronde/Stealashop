@@ -3068,6 +3068,22 @@ local Features = {
 	AdminPanelV5 = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AdminPanelV5Dev = true,
+	-- L-858 (Clément, 13/12) : plaque des boutiques des joueurs retirée (PlotDoor.NameSign, Header, LabelGui_Front) ; lu à l'Init
+	-- de PlotService (setupSign) : allumé, il ne cherche, ne crée et n'écrit plus rien sur la plaque, avec ou sans elle (le nom, le
+	-- revenu et la vie de la porte restent dans BB_ShopInfo). Éteint en PROD tant que les plaques ne sont pas retirées des places ;
+	-- false = comme avant (OwnerSign créé, avertissement si la plaque manque).
+	PlotSignRemoved = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	PlotSignRemovedDev = true,
+	-- L-842 (Clément, 12/12) : refus « inventaire plein » au moment où le joueur essaie de prendre ou de recevoir un objet
+	-- (colis ouvert, objet au sol ou de rayon d'événement, vol, rangement en zone safe, récompense, quête, roue, cadeau,
+	-- reprise d'un présentoir) : le serveur envoie son Notify avec le genre « InventoryFull » au lieu de « Warning »
+	-- (Shared/InventoryFullAlert.KindFor, lu à chaque refus) ; le client montre « INVENTORY FULL! » en rouge au centre de
+	-- l'écran avec « Display or sell an item » dessous et un son d'erreur, une fois par tentative (NotifyController,
+	-- Controllers/UI/InventoryFullAlert). Éteint en PROD (décision C2) ; false = le message « Warning » d'avant, exactement.
+	InventoryFullAlert = false,
+	-- L-842 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	InventoryFullAlertDev = true,
 }
 
 export type Features = typeof(Features)

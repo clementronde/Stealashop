@@ -1354,7 +1354,7 @@ CarryService.NeverLost = (function(): any
 		if notifyRemote ~= nil and t - (guard.Notice[player] or -math.huge) >= guard.NoticeInterval then
 			guard.Notice[player] = t
 			pcall(function()
-				notifyRemote:Fire(player, guard.Message, "Warning")
+				notifyRemote:Fire(player, guard.Message, require(Shared.InventoryFullAlert).KindFor("Warning")) -- L-842
 			end)
 		end
 		return true

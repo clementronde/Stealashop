@@ -96,6 +96,7 @@ local DataService = require(script.Parent.DataService)
 local Find = require(ReplicatedStorage.Shared.Contract.Find)
 local Models = require(ReplicatedStorage.Shared.Contract.Models)
 local Net = require(ReplicatedStorage.Shared.Net.Net)
+local LiveFeatures = require(ReplicatedStorage.Shared.LiveFeatures)
 
 export type PlotListener = (player: Player, plot: Model) -> ()
 
@@ -345,6 +346,12 @@ local function createLabel(plot: Model, part: BasePart): TextLabel
 end
 
 local function setupSign(plot: Model)
+	-- L-858 (Features.PlotSignRemoved / …Dev, lu à l'Init) : Clément retire la plaque `NameSign` des boutiques ; le nom, le
+	-- revenu et la vie de la porte sont dans le billboard BB_ShopInfo. Allumé : on ne cherche, ne crée et n'écrit rien
+	-- (plaque présente ou absente, sans avertissement) ; coupé : comme avant.
+	if LiveFeatures.On("PlotSignRemoved") then
+		return
+	end
 	local sign = Find.path(plot, NAME_SIGN)
 	if sign == nil then
 		warn(`[PlotService] {plot:GetFullName()} : pas de {NAME_SIGN} (contrat 10.4), le nom du propriétaire ne s'affichera pas`)

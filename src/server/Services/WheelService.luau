@@ -338,7 +338,8 @@ local function onSpinWheel(player: Player)
 		local okFallback, givenFallback, messageFallback, amountFallback = pcall(Grant.Give :: any, player, Wheel.Fallback)
 		if not okFallback or not givenFallback then
 			log(`{player.Name} : secteur {index} refusé ({message}), repli refusé aussi : tour pas pris`)
-			notify(player, message, "Warning")
+			-- L-842 (Features.InventoryFullAlert) : inventaire plein (Prize/Grant), genre « InventoryFull » (alerte du client).
+			notify(player, message, if _reason == "InventoryFull" then require(Shared.InventoryFullAlert).KindFor("Warning") else "Warning")
 			publish(player)
 			return
 		end
