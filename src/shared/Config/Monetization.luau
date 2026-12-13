@@ -283,8 +283,7 @@ local Passes: { Pass } = {
 	-- plus que l'Angle Grinder ; effet pas encore codé (Ready = false).
 	{ Key = "HydraulicGloves", Id = 0, Order = 8, Price = 499, Ready = false, PowerFactor = 1.5, PowerCap = "AngleGrinder", DisplayName = "Hydraulic Gloves", Effect = "Exclusive tool: 1.5× your best tool, max Angle Grinder", Icon = "UI_Icon_GP_HydraulicGloves" },
 	-- L-547 (Clément, 28/11 ; L-401 : « des prix des multiplicateurs jusqu'à ×64 ») : paliers ×8 à ×64 de l'entraînement, vendus
-	-- seulement avec Features.TrainingTiers (Ready). Id = 0 : pas encore créés sur le Creator Hub (au nom du groupe, DEV et
-	-- PROD ; DEV : Config/ProductIds). Prix V0 proposés le 02/12, à valider par Clément : la suite de ×2 (49, ×2 Speed) et ×4
+	-- seulement avec Features.TrainingTiers (Ready). Ids renseignés (produits créés sur le Creator Hub, au nom du groupe ; DEV : Config/ProductIds). Prix V0 proposés le 02/12, à valider par Clément : la suite de ×2 (49, ×2 Speed) et ×4
 	-- (149, ×4 Training) déjà validés en L-401, environ × 1,6 à 2 par marche ; toute l'échelle : 3 095 R$. Nom, effet, icône,
 	-- couleur et rang : posés par TrainingTiers plus bas. L-644 : noms et effets en Speed (jamais montrés sans les paliers).
 	-- L-807 (12/12, validés par Clément et Cantin) : 99, 199, 399, 799 R$ (avant 299, 499, 799, 1 299).
@@ -292,8 +291,7 @@ local Passes: { Pass } = {
 	{ Key = "TrainingTier16", Id = 2108941461, Order = 2, Price = 199, Ready = TRAINING_TIERS, Multiplier = 16, DisplayName = "×16 Speed", Effect = "×16 speed on the treadmill", Icon = "UI_Icon_GP_x16Training" },
 	{ Key = "TrainingTier32", Id = 2109745236, Order = 2, Price = 399, Ready = TRAINING_TIERS, Multiplier = 32, DisplayName = "×32 Speed", Effect = "×32 speed on the treadmill", Icon = "UI_Icon_GP_x32Training" },
 	{ Key = "TrainingTier64", Id = 2108738091, Order = 2, Price = 799, Ready = TRAINING_TIERS, Multiplier = 64, DisplayName = "×64 Speed", Effect = "×64 speed on the treadmill", Icon = "UI_Icon_GP_x64Training" },
-	-- L-807 (Clément et Cantin, 12/12) : paliers ×4 à ×16 de l'argent, vendus seulement avec Features.CashTiers (Ready). Id = 0 :
-	-- pas encore créés sur le Creator Hub (au nom du groupe, DEV et PROD ; DEV : Config/ProductIds) : « Soon ». Nom, effet,
+	-- L-807 (Clément et Cantin, 12/12) : paliers ×4 à ×16 de l'argent, vendus seulement avec Features.CashTiers (Ready). Ids renseignés (produits créés sur le Creator Hub, au nom du groupe ; DEV : Config/ProductIds) ; « Soon » seulement tant que Features.CashTiers est coupé. Nom, effet,
 	-- icône UI_Icon_GP_x{N}Cash (à dessiner par Clément), couleur et rang : posés par CashTiers plus bas.
 	{ Key = "CashTier4", Id = 2122408070, Order = 1, Price = 49, Ready = CASH_TIERS, Multiplier = 4, DisplayName = "×4 Cash", Effect = "×4 all your income", Icon = "UI_Icon_GP_x4Cash" },
 	{ Key = "CashTier8", Id = 2121100330, Order = 1, Price = 99, Ready = CASH_TIERS, Multiplier = 8, DisplayName = "×8 Cash", Effect = "×8 all your income", Icon = "UI_Icon_GP_x8Cash" },
@@ -370,7 +368,7 @@ local Products: { Product } = {
 	{ Key = "Cash720", Id = 3735789566, Tab = "Cash", Order = 6, Price = 699, Ready = true, CardColor = Color3.fromHex("FFC21A"), Minutes = 720, DisplayName = "12 Hours of Cash", Effect = "12 hours of income", Icon = "UI_Icon_DP_Cash_6" },
 	-- L-807 (ECO-001 section 4 ; prix validés par Clément et Cantin, 12/12) : 5 packs de Speed, section BUY SPEED (Tab « Speed »)
 	-- sous BUY CASH ; montant = SpeedMinutes minutes du tapis du joueur (SpeedPackAmount), calculé par le serveur au reçu.
-	-- Vendus seulement avec Features.SpeedPacks (Ready). Id = 0 : pas encore créés (au nom du groupe, DEV et PROD) : « Soon ».
+	-- Vendus seulement avec Features.SpeedPacks (Ready). Ids renseignés (produits créés, au nom du groupe) ; « Soon » seulement tant que Features.SpeedPacks est coupé.
 	-- Couleurs : bleu de la Speed (V0, du clair au foncé) ; icônes UI_Icon_DP_Speed_1 à _5 (à dessiner par Clément).
 	{ Key = "Speed10", Id = 3744198037, Tab = "Speed", Order = 1, Price = 19, Ready = SPEED_PACKS, CardColor = Color3.fromHex("5BC8FF"), SpeedMinutes = 10, DisplayName = "10 Minutes of Speed", Effect = "10 min of treadmill", Icon = "UI_Icon_DP_Speed_1" },
 	{ Key = "Speed30", Id = 3744198045, Tab = "Speed", Order = 2, Price = 49, Ready = SPEED_PACKS, CardColor = Color3.fromHex("3FB1F5"), SpeedMinutes = 30, DisplayName = "30 Minutes of Speed", Effect = "30 min of treadmill", Icon = "UI_Icon_DP_Speed_2" },
@@ -426,8 +424,7 @@ local Products: { Product } = {
 -- L-440 (Features.CosmeticRobuxBuy) : armes et trails en Robux, un produit par objet. Prix de secours : tableau validé
 -- par Clément (L-687, 09/12 ; docs/claude/gamepasses/prix-robux-armes-trails-v0.md), sauf Magma Hammer à 499 (au lieu de
 -- 299). Les 7 premiers rangs de chaque famille (poings et 6 armes, 7 trails : zones 1 et 2) ne sont pas vendus en Robux :
--- pas de ligne ici, leur bouton RobuxBuyButton reste caché (comme les auras, retirées, L-645). Tous les Ids à 0 (produits
--- pas encore créés sur le Creator Hub, au nom du groupe, DEV et PROD) : boutons « Soon », rien vendu. Un objet absent de
+-- pas de ligne ici, leur bouton RobuxBuyButton reste caché (comme les auras, retirées, L-645). Ids renseignés (produits créés sur le Creator Hub, au nom du groupe) ; un objet sans Id ou coupé : bouton « Soon », rien vendu. Un objet absent de
 -- la liste de ce jeu (WeaponsV2 ou Trails21 coupé) garde sa ligne, jamais vendue (MonetizationService ne l'indexe pas).
 local ItemRobuxOffers: { ItemRobuxOffer } = {
 	{ Key = "WeaponCrowbar", Kind = "Weapon", ItemId = "Crowbar", Id = 3743226914, Price = 19, Ready = true },

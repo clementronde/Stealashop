@@ -214,7 +214,7 @@ local Rewards = {
 		-- (Items.ByZone, lu au moment du tirage) ; objet par Items.Pick dans cette zone (DrawWeight), comme les rayons.
 		LegendaryAnyZone = { ZoneStep = 0, Rarity = "Legendary", AnyZone = true },
 		-- Cantin 12/12 (page de Clément, L-760 ; paliers de 45 et 60 min) : un colis de la zone de référence du joueur, toujours de cette rareté
-		-- (100 %). Rareté absente de cette zone : RewardService prend la plus proche en dessous qui y a un objet tirable.
+		-- (100 %). Rareté absente de cette zone : RewardService prend la première zone où elle est tirable (ZoneBoxOdds.RarityZone), jamais une rareté plus basse.
 		RareBestZone = { ZoneStep = 0, Rarity = "Rare" },
 		EpicBestZone = { ZoneStep = 0, Rarity = "Epic" },
 	} :: { [string]: ZoneBoxRule },
