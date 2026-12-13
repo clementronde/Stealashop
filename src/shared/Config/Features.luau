@@ -3421,6 +3421,13 @@ local Features = {
 	CrateEachReveal = false,
 	-- Cantin (14/12) : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	CrateEachRevealDev = true,
+	-- L-895 (Clément, 13/12 ; UI_AnnounceChat en grand, posé en DEV v2417) : annonces de l'admin : Root.FitScale écrit selon
+	-- l'écran (Config/AdminAnnounce.FitMin à FitMax), au plus ChatMaxLinesBig (3) lignes, voile Band effacé avec sa ligne même
+	-- sans AdminL880 (AdminAnnouncementController). Lu à chaque annonce et à chaque changement d'écran. Éteint en PROD (C2) ;
+	-- false = comme avant.
+	AdminAnnounceBig = false,
+	-- L-895 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AdminAnnounceBigDev = true,
 }
 
 export type Features = typeof(Features)

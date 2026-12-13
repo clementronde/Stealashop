@@ -22,6 +22,9 @@
 -- sans fond). Chaque ligne vit ChatSeconds s puis s'efface (ChatFade s) ; au plus ChatMaxLines lignes, la plus ancienne part
 -- la première et les autres remontent (UIListLayout de Root). Le bandeau n'est alors plus montré. Coupé : comme avant.
 -- Touché dans UI_AnnounceChat : Enabled, DisplayOrder, copies de Line (Text, Image, transparences pendant l'effacement).
+-- L-895 (Features.AdminAnnounceBig / …Dev, lu à chaque annonce) : Root.FitScale.Scale écrit selon le ViewportSize
+-- (FitScaleFor, bornes Config/AdminAnnounce.FitMin à FitMax ; rien sans FitScale), ChatMaxLinesBig lignes au plus, et le
+-- voile Band s'efface avec sa ligne même sans AdminL880. Coupé : comme avant.
 --
 -- API (client ; bancs, barre de commande) :
 --   AdminAnnouncementController.Show(text, seconds, by?, byName?)
@@ -241,6 +244,35 @@ local function l880On(): boolean
 	return ok and on == true
 end
 
+-- L-895 : Features.AdminAnnounceBig (partout) ou AdminAnnounceBigDev (jeu DEV, TEST, LAB), lus à chaque appel ; sans les modules : coupé.
+local function bigOn(): boolean
+	local ok, on = pcall(function(): boolean
+		local config = Shared:WaitForChild("Config")
+		local features = config:FindFirstChild("Features")
+		if features == nil then
+			return false
+		end
+		local flags = (require :: any)(features)
+		if flags.AdminAnnounceBig == true then
+			return true
+		end
+		if flags.AdminAnnounceBigDev ~= true then
+			return false
+		end
+		local ids = config:FindFirstChild("ProductIds")
+		return ids ~= nil and (require :: any)(ids).IsDev == true
+	end)
+	return ok and on == true
+end
+
+-- L-895 : facteur de Root.FitScale pour un écran de width × height (Config/AdminAnnounce : Fit*), 1 sans Config.
+function AdminAnnouncementController.FitScaleFor(width: number, height: number): number
+	if Settings == nil or type(Settings.FitRefWidth) ~= "number" or width <= 0 or height <= 0 then
+		return 1
+	end
+	return math.clamp(math.min(width / Settings.FitRefWidth, height / Settings.FitRefHeight), Settings.FitMin, Settings.FitMax)
+end
+
 type Chat = { gui: ScreenGui, root: GuiObject, line: GuiObject }
 
 local chat: Chat? = nil
@@ -345,6 +377,21 @@ local function chatView(): Chat?
 	return made
 end
 
+-- L-895 : Root.FitScale.Scale selon le ViewportSize de la caméra ; rien interrupteur coupé, sans FitScale (UIScale) ou sans caméra.
+local function applyFit(view: Chat?)
+	if view == nil or not bigOn() then
+		return
+	end
+	local fit = Find.path(view.root, "FitScale")
+	local camera = workspace.CurrentCamera
+	if fit == nil or not fit:IsA("UIScale") or camera == nil then
+		return
+	end
+	local size = camera.ViewportSize
+	local uiScale = fit :: UIScale
+	uiScale.Scale = AdminAnnouncementController.FitScaleFor(size.X, size.Y)
+end
+
 local function setText(root: Instance, name: string, text: string)
 	local found = Find.path(root, name)
 	if found and (found:IsA("TextLabel") or found:IsA("TextButton")) then
@@ -362,8 +409,11 @@ local function dropLine(view: Chat, line: GuiObject, fade: number)
 	table.remove(chatLines, index)
 	local info = TweenInfo.new(math.max(fade, 0), Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	local ringsToo = l880On()
+	local bandToo = bigOn()
 	for _, object in line:GetDescendants() do
-		if ringsToo and object:IsA("UIStroke") then
+		if bandToo and not ringsToo and object.Name == "Band" and object:IsA("Frame") then
+			TweenService:Create(object, info, { BackgroundTransparency = 1 }):Play() -- L-895 : le voile, sans L-880
+		elseif ringsToo and object:IsA("UIStroke") then
 			TweenService:Create(object, info, { Transparency = 1 }):Play() -- L-880 : contours encre
 		elseif ringsToo and object:IsA("Frame") then
 			TweenService:Create(object, info, { BackgroundTransparency = 1 }):Play() -- L-880 : cercle AvatarRing
@@ -411,6 +461,7 @@ local function showChat(text: string, by: number?, byName: string?): boolean
 	if view == nil then
 		return false
 	end
+	applyFit(view)
 	chatOrder += 1
 	count += 1
 	shownText = text
@@ -425,7 +476,8 @@ local function showChat(text: string, by: number?, byName: string?): boolean
 	line.Visible = true
 	line.Parent = view.line.Parent
 	table.insert(chatLines, line)
-	while #chatLines > math.max(1, Settings.ChatMaxLines) do
+	local maxLines: number = if bigOn() and type(Settings.ChatMaxLinesBig) == "number" then Settings.ChatMaxLinesBig else Settings.ChatMaxLines
+	while #chatLines > math.max(1, maxLines) do
 		dropLine(view, chatLines[1], 0)
 	end
 	local playerGui = view.gui.Parent
@@ -512,6 +564,33 @@ function AdminAnnouncementController.Start()
 	if playerGui:FindFirstChild(Settings.Screen) then
 		current()
 	end
+	-- L-895 : FitScale au démarrage (écran déjà là ou arrivant) et quand l'écran change (taille, nouvelle caméra).
+	local watched: Camera? = nil
+	local sizeConnection: RBXScriptConnection? = nil
+	local function refit()
+		if bigOn() and playerGui:FindFirstChild(Settings.ChatScreen) ~= nil then -- pas de repli construit pour cela
+			applyFit(chatView())
+		end
+	end
+	local function watchCamera()
+		local camera = workspace.CurrentCamera
+		if camera == watched then
+			return
+		end
+		if sizeConnection then
+			sizeConnection:Disconnect()
+		end
+		watched = camera
+		sizeConnection = if camera then camera:GetPropertyChangedSignal("ViewportSize"):Connect(refit) else nil
+		refit()
+	end
+	workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watchCamera)
+	playerGui.ChildAdded:Connect(function(child: Instance)
+		if child.Name == Settings.ChatScreen then
+			task.defer(refit)
+		end
+	end)
+	watchCamera()
 end
 
 return AdminAnnouncementController
