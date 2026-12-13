@@ -12,7 +12,12 @@
 --   Cara  tuto (2), ouverture en cours sans objet du tuto tiré ;
 --   Dan   tuto (3), inventaire plein (30), porte l'objet du tuto (marqué) ;
 --   Eve   hors tuto (TutorialStep 0), porte un objet marqué ;
---   Finn  tuto (3), porte le même ItemId tiré normalement (non marqué : pas le premier objet du tuto).
+--   Finn  tuto (3), porte le même ItemId tiré normalement (non marqué : pas le premier objet du tuto) ;
+--   Ivy   tuto (3), porte l'objet du tuto (marqué), mais son rangement échoue (StowRescued forcé à false, sans rien
+--         consommer) : objet perdu comme avant, message d'avant, jamais « your item is safe ».
+-- Cas C (relecture du chef) : une capture simulée pendant la téléportation (PlotService.TeleportHome espionné : Fail
+-- « Caught » de ce que le joueur porte encore) ne trouve plus rien à prendre : l'objet est rangé AVANT la téléportation,
+-- pendant que le joueur est encore dans le couloir.
 -- on  : Ada, Bob, Dan rapatriés chez eux avec l'objet, rangé une fois (profil + 1, braquage + 1, ItemSecured 1, Dan au-delà
 --       du plafond) ; Cara : ouverture annulée, rien de rangé ; Eve et Finn : objet perdu (« NightClosed ») comme avant ;
 --       seconde nuit : Ada de nouveau porteuse → perdu (une seule fois).
@@ -68,6 +73,8 @@ local cara = join("Cara", caraData)
 local dan = join("Dan", danData)
 local eve = join("Eve", eveData)
 local finn = join("Finn", finnData)
+local ivyData = profile()
+local ivy = join("Ivy", ivyData)
 advance(1)
 check(Plot.GetPlot(finn) == nil and Plot.GetPlot(dan) ~= nil, "T0i Finn sans boutique, Dan avec")
 check(Display.HasInventoryRoom(dan) == false, "T0j Dan : inventaire plein (30)")
@@ -77,6 +84,7 @@ cara:SetAttribute("TutorialStep", 2)
 dan:SetAttribute("TutorialStep", 3)
 eve:SetAttribute("TutorialStep", 0)
 finn:SetAttribute("TutorialStep", 3)
+ivy:SetAttribute("TutorialStep", 3)
 
 place(ada, Vector3.new(150, 3, 0))
 place(bob, Vector3.new(65, 3, 45)) -- dans le magasin PNJ STORE_A
@@ -84,6 +92,7 @@ place(cara, Vector3.new(65, 3, -45)) -- dans STORE_B
 place(dan, Vector3.new(120, 3, -5))
 place(eve, Vector3.new(180, 3, 8))
 place(finn, Vector3.new(200, 3, -8))
+place(ivy, Vector3.new(220, 3, 5))
 settle()
 
 local function payloadOf(itemId, tag)
@@ -95,10 +104,12 @@ local bobPayload = payloadOf(TUTO_ITEM, "Bob")
 local danPayload = payloadOf(TUTO_ITEM, "Dan")
 local evePayload = payloadOf(TUTO_ITEM, "Eve")
 local finnPayload = payloadOf(TUTO_ITEM, "Finn")
+local ivyPayload = payloadOf(TUTO_ITEM, "Ivy")
 check(Carry.StartCarry(ada, adaPayload) == true, "T0k Ada porte l'objet du tuto")
 check(Carry.StartCarry(dan, danPayload) == true, "T0l Dan porte l'objet du tuto")
 check(Carry.StartCarry(eve, evePayload) == true, "T0m Eve porte l'objet du tuto")
 check(Carry.StartCarry(finn, finnPayload) == true, "T0n Finn porte le même objet, tiré normalement")
+check(Carry.StartCarry(ivy, ivyPayload) == true, "T0q Ivy porte l'objet du tuto")
 
 -- Vraies fonctions d'abord : un payload fait à la main n'est pas marqué, même avec l'ItemId du tuto ; sans ouverture,
 -- rien. Puis espions (même table que celle que lit NightCycleService) : Bob a une ouverture qui a tiré l'objet du tuto,
@@ -112,7 +123,7 @@ end
 realMark = realMark or function() return false end
 realReveal = realReveal or function() return false end
 realFinish = realFinish or function() return false end
-local marked = { [adaPayload] = true, [bobPayload] = true, [danPayload] = true, [evePayload] = true }
+local marked = { [adaPayload] = true, [bobPayload] = true, [danPayload] = true, [evePayload] = true, [ivyPayload] = true }
 Heist.IsTutorialPayload = function(payload)
 	return marked[payload] == true or realMark(payload)
 end
@@ -191,14 +202,38 @@ local function tutoItems(data)
 end
 
 local before = {}
-for _, p in { ada, bob, cara, dan, eve, finn } do
+for _, p in { ada, bob, cara, dan, eve, finn, ivy } do
 	before[p] = count((DataService.Get(p) :: any).Items)
 end
 local RESCUED = "Night has fallen: your item is safe at your shop!"
 local HOME = "Night has fallen: back to your shop!"
 
+-- Cas C : rangement espionné (position au moment de l'appel ; Ivy : échec forcé, rien de consommé) et capture simulée
+-- pendant la téléportation (ce que le joueur porte encore à ce moment-là est perdu, « Caught »).
+local stowAt = {}
+local realStow = Unbox.StowRescued
+if realStow then
+	Unbox.StowRescued = function(player)
+		local root = rootOf(player)
+		stowAt[player] = if root then root.Position else nil
+		if player == ivy then
+			return false
+		end
+		return realStow(player)
+	end
+end
+local caughtDuringWait = {}
+local realTeleportHome = Plot.TeleportHome
+Plot.TeleportHome = function(player, canMove)
+	if Carry.IsCarrying(player) and Carry.Fail(player, "Caught") then
+		table.insert(caughtDuringWait, player.Name)
+	end
+	return realTeleportHome(player, canMove)
+end
+
 Night.SkipTo("Night", 60)
 advance(4)
+Plot.TeleportHome = realTeleportHome
 
 section(`T1 Tombée de la nuit ({SCENARIO})`)
 check(Night.IsNight(), "T1a c'est la nuit")
@@ -243,6 +278,18 @@ if ON then
 	check(count(danData.Items) == 31 and tutoItems(danData) == 1, `T5b profil de Dan : 31 objets, un seul objet du tuto (lu {count(danData.Items)})`)
 	check(Display.HasInventoryRoom(dan) == false, "T5c le plafond bloque toujours les prises suivantes")
 	check(secured(dan) == 1, "T5d ItemSecured une fois")
+
+	section("T9 Cas C : rangé avant la téléportation, capture pendant l'attente sans effet")
+	for _, p in { ada, bob, dan } do
+		local at = stowAt[p]
+		check(at ~= nil and Night.IsInCorridor(at), `T9a {p.Name} : rangé encore côté couloir, avant la téléportation ({at})`)
+	end
+	check(#caughtDuringWait == 0, `T9b aucune capture possible pendant l'attente de la téléportation (lu {table.concat(caughtDuringWait, ", ")})`)
+	check(stowAt[ivy] ~= nil, "T9c Ivy : rangement tenté")
+	local ei = endsOf(ivy)
+	check(#ei == 1 and ei[1].result == "Failed" and ei[1].reason == "NightClosed", `T9d Ivy, rangement raté : objet perdu comme avant, NightClosed (lu {ei[1] and ei[1].reason})`)
+	check(not notified(ivy, RESCUED) and notified(ivy, HOME), "T9e Ivy : jamais « your item is safe », le message d'avant")
+	check(count(ivyData.Items) == before[ivy], "T9f Ivy : rien de rangé")
 else
 	section("T2 Coupé : porteurs du tuto comme avant (objet perdu, NightClosed)")
 	for _, pair in { { ada, adaPayload, adaData }, { dan, danPayload, danData } } do
@@ -256,6 +303,9 @@ else
 	check(#calls.finish == 0, `T3a aucun FinishReveal (lu {#calls.finish})`)
 	check(called(calls.cancel, bob) == 1 and called(calls.cancel, cara) == 1, "T3b CancelReveal pour Bob et Cara")
 	check(not Carry.IsCarrying(bob) and count(bobData.Items) == before[bob], "T3c Bob ne porte rien, rien de rangé")
+	check(next(stowAt) == nil, "T3d coupé : aucun rangement de secours tenté")
+	local ei = endsOf(ivy)
+	check(#ei == 1 and ei[1].reason == "NightClosed" and notified(ivy, HOME), "T3e Ivy : perdu, NightClosed, message d'avant")
 end
 
 section(`T6 Hors tuto (Eve) et objet ordinaire (Finn) : comme avant ({SCENARIO})`)
@@ -287,11 +337,11 @@ check(strikes(ada) == 0 and detections() == 0, "T7d toujours aucune détection")
 
 section(`T8 Aucune duplication ({SCENARIO})`)
 local total = 0
-for _, data in { adaData, bobData, caraData, danData, eveData, finnData } do
+for _, data in { adaData, bobData, caraData, danData, eveData, finnData, ivyData } do
 	total += tutoItems(data)
 end
 local carried = 0
-for _, p in { ada, bob, cara, dan, eve, finn } do
+for _, p in { ada, bob, cara, dan, eve, finn, ivy } do
 	local pl = Carry.GetPayload(p)
 	if pl and pl.ItemId == TUTO_ITEM then
 		carried += 1

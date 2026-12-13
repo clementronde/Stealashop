@@ -388,7 +388,7 @@ local sessions: { [Player]: Session } = {}
 local itemStowedListeners: { ItemListener } = {}
 local itemPlacedListeners: { ItemListener } = {}
 local carryStarts: { [Player]: CarryStart } = {}
-local rescuing: Player? = nil -- Cantin 14/12 (StowRescued) : rangement de secours en cours, place garantie
+local rescuing: { [Player]: true } = {} -- Cantin 14/12 (StowRescued) : rangement de secours en cours, place garantie
 local safeBoxCache: { [Instance]: { cframe: CFrame, size: Vector3 } } = {}
 local warned: { [string]: boolean } = {}
 local random = Random.new()
@@ -1264,7 +1264,7 @@ local function stowItem(player: Player, data: Data, payload: any)
 		end)
 		overCap = okLive and type(live) == "table" and live.On("CarryNeverLost") == true
 		-- Cantin 14/12 (Features.TutorialNightRescue, StowRescued) : le premier objet du tuto rapatrié a sa place garantie.
-		overCap = overCap or rescuing == player
+		overCap = overCap or rescuing[player] == true
 	end
 	if not (roomOk and room == true) and not overCap then
 		log(`{player.Name} : inventaire plein, l'objet porté n'est pas rangé`)
@@ -1631,20 +1631,31 @@ end
 
 -- Cantin 14/12 (Features.TutorialNightRescue, NightCycleService) : range tout de suite l'objet NPCItem que `player` porte,
 -- par le même rangement qu'à l'entrée de la zone safe (anti-triche, Consume, profil, braquage, ItemSecured, OnItemStowed),
--- où qu'il soit (l'appelant vient de le rapatrier chez lui), avec sa place garantie (au-delà du plafond s'il le faut).
--- true si le portage est fini (rangé, ou rendu par un contrôle) ; false s'il porte encore le même objet ou ne portait rien.
+-- où qu'il soit (NightCycleService range avant de le téléporter chez lui), avec sa place garantie (au-delà du plafond
+-- s'il le faut). true seulement si l'objet est rangé (OnItemStowed émis pour lui pendant l'appel) ; false s'il ne
+-- portait rien, si un contrôle a rendu le portage (anti-triche, objet mal formé) ou si l'objet est resté sur sa tête.
 function UnboxService.StowRescued(player: Player): boolean
-	local before = CarryService.GetPayload(player)
-	if before == nil then
+	if CarryService.GetPayload(player) == nil then
 		return false
 	end
-	rescuing = player
+	local stowed = false
+	local function onStowed(who: Player, _itemUid: string, _itemId: string, _storeId: string?)
+		if who == player then
+			stowed = true
+		end
+	end
+	table.insert(itemStowedListeners, onStowed) -- emitItem : task.spawn, joué tout de suite (sans yield)
+	rescuing[player] = true
 	local ok, err = pcall(stow :: any, player)
-	rescuing = nil
+	rescuing[player] = nil
+	local index = table.find(itemStowedListeners, onStowed)
+	if index then
+		table.remove(itemStowedListeners, index)
+	end
 	if not ok then
 		warn(`[UnboxService] rangement de secours : {err}`)
 	end
-	return CarryService.GetPayload(player) ~= before
+	return stowed
 end
 
 

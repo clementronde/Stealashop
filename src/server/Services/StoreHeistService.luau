@@ -3756,6 +3756,10 @@ local function startReveal(player: Player, slot: Slot, box: ShelfBox)
 	elseif imposed then
 		-- Contenu imposé par le tuto, sans tirage : ni mutation, ni poids tiré.
 		content = { Rarity = given.Rarity, ItemId = given.ItemId, Mutation = nil, Weight = config.TutorialWeight }
+		-- Cantin 14/12 (TutorialNightRescue) : la marque du tuto suit cette nouvelle table (contentFor a marqué `given`).
+		if StoreHeistService.TutorialMark.Contents[given] then
+			StoreHeistService.TutorialMark.Contents[content] = true
+		end
 	else
 		local drawn, wanted = drawShelfContent(box.Rarity, store.Zone, luck, nil, nil, nil, nil, player)
 		drawnRarity = wanted

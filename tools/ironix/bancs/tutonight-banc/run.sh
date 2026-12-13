@@ -4,12 +4,14 @@
 # rapatrié chez lui avec cet objet, rangé par la transaction normale, une seule fois.
 # Harnais du banc nuitmaison (a426-banc/autres-bancs/a36z : vrais NightCycleService, CarryService, PlotService,
 # StoreHeistService, AntiCheatService strict, DisplayService…), plus le vrai UnboxService (rangement).
-# Passes : on (TutorialNightRescue = true) et off (TutorialNightRescue et …Dev = false : comme avant). Dans les deux,
+# Passes : on (TutorialNightRescue = true ; marque et ouverture simulées), real (allumé, vrai chemin sans espion : accroche
+# du tuto, vitrine cassée, OpenShelfBox, cinématique, RevealDone, puis la nuit ; tests.real.luau) et off
+# (TutorialNightRescue et …Dev = false : comme avant). Dans toutes,
 # NightTeleportHome = true (fichier) et CarryNeverLost = false (la place garantie du rapatriement se voit seule).
 # Interrupteurs posés par le banc dans les sources lues (pre.<passe>.luau) : pas d'enveloppe coupe.sh.
 # Arbre sans Features.TutorialNightRescue : « on » rougit (défaut reproduit), « off » passe (comme avant).
 # Entrée du lanceur :  "tutonight:$REPO/tools/ironix/bancs/tutonight-banc/run.sh:$REPO"
-#   bash run.sh [racine du dépôt]   TN_PASSES="on off" ; VERBOSE=1 : sortie complète ; NOTES_BANCS=<notes des bancs>
+#   bash run.sh [racine du dépôt]   TN_PASSES="on real off" ; VERBOSE=1 : sortie complète ; NOTES_BANCS=<notes des bancs>
 set -u
 H="$(cd "$(dirname "$0")" && pwd)"
 ROOT="${1:-/c/StealAShop}"
@@ -33,7 +35,9 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 total_checks=0
 total_fails=0
-for name in ${TN_PASSES:-on off}; do
+for name in ${TN_PASSES:-on real off}; do
+	pre="$name"; tests="tests.luau"
+	if [ "$name" = "real" ]; then pre="on"; tests="tests.real.luau"; fi
 	OUT="$TMP/run.$name.luau"
 	{
 		if [ "${VERBOSE:-}" = "1" ]; then echo "VERBOSE = true"; fi
@@ -43,9 +47,9 @@ for name in ${TN_PASSES:-on off}; do
 		cat "$B/a134-banc/levier-force.luau"
 		cat "$B/a134-banc/coups-en-rafale.luau"
 		cat "$B/a103-banc/ancien-deroule.luau"
-		tr -d '\r' < "$H/pre.$name.luau"
+		tr -d '\r' < "$H/pre.$pre.luau"
 		cat "$Z/setup.luau"
-		tr -d '\r' < "$H/tests.luau"
+		tr -d '\r' < "$H/$tests"
 	} > "$OUT"
 	out=$(timeout 300 "$LUAU" "$(cygpath -w "$OUT")" 2>&1)
 	line=$(printf '%s\n' "$out" | grep -E "^scénario .* : [0-9]+ vérification\(s\), [0-9]+ échec\(s\)$" | tail -1)
