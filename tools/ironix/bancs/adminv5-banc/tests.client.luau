@@ -423,6 +423,11 @@ do
 	box.Text = "RESET"
 	click(yes)
 	check("R8 WHOLE PROFILE : ResetProfile", sent(2) == "ResetProfile|nil|RESET|nil", sent(2))
+	click(rows.CASH.ResetItemButton)
+	CHOSEN = node("Player", "Someone")
+	box.Text = "RESET"
+	click(yes)
+	check("R9 cible changée pendant la fenêtre : rien envoyé, fenêtre fermée", #SENT == 2 and confirm.Visible == false and STATUS == "Target changed: reset cancelled.", STATUS)
 end
 
 print(`banc adminv5 D : {checks} vérification(s), {fails} échec(s)`)

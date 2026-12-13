@@ -55,7 +55,7 @@ do
 			m._key = "shared/Config/" .. name .. ".luau"
 		end
 	end
-	node("ModuleScript", "AdminTarget", config)._value = { ClearText = "Clear" }
+	node("ModuleScript", "AdminTarget", config)._value = { ClearText = "Clear", TitleAttribute = "AdminGivenTitle" }
 	local itemWeight = node("ModuleScript", "ItemWeight", Shared)
 	itemWeight._key = "shared/ItemWeight.luau"
 	local find = node("ModuleScript", "Find", node("Folder", "Contract", Shared))
@@ -75,6 +75,10 @@ end
 Services.StatsService._value.Refresh = function(p)
 	note("StatsRefresh", p)
 end
+INCOME = {}
+Services.DisplayService._value.GetIncome = function(p)
+	return INCOME[p] or 0
+end
 
 local sss = { GetAttribute = function() return nil end }
 local baseGetService = game.GetService
@@ -90,7 +94,12 @@ function game.BindToClose() end
 game.JobId = "job-adminv5"
 
 local ORIGINAL_FEATURES = SOURCES["shared/Config/Features.luau"]
-local function boot(v5: boolean, safety: boolean)
+local ORIGINAL_ADMIN = SOURCES["shared/Config/Admin.luau"]
+local function boot(v5: boolean, safety: boolean, smallFloors: boolean?)
+	-- Bornes de faute de frappe : planchers abaissés pour les essayer sous MaxAmount (1e15 dans ce banc, table 1).
+	SOURCES["shared/Config/Admin.luau"] = if smallFloors
+		then (string.gsub((string.gsub(ORIGINAL_ADMIN, "CashFloor = 1e15", "CashFloor = 1e6")), "SpeedFloor = 1e12", "SpeedFloor = 1e6"))
+		else ORIGINAL_ADMIN
 	local text = ORIGINAL_FEATURES
 	text = string.gsub(text, "\tAdminPanelV5 = %a+", "\tAdminPanelV5 = " .. tostring(v5))
 	text = string.gsub(text, "\tAdminPanelV5Dev = %a+", "\tAdminPanelV5Dev = false")
@@ -252,8 +261,10 @@ do
 	check("R9 RESET base : machine et présentoirs à 0, le reste inchangé", lastReply()[2] == true and v.treadmill == 0 and v.slots == 0 and v.cash == 5000 and v.speed == 300 and v.items == 2)
 
 	seed(victim)
+	victim:SetAttribute("AdminGivenTitle", "Owner")
 	fire(owner, "ResetStat", victim, nil, "Titles", "RESET")
 	v = snapshot(victim)
+	check("R10b RESET titres : l'attribut AdminGivenTitle de la cible est retiré", victim:GetAttribute("AdminGivenTitle") == nil)
 	check("R10 RESET titres : PlayerTitleService.AdminClearGranted(cible) (titre choisi gardé)", #TITLE_CALLS == 1 and TITLE_CALLS[1].player == victim and TITLE_CALLS[1].kind == "ClearGranted")
 	check("R11 RESET titres : argent, vitesse, niveaux inchangés", v.cash == 5000 and v.speed == 300 and v.treadmill == 7)
 
@@ -354,13 +365,21 @@ do
 	local target = newPlayer("Target3")
 	seed(target)
 	fire(owner, "GiveCash", target, 10)
+	local ok, msg = reply()
+	check("J2a PROD réelle, AdminProdSafety coupé : don refusé à un admin par le seul rang du groupe", ok == false and msg == Admin.ProdSafety.Messages.Refused and DATA[target].Cash == 5000, msg)
+	fire(owner, "GiveSpeed", target, 10)
+	ok = reply()
+	check("J2b idem pour la vitesse", ok == false and DATA[target].Stats.Speed == 300)
+	local listed = newPlayer("IRONIX01j")
+	listed.UserId = 296770611
+	fire(listed, "GiveCash", target, 10)
 	local gift = false
 	for _, e in service.PeekLog() do
-		if e.cmd == "GiveCash" and e.tuid == target.UserId then
+		if e.cmd == "GiveCash" and e.tuid == target.UserId and e.ok == true then
 			gift = true
 		end
 	end
-	check("J2 don d'argent au journal sur un serveur PROD, même sans AdminProdSafety (panneau v5)", gift and DATA[target].Cash == 5010)
+	check("J2 don d'argent d'un admin de la liste : accepté et au journal sur un serveur PROD, même sans AdminProdSafety", gift and DATA[target].Cash == 5010)
 	fire(owner, "ResetStat", target, nil, "Speed", "RESET")
 	local reset = false
 	for _, e in service.PeekLog() do
@@ -369,6 +388,43 @@ do
 		end
 	end
 	check("J3 RESET d'un poste au journal", reset)
+end
+
+-- Bornes de faute de frappe (panneau v5 ; planchers 1e6 ici, 1e15 et 1e12 dans le jeu) ----------------------------------------
+do
+	boot(true, false, true)
+	local giver = newPlayer("IRONIX01c")
+	giver.UserId = 296770611
+	local rich = newPlayer("Rich")
+	seed(rich)
+	INCOME[rich] = 1e4
+	fire(giver, "GiveCash", rich, 2e7)
+	local ok, msg = reply()
+	check("C1 argent : 2e7 > 1 000 × 1e4 $/s : refusé (faute de frappe)", ok == false and DATA[rich].Cash == 5000 and string.find(msg, "typo", 1, true) ~= nil, msg)
+	fire(giver, "GiveCash", rich, 1e7)
+	check("C2 argent : 1e7 = 1 000 × 1e4 $/s : accepté", reply() == true and DATA[rich].Cash == 5000 + 1e7)
+	local poor = newPlayer("Poor")
+	seed(poor)
+	fire(giver, "GiveCash", poor, 2e6)
+	check("C3 argent sans revenu : au-dessus du plancher (1e6) refusé", reply() == false and DATA[poor].Cash == 5000)
+	fire(giver, "GiveCash", poor, 1e6)
+	check("C4 argent sans revenu : le plancher passe", reply() == true and DATA[poor].Cash == 5000 + 1e6)
+	fire(giver, "GiveSpeed", poor, 2e6)
+	check("C5 vitesse 300 : 2e6 > plancher (1e6) refusé", reply() == false and DATA[poor].Stats.Speed == 300)
+	DATA[poor].Stats.Speed = 1e6
+	fire(giver, "GiveSpeed", poor, 5e6)
+	check("C6 vitesse 1e6 : 5e6 ≤ 10 × 1e6 accepté", reply() == true and DATA[poor].Stats.Speed == 6e6)
+	fire(giver, "GiveSpeed", poor, 6e7)
+	check("C7 vitesse 6e6 : 6e7 = 10 × 6e6 accepté, 6e7 + 1 non", reply() == true and DATA[poor].Stats.Speed == 6.6e7)
+	DATA[poor].Stats.Speed = 1152921504606846976 -- 2^60
+	fire(giver, "GiveSpeed", poor, 1)
+	local okInexact, msgInexact = reply()
+	check("C8 au-delà de 2^53 : un don qui se perdrait dans l'arrondi est refusé", okInexact == false and msgInexact == "Speed too big for an exact gift." and DATA[poor].Stats.Speed == 1152921504606846976, msgInexact)
+	fire(giver, "GiveSpeed", poor, 1024)
+	check("C9 au-delà de 2^53 : un don exact passe", reply() == true and DATA[poor].Stats.Speed == 1152921504606848000)
+	boot(false, false, true)
+	fire(giver, "GiveCash", rich, 1e9)
+	check("C10 panneau v5 coupé : pas de borne de plus (comme avant)", reply() == true and DATA[rich].Cash == 5000 + 1e7 + 1e9)
 end
 
 print(`banc adminv5 A : {CHECKS} vérification(s), {FAILS} échec(s)`)

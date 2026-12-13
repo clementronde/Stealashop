@@ -645,6 +645,7 @@ function PanelV5.BindReset(ctx: any)
 	local text = Find.path(dialog, "ConfirmText")
 	local box = Find.path(dialog, "ConfirmBox")
 	local pending: string? = nil
+	local pendingWho: Player? = nil -- relecture du 14/12 : la cible retenue à l'ouverture de la fenêtre
 	local labels: { [string]: string } = {}
 	local entries: { { Id: string, Label: string } } = {}
 	for _, entry in Admin.PanelV5.ResetStats do
@@ -654,6 +655,7 @@ function PanelV5.BindReset(ctx: any)
 	fillRows(ctx, template :: Instance, entries, "ResetItemButton", function(id: string)
 		pending = id
 		local who = ctx.chosen()
+		pendingWho = who
 		if text and text:IsA("TextLabel") then
 			text.Text = `Type {Admin.ResetConfirm} to reset {labels[id]} of @{who.Name}`
 		end
@@ -664,6 +666,7 @@ function PanelV5.BindReset(ctx: any)
 	end)
 	local function close()
 		pending = nil
+		pendingWho = nil
 		dialog.Visible = false
 	end
 	local function hook(name: string, handler: () -> ())
@@ -682,6 +685,11 @@ function PanelV5.BindReset(ctx: any)
 		local typed = if box and box:IsA("TextBox") then trimmed(box) else ""
 		if typed ~= Admin.ResetConfirm then
 			ctx.setStatus(Admin.PanelV5.Messages.ConfirmFirst)
+			return
+		end
+		if ctx.chosen() ~= pendingWho then
+			close() -- la cible a changé depuis l'ouverture : rien n'est envoyé
+			ctx.setStatus("Target changed: reset cancelled.")
 			return
 		end
 		close()

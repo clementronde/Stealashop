@@ -248,19 +248,26 @@ function PlayerTitleService.AdminGrant(player: Player, titleId: string?): (boole
 	return true, nil
 end
 
--- L-856 (RESET « Titles » du panneau admin v5) : retire les seuls titres donnés par un admin (AdminGrant) ; le titre choisi par
--- le joueur reste sauvegardé et reste montré s'il le possède encore (sinon rien n'est montré, comme pour tout titre plus possédé).
--- Raisons : « Off », « NotReady ».
+-- L-856 (RESET « Titles » du panneau admin v5) : retire les seuls titres donnés par un admin (AdminGrant). Le titre sauvegardé
+-- (data.Title) est effacé s'il vient d'un don et que le joueur ne le possède pas par lui-même ; un titre gagné qu'il avait
+-- choisi reste. Raisons : « Off », « NotReady ».
 function PlayerTitleService.AdminClearGranted(player: Player): (boolean, string?)
 	if not enabled then
 		return false, "Off"
 	end
-	if infos[player] == nil or DataService.Get(player) == nil then
+	local data = DataService.Get(player)
+	if infos[player] == nil or data == nil then
 		return false, "NotReady"
 	end
+	local given = granted[player] or {}
 	granted[player] = nil
-	compute(player)
-	log(`{player.Name} : titres donnés par un admin retirés (titre choisi gardé)`)
+	local list = compute(player) or {}
+	local title = data.Title
+	if type(title) == "string" and title ~= "" and table.find(given, title) ~= nil and table.find(list, title) == nil then
+		data.Title = ""
+		publish(player)
+	end
+	log(`{player.Name} : titres donnés par un admin retirés`)
 	return true, nil
 end
 

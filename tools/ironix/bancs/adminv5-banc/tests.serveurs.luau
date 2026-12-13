@@ -139,6 +139,8 @@ local PATHS = {
 	AdminAbuseService = "src/server/Services/AdminAbuseService.luau",
 	AdminAnnounceService = "src/server/Services/AdminAnnounceService.luau",
 	EventService = "src/server/Services/EventService.luau",
+	Titles = "src/shared/Config/Titles.luau",
+	PlayerTitleService = "src/server/Services/PlayerTitleService.luau",
 }
 
 local function newServer(name)
@@ -361,6 +363,103 @@ do
 	check("N7 151 signes refusés", ok == false)
 	ok = A.announce.Command(adminA, string.rep("a", 150), 8, true)
 	check("N8 150 signes acceptés", ok == true)
+end
+
+-- 6. THIS SERVER : arrêter ici un boost local ne bloque pas la version de tous les serveurs ---------------------------------------
+do
+	CLOCK.t += 100
+	local D = newServer("D")
+	local E = newServer("E")
+	local adminD = D.player(IRONIX, "IRONIX01")
+	local ok = D.abuse.Command(adminD, "Glass", 3, "30")
+	check("V1 ×3 WEAK GLASS sur tous les serveurs : D et E l'ont", ok == true and has(D.ids(), "Glass") and has(E.ids(), "Glass"))
+	CLOCK.t += 1
+	D.abuse.Command(adminD, "Glass", 5, "10", true)
+	local entry = D.abuse.GetState().ById.Glass
+	check("V2 ×5 en THIS SERVER sur D : remplace ici seulement", entry ~= nil and entry.Local == true and entry.Factor == 5 and E.abuse.GetState().ById.Glass.Factor == 3)
+	CLOCK.t += 1
+	D.abuse.Command(adminD, cfg.StopOneId, nil, "Glass")
+	entry = D.abuse.GetState().ById.Glass
+	check("V3 STOP du boost de ce serveur : la version de tous les serveurs revient sur D (×3)", entry ~= nil and entry.Local == nil and entry.Factor == 3, if entry then entry.Factor else "aucun")
+	check("V4 E garde ×3", E.abuse.GetState().ById.Glass ~= nil and E.abuse.GetState().ById.Glass.Factor == 3)
+	CLOCK.t += 1
+	D.abuse.Command(adminD, cfg.StopOneId, nil, "Glass")
+	check("V5 puis STOP de tous les serveurs : arrêté sur D et sur E", D.abuse.GetState().ById.Glass == nil and E.abuse.GetState().ById.Glass == nil)
+	D.abuse.Poll()
+	check("V6 et il ne revient pas à la relecture", D.abuse.GetState().ById.Glass == nil)
+end
+
+-- 7. RESET « Titles » : PlayerTitleService.AdminClearGranted (vrai service, faux DataService) ----------------------------------
+do
+	local Players = node("Players", "Players")
+	function Players:GetPlayers()
+		return table.clone(self.kids)
+	end
+	Players.PlayerAdded = { Connect = function() end }
+	Players.PlayerRemoving = { Connect = function() end }
+	local RS = node("Folder", "ReplicatedStorage")
+	local SharedF = node("Folder", "Shared", RS)
+	local ConfigF = node("Folder", "Config", SharedF)
+	for _, n in { "Admin", "Titles", "Features", "DeepFreeze" } do
+		node("ModuleScript", n, ConfigF)
+	end
+	node("ModuleScript", "Net", node("Folder", "Net", SharedF))
+	node("ModuleScript", "LiveFeatures", SharedF)
+	local ServicesF = node("Folder", "Services")
+	node("ModuleScript", "DataService", ServicesF)
+	local svc = node("ModuleScript", "PlayerTitleService", ServicesF)
+	local DATA = {}
+	local fakes = {
+		Features = {},
+		Net = { Server = { EquipTitle = { Connect = function() end } } },
+		LiveFeatures = { On = function() return true end },
+		DataService = {
+			Get = function(p) return DATA[p] end,
+			OnProfileLoaded = function() end,
+		},
+	}
+	local services = { Players = Players, ReplicatedStorage = RS, RunService = { IsStudio = function() return false end } }
+	local game = { CreatorType = "User" }
+	function game:GetService(n)
+		return assert(services[n], n)
+	end
+	local cache = {}
+	local function req(m)
+		if cache[m] ~= nil then
+			return cache[m]
+		end
+		local value = fakes[m.Name]
+		if value == nil then
+			local fn = assert(loadstring(assert(SOURCES[PATHS[m.Name]], m.Name), "=" .. m.Name))
+			setfenv(fn, setmetatable({ game = game, script = m, require = req, Enum = { CreatorType = { Group = "Group" } }, print = function() end, warn = function() end }, { __index = getfenv(1) }))
+			value = fn()
+		end
+		cache[m] = value
+		return value
+	end
+	local titles = req(svc)
+	titles.Init()
+	local function newPlayer(id, name)
+		local p = node("Player", name, Players)
+		p.UserId = id
+		DATA[p] = { Title = "" }
+		titles.Refresh(p)
+		return p
+	end
+	local guest = newPlayer(STRANGER, "Guest")
+	titles.AdminGrant(guest, "Owner")
+	check("E1 OWNER donné à un joueur qui ne l'a pas : montré", DATA[guest].Title == "Owner" and guest:GetAttribute("PlayerTitle") == "Owner")
+	local ok = titles.AdminClearGranted(guest)
+	check("E2 RESET titres : le titre donné n'est plus sauvegardé ni montré", ok == true and DATA[guest].Title == "" and guest:GetAttribute("PlayerTitle") == nil, DATA[guest].Title)
+	local owner = newPlayer(IRONIX, "IRONIX01")
+	titles.AdminGrant(owner, "Tester")
+	titles.Equip(owner, "Owner")
+	titles.AdminClearGranted(owner)
+	check("E3 titre gagné choisi par le joueur : gardé et montré", DATA[owner].Title == "Owner" and owner:GetAttribute("PlayerTitle") == "Owner", DATA[owner].Title)
+	check("E4 le titre donné (TESTER) n'est plus possédé", not has(owner:GetAttribute("TitlesOwned"), "Tester"), owner:GetAttribute("TitlesOwned"))
+	titles.AdminGrant(owner, "Owner")
+	titles.AdminClearGranted(owner)
+	check("E5 titre donné qu'il possède aussi par lui-même : gardé", DATA[owner].Title == "Owner")
 end
 
 print(`banc adminv5 B : {checks} vérification(s), {fails} échec(s)`)

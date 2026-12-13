@@ -239,6 +239,9 @@ local Admin = {
 		-- serveur PROD (AdminProdSafety), mais seulement à un admin de UserIds (jamais par le seul rang du groupe), montant borné
 		-- par MaxAmount (AdminService), et chaque don va au journal admin (AdminLog_v1), même sans AdminProdSafety.
 		ProdGive = { "GiveCash", "GiveSpeed" } :: { string },
+		-- Relecture du 14/12 (V0) : borne d'un don qui arrête une faute de frappe : argent ≤ max(CashIncomeSeconds × revenu par
+		-- seconde actuel de la cible, CashFloor) ; vitesse ≤ max(SpeedFactor × sa vitesse actuelle, SpeedFloor).
+		GiveCaps = { CashIncomeSeconds = 1000, CashFloor = 1e15, SpeedFactor = 10, SpeedFloor = 1e12 },
 		-- Délai entre deux commandes du même LAUNCH de l'admin abuse (s) : sous le débit du remote AdminCommand (5 par s).
 		LaunchGap = 0.25,
 		Messages = {
@@ -247,6 +250,8 @@ local Admin = {
 			ConfirmFirst = "Type RESET to confirm.",
 			ResetDone = "%s: %s reset",
 			ScopeHere = "this server chosen",
+			TooMuch = "Too much at once: %s max for %s (typo?).",
+			Inexact = "Speed too big for an exact gift.",
 		},
 	},
 	Commands = Commands,

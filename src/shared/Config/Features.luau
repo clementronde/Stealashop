@@ -2796,8 +2796,9 @@ local Features = {
 	AdminFeatureLogDev = true,
 	-- Audit 13/12 (X3, sécurité) : en PROD, toute commande de la section TargetBoost passait sans figurer dans la liste blanche
 	-- (Admin.ProdSafety.Allowed). Allumé : plus d'exception par section, seuls les Id listés passent (les 4 d'aujourd'hui y
-	-- sont). Comportement identique aujourd'hui ; AdminAbuse et Announce gardent leur exception. Éteint en PROD (décision C2) ;
-	-- false = l'exception de section, comme avant.
+	-- sont). Comportement identique aujourd'hui ; AdminAbuse et Announce gardent leur exception (L-856 : AdminAbuseHere aussi ;
+	-- GiveCash et GiveSpeed, panneau v5 allumé, passent pour les seuls admins de Admin.UserIds, Admin.PanelV5.ProdGive). Éteint
+	-- en PROD (décision C2) ; false = l'exception de section, comme avant.
 	AdminAllowedExact = false,
 	-- Cantin 13/12 (audit tuto, T2) : tuto v3, un joueur qui a cliqué « Passer » à l'étape 5 arrivait à l'étape 7 sans rien
 	-- d'exposé : « Step on the green pad to collect! » sans flèche ni plaque, l'objet resté au sol oublié. Allumé : quand

@@ -63,7 +63,7 @@ B="$T/b.luau"
 {
 	if [ "${VERBOSE:-}" = "1" ]; then echo "VERBOSE = true"; else echo "VERBOSE = false"; fi
 	echo "SOURCES = {}"
-	for f in shared/Config/AdminAbuse.luau shared/Config/AdminAnnounce.luau shared/Config/Admin.luau shared/Config/LiveEvents.luau shared/Config/DeepFreeze.luau server/Services/AdminAbuseService.luau server/Services/AdminAnnounceService.luau server/Services/EventService.luau; do
+	for f in shared/Config/AdminAbuse.luau shared/Config/AdminAnnounce.luau shared/Config/Admin.luau shared/Config/LiveEvents.luau shared/Config/DeepFreeze.luau shared/Config/Titles.luau server/Services/AdminAbuseService.luau server/Services/AdminAnnounceService.luau server/Services/EventService.luau server/Services/PlayerTitleService.luau; do
 		printf 'SOURCES["src/%s"] = [==========[\n' "$f"
 		tr -d '\r' < "$SRC/$f"
 		printf '\n]==========]\n'

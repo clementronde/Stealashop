@@ -895,10 +895,33 @@ local function giveAmount(call: Call, add: (Player, number) -> number?, what: st
 	return true, `Gave {what} {Format.short(amount)} to {call.target.Name}`
 end
 
+-- L-856 (relecture du 14/12, panneau v5 allumé) : borne qui arrête une faute de frappe, V0 : argent ≤ max(1 000 × revenu par
+-- seconde actuel de la cible, 1e15) ; vitesse ≤ max(10 × sa vitesse actuelle, 1e12). nil = pas de borne de plus (coupé).
+local function typoCap(call: Call, what: string): number?
+	if not panelV5On() then
+		return nil
+	end
+	local caps = Admin.PanelV5.GiveCaps
+	if what == "Cash" then
+		local ok, income = pcall(function(): any
+			return DisplayService.GetIncome(call.target)
+		end)
+		local perSecond = if ok and type(income) == "number" and income == income and income > 0 then income else 0
+		return math.max(caps.CashIncomeSeconds * perSecond, caps.CashFloor)
+	end
+	local data = DataService.Get(call.target)
+	local speed = if data and type(data.Stats.Speed) == "number" then data.Stats.Speed else 0
+	return math.max(caps.SpeedFactor * speed, caps.SpeedFloor)
+end
+
 handlers.GiveCash = function(call: Call): (boolean, string)
 	local amount = call.value
 	if amount == nil or amount < 1 or amount > Admin.MaxAmount then
 		return false, `Amount must be 1 to {Format.short(Admin.MaxAmount)}.`
+	end
+	local cap = typoCap(call, "Cash")
+	if cap ~= nil and amount > cap then
+		return false, string.format(Admin.PanelV5.Messages.TooMuch, Format.short(cap), call.target.Name)
 	end
 	if DataService.AddCash(call.target, amount) == nil then
 		return false, "Profile not loaded."
@@ -907,6 +930,20 @@ handlers.GiveCash = function(call: Call): (boolean, string)
 end
 
 handlers.GiveSpeed = function(call: Call): (boolean, string)
+	local amount = call.value
+	local cap = typoCap(call, "Speed")
+	if cap ~= nil and amount ~= nil and amount >= 1 and amount <= Admin.MaxAmount then
+		if amount > cap then
+			return false, string.format(Admin.PanelV5.Messages.TooMuch, Format.short(cap), call.target.Name)
+		end
+		-- Au-delà de 2^53, un don qui ne survit pas exactement à l'addition est refusé (jamais perdu en silence) ; StatsService
+		-- n'a pas de report comme l'argent (DataService, BigMoneySafe).
+		local data = DataService.Get(call.target)
+		local speed = if data then data.Stats.Speed else 0
+		if (speed + amount) - speed ~= amount then
+			return false, Admin.PanelV5.Messages.Inexact
+		end
+	end
 	return giveAmount(call, StatsService.AddSpeed, "Speed")
 end
 
@@ -1262,6 +1299,14 @@ local function optionalService(name: string): any
 	return if ok and type(service) == "table" then service else nil
 end
 
+local function adminTargetConfig(): any
+	local module = Shared.Config:FindFirstChild("AdminTarget")
+	local ok, value = pcall(function(): any
+		return if module ~= nil then (require :: any)(module) else nil
+	end)
+	return if ok and type(value) == "table" then value else nil
+end
+
 handlers.ResetStat = function(call: Call): (boolean, string)
 	local v5 = Admin.PanelV5
 	if not panelV5On() then
@@ -1308,15 +1353,14 @@ handlers.ResetStat = function(call: Call): (boolean, string)
 		if not ok then
 			return false, `Titles not reset ({why}).`
 		end
+		-- Le titre donné affiché par le panneau (attribut AdminGivenTitle posé par AdminTargetService) part aussi.
+		local config = adminTargetConfig()
+		if config ~= nil and type(config.TitleAttribute) == "string" then
+			target:SetAttribute(config.TitleAttribute, nil)
+		end
 	elseif stat == "Boosts" then
 		local service = optionalService("AdminTargetService")
-		local config: any = (function(): any
-			local module = Shared.Config:FindFirstChild("AdminTarget")
-			local ok, value = pcall(function(): any
-				return if module ~= nil then (require :: any)(module) else nil
-			end)
-			return if ok and type(value) == "table" then value else nil
-		end)()
+		local config = adminTargetConfig()
 		if service == nil or type(service.Command) ~= "function" or config == nil then
 			return false, "Target boosts unavailable."
 		end
@@ -1537,6 +1581,11 @@ function AdminService.Run(admin: Player, commandId: string, target: Player?, val
 	end
 	if command == nil or handler == nil then
 		return finish(false, "Unknown command.")
+	end
+	-- L-856 (relecture du 14/12) : sur un vrai serveur PROD, les dons d'argent et de vitesse ne passent qu'aux admins de
+	-- Admin.UserIds (jamais par le seul rang du groupe), AdminProdSafety allumé ou non (panneau v5 allumé).
+	if table.find(Admin.PanelV5.ProdGive, commandId) ~= nil and panelV5On() and realEnv() == "PROD" and table.find(Admin.UserIds, admin.UserId) == nil then
+		return finish(false, SAFETY.Messages.Refused, if command.Target then (present(target) or admin).Name else nil)
 	end
 	if prodRules and not prodAllows(commandId, text, admin) then
 		return finish(false, SAFETY.Messages.Refused, if command.Target then (present(target) or admin).Name else nil)

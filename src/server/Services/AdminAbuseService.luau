@@ -45,8 +45,9 @@
 --
 -- L-856 (panneau v5, commande AdminAbuseHere d'AdminService, Features.AdminPanelV5 vérifié par l'appelant) : Command(…, here =
 -- true) lance le boost ou le thème sur CE serveur seulement : appliqué ici (Active.Local = true), jamais écrit dans le MemoryStore
--- ni publié ; réponse StartedLocal / ThemeStartedLocal (« this server chosen »). Son arrêt seul (StopOneId) reste ici aussi ;
--- STOP ALL arrête tout partout, comme avant. Un message reçu ne porte jamais Local (Validate ne le recopie pas).
+-- ni publié ; réponse StartedLocal / ThemeStartedLocal (« this server chosen »). Son arrêt seul (StopOneId) reste ici aussi et
+-- ne retient aucun arrêt : la version de tous les serveurs du même boost (ou thème) revient ici (relecture du MemoryStore
+-- tout de suite) et s'arrête comme avant. STOP ALL arrête tout partout, comme avant. Un message reçu ne porte jamais Local (Validate ne le recopie pas).
 --
 -- API (serveur, bancs) :
 --   AdminAbuseService.IsOn() -> boolean
@@ -604,9 +605,29 @@ end
 -- Commande (AdminService a déjà vérifié que l'appelant est admin)
 ------------------------------------------------------------------------------
 
+-- L-856 (relecture du 14/12) : relit tout de suite le MemoryStore après l'arrêt d'un boost ou d'un thème de ce serveur, pour que
+-- la version de tous les serveurs, s'il y en a une, revienne ici sans attendre PollSeconds.
+local function pollSoon()
+	local ok, err = pcall(AdminAbuseService.Poll)
+	if not ok then
+		log(`relecture après un arrêt local : {err}`)
+	end
+end
+
 -- Arrête tous les boosts (target nil) ou le seul `target`, partout. L-856 : un boost lancé sur ce seul serveur (Local) s'arrête
--- ici seulement (rien n'est écrit ni publié : les mêmes boosts des autres serveurs continuent).
+-- ici seulement : rien n'est écrit ni publié, et aucun arrêt n'est retenu (stoppedAt) : la version de tous les serveurs du
+-- même boost peut revenir ici, et s'arrêter plus tard, comme avant.
 local function stop(admin: Player, target: string?): (boolean, string)
+	local single = if target then boosts[target] else nil
+	if single ~= nil and single.Local == true then
+		boosts[target :: string] = nil
+		counts.Applied += 1
+		publishState()
+		log(`fin de {shortOf(single.Boost, single.Factor)} (ce serveur) : arrêté par {admin.Name}`)
+		pollSoon()
+		local label = (AdminAbuse.ById[target :: string] :: AdminAbuse.Boost).Label
+		return true, string.format(MESSAGES.StoppedOneLocal, label, Admin.PanelV5.Messages.ScopeHere)
+	end
 	-- Jamais avant le début d'un boost visé (un lancement et un arrêt dans la même milliseconde).
 	local at = now()
 	for id, entry in boosts do
@@ -624,12 +645,7 @@ local function stop(admin: Player, target: string?): (boolean, string)
 		ByName = admin.Name,
 		Job = jobId(),
 	}
-	local single = if target then boosts[target] else nil
 	apply(message, "ce serveur")
-	if single ~= nil and single.Local == true then
-		local label = (AdminAbuse.ById[target :: string] :: AdminAbuse.Boost).Label
-		return true, string.format(MESSAGES.StoppedOneLocal, label, Admin.PanelV5.Messages.ScopeHere)
-	end
 	local key = if target then AdminAbuse.StoreKeyPrefix .. target else AdminAbuse.StopAllKey
 	local ok, err = send(key, message, AdminAbuse.MaxMinutes * 60 + AdminAbuse.StoreMargin)
 	if target then
@@ -734,6 +750,14 @@ local function stopTheme(admin: Player): (boolean, string)
 		return false, MESSAGES.ThemesOff
 	end
 	local current = theme
+	if current ~= nil and current.Local == true then -- L-856 : thème de ce seul serveur, arrêté ici seulement, sans arrêt retenu
+		theme = nil
+		counts.Applied += 1
+		publishState()
+		log(`fin du thème {current.Theme} (ce serveur) : arrêté par {admin.Name}`)
+		pollSoon()
+		return true, string.format(MESSAGES.ThemeStoppedLocal, Admin.PanelV5.Messages.ScopeHere)
+	end
 	local at = math.max(now(), if current then current.StartsAt else -math.huge)
 	local message = {
 		V = AdminAbuse.ThemeVersion,
@@ -745,9 +769,6 @@ local function stopTheme(admin: Player): (boolean, string)
 		Job = jobId(),
 	}
 	applyTheme(message, "ce serveur")
-	if current ~= nil and current.Local == true then -- L-856 : thème de ce seul serveur, arrêté ici seulement
-		return true, string.format(MESSAGES.ThemeStoppedLocal, Admin.PanelV5.Messages.ScopeHere)
-	end
 	local ok, err = send(AdminAbuse.ThemeKey, message, AdminAbuse.MaxMinutes * 60 + AdminAbuse.StoreMargin)
 	return true, if ok then MESSAGES.ThemeStopped else string.format(MESSAGES.ThemeStoppedLocal, tostring(err))
 end
