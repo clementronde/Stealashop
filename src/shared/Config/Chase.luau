@@ -319,6 +319,9 @@ local Chase = {
 	-- lui, il ne le traverse pas. Chez le joueur poursuivi, l'image du vigile reste derrière lui (ClientView.Display, a433).
 	V3 = {
 		HoldDistance = 24, -- V0 proposé (Cantin, 24/11) : distance de croisière (studs), à toutes les zones
+		-- L-873 (Balance.ShortCorridor, map courte) : 24 × 0,5418 (couloir 1 320,8 au lieu de 2 437,6) = 13 ; posé plus bas.
+		-- HoldSeconds ne change pas (plancher de temps contre le retard du réseau) : D = max(13, 0,5 × marche) ne baisse
+		-- que sous 48 studs/s (porteur de la zone 1 au panneau : 24 → 20,2) ; au-dessus, l'écart tenu reste le même.
 		HoldSeconds = 0.5, -- V0 proposé (Cantin, 24/11) : jamais moins que ce temps de course du voleur (s)
 		ReturnGain = 1.5, -- V0 proposé (Cantin, 24/11) : par seconde (mesuré à 1,55 : l'écart en trop fond de moitié en 0,46 s)
 		-- V0 proposé (Cantin, 24/11) : le surplus du retour vaut au plus 2,5 × la marche du voleur (vigile à 3,5 × au plus ;
@@ -858,6 +861,11 @@ if CONTACT then
 	view.Contact.AnnounceMax = 4 -- studs à l'écran du joueur quand la capture lui arrive, au plus
 	view.Display.MinGap = 2 -- studs (= StandOff ; la capture se voit entre 2 et 3 studs, ContactReach)
 	Chase.V3.ContactHold.Reach = 2.25 -- studs (l'image s'arrête à Display.MinGap = 2 du joueur)
+end
+
+-- L-873 (Features.ShortCorridor / ShortCorridorDev, Balance.ShortCorridor) : map courte ; voir V3.HoldDistance plus haut.
+if Balance.ShortCorridor == true then
+	Chase.V3.HoldDistance = 13
 end
 
 export type Chase = typeof(Chase)

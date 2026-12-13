@@ -348,6 +348,34 @@ local Witness = {
 	},
 }
 
+-- L-873 (Clément 13/12 : « à relire pour une rue de 128 sans trottoir » ; Features.ShortCorridor / ShortCorridorDev,
+-- Balance.ShortCorridor) : map courte du DEV, mesurée le 13/12 : vitrines à |z| 64,5 au lieu de 120,4 (rapport 0,5357),
+-- circuits WitnessPaths à |z| 52 (12 studs devant la vitre au lieu de 28). Remplacé ici, après coup : les lignes plus haut
+-- restent les valeurs de l'interrupteur coupé. Balance chargé s'il est là (bancs à liste de modules fixe : coupé).
+--   Crowd.Length 34 → 18 et Crowd.Spacing.MaxPush 20 → 11 (× 0,5357) : la foule tient de 2 à 20 studs devant la vitre (z 62
+--     à 44 au lieu de 28), la moitié de la chaussée libre au milieu ;
+--   FleeDistance 30 → 16 (× 0,5357) : le témoin fuit du circuit (12 devant la vitre) jusqu'à 28, sur sa moitié de rue
+--     (avant : de 28 à 58 sur 120) ;
+--   gardés (distances de corps, personnages non réduits) : Crowd.Start 2, PassageMin 8 (passage du voleur ; la vitre de
+--     46,2 le met à PassageMax 24, comme la vitre de 77), Photo.Distance 8 et Photo.SideOffset 2 (le photographe reste
+--     entre la vitre et le circuit, à 8 < 12).
+local SHORT: boolean = (function(): boolean
+	local found, module = pcall(function(): any
+		return script.Parent:FindFirstChild("Balance")
+	end)
+	if found and module ~= nil then
+		local ok, result = pcall(require, module :: any)
+		return ok and type(result) == "table" and result.ShortCorridor == true
+	end
+	return false
+end)()
+if SHORT then
+	local witness = Witness :: any
+	witness.Crowd.Length = 18
+	witness.Crowd.Spacing.MaxPush = 11
+	witness.FleeDistance = 16
+end
+
 export type Witness = typeof(Witness)
 
 return DeepFreeze(Witness)

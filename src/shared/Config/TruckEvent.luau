@@ -164,6 +164,25 @@ local TruckEvent = {
 	GrabActionText = "Grab", -- V0 : invite d'un colis du camion au sol, au-dessus de « Premium Box »
 }
 
+-- L-873 (Clément 13/12, Features.ShortCorridor / ShortCorridorDev, Balance.ShortCorridor) : map courte du DEV, mesurée le
+-- 13/12 (vitrines à |z| 64,5 au lieu de 120,4 : 0,5357 ; couloir 1 320,8 au lieu de 2 437,6 : 0,5418). Remplacé ici, après
+-- coup : les lignes plus haut restent les valeurs de l'interrupteur coupé.
+--   ScatterRadius 45 → 24 et ScatterMinRadius 18 → 9,6 (× 0,5357, la place entre l'axe et les vitrines) : colis à 24 + 20
+--     (LANDING_EXTRA_RADIUS de TruckEventService) = 44 studs au plus du camion posé sur l'axe, jamais dans une vitrine (64,5) ;
+--     BoxGap (l'écart de Cantin entre deux colis, 11/12) ne change pas ;
+--   ArriveDistance 90 → 49 (× 0,5418) : le camion de la zone 1 (x 89,9, tourné de 30°) partait de x 12, dans la bouche du
+--     hub (ZoneGate_1 à x 30,4) ; il part de x 47,5. Vitesse gardée (33,46 studs/s) : ArriveDriveTime 2,34 → 1,274 et
+--     ArriveSkidTime 0,7 → 0,381 (× 49 / 90) ; BrakeDelay (son des freins) suit ArriveDriveTime.
+if Balance.ShortCorridor == true then
+	local truck = TruckEvent :: any
+	truck.ScatterRadius = 24
+	truck.ScatterMinRadius = 9.6
+	truck.ArriveDistance = 49
+	truck.ArriveDriveTime = 1.274
+	truck.ArriveSkidTime = 0.381
+	truck.BrakeDelay = 1.274
+end
+
 export type TruckEvent = typeof(TruckEvent)
 
 return DeepFreeze(TruckEvent)

@@ -78,6 +78,12 @@ end)()
 -- Kit, revenus, raretés, prix, table de l'économie (conversion des profils) et zones 1, 3 à 7 : inchangés. Le Kit reste
 -- { Wrench, Spark } : Config/AuraMerge y lit l'aura de la zone 2 (puissance ×2 des armes de la zone 2). Coupé, sans la
 -- ventouse (Features.WeaponsV2) ou avec la table 1 : la zone 2 d'avant, exactement.
+-- L-873 (Clément 13/12, Features.ShortCorridor / ShortCorridorDev, Balance.ShortCorridor) : map courte. ReturnDistance
+-- (studs jusqu'à la zone safe ; plus lu par le jeu, gardé pour les outils d'équilibrage) × le rapport, zone par zone, du
+-- trajet vitrine → bord de la zone safe (x 24) mesuré dans le DEV : ancien 96,2 / 386 / 780 / 1 199 / 1 669 / 2 179, nouveau
+-- 60,3 / 213,7 / 421,7 / 644,2 / 884,2 / 1 168,2 ; zone 7 (absente de la map) × le rapport du couloir, 0,5418. Coupé : avant.
+local SHORT: boolean = Balance.ShortCorridor == true
+
 local ZONE2_EASY_TOOL = "Plunger"
 local ZONE2_EASY_SPEED = 30
 local ZONE2_EASY: boolean = (function(): boolean
@@ -155,7 +161,7 @@ local List: { ZoneBase } = {
 		Kit = { "Fists" },
 		GuardSpeed = 13.4,
 		WindowHP = 15, -- V0 (Cantin, vague 61) : 15 coups aux poings
-		ReturnDistance = 75,
+		ReturnDistance = if SHORT then 47 else 75, -- L-873 : map courte, voir SHORT
 		BaseIncome = 1,
 	},
 	{
@@ -167,7 +173,7 @@ local List: { ZoneBase } = {
 		StoreIds = { "NavireNord", "NavireSud" },
 		SpeedRequired = 3_000,
 		Kit = { "Wrench", "Spark" },
-		ReturnDistance = 175,
+		ReturnDistance = if SHORT then 97 else 175, -- L-873 : map courte, voir SHORT
 		BaseIncome = 8,
 	},
 	{
@@ -179,7 +185,7 @@ local List: { ZoneBase } = {
 		StoreIds = { "MagasinNord", "MagasinSud" },
 		SpeedRequired = 100_000,
 		Kit = { "Crowbar", "Flame" },
-		ReturnDistance = 300,
+		ReturnDistance = if SHORT then 162 else 300, -- L-873 : map courte, voir SHORT
 		BaseIncome = 60,
 	},
 	{
@@ -191,7 +197,7 @@ local List: { ZoneBase } = {
 		StoreIds = { "MammothMart", "RexCo" },
 		SpeedRequired = 3_000_000,
 		Kit = { "Hammer", "Lightning" },
-		ReturnDistance = 450,
+		ReturnDistance = if SHORT then 242 else 450, -- L-873 : map courte, voir SHORT
 		BaseIncome = 450,
 	},
 	{
@@ -203,7 +209,7 @@ local List: { ZoneBase } = {
 		StoreIds = { "UfoMart", "Lab51" },
 		SpeedRequired = 100_000_000,
 		Kit = { "Sledgehammer", "Plasma" },
-		ReturnDistance = 625,
+		ReturnDistance = if SHORT then 331 else 625, -- L-873 : map courte, voir SHORT
 		BaseIncome = 3_500,
 	},
 	{
@@ -215,7 +221,7 @@ local List: { ZoneBase } = {
 		StoreIds = { "Olympus", "Sparte" },
 		SpeedRequired = 3_000_000_000,
 		Kit = { "AngleGrinder", "Royal" },
-		ReturnDistance = 825,
+		ReturnDistance = if SHORT then 442 else 825, -- L-873 : map courte, voir SHORT
 		BaseIncome = 25_000,
 	},
 }
@@ -243,7 +249,7 @@ if ZONE7 then
 		EcoSpeedRequired = 3_200_000_000_000_000,
 		-- Magma Hammer n'existe qu'avec Features.WeaponsV2 (Config/Tools) ; sans lui, le kit de la zone 6.
 		Kit = { if Tools.ById.MagmaHammer ~= nil then "MagmaHammer" else "AngleGrinder", "Royal" },
-		ReturnDistance = 1_050,
+		ReturnDistance = if SHORT then 569 else 1_050, -- L-873 : map courte, voir SHORT
 		BaseIncome = 200_000,
 	})
 end

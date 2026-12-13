@@ -3284,6 +3284,22 @@ local Features = {
 	SpeedAddSafe = false,
 	-- Correctifs du 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	SpeedAddSafeDev = true,
+	-- L-873 (Clément 13/12, L-892 point 3 : « ×1,4 gardé, distances ramenées à la nouvelle longueur ») : la map courte du
+	-- DEV (couloir de 1 320,8 au lieu de 2 437,6, vitrines à |z| 64 au lieu de 120). Les distances qui dépendent de la longueur
+	-- ou de la largeur du couloir prennent leur valeur ramenée (Balance.ShortCorridor ; lues au chargement de Config/Zones,
+	-- Chase, TruckEvent, Witness : pris au prochain serveur) ; vitesses, temps de zone et économie inchangés. Éteint en PROD
+	-- (C2 ; la PROD garde l'ancienne map) ; false = les valeurs d'avant, exactement.
+	ShortCorridor = false,
+	-- L-873 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/GameEnv.IsDevLike).
+	ShortCorridorDev = true,
+	-- Cantin 14/12 (Play DEV : « les vigiles ne courent pas hyper vite vers nous dès qu'ils commencent à nous poursuivre ») :
+	-- le plafond de ChaseResumeCalm (Chase.Resume, ZoneCapFactor × vitesse de zone, relevé à la marche du voleur) ne bride
+	-- plus que la reprise après une capture (guard.resumeCalm) ; une poursuite neuve retrouve sa ruée, puis l'écart tenu.
+	-- Lu par GuardService._LawSpeed à chaque pas de poursuite (Hot). Éteint en PROD (C2) ; false = le plafond sur toute la
+	-- poursuite, comme avant.
+	ChaseSprintRestore = false,
+	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ChaseSprintRestoreDev = true,
 }
 
 export type Features = typeof(Features)
