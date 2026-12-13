@@ -3258,6 +3258,12 @@ local Features = {
 	WindowGlintsHide = false,
 	-- L-869 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	WindowGlintsHideDev = true,
+	-- Cantin (14/12 : « NEXT ZONE IN 14 seconds, il faut que le 14 secondes soit réactif : 14, 13, 12 ») : le Timer de la jauge du
+	-- fourgon blindé (BB_VanGauge) décompte chaque seconde jusqu'au palier suivant, d'après EndsAt (Shared/VanCountdown, écrit par
+	-- ArmoredVanController chez chaque client). Règles du fourgon inchangées. Éteint en PROD (C2) ; false = texte fixe d'avant.
+	VanCountdown = false,
+	-- Cantin (14/12) : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	VanCountdownDev = true,
 }
 
 export type Features = typeof(Features)

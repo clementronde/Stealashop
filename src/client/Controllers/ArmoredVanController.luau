@@ -26,6 +26,9 @@
 --     caméra, VanBillboard.Factor). AlwaysOnTop n'est pas touché. Plan relu chaque RefreshSeconds s (interrupteur,
 --     taille de l'écran, champ de la caméra). Coupé : valeurs du serveur remises.
 --
+--   - Décompte (Cantin 14/12, Features.VanCountdown / …Dev ; Shared/VanCountdown) : le Timer de la jauge « NEXT ZONE IN 14s »
+--     descend chaque seconde d'après EndsAt ; coupé : le texte fixe de Clément.
+--
 -- Coupé par Config/Features.ArmoredVan = false. API : aucune.
 
 local CollectionService = game:GetService("CollectionService")
@@ -41,6 +44,8 @@ local TruckEvent = require(Config:WaitForChild("TruckEvent"))
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local MarkerSounds = require(Shared:WaitForChild("Anim"):WaitForChild("MarkerSounds"))
 local VanBillboard = require(Shared:WaitForChild("VanBillboard"))
+local VanCountdown = require(Shared:WaitForChild("VanCountdown"))
+local LiveFeatures = require(Shared:WaitForChild("LiveFeatures"))
 
 -- Une pièce qui vole (pièce du fourgon, ou copie locale d'un billet).
 type Flyer = {
@@ -74,6 +79,7 @@ type Bar = {
 	LowerLimit: number,
 	UpperLimit: number,
 	Factor: number, -- multiplicateur posé en dernier (plancher ou plafond en pixels)
+	TimerText: string?, -- dernier texte écrit dans le Timer de la jauge (VanCountdown), nil : rien d'écrit
 }
 
 type Watch = {
@@ -90,6 +96,7 @@ type Watch = {
 -- Noms posés par ArmoredVanService et noms du modèle de Clément (L-324, Contract/Models).
 local TAG = "ArmoredVan"
 local EXPLODED_AT_ATTRIBUTE = "ExplodedAt"
+local ENDS_AT_ATTRIBUTE = "EndsAt" -- heure serveur de la fin du trajet (ArmoredVanService)
 local PIECES_NAME = "Pieces"
 local BLAST_POINT = "BlastPoint"
 local CASH_POINT = "CashPoint"
@@ -297,9 +304,30 @@ local function addBar(watch: Watch, instance: Instance)
 		LowerLimit = 0,
 		UpperLimit = 0,
 		Factor = 1,
+		TimerText = nil,
 	}
 	watch.Bars[instance] = bar
 	refreshBar(bar, VanBillboard.On())
+end
+
+-- Décompte (Cantin 14/12, Features.VanCountdown / …Dev) : le Timer de la jauge (« NEXT ZONE IN 14s », de Clément) est écrit
+-- chaque seconde d'après EndsAt (fin du trajet, heure serveur), jusqu'à la casse. Texte seulement, une écriture par seconde.
+local function updateCountdown(watch: Watch)
+	local endsAt = watch.Model:GetAttribute(ENDS_AT_ATTRIBUTE)
+	if watch.Exploded or type(endsAt) ~= "number" then
+		return
+	end
+	local v2 = (ArmoredVan :: any).V2
+	local text = VanCountdown.Text(endsAt - Workspace:GetServerTimeNow(), ArmoredVan.TravelTime, v2.StepTime, #v2.StepZones, v2.Countdown)
+	for _, bar in watch.Bars do
+		if bar.TimerText ~= text then
+			local timer = bar.Gui:FindFirstChild("Timer", true)
+			if timer and timer:IsA("TextLabel") then
+				(timer :: TextLabel).Text = text
+				bar.TimerText = text
+			end
+		end
+	end
 end
 
 -- Casse ------------------------------------------------------------------------------------------------------------
@@ -510,6 +538,11 @@ local function onFrame(dt: number)
 			if bar.Applied then
 				sizeBar(bar, false)
 			end
+		end
+	end
+	if next(watches) ~= nil and LiveFeatures.On(VanCountdown.Switch) then
+		for _, watch in watches do
+			updateCountdown(watch)
 		end
 	end
 	for index = #blasts, 1, -1 do
