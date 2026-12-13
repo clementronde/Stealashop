@@ -529,7 +529,7 @@ check(near(rr, 360) and near(rl, 540), "plein : 360°, 540°")
 -- L-893, déroulé v5.1 (TUT-002) : flèche rouge sur la cible, ligne au sol, écran 844 × 390, attentes en littéraux.
 check(C.ArrowLift == 0.065 and C.ArrowTop == 0.236 and C.ArrowInside == 0.08 and C.ArrowArrive == 6, "flèche rouge : 6,5 % au-dessus du bord haut, dans le rectangle si le bord est plus haut que 92 px, rien à 6 studs")
 check(C.PathStep == 0.118 and C.PathCount == 5 and C.PathEndGap == 0.0205 and C.PathNear == 0.1026 and C.PathFar == 0.0692 and C.PathFlat == 0.6, "ligne au sol : 46 px, 5 au plus, 8 px avant la cible, 40 → 27 px, aplatie à 60 %")
-check(C.ArrowRedImage == "", "UI_Tuto_ArrowRed pas encore publiée : l'image d'EdgeArrow de Clément")
+check(C.ArrowRedImage == "rbxassetid://101161860039872", "UI_Tuto_ArrowRed publiée par Clément (L-893) : son ID dans Config/Tutorial.V4.ArrowRedImage")
 local tx, ty, ta = V4.TargetArrow(422, 200, 300, 844, 390)
 check(near(tx, 0.5) and ty ~= nil and math.abs(ty - (200 / 390 - 0.065)) < 1e-9 and ta == 90, `cible au milieu : la flèche au-dessus du bord haut, pointe vers le bas ({tx}, {ty}, {ta})`)
 tx, ty = V4.TargetArrow(422, 50, 300, 844, 390)
