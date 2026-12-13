@@ -18,8 +18,13 @@
 --   IconTile.Icon (image de Config/SkillTree si Icon), SkillName, Pips.Pip_1 à Pip_5 (chacun avec Fill, visible si le
 --   niveau est acheté ; pastilles au-delà de MaxLevel cachées), LevelLabel (« LV 1/4 »), ValueLabel (« 60s → 90s »,
 --   « 150s » au dernier niveau), BuyButton (PriceLabel, Shade visible quand l'argent manque), MaxBadge (MaxLabel),
---   LockedBadge (LockedLabel : « OPENS AFTER REINFORCED DOOR LV 1 », « REACH REBIRTH 1 », « SOON »). Window.ComingSoonLabel
---   n'est pas lu. Un élément absent est sauté. Seuls Visible, Text et Icon.Image sont écrits.
+--   LockedBadge (LockedLabel : « OPENS AFTER REINFORCED DOOR LV 1 », « REACH REBIRTH 1 », « SOON »). Un élément absent
+--   est sauté. Seuls Visible, Text et Icon.Image sont écrits.
+--   L-801 v4 (Features.UpgradesBestTag / …Dev, lu à chaque rafraîchissement ; coupé : ces éléments ne sont jamais montrés) :
+--   BestTag (> BestLabel) dans une ligne, « BEST », visible sur UNE seule ligne par onglet : la moins chère que le joueur peut
+--   payer maintenant (état Buy ; aucune si rien n'est payable ; à prix égal, la première de la liste) ; BestOutline (le
+--   contour doré, GuiObject ou UIStroke, facultatif : sans lui, rien) suit BestTag. ComingSoon (> ComingSoonLabel) dans List,
+--   montré quand l'onglet a moins de COMING_SOON_BELOW lignes (son LayoutOrder passe après les lignes s'il est plus bas).
 --
 -- API (client ; barre de commande en Studio, bancs) :
 --   UpgradesListController.Open() / .Close() / .Toggle()
@@ -35,6 +40,7 @@ local Config = Shared:WaitForChild("Config")
 local SkillTree = require(Config:WaitForChild("SkillTree"))
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local Format = require(Shared:WaitForChild("Format"))
+local features = require(Config:WaitForChild("Features")) :: any
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
 
 type Skill = SkillTree.Skill
@@ -62,6 +68,7 @@ local REMOTE = "BuySkill"
 local CASH_ATTRIBUTE = "Cash" -- posé par DataService sur le Player
 local PENDING_TIMEOUT = 1 -- s, comme SkillTreeController
 local MAX_PIPS = 5
+local COMING_SOON_BELOW = 4 -- L-801 v4 : « MORE UPGRADES COMING SOON » sous ce nombre de lignes (V0 ; Money en a 2)
 local PREVIEW_PREFIX = "Preview_"
 -- Textes du jeu en anglais (L-036), V0 à valider par Clément.
 local TEXT = {
@@ -77,6 +84,20 @@ local TEXT = {
 }
 
 local localPlayer = Players.LocalPlayer
+
+-- Jeu DEV (Config/ProductIds.IsDev) : variantes …Dev des interrupteurs. Module absent ou en erreur : non.
+local isDevGame = (function(): boolean
+	local module = Config:FindFirstChild("ProductIds")
+	if module == nil or not module:IsA("ModuleScript") then
+		return false
+	end
+	local ok, result = pcall(require, module :: any)
+	return ok and type(result) == "table" and (result :: any).IsDev == true
+end)()
+
+local function bestOn(): boolean
+	return features.UpgradesBestTag == true or (features.UpgradesBestTagDev == true and isDevGame)
+end
 
 local UpgradesListController = {}
 
@@ -237,6 +258,45 @@ local function onBuy(row: Row)
 	sendBuy(skill.Id)
 end
 
+local function setOutline(object: Instance?, shown: boolean)
+	if object and object:IsA("UIStroke") then
+		if (object :: UIStroke).Enabled ~= shown then
+			(object :: UIStroke).Enabled = shown
+		end
+	else
+		setVisible(object, shown)
+	end
+end
+
+-- L-801 v4 : BestTag sur la seule ligne la moins chère parmi celles que le joueur peut payer (aucune si rien n'est payable),
+-- son contour doré avec elle ; ComingSoon quand l'onglet a peu de lignes. Coupé : tout reste caché.
+local function applyBest(current: Screen)
+	local on = bestOn()
+	local best: Row? = nil
+	if on then
+		local bestPrice = math.huge
+		for _, row in current.rows do
+			local state, price = stateOf(row.skill)
+			if state == "Buy" and price ~= nil and price < bestPrice then
+				best, bestPrice = row, price
+			end
+		end
+	end
+	for _, row in current.rows do
+		local isBest = row == best
+		setVisible(Find.path(row.frame, "BestTag"), isBest)
+		setOutline(Find.path(row.frame, "BestOutline"), isBest)
+	end
+	local soon = Find.path(current.list, "ComingSoon")
+	if soon and soon:IsA("GuiObject") then
+		local show = on and #current.rows < COMING_SOON_BELOW
+		if show and (soon :: GuiObject).LayoutOrder <= #current.rows then
+			(soon :: GuiObject).LayoutOrder = #current.rows + 1
+		end
+		setVisible(soon, show)
+	end
+end
+
 local function clearRows(current: Screen)
 	for _, row in current.rows do
 		row.frame:Destroy()
@@ -263,6 +323,7 @@ local function buildRows(current: Screen)
 		frame.Parent = current.list
 		table.insert(current.rows, row)
 	end
+	applyBest(current)
 end
 
 -- Un onglet a-t-il une ligne qui s'achète avec l'argent du joueur ?
@@ -290,6 +351,7 @@ local function refresh()
 	for _, row in current.rows do
 		fillRow(row)
 	end
+	applyBest(current)
 	refreshTabs(current)
 end
 
@@ -483,12 +545,16 @@ local function buildFallback(playerGui: Instance): ScreenGui
 		BackgroundColor3 = LIGHT,
 		Text = "",
 	}, row)
+	local bestTag = make("Frame", { Name = "BestTag", Position = UDim2.fromScale(0.62, 0), Size = UDim2.fromScale(0.1, 0.3), BackgroundColor3 = LIGHT, Visible = false }, row)
+	label("BestLabel", bestTag, UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), "BEST")
 	label("PriceLabel", buy, UDim2.fromScale(0.05, 0.1), UDim2.fromScale(0.9, 0.8))
 	make("Frame", { Name = "Shade", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.5, Visible = false }, buy)
 	local maxBadge = make("Frame", { Name = "MaxBadge", Position = UDim2.fromScale(0.75, 0.12), Size = UDim2.fromScale(0.23, 0.76), BackgroundColor3 = DARK, Visible = false }, row)
 	label("MaxLabel", maxBadge, UDim2.fromScale(0.05, 0.1), UDim2.fromScale(0.9, 0.8), TEXT.Max)
 	local lockedBadge = make("Frame", { Name = "LockedBadge", Position = UDim2.fromScale(0.75, 0.12), Size = UDim2.fromScale(0.23, 0.76), BackgroundColor3 = DARK, Visible = false }, row)
 	label("LockedLabel", lockedBadge, UDim2.fromScale(0.05, 0.1), UDim2.fromScale(0.9, 0.8))
+	local soon = make("Frame", { Name = "ComingSoon", Size = UDim2.new(1, -8, 0, 48), BackgroundColor3 = DARK, LayoutOrder = 100, Visible = false }, list)
+	label("ComingSoonLabel", soon, UDim2.fromScale(0.05, 0.1), UDim2.fromScale(0.9, 0.8), "MORE UPGRADES COMING SOON")
 	gui.Parent = playerGui
 	return gui
 end

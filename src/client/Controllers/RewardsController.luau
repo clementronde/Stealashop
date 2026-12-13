@@ -632,6 +632,17 @@ local function bindPopup(gui: ScreenGui, name: string): Popup?
 	return popup
 end
 
+-- L-884, décision de Clément 13/12 (Features.FavoriteNativeOnly / …Dev, lu au branchement) : FavoritePopup est abandonnée,
+-- FAVORITE n'a que la fenêtre native de Roblox ; erreur ou réponse Failed : étape faite tout de suite (sans fenêtre à nous).
+-- La fenêtre posée par Clément, s'il en reste une, est cachée et jamais ouverte. Coupé : comme avant.
+local function favoritePopupFor(gui: ScreenGui): Popup?
+	local popup = bindPopup(gui, "FavoritePopup")
+	if features.FavoriteNativeOnly == true or (features.FavoriteNativeOnlyDev == true and isDevGame) then
+		return nil
+	end
+	return popup
+end
+
 local function giftOn(): boolean
 	local base = features.GroupJoinGift == true or (features.GroupJoinGiftDev == true and isDevGame)
 	local claim = features.GroupGiftClaim == true or (features.GroupGiftClaimDev == true and isDevGame)
@@ -768,7 +779,7 @@ local function bindGift(gui: ScreenGui, tabs: Instance?): Gift
 		favoritedLabel = guiObject(favoriteCard, "FavoritedLabel"),
 		favoriteCheck = guiObject(favoriteCard, "Check"),
 		likePopup = bindPopup(gui, "LikePopup"),
-		favoritePopup = bindPopup(gui, "FavoritePopup"),
+		favoritePopup = favoritePopupFor(gui),
 	}
 	if page == nil and giftOn() then
 		if IS_STUDIO and not reported.giftPage then

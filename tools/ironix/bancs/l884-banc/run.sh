@@ -3,6 +3,7 @@
 # une fenêtre (1 LIKE notre LikePopup avec CHECKING ~2,5 s, 2 FAVORITE la fenêtre de favori de Roblox, 3 JOIN l'invitation
 # au groupe), cadeau seulement aux membres et une seule fois (serveur), textes 1 HOUR et Day 7. Vrais RewardsController et
 # GroupGiftService sur le harnais du banc freegift (notes partagées) ; faux GroupService et AvatarEditorService de stub.luau.
+#   favold / favnew   FavoritePopup posée, FavoriteNativeOnly coupé (ouverte en repli) / allumé (jamais ouverte)
 #   on        allumé, LikePopup posée ;   nopopup   allumé, sans fenêtre (repli) ;   off   coupé (comme avant)
 # Sur une base sans L-884, « on » et « nopopup » rougissent ; « off » reste vert.
 #   bash run.sh [racine du dépôt]      VERBOSE=1 : sortie complète
@@ -26,7 +27,7 @@ LUAU="$HOME/.rokit/bin/luau.exe"
 FILES="shared server/Services/RewardService.luau server/Services/GroupGiftService.luau server/Services/InventoryService.luau server/Services/IndexService.luau server/Services/MonetizationService.luau server/Services/DataService.luau server/Services/DisplayService.luau server/Services/PlotService.luau server/Services/TrainingService.luau server/Services/UnboxService.luau server/Services/StatsService.luau server/Services/ToolService.luau server/Services/ShopService.luau client/Controllers/RewardsController.luau client/Controllers/UI client/Controllers/UnboxController.luau client/Controllers/InventoryController.luau client/Controllers/Unbox"
 total_checks=0
 total_fails=0
-for SCEN in on nopopup off; do
+for SCEN in on nopopup off favold favnew; do
 	TMP="$(mktemp -d)"
 	SRC="$ROOT/src"
 	if grep -q "ShelfOpen = true" "$SRC/shared/Config/Features.luau"; then
@@ -46,6 +47,9 @@ for SCEN in on nopopup off; do
 	# Notre interrupteur : X selon le scénario, XDev coupé (le harnais n'est pas le jeu DEV).
 	if [ "$SCEN" = "off" ]; then V=false; else V=true; fi
 	sed -i -E "s/^(\t)FreeGiftSteps = (true|false),/\1FreeGiftSteps = $V,/; s/^(\t)FreeGiftStepsDev = (true|false),/\1FreeGiftStepsDev = false,/" "$OUT"
+	# L-884 (FavoritePopup abandonnée) : FavoriteNativeOnly seulement dans « favnew », Dev coupé.
+	if [ "$SCEN" = "favnew" ]; then V=true; else V=false; fi
+	sed -i -E "s/^(\t)FavoriteNativeOnly = (true|false),/\1FavoriteNativeOnly = $V,/; s/^(\t)FavoriteNativeOnlyDev = (true|false),/\1FavoriteNativeOnlyDev = false,/" "$OUT"
 	# Faux services (GroupService, AvatarEditorService), groupe du studio 777 (PlaceId 4242 : tests.luau).
 	sed -i -E -e "s/^(\t\tContentProvider = ContentProvider,)\r?$/\1 GroupService = GroupServiceStub, AvatarEditorService = AvatarEditorStub,/" \
 		-e "s/^(\t)GroupId = 0,/\1GroupId = 777,/" "$OUT"
