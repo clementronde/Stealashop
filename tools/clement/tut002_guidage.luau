@@ -52,7 +52,7 @@ local SITUATIONS = {
 	E = "GO TO YOUR SHOP", -- boutique : BB_YourShop + 3 chevrons de joueur vers la porte
 }
 
--- ID des Decals publiés (StealAShop-Art/Icons/Tuto_2026-12-13, ligne à ajouter à publier_icones_manquantes.ps1).
+-- ID d'IMAGE (Texture des Decals publiés le 13/12, lue par LoadAsset ; un ID de Decal donne une image vide). Decals : Icons/Tuto_2026-12-13/icones_tuto_ids.csv.
 local HAND = "HandCursor" -- main classique du curseur de lien (v3) ; "HandGlove" = gant de voleur, gardé en réserve (dossier _reserve)
 local TIPS = { -- bout du doigt dans l'image carrée : le code pose Hand.Position sur le point visé, AnchorPoint = ce point
 	HandCursor = Vector2.new(0.438, 0.285),
@@ -60,21 +60,21 @@ local TIPS = { -- bout du doigt dans l'image carrée : le code pose Hand.Positio
 	HandGlove = Vector2.new(0.272, 0.229),
 }
 local IMAGES = {
-	HandCursor = 0, -- UI_Tuto_HandCursor.png (repos : tactile ET PC)
-	HandCursorClick = 0, -- UI_Tuto_HandCursorClick.png (clic : légèrement enfoncée, petits traits d'impact)
+	HandCursor = 72557145395913, -- UI_Tuto_HandCursor.png (repos : tactile ET PC)
+	HandCursorClick = 140200807698707, -- UI_Tuto_HandCursorClick.png (clic : légèrement enfoncée, petits traits d'impact)
 	HandGlove = 0, -- réserve
-	Steps = 0, -- UI_Icon_Tuto_Steps.png : v4 = trois chevrons (plus de semelles), repli écran de FX_Tutorial_Chevrons
-	EdgeArrow = 0,
+	Steps = 78175466565072, -- UI_Icon_Tuto_Steps.png : v4 = trois chevrons (plus de semelles), repli écran de FX_Tutorial_Chevrons
+	EdgeArrow = 126678153641140,
 	Check = 0, -- PNG en _reserve : la coche n'est montrée dans aucune vue v4 ; CheckIcon reste gris tant qu'elle n'est pas décidée
-	LockClosed = 0,
-	LockOpen = 0,
-	RingTrack = 0,
-	RingFill = 0,
-	CornerTL = 0, -- les quatre coins sont quatre images (même lumière : le reflet reste en haut à gauche), pas une image tournée
-	CornerTR = 0,
-	CornerBL = 0,
-	CornerBR = 0,
-	PlungerRender = 0, -- repli seulement : le script prend d'abord Assets/Icons/ICON_TOOL_Plunger si elle existe
+	LockClosed = 125374493717943,
+	LockOpen = 130618930545293,
+	RingTrack = 89807352994047,
+	RingFill = 130199265052240,
+	CornerTL = 123423423404689, -- les quatre coins sont quatre images (même lumière : le reflet reste en haut à gauche), pas une image tournée
+	CornerTR = 122772557667554,
+	CornerBL = 100999916423681,
+	CornerBR = 130216463985652,
+	PlungerRender = 111759186131217, -- repli seulement : le script prend d'abord Assets/Icons/ICON_TOOL_Plunger si elle existe
 }
 
 local DEV_PLACE_ID = 131580149465482
