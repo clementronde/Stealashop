@@ -5,14 +5,14 @@ if [ -z "${SORTIE_LOT1_COUPE:-}" ]; then L1="$(cd "$(dirname "$0")" && pwd)"; wh
 # (attribut RevealProtected du Player), le vigile de ronde ne repère pas le joueur, le lâche s'il le suivait, courait vers lui
 # ou le cherchait, et reprend sa ronde ; après l'ouverture, il le repère et l'attrape. Harnais du banc vigile0812 (vrai
 # GuardService, ronde, alerte, braquage sous surveillance, trot, course, recherche, signes V2) : assemble.sh.
-#   calcul               Config (PROD coupé, DEV allumé), Guard/UnboxBlind coupé (bancs : jeu PROD) : rien n'est lâché
+#   calcul               Config du fichier (PROD et DEV allumés depuis 4af4d394, 13/12), Guard/UnboxBlind allumé (bancs : jeu PROD)
 #   course / coursecoupe       repéré, il court vers lui ; l'ouverture commence : allumé, lâché tout de suite, ronde, ni
 #                              recherche ni capture ; après l'ouverture : repéré et attrapé. Coupé : il va à sa place (le
 #                              comportement d'aujourd'hui, celui de Clément)
 #   recherche / recherchecoupe recherche en cours (perdu derrière une étagère), l'ouverture commence : allumé, recherche
 #                              arrêtée ; coupé : il arrive à sa place et y cherche
 #   poursuite / poursuitecoupe poursuite déjà lancée (ChaseIntruder) : figé pendant l'ouverture, puis reprise (inchangé)
-# « …coupe » : GuardBlindDuringUnbox coupé (le code d'avant). « SAUTÉ » sans Guard/UnboxBlind (arbre d'avant).
+# « …coupe » : GuardBlindDuringUnbox (PROD) remis à false par le banc dans sa copie des sources (pre806.luau ; le code d avant). « SAUTÉ » sans Guard/UnboxBlind (arbre d'avant).
 #   bash run.sh [racine du dépôt] [scénarios…]   VERBOSE=1 : sortie complète
 set -u
 H="$(cd "$(dirname "$0")" && pwd)"
