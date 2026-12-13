@@ -59,6 +59,11 @@
 --   L-869 (Clément 13/12, VFX-010 ; Features.WindowGlintsHide, ou WindowGlintsHideDev dans le jeu DEV, lu quand la vitre
 --   commence à se creuser) : les Decal FX_WindowGlints (Config.Shatter.GlintsDecal), enfants des pièces cachées, sont cachés
 --   avec elles (LocalTransparencyModifier) et rendus à leur valeur d'avant avec la vitre (showWindow). Coupé : comme avant.
+--   L-796 v3 (Clément 13/12 soir ; Features.FortuneVaultBreak, ou FortuneVaultBreakDev dans le jeu DEV) : la Fortune Vault
+--   (tag FortuneVault, pas une vitrine de WindowController) se casse en entier à son attribut OpenedAt : les éclats de son
+--   WindowFractured à UseDir = true partent à plat selon leur Dir (repère du coffre) × Vault.Spread et vers le haut selon
+--   Lift × Vault.UpSpeed, jamais vers le centre, en 4 temps (attribut Wave, Vault.WaveDelays), avec leur BrokenTransparency
+--   au lieu de Shards.FallbackTransparency : voir vaultBreak. Les vitrines ne changent pas. Coupé : comme avant.
 --   Qui « participe » (a frappé la vitre il y a moins de Break.ParticipantWindow) reçoit tout ;
 --   les autres, flash et tremblement atténués par la distance, sans texte.
 --
@@ -108,6 +113,17 @@ local function optionalConfig(name: string): any
 end
 local FeaturesCfg: any = optionalConfig("Features") or {}
 local ProductIdsCfg: any = optionalConfig("ProductIds") or {}
+-- L-796 v3 (Features.FortuneVaultBreak / …Dev) : Shared/LiveFeatures protégé, lu à chaque casse ; absent : coupé.
+local function vaultBreakOn(): boolean
+	local module = Shared:FindFirstChild("LiveFeatures")
+	if module == nil or not module:IsA("ModuleScript") then
+		return false
+	end
+	local ok, on = pcall(function(): any
+		return (require(module :: any) :: any).On("FortuneVaultBreak")
+	end)
+	return ok and on == true
+end
 local Settings = require(Shared:WaitForChild("Config"):WaitForChild("Settings"))
 local MarkerSounds = require(Shared:WaitForChild("Anim"):WaitForChild("MarkerSounds"))
 -- a519 (L-448) : arrêt sur image partagé avec l'arrêt au marqueur Impact (Shared/Anim/StrikeFeel.hold), pour que deux
@@ -204,6 +220,7 @@ type Group = {
 	LandTarget: number, -- OnLand part quand LandedCount l'atteint
 	Landed: boolean, -- OnLand déjà parti (ou remplacé par son délai de secours)
 	OnLand: ((point: Vector3) -> ())?,
+	Gravity: number?, -- L-796 v3 : gravité propre (morceaux du coffre) ; nil = Shards.Gravity
 }
 
 -- Coup local en attente de son marqueur Impact. Echoed : l'écho du serveur est arrivé avant.
@@ -241,6 +258,15 @@ local GROUND_PROBE = 40 -- longueur du rayon qui cherche le sol des petits cubes
 local MAX_STEP = 1 / 30 -- pas de simulation maximal quand les images sont lentes
 local SOUND_MAX_LIFETIME = 10 -- un son joué est supprimé au plus tard après ce délai
 local PREPARED_MAX_LIFETIME = 10 -- éclats posés dont l'explosion ne viendrait jamais : retirés
+-- L-796 v3 (Clément 13/12 soir) : attributs posés par Clément sur WindowFractured et ses éclats, et par le serveur sur le coffre.
+local USE_DIR_ATTRIBUTE = "UseDir" -- Model WindowFractured : true = éclats lancés selon Dir et Lift
+local DIR_ATTRIBUTE = "Dir" -- Vector3 à plat, norme 1, repère du modèle (face avant vers −Z)
+local LIFT_ATTRIBUTE = "Lift" -- 0 à 1 : part de Vault.UpSpeed
+local WAVE_ATTRIBUTE = "Wave" -- 1 à 4 : temps de départ (Vault.WaveDelays)
+local BROKEN_TRANSPARENCY_ATTRIBUTE = "BrokenTransparency" -- transparence de l'éclat lancé
+local VAULT_TAG = "FortuneVault" -- posé par FortuneTowerService (mêmes noms là-bas)
+local OPENED_AT_ATTRIBUTE = "OpenedAt" -- heure serveur de l'ouverture
+local VAULT_WINDOW = "Window"
 
 local IS_STUDIO = RunService:IsStudio()
 
@@ -713,6 +739,7 @@ local function newGroup(
 		LandTarget = 1,
 		Landed = false,
 		OnLand = nil,
+		Gravity = nil,
 	}
 end
 
@@ -771,7 +798,7 @@ local function stepPiece(group: Group, piece: Piece, dt: number, parts: { BasePa
 		end
 		return
 	end
-	piece.Velocity -= Vector3.new(0, Shards.Gravity * dt, 0)
+	piece.Velocity -= Vector3.new(0, (group.Gravity or Shards.Gravity) * dt, 0)
 	local start = piece.Position
 	local target = start + piece.Velocity * dt
 	local spin = piece.Spin
@@ -908,8 +935,9 @@ local function activeBreaks(): number
 	return count
 end
 
--- Copie locale d'un éclat, ancrée et sans collision, à `cf`.
-local function cloneShard(source: BasePart, cf: CFrame): BasePart?
+-- Copie locale d'un éclat, ancrée et sans collision, à `cf`. L-796 v3 (`broken`, Features.FortuneVaultBreak) : l'attribut
+-- BrokenTransparency (nombre) de l'éclat donne sa transparence, au lieu du repli des éclats livrés invisibles.
+local function cloneShard(source: BasePart, cf: CFrame, broken: boolean?): BasePart?
 	local ok, copy = pcall(function()
 		return source:Clone()
 	end)
@@ -933,14 +961,41 @@ local function cloneShard(source: BasePart, cf: CFrame): BasePart?
 	part.CanQuery = false
 	part.CanTouch = false
 	part.CFrame = cf
-	if part.Transparency >= 0.99 then
+	local brokenTransparency = if broken then source:GetAttribute(BROKEN_TRANSPARENCY_ATTRIBUTE) else nil
+	if type(brokenTransparency) == "number" and brokenTransparency == brokenTransparency then
+		part.Transparency = math.clamp(brokenTransparency, 0, 1)
+	elseif part.Transparency >= 0.99 then
 		part.Transparency = Shards.FallbackTransparency
 	end
 	part.Parent = getFxFolder()
 	return part
 end
 
-local function shardPiece(part: BasePart, impact: Vector3, glass: Glass, inward: Vector3): Piece
+-- L-796 v3 : direction à plat d'un éclat d'un WindowFractured à UseDir : son attribut Dir (repère de `around`, le modèle :
+-- face avant vers −Z), sinon l'écart à plat depuis le centre ; jamais vers le centre (retournée si besoin).
+local function outwardDir(part: BasePart, around: CFrame): Vector3
+	local offset = part.Position - around.Position
+	local away = Vector3.new(offset.X, 0, offset.Z)
+	local dir = part:GetAttribute(DIR_ATTRIBUTE)
+	local flat = Vector3.zero
+	if typeof(dir) == "Vector3" then
+		local world = around:VectorToWorldSpace(dir :: Vector3)
+		flat = Vector3.new(world.X, 0, world.Z)
+	end
+	if flat.Magnitude < 1e-3 then
+		flat = if away.Magnitude > 1e-3 then away else around.LookVector
+		flat = Vector3.new(flat.X, 0, flat.Z)
+	end
+	flat = if flat.Magnitude > 1e-3 then flat.Unit else Vector3.zAxis
+	if away.Magnitude > 1e-3 and flat:Dot(away) < 0 then
+		flat = -flat
+	end
+	return flat
+end
+
+-- `around` (L-796 v3, WindowFractured à UseDir) : vitesse à plat Dir × Vault.Spread, montante Lift × Vault.UpSpeed, bascule
+-- vers l'extérieur, au lieu de l'écartement depuis l'impact et de la poussée vers l'intérieur.
+local function shardPiece(part: BasePart, impact: Vector3, glass: Glass, inward: Vector3, around: CFrame?): Piece
 	local size = part.Size
 	local thin, half = Vector3.zAxis, size.Z / 2
 	if size.X <= size.Y and size.X <= size.Z then
@@ -949,24 +1004,35 @@ local function shardPiece(part: BasePart, impact: Vector3, glass: Glass, inward:
 		thin, half = Vector3.yAxis, size.Y / 2
 	end
 	local position = part.Position
-	local normal = glass.CFrame.ZVector
-	local offset = position - impact
-	local inPlane = offset - normal * offset:Dot(normal)
-	local distance = inPlane.Magnitude
-	local radial: Vector3
-	if distance > 1e-3 then
-		radial = inPlane / distance
+	local velocity: Vector3
+	local spin: Vector3
+	if around then
+		local Vault = Config.Vault
+		local flat = outwardDir(part, around)
+		local lift = part:GetAttribute(LIFT_ATTRIBUTE)
+		local up = if type(lift) == "number" and lift == lift then math.clamp(lift, 0, 1) else 0
+		velocity = flat * (Vault.Spread * jitter(Shards.Jitter)) + Vector3.new(0, up * Vault.UpSpeed, 0)
+		spin = Vector3.yAxis:Cross(flat) * math.rad(rng:NextNumber(Vault.SpinMin, Vault.SpinMax)) -- le haut part vers flat
 	else
-		local angle = rng:NextNumber(0, math.pi * 2)
-		radial = glass.CFrame.RightVector * math.cos(angle) + glass.CFrame.UpVector * math.sin(angle)
+		local normal = glass.CFrame.ZVector
+		local offset = position - impact
+		local inPlane = offset - normal * offset:Dot(normal)
+		local distance = inPlane.Magnitude
+		local radial: Vector3
+		if distance > 1e-3 then
+			radial = inPlane / distance
+		else
+			local angle = rng:NextNumber(0, math.pi * 2)
+			radial = glass.CFrame.RightVector * math.cos(angle) + glass.CFrame.UpVector * math.sin(angle)
+		end
+		-- plus vite près de l'impact
+		local falloff = 1 / (1 + distance / math.max(Shards.FalloffDistance, 1e-3))
+		velocity = radial * (Shards.Speed * falloff * jitter(Shards.Jitter))
+			+ inward * (Shards.InwardPush * (0.6 + 0.4 * falloff) * jitter(Shards.Jitter))
+			+ Vector3.new(0, Shards.UpBoost * rng:NextNumber(0.5, 1), 0)
+		spin = rng:NextUnitVector()
+			* (math.rad(rng:NextNumber(Shards.SpinMin, Shards.SpinMax)) * (0.5 + 0.5 * falloff))
 	end
-	-- plus vite près de l'impact
-	local falloff = 1 / (1 + distance / math.max(Shards.FalloffDistance, 1e-3))
-	local velocity = radial * (Shards.Speed * falloff * jitter(Shards.Jitter))
-		+ inward * (Shards.InwardPush * (0.6 + 0.4 * falloff) * jitter(Shards.Jitter))
-		+ Vector3.new(0, Shards.UpBoost * rng:NextNumber(0.5, 1), 0)
-	local spin = rng:NextUnitVector()
-		* (math.rad(rng:NextNumber(Shards.SpinMin, Shards.SpinMax)) * (0.5 + 0.5 * falloff))
 	local extent = math.max(size.X, size.Y, size.Z) / 2
 	return {
 		Part = part,
@@ -2182,6 +2248,113 @@ local function prepareBreak(windowId: string, impact: Vector3): () -> ()
 end
 
 ------------------------------------------------------------------------------
+-- L-796 v3 : la Fortune Vault se casse en entier (Features.FortuneVaultBreak / …Dev)
+------------------------------------------------------------------------------
+
+-- Le coffre n'est pas une vitrine de WindowController (cible d'événement de WindowService : ni WindowBroken ni éclats) :
+-- sa casse part de l'attribut OpenedAt, posé par FortuneTowerService.openVault quand il cache la porte Window et le dossier
+-- BreaksAway. Les Shard_NN de son WindowFractured (UseDir = true ; Vault.MaxShards au plus) sont posés tout de suite à la
+-- place des pièces cachées, puis lancés par temps (Wave 1 à 4, Vault.WaveDelays) vers l'extérieur (Dir, Lift), tombent,
+-- se couchent, s'effacent (Vault.FadeDelay, Vault.FadeDuration) et sont détruits. Poussière à chaque temps, un seul son
+-- (Vault.Sound) au premier. Version légère (appareil faible ou casses en cours) : un éclat sur deux dans chaque temps.
+-- Sans WindowFractured à UseDir, loin (Break.SimulationRadius), coupé ou ouverture apprise trop tard : rien (la porte
+-- disparaît, comme avant).
+local function vaultBreak(model: Model)
+	local Vault = Config.Vault
+	local opened = model:GetAttribute(OPENED_AT_ATTRIBUTE)
+	if type(opened) ~= "number" or Workspace:GetServerTimeNow() - opened > Vault.MaxLate or not vaultBreakOn() then
+		return
+	end
+	local found = model:FindFirstChild(FRACTURED_NAME, true)
+	if found == nil or not found:IsA("Model") or found:GetAttribute(USE_DIR_ATTRIBUTE) ~= true then
+		return
+	end
+	local fractured = found :: Model
+	local around = model:GetPivot()
+	local camera = Workspace.CurrentCamera
+	if camera and (camera.CFrame.Position - around.Position).Magnitude > Break.SimulationRadius then
+		return
+	end
+	local full = not ShatterController.IsLowEnd() and activeBreaks() < LowEnd.MaxFullAtOnce
+	local delays = Vault.WaveDelays
+	local waves: { { BasePart } } = {}
+	for index = 1, #delays do
+		waves[index] = {}
+	end
+	for index, shard in shardParts(fractured) do
+		if index > Vault.MaxShards then
+			break
+		end
+		local wave = shard:GetAttribute(WAVE_ATTRIBUTE)
+		local number = if type(wave) == "number" and wave == wave then math.clamp(math.floor(wave), 1, #delays) else 1
+		table.insert(waves[number], shard)
+	end
+	local exclude: { Instance } = { fractured }
+	local window = model:FindFirstChild(VAULT_WINDOW)
+	if window then
+		table.insert(exclude, window)
+	end
+	local params = rayParams(exclude)
+	local now = os.clock()
+	local first = true
+	for number, shards in waves do
+		if #shards == 0 then
+			continue
+		end
+		local startAt = now + delays[number]
+		local group = newGroup(nil, startAt, startAt + Vault.FadeDelay, Vault.FadeDuration, params, first)
+		group.Gravity = Vault.Gravity
+		local sum = Vector3.zero
+		for index, source in shards do
+			if not full and index % 2 == 0 then
+				continue -- version légère : un sur deux
+			end
+			local part = cloneShard(source, source.CFrame, true)
+			if part then
+				-- avec `around`, ni l'impact, ni la vitre, ni l'intérieur ne servent
+				table.insert(group.Pieces, shardPiece(part, part.Position, nil :: any, Vector3.zero, around))
+				sum += part.Position
+			end
+		end
+		if #group.Pieces == 0 then
+			continue
+		end
+		addGroup(group)
+		local center = sum / #group.Pieces
+		local dust = if full then Vault.Dust else Vault.DustLowEnd
+		local sound = first
+		task.delay(delays[number], function()
+			safe(emitParticles, "Dust", Vector3.new(center.X, around.Position.Y + 1, center.Z), Vector3.yAxis, dust)
+			if sound then
+				safe(playSound, Vault.Sound, center, layerPitch())
+			end
+		end)
+		first = false
+	end
+end
+
+-- Suit un coffre (tag FortuneVault) : sa casse part quand le serveur pose OpenedAt.
+local function watchVault(instance: Instance)
+	if not instance:IsA("Model") then
+		return
+	end
+	local model = instance :: Model
+	model:GetAttributeChangedSignal(OPENED_AT_ATTRIBUTE):Connect(function()
+		safe(vaultBreak, model)
+	end)
+end
+
+local function watchVaults()
+	local CollectionService = game:GetService("CollectionService")
+	CollectionService:GetInstanceAddedSignal(VAULT_TAG):Connect(function(instance: Instance)
+		safe(watchVault, instance)
+	end)
+	for _, instance in CollectionService:GetTagged(VAULT_TAG) do
+		safe(watchVault, instance)
+	end
+end
+
+------------------------------------------------------------------------------
 -- Événements des vitrines (WindowController)
 ------------------------------------------------------------------------------
 
@@ -2288,6 +2461,7 @@ function ShatterController.Start()
 	api.OnRemoved(function(windowId: string)
 		safe(resetCarve, windowId) -- vitre sortie du streaming
 	end)
+	pcall(watchVaults) -- L-796 v3 : casse du coffre de la Fortune Tower (sans CollectionService, faux arbres : rien)
 	RunService.Heartbeat:Connect(function(dt: number)
 		frameTime += (dt - frameTime) * 0.05
 	end)

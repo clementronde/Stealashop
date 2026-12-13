@@ -323,6 +323,26 @@ local Shatter = {
 	-- L-869 (Clément 13/12, VFX-010 ; Features.WindowGlintsHide / …Dev) : Decal de reflets, enfant de chaque pièce de la vitre,
 	-- caché avec elle (WindowService à la casse, ShatterController quand la vitre est creusée).
 	GlintsDecal = "FX_WindowGlints",
+
+	-- L-796 v3 (Clément 13/12 soir, OBJ-019 ; Features.FortuneVaultBreak / …Dev) : la Fortune Vault se casse en entier
+	-- (ShatterController, à l'attribut OpenedAt du coffre). Les morceaux Shard_NN de son WindowFractured (UseDir = true)
+	-- partent vers l'extérieur : vitesse à plat = Dir (repère du coffre) × Spread, vitesse montante = Lift × UpSpeed.
+	-- Valeurs de départ de la ligne de liaison, à régler en Play.
+	Vault = {
+		WaveDelays = { 0, 0.3, 0.55, 0.8 }, -- liaison : départ des temps 1 à 4 (attribut Wave), en s après l'ouverture
+		Spread = 30, -- V0 : studs/s à plat, le long de Dir
+		UpSpeed = 24, -- V0 : studs/s vers le haut pour Lift = 1
+		Gravity = 150, -- V0 : un peu moins que les éclats de verre (196,2), pour une chute lisible
+		SpinMin = 40, -- V0 : bascule vers l'extérieur, degrés par seconde
+		SpinMax = 140, -- V0
+		FadeDelay = 1.5, -- V0 : après le départ de son temps, un morceau s'efface…
+		FadeDuration = 0.8, -- V0 : … en 0,8 s, puis il est détruit (rien ne reste au sol)
+		MaxShards = 40, -- liaison : 40 morceaux au plus (Shard_01 à Shard_40)
+		Dust = 8, -- V0 : bouffées de poussière par temps (FX_Dust, sinon DustTexture)
+		DustLowEnd = 3, -- V0
+		Sound = "Vault_Break", -- liaison : un seul son, au premier temps (Assets/Sounds) ; absent : rien
+		MaxLate = 2, -- V0 : ouverture apprise plus de 2 s après coup (streaming) : pas de casse jouée
+	},
 }
 
 export type Shatter = typeof(Shatter)

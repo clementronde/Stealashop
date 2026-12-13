@@ -3314,6 +3314,14 @@ local Features = {
 	TutorialV4Marks = false,
 	-- L-893 : la même chose dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialV4MarksDev = false,
+	-- L-796 v3 (Clément 13/12 soir, OBJ-019) : la Fortune Vault se casse en entier. Serveur (FortuneTowerService.openVault) :
+	-- le dossier BreaksAway du coffre est caché avec la porte Window. Client (ShatterController, à l'attribut OpenedAt du
+	-- coffre) : les Shard_NN de son WindowFractured (UseDir = true) partent vers l'extérieur selon Dir et Lift, en 4 temps
+	-- (Wave, Config/Shatter.Vault), tombent, se couchent et s'effacent ; BrokenTransparency d'un éclat lu à la place du repli.
+	-- Lu à chaque ouverture et à chaque casse. Éteint en PROD (C2) ; false = comme avant (la porte seule disparaît).
+	FortuneVaultBreak = false,
+	-- L-796 v3 : la même chose dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	FortuneVaultBreakDev = true,
 }
 
 export type Features = typeof(Features)
