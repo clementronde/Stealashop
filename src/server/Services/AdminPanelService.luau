@@ -118,8 +118,20 @@ local function readDay(day: string): { any }
 	return entries
 end
 
+-- Texte coupé à `max` caractères (UTF-8), sans caractère coupé en deux (sinon JSONEncode refuserait toute la réponse) : les
+-- octets d'un caractère incomplet en fin de texte sont retirés.
 local function text(value: any, max: number): string?
-	return if type(value) == "string" then string.sub(value, 1, max) else nil
+	if type(value) ~= "string" then
+		return nil
+	end
+	local ok, stop = pcall(utf8.offset, value, max + 1)
+	local out = if ok and type(stop) == "number" then string.sub(value, 1, stop - 1) else string.sub(value, 1, max)
+	local tries = 0
+	while utf8.len(out) == nil and tries < 4 do
+		out = string.sub(out, 1, -2)
+		tries += 1
+	end
+	return if utf8.len(out) ~= nil then out else ""
 end
 
 local function handleLog(_admin: Player): (any, string?)
@@ -212,7 +224,7 @@ local function handleMail(_admin: Player, a: string?): (any, string?)
 				uid = if type(entry.uid) == "number" then entry.uid else 0,
 				zone = if type(entry.zone) == "number" then entry.zone else 0,
 				kind = text(entry.kind, 8),
-				text = string.sub(entry.text, 1, SETTINGS.MailTextMax),
+				text = text(entry.text, SETTINGS.MailTextMax) or "",
 			})
 		end
 	end

@@ -294,6 +294,18 @@ local Admin = {
 				"SilentFailFixDev",
 				"StealSaveVictimFirst",
 				"StealSaveVictimFirstDev",
+				-- Relecture de sécurité du 14/12 : écriture du profil (réglages), garde anti-triche des remotes, achats et dons
+				-- d'auras, objets donnés (poids, chance des colis de camion).
+				"SettingsFix",
+				"SettingsFixDev",
+				"RemoteGuards",
+				"RemoteGuardsDev",
+				"AurasRemoved",
+				"AurasRemovedDev",
+				"WeightAllBoxes",
+				"WeightAllBoxesDev",
+				"TruckBoxZoneLuck",
+				"TruckBoxZoneLuckDev",
 			} :: { string },
 			Topic = "AdminSwitches_v1",
 			StoreName = "AdminSwitches_v1",

@@ -182,4 +182,19 @@ do
 	check("W38 l'autre serveur le reprend à la relecture", B.live.overrides.ChaseOnTake == false)
 end
 
+-- 10. Relecture de sécurité du 14/12 ---------------------------------------------------------------------------------------
+do
+	local ok = request("RemoteGuards", "off", "all")
+	check("W39 RemoteGuards (garde anti-triche) verrouillé : refusé", ok == false and A.live.overrides.RemoteGuards == nil)
+	ok = request("SettingsFix", "off", "here")
+	check("W40 SettingsFix (écriture du profil) verrouillé : refusé", ok == false and A.live.overrides.SettingsFix == nil)
+	request("ChaseOnTake", "on", "here")
+	A.live.overrides.ChaseOnTake = false -- « /feature ChaseOnTake off » posé entre-temps par un admin
+	request()
+	local p = lastPayload(A)
+	check("W41 /feature changé depuis : la liste ne montre plus la portée du panneau", find(p, "ChaseOnTake").Scope == nil and find(p, "ChaseOnTake").Value == false)
+	advance(86400 + 5)
+	check("W42 fin des 24 h : le /feature posé entre-temps n'est pas effacé", A.live.overrides.ChaseOnTake == false)
+end
+
 results("W")

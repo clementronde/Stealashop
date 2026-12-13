@@ -384,6 +384,10 @@ local function paintMail(data: any)
 		local kind = if type(entry.kind) == "string" then `[{string.upper(entry.kind)}] ` else ""
 		setText(copy, "SenderName", tostring(userId))
 		setText(copy, "When", `{tostring(os.date("%H:%M", stamp))} · zone {tostring(entry.zone)}`)
+		local message = Find.path(copy, "MessageText")
+		if message and (message:IsA("TextLabel") or message:IsA("TextButton")) then
+			(message :: any).RichText = false -- texte d'un joueur : aucune balise interprétée chez l'admin
+		end
 		setText(copy, "MessageText", kind .. tostring(entry.text))
 		nameOf(userId, function(name: string)
 			setText(copy, "SenderName", name)

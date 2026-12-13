@@ -117,8 +117,11 @@ local function expireLater(name: string, nonce: string, seconds: number, who: an
 		local current = applied[name]
 		if current ~= nil and current.Nonce == nonce then
 			applied[name] = nil
-			override(who, name, nil)
-			log(`{name} : surcharge de 24 h finie, retour au défaut`)
+			-- Relecture du 14/12 : un « /feature » posé entre-temps (autre valeur) n'est pas effacé.
+			if LiveFeatures.Source(name) == "Admin" and LiveFeatures.Get(name) == current.Value then
+				override(who, name, nil)
+				log(`{name} : surcharge de 24 h finie, retour au défaut`)
+			end
 		end
 	end)
 end
@@ -338,6 +341,9 @@ function AdminSwitchesService.List(): { any }
 	local out: { any } = {}
 	for _, name in names do
 		local current = applied[name]
+		if current ~= nil and (LiveFeatures.Source(name) ~= "Admin" or LiveFeatures.Get(name) ~= current.Value) then
+			current = nil -- « /feature » changé ou retiré depuis : la portée et la fin du panneau ne valent plus
+		end
 		table.insert(out, {
 			Name = name,
 			Value = LiveFeatures.Get(name) == true,

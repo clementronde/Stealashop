@@ -91,4 +91,14 @@ do
 	check("M15 Studio : aucune lecture de la DataStore, liste vide et note", ok == true and DATASTORE.calls == calls and PAYLOAD_BY[f[3]].Count == 0 and reply[4] == "Studio: mailbox messages are read on the online game only.")
 end
 
+-- 4. Relecture de sécurité du 14/12 : coupe sans caractère cassé (sinon JSONEncode refuse la réponse) -----------------------------
+do
+	DATASTORE.days["Feedback_v1/" .. today] = { Entries = { { t = TIME, uid = 1, zone = 1, text = string.rep("a", 299) .. "éé" } } }
+	advance(40)
+	Panel.Request(owner, "Mail")
+	local p = lastPayload()
+	local cut = p.Entries[1].text
+	check("M16 300 caractères (et pas 300 octets) : « é » gardé entier", utf8.len(cut) == 300 and string.sub(cut, -2) == "é", tostring(#cut))
+end
+
 results("M")

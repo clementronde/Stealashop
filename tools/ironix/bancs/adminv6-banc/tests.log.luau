@@ -124,4 +124,13 @@ do
 	check("L20 attribut de l'admin de la liste : Log ; aucun pour un non-admin", owner:GetAttribute("AdminPanelTabs") == "Log" and guest:GetAttribute("AdminPanelTabs") == nil)
 end
 
+-- 6. Relecture de sécurité du 14/12 : une ligne coupée au milieu d'un caractère (clip à 120 octets) ne casse pas la réponse ----------
+do
+	RECENT = { { t = TIME, by = "Ironix", uid = 296770611, cmd = "Announce", args = "text=\"caf\xC3", ok = true, msg = "m", job = "j", env = "DEV" } }
+	advance(2)
+	local ok = Panel.Request(owner, "Log")
+	local payload = lastPayload()
+	check("L21 octets d'un caractère incomplet retirés", ok == true and payload.Entries[1].args == "text=\"caf" and utf8.len(payload.Entries[1].args) ~= nil, payload.Entries[1].args)
+end
+
 results("L")

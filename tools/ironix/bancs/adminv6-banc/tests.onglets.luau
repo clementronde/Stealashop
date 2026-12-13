@@ -102,6 +102,7 @@ if SOURCES["src/client/Controllers/Admin/PanelV6.luau"] and string.find(SOURCES[
 	check("O19 un bouton par jour proposé, « 14/12 », le jour choisi allumé", #days == 3 and days[1].DayButton.Text == "14/12" and days[1]:GetAttribute("Selected") == true and days[2]:GetAttribute("Selected") == false)
 	local rows = names(section.MailList)
 	check("O20 un message par ligne, catégorie devant le texte", #rows == 2 and rows[2].MessageText.Text == "[BUG] The guard is too fast" and rows[1].SenderName.Text == "102")
+	check("O20b texte d'un joueur : RichText coupé", rows[1].MessageText.RichText == false)
 	check("O21 CountLabel", section.CountLabel.Text == "3 messages · 14/12", section.CountLabel.Text)
 	click(days[2].DayButton)
 	check("O22 appui sur un jour : demande ce jour", QUERIES[#QUERIES].tab == "Mail" and QUERIES[#QUERIES].a == "2026-12-13")
