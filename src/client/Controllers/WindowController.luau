@@ -360,7 +360,7 @@ local function releaseFocus()
 	gui.SizeOffset = look.SizeOffset
 	gui.StudsOffset = look.StudsOffset
 	gui.MaxDistance = look.MaxDistance
-	gui.Adornee = look.Adornee
+	gui.Adornee = look.Adornee :: any -- nil compris (accroche d'origine, que refresh revoit)
 	for _, fade in look.Fades do
 		(fade.Object :: any)[fade.Property] = fade.Value
 	end
