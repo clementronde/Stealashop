@@ -62,6 +62,16 @@
 --        d. case prise (C1) : plus de rond vert ; la case GARDE son image, son nom et son gain sous un voile #05091A à 55 % (Claimed) et
 --           porte une GROSSE COCHE blanche inclinée (−8°) à contour noir (BigCheck, dessinée avec des Frames) ;
 --        e. repères de la barre : la coche d'un repère pris est une coche blanche seule (ClaimedBadge, sans rond ni vert).
+--  13. v11 (13/12, retour de Clément « Claim trop gros et on ne voit pas tout » ; mesures du Play DEV, diagnostic.md partie 1) :
+--        a. DailyPage.DailyClaimButton : même largeur que le CLAIM du Free Gift, CLAIM_W = 40 % de la page (une seule taille de CLAIM),
+--           44 px de haut au moins (UISizeConstraint), toujours ancré par le bas ; DailyPage.Streak.Day1 à Day6 : DayLabel plus haut (0,15 -> 0,2
+--           de la carte, TextScaled, une ligne, 11 à 24 px) ;
+--        b. textes des petites cases du temps de jeu plus grands : RewardName 0,18 de haut (avant 0,151), RewardDesc 0,36 (avant 0,302), icône
+--           0,2 (avant 0,279 : elle cède la place), Timer inchangé ; grande case : nom 0,136, gain 0,205, minuteur 0,148 ; rien n'est coupé
+--           (nom < icône < gain < minuteur, sans chevauchement) ;
+--        c. pastille « ! » (TabAlert) : plus grande (0,74 de la largeur de l'icône d'onglet), au coin HAUT DROIT de TabIcon (6 % sur l'icône,
+--           17 % au-dessus), le « ! » est un vrai texte en police du jeu (AlertLabel visible, GothamBlack, contour rouge sombre) ; la barre et le
+--           point dessinés (Bar, Dot) sont retirés.
 -- Le cadeau (GiftTab, GiftPage) reste fait par ui013_cadeau_groupe.luau : à lancer AVANT celui-ci pour que la pastille de GiftTab
 -- soit aussi redessinée (sinon la relancer après).
 --
@@ -70,6 +80,7 @@
 
 local DRY_RUN = true
 local SHOW_PROGRESS = false
+local CLAIM_W = 0.40 -- v11 : largeur du CLAIM en fraction de la page (même valeur que ui013_cadeau_groupe.luau)
 local JACKPOT_ITEM_ID = "Z5_SoucoupeVolante" -- v9 : choix de Clément (Flying Saucer, Épique, zone 5, « $156M/s » ; Config/Rewards.PlaytimeFixedItem)
 local JACKPOT_RING_HEX = "#A855F7" -- Config/Rarities Epic (anneau du repère de la barre)
 
@@ -146,18 +157,20 @@ end
 -- Texte : fractions de la carte (x ancré au centre). v7 = v3 : petite carte de 86 × 86 (nom y 2,5 ; icône de 24 en y 15 ; gain de 26 de haut en
 -- y 40,5, centré ; minuteur de 14 en y 69,5), grande carte 179 × 176 (nom y 5 ; objet 62 × 77,5 en y 33 ; gain en y 119,5 ; minuteur en y 154).
 local LAYOUT_SMALL = {
-	RewardName = { pos = UDim2.fromScale(0.5, 0.029), size = UDim2.fromScale(0.92, 0.151), anchor = Vector2.new(0.5, 0), max = 24 },
-	Icon = { pos = UDim2.fromScale(0.5, 0.1744), size = UDim2.fromScale(0.279, 0.279), anchor = Vector2.new(0.5, 0) },
-	RewardDesc = { pos = UDim2.fromScale(0.5, 0.471), size = UDim2.fromScale(0.93, 0.302), anchor = Vector2.new(0.5, 0), max = 22, centerY = true },
-	-- v9 (T1) : chiffres nus, centre en y 75 sur 86, boîte 80 × 19
-	Timer = { pos = UDim2.fromScale(0.5, 0.872), size = UDim2.fromScale(0.93, 0.221), anchor = Vector2.new(0.5, 0.5), max = 28 },
+	-- v11 : textes plus hauts (nom 0,19 : 16 px sur 86 ; gain 0,36 : 31 px, 2 lignes de 13) ; l'icône passe à 0,2 de haut (17 px) ;
+	-- bloc de haut en bas : nom 0,015-0,205, icône 0,21-0,41, gain 0,40-0,76, minuteur 0,755-0,975 (le bandeau CLAIM, 0,767-0,953, prend sa place)
+	RewardName = { pos = UDim2.fromScale(0.5, 0.015), size = UDim2.fromScale(0.92, 0.19), anchor = Vector2.new(0.5, 0), max = 24 },
+	Icon = { pos = UDim2.fromScale(0.5, 0.21), size = UDim2.fromScale(0.279, 0.2), anchor = Vector2.new(0.5, 0) },
+	RewardDesc = { pos = UDim2.fromScale(0.5, 0.4), size = UDim2.fromScale(0.93, 0.36), anchor = Vector2.new(0.5, 0), max = 22, centerY = true },
+	-- v9 (T1) : chiffres nus ; v11 : centre en y 0,865, boîte 80 × 19
+	Timer = { pos = UDim2.fromScale(0.5, 0.865), size = UDim2.fromScale(0.93, 0.22), anchor = Vector2.new(0.5, 0.5), max = 28 },
 }
 local LAYOUT_BIG = {
-	RewardName = { pos = UDim2.fromScale(0.5, 0.028), size = UDim2.fromScale(0.92, 0.125), anchor = Vector2.new(0.5, 0), max = 44 },
+	RewardName = { pos = UDim2.fromScale(0.5, 0.017), size = UDim2.fromScale(0.92, 0.136), anchor = Vector2.new(0.5, 0), max = 44 }, -- v11 : plus haut
 	-- v9 : la soucoupe est LARGE (130 × 56,5 sur 179 × 176, en y 44) ; le Diamond était haut (62 × 77,5)
 	Icon = { pos = UDim2.fromScale(0.5, 0.25), size = UDim2.fromScale(0.726, 0.321), anchor = Vector2.new(0.5, 0) },
-	RewardDesc = { pos = UDim2.fromScale(0.5, 0.662), size = UDim2.fromScale(0.92, 0.182), anchor = Vector2.new(0.5, 0), max = 30 },
-	Timer = { pos = UDim2.fromScale(0.5, 0.9375), size = UDim2.fromScale(0.966, 0.148), anchor = Vector2.new(0.5, 0.5), max = 34 }, -- v9 : blanc, 21 px de maquette
+	RewardDesc = { pos = UDim2.fromScale(0.5, 0.631), size = UDim2.fromScale(0.92, 0.205), anchor = Vector2.new(0.5, 0), max = 30 }, -- v11 : 2 lignes de 15 px de maquette
+	Timer = { pos = UDim2.fromScale(0.5, 0.915), size = UDim2.fromScale(0.966, 0.148), anchor = Vector2.new(0.5, 0.5), max = 34 }, -- v9 : blanc, 22 px de maquette
 }
 -- bandeau CLAIM (fractions de ClaimButton = toute la case)
 -- v7 : petit, comme en v3 (74 × 16 sur 86 × 86, en x 6, y 66). La zone de toucher reste toute la case (≥ 44 px).
@@ -633,13 +646,23 @@ print(`[UI-015] v4 : {rounded} contour(s) de texte passés en jointure arrondie.
 -- 6 : pastille « ! » dessinée ---------------------------------------------------------------------------------------
 local RED_TOP, RED_BOTTOM = Color3.fromHex("#FF6A5A"), Color3.fromHex("#D8091C")
 local DARK_RED = Color3.fromHex("#5A0008")
-local function drawBadge(alert)
+local function drawBadge(alert, tab)
 	for _, partName in { "Ring", "Gloss", "Bar", "Dot" } do
-		clearChild(alert, partName)
+		clearChild(alert, partName) -- v11 : Bar et Dot (barre et point dessinés) ne sont plus recréés
 	end
-	local label = alert:FindFirstChild("AlertLabel")
-	if label then
-		label.Visible = false -- le « ! » de police n'est plus affiché
+	-- v11 : plus grande (0,74 de la largeur de TabIcon, carrée) et au coin HAUT DROIT de l'icône : 6 % sur l'icône, 17 % au-dessus
+	local ic = tab:FindFirstChild("TabIcon")
+	if ic and ic:IsA("GuiObject") then
+		local sx, sy, px, py, ax, ay = ic.Size.X, ic.Size.Y, ic.Position.X, ic.Position.Y, ic.AnchorPoint.X, ic.AnchorPoint.Y
+		local left = UDim.new(px.Scale - ax * sx.Scale, px.Offset - ax * sx.Offset)
+		local top = UDim.new(py.Scale - ay * sy.Scale, py.Offset - ay * sy.Offset)
+		alert.AnchorPoint = Vector2.new(0, 0)
+		alert.Position = UDim2.new(left.Scale + sx.Scale * 0.94, left.Offset + sx.Offset * 0.94, top.Scale - sy.Scale * 0.17, top.Offset - sy.Offset * 0.17)
+		alert.Size = UDim2.new(sx.Scale * 0.74, sx.Offset * 0.74, sx.Scale * 0.74, sx.Offset * 0.74)
+		local aspect = alert:FindFirstChildOfClass("UIAspectRatioConstraint") or Instance.new("UIAspectRatioConstraint")
+		aspect.AspectRatio = 1
+		aspect.DominantAxis = Enum.DominantAxis.Width
+		aspect.Parent = alert
 	end
 	local grad = alert:FindFirstChildOfClass("UIGradient")
 	if grad then
@@ -655,43 +678,89 @@ local function drawBadge(alert)
 	})
 	make("UICorner", "Corner", ring, { CornerRadius = UDim.new(0.5, 0) })
 	make("UIStroke", "Stroke", ring, { Color = Color3.new(1, 1, 1), Transparency = 0.15, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+	-- reflet petit, à gauche : il ne passe pas sur le « ! »
 	local gloss = make("Frame", "Gloss", alert, {
-		Position = UDim2.fromScale(0.16, 0.1),
-		Size = UDim2.fromScale(0.42, 0.2),
+		Position = UDim2.fromScale(0.12, 0.12),
+		Size = UDim2.fromScale(0.3, 0.14),
 		BackgroundColor3 = Color3.new(1, 1, 1),
-		BackgroundTransparency = 0.6,
+		BackgroundTransparency = 0.55,
 		BorderSizePixel = 0,
 		ZIndex = 4,
 	})
 	make("UICorner", "Corner", gloss, { CornerRadius = UDim.new(0.5, 0) })
-	local bar = make("Frame", "Bar", alert, {
-		Position = UDim2.fromScale(0.4, 0.17),
-		Size = UDim2.fromScale(0.2, 0.4),
-		BackgroundColor3 = Color3.new(1, 1, 1),
-		BorderSizePixel = 0,
-		ZIndex = 5,
-	})
-	make("UICorner", "Corner", bar, { CornerRadius = UDim.new(0.5, 0) })
-	make("UIStroke", "Stroke", bar, { Color = DARK_RED, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
-	local dot = make("Frame", "Dot", alert, {
-		Position = UDim2.fromScale(0.395, 0.66),
-		Size = UDim2.fromScale(0.21, 0.21),
-		BackgroundColor3 = Color3.new(1, 1, 1),
-		BorderSizePixel = 0,
-		ZIndex = 5,
-	})
-	make("UICorner", "Corner", dot, { CornerRadius = UDim.new(0.5, 0) })
-	make("UIStroke", "Stroke", dot, { Color = DARK_RED, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+	-- le « ! » est un vrai texte en police du jeu (Montserrat Black = GothamBlack), contour rouge sombre
+	local label = alert:FindFirstChild("AlertLabel")
+	if not label then
+		label = make("TextLabel", "AlertLabel", alert, { BackgroundTransparency = 1, Text = "!" })
+	end
+	if label:IsA("TextLabel") then
+		label.Visible = true
+		label.Text = "!"
+		label.Font = Enum.Font.GothamBlack
+		label.TextColor3 = Color3.new(1, 1, 1)
+		label.BackgroundTransparency = 1
+		label.AnchorPoint = Vector2.new(0.5, 0.5)
+		label.Position = UDim2.fromScale(0.5, 0.52)
+		label.Size = UDim2.fromScale(0.8, 0.8)
+		label.ZIndex = 6
+		label.TextScaled = true
+		label.TextWrapped = false -- TextScaled remet TextWrapped à true : l'ordre compte
+		local c = label:FindFirstChildOfClass("UITextSizeConstraint") or Instance.new("UITextSizeConstraint")
+		c.MinTextSize = MIN_TEXT
+		c.MaxTextSize = 40
+		c.Parent = label
+		local st = label:FindFirstChildOfClass("UIStroke") or Instance.new("UIStroke")
+		st.Color = DARK_RED
+		st.StrokeSizingMode = Enum.StrokeSizingMode.ScaledSize
+		st.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+		st.Thickness = 0.1
+		st.LineJoinMode = Enum.LineJoinMode.Round
+		st.Parent = label
+	end
 end
 local badges = 0
 for _, tab in tabs:GetChildren() do
 	local alert = tab:FindFirstChild("TabAlert")
 	if alert then
-		drawBadge(alert)
+		drawBadge(alert, tab)
 		badges += 1
 	end
 end
 
--- v7 : les blocs v6 (onglets de 50 px, anneau doré sur Selected, croix de 44 px, DailyClaimButton de 47 px) sont retirés : la v3 reste telle quelle.
+-- v11 : DailyPage (retour de Clément : CLAIM trop gros, textes trop petits). Seuls DailyClaimButton et DayLabel changent ; tous les noms restent.
+local daily = window:FindFirstChild("DailyPage")
+if daily then
+	local streak = daily:FindFirstChild("Streak")
+	local dayFixed = 0
+	for i = 1, 6 do
+		local day = streak and streak:FindFirstChild("Day" .. i)
+		local dl = day and day:FindFirstChild("DayLabel")
+		if dl and dl:IsA("TextLabel") then
+			dl.AnchorPoint = Vector2.new(0.5, 0.5)
+			dl.Position = UDim2.fromScale(0.5, 0.115)
+			dl.Size = UDim2.fromScale(0.9, 0.2) -- avant 0,15 (12 px) : 16 px sur téléphone
+			constrainText(dl, 24)
+			dl.TextWrapped = false -- une seule ligne (« DAY 3 ») ; après TextScaled, qui remet TextWrapped à true
+			dayFixed += 1
+		end
+	end
+	local dc = daily:FindFirstChild("DailyClaimButton")
+	if dc and dc:IsA("GuiObject") then
+		local aspect = dc:FindFirstChildOfClass("UIAspectRatioConstraint")
+		if aspect then
+			aspect:Destroy() -- la taille vient de CLAIM_W et de la hauteur mini ci-dessous
+		end
+		local yScale = dc.Size.Y.Scale
+		if yScale <= 0 then
+			yScale = 47 / 251.6
+		end
+		dc.Size = UDim2.new(CLAIM_W, 0, yScale, dc.Size.Y.Offset) -- une seule taille de CLAIM : 40 % de la page, comme le Free Gift
+		local minC = dc:FindFirstChildOfClass("UISizeConstraint") or Instance.new("UISizeConstraint")
+		minC.Name = "MinHeight"
+		minC.MinSize = Vector2.new(0, 44)
+		minC.Parent = dc
+	end
+	print(`[UI-015] v11 : DailyClaimButton {if dc then `{CLAIM_W * 100} % de la page` else "ABSENT"} ; {dayFixed} DayLabel agrandi(s).`)
+end
 
 print(`[UI-015] v9 fait (variante A) : 7 cases colorées, CLAIM petit, case prise = voile + grosse coche blanche, temps jaunes sans fond, 7 repères à icône (coche blanche seule), Progress {if SHOW_PROGRESS then "visible" else "créé et caché"}, {badges} pastille(s) « ! » redessinée(s).`)

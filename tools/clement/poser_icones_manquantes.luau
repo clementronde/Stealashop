@@ -53,6 +53,7 @@ local DECALS = { -- ID des Decals publiés au nom du groupe (écrits par publier
 	UI_HowTo_Like = 0, -- 13/12 : dessins de la page du cadeau (UI-015 v10), lus par ui013_cadeau_groupe.luau
 	UI_HowTo_Favorite = 0,
 	UI_HowTo_JoinGroup = 0,
+	UI_Icon_Gift = 0, -- 13/12 : icône du cadeau, onglet Free Gift et bouton CLAIM (lue par ui013_cadeau_groupe.luau)
 	UI_Icon_Event_Speed = 0, -- 13/12 : pastilles d'événements (L-866), champ Icon de Config/AdminAbuse et de LiveEvents.Pills
 	UI_Icon_Event_WeakGlass = 0,
 	UI_Icon_Event_Trucks = 0,
@@ -66,7 +67,7 @@ local ORDRE = {
 	"OBJ3D_Z5_SoucoupeVolante", "OBJ3D_Z3_RenneDore",
 	"UI_Icon_GP_x2Cash", "UI_Icon_DP_Cash_1", "UI_Icon_DP_Cash_2", "UI_Icon_DP_Cash_3", "UI_Icon_DP_Cash_4",
 	"UI_Icon_DP_Cash_5", "UI_Icon_DP_Cash_6", "UI_HowTo_Like", "UI_HowTo_Favorite", "UI_HowTo_JoinGroup",
-	"UI_Icon_Event_Speed", "UI_Icon_Event_WeakGlass", "UI_Icon_Event_Trucks", "UI_Icon_Event_ItemRain",
+	"UI_Icon_Gift", "UI_Icon_Event_Speed", "UI_Icon_Event_WeakGlass", "UI_Icon_Event_Trucks", "UI_Icon_Event_ItemRain",
 }
 local TUILES = { ICON_SKILL_BoxLuck = "BoxLuck", ICON_SKILL_OfflineTime = "OfflineTime" }
 local PASTILLES = { -- où le code lit chaque image (champ Icon ; il remplace le Glyph, l'émoji d'attente)

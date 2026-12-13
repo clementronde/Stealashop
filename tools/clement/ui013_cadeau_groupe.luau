@@ -3,6 +3,17 @@
 -- communauté pour obtenir un cadeau »). À lancer en Edit par l'exécutant Studio, dans le LAB (ou le DEV), jamais le TEST.
 -- NON LANCÉ à l'écriture de ce fichier.
 --
+-- v11 (13/12, retour de Clément « Claim trop gros et on ne voit pas tout », mesures du Play DEV du 13/12, diagnostic.md partie 1) :
+--   a. ClaimButton (et ClaimedPill) : 40 % de la largeur de la page (CLAIM_W), centré, au lieu de 65 % ; une vraie marge au-dessus (12) et
+--      en dessous (9) ; DailyClaimButton (ui015) prend la même largeur : une seule taille de CLAIM. Hauteur 47 de maquette (44 px réels mini).
+--   b. LIKE / FAVORITE / JOIN : la zone de texte du bouton (Label, LabelShadow) prend 90 % de sa largeur (avant 29 à 32 %, d'où TextFits
+--      = false et « FAVORITE » sur 32 × 20) ; TextScaled posé avant TextWrapped = false : une ligne, sans débordement.
+--   c. Cartes un peu plus courtes (180 au lieu de 186, en y 3,5) pour laisser la marge au CLAIM ; Title sous l'élément en y 95, 30 de haut,
+--      sur 2 lignes permises (TextScaled + TextWrapped, 11 à 13 px) : « Favorite the game » ne passe plus sous le bouton.
+--   d. HowToShot et GiftIcon CENTRÉS en largeur (AnchorPoint 0,5 ; Position X 0,5) : l'UIAspectRatioConstraint les rétrécissait vers la
+--      gauche. Aucun changement de taille ni de hauteur.
+--   e. Icône du cadeau : UI_Icon_Gift (PNG 512 de StealAShop-Art/Icons/Manquantes_2026-12-13, ajouté à publier_icones_manquantes.ps1
+--      et poser_icones_manquantes.luau) ; l'onglet et le CLAIM la lisent dès que le Decal est posé dans Assets/Icons.
 -- v10 (13/12, validée par Clément le 13/12, SANS flèches ; référence de Clément : free_reward_like_favori_groupe_reference_13-12.webp, un
 -- autre jeu, seulement pour l'idée ; maquette Figma section « v10 (13/12) ») : le cadre HowToShot de chaque carte devient la
 -- REPRODUCTION PROPRE de l'élément Roblox à toucher, et occupe tout le haut de la carte (96 × 96 en x 2, y 3, image carrée Fit, sans fond) :
@@ -85,6 +96,7 @@
 
 local DRY_RUN = true
 local STYLED = true
+local CLAIM_W = 0.40 -- v11 : largeur du CLAIM en fraction de la page (ui015 : DailyClaimButton, même valeur)
 
 local DEV_PLACE_ID = 131580149465482
 local LAB_PLACE_ID = 97573431489081
@@ -329,10 +341,12 @@ giftTitle.Visible = false -- v8 : à gauche seulement l'objet et son gain
 -- Le gros objet : v9 = Golden Reindeer (Z3_RenneDore, choix de Clément), sans contour : Decal OBJ3D_Z3_RenneDore s'il est publié dans
 -- Assets/Icons (Captures/2026-12-13_UI015_v9/objets_3d/), sinon ICON_Z3_RenneDore ; en jeu le code peut y montrer le vrai modèle qui tourne
 -- (ViewportFrame). L'objet est HAUT : cadre 100 × 134 (maquette) en x 26, y 4 ; nom en y 142 (une ligne), gain en y 166.
-image("GiftIcon", page, 26 * K, 4 * K, 100 * K, 134 * K, decalImage("OBJ3D_Z3_RenneDore", true) or decalImage("ICON_Z3_RenneDore") or "", nil, nil, 100 / 134)
-text("RewardLabel", page, "GOLDEN REINDEER", 2 * K, 142 * K, 148 * K, 18 * K, { max = 30, stroke = 0.12 })
+local giftIcon = image("GiftIcon", page, 30 * K, 2 * K, 92.5 * K, 124 * K, decalImage("OBJ3D_Z3_RenneDore", true) or decalImage("ICON_Z3_RenneDore") or "", nil, nil, 100 / 134)
+giftIcon.AnchorPoint = Vector2.new(0.5, 0) -- v11 : centré dans la colonne de gauche (x 76), l'aspect ne le colle plus à gauche
+giftIcon.Position = UDim2.fromScale(76 * K / PAGE_W, 2 * K / PAGE_H)
+text("RewardLabel", page, "GOLDEN REINDEER", 2 * K, 129 * K, 148 * K, 18 * K, { max = 30, stroke = 0.12 })
 -- v9 : le gain par seconde de l'objet, écrit par le code (valeur donnée par Clément : « $68.8K/s » pour le Golden Reindeer)
-text("RewardIncome", page, "$68.8K/s", 2 * K, 166 * K, 148 * K, 24 * K, { max = 44, stroke = 0.12, color = Color3.fromRGB(255, 217, 28) })
+text("RewardIncome", page, "$68.8K/s", 2 * K, 150 * K, 148 * K, 24 * K, { max = 44, stroke = 0.12, color = Color3.fromRGB(255, 217, 28) })
 local rarityLabel = text("RarityLabel", page, "RARE", 2 * K, 156 * K, 148 * K, 18 * K, { max = 36, stroke = 0.12, color = RARE_COLOR })
 rarityLabel.Visible = false -- v8 : retiré de l'écran (nom gardé)
 local rewardNote = text("RewardNote", page, "ONE TIME ONLY", 2 * K, 178 * K, 148 * K, 14.4 * K, { max = 28, stroke = 0.12, color = Color3.fromRGB(255, 217, 28) })
@@ -348,7 +362,7 @@ end
 local function cardCheck(c, cw, ch)
 	-- v8 : coche de 24 (maquette) au coin haut droit de la carte, un peu en dehors (x 80, y -9 sur une carte de 100 : la carte JOIN est la
 -- dernière à droite, la coche doit rester dans la fenêtre)
-	local chk = box("Check", c, (cw - 20) * K, -9 * K, 24 * K, 24 * K, Color3.fromRGB(72, 255, 20), cw * K, ch * K)
+	local chk = box("Check", c, (cw - 20) * K, -4.5 * K, 24 * K, 24 * K, Color3.fromRGB(72, 255, 20), cw * K, ch * K)
 	chk.ZIndex = 8
 	chk.Visible = false
 	style(chk, { corner = 0.5, stroke = 0.06 })
@@ -367,6 +381,12 @@ local function cardButton(c, name, chars, x, y, w, cw, ch, src)
 		if d:IsA("TextLabel") or d:IsA("TextButton") then
 			d.TextScaled = true
 			d.TextWrapped = false -- TextScaled remet TextWrapped à true : l'ordre compte
+			if d.Name == "Label" or d.Name == "LabelShadow" then
+				-- v11 : zone de texte large (le bouton validé la réserve à l'icône : 29 à 32 % de la largeur), centrée ; le contour reste
+				d.AnchorPoint = Vector2.new(0.5, d.AnchorPoint.Y)
+				d.Position = UDim2.new(0.5, 0, d.Position.Y.Scale, d.Position.Y.Offset)
+				d.Size = UDim2.new(0.9, 0, math.max(d.Size.Y.Scale, 0.5), 0)
+			end
 		end
 	end
 	return b
@@ -374,23 +394,22 @@ end
 
 -- v7 : trois cartes ÉGALES de 100 × 186 (x 158, 266, 374 ; y 8). Même contenu : Title (2 lignes, 12 px de maquette), HowToShot
 -- (88 × 88 en x 6, y 36), bouton de 88 × 47 en x 6, y 130.
-local CW, CH = 100, 186
+local CW, CH = 100, 180 -- v11 : 180 (avant 186), cartes en y 3,5
 local function howToShot(c, decalName)
 	-- v10 : la reproduction de l'élément Roblox (PNG 512 × 512 transparent, un Decal d'Assets/Icons), 96 × 96 en x 2, y 3 ; plus de fond
 	-- sombre, de ComingSoon ni de flèche.
-	local shot = image("HowToShot", c, 2 * K, 3 * K, 96 * K, 96 * K, decalImage(decalName, true) or "", CW * K, CH * K)
+	local shot = image("HowToShot", c, 2 * K, 1 * K, 96 * K, 96 * K, decalImage(decalName, true) or "", CW * K, CH * K)
+	shot.AnchorPoint = Vector2.new(0.5, 0) -- v11 : centrée en largeur (l'UIAspectRatioConstraint la collait à gauche)
+	shot.Position = UDim2.fromScale(0.5, 1 * K / (CH * K))
 	shot.ScaleType = Enum.ScaleType.Fit
 	shot.ZIndex = 4
 	return shot
 end
--- Libellé SOUS l'élément (y 99, 30 de haut ; le bouton commence en y 130).
+-- Libellé SOUS l'élément (v11 : y 95, 30 de haut ; le bouton commence en y 127).
 local function equalCard(name, x, topColor, bottomColor, titleChars, decalName)
-	local c = card(name, x, 8, CW, CH, topColor, bottomColor)
-	local title = text("Title", c, titleChars, 4 * K, 99 * K, 92 * K, 30 * K, { max = 24, stroke = 0.11, z = 6 }, CW * K, CH * K)
-	if title then
-		title.TextScaled = true
-		title.TextWrapped = false -- 13/12 : une seule ligne (après TextScaled)
-	end
+	local c = card(name, x, 3.5, CW, CH, topColor, bottomColor)
+	-- v11 : Title en y 95, 30 de haut, 2 lignes permises (TextScaled + TextWrapped, 11 à 13 px) : plus de ligne cachée sous le bouton
+	text("Title", c, titleChars, 4 * K, 95 * K, 92 * K, 30 * K, { max = 13, stroke = 0.11, z = 6 }, CW * K, CH * K)
 	howToShot(c, decalName)
 	return c
 end
@@ -403,15 +422,15 @@ end
 -- Invitation facultative 1 : LIKE (un like ne se vérifie pas)
 local like = equalCard("LikeCard", 158, Color3.fromRGB(77, 163, 255), Color3.fromRGB(26, 68, 194), "Like the game", "UI_HowTo_Like")
 hiddenIcon(like, "LikeIcon") -- pouce levé : image à poser (pas de Decal au dépôt)
-cardButton(like, "LikeButton", "LIKE", 6, 130, 88, CW, CH)
-cardStatus(like, "LikedLabel", "LIKED!", 6, 142, 88, 24, CW, CH)
+cardButton(like, "LikeButton", "LIKE", 6, 127, 88, CW, CH)
+cardStatus(like, "LikedLabel", "LIKED!", 6, 138.5, 88, 24, CW, CH)
 cardCheck(like, CW, CH)
 
 -- Invitation facultative 2 : FAVORITE THE GAME (L-845 dit si Roblox permet de vérifier ou de récompenser un favori)
 local favorite = equalCard("FavoriteCard", 266, Color3.fromRGB(255, 182, 46), Color3.fromRGB(224, 101, 10), "Favorite the game", "UI_HowTo_Favorite")
 hiddenIcon(favorite, "FavoriteIcon") -- étoile : image à poser (pas de Decal au dépôt)
-cardButton(favorite, "FavoriteButton", "FAVORITE", 6, 130, 88, CW, CH)
-cardStatus(favorite, "FavoritedLabel", "FAVORITED!", 6, 142, 88, 24, CW, CH)
+cardButton(favorite, "FavoriteButton", "FAVORITE", 6, 127, 88, CW, CH)
+cardStatus(favorite, "FavoritedLabel", "FAVORITED!", 6, 138.5, 88, 24, CW, CH)
 cardCheck(favorite, CW, CH)
 
 -- Étape qui débloque le cadeau : JOIN (membre du groupe), en DERNIER à droite (v8 : ordre LIKE, FAVORITE, JOIN)
@@ -419,8 +438,8 @@ local group = equalCard("GroupCard", 374, Color3.fromRGB(213, 139, 242), Color3.
 local groupName = text("GroupName", group, "ROUNDSTONE STUDIO", 4 * K, 100 * K, 92 * K, 16 * K, { max = 30, stroke = 0.1, z = 6 }, CW * K, CH * K)
 groupName.Visible = false -- v7 : le nom du groupe est dans la capture ; le code peut l'écrire, il reste caché
 hiddenIcon(group, "GroupIcon", decalImage("UI_Icon_Invite") or "")
-cardButton(group, "JoinButton", "JOIN", 6, 130, 88, CW, CH, greenSrc)
-cardStatus(group, "JoinedLabel", "JOINED!", 6, 142, 88, 24, CW, CH)
+cardButton(group, "JoinButton", "JOIN", 6, 127, 88, CW, CH, greenSrc)
+cardStatus(group, "JoinedLabel", "JOINED!", 6, 138.5, 88, 24, CW, CH)
 cardCheck(group, CW, CH)
 
 -- Pas de pastilles « 1 » et « 2 » (Clément, 12/12 : « revoit les numéros ») : l'ordre se lit de gauche à droite.
@@ -428,7 +447,10 @@ cardCheck(group, CW, CH)
 -- Pied : indice, bouton CLAIM (clone du vert) et pastille CLAIMED
 local claimHint = text("ClaimHint", page, "JOIN THE GROUP TO CLAIM!", 2 * K, 203 * K, 148 * K, 32 * K, { max = 30, stroke = 0.11, color = Color3.fromRGB(255, 217, 28) })
 claimHint.Visible = false -- v8 : plus d'indice écrit ; le CLAIM grisé / allumé et la coche de JOIN suffisent
-local claim = cloneButton(greenSrc, "ClaimButton", page, "CLAIM", "UI_Icon_Gift", 158 * K, 200 * K, 316 * K, 47 * K)
+-- v11 : CLAIM_W de la largeur de la page, centré, en y 195,5 (cartes jusqu'à 183,5 : 12 d'air au-dessus, 9 en dessous)
+local CLAIM_WPX = CLAIM_W * PAGE_W / K -- largeur en cotes de maquette (193,2)
+local CLAIM_X = (PAGE_W / K - CLAIM_WPX) / 2
+local claim = cloneButton(greenSrc, "ClaimButton", page, "CLAIM", "UI_Icon_Gift", CLAIM_X * K, 195.5 * K, CLAIM_WPX * K, 47 * K)
 claim.ZIndex = 3
 local shade = make("Frame", "DisabledShade", claim, {
 	Size = UDim2.fromScale(1, 1),
@@ -441,10 +463,10 @@ local shade = make("Frame", "DisabledShade", claim, {
 if STYLED then
 	make("UICorner", "UICorner", shade, { CornerRadius = UDim.new(0.055, 0) })
 end
-local claimed = box("ClaimedPill", page, 158 * K, 200 * K, 316 * K, 47 * K, Color3.fromRGB(110, 114, 124))
+local claimed = box("ClaimedPill", page, CLAIM_X * K, 195.5 * K, CLAIM_WPX * K, 47 * K, Color3.fromRGB(110, 114, 124))
 claimed.Visible = false
 claimed.ZIndex = 3
 style(claimed, { corner = 0.055, stroke = 0.05 })
-text("ClaimedLabel", claimed, "CLAIMED", 0, 0, 316 * K, 47 * K, { max = 40, stroke = 0.1, z = 6 }, 316 * K, 47 * K)
+text("ClaimedLabel", claimed, "CLAIMED", 0, 0, CLAIM_WPX * K, 47 * K, { max = 40, stroke = 0.1, z = 6 }, CLAIM_WPX * K, 47 * K)
 
 print(`[UI-013] GiftTab et GiftPage créés dans {SCREEN} ({if STYLED then "habillés" else "gris"}) : v8, objet et gain à gauche, trois cartes égales LIKE / FAVORITE / JOIN avec l'élément Roblox dans HowToShot (v10, sans flèche), Golden Reindeer (v9).`)
