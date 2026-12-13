@@ -254,6 +254,85 @@ local Admin = {
 			Inexact = "Speed too big for an exact gift.",
 		},
 	},
+	-- L-892 point 7 / L-857 (Clément 13/12 ; panneau Admin v6, étude agents/fix-1412/etude-admin-v6-rapport.md) : onglets de
+	-- lecture et d'action du panneau, par le remote AdminPanel (tab, a, b, c) et la réponse AdminPanelData (tab, json) ; serveur :
+	-- AdminPanelService (admin de UserIds revérifié à chaque appel, interrupteur de l'onglet, débit). Valeurs V0.
+	PanelV6 = {
+		-- Attribut posé par le serveur sur chaque admin de UserIds : onglets v6 permis, séparés par des virgules (« Log,Mail »).
+		TabsAttribute = "AdminPanelTabs",
+		-- Un appel au plus toutes les QueryGap s par admin (en plus du débit du remote).
+		QueryGap = 1,
+		-- LOG : lignes gardées en mémoire sur ce serveur (toutes les commandes du panneau, interrupteur AdminLogTab allumé), lignes
+		-- envoyées au plus, jours relus dans le journal durable AdminLog_v1 (PROD réelle seulement : il n'est écrit qu'en PROD), et
+		-- durée de la copie d'une clé de jour lue (s).
+		RecentMax = 100,
+		LogMax = 100,
+		LogDays = 2,
+		LogCacheSeconds = 30,
+		-- MAIL : jours proposés (aujourd'hui et les MailDays − 1 d'avant, jours UTC comme les clés de Feedback_v1), messages envoyés
+		-- au plus (les plus récents), caractères gardés par message, durée de la copie d'une clé de jour lue (s).
+		MailDays = 7,
+		MailMax = 50,
+		MailTextMax = 300,
+		MailCacheSeconds = 30,
+		-- SWITCHES (AdminSwitchesService ; règle acceptée par Clément le 13/12 : noms de Config/LiveFeatures.Hot seulement, 24 h) :
+		-- surcharge d'admin de LiveFeatures sur ce serveur ou sur tous, retirée au bout de Hours h. Allowed (relecture profonde du
+		-- 14/12, V0 à faire valider par Cantin) : les SEULS interrupteurs pilotables depuis le panneau, en littéraux, pris dans Hot :
+		-- vigiles et poursuite, discrétion côté client, sons, décor des ouvertures et de l'UI. Jamais l'argent, les objets, les
+		-- sauvegardes, les achats, la première minute ou le tuto, le PvP. Tout autre nom de Hot (et tout nom ajouté plus tard à Hot)
+		-- est verrouillé : Creator Hub ou « /feature » seulement (décision C2).
+		-- Tous les serveurs : MessagingService (Topic) et MemoryStore (SortedMap StoreName, une clé
+		-- KeyPrefix .. nom, expiration fin + StoreMargin s, StoreRange clés relues toutes les PollSeconds s) ; ClockSkew = écart
+		-- d'horloge toléré (s) entre deux serveurs.
+		Switches = {
+			Hours = 24,
+			Allowed = {
+				"GuardScale", "GuardScaleDev", "GuardDayPatrol", "GuardDayPatrolDev", "GuardAlert", "GuardAlertDev", "GuardFlashlight",
+				"GuardFlashlightDev", "GuardLightCone", "GuardLightConeDev", "GuardPatrolSmooth", "GuardPatrolSmoothDev", "GuardNavV2",
+				"GuardNavV2Dev", "NightRoutes", "NightRoutesDev", "GuardInspect", "GuardInspectDev", "GuardConeMatch", "GuardConeMatchDev",
+				"GuardConeEdgeFix", "GuardConeEdgeFixDev", "GuardNoticeTrot", "GuardNoticeTrotDev", "GuardNoticeTrot2x",
+				"GuardNoticeTrot2xDev", "GuardConeInstantRed", "GuardConeInstantRedDev", "GuardStateReadable", "GuardStateReadableDev",
+				"SeenEdgeSignal", "SeenEdgeSignalDev", "GuardLostSearch", "GuardLostSearchDev", "GuardReturnSmooth", "GuardReturnSmoothDev",
+				"GuardReturnThroughShutter", "GuardReturnThroughShutterDev", "GuardSignsV2", "GuardSignsV2Dev", "GuardRunUnstick",
+				"GuardRunUnstickDev", "GuardStoreExitStop", "GuardStoreExitStopDev", "ChaseCloseFactor", "ChaseCloseFactorDev",
+				"ChaseIntercept", "ChaseInterceptDev", "ChaseCloseIntercept", "ChaseCloseInterceptDev", "ChaseFaceThief",
+				"ChaseFaceThiefDev", "ChaseCloseSmooth", "ChaseCloseSmoothDev", "ChaseResumeCalm", "ChaseResumeCalmDev", "ChaseOnTake",
+				"ChaseOnTakeDev", "ChaseOnStoreExit", "ChaseOnStoreExitDev", "ChaseToSafeLine", "ChaseToSafeLineDev", "StealthLightOnCarry",
+				"StealthLightOnCarryDev", "StealthZoneDim", "StealthZoneDimDev", "ChaseMusicOnSpotted", "ChaseMusicOnSpottedDev",
+				"SoundPass", "SoundPassDev", "TreadmillSoundCalm", "TreadmillSoundCalmDev", "TreadmillGainSoundOff",
+				"TreadmillGainSoundOffDev", "ClientMarkerSounds", "ClientMarkerSoundsDev", "VanBillboardDistance", "VanBillboardDistanceDev",
+				"CarryWeightLabel", "CarryWeightLabelDev", "UnboxItemRoll", "UnboxItemRollDev", "UnboxRollOdds", "UnboxRollOddsDev",
+				"UnboxOddsCountUp", "UnboxOddsCountUpDev", "UnboxSmokeClear", "UnboxSmokeClearDev", "UnboxRevealGrow", "UnboxRevealGrowDev",
+				"UnboxHideOthers", "UnboxHideOthersDev", "UnboxHideShelves", "UnboxHideShelvesDev", "UnboxCamera", "UnboxCameraDev",
+				"UnboxCinemaV2", "UnboxCinemaV2Dev", "TreadmillPopsScatter", "TreadmillPopsScatterDev", "ShopTabHitFix", "ShopTabHitFixDev",
+				"LockpickSkin", "LockpickSkinDev", "HeistNoTimer", "HeistNoTimerDev", "IndexMutations",
+			} :: { string },
+			Topic = "AdminSwitches_v1",
+			StoreName = "AdminSwitches_v1",
+			KeyPrefix = "Switch_",
+			StoreMargin = 120,
+			StoreRange = 200,
+			PollSeconds = 60,
+			ClockSkew = 60,
+			Messages = {
+				NotHot = "%s is not a live switch (Config/LiveFeatures.Hot).",
+				Locked = "%s is not allowed from the panel (Creator Hub only).",
+				BadAction = "Use on, off or reset.",
+				BadScope = "Pick THIS SERVER or ALL SERVERS.",
+				Here = "%s %s on THIS server (24 h).",
+				All = "%s %s sent to ALL servers (24 h).",
+				AllFailed = "%s %s on this server only: other servers not reached.",
+				Refused = "Switch not changed.",
+			},
+		},
+		Messages = {
+			Off = "This admin tab is off.",
+			Wait = "Too fast, wait a second.",
+			Unknown = "Unknown admin tab.",
+			BadDay = "Pick one of the last 7 days.",
+			MailStudio = "Studio: mailbox messages are read on the online game only.",
+		},
+	},
 	Commands = Commands,
 	ById = ById,
 }

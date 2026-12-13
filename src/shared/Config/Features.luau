@@ -3314,6 +3314,39 @@ local Features = {
 	TutorialV4Marks = false,
 	-- L-893 : la même chose dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialV4MarksDev = false,
+	-- L-880 point 2 / L-892 point 2 (Clément 13/12) : boutons THIS SERVER / ALL SERVERS des onglets ABUSE et THEMES posés dans la
+	-- ligne vide ScopeRow de la maquette (copies des boutons de l'onglet ANNOUNCE ; sans eux, repli gris dans ScopeRow), au lieu
+	-- d'une ligne grise ajoutée en bas de la section. Lu par Admin/PanelV5.Scope à chaque ouverture du panneau (panneau v5 allumé).
+	-- Éteint en PROD (décision C2) ; false = comme avant (ligne grise en bas).
+	AdminScopeRows = false,
+	-- L-892 point 2 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AdminScopeRowsDev = true,
+	-- L-892 point 7 / L-857, onglet 9 (Clément 13/12) : onglet LOG du panneau Admin (historique des actions admin : qui, quoi,
+	-- quand, sur quel serveur). AdminService garde en mémoire les commandes de ce serveur ; AdminPanelService les envoie, avec en
+	-- PROD réelle les clés de jour du journal durable AdminLog_v1 (lecture seule). Lu à chaque commande et à chaque demande ;
+	-- panneau v5 allumé. Éteint en PROD (décision C2) ; false = comme avant (aucun onglet LOG, rien gardé en mémoire).
+	AdminLogTab = false,
+	-- L-857 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AdminLogTabDev = true,
+	-- L-892 point 7 / L-857, onglet 6 (Clément 13/12) : onglet MAIL du panneau Admin (messages des boîtes aux lettres, DataStore
+	-- Feedback_v1, un jour UTC à la fois, lecture seule ; jamais en Studio). AdminPanelService, lu à chaque demande ; panneau v5
+	-- allumé. Éteint en PROD (décision C2) ; false = comme avant (aucun onglet MAIL ; « /feedback » reste).
+	AdminMailTab = false,
+	-- L-857 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AdminMailTabDev = true,
+	-- L-892 point 7 / L-857, onglet 5 (Clément 13/12) : préréglages de l'onglet ABUSE du panneau Admin (Config/AdminAbuse.BoostPresets :
+	-- WEEKEND, CLOVERFALL, SPEED HOUR). Un appui remplit les lignes ; LAUNCH EVENT les lance comme à la main (aucune commande neuve).
+	-- Lu par Admin/PanelV6 à chaque ouverture du panneau (panneau v5 allumé). Éteint en PROD (décision C2) ; false = comme avant.
+	AdminAbusePresets = false,
+	-- L-857 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AdminAbusePresetsDev = true,
+	-- L-892 point 7 / L-857, onglet 4 (Clément 13/12 ; règle acceptée : noms de Config/LiveFeatures.Hot seulement, 24 h) : onglet
+	-- SWITCHES du panneau Admin, interrupteurs en direct sur ce serveur ou sur tous (AdminSwitchesService : surcharge d'admin de
+	-- LiveFeatures, MessagingService et MemoryStore, retirée au bout de 24 h ; Config/Admin.PanelV6.Switches). Lu à chaque demande ;
+	-- au démarrage du serveur pour l'abonnement. Éteint en PROD (décision C2) ; false = comme avant (« /feature » seul, ce serveur).
+	AdminSwitchesTab = false,
+	-- L-857 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AdminSwitchesTabDev = true,
 }
 
 export type Features = typeof(Features)
