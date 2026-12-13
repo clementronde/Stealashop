@@ -3266,6 +3266,14 @@ local Features = {
 	ShortCorridor = false,
 	-- L-873 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/GameEnv.IsDevLike).
 	ShortCorridorDev = true,
+	-- Cantin 14/12 (Play DEV : « les vigiles ne courent pas hyper vite vers nous dès qu'ils commencent à nous poursuivre ») :
+	-- le plafond de ChaseResumeCalm (Chase.Resume, ZoneCapFactor × vitesse de zone, relevé à la marche du voleur) ne bride
+	-- plus que la reprise après une capture (guard.resumeCalm) ; une poursuite neuve retrouve sa ruée, puis l'écart tenu.
+	-- Lu par GuardService._LawSpeed à chaque pas de poursuite (Hot). Éteint en PROD (C2) ; false = le plafond sur toute la
+	-- poursuite, comme avant.
+	ChaseSprintRestore = false,
+	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ChaseSprintRestoreDev = true,
 }
 
 export type Features = typeof(Features)

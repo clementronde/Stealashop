@@ -2852,7 +2852,12 @@ GuardService._LawSpeed = function(guard: Guard, player: Player, targetAt: Vector
 	speed = GuardService._SmoothLaw(guard, speed, charging)
 	-- Cantin 10/12 (Features.ChaseResumeCalm, Chase.Resume) : plafond par rapport à la vitesse de zone, toute la poursuite ;
 	-- fantôme d'interception engagé : inchangé (Guard/Close). Coupé : rien.
-	if resumeOn and not charging and Zones[guard.zone] ~= nil then
+	-- Cantin 14/12 (Features.ChaseSprintRestore / …Dev, lu à chaque pas : Hot) : le plafond seulement pendant une reprise
+	-- (guard.resumeCalm, levé dès la distance de croisière retrouvée) ; une poursuite neuve retrouve la ruée du départ
+	-- (surplus de la loi V3, jusqu'à 3,5 × la marche du voleur), puis l'écart tenu. Coupé : toute la poursuite, comme avant.
+	if resumeOn and not charging and Zones[guard.zone] ~= nil
+		and (guard.resumeCalm == true or not GuardService._Switch.On("ChaseSprintRestore"))
+	then
 		speed = math.min(speed, resume.Ceiling((Chase :: any).Resume, Zones[guard.zone].GuardSpeed, walk))
 	end
 	-- T-677 (Studio, 2,5 s après une reprise, une ligne par 0,1 s au plus) : ce que fait la loi à chaque étage.
