@@ -32,6 +32,8 @@
 --                                                           possédé) et montré tout de suite ; nil = titres donnés retirés
 --                                                           et plus aucun titre montré. Raisons : « Off », « NotReady »,
 --                                                           « Unknown ». Sans appel, rien ne change.
+--   PlayerTitleService.AdminClearGranted(player) -> (ok, raison?)  L-856 (RESET « Titles » du panneau admin v5) : titres donnés
+--                                                           par un admin retirés, titre choisi par le joueur gardé
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -243,6 +245,22 @@ function PlayerTitleService.AdminGrant(player: Player, titleId: string?): (boole
 	data.Title = titleId
 	compute(player)
 	log(`{player.Name} : titre « {titleId} » donné par un admin (session)`)
+	return true, nil
+end
+
+-- L-856 (RESET « Titles » du panneau admin v5) : retire les seuls titres donnés par un admin (AdminGrant) ; le titre choisi par
+-- le joueur reste sauvegardé et reste montré s'il le possède encore (sinon rien n'est montré, comme pour tout titre plus possédé).
+-- Raisons : « Off », « NotReady ».
+function PlayerTitleService.AdminClearGranted(player: Player): (boolean, string?)
+	if not enabled then
+		return false, "Off"
+	end
+	if infos[player] == nil or DataService.Get(player) == nil then
+		return false, "NotReady"
+	end
+	granted[player] = nil
+	compute(player)
+	log(`{player.Name} : titres donnés par un admin retirés (titre choisi gardé)`)
 	return true, nil
 end
 

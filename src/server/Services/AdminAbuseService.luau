@@ -759,6 +759,9 @@ function AdminAbuseService.Command(admin: Player, text: string?, value: number?,
 	if not listed(admin.UserId) then
 		return false, MESSAGES.NotListed
 	end
+	if here == true and (text == AdminAbuse.StopId or text == AdminAbuse.StopOneId) then
+		return false, MESSAGES.UnknownBoost -- L-856 : THIS SERVER ne fait que lancer (les arrêts passent par AdminAbuse)
+	end
 	if text == AdminAbuse.StopId then
 		return stop(admin, nil)
 	end

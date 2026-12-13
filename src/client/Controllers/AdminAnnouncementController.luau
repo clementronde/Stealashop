@@ -327,6 +327,7 @@ end
 local function setText(root: Instance, name: string, text: string)
 	local found = Find.path(root, name)
 	if found and (found:IsA("TextLabel") or found:IsA("TextButton")) then
+		(found :: any).RichText = false -- texte d'un admin : jamais de balises
 		(found :: any).Text = text
 	end
 end

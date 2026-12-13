@@ -33,7 +33,11 @@ node("ModuleScript", "AdminAnnounceService", Services)._value = {
 }
 node("ModuleScript", "PlayerTitleService", Services)._value = {
 	AdminGrant = function(player, id)
-		table.insert(TITLE_CALLS, { player = player, id = id, n = select("#", player, id) })
+		table.insert(TITLE_CALLS, { player = player, id = id, kind = "Grant" })
+		return true, nil
+	end,
+	AdminClearGranted = function(player)
+		table.insert(TITLE_CALLS, { player = player, kind = "ClearGranted" })
 		return true, nil
 	end,
 }
@@ -162,7 +166,10 @@ do
 	ok, msg = reply()
 	check("OFF2 ResetStat refusée coupé, rien ne change", ok == false and msg == OFF and DATA[victim].Cash == 5000, msg)
 	HANDLERS.AdminAnnounce(owner, "Hello", 8, true)
-	check("OFF3 annonce : « here » ignoré coupé (toujours tous les serveurs)", #ANNOUNCE_CALLS == 1 and ANNOUNCE_CALLS[1].here == nil)
+	ok, msg = reply()
+	check("OFF3 annonce « ce serveur » refusée coupé (jamais envoyée à tous les serveurs)", #ANNOUNCE_CALLS == 0 and ok == false and msg == OFF, msg)
+	HANDLERS.AdminAnnounce(owner, "Hello", 8)
+	check("OFF3b annonce sans portée : comme avant", #ANNOUNCE_CALLS == 1 and ANNOUNCE_CALLS[1].here == nil)
 	fire(owner, "AdminAbuse", nil, 2, "Luck", "6")
 	check("OFF4 AdminAbuse comme avant (sans here)", #ABUSE_CALLS == 1 and ABUSE_CALLS[1].here == nil and ABUSE_CALLS[1].text == "Luck")
 end
@@ -247,7 +254,7 @@ do
 	seed(victim)
 	fire(owner, "ResetStat", victim, nil, "Titles", "RESET")
 	v = snapshot(victim)
-	check("R10 RESET titres : PlayerTitleService.AdminGrant(cible, nil)", #TITLE_CALLS == 1 and TITLE_CALLS[1].player == victim and TITLE_CALLS[1].id == nil)
+	check("R10 RESET titres : PlayerTitleService.AdminClearGranted(cible) (titre choisi gardé)", #TITLE_CALLS == 1 and TITLE_CALLS[1].player == victim and TITLE_CALLS[1].kind == "ClearGranted")
 	check("R11 RESET titres : argent, vitesse, niveaux inchangés", v.cash == 5000 and v.speed == 300 and v.treadmill == 7)
 
 	fire(owner, "ResetStat", victim, nil, "Boosts", "RESET")
@@ -353,7 +360,15 @@ do
 			gift = true
 		end
 	end
-	check("J2 don d'argent au journal, même sans AdminProdSafety (panneau v5)", gift and DATA[target].Cash == 5010)
+	check("J2 don d'argent au journal sur un serveur PROD, même sans AdminProdSafety (panneau v5)", gift and DATA[target].Cash == 5010)
+	fire(owner, "ResetStat", target, nil, "Speed", "RESET")
+	local reset = false
+	for _, e in service.PeekLog() do
+		if e.cmd == "ResetStat" and e.tuid == target.UserId and e.ok == true then
+			reset = true
+		end
+	end
+	check("J3 RESET d'un poste au journal", reset)
 end
 
 print(`banc adminv5 A : {CHECKS} vérification(s), {FAILS} échec(s)`)

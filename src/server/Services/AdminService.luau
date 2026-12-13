@@ -89,8 +89,8 @@
 --                                      MaxAmount), toujours au journal ; les autres refus de la PROD ne changent pas
 --   ResetStat (L-856)                  panneau v5 : text = poste de Admin.PanelV5.ResetStats (Cash, Speed, Base, Titles,
 --                                      Boosts, Profile), text2 = Admin.ResetConfirm ; seul ce poste de la cible change.
---                                      Refusée coupé et en PROD. Announce : text2 = PanelV5.ScopeHere (remote AdminAnnounce,
---                                      here = true) = THIS SERVER, interrupteur allumé seulement
+--                                      Refusée coupé et en PROD ; toujours au journal. Announce : text2 = PanelV5.ScopeHere
+--                                      (remote AdminAnnounce, here = true) = THIS SERVER ; refusée panneau coupé
 --
 -- Crochets Studio : écouter des attributs du Workspace ne vaut qu'en Studio (en-têtes de ces services) ; les
 -- commandes qui en dépendent sont StudioOnly. Les ouvrir en ligne : une ligne par service, à décider.
@@ -1199,7 +1199,10 @@ handlers.Announce = function(call: Call): (boolean, string)
 	if not ok or type(service) ~= "table" then
 		return false, "Announcements unavailable."
 	end
-	if call.text2 == Admin.PanelV5.ScopeHere and panelV5On() then
+	if call.text2 == Admin.PanelV5.ScopeHere then
+		if not panelV5On() then
+			return false, Admin.PanelV5.Messages.Off -- L-856 : une annonce « ce serveur » ne part jamais partout
+		end
 		return service.Command(call.admin, call.text, call.value, true) -- L-856 : THIS SERVER
 	end
 	return service.Command(call.admin, call.text, call.value)
@@ -1298,10 +1301,10 @@ handlers.ResetStat = function(call: Call): (boolean, string)
 		refreshBase(target)
 	elseif stat == "Titles" then
 		local titles = optionalService("PlayerTitleService")
-		if titles == nil or type(titles.AdminGrant) ~= "function" then
+		if titles == nil or type(titles.AdminClearGranted) ~= "function" then
 			return false, "Titles unavailable."
 		end
-		local ok, why = (titles :: any).AdminGrant(target, nil)
+		local ok, why = (titles :: any).AdminClearGranted(target)
 		if not ok then
 			return false, `Titles not reset ({why}).`
 		end
@@ -1317,11 +1320,15 @@ handlers.ResetStat = function(call: Call): (boolean, string)
 		if service == nil or type(service.Command) ~= "function" or config == nil then
 			return false, "Target boosts unavailable."
 		end
-		for _, id in { "MegaLuck", "MegaLock", "MegaForce" } do
+		local failed: { string } = {}
+		for _, id in { "MegaLuck", "MegaLock", "MegaForce" } do -- les trois, même si l'un rate
 			local ok, why = (service :: any).Command(call.admin, id, target, nil, config.ClearText)
 			if not ok then
-				return false, tostring(why)
+				table.insert(failed, `{id}: {why}`)
 			end
+		end
+		if #failed > 0 then
+			return false, table.concat(failed, " ; ")
 		end
 	end
 	return true, string.format(v5.Messages.ResetDone, target.Name, stat)
@@ -1477,11 +1484,13 @@ function AdminService.Run(admin: Player, commandId: string, target: Player?, val
 	end
 	-- 11/12 (admin abuse) : chaque AdminAbuse va dans le journal, même sans AdminProdSafety (AdminLog_v1 en PROD réelle).
 	local logged = prodRules or commandId == "AdminAbuse" or commandId == "Announce" -- 11/12 : annonces aussi
-	if commandId == "AdminAbuseHere" then
-		logged = true -- L-856 : l'admin abuse de ce serveur, toujours au journal comme AdminAbuse
+	if commandId == "AdminAbuseHere" or commandId == "ResetStat" then
+		logged = true -- L-856 : l'admin abuse de ce serveur et le RESET d'un poste, toujours au journal
 	end
-	if table.find(Admin.PanelV5.ProdGive, commandId) ~= nil and panelV5On() then
-		logged = true -- Cantin 14/12 : chaque don d'argent ou de vitesse au journal (AdminLog_v1 en PROD réelle)
+	if table.find(Admin.PanelV5.ProdGive, commandId) ~= nil and panelV5On() and realEnv() == "PROD" then
+		-- Cantin 14/12 : chaque don d'argent ou de vitesse au journal sur un serveur PROD (AdminLog_v1), même sans AdminProdSafety ;
+		-- avec AdminProdSafety, la PROD simulée y est déjà (prodRules). DEV, TEST, Studio : comme avant, pas de journal.
+		logged = true
 	end
 	if Admin.ById[commandId] ~= nil and Admin.ById[commandId].Section == "TargetBoost" then
 		logged = true -- L-797 : boosts d'un joueur ciblé, toujours au journal
@@ -1563,7 +1572,7 @@ function AdminService.Init()
 	local announceRemote = (Net.Server :: any).AdminAnnounce -- absent d'un faux Net de banc : rien
 	if announceRemote ~= nil then
 		announceRemote:Connect(function(player: Player, text: string, seconds: number?, here: boolean?)
-			if here == true and panelV5On() then -- L-856 : THIS SERVER (coupé : ignoré, comme avant)
+			if here == true then -- L-856 : THIS SERVER ; panneau v5 coupé : refusée par la commande (jamais tous les serveurs)
 				AdminService.Run(player, "Announce", nil, seconds, text, Admin.PanelV5.ScopeHere)
 				return
 			end

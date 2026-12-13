@@ -317,6 +317,9 @@ do
 	check("H6 boost inconnu refusé", ok == false and A.ids() == before, msg)
 	ok, msg = A.abuse.Command(guestA, "Speed", 2, "6", true)
 	check("H7 joueur hors de Admin.UserIds refusé", ok == false and A.ids() == before, msg)
+	ok, msg = A.abuse.Command(adminA, cfg.StopId, nil, nil, true)
+	local ok2 = A.abuse.Command(adminA, cfg.StopOneId, nil, "Cash", true)
+	check("H8b THIS SERVER ne fait que lancer : arrêts refusés", ok == false and ok2 == false and A.ids() == before, msg)
 	check("H8 toujours rien publié", published(topic) == 0)
 end
 
@@ -336,8 +339,8 @@ do
 	local ok, msg = A.abuse.Command(adminA, cfg.ThemePrefix .. theme.Id, nil, nil, true)
 	check("T1 thème sur ce serveur : accepté, rien publié", ok == true and published(topic) == before and has(msg, "this server chosen"), msg)
 	check("T2 thème posé sur A seulement", A.Workspace:GetAttribute(cfg.ThemeAttribute) == theme.Id and Bsrv.Workspace:GetAttribute(cfg.ThemeAttribute) == nil)
-	local okStop = A.abuse.Command(adminA, cfg.StopOneId, nil, cfg.ThemeStopId, true)
-	check("T3 arrêt du thème de ce serveur : rien publié", okStop == true and published(topic) == before and A.Workspace:GetAttribute(cfg.ThemeAttribute) == nil)
+	local okStop = A.abuse.Command(adminA, cfg.StopOneId, nil, cfg.ThemeStopId)
+	check("T3 arrêt (STOP de la liste) du thème de ce serveur : ici seulement, rien publié", okStop == true and published(topic) == before and A.Workspace:GetAttribute(cfg.ThemeAttribute) == nil)
 end
 
 -- 5. Annonce THIS SERVER, et auteur envoyé aux clients --------------------------------------------------------------------------
