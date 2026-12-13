@@ -28,6 +28,10 @@
 --  10. Passe générale : tous les titres de section (SectionTitle, *Title) en gros mot dégradé or à contour encre arrondi ; tous
 --                  les TextBox restants avec cadre visible ; tout bouton restant d'une section (hors Template) remplacé par un
 --                  clone du bouton validé de sa couleur (vert, bleu pour KindButton et Scope, rose pour reset / stop / remove).
+--  11. Listes anciennes (13/12, retour de Clément) : ChoiceList et MutationList (GIVE), EventList (EVENTS), ZoneList (TELEPORT) passent
+--                  de défilement horizontal (carte « Gold Cha… » coupée) à une grille verticale de 2 colonnes, cartes entières de 44 px ;
+--                  mêmes noms, Template refait en carte verte (gardé tel quel s il contient autre chose que EntryName et Selected).
+--  12. Root : UISizeConstraint.MinSize 560 × 300 (au lieu de 560 × 320 qui dépassait de 3 px l écran de 667 × 317).
 -- Non traités (restent gris, construits par le code en secours) : ForceSection, RollSection. UI_AnnounceChat : script à part
 -- (ui_announce_chat.luau).
 --
@@ -77,6 +81,8 @@ local PLAN = {
 	"4 ABUSE sans chevauchement : lignes RowFactorBox / RowMinutesBox, colonnes, Scope, Launch, Stop",
 	"5 THEMES   6 ANNOUNCE   7 POLLS   8 TITLES   9 RESET + ResetConfirm + ConfirmDialog",
 	"10 passe générale : titres en gros mot dégradé, champs encadrés, boutons validés",
+	"11 ChoiceList, MutationList, EventList, ZoneList : grille verticale de 2 colonnes, cartes entières, plus de défilement horizontal",
+	"12 Root : taille minimale 560 × 300 (560 × 320 dépassait de 3 px à 667 × 317)",
 }
 print(`[UI-019 admin DEV] {if DRY_RUN then "DRY_RUN, rien n'est écrit" else "écriture"} ; place {game.PlaceId}`)
 for _, line in PLAN do
@@ -979,6 +985,80 @@ phase("10 passe générale", function()
 		n += 1
 	end
 	table.insert(report, `     passe générale : {n} bouton(s) remplacé(s) par un clone validé`)
+end)
+
+-- 11. Listes anciennes en grille verticale (13/12, retour de Clément : « Gold Cha… » coupé) ------------------------------------------
+-- ChoiceList et MutationList (GIVE), EventList (EVENTS), ZoneList (TELEPORT) défilaient à l'horizontale avec une carte coupée.
+-- Chacune devient un Frame qui grandit (AutomaticSize Y), en grille de 2 colonnes : cartes entières, 44 px de haut, jamais de défilement
+-- horizontal ; c'est le corps de la page qui défile à la verticale. Mêmes noms (liste, Template, EntryName, Selected) ; le Template est
+-- refait en carte verte comme les autres listes (les entrées Entry_* sont recréées par le code à l'exécution).
+-- Un Template qui contient autre chose que EntryName et Selected est GARDÉ tel quel (dit dans le rapport) : rien n'est perdu.
+local OLD_LISTS = { "ChoiceList", "MutationList", "EventList", "ZoneList" }
+local GRID_CELL = 0.485 -- 2 colonnes : 2 × 0,485 + 0,03 de marge = 1
+local TEMPLATE_PARTS = { EntryName = true, Selected = true, UICorner = true, UIStroke = true, UIGradient = true, UIPadding = true, UITextSizeConstraint = true }
+phase("11 listes anciennes en grille verticale", function()
+	for _, listName in OLD_LISTS do
+		local old = admin:FindFirstChild(listName, true)
+		if not old then
+			table.insert(report, `     {listName} : introuvable, rien à faire`)
+		else
+			local parent = old.Parent
+			local oldTemplate = old:FindFirstChild("Template")
+			local extra = {}
+			if oldTemplate then
+				for _, c in oldTemplate:GetChildren() do
+					if not TEMPLATE_PARTS[c.Name] and not c:IsA("UIBase") then
+						table.insert(extra, c.Name)
+					end
+				end
+			end
+			local wasScroll = old:IsA("ScrollingFrame")
+			local order = old.LayoutOrder
+			if #extra > 0 then
+				-- Template particulier : on ne le refait pas ; la liste devient seulement verticale.
+				if wasScroll then
+					old.ScrollingDirection = Enum.ScrollingDirection.Y
+					old.AutomaticCanvasSize = Enum.AutomaticSize.Y
+					old.CanvasSize = UDim2.new()
+					old.ScrollBarThickness = 4
+				end
+				clearKind(old, "UIListLayout", "UIGridLayout")
+				new("UIGridLayout", "UIGridLayout", old, {
+					CellSize = UDim2.new(GRID_CELL, 0, 0, ROW_H),
+					CellPadding = UDim2.new(0.03, 0, 0, 6),
+					SortOrder = Enum.SortOrder.LayoutOrder,
+				})
+				table.insert(report, `     {listName} : Template gardé (contient {table.concat(extra, ", ")}), grille verticale posée sur la liste existante`)
+			else
+				local list = listFrame(parent, listName, order, GRID_CELL) -- détruit l'ancien ScrollingFrame et son Template
+				list.UIGridLayout.CellPadding = UDim2.new(0.03, 0, 0, 6)
+				list.Visible = old.Visible
+				local card = cardTemplate(list, ROW_H)
+				inCard(card, 1)
+				table.insert(report, `     {listName} : {if wasScroll then "ScrollingFrame horizontal" else "liste"} remplacée par une grille verticale de 2 colonnes (cartes de {ROW_H} px)`)
+			end
+			if not parent:FindFirstChildOfClass("UIListLayout") and not parent:FindFirstChildOfClass("UIGridLayout") then
+				table.insert(report, `     {listName} : son parent {parent:GetFullName()} n'a pas de UIListLayout, vérifier qu'il ne recouvre pas la ligne suivante`)
+			end
+		end
+	end
+end)
+
+-- 12. Root : taille minimale compatible avec 667 × 317 (13/12 : 560 × 320 dépassait de 3 px) -----------------------------------------
+-- Hauteur minimale 300 (au lieu de 320) ; largeur minimale 560 gardée (≤ 667). Le contenu défile déjà (corps et onglets).
+local ROOT_MIN = Vector2.new(560, 300)
+phase("12 Root, taille minimale", function()
+	local c = root:FindFirstChildOfClass("UISizeConstraint")
+	if c then
+		table.insert(report, `     Root.UISizeConstraint : MinSize {c.MinSize.X} × {c.MinSize.Y} -> {ROOT_MIN.X} × {ROOT_MIN.Y}`)
+		c.MinSize = ROOT_MIN
+	else
+		new("UISizeConstraint", "UISizeConstraint", root, { MinSize = ROOT_MIN })
+		table.insert(report, `     Root n'avait pas de UISizeConstraint : MinSize {ROOT_MIN.X} × {ROOT_MIN.Y} posé`)
+	end
+	for _, size in { { 844, 332 }, { 667, 317 }, { 1024, 710 }, { 1366, 710 }, { 1920, 1022 } } do
+		table.insert(report, `     {size[1]} × {size[2]} : Root minimum {ROOT_MIN.X} × {ROOT_MIN.Y} {if ROOT_MIN.X <= size[1] and ROOT_MIN.Y <= size[2] then "tient" else "DÉPASSE"} l'écran`)
+	end
 end)
 
 for _, line in report do
