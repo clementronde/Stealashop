@@ -37,6 +37,11 @@ local ArmoredVan = {
 	-- chaussée ; ne s'arrête pas. Pas cassé à l'arrivée, ou à l'alerte de la nuit : il s'échappe, rien n'est donné.
 	TravelTime = 150, -- V0 proposé (Cantin, 23/11) : 2 min 30 pour tout le couloir
 	-- Le fourgon ne bloque personne (collisions coupées) : un fourgon qui roule ne pousse pas les joueurs.
+	-- Cantin 14/12 (Play DEV, map courte : « il s'arrête au bout de la zone 5 » ; Features.VanRouteEnd / VanRouteEndDev,
+	-- Shared/VanRoute) : l'arche de la dernière zone est son DÉBUT ; le trajet continue jusqu'au mur de fin du couloir
+	-- (NextZoneWall, Config/NextZone.WallName), l'avant du fourgon RouteEndMargin studs avant lui, et part l'arrière du
+	-- fourgon sur la première arche (plus dans la bouche du hub). Même TravelTime : il roule un peu plus vite.
+	RouteEndMargin = 4, -- V0 (Cantin, 14/12) : studs entre l'avant du fourgon arrêté et le mur de fin
 
 	-- Vie ----------------------------------------------------------------------------------------------------------
 	-- PV partagés = HPPerDamage × la somme des dégâts par coup des joueurs du serveur au départ (ToolService), au
@@ -201,6 +206,25 @@ local ArmoredVan = {
 		GaugeAsset = "BB_VanGauge", -- V0 proposé (Cantin, 27/11) : nom à confirmer par Clément
 		GaugeSize = Vector2.new(16, 4), -- V0 : repli, en studs
 		ZoneText = "ZONE %d", -- V0 proposé (Cantin, 27/11)
+		-- Cantin 14/12 (Features.VanGaugeDecimals / VanGaugeDecimalsDev) : ProgressText avec deux décimales (« 42.37 % »,
+		-- arrondi vers le bas : jamais « 100.00 % » avant la casse). Coupé : « 42 % ».
+		ProgressDecimals = "%.2f %%",
+		-- Cantin 14/12 (Play DEV : en zone 6, un joueur faible croit que ses coups ne comptent pas ; Features.VanTooWeak /
+		-- VanTooWeakDev ; ArmoredVanController) : chez le frappeur seulement, un coup qui ajoute moins de MaxShare de la
+		-- progression du palier (dégâts / seuil, attribut StepThreshold du fourgon posé par le serveur) montre au-dessus du
+		-- fourgon, en rouge, « TOO WEAK FOR ZONE 6! EASIER IN 14s » (zone du palier, secondes = le décompte de la jauge,
+		-- Shared/VanCountdown, réécrites chaque seconde), pendant ShowSeconds s, au plus une fois toutes les EverySeconds s.
+		-- Dernier palier : LastText (plus rien de plus facile). Affichage seulement : aucune règle ne change.
+		TooWeak = {
+			MaxShare = 0.003, -- Cantin 14/12 : 0,3 % de la progression du palier par coup
+			Text = "TOO WEAK FOR ZONE %d! EASIER IN %%ds", -- %d = zone ; %%ds = secondes (VanCountdown)
+			LastText = "TOO WEAK FOR ZONE %d!", -- V0 : dernier palier
+			ShowSeconds = 3, -- V0
+			EverySeconds = 6, -- V0 : d'un affichage au suivant, au moins
+			Size = Vector2.new(14, 1.75), -- V0 : studs (billboard créé par le code)
+			Color = { 255, 60, 60 }, -- V0 : rouge (R, V, B)
+			Gap = 0.5, -- V0 : studs entre le haut de la jauge et le message
+		},
 		Messages = {
 			StartedDetail = "Break it early for better boxes!", -- V0 proposé (Cantin, 27/11)
 			Broken = "Armored van broken: Zone %d boxes!", -- Cantin (27/11) : %d = zone du palier

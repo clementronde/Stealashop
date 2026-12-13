@@ -3347,6 +3347,27 @@ local Features = {
 	AdminSwitchesTab = false,
 	-- L-857 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AdminSwitchesTabDev = true,
+	-- Cantin 14/12 (Play DEV, map courte : « l'armored van ne va pas jusqu'au bout de la zone 6, il s'arrête au bout de la
+	-- zone 5 ») : le trajet du fourgon blindé continue après l'arche de la zone 6 (son début) jusqu'au mur de fin du couloir
+	-- (NextZoneWall), et part l'arrière sur l'arche de la zone 1 (Shared/VanRoute, ArmoredVanService, lu à chaque départ) ;
+	-- même TravelTime (150 s) et mêmes paliers de 25 s. Éteint en PROD (C2 ; la PROD garde l'ancienne map) ; false = le
+	-- trajet d'arche à arche, comme avant.
+	VanRouteEnd = false,
+	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	VanRouteEndDev = true,
+	-- Cantin 14/12 (« la jauge ne bouge pas, il croit que ses coups ne comptent pas ») : le pourcentage de la jauge du fourgon
+	-- V2 avec deux décimales (« 42.37 % », Config/ArmoredVan.V2.ProgressDecimals ; ArmoredVanService, lu à chaque coup).
+	-- Affichage seulement. Éteint en PROD (C2) ; false = « 42 % », comme avant.
+	VanGaugeDecimals = false,
+	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	VanGaugeDecimalsDev = true,
+	-- Cantin 14/12 : chez le frappeur seulement, un coup qui ajoute moins de 0,3 % de la progression du palier montre
+	-- « TOO WEAK FOR ZONE 6! EASIER IN 14s » au-dessus du fourgon (Config/ArmoredVan.V2.TooWeak ; ArmoredVanService pose
+	-- StepZone et StepThreshold sur le fourgon, ArmoredVanController affiche ; aucun remote de plus). Affichage seulement.
+	-- Éteint en PROD (C2) ; false = aucun attribut, aucun message, comme avant.
+	VanTooWeak = false,
+	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	VanTooWeakDev = true,
 }
 
 export type Features = typeof(Features)
