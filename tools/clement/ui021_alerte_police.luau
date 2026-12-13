@@ -1,45 +1,46 @@
 --!nonstrict
--- ui021_alerte_police.luau (UI-021, demandes de Clément du 13/12 : « l'UI quand on se fait braquer » et « le bloc tic de la
--- police, pas le texte »). À lancer en Edit par l'exécutant Studio, dans le LAB (ou le DEV), jamais le TEST.
--- NON LANCÉ à l'écriture de ce fichier. Maquette : Figma « Steal a Shop — UI », page Actuel, section « UI-021 (13/12) » (v1)
--- et section « UI-021 v2 (passe 2, 13/12) » (v2, critique ChatGPT du 13/12 triée). Ce script applique la V2.
--- V2 : (1) l'action d'abord : « HIT THEM! » est la plus grosse ligne du bandeau (Hint, texte en dégradé jaune, sans barre
--- sombre), le nom du voleur passe en ligne secondaire blanche ; (2) alerte et bloc de la police côte à côte (le code les
--- place en pixels, un seul groupe centré) : plus d'attribut PoliceStackY ; (3) le bloc affiche « 9s » (plus de Caption
--- « POLICE ») et, à 0, un impact net (voir la liaison) avec un flash blanc plein écran : UI_HUD.PoliceFlash.
+-- ui021_alerte_police.luau (UI-021 v4, retours de Clément du 13/12 soir sur la v3 ; la v3 est décrite plus bas).
+-- V4 : (a) bandeau plus grand (500 × 92 à 844, 0,592 de la largeur, plafond 640 × 118) et placé en haut, sous la barre Roblox (0,113 de la
+--   hauteur) ; (b) TOUT centré : « YOUR SHOP IS BEING ROBBED! », « HIT THEM! » et le pseudo du voleur sont centrés dans la colonne du milieu ;
+--   (c) texte plus grand (16 de base au lieu de 13, HIT THEM! 40) et icône de l'objet plus grande (0,587 de la hauteur) avec son $/s dessous,
+--   centré dans la pastille ; (d) la flèche est gardée (cercle sombre, 0,587 de la hauteur) ; (e) aucun temps sur l'alerte ; (f) PoliceStackY
+--   0,285 : le bandeau passe sous le bloc POLICE (haut 0,113, 124 × 58 à 844). Le bloc POLICE (HeistTimer.Box) est décrit dans la liaison :
+--   ce script n'y touche pas (le texte « POLICE » + « 9s » en deux lignes est écrit par le code). Planche :
+--   StealAShop-Art/Captures/2026-12-13_UI021_v4/planche_UI021_v4.png.
+-- (v3 :) UI-021 v3, retours de Clément du 13/12 après-midi sur la v2. À lancer en Edit par l'exécutant Studio,
+-- dans le LAB (ou le DEV), jamais le TEST. NON LANCÉ à l'écriture de ce fichier. Maquette : Figma « Steal a Shop — UI », page Actuel,
+-- section « UI-021 v3 (13/12) » ; planche : StealAShop-Art/Captures/2026-12-13_UI021_v3/planche_UI021_v3.png.
+-- Les sections v1 et v2 de la maquette restent à côté (v2 : chrono « 9s » à gauche du bandeau, refusée).
 --
--- Fait deux choses, sans changer un seul nom du contrat :
---   1. StarterGui/UI_TheftAlert : le bandeau existant (Banner) est refait au plus près de la maquette.
---      - ThiefName, ItemName et Arrow SORTENT du cadre caché Banner.Unused (L-175) et passent dans Banner : sans cela le
---        code les écrit mais on ne les voit pas.
---      - Ajoute Banner.ItemChip (pastille sombre derrière ItemName) et Banner.Hint + Hint.HintLabel (« HIT THEM! », la ligne
---        la plus grosse, facultative pour le code). Aucun bouton : la batte s'équipe seule (PvP.AutoEquipBatOnAlert).
---      - Banner.Studs caché (pas de tenons). Veil et ses 4 bords restent tels quels (dégradé d'UI discret, pas de halo).
---      - Plus d'attribut PoliceStackY (V1) : quand le bloc de la police est visible, le code pose le bloc à GAUCHE du bandeau,
---        en pixels, un seul groupe centré (largeur du groupe = bloc + écart de 0,15 × bloc + bandeau) ; sans bloc, le bandeau
---        reste centré. Facultatif : sans PoliceBlock, rien ne bouge.
---   2. StarterGui/UI_HUD/PoliceBlock (NOUVEAU, facultatif, invisible au départ) : le bloc carré de la police, chiffre dedans.
---      Le code l'allume à la place du texte « POLICE IN 9s » de HeistTimer (qui reste pour « HEIST: 7s »), écrit Number.Text
---      = secondes, anime le bloc à chaque seconde (voir la tâche, « Résultat ») et peint Face.BackgroundColor3.
---      Noms : PoliceBlock, PoliceBlock.Lip, PoliceBlock.Face, PoliceBlock.Number (« 9s » : secondes + « s » ; V2 : plus de
---      Caption). Et UI_HUD.PoliceFlash (V2, facultatif) : voile blanc plein écran, transparence 1 au repos, le code le fait
---      passer à 0,68 puis à 1 en 0,12 s à l'impact (0 s). Rien d'autre.
---      Le HUD ne bouge pas par ailleurs : PoliceBlock est le seul ajout, demandé par Clément.
+-- V3 : on repart de ce qui est DÉJÀ dans le jeu (UI_TheftAlert, UI_HUD.HeistTimer) et on ne change que ce qui sert :
+--   1. UI_TheftAlert : AUCUN chrono à côté du bandeau (plus de PoliceBlock). On garde « YOUR SHOP IS BEING ROBBED! », « HIT THEM! »,
+--      le pseudo du voleur et la FLÈCHE. L'objet volé : son icône (ItemIcon, ICON_<ItemId> écrite par le code) avec, EN DESSOUS,
+--      l'argent qu'il rapporte par seconde (ItemRate, « $68.8K/s », vert du jeu). Le nom de l'objet (ItemName) reste au contrat mais
+--      n'est plus affiché (Visible = false, le code peut continuer à l'écrire).
+--   2. Bug corrigé au passage : ThiefName, ItemName et Arrow étaient dans Banner.Unused (cadre caché, L-175) : le code les écrivait,
+--      personne ne les voyait. Ils sortent d'Unused et passent dans Banner.
+--   3. UI_HUD.HeistTimer : on garde les mots du jeu « POLICE IN 9s » dans la boîte existante (Box) ; la boîte ENTIÈRE tique
+--      (Motion.Pop sur Box, déjà fait par HudController) ; les tenons de Box sont cachés (pas de motif de tenons). Orange (Box.UIGradient)
+--      puis rouge (Box.PoliceGradient) sur les dernières secondes : c'est le CODE qui allume PoliceGradient (voir la liaison) ; le script
+--      ne touche ni aux dégradés, ni au texte, ni à la taille de HeistTimer. Pas de flash à 0.
+--   4. Banner@PoliceStackY = 0,385 : quand HeistTimer est visible pendant une alerte, le code pose le bandeau à cette hauteur (échelle)
+--      pour qu'il passe sous la boîte (maquette « alerte et police ensemble »).
+--   5. Nettoyage : si UI_HUD.PoliceBlock ou UI_HUD.PoliceFlash existent (v2, jamais lancée normalement), ils sont détruits.
 --
 -- Polices : Montserrat Heavy (Enum.Font.GothamBlack), contour noir UIStroke ScaledSize 0,09, jointure ROUND (pas de pointes).
--- Coins presque droits : UICorner 0,055. Pas de fond blanc. Tout en Scale + UIAspectRatioConstraint.
+-- Coins presque droits : UICorner 0,055. Pas de fond blanc. Tout en Scale + UIAspectRatioConstraint. Aucun bouton.
 --
 -- Constantes :
 --   DRY_RUN = true : rien n'est écrit ; le script dit ce qu'il ferait et imprime les mesures aux 5 tailles.
--- Rejouable : PoliceBlock est recréé, les éléments de l'alerte sont retrouvés par leur nom. Sauvegarde avant d'écrire :
---   ServerStorage/MapBackups/<date>_UI_alerte_police_avant (copies de UI_TheftAlert et de UI_HUD).
+-- Rejouable : les éléments de l'alerte sont retrouvés par leur nom, ItemChip, Hint et ItemIcon / ItemRate sont recréés. Sauvegarde
+-- avant d'écrire : ServerStorage/MapBackups/<date>_UI_alerte_police_v3_avant (copies de UI_TheftAlert et de UI_HUD).
 -- Aucun script laissé dans l'UI.
 
 local DRY_RUN = true
 
 local DEV_PLACE_ID = 131580149465482
 local LAB_PLACE_ID = 97573431489081
-local BACKUP_TAG = "UI_alerte_police_avant"
+local BACKUP_TAG = "UI_alerte_police_v4_avant"
 
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
@@ -60,32 +61,31 @@ assert(banner, "ui021_alerte_police : UI_TheftAlert.Banner introuvable.")
 local hex = Color3.fromHex
 
 -- Mesures --------------------------------------------------------------------------------------------------------------
--- Bandeau V2 : largeur 0,521 de l'écran (440 sur 844), rapport 440/80, plafonné à 640 × 116 ; bloc : 0,205 de la hauteur,
--- plafonné à 116 ; écart entre bloc et bandeau : 0,15 × bloc.
-local BANNER_W, BANNER_RATIO, BANNER_MAX_W, BANNER_MAX_H = 0.521, 440 / 80, 640, 116
-local GAP = 0.15
-local BLOCK_H, BLOCK_MAX = 0.205, 116
+-- Bandeau : largeur 0,521 de l'écran (440 sur 844), rapport 440/80, plafonné à 640 × 116 (comme la v2). Textes de la maquette (base 80 px
+-- de haut) : Title 13 (plancher 11), HintLabel 32, ThiefName 17, ItemRate 17. Le bandeau reste à 0,159 de la hauteur (62 px sur 390).
+local BANNER_W, BANNER_RATIO, BANNER_MAX_W, BANNER_MAX_H = 0.592, 500 / 92, 640, 118
+local BANNER_TOP = 0.113 -- 44 px sur 390 : sous la barre Roblox
+local POLICE_STACK_Y = 0.285 -- 111 px sur 390 : sous le bloc POLICE (haut 44 px, 58 px de haut, 8 px d'écart) -- 150 px sur 390 : sous la boîte de la police (haut 62 px, bas 126 px)
 local SIZES = { { 844, 332 }, { 667, 317 }, { 1024, 710 }, { 1366, 710 }, { 1920, 1022 }, { 844, 390 } }
 local worst = math.huge
 for _, size in SIZES do
 	local w, h = size[1], size[2]
 	local bw = math.min(BANNER_W * w, BANNER_MAX_W, BANNER_MAX_H * BANNER_RATIO)
 	local bh = bw / BANNER_RATIO
-	local k = bh / 80 -- texte de la maquette V2 (base 80 px de haut) : Title 13 (plancher 11 par UITextSizeConstraint), ThiefName 17, ItemName 16, HintLabel 32
-	local blockPx = math.min(BLOCK_H * h, BLOCK_MAX)
-	local kb = blockPx / 80 -- texte du bloc (base 80 px) : Number 40
-	local small = math.min(math.max(13 * k, 11), 17 * k, 16 * k, 40 * kb)
+	local k = bh / 92
+	local small = math.max(16 * k, 11)
 	worst = math.min(worst, small)
-	local groupW = blockPx + GAP * blockPx + bw
-	assert(groupW <= 0.9 * w, `ui021_alerte_police : groupe bloc + bandeau trop large à {w}×{h} ({math.floor(groupW)} px).`)
+	local topPx = BANNER_TOP * h
+	local stackPx = POLICE_STACK_Y * h
+	assert(stackPx + bh <= 0.9 * h, `ui021_alerte_police : bandeau sous la boîte trop bas à {w}×{h}.`)
 	print(
-		`[UI-021] {w}×{h} : bandeau {math.floor(bw)}×{math.floor(bh)} px (Title {string.format("%.1f", math.max(13 * k, 11))} px, ThiefName {string.format("%.1f", 17 * k)}, `
-			.. `ItemName {string.format("%.1f", 16 * k)}, HintLabel {string.format("%.1f", 32 * k)}), bloc {math.floor(blockPx)} px (Number {string.format("%.1f", 40 * kb)}) `
-			.. `; groupe côte à côte {math.floor(groupW)} px sur {w} ; haut du bandeau et du bloc à {math.floor(0.159 * h)} px (sous la barre Roblox)`
+		`[UI-021 v4] {w}×{h} : bandeau {math.floor(bw)}×{math.floor(bh)} px (Title {string.format("%.1f", math.max(16 * k, 11))} px, ThiefName {string.format("%.1f", 16 * k)}, `
+			.. `ItemRate {string.format("%.1f", 16 * k)}, HintLabel {string.format("%.1f", 40 * k)}, icône {math.floor(0.587 * bh)} px) ; haut à {math.floor(topPx)} px ; `
+			.. `avec la police : haut à {math.floor(stackPx)} px, bas à {math.floor(stackPx + bh)} px`
 	)
 end
 assert(worst >= 11, `ui021_alerte_police : texte le plus petit {worst} px, il en faut 11 au moins.`)
-print(`[UI-021] {if DRY_RUN then "DRY_RUN, rien n'est écrit" else "écriture"} ; plus petit texte {string.format("%.1f", worst)} px (≥ 11).`)
+print(`[UI-021 v4] {if DRY_RUN then "DRY_RUN, rien n'est écrit" else "écriture"} ; plus petit texte {string.format("%.1f", worst)} px (≥ 11).`)
 if DRY_RUN then
 	return
 end
@@ -158,10 +158,10 @@ end
 
 -- 1. UI_TheftAlert ------------------------------------------------------------------------------------------------------
 banner.AnchorPoint = Vector2.new(0.5, 0)
-banner.Position = UDim2.fromScale(0.5, 0.159) -- ≈ 62 px sur 390 : sous la barre Roblox, rien tout en haut
-banner.Size = UDim2.fromScale(BANNER_W, BLOCK_H)
+banner.Position = UDim2.fromScale(0.5, BANNER_TOP) -- 44 px sur 390 : sous la barre Roblox, rien tout en haut
+banner.Size = UDim2.fromScale(BANNER_W, BANNER_W * 844 / BANNER_RATIO / 390) -- 0,236 à 844 × 390 ; le rapport fixe la hauteur ailleurs
 banner.ClipsDescendants = false
-banner:SetAttribute("PoliceStackY", nil) -- V1 : supprimé, bloc et bandeau sont côte à côte
+banner:SetAttribute("PoliceStackY", POLICE_STACK_Y) -- V4 (0,285) ; V3 : sous la boîte POLICE IN quand elle est visible (lu par le code)
 local ratio = banner:FindFirstChildOfClass("UIAspectRatioConstraint")
 if ratio then
 	ratio.AspectRatio = BANNER_RATIO
@@ -183,9 +183,9 @@ end
 
 -- ThiefName, ItemName, Arrow : hors du cadre caché Unused, directement dans Banner.
 for _, name in { "ThiefName", "ItemName", "Arrow" } do
-	local item = banner:FindFirstChild(name, true)
-	assert(item, `ui021_alerte_police : {name} introuvable dans Banner.`)
-	item.Parent = banner
+	local found = banner:FindFirstChild(name, true)
+	assert(found, `ui021_alerte_police : {name} introuvable dans Banner.`)
+	found.Parent = banner
 end
 local unused = banner:FindFirstChild("Unused")
 if unused then
@@ -193,39 +193,65 @@ if unused then
 end
 
 local title = banner:FindFirstChild("Title")
-text(title, nil, Enum.TextXAlignment.Left)
-place(title, 0, 0, 0.145, 0.025, 0.83, 0.2) -- ligne secondaire du haut, 13 px de base (11 au plus bas)
+text(title, nil, Enum.TextXAlignment.Center)
+title.TextXAlignment = Enum.TextXAlignment.Center
+place(title, 0.5, 0.5, 0.474, 0.2, 0.6, 0.2) -- ligne du haut, centrée dans la colonne du milieu, 16 px de base (11 au plus bas)
 title.ZIndex = 13
 
 local thief = banner:FindFirstChild("ThiefName")
-text(thief, nil, Enum.TextXAlignment.Left)
-thief.TextColor3 = Color3.new(1, 1, 1) -- V2 : le nom du voleur est secondaire, blanc (le jaune est pour HIT THEM!)
+text(thief, nil, Enum.TextXAlignment.Center)
+thief.TextColor3 = Color3.new(1, 1, 1) -- le nom du voleur est secondaire, blanc (le jaune est pour HIT THEM!)
 local oldNameGradient = thief:FindFirstChild("NameGradient")
 if oldNameGradient then
 	oldNameGradient:Destroy()
 end
-place(thief, 0, 0, 0.145, 0.65, 0.47, 0.275)
+place(thief, 0.5, 0.5, 0.474, 0.81, 0.6, 0.2) -- centré sous HIT THEM!
 thief.Visible = true
 thief.ZIndex = 13
 
-local oldChip = banner:FindFirstChild("ItemChip")
-if oldChip then
-	oldChip:Destroy()
+-- Objet volé : pastille sombre (ItemChip), icône (ItemIcon) et argent par seconde en dessous (ItemRate). Coordonnées = maquette / (440 × 80).
+for _, name in { "ItemChip", "ItemIcon", "ItemRate" } do
+	local old = banner:FindFirstChild(name)
+	if old then
+		old:Destroy()
+	end
 end
 local chip = Instance.new("Frame")
 chip.Name = "ItemChip"
 chip.BackgroundColor3 = hex("0D0D14")
-chip.BackgroundTransparency = 0.38
+chip.BackgroundTransparency = 0.55
 chip.BorderSizePixel = 0
-place(chip, 0, 0, 0.636, 0.3, 0.332, 0.4)
+place(chip, 0, 0, 0.792, 0.076, 0.184, 0.848)
 chip.ZIndex = 12
 corner(chip)
 chip.Parent = banner
+
+local icon = Instance.new("ImageLabel") -- le code écrit Image = ICON_<ItemId> (Assets/Icons), comme les autres écrans d'objet
+icon.Name = "ItemIcon"
+icon.BackgroundTransparency = 1
+icon.BorderSizePixel = 0
+icon.ScaleType = Enum.ScaleType.Fit
+place(icon, 0.5, 0.5, 0.8, 0.38, 0.12, 0.587) -- icône plus grande, centrée dans la pastille
+icon.ZIndex = 14
+local iconRatio = Instance.new("UIAspectRatioConstraint")
+iconRatio.AspectRatio = 1
+iconRatio.AspectType = Enum.AspectType.FitWithinMaxSize
+iconRatio.DominantAxis = Enum.DominantAxis.Height
+iconRatio.Parent = icon
+icon.Parent = banner
+
+local rate = Instance.new("TextLabel") -- « $68.8K/s » : le code écrit le texte (même format que le reste du jeu)
+rate.Name = "ItemRate"
+text(rate, "$68.8K/s", Enum.TextXAlignment.Center)
+rate.TextColor3 = hex("9AFF09") -- vert du jeu (bouton Shop, argent par seconde)
+place(rate, 0.5, 0.5, 0.8, 0.82, 0.18, 0.2) -- $/s centré sous l'icône
+rate.ZIndex = 14
+rate.Parent = banner
+
 local item = banner:FindFirstChild("ItemName")
 text(item, nil, Enum.TextXAlignment.Center)
-place(item, 0.5, 0.5, 0.802, 0.5, 0.31, 0.4)
-item.TextTruncate = Enum.TextTruncate.AtEnd
-item.Visible = true
+place(item, 0.5, 0.5, 0.8, 0.5, 0.18, 0.2)
+item.Visible = false -- reste au contrat (le code l'écrit), mais l'icône et le $/s le remplacent à l'écran
 item.ZIndex = 14
 
 local arrow = banner:FindFirstChild("Arrow")
@@ -233,7 +259,7 @@ local arrowRatio = arrow:FindFirstChildOfClass("UIAspectRatioConstraint")
 if arrowRatio then
 	arrowRatio.AspectRatio = 1
 end
-place(arrow, 0, 0.5, 0.02, 0.5, 0.1045, 0.575) -- le code ne change que sa Rotation et sa visibilité
+place(arrow, 0, 0.5, 0.034, 0.5, 0.108, 0.587) -- la flèche aimée : le code ne change que sa Rotation et sa visibilité
 arrow.Visible = true
 arrow.ZIndex = 13
 
@@ -241,101 +267,33 @@ local oldHint = banner:FindFirstChild("Hint")
 if oldHint then
 	oldHint:Destroy()
 end
-local hint = Instance.new("Frame") -- V2 : cadre invisible (plus de barre sombre sous le bandeau), la ligne la plus grosse
+local hint = Instance.new("Frame") -- cadre invisible, « HIT THEM! » est la ligne la plus grosse (facultatif pour le code)
 hint.Name = "Hint"
 hint.BackgroundTransparency = 1
 hint.BorderSizePixel = 0
-place(hint, 0, 0, 0.145, 0.19, 0.48, 0.45)
+place(hint, 0.5, 0.5, 0.474, 0.53, 0.6, 0.45) -- la ligne la plus grosse, au centre
 hint.ZIndex = 13
 local hintLabel = Instance.new("TextLabel")
 hintLabel.Name = "HintLabel"
-text(hintLabel, "HIT THEM!", Enum.TextXAlignment.Left)
+text(hintLabel, "HIT THEM!", Enum.TextXAlignment.Center)
 place(hintLabel, 0, 0, 0, 0, 1, 1)
 hintLabel.ZIndex = 14
-gradient(hintLabel, "HintGradient", hex("FFF27A"), hex("FFC21A")) -- même dégradé jaune que l'ancien nom du voleur
+gradient(hintLabel, "HintGradient", hex("FFF27A"), hex("FFC21A"))
 hintLabel.Parent = hint
 hint.Parent = banner
 
--- 2. UI_HUD.PoliceBlock -------------------------------------------------------------------------------------------------
-local oldBlock = hud:FindFirstChild("PoliceBlock")
-if oldBlock then
-	oldBlock:Destroy()
+-- 2. UI_HUD : on ne change presque rien ----------------------------------------------------------------------------------
+local heist = hud:FindFirstChild("HeistTimer")
+local heistBox = heist and heist:FindFirstChild("Box")
+local boxStuds = heistBox and heistBox:FindFirstChild("Studs")
+if boxStuds then
+	boxStuds.Visible = false -- pas de motif de tenons dans la boîte (V3)
 end
-local block = Instance.new("Frame")
-block.Name = "PoliceBlock"
-block.BackgroundTransparency = 1
-block.BorderSizePixel = 0
-block.Visible = false
-block.ZIndex = 9
-block.AnchorPoint = Vector2.new(0.5, 0)
-block.Position = UDim2.fromScale(0.5, 0.159) -- 62 px sur 390 : sous la barre Roblox
-block.Size = UDim2.fromScale(0.0948, BLOCK_H)
-local blockRatio = Instance.new("UIAspectRatioConstraint")
-blockRatio.AspectRatio = 1
-blockRatio.AspectType = Enum.AspectType.FitWithinMaxSize
-blockRatio.DominantAxis = Enum.DominantAxis.Height
-blockRatio.Parent = block
-local blockLimit = Instance.new("UISizeConstraint")
-blockLimit.MaxSize = Vector2.new(BLOCK_MAX, BLOCK_MAX)
-blockLimit.Parent = block
-
-local lip = Instance.new("Frame")
-lip.Name = "Lip"
-lip.BackgroundColor3 = hex("804D17") -- talon = couleur de la face × 0,5 (le code le repeint avec la face)
-lip.BorderSizePixel = 0
-place(lip, 0, 0, 0, 0, 1, 1)
-lip.ZIndex = 9
-corner(lip)
-stroke(lip, 0.05, Color3.new(0, 0, 0), Enum.ApplyStrokeMode.Border).BorderStrokePosition = Enum.BorderStrokePosition.Outer
-lip.Parent = block
-
-local face = Instance.new("Frame")
-face.Name = "Face"
-face.BackgroundColor3 = hex("FF9A2E") -- orange de départ ; le code le fait virer au rouge E8413C
-face.BorderSizePixel = 0
-place(face, 0, 0, 0, 0, 1, 0.88)
-face.ZIndex = 10
-corner(face)
-local faceShade = Instance.new("UIGradient") -- clair en haut, un peu plus sombre en bas (multiplie la couleur de la face)
-faceShade.Name = "Shade"
-faceShade.Rotation = 90
-faceShade.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(215, 215, 215))
-faceShade.Parent = face
-local rim = Instance.new("UIStroke")
-rim.Color = Color3.new(1, 1, 1)
-rim.Transparency = 0.45
-rim.Thickness = 0.031
-rim.StrokeSizingMode = Enum.StrokeSizingMode.ScaledSize
-rim.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-rim.BorderStrokePosition = Enum.BorderStrokePosition.Inner
-rim.LineJoinMode = Enum.LineJoinMode.Round
-rim.Parent = face
-face.Parent = block
-
-local number = Instance.new("TextLabel")
-number.Name = "Number"
-text(number, "9s", Enum.TextXAlignment.Center) -- V2 : « 9s », plus de mot POLICE (le code écrit secondes + « s »)
-place(number, 0, 0, 0, 0.125, 1, 0.625)
-number.ZIndex = 12
-number.Parent = block
-
-block.Parent = hud
-
--- PoliceFlash (V2) : voile blanc plein écran pour l'impact à 0 s ; invisible au repos, ne prend aucune touche.
-local oldFlash = hud:FindFirstChild("PoliceFlash")
-if oldFlash then
-	oldFlash:Destroy()
+for _, name in { "PoliceBlock", "PoliceFlash" } do
+	local old = hud:FindFirstChild(name)
+	if old then
+		old:Destroy() -- V2 refusée : plus de bloc « 9s » ni de flash à 0
+	end
 end
-local flash = Instance.new("Frame")
-flash.Name = "PoliceFlash"
-flash.BackgroundColor3 = Color3.new(1, 1, 1)
-flash.BackgroundTransparency = 1
-flash.BorderSizePixel = 0
-flash.Active = false
-flash.Interactable = false
-flash.Size = UDim2.fromScale(1, 1)
-flash.ZIndex = 30
-flash.Visible = false
-flash.Parent = hud
 
-print("[UI-021] écrit : UI_TheftAlert refait (ThiefName, ItemName, Arrow dans Banner ; ItemChip, Hint ajoutés), UI_HUD.PoliceBlock et UI_HUD.PoliceFlash créés (V2). Sauvegarde : MapBackups/" .. backupName)
+print("[UI-021 v4] écrit : UI_TheftAlert (ThiefName, ItemName, Arrow dans Banner ; ItemChip, ItemIcon, ItemRate, Hint ; PoliceStackY 0,285), HeistTimer.Box.Studs caché, PoliceBlock et PoliceFlash retirés s'ils existaient. Sauvegarde : MapBackups/" .. backupName)
