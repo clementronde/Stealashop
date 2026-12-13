@@ -69,6 +69,8 @@
 --       (plaque vidée : ~0,3 s, Config/CashFlash.RollTime) au lieu d'UiMotion.Roll. Une seule fois.
 --   HudController.HoldSpeed(base) -> relâcher
 --       Vague 64 (a213) : pareil pour le nombre Speed (le « +X » du tapis qui vole jusqu'à lui, GainController).
+--   HudController.IsPoliceTimerShown() -> boolean
+--       L-898 : le bloc POLICE (chrono de police de HeistTimer) est à l'écran (TheftAlertController pose le bandeau en dessous).
 --   HudController.IsHeistTimerShown() -> boolean
 --       Le chrono « HEIST » est à l'écran (pour ZoneBannerController, qui attend sa fin ; Cantin, 2026-11-13).
 
@@ -221,8 +223,24 @@ local UNKNOWN_TEXT = "…"
 -- V0 proposé, absent du doc : texte du chrono « HEIST: 7s », en anglais (L-036). Chrono de police (vague 40,
 -- Cantin 2026-11-14, lancé au premier coup sur une vitrine) : « POLICE IN 8s », V0 proposé en attendant le
 -- choix de Clément (L-153 ; même élément HeistTimer, aucun UI_HUD.PoliceTimer dans le contrat).
+-- L-898 (Features.TheftAlertV4 / …Dev, lu à chaque seconde) : « POLICE » sur une ligne puis « 9s » dessous.
+local function policeTwoLines(): boolean
+	local module = ReplicatedStorage:FindFirstChild("Shared")
+	module = if module then module:FindFirstChild("LiveFeatures") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return false
+	end
+	local ok, on = pcall(function(): any
+		return (require(module :: any) :: any).On("TheftAlertV4")
+	end)
+	return ok and on == true
+end
+
 local function timerText(seconds: number, police: boolean): string
 	if police then
+		if policeTwoLines() then
+			return `POLICE\n{seconds}s`
+		end
 		return `POLICE IN {seconds}s`
 	end
 	return `HEIST: {seconds}s`
@@ -436,6 +454,10 @@ end
 -- au bout de MAX_CASH_HOLD s. `relâcher` est sans effet la deuxième fois.
 function HudController.IsHeistTimerShown(): boolean
 	return shownSeconds ~= nil
+end
+
+function HudController.IsPoliceTimerShown(): boolean
+	return shownSeconds ~= nil and shownPolice
 end
 
 function HudController.HoldCash(base: number): () -> ()

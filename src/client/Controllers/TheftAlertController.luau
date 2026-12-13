@@ -47,6 +47,9 @@
 -- sortent par une échelle passagère (un voile plein écran n'est pas mis à l'échelle) ; une
 -- réannonce pendant la sortie la rattrape. Un écran arrivé allumé de StarterGui au repos s'éteint
 -- d'un coup ; arrivé allumé pendant un vol, il reste allumé et sa sortie sera animée.
+-- L-898 (UI-021 v4, Features.TheftAlertV4 / …Dev) : écran de Clément seulement ; « HIT THEM! » dans Hint.HintLabel, l'icône de l'objet
+-- (Contract/Icons) dans ItemIcon, son revenu « $X/s » dans ItemRate (ItemChip caché sans objet), aucun chrono ; bloc POLICE visible
+-- (HudController.IsPoliceTimerShown) : Banner posé à l'attribut Banner@PoliceStackY. Coupé : rien de tout cela.
 -- La batte s'équipe toute seule à l'alerte (6.2) : c'est BatController (PvP.AutoEquipBatOnAlert).
 --
 -- API (client) :
@@ -71,6 +74,9 @@ local PvP = require(Config:WaitForChild("PvP"))
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local MarkerSounds = require(Shared:WaitForChild("Anim"):WaitForChild("MarkerSounds"))
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
+local Formulas = require(Config:WaitForChild("Formulas"))
+local Format = require(Shared:WaitForChild("Format"))
+local Icons = require(Shared:WaitForChild("Contract"):WaitForChild("Icons"))
 
 -- Un vol en cours chez le joueur local, tel qu'annoncé par le serveur.
 type Theft = {
@@ -84,6 +90,10 @@ type View = {
 	thiefName: GuiObject?, -- TextLabel ou TextButton
 	itemName: GuiObject?,
 	arrow: GuiObject?, -- ImageLabel au contrat : seules sa Rotation et sa visibilité changent
+	itemChip: GuiObject?, -- L-898 (Features.TheftAlertV4) : pastille de l'objet volé, facultative
+	itemIcon: GuiObject?, -- ImageLabel : ICON_<ItemId>
+	itemRate: GuiObject?, -- TextLabel : revenu par seconde de l'objet
+	hintLabel: GuiObject?, -- Hint > HintLabel : « HIT THEM! »
 	headline: TextLabel?, -- repli V0 seulement : la phrase entière
 	veil: Frame?, -- repli V0 seulement : le voile rouge qui pulse
 	fallback: boolean,
@@ -102,6 +112,12 @@ local BANNER = "Banner"
 local THIEF_NAME = "ThiefName"
 local ITEM_NAME = "ItemName"
 local ARROW = "Arrow"
+-- L-898 (UI-021 v4, posés par Clément dans le DEV v2406) : tous facultatifs, lus seulement avec Features.TheftAlertV4.
+local ITEM_CHIP = "ItemChip"
+local ITEM_ICON = "ItemIcon"
+local ITEM_RATE = "ItemRate"
+local HINT_LABEL = "Hint.HintLabel"
+local POLICE_STACK_ATTRIBUTE = "Banner@PoliceStackY" -- attribut de Banner : hauteur (échelle) quand le bloc POLICE est là
 -- Posé par CarryService sur l'objet volé (même nom là-bas).
 local STOLEN_OUTLINE = "StolenOutline"
 -- a483 (Cantin, 25/11, remplace la règle 6.1) : avec Shared/StolenOutline.VictimOnly(), le serveur ne pose plus ce
@@ -182,6 +198,18 @@ local function once(key: string, message: string)
 	end
 end
 
+-- L-898 : Features.TheftAlertV4 / …Dev par Shared/LiveFeatures, lu à chaque affichage ; absent : coupé.
+local function v4On(): boolean
+	local module = Shared:FindFirstChild("LiveFeatures")
+	if module == nil or not module:IsA("ModuleScript") then
+		return false
+	end
+	local ok, on = pcall(function(): any
+		return (require(module :: any) :: any).On("TheftAlertV4")
+	end)
+	return ok and on == true
+end
+
 local function playerGui(): Instance?
 	return localPlayer:FindFirstChildOfClass("PlayerGui")
 end
@@ -257,6 +285,10 @@ local function clementView(screen: ScreenGui): View
 		thiefName = guiObject(screen, THIEF_NAME),
 		itemName = guiObject(screen, ITEM_NAME),
 		arrow = guiObject(screen, ARROW),
+		itemChip = guiObject(screen, ITEM_CHIP),
+		itemIcon = guiObject(screen, ITEM_ICON),
+		itemRate = guiObject(screen, ITEM_RATE),
+		hintLabel = guiObject(screen, HINT_LABEL),
 		headline = nil,
 		veil = nil,
 		fallback = false,
@@ -320,6 +352,10 @@ local function makeFallback(gui: Instance): View
 		thiefName = nil,
 		itemName = nil,
 		arrow = nil,
+		itemChip = nil,
+		itemIcon = nil,
+		itemRate = nil,
+		hintLabel = nil,
 		headline = headline,
 		veil = veil,
 		fallback = true,
@@ -354,6 +390,68 @@ local function resolveView(needed: boolean): View?
 	return fallback
 end
 
+-- L-898 : « $X/s » de l'objet volé, comme l'Index (Formulas.ItemIncome, sans décimales) ; nil si illisible.
+local function rateText(itemId: string): string?
+	local ok, income = pcall(function(): number
+		return Formulas.RoundIncome(Formulas.ItemIncome(itemId))
+	end)
+	if not ok or type(income) ~= "number" or income ~= income or income < 0 or income >= math.huge then
+		return nil
+	end
+	return `{Format.money(income)}/s`
+end
+
+-- L-898 : « HIT THEM! », l'icône de l'objet volé et son revenu par seconde ; aucun chrono sur le bandeau. Une alerte
+-- d'intrusion (sans objet) ou un objet sans icône livrée cache ce qui n'a rien à montrer.
+local function showItem(target: View, theft: Theft)
+	setText(target.hintLabel, ACTION_TEXT)
+	local hasItem = theft.ItemId ~= ""
+	local icon = target.itemIcon
+	local texture = if hasItem then Icons.get(theft.ItemId) else nil
+	if icon and icon:IsA("ImageLabel") then
+		if texture and (icon :: ImageLabel).Image ~= texture then
+			(icon :: ImageLabel).Image = texture
+		end
+		setVisible(icon, texture ~= nil)
+	end
+	local rate = if hasItem then rateText(theft.ItemId) else nil
+	if rate then
+		setText(target.itemRate, rate)
+	end
+	setVisible(target.itemRate, rate ~= nil)
+	setVisible(target.itemChip, hasItem)
+end
+
+-- L-898 : position d'origine du bandeau (posée par Clément), retrouvée quand le bloc POLICE part ou l'interrupteur est coupé.
+local bannerBase: { [Instance]: UDim2 } = setmetatable({}, { __mode = "k" }) :: any
+
+-- Bloc POLICE visible (HudController.IsPoliceTimerShown) : le bandeau descend à Banner@PoliceStackY.
+local function placeBanner(target: View)
+	local banner = target.banner
+	if banner == nil or target.fallback then
+		return
+	end
+	local base = bannerBase[banner]
+	if base == nil then
+		base = banner.Position
+		bannerBase[banner] = base
+	end
+	local stackY = banner:GetAttribute(POLICE_STACK_ATTRIBUTE)
+	local want = base :: UDim2
+	if type(stackY) == "number" and v4On() then
+		local hudModule = script.Parent:FindFirstChild("HudController")
+		local ok, police = pcall(function(): any
+			return (require(hudModule :: any) :: any).IsPoliceTimerShown()
+		end)
+		if ok and police == true then
+			want = UDim2.new(want.X.Scale, want.X.Offset, stackY, want.Y.Offset)
+		end
+	end
+	if banner.Position ~= want then
+		banner.Position = want
+	end
+end
+
 local function showView(target: View, theft: Theft)
 	local thiefText = string.upper(theft.Thief.DisplayName)
 	-- Vague 33 : alerte d'intrusion (porte cassée, intrus dans la boutique), sans objet.
@@ -367,6 +465,9 @@ local function showView(target: View, theft: Theft)
 	setVisible(target.banner, true)
 	setVisible(target.thiefName, true)
 	setVisible(target.itemName, true)
+	if not target.fallback and v4On() then
+		showItem(target, theft)
+	end
 	Motion.Open(target.gui) -- déjà ouvert : rien
 end
 
@@ -628,6 +729,9 @@ local function apply()
 		else
 			once("screen", "bannière : écran UI_TheftAlert de Clément")
 		end
+	end
+	if target then
+		placeBanner(target)
 	end
 	if not shown then
 		shown = true

@@ -106,6 +106,12 @@ UI.Screens = {
 			{ Path = "ThiefName", Optional = true, Note = "le pseudo du voleur n'est pas affiché (L-175)" },
 			{ Path = "ItemName", Optional = true, Note = "le nom de l'objet n'est pas affiché (L-175)" },
 			{ Path = "Arrow", Class = "ImageLabel", Optional = true, Note = "pas de flèche vers le voleur (L-175)" },
+			-- L-898 (UI-021 v4, Features.TheftAlertV4) : l'objet volé, son revenu par seconde, le repère « HIT THEM! ».
+			{ Path = "ItemChip", Optional = true, Note = "pas de pastille de l'objet volé (L-898)" },
+			{ Path = "ItemIcon", Class = "ImageLabel", Optional = true, Note = "pas d'icône de l'objet volé (L-898)" },
+			{ Path = "ItemRate", Class = "TextLabel", Optional = true, Note = "pas de revenu par seconde de l'objet volé (L-898)" },
+			{ Path = "Hint", Optional = true, Note = "pas de repère « HIT THEM! » (L-898)" },
+			{ Path = "Hint.HintLabel", Class = "TextLabel", Optional = true, Note = "pas de texte « HIT THEM! » (L-898)" },
 		},
 	},
 	{
