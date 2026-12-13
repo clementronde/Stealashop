@@ -2816,7 +2816,9 @@ local function onTestAttribute()
 			sale = { product = openNow, tier = tier }
 		end
 	else
+		-- 14/12 : Sleeping Guards n'est pas dans ProductByKey (carte de l'onglet Boosts) : son produit, comme au reçu.
 		local product = Monetization.ProductByKey[key]
+			or (if key == MonetizationService.SleepGuards.Key then MonetizationService.SleepGuards.productOf() else nil)
 		if product and product.Tiers == nil then
 			sale = { product = product, tier = nil }
 		end
