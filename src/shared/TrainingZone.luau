@@ -145,8 +145,21 @@ local function lockCoords(zone: Zone, position: Vector3): (number, number)
 	return Vector3.new(p.X, 0, p.Z).Magnitude, p.Y - size.Y / 2
 end
 
+-- L-825 (Clément, 12/12 ; Features.TreadmillZoneEnter / TreadmillZoneEnterDev) : allumé, la zone d'un tapis est sa
+-- UseZone (la boîte de zoneBox), entrée par n'importe quel côté (console comprise, en retombant d'un saut, par le haut),
+-- sans condition de bord ni de hauteur de la bande : y entrer suffit pour monter (track). Prend le pas sur le cercle
+-- d'L-608 ; coupé (ou absent, bancs sans LiveFeatures), rien ne change. Lu à chaque appel, mêmes valeurs serveur et client.
+function TrainingZone.zoneEnter(): boolean
+	local live = liveFeatures
+	if live == nil then
+		return false
+	end
+	local ok, on = pcall(live.On, "TreadmillZoneEnter")
+	return ok and on == true
+end
+
 local function useLock(zone: Zone): boolean
-	return zone.kind == "Treadmill" and TrainingZone.locked()
+	return zone.kind == "Treadmill" and TrainingZone.locked() and not TrainingZone.zoneEnter()
 end
 
 -- `position` (celle d'un HumanoidRootPart) est-elle dans la zone d'entrée ? (L-608 : le cercle, interrupteur allumé.)
@@ -375,6 +388,10 @@ function TrainingZone.track(approach: Approach, zone: Zone?, position: Vector3):
 		return false
 	end
 	if zone.kind ~= "Treadmill" then
+		return true
+	end
+	if TrainingZone.zoneEnter() then
+		-- L-825 : dans la UseZone (inZone), par n'importe quel côté, sans condition de bord ni de hauteur de la bande.
 		return true
 	end
 	if TrainingZone.locked() then
