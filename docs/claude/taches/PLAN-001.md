@@ -19,7 +19,7 @@
 - [ ] A6. ANNOUNCE : correct (un peu laid, pas prioritaire). (nous, plus tard)
 - [ ] A7. **POLL qui marche** : une annonce avec une question, les choix dans des carrés en dessous, et le pourcentage de chaque choix qui se met à jour selon le nombre de joueurs qui ont répondu. (Cantin : code ; nous : écran du sondage chez les joueurs)
 - [ ] A8. **STATS** : le bloc « Machine & Shop » est laid et incompréhensible : le refaire avec des libellés clairs (niveau du tapis, niveau de la boutique, rayons). (nous + Cantin)
-- [ ] A9. **ABUSE** : les préréglages WEEKEND / CLOVERFALL / SPEED HOUR (ajoutés par Cantin, `AdminAbusePresets`) ne sont pas compris. Question à Clément : les retirer, et fusionner ABUSE, EVENTS et THEMES (voir la question 1 plus bas).
+- [ ] A9. **ABUSE + EVENTS + THEMES fusionnés en un seul onglet** (Clément, 13/12) : une ligne par boost (multiplicateur, durée) qui lance son décor (Luck → Cloverfall, Cash → Money Rain, Speed → Speed Storm ; Disco et Meteor Shower avec leur chance de mutation) ; les événements de la carte (fourgon, nuit, Fortune, live) **lançables sur tous les serveurs** ; préréglages WEEKEND / CLOVERFALL / SPEED HOUR retirés. (nous : écran ; Cantin : code)
 - [ ] A10. **EVENTS** : défilement horizontal à retirer ; différence avec ABUSE à expliquer (ABUSE = boosts multiplicateur + durée pour TOUS les serveurs ; EVENTS = événements de la carte sur CE serveur : fourgon, nuit, Fortune, événements live).
 - [ ] A11. **THEMES** : un seul thème (Cloverfall) : ajouter Money Rain, Disco, Meteor Shower et Speed (effets préparés dans EVT-002, à poser par nous ; `AdminAbuse.Themes` par Cantin).
 - [x] A12. LOG = journal des actions des admins ; MAIL = boîte de réception des messages laissés dans les boîtes aux lettres des joueurs. (expliqué à Clément)
@@ -30,7 +30,7 @@
 - [ ] B1. Anneau au sol des tapis : **contour seulement**, pas de disque plein (posé v2412 dans le DEV ; vérifier en jeu et en PROD). (nous ; L-844 Cantin)
 - [ ] B2. Panneau « ALL ZONES OPEN » au-dessus du tapis : **seulement quand le joueur est sur le tapis**. (Cantin)
 - [ ] B3. « ×2 SPEED only 19 R$ » : **sous le bouton Display** (pas sous le panneau du tapis), et **seulement sur le tapis** ; il disparaît ailleurs. (Cantin ; `OffersUnderDisplay` DEV seulement)
-- [ ] B4. Dans sa base : **Lock 10 min** pour 30 ou 50 R$ (prix à trancher par Clément). (Cantin + produit Robux)
+- [ ] B4. Dans sa base : **Lock 10 min pour 30 R$** (prix choisi par Clément le 13/12). (Cantin + produit Robux)
 - [ ] B5. Devant la vitre d'un autre joueur : **casser la vitre d'un coup pour 20 R$**. (Cantin)
 - [ ] B6. Dans le couloir (zone non safe) : **Guard Sleep** (vigile invisible 60 s) et plus de ×2 Speed. (Cantin)
 - [ ] B7. Règle générale : une offre seulement quand le joueur en a besoin, à l'endroit où elle sert.
@@ -74,8 +74,8 @@
 
 ## Questions à Clément (une à la fois)
 
-1. ABUSE / EVENTS / THEMES : fusionner en un seul onglet (une ligne par boost avec multiplicateur et durée, le thème visuel lancé avec le boost : Luck → Cloverfall, Cash → Money Rain, Speed → Speed…), garder EVENTS pour les seuls événements de la carte (fourgon, nuit, Fortune), et retirer les préréglages WEEKEND / CLOVERFALL / SPEED HOUR ?
-2. Lock 10 min dans la base : 30 ou 50 R$ ?
+1. **RÉPONDU (13/12) : « Fusionner »** ; et « Events doivent pouvoir être mis sur tous les serveurs », « Je veux voir les thèmes » (aperçus EVT-002 lancés). ABUSE / EVENTS / THEMES : fusionner en un seul onglet (une ligne par boost avec multiplicateur et durée, le thème visuel lancé avec le boost : Luck → Cloverfall, Cash → Money Rain, Speed → Speed…), garder EVENTS pour les seuls événements de la carte (fourgon, nuit, Fortune), et retirer les préréglages WEEKEND / CLOVERFALL / SPEED HOUR ?
+2. **RÉPONDU (13/12) : 30 R$.** Lock 10 min dans la base : 30 ou 50 R$ ?
 3. Verrou sans aucun trou (E2) : un joueur resté dans sa base pourra reverrouiller sans arrêt ; on garde 0 quand même ?
 
 ## Journal
