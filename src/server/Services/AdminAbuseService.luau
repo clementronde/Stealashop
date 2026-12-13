@@ -43,6 +43,12 @@
 -- (fin) : le décor (EventThemeController) et la bannière les lisent ; AdminAbuseThemesOn sur chaque admin de UserIds.
 -- Jamais ClockTime, ni le mur de nuit, ni les vigiles : le serveur ne pose que ces attributs.
 --
+-- L-856 (panneau v5, commande AdminAbuseHere d'AdminService, Features.AdminPanelV5 vérifié par l'appelant) : Command(…, here =
+-- true) lance le boost ou le thème sur CE serveur seulement : appliqué ici (Active.Local = true), jamais écrit dans le MemoryStore
+-- ni publié ; réponse StartedLocal / ThemeStartedLocal (« this server chosen »). Son arrêt seul (StopOneId) reste ici aussi et
+-- ne retient aucun arrêt : la version de tous les serveurs du même boost (ou thème) revient ici (relecture du MemoryStore
+-- tout de suite) et s'arrête comme avant. STOP ALL arrête tout partout, comme avant. Un message reçu ne porte jamais Local (Validate ne le recopie pas).
+--
 -- API (serveur, bancs) :
 --   AdminAbuseService.IsOn() -> boolean
 --   AdminAbuseService.ThemesOn() -> boolean                     L-791
@@ -76,6 +82,7 @@ export type Active = {
 	EndsAt: number,
 	By: number,
 	ByName: string,
+	Local: boolean?, -- L-856 : lancé sur ce seul serveur (THIS SERVER), jamais écrit ni publié
 }
 
 local IS_STUDIO = RunService:IsStudio()
@@ -91,6 +98,7 @@ export type ThemeActive = {
 	EndsAt: number,
 	By: number,
 	ByName: string,
+	Local: boolean?, -- L-856 : lancé sur ce seul serveur
 }
 
 local boosts: { [string]: Active } = {} -- 12/12 : boosts en cours, par Id de boost
@@ -383,6 +391,7 @@ local function applyTheme(message: any, source: string): boolean
 		EndsAt = message.EndsAt,
 		By = message.By,
 		ByName = message.ByName,
+		Local = if message.Local == true then true else nil,
 	}
 	publishState()
 	local replaced = if current and current.Theme ~= message.Theme then ` (remplace {current.Theme})` else ""
@@ -448,6 +457,7 @@ local function apply(message: any, source: string): boolean
 		EndsAt = message.EndsAt,
 		By = message.By,
 		ByName = message.ByName,
+		Local = if message.Local == true then true else nil,
 	}
 	boosts[id] = entry
 	publishState()
@@ -595,8 +605,29 @@ end
 -- Commande (AdminService a déjà vérifié que l'appelant est admin)
 ------------------------------------------------------------------------------
 
--- Arrête tous les boosts (target nil) ou le seul `target`, partout.
+-- L-856 (relecture du 14/12) : relit tout de suite le MemoryStore après l'arrêt d'un boost ou d'un thème de ce serveur, pour que
+-- la version de tous les serveurs, s'il y en a une, revienne ici sans attendre PollSeconds.
+local function pollSoon()
+	local ok, err = pcall(AdminAbuseService.Poll)
+	if not ok then
+		log(`relecture après un arrêt local : {err}`)
+	end
+end
+
+-- Arrête tous les boosts (target nil) ou le seul `target`, partout. L-856 : un boost lancé sur ce seul serveur (Local) s'arrête
+-- ici seulement : rien n'est écrit ni publié, et aucun arrêt n'est retenu (stoppedAt) : la version de tous les serveurs du
+-- même boost peut revenir ici, et s'arrêter plus tard, comme avant.
 local function stop(admin: Player, target: string?): (boolean, string)
+	local single = if target then boosts[target] else nil
+	if single ~= nil and single.Local == true then
+		boosts[target :: string] = nil
+		counts.Applied += 1
+		publishState()
+		log(`fin de {shortOf(single.Boost, single.Factor)} (ce serveur) : arrêté par {admin.Name}`)
+		pollSoon()
+		local label = (AdminAbuse.ById[target :: string] :: AdminAbuse.Boost).Label
+		return true, string.format(MESSAGES.StoppedOneLocal, label, Admin.PanelV5.Messages.ScopeHere)
+	end
 	-- Jamais avant le début d'un boost visé (un lancement et un arrêt dans la même milliseconde).
 	local at = now()
 	for id, entry in boosts do
@@ -625,8 +656,9 @@ local function stop(admin: Player, target: string?): (boolean, string)
 end
 
 -- Lance (ou remplace) le boost `boost` à `factor` (déjà arrondi, permis) pour `minutes` sur tous les serveurs : appliqué
--- ici, écrit et publié. Renvoie (une des deux voies est passée, raison, boost remplacé).
-local function launchBoost(admin: Player, boost: AdminAbuse.Boost, factor: number, minutes: number): (boolean, string?, Active?)
+-- ici, écrit et publié. Renvoie (une des deux voies est passée, raison, boost remplacé). L-856 : here = ce serveur seulement
+-- (appliqué ici, ni écrit ni publié ; renvoie faux et la raison « this server chosen »).
+local function launchBoost(admin: Player, boost: AdminAbuse.Boost, factor: number, minutes: number, here: boolean?): (boolean, string?, Active?)
 	AdminAbuseService.Step() -- un boost fini mais pas encore relevé ne compte pas comme remplacé
 	local current = boosts[boost.Id]
 	-- Toujours après le dernier arrêt qui le viserait (un arrêt et un lancement dans la même milliseconde).
@@ -642,8 +674,12 @@ local function launchBoost(admin: Player, boost: AdminAbuse.Boost, factor: numbe
 		By = admin.UserId,
 		ByName = admin.Name,
 		Job = jobId(),
+		Local = if here == true then true else nil,
 	}
 	apply(message, "ce serveur")
+	if here == true then
+		return false, Admin.PanelV5.Messages.ScopeHere, current
+	end
 	local ok, err = send(AdminAbuse.StoreKeyPrefix .. boost.Id, message, minutes * 60 + AdminAbuse.StoreMargin)
 	return ok, err, current
 end
@@ -651,7 +687,7 @@ end
 -- L-791 : lance le thème `id` pour la durée tapée `text2` (vide : DefaultMinutes du thème) : ses boosts comme à la main
 -- (format 2, chacun remplace le même boost en cours), puis le thème lui-même (format 3, clé ThemeKey), qui remplace le
 -- thème en cours.
-local function startTheme(admin: Player, id: string, text2: string?): (boolean, string)
+local function startTheme(admin: Player, id: string, text2: string?, here: boolean?): (boolean, string)
 	if not AdminAbuseService.ThemesOn() then
 		return false, MESSAGES.ThemesOff
 	end
@@ -670,7 +706,7 @@ local function startTheme(admin: Player, id: string, text2: string?): (boolean, 
 		local boost = AdminAbuse.ById[entry.Boost]
 		if boost then
 			local factor = AdminAbuse.RoundFactor(entry.Factor)
-			local ok, err = launchBoost(admin, boost, factor, minutes)
+			local ok, err = launchBoost(admin, boost, factor, minutes, here)
 			if not ok then
 				everywhere, why = false, err
 			end
@@ -689,11 +725,16 @@ local function startTheme(admin: Player, id: string, text2: string?): (boolean, 
 		By = admin.UserId,
 		ByName = admin.Name,
 		Job = jobId(),
+		Local = if here == true then true else nil,
 	}
 	applyTheme(message, "ce serveur")
-	local ok, err = send(AdminAbuse.ThemeKey, message, minutes * 60 + AdminAbuse.StoreMargin)
-	if not ok then
-		everywhere, why = false, err
+	if here == true then
+		everywhere, why = false, Admin.PanelV5.Messages.ScopeHere -- L-856 : ni écrit ni publié
+	else
+		local ok, err = send(AdminAbuse.ThemeKey, message, minutes * 60 + AdminAbuse.StoreMargin)
+		if not ok then
+			everywhere, why = false, err
+		end
 	end
 	local boostsText = if #shorts > 0 then table.concat(shorts, " + ") else "no boost"
 	local duration = AdminAbuse.MinutesText(minutes)
@@ -709,6 +750,14 @@ local function stopTheme(admin: Player): (boolean, string)
 		return false, MESSAGES.ThemesOff
 	end
 	local current = theme
+	if current ~= nil and current.Local == true then -- L-856 : thème de ce seul serveur, arrêté ici seulement, sans arrêt retenu
+		theme = nil
+		counts.Applied += 1
+		publishState()
+		log(`fin du thème {current.Theme} (ce serveur) : arrêté par {admin.Name}`)
+		pollSoon()
+		return true, string.format(MESSAGES.ThemeStoppedLocal, Admin.PanelV5.Messages.ScopeHere)
+	end
 	local at = math.max(now(), if current then current.StartsAt else -math.huge)
 	local message = {
 		V = AdminAbuse.ThemeVersion,
@@ -724,12 +773,15 @@ local function stopTheme(admin: Player): (boolean, string)
 	return true, if ok then MESSAGES.ThemeStopped else string.format(MESSAGES.ThemeStoppedLocal, tostring(err))
 end
 
-function AdminAbuseService.Command(admin: Player, text: string?, value: number?, text2: string?): (boolean, string)
+function AdminAbuseService.Command(admin: Player, text: string?, value: number?, text2: string?, here: boolean?): (boolean, string)
 	if not AdminAbuseService.IsOn() then
 		return false, MESSAGES.Off
 	end
 	if not listed(admin.UserId) then
 		return false, MESSAGES.NotListed
+	end
+	if here == true and (text == AdminAbuse.StopId or text == AdminAbuse.StopOneId) then
+		return false, MESSAGES.UnknownBoost -- L-856 : THIS SERVER ne fait que lancer (les arrêts passent par AdminAbuse)
 	end
 	if text == AdminAbuse.StopId then
 		return stop(admin, nil)
@@ -739,7 +791,7 @@ function AdminAbuseService.Command(admin: Player, text: string?, value: number?,
 		return stopTheme(admin)
 	end
 	if text ~= nil and string.sub(text, 1, #AdminAbuse.ThemePrefix) == AdminAbuse.ThemePrefix then
-		return startTheme(admin, string.sub(text, #AdminAbuse.ThemePrefix + 1), text2)
+		return startTheme(admin, string.sub(text, #AdminAbuse.ThemePrefix + 1), text2, here)
 	end
 	if text == AdminAbuse.StopOneId then
 		local target = if text2 ~= nil then AdminAbuse.ById[text2] else nil
@@ -761,7 +813,7 @@ function AdminAbuseService.Command(admin: Player, text: string?, value: number?,
 	if minutes == nil or minutes < AdminAbuse.MinMinutes or minutes > AdminAbuse.MaxMinutes then
 		return false, string.format(MESSAGES.BadMinutes, AdminAbuse.MinutesText(AdminAbuse.MinMinutes), AdminAbuse.MinutesText(AdminAbuse.MaxMinutes))
 	end
-	local ok, err, current = launchBoost(admin, boost, factor :: number, minutes)
+	local ok, err, current = launchBoost(admin, boost, factor :: number, minutes, here)
 	local shown = shortOf(boost.Id, factor :: number)
 	local duration = AdminAbuse.MinutesText(minutes)
 	if not ok then

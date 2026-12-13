@@ -124,6 +124,11 @@ local Commands: { Command } = {
 	{ Id = "MegaLock", Section = "TargetBoost", Target = true, Args = "text = duration (10s to 24h: 45s, 10, 90m, 2h) or Clear" },
 	{ Id = "MegaForce", Section = "TargetBoost", Target = true, Args = "text = duration (10s to 24h; 5 min if empty) or Clear" },
 	{ Id = "GiveTitle", Section = "TargetBoost", Target = true, Args = "text = title Id of Config/Titles (this session), or Clear" },
+	-- L-856 (panneau v5, Features.AdminPanelV5 / AdminPanelV5Dev ; refusées coupé) : l'admin abuse sur CE serveur seulement
+	-- (mêmes arguments qu'AdminAbuse ; rien n'est écrit dans le MemoryStore ni publié), et le RESET d'un seul poste de la cible
+	-- (PanelV5.ResetStats ; text2 = ResetConfirm, tapé par l'admin). ResetStat n'est pas dans ProdSafety.Allowed (refusée en PROD).
+	{ Id = "AdminAbuseHere", Section = "AdminAbuse", Target = false, Args = "like AdminAbuse, on THIS server only" },
+	{ Id = "ResetStat", Section = "Danger", Target = true, Args = "text = stat Id of PanelV5.ResetStats, text2 = ResetConfirm" },
 }
 
 local ById: { [string]: Command } = {}
@@ -214,6 +219,40 @@ local Admin = {
 		Sent = "Sent...",
 		TargetSelf = "Target: you",
 		TargetOther = "Target: %s",
+	},
+	-- L-856 (Clément, accord de Cantin 14/12 ; UI-019 v5, Features.AdminPanelV5 / AdminPanelV5Dev). Valeurs V0.
+	PanelV5 = {
+		-- text2 de la commande Announce (remote AdminAnnounce, argument here) : l'annonce reste sur ce serveur.
+		ScopeHere = "Here",
+		-- Postes du RESET (commande ResetStat), dans l'ordre de DangerSection.ResetList ; « Profile » = ResetProfile (tout le
+		-- profil, achats Robux gardés). Cash : l'argent seul ; Speed : la vitesse seule ; Base : machine et présentoirs à 0 ;
+		-- Titles : titres donnés par un admin retirés ; Boosts : méga tirage, méga lock et méga force de la cible retirés.
+		ResetStats = {
+			{ Id = "Cash", Label = "CASH" },
+			{ Id = "Speed", Label = "SPEED" },
+			{ Id = "Base", Label = "BASE LEVELS" },
+			{ Id = "Titles", Label = "GIVEN TITLES" },
+			{ Id = "Boosts", Label = "TARGET BOOSTS" },
+			{ Id = "Profile", Label = "WHOLE PROFILE" },
+		} :: { { Id: string, Label: string } },
+		-- Cantin 14/12 (« tu peux le mettre en prod en vrai ») : avec le panneau v5 allumé, ces dons sont aussi permis sur un
+		-- serveur PROD (AdminProdSafety), mais seulement à un admin de UserIds (jamais par le seul rang du groupe), montant borné
+		-- par MaxAmount (AdminService), et chaque don va au journal admin (AdminLog_v1), même sans AdminProdSafety.
+		ProdGive = { "GiveCash", "GiveSpeed" } :: { string },
+		-- Relecture du 14/12 (V0) : borne d'un don qui arrête une faute de frappe : argent ≤ max(CashIncomeSeconds × revenu par
+		-- seconde actuel de la cible, CashFloor) ; vitesse ≤ max(SpeedFactor × sa vitesse actuelle, SpeedFloor).
+		GiveCaps = { CashIncomeSeconds = 1000, CashFloor = 1e15, SpeedFactor = 10, SpeedFloor = 1e12 },
+		-- Délai entre deux commandes du même LAUNCH de l'admin abuse (s) : sous le débit du remote AdminCommand (5 par s).
+		LaunchGap = 0.25,
+		Messages = {
+			Off = "Admin panel v5 is off (Features.AdminPanelV5).",
+			UnknownStat = "Unknown reset.",
+			ConfirmFirst = "Type RESET to confirm.",
+			ResetDone = "%s: %s reset",
+			ScopeHere = "this server chosen",
+			TooMuch = "Too much at once: %s max for %s (typo?).",
+			Inexact = "Speed too big for an exact gift.",
+		},
 	},
 	Commands = Commands,
 	ById = ById,

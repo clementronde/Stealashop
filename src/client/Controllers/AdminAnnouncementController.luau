@@ -16,8 +16,15 @@
 -- Touché dans l'écran de Clément : Enabled, DisplayOrder, Position de Banner pendant
 -- l'apparition (rendue à la fin), Text de Message.
 --
+-- L-856 (Clément, UI-019 v5 ; Features.AdminPanelV5 / AdminPanelV5Dev, lus à chaque annonce) : annonces façon chat. Allumé, une
+-- annonce devient une ligne de UI_AnnounceChat (Config/AdminAnnounce.ChatScreen : Root, Line caché que le code copie, avec
+-- Avatar = tête de l'auteur, AuthorLabel = son nom, MessageLabel = le texte), sinon d'un repli gris construit ici (même noms,
+-- sans fond). Chaque ligne vit ChatSeconds s puis s'efface (ChatFade s) ; au plus ChatMaxLines lignes, la plus ancienne part
+-- la première et les autres remontent (UIListLayout de Root). Le bandeau n'est alors plus montré. Coupé : comme avant.
+-- Touché dans UI_AnnounceChat : Enabled, DisplayOrder, copies de Line (Text, Image, transparences pendant l'effacement).
+--
 -- API (client ; bancs, barre de commande) :
---   AdminAnnouncementController.Show(text, seconds)
+--   AdminAnnouncementController.Show(text, seconds, by?, byName?)
 --   AdminAnnouncementController.TopOrder(playerGui, except?) -> number
 --   AdminAnnouncementController.GetState() -> { Shown: string?, Count: number, Order: number?, Fallback: boolean? }
 
@@ -187,7 +194,229 @@ local function hiddenPosition(shown: View): UDim2
 	return shown.home - UDim2.fromOffset(0, height + 16)
 end
 
-function AdminAnnouncementController.Show(text: string, seconds: number)
+------------------------------------------------------------------------------
+-- L-856 : annonces façon chat (UI_AnnounceChat)
+------------------------------------------------------------------------------
+
+-- Features.AdminPanelV5 (partout) ou AdminPanelV5Dev (jeu DEV, TEST, LAB : Config/ProductIds.IsDev), lus à chaque appel ; sans
+-- les modules (faux arbre de banc) : coupé.
+local function panelV5On(): boolean
+	local ok, on = pcall(function(): boolean
+		local config = Shared:WaitForChild("Config")
+		local features = config:FindFirstChild("Features")
+		if features == nil then
+			return false
+		end
+		local flags = (require :: any)(features)
+		if flags.AdminPanelV5 == true then
+			return true
+		end
+		if flags.AdminPanelV5Dev ~= true then
+			return false
+		end
+		local ids = config:FindFirstChild("ProductIds")
+		return ids ~= nil and (require :: any)(ids).IsDev == true
+	end)
+	return ok and on == true
+end
+
+type Chat = { gui: ScreenGui, root: GuiObject, line: GuiObject }
+
+local chat: Chat? = nil
+local chatLines: { GuiObject } = {}
+local chatOrder = 0
+local heads: { [number]: string } = {}
+
+-- Repli gris de UI_AnnounceChat : en haut, au milieu, sans fond ; tailles en Scale.
+local function buildChat(playerGui: Instance, name: string): ScreenGui
+	local gui = Instance.new("ScreenGui")
+	gui.Name = name
+	gui.ResetOnSpawn = false
+	gui.Enabled = false
+	gui.DisplayOrder = Settings.DisplayOrder
+	placeTop(gui)
+	local root = Instance.new("Frame")
+	root.Name = "Root"
+	root.BackgroundTransparency = 1
+	root.AnchorPoint = Vector2.new(0.5, 0)
+	root.Position = UDim2.fromScale(0.5, 0.12)
+	root.Size = UDim2.fromScale(0.5, 0.3)
+	root.Parent = gui
+	local layout = Instance.new("UIListLayout")
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0.02, 0)
+	layout.Parent = root
+	local line = Instance.new("Frame")
+	line.Name = "Line"
+	line.BackgroundTransparency = 1
+	line.Size = UDim2.fromScale(1, 0.18)
+	line.Visible = false
+	line.Parent = root
+	local avatar = Instance.new("ImageLabel")
+	avatar.Name = "Avatar"
+	avatar.BackgroundTransparency = 1
+	avatar.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	avatar.Size = UDim2.fromScale(1, 1)
+	avatar.Parent = line
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = avatar
+	local function label(labelName: string, y: number, height: number): TextLabel
+		local made = Instance.new("TextLabel")
+		made.Name = labelName
+		made.BackgroundTransparency = 1
+		made.Position = UDim2.fromScale(0.1, y)
+		made.Size = UDim2.fromScale(0.9, height)
+		made.Font = Enum.Font.GothamBold
+		made.TextColor3 = Color3.new(1, 1, 1)
+		made.TextStrokeTransparency = 0.3
+		made.TextScaled = true
+		made.TextXAlignment = Enum.TextXAlignment.Left
+		made.Text = ""
+		made.Parent = line
+		local bounds = Instance.new("UITextSizeConstraint")
+		bounds.MinTextSize = 11
+		bounds.MaxTextSize = 24
+		bounds.Parent = made
+		return made
+	end
+	label("AuthorLabel", 0, 0.4)
+	label("MessageLabel", 0.4, 0.6)
+	gui.Parent = playerGui
+	return gui
+end
+
+-- L'écran de chat (de Clément s'il a Root et Line, sinon le repli à côté, sous un autre nom) ; nil sans PlayerGui ou Config.
+local function chatView(): Chat?
+	local known = chat
+	if known ~= nil and known.gui.Parent ~= nil and known.line.Parent ~= nil then
+		return known
+	end
+	chat = nil
+	if Settings == nil or type(Settings.ChatScreen) ~= "string" then
+		return nil
+	end
+	local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
+	if playerGui == nil then
+		return nil
+	end
+	local function complete(gui: Instance?): Chat?
+		if gui == nil or not gui:IsA("ScreenGui") then
+			return nil
+		end
+		local root = Find.path(gui, "Root")
+		local line = if root then Find.path(root, "Line") else nil
+		if root == nil or not root:IsA("GuiObject") or line == nil or not line:IsA("GuiObject") then
+			return nil
+		end
+		return { gui = gui :: ScreenGui, root = root :: GuiObject, line = line :: GuiObject }
+	end
+	local clement = playerGui:FindFirstChild(Settings.ChatScreen)
+	local made = complete(clement)
+	if made == nil then
+		local name = if clement ~= nil then `{Settings.ChatScreen}_Code` else Settings.ChatScreen
+		made = complete(playerGui:FindFirstChild(name)) or complete(buildChat(playerGui, name))
+	end
+	if made then
+		made.line.Visible = false
+	end
+	chat = made
+	return made
+end
+
+local function setText(root: Instance, name: string, text: string)
+	local found = Find.path(root, name)
+	if found and (found:IsA("TextLabel") or found:IsA("TextButton")) then
+		(found :: any).RichText = false -- texte d'un admin : jamais de balises
+		(found :: any).Text = text
+	end
+end
+
+-- Efface une ligne (textes et image transparents en ChatFade s), puis la retire ; écran éteint sans ligne.
+local function dropLine(view: Chat, line: GuiObject, fade: number)
+	local index = table.find(chatLines, line)
+	if index == nil then
+		return
+	end
+	table.remove(chatLines, index)
+	local info = TweenInfo.new(math.max(fade, 0), Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	for _, object in line:GetDescendants() do
+		if object:IsA("TextLabel") then
+			TweenService:Create(object, info, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		elseif object:IsA("ImageLabel") then
+			TweenService:Create(object, info, { ImageTransparency = 1 }):Play()
+		end
+	end
+	task.delay(math.max(fade, 0), function()
+		line:Destroy()
+		if #chatLines == 0 then
+			view.gui.Enabled = false
+		end
+	end)
+end
+
+local function headOf(line: GuiObject, userId: number)
+	local avatar = Find.path(line, "Avatar")
+	if avatar == nil or not avatar:IsA("ImageLabel") then
+		return
+	end
+	local image = avatar :: ImageLabel
+	local cached = heads[userId]
+	if cached then
+		image.Image = cached
+		return
+	end
+	task.spawn(function()
+		local ok, found = pcall(function(): any
+			return Players:GetUserThumbnailAsync(userId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size48x48)
+		end)
+		if ok and type(found) == "string" then
+			heads[userId] = found
+			if image.Parent ~= nil then
+				image.Image = found
+			end
+		end
+	end)
+end
+
+-- Une ligne de chat pour cette annonce ; vrai si montrée.
+local function showChat(text: string, by: number?, byName: string?): boolean
+	local view = chatView()
+	if view == nil then
+		return false
+	end
+	chatOrder += 1
+	count += 1
+	shownText = text
+	local line = view.line:Clone()
+	line.Name = `Line_{chatOrder}`
+	line.LayoutOrder = chatOrder
+	setText(line, "AuthorLabel", if byName ~= nil and byName ~= "" then byName else "Admin")
+	setText(line, "MessageLabel", text)
+	if by ~= nil and by > 0 then
+		headOf(line, by)
+	end
+	line.Visible = true
+	line.Parent = view.line.Parent
+	table.insert(chatLines, line)
+	while #chatLines > math.max(1, Settings.ChatMaxLines) do
+		dropLine(view, chatLines[1], 0)
+	end
+	local playerGui = view.gui.Parent
+	if playerGui then
+		view.gui.DisplayOrder = AdminAnnouncementController.TopOrder(playerGui, view.gui)
+	end
+	view.gui.Enabled = true
+	task.delay(Settings.ChatSeconds, function()
+		dropLine(view, line, Settings.ChatFade)
+	end)
+	return true
+end
+
+function AdminAnnouncementController.Show(text: string, seconds: number, by: number?, byName: string?)
+	if Settings ~= nil and type(text) == "string" and text ~= "" and panelV5On() and showChat(text, by, byName) then
+		return -- L-856 : ligne de chat
+	end
 	local shown = current()
 	if shown == nil or type(text) ~= "string" or text == "" or type(seconds) ~= "number" or seconds <= 0 then
 		return
@@ -243,8 +472,8 @@ function AdminAnnouncementController.Start()
 		warn(`[AdminAnnouncementController] Net indisponible : {net}`)
 		return
 	end
-	net.Client.AdminAnnouncement:Connect(function(text: string, seconds: number)
-		AdminAnnouncementController.Show(text, seconds)
+	net.Client.AdminAnnouncement:Connect(function(text: string, seconds: number, by: number?, byName: string?)
+		AdminAnnouncementController.Show(text, seconds, by, byName)
 	end)
 	-- L'écran de Clément éteint dès qu'il arrive (il ne s'allume qu'avec une annonce).
 	local playerGui = localPlayer:WaitForChild("PlayerGui")

@@ -36,6 +36,14 @@ local AdminAnnounce = {
 	-- Apparition et disparition du bandeau (s).
 	FadeIn = 0.2,
 	FadeOut = 0.25,
+	-- L-856 (Clément, UI-019 v5 ; Features.AdminPanelV5 / AdminPanelV5Dev) : annonces façon chat. Écran facultatif de Clément
+	-- UI_AnnounceChat (Root, Line caché : Avatar, AuthorLabel, MessageLabel), sinon un repli gris construit par le code. Une ligne
+	-- par annonce (tête et nom de l'auteur, texte sans fond), ChatSeconds s chacune, puis elle s'efface en ChatFade s ; au plus
+	-- ChatMaxLines lignes (la plus ancienne part la première). Valeurs V0 (7 s : demande de Clément).
+	ChatScreen = "UI_AnnounceChat",
+	ChatSeconds = 7,
+	ChatFade = 0.4,
+	ChatMaxLines = 5,
 	-- Textes du jeu (anglais), réponses au panneau admin.
 	Messages = {
 		Off = "Announcements are off (Features.AdminAnnounce).",

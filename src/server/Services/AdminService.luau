@@ -82,6 +82,15 @@
 --   GiveTitle                          pour la cible, AdminTargetService.Command (méga tirage de sa prochaine ouverture,
 --                                      verrou de sa boutique, vitrine PNJ cassée d'un coup, titre de la session) ; admins de
 --                                      Admin.UserIds seulement ; permises en PROD, toujours au journal, comme AdminAbuse
+--   AdminAbuseHere (L-856)             panneau v5 (Features.AdminPanelV5 / …Dev ; refusée coupé) : AdminAbuse sur CE serveur
+--                                      seulement (AdminAbuseService.Command, here = true) ; permise en PROD, au journal
+--   GiveCash, GiveSpeed en PROD         Cantin 14/12, panneau v5 allumé : permises sur un serveur PROD (AdminProdSafety) à un
+--                                      admin de Admin.UserIds seulement (Admin.PanelV5.ProdGive), montant revalidé (1 à
+--                                      MaxAmount), toujours au journal ; les autres refus de la PROD ne changent pas
+--   ResetStat (L-856)                  panneau v5 : text = poste de Admin.PanelV5.ResetStats (Cash, Speed, Base, Titles,
+--                                      Boosts, Profile), text2 = Admin.ResetConfirm ; seul ce poste de la cible change.
+--                                      Refusée coupé et en PROD ; toujours au journal. Announce : text2 = PanelV5.ScopeHere
+--                                      (remote AdminAnnounce, here = true) = THIS SERVER ; refusée panneau coupé
 --
 -- Crochets Studio : écouter des attributs du Workspace ne vaut qu'en Studio (en-têtes de ces services) ; les
 -- commandes qui en dépendent sont StudioOnly. Les ouvrir en ligne : une ligne par service, à décider.
@@ -245,6 +254,11 @@ local function switchOn(name: string): boolean
 	return productIds ~= nil and productIds.IsDev == true
 end
 
+-- L-856 (Clément, accord de Cantin 14/12) : panneau admin v5 (Features.AdminPanelV5 / AdminPanelV5Dev), lu à chaque appel.
+local function panelV5On(): boolean
+	return switchOn("AdminPanelV5")
+end
+
 -- L'interrupteur, lu à chaque appel.
 local function safetyOn(): boolean
 	local features = Features :: any
@@ -359,9 +373,16 @@ local function envState(): (string, boolean, boolean)
 end
 
 -- La commande est-elle permise sur un serveur PROD ?
-local function prodAllows(commandId: string, text: string?): boolean
+local function prodAllows(commandId: string, text: string?, admin: Player?): boolean
+	if table.find(Admin.PanelV5.ProdGive, commandId) ~= nil and panelV5On() then
+		-- Cantin 14/12 : don d'argent et de vitesse permis en PROD, admins de UserIds seulement (montant revalidé par le handler)
+		return admin ~= nil and table.find(Admin.UserIds, admin.UserId) ~= nil
+	end
 	if commandId == "AdminAbuse" then
 		return true -- 11/12 : jeu public, AdminAbuseService décide (interrupteur, admins de la liste)
+	end
+	if commandId == "AdminAbuseHere" then
+		return true -- L-856 : la même chose sur ce seul serveur (interrupteur AdminPanelV5, AdminAbuseService décide)
 	end
 	if commandId == "Announce" then
 		return true -- 11/12 : annonces des admins, AdminAnnounceService décide (interrupteur, admins de la liste)
@@ -874,10 +895,33 @@ local function giveAmount(call: Call, add: (Player, number) -> number?, what: st
 	return true, `Gave {what} {Format.short(amount)} to {call.target.Name}`
 end
 
+-- L-856 (relecture du 14/12, panneau v5 allumé) : borne qui arrête une faute de frappe, V0 : argent ≤ max(1 000 × revenu par
+-- seconde actuel de la cible, 1e15) ; vitesse ≤ max(10 × sa vitesse actuelle, 1e12). nil = pas de borne de plus (coupé).
+local function typoCap(call: Call, what: string): number?
+	if not panelV5On() then
+		return nil
+	end
+	local caps = Admin.PanelV5.GiveCaps
+	if what == "Cash" then
+		local ok, income = pcall(function(): any
+			return DisplayService.GetIncome(call.target)
+		end)
+		local perSecond = if ok and type(income) == "number" and income == income and income > 0 then income else 0
+		return math.max(caps.CashIncomeSeconds * perSecond, caps.CashFloor)
+	end
+	local data = DataService.Get(call.target)
+	local speed = if data and type(data.Stats.Speed) == "number" then data.Stats.Speed else 0
+	return math.max(caps.SpeedFactor * speed, caps.SpeedFloor)
+end
+
 handlers.GiveCash = function(call: Call): (boolean, string)
 	local amount = call.value
 	if amount == nil or amount < 1 or amount > Admin.MaxAmount then
 		return false, `Amount must be 1 to {Format.short(Admin.MaxAmount)}.`
+	end
+	local cap = typoCap(call, "Cash")
+	if cap ~= nil and amount > cap then
+		return false, string.format(Admin.PanelV5.Messages.TooMuch, Format.short(cap), call.target.Name)
 	end
 	if DataService.AddCash(call.target, amount) == nil then
 		return false, "Profile not loaded."
@@ -886,6 +930,20 @@ handlers.GiveCash = function(call: Call): (boolean, string)
 end
 
 handlers.GiveSpeed = function(call: Call): (boolean, string)
+	local amount = call.value
+	local cap = typoCap(call, "Speed")
+	if cap ~= nil and amount ~= nil and amount >= 1 and amount <= Admin.MaxAmount then
+		if amount > cap then
+			return false, string.format(Admin.PanelV5.Messages.TooMuch, Format.short(cap), call.target.Name)
+		end
+		-- Au-delà de 2^53, un don qui ne survit pas exactement à l'addition est refusé (jamais perdu en silence) ; StatsService
+		-- n'a pas de report comme l'argent (DataService, BigMoneySafe).
+		local data = DataService.Get(call.target)
+		local speed = if data then data.Stats.Speed else 0
+		if (speed + amount) - speed ~= amount then
+			return false, Admin.PanelV5.Messages.Inexact
+		end
+	end
 	return giveAmount(call, StatsService.AddSpeed, "Speed")
 end
 
@@ -1136,6 +1194,21 @@ handlers.AdminAbuse = function(call: Call): (boolean, string)
 	return service.Command(call.admin, nonEmpty(call.text), call.value, nonEmpty(call.text2))
 end
 
+-- L-856 (panneau v5) : l'admin abuse sur CE serveur seulement (AdminAbuseService.Command, here = true) ; refusée coupé.
+handlers.AdminAbuseHere = function(call: Call): (boolean, string)
+	if not panelV5On() then
+		return false, Admin.PanelV5.Messages.Off
+	end
+	local module = script.Parent:FindFirstChild("AdminAbuseService")
+	local ok, service = pcall(function(): any
+		return if module ~= nil then (require :: any)(module) else nil
+	end)
+	if not ok or type(service) ~= "table" then
+		return false, "Admin abuse unavailable."
+	end
+	return service.Command(call.admin, nonEmpty(call.text), call.value, nonEmpty(call.text2), true)
+end
+
 -- L-797 (Clément, 12/12, vidéos) : MegaLuck, MegaLock, MegaForce et GiveTitle pour la cible, AdminTargetService, cherché à
 -- l'appel (absent d'un faux arbre de banc : commande refusée).
 local function targetBoost(commandId: string): Handler
@@ -1162,6 +1235,12 @@ handlers.Announce = function(call: Call): (boolean, string)
 	end)
 	if not ok or type(service) ~= "table" then
 		return false, "Announcements unavailable."
+	end
+	if call.text2 == Admin.PanelV5.ScopeHere then
+		if not panelV5On() then
+			return false, Admin.PanelV5.Messages.Off -- L-856 : une annonce « ce serveur » ne part jamais partout
+		end
+		return service.Command(call.admin, call.text, call.value, true) -- L-856 : THIS SERVER
 	end
 	return service.Command(call.admin, call.text, call.value)
 end
@@ -1207,6 +1286,96 @@ handlers.ResetProfile = function(call: Call): (boolean, string)
 		end
 	end)
 	return true, `{name}'s profile will be reset`
+end
+
+-- L-856 (panneau v5, Features.AdminPanelV5) : RESET d'un seul poste de la cible (Admin.PanelV5.ResetStats), confirmé par le mot
+-- Admin.ResetConfirm tapé par l'admin (text2). Seul le poste choisi change ; « Profile » = ResetProfile. Refusée coupé, et en PROD
+-- (absente de ProdSafety.Allowed).
+local function optionalService(name: string): any
+	local module = script.Parent:FindFirstChild(name)
+	local ok, service = pcall(function(): any
+		return if module ~= nil then (require :: any)(module) else nil
+	end)
+	return if ok and type(service) == "table" then service else nil
+end
+
+local function adminTargetConfig(): any
+	local module = Shared.Config:FindFirstChild("AdminTarget")
+	local ok, value = pcall(function(): any
+		return if module ~= nil then (require :: any)(module) else nil
+	end)
+	return if ok and type(value) == "table" then value else nil
+end
+
+handlers.ResetStat = function(call: Call): (boolean, string)
+	local v5 = Admin.PanelV5
+	if not panelV5On() then
+		return false, v5.Messages.Off
+	end
+	local stat: string? = nil
+	for _, entry in v5.ResetStats do
+		if entry.Id == call.text then
+			stat = entry.Id
+		end
+	end
+	if stat == nil then
+		return false, v5.Messages.UnknownStat
+	end
+	if call.text2 ~= Admin.ResetConfirm then
+		return false, v5.Messages.ConfirmFirst
+	end
+	if stat == "Profile" then
+		return handlers.ResetProfile({ admin = call.admin, target = call.target, text = Admin.ResetConfirm })
+	end
+	local target = call.target
+	local data = DataService.Get(target)
+	if data == nil then
+		return false, "Profile not loaded."
+	end
+	if stat == "Cash" then
+		if data.Cash > 0 and not DataService.SpendCash(target, data.Cash) then
+			return false, "Cash not reset."
+		end
+	elseif stat == "Speed" then
+		data.Stats.Speed = 0
+		StatsService.Refresh(target)
+	elseif stat == "Base" then
+		local upgrades = data.Upgrades :: any
+		upgrades.Treadmill = 0
+		upgrades.DisplaySlots = 0
+		refreshBase(target)
+	elseif stat == "Titles" then
+		local titles = optionalService("PlayerTitleService")
+		if titles == nil or type(titles.AdminClearGranted) ~= "function" then
+			return false, "Titles unavailable."
+		end
+		local ok, why = (titles :: any).AdminClearGranted(target)
+		if not ok then
+			return false, `Titles not reset ({why}).`
+		end
+		-- Le titre donné affiché par le panneau (attribut AdminGivenTitle posé par AdminTargetService) part aussi.
+		local config = adminTargetConfig()
+		if config ~= nil and type(config.TitleAttribute) == "string" then
+			target:SetAttribute(config.TitleAttribute, nil)
+		end
+	elseif stat == "Boosts" then
+		local service = optionalService("AdminTargetService")
+		local config = adminTargetConfig()
+		if service == nil or type(service.Command) ~= "function" or config == nil then
+			return false, "Target boosts unavailable."
+		end
+		local failed: { string } = {}
+		for _, id in { "MegaLuck", "MegaLock", "MegaForce" } do -- les trois, même si l'un rate
+			local ok, why = (service :: any).Command(call.admin, id, target, nil, config.ClearText)
+			if not ok then
+				table.insert(failed, `{id}: {why}`)
+			end
+		end
+		if #failed > 0 then
+			return false, table.concat(failed, " ; ")
+		end
+	end
+	return true, string.format(v5.Messages.ResetDone, target.Name, stat)
 end
 
 -- a527 : Features.AdminForceUnbox (partout) ou AdminForceUnboxDev (jeu DEV et TEST, Config/ProductIds.IsDev), lus à chaque
@@ -1359,6 +1528,14 @@ function AdminService.Run(admin: Player, commandId: string, target: Player?, val
 	end
 	-- 11/12 (admin abuse) : chaque AdminAbuse va dans le journal, même sans AdminProdSafety (AdminLog_v1 en PROD réelle).
 	local logged = prodRules or commandId == "AdminAbuse" or commandId == "Announce" -- 11/12 : annonces aussi
+	if commandId == "AdminAbuseHere" or commandId == "ResetStat" then
+		logged = true -- L-856 : l'admin abuse de ce serveur et le RESET d'un poste, toujours au journal
+	end
+	if table.find(Admin.PanelV5.ProdGive, commandId) ~= nil and panelV5On() and realEnv() == "PROD" then
+		-- Cantin 14/12 : chaque don d'argent ou de vitesse au journal sur un serveur PROD (AdminLog_v1), même sans AdminProdSafety ;
+		-- avec AdminProdSafety, la PROD simulée y est déjà (prodRules). DEV, TEST, Studio : comme avant, pas de journal.
+		logged = true
+	end
 	if Admin.ById[commandId] ~= nil and Admin.ById[commandId].Section == "TargetBoost" then
 		logged = true -- L-797 : boosts d'un joueur ciblé, toujours au journal
 	end
@@ -1405,7 +1582,12 @@ function AdminService.Run(admin: Player, commandId: string, target: Player?, val
 	if command == nil or handler == nil then
 		return finish(false, "Unknown command.")
 	end
-	if prodRules and not prodAllows(commandId, text) then
+	-- L-856 (relecture du 14/12) : sur un vrai serveur PROD, les dons d'argent et de vitesse ne passent qu'aux admins de
+	-- Admin.UserIds (jamais par le seul rang du groupe), AdminProdSafety allumé ou non (panneau v5 allumé).
+	if table.find(Admin.PanelV5.ProdGive, commandId) ~= nil and panelV5On() and realEnv() == "PROD" and table.find(Admin.UserIds, admin.UserId) == nil then
+		return finish(false, SAFETY.Messages.Refused, if command.Target then (present(target) or admin).Name else nil)
+	end
+	if prodRules and not prodAllows(commandId, text, admin) then
 		return finish(false, SAFETY.Messages.Refused, if command.Target then (present(target) or admin).Name else nil)
 	end
 	if command.StudioOnly and not IS_STUDIO and not (command.DevOnline and DEV_LIKE) then -- a506 : DevOnline
@@ -1438,7 +1620,11 @@ function AdminService.Init()
 	-- 11/12 (Cantin, Features.AdminAnnounce) : SEND TO ALL SERVERS, texte long ; la commande Announce comme les autres.
 	local announceRemote = (Net.Server :: any).AdminAnnounce -- absent d'un faux Net de banc : rien
 	if announceRemote ~= nil then
-		announceRemote:Connect(function(player: Player, text: string, seconds: number?)
+		announceRemote:Connect(function(player: Player, text: string, seconds: number?, here: boolean?)
+			if here == true then -- L-856 : THIS SERVER ; panneau v5 coupé : refusée par la commande (jamais tous les serveurs)
+				AdminService.Run(player, "Announce", nil, seconds, text, Admin.PanelV5.ScopeHere)
+				return
+			end
 			AdminService.Run(player, "Announce", nil, seconds, text)
 		end)
 	end

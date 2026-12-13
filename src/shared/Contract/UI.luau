@@ -2187,6 +2187,57 @@ for _, screenDef in UI.Screens do
 		end
 	end
 end
+-- L-856 (Clément, UI-019 v5 validée le 13/12 ; Features.AdminPanelV5 / …Dev) : panneau admin v5. Tout est facultatif : absent,
+-- AdminController construit un repli gris aux mêmes noms (ou garde le comportement d'avant). Noms de la liste « Liaison » d'UI-019
+-- (script tools/clement/ui_admin_v5_gris.luau) ; ScopeThisButton / ScopeAllButton de AdminAbuseSection, les − / + et LevelLabel
+-- de BaseSection, StateLabel et ActionLabel des cartes d'EventList : noms proposés par le code (V0).
+for _, screenDef in UI.Screens do
+	if screenDef.Name == "UI_Admin" then
+		local v5: { Element } = {
+			{ Path = "AdminAbuseSection.BoostList.Template.RowFactorBox", Class = "TextBox" },
+			{ Path = "AdminAbuseSection.BoostList.Template.RowMinutesBox", Class = "TextBox" },
+			{ Path = "AdminAbuseSection.ScopeThisButton", Class = BUTTON },
+			{ Path = "AdminAbuseSection.ScopeAllButton", Class = BUTTON },
+			{ Path = "ThemesSection.ThemeList.Template", Class = "GuiObject", Template = true },
+			{ Path = "ThemesSection.ThemeList.Template.EntryName", Class = "TextLabel" },
+			{ Path = "ThemesSection.ScopeThisButton", Class = BUTTON },
+			{ Path = "ThemesSection.ScopeAllButton", Class = BUTTON },
+			{ Path = "AnnounceSection.ScopeThisButton", Class = BUTTON },
+			{ Path = "AnnounceSection.ScopeAllButton", Class = BUTTON },
+			{ Path = "EventsSection.EventList.Template.StateLabel", Class = "TextLabel" },
+			{ Path = "EventsSection.EventList.Template.ActionLabel", Class = "TextLabel" },
+			{ Path = "DangerSection.ResetList.Template", Class = "GuiObject", Template = true },
+			{ Path = "DangerSection.ResetList.Template.EntryName", Class = "TextLabel" },
+			{ Path = "DangerSection.ResetList.Template.ResetItemButton", Class = BUTTON },
+			{ Path = "ResetConfirm", Class = "GuiObject" },
+			{ Path = "ResetConfirm.ConfirmText", Class = "TextLabel" },
+			{ Path = "ResetConfirm.ConfirmBox", Class = "TextBox" },
+			{ Path = "ResetConfirm.ConfirmButton", Class = BUTTON },
+			{ Path = "ResetConfirm.CancelButton", Class = BUTTON },
+		}
+		for _, row in { "Treadmill", "ShopLevel", "Rayons" } do
+			table.insert(v5, { Path = `BaseSection.{row}Row.{row}MinusButton`, Class = BUTTON })
+			table.insert(v5, { Path = `BaseSection.{row}Row.{row}PlusButton`, Class = BUTTON })
+			table.insert(v5, { Path = `BaseSection.{row}Row.{row}LevelLabel`, Class = "TextLabel" })
+		end
+		for _, element in v5 do
+			table.insert(screenDef.Elements, { Path = element.Path, Class = element.Class, Template = element.Template, Optional = true, Note = "panneau v5 : repli du code (L-856)" })
+		end
+	end
+end
+-- L-856 : annonces façon chat (AdminAnnouncementController, Config/AdminAnnounce.ChatScreen) ; facultatif : absent, repli gris.
+table.insert(UI.Screens, {
+	Name = "UI_AnnounceChat",
+	Class = "ScreenGui",
+	Optional = true,
+	Elements = {
+		{ Path = "Root", Class = "GuiObject" },
+		{ Path = "Root.Line", Class = "GuiObject", Template = true },
+		{ Path = "Root.Line.Avatar", Class = "ImageLabel" },
+		{ Path = "Root.Line.AuthorLabel", Class = "TextLabel" },
+		{ Path = "Root.Line.MessageLabel", Class = "TextLabel" },
+	} :: { Element },
+})
 table.insert(UI.Screens, {
 	Name = "UI_Announcement",
 	Class = "ScreenGui",

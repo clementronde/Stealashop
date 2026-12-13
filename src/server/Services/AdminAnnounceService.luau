@@ -22,13 +22,15 @@
 -- durée dans les bornes, heure pas dans le futur (ClockSkew) et annonce pas déjà finie ; refusé = une ligne dans la
 -- sortie, rien n'est montré. Le texte reçu n'est pas refiltré (déjà filtré par le serveur qui l'envoie). Un même Nonce
 -- n'est montré qu'une fois (son propre message revient par l'abonnement).
--- Montrer : remote AdminAnnouncement(text, seconds) à tous les joueurs du serveur (seconds = temps qui reste).
+-- Montrer : remote AdminAnnouncement(text, seconds, by, byName) à tous les joueurs du serveur (seconds = temps qui reste ; L-856 :
+-- by et byName = l'admin qui écrit, pour la ligne de chat d'UI_AnnounceChat). L-856 (panneau v5) : Command(…, here = true) montre
+-- l'annonce sur CE serveur seulement, sans la publier.
 -- Attribut AdminAnnounceOn = true sur chaque admin de UserIds quand l'interrupteur est allumé (onglet du panneau).
 --
 -- API (serveur, bancs) :
 --   AdminAnnounceService.IsOn() -> boolean
 --   AdminAnnounceService.Clean(value) -> string?
---   AdminAnnounceService.Command(admin, text?, seconds?) -> (ok, message)
+--   AdminAnnounceService.Command(admin, text?, seconds?, here?) -> (ok, message)
 --   AdminAnnounceService.Validate(data, now) -> (message?, raison?)
 --   AdminAnnounceService.Receive(data) -> boolean      message de MessagingService : montré ?
 --   AdminAnnounceService.Step()                        attribut des admins, nonces oubliés
@@ -40,6 +42,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
+local Admin = require(Shared.Config.Admin)
 local AdminAnnounce = require(Shared.Config.AdminAnnounce)
 local Features = require(Shared.Config.Features)
 local Net = require(Shared.Net.Net)
@@ -156,7 +159,7 @@ local function show(message: any, source: string): boolean
 	if remaining <= 0 then
 		return false
 	end
-	Net.Server.AdminAnnouncement:FireAll(message.Text, remaining)
+	Net.Server.AdminAnnouncement:FireAll(message.Text, remaining, message.By, message.ByName) -- L-856 : auteur (ligne de chat)
 	counts.Shown += 1
 	last = { Nonce = message.Nonce, Text = message.Text, Seconds = remaining, By = message.By, ByName = message.ByName }
 	log(`annonce de {message.ByName} ({source}), {math.ceil(remaining)} s : {message.Text}`)
@@ -195,7 +198,7 @@ local function filter(text: string, userId: number): string?
 	return if type(result) == "string" then result else nil
 end
 
-function AdminAnnounceService.Command(admin: Player, text: string?, seconds: number?): (boolean, string)
+function AdminAnnounceService.Command(admin: Player, text: string?, seconds: number?, here: boolean?): (boolean, string)
 	if not AdminAnnounceService.IsOn() then
 		return false, MESSAGES.Off
 	end
@@ -239,6 +242,9 @@ function AdminAnnounceService.Command(admin: Player, text: string?, seconds: num
 		Job = AdminAbuseService.JobId(),
 	}
 	show(message, "ce serveur")
+	if here == true then -- L-856 : THIS SERVER (AdminService ne le passe qu'interrupteur AdminPanelV5 allumé) : rien n'est publié
+		return true, string.format(MESSAGES.SentLocal, Admin.PanelV5.Messages.ScopeHere)
+	end
 	local ok, err = AdminAbuseService.Publish(AdminAnnounce.Topic, message)
 	if not ok then
 		log(`envoi raté : {err}`)
