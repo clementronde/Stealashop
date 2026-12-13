@@ -42,7 +42,7 @@ local LAB_UNIVERSE_ID = 10779757060
 local EPAISSEUR_MIN = 0.05
 local LONG = 16 -- sur la chaussee, une etendue en x > 16 est reduite par Tx, sinon la piece garde sa taille
 local THIN = 12
-local STOP_TINY = 450 -- 13/12 : le Chef accepte le plancher 0,05 pour les moulures fines (DRY_RUN du DEV v2340 : 375 pieces MAGASIN/DERRIERE ramenees a 0,05 contre une limite de 200) ; au-dela de 450, arret
+local STOP_TINY = 750 -- 13/12 (Chef de projet) : la relance compte 680 pièces au plancher 0,05, surtout des vitres, des arcs, des tableaux, des lames et des cadrans fins (zones 1 et 2) ; 0,05 est sans effet visible pour elles. Le reste du DRY_RUN est bon.
 local ABS_VEC = { ShutterClosedPivot = true, Map032_Avant = true }
 local ABS_X = { OrigX = true, Map033_OrigX = true }
 local SCALE_NUM = { Map014_dx = true }
