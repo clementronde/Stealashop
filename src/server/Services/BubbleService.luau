@@ -77,7 +77,7 @@ type State = {
 	nextSpawnAt: number,
 	lastClaimAt: number,
 	lastPromptAt: number, -- 12/12 : os.clock() de la dernière fenêtre d'achat ouverte (bulle payante)
-	waiting: number?, -- audit du 13/12 (FreeBubbleWaitsPaid) : ×N d'une bulle gratuite prise pendant un boost payé, en attente
+	waiting: number, -- audit du 13/12 (FreeBubbleWaitsPaid) : 0 = rien ; sinon ×N d'une bulle gratuite prise pendant un boost payé, en attente
 }
 
 type Chance = { Multiplier: number, Percent: number, ProductKey: string? }
@@ -279,7 +279,13 @@ local function boostCut(player: Player, multiplier: number, left: number)
 	if type(data[OWED_FIELD]) ~= "table" then
 		data[OWED_FIELD] = {}
 	end
-	entry.Credits = math.floor(left)
+	-- Revue du 13/12 : jamais plus que le reste payé (relances par une bulle gratuite, interrupteur d'attente coupé).
+	local owedLeft = math.floor(left) - math.floor(entry.Extra or 0)
+	entry.Extra = nil
+	if owedLeft < 1 then
+		return
+	end
+	entry.Credits = owedLeft
 	table.insert(data[OWED_FIELD], 1, entry)
 end
 
@@ -302,7 +308,10 @@ local function applyOwed(player: Player): boolean
 	local credits = if multiplier >= Bubbles.BigFrom then Bubbles.BoostCreditsBig else Bubbles.BoostCredits
 	-- Audit du 13/12 (PaidBubbleKeep) : entrée rendue à une fin de séance : seulement ses crédits pas versés.
 	local left = entry.Credits
-	if type(left) == "number" and left >= 1 and left < credits then
+	if type(left) == "number" and left < 1 then
+		return true -- Credits à 0 ou négatif : rien à donner, l'entrée est retirée
+	end
+	if type(left) == "number" and left < credits then
 		credits = math.floor(left)
 	end
 	if TrainingService.BubbleBoost(player, multiplier, credits) then
@@ -328,14 +337,14 @@ end
 -- tapis n'a plus de bonus (un autre boost payé dû passe avant, applyOwed). Rythme coupé entre-temps : son gain d'un coup.
 local function applyWaiting(player: Player, state: State)
 	local multiplier = state.waiting
-	if multiplier == nil then
+	if multiplier == 0 then
 		return
 	end
 	settlePaid(player)
 	if TrainingService.BubbleMultiplier(player) > 1 then
 		return
 	end
-	state.waiting = nil
+	state.waiting = 0
 	paidRunning[player] = nil
 	local credits = if multiplier >= Bubbles.BigFrom then Bubbles.BoostCreditsBig else Bubbles.BoostCredits
 	if TrainingService.BubbleBoost(player, multiplier, credits) then
@@ -371,7 +380,7 @@ local function stepPlayer(player: Player, now: number)
 	local state = states[player]
 	if state == nil then
 		-- Début de séance : la première bulle vient après un intervalle, comme les suivantes.
-		state = { bubbles = {}, nextSpawnAt = now + interval(), lastClaimAt = -math.huge, lastPromptAt = -math.huge }
+		state = { bubbles = {}, nextSpawnAt = now + interval(), lastClaimAt = -math.huge, lastPromptAt = -math.huge, waiting = 0 }
 		states[player] = state
 	end
 	local current = state :: State
@@ -466,13 +475,20 @@ function BubbleService.Claim(player: Player, id: string): (boolean, string | num
 	if paidRunning[player] ~= nil and liveOn("FreeBubbleWaitsPaid") then
 		-- Audit du 13/12 (P3, Cantin n° 8) : un boost payé tourne : la bulle est prise mais attend sa fin (la plus forte si
 		-- deux), sans le relancer : il donne exactement ce qui est vendu.
-		state.waiting = math.max(state.waiting or 0, bubble.multiplier)
+		state.waiting = math.max(state.waiting, bubble.multiplier)
 		Net.Server.BubbleGone:Fire(player, bubble.id, "Claimed")
 		return true, 0
 	end
 	local kept = math.max(bubble.multiplier, TrainingService.BubbleMultiplier(player))
 	local credits = if kept >= Bubbles.BigFrom then Bubbles.BoostCreditsBig else Bubbles.BoostCredits
+	local tracked = paidRunning[player]
+	local paidLeft = if tracked ~= nil then TrainingService.BubbleLeft(player) else 0
 	if TrainingService.BubbleBoost(player, bubble.multiplier, credits) then
+		if tracked ~= nil then
+			-- Revue du 13/12 (PaidBubbleKeep, interrupteur d'attente coupé) : la relance donne `Extra` crédits de plus que le
+			-- reste payé ; à la fin de séance, le reste rendu au profil les retranche (jamais plus que ce qui est payé).
+			tracked.Extra = (tracked.Extra or 0) + math.max(0, credits - paidLeft)
+		end
 		Net.Server.BubbleGone:Fire(player, bubble.id, "Claimed")
 		return true, 0
 	end
