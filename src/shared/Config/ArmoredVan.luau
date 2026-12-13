@@ -177,6 +177,8 @@ local ArmoredVan = {
 	-- n'importe qui, sans plafond par joueur.
 	V2 = {
 		StepTime = 25, -- Cantin (27/11) : 6 paliers de 25 s sur les 150 s du trajet
+		-- Cantin (14/12) : texte du Timer de BB_VanGauge, réécrit chaque seconde (Shared/VanCountdown) ; %d = secondes avant le palier suivant.
+		Countdown = { Next = "NEXT ZONE IN %ds", Last = "LAST ZONE!" },
 		StepZones = { 6, 5, 4, 3, 2, 1 }, -- Cantin (27/11) : zone des colis de chaque palier, dans l'ordre du trajet
 		ThresholdPlayers = 3, -- Cantin (27/11) : groupe de référence des seuils
 		ThresholdHitsPerSecond = 5, -- Cantin (27/11) : Balance.Hit.MaxHitsPerSecond
