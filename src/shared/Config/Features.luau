@@ -27,7 +27,7 @@ local Features = {
 	RobuxShop = true, -- MAJ 1, boutique Robux (5.9) : UI_HUD.RobuxShopButton, MonetizationService, RobuxShopController
 	RobuxShopPreview = true, -- L-071 : avec RobuxShop à false, UI_HUD.RobuxShopButton visible et UI_RobuxShop en vitrine (aucun achat)
 	RobuxCrate = false, -- vague 63 (L-200, L-204) : caisse exclusive de UI_RobuxShop_v2 (Monetization.Crate) ; false = section Crate cachée (contenu et chances pas décidés)
-	RobuxCrateDev = false, -- a294 (validé par Cantin, 21/11) : la caisse exclusive allumée dans le jeu DEV seulement (Config/ProductIds.IsDev, Monetization.Crate.Live), même boutique coupée ; PROD : RobuxCrate seul (false = cachée, invendue)
+	RobuxCrateDev = true, -- a294 (validé par Cantin, 21/11) : la caisse exclusive allumée dans le jeu DEV seulement (Config/ProductIds.IsDev, Monetization.Crate.Live), même boutique coupée ; PROD : RobuxCrate seul (false = cachée, invendue)
 	-- Cantin (06/12 : « les boutons de catégories du shop sont parfois cliquables sans que l'action ne se passe ») : un
 	-- bouton rangé par un layout (onglets Tabs.*Tab de UI_RobuxShop_v2 : UIListLayout centré) est recentré par le layout
 	-- quand Press = Squash le réduit à 0,75 ; Motion prenait ce déplacement pour une liste qui défile et refusait le clic

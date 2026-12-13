@@ -30,7 +30,7 @@ local LaunchProfile = {
 		TableCommit = "10472808",
 		Exceptions = "tools/ironix/profil-lancement.exceptions.tsv",
 		Plan = "docs/claude/plan-de-sortie.md",
-		BaseCommit = "da5fa19f", -- commit sur lequel le script a tourné (le module est dans le suivant)
+		BaseCommit = "cd015729", -- commit sur lequel le script a tourné (le module est dans le suivant)
 	},
 	-- La règle du profil, dite telle quelle au démarrage.
 	Rule = "DEV moins les exclusions de Cantin (10/12)",
@@ -407,7 +407,7 @@ local LaunchProfile = {
 			},
 			-- Fonctions éteintes (34).
 			Off = {
-				"RobuxCrate", -- EXCLUE par Cantin : Cantin 11/12 : « Vérifie si les items dans la caisse sont présents […] si les gens reçoivent bien les items et si les icônes sont bien là. Si tout est clair et net avec cette caisse-là, si tout est OK, tu peux laisser la caisse » (éteinte aussi dans le DEV)
+				"RobuxCrate", -- EXCLUE par Cantin : Cantin 11/12 : « Vérifie si les items dans la caisse sont présents […] si les gens reçoivent bien les items et si les icônes sont bien là. Si tout est clair et net avec cette caisse-là, si tout est OK, tu peux laisser la caisse » (allumée dans le DEV)
 				"Rebirth", -- EXCLUE par Cantin : Cantin 10/12 : « il faut retirer tout ce qu'il y a en rapport avec la renaissance, ainsi que le test d'habileté lorsque l'on ouvre un colis […] ça sera pour une prochaine mise à jour, mais on l'enlève en V1 candidate ainsi qu'en prod » (éteinte aussi dans le DEV)
 				"Traps", -- EXCLUE par Cantin : Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard) (éteinte aussi dans le DEV)
 				"NewTraps", -- EXCLUE par Cantin : Cantin 10/12 : « la défense de la boutique, je suis d'accord avec lui » (Clément 07/12 : boutique du joueur et défense plus tard) (éteinte aussi dans le DEV)
@@ -674,7 +674,7 @@ local LaunchProfile = {
 		TableBlank = 50,
 		On = 364,
 		Off = 34,
-		DevOn = 364, -- fonctions allumées dans le DEV (X ou XDev) le jour de la génération
+		DevOn = 365, -- fonctions allumées dans le DEV (X ou XDev) le jour de la génération
 		Excluded = 21,
 		Tools = 1,
 		WasOff = 79,

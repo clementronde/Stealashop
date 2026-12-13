@@ -1704,6 +1704,27 @@ local function buildV2(current: Shop)
 			local text = if chance == math.floor(chance) then string.format("%d%%", chance) else string.format("%.1f%%", chance)
 			setText(current.crate, `Odd_{index}.Chance`, text)
 		end
+		-- 14/12 (test de la caisse dans le DEV, Cantin) : chaque case reçoit aussi le nom et le revenu de son objet
+		-- (Monetization.Crate.Items, dans l'ordre d'Odds ; Config/Items.Exclusives) ; avant, seules les chances étaient
+		-- posées et les cases gardaient « ITEM NAME » et « +$0/s ». Les icônes des cases restent celles de Clément.
+		local okFill, fillErr = pcall(function()
+			local Items: any = (require :: any)(Config:WaitForChild("Items"))
+			local Formulas: any = (require :: any)(Config:WaitForChild("Formulas"))
+			for index, itemId in Monetization.Crate.Items do
+				local def = Items.ById[itemId]
+				local odd = current.crate and Find.path(current.crate, `Odd_{index}`)
+				if def and odd then
+					setText(odd, "ItemName", def.DisplayName)
+					local okIncome, income = pcall(Formulas.ItemIncome, itemId, nil)
+					if okIncome and type(income) == "number" and income == income then
+						setText(odd, "Income", `+{Format.money(income)}/s`)
+					end
+				end
+			end
+		end)
+		if not okFill then
+			warn(`[RobuxShop] cases de la caisse : {fillErr}`)
+		end
 		for _, card in current.crateCards do
 			table.insert(current.cards, card)
 			refreshCard(card)
