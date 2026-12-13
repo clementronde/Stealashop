@@ -341,9 +341,11 @@ function StatsService.AddSpeed(player: Player, amount: number): number?
 			return nil -- un profil à l'infini ne se sauvegarderait plus
 		end
 		data.Stats.Speed = total
-		speedCarry[player] = if total >= SPEED_EXACT_UNTIL and rest ~= 0 then { at = total, rest = rest } else nil
+		speedCarry[player] = (if total >= SPEED_EXACT_UNTIL and rest ~= 0 then { at = total, rest = rest } else nil) :: any
 		-- La Speed est ajoutée : une erreur du rafraîchissement n'est qu'un avertissement (un don payé n'est jamais refait).
-		local ok, err = pcall(StatsService.Refresh, player)
+		local ok, err = pcall(function()
+			StatsService.Refresh(player)
+		end)
 		if not ok then
 			warn(`[StatsService] {player.Name} : Speed ajoutée (+{amount}), rafraîchissement en erreur : {err}`)
 		end
