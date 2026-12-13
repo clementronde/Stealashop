@@ -281,6 +281,47 @@ local Shatter = {
 		ShakePixels = 3, -- tremblement de la barre pendant le flash
 		FillWidthAttribute = "FillWidth", -- largeur de Bar.Fill pleine (Scale X), posée par Clément (0,93)
 	},
+	-- L-889 (Clément 13/12, UI-022 v4 ; Features.WindowHPOnGlass / …Dev) : une seule barre de PV à la fois (WindowController),
+	-- posée sur la vitre la plus proche. Valeurs de la ligne de liaison et de DIST_ATTRS de tools/clement/ui022_barres_style_pv.luau
+	-- (à tester en jeu par Cantin) ; chaque clé de la première partie peut être posée en attribut sur BB_WindowHP ou
+	-- BB_GlassHealth (même nom) par Clément, et l'attribut gagne.
+	OnGlass = {
+		DistFull = 8, -- studs (distance du joueur au point de vitre visé) : jusque-là, taille et opacité 100 %, texte
+		DistMid = 14, -- de DistFull à DistMid : taille de 100 % à ScaleMid, opacité de 100 % à AlphaMid
+		DistFar = 20, -- de DistMid à DistFar : taille de ScaleMid à ScaleFar, opacité de AlphaMid à AlphaFar
+		DistHide = 20, -- au-delà : cachée (fondu FadeOut)
+		ScaleMid = 0.7,
+		ScaleFar = 0.45,
+		AlphaMid = 0.75,
+		AlphaFar = 0.35,
+		LabelMinScale = 0.55, -- texte caché sous 55 % de taille (11 px au plus petit)
+		TutorialDistHide = 26, -- première vitre du tuto (TutorialSteps) : visible jusqu'à 26 studs, même sans arme
+		AimLiftPx = 40, -- centre de la barre à 40 px (avant la mise à l'échelle) au-dessus du point visé, puis du point d'impact
+		HoldPx = 12, -- après le premier coup, un nouvel impact à moins de 12 px à l'écran ne déplace pas la barre
+		-- Réglages du code (pas d'attribut).
+		FadeIn = 0.10, -- s
+		FadeOut = 0.18, -- s
+		Smooth = 0.12, -- s : la barre rejoint son nouveau point en 0,10 à 0,14 s
+		SwitchMargin = 1, -- studs : une autre vitre ne prend la barre que si elle est plus proche d'au moins 1 stud
+		-- Taille au contact, en pixels écran : 29 % de la largeur de l'écran, entre 196 et 440 px (244 × 34 sur un téléphone de
+		-- 844 px, 440 × 60 sur PC) ; hauteur = largeur × 34 / 244.
+		WidthFraction = 0.29,
+		MinWidthPx = 196,
+		MaxWidthPx = 440,
+		HeightRatio = 34 / 244,
+		TutorialSteps = { 1, 2 }, -- attribut TutorialStep du Player (TutorialService) : étapes de la vitrine du tuto
+		-- Fissures de Clément (groupes de traits fins, n'importe où dans le magasin ou la parcelle) : montrées (LocalTransparencyModifier
+		-- 0) dès que PV / PV max ≤ At après un premier PV perdu, cachées sinon (1) et à la casse. Un nom absent : rien.
+		Cracks = {
+			{ Name = "Cracks_FirstHit", At = 1 },
+			{ Name = "Cracks_75", At = 0.75 },
+			{ Name = "Cracks_50", At = 0.5 },
+			{ Name = "Cracks_25", At = 0.25 },
+		},
+	},
+	-- L-869 (Clément 13/12, VFX-010 ; Features.WindowGlintsHide / …Dev) : Decal de reflets, enfant de chaque pièce de la vitre,
+	-- caché avec elle (WindowService à la casse, ShatterController quand la vitre est creusée).
+	GlintsDecal = "FX_WindowGlints",
 }
 
 export type Shatter = typeof(Shatter)

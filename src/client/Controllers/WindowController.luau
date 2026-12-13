@@ -40,6 +40,23 @@
 -- en GlassHealth.FlashTime s pendant que Bar tremble de GlassHealth.ShakePixels px ; visible entamée ou à moins de
 -- GlassHealth.ShowDistance studs, cachée à la casse. Interrupteur éteint, ou BB_GlassHealth pas livrée : BB_WindowHP.
 -- Changement de l'un ou de l'autre en jeu : la barre est refaite au tour suivant. Magasins PNJ : rien ne change.
+-- 13/12 (L-889, Clément, UI-022 v4 ; Features.WindowHPOnGlass, ou WindowHPOnGlassDev dans le jeu DEV, relu à chaque tour) :
+-- une seule barre à la fois (BB_WindowHP ou BB_GlassHealth), celle de la vitre la plus proche du joueur local (à moins
+-- d'1 stud d'écart, la barre déjà montrée reste ; un coup du joueur prend sa vitre). Elle est accrochée à un Attachment à
+-- nous dans Workspace.Terrain, posé sur la vitre : au point de la vitre le plus proche du joueur (le point visé, comme
+-- HitController), puis au point d'impact de ses coups (WindowHit dont il est le frappeur) ; un impact à moins de HoldPx px
+-- à l'écran du précédent ne la déplace pas ; elle rejoint son point en OnGlass.Smooth s. Son centre est AimLiftPx px au-dessus
+-- du point (SizeOffset), sa taille en pixels écran (29 % de la largeur de l'écran, 196 à 440 px, hauteur × 34 / 244), sans
+-- décalage en studs ni portée. Selon la distance du joueur au point visé (courbe DistFull, DistMid, DistFar : taille 100 % à
+-- ScaleFar, opacité 100 % à AlphaFar, texte caché sous LabelMinScale) ; au-delà de DistHide, cachée en FadeOut s (entrée en
+-- FadeIn s). Première vitre du tuto (attribut TutorialStep du Player à 1 ou 2, magasins PNJ) : visible jusqu'à
+-- TutorialDistHide studs, même sans arme. Réglages : attributs du billboard de Clément (mêmes noms), sinon Config/Shatter.OnGlass.
+-- L'opacité multiplie les transparences d'origine des éléments de la copie ; tout (taille, décalages, portée, point
+-- d'accroche, transparences, Label.Visible) est rendu à la barre quand elle n'est plus la barre suivie. Fissures de Clément
+-- (OnGlass.Cracks : Cracks_FirstHit, Cracks_75, Cracks_50, Cracks_25, n'importe où dans le magasin ou la parcelle) montrées
+-- (LocalTransparencyModifier 0) aux seuils de PV, cachées sinon et à la casse ; absentes : rien. Le « -1 » de chaque coup
+-- reste à DamageNumberController. Une seule mise à jour par image (Heartbeat), branchée seulement tant qu'une barre est
+-- suivie. Interrupteur coupé : comme avant.
 --
 -- API (client) :
 --   WindowController.GetHP(windowId) -> (hp: number?, maxHp: number?)
@@ -90,6 +107,20 @@ type HPListener = (windowId: string, hp: number, maxHp: number) -> ()
 type HitListener = (windowId: string, point: Vector3, hitter: Player?) -> ()
 type BrokenListener = (windowId: string, impactPoint: Vector3) -> ()
 type IdListener = (windowId: string) -> ()
+-- L-889 : transparence d'origine d'un élément de la barre suivie.
+type Fade = { Object: Instance, Property: string, Value: number }
+-- L-889 : ce que la barre suivie avait avant d'être posée sur la vitre (rendu quand elle ne l'est plus).
+type Look = {
+	Size: UDim2,
+	SizeOffset: Vector2,
+	StudsOffset: Vector3,
+	MaxDistance: number,
+	Adornee: Instance?,
+	LabelVisible: boolean,
+	Fades: { Fade },
+}
+-- L-889 : groupe de fissures de Clément et seuil (PV / PV max) à partir duquel il se montre.
+type Crack = { Root: Instance, At: number }
 
 type Entry = {
 	Id: string,
@@ -117,6 +148,13 @@ type Entry = {
 	FlashHeight: UDim, -- hauteur d'origine de Flash
 	FlashY: UDim, -- position Y d'origine de Flash
 	PulseToken: number, -- change à chaque perte : périme le flash et le tremblement en cours
+	-- L-889 (Features.WindowHPOnGlass) : réglages lus sur la copie, état d'origine de la copie pendant qu'elle est suivie,
+	-- fissures de Clément trouvées dans le modèle et dernier état posé.
+	Tune: { [string]: number }?,
+	Look: Look?,
+	Cracks: { Crack },
+	CracksDirty: boolean,
+	CrackKey: number?, -- PV / PV max des fissures posées ; -1 : cassée ; nil : à poser
 }
 
 local WINDOW_NAME = "Window" -- enfant obligatoire (10.4)
@@ -132,6 +170,22 @@ local HPBar = Shatter.HPBar
 local GlassHealth = Shatter.GlassHealth
 local KIND_GLASS = "Glass"
 local KIND_WINDOW = "WindowHP"
+local OnGlass = Shatter.OnGlass
+-- L-889 : réglages qu'un attribut du billboard peut remplacer (UI-022 v4, DIST_ATTRS du script de Clément).
+local TUNE_KEYS = { "DistFull", "DistMid", "DistFar", "DistHide", "ScaleMid", "ScaleFar", "AlphaMid", "AlphaFar", "LabelMinScale", "TutorialDistHide", "AimLiftPx", "HoldPx" }
+-- L-889 : transparences multipliées par l'opacité de la barre suivie (classe, propriété).
+local FADE_PROPS = {
+	{ "GuiObject", "BackgroundTransparency" },
+	{ "TextLabel", "TextTransparency" },
+	{ "TextLabel", "TextStrokeTransparency" },
+	{ "TextButton", "TextTransparency" },
+	{ "TextButton", "TextStrokeTransparency" },
+	{ "ImageLabel", "ImageTransparency" },
+	{ "ImageButton", "ImageTransparency" },
+	{ "UIStroke", "Transparency" },
+}
+local AIM_NAME = "BB_WindowHP_Aim" -- notre Attachment local de Workspace.Terrain, point d'accroche de la barre suivie
+local CRACK_PREFIX = "Cracks_"
 
 local IS_STUDIO = RunService:IsStudio()
 
@@ -267,7 +321,60 @@ local function setupGlass(entry: Entry, gui: BillboardGui)
 	end
 end
 
+------------------------------------------------------------------------------
+-- L-889 : une seule barre, posée sur la vitre (Features.WindowHPOnGlass)
+------------------------------------------------------------------------------
+
+local function onGlassOn(): boolean
+	return OnGlass ~= nil
+		and (FeaturesCfg.WindowHPOnGlass == true or (FeaturesCfg.WindowHPOnGlassDev == true and ProductIdsCfg.IsDev == true))
+end
+
+local focus: Entry? = nil -- la barre suivie
+local focusFade = 0 -- 0 à 1 : fondu d'entrée et de sortie
+local focusAnchor: Vector3? = nil -- point affiché (lissé)
+local focusImpact: Vector3? = nil -- point d'impact retenu (nil : le point visé)
+local focusAlpha = -1 -- opacité posée
+local focusStep: RBXScriptConnection? = nil
+local aimPoint: Attachment? = nil
+
+-- La barre suivie redevient une barre comme avant (cachée ; refresh décide ensuite).
+local function releaseFocus()
+	local entry = focus
+	focus, focusFade, focusAnchor, focusImpact, focusAlpha = nil, 0, nil, nil, -1
+	local step = focusStep
+	focusStep = nil
+	if step then
+		step:Disconnect()
+	end
+	if entry == nil then
+		return
+	end
+	local gui, look = entry.Billboard, entry.Look
+	entry.Look = nil
+	if gui == nil or look == nil then
+		return
+	end
+	gui.Enabled = false
+	gui.Size = look.Size
+	gui.SizeOffset = look.SizeOffset
+	gui.StudsOffset = look.StudsOffset
+	gui.MaxDistance = look.MaxDistance
+	gui.Adornee = look.Adornee :: any -- nil compris (accroche d'origine, que refresh revoit)
+	for _, fade in look.Fades do
+		(fade.Object :: any)[fade.Property] = fade.Value
+	end
+	local label = entry.Label
+	if label then
+		label.Visible = look.LabelVisible
+	end
+end
+
 local function destroyBillboard(entry: Entry)
+	if focus == entry then
+		releaseFocus()
+	end
+	entry.Tune = nil
 	local gui = entry.Billboard
 	entry.Billboard, entry.Fill, entry.Label, entry.Bar, entry.Flash, entry.BarPosition = nil, nil, nil, nil, nil, nil
 	entry.Kind, entry.Fraction = nil, nil
@@ -431,6 +538,306 @@ local function rootPosition(): Vector3?
 	return nil
 end
 
+-- L-889 : réglages de la barre (attributs de la copie du modèle de Clément, sinon Config/Shatter.OnGlass), lus une fois.
+local function tuneOf(entry: Entry): { [string]: number }
+	local tune = entry.Tune
+	if tune then
+		return tune
+	end
+	local gui = entry.Billboard
+	local values: { [string]: number } = {}
+	for _, key in TUNE_KEYS do
+		local value = if gui then gui:GetAttribute(key) else nil
+		values[key] = if type(value) == "number" then value else (OnGlass :: any)[key]
+	end
+	if gui then
+		entry.Tune = values
+	end
+	return values
+end
+
+-- Taille (part de la taille au contact) et opacité à `d` studs du point visé.
+local function distanceCurve(tune: { [string]: number }, d: number): (number, number)
+	local full, mid, far = tune.DistFull, tune.DistMid, tune.DistFar
+	if d <= full then
+		return 1, 1
+	elseif d <= mid then
+		local k = (d - full) / math.max(mid - full, 1e-3)
+		return 1 + (tune.ScaleMid - 1) * k, 1 + (tune.AlphaMid - 1) * k
+	elseif d <= far then
+		local k = (d - mid) / math.max(far - mid, 1e-3)
+		return tune.ScaleMid + (tune.ScaleFar - tune.ScaleMid) * k, tune.AlphaMid + (tune.AlphaFar - tune.AlphaMid) * k
+	end
+	return tune.ScaleFar, tune.AlphaFar
+end
+
+-- Distance au-delà de laquelle la barre est cachée : TutorialDistHide sur un magasin PNJ pendant la vitrine du tuto.
+local function hideDistance(entry: Entry, tune: { [string]: number }): number
+	local step = player:GetAttribute("TutorialStep")
+	if not entry.IsPlot and type(step) == "number" and table.find(OnGlass.TutorialSteps, step) ~= nil then
+		return math.max(tune.DistHide, tune.TutorialDistHide)
+	end
+	return tune.DistHide
+end
+
+-- Point de la vitre le plus proche de `position` (le point visé, comme HitController et WindowService).
+local function closestPoint(window: Instance, position: Vector3): Vector3?
+	local cf, size = windowBox(window)
+	if cf == nil or size == nil then
+		return nil
+	end
+	local p = cf:PointToObjectSpace(position)
+	local h = size / 2
+	return (cf:PointToWorldSpace(Vector3.new(math.clamp(p.X, -h.X, h.X), math.clamp(p.Y, -h.Y, h.Y), math.clamp(p.Z, -h.Z, h.Z))))
+end
+
+-- Largeur de la barre au contact, en pixels : OnGlass.WidthFraction de l'écran, entre MinWidthPx et MaxWidthPx.
+local function baseWidth(): number
+	local camera = Workspace.CurrentCamera
+	local width = if camera then camera.ViewportSize.X else 0
+	return math.clamp(width * OnGlass.WidthFraction, OnGlass.MinWidthPx, OnGlass.MaxWidthPx)
+end
+
+local function aimAttachment(): Attachment
+	local anchor = aimPoint
+	if anchor and anchor.Parent ~= nil then
+		return anchor
+	end
+	local created = Instance.new("Attachment")
+	created.Name = AIM_NAME
+	created.Parent = Workspace.Terrain -- Terrain au centre du monde : Position = point du monde
+	aimPoint = created
+	return created
+end
+
+local function saveLook(entry: Entry, gui: BillboardGui): Look
+	local fades: { Fade } = {}
+	for _, object in gui:GetDescendants() do
+		for _, rule in FADE_PROPS do
+			if object:IsA(rule[1]) then
+				local value = (object :: any)[rule[2]]
+				if type(value) == "number" then
+					table.insert(fades, { Object = object, Property = rule[2], Value = value })
+				end
+			end
+		end
+	end
+	local label = entry.Label
+	return {
+		Size = gui.Size,
+		SizeOffset = gui.SizeOffset,
+		StudsOffset = gui.StudsOffset,
+		MaxDistance = gui.MaxDistance,
+		Adornee = gui.Adornee,
+		LabelVisible = if label then label.Visible else true,
+		Fades = fades,
+	}
+end
+
+local function applyAlpha(look: Look, alpha: number)
+	for _, fade in look.Fades do
+		(fade.Object :: any)[fade.Property] = 1 - (1 - fade.Value) * alpha
+	end
+end
+
+-- Une image de la barre suivie : fondu, point, taille, opacité, texte.
+local function stepFocus(dt: number)
+	local entry = focus
+	if entry == nil then
+		return
+	end
+	local gui, look = entry.Billboard, entry.Look
+	if gui == nil or look == nil or not onGlassOn() then
+		releaseFocus()
+		return
+	end
+	if entry.Window:GetAttribute(BROKEN_ATTRIBUTE) == true or maxHpOf(entry) <= 0 then
+		releaseFocus()
+		return
+	end
+	local tune = tuneOf(entry)
+	local position = rootPosition()
+	local d = if position then distanceTo(entry.Window, position) else math.huge
+	if d <= hideDistance(entry, tune) then
+		focusFade = math.min(1, focusFade + dt / OnGlass.FadeIn)
+	else
+		focusFade = math.max(0, focusFade - dt / OnGlass.FadeOut)
+		if focusFade <= 0 then
+			releaseFocus()
+			return
+		end
+	end
+	local target = focusImpact or (if position then closestPoint(entry.Window, position) else nil)
+	local shown = focusAnchor
+	if target then
+		shown = if shown then shown:Lerp(target, 1 - math.exp(-3 * dt / OnGlass.Smooth)) else target
+		focusAnchor = shown
+	end
+	local anchor = aimAttachment()
+	if shown and anchor.Position ~= shown then
+		anchor.Position = shown
+	end
+	if gui.Adornee ~= anchor then
+		gui.Adornee = anchor
+	end
+	local scale, alpha = distanceCurve(tune, d)
+	local base = baseWidth()
+	local height = base * OnGlass.HeightRatio
+	local size = UDim2.fromOffset(base * scale, height * scale)
+	if gui.Size ~= size then
+		gui.Size = size
+	end
+	-- Centre de la barre AimLiftPx × scale px au-dessus du point : en part de sa hauteur (height × scale).
+	local lift = Vector2.new(0, tune.AimLiftPx / math.max(height, 1))
+	if gui.SizeOffset ~= lift then
+		gui.SizeOffset = lift
+	end
+	local label = entry.Label
+	if label then
+		label.Visible = look.LabelVisible and scale >= tune.LabelMinScale - 1e-6
+	end
+	local opacity = alpha * focusFade
+	if math.abs(opacity - focusAlpha) > 0.005 then
+		applyAlpha(look, opacity)
+		focusAlpha = opacity
+	end
+	gui.Enabled = true
+end
+
+local refresh: (entry: Entry, position: Vector3?) -> () -- défini plus bas
+
+-- La barre de `entry` devient la barre suivie (l'autre est rendue tout de suite : une seule barre à la fois).
+local function setFocus(entry: Entry)
+	if focus == entry then
+		return
+	end
+	releaseFocus()
+	local gui = entry.Billboard
+	if gui == nil then
+		return
+	end
+	focus = entry
+	entry.Look = saveLook(entry, gui)
+	gui.Enabled = false
+	gui.StudsOffset = Vector3.zero
+	gui.MaxDistance = math.huge
+	gui.Adornee = aimAttachment()
+	focusStep = RunService.Heartbeat:Connect(stepFocus)
+	refresh(entry, rootPosition()) -- texte et Fill à jour avant la première image
+end
+
+-- Chaque tour : la vitre la plus proche, à portée, devient la barre suivie (à SWITCH près, la barre suivie reste).
+local function pickFocus(position: Vector3?)
+	if not onGlassOn() then
+		if focus then
+			releaseFocus()
+		end
+		return
+	end
+	if position == nil then
+		return
+	end
+	local best: Entry? = nil
+	local bestDistance = math.huge
+	for _, entry in entries do
+		if entry.Billboard and entry.Window:GetAttribute(BROKEN_ATTRIBUTE) ~= true and maxHpOf(entry) > 0 then
+			local d = distanceTo(entry.Window, position)
+			if d <= hideDistance(entry, tuneOf(entry)) and d < bestDistance then
+				best, bestDistance = entry, d
+			end
+		end
+	end
+	local current = focus
+	if best == nil or best == current then
+		return
+	end
+	if current and current.Billboard then
+		local d = distanceTo(current.Window, position)
+		if d <= hideDistance(current, tuneOf(current)) and d <= bestDistance + OnGlass.SwitchMargin then
+			return
+		end
+	end
+	setFocus(best :: Entry)
+end
+
+-- Coup du joueur local validé par le serveur sur `windowId` : sa barre devient la barre suivie, au point d'impact (pas
+-- déplacée pour un écart de moins de HoldPx px à l'écran).
+local function onOwnHit(windowId: string, point: Vector3)
+	if not onGlassOn() then
+		return
+	end
+	local entry = entries[windowId]
+	if entry == nil or entry.Billboard == nil then
+		return
+	end
+	setFocus(entry)
+	if focus ~= entry then
+		return
+	end
+	local current = focusImpact
+	if current then
+		local camera = Workspace.CurrentCamera
+		if camera then
+			local a = camera:WorldToViewportPoint(current)
+			local b = camera:WorldToViewportPoint(point)
+			local dx, dy = a.X - b.X, a.Y - b.Y
+			if math.sqrt(dx * dx + dy * dy) < tuneOf(entry).HoldPx then
+				return
+			end
+		end
+	end
+	focusImpact = point
+end
+
+-- Fissures de Clément du modèle (groupes nommés OnGlass.Cracks), cherchées quand il le faut.
+local function crackGroups(entry: Entry): { Crack }
+	if not entry.CracksDirty then
+		return entry.Cracks
+	end
+	entry.CracksDirty = false
+	entry.CrackKey = nil
+	local list: { Crack } = {}
+	for _, descendant in entry.Model:GetDescendants() do
+		for _, spec in OnGlass.Cracks do
+			if descendant.Name == spec.Name then
+				table.insert(list, { Root = descendant, At = spec.At })
+			end
+		end
+	end
+	entry.Cracks = list
+	return list
+end
+
+local function setLocalHidden(object: Instance, modifier: number)
+	if object:IsA("BasePart") or object:IsA("Decal") then
+		(object :: any).LocalTransparencyModifier = modifier
+	end
+end
+
+-- Fissures montrées selon PV / PV max (`fraction`, nil : vitre cassée), posées seulement quand ça change.
+local function updateCracks(entry: Entry, fraction: number?)
+	if not onGlassOn() then
+		return
+	end
+	local groups = crackGroups(entry)
+	if #groups == 0 then
+		return
+	end
+	local key = fraction or -1
+	if entry.CrackKey == key then
+		return
+	end
+	entry.CrackKey = key
+	for _, crack in groups do
+		local shown = fraction ~= nil and fraction < 1 - 1e-6 and fraction <= crack.At + 1e-6
+		local modifier = if shown then 0 else 1
+		setLocalHidden(crack.Root, modifier)
+		for _, descendant in crack.Root:GetDescendants() do
+			setLocalHidden(descendant, modifier)
+		end
+	end
+end
+
 local function makeBillboard(entry: Entry)
 	if entry.Billboard or playerGui == nil then
 		return
@@ -478,7 +885,7 @@ local function makeBillboard(entry: Entry)
 	entry.Billboard = gui
 end
 
-local function refresh(entry: Entry, position: Vector3?)
+function refresh(entry: Entry, position: Vector3?)
 	-- Vitre en Model (parcelles de Clément, PlotDoor.Window) : avec le streaming, le Model arrive avant ses
 	-- pièces, donc pas d'Adornee au premier essai ; on recrée ou raccroche la barre dès qu'une pièce est là.
 	-- Boutique de joueur : revue à chaque tour, pour passer de la vitre (en attendant) au point fixe.
@@ -489,19 +896,24 @@ local function refresh(entry: Entry, position: Vector3?)
 	if entry.Billboard == nil then
 		makeBillboard(entry)
 	end
+	-- L-889 : fissures de Clément, avec ou sans barre.
+	local maxHp = maxHpOf(entry)
+	local broken = entry.Window:GetAttribute(BROKEN_ATTRIBUTE) == true or maxHp <= 0
+	updateCracks(entry, if broken then nil else math.clamp(hpOf(entry, maxHp) / maxHp, 0, 1))
 	local gui = entry.Billboard
 	if gui == nil then
 		return
 	end
+	-- L-889 : la barre suivie est accrochée à notre point sur la vitre (stepFocus).
+	local followed = focus == entry
 	local adornee: Instance? = gui.Adornee
-	if entry.IsPlot or adornee == nil or not adornee:IsDescendantOf(Workspace) then
+	if not followed and (entry.IsPlot or adornee == nil or not adornee:IsDescendantOf(Workspace)) then
 		local wanted = billboardAdornee(entry)
 		if wanted and wanted ~= adornee then
 			gui.Adornee = wanted
 		end
 	end
-	local maxHp = maxHpOf(entry)
-	if entry.Window:GetAttribute(BROKEN_ATTRIBUTE) == true or maxHp <= 0 then
+	if broken then
 		gui.Enabled = false
 		return
 	end
@@ -509,12 +921,20 @@ local function refresh(entry: Entry, position: Vector3?)
 	local fraction = math.clamp(hp / maxHp, 0, 1)
 	local damaged = fraction < 1 - 1e-6
 	local glass = entry.Kind == KIND_GLASS
-	local showDistance = if glass then GlassHealth.ShowDistance else HPBar.ShowDistance
-	local near = position ~= nil and distanceTo(entry.Window, position) <= showDistance
 	local wasVisible = gui.Enabled
-	gui.Enabled = damaged or near
-	if not gui.Enabled then
-		return
+	if onGlassOn() then
+		-- L-889 : une seule barre ; stepFocus la montre et la cache.
+		if not followed then
+			gui.Enabled = false
+			return
+		end
+	else
+		local showDistance = if glass then GlassHealth.ShowDistance else HPBar.ShowDistance
+		local near = position ~= nil and distanceTo(entry.Window, position) <= showDistance
+		gui.Enabled = damaged or near
+		if not gui.Enabled then
+			return
+		end
 	end
 	local label = entry.Label
 	if label then
@@ -538,6 +958,7 @@ end
 
 local function refreshAll()
 	local position = rootPosition()
+	pickFocus(position) -- L-889 (interrupteur coupé : rend la barre suivie, s'il y en a une)
 	for _, entry in entries do
 		refresh(entry, position)
 	end
@@ -622,6 +1043,11 @@ local function addEntry(id: string, window: Instance, model: Model)
 		FlashHeight = UDim.new(1, 0),
 		FlashY = UDim.new(0, 0),
 		PulseToken = 0,
+		Tune = nil,
+		Look = nil,
+		Cracks = {},
+		CracksDirty = true,
+		CrackKey = nil,
 	}
 	entries[id] = entry
 	entryByModel[model] = entry
@@ -633,6 +1059,17 @@ local function addEntry(id: string, window: Instance, model: Model)
 			model.DescendantAdded:Connect(function(descendant: Instance)
 				if descendant.Name == HEALTH_BAR_POINT then
 					entry.PointDirty = true
+				end
+				-- L-889 : un groupe de fissures, ou une de ses pièces (streaming), arrive : fissures à reposer.
+				if onGlassOn() and not entry.CracksDirty then
+					local current: Instance? = descendant
+					while current and current ~= model do
+						if string.sub(current.Name, 1, #CRACK_PREFIX) == CRACK_PREFIX then
+							entry.CracksDirty = true
+							break
+						end
+						current = current.Parent
+					end
 				end
 			end)
 		)
@@ -804,6 +1241,9 @@ function WindowController.Start()
 		end
 		for _, listener in table.clone(hitListeners) do
 			task.spawn(listener, windowId, point, hitter)
+		end
+		if hitter == player then
+			onOwnHit(windowId, point) -- L-889
 		end
 	end)
 
