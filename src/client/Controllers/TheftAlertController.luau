@@ -431,7 +431,11 @@ local function placeBanner(target: View)
 	if banner == nil or target.fallback then
 		return
 	end
-	local base: UDim2 = bannerBase[banner] or banner.Position
+	local stored: UDim2? = bannerBase[banner]
+	if stored == nil and not v4On() then
+		return -- coupé et jamais déplacé : rien à lire ni à rendre
+	end
+	local base: UDim2 = stored or banner.Position
 	bannerBase[banner] = base
 	local stackY = banner:GetAttribute(POLICE_STACK_ATTRIBUTE)
 	local want = base
