@@ -5,6 +5,8 @@
 #   luckrush n° 10 : l'événement LUCK ×3 retrouve son effet sur les colis des magasins PNJ (Features.LuckRushEffect / Dev ;
 #            Config/ShelfOpen.Reveal.EventLuck) ; vrais EventService, Config/LiveEvents, Config/ShelfOpen, Shared/OpenLuck, et
 #            les expressions de la part Event extraites du texte de StoreHeistService (startReveal, startOpening).
+#   fourgon  n° 11 : texte du départ du fourgon blindé qui attend (Features.AdminEventCleanup / Dev ; Config/ArmoredVan,
+#            ArmoredVanService.step) ; vrai ArmoredVanService sur le faux monde du banc fourgonannonce (copié dans fourgon.luau).
 # Chaque partie joue une passe coupée (comme avant, le défaut) et une passe allumée ; attentes en littéraux.
 #   bash run.sh [racine du dépôt] [parties…]      VERBOSE=1 : sortie complète
 set -u
@@ -15,7 +17,7 @@ shift || true
 SRC="$ROOT/src"
 LUAU="$HOME/.rokit/bin/luau.exe"
 NAME="banc evdecisions"
-PARTS="${*:-admin luckrush}"
+PARTS="${*:-admin luckrush fourgon}"
 T="$(mktemp -d)"
 trap 'rm -rf "${T:?}"' EXIT
 
@@ -42,6 +44,16 @@ build_luckrush() {
 	sources server/Services/EventService.luau server/Services/StoreHeistService.luau shared/OpenLuck.luau \
 		shared/Config/DeepFreeze.luau shared/Config/Features.luau shared/Config/LiveEvents.luau shared/Config/ShelfOpen.luau
 	tr -d '\r' < "$H/luckrush.luau"
+}
+
+build_fourgon() {
+	local pair
+	for pair in AV_SOURCE:server/Services/ArmoredVanService.luau AVCFG_SOURCE:shared/Config/ArmoredVan.luau FREEZE_SOURCE:shared/Config/DeepFreeze.luau; do
+		printf 'local %s = [==========[\n' "${pair%%:*}"
+		tr -d '\r' < "$SRC/${pair#*:}"
+		printf '\n]==========]\n'
+	done
+	tr -d '\r' < "$H/fourgon.luau"
 }
 
 checks=0

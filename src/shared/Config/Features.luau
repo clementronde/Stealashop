@@ -2814,7 +2814,10 @@ local Features = {
 	-- Cantin 13/12 (décision n° 9 de l'audit) : Night et Day retirés des événements du monde permis en ligne
 	-- (Config/Admin.OnlineEvents : Truck, Van) ; hors de Studio, NightCycleService.SkipTo les refusait toujours, avec le faux
 	-- message « Day/night cycle is off. ». En PROD, leurs boutons sont cachés ; Studio garde son raccourci. Lu au chargement
-	-- de Config/Admin. Éteint en PROD (décision C2) ; false = Night et Day dans la liste en ligne, comme avant.
+	-- de Config/Admin. Décision n° 11 : le départ du fourgon blindé qui attend ne dit plus « The armored van waits for
+	-- daylight. » de jour : « The armored van comes back after the night. » s'il ne partira qu'après la nuit, sinon « The
+	-- armored van leaves in a few seconds. » (juste après l'aube) ; lu à chaque départ en attente (ArmoredVanService.step).
+	-- Éteint en PROD (décision C2) ; false = Night et Day dans la liste en ligne et « waits for daylight », comme avant.
 	AdminEventCleanup = false,
 	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AdminEventCleanupDev = true,

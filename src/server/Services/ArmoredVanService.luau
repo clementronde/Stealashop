@@ -1324,7 +1324,18 @@ local function step()
 			else
 				pending = true
 				setState(nil, nil)
-				announce(if roadFree then ArmoredVan.Messages.Delayed else ArmoredVan.Messages.DelayedTruck)
+				-- Cantin 13/12 (décision n° 11, Features.AdminEventCleanup / AdminEventCleanupDev) : « waits for daylight »
+				-- partait aussi de jour. Allumé : AfterNight s'il ne partira qu'après la nuit (nuit, alerte, ou moins de
+				-- TravelTime s de jour après l'attente de l'aube), sinon DelayedDawn (juste après l'aube). Coupé : comme avant.
+				local delayed = ArmoredVan.Messages.Delayed
+				if roadFree and ((Features :: any).AdminEventCleanup == true or ((Features :: any).AdminEventCleanupDev == true and IS_DEV)) then
+					local dawnWait = math.max(ArmoredVan.DawnDelay - (os.clock() - dayStartedAt), 0)
+					local dayLeft = NightCycleService.GetPhaseEndsAt() - Workspace:GetServerTimeNow()
+					delayed = if NightCycleService.GetPhase() == "Day" and dayLeft - dawnWait >= ArmoredVan.TravelTime
+						then ArmoredVan.Messages.DelayedDawn
+						else ArmoredVan.Messages.AfterNight
+				end
+				announce(if roadFree then delayed else ArmoredVan.Messages.DelayedTruck)
 			end
 		end
 	elseif pending and van == nil and dayAllows() and roadFree then
