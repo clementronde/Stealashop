@@ -1372,9 +1372,11 @@ local function bindChancesButton(frame: GuiObject, key: string, onCrate: boolean
 			made.Position = UDim2.fromScale(0.98, 0.02)
 			made.Size = UDim2.fromScale(0.2, 0.1)
 		else
+			-- Cantin 14/12 : petit, en bas à gauche, sur le bas de l'icône, sans cacher le texte d'effet (qui commence
+			-- à 20 % de la largeur de la carte) ; avant : 45 % × 12 %, il couvrait « Rarer boxes… ».
 			made.AnchorPoint = Vector2.new(0, 1)
-			made.Position = UDim2.fromScale(0.04, 0.97)
-			made.Size = UDim2.fromScale(0.45, 0.12)
+			made.Position = UDim2.fromScale(0.02, 0.97)
+			made.Size = UDim2.fromScale(0.12, 0.2)
 		end
 		local top = 10
 		for _, d in frame:GetDescendants() do
