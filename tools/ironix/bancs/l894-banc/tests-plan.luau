@@ -238,10 +238,11 @@ check(has(CH, "current:Stop() -- un seul son à la fois"), "sons : le suivant co
 
 -- L-896 : l'ouverture d'aujourd'hui (Reveal/Unbox) n'impose plus OPEN_BOX_HEIGHT avec UnboxChestV5 (DEV) ; coupé : comme avant.
 local UB = "client/Controllers/Reveal/Unbox.luau"
-check(has(UB, "local function openBoxHeight(): number?\n\tif OPEN_BOX_HEIGHT ~= nil and featureOn(\"UnboxChestV5\") then\n\t\treturn nil\n\tend\n\treturn OPEN_BOX_HEIGHT\nend"),
-	"L-896 : plancher OPEN_BOX_HEIGHT retiré avec UnboxChestV5, gardé coupé")
-check(has(UB, "local height = openBoxHeight() -- L-896\n\t\tadoptBox") and has(UB, "local height = openBoxHeight() -- L-896\n\t-- L-772")
-	and has(UB, "elseif openBoxHeight() ~= nil and shownBox ~= nil then"), "L-896 : buildBox, growTarget et la place du perso lisent openBoxHeight")
-check(not has(UB, "local height = OPEN_BOX_HEIGHT") and not has(UB, "elseif OPEN_BOX_HEIGHT ~= nil"), "L-896 : OPEN_BOX_HEIGHT n'est plus lu directement ailleurs")
+check(has(UB, "local function noFloor(): boolean\n\treturn OPEN_BOX_HEIGHT ~= nil and featureOn(\"UnboxChestV5\")\nend") and has(UB, "\t\tnoFloor = noFloor(), -- L-896"),
+	"L-896 : plancher OPEN_BOX_HEIGHT retiré avec UnboxChestV5 (lu au début de chaque ouverture), gardé coupé")
+check(has(UB, "\t\tlocal height = if state.noFloor then nil else OPEN_BOX_HEIGHT -- L-896\n\t\tadoptBox")
+	and has(UB, "\tlocal height = if state.noFloor then nil else OPEN_BOX_HEIGHT -- L-896\n\t-- L-772")
+	and has(UB, "elseif OPEN_BOX_HEIGHT ~= nil and shownBox ~= nil and not state.noFloor then"), "L-896 : buildBox, growTarget et la place du perso lisent state.noFloor")
+check(not has(UB, "\t\tlocal height = OPEN_BOX_HEIGHT\n") and not has(UB, "\tlocal height = OPEN_BOX_HEIGHT\n"), "L-896 : OPEN_BOX_HEIGHT n'est plus lu sans state.noFloor")
 
 summary("l894 partition")
