@@ -209,6 +209,17 @@ local function featureOn(name: string): boolean
 	return ok and on == true
 end
 
+-- L-896 (Clément 13/12 : « caisses plus grosses selon la rareté », tailles posées dans les BOX_<Rareté>) : avec
+-- Features.UnboxChestV5 (ou UnboxChestV5Dev dans le jeu DEV), plus de plancher OPEN_BOX_HEIGHT : chaque colis garde la
+-- taille de son modèle (au départ comme à la fin du grossissement), la caméra le cadre (CAM.FitTop). Lu à chaque usage.
+-- Coupé : OPEN_BOX_HEIGHT comme avant.
+local function openBoxHeight(): number?
+	if OPEN_BOX_HEIGHT ~= nil and featureOn("UnboxChestV5") then
+		return nil
+	end
+	return OPEN_BOX_HEIGHT
+end
+
 local New = UnboxConfig.New
 -- Cantin 28/11, variante A : place de fin bornée (New.EndStandMax), avec Config/Weight.HugeSize (le même interrupteur
 -- que la courbe, jeu DEV et jeu TEST compris) ; illisible : coupé.
@@ -1073,7 +1084,7 @@ local function buildBox(state: State)
 	-- est un minimum : un colis déjà plus haut garde sa hauteur mesurée).
 	if state.grown then
 		local shown = box or block(Vector3.new(2, 1.6, 2), KRAFT)
-		local height = OPEN_BOX_HEIGHT
+		local height = openBoxHeight() -- L-896
 		adoptBox(state, shown, if height then math.max(height, extents(shown).Y) else nil)
 	else
 		adoptBox(state, box or block(Vector3.new(2, 1.6, 2), KRAFT), nil)
@@ -1088,7 +1099,7 @@ local function growTarget(state: State): number
 	if crate then
 		return crate.target -- L-789 : en proportion de l'objet qu'il contient (UnboxPlan.crateTarget)
 	end
-	local height = OPEN_BOX_HEIGHT
+	local height = openBoxHeight() -- L-896
 	-- L-772 : un colis agrandi plus haut que OPEN_BOX_HEIGHT ne rapetisse pas en grossissant (avant : 3 / 3,5 = ×0,86).
 	local base = if height and state.boxHeight > 0 then math.max(height / state.boxHeight, 1) else 1
 	local target = base * state.growPending
@@ -3407,7 +3418,7 @@ local function placeCharacter(state: State)
 				+ math.abs(frame.LookVector:Dot(right)) * size.Z) / 2
 			standSide = math.max(standSide, half + New.StandFaceGap)
 		end
-	elseif OPEN_BOX_HEIGHT ~= nil and shownBox ~= nil then
+	elseif openBoxHeight() ~= nil and shownBox ~= nil then
 		local size = extents(shownBox)
 		standSide = math.max(standSide, math.max(size.X, size.Z) / 2 + 1)
 	end

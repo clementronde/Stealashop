@@ -74,7 +74,7 @@ local run = function()
 	box.PrimaryPart = body
 	local itemsFolder = folder(ASSETS, "Items")
 	for _, item in Items.List do
-		if item.Zone == 6 and itemsFolder:FindFirstChild(item.Asset) == nil then
+		if itemsFolder:FindFirstChild(item.Asset) == nil then
 			local m = make("Model", { Name = item.Asset }, itemsFolder)
 			local p = make("Part", { Name = "Mesh", Size = Vector3.new(2, 3, 1), CFrame = CFrame.new(0, 1.5, 0), Color = Color3.fromRGB(200, 180, 40) }, m)
 			m.PrimaryPart = p
@@ -224,6 +224,38 @@ local run = function()
 	local created = #fx:GetChildren()
 	Chest.Destroy(state)
 	check(#fx:GetChildren() == 0, `fin : tout retiré ({created} → {#fx:GetChildren()})`)
+
+	-- L-896 (Clément 13/12, tailles des BOX_<Rareté>) : une caisse Commune (2 studs) et une Légendaire (3,2 studs) gardent
+	-- leur rapport de taille dans la scène (aucun plancher de 3 studs).
+	local function boxModel(name, height)
+		local m = make("Model", { Name = name }, boxes)
+		local b = make("Part", { Name = "Body", Size = Vector3.new(height, height * 0.8, height), CFrame = CFrame.new(0, height * 0.4, 0) }, m)
+		local l = make("Model", { Name = "Lid" }, m)
+		make("Part", { Name = "LidTop", Size = Vector3.new(height, height * 0.2, height), CFrame = CFrame.new(0, height * 0.9, 0) }, l)
+		m.PrimaryPart = b
+	end
+	boxModel("BOX_Common", 2)
+	boxModel("BOX_Legendary", 3.2)
+	local function shownHeight(rarity, itemId, odds)
+		local ctx = ctxFor(false, nil)
+		ctx.Rarity = rarity
+		ctx.ItemId = itemId
+		ctx.Weight = 1
+		ctx.Plan = UnboxPlan.parse(`Hammer:{rarity}|{odds}|1.00|111111`)
+		local st = Chest.Begin(ctx)
+		if st == nil then
+			return nil
+		end
+		Chest.Step(st, st.plan.intro) -- posé au sol, avant le premier coup
+		local copyBox = fx:FindFirstChild("ChestBox")
+		local h = copyBox and copyBox:GetExtentsSize().Y
+		Chest.Destroy(st)
+		return h
+	end
+	local hc = shownHeight("Common", "Z1_Canette67", 10)
+	local hl = shownHeight("Legendary", "Z6_Pegase", 21)
+	check(hc ~= nil and hl ~= nil and math.abs(hl / hc - 1.6) < 0.01, `L-896 : Commune {tostring(hc)} et Légendaire {tostring(hl)} studs, rapport 1,6 gardé (aucun plancher)`)
+	check(hc ~= nil and hc < 2.9, `L-896 : la Commune n'est pas montée à 3 studs ({tostring(hc)})`)
 
 	-- Ouvreur : sons (un à la fois), perso placé et effacé en local, puis rendu.
 	local ada = join("Ada", newProfile8(), 91)

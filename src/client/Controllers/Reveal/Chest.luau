@@ -991,12 +991,12 @@ function Chest.Begin(ctx: Context): (State?, string?)
 	local longest = math.max(itemSize.X, itemSize.Y, itemSize.Z, 1e-3)
 	local presentation = width * (1.12 + 0.18 * sat(1 - 2 * itemSize.X / longest))
 	state.presentation = presentation
-	for _, shape in p.shapes do
+	for k, shape in p.shapes do
 		local entry = prepare(state, shape.id, true, presentation)
 		if entry then
 			entry.model.Name = `Shape_{shape.id}`
+			state.shapes[k] = entry -- modèle absent : rien à cette place (les autres gardent leur rang)
 		end
-		table.insert(state.shapes, entry :: any)
 	end
 	local gain = prepare(state, ctx.ItemId, false, presentation)
 	if gain == nil then

@@ -236,4 +236,12 @@ check(has(CH, "if x:IsA(\"LuaSourceContainer\") or x:IsA(\"Highlight\")"), "copi
 check(not has(CH, "_PROTO_VFX011_ASTRA") and not has("client/Controllers/Reveal/ChestPlan.luau", "_PROTO_VFX011_ASTRA"), "le dossier _PROTO_VFX011_ASTRA n'est jamais lu par le jeu")
 check(has(CH, "current:Stop() -- un seul son à la fois"), "sons : le suivant coupe le précédent")
 
+-- L-896 : l'ouverture d'aujourd'hui (Reveal/Unbox) n'impose plus OPEN_BOX_HEIGHT avec UnboxChestV5 (DEV) ; coupé : comme avant.
+local UB = "client/Controllers/Reveal/Unbox.luau"
+check(has(UB, "local function openBoxHeight(): number?\n\tif OPEN_BOX_HEIGHT ~= nil and featureOn(\"UnboxChestV5\") then\n\t\treturn nil\n\tend\n\treturn OPEN_BOX_HEIGHT\nend"),
+	"L-896 : plancher OPEN_BOX_HEIGHT retiré avec UnboxChestV5, gardé coupé")
+check(has(UB, "local height = openBoxHeight() -- L-896\n\t\tadoptBox") and has(UB, "local height = openBoxHeight() -- L-896\n\t-- L-772")
+	and has(UB, "elseif openBoxHeight() ~= nil and shownBox ~= nil then"), "L-896 : buildBox, growTarget et la place du perso lisent openBoxHeight")
+check(not has(UB, "local height = OPEN_BOX_HEIGHT") and not has(UB, "elseif OPEN_BOX_HEIGHT ~= nil"), "L-896 : OPEN_BOX_HEIGHT n'est plus lu directement ailleurs")
+
 summary("l894 partition")
