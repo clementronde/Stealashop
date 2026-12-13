@@ -2954,6 +2954,14 @@ local Features = {
 	LeaderboardIncomeNow = false,
 	-- Audit 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	LeaderboardIncomeNowDev = true,
+	-- Cantin 13/12 (décision n° 1 de l'audit, sa règle du 02/12 « un cadeau ne fait jamais monter ») : la roue et les quêtes
+	-- (Prize/Grant, lots Box et ZoneBox) et les codes « Item » (CodeService) prennent la zone de leurs cadeaux d'après la plus
+	-- haute zone braquée (BestHeistZone), comme RewardService (HeistZoneReference), et plus d'après la meilleure zone des
+	-- objets possédés (cadeaux compris). Lu à chaque don. Les objets déjà donnés restent. Éteint en PROD (décision C2) ;
+	-- false = comme avant.
+	GiftZoneFromHeist = false,
+	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GiftZoneFromHeistDev = true,
 }
 
 export type Features = typeof(Features)
