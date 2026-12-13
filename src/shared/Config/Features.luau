@@ -2985,6 +2985,22 @@ local Features = {
 	CollectCashFlyOff = false,
 	-- Clément 12/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	CollectCashFlyOffDev = true,
+	-- L-843 point 2 (Clément, accepté par Cantin le 14/12) : la roue (UI_Wheel) et les récompenses (UI_Rewards), ouvertes
+	-- quand le joueur est dans leur zone du hub (WheelZone, RewardsZone), se ferment toutes seules quand il en sort (au-delà de
+	-- Config/Hub.ExitMargin), comme le pawn shop et la boutique de trails (WheelController, RewardsController). Ouvertes
+	-- ailleurs (bouton du HUD loin de la zone) : rien ne change. Lu à l'ouverture. Éteint en PROD (décision C2) ; false = les
+	-- écrans restent ouverts quand on sort de la zone, comme avant.
+	WheelRewardsCloseOnLeave = false,
+	-- L-843 point 2 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	WheelRewardsCloseOnLeaveDev = true,
+	-- L-860 (Clément 13/12, accepté par Cantin le 14/12 ; avec GroupJoinGift et GroupGiftClaim allumés) : le CLAIM du cadeau du
+	-- groupe donne l'objet fixe Config/Rewards.GroupGiftItem (Golden Reindeer, Z3_RenneDore) à la place du ×2 LUCK, par le
+	-- même chemin que l'objet fixe du temps de jeu (RewardService.Grant, Kind « Item », L-788) : inventaire plein, rien de
+	-- noté, CLAIM encore possible. Textes de la page : Config/Rewards. Lu au démarrage (pris au prochain serveur). Touche une
+	-- récompense : éteint en PROD jusqu'au test humain (décision C2) ; false = ×2 LUCK pendant 30 min, comme avant.
+	GroupGiftItem = false,
+	-- L-860 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GroupGiftItemDev = true,
 }
 
 export type Features = typeof(Features)
