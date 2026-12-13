@@ -1,4 +1,4 @@
-# ICO-001 (audit AUD-001, demande de Clément du 13/12) : publie les 18 icônes manquantes (PNG 512 transparents de
+﻿# ICO-001 (audit AUD-001, demande de Clément du 13/12) : publie les 18 icônes manquantes et les 2 images 3D des récompenses (OBJ3D_Z5_SoucoupeVolante, OBJ3D_Z3_RenneDore, 13/12) (PNG 512 transparents de
 # StealAShop-Art\Icons\Manquantes_2026-12-13) au nom du groupe RoundStone Studio, par l'API Open Cloud (Assets, type
 # Decal), note chaque ID dans icones_manquantes_ids.csv (à côté des PNG) et écrit poser_icones_manquantes.luau.
 # Même façon de faire que tools\clement\publier_icone_loupe.ps1 : la clé API est demandée au lancement, sans s'afficher
@@ -27,7 +27,8 @@ $NOMS = @(
     "UI_Icon_GP_x4Cash", "UI_Icon_GP_x8Cash", "UI_Icon_GP_x16Cash",
     "UI_Icon_DP_Speed_1", "UI_Icon_DP_Speed_2", "UI_Icon_DP_Speed_3", "UI_Icon_DP_Speed_4", "UI_Icon_DP_Speed_5",
     "UI_Icon_Reward_Box", "UI_Icon_Reward_Cash", "UI_Icon_Reward_Boost",
-    "ICON_SKILL_BoxLuck", "ICON_SKILL_OfflineTime"
+    "ICON_SKILL_BoxLuck", "ICON_SKILL_OfflineTime",
+    "OBJ3D_Z5_SoucoupeVolante", "OBJ3D_Z3_RenneDore"
 )
 if (-not $Csv) { $Csv = Join-Path $Dossier "icones_manquantes_ids.csv" }
 $modele = Join-Path $PSScriptRoot "poser_icones_manquantes.luau"

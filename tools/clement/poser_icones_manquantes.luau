@@ -32,12 +32,15 @@ local DECALS = { -- ID des Decals publiés au nom du groupe (écrits par publier
 	UI_Icon_Reward_Boost = 0,
 	ICON_SKILL_BoxLuck = 0,
 	ICON_SKILL_OfflineTime = 0,
+	OBJ3D_Z5_SoucoupeVolante = 0, -- 13/12 : objet de 1 h des récompenses, en 3D sans contour (UI-015 v9)
+	OBJ3D_Z3_RenneDore = 0, -- 13/12 : objet du cadeau du groupe, en 3D sans contour (UI-013, L-860)
 }
 local ORDRE = {
 	"UI_Icon_GP_x4Training", "UI_Icon_GP_x8Training", "UI_Icon_GP_x16Training", "UI_Icon_GP_x32Training",
 	"UI_Icon_GP_x64Training", "UI_Icon_GP_x4Cash", "UI_Icon_GP_x8Cash", "UI_Icon_GP_x16Cash",
 	"UI_Icon_DP_Speed_1", "UI_Icon_DP_Speed_2", "UI_Icon_DP_Speed_3", "UI_Icon_DP_Speed_4", "UI_Icon_DP_Speed_5",
 	"UI_Icon_Reward_Box", "UI_Icon_Reward_Cash", "UI_Icon_Reward_Boost", "ICON_SKILL_BoxLuck", "ICON_SKILL_OfflineTime",
+	"OBJ3D_Z5_SoucoupeVolante", "OBJ3D_Z3_RenneDore",
 }
 local TUILES = { ICON_SKILL_BoxLuck = "BoxLuck", ICON_SKILL_OfflineTime = "OfflineTime" }
 
