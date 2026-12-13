@@ -9,6 +9,10 @@
 -- rien n'est touché (le serveur l'a déjà rendue traversable et la remettra à la reconstruction). Ma boutique : rien ici
 -- (PlotDoorController me laisse passer ma porte). Interrupteur relu à chaque tour : éteint, tout redevient solide.
 -- Rien n'est envoyé au serveur ; chez les autres joueurs, la vitre reste solide.
+-- L-823 (Features.ShopLockNoReentry / …Dev, ShopGlassExit.NoReentry) : le droit ne vaut que dans le sens de la sortie
+-- (ShopGlassExit.LatchOut) ; une boutique verrouillée ou interdite le retire (verrou fini, le joueur resté devant ne rentre
+-- pas) ; tant que j'ai le droit près de la vitre, la boutique est revue à chaque image (le retour vers la vitre se voit
+-- avant que je la repasse). Coupé : Latch, 10 fois par seconde, comme avant.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -30,7 +34,8 @@ local REFRESH = 0.1 -- V0 proposé (Cantin, 11/12) : 10 fois par seconde, comme 
 
 local player = Players.LocalPlayer
 
-type State = { latched: boolean, cut: { [BasePart]: boolean } }
+-- peak, close : L-823 (ShopGlassExit.LatchOut) ; close = droit acquis à moins de ExitMargin studs de la vitre.
+type State = { latched: boolean, cut: { [BasePart]: boolean }, peak: number, close: boolean }
 
 local ShopGlassExitController = {}
 
@@ -79,13 +84,15 @@ end
 local function stepPlot(plot: Instance, root: BasePart?, enabled: boolean, now: number)
 	local state = states[plot]
 	if state == nil then
-		state = { latched = false, cut = {} }
+		state = { latched = false, cut = {}, peak = 0, close = false }
 		states[plot] = state
 	end
 	local window = windowOf(plot)
 	local bounds = plot:FindFirstChild(BOUNDS_NAME, true)
 	local mine = plot:GetAttribute(OWNER_ATTRIBUTE) == player.UserId
 	local passable = false
+	local noReentry = ShopGlassExit.NoReentry()
+	state.close = false
 	if enabled and not mine and root ~= nil and window ~= nil and bounds ~= nil and bounds:IsA("BasePart") then
 		local cf, size = boxOf(window)
 		if cf ~= nil and size ~= nil then
@@ -93,16 +100,27 @@ local function stepPlot(plot: Instance, root: BasePart?, enabled: boolean, now: 
 			local outward = ShopGlassExit.Outward(cf, size, bounds.Position, position)
 			local inside = ShopInside.Contains(plot, bounds, position)
 			local near = ShopInside.Contains(plot, bounds, position, ShopGlassExit.NearMargin)
-			state.latched = ShopGlassExit.Latch(state.latched, inside, near, outward)
+			if noReentry then
+				state.latched, state.peak = ShopGlassExit.LatchOut(state.latched, state.peak, inside, near, outward)
+				state.close = state.latched and outward > -ShopGlassExit.ExitMargin
+			else
+				state.latched = ShopGlassExit.Latch(state.latched, inside, near, outward)
+			end
 		else
 			state.latched = false
 		end
-		passable = state.latched
-			and window:GetAttribute(BROKEN_ATTRIBUTE) ~= true
-			and not ShopGlassExit.Locked(plot, now)
-			and not ShopGlassExit.Banned(player, plot, now)
+		local barred = ShopGlassExit.Locked(plot, now) or ShopGlassExit.Banned(player, plot, now)
+		passable = state.latched and window:GetAttribute(BROKEN_ATTRIBUTE) ~= true and not barred
+		if noReentry and barred then
+			-- L-823 : grille tombée (verrou ou interdiction) : le droit est perdu ; dedans, le serveur me sort.
+			state.latched = false
+			state.close = false
+		end
 	else
 		state.latched = false
+	end
+	if not state.latched then
+		state.peak = 0
 	end
 	if passable and window ~= nil then
 		cut(state, window)
@@ -111,12 +129,21 @@ local function stepPlot(plot: Instance, root: BasePart?, enabled: boolean, now: 
 	end
 end
 
-local function step()
+-- closeOnly (L-823) : seulement les boutiques où j'ai le droit près de la vitre (state.close), à chaque image.
+local function step(closeOnly: boolean?)
 	local enabled = ShopGlassExit.On()
 	local character = player.Character
 	local found = if character then character:FindFirstChild("HumanoidRootPart") else nil
 	local root: BasePart? = if found and found:IsA("BasePart") then found else nil
 	local now = Workspace:GetServerTimeNow()
+	if closeOnly then
+		for plot, state in states do
+			if state.close and plot:IsDescendantOf(Workspace) then
+				stepPlot(plot, root, enabled, now)
+			end
+		end
+		return
+	end
 	for _, plot in CollectionService:GetTagged(PLOT_TAG) do
 		if plot:IsDescendantOf(Workspace) then
 			stepPlot(plot, root, enabled, now)
@@ -147,6 +174,9 @@ function ShopGlassExitController.Start()
 	RunService.Heartbeat:Connect(function(dt: number)
 		elapsed += dt
 		if elapsed < REFRESH then
+			if ShopGlassExit.NoReentry() then
+				step(true) -- L-823 : près de la vitre avec le droit, à chaque image
+			end
 			return
 		end
 		elapsed = 0

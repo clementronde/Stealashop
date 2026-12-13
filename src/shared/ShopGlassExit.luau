@@ -29,6 +29,11 @@
 --   ShopGlassExit.Latch(was, inside, near, outward) -> boolean
 --       droit de traverser au tour suivant : dedans et derrière la vitre ; ou déjà acquis, près de Bounds et à moins de
 --       ExitMargin studs devant la vitre
+--   ShopGlassExit.NoReentry() -> boolean               L-823 (Features.ShopLockNoReentry / …Dev), relu à chaque appel
+--   ShopGlassExit.LatchOut(was, peak, inside, near, outward) -> (boolean, number)
+--       L-823 : Latch dans le sens de la sortie seulement. `peak` = plus grande distance devant la vitre depuis qu'il l'a
+--       passée (0 dedans) ; le droit se perd s'il revient de plus de ReturnSlack studs vers la vitre. Renvoie le droit et
+--       le nouveau `peak`.
 
 local Config = script.Parent:WaitForChild("Config")
 local Features = require(Config:WaitForChild("Features")) :: any
@@ -57,9 +62,16 @@ local ShopGlassExit = {}
 ShopGlassExit.ExitMargin = 3
 -- V0 proposé (Cantin, 11/12) : marge autour de Bounds pour « près de la boutique » pendant la sortie.
 ShopGlassExit.NearMargin = 4
+-- L-823, V0 proposé (à confirmer par Cantin) : recul toléré vers la vitre pendant la sortie (petits à-coups de la
+-- physique) ; au-delà, le joueur revient : le droit de traverser se perd.
+ShopGlassExit.ReturnSlack = 0.5
 
 function ShopGlassExit.On(): boolean
 	return Features.ShopGlassExitThrough == true or (Features.ShopGlassExitThroughDev == true and isDev)
+end
+
+function ShopGlassExit.NoReentry(): boolean
+	return Features.ShopLockNoReentry == true or (Features.ShopLockNoReentryDev == true and isDev)
 end
 
 local function numberAttribute(instance: Instance, name: string): number?
@@ -110,6 +122,25 @@ function ShopGlassExit.Latch(was: boolean, inside: boolean, near: boolean, outwa
 		return true
 	end
 	return was and near and outward < ShopGlassExit.ExitMargin
+end
+
+-- L-823 : avec Latch, un joueur sorti mais encore à moins de ExitMargin studs pouvait revenir à travers la vitre (et
+-- `inside and outward <= 0` lui redonnait le droit) : il rentrait sans casser la porte, puis, verrou fini, par la grille.
+function ShopGlassExit.LatchOut(was: boolean, peak: number, inside: boolean, near: boolean, outward: number): (boolean, number)
+	if was and outward > 0 then
+		local top = math.max(peak, outward)
+		if near and outward < ShopGlassExit.ExitMargin and outward > top - ShopGlassExit.ReturnSlack then
+			return true, top
+		end
+		return false, 0
+	end
+	if was and outward <= 0 and peak >= ShopGlassExit.ReturnSlack then
+		return false, 0 -- revenu à travers la vitre entre deux relevés : droit perdu (rendu au relevé suivant s'il est dedans)
+	end
+	if inside and outward <= 0 then
+		return true, 0
+	end
+	return false, 0
 end
 
 return ShopGlassExit

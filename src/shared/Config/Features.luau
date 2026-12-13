@@ -2964,6 +2964,15 @@ local Features = {
 	CarryNeverLost = false,
 	-- Décision du 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	CarryNeverLostDev = true,
+	-- L-823 (Clément 12/12, accepté par Cantin le 14/12 : un joueur sorti rentrait dans une boutique verrouillée) : le
+	-- droit de traverser la vitre d'une boutique (Shared/ShopGlassExit, ShopGlassExitController) ne vaut plus que dans le sens
+	-- de la sortie : un joueur sorti qui revient vers la vitre le perd (ShopGlassExit.LatchOut, ReturnSlack), et un verrou
+	-- ou une interdiction le lui retire ; pendant la sortie, la vitre est suivie à chaque image. Le méga lock d'un admin
+	-- (AdminTargetService) referme aussi une porte cassée, comme le verrou porte cassée (L-800 d). Lu à chaque tour. Éteint
+	-- en PROD (décision C2) ; false = exactement comme avant.
+	ShopLockNoReentry = false,
+	-- L-823 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ShopLockNoReentryDev = true,
 }
 
 export type Features = typeof(Features)
