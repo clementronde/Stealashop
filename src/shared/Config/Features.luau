@@ -2946,6 +2946,13 @@ local Features = {
 	UnboxFullInventoryGuard = false,
 	-- Audit 13/12 n° 10 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	UnboxFullInventoryGuardDev = true,
+	-- Décision n° 3 de Cantin (13/12, audit achats I4) : un rachat de ×3 Luck (Luck3) pendant une dose AJOUTE 30 min au temps
+	-- qui reste (MonetizationService grantPersonalLuck : fin = la plus tardive de maintenant et de la fin en cours, + 30 min ;
+	-- facteur toujours ×3, sans plafond) ; avant, la dose repartait de 30 min et le reste payé était perdu. Lu à chaque don.
+	-- Éteint en PROD (décision C2) ; false = comme avant.
+	Luck3Stack = false,
+	-- Décision n° 3 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	Luck3StackDev = true,
 }
 
 export type Features = typeof(Features)

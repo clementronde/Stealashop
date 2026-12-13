@@ -1947,11 +1947,23 @@ luckKeep.resume = function(player: Player)
 end
 
 -- a489 : dose Luck3 : fin = maintenant + PersonalMinutes (un 2e achat la fait repartir, sans cumul du facteur). Sans yield.
+-- Décision n° 3 de Cantin (13/12, Features.Luck3Stack, lu à chaque don) : un rachat pendant une dose AJOUTE PersonalMinutes
+-- au temps qui reste (fin = la plus tardive de maintenant et de la fin du profil, + PersonalMinutes) ; facteur toujours
+-- ×PersonalFactor, sans plafond (Config/ShelfOpen.LuckV2 n'en a pas). La fin du profil est écrite en dernier pas qui peut
+-- lever une erreur : un don refait (PendingGrants) repart de la fin d'avant, jamais 2 × 30 min pour un achat. Coupé : avant.
 local function grantPersonalLuck(player: Player, data: Data): string
 	local boosts = boostsOf(data) :: ProfileTypes.Boosts
 	local factor, minutes = LUCK_V2.PersonalFactor, LUCK_V2.PersonalMinutes
 	local now = serverNow()
 	local before = finite(boosts.PersonalLuckEndsAt) - now
+	if MonetizationService.Audit.on("Luck3Stack") then
+		local stacked = math.max(now, now + before) + minutes * 60
+		publishPersonalLuck(player, factor, stacked)
+		startBoostLoop()
+		boosts.PersonalLuckEndsAt = stacked
+		notify(player, string.format(MESSAGES.PersonalLuck, tostring(factor), tostring(minutes)))
+		return `chance personnelle ×{factor} {minutes} min{if before > 0 then ` (dose en cours, {duration(before)} restantes : + {minutes} min, fin dans {duration(stacked - now)})` else ""}`
+	end
 	local endsAt = now + minutes * 60
 	boosts.PersonalLuckEndsAt = endsAt
 	publishPersonalLuck(player, factor, endsAt)
