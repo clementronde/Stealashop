@@ -154,6 +154,14 @@ local function specs(G, s)
 	return sp
 end
 
+local function tire(from, to, rp) -- rayon qui ignore ce qui est invisible (Transparency >= 0,9) : Bounds, calques, plaques
+	local ex = rp.FilterDescendantsInstances
+	for _ = 1, 8 do
+		local r = workspace:Raycast(from, to - from, rp)
+		if r and r.Instance.Transparency >= 0.9 then ex[#ex + 1] = r.Instance; rp.FilterDescendantsInstances = ex else return r end
+	end
+	return nil
+end
 local function controles(G, aRanger)
 	local pb = {}
 	-- 1) empreintes
@@ -208,13 +216,13 @@ local function controles(G, aRanger)
 	local rp = RaycastParams.new()
 	rp.FilterType = Enum.RaycastFilterType.Exclude
 	local excl = {}
-	for _, n in { "Window", "WindowFractured", "Shutter", "Door", "Facade" } do local o = G.store:FindFirstChild(n); if o then excl[#excl + 1] = o end end
+	for _, n in { "Window", "WindowFractured", "Shutter", "Door", "Facade", "Bounds" } do local o = G.store:FindFirstChild(n); if o then excl[#excl + 1] = o end end
 	for d in aRanger do excl[#excl + 1] = d end
 	rp.FilterDescendantsInstances = excl
 	rp.RespectCanCollide = false
 	local function visible(from, to)
 		local dir = to - from
-		local r = workspace:Raycast(from, dir, rp)
+		local r = tire(from, to, rp)
 		return r == nil or (r.Position - to).Magnitude < 3.2
 	end
 	local vit, por, tot = 0, 0, 0

@@ -84,7 +84,7 @@ if not mail then note("[NAVIRE V7] ARRET : Map/Zone_2/Navires/ENV_Z2_Navire_Mail
 local STORES = { { nom = "STORE_Z2_NavireNord", inbox = "Navire1", s = 1 }, { nom = "STORE_Z2_NavireSud", inbox = "Navire2", s = -1 } }
 local MB = SS:FindFirstChild("MapBackups")
 
-local function estPiece(inst) return inst:IsA("MeshPart") and inst.Name:sub(1, 15) == "ENV_Z2_Navire_" end
+local function estPiece(inst) return inst:IsA("MeshPart") and inst.Name:sub(1, 14) == "ENV_Z2_Navire_" end
 local function pathOf(p)
 	local cur = game
 	for seg in string.gmatch(p, "[^%.]+") do cur = cur and cur:FindFirstChild(seg) end
@@ -180,13 +180,23 @@ for _, def in STORES do
 	end
 end
 -- rayons de la rue vers chaque vitre (21 x 15), avant : etat actuel
+local function tire(from, to, rp) -- rayon qui ignore ce qui est invisible (Transparency >= 0,9) : Bounds, calques, plaques
+	local ex = rp.FilterDescendantsInstances
+	for _ = 1, 8 do
+		local r = workspace:Raycast(from, to - from, rp)
+		if r and r.Instance.Transparency >= 0.9 then ex[#ex + 1] = r.Instance; rp.FilterDescendantsInstances = ex else return r end
+	end
+	return nil
+end
 local function rayons(win)
 	local cf, sz = win.CFrame, win.Size
 	local s = win.Position.Z > 0 and 1 or -1
 	local rp = RaycastParams.new()
 	rp.FilterType = Enum.RaycastFilterType.Exclude
 	local ex = { win }
-	for _, n in { "WindowFractured", "Shutter" } do local o = win.Parent:FindFirstChild(n); if o then ex[#ex + 1] = o end end
+	for _, n in { "WindowFractured", "Shutter", "Bounds" } do local o = win.Parent:FindFirstChild(n); if o then ex[#ex + 1] = o end end
+	-- les maillages de la coque ont une collision Box qui recouvre le trou de la vitre : ils ne sont pas un obstacle (CanCollide coupe)
+	for _, c in win.Parent:GetChildren() do if c:IsA("MeshPart") then ex[#ex + 1] = c end end
 	rp.FilterDescendantsInstances = ex
 	rp.RespectCanCollide = false
 	local arretes, tot = 0, 0
@@ -196,7 +206,7 @@ local function rayons(win)
 			local py = win.Position.Y + (j / 14 - 0.5) * (sz.Y - 2)
 			local from = Vector3.new(px + (i - 10) * 0.3, py, s * 20) -- au milieu de la rue, a 20 studs de l'axe
 			local to = Vector3.new(px, py, win.Position.Z - s * 0.6)
-			local r = workspace:Raycast(from, to - from, rp)
+			local r = tire(from, to, rp)
 			tot += 1
 			if r and (r.Position - to).Magnitude > 1.5 then arretes += 1 end
 		end

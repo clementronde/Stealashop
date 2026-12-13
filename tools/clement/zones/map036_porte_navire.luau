@@ -62,12 +62,21 @@ if MODE == "RESTAURER" then
 	return fin()
 end
 
+local function tire(from, to, rp) -- rayon qui ignore ce qui est invisible (Transparency >= 0,9) : Bounds, calques, plaques
+	local ex = rp.FilterDescendantsInstances
+	for _ = 1, 8 do
+		local r = workspace:Raycast(from, to - from, rp)
+		if r and r.Instance.Transparency >= 0.9 then ex[#ex + 1] = r.Instance; rp.FilterDescendantsInstances = ex else return r end
+	end
+	return nil
+end
 local function rayons(win)
 	local s = win.Position.Z > 0 and 1 or -1
 	local rp = RaycastParams.new()
 	rp.FilterType = Enum.RaycastFilterType.Exclude
 	local ex = { win }
-	for _, n in { "WindowFractured", "Shutter" } do local o = win.Parent:FindFirstChild(n); if o then ex[#ex + 1] = o end end
+	for _, n in { "WindowFractured", "Shutter", "Bounds" } do local o = win.Parent:FindFirstChild(n); if o then ex[#ex + 1] = o end end
+	for _, c in win.Parent:GetChildren() do if c:IsA("MeshPart") then ex[#ex + 1] = c end end -- collision Box de la coque : pas un obstacle
 	rp.FilterDescendantsInstances = ex
 	rp.RespectCanCollide = false
 	local ar, tot = 0, 0
@@ -77,7 +86,7 @@ local function rayons(win)
 			local py = win.Position.Y + (j / 14 - 0.5) * (win.Size.Y - 1)
 			local from = Vector3.new(px, py, s * 20)
 			local to = Vector3.new(px, py, win.Position.Z - s * 0.5)
-			local r = workspace:Raycast(from, to - from, rp)
+			local r = tire(from, to, rp)
 			tot += 1
 			if r and (r.Position - to).Magnitude > 1.2 then ar += 1 end
 		end

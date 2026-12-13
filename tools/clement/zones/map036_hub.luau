@@ -139,6 +139,14 @@ end
 note(("   plan : %d a raccourcir (H1), %d a abaisser, %d a couper en deux (H2), %d a ranger, %d non alignees (a la main)"):format(#plan.raccourcir, #plan.abaisser, #plan.couper, #plan.ranger, #plan.nonAligne))
 
 -- rayons hub -> vitres de la zone 1
+local function tire(from, to, rp) -- rayon qui ignore ce qui est invisible (Transparency >= 0,9) : Bounds, calques, plaques
+	local ex = rp.FilterDescendantsInstances
+	for _ = 1, 8 do
+		local r = workspace:Raycast(from, to - from, rp)
+		if r and r.Instance.Transparency >= 0.9 then ex[#ex + 1] = r.Instance; rp.FilterDescendantsInstances = ex else return r end
+	end
+	return nil
+end
 local z1 = mapF:FindFirstChild("Zone_1")
 local rp = RaycastParams.new()
 rp.FilterType = Enum.RaycastFilterType.Exclude
@@ -150,7 +158,7 @@ local function rayons(titre)
 		for _, n in { "STORE_Z1_Superette", "STORE_Z1_Kiosque" } do
 			local s = z1:FindFirstChild(n)
 			local w = s and s:FindFirstChild("Window")
-			if w then fenetres[#fenetres + 1] = w; for _, c in { "Window", "WindowFractured", "Shutter" } do local o = s:FindFirstChild(c); if o then ex[#ex + 1] = o end end end
+			if w then fenetres[#fenetres + 1] = w; for _, c in { "Window", "WindowFractured", "Shutter", "Bounds" } do local o = s:FindFirstChild(c); if o then ex[#ex + 1] = o end end end
 		end
 	end
 	rp.FilterDescendantsInstances = ex
@@ -163,7 +171,7 @@ local function rayons(titre)
 			for _, dx in { -0.3, 0, 0.3 } do
 				local to = w.Position + Vector3.new(0, 0, 0) + w.CFrame.RightVector * (dx * w.Size.X)
 				tot += 1
-				local r = workspace:Raycast(from, to - from, rp)
+				local r = tire(from, to, rp)
 				if r == nil or (r.Position - to).Magnitude < 2 then vus += 1; v += 1 end
 			end
 		end
