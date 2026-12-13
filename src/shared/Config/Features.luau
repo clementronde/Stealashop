@@ -3103,6 +3103,15 @@ local Features = {
 	StoreInfoFar = false,
 	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	StoreInfoFarDev = true,
+	-- Cantin 14/12 (« tu fais tout ce qu'il a dit », retour de l'autre IA sur le tuto, section 11 « 1 · Nuit », décision 12) :
+	-- la nuit reste commune à tout le serveur ; un joueur en tuto (attribut TutorialStep > 0) que la nuit rattrape dans le
+	-- couloir avec son premier objet (objet TutorialOnly porté, NPCItem) est rapatrié chez lui AVEC cet objet, rangé par la
+	-- transaction normale (UnboxService.StowRescued), une seule fois par joueur et par serveur ; son ouverture de colis en
+	-- cours sur cet objet finit (StoreHeistService.FinishReveal) au lieu d'être annulée. NightCycleService, lu à chaque
+	-- tombée de la nuit, joueur par joueur. Éteint en PROD (décision C2) ; false = renvoi de nuit d'avant (objet perdu).
+	TutorialNightRescue = false,
+	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TutorialNightRescueDev = true,
 }
 
 export type Features = typeof(Features)

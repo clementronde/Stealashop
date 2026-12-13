@@ -54,6 +54,13 @@
 -- Cantin 11/12 (V1 candidate) : Features.NightGuards coupé = aucun vigile de nuit (StartNightPatrol jamais appelé), le
 -- reste de la nuit inchangé. Features.NightTeleportHome (PROVISOIRE, en attendant de refaire les vigiles de nuit) : à la
 -- tombée de la nuit, chaque joueur qui n'est pas côté safe est téléporté dans sa boutique (teleportHomeAtNightfall).
+-- Cantin 14/12 (Features.TutorialNightRescue / …Dev ; retour de l'autre IA sur le tuto, section 11 « 1 · Nuit ») : dans
+-- cette téléportation, un joueur en tuto (attribut TutorialStep > 0) qui porte son premier objet (payload NPCItem fait
+-- d'un contenu imposé par l'accroche du tuto : StoreHeistService.IsTutorialPayload) est rapatrié AVEC lui : pas de Fail,
+-- téléporté chez lui, puis UnboxService.StowRescued (le rangement normal de l'arrivée en zone safe, place garantie). Son
+-- ouverture en cours qui a déjà tiré l'objet du tuto (HasTutorialReveal) finit (StoreHeistService.FinishReveal) au lieu
+-- d'être annulée, puis même rapatriement ; une ouverture sans objet tiré est annulée comme avant (l'accroche du tuto n'a
+-- rien consommé). Une seule fois par joueur et par serveur (UserId). Coupé, hors tuto ou déjà rapatrié : comme avant.
 --
 -- Bouclier débutant (6.4 : 10 premières minutes de jeu cumulées, PvP.BeginnerShieldDuration) :
 -- NightCycleService.IsShielded(player), point d'accroche que PvPService (DEV-044) pourra remplacer
@@ -132,6 +139,7 @@ local GuardService = require(script.Parent.GuardService)
 -- Ce que ce service utilise de CarryService (DEV-017) : le portage perdu au renvoi.
 type CarryApi = {
 	IsCarrying: (player: Player) -> boolean,
+	GetPayload: (player: Player) -> any, -- Cantin 14/12 (TutorialNightRescue) : objet porté, rapatrié avec le joueur
 	Fail: (player: Player, reason: string) -> boolean,
 }
 local CarryService: CarryApi = require(script.Parent.CarryService) :: any
@@ -183,6 +191,7 @@ local PHASE_ATTRIBUTE = "NightPhase"
 local ENDS_AT_ATTRIBUTE = "NightPhaseEndsAt"
 local FALLS_AT_ATTRIBUTE = "NightFallsAt"
 local PASS_ATTRIBUTE = "NightPass"
+local TUTORIAL_STEP_ATTRIBUTE = "TutorialStep" -- posé par TutorialService (étape en cours, 0 ou absent : hors tuto)
 local SKIP_ATTRIBUTE = "NightSkipTo" -- Studio seulement (test), voir l'en-tête
 -- Groupes de collision créés par ce service.
 local WALL_GROUP = "NightWall"
@@ -209,6 +218,8 @@ local MESSAGES = {
 	NightfallNoGuards = "Night has fallen: get back to the safe zone!",
 	-- Cantin 11/12 (Features.NightTeleportHome, provisoire) : téléporté dans sa boutique à la tombée de la nuit.
 	TeleportedHome = "Night has fallen: back to your shop!",
+	-- Cantin 14/12 (Features.TutorialNightRescue) : rapatrié avec son premier objet. V0 du texte, absent du doc.
+	TutorialRescued = "Night has fallen: your item is safe at your shop!",
 }
 
 local IS_STUDIO = RunService:IsStudio()
@@ -231,6 +242,7 @@ local listeners: { PhaseListener } = {}
 local groupsReady = false
 local started = false
 local warned: { [string]: boolean } = {}
+local rescued: { [number]: boolean } = {} -- Cantin 14/12 (TutorialNightRescue) : UserId déjà rapatrié sur ce serveur
 
 -- Outils ------------------------------------------------------------------------------------------
 
@@ -810,10 +822,106 @@ end
 -- déclare le déplacement à l'anti-triche ; sans boutique : juste derrière le mur). Ragdoll : déplacé tel quel, il se
 -- relève chez lui (BatService et la capture relèvent là où il est). Poursuite : finie par la zone safe et le portage
 -- perdu. Il garde son passage jusqu'à son arrivée (pas de second renvoi par guardCorridor pendant l'attente du streaming).
+-- Cantin 14/12 (Features.TutorialNightRescue / …Dev, lu à chaque tombée de la nuit pour chaque joueur à téléporter) :
+-- `player` peut-il encore être rapatrié avec son premier objet (tuto en cours, jamais rapatrié sur ce serveur) ?
+-- Shared/LiveFeatures absent (faux arbre d'un banc) : non, comme avant.
+local function canRescue(player: Player): boolean
+	if rescued[player.UserId] then
+		return false
+	end
+	local step = player:GetAttribute(TUTORIAL_STEP_ATTRIBUTE)
+	if type(step) ~= "number" or step <= 0 then
+		return false
+	end
+	local ok, live = pcall(function(): any
+		return require(Shared.LiveFeatures) :: any
+	end)
+	return ok and type(live) == "table" and live.On("TutorialNightRescue") == true
+end
+
+-- Objet du tuto que `player` porte, sinon nil. Marque serveur : StoreHeistService.IsTutorialPayload, vrai seulement pour
+-- un payload fait d'un contenu imposé par l'accroche du tuto (SetContentOverride, TutorialService) ; même ItemId tiré
+-- normalement (catalogue v3 : l'objet du tuto se tire aussi) : faux. Absent (faux StoreHeistService d'un banc) : nil.
+local function tutorialPayload(player: Player): any
+	local heist = StoreHeistService :: any
+	if type(heist.IsTutorialPayload) ~= "function" then
+		return nil
+	end
+	local ok, payload = pcall(CarryService.GetPayload, player)
+	if not ok or type(payload) ~= "table" or payload.Kind ~= "NPCItem" then
+		return nil
+	end
+	local okMark, marked = pcall(heist.IsTutorialPayload, payload)
+	return if okMark and marked == true then payload else nil
+end
+
+-- UnboxService, chargé à l'appel (il n'est pas requis en tête : absent d'un faux arbre de banc, rien).
+local function stowRescued(player: Player): boolean
+	local module = script.Parent:FindFirstChild("UnboxService")
+	if module == nil or not module:IsA("ModuleScript") then
+		return false
+	end
+	local ok, result = pcall(function(): any
+		return (require(module :: any) :: any).StowRescued(player)
+	end)
+	if not ok then
+		warn(`[NightCycleService] UnboxService.StowRescued : {result}`)
+		return false
+	end
+	return result == true
+end
+
+-- Rapatriement (TutorialNightRescue) : `player` garde `payload` (aucun Fail), est téléporté chez lui (sinon juste
+-- derrière le mur, côté safe), puis son objet est rangé par le rangement normal (UnboxService.StowRescued), seulement
+-- s'il porte encore le même objet (même table : jamais de copie). Pas déplacé : il garde son objet et son passage de
+-- nuit, et rentre à pied (rangé à l'entrée de la zone safe). true s'il a été déplacé.
+local function rescueHome(player: Player, payload: any): boolean
+	rescued[player.UserId] = true
+	local ok, moved = pcall(PlotService.TeleportHome, player, nil)
+	if not ok then
+		warn(`[NightCycleService] TeleportHome({player.Name}) : {moved}`)
+		moved = false
+	end
+	if not moved then
+		moved = moveToSafeSide(player)
+	end
+	if not moved then
+		log(`{player.Name} : rapatriement du tuto impossible, il garde son objet et son passage de nuit`)
+		return false
+	end
+	if CarryService.GetPayload(player) ~= payload then
+		log(`{player.Name} : objet du tuto plus porté à l'arrivée (fini entre-temps), rien de plus`)
+		return true
+	end
+	local stowed = stowRescued(player)
+	log(`{player.Name} rapatrié avec l'objet du tuto {payload.ItemId} (TutorialNightRescue) : {if stowed then "rangé" else "pas rangé, toujours sur sa tête"}`)
+	return true
+end
+
+-- `player`, pas côté safe à la tombée de la nuit, est téléporté dans sa boutique : son ouverture de colis en cours est
+-- annulée (StoreHeistService.CancelReveal : l'objet reste sur le rayon, jamais sur sa tête une fois chez lui), il quitte
+-- son siège, puis sendHome (ce qu'il porte est perdu, « NightClosed », comme tout renvoi de nuit ; PlotService.TeleportHome
+-- déclare le déplacement à l'anti-triche ; sans boutique : juste derrière le mur). Ragdoll : déplacé tel quel, il se
+-- relève chez lui (BatService et la capture relèvent là où il est). Poursuite : finie par la zone safe et le portage
+-- perdu. Il garde son passage jusqu'à son arrivée (pas de second renvoi par guardCorridor pendant l'attente du streaming).
+-- Cantin 14/12 (TutorialNightRescue) : premier objet du tuto, voir canRescue et rescueHome.
 local function teleportHomeAtNightfall(player: Player)
+	local rescue = canRescue(player)
+	local heist = StoreHeistService :: any
+	-- Cantin 14/12 : objet du tuto déjà tiré par le serveur : l'ouverture finit (objet sur sa tête), une seule fois.
+	local finishTutorial = false
+	if rescue and type(heist.HasTutorialReveal) == "function" and type(heist.FinishReveal) == "function" then
+		local okReveal, tutorialReveal = pcall(heist.HasTutorialReveal, player)
+		finishTutorial = okReveal and tutorialReveal == true
+	end
 	local cancelOk, cancelErr = pcall(function()
+		if finishTutorial then
+			rescued[player.UserId] = true
+			heist.FinishReveal(player, "nuit, premier objet du tuto")
+			return
+		end
 		-- Absent d'un faux StoreHeistService (bancs) : rien.
-		local cancel = (StoreHeistService :: any).CancelReveal :: ((Player, string) -> boolean)?
+		local cancel = heist.CancelReveal :: ((Player, string) -> boolean)?
 		if cancel then
 			cancel(player, "renvoi de nuit")
 		end
@@ -832,13 +940,14 @@ local function teleportHomeAtNightfall(player: Player)
 			humanoid.Sit = false
 		end
 	end)
+	local payload = if rescue then tutorialPayload(player) else nil
 	sending[player] = true
-	local moved = sendHome(player)
+	local moved = if payload then rescueHome(player, payload) else sendHome(player)
 	sending[player] = nil
 	if moved then
-		notify(player, MESSAGES.TeleportedHome, "Alert")
+		notify(player, if payload then MESSAGES.TutorialRescued else MESSAGES.TeleportedHome, "Alert")
 	end
-	log(`{player.Name} dans le couloir à la tombée de la nuit (NightTeleportHome) : {if moved then "téléporté chez lui" else "téléportation impossible"}`)
+	log(`{player.Name} dans le couloir à la tombée de la nuit (NightTeleportHome) : {if moved then "téléporté chez lui" else "téléportation impossible"}{if payload then ", rapatrié avec l'objet du tuto (TutorialNightRescue)" else ""}`)
 end
 
 local function nightfall()

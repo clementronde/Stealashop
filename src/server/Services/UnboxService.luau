@@ -83,6 +83,9 @@
 --   UnboxService.Refresh(player)
 --       Recalcule tout de suite l'attribut UnboxState des présentoirs (après l'achat d'un présentoir,
 --       ShopService) ; sinon la boucle le fait au plus 0,25 s plus tard.
+--   UnboxService.StowRescued(player) -> boolean
+--       Cantin 14/12 (Features.TutorialNightRescue, NightCycleService) : le rangement de l'arrivée en zone safe, tout de
+--       suite et où qu'il soit, place garantie (premier objet du tuto rapatrié à la tombée de la nuit). Voir la fonction.
 --   UnboxService.GetAntiTheftDelay(player, itemId) -> number
 --       Durée de l'antivol de l'objet qu'on pose (ShelfOpen.AntiTheft[rareté] par défaut). Remplaçable
 --       (TutorialService : 5 s pour l'objet du tuto ; MonetizationService : Fast Open) :
@@ -385,6 +388,7 @@ local sessions: { [Player]: Session } = {}
 local itemStowedListeners: { ItemListener } = {}
 local itemPlacedListeners: { ItemListener } = {}
 local carryStarts: { [Player]: CarryStart } = {}
+local rescuing: Player? = nil -- Cantin 14/12 (StowRescued) : rangement de secours en cours, place garantie
 local safeBoxCache: { [Instance]: { cframe: CFrame, size: Vector3 } } = {}
 local warned: { [string]: boolean } = {}
 local random = Random.new()
@@ -1259,6 +1263,8 @@ local function stowItem(player: Player, data: Data, payload: any)
 			return require(Shared.LiveFeatures)
 		end)
 		overCap = okLive and type(live) == "table" and live.On("CarryNeverLost") == true
+		-- Cantin 14/12 (Features.TutorialNightRescue, StowRescued) : le premier objet du tuto rapatrié a sa place garantie.
+		overCap = overCap or rescuing == player
 	end
 	if not (roomOk and room == true) and not overCap then
 		log(`{player.Name} : inventaire plein, l'objet porté n'est pas rangé`)
@@ -1621,6 +1627,24 @@ end
 
 function UnboxService.Refresh(player: Player)
 	refreshStates(player)
+end
+
+-- Cantin 14/12 (Features.TutorialNightRescue, NightCycleService) : range tout de suite l'objet NPCItem que `player` porte,
+-- par le même rangement qu'à l'entrée de la zone safe (anti-triche, Consume, profil, braquage, ItemSecured, OnItemStowed),
+-- où qu'il soit (l'appelant vient de le rapatrier chez lui), avec sa place garantie (au-delà du plafond s'il le faut).
+-- true si le portage est fini (rangé, ou rendu par un contrôle) ; false s'il porte encore le même objet ou ne portait rien.
+function UnboxService.StowRescued(player: Player): boolean
+	local before = CarryService.GetPayload(player)
+	if before == nil then
+		return false
+	end
+	rescuing = player
+	local ok, err = pcall(stow :: any, player)
+	rescuing = nil
+	if not ok then
+		warn(`[UnboxService] rangement de secours : {err}`)
+	end
+	return CarryService.GetPayload(player) ~= before
 end
 
 
