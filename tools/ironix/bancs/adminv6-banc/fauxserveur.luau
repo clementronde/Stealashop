@@ -152,8 +152,14 @@ function newServer(env)
 	local subs = {}
 	srv.subs = subs
 	local game = { JobId = env.jobId or "job-1" }
+	local Workspace = node("Workspace", "Workspace")
+	function Workspace:GetServerTimeNow()
+		return TIME
+	end
+	srv.Workspace = Workspace
 	local gameServices = {
 		Players = Players,
+		Workspace = Workspace,
 		ReplicatedStorage = RS,
 		RunService = { IsStudio = function() return env.studio == true end },
 		HttpService = {

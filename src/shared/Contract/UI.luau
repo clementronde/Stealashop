@@ -2258,6 +2258,11 @@ for _, screenDef in UI.Screens do
 			{ Path = "MailSection.MailList.Template.When", Class = "TextLabel" },
 			{ Path = "MailSection.MailList.Template.MessageText", Class = "TextLabel" },
 			{ Path = "MailSection.MailList.Template.Avatar", Class = "ImageLabel" },
+			-- Préréglages de l'onglet ABUSE (Features.AdminAbusePresets) : une copie de Template par préréglage ; SAVE caché pour l'instant.
+			{ Path = "AdminAbuseSection.PresetRow", Class = "GuiObject" },
+			{ Path = "AdminAbuseSection.PresetRow.Template", Class = "GuiObject", Template = true },
+			{ Path = "AdminAbuseSection.PresetRow.Template.PresetButton", Class = BUTTON },
+			{ Path = "AdminAbuseSection.SavePresetButton", Class = BUTTON },
 		}
 		for _, element in v6 do
 			table.insert(screenDef.Elements, { Path = element.Path, Class = element.Class, Template = element.Template, Optional = true, Note = "panneau v6 : repli du code (L-892)" })

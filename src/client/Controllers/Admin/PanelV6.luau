@@ -9,6 +9,9 @@
 --   - MAIL (MailSection, onglet MailTab ; Features.AdminMailTab) : DayList.Template (DayButton) copié par jour proposé par le
 --     serveur, le jour choisi a Selected ; CountLabel ; MailList.Template par message : SenderName (pseudo retrouvé par
 --     Players:GetNameFromUserIdAsync), When, MessageText, Avatar (facultatif, tête du joueur). Un appui sur un jour le demande.
+--   - Préréglages de l'onglet ABUSE (Features.AdminAbusePresets, côté client seulement ; Config/AdminAbuse.BoostPresets) :
+--     AdminAbuseSection.PresetRow.Template (PresetButton) copié par préréglage ; un appui remplit RowFactorBox et RowMinutesBox des
+--     lignes (les autres vidées), puis LAUNCH EVENT lance comme à la main. SavePresetButton caché (rien n'est sauvegardé).
 -- Sections absentes : un repli gris aux mêmes noms dans Root.Body, et un onglet copié du premier de Root.Tabs (ctx.buildTab).
 --
 -- API (AdminController) :
@@ -406,6 +409,110 @@ local function bindMail(ctx: any)
 	onTab(ctx, MAIL_SECTION, function()
 		ctx.query("Mail", mailState.day)
 	end)
+end
+
+------------------------------------------------------------------------------
+-- ABUSE : préréglages (Features.AdminAbusePresets / …Dev ; Config/AdminAbuse.BoostPresets)
+------------------------------------------------------------------------------
+
+local function optionalConfig(name: string): any
+	local ok, value = pcall(function(): any
+		local module = Shared:WaitForChild("Config"):FindFirstChild(name)
+		return if module then (require :: any)(module) else nil
+	end)
+	return if ok and type(value) == "table" then value else nil
+end
+
+function PanelV6.PresetsOn(): boolean
+	local flags = optionalConfig("Features")
+	if flags == nil then
+		return false
+	end
+	if flags.AdminAbusePresets == true then
+		return true
+	end
+	local ids = optionalConfig("ProductIds")
+	return flags.AdminAbusePresetsDev == true and ids ~= nil and ids.IsDev == true
+end
+
+-- Remplit les lignes de l'admin abuse (copies de BoostList.Template d'attribut EntryId : RowFactorBox, RowMinutesBox) avec le
+-- préréglage `id` ; les autres lignes sont vidées. Faux si le préréglage est inconnu.
+function PanelV6.ApplyPreset(boosts: any, id: string): boolean
+	local AdminAbuse = optionalConfig("AdminAbuse")
+	local preset: any = nil
+	for _, entry in (if AdminAbuse then AdminAbuse.BoostPresets else nil) or {} do
+		if entry.Id == id then
+			preset = entry
+		end
+	end
+	if preset == nil or boosts == nil then
+		return false
+	end
+	for _, copy in boosts.copies do
+		local wanted: any = nil
+		for _, entry in preset.Boosts do
+			if entry.Boost == copy:GetAttribute("EntryId") then
+				wanted = entry
+			end
+		end
+		local factorBox = Find.path(copy, "RowFactorBox")
+		local minutesBox = Find.path(copy, "RowMinutesBox")
+		if factorBox and factorBox:IsA("TextBox") then
+			factorBox.Text = if wanted then tostring(wanted.Factor) else ""
+		end
+		if minutesBox and minutesBox:IsA("TextBox") then
+			minutesBox.Text = if wanted then tostring(wanted.Minutes) else ""
+		end
+	end
+	return true
+end
+
+-- PresetRow de Clément (Template : PresetButton), sinon un repli gris en haut de la section ; un bouton par préréglage. SAVE
+-- (SavePresetButton) est caché : rien n'est encore sauvegardé.
+function PanelV6.BindPresets(ctx: any, abuseSection: Instance, boosts: any)
+	local AdminAbuse = optionalConfig("AdminAbuse")
+	if not PanelV6.PresetsOn() or AdminAbuse == nil or type(AdminAbuse.BoostPresets) ~= "table" then
+		return
+	end
+	local row = Find.path(abuseSection, "PresetRow")
+	if row == nil then
+		local frame = Instance.new("Frame")
+		frame.Name = "PresetRow"
+		frame.BackgroundTransparency = 1
+		frame.Size = UDim2.new(1, 0, 0, ROW_HEIGHT)
+		frame.LayoutOrder = 0
+		local layout = Instance.new("UIListLayout")
+		layout.FillDirection = Enum.FillDirection.Horizontal
+		layout.Padding = UDim.new(0.01, 0)
+		layout.SortOrder = Enum.SortOrder.LayoutOrder
+		layout.Parent = frame
+		local template = Instance.new("Frame")
+		template.Name = "Template"
+		template.BackgroundTransparency = 1
+		template.Size = UDim2.new(0.32, 0, 1, 0)
+		template.Visible = false
+		local button = ctx.copyOr(ctx.gui, "GiveButton", "GuiButton", "TextButton", "PresetButton")
+		button.Size = UDim2.fromScale(1, 1)
+		button.Parent = template
+		template.Parent = frame
+		frame.Parent = abuseSection
+		row = frame
+	end
+	render(Find.path(row :: Instance, "Template"), AdminAbuse.BoostPresets, function(copy: Instance, preset: any)
+		local button = Find.path(copy, "PresetButton") or copy
+		ctx.setButtonText(button, preset.Label)
+		if button:IsA("GuiButton") then
+			ctx.connect(ctx.activated(button):Connect(function()
+				if PanelV6.ApplyPreset(boosts, preset.Id) then
+					ctx.setStatus(`{preset.Label}: lines filled. Check them, then LAUNCH EVENT.`)
+				end
+			end))
+		end
+	end)
+	local save = Find.path(abuseSection, "SavePresetButton")
+	if save and save:IsA("GuiObject") then
+		save.Visible = false
+	end
 end
 
 ------------------------------------------------------------------------------

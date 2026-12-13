@@ -91,5 +91,13 @@ if grep -q "AdminMailTab = " "$F"; then
 	partie M "$T/m.luau"
 fi
 
+# R : préréglages de l'admin abuse (Admin/PanelV6, Admin/PanelV5, Config/AdminAbuse) ----------------------------------------------
+if grep -q "AdminAbusePresets = " "$F"; then
+	monter "$T/r.luau" "$CLIENT client/Controllers/Admin/PanelV6.luau" fauxclient.luau tests.prereglages.luau
+	partie R "$T/r.luau"
+	monter "$T/s.luau" "$SERVER server/Services/AdminAbuseService.luau" fauxserveur.luau tests.prereglages-serveur.luau
+	partie S "$T/s.luau"
+fi
+
 echo "$NAME : $total vérification(s), $fails échec(s)"
 [ "$fails" -eq 0 ]

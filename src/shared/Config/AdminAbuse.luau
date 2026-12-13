@@ -106,6 +106,26 @@ for _, theme in Themes do
 	ThemeById[theme.Id] = theme
 end
 
+-- L-857, préréglages (Clément 13/12, maquette UI-019 v6 ; Features.AdminAbusePresets / AdminAbusePresetsDev) : un appui sur un
+-- préréglage de l'onglet ABUSE remplit les lignes (× et minutes), puis LAUNCH EVENT les lance comme à la main (aucune commande de
+-- plus : AdminAbuseService revalide tout). Rien n'est sauvegardé (SAVE d'un préréglage : pas encore). Valeurs V0 : WEEKEND de la
+-- maquette (LUCK ×2 et CASH ×2 pendant 1 h) ; CLOVERFALL = LUCK ×2 pendant 6 min (le décor part avec Luck ×2, BoostThemes) ;
+-- SPEED HOUR = SPEED ×2 pendant 1 h.
+export type PresetBoost = { Boost: string, Factor: number, Minutes: number }
+export type Preset = { Id: string, Label: string, Boosts: { PresetBoost } }
+local BoostPresets: { Preset } = {
+	{ Id = "Weekend", Label = "WEEKEND", Boosts = { { Boost = "Luck", Factor = 2, Minutes = 60 }, { Boost = "Cash", Factor = 2, Minutes = 60 } } },
+	{ Id = "Cloverfall", Label = "CLOVERFALL", Boosts = { { Boost = "Luck", Factor = 2, Minutes = 6 } } },
+	{ Id = "SpeedHour", Label = "SPEED HOUR", Boosts = { { Boost = "Speed", Factor = 2, Minutes = 60 } } },
+}
+for _, preset in BoostPresets do
+	for _, entry in preset.Boosts do
+		assert(ById[entry.Boost] ~= nil, `Config.AdminAbuse : préréglage {preset.Id}, boost inconnu {entry.Boost}`)
+		assert(entry.Factor >= MIN_FACTOR and entry.Factor <= MAX_FACTOR and entry.Factor ~= 1, `Config.AdminAbuse : préréglage {preset.Id}, facteur hors bornes`)
+		assert(entry.Minutes >= 1 / 60 and entry.Minutes <= 1440, `Config.AdminAbuse : préréglage {preset.Id}, durée hors bornes`)
+	end
+end
+
 local THEME_ATTRIBUTE = "AdminAbuseTheme"
 local THEME_ENDS_AT_ATTRIBUTE = "AdminAbuseThemeEndsAt"
 
@@ -322,6 +342,7 @@ local AdminAbuse = {
 	-- ne sont pas lancés). Un thème d'admin abuse en cours passe devant. V0 : Luck ×2 ou plus → CLOVERFALL.
 	BoostThemes = { Luck = { Theme = "Cloverfall", MinFactor = 2 } } :: { [string]: { Theme: string, MinFactor: number } },
 	ReadTheme = readTheme,
+	BoostPresets = BoostPresets, -- L-857 (voir plus haut)
 	-- Écran facultatif de Clément (Contract/UI) : Title, Boost, Timer, Effect (un boost), List.Template (RowBoost,
 	-- RowTimer : un rang par boost quand il y en a plusieurs ; absent, le code dessine son repli au même endroit).
 	-- Absent : UI_EventBanner (Title, Timer, Effect), où les boosts passent devant l'événement live.

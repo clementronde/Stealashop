@@ -1125,6 +1125,12 @@ local function bindAbuse(current: Screen, gui: ScreenGui)
 		pcall(PanelV5.BindAbuse, v5, root)
 		local ok, getter = pcall(PanelV5.Scope, v5, root, ABUSE_SECTION)
 		abuseHere = if ok then getter else nil
+		if PanelV6 ~= nil and boosts ~= nil then -- L-857 : préréglages (Features.AdminAbusePresets), remplissent les lignes
+			local okPresets, err = pcall(PanelV6.BindPresets, v5, root, boosts)
+			if not okPresets then
+				reportOnce("v6-presets", `[Admin] préréglages pas branchés : {err}`)
+			end
+		end
 	end
 	onActivated(current, `{ABUSE_SECTION}.LaunchAllButton`, function()
 		if v5 ~= nil and v5On() then -- L-856 : une commande par ligne remplie, portée choisie

@@ -3278,6 +3278,12 @@ local Features = {
 	AdminMailTab = false,
 	-- L-857 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AdminMailTabDev = true,
+	-- L-892 point 7 / L-857, onglet 5 (Clément 13/12) : préréglages de l'onglet ABUSE du panneau Admin (Config/AdminAbuse.BoostPresets :
+	-- WEEKEND, CLOVERFALL, SPEED HOUR). Un appui remplit les lignes ; LAUNCH EVENT les lance comme à la main (aucune commande neuve).
+	-- Lu par Admin/PanelV6 à chaque ouverture du panneau (panneau v5 allumé). Éteint en PROD (décision C2) ; false = comme avant.
+	AdminAbusePresets = false,
+	-- L-857 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AdminAbusePresetsDev = true,
 }
 
 export type Features = typeof(Features)
