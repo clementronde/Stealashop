@@ -68,14 +68,14 @@ function EventPillsController.On(): boolean
 		if config == nil or config:FindFirstChild("Features") == nil then
 			return false
 		end
-		local features: any = require(config:WaitForChild("Features") :: any)
+		local features: any = (require :: any)(config:WaitForChild("Features"))
 		if features.EventPillsV4 == true then
 			return true
 		end
 		if features.EventPillsV4Dev ~= true or config:FindFirstChild("ProductIds") == nil then
 			return false
 		end
-		local ids: any = require(config:WaitForChild("ProductIds") :: any)
+		local ids: any = (require :: any)(config:WaitForChild("ProductIds"))
 		return ids.IsDev == true
 	end)
 	return ok and on == true
