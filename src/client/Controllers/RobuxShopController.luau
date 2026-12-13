@@ -2461,6 +2461,13 @@ function RobuxShopController.Start()
 			refreshCards()
 		end)
 	end
+	-- L-890 (RobuxTierCards, Cantin 14/12) : la carte Server Luck suit le facteur qui tourne sur le serveur (×2 puis ×4
+	-- puis ×8, retour à ×2 quand plus rien ne tourne) : la boutique ouverte change de carte dès que l'attribut change.
+	Workspace:GetAttributeChangedSignal(Monetization.ServerLuck.Attribute):Connect(function()
+		if tierCardsOn() then
+			refreshCards()
+		end
+	end)
 
 	local playerGui = localPlayer:WaitForChild("PlayerGui")
 	playerGui.ChildAdded:Connect(function(child: Instance)
