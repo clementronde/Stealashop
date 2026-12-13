@@ -225,7 +225,9 @@ do
 	W.player.Attributes.ShownSpeed = second
 	C.Refresh()
 	check(text(gui, "Goal") == W.format.short(W.zones[3].SpeedRequired) .. " SPEED", "ShownSpeed = zone 2 : objectif zone 3")
-	W.player.Attributes.ShownSpeed = second - 1
+	-- tri26 (13/12) : « juste sous » = 0,5 % sous la zone 2, plus « 1 de moins ». Depuis Zone2Easy (1da232ac puis 9a1d184d,
+	-- Cantin 14/12, DEV), la zone 2 demande 30 de Speed : 29/30 = 0,967 sortait de la bande. Copie d'avant : tests.luau.avant-tri26
+	W.player.Attributes.ShownSpeed = second * 0.995
 	C.Refresh()
 	check(text(gui, "Goal") == W.format.short(second) .. " SPEED", "juste sous la zone 2 : objectif zone 2")
 	local fill = gui:FindFirstChild("Fill", true).Size.X.Scale

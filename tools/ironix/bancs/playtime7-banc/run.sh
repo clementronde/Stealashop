@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# tri26 (13/12) : 4af4d394 (consigne de Cantin du 13/12, T-770) allume PlaytimeFixedItem en PROD (L-788 : case de 60 min = objet fixe, plus de colis de la zone suivante) ; ce banc joue le palier d avant : PlaytimeFixedItem coupé sur la copie de src (COUPE_EXTRA de sortie-lot1-banc/coupe.sh), cause vérifiée seule (lancement 20261213-142056-656bc312 ; PlaytimePolish seul : rouge, 20261213-142120). Nouvelle règle : banc l788. Copie d avant : <entrée>.avant-tri26
+export COUPE_EXTRA="${COUPE_EXTRA:-} PlaytimeFixedItem=false"
 # devprod (11/12, DEV = PROD, Cantin) : ce banc suppose les interrupteurs de main d'avant l'alignement ; il tourne sur une copie de src où le relevé tools/ironix/sortie-v1-candidate.changements.tsv est remis à main (sortie-lot1-banc/coupe.sh) ; arbre sans relevé : tel quel.
 if [ -z "${SORTIE_LOT1_COUPE:-}" ]; then L1="$(cd "$(dirname "$0")" && pwd)"; while [ ! -f "$L1/sortie-lot1-banc/coupe.sh" ] && [ "$L1" != "/" ]; do L1="$(dirname "$L1")"; done; [ -f "$L1/sortie-lot1-banc/coupe.sh" ] || L1="${NOTES_BANCS:-/c/Users/ironi/AppData/Local/Claude-Data/claude_pzs8sxrjxfjjc/side-session-notes/local_8069c51a-7fa2-4234-b865-b99cadfc62e3}"; exec bash "$L1/sortie-lot1-banc/coupe.sh" "$0" "$@"; fi
 # Banc hors Studio de L-732 / L-741 (11/12, Cantin ; Features.Playtime7 / Playtime7Dev) : sept paliers de temps de jeu
