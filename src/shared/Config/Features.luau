@@ -2896,6 +2896,13 @@ local Features = {
 	PaidBubbleKeep = false,
 	-- Audit du 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	PaidBubbleKeepDev = true,
+	-- Audit du 13/12 (tapis P3, décision de Cantin n° 8) : une bulle GRATUITE prise pendant un boost payé (×10 à ×100) ne le
+	-- relance plus (5 crédits au lieu de 3) : elle est prise, annoncée, puis attend la fin du boost payé et s'applique alors
+	-- normalement (BubbleService). Le boost payé donne exactement ce qui est vendu. Lu à chaque prise. Éteint en PROD
+	-- (décision C2) ; false = la plus forte garde la place et le compte repart, comme avant.
+	FreeBubbleWaitsPaid = false,
+	-- Audit du 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	FreeBubbleWaitsPaidDev = true,
 }
 
 export type Features = typeof(Features)
