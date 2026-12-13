@@ -84,6 +84,9 @@ local Items = require(Config:WaitForChild("Items")) -- L-788 : nom et revenu de 
 local Formulas = require(Config:WaitForChild("Formulas"))
 local ZoneBoxOdds = require(Shared:WaitForChild("ZoneBoxOdds")) -- Cantin 12/12 : zone du tirage des cases Rare et Épique
 local Tools = require(Config:WaitForChild("Tools")) -- L-577 : nom de l'arme d'un jour d'arme (Kind « Tool »)
+local Hub = require(Config:WaitForChild("Hub")) -- L-843 point 2 : tag RewardsZone, ExitMargin
+local HubZone = require(Shared:WaitForChild("HubZone")) -- L-843 point 2 : même boîte que HubController
+local CollectionService = game:GetService("CollectionService")
 
 type Tab = "Daily" | "Playtime" | "Gift" -- Gift : Free Gift (Cantin, 12/12, Features.GroupGiftClaim)
 
@@ -954,11 +957,51 @@ end
 -- Écran
 ------------------------------------------------------------------------------
 
+-- L-843 point 2 (Clément, Cantin 14/12 ; Features.WheelRewardsCloseOnLeave / …Dev, lu à l'ouverture) : ouvert pendant que
+-- le joueur est dans une zone RewardsZone du hub (par la zone ou par RewardsButton), l'écran se ferme quand il en sort
+-- (HubZone.contains avec Hub.ExitMargin, la sortie de HubController), comme le pawn shop et la boutique de trails. Ouvert
+-- ailleurs : rien. Pas de personnage vivant (réapparition) : on attend le suivant. Coupé : comme avant.
+local openZone: BasePart? = nil
+
+local function rootPosition(): Vector3?
+	local character = localPlayer.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	return if root and root:IsA("BasePart") then (root :: BasePart).Position else nil
+end
+
+local function zoneAround(): BasePart?
+	if not (features.WheelRewardsCloseOnLeave == true or (features.WheelRewardsCloseOnLeaveDev == true and isDevGame)) then
+		return nil
+	end
+	local position = rootPosition()
+	if position == nil then
+		return nil
+	end
+	for _, tagged in CollectionService:GetTagged(Hub.RewardsZoneTag) do
+		if tagged:IsA("BasePart") and HubZone.contains((tagged :: BasePart).CFrame, (tagged :: BasePart).Size, position, Hub.ExitMargin) then
+			return tagged :: BasePart
+		end
+	end
+	return nil
+end
+
 local function close()
 	isOpen = false
+	openZone = nil
 	local current = screen
 	if current then
 		Motion.Close(current.gui)
+	end
+end
+
+local function checkLeave()
+	local zone = openZone
+	if zone == nil or not isOpen then
+		return
+	end
+	local position = rootPosition()
+	if zone.Parent == nil or (position ~= nil and not HubZone.contains(zone.CFrame, zone.Size, position, Hub.ExitMargin)) then
+		close()
 	end
 end
 
@@ -1222,6 +1265,7 @@ local function open()
 		return
 	end
 	isOpen = true
+	openZone = zoneAround() -- L-843 point 2
 	paintTabs(current)
 	refresh()
 	Motion.Open(current.gui)
@@ -1342,6 +1386,7 @@ function RewardsController.Start()
 			return
 		end
 		elapsed = 0
+		checkLeave() -- L-843 point 2
 		refresh()
 	end)
 	refresh()

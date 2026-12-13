@@ -39,6 +39,10 @@
 --     message d'invitation automatique.
 -- Tests Studio, même attribut : « member <joueur> » / « nonmember <joueur> » : réponse forcée pour la session (groupe pas
 -- lu), CLAIM à toucher ensuite ; « reset <joueur> » : GroupGift = false, chance du cadeau retirée (GroupGiftLuckLeft = 0).
+-- L-860 (Features.GroupGiftItem / GroupGiftItemDev, lu par Config/Rewards au chargement : GroupGiftItemOn) : le CLAIM d'un
+-- membre donne l'objet fixe Rewards.GroupGiftItem par RewardService.Grant (Kind « Item », comme L-788) au lieu de la chance ;
+-- GroupGift = true dans la même exécution que le don ; inventaire plein : rien de noté (Messages.ItemsFull), CLAIM encore
+-- possible. Une chance déjà prise avant continue de décompter. Coupé : ×Claim.Factor de chance, comme avant.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -366,6 +370,20 @@ local function onClaim(player: Player)
 	-- Relu après le yield : profil libéré, ou cadeau déjà pris entre-temps.
 	local fresh = DataService.Get(player)
 	if fresh == nil or fresh.GroupGift == true then
+		return
+	end
+	if Rewards.GroupGiftItemOn then
+		-- L-860 (Features.GroupGiftItem) : l'objet fixe, par le chemin des récompenses (RewardService.Grant, Kind « Item »,
+		-- comme L-788) ; GroupGift = true dans la même exécution que le don. Refusé (inventaire plein) : rien de noté, la
+		-- raison au joueur (Messages.ItemsFull), CLAIM encore possible. Donné : le message de l'objet (Messages.Item).
+		local reward: Rewards.Reward = { Kind = "Item", ItemId = Rewards.GroupGiftItem.ItemId }
+		local given = RewardService.Grant(player, reward, "Group", "GroupGiftItem", function()
+			fresh.GroupGift = true
+		end)
+		if given then
+			publishClaimed(player, fresh)
+			print(`[GroupGiftService] {player.Name} : cadeau du groupe pris, objet {reward.ItemId}`)
+		end
 		return
 	end
 	fresh.GroupGift = true;

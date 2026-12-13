@@ -45,6 +45,9 @@ local PLAYTIME_7: boolean = Features.Playtime7 == true or (Features.Playtime7Dev
 -- jeu DEV et TEST). L-792 : page du temps de jeu polie, textes (Features.PlaytimePolish / PlaytimePolishDev).
 local PLAYTIME_FIXED_ITEM: boolean = Features.PlaytimeFixedItem == true or (Features.PlaytimeFixedItemDev == true and ProductIds.IsDev == true)
 local PLAYTIME_POLISH: boolean = Features.PlaytimePolish == true or (Features.PlaytimePolishDev == true and ProductIds.IsDev == true)
+-- L-860 (Clément 13/12, Cantin 14/12) : le CLAIM du cadeau du groupe donne l'objet fixe GroupGiftItem au lieu du ×2 LUCK
+-- (Features.GroupGiftItem partout, GroupGiftItemDev dans le jeu DEV et TEST).
+local GROUP_GIFT_ITEM: boolean = Features.GroupGiftItem == true or (Features.GroupGiftItemDev == true and ProductIds.IsDev == true)
 
 -- Une récompense :
 --   Cash   Minutes minutes de revenus (revenu par seconde du joueur au moment où il réclame, bonus
@@ -366,6 +369,18 @@ local Rewards = {
 			},
 		},
 	},
+	-- L-860 (Clément 13/12, accepté par Cantin le 14/12 ; Features.GroupGiftItem / GroupGiftItemDev) : le CLAIM du cadeau du
+	-- groupe donne cet objet de Config/Items (Golden Reindeer, Rare, zone 3), comme l'objet fixe du temps de jeu (Kind « Item »,
+	-- L-788 : sans mutation ni poids tirés ; inventaire plein, rien de noté), au lieu du ×2 LUCK de GroupGift.Claim. Allumé, ses
+	-- textes (V0, en anglais, L-036) remplacent ceux de GroupGift.Claim du même nom ; le message du don est celui de tout objet
+	-- offert (Messages.Item : « Rare Item: Golden Reindeer »).
+	GroupGiftItem = {
+		ItemId = "Z3_RenneDore",
+		RewardText = "GOLDEN REINDEER", -- GiftPage.RewardLabel
+		FallbackText = "FREE GIFT: GOLDEN REINDEER", -- repli gris du code (GiftPage absente)
+		FallbackJoinText = "JOIN THE GROUP FOR A GOLDEN REINDEER", -- repli, pas encore membre
+	},
+	GroupGiftItemOn = GROUP_GIFT_ITEM, -- L-860 : objet donné au CLAIM dans ce jeu (lu par GroupGiftService)
 
 	-- Studio seulement (RewardService) : workspace:SetAttribute(TestAttribute, …), barre de commande serveur :
 	--   « days <n> »               avance l'horloge des récompenses de n jours (tout le serveur) ;
@@ -469,6 +484,13 @@ if PLAYTIME_FIXED_ITEM then
 		end
 	end
 	Rewards.Playtime = tiers
+end
+-- L-860 : textes de la page du cadeau du groupe pour l'objet (les autres textes de GroupGift.Claim restent).
+if GROUP_GIFT_ITEM then
+	local claim = Rewards.GroupGift.Claim
+	claim.RewardText = Rewards.GroupGiftItem.RewardText
+	claim.FallbackText = Rewards.GroupGiftItem.FallbackText
+	claim.FallbackJoinText = Rewards.GroupGiftItem.FallbackJoinText
 end
 -- L-792 point 3 : « Zone box » (la phrase d'avant ne tient pas dans la case de 15 min).
 if PLAYTIME_POLISH then

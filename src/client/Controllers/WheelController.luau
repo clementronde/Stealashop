@@ -50,6 +50,9 @@ local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local Icons = require(Shared:WaitForChild("Contract"):WaitForChild("Icons"))
 local AlertBadge = require(Shared:WaitForChild("AlertBadge"))
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
+local Hub = require(Config:WaitForChild("Hub")) -- L-843 point 2 : tag WheelZone, ExitMargin
+local HubZone = require(Shared:WaitForChild("HubZone")) -- L-843 point 2 : même boîte que HubController
+local CollectionService = game:GetService("CollectionService")
 
 type Screen = {
 	gui: ScreenGui,
@@ -681,11 +684,52 @@ end
 -- Écran
 ------------------------------------------------------------------------------
 
+-- L-843 point 2 (Clément, Cantin 14/12 ; Features.WheelRewardsCloseOnLeave / …Dev, lu à l'ouverture) : ouvert pendant que
+-- le joueur est dans une zone WheelZone du hub (par la zone ou par WheelButton), l'écran se ferme quand il en sort
+-- (HubZone.contains avec Hub.ExitMargin, la sortie de HubController), comme le pawn shop et la boutique de trails ; un tour
+-- en cours finit côté serveur et son lot part en notification (onWheelResult, écran fermé). Ouvert ailleurs : rien. Pas de
+-- personnage vivant (réapparition) : on attend le suivant. Coupé : comme avant.
+local openZone: BasePart? = nil
+
+local function rootPosition(): Vector3?
+	local character = localPlayer.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	return if root and root:IsA("BasePart") then (root :: BasePart).Position else nil
+end
+
+local function zoneAround(): BasePart?
+	if not (Features.WheelRewardsCloseOnLeave == true or (Features.WheelRewardsCloseOnLeaveDev == true and isDev())) then
+		return nil
+	end
+	local position = rootPosition()
+	if position == nil then
+		return nil
+	end
+	for _, tagged in CollectionService:GetTagged(Hub.WheelZoneTag) do
+		if tagged:IsA("BasePart") and HubZone.contains((tagged :: BasePart).CFrame, (tagged :: BasePart).Size, position, Hub.ExitMargin) then
+			return tagged :: BasePart
+		end
+	end
+	return nil
+end
+
 local function close()
 	isOpen = false
+	openZone = nil
 	local current = screen
 	if current then
 		Motion.Close(current.gui)
+	end
+end
+
+local function checkLeave()
+	local zone = openZone
+	if zone == nil or not isOpen then
+		return
+	end
+	local position = rootPosition()
+	if zone.Parent == nil or (position ~= nil and not HubZone.contains(zone.CFrame, zone.Size, position, Hub.ExitMargin)) then
+		close()
 	end
 end
 
@@ -764,6 +808,7 @@ local function open()
 		return
 	end
 	isOpen = true
+	openZone = zoneAround() -- L-843 point 2
 	refresh()
 	Motion.Open(current.gui)
 	if realSpinOn() and not spinning then
@@ -877,6 +922,7 @@ function WheelController.Start()
 			return
 		end
 		elapsed = 0
+		checkLeave() -- L-843 point 2
 		refresh()
 	end)
 	refresh()
