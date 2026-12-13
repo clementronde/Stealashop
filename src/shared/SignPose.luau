@@ -87,6 +87,11 @@ function SignPose.flatEnabled(): boolean
 	return switchOn("StoreReqSigns") and switchOn("StoreReqSignFlat")
 end
 
+-- Cantin 14/12 (Features.StoreReqSignGround) : panneau debout posé sur le sol sous le point, pas à la hauteur du point.
+function SignPose.groundEnabled(): boolean
+	return switchOn("StoreReqSignGround")
+end
+
 function SignPose.storeIsFlat(store: Instance): boolean
 	local point = store:FindFirstChild(SignPose.POINT_NAME, true)
 	return point ~= nil and point:IsA("Attachment") and SignPose.isFlatPoint(point) and SignPose.flatEnabled()

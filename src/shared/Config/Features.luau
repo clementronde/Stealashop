@@ -3193,7 +3193,7 @@ local Features = {
 	-- du cadre ; (5) NotifyController garde les messages du bas pendant l'ouverture (masque Reveal) et les montre après ;
 	-- (6) OfflineController n'ouvre pas UI_Offline tant qu'un masque le cache ou qu'une scène tient la caméra. Lu à chaque
 	-- usage (début de scène pour 2 et 3). Éteint en PROD (C2) ; false = comme avant.
-	RewardsUnboxTidy = false,
+	RewardsUnboxTidy = true, -- T-817 passé (Cantin 14/12)
 	-- L-881 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	RewardsUnboxTidyDev = true,
 	-- L-880 (Clément, UI-019 ; points 1, 3 et 4 de « À toi ») : (1) au fondu d'une ligne d'annonce (UI_AnnounceChat), le cercle
@@ -3211,7 +3211,7 @@ local Features = {
 	-- somme 100 % par colonne, avec la mention « Probabilities are rounded… » (règle Roblox des objets payants au hasard) ;
 	-- (4) le bouton Odds de repli du code est une pastille, zone de tap de 44 px. Lu à chaque ouverture (RobuxShop/ChanceView,
 	-- RobuxShopController). Éteint en PROD (décision C2) ; false = comme avant (Shared/ChanceDetails.Text, titre « Real chances »).
-	ChanceDropScreen = false,
+	ChanceDropScreen = true, -- T-819 passé (Cantin 14/12)
 	-- L-885 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ChanceDropScreenDev = true,
 	-- L-884 (Clément 13/12) : sur la page Free Gift (GiftPage de UI_Rewards, RewardsController), chaque étape ouvre une
@@ -3238,7 +3238,7 @@ local Features = {
 	-- prix n'est plus affiché (ni PriceLabel et son cadre, ni le prix du repli doré), le ×N reste. Prix, produits et achats
 	-- inchangés (règle serveur de L-731 comprise). Lu à chaque rafraîchissement de la boutique et à chaque bulle.
 	-- Éteint en PROD (décision C2) ; false = boutique et bulles comme avant.
-	RobuxTierCards = false,
+	RobuxTierCards = true, -- T-822 passé (Cantin 14/12)
 	-- L-890 et L-861 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	RobuxTierCardsDev = true,
 	-- L-889 (Clément 13/12, UI-022 v4) : une seule barre de PV de vitre à la fois (BB_WindowHP des magasins PNJ, BB_GlassHealth
@@ -3258,6 +3258,11 @@ local Features = {
 	WindowGlintsHide = false,
 	-- L-869 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	WindowGlintsHideDev = true,
+	-- Cantin 14/12 (Play DEV) : les panneaux StoreReqSign (« MINI MART · Speed · Strength ») flottaient ~2 studs au-dessus de la
+	-- chaussée depuis la map courte (L-873) : le pied du panneau debout descend sur le sol sous le ReqSignPoint
+	-- (StoreReqSignController, SignPose.groundEnabled). Coupé : posé à la hauteur du point, comme avant.
+	StoreReqSignGround = false,
+	StoreReqSignGroundDev = true,
 }
 
 export type Features = typeof(Features)

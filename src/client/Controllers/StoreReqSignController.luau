@@ -230,6 +230,15 @@ local function placeModel(source: Model, point: Attachment, store: Model, isFlat
 		end
 	else
 		SignPose.place(model, board, point, store:GetPivot().LookVector) -- même règle qu'UpgradeSign
+		-- Cantin 14/12 (StoreReqSignGround) : depuis la map courte (L-873), les points sont ~2 studs au-dessus de la chaussée ;
+		-- le pied du panneau descend sur le sol trouvé sous le point (sans sol trouvé : la hauteur du point, comme avant).
+		if SignPose.groundEnabled() then
+			local box, size = model:GetBoundingBox()
+			local drop = groundY(point) - (box.Position.Y - size.Y / 2)
+			if math.abs(drop) > 0.01 then
+				model:PivotTo(model:GetPivot() + Vector3.new(0, drop, 0))
+			end
+		end
 	end
 	for _, descendant in model:GetDescendants() do
 		if descendant:IsA("BasePart") then
