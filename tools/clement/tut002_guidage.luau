@@ -1,6 +1,9 @@
 --!nonstrict
 -- tut002_guidage.luau (TUT-002, liaison L-878 : « le tuto est refait, visuels du nouveau guidage »).
--- Maquette Figma « Steal a Shop — UI », page Actuel, section « TUT-002 (13/12) » (893:4549).
+-- v2 (13/12, après le refus « trop IA » de Clément) : main au choix (gant de voleur ou blocs d'avatar), quatre coins dorés
+-- de même lumière, anneau de maintien SUR la caisse, cadenas qui s'ouvre, ventouse en vrai rendu (icône du jeu si elle
+-- existe), enseigne sur une plaque, chevrons larges et plats, ombre de la consigne.
+-- Maquette Figma « Steal a Shop — UI », page Actuel, sections « TUT-002 (13/12) » (893:4549) et « TUT-002 v2 (13/12) » (919:4549).
 -- À lancer en Edit par l'exécutant Studio, dans le LAB (ou le DEV), jamais le TEST. NON LANCÉ à l'écriture de ce fichier.
 --
 -- Ce que le script pose (les NOMS de L-878, aucun nom inventé hors des enfants utiles) :
@@ -12,7 +15,7 @@
 --       BB_TutorialTarget : CornerTL, CornerTR, CornerBL, CornerBR (les quatre coins dorés)
 --       BB_TutorialLock   : LockIcon, TimerLabel
 --       BB_TutorialGoal   : ToolIcon, AmountLabel, ProgressBar > Fill, NextLabel (+ Card, le fond de la carte)
---       BB_YourShop       : Title
+--       BB_YourShop       : Title (+ Plate, la plaque qui sert de support)
 --   ReplicatedStorage/Assets/FX :
 --       FX_Tutorial_Chevrons : Model, Root (PrimaryPart invisible) + Chevron_1 (le plus loin, vers la cible) à Chevron_3
 --
@@ -22,6 +25,7 @@
 -- blanc + contour #05091A (UIStroke ScaledSize 0,09, jointure arrondie), or #FFD91C, barres à coins droits (fond bleu nuit,
 -- remplissage vert lime plus clair en haut), carte du billboard en dégradé bleu nuit, chevrons en voxels or à contour #040435.
 -- Les images viennent de IMAGES (ID des Decals publiés au nom du groupe, 0 = pas publié : l'élément reste gris).
+-- Le choix de la main (HAND) est à faire par Clément sur la planche ; le script pose celle de HAND.
 -- Aucun Highlight, aucune forme Neon, aucun Script laissé.
 --
 -- DRY_RUN = true : travaille sur des COPIES dans ServerStorage/_TMP_TUT002 (détruit à la fin) et dit ce qu'il ferait ;
@@ -34,8 +38,14 @@ local STYLE = false
 local DATE = "2026-12-13"
 
 -- ID des Decals publiés (StealAShop-Art/Icons/Tuto_2026-12-13, ligne à ajouter à publier_icones_manquantes.ps1).
+local HAND = "HandGlove" -- "HandGlove" (gant de voleur, proposition) ou "HandBlock" (blocs d'avatar) : choix de Clément
+local TIPS = { -- bout du doigt dans l'image carrée : le code pose Hand.Position sur le point visé, AnchorPoint = ce point
+	HandGlove = Vector2.new(0.272, 0.229),
+	HandBlock = Vector2.new(0.287, 0.137),
+}
 local IMAGES = {
-	Hand = 0,
+	HandGlove = 0,
+	HandBlock = 0,
 	Cursor = 0,
 	Steps = 0,
 	EdgeArrow = 0,
@@ -44,8 +54,11 @@ local IMAGES = {
 	LockOpen = 0,
 	RingTrack = 0,
 	RingFill = 0,
-	Corner = 0, -- coin doré en haut à gauche ; les trois autres sont le même, tourné de 90, 180 et 270
-	PlungerSilhouette = 0,
+	CornerTL = 0, -- les quatre coins sont quatre images (même lumière : le reflet reste en haut à gauche), pas une image tournée
+	CornerTR = 0,
+	CornerBL = 0,
+	CornerBR = 0,
+	PlungerRender = 0, -- repli seulement : le script prend d'abord Assets/Icons/ICON_TOOL_Plunger si elle existe
 }
 
 local DEV_PLACE_ID = 131580149465482
@@ -156,7 +169,7 @@ local function textStyle(label, color, minSize, maxSize, font)
 	set(stroke, "LineJoinMode", Enum.LineJoinMode.Round)
 end
 
--- Barre de progression, coins DROITS (règle du 13/12) : fond bleu nuit, bord sombre fin, remplissage vert lime plus clair en haut.
+-- Barre de progression, coins DROITS (règle du 13/12) : piste #090C20, bord #040435, remplissage en dégradé #B0FF45 -> #62DD00.
 local function buildBar(parent, anchor, position, size, minSize, maxSize)
 	local bar = ensure(parent, "Frame", "ProgressBar")
 	set(bar, "AnchorPoint", anchor)
@@ -175,15 +188,17 @@ local function buildBar(parent, anchor, position, size, minSize, maxSize)
 	set(gloss, "Size", UDim2.fromScale(1, 0.4))
 	set(gloss, "BorderSizePixel", 0)
 	if STYLE then
-		set(bar, "BackgroundColor3", Color3.fromHex("#0B1233"))
+		set(bar, "BackgroundColor3", Color3.fromHex("#090C20"))
 		set(bar, "BackgroundTransparency", 0)
 		local stroke = ensure(bar, "UIStroke", "Bord")
 		set(stroke, "StrokeSizingMode", Enum.StrokeSizingMode.ScaledSize)
 		set(stroke, "Thickness", 0.09)
 		set(stroke, "Color", NAVY)
-		set(fill, "BackgroundColor3", Color3.fromHex("#5BE82B"))
-		set(gloss, "BackgroundColor3", Color3.fromHex("#B8FF72"))
-		set(gloss, "BackgroundTransparency", 0.25)
+		set(fill, "BackgroundColor3", WHITE)
+		local gradient = ensure(fill, "UIGradient", "Degrade")
+		set(gradient, "Color", ColorSequence.new(Color3.fromHex("#B0FF45"), Color3.fromHex("#62DD00")))
+		set(gradient, "Rotation", 90)
+		set(gloss, "BackgroundTransparency", 1) -- plus de reflet séparé (le dégradé suffit)
 	else
 		set(bar, "BackgroundColor3", Color3.fromRGB(40, 40, 40))
 		set(fill, "BackgroundColor3", GREY)
@@ -315,6 +330,24 @@ local ok, err = pcall(function()
 	textBase(label, "OBJECTIVE")
 	set(label, "TextXAlignment", Enum.TextXAlignment.Center)
 	textStyle(label, WHITE, 18, 56)
+	set(label, "ZIndex", 2)
+	-- Ombre dure : une copie du texte, #020218 à 30 % de transparence, 3 px plus bas. Facultatif : le code recopie le texte.
+	local shadow = ensure(oRoot, "TextLabel", "ObjectiveShadow")
+	set(shadow, "AnchorPoint", label.AnchorPoint)
+	set(shadow, "Position", UDim2.fromScale(0.5, 0.13 + 0.008))
+	set(shadow, "Size", label.Size)
+	set(shadow, "ZIndex", 1)
+	textBase(shadow, "OBJECTIVE")
+	set(shadow, "TextXAlignment", Enum.TextXAlignment.Center)
+	set(shadow, "Visible", false)
+	local shadowLimit = ensure(shadow, "UITextSizeConstraint", "SizeLimit")
+	set(shadowLimit, "MinTextSize", 18)
+	set(shadowLimit, "MaxTextSize", 56)
+	if STYLE then
+		set(shadow, "Font", Enum.Font.GothamBlack)
+		set(shadow, "TextColor3", Color3.fromHex("#020218"))
+		set(shadow, "TextTransparency", 0.3)
+	end
 
 	local check = ensure(oRoot, "ImageLabel", "CheckIcon")
 	set(check, "AnchorPoint", Vector2.new(0.5, 0.5))
@@ -357,51 +390,56 @@ local ok, err = pcall(function()
 		paintImage(item, key)
 		return item
 	end
-	gestureItem("Hand", "Hand", UDim2.fromScale(0.1, 0.2), 0.67) -- 66 px de haut (cible tactile)
-	gestureItem("Cursor", "Cursor", UDim2.fromScale(0.07, 0.16), 0.71)
-	local ring = gestureItem("HoldRing", "RingTrack", UDim2.fromScale(0.13, 0.22), 1)
-	local ringFill = ensure(ring, "ImageLabel", "Fill") -- l'anneau doré ; la progression passe par son UIGradient (code)
+	-- Main : l'image est carrée ; AnchorPoint = le bout du doigt, donc Hand.Position = le point visé (46 x 54 px visibles, 70 px d'image).
+	local hand = gestureItem("Hand", HAND, UDim2.fromScale(0.18, 0.18), 1)
+	set(hand, "AnchorPoint", TIPS[HAND])
+	local cursor = gestureItem("Cursor", "Cursor", UDim2.fromScale(0.17, 0.17), 1)
+	set(cursor, "AnchorPoint", Vector2.new(62 / 256, 28 / 256)) -- le bout de la flèche est le point visé
+	-- Anneau de maintien : 54 px de large visibles ; il se pose SUR la caisse, à son point d'interaction (jamais dessous).
+	local ring = gestureItem("HoldRing", "RingTrack", UDim2.fromScale(0.16, 0.16), 1)
+	local ringFill = ensure(ring, "ImageLabel", "Fill") -- l'anneau doré ; la progression passe par son UIGradient (code), départ à midi, sens horaire
 	set(ringFill, "Size", UDim2.fromScale(1, 1))
 	set(ringFill, "BackgroundTransparency", 1)
 	set(ringFill, "BorderSizePixel", 0)
 	set(ringFill, "Image", if STYLE then imageOf("RingFill") else "")
-	gestureItem("Steps", "Steps", UDim2.fromScale(0.1, 0.2), 0.88)
+	gestureItem("Steps", "Steps", UDim2.fromScale(0.14, 0.14), 1) -- deux semelles carrées, posées juste avant le bord de la plaque
 
-	-- 3. BB_TutorialTarget : les quatre coins dorés ---------------------------------------------------------------
+	-- 3. BB_TutorialTarget : les quatre coins dorés (pièces d'or épaisses) ---------------------------------------------------------------
 	local target = billboard(uiRoot, "BB_TutorialTarget", UDim2.fromScale(6, 4), Vector3.zero)
 	table.insert(built, target)
+	-- Quatre images, pas une image tournée : le reflet reste en haut à gauche sur les quatre coins.
 	local corners = {
-		{ "CornerTL", Vector2.new(0, 0), 0 },
-		{ "CornerTR", Vector2.new(1, 0), 90 },
-		{ "CornerBR", Vector2.new(1, 1), 180 },
-		{ "CornerBL", Vector2.new(0, 1), 270 },
+		{ "CornerTL", Vector2.new(0, 0) },
+		{ "CornerTR", Vector2.new(1, 0) },
+		{ "CornerBR", Vector2.new(1, 1) },
+		{ "CornerBL", Vector2.new(0, 1) },
 	}
 	for _, c in corners do
 		local corner = ensure(target, "ImageLabel", c[1])
 		set(corner, "AnchorPoint", c[2])
 		set(corner, "Position", UDim2.fromScale(c[2].X, c[2].Y))
-		set(corner, "Size", UDim2.fromScale(0.3, 0.3)) -- carré grâce à l'aspect 1, collé à son coin
-		set(corner, "Rotation", c[3])
+		set(corner, "Size", UDim2.fromScale(0.3, 0.3)) -- carré grâce à l'aspect 1, collé à son coin ; le code règle l'écart (5 à 8 px)
+		set(corner, "Rotation", 0)
 		aspect(corner, 1)
-		paintImage(corner, "Corner")
+		paintImage(corner, c[1])
 	end
 
-	-- 4. BB_TutorialLock : cadenas et secondes restantes ----------------------------------------------------------
+	-- 4. BB_TutorialLock : cadenas et secondes restantes (un seul groupe compact ; pas d'ellipse au sol, pas de barre) ------
 	local lock = billboard(uiRoot, "BB_TutorialLock", UDim2.fromScale(2.4, 3.2), Vector3.new(0, 2.6, 0))
 	table.insert(built, lock)
 	local lockIcon = ensure(lock, "ImageLabel", "LockIcon")
-	set(lockIcon, "Size", UDim2.fromScale(1, 0.64))
+	set(lockIcon, "Size", UDim2.fromScale(1, 0.66))
 	set(lockIcon, "Position", UDim2.fromScale(0, 0))
-	paintImage(lockIcon, "LockClosed") -- le code passe à LockOpen quand l'objet se libère
+	paintImage(lockIcon, "LockClosed") -- le code passe à LockOpen quand l'objet se libère : l'anse monte de 6 px et tourne de 20 degrés (0,26 s)
 	local timer = ensure(lock, "TextLabel", "TimerLabel")
-	set(timer, "Size", UDim2.fromScale(1, 0.32))
-	set(timer, "Position", UDim2.fromScale(0, 0.68))
+	set(timer, "Size", UDim2.fromScale(1, 0.3))
+	set(timer, "Position", UDim2.fromScale(0, 0.69)) -- les secondes sont juste sous le cadenas
 	textBase(timer, "5s")
 	set(timer, "TextXAlignment", Enum.TextXAlignment.Center)
 	textStyle(timer, GOLD, 11, 48)
 
-	-- 5. BB_TutorialGoal : la jauge vers la ventouse ----------------------------------------------------------------
-	local goal = billboard(uiRoot, "BB_TutorialGoal", UDim2.fromScale(9, 3.2), Vector3.new(0, 3, 0))
+	-- 5. BB_TutorialGoal : la carte vers la ventouse (comme une carte de la Trail Shop) ------------------------------------
+	local goal = billboard(uiRoot, "BB_TutorialGoal", UDim2.fromScale(9, 3.2), Vector3.new(0, 3.4, 0)) -- 12 à 18 px au-dessus de la plaque
 	table.insert(built, goal)
 	local card = ensure(goal, "Frame", "Card")
 	set(card, "Size", UDim2.fromScale(1, 1))
@@ -410,7 +448,15 @@ local ok, err = pcall(function()
 	if STYLE then
 		set(card, "BackgroundColor3", WHITE)
 		local gradient = ensure(card, "UIGradient", "Degrade")
-		set(gradient, "Color", ColorSequence.new(Color3.fromHex("#1B2F95"), Color3.fromHex("#080D33")))
+		set(
+			gradient,
+			"Color",
+			ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromHex("#30364E")),
+				ColorSequenceKeypoint.new(0.55, Color3.fromHex("#202337")),
+				ColorSequenceKeypoint.new(1, Color3.fromHex("#15182B")),
+			})
+		)
 		set(gradient, "Rotation", 90)
 		local corner = ensure(card, "UICorner", "Coins")
 		set(corner, "CornerRadius", UDim.new(0.06, 0))
@@ -421,13 +467,34 @@ local ok, err = pcall(function()
 	else
 		set(card, "BackgroundColor3", Color3.fromRGB(40, 40, 40))
 	end
+	-- Ventouse : l'icône de l'outil dans le jeu (Assets/Icons/ICON_TOOL_<Id>, Id = Plunger) ; sinon le rendu PlungerRender.
 	local toolIcon = ensure(goal, "ImageLabel", "ToolIcon")
 	set(toolIcon, "AnchorPoint", Vector2.new(0, 0.5))
 	set(toolIcon, "Position", UDim2.fromScale(0.04, 0.5))
 	set(toolIcon, "Size", UDim2.fromScale(0.2, 0.84))
 	set(toolIcon, "ZIndex", 3)
-	aspect(toolIcon, 0.557) -- 303 × 544
-	paintImage(toolIcon, "PlungerSilhouette")
+	local gameIcon = nil
+	local icons = assets:FindFirstChild("Icons")
+	if STYLE and icons ~= nil then
+		for _, iconName in { "ICON_TOOL_Plunger", "ICON_TOOL_Ventouse" } do
+			local decal = icons:FindFirstChild(iconName)
+			if decal ~= nil and decal:IsA("Decal") and decal.Texture ~= "" then
+				gameIcon = decal.Texture
+				break
+			end
+		end
+	end
+	if gameIcon ~= nil then
+		aspect(toolIcon, 1)
+		set(toolIcon, "Image", gameIcon)
+		set(toolIcon, "ScaleType", Enum.ScaleType.Fit)
+		set(toolIcon, "BackgroundTransparency", 1)
+		set(toolIcon, "BorderSizePixel", 0)
+		note("ToolIcon : icône du jeu ICON_TOOL_Plunger")
+	else
+		aspect(toolIcon, 0.5625) -- 288 x 512
+		paintImage(toolIcon, "PlungerRender")
+	end
 	local nextLabel = ensure(goal, "TextLabel", "NextLabel")
 	set(nextLabel, "Position", UDim2.fromScale(0.27, 0.07))
 	set(nextLabel, "Size", UDim2.fromScale(0.7, 0.22))
@@ -440,39 +507,66 @@ local ok, err = pcall(function()
 	set(amount, "Size", UDim2.fromScale(0.7, 0.36))
 	set(amount, "ZIndex", 3)
 	set(amount, "RichText", true)
-	textBase(amount, "$X / $Y") -- le code écrit « <font color=\"#8DFF2A\">$65</font> / $110 » (prix lu dans Config/Tools)
+	textBase(amount, "$X / $Y") -- le code écrit « <font color=\"#A3FF38\">$65</font> / $110 » (prix lu dans Config/Tools)
 	set(amount, "TextXAlignment", Enum.TextXAlignment.Left)
 	textStyle(amount, WHITE, 11, 48)
-	local goalBar = buildBar(
-		goal,
-		Vector2.new(0, 0),
-		UDim2.fromScale(0.27, 0.72),
-		UDim2.fromScale(0.69, 0.17),
-		nil,
-		nil
-	)
+	local goalBar = buildBar(goal, Vector2.new(0, 0), UDim2.fromScale(0.27, 0.72), UDim2.fromScale(0.69, 0.17), nil, nil)
 	set(goalBar, "ZIndex", 3)
 
-	-- 6. BB_YourShop : l'enseigne locale ------------------------------------------------------------------------------
-	local yourShop = billboard(uiRoot, "BB_YourShop", UDim2.fromScale(10, 3), Vector3.new(0, 3, 0))
+	-- 6. BB_YourShop : l'enseigne locale, sur une plaque (le support) --------------------------------------------------
+	local yourShop = billboard(uiRoot, "BB_YourShop", UDim2.fromScale(12, 2.2), Vector3.new(0, 3, 0)) -- le code règle la largeur : porte + 10 %
 	table.insert(built, yourShop)
+	local plate = ensure(yourShop, "Frame", "Plate")
+	set(plate, "Size", UDim2.fromScale(1, 1))
+	set(plate, "BorderSizePixel", 0)
+	set(plate, "ZIndex", 1)
+	if STYLE then
+		set(plate, "BackgroundColor3", WHITE)
+		local gradient = ensure(plate, "UIGradient", "Degrade")
+		set(
+			gradient,
+			"Color",
+			ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromHex("#404966")),
+				ColorSequenceKeypoint.new(0.1, Color3.fromHex("#2C3350")),
+				ColorSequenceKeypoint.new(1, Color3.fromHex("#202337")),
+			})
+		)
+		set(gradient, "Rotation", 90)
+		local corner = ensure(plate, "UICorner", "Coins")
+		set(corner, "CornerRadius", UDim.new(0.06, 0))
+		local stroke = ensure(plate, "UIStroke", "Bord")
+		set(stroke, "StrokeSizingMode", Enum.StrokeSizingMode.ScaledSize)
+		set(stroke, "Thickness", 0.04)
+		set(stroke, "Color", NAVY)
+	else
+		set(plate, "BackgroundColor3", Color3.fromRGB(40, 40, 40))
+	end
 	local title = ensure(yourShop, "TextLabel", "Title")
-	set(title, "Size", UDim2.fromScale(1, 1))
+	set(title, "Size", UDim2.fromScale(0.9, 0.7))
+	set(title, "Position", UDim2.fromScale(0.05, 0.15))
+	set(title, "ZIndex", 2)
 	set(title, "RichText", true)
-	textBase(title, if STYLE then `YOUR <font color="#FFD91C">SHOP</font>` else "YOUR SHOP")
+	textBase(title, if STYLE then `YOUR <font color="#FFDC1C">SHOP</font>` else "YOUR SHOP")
 	set(title, "TextXAlignment", Enum.TextXAlignment.Center)
 	textStyle(title, WHITE, 11, 60, Enum.Font.LuckiestGuy)
+	if STYLE then
+		local titleStroke = title:FindFirstChild("Contour")
+		if titleStroke ~= nil then
+			set(titleStroke, "Thickness", 0.05) -- pas de contour épais autour du groupe de mots
+			set(titleStroke, "Color", NAVY)
+		end
+	end
 
-	-- 7. FX_Tutorial_Chevrons : trois chevrons or à plat, pointe vers -Z (reconstruit à chaque passage) --------------
-	local PX = 0.6 -- côté d'un voxel, en studs
-	local SPACING = 3.8 -- entre deux chevrons, en studs
-	local ART = {
-		"...X...",
-		"..XXX..",
-		".XX.XX.",
-		"XX...XX",
-		"X.....X",
-	}
+	-- 7. FX_Tutorial_Chevrons : trois chevrons larges et plats, pointe vers -Z (reconstruit à chaque passage) ----------
+	-- Dimensions de la critique du 13/12 : 3,2 x 1,4 stud, bande de 0,5, épaisseur 0,06, à 0,03 du sol, centres espacés de 1,9.
+	-- La forme est calculée (pas de dessin ASCII) : voxel de 0,12 stud, bordure #040435 d'un voxel (0,12), bord avant clair.
+	local PX = 0.12
+	local WIDTH, DEPTH, BAND = 3.2, 1.4, 0.52 -- BAND : épaisseur verticale de la bande (0,5 perpendiculaire environ)
+	local SPACING = 1.9
+	local FACE_H, EDGE_H, LIFT = 0.06, 0.04, 0.03
+	local cols, rows = math.ceil(WIDTH / PX), math.ceil(DEPTH / PX)
+	local slope = (DEPTH - BAND) / (WIDTH / 2)
 	local old = fxRoot:FindFirstChild(CHEVRONS)
 	if old then
 		old:Destroy()
@@ -502,18 +596,29 @@ local ok, err = pcall(function()
 	root.Parent = model
 	model.PrimaryPart = root
 
-	local rows, cols = #ART, #ART[1]
-	local white = {}
-	for r = 1, rows do
-		for c = 1, cols do
-			if ART[r]:sub(c, c) == "X" then
+	local white = {} -- les voxels du chevron (r vers le fond, c vers la droite)
+	for r = 0, rows - 1 do
+		for c = 0, cols - 1 do
+			local x = math.abs((c + 0.5) * PX - cols * PX / 2)
+			local z = (r + 0.5) * PX
+			local top = x * slope
+			if z >= top and z <= top + BAND and x <= WIDTH / 2 then
 				white[r .. ":" .. c] = true
 			end
 		end
 	end
-	local dark = {} -- le contour : les voxels voisins du dessin, sur une grille agrandie d'un voxel
-	for r = 0, rows + 1 do
-		for c = 0, cols + 1 do
+	local front, face, dark = {}, {}, {}
+	for key in white do
+		local r, c = string.match(key, "(%-?%d+):(%-?%d+)")
+		r, c = tonumber(r), tonumber(c)
+		if white[(r - 1) .. ":" .. c] then
+			face[key] = true
+		else
+			front[key] = true -- bord avant (vers la cible) plus clair
+		end
+	end
+	for r = -1, rows do
+		for c = -1, cols do
 			if not white[r .. ":" .. c] then
 				for dr = -1, 1 do
 					for dc = -1, 1 do
@@ -526,26 +631,27 @@ local ok, err = pcall(function()
 		end
 	end
 	local faceColor = if STYLE then GOLD else GREY
+	local frontColor = if STYLE then Color3.fromHex("#FFF28A") else GREY
 	local edgeColor = if STYLE then NAVY else Color3.fromRGB(60, 60, 60)
 	local pieces = 0
-	local function runs(parent, set2, name, color, y0, h, zShift)
-		for r = 0, rows + 1 do
-			local c = 0
-			while c <= cols + 1 do
+	local function runs(parent, set2, name, color, h, zShift)
+		for r = -1, rows do
+			local c = -1
+			while c <= cols do
 				if set2[r .. ":" .. c] then
 					local start = c
 					while set2[r .. ":" .. (c + 1)] do
 						c += 1
 					end
 					local n = c - start + 1
-					local x = ((start + c) / 2 - (cols + 1) / 2) * PX
-					local z = (r - (rows + 1) / 2) * PX + zShift
+					local x = ((start + c) / 2 + 0.5) * PX - cols * PX / 2
+					local z = (r + 0.5) * PX - rows * PX / 2 + zShift
 					local p = Instance.new("Part")
 					p.Name = name
 					p.Size = Vector3.new(n * PX, h, PX)
 					p.Color = color
 					inert(p)
-					p.CFrame = CFrame.new(x, y0 + h / 2, z)
+					p.CFrame = CFrame.new(x, LIFT + h / 2, z)
 					p.Parent = parent
 					pieces += 1
 				end
@@ -557,8 +663,9 @@ local ok, err = pcall(function()
 		local chevron = Instance.new("Model")
 		chevron.Name = "Chevron_" .. i
 		local zShift = (i - 2) * SPACING -- Chevron_1 devant (vers -Z, vers la cible), Chevron_3 derrière
-		runs(chevron, dark, "Edge", edgeColor, 0.02, 0.12, zShift)
-		runs(chevron, white, "Face", faceColor, 0.02, 0.18, zShift)
+		runs(chevron, dark, "Edge", edgeColor, EDGE_H, zShift)
+		runs(chevron, face, "Face", faceColor, FACE_H, zShift)
+		runs(chevron, front, "Front", frontColor, FACE_H, zShift)
 		chevron.Parent = model
 	end
 	model.Parent = fxRoot
