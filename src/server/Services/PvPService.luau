@@ -1585,6 +1585,18 @@ local function deposit(theft: Theft, root: BasePart)
 	-- sur un présentoir ; il faut donc de la place dans l'inventaire, comme pour l'objet sous antivol.
 	local toHand = HeldItem.DepositToHand == true
 	local room = if theft.Floor or toHand then DisplayService.HasInventoryRoom(thief) else DisplayService.HasRoom(thief)
+	-- Décision de Cantin du 14/12 (Features.CarryNeverLost / …Dev, lu à chaque dépôt) : place prise pendant le portage (la
+	-- prise la vérifiait), l'objet est déposé quand même, au-delà de Balance.Display.InventoryMax s'il va dans l'inventaire.
+	-- Shared/LiveFeatures absent (faux arbre d'un banc) ou coupé : comme avant (rendu à la victime).
+	if not room then
+		local okLive, live = pcall(function(): any
+			return require(Shared.LiveFeatures)
+		end)
+		if okLive and type(live) == "table" and live.On("CarryNeverLost") == true then
+			room = true
+			log(`{thief.Name} : plus de place, {theft.ItemId} déposé quand même au-delà du plafond (CarryNeverLost)`)
+		end
+	end
 	if not room then
 		notify(thief, if theft.Floor or toHand then MESSAGES.FullInventory else MESSAGES.Full, "Warning")
 		abandon(theft, "NoRoom")

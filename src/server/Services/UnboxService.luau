@@ -25,7 +25,8 @@
 --     (Types/Profile), dans la même exécution, sans yield ; Lifetime.Heists + 1 d'un seul tenant (braquage
 --     réussi, une seule fois par objet ; celui qui ramasse un objet tombé au sol et le rentre compte le
 --     braquage) ; Notify, remote ItemSecured (arrivée en zone safe, UI_Escape), IndexService.Discover.
---     Inventaire plein (DisplayService.HasInventoryRoom) : le portage échoue (« InventoryFull »).
+--     Inventaire plein (DisplayService.HasInventoryRoom) : le portage échoue (« InventoryFull »). Décision du 14/12
+--     (Features.CarryNeverLost / …Dev) : l'objet est rangé quand même, au-delà du plafond, jamais perdu.
 --   - Pose : PlaceBox(itemUid, point), sur le sol de SA boutique, au point visé. Le serveur décide de tout
 --     (findFloor) : le joueur a sa boutique (PlotService), ne porte rien, a moins de Unbox.MaxPlacedBoxes
 --     objets au sol (V0 : 8) ; le point est dans le volume Bounds de SA boutique (à Unbox.EdgeMargin studs du
@@ -1249,11 +1250,24 @@ local function stowItem(player: Player, data: Data, payload: any)
 		end
 		return
 	end
-	if not (roomOk and room == true) then
+	-- Décision de Cantin du 14/12 (Features.CarryNeverLost / …Dev, lu à chaque arrivée) : inventaire rempli pendant le
+	-- portage, l'objet est rangé quand même, au-delà de Balance.Display.InventoryMax (le plafond bloque toujours les prises
+	-- suivantes : CarryService.NeverLost). Shared/LiveFeatures absent (faux arbre d'un banc) ou coupé : comme avant.
+	local overCap = false
+	if roomOk and room ~= true then
+		local okLive, live = pcall(function(): any
+			return require(Shared.LiveFeatures)
+		end)
+		overCap = okLive and type(live) == "table" and live.On("CarryNeverLost") == true
+	end
+	if not (roomOk and room == true) and not overCap then
 		log(`{player.Name} : inventaire plein, l'objet porté n'est pas rangé`)
 		notify(player, MESSAGES.ItemsFull)
 		CarryService.Fail(player, "InventoryFull")
 		return
+	end
+	if overCap then
+		log(`{player.Name} : inventaire plein, objet rangé quand même au-delà du plafond (CarryNeverLost)`)
 	end
 	local def = Items.ById[payload.ItemId]
 	if def.Rarity ~= payload.Rarity then

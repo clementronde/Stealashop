@@ -4294,6 +4294,16 @@ local function onGrabItem(player: Player, slotId: string, phase: string?)
 		refuse(player, slotId, reason)
 		return
 	end
+	-- Décision du 14/12 (Features.CarryNeverLost, CarryService.NeverLost) : inventaire plein, l'objet ne se prend pas, au
+	-- début comme à la fin du maintien ; il reste sur son rayon. Absent (faux CarryService d'un banc) : comme avant.
+	local neverLost = (CarryService :: any).NeverLost
+	if neverLost ~= nil and neverLost.Refuse(player) then
+		if hold and hold.Slot == slot then
+			holds[player] = nil
+		end
+		refuse(player, slotId, "inventaire plein (CarryNeverLost)")
+		return
+	end
 	-- grabRefusal a vérifié qu'il est posé : l'objet sorti (L-112).
 	local give = grantItem
 	local item = slot.Item :: ShelfItem

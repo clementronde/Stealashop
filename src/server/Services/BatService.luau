@@ -1185,6 +1185,21 @@ local function onGrabDropped(player: Player, dropId: string, phase: string?)
 		refuse(player, `GrabDropped sur « {dropId} » refusé : {reason}`)
 		return
 	end
+	-- Décision du 14/12 (Features.CarryNeverLost, CarryService.NeverLost) : inventaire plein, l'objet ne se ramasse pas, au
+	-- début comme à la fin du maintien ; il reste au sol. Sauf le propriétaire qui reprend son objet volé (il retourne sur
+	-- son présentoir, pas dans l'inventaire). Absent (faux CarryService d'un banc) : comme avant.
+	local neverLost = (CarryService :: any).NeverLost
+	if neverLost ~= nil then
+		local dropped: any = CarryService.GetDrop(dropId)
+		local own = type(dropped) == "table" and dropped.Kind == "PlayerItem" and dropped.VictimUserId == player.UserId
+		if not own and neverLost.Refuse(player) then
+			if hold and hold.DropId == dropId then
+				holds[player] = nil
+			end
+			refuse(player, `GrabDropped sur « {dropId} » refusé : inventaire plein (CarryNeverLost)`)
+			return
+		end
+	end
 	local now = os.clock()
 	-- a265 : un "Begin" n'est jamais une fin, il rouvre le maintien à zéro (plus bas).
 	if phase ~= "Begin" and hold and hold.DropId == dropId then
