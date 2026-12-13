@@ -860,7 +860,7 @@ StoreHeistService.FullGuard = (function(): any
 		local t = os.clock()
 		if t - (guard.Notice[player] or -math.huge) >= guard.NoticeInterval then
 			guard.Notice[player] = t
-			Net.Server.Notify:Fire(player, guard.Message, "Warning")
+			Net.Server.Notify:Fire(player, guard.Message, require(Shared.InventoryFullAlert).KindFor("Warning")) -- L-842
 		end
 		return true
 	end

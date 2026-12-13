@@ -482,7 +482,7 @@ local function unplace(player: Player, itemUid: string, what: string, nearOnly: 
 		return
 	end
 	if not api.HasInventoryRoom(player) then
-		notify(player, MESSAGES.InventoryFull, WARNING_KIND)
+		notify(player, MESSAGES.InventoryFull, require(Shared.InventoryFullAlert).KindFor(WARNING_KIND)) -- L-842
 		return
 	end
 	local slot = api.Unplace(player, itemUid)

@@ -3075,6 +3075,15 @@ local Features = {
 	PlotSignRemoved = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	PlotSignRemovedDev = true,
+	-- L-842 (Clément, 12/12) : refus « inventaire plein » au moment où le joueur essaie de prendre ou de recevoir un objet
+	-- (colis ouvert, objet au sol ou de rayon d'événement, vol, rangement en zone safe, récompense, quête, roue, cadeau,
+	-- reprise d'un présentoir) : le serveur envoie son Notify avec le genre « InventoryFull » au lieu de « Warning »
+	-- (Shared/InventoryFullAlert.KindFor, lu à chaque refus) ; le client montre « INVENTORY FULL! » en rouge au centre de
+	-- l'écran avec « Display or sell an item » dessous et un son d'erreur, une fois par tentative (NotifyController,
+	-- Controllers/UI/InventoryFullAlert). Éteint en PROD (décision C2) ; false = le message « Warning » d'avant, exactement.
+	InventoryFullAlert = false,
+	-- L-842 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	InventoryFullAlertDev = true,
 }
 
 export type Features = typeof(Features)

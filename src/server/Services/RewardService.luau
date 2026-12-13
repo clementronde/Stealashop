@@ -747,7 +747,8 @@ local function claim(player: Player, data: Data, reward: Reward, source: Source,
 	end
 	if not given then
 		log(`{player.Name} : {sku} refusé ({message})`)
-		notify(player, message, "Warning")
+		-- L-842 (Features.InventoryFullAlert) : inventaire plein, genre « InventoryFull » (alerte du client).
+		notify(player, message, if message == MESSAGES.ItemsFull then require(Shared.InventoryFullAlert).KindFor("Warning") else "Warning")
 		publish(player)
 		return false
 	end
