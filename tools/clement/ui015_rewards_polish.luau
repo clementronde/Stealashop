@@ -72,16 +72,86 @@
 --        c. pastille « ! » (TabAlert) : plus grande (0,74 de la largeur de l'icône d'onglet), au coin HAUT DROIT de TabIcon (6 % sur l'icône,
 --           17 % au-dessus), le « ! » est un vrai texte en police du jeu (AlertLabel visible, GothamBlack, contour rouge sombre) ; la barre et le
 --           point dessinés (Bar, Dot) sont retirés.
+--  15. v13 (13/12 nuit, retours de Clément sur la v12 ; maquette « v13 » de la page Actuel) :
+--        a. Daily : fond des 7 cartes = COULEUR DE RARETÉ de Config/Rarities, qui monte avec le jour : Day1 Commun gris #B0B7C3, Day2 Peu commun vert
+--           #2FE08F, Day3 Rare bleu #2F9BFF, Day4 Épique violet #A855F7, Day5 Légendaire or #FFC21A, Day6 Mythique rouge #FF3B5C, Day7 Secret = ARC-EN-CIEL
+--           EN FOND (les 7 arrêts du Day 7, UIGradient de la carte), plus en contour : RainbowRing est supprimé et remplacé par un contour sobre ;
+--        b. le soleil (RaysClip) reste DANS la carte, jamais sur le contour, même au survol : CAUSE lue dans le DEV : le contour noir (UIStroke
+--           0,022, Inner) de la carte est dessiné au ZIndex de la carte (5) ; RaysClip (5) et Sunburst (6) passent AU-DESSUS et RaysClip n'était inséré que
+--           de 1,2 % (≈ 1,2 px) pour un contour de ≈ 2,2 px, sans UICorner (les coins du soleil dépassaient les coins arrondis). Correctif : RaysClip
+--           inséré de 3 % avec le UICorner de la carte, ET un cadre Rim (transparent, UIStroke noir identique) posé AU-DESSUS de tout (ZIndex de la carte
+--           + 20) : le contour est toujours entier, quoi que fasse le survol (Gleam, agrandissement) ;
+--        c. Playtime : la grande case 1 HOUR prend la même recette que le Day 7 (fond arc-en-ciel, soleil dedans, contour noir sobre + Rim, plus de
+--           RainbowRing ni de fondus colorés sur le soleil) ; les 6 petites cases reçoivent aussi le Rim ;
+--        d. textes du temps de jeu plus petits : gain (« $3K cash », « Zone box », « Rare box », « $15K cash ») 0,30 de haut et 18 px au plus (avant 0,36 et
+--           22), nom (« 5 MIN »…) 0,165 et 20 px au plus (avant 0,19 et 24) ; grande case : nom 36 px au plus, gain 0,17 et 24 px au plus ;
+--        e. barre PlaytimePage.Progress (« NEXT GIFT IN 4:12 » + 7 repères) REMISE : elle était créée avec Visible = SHOW_PROGRESS et SHOW_PROGRESS valait
+--           false (lu dans le DEV : Progress.Visible = false) ; le code (RewardsController.paintProgress) la montre en jeu quand Features.PlaytimePolish
+--           (ou PlaytimePolishDev dans le DEV) est allumé, mais seulement après une version du client qui la contient ; SHOW_PROGRESS = true la montre aussi
+--           en Edit. Style PV (UI-022) inchangé : coins droits, fond bleu nuit, remplissage lime plus clair en haut.
+--  17. v15 (13/12 nuit, relecture ChatGPT ; maquette « v15 » de la page Actuel) :
+--        a. Daily lisible à 667 × 317 : noms sur 2 lignes (boîte 0,28 de la carte), VALUE 0,17, DayLabel 0,16, icône 0,40 × 0,34 ; plus de « VALUE: »
+--           devant chaque montant (« ≈ » pour une valeur estimée, « EST. VALUE ≈$1.2B » sur le Day 7) ; Sledgehammer coupé en « Sledge / hammer » ;
+--           plus aucun texte sous 11 px (le mini de 8 px de la v14 disparaît) ;
+--        b. Day 7 : un vrai objet Légendaire du jeu (Cosmic Crown, Config/Items Z6_CouronneCosmique, Decal ICON_Z6_CouronneCosmique) à la place du
+--           diamant, 12 étincelles dorées (Particle_1 à 12, texture de particule intégrée, scintillement par le code) et une pastille « ? »
+--           (RandomBadge) : jamais un disque Neon ;
+--        c. Free Gift : voir ui013_cadeau_groupe.luau (nom sur 2 lignes, CLAIM vif) ; la barre Progress suit RewardsController.progressRatio (jalons).
+--  16. v14 (13/12 nuit, Clément : « Franchement, bravo. Top. » sur le Daily v13 ; maquette « v14 » de la page Actuel) :
+--        a. Daily : une ligne « VALUE: $X » sur chaque case (nouveau TextLabel RewardValue, enfant de DayN, sous RewardName : pastille noire à 50 %,
+--           texte jaune #FFE45C). Les montants posés ici sont des EXEMPLES (joueur à 250K $/s) : le code les écrit (liaison) ;
+--        b. noms justes et distincts d'après Config/Rewards avec J2J7 allumé : Day1 « 5 min of cash », Day2 « Zone 3 Box » (règle Zone3, plus « Epic box »),
+--           Day3 « 15 min of cash », Day4 « Premium box » (le texte de Clément dans le DEV : « PREMIUM BOX »), Day5 « Sledgehammer », Day6 « 30 min of cash »,
+--           Day7 « Legendary Item » (règle LegendaryAnyZone ; le code écrit aujourd'hui « Legendary Box », à aligner par Cantin) ;
+--        c. une image par type de récompense : billets (Day1, 3, 6, inchangée), caisse de zone (Day2, nouveau Decal UI_Icon_Daily_ZoneBox dans Assets/Icons),
+--           coffre Premium (Day4, inchangé), marteau (Day5, inchangé), objet Légendaire qui brille (Day7, nouveau Decal UI_Icon_Daily_Legendary) : l'Image est
+--           prise sur la TEXTURE du Decal (jamais son ID de Decal), seulement s'il existe et que Clément l'a publié ; sinon l'icône est laissée et un avertissement le dit ;
+--        d. petites cartes réorganisées pour faire de la place : DayLabel 0,19 de haut, Icon 0,61 × 0,51 (avant 0,72 × 0,60), RewardName 0,125 de haut, RewardValue 0,13.
+--           Même taille de police pour tous les noms, une autre pour toutes les VALUE (une taille par rôle) ; grande carte : icône 0,50, nom 0,126, VALUE 0,105.
+--  14. v12 (13/12 soir, corrections de Clément sur la v11 posée dans le DEV v2369) :
+--        a. pastille « ! » : CAUSE TROUVÉE (lecture du DEV) : UI_Rewards est en ZIndexBehavior = GLOBAL. TabAlert a ZIndex 9, mais Ring (3), Gloss (4)
+--           et AlertLabel (6) avaient un ZIndex plus bas : en mode Global ils se dessinent SOUS le disque rouge (en mode Sibling un enfant passe toujours
+--           au-dessus de son parent). Le « ! » était donc là (Visible vrai, Text « ! », blanc, TextTransparency 0) mais caché par le disque ; l'anneau
+--           blanc aussi. Correctif : Ring, Gloss et AlertLabel prennent le ZIndex de TabAlert + 1, + 2, + 3. Deuxième écart lu dans le DEV :
+--           AlertLabel.TextScaled était FAUX et TextSize 8 (le « ! » aurait fait 8 px) : TextSize est maintenant posé AVANT TextScaled (assigner
+--           TextSize remet TextScaled à false), puis TextWrapped = false. « ! » blanc, GothamBlack, contour rouge sombre 0,1, zone de 0,9 de la pastille.
+--        b. DailyClaimButton : même hauteur que ClaimButton du Free Gift (CLAIM_H = 0,115 de la page, 44 px au moins) ; avant, Daily gardait son
+--           Y de 0,115 mais le Free Gift avait 0,1868 (53 px contre 44 à 844 × 390). Les deux pages ont la même taille (0,85 de Window).
 -- Le cadeau (GiftTab, GiftPage) reste fait par ui013_cadeau_groupe.luau : à lancer AVANT celui-ci pour que la pastille de GiftTab
 -- soit aussi redessinée (sinon la relancer après).
 --
 -- DRY_RUN = true : rien n'est écrit, le script dit ce qu'il ferait. Rejouable (détruit puis recrée ce qu'il ajoute).
 -- Aucun script laissé dans l'UI.
 
+-- v19 (13/12 soir, retours de Clément sur la v17 ; maquette Figma « UI-015 v19 (13/12 soir) » 1014:5066, planche Captures/2026-12-13_UI015_v19) :
+--   a. Texte du bas de TOUTES les cases (Temps de jeu, Daily) remonté : marge basse nette et identique, 0,09 de la case (9 px à 844 de large, 7,5 à 667).
+--   b. Les petites cases ont toutes un texte du bas sur 2 LIGNES (boîte étroite : Temps de jeu 0,581 de la case sur les cases 1, 2, 3 et 5 ; Daily 0,78) :
+--      ainsi une seule position d'icône est centrée entre le titre et le texte dans toute la grille.
+--   c. Icône CENTRÉE en hauteur entre l'encre du titre et le haut du texte : Temps de jeu centre 0,407 (taille 0,3256) ; grande case 1 HOUR centre 0,449 ;
+--      Daily petites cartes centre 0,42 (hauteur 0,39) ; Day 7 centre 0,458. Les étincelles et la pastille « ? » du Day 7 suivent (+0,025).
+--   d. Daily Day 2 : la caisse de la zone 3 est la COMMUNE (crème, ruban gris-bleu #A9B3CC), PNG 512 refait : Icons/Manquantes_2026-12-13/UI_Icon_Daily_Z3Box.png
+--      (même nom de Decal UI_Icon_Daily_Z3Box ; publication : tools/clement/publier_icone_daily_z3box.ps1, par Clément).
+--   e. Grosse coche des cases prises : 0,40 de la case, centre 0,384 (case 1 HOUR : centre 0,426).
+
+-- v17 (13/12 soir, retours de Clément sur la v16 ; maquette Figma « UI-015 v17 », planche Captures/2026-12-13_UI015_v17) :
+--   a. Playtime : l'icône de chaque case est CENTRÉE en hauteur (centre à 0,5 de la case, 0,372 de haut ; la grande case aussi) ; le nom reste en haut
+--      centré, la description en bas (0,686 à 0,977 sur les petites, 0,67 à 0,965 sur la grande).
+--   b. Playtime : couleurs par VALEUR qui monte (COLOR_BY_RANK) : 5 min gris, 10 min vert, 15 min bleu, 20 min violet, 30 min rose, 45 min or orangé,
+--      1 h arc-en-ciel (inchangé). Le code écrit les textes ; si Cantin change l'ordre des paliers, changer le tableau.
+--   c. Daily : AUCUNE valeur en $ sur les jours 1 à 6 ; seul le Day 7 garde « $X/s » (exemple de maquette « $1.2M/s » ; le code écrit le vrai
+--      gain de l'objet), en vert citron SANS fond ni pastille, contour #040435.
+--   d. Daily : jamais d'icône écrasée : chaque icône a un UIAspectRatioConstraint 1 (axe dominant = hauteur) et ScaleType Fit, centrée
+--      (carré de 0,44 de la hauteur de la carte, en y 0,18) ; nom en bas (0,62 à 0,965).
+--   e. Daily Day 2 : la VRAIE caisse de la zone 3 (planche validée Boxes/Zones/Z3_caisses_planche_validee.png ; la planche n'a pas de Commun, la
+--      v19 : c'est la caisse COMMUNE de la zone 3, crème à ruban gris-bleu ; v17 : Uncommon, ruban vert). PNG 512 : Icons/Manquantes_2026-12-13/UI_Icon_Daily_Z3Box.png,
+--      à publier par Clément (UI_Icon_Daily_Z3Box dans poser_icones_manquantes.luau et publier_icones_manquantes.ps1). Tant qu'il n'est pas posé
+--      dans Assets/Icons, le script garde l'ancien UI_Icon_Daily_ZoneBox (avertissement).
 local DRY_RUN = true
-local SHOW_PROGRESS = false
+local SHOW_PROGRESS = true -- v13 : la barre est montrée (elle était cachée par ce réglage)
 local CLAIM_W = 0.40 -- v11 : largeur du CLAIM en fraction de la page (même valeur que ui013_cadeau_groupe.luau)
+local CLAIM_H = 0.115 -- v12 : hauteur du CLAIM en fraction de la page (même valeur que ui013_cadeau_groupe.luau) ; 44 px au moins
 local JACKPOT_ITEM_ID = "Z5_SoucoupeVolante" -- v9 : choix de Clément (Flying Saucer, Épique, zone 5, « $156M/s » ; Config/Rewards.PlaytimeFixedItem)
+local RARITY_HEX = { "#B0B7C3", "#2FE08F", "#2F9BFF", "#A855F7", "#FFC21A", "#FF3B5C" } -- v13 : Config/Rarities Common à Mythic (Daily Day1 à Day6)
 local JACKPOT_RING_HEX = "#A855F7" -- Config/Rarities Epic (anneau du repère de la barre)
 
 local DEV_PLACE_ID = 131580149465482
@@ -120,6 +190,15 @@ local PALETTE = {
 	jackpot = { Color3.fromHex("#FFD54A"), Color3.fromHex("#D97A00") }, -- Légendaire #FFC21A ; un objet Mythique : rouge #FF3B5C
 }
 local KIND_BY_RANK = { "cash", "cash", "zone", "boost", "cash", "rare", "jackpot" }
+-- v17 : couleur de la case par valeur qui monte (la case 7 est l'arc-en-ciel, posé plus bas). Ces dégradés (haut, bas) sont ceux de la maquette.
+local COLOR_BY_RANK = {
+	[1] = { Color3.fromHex("#B9C4D8"), Color3.fromHex("#5A6679") }, -- 5 min : gris
+	[2] = { Color3.fromHex("#3CE06A"), Color3.fromHex("#0C8F36") }, -- 10 min : vert
+	[3] = { Color3.fromHex("#4DA3FF"), Color3.fromHex("#1A44C2") }, -- 15 min : bleu
+	[4] = { Color3.fromHex("#B36BFF"), Color3.fromHex("#5A1FB8") }, -- 20 min : violet
+	[5] = { Color3.fromHex("#FF6FAE"), Color3.fromHex("#B3125F") }, -- 30 min : rose
+	[6] = { Color3.fromHex("#FFC21A"), Color3.fromHex("#E0620A") }, -- 45 min : or orangé
+}
 
 -- Mise en page v7 = celle de la v3 (maquette 844 × 390 : page 483 × 251,6 ; List 455 × 176, cartes 86 × 86, grande carte 179 × 176 ;
 -- v5 : cartes 86 × 100, List 204, page 271,6 : abandonné)
@@ -159,21 +238,24 @@ end
 local LAYOUT_SMALL = {
 	-- v11 : textes plus hauts (nom 0,19 : 16 px sur 86 ; gain 0,36 : 31 px, 2 lignes de 13) ; l'icône passe à 0,2 de haut (17 px) ;
 	-- bloc de haut en bas : nom 0,015-0,205, icône 0,21-0,41, gain 0,40-0,76, minuteur 0,755-0,975 (le bandeau CLAIM, 0,767-0,953, prend sa place)
-	RewardName = { pos = UDim2.fromScale(0.5, 0.015), size = UDim2.fromScale(0.92, 0.19), anchor = Vector2.new(0.5, 0), max = 24 },
-	Icon = { pos = UDim2.fromScale(0.5, 0.21), size = UDim2.fromScale(0.279, 0.2), anchor = Vector2.new(0.5, 0) },
-	RewardDesc = { pos = UDim2.fromScale(0.5, 0.4), size = UDim2.fromScale(0.93, 0.36), anchor = Vector2.new(0.5, 0), max = 22, centerY = true },
+	RewardName = { pos = UDim2.fromScale(0.5, 0.035), size = UDim2.fromScale(0.92, 0.19), anchor = Vector2.new(0.5, 0), max = 20 }, -- v16 : le temps (ou « READY! ») en haut ; -- v13 : 0,165 et 20 px (avant 0,19 et 24)
+	Icon = { pos = UDim2.fromScale(0.5, 0.407), size = UDim2.fromScale(0.3256, 0.3256), anchor = Vector2.new(0.5, 0.5) }, -- v19 : centrée entre le titre (fin à 0,21) et le texte (début à 0,61) ; v17 : centre 0,5, 32 px de maquette
+	RewardDesc = { pos = UDim2.fromScale(0.5, 0.61), size = UDim2.fromScale(0.93, 0.29), anchor = Vector2.new(0.5, 0), max = 18, centerY = true }, -- v19 : 0,61 à 0,90 (marge basse 0,09 comme le Daily) ; v17 : 0,686 à 0,977 ; -- v16 : texte en bas (0,62 à 0,95) ; -- v13 : 0,30 et 18 px (avant 0,36 et 22)
 	-- v9 (T1) : chiffres nus ; v11 : centre en y 0,865, boîte 80 × 19
 	Timer = { pos = UDim2.fromScale(0.5, 0.865), size = UDim2.fromScale(0.93, 0.22), anchor = Vector2.new(0.5, 0.5), max = 28 },
 }
 local LAYOUT_BIG = {
-	RewardName = { pos = UDim2.fromScale(0.5, 0.017), size = UDim2.fromScale(0.92, 0.136), anchor = Vector2.new(0.5, 0), max = 44 }, -- v11 : plus haut
+	RewardName = { pos = UDim2.fromScale(0.5, 0.017), size = UDim2.fromScale(0.92, 0.16), anchor = Vector2.new(0.5, 0), max = 36 }, -- v16 : -- v11 : plus haut
 	-- v9 : la soucoupe est LARGE (130 × 56,5 sur 179 × 176, en y 44) ; le Diamond était haut (62 × 77,5)
-	Icon = { pos = UDim2.fromScale(0.5, 0.25), size = UDim2.fromScale(0.726, 0.321), anchor = Vector2.new(0.5, 0) },
-	RewardDesc = { pos = UDim2.fromScale(0.5, 0.631), size = UDim2.fromScale(0.92, 0.205), anchor = Vector2.new(0.5, 0), max = 30 }, -- v11 : 2 lignes de 15 px de maquette
+	Icon = { pos = UDim2.fromScale(0.5, 0.449), size = UDim2.fromScale(0.85, 0.375), anchor = Vector2.new(0.5, 0.5) }, -- v19 : centré entre le titre (fin à 0,16) et le texte (début à 0,74) ; v17 : centre 0,5
+	RewardDesc = { pos = UDim2.fromScale(0.5, 0.65), size = UDim2.fromScale(0.94, 0.30), anchor = Vector2.new(0.5, 0), max = 28 }, -- v19 : 0,65 à 0,95 (marge basse 0,05) ; v17 : 0,67 à 0,965 ; -- v16 : « Flying Saucer » et « $156M/s » en bas (plus de 44:12, le temps est dans la barre) -- v11 : 2 lignes de 15 px de maquette
 	Timer = { pos = UDim2.fromScale(0.5, 0.915), size = UDim2.fromScale(0.966, 0.148), anchor = Vector2.new(0.5, 0.5), max = 34 }, -- v9 : blanc, 22 px de maquette
 }
 -- bandeau CLAIM (fractions de ClaimButton = toute la case)
 -- v7 : petit, comme en v3 (74 × 16 sur 86 × 86, en x 6, y 66). La zone de toucher reste toute la case (≥ 44 px).
+-- v19 : cases du Temps de jeu dont le texte du bas est mis dans une boîte ÉTROITE pour tenir sur 2 lignes (les cases 4 et 6 ont déjà un texte long)
+local DESC_NARROW_W = 0.581
+local DESC_NARROW = { [1] = true, [2] = true, [3] = true, [5] = true }
 local CLAIM_SMALL = { pos = UDim2.fromScale(0.07, 0.767), size = UDim2.fromScale(0.86, 0.186) }
 local CLAIM_BIG = { pos = UDim2.fromScale(0.165, 0.80), size = UDim2.fromScale(0.67, 0.18) }
 
@@ -270,6 +352,33 @@ local function fadeStrip(clip, name, pos, size, color, rotation)
 	})
 end
 
+-- v13 : cadre transparent posé AU-DESSUS de tout dans la carte : il redessine le contour noir de la carte (même UIStroke, même UICorner) pour qu'aucun
+-- soleil, voile ou survol ne le recouvre (UI_Rewards est en ZIndexBehavior Global : seul un ZIndex plus haut passe devant)
+local function addRim(card, zOffset, thickness)
+	clearChild(card, "Rim")
+	local rim = make("Frame", "Rim", card, {
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Position = UDim2.fromScale(0, 0),
+		Size = UDim2.fromScale(1, 1),
+		Active = false,
+		ZIndex = card.ZIndex + zOffset,
+	})
+	local corner = card:FindFirstChildOfClass("UICorner")
+	if corner then
+		corner:Clone().Parent = rim
+	end
+	make("UIStroke", "Stroke", rim, {
+		Color = Color3.new(0, 0, 0),
+		Thickness = thickness,
+		StrokeSizingMode = Enum.StrokeSizingMode.ScaledSize,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		BorderStrokePosition = Enum.BorderStrokePosition.Inner,
+		LineJoinMode = Enum.LineJoinMode.Round,
+	})
+	return rim
+end
+
 -- v9 : coche blanche à contour noir arrondi dessinée avec des Frames (aucune image) : deux segments à bouts ronds, le noir dessous (contour),
 -- le blanc dessus ; la branche droite est plus longue. `container` doit garder le rapport 51 : 39 (UIAspectRatioConstraint posée par l'appelant).
 local CHECK_W, CHECK_H = 51, 39
@@ -312,14 +421,20 @@ for rank = 1, 7 do
 		continue
 	end
 	local big = rank == 7
-	local palette = PALETTE[KIND_BY_RANK[rank]]
+	local palette = COLOR_BY_RANK[rank] or PALETTE[KIND_BY_RANK[rank]] -- v17 : couleur par valeur
 	local lay = if big then LAYOUT_BIG else LAYOUT_SMALL
 	place(card, rank)
 
 	-- fond de la case : dégradé du type de récompense, du haut vers le bas
 	local grad = card:FindFirstChildOfClass("UIGradient") or Instance.new("UIGradient")
-	grad.Color = ColorSequence.new(palette[1], palette[2])
-	grad.Rotation = 90
+	if big then
+		-- v13 : la grande case = recette du Day 7 : ARC-EN-CIEL EN FOND (couleurs du Day 7 du Daily, en diagonale), contour noir sobre
+		grad.Color = if day7Gradient and #day7Gradient.Color.Keypoints >= 7 then day7Gradient.Color else rainbowSequence()
+		grad.Rotation = 60
+	else
+		grad.Color = ColorSequence.new(palette[1], palette[2])
+		grad.Rotation = 90
+	end
 	grad.Parent = card
 	local studs = card:FindFirstChild("Studs")
 	if studs then
@@ -329,7 +444,15 @@ for rank = 1, 7 do
 	-- textes et icône
 	layout(card:FindFirstChild("RewardName"), lay.RewardName)
 	layout(card:FindFirstChild("RewardDesc"), lay.RewardDesc)
+	local descV19 = card:FindFirstChild("RewardDesc")
+	if descV19 and DESC_NARROW[rank] and descV19:IsA("GuiObject") then
+		descV19.Size = UDim2.fromScale(DESC_NARROW_W, lay.RewardDesc.size.Y.Scale) -- v19
+	end
 	layout(card:FindFirstChild("Timer"), lay.Timer)
+		local timerV16 = card:FindFirstChild("Timer")
+		if timerV16 and timerV16:IsA("GuiObject") then
+			timerV16.Visible = false -- v16 : plus de temps restant sous les cases (il est dans la barre NEXT GIFT IN) ; le code n'écrit plus rien dedans
+		end
 	-- v9 (T1) : plus de pastille noire à coins arrondis. Chiffres nus : jaune #FFD91C (blanc sur la grande case, où le jaune se perdrait
 	-- dans l'arc-en-ciel), contour noir arrondi. Le code écrit le texte du Timer (m:ss) ; il ne doit pas remettre de fond.
 	local timer = card:FindFirstChild("Timer")
@@ -376,7 +499,7 @@ for rank = 1, 7 do
 		clip.BackgroundTransparency = 1
 		if big then
 			-- v9 : le soleil de la case 1 HOUR ne passe plus sur le contour noir : découpe à l'intérieur (2,4 px de maquette de chaque côté)
-			clip.Position, clip.Size = UDim2.fromScale(0.0134, 0.0136), UDim2.fromScale(0.9732, 0.9728)
+			clip.Position, clip.Size = UDim2.fromScale(0.02, 0.02), UDim2.fromScale(0.96, 0.96) -- v13 : 3 % plus large que le contour (le Rim est de toute façon au-dessus)
 		end
 		local corner = card:FindFirstChildOfClass("UICorner")
 		if corner and not clip:FindFirstChildOfClass("UICorner") then
@@ -384,28 +507,37 @@ for rank = 1, 7 do
 		end
 		local sun = clip:FindFirstChild("Sunburst")
 		if sun then
-			sun.ImageTransparency = if big then 0.5 else 0.72
+			sun.ImageTransparency = if big then 0.55 else 0.72
 		end
-		local side = palette[1]:Lerp(palette[2], 0.5)
-		fadeStrip(clip, "FadeTop", UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.34), palette[1], 90)
-		fadeStrip(clip, "FadeBottom", UDim2.fromScale(0, 0.66), UDim2.fromScale(1, 0.34), palette[2], 270)
-		fadeStrip(clip, "FadeLeft", UDim2.fromScale(0, 0), UDim2.fromScale(0.3, 1), side, 0)
-		fadeStrip(clip, "FadeRight", UDim2.fromScale(0.7, 0), UDim2.fromScale(0.3, 1), side, 180)
+		if big then
+			-- v13 : sur le fond arc-en-ciel, des fondus d'une seule couleur feraient des bandes : plus de fondu, le soleil est seulement plus doux
+			for _, fadeName in { "FadeTop", "FadeBottom", "FadeLeft", "FadeRight" } do
+				clearChild(clip, fadeName)
+			end
+		else
+			local side = palette[1]:Lerp(palette[2], 0.5)
+			fadeStrip(clip, "FadeTop", UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.34), palette[1], 90)
+			fadeStrip(clip, "FadeBottom", UDim2.fromScale(0, 0.66), UDim2.fromScale(1, 0.34), palette[2], 270)
+			fadeStrip(clip, "FadeLeft", UDim2.fromScale(0, 0), UDim2.fromScale(0.3, 1), side, 0)
+			fadeStrip(clip, "FadeRight", UDim2.fromScale(0.7, 0), UDim2.fromScale(0.3, 1), side, 180)
+		end
 	end
+
+	addRim(card, 25, 0.022) -- v13 : contour noir toujours au-dessus du soleil (ZIndex Global)
 
 	-- ClaimButton : le bouton validé de la page, replacé en bandeau en bas (la case entière reste la zone de toucher)
 	local claim = card:FindFirstChild("ClaimButton")
 	if claim then
 		local c = if big then CLAIM_BIG else CLAIM_SMALL
 		for _, partName in { "Shade", "Lip", "Face", "ClaimLabel" } do
-			local part = claim:FindFirstChild(partName)
-			if part then
-				part.AnchorPoint = Vector2.new(0, 0)
-				part.Position = c.pos
-				part.Size = c.size
+				local part = claim:FindFirstChild(partName)
+				if part and part:IsA("GuiObject") then
+					part.Visible = false -- v16 : plus de bouton CLAIM dans la case ; la case entière est la zone de toucher
+				end
 			end
-		end
-		clearChild(claim, "ReadyOutline")
+			claim.BackgroundTransparency = 1
+			claim.Position, claim.Size, claim.AnchorPoint = UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), Vector2.new(0, 0)
+			clearChild(claim, "ReadyOutline")
 		local outline = make("Frame", "ReadyOutline", claim, {
 			BackgroundTransparency = 1,
 			Size = UDim2.fromScale(1, 1),
@@ -416,8 +548,8 @@ for rank = 1, 7 do
 			corner:Clone().Parent = outline
 		end
 		make("UIStroke", "Stroke", outline, {
-			Color = Color3.fromHex("#FFF08A"),
-			Thickness = 2,
+			Color = Color3.fromHex("#C8FF5A"), -- v16 : contour vert lime lumineux de la case prête (affiché par le code quand la case est prête)
+			Thickness = 3,
 			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 		})
 	end
@@ -447,8 +579,8 @@ for rank = 1, 7 do
 		clearChild(claimed, "BigCheck")
 		local bigCheck = make("Frame", "BigCheck", claimed, {
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.477),
-			Size = if big then UDim2.fromScale(0.28, 0.28) else UDim2.fromScale(0.593, 0.593),
+			Position = UDim2.fromScale(0.5, if big then 0.426 else 0.384), -- v19 : suit le centre de l'icône ; v17 : 0,477
+			Size = if big then UDim2.fromScale(0.28, 0.28) else UDim2.fromScale(0.40, 0.40), -- v19 : 0,40 (v17 : 0,593)
 			BackgroundTransparency = 1,
 			Rotation = -8,
 			ZIndex = 21,
@@ -458,8 +590,7 @@ for rank = 1, 7 do
 	end
 end
 
--- v8 : contour arc-en-ciel qui tourne sur la grande case (recette du Day 7 : RainbowRing, FigmaStroke 90 °/s, FramewispFx le fait tourner),
--- et plus de lueur ronde derrière l'objet.
+-- v13 : plus de contour arc-en-ciel qui tourne sur la grande case (le fond est arc-en-ciel) : RainbowRing supprimé ; plus de lueur ronde derrière l'objet.
 do
 	local big = list:FindFirstChild("Preview_7")
 	if big then
@@ -468,33 +599,6 @@ do
 			glow.Visible = false
 		end
 		clearChild(big, "RainbowRing")
-		local source = day7 and day7:FindFirstChild("RainbowRing")
-		local ring
-		if source then
-			ring = source:Clone()
-		else
-			ring = Instance.new("Frame")
-			ring.Name = "RainbowRing"
-			ring.BackgroundTransparency = 1
-			local stroke = Instance.new("UIStroke")
-			stroke.Color = Color3.new(1, 1, 1)
-			stroke.Thickness = 0.03
-			stroke.StrokeSizingMode = Enum.StrokeSizingMode.ScaledSize
-			stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-			stroke.Parent = ring
-			local g = Instance.new("UIGradient")
-			g.Color = if day7Gradient then day7Gradient.Color else rainbowSequence()
-			g.Parent = stroke
-			ring:SetAttribute("FigmaStroke", 1)
-			ring:SetAttribute("StrokeRotate", 90)
-		end
-		ring.AnchorPoint, ring.Position, ring.Size = Vector2.new(0, 0), UDim2.fromScale(0, 0), UDim2.fromScale(1, 1)
-		ring.ZIndex = 9
-		local corner = big:FindFirstChildOfClass("UICorner")
-		if corner and not ring:FindFirstChildOfClass("UICorner") then
-			corner:Clone().Parent = ring
-		end
-		ring.Parent = big
 	end
 end
 
@@ -669,12 +773,14 @@ local function drawBadge(alert, tab)
 		grad.Color = ColorSequence.new(RED_TOP, RED_BOTTOM)
 		grad.Rotation = 90
 	end
+	-- v12 : ZIndex relatifs à celui de TabAlert (ScreenGui en ZIndexBehavior Global : un enfant de ZIndex plus bas passe SOUS son parent)
+	local base = alert.ZIndex
 	local ring = make("Frame", "Ring", alert, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromScale(0.86, 0.86),
 		BackgroundTransparency = 1,
-		ZIndex = 3,
+		ZIndex = base + 1,
 	})
 	make("UICorner", "Corner", ring, { CornerRadius = UDim.new(0.5, 0) })
 	make("UIStroke", "Stroke", ring, { Color = Color3.new(1, 1, 1), Transparency = 0.15, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
@@ -685,7 +791,7 @@ local function drawBadge(alert, tab)
 		BackgroundColor3 = Color3.new(1, 1, 1),
 		BackgroundTransparency = 0.55,
 		BorderSizePixel = 0,
-		ZIndex = 4,
+		ZIndex = base + 2,
 	})
 	make("UICorner", "Corner", gloss, { CornerRadius = UDim.new(0.5, 0) })
 	-- le « ! » est un vrai texte en police du jeu (Montserrat Black = GothamBlack), contour rouge sombre
@@ -701,8 +807,9 @@ local function drawBadge(alert, tab)
 		label.BackgroundTransparency = 1
 		label.AnchorPoint = Vector2.new(0.5, 0.5)
 		label.Position = UDim2.fromScale(0.5, 0.52)
-		label.Size = UDim2.fromScale(0.8, 0.8)
-		label.ZIndex = 6
+		label.Size = UDim2.fromScale(0.9, 0.9)
+		label.ZIndex = base + 3 -- au-dessus de Ring et Gloss
+		label.TextSize = 20 -- v12 : TextSize AVANT TextScaled (l'assigner après remet TextScaled à false ; le DEV avait TextScaled faux, TextSize 8)
 		label.TextScaled = true
 		label.TextWrapped = false -- TextScaled remet TextWrapped à true : l'ordre compte
 		local c = label:FindFirstChildOfClass("UITextSizeConstraint") or Instance.new("UITextSizeConstraint")
@@ -744,17 +851,213 @@ if daily then
 			dayFixed += 1
 		end
 	end
+	-- v13 : fond des 7 cartes = rareté qui monte (Commun -> Mythique), Day 7 arc-en-ciel en fond ; soleil dans la carte ; Rim au-dessus
+	local ramp = 0
+	for i = 1, 7 do
+		local day = streak and streak:FindFirstChild("Day" .. i)
+		if not day then
+			continue
+		end
+		local grad = day:FindFirstChildOfClass("UIGradient")
+		if not grad then
+			grad = Instance.new("UIGradient")
+			grad.Parent = day
+		end
+		grad.Transparency = NumberSequence.new(0)
+		if i == 7 then
+			grad.Color = if day7Gradient and #day7Gradient.Color.Keypoints >= 7 then day7Gradient.Color else rainbowSequence()
+			grad.Rotation = 60
+		else
+			local base = Color3.fromHex(RARITY_HEX[i])
+			grad.Color = ColorSequence.new(base:Lerp(Color3.new(1, 1, 1), 0.28), base:Lerp(Color3.new(0, 0, 0), 0.22))
+			grad.Rotation = 90
+		end
+		day.BackgroundColor3 = Color3.new(1, 1, 1) -- le dégradé se multiplie à la couleur de fond : blanc = couleurs pures
+		clearChild(day, "RainbowRing") -- v13 : l'arc-en-ciel est dans le fond, plus dans le contour
+		local clip = day:FindFirstChild("RaysClip")
+		if clip then
+			clip.AnchorPoint = Vector2.new(0, 0)
+			clip.Position, clip.Size = UDim2.fromScale(0.03, 0.03), UDim2.fromScale(0.94, 0.94)
+			clip.ClipsDescendants = true
+			local corner = day:FindFirstChildOfClass("UICorner")
+			if corner and not clip:FindFirstChildOfClass("UICorner") then
+				corner:Clone().Parent = clip
+			end
+			local sun = clip:FindFirstChild("Sunburst")
+			if sun and sun:IsA("ImageLabel") then
+				sun.ImageTransparency = if i == 7 then 0.55 else 0.6
+			end
+		end
+		addRim(day, 20, 0.022)
+		ramp += 1
+	end
+	-- v15 : noms, images, VALUE et lisibilité à 667 × 317 (maquette « v15 » de la page Actuel, section 954:85332)
+	-- La page, Streak (0,94 × 0,73) et les cartes (0,169 × 0,48) gardent leurs proportions : seuls les contenus des cartes changent.
+	-- À 667 × 317 : fenêtre ≈ 479 × 269 px, petite carte ≈ 75 × 82 px, grande ≈ 200 × 170 px. Chaque texte est dans une boîte assez haute
+	-- pour 11 px au moins : nom sur deux lignes (0,28 de la carte = 23 px), VALUE 0,17 (14 px), DayLabel 0,16 (13 px). Rien n'est sous 11 px.
+	local DAY_NAMES = { "5 min cash", "Zone 3 box", "15 min cash", "Premium box", "Sledge\nhammer", "30 min cash", "Legendary Item" } -- v16
+	local DAY_VALUES = { "", "", "", "", "", "", "$1.2M/s" } -- v17 : AUCUNE valeur en $ sur les jours 1 à 6 ; seul le Day 7 garde son $/s (exemple de maquette, le code écrit le vrai) ; v16 : AUCUNE valeur estimée (plus de « ≈ » ni de « EST. VALUE »). Montant exact seulement pour le cash ; le Day 7 montre ce que l'objet rapporte ($/s, exemple de maquette : le code écrit le vrai chiffre de Config) ; "" = pas de ligne de valeur
+	local DAY_ICON_DECALS = { [2] = "UI_Icon_Daily_Z3Box", [7] = "ICON_Z6_CouronneCosmique" } -- Day7 : un VRAI objet Légendaire du jeu (Config/Items Z6_CouronneCosmique, Cosmic Crown), plus un diamant
+	local VALUE_YELLOW = Color3.fromHex("#FFE45C")
+	local VALUE_GREEN = Color3.fromHex("#8CFF3A") -- v17 : le $/s du Day 7, vert citron
+	local VALUE_OUTLINE = Color3.fromHex("#040435")
+	local SPARK_IMAGE = "rbxasset://textures/particles/sparkles_main.dds" -- texture de particule intégrée à Roblox
+	-- étincelles autour de la couronne (centre de l'icône = 0,5 × 0,458 de la carte ; v19 ; dx, dy et taille en fraction de la carte 225 × 208 de maquette)
+	local SPARKS = {
+		{ -78, -30, 12 }, { 74, -44, 14 }, { -60, 40, 8 }, { 80, 34, 9 }, { -20, -62, 7 }, { 46, -70, 6 },
+		{ -84, -2, 6 }, { 88, -6, 6 }, { -44, 66, 6 }, { 60, 64, 5 }, { 10, -72, 5 }, { -70, -58, 6 },
+	}
+	local valued = 0
+	for i = 1, 7 do
+		local day = streak and streak:FindFirstChild("Day" .. i)
+		if not day then
+			continue
+		end
+		local big = i == 7
+		local name = day:FindFirstChild("RewardName")
+		local icon = day:FindFirstChild("Icon")
+		local dl = day:FindFirstChild("DayLabel")
+		if dl and dl:IsA("TextLabel") then
+			dl.AnchorPoint = Vector2.new(0.5, 0.5)
+			if big then
+				dl.Position, dl.Size = UDim2.fromScale(0.5, 0.087), UDim2.fromScale(0.97, 0.125)
+			else
+				dl.Position, dl.Size = UDim2.fromScale(0.5, 0.09), UDim2.fromScale(0.95, 0.16)
+			end
+			constrainText(dl, if big then 30 else 16)
+			dl.TextWrapped = false
+		end
+		if icon and icon:IsA("GuiObject") then
+			icon.AnchorPoint = Vector2.new(0.5, 0.5) -- v19 : ancrée au CENTRE (le centre vertical est la valeur qui compte)
+			if big then
+				icon.Position, icon.Size = UDim2.fromScale(0.5, 0.458), UDim2.fromScale(0.489, 0.5) -- v19 : centre 0,458 entre le titre (fin à 0,16) et le nom (début à 0,754)
+			else
+				icon.Position, icon.Size = UDim2.fromScale(0.5, 0.42), UDim2.fromScale(0.459, 0.39) -- v19 : carré de 0,39 de la hauteur, centre 0,42 entre le titre (fin à 0,19) et le texte (début à 0,64 à 0,67) -- v17 : carré de 0,44 de la hauteur de la carte, en y 0,18 (v16 : 0,40)
+			end
+			-- v17 : jamais d'icône écrasée : rapport 1, axe dominant = hauteur, image en Fit (le rapport de l'image est gardé)
+			local ratio17 = icon:FindFirstChildOfClass("UIAspectRatioConstraint") or Instance.new("UIAspectRatioConstraint")
+			ratio17.AspectRatio = 1
+			ratio17.DominantAxis = Enum.DominantAxis.Height
+			ratio17.Parent = icon
+			if icon:IsA("ImageLabel") then
+				icon.ScaleType = Enum.ScaleType.Fit
+			end
+			local decalName = DAY_ICON_DECALS[i]
+			if decalName and icon:IsA("ImageLabel") then
+				local texture = decalImage(decalName, true) or (i == 2 and decalImage("UI_Icon_Daily_ZoneBox", false)) or decalImage(decalName, false) -- la Texture (ID d'image), pas l'ID du Decal ; v17 : la caisse Z3 d'abord
+				if texture and texture ~= "" then
+					icon.Image = texture
+					icon.ScaleType = Enum.ScaleType.Fit
+				end
+			end
+		end
+		if name and name:IsA("TextLabel") then
+			name.Text = DAY_NAMES[i]
+			name.AnchorPoint = Vector2.new(0.5, 0)
+			if big then
+				name.Position, name.Size = UDim2.fromScale(0.5, 0.745), UDim2.fromScale(0.98, 0.115) -- v19 : 0,745 (v17 : 0,721)
+				constrainText(name, 26)
+				name.TextWrapped = false
+			else
+				name.Position, name.Size = UDim2.fromScale(0.5, 0.63), UDim2.fromScale(0.78, 0.29) -- v19 : boîte ÉTROITE (0,78) pour 2 lignes dans toutes les cases, de 0,63 à 0,92 (marge basse 0,09 en encre) ; v17 : 0,62 à 0,965 sur 0,95 -- v17 : texte SOUS l'icône, aligné en bas, de 0,62 à 0,965 (plus de ligne de valeur sur les petites cartes) ; v16 : 0,60
+				constrainText(name, 16) -- minimum 11 px (constante MIN_TEXT) : le nom tient sur 2 lignes
+					name.TextYAlignment = Enum.TextYAlignment.Bottom -- v16 : texte en bas de la case
+				name.TextWrapped = true
+			end
+			clearChild(day, "RewardValue")
+			local value = name:Clone()
+			value.Name = "RewardValue"
+			value.Text = DAY_VALUES[i]
+			value.TextColor3 = VALUE_GREEN -- v17 : vert citron, SANS fond ni pastille
+			value.BackgroundTransparency = 1
+			value.ZIndex = name.ZIndex
+			value.AnchorPoint = Vector2.new(0.5, 0)
+			if big then
+				value.Position, value.Size = UDim2.fromScale(0.5, 0.856), UDim2.fromScale(0.804, 0.115) -- v19 : encre jusqu'à 0,957 (marge basse 0,043 = 9 px à 844)
+			else
+				value.Position, value.Size = UDim2.fromScale(0.5, 0.825), UDim2.fromScale(0.835, 0.14) -- v16 : une ligne de 0,825 à 0,965
+			end
+			constrainText(value, if big then 20 else 13) -- minimum 11 px
+			value.TextWrapped = false
+				value.Visible = DAY_VALUES[i] ~= "" -- v16 : pas de ligne de valeur quand il n'y a pas de montant exact
+			local vs = value:FindFirstChildOfClass("UIStroke") or Instance.new("UIStroke")
+			vs.Color = VALUE_OUTLINE -- v17 : plus de fond noir ni de coins : contour #040435 (ScaledSize), le vert reste lisible sur l'arc-en-ciel
+			vs.StrokeSizingMode = Enum.StrokeSizingMode.ScaledSize
+			vs.Thickness = 0.09
+			vs.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+			vs.LineJoinMode = Enum.LineJoinMode.Round
+			vs.Parent = value
+			value.Parent = day
+			valued += 1
+		end
+		if big then
+			-- halo de rareté en PARTICULES (étincelles dorées), jamais un disque ou une sphère Neon ; le code les fait scintiller (liaison)
+			for n = 1, #SPARKS do
+				clearChild(day, "Particle_" .. n)
+			end
+			for n, sp in SPARKS do
+				local spark = Instance.new("ImageLabel")
+				spark.Name = "Particle_" .. n
+				spark.BackgroundTransparency = 1
+				spark.Image = SPARK_IMAGE
+				spark.ImageColor3 = Color3.fromHex(if n % 2 == 0 then "#FFC21A" else "#FFE680")
+				spark.AnchorPoint = Vector2.new(0.5, 0.5)
+				spark.Position = UDim2.fromScale(0.5 + sp[1] / 225, 0.458 + sp[2] / 208) -- v19 : centre de l'icône 0,458
+				spark.Size = UDim2.fromScale(sp[3] * 1.6 / 225, sp[3] * 1.6 / 208)
+				spark.ZIndex = (icon and icon.ZIndex or 6) + 1
+				spark.Interactable = false
+				local ratio = Instance.new("UIAspectRatioConstraint")
+				ratio.Name = "Ratio"
+				ratio.Parent = spark
+				spark.Parent = day
+			end
+			-- pastille « ? » : l'objet est tiré au hasard parmi les Légendaires (le code ne dit pas lequel)
+			clearChild(day, "RandomBadge")
+			local badge = Instance.new("Frame")
+			badge.Name = "RandomBadge"
+			badge.AnchorPoint = Vector2.new(0.5, 0.5)
+			badge.Position = UDim2.fromScale(0.5 + 44 / 225, 0.458 + 42 / 208)
+			badge.Size = UDim2.fromScale(26 / 225, 26 / 208)
+			badge.BackgroundColor3 = Color3.fromHex("#2A2F4A")
+			badge.ZIndex = (icon and icon.ZIndex or 6) + 2
+			local bc = Instance.new("UICorner")
+			bc.CornerRadius = UDim.new(0.5, 0)
+			bc.Parent = badge
+			local bs = Instance.new("UIStroke")
+			bs.Color = Color3.new(1, 1, 1)
+			bs.Thickness = 2
+			bs.Parent = badge
+			local bl = Instance.new("TextLabel")
+			bl.Name = "RandomLabel"
+			bl.BackgroundTransparency = 1
+			bl.Size = UDim2.fromScale(1, 1)
+			bl.Text = "?"
+			bl.TextColor3 = Color3.new(1, 1, 1)
+			bl.Font = Enum.Font.GothamBlack
+			bl.ZIndex = badge.ZIndex + 1
+			bl.TextSize = 14
+			bl.TextScaled = true
+			bl.TextWrapped = false
+			local blc = Instance.new("UITextSizeConstraint")
+			blc.MinTextSize, blc.MaxTextSize = 11, 22
+			blc.Parent = bl
+			bl.Parent = badge
+			local brat = Instance.new("UIAspectRatioConstraint")
+			brat.Name = "Ratio"
+			brat.Parent = badge
+			badge.Parent = day
+		end
+	end
+	print(`[UI-015] v15 : {valued} ligne(s) RewardValue posée(s) (textes 11 px au moins), noms sur 2 lignes, couronne légendaire et étincelles.`)
+	print(`[UI-015] v13 : {ramp} carte(s) du Daily recolorées par rareté (Day 7 arc-en-ciel en fond), soleil dedans, Rim posé.`)
 	local dc = daily:FindFirstChild("DailyClaimButton")
 	if dc and dc:IsA("GuiObject") then
 		local aspect = dc:FindFirstChildOfClass("UIAspectRatioConstraint")
 		if aspect then
 			aspect:Destroy() -- la taille vient de CLAIM_W et de la hauteur mini ci-dessous
 		end
-		local yScale = dc.Size.Y.Scale
-		if yScale <= 0 then
-			yScale = 47 / 251.6
-		end
-		dc.Size = UDim2.new(CLAIM_W, 0, yScale, dc.Size.Y.Offset) -- une seule taille de CLAIM : 40 % de la page, comme le Free Gift
+		-- v12 : une seule taille de CLAIM : 40 % de la largeur et CLAIM_H de la hauteur de la page, comme le Free Gift (avant : le Y existant)
+		dc.Size = UDim2.new(CLAIM_W, 0, CLAIM_H, 0)
 		local minC = dc:FindFirstChildOfClass("UISizeConstraint") or Instance.new("UISizeConstraint")
 		minC.Name = "MinHeight"
 		minC.MinSize = Vector2.new(0, 44)
