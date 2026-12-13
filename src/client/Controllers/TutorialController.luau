@@ -82,6 +82,7 @@
 --   TutorialController.GetState() -> { Step, Hint, Text, Target, Shown, Fallback, Arrow, Have, Need, Tasks, Focus,
 --       V2, World, Done, V4, WorldObject }
 --   TutorialController.SetGuiTarget(object?)   tuto v4 : élément d'écran à encadrer (nil : aucun), posé par TutorialV4Controller
+--   TutorialController.SetFrameAllowed(allowed)   L-893 : voile et cadre sur la cible du monde permis (tuto v4)
 --   TutorialController.SetTargetOverride(point?)   tuto v4, tranche 2 : sous la lampe (indice GuardLight, sans cible du
 --       serveur), le point hors lumière trouvé par TutorialV4Controller ; la flèche y va (nil : pas de flèche, comme avant)
 -- Tuto v4, tranche 2 (mesure ShopOpened, section 15 V2) : à l'étape 7, l'ouverture de UI_WeaponShop (Enabled passé à vrai)
@@ -276,6 +277,7 @@ local doneColor: Color3? = nil
 local hiddenTasks: GuiObject? = nil -- liste Tasks de Clément cachée par l'objectif en une ligne
 local guiOverride: GuiObject? = nil -- tuto v4 : élément d'écran choisi par TutorialV4Controller (SetGuiTarget)
 local targetOverride: Vector3? = nil -- tuto v4, tranche 2 : point hors lumière sous la lampe (SetTargetOverride)
+local frameAllowed = true -- L-893 (v5.1) : faux (nuit, poursuite, lampe) : ni voile ni cadre sur la cible du monde (SetFrameAllowed)
 local shopOpenedRemote: any = nil -- tuto v4, tranche 2 : TutorialShopOpened (nil : remote absent)
 local shopWasOpen = false
 
@@ -782,7 +784,8 @@ local function focusTarget(): GuiObject?
 		if card:IsA("GuiObject") and card.Name ~= TASK_TEMPLATE and string.sub(card.Name, -#suffix) == suffix then
 			local button = Find.path(card, spec.Button)
 			if button and button:IsA("GuiObject") and shownOnScreen(button :: GuiObject) then
-				return button :: GuiObject
+				-- L-893 (v5.1, image 27) : tuto v4 sans marques, toute la carte de l'arme éclairée (Focus.Margin autour).
+				return if v4Plain() then card :: GuiObject else button :: GuiObject
 			end
 		end
 	end
@@ -1002,7 +1005,7 @@ end
 
 -- La cible du monde est-elle à montrer (interrupteur, rien qui couvre, pas trop près) ?
 local function worldWanted(): boolean
-	if worldKey == nil or worldPoint == nil or covered() or not worldFocusOn() then
+	if worldKey == nil or worldPoint == nil or covered() or not worldFocusOn() or (v4On() and not frameAllowed) then
 		return false -- tuto v4 avec marques : coins dorés de TutorialV4Controller, ni cadre ni voile
 	end
 	local spec = worldSpec
@@ -1485,6 +1488,12 @@ end
 -- Cantin 14/12 (tuto v4) : élément d'écran à encadrer (Focus), choisi par TutorialV4Controller ; nil : aucun.
 function TutorialController.SetGuiTarget(object: GuiObject?)
 	guiOverride = object
+end
+
+-- L-893 (v5.1) : TutorialV4Controller dit si la cible du monde peut être éclairée (voile et cadre) : faux la nuit, pendant
+-- RUN TO SAFETY! et sous la lampe d'un vigile.
+function TutorialController.SetFrameAllowed(allowed: boolean)
+	frameAllowed = allowed
 end
 
 -- Tuto v4, tranche 2 : point hors lumière (indice GuardLight) choisi par TutorialV4Controller ; nil : aucun.

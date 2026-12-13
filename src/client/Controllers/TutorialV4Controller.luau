@@ -1640,6 +1640,131 @@ local function worldOnScreen(object: Instance?, point: Vector3?, screen: ScreenG
 	return Vector2.new(view.X, view.Y) - inset
 end
 
+-- L-893 (v5.1) : la boîte de la cible à l'écran (px de la vue) : X = gauche, Y = haut, Z = droite, W = bas ; la boîte de
+-- l'objet, sinon celle de V2.PointSize autour du point ; nil si un coin est derrière la caméra.
+local function screenBox(object: Instance?, point: Vector3, camera: Camera): { X: number, Y: number, Z: number, W: number }?
+	local cf: CFrame?, size: Vector3? = nil, nil
+	if object then
+		cf, size = boxOf(object)
+	end
+	if cf == nil or size == nil then
+		local box: Vector3 = Tutorial.V2.PointSize
+		cf, size = CFrame.new(point + Vector3.new(0, box.Y / 2, 0)), box
+	end
+	local frame, extent = cf :: CFrame, size :: Vector3
+	local minX: number, minY: number, maxX: number, maxY: number = math.huge, math.huge, -math.huge, -math.huge
+	for _, sx in { -0.5, 0.5 } do
+		for _, sy in { -0.5, 0.5 } do
+			for _, sz in { -0.5, 0.5 } do
+				local corner: Vector3 = (frame:PointToWorldSpace(Vector3.new(extent.X * sx, extent.Y * sy, extent.Z * sz)))
+				local view = camera:WorldToViewportPoint(corner)
+				if view.Z <= 0 then
+					return nil
+				end
+				local vx: number, vy: number = view.X, view.Y
+				minX = math.min(minX, vx)
+				minY = math.min(minY, vy)
+				maxX = math.max(maxX, vx)
+				maxY = math.max(maxY, vy)
+			end
+		end
+	end
+	return { X = minX, Y = minY, Z = maxX, W = maxY }
+end
+
+-- L-893 (v5.1, b) : rotation à ajouter à EdgeArrow selon son image : UI_Tuto_ArrowRed (V4.ArrowRedImage, pointe vers le haut)
+-- posée par le code : +90° ; sinon l'image de Clément d'avant (pointe vers la droite) : 0.
+local function arrowTurn(edge: GuiObject): number
+	local red = V4.ArrowRedImage
+	if red == "" or not edge:IsA("ImageLabel") then
+		return 0
+	end
+	local image = edge :: ImageLabel
+	if image.Image ~= red then
+		image.Image = red
+	end
+	return 90
+end
+
+-- L-893 (v5.1, c) : (pied du joueur, bout de la ligne) : le bout est le bord de la cible le plus proche (sa boîte, à la
+-- hauteur des pieds), sinon le point visé ramené au sol.
+local function pathEnd(root: BasePart, object: Instance?, target: Vector3): (Vector3, Vector3)
+	local character = localPlayer.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	local hip = if humanoid then humanoid.HipHeight else 2
+	local feet = root.Position - Vector3.new(0, hip + root.Size.Y / 2, 0)
+	local finish = Vector3.new(target.X, feet.Y, target.Z)
+	local cf: CFrame?, size: Vector3? = nil, nil
+	if object then
+		cf, size = boxOf(object)
+	end
+	if cf and size then
+		local p = cf:PointToObjectSpace(feet)
+		local half = size / 2
+		local edge: Vector3 = (cf:PointToWorldSpace(Vector3.new(math.clamp(p.X, -half.X, half.X), p.Y, math.clamp(p.Z, -half.Z, half.Z))))
+		finish = Vector3.new(edge.X, feet.Y, edge.Z)
+	end
+	return feet, finish
+end
+
+-- L-893 (v5.1, c) : la ligne de chevrons au sol, en UI au-dessus du voile (UI_TutorialFocus, DisplayOrder 60) : l'image de
+-- FX_Tutorial_Arrow (Beam de Clément, le chevron jaune B), sinon un repli doré ; tailles en Scale de l'écran.
+local PATH_SCREEN = "TutorialPathV4"
+local pathGui: ScreenGui? = nil
+local pathMarks: { ImageLabel } = {}
+local pathShown = 0
+local function updatePath(feet: Vector3?, finish: Vector3?)
+	local camera = Workspace.CurrentCamera
+	local marks: { TutorialV4.PathMark } = {}
+	if feet and finish and camera then
+		local a = camera:WorldToViewportPoint(feet)
+		local b = camera:WorldToViewportPoint(finish)
+		if a.Z > 0 and b.Z > 0 then
+			marks = TutorialV4.PathMarks(a.X, a.Y, b.X, b.Y, camera.ViewportSize.Y)
+		end
+	end
+	local gui = playerGui()
+	if #marks > 0 and gui and (pathGui == nil or (pathGui :: ScreenGui).Parent ~= gui) then
+		local screen = Instance.new("ScreenGui")
+		screen.Name = PATH_SCREEN
+		screen.ResetOnSpawn = false
+		screen.IgnoreGuiInset = true -- coordonnées de la vue (WorldToViewportPoint)
+		screen.DisplayOrder = 61
+		screen.Parent = gui
+		pathGui = screen
+		pathMarks = {}
+		local assets = ReplicatedStorage:FindFirstChild("Assets")
+		local fx = if assets then assets:FindFirstChild("FX") else nil
+		local beam = if fx then fx:FindFirstChild(Tutorial.ArrowAsset, true) else nil
+		local texture = if beam and beam:IsA("Beam") then (beam :: Beam).Texture else ""
+		for index = 1, V4.PathCount do
+			local mark = Instance.new("ImageLabel")
+			mark.Name = `PathMark_{index}`
+			mark.AnchorPoint = Vector2.new(0.5, 0.5)
+			mark.BackgroundTransparency = if texture ~= "" then 1 else 0
+			mark.BackgroundColor3 = GOLD
+			mark.BorderSizePixel = 0
+			mark.Image = texture
+			mark.ScaleType = Enum.ScaleType.Stretch
+			mark.Active = false
+			mark.Visible = false
+			mark.Parent = screen
+			table.insert(pathMarks, mark)
+		end
+	end
+	local view = if camera then camera.ViewportSize else Vector2.new(1, 1)
+	for index, mark in pathMarks do
+		local entry = marks[index]
+		setVisible(mark, entry ~= nil and view.X > 0 and view.Y > 0)
+		if entry and view.X > 0 and view.Y > 0 then
+			mark.Position = UDim2.fromScale(entry.x / view.X, entry.y / view.Y)
+			mark.Size = UDim2.fromScale(entry.size / view.X, entry.size * V4.PathFlat / view.Y)
+			mark.Rotation = entry.angle + 90 -- l'image pointe vers le haut
+		end
+	end
+	pathShown = #marks
+end
+
 local lastGuide: TutorialV4.Guide? = nil
 local lastInput: string = "Keyboard"
 local edgeShown = false
@@ -1802,7 +1927,8 @@ local function animateDemo(clock: number, still: boolean)
 		fade = if still then 1 else TutorialV4.HoldHand(os.clock() - (holdBegan :: number))
 	end
 	local click: GuiObject? = gesture.demos.HandClick
-	local useClick = contact and click ~= nil
+	-- L-893 (v5.1) : sans marques, plus de HandClick (la main de repos suffit, plus de traits d'impact).
+	local useClick = contact and click ~= nil and TutorialV4.On(Features, isDev, "TutorialV4Marks")
 	for name, object in gesture.demos do
 		local visible = false
 		if name == "HandClick" then
@@ -1879,6 +2005,7 @@ local function hideAll()
 	end
 	hideCorners()
 	hideLock()
+	updatePath(nil, nil)
 	demoName = nil
 	wantedText, wantedSub, textChangedAt = "", nil, nil
 	updateShopSign(false)
@@ -2163,24 +2290,34 @@ local function refresh()
 		local camera = Workspace.CurrentCamera
 		local ex, ey, angle = nil, nil, nil
 		local onTarget = false
-		if target and camera and result.Gestures and result.Gui == nil then
+		local moving = not marks and TutorialV4.Moves(result.Key)
+		if target and camera and (result.Gestures or moving) and result.Gui == nil and not hidden then
 			local projected = camera:WorldToViewportPoint(target)
 			ex, ey, angle = TutorialV4.EdgePoint(projected.X, projected.Y, projected.Z, camera.ViewportSize.X, camera.ViewportSize.Y)
-			-- L-893 : la cible à l'écran, sans marques : la même flèche au-dessus d'elle, pointe vers le bas, tant qu'aucune main
-			-- ne la montre déjà et qu'on n'y est pas.
+			-- L-893 (v5.1, a) : cible à l'écran, consigne de déplacement, sans marques : la même flèche au centre du bord haut de la
+			-- cible, pointe vers le bas ; à V4.ArrowArrive studs, plus rien (arrivé).
 			local far = root == nil or (root.Position - target).Magnitude > V4.ArrowArrive
-			if ex == nil and not marks and result.Demo == nil and far then
-				ex, ey, angle = TutorialV4.TargetArrow(projected.X, projected.Y, projected.Z, camera.ViewportSize.X, camera.ViewportSize.Y)
-				onTarget = ex ~= nil
+			if ex == nil and moving and far then
+				local box = screenBox(worldObject, target, camera)
+				if box then
+					ex, ey, angle = TutorialV4.TargetArrow((box.X + box.Z) / 2, box.Y, box.W, camera.ViewportSize.X, camera.ViewportSize.Y)
+					onTarget = ex ~= nil
+				end
 			end
 		end
 		edgeShown = ex ~= nil
 		targetArrowShown = onTarget
+		-- L-893 (v5.1, c) : la ligne au sol avec la flèche sur la cible, jamais avec la flèche de bord.
+		if onTarget and root and target then
+			updatePath(pathEnd(root, worldObject, target))
+		else
+			updatePath(nil, nil)
+		end
 		if edge then
 			setVisible(edge, edgeShown)
 			if ex and ey and angle then
 				edge.Position = UDim2.fromScale(ex, ey)
-				edge.Rotation = angle
+				edge.Rotation = angle + arrowTurn(edge)
 			end
 		end
 		fallbackShown = objective.fallback and not hidden
@@ -2250,7 +2387,14 @@ local function refresh()
 	-- Décision 13 : pendant l'antivol, le futur présentoir en fond discret.
 	-- L-893 : la marque grise disparaît sans Features.TutorialV4Marks (le plus sobre).
 	updateNextSpot(if hint == "WaitUnlock" and not hidden and marks then nextSpot() else nil)
-	updateShopSign(step >= 4 and step <= 7 and not ctx.insideShop and not hidden)
+	-- L-893 (v5.1) : l'enseigne BB_YourShop seulement avec les marques (la porte est éclairée à la place).
+	updateShopSign(step >= 4 and step <= 7 and not ctx.insideShop and not hidden and marks)
+	-- L-893 (v5.1) : voile et cadre sur la cible du monde, sauf la nuit, pendant RUN TO SAFETY! et sous la lampe.
+	local tutorialApi = sibling("TutorialController")
+	if tutorialApi and type(tutorialApi.SetFrameAllowed) == "function" then
+		local dark = hint == "Night" or hint == "NightClosed" or hint == "GuardLight" or result.Key == "RunToSafety" or result.Key == "StreetOpens"
+		pcall(tutorialApi.SetFrameAllowed, not dark)
+	end
 	-- Décision 5 : à la confirmation SAFE, la vignette vole vers sa vraie case (barre), sinon vers le sac.
 	if flyPending then
 		if not ctx.secured or hidden then
@@ -2292,6 +2436,7 @@ function TutorialV4Controller.GetState(): { [string]: any }
 		Input = lastInput,
 		Edge = edgeShown,
 		TargetArrow = targetArrowShown, -- L-893 : la flèche est au-dessus de la cible à l'écran (sinon au bord)
+		Path = pathShown, -- L-893 (v5.1) : marques de la ligne au sol montrées
 		Goal = if guide then guide.Goal else false,
 		Fallback = fallbackShown,
 		Aid = aidLevel, -- tranche 2 : aide graduée (0, 1 : geste démontré)

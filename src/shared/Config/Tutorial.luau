@@ -582,11 +582,27 @@ local Tutorial = {
 		-- 150 ms en tout), jamais les deux ensemble.
 		TextOut = 0.06,
 		TextIn = 0.06,
-		-- L-893 (Clément : « une seule flèche qui pointe vers la zone à atteindre ») : la cible à l'écran, EdgeArrow juste
-		-- au-dessus d'elle (TargetArrowLift : part de la hauteur de l'écran), pointe vers le bas ; à ArrowArrive studs au plus,
-		-- plus de flèche (on y est). V0.
-		TargetArrowLift = 0.09,
+		-- L-893, déroulé v5.1 validé par Clément (TUT-002, « Couches à couper / à allumer », mesures sur 844 × 390, en parts de
+		-- la hauteur de l'écran) : aux consignes de déplacement, la flèche rouge (EdgeArrow) au centre du bord haut de la cible
+		-- à l'écran, pointe vers le bas, son centre ArrowLift au-dessus du bord (flèche de 44 px : 0,11) ; bord haut sous la
+		-- consigne (plus haut qu'ArrowTop, 92 px) : dans le rectangle, centre ArrowInside sous le bord (10 px + la demi-flèche).
+		-- À ArrowArrive studs au plus de la cible : ni flèche ni ligne. ArrowRedImage : l'ID d'image de UI_Tuto_ArrowRed (pointe
+		-- vers le haut) quand Clément l'aura publiée ; vide : l'image d'EdgeArrow posée par Clément (pointe vers la droite).
+		ArrowLift = 0.065,
+		ArrowTop = 0.236,
+		ArrowInside = 0.08,
 		ArrowArrive = 6,
+		ArrowRedImage = "",
+		-- Ligne au sol (v5.1, c) : l'image de FX_Tutorial_Arrow (le chevron jaune B, pointe vers le haut), en UI au-dessus du
+		-- voile, du pied du joueur à la cible : une marque toutes les PathStep (46 px), PathCount au plus, la dernière à
+		-- PathEndGap (8 px) de la cible ; largeur PathNear (40 px) près du joueur, PathFar (27 px) près de la cible ; hauteur
+		-- PathFlat × largeur (aplatie dans le plan du sol).
+		PathStep = 0.118,
+		PathCount = 5,
+		PathEndGap = 0.0205,
+		PathNear = 0.1026,
+		PathFar = 0.0692,
+		PathFlat = 0.6,
 		-- L-883 (4), E : à ShopNear studs au plus du seuil de sa porte, la consigne s'efface (« près ») ; l'enseigne BB_YourShop et
 		-- les chevrons restent. V0 (polish de ChatGPT, « environ 8 studs »).
 		ShopNear = 8,
@@ -598,6 +614,12 @@ local Tutorial = {
 			Step1 = { Name = "Window", KeepNear = true },
 			Step2 = { Name = "Window", KeepNear = true },
 			Step7 = { Tag = "WeaponShop" },
+			-- v5.1 : la brèche (06), un autre magasin (FindOpenStore), la vitrine de la fin (29), la porte de sa boutique (13 ; dans
+			-- la boutique, le point de pose, 17) : la vitre près du point visé, sinon une boîte autour du point.
+			SneakIn = { Name = "Window", KeepNear = true },
+			FindOpenStore = { Name = "Window", KeepNear = true },
+			StealAnother = { Name = "Window", KeepNear = true },
+			PlaceFloorItem = { Name = "Window", KeepNear = true },
 		} :: { [string]: { Tag: string?, Name: string?, KeepNear: boolean? } },
 		-- Décision 5 (section 10 V2, ITEM SECURED) : la vignette de l'objet vole jusqu'à sa case (barre ou sac) en FlyTime s.
 		FlyTime = 0.6, -- V0 proposé

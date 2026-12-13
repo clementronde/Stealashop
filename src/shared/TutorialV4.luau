@@ -22,7 +22,9 @@
 --   TutorialV4.HoldHand(since) -> number                    transparence de la main depuis l'appui sur la caisse (0 → 1)
 --   TutorialV4.RingShown(progress, releasedSince?, fromProgress?) -> number   anneau : maintien, ou retour à zéro après relâche
 --   TutorialV4.RingRotations(progress) -> (right, left)     rotations des UIGradient des deux moitiés (départ à midi, horaire)
---   TutorialV4.TargetArrow(vx, vy, z, w, h) -> (x?, y?, angle?)   L-893 : la flèche au-dessus de la cible à l'écran
+--   TutorialV4.TargetArrow(cx, top, bottom, w, h) -> (x?, y?, angle?)   L-893 (v5.1) : la flèche rouge sur la cible à l'écran
+--   TutorialV4.PathMarks(x0, y0, x1, y1, h) -> { { x, y, size, angle } }   L-893 (v5.1) : la ligne au sol, en px de l'écran
+--   TutorialV4.Moves(key) -> boolean                                     consigne de déplacement (ligne et flèche rouge)
 --   TutorialV4.TextPhase(since) -> ("old" | "new", transparency)   changement de consigne, jamais les deux ensemble
 --   TutorialV4.LockOpen(since) -> (closedT, openT, shown)   cadenas qui s'ouvre : fondu vers LockOpen, puis le vert tient
 
@@ -418,13 +420,22 @@ local function displayGuide(ctx: Context): Guide?
 	if hint == "PlaceFloorItem" then
 		return bringGuide(ctx)
 	elseif hint == "WaitUnlock" then
-		-- L-883 (2) : phase passive, « WAIT FOR IT TO UNLOCK » : ni main ni coins sur l'objet, ni barre ; seulement le cadenas
-		-- et ses secondes au-dessus de l'objet (BB_TutorialLock, ou ses secondes seules si le badge d'antivol du jeu se voit).
+		-- L-883 (2) : phase passive, « WAIT FOR IT TO UNLOCK », ni main ni coins. Avec les marques : le cadenas et ses secondes
+		-- au-dessus de l'objet (BB_TutorialLock). L-893 (v5.1, image 18), sans marques : le badge d'antivol du jeu suffit, les
+		-- secondes en sous-ligne (« 3s ») et la barre.
 		local g = guide("Unlocking")
 		g.Gestures = false
 		local left = ctx.have
 		if left ~= nil then
-			g.Lock = math.max(0, left)
+			if ctx.marks then
+				g.Lock = math.max(0, left)
+			else
+				g.Sub = TutorialV4.Fill(SUBS.Unlock, { seconds = math.ceil(math.max(0, left)) })
+				local total = ctx.need
+				if total ~= nil and total > 0 then
+					g.Progress = math.clamp(1 - left / total, 0, 1)
+				end
+			end
 		end
 		return g
 	elseif hint == "TakeUnlocked" then
@@ -502,7 +513,8 @@ local function trainGuide(ctx: Context): Guide
 		g.Corners = true
 		g.Demo = "Steps"
 	end
-	if need > 0 then
+	-- L-893 (v5.1, image 22) : pas de barre vide avant de monter sur le tapis, sans marques.
+	if need > 0 and (have > 0 or ctx.onTreadmill or ctx.marks) then
 		g.Progress = math.clamp(have / need, 0, 1)
 	end
 	return g
@@ -531,8 +543,12 @@ local function buyGuide(ctx: Context): Guide
 			g.Sub = TutorialV4.Fill(SUBS.MoneyReady, { have = money(cash), need = money(price), ready = money(ready) })
 			return g
 		end
-		-- L-883 (3) : D2 après l'encaissement, « COLLECT MORE CASH » avec BB_TutorialGoal, coins gardés.
+		-- L-883 (3) : D2 après l'encaissement, « COLLECT MORE CASH » avec BB_TutorialGoal, coins gardés. L-893 (v5.1, image
+		-- 24), sans marques : « $X / $prix » en sous-ligne et la barre (unmarked retire la carte).
 		g.Sub = TutorialV4.Fill(SUBS.Money, { have = money(cash), need = money(price) })
+		if not ctx.marks and price > 0 then
+			g.Progress = math.clamp(cash / price, 0, 1)
+		end
 		return withGoal(g, ctx)
 	end
 	-- L-893 : la carte de l'arme (BB_TutorialGoal) seulement avec COLLECT MORE CASH (D2), jamais ailleurs.
@@ -710,16 +726,60 @@ function TutorialV4.RingRotations(progress: number): (number, number)
 	return right + 180, left + 180
 end
 
--- L-893 (Clément : « une seule flèche qui pointe vers la zone à atteindre, jamais posée sur le joueur ; hors de l'écran, seule
--- EdgeArrow ») : la cible à l'écran ((vx, vy) en px, z : profondeur, (w, h) : l'écran), la flèche juste au-dessus d'elle,
--- pointe vers le bas : (parts de l'écran, angle 90°, 0 = vers la droite, sens horaire) ; nil : derrière ou hors de l'écran
--- (EdgePoint s'en charge).
-function TutorialV4.TargetArrow(vx: number, vy: number, z: number, w: number, h: number): (number?, number?, number?)
-	if z <= 0 or w <= 0 or h <= 0 or vx < 0 or vx > w or vy < 0 or vy > h then
+-- L-893 (v5.1) : consignes de déplacement (images 01, 03, 06, 07, 11, 13, 20, 21, 22, 29 du déroulé), les seules avec la
+-- ligne au sol et la flèche rouge ; arrivé (frapper, ouvrir, prendre, attendre…) : aucune flèche.
+local MOVES: { [string]: boolean } = {
+	GoToStore = true, GetCloser = true, GoInside = true, FindOpenStore = true, GoToBox = true, OutOfLight = true,
+	RunToSafety = true, GoToShop = true, DisplayItem = true, StepOnPad = true, StepOnTreadmill = true, BackOnTreadmill = true,
+	GoToToolShop = true, StealAnother = true,
+}
+function TutorialV4.Moves(key: string): boolean
+	return MOVES[key] == true
+end
+
+-- L-893 (v5.1, a) : la flèche rouge sur la cible à l'écran : cx (centre en x), top et bottom (bords haut et bas) en px de
+-- l'écran (w, h). Centre du bord haut, pointe vers le bas, au-dessus du bord ; bord trop haut (sous la consigne) : dans le
+-- rectangle, sous le bord. Rend (parts de l'écran, direction 90° = vers le bas, 0 = vers la droite, sens horaire) ; nil si
+-- la cible n'est pas à l'écran (EdgePoint s'en charge).
+function TutorialV4.TargetArrow(cx: number, top: number, bottom: number, w: number, h: number): (number?, number?, number?)
+	if w <= 0 or h <= 0 or cx < 0 or cx > w or bottom < 0 or top > h then
 		return nil, nil, nil
 	end
-	local x, y = TutorialV4.SafePosition(vx / w, math.max(V4.EdgeMargin, vy / h - V4.TargetArrowLift))
-	return x, y, 90
+	local edge = math.max(0, top) / h
+	local y = edge - V4.ArrowLift
+	if y < V4.ArrowTop then
+		y = edge + V4.ArrowInside
+	end
+	local x, safeY = TutorialV4.SafePosition(cx / w, y)
+	return x, safeY, 90
+end
+
+export type PathMark = { x: number, y: number, size: number, angle: number }
+
+-- L-893 (v5.1, c) : la ligne au sol, du pied du joueur (x0, y0) à la cible (x1, y1), en px de l'écran de hauteur h : une marque
+-- toutes les PathStep × h en partant de PathEndGap × h avant la cible, PathCount au plus, jamais derrière le pied ; largeur
+-- (size, px) de PathFar × h près de la cible à PathNear × h près du joueur ; angle : direction joueur → cible (degrés,
+-- 0 = vers la droite, sens horaire). Liste vide : trop court.
+function TutorialV4.PathMarks(x0: number, y0: number, x1: number, y1: number, h: number): { PathMark }
+	local marks: { PathMark } = {}
+	local dx, dy = x1 - x0, y1 - y0
+	local length = math.sqrt(dx * dx + dy * dy)
+	local step, gap = V4.PathStep * h, V4.PathEndGap * h
+	if h <= 0 or length < gap + step * 0.5 then
+		return marks
+	end
+	local ux, uy = dx / length, dy / length
+	local angle = math.deg(math.atan2(dy, dx))
+	for index = 1, V4.PathCount do
+		local back = gap + step * (index - 1) -- px avant la cible
+		if back > length then
+			break
+		end
+		local share = back / length -- 0 près de la cible, 1 au pied
+		local size = (V4.PathFar + (V4.PathNear - V4.PathFar) * share) * h
+		table.insert(marks, { x = x1 - ux * back, y = y1 - uy * back, size = size, angle = angle })
+	end
+	return marks
 end
 
 -- Changement de consigne, `since` s après : l'ancienne s'efface (TextOut), puis la nouvelle apparaît (TextIn) ; transparence
