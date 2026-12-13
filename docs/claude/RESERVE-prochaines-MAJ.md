@@ -15,7 +15,7 @@ Le code, les modèles et l'UI sont toujours dans le jeu : rien n'est à refaire.
 **Vue d'ensemble** :
 - **Fonctions** : 9 ensembles, rangés par thème (section 1).
 - **Outils de développement** : 2, éteints eux aussi (section 2).
-- **Idées en attente** : 5, jamais codées (section 3).
+- **Idées en attente** : 6, jamais codées (section 3).
 
 À tenir à jour : ajouter une ligne dès que Cantin retire quelque chose, retirer la ligne quand c'est remis en jeu.
 
@@ -42,6 +42,8 @@ Le code, les modèles et l'UI sont toujours dans le jeu : rien n'est à refaire.
 | Tuto sauté dans Studio | Pas de tuto au Play de Studio | `TutorialSkipInStudio` | Éteint : un Play de Studio a le tuto comme en PROD |
 
 ## 3. Idées et demandes en attente (pas encore codées)
+
+- **Dézoom qui suit la taille de l'objet** (Cantin, 14/12 : « note pour une prochaine mise à jour : il faut qu'on puisse dézoomer encore plus, et plus l'item est gros, avec le poids, plus […] elle suive la grosseur de l'item ; il est tellement petit qu'on voit pas ce que c'est ; il faut que ça suive le poids proportionnellement ») : la distance de dézoom maximale de la caméra (et ce qui doit rester lisible avec un objet énorme) grandit avec la taille de l'objet tenu ou porté, donc avec son poids (`Config/Weight`, courbe de taille). À préciser avec Cantin à la reprise : ce qui est « trop petit » (le nom et le poids au-dessus de l'objet, ou le joueur à côté d'un objet énorme).
 
 - **Offres Robux de Clément L-817 c et d** (Cantin, 14/12 : « je suis d'accord … ce sera pour le prochain [mise à jour], tu ne le fais pas maintenant, mais tu te le notes ») : « Lock 30 min » à 19 R$ et « casser la porte d'un coup » à 19 R$, offres selon l'endroit (lot offres-socle du plan du 14/12, après les lots Invisible et Admin v5 ; produits à créer hors vente au nom du groupe, relecture profonde).
 - **Colis par zone** (L-758) : 20 modèles `BOX_Z<n>_<Rareté>` publiés par Clément ; le code se fait quand ils sont posés dans le DEV (Cantin, 11/12).
