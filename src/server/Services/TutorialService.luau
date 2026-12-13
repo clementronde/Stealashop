@@ -363,6 +363,13 @@ local function auditOn(name: string): boolean
 	return f[name] == true or (f[name .. "Dev"] == true and IS_DEV)
 end
 
+-- Cantin 14/12 (Features.TutorialBatOutro) : attribut du Player pendant le message de fin (la batte est donnée,
+-- ToolService) et clé du message de fin (BatOutro, sinon ProtectShop comme avant).
+local OUTRO_ATTRIBUTE = "TutorialOutro"
+local function outroHint(): string
+	return if auditOn("TutorialBatOutro") then "BatOutro" else "ProtectShop"
+end
+
 -- Étapes (Config/Tutorial.Steps, même ordre).
 local STEP_ARRIVE = 1 -- ArriveAtPlot
 local STEP_HIT = 2 -- HitWindow
@@ -1303,6 +1310,7 @@ local function finish(session: Session, data: Data?, why: string)
 		data.Tutorial.Done = true
 	end
 	player:SetAttribute(STEP_ATTRIBUTE, 0)
+	player:SetAttribute(OUTRO_ATTRIBUTE, nil) -- Cantin 14/12 : après le 0, la batte reste donnée (ToolService)
 	player:SetAttribute(HINT_ATTRIBUTE, nil)
 	Net.Server.TutorialStep:Fire(player, 0)
 	log(`{player.Name} : tuto terminé à l'étape {session.step} ({why})`)
@@ -1315,8 +1323,12 @@ local function endByGame(session: Session, data: Data, why: string)
 	data.Tutorial.Done = true
 	session.outroUntil = os.clock() + Tutorial.MessageDuration
 	session.outroWhy = why
-	log(`{session.player.Name} : fin du tuto à l'étape {session.step} ({why}), message ProtectShop`)
-	send(session, session.step, "ProtectShop", nil)
+	-- Cantin 14/12 (Features.TutorialBatOutro) : la batte arrive avec ce message, qui l'explique.
+	if auditOn("TutorialBatOutro") then
+		session.player:SetAttribute(OUTRO_ATTRIBUTE, true)
+	end
+	log(`{session.player.Name} : fin du tuto à l'étape {session.step} ({why}), message {outroHint()}`)
+	send(session, session.step, outroHint(), nil)
 	pcall(TutorialService.OnStepChanged, session.player, 0, if TutorialService._Skipping then "Skip" else "End") -- L-811
 end
 
@@ -1665,7 +1677,7 @@ local function evaluate(session: Session)
 		if os.clock() >= session.outroUntil then
 			finish(session, nil, session.outroWhy)
 		else
-			send(session, session.step, "ProtectShop", nil)
+			send(session, session.step, outroHint(), nil)
 		end
 		return
 	end
@@ -2020,6 +2032,11 @@ local function onSkip(player: Player)
 	local data = DataService.Get(player)
 	if session == nil or data == nil then
 		log(`{player.Name} : TutorialSkip refusé : pas de tuto en cours`)
+		return
+	end
+	-- Cantin 14/12 (Features.TutorialNoSkip) : un tuto se joue, il ne se passe pas (le client n'a plus de bouton).
+	if auditOn("TutorialNoSkip") then
+		log(`{player.Name} : TutorialSkip refusé : plus de Skip (TutorialNoSkip)`)
 		return
 	end
 	if session.outroUntil > 0 then

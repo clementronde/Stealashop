@@ -359,6 +359,9 @@ local Tutorial = {
 		ProtectShop = if SHOP_LOCK_ON
 			then "Protect your shop: Reinforced Door and Lock!"
 			else "Protect your shop with a Reinforced Door!",
+		-- Cantin 14/12 (Features.TutorialBatOutro) : message de fin du tuto à la place de ProtectShop, affiché quand la batte
+		-- arrive. Sa seule utilité : taper les autres joueurs ; pas de coups dans la zone safe, sauf pour défendre sa boutique.
+		BatOutro = "Your bat is only for hitting players! No hits in the safe zone, except to defend your shop.",
 		-- Vague 61 (a199, Cantin : « expliquer qu'on te donne de l'argent pour ce tuto ») : étapes 7 et 8, le don versé
 		-- (Tutorial.Gifts) et assez d'argent pour payer ; flèche vers la boutique. V0, 8 mots.
 		ToolGift = `Here's ${TOOL_GIFT} for the tutorial: buy the {TOOL_NAME}!`,

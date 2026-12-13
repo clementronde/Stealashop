@@ -116,6 +116,17 @@ local STORE_NAME_PATTERN = "^STORE_Z%d+_(.+)$"
 -- Studio du 2026-11-07) : 0,4 stud au-dessus de l'enseigne (zones 2 à 4), 3,05 studs devant la vitre.
 local FALLBACK_GAP = 0.4
 local FALLBACK_FORWARD = 3.05
+-- Cantin 14/12 (Features.StoreInfoFar / …Dev) : distance d'affichage du panneau × 2.
+local FAR_FACTOR = 2
+local Features = require(Config:WaitForChild("Features")) :: any
+local isDev: boolean = (function(): boolean
+	local module = Config:FindFirstChild("ProductIds")
+	if module == nil then
+		return false
+	end
+	local ok, result = pcall(require, module :: any)
+	return ok and type(result) == "table" and (result :: any).IsDev == true
+end)()
 
 local IS_STUDIO = RunService:IsStudio()
 
@@ -253,6 +264,11 @@ local function build(panel: Panel, template: BillboardGui): BillboardGui
 	local gui = template:Clone()
 	gui.Name = `{TEMPLATE_NAME}_{panel.Store.Name}`
 	gui.ResetOnSpawn = false -- survit à la réapparition du personnage, comme les barres de PV
+	-- Cantin 14/12 (Features.StoreInfoFar) : les joueurs ne voient le panneau que de trop près ; il se voit de
+	-- FAR_FACTOR fois plus loin que la distance du modèle de Clément (0 = sans limite, gardé tel quel).
+	if Features.StoreInfoFar == true or (Features.StoreInfoFarDev == true and isDev) then
+		gui.MaxDistance *= FAR_FACTOR
+	end
 	local storeName = label(gui, "StoreName")
 	if storeName then
 		storeName.Text = storeNameOf(panel.Store, zone)

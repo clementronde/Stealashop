@@ -1278,7 +1278,9 @@ local function render()
 		end
 		local skip = view.skip
 		if skip then
-			local skipVisible = visible and state.step >= Tutorial.SkipFromStep
+			-- Cantin 14/12 (Features.TutorialNoSkip) : plus de bouton Skip, le tuto se joue jusqu'au bout.
+			local noSkip = Features.TutorialNoSkip == true or (Features.TutorialNoSkipDev == true and isDev)
+			local skipVisible = visible and state.step >= Tutorial.SkipFromStep and not noSkip
 			if skip.Visible ~= skipVisible then
 				skip.Visible = skipVisible
 			end

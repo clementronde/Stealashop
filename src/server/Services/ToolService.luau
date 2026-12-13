@@ -100,6 +100,7 @@ local BAT_ATTRIBUTE = "BatTool"
 -- L-824 : attribut du Player posé par TutorialService (étape en cours, 0 ou absent : pas de tuto) ; attribut posé ici,
 -- true tant que la batte est retenue pendant le tuto (lu par HotbarController et InventoryController).
 local TUTORIAL_STEP_ATTRIBUTE = "TutorialStep"
+local TUTORIAL_OUTRO_ATTRIBUTE = "TutorialOutro" -- Cantin 14/12 (Features.TutorialBatOutro), posé par TutorialService
 local BAT_HIDDEN_ATTRIBUTE = "BatHidden"
 -- Attribut du Player lu par le HUD (même nom dans HudController).
 local DAMAGE_ATTRIBUTE = "Damage"
@@ -290,6 +291,10 @@ local function batHidden(player: Player): boolean
 	if features == nil or not (features.TutorialSafe == true or (features.TutorialSafeDev == true and TutorialSafeConfig.IsDev)) then
 		return false
 	end
+	-- Cantin 14/12 (Features.TutorialBatOutro) : le message de fin du tuto explique la batte, elle est donnée dès lui.
+	if player:GetAttribute(TUTORIAL_OUTRO_ATTRIBUTE) == true then
+		return false
+	end
 	local step = player:GetAttribute(TUTORIAL_STEP_ATTRIBUTE)
 	return type(step) == "number" and step > 0
 end
@@ -377,6 +382,10 @@ local function watchPlayer(player: Player)
 	end)
 	-- L-824 : début du tuto (batte retirée) et fin (TutorialStep à 0 : batte donnée).
 	player:GetAttributeChangedSignal(TUTORIAL_STEP_ATTRIBUTE):Connect(function()
+		ensureBat(player)
+	end)
+	-- Cantin 14/12 : message de fin du tuto (TutorialOutro, posé par TutorialService) : batte donnée.
+	player:GetAttributeChangedSignal(TUTORIAL_OUTRO_ATTRIBUTE):Connect(function()
 		ensureBat(player)
 	end)
 	task.defer(ensureTool, player)

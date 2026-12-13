@@ -3084,6 +3084,25 @@ local Features = {
 	InventoryFullAlert = false,
 	-- L-842 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	InventoryFullAlertDev = true,
+	-- Cantin 14/12 (tuto) : le message de fin du tuto explique la batte (Tutorial.Hints.BatOutro : sert seulement à taper les
+	-- joueurs, pas dans la zone safe sauf pour défendre sa boutique) au lieu de ProtectShop (améliorations, Reinforced Door),
+	-- et la batte est donnée dès ce message (attribut TutorialOutro du Player, posé par TutorialService, lu par ToolService).
+	-- Éteint en PROD (décision C2, première minute) ; false = comme avant.
+	TutorialBatOutro = false,
+	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TutorialBatOutroDev = true,
+	-- Cantin 14/12 (« un tuto ne doit pas être skip ») : plus de bouton Skip dans le tuto (TutorialController le cache) et le
+	-- remote TutorialSkip est refusé (TutorialService). TutorialSkipInStudio (outil de Studio) ne change pas.
+	-- Éteint en PROD (décision C2, première minute) ; false = comme avant.
+	TutorialNoSkip = false,
+	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TutorialNoSkipDev = true,
+	-- Cantin 14/12 (« on les voit de trop proche, les gens ne voient même pas la chose ») : le panneau au-dessus de la
+	-- vitrine des magasins PNJ (BB_StoreInfo, StoreInfoController) se voit de 2 fois plus loin (MaxDistance du modèle × 2).
+	-- Lu à la création de chaque panneau. Éteint en PROD (décision C2) ; false = la distance du modèle, comme avant.
+	StoreInfoFar = false,
+	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	StoreInfoFarDev = true,
 }
 
 export type Features = typeof(Features)
