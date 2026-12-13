@@ -7,14 +7,15 @@
 -- Écran UI_AnnounceChat avec les noms de Cantin (Config/AdminAnnounce.ChatScreen ; AdminAnnouncementController) :
 --   Root                   Frame sans fond, en haut au milieu, sous la barre Roblox ; UIListLayout vertical, lignes centrées
 --     Line  (invisible)    Frame que le code COPIE (Line_<n>), hauteur automatique : les lignes s'empilent
---       Avatar             ImageLabel rond 40 × 40 (la tête de l'auteur est posée par le code)
+--       AvatarRing         Frame rond 44 × 44 (fond, liseré blanc) ; ne rogne rien
+--         Avatar           ImageLabel 32 × 32 centré, ScaleType Fit (la tête de l'auteur est posée par le code)
 --       TextCol            Frame de mise en page (le code retrouve les noms à toute profondeur)
 --         AuthorLabel      TextLabel or, contour encre arrondi
 --         MessageLabel     TextLabel blanc, contour encre arrondi, texte qui passe à la ligne (largeur max 420 px)
 -- Le code garde 5 lignes au plus (ChatMaxLines), 7 s chacune (ChatSeconds), puis les efface en 0,4 s (ChatFade) en jouant
 -- seulement TextTransparency, TextStrokeTransparency (TextLabel) et ImageTransparency (ImageLabel).
 -- Ici le contour est un UIStroke (Roblox ne dessine pas un TextStroke arrondi) : à l'effacement, il faut aussi jouer
--- UIStroke.Transparency, sinon le contour reste noir sur le décor (demande à Cantin, texte de liaison de UI-019).
+-- UIStroke.Transparency, sinon le contour reste noir sur le décor ; idem BackgroundTransparency de AvatarRing (demande à Cantin, liaison de UI-019).
 --
 -- Rejouable : l'écran est refait de zéro (le Template est simple). Constantes : DRY_RUN = true (rien n'écrit).
 -- Sauvegarde : ServerStorage/MapBackups/<date>_UI_announce_chat.
@@ -60,8 +61,8 @@ local FONT = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeig
 local INK = Color3.fromRGB(27, 27, 36)
 local GOLD = Color3.fromRGB(255, 217, 28)
 local WHITE = Color3.new(1, 1, 1)
-local AVATAR_PX = 40
-local MAX_TEXT_PX = 420 -- largeur max d'un message : au-delà, il passe à la ligne
+local RING_PX = 44 -- cercle ; l'image fait 32 px dedans (rien de rogné)
+local MAX_TEXT_PX = 380 -- largeur max d'un message : au-delà, il passe à la ligne
 
 local function new(class, name, parent, props)
 	local made = Instance.new(class)
@@ -93,6 +94,7 @@ local function text(parent, name, color, size)
 		TextColor3 = color,
 		TextSize = size, -- tailles par rôle : 13 le nom, 15 le message ; le jeu les met à l'échelle avec l'écran
 		TextXAlignment = Enum.TextXAlignment.Left,
+		TextScaled = false, -- d'abord : TextScaled remet TextWrapped à true
 		TextWrapped = true,
 		RichText = false,
 		AutomaticSize = Enum.AutomaticSize.XY,
@@ -121,7 +123,7 @@ local root = new("Frame", "Root", gui, {
 	BackgroundTransparency = 1,
 	AnchorPoint = Vector2.new(0.5, 0),
 	Position = UDim2.new(0.5, 0, 0, 10), -- haut du milieu, 10 px sous la barre ; jamais sur le joystick
-	Size = UDim2.new(0.7, 0, 0, 0),
+	Size = UDim2.new(0.8, 0, 0, 0),
 	AutomaticSize = Enum.AutomaticSize.Y,
 })
 new("UISizeConstraint", "UISizeConstraint", root, { MaxSize = Vector2.new(640, math.huge) })
@@ -146,16 +148,24 @@ new("UIListLayout", "UIListLayout", line, {
 	Padding = UDim.new(0, 8),
 })
 
-local avatar = new("ImageLabel", "Avatar", line, {
+-- Avatar entier : un cercle (AvatarRing, fond + liseré blanc) un peu plus grand que la tête, qui montre l'image en
+-- entier (ScaleType Fit) avec une marge de 6 px tout autour ; rien n'est rogné.
+local ringFrame = new("Frame", "AvatarRing", line, {
 	BackgroundColor3 = Color3.fromRGB(40, 44, 64),
-	BackgroundTransparency = 0,
 	BorderSizePixel = 0,
-	Size = UDim2.fromOffset(AVATAR_PX, AVATAR_PX),
+	Size = UDim2.fromOffset(RING_PX, RING_PX),
 	LayoutOrder = 1,
 })
-new("UICorner", "UICorner", avatar, { CornerRadius = UDim.new(0.5, 0) })
-local ring = new("UIStroke", "UIStroke", avatar, { Color = WHITE, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+new("UICorner", "UICorner", ringFrame, { CornerRadius = UDim.new(0.5, 0) })
+local ring = new("UIStroke", "UIStroke", ringFrame, { Color = WHITE, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
 ring.StrokeSizingMode = Enum.StrokeSizingMode.FixedSize
+new("ImageLabel", "Avatar", ringFrame, {
+	BackgroundTransparency = 1,
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.fromOffset(RING_PX - 12, RING_PX - 12),
+	ScaleType = Enum.ScaleType.Fit,
+})
 
 local col = new("Frame", "TextCol", line, {
 	BackgroundTransparency = 1,
@@ -167,12 +177,13 @@ new("UIListLayout", "UIListLayout", col, {
 	FillDirection = Enum.FillDirection.Vertical,
 	HorizontalAlignment = Enum.HorizontalAlignment.Left,
 	SortOrder = Enum.SortOrder.LayoutOrder,
-	Padding = UDim.new(0, 1),
+	Padding = UDim.new(0, 4), -- un espace entre le nom et le message
 })
+new("UIPadding", "UIPadding", col, { PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 2), PaddingLeft = UDim.new(0, 2), PaddingRight = UDim.new(0, 2) })
 text(col, "AuthorLabel", GOLD, 13).LayoutOrder = 1
 text(col, "MessageLabel", WHITE, 15).LayoutOrder = 2
 
 gui.Parent = StarterGui
 
-print("[UI-019 chat] UI_AnnounceChat posé : Root > Line (invisible) > Avatar, TextCol > AuthorLabel, MessageLabel. Sauvegarde :", folderName)
+print("[UI-019 chat] UI_AnnounceChat posé : Root > Line (invisible) > AvatarRing > Avatar, TextCol > AuthorLabel, MessageLabel. Sauvegarde :", folderName)
 print("[UI-019 chat] à vérifier en Play (Clément) : 1, 2 puis 5 annonces ; les lignes s'empilent, la plus ancienne part à la 6e.")

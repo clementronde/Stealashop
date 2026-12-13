@@ -365,8 +365,8 @@ local function cardButton(c, name, chars, x, y, w, cw, ch, src)
 	b.ZIndex = 6
 	for _, d in b:GetDescendants() do
 		if d:IsA("TextLabel") or d:IsA("TextButton") then
-			d.TextWrapped = false
 			d.TextScaled = true
+			d.TextWrapped = false -- TextScaled remet TextWrapped à true : l'ordre compte
 		end
 	end
 	return b
@@ -388,8 +388,8 @@ local function equalCard(name, x, topColor, bottomColor, titleChars, decalName)
 	local c = card(name, x, 8, CW, CH, topColor, bottomColor)
 	local title = text("Title", c, titleChars, 4 * K, 99 * K, 92 * K, 30 * K, { max = 24, stroke = 0.11, z = 6 }, CW * K, CH * K)
 	if title then
-		title.TextWrapped = false -- 13/12 : une seule ligne
 		title.TextScaled = true
+		title.TextWrapped = false -- 13/12 : une seule ligne (après TextScaled)
 	end
 	howToShot(c, decalName)
 	return c
