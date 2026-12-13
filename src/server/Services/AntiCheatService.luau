@@ -63,6 +63,13 @@
 --     principal téléporte souvent son personnage pour tester), le contrôle repart de la nouvelle
 --     position.
 --
+-- Filet de chute (L-828 point 2 ; Features.FallSafetyNet / FallSafetyNetDev, AntiCheat.FallMinY et FallMargin) : un personnage
+-- vivant dont le HumanoidRootPart passe sous FallMinY - FallMargin (sous le sol de la map) est remis, vivant, à son dernier
+-- point au sol (track.LastGround, sinon la dernière position valide), vitesse remise à 0 ; ce qu'il porte reste sur lui
+-- (CarryService n'est pas appelé). Une ligne (warn) par chute avec la position. Jamais pendant un déplacement du code (Allow :
+-- nuit, tuto, parcelle, apparition) ni sur un personnage mort. Un seul test de hauteur par contrôle et par joueur. Pas de
+-- point sûr connu (chute avant tout contrôle) : la ligne seulement. Interrupteur coupé : rien n'est lu ni changé.
+--
 -- API (serveur) :
 --   AntiCheatService.Allow(player, seconds, reason)
 --       Le code va déplacer `player` lui-même pendant `seconds` s (0 = téléport instantané) : rien
@@ -139,6 +146,7 @@ type Track = {
 	Speed: number, -- Humanoid.WalkSpeed actuelle
 	Marks: { SpeedMark },
 	Dead: boolean,
+	FallLogged: boolean, -- la chute en cours a déjà sa ligne de journal (remis à false une fois remonté)
 	Connections: { RBXScriptConnection },
 }
 
@@ -488,6 +496,21 @@ local function lastAllowText(player: Player, now: number): string
 	return ` ; dernière autorisation : {reason}, finie il y a {fmt(math.max(now - untilAt, 0), 1)} s`
 end
 
+-- Remet le personnage à `target` (position de son HumanoidRootPart), vitesse nulle, puis la retenue de RollbackGrace s.
+local function restore(player: Player, track: Track, target: Vector3, credit: number, now: number)
+	local character = track.Character
+	local root = track.Root
+	local frame = CFrame.new(target) * root.CFrame.Rotation
+	-- Le pivot d'un personnage standard est son HumanoidRootPart ; le décalage couvre les autres cas.
+	character:PivotTo(frame * root.CFrame:ToObjectSpace(character:GetPivot()))
+	root.AssemblyLinearVelocity = Vector3.zero
+	root.AssemblyAngularVelocity = Vector3.zero
+	rebase(track, target, now, credit)
+	track.Hold = target
+	track.HoldAt = now
+	track.HoldUntil = now + settleOf(player, AntiCheat.RollbackGrace)
+end
+
 -- Retour en arrière (sanction) : après un téléport, à la dernière position valide (le contrôle
 -- d'avant) ; après un excès de vitesse, là où il a commencé (dernier contrôle réserve pleine), réserve
 -- vide : continuer à tricher le ramène au même point ; après un vol, au dernier point au sol. Puis la
@@ -502,15 +525,7 @@ local function rollback(player: Player, track: Track, kind: Kind, now: number)
 	if target == nil or character.Parent == nil or root.Parent == nil then
 		return
 	end
-	local frame = CFrame.new(target) * root.CFrame.Rotation
-	-- Le pivot d'un personnage standard est son HumanoidRootPart ; le décalage couvre les autres cas.
-	character:PivotTo(frame * root.CFrame:ToObjectSpace(character:GetPivot()))
-	root.AssemblyLinearVelocity = Vector3.zero
-	root.AssemblyAngularVelocity = Vector3.zero
-	rebase(track, target, now, if kind == "Speed" then 0 else fullCredit(ownSpeed(track, now)))
-	track.Hold = target
-	track.HoldAt = now
-	track.HoldUntil = now + settleOf(player, AntiCheat.RollbackGrace)
+	restore(player, track, target, if kind == "Speed" then 0 else fullCredit(ownSpeed(track, now)), now)
 end
 
 local function detect(player: Player, track: Track, kind: Kind, detail: string, now: number): boolean
@@ -564,6 +579,45 @@ local function detect(player: Player, track: Track, kind: Kind, detail: string, 
 	return sanctioned
 end
 
+-- Filet de chute (voir l'en-tête) : interrupteur de la PROD, ou celui du jeu DEV (Config/ProductIds.IsDev) ; lu seulement
+-- quand le joueur est déjà sous la limite.
+local function fallNetOn(): boolean
+	if Features.FallSafetyNet == true then
+		return true
+	end
+	if Features.FallSafetyNetDev ~= true then
+		return false
+	end
+	local ok, dev = pcall(function(): any
+		return (require(Shared.Config.ProductIds) :: any).IsDev
+	end)
+	return ok and dev == true
+end
+
+-- Joueur sous la limite : true s'il a été remis à son dernier point au sol (pas de contrôle de vitesse pour ce tour).
+local function recoverFall(player: Player, track: Track, position: Vector3, now: number): boolean
+	local allowedTo = allowUntil[player]
+	if not fallNetOn() or track.Humanoid.Health <= 0 or (allowedTo ~= nil and now < allowedTo) then
+		return false
+	end
+	if track.Hold ~= nil and now < track.HoldUntil then
+		return true -- retour tout juste fait : le client envoie encore sa position d'avant (une ligne par chute)
+	end
+	local target = track.LastGround or track.LastValid
+	if target == nil or target.Y < AntiCheat.FallMinY - AntiCheat.FallMargin then
+		if track.FallLogged then
+			return false
+		end
+		track.FallLogged = true
+		warn(`[AntiCheatService] chute de {player.Name} en ({fmt(position.X, 0)}, {fmt(position.Y, 0)}, {fmt(position.Z, 0)}) : aucun point sûr connu, laissé tel quel`)
+		return false
+	end
+	warn(`[AntiCheatService] chute de {player.Name} en ({fmt(position.X, 0)}, {fmt(position.Y, 0)}, {fmt(position.Z, 0)}) : remis au dernier point au sol ({fmt(target.X, 0)}, {fmt(target.Y, 0)}, {fmt(target.Z, 0)})`)
+	track.FallLogged = true
+	restore(player, track, target, fullCredit(ownSpeed(track, now)), now)
+	return true
+end
+
 -- Contrôle de `player` maintenant ; true si une sanction vient d'être appliquée.
 local function checkPlayer(player: Player, track: Track, list: { Pusher }, now: number): boolean
 	if track.Dead or track.Root.Parent == nil or not track.Character:IsDescendantOf(Workspace) then
@@ -571,6 +625,11 @@ local function checkPlayer(player: Player, track: Track, list: { Pusher }, now: 
 		return false
 	end
 	local position = track.Root.Position
+	if position.Y >= AntiCheat.FallMinY - AntiCheat.FallMargin then
+		track.FallLogged = false
+	elseif recoverFall(player, track, position, now) then
+		return false
+	end
 	local speed = allowedSpeed(player, track, position, list, now)
 	local outcome, detail = evaluate(player, track, position, speed, now)
 	if outcome == "Teleport" or outcome == "Speed" or outcome == "Fly" then
@@ -638,6 +697,7 @@ local function watch(player: Player, character: Model)
 		Speed = humanoid.WalkSpeed,
 		Marks = {},
 		Dead = humanoid.Health <= 0,
+		FallLogged = false,
 		Connections = {},
 	}
 	tracks[player] = track

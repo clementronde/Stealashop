@@ -100,6 +100,15 @@ local AntiCheat = {
 	StrictAttribute = "AntiCheatStrict",
 	StrikesAttribute = "AntiCheatStrikes",
 	LogSize = 50, -- V0 : dernières détections gardées (AntiCheatService.GetLog)
+
+	-- Filet de chute (L-828 point 2 ; Features.FallSafetyNet / FallSafetyNetDev), V0 proposés : un personnage vivant dont
+	-- le HumanoidRootPart passe sous FallMinY - FallMargin (studs) est remis à son dernier point au sol (celui d'avant la
+	-- chute), vivant, sans rien perdre de ce qu'il porte. FallMinY : hauteur du point le plus bas où l'on peut se tenir
+	-- (sol de la map, y = 0 à vérifier dans Studio ; les murs invisibles vont de y = -40 à 200, L-675). FallMargin : marge
+	-- pour l'eau, les fosses et le décor bas voulus ; sous -30 on est forcément tombé. Rien n'est contrôlé pendant un
+	-- déplacement du code (Allow : nuit, tuto, parcelle) ni sur un personnage mort.
+	FallMinY = -10,
+	FallMargin = 20,
 }
 
 export type AntiCheat = typeof(AntiCheat)
