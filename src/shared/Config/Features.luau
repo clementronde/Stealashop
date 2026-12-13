@@ -3258,6 +3258,21 @@ local Features = {
 	WindowGlintsHide = false,
 	-- L-869 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	WindowGlintsHideDev = true,
+	-- Correctifs du 14/12 (relectures profondes du 13/12, point 5 de la passation) : le Starter Pack n'est livré que si
+	-- l'outil est bien dans le profil avant l'argent (MonetizationService grantStarterPack, chemin GrantEffectLast) : un
+	-- outil refusé fait passer tout le pack en don à refaire (PendingGrants), jamais livré sans son Hammer. Lu à chaque don.
+	-- Éteint en PROD (décision C2) ; false = comme avant (outil refusé : pack livré sans l'outil).
+	StarterPackToolCheck = false,
+	-- Correctifs du 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	StarterPackToolCheckDev = true,
+	-- Correctifs du 14/12 : StatsService.AddSpeed garde la Speed ajoutée même si le rafraîchissement qui suit lève une erreur
+	-- (Refresh protégé : un pack de Speed n'est jamais redonné en entier par les dons à refaire), et au-delà de 2^53 la part
+	-- que Stats.Speed ne peut plus écrire est gardée en mémoire et rejoint la Speed à l'ajout suivant (comme BigMoneySafe
+	-- pour l'argent ; aucun champ de profil) ; un ajout qui la rendrait infinie est refusé (nil). Lu à chaque ajout.
+	-- Éteint en PROD (décision C2) ; false = comme avant.
+	SpeedAddSafe = false,
+	-- Correctifs du 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	SpeedAddSafeDev = true,
 }
 
 export type Features = typeof(Features)

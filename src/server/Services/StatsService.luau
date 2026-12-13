@@ -47,6 +47,9 @@
 --   StatsService.AddSpeed(player, n) -> number?
 --       Ajoute n (nombre fini ≥ 0) à la Vitesse, met à jour les attributs et le Humanoid.
 --       Renvoie la nouvelle valeur, ou nil si le profil n'est pas chargé ou si n est invalide.
+--       Correctifs du 14/12 (Features.SpeedAddSafe / SpeedAddSafeDev) : une erreur du rafraîchissement n'annule plus
+--       l'ajout (avertissement, valeur renvoyée) ; au-delà de 2^53, reste gardé en mémoire comme l'argent (BigMoneySafe) ;
+--       un ajout qui rendrait la Vitesse infinie est refusé (nil). Coupé : comme avant.
 --   StatsService.SetSpeedModifier(player, key, multiplier?, aboveCap?)
 --       Pose le multiplicateur de vitesse nommé `key` (nombre fini ≥ 0 ; 0 immobilise), ou le
 --       retire avec nil, puis recalcule. aboveCap = true : appliqué après le plafond (étape 4).
@@ -103,6 +106,31 @@ local fixedSafeSpeeds: { [Player]: number? } = {} -- a426 : sa valeur dans une z
 local applied: { [Player]: number } = {} -- dernière vitesse calculée pour le Humanoid
 local guards: { [Player]: RBXScriptConnection } = {}
 local inSafeZone: { [Player]: boolean } = {} -- a426 : dans une zone safe au dernier contrôle
+
+-- Correctifs du 14/12 (Features.SpeedAddSafe / SpeedAddSafeDev, Shared/LiveFeatures.On lu à chaque AddSpeed ; module absent
+-- ou en erreur, faux arbres des bancs : coupé, comme avant). Au-delà de 2^53, la part d'un ajout que Stats.Speed ne peut
+-- plus écrire est gardée ici (reste de la somme exacte, le mécanisme de DataService pour l'argent, BigMoneySafe), avec la
+-- Speed qu'il complète ; jamais sauvegardée (au plus un demi-écart de la Speed, sous la précision du profil).
+local SPEED_EXACT_UNTIL = 2 ^ 53 -- dernier entier exact d'un double
+local speedCarry: { [Player]: { at: number, rest: number } } = {}
+local liveFeatures: any = nil
+local function speedAddSafe(): boolean
+	local ok, on = pcall(function(): boolean
+		if liveFeatures == nil then
+			local Shared = ReplicatedStorage:FindFirstChild("Shared")
+			local module = if Shared then Shared:FindFirstChild("LiveFeatures") else nil
+			liveFeatures = if module ~= nil then (require :: any)(module) else false
+		end
+		return liveFeatures ~= false and liveFeatures.On("SpeedAddSafe") == true
+	end)
+	return ok and on == true
+end
+-- Somme exacte de Knuth : s = a + b arrondi, et ce que l'arrondi a laissé de côté (a + b = s + e exactement).
+local function twoSum(a: number, b: number): (number, number)
+	local s = a + b
+	local bb = s - a
+	return s, (a - (s - bb)) + (b - bb)
+end
 
 local function isFiniteNonNegative(n: any): boolean
 	return type(n) == "number" and n == n and n >= 0 and n < math.huge
@@ -301,6 +329,26 @@ function StatsService.AddSpeed(player: Player, amount: number): number?
 	if data == nil or not isFiniteNonNegative(amount) then
 		return nil
 	end
+	if speedAddSafe() then
+		-- Correctifs du 14/12 (Features.SpeedAddSafe) : somme exacte et reste, comme DataService.AddCash (BigMoneySafe) ; le
+		-- reste ne vaut que pour la Speed qu'il complète (une remise à 0 ailleurs, renaissance ou admin, l'oublie).
+		local speed = data.Stats.Speed
+		local kept = speedCarry[player]
+		local carry = if kept ~= nil and kept.at == speed then kept.rest else 0
+		local s, e = twoSum(speed, amount)
+		local total, rest = twoSum(s, e + carry)
+		if total ~= total or total == math.huge then
+			return nil -- un profil à l'infini ne se sauvegarderait plus
+		end
+		data.Stats.Speed = total
+		speedCarry[player] = if total >= SPEED_EXACT_UNTIL and rest ~= 0 then { at = total, rest = rest } else nil
+		-- La Speed est ajoutée : une erreur du rafraîchissement n'est qu'un avertissement (un don payé n'est jamais refait).
+		local ok, err = pcall(StatsService.Refresh, player)
+		if not ok then
+			warn(`[StatsService] {player.Name} : Speed ajoutée (+{amount}), rafraîchissement en erreur : {err}`)
+		end
+		return total
+	end
 	data.Stats.Speed += amount
 	StatsService.Refresh(player)
 	return data.Stats.Speed
@@ -475,6 +523,7 @@ local function onPlayerRemoving(player: Player)
 	inStore[player] = nil
 	easing[player] = nil
 	applied[player] = nil
+	speedCarry[player] = nil -- correctifs du 14/12 : reste repart de 0 au prochain serveur
 	local guard = guards[player]
 	if guard then
 		guard:Disconnect()

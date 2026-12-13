@@ -103,6 +103,8 @@
 --                      Marteau (équipé s'il est plus fort que l'outil équipé), 50 000 $ ;
 --                      Monetization.StarterPack = true. Racheté malgré tout (fenêtre d'achat ouverte
 --                      sans l'écran) : il est redonné, avec un avertissement (le joueur a payé)
+--                      Correctifs du 14/12 (Features.StarterPackToolCheck / StarterPackToolCheckDev) : l'outil absent du
+--                      profil après le don lève une erreur avant l'argent : tout le pack passe en don à refaire
 --   Chance du serveur  vague 72 (a247, L-216 point 8) : ServerLuck2, 4 et 8 : une tranche (facteur, durée) en
 --                      file pour tout le serveur, annoncée à tous (Notify ServerLuck.AnnounceKind, nom de
 --                      l'acheteur) ; seule la tranche au plus fort facteur tourne (la plus ancienne à égalité),
@@ -2215,6 +2217,12 @@ local function grantStarterPack(player: Player, data: Data): string
 		-- pack). Le joueur reçoit la même chose qu'avant.
 		local shown = Format.money(pack.Cash)
 		local toolText = giveTool(player, pack.Tool)
+		-- Correctifs du 14/12 (Features.StarterPackToolCheck, lu à chaque don) : l'outil doit être dans le profil avant
+		-- l'argent, comme une arme achetée en Robux (ITEM_ROBUX.grant) ; refusé, tout le pack passe en don à refaire
+		-- (rien de ce qui ne se refait pas n'est encore donné). Coupé : un outil refusé laisse le pack livré sans lui.
+		if MonetizationService.Audit.on("StarterPackToolCheck") and not ToolService.Owns(player, pack.Tool) then
+			error(`{pack.Tool} pas donné ({toolText}) : pack de départ à refaire`)
+		end
 		if DataService.AddCash(player, pack.Cash) == nil then
 			error(`DataService.AddCash({pack.Cash}) refusé`)
 		end

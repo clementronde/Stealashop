@@ -217,6 +217,8 @@ local LiveFeatures = {
 		UnboxCinemaV2Dev = true,
 		TutorialNightRescue = true, -- Cantin 14/12 : NightCycleService, à chaque tombée de la nuit, joueur par joueur (serveur seulement)
 		TutorialNightRescueDev = true,
+		StowSaveNow = true, -- audit 13/12 (L6c) : UnboxService.stowItem, à chaque rangement d'un objet de braquage (serveur seulement)
+		StowSaveNowDev = true,
 	} ::{ [string]: boolean },
 	-- Qui peut se servir de la commande d'admin : la même règle que le panneau admin (AdminService.IsAdmin, réglée
 	-- dans Config/Admin : tout le monde en Studio, Admin.UserIds, rang Admin.MinGroupRank du groupe du studio) ; pas
