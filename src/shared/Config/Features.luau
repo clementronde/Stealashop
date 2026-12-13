@@ -2952,6 +2952,13 @@ local Features = {
 	BubbleNoneDuringBoost = false,
 	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	BubbleNoneDuringBoostDev = true,
+	-- Clément 12/12, accepté par Cantin le 14/12 (L-816 : « ça sert à rien, ça gâche ») : à l'encaissement d'une plaque de sa
+	-- boutique, le gros « +$X » (BB_Gain) qui s'accumule au milieu de l'écran n'est plus créé (GainController.cashGain). Le
+	-- compteur qui défile et son sursaut, les billets et le son de la plaque (L-794) restent. Lu à chaque encaissement. Éteint
+	-- en PROD (décision C2) ; false = le « +$X » comme avant.
+	CollectCashFlyOff = false,
+	-- Clément 12/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	CollectCashFlyOffDev = true,
 }
 
 export type Features = typeof(Features)
