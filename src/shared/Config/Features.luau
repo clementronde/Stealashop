@@ -2929,6 +2929,23 @@ local Features = {
 	SpeedPackMessageFix = false,
 	-- Audit du 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	SpeedPackMessageFixDev = true,
+	-- Audit 13/12 n° 9 (casseur bloqué « greedy ») : « un seul braquage à la fois » suit la règle écrite en tête de
+	-- StoreHeistService : le magasin d'un casseur ne compte plus comme braquage en cours une fois son chrono HEIST fini
+	-- (ChronoOver), même encore ouvert parce qu'un autre joueur est dedans (StoreStealth). Avant : le casseur jamais entré
+	-- était refusé (« Easy there, greedy! ») sur toutes les autres vitrines PNJ tant que l'autre restait dedans. Lu à chaque
+	-- coup sur une vitrine PNJ (StoreHeistService.otherHeist) et à chaque pas (Heist/HeistStores.Ids, ce que sait le client).
+	-- Éteint en PROD (décision C2) ; false = comme avant.
+	HeistGreedyFix = false,
+	-- Audit 13/12 n° 9 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	HeistGreedyFixDev = true,
+	-- Audit 13/12 n° 10 (inventaire plein) : un colis (rayon PNJ, ou rayon d'événement : camion, fourgon, Fortune Tower) ne
+	-- s'ouvre plus quand l'inventaire d'objets est plein (DisplayService.HasInventoryRoom, le contrôle d'UnboxService.stowItem
+	-- à l'arrivée en zone safe) : « Your inventory is full: make room before opening a box. », au début comme à la fin du
+	-- maintien (StoreHeistService.FullGuard). Avant : l'ouverture se faisait, puis l'objet était perdu en zone safe. Lu à
+	-- chaque ouverture. Éteint en PROD (décision C2) ; false = comme avant.
+	UnboxFullInventoryGuard = false,
+	-- Audit 13/12 n° 10 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	UnboxFullInventoryGuardDev = true,
 }
 
 export type Features = typeof(Features)

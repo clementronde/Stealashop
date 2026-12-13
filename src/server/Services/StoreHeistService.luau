@@ -817,6 +817,56 @@ StoreHeistService.NoLateEntry = (function(): () -> boolean
 	end
 end)()
 
+-- Audit 13/12 n° 10 (Features.UnboxFullInventoryGuard / …Dev) : sur la table du module (plafond de 200 registres).
+-- Allumé : un colis (rayon PNJ, ou rayon d'événement : camion, fourgon, Fortune Tower) ne s'ouvre pas quand l'inventaire
+-- d'objets du joueur est plein, au début comme à la fin du maintien d'OpenShelfBox : l'objet sorti n'y entrerait pas à
+-- l'arrivée en zone safe (même contrôle qu'UnboxService.stowItem, DisplayService.HasInventoryRoom) et serait perdu.
+-- Message Message (V0, au style des refus de PvPService), au plus un par NoticeInterval s. DisplayService chargé au premier
+-- appel (pas de require croisé au chargement) ; absent (faux arbre d'un banc) ou contrôle en erreur : ouverture permise,
+-- comme avant. Lu à chaque ouverture. Coupé : exactement comme avant.
+StoreHeistService.FullGuard = (function(): any
+	local okLive, live = pcall(function(): any
+		return require(Shared.LiveFeatures)
+	end)
+	local display: any = nil
+	local tried = false
+	local guard = {
+		Message = "Your inventory is full: make room before opening a box.",
+		NoticeInterval = 3, -- V0, comme Balance.Heist.OneAtATimeCooldown : un seul message pour le début et la fin du maintien
+		Notice = setmetatable({}, { __mode = "k" }) :: any, -- [Player] = os.clock du dernier message
+	}
+	-- true : ouverture refusée (inventaire plein ; message envoyé au plus un par NoticeInterval s). false : rien à dire.
+	function guard.Refuse(player: Player): boolean
+		if not (okLive and type(live) == "table" and live.On("UnboxFullInventoryGuard") == true) then
+			return false
+		end
+		if not tried then
+			tried = true
+			local module = script.Parent:FindFirstChild("DisplayService")
+			if module and module:IsA("ModuleScript") then
+				local ok, result = pcall(require, module)
+				if ok and type(result) == "table" and type(result.HasInventoryRoom) == "function" then
+					display = result
+				end
+			end
+		end
+		if display == nil then
+			return false
+		end
+		local ok, room = pcall(display.HasInventoryRoom, player)
+		if not ok or room ~= false then
+			return false
+		end
+		local t = os.clock()
+		if t - (guard.Notice[player] or -math.huge) >= guard.NoticeInterval then
+			guard.Notice[player] = t
+			Net.Server.Notify:Fire(player, guard.Message, "Warning")
+		end
+		return true
+	end
+	return guard
+end)()
+
 -- 05/12 (Cantin : « les colis des camions doivent avoir un ui de luck pareil que selon leur zones comme tous les autres
 -- colis, juste il n'y a pas l'anim » ; Features.TruckBoxZoneLuck / TruckBoxZoneLuckDev, avec ZoneLuckScale) : sur la table
 -- du module (plafond de 200 registres). ZoneFor(store, box) : la zone de l'échelle d'affichage de la luck d'un colis de
@@ -4147,6 +4197,14 @@ local function onOpenShelfBox(player: Player, slotId: string, phase: string?)
 			return
 		end
 	end
+	-- Audit 13/12 n° 10 (UnboxFullInventoryGuard) : inventaire plein, pas d'ouverture, au début comme à la fin du maintien.
+	if StoreHeistService.FullGuard.Refuse(player) then
+		if hold and hold.Slot == slot then
+			openHolds[player] = nil
+		end
+		refuse(player, slotId, "inventaire plein (audit 13/12 n° 10)", "OpenShelfBox")
+		return
+	end
 	local box = slot.Box :: ShelfBox -- openRefusal a vérifié qu'il est posé et fermé
 	local required = grabTime(box.Rarity)
 	local now = os.clock()
@@ -4656,12 +4714,27 @@ local function onBroken(info: WindowService.BreakInfo)
 	openStore(store, info.Breaker)
 end
 
+-- Audit 13/12 n° 9 (Features.HeistGreedyFix / …Dev) : sur la table du module (plafond de 200 registres). Allumé : le
+-- magasin dont le chrono est fini (ChronoOver) ne compte plus comme braquage en cours de son casseur, même resté ouvert
+-- pour un autre joueur dedans (L-118, StoreStealth) ; même règle dans Heist/HeistStores. Lu à chaque appel. Coupé : comme
+-- avant (magasin ouvert = braquage en cours). Shared/LiveFeatures absent (faux arbre d'un banc) : coupé.
+StoreHeistService.GreedyFix = (function(): () -> boolean
+	local ok, live = pcall(function(): any
+		return require(Shared.LiveFeatures)
+	end)
+	return function(): boolean
+		return ok and type(live) == "table" and live.On("HeistGreedyFix") == true
+	end
+end)()
+
 -- Un seul braquage à la fois (voir l'en-tête) : le magasin du braquage en cours de `player` qui
 -- n'est pas `target`, ou nil (pas de braquage en cours, ou seulement dans `target`).
 local function otherHeist(player: Player, target: Store): string?
+	local chronoRule = StoreHeistService.GreedyFix() -- audit 13/12 n° 9
 	for _, store in stores do
 		-- L-118 : sorti du magasin (fermé pour lui), son braquage là-bas est fini, sauf l'objet qu'il porte.
-		if store ~= target and store.Open and store.Breaker == player and not store.Locked[player] then
+		-- Audit 13/12 n° 9 (HeistGreedyFix) : chrono fini aussi, même magasin resté ouvert pour un autre joueur.
+		if store ~= target and store.Open and store.Breaker == player and not store.Locked[player] and not (chronoRule and store.ChronoOver) then
 			return store.Id
 		end
 	end
