@@ -1,4 +1,5 @@
 --!nocheck
+-- NOTE 13/12 (MAP-036, plan v2) : pour le couloir (zones 1 a 6) ce script est REMPLACE par tools/clement/map/bounds_serres.luau (murs serres sur les facades et les immeubles, 6 studs d epaisseur, au-dessus des toits atteignables). Il reste valable pour mesurer le hub et les bords hors couloir.
 -- MAP-021 (L-675) : MURS INVISIBLES EN BORDURE DE MAP (map-zones, 10/12).
 -- Ferme les endroits ou un joueur peut sortir de la map ou tomber derriere (derriere les navires de la zone 2 en premier).
 -- Ce script MESURE les bords au lancement (jamais de coordonnees en dur) : il lance des rayons vers le bas sur une grille de CELL studs

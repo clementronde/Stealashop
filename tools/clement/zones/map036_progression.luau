@@ -1,4 +1,5 @@
 --!nocheck
+-- NOTE 13/12 (MAP-036 suite plan v2) : REMPLACE par tools/clement/zones/map036_zone_compresser.luau (reduction d echelle en x de la zone, une zone a la fois, decalage de toutes les suivantes) ; la coupe par tranches libres ci-dessous a ete refusee par l executant (pieces rigides, une seule coupe libre). Ne plus lancer.
 -- MAP-036 (13/12), etape 4 du lot : PROGRESSION DOUCE des longueurs de zone, 115 / 190 / 205 / 220 / 235 / 250, APRES map036_retrecir.luau (K = 0,6 donne 108 / 229 / 244 / 270 / 294 / 318).
 -- IMPORTANT (a lire avant de lancer) : une simple translation par zone ne suffit pas. Les zones 2 a 6 doivent PERDRE 39 / 39 / 50 / 59 / 68 studs et la zone 1 en GAGNER 7 : il faut couper de
 -- l'espace dans la zone, pas la deplacer. Ce script coupe, donc il redimensionne seulement les pieces PLATES (sols, sable, eau, trottoirs, chaussee, murs invisibles : Size.Y <= 3) qui

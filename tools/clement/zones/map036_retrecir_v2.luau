@@ -1,4 +1,5 @@
 --!nocheck
+-- 13/12 (suite plan v2) : etape 6b ajoutee (recalage du WorldPivot des modeles : portes de zone, magasins, decor) et son controle ; rien d autre ne change.
 -- MAP-036 PLAN V2 (13/12) : RETRECIR LA MAP AVEC LES VITRINES AU BORD DE LA ROUTE. Remplace map036_retrecir.luau (homothetie seule) : meme K = 0,6 sur x, mais la rue ne s'elargit plus
 -- en trottoirs. Regle de Clement : « on ne va plus plus a gauche et a droite que la route, la vitrine au niveau des traits rouges » = la face de la vitre est a |z| = 64 (bord de la chaussee de 128).
 -- La chaussee GARDE ses 128 : la porte du hub (129) colle deja, plus d'elargissement du hub ni du NightWall.
@@ -418,6 +419,16 @@ for _, r in roots do saveRoot(r.inst, r.key) end
 if lim then saveRoot(lim, "Map/LimitesInvisibles") end
 note(("6. Sauvegarde : ServerStorage/MapBackups/%s (%d dossiers)."):format(BK_NAME, #bk:GetChildren()))
 
+-- PIVOTS (13/12, faute trouvee par l'executant au 3e passage) : une piece qu'on replace ne deplace pas le WorldPivot de son modele. Le jeu lit GetPivot() des portes de zone
+-- (ZoneGateController, ArmoredVanService) et des magasins (garde, temoins, deguisement, revelation, aide). On releve donc, AVANT de bouger quoi que ce soit, le pivot de chaque Model sans
+-- PrimaryPart (hors PNJ : PivotTo les suit deja), puis on le recale APRES, par la meme fonction que les pieces du modele (voir 6b).
+local pivotsAvant = {}
+for _, r in roots do
+	for _, d in r.inst:GetDescendants() do
+		if d:IsA("Model") and d.PrimaryPart == nil and not npc[d] and not inNPC(d) then pivotsAvant[d] = d:GetPivot() end
+	end
+end
+
 local toDestroy = {}
 local kScaled = {} -- pieces dont les enfants (lumieres...) suivent K
 for _, p in L.parts do
@@ -480,6 +491,37 @@ for _, p in toDestroy do
 		local up = par.Parent; par:Destroy(); par = up
 	end
 end
+-- 6b. PIVOTS : WorldPivot = ancien pivot passe par la meme fonction que les pieces du modele (portes de zone : x seulement ; magasin et ce qui est dedans : homothetie K ;
+-- le reste : vote des pieces restantes, MAGASIN / DERRIERE / BORD = homothetie K, CHAUSSEE / A CHEVAL = x par Tx, y et z gardes). L'ancien pivot reste dans l'attribut Map036_PivotAvant.
+local isStoreModel = {}
+for _, m in stores do isStoreModel[m] = true end
+local nPiv, nPivGate, nPivStore, nPivLin, nPivRoad = 0, 0, 0, 0, 0
+for m, pv in pivotsAvant do
+	if m.Parent then
+		local pos = pv.Position
+		local np
+		if Tags:HasTag(m, "ZoneGate") then np = Vector3.new(Tx(pos.X), pos.Y, pos.Z); nPivGate += 1
+		elseif isStoreModel[m] or inStoreSet[m] then np = Pmap(pos); nPivStore += 1
+		else
+			local lin, road = 0, 0
+			for _, q in m:GetDescendants() do
+				if q:IsA("BasePart") and mode[q] then
+					local mq = mode[q]
+					if mq == "MAGASIN" or mq == "DERRIERE" or mq == "BORD" then lin += 1 elseif mq == "CHAUSSEE" or mq == "CHEVAL" or mq == "TROTTOIR_TAGUE" then road += 1 end
+				end
+			end
+			if lin == 0 and road == 0 then np = nil
+			elseif lin >= road then np = Pmap(pos); nPivLin += 1
+			else np = Vector3.new(Tx(pos.X), pos.Y, Zs(pos.Z, false)); nPivRoad += 1 end
+		end
+		if np then
+			m:SetAttribute("Map036_PivotAvant", pv)
+			m.WorldPivot = CFrame.new(np) * (pv - pos)
+			nPiv += 1
+		end
+	end
+end
+note(("6b. PIVOTS recales : %d modeles (portes de zone %d, magasins et dedans %d, decor derriere la facade %d, decor de la chaussee %d) ; ancien pivot dans Map036_PivotAvant."):format(nPiv, nPivGate, nPivStore, nPivLin, nPivRoad))
 CHS:SetWaypoint("MAP036v2 apres")
 note(("6. ECRITURE faite : %d pieces replacees, %d rangees (bande de 56 videe), %d PNJ, %d attributs."):format(#L.parts - removed, removed, #L.npcs, #L.attrDone))
 
@@ -499,6 +541,27 @@ for _, m in stores do
 	for i = 1, 10 do if not m:FindFirstChild(("ShelfSlot_%02d"):format(i)) then good = false; note(("   ! %s : ShelfSlot_%02d absent"):format(m.Name, i)) end end
 	if not good then okAll = false end
 	note(("   %-26s zone %s : face de la vitre |z| = %s %s"):format(m.Name, tostring(k), front, good and "ok" or "A REVOIR"))
+end
+do -- controle des pivots : porte de zone = centre de sa boite en x ; modeles du decor dont le pivot reste a plus de 60 studs de leur boite
+	local nStale, exStale = 0, {}
+	for _, g in Tags:GetTagged("ZoneGate") do
+		if g:IsA("Model") and g:IsDescendantOf(workspace) then
+			local cfb = g:GetBoundingBox()
+			local dx = math.abs(g:GetPivot().Position.X - cfb.Position.X)
+			note(("   pivot %s : x %s, centre de la boite x %s, ecart %s %s"):format(g.Name, f1(g:GetPivot().Position.X), f1(cfb.Position.X), f1(dx), dx <= 3 and "ok" or "A REVOIR"))
+			if dx > 3 then okAll = false end
+		end
+	end
+	for m in pivotsAvant do
+		if m.Parent and not m:GetAttribute("Map036_PivotAvant") then
+			local ok, cfb, sz = pcall(function() local a, b = m:GetBoundingBox(); return a, b end)
+			if ok and cfb then
+				local d = (m:GetPivot().Position - cfb.Position).Magnitude
+				if d > sz.Magnitude / 2 + 60 then nStale += 1; if #exStale < 8 then exStale[#exStale + 1] = (m:GetFullName():gsub("^Workspace%.", "")) end end
+			end
+		end
+	end
+	note(("   modeles sans PrimaryPart dont le pivot est reste loin de leur boite (non recales : plus aucune piece a vote, souvent tout rangé) : %d%s"):format(nStale, nStale > 0 and (" ex. " .. table.concat(exStale, " ; ")) or ""))
 end
 local stopAfter = raysAll("APRES")
 if stopAfter > stopBefore then okAll = false; note(("   ! %d rayons arretes de plus qu'avant : regarder devant les vitres (degagement %s)."):format(stopAfter - stopBefore, f1(CLEAR))) end
