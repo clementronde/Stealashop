@@ -11,7 +11,13 @@
 --   MAGASIN  descendante d'un NPCStore : homothetie K sur les 3 axes (z lineaire, meme devant la facade : auvents, enseignes)
 --   DERRIERE tout entiere au-dela de ZF - 0,5 : meme homothetie K
 --   CHAUSSEE tout entiere a |z| <= 64,5 : z et y gardes ; x : etendue > 16 -> bornes reduites par Tx (sols, bandes), sinon centre seulement (petits decors gardent leur taille)
---   TROTTOIR tout entiere entre 63,5 et ZF + 0,5, hors magasin : RANGEE dans la sauvegarde (clone) puis supprimee de la carte ; pas de piece taguee supprimee (listee, laissee en place)
+--   TROTTOIR tout entiere entre 63,5 et ZF + 0,5, hors magasin : deux cas (13/12, decision du Chef : les coques et façades des immeubles ne disparaissent pas)
+--     * BORD  = façade ou saillie d'immeuble (Coque*, Voisin*, Facade*, Immeuble*, Maison*, Toit*, Auvent*, Enseigne*, Frise*, Portique*, MurDeVille ; ou piece a moins de 16 de la façade qui est haute (>= 9) ou en hauteur (bas >= 4)) :
+--       ramenee contre la façade comme DERRIERE (homothetie K, |z|' = 64 + K (|z| - ZF)), donc la rue garde un mur continu ;
+--     * TROTTOIR = mobilier et sol de trottoir (nom d'un ancetre ou de la piece contenant lamp, etal, banc, fanion, terrasse, caddie, sapin, poubelle, abribus, guirlande, patinoire, mobilier, arbre, cone, chantier, amphore, grappe, congere, trace, berge, dalle, marche ; ou tout ce qui n'est pas BORD) :
+--       RANGEE dans la sauvegarde (clone) puis supprimee de la carte.
+--     Piece taguee dans la bande (NightPatrol...) : jamais supprimee, deplacee par script a |z| = 60 (x applique par Tx), tag et nom intacts.
+--     Piece de la chaussee ou a cheval qui entrerait dans le degagement de 7,2 devant une vitre (taille max <= 30, non taguee) : rangee aussi (listee).
 --   A CHEVAL (sol qui traverse chaussee, trottoir, facade) : bornes en z par la fonction ci-dessus, x par Tx, y homothetie si elle va jusqu'au-dela de la facade
 --   piece tournee (non alignee) : chaussee/cheval = translation en x seulement (listee) ; magasin/derriere = position homothetique + taille x K
 -- Les PNJ (modeles avec Humanoid) : position seulement (x Tx, z fonction ci-dessus), taille jamais ; lumieres, emetteurs, faisceaux, textures, Attachment, SurfaceGui : mis a l'echelle seulement
@@ -36,7 +42,7 @@ local LAB_UNIVERSE_ID = 10779757060
 local EPAISSEUR_MIN = 0.05
 local LONG = 16 -- sur la chaussee, une etendue en x > 16 est reduite par Tx, sinon la piece garde sa taille
 local THIN = 12
-local STOP_TINY = 200
+local STOP_TINY = 450 -- 13/12 : le Chef accepte le plancher 0,05 pour les moulures fines (DRY_RUN du DEV v2340 : 375 pieces MAGASIN/DERRIERE ramenees a 0,05 contre une limite de 200) ; au-dela de 450, arret
 local ABS_VEC = { ShutterClosedPivot = true, Map032_Avant = true }
 local ABS_X = { OrigX = true, Map033_OrigX = true }
 local SCALE_NUM = { Map014_dx = true }
@@ -163,8 +169,16 @@ end
 
 local L = { parts = {}, npcs = {}, att = {}, lights = {}, emit = {}, beams = {}, tex = {}, sgui = {}, attrDone = {}, attrOther = {}, tiny = {}, floored = {} }
 local mode = {} -- piece -> "MAGASIN" | "DERRIERE" | "CHAUSSEE" | "TROTTOIR" | "CHEVAL" | "TROTTOIR_TAGUE"
-local counts = { MAGASIN = 0, DERRIERE = 0, CHAUSSEE = 0, TROTTOIR = 0, CHEVAL = 0, TROTTOIR_TAGUE = 0, TOURNEE = 0 }
-local stripGroups, taggedStrip, rotated = {}, {}, {}
+local counts = { MAGASIN = 0, DERRIERE = 0, BORD = 0, CHAUSSEE = 0, TROTTOIR = 0, CHEVAL = 0, TROTTOIR_TAGUE = 0, TOURNEE = 0 }
+local stripGroups, keptGroups, taggedStrip, rotated = {}, {}, {}, {}
+local FURN = { "lamp", "etal", "banc", "fanion", "terrasse", "caddie", "sapin", "poubelle", "abribus", "guirlande", "patinoire", "mobilier", "arbre", "tree", "bush", "cone", "chantier", "amphore", "grappe", "congere", "trace", "berge", "dalle", "marche" }
+local FACADE = { "coque", "voisin", "facade", "immeuble", "maison", "toit", "murdeville", "flanc", "auvent", "enseigne", "frise", "portique", "ufomart", "lab51" }
+local function hasAny(str, list) for _, w in list do if str:find(w, 1, true) then return true end end return false end
+local function chainOf(p, rootInst) -- noms de la piece et de ses ancetres jusqu'au dossier de zone, en minuscules, sans accents utiles
+	local t, q = {}, p
+	while q and q ~= rootInst and q ~= workspace do t[#t + 1] = q.Name:lower(); q = q.Parent end
+	return table.concat(t, "/")
+end
 for m in npc do L.npcs[#L.npcs + 1] = m end
 local function classify(p, rootInst)
 	if inStoreSet[p] then return "MAGASIN" end
@@ -174,6 +188,10 @@ local function classify(p, rootInst)
 	if az1 <= ZB + 0.5 then return "CHAUSSEE" end
 	if az0 >= ZB - 0.5 and az1 <= ZF + 0.5 then
 		if #Tags:GetTags(p) > 0 or p:FindFirstChildWhichIsA("ProximityPrompt") then return "TROTTOIR_TAGUE" end
+		local chain = chainOf(p, rootInst)
+		if hasAny(chain, FURN) then return "TROTTOIR" end
+		local ymin, ymax = p.Position.Y - p.Size.Y / 2, p.Position.Y + p.Size.Y / 2
+		if hasAny(chain, FACADE) or (az0 >= ZF - 16 and (ymin >= 4 or ymax - ymin >= 9)) then return "BORD" end
 		return "TROTTOIR"
 	end
 	if az0 >= ZF - 0.5 then return "DERRIERE" end
@@ -188,11 +206,12 @@ for _, r in roots do
 				mode[d] = md
 				counts[md] += 1
 				if md == "TROTTOIR" then local g = groupOf(d, r.inst); stripGroups[g] = (stripGroups[g] or 0) + 1 end
+				if md == "BORD" then local g = groupOf(d, r.inst); keptGroups[g] = (keptGroups[g] or 0) + 1 end
 				if md == "TROTTOIR_TAGUE" then taggedStrip[#taggedStrip + 1] = d:GetFullName():gsub("^Workspace%.", "") .. " [" .. table.concat(Tags:GetTags(d), ",") .. "]" end
 				if not alignInfo(d) and md ~= "TROTTOIR" then counts.TOURNEE += 1; if #rotated < 6 then rotated[#rotated + 1] = d.Name .. " (" .. md .. ")" end end
 				local s = d.Size
 				if math.min(s.X, s.Y, s.Z) < EPAISSEUR_MIN then L.tiny[#L.tiny + 1] = d
-				elseif (md == "MAGASIN" or md == "DERRIERE") and math.min(s.X, s.Y, s.Z) * K < EPAISSEUR_MIN then L.floored[#L.floored + 1] = d end
+				elseif (md == "MAGASIN" or md == "DERRIERE" or md == "BORD") and math.min(s.X, s.Y, s.Z) * K < EPAISSEUR_MIN then L.floored[#L.floored + 1] = d end
 			end
 		elseif inNPC(d) then return
 		elseif d:IsA("Attachment") then L.att[#L.att + 1] = d
@@ -213,7 +232,7 @@ for _, r in roots do
 	visit(r.inst)
 	for _, d in r.inst:GetDescendants() do visit(d) end
 end
-note(("1. Classement de %d pieces : MAGASIN %d, DERRIERE %d, CHAUSSEE %d, A CHEVAL %d, TROTTOIR a ranger %d, TROTTOIR taguee (laissee) %d ; tournees (translation seule) %d%s."):format(#L.parts, counts.MAGASIN, counts.DERRIERE, counts.CHAUSSEE, counts.CHEVAL, counts.TROTTOIR, counts.TROTTOIR_TAGUE, counts.TOURNEE, #rotated > 0 and (" ex. " .. table.concat(rotated, ", ")) or ""))
+note(("1. Classement de %d pieces : MAGASIN %d, DERRIERE %d, BORD (façades et saillies ramenees contre le plan des façades) %d, CHAUSSEE %d, A CHEVAL %d, TROTTOIR a ranger (mobilier, sol) %d, TROTTOIR taguee (deplacee a |z| = 60) %d ; tournees (translation seule) %d%s."):format(#L.parts, counts.MAGASIN, counts.DERRIERE, counts.BORD, counts.CHAUSSEE, counts.CHEVAL, counts.TROTTOIR, counts.TROTTOIR_TAGUE, counts.TOURNEE, #rotated > 0 and (" ex. " .. table.concat(rotated, ", ")) or ""))
 note(("   %d PNJ (Humanoid, position seulement) ; %d Attachment ; %d lumieres ; %d emetteurs ; %d beams ; %d textures ; %d SurfaceGui ; attributs absolus a transformer %d ; autres attributs Vector3/CFrame NON listes %d%s."):format(#L.npcs, #L.att, #L.lights, #L.emit, #L.beams, #L.tex, #L.sgui, #L.attrDone, #L.attrOther, #L.attrOther > 0 and (" ex. " .. L.attrOther[1]) or ""))
 note(("   plancher 0,05 : %d pieces ramenees (magasin/derriere) ; %d deja plus fines ; ARRET si plus de %d pieces encore sous le plancher."):format(#L.floored, #L.tiny, STOP_TINY))
 local arr = {}
@@ -221,8 +240,14 @@ for g, c in stripGroups do arr[#arr + 1] = { g, c } end
 table.sort(arr, function(a, b) return a[2] > b[2] end)
 local lines = {}
 for i = 1, math.min(14, #arr) do lines[#lines + 1] = ("%s x%d"):format(arr[i][1], arr[i][2]) end
-note(("2. Bande de 56 (|z| de 64 a 120) : %d pieces rangees puis supprimees de la carte (clones dans la sauvegarde), par groupe : %s%s"):format(counts.TROTTOIR, table.concat(lines, ", "), #arr > 14 and (" ... +" .. (#arr - 14) .. " groupes") or ""))
-if #taggedStrip > 0 then note(("   ! %d pieces TAGUEES dans la bande, LAISSEES en place (a placer a la main) : %s"):format(#taggedStrip, table.concat(taggedStrip, " ; "):sub(1, 400))) end
+note(("2. Bande de 56 (|z| de 64 a 120) : %d pieces de mobilier et de sol rangees puis supprimees de la carte (clones dans la sauvegarde), par groupe : %s%s"):format(counts.TROTTOIR, table.concat(lines, ", "), #arr > 14 and (" ... +" .. (#arr - 14) .. " groupes") or ""))
+local arrK = {}
+for g, c in keptGroups do arrK[#arrK + 1] = { g, c } end
+table.sort(arrK, function(a, b) return a[2] > b[2] end)
+local linesK = {}
+for i = 1, math.min(14, #arrK) do linesK[#linesK + 1] = ("%s x%d"):format(arrK[i][1], arrK[i][2]) end
+note(("   %d pieces de façade ou de saillie d'immeuble RAMENEES (ne disparaissent pas), par groupe : %s%s"):format(counts.BORD, table.concat(linesK, ", "), #arrK > 14 and (" ... +" .. (#arrK - 14) .. " groupes") or ""))
+if #taggedStrip > 0 then note(("   %d pieces taguees dans la bande, DEPLACEES a |z| = 60 (x mappe, tag et nom gardes) : %s"):format(#taggedStrip, table.concat(taggedStrip, " ; "):sub(1, 600))) end
 if lim then note(("   Map/LimitesInvisibles : %d murs remappes par leur centre (epaisseur <= %d gardee) ; bounds_invisible.luau ensuite."):format(#lim:GetChildren(), THIN)) end
 
 -- ---------------------------------------------------------------- 3. portes, vitrines
@@ -255,7 +280,8 @@ local function place(p, md)
 	local pos = c.Position
 	local map = alignInfo(p)
 	if not map then
-		if md == "MAGASIN" or md == "DERRIERE" then return Pmap(pos), Vector3.new(fl(s.X, s.X * K), fl(s.Y, s.Y * K), fl(s.Z, s.Z * K)) end
+		if md == "MAGASIN" or md == "DERRIERE" or md == "BORD" then return Pmap(pos), Vector3.new(fl(s.X, s.X * K), fl(s.Y, s.Y * K), fl(s.Z, s.Z * K)) end
+		if md == "TROTTOIR_TAGUE" then return Vector3.new(Tx(pos.X), pos.Y, sg(pos.Z) * (ZB - 4)), s end
 		return Vector3.new(Tx(pos.X), pos.Y, pos.Z), s
 	end
 	local ws = { comp(s, map[1]), comp(s, map[2]), comp(s, map[3]) }
@@ -263,16 +289,17 @@ local function place(p, md)
 	local y0, y1 = pos.Y - ws[2] / 2, pos.Y + ws[2] / 2
 	local z0, z1 = pos.Z - ws[3] / 2, pos.Z + ws[3] / 2
 	local nx0, nx1, ny0, ny1, nz0, nz1 = x0, x1, y0, y1, z0, z1
-	if md == "MAGASIN" or md == "DERRIERE" then
+	if md == "TROTTOIR_TAGUE" then
+		return Vector3.new(Tx(pos.X), pos.Y, sg(pos.Z) * (ZB - 4)), s
+	elseif md == "MAGASIN" or md == "DERRIERE" or md == "BORD" then
 		nx0, nx1, ny0, ny1 = Tx(x0), Tx(x1), Ty(y0), Ty(y1)
 		nz0, nz1 = Zs(z0, true), Zs(z1, true)
 	elseif md == "CHAUSSEE" then
 		if ws[1] > LONG then nx0, nx1 = Tx(x0), Tx(x1) else local cx = Tx(pos.X); nx0, nx1 = cx - ws[1] / 2, cx + ws[1] / 2 end
-	else -- CHEVAL, TROTTOIR_TAGUE (position seulement)
+	else -- CHEVAL
 		nx0, nx1 = Tx(x0), Tx(x1)
 		nz0, nz1 = Zs(z0, false), Zs(z1, false)
 		if math.max(math.abs(z0), math.abs(z1)) > ZF + 0.5 then ny0, ny1 = Ty(y0), Ty(y1) end
-		if md == "TROTTOIR_TAGUE" then nz0, nz1 = z0, z1 end
 	end
 	if nz0 > nz1 then nz0, nz1 = nz1, nz0 end
 	local nw = { nx1 - nx0, ny1 - ny0, nz1 - nz0 }
@@ -293,58 +320,70 @@ local function overlapBox(c, s, wb)
 	local az1 = math.max(math.abs(c.Z - half.Z), math.abs(c.Z + half.Z))
 	return x1 > wb[1] and x0 < wb[2] and az1 > ZB - CLEAR and az0 < ZB - 0.2 and (c.Y + half.Y) > 0.5 and (c.Y - half.Y) < wb[4]
 end
-local nClear = 0
+local nClear, rangeDeg, gardeDeg = 0, {}, {}
 for _, p in L.parts do
 	local md = mode[p]
-	if md ~= "TROTTOIR" and md ~= "MAGASIN" and md ~= "DERRIERE" and p.Transparency < 0.9 and p.Name ~= "Bounds" then
+	if md ~= "TROTTOIR" and md ~= "TROTTOIR_TAGUE" and md ~= "MAGASIN" and md ~= "DERRIERE" and p.Transparency < 0.9 and p.Name ~= "Bounds" then
 		local c, s = place(p, md)
 		for _, wb in winBox do
 			if overlapBox(c, s, wb) then
 				nClear += 1
-				if #clearBlockers < 12 then clearBlockers[#clearBlockers + 1] = p:GetFullName():gsub("^Workspace%.", "") end
+				local nm = p:GetFullName():gsub("^Workspace%.", "")
+				if math.max(p.Size.X, p.Size.Y, p.Size.Z) <= 30 and #Tags:GetTags(p) == 0 then
+					counts[md] -= 1; counts.TROTTOIR += 1; mode[p] = "TROTTOIR"
+					rangeDeg[#rangeDeg + 1] = nm
+				else gardeDeg[#gardeDeg + 1] = nm end
 				break
 			end
 		end
 	end
 end
-note(("4. Degagement de %s devant les vitres APRES : %d pieces visibles de la chaussee/a cheval y entreraient%s"):format(f1(CLEAR), nClear, nClear > 0 and (" (a deplacer ou ranger avant l'ecriture) ex. " .. table.concat(clearBlockers, " ; "):sub(1, 500)) or " : 0, bon."))
-local function tire(from, to, rp)
+note(("4. Degagement de %s devant les vitres APRES : %d pieces visibles de la chaussee ou a cheval y entreraient ; %d petites (<= 30, non taguees) sont RANGEES avec le mobilier%s ; %d grandes ou taguees restent a regler a la main%s. Nouveau decompte : TROTTOIR rangees %d, BORD ramenees %d."):format(f1(CLEAR), nClear, #rangeDeg, #rangeDeg > 0 and (" : " .. table.concat(rangeDeg, " ; "):sub(1, 400)) or "", #gardeDeg, #gardeDeg > 0 and (" : " .. table.concat(gardeDeg, " ; "):sub(1, 300)) or "", counts.TROTTOIR, counts.BORD))
+-- rayon qui ignore l'invisible (Transparency >= 0,9, Bounds) ; les maillages de coque du magasin (collision Box qui couvre le trou de la vitre), son rideau et ses eclats sont comptes a part : ce ne sont pas des obstacles de la rue
+local function tireM(from, to, rp, m, win)
 	local ex = rp.FilterDescendantsInstances
-	for _ = 1, 8 do
+	local hull = false
+	for _ = 1, 12 do
 		local r = workspace:Raycast(from, to - from, rp)
-		if r and (r.Instance.Transparency >= 0.9 or r.Instance.Name == "Bounds") then ex[#ex + 1] = r.Instance; rp.FilterDescendantsInstances = ex else return r end
+		if not r then return nil, hull end
+		local ins = r.Instance
+		local own = ins ~= win and ((ins.Parent == m and ins:IsA("MeshPart")) or ins:IsDescendantOf(m) and (ins:FindFirstAncestor("Shutter") ~= nil or ins:FindFirstAncestor("WindowFractured") ~= nil))
+		if ins.Transparency >= 0.9 or ins.Name == "Bounds" then ex[#ex + 1] = ins; rp.FilterDescendantsInstances = ex
+		elseif own then hull = true; ex[#ex + 1] = ins; rp.FilterDescendantsInstances = ex
+		else return r, hull end
 	end
-	return nil
+	return nil, hull
 end
-local function raysStreet(m, planeAz)
+local function raysStreet(m)
 	local w = m:FindFirstChild("Window")
-	if not w then return 0, 0 end
-	local s = w.Position.Z >= 0 and 1 or -1
+	if not w then return 0, 0, 0 end
 	local rp = RaycastParams.new()
 	rp.FilterType = Enum.RaycastFilterType.Exclude
 	rp.RespectCanCollide = false
-	local nStop, n = 0, 0
+	local nStop, n, nHull = 0, 0, 0
 	for i = -10, 10 do
 		for j = -7, 7 do
 			local tx = w.Position.X + i / 10 * w.Size.X / 2 * 0.98
 			local ty = w.Position.Y + j / 7 * w.Size.Y / 2 * 0.98
 			local from = Vector3.new(tx, ty, 0)
 			local to = Vector3.new(tx, ty, w.Position.Z)
-			local r = tire(from, to, rp)
+			rp.FilterDescendantsInstances = {}
+			local r, hull = tireM(from, to, rp, m, w)
 			n += 1
+			if hull then nHull += 1 end
 			if r and (r.Position - to).Magnitude > 1.2 then nStop += 1 end
 		end
 	end
-	return nStop, n
+	return nStop, n, nHull
 end
 local function raysAll(label)
-	local tot, totN = 0, 0
+	local tot, totN, totH = 0, 0, 0
 	for _, m in stores do
-		local a, n = raysStreet(m)
-		tot += a; totN += n
-		note(("   %s rue -> vitre : %-26s %d / %d arretes"):format(label, m.Name, a, n))
+		local a, n, h = raysStreet(m)
+		tot += a; totN += n; totH += h
+		note(("   %s rue -> vitre : %-26s %d / %d vrais obstacles ; %d rayons traversent d'abord le maillage ou le rideau du magasin (ignores)"):format(label, m.Name, a, n, h))
 	end
-	note(("   %s total : %d / %d rayons arretes."):format(label, tot, totN))
+	note(("   %s total : %d / %d rayons arretes par un vrai obstacle (%d rayons ont croise des maillages du magasin, non comptes)."):format(label, tot, totN, totH))
 	return tot
 end
 note("5. Rayons de la rue (z = 0) vers chaque vitre :")
@@ -389,7 +428,7 @@ for _, p in L.parts do
 		local np, ns = place(p, md)
 		p.Size = ns
 		p.CFrame = CFrame.new(np) * (c - c.Position)
-		if md == "MAGASIN" or md == "DERRIERE" then kScaled[p] = true end
+		if md == "MAGASIN" or md == "DERRIERE" or md == "BORD" then kScaled[p] = true end
 	end
 end
 for _, m in L.npcs do
