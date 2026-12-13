@@ -2870,6 +2870,20 @@ local Features = {
 	-- sont). Comportement identique aujourd'hui ; AdminAbuse et Announce gardent leur exception. Éteint en PROD (décision C2) ;
 	-- false = l'exception de section, comme avant.
 	AdminAllowedExact = false,
+	-- Cantin 13/12 (audit tuto, T2) : tuto v3, un joueur qui a cliqué « Passer » à l'étape 5 arrivait à l'étape 7 sans rien
+	-- d'exposé : « Step on the green pad to collect! » sans flèche ni plaque, l'objet resté au sol oublié. Allumé : quand
+	-- l'argent manque et que rien n'est exposé, l'étape 7 reprend le guidage de l'étape 5 (TakeUnlocked, DisplayUnlocked,
+	-- PlaceItem). Éteint en PROD (décision C2) ; false = comme avant.
+	TutorialStep7Guide = false,
+	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TutorialStep7GuideDev = true,
+	-- Cantin 13/12 (audit tuto, T5) : « Sneak into the store! » visait un magasin ouvert par un autre joueur dont le chrono
+	-- était fini : StoreNoLateEntry refoule le joueur en tuto. Allumé (avec StoreNoLateEntry) : un tel magasin, où le joueur
+	-- n'est pas, n'est plus une cible du tuto (HeistEndsAt passé, attribut StealthStore autre). Éteint en PROD (décision C2) ;
+	-- false = comme avant.
+	TutorialStoreClosedSkip = false,
+	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TutorialStoreClosedSkipDev = true,
 }
 
 export type Features = typeof(Features)
