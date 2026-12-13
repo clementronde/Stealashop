@@ -2952,6 +2952,16 @@ local Features = {
 	BubbleNoneDuringBoost = false,
 	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	BubbleNoneDuringBoostDev = true,
+	-- L-856 et L-843 point 5 (Clément, accord de Cantin 14/12 ; UI-019 v5) : panneau admin v5. Allumé : onglet THEMES à part, lignes
+	-- de l'admin abuse (multiplicateur et durée par boost, un seul LAUNCH, THIS SERVER ou ALL SERVERS : commande AdminAbuseHere),
+	-- STATS avec les niveaux de base en − / +, GIVE en un appui, EVENTS avec leur état, RESET par poste (commande ResetStat,
+	-- confirmation en tapant RESET), annonces façon chat (UI_AnnounceChat) et portée de l'annonce, un seul onglet entouré ; Cantin
+	-- 14/12 : dons d'argent et de vitesse permis en PROD aux admins de Config/Admin.UserIds, au journal (Admin.PanelV5.ProdGive).
+	-- Éteint en PROD (décision C2 : argent, test humain d'abord) ; false = le panneau d'avant (AdminAbuseHere et ResetStat refusées,
+	-- dons d'argent et de vitesse refusés en PROD).
+	AdminPanelV5 = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AdminPanelV5Dev = true,
 }
 
 export type Features = typeof(Features)

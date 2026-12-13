@@ -1217,6 +1217,8 @@ local List: { RemoteDef } = {
 		Args = {
 			{ Name = "text", Kind = "string", Min = 1, Max = 600 },
 			{ Name = "seconds", Kind = "number", Min = 0, Max = 1000, Optional = true },
+			-- L-856 (Features.AdminPanelV5) : true = THIS SERVER (l'annonce n'est pas publiée aux autres serveurs) ; coupé : ignoré.
+			{ Name = "here", Kind = "boolean", Optional = true },
 		},
 		RatePerSecond = 1, -- V0 proposé (Cantin, 11/12), absent du doc
 	},
@@ -1230,6 +1232,9 @@ local List: { RemoteDef } = {
 		Args = {
 			{ Name = "text", Kind = "string", Max = 600 },
 			{ Name = "seconds", Kind = "number", Min = 0, Max = 130 }, -- 12/12 : Config/AdminAnnounce.MaxSeconds = 120
+			-- L-856 (annonces façon chat, UI_AnnounceChat) : UserId et nom de l'admin qui écrit (tête et nom de la ligne).
+			{ Name = "by", Kind = "number", Min = 0, Optional = true },
+			{ Name = "byName", Kind = "string", Max = 64, Optional = true },
 		},
 	},
 	{

@@ -57,6 +57,12 @@
 --     (Page = « TargetBoostSection »), boosts du joueur ciblé (méga tirage, méga lock, méga force, titre) ; branchée par le
 --     module Admin/TargetBoosts (noms, repli gris et onglet de repli : son en-tête). Montrée seulement quand le serveur a
 --     posé AdminTargetOn = true sur l'admin.
+--   - Panneau v5 (L-856, Clément ; accord de Cantin 14/12 ; Features.AdminPanelV5 / AdminPanelV5Dev ; module Admin/PanelV5) :
+--     ABUSE en lignes avec portée THIS SERVER / ALL SERVERS (commande AdminAbuseHere), THEMES en onglet à part, STATS avec les
+--     niveaux de base en − / + (BaseSection suit la page de StatsSection, l'onglet de BaseSection est caché), GIVE en un appui
+--     sur une carte (avec la mutation choisie ; plus de sorte Aura), état des cartes d'EVENTS, RESET par poste (ResetStat,
+--     confirmation en tapant RESET), portée de l'annonce. Bug des deux onglets entourés : l'anneau TabSelected des onglets de
+--     Clément suit maintenant l'onglet choisi (avant : seul Selected était allumé ou éteint). Coupé : le panneau d'avant.
 -- Ce qui est touché dans l'écran de Clément : Enabled, Visible de AdminButton, des Selected, de MutationTitle /
 -- MutationList et des copies de Template, les textes de StatusLabel, TargetLabel et EntryName. Écran recréé
 -- (ResetOnSpawn) : rebranché, fermé.
@@ -102,6 +108,25 @@ local TargetBoosts: any = (function(): any
 	return if ok and type(value) == "table" and type(value.Bind) == "function" then value else nil
 end)()
 
+-- L-856 : panneau v5 (module Admin/PanelV5), protégé (absent d'un faux arbre de banc : panneau d'avant).
+local PanelV5: any = (function(): any
+	local ok, value = pcall(function(): any
+		local folder = script.Parent:FindFirstChild("Admin")
+		local module = if folder then folder:FindFirstChild("PanelV5") else nil
+		return if module then (require :: any)(module) else nil
+	end)
+	return if ok and type(value) == "table" and type(value.On) == "function" then value else nil
+end)()
+
+-- L-856 : interrupteur du panneau v5, lu à chaque appel.
+local function v5On(): boolean
+	if PanelV5 == nil then
+		return false
+	end
+	local ok, on = pcall(PanelV5.On)
+	return ok and on == true
+end
+
 type Entry = AdminLists.Entry
 
 -- Une liste de l'écran : son Template et les copies posées.
@@ -130,6 +155,7 @@ type Screen = {
 	events: List?,
 	ruleHidden: { [GuiObject]: boolean },
 	targetBoosts: any?, -- L-797 : contexte de la section TargetBoostSection (Admin/TargetBoosts)
+	v5: any?, -- L-856 : contexte du panneau v5 (Admin/PanelV5) ; nil coupé
 }
 
 -- Bandeau de contexte (ContextBar de Clément, sinon le repli gris construit ici).
@@ -267,6 +293,10 @@ end
 
 -- Ce que le serveur permettrait en PROD (pour l'affichage seulement : le serveur reste seul juge).
 local function prodAllows(commandId: string, text: string?): boolean
+	local v5 = (Admin :: any).PanelV5
+	if v5 ~= nil and table.find(v5.ProdGive, commandId) ~= nil and v5On() then
+		return table.find(Admin.UserIds, localPlayer.UserId) ~= nil -- Cantin 14/12 : dons permis en PROD aux admins de la liste
+	end
 	if table.find(SAFETY.Allowed, commandId) == nil then
 		return false
 	end
@@ -391,6 +421,7 @@ local function updateBar(current: Screen)
 end
 
 local refreshChoices: (Screen) -> ()
+local giveChosen: () -> ()
 
 -- Cache (PROD) ou rend (sinon) un élément selon les règles ; garde son Visible d'avant.
 local function ruleHide(current: Screen, object: Instance?, hide: boolean)
@@ -422,6 +453,7 @@ local function applyRules(current: Screen)
 	ruleHide(current, Find.path(gui, "ResetProfileButton"), rules and not prodAllows("ResetProfile"))
 	-- Cantin (13/12) : en PROD, plus d'onglet RESET non plus (sa section n'a plus rien à montrer).
 	ruleHide(current, Find.path(gui, "Tabs.ResetTab"), rules and not prodAllows("ResetProfile"))
+	ruleHide(current, Find.path(gui, "DangerSection.ResetList"), rules and not prodAllows("ResetStat")) -- L-856
 	ruleHide(current, Find.path(gui, "ForceSection.ForceButton"), rules and not prodAllows("ForceNextUnbox"))
 	ruleHide(current, Find.path(gui, "ForceSection.ClearButton"), rules and not prodAllows("ForceNextUnbox"))
 	local events = current.events
@@ -462,6 +494,21 @@ local function send(commandId: string, value: number?, text: string?, text2: str
 	end
 	setStatus(Admin.Messages.Sent)
 	net.Client.AdminCommand:Fire(commandId, who, value, text, text2)
+end
+
+-- Ce qui est choisi dans GiveSection, donné à la cible (GiveButton ; L-856 : aussi un appui sur une carte, panneau v5).
+giveChosen = function()
+	local kind = KINDS[kindIndex]
+	local chosen = choiceId
+	if chosen == nil then
+		setStatus("Pick something to give first.")
+		return
+	end
+	if kind.list == "Items" and mutationId ~= "" then
+		send(kind.command, nil, chosen, mutationId)
+	else
+		send(kind.command, nil, chosen)
+	end
 end
 
 ------------------------------------------------------------------------------
@@ -590,6 +637,9 @@ refreshChoices = function(current: Screen)
 	fill(current, current.choices, entries, isChosen, function(id: string)
 		choiceId = id
 		repaintSelection(current.choices, isChosen)
+		if current.v5 ~= nil and v5On() then
+			giveChosen() -- L-856 : un appui sur une carte donne tout de suite
+		end
 	end)
 end
 
@@ -997,6 +1047,10 @@ local function bindAbuse(current: Screen, gui: ScreenGui)
 	abuseBoost = abuseBoost or AdminAbuse.Boosts[1].Id
 	abuseFactor = abuseFactor or AdminAbuse.Presets[1]
 	local boosts = listOf(root, "BoostList.Template")
+	local v5 = current.v5 -- L-856 : panneau v5 (lignes, portée, thèmes dans leur onglet)
+	if v5 ~= nil and boosts ~= nil then
+		pcall(PanelV5.PrepareRows, v5, boosts.template)
+	end
 	local factors = listOf(root, "FactorList.Template")
 	local factorBox = textBox(root, "FactorBox")
 	local minutesBox = textBox(root, "MinutesBox")
@@ -1032,7 +1086,17 @@ local function bindAbuse(current: Screen, gui: ScreenGui)
 		end))
 	end
 	-- 12/12 : facteur et durée tapés ; le serveur revalide tout (ici, seulement pour répondre tout de suite).
+	local abuseHere: any = nil -- () -> boolean (Admin/PanelV5.Scope)
+	if v5 ~= nil then
+		pcall(PanelV5.BindAbuse, v5, root)
+		local ok, getter = pcall(PanelV5.Scope, v5, root, ABUSE_SECTION)
+		abuseHere = if ok then getter else nil
+	end
 	onActivated(current, `{ABUSE_SECTION}.LaunchAllButton`, function()
+		if v5 ~= nil and v5On() then -- L-856 : une commande par ligne remplie, portée choisie
+			PanelV5.Launch(v5, boosts, abuseHere == nil or (abuseHere :: any)() == true)
+			return
+		end
 		local factor = abuseFactor
 		local typed = if factorBox then factorBox.Text else ""
 		if string.match(typed, "%S") ~= nil then
@@ -1061,7 +1125,8 @@ local function bindAbuse(current: Screen, gui: ScreenGui)
 	-- AdminAbuseThemesOn sur l'admin.
 	local themeList: List? = nil
 	local hasThemes = type(AdminAbuse.Themes) == "table" and #AdminAbuse.Themes > 0
-	if hasThemes and Find.path(root, "ThemeList.Template") == nil then
+	local themesHere = hasThemes and v5 == nil -- L-856 : panneau v5, les thèmes sont dans leur onglet (Admin/PanelV5)
+	if themesHere and Find.path(root, "ThemeList.Template") == nil then
 		local ok, err = pcall(function()
 			local frame = Instance.new("Frame")
 			frame.Name = "ThemeList"
@@ -1083,7 +1148,7 @@ local function bindAbuse(current: Screen, gui: ScreenGui)
 			reportOnce("abuse-themes", `[Admin] repli de {ABUSE_SECTION}.ThemeList raté : {err}`)
 		end
 	end
-	if hasThemes then
+	if themesHere then
 		themeList = listOf(root, "ThemeList.Template")
 		local themeEntries: { Entry } = {}
 		for _, def in AdminAbuse.Themes do
@@ -1111,6 +1176,9 @@ local function bindAbuse(current: Screen, gui: ScreenGui)
 		end)
 	end
 	local function showThemes()
+		if not themesHere then
+			return -- L-856 : onglet THEMES (Admin/PanelV5)
+		end
 		local on = hasThemes and localPlayer:GetAttribute(AdminAbuse.ThemesOnAttribute) == true
 		local holder = if themeList then themeList.template.Parent else nil
 		if holder and holder:IsA("GuiObject") then
@@ -1303,6 +1371,11 @@ local function bindAnnounce(current: Screen, gui: ScreenGui)
 		table.insert(current.connections, box:GetPropertyChangedSignal("Text"):Connect(recount))
 		recount()
 	end
+	local announceHere: any = nil -- () -> boolean (Admin/PanelV5.Scope)
+	if current.v5 ~= nil then -- L-856 : portée de l'annonce
+		local ok, getter = pcall(PanelV5.Scope, current.v5, root, ANNOUNCE_SECTION)
+		announceHere = if ok then getter else nil
+	end
 	onActivated(current, `{ANNOUNCE_SECTION}.SendAllButton`, function()
 		local text = if messageBox then messageBox.Text else ""
 		local length = utf8.len(text)
@@ -1321,6 +1394,10 @@ local function bindAnnounce(current: Screen, gui: ScreenGui)
 			return
 		end
 		setStatus(Admin.Messages.Sent)
+		if announceHere ~= nil and v5On() and (announceHere :: any)() == true then
+			net.Client.AdminAnnounce:Fire(text, math.floor(seconds), true) -- L-856 : THIS SERVER
+			return
+		end
 		net.Client.AdminAnnounce:Fire(text, math.floor(seconds))
 	end)
 	showAnnounce(gui)
@@ -1335,9 +1412,14 @@ local function bindTabs(current: Screen, gui: ScreenGui)
 	if tabs == nil or body == nil then
 		return
 	end
+	local v5 = current.v5 ~= nil -- L-856
 	local buttons: { GuiButton } = {}
 	for _, child in tabs:GetChildren() do
 		if child:IsA("GuiButton") and type(child:GetAttribute("Page")) == "string" then
+			if v5 and child:GetAttribute("Page") == "BaseSection" then
+				child.Visible = false -- L-856 : BaseSection est dans la page de StatsSection
+				continue
+			end
 			table.insert(buttons, child)
 		end
 	end
@@ -1349,6 +1431,9 @@ local function bindTabs(current: Screen, gui: ScreenGui)
 			if section:IsA("GuiObject") then
 				local name = section.Name
 				local own = if name == "ForceSection" or name == "RollSection" then "GiveSection" else name
+				if v5 and name == "BaseSection" then
+					own = "StatsSection" -- L-856 : STATS montre aussi les niveaux de base
+				end
 				section.Visible = own == page
 			end
 		end
@@ -1356,6 +1441,14 @@ local function bindTabs(current: Screen, gui: ScreenGui)
 			local on = button:GetAttribute("Page") == page
 			button:SetAttribute("Selected", on)
 			setSelected(button, on)
+			if v5 then
+				-- L-856 (bug « Player » et « Announce » entourés de blanc ensemble) : l'anneau de Clément (TabSelected) suit
+				-- l'onglet choisi ; un onglet copié par buildTab ne garde plus celui de son modèle.
+				local ring = button:FindFirstChild("TabSelected", true)
+				if ring and ring:IsA("GuiObject") then
+					ring.Visible = on
+				end
+			end
 		end
 		if body:IsA("ScrollingFrame") then
 			body.CanvasPosition = Vector2.zero
@@ -1410,6 +1503,35 @@ local function bind(gui: ScreenGui)
 	current.resetText = if current.resetLabel then current.resetLabel.Text else nil
 	screen = current
 	setStatus(Admin.Messages.Ready)
+	if v5On() then
+		-- L-856 : contexte du panneau v5 (Admin/PanelV5), mêmes outils que TargetBoosts.
+		current.v5 = {
+			gui = gui,
+			send = send,
+			setStatus = setStatus,
+			reportOnce = reportOnce,
+			copyOr = copyOr,
+			setButtonText = setButtonText,
+			buildTab = buildTab,
+			showPage = showPage,
+			listOf = listOf,
+			textBox = textBox,
+			labelIn = labelIn,
+			activated = Motion.Activated,
+			connect = function(connection: RBXScriptConnection)
+				table.insert(current.connections, connection)
+			end,
+			chosen = function(): Player
+				return targetOrNil() or localPlayer
+			end,
+			alive = function(): boolean
+				return screen == current
+			end,
+			isOpen = function(): boolean
+				return isOpen
+			end,
+		}
+	end
 
 	onActivated(current, "CloseButton", close)
 
@@ -1440,6 +1562,15 @@ local function bind(gui: ScreenGui)
 			reportOnce(`kind:{info.button}`, `[Admin] {SCREEN}.{info.button} introuvable : sorte pas branchée`)
 		end
 	end
+	-- L-856 : panneau v5, plus de sorte Aura dans GIVE (les auras sont retirées, L-645).
+	local auraButton = current.kindButtons.AuraKindButton
+	if current.v5 ~= nil and auraButton then
+		auraButton.Visible = false
+		if KINDS[kindIndex].button == "AuraKindButton" then
+			kindIndex = 1
+			choiceId = nil
+		end
+	end
 	local search = current.search
 	if search then
 		table.insert(current.connections, search:GetPropertyChangedSignal("Text"):Connect(function()
@@ -1453,19 +1584,7 @@ local function bind(gui: ScreenGui)
 		mutationId = id
 		repaintSelection(current.mutations, mutationChosen)
 	end)
-	onActivated(current, "GiveButton", function()
-		local kind = KINDS[kindIndex]
-		local chosen = choiceId
-		if chosen == nil then
-			setStatus("Pick something to give first.")
-			return
-		end
-		if kind.list == "Items" and mutationId ~= "" then
-			send(kind.command, nil, chosen, mutationId)
-		else
-			send(kind.command, nil, chosen)
-		end
-	end)
+	onActivated(current, "GiveButton", giveChosen)
 
 	-- a527 : ForceSection (prochain colis de l'admin) : objet et mutation choisis dans GiveSection (sorte Item).
 	local force = forceSection(gui)
@@ -1539,14 +1658,34 @@ local function bind(gui: ScreenGui)
 			reportOnce("target-boosts", `[Admin] TargetBoostSection pas branchée : {err}`)
 		end
 	end
+	local v5 = current.v5
+	if v5 ~= nil then -- L-856 : THEMES, − / + de BASE, RESET par poste ; avant bindTabs (onglet THEMES de repli)
+		for _, step in { PanelV5.BindThemes, PanelV5.BindBase, PanelV5.BindReset } do
+			local ok, err = pcall(step, v5)
+			if not ok then
+				reportOnce(`v5:{err}`, `[Admin] panneau v5 : {err}`)
+			end
+		end
+	end
 	bindTabs(current, gui)
 
 	current.events = listOf(gui, "EventList.Template")
 	fill(current, current.events, AdminLists.Entries("Events"), function(_id: string): boolean
 		return false
 	end, function(id: string)
+		if current.v5 ~= nil and v5On() then
+			PanelV5.EventClick(current.v5, id) -- L-856 : l'événement live en cours s'arrête d'un appui
+			return
+		end
 		send("StartEvent", nil, id)
 	end)
+	if v5 ~= nil then
+		local labels: { [string]: string } = {}
+		for _, entry in AdminLists.Entries("Events") do
+			labels[entry.Id] = entry.Label
+		end
+		pcall(PanelV5.BindEvents, v5, current.events, labels)
+	end
 	fill(current, listOf(gui, "ZoneList.Template"), AdminLists.Entries("Zones"), function(_id: string): boolean
 		return false
 	end, function(id: string)
