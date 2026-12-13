@@ -24,6 +24,15 @@ local Feedback = {
 	-- moins CooldownSeconds s entre deux.
 	PerDay = 5,
 	CooldownSeconds = 25,
+	-- L-858 (13/12 ; Features.FeedbackKind / FeedbackKindDev) : catégorie du message, choisie sur l'écran (BugButton ou
+	-- IdeaButton). Elle voyage dans le texte de SendFeedback, en préfixe exact (Net/Definitions inchangé) : le serveur
+	-- l'enlève (Feedback.Unwrap), refuse tout texte sans préfixe connu (« BadKind ») et range la clé « kind » dans l'entrée.
+	-- Interrupteur coupé : texte brut sans préfixe, entrées sans « kind », comme avant.
+	Kinds = { bug = "[BUG] ", idea = "[IDEA] " },
+	-- Limite en octets de SendFeedback (miroir de Net/Definitions) et plus long préfixe : le client borne la saisie à
+	-- WireMaxBytes - PrefixMaxBytes octets pour que préfixe + texte passent toujours Net.
+	WireMaxBytes = 1200,
+	PrefixMaxBytes = 7,
 	-- Prompt de proximité (côté client).
 	PromptAction = "Send feedback",
 	PromptObject = "Mailbox",
@@ -52,6 +61,8 @@ local Feedback = {
 		DayLimit = "That's enough for today, thank you! Come back tomorrow.",
 		FilterFailed = "We couldn't check your message right now. Try again later.",
 		Unavailable = "Feedback is not available right now.",
+		PickKind = "Pick BUG or IDEA first.",
+		BadKind = "We couldn't send that. Please close the window and try again.",
 		Disabled = "Feedback is not available right now.",
 	},
 }
@@ -95,6 +106,22 @@ end
 -- Clé de jour UTC d'une date.
 function Feedback.DayKey(unix: number): string
 	return os.date("!%Y-%m-%d", unix) :: string
+end
+
+-- Texte envoyé au serveur : la catégorie (clé de Kinds) en préfixe.
+function Feedback.Wrap(kind: string, text: string): string
+	return ((Feedback.Kinds :: any)[kind] :: string) .. text
+end
+
+-- Sépare le préfixe de catégorie du texte : (clé de Kinds, texte), ou (nil, texte) si aucun préfixe exact ne commence le
+-- texte (faux, inconnu, minuscules, espace de tête).
+function Feedback.Unwrap(raw: string): (string?, string)
+	for kind, prefix in Feedback.Kinds :: any do
+		if string.sub(raw, 1, #prefix) == prefix then
+			return kind, string.sub(raw, #prefix + 1)
+		end
+	end
+	return nil, raw
 end
 
 export type Feedback = typeof(Feedback)

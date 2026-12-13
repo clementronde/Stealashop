@@ -28,6 +28,7 @@
 --
 -- API (bancs) :
 --   FeedbackService.Submit(player, text) -> status     le traitement de SendFeedback (yield : filtre) ; status = clé de Messages
+--     (L-858, Features.FeedbackKind : text commence par « [BUG] » ou « [IDEA] » ; sinon « BadKind » ; entrée { …, kind })
 --   FeedbackService.FlushLog()                         vide la file (yield)
 --   FeedbackService.Latest(n) -> { Entry }             les n derniers messages (file + DataStore), du plus récent au plus ancien
 --   FeedbackService.Handle(player, text) -> (boolean, string)   la commande « /feedback »
@@ -59,11 +60,13 @@ export type Entry = {
 	zone: number, -- meilleure zone des objets du joueur
 	job: string,
 	text: string, -- texte filtré
+	kind: string?, -- L-858 : « bug » ou « idea » (Features.FeedbackKind) ; absent interrupteur coupé
 }
 
 local FeedbackService = {}
 
 local enabled = false
+local kindOn = false -- L-858 : le texte porte un préfixe de catégorie (Features.FeedbackKind), lu au démarrage
 local queue: { Entry } = {}
 local lost = 0 -- messages perdus (file pleine) pas encore écrits
 local flushing = false
@@ -304,6 +307,14 @@ function FeedbackService.Submit(player: Player, text: string): string
 	if pending[player] then
 		return "Cooldown"
 	end
+	-- L-858 : préfixe de catégorie validé avant tout (un préfixe forgé, inconnu ou absent est refusé, rien n'est compté).
+	local kind: string? = nil
+	if kindOn then
+		kind, text = Feedback.Unwrap(text)
+		if kind == nil then
+			return "BadKind"
+		end
+	end
 	local clean = Feedback.Normalize(text)
 	local status = Feedback.Check(clean)
 	if status ~= "Ok" then
@@ -336,7 +347,7 @@ function FeedbackService.Submit(player: Player, text: string): string
 	data.Feedback = { Day = day, Count = count + 1, At = now }
 	lastAt[player] = now
 	pushEntries({
-		{ t = now, uid = player.UserId, v = placeVersion(), zone = bestZone(data), job = jobId(), text = safe },
+		{ t = now, uid = player.UserId, v = placeVersion(), zone = bestZone(data), job = jobId(), text = safe, kind = kind },
 	}, false)
 	log(`message de {player.Name} ({player.UserId}) gardé : {#queue} en file`)
 	return "Sent"
@@ -367,7 +378,8 @@ end
 ------------------------------------------------------------------------------
 
 local function describe(entry: Entry): string
-	return `{os.date("!%Y-%m-%d %H:%M", entry.t)} uid={entry.uid} zone={entry.zone} v={entry.v} : {entry.text}`
+	local kind = if type(entry.kind) == "string" then ` [{entry.kind}]` else ""
+	return `{os.date("!%Y-%m-%d %H:%M", entry.t)} uid={entry.uid} zone={entry.zone} v={entry.v}{kind} : {entry.text}`
 end
 
 function FeedbackService.Handle(player: Player, text: string): (boolean, string)
@@ -489,6 +501,7 @@ function FeedbackService.Init()
 	if not enabled then
 		return
 	end
+	kindOn = LiveFeatures.On("FeedbackKind")
 	Net.Server.SendFeedback:Connect(onSend)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		pending[player] = nil

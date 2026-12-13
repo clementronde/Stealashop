@@ -2952,6 +2952,14 @@ local Features = {
 	BubbleNoneDuringBoost = false,
 	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	BubbleNoneDuringBoostDev = true,
+	-- L-858 (13/12, demande de Clément acceptée par Cantin) : catégorie bug ou idée sur l'écran de la boîte aux lettres
+	-- (BugButton, IdeaButton de UI_Feedback). Le client met un préfixe exact (« [BUG] », « [IDEA] ») devant le texte, le
+	-- serveur le valide (faux ou inconnu : refusé), l'enlève et range « kind » dans l'entrée de Feedback_v1 ; « /feedback »
+	-- l'affiche. Lu au démarrage (FeedbackService, FeedbackController) : pris au prochain serveur. Sans effet si FeedbackBox est
+	-- éteint. Éteint en PROD (décision C2) ; false = texte brut sans préfixe et entrées sans « kind », comme avant.
+	FeedbackKind = false,
+	-- L-858 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	FeedbackKindDev = true,
 }
 
 export type Features = typeof(Features)
