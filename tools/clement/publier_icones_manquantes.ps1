@@ -1,4 +1,7 @@
-﻿# ICO-001 (audit AUD-001, demande de Clément du 13/12) : publie les 18 icônes manquantes et les 2 images 3D des récompenses (OBJ3D_Z5_SoucoupeVolante, OBJ3D_Z3_RenneDore, 13/12) (PNG 512 transparents de
+﻿# ICO-001 (audit AUD-001, demande de Clément du 13/12) : publie les 18 icônes manquantes, les 2 images 3D des récompenses
+# (OBJ3D_Z5_SoucoupeVolante, OBJ3D_Z3_RenneDore), les 7 offres déjà en vente refaites avec les billets v2 (UI_Icon_GP_x2Cash,
+# UI_Icon_DP_Cash_1 à _6 : un nouveau Decal, le même nom en jeu) et les 3 dessins de la page du cadeau (UI_HowTo_Like,
+# UI_HowTo_Favorite, UI_HowTo_JoinGroup, UI-015 v10), soit 30 images (PNG 512 transparents de
 # StealAShop-Art\Icons\Manquantes_2026-12-13) au nom du groupe RoundStone Studio, par l'API Open Cloud (Assets, type
 # Decal), note chaque ID dans icones_manquantes_ids.csv (à côté des PNG) et écrit poser_icones_manquantes.luau.
 # Même façon de faire que tools\clement\publier_icone_loupe.ps1 : la clé API est demandée au lancement, sans s'afficher
@@ -6,11 +9,11 @@
 # validé la planche (planche_icones_manquantes.png).
 #
 #   Essai sur une seule image :  pwsh -File tools\clement\publier_icones_manquantes.ps1 -Limite 1
-#   Les 18 :                     pwsh -File tools\clement\publier_icones_manquantes.ps1
+#   Toutes :                     pwsh -File tools\clement\publier_icones_manquantes.ps1
 #   Une partie seulement :       pwsh -File tools\clement\publier_icones_manquantes.ps1 -Seulement UI_Icon_GP_x4Cash,UI_Icon_GP_x8Cash
 #
 # Rejouable : une image déjà publiée (ID dans le CSV) est sautée ; une opération restée en attente est seulement relue,
-# jamais renvoyée (pas de doublon). Seuls les 18 noms ci-dessous partent : aucun autre fichier du dossier n'est envoyé.
+# jamais renvoyée (pas de doublon). Seuls les noms ci-dessous partent : aucun autre fichier du dossier n'est envoyé.
 # À la fin, le script écrit poser_icones_manquantes.luau à côté des PNG : c'est le modèle
 # tools\clement\poser_icones_manquantes.luau avec les ID remplis. À lancer en Edit dans Studio (DEV ou LAB), d'abord
 # avec DRY_RUN = true (rien ne change, il dit ce qu'il ferait), puis DRY_RUN = false.
@@ -28,7 +31,10 @@ $NOMS = @(
     "UI_Icon_DP_Speed_1", "UI_Icon_DP_Speed_2", "UI_Icon_DP_Speed_3", "UI_Icon_DP_Speed_4", "UI_Icon_DP_Speed_5",
     "UI_Icon_Reward_Box", "UI_Icon_Reward_Cash", "UI_Icon_Reward_Boost",
     "ICON_SKILL_BoxLuck", "ICON_SKILL_OfflineTime",
-    "OBJ3D_Z5_SoucoupeVolante", "OBJ3D_Z3_RenneDore"
+    "OBJ3D_Z5_SoucoupeVolante", "OBJ3D_Z3_RenneDore",
+    "UI_Icon_GP_x2Cash", "UI_Icon_DP_Cash_1", "UI_Icon_DP_Cash_2", "UI_Icon_DP_Cash_3", "UI_Icon_DP_Cash_4", "UI_Icon_DP_Cash_5",
+    "UI_Icon_DP_Cash_6",
+    "UI_HowTo_Like", "UI_HowTo_Favorite", "UI_HowTo_JoinGroup"
 )
 if (-not $Csv) { $Csv = Join-Path $Dossier "icones_manquantes_ids.csv" }
 $modele = Join-Path $PSScriptRoot "poser_icones_manquantes.luau"

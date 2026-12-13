@@ -3,6 +3,11 @@
 -- (Config/Monetization, champ Icon ; Config/Rewards, Texts.Icons). Les deux tuiles de l'arbre (ICON_SKILL_*) sont rangées
 -- aussi dans Assets/Icons, et leur image (rbxassetid) est affichée à la fin pour Config/SkillTree (Icon de BoxLuck et
 -- d'OfflineTime : 2 lignes pour Cantin, L-849).
+-- Billets v2 (13/12) : UI_Icon_GP_x2Cash et UI_Icon_DP_Cash_1 à _6 existent déjà dans Assets/Icons (posés le 26/11, journal
+-- de Studio) : ils reçoivent la nouvelle image ; leur TextureAvant, déjà posé le 26/11, garde l'image d'avant le 26/11 (les
+-- Decals du 26/11 restent dans docs/claude/gamepasses/icones/offres_2026-11-26/icones_offres_ids.csv).
+-- Page du cadeau (UI-015 v10) : UI_HowTo_Like, UI_HowTo_Favorite, UI_HowTo_JoinGroup sont créés dans Assets/Icons, où
+-- tools/clement/ui013_cadeau_groupe.luau les lit.
 --
 -- MODÈLE, AUX ID VIDES. tools/clement/publier_icones_manquantes.ps1 en écrit une copie aux ID remplis, à côté des PNG :
 --   StealAShop-Art/Icons/Manquantes_2026-12-13/poser_icones_manquantes.luau  <- c'est elle qu'on lance.
@@ -34,6 +39,16 @@ local DECALS = { -- ID des Decals publiés au nom du groupe (écrits par publier
 	ICON_SKILL_OfflineTime = 0,
 	OBJ3D_Z5_SoucoupeVolante = 0, -- 13/12 : objet de 1 h des récompenses, en 3D sans contour (UI-015 v9)
 	OBJ3D_Z3_RenneDore = 0, -- 13/12 : objet du cadeau du groupe, en 3D sans contour (UI-013, L-860)
+	UI_Icon_GP_x2Cash = 0, -- 13/12 : billets v2 (Decal existant, mis à jour)
+	UI_Icon_DP_Cash_1 = 0,
+	UI_Icon_DP_Cash_2 = 0,
+	UI_Icon_DP_Cash_3 = 0,
+	UI_Icon_DP_Cash_4 = 0,
+	UI_Icon_DP_Cash_5 = 0,
+	UI_Icon_DP_Cash_6 = 0,
+	UI_HowTo_Like = 0, -- 13/12 : dessins de la page du cadeau (UI-015 v10), lus par ui013_cadeau_groupe.luau
+	UI_HowTo_Favorite = 0,
+	UI_HowTo_JoinGroup = 0,
 }
 local ORDRE = {
 	"UI_Icon_GP_x4Training", "UI_Icon_GP_x8Training", "UI_Icon_GP_x16Training", "UI_Icon_GP_x32Training",
@@ -41,6 +56,8 @@ local ORDRE = {
 	"UI_Icon_DP_Speed_1", "UI_Icon_DP_Speed_2", "UI_Icon_DP_Speed_3", "UI_Icon_DP_Speed_4", "UI_Icon_DP_Speed_5",
 	"UI_Icon_Reward_Box", "UI_Icon_Reward_Cash", "UI_Icon_Reward_Boost", "ICON_SKILL_BoxLuck", "ICON_SKILL_OfflineTime",
 	"OBJ3D_Z5_SoucoupeVolante", "OBJ3D_Z3_RenneDore",
+	"UI_Icon_GP_x2Cash", "UI_Icon_DP_Cash_1", "UI_Icon_DP_Cash_2", "UI_Icon_DP_Cash_3", "UI_Icon_DP_Cash_4",
+	"UI_Icon_DP_Cash_5", "UI_Icon_DP_Cash_6", "UI_HowTo_Like", "UI_HowTo_Favorite", "UI_HowTo_JoinGroup",
 }
 local TUILES = { ICON_SKILL_BoxLuck = "BoxLuck", ICON_SKILL_OfflineTime = "OfflineTime" }
 
