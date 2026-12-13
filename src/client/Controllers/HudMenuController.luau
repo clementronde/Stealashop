@@ -32,6 +32,12 @@
 --     ouvre la fenêtre d'achat du gamepass (PromptGamePassPurchase) ; à la fin d'un achat, le serveur revérifie
 --     (a274) et pose Pass<Clé> : le bouton se cache. Id à 0 : jamais montré, aucun appel à MarketplaceService.
 --     L-644 (Features.TrainingTiers) : caché aussi quand un palier plus haut de l'échelle Speed est possédé (×4 à ×64).
+--   - L-835 (Clément, 12/12 ; Features.OffersUnderDisplay / ...Dev) : allumé, SpeedBoostButton est l'offre « ×N SPEED » du
+--     tapis, sous DisplayedButton, et nulle part ailleurs : montré seulement pendant une séance au tapis, avec le palier
+--     suivant du joueur (TreadmillTierButtonController.HudOffer : textes ×N et prix, achat BuyOffer) ; le billboard sous le
+--     panneau du tapis n'existe plus. Hors du tapis : aucun bouton de gamepass. Échelle Speed ou bouton du palier coupés :
+--     le gamepass seul (passOnSale), mais sur le tapis seulement. Aucune offre pendant le tuto (comme avant). Coupé :
+--     comme avant. « Invisible » (Config/Boosts, InCorridor) se montre à côté de zZz par la règle des boutons en situation.
 --   - Vague 70 (a230, L-189 point 6) : les 4 bonus de BottomRow (FriendBoost, VipBoost, CashBoost, TrainingBoost),
 --     règles et textes dans Config/Hud.BottomRow, lus dans les attributs que le serveur publie déjà (FriendBonus,
 --     Pass<Clé>, CashBoostEndsAt). Visible et textes écrits seulement quand ils changent.
@@ -298,7 +304,30 @@ local function passOnSale(pass: Pass): boolean
 		and not includedTier(pass)
 end
 
+-- L-835 : Features.OffersUnderDisplay (PROD) ou ...Dev (DEV, TEST, LAB seulement).
+local function underDisplay(): boolean
+	return Features.OffersUnderDisplay == true or (Features.OffersUnderDisplayDev == true and ProductIds.IsDev == true)
+end
+
+-- L-835 : offre du palier suivant montrée sous Display (clé du gamepass), écrite dans le bouton.
+local hudOfferKey: string? = nil
+local hudTexts: { [string]: string } = {}
+
+local function tierApi(): any
+	return sibling("TreadmillTierButtonController")
+end
+
 local function onPass(pass: Pass)
+	if underDisplay() then
+		local tier = tierApi()
+		local key = hudOfferKey
+		if tier and tier.TierEnabled() then
+			if key then
+				tier.BuyOffer(key)
+			end
+			return
+		end
+	end
 	if passOnSale(pass) then
 		game:GetService("MarketplaceService"):PromptGamePassPurchase(localPlayer, pass.Id)
 	end
@@ -385,6 +414,37 @@ local function refresh()
 	for key, buttons in passButtons do
 		local pass = Monetization.PassByKey[key]
 		local on = pass ~= nil and passOnSale(pass)
+		if underDisplay() then
+			-- L-835 : seulement sur le tapis ; avec l'échelle Speed, le palier suivant (même un autre pass que celui du
+			-- bouton : ×4 une fois ×2 possédé) et ses textes.
+			local onTreadmill = localPlayer:GetAttribute(MACHINE_ATTRIBUTE) == TREADMILL
+			local tier = if onTreadmill then tierApi() else nil
+			if tier and tier.TierEnabled() then
+				local offer: { Key: string, Label: string, Price: string }? = tier.HudOffer()
+				on = offer ~= nil
+				hudOfferKey = if offer then offer.Key :: string else nil
+				if offer then
+					local texts: { [string]: string } = { Label = offer.Label, LabelShadow = offer.Label, ["Price.Amount"] = offer.Price }
+					for path, text in texts do
+						local id = key .. path
+						if hudTexts[id] ~= text then
+							hudTexts[id] = text
+							for _, button in buttons do
+								local label = Find.path(button, path)
+								if label and label:IsA("TextLabel") then
+									label.Text = text
+								end
+							end
+						end
+					end
+				end
+			else
+				on = on and onTreadmill
+			end
+		end
+		if not on then
+			hudOfferKey = nil
+		end
 		if shown[key] ~= on then
 			shown[key] = on
 			for _, button in buttons do

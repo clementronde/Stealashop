@@ -22,9 +22,19 @@
 -- copie seulement (Label et LabelShadow : « ×N SPEED », Price.Amount : le prix) ; sans ce bouton (ou sans Label), un
 -- bouton du code aux mêmes noms (attribut CodeFallback). Taille fixe en pixels (≥ 44 px de haut sur téléphone).
 --
+-- L-835 (Clément, 12/12 ; Features.OffersUnderDisplay / OffersUnderDisplayDev) : allumé, plus de billboard sous le panneau
+-- du tapis (aucun BB_TreadmillTier créé) : la même offre est montrée par le HUD, dans la colonne de droite sous
+-- DisplayedButton (HudMenuController, bouton SpeedBoostButton, textes et achat par HudOffer / BuyOffer ci-dessous).
+-- Coupé : le billboard, comme avant.
+--
 -- API :
 --   TreadmillTierButtonController.OfferKey(attribute) -> string?   clé du gamepass proposé, `attribute(nom)` lisant les
 --                                                                    attributs du Player (bancs)
+--   TreadmillTierButtonController.OffersUnderDisplay() -> boolean  interrupteur L-835
+--   TreadmillTierButtonController.TierEnabled() -> boolean         bouton du palier suivant allumé (échelle Speed comprise)
+--   TreadmillTierButtonController.HudOffer() -> { Key, Label, Price }?   offre à montrer sous Display (tapis, palier connu,
+--                                                                    achats ouverts), nil sinon
+--   TreadmillTierButtonController.BuyOffer(key)                    ouvre l'achat si l'offre est encore celle de `key`
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -82,6 +92,15 @@ local function switchOn(): boolean
 	return Features.TreadmillTierButton == true or (Features.TreadmillTierButtonDev == true and ProductIds.IsDev == true)
 end
 
+function TreadmillTierButtonController.OffersUnderDisplay(): boolean
+	return Features.OffersUnderDisplay == true or (Features.OffersUnderDisplayDev == true and ProductIds.IsDev == true)
+end
+
+function TreadmillTierButtonController.TierEnabled(): boolean
+	local tiers = Monetization.TrainingTiers
+	return switchOn() and tiers ~= nil and tiers.Enabled == true
+end
+
 function TreadmillTierButtonController.OfferKey(attribute: (name: string) -> any): string?
 	local tiers = Monetization.TrainingTiers
 	if not switchOn() or tiers == nil or tiers.Enabled ~= true then
@@ -132,6 +151,28 @@ local function tiersApi(): TiersApi?
 	end
 	local ok, api = pcall(shopApi.TiersApi)
 	return if ok and type(api) == "table" then api :: any else nil
+end
+
+local function priceText(pass: any, api: TiersApi): string
+	local price = api.price(pass.Id)
+	return if price then tostring(math.floor(price)) elseif Monetization.PriceStrict then TEXT.Buy else tostring(pass.Price)
+end
+
+function TreadmillTierButtonController.HudOffer(): { Key: string, Label: string, Price: string }?
+	local key = TreadmillTierButtonController.OfferKey(readAttribute)
+	local api = if key then tiersApi() else nil
+	if key == nil or api == nil or api.unavailable() ~= nil then
+		return nil
+	end
+	local pass = Monetization.PassByKey[key]
+	return { Key = key, Label = string.format(TEXT.Label, math.floor(pass.Multiplier or 1)), Price = priceText(pass, api) }
+end
+
+function TreadmillTierButtonController.BuyOffer(key: string)
+	local api = tiersApi()
+	if api and api.unavailable() == nil and TreadmillTierButtonController.OfferKey(readAttribute) == key then
+		api.buy(key) -- même chemin que la vue des paliers de la boutique Robux (PromptGamePassPurchase)
+	end
 end
 
 -- Point du bouton : (adornee, décalage en studs, monde) sous Board, sinon au-dessus du UsePoint du tapis.
@@ -304,6 +345,11 @@ local function hide()
 end
 
 local function refresh()
+	-- L-835 : sous Display (HUD), jamais de billboard.
+	if TreadmillTierButtonController.OffersUnderDisplay() then
+		hide()
+		return
+	end
 	local key = TreadmillTierButtonController.OfferKey(readAttribute)
 	local api = if key then tiersApi() else nil
 	if key == nil or api == nil or api.unavailable() ~= nil then
@@ -320,12 +366,11 @@ local function refresh()
 		return
 	end
 	local pass = Monetization.PassByKey[key]
-	local price = api.price(pass.Id)
-	local priceText = if price then tostring(math.floor(price)) elseif Monetization.PriceStrict then TEXT.Buy else tostring(pass.Price)
+	local priceLabel = priceText(pass, api)
 	local labelText = string.format(TEXT.Label, math.floor(pass.Multiplier or 1))
 	setText(currentButton, "Label", labelText)
 	setText(currentButton, "LabelShadow", labelText)
-	setText(currentButton, "Price.Amount", priceText)
+	setText(currentButton, "Price.Amount", priceLabel)
 	shownKey = key
 	if current.Adornee ~= adornee then
 		current.Adornee = adornee
