@@ -308,7 +308,9 @@ local AdminAbuse = {
 	-- Point 7 de L-791 : un événement live de Config/LiveEvents qui porte un thème (même décor, même contrôleur), Id de
 	-- l'événement → Id du thème. V0 : aucun (ITEM RAIN sans thème tant que Clément n'en a pas choisi un) ; exemple :
 	-- ItemRain = "Cloverfall". Un thème d'admin abuse en cours passe devant.
-	LiveEventThemes = {} :: { [string]: string },
+	-- Cantin 14/12 : l'événement LUCK ×3 (LuckRush) prend le décor CLOVERFALL de Clément (décor seul : son ×3 reste celui
+	-- de Config/LiveEvents, les boosts du thème ne sont pas lancés). Montré seulement thèmes allumés (AdminAbuseThemes).
+	LiveEventThemes = { LuckRush = "Cloverfall" } :: { [string]: string },
 	ReadTheme = readTheme,
 	-- Écran facultatif de Clément (Contract/UI) : Title, Boost, Timer, Effect (un boost), List.Template (RowBoost,
 	-- RowTimer : un rang par boost quand il y en a plusieurs ; absent, le code dessine son repli au même endroit).

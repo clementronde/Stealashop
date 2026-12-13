@@ -391,7 +391,14 @@ local function stepPlayer(player: Player, now: number)
 			Net.Server.BubbleGone:Fire(player, bubble.id, "Expired")
 		end
 	end
-	if now >= current.nextSpawnAt then
+	if
+		liveOn("BubbleNoneDuringBoost")
+		and (TrainingService.BubbleMultiplier(player) > 1 or current.waiting ~= 0 or owedOf(player) ~= nil)
+	then
+		-- Cantin 14/12 : jamais deux bulles à la fois : aucune pendant le bonus d'une bulle (gratuite ou payée) ni quand un
+		-- boost payé attend ; la suivante vient un intervalle après la fin du bonus.
+		current.nextSpawnAt = now + interval()
+	elseif now >= current.nextSpawnAt then
 		if #current.bubbles < Bubbles.MaxAtOnce then
 			spawnBubble(player, current, now)
 		end

@@ -2945,6 +2945,13 @@ local Features = {
 	RewardIncomeNoTemp = false,
 	-- Décision n° 4 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	RewardIncomeNoTempDev = true,
+	-- Cantin 14/12 (« pas censé avoir 2 bulles en même temps, c'est une bulle par écran à chaque fois ») : aucune bulle du tapis
+	-- n'apparaît pendant le bonus d'une bulle, gratuite ou payée, ni quand un boost payé attend d'être appliqué ; la suivante
+	-- vient Bubbles.SpawnMin à SpawnMax s après la fin du bonus (BubbleService.stepPlayer). Lu à chaque passage. Éteint en
+	-- PROD (décision C2) ; false = une bulle peut apparaître pendant un bonus, comme avant.
+	BubbleNoneDuringBoost = false,
+	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	BubbleNoneDuringBoostDev = true,
 }
 
 export type Features = typeof(Features)

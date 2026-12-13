@@ -34,7 +34,8 @@ do
 	check("K1 un seul thème validé : Cloverfall", #cfg.Themes == 1 and def ~= nil)
 	check("K2 Cloverfall : ×2 Luck, 6 min, décor FX_Event_Cloverfall", def ~= nil and #def.Boosts == 1 and def.Boosts[1].Boost == "Luck" and def.Boosts[1].Factor == 2 and def.DefaultMinutes == 6 and def.Fx == "FX_Event_Cloverfall")
 	check("K3 format 3 pour le thème, formats 1 et 2 gardés", cfg.ThemeVersion == 3 and cfg.Version == 2 and table.concat(cfg.Versions, ",") == "1,2")
-	check("K4 ITEM RAIN sans thème (V0)", next(cfg.LiveEventThemes) == nil)
+	-- Cantin 14/12 : LUCK ×3 (LuckRush) prend le décor CLOVERFALL ; ITEM RAIN reste sans thème.
+	check("K4 LuckRush → Cloverfall, ITEM RAIN sans thème", cfg.LiveEventThemes.LuckRush == "Cloverfall" and cfg.LiveEventThemes.ItemRain == nil)
 	check("K5 Config gelée", table.isfrozen(cfg.Themes) and table.isfrozen(cfg.ThemeById.Cloverfall.Boosts))
 end
 
