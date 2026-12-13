@@ -956,6 +956,15 @@ end
 
 -- Meilleure zone parmi les objets du joueur (zone 1 sans objet) : la même règle que RewardService.
 local function bestZone(data: any): number
+	-- Cantin 14/12 (Features.GiftZoneVanWeekly) : la règle des cadeaux (Prize/Grant.giftZone) ici aussi : la plus haute zone
+	-- braquée (BestHeistZone), bornée aux zones ; coupé, profil sans le champ ou HeistZoneReference coupé : comme avant.
+	local okLive, live = pcall(function(): any
+		return (require :: any)(Shared.LiveFeatures)
+	end)
+	local heist = if type(data) == "table" then data.BestHeistZone else nil
+	if okLive and type(live) == "table" and live.On("GiftZoneVanWeekly") and live.On("HeistZoneReference") and type(heist) == "number" and heist == heist then
+		return math.clamp(math.floor(heist), 1, #Zones)
+	end
 	local best = 1
 	local items = if type(data) == "table" then data.Items else nil
 	if type(items) ~= "table" then

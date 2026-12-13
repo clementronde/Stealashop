@@ -377,6 +377,7 @@ local Rewards = {
 	GroupGiftItem = {
 		ItemId = "Z3_RenneDore",
 		RewardText = "GOLDEN REINDEER", -- GiftPage.RewardLabel
+		Thanks = "Thanks for joining the group!", -- Cantin 14/12 : remerciement, juste après « Rare Item: Golden Reindeer »
 		FallbackText = "FREE GIFT: GOLDEN REINDEER", -- repli gris du code (GiftPage absente)
 		FallbackJoinText = "JOIN THE GROUP FOR A GOLDEN REINDEER", -- repli, pas encore membre
 	},

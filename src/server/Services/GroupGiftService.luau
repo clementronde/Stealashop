@@ -382,6 +382,7 @@ local function onClaim(player: Player)
 		end)
 		if given then
 			publishClaimed(player, fresh)
+			notify(player, Rewards.GroupGiftItem.Thanks, "Success") -- Cantin 14/12 : phrase de remerciement en plus
 			print(`[GroupGiftService] {player.Name} : cadeau du groupe pris, objet {reward.ItemId}`)
 		end
 		return

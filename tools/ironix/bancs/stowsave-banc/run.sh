@@ -62,6 +62,8 @@ for PASS in ${STOWSAVE_PASSES:-on dev off}; do
 	cp -r "$SRC" "$COPY"
 	F="$COPY/shared/Config/Features.luau"
 	perl -pi -e 's/^(\t)Index = (true|false),/${1}Index = true,/' "$F"
+	# carrynotlost (14/12) : banc de StowSaveNow, CarryNeverLost coupé dans toutes les passes (rangement au-delà du plafond : banc carrynotlost).
+	perl -pi -e 's/^(\t)(CarryNeverLost|CarryNeverLostDev) = (true|false),/${1}${2} = false,/' "$F"
 	case "$PASS" in
 		on) perl -pi -e 's/^(\t)StowSaveNow = (true|false),/${1}StowSaveNow = true,/' "$F" ;;
 		off) perl -pi -e 's/^(\t)(StowSaveNow|StowSaveNowDev) = (true|false),/${1}${2} = false,/' "$F" ;;

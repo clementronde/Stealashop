@@ -3040,6 +3040,13 @@ local Features = {
 	UnboxCinemaV2 = false,
 	-- L-843 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	UnboxCinemaV2Dev = true,
+	-- Cantin 14/12 (« oui pour règle cadeau ») : le colis du fourgon blindé et celui du classement de la semaine prennent la
+	-- zone de la règle des cadeaux (la plus haute zone braquée, BestHeistZone ; HeistZoneReference allumé) au lieu de la
+	-- meilleure zone des objets possédés (ArmoredVanService.bestZone, WeeklyLeaderboardService.bestZone). Lu à chaque don.
+	-- Éteint en PROD (décision C2) ; false = meilleure zone des objets, comme avant.
+	GiftZoneVanWeekly = false,
+	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GiftZoneVanWeeklyDev = true,
 }
 
 export type Features = typeof(Features)
