@@ -214,7 +214,7 @@ local function send()
 			setStatus(Feedback.Messages.PickKind)
 			return
 		end
-		wire = Feedback.Wrap(kind, clean)
+		wire = Feedback.Wrap(kind :: string, clean)
 	end
 	waiting = true
 	if sendButton then
@@ -233,7 +233,8 @@ local function bindScreen(screen: ScreenGui)
 	local close = first(screen, "CloseButton", "GuiButton") :: GuiButton?
 	if kindOn then
 		kindButtons = {}
-		for key, name in { bug = "BugButton", idea = "IdeaButton" } do
+		for _, pair in { { "bug", "BugButton" }, { "idea", "IdeaButton" } } do
+			local key, name = pair[1], pair[2]
 			local item = first(screen, name, "GuiButton") :: GuiButton?
 			if item then
 				kindButtons[key] = item
