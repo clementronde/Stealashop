@@ -3,12 +3,24 @@
 -- communauté pour obtenir un cadeau »). À lancer en Edit par l'exécutant Studio, dans le LAB (ou le DEV), jamais le TEST.
 -- NON LANCÉ à l'écriture de ce fichier.
 --
+-- v5 (13/12, critique ChatGPT retenue) : le GROUPE est l'action principale : GroupCard grande (180 × 196, icône de 64, titre 14,
+-- JoinButton 164 × 47) à gauche des deux autres ; LikeCard et FavoriteCard deviennent des invitations discrètes (130 × 94 chacune,
+-- empilées à droite, icône de 30, titre à côté, bouton de 114 × 47). ClaimButton large (316 × 47) sous les trois cartes, ClaimHint à
+-- gauche. Tous les boutons font 47 (≥ 44 px réels sur 667 × 317). En état B (membre) seul le groupe affiche JOINED! + coche ;
+-- like et favori restent des invitations (le groupe seul débloque CLAIM). Golden Graphics Card gardée. Les noms ne changent pas.
+-- v4 (13/12, UI-015) : le gain n'est plus « ×2 LUCK · 30 MIN » mais un GROS OBJET, la Golden Graphics Card (Z3_CarteGraphiqueEnOr,
+-- Rare, zone 3 ; le Diamond Chest avait été jugé trop fort par Clément) avec son nom (RewardLabel) et sa rareté (RarityLabel,
+-- « RARE » en Montserrat Heavy, couleur de la rareté) ; TROIS cartes : LikeCard, GroupCard et FavoriteCard (nouvelle, « FAVORITE
+-- THE GAME », étoile, bouton FAVORITE, FAVORITED!). Le GROUPE SEUL débloque le cadeau (DisabledShade ne suit que le groupe) ;
+-- like et favori restent des invitations (L-782, L-845). Géométrie = maquette Figma v4 (page téléphone 482,8 × 251,2 en v4, 271,6 en v5, ×2,5 ici).
+--
 -- Ajoute à UI_Rewards un 3e onglet « Free Gift » (GiftTab) et sa page (GiftPage). Maquette Figma « Steal a Shop — UI », page
 -- Actuel, section « UI-013 » (téléphone puis PC, états A « pas dans le groupe » et B « dans le groupe »). Rien d'autre ne
 -- change dans UI_Rewards : DailyPage, PlaytimePage, leurs onglets, l'en-tête et la croix restent tels quels.
 --
 -- Boutons : seulement des clones de boutons validés du HUD (UI_HUD.LeftRail) : ClaimButton = clone du vert (RobuxShopButton,
--- texte « CLAIM », icône du cadeau), JoinButton et LikeButton = clones du bleu (IndexButton, textes « JOIN » et « LIKE »). Aucun bouton inventé.
+-- texte « CLAIM », icône du cadeau), JoinButton, LikeButton et FavoriteButton = clones du bleu (IndexButton, textes « JOIN »,
+-- « LIKE » et « FAVORITE », sans icône). Aucun bouton inventé.
 -- Seuls le texte (Label et LabelShadow) et l'image de Icon changent.
 --
 -- Deux phases rejouables, par la constante STYLED :
@@ -22,16 +34,20 @@
 --     cadeau attend) ; GiftTab.TabLabel « Free Gift »
 --   UI_Rewards.Root.Window.GiftPage (Frame, caché par défaut ; le code l'affiche avec son onglet)
 --     GiftTitle (TextLabel « FREE GIFT ») ; GiftIcon (ImageLabel) ; RewardLabel (TextLabel : le gain, écrit par le code) ;
---     RewardNote (TextLabel « ONE TIME ONLY »)
---     LikeCard (Frame, étape 1, obligatoire) : Title, Hint, LikeIcon,
---       LikeButton (clone du bleu ; au toucher le code note « a touché LIKE », côté serveur, une seule fois),
---       LikedLabel (« LIKED! », caché), Check (coche verte, cachée). Un like ne se vérifie pas : seul le toucher est noté.
+--     RarityLabel (TextLabel, NOUVEAU v4 : « RARE », Montserrat Heavy = GothamBlack ; le code écrit le nom de la rareté et sa couleur
+--       depuis Config/Rarities) ; RewardNote (TextLabel « ONE TIME ONLY »)
+--     LikeCard (Frame, invitation) : Title, LikeIcon, LikeButton (clone du bleu ; au toucher le code note « a touché LIKE »,
+--       côté client ou serveur, une seule fois), LikedLabel (« LIKED! », caché), Check (coche verte, cachée).
+--       Un like ne se vérifie pas : seul le toucher est noté. Pas de Hint en v4 (la ligne tient dans la carte étroite).
 --     GroupCard (Frame, étape 2) : Title, GroupName (TextLabel, nom du groupe écrit par le code), GroupIcon,
 --       JoinButton (clone du bleu ; ouvre l'invitation de Roblox pour le groupe), JoinedLabel (« JOINED! », caché),
 --       Check (coche verte, cachée)
---     ClaimHint (TextLabel : « DO THE 2 STEPS TO CLAIM! » / « READY TO CLAIM! » / « CLAIMED! »)
---     ClaimButton (clone du vert) ; ClaimButton.DisabledShade (Frame noir 55 %, visible = bouton grisé : tant que les DEUX
---       étapes ne sont pas cochées)
+--     FavoriteCard (Frame, NOUVEAU v4, invitation) : Title « FAVORITE THE GAME », FavoriteIcon (ImageLabel : étoile, image à poser),
+--       FavoriteButton (clone du bleu, « FAVORITE » ; ouvre l'invitation de Roblox à mettre le jeu en favori),
+--       FavoritedLabel (« FAVORITED! », caché), Check (coche verte, cachée)
+--     ClaimHint (TextLabel : « JOIN THE GROUP TO CLAIM! » / « READY! TAP CLAIM. » / « CLAIMED! »)
+--     ClaimButton (clone du vert) ; ClaimButton.DisabledShade (Frame noir 55 %, visible = bouton grisé : tant que le joueur
+--       n'est pas MEMBRE DU GROUPE ; like et favori ne comptent pas)
 --     ClaimedPill (Frame « CLAIMED », caché ; remplace ClaimButton quand le cadeau est pris)
 --
 -- DRY_RUN = true : rien n'est écrit, le script dit ce qu'il ferait. Aucun script laissé dans l'UI.
@@ -106,7 +122,7 @@ if oldPage then
 end
 
 -- Aides ------------------------------------------------------------------------------------------------------------
-local PAGE_W, PAGE_H = 1207, 628 -- la page de la maquette PC ; tout est posé en Scale de cette page
+local PAGE_W, PAGE_H = 1207, 679 -- v5 : page 482,8 × 271,6 (fenêtre 483 × 316, voir ui015_rewards_polish) ; la page de la maquette PC ; tout est posé en Scale de cette page
 local function make(className, name, parent, props)
 	local inst = Instance.new(className)
 	inst.Name = name
@@ -185,7 +201,7 @@ local function text(name, parent, chars, x, y, w, h, o, parentW, parentH)
 	return t
 end
 
-local function image(name, parent, x, y, w, h, img, parentW, parentH)
+local function image(name, parent, x, y, w, h, img, parentW, parentH, aspect)
 	local p, s = place(x, y, w, h, parentW, parentH)
 	local i = make("ImageLabel", name, parent, {
 		Position = p,
@@ -196,33 +212,45 @@ local function image(name, parent, x, y, w, h, img, parentW, parentH)
 		ScaleType = Enum.ScaleType.Fit,
 		ZIndex = 5,
 	})
-	make("UIAspectRatioConstraint", "UIAspectRatioConstraint", i, { AspectRatio = 1 })
+	make("UIAspectRatioConstraint", "UIAspectRatioConstraint", i, { AspectRatio = aspect or 1 })
 	return i
 end
 
--- Clone d'un bouton validé : seul le texte de Label et LabelShadow, et l'image de Icon, changent.
-local function cloneButton(src, name, parent, chars, iconDecal, x, y, w, h)
+-- Clone d'un bouton validé : seul le texte de Label et LabelShadow, et l'image de Icon, changent (v4 : Icon cachée quand
+-- iconDecal est nil, étiquette centrée ; le rapport 3,22 du HUD est retiré car la taille vient de la carte ; hauteur mini 44 px).
+local function cloneButton(src, name, parent, chars, iconDecal, x, y, w, h, parentW, parentH)
 	local b = src:Clone()
 	b.Name = name
 	for _, d in b:GetDescendants() do
 		if (d.Name == "Label" or d.Name == "LabelShadow") and d:IsA("TextLabel") then
 			d.Text = chars
+			if not iconDecal then
+				d.Position = UDim2.new(0.5, 0, d.Position.Y.Scale, d.Position.Y.Offset)
+			end
 		end
 	end
 	local icon = b:FindFirstChild("Icon", true)
 	if icon and icon:IsA("ImageLabel") then
-		icon.Image = decalImage(iconDecal)
+		if iconDecal then
+			icon.Image = decalImage(iconDecal)
+		else
+			icon.Visible = false
+		end
 	end
 	local sun = b:FindFirstChild("Sunburst", true)
 	if sun then
 		sun.Visible = false -- pas de soleil sur un bouton d'action pas encore prêt ; le code le montre quand CLAIM est prêt
 	end
-	local p, s = place(x, y, w, h)
+	local ratio = b:FindFirstChildOfClass("UIAspectRatioConstraint")
+	if ratio then
+		ratio:Destroy()
+	end
+	local p, s = place(x, y, w, h, parentW, parentH)
 	b.Position = p
 	b.Size = s
 	b.AnchorPoint = Vector2.new(0, 0)
 	b.Visible = true
-	make("UISizeConstraint", "MinHeight", b, { MinSize = Vector2.new(142, 44) })
+	make("UISizeConstraint", "MinHeight", b, { MinSize = Vector2.new(0, 44) }) -- v5 : boutons de 47 en maquette
 	b.Parent = parent
 	return b
 end
@@ -258,72 +286,73 @@ local page = make("Frame", "GiftPage", window, {
 	ZIndex = playtimePage.ZIndex,
 })
 
-local sunrise = ColorSequence.new(Color3.fromRGB(255, 241, 118), Color3.fromRGB(255, 154, 26))
-text("GiftTitle", page, "FREE GIFT", 30, 6, 360, 84, { title = true, max = 72, stroke = 0.09, strokeColor = Color3.fromRGB(27, 27, 36), top = sunrise.Keypoints[1].Value, bottom = sunrise.Keypoints[2].Value })
-image("GiftIcon", page, 80, 100, 260, 260, decalImage("UI_Icon_Gift"))
-text("RewardLabel", page, "BEST ZONE CRATE", 20, 372, 380, 44, { max = 34, stroke = 0.12 })
-text("RewardNote", page, "ONE TIME ONLY", 20, 420, 380, 36, { max = 28, stroke = 0.12, color = Color3.fromRGB(255, 217, 28) })
+-- Les cotes ci-dessous sont celles de la maquette Figma v5 (page téléphone 482,8 × 271,6) ; K les ramène à la page de 1207 × 628.
+local K = 2.5
 
--- Cartes (370 × 420 dans la page ; leurs enfants sont posés en Scale de la carte)
-local CW, CH = 370, 420
-local function card(name, x, topColor, bottomColor)
-	local c = box(name, page, x, 40, CW, CH, topColor)
+local sunrise = ColorSequence.new(Color3.fromRGB(255, 241, 118), Color3.fromRGB(255, 154, 26))
+local RARE_COLOR = Color3.fromHex("#2F9BFF") -- Config/Rarities, « Rare » ; le code lit la couleur de la rareté de l'objet donné
+text("GiftTitle", page, "FREE GIFT", 4 * K, 2.4 * K, 144 * K, 33.6 * K, { title = true, max = 72, stroke = 0.09, strokeColor = Color3.fromRGB(27, 27, 36), top = sunrise.Keypoints[1].Value, bottom = sunrise.Keypoints[2].Value })
+-- Le gros objet : image sans contour (icône ICON_Z3_CarteGraphiqueEnOr) ; en jeu le code peut y montrer le vrai modèle qui tourne (ViewportFrame).
+image("GiftIcon", page, 13 * K, 36 * K, 126 * K, 87 * K, decalImage("ICON_Z3_CarteGraphiqueEnOr"), nil, nil, 126 / 87)
+text("RewardLabel", page, "GOLDEN GRAPHICS CARD", 2 * K, 124 * K, 148 * K, 30 * K, { max = 30, stroke = 0.12 })
+text("RarityLabel", page, "RARE", 2 * K, 156 * K, 148 * K, 18 * K, { max = 36, stroke = 0.12, color = RARE_COLOR })
+text("RewardNote", page, "ONE TIME ONLY", 2 * K, 178 * K, 148 * K, 14.4 * K, { max = 28, stroke = 0.12, color = Color3.fromRGB(255, 217, 28) })
+
+-- Cartes (v5). Chaque carte a ses cotes de maquette (cw × ch) ; ses enfants sont posés en Scale de la carte.
+local function card(name, xPhone, yPhone, cw, ch, topColor, bottomColor)
+	local c = box(name, page, xPhone * K, yPhone * K, cw * K, ch * K, topColor)
 	c.ZIndex = 2
 	style(c, { corner = 0.02, top = topColor, bottom = bottomColor, stroke = 0.014 })
 	return c
 end
-local like = card("LikeCard", 410, Color3.fromRGB(77, 163, 255), Color3.fromRGB(26, 68, 194))
-local group = card("GroupCard", 797, Color3.fromRGB(213, 139, 242), Color3.fromRGB(116, 36, 176))
-
-text("Title", like, "LIKE THE GAME", 10, 140, 350, 48, { max = 32, stroke = 0.11, z = 6 }, CW, CH)
-text("Hint", like, "HIT THE THUMBS-UP ON THE GAME PAGE", 20, 200, 330, 80, { max = 28, stroke = 0.1, z = 6 }, CW, CH)
-image("LikeIcon", like, 130, 20, 110, 110, "", CW, CH) -- pouce levé : image à poser (pas de Decal au dépôt), voir la maquette
--- Étape 1 obligatoire (Clément, 12/12 : « Pas optionnal de like ») : LikeButton (clone du bleu validé) puis LIKED! + coche.
-local likeButton = cloneButton(blueSrc, "LikeButton", like, "LIKE", "UI_Icon_Invite", 25, 290, 330, 102)
-do
-	local p, s = place(25, 290, 330, 102, CW, CH)
-	likeButton.Position = p
-	likeButton.Size = s
-	likeButton.ZIndex = 6
-	-- pas de Decal de pouce au dépôt : l'icône du clone est celle de LikeIcon (même image à poser), sinon vide
-	local icon = likeButton:FindFirstChild("Icon", true)
-	if icon and icon:IsA("ImageLabel") then
-		icon.Image = ""
-	end
+local function cardCheck(c, cw, ch)
+	local chk = box("Check", c, (cw - 24) * K, -9 * K, 32 * K, 32 * K, Color3.fromRGB(72, 255, 20), cw * K, ch * K)
+	chk.ZIndex = 8
+	chk.Visible = false
+	style(chk, { corner = 0.5, stroke = 0.06 })
+	text("CheckMark", chk, "✓", 0, 0, 32 * K, 32 * K, { max = 60, stroke = 0.1, z = 9 }, 32 * K, 32 * K)
 end
-local liked = text("LikedLabel", like, "LIKED!", 15, 290, 340, 80, { title = true, max = 64, stroke = 0.1, top = Color3.fromRGB(184, 255, 106), bottom = Color3.fromRGB(43, 224, 0), z = 6 }, CW, CH)
-liked.Visible = false
-local likeCheck = box("Check", like, 305, -22, 80, 80, Color3.fromRGB(72, 255, 20), CW, CH)
-likeCheck.ZIndex = 8
-likeCheck.Visible = false
-style(likeCheck, { corner = 0.5, stroke = 0.06 })
-text("CheckMark", likeCheck, "✓", 0, 0, 80, 80, { max = 60, stroke = 0.1, z = 9 }, 80, 80)
-
-text("Title", group, "JOIN THE GROUP", 10, 140, 350, 48, { max = 32, stroke = 0.11, z = 6 }, CW, CH)
-text("GroupName", group, "ROUNDSTONE STUDIO", 20, 200, 330, 70, { max = 28, stroke = 0.1, z = 6 }, CW, CH)
-image("GroupIcon", group, 130, 20, 110, 110, decalImage("UI_Icon_Invite"), CW, CH)
-local joinButton = cloneButton(blueSrc, "JoinButton", group, "JOIN", "UI_Icon_Invite", 25, 290, 330, 102)
-joinButton.Parent = group
--- le clone a été posé en Scale de la PAGE ; on le recale en Scale de la carte
-do
-	local p, s = place(25, 290, 330, 102, CW, CH)
-	joinButton.Position = p
-	joinButton.Size = s
+local function cardStatus(c, name, chars, x, y, w, h, cw, ch)
+	local t = text(name, c, chars, x * K, y * K, w * K, h * K, { title = true, max = 64, stroke = 0.1, top = Color3.fromRGB(184, 255, 106), bottom = Color3.fromRGB(43, 224, 0), z = 6 }, cw * K, ch * K)
+	t.Visible = false
 end
-joinButton.ZIndex = 6
-local joined = text("JoinedLabel", group, "JOINED!", 15, 290, 340, 80, { title = true, max = 64, stroke = 0.1, top = Color3.fromRGB(184, 255, 106), bottom = Color3.fromRGB(43, 224, 0), z = 6 }, CW, CH)
-joined.Visible = false
-local check = box("Check", group, 305, -22, 80, 80, Color3.fromRGB(72, 255, 20), CW, CH)
-check.ZIndex = 8
-check.Visible = false
-style(check, { corner = 0.5, stroke = 0.06 })
-text("CheckMark", check, "✓", 0, 0, 80, 80, { max = 60, stroke = 0.1, z = 9 }, 80, 80)
+-- v6 : JOIN (le groupe, seule étape qui débloque) est le VERT validé (RobuxShopButton) ; LIKE et FAVORITE restent le bleu validé (IndexButton).
+local function cardButton(c, name, chars, x, y, w, cw, ch, src)
+	local b = cloneButton(src or blueSrc, name, c, chars, nil, x * K, y * K, w * K, 47 * K, cw * K, ch * K)
+	b.ZIndex = 6
+	return b
+end
+
+-- Étape 2, la seule qui débloque le cadeau, ACTION PRINCIPALE : JOIN (membre du groupe), carte 180 × 196
+local group = card("GroupCard", 158, 16, 180, 196, Color3.fromRGB(213, 139, 242), Color3.fromRGB(116, 36, 176))
+text("Title", group, "JOIN THE GROUP", 4 * K, 78 * K, 172 * K, 20 * K, { max = 40, stroke = 0.11, z = 6 }, 180 * K, 196 * K)
+text("GroupName", group, "ROUNDSTONE STUDIO", 4 * K, 100 * K, 172 * K, 16 * K, { max = 30, stroke = 0.1, z = 6 }, 180 * K, 196 * K)
+image("GroupIcon", group, 58 * K, 8 * K, 64 * K, 64 * K, decalImage("UI_Icon_Invite"), 180 * K, 196 * K)
+cardButton(group, "JoinButton", "JOIN", 8, 141, 164, 180, 196, greenSrc)
+cardStatus(group, "JoinedLabel", "JOINED!", 8, 152, 164, 24, 180, 196)
+cardCheck(group, 180, 196)
+
+-- Invitation facultative 1 : LIKE (un like ne se vérifie pas), carte discrète 130 × 94
+local like = card("LikeCard", 346, 16, 130, 94, Color3.fromRGB(77, 163, 255), Color3.fromRGB(26, 68, 194))
+text("Title", like, "LIKE THE GAME", 40 * K, 7 * K, 84 * K, 30 * K, { max = 28, stroke = 0.11, z = 6 }, 130 * K, 94 * K)
+image("LikeIcon", like, 8 * K, 7 * K, 30 * K, 30 * K, "", 130 * K, 94 * K) -- pouce levé : image à poser (pas de Decal au dépôt), voir la maquette
+cardButton(like, "LikeButton", "LIKE", 8, 40, 114, 130, 94)
+cardStatus(like, "LikedLabel", "LIKED!", 8, 46, 114, 30, 130, 94)
+cardCheck(like, 130, 94)
+
+-- Invitation facultative 2 : FAVORITE THE GAME (L-845 dit si Roblox permet de vérifier ou de récompenser un favori), 130 × 94
+local favorite = card("FavoriteCard", 346, 116, 130, 94, Color3.fromRGB(255, 182, 46), Color3.fromRGB(224, 101, 10))
+text("Title", favorite, "FAVORITE THE GAME", 40 * K, 7 * K, 84 * K, 30 * K, { max = 28, stroke = 0.11, z = 6 }, 130 * K, 94 * K)
+image("FavoriteIcon", favorite, 8 * K, 7 * K, 30 * K, 30 * K, "", 130 * K, 94 * K) -- étoile : image à poser (pas de Decal au dépôt), voir la maquette
+cardButton(favorite, "FavoriteButton", "FAVORITE", 8, 40, 114, 130, 94)
+cardStatus(favorite, "FavoritedLabel", "FAVORITED!", 8, 46, 114, 30, 130, 94)
+cardCheck(favorite, 130, 94)
 
 -- Pas de pastilles « 1 » et « 2 » (Clément, 12/12 : « revoit les numéros ») : l'ordre se lit de gauche à droite.
 
 -- Pied : indice, bouton CLAIM (clone du vert) et pastille CLAIMED
-text("ClaimHint", page, "DO THE 2 STEPS TO CLAIM!", 20, 500, 380, 80, { max = 30, stroke = 0.11, color = Color3.fromRGB(255, 217, 28) })
-local claim = cloneButton(greenSrc, "ClaimButton", page, "CLAIM", "UI_Icon_Gift", 640, 490, 360, 112)
+text("ClaimHint", page, "JOIN THE GROUP TO CLAIM!", 2 * K, 226 * K, 148 * K, 32 * K, { max = 30, stroke = 0.11, color = Color3.fromRGB(255, 217, 28) })
+local claim = cloneButton(greenSrc, "ClaimButton", page, "CLAIM", "UI_Icon_Gift", 158 * K, 220 * K, 316 * K, 47 * K)
 claim.ZIndex = 3
 local shade = make("Frame", "DisabledShade", claim, {
 	Size = UDim2.fromScale(1, 1),
@@ -331,15 +360,15 @@ local shade = make("Frame", "DisabledShade", claim, {
 	BackgroundTransparency = 0.45,
 	BorderSizePixel = 0,
 	ZIndex = 30,
-	Visible = true,
+	Visible = true, -- visible tant que le joueur n'est pas membre du groupe (le code l'éteint)
 })
 if STYLED then
 	make("UICorner", "UICorner", shade, { CornerRadius = UDim.new(0.055, 0) })
 end
-local claimed = box("ClaimedPill", page, 640, 490, 360, 112, Color3.fromRGB(110, 114, 124))
+local claimed = box("ClaimedPill", page, 158 * K, 220 * K, 316 * K, 47 * K, Color3.fromRGB(110, 114, 124))
 claimed.Visible = false
 claimed.ZIndex = 3
 style(claimed, { corner = 0.055, stroke = 0.05 })
-text("ClaimedLabel", claimed, "CLAIMED", 0, 0, 360, 112, { max = 40, stroke = 0.1, z = 6 }, 360, 112)
+text("ClaimedLabel", claimed, "CLAIMED", 0, 0, 316 * K, 47 * K, { max = 40, stroke = 0.1, z = 6 }, 316 * K, 47 * K)
 
-print(`[UI-013] GiftTab et GiftPage créés dans {SCREEN} ({if STYLED then "habillés" else "gris"}).`)
+print(`[UI-013] GiftTab et GiftPage créés dans {SCREEN} ({if STYLED then "habillés" else "gris"}) : v5, groupe en action principale, like et favori discrets, Golden Graphics Card.`)

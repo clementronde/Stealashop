@@ -10,16 +10,22 @@
 --      Ajouts FACULTATIFS (à annoncer à Cantin, le code ne les lit pas encore) : BugButton, IdeaButton (choix de la catégorie).
 --      VERSION GRISE (aucun style) ; l'habillage (entête bleu, boutons validés Index/Shop, croix des récompenses) vient après
 --      le oui de Clément, sans changer un nom.
---   2. PLAQUE : sur chaque parcelle (Workspace/Map/Hub/Shops/PLOT_Shop_* et le modèle ReplicatedStorage/Assets/Plots/PLOT_Shop*),
---      PlotDoor.NameSign.LabelGui_Front.OwnerName (le TextLabel « <Pseudo>'s Shop » que PlotService écrit) est CACHÉ
---      (Visible = false : le code continue d'écrire son Text, rien ne casse) et un ImageLabel ShopEmblem (l'icône de la
---      boutique) prend sa place. Le nom, le revenu et la vie des portes restent dans BB_ShopInfo, au-dessus.
---      Retour en arrière : mettre EMBLEM = false puis relancer, ou rendre OwnerName.Visible = true.
+--   2. PLAQUE RETIRÉE (Clément, 13/12 : « Retirer la plaque », ni emblème ni rectangle de couleur) : sur chaque parcelle
+--      (Workspace/Map/Hub/Shops/PLOT_Shop_* et le modèle ReplicatedStorage/Assets/Plots/PLOT_Shop), la plaque
+--      PlotDoor.NameSign et ses 4 liserés PlotDoor.SignBorder_1 à _4 sont CACHÉS, pas détruits : Transparency 1,
+--      CanCollide / CanQuery / CanTouch / CastShadow false, et NameSign.LabelGui_Front.Enabled = false.
+--      Pourquoi cacher : le contrat (Models.luau) exige NameSign > OwnerName (TextLabel), et PlotService.updateSign y écrit
+--      « <Pseudo>'s Shop » ; sans OwnerName il créerait un SurfaceGui « OwnerSign » sur la pièce. Rien d'autre dans src/ ne lit
+--      NameSign. LabelGui_Front désactivé : PlotService ne le rallume jamais (il ne rallume que son propre OwnerSign).
+--      Le bloc PlotDoor.Header (grand mur de la couleur du joueur, attribut Accent, coloré par ShopStageService) et ses
+--      HeaderTrim_T / _B RESTENT : c'est la façade au-dessus de la porte, comme sur la maquette APRÈS de Figma.
+--      Nom, revenu et vie des portes restent dans BB_ShopInfo, au-dessus.
+--      Retour en arrière : PLAQUE_CACHEE = false puis relancer (remet les valeurs d'origine : NameSign opaque et solide, liserés sans collision).
 -- Constantes : DRY_RUN = true : rien n'est écrit. Sauvegarde : ServerStorage/MapBackups/<date>_UI_feedback_plaque.
 
 local DRY_RUN = true
 local BUILD_FEEDBACK = true
-local EMBLEM = true -- true : plaque sans nom + emblème ; false : remet le nom (OwnerName visible), retire l'emblème
+local PLAQUE_CACHEE = true -- true : plaque cachée ; false : plaque remise telle qu'elle était
 
 local DEV_PLACE_ID = 131580149465482
 local LAB_PLACE_ID = 97573431489081
@@ -35,15 +41,25 @@ assert(
 	`ui_feedback_et_plaque : place {game.PlaceId} refusée (seulement le DEV {DEV_PLACE_ID} ou le LAB {LAB_PLACE_ID}).`
 )
 
--- Les plaques : tout NameSign.LabelGui_Front.OwnerName des parcelles (Workspace et modèles d'Assets/Plots).
-local signs = {}
+-- Les plaques : PlotDoor.NameSign (+ ses 4 liserés SignBorder_N) de chaque parcelle (Workspace et modèle d'Assets/Plots).
+local plates = {} -- { door = PlotDoor, plot = nom de la parcelle, sign = NameSign, borders = { SignBorder_N } }
 local function collect(root)
 	if not root then
 		return
 	end
-	for _, d in root:GetDescendants() do
-		if d.Name == "OwnerName" and d:IsA("TextLabel") and d.Parent and d.Parent.Name == "LabelGui_Front" then
-			table.insert(signs, d)
+	for _, d in root:GetChildren() do
+		if string.sub(d.Name, 1, 9) == "PLOT_Shop" then
+			local door = d:FindFirstChild("PlotDoor")
+			local sign = door and door:FindFirstChild("NameSign")
+			if sign and sign:IsA("BasePart") then
+				local borders = {}
+				for _, c in door:GetChildren() do
+					if c:IsA("BasePart") and string.match(c.Name, "^SignBorder_%d+$") then
+						table.insert(borders, c)
+					end
+				end
+				table.insert(plates, { door = door, plot = d.Name, sign = sign, borders = borders })
+			end
 		end
 	end
 end
@@ -52,22 +68,13 @@ collect(hubShops and hubShops:FindFirstChild("Shops"))
 local plots = ReplicatedStorage:FindFirstChild("Assets") and ReplicatedStorage.Assets:FindFirstChild("Plots")
 collect(plots)
 
--- L'icône de la boutique : celle du bouton Shop du HUD (lue, jamais modifiée).
-local emblemImage = nil
-local hud = StarterGui:FindFirstChild("UI_HUD")
-if hud then
-	for _, d in hud:GetDescendants() do
-		if (d.Name == "ShopButton" or d.Name == "WeaponShopButton") and d:FindFirstChild("Icon") and d.Icon:IsA("ImageLabel") then
-			emblemImage = d.Icon.Image
-			break
-		end
-	end
+local borderCount = 0
+for _, plate in plates do
+	borderCount += #plate.borders
 end
-
 print(
 	`[UI-020] {if DRY_RUN then "DRY_RUN, rien n'est écrit" else "écriture"} ; UI_Feedback {if StarterGui:FindFirstChild("UI_Feedback") then "existe (recréé)" else "à créer"} ; `
-		.. `plaques trouvées : {#signs} ; emblème : {if emblemImage and emblemImage ~= "" then emblemImage else "ABSENT (le nom est seulement caché)"} ; `
-		.. `EMBLEM = {EMBLEM}`
+		.. `plaques trouvées : {#plates} (+ {borderCount} liserés) ; PLAQUE_CACHEE = {PLAQUE_CACHEE}`
 )
 if DRY_RUN then
 	return
@@ -89,11 +96,14 @@ local oldFeedback = StarterGui:FindFirstChild("UI_Feedback")
 if oldFeedback then
 	oldFeedback:Clone().Parent = backup
 end
-for i, label in signs do
-	local gui = label.Parent
-	local copy = gui:Clone()
-	copy.Name = `{i}_{gui.Parent.Parent.Parent.Name}_LabelGui_Front`
-	copy.Parent = backup
+for _, plate in plates do
+	local sub = Instance.new("Folder")
+	sub.Name = plate.plot
+	sub.Parent = backup
+	plate.sign:Clone().Parent = sub
+	for _, border in plate.borders do
+		border:Clone().Parent = sub
+	end
 end
 
 -- 1. UI_Feedback (gris) -------------------------------------------------------------------------------------------------
@@ -216,28 +226,25 @@ if BUILD_FEEDBACK then
 end
 
 -- 2. Plaque -------------------------------------------------------------------------------------------------------------
-for _, label in signs do
-	local gui = label.Parent
-	local old = gui:FindFirstChild("ShopEmblem")
-	if old then
-		old:Destroy()
+local function setHidden(part, hidden, visible)
+	-- visible : valeurs d'origine { CanCollide = bool, CanQuery = bool, CanTouch = bool }
+	part.Transparency = if hidden then 1 else 0
+	part.CanCollide = if hidden then false else visible.CanCollide
+	part.CanQuery = if hidden then false else visible.CanQuery
+	part.CanTouch = if hidden then false else visible.CanTouch
+	part.CastShadow = not hidden
+end
+local SIGN_ORIGIN = { CanCollide = true, CanQuery = true, CanTouch = true } -- NameSign d'origine
+local BORDER_ORIGIN = { CanCollide = false, CanQuery = false, CanTouch = false } -- SignBorder_N d'origine
+for _, plate in plates do
+	setHidden(plate.sign, PLAQUE_CACHEE, SIGN_ORIGIN)
+	local gui = plate.sign:FindFirstChild("LabelGui_Front")
+	if gui and gui:IsA("SurfaceGui") then
+		gui.Enabled = not PLAQUE_CACHEE -- OwnerName reste en place : PlotService y écrit toujours son texte
 	end
-	if EMBLEM then
-		label.Visible = false
-		if emblemImage and emblemImage ~= "" then
-			local img = make("ImageLabel", "ShopEmblem", gui, {
-				BackgroundTransparency = 1,
-				Image = emblemImage,
-				ScaleType = Enum.ScaleType.Fit,
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromScale(0.5, 0.5),
-				Size = UDim2.fromScale(0.6, 0.8),
-			})
-			img.ZIndex = label.ZIndex
-		end
-	else
-		label.Visible = true
+	for _, border in plate.borders do
+		setHidden(border, PLAQUE_CACHEE, BORDER_ORIGIN)
 	end
 end
 
-print(`[UI-020] fait : UI_Feedback {if BUILD_FEEDBACK then "posé (gris)" else "non touché"} ; {#signs} plaque(s) {if EMBLEM then "sans nom" else "avec nom"}. Sauvegarde : {folderName}`)
+print(`[UI-020] fait : UI_Feedback {if BUILD_FEEDBACK then "posé (gris)" else "non touché"} ; {#plates} plaque(s) {if PLAQUE_CACHEE then "cachée(s)" else "remise(s)"}. Sauvegarde : {folderName}`)

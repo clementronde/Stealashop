@@ -5,7 +5,7 @@
 -- À lancer en Edit par l'exécutant Studio, dans le LAB (ou le DEV), jamais le TEST. NON LANCÉ à l'écriture de ce fichier.
 -- Maquette Figma « Steal a Shop — UI », page Actuel, section « UI-015 » (téléphone, PC, détails).
 --
--- Ce que fait le script (UI_Rewards seulement ; DailyPage, DailyTab, l'en-tête, la croix et les noms du contrat ne changent pas) :
+-- Ce que fait le script (UI_Rewards seulement ; DailyPage (sauf la taille de DailyClaimButton, bloc v6), DailyTab, l'en-tête, la croix et les noms du contrat ne changent pas) :
 --   1. PlaytimePage : remet en page List (rapport de la maquette), cases Preview_1 à Preview_7 : couleur par type de récompense
 --      (liasse verte, colis de zone orange, boost ×2 turquoise, colis Rare bleu, objet de 1 h doré), icône de la grande case =
 --      l'objet de JACKPOT_ITEM_ID (Decal ICON_<ItemId> de Assets/Icons), textes réduits à 11 px au moins (UITextSizeConstraint),
@@ -22,6 +22,15 @@
 --      barre et point dessinés (Ring, Gloss, Bar, Dot) ; AlertLabel (le « ! » de police) caché. Pulse et UIStroke ne bougent pas.
 --   7. Barre de progression vers la prochaine case (PlaytimePage.Progress : NextLabel, Track, Track.Fill) : créée, CACHÉE tant que
 --      SHOW_PROGRESS = false ; à passer à true quand Cantin l'aura branchée (texte de liaison de UI-015).
+--   8. v4 (13/12) : tous les contours de texte (UIStroke des TextLabel de la fenêtre) en jointure ARRONDIE (LineJoinMode = Round, plus de
+--      pointes) ; barre NEXT GIFT à coins DROITS façon barre de PV (UI-022) : fond bleu nuit, bord sombre fin, remplissage vert lime
+--      plus clair en haut (UIGradient vertical) + reflet (FillGloss) ; objet de 1 h SANS contour, comme en 3D (Icon : aucun UIStroke,
+--      et l'image ICON_<ItemId> sans bord ; en jeu le code peut y poser le vrai modèle en ViewportFrame, L-854).
+--   9. v5 (13/12, critique ChatGPT retenue) : (a) CLAIM des cases ≥ 44 px réels : cases de 86 × 100 (maquette 844 × 390, avant 86 × 86),
+--      bandeau CLAIM de 80 × 47 (avant 74 × 16), « Zone box » sur UNE ligne au-dessus ; la fenêtre passe de 483 × 296 à 483 × 316
+--      (Window.Size.Y 0,9036 → 0,9099 de Root ; Header, onglets et pages suivent ; DailyPage s'étire de 8 % en hauteur, à revoir) ;
+--      (b) NextLabel : « GIFT READY! » (vert) dès qu'une case est prête, à la place de « NEXT GIFT IN m:ss » (le code écrit le
+--      texte : RewardsController.paintRows ; la couleur est celle du texte vert de la page du cadeau, FILL_READY ci-dessous).
 -- Le cadeau (GiftTab, GiftPage) reste fait par ui013_cadeau_groupe.luau : à lancer AVANT celui-ci pour que la pastille de GiftTab
 -- soit aussi redessinée (sinon la relancer après).
 --
@@ -69,11 +78,13 @@ local PALETTE = {
 }
 local KIND_BY_RANK = { "cash", "cash", "zone", "boost", "cash", "rare", "jackpot" }
 
--- Mise en page (la maquette : List 455 × 176, cartes 86 × 86, grande carte 179 × 176)
-local LIST_POS, LIST_SIZE = UDim2.fromScale(0.03, 0.167), UDim2.fromScale(0.94, 0.70)
+-- Mise en page v5 (la maquette : page 483 × 271,6 ; List 455 × 204, cartes 86 × 100, grande carte 179 × 204 ; avant : 251 de haut,
+-- List 176, cartes 86 × 86)
+local LIST_POS, LIST_SIZE = UDim2.fromScale(0.03, 0.1546), UDim2.fromScale(0.94, 0.751)
 local SMALL_X = { 0, 0.2022, 0.4044 }
-local SMALL_Y = { 0, 0.5114 }
-local SMALL_W, SMALL_H = 0.189, 0.4886
+local SMALL_Y = { 0, 0.5098 }
+local SMALL_W, SMALL_H = 0.189, 0.4902
+local FILL_READY = Color3.fromHex("#B8FF6A") -- vert du texte « READY! TAP CLAIM. » de la page du cadeau (à relire dans le LAB)
 local BIG_X, BIG_W = 0.6066, 0.3934
 
 local function place(card, rank)
@@ -89,21 +100,24 @@ local function place(card, rank)
 end
 
 -- Texte : fractions de la carte (x ancré au centre)
+-- v5 (13/12) : case de 100 de haut ; icône de 20, « Zone box » sur une ligne (0,365 à 0,495) au-dessus du bandeau CLAIM de 47 px
+-- (0,50 à 0,97) ; les autres cases gardent deux lignes de gain possibles (0,365 à 0,625) et leur minuteur en bas.
 local LAYOUT_SMALL = {
-	RewardName = { pos = UDim2.fromScale(0.5, 0.03), size = UDim2.fromScale(0.92, 0.15), anchor = Vector2.new(0.5, 0), max = 24 },
-	Icon = { pos = UDim2.fromScale(0.5, 0.185), size = UDim2.fromScale(0.33, 0.33), anchor = Vector2.new(0.5, 0) },
-	RewardDesc = { pos = UDim2.fromScale(0.5, 0.52), size = UDim2.fromScale(0.92, 0.31), anchor = Vector2.new(0.5, 0), max = 22 },
-	Timer = { pos = UDim2.fromScale(0.5, 0.905), size = UDim2.fromScale(0.67, 0.163), anchor = Vector2.new(0.5, 0.5), max = 22 },
+	RewardName = { pos = UDim2.fromScale(0.5, 0.025), size = UDim2.fromScale(0.92, 0.13), anchor = Vector2.new(0.5, 0), max = 24 },
+	Icon = { pos = UDim2.fromScale(0.5, 0.16), size = UDim2.fromScale(0.233, 0.20), anchor = Vector2.new(0.5, 0) },
+	RewardDesc = { pos = UDim2.fromScale(0.5, 0.365), size = UDim2.fromScale(0.92, 0.26), anchor = Vector2.new(0.5, 0), max = 22 },
+	Timer = { pos = UDim2.fromScale(0.5, 0.905), size = UDim2.fromScale(0.67, 0.14), anchor = Vector2.new(0.5, 0.5), max = 22 },
 }
 local LAYOUT_BIG = {
-	RewardName = { pos = UDim2.fromScale(0.5, 0.028), size = UDim2.fromScale(0.92, 0.125), anchor = Vector2.new(0.5, 0), max = 44 },
-	Icon = { pos = UDim2.fromScale(0.5, 0.16), size = UDim2.fromScale(0.514, 0.523), anchor = Vector2.new(0.5, 0) },
-	RewardDesc = { pos = UDim2.fromScale(0.5, 0.716), size = UDim2.fromScale(0.92, 0.18), anchor = Vector2.new(0.5, 0), max = 30 },
-	Timer = { pos = UDim2.fromScale(0.5, 0.936), size = UDim2.fromScale(0.425, 0.097), anchor = Vector2.new(0.5, 0.5), max = 26 },
+	RewardName = { pos = UDim2.fromScale(0.5, 0.025), size = UDim2.fromScale(0.92, 0.108), anchor = Vector2.new(0.5, 0), max = 44 },
+	Icon = { pos = UDim2.fromScale(0.5, 0.196), size = UDim2.fromScale(0.514, 0.451), anchor = Vector2.new(0.5, 0) },
+	RewardDesc = { pos = UDim2.fromScale(0.5, 0.72), size = UDim2.fromScale(0.92, 0.157), anchor = Vector2.new(0.5, 0), max = 30 },
+	Timer = { pos = UDim2.fromScale(0.5, 0.9), size = UDim2.fromScale(0.425, 0.083), anchor = Vector2.new(0.5, 0.5), max = 26 },
 }
 -- bandeau CLAIM (fractions de ClaimButton = toute la case)
-local CLAIM_SMALL = { pos = UDim2.fromScale(0.07, 0.80), size = UDim2.fromScale(0.86, 0.19) }
-local CLAIM_BIG = { pos = UDim2.fromScale(0.165, 0.83), size = UDim2.fromScale(0.67, 0.16) }
+-- v5 : petite case 80 × 47 sur 86 × 100 (47 px de maquette ≈ 44 px réels au plus petit téléphone, 667 × 317)
+local CLAIM_SMALL = { pos = UDim2.fromScale(0.035, 0.50), size = UDim2.fromScale(0.93, 0.47) }
+local CLAIM_BIG = { pos = UDim2.fromScale(0.165, 0.80), size = UDim2.fromScale(0.67, 0.18) }
 
 local assets = ReplicatedStorage:FindFirstChild("Assets")
 local function decalImage(decalName)
@@ -175,6 +189,9 @@ local function layout(inst, spec)
 	inst.Size = spec.size
 	if spec.max then
 		constrainText(inst, spec.max)
+	end
+	if spec.centerY and inst:IsA("TextLabel") then
+		inst.TextYAlignment = Enum.TextYAlignment.Center
 	end
 end
 
@@ -350,19 +367,55 @@ for rank = 1, 7 do
 	end
 end
 
+-- v5 : la fenêtre passe de 483 × 296 à 483 × 316 (Root 571,8 × 327,3 → 347,3). Les fractions de Root.Window, WindowShadow et Tabs, puis
+-- des enfants de Window (Header, CloseButton...) et des pages sont recalculées ; DailyPage s'étire de 8 % (à revoir par Clément).
+do
+	local K_ROOT = 327.3 / 347.3
+	local K_WIN = 296 / 316
+	local function scaleY(inst, k)
+		if inst:IsA("GuiObject") then
+			inst.Position = UDim2.new(inst.Position.X.Scale, inst.Position.X.Offset, inst.Position.Y.Scale * k, inst.Position.Y.Offset)
+			inst.Size = UDim2.new(inst.Size.X.Scale, inst.Size.X.Offset, inst.Size.Y.Scale * k, inst.Size.Y.Offset)
+		end
+	end
+	if not root:GetAttribute("V5Window") then
+		scaleY(tabs, K_ROOT)
+		for _, name in { "Window", "WindowShadow" } do
+			local f = root:FindFirstChild(name)
+			if f then
+				f.Size = UDim2.new(f.Size.X.Scale, f.Size.X.Offset, 316 / 347.3, 0)
+				f.Position = UDim2.new(f.Position.X.Scale, f.Position.X.Offset, (if name == "Window" then 15 else 18) / 347.3, 0)
+			end
+		end
+		for _, child in window:GetChildren() do
+			if child:IsA("GuiObject") then
+				if child.Name == "DailyPage" or child.Name == "PlaytimePage" or child.Name == "GiftPage" then
+					child.Position = UDim2.new(child.Position.X.Scale, child.Position.X.Offset, 44.4 / 316, 0)
+					child.Size = UDim2.new(child.Size.X.Scale, child.Size.X.Offset, 271.6 / 316, 0)
+				elseif child.Name == "Studs" or child.Name == "InnerLine" then
+					-- plein cadre : inchangés
+				else
+					scaleY(child, K_WIN)
+				end
+			end
+		end
+		root:SetAttribute("V5Window", true) -- évite de recalculer deux fois si le script est rejoué
+	end
+end
+
 -- texte du bas et barre de progression -----------------------------------------------------------------------------
 if hint then
 	hint.AnchorPoint = Vector2.new(0.5, 0.5)
-	hint.Position = UDim2.fromScale(0.5, 0.928)
-	hint.Size = UDim2.fromScale(0.94, 0.075)
+	hint.Position = UDim2.fromScale(0.5, 0.961)
+	hint.Size = UDim2.fromScale(0.94, 0.066)
 	constrainText(hint, 28)
 end
 
 clearChild(page, "Progress")
 local progress = make("Frame", "Progress", page, {
 	BackgroundTransparency = 1,
-	Position = UDim2.fromScale(0.03, 0.02),
-	Size = UDim2.fromScale(0.94, 0.14),
+	Position = UDim2.fromScale(0.03, 0.018),
+	Size = UDim2.fromScale(0.94, 0.125),
 	Visible = SHOW_PROGRESS,
 	ZIndex = 8,
 })
@@ -370,10 +423,11 @@ local nextLabel = make("TextLabel", "NextLabel", progress, {
 	BackgroundTransparency = 1,
 	Position = UDim2.fromScale(0, 0),
 	Size = UDim2.fromScale(1, 0.44),
-	Text = "NEXT GIFT IN 4:12", -- écrit par le code
-	TextColor3 = Color3.fromHex("#FFD91C"),
+	Text = "GIFT READY!", -- écrit par le code : « GIFT READY! » (FILL_READY) quand une case est prête, sinon « NEXT GIFT IN m:ss » (#FFD91C)
+	TextColor3 = FILL_READY,
 	TextXAlignment = Enum.TextXAlignment.Left,
 	ZIndex = 9,
+	-- le code remet #FFD91C pour « NEXT GIFT IN »
 })
 if hint then
 	nextLabel.FontFace = hint.FontFace
@@ -383,21 +437,25 @@ if hint then
 	end
 end
 constrainText(nextLabel, 26)
+-- v4 : coins DROITS (façon barre de PV, UI-022), fond bleu nuit un peu transparent, bord sombre fin
 local track = make("Frame", "Track", progress, {
-	BackgroundColor3 = Color3.fromHex("#0D0F17"),
+	BackgroundColor3 = Color3.fromHex("#10152E"),
+	BackgroundTransparency = 0.06,
 	BorderSizePixel = 0,
 	Position = UDim2.fromScale(0, 0.55),
 	Size = UDim2.fromScale(1, 0.4),
 	ZIndex = 9,
 })
-make("UICorner", "Corner", track, { CornerRadius = UDim.new(0.5, 0) })
-make("UIStroke", "Stroke", track, { Color = Color3.new(0, 0, 0), Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+make("UIStroke", "Stroke", track, { Color = Color3.fromHex("#05070F"), Thickness = 1.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, LineJoinMode = Enum.LineJoinMode.Miter })
 -- 7 repères (un par case) : sombres sous le remplissage, ils disparaissent quand le remplissage les a passés
+local MARKER_MINUTES = { 5, 10, 15, 20, 30, 45, 60 } -- minutes de Preview_1 à Preview_7 (à relire dans Config/Rewards.PlaytimeV2 avant de lancer)
 for i = 1, 7 do
 	local last = i == 7
+	-- v6 : repères au PRORATA DU TEMPS (minutes de chaque case / 60), l'étoile de 1 h calée sur le bout de la piste ;
+	-- Fill.Size = fromScale(minutes jouées / 60, 1) (plus de calcul « case par case »).
 	local dot = make("Frame", "Marker_" .. i, track, {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale((i - 0.5) / 7, 0.5),
+		AnchorPoint = if last then Vector2.new(1, 0.5) else Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(MARKER_MINUTES[i] / 60, 0.5),
 		Size = UDim2.fromScale(0, if last then 1.5 else 1.1),
 		BackgroundColor3 = if last then Color3.fromHex("#FFC21A") else Color3.fromHex("#3A4060"),
 		BorderSizePixel = 0,
@@ -410,11 +468,35 @@ end
 local fill = make("Frame", "Fill", track, {
 	BackgroundColor3 = Color3.new(1, 1, 1),
 	BorderSizePixel = 0,
-	Size = UDim2.fromScale(0.414, 1), -- écrit par le code (maquette : 2 cases prises, la 3e prête, 40 % vers la 4e)
+	Size = UDim2.fromScale(15.8 / 60, 1), -- écrit par le code = minutes jouées / 60 (maquette : 15,8 min, soit 26,3 %)
 	ZIndex = 11,
 })
-make("UICorner", "Corner", fill, { CornerRadius = UDim.new(0.5, 0) })
-make("UIGradient", "Gradient", fill, { Color = ColorSequence.new(Color3.fromHex("#9AFF09"), Color3.fromHex("#FFD91C")) })
+-- vert lime, plus clair en haut (même recette que la barre de PV) ; coins droits
+make("UIGradient", "Gradient", fill, {
+	Rotation = 90,
+	Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromHex("#C6FF4F")),
+		ColorSequenceKeypoint.new(0.5, Color3.fromHex("#7DE81A")),
+		ColorSequenceKeypoint.new(1, Color3.fromHex("#55C410")),
+	}),
+})
+make("Frame", "FillGloss", fill, {
+	BackgroundColor3 = Color3.new(1, 1, 1),
+	BackgroundTransparency = 0.78,
+	BorderSizePixel = 0,
+	Size = UDim2.fromScale(1, 0.42),
+	ZIndex = 12,
+})
+
+-- v4 : contours de texte en jointure ARRONDIE dans toute la fenêtre (plus de pointes)
+local rounded = 0
+for _, d in gui:GetDescendants() do
+	if d:IsA("UIStroke") and d.Parent:IsA("TextLabel") then
+		d.LineJoinMode = Enum.LineJoinMode.Round
+		rounded += 1
+	end
+end
+print(`[UI-015] v4 : {rounded} contour(s) de texte passés en jointure arrondie.`)
 
 -- 6 : pastille « ! » dessinée ---------------------------------------------------------------------------------------
 local RED_TOP, RED_BOTTOM = Color3.fromHex("#FF6A5A"), Color3.fromHex("#D8091C")
@@ -478,4 +560,76 @@ for _, tab in tabs:GetChildren() do
 	end
 end
 
-print(`[UI-015] fait : 7 cases mises en page et colorées, Progress {if SHOW_PROGRESS then "visible" else "créé et caché"}, {badges} pastille(s) « ! » redessinée(s). DailyPage non touchée.`)
+-- v6 : cibles de 44 à 50 px ; l'onglet choisi montre un ANNEAU DORÉ (aucun fond blanc) ; croix de 44 px ----------------
+-- `Selected` (déjà basculé par le code) devient l'anneau : pas de nouveau nom. Maquette : fenêtre 483 × 316, onglets 69 × 50.
+-- Hypothèses à relire au premier DRY_RUN : tabs et ses onglets sont en Scale de Root (347,3 de haut en maquette) ; la croix est en
+-- Scale de Window (483 × 316) avec AnchorPoint (0, 0).
+do
+	local GOLD = Color3.fromHex("#FFD91C")
+	local WIN_W, WIN_H = 483, 316
+	local TAB_H, TAB_GAP = 50, 4
+	local tabList = {}
+	for _, t in tabs:GetChildren() do
+		if t:IsA("GuiObject") then
+			table.insert(tabList, t)
+		end
+	end
+	table.sort(tabList, function(a, b)
+		return a.Position.Y.Scale < b.Position.Y.Scale
+	end)
+	local tabsH = #tabList * TAB_H + (#tabList - 1) * TAB_GAP -- 158 px de maquette pour 3 onglets
+	tabs.Size = UDim2.new(tabs.Size.X.Scale, tabs.Size.X.Offset, tabsH / 347.3, 0)
+	for i, t in tabList do
+		t.Position = UDim2.new(t.Position.X.Scale, t.Position.X.Offset, ((i - 1) * (TAB_H + TAB_GAP)) / tabsH, 0)
+		t.Size = UDim2.new(t.Size.X.Scale, t.Size.X.Offset, TAB_H / tabsH, 0)
+		local sel = t:FindFirstChild("Selected")
+		if sel and sel:IsA("GuiObject") then
+			if sel:IsA("ImageLabel") then
+				sel.Image = ""
+				sel.ImageTransparency = 1
+			end
+			sel.BackgroundTransparency = 1
+			sel.Position = UDim2.fromScale(0.015, -0.02)
+			sel.Size = UDim2.fromScale(0.97, 1.04)
+			local ring = sel:FindFirstChildOfClass("UIStroke") or Instance.new("UIStroke")
+			ring.Color = GOLD
+			ring.Thickness = 2.5
+			ring.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+			ring.LineJoinMode = Enum.LineJoinMode.Round
+			ring.Parent = sel
+			sel.ZIndex = 1 -- sous l'icône et la pastille « ! »
+		end
+	end
+	local close = window:FindFirstChild("CloseButton")
+	if close and close:IsA("GuiObject") then
+		local w, h = 44, 44
+		local cx = close.Position.X.Scale * WIN_W + close.Size.X.Scale * WIN_W / 2 + 3
+		local cy = close.Position.Y.Scale * WIN_H + close.Size.Y.Scale * WIN_H / 2
+		close.Size = UDim2.fromScale(w / WIN_W, h / WIN_H)
+		close.Position = UDim2.fromScale((cx - w / 2) / WIN_W, (cy - h / 2) / WIN_H)
+	end
+	print(`[UI-015] v6 : {#tabList} onglet(s) à {TAB_H} px, anneau doré sur Selected, croix à 44 px.`)
+end
+
+-- v6 (13/12) : DailyClaimButton de DailyPage = 47 px de maquette (avant 29) ; DailyPage a 272 px de haut en maquette (483 de large).
+-- Hypothèse à relire au premier DRY_RUN : le bouton est en Scale de DailyPage. Le haut reste en place (y 210 sur 272), le texte
+-- « CLAIM » reste centré (ses enfants sont en Scale du bouton) ; la ligne StreakLine se recentre sur le bouton. DailyPage reste cachée.
+do
+	local DAILY_H = 272
+	local BTN_H = 47
+	local dailyPage = window:FindFirstChild("DailyPage")
+	local claim = dailyPage and dailyPage:FindFirstChild("DailyClaimButton", true)
+	if claim and claim:IsA("GuiObject") then
+		claim.Size = UDim2.new(claim.Size.X.Scale, claim.Size.X.Offset, BTN_H / DAILY_H, 0)
+		local streak = dailyPage:FindFirstChild("StreakLine", true)
+		if streak and streak:IsA("GuiObject") then
+			streak.AnchorPoint = Vector2.new(streak.AnchorPoint.X, 0.5)
+			streak.Position = UDim2.new(streak.Position.X.Scale, streak.Position.X.Offset, claim.Position.Y.Scale + (BTN_H / DAILY_H) / 2, 0)
+		end
+		print(`[UI-015] v6 : DailyClaimButton à {BTN_H} px de maquette, StreakLine recentrée.`)
+	else
+		print("[UI-015] v6 : DailyClaimButton introuvable, rien changé.")
+	end
+end
+
+print(`[UI-015] fait : 7 cases mises en page et colorées, Progress {if SHOW_PROGRESS then "visible" else "créé et caché"}, {badges} pastille(s) « ! » redessinée(s). DailyPage : seul DailyClaimButton passe à 47 px.`)
