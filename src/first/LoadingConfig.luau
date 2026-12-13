@@ -64,7 +64,7 @@ local LoadingConfig: LoadingConfig = {
 		"Stores further down the street hold rarer items.",
 		"Display stolen items in your shop to earn cash every second.",
 		"Guards never enter the safe zone. Reach it before they catch you!",
-		"Auras boost your strength, trails boost your speed.",
+		"Trails boost your speed. Better weapons hit harder!", -- L-819 (14/12) : auras retirées partout, plus jamais montrée
 		"Other players can rob your shop too. Lock it and hit thieves with your bat!",
 	},
 	-- L-645 (Features.AurasRemoved / AurasRemovedDev, lu par LoadingScreen dès que ReplicatedStorage/Shared est là) : auras
