@@ -32,6 +32,7 @@ Le code, les modèles et l'UI sont toujours dans le jeu : rien n'est à refaire.
 | Cabine d'essayage | Cabine dans les boutiques et tuile de l'arbre | `FittingRoom` | Cantin 10/12 | Rien de technique | T-686 |
 | « View all tiers » | Bouton et vue de tous les paliers de Speed dans la boutique Robux | `TrainingTierPicker` | Cantin 11/12 (« pas beau ») | UI de Clément (L-653) | T-618 |
 | Vigiles de nuit | Vigiles et rondes de nuit. **Provisoire à la place** : à la tombée de la nuit, chacun rentre à sa boutique (`NightTeleportHome`, allumé : à éteindre quand ils reviennent) | `NightGuards`, `NightRoutes` | Cantin 11/12 (« en attendant de refaire les vigiles de nuit ») | Refaire les vigiles de nuit, points de ronde de Clément (L-679) | T-650 |
+| Invisible (boost Robux, L-832) | Carte « Invisible 2min » de l’onglet Boosts (79 R$) : 2 min invisible aux autres joueurs et aux vigiles, de nouveau visible pour tous dès qu’il tient ou porte un objet ; aucun bouton à l’écran | `InvisibleBoost` (et `InvisibleBoostDev`) | Cantin 14/12 : « pour cette tâche-là, on va pas la sortir maintenant en prod. Tu la mets en réserve aux prochaines mises à jour » | Code en cours (lot invisible du 14/12), relecture profonde, fusion avec les deux interrupteurs à false ; créer le produit DEV et PROD hors vente ; icône `UI_Icon_Invisible` de Clément | À écrire à la fusion (deux joueurs : vu / pas vu, vigiles, objet pris) |
 
 ## 2. Outils de développement éteints (ne concernent pas les joueurs)
 
