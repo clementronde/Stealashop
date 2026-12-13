@@ -1880,17 +1880,11 @@ function TutorialV4Controller.Start()
 			holdPrompt = nil
 		end
 	end)
-	-- Aide graduée : appui sur le monde qui ne peut pas réussir (sans les poings, trop loin de la vitre, pose refusée).
-	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
+	-- Aide graduée : appui sur le monde qui ne peut pas réussir (sans les poings, trop loin de la vitre, pose refusée). Clic
+	-- gauche, R2, ou tape au tactile (TouchTap : un glisser de caméra n'en est pas un).
+	local function worldPress()
 		local guide = lastGuide
-		if processed or guide == nil or not on() then
-			return
-		end
-		local kind = input.UserInputType
-		local press = kind == Enum.UserInputType.MouseButton1
-			or kind == Enum.UserInputType.Touch
-			or input.KeyCode == Enum.KeyCode.ButtonR2
-		if not press then
+		if guide == nil or not on() then
 			return
 		end
 		if guide.Key == "SelectFists" then
@@ -1899,6 +1893,16 @@ function TutorialV4Controller.Start()
 			pendingMiss = "TooFar"
 		elseif guide.Key == "TryRing" then
 			pendingMiss = "BadPlace"
+		end
+	end
+	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
+		if not processed and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.KeyCode == Enum.KeyCode.ButtonR2) then
+			worldPress()
+		end
+	end)
+	UserInputService.TouchTap:Connect(function(_positions: { Vector2 }, processed: boolean)
+		if not processed then
+			worldPress()
 		end
 	end)
 	local elapsed = REFRESH
