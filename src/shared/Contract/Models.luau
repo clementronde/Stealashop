@@ -207,7 +207,14 @@ local Plot: ModelSpec = {
 		-- parcelles (L-149), l'enfant Bench sort du contrat.
 		-- Le code écrit « <Pseudo>'s Shop » dans OwnerName (L-019, validé le 2026-11-07 ; en
 		-- anglais depuis L-036).
-		{ Name = "NameSign", Inside = { { Name = "OwnerName", Class = "TextLabel" } } },
+		-- L-858 (Clément, 13/12) : la plaque est retirée des boutiques (le nom est dans BB_ShopInfo) ; facultative, le code
+		-- (Features.PlotSignRemoved) ne la lit plus une fois l'interrupteur allumé.
+		{
+			Name = "NameSign",
+			Optional = true,
+			Note = "facultative depuis L-858 : le nom est dans BB_ShopInfo",
+			Inside = { { Name = "OwnerName", Class = "TextLabel" } },
+		},
 		-- Point d'apparition du propriétaire, axe −Z tourné vers l'allée (L-019).
 		{ Name = "SpawnPoint", Class = "Attachment" },
 		{ Name = "Bounds", Class = "BasePart" },

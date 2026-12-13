@@ -3068,6 +3068,13 @@ local Features = {
 	AdminPanelV5 = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AdminPanelV5Dev = true,
+	-- L-858 (Clément, 13/12) : plaque des boutiques des joueurs retirée (PlotDoor.NameSign, Header, LabelGui_Front) ; lu à l'Init
+	-- de PlotService (setupSign) : allumé, il ne cherche, ne crée et n'écrit plus rien sur la plaque, avec ou sans elle (le nom, le
+	-- revenu et la vie de la porte restent dans BB_ShopInfo). Éteint en PROD tant que les plaques ne sont pas retirées des places ;
+	-- false = comme avant (OwnerSign créé, avertissement si la plaque manque).
+	PlotSignRemoved = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	PlotSignRemovedDev = true,
 }
 
 export type Features = typeof(Features)
