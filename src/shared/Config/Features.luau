@@ -3299,7 +3299,8 @@ local Features = {
 	-- faut toutes les animations ») : un lot de N caisses joue N ouvertures complètes l'une après l'autre, chacune avec son
 	-- objet (dans l'ordre du don), sans message « You got … » des autres objets ; la suivante part au RevealDone de la
 	-- précédente (ou à son plafond de temps). MonetizationService (startCrateReveal, finishCrateReveal). Ouverture
-	-- impossible ou interrompue (mort, départ, nouvelle caisse) : les objets restants reçoivent leur message, comme avant.
+	-- impossible ou interrompue (mort, nouvelle caisse) : les objets restants reçoivent leur message, comme avant ; joueur
+	-- parti : aucun message (objets déjà sauvegardés, comme a297).
 	-- Rien ne change au tirage, aux prix ni aux produits. Lu à chaque don de la caisse.
 	-- Éteint en PROD (décision C2) ; false = une ouverture (l'objet le plus rare) et les messages des autres, comme avant.
 	CrateEachReveal = false,

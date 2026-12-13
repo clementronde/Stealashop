@@ -5,6 +5,14 @@
 -- en rejoue un, un résumé « you got » laissé en bas, un lot qui part dans le désordre, un lot interrompu dont les objets
 -- restants ne sont jamais annoncés, et, coupé, un comportement qui aurait changé.
 local ON = CE_PASS == "on"
+-- Prize/Weigh (Features.WeightAllBoxes) branché dans le faux arbre avant le premier don (MonetizationService le charge
+-- une fois) : chaque objet d'un lot est pesé, comme en jeu.
+do
+	local prize = SERVICES:FindFirstChild("Prize") or folder(SERVICES, "Prize")
+	if prize:FindFirstChild("Weigh") == nil then
+		moduleScript(prize, "Weigh", "server/Services/Prize/Weigh.luau")
+	end
+end
 advance(1000)
 startServer()
 local Mon = serverModule("MonetizationService")
@@ -144,6 +152,117 @@ if ON then
 	end
 	check(inOrder, `ouvertures dans l'ordre du don : Golden Planet, Disco Ball, Crystal Skull, Disco Ball (lu : {#reveals})`)
 	check(crateMessages(player, mark) == 0, "aucun résumé « you got »")
+
+	-- Relecture profonde (14/12) : départ, reçu rejoué, client muet, poids montrés.
+	local function weightsBag(list)
+		local bag = {}
+		for _, x in list do
+			local key = `{x.item}@{string.format("%.4f", x.weight or -1)}`
+			bag[key] = (bag[key] or 0) + 1
+		end
+		return bag
+	end
+	local function savedPairs(entries)
+		local list = {}
+		for _, entry in entries or {} do
+			if type(entry) == "table" and type(entry.Id) == "string" and string.find(entry.Id, "^Exclusive_") then
+				table.insert(list, { item = entry.Id, weight = entry.Weight })
+			end
+		end
+		return list
+	end
+	local function startedWeights(player, since)
+		local list = {}
+		for i = since + 1, #REMOTE_LOG do
+			local e = REMOTE_LOG[i]
+			if e.name == "RevealStarted" and e.args[1] == player then
+				table.insert(list, { item = e.args[4], weight = e.args[7], id = e.args[10] })
+			end
+		end
+		return list
+	end
+	local function notifiesTo(player, since)
+		local n = 0
+		for i = since + 1, #REMOTE_LOG do
+			local e = REMOTE_LOG[i]
+			if e.name == "Notify" and e.to == player then
+				n += 1
+			end
+		end
+		return n
+	end
+
+	section("(a) départ pendant la caisse 2 sur 10 : les 10 objets sauvegardés, aucun message ni ouverture après")
+	local eve = join("Eve", newProfile8(), 75)
+	advance(2)
+	local markA = #REMOTE_LOG
+	settle(receipt(eve, 8303, "CE-LEAVE"), 10)
+	advance(0.5)
+	local firstA = startedFor(eve, markA)
+	fireAs(eve, "RevealDone", firstA[1].id)
+	advance(0.5)
+	check(#startedFor(eve, markA) == 2, "(a) la 2e caisse a commencé")
+	local beforeLeave = #REMOTE_LOG
+	leave(eve)
+	advance(60)
+	check(notifiesTo(eve, beforeLeave) == 0, `(a) aucun message au joueur parti ({notifiesTo(eve, beforeLeave)})`)
+	check(#startedFor(eve, beforeLeave) == 0, "(a) aucune ouverture après le départ")
+	local savedEve = SAVED["Player_75"]
+	local savedCount = #savedPairs(savedEve and savedEve.Items)
+	check(savedEve ~= nil and savedEve.Purchases["CE-LEAVE"] ~= nil and savedCount == 10, `(a) les 10 objets et le reçu dans la sauvegarde ({savedCount})`)
+
+	section("(b) reçu rejoué pendant un lot : rien donné deux fois, le lot va au bout")
+	local fay = join("Fay", newProfile8(), 76)
+	advance(2)
+	local markB = #REMOTE_LOG
+	settle(receipt(fay, 8303, "CE-REPLAY"), 10)
+	advance(0.5)
+	local firstB = startedFor(fay, markB)
+	fireAs(fay, "RevealDone", firstB[1].id)
+	advance(0.5)
+	local replay = receipt(fay, 8303, "CE-REPLAY")
+	settle(replay, 10)
+	local dB = replay.decision
+	local totalB = 0
+	for _, n in exclusives(fay) do
+		totalB += n
+	end
+	check(totalB == 10 and string.find(tostring(dB), "PurchaseGranted", 1, true) ~= nil, `(b) reçu rejoué : PurchaseGranted, toujours 10 objets ({totalB}, {tostring(dB)})`)
+	check(#startedFor(fay, markB) == 2, `(b) le reçu rejoué ne relance aucune ouverture ({#startedFor(fay, markB)})`)
+	local allB = playLot(fay, markB, 10)
+	check(#allB == 10 and crateMessages(fay, markB) == 0, `(b) le lot va au bout : 10 ouvertures, aucun résumé ({#allB})`)
+
+	section("(c) client muet (jamais de RevealDone) : le plafond du serveur fait avancer le lot jusqu'au bout")
+	local gus = join("Gus", newProfile8(), 77)
+	advance(2)
+	local markC = #REMOTE_LOG
+	settle(receipt(gus, 8303, "CE-MUTE"), 10)
+	for _ = 1, 12 do
+		advance(40) -- au-delà de UnboxPlan.serverMaxSeconds d'une caisse
+	end
+	local allC = startedFor(gus, markC)
+	check(#allC == 10, `(c) 10 ouvertures sans RevealDone ({#allC})`)
+	check(crateMessages(gus, markC) == 0 and gus:GetAttribute("RevealProtected") == nil, "(c) aucun résumé, joueur rendu à la fin")
+
+	section("(d) chaque ouverture montre le poids de l'objet sauvegardé")
+	local hal = join("Hal", newProfile8(), 78)
+	advance(2)
+	local markD = #REMOTE_LOG
+	settle(receipt(hal, 8303, "CE-WEIGHT"), 10)
+	playLot(hal, markD, 10)
+	local shownD = startedWeights(hal, markD)
+	local storedD = savedPairs(dataOf(hal).Items)
+	local weighted = true
+	for _, x in storedD do
+		weighted = weighted and type(x.weight) == "number" and x.weight > 0
+	end
+	if VERBOSE then
+		for i, x in storedD do
+			print("  stocké", x.item, tostring(x.weight), "montré", shownD[i] and shownD[i].item, shownD[i] and tostring(shownD[i].weight))
+		end
+	end
+	check(#shownD == 10 and #storedD == 10 and weighted, `(d) 10 ouvertures, 10 objets pesés ({#shownD}, {#storedD})`)
+	check(sameBag(weightsBag(shownD), weightsBag(storedD)), "(d) chaque RevealStarted montre le poids (args[7]) de l'objet sauvegardé")
 
 	section("lot interrompu : mort pendant la 2e caisse, les objets restants ont leur message")
 	local dan = join("Dan", newProfile8(), 74)

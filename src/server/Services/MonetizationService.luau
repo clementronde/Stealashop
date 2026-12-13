@@ -979,7 +979,8 @@ local function finishCrateReveal(reveal: CrateReveal, why: string)
 	notifyCrateItems(reveal.player, pending)
 	log(`{reveal.player.Name} : ouverture {reveal.id} {reveal.of} finie ({why}), {#pending} message(s)`)
 	-- Cantin 14/12 (Features.CrateEachReveal) : lot joué caisse par caisse : la suivante à la fin normale de celle-ci
-	-- (RevealDone ou plafond de temps) ; interrompu (mort, départ, nouvelle caisse) : les objets restants ont leur message.
+	-- (RevealDone ou plafond de temps) ; interrompu (mort, nouvelle caisse) : les objets restants ont leur message ; joueur
+	-- parti : rien (PlayerRemoving retire la chaîne avant, comme les messages d'a297).
 	local chain = reveal.chain
 	if chain and chain.at < #chain.got then
 		if why == "RevealDone" or why == "plafond de temps" then
@@ -3377,6 +3378,7 @@ function MonetizationService.Init()
 		local reveal = crateRevealOf[player] -- a294 : son ouverture de caisse en cours, finie (RevealEnded pour les autres)
 		if reveal then
 			reveal.pending = {} -- a297 : joueur parti, aucun message (Parent vaut encore Players pendant PlayerRemoving)
+			reveal.chain = nil -- Cantin 14/12 (CrateEachReveal) : ni caisse suivante, ni message des objets restants (déjà sauvegardés)
 			finishCrateReveal(reveal, "joueur parti")
 		end
 	end)
