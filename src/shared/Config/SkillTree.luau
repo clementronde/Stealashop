@@ -378,6 +378,7 @@ local List: { Skill } = {
 		Labels = { [0] = "×1", "×1.1", "×1.2", "×1.3", "×1.4", "×1.5" },
 		Coded = if BOX_LUCK then 5 else 0,
 		OpensWhen = { Id = "PotionLuck", Level = 1 }, -- V0 proposé le 25/11 (a476)
+		Icon = "rbxassetid://136054647571033", -- L-864 : ICON_SKILL_BoxLuck publiée par Clément
 		-- Placée avant FittingRoom : la cabine reste la dernière de la liste (banc a411).
 	},
 	{
@@ -606,6 +607,7 @@ if SKILL_TREE_V2 then
 		Labels = { [0] = old1.Labels[0], old1.Labels[1], old2.Labels[1] },
 		Coded = if old1.Coded > 0 then 2 else 0,
 		OpensWhen = old1.OpensWhen,
+		Icon = "rbxassetid://87205372288170", -- L-864 : ICON_SKILL_OfflineTime publiée par Clément
 	}
 	Merged.OfflineTime = { "OfflineTime1", "OfflineTime2" }
 	for _, id in { "Walls", "Cameras" } do

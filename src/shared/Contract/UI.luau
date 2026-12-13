@@ -344,6 +344,11 @@ local rewardsElements = {
 	{ Path = "PlaytimePage.Progress.NextLabel", Optional = true, Note = "pas de texte « NEXT GIFT IN » (L-792)" },
 	{ Path = "PlaytimePage.Progress.Track.Fill", Optional = true, Note = "pas de remplissage de la barre (L-792)" },
 } :: { Element }
+-- L-862 (Features.RewardsIcons) : repère de la case i sur la barre, ClaimedBadge visible quand la case i est prise (jamais sinon).
+for rank = 1, 7 do
+	table.insert(rewardsElements, { Path = `PlaytimePage.Progress.Marker_{rank}`, Optional = true, Note = "pas de repère de case sur la barre (L-862)" })
+	table.insert(rewardsElements, { Path = `PlaytimePage.Progress.Marker_{rank}.ClaimedBadge`, Optional = true, Note = "pas de coche sur le repère pris (L-862)" })
+end
 for day = 1, 7 do
 	table.insert(rewardsElements, { Path = `DailyPage.Streak.Day{day}` })
 	table.insert(rewardsElements, { Path = `DailyPage.Streak.Day{day}.Today` })

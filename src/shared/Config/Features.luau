@@ -3223,6 +3223,14 @@ local Features = {
 	FreeGiftSteps = false,
 	-- L-884 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	FreeGiftStepsDev = true,
+	-- L-862 (Clément, 13/12) : récompenses, images et repères pris. Client seulement, lu à chaque peinture (RewardsController) :
+	-- PlaytimePage.Progress.Marker_<i>.ClaimedBadge visible quand la case i est prise (jamais sinon ; élément absent = rien ; la
+	-- barre Progress demande PlaytimePolish) ; image de la case d'un objet fixe (1 h) et de GiftPage.GiftIcon (objet du cadeau du
+	-- groupe) = Decal OBJ3D_<ItemId> d'Assets/Icons s'il existe, sinon ICON_<ItemId>, sinon l'image posée par Clément. Éteint en
+	-- PROD (C2) ; false = comme avant.
+	RewardsIcons = false,
+	-- L-862 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	RewardsIconsDev = true,
 }
 
 export type Features = typeof(Features)
