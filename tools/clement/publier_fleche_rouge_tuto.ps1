@@ -14,6 +14,8 @@ param(
     [string]$Nom = "UI_Tuto_ArrowRed"
 )
 
+Add-Type -AssemblyName System.Net.Http   # utile sous Windows PowerShell 5.1 ; sans effet sous pwsh
+
 if (-not (Test-Path $Fichier)) { Write-Host "Image introuvable : $Fichier" -ForegroundColor Red; exit 1 }
 $dossier = Split-Path $Fichier -Parent
 
