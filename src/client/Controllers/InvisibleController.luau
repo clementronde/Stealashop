@@ -8,14 +8,18 @@
 -- (attribut HeldItem du Player, HeldItemService), ni objet porté (attribut Carrying, CarryService). Le lâcher le recache.
 --   1. Chez ce client, chaque AUTRE joueur caché : pièces (accessoires, outils compris) LocalTransparencyModifier = 1 et
 --      sans ombre (CastShadow), décalques LocalTransparencyModifier = 1, nom de Roblox caché (DisplayDistanceType = None),
---      billboards (BB_PlayerTag : nom et titre, titre de renaissance) et SurfaceGuis éteints, particules, rayons et traînées
---      transparents, lumières à 0, feu, fumée et étincelles éteints. Les contours (Highlight) ne sont PAS touchés : le
+--      billboards (BB_PlayerTag : nom et titre, titre de renaissance ; et ceux du PlayerGui posés sur lui, Adornee dans son
+--      personnage) et SurfaceGuis éteints, particules, rayons et traînées transparents, lumières à 0, feu, fumée et
+--      étincelles éteints, sons du personnage muets (Volume 0). Les contours (Highlight) ne sont PAS touchés : le
 --      contour rouge d'attaquant (ShopMarkHighlight, ShopMarkController) le montre quand il frappe une boutique ; avec un
 --      contour de jeu sur lui (OUTLINES), ses pièces passent à OUTLINED au lieu de 1 (V0 : un Highlight ne se dessine pas
 --      sur une pièce entièrement transparente ; à vérifier en Play). Chaque valeur d'avant est notée et remise à la fin
 --      (fin, objet pris, départ, nouveau personnage), si personne ne l'a changée entre-temps ; un autre code qui la change
 --      pendant (fin d'une ouverture de colis, HideOthersController) : sa valeur devient celle à remettre, et c'est recaché.
---      Ce qui apparaît pendant (outil sorti, accessoire, streaming) est caché aussi.
+--      Ce qui apparaît pendant (outil sorti, accessoire, streaming) est caché aussi. Pendant la cinématique d'ouverture du
+--      joueur local (HideOthersController, qui cache aussi les autres), un joueur redevenu visible n'est rendu qu'à sa fin.
+--      Limites (pas cachées ici) : bulle de chat de Roblox, effets de coups et chiffres de dégâts posés hors du personnage.
+--      Les vigiles ne le voient pas non plus (serveur : Guard/Invisible), avec la même règle.
 --   2. Le joueur local caché : son personnage à SELF de transparence (au moins : la caméra à la 1re personne garde le sien),
 --      après la caméra à chaque image.
 --   3. Textes (Clément, L-832) : « You're invisible! » et le compte à rebours (m:ss) tant que la fin n'est pas passée, puis
@@ -125,7 +129,8 @@ end
 -- Propriétés à cacher de `inst` et leur valeur cachée, pour ce niveau de transparence.
 local function rulesOf(inst: Instance, level: number): { Rule }?
 	if inst:IsA("BasePart") then
-		return { { prop = "LocalTransparencyModifier", value = level }, { prop = "CastShadow", value = false } }
+		local rules: { Rule } = { { prop = "LocalTransparencyModifier", value = level :: any }, { prop = "CastShadow", value = false :: any } }
+		return rules
 	elseif inst:IsA("Decal") then -- Texture compris
 		return { { prop = "LocalTransparencyModifier", value = HIDDEN } }
 	elseif inst:IsA("Humanoid") then
@@ -136,6 +141,8 @@ local function rulesOf(inst: Instance, level: number): { Rule }?
 		return { { prop = "Transparency", value = HIDDEN_SEQUENCE } }
 	elseif isAny(inst, SWITCH_CLASSES) then
 		return { { prop = "Enabled", value = false } }
+	elseif inst:IsA("Sound") then
+		return { { prop = "Volume", value = 0 } } -- sons de Roblox du personnage (saut, chute…), outils
 	end
 	return nil -- Highlight compris : les contours restent
 end
@@ -178,11 +185,49 @@ local function outlined(character: Model): boolean
 	return false
 end
 
+-- Billboards du PlayerGui posés sur ce personnage (Adornee dedans : marques de poursuite, bulles…), cachés avec lui.
+local function hideAdorned(cloak: Cloak)
+	local playerGui = localPlayer and localPlayer:FindFirstChildOfClass("PlayerGui")
+	if playerGui == nil then
+		return
+	end
+	for _, gui in playerGui:GetChildren() do
+		if gui:IsA("BillboardGui") then
+			local adornee = gui.Adornee
+			if adornee and (adornee == cloak.character or adornee:IsDescendantOf(cloak.character)) then
+				hideOne(cloak, gui)
+			end
+		end
+	end
+end
+
+-- HideOthersController (cinématique d'ouverture du joueur local) cache aussi les autres joueurs : tant qu'elle dure, un
+-- joueur caché ici n'est pas rendu (il le sera à sa fin), pour ne rien défaire de ce qu'elle a caché.
+local hideOthers: any = false
+local function cinematicHides(): boolean
+	if hideOthers == false then
+		hideOthers = nil
+		local module = script.Parent:FindFirstChild("HideOthersController")
+		if module and module:IsA("ModuleScript") then
+			local ok, result = pcall(require, module)
+			if ok and type(result) == "table" and type(result.GetState) == "function" then
+				hideOthers = result
+			end
+		end
+	end
+	if hideOthers == nil then
+		return false
+	end
+	local ok, state = pcall(hideOthers.GetState)
+	return ok and type(state) == "table" and state.Active == true
+end
+
 local function cloakOf(character: Model): Cloak
 	local record: Cloak = { character = character, entries = {}, byKey = {}, level = if outlined(character) then OUTLINED else HIDDEN, added = nil }
 	for _, descendant in character:GetDescendants() do
 		hideOne(record, descendant)
 	end
+	hideAdorned(record)
 	record.added = character.DescendantAdded:Connect(function(descendant: Instance)
 		hideOne(record, descendant)
 	end)
@@ -210,6 +255,7 @@ local function reassert(cloak: Cloak)
 			hideOne(cloak, inst)
 		end
 	end
+	hideAdorned(cloak) -- billboards posés depuis
 end
 
 local function refreshOthers(now: number): number
@@ -220,8 +266,17 @@ local function refreshOthers(now: number): number
 			wanted[player] = character
 		end
 	end
+	local cinematic: boolean? = nil
 	for player, record in cloaks do
 		if wanted[player] ~= record.character then
+			if record.character.Parent ~= nil and player.Parent == Players then
+				if cinematic == nil then
+					cinematic = cinematicHides()
+				end
+				if cinematic then
+					continue -- rendu à la fin de la cinématique d'ouverture (HideOthersController)
+				end
+			end
 			uncloak(record)
 			cloaks[player] = nil
 		end

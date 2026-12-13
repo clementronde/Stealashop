@@ -73,6 +73,10 @@ local function switchOn(name: string): boolean
 	return Features[name] == true or (Features[name .. "Dev"] == true and ProductIds.IsDev == true)
 end
 
+-- L-832 : produit de PROD d'Invisible (0 = pas encore créé, au nom du groupe, hors vente jusqu'à l'allumage). Un seul
+-- littéral : l'Id de l'entrée et son Ready le lisent tous deux.
+local INVISIBLE_ID = 0
+
 local Boosts = {
 	SoonText = "Soon",
 	List = {
@@ -104,27 +108,29 @@ local Boosts = {
 		-- L-832 (décision de Cantin, 13/12 ; Features.InvisibleBoost / InvisibleBoostDev) : « Invisible », gardé en plus de
 		-- Sleeping Guards. Le joueur qui achète est invisible pour les AUTRES joueurs Duration s (avatar, nom et titre cachés
 		-- chez eux, InvisibleController) ; il redevient visible tant qu'il tient un objet (attributs HeldItem ou Carrying du
-		-- Player) ; le contour rouge d'attaquant (ShopMarkController) le montre quand il frappe une boutique ; les vigiles le
-		-- voient toujours (rien ne change côté serveur) ; pour lui-même il reste en transparence. Sans recharge : un rachat
-		-- remet la fin à Duration s depuis l'achat (pas de cumul). Reçu : MonetizationService.Invisible ; effet : InvisibleService
-		-- (EndsAtAttribute sur le Player). Prix calé sur Sleeping Guards (79 R$, Cantin 13/12).
-		-- Live = l'interrupteur de ce jeu ; Ready = Live ET produit créé dans ce jeu (Id ≠ 0) : Id à 0, ni bouton
-		-- (Features.BoostButtonReadyOnly), ni vente ; le crochet de test Studio (MonetizationTest) suit Live, même Id à 0.
+		-- Player) ; le contour rouge d'attaquant (ShopMarkController) le montre quand il frappe une boutique ; pour lui-même il
+		-- reste en transparence. Cantin 14/12 : invisible AUSSI pour les vigiles, policiers et conducteurs tant qu'il ne tient
+		-- ni ne porte d'objet (Guard/Invisible) ; achat par la carte « Invisible 2min » de l'onglet Boosts de la boutique Robux
+		-- seulement (Config/Monetization.ShopBoosts) : AUCUN bouton à l'écran (ShowWhen = "Never" : HudMenuController ne
+		-- connaît que OnTreadmill et InCorridor, le bouton reste caché). Sans recharge : un rachat remet la fin à Duration s
+		-- depuis l'achat (pas de cumul). Reçu : MonetizationService.Invisible ; effet : InvisibleService (EndsAtAttribute sur le
+		-- Player). Prix calé sur Sleeping Guards (79 R$, Cantin 13/12).
+		-- Live = l'interrupteur de ce jeu ; Ready = Live ET produit créé dans ce jeu (Id ≠ 0) : Id à 0, ni carte ni vente ; le
+		-- crochet de test Studio (MonetizationTest) suit Live, même Id à 0.
 		{
 			Key = "Invisible",
-			Button = "InvisibleButton", -- L-832 : bouton du HUD de Clément (RightRail), « INVISIBLE », à côté de « zZz »
-			ShowWhen = "InCorridor",
-			MinZone = 1,
-			Id = 0, -- L-832 : produit de PROD pas encore créé (au nom du groupe, hors vente jusqu'à l'allumage)
+			Button = "InvisibleButton", -- aucun élément de ce nom dans l'UI (Cantin 14/12 : pas de bouton à l'écran)
+			ShowWhen = "Never", -- Cantin 14/12 : jamais montré dans le HUD, achat par la boutique Robux seulement
+			Id = INVISIBLE_ID,
 			Price = 79,
 			Live = switchOn("InvisibleBoost"),
-			Ready = switchOn("InvisibleBoost") and ProductIds.Pick("Invisible", 0) > 0,
+			Ready = switchOn("InvisibleBoost") and ProductIds.Pick("Invisible", INVISIBLE_ID) > 0,
 			Duration = 120,
 			Scope = "Player",
 			Cooldown = 0,
 			EndsAtAttribute = "InvisibleEndsAt", -- Player : heure serveur de fin (InvisibleService), lue par les clients
 			DisplayName = "Invisible 2min", -- V0 (anglais), nom du produit et des messages
-			Effect = "Players can't see you for 2 min", -- V0 (anglais)
+			Effect = "No one sees you for 2 min", -- V0 (anglais) ; Cantin 14/12 : ni joueurs ni vigiles
 			Icon = "UI_Icon_Invisible", -- L-832 : à dessiner par Clément (fantôme ou œil barré)
 			StartText = "You're invisible!", -- Clément 12/12 (L-832), avec le compte à rebours
 			EndText = "You're visible again!", -- Clément 12/12 (L-832)

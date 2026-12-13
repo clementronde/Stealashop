@@ -132,9 +132,11 @@
 --                      jour, de nuit et policiers du serveur endormis Duration s (Guard/Sleep), annonce à tous ; sans
 --                      recharge, un rachat remet la fin à Duration s d'ici (MonetizationService.SleepGuards)
 --   Invisible          L-832 (Features.InvisibleBoost / InvisibleBoostDev ; Config/Boosts.Invisible, Live et Ready = Live et Id ≠ 0) :
---                      l'acheteur invisible pour les autres joueurs Duration s (InvisibleService, attribut InvisibleEndsAt du
---                      Player ; rendu : InvisibleController) ; sans recharge, un rachat remet la fin à Duration s d'ici
---                      (MonetizationService.Invisible). Crochet de test Studio : MonetizationTest « <joueur> Invisible », même Id à 0
+--                      l'acheteur invisible pour les autres joueurs et les vigiles Duration s, sauf objet tenu ou porté
+--                      (InvisibleService, attribut InvisibleEndsAt du Player ; rendu : InvisibleController ; vigiles :
+--                      Guard/Invisible) ; carte de l'onglet Boosts seulement (Cantin 14/12) ; sans recharge, un rachat remet la
+--                      fin à Duration s d'ici (MonetizationService.Invisible). Crochet de test Studio : MonetizationTest
+--                      « <joueur> Invisible », même Id à 0 et boutique coupée
 -- M global des revenus (7.1) : (1 + Premium + les autres bonus en %) × ×2 Argent × boost ×2 argent.
 -- V0 : les bonus en % s'additionnent entre eux (DisplayService.GetIncomeBonus : Premium ici, l'index
 -- dans IndexService ; amis, groupe et VIP viendront de la même façon), les ×2 se multiplient
@@ -1615,11 +1617,12 @@ function MonetizationService.SleepGuards.grant(player: Player, product: Product)
 end
 
 -- L-832 (décision de Cantin, 13/12 ; Features.InvisibleBoost / InvisibleBoostDev, lus au chargement de Config/Boosts : Live,
--- Ready) : boost Robux « Invisible » (Config/Boosts, clé Invisible ; bouton InvisibleButton du HUD). Le reçu, par le chemin
--- idempotent commun (PurchaseId, PendingGrants), rend l'acheteur invisible pour les autres joueurs (InvisibleService.Grant :
--- attribut de fin sur le Player). Aucune recharge : un rachat est livré et remet la fin à Duration s d'ici. Vendu boutique
--- allumée et produit créé (Ready) ; pas de carte dans la boutique Robux (pas dans Monetization.ShopBoosts). Sur la table du
--- module (plafond de 200 registres).
+-- Ready) : boost Robux « Invisible » (Config/Boosts, clé Invisible). Cantin 14/12 : acheté par la carte « Invisible 2min » de
+-- l'onglet Boosts (Monetization.ShopBoosts, seulement Ready), aucun bouton à l'écran. Le reçu, par le chemin idempotent
+-- commun (PurchaseId, PendingGrants), rend l'acheteur invisible pour les autres joueurs et les vigiles tant qu'il ne tient
+-- rien (InvisibleService.Grant : attribut de fin sur le Player ; Guard/Invisible). Aucune recharge : un rachat est livré et
+-- remet la fin à Duration s d'ici. Vendu boutique allumée et produit créé (Ready) ; crochet de test Studio avec Live, même
+-- boutique coupée et Id à 0. Sur la table du module (plafond de 200 registres).
 MonetizationService.Invisible = {
 	Key = "Invisible",
 	product = nil :: Product?,
@@ -1650,6 +1653,12 @@ function MonetizationService.Invisible.productOf(): Product?
 		end
 	end
 	return self.product
+end
+
+-- Interrupteur allumé dans ce jeu (Live), produit créé ou non : crochet de test Studio.
+function MonetizationService.Invisible.live(): boolean
+	local product: any = MonetizationService.Invisible.productOf()
+	return product ~= nil and product.Live == true
 end
 
 function MonetizationService.Invisible.module(): any
@@ -2867,7 +2876,9 @@ local function onTestAttribute()
 	end
 	-- 12/12 (BubblesPaid) : une bulle payante (clé Bubble<N>), interrupteur allumé dans ce jeu, même Id à 0.
 	local bubbleOffer: Monetization.BubbleOffer? = if Monetization.BubblesPaid.Live then Monetization.BubblesPaid.ByKey[key] else nil
-	if not enabled and crateCount == nil and not personalLuckTest and itemOffer == nil and bubbleOffer == nil then
+	-- L-832 : Invisible testable interrupteur allumé (Live), boutique coupée comprise (comme Luck3), même Id à 0.
+	local invisibleLive = key == MonetizationService.Invisible.Key and MonetizationService.Invisible.live()
+	if not enabled and crateCount == nil and not personalLuckTest and itemOffer == nil and bubbleOffer == nil and not invisibleLive then
 		warn(`[MonetizationService] test : boutique coupée (Features.RobuxShop = false) : seule la caisse exclusive se teste (Crate1, Crate3, Crate10)`)
 		return
 	end
@@ -2905,9 +2916,7 @@ local function onTestAttribute()
 			sale = { product = product, tier = nil }
 		end
 	end
-	-- L-832 : Invisible testable interrupteur allumé (Live), même Id à 0 (produit pas encore créé : Ready faux).
-	local invisibleTest = sale ~= nil and key == MonetizationService.Invisible.Key and (sale.product :: any).Live == true
-	if sale == nil or not (sale.product.Ready or personalLuckTest or invisibleTest) then
+	if sale == nil or not (sale.product.Ready or personalLuckTest or invisibleLive) then
 		warn(`[MonetizationService] test : « {key} » n'est ni un gamepass ni un produit codé (OpenNow1 et OpenNow2 pour Ouvrir maintenant ; Crate1, Crate3, Crate10 avec Monetization.Crate.Live : Features.RobuxCrate, ou RobuxCrateDev dans le jeu DEV)`)
 		return
 	end
@@ -3355,7 +3364,7 @@ function MonetizationService.Init()
 			print(`[MonetizationService] caisse exclusive allumée sans la boutique : {crateProducts} lot(s) en vente (Ids à 0 = « Soon »)`)
 		end
 		print("[MonetizationService] ProcessReceipt branché boutique coupée : les reçus hors caisse sont gardés pour plus tard (NotProcessedYet)")
-		if IS_STUDIO and (CRATE_PRODUCT.Ready or OpenLuck.V2 or Monetization.ItemRobux.Live or Monetization.BubblesPaid.Live) then
+		if IS_STUDIO and (CRATE_PRODUCT.Ready or OpenLuck.V2 or Monetization.ItemRobux.Live or Monetization.BubblesPaid.Live or MonetizationService.Invisible.live()) then
 			-- a285 : la caisse exclusive se teste en Studio sans la boutique (aucun achat réel, aucun reçu).
 			-- a489 : la dose Luck3 aussi, avec le modèle R2 (OpenLuck.V2).
 			Workspace:GetAttributeChangedSignal(TEST_ATTRIBUTE):Connect(onTestAttribute)

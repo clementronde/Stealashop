@@ -489,16 +489,20 @@ for _, entry in
 		-- Vague 71 (a238, L-213 point 1d) : nom de la carte V0 proposé (Clément voulait un texte, pas « zZz ») ;
 		-- le bouton du HUD garde « zZz ».
 		{ Key = "SleepGuards", Order = 2, DisplayName = "Sleeping Guards 60s", Effect = "Guards & police sleep 60s", Icon = "UI_Icon_Sleep", CardColor = Color3.fromHex("5B4BE0") },
-	}
+		-- L-832 (Cantin 14/12 : « Mets la carte invisible 2 minutes dans l'onglet Boost ») : seul moyen de l'acheter (aucun
+		-- bouton à l'écran). Carte seulement quand le boost est prêt (Ready : interrupteur allumé et produit créé), juste après
+		-- Sleeping Guards (Order V0) ; nom, effet et icône : ceux de Config/Boosts.Invisible ; couleur de carte par défaut.
+		{ Key = "Invisible", Order = 2.5, OnlyReady = true } :: any,
+	} :: { any }
 do
 	for _, boost in Boosts.List do
-		if boost.Key == entry.Key then
+		if boost.Key == entry.Key and not (entry.OnlyReady == true and boost.Ready ~= true) then
 			table.insert(ShopBoosts, {
 				Key = entry.Key,
 				Order = entry.Order,
-				DisplayName = entry.DisplayName,
-				Effect = entry.Effect,
-				Icon = entry.Icon,
+				DisplayName = entry.DisplayName or boost.DisplayName,
+				Effect = entry.Effect or boost.Effect,
+				Icon = entry.Icon or boost.Icon,
 				CardColor = entry.CardColor,
 				Boost = boost,
 			})

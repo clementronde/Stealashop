@@ -62,8 +62,26 @@ for _, b in Boosts.List do
 	end
 end
 check(entry ~= nil and entry.Id == ID and entry.Price == 79 and entry.Duration == 120, `Invisible : Id {ID}, 79 R$, 120 s`)
-check(entry ~= nil and entry.Button == "InvisibleButton" and entry.ShowWhen == "InCorridor" and entry.MinZone == 1,
-	"bouton InvisibleButton, dans le couloir dès la zone 1")
+-- Cantin 14/12 : aucun bouton à l'écran, allumé comme coupé (HudMenuController ne montre que OnTreadmill et InCorridor ;
+-- contrôlé aussi par la passe statique).
+check(entry ~= nil and entry.ShowWhen == "Never" and entry.MinZone == nil, "aucun bouton du HUD : ShowWhen = Never")
+local Mon = sharedModule("Config/Monetization")
+local card, sleepCard = nil, nil
+for _, sb in Mon.ShopBoosts do
+	if sb.Key == "Invisible" then
+		card = sb
+	elseif sb.Key == "SleepGuards" then
+		sleepCard = sb
+	end
+end
+if PASS == "on" then
+	check(card ~= nil and card.DisplayName == "Invisible 2min" and card.Icon == "UI_Icon_Invisible" and card.Order == 2.5
+		and card.Boost == entry and card.Boost.Id == ID and card.Boost.Price == 79,
+		"carte « Invisible 2min » dans l'onglet Boosts (même produit, 79 R$, après Sleeping Guards)")
+else
+	check(card == nil, `pas prêt (passe {PASS}) : aucune carte Invisible dans l'onglet Boosts`)
+end
+check(sleepCard ~= nil and sleepCard.DisplayName == "Sleeping Guards 60s" and sleepCard.Order == 2, "carte Sleeping Guards intacte")
 check(entry ~= nil and (entry.Cooldown == nil or entry.Cooldown == 0) and entry.CooldownAttribute == nil, "aucune recharge")
 check(entry ~= nil and entry.EndsAtAttribute == "InvisibleEndsAt" and entry.Icon == "UI_Icon_Invisible", "InvisibleEndsAt, UI_Icon_Invisible")
 check(entry ~= nil and entry.StartText == "You're invisible!" and entry.EndText == "You're visible again!", "textes de Clément")
@@ -91,13 +109,22 @@ local face = make("Decal", { Name = "face", LocalTransparencyModifier = 0 }, hea
 local tag = make("BillboardGui", { Name = "BB_PlayerTag" }, head)
 local fx = make("ParticleEmitter", { Name = "TrailFx", Enabled = true }, root)
 local light = make("PointLight", { Name = "Glow", Brightness = 2 }, root)
+local jumpSound = make("Sound", { Name = "Jumping", Volume = 0.65 }, root)
 local humanoid = annChar:FindFirstChildOfClass("Humanoid")
 humanoid.DisplayDistanceType = "Enum.HumanoidDisplayDistanceType.Viewer"
+-- Billboard du PlayerGui de Bob posé sur la tête d'Ann (marque de poursuite, bulle…) : caché avec elle.
+local chaseMark = make("BillboardGui", { Name = "ChaseMark", Adornee = head }, bob:FindFirstChildOfClass("PlayerGui"))
 
--- Client de Bob (les autres joueurs) ; client d'Ann (soi).
+-- Faux HideOthersController (cinématique d'ouverture du joueur local : elle cache aussi les autres), Active = INV_CINEMA.
+SOURCES["stub/HideOthersInv"] = "return { GetState = function() return { Active = INV_CINEMA == true } end }"
+moduleScript(CONTROLLERS, "HideOthersController", "stub/HideOthersInv")
+-- Client de Bob (les autres joueurs) ; client d'Ann (soi). Passe id0 : le client d'Ann seul (sa propre transparence se
+-- lit sans le client de Bob, qui écrit les mêmes pièces dans ce faux DataModel partagé).
 Players.LocalPlayer = bob
 local Viewer = requireModule(viewerModule, "client")
-Viewer.Start()
+if PASS ~= "id0" then
+	Viewer.Start()
+end
 Players.LocalPlayer = ann
 local SelfView = requireModule(selfModule, "client")
 SelfView.Start()
@@ -108,14 +135,14 @@ local function step()
 end
 local function annShown()
 	return head.LocalTransparencyModifier == 0 and head.CastShadow == true and face.LocalTransparencyModifier == 0
-		and tag.Enabled == true and fx.Transparency == nil and light.Brightness == 2
-		and humanoid.DisplayDistanceType == "Enum.HumanoidDisplayDistanceType.Viewer"
+		and tag.Enabled == true and fx.Transparency == nil and light.Brightness == 2 and jumpSound.Volume == 0.65
+		and chaseMark.Enabled == true and humanoid.DisplayDistanceType == "Enum.HumanoidDisplayDistanceType.Viewer"
 end
 local function annHidden(level)
 	return head.LocalTransparencyModifier == level and root.LocalTransparencyModifier == level and head.CastShadow == false
 		and face.LocalTransparencyModifier == 1 and tag.Enabled == false and type(fx.Transparency) == "table"
-		and fx.Transparency.Start == 1 and fx.Enabled == true and light.Brightness == 0
-		and humanoid.DisplayDistanceType == "Enum.HumanoidDisplayDistanceType.None"
+		and fx.Transparency.Start == 1 and fx.Enabled == true and light.Brightness == 0 and jumpSound.Volume == 0
+		and chaseMark.Enabled == false and humanoid.DisplayDistanceType == "Enum.HumanoidDisplayDistanceType.None"
 end
 
 if PASS == "on" then
@@ -179,6 +206,18 @@ if PASS == "on" then
 	head.LocalTransparencyModifier = 0 -- un autre code la remet (fin d'une ouverture de colis, HideOthersController)
 	step()
 	check(head.LocalTransparencyModifier == 1, "montrée par un autre code : recachée au passage suivant")
+	-- Relecture du 14/12 : pendant la cinématique d'ouverture de Bob (HideOthersController cache aussi Ann), Ann qui prend
+	-- un objet n'est pas rendue (ce serait défaire ce que la cinématique a caché) ; elle l'est à la fin de la cinématique.
+	INV_CINEMA = true
+	ann:SetAttribute("HeldItem", "uid-2")
+	step()
+	check(annHidden(1), "cinématique de Bob en cours : Ann qui prend un objet reste cachée (rien défait)")
+	INV_CINEMA = false
+	step()
+	check(annShown(), "fin de la cinématique : Ann (objet en main) rendue")
+	ann:SetAttribute("HeldItem", nil)
+	step()
+	check(annHidden(1), "objet rangé : recachée")
 
 	---------------------------------------------------------------- 4. vu par Ann elle-même
 	-- Régressions attrapées : l'acheteur se cache entièrement à lui-même (ou pas du tout) ; texte absent ou faux ; pas de
@@ -225,7 +264,7 @@ elseif PASS == "id0" then
 	-- Régressions attrapées : vendu sans produit créé ; crochet de test Studio inutilisable avant la création du produit ;
 	-- deux essais qui cumulent.
 	section("1 Id à 0 : rien vendu, crochet de test")
-	check(Viewer.GetState().Enabled == true, "contrôleur branché (interrupteur allumé)")
+	check(SelfView.GetState().Enabled == true, "contrôleur branché (interrupteur allumé)")
 	local r0 = decision(receipt(ann, 990832, "INV-X"))
 	check(r0 == "NotProcessedYet" and ann:GetAttribute("InvisibleEndsAt") == nil, `produit pas créé : aucun reçu livré ({r0})`)
 	local t1 = Workspace:GetServerTimeNow()
@@ -233,8 +272,26 @@ elseif PASS == "id0" then
 	advance(2)
 	check(near(ann:GetAttribute("InvisibleEndsAt"), t1 + 120, 2.5), "MonetizationTest « Ann Invisible » : invisible 120 s, même Id à 0")
 	check(studioKeys(ann) == 1, "reçu de test noté (STUDIO-…)")
-	step()
-	check(annHidden(1), "Ann cachée chez Bob")
+	---------------------------------------------------------------- 2. vu par Ann elle-même (client d'Ann seul)
+	-- Régressions attrapées : l'acheteur entièrement caché à lui-même (1) ou pas du tout (0) ; transparence qui reste après
+	-- avoir pris un objet ; la 1re personne (caméra à 1) écrasée.
+	section("2 vu par Ann (transparence pour soi)")
+	SelfView.Step()
+	check(head.LocalTransparencyModifier == 0.5 and root.LocalTransparencyModifier == 0.5 and face.LocalTransparencyModifier == 0.5,
+		`Ann se voit à 0,5 (tête {head.LocalTransparencyModifier}, visage {face.LocalTransparencyModifier})`)
+	check(tag.Enabled == true and head.CastShadow == true, "son étiquette et son ombre restent pour elle")
+	root.LocalTransparencyModifier = 1 -- caméra à la 1re personne
+	SelfView.Step()
+	check(root.LocalTransparencyModifier == 1, "1re personne (caméra à 1) : laissée à 1")
+	root.LocalTransparencyModifier = 0.5
+	ann:SetAttribute("HeldItem", "uid-1")
+	SelfView.Step()
+	check(head.LocalTransparencyModifier == 0 and face.LocalTransparencyModifier == 0 and SelfView.GetState().Self == false,
+		"objet en main : Ann se voit opaque (visible des autres)")
+	ann:SetAttribute("HeldItem", nil)
+	SelfView.Step()
+	check(head.LocalTransparencyModifier == 0.5, "objet rangé : de nouveau 0,5")
+	check(Viewer.GetState().Enabled == false, "(client de Bob pas démarré dans cette passe)")
 	advance(30)
 	local t2 = Workspace:GetServerTimeNow()
 	Workspace:SetAttribute("MonetizationTest", "Ann Invisible")

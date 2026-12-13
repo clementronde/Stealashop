@@ -8,15 +8,16 @@
 -- recharge, un rachat remet la fin à Duration s depuis ce rachat (pas de cumul). Le serveur ne fait que poser l'heure de
 -- fin : attribut EndsAtAttribute (InvisibleEndsAt) du Player = heure serveur (Workspace:GetServerTimeNow) de la fin,
 -- retiré à cette fin. Tout ce qui se voit est fait chez chaque client (InvisibleController : avatar, nom et titre cachés
--- aux autres, visible tant qu'il tient un objet, transparence pour lui-même, textes). Vigiles, policiers, coups, vols et
--- marques ne lisent rien d'ici : les vigiles le voient toujours. État perdu au départ du joueur ou à l'arrêt du serveur (V0,
--- comme Guard/Sleep).
+-- aux autres, visible tant qu'il tient un objet, transparence pour lui-même, textes). Cantin 14/12 : caché AUSSI aux
+-- vigiles, policiers et conducteurs tant qu'il ne tient ni ne porte d'objet (Hidden, lu par Guard/Invisible) ; coups, vols
+-- et marques ne lisent rien d'ici. État perdu au départ du joueur ou à l'arrêt du serveur (V0, comme Guard/Sleep).
 --
 -- API (serveur) :
 --   InvisibleService.Config -> Boost?                       l'entrée Invisible de Config/Boosts (nil : absente)
 --   InvisibleService.Grant(player) -> (boolean, string)     invisible Duration s, ou fin remise à Duration s (rachat) ;
 --                                                           false sans Config, coupé (Live faux) ou joueur absent. Sans yield
 --   InvisibleService.EndsAt(player) -> number?              heure serveur de fin en cours, nil sinon
+--   InvisibleService.Hidden(player) -> boolean              caché maintenant (fin pas passée, aucun objet tenu ni porté)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -25,6 +26,8 @@ local Workspace = game:GetService("Workspace")
 local Boosts = require((ReplicatedStorage :: any).Shared.Config.Boosts) :: any
 
 local KEY = "Invisible"
+local HELD_ATTRIBUTE = "HeldItem" -- HeldItemService (Config/HeldItem.PlayerAttribute) : objet en main
+local CARRYING_ATTRIBUTE = "Carrying" -- CarryService : objet porté (colis, objet volé)
 
 local InvisibleService = {}
 
@@ -53,6 +56,16 @@ function InvisibleService.EndsAt(player: Player): number?
 		return endsAt
 	end
 	return nil
+end
+
+-- L-832 (Cantin, 14/12) : caché maintenant, la règle des clients (InvisibleController.Hidden) : fin pas passée, ni objet en
+-- main (HeldItem) ni objet porté (Carrying). Coupé (Live faux) : jamais. Lu par les vigiles (Guard/Invisible).
+function InvisibleService.Hidden(player: Player): boolean
+	local cfg = InvisibleService.Config
+	if cfg == nil or cfg.Live ~= true or InvisibleService.EndsAt(player) == nil then
+		return false
+	end
+	return player:GetAttribute(HELD_ATTRIBUTE) == nil and player:GetAttribute(CARRYING_ATTRIBUTE) == nil
 end
 
 function InvisibleService.Grant(player: Player): (boolean, string)
