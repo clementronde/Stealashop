@@ -983,7 +983,7 @@ local function paintProgress(current: Screen, status: Status)
 	end
 	if iconsOn() then -- L-862 : coche du repère i visible seulement quand la case i est prise
 		for rank, tier in tiers do
-			setVisible(guiObject(progress, `Marker_{rank}.ClaimedBadge`), status.playClaimed[tier.Minutes] == true)
+			setVisible(guiObject(progress, `Track.Marker_{rank}.ClaimedBadge`) or guiObject(progress, `Marker_{rank}.ClaimedBadge`), status.playClaimed[tier.Minutes] == true)
 		end
 	end
 end

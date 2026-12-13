@@ -22,7 +22,7 @@ local track = make("Frame", { Name = "Track" }, progress)
 make("Frame", { Name = "Fill" }, track)
 local badges = {}
 for rank = 1, 7 do
-	local marker = make("Frame", { Name = `Marker_{rank}` }, progress)
+	local marker = make("Frame", { Name = `Marker_{rank}` }, if rank == 7 then progress else track) -- repères 1 à 6 sous Track comme dans le DEV (v2313) ; le 7 directement sous Progress (repli)
 	make("ImageLabel", { Name = "Icon", Image = "rbxassetid://marker" }, marker)
 	if rank ~= 6 then
 		badges[rank] = make("ImageLabel", { Name = "ClaimedBadge", Visible = true }, marker)
