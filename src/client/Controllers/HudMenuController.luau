@@ -420,11 +420,11 @@ local function refresh()
 			local onTreadmill = localPlayer:GetAttribute(MACHINE_ATTRIBUTE) == TREADMILL
 			local tier = if onTreadmill then tierApi() else nil
 			if tier and tier.TierEnabled() then
-				local offer = tier.HudOffer()
+				local offer: { Key: string, Label: string, Price: string }? = tier.HudOffer()
 				on = offer ~= nil
-				hudOfferKey = if offer then offer.Key else nil
+				hudOfferKey = if offer then offer.Key :: string else nil
 				if offer then
-					local texts = { Label = offer.Label, LabelShadow = offer.Label, ["Price.Amount"] = offer.Price }
+					local texts: { [string]: string } = { Label = offer.Label, LabelShadow = offer.Label, ["Price.Amount"] = offer.Price }
 					for path, text in texts do
 						local id = key .. path
 						if hudTexts[id] ~= text then
