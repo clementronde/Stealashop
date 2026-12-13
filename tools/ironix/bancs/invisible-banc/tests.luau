@@ -93,7 +93,9 @@ check(Features.InvisibleBoostDev == false and Features.InvisibleBoost == (PASS ~
 check(Features.BoostButtonReadyOnlyDev == true, "BoostButtonReadyOnlyDev vrai : un bouton pas prêt (Ready faux) reste caché")
 check(sleep ~= nil and sleep.Id == SLEEP_ID and sleep.Price == 79 and sleep.Duration == 60 and sleep.EndsAtAttribute == "GuardsSleepEndsAt",
 	"Sleeping Guards intact (3744353548, 79 R$, 60 s, GuardsSleepEndsAt)")
-check(sleep ~= nil and sleep.Ready == false, "Sleeping Guards : Ready faux (SleepGuardsBoost coupé dans ce banc), inchangé")
+-- xtrue (13/12, 4af4d394) : SleepGuardsBoost = true en PROD (décision de Cantin) ; le banc ne le touche pas : Sleeping Guards
+-- garde la valeur du fichier, Invisible n y change rien (copie : tests.luau.avant-xtrue).
+check(sleep ~= nil and sleep.Ready == true, "Sleeping Guards : Ready vrai (SleepGuardsBoost allumé en PROD, valeur du fichier), inchangé")
 
 local ann = join("Ann", newProfile8(), 81)
 local bob = join("Bob", newProfile8(), 82)

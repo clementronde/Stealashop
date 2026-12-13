@@ -16,7 +16,8 @@ end
 
 check(Blind ~= nil, "U0 Guard/UnboxBlind chargé par GuardService (champ _UnboxBlind)")
 check(FeaturesCfg.GuardBlindDuringUnboxDev == true and (FeaturesCfg.GuardBlindDuringUnbox == true) == ON,
-	"U1 interrupteurs : Dev allumé ; PROD " .. (if ON then "allumé par le banc" else "coupé (valeur du fichier)"))
+	-- xtrue (13/12) : « calcul » lit le fichier (PROD allumé depuis 4af4d394) ; « …coupe » : coupé par le banc (copie : tests.l806.luau.avant-xtrue)
+	"U1 interrupteurs : Dev allumé ; PROD " .. (if ST == "calcul" then "allumé (valeur du fichier)" elseif ON then "allumé" else "coupé par le banc"))
 
 ---------------------------------------------------------------- Guard/UnboxBlind seul
 if Blind then
