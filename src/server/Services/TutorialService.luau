@@ -219,8 +219,8 @@
 --   - Features.TutorialSpawnSafe : PlotService.GetSpawnOverride remplacé (étapes 1 à 3, rien de sécurisé ni d'exposé : côté sûr
 --     de l'arche de la zone 1, tourné vers la vitrine visée, poings en main par ToolService.HoldTool).
 -- Mesures (agent B, server/Services/TutorialTelemetry, chargé s'il est là : sinon rien) : Action ControlTaken, HitTried,
--- HitAccepted (variante = la vitre), OwnBreak, AssistedEntry, SafeReturn, Placed, Displayed, TreadmillOn, TreadmillOff,
--- CashOut, Bought, SecondSteal ; Delay SafeToPlace, UnlockToDisplay, TreadmillTime, TrainToBuy. Envoyées allumé ou éteint
+-- HitAccepted (variante = la vitre), OwnBreak, AssistedEntry, SafeReached, Placed, Displayed, TreadmillEnter, TreadmillLeave,
+-- Collected, Bought, SecondSteal ; Delay SafeToPlace, UnlockToDisplay, TreadmillTime, TrainToBuy. Envoyées allumé ou éteint
 -- (comparaison avant / après), variante « V4 » ou « V3 » sauf HitAccepted.
 --
 -- Funnel d'onboarding (14.2) : AnalyticsService:LogOnboardingFunnelStepEvent(player, n, nom), dans
@@ -2509,8 +2509,8 @@ local function onItemStowed(player: Player, _itemUid: string, _itemId: string)
 	local session = sessions[player]
 	if session then
 		session.storedAt = os.clock()
-		tAction(player, "SafeReturn")
-		milestone(session, "SafeReturn")
+		tAction(player, "SafeReached")
+		milestone(session, "SafeReached")
 		evaluate(session)
 	else
 		-- Cantin 14/12 (mesures, section 15 « autonomie ») : un objet rapporté après la fin du tuto, dans V4.AutonomyWindow s.
@@ -2552,8 +2552,8 @@ local function onCashOut(player: Player, amount: number, source: string)
 	logFunnel(player, FUNNEL_CASHOUT)
 	local session = sessions[player]
 	if session then
-		tAction(player, "CashOut")
-		milestone(session, "CashOut")
+		tAction(player, "Collected")
+		milestone(session, "Collected")
 		if session.step == STEP_DISPLAY then
 			session.cashedOut = true
 		end
@@ -2653,18 +2653,18 @@ local function tick(dt: number)
 			local on = machine == "Treadmill"
 			if on and session.treadmillSince == nil then
 				session.treadmillSince = os.clock()
-				tAction(player, "TreadmillOn", `{variant()}-{trainDuration()}s`)
-				milestone(session, "TreadmillOn")
+				tAction(player, "TreadmillEnter", `{variant()}-{trainDuration()}s`)
+				milestone(session, "TreadmillEnter")
 			elseif not on and session.treadmillSince ~= nil then
 				local since = session.treadmillSince :: number
 				session.treadmillSince = nil
-				tAction(player, "TreadmillOff", `{variant()}-{trainDuration()}s`)
+				tAction(player, "TreadmillLeave", `{variant()}-{trainDuration()}s`)
 				tDelay(player, "TreadmillTime", os.clock() - since)
 			end
 		elseif session.treadmillSince ~= nil then
 			local since = session.treadmillSince :: number
 			session.treadmillSince = nil
-			tAction(player, "TreadmillOff", `{variant()}-{trainDuration()}s`)
+			tAction(player, "TreadmillLeave", `{variant()}-{trainDuration()}s`)
 			tDelay(player, "TreadmillTime", os.clock() - since)
 		end
 		evaluate(session)

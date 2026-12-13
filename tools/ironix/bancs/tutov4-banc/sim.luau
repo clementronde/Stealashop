@@ -222,7 +222,7 @@ do
 		taskLib.spawn(listener, NOVA, uid, itemId)
 	end
 	step(0.6)
-	check(#telemetryOf(NOVA, "SafeReturn") == 1, "mesures : SafeReturn")
+	check(#telemetryOf(NOVA, "SafeReached") == 1, "mesures : SafeReturn")
 	check(stateOk(NOVA, 4, "PlaceFloorItem", P.spawn), "rangé : PlaceFloorItem, flèche vers sa boutique " .. describe(NOVA))
 	-- Point d'apparition : un objet sécurisé, plus d'apparition au départ.
 	local point = FakePlot.GetSpawnOverride(NOVA)
@@ -261,7 +261,7 @@ do
 	check(#telemetryOf(NOVA, "Displayed") == 1 and #telemetryOf(NOVA, "Delay:UnlockToDisplay") == 1, "mesures : Displayed et le délai UnlockToDisplay")
 	cashOut(NOVA, 5, "Pad")
 	step(0.6)
-	check(TutorialService.GetStep(NOVA) == 6 and #telemetryOf(NOVA, "CashOut") == 1, "encaissé : étape 6, mesure CashOut")
+	check(TutorialService.GetStep(NOVA) == 6 and #telemetryOf(NOVA, "Collected") == 1, "encaissé : étape 6, mesure CashOut")
 	NOVA:SetAttribute("TrainingMachine", "Treadmill")
 	step(5.6)
 	if ON then
@@ -273,8 +273,8 @@ do
 	end
 	NOVA:SetAttribute("TrainingMachine", nil)
 	step(0.6)
-	local on = telemetryOf(NOVA, "TreadmillOn")
-	check(#on == 1 and on[1].variant == (if ON then "V4-5s" else "V3-10s") and #telemetryOf(NOVA, "TreadmillOff") == 1 and #telemetryOf(NOVA, "Delay:TreadmillTime") == 1, `mesures du tapis : montée, descente, temps ({on[1] and on[1].variant})`)
+	local on = telemetryOf(NOVA, "TreadmillEnter")
+	check(#on == 1 and on[1].variant == (if ON then "V4-5s" else "V3-10s") and #telemetryOf(NOVA, "TreadmillLeave") == 1 and #telemetryOf(NOVA, "Delay:TreadmillTime") == 1, `mesures du tapis : montée, descente, temps ({on[1] and on[1].variant})`)
 	local tool = if Tools.ById.Plunger then "Plunger" else "Wrench"
 	table.insert(data.Tools.Owned, tool)
 	step(0.6)
