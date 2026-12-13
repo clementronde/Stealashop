@@ -2,8 +2,8 @@
 # Banc decorcollide (Cantin, 14/12 : petit décor cosmétique traversé en poursuite ; Features.DecorNoCollide / …Dev).
 # Vrais Server/Services/DecorCollideService, Config/DecorCollide, Config/DeepFreeze et Contract/Tags sur un faux Workspace
 # (décor retenu, pièces « jamais », modèles et map ajoutés après le démarrage) ; passes :
-#   on   jeu DEV, valeurs du fichier : seul le décor retenu perd CanCollide (CanQuery, CanTouch gardés) ;
-#   off  jeu PROD, valeurs du fichier : rien ne change, aucune connexion (comme avant).
+#   on   jeu DEV, valeurs du fichier : seul le décor retenu passe dans le groupe DecorPass (joueurs et vigiles le traversent, la vue du vigile reste arrêtée) ;
+#   off  jeu PROD, valeurs du fichier : rien ne change, ni groupe ni connexion (comme avant).
 # Hors dépôt : rien. « SAUTÉ » sans DecorCollideService (avant ce lot).
 #   bash run.sh [racine du dépôt]      VERBOSE=1 : chaque contrôle
 set -u

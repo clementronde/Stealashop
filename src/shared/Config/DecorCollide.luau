@@ -1,12 +1,15 @@
 --!strict
 -- Décor sans collision (Cantin, 14/12 : « tout ce qui est stand de fruits, stand de t-shirts, stand fresh veg, les bancs,
 -- tout ça, même les poteaux […] On se prend le truc dedans, ça nous arrête net et on se fait attraper ») : la règle qui
--- dit quelles pièces de Workspace/Map perdent leur collision. Lu par DecorCollideService (serveur), à son Start et pour
--- chaque pièce ajoutée ensuite sous la map. Interrupteur : Features.DecorNoCollide (PROD) / DecorNoCollideDev (DEV).
+-- dit quelles pièces de Workspace/Map les joueurs et les vigiles traversent. Lu par DecorCollideService (serveur), à son
+-- Start et pour chaque pièce ajoutée ensuite sous la map. Interrupteur : Features.DecorNoCollide (PROD) /
+-- DecorNoCollideDev (DEV).
 --
--- Une pièce (BasePart, CanCollide vrai) de Workspace/Map perd sa collision (CanCollide = false ; CanQuery et CanTouch
--- gardés) quand elle-même ou l'un de ses ancêtres sous Map a un nom qui suit un motif de Names, et qu'aucun d'eux (elle
--- comprise) n'est protégé :
+-- Une pièce (BasePart, CanCollide vrai, groupe « Default ») de Workspace/Map passe dans le groupe de collision Group,
+-- qui ne touche pas les groupes de PassGroups (personnages des joueurs et des vigiles) ; CanCollide, CanQuery et
+-- CanTouch ne changent pas : le décor arrête toujours la vue des vigiles (rayons du groupe « Default »), les objets,
+-- le verre lancé, les témoins et le bot. Une pièce est prise quand elle-même ou l'un de ses ancêtres sous Map a un nom
+-- qui suit un motif de Names, et qu'aucun d'eux (elle comprise) n'est protégé :
 --   - nom qui suit un motif de Keep (assets du contrat, exceptions du décor) ;
 --   - tag du contrat (Contract/Tags.List et Tags.CodeTags), sauf ceux de DecorTags (tags purement visuels du décor).
 -- Jamais un chemin : un modèle déplacé ou copié garde sa règle. Motifs Lua ancrés (^ début, $ fin du nom).
@@ -16,13 +19,18 @@
 -- que le décor clairement cosmétique ; un décor douteux (cachette, appui, mur, sur quoi on monte) n'y entre qu'après
 -- son accord : ajouter son motif ici suffit (patinoire et sapin de la zone 3, soucoupe, robot, fusée et rochers de la
 -- zone 5, abribus, clôtures, statues, arbres et rochers du jardin du hub : en attente au 14/12).
--- Inventaire de la place DEV (lecture, 13/12) : 283 pièces coupées, toutes du décor ci-dessous ; sols, routes,
+-- Inventaire de la place DEV (lecture, 13/12) : 283 pièces prises, toutes du décor ci-dessous ; sols, routes,
 -- trottoirs, murs, façades, magasins, parcelles, comptoirs du hub, roue, statues des classements, navires : intacts.
--- Pour Clément : un petit décor cosmétique neuf a CanCollide coupé dans son modèle (CLAUDE.md, Modèles).
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 
 local DecorCollide = {
+	-- Groupe de collision du décor traversé (créé par le code, pas un nom du contrat).
+	Group = "DecorPass",
+	-- Groupes que le décor ne touche plus : joueurs (PlayerCollisionService ; « NightPass » au passage du mur de nuit,
+	-- NightCycleService) et vigiles (GuardService). « Default » n'y est jamais : les rayons de vue des vigiles sont de ce
+	-- groupe, le décor doit continuer à les arrêter.
+	PassGroups = { "Players", "NightPass", "Guards" },
 	-- Décor cosmétique (modèle, dossier ou pièce ; tout ce qu'il contient suit).
 	Names = {
 		"^Etal", -- zone 1 : étals du marché (fruits, t-shirts, Fresh Veg…) ; zone 3 : étals du marché de Noël
@@ -35,7 +43,7 @@ local DecorCollide = {
 		"^ENV_Prop_LampPost$", -- jardin du hub : lampadaires
 		"^ENV_Prop_Planter_Marble$", -- jardin du hub : jardinières de marbre (4 studs)
 	},
-	-- Jamais coupés, même dans un décor de Names : assets du contrat (magasins PNJ et leurs enfants Window, Door, Shutter,
+	-- Jamais pris, même dans un décor de Names : assets du contrat (magasins PNJ et leurs enfants Window, Door, Shutter,
 	-- Bounds…, parcelles, objets, colis, outils). Ajouter ici le nom d'un décor qu'on veut garder solide.
 	Keep = {
 		"^STORE_",

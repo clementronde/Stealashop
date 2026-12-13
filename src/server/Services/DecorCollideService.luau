@@ -1,25 +1,32 @@
 --!strict
 -- DecorCollideService (Cantin, 14/12 : « tout ce qui est stand de fruits, stand de t-shirts, stand fresh veg, les bancs,
 -- tout ça, même les poteaux, il faut que tu retires qu'il y ait une collision parce que ça nous dérange de notre
--- poursuite ») : le joueur, le vigile qui le poursuit et les PNJ traversent le petit décor cosmétique de la map au lieu
--- de s'y arrêter net.
+-- poursuite ») : les joueurs et le vigile qui les poursuit traversent le petit décor cosmétique de la map au lieu de
+-- s'y arrêter net ; le décor cache toujours le voleur au vigile (chef code, 14/12 : la vue reste comme avant).
 --
 -- Interrupteur : Features.DecorNoCollide (PROD) / DecorNoCollideDev (DEV, TEST, LAB), lu une fois au Start
--- (LiveFeatures.On) : un changement est pris au prochain serveur. Coupé : rien, ni parcours de la map ni connexion.
--- Allumé : chaque BasePart de Workspace/Map retenue par la règle de Config/DecorCollide (nom de la pièce ou d'un
--- ancêtre dans Names, rien de protégé sur le chemin : Keep, tags du contrat) passe à CanCollide = false ; CanQuery et
--- CanTouch ne changent pas. Puis chaque pièce ajoutée ensuite sous la map (modèle posé ou recopié en route) suit la même
--- règle (DescendantAdded). La map n'est jamais modifiée dans Studio : tout se fait à l'exécution, sur le serveur.
--- Streaming : côté serveur, toutes les pièces sont là ; un client reçoit chaque pièce avec la valeur du serveur.
+-- (LiveFeatures.On) : un changement est pris au prochain serveur. Coupé : rien, ni groupe, ni parcours, ni connexion.
+-- Allumé : le groupe de collision Config/DecorCollide.Group est créé, non collidable avec PassGroups (« Players »,
+-- « NightPass », « Guards ») ; chaque BasePart de Workspace/Map retenue par la règle (nom de la pièce ou d'un ancêtre
+-- dans Names, rien de protégé sur le chemin : Keep, tags du contrat), solide et encore dans « Default », passe dans ce
+-- groupe. CanCollide, CanQuery et CanTouch ne changent pas ; une pièce déjà dans un autre groupe n'est jamais prise.
+-- Puis chaque pièce ajoutée ensuite sous la map suit la même règle (DescendantAdded). La map n'est jamais modifiée dans
+-- Studio : tout se fait à l'exécution, sur le serveur (groupes et CollisionGroup se répliquent ; streaming : côté
+-- serveur toutes les pièces sont là, un client reçoit chaque pièce avec son groupe).
 --
--- Conséquences voulues (le décor coupé ne compte plus comme un obstacle) : les rayons « RespectCanCollide » des vigiles
--- (vue, passage du corps Guard/Nav, poteau à contourner Guard/Sidestep, prise CatchReach) et PathfindingService
--- l'ignorent, comme le corps du vigile qui le traverse ; un voleur ne se cache plus derrière.
+-- Ce qui ne change pas (le décor reste solide pour « Default » et les autres groupes) : vue des vigiles et rayons de
+-- GuardService (rayParams du groupe « Default », RespectCanCollide : vue, sol, prise CatchReach, Guard/Sidestep qui
+-- contourne un poteau), PathfindingService (ne connaît pas les groupes : les chemins calculés contournent toujours le
+-- décor), témoins et passants (groupe « Witnesses »), bot, verre lancé, objets. Seul Guard/Nav (rayons du corps, du
+-- groupe du vigile) voit le décor comme passable, comme son corps qui le traverse.
+-- Suppose PlayerCollisionService actif (Features.PlayerCollision = false) : un personnage resté en « Default » heurte
+-- encore le décor.
 --
 -- API (bancs) : DecorCollideService.IsDecor(part, map) -> boolean ; DecorCollideService.Apply(map) -> nombre de pièces
--- coupées ; DecorCollideService.Watch(map) -> RBXScriptConnection.
+-- prises ; DecorCollideService.Watch(map) -> RBXScriptConnection.
 
 local CollectionService = game:GetService("CollectionService")
+local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -30,6 +37,7 @@ local LiveFeatures = require(Shared.LiveFeatures) :: any
 
 local SWITCH = "DecorNoCollide"
 local MAP_NAME = "Map"
+local DEFAULT_GROUP = "Default"
 
 local DecorCollideService = {}
 
@@ -104,12 +112,35 @@ function DecorCollideService.IsDecor(part: Instance, map: Instance): boolean
 	return part:IsA("BasePart") and isUnder(part, map) and part ~= map and state(part, map, nil) == "decor"
 end
 
-local function cut(part: Instance, map: Instance, memo: { [Instance]: string }?): boolean
-	if part:IsA("BasePart") and (part :: BasePart).CanCollide and state(part, map, memo) == "decor" then
-		(part :: BasePart).CanCollide = false
+local function take(part: Instance, map: Instance, memo: { [Instance]: string }?): boolean
+	if
+		part:IsA("BasePart")
+		and (part :: BasePart).CanCollide
+		and (part :: BasePart).CollisionGroup == DEFAULT_GROUP
+		and state(part, map, memo) == "decor"
+	then
+		(part :: BasePart).CollisionGroup = Cfg.Group
 		return true
 	end
 	return false
+end
+
+-- Le groupe du décor, non collidable avec les personnages ; false s'il est indisponible (alors rien n'est pris).
+local function setupGroup(): boolean
+	local ok, err = pcall(function()
+		for _, name in { Cfg.Group, table.unpack(Cfg.PassGroups) } do
+			if not PhysicsService:IsCollisionGroupRegistered(name) then
+				PhysicsService:RegisterCollisionGroup(name)
+			end
+		end
+		for _, name in Cfg.PassGroups do
+			PhysicsService:CollisionGroupSetCollidable(Cfg.Group, name, false)
+		end
+	end)
+	if not ok then
+		warn(`[DecorCollideService] groupe de collision {Cfg.Group} indisponible ({err}) : le décor reste solide`)
+	end
+	return ok
 end
 
 function DecorCollideService.Apply(map: Instance): number
@@ -119,7 +150,7 @@ function DecorCollideService.Apply(map: Instance): number
 	for _, descendant in map:GetDescendants() do
 		if descendant:IsA("BasePart") then
 			seen += 1
-			if cut(descendant, map, memo) then
+			if take(descendant, map, memo) then
 				count += 1
 			end
 			if seen % batch == 0 then
@@ -132,18 +163,18 @@ end
 
 function DecorCollideService.Watch(map: Instance): RBXScriptConnection
 	return map.DescendantAdded:Connect(function(descendant: Instance)
-		cut(descendant, map, nil)
+		take(descendant, map, nil)
 	end)
 end
 
 local function run(map: Instance)
 	DecorCollideService.Watch(map)
 	local count = DecorCollideService.Apply(map)
-	print(`[DecorCollideService] {count} pièce(s) de décor sans collision (Config/DecorCollide)`)
+	print(`[DecorCollideService] {count} pièce(s) de décor traversées par les joueurs et les vigiles (groupe {Cfg.Group})`)
 end
 
 function DecorCollideService.Start()
-	if not LiveFeatures.On(SWITCH) then
+	if not LiveFeatures.On(SWITCH) or not setupGroup() then
 		return
 	end
 	local map = Workspace:FindFirstChild(MAP_NAME)

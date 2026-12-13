@@ -7,8 +7,10 @@
 -- d'un tag du contrat, décor douteux pas encore accordé : clôture, arbre, patinoire, abribus, roue du hub).
 -- Passe BANC_PASS (run.sh) :
 --   on   jeu DEV, valeurs du fichier (DecorNoCollide = false, DecorNoCollideDev = true) : seules les pièces du décor
---        retenu perdent CanCollide (CanQuery et CanTouch gardés), au Start et quand un modèle arrive après ;
---   off  jeu PROD, mêmes valeurs : rien ne change, aucune connexion.
+--        retenu passent dans le groupe DecorPass (non collidable avec Players, NightPass, Guards), CanCollide, CanQuery
+--        et CanTouch gardés, au Start et quand un modèle arrive après ; la vue du vigile (rayon du groupe « Default »,
+--        RespectCanCollide) est toujours arrêtée par un étal, le corps du joueur et du vigile le traverse ;
+--   off  jeu PROD, mêmes valeurs : rien ne change, ni groupe ni connexion.
 -- Attentes en littéraux (noms des pièces, nombres comptés à la main dans l'arbre ci-dessous).
 local PASS = BANC_PASS
 local ON = PASS == "on"
@@ -72,6 +74,7 @@ local function new(className, name, props)
 		i.CanCollide = true
 		i.CanQuery = true
 		i.CanTouch = true
+		i.CollisionGroup = "Default"
 	end
 	for k, v in props or {} do
 		i[k] = v
@@ -165,7 +168,31 @@ local function newWorld(features, isDev)
 		LiveFeatures = liveFeatures,
 	}
 	local ReplicatedStorage = { Shared = Shared }
-	local services = { CollectionService = CollectionService, ReplicatedStorage = ReplicatedStorage, Workspace = Workspace }
+	-- Faux PhysicsService, règles de Roblox : un groupe s enregistre une fois ; deux groupes se touchent sauf réglage contraire.
+	local registered = { Default = true }
+	local pairsOff = {}
+	local function key(a, b)
+		return if a < b then a .. "|" .. b else b .. "|" .. a
+	end
+	local PhysicsService = {
+		IsCollisionGroupRegistered = function(_, name)
+			return registered[name] == true
+		end,
+		RegisterCollisionGroup = function(_, name)
+			assert(not registered[name], "groupe déjà enregistré : " .. name)
+			registered[name] = true
+		end,
+		CollisionGroupSetCollidable = function(_, a, b, on)
+			assert(registered[a] and registered[b], "groupe inconnu : " .. a .. " / " .. b)
+			pairsOff[key(a, b)] = not on
+		end,
+		CollisionGroupsAreCollidable = function(_, a, b)
+			return pairsOff[key(a, b)] ~= true
+		end,
+	}
+	w.physics = PhysicsService
+	w.registered = registered
+	local services = { CollectionService = CollectionService, PhysicsService = PhysicsService, ReplicatedStorage = ReplicatedStorage, Workspace = Workspace }
 	local env
 	local loaded = {}
 	local function load(m)
@@ -226,6 +253,7 @@ local function makeMap(Workspace)
 	P(etal, "Montant", "D")
 	local fruit = P(etal, "Bien_Fruit", nil, { CanCollide = false }) -- déjà sans collision : jamais réécrite
 	table.insert(parts.already, fruit)
+	parts.glass = P(etal, "Vitre", nil, { CollisionGroup = "GlassBarrier" }) -- groupe posé par un autre service : jamais écrasé
 	local banc = build(marche, "Model", "Banc")
 	P(banc, "Seat", "D")
 	P(banc, "Backrest", "D")
@@ -294,17 +322,18 @@ local function makeMap(Workspace)
 	return parts
 end
 
-local function allCollide(list)
+-- Intacte : solide et dans « Default », comme dans la place. Traversée : toujours solide (CanCollide), dans DecorPass.
+local function intact(list)
 	for _, p in list do
-		if p.CanCollide ~= true then
+		if p.CanCollide ~= true or p.CollisionGroup ~= "Default" then
 			return false, p.Name
 		end
 	end
 	return true
 end
-local function noneCollide(list)
+local function passed(list)
 	for _, p in list do
-		if p.CanCollide ~= false then
+		if p.CanCollide ~= true or p.CollisionGroup ~= "DecorPass" then
 			return false, p.Name
 		end
 	end
@@ -318,6 +347,14 @@ local function queryTouchKept(list)
 	end
 	return true
 end
+local function why(name)
+	return if name then " (" .. name .. ")" else ""
+end
+-- Règle de Roblox pour un rayon RespectCanCollide de groupe `group` (RaycastParams.CollisionGroup, « Default » par
+-- défaut) : la pièce l'arrête si elle est solide et que son groupe touche celui du rayon. Même règle pour un corps.
+local function stops(w, part, group)
+	return part.CanCollide == true and w.physics:CollisionGroupsAreCollidable(group, part.CollisionGroup)
+end
 
 local FILE = { DecorNoCollide = false, DecorNoCollideDev = true } -- valeurs du fichier (contrôlées en 5)
 local IS_DEV = ON -- on : jeu DEV ; off : jeu PROD
@@ -330,23 +367,24 @@ do
 	check(#parts.K == 25, "1.0 arbre du banc : 25 pièces « jamais » (compte à la main)")
 	w.service.Start()
 	if ON then
-		local ok, name = noneCollide(parts.D)
-		check(ok, "1a allumé : chaque pièce du décor retenu sans collision" .. (name and (" (" .. name .. ")") or ""))
-		local ok2, name2 = allCollide(parts.K)
-		check(ok2, "1b allumé : aucune pièce « jamais » touchée (sol, magasin, parcelle, tags, décor douteux, hors map)" .. (name2 and (" (" .. name2 .. ")") or ""))
+		local ok, name = passed(parts.D)
+		check(ok, "1a allumé : chaque pièce du décor retenu dans DecorPass, toujours solide" .. why(name))
+		local ok2, name2 = intact(parts.K)
+		check(ok2, "1b allumé : aucune pièce « jamais » touchée (sol, magasin, parcelle, tags, décor douteux, hors map)" .. why(name2))
 		local ok3, name3 = queryTouchKept(parts.D)
-		check(ok3, "1c allumé : CanQuery et CanTouch gardés sur le décor" .. (name3 and (" (" .. name3 .. ")") or ""))
-		check(parts.already[1].CanCollide == false, "1d pièce déjà sans collision : inchangée")
-		check(w.printed ~= nil and string.find(w.printed, "17 pièce", 1, true) ~= nil, "1e sortie : 17 pièces coupées annoncées")
+		check(ok3, "1c allumé : CanQuery et CanTouch gardés sur le décor" .. why(name3))
+		check(parts.already[1].CanCollide == false and parts.already[1].CollisionGroup == "Default", "1d pièce déjà sans collision : inchangée")
+		check(w.printed ~= nil and string.find(w.printed, "17 pièce", 1, true) ~= nil, "1e sortie : 17 pièces prises annoncées")
 		check(parts.map.DescendantAdded:Live() == 1, "1f une seule connexion sur la map (pièces ajoutées ensuite)")
+		check(parts.glass.CollisionGroup == "GlassBarrier" and parts.glass.CanCollide == true, "1g pièce d'un étal déjà dans un autre groupe : laissée à son groupe")
 	else
-		local ok, name = allCollide(parts.D)
-		check(ok, "1a coupé : le décor garde sa collision, comme avant" .. (name and (" (" .. name .. ")") or ""))
-		local ok2 = allCollide(parts.K)
-		check(ok2, "1b coupé : rien d'autre ne change")
-		check(parts.already[1].CanCollide == false, "1d coupé : pièce déjà sans collision inchangée")
+		local ok, name = intact(parts.D)
+		check(ok, "1a coupé : le décor reste solide et dans « Default », comme avant" .. why(name))
+		check(intact(parts.K), "1b coupé : rien d'autre ne change")
+		check(parts.already[1].CanCollide == false and parts.already[1].CollisionGroup == "Default", "1d coupé : pièce déjà sans collision inchangée")
 		check(w.printed == nil, "1e coupé : aucune sortie")
 		check(parts.map.DescendantAdded:Live() == 0 and w.Workspace.ChildAdded:Live() == 0, "1f coupé : aucune connexion")
+		check(w.registered.DecorPass == nil, "1g coupé : aucun groupe de collision créé")
 	end
 end
 
@@ -383,17 +421,17 @@ do
 	-- un éclat ajouté dans le magasin d'origine
 	local shard = put(new("Part", "Shard_01"), parts.map:FindFirstChild("Zone_1"):FindFirstChild("STORE_Z1_Kiosque"))
 	if ON then
-		check(t.CanCollide == false and s.CanCollide == false, "2a allumé : étal ajouté d'un bloc après le démarrage sans collision")
-		check(seat.CanCollide == false, "2b allumé : pièce ajoutée dans un banc déjà posé sans collision")
+		check(passed({ t, s }), "2a allumé : étal ajouté d'un bloc après le démarrage pris (DecorPass)")
+		check(passed({ seat }), "2b allumé : pièce ajoutée dans un banc déjà posé prise")
 		check(t.CanQuery == true and t.CanTouch == true, "2c allumé : CanQuery et CanTouch gardés")
 	else
-		check(t.CanCollide == true and s.CanCollide == true and seat.CanCollide == true, "2a coupé : décor ajouté ensuite garde sa collision")
+		check(intact({ t, s, seat }), "2a coupé : décor ajouté ensuite intact")
 		check(true, "2b coupé : (rien à suivre)")
 		check(t.CanQuery == true and t.CanTouch == true, "2c coupé : CanQuery et CanTouch inchangés")
 	end
-	check(mur.CanCollide == true, "2d pièce ajoutée hors du décor : garde sa collision")
-	check(pole.CanCollide == true, "2e lampadaire dans une copie de magasin PNJ (tag) : garde sa collision")
-	check(shard.CanCollide == true, "2f pièce ajoutée dans un magasin PNJ : garde sa collision")
+	check(intact({ mur }), "2d pièce ajoutée hors du décor : intacte")
+	check(intact({ pole }), "2e lampadaire dans une copie de magasin PNJ (tag) : intact")
+	check(intact({ shard }), "2f pièce ajoutée dans un magasin PNJ : intacte")
 end
 
 ---------------------------------------------------------------- 3. map posée après le démarrage
@@ -408,11 +446,11 @@ do
 	map.Parent = nil
 	put(map, w.Workspace)
 	if ON then
-		check(noneCollide(parts.D), "3a allumé : map arrivée après le Start, décor sans collision")
-		check(allCollide(parts.K), "3b allumé : map arrivée après le Start, pièces « jamais » intactes")
+		check(passed(parts.D), "3a allumé : map arrivée après le Start, décor pris")
+		check(intact(parts.K), "3b allumé : map arrivée après le Start, pièces « jamais » intactes")
 	else
-		check(allCollide(parts.D), "3a coupé : map arrivée après le Start, rien ne change")
-		check(allCollide(parts.K), "3b coupé : rien d'autre")
+		check(intact(parts.D), "3a coupé : map arrivée après le Start, rien ne change")
+		check(intact(parts.K), "3b coupé : rien d'autre")
 	end
 end
 
@@ -435,15 +473,15 @@ do
 	local w2 = newWorld({ DecorNoCollide = false, DecorNoCollideDev = true }, false)
 	local p2 = makeMap(w2.Workspace)
 	w2.service.Start()
-	check(allCollide(p2.D), "4d DecorNoCollideDev hors du DEV : rien")
+	check(intact(p2.D), "4d DecorNoCollideDev hors du DEV : rien")
 	local w3 = newWorld({ DecorNoCollide = true, DecorNoCollideDev = false }, false)
 	local p3 = makeMap(w3.Workspace)
 	w3.service.Start()
-	check(noneCollide(p3.D) and allCollide(p3.K), "4e DecorNoCollide (PROD) : allumé partout, même règle")
+	check(passed(p3.D) and intact(p3.K), "4e DecorNoCollide (PROD) : allumé partout, même règle")
 	local w4 = newWorld({ DecorNoCollide = false, DecorNoCollideDev = false }, true)
 	local p4 = makeMap(w4.Workspace)
 	w4.service.Start()
-	check(allCollide(p4.D), "4f les deux coupés dans le DEV : rien")
+	check(intact(p4.D), "4f les deux coupés dans le DEV : rien")
 end
 
 ---------------------------------------------------------------- 5. sources
@@ -455,6 +493,29 @@ do
 	check(string.find(features, "DecorNoCollide = false,", 1, true) ~= nil and string.find(features, "DecorNoCollideDev = true,", 1, true) ~= nil, "5a Config/Features : DecorNoCollide = false (C2), DecorNoCollideDev = true")
 	check(string.find(TAGS_SOURCE, 'Tag = "NPCStore"', 1, true) ~= nil and string.find(TAGS_SOURCE, 'Tag = "WindSway"', 1, true) ~= nil, "5b Contract/Tags : NPCStore et WindSway au contrat")
 	check(string.find(SERVICE_SOURCE, "Workspace/Map", 1, true) ~= nil and string.find(SERVICE_SOURCE, "GetFullName", 1, true) == nil, "5c service : aucune recherche par chemin complet")
+end
+
+---------------------------------------------------------------- 6. vue du vigile et corps qui traversent
+-- Un voleur accroupi derrière l'étal Etal_20 : la ligne vigile → voleur coupe sa Table. Rayon de vue du vigile =
+-- GuardService.rayParams (groupe « Default », RespectCanCollide). Corps : joueur « Players », de nuit « NightPass »,
+-- vigile « Guards » (et les rayons du corps Guard/Nav, de son groupe). Témoins : « Witnesses ».
+do
+	local w = newWorld(FILE, IS_DEV)
+	local parts = makeMap(w.Workspace)
+	w.service.Start()
+	local tableEtal = parts.D[1]
+	check(tableEtal.Name == "Table" and tableEtal.Parent.Name == "Etal_20", "6.0 pièce visée : Table de Etal_20")
+	check(stops(w, tableEtal, "Default"), "6a vue du vigile vers un voleur derrière un étal : toujours arrêtée" .. (if ON then " (allumé)" else " (coupé)"))
+	check(stops(w, parts.K[1], "Players") and stops(w, parts.K[1], "Guards"), "6b le sol (Ground) porte toujours joueurs et vigiles")
+	if ON then
+		check(not stops(w, tableEtal, "Players"), "6c allumé : le joueur traverse l'étal")
+		check(not stops(w, tableEtal, "NightPass"), "6d allumé : le joueur au passage du mur de nuit traverse l'étal")
+		check(not stops(w, tableEtal, "Guards"), "6e allumé : le vigile (et ses rayons du corps) traverse l'étal")
+		check(stops(w, tableEtal, "Witnesses"), "6f allumé : les témoins heurtent toujours l'étal (comme avant)")
+		check(w.physics:CollisionGroupsAreCollidable("DecorPass", "DecorPass") and w.physics:CollisionGroupsAreCollidable("DecorPass", "Default"), "6g allumé : DecorPass touche Default et lui-même (objets, rayons)")
+	else
+		check(stops(w, tableEtal, "Players") and stops(w, tableEtal, "Guards"), "6c coupé : l'étal arrête joueur et vigile, comme avant")
+	end
 end
 
 print(`{checks} vérification(s), {fails} échec(s)`)
