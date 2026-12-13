@@ -42,7 +42,8 @@ build_luckrush() {
 	if [ "${VERBOSE:-}" = "1" ]; then echo "VERBOSE = true"; else echo "VERBOSE = false"; fi
 	echo "SOURCES = {}"
 	sources server/Services/EventService.luau server/Services/StoreHeistService.luau shared/OpenLuck.luau \
-		shared/Config/DeepFreeze.luau shared/Config/Features.luau shared/Config/LiveEvents.luau shared/Config/ShelfOpen.luau
+		shared/Config/DeepFreeze.luau shared/Config/Features.luau shared/Config/LiveEvents.luau shared/Config/ShelfOpen.luau \
+		shared/ChanceDetails.luau
 	tr -d '\r' < "$H/luckrush.luau"
 }
 

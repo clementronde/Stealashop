@@ -156,6 +156,21 @@ end
 local function truckEvent(reveal)
 	return eval(openingCombine or "nil", reveal), eval(openingV2 or "nil", reveal)
 end
+-- Vue des chances (décision n° 2, fusionnée le 13/12) : la part Event de ChanceDetails.PartsOf, extraite du texte et évaluée
+-- (AdminAbuse.LuckAttribute = « AdminAbuseShelfLuck », vérifié par le banc chancesvraies).
+local CHANCES = SOURCES["shared/ChanceDetails.luau"]
+local partsBody = string.match(CHANCES, "\nfunction ChanceDetails%.PartsOf%(.-\nend\n") or ""
+local viewExpr = string.match(partsBody, "\n%s*Event = ([^\n]+),")
+check("X3 ChanceDetails.PartsOf : part Event trouvée", viewExpr ~= nil)
+local function viewEvent(reveal)
+	local fn = assert(loadstring("return " .. (viewExpr or "nil"), "vue"))
+	setfenv(fn, { reveal = reveal, workspace = Workspace, AdminAbuse = { LuckAttribute = "AdminAbuseShelfLuck" } })
+	return fn()
+end
+-- La vue montre-t-elle le même bonus que le tirage d'un colis PNJ, coupé et allumé ?
+local function viewMatches(ON, OFF)
+	return viewEvent(ON) == npcEvent(ON) and viewEvent(OFF) == npcEvent(OFF)
+end
 
 ---------------------------------------------------------------- B bannière et effet du format (Config/LiveEvents)
 setup(nil)
@@ -188,16 +203,19 @@ check("R2 allumé, LUCK ×3 en cours : colis PNJ ×3", npcEvent(ON) == 3, npcEve
 local t1, t2 = truckEvent(OFF)
 local u1, u2 = truckEvent(ON)
 check("R3 camion et fourgon : ×3, coupé ou allumé (inchangés)", t1 == 3 and t2 == 3 and u1 == 3 and u2 == 3)
+check("V1 LUCK ×3 : la vue des chances montre le bonus du tirage (allumé ×3, coupé aucun)", viewMatches(ON, OFF) and viewEvent(ON) == 3, viewEvent(ON))
 -- B : admin abuse Luck ×2 en plus (AdminAbuseService : surcouche d'EventService + attribut AdminAbuseShelfLuck).
 Events.SetOverlay({ ShelfLuck = 2 })
 attrs.AdminAbuseShelfLuck = 2
 check("R4 LUCK ×3 et admin abuse Luck ×2 : LiveEventShelfLuck = 6 (EventService multiplie)", attrs.LiveEventShelfLuck == 6, attrs.LiveEventShelfLuck)
 check("R5 coupé, les deux : ×2 (le boost de l'admin abuse seul, comme avant)", npcEvent(OFF) == 2, npcEvent(OFF))
 check("R6 allumé, les deux : ×6, le ×2 compté une seule fois (pas ×12)", npcEvent(ON) == 6, npcEvent(ON))
+check("V2 LUCK ×3 et admin abuse ×2 : la vue montre le bonus du tirage (allumé ×6, coupé ×2)", viewMatches(ON, OFF) and viewEvent(ON) == 6 and viewEvent(OFF) == 2)
 -- C : LUCK ×3 arrêté, admin abuse seul : rien ne change pour l'admin abuse.
 Events.Stop("banc")
 check("R7 LUCK ×3 arrêté : bannière retirée, LiveEventShelfLuck = 2 (admin abuse seul)", attrs.LiveEvent == nil and attrs.LiveEventShelfLuck == 2, attrs.LiveEventShelfLuck)
 check("R8 admin abuse seul : ×2 coupé comme allumé", npcEvent(OFF) == 2 and npcEvent(ON) == 2)
+check("V3 admin abuse seul : la vue montre ×2, coupé comme allumé", viewMatches(ON, OFF) and viewEvent(ON) == 2)
 -- D : plus rien.
 Events.SetOverlay(nil)
 attrs.AdminAbuseShelfLuck = nil
