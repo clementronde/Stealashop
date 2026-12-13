@@ -32,6 +32,11 @@
 --   puis StatsService.AddSpeed). V0 du chef code (rien n'est jamais perdu après un paiement) : descendu du tapis, parti
 --   ou bulle disparue entre le clic et le reçu, le boost attend dans le profil la prochaine seconde de tapis, sans
 --   limite de temps ; un boost payé pendant un bonus en cours attend sa fin (jamais écrasé). Coupé : comme avant.
+--   Audit du 13/12 (Features.PaidBubbleKeep / PaidBubbleKeepDev, lu à chaque fin de séance) : le boost payé appliqué est
+--   suivi ici tant que le bonus du tapis est le sien (même ×N, relance par une bulle gratuite comprise) ; si la séance
+--   finit avant ses derniers crédits (saut, mort, TrainingService.Stop, départ : TrainingService.BoostCut), son entrée
+--   revient en tête de PaidBubbleBoosts avec Credits = ce qui reste, versé à la séance suivante (jamais plus que les
+--   crédits d'une bulle). Coupé : le reste est perdu, comme avant.
 --
 -- API (côté serveur ; bancs) :
 --   BubbleService.Draw(roll) -> (number, string?)
@@ -102,6 +107,16 @@ local function monetization(): any
 end
 local function dataService(): any
 	return optional(script.Parent, "DataService")
+end
+
+-- Audit du 13/12 : Features.PaidBubbleKeep en vigueur (Shared/LiveFeatures ; absent d'un banc : coupé).
+local function keepOn(): boolean
+	local live = optional(ReplicatedStorage.Shared, "LiveFeatures")
+	if live == nil then
+		return false
+	end
+	local ok, on = pcall(live.On, "PaidBubbleKeep")
+	return ok and on == true
 end
 
 -- Bulles payantes allumées dans ce jeu (Config/Monetization.BubblesPaid.Live).
@@ -223,6 +238,43 @@ local function owedOf(player: Player): { any }?
 	return if type(list) == "table" and list[1] ~= nil then list else nil
 end
 
+-- Audit du 13/12 (PaidBubbleKeep) : entrée du boost payé dont le bonus tourne sur le tapis de ce joueur (retirée du profil
+-- par applyOwed), tant que ce bonus est le sien.
+local paidRunning: { [Player]: any } = {}
+
+-- Oublie le boost payé suivi s'il ne tourne plus : séance finie (rendu déjà fait par boostCut, appelé pendant la fin de
+-- séance), crédits tous versés, ou remplacé par une bulle plus forte.
+local function settlePaid(player: Player)
+	local entry = paidRunning[player]
+	if
+		entry ~= nil
+		and (not TrainingService.IsTraining(player) or TrainingService.BubbleMultiplier(player) ~= entry.Multiplier)
+	then
+		paidRunning[player] = nil
+	end
+end
+
+-- TrainingService.BoostCut (fin de séance) : un bonus ×multiplier garde `left` crédits pas versés. Boost payé suivi et
+-- interrupteur allumé : son entrée revient en tête du profil avec Credits = left. Sans yield.
+local function boostCut(player: Player, multiplier: number, left: number)
+	local entry = paidRunning[player]
+	paidRunning[player] = nil
+	if entry == nil or entry.Multiplier ~= multiplier or not keepOn() then
+		return
+	end
+	local service = dataService()
+	local data: any = if service then service.Get(player) else nil
+	if data == nil then
+		warn(`[BubbleService] {player.Name} : boost payé ×{multiplier}, {left} crédit(s) pas versé(s), profil plus chargé`)
+		return
+	end
+	if type(data[OWED_FIELD]) ~= "table" then
+		data[OWED_FIELD] = {}
+	end
+	entry.Credits = math.floor(left)
+	table.insert(data[OWED_FIELD], 1, entry)
+end
+
 -- 12/12 (BubblesPaid) : applique le plus ancien boost payé si le joueur est en séance sur le tapis et qu'aucun bonus de
 -- bulle ne tourne (sinon il attend : jamais écrasé). Sans yield. true : une entrée retirée (appliquée ou illisible).
 local function applyOwed(player: Player): boolean
@@ -240,7 +292,13 @@ local function applyOwed(player: Player): boolean
 		return true
 	end
 	local credits = if multiplier >= Bubbles.BigFrom then Bubbles.BoostCreditsBig else Bubbles.BoostCredits
+	-- Audit du 13/12 (PaidBubbleKeep) : entrée rendue à une fin de séance : seulement ses crédits pas versés.
+	local left = entry.Credits
+	if type(left) == "number" and left >= 1 and left < credits then
+		credits = math.floor(left)
+	end
 	if TrainingService.BubbleBoost(player, multiplier, credits) then
+		paidRunning[player] = entry
 		return true
 	end
 	-- Rythme coupé : le gain d'un coup, comme une bulle gratuite (annoncé avant la hausse de Speed, à un id à part).
@@ -310,6 +368,10 @@ function BubbleService.Step(now: number)
 			states[player] = nil
 		end
 	end
+	-- Audit du 13/12 : boosts payés suivis qui ne tournent plus (joueurs partis compris, après leur fin de séance).
+	for player in paidRunning do
+		settlePaid(player)
+	end
 end
 
 function BubbleService.Claim(player: Player, id: string): (boolean, string | number)
@@ -366,6 +428,7 @@ function BubbleService.Claim(player: Player, id: string): (boolean, string | num
 	-- Cantin (09/12) : rythme du tapis allumé : les BoostCredits crédits suivants du tapis × N (BoostCreditsBig pour la
 	-- plus forte à partir de ×BigFrom), versés une fois par seconde par TrainingService ; rien d'un coup.
 	-- BubbleGone sans gain : le client ne montre pas de « +X », l'effet de rythme le remplace.
+	settlePaid(player) -- audit du 13/12 : un boost payé déjà fini n'est plus suivi (avant que celle-ci prenne la place)
 	local kept = math.max(bubble.multiplier, TrainingService.BubbleMultiplier(player))
 	local credits = if kept >= Bubbles.BigFrom then Bubbles.BoostCreditsBig else Bubbles.BoostCredits
 	if TrainingService.BubbleBoost(player, bubble.multiplier, credits) then
@@ -414,6 +477,7 @@ function BubbleService.GetBubbles(player: Player): { Bubble }
 end
 
 function BubbleService.Init()
+	TrainingService.BoostCut = boostCut -- audit du 13/12 (PaidBubbleKeep) : fin de séance pendant un boost payé
 	Net.Server.ClaimBubble:Connect(function(player: Player, id: string)
 		BubbleService.Claim(player, id)
 	end)

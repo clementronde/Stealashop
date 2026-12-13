@@ -32,6 +32,13 @@ Vector3 = {
 	end,
 }
 
+-- Config/Tutorial (SmashHint.Size) a un Vector2 : sans effet sur l'équilibrage.
+Vector2 = {
+	new = function(x, y)
+		return { X = x, Y = y }
+	end,
+}
+
 local RefMT = {}
 local function ref(path)
 	return setmetatable({ __path = path }, RefMT)

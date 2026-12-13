@@ -19,6 +19,7 @@ local Shared = ReplicatedStorage.Shared
 local Codes = require(Shared.Config.Codes)
 local Items = require(Shared.Config.Items)
 local Zones = require(Shared.Config.Zones)
+local LiveFeatures = require(Shared.LiveFeatures) -- Cantin 13/12 : GiftZoneFromHeist
 local Net = require(Shared.Net.Net)
 local ProfileTypes = require(Shared.Types.Profile)
 
@@ -77,6 +78,17 @@ local function bestZone(data: Data): number
 	return best
 end
 
+-- Cantin 13/12 (décision n° 1 de l'audit, sa règle du 02/12 « un cadeau ne fait jamais monter » ; Features.GiftZoneFromHeist) :
+-- la zone de référence de RewardService (referenceZone) : BestHeistZone, la plus haute zone braquée (0 = aucune : zone 1),
+-- bornée aux zones de Config/Zones ; HeistZoneReference coupé, ou profil sans le champ : bestZone. Coupé : bestZone.
+local function giftZone(data: Data): number
+	local best = (data :: any).BestHeistZone
+	if not LiveFeatures.On("GiftZoneFromHeist") or not LiveFeatures.On("HeistZoneReference") or type(best) ~= "number" or best ~= best then
+		return bestZone(data)
+	end
+	return math.clamp(math.floor(best), 1, #Zones)
+end
+
 -- Donne la récompense ; true si c'est donné. Sans yield.
 local function give(player: Player, data: Data, reward: CodeReward): boolean
 	local kind = reward.Kind
@@ -87,7 +99,7 @@ local function give(player: Player, data: Data, reward: CodeReward): boolean
 	elseif kind == "Potion" then
 		return PotionService.AddStock(player, reward.PotionId or "", reward.Count or 1)
 	elseif kind == "Item" then
-		local zone = math.max(bestZone(data), reward.MinZone or 1)
+		local zone = math.max(giftZone(data), reward.MinZone or 1)
 		-- a440 (Features.ZoneBoxEverywhere) : le colis de zone de la règle Config/Rewards.TierZoneBox[Tier], depuis cette
 		-- zone de référence, sans scène (comme avant) ; MinRarity ne compte plus. Coupé, ou type sans règle : comme avant.
 		if ZoneBoxEverywhere ~= nil and ZoneBoxEverywhere.Enabled() then

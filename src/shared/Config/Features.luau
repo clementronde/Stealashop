@@ -2888,6 +2888,80 @@ local Features = {
 	TutorialStoreClosedSkip = false,
 	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialStoreClosedSkipDev = true,
+	-- Audit du 13/12 (tapis, P1 ; « fais tout » de Cantin) : bulle payée (×10 à ×100) dont le joueur quitte le tapis avant
+	-- la fin de ses crédits (saut, mort, sortie par un service ou une renaissance, départ du jeu) : les crédits pas versés
+	-- reviennent en tête de PaidBubbleBoosts du profil ({ Multiplier, At, Credits }) et sont versés à la prochaine séance,
+	-- une seule fois (BubbleService, à la fin de séance de TrainingService). Bulles gratuites inchangées (rien de rendu).
+	-- Lu à chaque fin de séance. Éteint en PROD (décision C2) ; false = le reste est perdu, comme avant.
+	PaidBubbleKeep = false,
+	-- Audit du 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	PaidBubbleKeepDev = true,
+	-- Cantin 13/12 (audit, décision n° 5) : les colis du camion et du fourgon d'une zone ne donnent que les raretés que
+	-- cette zone peut donner, comme les rayons des magasins PNJ (avant : un Secret de la zone 6 sortait en zones 1 à 5,
+	-- 3 % d'une caisse Légendaire du camion de zone 5). Lu par StoreHeistService.drawShelfContent (VehicleZoneRarity)
+	-- à chaque tirage : un Secret ou une Divine que la zone n'a pas (Rarities.Allows) descend à la rareté en dessous.
+	-- Éteint en PROD (décision C2) ; false = comme avant.
+	VehicleBoxZoneRarity = false,
+	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	VehicleBoxZoneRarityDev = true,
+	-- Audit du 13/12 (achats, I2 ; « fais tout » de Cantin) : la fenêtre d'achat ×2, ×4 ou ×8 Server Luck ouverte par le
+	-- serveur (remote PromptServerLuck, MonetizationService onPromptServerLuck) ne l'est que si la règle Roblox des objets
+	-- payants au hasard, lue par le serveur (PolicyService, PaidRandomPolicy), dit « allowed » : jamais pour un compte
+	-- restreint ou dont la règle est encore illisible (même règle que les reçus, les tours de roue et la carte du client).
+	-- L'escalier L-731 passe d'abord (son message est inchangé). Lu à chaque demande (pris au prochain serveur). Éteint en
+	-- PROD (décision C2) ; false = fenêtre ouverte sans lire la règle, comme avant.
+	ServerLuckPolicyServer = false,
+	-- Audit du 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ServerLuckPolicyServerDev = true,
+	-- Audit du 13/12 (achats, I1 ; « fais tout » de Cantin) : dans le don d'un pack d'argent, du pack de départ et d'une
+	-- Server Luck (MonetizationService grantCashPack, grantStarterPack, grantServerLuck), l'effet qui ne se refait pas
+	-- (argent, tranche de chance) est le dernier pas qui peut lever une erreur : l'outil du pack de départ (sans double) avant,
+	-- boost, télémétrie, publication et annonce après, protégés. Une erreur là n'est qu'un avertissement : le don ne passe
+	-- plus en PendingGrants pour être redonné en entier (argent ou chance en double). Lu à chaque don (pris au prochain
+	-- serveur). Éteint en PROD (décision C2) ; false = l'ordre d'avant, comme avant.
+	GrantEffectLast = false,
+	-- Audit du 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GrantEffectLastDev = true,
+	-- Audit du 13/12 (achats, M1 ; « fais tout » de Cantin) : le message « +X Speed added! » d'un pack de Speed
+	-- (MonetizationService.SpeedPacks.grant) montre la Speed affichée, × le trail équipé (StatsService.GetTrailMultiplier),
+	-- comme la carte de la boutique (RobuxShopController : SpeedPackGain × TrailMultiplier) ; la Speed donnée ne change pas.
+	-- Lu à chaque don (pris au prochain serveur). Éteint en PROD (décision C2) ; false = montant brut, comme avant.
+	SpeedPackMessageFix = false,
+	-- Audit du 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	SpeedPackMessageFixDev = true,
+	-- Audit 13/12 n° 9 (casseur bloqué « greedy ») : « un seul braquage à la fois » suit la règle écrite en tête de
+	-- StoreHeistService : le magasin d'un casseur ne compte plus comme braquage en cours une fois son chrono HEIST fini
+	-- (ChronoOver), même encore ouvert parce qu'un autre joueur est dedans (StoreStealth). Avant : le casseur jamais entré
+	-- était refusé (« Easy there, greedy! ») sur toutes les autres vitrines PNJ tant que l'autre restait dedans. Lu à chaque
+	-- coup sur une vitrine PNJ (StoreHeistService.otherHeist) et à chaque pas (Heist/HeistStores.Ids, ce que sait le client).
+	-- Éteint en PROD (décision C2) ; false = comme avant.
+	HeistGreedyFix = false,
+	-- Audit 13/12 n° 9 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	HeistGreedyFixDev = true,
+	-- Audit 13/12 n° 10 (inventaire plein) : un colis (rayon PNJ, ou rayon d'événement : camion, fourgon, Fortune Tower) ne
+	-- s'ouvre plus quand l'inventaire d'objets est plein (DisplayService.HasInventoryRoom, le contrôle d'UnboxService.stowItem
+	-- à l'arrivée en zone safe) : « Your inventory is full: make room before opening a box. », au début comme à la fin du
+	-- maintien (StoreHeistService.FullGuard). Avant : l'ouverture se faisait, puis l'objet était perdu en zone safe. Lu à
+	-- chaque ouverture. Éteint en PROD (décision C2) ; false = comme avant.
+	UnboxFullInventoryGuard = false,
+	-- Audit 13/12 n° 10 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	UnboxFullInventoryGuardDev = true,
+	-- Audit 13/12 (n° 5, lot L6a) : le record « Most money/s » et le classement de la semaine gardaient un boost qui venait
+	-- de finir (×2 argent, événement, admin abuse) ou le bonus d'un ami qui venait de partir : LeaderboardService divisait
+	-- l'attribut Income, remis au plus une fois par seconde, par le facteur du moment lu en direct. Allumé : le revenu affiché
+	-- est recalculé au même instant que ce facteur (LeaderboardService.recordIncome, lu à chaque calcul du record). Les
+	-- records déjà gonflés restent (décision de Cantin). Éteint en PROD (décision C2) ; false = l'attribut, comme avant.
+	LeaderboardIncomeNow = false,
+	-- Audit 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	LeaderboardIncomeNowDev = true,
+	-- Cantin 13/12 (décision n° 1 de l'audit, sa règle du 02/12 « un cadeau ne fait jamais monter ») : la roue et les quêtes
+	-- (Prize/Grant, lots Box et ZoneBox) et les codes « Item » (CodeService) prennent la zone de leurs cadeaux d'après la plus
+	-- haute zone braquée (BestHeistZone), comme RewardService (HeistZoneReference), et plus d'après la meilleure zone des
+	-- objets possédés (cadeaux compris). Lu à chaque don. Les objets déjà donnés restent. Éteint en PROD (décision C2) ;
+	-- false = comme avant.
+	GiftZoneFromHeist = false,
+	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GiftZoneFromHeistDev = true,
 	-- Cantin 13/12 (décision n° 9 de l'audit) : Night et Day retirés des événements du monde permis en ligne
 	-- (Config/Admin.OnlineEvents : Truck, Van) ; hors de Studio, NightCycleService.SkipTo les refusait toujours, avec le faux
 	-- message « Day/night cycle is off. ». En PROD, leurs boutons sont cachés ; Studio garde son raccourci. Lu au chargement
