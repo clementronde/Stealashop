@@ -30,15 +30,15 @@ local LaunchProfile = {
 		TableCommit = "10472808",
 		Exceptions = "tools/ironix/profil-lancement.exceptions.tsv",
 		Plan = "docs/claude/plan-de-sortie.md",
-		BaseCommit = "b1edc210", -- commit sur lequel le script a tourné (le module est dans le suivant)
+		BaseCommit = "1befb4a2", -- commit sur lequel le script a tourné (le module est dans le suivant)
 	},
 	-- La règle du profil, dite telle quelle au démarrage.
 	Rule = "DEV moins les exclusions de Cantin (10/12)",
 	-- Empreinte du contenu des profils (FNV-1a 32 bits), recalculée en jeu : un module retouché à la main se voit.
-	Fingerprint = "40f1a4d1",
+	Fingerprint = "7ee0e9ce",
 	Profiles = {
 		V1Candidate = {
-			-- Fonctions allumées (403).
+			-- Fonctions allumées (404).
 			On = {
 				"RobuxShop", -- DEV : RobuxShop = true ; avant : condition : Cantin 07/12 ; plan 3.2 ; tableau : oui, « Clément 07/12 : oui ; Cantin crée lui-même les produits et les gamepasses (29/11) »
 				"RobuxShopPreview", -- DEV : RobuxShopPreview = true ; avant : tableau : sans choix, déjà allumée en PROD
@@ -443,6 +443,7 @@ local LaunchProfile = {
 				"VanRouteEnd", -- DEV : VanRouteEndDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"VanGaugeDecimals", -- DEV : VanGaugeDecimalsDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 				"VanTooWeak", -- DEV : VanTooWeakDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
+				"FeedbackPromptStreaming", -- DEV : FeedbackPromptStreamingDev = true ; ÉTAIT NON (absente du tableau : X du fichier = false, variante Dev éteinte) : allumée par la règle du 10/12, à exclure par Cantin s'il ne la veut pas
 			},
 			-- Fonctions éteintes (36).
 			Off = {
@@ -616,6 +617,7 @@ local LaunchProfile = {
 		{ Switch = "VanRouteEnd", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "VanGaugeDecimals", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 		{ Switch = "VanTooWeak", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
+		{ Switch = "FeedbackPromptStreaming", Was = "absente du tableau : X du fichier = false, variante Dev éteinte" },
 	} :: { WasOff },
 	-- Fonctions éteintes dans le DEV mais allumées dans le profil sur décision de Cantin (ligne « oui » des exceptions).
 	BeyondDev = {
@@ -679,7 +681,7 @@ local LaunchProfile = {
 	-- Lignes du tableau ou des exceptions sans interrupteur dans Config/Features, le jour de la génération.
 	NoSwitch = {} :: { string },
 	-- Interrupteurs de Config/Features absents du tableau et des exceptions, le jour de la génération (rangés par la règle).
-	NotInTable = {"ChaseResumeCalm", "GuardReturnThroughShutter", "CatchThrowForward", "ChaseCatchHoldFix", "ChaseToSafeLine", "PassersbyZ2", "PasserbyShoutOnBreak", "DepositInsideOnly", "ItemsChristmasSpace", "ItemsPrehistoGreece", "BubbleSounds", "TreadmillSoundCalm", "TreadmillPopsScatter", "ChaseMusicOnSpotted", "TrapSlipSound", "ServerLuckKeep", "ServerLuckStairs", "ServerLuckHideNext", "UnboxRollOdds", "UnboxOddsCountUp", "UnboxRevealGrow", "UnboxOpenSequence", "UnboxAisleCamera", "UnboxHideShelves", "Luck3OnHold", "SkillTreeBonusText", "SkillTreeV2", "SkillTreeReadable", "DoorBreaker", "RagdollCap", "ToolIdleOwnPoses", "OpenNowShopHidden", "CarryWeightLabel", "BoxPerZone", "AdminProdSafety", "AdminWorldEventsOnline", "TreadmillTierButton", "ChanceDetailsView", "LuckOddsHidden", "DailyJ2J7", "Playtime7", "StealthZoneDim", "ChaseOnStoreExit", "GuardConeInstantRed", "ShopLockButton", "ShopLock", "ShutterFallbackLook", "WindowHPScale", "PlotHPBarBig", "TutorialArrowModel", "TutorialArrowsCleanup", "DisplayedRemoveHidden", "DisplayBestFloor", "LockpickSkin", "RemoteGuards", "NightFreezeFix", "BigMoneySafe", "ShutdownCashSafe", "SilentFailFix", "Trails21", "StoreSpeedCap", "StoreSpeedEase", "WitnessPasserby", "WitnessFallback", "StealSaveVictimFirst", "ThiefHitByAnyone", "WheelUpright", "WheelRealSpin", "CosmeticRobuxBuy", "AutoCollectPopHud", "AutoCollectEvery", "NextZoneCountdown", "PlaceOnUpperFloor", "PlaceRayIgnoreShell", "CorridorSpeedScale", "HeistUiSafeHide", "PlayerTitles", "PromiseFixes", "BigItemPrompt", "CameraZoomOut", "FeedbackBox", "GroupJoinGift", "DailyJ2OGTitle", "AdminAbuse", "AdminAnnounce", "RefusedHitNoFx", "ShopGlassExitThrough", "BoostButtonReadyOnly", "ShopGlassRebuildWithInside", "TreadmillGoalBoard", "StoreReqSignFlat", "Zone7", "UnboxCamera", "GroupGiftClaim", "BubblesPaid", "FirstHeistEvent", "ToolBoughtEvent", "GuardBlindDuringUnbox", "CashTiers", "SpeedPacks", "VIPPass", "LockTimeLeft", "TrailShopOneTab", "LeaderboardTop100", "CashPadPitchRamp", "TreadmillGainSoundOff", "PlaytimeFixedItem", "PlaytimePolish", "GuardStoreSpeedMatch", "RevealOnCrate", "AdminTargetBoosts", "AdminAbuseThemes", "LockNoCooldown", "ShopAttackerMark", "ShopDefenseFling", "LockBrokenDoor", "UpgradesList", "QuitAnalytics", "OutlineDecorFix", "TutorialSafe", "BatGlassHint", "TutorialNoPaidOffers", "TutorialTrainCheer", "TutorialSmashHint", "TutorialPlaceGuide", "SleepGuardsBoost", "NightWallClientSync", "ArmoredVanSpawnFix", "AdminEventGuards", "IndexToolRefresh", "RagdollStateFix", "InventoryStateResend", "TutorialDefendAllowed", "QuestClaimRetry", "GroupGiftClaimCache", "AnnounceResubscribe", "AdminDenyLogThrottle", "AdminFeatureLog", "AdminAllowedExact", "TutorialStep7Guide", "TutorialStoreClosedSkip", "PaidBubbleKeep", "VehicleBoxZoneRarity", "ServerLuckPolicyServer", "GrantEffectLast", "SpeedPackMessageFix", "HeistGreedyFix", "UnboxFullInventoryGuard", "LeaderboardIncomeNow", "GiftZoneFromHeist", "AdminEventCleanup", "LuckRushEffect", "FreeBubbleWaitsPaid", "StowSaveNow", "Luck3Stack", "PaidEffectKept", "RewardIncomeNoTemp", "BubbleNoneDuringBoost", "CarryNeverLost", "ShopLockNoReentry", "FallSafetyNet", "CollectCashFlyOff", "WheelRewardsCloseOnLeave", "GroupGiftItem", "FeedbackKind", "EventPillsV4", "OffersUnderDisplay", "TreadmillZoneEnter", "UnboxCinemaV2", "GiftZoneVanWeekly", "AdminPanelV5", "PlotSignRemoved", "InventoryFullAlert", "TutorialBatOutro", "TutorialNoSkip", "StoreInfoFar", "DecorNoCollide", "TutorialTelemetry", "TutorialNightRescue", "TutorialV4", "TutorialTrain5", "TutorialBatLater", "TutorialSpawnSafe", "Zone2Easy", "TutorialGuardNoCatch", "VeilMaskFix", "RewardsUnboxTidy", "AdminL880", "ChanceDropScreen", "FreeGiftSteps", "RewardsIcons", "RobuxTierCards", "WindowHPOnGlass", "WindowGlintsHide", "StoreReqSignGround", "CrateHoverPlaced", "VanCountdown", "StarterPackToolCheck", "SpeedAddSafe", "ShortCorridor", "ChaseSprintRestore", "TutorialV4Marks", "AdminScopeRows", "AdminLogTab", "AdminMailTab", "AdminAbusePresets", "AdminSwitchesTab", "VanRouteEnd", "VanGaugeDecimals", "VanTooWeak"} :: { string },
+	NotInTable = {"ChaseResumeCalm", "GuardReturnThroughShutter", "CatchThrowForward", "ChaseCatchHoldFix", "ChaseToSafeLine", "PassersbyZ2", "PasserbyShoutOnBreak", "DepositInsideOnly", "ItemsChristmasSpace", "ItemsPrehistoGreece", "BubbleSounds", "TreadmillSoundCalm", "TreadmillPopsScatter", "ChaseMusicOnSpotted", "TrapSlipSound", "ServerLuckKeep", "ServerLuckStairs", "ServerLuckHideNext", "UnboxRollOdds", "UnboxOddsCountUp", "UnboxRevealGrow", "UnboxOpenSequence", "UnboxAisleCamera", "UnboxHideShelves", "Luck3OnHold", "SkillTreeBonusText", "SkillTreeV2", "SkillTreeReadable", "DoorBreaker", "RagdollCap", "ToolIdleOwnPoses", "OpenNowShopHidden", "CarryWeightLabel", "BoxPerZone", "AdminProdSafety", "AdminWorldEventsOnline", "TreadmillTierButton", "ChanceDetailsView", "LuckOddsHidden", "DailyJ2J7", "Playtime7", "StealthZoneDim", "ChaseOnStoreExit", "GuardConeInstantRed", "ShopLockButton", "ShopLock", "ShutterFallbackLook", "WindowHPScale", "PlotHPBarBig", "TutorialArrowModel", "TutorialArrowsCleanup", "DisplayedRemoveHidden", "DisplayBestFloor", "LockpickSkin", "RemoteGuards", "NightFreezeFix", "BigMoneySafe", "ShutdownCashSafe", "SilentFailFix", "Trails21", "StoreSpeedCap", "StoreSpeedEase", "WitnessPasserby", "WitnessFallback", "StealSaveVictimFirst", "ThiefHitByAnyone", "WheelUpright", "WheelRealSpin", "CosmeticRobuxBuy", "AutoCollectPopHud", "AutoCollectEvery", "NextZoneCountdown", "PlaceOnUpperFloor", "PlaceRayIgnoreShell", "CorridorSpeedScale", "HeistUiSafeHide", "PlayerTitles", "PromiseFixes", "BigItemPrompt", "CameraZoomOut", "FeedbackBox", "GroupJoinGift", "DailyJ2OGTitle", "AdminAbuse", "AdminAnnounce", "RefusedHitNoFx", "ShopGlassExitThrough", "BoostButtonReadyOnly", "ShopGlassRebuildWithInside", "TreadmillGoalBoard", "StoreReqSignFlat", "Zone7", "UnboxCamera", "GroupGiftClaim", "BubblesPaid", "FirstHeistEvent", "ToolBoughtEvent", "GuardBlindDuringUnbox", "CashTiers", "SpeedPacks", "VIPPass", "LockTimeLeft", "TrailShopOneTab", "LeaderboardTop100", "CashPadPitchRamp", "TreadmillGainSoundOff", "PlaytimeFixedItem", "PlaytimePolish", "GuardStoreSpeedMatch", "RevealOnCrate", "AdminTargetBoosts", "AdminAbuseThemes", "LockNoCooldown", "ShopAttackerMark", "ShopDefenseFling", "LockBrokenDoor", "UpgradesList", "QuitAnalytics", "OutlineDecorFix", "TutorialSafe", "BatGlassHint", "TutorialNoPaidOffers", "TutorialTrainCheer", "TutorialSmashHint", "TutorialPlaceGuide", "SleepGuardsBoost", "NightWallClientSync", "ArmoredVanSpawnFix", "AdminEventGuards", "IndexToolRefresh", "RagdollStateFix", "InventoryStateResend", "TutorialDefendAllowed", "QuestClaimRetry", "GroupGiftClaimCache", "AnnounceResubscribe", "AdminDenyLogThrottle", "AdminFeatureLog", "AdminAllowedExact", "TutorialStep7Guide", "TutorialStoreClosedSkip", "PaidBubbleKeep", "VehicleBoxZoneRarity", "ServerLuckPolicyServer", "GrantEffectLast", "SpeedPackMessageFix", "HeistGreedyFix", "UnboxFullInventoryGuard", "LeaderboardIncomeNow", "GiftZoneFromHeist", "AdminEventCleanup", "LuckRushEffect", "FreeBubbleWaitsPaid", "StowSaveNow", "Luck3Stack", "PaidEffectKept", "RewardIncomeNoTemp", "BubbleNoneDuringBoost", "CarryNeverLost", "ShopLockNoReentry", "FallSafetyNet", "CollectCashFlyOff", "WheelRewardsCloseOnLeave", "GroupGiftItem", "FeedbackKind", "EventPillsV4", "OffersUnderDisplay", "TreadmillZoneEnter", "UnboxCinemaV2", "GiftZoneVanWeekly", "AdminPanelV5", "PlotSignRemoved", "InventoryFullAlert", "TutorialBatOutro", "TutorialNoSkip", "StoreInfoFar", "DecorNoCollide", "TutorialTelemetry", "TutorialNightRescue", "TutorialV4", "TutorialTrain5", "TutorialBatLater", "TutorialSpawnSafe", "Zone2Easy", "TutorialGuardNoCatch", "VeilMaskFix", "RewardsUnboxTidy", "AdminL880", "ChanceDropScreen", "FreeGiftSteps", "RewardsIcons", "RobuxTierCards", "WindowHPOnGlass", "WindowGlintsHide", "StoreReqSignGround", "CrateHoverPlaced", "VanCountdown", "StarterPackToolCheck", "SpeedAddSafe", "ShortCorridor", "ChaseSprintRestore", "TutorialV4Marks", "AdminScopeRows", "AdminLogTab", "AdminMailTab", "AdminAbusePresets", "AdminSwitchesTab", "VanRouteEnd", "VanGaugeDecimals", "VanTooWeak", "FeedbackPromptStreaming"} :: { string },
 	-- Fonctions du tableau sans choix à faire (déjà allumées en PROD), rangées par la règle.
 	Untouched = {
 		"RobuxShopPreview",
@@ -735,15 +737,15 @@ local LaunchProfile = {
 		TableNo = 24,
 		TableOpen = 0,
 		TableBlank = 50,
-		On = 403,
+		On = 404,
 		Off = 36,
-		DevOn = 404, -- fonctions allumées dans le DEV (X ou XDev) le jour de la génération
+		DevOn = 405, -- fonctions allumées dans le DEV (X ou XDev) le jour de la génération
 		Excluded = 22,
 		Tools = 1,
-		WasOff = 99,
+		WasOff = 100,
 		BeyondDev = 0,
-		Switches = 839, -- lignes de Config/Features le jour de la génération
-		Functions = 439, -- une paire X / XDev compte pour une fonction
+		Switches = 841, -- lignes de Config/Features le jour de la génération
+		Functions = 440, -- une paire X / XDev compte pour une fonction
 	},
 }
 
