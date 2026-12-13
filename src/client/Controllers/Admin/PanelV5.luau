@@ -5,6 +5,8 @@
 --
 --   - Portée (ScopeThisButton / ScopeAllButton d'une section) : THIS SERVER par défaut (V0, maquette v6 passe 2) ; le bouton
 --     choisi a son attribut Selected = true et son enfant Selected (ou TabSelected) visible. Absents : un repli gris.
+--     L-892 point 2 (Features.AdminScopeRows / …Dev) : absents d'une section qui a la ligne vide ScopeRow (ABUSE, THEMES de la
+--     maquette) : copies des boutons de portée d'une autre section (ANNOUNCE) posées dans ScopeRow, sinon le repli gris dedans.
 --   - ABUSE en lignes : chaque copie de AdminAbuseSection.BoostList.Template a RowFactorBox (×) et RowMinutesBox (durée) ; une
 --     ligne remplie (× tapé) est allumée ; LaunchAllButton envoie une commande par ligne allumée (AdminAbuse pour ALL SERVERS,
 --     AdminAbuseHere pour THIS SERVER), à Admin.PanelV5.LaunchGap s d'écart. Cases absentes du Template : ajoutées en gris.
@@ -78,6 +80,22 @@ function PanelV5.On(): boolean
 	return ok and on == true and Admin ~= nil and type(Admin.PanelV5) == "table"
 end
 
+-- L-892 point 2 : Features.AdminScopeRows (partout) ou AdminScopeRowsDev (jeu DEV, TEST, LAB), lu à chaque appel.
+local function scopeRowsOn(): boolean
+	local ok, on = pcall(function(): boolean
+		local flags = optionalConfig("Features")
+		if flags == nil then
+			return false
+		end
+		if flags.AdminScopeRows == true then
+			return true
+		end
+		local ids = optionalConfig("ProductIds")
+		return flags.AdminScopeRowsDev == true and ids ~= nil and ids.IsDev == true
+	end)
+	return ok and on == true
+end
+
 local function trimmed(box: TextBox?): string
 	return if box then (string.gsub(box.Text, "^%s*(.-)%s*$", "%1")) else ""
 end
@@ -104,7 +122,28 @@ function PanelV5.Scope(ctx: any, section: Instance, key: string): () -> boolean
 	end
 	local thisButton = Find.path(section, "ScopeThisButton")
 	local allButton = Find.path(section, "ScopeAllButton")
-	if thisButton == nil or allButton == nil then
+	local emptyRow = if (thisButton == nil or allButton == nil) and scopeRowsOn() then Find.path(section, "ScopeRow") else nil
+	if emptyRow ~= nil then
+		-- L-892 point 2 (Clément 13/12) : la ligne vide ScopeRow de la maquette reçoit une copie des boutons de portée posés
+		-- ailleurs (onglet ANNOUNCE) ; sans modèle, un repli gris dans cette même ligne.
+		local function make(name: string, text: string, x: number): Instance
+			for _, model in Find.all(ctx.gui, name) do
+				if not model:IsDescendantOf(section) and model:IsA("GuiButton") then
+					local copy = model:Clone()
+					copy.Parent = emptyRow
+					return copy
+				end
+			end
+			local made = ctx.copyOr(ctx.gui, "GiveButton", "GuiButton", "TextButton", name)
+			made.Position = UDim2.fromScale(x, 0)
+			made.Size = UDim2.new(0.49, 0, 1, 0)
+			ctx.setButtonText(made, text)
+			made.Parent = emptyRow
+			return made
+		end
+		thisButton = thisButton or make("ScopeThisButton", "THIS SERVER", 0)
+		allButton = allButton or make("ScopeAllButton", "ALL SERVERS", 0.51)
+	elseif thisButton == nil or allButton == nil then
 		local row = Instance.new("Frame")
 		row.Name = "ScopeRow"
 		row.BackgroundTransparency = 1

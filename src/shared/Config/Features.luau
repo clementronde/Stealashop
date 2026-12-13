@@ -3258,6 +3258,13 @@ local Features = {
 	WindowGlintsHide = false,
 	-- L-869 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	WindowGlintsHideDev = true,
+	-- L-880 point 2 / L-892 point 2 (Clément 13/12) : boutons THIS SERVER / ALL SERVERS des onglets ABUSE et THEMES posés dans la
+	-- ligne vide ScopeRow de la maquette (copies des boutons de l'onglet ANNOUNCE ; sans eux, repli gris dans ScopeRow), au lieu
+	-- d'une ligne grise ajoutée en bas de la section. Lu par Admin/PanelV5.Scope à chaque ouverture du panneau (panneau v5 allumé).
+	-- Éteint en PROD (décision C2) ; false = comme avant (ligne grise en bas).
+	AdminScopeRows = false,
+	-- L-892 point 2 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AdminScopeRowsDev = true,
 }
 
 export type Features = typeof(Features)

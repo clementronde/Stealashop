@@ -2230,6 +2230,19 @@ for _, screenDef in UI.Screens do
 		end
 	end
 end
+-- L-892 (Clément 13/12 ; panneau Admin v6, L-857) : noms facultatifs lus par le code. Absents : repli gris du code (ou comportement
+-- d'avant). ScopeRow (L-880 point 2, Features.AdminScopeRows) : ligne vide de la maquette qui reçoit THIS SERVER / ALL SERVERS.
+for _, screenDef in UI.Screens do
+	if screenDef.Name == "UI_Admin" then
+		local v6: { Element } = {
+			{ Path = "AdminAbuseSection.ScopeRow", Class = "GuiObject" },
+			{ Path = "ThemesSection.ScopeRow", Class = "GuiObject" },
+		}
+		for _, element in v6 do
+			table.insert(screenDef.Elements, { Path = element.Path, Class = element.Class, Template = element.Template, Optional = true, Note = "panneau v6 : repli du code (L-892)" })
+		end
+	end
+end
 -- L-856 : annonces façon chat (AdminAnnouncementController, Config/AdminAnnounce.ChatScreen) ; facultatif : absent, repli gris.
 table.insert(UI.Screens, {
 	Name = "UI_AnnounceChat",
