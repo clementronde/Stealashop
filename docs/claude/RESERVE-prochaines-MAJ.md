@@ -42,6 +42,7 @@ Le code, les modèles et l'UI sont toujours dans le jeu : rien n'est à refaire.
 
 ## 3. Idées et demandes en attente (pas encore codées)
 
+- **Offres Robux de Clément L-817 c et d** (Cantin, 14/12 : « je suis d'accord … ce sera pour le prochain [mise à jour], tu ne le fais pas maintenant, mais tu te le notes ») : « Lock 30 min » à 19 R$ et « casser la porte d'un coup » à 19 R$, offres selon l'endroit (lot offres-socle du plan du 14/12, après les lots Invisible et Admin v5 ; produits à créer hors vente au nom du groupe, relecture profonde).
 - **Colis par zone** (L-758) : 20 modèles `BOX_Z<n>_<Rareté>` publiés par Clément ; le code se fait quand ils sont posés dans le DEV (Cantin, 11/12).
 - **Rare Box de la roue** : même montée de zone que le fourgon, en plus lent ; V0 proposée le 07/12 : la laisser comme elle est.
 - **Icônes des 9 badges** (L-763) : une par badge, par Clément, puis posées sur le Creator Hub.
