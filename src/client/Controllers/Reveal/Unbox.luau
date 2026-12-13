@@ -209,6 +209,14 @@ local function featureOn(name: string): boolean
 	return ok and on == true
 end
 
+-- L-896 (Clément 13/12 : « caisses plus grosses selon la rareté », tailles posées dans les BOX_<Rareté>) : avec
+-- Features.UnboxChestV5 (ou UnboxChestV5Dev dans le jeu DEV), plus de plancher OPEN_BOX_HEIGHT (state.noFloor, lu au
+-- début de chaque ouverture) : chaque colis garde la taille de son modèle, au départ comme à la fin du grossissement, et
+-- la caméra le cadre (CAM.FitTop). Coupé : OPEN_BOX_HEIGHT comme avant.
+local function noFloor(): boolean
+	return OPEN_BOX_HEIGHT ~= nil and featureOn("UnboxChestV5")
+end
+
 local New = UnboxConfig.New
 -- Cantin 28/11, variante A : place de fin bornée (New.EndStandMax), avec Config/Weight.HugeSize (le même interrupteur
 -- que la courbe, jeu DEV et jeu TEST compris) ; illisible : coupé.
@@ -491,6 +499,7 @@ export type State = {
 	swellGap: number,
 	swellIndex: number,
 	crate: Crate?, -- L-789 (ctx.Crate) : nil, la croissance de L-725 telle quelle
+	noFloor: boolean?, -- L-896 (Features.UnboxChestV5) : sans plancher OPEN_BOX_HEIGHT ; nil ou false : comme avant
 }
 
 local Unbox = {}
@@ -1073,7 +1082,7 @@ local function buildBox(state: State)
 	-- est un minimum : un colis déjà plus haut garde sa hauteur mesurée).
 	if state.grown then
 		local shown = box or block(Vector3.new(2, 1.6, 2), KRAFT)
-		local height = OPEN_BOX_HEIGHT
+		local height = if state.noFloor then nil else OPEN_BOX_HEIGHT -- L-896
 		adoptBox(state, shown, if height then math.max(height, extents(shown).Y) else nil)
 	else
 		adoptBox(state, box or block(Vector3.new(2, 1.6, 2), KRAFT), nil)
@@ -1088,7 +1097,7 @@ local function growTarget(state: State): number
 	if crate then
 		return crate.target -- L-789 : en proportion de l'objet qu'il contient (UnboxPlan.crateTarget)
 	end
-	local height = OPEN_BOX_HEIGHT
+	local height = if state.noFloor then nil else OPEN_BOX_HEIGHT -- L-896
 	-- L-772 : un colis agrandi plus haut que OPEN_BOX_HEIGHT ne rapetisse pas en grossissant (avant : 3 / 3,5 = ×0,86).
 	local base = if height and state.boxHeight > 0 then math.max(height / state.boxHeight, 1) else 1
 	local target = base * state.growPending
@@ -3246,6 +3255,12 @@ local function place(ctx: Context): (Vector3, Vector3)
 	return Vector3.new(point.X, y, point.Z), direction
 end
 
+-- L-894 (Features.UnboxChestV5, Reveal/Chest) : où poser le colis au sol de l'allée, la même règle que cette ouverture
+-- (lit SlotFrame, AisleHint, Store, ShelfBox et Folder de `ctx`).
+function Unbox.Place(ctx: Context): (Vector3, Vector3)
+	return place(ctx)
+end
+
 -- Sphère lancée de `origin` le long de `direction` (Workspace:Spherecast), sans tenir compte de CanCollide ; nil sans
 -- contact (ou dans un faux Workspace de banc qui ne la connaît pas).
 local function spherecast(origin: Vector3, radius: number, direction: Vector3, exclude: { Instance }): RaycastResult?
@@ -3401,7 +3416,7 @@ local function placeCharacter(state: State)
 				+ math.abs(frame.LookVector:Dot(right)) * size.Z) / 2
 			standSide = math.max(standSide, half + New.StandFaceGap)
 		end
-	elseif OPEN_BOX_HEIGHT ~= nil and shownBox ~= nil then
+	elseif OPEN_BOX_HEIGHT ~= nil and shownBox ~= nil and not state.noFloor then -- L-896
 		local size = extents(shownBox)
 		standSide = math.max(standSide, math.max(size.X, size.Z) / 2 + 1)
 	end
@@ -3533,6 +3548,7 @@ function Unbox.Begin(ctx: Context): State
 		boxHeight = if shelfBox and shelfBox:IsA("Model") then extents(shelfBox).Y else 1.6,
 		tierScale = 1,
 		spacing = spacing,
+		noFloor = noFloor(), -- L-896
 		-- L-725 : avec la séquence, le colis garde la taille de son modèle jusqu'à sa croissance (stepSwell).
 		grown = not (spacing and New.GrowAt == "TopTeleport") and not seq,
 		growPending = 1,

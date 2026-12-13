@@ -58,6 +58,12 @@
 -- « 1 IN X »), blanchiment (Highlight local), effets et mise en scène de L-768 sur le colis ; texte et blanchiment
 -- retirés à l'éclatement. L'objet révélé passe ensuite à sa taille en Crate.ItemGrow s (BB_Reveal : poids final, sans
 -- classe de taille). Coupé, ou sans la séquence : l'ouverture de L-781 telle quelle.
+-- L-894 (Features.UnboxChestV5 / UnboxChestV5Dev, lu au début de la scène ; Reveal/Chest, Reveal/ChestPlan,
+-- Config/RevealChest) : l'ouverture v5 d'Astra (VFX-011). Avec un plan du serveur (jamais une scène de crochetage ni celle
+-- qui la suit), la scène est jouée de bout en bout par Reveal/Chest (étape « Chest ») à la place de Reveal/Unbox et de la
+-- révélation (Open, Reveal, Grow, BB_Reveal, RevealGrow, UnboxCinema) : caméra de la partition chez l'ouvreur ; à sa fin
+-- (« Done »), RevealDone, retour au jeu en douceur, l'objet reste posé jusqu'à RevealEnded. Coupé, ou Chest impossible
+-- (colis sans Lid, modèle absent…) : l'ouverture d'aujourd'hui, exactement.
 --
 -- API (client, pour un banc ou la barre de commande) :
 --   RevealController.Play(payload)  joue une scène comme RevealStarted (payload = table aux noms du contrat)
@@ -182,6 +188,15 @@ local function sizeWord(kg: number): string?
 	end)
 	return if ok and type(word) == "string" then word else nil
 end
+-- L-894 (Features.UnboxChestV5) : l'ouverture v5 (Reveal/Chest). Module absent (arbre d'un banc) ou en erreur : nil, comme avant.
+local Chest: any = (function(): any
+	local module = RevealFolder:FindFirstChild("Chest")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 local unboxModule = RevealFolder:FindFirstChild("Unbox")
 local planModule = Shared:FindFirstChild("UnboxPlan")
 local Unbox: any = if unboxModule and planModule then require(unboxModule) else nil
@@ -303,6 +318,7 @@ type Scene = {
 	-- L-881 (Features.RewardsUnboxTidy, lu au début de la scène) : tidy ; oddsHidden : BB_UnboxOdds éteint par syncOdds.
 	tidy: boolean,
 	oddsHidden: BillboardGui?,
+	chest: any, -- L-894 : état de Reveal/Chest (nil : l'ouverture d'aujourd'hui)
 }
 
 -- L-604 : passage de la scène de crochetage à la cinématique (handOverPick) : place du perso et luck montrée à ce moment
@@ -992,6 +1008,9 @@ local function releaseOpener(scene: Scene, soft: boolean?)
 		stopCinema(scene)
 	end
 	local fade = if scene.unbox then Unbox.Release(scene.unbox, soft == true) else nil
+	if scene.chest and Chest then
+		fade = Chest.Release(scene.chest) -- L-894 : champ de vision de la partition, rendu en fondu (Unbox.ScreenFade)
+	end
 	if soft == true and scene.cameraTaken then
 		startReturn(scene, fade)
 	else
@@ -1231,6 +1250,23 @@ local function updateCamera(scene: Scene, dt: number)
 	end
 	local camera = Workspace.CurrentCamera
 	if camera == nil then
+		return
+	end
+	if scene.chest and Chest then
+		-- L-894 : la caméra de la partition (Reveal/Chest), entrée en fondu depuis celle du joueur ; champ de vision compris.
+		local okCam, frame, fov = pcall(Chest.Camera, scene.chest)
+		if okCam and typeof(frame) == "CFrame" then
+			scene.blend += dt
+			local blendIn: number = UnboxConfig.New.Camera.BlendIn or 0
+			local from = scene.blendFrom
+			local result = if from and scene.blend < blendIn then from:Lerp(frame, Logic.easeInOut(scene.blend / blendIn)) else frame
+			pcall(function()
+				camera.CFrame = result
+				if type(fov) == "number" then
+					camera.FieldOfView = fov
+				end
+			end)
+		end
 		return
 	end
 	local target = cameraTarget(scene)
@@ -1883,8 +1919,38 @@ local function toFallback(scene: Scene)
 	scene.stageT = 0
 end
 
+-- L-894 : fin de la partition (ou plafond) : RevealDone, retour au jeu en douceur ; l'objet de Reveal/Chest reste posé
+-- jusqu'à RevealEnded. Ni marqueur Open, Reveal, Grow ni BB_Reveal : la scène les a joués à sa façon.
+local function chestLand(scene: Scene)
+	if scene.stage == "Hold" then
+		return
+	end
+	scene.stage = "Hold"
+	scene.holdT = 0
+	scene.fired.Land = true
+	if scene.opener then
+		if not scene.doneSent and net then
+			scene.doneSent = true
+			doneSent += 1
+			net.Client.RevealDone:Fire(scene.id)
+		end
+		local okFocus, chestState = pcall(Chest.GetState, scene.chest)
+		scene.returnFocus = if okFocus and type(chestState) == "table" and typeof(chestState.Focus) == "Vector3" then chestState.Focus else nil
+		releaseOpener(scene, true)
+	end
+end
+
 local function stepStage(scene: Scene, dt: number)
 	scene.stageT += dt
+	if scene.chest and Chest then
+		if scene.stage == "Chest" then
+			local okStep, event = pcall(Chest.Step, scene.chest, dt)
+			if not okStep or event == "Done" then
+				chestLand(scene)
+			end
+		end
+		return
+	end
 	if scene.unbox then
 		-- Vague 73 : la nouvelle ouverture avance à chaque image (ses effets finissent pendant Grow et Hold) ; ses
 		-- évènements ne comptent que pendant son étape.
@@ -2102,6 +2168,9 @@ local function finish(scene: Scene, reason: string)
 	if scene.unbox then
 		Unbox.Destroy(scene.unbox)
 	end
+	if scene.chest and Chest then
+		pcall(Chest.Destroy, scene.chest) -- L-894
+	end
 	if scene.grow then
 		pcall(RevealGrow.Destroy, scene.grow) -- L-706
 		scene.grow = nil
@@ -2187,7 +2256,11 @@ local function step(dt: number)
 		end
 		if scene.stage ~= "Hold" and scene.t >= scene.maxT then
 			sayOnce("max", "cinématique arrêtée par MaxSeconds (Land jamais atteint)")
-			fire(scene, "Land")
+			if scene.chest then
+				chestLand(scene) -- L-894
+			else
+				fire(scene, "Land")
+			end
 		end
 		stepStage(scene, dt)
 		if scene.cinema then
@@ -2351,6 +2424,70 @@ local function beginUnbox(scene: Scene, slotFrame: CFrame, aisleDir: Vector3)
 	scene.maxT = UnboxPlan.clientMaxSeconds(payload.Rarity, payload.SizeClass, #plan.Steps) -- vague 74 : selon le plan tiré
 end
 
+-- L-894 (Features.UnboxChestV5, lu ici à chaque ouverture) : l'ouverture v5 (Reveal/Chest) à la place de Reveal/Unbox,
+-- avec un plan lisible, hors crochetage (ni la scène de crochetage, ni la cinématique qui la suit). Impossible : nil,
+-- l'ouverture d'aujourd'hui.
+local function beginChest(scene: Scene, slotFrame: CFrame, aisleDir: Vector3)
+	local payload = scene.payload
+	if Chest == nil or Unbox == nil or UnboxPlan == nil or payload.Plan == nil or scene.pick or scene.handed ~= nil then
+		return
+	end
+	local okOn, on = pcall(Chest.Enabled)
+	if not okOn or on ~= true then
+		return
+	end
+	local plan = UnboxPlan.parse(payload.Plan)
+	if plan == nil then
+		return
+	end
+	local store = scene.store
+	local shelfBox = if store then taggedIn(SHELF_BOX_TAG, store, scene.slot, payload.SlotName) else nil
+	local folder = fxFolder()
+	local okPlace, point, aisle = pcall(Unbox.Place, {
+		SlotFrame = slotFrame,
+		AisleHint = aisleDir,
+		Store = store,
+		ShelfBox = shelfBox,
+		Folder = folder,
+	})
+	if not okPlace or typeof(point) ~= "Vector3" or typeof(aisle) ~= "Vector3" then
+		return
+	end
+	local word = sizeWord(payload.Weight)
+	local ok, state, why = pcall(Chest.Begin, {
+		Id = scene.id,
+		Opener = scene.opener,
+		Player = payload.Opener,
+		Store = store,
+		ShelfBox = shelfBox,
+		Base = CFrame.lookAt(point, point + aisle),
+		Rarity = payload.Rarity,
+		ItemId = payload.ItemId,
+		Weight = payload.Weight,
+		FinalScale = payload.Scale,
+		Plan = plan,
+		Scale = scaleOf(payload),
+		Word = word,
+		IncomeText = incomeText(payload),
+		FormatWeight = Logic.formatWeight,
+		LowEnd = lowEnd(),
+		Reduced = reducedMotion(),
+		Folder = folder,
+		Hide = function(part: BasePart)
+			hideLocal(scene, part)
+		end,
+	})
+	if not ok or state == nil then
+		sayOnce(`chest:{tostring(why or state)}`, `ouverture v5 impossible ({tostring(why or state)}) : l'ouverture d'aujourd'hui`)
+		return
+	end
+	scene.chest = state
+	scene.base = state.base
+	scene.aisle = aisle
+	local finishAt: number = (state :: any).plan.finish
+	scene.maxT = finishAt + UnboxConfig.New.ClientMargin
+end
+
 local function begin(payload: Payload)
 	-- L-604 (LockpickOnOpen) : la scène de crochetage de cette ouverture (même RevealId) laisse la place à sa cinématique.
 	local handed: Handed? = if payload.Pick then nil else handOverPick(payload.RevealId)
@@ -2458,6 +2595,7 @@ local function begin(payload: Payload)
 		crateStepT = nil,
 		tidy = false,
 		oddsHidden = nil,
+		chest = nil,
 	}
 	-- L-568 : interrupteur lu une fois par scène ; Index lu avant que l'objet n'y entre (au retour en zone safe).
 	scene.v2 = cardV2()
@@ -2472,9 +2610,10 @@ local function begin(payload: Payload)
 	table.insert(order, scene.id)
 	started += 1
 	musicDuck(scene, true) -- Cantin 08/12 (passe son) : la musique baisse pendant l'ouverture
+	beginChest(scene, slotFrame or CFrame.new(at), aisleDir) -- L-894 : avant tout le reste ; nil : l'ouverture d'aujourd'hui
 	-- L-706 : la révélation « façon œuf », avec la nouvelle ouverture seulement ; posée avant elle (BB_UnboxOdds apparaît
 	-- dans Unbox.Begin), retirée s'il n'y a pas de nouvelle ouverture.
-	if RevealGrow and not scene.pick and payload.Plan ~= nil and RevealGrow.Enabled() then
+	if RevealGrow and not scene.pick and payload.Plan ~= nil and RevealGrow.Enabled() and scene.chest == nil then
 		local assets = ReplicatedStorage:FindFirstChild("Assets")
 		local ok, state = pcall(RevealGrow.Begin, {
 			Config = (UnboxConfig :: any).RevealVfx,
@@ -2505,7 +2644,7 @@ local function begin(payload: Payload)
 	end
 	-- L-768 : la mise en scène, chez l'ouvreur, avec la nouvelle ouverture seulement (jamais une scène de crochetage) ;
 	-- interrupteur lu ici (et relu pendant la scène, cinemaStep).
-	if UnboxCinema and isOpener and not scene.pick and payload.Plan ~= nil and UnboxCinema.Enabled() then
+	if UnboxCinema and isOpener and not scene.pick and payload.Plan ~= nil and UnboxCinema.Enabled() and scene.chest == nil then
 		local ok, state = pcall(UnboxCinema.Begin, {
 			Config = (UnboxConfig :: any).Cinema,
 			Reduced = reducedMotion(),
@@ -2527,7 +2666,9 @@ local function begin(payload: Payload)
 	-- lu ici, gardé jusqu'à la fin de la scène.
 	scene.crateOn = scene.grow ~= nil and UnboxPlan ~= nil and type(UnboxPlan.revealOnCrate) == "function"
 		and (UnboxPlan.revealOnCrate :: any)() == true
-	beginUnbox(scene, slotFrame or CFrame.new(at), aisleDir)
+	if scene.chest == nil then
+		beginUnbox(scene, slotFrame or CFrame.new(at), aisleDir)
+	end
 	if scene.unbox == nil then
 		scene.crateOn = false
 	end
@@ -2621,7 +2762,9 @@ local function begin(payload: Payload)
 			finish(scene, "personnage retiré")
 		end))
 	end
-	if scene.unbox then
+	if scene.chest then
+		scene.stage = "Chest" -- L-894 : toute la scène est menée par Reveal/Chest (stepStage)
+	elseif scene.unbox then
 		scene.stage = "Unbox" -- vague 73 : pas d'Open<Rareté>, l'étape est menée par Reveal/Unbox (stepStage)
 	else
 		startStage(scene, "Open")
@@ -2694,6 +2837,7 @@ function RevealController.GetState(): { [string]: any }
 				Rig = scene.rig,
 				Board = scene.board,
 				Unbox = if scene.unbox then Unbox.GetState(scene.unbox) else nil,
+				Chest = if scene.chest and Chest then Chest.GetState(scene.chest) else nil, -- L-894
 				-- L-568 (Features.RevealCardV2) : interrupteur de la scène, NEW!, lignes encore en cours, HUD caché (s restantes).
 				CardV2 = scene.v2,
 				IsNew = scene.isNew,

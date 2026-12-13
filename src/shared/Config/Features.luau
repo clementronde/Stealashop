@@ -3399,6 +3399,28 @@ local Features = {
 	FortuneVaultBreak = false,
 	-- L-796 v3 : la même chose dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	FortuneVaultBreakDev = true,
+	-- L-894 (Clément, 13/12 : ouverture du colis v5 d'Astra, VFX-011, validée dans le DEV) : l'ouverture d'un colis avec plan
+	-- (rayon, caisse exclusive, colis offert ; jamais la scène de crochetage ni celle qui la suit) joue la partition de la
+	-- démo tools/clement/colis_ouverture_v11_demo.luau : capot qui saute à chaque coup (5, 8, 11, 14°) avec la luck « ×N »
+	-- et le trèfle unique, capot entier ouvert (108, 101, 104°), une silhouette noire de la zone à la fois et « 1 IN N » qui
+	-- tient 99 puis 999 (appâts visuels), rupture 0,38 s avant la couleur, puis l'objet qui grandit, tourne et se pose avec
+	-- les textes du LAB (Reveal/Chest, Reveal/ChestPlan, Config/RevealChest ; RevealController.beginChest). Décoratif et
+	-- local : rareté, objet, luck, cote finale, poids et revenu du serveur. Lu au début de chaque ouverture.
+	-- Éteint en PROD (décision C2) ; false = l'ouverture d'aujourd'hui (Reveal/Unbox et la révélation qui suit), exactement.
+	UnboxChestV5 = false,
+	-- L-894 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	UnboxChestV5Dev = true,
+	-- Cantin (14/12, caisse exclusive, lots ×3 et ×10 : « il faut qu'il voie les 3 animations de caisse à la suite […] Non, il
+	-- faut toutes les animations ») : un lot de N caisses joue N ouvertures complètes l'une après l'autre, chacune avec son
+	-- objet (dans l'ordre du don), sans message « You got … » des autres objets ; la suivante part au RevealDone de la
+	-- précédente (ou à son plafond de temps). MonetizationService (startCrateReveal, finishCrateReveal). Ouverture
+	-- impossible ou interrompue (mort, nouvelle caisse) : les objets restants reçoivent leur message, comme avant ; joueur
+	-- parti : aucun message (objets déjà sauvegardés, comme a297).
+	-- Rien ne change au tirage, aux prix ni aux produits. Lu à chaque don de la caisse.
+	-- Éteint en PROD (décision C2) ; false = une ouverture (l'objet le plus rare) et les messages des autres, comme avant.
+	CrateEachReveal = false,
+	-- Cantin (14/12) : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	CrateEachRevealDev = true,
 }
 
 export type Features = typeof(Features)

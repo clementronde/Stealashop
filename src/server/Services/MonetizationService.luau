@@ -872,6 +872,9 @@ type CrateReveal = {
 	pending: { string },
 	got: { string },
 	of: string, -- a309 : « de la caisse » ou « du colis offert » (sortie)
+	-- Cantin 14/12 (Features.CrateEachReveal) : ouverture n° `at` d'un lot joué caisse par caisse (got et poids du don) ;
+	-- nil : une ouverture seule, comme avant.
+	chain: { got: { string }, weights: { [number]: number }?, at: number }?,
 }
 -- Cantin 29/11 (WheelStoreReveal) : ce que l'ouverture du colis de la roue montre en plus (visuel seulement) : Luck = base
 -- du compteur « ×N LUCK » (luck achetée de l'ouvreur), ScaleZone = zone de l'objet tiré (RevealStarted.scaleZone).
@@ -975,6 +978,24 @@ local function finishCrateReveal(reveal: CrateReveal, why: string)
 	reveal.pending = {}
 	notifyCrateItems(reveal.player, pending)
 	log(`{reveal.player.Name} : ouverture {reveal.id} {reveal.of} finie ({why}), {#pending} message(s)`)
+	-- Cantin 14/12 (Features.CrateEachReveal) : lot joué caisse par caisse : la suivante à la fin normale de celle-ci
+	-- (RevealDone ou plafond de temps) ; interrompu (mort, nouvelle caisse) : les objets restants ont leur message ; joueur
+	-- parti : rien (PlayerRemoving retire la chaîne avant, comme les messages d'a297).
+	local chain = reveal.chain
+	if chain and chain.at < #chain.got then
+		if why == "RevealDone" or why == "plafond de temps" then
+			local player = reveal.player
+			task.defer(function()
+				local ok, err = pcall(MonetizationService.CrateChain.start, player, chain.got, chain.weights, chain.at + 1)
+				if not ok then
+					warn(`[MonetizationService] {player.Name} : caisse suivante du lot impossible ({err})`)
+					notifyCrateItems(player, table.move(chain.got, chain.at + 1, #chain.got, 1, {}))
+				end
+			end)
+		else
+			notifyCrateItems(reveal.player, table.move(chain.got, chain.at + 1, #chain.got, 1, {}))
+		end
+	end
 end
 
 -- L'objet joué d'un lot : le plus rare (le premier à rareté égale) ; et sa case (index dans Crate.Items).
@@ -1136,6 +1157,7 @@ local function startReveal(
 		pending = pending,
 		got = got,
 		of = if kind == "Crate" then "de la caisse" else "du colis offert",
+		chain = nil,
 	}
 	crateReveals[reveal.id] = reveal
 	crateRevealOf[player] = reveal
@@ -1189,6 +1211,11 @@ local function startCrateReveal(player: Player, got: { string }, weights: { [num
 	if player.Parent ~= Players then
 		return "joueur parti"
 	end
+	-- Cantin 14/12 (Features.CrateEachReveal, lu à chaque don) : un lot de plusieurs caisses joue une ouverture par caisse,
+	-- dans l'ordre du don, sans message des autres objets (MonetizationService.CrateChain).
+	if #got > 1 and MonetizationService.Audit.on("CrateEachReveal") then
+		return MonetizationService.CrateChain.start(player, got, weights, 1)
+	end
 	local itemId, index = crateRevealPick(got)
 	if itemId == nil or index == nil or Items.ById[itemId] == nil then
 		return "aucun objet de la caisse"
@@ -1197,6 +1224,38 @@ local function startCrateReveal(player: Player, got: { string }, weights: { [num
 	local shownAt = table.find(got, itemId)
 	local shown: number? = if shownAt and weights then weights[shownAt] else nil
 	return startReveal(player, got, itemId, config.StartRarity, crateOdds(index), nil, "Crate", nil, nil, shown)
+end
+
+-- Cantin 14/12 (Features.CrateEachReveal ; sur la table du module : plafond de 200 registres) : ouverture n° `at` d'un lot
+-- `got` (poids `weights` par rang), l'objet de cette caisse seul (aucun message d'un autre objet), la cote de sa case ;
+-- marquée du lot (reveal.got = le lot : grantCrate sait qu'elle a démarré ; reveal.chain : finishCrateReveal lance la
+-- suivante). Impossible : la raison ; à partir de la 2e, les objets restants ont alors leur message (la 1re : grantCrate
+-- les envoie tous, comme avant).
+MonetizationService.CrateChain = {}
+function MonetizationService.CrateChain.start(player: Player, got: { string }, weights: { [number]: number }?, at: number): string?
+	local itemId = got[at]
+	local index = if itemId then table.find(CRATE.Items, itemId) else nil
+	local why: string?
+	if itemId == nil or index == nil or Items.ById[itemId] == nil then
+		why = "objet de la caisse inconnu"
+	else
+		local id: string = itemId
+		why = startReveal(player, { id }, id, CRATE.Reveal.StartRarity, crateOdds(index), nil, "Crate", nil, nil, if weights then weights[at] else nil)
+	end
+	if why ~= nil then
+		if at > 1 then
+			notifyCrateItems(player, table.move(got, at, #got, 1, {}))
+		end
+		local reason = why :: string
+		return reason
+	end
+	local reveal = crateRevealOf[player]
+	if reveal then
+		reveal.got = got
+		reveal.chain = { got = got, weights = weights, at = at }
+		log(`{player.Name} : caisse {at} sur {#got} du lot ({itemId})`)
+	end
+	return nil
 end
 
 -- RevealDone(revealId) de l'acheteur : la fin de son ouverture (celles des colis de rayon : StoreHeistService).
@@ -3319,6 +3378,7 @@ function MonetizationService.Init()
 		local reveal = crateRevealOf[player] -- a294 : son ouverture de caisse en cours, finie (RevealEnded pour les autres)
 		if reveal then
 			reveal.pending = {} -- a297 : joueur parti, aucun message (Parent vaut encore Players pendant PlayerRemoving)
+			reveal.chain = nil -- Cantin 14/12 (CrateEachReveal) : ni caisse suivante, ni message des objets restants (déjà sauvegardés)
 			finishCrateReveal(reveal, "joueur parti")
 		end
 	end)
