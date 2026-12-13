@@ -3,6 +3,17 @@
 -- communauté pour obtenir un cadeau »). À lancer en Edit par l'exécutant Studio, dans le LAB (ou le DEV), jamais le TEST.
 -- NON LANCÉ à l'écriture de ce fichier.
 --
+-- v10 (13/12, validée par Clément le 13/12, SANS flèches ; référence de Clément : free_reward_like_favori_groupe_reference_13-12.webp, un
+-- autre jeu, seulement pour l'idée ; maquette Figma section « v10 (13/12) ») : le cadre HowToShot de chaque carte devient la
+-- REPRODUCTION PROPRE de l'élément Roblox à toucher, et occupe tout le haut de la carte (96 × 96 en x 2, y 3, image carrée Fit, sans fond) :
+--   LikeCard     : UI_HowTo_Like (pouce haut blanc, pouce bas en contour, barre de vote ; aucun chiffre) ;
+--   FavoriteCard : UI_HowTo_Favorite (étoile blanche et « Favorite ») ;
+--   GroupCard    : UI_HowTo_JoinGroup (logo du jeu en tuile = TT_Avatar_1080x1080.png, nom « RoundStone Studio », bouton bleu « Join Community »).
+--   Chaque image est un Decal d'Assets/Icons (PNG 512 × 512 transparents, carte sombre arrondie en pleine image, à publier avec
+--   l'accord de Clément ; vide tant que pas publiés). Textes DANS les images : 11,2 px et plus à l'écran sur 844 × 390.
+--   Libellé SOUS l'élément (Title, y 99, 30 de haut, même taille de police pour les trois) : « Like the game », « Favorite the game »,
+--   « Join group » (une ligne). Aucune flèche. Rien d'autre ne change : boutons LIKE / FAVORITE (bleu), JOIN (vert), CLAIM, gauche
+--   (Golden Reindeer, « $68.8K/s »). Plus de ComingSoon.
 -- v9 (13/12) : l'objet du cadeau devient le GOLDEN REINDEER (Z3_RenneDore, « $68.8K/s »), à la place de la Golden Graphics Card ; cadre de
 -- l'objet 100 × 134 (il est haut), nom et gain en dessous. Cartes LIKE, FAVORITE, JOIN inchangées (même taille, HowToShot).
 -- v8 (13/12 matin, retours de Clément sur la v7 ; maquette « v8 (13/12 matin) », page Actuel) :
@@ -357,25 +368,19 @@ end
 -- v7 : trois cartes ÉGALES de 100 × 186 (x 158, 266, 374 ; y 8). Même contenu : Title (2 lignes, 12 px de maquette), HowToShot
 -- (88 × 88 en x 6, y 36), bouton de 88 × 47 en x 6, y 130.
 local CW, CH = 100, 186
-local function howToShot(c)
-	-- cadre de la capture : image carrée (rapport 1:1, ScaleType Crop). Tant qu'aucune image n'est posée, ComingSoon l'indique.
-	local shot = image("HowToShot", c, 6 * K, 36 * K, 88 * K, 88 * K, "", CW * K, CH * K)
-	shot.BackgroundTransparency = 0
-	shot.BackgroundColor3 = Color3.fromHex("#0B0D16")
-	shot.ScaleType = Enum.ScaleType.Crop
+local function howToShot(c, decalName)
+	-- v10 : la reproduction de l'élément Roblox (PNG 512 × 512 transparent, un Decal d'Assets/Icons), 96 × 96 en x 2, y 3 ; plus de fond
+	-- sombre, de ComingSoon ni de flèche.
+	local shot = image("HowToShot", c, 2 * K, 3 * K, 96 * K, 96 * K, decalImage(decalName, true) or "", CW * K, CH * K)
+	shot.ScaleType = Enum.ScaleType.Fit
 	shot.ZIndex = 4
-	style(shot, { corner = 0.045, stroke = 0.02, strokeColor = Color3.fromHex("#6B7185") })
-	local soon = text("ComingSoon", shot, "capture à venir", 6 * K, 30 * K, 76 * K, 28 * K, { max = 40, stroke = 0.001, color = Color3.fromHex("#9AA0B5"), z = 5 }, 88 * K, 88 * K)
-	local outline = soon:FindFirstChildOfClass("UIStroke")
-	if outline then
-		outline:Destroy() -- texte gris sans contour noir
-	end
 	return shot
 end
-local function equalCard(name, x, topColor, bottomColor, titleChars)
+-- Libellé SOUS l'élément (y 99, 30 de haut ; le bouton commence en y 130).
+local function equalCard(name, x, topColor, bottomColor, titleChars, decalName)
 	local c = card(name, x, 8, CW, CH, topColor, bottomColor)
-	text("Title", c, titleChars, 4 * K, 6 * K, 92 * K, 28 * K, { max = 24, stroke = 0.11, z = 6 }, CW * K, CH * K)
-	howToShot(c)
+	text("Title", c, titleChars, 4 * K, 99 * K, 92 * K, 30 * K, { max = 24, stroke = 0.11, z = 6 }, CW * K, CH * K)
+	howToShot(c, decalName)
 	return c
 end
 local function hiddenIcon(c, name, decal)
@@ -385,21 +390,21 @@ local function hiddenIcon(c, name, decal)
 end
 
 -- Invitation facultative 1 : LIKE (un like ne se vérifie pas)
-local like = equalCard("LikeCard", 158, Color3.fromRGB(77, 163, 255), Color3.fromRGB(26, 68, 194), "LIKE THE GAME")
+local like = equalCard("LikeCard", 158, Color3.fromRGB(77, 163, 255), Color3.fromRGB(26, 68, 194), "Like the game", "UI_HowTo_Like")
 hiddenIcon(like, "LikeIcon") -- pouce levé : image à poser (pas de Decal au dépôt)
 cardButton(like, "LikeButton", "LIKE", 6, 130, 88, CW, CH)
 cardStatus(like, "LikedLabel", "LIKED!", 6, 142, 88, 24, CW, CH)
 cardCheck(like, CW, CH)
 
 -- Invitation facultative 2 : FAVORITE THE GAME (L-845 dit si Roblox permet de vérifier ou de récompenser un favori)
-local favorite = equalCard("FavoriteCard", 266, Color3.fromRGB(255, 182, 46), Color3.fromRGB(224, 101, 10), "FAVORITE THE GAME")
+local favorite = equalCard("FavoriteCard", 266, Color3.fromRGB(255, 182, 46), Color3.fromRGB(224, 101, 10), "Favorite the game", "UI_HowTo_Favorite")
 hiddenIcon(favorite, "FavoriteIcon") -- étoile : image à poser (pas de Decal au dépôt)
 cardButton(favorite, "FavoriteButton", "FAVORITE", 6, 130, 88, CW, CH)
 cardStatus(favorite, "FavoritedLabel", "FAVORITED!", 6, 142, 88, 24, CW, CH)
 cardCheck(favorite, CW, CH)
 
 -- Étape qui débloque le cadeau : JOIN (membre du groupe), en DERNIER à droite (v8 : ordre LIKE, FAVORITE, JOIN)
-local group = equalCard("GroupCard", 374, Color3.fromRGB(213, 139, 242), Color3.fromRGB(116, 36, 176), "JOIN THE GROUP")
+local group = equalCard("GroupCard", 374, Color3.fromRGB(213, 139, 242), Color3.fromRGB(116, 36, 176), "Join group", "UI_HowTo_JoinGroup")
 local groupName = text("GroupName", group, "ROUNDSTONE STUDIO", 4 * K, 100 * K, 92 * K, 16 * K, { max = 30, stroke = 0.1, z = 6 }, CW * K, CH * K)
 groupName.Visible = false -- v7 : le nom du groupe est dans la capture ; le code peut l'écrire, il reste caché
 hiddenIcon(group, "GroupIcon", decalImage("UI_Icon_Invite"))
@@ -431,4 +436,4 @@ claimed.ZIndex = 3
 style(claimed, { corner = 0.055, stroke = 0.05 })
 text("ClaimedLabel", claimed, "CLAIMED", 0, 0, 316 * K, 47 * K, { max = 40, stroke = 0.1, z = 6 }, 316 * K, 47 * K)
 
-print(`[UI-013] GiftTab et GiftPage créés dans {SCREEN} ({if STYLED then "habillés" else "gris"}) : v8, objet et gain à gauche, trois cartes égales LIKE / FAVORITE / JOIN avec cadre HowToShot, Golden Reindeer (v9).`)
+print(`[UI-013] GiftTab et GiftPage créés dans {SCREEN} ({if STYLED then "habillés" else "gris"}) : v8, objet et gain à gauche, trois cartes égales LIKE / FAVORITE / JOIN avec l'élément Roblox dans HowToShot (v10, sans flèche), Golden Reindeer (v9).`)
