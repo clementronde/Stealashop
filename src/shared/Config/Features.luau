@@ -3196,6 +3196,15 @@ local Features = {
 	RewardsUnboxTidy = false,
 	-- L-881 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	RewardsUnboxTidyDev = true,
+	-- L-884 (Clément 13/12) : sur la page Free Gift (GiftPage de UI_Rewards, RewardsController), chaque étape ouvre une
+	-- fenêtre : LIKE notre fenêtre LikePopup (« I LIKED IT », puis « CHECKING... » Rewards.GroupGift.Steps.CheckSeconds s,
+	-- puis l'étape est faite) ; FAVORITE la fenêtre de favori de Roblox (AvatarEditorService:PromptSetFavorite sur la place) ;
+	-- JOIN l'invitation au groupe, comme avant. Client seulement : LIKE et FAVORITE ne débloquent rien, le serveur ne donne
+	-- le cadeau qu'aux membres du groupe (GroupGiftService, inchangé). Lu à chaque toucher d'un bouton de la page. Éteint en
+	-- PROD (C2) ; false = comme avant (LIKE coché au toucher, FAVORITE sans effet).
+	FreeGiftSteps = false,
+	-- L-884 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	FreeGiftStepsDev = true,
 }
 
 export type Features = typeof(Features)

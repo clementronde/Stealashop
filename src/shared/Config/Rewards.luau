@@ -368,6 +368,14 @@ local Rewards = {
 				Unavailable = "The group gift isn't available right now.",
 			},
 		},
+		-- L-884 (Clément 13/12 ; Features.FreeGiftSteps / FreeGiftStepsDev, lu par RewardsController) : étapes LIKE et
+		-- FAVORITE de la page Free Gift, côté client seulement (rien n'en dépend sur le serveur).
+		Steps = {
+			CheckSeconds = 2.5, -- Clément : « CHECKING... » environ 2,5 s après « I LIKED IT », puis l'étape est faite
+			CheckingText = "CHECKING...", -- LikePopup.Checking.CheckingLabel (écrit par le code), en anglais (L-036)
+			SpinDegreesPerSecond = 360, -- V0 : vitesse du logo de chargement (LikePopup.Checking.Spinner)
+			FavoriteWaitSeconds = 30, -- V0 : fenêtre de favori de Roblox sans réponse après ce temps : on peut la rouvrir
+		},
 	},
 	-- L-860 (Clément 13/12, accepté par Cantin le 14/12 ; Features.GroupGiftItem / GroupGiftItemDev) : le CLAIM du cadeau du
 	-- groupe donne cet objet de Config/Items (Golden Reindeer, Rare, zone 3), comme l'objet fixe du temps de jeu (Kind « Item »,
