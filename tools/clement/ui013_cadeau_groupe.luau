@@ -8,6 +8,11 @@
 -- communauté pour obtenir un cadeau »). À lancer en Edit par l'exécutant Studio, dans le LAB (ou le DEV), jamais le TEST.
 -- NON LANCÉ à l'écriture de ce fichier.
 --
+-- v18c (13/12 soir, retours de Clément sur la v18b ; maquette Figma « UI-015 v18c » 1031:4294, planche Captures/2026-12-13_UI015_v18/planche_UI015_v18c.png) :
+--   LikePopup : croix à 0,70 de la hauteur du bandeau (CrossArt, clone de la croix des récompenses, à côté de CancelButton qui reste la zone de toucher
+--   de 44 px au moins), centrée verticalement dans le bandeau ; ConfirmButton centré verticalement sur la carte du pouce ; texte du bouton centré sur la face
+--   (ombre exclue) ; titre centré dans le bandeau.
+--
 -- v19 (13/12 soir, retours de Clément sur la v17, planche validée ; maquette Figma « UI-015 v19 (13/12 soir) » 1014:5066) : piste A (tampon DONE) CHOISIE,
 --   la piste B (CheckMark) est retirée. Titres sur UNE ligne, même taille : « Like the game », « Favorite » (au lieu de « Favorite the game »), « Join group ».
 --   Cartes plus hautes (192), image 96, titre y 114, boutons y 153 (marge basse 9), CLAIM y 206,6 de 35 de haut (plus de bande vide), colonne de gauche agrandie
@@ -674,18 +679,20 @@ local function buildPopup(popupName, titleChars, instructionChars, shotDecal, co
 	style(header, { top = headerTop, bottom = headerBottom, stroke = 0.012 })
 	text("Title", header, titleChars, 70, 6, 460, 66, { title = true, max = 60, stroke = 0.09, top = Color3.fromRGB(255, 255, 255), bottom = Color3.fromRGB(196, 228, 255), z = 3 }, 620, HEADER_H)
 
-	-- CancelButton (v18b) : zone de toucher transparente de 44 px au moins (TextButton, c'est lui que le code lit), posée en haut à droite DANS le cadre
-	-- (bord droit à 14 / 600), centrée verticalement dans le bandeau ; la croix visible (clone de la croix des récompenses, la seule croix du jeu, renommé
-	-- CrossArt, Interactable = false) en occupe 72 % : environ 32 px pour un bandeau de 52 à 83 px.
+	-- CancelButton (v18c) : zone de toucher TRANSPARENTE (TextButton, c'est lui que le code lit), 44 px au moins (UISizeConstraint), centrée verticalement
+	-- sur le bandeau, bord droit à 590 / 600. La croix visible, CrossArt (clone de la croix des récompenses, la seule croix du jeu, Interactable = false), est
+	-- à côté, dans la fenêtre : 0,70 de la hauteur du bandeau (54,6 de 78), même rapport à toutes les tailles, même centre et même bord droit que CancelButton.
+	local CROSS_H = 0.70 * HEADER_H -- 54,6 unités : 44,7 px à 844 × 390 (bandeau de 63,9), 36,3 px à 667 × 317 (bandeau de 51,9)
 	local closeSrc = window:FindFirstChild("CloseButton")
 	if closeSrc then
 		local headerCenterY = HEADER_Y + HEADER_H / 2
+		local crossPos = UDim2.fromScale((PW - 10) / PW, headerCenterY / PH)
 		local cancel = make("TextButton", "CancelButton", popup, {
 			Text = "",
 			BackgroundTransparency = 1,
 			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.fromScale((PW - 14) / PW, headerCenterY / PH),
-			Size = UDim2.fromScale(0, 0.135), -- 44 px à 844 × 390 ; 44 px au moins ailleurs (UISizeConstraint)
+			Position = crossPos,
+			Size = UDim2.fromScale(0, CROSS_H / PH),
 			ZIndex = 6,
 		})
 		make("UIAspectRatioConstraint", "UIAspectRatioConstraint", cancel, { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height })
@@ -697,14 +704,14 @@ local function buildPopup(popupName, titleChars, instructionChars, shotDecal, co
 				c:Destroy()
 			end
 		end
-		make("UIAspectRatioConstraint", "UIAspectRatioConstraint", art, { AspectRatio = 1 })
-		art.AnchorPoint = Vector2.new(0.5, 0.5)
-		art.Position = UDim2.fromScale(0.5, 0.5)
-		art.Size = UDim2.fromScale(0.72, 0.72)
+		make("UIAspectRatioConstraint", "UIAspectRatioConstraint", art, { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height })
+		art.AnchorPoint = Vector2.new(1, 0.5)
+		art.Position = crossPos
+		art.Size = UDim2.fromScale(0, CROSS_H / PH)
 		art.Interactable = false -- le toucher passe à CancelButton
 		art.Visible = true
-		art.ZIndex = 6
-		art.Parent = cancel
+		art.ZIndex = 5
+		art.Parent = popup
 	else
 		warn("[UI-013] CloseButton de Window introuvable : fenêtre sans CancelButton.")
 	end
@@ -716,7 +723,52 @@ local function buildPopup(popupName, titleChars, instructionChars, shotDecal, co
 	image("HowToShot", popup, 24, 110, 262, 262, decalImage(shotDecal, true) or "", PW, PH).ZIndex = 4
 
 	-- ConfirmButton : bouton vert validé (clone de RobuxShopButton dans un TextButton transparent, zone de toucher de 44 px au moins), seul le texte change
-	cardButton(popup, "ConfirmButton", confirmChars, 316 / K, 168 / K, 260 / K, PW / K, PH / K, greenSrc, 70 / K)
+	-- v18c : bouton centré verticalement sur la carte du pouce (carte y 110 à 372, centre 241 ; bouton de 70 de haut en y 206), de x 341 à 551 (centre 446
+	-- dans la colonne de droite) ; le texte est centré sur la FACE seule (la face du bouton validé = Group 1, 0,889 de la hauteur, centre 0,444 ; l'ombre
+	-- en dessous est exclue), pas sur le bouton entier.
+	local CONFIRM_X, CONFIRM_W, CONFIRM_H = 341, 210, 70
+	local CONFIRM_Y = 110 + 262 / 2 - CONFIRM_H / 2
+	local cp, cs = place(CONFIRM_X, CONFIRM_Y, CONFIRM_W, CONFIRM_H, PW, PH)
+	local confirm = make("TextButton", "ConfirmButton", popup, {
+		Position = cp,
+		Size = cs,
+		BackgroundTransparency = 1,
+		Text = "",
+		AutoButtonColor = false,
+		ZIndex = 6,
+	})
+	make("UISizeConstraint", "MinHeight", confirm, { MinSize = Vector2.new(0, 44) }) -- zone de toucher de 44 px au moins
+	local pill = cloneButton(greenSrc, "Pill", confirm, confirmChars, nil, 0, 0, CONFIRM_W, CONFIRM_H, CONFIRM_W, CONFIRM_H)
+	local pillMin = pill:FindFirstChild("MinHeight")
+	if pillMin then
+		pillMin:Destroy()
+	end
+	pill.ZIndex = 6
+	local FACE_CENTER_Y = 0.444 -- Group 1 (la face) : centre à 0,444 du bouton ; le Label d'origine était à 0,4585
+	local labelSrc = pill:FindFirstChild("Label", true)
+	local shadowOffset = 0
+	local shadowSrc = pill:FindFirstChild("LabelShadow", true)
+	if labelSrc and shadowSrc then
+		shadowOffset = shadowSrc.Position.Y.Scale - labelSrc.Position.Y.Scale
+	end
+	for _, d in pill:GetDescendants() do
+		if d:IsA("TextLabel") and (d.Name == "Label" or d.Name == "LabelShadow") then
+			d.TextSize = 24 -- TextSize avant TextScaled
+			d.TextScaled = true
+			d.TextWrapped = false
+			d.TextXAlignment = Enum.TextXAlignment.Center
+			d.TextYAlignment = Enum.TextYAlignment.Center
+			d.AnchorPoint = Vector2.new(0.5, 0.5)
+			d.Position = UDim2.fromScale(0.5, FACE_CENTER_Y + (if d.Name == "LabelShadow" then shadowOffset else 0))
+			d.Size = UDim2.fromScale(0.84, 0.56)
+			if d.Name == "Label" then
+				local cap = d:FindFirstChildOfClass("UITextSizeConstraint") or Instance.new("UITextSizeConstraint")
+				cap.MinTextSize = 11
+				cap.MaxTextSize = 30
+				cap.Parent = d
+			end
+		end
+	end
 
 	-- Checking : « CHECKING... » pendant environ 2,5 s ; le code l'affiche à la place de la consigne et du bouton et fait tourner Spinner
 	local checking = make("Frame", "Checking", popup, {
