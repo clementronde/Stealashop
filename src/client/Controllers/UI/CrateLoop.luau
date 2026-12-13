@@ -42,6 +42,21 @@ local Config = Shared:WaitForChild("Config")
 local ShopFx = require(Config:WaitForChild("ShopFx"))
 local Settings = require(Config:WaitForChild("Settings"))
 local Appear = require(script.Parent:WaitForChild("Appear"))
+local Motion = require(script.Parent:WaitForChild("Motion"))
+-- Cantin 14/12 (Features.CrateHoverPlaced) : au survol, Motion recentre BuyButton3 (AnchorPoint 0,5 ; 0,5) ; la boucle
+-- écrivait sa Position d'origine par-dessus et le bouton ×10 sautait d'une demi-hauteur vers le haut. Allumé : chaque
+-- Position écrite passe par Motion.Placed (comme IconHover Jump). Coupé : comme avant.
+local HOVER_PLACED = (function(): boolean
+	local ok, on = pcall(function(): boolean
+		local features: any = require(Config:WaitForChild("Features"))
+		if features.CrateHoverPlaced == true then
+			return true
+		end
+		local ids: any = require(Config:WaitForChild("ProductIds"))
+		return features.CrateHoverPlacedDev == true and ids.IsDev == true
+	end)
+	return ok and on == true
+end)()
 
 local SPEC = ShopFx.Crate
 local TAU = 2 * math.pi
@@ -316,12 +331,13 @@ local function place(entry: Item, dy: number, sx: number, sy: number, turn: numb
 		size = UDim2.new(s.X.Scale * sx, s.X.Offset * sx, s.Y.Scale * sy, s.Y.Offset * sy)
 		object.Size = size
 	end
-	object.Position = UDim2.new(
+	local position = UDim2.new(
 		p.X.Scale + (0.5 - a.X) * (s.X.Scale - size.X.Scale),
 		p.X.Offset + (0.5 - a.X) * (s.X.Offset - size.X.Offset),
 		p.Y.Scale + (0.5 - a.Y) * (s.Y.Scale - size.Y.Scale),
 		p.Y.Offset + (0.5 - a.Y) * (s.Y.Offset - size.Y.Offset) + dy
 	)
+	object.Position = if HOVER_PLACED then Motion.Placed(object, position) else position
 	if turn then
 		object.Rotation = entry.rotation + turn
 	end

@@ -3263,6 +3263,11 @@ local Features = {
 	-- (StoreReqSignController, SignPose.groundEnabled). Coupé : posé à la hauteur du point, comme avant.
 	StoreReqSignGround = false,
 	StoreReqSignGroundDev = true,
+	-- Cantin 14/12 (Play DEV) : le bouton ×10 de la caisse exclusive montait beaucoup trop haut au survol : CrateLoop
+	-- (pulsation de BuyRow.BuyButton3) réécrivait sa Position d'origine alors que Motion l'avait recentré. Allumé : la
+	-- Position passe par Motion.Placed. Coupé : comme avant.
+	CrateHoverPlaced = false,
+	CrateHoverPlacedDev = true,
 	-- Cantin (14/12 : « NEXT ZONE IN 14 seconds, il faut que le 14 secondes soit réactif : 14, 13, 12 ») : le Timer de la jauge du
 	-- fourgon blindé (BB_VanGauge) décompte chaque seconde jusqu'au palier suivant, d'après EndsAt (Shared/VanCountdown, écrit par
 	-- ArmoredVanController chez chaque client). Règles du fourgon inchangées. Éteint en PROD (C2) ; false = texte fixe d'avant.
