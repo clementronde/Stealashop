@@ -35,6 +35,10 @@ local sendButton: GuiButton? = nil
 local countLabel: TextLabel? = nil
 local statusLabel: TextLabel? = nil
 local waiting = false -- un envoi est parti, la réponse n'est pas revenue
+-- L-858 (Features.FeedbackKind) : catégorie choisie (clé de Feedback.Kinds), boutons BugButton / IdeaButton de l'écran.
+local kindOn = false
+local kind: string? = nil
+local kindButtons: { [string]: GuiButton } = {}
 
 local function first(root: Instance, name: string, class: string): Instance?
 	for _, found in Find.all(root, name) do
@@ -112,6 +116,10 @@ local function buildFallback(playerGui: Instance): ScreenGui
 		minHeight.MinSize = Vector2.new(0, 44)
 		minHeight.Parent = item
 	end
+	if kindOn then
+		button("BugButton", "BUG", UDim2.fromScale(0.05, 0.6), UDim2.fromScale(0.2, 0.06), Color3.fromRGB(150, 70, 70))
+		button("IdeaButton", "IDEA", UDim2.fromScale(0.28, 0.6), UDim2.fromScale(0.2, 0.06), Color3.fromRGB(70, 110, 170))
+	end
 	button("SendButton", "SEND", UDim2.fromScale(0.55, 0.78), UDim2.fromScale(0.4, 0.15), Color3.fromRGB(60, 160, 80))
 	button("CloseButton", "CLOSE", UDim2.fromScale(0.05, 0.78), UDim2.fromScale(0.3, 0.15), Color3.fromRGB(120, 60, 60))
 	screen.Parent = playerGui
@@ -132,8 +140,34 @@ local function refreshCount()
 		end
 		length = Feedback.MaxLength
 	end
+	-- L-858 : préfixe + texte doivent tenir dans WireMaxBytes (Net) ; coupé à la frontière d'un caractère.
+	local maxBytes = Feedback.WireMaxBytes - Feedback.PrefixMaxBytes
+	if kindOn and #field.Text > maxBytes then
+		local cut = maxBytes
+		while cut > 0 and utf8.len(string.sub(field.Text, 1, cut)) == nil do
+			cut -= 1
+		end
+		field.Text = string.sub(field.Text, 1, cut)
+		length = utf8.len(field.Text)
+	end
 	if countLabel then
 		countLabel.Text = `{length or 0}/{Feedback.MaxLength}`
+	end
+end
+
+-- Anneau doré sur le bouton choisi (UIStroke du bouton, créé s'il manque).
+local function refreshKind()
+	for key, item in kindButtons do
+		local ring = item:FindFirstChild("SelectRing")
+		if ring == nil then
+			local stroke = Instance.new("UIStroke")
+			stroke.Name = "SelectRing"
+			stroke.Color = Color3.fromRGB(255, 200, 40)
+			stroke.Thickness = 3
+			stroke.Parent = item
+			ring = stroke
+		end
+		(ring :: UIStroke).Enabled = (key == kind)
 	end
 end
 
@@ -158,6 +192,7 @@ function FeedbackController.Open()
 		return
 	end
 	setStatus("")
+	refreshKind()
 	gui.Enabled = true
 	refreshCount()
 end
@@ -173,12 +208,20 @@ local function send()
 		setStatus(Feedback.Message(status))
 		return
 	end
+	local wire = clean
+	if kindOn then
+		if kind == nil then
+			setStatus(Feedback.Messages.PickKind)
+			return
+		end
+		wire = Feedback.Wrap(kind :: string, clean)
+	end
 	waiting = true
 	if sendButton then
 		sendButton.Active = false
 	end
 	setStatus("Sending...")
-	net.Client.SendFeedback:Fire(clean)
+	net.Client.SendFeedback:Fire(wire)
 end
 
 local function bindScreen(screen: ScreenGui)
@@ -188,6 +231,24 @@ local function bindScreen(screen: ScreenGui)
 	countLabel = first(screen, "CharCount", "TextLabel") :: TextLabel?
 	statusLabel = first(screen, "Status", "TextLabel") :: TextLabel?
 	local close = first(screen, "CloseButton", "GuiButton") :: GuiButton?
+	if kindOn then
+		kindButtons = {}
+		for _, pair in { { "bug", "BugButton" }, { "idea", "IdeaButton" } } do
+			local key, name = pair[1], pair[2]
+			local item = first(screen, name, "GuiButton") :: GuiButton?
+			if item then
+				kindButtons[key] = item
+				Motion.Activated(item):Connect(function()
+					kind = key
+					refreshKind()
+				end)
+			end
+		end
+		-- Écran sans les deux boutons : tout part en « idée » (le serveur exige une catégorie).
+		if next(kindButtons) == nil then
+			kind = "idea"
+		end
+	end
 	if box then
 		(box :: TextBox):GetPropertyChangedSignal("Text"):Connect(refreshCount)
 	end
@@ -237,6 +298,7 @@ function FeedbackController.Start()
 	if not LiveFeatures.On("FeedbackBox") then
 		return
 	end
+	kindOn = LiveFeatures.On("FeedbackKind")
 	net = require(Shared:WaitForChild("Net"):WaitForChild("Net") :: ModuleScript) :: any
 	local playerGui = localPlayer:WaitForChild("PlayerGui")
 	local existing = playerGui:FindFirstChild(Feedback.ScreenName)
@@ -254,6 +316,10 @@ function FeedbackController.Start()
 		if status == "Sent" then
 			if box then
 				box.Text = ""
+			end
+			if next(kindButtons) ~= nil then
+				kind = nil
+				refreshKind()
 			end
 			task.delay(CLOSE_DELAY, FeedbackController.Close)
 		end
