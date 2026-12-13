@@ -87,7 +87,7 @@ check(entry ~= nil and entry.EndsAtAttribute == "InvisibleEndsAt" and entry.Icon
 check(entry ~= nil and entry.StartText == "You're invisible!" and entry.EndText == "You're visible again!", "textes de Clément")
 check(entry ~= nil and entry.Live == (PASS ~= "off"), `Live = {tostring(PASS ~= "off")} (InvisibleBoost ; InvisibleBoostDev ignoré hors DEV)`)
 check(entry ~= nil and entry.Ready == (PASS == "on"), `Ready = {tostring(PASS == "on")} (allumé ET Id ≠ 0)`)
-check(Features.InvisibleBoostDev == true and Features.InvisibleBoost == (PASS ~= "off"), "interrupteurs posés")
+check(Features.InvisibleBoostDev == false and Features.InvisibleBoost == (PASS ~= "off"), "interrupteurs posés (14/12 : Réserve, InvisibleBoostDev à false)")
 -- BoostButtonReadyOnly (PROD, true dans le fichier) est remis à false par coupe.sh (état de main d'avant la sortie) : la
 -- variante Dev, que coupe.sh ne touche pas, dit la même règle (un bouton pas prêt reste caché).
 check(Features.BoostButtonReadyOnlyDev == true, "BoostButtonReadyOnlyDev vrai : un bouton pas prêt (Ready faux) reste caché")
