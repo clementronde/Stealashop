@@ -146,7 +146,7 @@ end
 -- Objectif d'une quête au tirage (EarnCash : minutes de revenus du joueur à ce moment-là).
 local function goalFor(player: Player, quest: Quest): number
 	if quest.GoalMinutes then
-		return math.max(1, Grant.CashAmount(player, quest.GoalMinutes))
+		return math.max(1, Grant.CashAmount(player, quest.GoalMinutes, true))
 	end
 	return math.max(1, math.floor(quest.Goal or 1))
 end

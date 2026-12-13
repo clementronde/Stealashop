@@ -269,7 +269,10 @@ section("G roue et quêtes (Prize/Grant.CashAmount)")
 if AD_GRANT then
 	local Grant = requireModule(SERVICES:FindFirstChild("Prize"):FindFirstChild("Grant"), "server")
 	local wantQ = if FIXED then 120000 else 2400000
-	check(Grant.CashAmount(bea, 10) == wantQ, `10 min de revenus (quêtes, objectif « gagner X ») : {wantQ} ({Grant.CashAmount(bea, 10)})`)
+	check(Grant.CashAmount(bea, 10) == wantQ, `10 min de revenus (lots de la roue et des quêtes) : {wantQ} ({Grant.CashAmount(bea, 10)})`)
+	-- Relecture du 14/12 : l'objectif « gagner X » des quêtes (QuestService.goalFor, withTemporary = true) garde les temporaires,
+	-- comme sa progression : 2 400 000 interrupteur allumé ou coupé.
+	check(Grant.CashAmount(bea, 10, true) == 2400000, `objectif « gagner X » des quêtes, temporaires compris : 2400000 ({Grant.CashAmount(bea, 10, true)})`)
 	check(WheelService.AddSpins(bea, 1), "un tour de roue en plus")
 	wheelTest("force 8")
 	cash = dataOf(bea).Cash

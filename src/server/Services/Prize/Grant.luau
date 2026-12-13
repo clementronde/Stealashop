@@ -96,9 +96,11 @@ local function giftZone(data: any): number
 	return math.clamp(math.floor(best), 1, #Zones)
 end
 
-function Grant.CashAmount(player: Player, minutes: number): number
-	-- Décision n° 4 (Features.RewardIncomeNoTemp) : lots d'argent de la roue et des quêtes, objectif « gagner X » des quêtes.
-	local income = finite(DisplayService.GetIncome(player)) * finite(DisplayService.GetGlobalMultiplier(player)) / MonetizationService.GetRewardTemporary(player)
+function Grant.CashAmount(player: Player, minutes: number, withTemporary: boolean?): number
+	-- Décision n° 4 (Features.RewardIncomeNoTemp) : lots d'argent de la roue et des quêtes ; l'objectif « gagner X » des quêtes
+	-- passe withTemporary = true (relecture du 14/12) : sa progression compte tout l'argent gagné, temporaires compris.
+	local income = finite(DisplayService.GetIncome(player)) * finite(DisplayService.GetGlobalMultiplier(player))
+		/ (if withTemporary then 1 else MonetizationService.GetRewardTemporary(player))
 	return math.floor(math.max(math.max(income, 0) * 60 * minutes, Rewards.MinCashPerMinute * minutes))
 end
 
