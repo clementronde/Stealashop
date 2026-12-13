@@ -382,7 +382,8 @@ local function bringGuide(ctx: Context): Guide
 	if ctx.placing then
 		local g = guide(if ctx.aimValid == false then "TryRing" else "PlaceFloor")
 		g.Gesture = TutorialV4.Gesture("PlaceFloor", ctx.input, ctx.placeKey)
-		g.Demo = if idleAid(ctx) then demoFor(ctx.input, false) else nil
+		-- L-893 (v5.1, image 17) : sans marques, la main tout de suite sur le point de pose.
+		g.Demo = if idleAid(ctx) or not ctx.marks then demoFor(ctx.input, false) else nil
 		return g
 	end
 	if ctx.inventoryOpen then

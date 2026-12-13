@@ -1683,7 +1683,7 @@ local function arrowTurn(edge: GuiObject): number
 	if image.Image ~= red then
 		image.Image = red
 	end
-	return 90
+	return 90 -- aussi si Clément pose lui-même cette image sur EdgeArrow (même ID)
 end
 
 -- L-893 (v5.1, c) : (pied du joueur, bout de la ligne) : le bout est le bord de la cible le plus proche (sa boîte, à la
