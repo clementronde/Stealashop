@@ -127,6 +127,27 @@ local function v5On(): boolean
 	return ok and on == true
 end
 
+-- L-880 : Features.AdminL880 (partout) ou AdminL880Dev (jeu DEV, TEST, LAB), lus à chaque construction ; sans les modules : coupé.
+local function l880On(): boolean
+	local ok, on = pcall(function(): boolean
+		local config = Shared:WaitForChild("Config")
+		local flags = require(config:WaitForChild("Features")) :: any
+		if flags.AdminL880 == true then
+			return true
+		end
+		return flags.AdminL880Dev == true and (require(config:WaitForChild("ProductIds")) :: any).IsDev == true
+	end)
+	return ok and on == true
+end
+
+-- L-880 : vrai si Features.Potions est éteint (seul false éteint, comme Config/Potions.On).
+local function potionsOff(): boolean
+	local ok, value = pcall(function(): any
+		return (require(Shared:WaitForChild("Config"):WaitForChild("Features")) :: any).Potions
+	end)
+	return ok and value == false
+end
+
 type Entry = AdminLists.Entry
 
 -- Une liste de l'écran : son Template et les copies posées.
@@ -1567,6 +1588,15 @@ local function bind(gui: ScreenGui)
 	if current.v5 ~= nil and auraButton then
 		auraButton.Visible = false
 		if KINDS[kindIndex].button == "AuraKindButton" then
+			kindIndex = 1
+			choiceId = nil
+		end
+	end
+	-- L-880 point 4 : potions retirées de la V1 (Features.Potions éteint), plus de sorte Potion dans GIVE.
+	local potionButton = current.kindButtons.PotionKindButton
+	if potionButton and l880On() and potionsOff() then
+		potionButton.Visible = false
+		if KINDS[kindIndex].button == "PotionKindButton" then
 			kindIndex = 1
 			choiceId = nil
 		end

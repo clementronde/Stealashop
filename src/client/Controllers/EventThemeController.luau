@@ -141,6 +141,21 @@ function EventThemeController.Wanted(adminTheme: string?, liveEventId: any, live
 	return id
 end
 
+-- L-880 point 3 : Id du thème d'un admin abuse lancé à la main (`running` = AdminAbuse.ReadActive, `map` = BoostThemes : Id du
+-- boost → { Theme, MinFactor }) ; le premier boost en cours dont le facteur atteint MinFactor. Pure (bancs).
+function EventThemeController.BoostTheme(running: any, map: any): string?
+	if type(running) ~= "table" or type(map) ~= "table" then
+		return nil
+	end
+	for _, boost in running do
+		local rule = map[boost.Boost.Id]
+		if type(rule) == "table" and boost.Factor >= rule.MinFactor then
+			return rule.Theme
+		end
+	end
+	return nil
+end
+
 -- Teinte Disco au temps `t` : Color1 → Color2 → Color3 → Color1, un tour en `cycle` s, adoucie (jamais un flash).
 local function cycleTint(attrs: { [string]: any }, t: number): Color3?
 	local c1, c2, c3 = color(attrs.Color1), color(attrs.Color2), color(attrs.Color3)
@@ -193,6 +208,14 @@ local function on(): boolean
 		return true
 	end
 	return Features.AdminAbuseThemesDev == true and ProductIds ~= nil and ProductIds.IsDev == true
+end
+
+-- L-880 : Features.AdminL880 (partout) ou AdminL880Dev (jeu DEV, TEST, LAB), lus à chaque appel.
+local function l880On(): boolean
+	if Features == nil or type(AdminAbuse.BoostThemes) ~= "table" or type(AdminAbuse.ReadActive) ~= "function" then
+		return false
+	end
+	return Features.AdminL880 == true or (Features.AdminL880Dev == true and ProductIds ~= nil and ProductIds.IsDev == true)
 end
 
 local function controller(name: string): any
@@ -556,6 +579,9 @@ local function refresh()
 		local now = Workspace:GetServerTimeNow()
 		local ok, running = pcall(AdminAbuse.ReadTheme, Workspace, now)
 		local adminId = if ok and type(running) == "table" then running.Theme.Id else nil
+		if adminId == nil and l880On() then
+			adminId = EventThemeController.BoostTheme(AdminAbuse.ReadActive(Workspace, now), AdminAbuse.BoostThemes)
+		end
 		local liveId = if LiveEvents then Workspace:GetAttribute(LiveEvents.IdAttribute) else nil
 		local liveEnds = if LiveEvents then Workspace:GetAttribute(LiveEvents.EndsAtAttribute) else nil
 		id = EventThemeController.Wanted(adminId, liveId, liveEnds, now, AdminAbuse.LiveEventThemes or {})
@@ -593,6 +619,9 @@ function EventThemeController.Start()
 		[AdminAbuse.ThemeAttribute] = true,
 		[AdminAbuse.ThemeEndsAtAttribute] = true,
 	}
+	if type(AdminAbuse.ListAttribute) == "string" then
+		names[AdminAbuse.ListAttribute] = true -- L-880 : boost lancé ou arrêté
+	end
 	if LiveEvents then
 		names[LiveEvents.IdAttribute] = true
 		names[LiveEvents.EndsAtAttribute] = true
