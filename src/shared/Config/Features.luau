@@ -2973,6 +2973,11 @@ local Features = {
 	ShopLockNoReentry = false,
 	-- L-823 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ShopLockNoReentryDev = true,
+	-- L-828 point 2 (Cantin, 14/12) : un joueur qui passe sous le sol de la map (Config/AntiCheat.FallMinY - FallMargin) est
+	-- remis à son dernier point au sol, vivant, avec ce qu'il porte, une ligne du journal serveur par chute (AntiCheatService ;
+	-- suppose Features.AntiCheat). false = exactement comme avant. Éteint en PROD (règle C2) ; allumé dans le DEV.
+	FallSafetyNet = false,
+	FallSafetyNetDev = true,
 }
 
 export type Features = typeof(Features)
