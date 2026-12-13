@@ -918,12 +918,12 @@ local function teleportHomeAtNightfall(player: Player)
 		if finishTutorial then
 			rescued[player.UserId] = true
 			heist.FinishReveal(player, "nuit, premier objet du tuto")
-			return
-		end
-		-- Absent d'un faux StoreHeistService (bancs) : rien.
-		local cancel = heist.CancelReveal :: ((Player, string) -> boolean)?
-		if cancel then
-			cancel(player, "renvoi de nuit")
+		else
+			-- Absent d'un faux StoreHeistService (bancs) : rien.
+			local cancel = heist.CancelReveal :: ((Player, string) -> boolean)?
+			if cancel then
+				cancel(player, "renvoi de nuit")
+			end
 		end
 	end)
 	if not cancelOk then
