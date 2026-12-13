@@ -75,9 +75,15 @@ local THEME = {
 	-- la brume le peut). Color/Decay saturés comme le vert validé 96F58C, AtmOffset 0.55 pour que la brume colore le ciel à texture,
 	-- CcTint plus chaud (min 0,75 comme D7FFCD), un peu plus sombre et contrasté (ciel d'orage, les traits orange ressortent).
 	-- Avant (V3) : AtmColor F5C2A8, AtmDecay D2552D, AtmOffset 0.35, CcTint FFE4D8, ColorShiftTop 45180C, contraste +0.02.
-	Atm = { Color = hex("FF8F6B"), Decay = hex("D2381E"), Density = 0.36, Haze = 2, Glare = 0, Offset = 0.55 },
-	Cc = { Tint = hex("FFD2C0"), Saturation = 0, Contrast = 0.03, Brightness = -0.02 },
-	ColorShiftTop = hex("4A1A0E"),
+	-- V5 (13/12 nuit, aperçus du DEV v2433 : ciel à peine teinté) : mesuré sur les captures, le ciel suit le CcTint (ciel × tint, à 5 près) ;
+	-- l'Atmosphere ne le bouge pas. Le ciel du jeu est cyan-bleu : pour le rougir il faut d'abord écraser la saturation (delta -0,73 sur
+	-- le +0,22 du jeu), puis un tint corail FF806E, un peu de contraste et de luminosité. Ciel moyen attendu #A3615A (teinte 6°, rouge
+	-- corail), à comparer au ciel normal #73BBE0 : voir EVT-002.md « V4 des thèmes ». Ne PAS baisser Strength pour adoucir : à 0,6 le
+	-- bleu revient et le ciel tourne au gris-violet.
+	-- Avant (V4) : AtmColor FF8F6B, AtmDecay D2381E, AtmOffset 0.55, CcTint FFD2C0, saturation 0, contraste +0.03, luminosité -0.02, ColorShiftTop 4A1A0E.
+	Atm = { Color = hex("FF9080"), Decay = hex("E8503C"), Density = 0.36, Haze = 2, Glare = 0, Offset = 0.35 },
+	Cc = { Tint = hex("FF806E"), Saturation = -0.73, Contrast = 0.06, Brightness = 0.05 },
+	ColorShiftTop = hex("D86048"),
 	Music = { Name = "MUS_Event_MeteorShower", Volume = 0.15 },
 	Tilt = 25, -- degrés : la RainCell est roulée autour de Z par le code, toute la pluie tombe en diagonale
 }
@@ -246,7 +252,7 @@ local function buildTheme(): (Model, { [string]: any })
 	m:SetAttribute("ThemeId", THEME.Id)
 	m:SetAttribute("DisplayName", THEME.Display)
 	m:SetAttribute("Boost", THEME.Boost)
-	m:SetAttribute("Version", "V4 13/12 : ciel rouge qui se voit (AtmColor FF8F6B, AtmDecay D2381E, AtmOffset 0.55, CcTint FFD2C0, contraste +0.03, luminosité -0.02) ; météorite en feu Meteorite_Main 2,2 (Decal FX_Meteor_Single " .. (if METEOR_DECAL_ID > 0 then tostring(METEOR_DECAL_ID) else "pas encore publié : icône actuelle gardée") .. "), traits de météore V2 (Rate 1,3, diagonale 25°), étoiles Diamond et Rainbow 1,8, lueurs Glow_Ember, Strength 1")
+	m:SetAttribute("Version", "V5 13/12 nuit : ciel rouge par la lumière (CcTint FF806E, saturation -0,73, contraste +0,06, luminosité +0,05, AtmColor FF9080, AtmDecay E8503C, AtmOffset 0.35, ColorShiftTop D86048) ; météorite en feu Meteorite_Main 2,2 (Decal FX_Meteor_Single " .. (if METEOR_DECAL_ID > 0 then tostring(METEOR_DECAL_ID) else "pas encore publié : icône actuelle gardée") .. "), traits de météore V2 (Rate 1,3, diagonale 25°), étoiles Diamond et Rainbow 1,8, lueurs Glow_Ember, Strength 1")
 	m:SetAttribute("Strength", THEME.Strength)
 	m:SetAttribute("FadeTime", COMMON.FadeTime)
 	m:SetAttribute("NightFactor", COMMON.NightFactor)

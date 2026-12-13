@@ -63,9 +63,15 @@ local THEME = {
 	-- (Color/Decay saturés comme le vert validé 96F58C, et AtmOffset plus haut : c'est lui qui laisse la brume colorer le ciel à
 	-- texture), le CcTint restant presque neutre. Valeurs à FORCE PLEINE ; Strength les mélange avec l'Atmosphere actuel.
 	-- Avant (V3) : AtmColor F5E08C, AtmDecay E0B040, AtmOffset 0.35, CcTint FFF0C8 (ciel resté bleu sur les captures).
-	Atm = { Color = hex("FFE27A"), Decay = hex("E8B02C"), Density = 0.36, Haze = 2, Glare = 0, Offset = 0.6 },
-	Cc = { Tint = hex("FFF6D8"), Saturation = 0, Contrast = 0, Brightness = 0 },
-	ColorShiftTop = hex("3A2E10"),
+	-- V5 (13/12 nuit, aperçus du DEV v2433 : le ciel « or » tournait au vert, jaune × bleu) : mesuré sur les captures, le ciel suit le
+	-- CcTint (ciel × tint, à 5 près) ; l'Atmosphere ne le bouge pas. Pour neutraliser le bleu AVANT de chauffer : saturation écrasée
+	-- (delta -1,04 sur le +0,22 du jeu, soit un écran presque sépia) puis tint or FFCC80 et luminosité +0,08. Ciel moyen attendu
+	-- #B79B64 (teinte 40°, doré), à comparer au ciel normal #73BBE0 : voir EVT-002.md « V4 des thèmes ». Ne PAS baisser Strength
+	-- pour adoucir : à 0,6 le bleu revient et le ciel tourne au gris-vert.
+	-- Avant (V4) : AtmColor FFE27A, AtmDecay E8B02C, AtmOffset 0.6, CcTint FFF6D8, saturation 0, luminosité 0, ColorShiftTop 3A2E10.
+	Atm = { Color = hex("FFD890"), Decay = hex("F0B04A"), Density = 0.36, Haze = 2, Glare = 0, Offset = 0.35 },
+	Cc = { Tint = hex("FFCC80"), Saturation = -1.04, Contrast = 0, Brightness = 0.08 },
+	ColorShiftTop = hex("F2BE5A"),
 	Music = { Name = "MUS_Event_MoneyRain", Volume = 0.15 },
 	Tilt = 0,
 }
@@ -185,7 +191,7 @@ local function buildTheme(): (Model, { [string]: any })
 	m:SetAttribute("ThemeId", THEME.Id)
 	m:SetAttribute("DisplayName", THEME.Display)
 	m:SetAttribute("Boost", THEME.Boost)
-	m:SetAttribute("Version", "V4 13/12 : ciel doré qui se voit (AtmColor FFE27A, AtmDecay E8B02C, AtmOffset 0.6, CcTint FFF6D8) ; billet seul FX_Cash_Single (Decal 94296243873228), billets 2,2 et 1,4, lueurs dorées Glow_Gold, Strength 1")
+	m:SetAttribute("Version", "V5 13/12 nuit : ciel doré par la lumière (CcTint FFCC80, saturation -1,04, luminosité +0,08, AtmColor FFD890, AtmDecay F0B04A, AtmOffset 0.35, ColorShiftTop F2BE5A) ; billet seul FX_Cash_Single (Decal 94296243873228), billets 2,2 et 1,4, lueurs dorées Glow_Gold, Strength 1")
 	m:SetAttribute("Strength", THEME.Strength)
 	m:SetAttribute("FadeTime", COMMON.FadeTime)
 	m:SetAttribute("NightFactor", COMMON.NightFactor)

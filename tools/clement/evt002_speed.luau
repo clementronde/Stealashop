@@ -62,9 +62,14 @@ local THEME = {
 	Id = "SpeedStorm", Display = "SPEED STORM", Boost = "Speed ×2 (gains du tapis)", Strength = 1, -- comme CLOVERFALL V2 : Strength 1, couleurs deja dosees
 	-- Ciel bleu electrique d'orage (valeurs a FORCE PLEINE ; Strength les melange avec l'Atmosphere actuel, deja bleute B9D4FF :
 	-- un bleu plus sature, un peu plus sombre, et AtmOffset 0.6 pour que la brume colore le ciel a texture).
-	Atm = { Color = hex("5E8DFF"), Decay = hex("2538D8"), Density = 0.36, Haze = 2, Glare = 0, Offset = 0.6 },
-	Cc = { Tint = hex("C8D8FF"), Saturation = 0.05, Contrast = 0.04, Brightness = -0.03 },
-	ColorShiftTop = hex("0E1E4A"),
+	-- V3 (13/12 nuit, aperçus du DEV v2433 : « on le distingue à peine du ciel normal », teinte 211° contre 202°) : mesuré sur les captures,
+	-- le ciel suit le CcTint (ciel × tint, à 5 près) ; l'Atmosphere ne le bouge pas. Tint bleu-violet 9BA6FF (rouge et vert coupés),
+	-- saturation +0,12, contraste +0,09, luminosité -0,03. Ciel moyen attendu #3D79E6 (teinte 219°, bleu électrique profond), à comparer
+	-- au ciel normal #73BBE0 : voir EVT-002.md « V4 des thèmes ».
+	-- Avant (V2) : AtmColor 5E8DFF, AtmDecay 2538D8, AtmOffset 0.6, CcTint C8D8FF, saturation +0.05, contraste +0.04, luminosité -0.03, ColorShiftTop 0E1E4A.
+	Atm = { Color = hex("8CA0FF"), Decay = hex("3C50E8"), Density = 0.36, Haze = 2, Glare = 0, Offset = 0.35 },
+	Cc = { Tint = hex("9BA6FF"), Saturation = 0.12, Contrast = 0.09, Brightness = -0.03 },
+	ColorShiftTop = hex("2A48B0"),
 	Music = { Name = "MUS_Event_SpeedStorm", Volume = 0.15 }, -- pas encore livre : le code ne joue rien si le Sound est absent
 	Tilt = 0,
 }
@@ -126,7 +131,7 @@ local function iconEmitter(s: any): ParticleEmitter
 	if s.Squash then e.Squash = s.Squash end
 	e.LightEmission = s.LightEmission or 0
 	e.LightInfluence = s.LightInfluence or 0.25
-	e.Brightness = 1
+	e.Brightness = s.Brightness or 1
 	e.Drag = 0
 	if s.Accel then e.Acceleration = s.Accel end
 	e.ZOffset = s.ZOffset or 0
@@ -179,10 +184,12 @@ local function makeLayers(): ({ Instance }, string)
 	local windColor = cseq({ { 0, hex("FFFFFF") }, { 1, hex("BDEFFF") } })
 	return {
 		-- même densité que CLOVERFALL V2 (Rate × durée de vie), mais plus rapides : 14 à 18 studs/s, durée de vie plus courte
-		iconEmitter({ Name = "Bolt_Main", Texture = bolt or SQUARE, Color = boltColor, Rate = 0.38, Life = { 3.8, 4.2 }, Speed = { 14, 18 }, Size = { 2.2, 0.4 },
-			Rotation = 8, Spin = 10, Alpha = ZAP_ALPHA, LightEmission = 0.1, LightInfluence = 0, Mobile = true }),
-		iconEmitter({ Name = "Bolt_Small", Texture = bolt or SQUARE, Color = boltColor, Rate = 0.28, Life = { 5, 5.6 }, Speed = { 10, 12.5 }, Size = { 1.4, 0.3 },
-			Rotation = 8, Spin = 10, Alpha = ZAP_ALPHA, LightEmission = 0.1, LightInfluence = 0, Mobile = false }),
+		-- V3 (13/12 nuit) : éclairs un peu plus lisibles, même débit (Rate, durée, budget inchangés) : taille 2,5 et 1,6 (avant 2,2 et 1,4),
+		-- LightEmission 0,3 (avant 0,1) et Brightness 1,6 (avant 1) ; le contour #040435 reste lisible, à vérifier à 64 px sur le nouveau ciel.
+		iconEmitter({ Name = "Bolt_Main", Texture = bolt or SQUARE, Color = boltColor, Rate = 0.38, Life = { 3.8, 4.2 }, Speed = { 14, 18 }, Size = { 2.5, 0.4 },
+			Rotation = 8, Spin = 10, Alpha = ZAP_ALPHA, LightEmission = 0.3, LightInfluence = 0, Brightness = 1.6, Mobile = true }),
+		iconEmitter({ Name = "Bolt_Small", Texture = bolt or SQUARE, Color = boltColor, Rate = 0.28, Life = { 5, 5.6 }, Speed = { 10, 12.5 }, Size = { 1.6, 0.3 },
+			Rotation = 8, Spin = 10, Alpha = ZAP_ALPHA, LightEmission = 0.3, LightInfluence = 0, Brightness = 1.6, Mobile = false }),
 		-- quelques traînées de vent horizontales (le long de la rue, vers +X), à peine tombantes ; coupées sur téléphone
 		iconEmitter({ Name = "Wind_Streak", Texture = SQUARE, Color = windColor, Direction = Enum.NormalId.Right, Orientation = Enum.ParticleOrientation.VelocityParallel,
 			Squash = seq({ { 0, -5 }, { 1, -5 } }), Rate = 0.2, Life = { 2, 2.4 }, Speed = { 32, 44 }, Size = { 0.7, 0.2 }, Spread = 3, Rotation = 0, Spin = 0,
@@ -198,7 +205,7 @@ local function buildTheme(): (Model, { [string]: any })
 	m:SetAttribute("ThemeId", THEME.Id)
 	m:SetAttribute("DisplayName", THEME.Display)
 	m:SetAttribute("Boost", THEME.Boost)
-	m:SetAttribute("Version", "V2 13/12 : éclairs jaune-blanc 2,2 et 1,4 (FX_Bolt_Single, dessiné par script), traînées de vent Wind_Streak, lueurs cyan Glow_Cyan, ciel bleu électrique d'orage (AtmColor 5E8DFF, AtmDecay 2538D8, AtmOffset 0.6, CcTint C8D8FF, luminosité -0.03), Strength 1")
+	m:SetAttribute("Version", "V3 13/12 nuit : éclairs jaune-blanc 2,5 et 1,6, LightEmission 0,3, Brightness 1,6 (FX_Bolt_Single, dessiné par script), traînées de vent Wind_Streak, lueurs cyan Glow_Cyan, ciel bleu électrique d'orage par la lumière (CcTint 9BA6FF, saturation +0,12, contraste +0,09, luminosité -0,03, AtmColor 8CA0FF, AtmDecay 3C50E8, AtmOffset 0.35, ColorShiftTop 2A48B0), Strength 1")
 	m:SetAttribute("Strength", THEME.Strength)
 	m:SetAttribute("FadeTime", COMMON.FadeTime)
 	m:SetAttribute("NightFactor", COMMON.NightFactor)
