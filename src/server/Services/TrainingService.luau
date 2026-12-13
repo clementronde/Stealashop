@@ -356,6 +356,11 @@ local function bodyOf(player: Player): (BasePart?, Humanoid?)
 	return root, humanoid
 end
 
+-- Audit du 13/12 (Features.PaidBubbleKeep, lu par BubbleService) : point d'accroche de la fin de séance, appelé par stop
+-- quand une bulle garde `left` crédits ×multiplier pas versés. BubbleService le remplace (boost payé : les crédits qui
+-- restent rendus au profil). Ne doit pas yield. Par défaut : rien.
+function TrainingService.BoostCut(_player: Player, _multiplier: number, _left: number) end
+
 local function stop(player: Player, reason: string)
 	local session = sessions[player]
 	if session == nil then
@@ -366,7 +371,17 @@ local function stop(player: Player, reason: string)
 		connection:Disconnect()
 	end
 	-- Cantin (09/12) : bulle en cours : elle s'arrête, rien n'est versé d'avance (attribut rendu à 1 par publishMultipliers).
+	-- Audit du 13/12 : ses crédits pas versés sont annoncés à BoostCut (avant la libération du profil au départ).
+	local boost = session.boost
 	session.boost = nil
+	if boost ~= nil and boost.left > 0 then
+		local ok, err = pcall(function()
+			TrainingService.BoostCut(player, boost.multiplier, boost.left)
+		end)
+		if not ok then
+			warn(`[TrainingService] BoostCut ({player.Name}) : {err}`)
+		end
+	end
 	local machine = session.machine
 	if machine.occupant == player then
 		machine.occupant = nil
