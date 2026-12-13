@@ -2237,6 +2237,17 @@ for _, screenDef in UI.Screens do
 		local v6: { Element } = {
 			{ Path = "AdminAbuseSection.ScopeRow", Class = "GuiObject" },
 			{ Path = "ThemesSection.ScopeRow", Class = "GuiObject" },
+			-- LOG (Features.AdminLogTab ; onglet d'attribut Page = « LogSection ») : filtres locaux, une copie du Template par ligne.
+			{ Path = "LogSection", Class = "GuiObject" },
+			{ Path = "LogSection.FilterAll", Class = BUTTON },
+			{ Path = "LogSection.FilterMe", Class = BUTTON },
+			{ Path = "LogSection.FilterBans", Class = BUTTON },
+			{ Path = "LogSection.FilterEvents", Class = BUTTON },
+			{ Path = "LogSection.LogList.Template", Class = "GuiObject", Template = true },
+			{ Path = "LogSection.LogList.Template.Time", Class = "TextLabel" },
+			{ Path = "LogSection.LogList.Template.Who", Class = "TextLabel" },
+			{ Path = "LogSection.LogList.Template.Action", Class = "TextLabel" },
+			{ Path = "LogSection.LogList.Template.Server", Class = "TextLabel" },
 		}
 		for _, element in v6 do
 			table.insert(screenDef.Elements, { Path = element.Path, Class = element.Class, Template = element.Template, Optional = true, Note = "panneau v6 : repli du code (L-892)" })

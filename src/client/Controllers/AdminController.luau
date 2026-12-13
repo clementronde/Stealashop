@@ -63,6 +63,9 @@
 --     sur une carte (avec la mutation choisie ; plus de sorte Aura), état des cartes d'EVENTS, RESET par poste (ResetStat,
 --     confirmation en tapant RESET), portée de l'annonce. Bug des deux onglets entourés : l'anneau TabSelected des onglets de
 --     Clément suit maintenant l'onglet choisi (avant : seul Selected était allumé ou éteint). Coupé : le panneau d'avant.
+--   - Panneau v6 (L-892 point 7 / L-857, Clément 13/12 ; module Admin/PanelV6, panneau v5 allumé) : onglets permis par le serveur
+--     (attribut Config/Admin.PanelV6.TabsAttribute), demandes par le remote AdminPanel, réponses AdminPanelData. Sans l'attribut
+--     (interrupteurs coupés, pas admin de la liste) : rien de plus.
 -- Ce qui est touché dans l'écran de Clément : Enabled, Visible de AdminButton, des Selected, de MutationTitle /
 -- MutationList et des copies de Template, les textes de StatusLabel, TargetLabel et EntryName. Écran recréé
 -- (ResetOnSpawn) : rebranché, fermé.
@@ -116,6 +119,16 @@ local PanelV5: any = (function(): any
 		return if module then (require :: any)(module) else nil
 	end)
 	return if ok and type(value) == "table" and type(value.On) == "function" then value else nil
+end)()
+
+-- L-857 (panneau v6, L-892 point 7) : onglets v6 (module Admin/PanelV6), protégé (absent d'un faux arbre de banc : rien).
+local PanelV6: any = (function(): any
+	local ok, value = pcall(function(): any
+		local folder = script.Parent:FindFirstChild("Admin")
+		local module = if folder then folder:FindFirstChild("PanelV6") else nil
+		return if module then (require :: any)(module) else nil
+	end)
+	return if ok and type(value) == "table" and type(value.Bind) == "function" then value else nil
 end)()
 
 -- L-856 : interrupteur du panneau v5, lu à chaque appel.
@@ -1551,6 +1564,15 @@ local function bind(gui: ScreenGui)
 			isOpen = function(): boolean
 				return isOpen
 			end,
+			-- L-857 (panneau v6) : demande d'un onglet v6 (remote AdminPanel) ; le serveur revalide tout.
+			query = function(tab: string, a: string?, b: string?, c: string?)
+				local remote = if net then (net.Client :: any).AdminPanel else nil
+				if remote == nil then
+					setStatus("Admin remote unavailable.")
+					return
+				end
+				remote:Fire(tab, a, b, c)
+			end,
 		}
 	end
 
@@ -1694,6 +1716,12 @@ local function bind(gui: ScreenGui)
 			local ok, err = pcall(step, v5)
 			if not ok then
 				reportOnce(`v5:{err}`, `[Admin] panneau v5 : {err}`)
+			end
+		end
+		if PanelV6 ~= nil then -- L-857 : onglets v6 permis par le serveur (attribut), avant bindTabs (onglets de repli)
+			local ok, err = pcall(PanelV6.Bind, v5)
+			if not ok then
+				reportOnce(`v6:{err}`, `[Admin] panneau v6 : {err}`)
 			end
 		end
 	end
@@ -1868,6 +1896,21 @@ function AdminController.Start()
 				TargetBoosts.Show(current.targetBoosts)
 			end
 		end)
+	end
+	if PanelV6 ~= nil then -- L-857 : onglets v6 permis par le serveur (attribut) et leurs réponses (AdminPanelData)
+		localPlayer:GetAttributeChangedSignal(Admin.PanelV6.TabsAttribute):Connect(function()
+			local current = screen
+			if current and current.v5 then
+				pcall(PanelV6.Bind, current.v5)
+				bindTabs(current, current.gui) -- onglet de repli ajouté après coup : branché aussi
+			end
+		end)
+		local remote = if net then (net.Client :: any).AdminPanelData else nil
+		if remote ~= nil then
+			remote:Connect(function(tab: string, json: string)
+				PanelV6.Receive(tab, json)
+			end)
+		end
 	end
 	if AdminAnnounce ~= nil then -- 11/12 (Cantin) : onglet ANNOUNCE montré ou caché par le serveur
 		localPlayer:GetAttributeChangedSignal(AdminAnnounce.OnAttribute):Connect(function()

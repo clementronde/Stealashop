@@ -3265,6 +3265,13 @@ local Features = {
 	AdminScopeRows = false,
 	-- L-892 point 2 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AdminScopeRowsDev = true,
+	-- L-892 point 7 / L-857, onglet 9 (Clément 13/12) : onglet LOG du panneau Admin (historique des actions admin : qui, quoi,
+	-- quand, sur quel serveur). AdminService garde en mémoire les commandes de ce serveur ; AdminPanelService les envoie, avec en
+	-- PROD réelle les clés de jour du journal durable AdminLog_v1 (lecture seule). Lu à chaque commande et à chaque demande ;
+	-- panneau v5 allumé. Éteint en PROD (décision C2) ; false = comme avant (aucun onglet LOG, rien gardé en mémoire).
+	AdminLogTab = false,
+	-- L-857 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AdminLogTabDev = true,
 }
 
 export type Features = typeof(Features)

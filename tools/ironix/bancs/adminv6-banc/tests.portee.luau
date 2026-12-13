@@ -42,17 +42,17 @@ do
 	local announce, aRow, abuse, abuseRow, themes, themesRow = maquette(true)
 	local announceThis = aRow.ScopeThisButton
 	local here = PanelV5.Scope(ctx, abuse, "v6-abuse")
-	check("P1 ABUSE : les deux boutons sont dans la ligne vide ScopeRow de la maquette", rawget(abuseRow.ScopeThisButton or {}, "Parent") == abuseRow and rawget(abuseRow.ScopeAllButton or {}, "Parent") == abuseRow)
+	check("P1 ABUSE : les deux boutons sont dans la ligne vide ScopeRow de la maquette", rawget(abuseRow.ScopeThisButton or {}, "_parent") == abuseRow and rawget(abuseRow.ScopeAllButton or {}, "_parent") == abuseRow)
 	check("P2 ABUSE : aucune ligne ajoutée (une seule ScopeRow)", count(abuse, "ScopeRow") == 1, count(abuse, "ScopeRow"))
 	check("P3 ABUSE : copies des boutons d'ANNOUNCE (style de Clément : anneau Selected, attribut UI019Clone)", abuseRow.ScopeThisButton ~= nil and abuseRow.ScopeThisButton:FindFirstChild("Selected") ~= nil and abuseRow.ScopeThisButton:GetAttribute("UI019Clone") == true)
-	check("P4 ANNOUNCE garde ses boutons (rien n'est déplacé)", rawget(announceThis, "Parent") == aRow and count(announce, "ScopeThisButton") == 1)
+	check("P4 ANNOUNCE garde ses boutons (rien n'est déplacé)", rawget(announceThis, "_parent") == aRow and count(announce, "ScopeThisButton") == 1)
 	check("P5 portée par défaut : THIS SERVER, anneau allumé", here() == true and abuseRow.ScopeThisButton.Selected.Visible == true and abuseRow.ScopeAllButton.Selected.Visible == false)
 	click(abuseRow.ScopeAllButton)
 	check("P6 ALL SERVERS d'un appui", here() == false and abuseRow.ScopeAllButton:GetAttribute("Selected") == true and abuseRow.ScopeThisButton:GetAttribute("Selected") == false)
 	local announceHere = PanelV5.Scope(ctx, announce, "v6-announce")
 	check("P7 ANNOUNCE : sa portée reste à part (THIS SERVER)", announceHere() == true and here() == false)
 	local themesHere = PanelV5.Scope(ctx, themes, "v6-themes")
-	check("P8 THEMES : les deux boutons dans sa ScopeRow, aucune ligne ajoutée", rawget(themesRow.ScopeThisButton or {}, "Parent") == themesRow and rawget(themesRow.ScopeAllButton or {}, "Parent") == themesRow and count(themes, "ScopeRow") == 1)
+	check("P8 THEMES : les deux boutons dans sa ScopeRow, aucune ligne ajoutée", rawget(themesRow.ScopeThisButton or {}, "_parent") == themesRow and rawget(themesRow.ScopeAllButton or {}, "_parent") == themesRow and count(themes, "ScopeRow") == 1)
 	click(themesRow.ScopeAllButton)
 	check("P9 THEMES : ALL SERVERS d'un appui", themesHere() == false)
 end
@@ -61,7 +61,7 @@ end
 do
 	local _, _, abuse, abuseRow = maquette(false)
 	local here = PanelV5.Scope(ctx, abuse, "v6-abuse-gris")
-	check("P10 sans modèle : repli gris dans ScopeRow (aucune ligne ajoutée)", rawget(abuseRow.ScopeThisButton or {}, "Parent") == abuseRow and count(abuse, "ScopeRow") == 1 and abuseRow.ScopeThisButton.Text == "THIS SERVER")
+	check("P10 sans modèle : repli gris dans ScopeRow (aucune ligne ajoutée)", rawget(abuseRow.ScopeThisButton or {}, "_parent") == abuseRow and count(abuse, "ScopeRow") == 1 and abuseRow.ScopeThisButton.Text == "THIS SERVER")
 	check("P11 sans modèle : THIS SERVER par défaut", here() == true)
 end
 

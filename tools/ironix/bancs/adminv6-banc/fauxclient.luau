@@ -30,6 +30,9 @@ Node.__index = function(t, k)
 	if m ~= nil then
 		return m
 	end
+	if k == "Parent" then
+		return rawget(t, "_parent")
+	end
 	local kids = rawget(t, "kids")
 	if kids then
 		for _, c in kids do
@@ -115,24 +118,24 @@ function Node:IsFocused()
 	return false
 end
 function Node:IsDescendantOf(other)
-	local p = rawget(self, "Parent")
+	local p = rawget(self, "_parent")
 	while p do
 		if p == other then
 			return true
 		end
-		p = rawget(p, "Parent")
+		p = rawget(p, "_parent")
 	end
 	return false
 end
 local function setParent(n, parent)
-	local old = rawget(n, "Parent")
+	local old = rawget(n, "_parent")
 	if old then
 		local i = table.find(old.kids, n)
 		if i then
 			table.remove(old.kids, i)
 		end
 	end
-	rawset(n, "Parent", parent)
+	rawset(n, "_parent", parent)
 	if parent then
 		table.insert(parent.kids, n)
 	end
@@ -147,7 +150,7 @@ end
 function Node:Clone()
 	local copy = setmetatable({ kids = {}, attrs = table.clone(self.attrs) }, Node)
 	for k, v in self do
-		if k ~= "kids" and k ~= "attrs" and k ~= "Parent" and k ~= "_click" then
+		if k ~= "kids" and k ~= "attrs" and k ~= "_parent" and k ~= "_click" then
 			rawset(copy, k, v)
 		end
 	end
@@ -202,12 +205,19 @@ local PATHS = {
 	DeepFreeze = "src/shared/Config/DeepFreeze.luau",
 	Find = "src/shared/Contract/Find.luau",
 	PanelV5 = "src/client/Controllers/Admin/PanelV5.luau",
+	PanelV6 = "src/client/Controllers/Admin/PanelV6.luau",
 }
 for _, n in { "Admin", "AdminAbuse", "LiveEvents", "DeepFreeze", "Features", "ProductIds", "Upgrades", "Balance" } do
 	node("ModuleScript", n, ConfigF)
 end
 node("ModuleScript", "Find", ContractF)
-local services = { Players = { LocalPlayer = localPlayer }, ReplicatedStorage = RS, Workspace = Workspace }
+DECODE = {}
+local services = {
+	Players = { LocalPlayer = localPlayer },
+	ReplicatedStorage = RS,
+	Workspace = Workspace,
+	HttpService = { JSONDecode = function(_, json) return assert(DECODE[json], json) end },
+}
 local game = {}
 function game:GetService(n)
 	return assert(services[n], n)
@@ -277,7 +287,11 @@ local ctx = {
 	isOpen = function()
 		return false
 	end,
+	query = function(tab, a, b, c)
+		table.insert(QUERIES, { tab = tab, a = a, b = b, c = c })
+	end,
 }
+QUERIES = {}
 local function sent(i)
 	local s = SENT[i]
 	return if s then `{s.id}|{tostring(s.value)}|{tostring(s.text)}|{tostring(s.text2)}` else "nil"

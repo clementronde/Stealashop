@@ -254,6 +254,27 @@ local Admin = {
 			Inexact = "Speed too big for an exact gift.",
 		},
 	},
+	-- L-892 point 7 / L-857 (Clément 13/12 ; panneau Admin v6, étude agents/fix-1412/etude-admin-v6-rapport.md) : onglets de
+	-- lecture et d'action du panneau, par le remote AdminPanel (tab, a, b, c) et la réponse AdminPanelData (tab, json) ; serveur :
+	-- AdminPanelService (admin de UserIds revérifié à chaque appel, interrupteur de l'onglet, débit). Valeurs V0.
+	PanelV6 = {
+		-- Attribut posé par le serveur sur chaque admin de UserIds : onglets v6 permis, séparés par des virgules (« Log,Mail »).
+		TabsAttribute = "AdminPanelTabs",
+		-- Un appel au plus toutes les QueryGap s par admin (en plus du débit du remote).
+		QueryGap = 1,
+		-- LOG : lignes gardées en mémoire sur ce serveur (toutes les commandes du panneau, interrupteur AdminLogTab allumé), lignes
+		-- envoyées au plus, jours relus dans le journal durable AdminLog_v1 (PROD réelle seulement : il n'est écrit qu'en PROD), et
+		-- durée de la copie d'une clé de jour lue (s).
+		RecentMax = 100,
+		LogMax = 100,
+		LogDays = 2,
+		LogCacheSeconds = 30,
+		Messages = {
+			Off = "This admin tab is off.",
+			Wait = "Too fast, wait a second.",
+			Unknown = "Unknown admin tab.",
+		},
+	},
 	Commands = Commands,
 	ById = ById,
 }

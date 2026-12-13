@@ -1248,6 +1248,32 @@ local List: { RemoteDef } = {
 		},
 	},
 	{
+		-- L-892 point 7 / L-857 (panneau Admin v6, Clément 13/12) : demande d'un onglet v6 du panneau admin (AdminController,
+		-- Admin/PanelV6). tab = Id de l'onglet (« Log », …) ; a, b, c = arguments de l'onglet (Config/Admin.PanelV6). AdminPanelService
+		-- revérifie à chaque appel l'admin de Config/Admin.UserIds, l'interrupteur de l'onglet et un débit par admin ; un non-admin
+		-- est ignoré. Réponse : AdminPanelData (listes) ou AdminResult (refus).
+		Name = "AdminPanel",
+		Direction = "ClientToServer",
+		Reliable = true,
+		Args = {
+			{ Name = "tab", Kind = "string", Max = 16 },
+			{ Name = "a", Kind = "string", Min = 0, Max = MAX_ID_LENGTH, Optional = true },
+			{ Name = "b", Kind = "string", Min = 0, Max = 16, Optional = true },
+			{ Name = "c", Kind = "string", Min = 0, Max = 16, Optional = true },
+		},
+		RatePerSecond = 2, -- V0 (L-857) : le serveur ajoute Config/Admin.PanelV6.QueryGap par admin
+	},
+	{
+		-- L-857 : réponse d'AdminPanelService au seul admin qui a demandé : tab, et le contenu de l'onglet en JSON (HttpService).
+		Name = "AdminPanelData",
+		Direction = "ServerToClient",
+		Reliable = true,
+		Args = {
+			{ Name = "tab", Kind = "string", Max = 16 },
+			{ Name = "json", Kind = "string", Min = 0, Max = 100000 },
+		},
+	},
+	{
 		-- Cantin (12/12, Features.GroupGiftClaim) : ClaimButton de UI_Rewards.GiftPage (ou le bouton gris de repli du code).
 		-- Aucun argument : GroupGiftService relit le groupe du studio tout de suite (membre seulement), refuse un profil qui
 		-- a déjà son cadeau (champ GroupGift) et donne ×2 de chance personnelle 30 min ; réponse par Notify et attributs.

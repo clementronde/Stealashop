@@ -91,6 +91,9 @@
 --                                      Boosts, Profile), text2 = Admin.ResetConfirm ; seul ce poste de la cible change.
 --                                      Refusée coupé et en PROD ; toujours au journal. Announce : text2 = PanelV5.ScopeHere
 --                                      (remote AdminAnnounce, here = true) = THIS SERVER ; refusée panneau coupé
+-- L-857 (panneau v6, Features.AdminLogTab / …Dev, panneau v5 allumé) : chaque commande (acceptée, refusée, tentée par un
+-- non-admin) et chaque /feature gardées aussi en mémoire (Admin.PanelV6.RecentMax lignes de CE serveur, jamais écrites) pour
+-- l'onglet LOG (AdminPanelService) ; Note(admin, id, args, ok, message) : une action du panneau v6 au journal comme AdminAbuse.
 --
 -- Crochets Studio : écouter des attributs du Workspace ne vaut qu'en Studio (en-têtes de ces services) ; les
 -- commandes qui en dépendent sont StudioOnly. Les ouvrir en ligne : une ligne par service, à décider.
@@ -572,25 +575,45 @@ local function startLog()
 	end)
 end
 
+local function makeEntry(admin: Player, commandId: string, targetPlayer: Player?, args: string, ok: boolean, message: string, env: string, denied: boolean?): LogEntry
+	return {
+		t = os.time(),
+		by = admin.Name,
+		uid = admin.UserId,
+		cmd = clip(tostring(commandId)),
+		target = if targetPlayer then targetPlayer.Name else nil,
+		tuid = if targetPlayer then targetPlayer.UserId else nil,
+		args = clip(args),
+		ok = ok,
+		msg = clip(message),
+		job = jobId(),
+		env = env,
+		na = if denied == true then true else nil,
+	}
+end
+
+-- L-857 (onglet LOG du panneau v6, Features.AdminLogTab / …Dev, panneau v5 allumé) : les dernières lignes de CE serveur, en
+-- mémoire seulement (jamais écrites), pour AdminPanelService. Coupé : rien n'est gardé.
+local recent: { LogEntry } = {}
+local function logTabOn(): boolean
+	return panelV5On() and switchOn("AdminLogTab")
+end
+local function remember(entry: LogEntry)
+	if not logTabOn() then
+		return
+	end
+	table.insert(recent, entry)
+	while #recent > Admin.PanelV6.RecentMax do
+		table.remove(recent, 1)
+	end
+end
+
 -- Une ligne du journal (seulement interrupteur allumé et serveur PROD, vrai ou simulé).
 local function journal(admin: Player, commandId: string, targetPlayer: Player?, args: string, ok: boolean, message: string, env: string, denied: boolean?)
 	startLog()
-	pushLog({
-		{
-			t = os.time(),
-			by = admin.Name,
-			uid = admin.UserId,
-			cmd = clip(tostring(commandId)),
-			target = if targetPlayer then targetPlayer.Name else nil,
-			tuid = if targetPlayer then targetPlayer.UserId else nil,
-			args = clip(args),
-			ok = ok,
-			msg = clip(message),
-			job = jobId(),
-			env = env,
-			na = if denied == true then true else nil,
-		},
-	}, false)
+	local entry = makeEntry(admin, commandId, targetPlayer, args, ok, message, env, denied)
+	pushLog({ entry }, false)
+	remember(entry)
 end
 
 -- Audit 13/12 (X1, AdminDenyLogThrottle) : une tentative de non-admin laisse-t-elle une ligne (et un warn) ? Au plus une par
@@ -614,16 +637,35 @@ end
 -- (qui, interrupteur=valeur, « reset » pour le retour au défaut) va dans le journal durable, même sans AdminProdSafety. Ne bloque
 -- jamais la commande : appelée sous pcall par l'appelant, aucune erreur ne remonte.
 function AdminService.LogFeatureChange(admin: Player, flag: string, value: boolean?)
+	local args = `{flag}={if value == nil then "reset" else tostring(value)}`
 	if not switchOn("AdminFeatureLog") then
+		if logTabOn() then -- L-857 : la ligne reste visible dans l'onglet LOG de ce serveur
+			remember(makeEntry(admin, "Feature", nil, args, true, "Feature changed.", (envState())))
+		end
 		return
 	end
 	local env = envState()
-	journal(admin, "Feature", nil, `{flag}={if value == nil then "reset" else tostring(value)}`, true, "Feature changed.", env)
+	journal(admin, "Feature", nil, args, true, "Feature changed.", env)
 end
 
 -- Bancs : la file du journal (copie), sans la vider.
 function AdminService.PeekLog(): ({ LogEntry }, number)
 	return table.clone(logQueue), logLost
+end
+
+-- L-857 (panneau v6) : lignes récentes de ce serveur (copie, de la plus ancienne à la plus récente) ; environnement réel du
+-- serveur (« Studio », « DEV », « TEST », « PROD ») ; une action du panneau v6 (interrupteur en direct…) toujours au journal,
+-- comme AdminAbuse (AdminLog_v1 en PROD réelle), et dans l'onglet LOG.
+function AdminService.Recent(): { LogEntry }
+	return table.clone(recent)
+end
+
+function AdminService.RealEnv(): string
+	return realEnv()
+end
+
+function AdminService.Note(admin: Player, commandId: string, args: string, ok: boolean, message: string)
+	journal(admin, commandId, nil, args, ok, message, (envState()))
 end
 
 -- a527 : prochain colis choisi par chaque admin (ForceNextUnbox), rendu une fois à StoreHeistService puis effacé.
@@ -1557,6 +1599,8 @@ function AdminService.Run(admin: Player, commandId: string, target: Player?, val
 			warn(`[AdminService] refusé : {who} n'est pas admin ({commandId})`)
 			if logged then
 				journal(admin, commandId, present(target), describe(value, text, text2), false, "Not an admin." .. more, env, true)
+			elseif logTabOn() then -- L-857 : onglet LOG de ce serveur
+				remember(makeEntry(admin, commandId, present(target), describe(value, text, text2), false, "Not an admin." .. more, (envState()), true))
 			end
 		end
 		return false, "Not an admin."
@@ -1572,6 +1616,9 @@ function AdminService.Run(admin: Player, commandId: string, target: Player?, val
 		if logged then
 			local aimed = if command ~= nil and command.Target then (if target ~= nil then present(target) else admin) else nil
 			journal(admin, commandId, aimed, describe(value, text, text2), ok, message, env)
+		elseif logTabOn() then -- L-857 : onglet LOG de ce serveur (mémoire seule)
+			local aimed = if command ~= nil and command.Target then (if target ~= nil then present(target) else admin) else nil
+			remember(makeEntry(admin, commandId, aimed, describe(value, text, text2), ok, message, (envState())))
 		end
 		if safety then
 			publishEnv(admin)

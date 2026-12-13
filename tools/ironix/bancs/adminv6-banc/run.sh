@@ -60,5 +60,30 @@ CLIENT="shared/Config/Admin.luau shared/Config/AdminAbuse.luau shared/Config/Liv
 monter "$T/p.luau" "$CLIENT" fauxclient.luau tests.portee.luau
 partie P "$T/p.luau"
 
+SERVER="shared/Config/Admin.luau shared/Config/DeepFreeze.luau shared/Config/AdminAbuse.luau shared/Config/LiveFeatures.luau server/Services/AdminPanelService.luau server/Services/AdminSwitchesService.luau"
+
+# L : onglet LOG (AdminPanelService ; AdminService bouché) -------------------------------------------------------------------------
+if grep -q "AdminLogTab = " "$F"; then
+	monter "$T/l.luau" "$SERVER" fauxserveur.luau tests.log.luau
+	partie L "$T/l.luau"
+	# J : vrai AdminService (harnais du banc a98) : lignes gardées en mémoire, coupé = rien.
+	HARNESS="$H/../notes/a98-banc/harness.luau"
+	FILES="shared/ItemWeight.luau server/Services/AdminService.luau shared/AdminLists.luau shared/Format.luau shared/Types/Profile.luau shared/Net/Definitions.luau shared/Net/Validate.luau"
+	for m in Admin Balance Cosmetics DeepFreeze Features Items LiveEvents Boosts Weight Tools Disguise Monetization Mutations Potions Rarities SkillTree Unbox Upgrades Zones; do
+		FILES="$FILES shared/Config/$m.luau"
+	done
+	{
+		if [ "${VERBOSE:-}" = "1" ]; then echo "VERBOSE = true"; else echo "VERBOSE = false"; fi
+		echo "SOURCES = {}"
+		printf '%s\n' $FILES | awk -v root="$SRC" '{ f = $0; p = root "/" f; rs = RS; RS = "^$"; c = ""; getline c < p; close(p); RS = rs; gsub(/\r/, "", c); printf "SOURCES[\"%s\"] = [==========[\n%s\n]==========]\n", f, c }'
+		tr -d '\r' < "$HARNESS"
+		tr -d '\r' < "$H/tests.journal.luau"
+	} > "$T/j.luau"
+	partie J "$T/j.luau"
+	# O : module client Admin/PanelV6 (onglets v6) sur un faux arbre d'UI.
+	monter "$T/o.luau" "$CLIENT client/Controllers/Admin/PanelV6.luau" fauxclient.luau tests.onglets.luau
+	partie O "$T/o.luau"
+fi
+
 echo "$NAME : $total vérification(s), $fails échec(s)"
 [ "$fails" -eq 0 ]

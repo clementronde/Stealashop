@@ -1,0 +1,267 @@
+--!strict
+-- AdminPanelService (L-892 point 7 / L-857, Clément 13/12 ; panneau Admin v6, étude agents/fix-1412/etude-admin-v6-rapport.md) :
+-- les onglets v6 du panneau admin, côté serveur. Remote AdminPanel(tab, a?, b?, c?) (Net a contrôlé forme et débit) ; réponse au
+-- seul admin : AdminPanelData(tab, json) pour une liste, AdminResult(« Panel<tab> », ok, message) pour un refus ou un résultat.
+-- Réglages : Config/Admin.PanelV6. Le client n'envoie que des Id : ce service décide et revalide tout.
+--
+-- Chaque appel, dans l'ordre :
+--   1. appelant pas admin de Config/Admin.UserIds (en Studio : tout le monde, Admin.StudioEveryone ; jamais par le seul rang du
+--      groupe, que les autres serveurs ne peuvent pas relire) : ignoré, une ligne dans la sortie au plus par minute et par joueur ;
+--   2. onglet inconnu : refusé ; panneau v5 coupé (Features.AdminPanelV5 / …Dev) ou interrupteur de l'onglet coupé : refusé ;
+--   3. au plus un appel toutes les PanelV6.QueryGap s par admin ;
+--   4. l'onglet répond.
+-- Onglets :
+--   Log (Features.AdminLogTab / …Dev)  historique des actions admin : lignes récentes de ce serveur (AdminService.Recent) et, en
+--                                      PROD réelle seulement, les PanelV6.LogDays dernières clés de jour du journal durable
+--                                      AdminLog_v1 (GetAsync, lecture seule, copie gardée LogCacheSeconds s) ; sans doublon, de
+--                                      la plus récente à la plus ancienne, PanelV6.LogMax au plus. Arguments ignorés.
+-- Attribut posé sur chaque admin de UserIds à son arrivée : PanelV6.TabsAttribute = onglets permis (« Log ») ; aucun : absent.
+--
+-- API (bancs) :
+--   AdminPanelService.Request(player, tab, a?, b?, c?) -> (ok, payload ou message)   le traitement d'AdminPanel
+--   AdminPanelService.TabsFor(player) -> string?                                       valeur de l'attribut
+
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Shared = ReplicatedStorage.Shared
+local Admin = require(Shared.Config.Admin)
+local Features = require(Shared.Config.Features)
+local Net = require(Shared.Net.Net)
+
+local AdminService = require(script.Parent.AdminService)
+
+local SETTINGS = Admin.PanelV6
+local IS_STUDIO = RunService:IsStudio()
+local DENY_SECONDS = 60
+
+local AdminPanelService = {}
+
+type Handler = (admin: Player, a: string?, b: string?, c: string?) -> (any, string?)
+type Tab = { Id: string, Switch: string, Handle: Handler }
+
+-- Config/ProductIds (IsDev, pour la variante …Dev), cherché au premier appel ; absent (bancs) : nil.
+local productIds: any = nil
+local productIdsRead = false
+local function isDev(): boolean
+	if not productIdsRead then
+		productIdsRead = true
+		local ok, result = pcall(function(): any
+			local module = Shared.Config:FindFirstChild("ProductIds")
+			return if module ~= nil then (require :: any)(module) else nil
+		end)
+		productIds = if ok and type(result) == "table" then result else nil
+	end
+	return productIds ~= nil and productIds.IsDev == true
+end
+
+-- Features.<name> (partout) ou <name>Dev (jeu DEV, TEST, LAB), lu à chaque appel.
+local function switchOn(name: string): boolean
+	local features = Features :: any
+	if features[name] == true then
+		return true
+	end
+	return features[name .. "Dev"] == true and isDev()
+end
+
+local function listed(player: Player): boolean
+	if IS_STUDIO and Admin.StudioEveryone then
+		return true
+	end
+	return table.find(Admin.UserIds, player.UserId) ~= nil
+end
+
+local function reply(admin: Player, tab: string, ok: boolean, message: string)
+	pcall(function()
+		Net.Server.AdminResult:Fire(admin, string.sub(`Panel{tab}`, 1, 32), ok, string.sub(message, 1, 200))
+	end)
+end
+
+------------------------------------------------------------------------------
+-- LOG
+------------------------------------------------------------------------------
+
+local dayCache: { [string]: { at: number, entries: { any } } } = {}
+
+-- Lignes d'une clé de jour du journal durable (PROD réelle seulement : il n'est écrit qu'en PROD) ; copie gardée LogCacheSeconds s.
+local function readDay(day: string): { any }
+	if AdminService.RealEnv() ~= "PROD" then
+		return {}
+	end
+	local cached = dayCache[day]
+	if cached ~= nil and os.clock() - cached.at < SETTINGS.LogCacheSeconds then
+		return cached.entries
+	end
+	local entries: { any } = {}
+	local ok, value = pcall(function(): any
+		return game:GetService("DataStoreService"):GetDataStore(Admin.ProdSafety.LogStore):GetAsync(day)
+	end)
+	if ok and type(value) == "table" and type(value.Entries) == "table" then
+		entries = value.Entries
+	elseif not ok then
+		warn(`[AdminPanelService] journal {day} illisible : {value}`)
+	end
+	dayCache[day] = { at = os.clock(), entries = entries } -- même un échec : le budget des DataStores est protégé
+	return entries
+end
+
+local function text(value: any, max: number): string?
+	return if type(value) == "string" then string.sub(value, 1, max) else nil
+end
+
+local function handleLog(_admin: Player): (any, string?)
+	local list: { any } = {}
+	local seen: { [string]: boolean } = {}
+	local function add(entry: any)
+		if type(entry) ~= "table" or type(entry.t) ~= "number" or type(entry.cmd) ~= "string" then
+			return
+		end
+		local key = `{entry.t}|{tostring(entry.uid)}|{entry.cmd}|{tostring(entry.job)}|{tostring(entry.args)}`
+		if seen[key] then
+			return
+		end
+		seen[key] = true
+		table.insert(list, {
+			t = entry.t,
+			by = text(entry.by, 40) or "?",
+			uid = if type(entry.uid) == "number" then entry.uid else 0,
+			cmd = text(entry.cmd, 40),
+			target = text(entry.target, 40),
+			args = text(entry.args, 120) or "",
+			ok = entry.ok == true,
+			msg = text(entry.msg, 120) or "",
+			job = string.sub(text(entry.job, 64) or "", 1, 8),
+			env = text(entry.env, 24) or "",
+		})
+	end
+	for _, entry in AdminService.Recent() do
+		add(entry)
+	end
+	local now = os.time()
+	for back = 0, SETTINGS.LogDays - 1 do
+		for _, entry in readDay(os.date("!%Y-%m-%d", now - back * 86400) :: string) do
+			add(entry)
+		end
+	end
+	table.sort(list, function(a: any, b: any): boolean
+		return a.t > b.t
+	end)
+	while #list > SETTINGS.LogMax do
+		table.remove(list)
+	end
+	return { Entries = list, Env = AdminService.RealEnv(), Job = string.sub(game.JobId, 1, 8) }, nil
+end
+
+------------------------------------------------------------------------------
+-- Appels
+------------------------------------------------------------------------------
+
+local TABS: { Tab } = {
+	{ Id = "Log", Switch = "AdminLogTab", Handle = handleLog },
+}
+local byId: { [string]: Tab } = {}
+for _, tab in TABS do
+	byId[tab.Id] = tab
+end
+
+local function tabOn(tab: Tab): boolean
+	return switchOn("AdminPanelV5") and switchOn(tab.Switch)
+end
+
+local lastAt: { [Player]: number } = {}
+local deniedAt: { [number]: number } = {}
+
+function AdminPanelService.Request(player: Player, tab: string, a: string?, b: string?, c: string?): (boolean, any)
+	if not listed(player) then
+		local now = os.clock()
+		local last = deniedAt[player.UserId]
+		if last == nil or now - last >= DENY_SECONDS then
+			deniedAt[player.UserId] = now
+			warn(`[AdminPanelService] refusé : {player.Name} ({player.UserId}) n'est pas admin de la liste ({tostring(tab)})`)
+		end
+		return false, "Not an admin."
+	end
+	local def = byId[tab]
+	if def == nil then
+		reply(player, "", false, SETTINGS.Messages.Unknown)
+		return false, SETTINGS.Messages.Unknown
+	end
+	if not tabOn(def) then
+		reply(player, tab, false, SETTINGS.Messages.Off)
+		return false, SETTINGS.Messages.Off
+	end
+	local now = os.clock()
+	local last = lastAt[player]
+	if last ~= nil and now - last < SETTINGS.QueryGap then
+		reply(player, tab, false, SETTINGS.Messages.Wait)
+		return false, SETTINGS.Messages.Wait
+	end
+	lastAt[player] = now
+	local ok, payload, message = pcall(def.Handle, player, a, b, c)
+	if not ok then
+		warn(`[AdminPanelService] erreur de l'onglet {tab} : {payload}`)
+		reply(player, tab, false, "Server error.")
+		return false, "Server error."
+	end
+	if payload ~= nil then
+		local okJson, json = pcall(function(): string
+			return HttpService:JSONEncode(payload)
+		end)
+		if okJson and #json <= 100000 then
+			pcall(function()
+				Net.Server.AdminPanelData:Fire(player, tab, json)
+			end)
+		else
+			warn(`[AdminPanelService] réponse de l'onglet {tab} pas envoyée : {if okJson then "trop longue" else json}`)
+		end
+	end
+	if message ~= nil then
+		reply(player, tab, payload ~= nil, message)
+	end
+	return true, if payload ~= nil then payload else message
+end
+
+-- Onglets permis à cet admin (« Log »), nil s'il n'y en a aucun ou s'il n'est pas admin de la liste.
+function AdminPanelService.TabsFor(player: Player): string?
+	if not listed(player) then
+		return nil
+	end
+	local ids: { string } = {}
+	for _, tab in TABS do
+		if tabOn(tab) then
+			table.insert(ids, tab.Id)
+		end
+	end
+	return if #ids > 0 then table.concat(ids, ",") else nil
+end
+
+local function publish(player: Player)
+	local value = AdminPanelService.TabsFor(player)
+	if player:GetAttribute(SETTINGS.TabsAttribute) ~= value then
+		player:SetAttribute(SETTINGS.TabsAttribute, value)
+	end
+end
+
+function AdminPanelService.Init()
+	local remote = (Net.Server :: any).AdminPanel -- absent d'un faux Net de banc : rien
+	if remote ~= nil then
+		remote:Connect(function(player: Player, tab: string, a: string?, b: string?, c: string?)
+			AdminPanelService.Request(player, tab, a, b, c)
+		end)
+	end
+	Players.PlayerAdded:Connect(publish)
+	Players.PlayerRemoving:Connect(function(player: Player)
+		lastAt[player] = nil
+		deniedAt[player.UserId] = nil
+	end)
+end
+
+function AdminPanelService.Start()
+	for _, player in Players:GetPlayers() do
+		publish(player)
+	end
+end
+
+return AdminPanelService

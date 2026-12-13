@@ -1,0 +1,329 @@
+--!strict
+-- PanelV6 (L-892 point 7 / L-857, Clément 13/12 ; maquette UI-019 v6 ; client) : les onglets v6 du panneau admin, branchés par
+-- AdminController (panneau v5 allumé). Un onglet n'apparaît que si le serveur l'a mis dans l'attribut Config/Admin.PanelV6.
+-- TabsAttribute de l'admin (AdminPanelService : admin de UserIds, interrupteur de l'onglet). Le client n'envoie que des Id (remote
+-- AdminPanel) ; le serveur répond par AdminPanelData (tab, json) et AdminController le passe à PanelV6.Receive.
+--
+--   - LOG (LogSection, onglet LogTab ; Features.AdminLogTab) : FilterAll, FilterMe, FilterBans, FilterEvents (filtre local, le
+--     choisi a Selected) ; LogList.Template copié par ligne : Time, Who, Action, Server. Demandé à chaque appui sur l'onglet.
+-- Sections absentes : un repli gris aux mêmes noms dans Root.Body, et un onglet copié du premier de Root.Tabs (ctx.buildTab).
+--
+-- API (AdminController) :
+--   PanelV6.Allowed(id) -> boolean       l'onglet est dans l'attribut posé par le serveur
+--   PanelV6.Bind(ctx)                    branche les onglets permis (une fois par écran) ; ctx de PanelV5, plus query(tab, a?, b?, c?)
+--   PanelV6.Receive(tab, json)           réponse d'AdminPanelData
+
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
+local Admin = require(Shared:WaitForChild("Config"):WaitForChild("Admin")) :: any
+
+local PanelV6 = {}
+
+local ROW_HEIGHT = 44 -- px : hauteur minimale d'un bouton sur téléphone
+local localPlayer = Players.LocalPlayer
+
+function PanelV6.Allowed(id: string): boolean
+	local value = localPlayer:GetAttribute(Admin.PanelV6.TabsAttribute)
+	return type(value) == "string" and table.find(string.split(value, ","), id) ~= nil
+end
+
+local function mark(button: Instance, on: boolean)
+	button:SetAttribute("Selected", on)
+	for _, name in { "Selected", "TabSelected" } do
+		local child = button:FindFirstChild(name, true)
+		if child and child:IsA("GuiObject") then
+			child.Visible = on
+		end
+	end
+end
+
+local function setText(root: Instance, name: string, value: string)
+	local found = Find.path(root, name)
+	if found and (found:IsA("TextLabel") or found:IsA("TextButton") or found:IsA("TextBox")) then
+		(found :: any).Text = value
+	end
+end
+
+------------------------------------------------------------------------------
+-- Repli gris
+------------------------------------------------------------------------------
+
+local function grayLabel(name: string, text: string, width: number, order: number): TextLabel
+	local label = Instance.new("TextLabel")
+	label.Name = name
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.new(width, 0, 1, 0)
+	label.TextScaled = true
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.Text = text
+	label.LayoutOrder = order
+	return label
+end
+
+-- Section `name` de Clément, sinon un repli gris dans Root.Body : titre, puis ce que `build(section, place)` ajoute.
+local function section(ctx: any, name: string, title: string, order: number, build: (Instance, (GuiObject) -> ()) -> ()): Instance?
+	local found = Find.path(ctx.gui, name)
+	if found then
+		return found
+	end
+	local body = Find.path(ctx.gui, "Body")
+	if body == nil then
+		ctx.reportOnce(`v6:{name}`, `[Admin] UI_Admin.Body introuvable : {name} pas construite`)
+		return nil
+	end
+	local frame = Instance.new("Frame")
+	frame.Name = name
+	frame.BackgroundTransparency = 1
+	frame.Size = UDim2.new(1, 0, 0, 0)
+	frame.AutomaticSize = Enum.AutomaticSize.Y
+	frame.LayoutOrder = order
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 6)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = frame
+	local count = 0
+	local function place(object: GuiObject)
+		count += 1
+		object.LayoutOrder = count
+		object.Parent = frame
+	end
+	local head = grayLabel((string.gsub(name, "Section$", "Title")), title, 1, 0)
+	head.Size = UDim2.new(1, 0, 0, 28)
+	place(head)
+	build(frame, place)
+	frame.Parent = body
+	return frame
+end
+
+-- Rangée de boutons gris (copies de GiveButton) : `names` = { { nom, texte } }.
+local function grayButtons(ctx: any, rowName: string, names: { { string } }): Frame
+	local row = Instance.new("Frame")
+	row.Name = rowName
+	row.BackgroundTransparency = 1
+	row.Size = UDim2.new(1, 0, 0, ROW_HEIGHT)
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.Padding = UDim.new(0.01, 0)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = row
+	for index, info in names do
+		local made = ctx.copyOr(ctx.gui, "GiveButton", "GuiButton", "TextButton", info[1])
+		made.Size = UDim2.new(1 / #names - 0.01, 0, 1, 0)
+		made.LayoutOrder = index
+		ctx.setButtonText(made, info[2])
+		made.Parent = row
+	end
+	return row
+end
+
+-- Liste grise : un cadre `listName` et son Template caché, une étiquette par champ (`fields` = { { nom, largeur } }).
+local function grayList(listName: string, fields: { { any } }, rows: number?): Frame
+	local frame = Instance.new("Frame")
+	frame.Name = listName
+	frame.BackgroundTransparency = 1
+	frame.Size = UDim2.new(1, 0, 0, 0)
+	frame.AutomaticSize = Enum.AutomaticSize.Y
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 4)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = frame
+	local template = Instance.new("Frame")
+	template.Name = "Template"
+	template.BackgroundTransparency = 1
+	template.Size = UDim2.new(1, 0, 0, 28 * (rows or 1))
+	template.Visible = false
+	local line = Instance.new("UIListLayout")
+	line.FillDirection = Enum.FillDirection.Horizontal
+	line.SortOrder = Enum.SortOrder.LayoutOrder
+	line.Parent = template
+	for index, field in fields do
+		local label = grayLabel(field[1], "", field[2], index)
+		label.TextWrapped = true
+		label.Parent = template
+	end
+	template.Parent = frame
+	return frame
+end
+
+-- Copies d'un Template : une par entrée, `fill(copy, entry)` ; les anciennes copies sont retirées.
+local function render(template: Instance?, entries: { any }, fill: (Instance, any) -> ())
+	if template == nil or not template:IsA("GuiObject") then
+		return
+	end
+	local holder = template.Parent
+	if holder == nil then
+		return
+	end
+	for _, child in holder:GetChildren() do
+		if child ~= template and child:GetAttribute("V6Copy") == true then
+			child:Destroy()
+		end
+	end
+	(template :: GuiObject).Visible = false
+	for index, entry in entries do
+		local copy = (template :: GuiObject):Clone()
+		copy.Name = `Entry_{index}`
+		copy.LayoutOrder = index
+		copy.Visible = true
+		copy:SetAttribute("V6Copy", true)
+		fill(copy, entry)
+		copy.Parent = holder
+	end
+end
+
+-- Onglet de la section `page` : un appui demande la liste au serveur.
+local function onTab(ctx: any, page: string, handler: () -> ())
+	local tabs = Find.path(ctx.gui, "Tabs")
+	if tabs == nil then
+		return
+	end
+	for _, child in tabs:GetChildren() do
+		if child:IsA("GuiButton") and child:GetAttribute("Page") == page then
+			ctx.connect(ctx.activated(child):Connect(handler))
+		end
+	end
+end
+
+------------------------------------------------------------------------------
+-- LOG
+------------------------------------------------------------------------------
+
+local LOG_SECTION = "LogSection"
+local LOG_FILTERS = { { "FilterAll", "ALL" }, { "FilterMe", "ME" }, { "FilterBans", "BANS" }, { "FilterEvents", "EVENTS" } }
+local BAN_WORDS = { "Ban", "Kick", "Reset", "Board" }
+local EVENT_COMMANDS = { StartEvent = true, AdminAbuse = true, AdminAbuseHere = true, Announce = true, Feature = true, Switch = true }
+
+local logState = { entries = {} :: { any }, filter = "FilterAll", ctx = nil :: any }
+
+-- Lignes gardées par un filtre (FilterAll, FilterMe, FilterBans, FilterEvents).
+function PanelV6.FilterLog(entries: { any }, filter: string, me: number): { any }
+	local out: { any } = {}
+	for _, entry in entries do
+		local cmd = if type(entry.cmd) == "string" then entry.cmd else ""
+		local keep = true
+		if filter == "FilterMe" then
+			keep = entry.uid == me
+		elseif filter == "FilterBans" then
+			keep = false
+			for _, word in BAN_WORDS do
+				if string.find(cmd, word, 1, true) then
+					keep = true
+				end
+			end
+		elseif filter == "FilterEvents" then
+			keep = EVENT_COMMANDS[cmd] == true
+		end
+		if keep then
+			table.insert(out, entry)
+		end
+	end
+	return out
+end
+
+local function logText(entry: any): string
+	local target = if type(entry.target) == "string" then ` → {entry.target}` else ""
+	local args = if type(entry.args) == "string" and entry.args ~= "" then ` {entry.args}` else ""
+	local result = if entry.ok == true then "" else ` ✗ {entry.msg}`
+	return `{entry.cmd}{target}{args}{result}`
+end
+
+local function paintLog()
+	local ctx = logState.ctx
+	if ctx == nil then
+		return
+	end
+	local root = Find.path(ctx.gui, LOG_SECTION)
+	if root == nil then
+		return
+	end
+	for _, info in LOG_FILTERS do
+		local button = Find.path(root, info[1])
+		if button then
+			mark(button, info[1] == logState.filter)
+		end
+	end
+	local list = PanelV6.FilterLog(logState.entries, logState.filter, localPlayer.UserId)
+	render(Find.path(root, "LogList.Template"), list, function(copy: Instance, entry: any)
+		local stamp: number = if type(entry.t) == "number" then entry.t else 0
+		setText(copy, "Time", tostring(os.date("%d/%m %H:%M", stamp)))
+		setText(copy, "Who", tostring(entry.by))
+		setText(copy, "Action", logText(entry))
+		setText(copy, "Server", `{entry.job} {entry.env}`)
+	end)
+end
+
+local function bindLog(ctx: any)
+	local root = section(ctx, LOG_SECTION, "LOG · admin actions", 1010, function(frame: Instance, place: (GuiObject) -> ())
+		place(grayButtons(ctx, "FilterRow", LOG_FILTERS))
+		place(grayList("LogList", { { "Time", 0.18 }, { "Who", 0.2 }, { "Action", 0.47 }, { "Server", 0.15 } }, 2))
+	end)
+	if root == nil then
+		return
+	end
+	logState.ctx = ctx
+	logState.entries = {}
+	pcall(ctx.buildTab, ctx.gui, LOG_SECTION, "LogTab", "LOG")
+	for _, info in LOG_FILTERS do
+		local button = Find.path(root :: Instance, info[1])
+		if button and button:IsA("GuiButton") then
+			ctx.connect(ctx.activated(button):Connect(function()
+				logState.filter = info[1]
+				paintLog()
+			end))
+		end
+	end
+	onTab(ctx, LOG_SECTION, function()
+		ctx.query("Log")
+	end)
+	paintLog()
+end
+
+------------------------------------------------------------------------------
+-- Branchement
+------------------------------------------------------------------------------
+
+local TABS: { { id: string, page: string, bind: (any) -> () } } = {
+	{ id = "Log", page = LOG_SECTION, bind = bindLog },
+}
+
+local bound: { [Instance]: { [string]: boolean } } = setmetatable({}, { __mode = "k" }) :: any
+
+function PanelV6.Bind(ctx: any)
+	local done = bound[ctx.gui]
+	if done == nil then
+		done = {}
+		bound[ctx.gui] = done
+	end
+	for _, tab in TABS do
+		local allowed = PanelV6.Allowed(tab.id)
+		if allowed and not (done :: any)[tab.id] then
+			(done :: any)[tab.id] = true
+			local ok, err = pcall(tab.bind :: any, ctx) -- :: any : ancien solveur (pcall à une valeur)
+			if not ok then
+				ctx.reportOnce(`v6-bind:{tab.id}`, `[Admin] onglet {tab.id} pas branché : {err}`)
+			end
+		end
+		if (done :: any)[tab.id] then
+			ctx.showPage(ctx.gui, tab.page, allowed)
+		end
+	end
+end
+
+function PanelV6.Receive(tab: string, json: string)
+	local ok, data = pcall(function(): any
+		return HttpService:JSONDecode(json)
+	end)
+	if not ok or type(data) ~= "table" then
+		return
+	end
+	if tab == "Log" and type(data.Entries) == "table" then
+		logState.entries = data.Entries
+		paintLog()
+	end
+end
+
+return PanelV6
