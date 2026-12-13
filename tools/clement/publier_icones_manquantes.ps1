@@ -1,16 +1,20 @@
 ﻿# ICO-001 (audit AUD-001, demande de Clément du 13/12) : publie les 18 icônes manquantes, les 2 images 3D des récompenses
 # (OBJ3D_Z5_SoucoupeVolante, OBJ3D_Z3_RenneDore), les 7 offres déjà en vente refaites avec les billets v2 (UI_Icon_GP_x2Cash,
 # UI_Icon_DP_Cash_1 à _6 : un nouveau Decal, le même nom en jeu) et les 3 dessins de la page du cadeau (UI_HowTo_Like,
-# UI_HowTo_Favorite, UI_HowTo_JoinGroup, UI-015 v10), soit 30 images (PNG 512 transparents de
-# StealAShop-Art\Icons\Manquantes_2026-12-13) au nom du groupe RoundStone Studio, par l'API Open Cloud (Assets, type
-# Decal), note chaque ID dans icones_manquantes_ids.csv (à côté des PNG) et écrit poser_icones_manquantes.luau.
+# UI_HowTo_Favorite, UI_HowTo_JoinGroup, UI-015 v10) et les 4 icônes des pastilles d'événements (L-866 point 6 :
+# UI_Icon_Event_Speed, UI_Icon_Event_WeakGlass, UI_Icon_Event_Trucks, UI_Icon_Event_ItemRain), soit 34 images (PNG 512
+# transparents de StealAShop-Art\Icons\Manquantes_2026-12-13 ; les 4 pastilles viennent de
+# StealAShop-Art\Icons\Pastilles_2026-12-13) au nom du groupe RoundStone Studio, par l'API Open Cloud (Assets, type
+# Decal), note chaque ID dans icones_manquantes_ids.csv (dans Manquantes_2026-12-13, pastilles comprises) et écrit
+# poser_icones_manquantes.luau.
 # Même façon de faire que tools\clement\publier_icone_loupe.ps1 : la clé API est demandée au lancement, sans s'afficher
 # ni s'enregistrer nulle part ; rien n'est envoyé sans elle. C'est Clément qui lance, au nom du groupe, après avoir
-# validé la planche (planche_icones_manquantes.png).
+# validé la planche (planche_icones_manquantes.png ; pour les pastilles : planche_pastilles.png).
 #
 #   Essai sur une seule image :  pwsh -File tools\clement\publier_icones_manquantes.ps1 -Limite 1
 #   Toutes :                     pwsh -File tools\clement\publier_icones_manquantes.ps1
 #   Une partie seulement :       pwsh -File tools\clement\publier_icones_manquantes.ps1 -Seulement UI_Icon_GP_x4Cash,UI_Icon_GP_x8Cash
+#   (13/12 : les 30 premières ont leur ID dans le CSV ; un lancement sans option ne publie donc que les 4 pastilles.)
 #
 # Rejouable : une image déjà publiée (ID dans le CSV) est sautée ; une opération restée en attente est seulement relue,
 # jamais renvoyée (pas de doublon). Seuls les noms ci-dessous partent : aucun autre fichier du dossier n'est envoyé.
@@ -19,6 +23,7 @@
 # avec DRY_RUN = true (rien ne change, il dit ce qu'il ferait), puis DRY_RUN = false.
 param(
     [string]$Dossier = "C:\Users\Charment\Documents\StealAShop-Art\Icons\Manquantes_2026-12-13",
+    [string]$DossierPastilles = "C:\Users\Charment\Documents\StealAShop-Art\Icons\Pastilles_2026-12-13",
     [string]$Csv = "",
     [string]$GroupId = "207192094",
     [int]$Limite = 0,
@@ -34,14 +39,21 @@ $NOMS = @(
     "OBJ3D_Z5_SoucoupeVolante", "OBJ3D_Z3_RenneDore",
     "UI_Icon_GP_x2Cash", "UI_Icon_DP_Cash_1", "UI_Icon_DP_Cash_2", "UI_Icon_DP_Cash_3", "UI_Icon_DP_Cash_4", "UI_Icon_DP_Cash_5",
     "UI_Icon_DP_Cash_6",
-    "UI_HowTo_Like", "UI_HowTo_Favorite", "UI_HowTo_JoinGroup"
+    "UI_HowTo_Like", "UI_HowTo_Favorite", "UI_HowTo_JoinGroup",
+    "UI_Icon_Event_Speed", "UI_Icon_Event_WeakGlass", "UI_Icon_Event_Trucks", "UI_Icon_Event_ItemRain"
 )
+# Pastilles d'événements (L-866 point 6) : leurs PNG sont dans $DossierPastilles ; tout le reste (CSV, Luau) reste dans $Dossier.
+$PASTILLES = @("UI_Icon_Event_Speed", "UI_Icon_Event_WeakGlass", "UI_Icon_Event_Trucks", "UI_Icon_Event_ItemRain")
+function Chemin-Image([string]$nom) {
+    if ($PASTILLES -contains $nom) { return Join-Path $DossierPastilles "$nom.png" }
+    return Join-Path $Dossier "$nom.png"
+}
 if (-not $Csv) { $Csv = Join-Path $Dossier "icones_manquantes_ids.csv" }
 $modele = Join-Path $PSScriptRoot "poser_icones_manquantes.luau"
 if (-not (Test-Path $modele)) { Write-Host "Modèle introuvable : $modele" -ForegroundColor Red; exit 1 }
 foreach ($n in $Seulement) { if ($NOMS -notcontains $n) { Write-Host "Nom inconnu : $n" -ForegroundColor Red; exit 1 } }
-$manquants = $NOMS | Where-Object { -not (Test-Path (Join-Path $Dossier "$_.png")) }
-if ($manquants) { Write-Host "Images introuvables dans $Dossier : $($manquants -join ', ')" -ForegroundColor Red; exit 1 }
+$manquants = $NOMS | Where-Object { -not (Test-Path (Chemin-Image $_)) }
+if ($manquants) { Write-Host "Images introuvables : $(($manquants | ForEach-Object { Chemin-Image $_ }) -join ', ')" -ForegroundColor Red; exit 1 }
 
 $etat = @{}
 if (Test-Path $Csv) { Import-Csv $Csv | ForEach-Object { $etat[$_.ItemId] = $_ } }
@@ -88,7 +100,7 @@ foreach ($itemId in $aFaire) {
         $faits++
         continue
     }
-    $chemin = Join-Path $Dossier "$itemId.png"
+    $chemin = Chemin-Image $itemId
     $requete = @{
         assetType = "Decal"
         displayName = $itemId

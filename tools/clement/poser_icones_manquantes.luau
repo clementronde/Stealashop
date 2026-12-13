@@ -8,6 +8,10 @@
 -- Decals du 26/11 restent dans docs/claude/gamepasses/icones/offres_2026-11-26/icones_offres_ids.csv).
 -- Page du cadeau (UI-015 v10) : UI_HowTo_Like, UI_HowTo_Favorite, UI_HowTo_JoinGroup sont créés dans Assets/Icons, où
 -- tools/clement/ui013_cadeau_groupe.luau les lit.
+-- Pastilles d'événements (13/12, L-866 point 6) : UI_Icon_Event_Speed, UI_Icon_Event_WeakGlass, UI_Icon_Event_Trucks et
+-- UI_Icon_Event_ItemRain (PNG dans StealAShop-Art/Icons/Pastilles_2026-12-13) sont créés dans Assets/Icons ; leur image
+-- (rbxassetid) est affichée à la fin pour le champ Icon de Config/AdminAbuse (boosts) et de Config/LiveEvents.Pills
+-- (formats) : les lignes à donner à Cantin.
 --
 -- MODÈLE, AUX ID VIDES. tools/clement/publier_icones_manquantes.ps1 en écrit une copie aux ID remplis, à côté des PNG :
 --   StealAShop-Art/Icons/Manquantes_2026-12-13/poser_icones_manquantes.luau  <- c'est elle qu'on lance.
@@ -49,6 +53,10 @@ local DECALS = { -- ID des Decals publiés au nom du groupe (écrits par publier
 	UI_HowTo_Like = 0, -- 13/12 : dessins de la page du cadeau (UI-015 v10), lus par ui013_cadeau_groupe.luau
 	UI_HowTo_Favorite = 0,
 	UI_HowTo_JoinGroup = 0,
+	UI_Icon_Event_Speed = 0, -- 13/12 : pastilles d'événements (L-866), champ Icon de Config/AdminAbuse et de LiveEvents.Pills
+	UI_Icon_Event_WeakGlass = 0,
+	UI_Icon_Event_Trucks = 0,
+	UI_Icon_Event_ItemRain = 0,
 }
 local ORDRE = {
 	"UI_Icon_GP_x4Training", "UI_Icon_GP_x8Training", "UI_Icon_GP_x16Training", "UI_Icon_GP_x32Training",
@@ -58,8 +66,15 @@ local ORDRE = {
 	"OBJ3D_Z5_SoucoupeVolante", "OBJ3D_Z3_RenneDore",
 	"UI_Icon_GP_x2Cash", "UI_Icon_DP_Cash_1", "UI_Icon_DP_Cash_2", "UI_Icon_DP_Cash_3", "UI_Icon_DP_Cash_4",
 	"UI_Icon_DP_Cash_5", "UI_Icon_DP_Cash_6", "UI_HowTo_Like", "UI_HowTo_Favorite", "UI_HowTo_JoinGroup",
+	"UI_Icon_Event_Speed", "UI_Icon_Event_WeakGlass", "UI_Icon_Event_Trucks", "UI_Icon_Event_ItemRain",
 }
 local TUILES = { ICON_SKILL_BoxLuck = "BoxLuck", ICON_SKILL_OfflineTime = "OfflineTime" }
+local PASTILLES = { -- où le code lit chaque image (champ Icon ; il remplace le Glyph, l'émoji d'attente)
+	UI_Icon_Event_Speed = { "Config/AdminAbuse, boost Speed", "Config/LiveEvents.Pills, TrainingWeekend" },
+	UI_Icon_Event_WeakGlass = { "Config/AdminAbuse, boost Glass", "Config/LiveEvents.Pills, SaleNight" },
+	UI_Icon_Event_Trucks = { "Config/AdminAbuse, boost Trucks" },
+	UI_Icon_Event_ItemRain = { "Config/LiveEvents.Pills, ItemRain" },
+}
 
 local lieu = PLACES[game.PlaceId]
 if not lieu then
@@ -72,7 +87,7 @@ if not dossier then
 	error("ReplicatedStorage/Assets/Icons introuvable : rien n'est fait")
 end
 
-local faits, crees, sautes, rates, tuiles = 0, 0, {}, {}, {}
+local faits, crees, sautes, rates, tuiles, pastilles = 0, 0, {}, {}, {}, {}
 for _, nom in ORDRE do
 	local decalId = DECALS[nom]
 	if not decalId or decalId == 0 then
@@ -92,6 +107,9 @@ for _, nom in ORDRE do
 		local texture = source.Texture
 		if TUILES[nom] then
 			tuiles[TUILES[nom]] = "rbxassetid://" .. (string.match(texture, "(%d+)%D*$") or "?")
+		end
+		if PASTILLES[nom] then
+			pastilles[nom] = "rbxassetid://" .. (string.match(texture, "(%d+)%D*$") or "?")
 		end
 		if DRY_RUN then
 			print(("[essai] %s : %s, image %s"):format(nom, existant and ("mettrait à jour " .. existant:GetFullName()) or "créerait dans Assets/Icons", texture))
@@ -120,5 +138,12 @@ print(("ICO-001 (%s%s) : %d icône(s) %s, dont %d créée(s) ; sautées (pas d'I
 for _, cle in { "BoxLuck", "OfflineTime" } do
 	if tuiles[cle] then
 		print(("Config/SkillTree, %s : Icon = \"%s\"  (à donner à Cantin, L-849)"):format(cle, tuiles[cle]))
+	end
+end
+for _, nom in { "UI_Icon_Event_Speed", "UI_Icon_Event_WeakGlass", "UI_Icon_Event_Trucks", "UI_Icon_Event_ItemRain" } do
+	if pastilles[nom] then
+		for _, champ in PASTILLES[nom] do
+			print(("%s : Icon = \"%s\"  (%s ; à donner à Cantin, L-866)"):format(champ, pastilles[nom], nom))
+		end
 	end
 end
