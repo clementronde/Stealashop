@@ -46,6 +46,10 @@
 --   ToolService.IsHoldingTool(player) -> boolean
 --       true si le joueur a son outil de casse en main (vérifié par WindowService). La batte n'en
 --       est pas un.
+--   ToolService.HoldTool(player) -> boolean
+--       Cantin 14/12 (tuto v4, décision 1 « poings prêts » ; appelé par TutorialService à l'apparition des étapes 1 et 2) :
+--       met l'outil de casse en main (le donne d'abord s'il manque), si le personnage est vivant et n'a aucun Tool en main
+--       (on ne lui retire rien). true s'il l'a en main après l'appel. Sans yield.
 --   ToolService.IsHoldingBat(player) -> boolean
 --       true si le joueur a la batte en main (vérifié par BatService à chaque SwingBat).
 --   ToolService.RefreshDamage(player)
@@ -441,6 +445,24 @@ function ToolService.IsHoldingTool(player: Player): boolean
 	local tool = liveTools[player]
 	local character = player.Character
 	return tool ~= nil and character ~= nil and tool.Parent == character
+end
+
+function ToolService.HoldTool(player: Player): boolean
+	if ToolService.IsHoldingTool(player) then
+		return true
+	end
+	local character = player.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	if character == nil or humanoid == nil or humanoid.Health <= 0 or character:FindFirstChildOfClass("Tool") ~= nil then
+		return false
+	end
+	ensureTool(player)
+	local tool: Tool? = liveTools[player]
+	if tool == nil or tool.Parent ~= player:FindFirstChildOfClass("Backpack") then
+		return false
+	end
+	humanoid:EquipTool(tool)
+	return tool.Parent == character
 end
 
 function ToolService.IsHoldingBat(player: Player): boolean

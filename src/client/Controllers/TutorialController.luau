@@ -66,9 +66,18 @@
 -- Plunger! »), liste des tâches sans « Reach Zone 2 », et à l'étape 7 la carte de la ventouse mise en avant
 -- (V3.FocusTargets). Étapes et indices (SneakIn, GuardLight à l'étape 3) : choisis par le serveur. Éteint : inchangé.
 --
+-- Tuto v4 (Cantin 14/12 ; Features.TutorialV4, TutorialV4Dev dans le jeu DEV, relu à chaque image ; Shared/TutorialV4).
+-- Éteint : tout ce qui précède, inchangé. Allumé : la consigne est écrite par TutorialV4Controller (UI_TutorialObjective) ;
+-- ici, la bulle reste cachée (ni texte, ni Skip, ni « Done! »), pas de cadre ni de voile sur une cible du monde (V2) ni de
+-- contour FX_Tutorial_Highlight (les coins de BB_TutorialTarget les remplacent) ; la flèche au sol reste (FX_Tutorial_Chevrons
+-- de Clément s'il est livré, sinon FX_Tutorial_Arrow ou la flèche V0) ; Focus encadre aussi l'élément d'écran choisi par le
+-- v4 (SetGuiTarget : case de la barre, sac), sans voile (le voile reste pour la carte d'une boutique ouverte) ; son de
+-- l'étape passée : UI_Tuto_Check s'il est livré, sinon UI_Success comme avant.
+--
 -- API (client) :
 --   TutorialController.GetState() -> { Step, Hint, Text, Target, Shown, Fallback, Arrow, Have, Need, Tasks, Focus,
---       V2, World, Done }
+--       V2, World, Done, V4, WorldObject }
+--   TutorialController.SetGuiTarget(object?)   tuto v4 : élément d'écran à encadrer (nil : aucun), posé par TutorialV4Controller
 --       Ce qui est affiché, pour un test dans Studio (barre de commande côté client). Tasks : les lignes de la
 --       liste (Shared/TutorialTasks.Row), vide sans tuto. L-603 : V2 (interrupteur allumé), World (une cible du monde
 --       encadrée), Done (« Done! » affiché).
@@ -119,6 +128,10 @@ end
 local function v2On(): boolean
 	return Features.TutorialV2 == true or (Features.TutorialV2Dev == true and isDev)
 end
+-- Cantin 14/12 : tuto v4 (voir l'en-tête), relu à chaque appel.
+local function v4On(): boolean
+	return Features.TutorialV4 == true or (Features.TutorialV4Dev == true and isDev)
+end
 
 -- Écran de Clément et ses éléments (contrat 2.2). SkipButton : nom proposé, pas encore au contrat.
 local SCREEN_NAME = "UI_Tutorial"
@@ -155,6 +168,7 @@ local FALLBACK_NAME = "TutorialV0" -- écran de repli, fait par le code tant que
 local SKIP_TEXT = "Skip" -- texte du bouton Passer du repli (anglais, L-036)
 local EQUIP_HINT_RADIUS = 20 -- studs : EquipFists près de la vitrine sans outil en main
 local ARRIVE_RADIUS = 6 -- studs : la flèche se cache près de la cible
+local CHEVRONS_AHEAD = 5 -- V0, tuto v4 : studs entre les pieds du joueur et les chevrons de Clément (vers la cible)
 local REFRESH_INTERVAL = 0.2 -- s entre deux mises à jour de la bulle
 local ARROW_COLOR = Color3.fromRGB(255, 197, 46) -- or de la planche 10.6 (#FFC52E)
 local MARKER_HEIGHT = 3.5 -- studs au-dessus de la cible (repère V0)
@@ -184,6 +198,7 @@ type Arrow = {
 	beam: Beam,
 	marker: PVInstance,
 	markerV0: boolean,
+	chevrons: PVInstance?, -- tuto v4 : FX_Tutorial_Chevrons de Clément (Model : Root et Chevron_1 à 3, pointe vers -Z), à la place du Beam
 }
 
 local TutorialController = {}
@@ -238,6 +253,7 @@ local doneUntil = 0 -- os.clock() de fin de « Done! »
 local doneLabel: Instance? = nil -- label passé en vert, et sa couleur d'avant
 local doneColor: Color3? = nil
 local hiddenTasks: GuiObject? = nil -- liste Tasks de Clément cachée par l'objectif en une ligne
+local guiOverride: GuiObject? = nil -- tuto v4 : élément d'écran choisi par TutorialV4Controller (SetGuiTarget)
 
 ------------------------------------------------------------------------------
 -- Lecture du monde
@@ -602,6 +618,15 @@ local function makeArrow(): Arrow?
 	to.Parent = anchor
 
 	local beam: Beam
+	-- Tuto v4 : les chevrons au sol de Clément (FX_Tutorial_Chevrons, Model dans Assets/FX) à la place du Beam, s'ils sont livrés.
+	local chevronsAsset = if v4On() then asset("FX_Tutorial_Chevrons") else nil
+	local chevrons: PVInstance? = nil
+	if chevronsAsset and chevronsAsset:IsA("Model") then
+		local copy = chevronsAsset:Clone() :: Model
+		makeInert(copy)
+		copy.Parent = folder
+		chevrons = copy
+	end
 	local template = asset(Tutorial.ArrowAsset)
 	if template and template:IsA("Beam") then
 		beam = template:Clone() :: Beam
@@ -641,13 +666,17 @@ local function makeArrow(): Arrow?
 	marker.Name = "Marker"
 
 	folder.Parent = camera
-	return { folder = folder, from = from, to = to, beam = beam, marker = marker, markerV0 = markerV0 }
+	return { folder = folder, from = from, to = to, beam = beam, marker = marker, markerV0 = markerV0, chevrons = chevrons }
 end
 
 local function hideArrow()
 	if arrow then
 		arrow.beam.Enabled = false
 		arrow.marker.Parent = nil
+		local chevrons = arrow.chevrons
+		if chevrons then
+			chevrons.Parent = nil
+		end
 	end
 	arrowShown = false
 end
@@ -684,7 +713,22 @@ local function updateArrow()
 	local hip = if humanoid then humanoid.HipHeight else 2
 	current.from.Position = root.Position - Vector3.new(0, hip + root.Size.Y / 2 - 0.2, 0)
 	current.to.Position = target
-	current.beam.Enabled = true
+	local chevrons = current.chevrons
+	if chevrons then
+		-- Tuto v4 : les chevrons de Clément devant le joueur, la pointe (-Z) vers la cible ; le Beam reste éteint.
+		local feet = current.from.Position
+		local flat = Vector3.new(target.X - feet.X, 0, target.Z - feet.Z)
+		if flat.Magnitude > 0.1 then
+			local at = feet + flat.Unit * math.min(CHEVRONS_AHEAD, flat.Magnitude / 2)
+			chevrons:PivotTo(CFrame.lookAt(at, at + flat.Unit))
+		end
+		if chevrons.Parent == nil then
+			chevrons.Parent = current.folder
+		end
+		current.beam.Enabled = false
+	else
+		current.beam.Enabled = true
+	end
 	if current.marker.Parent == nil then
 		current.marker.Parent = current.folder
 	end
@@ -718,6 +762,11 @@ end
 local function focusTarget(): GuiObject?
 	if not FOCUS.Enabled or state.step <= 0 or state.skipping then
 		return nil
+	end
+	-- Tuto v4 : l'élément d'écran choisi par TutorialV4Controller (case de la barre, sac), s'il est montré.
+	local override = guiOverride
+	if v4On() and override ~= nil and override.Parent ~= nil and shownOnScreen(override) then
+		return override
 	end
 	-- Tuto v3 (Cantin 05/12) : à l'étape 7, la carte de la ventouse (V3.FocusTargets) au lieu de celle de la clé à molette.
 	local spec = (if Tutorial.V3On() then Tutorial.V3.FocusTargets[state.step] else nil) or FOCUS.Targets[state.step]
@@ -945,8 +994,8 @@ end
 
 -- La cible du monde est-elle à montrer (interrupteur, rien qui couvre, pas trop près) ?
 local function worldWanted(): boolean
-	if worldKey == nil or worldPoint == nil or covered() or not v2On() then
-		return false
+	if worldKey == nil or worldPoint == nil or covered() or not v2On() or v4On() then
+		return false -- tuto v4 : coins dorés de TutorialV4Controller, ni cadre ni voile
 	end
 	local spec = worldSpec
 	if spec ~= nil and not spec.KeepNear then
@@ -970,6 +1019,10 @@ local function showFocusAt(screen: ScreenGui, focus: GuiObject, topLeft: Vector2
 	-- Vague 75 (a260, L-262 point 2 : « on ne grise pas les autres boutons ») : le UIStroke Veil de Clément suit FOCUS.Veil ;
 	-- L-603 (TutorialV2) : il suit V2.Veil.
 	local wantedVeil = if v2On() then V2.Veil else FOCUS.Veil
+	if v4On() then
+		-- Tuto v4 (section 12) : le voile seulement pour un menu fixe (carte d'une boutique ouverte), jamais sur la barre.
+		wantedVeil = V2.Veil and focusButton ~= nil and focusButton ~= guiOverride
+	end
 	local veil = focus:FindFirstChild(FOCUS_VEIL)
 	if veil and veil:IsA("UIStroke") and (veil :: UIStroke).Enabled ~= wantedVeil then
 		(veil :: UIStroke).Enabled = wantedVeil
@@ -1043,7 +1096,7 @@ end
 local function updateTargetHighlight()
 	local object = worldObject
 	local point = worldPoint
-	local wanted = object ~= nil and point ~= nil and arrowModelOn() and v2On() and not covered() and not tutorialOver()
+	local wanted = object ~= nil and point ~= nil and arrowModelOn() and v2On() and not v4On() and not covered() and not tutorialOver()
 	if wanted then
 		local root = rootOf()
 		if root ~= nil and (root.Position - (point :: Vector3)).Magnitude <= ARRIVE_RADIUS then
@@ -1221,6 +1274,23 @@ local function render()
 	if state.skipping and os.clock() - state.skippedAt >= Tutorial.SkipReplyTimeout then
 		state.skipping = false -- vague 60 : pas de réponse du serveur, la bulle revient
 	end
+	if v4On() then
+		-- Tuto v4 : la consigne est à TutorialV4Controller ; la bulle reste cachée, la flèche et Focus continuent.
+		local view = resolveView(false)
+		if view and view.gui.Enabled then
+			view.gui.Enabled = false
+		end
+		if view then
+			paintDone(view.label, false)
+			bindSkip(nil)
+		end
+		shownRows = {}
+		shownText = nil
+		shown = false
+		updateArrow()
+		updateFocus()
+		return
+	end
 	local v2 = v2On()
 	local oneLine = v2 and V2.OneLine
 	local rows: { TutorialTasks.Row } = {}
@@ -1317,6 +1387,17 @@ local function cheerStep(passedStep: number)
 	if cheered[passedStep] then
 		return
 	end
+	-- Tuto v4 : UI_Tuto_Check de Clément s'il est livré (un seul son), sinon UI_Success comme avant.
+	if v4On() then
+		local motion = uiModule("Motion")
+		if motion and type(motion.TryPlaySound) == "function" then
+			local ok, played = pcall(motion.TryPlaySound, "UI_Tuto_Check")
+			if ok and played == true then
+				cheered[passedStep] = true
+				return
+			end
+		end
+	end
 	local pass = uiModule("SoundPass")
 	local settings = if pass then pass.Settings() else nil
 	if settings == nil or not pass.On() then
@@ -1337,7 +1418,7 @@ local function onStep(step: number, hint: string?, target: Vector3?, have: numbe
 		end
 	end
 	-- L-603 : étape passée (pas un Passer, pas une reprise) ou fin du tuto : « Done! ».
-	if v2On() and not state.skipping and state.step > 0 and step > 0 then
+	if v2On() and not v4On() and not state.skipping and state.step > 0 and step > 0 then
 		local passed = rank(step) > rank(state.step)
 		local finished = hint == OUTRO_HINT and state.hint ~= OUTRO_HINT
 		if passed or finished then
@@ -1373,7 +1454,14 @@ function TutorialController.GetState(): { [string]: any }
 		V2 = v2On(), -- L-603
 		World = worldShown,
 		Done = doneLabel ~= nil,
+		V4 = v4On(), -- Cantin 14/12
+		WorldObject = worldObject, -- tuto v4 : l'objet de la cible du monde (V2.World), pour les coins de TutorialV4Controller
 	}
+end
+
+-- Cantin 14/12 (tuto v4) : élément d'écran à encadrer (Focus), choisi par TutorialV4Controller ; nil : aucun.
+function TutorialController.SetGuiTarget(object: GuiObject?)
+	guiOverride = object
 end
 
 function TutorialController.Start()

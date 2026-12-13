@@ -2338,4 +2338,75 @@ table.insert(UI.Screens, {
 		{ Path = "Gesture", Class = "TextLabel" },
 	} :: { Element },
 })
+-- Tuto v4 (Cantin 14/12, Features.TutorialV4 ; L-878, demande à Clément) : écrans et billboards lus par TutorialV4Controller,
+-- tous facultatifs : sans eux, un repli gris fait par le code (sauf BB_TutorialLock : le temps reste sur l'objet, BB_AntiTheft).
+-- Seuls Enabled, les textes, Visible, Position (Root du geste, EdgeArrow), Rotation (EdgeArrow) et la taille X des Fill sont
+-- touchés ; billboards : copie posée sur la cible (Adornee), Size en studs suivant la cible (BB_TutorialTarget).
+table.insert(UI.Screens, {
+	Name = "UI_TutorialObjective",
+	Class = "ScreenGui",
+	Optional = true,
+	Elements = {
+		{ Path = "Root" },
+		{ Path = "Root.ObjectiveLabel", Class = "TextLabel" }, -- la consigne unique (verbe + cible, 6 mots au plus)
+		{ Path = "SubLabel", Class = "TextLabel", Optional = true, Note = "pas de ligne secondaire (distance, $ prêts, délai)" },
+		{ Path = "CheckIcon", Optional = true, Note = "pas de coche à l'étape passée" },
+		{ Path = "EdgeArrow", Optional = true, Note = "pas d'indicateur de bord (cible hors du champ)" },
+		{ Path = "ProgressBar", Optional = true, Note = "pas de barre (tapis, antivol)" },
+		{ Path = "ProgressBar.Fill", Optional = true, Note = "pas de remplissage de la barre" },
+	} :: { Element },
+})
+-- Jauge vers l'arme (tools/clement/tut002_guidage.luau) : billboard posé au-dessus de la cible (plaque, tapis, comptoir).
+table.insert(UI.Billboards, {
+	Name = "BB_TutorialGoal",
+	Class = "BillboardGui",
+	Optional = true,
+	Elements = {
+		{ Path = "Card", Optional = true, Note = "jauge sans fond" },
+		{ Path = "ToolIcon", Optional = true, Note = "jauge sans icône de l'arme" },
+		{ Path = "AmountLabel", Class = "TextLabel" }, -- RichText : « <font color=\"#8DFF2A\">$65</font> / $110 »
+		{ Path = "ProgressBar.Fill", Optional = true, Note = "jauge sans remplissage" },
+		{ Path = "NextLabel", Class = "TextLabel", Optional = true, Note = "jauge sans « NEXT • PLUNGER »" },
+	} :: { Element },
+})
+table.insert(UI.Screens, {
+	Name = "UI_TutorialGesture",
+	Class = "ScreenGui",
+	Optional = true,
+	Elements = {
+		{ Path = "Root" },
+		{ Path = "Hand", Optional = true, Note = "pas de main (tactile)" },
+		{ Path = "Cursor", Optional = true, Note = "pas de curseur (souris)" },
+		{ Path = "HoldRing", Optional = true, Note = "pas d'anneau de maintien" },
+		{ Path = "Steps", Optional = true, Note = "pas de pas (marcher)" },
+	} :: { Element },
+})
+table.insert(UI.Billboards, {
+	Name = "BB_TutorialTarget",
+	Class = "BillboardGui",
+	Optional = true,
+	Elements = {
+		{ Path = "CornerTL" },
+		{ Path = "CornerTR" },
+		{ Path = "CornerBL" },
+		{ Path = "CornerBR" },
+	} :: { Element },
+})
+table.insert(UI.Billboards, {
+	Name = "BB_TutorialLock",
+	Class = "BillboardGui",
+	Optional = true,
+	Elements = {
+		{ Path = "LockIcon", Optional = true, Note = "cadenas sans icône" },
+		{ Path = "TimerLabel", Class = "TextLabel" },
+	} :: { Element },
+})
+table.insert(UI.Billboards, {
+	Name = "BB_YourShop",
+	Class = "BillboardGui",
+	Optional = true,
+	Elements = {
+		{ Path = "Title", Class = "TextLabel" },
+	} :: { Element },
+})
 return UI

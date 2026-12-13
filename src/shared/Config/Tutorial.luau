@@ -373,6 +373,13 @@ local Tutorial = {
 		-- lumière d'un vigile de jour (l'ouverture d'un colis y est refusée ; flèche : le colis).
 		SneakIn = "Sneak into the store!",
 		GuardLight = "Stay out of the guard's light!",
+		-- Tuto v4 (Cantin 14/12, Features.TutorialV4 ; voir V4) : indices envoyés seulement tuto v4 allumé. Ici pour qu'un
+		-- client au tuto d'avant (interrupteur éteint en route) ait un texte ; le v4 écrit ceux de V4.Texts.
+		FindOpenStore = "FIND AN OPEN STORE", -- étape 3 : entrée fermée pour lui, un autre magasin de la zone 1 ouvert ou intact
+		WaitWindow = "WAIT FOR THE WINDOW", -- étapes 2 et 3 : aucune vitrine de la zone 1 attaquable ni magasin ouvert pour lui
+		StealAgain = "STEAL ANOTHER ITEM", -- étapes 5 et 7 : plus aucun objet (volé, vendu) : nouveau vol, sans second cadeau
+		BreakFaster = "BREAK WINDOWS FASTER", -- fin du tuto (TutorialBatLater), puis StealAnother
+		StealAnother = "STEAL ANOTHER ITEM",
 	} :: { [string]: string },
 
 	-- Flèche au sol de Clément (UI-006, pas encore livrée) : noms proposés, pas encore au contrat. Cherchés
@@ -529,6 +536,125 @@ local Tutorial = {
 	},
 	-- Tuto v3 allumé (voir V3 ; relu à chaque appel).
 	V3On = v3On,
+
+	-- Tuto v4 (Cantin 14/12 : « tu fais tout ce qu'il te dit », document docs/claude/notes/2026-12-14_tuto-retour-autre-ia.md,
+	-- sections 03 à 12 ; Features.TutorialV4, TutorialV4Dev dans le jeu DEV). Mêmes étapes 1 à 14, mêmes événements et même
+	-- validation serveur ; seule la consigne change : une ligne (verbe + cible, 6 mots au plus, anglais, majuscules), calculée
+	-- à chaque image depuis l'état réel par Shared/TutorialV4.Resolve (client), avec le geste de l'entrée utilisée
+	-- (UserInputService.PreferredInput) et une seule cible (coins dorés). Textes : V0 du document, cités tels quels.
+	V4 = {
+		-- Section 06 : « Loin, au-delà de 30 studs » (GO TO THE …) ; en deçà, hors portée : GET CLOSER TO THE GLASS.
+		FarDistance = 30,
+		-- Section 06 : aide graduée après un coup accepté : deux gestes à 1,5 s, « … AGAIN » à 4 s ; section 12 : aide après 4 s
+		-- d'inaction près de la cible, revalidée à 8 s.
+		AidFirst = 1.5,
+		AidSecond = 4,
+		IdleAid = 4,
+		-- V0 : s pendant lesquelles « ITEM SECURED » reste après le rangement à la ligne SAFE (section 08), puis la suite.
+		SecuredTime = 1.5,
+		-- V0 : s de la coche (remplace « Done! », décision 14).
+		CheckTime = 0.6,
+		-- V0 : s de « KEEP HOLDING UNTIL FULL » après un maintien relâché trop tôt sur le colis (section 07).
+		ReleasedTime = 2.5,
+		-- Fin (décision 11.3, Features.TutorialBatLater) : BREAK WINDOWS FASTER pendant OutroFirst s, puis STEAL ANOTHER ITEM
+		-- jusqu'à MessageDuration (8 s), flèche vers une vitrine de la zone 1.
+		OutroFirst = 3,
+		-- Décision 10 (Features.TutorialTrain5) : 5 s cumulées sur le tapis au lieu de TrainDuration.
+		TrainDuration = 5,
+		-- Décision 8 : après la casse, le repère passe au-delà du seuil : BreachDepth studs derrière la vitre, vers le magasin.
+		BreachDepth = 5,
+		-- Décision 11.2 (Features.TutorialSpawnSafe) : point d'apparition à SpawnBack studs de l'arche de la zone 1 côté zone safe,
+		-- décalé vers la vitrine visée sans s'approcher à moins de SpawnSideMargin studs des bords de l'arche.
+		SpawnBack = 12,
+		SpawnSideMargin = 10,
+		-- Nom réel des magasins de la zone 1 (enseignes ; STORE_Z1_<Id>), section 06 : « GO TO THE MINI MART », « GO TO THE KIOSK ».
+		StoreNames = { Superette = "MINI MART", Kiosque = "KIOSK" } :: { [string]: string },
+		ShopName = "TOOL SHOP", -- section 09 : enseigne de la boutique d'armes
+		-- Section 13 : « Second vol autonome » compté (TutorialTelemetry) jusqu'à AutonomyWindow s après la fin du tuto.
+		AutonomyWindow = 300,
+		-- Invites natives (ProximityPrompt, par leur nom dans les contrôleurs) → le geste qu'elles portent (Resolve, promptShown).
+		Prompts = {
+			GrabPrompt = "OpenBox", -- HeistController : ouvrir le colis du rayon (maintien, Rarities.GrabTime)
+			ShelfItemPrompt = "TakeShelf", -- HeistController : prendre l'objet sorti (« Steal », maintien)
+			UnboxPrompt = "TakeFloor", -- UnboxController : reprendre l'objet déverrouillé (« Take »)
+			DisplayHeldPrompt = "Display", -- DisplayController : poser l'objet en main sur un présentoir (« Display »)
+			WeaponShopPrompt = "Shop", -- WeaponShopController : ouvrir la boutique d'armes (« Shop »)
+		} :: { [string]: string },
+		-- Section 12 (téléphone) : zones réservées au joystick (bas gauche) et au saut (bas droite), en part de l'écran : aucune
+		-- démonstration ni flèche de bord n'y est posée (TutorialV4.SafePosition). V0, d'après les contrôles tactiles de Roblox.
+		ReservedBottom = 0.55, -- au-dessous de cette hauteur…
+		ReservedLeft = 0.32, -- …à gauche de cette largeur (joystick)
+		ReservedRight = 0.68, -- …à droite de cette largeur (saut)
+		EdgeMargin = 0.06, -- part de l'écran entre la flèche de bord et le bord
+		Texts = {
+			GoToStore = "GO TO THE {store}",
+			GetCloser = "GET CLOSER TO THE GLASS",
+			SelectFists = "SELECT YOUR FISTS",
+			Smash = "SMASH THE WINDOW!",
+			KeepHitting = "KEEP HITTING THE GLASS",
+			WaitWindow = "WAIT FOR THE WINDOW",
+			GoInside = "GO INSIDE",
+			FindOpenStore = "FIND AN OPEN STORE",
+			GoToBox = "GO TO THE BOX",
+			OutOfLight = "GET OUT OF THE LIGHT",
+			OpenBox = "OPEN THE BOX",
+			KeepHolding = "KEEP HOLDING UNTIL FULL",
+			Opening = "OPENING...",
+			TakeItem = "TAKE YOUR ITEM",
+			RunToSafety = "RUN TO SAFETY!",
+			ItemSecured = "ITEM SECURED",
+			GoToShop = "GO TO YOUR SHOP",
+			SelectItem = "SELECT YOUR ITEM",
+			OpenInventory = "OPEN YOUR INVENTORY",
+			PlaceFloor = "PLACE IT ON THE FLOOR",
+			TryRing = "TRY THE GOLD RING",
+			Unlocking = "UNLOCKING...",
+			DisplayItem = "DISPLAY YOUR ITEM",
+			StepOnPad = "STEP ON THE GREEN PAD",
+			StepOnTreadmill = "STEP ON THE TREADMILL",
+			StayOnTreadmill = "STAY ON THE TREADMILL",
+			BackOnTreadmill = "GET BACK ON THE TREADMILL",
+			CollectMore = "COLLECT MORE CASH",
+			GoToToolShop = "GO TO THE {shop}",
+			OpenShop = "OPEN THE SHOP",
+			BuyTool = "BUY THE {tool}",
+			BreakFaster = "BREAK WINDOWS FASTER",
+			StealAnother = "STEAL ANOTHER ITEM",
+			StreetOpens = "STREET OPENS IN {time}",
+			BatTip = "BAT: FOR HITTING PLAYERS",
+		} :: { [string]: string },
+		-- Lignes secondaires (facultatives, plus petites).
+		Subs = {
+			Distance = "{store} · {meters} m",
+			Entry = "{seconds}s LEFT",
+			SpeedHelps = "SPEED HELPS YOU ESCAPE",
+			SecondsLeft = "{seconds} SECONDS LEFT",
+			Speed = "SPEED {speed}",
+			Ready = "${amount} READY",
+			Earning = "EARNING CASH",
+			Money = "${have} / ${need}",
+			MoneyReady = "${have} / ${need} · ${ready} READY",
+			Unlock = "{seconds}s",
+			Item = "{rarity} · {name}",
+			DisplayToEarn = "${income}/s · DISPLAY IT TO EARN",
+			Next = "NEXT • {tool}",
+			ThenPlace = "THEN PLACE",
+			BatTip = "SAFE ZONE: ONLY TO DEFEND YOUR SHOP",
+		} :: { [string]: string },
+		-- Section 10 : gestes selon l'entrée (Keyboard = souris et clavier, Touch, Gamepad). {key} : touche réelle de l'invite
+		-- ou de la case (lue dans le jeu), {action} : texte de l'invite. Absent : aucun geste écrit (« ne jamais afficher un
+		-- bouton supposé »).
+		Gestures = {
+			HitRepeat = { Keyboard = "CLICK REPEATEDLY", Touch = "TAP REPEATEDLY", Gamepad = "PRESS R2 REPEATEDLY" },
+			HitAgain = { Keyboard = "CLICK AGAIN", Touch = "TAP AGAIN", Gamepad = "PRESS R2 AGAIN" },
+			Hold = { Keyboard = "HOLD {key}", Touch = "HOLD {action}", Gamepad = "HOLD {key}" },
+			Press = { Keyboard = "PRESS {key}", Touch = "TAP {action}", Gamepad = "PRESS {key}" },
+			SelectSlot = { Keyboard = "PRESS {key}", Touch = "TAP YOUR ITEM" },
+			SelectFists = { Keyboard = "PRESS {key}", Touch = "TAP YOUR FISTS" },
+			PlaceFloor = { Keyboard = "CLICK THE FLOOR", Touch = "TAP THE FLOOR" },
+			OpenBag = { Keyboard = "CLICK THE BAG", Touch = "TAP THE BAG" },
+		} :: { [string]: { [string]: string } },
+	},
 
 	-- Cantin (10/12 au soir : « refais le tuto comme s'il n'existait plus ») : Features.BotShop = false, plus de boutique du
 	-- bot. Les étapes du vol sur le bot (BotSteps : 11, 12, 13 et 14) ne se jouent jamais : le tuto finit au même moment

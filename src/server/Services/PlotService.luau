@@ -57,6 +57,11 @@
 --   PlotService.GetSpawnSpot(plot) -> (Vector3?, Vector3?)
 --       Point au sol où apparaît le propriétaire de `plot` et direction de son regard (SpawnPoint, sinon
 --       devant la vitrine) ; nil pour une parcelle inconnue. Sans yield (BotService y pose son avatar).
+--   PlotService.GetSpawnOverride(player) -> (Vector3?, Vector3?)
+--       Cantin 14/12 (tuto v4, décision 11.2 ; Features.TutorialSpawnSafe) : point d'accroche lu à chaque APPARITION
+--       (placeOnSpawn seulement, jamais TeleportHome) ; rend nil, nil (apparition dans sa boutique, comme avant).
+--       TutorialService le remplace : un point au sol et la direction du regard, le sol relu ici (groundY). Une erreur
+--       ou une valeur qui n'est pas un Vector3 : comme avant. Sans yield.
 --
 -- Bot joueur (L-105, BotService ; Config/Bot) : une parcelle prise par le bot reste « libre » pour les autres
 -- services et les clients (OwnerUserId = 0, GetOwner = nil : niveau de boutique le plus faible), mais n'est
@@ -461,9 +466,20 @@ local function spawnSpot(plot: Model): (Vector3, Vector3)
 	return Vector3.new(spot.X, groundY(spot, pivot.Y), spot.Z), front
 end
 
--- CFrame à donner au HumanoidRootPart pour que les pieds touchent le sol au point d'apparition.
-local function rootTarget(plot: Model, humanoid: Humanoid, root: BasePart): CFrame
+-- CFrame à donner au HumanoidRootPart pour que les pieds touchent le sol au point d'apparition. `spawner` : le joueur
+-- qui apparaît (placeOnSpawn), seul cas où GetSpawnOverride est lu (Cantin 14/12, tuto v4).
+local function rootTarget(plot: Model, humanoid: Humanoid, root: BasePart, spawner: Player?): CFrame
 	local ground, facing = spawnSpot(plot)
+	if spawner ~= nil then
+		local ok, point, look = pcall(PlotService.GetSpawnOverride, spawner)
+		if ok and typeof(point) == "Vector3" then
+			local flat = if typeof(look) == "Vector3" then Vector3.new(look.X, 0, look.Z) else Vector3.zero
+			ground = Vector3.new(point.X, groundY(point, point.Y), point.Z)
+			if flat.Magnitude > 1e-3 then
+				facing = flat.Unit
+			end
+		end
+	end
 	-- R15 : HipHeight = du bas du HumanoidRootPart au sol ; R6 : jambes de 2 studs.
 	local hip = if humanoid.RigType == Enum.HumanoidRigType.R15 then humanoid.HipHeight else 2
 	local position = ground + Vector3.new(0, hip + root.Size.Y / 2 + SPAWN_LIFT, 0)
@@ -524,14 +540,14 @@ end
 
 -- Déplace `character` sur la parcelle `plot` de `player`. Peut yield (zone chargée chez
 -- le client). Renvoie true si le personnage a été déplacé. `canMove` : voir TeleportHome.
-local function moveCharacter(player: Player, character: Model, plot: Model, canMove: (() -> boolean)?): boolean
+local function moveCharacter(player: Player, character: Model, plot: Model, canMove: (() -> boolean)?, spawning: boolean?): boolean
 	local root = character:FindFirstChild("HumanoidRootPart")
 	local humanoid = character:FindFirstChildOfClass("Humanoid") :: Humanoid?
 	if root == nil or not root:IsA("BasePart") or humanoid == nil or humanoid.Health <= 0 then
 		return false
 	end
 	local rootPart = root :: BasePart
-	local target = rootTarget(plot, humanoid, rootPart)
+	local target = rootTarget(plot, humanoid, rootPart, if spawning then player else nil)
 
 	if Workspace.StreamingEnabled then
 		pcall(function()
@@ -572,7 +588,7 @@ local function placeOnSpawn(player: Player, character: Model)
 	task.wait()
 	local plot = plotOf[player]
 	if plot ~= nil and player.Character == character then
-		moveCharacter(player, character, plot)
+		moveCharacter(player, character, plot, nil, true)
 	end
 end
 
@@ -773,6 +789,10 @@ function PlotService.PutOutside(player: Player, plot: Model): boolean
 	rootPart.AssemblyLinearVelocity = Vector3.zero
 	rootPart.AssemblyAngularVelocity = Vector3.zero
 	return true
+end
+
+function PlotService.GetSpawnOverride(_player: Player): (Vector3?, Vector3?)
+	return nil, nil
 end
 
 function PlotService.GetSpawnSpot(plot: Model): (Vector3?, Vector3?)
