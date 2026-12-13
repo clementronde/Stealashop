@@ -799,6 +799,38 @@ local function switchCatalog(data: any, log: MigrationLog)
 	end
 end
 
+-- Audit 13/12 (I3x, lot L6b) : un objet dont l'ItemId n'est plus dans aucun catalogue (ni l'actif, Items.Resolve, ni
+-- l'autre catalogue ou une zone à thème coupée, Items.OtherAssets) est invisible, ni exposable ni vendable, sans un mot.
+-- Au chargement, une ligne orange en donne la liste (10 ItemId au plus). Rien n'est retiré ni remplacé : une table de
+-- remplacement est une décision à prendre avant tout retrait d'objet.
+local function warnUnknownItems(data: any, log: MigrationLog)
+	if type(data.Items) ~= "table" then
+		return
+	end
+	local counts: { [string]: number } = {}
+	local total = 0
+	for _, entry in data.Items do
+		local id = if type(entry) == "table" then entry.Id else nil
+		if type(id) == "string" and Catalog.Resolve(id) == nil and Catalog.OtherAssets[`ITM_{id}`] ~= true then
+			counts[id] = (counts[id] or 0) + 1
+			total += 1
+		end
+	end
+	if total == 0 then
+		return
+	end
+	local ids: { string } = {}
+	for id, count in counts do
+		table.insert(ids, if count > 1 then `{id} ×{count}` else id)
+	end
+	table.sort(ids)
+	if #ids > 10 then
+		ids = { table.unpack(ids, 1, 10) }
+		table.insert(ids, "…")
+	end
+	log(`{total} objet(s) dont l'ItemId est sorti du catalogue v{Catalog.Version} (invisibles, ni exposables ni vendables ; gardés tels quels) : {table.concat(ids, ", ")}`, true)
+end
+
 -- Messages d'expulsion, lus par le joueur : en anglais (L-036).
 local MESSAGES = {
 	LoadFailed = "Your save couldn't be loaded. Please come back in a moment.",
@@ -1119,6 +1151,11 @@ local function loadProfile(player: Player)
 	end)
 	if not laidOut then
 		warn(`[DataService] {player.Name} ({key}) : passage à la boutique à étage impossible ({layoutProblem}), boutique gardée telle quelle`)
+	end
+	-- Audit 13/12 (I3x) : objets hors de tout catalogue, après les conversions (ItemId à jour) ; une ligne, rien n'est changé.
+	local listed, listProblem = pcall(warnUnknownItems :: any, profile.Data, migrationLog)
+	if not listed then
+		warn(`[DataService] {player.Name} ({key}) : relevé des objets hors catalogue impossible ({listProblem})`)
 	end
 	profile:AddUserId(player.UserId)
 
