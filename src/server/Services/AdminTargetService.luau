@@ -364,13 +364,13 @@ local function noReentryOn(): boolean
 end
 
 local function rebuildBrokenDoor(plot: Instance)
-	local windows = sibling("WindowService")
-	if not noReentryOn() or windows == nil or type(windows.GetWindowId) ~= "function" or type(windows.IsBroken) ~= "function" or type(windows.Rebuild) ~= "function" then
+	local windows: any = sibling("WindowService")
+	if not noReentryOn() or windows == nil then
 		return
 	end
 	local ok, rebuilt = pcall(function(): boolean
-		local id = windows.GetWindowId(plot)
-		return type(id) == "string" and windows.IsBroken(id) == true and windows.Rebuild(id) == true
+		local id = (windows.GetWindowId :: any)(plot)
+		return type(id) == "string" and (windows.IsBroken :: any)(id) == true and (windows.Rebuild :: any)(id) == true
 	end)
 	if ok and rebuilt then
 		log(`méga lock sur {plot.Name} : porte cassée refaite`)
