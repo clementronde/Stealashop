@@ -10,7 +10,7 @@
 --   StarterGui/UI_TutorialObjective (ScreenGui, éteint, DisplayOrder 70) :
 --       Root (plein écran, transparent) > ObjectiveLabel, CheckIcon, EdgeArrow, ProgressBar > Fill
 --   StarterGui/UI_TutorialGesture (ScreenGui, éteint, DisplayOrder 72, laisse passer les clics) :
---       Root (plein écran) > Hand, Cursor, HoldRing, Steps
+--       Root (plein écran) > Hand, HandClick (facultatif), Cursor, HoldRing, Steps
 --   ReplicatedStorage/Assets/UI :
 --       BB_TutorialTarget : CornerTL, CornerTR, CornerBL, CornerBR (les quatre coins dorés)
 --       BB_TutorialLock   : LockIcon, TimerLabel
@@ -25,7 +25,7 @@
 -- blanc + contour #05091A (UIStroke ScaledSize 0,09, jointure arrondie), or #FFD91C, barres à coins droits (fond bleu nuit,
 -- remplissage vert lime plus clair en haut), carte du billboard en dégradé bleu nuit, chevrons en voxels or à contour #040435.
 -- Les images viennent de IMAGES (ID des Decals publiés au nom du groupe, 0 = pas publié : l'élément reste gris).
--- Le choix de la main (HAND) est à faire par Clément sur la planche ; le script pose celle de HAND.
+-- v3 : UNE seule main partout (la main classique du curseur de lien, UI_Tuto_HandCursor) : Hand (tactile) et Cursor (PC) portent la même image ; HandClick (facultatif) porte la version clic. HAND = "HandGlove" remet le gant, gardé en réserve.
 -- Aucun Highlight, aucune forme Neon, aucun Script laissé.
 --
 -- DRY_RUN = true : travaille sur des COPIES dans ServerStorage/_TMP_TUT002 (détruit à la fin) et dit ce qu'il ferait ;
@@ -38,15 +38,16 @@ local STYLE = false
 local DATE = "2026-12-13"
 
 -- ID des Decals publiés (StealAShop-Art/Icons/Tuto_2026-12-13, ligne à ajouter à publier_icones_manquantes.ps1).
-local HAND = "HandGlove" -- "HandGlove" (gant de voleur, proposition) ou "HandBlock" (blocs d'avatar) : choix de Clément
+local HAND = "HandCursor" -- main classique du curseur de lien (v3) ; "HandGlove" = gant de voleur, gardé en réserve (dossier _reserve)
 local TIPS = { -- bout du doigt dans l'image carrée : le code pose Hand.Position sur le point visé, AnchorPoint = ce point
+	HandCursor = Vector2.new(0.438, 0.285),
+	HandCursorClick = Vector2.new(0.433, 0.333),
 	HandGlove = Vector2.new(0.272, 0.229),
-	HandBlock = Vector2.new(0.287, 0.137),
 }
 local IMAGES = {
-	HandGlove = 0,
-	HandBlock = 0,
-	Cursor = 0,
+	HandCursor = 0, -- UI_Tuto_HandCursor.png (repos : tactile ET PC)
+	HandCursorClick = 0, -- UI_Tuto_HandCursorClick.png (clic : légèrement enfoncée, petits traits d'impact)
+	HandGlove = 0, -- réserve
 	Steps = 0,
 	EdgeArrow = 0,
 	Check = 0,
@@ -391,10 +392,14 @@ local ok, err = pcall(function()
 		return item
 	end
 	-- Main : l'image est carrée ; AnchorPoint = le bout du doigt, donc Hand.Position = le point visé (46 x 54 px visibles, 70 px d'image).
-	local hand = gestureItem("Hand", HAND, UDim2.fromScale(0.18, 0.18), 1)
+	local hand = gestureItem("Hand", HAND, UDim2.fromScale(0.215, 0.215), 1) -- 84 px d'image sur 390 px de haut (la main visible fait environ 54 px) ; le code réduit sur PC
 	set(hand, "AnchorPoint", TIPS[HAND])
-	local cursor = gestureItem("Cursor", "Cursor", UDim2.fromScale(0.17, 0.17), 1)
-	set(cursor, "AnchorPoint", Vector2.new(62 / 256, 28 / 256)) -- le bout de la flèche est le point visé
+	-- Version clic (facultative) : même place, même taille ; le code bascule Hand <-> HandClick au contact, avec son anneau.
+	local handClick = gestureItem("HandClick", "HandCursorClick", UDim2.fromScale(0.215, 0.215), 1)
+	set(handClick, "AnchorPoint", TIPS.HandCursorClick)
+	-- PC : la MEME main (plus de flèche) ; le nom Cursor reste, le code lit Cursor au lieu de Hand quand la souris est le dernier appareil.
+	local cursor = gestureItem("Cursor", HAND, UDim2.fromScale(0.215, 0.215), 1)
+	set(cursor, "AnchorPoint", TIPS[HAND]) -- le bout du doigt est le point visé
 	-- Anneau de maintien : 54 px de large visibles ; il se pose SUR la caisse, à son point d'interaction (jamais dessous).
 	local ring = gestureItem("HoldRing", "RingTrack", UDim2.fromScale(0.16, 0.16), 1)
 	local ringFill = ensure(ring, "ImageLabel", "Fill") -- l'anneau doré ; la progression passe par son UIGradient (code), départ à midi, sens horaire
