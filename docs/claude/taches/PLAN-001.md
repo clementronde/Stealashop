@@ -61,7 +61,7 @@
 ## 5. Jeu (code, Cantin)
 
 - [ ] E1. **Quick Lock devient Long Lock** : le verrou dure **2 fois plus longtemps** (aujourd'hui `DelayFactor = 0.5` dans `Config/Monetization`, carte FastOpen) ; nom, texte et icône à changer.
-- [ ] E2. **Plus aucun temps de recharge du verrou** : il reste 30 s (`LOCK_GAP`, L-786) ; Clément veut 0.
+- [ ] E2. **Plus aucun temps de recharge du verrou** : il reste 30 s (`LOCK_GAP`, L-786) ; Clément confirme 0 (13/12) : le verrou reste **manuel** (le joueur doit appuyer à chaque fois), donc un joueur AFK perd sa protection.
 - [ ] E3. **Ouverture d'un colis (v5) beaucoup trop rapide**, on ne comprend rien : revenir à un rythme lisible (VFX-011 : nous ; minutage dans le code : Cantin).
 - [ ] E4. **Tous les événements** (Money Rain, Disco, Meteor, Speed) avec leur décor (EVT-002).
 - [ ] E5. **Allumer en PROD** ce qui est validé : décider avec Cantin d'une séance de test groupée (les 526 tests et les 96 interrupteurs DEV seulement).
@@ -76,7 +76,7 @@
 
 1. **RÉPONDU (13/12) : « Fusionner »** ; et « Events doivent pouvoir être mis sur tous les serveurs », « Je veux voir les thèmes » (aperçus EVT-002 lancés). ABUSE / EVENTS / THEMES : fusionner en un seul onglet (une ligne par boost avec multiplicateur et durée, le thème visuel lancé avec le boost : Luck → Cloverfall, Cash → Money Rain, Speed → Speed…), garder EVENTS pour les seuls événements de la carte (fourgon, nuit, Fortune), et retirer les préréglages WEEKEND / CLOVERFALL / SPEED HOUR ?
 2. **RÉPONDU (13/12) : 30 R$.** Lock 10 min dans la base : 30 ou 50 R$ ?
-3. Verrou sans aucun trou (E2) : un joueur resté dans sa base pourra reverrouiller sans arrêt ; on garde 0 quand même ?
+3. **RÉPONDU (13/12) : « Oui, mais ça veut dire qu'il doit pas être AFK pour pouvoir tout le temps reset » : 0 délai, le verrou reste manuel.** Verrou sans aucun trou (E2) : un joueur resté dans sa base pourra reverrouiller sans arrêt ; on garde 0 quand même ?
 
 ## Journal
 
