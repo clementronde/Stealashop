@@ -25,6 +25,10 @@
 -- blanc + contour #05091A (UIStroke ScaledSize 0,09, jointure arrondie), or #FFD91C, barres à coins droits (fond bleu nuit,
 -- remplissage vert lime plus clair en haut), carte du billboard en dégradé bleu nuit, chevrons en voxels or à contour #040435.
 -- Les images viennent de IMAGES (ID des Decals publiés au nom du groupe, 0 = pas publié : l'élément reste gris).
+-- v4 (13/12, critique ChatGPT v3 appliquée) : main SANS pouce (bord gauche droit), coins plus simples (bouts carrés, contour continu),
+-- cadenas à ombrage simple (40 x 44 px, secondes 22 px), anneau 68 px (piste 9, remplissage 6), carte du billboard 170 x 62 px,
+-- enseigne plus étroite (≈ 85 % de la porte), PLUS DE SEMELLES : l'image de Steps devient trois chevrons (même langage que
+-- FX_Tutorial_Chevrons ; le nom Steps ne change pas), chevrons 2,6 x 1,2 stud espacés de 1,8. Textes : voir SITUATIONS plus bas.
 -- v3 : UNE seule main partout (la main classique du curseur de lien, UI_Tuto_HandCursor) : Hand (tactile) et Cursor (PC) portent la même image ; HandClick (facultatif) porte la version clic. HAND = "HandGlove" remet le gant, gardé en réserve.
 -- Aucun Highlight, aucune forme Neon, aucun Script laissé.
 --
@@ -37,6 +41,17 @@ local DRY_RUN = true
 local STYLE = false
 local DATE = "2026-12-13"
 
+-- Les situations du tuto et leurs consignes (anglais, majuscules, 6 mots au plus) : PROPOSITIONS, le code choisit.
+-- Ce tableau n'est qu'une liste (le script ne pose aucun texte de situation ; ObjectiveLabel reçoit « OBJECTIVE » en repli gris).
+local SITUATIONS = {
+	A = "KEEP HITTING THE GLASS", -- vitre : 4 coins dorés + main au clic
+	B = "HOLD TO OPEN THE BOX", -- caisse : coins + anneau de maintien SUR la caisse, la main disparaît à l'appui
+	C = "WAIT FOR IT TO UNLOCK", -- antivol, phase PASSIVE, objet posé SUR LE SOL : ni main ni coins ; secondes seules si le badge d'antivol du jeu se voit déjà, sinon BB_TutorialLock (cadenas + secondes)
+	D1 = "STEP ON THE GREEN PAD", -- plaque d'encaissement : coins sur son périmètre + chevrons posés jusqu'au bord de la plaque
+	D2 = "COLLECT MORE CASH", -- après l'encaissement : BB_TutorialGoal 170 x 62 px, 24 à 28 px au-dessus de la plaque
+	E = "GO TO YOUR SHOP", -- boutique : BB_YourShop + 3 chevrons de joueur vers la porte
+}
+
 -- ID des Decals publiés (StealAShop-Art/Icons/Tuto_2026-12-13, ligne à ajouter à publier_icones_manquantes.ps1).
 local HAND = "HandCursor" -- main classique du curseur de lien (v3) ; "HandGlove" = gant de voleur, gardé en réserve (dossier _reserve)
 local TIPS = { -- bout du doigt dans l'image carrée : le code pose Hand.Position sur le point visé, AnchorPoint = ce point
@@ -48,9 +63,9 @@ local IMAGES = {
 	HandCursor = 0, -- UI_Tuto_HandCursor.png (repos : tactile ET PC)
 	HandCursorClick = 0, -- UI_Tuto_HandCursorClick.png (clic : légèrement enfoncée, petits traits d'impact)
 	HandGlove = 0, -- réserve
-	Steps = 0,
+	Steps = 0, -- UI_Icon_Tuto_Steps.png : v4 = trois chevrons (plus de semelles), repli écran de FX_Tutorial_Chevrons
 	EdgeArrow = 0,
-	Check = 0,
+	Check = 0, -- PNG en _reserve : la coche n'est montrée dans aucune vue v4 ; CheckIcon reste gris tant qu'elle n'est pas décidée
 	LockClosed = 0,
 	LockOpen = 0,
 	RingTrack = 0,
@@ -391,23 +406,24 @@ local ok, err = pcall(function()
 		paintImage(item, key)
 		return item
 	end
-	-- Main : l'image est carrée ; AnchorPoint = le bout du doigt, donc Hand.Position = le point visé (46 x 54 px visibles, 70 px d'image).
-	local hand = gestureItem("Hand", HAND, UDim2.fromScale(0.215, 0.215), 1) -- 84 px d'image sur 390 px de haut (la main visible fait environ 54 px) ; le code réduit sur PC
+	-- Main : l'image est carrée ; AnchorPoint = le bout du doigt, donc Hand.Position = le point visé (≈ 57 px visibles, 88 px d'image).
+	local hand = gestureItem("Hand", HAND, UDim2.fromScale(0.226, 0.226), 1) -- 88 px d'image sur 390 px de haut (la main visible fait environ 57 px, sans pouce) ; sur PC 132 px (le code règle)
 	set(hand, "AnchorPoint", TIPS[HAND])
 	-- Version clic (facultative) : même place, même taille ; le code bascule Hand <-> HandClick au contact, avec son anneau.
-	local handClick = gestureItem("HandClick", "HandCursorClick", UDim2.fromScale(0.215, 0.215), 1)
+	local handClick = gestureItem("HandClick", "HandCursorClick", UDim2.fromScale(0.226, 0.226), 1)
 	set(handClick, "AnchorPoint", TIPS.HandCursorClick)
 	-- PC : la MEME main (plus de flèche) ; le nom Cursor reste, le code lit Cursor au lieu de Hand quand la souris est le dernier appareil.
-	local cursor = gestureItem("Cursor", HAND, UDim2.fromScale(0.215, 0.215), 1)
+	local cursor = gestureItem("Cursor", HAND, UDim2.fromScale(0.226, 0.226), 1)
 	set(cursor, "AnchorPoint", TIPS[HAND]) -- le bout du doigt est le point visé
-	-- Anneau de maintien : 54 px de large visibles ; il se pose SUR la caisse, à son point d'interaction (jamais dessous).
-	local ring = gestureItem("HoldRing", "RingTrack", UDim2.fromScale(0.16, 0.16), 1)
+	-- Anneau de maintien : 68 px (104 sur PC), piste 9 px, remplissage 6 px ; SUR la caisse, à son point d'interaction (jamais dessous).
+	-- La main disparaît dès que l'appui commence (80 ms) ; pas d'anneau à moitié plein avant l'appui ; retour à zéro en 120 ms si on relâche.
+	local ring = gestureItem("HoldRing", "RingTrack", UDim2.fromScale(0.174, 0.174), 1)
 	local ringFill = ensure(ring, "ImageLabel", "Fill") -- l'anneau doré ; la progression passe par son UIGradient (code), départ à midi, sens horaire
 	set(ringFill, "Size", UDim2.fromScale(1, 1))
 	set(ringFill, "BackgroundTransparency", 1)
 	set(ringFill, "BorderSizePixel", 0)
 	set(ringFill, "Image", if STYLE then imageOf("RingFill") else "")
-	gestureItem("Steps", "Steps", UDim2.fromScale(0.14, 0.14), 1) -- deux semelles carrées, posées juste avant le bord de la plaque
+	gestureItem("Steps", "Steps", UDim2.fromScale(0.14, 0.14), 1) -- v4 : trois chevrons empilés, pointe vers le haut (repli écran ; en jeu, poser FX_Tutorial_Chevrons au sol jusqu'au bord de la plaque)
 
 	-- 3. BB_TutorialTarget : les quatre coins dorés (pièces d'or épaisses) ---------------------------------------------------------------
 	local target = billboard(uiRoot, "BB_TutorialTarget", UDim2.fromScale(6, 4), Vector3.zero)
@@ -423,13 +439,13 @@ local ok, err = pcall(function()
 		local corner = ensure(target, "ImageLabel", c[1])
 		set(corner, "AnchorPoint", c[2])
 		set(corner, "Position", UDim2.fromScale(c[2].X, c[2].Y))
-		set(corner, "Size", UDim2.fromScale(0.3, 0.3)) -- carré grâce à l'aspect 1, collé à son coin ; le code règle l'écart (5 à 8 px)
+		set(corner, "Size", UDim2.fromScale(0.3, 0.3)) -- carré grâce à l'aspect 1, collé à son coin ; le code règle l'écart (5 à 8 px) et la taille : 28 à 32 px (44 à 50 PC), 24 px au moins sur la plaque
 		set(corner, "Rotation", 0)
 		aspect(corner, 1)
 		paintImage(corner, c[1])
 	end
 
-	-- 4. BB_TutorialLock : cadenas et secondes restantes (un seul groupe compact ; pas d'ellipse au sol, pas de barre) ------
+	-- 4. BB_TutorialLock : cadenas 40 x 44 px (64 x 70 PC) + secondes 22 px (34 PC), écart 3 px (5) ; secondes-objet 12 px (20) ; consigne-cadenas 16 px (26) ------
 	local lock = billboard(uiRoot, "BB_TutorialLock", UDim2.fromScale(2.4, 3.2), Vector3.new(0, 2.6, 0))
 	table.insert(built, lock)
 	local lockIcon = ensure(lock, "ImageLabel", "LockIcon")
@@ -444,7 +460,7 @@ local ok, err = pcall(function()
 	textStyle(timer, GOLD, 11, 48)
 
 	-- 5. BB_TutorialGoal : la carte vers la ventouse (comme une carte de la Trail Shop) ------------------------------------
-	local goal = billboard(uiRoot, "BB_TutorialGoal", UDim2.fromScale(9, 3.2), Vector3.new(0, 3.4, 0)) -- 12 à 18 px au-dessus de la plaque
+	local goal = billboard(uiRoot, "BB_TutorialGoal", UDim2.fromScale(9, 3.28), Vector3.new(0, 3.4, 0)) -- carte 170 x 62 px (280 x 102 PC), 24 à 28 px au-dessus de la plaque (40 à 44 PC)
 	table.insert(built, goal)
 	local card = ensure(goal, "Frame", "Card")
 	set(card, "Size", UDim2.fromScale(1, 1))
@@ -501,25 +517,25 @@ local ok, err = pcall(function()
 		paintImage(toolIcon, "PlungerRender")
 	end
 	local nextLabel = ensure(goal, "TextLabel", "NextLabel")
-	set(nextLabel, "Position", UDim2.fromScale(0.27, 0.07))
-	set(nextLabel, "Size", UDim2.fromScale(0.7, 0.22))
+	set(nextLabel, "Position", UDim2.fromScale(0.32, 0.1))
+	set(nextLabel, "Size", UDim2.fromScale(0.66, 0.22))
 	set(nextLabel, "ZIndex", 3)
 	textBase(nextLabel, "NEXT • PLUNGER")
 	set(nextLabel, "TextXAlignment", Enum.TextXAlignment.Left)
 	textStyle(nextLabel, GOLD, 11, 36)
 	local amount = ensure(goal, "TextLabel", "AmountLabel")
-	set(amount, "Position", UDim2.fromScale(0.27, 0.3))
-	set(amount, "Size", UDim2.fromScale(0.7, 0.36))
+	set(amount, "Position", UDim2.fromScale(0.32, 0.34))
+	set(amount, "Size", UDim2.fromScale(0.66, 0.36))
 	set(amount, "ZIndex", 3)
 	set(amount, "RichText", true)
 	textBase(amount, "$X / $Y") -- le code écrit « <font color=\"#A3FF38\">$65</font> / $110 » (prix lu dans Config/Tools)
 	set(amount, "TextXAlignment", Enum.TextXAlignment.Left)
 	textStyle(amount, WHITE, 11, 48)
-	local goalBar = buildBar(goal, Vector2.new(0, 0), UDim2.fromScale(0.27, 0.72), UDim2.fromScale(0.69, 0.17), nil, nil)
+	local goalBar = buildBar(goal, Vector2.new(0, 0), UDim2.fromScale(0.32, 0.74), UDim2.fromScale(0.635, 0.16), nil, nil)
 	set(goalBar, "ZIndex", 3)
 
 	-- 6. BB_YourShop : l'enseigne locale, sur une plaque (le support) --------------------------------------------------
-	local yourShop = billboard(uiRoot, "BB_YourShop", UDim2.fromScale(12, 2.2), Vector3.new(0, 3, 0)) -- le code règle la largeur : porte + 10 %
+	local yourShop = billboard(uiRoot, "BB_YourShop", UDim2.fromScale(9.4, 1.5), Vector3.new(0, 3, 0)) -- v4 : plus étroite, ≈ 85 % de la largeur de la porte (225 px sur une porte de ≈ 265 px) ; le code règle la largeur
 	table.insert(built, yourShop)
 	local plate = ensure(yourShop, "Frame", "Plate")
 	set(plate, "Size", UDim2.fromScale(1, 1))
@@ -564,11 +580,12 @@ local ok, err = pcall(function()
 	end
 
 	-- 7. FX_Tutorial_Chevrons : trois chevrons larges et plats, pointe vers -Z (reconstruit à chaque passage) ----------
-	-- Dimensions de la critique du 13/12 : 3,2 x 1,4 stud, bande de 0,5, épaisseur 0,06, à 0,03 du sol, centres espacés de 1,9.
+	-- v4 : ce sont LES chevrons de la boutique (E) ET ceux du bord de la plaque (D1, via model:ScaleTo(0,7) ≈ 1,8 stud de large pour une plaque de 4,6).
+	-- Dimensions v4 (maquette) : 2,6 x 1,2 stud, bande de 0,45, épaisseur 0,06, à 0,03 du sol, centres espacés de 1,8.
 	-- La forme est calculée (pas de dessin ASCII) : voxel de 0,12 stud, bordure #040435 d'un voxel (0,12), bord avant clair.
 	local PX = 0.12
-	local WIDTH, DEPTH, BAND = 3.2, 1.4, 0.52 -- BAND : épaisseur verticale de la bande (0,5 perpendiculaire environ)
-	local SPACING = 1.9
+	local WIDTH, DEPTH, BAND = 2.6, 1.2, 0.45 -- BAND : épaisseur verticale de la bande (0,5 perpendiculaire environ)
+	local SPACING = 1.8
 	local FACE_H, EDGE_H, LIFT = 0.06, 0.04, 0.03
 	local cols, rows = math.ceil(WIDTH / PX), math.ceil(DEPTH / PX)
 	local slope = (DEPTH - BAND) / (WIDTH / 2)
@@ -702,6 +719,9 @@ assert(#problems == 0, "tut002_guidage : " .. table.concat(problems, " ; "))
 
 local report = `tut002_guidage ({DRY_RUN and "DRY_RUN, rien n'est écrit" or "ÉCRIT"}, STYLE={tostring(STYLE)}) : {#changes} changements`
 print(report)
+for _, key in { "A", "B", "C", "D1", "D2", "E" } do
+	print(`  {key} : {SITUATIONS[key]}`)
+end
 for _, line in changes do
 	print("  " .. line)
 end
