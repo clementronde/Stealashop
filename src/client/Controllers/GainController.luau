@@ -286,6 +286,18 @@ function GainController._gainSoundOff(): boolean
 	return ok and on == true
 end
 
+-- L-816 (Clément, 12/12 ; Features.CollectCashFlyOff / CollectCashFlyOffDev, lu à chaque encaissement) : à l'encaissement
+-- d'une plaque de sa boutique, le gros « +$X » (BB_Gain, cashGain) qui s'accumule au milieu de l'écran n'est plus créé.
+-- Compteur, sursaut, billets et son de la plaque, et le « +$X » au-dessus du compteur de l'encaissement automatique
+-- restent. Coupé : comme avant. Champ du module (fichier à la limite des 200 locales).
+function GainController._collectCashFlyOff(): boolean
+	if LiveFeatures == nil then
+		return false
+	end
+	local ok, on = pcall(LiveFeatures.On, "CollectCashFlyOff")
+	return ok and on == true
+end
+
 -- a178 : « ×12 » → « ˣ¹² » (chiffres et × en exposant Unicode ; « . » → « · » ; tout autre caractère gardé).
 local SUPERSCRIPT: { [string]: string } = {
 	["×"] = "ˣ", ["0"] = "⁰", ["1"] = "¹", ["2"] = "²", ["3"] = "³", ["4"] = "⁴",
@@ -1215,12 +1227,15 @@ end
 
 -- « +$X » d'un revenu de la base. Cantin (10/12, Features.AutoCollectPopHud) : un encaissement automatique (`auto`) le
 -- montre juste au-dessus du nombre Cash du HUD plutôt qu'au-dessus du joueur ; sans UI_HUD ou CounterPop : comme avant.
-local function cashGain(total: number, auto: boolean?)
+local function cashGain(total: number, auto: boolean?, fromPad: boolean?)
 	if auto then
 		local refs = hudRefs()
 		if refs and showCounterPop(refs, total, true) then
 			return
 		end
+	end
+	if fromPad and GainController._collectCashFlyOff() then
+		return -- L-816 : plus de gros « +$X » à l'encaissement d'une plaque
 	end
 	showGain(CASH, total)
 end
@@ -1949,7 +1964,7 @@ end
 -- d'une des plaques `notes` (ou au bout de LandTimeout s) ; le son au contact (a422), ou à cette arrivée sans
 -- SoundOnContact.
 local function padJuice(total: number, releases: { () -> () }, notes: { PadNote }, auto: boolean?)
-	cashGain(total, auto)
+	cashGain(total, auto, true)
 	if CONTACT_SOUND then
 		-- Plaque restée muette au contact (écran des gains hors ligne fermé entre le remote et la hausse) : son tout de suite.
 		local sounded = false
@@ -2330,7 +2345,7 @@ function classic(total: number, releases: { () -> () }, fromPad: boolean, auto: 
 		if fromPad and feel and not screenOpen(offline) then
 			local ok, held = pcall(feel.Hold, total, releases)
 			if ok and held == true then
-				cashGain(total, auto)
+				cashGain(total, auto, true)
 				return
 			end
 		end
@@ -2342,14 +2357,14 @@ function classic(total: number, releases: { () -> () }, fromPad: boolean, auto: 
 			Motion.PlaySound(FLY.Sound) -- L-117 point 4 : Cash_Collect à chaque ramassage, même sans case
 		end
 		if fromPad or screenOpen(offline) or screenOpen(rewards) then
-			cashGain(total, auto)
+			cashGain(total, auto, fromPad)
 		end
 		return
 	end
 	if screenOpen(offline) then
 		fly(total, releases, false) -- gains hors ligne réclamés : du centre de l'écran
 	elseif fromPad then
-		cashGain(total, auto)
+		cashGain(total, auto, true)
 		fly(total, releases, true)
 	elseif screenOpen(rewards) then
 		fly(total, releases, false)
