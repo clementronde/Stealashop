@@ -559,9 +559,68 @@ local Tutorial = {
 		IdleRevalidate = 8,
 		AidNear = 12, -- V0 proposé, absent du document
 		AidCloser = 2, -- V0 proposé
-		-- Décision 13 (section 11 V2) : le cadenas ouvert (LockOpenIcon de BB_TutorialLock) reste LockOpenTime s après la fin de
-		-- l'antivol. V0 proposé.
-		LockOpenTime = 0.8,
+		-- L-883 (guidage v4 validé par Clément, DEV v2368) : à la fin de l'antivol, le cadenas fermé passe à l'image LockOpen
+		-- (l'anse monte et se décale) en LockOpenTurn s, puis le vert tient LockOpenHold s et le cadenas part. Image LockOpen :
+		-- ID d'image donné par Clément dans la liaison (le cadenas fermé est son LockIcon).
+		LockOpenTurn = 0.18,
+		LockOpenHold = 0.35,
+		LockOpenImage = "rbxassetid://130618930545293",
+		-- L-883 (1) : la main (Hand au tactile, Cursor à la souris, même image ; bout du doigt à AnchorPoint) tape : repos TapRest s,
+		-- descente de TapDepthTouch px (TapDepthMouse sur PC) à l'échelle TapScale en TapDown s, contact TapContact s (HandClick
+		-- s'il est livré), retour TapBack s : une boucle de 0,75 s. Sur la caisse, la main s'efface en HoldHandFade s dès l'appui,
+		-- HoldRing suit le maintien (départ à midi, sens horaire) et revient à zéro en RingReset s si on relâche.
+		TapRest = 0.40,
+		TapDown = 0.09,
+		TapContact = 0.14,
+		TapBack = 0.12,
+		TapDepthTouch = 5,
+		TapDepthMouse = 8,
+		TapScale = 0.94,
+		HoldHandFade = 0.08,
+		RingReset = 0.12,
+		-- L-883 (5) : changement de consigne : l'ancienne s'efface en TextOut s, puis la nouvelle apparaît en TextIn s (100 à
+		-- 150 ms en tout), jamais les deux ensemble.
+		TextOut = 0.06,
+		TextIn = 0.06,
+		-- L-893, déroulé v5.1 validé par Clément (TUT-002, « Couches à couper / à allumer », mesures sur 844 × 390, en parts de
+		-- la hauteur de l'écran) : aux consignes de déplacement, la flèche rouge (EdgeArrow) au centre du bord haut de la cible
+		-- à l'écran, pointe vers le bas, son centre ArrowLift au-dessus du bord (flèche de 44 px : 0,11) ; bord haut sous la
+		-- consigne (plus haut qu'ArrowTop, 92 px) : dans le rectangle, centre ArrowInside sous le bord (10 px + la demi-flèche).
+		-- À ArrowArrive studs au plus de la cible : ni flèche ni ligne. ArrowRedImage : l'ID d'image de UI_Tuto_ArrowRed (pointe
+		-- vers le haut) quand Clément l'aura publiée ; vide : l'image d'EdgeArrow posée par Clément (pointe vers la droite).
+		ArrowLift = 0.065,
+		ArrowTop = 0.236,
+		ArrowInside = 0.08,
+		ArrowArrive = 6,
+		ArrowRedImage = "",
+		-- Ligne au sol (v5.1, c) : l'image de FX_Tutorial_Arrow (le chevron jaune B, pointe vers le haut), en UI au-dessus du
+		-- voile, du pied du joueur à la cible : une marque toutes les PathStep (46 px), PathCount au plus, la dernière à
+		-- PathEndGap (8 px) de la cible ; largeur PathNear (40 px) près du joueur, PathFar (27 px) près de la cible ; hauteur
+		-- PathFlat × largeur (aplatie dans le plan du sol).
+		PathStep = 0.118,
+		PathCount = 5,
+		PathEndGap = 0.0205,
+		PathNear = 0.1026,
+		PathFar = 0.0692,
+		PathFlat = 0.6,
+		-- L-883 (4), E : à ShopNear studs au plus du seuil de sa porte, la consigne s'efface (« près ») ; l'enseigne BB_YourShop et
+		-- les chevrons restent. V0 (polish de ChatGPT, « environ 8 studs »).
+		ShopNear = 8,
+		-- L-893 (Clément 13/12 au soir, décision de Cantin du 14/12 : « mets le voile sombre de Clément ») : sans
+		-- Features.TutorialV4Marks, le cadre de UI_TutorialFocus (voile sur tout l'écran, rectangle sobre qui ne respire pas)
+		-- se pose sur la cible du monde de V2.World, et en plus sur celles-ci (règle de V2.World ; Name : la pièce de ce nom
+		-- près du point visé) : la vitrine des étapes 1 et 2, le comptoir de la boutique d'armes à l'étape 7.
+		World = {
+			Step1 = { Name = "Window", KeepNear = true },
+			Step2 = { Name = "Window", KeepNear = true },
+			Step7 = { Tag = "WeaponShop" },
+			-- v5.1 : la brèche (06), un autre magasin (FindOpenStore), la vitrine de la fin (29), la porte de sa boutique (13 ; dans
+			-- la boutique, le point de pose, 17) : la vitre près du point visé, sinon une boîte autour du point.
+			SneakIn = { Name = "Window", KeepNear = true },
+			FindOpenStore = { Name = "Window", KeepNear = true },
+			StealAnother = { Name = "Window", KeepNear = true },
+			PlaceFloorItem = { Name = "Window", KeepNear = true },
+		} :: { [string]: { Tag: string?, Name: string?, KeepNear: boolean? } },
 		-- Décision 5 (section 10 V2, ITEM SECURED) : la vignette de l'objet vole jusqu'à sa case (barre ou sac) en FlyTime s.
 		FlyTime = 0.6, -- V0 proposé
 		-- Décision 11 (section 09 V2, GET OUT OF THE LIGHT) : point hors du faisceau cherché sur des cercles autour du joueur
@@ -633,7 +692,7 @@ local Tutorial = {
 			OpenInventory = "OPEN YOUR INVENTORY",
 			PlaceFloor = "PLACE IT ON THE FLOOR",
 			TryRing = "TRY THE GOLD RING",
-			Unlocking = "UNLOCKING...",
+			Unlocking = "WAIT FOR IT TO UNLOCK", -- L-883 (2) : phase passive, ni main ni coins
 			DisplayItem = "DISPLAY YOUR ITEM",
 			StepOnPad = "STEP ON THE GREEN PAD",
 			StepOnTreadmill = "STEP ON THE TREADMILL",

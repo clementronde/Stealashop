@@ -69,15 +69,20 @@
 -- Tuto v4 (Cantin 14/12 ; Features.TutorialV4, TutorialV4Dev dans le jeu DEV, relu à chaque image ; Shared/TutorialV4).
 -- Éteint : tout ce qui précède, inchangé. Allumé : la consigne est écrite par TutorialV4Controller (UI_TutorialObjective) ;
 -- ici, la bulle reste cachée (ni texte, ni Skip, ni « Done! »), pas de cadre ni de voile sur une cible du monde (V2) ni de
--- contour FX_Tutorial_Highlight (les coins de BB_TutorialTarget les remplacent) ; la flèche au sol reste (FX_Tutorial_Chevrons
--- de Clément s'il est livré, sinon FX_Tutorial_Arrow ou la flèche V0) ; Focus encadre aussi l'élément d'écran choisi par le
+-- contour FX_Tutorial_Highlight ; L-893 : ni flèche au sol (FX_Tutorial_Chevrons, FX_Tutorial_Arrow, flèche V0) ni repère
+-- FX_Tutorial_Marker (la seule flèche est EdgeArrow de TutorialV4Controller) ; Focus encadre aussi l'élément d'écran choisi par le
 -- v4 (SetGuiTarget : case de la barre, sac), sans voile (le voile reste pour la carte d'une boutique ouverte) ; son de
 -- l'étape passée : UI_Tuto_Check s'il est livré, sinon UI_Success comme avant.
+-- L-893 (Features.TutorialV4Marks éteint, le DEV d'aujourd'hui) : avec le tuto v4, pas non plus de flèche Pointer du Focus.
+-- L-893, décision de Cantin du 14/12 (« mets le voile sombre de Clément ») : dans ce cas, Focus d'UI_TutorialFocus encadre
+-- à chaque étape la cible (bouton, case de la barre, ou cible du monde de V2.World et Tutorial.V4.World), avec son voile
+-- sur tout l'écran et sans respiration ; un seul Focus, donc un seul voile.
 --
 -- API (client) :
 --   TutorialController.GetState() -> { Step, Hint, Text, Target, Shown, Fallback, Arrow, Have, Need, Tasks, Focus,
 --       V2, World, Done, V4, WorldObject }
 --   TutorialController.SetGuiTarget(object?)   tuto v4 : élément d'écran à encadrer (nil : aucun), posé par TutorialV4Controller
+--   TutorialController.SetFrameAllowed(allowed)   L-893 : voile et cadre sur la cible du monde permis (tuto v4)
 --   TutorialController.SetTargetOverride(point?)   tuto v4, tranche 2 : sous la lampe (indice GuardLight, sans cible du
 --       serveur), le point hors lumière trouvé par TutorialV4Controller ; la flèche y va (nil : pas de flèche, comme avant)
 -- Tuto v4, tranche 2 (mesure ShopOpened, section 15 V2) : à l'étape 7, l'ouverture de UI_WeaponShop (Enabled passé à vrai)
@@ -136,6 +141,17 @@ end
 local function v4On(): boolean
 	return Features.TutorialV4 == true or (Features.TutorialV4Dev == true and isDev)
 end
+-- L-893 (Clément 13/12 au soir : « une seule flèche ») : avec le tuto v4, les marques en plus de la flèche de bord de
+-- TutorialV4Controller (ici : flèche Pointer du Focus ; à la place du voile et du cadre sobre sur la cible du monde) seulement
+-- avec Features.TutorialV4Marks (TutorialV4MarksDev dans le jeu DEV), relu à chaque appel. Éteint : aucune.
+local function v4Plain(): boolean
+	return v4On() and not (Features.TutorialV4Marks == true or (Features.TutorialV4MarksDev == true and isDev))
+end
+-- Cadre de Focus sur la cible du monde : L-603 (TutorialV2) sans le tuto v4 ; L-893 : le tuto v4 sans marques (voile sombre,
+-- cible éclairée dans un rectangle sobre, Clément et Cantin le 14/12) ; le v4 avec marques : non (coins dorés à la place).
+local function worldFocusOn(): boolean
+	return (v2On() and not v4On()) or v4Plain()
+end
 
 -- Écran de Clément et ses éléments (contrat 2.2). SkipButton : nom proposé, pas encore au contrat.
 local SCREEN_NAME = "UI_Tutorial"
@@ -173,7 +189,6 @@ local FALLBACK_NAME = "TutorialV0" -- écran de repli, fait par le code tant que
 local SKIP_TEXT = "Skip" -- texte du bouton Passer du repli (anglais, L-036)
 local EQUIP_HINT_RADIUS = 20 -- studs : EquipFists près de la vitrine sans outil en main
 local ARRIVE_RADIUS = 6 -- studs : la flèche se cache près de la cible
-local CHEVRONS_AHEAD = 5 -- V0, tuto v4 : studs entre les pieds du joueur et les chevrons de Clément (vers la cible)
 local REFRESH_INTERVAL = 0.2 -- s entre deux mises à jour de la bulle
 local ARROW_COLOR = Color3.fromRGB(255, 197, 46) -- or de la planche 10.6 (#FFC52E)
 local MARKER_HEIGHT = 3.5 -- studs au-dessus de la cible (repère V0)
@@ -185,6 +200,7 @@ local FOCUS_FRAME = "Focus"
 local FOCUS_POINTER = "Pointer"
 local FOCUS_VEIL = "Veil" -- vague 75 : UIStroke de Focus qui assombrissait le reste de l'écran (L-242 point 5)
 local V2 = Tutorial.V2 -- L-603
+local V4 = Tutorial.V4 -- L-893 : cibles du monde du tuto v4 sans marques (V4.World)
 local STEP_BOT_ESCAPE = 14 -- L-603 : l'étape 14 se joue entre 12 et 13 (rang 12,5, comme TutorialService)
 
 type View = {
@@ -203,7 +219,6 @@ type Arrow = {
 	beam: Beam,
 	marker: PVInstance,
 	markerV0: boolean,
-	chevrons: PVInstance?, -- tuto v4 : FX_Tutorial_Chevrons de Clément (Model : Root et Chevron_1 à 3, pointe vers -Z), à la place du Beam
 }
 
 local TutorialController = {}
@@ -251,7 +266,9 @@ local focusShown = false
 local worldKey: string? = nil -- cible du monde retrouvée pour ce (step, indice, point) ; nil : à chercher
 local worldObject: Instance? = nil -- objet encadré (Model, BasePart), nil : boîte autour du point
 local worldPoint: Vector3? = nil -- point visé (boîte PointSize sans objet)
-local worldSpec: { Tag: string?, Prefix: string?, Point: boolean?, KeepNear: boolean? }? = nil
+-- L-893 : Name (tuto v4 sans marques, Config/Tutorial.V4.World) : la pièce de ce nom exact près du point.
+type WorldSpec = { Tag: string?, Prefix: string?, Name: string?, Point: boolean?, KeepNear: boolean? }
+local worldSpec: WorldSpec? = nil
 local worldSince = 0 -- début de la respiration
 local worldShown = false
 local doneUntil = 0 -- os.clock() de fin de « Done! »
@@ -260,6 +277,7 @@ local doneColor: Color3? = nil
 local hiddenTasks: GuiObject? = nil -- liste Tasks de Clément cachée par l'objectif en une ligne
 local guiOverride: GuiObject? = nil -- tuto v4 : élément d'écran choisi par TutorialV4Controller (SetGuiTarget)
 local targetOverride: Vector3? = nil -- tuto v4, tranche 2 : point hors lumière sous la lampe (SetTargetOverride)
+local frameAllowed = true -- L-893 (v5.1) : faux (nuit, poursuite, lampe) : ni voile ni cadre sur la cible du monde (SetFrameAllowed)
 local shopOpenedRemote: any = nil -- tuto v4, tranche 2 : TutorialShopOpened (nil : remote absent)
 local shopWasOpen = false
 
@@ -626,15 +644,6 @@ local function makeArrow(): Arrow?
 	to.Parent = anchor
 
 	local beam: Beam
-	-- Tuto v4 : les chevrons au sol de Clément (FX_Tutorial_Chevrons, Model dans Assets/FX) à la place du Beam, s'ils sont livrés.
-	local chevronsAsset = if v4On() then asset("FX_Tutorial_Chevrons") else nil
-	local chevrons: PVInstance? = nil
-	if chevronsAsset and chevronsAsset:IsA("Model") then
-		local copy = chevronsAsset:Clone() :: Model
-		makeInert(copy)
-		copy.Parent = folder
-		chevrons = copy
-	end
 	local template = asset(Tutorial.ArrowAsset)
 	if template and template:IsA("Beam") then
 		beam = template:Clone() :: Beam
@@ -674,17 +683,13 @@ local function makeArrow(): Arrow?
 	marker.Name = "Marker"
 
 	folder.Parent = camera
-	return { folder = folder, from = from, to = to, beam = beam, marker = marker, markerV0 = markerV0, chevrons = chevrons }
+	return { folder = folder, from = from, to = to, beam = beam, marker = marker, markerV0 = markerV0 }
 end
 
 local function hideArrow()
 	if arrow then
 		arrow.beam.Enabled = false
 		arrow.marker.Parent = nil
-		local chevrons = arrow.chevrons
-		if chevrons then
-			chevrons.Parent = nil
-		end
 	end
 	arrowShown = false
 end
@@ -701,7 +706,9 @@ local function updateArrow()
 		arrowShown = false
 		return
 	end
-	if state.step <= 0 or state.skipping or target == nil or root == nil or covered() then
+	if state.step <= 0 or state.skipping or target == nil or root == nil or covered() or v4On() then
+		-- L-893 (Clément 13/12 au soir, ferme : chevrons au sol et repère en l'air « ne réapparaissent plus jamais ») : avec le
+		-- tuto v4, ni flèche au sol ni repère ; la seule flèche est celle de TutorialV4Controller (EdgeArrow).
 		hideArrow()
 		return
 	end
@@ -722,22 +729,7 @@ local function updateArrow()
 	local hip = if humanoid then humanoid.HipHeight else 2
 	current.from.Position = root.Position - Vector3.new(0, hip + root.Size.Y / 2 - 0.2, 0)
 	current.to.Position = target
-	local chevrons = current.chevrons
-	if chevrons then
-		-- Tuto v4 : les chevrons de Clément devant le joueur, la pointe (-Z) vers la cible ; le Beam reste éteint.
-		local feet = current.from.Position
-		local flat = Vector3.new(target.X - feet.X, 0, target.Z - feet.Z)
-		if flat.Magnitude > 0.1 then
-			local at = feet + flat.Unit * math.min(CHEVRONS_AHEAD, flat.Magnitude / 2)
-			chevrons:PivotTo(CFrame.lookAt(at, at + flat.Unit))
-		end
-		if chevrons.Parent == nil then
-			chevrons.Parent = current.folder
-		end
-		current.beam.Enabled = false
-	else
-		current.beam.Enabled = true
-	end
+	current.beam.Enabled = true
 	if current.marker.Parent == nil then
 		current.marker.Parent = current.folder
 	end
@@ -792,7 +784,8 @@ local function focusTarget(): GuiObject?
 		if card:IsA("GuiObject") and card.Name ~= TASK_TEMPLATE and string.sub(card.Name, -#suffix) == suffix then
 			local button = Find.path(card, spec.Button)
 			if button and button:IsA("GuiObject") and shownOnScreen(button :: GuiObject) then
-				return button :: GuiObject
+				-- L-893 (v5.1, image 27) : tuto v4 sans marques, toute la carte de l'arme éclairée (Focus.Margin autour).
+				return if v4Plain() then card :: GuiObject else button :: GuiObject
 			end
 		end
 	end
@@ -890,7 +883,7 @@ local function distanceToBox(object: Instance, point: Vector3): number
 end
 
 -- L'objet à encadrer près du point visé, selon la règle de V2.World (nil : boîte autour du point).
-local function findWorldObject(spec: { Tag: string?, Prefix: string?, Point: boolean?, KeepNear: boolean? }, point: Vector3): Instance?
+local function findWorldObject(spec: WorldSpec, point: Vector3): Instance?
 	local best: Instance? = nil
 	local bestDistance = V2.MatchRadius
 	local function consider(object: Instance)
@@ -905,14 +898,15 @@ local function findWorldObject(spec: { Tag: string?, Prefix: string?, Point: boo
 				consider(object)
 			end
 		end
-	elseif spec.Prefix then
-		local prefix: string = spec.Prefix
+	elseif spec.Prefix or spec.Name then
+		local prefix: string = spec.Prefix or ""
+		local exact: string? = spec.Name
 		local ok, parts = pcall(function(): { BasePart }
 			return Workspace:GetPartBoundsInRadius(point, V2.MatchRadius)
 		end)
 		if ok and type(parts) == "table" then
 			for _, part in parts do
-				if string.sub(part.Name, 1, #prefix) == prefix then
+				if (exact == nil and string.sub(part.Name, 1, #prefix) == prefix) or part.Name == exact then
 					consider(part)
 				end
 			end
@@ -922,12 +916,19 @@ local function findWorldObject(spec: { Tag: string?, Prefix: string?, Point: boo
 end
 
 -- La règle de V2.World pour l'étape et l'indice en cours (nil : pas de cadre).
-local function worldSpecNow(): { Tag: string?, Prefix: string?, Point: boolean?, KeepNear: boolean? }?
+local function worldSpecNow(): WorldSpec?
 	local hint = state.hint
-	if hint ~= nil then
-		return V2.World[hint]
+	-- L-893 : tuto v4 sans marques, les cibles du monde en plus (vitrine des étapes 1 et 2, comptoir de l'étape 7).
+	if v4Plain() then
+		local own: WorldSpec? = (if hint ~= nil then V4.World[hint] else V4.World[`Step{state.step}`]) :: any
+		if own ~= nil then
+			return own
+		end
 	end
-	return V2.World[`Step{state.step}`]
+	if hint ~= nil then
+		return V2.World[hint] :: any
+	end
+	return V2.World[`Step{state.step}`] :: any
 end
 
 -- Retrouve la cible du monde quand l'étape, l'indice ou le point change (ou que l'objet a disparu).
@@ -995,7 +996,8 @@ local function worldRect(ignoreInset: boolean): (Vector2?, Vector2?)
 	end
 	local margin = V2.WorldMargin
 	local t = os.clock() - worldSince
-	local breath = 1 + V2.Breath * (1 - math.cos(2 * math.pi * t / V2.BreathPeriod)) / 2
+	-- L-893 : rectangle sobre, qui ne respire pas, avec le tuto v4 sans marques.
+	local breath = if v4Plain() then 1 else 1 + V2.Breath * (1 - math.cos(2 * math.pi * t / V2.BreathPeriod)) / 2
 	local rectSize = Vector2.new(width + margin * 2, height + margin * 2) * breath
 	local center = Vector2.new((minX + maxX) / 2, (minY + maxY) / 2)
 	return center - rectSize / 2, rectSize
@@ -1003,8 +1005,8 @@ end
 
 -- La cible du monde est-elle à montrer (interrupteur, rien qui couvre, pas trop près) ?
 local function worldWanted(): boolean
-	if worldKey == nil or worldPoint == nil or covered() or not v2On() or v4On() then
-		return false -- tuto v4 : coins dorés de TutorialV4Controller, ni cadre ni voile
+	if worldKey == nil or worldPoint == nil or covered() or not worldFocusOn() or (v4On() and not frameAllowed) then
+		return false -- tuto v4 avec marques : coins dorés de TutorialV4Controller, ni cadre ni voile
 	end
 	local spec = worldSpec
 	if spec ~= nil and not spec.KeepNear then
@@ -1028,7 +1030,11 @@ local function showFocusAt(screen: ScreenGui, focus: GuiObject, topLeft: Vector2
 	-- Vague 75 (a260, L-262 point 2 : « on ne grise pas les autres boutons ») : le UIStroke Veil de Clément suit FOCUS.Veil ;
 	-- L-603 (TutorialV2) : il suit V2.Veil.
 	local wantedVeil = if v2On() then V2.Veil else FOCUS.Veil
-	if v4On() then
+	if v4Plain() then
+		-- L-893 (Clément, décision de Cantin du 14/12 : « mets le voile sombre de Clément ») : à chaque étape, le voile sur tout
+		-- l'écran, la cible éclairée dans le rectangle de Focus (bouton, case de la barre ou cible du monde).
+		wantedVeil = V2.Veil
+	elseif v4On() then
 		-- Tuto v4 (section 12) : le voile seulement pour un menu fixe (carte d'une boutique ouverte), jamais sur la barre.
 		wantedVeil = V2.Veil and focusButton ~= nil and focusButton ~= guiOverride
 	end
@@ -1087,7 +1093,7 @@ local function placeFocus()
 	showFocusAt(screen, focus, topLeft, size)
 	worldShown = false
 	if pointer then
-		local wanted = os.clock() - focusSince >= FOCUS.HesitateTime
+		local wanted = os.clock() - focusSince >= FOCUS.HesitateTime and not v4Plain() -- L-893 : pas de deuxième flèche
 		if pointer.Visible ~= wanted then
 			pointer.Visible = wanted
 		end
@@ -1153,7 +1159,7 @@ local function updateFocus()
 			pointer.Visible = false
 		end
 	end
-	if v2On() then
+	if worldFocusOn() or v2On() then
 		updateWorldTarget()
 	elseif worldKey ~= nil then
 		worldKey, worldObject, worldPoint, worldSpec = nil, nil, nil, nil
@@ -1482,6 +1488,12 @@ end
 -- Cantin 14/12 (tuto v4) : élément d'écran à encadrer (Focus), choisi par TutorialV4Controller ; nil : aucun.
 function TutorialController.SetGuiTarget(object: GuiObject?)
 	guiOverride = object
+end
+
+-- L-893 (v5.1) : TutorialV4Controller dit si la cible du monde peut être éclairée (voile et cadre) : faux la nuit, pendant
+-- RUN TO SAFETY! et sous la lampe d'un vigile.
+function TutorialController.SetFrameAllowed(allowed: boolean)
+	frameAllowed = allowed
 end
 
 -- Tuto v4, tranche 2 : point hors lumière (indice GuardLight) choisi par TutorialV4Controller ; nil : aucun.

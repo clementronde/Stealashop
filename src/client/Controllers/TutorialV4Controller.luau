@@ -37,7 +37,7 @@
 --   - ITEM SECURED (décision 5) : la vignette de l'objet (image de sa case, sinon ICON_<ItemId>) vole de l'objet porté à sa
 --     case de la barre, ou au sac ; FlyIcon d'UI_TutorialGesture s'il est livré, sinon un repli gris (immobile si les
 --     mouvements sont réduits : pas de vol) ;
---   - antivol (décision 13) : LockOpenIcon de BB_TutorialLock montré V4.LockOpenTime s à la fin (LockIcon caché), et le
+--   - antivol (décision 13) : le cadenas qui s'ouvre à la fin (L-883 ci-dessous), et le
 --     futur présentoir (premier présentoir libre de sa boutique) marqué en fond par des coins gris discrets (repli du code) ;
 --   - lampe (décision 11) : point au sol hors de toute lampe le plus proche (TutorialV4.Shelter : cône de Shared/
 --     GuardLightCone avec la marge du corps du serveur, rayons masqués par un meuble, dans le magasin, place libre, chemin
@@ -47,9 +47,30 @@
 --   - manette : gestes des cases (Config/Gamepad.HotbarNext), de la pose (Place) et de la frappe (ButtonR2) avec le nom du
 --     bouton lu sur la manette (Shared/Gamepad.KeyText) ; cases et pose seulement avec Features.Gamepad.
 --
+-- L-883 (guidage v4 validé par Clément, posé dans le DEV v2368 ; mouvements : Shared/TutorialV4, valeurs : Config/Tutorial.V4) :
+--   - Hand (tactile) et Cursor (souris), la même main, bout du doigt à leur AnchorPoint : posés sur l'élément d'écran visé,
+--     sinon sur la cible du monde à l'écran ; tape en boucle de 0,75 s (Tap : repos, descente de 5 px, 8 sur PC, à l'échelle
+--     0,94 par un UIScale de la copie, contact avec HandClick s'il est livré, retour) ; sur la caisse, la main posée sur
+--     HoldRing avant l'appui, puis effacée en 80 ms dès l'appui, et HoldRing.Fill suit le maintien de midi dans le sens
+--     horaire (deux moitiés découpées de son image) ; relâché : retour à zéro en 120 ms ; jamais rempli avant l'appui ;
+--   - antivol : « WAIT FOR IT TO UNLOCK », ni main ni coins ; BB_TutorialLock sur le haut de l'objet, TimerLabel seul si le
+--     badge d'antivol du jeu s'y voit (UnboxController.GetFloorView : Chains) ; à la fin, le cadenas complet passe à
+--     l'image LockOpen (LockOpenIcon de Clément, sinon une copie de LockIcon) en 180 ms, le vert tient 350 ms ;
+--   - plaque : coins sur son périmètre à l'écran (D1 STEP ON THE GREEN PAD, D2 COLLECT MORE CASH), carte BB_TutorialGoal
+--     seulement en D2, posée sur la plaque ;
+--   - Steps (trois chevrons à l'écran) : seulement avec Features.TutorialV4Marks ;
+--   - GO TO YOUR SHOP : à V4.ShopNear studs du seuil, la consigne s'efface, l'enseigne et les chevrons restent ;
+--   - consigne : l'ancienne s'efface en 60 ms, puis la nouvelle apparaît en 60 ms (jamais les deux ensemble) ;
+--   - CheckIcon : montré seulement s'il a une image.
+-- L-893 (Clément 13/12 au soir : « une seule flèche, un seul rectangle » ; Features.TutorialV4Marks, éteint) : ni coins dorés,
+-- ni Steps, ni marque du futur présentoir, ni carte BB_TutorialGoal (la somme reste en sous-ligne de COLLECT MORE CASH) ;
+-- une seule flèche, EdgeArrow : au bord tant que la cible n'est pas à l'écran, sinon juste au-dessus d'elle, pointe vers le bas
+-- (sauf si la main la montre, ou à V4.ArrowArrive studs) ; jamais de flèche au sol ni en l'air (TutorialController). Le voile
+-- et le rectangle sobre sur la cible : Focus de TutorialController. Allumé : coins, Steps, carte de L-883.
+--
 -- API (client) :
 --   TutorialV4Controller.GetState() -> { On, Key, Text, Sub, Gesture, Demo, Gui, Corners, Input, Edge, Goal, Fallback, Aid,
---       Revalidate, Shelter, NextSpot, LockOpen }
+--       Revalidate, Shelter, NextSpot, LockOpen, Quiet, Perimeter, LockFull, ObjectiveText, DemoShown, TargetArrow }
 
 local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
@@ -714,6 +735,11 @@ local function resolveGesture(needed: boolean): Gesture?
 					demos[name] = found
 				end
 			end
+			-- L-883 (1) : la main au contact (facultative), à la place de Hand ou Cursor pendant le contact de la tape.
+			local click = asGui(Find.path(screen, "HandClick"))
+			if click then
+				demos.HandClick = click
+			end
 			cached = { gui = screen :: ScreenGui, root = asGui(Find.path(screen, "Root")), demos = demos, fallback = false }
 			clementGesture = cached
 		end
@@ -819,14 +845,54 @@ end
 local corners: BillboardGui? = nil
 local cornersFallback = false
 local cornersShown = false
+local cornersPerimeter = false -- L-883 (3) : coins sur le périmètre de la plaque
 local function hideCorners()
 	if corners and corners.Enabled then
 		corners.Enabled = false
 	end
 	cornersShown = false
+	cornersPerimeter = false
 end
 
-local function showCorners(object: Instance?, point: Vector3, pulse: boolean)
+-- L-883 (3) : la boîte d'un objet vue à l'écran (plaque à plat) : (point du monde au centre du rectangle, largeur et hauteur
+-- en studs à cette profondeur), nil si un coin est derrière la caméra.
+local function perimeterOf(cf: CFrame, size: Vector3): (Vector3?, number?, number?)
+	local camera = Workspace.CurrentCamera
+	if camera == nil or camera.ViewportSize.Y <= 0 then
+		return nil, nil, nil
+	end
+	local minX: number, minY: number, maxX: number, maxY: number = math.huge, math.huge, -math.huge, -math.huge
+	for _, sx in { -0.5, 0.5 } do
+		for _, sy in { -0.5, 0.5 } do
+			for _, sz in { -0.5, 0.5 } do
+				local corner: Vector3 = (cf:PointToWorldSpace(Vector3.new(size.X * sx, size.Y * sy, size.Z * sz)))
+				local view = camera:WorldToViewportPoint(corner)
+				if view.Z <= 0 then
+					return nil, nil, nil
+				end
+				local vx: number, vy: number = view.X, view.Y
+				minX = math.min(minX, vx)
+				minY = math.min(minY, vy)
+				maxX = math.max(maxX, vx)
+				maxY = math.max(maxY, vy)
+			end
+		end
+	end
+	local look = camera.CFrame.LookVector
+	local depth = (cf.Position - camera.CFrame.Position):Dot(look)
+	if depth <= 0 then
+		return nil, nil, nil
+	end
+	local studsPerPixel = 2 * depth * math.tan(math.rad(camera.FieldOfView) / 2) / camera.ViewportSize.Y
+	local ray = camera:ViewportPointToRay((minX + maxX) / 2, (minY + maxY) / 2)
+	local along = ray.Direction:Dot(look)
+	if along <= 0 then
+		return nil, nil, nil
+	end
+	return ray.Origin + ray.Direction * (depth / along), (maxX - minX) * studsPerPixel, (maxY - minY) * studsPerPixel
+end
+
+local function showCorners(object: Instance?, point: Vector3, pulse: boolean, perimeter: boolean)
 	local anchor = anchorPart("TargetAnchor")
 	if anchor == nil then
 		return
@@ -835,11 +901,16 @@ local function showCorners(object: Instance?, point: Vector3, pulse: boolean)
 	if object then
 		cf, size = boxOf(object)
 	end
+	-- L-883 (3) : sur la plaque, les coins se posent sur son périmètre à l'écran (la boîte d'un objet à plat, vue de biais).
+	local edgeAt: Vector3?, edgeW: number?, edgeH: number? = nil, nil, nil
+	if perimeter and cf and size then
+		edgeAt, edgeW, edgeH = perimeterOf(cf, size)
+	end
 	if cf == nil or size == nil then
 		cf, size = CFrame.new(point + Vector3.new(0, POINT_BOX.Y / 2, 0)), POINT_BOX
 	end
 	local box = size :: Vector3
-	anchor.CFrame = CFrame.new((cf :: CFrame).Position)
+	anchor.CFrame = CFrame.new(edgeAt or (cf :: CFrame).Position)
 	local existing = corners
 	local billboard: BillboardGui
 	if existing == nil or existing.Parent == nil then
@@ -856,6 +927,9 @@ local function showCorners(object: Instance?, point: Vector3, pulse: boolean)
 	local breathe = if pulse and not reducedMotion() then 1 + 0.08 * math.sin(os.clock() * 2 * math.pi / 0.8) else 1
 	local width = (math.max(box.X, box.Z) + CORNER_MARGIN * 2) * breathe
 	local height = (box.Y + CORNER_MARGIN * 2) * breathe
+	if edgeW and edgeH then
+		width, height = edgeW * breathe, edgeH * breathe
+	end
 	billboard.Size = UDim2.fromScale(width, height)
 	if billboard.Adornee ~= anchor then
 		billboard.Adornee = anchor
@@ -866,43 +940,70 @@ local function showCorners(object: Instance?, point: Vector3, pulse: boolean)
 	cornersShown = true
 end
 
+-- Transparence d'une image (0 = celle posée par Clément, 1 = invisible) : sa valeur d'origine est gardée au premier appel.
+local imageBase: { [Instance]: number } = setmetatable({}, { __mode = "k" }) :: any
+local function setImageFade(object: GuiObject?, share: number)
+	if object == nil or not (object:IsA("ImageLabel") or object:IsA("ImageButton")) then
+		return
+	end
+	local image = object :: any
+	local base = imageBase[object]
+	if base == nil then
+		base = image.ImageTransparency :: number
+		imageBase[object] = base
+	end
+	local value = base + (1 - base) * math.clamp(share, 0, 1)
+	if math.abs(image.ImageTransparency - value) > 0.001 then
+		image.ImageTransparency = value
+	end
+end
+
+-- L-883 (2) : BB_TutorialLock de Clément (LockIcon : cadenas fermé, TimerLabel : secondes dessous ; aucun repli, le temps est
+-- déjà sur l'objet, BB_AntiTheft). Le cadenas ouvert : LockOpenIcon s'il le livre, sinon une copie de LockIcon dans la copie
+-- du joueur, avec l'image LockOpen (V4.LockOpenImage), cachée jusqu'à l'ouverture.
 local lock: BillboardGui? = nil
--- seconds : secondes d'antivol restantes (cadenas fermé) ; open : l'antivol vient de finir (LockOpenIcon, s'il est livré).
-local function updateLock(object: Instance?, seconds: number?, open: boolean?)
-	if object ~= nil and open and seconds == nil then
-		local current = lock
-		local openIcon = if current then asGui(Find.path(current, "LockOpenIcon")) else nil
-		if current == nil or current.Parent == nil or openIcon == nil then
-			if current and current.Enabled then
-				current.Enabled = false -- pas d'image du cadenas ouvert : il disparaît, comme avant
-			end
-			return
-		end
-		setVisible(asGui(Find.path(current, "LockIcon")), false)
-		setVisible(openIcon, true)
-		local timer = asLabel(Find.path(current, "TimerLabel"))
-		if timer and timer.Text ~= "" then
-			timer.Text = ""
-		end
-		return
+local lockFull = false -- le dernier cadenas montré était complet (pas seulement ses secondes) : il pourra s'ouvrir
+local lockOpenAt: number? = nil -- os.clock() de la fin de l'antivol (cadenas qui s'ouvre), nil : rien
+local function hideLock()
+	if lock and lock.Enabled then
+		lock.Enabled = false
 	end
-	if object == nil or seconds == nil then
-		if lock and lock.Enabled then
-			lock.Enabled = false
-		end
-		return
+	lockFull = false
+	lockOpenAt = nil
+end
+
+local function lockOpenIcon(billboard: BillboardGui): GuiObject?
+	local found = asGui(Find.path(billboard, "LockOpenIcon"))
+	if found then
+		return found
 	end
+	local closed = Find.path(billboard, "LockIcon")
+	if closed == nil or not closed:IsA("ImageLabel") then
+		return nil
+	end
+	local copy = (closed :: ImageLabel):Clone()
+	copy.Name = "LockOpenIcon"
+	copy.Image = V4.LockOpenImage
+	copy.Visible = false
+	copy.Parent = closed.Parent
+	return copy
+end
+
+-- Antivol en cours : `seconds` restantes ; badge : le badge d'antivol du jeu se voit déjà sur l'objet (secondes seules).
+local function updateLock(object: Instance, seconds: number, badge: boolean)
 	local existing = lock
 	local billboard: BillboardGui
 	if existing == nil or existing.Parent == nil then
-		local made = assetBillboard(LOCK_BB) -- sans repli : le temps est déjà sur l'objet (BB_AntiTheft)
+		local made = assetBillboard(LOCK_BB)
 		if made == nil then
+			lockFull = false
 			return
 		end
 		billboard = made
 		billboard.ResetOnSpawn = false
 		billboard.Parent = playerGui()
 		lock = billboard
+		lockOpenIcon(billboard)
 	else
 		billboard = existing
 	end
@@ -911,9 +1012,12 @@ local function updateLock(object: Instance?, seconds: number?, open: boolean?)
 	if anchor == nil or cf == nil or size == nil then
 		return
 	end
-	anchor.CFrame = CFrame.new(cf.Position + Vector3.new(0, size.Y / 2 + 2, 0))
+	-- Sur le haut de l'objet : l'écart (secondes à 12 px de l'objet) est celui du billboard de Clément (StudsOffset).
+	anchor.CFrame = CFrame.new(cf.Position + Vector3.new(0, size.Y / 2, 0))
 	billboard.Adornee = anchor
-	setVisible(asGui(Find.path(billboard, "LockIcon")), true)
+	local closed = asGui(Find.path(billboard, "LockIcon"))
+	setVisible(closed, not badge)
+	setImageFade(closed, 0)
 	setVisible(asGui(Find.path(billboard, "LockOpenIcon")), false)
 	local timer = asLabel(Find.path(billboard, "TimerLabel"))
 	if timer then
@@ -921,8 +1025,52 @@ local function updateLock(object: Instance?, seconds: number?, open: boolean?)
 		if timer.Text ~= text then
 			timer.Text = text
 		end
+		setVisible(timer, true)
 	end
-	billboard.Enabled = true
+	lockFull = not badge and closed ~= nil
+	lockOpenAt = nil
+	if not billboard.Enabled then
+		billboard.Enabled = true
+	end
+end
+
+-- Fin de l'antivol (à chaque image) : le cadenas fermé passe à LockOpen en V4.LockOpenTurn s, le vert tient V4.LockOpenHold s,
+-- puis tout part (mouvements réduits : le cadenas ouvert tout de suite).
+local function animateLock(clock: number, still: boolean)
+	local at = lockOpenAt
+	local billboard = lock
+	if at == nil or billboard == nil then
+		return
+	end
+	local since = clock - at
+	if still then
+		since = math.max(since, V4.LockOpenTurn)
+	end
+	local closedShare, openShare, shown = TutorialV4.LockOpen(since)
+	if not shown then
+		hideLock()
+		return
+	end
+	local closed = asGui(Find.path(billboard, "LockIcon"))
+	local open = asGui(Find.path(billboard, "LockOpenIcon"))
+	setVisible(closed, closedShare < 1)
+	setImageFade(closed, closedShare)
+	setVisible(open, true)
+	setImageFade(open, openShare)
+	local timer = asLabel(Find.path(billboard, "TimerLabel"))
+	if timer and timer.Text ~= "" then
+		timer.Text = ""
+	end
+end
+
+-- C (L-883) : le badge d'antivol du jeu (FX_AntiTheft : badge ou chaînes et cadenas, UnboxController) se voit sur l'objet.
+local function badgeShown(object: Instance?): boolean
+	local unbox = sibling("UnboxController")
+	if object == nil or unbox == nil or type(unbox.GetFloorView) ~= "function" then
+		return false
+	end
+	local ok, view = pcall(unbox.GetFloorView, object)
+	return ok and type(view) == "table" and view.Chains == true
 end
 
 -- Jauge vers l'arme sur BB_TutorialGoal de Clément (Assets/UI) ; false s'il n'est pas livré (le repli montre la sienne).
@@ -1344,19 +1492,85 @@ local function itemImage(slot: GuiObject?, itemId: string?): string?
 	return nil
 end
 
--- HoldRing.Fill : progression du maintien (0 à 1). UIGradient de Fill (Transparency en marche nette, créé dans la copie du
--- joueur s'il manque, comme le prévoit la maquette TUT-002), sinon la taille X d'un Frame (repli).
+-- HoldRing.Fill : progression du maintien (0 à 1), L-883 : départ à midi, sens horaire. Fill de Clément (ImageLabel, l'anneau
+-- doré) : caché, et deux copies de son image dans la copie du joueur, chacune découpée par une moitié de l'anneau (droite :
+-- 0 à 50 %, gauche : 50 à 100 %) et masquée par un UIGradient en marche nette tourné par TutorialV4.RingRotations ; sinon la
+-- taille X d'un Frame (repli gris).
 local holdPrompt: ProximityPrompt? = nil
 local holdShown = -1
+local ringReleasedAt: number? = nil -- os.clock() du relâchement avant la fin (retour à zéro)
+local ringFrom = 0 -- remplissage montré au relâchement
+type Sweep = { fill: GuiObject, right: UIGradient, left: UIGradient }
+local sweep: Sweep? = nil
+
+local function sweepOf(fill: GuiObject): Sweep?
+	local current = sweep
+	if current and current.fill == fill and current.right.Parent ~= nil and current.left.Parent ~= nil then
+		return current
+	end
+	local parent = fill.Parent
+	if parent == nil then
+		return nil
+	end
+	local holder = Instance.new("Frame")
+	holder.Name = "FillSweep"
+	holder.AnchorPoint = fill.AnchorPoint
+	holder.Position = fill.Position
+	holder.Size = fill.Size
+	holder.BackgroundTransparency = 1
+	holder.BorderSizePixel = 0
+	holder.ZIndex = fill.ZIndex
+	holder.Active = false
+	local mask = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.5, 1),
+		NumberSequenceKeypoint.new(0.501, 0),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	local gradients: { UIGradient } = {}
+	for index, side in { "Right", "Left" } do
+		local clip = Instance.new("Frame")
+		clip.Name = "Half" .. side
+		clip.BackgroundTransparency = 1
+		clip.BorderSizePixel = 0
+		clip.ClipsDescendants = true
+		clip.Size = UDim2.fromScale(0.5, 1)
+		clip.Position = UDim2.fromScale(if index == 1 then 0.5 else 0, 0)
+		clip.ZIndex = fill.ZIndex
+		clip.Parent = holder
+		local copy = fill:Clone()
+		copy.Name = "Sweep"
+		copy.AnchorPoint = Vector2.zero
+		copy.Size = UDim2.fromScale(2, 1)
+		copy.Position = UDim2.fromScale(if index == 1 then -1 else 0, 0)
+		copy.Visible = true
+		for _, child in copy:GetChildren() do
+			if child:IsA("UIGradient") then
+				child:Destroy()
+			end
+		end
+		local gradient = Instance.new("UIGradient")
+		gradient.Transparency = mask
+		gradient.Parent = copy
+		copy.Parent = clip
+		table.insert(gradients, gradient)
+	end
+	holder.Parent = parent
+	fill.Visible = false
+	local made: Sweep = { fill = fill, right = gradients[1], left = gradients[2] }
+	sweep = made
+	return made
+end
+
 local function setHoldFill(progress: number)
 	local gesture = clementGesture or fallbackGesture
 	local ring = if gesture then gesture.demos.HoldRing else nil
-	local fill = if ring then asGui(Find.path(ring, "Fill")) else nil
+	local fill = if ring then asGui(ring:FindFirstChild("Fill")) else nil
 	if fill == nil then
 		return
 	end
 	local p = math.clamp(progress, 0, 1)
-	if math.abs(p - holdShown) < 0.01 then
+	if math.abs(p - holdShown) < 0.005 then
 		return
 	end
 	holdShown = p
@@ -1364,27 +1578,12 @@ local function setHoldFill(progress: number)
 		setFillOf(fill, p)
 		return
 	end
-	local gradient = fill:FindFirstChildOfClass("UIGradient")
-	if gradient == nil then
-		local made = Instance.new("UIGradient")
-		made.Name = "Progress"
-		made.Parent = fill
-		gradient = made
+	local made = sweepOf(fill)
+	if made then
+		local right, left = TutorialV4.RingRotations(p)
+		made.right.Rotation = right
+		made.left.Rotation = left
 	end
-	local sequence: NumberSequence
-	if p <= 0.001 then
-		sequence = NumberSequence.new(1)
-	elseif p >= 0.998 then
-		sequence = NumberSequence.new(0)
-	else
-		sequence = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0),
-			NumberSequenceKeypoint.new(p, 0),
-			NumberSequenceKeypoint.new(p + 0.001, 1),
-			NumberSequenceKeypoint.new(1, 1),
-		})
-	end
-	(gradient :: UIGradient).Transparency = sequence
 end
 
 local function holdProgress(): number
@@ -1399,9 +1598,177 @@ end
 -- Boucle
 ------------------------------------------------------------------------------
 
+-- L-883 (6) : CheckIcon montré seulement s'il a une image (la coche est retirée de la maquette) ; le repli gris garde la sienne.
+local function checkShowable(objective: Objective): boolean
+	local check = objective.check
+	if check == nil then
+		return false
+	end
+	if check:IsA("ImageLabel") or check:IsA("ImageButton") then
+		return (check :: any).Image ~= ""
+	end
+	return objective.fallback
+end
+
+-- Le dessus de l'objet (centre de sa boîte, en haut), sinon le point.
+local function topOf(object: Instance, point: Vector3?): Vector3?
+	local cf, size = boxOf(object)
+	if cf and size then
+		return cf.Position + Vector3.new(0, size.Y / 2, 0)
+	end
+	return point
+end
+
+-- L-883 (1) : la cible du monde à l'écran (centre de sa boîte, sinon le point), en px de l'écran `screen` ; nil hors du champ.
+local function worldOnScreen(object: Instance?, point: Vector3?, screen: ScreenGui): Vector2?
+	local camera = Workspace.CurrentCamera
+	local at: Vector3? = point
+	if object then
+		local cf = boxOf(object)
+		if cf then
+			at = cf.Position
+		end
+	end
+	if camera == nil or at == nil then
+		return nil
+	end
+	local view, visible = camera:WorldToViewportPoint(at :: Vector3)
+	if not visible or view.Z <= 0 then
+		return nil
+	end
+	local inset = if screen.IgnoreGuiInset then Vector2.zero else GuiService:GetGuiInset()
+	return Vector2.new(view.X, view.Y) - inset
+end
+
+-- L-893 (v5.1) : la boîte de la cible à l'écran (px de la vue) : X = gauche, Y = haut, Z = droite, W = bas ; la boîte de
+-- l'objet, sinon celle de V2.PointSize autour du point ; nil si un coin est derrière la caméra.
+local function screenBox(object: Instance?, point: Vector3, camera: Camera): { X: number, Y: number, Z: number, W: number }?
+	local cf: CFrame?, size: Vector3? = nil, nil
+	if object then
+		cf, size = boxOf(object)
+	end
+	if cf == nil or size == nil then
+		local box: Vector3 = Tutorial.V2.PointSize
+		cf, size = CFrame.new(point + Vector3.new(0, box.Y / 2, 0)), box
+	end
+	local frame, extent = cf :: CFrame, size :: Vector3
+	local minX: number, minY: number, maxX: number, maxY: number = math.huge, math.huge, -math.huge, -math.huge
+	for _, sx in { -0.5, 0.5 } do
+		for _, sy in { -0.5, 0.5 } do
+			for _, sz in { -0.5, 0.5 } do
+				local corner: Vector3 = (frame:PointToWorldSpace(Vector3.new(extent.X * sx, extent.Y * sy, extent.Z * sz)))
+				local view = camera:WorldToViewportPoint(corner)
+				if view.Z <= 0 then
+					return nil
+				end
+				local vx: number, vy: number = view.X, view.Y
+				minX = math.min(minX, vx)
+				minY = math.min(minY, vy)
+				maxX = math.max(maxX, vx)
+				maxY = math.max(maxY, vy)
+			end
+		end
+	end
+	return { X = minX, Y = minY, Z = maxX, W = maxY }
+end
+
+-- L-893 (v5.1, b) : rotation à ajouter à EdgeArrow selon son image : UI_Tuto_ArrowRed (V4.ArrowRedImage, pointe vers le haut)
+-- posée par le code : +90° ; sinon l'image de Clément d'avant (pointe vers la droite) : 0.
+local function arrowTurn(edge: GuiObject): number
+	local red = V4.ArrowRedImage
+	if red == "" or not edge:IsA("ImageLabel") then
+		return 0
+	end
+	local image = edge :: ImageLabel
+	if image.Image ~= red then
+		image.Image = red
+	end
+	return 90 -- aussi si Clément pose lui-même cette image sur EdgeArrow (même ID)
+end
+
+-- L-893 (v5.1, c) : (pied du joueur, bout de la ligne) : le bout est le bord de la cible le plus proche (sa boîte, à la
+-- hauteur des pieds), sinon le point visé ramené au sol.
+local function pathEnd(root: BasePart, object: Instance?, target: Vector3): (Vector3, Vector3)
+	local character = localPlayer.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	local hip = if humanoid then humanoid.HipHeight else 2
+	local feet = root.Position - Vector3.new(0, hip + root.Size.Y / 2, 0)
+	local finish = Vector3.new(target.X, feet.Y, target.Z)
+	local cf: CFrame?, size: Vector3? = nil, nil
+	if object then
+		cf, size = boxOf(object)
+	end
+	if cf and size then
+		local p = cf:PointToObjectSpace(feet)
+		local half = size / 2
+		local edge: Vector3 = (cf:PointToWorldSpace(Vector3.new(math.clamp(p.X, -half.X, half.X), p.Y, math.clamp(p.Z, -half.Z, half.Z))))
+		finish = Vector3.new(edge.X, feet.Y, edge.Z)
+	end
+	return feet, finish
+end
+
+-- L-893 (v5.1, c) : la ligne de chevrons au sol, en UI au-dessus du voile (UI_TutorialFocus, DisplayOrder 60) : l'image de
+-- FX_Tutorial_Arrow (Beam de Clément, le chevron jaune B), sinon un repli doré ; tailles en Scale de l'écran.
+local PATH_SCREEN = "TutorialPathV4"
+local pathGui: ScreenGui? = nil
+local pathMarks: { ImageLabel } = {}
+local pathShown = 0
+local function updatePath(feet: Vector3?, finish: Vector3?)
+	local camera = Workspace.CurrentCamera
+	local marks: { TutorialV4.PathMark } = {}
+	if feet and finish and camera then
+		local a = camera:WorldToViewportPoint(feet)
+		local b = camera:WorldToViewportPoint(finish)
+		if a.Z > 0 and b.Z > 0 then
+			marks = TutorialV4.PathMarks(a.X, a.Y, b.X, b.Y, camera.ViewportSize.Y)
+		end
+	end
+	local gui = playerGui()
+	if #marks > 0 and gui and (pathGui == nil or (pathGui :: ScreenGui).Parent ~= gui) then
+		local screen = Instance.new("ScreenGui")
+		screen.Name = PATH_SCREEN
+		screen.ResetOnSpawn = false
+		screen.IgnoreGuiInset = true -- coordonnées de la vue (WorldToViewportPoint)
+		screen.DisplayOrder = 61
+		screen.Parent = gui
+		pathGui = screen
+		pathMarks = {}
+		local assets = ReplicatedStorage:FindFirstChild("Assets")
+		local fx = if assets then assets:FindFirstChild("FX") else nil
+		local beam = if fx then fx:FindFirstChild(Tutorial.ArrowAsset, true) else nil
+		local texture = if beam and beam:IsA("Beam") then (beam :: Beam).Texture else ""
+		for index = 1, V4.PathCount do
+			local mark = Instance.new("ImageLabel")
+			mark.Name = `PathMark_{index}`
+			mark.AnchorPoint = Vector2.new(0.5, 0.5)
+			mark.BackgroundTransparency = if texture ~= "" then 1 else 0
+			mark.BackgroundColor3 = GOLD
+			mark.BorderSizePixel = 0
+			mark.Image = texture
+			mark.ScaleType = Enum.ScaleType.Stretch
+			mark.Active = false
+			mark.Visible = false
+			mark.Parent = screen
+			table.insert(pathMarks, mark)
+		end
+	end
+	local view = if camera then camera.ViewportSize else Vector2.new(1, 1)
+	for index, mark in pathMarks do
+		local entry = marks[index]
+		setVisible(mark, entry ~= nil and view.X > 0 and view.Y > 0)
+		if entry and view.X > 0 and view.Y > 0 then
+			mark.Position = UDim2.fromScale(entry.x / view.X, entry.y / view.Y)
+			mark.Size = UDim2.fromScale(entry.size / view.X, entry.size * V4.PathFlat / view.Y)
+			mark.Rotation = entry.angle + 90 -- l'image pointe vers le haut
+		end
+	end
+	pathShown = #marks
+end
+
 local lastGuide: TutorialV4.Guide? = nil
 local lastInput: string = "Keyboard"
 local edgeShown = false
+local targetArrowShown = false -- L-893 : EdgeArrow posée au-dessus de la cible à l'écran
 local fallbackShown = false
 local aidState = TutorialV4.AidNew(os.clock()) -- aide graduée (section 14 V2)
 local aidBase = "" -- signature du progrès sans l'approche de la cible
@@ -1411,7 +1778,6 @@ local aidLevel = 0
 local pendingMiss: string? = nil -- erreur constatée depuis la dernière passe (appui, maintien, pose)
 local lastMissAt: any = nil
 local revalidateUntil = 0
-local lockOpenUntil = 0
 local flyPending = false
 local flyItemId: string? = nil -- l'objet sorti du colis (étape 3), pour sa vignette si sa case n'en a pas
 local checkUntil = 0
@@ -1435,6 +1801,175 @@ local function setText(label: TextLabel?, text: string?)
 	if label.Visible ~= visible then
 		label.Visible = visible
 	end
+end
+
+-- L-883 (5) : transparence d'un texte (0 = celle de Clément, 1 = invisible), contour UIStroke compris ; valeurs d'origine
+-- gardées au premier appel.
+local textBase: { [Instance]: number } = setmetatable({}, { __mode = "k" }) :: any
+local function setTextFade(label: TextLabel?, share: number)
+	if label == nil then
+		return
+	end
+	local list: { Instance } = label:GetChildren()
+	table.insert(list, label)
+	for _, object in list do
+		local isLabel = object == label
+		if isLabel or object:IsA("UIStroke") then
+			local base = textBase[object]
+			if base == nil then
+				base = if isLabel then label.TextTransparency else (object :: UIStroke).Transparency
+				textBase[object] = base
+			end
+			local value = base + (1 - base) * math.clamp(share, 0, 1)
+			if isLabel then
+				if math.abs(label.TextTransparency - value) > 0.001 then
+					label.TextTransparency = value
+				end
+			elseif math.abs((object :: UIStroke).Transparency - value) > 0.001 then
+				(object :: UIStroke).Transparency = value
+			end
+		end
+	end
+end
+
+-- L-883 (5) : la consigne demandée (texte, ligne secondaire) et le début de son changement ; l'ancienne reste à l'écran le
+-- temps de s'effacer (V4.TextOut), puis la nouvelle apparaît (V4.TextIn) ; jamais les deux ensemble.
+local wantedText = ""
+local wantedSub: string? = nil
+local textChangedAt: number? = nil
+local textSettled = false -- transition finie et appliquée : rien à refaire à chaque image
+
+local function animateText(clock: number, still: boolean)
+	local objective = clementObjective or fallbackObjective
+	if objective == nil then
+		return
+	end
+	local at = textChangedAt
+	if at == nil or still then
+		textChangedAt = nil
+		setText(objective.label, wantedText)
+		setText(objective.sub, wantedSub)
+		if not textSettled then
+			textSettled = true
+			setTextFade(objective.label, 0)
+			setTextFade(objective.sub, 0)
+		end
+		return
+	end
+	textSettled = false
+	local which, share = TutorialV4.TextPhase(clock - at)
+	if which == "new" then
+		setText(objective.label, wantedText)
+		setText(objective.sub, wantedSub)
+		if share <= 0 then
+			textChangedAt = nil
+		end
+	end
+	setTextFade(objective.label, share)
+	setTextFade(objective.sub, share)
+end
+
+-- Consigne voulue à cette passe : un texte nouveau lance la transition ; la ligne secondaire seule change tout de suite.
+local function wantText(text: string, sub: string?, clock: number)
+	if text ~= wantedText then
+		wantedText, wantedSub = text, sub
+		textChangedAt = clock
+	elseif sub ~= wantedSub then
+		wantedSub = sub
+	end
+end
+
+-- L-883 (1) : démonstration en cours (refresh) et sa boucle (à chaque image) : l'élément montré, le point visé (parts de
+-- l'écran du geste ; le bout du doigt de Hand, Cursor et HandClick y est par leur AnchorPoint), l'entrée, le début de la boucle.
+local demoName: string? = nil
+local demoX, demoY = 0.5, 0.55
+local demoInput = "Keyboard"
+local demoSince = 0
+local demoKey = ""
+
+-- La main qui accompagne l'anneau avant l'appui : celle de l'entrée (aucune à la manette).
+local function handFor(input: string): string?
+	return if input == "Touch" then "Hand" elseif input == "Keyboard" then "Cursor" else nil
+end
+
+local function tapScale(object: GuiObject, scale: number)
+	local current = object:FindFirstChild("TutorialTapScale")
+	if current == nil then
+		if math.abs(scale - 1) < 0.001 then
+			return
+		end
+		local made = Instance.new("UIScale")
+		made.Name = "TutorialTapScale"
+		made.Parent = object
+		current = made
+	end
+	local uiScale = current :: UIScale
+	if math.abs(uiScale.Scale - scale) > 0.001 then
+		uiScale.Scale = scale
+	end
+end
+
+local function animateDemo(clock: number, still: boolean)
+	local gesture = clementGesture or fallbackGesture
+	if gesture == nil then
+		return
+	end
+	local demo = demoName
+	local holding = demo == "HoldRing" and holdBegan ~= nil
+	local handName = if demo == "Hand" or demo == "Cursor" then demo elseif demo == "HoldRing" then handFor(demoInput) else nil
+	local depth, scale, contact = 0, 1, false
+	if handName and not still and not holding then
+		depth, scale, contact = TutorialV4.Tap(clock - demoSince, demoInput :: any)
+	end
+	-- Sur la caisse, la main s'efface dès l'appui (V4.HoldHandFade).
+	local fade = 0
+	if holding then
+		fade = if still then 1 else TutorialV4.HoldHand(os.clock() - (holdBegan :: number))
+	end
+	local click: GuiObject? = gesture.demos.HandClick
+	-- L-893 (v5.1) : sans marques, plus de HandClick (la main de repos suffit, plus de traits d'impact).
+	local useClick = contact and click ~= nil and TutorialV4.On(Features, isDev, "TutorialV4Marks")
+	for name, object in gesture.demos do
+		local visible = false
+		if name == "HandClick" then
+			visible = useClick
+		elseif name == handName then
+			visible = not useClick and fade < 1
+		elseif name == demo then
+			visible = true
+		end
+		setVisible(object, visible)
+	end
+	local position = UDim2.new(demoX, 0, demoY, depth)
+	if demo == "Steps" and not still then
+		position = UDim2.fromScale(demoX, demoY - 0.015 * math.abs(math.sin(clock * math.pi / 0.6)))
+	end
+	if demo then
+		local shown = gesture.demos[demo]
+		if shown and demo ~= "Hand" and demo ~= "Cursor" then
+			shown.Position = if demo == "Steps" then position else UDim2.fromScale(demoX, demoY)
+		end
+	end
+	for _, name in { handName or "", "HandClick" } do
+		local object = gesture.demos[name]
+		if object and handName then
+			object.Position = UDim2.new(demoX, 0, demoY, depth)
+			tapScale(object, scale)
+			setImageFade(object, fade)
+		end
+	end
+	-- Anneau : la progression du maintien ; relâché avant la fin, retour à zéro en V4.RingReset s ; vide avant l'appui.
+	local progress = if holding then holdProgress() else nil
+	local released = ringReleasedAt
+	if released ~= nil and (still or os.clock() - released >= V4.RingReset) then
+		ringReleasedAt = nil
+		released = nil
+	end
+	local shownFill = TutorialV4.RingShown(progress, if released then os.clock() - released else nil, ringFrom)
+	if holding then
+		ringFrom = shownFill
+	end
+	setHoldFill(shownFill)
 end
 
 local function setFill(fill: GuiObject?, ratio: number?)
@@ -1469,7 +2004,10 @@ local function hideAll()
 		gesture.gui.Enabled = false
 	end
 	hideCorners()
-	updateLock(nil, nil)
+	hideLock()
+	updatePath(nil, nil)
+	demoName = nil
+	wantedText, wantedSub, textChangedAt = "", nil, nil
 	updateShopSign(false)
 	updateGoalBoard(false, nil, 0, 0, nil, "")
 	updateNextSpot(nil)
@@ -1530,7 +2068,9 @@ local function refresh()
 	end
 	if lastHint == "WaitUnlock" and hint == "TakeUnlocked" then
 		playSound("UI_Tuto_Unlock")
-		lockOpenUntil = clock + V4.LockOpenTime -- décision 13 : le cadenas s'ouvre
+		if lockFull then
+			lockOpenAt = clock -- L-883 (2) : le cadenas complet s'ouvre (animateLock) ; secondes seules : elles partent
+		end
 	end
 	if lastStep == 5 and step == 6 then
 		playSound("UI_Tuto_Coin")
@@ -1613,6 +2153,13 @@ local function refresh()
 	end
 	ctx.secured = clock < securedUntil
 	ctx.insideShop = insideShop()
+	-- L-883 (4) : hors de sa boutique (étapes 4 à 7), la cible du serveur est le seuil de sa porte.
+	if step >= 4 and step <= 7 and not ctx.insideShop and root and target then
+		ctx.doorDistance = (root.Position - target).Magnitude
+	end
+	-- L-893 : marques en plus de la flèche de bord (Features.TutorialV4Marks) ; éteint : ni coins, ni Steps.
+	local marks = TutorialV4.On(Features, isDev, "TutorialV4Marks")
+	ctx.marks = marks
 	local inventory = stateOf("InventoryController")
 	if inventory then
 		ctx.inventoryOpen = inventory.Open == true
@@ -1715,13 +2262,22 @@ local function refresh()
 		if objective.gui.Enabled ~= not hidden then
 			objective.gui.Enabled = not hidden
 		end
-		setText(objective.label, result.Text)
-		setText(objective.sub, result.Sub)
-		setVisible(objective.check, clock < checkUntil)
+		-- L-883 (5) : la consigne change par une transition (animateText) ; (4) « près » de sa porte, elle s'efface.
+		if result.Quiet then
+			wantText("", nil, clock)
+		else
+			wantText(result.Text, result.Sub, clock)
+		end
+		-- L-883 (6) : CheckIcon facultatif ; sans image (coche retirée de la maquette), jamais montré.
+		setVisible(objective.check, clock < checkUntil and checkShowable(objective))
 		setVisible(objective.progress, result.Progress ~= nil)
 		setFill(objective.fill, result.Progress)
-		-- Jauge vers l'arme : BB_TutorialGoal de Clément au-dessus de la cible (sinon du joueur), sinon celle du repli.
-		local goalAt = if target then target + Vector3.new(0, 4, 0) elseif root then root.Position + Vector3.new(0, 4, 0) else nil
+		-- Jauge vers l'arme : BB_TutorialGoal de Clément au-dessus de la cible (sinon du joueur), sinon celle du repli. L-883 (3),
+		-- D2 : sur la plaque, posée sur son dessus (l'écart est celui du billboard de Clément, 24 à 28 px).
+		local goalAt = if result.Perimeter and worldObject then topOf(worldObject, target)
+			elseif target then target + Vector3.new(0, 4, 0)
+			elseif root then root.Position + Vector3.new(0, 4, 0)
+			else nil
 		local onBoard = updateGoalBoard(result.Goal and not hidden, goalAt, ctx.cash or 0, ctx.toolPrice or 0, result.GoalProgress, ctx.toolName or "")
 		setVisible(objective.goal, result.Goal and not onBoard)
 		if result.Goal and not onBoard then
@@ -1733,16 +2289,35 @@ local function refresh()
 		local edge = objective.edge
 		local camera = Workspace.CurrentCamera
 		local ex, ey, angle = nil, nil, nil
-		if target and camera and result.Gestures and result.Gui == nil then
+		local onTarget = false
+		local moving = not marks and TutorialV4.Moves(result.Key)
+		if target and camera and (result.Gestures or moving) and result.Gui == nil and not hidden then
 			local projected = camera:WorldToViewportPoint(target)
 			ex, ey, angle = TutorialV4.EdgePoint(projected.X, projected.Y, projected.Z, camera.ViewportSize.X, camera.ViewportSize.Y)
+			-- L-893 (v5.1, a) : cible à l'écran, consigne de déplacement, sans marques : la même flèche au centre du bord haut de la
+			-- cible, pointe vers le bas ; à V4.ArrowArrive studs, plus rien (arrivé).
+			local far = root == nil or (root.Position - target).Magnitude > V4.ArrowArrive
+			if ex == nil and moving and far then
+				local box = screenBox(worldObject, target, camera)
+				if box then
+					ex, ey, angle = TutorialV4.TargetArrow((box.X + box.Z) / 2, box.Y, box.W, camera.ViewportSize.X, camera.ViewportSize.Y)
+					onTarget = ex ~= nil
+				end
+			end
 		end
 		edgeShown = ex ~= nil
+		targetArrowShown = onTarget
+		-- L-893 (v5.1, c) : la ligne au sol avec la flèche sur la cible, jamais avec la flèche de bord.
+		if onTarget and root and target then
+			updatePath(pathEnd(root, worldObject, target))
+		else
+			updatePath(nil, nil)
+		end
 		if edge then
 			setVisible(edge, edgeShown)
 			if ex and ey and angle then
 				edge.Position = UDim2.fromScale(ex, ey)
-				edge.Rotation = angle
+				edge.Rotation = angle + arrowTurn(edge)
 			end
 		end
 		fallbackShown = objective.fallback and not hidden
@@ -1762,42 +2337,64 @@ local function refresh()
 		pcall(controller.SetGuiTarget, guiTarget)
 	end
 
-	-- Démonstration du geste : sur l'élément d'écran visé, sinon au milieu de l'écran, hors des zones du joystick et du saut.
+	-- Démonstration du geste (L-883 (1)) : le bout du doigt sur l'élément d'écran visé, sinon sur la cible du monde à l'écran
+	-- (vitre, caisse, objet), sinon au milieu ; hors des zones du joystick et du saut. La boucle (tape, main qui s'efface à
+	-- l'appui, anneau) tourne à chaque image (animateDemo).
 	local demo = if result.Gestures and not hidden then result.Demo else nil
 	local gesture = resolveGesture(demo ~= nil)
 	if gesture then
 		if gesture.gui.Enabled ~= (demo ~= nil) then
 			gesture.gui.Enabled = demo ~= nil
 		end
-		for name, object in gesture.demos do
-			setVisible(object, name == demo)
+		local key = `{result.Key}|{demo or ""}`
+		if key ~= demoKey then
+			demoKey = key
+			demoSince = clock
 		end
-		local shownDemo = if demo then gesture.demos[demo] else nil
-		if shownDemo and demo then
-			local camera = Workspace.CurrentCamera
-			local viewport = if camera then camera.ViewportSize else Vector2.new(1, 1)
+		demoName, demoInput = demo, input
+		if demo then
 			local x, y = 0.5, 0.55
-			if guiTarget and viewport.X > 0 and viewport.Y > 0 then
-				local center = guiTarget.AbsolutePosition + guiTarget.AbsoluteSize / 2
-				x, y = center.X / viewport.X, (center.Y - guiTarget.AbsoluteSize.Y) / viewport.Y
+			local px: Vector2? = nil
+			if guiTarget then
+				px = screenPoint(guiTarget, gesture.gui)
+			elseif demo ~= "Steps" then
+				px = worldOnScreen(worldObject, target, gesture.gui)
 			end
-			x, y = TutorialV4.SafePosition(x, y)
-			local bob = if reducedMotion() then 0 else 0.015 * math.abs(math.sin(clock * math.pi / 0.6))
-			shownDemo.Position = UDim2.fromScale(x, y - bob)
+			local area = if gesture.root then gesture.root.AbsoluteSize else gesture.gui.AbsoluteSize
+			if px and area.X > 0 and area.Y > 0 then
+				x, y = px.X / area.X, px.Y / area.Y
+			end
+			demoX, demoY = TutorialV4.SafePosition(x, y)
 		end
+	else
+		demoName = nil
 	end
 
 	-- Coins dorés sur la cible du monde ; cadenas de l'antivol ; enseigne de sa boutique.
 	if result.Corners and target and not hidden then
-		showCorners(worldObject, target, result.Pulse)
+		showCorners(worldObject, target, result.Pulse, result.Perimeter)
+		cornersPerimeter = result.Perimeter
 	else
 		hideCorners()
 	end
-	local lockOpen = hint == "TakeUnlocked" and clock < lockOpenUntil and not hidden
-	updateLock(if result.Lock ~= nil or lockOpen then worldObject else nil, result.Lock, lockOpen)
+	-- L-883 (2) : pendant l'antivol, BB_TutorialLock sur l'objet (secondes seules si le badge du jeu se voit) ; à la fin, le
+	-- cadenas complet s'ouvre (animateLock), puis part.
+	if result.Lock ~= nil and worldObject and not hidden then
+		updateLock(worldObject, result.Lock, badgeShown(worldObject))
+	elseif not (lockOpenAt ~= nil and hint == "TakeUnlocked" and not hidden) then
+		hideLock()
+	end
 	-- Décision 13 : pendant l'antivol, le futur présentoir en fond discret.
-	updateNextSpot(if hint == "WaitUnlock" and not hidden then nextSpot() else nil)
-	updateShopSign(step >= 4 and step <= 7 and not ctx.insideShop and not hidden)
+	-- L-893 : la marque grise disparaît sans Features.TutorialV4Marks (le plus sobre).
+	updateNextSpot(if hint == "WaitUnlock" and not hidden and marks then nextSpot() else nil)
+	-- L-893 (v5.1) : l'enseigne BB_YourShop seulement avec les marques (la porte est éclairée à la place).
+	updateShopSign(step >= 4 and step <= 7 and not ctx.insideShop and not hidden and marks)
+	-- L-893 (v5.1) : voile et cadre sur la cible du monde, sauf la nuit, pendant RUN TO SAFETY! et sous la lampe.
+	local tutorialApi = sibling("TutorialController")
+	if tutorialApi and type(tutorialApi.SetFrameAllowed) == "function" then
+		local dark = hint == "Night" or hint == "NightClosed" or hint == "GuardLight" or result.Key == "RunToSafety" or result.Key == "StreetOpens"
+		pcall(tutorialApi.SetFrameAllowed, not dark)
+	end
 	-- Décision 5 : à la confirmation SAFE, la vignette vole vers sa vraie case (barre), sinon vers le sac.
 	if flyPending then
 		if not ctx.secured or hidden then
@@ -1810,9 +2407,18 @@ local function refresh()
 			end
 		end
 	end
-	if holdBegan == nil then
-		setHoldFill(0)
+end
+
+-- À chaque image (L-883) : transition de la consigne, boucle de la démonstration, anneau, cadenas qui s'ouvre.
+local function animate()
+	if not on() then
+		return
 	end
+	local clock = os.clock()
+	local still = reducedMotion()
+	animateText(clock, still)
+	animateDemo(clock, still)
+	animateLock(clock, still)
 end
 
 function TutorialV4Controller.GetState(): { [string]: any }
@@ -1829,13 +2435,20 @@ function TutorialV4Controller.GetState(): { [string]: any }
 		CornersFallback = cornersShown and cornersFallback,
 		Input = lastInput,
 		Edge = edgeShown,
+		TargetArrow = targetArrowShown, -- L-893 : la flèche est au-dessus de la cible à l'écran (sinon au bord)
+		Path = pathShown, -- L-893 (v5.1) : marques de la ligne au sol montrées
 		Goal = if guide then guide.Goal else false,
 		Fallback = fallbackShown,
 		Aid = aidLevel, -- tranche 2 : aide graduée (0, 1 : geste démontré)
 		Revalidate = if guide then guide.Revalidate else false,
 		Shelter = shelterPoint, -- point hors lumière visé sous la lampe
 		NextSpot = spotMark ~= nil and spotMark.Enabled,
-		LockOpen = lock ~= nil and lock.Enabled and lockOpenUntil > os.clock(),
+		LockOpen = lockOpenAt ~= nil, -- L-883 : le cadenas s'ouvre (fondu vers LockOpen, puis le vert tient)
+		Quiet = if guide then guide.Quiet else false, -- L-883 (E « près ») : consigne effacée, l'enseigne reste
+		Perimeter = cornersShown and cornersPerimeter, -- L-883 (D1, D2) : coins sur le périmètre de la plaque
+		LockFull = lock ~= nil and lock.Enabled and lockFull, -- L-883 (C) : cadenas complet (sinon ses secondes seules)
+		DemoShown = demoName, -- L-883 : démonstration montrée (après le repli Steps et la nuit)
+		ObjectiveText = wantedText, -- L-883 (5) : consigne demandée (la transition l'amène à l'écran)
 	}
 end
 
@@ -1871,6 +2484,7 @@ function TutorialV4Controller.Start()
 			if promptKind(prompt) == "OpenBox" then
 				releasedAt = os.clock()
 			end
+			ringReleasedAt = os.clock() -- L-883 (1) : l'anneau revient à zéro en V4.RingReset s
 			pendingMiss = "HoldReleased" -- aide graduée : maintien relâché trop tôt
 		end
 	end)
@@ -1907,8 +2521,9 @@ function TutorialV4Controller.Start()
 	end)
 	local elapsed = REFRESH
 	RunService.Heartbeat:Connect(function(dt: number)
-		if holdBegan ~= nil then
-			pcall(setHoldFill, holdProgress()) -- chaque image pendant un maintien
+		local okAnim, errAnim = pcall(animate :: any)
+		if not okAnim then
+			warn(`[TutorialV4Controller] {errAnim}`)
 		end
 		elapsed += dt
 		if elapsed >= REFRESH then

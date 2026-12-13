@@ -17,6 +17,16 @@
 --       level 0 : rien ; 1 : démontrer le geste (MissRepeat erreurs identiques, ou IdleAid s d'inaction près de la cible) ;
 --       revalidate : vrai une fois toutes les IdleRevalidate s sans progrès (cible et invite revalidées)
 --   TutorialV4.Shelter(x, z, lit, allowed) -> (number?, number?)   section 09 V2 : point au sol hors lumière le plus proche
+-- L-883 (guidage v4 validé par Clément, posé dans le DEV v2368), mouvements en fonctions pures (temps en s) :
+--   TutorialV4.Tap(t, input) -> (depthPx, scale, contact)   main qui tape, boucle TapRest + TapDown + TapContact + TapBack
+--   TutorialV4.HoldHand(since) -> number                    transparence de la main depuis l'appui sur la caisse (0 → 1)
+--   TutorialV4.RingShown(progress, releasedSince?, fromProgress?) -> number   anneau : maintien, ou retour à zéro après relâche
+--   TutorialV4.RingRotations(progress) -> (right, left)     rotations des UIGradient des deux moitiés (départ à midi, horaire)
+--   TutorialV4.TargetArrow(cx, top, bottom, w, h) -> (x?, y?, angle?)   L-893 (v5.1) : la flèche rouge sur la cible à l'écran
+--   TutorialV4.PathMarks(x0, y0, x1, y1, h) -> { { x, y, size, angle } }   L-893 (v5.1) : la ligne au sol, en px de l'écran
+--   TutorialV4.Moves(key) -> boolean                                     consigne de déplacement (ligne et flèche rouge)
+--   TutorialV4.TextPhase(since) -> ("old" | "new", transparency)   changement de consigne, jamais les deux ensemble
+--   TutorialV4.LockOpen(since) -> (closedT, openT, shown)   cadenas qui s'ouvre : fondu vers LockOpen, puis le vert tient
 
 local Tutorial = require(script.Parent.Config.Tutorial)
 
@@ -72,6 +82,10 @@ export type Context = {
 	nightLeft: number?, -- s avant l'aube (NightPhaseEndsAt), phase Night
 	-- Sous la lampe : un point hors lumière atteignable a été trouvé (la flèche y va), sinon la limite seulement.
 	shelter: boolean?,
+	-- L-883 : studs entre le joueur et le seuil de sa porte (la cible du serveur hors de sa boutique, étapes 4 à 7).
+	doorDistance: number?,
+	-- L-893 (Features.TutorialV4Marks) : les marques en plus de la flèche de bord (coins, Steps) ; faux : aucune.
+	marks: boolean?,
 	-- Aide graduée (section 14 V2, AidStep) : 1 = démontrer le geste ; revalidate : la cible pulse (revalidée).
 	aid: number?,
 	revalidate: boolean?,
@@ -92,6 +106,8 @@ export type Guide = {
 	Pulse: boolean, -- la cible pulse (plaque : argent en poche + prêt sur la plaque ≥ prix)
 	Gestures: boolean, -- faux : aucun geste ni démonstration (ouverture engagée, attente imposée)
 	Revalidate: boolean, -- aide graduée : 8 s sans progrès, cible et invite revalidées (le client les relit, la cible pulse)
+	Quiet: boolean, -- L-883 (E « près ») : la consigne s'efface, le reste (enseigne, chevrons) reste
+	Perimeter: boolean, -- L-883 (D1, D2) : coins sur le périmètre de la plaque (sa boîte vue à l'écran)
 }
 
 -- Aide graduée (section 14 V2) : état par joueur, tenu par le client.
@@ -218,6 +234,8 @@ local function guide(key: string, vars: { [string]: any }?): Guide
 		Pulse = false,
 		Gestures = true,
 		Revalidate = false,
+		Quiet = false,
+		Perimeter = false,
 	}
 end
 
@@ -357,12 +375,15 @@ local function bringGuide(ctx: Context): Guide
 	if not ctx.insideShop then
 		local g = guide("GoToShop")
 		g.Demo = "Steps"
+		-- L-883 (4) : « loin » = consigne + chevrons ; « près » du seuil = la consigne s'efface, l'enseigne reste.
+		g.Quiet = ctx.doorDistance ~= nil and ctx.doorDistance <= V4.ShopNear
 		return g
 	end
 	if ctx.placing then
 		local g = guide(if ctx.aimValid == false then "TryRing" else "PlaceFloor")
 		g.Gesture = TutorialV4.Gesture("PlaceFloor", ctx.input, ctx.placeKey)
-		g.Demo = if idleAid(ctx) then demoFor(ctx.input, false) else nil
+		-- L-893 (v5.1, image 17) : sans marques, la main tout de suite sur le point de pose.
+		g.Demo = if idleAid(ctx) or not ctx.marks then demoFor(ctx.input, false) else nil
 		return g
 	end
 	if ctx.inventoryOpen then
@@ -400,16 +421,21 @@ local function displayGuide(ctx: Context): Guide?
 	if hint == "PlaceFloorItem" then
 		return bringGuide(ctx)
 	elseif hint == "WaitUnlock" then
+		-- L-883 (2) : phase passive, « WAIT FOR IT TO UNLOCK », ni main ni coins. Avec les marques : le cadenas et ses secondes
+		-- au-dessus de l'objet (BB_TutorialLock). L-893 (v5.1, image 18), sans marques : le badge d'antivol du jeu suffit, les
+		-- secondes en sous-ligne (« 3s ») et la barre.
 		local g = guide("Unlocking")
-		g.Corners = true
 		g.Gestures = false
 		local left = ctx.have
 		if left ~= nil then
-			g.Lock = math.max(0, left)
-			g.Sub = TutorialV4.Fill(SUBS.Unlock, { seconds = math.ceil(math.max(0, left)) })
-			local total = ctx.need
-			if total ~= nil and total > 0 then
-				g.Progress = math.clamp(1 - left / total, 0, 1)
+			if ctx.marks then
+				g.Lock = math.max(0, left)
+			else
+				g.Sub = TutorialV4.Fill(SUBS.Unlock, { seconds = math.ceil(math.max(0, left)) })
+				local total = ctx.need
+				if total ~= nil and total > 0 then
+					g.Progress = math.clamp(1 - left / total, 0, 1)
+				end
 			end
 		end
 		return g
@@ -451,9 +477,11 @@ local function displayGuide(ctx: Context): Guide?
 	return nil
 end
 
+-- L-883 (3) D1 : « STEP ON THE GREEN PAD », coins sur le périmètre de la plaque et chevrons jusqu'à son bord, sans la carte.
 local function padGuide(ctx: Context, key: string): Guide
 	local g = guide(key)
 	g.Corners = true
+	g.Perimeter = true
 	g.Demo = "Steps"
 	local ready = ctx.padReady
 	if ready ~= nil and ready >= 1 then
@@ -486,7 +514,8 @@ local function trainGuide(ctx: Context): Guide
 		g.Corners = true
 		g.Demo = "Steps"
 	end
-	if need > 0 then
+	-- L-893 (v5.1, image 22) : pas de barre vide avant de monter sur le tapis, sans marques.
+	if need > 0 and (have > 0 or ctx.onTreadmill or ctx.marks) then
 		g.Progress = math.clamp(have / need, 0, 1)
 	end
 	return g
@@ -499,38 +528,46 @@ local function buyGuide(ctx: Context): Guide
 	local cash = ctx.cash or ctx.have or 0
 	local fallback = displayGuide(ctx) -- rien d'exposé : le guidage de l'étape 5 (TutorialStep7Guide)
 	if fallback then
-		return withGoal(fallback, ctx)
+		return fallback -- L-893 : la carte de l'arme seulement avec COLLECT MORE CASH (D2)
 	end
 	if ctx.hint == "CollectCash" then
 		local ready = ctx.padReady or 0
 		-- Assez en poche et sur la plaque : marcher sur la plaque ; sinon, encaisser ce qui est prêt et attendre.
 		local g = guide(if ready >= 1 then "StepOnPad" else "CollectMore")
 		g.Corners = true
+		g.Perimeter = true
 		g.Demo = if ready >= 1 then "Steps" else nil
 		g.Gestures = ready >= 1
 		g.Pulse = ready >= 1 and cash + ready >= price
 		if ready >= 1 then
+			-- L-883 (3) : D1 (plaque à encaisser), sans la carte.
 			g.Sub = TutorialV4.Fill(SUBS.MoneyReady, { have = money(cash), need = money(price), ready = money(ready) })
-		else
-			g.Sub = TutorialV4.Fill(SUBS.Money, { have = money(cash), need = money(price) })
+			return g
+		end
+		-- L-883 (3) : D2 après l'encaissement, « COLLECT MORE CASH » avec BB_TutorialGoal, coins gardés. L-893 (v5.1, image
+		-- 24), sans marques : « $X / $prix » en sous-ligne et la barre (unmarked retire la carte).
+		g.Sub = TutorialV4.Fill(SUBS.Money, { have = money(cash), need = money(price) })
+		if not ctx.marks and price > 0 then
+			g.Progress = math.clamp(cash / price, 0, 1)
 		end
 		return withGoal(g, ctx)
 	end
+	-- L-893 : la carte de l'arme (BB_TutorialGoal) seulement avec COLLECT MORE CASH (D2), jamais ailleurs.
 	if ctx.shopOpen then
 		local g = guide("BuyTool", { tool = tool })
 		g.Gui = "Buy"
 		g.Gesture = nil
-		return withGoal(g, ctx)
+		return g
 	end
 	if ctx.promptShown == "Shop" then
 		local g = guide("OpenShop")
 		g.Gesture = promptGesture(ctx, false)
 		g.Demo = demoFor(ctx.input, false)
-		return withGoal(g, ctx)
+		return g
 	end
 	local g = guide("GoToToolShop", { shop = V4.ShopName })
 	g.Demo = "Steps"
-	return withGoal(g, ctx)
+	return g
 end
 
 -- La consigne unique (sections 06 à 12), avant l'aide graduée.
@@ -575,13 +612,13 @@ local function resolve(ctx: Context): Guide
 			return g
 		end
 		if hint == "CollectCash" then
-			return withGoal(padGuide(ctx, "StepOnPad"), ctx)
+			return padGuide(ctx, "StepOnPad") -- L-883 (3) : D1, la carte vient seulement avec COLLECT MORE CASH (D2)
 		end
 		local idle = guide("DisplayItem")
 		idle.Corners = true
 		return idle
 	elseif step == 6 then
-		return withGoal(trainGuide(ctx), ctx)
+		return trainGuide(ctx) -- L-893 : jamais la ventouse au-dessus du tapis (la carte : COLLECT MORE CASH seulement)
 	elseif step == 7 then
 		return buyGuide(ctx)
 	end
@@ -590,6 +627,21 @@ local function resolve(ctx: Context): Guide
 	none.Text = ""
 	none.Gestures = false
 	return none
+end
+
+-- L-893 (Features.TutorialV4Marks éteint) : une seule flèche (celle du bord, tant que la cible n'est pas à l'écran) : ni coins
+-- sur la cible, ni Steps (le repli à l'écran des chevrons au sol, éteints eux aussi).
+local function unmarked(g: Guide, ctx: Context): Guide
+	if ctx.marks then
+		return g
+	end
+	g.Corners = false
+	g.Pulse = false
+	g.Goal = false -- L-893 : la somme reste en sous-ligne de la consigne (« $60 / $110 »), sans carte
+	if g.Demo == "Steps" then
+		g.Demo = nil
+	end
+	return g
 end
 
 -- Consignes où le geste est de marcher (l'aide montre des pas) ; les autres : appui, clic (main, curseur).
@@ -605,7 +657,7 @@ local WALK: { [string]: boolean } = {
 function TutorialV4.Resolve(ctx: Context): Guide
 	local g = resolve(ctx)
 	if not g.Gestures or g.Text == "" then
-		return g
+		return unmarked(g, ctx)
 	end
 	if (ctx.aid or 0) >= 1 and g.Demo == nil and g.Gui ~= "Buy" then
 		g.Demo = if WALK[g.Key] then "Steps" else demoFor(ctx.input, false)
@@ -614,7 +666,150 @@ function TutorialV4.Resolve(ctx: Context): Guide
 		g.Revalidate = true
 		g.Pulse = g.Pulse or g.Corners
 	end
-	return g
+	return unmarked(g, ctx)
+end
+
+------------------------------------------------------------------------------
+-- L-883 : mouvements (temps en s, valeurs de Config/Tutorial.V4)
+------------------------------------------------------------------------------
+
+-- Main qui tape (Hand, Cursor) : (enfoncement en px, échelle, contact) à l'instant t de la boucle. Contact : HandClick à la
+-- place de la main, s'il est livré. Souris (Keyboard) : TapDepthMouse px, sinon TapDepthTouch.
+function TutorialV4.Tap(t: number, input: Input): (number, number, boolean)
+	local depth = if input == "Keyboard" then V4.TapDepthMouse else V4.TapDepthTouch
+	local loop = V4.TapRest + V4.TapDown + V4.TapContact + V4.TapBack
+	local phase = t % loop
+	local function at(share: number): (number, number)
+		return depth * share, 1 + (V4.TapScale - 1) * share
+	end
+	if phase < V4.TapRest then
+		return 0, 1, false
+	end
+	phase -= V4.TapRest
+	if phase < V4.TapDown then
+		local d, s = at(phase / V4.TapDown)
+		return d, s, false
+	end
+	phase -= V4.TapDown
+	if phase < V4.TapContact then
+		local d, s = at(1)
+		return d, s, true
+	end
+	phase -= V4.TapContact
+	local d, s = at(1 - math.min(1, phase / V4.TapBack))
+	return d, s, false
+end
+
+-- Transparence de la main depuis l'appui sur la caisse : elle s'efface en HoldHandFade s.
+function TutorialV4.HoldHand(since: number): number
+	return math.clamp(since / V4.HoldHandFade, 0, 1)
+end
+
+-- Remplissage montré de l'anneau (0 à 1) : la progression du maintien ; relâché (releasedSince s, depuis fromProgress) : le
+-- retour à zéro en RingReset s. Jamais rempli sans appui.
+function TutorialV4.RingShown(progress: number?, releasedSince: number?, fromProgress: number?): number
+	if progress ~= nil then
+		return math.clamp(progress, 0, 1)
+	end
+	if releasedSince ~= nil and fromProgress ~= nil and releasedSince < V4.RingReset then
+		return math.clamp(fromProgress, 0, 1) * (1 - releasedSince / V4.RingReset)
+	end
+	return 0
+end
+
+-- Anneau rempli de midi dans le sens horaire jusqu'à progress (0 à 1), en deux moitiés (droite : 0 à 50 %, gauche : 50 à
+-- 100 %), chacune une copie de l'image découpée par sa moitié, masquée par un UIGradient en marche nette (transparent sur la
+-- première moitié de son axe) : rotation du dégradé de chaque moitié, en degrés (axe tourné dans le sens horaire de l'écran).
+function TutorialV4.RingRotations(progress: number): (number, number)
+	local angle = math.clamp(progress, 0, 1) * 360
+	local right = math.clamp(angle, 0, 180)
+	local left = math.clamp(angle, 180, 360)
+	return right + 180, left + 180
+end
+
+-- L-893 (v5.1) : consignes de déplacement (images 01, 03, 06, 07, 11, 13, 20, 21, 22, 29 du déroulé), les seules avec la
+-- ligne au sol et la flèche rouge ; arrivé (frapper, ouvrir, prendre, attendre…) : aucune flèche.
+local MOVES: { [string]: boolean } = {
+	GoToStore = true, GetCloser = true, GoInside = true, FindOpenStore = true, GoToBox = true, OutOfLight = true,
+	RunToSafety = true, GoToShop = true, DisplayItem = true, StepOnPad = true, StepOnTreadmill = true, BackOnTreadmill = true,
+	GoToToolShop = true, StealAnother = true,
+}
+function TutorialV4.Moves(key: string): boolean
+	return MOVES[key] == true
+end
+
+-- L-893 (v5.1, a) : la flèche rouge sur la cible à l'écran : cx (centre en x), top et bottom (bords haut et bas) en px de
+-- l'écran (w, h). Centre du bord haut, pointe vers le bas, au-dessus du bord ; bord trop haut (sous la consigne) : dans le
+-- rectangle, sous le bord. Rend (parts de l'écran, direction 90° = vers le bas, 0 = vers la droite, sens horaire) ; nil si
+-- la cible n'est pas à l'écran (EdgePoint s'en charge).
+function TutorialV4.TargetArrow(cx: number, top: number, bottom: number, w: number, h: number): (number?, number?, number?)
+	if w <= 0 or h <= 0 or cx < 0 or cx > w or bottom < 0 or top > h then
+		return nil, nil, nil
+	end
+	local edge = math.max(0, top) / h
+	local y = edge - V4.ArrowLift
+	if y < V4.ArrowTop then
+		y = edge + V4.ArrowInside
+	end
+	local x, safeY = TutorialV4.SafePosition(cx / w, y)
+	return x, safeY, 90
+end
+
+export type PathMark = { x: number, y: number, size: number, angle: number }
+
+-- L-893 (v5.1, c) : la ligne au sol, du pied du joueur (x0, y0) à la cible (x1, y1), en px de l'écran de hauteur h : une marque
+-- toutes les PathStep × h en partant de PathEndGap × h avant la cible, PathCount au plus, jamais derrière le pied ; largeur
+-- (size, px) de PathFar × h près de la cible à PathNear × h près du joueur ; angle : direction joueur → cible (degrés,
+-- 0 = vers la droite, sens horaire). Liste vide : trop court.
+function TutorialV4.PathMarks(x0: number, y0: number, x1: number, y1: number, h: number): { PathMark }
+	local marks: { PathMark } = {}
+	local dx, dy = x1 - x0, y1 - y0
+	local length = math.sqrt(dx * dx + dy * dy)
+	local step, gap = V4.PathStep * h, V4.PathEndGap * h
+	if h <= 0 or length < gap + step * 0.5 then
+		return marks
+	end
+	local ux, uy = dx / length, dy / length
+	local angle = math.deg(math.atan2(dy, dx))
+	for index = 1, V4.PathCount do
+		local back = gap + step * (index - 1) -- px avant la cible
+		if back > length then
+			break
+		end
+		local share = back / length -- 0 près de la cible, 1 au pied
+		local size = (V4.PathFar + (V4.PathNear - V4.PathFar) * share) * h
+		table.insert(marks, { x = x1 - ux * back, y = y1 - uy * back, size = size, angle = angle })
+	end
+	return marks
+end
+
+-- Changement de consigne, `since` s après : l'ancienne s'efface (TextOut), puis la nouvelle apparaît (TextIn) ; transparence
+-- du texte montré.
+function TutorialV4.TextPhase(since: number): ("old" | "new", number)
+	if since < V4.TextOut then
+		return "old", math.clamp(since / V4.TextOut, 0, 1)
+	end
+	local inside = since - V4.TextOut
+	if inside < V4.TextIn then
+		return "new", 1 - inside / V4.TextIn
+	end
+	return "new", 0
+end
+
+-- Cadenas qui s'ouvre, `since` s après la fin de l'antivol : (transparence du cadenas fermé, de LockOpen, montré). Fondu
+-- en LockOpenTurn s, puis le vert tient LockOpenHold s.
+function TutorialV4.LockOpen(since: number): (number, number, boolean)
+	if since < 0 then
+		return 0, 1, true
+	end
+	if since < V4.LockOpenTurn then
+		local share = since / V4.LockOpenTurn
+		return share, 1 - share, true
+	end
+	if since < V4.LockOpenTurn + V4.LockOpenHold then
+		return 1, 0, true
+	end
+	return 1, 0, false
 end
 
 function TutorialV4.AidNew(now: number): AidState
