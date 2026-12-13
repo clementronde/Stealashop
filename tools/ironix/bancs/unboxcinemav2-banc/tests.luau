@@ -499,7 +499,17 @@ for _ = 1, 40 do
 	UC.Step(ns, DT)
 end
 local nc = UC.Crate(ns)
-check(nc == nil and UC.Shot(ns).Mix == 0, "C5 caisse jamais vue : pas de cadrage de caisse (le calque garde l'image d'avant)")
+check(nc == nil and UC.Shot(ns).Mix == 0 and UC.Shot(ns).Weight == 0, "C5 caisse jamais vue : pas de cadrage de caisse (le calque garde l'image d'avant)")
+UC.On(ns, "Burst", UnboxCfg.New.BurstHold)
+local nsMax, nsJump, nsPrev = 0, 0, 0
+for _ = 1, 30 do
+	UC.Step(ns, DT)
+	local w = UC.Shot(ns).Weight
+	nsJump = math.max(nsJump, w - nsPrev)
+	nsPrev = w
+	nsMax = math.max(nsMax, w)
+end
+check(nsMax >= 1 - 1e-6 and nsJump < 0.35, `C6 caisse jamais vue : après l'éclatement, rapprochement en douceur, sans coupure (saut max {nsJump})`)
 UC.Destroy(ns)
 
 ------------------------------------------------------------------------------

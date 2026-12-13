@@ -853,6 +853,10 @@ local function shotV2(state: State): Shot
 		if state.burstT ~= nil and state.t >= state.pushStart then
 			mix = ease("cubic", clamp01((state.t - state.pushStart) / math.max(state.pushTime, 1e-3)))
 		end
+		if state.crateCenter == nil then
+			-- Caisse jamais vue : pas de plan avant l'éclatement, puis le rapprochement de la V1 (aucune coupure).
+			weight = math.min(weight, if state.burstT ~= nil and state.t >= state.pushStart then mix else 0)
+		end
 	end
 	local sweep = 0
 	local limit = V2.OrbitMax
