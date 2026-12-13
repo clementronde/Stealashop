@@ -13,6 +13,8 @@
 -- Ecriture : DRY_RUN = false ET ALLOW_WRITE = true (deux verrous). Sauvegarde : ServerStorage/MapBackups/<DATE>_map036_avant (clones sans tags, attribut Map036_Tags).
 -- Retour : MODE = "RESTAURER". Garde : DEV (place 131580149465482) ou LAB (univers 10779757060), Edit seulement, jamais PROD.
 -- Apres l'ecriture (exécutant) : bounds_invisible.luau (DRY_RUN puis ecriture), ContractChecker, save_place, journal de Studio, planche de 4 vues.
+local REMPLACE_PAR_V2 = true -- plan v2 (13/12) : utiliser map036_retrecir_v2.luau (vitrines au bord de la route) ; mettre false seulement pour la variante B (homothetie pure)
+if REMPLACE_PAR_V2 then print("[MAP036] remplace par map036_retrecir_v2.luau. Rien fait."); return end
 local DRY_RUN = true
 local ALLOW_WRITE = false
 local MODE = "RETRECIR" -- ou "RESTAURER"

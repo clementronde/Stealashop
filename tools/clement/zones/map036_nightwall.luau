@@ -16,6 +16,8 @@
 -- Garde : DEV (131580149465482) ou LAB (univers 10779757060), Edit seulement. A faire verifier de nuit par Cantin (le mur doit monter et fermer la porte de bord a bord).
 local DRY_RUN = true
 local MODE = "ELARGIR" -- ou "RESTAURER"
+local ABANDONNE = true -- PLAN V2 (13/12) : la chaussee garde ses 128 (porte du hub 129) et les vitrines viennent au bord de la route ; cette etape n est plus necessaire. Mettre false seulement si Clement choisit la variante B (route reduite).
+if ABANDONNE then print("[MAP036] etape abandonnee (plan v2 : route 128 gardee). Rien fait."); return end
 local DATE = "2026-12-13"
 local ETAPE = "map036_nightwall"
 local DEV_PLACE_ID = 131580149465482
