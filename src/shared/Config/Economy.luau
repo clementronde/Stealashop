@@ -7,8 +7,8 @@
 --   table 2  l'économie « B/T » : raretés × 60 (Secret à 50B $/s), zone 6 à Speed 30T, tapis à 6 crédits par seconde
 --            et 25 niveaux, prix refaits (note d'a479, « Liste exacte des valeurs de Config à changer »).
 --
--- Table active (Economy.Version, Economy.Active) : la 2 avec Features.EconomyBT (partout, false) ou avec
--- Features.EconomyBTDev dans le jeu DEV (true) ; sinon la 1. Calculée une fois, au chargement : chaque module de
+-- Table active (Economy.Version, Economy.Active) : la 2 avec Features.EconomyBT (partout, true) ou avec
+-- Features.EconomyBTDev dans le jeu DEV (true aussi) ; sinon la 1. Calculée une fois, au chargement : chaque module de
 -- Config y lit ses nombres au chargement (Rarities, Zones, Balance, Tools, Cosmetics, Training, Upgrades, ShopGrowth,
 -- SkillTree, Rebirths, Chase, Leaderboard, WeeklyLeaderboard, Admin, Offline ; Net/Definitions pour la borne de
 -- l'admin). Aucun service ne teste l'interrupteur. Sans republier : une clé Feature_EconomyBT du Creator Hub
