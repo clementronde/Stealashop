@@ -72,7 +72,6 @@ local Cosmetics = require(Shared:WaitForChild("Config"):WaitForChild("Cosmetics"
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local Format = require(Shared:WaitForChild("Format"))
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
-local ScrollTo = require(script.Parent:WaitForChild("UI"):WaitForChild("ScrollTo")) -- L-905
 local ShopCardTier = require(Shared:WaitForChild("ShopCardTier"))
 
 -- L-645 : Config/AuraMerge (retrait des auras), cherché au premier besoin ; absent (bancs à liste de modules fixe) :
@@ -567,6 +566,22 @@ local FOCUS_SETTLE = 0.6 -- s : la carte est recentrée après l'animation d'ouv
 local focusId: string? = nil
 local focusUntil = 0
 
+-- Controllers/UI/ScrollTo, cherché au premier besoin ; absent (bancs à liste de modules fixe) : la liste ne défile pas.
+local scrollToModule: any = nil
+local function showCard(frame: GuiObject)
+	if scrollToModule == nil then
+		local ok, result = pcall(function(): any
+			local folder = script.Parent:FindFirstChild("UI")
+			local module = if folder ~= nil then folder:FindFirstChild("ScrollTo") else nil
+			return if module ~= nil then (require :: any)(module) else nil
+		end)
+		scrollToModule = if ok and type(result) == "table" then result else false
+	end
+	if scrollToModule ~= false and frame.Parent ~= nil then
+		scrollToModule.Show(frame)
+	end
+end
+
 -- Onglet de l'objet attendu (nil : pas d'objet attendu, ou délai passé).
 local function focusTab(): Kind?
 	local id = focusId
@@ -590,12 +605,8 @@ local function applyFocus(current: Shop)
 		if row.def.Id == id then
 			focusId = nil
 			local frame = row.frame
-			task.defer(ScrollTo.Show, frame)
-			task.delay(FOCUS_SETTLE, function()
-				if frame.Parent ~= nil then
-					ScrollTo.Show(frame)
-				end
-			end)
+			task.defer(showCard, frame)
+			task.delay(FOCUS_SETTLE, showCard, frame)
 			return
 		end
 	end

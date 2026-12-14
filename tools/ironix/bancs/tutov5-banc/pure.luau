@@ -148,12 +148,13 @@ for _, name in { "TutorialV5", "PlaceIncomeFlyOff" } do
 	check(Features[name] == false and Features[name .. "Dev"] == true, `Config/Features chargé : {name} éteint en PROD, allumé au DEV`)
 	check(V4.On(Features, false, name) == false and V4.On(Features, true, name) == true, `{name} : PROD éteint, DEV allumé`)
 end
--- Bloc en fin de table : après ClickToPlaceDev, juste avant la fin de la table.
+-- Bloc en fin de table : après ClickToPlaceDev, juste avant la fin de la table, ou juste avant le bloc commenté d'un
+-- interrupteur ajouté ensuite en fin de table (L-905, banc bandeaux ; copie d'avant : pure.luau.avant-bandeaux).
 do
 	local text = SOURCES[F] or ""
 	local a = string.find(text, "\tClickToPlaceDev = true,", 1, true)
 	local b = string.find(text, "\tTutorialV5 = false,", 1, true)
-	local c = string.find(text, "\tPlaceIncomeFlyOffDev = true,\n}", 1, true)
+	local c = string.find(text, "\tPlaceIncomeFlyOffDev = true,\n}", 1, true) or string.find(text, "\tPlaceIncomeFlyOffDev = true,\n\t-- L-", 1, true)
 	check(a ~= nil and b ~= nil and c ~= nil and a < b and b < c, "Features : bloc TutorialV5 puis PlaceIncomeFlyOff en fin de table")
 end
 check(has(S, 'return v4() and auditOn("TutorialV5")'), "TutorialService : v5 = v4 et TutorialV5 (relu à chaque appel)")
