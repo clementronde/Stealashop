@@ -3464,6 +3464,14 @@ local Features = {
 	Zone1WindowHP5 = false,
 	-- Clément (14/12) : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/GameEnv.IsDevLike).
 	Zone1WindowHP5Dev = true,
+	-- Clément (14/12 : « Apres 10 min de jeu montrer la fentre free gift ») : après Config/Rewards.GroupGift.AutoOpenSeconds
+	-- (600) s de jeu dans la séance, la page Free Gift de UI_Rewards s'ouvre seule, une fois par séance ; jamais pendant le
+	-- tuto, ni par-dessus une autre fenêtre ou une ouverture de colis (elle attend qu'elles se ferment), ni si le cadeau du
+	-- groupe est déjà pris (RewardsController, Shared/FreeGiftAutoOpen ; lu à chaque vérification). Éteint en PROD (C2) ;
+	-- false = rien ne s'ouvre seul, comme avant.
+	FreeGiftAutoOpen = false,
+	-- Clément (14/12) : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	FreeGiftAutoOpenDev = true,
 }
 
 export type Features = typeof(Features)
