@@ -562,6 +562,14 @@ local function vaultBreakOn(): boolean
 	return ok and on == true
 end
 
+-- 14/12 (Features.FortuneVaultLootMix / …Dev) : lu à chaque casse, protégé comme vaultBreakOn.
+local function lootMixOn(): boolean
+	local ok, on = pcall(function(): any
+		return (require :: any)(Shared.LiveFeatures).On("FortuneVaultLootMix")
+	end)
+	return ok and on == true
+end
+
 -- Cache `root` et tout ce qu'il contient : pièces invisibles, sans collision, sans requête ni toucher ; L-796 v3 (`all`) :
 -- aussi les images, écrans, lumières et effets accrochés (le dossier BreaksAway : murs, toit, enseigne, néons).
 local function hideAll(root: Instance, all: boolean)
@@ -615,14 +623,25 @@ local function openVault(vault: Vault, breaker: Player?)
 	local storeId = `{STORE_PREFIX}{vault.Number}`
 	local odds, tier = lootOdds() -- a440 : colis de zone avec Features.ZoneBoxEverywhere
 	local points = lootPoints(model, FortuneTower.LootCount)
+	-- 14/12 (Features.FortuneVaultLootMix) : caisses de FortuneTower.LootMix, mélangées, à rareté fixe ; coupé : tirées.
+	local mix: { string }? = nil
+	if lootMixOn() then
+		local list = table.clone(FortuneTower.LootMix)
+		for i = #list, 2, -1 do
+			local j = random:NextInteger(1, i)
+			list[i], list[j] = list[j], list[i]
+		end
+		mix = list
+		tier = "à rareté fixe"
+	end
 	local placed: { string } = {}
 	-- Vague 42 (demande de Cantin) : colis à ouvrir sur place, comme sur un rayon (StoreHeistService).
 	-- Vague 50 (a158, Cantin 2026-11-14) : plus aucun colis posé au sol pour être porté fermé ; sans rayon
 	-- d'événement, la vitrine s'ouvre sans colis.
 	local spots: { any } = {}
 	local rotation = model:GetPivot().Rotation
-	for _, point in points do
-		local rarity = roll(odds, RARITY_ORDER)
+	for index, point in points do
+		local rarity = if mix then mix[index] else roll(odds, RARITY_ORDER)
 		if rarity then
 			table.insert(spots, { CFrame = CFrame.new(point) * rotation, Tier = if tier == FortuneTower.LootTier then tier else nil, Rarity = rarity }) -- a440 : pas de type pour un colis de zone
 			table.insert(placed, rarity)
@@ -637,6 +656,7 @@ local function openVault(vault: Vault, breaker: Player?)
 			SizeOdds = FortuneTower.SizeOdds,
 			Spots = spots,
 			Lifetime = FortuneTower.BoxLifetime,
+			ExactRarity = if mix then true else nil,
 		})
 		else nil
 	if shelf == nil then

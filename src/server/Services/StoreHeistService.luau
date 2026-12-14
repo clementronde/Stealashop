@@ -544,6 +544,7 @@ type Store = {
 	SizeOdds: { [string]: number }?, -- tailles garanties de l'événement (nil : celles de Mutations.Roll)
 	NextZoneChance: number?, -- vague 56 (a181, L-166 Q5) : voir EventShelfOptions
 	MinLuck: number?, -- a516 : voir EventShelfOptions
+	ExactRarity: boolean?, -- 14/12 : voir EventShelfOptions
 }
 
 -- Vague 62 : cinématique d'ouverture en cours d'un joueur (voir l'en-tête).
@@ -3087,11 +3088,12 @@ local function drawShelfContent(
 	floor: boolean?,
 	sizeOdds: { [string]: number }?,
 	zonesOnly: boolean?, -- vague 56 (a181) : rareté absente de `zones` (hors Secret, Divine ; 13/12 : VehicleZoneRarity) : la rareté en dessous
-	opener: Player? -- 01/12 (L-583) : l'ouvreur, pour la chance du serveur des mutations (nil : celle du serveur)
+	opener: Player?, -- 01/12 (L-583) : l'ouvreur, pour la chance du serveur des mutations (nil : celle du serveur)
+	exact: boolean? -- 14/12 (EventShelfOptions.ExactRarity) : l'objet est de la rareté de la caisse, sans tirage
 ): (Content?, string)
 	-- Vague 76 (Cantin et Clément, 19/11) : sur un rayon de magasin (pas d'événement, `floor` absent), l'objet n'est
 	-- jamais d'une rareté absente de la zone (ShelfBoxes.ContentWeights limitée à `zone`).
-	local wanted = drawItemRarity(boxRarity, luck, floor, if floor then nil else zone)
+	local wanted = if exact then boxRarity else drawItemRarity(boxRarity, luck, floor, if floor then nil else zone)
 	local info = Rarities.ById[wanted]
 	if info == nil then
 		return nil, wanted
@@ -3211,7 +3213,7 @@ local function reveal(slot: Slot, box: ShelfBox, luck: number)
 		if box.Zone then
 			zones = { box.Zone }
 		end
-		final, drawnRarity = drawShelfContent(box.Rarity, itemZone, luck, zones, store.Event, store.SizeOdds, nextChance ~= nil or box.Zone ~= nil, opener)
+		final, drawnRarity = drawShelfContent(box.Rarity, itemZone, luck, zones, store.Event, store.SizeOdds, nextChance ~= nil or box.Zone ~= nil, opener, store.ExactRarity)
 		-- Cantin 06/12 (Features.WeightAllBoxes) : l'objet d'un colis de rayon d'événement reçoit son poids, tiré après
 		-- lui avec la chance de cette ouverture (BoxWeight.Fill, plus haut) ; coupé : sans poids, comme avant.
 		if final ~= nil then
@@ -3290,14 +3292,17 @@ local function startOpening(player: Player, slot: Slot, box: ShelfBox)
 			luck *= boost
 		end
 	end
-	local delay = ShelfOpenState.revealDelay(luck)
+	-- 14/12 (ExactRarity, Fortune Vault) : la chance ne change pas la rareté : ni montée ni « ×N LUCK » montrées (×1) ; elle
+	-- sert encore au poids de l'objet (reveal).
+	local shownLuck = if store.ExactRarity then 1 else luck
+	local delay = ShelfOpenState.revealDelay(shownLuck)
 	local openAt = Workspace:GetServerTimeNow()
 	local opening: Opening = { ByUserId = player.UserId, Luck = luck, OpenAt = openAt }
 	box.Opening = opening
 	local model = box.Model
 	model:SetAttribute(ShelfOpenState.ByAttribute, player.UserId)
 	model:SetAttribute(ShelfOpenState.AtAttribute, openAt)
-	model:SetAttribute(ShelfOpenState.LuckAttribute, luck)
+	model:SetAttribute(ShelfOpenState.LuckAttribute, shownLuck)
 	model:SetAttribute(ShelfOpenState.RevealAtAttribute, openAt + delay)
 	-- 05/12 (Features.TruckBoxZoneLuck) : zone de l'échelle d'affichage de la luck (colis du camion ou du fourgon) ;
 	-- interrupteur coupé : aucun attribut, comme avant.
@@ -4843,6 +4848,9 @@ export type EventShelfOptions = {
 	NextZoneChance: number?,
 	-- a516 (fourgon blindé V2) : chance de chaque ouverture au moins MinLuck (×3 : la chance tirée, sinon 3). nil : la chance tirée.
 	MinLuck: number?,
+	-- 14/12 (Fortune Vault, Features.FortuneVaultLootMix) : l'objet de chaque caisse est de la rareté de la caisse (ni
+	-- montée par la chance, ni « ×N LUCK » montrée) ; la chance sert encore au poids. nil : la rareté monte, comme avant.
+	ExactRarity: boolean?,
 	Spots: { EventSpot },
 	Lifetime: number, -- s, puis tout est retiré
 }
@@ -4928,6 +4936,7 @@ local function addEventShelf(options: EventShelfOptions): Model?
 		SizeOdds = options.SizeOdds,
 		NextZoneChance = options.NextZoneChance,
 		MinLuck = options.MinLuck,
+		ExactRarity = options.ExactRarity,
 	}
 	for number, spot in options.Spots do
 		local name = string.format(SLOT_FORMAT, number)

@@ -3450,6 +3450,13 @@ local Features = {
 	ChanceHeadingTitles = false,
 	-- L-583 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ChanceHeadingTitlesDev = true,
+	-- 14/12 (Cantin : « On va mettre 2 secrets […] Légendaire et épique. ») : les 6 caisses de la Fortune Vault sont
+	-- Config/FortuneTower.LootMix (2 Secrets, 2 Légendaires, 2 Épiques) et l'objet est de la rareté de sa caisse, sans montée
+	-- par la chance ni « ×N LUCK » (FortuneTowerService.openVault, StoreHeistService ExactRarity). Lu à chaque casse.
+	-- Éteint en PROD (C2) ; false = caisses Mythique 90 / Secret 10 et montée par la chance, comme avant.
+	FortuneVaultLootMix = false,
+	-- 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	FortuneVaultLootMixDev = true,
 }
 
 export type Features = typeof(Features)

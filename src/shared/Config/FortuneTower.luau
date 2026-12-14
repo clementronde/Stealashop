@@ -116,6 +116,11 @@ local FortuneTower = {
 	-- Clément) : les mêmes chances qu'avant, sans Rarities.BoxOdds. Divine exclue (Cantin, 25/11 : gardée pour une
 	-- prochaine MAJ) : sans cela, l'arrivée d'une Divine dans ZoneOdds[6] pousserait le Mythique hors des 2 meilleures.
 	ZoneBox = { ZoneStep = 0, TopCount = 2, TopWeights = { 90, 10 }, Exclude = { "Divine" } },
+	-- 14/12 (Cantin : « On va mettre 2 secrets. Et le reste, tu vas mettre des items moins forts. Légendaire et épique. » ;
+	-- Features.FortuneVaultLootMix / …Dev) : à la place de RarityOdds et de ZoneBox, les caisses d'une casse sont exactement
+	-- celles-ci, dans un ordre mélangé à chaque casse, et l'objet sort de la rareté de sa caisse : la chance ne la monte plus
+	-- (StoreHeistService, EventShelfOptions.ExactRarity). Objets Légendaires et Épiques pris dans LootZones ; Divine exclue.
+	LootMix = { "Secret", "Secret", "Legendary", "Legendary", "Epic", "Epic" },
 	-- Vague 42 : les colis s'ouvrent sur place comme sur un rayon (Cantin) : RarityOdds y tire la rareté de la
 	-- CAISSE, minimum de l'objet (la chance ne fait que monter) ; SizeOdds y remplace le tirage de taille du
 	-- rayon (L-145 (a), valeurs validées par Clément). Vague 62 (a203) : le poids de l'objet est ensuite tiré dans le
