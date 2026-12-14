@@ -2291,6 +2291,35 @@ for _, screenDef in UI.Screens do
 		end
 	end
 end
+-- L-901 point 1 (Clément 13/12 ; Features.AdminEventsTab, Admin/PanelV7) : onglet unique des boosts et des événements, à la place
+-- d'ABUSE, EVENTS et THEMES. Noms proposés par le code (V0), tous facultatifs : sans BoostEventsSection, les onglets d'aujourd'hui.
+-- Onglet : bouton de Root.Tabs d'attribut Page = « BoostEventsSection ». Portée : ScopeRow (ligne vide) ou ScopeThisButton /
+-- ScopeAllButton de la section.
+for _, screenDef in UI.Screens do
+	if screenDef.Name == "UI_Admin" then
+		local v7: { Element } = {
+			{ Path = "BoostEventsSection", Class = "GuiObject" },
+			{ Path = "BoostEventsSection.ScopeRow", Class = "GuiObject" },
+			{ Path = "BoostEventsSection.BoostRows.Template", Class = "GuiObject", Template = true },
+			{ Path = "BoostEventsSection.BoostRows.Template.EntryName", Class = "TextLabel" },
+			{ Path = "BoostEventsSection.BoostRows.Template.RowFactorBox", Class = "TextBox" },
+			{ Path = "BoostEventsSection.BoostRows.Template.RowMinutesBox", Class = "TextBox" },
+			{ Path = "BoostEventsSection.BoostRows.Template.StateLabel", Class = "TextLabel" },
+			{ Path = "BoostEventsSection.BoostRows.Template.LaunchButton", Class = BUTTON },
+			{ Path = "BoostEventsSection.BoostRows.Template.StopButton", Class = BUTTON },
+			{ Path = "BoostEventsSection.EventRows.Template", Class = "GuiObject", Template = true },
+			{ Path = "BoostEventsSection.EventRows.Template.EntryName", Class = "TextLabel" },
+			{ Path = "BoostEventsSection.EventRows.Template.StateLabel", Class = "TextLabel" },
+			{ Path = "BoostEventsSection.EventRows.Template.LaunchButton", Class = BUTTON },
+			{ Path = "BoostEventsSection.EventRows.Template.StopButton", Class = BUTTON },
+			{ Path = "BoostEventsSection.StopAllBoostsButton", Class = BUTTON },
+			{ Path = "BoostEventsSection.BoostStatus", Class = "TextLabel" },
+		}
+		for _, element in v7 do
+			table.insert(screenDef.Elements, { Path = element.Path, Class = element.Class, Template = element.Template, Optional = true, Note = "onglet unique BOOSTS & EVENTS (L-901), lu par Admin/PanelV7" })
+		end
+	end
+end
 -- L-856 : annonces façon chat (AdminAnnouncementController, Config/AdminAnnounce.ChatScreen) ; facultatif : absent, repli gris.
 table.insert(UI.Screens, {
 	Name = "UI_AnnounceChat",

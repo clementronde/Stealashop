@@ -3597,6 +3597,38 @@ local Features = {
 	EventPillsV4Finish = false,
 	-- L-851 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	EventPillsV4FinishDev = true,
+	-- L-901 point 1 (Clément 13/12, 23 h) : onglet unique du panneau Admin à la place d'ABUSE, EVENTS et THEMES, lu dans l'écran
+	-- neuf de Clément (UI_Admin.BoostEventsSection, noms facultatifs de Contract/UI) : une ligne par boost (× et durée) qui lance
+	-- son décor, une ligne par décor seul (DISCO, METEOR SHOWER), les événements de la carte et live, portée THIS / ALL SERVERS
+	-- (Admin/PanelV7, AdminController). Côté client seulement : les commandes restent celles d'aujourd'hui, revalidées par le
+	-- serveur. Lu à chaque construction de l'écran. Sans l'écran de Clément : les onglets d'aujourd'hui. Éteint en PROD (C2) ;
+	-- false = les onglets ABUSE, EVENTS et THEMES, exactement comme avant.
+	AdminEventsTab = false,
+	-- L-901 point 1 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AdminEventsTabDev = true,
+	-- L-901 point 2 (Clément 13/12, 23 h) : préréglages WEEKEND, CLOVERFALL et SPEED HOUR retirés de l'onglet ABUSE (Admin/PanelV6 :
+	-- PresetRow et SAVE cachés, plus de bouton). Lu à chaque construction de l'écran. Éteint en PROD (C2) ; false = les
+	-- préréglages comme avant (AdminAbusePresets).
+	AdminPresetsOff = false,
+	-- L-901 point 2 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AdminPresetsOffDev = true,
+	-- L-901 point 3 (Clément 13/12, 23 h) : un événement de la carte (camion, fourgon ; Admin.OnlineEvents) ou live (Config/LiveEvents,
+	-- arrêt StopLive) lancé sur TOUS les serveurs, comme ALL SERVERS d'ANNOUNCE : commande StartEventAll d'AdminService (admins de
+	-- Admin.UserIds seulement, une par Admin.EventsAll.Cooldown s, toujours au journal), MessagingService (Admin.EventsAll.Topic),
+	-- chaque message revalidé par le serveur qui le reçoit ; portée THIS / ALL SERVERS dans EVENTS. Lu à chaque commande, message et
+	-- construction de l'écran ; l'abonnement se prend au démarrage du serveur (rallumé par ConfigService : les serveurs suivants
+	-- reçoivent, pas encore Hot). Éteint en PROD (C2) ; false = StartEventAll refusée, aucun abonnement, EVENTS comme avant.
+	AdminEventsAllServers = false,
+	-- L-901 point 3 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AdminEventsAllServersDev = true,
+	-- L-871 (Clément 13/12 et 14/12) : les 5 décors validés (EVT-002) branchés : thèmes MONEY RAIN, SPEED STORM, DISCO, METEOR SHOWER
+	-- ajoutés à Config/AdminAbuse.Themes (lançables, onglet THEMES), et un boost lancé seul prend le décor de son thème
+	-- (BoostThemes : Luck → CLOVERFALL, Cash → MONEY RAIN, Speed → SPEED STORM, pour sa durée, EventThemeController) ; icône de la
+	-- pastille de Speed = la basket rouge. Lu au chargement de Config/AdminAbuse (serveur et client : prochain serveur). Éteint en
+	-- PROD (C2) ; false = CLOVERFALL seul, Luck seul porte son décor, exactement comme avant.
+	AdminBoostDecors = false,
+	-- L-871 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AdminBoostDecorsDev = true,
 }
 
 export type Features = typeof(Features)

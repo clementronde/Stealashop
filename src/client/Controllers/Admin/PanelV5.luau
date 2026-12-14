@@ -29,7 +29,9 @@
 --   PanelV5.BindThemes(ctx)
 --   PanelV5.BindBase(ctx)
 --   PanelV5.BindEvents(ctx, events, labels)                 labels : { [Id] = texte d'AdminLists }
---   PanelV5.EventClick(ctx, id)
+--   PanelV5.EventClick(ctx, id, all?)                       L-901 point 3 : all = StartEventAll (tous les serveurs)
+--   PanelV5.FlagOn(name) -> boolean                         Features.<name> ou <name>Dev dans le jeu DEV
+--   PanelV5.EventsScope(ctx) -> (() -> boolean)?            L-901 point 3 : portée d'EventsSection (AdminEventsAllServers)
 --   PanelV5.BindReset(ctx)
 -- ctx : gui, send(commandId, value?, text?, text2?), setStatus, reportOnce, copyOr, setButtonText, buildTab, showPage, listOf,
 -- fill(list, entries, isChosen, onClick), onActivated(path, handler), connect(connection), textBox, labelIn, chosen(), alive(),
@@ -522,13 +524,47 @@ local function runningLive(): (string?, number)
 	return id, if type(endsAt) == "number" then math.max(0, endsAt - Workspace:GetServerTimeNow()) else 0
 end
 
-function PanelV5.EventClick(ctx: any, id: string)
+-- L-901 point 3 : all = ALL SERVERS (commande StartEventAll, Features.AdminEventsAllServers) ; sinon ce serveur, comme avant.
+function PanelV5.EventClick(ctx: any, id: string, all: boolean?)
 	local running = runningLive()
+	if all == true then
+		ctx.send("StartEventAll", nil, if running ~= nil and running == id then Admin.StopLiveEvent else id)
+		return
+	end
 	if running ~= nil and running == id then
 		ctx.send("StartEvent", nil, Admin.StopLiveEvent)
 		return
 	end
 	ctx.send("StartEvent", nil, id)
+end
+
+-- Un interrupteur X (partout) ou XDev (jeu DEV, TEST, LAB), lu à chaque appel ; sans les modules : coupé.
+function PanelV5.FlagOn(name: string): boolean
+	local ok, on = pcall(function(): boolean
+		local flags = optionalConfig("Features")
+		if flags == nil then
+			return false
+		end
+		if flags[name] == true then
+			return true
+		end
+		local ids = optionalConfig("ProductIds")
+		return flags[name .. "Dev"] == true and ids ~= nil and ids.IsDev == true
+	end)
+	return ok and on == true
+end
+
+-- L-901 point 3 (Features.AdminEventsAllServers) : portée THIS SERVER / ALL SERVERS dans EventsSection ; nil coupé ou sans section
+-- (les événements partent sur ce serveur, comme avant). Renvoie () -> boolean, vrai = THIS SERVER.
+function PanelV5.EventsScope(ctx: any): (() -> boolean)?
+	if not PanelV5.FlagOn("AdminEventsAllServers") then
+		return nil
+	end
+	local section = Find.path(ctx.gui, "EventsSection")
+	if section == nil then
+		return nil
+	end
+	return PanelV5.Scope(ctx, section, "EventsSection")
 end
 
 function PanelV5.BindEvents(ctx: any, events: any, labels: { [string]: string })
