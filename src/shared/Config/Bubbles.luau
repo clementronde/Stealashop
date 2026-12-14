@@ -16,6 +16,25 @@
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 
+-- 14/12 (Features.BubbleSevenPaid / BubbleSevenPaidDev) : la bulle ×7 devient payante (voir Paid plus bas). Config/Features et
+-- Config/ProductIds chargés s'ils sont là (bancs à liste de modules fixe, comme dans Config/PvP) ; sans eux : coupé.
+local SEVEN_PAID: boolean = (function(): boolean
+	local function optional(name: string): any
+		local found, module = pcall(function(): any
+			return script.Parent:FindFirstChild(name)
+		end)
+		if found and module ~= nil then
+			local ok, result = pcall(require, module :: any)
+			if ok and type(result) == "table" then
+				return result
+			end
+		end
+		return {}
+	end
+	local features, productIds = optional("Features"), optional("ProductIds")
+	return features.BubbleSevenPaid == true or (features.BubbleSevenPaidDev == true and productIds.IsDev == true)
+end)()
+
 local Bubbles = {
 	-- V0 : interrupteur (false : aucune bulle, ni serveur ni client).
 	Enabled = true,
@@ -157,6 +176,12 @@ local Bubbles = {
 		},
 	},
 }
+
+-- 14/12 (BubbleSevenPaid) : ×7 payante à la chance qu'elle avait (3,5 %), en tête de Paid ; les gratuites s'arrêtent à ×5.
+if SEVEN_PAID then
+	Bubbles.PaidFrom = 7
+	table.insert(Bubbles.Paid, 1, { Multiplier = 7, Percent = 3.5, ProductKey = "Bubble7" })
+end
 
 -- 12/12 (BubblesPaid) : table du tirage avec bulles payantes, total 100 (l'écart va à la première bulle gratuite).
 do

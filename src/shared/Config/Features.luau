@@ -3450,6 +3450,14 @@ local Features = {
 	ChanceHeadingTitles = false,
 	-- L-583 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ChanceHeadingTitlesDev = true,
+	-- Clément, précisé par Cantin (14/12 : « ×5 reste gratuit et les autres deviennent payants ») : la bulle ×7 du tapis devient
+	-- payante, un produit développeur Bubble7 à 2 R$ (V0), même chance (3,5 %) ; ×2 à ×5 restent gratuites (Config/Bubbles :
+	-- Paid, PaidFrom ; Config/Monetization.BubblesPaid). Sans effet quand BubblesPaid est coupé. Produit pas créé (Id 0) : comme ×10
+	-- sans Id, la bulle ×7 n'apparaît pas et le tirage se fait sur les autres. Lu au chargement de Config : pris au prochain
+	-- serveur. Éteint en PROD (C2) ; false = ×7 gratuite, exactement comme avant.
+	BubbleSevenPaid = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	BubbleSevenPaidDev = true,
 }
 
 export type Features = typeof(Features)
