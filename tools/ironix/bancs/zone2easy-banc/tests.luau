@@ -105,6 +105,12 @@ local BEFORE = {
 -- Zone 2 allumée (chef code 14/12 : Speed 30, Train de 5 s) : Speed 30, ventouse (2), 27,197 × 2 = 54 PV ; marche 16,2487 × 2,8 ;
 -- vigile (0,9 × 16,2487 + 1 = 15,6) × 2,8 ; porteur 16,2487 × 0,9 × 2,8.
 local Z2_ON = { 30, 2, 54, 45.497, 43.68, 40.947 }
+-- Clément 14/12 (Features.Zone1WindowHP5Dev = true du fichier, banc clement1412) : dans les jeux DEV et TEST, la vitrine de la
+-- zone 1 a 5 PV ; le reste de la zone 1 ne change pas. PROD (jeu 0) : 15, comme avant.
+local Z1_HP5 = { 0, 1, 5, 44.8, 37.52, 40.32 }
+local function zone1Row(gameId)
+	return if gameId == 0 then BEFORE[1] else Z1_HP5
+end
 
 local function zoneIs(W, z, row, tag)
 	local Z = W.Zones[z]
@@ -164,7 +170,8 @@ end
 -- 2. DEV et TEST avec Zone2EasyDev = false : coupé aussi.
 for _, case in { { "DEV, Zone2EasyDev coupé", DEV_GAME } } do
 	local W = world(case[2], DEV_OFF)
-	for z = 1, 6 do zoneIs(W, z, BEFORE[z], case[1]) end
+	zoneIs(W, 1, zone1Row(case[2]), case[1])
+	for z = 2, 6 do zoneIs(W, z, BEFORE[z], case[1]) end
 	common(W, case[1])
 end
 
@@ -172,7 +179,8 @@ end
 for _, case in { { "DEV (fichier)", DEV_GAME, nil }, { "TEST (fichier)", TEST_GAME, nil }, { "PROD + Zone2Easy", 0, PROD_ON } } do
 	local tag, W = case[1], world(case[2], case[3])
 	zoneIs(W, 2, Z2_ON, tag)
-	for _, z in { 1, 3, 4, 5, 6 } do zoneIs(W, z, BEFORE[z], tag) end
+	zoneIs(W, 1, zone1Row(case[2]), tag)
+	for _, z in { 3, 4, 5, 6 } do zoneIs(W, z, BEFORE[z], tag) end
 	common(W, tag)
 	increasing(W, tag)
 	local AP = W.AdvicePanel
@@ -180,8 +188,9 @@ for _, case in { { "DEV (fichier)", DEV_GAME, nil }, { "TEST (fichier)", TEST_GA
 		`{tag} : panneaux « Speed 0 », « Speed 30 », « Speed 1.6M » (vu {AP.speedText(W.Zones[2])}, {AP.speedText(W.Zones[3])})`)
 	check(AP.strengthText(W.Zones[1]) == "Strength 1" and AP.strengthText(W.Zones[2]) == "Strength 2" and AP.strengthText(W.Zones[3]) == "Strength 300",
 		`{tag} : panneaux « Strength 1 », « Strength 2 », « Strength 300 »`)
-	check(W.Format.hp(W.Zones[1].WindowHP) == "15" and W.Format.hp(W.Zones[2].WindowHP) == "54" and W.Format.hp(W.Zones[3].WindowHP) == "8159",
-		`{tag} : vitrines « 15 », « 54 », « 8159 » PV`)
+	local z1Text = if case[2] == 0 then "15" else "5" -- Clément 14/12 : Zone1WindowHP5Dev
+	check(W.Format.hp(W.Zones[1].WindowHP) == z1Text and W.Format.hp(W.Zones[2].WindowHP) == "54" and W.Format.hp(W.Zones[3].WindowHP) == "8159",
+		`{tag} : vitrines « {z1Text} », « 54 », « 8159 » PV`)
 	-- Le joueur qui sort du tuto (ventouse ; 30 de Speed avec un Train de 5 s, 60 avec 10 s) est au vert sur les deux chiffres.
 	check(AP.levelOf(2, W.Zones[2].AdvisedDamage) == "Green" and AP.levelOf(30, W.Zones[2].SpeedRequired) == "Green" and AP.levelOf(60, W.Zones[2].SpeedRequired) == "Green", tag .. " : ventouse, 30 et 60 de Speed au vert en zone 2")
 	check(AP.levelOf(24, W.Zones[2].SpeedRequired) == "Orange", tag .. " : 24 de Speed (4 crédits sur 5) orange en zone 2")

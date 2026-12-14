@@ -53,6 +53,10 @@
 --       Bat.DroppedLifetime s) ; OnCarryEnded(…, "Dropped", "Caught"), et Fail renvoie true. Le joueur
 --       attrapé ne peut pas le reprendre avant Balance.Guard.CatchStunDuration s (V0 proposé, absent
 --       du doc : le temps de son étourdissement ; les autres joueurs, tout de suite).
+--       Clément 14/12 (Features.GuardDropForever / GuardDropForeverDev, lu à chaque capture ; CarryService._DropForever) :
+--       allumé, cet objet tombé à la capture reste au sol sans limite de temps (aucun minuteur, jamais d'OnDropExpired) ;
+--       seul un ramassage (PickUpDrop) ou la fin du serveur l'enlève. Règles de ramassage et cas sans chute (dans son
+--       magasin, 3e capture : FailNoDrop) inchangés. Coupé : Bat.DroppedLifetime s, comme avant.
 --   CarryService.FailNoDrop(player, reason) -> boolean
 --       Comme Fail, sans jamais de chute : OnCarryEnded(…, "Failed", reason), l'objet revole vers son rayon.
 --       GuardService (Cantin, 2026-11-13) : porteur attrapé dans le magasin d'où vient l'objet ("Caught").
@@ -248,8 +252,8 @@ type Drop = {
 	payload: Payload,
 	visual: Visual,
 	position: Vector3,
-	lifetime: number, -- secondes au sol avant d'expirer
-	timer: thread,
+	lifetime: number, -- secondes au sol avant d'expirer ; math.huge : jamais (GuardDropForever)
+	timer: thread?, -- nil : aucun minuteur (GuardDropForever)
 	fallen: boolean, -- tombé des mains d'un porteur (Drop, capture) ou posé par PlaceItemDrop (a188) : toujours vrai depuis la vague 50
 	lockedFor: Player?, -- L-112 : le joueur attrapé, qui ne peut pas le reprendre avant lockedUntil
 	lockedUntil: number, -- os.clock()
@@ -924,15 +928,30 @@ function CarryService.Consume(player: Player, reason: string?): Payload?
 end
 
 -- Définies plus bas, avec les colis au sol : le colis ou l'objet porté tombe au sol.
-local fall: (player: Player, carry: Carry, position: Vector3, reason: string) -> string
+local fall: (player: Player, carry: Carry, position: Vector3, reason: string, lifetime: number?) -> string
 local groundBelow: (player: Player, humanoid: Humanoid) -> Vector3
+
+-- Clément 14/12 (Features.GuardDropForever / GuardDropForeverDev, lu à chaque capture) : l'objet tombé à la capture reste
+-- au sol sans limite de temps. Modules absents ou en erreur (bancs à liste de modules fixe) : coupé.
+CarryService._DropForever = function(): boolean
+	local ok, on = pcall(function(): boolean
+		local config = Shared.Config
+		local features = require(config.Features) :: any
+		if features.GuardDropForever == true then
+			return true
+		end
+		return features.GuardDropForeverDev == true and (require(config.ProductIds) :: any).IsDev == true
+	end)
+	return ok and on == true
+end
 
 function CarryService.Fail(player: Player, reason: string): boolean
 	local text = if type(reason) == "string" and reason ~= "" then reason else "Unknown"
 	local carry = carries[player]
 	if carry ~= nil and carry.payload.Kind == "NPCItem" and text == CAUGHT_REASON and not backToShelf(player, carry) then
 		-- L-112 : attrapé avec un objet sorti d'un colis, il le lâche ; l'objet reste au sol, à reprendre.
-		local dropId = fall(player, carry, groundBelow(player, carry.humanoid), text)
+		local lifetime = if CarryService._DropForever() then math.huge else nil -- Clément 14/12 : sans limite
+		local dropId = fall(player, carry, groundBelow(player, carry.humanoid), text, lifetime)
 		local drop = drops[dropId]
 		if drop then
 			drop.lockedFor = player
@@ -1044,7 +1063,8 @@ local function feetOf(player: Player, humanoid: Humanoid): Vector3
 end
 
 -- Colis au sol : visuel posé à `position` (point du sol), ancré, dans Workspace/CarryDrops, tenu
--- (held) jusqu'à sa prise ou son expiration au bout de `lifetime` secondes. Renvoie son dropId.
+-- (held) jusqu'à sa prise ou son expiration au bout de `lifetime` secondes (math.huge : jamais, GuardDropForever).
+-- Renvoie son dropId.
 local function createDrop(payload: Payload, position: Vector3, lifetime: number, attributes: { [string]: any }?): string
 	dropCount += 1
 	local dropId = `Drop_{dropCount}`
@@ -1065,7 +1085,7 @@ local function createDrop(payload: Payload, position: Vector3, lifetime: number,
 		visual = visual,
 		position = position,
 		lifetime = lifetime,
-		timer = task.delay(lifetime, expire, dropId),
+		timer = if lifetime < math.huge then task.delay(lifetime, expire, dropId) else nil,
 		fallen = false,
 		lockedFor = nil,
 		lockedUntil = 0,
@@ -1107,8 +1127,9 @@ end
 
 -- Le colis PNJ ou l'objet NPCItem porté tombe au sol à `position` (coup de batte : `reason` "Bat" ;
 -- capture, L-112 : "Caught") : colis au sol de Bat.DroppedLifetime s, que BatController montre et que
--- GrabDropped ramasse (attribut BatDrop), puis OnCarryEnded(…, "Dropped", reason). Renvoie son dropId.
-function fall(player: Player, carry: Carry, position: Vector3, reason: string): string
+-- GrabDropped ramasse (attribut BatDrop), puis OnCarryEnded(…, "Dropped", reason). Renvoie son dropId. `lifetime` :
+-- durée au sol à la place (Clément 14/12, GuardDropForever : math.huge, capture seulement).
+function fall(player: Player, carry: Carry, position: Vector3, reason: string, lifetime: number?): string
 	local payload = carry.payload
 	local attributes: { [string]: any } = { [BAT_DROP_ATTRIBUTE] = true }
 	if payload.Kind == "NPCItem" or payload.Kind == "PlayerItem" then
@@ -1119,10 +1140,12 @@ function fall(player: Player, carry: Carry, position: Vector3, reason: string): 
 		attributes.MutationSize = if mutation then mutation.Size else nil
 		attributes.MutationEffect = if mutation then mutation.Effect else nil
 	end
-	local dropId = createDrop(payload, position, Bat.DroppedLifetime, attributes)
+	local seconds = lifetime or Bat.DroppedLifetime
+	local dropId = createDrop(payload, position, seconds, attributes)
 	drops[dropId].fallen = true
 	if IS_STUDIO then
-		print(`[CarryService] {dropId} : {player.Name} lâche ({reason}), {describe(payload)} au sol pour {Bat.DroppedLifetime} s`)
+		local span = if seconds < math.huge then `pour {seconds} s` else "sans limite de temps"
+		print(`[CarryService] {dropId} : {player.Name} lâche ({reason}), {describe(payload)} au sol {span}`)
 	end
 	finish(player, "Dropped", reason) -- reste tenu : il est au sol
 	return dropId
@@ -1189,7 +1212,9 @@ function CarryService.RemoveDrop(dropId: string): Payload?
 	end
 	drops[dropId] = nil
 	held[keyOf(drop.payload)] = nil
-	task.cancel(drop.timer)
+	if drop.timer then
+		task.cancel(drop.timer)
+	end
 	drop.visual.model:Destroy()
 	return drop.payload
 end
@@ -1211,7 +1236,9 @@ function CarryService.PickUpDrop(player: Player, dropId: string): boolean
 		held[key] = true
 		return false
 	end
-	task.cancel(drop.timer)
+	if drop.timer then
+		task.cancel(drop.timer)
+	end
 	drop.visual.model:Destroy()
 	return true
 end

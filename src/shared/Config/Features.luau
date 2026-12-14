@@ -3493,6 +3493,28 @@ local Features = {
 	StealHoldLonger = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	StealHoldLongerDev = true,
+	-- Clément (14/12 : « Laisser objet infiniment au sol quand attraper par guard ») : l'objet NPCItem qui tombe quand un
+	-- vigile (de jour, de nuit, policier) attrape son porteur reste au sol sans limite de temps, jusqu'à ce que quelqu'un le
+	-- ramasse (mêmes règles de ramassage) ou que le serveur s'arrête (CarryService.Fail, CarryService._DropForever, lu à chaque
+	-- capture). Les cas sans chute (dans son magasin, 3e capture) et la batte ne changent pas. Éteint en PROD (C2) ; false =
+	-- Bat.DroppedLifetime s au sol, puis retour au rayon, comme avant.
+	GuardDropForever = false,
+	-- Clément (14/12) : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GuardDropForeverDev = true,
+	-- Clément (14/12 : « Trop de pv fenetre zone 1 mettre 5 ») : la vitrine des magasins de la zone 1 a 5 PV au lieu de 15
+	-- (vague 61, a198) : Config/Zones, lu au chargement (pris au prochain serveur). Zones 2 à 7 inchangées (toujours plus de
+	-- PV que la zone 1). Éteint en PROD (C2) ; false = 15 PV, comme avant.
+	Zone1WindowHP5 = false,
+	-- Clément (14/12) : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/GameEnv.IsDevLike).
+	Zone1WindowHP5Dev = true,
+	-- Clément (14/12 : « Apres 10 min de jeu montrer la fentre free gift ») : après Config/Rewards.GroupGift.AutoOpenSeconds
+	-- (600) s de jeu dans la séance, la page Free Gift de UI_Rewards s'ouvre seule, une fois par séance ; jamais pendant le
+	-- tuto, ni par-dessus une autre fenêtre ou une ouverture de colis (elle attend qu'elles se ferment), ni si le cadeau du
+	-- groupe est déjà pris (RewardsController, Shared/FreeGiftAutoOpen ; lu à chaque vérification). Éteint en PROD (C2) ;
+	-- false = rien ne s'ouvre seul, comme avant.
+	FreeGiftAutoOpen = false,
+	-- Clément (14/12) : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	FreeGiftAutoOpenDev = true,
 }
 
 export type Features = typeof(Features)

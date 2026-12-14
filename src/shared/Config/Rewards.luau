@@ -376,6 +376,9 @@ local Rewards = {
 			SpinDegreesPerSecond = 360, -- V0 : vitesse du logo de chargement (LikePopup.Checking.Spinner)
 			FavoriteWaitSeconds = 30, -- V0 : fenêtre de favori de Roblox sans réponse après ce temps : on peut la rouvrir
 		},
+		-- Clément 14/12 (« Apres 10 min de jeu montrer la fentre free gift » ; Features.FreeGiftAutoOpen / FreeGiftAutoOpenDev,
+		-- Shared/FreeGiftAutoOpen, RewardsController) : secondes de jeu dans la séance avant que la page Free Gift s'ouvre seule.
+		AutoOpenSeconds = 10 * 60,
 	},
 	-- L-860 (Clément 13/12, accepté par Cantin le 14/12 ; Features.GroupGiftItem / GroupGiftItemDev) : le CLAIM du cadeau du
 	-- groupe donne cet objet de Config/Items (Golden Reindeer, Rare, zone 3), comme l'objet fixe du temps de jeu (Kind « Item »,

@@ -55,6 +55,8 @@
 --     le coffre est prêt, texte de Clément (« CLAIM »), « LOCKED » avant 5 jours, « CLAIMED » après.
 --     RewardsAlert s'allume aussi quand le coffre est prêt, seulement si l'écran a un WeeklyClaimButton (vague 80,
 --     a267 : coffre allumé avant la livraison de Clément, pas de pastille qu'aucun bouton n'éteint).
+--   - Clément 14/12 (Features.FreeGiftAutoOpen / …Dev) : la page Free Gift s'ouvre seule après Rewards.GroupGift.
+--     AutoOpenSeconds s de jeu dans la séance, une fois (règle : Shared/FreeGiftAutoOpen ; voir autoOpenGift).
 -- État lu sur les attributs du Player posés par RewardService (Config/Rewards.Attributes) : jour du
 -- calendrier, réclamé aujourd'hui, heure serveur du temps de jeu à 0 (le client compte
 -- GetServerTimeNow() − RewardPlayStart), paliers réclamés. Le client ne décide rien : il demande.
@@ -87,6 +89,16 @@ local ZoneBoxOdds = require(Shared:WaitForChild("ZoneBoxOdds")) -- Cantin 12/12 
 local Tools = require(Config:WaitForChild("Tools")) -- L-577 : nom de l'arme d'un jour d'arme (Kind « Tool »)
 local Hub = require(Config:WaitForChild("Hub")) -- L-843 point 2 : tag RewardsZone, ExitMargin
 local HubZone = require(Shared:WaitForChild("HubZone")) -- L-843 point 2 : même boîte que HubController
+-- Clément 14/12 : Free Gift ouverte seule (voir autoOpenGift). Module absent ou en erreur (bancs à liste de modules fixe) :
+-- jamais ouverte seule.
+local FreeGiftAutoOpen: any = (function(): any
+	local module = Shared:FindFirstChild("FreeGiftAutoOpen")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 local CollectionService = game:GetService("CollectionService")
 
 type Tab = "Daily" | "Playtime" | "Gift" -- Gift : Free Gift (Cantin, 12/12, Features.GroupGiftClaim)
@@ -1598,6 +1610,51 @@ local function toggle()
 	end
 end
 
+-- Clément 14/12 (« Apres 10 min de jeu montrer la fentre free gift » ; Features.FreeGiftAutoOpen / FreeGiftAutoOpenDev, lu
+-- à chaque vérification ; règle : Shared/FreeGiftAutoOpen) : après Rewards.GroupGift.AutoOpenSeconds s de jeu dans la
+-- séance, la page Free Gift s'ouvre seule, une fois par séance : jamais pendant le tuto, ni par-dessus une autre fenêtre
+-- ou un masque du HUD (ouverture de colis, poursuite, cinématique : elle attend), ni si le cadeau est pris. Coupé : rien.
+local sessionStart = os.clock()
+local giftAutoDone = false
+local hudMask: any = nil -- Controllers/UI/HudMask, false s'il manque
+
+local function maskActive(): boolean
+	if hudMask == nil then
+		local module = script.Parent:FindFirstChild("UI")
+		module = if module then module:FindFirstChild("HudMask") else nil
+		local ok, result = false, nil
+		if module and module:IsA("ModuleScript") then
+			ok, result = pcall(require, module :: any)
+		end
+		hudMask = if ok and type(result) == "table" and type((result :: any).IsActive) == "function" then result else false
+	end
+	return hudMask ~= false and hudMask.IsActive() == true
+end
+
+local function autoOpenGift()
+	if giftAutoDone or FreeGiftAutoOpen == nil or not (features.FreeGiftAutoOpen == true or (features.FreeGiftAutoOpenDev == true and isDevGame)) then
+		return
+	end
+	local current = screen
+	local due = FreeGiftAutoOpen.Due({
+		On = true,
+		Done = giftAutoDone,
+		GiftOn = giftOn(),
+		Claimed = localPlayer:GetAttribute(GIFT_CLAIM.ClaimedAttribute),
+		PlayedSeconds = os.clock() - sessionStart,
+		AfterSeconds = Rewards.GroupGift.AutoOpenSeconds,
+		TutorialStep = localPlayer:GetAttribute("TutorialStep"),
+		RewardsOpen = isOpen,
+		OtherWindow = FreeGiftAutoOpen.OtherWindow(localPlayer:FindFirstChildOfClass("PlayerGui"), if current then current.gui else nil),
+		Masked = maskActive(),
+	})
+	if due then
+		tab = "Gift"
+		open()
+		giftAutoDone = isOpen -- écran absent : on réessaie au tour suivant
+	end
+end
+
 ------------------------------------------------------------------------------
 -- Bouton du HUD
 ------------------------------------------------------------------------------
@@ -1707,6 +1764,7 @@ function RewardsController.Start()
 		elapsed = 0
 		checkLeave() -- L-843 point 2
 		refresh()
+		autoOpenGift() -- Clément 14/12 : Free Gift ouverte seule
 	end)
 	refresh()
 end
