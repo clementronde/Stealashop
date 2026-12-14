@@ -51,7 +51,7 @@ En cas de doute, le doc partagé gagne (section 0, puis journal). Ne jamais inve
   - LAB (univers 10779757060) : le jeu de travail de Clément ;
   - TEST (univers 10778712931, place 94785952318518, « Steal a shop [TEST] ») : le jeu des testeurs.
 - Le code traite TEST comme DEV (`Config/GameEnv.luau`, `TEST_GAME_ID`, 26/11, a500) : même économie (table 2), mêmes interrupteurs `…Dev`, mais achats Robux et badges coupés (`ProductIds.PurchasesDisabled`).
-- Interrupteurs, `LaunchProfile`, V1 candidate, Réserve, publication (PROD seulement avec l'oui explicite de Cantin) : skill `interrupteurs-publication`.
+- Interrupteurs, Réserve, publication (PROD seulement avec l'oui explicite de Cantin) : skill `interrupteurs-publication`.
 - **Tests des retours testeurs** (liste « Points à tester » de Cantin) : skill `retours-testeurs`, sur DEV seulement.
 - Git : commits en français, préfixés `Docs :`, `Modèle :`, `UI :` ou `Code :`. Jamais de push sur `main` sans accord explicite (l'accord permanent de Clément en tient lieu pour son Chef de projet). Hook `src/` : « Avant chaque push », plus bas.
 

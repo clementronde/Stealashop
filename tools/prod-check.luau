@@ -10,9 +10,9 @@
 	vitrine de Clément comprise.
 
 	Vérifications en lecture seule (09/12), en tête du rapport, rouge = ne pas publier, orange = à regarder, vert = bon :
-	  Ids PROD (jamais 0 pour ce qui est vendu, jamais un Id de DEV), Config/GameEnv et ProductIds.Environment, interrupteurs de
-	  Config/Features contre Config/LaunchProfile, attribut LaunchProfile de ServerScriptService, attributs de test, dossiers de
-	  travail sans « _ ». Elles passent avant le nettoyage et ne modifient jamais rien (RETIRER ou non).
+	  Ids PROD (jamais 0 pour ce qui est vendu, jamais un Id de DEV), Config/GameEnv et ProductIds.Environment, attributs de
+	  test, dossiers de travail sans « _ » (14/12 : plus de comparaison au profil
+	  « V1 candidate », supprimé). Elles passent avant le nettoyage et ne modifient jamais rien (RETIRER ou non).
 
 	Rapport du nettoyage, toujours :
 	  - dossiers de travail à retirer avant la PROD, règle par règle, avec leur nombre d'objets :
@@ -225,9 +225,6 @@ local GameEnv: any = loadShared("Config/GameEnv")
 local ProductIds: any = loadShared("Config/ProductIds")
 local Monetization: any = loadShared("Config/Monetization")
 local Badges: any = loadShared("Config/Badges")
-local LaunchMode: any = loadShared("Config/LaunchMode")
-local LaunchProfileData: any = loadShared("Config/LaunchProfile")
-local LaunchProfile: any = loadShared("LaunchProfile")
 
 -- 0.1 Environnement : ce jeu doit être lu comme la PROD (ni DEV, ni TEST, ni LAB).
 do
@@ -388,66 +385,6 @@ do
 		if bad == 0 then
 			say("VERT", `Badges : {#Badges.List} Ids PROD non nuls, distincts, aucun n'est un Id de DEV`)
 		end
-	end
-end
-
--- 0.3 Interrupteurs PROD de Config/Features contre le profil de Config/LaunchProfile (même calcul que le jeu :
--- Shared/LaunchProfile.Gaps ; les variantes XDev, lues false en PROD, ne comptent pas).
-do
-	if Features ~= nil and LaunchProfile ~= nil and LaunchMode ~= nil then
-		local names: { string } = LaunchProfile.Names()
-		if #names == 0 then
-			say("ROUGE", "Interrupteurs : aucun profil dans Config/LaunchProfile (rien à comparer)")
-		end
-		for _, name in names do
-			local okGaps, gaps = pcall(LaunchProfile.Gaps, name, Features)
-			if not okGaps then
-				say("ROUGE", `Interrupteurs : comparaison au profil « {name} » impossible : {tostring(gaps)}`)
-				continue
-			end
-			local shouldBeOn: { string } = {}
-			local shouldBeOff: { string } = {}
-			for _, gap in gaps do
-				local base = string.sub(gap.Switch, 1, -4)
-				local isVariant = #gap.Switch > 3 and string.sub(gap.Switch, -3) == "Dev" and type(Features[base]) == "boolean"
-				if not isVariant then
-					table.insert(if gap.Want then shouldBeOn else shouldBeOff, gap.Switch)
-				end
-			end
-			if #shouldBeOn + #shouldBeOff == 0 then
-				say("VERT", `Interrupteurs : Config/Features (valeurs PROD) = profil « {name} » de Config/LaunchProfile`)
-			else
-				if #shouldBeOn > 0 then
-					say("ROUGE", `Interrupteurs : {#shouldBeOn} allumé(s) par le profil « {name} » mais éteint(s) dans Config/Features : {joinNames(shouldBeOn, 40)}`)
-				end
-				if #shouldBeOff > 0 then
-					say("ROUGE", `Interrupteurs : {#shouldBeOff} éteint(s) par le profil « {name} » mais allumé(s) dans Config/Features : {joinNames(shouldBeOff, 40)}`)
-				end
-			end
-		end
-		local okFp, fingerprint = pcall(LaunchProfile.Fingerprint)
-		if okFp and LaunchProfileData ~= nil and LaunchProfileData.Fingerprint ~= fingerprint then
-			say("ROUGE", `Interrupteurs : Config/LaunchProfile retouché à la main (empreinte {tostring(LaunchProfileData.Fingerprint)} ≠ recalculée {tostring(fingerprint)}) ; relancer tools/ironix/profil-lancement.pl`)
-		end
-		local okStruct, structureRaw = pcall(LaunchProfile.Structure, Features)
-		local structure: any = structureRaw
-		if okStruct and (#structure.NoSwitch > 0 or #structure.NotInTable > 0) then
-			say("ORANGE", `Interrupteurs : le profil n'est plus à jour de Config/Features ({#structure.NoSwitch} fonction(s) du tableau sans interrupteur, {#structure.NotInTable} interrupteur(s) absent(s) du tableau, lus comme le fichier) ; perl tools/ironix/profil-lancement.pl --verifier`)
-		end
-	end
-end
-
--- 0.4 Attribut LaunchProfile de ServerScriptService (posé pour la séance V1 candidate : ne vaut jamais en PROD, mais ne doit pas rester).
-do
-	local attributeName = "LaunchProfile"
-	if LaunchMode ~= nil and type(LaunchMode.StudioAttribute) == "string" then
-		attributeName = LaunchMode.StudioAttribute
-	end
-	local value = ServerScriptService:GetAttribute(attributeName)
-	if value ~= nil then
-		say("ROUGE", `Attribut {attributeName} = {tostring(value)} sur ServerScriptService : l'effacer avant de publier (game.ServerScriptService:SetAttribute("{attributeName}", nil))`)
-	else
-		say("VERT", `Attribut {attributeName} absent de ServerScriptService`)
 	end
 end
 

@@ -1,6 +1,8 @@
 # Écrit par tools/ironix/sortie-depuis-candidate.pl (ne pas modifier à la main) : lignes X de src/shared/Config/Features.luau
 # changées par la sortie V1 candidate, sur main 7bd35689 (profil V1Candidate, empreinte 91167b57).
 # Colonnes (tabulation) : interrupteur, valeur sur main, valeur sur la branche de sortie. Lu par sortie-lot1-banc/coupe.sh.
+# 14/12 (profil « V1 candidate » supprimé, générateur retiré) : gardé tel quel pour coupe.sh (165 bancs) ; seule
+# V1CandidatePurchases a été renommée DevPublishedPurchases, comme dans Config/Features.
 AdminProdSafety	false	true
 AdminWorldEventsOnline	false	true
 AntiTheftTag	false	true
@@ -264,7 +266,7 @@ ShopGlassThrow	false	true
 ShopLockButton	false	true
 ShopLockGate	false	true
 TutorialArrowsCleanup	false	true
-V1CandidatePurchases	true	false
+DevPublishedPurchases	true	false
 DisplayedRemoveHidden	false	true
 AdminAbuse	false	true
 DailyJ2OGTitle	false	true

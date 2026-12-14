@@ -33,7 +33,7 @@
 --                                            en ont : ils tournent avec WeightIncomeV2Dev depuis le 27/11 (a513), et tout
 --                                            profil chargé depuis y compte ses prix ; la PROD n'a jamais eu la table 2
 --                                            (EconomyBT jamais vrai dans le fichier) et son lot 1 l'allume avec
---                                            WeightIncomeV2 (Config/LaunchProfile, V1Candidate)
+--                                            WeightIncomeV2
 --   toute autre valeur                       table 1, comme avant
 -- EconomyBackup (From, To) et Offline.IncomeEconomy gardent le numéro de table de profil (1, 2 ou 3).
 --
