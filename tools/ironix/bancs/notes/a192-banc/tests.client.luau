@@ -29,6 +29,19 @@ local notify = make("ScreenGui", { Name = "UI_Notify", Enabled = true }, alice.P
 local shop = make("ScreenGui", { Name = "UI_WeaponShop", Enabled = false }, alice.PlayerGui)
 Workspace.CurrentCamera = CAMERA
 CAMERA.CameraType = "Enum.CameraType.Custom"
+-- L-905 (tuto v5) : LiveFeatures bouchonné, interrupteurs pilotés par le test (FLAGS) ; le vrai module est remplacé avant le client.
+SOURCES["stub/LiveFeatures192"] = [==[
+local L = { flags = {} }
+function L.On(name)
+	return L.flags[name] == true
+end
+return L
+]==]
+local oldLive = SHARED:FindFirstChild("LiveFeatures")
+if oldLive then
+	oldLive:Destroy()
+end
+moduleScript(SHARED, "LiveFeatures", "stub/LiveFeatures192")
 startClient(alice)
 local Heist = clientModule("HeistController")
 local Scene = clientModule("CatchSceneController")
@@ -79,6 +92,38 @@ check(chaseGui.Enabled == true and hintCopy.Visible == true, "A7 nouveau braquag
 advance(2)
 check(chaseGui.Enabled == false and edge.Visible == true, "A8 chrono fini sans poursuite : éteint, enfants remis")
 Heist.timers.S2 = nil
+
+section("T. Tuto v5 : plus de HeistHint (L-905)")
+local Live = sharedModule("LiveFeatures", "client")
+advance(0.5)
+Live.flags.TutorialV5 = true
+alice:SetAttribute("TutorialStep", 3)
+Heist.timers.S3 = Workspace:GetServerTimeNow() + 20
+advance(0.3)
+check(hintCopy.Visible == false and chaseGui.Enabled == false, "T1 tuto (étape 3) et TutorialV5 allumé, braquage pas repéré : HeistHint caché, UI_Chase éteint")
+serverFire("ChaseState", alice, true, guard)
+advance(1 / 30)
+check(chaseGui.Enabled == true and edge.Visible == true and warning.Visible == true and hintCopy.Visible == false, "T2 tuto, poursuite : RUN! et bords comme avant, HeistHint caché")
+serverFire("ChaseState", alice, false)
+advance(0.5)
+check(chaseGui.Enabled == false and edge.Visible == true and warning.Visible == true, "T3 fin de poursuite en tuto : éteint, bords et avertissement remis")
+Live.flags.TutorialV5 = false
+advance(0.3)
+check(chaseGui.Enabled == true and hintCopy.Visible == true, "T4 tuto mais TutorialV5 coupé : HeistHint montré comme avant")
+Live.flags.TutorialV5 = true
+alice:SetAttribute("TutorialStep", 0)
+advance(0.3)
+check(chaseGui.Enabled == true and hintCopy.Visible == true, "T5 TutorialV5 allumé mais TutorialStep = 0 (hors tuto) : HeistHint montré")
+alice:SetAttribute("TutorialStep", nil)
+advance(0.3)
+check(chaseGui.Enabled == true and hintCopy.Visible == true, "T6 TutorialStep absent : HeistHint montré")
+alice:SetAttribute("TutorialStep", 5)
+advance(0.3)
+check(chaseGui.Enabled == false and hintCopy.Visible == false, "T7 retour en tuto (étape 5) : HeistHint recaché")
+Heist.timers.S3 = nil
+Live.flags.TutorialV5 = false
+alice:SetAttribute("TutorialStep", nil)
+advance(0.5)
 
 section("C. Capture de jour, sans UI_Caught (écran V0)")
 advance(0.5)
