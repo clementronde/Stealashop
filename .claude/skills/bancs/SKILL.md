@@ -20,6 +20,7 @@ Outils : `tools/ironix/bancs/lanceur/` (`bancs.sh`, `suite.sh`, `recu.pl`, `resu
 - Un banc vert peut laisser passer le défaut (attribut posé mais jamais lu, faux Roblox trop simple, montant recalculé avec la formule du code) : pour un bug, le banc doit d'abord rougir sur le symptôme.
 - Typecheck « 0 erreur » sans les 27 de l'ancien solveur = rien vérifié (12/12). Ne pas l'analyser sur `C:\StealAShop` même (même disque : faux « Unknown require ») : copies de `src` dans le scratchpad.
 - Jamais de `find /` sous Git Bash (il parcourt /proc et survit au `TaskStop`) ; après un arrêt, vérifier qu'aucun `luau.exe` ni `find.exe` ne tourne.
+- Banc lancé directement (`bash <script> <dépôt>`) : il ne reçoit pas la préparation du lanceur (faux luau.exe de a265 `etape.pl`, a412, skiptuto…) et peut rougir à tort (tutov3, a107, a169, a467 le 14/12). Pour juger un rouge, toujours `bancs.sh lancer` ; un agent qui n'a pas le droit au lanceur le dit dans son rapport au lieu de conclure « rouge ancien ».
 - Ne recopier aucune commande ou durée de banc en mémoire ni dans un brief (« run-all-bancs.sh, ~140 s » a envoyé un diagnostic sur la mauvaise entrée) : renvoyer à ce skill.
 
 ## L'essentiel
