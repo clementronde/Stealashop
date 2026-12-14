@@ -66,6 +66,9 @@
 --   - Panneau v6 (L-892 point 7 / L-857, Clément 13/12 ; module Admin/PanelV6, panneau v5 allumé) : onglets permis par le serveur
 --     (attribut Config/Admin.PanelV6.TabsAttribute), demandes par le remote AdminPanel, réponses AdminPanelData. Sans l'attribut
 --     (interrupteurs coupés, pas admin de la liste) : rien de plus.
+--   - L-901 (Clément 13/12) : point 1 (Features.AdminEventsTab, module Admin/PanelV7) : onglet unique BoostEventsSection de
+--     Clément à la place d'ABUSE, EVENTS et THEMES (leurs onglets cachés) ; sans cette section, rien ne change. Point 3
+--     (Features.AdminEventsAllServers) : portée THIS SERVER / ALL SERVERS dans EventsSection, ALL = commande StartEventAll.
 -- Ce qui est touché dans l'écran de Clément : Enabled, Visible de AdminButton, des Selected, de MutationTitle /
 -- MutationList et des copies de Template, les textes de StatusLabel, TargetLabel et EntryName. Écran recréé
 -- (ResetOnSpawn) : rebranché, fermé.
@@ -148,6 +151,20 @@ local PanelV6: any = (function(): any
 	end)
 	return if ok and type(value) == "table" and type(value.Bind) == "function" then value else nil
 end)()
+
+-- L-901 point 1 : onglet unique des boosts et des événements (module Admin/PanelV7), protégé (absent : onglets d'aujourd'hui).
+local PanelV7: any = (function(): any
+	local ok, value = pcall(function(): any
+		local folder = script.Parent:FindFirstChild("Admin")
+		local module = if folder then folder:FindFirstChild("PanelV7") else nil
+		return if module then (require :: any)(module) else nil
+	end)
+	return if ok and type(value) == "table" and type(value.Bind) == "function" then value else nil
+end)()
+
+-- L-901 point 1 : pages remplacées par l'onglet unique (AdminAbuseSection, EventsSection, ThemesSection) sur l'écran en cours ;
+-- vide sans lui : rien ne change.
+local mergedAway: { [string]: boolean } = {}
 
 -- L-856 : interrupteur du panneau v5, lu à chaque appel.
 local function v5On(): boolean
@@ -1039,6 +1056,9 @@ end
 -- Onglet et section `page` montrés seulement quand le serveur le permet (`on` : AdminAbuseOn, AdminAnnounceOn) ; sans
 -- onglets, la section elle-même.
 local function showPage(gui: ScreenGui, page: string, on: boolean)
+	if mergedAway[page] then
+		on = false -- L-901 point 1 : page remplacée par l'onglet unique
+	end
 	local tabs = Find.path(gui, "Tabs")
 	local tab: Instance? = nil
 	if tabs then
@@ -1478,6 +1498,10 @@ local function bindTabs(current: Screen, gui: ScreenGui)
 				child.Visible = false -- L-856 : BaseSection est dans la page de StatsSection
 				continue
 			end
+			if mergedAway[child:GetAttribute("Page") :: string] then
+				child.Visible = false -- L-901 point 1 : remplacé par l'onglet unique
+				continue
+			end
 			table.insert(buttons, child)
 		end
 	end
@@ -1602,6 +1626,22 @@ local function bind(gui: ScreenGui)
 		local v5ctx: any = current.v5
 		v5ctx.scope = function(section: Instance, key: string): () -> boolean
 			return PanelV5.Scope(v5ctx, section, key)
+		end
+		-- L-901 point 1 : événement montré dans l'onglet unique (règles de la PROD : ceux que le serveur permet).
+		v5ctx.allowsEvent = function(id: string): boolean
+			return not prodRules() or prodAllows("StartEvent", id)
+		end
+	end
+	-- L-901 point 1 (Features.AdminEventsTab) : onglet unique des boosts et des événements, avant les sections qu'il remplace.
+	table.clear(mergedAway)
+	if current.v5 ~= nil and PanelV7 ~= nil then
+		local ok, pages = pcall(PanelV7.Bind, current.v5)
+		if ok and type(pages) == "table" then
+			for _, page in pages do
+				mergedAway[page] = true
+			end
+		elseif not ok then
+			reportOnce("v7", `[Admin] onglet unique pas branché : {pages}`)
 		end
 	end
 
@@ -1757,11 +1797,18 @@ local function bind(gui: ScreenGui)
 	bindTabs(current, gui)
 
 	current.events = listOf(gui, "EventList.Template")
+	-- L-901 point 3 (Features.AdminEventsAllServers) : portée THIS SERVER / ALL SERVERS d'EventsSection ; coupé : nil, comme avant.
+	local eventsHere: any = nil
+	if v5 ~= nil then
+		local ok, getter = pcall(PanelV5.EventsScope, v5)
+		eventsHere = if ok then getter else nil
+	end
 	fill(current, current.events, AdminLists.Entries("Events"), function(_id: string): boolean
 		return false
 	end, function(id: string)
 		if current.v5 ~= nil and v5On() then
-			PanelV5.EventClick(current.v5, id) -- L-856 : l'événement live en cours s'arrête d'un appui
+			-- L-856 : l'événement live en cours s'arrête d'un appui ; L-901 : ALL SERVERS = StartEventAll
+			PanelV5.EventClick(current.v5, id, eventsHere ~= nil and (eventsHere :: any)() == false)
 			return
 		end
 		send("StartEvent", nil, id)

@@ -129,6 +129,10 @@ local Commands: { Command } = {
 	-- (PanelV5.ResetStats ; text2 = ResetConfirm, tapé par l'admin). ResetStat n'est pas dans ProdSafety.Allowed (refusée en PROD).
 	{ Id = "AdminAbuseHere", Section = "AdminAbuse", Target = false, Args = "like AdminAbuse, on THIS server only" },
 	{ Id = "ResetStat", Section = "Danger", Target = true, Args = "text = stat Id of PanelV5.ResetStats, text2 = ResetConfirm" },
+	-- L-901 point 3 (Clément 13/12 ; Features.AdminEventsAllServers / AdminEventsAllServersDev ; refusée coupé) : StartEvent sur
+	-- TOUS les serveurs, comme ALL SERVERS d'ANNOUNCE (EventsAll plus bas) ; admins de UserIds seulement, permise en PROD pour les
+	-- seuls événements permis en ligne, toujours au journal.
+	{ Id = "StartEventAll", Section = "Events", Target = false, Args = "text = event Id (OnlineEvents, Config/LiveEvents or StopLive), value = zone (Truck, optional)" },
 }
 
 local ById: { [string]: Command } = {}
@@ -252,6 +256,29 @@ local Admin = {
 			ScopeHere = "this server chosen",
 			TooMuch = "Too much at once: %s max for %s (typo?).",
 			Inexact = "Speed too big for an exact gift.",
+		},
+	},
+	-- L-901 point 3 (Features.AdminEventsAllServers / …Dev) : commande StartEventAll, un événement lancé sur tous les serveurs.
+	-- Mêmes règles qu'ANNOUNCE (AdminAnnounceService) : admins de UserIds seulement, une commande au plus toutes les Cooldown s par
+	-- admin (sur son serveur), message { V = Version, Kind = "Event", Nonce, Event, Value, SentAt, By, ByName, Job } publié sur Topic
+	-- (MessagingService, transport d'AdminAbuseService), sans rattrapage (un serveur qui démarre après ne le rejoue pas). Chaque
+	-- serveur qui le reçoit le revalide : version, sorte, expéditeur de UserIds, événement permis en ligne ICI, Value entière de 0 à
+	-- MaxValue, heure pas dans le futur (ClockSkew s) ni plus vieille que MaxAge s, Nonce jamais vu ; puis le lance comme StartEvent
+	-- (ses propres refus : camion de nuit, événement live déjà en cours…). Valeurs V0.
+	EventsAll = {
+		Topic = "AdminEvents_v1",
+		Version = 1,
+		Cooldown = 10,
+		MaxAge = 30,
+		ClockSkew = 60,
+		MaxValue = 86400,
+		Messages = {
+			Off = "All-servers events are off (Features.AdminEventsAllServers).",
+			NotListed = "All servers: listed admins only.",
+			NotOnline = "This event can't be sent to all servers.",
+			Cooldown = "Wait %d s before the next all-servers event.",
+			Sent = "%s sent to ALL servers. This server: %s",
+			SentLocal = "%s on THIS server only (%s). This server: %s",
 		},
 	},
 	-- L-892 point 7 / L-857 (Clément 13/12 ; panneau Admin v6, étude agents/fix-1412/etude-admin-v6-rapport.md) : onglets de

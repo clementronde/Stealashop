@@ -87,6 +87,10 @@
 --   GiveCash, GiveSpeed en PROD         Cantin 14/12, panneau v5 allumé : permises sur un serveur PROD (AdminProdSafety) à un
 --                                      admin de Admin.UserIds seulement (Admin.PanelV5.ProdGive), montant revalidé (1 à
 --                                      MaxAmount), toujours au journal ; les autres refus de la PROD ne changent pas
+--   StartEventAll (L-901 point 3)      Features.AdminEventsAllServers / …Dev (refusée coupé) : StartEvent sur TOUS les serveurs
+--                                      (Config/Admin.EventsAll : admins de UserIds, Cooldown, MessagingService, chaque message
+--                                      revalidé par le serveur qui le reçoit, ReceiveEventAll) ; seulement un événement live,
+--                                      StopLive ou un Id de Admin.OnlineEvents ; permise en PROD ainsi, toujours au journal
 --   ResetStat (L-856)                  panneau v5 : text = poste de Admin.PanelV5.ResetStats (Cash, Speed, Base, Titles,
 --                                      Boosts, Profile), text2 = Admin.ResetConfirm ; seul ce poste de la cible change.
 --                                      Refusée coupé et en PROD ; toujours au journal. Announce : text2 = PanelV5.ScopeHere
@@ -389,6 +393,13 @@ local function prodAllows(commandId: string, text: string?, admin: Player?): boo
 	end
 	if commandId == "Announce" then
 		return true -- 11/12 : annonces des admins, AdminAnnounceService décide (interrupteur, admins de la liste)
+	end
+	if commandId == "StartEventAll" then
+		-- L-901 point 3 : admins de UserIds seulement, événements permis en ligne seulement (le handler revérifie tout)
+		return admin ~= nil
+			and table.find(Admin.UserIds, admin.UserId) ~= nil
+			and text ~= nil
+			and (text == Admin.StopLiveEvent or LiveEvents.ById[text] ~= nil or onlineEvent(text))
 	end
 	if Admin.ById[commandId] ~= nil and Admin.ById[commandId].Section == "TargetBoost" and not switchOn("AdminAllowedExact") then
 		return true -- L-797 (vidéos) : AdminTargetService décide (interrupteur, admins de la liste) ; X3 allumé : la liste blanche seule
@@ -1179,10 +1190,10 @@ handlers.SetSkill = function(call: Call): (boolean, string)
 	return true, `{call.target.Name}: {skill.DisplayName} level {call.value}`
 end
 
-handlers.StartEvent = function(call: Call): (boolean, string)
-	local event = nonEmpty(call.text)
+-- L-901 point 3 : le corps de StartEvent, aussi lancé par un message StartEventAll reçu d'un autre serveur (`who` = qui, pour
+-- le journal d'EventService ; `value` = zone du camion ou durée).
+local function runEvent(event: string?, value: number?, who: string): (boolean, string)
 	-- Vague 51 (a167) : événements live (EventService), permis en ligne ; les autres restent Studio seulement.
-	local who = `{call.admin.Name} ({call.admin.UserId})`
 	if event == Admin.StopLiveEvent then
 		return EventService.Stop(who)
 	elseif event ~= nil and LiveEvents.ById[event] ~= nil then
@@ -1194,7 +1205,7 @@ handlers.StartEvent = function(call: Call): (boolean, string)
 		if not Features.TruckEvent then
 			return false, "Truck event is off (Features.TruckEvent)."
 		end
-		local zone = call.value or random:NextInteger(1, #Zones)
+		local zone = value or random:NextInteger(1, #Zones)
 		if not isInt(zone, 1, #Zones) then
 			return false, `Zone must be 1 to {#Zones}.`
 		end
@@ -1220,7 +1231,7 @@ handlers.StartEvent = function(call: Call): (boolean, string)
 		setHook(VAN_HOOK, true) -- remplace le fourgon en jeu s'il y en a un
 		return true, "Armored van started"
 	elseif event == "Night" or event == "Day" then
-		local seconds = if call.value ~= nil and call.value > 0 then call.value else nil
+		local seconds = if value ~= nil and value > 0 then value else nil
 		if not NightCycleService.SkipTo(event :: string, seconds) then
 			return false, "Day/night cycle is off."
 		end
@@ -1231,6 +1242,162 @@ handlers.StartEvent = function(call: Call): (boolean, string)
 		return FortuneTowerService.Force(action)
 	end
 	return false, "Unknown event."
+end
+
+handlers.StartEvent = function(call: Call): (boolean, string)
+	return runEvent(nonEmpty(call.text), call.value, `{call.admin.Name} ({call.admin.UserId})`)
+end
+
+-- L-901 point 3 (Features.AdminEventsAllServers / …Dev ; Config/Admin.EventsAll) : un événement lancé sur tous les serveurs,
+-- comme ALL SERVERS d'ANNOUNCE. Transport (Publish, Subscribe), liste des admins (IsListed), nonce et nettoyage des noms :
+-- AdminAbuseService, cherché à l'appel (absent : commande refusée, rien reçu).
+local EVENTS_ALL = Admin.EventsAll
+local eventsAllSentAt: { [number]: number } = {} -- UserId → os.clock() du dernier envoi (Cooldown)
+local eventsAllSeen: { [string]: number } = {} -- Nonce → heure du serveur où l'oublier
+local eventsAllSubscribed = false
+
+local function eventsAllOn(): boolean
+	return switchOn("AdminEventsAllServers")
+end
+
+local function abuseService(): any
+	local module = script.Parent:FindFirstChild("AdminAbuseService")
+	local ok, service = pcall(function(): any
+		return if module ~= nil then (require :: any)(module) else nil
+	end)
+	return if ok and type(service) == "table" then service else nil
+end
+
+-- Événement qui peut partir vers tous les serveurs : un événement live, son arrêt, ou un événement du monde permis en ligne
+-- (Admin.OnlineEvents, AdminWorldEventsOnline) ; jamais un événement de Studio seul (Fortune).
+local function eventForAll(event: string?): boolean
+	return event ~= nil and (event == Admin.StopLiveEvent or LiveEvents.ById[event] ~= nil or onlineEvent(event))
+end
+
+-- Value d'un événement envoyé à tous : absente, ou entière de 0 à MaxValue.
+local function eventValueOk(value: any): boolean
+	return value == nil or (type(value) == "number" and value == math.floor(value) and value >= 0 and value <= EVENTS_ALL.MaxValue)
+end
+
+handlers.StartEventAll = function(call: Call): (boolean, string)
+	local messages = EVENTS_ALL.Messages
+	if not eventsAllOn() then
+		return false, messages.Off
+	end
+	local service = abuseService()
+	if service == nil then
+		return false, messages.Off
+	end
+	local userId = call.admin.UserId
+	if not service.IsListed(userId) then
+		return false, messages.NotListed
+	end
+	local event = nonEmpty(call.text)
+	if not eventForAll(event) or not eventValueOk(call.value) then
+		return false, messages.NotOnline
+	end
+	local previous = eventsAllSentAt[userId]
+	if previous ~= nil and os.clock() - previous < EVENTS_ALL.Cooldown then
+		return false, string.format(messages.Cooldown, math.max(1, math.ceil(EVENTS_ALL.Cooldown - (os.clock() - previous))))
+	end
+	eventsAllSentAt[userId] = os.clock()
+	local nonce = service.NewNonce()
+	local sentAt = Workspace:GetServerTimeNow()
+	eventsAllSeen[nonce] = sentAt + EVENTS_ALL.MaxAge + EVENTS_ALL.ClockSkew -- son propre message revient par l'abonnement
+	local _, localMessage = runEvent(event, call.value, `{call.admin.Name} ({userId}) · all servers`)
+	local ok, err = service.Publish(EVENTS_ALL.Topic, {
+		V = EVENTS_ALL.Version,
+		Kind = "Event",
+		Nonce = nonce,
+		Event = event,
+		Value = call.value,
+		SentAt = sentAt,
+		By = userId,
+		ByName = call.admin.Name,
+		Job = service.JobId(),
+	})
+	if not ok then
+		log(`StartEventAll : envoi raté : {err}`)
+		return true, string.format(messages.SentLocal, tostring(event), tostring(err), localMessage)
+	end
+	return true, string.format(messages.Sent, tostring(event), localMessage)
+end
+
+-- Message reçu d'un autre serveur, revalidé ici (voir Config/Admin.EventsAll) : (message propre, nil) ou (nil, raison).
+function AdminService.ValidateEventAll(data: any, t: number): (any, string?)
+	local service = abuseService()
+	if service == nil then
+		return nil, "AdminAbuseService absent"
+	end
+	if type(data) ~= "table" then
+		return nil, "pas une table"
+	end
+	if data.V ~= EVENTS_ALL.Version or data.Kind ~= "Event" then
+		return nil, "version ou sorte inconnue"
+	end
+	local nonce = service.CleanName(data.Nonce)
+	if nonce == nil then
+		return nil, "nonce absent"
+	end
+	local by = service.Finite(data.By)
+	if by == nil or by ~= math.floor(by) or not service.IsListed(by) then
+		return nil, `expéditeur pas admin ({data.By})`
+	end
+	local event = if type(data.Event) == "string" and #data.Event <= 40 then data.Event else nil
+	if not eventForAll(event) then
+		return nil, "événement pas permis en ligne ici"
+	end
+	if not eventValueOk(data.Value) then
+		return nil, "valeur hors bornes"
+	end
+	local sentAt = service.Finite(data.SentAt)
+	if sentAt == nil or sentAt > t + EVENTS_ALL.ClockSkew or sentAt < t - EVENTS_ALL.MaxAge then
+		return nil, "heure d'envoi fausse ou trop vieille"
+	end
+	return { Nonce = nonce, Event = event, Value = data.Value, SentAt = sentAt, By = by, ByName = service.CleanName(data.ByName) or tostring(by) }, nil
+end
+
+-- Message de MessagingService : lancé ici ? (interrupteur coupé, refusé ou déjà vu : rien).
+function AdminService.ReceiveEventAll(data: any): boolean
+	if not eventsAllOn() then
+		return false
+	end
+	local t = Workspace:GetServerTimeNow()
+	for nonce, forgetAt in eventsAllSeen do
+		if t > forgetAt then
+			eventsAllSeen[nonce] = nil
+		end
+	end
+	local message, why = AdminService.ValidateEventAll(data, t)
+	if message == nil then
+		log(`StartEventAll reçu, refusé : {why}`)
+		return false
+	end
+	if eventsAllSeen[message.Nonce] ~= nil then
+		return false
+	end
+	eventsAllSeen[message.Nonce] = message.SentAt + EVENTS_ALL.MaxAge + EVENTS_ALL.ClockSkew
+	local ok, result = runEvent(message.Event, message.Value, `{message.ByName} ({message.By}) · all servers`)
+	log(`StartEventAll de {message.ByName} reçu : {message.Event} : {if ok then "ok" else "refusé"}, {result}`)
+	return ok
+end
+
+-- Abonnement au sujet EventsAll.Topic (Start), interrupteur allumé au démarrage seulement (coupé : aucun abonnement).
+local function subscribeEventsAll()
+	if eventsAllSubscribed or not eventsAllOn() then
+		return
+	end
+	local service = abuseService()
+	if service == nil then
+		return
+	end
+	local ok, err = service.Subscribe(EVENTS_ALL.Topic, function(data: any)
+		AdminService.ReceiveEventAll(data)
+	end)
+	eventsAllSubscribed = ok
+	if not ok then
+		log(`abonnement à {EVENTS_ALL.Topic} raté : {err} (événements des autres serveurs pas reçus)`)
+	end
 end
 
 -- 11/12 (admin abuse) : AdminAbuseService, cherché à l'appel (absent d'un faux arbre de banc : commande refusée).
@@ -1582,6 +1749,9 @@ function AdminService.Run(admin: Player, commandId: string, target: Player?, val
 	if commandId == "AdminAbuseHere" or commandId == "ResetStat" then
 		logged = true -- L-856 : l'admin abuse de ce serveur et le RESET d'un poste, toujours au journal
 	end
+	if commandId == "StartEventAll" and eventsAllOn() then
+		logged = true -- L-901 point 3 : un événement sur tous les serveurs, toujours au journal, comme Announce
+	end
 	if table.find(Admin.PanelV5.ProdGive, commandId) ~= nil and panelV5On() and realEnv() == "PROD" then
 		-- Cantin 14/12 : chaque don d'argent ou de vitesse au journal sur un serveur PROD (AdminLog_v1), même sans AdminProdSafety ;
 		-- avec AdminProdSafety, la PROD simulée y est déjà (prodRules). DEV, TEST, Studio : comme avant, pas de journal.
@@ -1735,6 +1905,7 @@ end
 function AdminService.Start()
 	-- Dans Start, après tous les Init : son OnProfileReleasing passe après ceux des autres services.
 	DataService.OnProfileReleasing(onProfileReleasing)
+	subscribeEventsAll() -- L-901 point 3 (AdminEventsAllServers) ; coupé : rien
 	local group = groupId()
 	local where = if IS_STUDIO and Admin.StudioEveryone then "Studio : tout le monde est admin" else `{#Admin.UserIds} UserId(s), groupe {group} rang {Admin.MinGroupRank} ou plus`
 	log(`{#Admin.Commands} commandes ; {where}`)
