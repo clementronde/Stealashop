@@ -104,6 +104,23 @@ local ZONE2_EASY: boolean = (function(): boolean
 	return on and ECO ~= nil and Tools.ById[ZONE2_EASY_TOOL] ~= nil
 end)()
 
+-- Clément (14/12 : « Trop de pv fenetre zone 1 mettre 5 » ; Features.Zone1WindowHP5 / Zone1WindowHP5Dev, lu au chargement :
+-- pris au prochain serveur) : la vitrine de la zone 1 a ZONE1_WINDOW_HP PV au lieu des 15 de la vague 61 (5 coups aux
+-- poings, 3 à la ventouse). Zones 2 à 7 inchangées, toujours au-dessus (54 ou 272 PV en zone 2). Modules absents (bancs à
+-- liste de modules fixe) : coupé. Coupé : 15, comme avant.
+local ZONE1_WINDOW_HP = 5
+local ZONE1_HP5: boolean = (function(): boolean
+	local ok, on = pcall(function(): boolean
+		local features = require(script.Parent:FindFirstChild("Features") :: any) :: any
+		if features.Zone1WindowHP5 == true then
+			return true
+		end
+		local env = require(script.Parent:FindFirstChild("GameEnv") :: any) :: any
+		return features.Zone1WindowHP5Dev == true and env.IsDevLike == true
+	end)
+	return ok and on == true
+end)()
+
 export type Zone = {
 	Index: number,
 	Theme: string, -- nom affiché de la zone, en anglais (catalogue 10.5, liaison L-036)
@@ -294,6 +311,10 @@ end
 -- Zone 2 facile (voir ZONE2_EASY plus haut) : la Speed du tuto, avant le calcul de la marche et du vigile.
 if ZONE2_EASY then
 	List[2].SpeedRequired = ZONE2_EASY_SPEED
+end
+-- Vitrine de la zone 1 à 5 PV (voir ZONE1_HP5 plus haut).
+if ZONE1_HP5 then
+	List[1].WindowHP = ZONE1_WINDOW_HP
 end
 
 local Zones: { Zone } = {}

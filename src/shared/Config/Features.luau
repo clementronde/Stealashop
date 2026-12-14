@@ -3458,6 +3458,12 @@ local Features = {
 	GuardDropForever = false,
 	-- Clément (14/12) : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	GuardDropForeverDev = true,
+	-- Clément (14/12 : « Trop de pv fenetre zone 1 mettre 5 ») : la vitrine des magasins de la zone 1 a 5 PV au lieu de 15
+	-- (vague 61, a198) : Config/Zones, lu au chargement (pris au prochain serveur). Zones 2 à 7 inchangées (toujours plus de
+	-- PV que la zone 1). Éteint en PROD (C2) ; false = 15 PV, comme avant.
+	Zone1WindowHP5 = false,
+	-- Clément (14/12) : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/GameEnv.IsDevLike).
+	Zone1WindowHP5Dev = true,
 }
 
 export type Features = typeof(Features)
