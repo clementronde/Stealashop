@@ -471,6 +471,7 @@ local Rewards = {
 		-- L-904 (maquettes Daily v22 et Temps de jeu v23 de Clément), en anglais (L-036) :
 		CashCard = "%d min cash", -- Features.RewardCashSpeed : RewardName (Daily) ou RewardDesc (Playtime) d'une case d'argent
 		SpeedCard = "+%d min speed", -- Features.RewardCashSpeed : RewardSpeed d'une case d'argent (mêmes minutes que l'argent)
+		ItemLine = "%s (%s/s)", -- Features.DailyDragonEgg : objet dans l'aperçu du cadeau (Notify, une ligne) : « Dragon Egg (4.2B/s) »
 		ItemValue = "%s/s", -- Features.DailyDragonEgg / RewardsCardsV23 : RewardValue d'un objet (Format.money du revenu) : « $4.3B/s »
 		ReadyCard = "READY!", -- Features.RewardsCardsV23 : RewardName de la case du temps de jeu prête
 		-- L-792 point 5 (Features.PlaytimePolish) : PlaytimePage.Progress.NextLabel.
