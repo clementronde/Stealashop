@@ -3464,6 +3464,14 @@ local Features = {
 	FortuneVaultLootMix = false,
 	-- 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	FortuneVaultLootMixDev = true,
+	-- Clément (14/12, « Lock la boutique, bouton au sol comme steal a brainrot ») : le propriétaire qui marche sur la pièce
+	-- LockButton de sa parcelle (facultative, Contract/Models) verrouille sa boutique, exactement comme l'invite « Lock » (même
+	-- fonction serveur que le remote LockShop : durée, recharge, améliorations, VIP, Features.ShopLock) ; chaque client écrit
+	-- « Locked 23s » / « Ready in 1:42 » dans LockButton.Timer.Label s'il existe (ShopLockController). Lu à chaque contact
+	-- (SkillTreeService) et à chaque rafraîchissement (client). Éteint en PROD (C2) ; false = rien, comme avant.
+	ShopLockFloorButton = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ShopLockFloorButtonDev = true,
 }
 
 export type Features = typeof(Features)

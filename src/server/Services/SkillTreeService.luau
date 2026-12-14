@@ -51,6 +51,10 @@
 --                   (SkillTree.LockCooldown, relu à chaque verrou).
 --                   L-800 d (Features.LockBrokenDoor / …Dev) : accepté porte cassée ; la porte est alors refaite
 --                   (WindowService.Rebuild) juste après la pose du verrou : fenêtre de vol fermée, intrus sortis (PvPService).
+--                   Clément 14/12 (Features.ShopLockFloorButton / …Dev, relu à chaque contact) : le propriétaire qui touche
+--                   une pièce LockButton de sa parcelle (taggée PlayerPlot, Contract/Models) fait la même demande, sans
+--                   remote (onLockShop : mêmes règles) ; un autre joueur ne fait rien ; au plus une demande par joueur
+--                   toutes les FLOOR_TOUCH_INTERVAL s (un pas déclenche plusieurs contacts).
 --   Cameras         (a467, L-373 : seulement avec SkillTree.DefenseOn("Cameras"), sinon aucun effet)
 --                   sur chaque coup compté sur la vitrine de sa boutique (WindowService.OnHit, coups refusés
 --                   par les protections exclus) : niveau 1, le propriétaire est alerté dès le 1er coup, une
@@ -78,6 +82,7 @@
 --   workspace:SetAttribute("SkillTest", "<joueur> Cameras 2")      met une compétence à ce niveau (borné)
 --   workspace:SetAttribute("SkillTest", "<joueur> reset")          remet tout l'arbre à 0
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -90,6 +95,7 @@ local SkillTree = require(Shared.Config.SkillTree)
 local Format = require(Shared.Format)
 local Net = require(Shared.Net.Net)
 local ProfileTypes = require(Shared.Types.Profile)
+local LiveFeatures = require(Shared.LiveFeatures) -- Features.ShopLockFloorButton (bouton au sol du verrou)
 
 local DataService = require(script.Parent.DataService)
 local PlotService = require(script.Parent.PlotService)
@@ -109,6 +115,7 @@ type Attack = {
 -- (une vitrine se répare entièrement en 33 s au plus, à 3 %/s).
 local ATTACK_GAP = 30
 local OWNER_ATTRIBUTE = "OwnerUserId" -- posé par PlotService sur la parcelle (lu aussi par WindowService)
+local PLOT_TAG = "PlayerPlot" -- bouton au sol du verrou (Contract/Tags)
 local TEST_ATTRIBUTE = "SkillTest"
 -- Genre et événement de télémétrie (Config/Telemetry) : les compétences codées sont des défenses de boutique.
 local TELEMETRY_KIND = "Defense"
@@ -619,6 +626,52 @@ local function onLockShop(player: Player)
 	end)
 end
 
+-- Clément (14/12, Features.ShopLockFloorButton) : bouton au sol du verrou (voir l'en-tête). Seul le personnage du
+-- propriétaire de la parcelle compte ; la demande passe par onLockShop, comme l'invite.
+local FLOOR_BUTTON_NAME = "LockButton"
+local FLOOR_TOUCH_INTERVAL = 2 -- V0 : s entre deux demandes d'un même joueur au bouton
+local floorTouchAt: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any
+local floorWatched: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+
+local function onFloorButtonTouched(plot: Model, hit: BasePart)
+	if not LiveFeatures.On("ShopLockFloorButton") then
+		return
+	end
+	local owner = PlotService.GetOwner(plot)
+	local character = if owner then owner.Character else nil
+	if owner == nil or character == nil or not hit:IsDescendantOf(character) then
+		return
+	end
+	local now = os.clock()
+	if now - (floorTouchAt[owner] or -math.huge) < FLOOR_TOUCH_INTERVAL then
+		return
+	end
+	floorTouchAt[owner] = now
+	onLockShop(owner)
+end
+
+local function watchFloorButton(plot: Model, inst: Instance)
+	if inst.Name ~= FLOOR_BUTTON_NAME or not inst:IsA("BasePart") or floorWatched[inst] then
+		return
+	end
+	floorWatched[inst] = true
+	(inst :: BasePart).Touched:Connect(function(hit: BasePart)
+		onFloorButtonTouched(plot, hit)
+	end)
+end
+
+local function watchPlotFloorButton(plot: Instance)
+	if not plot:IsA("Model") then
+		return
+	end
+	for _, descendant in plot:GetDescendants() do
+		watchFloorButton(plot :: Model, descendant)
+	end
+	plot.DescendantAdded:Connect(function(descendant: Instance)
+		watchFloorButton(plot :: Model, descendant)
+	end)
+end
+
 -- Point d'accroche de WindowService : un coup sur la porte d'une boutique verrouillée est ignoré.
 local function lockGate(player: Player, _windowId: string, kind: string, model: Model): boolean
 	if kind ~= "Plot" or not SkillTree.LockOn() then -- Features.ShopLock éteint : aucun coup ignoré
@@ -744,6 +797,11 @@ function SkillTreeService.Init()
 	installEffects()
 	Net.Server.BuySkill:Connect(onBuySkill)
 	Net.Server.LockShop:Connect(onLockShop)
+	-- Bouton au sol du verrou (Features.ShopLockFloorButton, relu à chaque contact) : parcelles par leur tag.
+	for _, plot in CollectionService:GetTagged(PLOT_TAG) do
+		watchPlotFloorButton(plot)
+	end
+	CollectionService:GetInstanceAddedSignal(PLOT_TAG):Connect(watchPlotFloorButton)
 	PlotService.OnPlotReleased(function(_player: Player, plot: Model)
 		unlock(plot)
 		lockTokens[plot] = nil
