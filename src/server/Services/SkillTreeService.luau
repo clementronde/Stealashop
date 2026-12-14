@@ -55,6 +55,10 @@
 --                   une pièce LockButton de sa parcelle (taggée PlayerPlot, Contract/Models) fait la même demande, sans
 --                   remote (onLockShop : mêmes règles) ; un autre joueur ne fait rien ; au plus une demande par joueur
 --                   toutes les FLOOR_TOUCH_INTERVAL s (un pas déclenche plusieurs contacts).
+--                   L-901 (Features.LongLockFactor / …Dev) : propriétaire du gamepass FastOpen (Long Lock,
+--                   MonetizationService.HasPass) : durée (bonus VIP compris) × SkillTree.LongLockFactor (2).
+--                   L-901 (Features.LockNoGap / …Dev, avec LockNoCooldown) : trou de 0 s, verrou relancé dès sa fin, mais
+--                   toujours à la main : au bouton au sol, seul un personnage qui bouge (≥ FLOOR_MIN_SPEED) compte.
 --   Cameras         (a467, L-373 : seulement avec SkillTree.DefenseOn("Cameras"), sinon aucun effet)
 --                   sur chaque coup compté sur la vitrine de sa boutique (WindowService.OnHit, coups refusés
 --                   par les protections exclus) : niveau 1, le propriétaire est alerté dès le 1er coup, une
@@ -573,6 +577,24 @@ function SkillTreeService.GetLockBonus(_player: Player): number
 	return 0
 end
 
+-- L-901 (Features.LongLockFactor) : gamepass FastOpen (Long Lock) possédé ? MonetizationService cherché au premier besoin
+-- (pas de require croisé au chargement : il accroche ce service ; absent d'un banc ou en erreur : jamais).
+local monetizationModule: any = nil
+local function ownsLongLock(player: Player): boolean
+	if monetizationModule == nil then
+		local ok, result = pcall(function(): any
+			local module = script.Parent:FindFirstChild("MonetizationService")
+			return if module ~= nil then (require :: any)(module) else nil
+		end)
+		monetizationModule = if ok and type(result) == "table" then result else false
+	end
+	if not monetizationModule then
+		return false
+	end
+	local ok, owns = pcall(monetizationModule.HasPass, player, "FastOpen")
+	return ok and owns == true
+end
+
 local function onLockShop(player: Player)
 	-- Cantin (11/12, Features.ShopLock) : verrou éteint (V1 candidate, sortie qui en part) : demande ignorée, sans réponse.
 	if not SkillTree.LockOn() then
@@ -607,6 +629,12 @@ local function onLockShop(player: Player)
 	if okBonus and type(bonus) == "number" and bonus > 0 and bonus < math.huge then
 		duration += bonus
 	end
+	-- L-901 (Features.LongLockFactor) : Long Lock (gamepass FastOpen) multiplie la durée, bonus VIP compris ; la recharge
+	-- après la fin n'est pas multipliée.
+	local factor = SkillTree.LongLockFactor()
+	if factor ~= 1 and ownsLongLock(player) then
+		duration *= factor
+	end
 	unlock(plot)
 	local token = lockTokens[plot]
 	plot:SetAttribute(Lock.UntilAttribute, now + duration)
@@ -630,6 +658,7 @@ end
 -- propriétaire de la parcelle compte ; la demande passe par onLockShop, comme l'invite.
 local FLOOR_BUTTON_NAME = "LockButton"
 local FLOOR_TOUCH_INTERVAL = 2 -- V0 : s entre deux demandes d'un même joueur au bouton
+local FLOOR_MIN_SPEED = 2 -- L-901, V0 : studs/s du personnage pour qu'un contact compte sans trou après le verrou
 local floorTouchAt: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any
 local floorWatched: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 
@@ -641,6 +670,14 @@ local function onFloorButtonTouched(plot: Model, hit: BasePart)
 	local character = if owner then owner.Character else nil
 	if owner == nil or character == nil or not hit:IsDescendantOf(character) then
 		return
+	end
+	-- L-901 (Features.LockNoGap : verrou relançable dès sa fin) : le contact ne compte que d'un personnage qui bouge, pour
+	-- qu'un joueur AFK posé sur le bouton ne relance jamais son verrou (les contacts se répètent sous un personnage immobile).
+	if SkillTree.LockCooldown() <= 0 then
+		local root = character:FindFirstChild("HumanoidRootPart")
+		if root == nil or not root:IsA("BasePart") or root.AssemblyLinearVelocity.Magnitude < FLOOR_MIN_SPEED then
+			return
+		end
 	end
 	local now = os.clock()
 	if now - (floorTouchAt[owner] or -math.huge) < FLOOR_TOUCH_INTERVAL then

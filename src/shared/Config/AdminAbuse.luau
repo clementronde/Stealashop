@@ -18,6 +18,33 @@
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 
+-- L-871 (Features.AdminBoostDecors, ou AdminBoostDecorsDev dans le jeu DEV, TEST, LAB : Config/ProductIds.IsDev) : les 5 décors
+-- validés branchés (Themes, BoostThemes et icône de Speed plus bas). Lu au chargement, comme EVENT_CLEANUP de Config/Admin ;
+-- Config/Features et Config/ProductIds cherchés sans erreur (bancs à liste de modules fixe : sans Config/Features, coupé ;
+-- sans Config/ProductIds, PROD).
+local BOOST_DECORS: boolean = (function(): boolean
+	local function sibling(name: string): any
+		local found, module = pcall(function(): any
+			return script.Parent:FindFirstChild(name)
+		end)
+		if not found or module == nil then
+			return nil
+		end
+		local ok, result = pcall(require, module :: any)
+		return if ok and type(result) == "table" then result else nil
+	end
+	local features = sibling("Features")
+	if features == nil then
+		return false
+	elseif features.AdminBoostDecors == true then
+		return true
+	elseif features.AdminBoostDecorsDev ~= true then
+		return false
+	end
+	local ids = sibling("ProductIds")
+	return ids ~= nil and ids.IsDev == true
+end)()
+
 export type Boost = {
 	Id: string,
 	Effect: string,
@@ -49,7 +76,8 @@ local Boosts: { Boost } = {
 	{ Id = "Cash", Effect = "Income", Invert = false, Label = "Cash", Short = "%s CASH", Line = "%s cash for everyone!", Name = "CASH", Color = "#5CFF4A", Icon = "rbxassetid://70607106051026" },
 	-- Gains de vitesse du tapis (TrainingGain ; L-644 : « il n'y a plus de training, c'est seulement speed »). Pas la
 	-- vitesse de marche.
-	{ Id = "Speed", Effect = "TrainingGain", Invert = false, Label = "Speed", Short = "%s SPEED", Line = "%s speed from treadmills!", Name = "SPEED", Color = "#FFD23F", Glyph = "⚡" },
+	-- L-871 (AdminBoostDecors) : la basket rouge UI_Icon_SpeedBoost de Clément à la place de ⚡ ; coupé : ⚡ comme avant.
+	{ Id = "Speed", Effect = "TrainingGain", Invert = false, Label = "Speed", Short = "%s SPEED", Line = "%s speed from treadmills!", Name = "SPEED", Color = "#FFD23F", Icon = if BOOST_DECORS then "rbxassetid://114903617420676" else nil, Glyph = "⚡" },
 	-- PV des vitrines PNJ divisés par N (WindowHealth = 1 / N).
 	{ Id = "Glass", Effect = "WindowHealth", Invert = true, Label = "Weak glass", Short = "%s WEAK GLASS", Line = "Store windows %s weaker!", Name = "WEAK GLASS", Color = "#6FD6FF", Glyph = "💥" },
 	-- Camions N fois plus fréquents (TruckDelay = 1 / N).
@@ -94,6 +122,16 @@ local Themes: { Theme } = {
 	-- Demande de Clément (12/12) : « x2 luck, trèfles qui tombent, ciel vert » ; 6 min (EVT-001, V0).
 	{ Id = "Cloverfall", DisplayName = "CLOVERFALL", Label = "Cloverfall", Boosts = { { Boost = "Luck", Factor = 2 } }, DefaultMinutes = 6, Line = "Clovers are falling: ×2 luck on every box!", Fx = "FX_Event_Cloverfall" },
 }
+-- L-871 (Features.AdminBoostDecors) : les 4 autres décors validés par Clément le 14/12 (EVT-002, modèles FX_Event_<Id> posés dans
+-- le DEV v2469). Boosts et durée : propositions d'EVT-002 (« à caler avec Clément ») : MONEY RAIN = Cash ×2, SPEED STORM = Speed ×2,
+-- DISCO = Speed ×1,5 et Cash ×1,5, METEOR SHOWER = Luck ×1,5 ; 6 min. La chance de mutation prévue pour DISCO et METEOR SHOWER
+-- n'existe pas encore dans le jeu : décor et boosts seulement.
+if BOOST_DECORS then
+	table.insert(Themes, { Id = "MoneyRain", DisplayName = "MONEY RAIN", Label = "Money Rain", Boosts = { { Boost = "Cash", Factor = 2 } }, DefaultMinutes = 6, Line = "It's raining money: ×2 cash for everyone!", Fx = "FX_Event_MoneyRain" })
+	table.insert(Themes, { Id = "SpeedStorm", DisplayName = "SPEED STORM", Label = "Speed Storm", Boosts = { { Boost = "Speed", Factor = 2 } }, DefaultMinutes = 6, Line = "Speed storm: ×2 speed from treadmills!", Fx = "FX_Event_SpeedStorm" })
+	table.insert(Themes, { Id = "Disco", DisplayName = "DISCO", Label = "Disco", Boosts = { { Boost = "Speed", Factor = 1.5 }, { Boost = "Cash", Factor = 1.5 } }, DefaultMinutes = 6, Line = "Disco time: ×1.5 speed and ×1.5 cash!", Fx = "FX_Event_Disco" })
+	table.insert(Themes, { Id = "MeteorShower", DisplayName = "METEOR SHOWER", Label = "Meteor Shower", Boosts = { { Boost = "Luck", Factor = 1.5 } }, DefaultMinutes = 6, Line = "Meteor shower: ×1.5 luck on every box!", Fx = "FX_Event_MeteorShower" })
+end
 
 local ThemeById: { [string]: Theme } = {}
 for _, theme in Themes do
@@ -340,7 +378,16 @@ local AdminAbuse = {
 	-- L-880 point 3 (Clément ; Features.AdminL880) : un admin abuse (boost lancé à la main, sans thème) qui porte aussi un décor :
 	-- Id du boost → { Theme = Id du thème, MinFactor = facteur à partir duquel le décor part }. Décor seul (les boosts du thème
 	-- ne sont pas lancés). Un thème d'admin abuse en cours passe devant. V0 : Luck ×2 ou plus → CLOVERFALL.
-	BoostThemes = { Luck = { Theme = "Cloverfall", MinFactor = 2 } } :: { [string]: { Theme: string, MinFactor: number } },
+	-- L-871 (Features.AdminBoostDecors) : aussi Cash ×2 ou plus → MONEY RAIN, Speed ×2 ou plus → SPEED STORM (même seuil V0 que Luck).
+	BoostThemes = (if BOOST_DECORS
+		then {
+			Luck = { Theme = "Cloverfall", MinFactor = 2 },
+			Cash = { Theme = "MoneyRain", MinFactor = 2 },
+			Speed = { Theme = "SpeedStorm", MinFactor = 2 },
+		}
+		else { Luck = { Theme = "Cloverfall", MinFactor = 2 } }) :: { [string]: { Theme: string, MinFactor: number } },
+	-- L-871 : vrai quand Features.AdminBoostDecors (ou …Dev dans le jeu DEV) était allumé au chargement (bancs, panneau).
+	BoostDecorsOn = BOOST_DECORS,
 	ReadTheme = readTheme,
 	BoostPresets = BoostPresets, -- L-857 (voir plus haut)
 	-- Écran facultatif de Clément (Contract/UI) : Title, Boost, Timer, Effect (un boost), List.Template (RowBoost,

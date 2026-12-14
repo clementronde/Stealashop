@@ -14,9 +14,20 @@
 -- Clé = « Live_<Id> », « ServerLuck » ou « Abuse_<Id du boost> ». Allumé : EventBannerController ne montre plus que le
 -- fourgon blindé dans UI_EventBanner (le carré « SPEED WEEKEND » disparaît) et laisse UI_AdminAbuseBanner éteint.
 --
+-- L-875 (Features.BoostPillsAll / …Dev, indépendant d'EventPillsV4) : chaque boost acheté qui dure (Config/LiveEvents.
+-- BoostPills : Sleeping Guards, ×3 Luck, ×2 Luck du cadeau, ×2 Cash et ×2 Speed de 30 min) a sa pastille « Boost_<Nom> » tant
+-- que son heure de fin (attribut du Workspace ou du joueur local) n'est pas passée ; un rachat qui repousse la fin = un
+-- nouveau ruban et la même pastille, au nouveau temps. Coupé : aucune pastille de boost.
+-- L-851, fin (Features.EventPillsV4Finish / …Dev) : icônes de Clément (LiveEvents.PillSources : Decal nommé sous
+-- ReplicatedStorage/Assets, ou Icon de « Pill_<Clé> » dans son écran converti UI_EventPills_F2R) à la place des signes de
+-- repli, et sur PC les tailles du téléphone (pastilles, ruban, bulle). Coupé : comme avant.
+--
 -- API (client) :
 --   EventPillsController.On() -> boolean                       interrupteur lu à chaque appel
---   EventPillsController.Collect(workspace, now, luckAllowed) -> { Entry }   pure : boosts en cours, dans l'ordre
+--   EventPillsController.BoostsOn() -> boolean                 L-875 : Features.BoostPillsAll (ou …Dev en DEV)
+--   EventPillsController.Collect(workspace, now, luckAllowed, options?) -> { Entry }   pure : boosts en cours, dans l'ordre ;
+--       options : { Events: boolean? (faux : sans événements ni admin abuse), Player: Instance? (boosts achetés de ce
+--       joueur et du serveur ; nil : aucun), Finish: boolean? (sources d'icônes de Clément) }
 --   EventPillsController.RibbonText(entry) -> string           « ×2 LUCK 6 MIN »
 --   EventPillsController.DurationText(seconds) -> string       « 6 MIN », « 45 S », « 1 H 30 »
 --   EventPillsController.GetState() -> { Ribbons: { string }, Pills: { string }, Open: string? }
@@ -38,6 +49,7 @@ export type Entry = {
 	Color: string, -- « #RRGGBB »
 	Icon: string?,
 	Glyph: string?,
+	Sources: { string }?, -- L-851 fin, L-875 : icônes de Clément à essayer avant Icon et Glyph
 	EndsAt: number,
 	Remaining: number,
 	Sig: string, -- change quand le boost est relancé (autre facteur ou autre fin) : nouveau ruban
@@ -60,25 +72,37 @@ end)()
 
 local EventPillsController = {}
 
--- Interrupteur : Features.EventPillsV4, ou EventPillsV4Dev dans le jeu DEV (ProductIds.IsDev). Config absente (faux arbre
--- de banc) : coupé, comme avant.
-function EventPillsController.On(): boolean
+-- Interrupteur `name` : Features[name], ou Features[name .. "Dev"] dans le jeu DEV (ProductIds.IsDev). Config absente (faux
+-- arbre de banc) : coupé, comme avant.
+local function switchOn(name: string): boolean
 	local ok, on = pcall(function(): boolean
 		local config = Shared:FindFirstChild("Config")
 		if config == nil or config:FindFirstChild("Features") == nil then
 			return false
 		end
 		local features: any = (require :: any)(config:WaitForChild("Features"))
-		if features.EventPillsV4 == true then
+		if features[name] == true then
 			return true
 		end
-		if features.EventPillsV4Dev ~= true or config:FindFirstChild("ProductIds") == nil then
+		if features[name .. "Dev"] ~= true or config:FindFirstChild("ProductIds") == nil then
 			return false
 		end
 		local ids: any = (require :: any)(config:WaitForChild("ProductIds"))
 		return ids.IsDev == true
 	end)
 	return ok and on == true
+end
+
+function EventPillsController.On(): boolean
+	return switchOn("EventPillsV4")
+end
+
+function EventPillsController.BoostsOn(): boolean
+	return switchOn("BoostPillsAll")
+end
+
+local function finishOn(): boolean
+	return switchOn("EventPillsV4Finish")
 end
 
 local function finite(value: any): number?
@@ -106,16 +130,70 @@ function EventPillsController.RibbonText(entry: Entry): string
 	return if entry.Factor then `{entry.Factor} {entry.Short} {duration}` else `{entry.Short} {duration}`
 end
 
--- Les boosts en cours, dans l'ordre : événement live, chance du serveur, boosts d'admin abuse (ordre de lancement).
-function EventPillsController.Collect(workspace: Instance, now: number, luckAllowed: boolean): { Entry }
+-- L-875 : boosts achetés en cours (LiveEvents.BoostPills), ajoutés à `list` dans l'ordre de la liste.
+local function collectBoosts(list: { Entry }, workspace: Instance, player: Instance, now: number)
+	for _, boost in LiveEvents.BoostPills do
+		local holder = if boost.Holder == "Workspace" then workspace else player
+		local endsAt = finite(holder:GetAttribute(boost.EndsAt))
+		local factor: string? = boost.Factor
+		local raw: number? = nil
+		if boost.FactorAttribute then
+			raw = finite(holder:GetAttribute(boost.FactorAttribute))
+			factor = if raw and raw > 1 then factorLabel(raw) else nil
+		end
+		if endsAt and endsAt > now and (boost.FactorAttribute == nil or factor ~= nil) then
+			table.insert(list, {
+				Key = boost.Key,
+				Name = string.format(boost.Name, factor or ""),
+				Line = string.upper(boost.Line),
+				Short = boost.Short,
+				Factor = factor,
+				Color = boost.Color,
+				Icon = boost.Icon,
+				Glyph = boost.Glyph,
+				Sources = boost.Sources,
+				EndsAt = endsAt,
+				Remaining = endsAt - now,
+				Sig = `{raw or factor or ""}|{math.floor(endsAt)}`,
+			})
+		end
+	end
+end
+
+-- L-851 fin : sources d'icônes de Clément d'une pastille d'événement (LiveEvents.PillSources), avec son image de secours.
+local function withSources(entry: Entry, finish: boolean): Entry
+	local extra = if finish then LiveEvents.PillSources[entry.Key] else nil
+	if extra then
+		entry.Sources = extra.Sources
+		if extra.Icon then
+			entry.Icon = extra.Icon
+		end
+	end
+	return entry
+end
+
+-- Les boosts en cours, dans l'ordre : événement live, chance du serveur, boosts d'admin abuse (ordre de lancement), puis
+-- les boosts achetés (L-875).
+export type CollectOptions = { Events: boolean?, Player: Instance?, Finish: boolean? }
+
+function EventPillsController.Collect(workspace: Instance, now: number, luckAllowed: boolean, options: CollectOptions?): { Entry }
 	local list: { Entry } = {}
+	local events = options == nil or options.Events ~= false
+	local finish = options ~= nil and options.Finish == true
+	local player = if options then options.Player else nil
+	if not events then
+		if player then
+			collectBoosts(list, workspace, player, now)
+		end
+		return list
+	end
 	-- Événement live (EventService).
 	local id = workspace:GetAttribute(LiveEvents.IdAttribute)
 	local format = if type(id) == "string" then LiveEvents.ById[id] else nil
 	local pill = if format then LiveEvents.Pills[format.Id] else nil
 	local endsAt = finite(workspace:GetAttribute(LiveEvents.EndsAtAttribute))
 	if format and pill and endsAt and endsAt > now then
-		table.insert(list, {
+		table.insert(list, withSources({
 			Key = `Live_{format.Id}`,
 			Name = format.DisplayName,
 			Line = format.Effect,
@@ -127,7 +205,7 @@ function EventPillsController.Collect(workspace: Instance, now: number, luckAllo
 			EndsAt = endsAt,
 			Remaining = endsAt - now,
 			Sig = tostring(math.floor(endsAt)),
-		})
+		}, finish))
 	end
 	-- Chance du serveur (MonetizationService), pas pour un compte restreint (L-583).
 	local luck = LiveEvents.Pills.ServerLuck
@@ -168,7 +246,7 @@ function EventPillsController.Collect(workspace: Instance, now: number, luckAllo
 					end
 				end
 			end
-			table.insert(list, {
+			table.insert(list, withSources({
 				Key = `Abuse_{boost.Id}`,
 				Name = name,
 				Line = string.upper(string.format(boost.Line, text)),
@@ -180,8 +258,11 @@ function EventPillsController.Collect(workspace: Instance, now: number, luckAllo
 				EndsAt = item.EndsAt,
 				Remaining = item.Remaining,
 				Sig = `{item.Factor}|{math.floor(item.EndsAt)}`,
-			})
+			}, finish))
 		end
+	end
+	if player then
+		collectBoosts(list, workspace, player, now)
 	end
 	return list
 end
@@ -204,6 +285,69 @@ local function make(class: string, props: { [string]: any }, parent: Instance?):
 		object.Parent = parent
 	end
 	return object
+end
+
+-- L-851 fin, L-875 : image d'une icône de Clément nommée `name` : l'Icon (Image non vide) de la pastille `name` de
+-- l'écran converti UI_EventPills_F2R (nom « Pill_<Clé> »), sinon la Texture du premier Decal `name` sous
+-- ReplicatedStorage/Assets (Assets/Icons d'abord). Gardée en mémoire (trouvée ou non) : cherchée une fois par nom.
+local iconCache: { [string]: string | false } = {}
+local function clementIcon(name: string): string?
+	local cached = iconCache[name]
+	if type(cached) == "string" then
+		return cached
+	elseif cached == false then
+		return nil
+	end
+	local found: string? = nil
+	pcall(function()
+		if string.sub(name, 1, 5) == "Pill_" then
+			local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+			local screen = if playerGui then playerGui:FindFirstChild("UI_EventPills_F2R") else nil
+			if screen then
+				for _, descendant in screen:GetDescendants() do
+					local icon: any = if descendant.Name == name then descendant:FindFirstChild("Icon") else nil
+					if icon and icon:IsA("ImageLabel") and icon.Image ~= "" then
+						found = icon.Image
+						break
+					end
+				end
+			end
+			return
+		end
+		local assets = ReplicatedStorage:FindFirstChild("Assets")
+		if assets == nil then
+			return
+		end
+		local icons = assets:FindFirstChild("Icons")
+		local roots: { Instance } = if icons then { icons, assets } else { assets }
+		for _, root in roots do
+			for _, descendant in root:GetDescendants() do
+				if descendant.Name == name and descendant:IsA("Decal") and (descendant :: any).Texture ~= "" then
+					found = (descendant :: any).Texture
+					return
+				end
+			end
+		end
+	end)
+	iconCache[name] = found or false
+	return found
+end
+
+-- Image de la pastille : la première source de Clément trouvée, sinon Icon (nil : le signe de repli).
+local function imageOf(entry: Entry): string?
+	local sources: { string } = entry.Sources or {}
+	for _, name in sources do
+		local image = clementIcon(name)
+		if image then
+			return image
+		end
+	end
+	return entry.Icon
+end
+
+-- Tailles du téléphone : sur téléphone, ou sur PC avec EventPillsV4Finish (L-871 : « ne pas agrandir »).
+local function small(): boolean
+	return isTouch() or finishOn()
 end
 
 local function color(hex: string): Color3
@@ -269,7 +413,8 @@ local function ensureGui(): boolean
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(1, 1),
 		Position = if touch then UDim2.fromScale(0.985, 0.62) else UDim2.fromScale(0.99, 0.97),
-		Size = if touch then UDim2.fromScale(0.5, 0.17) else UDim2.fromScale(0.4, 0.11),
+		-- PC avec EventPillsV4Finish : environ 66 px de haut sur un écran de 1080, comme sur un téléphone (17 % de 390).
+		Size = if touch then UDim2.fromScale(0.5, 0.17) elseif finishOn() then UDim2.fromScale(0.4, 0.062) else UDim2.fromScale(0.4, 0.11),
 	}, gui)
 	make("UIListLayout", {
 		FillDirection = Enum.FillDirection.Horizontal,
@@ -313,12 +458,12 @@ local function openBubble(key: string)
 end
 
 local function buildPill(entry: Entry): PillUi
-	local touch = isTouch()
-	local text = if touch then 16 else 22
+	local text = if small() then 16 else 22
 	local frame = make("Frame", { Name = `Pill_{entry.Key}`, BackgroundTransparency = 1, Size = UDim2.fromScale(0, 1), ZIndex = 2 }, pillsFrame)
 	make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height }, frame)
-	if entry.Icon then
-		make("ImageLabel", { Name = "Icon", BackgroundTransparency = 1, Image = entry.Icon, ScaleType = Enum.ScaleType.Fit, Size = UDim2.fromScale(1, 1), ZIndex = 2 }, frame)
+	local image = imageOf(entry)
+	if image then
+		make("ImageLabel", { Name = "Icon", BackgroundTransparency = 1, Image = image, ScaleType = Enum.ScaleType.Fit, Size = UDim2.fromScale(1, 1), ZIndex = 2 }, frame)
 	else
 		local glyph = make("TextLabel", { Name = "Glyph", Text = entry.Glyph or "?", TextScaled = true, Size = UDim2.fromScale(1, 1), ZIndex = 2 }, frame)
 		styleText(glyph, 24, "#FFFFFF", 2)
@@ -432,7 +577,6 @@ local function addRibbon(entry: Entry)
 	if ribbons[key] then
 		removeRibbon(key, false)
 	end
-	local touch = isTouch()
 	local label = make("TextLabel", {
 		Name = `Ribbon_{key}`,
 		Text = EventPillsController.RibbonText(entry),
@@ -441,7 +585,7 @@ local function addRibbon(entry: Entry)
 		TextWrapped = true,
 		LayoutOrder = #ribbonKeys + 1,
 	}, ribbonFrame)
-	styleText(label, if touch then 22 else 40, entry.Color, 3)
+	styleText(label, if small() then 22 else 40, entry.Color, 3)
 	ribbons[key] = label
 	table.insert(ribbonKeys, key)
 	task.delay(RIBBON_SECONDS, function()
@@ -474,11 +618,18 @@ end
 
 -- Écran à jour ; vrai tant qu'il y a un boost (les chronos de la bulle tournent).
 local function refresh(): boolean
-	if not EventPillsController.On() then
+	local events = EventPillsController.On()
+	local boosts = EventPillsController.BoostsOn() -- L-875
+	if not events and not boosts then
 		clearAll()
 		return false
 	end
-	local list = EventPillsController.Collect(Workspace, Workspace:GetServerTimeNow(), luckAllowed())
+	local options: CollectOptions = {
+		Events = events,
+		Player = if boosts then Players.LocalPlayer :: Instance else nil,
+		Finish = finishOn(),
+	}
+	local list = EventPillsController.Collect(Workspace, Workspace:GetServerTimeNow(), luckAllowed(), options)
 	if #list == 0 then
 		clearAll()
 		return false
@@ -557,6 +708,22 @@ function EventPillsController.Start()
 		watched[LUCK.Attribute] = true
 		watched[LUCK.EndsAtAttribute] = true
 	end
+	-- L-875 : attributs des boosts achetés (heure de fin, facteur), du Workspace ou du joueur local.
+	local mine: { [string]: boolean } = {}
+	for _, boost in LiveEvents.BoostPills do
+		local into = if boost.Holder == "Workspace" then watched else mine
+		into[boost.EndsAt] = true
+		if boost.FactorAttribute then
+			into[boost.FactorAttribute] = true
+		end
+	end
+	pcall(function()
+		Players.LocalPlayer.AttributeChanged:Connect(function(name: string)
+			if mine[name] then
+				onChanged()
+			end
+		end)
+	end)
 	local abuse = ABUSE
 	Workspace.AttributeChanged:Connect(function(name: string)
 		if

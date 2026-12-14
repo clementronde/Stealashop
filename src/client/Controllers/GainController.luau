@@ -147,7 +147,7 @@ type Kind = {
 
 type Burst = { pending: number, lastAt: number, scheduled: boolean }
 type Rise = { amount: number, release: (() -> ())? }
-type Flyer = { object: GuiObject, amount: number, releases: { () -> () }, leaving: boolean, label: TextLabel? }
+type Flyer = { object: GuiObject, amount: number, releases: { () -> () }, leaving: boolean, label: TextLabel?, quiet: boolean? }
 type Fade = { object: Instance, property: string, from: number }
 
 -- Contrat (L-091, livré par Clément le 2026-11-10 ; relevé de la vague 21).
@@ -306,6 +306,18 @@ function GainController._placeIncomeFlyOff(): boolean
 		return false
 	end
 	local ok, on = pcall(LiveFeatures.On, "PlaceIncomeFlyOff")
+	return ok and on == true
+end
+
+-- L-887 règle 2 (Clément 13/12, SON-009 ; Features.PassiveIncomeSilent / PassiveIncomeSilentDev, lu à chaque encaissement) :
+-- le $/s qui rentre tout seul (encaissement automatique, CashCollectedAuto) est silencieux : ni Cash_Collect, ni le son
+-- d'arrivée des billets. Plaques, gains hors ligne et récompenses gardent leur son. Coupé : comme avant. Champ du module
+-- (fichier à la limite des 200 locales).
+function GainController._passiveSilent(auto: boolean?): boolean
+	if auto ~= true or LiveFeatures == nil then
+		return false
+	end
+	local ok, on = pcall(LiveFeatures.On, "PassiveIncomeSilent")
 	return ok and on == true
 end
 
@@ -1251,7 +1263,7 @@ local function cashGain(total: number, auto: boolean?, fromPad: boolean?)
 	showGain(CASH, total)
 end
 
-local function arrive(amount: number, releases: { () -> () })
+local function arrive(amount: number, releases: { () -> () }, quiet: boolean?)
 	releaseAll(releases) -- Cash défile (HudController)
 	local refs = hudRefs()
 	if refs == nil then
@@ -1259,7 +1271,9 @@ local function arrive(amount: number, releases: { () -> () })
 	end
 	bump(refs)
 	showCounterPop(refs, amount)
-	Motion.PlaySound(FLY.Sound)
+	if quiet ~= true then
+		Motion.PlaySound(FLY.Sound)
+	end
 end
 
 -- Point de départ (pixels, repère de UI_HUD) : au-dessus du joueur, ou nil s'il n'est pas à l'écran.
@@ -1283,12 +1297,13 @@ local function worldStart(refs: HudRefs): Vector2?
 	return Vector2.new(screenPoint.X - origin.X, screenPoint.Y - origin.Y)
 end
 
-local function fly(amount: number, releases: { () -> () }, fromPlayer: boolean)
+local function fly(amount: number, releases: { () -> () }, fromPlayer: boolean, quiet: boolean?)
 	local waiting = flyer
 	if waiting and not waiting.leaving and waiting.object.Parent ~= nil then
 		-- Gain rapproché : il s'ajoute à la case qui attend encore. Sa retenue tombe : celle de la
 		-- case (la plus ancienne) garde l'argent d'avant les deux gains jusqu'à l'arrivée.
 		waiting.amount += amount
+		waiting.quiet = waiting.quiet == true and quiet == true -- un gain à son : la case garde son son
 		if waiting.label then
 			waiting.label.Text = Format.money(waiting.amount)
 		end
@@ -1317,7 +1332,7 @@ local function fly(amount: number, releases: { () -> () }, fromPlayer: boolean)
 	scale.Scale = 0
 	scale.Parent = copy
 	copy.Parent = refs.screen
-	local current: Flyer = { object = copy, amount = amount, releases = table.clone(releases), leaving = false, label = label }
+	local current: Flyer = { object = copy, amount = amount, releases = table.clone(releases), leaving = false, label = label, quiet = quiet }
 	flyer = current
 	active.Flyers += 1
 	TweenService:Create(scale, FLY_POP_INFO, { Scale = FLY.PopTo }):Play()
@@ -1330,7 +1345,7 @@ local function fly(amount: number, releases: { () -> () }, fromPlayer: boolean)
 		if now == nil or copy.Parent == nil then
 			active.Flyers -= 1
 			copy:Destroy()
-			arrive(current.amount, current.releases)
+			arrive(current.amount, current.releases, current.quiet)
 			return
 		end
 		local target = now.label
@@ -1344,7 +1359,7 @@ local function fly(amount: number, releases: { () -> () }, fromPlayer: boolean)
 		move.Completed:Connect(function()
 			active.Flyers -= 1
 			copy:Destroy()
-			arrive(current.amount, current.releases)
+			arrive(current.amount, current.releases, current.quiet)
 		end)
 		move:Play()
 	end)
@@ -2364,7 +2379,7 @@ function classic(total: number, releases: { () -> () }, fromPad: boolean, auto: 
 		-- et un ramassage, des gains hors ligne réclamés ou une récompense montrent « +$X » au-dessus du joueur.
 		releaseAll(releases)
 		bump(hudRefs())
-		if fromPad and not takeSounded() then -- a422 : pas un 2e son pour une plaque déjà sonnée au contact
+		if fromPad and not takeSounded() and not GainController._passiveSilent(auto) then -- a422 : pas un 2e son pour une plaque déjà sonnée au contact ; L-887 : l'encaissement automatique est muet
 			Motion.PlaySound(FLY.Sound) -- L-117 point 4 : Cash_Collect à chaque ramassage, même sans case
 		end
 		if fromPad or screenOpen(offline) or screenOpen(rewards) then
@@ -2376,7 +2391,7 @@ function classic(total: number, releases: { () -> () }, fromPad: boolean, auto: 
 		fly(total, releases, false) -- gains hors ligne réclamés : du centre de l'écran
 	elseif fromPad then
 		cashGain(total, auto, true)
-		fly(total, releases, true)
+		fly(total, releases, true, GainController._passiveSilent(auto))
 	elseif screenOpen(rewards) then
 		fly(total, releases, false)
 	else

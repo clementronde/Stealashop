@@ -7,14 +7,16 @@
 --   interrupteur allumé, profil du joueur chargé, parcelle connue, propriétaire = un joueur présent au profil chargé (une
 --   parcelle libre ou celle du bot : refusé), AntiCheatService.Verify (déplacement sanctionné : refusé), personnage à
 --   MaxDistance studs au plus du point du like (Config/ShopLikes.Anchor : LikePrompt du socle, sinon le socle ; parcelle sans
---   socle : refusé), pas sa propre boutique, pas déjà liké, mémoire pas pleine (MaxLiked). Accepté, dans la même exécution, sans yield : LikedShops[UserId du propriétaire] = true
+--   socle : refusé), pas sa propre boutique, pas déjà liké, mémoire pas pleine (MaxLiked). Accepté, dans la même exécution, sans yield : LikedShops[empreinte du UserId du propriétaire] = true
 --   chez celui qui like, ShopLikes + 1 chez le propriétaire ; texte LikeCount réécrit ; Notify aux deux ; ShopLiked(UserId)
 --   renvoyé à celui qui like (son client cache l'invite de cette boutique).
 --
 -- Sauvegarde (Types/Profile, deux champs facultatifs, sans changement de version, absents du gabarit : un profil d'avant se
 -- charge tel quel, et rien n'est écrit tant que personne ne like) :
 --   ShopLikes : likes reçus par la boutique du joueur (entier ≥ 0 ; absent = 0) ;
---   LikedShops : [UserId en texte] = true, boutiques likées par le joueur (absent = aucune).
+--   LikedShops : [empreinte(UserId) de 16 caractères hexadécimaux] = true, boutiques likées par le joueur (absent = aucune).
+--   Jamais un UserId en clair : une demande d'effacement (RTBF) d'un propriétaire n'aurait pas pu le retirer des profils des
+--   autres. Une ancienne clé non hachée (essais du DEV) est simplement inconnue : pas de migration.
 -- La mémoire de qui a liké est chez celui qui like (une entrée par boutique qu'il a likée lui-même, bornée à MaxLiked), pas
 -- chez le propriétaire : une boutique très likée ne grossit jamais, seul son compteur monte. Deux profils écrits : un arrêt
 -- brutal entre leurs sauvegardes peut perdre un like ou en permettre un 2e de la même personne, jamais plus (aucun gain).
@@ -81,9 +83,32 @@ local function likedOf(data: any): { [string]: boolean }?
 	return if type(liked) == "table" then liked else nil
 end
 
+-- Empreinte d'un UserId : 16 caractères hexadécimaux (2 FNV-1a 32 bits, l'une lue à l'envers) de SALT .. UserId. Fonction
+-- pure et stable. Le sel reste ici, côté serveur : Config/ShopLikes est répliqué au client, il n'y serait pas secret.
+local FINGERPRINT_SALT = "shoplikes-v1-7f3a9c52e1b8"
+
+local function lane(text: string, basis: number, reverse: boolean): number
+	local h = basis
+	local first, last, step = 1, #text, 1
+	if reverse then
+		first, last, step = #text, 1, -1
+	end
+	for i = first, last, step do
+		h = bit32.bxor(h, string.byte(text, i))
+		-- h * 16777619 mod 2^32, sans dépasser 2^53 : 16777619 = 2^24 + 403.
+		h = (h * 403 + bit32.lshift(h, 24)) % 4294967296
+	end
+	return h
+end
+
+local function fingerprint(ownerId: number): string
+	local text = FINGERPRINT_SALT .. tostring(ownerId)
+	return string.format("%08x%08x", lane(text, 2166136261, false), lane(text, 3735928559, true))
+end
+
 local function hasLiked(data: any, ownerId: number): boolean
 	local liked = likedOf(data)
-	return liked ~= nil and liked[tostring(ownerId)] == true
+	return liked ~= nil and liked[fingerprint(ownerId)] == true
 end
 
 -- Texte du compte dans le LikeCount du socle de `plot` (absent : rien). nil = vidé (parcelle libre).
@@ -173,7 +198,7 @@ local function onLikeShop(player: Player, plotIndex: number)
 		liked = {}
 		data.LikedShops = liked
 	end
-	(liked :: { [string]: boolean })[tostring(ownerId)] = true
+	(liked :: { [string]: boolean })[fingerprint(ownerId)] = true
 	local total = countOf(ownerData) + 1
 	ownerData.ShopLikes = total
 	writeCount(plot, total)

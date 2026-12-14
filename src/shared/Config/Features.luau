@@ -3562,6 +3562,102 @@ local Features = {
 	PlaceIncomeFlyOff = false,
 	-- L-905 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	PlaceIncomeFlyOffDev = true,
+	-- L-887 règle 2 (Clément 13/12, SON-009) : le $/s qui rentre tout seul (encaissement automatique de la boutique, hausse de
+	-- CashCollected avec CashCollectedAuto, sans plaque touchée) est silencieux : GainController ne joue plus Cash_Collect
+	-- pour lui (ni billets qui volent avec leur son). Le son des plaques, des gains hors ligne et des récompenses ne change
+	-- pas. Lu à chaque encaissement. Éteint en PROD (décision C2) ; false = Cash_Collect comme avant.
+	PassiveIncomeSilent = false,
+	-- L-887 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	PassiveIncomeSilentDev = true,
+	-- L-901 point 1 (Clément 14/12, Long Lock) : le gamepass FastOpen (même clé, même Id) double la durée du verrou de la
+	-- boutique : (Curtain ou Lock.BaseDuration, + bonus VIP) × SkillTree.LongLockFactor (2) ; la recharge après la fin n'est
+	-- pas doublée. Seulement là où Features.ShopLock est allumé. Lu à chaque verrou (SkillTreeService) et à chaque
+	-- rafraîchissement de l'invite (ShopLockController, attribut PassFastOpen). DelayFactor (antivol) n'est pas touché.
+	-- Éteint en PROD (C2 : achat Robux) ; false = durée du verrou comme avant.
+	LongLockFactor = false,
+	-- L-901 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	LongLockFactorDev = true,
+	-- L-901 point 2 (Clément 14/12 : « il doit pas être AFK pour pouvoir tout le temps reset ») : avec LockNoCooldown, plus
+	-- de trou après le verrou (LOCK_GAP 30 → 0 s) : le verrou se relance dès sa fin, toujours à la main (invite ou bouton au
+	-- sol ; au bouton au sol, seulement un personnage qui bouge : un joueur AFK posé dessus ne relance rien). Lu à chaque
+	-- verrou (SkillTree.LockCooldown) et à chaque contact. Éteint en PROD (C2) ; false = trou de 30 s, comme avant.
+	LockNoGap = false,
+	-- L-901 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	LockNoGapDev = true,
+	-- L-875 (Cantin 14/12) : chaque boost acheté qui dure (Sleeping Guards, ×3 Luck, ×2 Luck du cadeau, ×2 Cash et ×2 Speed
+	-- de 30 min) a sa pastille en bas à droite (icône, ×N, bulle) tant qu'il dure, et un ruban de 10 s quand il part ou est
+	-- prolongé (EventPillsController, Config/LiveEvents.BoostPills). Indépendant d'EventPillsV4. Lu à chaque seconde.
+	-- Éteint en PROD (décision C2) ; false = comme avant (aucune pastille de boost).
+	BoostPillsAll = false,
+	-- L-875 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	BoostPillsAllDev = true,
+	-- L-851, fin (Clément 14/12, L-871) : icônes de Clément sur les pastilles qui n'avaient qu'un signe de repli (SPEED,
+	-- WEAK GLASS, TRUCKS, ITEM RAIN ; Config/LiveEvents.PillSources) et, sur PC, pastilles, ruban et bulle aux tailles du
+	-- téléphone (« ne pas agrandir »), pastilles de boost comprises. Éteint en PROD (décision C2) ; false = comme avant.
+	EventPillsV4Finish = false,
+	-- L-851 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	EventPillsV4FinishDev = true,
+	-- L-901 point 1 (Clément 13/12, 23 h) : onglet unique du panneau Admin à la place d'ABUSE, EVENTS et THEMES, lu dans l'écran
+	-- neuf de Clément (UI_Admin.BoostEventsSection, noms facultatifs de Contract/UI) : une ligne par boost (× et durée) qui lance
+	-- son décor, une ligne par décor seul (DISCO, METEOR SHOWER), les événements de la carte et live, portée THIS / ALL SERVERS
+	-- (Admin/PanelV7, AdminController). Côté client seulement : les commandes restent celles d'aujourd'hui, revalidées par le
+	-- serveur. Lu à chaque construction de l'écran. Sans l'écran de Clément : les onglets d'aujourd'hui. Éteint en PROD (C2) ;
+	-- false = les onglets ABUSE, EVENTS et THEMES, exactement comme avant.
+	AdminEventsTab = false,
+	-- L-901 point 1 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AdminEventsTabDev = true,
+	-- L-901 point 2 (Clément 13/12, 23 h) : préréglages WEEKEND, CLOVERFALL et SPEED HOUR retirés de l'onglet ABUSE (Admin/PanelV6 :
+	-- PresetRow et SAVE cachés, plus de bouton). Lu à chaque construction de l'écran. Éteint en PROD (C2) ; false = les
+	-- préréglages comme avant (AdminAbusePresets).
+	AdminPresetsOff = false,
+	-- L-901 point 2 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AdminPresetsOffDev = true,
+	-- L-901 point 3 (Clément 13/12, 23 h) : un événement de la carte (camion, fourgon ; Admin.OnlineEvents) ou live (Config/LiveEvents,
+	-- arrêt StopLive) lancé sur TOUS les serveurs, comme ALL SERVERS d'ANNOUNCE : commande StartEventAll d'AdminService (admins de
+	-- Admin.UserIds seulement, une par Admin.EventsAll.Cooldown s, toujours au journal), MessagingService (Admin.EventsAll.Topic),
+	-- chaque message revalidé par le serveur qui le reçoit ; portée THIS / ALL SERVERS dans EVENTS. Lu à chaque commande, message et
+	-- construction de l'écran ; l'abonnement se prend au démarrage du serveur (rallumé par ConfigService : les serveurs suivants
+	-- reçoivent, pas encore Hot). Éteint en PROD (C2) ; false = StartEventAll refusée, aucun abonnement, EVENTS comme avant.
+	AdminEventsAllServers = false,
+	-- L-901 point 3 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AdminEventsAllServersDev = true,
+	-- L-871 (Clément 13/12 et 14/12) : les 5 décors validés (EVT-002) branchés : thèmes MONEY RAIN, SPEED STORM, DISCO, METEOR SHOWER
+	-- ajoutés à Config/AdminAbuse.Themes (lançables, onglet THEMES), et un boost lancé seul prend le décor de son thème
+	-- (BoostThemes : Luck → CLOVERFALL, Cash → MONEY RAIN, Speed → SPEED STORM, pour sa durée, EventThemeController) ; icône de la
+	-- pastille de Speed = la basket rouge. Lu au chargement de Config/AdminAbuse (serveur et client : prochain serveur). Éteint en
+	-- PROD (C2) ; false = CLOVERFALL seul, Luck seul porte son décor, exactement comme avant.
+	AdminBoostDecors = false,
+	-- L-871 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AdminBoostDecorsDev = true,
+	-- L-904 point 1 (Clément 14/12 : « dès que tu donnes des billets, tu donnes aussi de la speed ») : chaque argent du calendrier
+	-- (Daily) et du temps de jeu (Playtime) donne en plus de la Vitesse : autant de minutes de tapis que de minutes d'argent, au
+	-- gain par seconde du tapis du joueur (calcul des packs de Speed, L-807 : sans bulle, événement ni admin abuse), décidé et
+	-- versé par RewardService dans la même réclamation (StatsService.AddSpeed). Cases d'argent : RewardName « N min cash »,
+	-- RewardSpeed « +N min speed » et SpeedIcon visibles ; ailleurs RewardSpeed et SpeedIcon cachés (RewardsController). Lu à
+	-- chaque réclamation et peinture. Éteint en PROD (décision C2 : argent) ; false = l'argent seul et les textes d'avant.
+	RewardCashSpeed = false,
+	-- L-904 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	RewardCashSpeedDev = true,
+	-- L-904 (Clément 14/12, choix final : Dragon Egg) : le 7e jour du calendrier donne l'objet Z5_OeufDeDragon (Config/Rewards.
+	-- DailyDragonEgg, comme l'objet fixe du temps de jeu : sans mutation ni poids tirés ; inventaire plein, refusé sans rien noter) ;
+	-- case Day7 : son icône (ICON_Z5_OeufDeDragon), son nom (RewardName) et son $/s (RewardValue, Formulas.ItemIncome). Lu au
+	-- chargement de Config/Rewards. Éteint en PROD (décision C2) ; false = le 7e jour d'avant.
+	DailyDragonEgg = false,
+	-- L-904 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	DailyDragonEggDev = true,
+	-- L-904 point 3 : les petites étoiles de Clément (attribut UIAnim = "Twinkle", période UIAnimPeriod) scintillent : taille,
+	-- transparence et rotation (Controllers/UI/UiAttrFx, sous Features.UiAttrFx ; valeurs Config/UiMotion.AttrFx.Twinkle), rien
+	-- écran fermé ni avec « animations réduites ». Lu au branchement de chaque élément. Éteint en PROD (C2) ; false = immobiles.
+	UiTwinkle = false,
+	-- L-904 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	UiTwinkleDev = true,
+	-- L-904 points 4 (Daily v22, Temps de jeu v23 de Clément) : contour du jour courant Streak.Today_DayN (frère de DayN) au lieu
+	-- de DayN.Today s'il existe ; cases du temps de jeu : contour Today_Preview_<i> sur la case prête, « READY! » dans RewardName,
+	-- la case se touche pour la prendre, objet fixe : nom dans RewardDesc et $/s dans RewardValue (RewardsController). Lu à chaque
+	-- branchement et peinture. Éteint en PROD (C2) ; false = comme avant.
+	RewardsCardsV23 = false,
+	-- L-904 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	RewardsCardsV23Dev = true,
 	-- Boutique Robux du 14/12 (Clément, L-886, L-888, L-890, L-901 ; réponses de L-892 points 4 à 6). Lus au chargement de
 	-- Config/Monetization (pris au prochain serveur), sauf RobuxTierCardsV86 (à chaque rafraîchissement de la boutique).
 	-- L-886 : VIP à +15 % de revenus et +15 % de gains du tapis, plus de +10 s de verrou (CurtainBonus) ; deux produits

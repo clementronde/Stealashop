@@ -587,9 +587,22 @@ local function optionalConfig(name: string): any
 	return if ok and type(value) == "table" then value else nil
 end
 
-function PanelV6.PresetsOn(): boolean
+-- L-901 point 2 : Features.AdminPresetsOff (partout) ou AdminPresetsOffDev (jeu DEV, TEST, LAB) : préréglages retirés.
+function PanelV6.PresetsRemoved(): boolean
 	local flags = optionalConfig("Features")
 	if flags == nil then
+		return false
+	end
+	if flags.AdminPresetsOff == true then
+		return true
+	end
+	local ids = optionalConfig("ProductIds")
+	return flags.AdminPresetsOffDev == true and ids ~= nil and ids.IsDev == true
+end
+
+function PanelV6.PresetsOn(): boolean
+	local flags = optionalConfig("Features")
+	if flags == nil or PanelV6.PresetsRemoved() then
 		return false
 	end
 	if flags.AdminAbusePresets == true then
@@ -635,6 +648,16 @@ end
 -- (SavePresetButton) est caché : rien n'est encore sauvegardé.
 function PanelV6.BindPresets(ctx: any, abuseSection: Instance, boosts: any)
 	local AdminAbuse = optionalConfig("AdminAbuse")
+	if PanelV6.PresetsRemoved() then
+		-- L-901 point 2 : la ligne des préréglages et SAVE de l'écran de Clément cachés (aucun bouton branché).
+		for _, name in { "PresetRow", "SavePresetButton" } do
+			local found = Find.path(abuseSection, name)
+			if found and found:IsA("GuiObject") then
+				found.Visible = false
+			end
+		end
+		return
+	end
 	if not PanelV6.PresetsOn() or AdminAbuse == nil or type(AdminAbuse.BoostPresets) ~= "table" then
 		return
 	end

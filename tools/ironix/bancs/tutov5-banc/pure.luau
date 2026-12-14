@@ -148,13 +148,13 @@ for _, name in { "TutorialV5", "PlaceIncomeFlyOff" } do
 	check(Features[name] == false and Features[name .. "Dev"] == true, `Config/Features chargé : {name} éteint en PROD, allumé au DEV`)
 	check(V4.On(Features, false, name) == false and V4.On(Features, true, name) == true, `{name} : PROD éteint, DEV allumé`)
 end
--- Bloc en fin de table : après ClickToPlaceDev, juste avant la fin de la table.
+-- Bloc après ClickToPlaceDev, dans cet ordre (14/12 : plus « en fin de table », d'autres blocs viennent après ; copie .avant-ordre).
 do
 	local text = SOURCES[F] or ""
 	local a = string.find(text, "\tClickToPlaceDev = true,", 1, true)
 	local b = string.find(text, "\tTutorialV5 = false,", 1, true)
-	local c = string.find(text, "\tPlaceIncomeFlyOffDev = true,\n}", 1, true)
-	check(a ~= nil and b ~= nil and c ~= nil and a < b and b < c, "Features : bloc TutorialV5 puis PlaceIncomeFlyOff en fin de table")
+	local c = string.find(text, "\tPlaceIncomeFlyOffDev = true,", 1, true)
+	check(a ~= nil and b ~= nil and c ~= nil and a < b and b < c, "Features : bloc TutorialV5 puis PlaceIncomeFlyOff après ClickToPlace")
 end
 check(has(S, 'return v4() and auditOn("TutorialV5")'), "TutorialService : v5 = v4 et TutorialV5 (relu à chaque appel)")
 check(has(TC, "return v4On() and (Features.TutorialV5 == true or (Features.TutorialV5Dev == true and isDev))"), "TutorialController lit TutorialV5 à chaque appel")
