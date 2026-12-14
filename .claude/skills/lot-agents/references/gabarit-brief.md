@@ -22,7 +22,7 @@ Ton worktree part de `main` à `<commit>`. Lance d'abord `git rev-parse HEAD` : 
 
 ## Règles de code
 
-- Fonction nouvelle ou comportement changé : derrière un interrupteur neuf, bloc `X = false` / `XDev = true` **en fin de table** de `Config/Features` (skill `interrupteurs-publication`). Ne régénère pas `Config/LaunchProfile` : le chef le fait à la fusion.
+- Fonction nouvelle ou comportement changé : derrière un interrupteur neuf, bloc `X = false` / `XDev = true` **en fin de table** de `Config/Features` (skill `interrupteurs-publication`).
 - Fichiers de `src/` en CRLF : outil Edit, jamais sed, awk ni `grep -v` pour écrire.
 - `<pièges connus du lot : fichier à 0 locale de marge, module à ne pas toucher…>`
 - Aucun visuel (couleurs, tailles, positions). S'il manque un élément d'UI, repli simple et rapport « ce que Clément doit poser » (noms dans `src/shared/Contract/UI.luau`).

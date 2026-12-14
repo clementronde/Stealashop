@@ -21,7 +21,7 @@ description: À utiliser quand le chef code découpe un travail en plusieurs age
 ## L'essentiel
 
 1. **Pas de plafond.** Toute tâche prête et indépendante part tout de suite, dans le même message que les autres.
-2. **Un seul écrivain par fichier**, même en worktrees séparés. Exception, les registres `Config/Features`, `Config/LiveFeatures` et `Config/LaunchProfile` : chaque agent n'y ajoute que son bloc en fin de table, et le chef les règle à la fusion.
+2. **Un seul écrivain par fichier**, même en worktrees séparés. Exception, les registres `Config/Features` et `Config/LiveFeatures` : chaque agent n'y ajoute que son bloc en fin de table, et le chef les règle à la fusion.
 3. Un fichier nécessaire qui n'est dans aucun « Possède » : la demande ne part pas tant que le chef ne l'a pas attribué.
 4. Deux tâches qui changent la même règle de jeu vont au même agent, ou leur comportement commun est écrit dans les deux briefs avant de coder. Seul un lot « Bloqué par » attend.
 5. Le brief ne recopie pas CLAUDE.md : il y renvoie et donne seulement la tâche.
@@ -78,7 +78,7 @@ Petites corrections de même forme : un seul agent pour toutes.
 1. D'abord les lots qui en bloquent d'autres.
 2. Pour chaque branche, dans le dépôt de fusion à jour : `git merge --no-ff --no-commit <branche>`. **Jamais de rebase.** Pas de pipe derrière une commande dont le code de retour compte : enchaîner par `&&`.
 3. Conflit hors registres : le résoudre à la main, puis `git add` des fichiers nommés.
-4. Puis `bash .claude/skills/lot-agents/fusion-lot.sh` : garde les deux côtés de `Features`, régénère `LaunchProfile`, vérifie et commit. Il s'arrête avec un message à la moindre anomalie : la lire, ne pas forcer.
+4. Puis `bash .claude/skills/lot-agents/fusion-lot.sh` : garde les deux côtés de `Features`, refuse un interrupteur en double, vérifie et commit. Il s'arrête avec un message à la moindre anomalie : la lire, ne pas forcer.
 5. Jamais `git add -A`, `git add .`, `git add docs` ni `git commit -a` (vidéos de Clément). Relire `git diff --cached --stat`.
 6. Bancs : une passe ciblée sur **l'union des ids** rapportés par les agents (`tools/ironix/bancs/lanceur/bancs.sh lancer --repo …`), puis **une seule** suite complète (`suite.sh`) au calme : aucun agent ne lance de bancs, créneau d'a171, rien ne change dans `src` pendant qu'elle tourne.
 7. Avant le push : `git merge origin/main` (jamais `rebase`), puis `git status` sans merge ni rebase en cours.
