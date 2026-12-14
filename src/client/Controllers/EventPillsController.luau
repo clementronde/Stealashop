@@ -174,7 +174,9 @@ end
 
 -- Les boosts en cours, dans l'ordre : événement live, chance du serveur, boosts d'admin abuse (ordre de lancement), puis
 -- les boosts achetés (L-875).
-function EventPillsController.Collect(workspace: Instance, now: number, luckAllowed: boolean, options: { Events: boolean?, Player: Instance?, Finish: boolean? }?): { Entry }
+export type CollectOptions = { Events: boolean?, Player: Instance?, Finish: boolean? }
+
+function EventPillsController.Collect(workspace: Instance, now: number, luckAllowed: boolean, options: CollectOptions?): { Entry }
 	local list: { Entry } = {}
 	local events = options == nil or options.Events ~= false
 	local finish = options ~= nil and options.Finish == true
@@ -291,8 +293,10 @@ end
 local iconCache: { [string]: string | false } = {}
 local function clementIcon(name: string): string?
 	local cached = iconCache[name]
-	if cached ~= nil then
-		return if cached == false then nil else cached
+	if type(cached) == "string" then
+		return cached
+	elseif cached == false then
+		return nil
 	end
 	local found: string? = nil
 	pcall(function()
@@ -315,7 +319,8 @@ local function clementIcon(name: string): string?
 			return
 		end
 		local icons = assets:FindFirstChild("Icons")
-		for _, root in if icons then { icons, assets } else { assets } do
+		local roots: { Instance } = if icons then { icons, assets } else { assets }
+		for _, root in roots do
 			for _, descendant in root:GetDescendants() do
 				if descendant.Name == name and descendant:IsA("Decal") and (descendant :: any).Texture ~= "" then
 					found = (descendant :: any).Texture
@@ -330,7 +335,8 @@ end
 
 -- Image de la pastille : la première source de Clément trouvée, sinon Icon (nil : le signe de repli).
 local function imageOf(entry: Entry): string?
-	for _, name in entry.Sources or {} do
+	local sources: { string } = entry.Sources or {}
+	for _, name in sources do
 		local image = clementIcon(name)
 		if image then
 			return image
@@ -618,11 +624,12 @@ local function refresh(): boolean
 		clearAll()
 		return false
 	end
-	local list = EventPillsController.Collect(Workspace, Workspace:GetServerTimeNow(), luckAllowed(), {
+	local options: CollectOptions = {
 		Events = events,
-		Player = if boosts then Players.LocalPlayer else nil,
+		Player = if boosts then Players.LocalPlayer :: Instance else nil,
 		Finish = finishOn(),
-	})
+	}
+	local list = EventPillsController.Collect(Workspace, Workspace:GetServerTimeNow(), luckAllowed(), options)
 	if #list == 0 then
 		clearAll()
 		return false
