@@ -798,6 +798,16 @@ local LOCK = {
 -- V0 (à confirmer par Cantin) : sans lui, un verrou relancé aussitôt rendrait la boutique imprenable. Hors de la table
 -- Lock : coupé, le module reste exactement celui d'avant (banc a486) ; lu par SkillTree.LockCooldown.
 local LOCK_GAP = 30
+-- L-901 point 2 (Clément 14/12 ; Features.LockNoGap partout, ou LockNoGapDev dans le jeu DEV ; relu à chaque verrou) :
+-- LOCK_GAP passe à 0, le verrou se relance dès sa fin, toujours à la main (SkillTreeService : invite, ou bouton au sol
+-- seulement pour un personnage qui bouge).
+local function lockNoGapOn(): boolean
+	local features: any = Features
+	return features.LockNoGap == true or (features.LockNoGapDev == true and ProductIds.IsDev == true)
+end
+-- L-901 point 1 (Clément 14/12, Long Lock ; Features.LongLockFactor partout, ou LongLockFactorDev dans le jeu DEV ; relu à
+-- chaque appel) : facteur de la durée du verrou pour le propriétaire du gamepass FastOpen (SkillTree.LongLockFactor).
+local LOCK_FACTOR = 2
 
 -- Clément, précisé par Cantin (14/12) : « chaque amélioration du Lock donne plus 5 secondes ». Features.LockPlusFive partout,
 -- ou LockPlusFiveDev dans le jeu DEV ; lu au chargement. Allumé : Effects[n] = Lock.BaseDuration + 5 n (35, 40 s ; la liste
@@ -869,7 +879,17 @@ local SkillTree = {
 	-- L-786 : secondes entre la fin d'un verrou et le suivant (LOCK_GAP avec Features.LockNoCooldown, sinon Lock.Cooldown),
 	-- relu à chaque appel. Lu par SkillTreeService (attribut LockReadyAt).
 	LockCooldown = function(): number
-		return if lockNoCooldownOn() then LOCK_GAP else LOCK.Cooldown
+		if lockNoCooldownOn() then
+			return if lockNoGapOn() then 0 else LOCK_GAP -- L-901 (Features.LockNoGap)
+		end
+		return LOCK.Cooldown
+	end,
+	-- L-901 (Features.LongLockFactor) : facteur de la durée du verrou du propriétaire de FastOpen (Long Lock) ; 1 coupé.
+	-- Relu à chaque appel. Lu par SkillTreeService (durée) et ShopLockController (texte de l'invite).
+	LongLockFactor = function(): number
+		local features: any = Features
+		local on = features.LongLockFactor == true or (features.LongLockFactorDev == true and ProductIds.IsDev == true)
+		return if on then LOCK_FACTOR else 1
 	end,
 	-- L-800 d (Clément 12/12 ; Features.LockBrokenDoor partout, ou LockBrokenDoorDev dans le jeu DEV) : verrou accepté porte
 	-- cassée, la porte se referme (SkillTreeService). Relu à chaque appel.

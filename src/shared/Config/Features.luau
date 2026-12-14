@@ -3562,6 +3562,21 @@ local Features = {
 	PlaceIncomeFlyOff = false,
 	-- L-905 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	PlaceIncomeFlyOffDev = true,
+	-- L-901 point 1 (Clément 14/12, Long Lock) : le gamepass FastOpen (même clé, même Id) double la durée du verrou de la
+	-- boutique : (Curtain ou Lock.BaseDuration, + bonus VIP) × SkillTree.LongLockFactor (2) ; la recharge après la fin n'est
+	-- pas doublée. Seulement là où Features.ShopLock est allumé. Lu à chaque verrou (SkillTreeService) et à chaque
+	-- rafraîchissement de l'invite (ShopLockController, attribut PassFastOpen). DelayFactor (antivol) n'est pas touché.
+	-- Éteint en PROD (C2 : achat Robux) ; false = durée du verrou comme avant.
+	LongLockFactor = false,
+	-- L-901 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	LongLockFactorDev = true,
+	-- L-901 point 2 (Clément 14/12 : « il doit pas être AFK pour pouvoir tout le temps reset ») : avec LockNoCooldown, plus
+	-- de trou après le verrou (LOCK_GAP 30 → 0 s) : le verrou se relance dès sa fin, toujours à la main (invite ou bouton au
+	-- sol ; au bouton au sol, seulement un personnage qui bouge : un joueur AFK posé dessus ne relance rien). Lu à chaque
+	-- verrou (SkillTree.LockCooldown) et à chaque contact. Éteint en PROD (C2) ; false = trou de 30 s, comme avant.
+	LockNoGap = false,
+	-- L-901 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	LockNoGapDev = true,
 }
 
 export type Features = typeof(Features)
