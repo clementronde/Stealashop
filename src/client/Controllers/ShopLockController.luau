@@ -23,6 +23,9 @@
 -- SurfaceGui) et son TextLabel Label, ce client y écrit « Locked 23s » pendant le verrou (LockedUntil de la parcelle) et
 -- « Ready in 1:42 » pendant la recharge de son propriétaire (LockReadyAt), vu de tous, puis remet le texte de Clément.
 -- Aucun visuel créé. Éteint (ou verrou éteint) : texte de Clément remis, plus rien d'écrit ni cherché.
+--
+-- L-901 (Features.LongLockFactor / …Dev, relu à chaque tour) : avec le gamepass FastOpen (Long Lock, attribut PassFastOpen),
+-- « Lock (Ns) » montre la durée × SkillTree.LongLockFactor, comme le serveur. Coupé : la durée d'avant.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -49,6 +52,7 @@ local LABEL_MAX_DISTANCE = 40
 local WINDOW_DISTANCE = 10 -- V0
 local BUTTON_DISTANCE = 12 -- le bouton est petit (0,5 stud) : un peu plus large
 local REFRESH = 0.25 -- s entre deux mises à jour du texte (V0)
+local PASS_LONG_LOCK = "PassFastOpen" -- L-901 : attribut du Player, gamepass FastOpen (Long Lock) possédé
 -- Bouton au sol (Features.ShopLockFloorButton) : noms du contrat (Contract/Models, PlayerPlot).
 local FLOOR_BUTTON_NAME = "LockButton"
 local TIMER_NAME = "Timer"
@@ -183,7 +187,9 @@ local function textFor(plot: Model): string
 	local skill = SkillTree.ById.Curtain
 	local level = player:GetAttribute(SkillTree.AttributePrefix .. "Curtain")
 	local duration = if skill and type(level) == "number" and level > 0 then skill.Effects[level] else nil
-	return string.format(TEXT.Ready, duration or Lock.BaseDuration)
+	-- L-901 (Features.LongLockFactor) : Long Lock (attribut PassFastOpen posé par MonetizationService) × LongLockFactor.
+	local factor = if player:GetAttribute(PASS_LONG_LOCK) == true then SkillTree.LongLockFactor() else 1
+	return string.format(TEXT.Ready, (duration or Lock.BaseDuration) * factor)
 end
 
 local function refresh()
