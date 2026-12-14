@@ -1,0 +1,52 @@
+{
+ "6ec1179d": {
+  "id": "137831162447641",
+  "name": "billets (Day1, 3, 6)",
+  "source": "DEV UI_Rewards...Day1.Icon"
+ },
+ "0a8c80d1": {
+  "id": "132916962886674",
+  "name": "coffre Premium (Day4)",
+  "source": "DEV Day4.Icon"
+ },
+ "e74d949c": {
+  "id": "90748953656553",
+  "name": "marteau (Day5)",
+  "source": "DEV Day5.Icon"
+ },
+ "9beff004": {
+  "id": "99920440823806",
+  "name": "couronne (Day7)",
+  "source": "DEV Day7.Icon ; à vérifier : même image que la couronne de la maquette"
+ },
+ "3051a4c9": {
+  "id": "130444952867875",
+  "name": "UI_Icon_Daily_Z3Box (caisse zone 3, Day2)",
+  "source": "StealAShop-Art/Icons/Manquantes_2026-12-13/z3box_ids.csv ; l'image de ce calque est corrompue dans Figma, le PNG de data/images vient du fichier d'art"
+ },
+ "1cdc016f": {
+  "id": "109112540374717",
+  "name": "coche verte (CheckIcon)",
+  "source": "DEV Day1.Claimed.CheckIcon"
+ },
+ "2767bb33": {
+  "id": "111068746694124",
+  "name": "icône d'onglet Daily (UI_Icon_Calendar)",
+  "source": "DEV Tabs.DailyTab.TabIcon"
+ },
+ "fa2b4317": {
+  "id": "95075762072413",
+  "name": "icône d'onglet Playtime",
+  "source": "DEV Tabs.PlaytimeTab.TabIcon"
+ },
+ "8a4b0198": {
+  "id": "76202664011512",
+  "name": "icône d'onglet Free Gift",
+  "source": "DEV Tabs.GiftTab.TabIcon ; ui013_cadeau_groupe.luau"
+ },
+ "b53d9bd2": {
+  "id": "130850617844067",
+  "name": "lueur ronde (Glow)",
+  "source": "DEV Day1.Glow (teintée par ImageColor3) ; à vérifier : même image que la maquette"
+ }
+}

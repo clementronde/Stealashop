@@ -20,6 +20,11 @@
 --   * les confettis colorés restent ; une seule couche d'étoiles Rainbow (signe de mutation), lueurs rose-violet-cyan.
 -- Sauvegarde : avant de remplacer un FX_Event_Disco existant, il est copié dans ServerStorage/MapBackups/EVT002_<date> et le
 -- nouveau modèle porte AvantVersion, AvantBudgetAlivePerCell, AvantBudgetAliveDesktopMax, AvantBudgetAliveMobileMax.
+-- V4 (13/12, « refaire les ambiances » sur le modèle de CLOVERFALL V2) : seul le CIEL change (boule FX_DiscoBall_Single 98361658677158,
+-- confettis, étoiles, lueurs, débit et budget restent). Sur les captures du 12/12 le ciel restait bleu : ici violet plus net, AtmOffset 0.5 ;
+-- essais à l'image par _G.EVT002_Disco_REGLER({ AtmOffset = 0.35 / 0.5 / 0.7 }). Ajouts : garde Edit + DEV/LAB, relevé partagé de la
+-- lumière (_G.EVT002_LIGHT_ORIG), mode APERCU (pluie + ciel) retiré par _G.EVT002_Disco_OFF(), _REGLER sans rien écrire dans le modèle.
+--
 -- À COLLER dans la barre de commande par l'exécutant Studio (LAB d'abord ; le DEV seulement sur demande).
 --   DRY_RUN = true  : construit en mémoire, imprime le rapport et le budget, ne pose RIEN.
 --   DRY_RUN = false : DEST = "LAB" pose Workspace/_PROTO_EVT_Pluie/FX_Event_Disco ;
@@ -40,6 +45,15 @@ local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Lighting = game:GetService("Lighting")
 
+-- Garde (V4, 13/12) : Edit seulement ; DEV ou LAB seulement (jamais PROD, TEST ni un Play) ; DEST = "DEV" seulement dans la place DEV.
+local DEV_PLACE_ID, LAB_GAME_ID = 131580149465482, 10779757060
+local FORCER = false -- true seulement si l'exécutant a vérifié à la main qu'il est dans le DEV ou le LAB (place jamais sauvegardée : ids à 0)
+local IN_DEV = game.PlaceId == DEV_PLACE_ID
+local IN_LAB = game.GameId == LAB_GAME_ID
+assert(not RunService:IsRunning(), "Edit seulement : arrêter le Play ou le serveur")
+assert(IN_DEV or IN_LAB or FORCER, "DEV ou LAB seulement (PlaceId " .. tostring(game.PlaceId) .. ", GameId " .. tostring(game.GameId) .. ")")
+assert(DEST ~= "DEV" or IN_DEV or FORCER, "DEST = DEV : seulement dans la place DEV")
+
 local function hex(h: string): Color3 return Color3.fromHex(h) end
 local function say(...) print("[EVT002 Disco]", ...) end
 
@@ -54,12 +68,27 @@ local THEME = {
 	-- V3 : un peu violet, même dosage que le vert validé de CLOVERFALL V2 (Density 0,36, Haze 2, Strength 1).
 	-- Avant (V2) : AtmColor C8B8F5, AtmDecay 8F8AE8, CcTint F4F2FF, ColorShiftTop 1E1838, cycle rose FFDCEE / menthe D2FAE6 / bleu D6E8FF.
 	-- CcTint est la teinte de base, le code la remplace par le cycle Color1 -> Color2 -> Color3
-	Atm = { Color = hex("DCC4F5"), Decay = hex("8E5CD6"), Density = 0.36, Haze = 2, Glare = 0, Offset = 0.35 },
-	Cc = { Tint = hex("F2E6FF"), Saturation = 0.02, Contrast = 0, Brightness = 0 },
-	ColorShiftTop = hex("2E1A45"),
+	-- V4 (13/12) : « thème un peu violet » mais le ciel restait bleu sur les captures (le Sky à texture domine l'Atmosphere). Le violet est
+	-- voisin du bleu : un CcTint lilas (multiplié) suffit à le pousser ; AtmOffset 0.5 laisse la brume Color/Decay colorer le ciel.
+	-- Avant (V3) : AtmColor DCC4F5, AtmDecay 8E5CD6, AtmOffset 0.35, CcTint F2E6FF, cycle F6DCFF / E6DCFF / DCE2FF.
+	-- V5 (14/12, retour de Clément : « les teintes sont un peu trop fortes, Cloverfall est bien ; Disco ça doit être violet, mais moins impactant ») :
+	-- même force que CLOVERFALL V2 (écart de couleur au ciel normal de l'ordre de 27, rue et façades qui gardent leurs couleurs), violet léger.
+	-- Mesuré sur les captures : le ciel suit le CcTint (ciel × tint, à 5 près) ; un tint violet léger (vert coupé à 80 %) donne un ciel bleu-violet
+	-- (teinte 216-220° contre 200°) et une rue lilas ; le violet franc demanderait un écart double (trop fort). AtmOffset 0.35, saturation 0 comme CLOVERFALL.
+	-- Avant (V4) : AtmColor C9A2FF, AtmDecay 7A46E0, AtmOffset 0.5, CcTint E8D4FF, saturation +0.02, cycle F0D2FF / E2D0FF / D4D8FF.
+	-- V6 (14/12 soir, retour de Clément sur le DEV v2455 : « je trouvais pas assez violet »). Mesuré sur la prise V5 : ciel #6C91E2, teinte 221°
+	-- (bleu, des nuages roses), écart au ciel normal 32 ; la V4 (#5F9CE4, 212°, écart 24) était encore plus bleue. Il manquait de la TEINTE, pas de
+	-- force : un ciel bleu × un tint ne devient violet que si le vert est coupé fort ET si la saturation du jeu (+0,22) est d'abord écrasée
+	-- (sinon le bleu reste vif). Ici : saturation -0,45, luminosité +0,06, tint rose-violet (vert à 70 %). Ciel attendu #9789C6 (teinte 253°,
+	-- violet lavande), écart au ciel normal d'environ 31 (modèle ; le réel est 2 à 3 plus haut, donc 33 à 35) et rue à 24 (CLOVERFALL : 21),
+	-- donc rue et façades lisibles, un peu lilas. Pas de ciel violet saturé : il demanderait un écart de 45 et une rue magenta.
+	-- Avant (V5) : AtmColor D2A8FF, AtmDecay 8250DC, CcTint F0CCFF, saturation 0, luminosité 0, ColorShiftTop 2E1A45, cycle FFC8F0 / F0C8FF / DCCEFF.
+	Atm = { Color = hex("D0A0FF"), Decay = hex("8444E8"), Density = 0.36, Haze = 2, Glare = 0, Offset = 0.35 },
+	Cc = { Tint = hex("FFB2E6"), Saturation = -0.45, Contrast = 0, Brightness = 0.06 },
+	ColorShiftTop = hex("3A1E5A"),
 	Music = { Name = "MUS_Event_Disco", Volume = 0.15 },
 	Tilt = 0,
-	Cycle = { Time = 15, Colors = { hex("F6DCFF"), hex("E6DCFF"), hex("DCE2FF") } }, -- lilas rose, lavande, violet bleuté ; Time = un tour complet, en secondes
+	Cycle = { Time = 15, Colors = { hex("FFB0DC"), hex("FFB2F0"), hex("EABAFF") } }, -- V6 : violet rosé, violet, violet bleuté (teinte du ciel 257°, 252°, ~240°) ; Time = un tour complet, en secondes
 }
 
 local SQUARE = "rbxasset://textures/particles/SquareParticle.png"
@@ -229,7 +258,7 @@ local function buildTheme(): (Model, { [string]: any })
 	m:SetAttribute("ThemeId", THEME.Id)
 	m:SetAttribute("DisplayName", THEME.Display)
 	m:SetAttribute("Boost", THEME.Boost)
-	m:SetAttribute("Version", "V3 12/12 : boule disco qui tombe (DiscoBall_Main 2,2 et DiscoBall_Small 1,4, Decal FX_DiscoBall_Single " .. (if DISCOBALL_DECAL_ID > 0 then tostring(DISCOBALL_DECAL_ID) else "pas encore publié : icône actuelle gardée") .. "), thème un peu violet (AtmColor DCC4F5, CcTint F2E6FF, cycle lilas-lavande-violet bleuté en 15 s), confettis francs gardés, étoiles Rainbow 1,8, lueurs Glow_Disco rose-violet-cyan, Strength 1")
+	m:SetAttribute("Version", "V6 14/12 soir : ciel violet lavande nettement violet (AtmColor D0A0FF, AtmDecay 8444E8, AtmOffset 0.35, saturation -0,45, luminosité +0,06, cycle violet rosé FFB0DC / violet FFB2F0 / violet bleuté EABAFF en 15 s); vraie boule disco DiscoBall_Main 2,2 et DiscoBall_Small 1,4 (Decal FX_DiscoBall_Single " .. (if DISCOBALL_DECAL_ID > 0 then tostring(DISCOBALL_DECAL_ID) else "pas encore publié : icône actuelle gardée") .. "), confettis francs, étoiles Rainbow 1,8, lueurs Glow_Disco rose-violet-cyan, Strength 1")
 	m:SetAttribute("Strength", THEME.Strength)
 	m:SetAttribute("FadeTime", COMMON.FadeTime)
 	m:SetAttribute("NightFactor", COMMON.NightFactor)
@@ -276,6 +305,12 @@ local function buildTheme(): (Model, { [string]: any })
 		stats.Emitters += 1
 		stats.Desktop += e:GetAttribute("Vivantes")
 		if e:GetAttribute("Mobile") then stats.Mobile += e:GetAttribute("Vivantes") * COMMON.RateScaleMobile end
+	end
+	-- V4 : icône du thème pour la pastille « en bas à droite » (ThemeIcon de UI_AdminAbuseBanner) : lue sur le modèle, pas dans une table du code.
+	local mainIcon = cell:FindFirstChild("DiscoBall_Main")
+	if mainIcon and mainIcon:IsA("ParticleEmitter") and mainIcon.Texture ~= SQUARE then
+		m:SetAttribute("ThemeIcon", mainIcon.Texture) -- image de la couche principale (rbxassetid://…)
+		m:SetAttribute("ThemeIconDecalId", DISCOBALL_DECAL_ID) -- Decal du groupe, 0 = pas encore publié
 	end
 	m:SetAttribute("BudgetAlivePerCell", math.floor(stats.Desktop * 10) / 10)
 	m:SetAttribute("BudgetAliveDesktopMax", math.ceil(stats.Desktop * COMMON.MaxCells))
@@ -384,19 +419,28 @@ end
 -- 3. Ciel et lumière : fondu de FadeTime s, retour exact à l'original. Jamais ClockTime ni Ambient (SkyController les écrit).
 local orig: any = nil
 local fadeToken = 0
+-- Réglage à l'image (_REGLER) : des valeurs d'essai qui passent devant les attributs du modèle, SANS les écrire dans l'asset.
+local overrides: { [string]: any } = {}
+local function attr(mdl: Instance, name: string): any
+	local o = overrides[name]
+	if o ~= nil then return o end
+	return mdl:GetAttribute(name)
+end
 local function lerpN(a: number, b: number, t: number): number return a + (b - a) * t end
 _G["EVT002_" .. THEME.Id .. "_LUMIERE"] = function(on: boolean, factor: number?)
 	local mdl = assert(themeModel(), "FX_Event_" .. THEME.Id .. " introuvable")
 	local atm = Lighting:FindFirstChildOfClass("Atmosphere")
 	local cc = Lighting:FindFirstChildOfClass("ColorCorrectionEffect")
 	assert(atm and cc, "Lighting sans Atmosphere ou ColorCorrection")
+	orig = _G.EVT002_LIGHT_ORIG -- relevé partagé entre les 5 scripts : jamais un ciel déjà teinté pris pour l'original
 	if not orig then
 		orig = { Color = atm.Color, Decay = atm.Decay, Density = atm.Density, Haze = atm.Haze, Glare = atm.Glare, Offset = atm.Offset,
 			Tint = cc.TintColor, Sat = cc.Saturation, Con = cc.Contrast, Bri = cc.Brightness, Shift = Lighting.ColorShift_Top }
+		_G.EVT002_LIGHT_ORIG = orig
 	end
-	local k = if on then math.clamp((mdl:GetAttribute("Strength") or 1) * (factor or 1), 0, 1) else 0
-	local fade = mdl:GetAttribute("FadeTime") or 2
-	local cycleTime = mdl:GetAttribute("CycleTime") :: number?
+	local k = if on then math.clamp((attr(mdl, "Strength") or 1) * (factor or 1), 0, 1) else 0
+	local fade = attr(mdl, "FadeTime") or 2
+	local cycleTime = attr(mdl, "CycleTime") :: number?
 	fadeToken += 1
 	local token = fadeToken
 	local from = { atm.Color, atm.Decay, atm.Density, atm.Haze, atm.Glare, atm.Offset, cc.TintColor, cc.Saturation, cc.Contrast, cc.Brightness, Lighting.ColorShift_Top }
@@ -406,21 +450,21 @@ _G["EVT002_" .. THEME.Id .. "_LUMIERE"] = function(on: boolean, factor: number?)
 		local i = math.floor(ph)
 		local f = ph - i
 		f = f * f * (3 - 2 * f)
-		return (mdl:GetAttribute("Color" .. (i % n + 1)) :: Color3):Lerp(mdl:GetAttribute("Color" .. ((i + 1) % n + 1)) :: Color3, f)
+		return (attr(mdl, "Color" .. (i % n + 1)) :: Color3):Lerp(attr(mdl, "Color" .. ((i + 1) % n + 1)) :: Color3, f)
 	end
 	local function targets(now: number): { any }
-		local tint = mdl:GetAttribute("CcTint")
-		local shift = mdl:GetAttribute("ColorShiftTop")
+		local tint = attr(mdl, "CcTint")
+		local shift = attr(mdl, "ColorShiftTop")
 		if cycleTime and on then
 			tint = cycleColor(now)
 			shift = Color3.new(tint.R * 0.25, tint.G * 0.25, tint.B * 0.25) -- un quart de la teinte sur le haut des faces
 		end
 		return {
-			orig.Color:Lerp(mdl:GetAttribute("AtmColor"), k), orig.Decay:Lerp(mdl:GetAttribute("AtmDecay"), k),
-			lerpN(orig.Density, mdl:GetAttribute("AtmDensity"), k), lerpN(orig.Haze, mdl:GetAttribute("AtmHaze"), k),
-			lerpN(orig.Glare, mdl:GetAttribute("AtmGlare"), k), lerpN(orig.Offset, mdl:GetAttribute("AtmOffset"), k),
-			orig.Tint:Lerp(tint, k), orig.Sat + mdl:GetAttribute("CcSaturationDelta") * k,
-			orig.Con + mdl:GetAttribute("CcContrastDelta") * k, orig.Bri + mdl:GetAttribute("CcBrightnessDelta") * k,
+			orig.Color:Lerp(attr(mdl, "AtmColor"), k), orig.Decay:Lerp(attr(mdl, "AtmDecay"), k),
+			lerpN(orig.Density, attr(mdl, "AtmDensity"), k), lerpN(orig.Haze, attr(mdl, "AtmHaze"), k),
+			lerpN(orig.Glare, attr(mdl, "AtmGlare"), k), lerpN(orig.Offset, attr(mdl, "AtmOffset"), k),
+			orig.Tint:Lerp(tint, k), orig.Sat + attr(mdl, "CcSaturationDelta") * k,
+			orig.Con + attr(mdl, "CcContrastDelta") * k, orig.Bri + attr(mdl, "CcBrightnessDelta") * k,
 			orig.Shift:Lerp(shift, k),
 		}
 	end
@@ -450,10 +494,44 @@ _G["EVT002_" .. THEME.Id .. "_LUMIERE"] = function(on: boolean, factor: number?)
 			cc.TintColor, cc.Saturation, cc.Contrast, cc.Brightness = orig.Tint, orig.Sat, orig.Con, orig.Bri
 			Lighting.ColorShift_Top = orig.Shift
 			orig = nil
+			_G.EVT002_LIGHT_ORIG = nil
 			say("lumière remise à l'original")
 		end
 	end)
 	say(on and ("lumière vers " .. THEME.Id .. " (force " .. k .. ", fondu " .. fade .. " s)") or "retour à l'original")
 end
 
-say("prêt. _G.EVT002_" .. THEME.Id .. "_LUMIERE(true) puis (false)")
+-- 4. Mode APERCU (V4) : ciel + pluie d'aperçu, retirés d'un coup par _OFF() ------------------------------------------------
+local ID = THEME.Id
+local lastFactor = 1
+local function valeurs(mdl: Instance)
+	local names = { "Strength", "AtmColor", "AtmDecay", "AtmDensity", "AtmHaze", "AtmGlare", "AtmOffset", "CcTint", "CcSaturationDelta", "CcContrastDelta", "CcBrightnessDelta", "ColorShiftTop" }
+	for _, n in names do
+		local v = attr(mdl, n)
+		if typeof(v) == "Color3" then v = "#" .. (v :: Color3):ToHex() end
+		say("  " .. n .. " = " .. tostring(v))
+	end
+end
+-- _REGLER({ AtmOffset = 0.7, Strength = 0.8 }[, facteur]) : essaie des valeurs de ciel sur l'aperçu (fondu de 2 s). Rien n'est écrit dans le
+-- modèle : l'exécutant note les valeurs gardées dans son rapport, le Chef les reporte dans THEME. _REGLER({}) imprime les valeurs en cours.
+_G["EVT002_" .. ID .. "_REGLER"] = function(values: { [string]: any }?, factor: number?)
+	local mdl = assert(themeModel(), "FX_Event_" .. ID .. " introuvable")
+	for k, v in (values or {}) do overrides[k] = v end
+	lastFactor = factor or lastFactor
+	_G["EVT002_" .. ID .. "_LUMIERE"](true, lastFactor)
+	say("valeurs d'essai (facteur " .. lastFactor .. ") :")
+	valeurs(mdl)
+end
+-- _OFF() : retire la pluie d'aperçu ET remet le ciel, la lumière et ColorShift_Top EXACTEMENT comme avant (valeurs relevées au premier appel).
+_G["EVT002_" .. ID .. "_OFF"] = function()
+	_G["EVT002_" .. ID .. "_APERCU_STOP"]()
+	overrides = {}
+	if _G.EVT002_LIGHT_ORIG then _G["EVT002_" .. ID .. "_LUMIERE"](false) end
+	say("aperçu retiré")
+end
+if APERCU and not DRY_RUN then
+	_G["EVT002_" .. ID .. "_LUMIERE"](true)
+	say("APERCU : pluie et ciel en place. Essais de ciel : _G.EVT002_" .. ID .. "_REGLER({ AtmOffset = 0.7 }). Retrait : _G.EVT002_" .. ID .. "_OFF()")
+end
+
+say("prêt. _G.EVT002_" .. ID .. "_REGLER({...}) pour le ciel, puis _G.EVT002_" .. ID .. "_OFF()")

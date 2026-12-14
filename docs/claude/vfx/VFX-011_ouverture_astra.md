@@ -1,5 +1,5 @@
 # VFX-011 · L’ouverture du colis
-> **Version à relire — [v5, silhouettes et textes du LAB](#v5--silhouettes-et-textes-du-lab).** La section v5 remplace les propositions et les liaisons précédentes. Les versions antérieures sont conservées pour comparaison.
+> **Version à relire — [v6, donner du temps à chaque geste](#v6--donner-du-temps-à-chaque-geste).** La section v6 remplace les propositions et les liaisons précédentes. Les versions antérieures sont conservées pour comparaison.
 
 **Astra · 13 décembre 2026 · proposition à juger en mouvement dans le DEV**
 
@@ -406,3 +406,161 @@ Sources clonées depuis `ReplicatedStorage/Assets/Sounds`. Les neuf sons sont re
 ### Liaison pour Cantin
 
 > Cantin, la v5 garde le plan de chance pendant les coups et fait passer une seule silhouette noire de la zone à la fois après ouverture. Garder la cote finale et le poids fournis par le jeu, avec deux compteurs séparés. Tenir 99 pendant 250 ms et 999 pendant 375 ms si la cible les dépasse. Les appâts sont visuels, sans nouveau tirage. Faire disparaître les morceaux avant le blanc et déclencher la couleur seule. Côté code, reprendre les fonctions de mise en scène, les données du serveur, la synchronisation exclusive des sons, la restitution des commandes et le mode mouvement réduit. Vérifier les délais de protection et le coût mobile. Côté Clément et Astra, nous gardons le trèfle unique, les styles et mouvements du LAB, le cadrage, les fragments, les éclairs et la validation à l’oreille. La référence est le fichier de démo v5 et ses prises 01 à 12.
+
+## v6 · Donner du temps à chaque geste
+
+**Décision à faire juger en mouvement.** La v5 condensait toutes les formes dans le temps restant après les appâts. Dans la v6, une pause s’ajoute à la durée du geste. On peut suivre le dernier coup, la destruction, l’Index puis le gain dans cet ordre. Sur le Secret, regarder en priorité les 99 et 999, la dernière silhouette, puis le passage à COLOSSAL! Les secondes ci-dessous constituent une proposition de réalisation pour les sept témoins. Les probabilités, les gains et les durées serveur restent intacts.
+
+### Pourquoi la v5 paraît expédiée
+
+**Méthode.** V1 reconstituée d’après les deux tables d’origine du § 3, arrondies à la milliseconde. V5 recalculée par le fichier v11. Colonne jeu obtenue en appelant la fonction pure `ChestPlan.Build` du DEV en Edit avec les mêmes objets, masses, dimensions, trois paliers sans bonus et cotes sans facteur de zone. Il s’agit du plan calculé, sans enregistrement de la partie de Clément. Les entrées serveur réelles peuvent différer.
+
+| Phase en secondes | V1 | V5 | Jeu DEV |
+|---|---:|---:|---:|
+| **Commun · canette 1 kg** | **3,267** | **3,3425** | **3,3425** |
+| Sortie → premier contact | 1,267 | 0,750 | 0,750 |
+| Contact → dernier coup, pauses comprises | 0,900 | 0,8625 | 0,8625 |
+| Dernier coup → début de l’Index | 0,350 | 0,300 | 0,300 |
+| Formes noires avant le blanc | 0 | 0,300 | 0,300 |
+| Blanc | 0,100 | 0,100 | 0,100 |
+| Couleur → pose | 0,400 | 0,780 | 0,780 |
+| Lecture après pose | 0,250 | 0,250 | 0,250 |
+| **Légendaire · Pégase 500 kg** | **5,747** | **5,180** | **5,180** |
+| Sortie → premier contact | 1,267 | 0,750 | 0,750 |
+| Contact → dernier coup | 2,200 | 1,910 | 1,910 |
+| Dernier coup → début de l’Index | 0,350 | 0,300 | 0,300 |
+| Formes noires avant le blanc | 0,830 | 0,740 | 0,740 |
+| Blanc | 0,100 | 0,100 | 0,100 |
+| Couleur → pose | 0,400 | 0,840 | 0,840 |
+| Lecture après pose | 0,600 | 0,540 | 0,540 |
+| **Secret · toilettes en or 2 500 kg** | **8,177** | **6,940** | **6,940** |
+| Sortie → premier contact | 1,267 | 0,750 | 0,750 |
+| Contact → dernier coup | 4,380 | 3,450 | 3,450 |
+| Dernier coup → début de l’Index | 0,350 | 0,300 | 0,300 |
+| Formes noires avant le blanc | 1,080 | 0,920 | 0,920 |
+| Blanc | 0,100 | 0,100 | 0,100 |
+| Couleur → pose | 0,400 | 0,880 | 0,880 |
+| Lecture après pose | 0,600 | 0,540 | 0,540 |
+
+**Où le temps est passé.** Dans le fichier v11, `intro` passe à 0,38 s et `I` à 0,75 s. Les frappes partagent une durée plafonnée par `tempo.Slice`. Le premier contact gagne 517 ms sur la v1. Le Secret perd encore 930 ms du contact au dernier coup. La Commune dure même 75,5 ms de plus au total, mais elle reçoit trois silhouettes en 300 ms là où la v1 passait directement au blanc.
+
+Le vrai étranglement se trouve dans `ChestPlan.Build`, calcul de `unit = (white - shapesAt - held) / total`, identique au `pas` de la v5. La première forme tient 71 ms en Commun, 67 ms en Légendaire et **37 ms en Secret**. Les deux blocages du Secret laissent 0,920 − 0,250 − 0,375 = **0,295 s** à répartir sur six formes. L’éclair du gain, le compte du poids et la mise en place se concurrencent. Sur la Commune, les 200 ms du fondu mangent 80 % des 250 ms disponibles après la pose. Sur le Secret, la v5 engage la classe à 1,025 s après la couleur puis finit à 1,420 s, à peine 65 ms après le Back Out de 330 ms.
+
+**Branche vérifiée.** La copie disque de `src/client/Controllers/Reveal/` manque de `Chest.luau` et de `ChestPlan.luau`. Les fichiers disque `Unbox.luau`, `ShelfOpenController.luau`, `Config/Unbox.luau` et `Config/Features.luau` ont été recoupés avec Studio. Dans le DEV, `Features.UnboxChestV5` et `UnboxCinemaV2` valent false, leurs variantes `Dev` valent true. Sur une ouverture éligible avec plan serveur, `RevealController.beginChest` passe avant l’ancien `Reveal/Unbox`. `stepStage` appelle `Chest.Step` puis revient. Il n’ajoute pas la durée de Cinema V2. `ShelfOpenController` suit les attributs du rayon. `Config/RevealChest` reprend la démo, avec un retrait visuel du coffre en 0,12 s au départ des silhouettes. Le compteur `state.t += dt` de Chest n’applique aucun multiplicateur. `New.ActionSpeed` sert ici au ressort. Le plafond de la branche est `finishAt + New.ClientMargin`. Une erreur de pose peut aussi terminer la scène, sans élément permettant de l’attribuer à la partie observée.
+
+### Repères des références locales
+
+Les totaux ci-dessous précisent leur périmètre. « Non mesuré » signifie que la fiche ne permet pas de compter de façon fiable. Aucun nombre de ces jeux ne règle le tirage.
+
+| Source | Durée observée | Pauses, coups et faux arrêts | Ce que je retiens pour la prochaine ouverture |
+|---|---|---|---|
+| BreakStealEgg A, deux fiches | Fenêtre 21,367–21,933, soit 0,566 s. Éclosion non mesurée | Une cascade de 12–15 mouvements, impulsion de gain chaque seconde. Aucun appât documenté | Donner un retour au premier contact |
+| BreakStealEgg B, § 3 | 38,467–44,6, soit 6,13 s | Coups sur 0,43 s, charge blanche de 4,55 s, une poussée ×1,3 puis retombée en 0,6 s. Aucun faux arrêt relevé | Une information dominante par phase |
+| Concurrent F, quatre fiches | 10 s de fuite avec coffre, 184,4–194,4. Ouverture non isolée | Trou sonore de 1,26 s avant le vol, origine incertaine. Cinq creux de pulsation. Appâts non mesurés | Garder le centre libre |
+| Concurrent G, trois fiches et synthèse | 52,9–57,0, environ 4,1 s de casse | Huit coups à environ 0,52 s, une rupture à 56,67. Aucun faux arrêt relevé | Chaque contact laisse la caisse plus proche de l’ouverture |
+| Œufs de Clément du 13/12, § 2 | Petite prise 12,2 s. Grande de 5:25,4 à 5:39,2, soit 13,8 s jusqu’aux boutons | Un ou deux sauts. Grande prise, silences de 0,85 s puis 0,35 s avant le gain. Une fausse piste à la pièce, aucun arrêt d’Index confirmé | Faire croire à la fin par une vraie immobilité |
+| Œufs 30 k, § 7 | Environ 22 s avec retour du HUD | Cote sur 2,10 s, arrêt DORÉ de 0,33 s puis sept rafales à 0,85–0,90 s et COLOSSAL vers 108,9. Une deuxième surprise | Laisser la classe conclure |
+| Casser et Voler, analyse C §§ 5–6 | 44,8–49,0 jusqu’à la substitution puis prise à 57,37. Grande charge environ 7 s | Quatre contacts espacés d’environ 0,55 s, blanc 2,6 s. Quatre titres sur la géante, nombre d’appâts non établi | Montrer le changement d’échelle par rapport aux mains |
+| Vault, leçons du 09/12 et du 10/12, fiche UI | Montage LAB de 14,5 s de 4,10 à 18,60. Étape type 0,87 s | Deux blocages de poids à 99 et 999, sept impulsions de poids, classe en 0,33 s. Pas de roulette | Le chiffre reste lisible quand l’objet réagit |
+
+La v6 vise une Commune proche de la durée d’action de BreakStealEgg B. Les témoins supérieurs gagnent du temps pour les arrêts, puis pour les changements de poids. Le Secret reste plus court que la grande ouverture de Clément car il n’y a ni vol préalable ni écriture du nom lettre par lettre.
+
+### Partition v6 à intégrer
+
+Temps **absolus depuis la première image jouable**, en secondes. Les trois pauses sont des durées. Sur tous les témoins, glisse de 0 à 0,600 en Cubic Out, bras de 0,600 à 1,000, premier contact à 1,000 et départ de la montée à 1,100. Chaque autre départ de montée suit le choc précédent et sa pause. Les témoins utilisent les mêmes contributions de chance sans bonus que la v5. Laisser le serveur donner les vraies cibles à `UnboxPlan.counterStops`.
+
+| Rareté | Trois impacts de palier | Durées des pauses | Dernier coup B | Rupture P | Index H | Blanc | Couleur T | Tour D | Pose L | Fin |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Commun | 1,400 · 1,840 · 2,320 | 0,200 · 0,220 · 0,250 | 2,570 | 3,070 | 3,350 | 4,030 | 4,130 | 4,530 | 5,140 | **5,740** |
+| Peu commun | 1,550 · 2,140 · 2,770 | 0,270 · 0,280 · 0,310 | 3,080 | 3,580 | 3,860 | 4,850 | 4,950 | 5,450 | 6,140 | **6,740** |
+| Rare | 1,600 · 2,240 · 2,920 | 0,290 · 0,310 · 0,330 | 3,250 | 3,750 | 4,030 | 5,300 | 5,400 | 5,900 | 6,610 | **7,210** |
+| Épique | 1,650 · 2,340 · 3,070 | 0,310 · 0,330 · 0,350 | 3,420 | 3,920 | 4,200 | 5,690 | 5,790 | 6,290 | 7,030 | **7,630** |
+| Légendaire | 1,700 · 2,440 · 3,220 | 0,330 · 0,350 · 0,370 | 3,590 | 4,090 | 4,370 | 6,400 | 6,500 | 7,000 | 7,770 | **8,700** |
+| Mythique | 1,730 · 2,500 · 3,310 | 0,350 · 0,360 · 0,380 | 4,270 | 4,770 | 5,050 | 7,000 | 7,100 | 7,600 | 8,380 | **9,855** |
+| Secret | 1,740 · 2,520 · 3,340 | 0,350 · 0,370 · 0,380 | 4,300 | 4,800 | 5,080 | 7,155 | 7,255 | 7,755 | 8,545 | **10,740** |
+
+**Échelle et rythme.** Poser `f = clamp((UnboxPlan.crateWindow(kg, side, boxHeight, rarity) − Crate.Min) / (Crate.Max − Crate.Min), 0, 1)`. Le plan du DEV combine le poids logarithmique à 40 %, la taille à 30 % et la rareté à 30 %. Le plus grand côté inclut `Weight.ScaleAt(kg)`. Pour les objets minuscules, conserver la cible de `crateTarget`, une tranche de 0,39 s, deux formes au plus et aucune feinte. Sinon, échelle finale du coffre = 1 + 68 % de l’excédent de `crateTarget` sur 1 + 32 % de `(Crate.MaxScale−1) × f`, plafonnée à `Crate.MaxScale`. Arrondir la tranche 0,43 + 0,37 × f au centième. Les trois intervalles sont cette tranche moins 40 ms, la tranche, puis la tranche plus 40 ms. Pour chaque pause intermédiaire, arrondir au centième 45 % de l’intervalle suivant. Dernière pause de 0,25 + 0,14 × f arrondie au centième. À partir de Mythique, ajouter 0,580 s de feinte avant B. Ces nouveaux coefficients sont des choix de présentation du banc, à centraliser dans `Config/RevealChest` par Cantin. Les données économiques restent celles du plan.
+
+**Capot et caméra.** Chaque saut atteint 5°, 8°, 11° puis 14° à 43 % de son temps en Cubic Out et retombe en Quad In. Durées nominales de 130, 155, 180 et 205 ms, bornées 20 ms avant la fin d’une pause. Éclairs sur le coffre et fuite par la fente. Les paliers commandent 85 % de la croissance en courbe douce `q²(3−2q)`, le reste suit le temps écoulé. La teinte blanche progresse avec la chance et atteint le blanc avant B. À B + 0,100, lever le capot entier. Sur une course de 0,400 s, atteindre 108° à 72 %, 101° à 88 %, puis 104° à 100 %, mêmes courbes douces. Rendre sa couleur au coffre pendant cette levée. La caméra suit la course, se fixe puis laisse la place aux formes. Débris et fumée à P, coffre invisible à P + 0,140, nettoyage à P + 0,280 = H. Supprimer l’ancien retrait concurrent `ShapesHideCrate` de la v5 pour ce chemin.
+
+**Index sur place.** Afficher une seule silhouette noire, la remplacer sans glissement. Durée de passage ordinaire de 0,160 + 0,030 × (indice − 1) s, ou 0,180 s juste après un appât. Un appât prend 0,250 s pour freiner puis tient le temps indiqué ci-dessous. Le nombre progresse linéairement en entiers pendant les 62 premiers pour cent d’une forme ordinaire ou pendant toute la montée de l’appât. Le gagnant reste noir 0,330 s en Commun ou sur un petit objet, 0,420 s sinon. Enlever 3° de FOV en courbe douce pendant les 150 ms avant le blanc, les restituer en 120 ms après T. Garder les 100 ms de blanc silencieux.
+
+| Rareté | Entrées des formes, gagnant inclus | Chiffre et blocage | Cote finale |
+|---|---|---|---:|
+| Commun | 3,350 · 3,510 · 3,700 | Aucun | 10 |
+| Peu commun | 3,860 · 4,020 · 4,210 · 4,430 | Aucun | 30 |
+| Rare | 4,030 · 4,190 · 4,380 · 4,880 | 99 de 4,630 à 4,880 | 560 |
+| Épique | 4,200 · 4,360 · 4,550 · 4,770 · 5,270 | 14 de 5,020 à 5,270 | 16 |
+| Légendaire | 4,370 · 4,530 · 4,720 · 5,220 · 5,400 · 5,980 | 13 de 4,970 à 5,220 puis 17 de 5,650 à 5,980 | 21 |
+| Mythique | 5,050 · 5,210 · 5,400 · 5,900 · 6,080 · 6,580 | 16 de 5,650 à 5,900 puis 99 de 6,330 à 6,580 | 250 |
+| Secret | 5,080 · 5,240 · 5,430 · 5,930 · 6,110 · 6,735 | 99 de 5,680 à 5,930 puis 999 de 6,360 à 6,735 | 3600 |
+
+Les chiffres des appâts appartiennent à l’animation. Chaque série monte vers la cote réelle. Par exemple, pour le Secret, Méduse bloque le compteur à 99 et la Foudre à 999. Le vrai gain n’entre qu’à 6,735 s. Les candidats sont ordonnés par rareté puis par cote. Conserver la progression de zone du serveur lors de l’intégration.
+
+**Récompense.** À T, restituer la couleur, décharge asymétrique et gain à 82 % de sa dimension finale. Pic de +12 % en Cubic Out sur 0,120 s et retour en 0,240 s. Seconde décharge du Secret à T + 0,130. Présenter le nom, la rareté et le poids à T + 0,200. Un tour de 360° en courbe douce, croissance en Cubic Out et petit rebond sinusoïdal pendant `arrondi(0,60 + 0,20 × f)` au centième. Le revenu arrive à L. Le poids a son propre temps, en Sine InOut sur le logarithme. Prévoir 0,330 s pour atteindre chaque seuil moins un, puis 0,250 ou 0,375 s à 99 ou 999, 0,170 ou 0,250 s au chiffre rond, enfin 0,400 s pour le reliquat. La fin suit la dernière échéance parmi pose, fin de poids et fin du mot de classe, plus 0,600 s, ou 0,850 s à partir de Légendaire.
+
+| Rareté | Entrée de la pile | Chiffres de poids en kg et temps | COLOSSAL! | Début du fondu |
+|---|---:|---|---:|---:|
+| Commun | 4,330 | 1 dès l’entrée | — | 5,540 |
+| Peu commun | 5,150 | 5 à 5,550 | — | 6,540 |
+| Rare | 5,600 | 20 à 6,000 | — | 7,010 |
+| Épique | 5,990 | 99 à 6,320 → 100 à 6,570 | — | 7,430 |
+| Légendaire | 6,700 | 99 à 7,030 → 100 à 7,280 · 500 à 7,850 | — | 8,500 |
+| Mythique | 7,300 | 99 à 7,630 → 100 à 7,880 · 999 à 8,380 → 1000 à 8,755 | — | 9,655 |
+| Secret | 7,455 | 99 à 7,785 → 100 à 8,035 · 999 à 8,535 → 1000 à 8,910 · 2500 à 9,560 | 9,560 | 10,540 |
+
+**Textes du LAB.** Reprendre `ligne`, `coteLab` et `textesLab` du fichier v12. Montserrat Heavy Italic, rotation du texte 0°, deux TextLabel frères, ombre pleine, contour arrondi à 12 %, gradient vertical. Conserver le nom 40, la rareté 68, la classe 69, le poids et la cote 45, la luck 55 et le trèfle unique 115034674544322. Chance à 13,5 % de la hauteur, cote à 76,1 %, revenu à 91 %. Entrée ×2,4 une image puis Cubic Out 0,2 s. Seul le poids reprend le ressort court du retour 8, +13 % à 1/24 s, creux à 0,23, +10 % à 0,54, posé à 0,83 s. Attaque linéaire puis cosinus. Priorité à la pulsation de couleur en Quad Out. Classe ×1,7 → 1 en Back Out sur 0,33 s et rareté réduite à 78 % en 0,15 s. J’ai réservé plus de hauteur sous le poids, ajusté l’écart à l’entrée du mot rose et borné l’échelle de la pile au cadre pour protéger les contours.
+
+### Marqueurs sonores exacts
+
+Une voix. Couper l’échantillon à la première des limites entre durée prévue, début du geste suivant et fin du fichier à vitesse de lecture. Volumes relatifs proposés. Garder les IDs et les durées source du tableau v5. Les départs, coupes effectives, volumes et IDs des sept lectures figurent aussi dans `v6_sons.csv`.
+
+| Départ | Son et ID | Volume | Durée maximale |
+|---|---|---:|---:|
+| 0 | Unbox_BoxSlide 9113578540 | 0,22 | 0,600 |
+| 1,000 puis trois impacts, puis B | Unbox_Kick 9113974103 | 0,30 · 0,36 · 0,43 · 0,50 · 0,62 | 0,080 puis 0,100 |
+| Retombées et poids ronds | UI_Click_Tick 88442833509532 | 0,18 | 0,03375 |
+| Montée et chaque entrée de forme | Unbox_OddsTick 15675032796, vitesse 0,8 | 0,12 à 0,16 puis 0,145 | 0,035 puis 0,055 |
+| Feinte et blocages d’Index | Unbox_Suspense 9120286081 | 0,22 | 0,280 puis 0,180 |
+| B + 0,100 | Unbox_CrowbarCreak 9120839174 | 0,38 | 0,180 → 0,230 → 0,280 |
+| P | Unbox_Smoke 9116405618 | 0,20 | 0,200 |
+| T | Reveal_LandColossal 9113222322 | 0,64 + 0,025 × (rang − 1) | 0,330 |
+| D dès Rare | Unbox_BoxSlide 9113578540 | 0,13 | 0,200 |
+| L | Cash_Collect 17208319162 | 0,29 | 0,200 ou 0,330 dès Légendaire |
+| Classe | Unbox_Kick 9113974103 | 0,32 | 0,100 |
+
+| Rareté | Retombées et chiffres ronds | Tics de chance | Suspense |
+|---|---|---|---|
+| Commun | — | — | — |
+| Peu commun | 1,1300 · 1,7050 · 2,3200 · 2,9750 | 1,1887 · 1,4001 · 1,8200 · 2,0072 · 2,4200 · 2,6247 | — |
+| Rare | 1,1300 · 1,7550 · 2,4200 · 3,1250 | 1,1887 · 1,4293 · 1,8900 · 2,0948 · 2,5500 · 2,7665 | 4,6300 |
+| Épique | 1,1300 · 1,8050 · 2,5200 · 3,2750 · 6,5700 | 1,1887 · 1,4586 · 1,9600 · 2,1823 · 2,6700 · 2,9040 | 5,0200 |
+| Légendaire | 1,1300 · 1,8550 · 2,6200 · 3,4250 · 7,2800 | 1,1887 · 1,4878 · 2,0300 · 2,2698 · 2,7900 · 3,0415 | 4,9700 · 5,6500 |
+| Mythique | 1,1300 · 1,8850 · 2,6800 · 3,5150 · 7,8800 · 8,7550 | 1,1887 · 1,5054 · 2,0800 · 2,3257 · 2,8600 · 3,1233 | 3,6900 · 5,6500 · 6,3300 |
+| Secret | 1,1300 · 1,8950 · 2,7000 · 3,5450 · 8,0350 · 8,9100 | 1,1887 · 1,5112 · 2,0900 · 2,3415 · 2,8900 · 3,1532 | 3,7200 · 5,6800 · 6,3600 |
+
+### Vérifications et limites
+
+**Relecture.** `tools/clement/colis_ouverture_v12_demo.luau` est autonome. `DRY_RUN = true` vérifie le plan sans écrire. Pour une lecture du DEV, envoyer une copie avec `false`, `RARETE` choisie et `ARRET = nil` en Edit. `ARRET` accepte notamment `saut`, `charge`, `ouverture`, `fragments`, `appat`, `palier`, `gagnant`, `blanc`, `reveal`, `classe` et `prix` quand la phase existe. L’arrêt prépare la dernière demi-seconde, cadre la pose, puis libère la vue après 25 s. La v5 reste disponible dans le fichier v11.
+
+**Mesures.** Au chronomètre du pilote, entre la pose initiale et la dernière image, le Commun prend 5,7425 s, le Légendaire 8,7040 s et le Secret 10,7403 s. Les 21 balayages déterministes à 60 images/s ont vérifié le capot, les neuf sons chargés et muets, une seule forme noire à la fois et zéro morceau de caisse visible à H, au blanc, à la couleur et à la pose. Chaque lecture a contrôlé l’absence de script, de Highlight et de pièce Neon. Aucun Play, aucune sauvegarde. Ces résultats ne mesurent ni la fluidité sur téléphone ni le timbre.
+
+| Témoin | Poses par cadre | Coffre à B, largeur en studs | Gain posé, grand côté en studs | Marge PC 1625 × 823 | Marge 844 × 390 | Marge 667 × 317 |
+|---|---:|---:|---:|---:|---:|---:|
+| Commun | 346 | 3,01 | 3,37 | 20,58 | 9,75 | 7,92 |
+| Peu commun | 406 | 7,67 | 8,59 | 20,58 | 9,75 | 7,92 |
+| Rare | 434 | 9,13 | 10,23 | 20,58 | 9,75 | 7,92 |
+| Épique | 459 | 10,74 | 12,02 | 20,58 | 9,75 | 7,92 |
+| Légendaire | 523 | 13,81 | 15,46 | 20,58 | 9,75 | 7,92 |
+| Mythique | 593 | 16,52 | 19,79 | 20,58 | 9,75 | 7,92 |
+| Secret | 646 | 20,53 | 22,99 | 10,26 | 7,97 | 7,54 |
+
+**Lecture des marges.** `BALAYAGE = true` échantillonne la pose par pas de 1/60 s, dernière pose exacte incluse. `CADRE` définit un rectangle centré en pixels et le FOV est recalé sur sa hauteur. La marge en px est la plus petite distance estimée aux bords, sur le texte mesuré par TextService avec réserve de contour et d’ombre, le trèfle et la cote. Les trois cadres sont positifs. Le contrôle porte sur les dimensions et la projection des témoins, sans simulation matérielle des téléphones. Il ne prouve pas l’absence de chevauchement de tous les glyphes sur une vraie capture.
+
+**Pièces jointes.** Dans `StealAShop-Art/Captures/2026-12-13_VFX011/`, `v6_planche.png` trace les séquences à partir des données mesurées. Les fichiers `v6_Commun_60ips.csv`, `v6_Legendaire_60ips.csv` et `v6_Secret_60ips.csv` donnent l’état de chaque image simulée, avec l’angle, le facteur de croissance avant retrait, la part de blanc, la chance, la forme, la cote, le poids et la taille relative du gain. `v6_sons.csv` contient les marqueurs des sept témoins. Le MCP `screen_capture` a expiré après 15 s malgré plusieurs essais et un cadrage explicite. Aucune fenêtre Studio visible n’a pu être identifiée pour une prise limitée à la vue 3D. `video_capture` requiert Play. Il manque donc les images de rendu et les vidéos. La planche est un chronogramme. Aucune ancienne image n’a été présentée comme une v6.
+
+### Transmission à Cantin
+
+> Cantin, la v5 du DEV reproduit ses temps de démo sur nos trois témoins. Le problème se trouve dans le calcul de la fenêtre d’Index. Reprendre le v12 dans RevealChest et ChestPlan, ajouter la tenue de chaque appât au temps de passage de la forme et calculer la fin à partir du dernier geste terminé. Garder les sorties serveur pour la chance, les objets, les cotes, le poids et les revenus. Les trois tests de référence donnent 5,740 s, 8,700 s et 10,740 s. Laisser le coffre finir sa rupture avant la première forme. Faire jouer les marqueurs audio sur la même horloge que l’image.
+>
+> Démarrer à zéro après préparation des ressources indispensables. Dans Chest.Step, consommer une fois par image un delta positif borné à 1/24 s comme dans la démo, sans multiplicateur, sans rattrapage du temps de chargement ni division par la durée de l’ancienne scène. Déclencher un marqueur quand le temps franchit sa date. Prévoir un plafond et une protection serveur compatibles avec la nouvelle fin, le retard éventuel des appareils lents et la restitution des commandes. Vérifier les délais sur les clients et le serveur avant activation. Comparer les temps d’entrée des phases et les valeurs tenues à une image près sur les témoins, y compris les 250 et 375 ms. Clément et Astra gardent le cadrage, les textes du LAB, les effets et l’écoute finale.
