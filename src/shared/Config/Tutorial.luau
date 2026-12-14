@@ -285,6 +285,11 @@ local Tutorial = {
 	-- le compteur « ×N LUCK » monte 1,4 s (rabats compris : 2 s), assez pour voir la mécanique et le « ? »
 	-- des témoins bouger, jamais assez pour la police (×8 et plus) ; ×1 sortirait l'objet sans rien montrer.
 	ShelfLuck = 1.5,
+	-- L-882 (Clément 13/12 soir ; Features.TutorialSecondBoxLuck, TutorialSecondBoxLuckDev) : chance imposée au 2e colis
+	-- ouvert (le premier après l'objet garanti, celui de « STEAL ANOTHER ITEM »), en zone du tuto, une seule fois par
+	-- profil ; l'objet est tiré, pas garanti. V0 : ×10, le haut de ShelfOpen.LuckTable (la meilleure chance sans achat) :
+	-- zone 1, Peu commun 2,7 % à ×1 → 6,9 %, poids de 250 kg et plus (HUGE) 5 % → 16 %.
+	SecondBoxLuck = 10,
 	-- V0 : antivol de l'objet du tuto posé au sol (UnboxService.GetAntiTheftDelay ; 20 s pour un Rare,
 	-- ShelfOpen.AntiTheft) : les 5 s de l'attente raccourcie du premier colis d'avant (5.11).
 	AntiTheftDelay = 5,

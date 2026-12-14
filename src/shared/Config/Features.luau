@@ -3450,6 +3450,13 @@ local Features = {
 	ChanceHeadingTitles = false,
 	-- L-583 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ChanceHeadingTitlesDev = true,
+	-- L-882 (Clément 13/12 soir, réponse 1 de L-892) : le 2e colis ouvert du tuto (après l'objet garanti, celui de « STEAL
+	-- ANOTHER ITEM ») est un tirage boosté : chance Tutorial.SecondBoxLuck imposée par l'accroche du tuto
+	-- (StoreHeistService.SetLuckOverride), une seule fois par profil (Tutorial.Gifts.SecondBox), objet tiré, pas garanti
+	-- (TutorialService). Éteint en PROD (C2 : première minute du joueur) ; false = la chance normale, comme avant.
+	TutorialSecondBoxLuck = false,
+	-- L-882 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TutorialSecondBoxLuckDev = true,
 }
 
 export type Features = typeof(Features)
