@@ -286,9 +286,55 @@ for id in Pills do
 	assert(ById[id] ~= nil or id == "ServerLuck", `Config.LiveEvents : pastille sur un format inconnu {id}`)
 end
 
+-- L-851, fin (Features.EventPillsV4Finish / …Dev) : icônes de Clément des pastilles qui n'avaient qu'un signe de repli.
+-- Clé de la pastille → Sources (essayées dans l'ordre : Decal de ce nom sous ReplicatedStorage/Assets, ou, pour un nom
+-- « Pill_<Clé> », l'Icon de cette pastille dans son écran converti UI_EventPills_F2R) et Icon (image donnée par Clément,
+-- L-871 : la basket rouge UI_Icon_SpeedBoost pour Speed). Rien trouvé : l'icône ou le signe d'avant.
+local SPEED_IMAGE = "rbxassetid://114903617420676" -- L-871 : UI_Icon_SpeedBoost, image du HUD (Clément)
+local PillSources: { [string]: { Sources: { string }, Icon: string? } } = {
+	Abuse_Speed = { Sources = { "UI_Icon_Event_Speed", "Pill_Abuse_Speed" }, Icon = SPEED_IMAGE },
+	Live_TrainingWeekend = { Sources = { "UI_Icon_Event_Speed", "Pill_Abuse_Speed" }, Icon = SPEED_IMAGE },
+	Abuse_Glass = { Sources = { "UI_Icon_Event_WeakGlass", "Pill_Abuse_Glass" } },
+	Live_SaleNight = { Sources = { "UI_Icon_Event_WeakGlass", "Pill_Abuse_Glass" } },
+	Abuse_Trucks = { Sources = { "UI_Icon_Event_Trucks", "Pill_Abuse_Trucks" } },
+	Live_ItemRain = { Sources = { "UI_Icon_Event_ItemRain", "Pill_Live_ItemRain" } },
+}
+
+-- L-875 (Cantin 14/12 ; Features.BoostPillsAll / …Dev) : chaque boost acheté qui dure a sa pastille (et son ruban de
+-- 10 s) tant qu'il dure. Holder : « Workspace » (tout le serveur) ou « Player » (le joueur local). EndsAt : attribut de
+-- l'heure de fin (heure serveur, secondes depuis 1970 : Workspace:GetServerTimeNow ou os.time) ; absent ou passé = rien.
+-- FactorAttribute : attribut du facteur (×N), sinon Factor fixe. Name : nom de la bulle (%s = ×N). Textes V0 de L-875.
+-- Attributs posés par : Guard/Sleep (Config/Boosts.SleepGuards.EndsAtAttribute), MonetizationService (Luck3 :
+-- Config/ShelfOpen.LuckV2.PersonalAttribute / PersonalEndsAtAttribute), GroupGiftService (OpenLuck.GiftAttribute /
+-- GiftEndsAtAttribute), boutique Robux (×2 Cash et ×2 Speed de 30 min : CashX2Until, SpeedX2Until, os.time).
+export type BoostPill = {
+	Key: string,
+	Holder: string,
+	EndsAt: string,
+	FactorAttribute: string?,
+	Factor: string?,
+	Name: string,
+	Line: string,
+	Short: string,
+	Color: string,
+	Sources: { string }?,
+	Icon: string?,
+	Glyph: string?,
+}
+local CLOVER = "rbxassetid://115034674544322" -- FX_Clover_Single, comme la pastille LUCK
+local BoostPills: { BoostPill } = {
+	{ Key = "Boost_SleepGuards", Holder = "Workspace", EndsAt = "GuardsSleepEndsAt", Name = "GUARDS ASLEEP", Line = "Guards and police won't chase you", Short = "GUARDS ASLEEP", Color = "#5B4BE0", Sources = { "UI_Icon_Sleep" }, Glyph = "zZz" },
+	{ Key = "Boost_Luck3", Holder = "Player", EndsAt = "PersonalLuckEndsAt", FactorAttribute = "PersonalLuck", Name = "%s LUCK", Line = "Rarer boxes for you", Short = "LUCK", Color = "#5CFF4A", Icon = CLOVER },
+	{ Key = "Boost_GiftLuck", Holder = "Player", EndsAt = "GiftLuckEndsAt", FactorAttribute = "GiftLuck", Name = "%s LUCK (GIFT)", Line = "Rarer boxes for you", Short = "LUCK", Color = "#5CFF4A", Icon = CLOVER },
+	{ Key = "Boost_CashX2", Holder = "Player", EndsAt = "CashX2Until", Factor = "×2", Name = "%s CASH", Line = "Double cash for you", Short = "CASH", Color = "#5CFF4A", Icon = "rbxassetid://70607106051026" },
+	{ Key = "Boost_SpeedX2", Holder = "Player", EndsAt = "SpeedX2Until", Factor = "×2", Name = "%s SPEED", Line = "Double speed for you", Short = "SPEED", Color = "#FFD23F", Sources = { "UI_Icon_Event_Speed" }, Icon = SPEED_IMAGE, Glyph = "⚡" },
+}
+
 local LiveEvents = {
 	EffectIds = EffectIds,
 	Pills = Pills,
+	PillSources = PillSources,
+	BoostPills = BoostPills,
 	Formats = Formats,
 	ById = ById,
 	Weekly = Weekly,
