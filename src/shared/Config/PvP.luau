@@ -25,6 +25,12 @@ local DOOR_BREAKER: boolean = (function(): boolean
 	return features.DoorBreaker == true or (features.DoorBreakerDev == true and productIds.IsDev == true)
 end)()
 
+-- Clément, Cantin (14/12, Features.StealHoldLonger / StealHoldLongerDev) : voler un joueur demande un appui deux fois plus long.
+local STEAL_HOLD_LONGER: boolean = (function(): boolean
+	local features, productIds = optional("Features"), optional("ProductIds")
+	return features.StealHoldLonger == true or (features.StealHoldLongerDev == true and productIds.IsDev == true)
+end)()
+
 local PvP = {
 	-- 6 : PV de la vitrine (porte) d'un joueur. Vague 29 (Clément, L-106 point 3 et L-098) : ils ne
 	-- viennent plus des dégâts du propriétaire mais d'une base fixe par niveau de boutique (attribut
@@ -66,7 +72,7 @@ local PvP = {
 	-- reconstruction de sa porte (StealDuration + Balance.Window.RebuildDelay après la casse, au plus tôt,
 	-- et pas tant qu'un intrus est dedans : WindowService, PvPService).
 	StealDuration = 10,
-	StealGrabTime = 1.0,
+	StealGrabTime = if STEAL_HOLD_LONGER then 2.0 else 1.0, -- 14/12 : 2 s allumé (PvPController, UnboxController, PvPService)
 	StealMaxDistance = 8, -- V0 proposé, absent du doc : comme GrabItem (9.4), du voleur au présentoir
 
 	-- 6.2, usage 1 : défense de sa boutique

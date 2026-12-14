@@ -475,6 +475,11 @@ local BubbleOffers: { BubbleOffer } = {
 	{ Key = "Bubble50", Id = 3744209809, Price = 9 },
 	{ Key = "Bubble100", Id = 3744209822, Price = 19 },
 }
+-- 14/12 (Features.BubbleSevenPaid, BubbleSevenPaidDev ; Config/Bubbles) : la bulle ×7 payante, 2 R$ (V0). Produit pas encore
+-- créé : Id 0 (PROD ici, DEV dans Config/ProductIds).
+if switchOn("BubbleSevenPaid") then
+	table.insert(BubbleOffers, 1, { Key = "Bubble7", Id = 0, Price = 2 })
+end
 local BubbleOfferByKey: { [string]: BubbleOffer } = {}
 for _, offer in BubbleOffers do
 	BubbleOfferByKey[offer.Key] = offer

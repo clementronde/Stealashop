@@ -127,6 +127,7 @@ local Dev: { [string]: number } = {
 	Speed180 = 3744146658,
 	Speed480 = 3744146665,
 	-- 12/12 soir (Cantin) : bulles payantes du tapis (Features.BubblesPaid), 3, 5, 9, 19 R$
+	Bubble7 = 0, -- 14/12 (Features.BubbleSevenPaid) : 2 R$, produit pas encore créé
 	Bubble10 = 3744209572,
 	Bubble20 = 3744209585,
 	Bubble50 = 3744209597,
