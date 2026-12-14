@@ -595,6 +595,18 @@ local function ownsLongLock(player: Player): boolean
 	return ok and owns == true
 end
 
+-- Pose le verrou de `plot` jusqu'à `endAt` (heure serveur) et le lève à l'échéance ; un verrou posé entre-temps garde la main.
+local function armLock(plot: Model, endAt: number, delay: number)
+	unlock(plot)
+	local token = lockTokens[plot]
+	plot:SetAttribute(Lock.UntilAttribute, endAt)
+	task.delay(delay, function()
+		if lockTokens[plot] == token then
+			unlock(plot)
+		end
+	end)
+end
+
 local function onLockShop(player: Player)
 	-- Cantin (11/12, Features.ShopLock) : verrou éteint (V1 candidate, sortie qui en part) : demande ignorée, sans réponse.
 	if not SkillTree.LockOn() then
@@ -635,9 +647,7 @@ local function onLockShop(player: Player)
 	if factor ~= 1 and ownsLongLock(player) then
 		duration *= factor
 	end
-	unlock(plot)
-	local token = lockTokens[plot]
-	plot:SetAttribute(Lock.UntilAttribute, now + duration)
+	armLock(plot, now + duration, duration)
 	-- L-786 (Features.LockNoCooldown) : 30 s (LOCK_GAP) après la fin au lieu de Lock.Cooldown (SkillTree.LockCooldown).
 	player:SetAttribute(Lock.ReadyAttribute, now + duration + SkillTree.LockCooldown())
 	-- L-800 d : verrou posé d'abord, puis la porte refaite (PV max) : à cette reconstruction, la boutique verrouillée ferme sa
@@ -647,11 +657,33 @@ local function onLockShop(player: Player)
 	end
 	notify(player, string.format(MESSAGES.LockDone, duration), "Success")
 	log(`{player.Name} verrouille sa boutique {duration} s`)
-	task.delay(duration, function()
-		if lockTokens[plot] == token then
-			unlock(plot)
-		end
-	end)
+end
+
+-- L-901 (produit Robux « Lock 10 min », reçu d'achat) : ajoute `seconds` au verrou de la boutique de `player`. Fin = max(maintenant,
+-- fin du verrou en cours) + seconds ; aucune recharge ajoutée, ni Long Lock ni bonus VIP sur ces secondes ; mêmes attributs et
+-- même affichage qu'un verrou normal. Porte cassée : refaite, comme onLockShop. Ne yield pas. Renvoie (false, raison) sans
+-- parcelle ou verrou éteint (Features.ShopLock).
+function SkillTreeService.LockFor(player: Player, seconds: number): (boolean, string?)
+	if not SkillTree.LockOn() then
+		return false, "lock disabled"
+	end
+	if type(seconds) ~= "number" or seconds ~= seconds or seconds <= 0 or seconds == math.huge then
+		return false, "bad duration"
+	end
+	local plot = PlotService.GetPlot(player)
+	local windowId = if plot then WindowService.GetWindowId(plot) else nil
+	if plot == nil or windowId == nil then
+		return false, "no shop"
+	end
+	local now = Workspace:GetServerTimeNow()
+	local endAt = now + math.max(lockedFor(plot), 0) + seconds
+	armLock(plot, endAt, endAt - now)
+	if WindowService.IsBroken(windowId :: string) and WindowService.Rebuild(windowId :: string) then
+		log(`{player.Name} verrouille sa boutique porte cassée : porte refaite`)
+	end
+	notify(player, string.format(MESSAGES.LockDone, math.ceil(endAt - now)), "Success")
+	log(`{player.Name} : +{seconds} s de verrou (achat), fin dans {endAt - now} s`)
+	return true, nil
 end
 
 -- Clément (14/12, Features.ShopLockFloorButton) : bouton au sol du verrou (voir l'en-tête). Seul le personnage du
