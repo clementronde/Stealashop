@@ -961,7 +961,7 @@ local STALLS = {
 		signBg = rgb(36, 26, 64), titleColor = rgb(120, 236, 255), trim = rgb(255, 120, 200), ring = rgb(160, 100, 255),
 		vendor = { name = "Vendor_Auras", skin = rgb(255, 214, 182), shirt = rgb(118, 78, 200), pants = rgb(54, 44, 82), shoes = rgb(36, 30, 52), acc = "auras" } },
 	{ name = "ENV_Hub_PawnStall", tag = "PawnShop", pos = Vector3.new(12, 0, -87 - EXIT_W), goods = "pawn",
-		title = "PAWN SHOP", tagline = "WE BUY ANYTHING. NO QUESTIONS.", stripes = { rgb(34, 116, 78), CREAM }, cloth = rgb(120, 30, 36),
+		title = "SELL", tagline = "WE BUY ANYTHING. NO QUESTIONS.", stripes = { rgb(34, 116, 78), CREAM }, cloth = rgb(120, 30, 36),
 		signBg = rgb(22, 52, 38), titleColor = rgb(255, 214, 90), trim = GOLD, ring = rgb(255, 170, 50),
 		vendor = { name = "Vendor_Pawn", skin = rgb(124, 84, 60), shirt = rgb(40, 40, 46), pants = rgb(92, 94, 102), shoes = rgb(28, 28, 30), acc = "pawn" } },
 }
