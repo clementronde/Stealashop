@@ -11,10 +11,21 @@ service cloud.firestore {
     function collecteur() {
       return request.auth != null && request.auth.token.email == 'collecteur@roundstone-studio.firebaseapp.com';
     }
+    function relais() {
+      return request.auth != null && request.auth.token.email == 'relais-cantin@roundstone-studio.firebaseapp.com';
+    }
     // Données lues sur le PC de Clément : tout le monde (des deux) lit, seul le collecteur écrit.
     match /etat/{doc} {
       allow read: if membre() || collecteur();
       allow write: if collecteur();
+    }
+    // Agents d'Ironix envoyés par le relais du PC de Cantin (L-907) : il n'écrit que ce document,
+    // avec seulement le texte JSON (moins de 200 Ko) et l'heure.
+    match /etat/agents_cantin {
+      allow create, update: if relais()
+        && request.resource.data.keys().hasOnly(['j', 'at'])
+        && request.resource.data.j is string && request.resource.data.j.size() < 200000
+        && request.resource.data.at is int;
     }
     // Verdicts et notes envoyés depuis le site ; le collecteur ne fait que les marquer « traités ».
     match /retours/{id} {

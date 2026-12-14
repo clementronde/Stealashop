@@ -302,7 +302,7 @@ footer{color:var(--mute);font-size:13px;padding:20px 0 40px;border-top:1px solid
     <div class="panel"><h3>CLÉMENT ATTEND DE TOI</h3><ul class="list" id="forCantin"></ul></div>
     <div class="panel"><h3>À ALLUMER EN PROD</h3><div class="big" style="color:var(--dev)" id="kDev">–</div><p class="note" id="kDevN"></p></div>
     <a class="panel" href="#tests"><h3>TES TESTS</h3><div class="big" id="kTestCa">–</div><p class="note">dans la liste « Tests à faire » de la liaison ; clique pour les valider</p></a>
-    <div class="panel"><h3>TES AGENTS</h3><div class="skel" style="height:120px">En direct en V2 : un petit relais sur ton PC, avec ton accord</div></div>
+    <div class="panel"><h3>TES AGENTS</h3><ul class="list" id="agCa"></ul><p class="note" id="agCaN"></p></div>
   </div>
   <div class="panel" style="margin-top:16px"><h3>TES DERNIERS COMMITS</h3><ul class="feed" id="feedCa2"></ul></div>
 </section>
@@ -320,7 +320,7 @@ footer{color:var(--mute);font-size:13px;padding:20px 0 40px;border-top:1px solid
     <div class="panel">
       <h2>Côté Cantin</h2>
       <svg viewBox="0 0 300 190" style="width:100%;display:block;background:#0d0d14;border-radius:10px" id="studioCantin" aria-label="Bureau de Cantin, pas encore relié"></svg>
-      <p class="note" style="margin:10px 0 14px">Pas encore relié. Ses agents en direct arrivent en V2, avec un petit relais sur son PC et son accord.</p>
+      <p class="note" style="margin:10px 0 14px" id="cantinNote"></p>
       <h3>ACTIVITÉ GIT (SES COMMITS, PAS DES AGENTS)</h3>
       <ul class="feed" id="feedCantin"></ul>
     </div>
@@ -390,7 +390,7 @@ const SL={work:'travaille',wait:'attend ta réponse',done:'fini',err:'bloqué',o
 const TORSO=['#7B4DFF','#C11748','#FF7A1C','#E84393','#3E9D3E','#2D9CDB','#1d1d1d','#B87333','#00A3A3','#8E44AD'];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
-const S={agents:[],news:[],git:{ironix:[]},taches:null,interrupteurs:null,vault:null,jeu:null,stats:null,at:0,pouls:0,details:{},tests:[],retours:{},detParts:[],testParts:[]};
+const S={cantin:null,agents:[],news:[],git:{ironix:[]},taches:null,interrupteurs:null,vault:null,jeu:null,stats:null,at:0,pouls:0,details:{},tests:[],retours:{},detParts:[],testParts:[]};
 let mode='none', lastLocal=0, collectErr='';
 
 /* ---------- temps ---------- */
@@ -415,6 +415,7 @@ function bubble(st){
 }
 function torso(a){let h=0;for(const c of String(a.kind==='sub'?a.name:a.id))h=(h*31+c.charCodeAt(0))>>>0;return a.boss?'#7B4DFF':a.kind==='codex'?'#1d1d1d':TORSO[h%TORSO.length];}
 function caption(a){
+  if(a.kind==='ironix'){if(a.st==='work')return a.startMs?'depuis '+hh(a.startMs)+' · '+dur(a.startMs):'';if(a.st==='wait')return 'attend une autorisation';return a.endMs?'fini à '+hh(a.endMs):'fini';}
   if(a.st==='work')return [a.tool,dur(a.startMs)].filter(Boolean).join(' · ');
   if(a.st==='wait')return 'attend depuis '+hh(a.lastMs);
   return (sameDay(a.lastMs)?'fini à ':'fini le '+when(a.lastMs)+' à ')+hh(a.lastMs);
@@ -451,10 +452,34 @@ function drawStudio(svg,pid){
   for(const a of subs){const p=pos[a.parent],c=pos[a.id];if(!p||!c)continue;links.push(`<path class="lk" d="M${p.x} ${p.bottom} C ${p.x} ${p.bottom+40}, ${c.x} ${c.y-140}, ${c.x} ${c.y-96}" fill="none" stroke="#6a6a88" stroke-width="2.5" stroke-dasharray="6 6"/>`);}
   svg.innerHTML=h+links.join('')+parts.join('');
 }
+/* agents d'Ironix envoyés par le relais du PC de Cantin (L-907) : nom, type, statut, tâches, début, fin */
+function cantinAgents(){const c=S.cantin;if(!c||!Array.isArray(c.agents))return null;
+  return c.agents.map(x=>({id:'ix-'+x.id,kind:'ironix',name:x.nom||x.type||'agent',type:x.type||'',taches:x.taches||[],job:(x.taches||[]).join(' · ')||x.type||'',
+    st:x.st==='work'||x.st==='wait'?x.st:'done',startMs:x.debut||null,endMs:x.fin||null,lastMs:x.fin||x.debut||c.at,torso:'#F7375C'}));}
+function cantinShown(all){const now=Date.now();return all.filter(a=>a.st!=='done'||now-(a.endMs||0)<45*6e4)
+  .sort((a,b)=>((a.st==='done')-(b.st==='done'))||(b.lastMs-a.lastMs)).slice(0,6);}
+function cantinState(){const c=S.cantin;if(!c||!c.at)return 'none';return Date.now()-c.at>5*6e4?'stale':'live';}
 function drawCantin(){
+  const all=cantinAgents(), state=cantinState(), svg=$('studioCantin');
+  $('cantinNote').textContent=state==='none'?"Pas encore relié : le relais de son PC (L-907) n'a encore rien envoyé.":
+    state==='stale'?'Relais arrêté depuis '+hh(S.cantin.at)+' : PC de Cantin éteint ou relais coupé. Dernières données montrées.':
+    'Relais allumé, dernière trace '+ago(S.cantin.at)+'. Clique un perso pour voir sa tâche.';
+  const n={work:0,wait:0,done:0};(all||[]).forEach(a=>n[a.st]++);
+  $('agCaN').textContent=state==='none'?'Pas encore relié : lance le relais de ton PC (L-907).':state==='stale'?'Relais arrêté depuis '+hh(S.cantin.at)+'.':n.work+' au travail, '+n.done+' fini'+(n.done>1?'s':'')+' (3 dernières heures).';
+  $('agCa').innerHTML=(all||[]).slice(0,6).map(a=>`<li><span style="color:${SC[a.st]}">●</span><span><b>${esc(shortName(a.name))}</b> <span style="white-space:nowrap">${esc(a.taches.join(' · '))}</span> <span class="note">${esc(caption(a))}</span></span></li>`).join('')||(all?'<li><span class="note">Aucun agent dans les 3 dernières heures.</span></li>':'');
+  if(all){
+    const shown=cantinShown(all), W=340, RH=290, COLW=170, rows=[];
+    for(let i=0;i<shown.length;i+=2)rows.push(shown.slice(i,i+2));
+    const H=Math.max(190,58+rows.length*RH);svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+    let h=floorDefs('fc',W,H)+`<rect width="${W}" height="40" fill="#161624"/><rect y="40" width="${W}" height="4" fill="#000"/><text x="14" y="26" font-family="${F}" font-weight="900" font-size="14" fill="#fff">BUREAU DE CANTIN · ${shown.length} AGENT${shown.length>1?'S':''}</text>`;
+    if(!rows.length){svg.innerHTML=h+`<text x="${W/2}" y="120" text-anchor="middle" font-family="${F}" font-weight="800" font-size="15" fill="#B6B6C8">Aucun agent en ce moment</text>`;return;}
+    rows.forEach((row,r)=>{const y=58+95+r*RH;row.forEach((a,i)=>{h+=person(a,W/2+(i-(row.length-1)/2)*COLW,y).svg;});});
+    svg.innerHTML=h;return;
+  }
+  svg.setAttribute('viewBox','0 0 300 190');
   $('studioCantin').innerHTML=floorDefs('fc',300,190)+`<g opacity=".75">${person({name:'Ironix',torso:'#F7375C',st:'off'},150,92,false)}</g><text x="150" y="176" text-anchor="middle" font-family="${F}" font-weight="800" font-size="14" fill="#B6B6C8">Ironix · pas encore relié</text>`;
 }
-for(const id of ['studioMini','studioBig']){
+for(const id of ['studioMini','studioBig','studioCantin']){
   const svg=$(id);
   svg.addEventListener('click',e=>{const g=e.target.closest('.agent');if(g)openAgent(g.dataset.id);});
   svg.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const g=e.target.closest('.agent');if(g){e.preventDefault();openAgent(g.dataset.id);}}});
@@ -464,7 +489,10 @@ for(const id of ['studioMini','studioBig']){
 const drawer=$('drawer');let openId=null,openTaskId=null;
 function openAgent(id){openId=id;openTaskId=null;drawer.classList.remove('wide');fillDrawer();drawer.classList.add('open');$('dx').focus();}
 function fillDrawer(){
-  const a=S.agents.find(x=>x.id===openId);if(!a){drawer.classList.remove('open');return;}
+  const a=S.agents.find(x=>x.id===openId)||(cantinAgents()||[]).find(x=>x.id===openId);if(!a){drawer.classList.remove('open');return;}
+  if(a.kind==='ironix'){$('dbody').innerHTML=`<span class="stchip" style="--c:${SC[a.st]}">● ${a.st==='wait'?'attend une autorisation':SL[a.st]}</span><h2>${esc(a.name)}</h2>
+   <dl class="kv"><dt>Genre</dt><dd>Sous-agent d'Ironix (PC de Cantin)</dd><dt>Type</dt><dd>${esc(a.type||'—')}</dd><dt>Tâche</dt><dd>${esc(a.taches.join(', ')||'—')}</dd>${a.startMs?`<dt>Début</dt><dd>${when(a.startMs)}${a.st==='work'?' ('+dur(a.startMs)+')':''}</dd>`:''}${a.endMs?`<dt>Fin</dt><dd>${when(a.endMs)}</dd>`:''}</dl>
+   <p class="note" style="margin-top:14px">Le relais de Cantin n'envoie que le nom, le statut, la tâche et les heures : ni actions, ni code.</p>`;return;}
   const parent=a.parent&&S.agents.find(x=>x.id===a.parent);
   const kind=a.kind==='sub'?'Sous-agent':a.kind==='codex'?'Astra (Codex)':'Session Claude';
   $('dbody').innerHTML=`<span class="stchip" style="--c:${SC[a.st]}">● ${SL[a.st]}</span><h2>${esc(a.name)}</h2>
@@ -487,7 +515,7 @@ function renderAgents(){
   $('feedC').innerHTML=S.news.slice(0,6).map(([t,w,x])=>`<li><time>${when(t)}</time><span><b>${esc(w)}</b> ${esc(x)}</span></li>`).join('')||'<li><span class="note">Rien de neuf.</span></li>';
   const g=(S.git&&S.git.ironix)||[];
   const gl=g.slice(0,6).map(([t,x])=>`<li><time title="${esc(new Date(t).toLocaleString('fr-FR'))}">${when(t)}</time><span>${esc(x)}</span></li>`).join('')||'<li><span class="note">Pas encore de commits lus.</span></li>';
-  $('feedCantin').innerHTML=gl;$('feedCa2').innerHTML=gl;
+  $('feedCantin').innerHTML=gl;$('feedCa2').innerHTML=gl;drawCantin();
   if(drawer.classList.contains('open')&&openId)fillDrawer();
 }
 const leg=['work','wait','done','err'].map(s=>`<span><svg viewBox="-13 -13 26 26">${bubble(s).replace(/class="[^"]*"/,'')}</svg>${SL[s]}</span>`).join('');
@@ -795,7 +823,7 @@ $('tchips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b
 $('tq').addEventListener('input',()=>{tshown=30;renderTests();});
 
 function renderAll(){renderAgents();renderMaj();renderNumbers();drawBoard();renderVault();renderJeu();renderStats();renderTests();renderLive();if(openTaskId&&drawer.classList.contains('open')&&document.activeElement?.id!=='tNote')fillTask();}
-setInterval(()=>{renderLive();renderMaj();},15000);
+setInterval(()=>{drawCantin();renderLive();renderMaj();},15000);
 
 /* ---------- profil, navigation ---------- */
 const screens=['accueil','clement','cantin','studio','taches','tests','vault','analytics','miniatures'];
@@ -824,9 +852,10 @@ function docsOf(d){
   if(d.testsFull){const c=Array.from({length:NTEST},()=>[]);d.testsFull.forEach(t=>c[hsh(t[0])%NTEST].push(t));c.forEach((x,i)=>o['tests'+i]={t:x});}
   return o;
 }
-const DOCKEYS=['agents','taches','interrupteurs','vault','jeu','stats','pouls',...Array.from({length:NDET},(_,i)=>'details'+i),...Array.from({length:NTEST},(_,i)=>'tests'+i)];
+const DOCKEYS=['agents','agents_cantin','taches','interrupteurs','vault','jeu','stats','pouls',...Array.from({length:NDET},(_,i)=>'details'+i),...Array.from({length:NTEST},(_,i)=>'tests'+i)];
 function applyDoc(k,v){if(!v)return;
   if(k==='agents'){S.agents=v.agents||[];S.news=v.news||[];S.git=v.git||{ironix:[]};S.at=Math.max(S.at,v.at||0);}
+  else if(k==='agents_cantin'){S.cantin=v;}
   else if(k==='pouls'){S.pouls=v.at||0;}else if(k==='stats'){S.stats=v;}
   else if(/^details\d$/.test(k)){S.detParts[+k.slice(7)]=v.d||{};S.details=Object.assign({},...S.detParts.filter(Boolean));}
   else if(/^tests\d$/.test(k)){S.testParts[+k.slice(5)]=v.t||[];S.tests=[].concat(...S.testParts.filter(Boolean));}
@@ -845,7 +874,7 @@ function listen(){
   if(listening)return;listening=true;
   const timer=setTimeout(()=>{if(mode==='none'){mode='db';renderLive();}},10000);
   for(const k of DOCKEYS){
-    db.doc('etat/'+k).onSnapshot(snap=>{clearTimeout(timer);if(mode==='local')return;if(snap.exists){applyDoc(k,snap.data());}if(mode==='none')mode='db';renderAll();},e=>{clearTimeout(timer);if(denied(e))return;if(mode==='none'){mode='db';renderLive();}});
+    db.doc('etat/'+k).onSnapshot(snap=>{clearTimeout(timer);if(mode==='local'&&k!=='agents_cantin')return;if(snap.exists){applyDoc(k,snap.data());}if(mode==='none')mode='db';renderAll();},e=>{clearTimeout(timer);if(denied(e))return;if(mode==='none'){mode='db';renderLive();}});
   }
   db.collection('retours').onSnapshot(qs=>{const o={};qs.docs.forEach(x=>{o[x.id]=x.data();});S.retours=o;renderTests();if(openTaskId&&drawer.classList.contains('open')&&document.activeElement?.id!=='tNote')fillTask();},()=>{});
 }
