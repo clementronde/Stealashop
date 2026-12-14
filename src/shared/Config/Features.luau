@@ -3450,6 +3450,14 @@ local Features = {
 	ChanceHeadingTitles = false,
 	-- L-583 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ChanceHeadingTitlesDev = true,
+	-- Clément (14/12 : « Laisser objet infiniment au sol quand attraper par guard ») : l'objet NPCItem qui tombe quand un
+	-- vigile (de jour, de nuit, policier) attrape son porteur reste au sol sans limite de temps, jusqu'à ce que quelqu'un le
+	-- ramasse (mêmes règles de ramassage) ou que le serveur s'arrête (CarryService.Fail, CarryService._DropForever, lu à chaque
+	-- capture). Les cas sans chute (dans son magasin, 3e capture) et la batte ne changent pas. Éteint en PROD (C2) ; false =
+	-- Bat.DroppedLifetime s au sol, puis retour au rayon, comme avant.
+	GuardDropForever = false,
+	-- Clément (14/12) : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GuardDropForeverDev = true,
 }
 
 export type Features = typeof(Features)
