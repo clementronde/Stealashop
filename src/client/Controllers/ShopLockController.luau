@@ -17,6 +17,12 @@
 --
 -- Verrou éteint (Cantin 11/12, Features.ShopLock = false, SkillTree.LockOn ; V1 candidate) : aucune invite ni étiquette,
 -- nulle part ; relu à chaque tour (une surcharge sans republier les fait disparaître ou revenir).
+--
+-- Bouton au sol (Clément 14/12, Features.ShopLockFloorButton / …Dev, relu à chaque tour ; le contact est traité par le
+-- serveur, SkillTreeService) : pour chaque parcelle PlayerPlot qui a une pièce LockButton avec Timer (BillboardGui ou
+-- SurfaceGui) et son TextLabel Label, ce client y écrit « Locked 23s » pendant le verrou (LockedUntil de la parcelle) et
+-- « Ready in 1:42 » pendant la recharge de son propriétaire (LockReadyAt), vu de tous, puis remet le texte de Clément.
+-- Aucun visuel créé. Éteint (ou verrou éteint) : texte de Clément remis, plus rien d'écrit ni cherché.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -28,6 +34,7 @@ local Config = Shared:WaitForChild("Config")
 local Features = require(Config:WaitForChild("Features"))
 local ProductIds = require(Config:WaitForChild("ProductIds"))
 local SkillTree = require(Config:WaitForChild("SkillTree"))
+local LiveFeatures = require(Shared:WaitForChild("LiveFeatures")) -- Features.ShopLockFloorButton
 
 local PLOT_TAG = "PlayerPlot"
 local OWNER_ATTRIBUTE = "OwnerUserId"
@@ -42,6 +49,11 @@ local LABEL_MAX_DISTANCE = 40
 local WINDOW_DISTANCE = 10 -- V0
 local BUTTON_DISTANCE = 12 -- le bouton est petit (0,5 stud) : un peu plus large
 local REFRESH = 0.25 -- s entre deux mises à jour du texte (V0)
+-- Bouton au sol (Features.ShopLockFloorButton) : noms du contrat (Contract/Models, PlayerPlot).
+local FLOOR_BUTTON_NAME = "LockButton"
+local TIMER_NAME = "Timer"
+local TIMER_LABEL_NAME = "Label"
+local TIMER_RESCAN = 3 -- V0 : s entre deux recherches du bouton d'une parcelle qui n'en a pas
 -- Textes de l'invite, en anglais (L-036), V0 à valider par Clément.
 local TEXT = {
 	Object = "Shop Lock",
@@ -219,6 +231,67 @@ local function refresh()
 	end
 end
 
+-- Bouton au sol : texte du Timer de chaque parcelle (voir l'en-tête). `original` = texte posé par Clément.
+type Timer = { label: TextLabel?, original: string, scannedAt: number }
+local timers: { [Model]: Timer } = setmetatable({}, { __mode = "k" }) :: any
+
+local function timerLabelOf(plot: Model): TextLabel?
+	local button = plot:FindFirstChild(FLOOR_BUTTON_NAME, true)
+	local gui = if button and button:IsA("BasePart") then button:FindFirstChild(TIMER_NAME) else nil
+	local text = if gui and gui:IsA("LayerCollector") then gui:FindFirstChild(TIMER_LABEL_NAME, true) else nil
+	return if text and text:IsA("TextLabel") then text else nil
+end
+
+-- Temps du verrou de la parcelle, ou de la recharge de son propriétaire ; nil sinon.
+local function floorTimerText(plot: Model): string?
+	local now = Workspace:GetServerTimeNow()
+	local lockedUntil = plot:GetAttribute(Lock.UntilAttribute)
+	if type(lockedUntil) == "number" and lockedUntil > now then
+		return string.format(TEXT.Locked, math.ceil(lockedUntil - now))
+	end
+	local ownerId = plot:GetAttribute(OWNER_ATTRIBUTE)
+	local owner = if type(ownerId) == "number" then Players:GetPlayerByUserId(ownerId) else nil
+	local readyAt = if owner then owner:GetAttribute(Lock.ReadyAttribute) else nil
+	if type(readyAt) == "number" and readyAt > now then
+		local left = math.ceil(readyAt - now)
+		return string.format(TEXT.Cooldown, left // 60, left % 60)
+	end
+	return nil
+end
+
+local function refreshTimers()
+	local on = SkillTree.LockOn() and LiveFeatures.On("ShopLockFloorButton")
+	local clock = os.clock()
+	for _, plot in CollectionService:GetTagged(PLOT_TAG) do
+		if not plot:IsA("Model") then
+			continue
+		end
+		local entry = timers[plot]
+		if entry == nil then
+			entry = { label = nil, original = "", scannedAt = -math.huge }
+			timers[plot] = entry
+		end
+		local label = entry.label
+		if label == nil or label.Parent == nil then
+			entry.label = nil
+			if not on or clock - entry.scannedAt < TIMER_RESCAN then
+				continue
+			end
+			entry.scannedAt = clock
+			label = timerLabelOf(plot)
+			if label == nil then
+				continue
+			end
+			entry.label = label
+			entry.original = label.Text
+		end
+		local wanted = (if on then floorTimerText(plot) else nil) or entry.original
+		if (label :: TextLabel).Text ~= wanted then
+			(label :: TextLabel).Text = wanted
+		end
+	end
+end
+
 function ShopLockController.Start()
 	net = require(Shared:WaitForChild("Net"):WaitForChild("Net")) :: any
 	while true do
@@ -227,6 +300,10 @@ function ShopLockController.Start()
 		end)
 		if not ok then
 			warn(`[ShopLockController] {err}`)
+		end
+		local okTimers, errTimers = pcall(refreshTimers)
+		if not okTimers then
+			warn(`[ShopLockController] bouton au sol : {errTimers}`)
 		end
 		task.wait(REFRESH)
 	end

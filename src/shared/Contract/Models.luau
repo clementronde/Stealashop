@@ -229,6 +229,24 @@ local Plot: ModelSpec = {
 				{ Name = "LabelPoint", Class = "Attachment", Optional = true, Note = "facultatif : sans lui, le grand socle est ignoré, L-165" },
 			},
 		},
+		-- Clément (14/12, Features.ShopLockFloorButton) : bouton au sol du verrou. Le propriétaire qui le touche verrouille sa
+		-- boutique (SkillTreeService, comme l'invite « Lock »). Timer (BillboardGui ou SurfaceGui) et son TextLabel Label :
+		-- le code y écrit le temps du verrou ou de la recharge, puis remet le texte posé par Clément (ShopLockController).
+		{
+			Name = "LockButton",
+			Class = "BasePart",
+			Optional = true,
+			Note = "facultatif : bouton au sol du verrou ; sans lui, l'invite « Lock » seule",
+			Inside = {
+				{
+					Name = "Timer",
+					Class = "LayerCollector",
+					Optional = true,
+					Note = "facultatif : BillboardGui ou SurfaceGui du temps restant",
+					Inside = { { Name = "Label", Class = "TextLabel", Optional = true, Note = "texte du temps restant" } },
+				},
+			},
+		},
 	},
 }
 
