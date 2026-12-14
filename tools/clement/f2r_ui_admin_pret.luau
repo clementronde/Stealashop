@@ -3,7 +3,7 @@
 -- Source Figma : fichier fXjkvf39sRhlsL94YicwDH, nœud 1076:4646 « UI_Admin » (844 x 390). Noms des instances = noms des calques Figma.
 -- Construit UI_Admin_F2R (ScreenGui de TEST, Enabled = false, dans StarterGui) ; ne touche à AUCUN autre écran (UI_Rewards compris).
 -- À lancer par l'exécutant Studio, en Edit, dans le LAB (ou le DEV), jamais le TEST. DRY_RUN = true : rien n'est écrit.
--- Rejouable : sauvegarde l'ancien UI_Admin_F2R dans ServerStorage/MapBackups/2026-12-14_UI_F2R_Daily, le détruit, le recrée. Aucun script laissé dans l'UI.
+-- Rejouable : sauvegarde l'ancien UI_Admin_F2R dans ServerStorage/MapBackups/2026-12-14_UI_F2R_Admin, le détruit, le recrée. Aucun script laissé dans l'UI.
 --
 -- Les nœuds F2R_* sont fabriqués par l'outil (ombres portées, remplissages en plus, liserés d'ombre intérieure) : le code du jeu ne les lit pas.
 -- Chaque instance porte l'attribut F2R = id du calque Figma (pour comparer capture et maquette).
@@ -31,7 +31,7 @@ local DRY_RUN = true
 local SCREEN = "UI_Admin_F2R"
 local DEV_PLACE_ID = 131580149465482
 local LAB_PLACE_ID = 97573431489081
-local BACKUP_FOLDER = "2026-12-14_UI_F2R_Daily"
+local BACKUP_FOLDER = "2026-12-14_UI_F2R_Admin"
 
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
