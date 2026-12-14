@@ -43,6 +43,8 @@ Le code, les modèles et l'UI sont toujours dans le jeu : rien n'est à refaire.
 
 ## 3. Idées et demandes en attente (pas encore codées)
 
+- **Difficulté des vigiles selon la zone** (Cantin, 14/12 : « réduire la difficulté des vigiles en fonction des zones […] zone 1, 2 […] je vais mieux te dire par la suite […] on reprendra ça quand j'aurai les crédits ») : simple note, rien de décidé ni de codé ; les détails viendront de Cantin.
+
 - **Quick Grab et « vitre d'un coup »** (Clément 14/12, L-905 ; Cantin 14/12 : « pour le quick grab et vitre d'un coup, ça sera pour une prochaine mise à jour, tu la mets en réserve ») : deux achats Robux. Quick Grab = prendre un objet sans rester appuyé (amélioration Attack, seulement en Robux d'après L-905) ; vitre d'un coup = casser la vitrine d'un magasin d'un seul coup. À trancher à la reprise : achat permanent ou pour N coups, prix. Rien de codé.
 - **Personnalisation du socle « best item » dehors** (Cantin 14/12, pour une prochaine mise à jour ; L-906 point 2) : rien de codé ; les likes de la boutique à côté du socle sont codés (`ShopLikes`, DEV).
 
