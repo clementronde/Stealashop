@@ -3542,6 +3542,26 @@ local Features = {
 	NpcWindowRegen = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	NpcWindowRegenDev = true,
+	-- L-905 (Clément a joué le tuto du DEV le 14/12 : « nette amélioration, presque fini » ; Cantin : « fais juste le tuto ») :
+	-- tuto v5, par-dessus le tuto v4 (TutorialV4 allumé aussi ; Config/Tutorial.V5). (1) après la casse, plus de « GO INSIDE » :
+	-- la cible va droit au colis (GO TO THE BOX) ; (2) objet sur la tête : « RUN TO YOUR SHOP! », flèche vers sa boutique (la
+	-- sortie du magasin d'abord) ; (3) GO TO YOUR SHOP : le rectangle prend toute la boutique, voile plus sombre autour ; (4) le
+	-- rectangle d'un élément d'écran posé d'après le décalage réel des deux écrans (barre de Roblox, ScreenInsets) ; (5) DISPLAY
+	-- YOUR ITEM : le rectangle reste près du présentoir ; (6) BUY : flèche Pointer vers le bouton d'achat ; BREAK WINDOWS FASTER :
+	-- la case de l'arme achetée ; (7) après l'achat, un second vol guidé (STEAL ANOTHER ITEM, colis, objet, retour), son colis
+	-- boosté par TutorialSecondBoxLuck ; (8) fin : « TUTORIAL COMPLETE! » et un objet offert, sous antivol V5.Gift.LockSeconds s
+	-- (une fois par profil). TutorialService, TutorialController, TutorialV4Controller, Shared/TutorialV4 ; lu à chaque contrôle
+	-- et à chaque image. Éteint en PROD (décision C2 : première minute du joueur, argent) ; false = le tuto v4 d'aujourd'hui,
+	-- exactement.
+	TutorialV5 = false,
+	-- L-905 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TutorialV5Dev = true,
+	-- L-905 point 9 (Clément 14/12, même demande que L-816) : quand un objet arrive sur un présentoir, le gros « +$X/s » qui
+	-- vole vers le compteur Cash (GainController, vague 63, a206) n'est plus créé. Les particules de la pose et tout le reste
+	-- ne changent pas. Lu à chaque pose. Hors du tuto aussi. Éteint en PROD (décision C2) ; false = le vol comme avant.
+	PlaceIncomeFlyOff = false,
+	-- L-905 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	PlaceIncomeFlyOffDev = true,
 }
 
 export type Features = typeof(Features)

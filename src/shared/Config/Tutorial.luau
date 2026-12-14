@@ -749,6 +749,51 @@ local Tutorial = {
 		} :: { [string]: { [string]: string } },
 	},
 
+	-- Tuto v5 (L-905 ; Clément a joué le tuto du DEV le 14/12 : « nette amélioration, presque fini » ; Features.TutorialV5,
+	-- TutorialV5Dev dans le jeu DEV, avec le tuto v4 allumé). Mêmes étapes et mêmes événements que le v4 ; voir l'en-tête de
+	-- TutorialService (« Tuto v5 ») et de TutorialV4Controller. V0 proposés, sauf les textes de Clément (« Tutorial complete! »).
+	V5 = {
+		Texts = {
+			RunToShop = "RUN TO YOUR SHOP!", -- (2) objet sur la tête : où courir (la flèche vise la sortie, puis sa boutique)
+			Complete = "TUTORIAL COMPLETE!", -- (8) Clément : « Tutorial complete! »
+		} :: { [string]: string },
+		Subs = {
+			Gift = "GIFT: {name} · UNLOCKS IN {minutes} MIN", -- (8) l'objet offert, sous la consigne de fin
+		} :: { [string]: string },
+		-- (3) et (5) : règles du rectangle sur la cible du monde, par consigne (clé de V4.Texts), avant V4.World et V2.World.
+		-- Whole : la boîte du Model entier (hauteur plafonnée à WholeHeight studs), jamais cachée parce qu'elle remplit l'écran ;
+		-- un coin derrière la caméra : l'écran entier moins WholeMargin de chaque bord.
+		World = {
+			GoToShop = { Tag = "PlayerPlot", KeepNear = true, Whole = true },
+			DisplayItem = { Point = true, KeepNear = true },
+			GoToBox = { Tag = "ShelfBox", KeepNear = true },
+			OpenBox = { Tag = "ShelfBox", KeepNear = true },
+		} :: { [string]: { Tag: string?, Name: string?, Point: boolean?, KeepNear: boolean?, Whole: boolean? } },
+		WholeHeight = 14, -- TUT-002 v6, règle 1 : studs
+		WholeMargin = 0.04, -- TUT-002 v6 : part de l'écran
+		-- (3) TUT-002 v6 : transparence du voile de Focus (UIStroke Veil de Clément) pendant GO TO YOUR SHOP, au lieu de la sienne
+		-- (0,22) : le reste de l'écran plus sombre, la boutique claire dans le rectangle. Sa valeur revient ensuite.
+		ShopVeil = 0.12,
+		-- (6) flèche Focus.Pointer vers le bouton d'achat (TUT-002 v6, règle 5) : PointerGap px entre la pointe et le bouton,
+		-- rebond de PointerBob px en PointerPeriod s.
+		PointerGap = 6,
+		PointerBob = 6,
+		PointerPeriod = 0.5,
+		-- (7) second vol guidé après l'achat de l'arme : au plus SecondStealTimeout s (V0 : la fenêtre d'autonomie de la section
+		-- 15, V4.AutonomyWindow), puis la fin quand même (la protection du tuto ne dure pas pour un joueur qui fait autre chose).
+		SecondStealTimeout = 300,
+		-- (8) message de fin : CompleteTime s, puis tout est caché.
+		CompleteTime = 6,
+		-- (8) objet offert à la fin (une fois par profil, Tutorial.Gifts.EndGift), dans l'inventaire sous antivol, déverrouillé
+		-- LockSeconds s après le don (l'antivol de la pose au sol ne le raccourcit pas). V0 (calcul : rapport de L-905) : la
+		-- Capybara orange, Peu commun de la zone 2 hors tirage (catalogue v3, 250 $/s sans poids), seule de son ItemId à
+		-- exister ; absente du catalogue actif : pas de don.
+		Gift = {
+			ItemId = "Z2_CapybaraOrange",
+			LockSeconds = 1200,
+		},
+	},
+
 	-- Cantin (10/12 au soir : « refais le tuto comme s'il n'existait plus ») : Features.BotShop = false, plus de boutique du
 	-- bot. Les étapes du vol sur le bot (BotSteps : 11, 12, 13 et 14) ne se jouent jamais : le tuto finit au même moment
 	-- qu'aujourd'hui sans bot sur le serveur (après l'aura, ou l'outil quand les auras sont retirées ; TutorialService), sans

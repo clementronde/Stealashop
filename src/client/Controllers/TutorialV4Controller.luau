@@ -68,6 +68,10 @@
 -- (sauf si la main la montre, ou à V4.ArrowArrive studs) ; jamais de flèche au sol ni en l'air (TutorialController). Le voile
 -- et le rectangle sobre sur la cible : Focus de TutorialController. Allumé : coins, Steps, carte de L-883.
 --
+-- L-905 (tuto v5, Features.TutorialV5 ; Config/Tutorial.V5) : ctx.v5 (RUN TO YOUR SHOP!, second vol guidé, TUTORIAL COMPLETE! et
+-- le nom de l'objet offert) ; la case de l'arme achetée pour BREAK WINDOWS FASTER (pas les poings) ; parmi plusieurs cases du
+-- même nom, celle qui est montrée ; la consigne passée à TutorialController.SetGuideKey (règle du rectangle, V5.World).
+--
 -- API (client) :
 --   TutorialV4Controller.GetState() -> { On, Key, Text, Sub, Gesture, Demo, Gui, Corners, Input, Edge, Goal, Fallback, Aid,
 --       Revalidate, Shelter, NextSpot, LockOpen, Quiet, Perimeter, LockFull, ObjectiveText, DemoShown, TargetArrow }
@@ -384,26 +388,54 @@ local function promptKey(prompt: ProximityPrompt, input: string): string?
 	return nil
 end
 
--- Barre du bas : (rang de la case de l'objet du tuto, son élément), (rang des poings, son élément), le sac, et l'ItemId de
--- la case de l'objet.
-local function hotbarTargets(antiTheft: boolean): (number?, GuiObject?, number?, GuiObject?, GuiObject?, string?)
+-- Barre du bas : (rang de la case de l'objet du tuto, son élément), (rang des poings, son élément), le sac, l'ItemId de
+-- la case de l'objet, et (L-905, tuto v5) l'élément de la case de l'arme du tuto (sinon de la dernière arme).
+local function hotbarTargets(antiTheft: boolean, v5: boolean?): (number?, GuiObject?, number?, GuiObject?, GuiObject?, string?, GuiObject?)
 	local hotbar = stateOf("HotbarController")
 	local gui = playerGui()
 	local screen = if gui then gui:FindFirstChild(HOTBAR_SCREEN) else nil
+	-- L-905 (4, tuto v5) : parmi les éléments de ce nom (mises en page PC et téléphone), celui qui est vraiment montré.
+	local function shown(object: Instance): boolean
+		local current: Instance? = object
+		while current ~= nil and not current:IsA("LayerCollector") do
+			if current:IsA("GuiObject") and not (current :: GuiObject).Visible then
+				return false
+			end
+			current = current.Parent
+		end
+		return true
+	end
 	local function element(key: string?): GuiObject?
 		local found = if screen and key then screen:FindFirstChild("Slot_" .. key, true) else nil
+		if v5 and screen and key and found and not shown(found) then
+			for _, other in screen:GetDescendants() do
+				if other.Name == "Slot_" .. key and other:IsA("GuiObject") and shown(other) then
+					return other :: GuiObject
+				end
+			end
+		end
 		return if found and found:IsA("GuiObject") then found :: GuiObject else nil
 	end
 	local bag = if screen then screen:FindFirstChild(BAG_BUTTON, true) else nil
 	local bagObject = if bag and bag:IsA("GuiObject") then bag :: GuiObject else nil
 	if type(hotbar) ~= "table" or hotbar.Enabled ~= true or type(hotbar.Slots) ~= "table" then
-		return nil, nil, nil, nil, bagObject, nil
+		return nil, nil, nil, nil, bagObject, nil, nil
 	end
 	local count = if type(hotbar.Count) == "number" then hotbar.Count else 0
 	local itemRank, itemKey, toolRank, toolKey, itemId = nil, nil, nil, nil, nil
+	-- L-905 (6, tuto v5) : BREAK WINDOWS FASTER encadre l'arme achetée du tuto (Tutorial.V3.ToolToBuy, sinon ToolToBuy), à
+	-- défaut la dernière arme de la barre ; jamais les poings de la case 1.
+	local wanted = if Tutorial.V3On() then Tutorial.V3.ToolToBuy else Tutorial.ToolToBuy
+	local boughtKey, lastToolKey = nil, nil
 	for index, slot in hotbar.Slots do
 		if index > count or type(slot) ~= "table" then
 			break
+		end
+		if slot.Kind == "Tool" then
+			lastToolKey = slot.Key
+			if slot.Id == wanted then
+				boughtKey = slot.Key
+			end
 		end
 		if itemRank == nil and slot.Kind == "Item" and (slot.AntiTheft == true) == antiTheft then
 			itemRank, itemKey = index, slot.Key
@@ -412,7 +444,8 @@ local function hotbarTargets(antiTheft: boolean): (number?, GuiObject?, number?,
 			toolRank, toolKey = index, slot.Key
 		end
 	end
-	return itemRank, element(itemKey), toolRank, element(toolKey), bagObject, itemId
+	local bought = if v5 then element(boughtKey or lastToolKey) else nil
+	return itemRank, element(itemKey), toolRank, element(toolKey), bagObject, itemId, bought
 end
 
 -- Argent prêt sur la plaque visée (attributs PadCash, PadRate, PadAt de DisplayService), nil sans plaque lue.
@@ -2017,6 +2050,9 @@ local function hideAll()
 	if tutorial and type(tutorial.SetGuiTarget) == "function" then
 		pcall(tutorial.SetGuiTarget, nil)
 	end
+	if tutorial and type(tutorial.SetGuideKey) == "function" then
+		pcall(tutorial.SetGuideKey, nil) -- L-905
+	end
 	lastGuide = nil
 	edgeShown = false
 	fallbackShown = false
@@ -2160,13 +2196,21 @@ local function refresh()
 	-- L-893 : marques en plus de la flèche de bord (Features.TutorialV4Marks) ; éteint : ni coins, ni Steps.
 	local marks = TutorialV4.On(Features, isDev, "TutorialV4Marks")
 	ctx.marks = marks
+	-- L-905 (tuto v5) : interrupteur, et l'objet offert à la fin (nom, minutes de son antivol) pour TUTORIAL COMPLETE!.
+	local v5 = TutorialV4.On(Features, isDev, "TutorialV5")
+	ctx.v5 = v5
+	if v5 and hint == "TutorialComplete" then
+		local giftDef = Items.ById[Tutorial.V5.Gift.ItemId]
+		ctx.giftName = if giftDef then giftDef.DisplayName else nil
+		ctx.giftMinutes = math.floor(Tutorial.V5.Gift.LockSeconds / 60 + 0.5)
+	end
 	local inventory = stateOf("InventoryController")
 	if inventory then
 		ctx.inventoryOpen = inventory.Open == true
 		ctx.placing = inventory.Placing ~= nil
 		ctx.aimValid = if inventory.Placing ~= nil and type(inventory.AimValid) == "boolean" then inventory.AimValid else nil
 	end
-	local itemRank, itemSlot, toolRank, toolSlot, bag, slotItemId = hotbarTargets(hint == "PlaceFloorItem")
+	local itemRank, itemSlot, toolRank, toolSlot, bag, slotItemId, boughtSlot = hotbarTargets(hint == "PlaceFloorItem", v5)
 	-- Manette : la case suivante de la barre (R1, Features.Gamepad) ; sinon le chiffre de la case.
 	if input == "Gamepad" then
 		ctx.slotKey = if itemRank then nextKey else nil
@@ -2325,7 +2369,9 @@ local function refresh()
 
 	-- Élément d'écran visé (Focus de TutorialController) : poings, objet de la barre, sac.
 	local guiTarget: GuiObject? = nil
-	if result.Gui == "Tool" then
+	if result.Gui == "Tool" and v5 and hint == "BreakFaster" then
+		guiTarget = boughtSlot or toolSlot -- L-905 (6) : la case de l'arme achetée, pas les poings
+	elseif result.Gui == "Tool" then
 		guiTarget = toolSlot
 	elseif result.Gui == "Item" then
 		guiTarget = itemSlot
@@ -2335,6 +2381,10 @@ local function refresh()
 	local controller = sibling("TutorialController")
 	if controller and type(controller.SetGuiTarget) == "function" then
 		pcall(controller.SetGuiTarget, guiTarget)
+	end
+	-- L-905 (3 et 5, tuto v5) : la consigne en cours, pour la règle du rectangle sur la cible du monde (Tutorial.V5.World).
+	if controller and type(controller.SetGuideKey) == "function" then
+		pcall(controller.SetGuideKey, if v5 and not hidden then result.Key else nil)
 	end
 
 	-- Démonstration du geste (L-883 (1)) : le bout du doigt sur l'élément d'écran visé, sinon sur la cible du monde à l'écran

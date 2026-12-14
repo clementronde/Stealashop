@@ -222,6 +222,16 @@
 --     Player, lus par le client (deux erreurs identiques : le geste est démontré), retirés à la fin ;
 --   - Features.TutorialSpawnSafe : PlotService.GetSpawnOverride remplacé (étapes 1 à 3, rien de sécurisé ni d'exposé : côté sûr
 --     de l'arche de la zone 1, tourné vers la vitrine visée, poings en main par ToolService.HoldTool).
+-- Tuto v5 (L-905, Clément 14/12 ; Features.TutorialV5, TutorialV5Dev dans le jeu DEV, avec le v4, relu à chaque contrôle ;
+-- Config/Tutorial.V5). Éteint : le v4 ci-dessus, exactement. Allumé :
+--   - étape 3 : plus de SneakIn (« GO INSIDE ») : la cible va droit au colis (stableBox, sinon la brèche), sans indice ;
+--   - étape 4, objet sur la tête : dans le magasin, la sortie ; dehors, sa boutique (plus la ligne SAFE d'abord) ;
+--   - fin par le jeu : Done = true et Gifts.EndGiftPending tout de suite, BreakFaster (V4.OutroFirst s), puis un second vol
+--     guidé (secondGuidance : StealAnother vers une vitrine, SecondBox vers le colis d'un magasin ouvert, WaitReveal, GrabItem,
+--     CarryHome vers sa boutique ; nuit d'abord) ; son colis a la chance de TutorialSecondBoxLuck (le 2e colis du profil) ;
+--     fini quand l'objet est rangé à la ligne SAFE (SecondSteal), ou au bout de V5.SecondStealTimeout s ; puis
+--     TutorialComplete V5.CompleteTime s et l'objet offert (giveEndGift : V5.Gift, une fois par profil, sous antivol jusqu'à
+--     LockSeconds s après le don) ; parti avant : le cadeau à la reprise (start). Le step envoyé reste celui de la fin (10).
 -- Mesures (agent B, server/Services/TutorialTelemetry, chargé s'il est là : sinon rien) : Action ControlTaken, HitTried,
 -- HitAccepted (variante = la vitre), OwnBreak, AssistedEntry, SafeReached, Placed, Displayed, TreadmillEnter, TreadmillLeave,
 -- Collected, Bought, SecondSteal, ShopOpened (tranche 2 : remote TutorialShopOpened du client, tuto v4 seulement, étape 7,
@@ -387,6 +397,12 @@ type Session = {
 	-- Journal des jalons (un signal par jalon, section 03 du document V2) et coups résumés par motif (tentés, acceptés, refus).
 	milestones: { [string]: boolean },
 	hits: { [string]: number },
+	-- L-905 (tuto v5) : second vol guidé après la fin par le jeu (en cours, os.clock() de sa limite, objet rapporté), puis
+	-- « TUTORIAL COMPLETE! » jusqu'à cet os.clock() (0 : pas encore).
+	second: boolean,
+	secondUntil: number,
+	secondDone: boolean,
+	completeUntil: number,
 }
 
 local IS_STUDIO = RunService:IsStudio()
@@ -417,6 +433,10 @@ local function v4(): boolean
 end
 local function batLater(): boolean
 	return v4() and auditOn("TutorialBatLater")
+end
+-- L-905 (tuto v5, voir l'en-tête) : par-dessus le tuto v4, relu à chaque appel.
+local function v5(): boolean
+	return v4() and auditOn("TutorialV5")
 end
 local function trainDuration(): number
 	return if auditOn("TutorialTrain5") then Tutorial.V4.TrainDuration else Tutorial.TrainDuration
@@ -1026,6 +1046,9 @@ end
 -- Vague 61 (a199) : dons du tuto (voir l'en-tête, « Tuto court »).
 local GIFT_TOOL = "Tool"
 local GIFT_AURA = "Aura"
+-- L-905 (8, tuto v5) : objet offert à la fin (Tutorial.V5.Gift), attendu (fin par le jeu, second vol en cours) puis donné.
+local GIFT_END_PENDING = "EndGiftPending"
+local GIFT_END = "EndGift"
 
 local function gifted(data: Data, id: string): boolean
 	local gifts = data.Tutorial.Gifts
@@ -1614,6 +1637,10 @@ local function carryTarget(session: Session, position: Vector3?): Vector3?
 		if store and cframe and size and insideBox(cframe, size, position) then
 			return breachPoint(store, -1)
 		end
+		-- L-905 (2, tuto v5) : « RUN TO YOUR SHOP! » : hors du magasin, la flèche vise sa boutique (plus la ligne SAFE d'abord).
+		if v5() then
+			return shopTarget(player)
+		end
 		local spot = tutorialSpot(storeOf(session))
 		if spot then
 			return spot
@@ -1647,7 +1674,10 @@ local function finish(session: Session, data: Data?, why: string)
 		player:SetAttribute(BAT_TIP_ATTRIBUTE, true)
 	end
 	if session.outroUntil > 0 then
-		afterTutorial[player] = os.clock()
+		-- L-905 (tuto v5) : second vol déjà fait dans le tuto : plus de SecondSteal ni de colis boosté à attendre après.
+		if not session.secondDone then
+			afterTutorial[player] = os.clock()
+		end
 		milestone(session, "End", hitSummary(session))
 	end
 	Net.Server.TutorialStep:Fire(player, 0)
@@ -1680,10 +1710,141 @@ local function endByGame(session: Session, data: Data, why: string)
 	if auditOn("TutorialBatOutro") and not batLater() then
 		session.player:SetAttribute(OUTRO_ATTRIBUTE, true)
 	end
+	-- L-905 (7, tuto v5) : BREAK WINDOWS FASTER, puis un second vol guidé (evaluate, secondGuidance), puis la fin et son cadeau.
+	-- Le cadeau attendu est noté tout de suite : un départ pendant le second vol le donne à la reprise (start).
+	if v5() then
+		session.second = true
+		session.secondUntil = os.clock() + Tutorial.V5.SecondStealTimeout
+		local gifts = data.Tutorial.Gifts
+		if type(gifts) ~= "table" then
+			gifts = {}
+			data.Tutorial.Gifts = gifts
+		end
+		local marks = gifts :: { [string]: boolean }
+		marks[GIFT_END_PENDING] = true
+		log(`{session.player.Name} : fin du tuto à l'étape {session.step} ({why}), second vol guidé (tuto v5)`)
+		send(session, session.step, "BreakFaster", nil)
+		pcall(TutorialService.OnStepChanged, session.player, 0, if TutorialService._Skipping then "Skip" else "End") -- L-811
+		return
+	end
 	local outro, outroTarget = outroOf(session)
 	log(`{session.player.Name} : fin du tuto à l'étape {session.step} ({why}), message {outro}`)
 	send(session, session.step, outro, outroTarget)
 	pcall(TutorialService.OnStepChanged, session.player, 0, if TutorialService._Skipping then "Skip" else "End") -- L-811
+end
+
+-- L-905 (8, tuto v5) : l'objet offert à la fin, une seule fois par profil (Gifts.EndGift posé avant l'écriture), dans
+-- l'inventaire sous antivol (AntiTheft, UnlockAt = maintenant + V5.Gift.LockSeconds : l'heure promise, gardée à la pose au
+-- sol par UnboxService ; GetAntiTheftDelay plus bas l'empêche de la raccourcir). Pas de place ou objet absent du catalogue :
+-- rien (le don attendu reste noté, retenté à la reprise). Config/Items chargé au premier don (bancs à modules fixes).
+local function giveEndGift(player: Player, data: Data): boolean
+	if gifted(data, GIFT_END) then
+		return false
+	end
+	local spec = Tutorial.V5.Gift
+	local okItems, items = pcall(require, Shared.Config:FindFirstChild("Items") :: any)
+	local def = if okItems and type(items) == "table" and type(items.ById) == "table" then items.ById[spec.ItemId] else nil
+	if def == nil then
+		log(`{player.Name} : objet offert de fin {spec.ItemId} absent du catalogue actif : pas de don`)
+		return false
+	end
+	local okDisplay, display = pcall(require, script.Parent:FindFirstChild("DisplayService") :: any)
+	if okDisplay and type(display) == "table" and type(display.HasInventoryRoom) == "function" then
+		local okRoom, room = pcall(display.HasInventoryRoom, player)
+		if okRoom and room ~= true then
+			log(`{player.Name} : inventaire plein, objet offert de fin pas donné (retenté à la reprise)`)
+			return false
+		end
+	end
+	local list = data.Items :: { [string]: any }
+	local okGuid, guid = pcall(function(): string
+		return (game:GetService("HttpService") :: any):GenerateGUID(false)
+	end)
+	local uid = if okGuid and type(guid) == "string" then guid else `tuto-end-{player.UserId}-{os.time()}`
+	while list[uid] ~= nil do
+		uid ..= "x"
+	end
+	local gifts = data.Tutorial.Gifts
+	if type(gifts) ~= "table" then
+		gifts = {}
+		data.Tutorial.Gifts = gifts
+	end
+	local marks = gifts :: { [string]: boolean }
+	marks[GIFT_END] = true -- avant l'écriture : jamais deux fois
+	marks[GIFT_END_PENDING] = nil
+	list[uid] = {
+		Id = def.Id,
+		Source = "NPC",
+		At = os.time(),
+		Zone = def.Zone or 1,
+		AntiTheft = true,
+		UnlockAt = serverNow() + spec.LockSeconds,
+	}
+	pcall(UnboxService.Refresh, player)
+	log(`{player.Name} : objet offert de fin {def.Id} ({uid}), déverrouillé dans {spec.LockSeconds} s`)
+	return true
+end
+
+-- L-905 (7, tuto v5) : indice et cible du second vol guidé (après BREAK WINDOWS FASTER) : nuit d'abord ; objet sur la tête : sa
+-- boutique ; magasin ouvert où il peut entrer (ou celui où il est) : son colis qui s'ouvre, l'objet sorti, sinon le colis
+-- (SecondBox, jamais « GO INSIDE ») ; vitrine intacte : STEAL ANOTHER ITEM ; rien d'attaquable : WaitWindow.
+local function secondGuidance(session: Session, position: Vector3?): (string?, Vector3?)
+	local player = session.player
+	if os.clock() - session.outroStart < Tutorial.V4.OutroFirst then
+		return "BreakFaster", nil
+	end
+	local phase = NightCycleService.GetPhase()
+	if phase == "Warning" or phase == "Night" then
+		if position and NightCycleService.IsInCorridor(position) then
+			return "Night", positionOf(plotPart(player, SPAWN_POINT)) or positionOf(PlotService.GetPlot(player))
+		end
+		if phase == "Night" and npcPayload(player) == nil then
+			return "NightClosed", nil
+		end
+	end
+	if npcPayload(player) ~= nil then
+		return "CarryHome", carryTarget(session, position)
+	end
+	local inside = player:GetAttribute("StealthStore")
+	if type(inside) == "string" then
+		local model = StoreHeistService.GetStoreModel(inside)
+		if model and model:GetAttribute(ZONE_ATTRIBUTE) == Tutorial.TutorialZone then
+			session.storeId = inside
+		end
+	end
+	local store = pickStore(session)
+	if store == nil then
+		return "WaitWindow", nil
+	end
+	local id = StoreHeistService.GetStoreId(store)
+	if id and StoreHeistService.IsOpen(id) then
+		local shelfHint, shelfTarget = shelfState(store, player, position)
+		if shelfHint then
+			return shelfHint, shelfTarget
+		end
+		return "SecondBox", stableBox(session, store, position) or breachPoint(store)
+	end
+	return "StealAnother", windowPoint(store)
+end
+
+-- L-905 (7 et 8, tuto v5) : contrôle pendant le second vol, puis « TUTORIAL COMPLETE! » (CompleteTime s) et le cadeau.
+local function evaluateSecond(session: Session, data: Data, position: Vector3?)
+	local player = session.player
+	if session.completeUntil > 0 then
+		if os.clock() >= session.completeUntil then
+			finish(session, nil, session.outroWhy)
+		end
+		return
+	end
+	if session.secondDone or os.clock() >= session.secondUntil then
+		giveEndGift(player, data)
+		session.completeUntil = os.clock() + Tutorial.V5.CompleteTime
+		log(`{player.Name} : tuto complet ({if session.secondDone then "second objet rapporté" else "second vol pas fait à temps"})`)
+		send(session, session.step, "TutorialComplete", nil)
+		return
+	end
+	local hint, target = secondGuidance(session, position)
+	send(session, session.step, hint, target)
 end
 
 local function showShieldMessage(session: Session)
@@ -2002,6 +2163,10 @@ local function v4Guidance(session: Session, data: Data, position: Vector3?): (st
 		local id = session.storeId
 		if hint == "SneakIn" and store and id then
 			if enterable(store, id, player) then
+				-- L-905 (1, tuto v5) : plus de « GO INSIDE » : après la casse, la cible va droit au colis (GO TO THE BOX).
+				if v5() then
+					return nil, stableBox(session, store, position) or breachPoint(store), nil, nil
+				end
 				return hint, breachPoint(store), nil, nil
 			end
 			local other = otherStore(session)
@@ -2092,6 +2257,12 @@ local function evaluate(session: Session)
 		return
 	end
 	if session.outroUntil > 0 then
+		-- L-905 (tuto v5) : second vol guidé, puis « TUTORIAL COMPLETE! » ; interrupteur recoupé en route : la fin d'avant.
+		if session.second and v5() then
+			local root = rootOf(player)
+			evaluateSecond(session, data, if root then root.Position else nil)
+			return
+		end
 		-- Vague 52 : message de fin (ProtectShop) en cours, puis tout est caché.
 		if os.clock() >= session.outroUntil then
 			finish(session, nil, session.outroWhy)
@@ -2230,6 +2401,10 @@ local function newSession(player: Player, step: number): Session
 		toolAt = nil,
 		milestones = {},
 		hits = {},
+		second = false,
+		secondUntil = 0,
+		secondDone = false,
+		completeUntil = 0,
 	}
 end
 
@@ -2248,6 +2423,10 @@ local function start(player: Player)
 	if tutorial.Done then
 		if step >= STEP_ARRIVE then
 			funnels[player] = loggedFunnel(data) -- nouveau joueur qui a fini ou passé le tuto
+		end
+		-- L-905 (8, tuto v5) : parti pendant le second vol guidé (ou inventaire plein à la fin) : le cadeau de fin à la reprise.
+		if v5() and gifted(data, GIFT_END_PENDING) then
+			giveEndGift(player, data)
 		end
 		return
 	end
@@ -2411,6 +2590,20 @@ local function installHooks()
 	UnboxService.GetAntiTheftDelay = function(player: Player, itemId: string): number
 		if itemId == Tutorial.GuaranteedItemId and inTutorialHeist(player) then
 			return Tutorial.AntiTheftDelay
+		end
+		-- L-905 (8) : l'objet offert à la fin garde son heure promise (UnlockAt du don) : la pose au sol prend la plus tôt des
+		-- deux heures (UnboxService), donc l'attente rendue ici couvre au moins le temps qui reste. Profil sans ce don : rien.
+		if itemId == Tutorial.V5.Gift.ItemId then
+			local data = DataService.Get(player)
+			if data and gifted(data, GIFT_END) then
+				local now = serverNow()
+				for _, entry in data.Items do
+					local item = entry :: any
+					if item.Id == itemId and item.AntiTheft == true and item.Spot == nil and type(item.UnlockAt) == "number" and item.UnlockAt > now then
+						return math.max(baseAntiTheft(player, itemId), item.UnlockAt - now)
+					end
+				end
+			end
 		end
 		return baseAntiTheft(player, itemId)
 	end
@@ -2577,6 +2770,16 @@ end
 local function onItemStowed(player: Player, _itemUid: string, _itemId: string)
 	logFunnel(player, FUNNEL_SAFE)
 	local session = sessions[player]
+	-- L-905 (7, tuto v5) : le second objet rapporté pendant le second vol guidé : la fin du tuto (mesure SecondSteal ici).
+	if session and session.second and v5() then
+		if not session.secondDone and session.completeUntil == 0 then
+			session.secondDone = true
+			tAction(player, "SecondSteal")
+			milestone(session, "SecondSteal")
+		end
+		evaluate(session)
+		return
+	end
 	if session then
 		session.storedAt = os.clock()
 		tAction(player, "SafeReached")
@@ -2666,6 +2869,9 @@ local function onSkip(player: Player)
 		return
 	end
 	if session.outroUntil > 0 then
+		if session.second and v5() then
+			giveEndGift(player, data) -- L-905 : second vol passé, le cadeau de fin quand même
+		end
 		finish(session, nil, "message de fin passé") -- vague 60 : Passer pendant ProtectShop cache tout tout de suite
 		return
 	end

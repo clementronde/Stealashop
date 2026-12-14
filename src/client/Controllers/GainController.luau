@@ -298,6 +298,17 @@ function GainController._collectCashFlyOff(): boolean
 	return ok and on == true
 end
 
+-- L-905 point 9 (Clément 14/12 ; Features.PlaceIncomeFlyOff / PlaceIncomeFlyOffDev, lu à chaque pose) : le « +$X/s » qui vole
+-- d'un objet arrivé sur un présentoir (vague 63, incomeFly) n'est plus créé ; les particules de la pose restent. Coupé : comme
+-- avant. Champ du module (fichier à la limite des 200 locales).
+function GainController._placeIncomeFlyOff(): boolean
+	if LiveFeatures == nil then
+		return false
+	end
+	local ok, on = pcall(LiveFeatures.On, "PlaceIncomeFlyOff")
+	return ok and on == true
+end
+
 -- a178 : « ×12 » → « ˣ¹² » (chiffres et × en exposant Unicode ; « . » → « · » ; tout autre caractère gardé).
 local SUPERSCRIPT: { [string]: string } = {
 	["×"] = "ˣ", ["0"] = "⁰", ["1"] = "¹", ["2"] = "²", ["3"] = "³", ["4"] = "⁴",
@@ -1710,7 +1721,7 @@ local function onInventory()
 		end
 	end
 	placed = now
-	if #arrived == 0 or INCOME_FLY == nil or isChased() then
+	if #arrived == 0 or INCOME_FLY == nil or isChased() or GainController._placeIncomeFlyOff() then
 		return
 	end
 	table.sort(arrived, function(a: InventoryState.ItemEntry, b: InventoryState.ItemEntry): boolean
