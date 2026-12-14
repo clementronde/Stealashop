@@ -1,0 +1,5 @@
+# Roundstone Studio : rien de local ni de personnel dans le dépôt
+.firebase/
+__pycache__/
+captures/
+maquette_v1.html

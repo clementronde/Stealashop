@@ -1,0 +1,32 @@
+rules_version = '2';
+// Règles de la base de Roundstone Studio. À coller dans la console Firebase
+// (Firestore Database > Règles) après avoir remplacé les deux adresses.
+// Les vraies adresses ne vont jamais dans le dépôt.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function membre() {
+      return request.auth != null && request.auth.token.email_verified == true
+        && request.auth.token.email in ['ADRESSE_GOOGLE_DE_CLEMENT', 'ADRESSE_GOOGLE_DE_CANTIN'];
+    }
+    function collecteur() {
+      return request.auth != null && request.auth.token.email == 'collecteur@roundstone-studio.firebaseapp.com';
+    }
+    // Données lues sur le PC de Clément : tout le monde (des deux) lit, seul le collecteur écrit.
+    match /etat/{doc} {
+      allow read: if membre() || collecteur();
+      allow write: if collecteur();
+    }
+    // Verdicts et notes envoyés depuis le site ; le collecteur ne fait que les marquer « traités ».
+    match /retours/{id} {
+      allow read: if membre() || collecteur();
+      allow create, update, delete: if membre();
+      allow update: if collecteur()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['traite', 'reponse']);
+    }
+    // Demande « Relire maintenant » des stats.
+    match /commandes/{id} {
+      allow read: if membre() || collecteur();
+      allow write: if membre();
+    }
+  }
+}
