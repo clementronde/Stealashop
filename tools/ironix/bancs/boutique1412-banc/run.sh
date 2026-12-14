@@ -10,6 +10,8 @@
 #   boutique  vrai RobuxShopController (écran v2) sur le faux Roblox d'a39 (comme robuxbulles), cartes v8.6 (TitleMult…) :
 #             textes des cartes Cash, Speed et Server Luck, MAX voilé, pop au passage au palier suivant ; nouvelles cartes.
 # Attentes en littéraux (Ids de banc, prix, textes, secondes).
+# Relecture du 14/12 : partie serveur aussi en passes mixtes (Long Lock : un seul des deux interrupteurs) : mixa =
+# LongLockFactor coupé, mixb = LockOffersL901 coupé, tout le reste allumé : carte « Quick Lock » et antivol × 0,5.
 #   bash run.sh [racine du dépôt]      PARTS="serveur boutique" ; VERBOSE=1 : sortie complète
 set -u
 ME="$(cd "$(dirname "$0")" && pwd)"
@@ -67,6 +69,10 @@ prepare() { # prepare <copie> <valeur>
 		perl -pi -e "s/^(\\t)($name|${name}Dev) = (true|false),/\${1}\${2} = $V,/" "$F"
 		if [ "$(grep -cE "^	($name|${name}Dev) = $V," "$F")" != "2" ]; then echo "  interrupteur $name pas posé"; return 1; fi
 	done
+	if [ -n "${3:-}" ]; then # passe mixte : cet interrupteur (et son …Dev) coupé
+		perl -pi -e "s/^(\t)($3|${3}Dev) = true,/\${1}\${2} = false,/" "$F"
+		[ "$(grep -cE "^	($3|${3}Dev) = false," "$F")" = "2" ] || { echo "  passe mixte : $3 pas coupé"; return 1; }
+	fi
 	for name in RobuxShop VIPPass ShopLock ServerLuck; do
 		perl -pi -e "s/^(\\t)$name = (true|false),/\${1}$name = true,/" "$F"
 	done
@@ -80,10 +86,15 @@ prepare() { # prepare <copie> <valeur>
 FILES="shared server/Services/QuestService.luau server/Services/WheelService.luau server/Services/Prize server/Services/RewardService.luau server/Services/InventoryService.luau server/Services/IndexService.luau server/Services/MonetizationService.luau server/Services/DataService.luau server/Services/DisplayService.luau server/Services/PlotService.luau server/Services/TrainingService.luau server/Services/UnboxService.luau server/Services/StatsService.luau server/Services/ToolService.luau server/Services/ShopService.luau server/Services/CosmeticService.luau client/Controllers/RewardsController.luau client/Controllers/QuestController.luau client/Controllers/WheelController.luau client/Controllers/UI client/Controllers/UnboxController.luau client/Controllers/InventoryController.luau client/Controllers/Unbox client/Controllers/VipChatTagController.luau"
 CFILES="shared client/Controllers/UI client/Controllers/HudController.luau client/Controllers/RobuxShopController.luau"
 for PART in ${PARTS:-serveur boutique}; do
-	for PASS in on off; do
+	PASSES="on off"
+	[ "$PART" = "serveur" ] && PASSES="on off mixa mixb"
+	for PASS in $PASSES; do
 		COPY="$TMP/src-$PART-$PASS"
 		if [ "$PASS" = "off" ]; then V=false; else V=true; fi
-		if ! prepare "$COPY" "$V"; then failed=$((failed + 1)); continue; fi
+		MIX=""
+		[ "$PASS" = "mixa" ] && MIX=LongLockFactor
+		[ "$PASS" = "mixb" ] && MIX=LockOffersL901
+		if ! prepare "$COPY" "$V" "$MIX"; then failed=$((failed + 1)); continue; fi
 		OUT="$TMP/b1412.$PART.$PASS.luau"
 		if [ "$PART" = "serveur" ]; then
 			{

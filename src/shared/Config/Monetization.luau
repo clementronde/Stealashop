@@ -274,6 +274,9 @@ local LUCK_LOW = switchOn("ServerLuckLowPrices")
 -- 14/12 (L-901, Clément ; Features.LockOffersL901) : Lock 10 min (30 R$, seulement là où le verrou existe : Features.ShopLock)
 -- et carte FastOpen « Long Lock » (nom et texte ; proposition docs/claude/gamepasses/LongLock.md). Coupé : comme avant.
 local LOCK_OFFERS = switchOn("LockOffersL901")
+-- Relecture du 14/12 : la carte FastOpen ne s'appelle « Long Lock » que si son effet existe aussi dans ce jeu
+-- (Features.LongLockFactor : verrou ×2, SkillTreeService) ; un seul des deux allumé : « Quick Lock », nom et effet d'avant.
+local LONG_LOCK_CARD = LOCK_OFFERS and switchOn("LongLockFactor")
 local SHOP_LOCK = (Features :: any).ShopLock ~= false
 local VIP_EFFECT = if VIP_X2
 	then "+15% income, +15% speed, VIP title, chat tag"
@@ -303,8 +306,9 @@ local Passes: { Pass } = {
 	{ Key = "VIP", Id = 2120434036, Order = 4, Price = 249, Ready = VIP_PASS, CardColor = Color3.fromHex("8A5CF0"), CurtainBonus = if VIP_X2 then nil else 10, DisplayName = "VIP", Effect = VIP_EFFECT, Icon = "UI_Icon_GP_VIP" },
 	{ Key = "AutoCollect", Id = 2099027027, Order = 5, Price = 99, Ready = true, CardColor = Color3.fromHex("FFC928"), DisplayName = "Auto Collect", Effect = "Cash collects itself, anywhere", Icon = "UI_Icon_GP_AutoCollect" },
 	-- a485 (L-351 question 3) : « Quick Lock » (avant « Fast Open ») ; clé, attribut PassFastOpen et icône inchangés.
-	-- 14/12 (L-901, LockOffersL901) : nom et texte « Long Lock » (docs/claude/gamepasses/LongLock.md) ; l'effet (verrou ×2) est à part.
-	{ Key = "FastOpen", Id = 2099039016, Order = 6, Price = 99, Ready = true, CardColor = Color3.fromHex("2FA8F0"), DelayFactor = 0.5, DisplayName = if LOCK_OFFERS then "Long Lock" else "Quick Lock", Effect = if LOCK_OFFERS then "Shop lock lasts 2× longer" else "Anti-theft 2× shorter", Icon = "UI_Icon_GP_FastOpen" },
+	-- 14/12 (L-901, LockOffersL901 et LongLockFactor) : nom et texte « Long Lock » (docs/claude/gamepasses/LongLock.md) ; l'effet
+	-- (verrou ×2) est à part (SkillTreeService).
+	{ Key = "FastOpen", Id = 2099039016, Order = 6, Price = 99, Ready = true, CardColor = Color3.fromHex("2FA8F0"), DelayFactor = 0.5, DisplayName = if LONG_LOCK_CARD then "Long Lock" else "Quick Lock", Effect = if LONG_LOCK_CARD then "Shop lock lasts 2× longer" else "Anti-theft 2× shorter", Icon = "UI_Icon_GP_FastOpen" },
 	{ Key = "ExtraStands", Id = 2099033063, Order = 7, Price = 349, Ready = true, CardColor = Color3.fromHex("E05AD8"), Stands = 4, DisplayName = "+4 Displays", Effect = "4 extra displays · Unlocks with Floor 1", Icon = "UI_Icon_GP_Displays" }, -- 11/12 (Cantin, L-767) : « Unlocks with Floor 1 » PROVISOIRE, à retirer quand le modèle ExtraStandsSpot de Clément est posé et que l'achat se fait à l'étage
 	-- Texte V0 proposé, absent de la maquette. a485 (L-351 question 4) : 1,5 × le meilleur outil (avant 2,5 ×), jamais
 	-- plus que l'Angle Grinder ; effet pas encore codé (Ready = false).

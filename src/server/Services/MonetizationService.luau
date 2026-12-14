@@ -148,8 +148,9 @@
 --                      L-901 (Features.LockOffersL901 / LockOffersL901Dev) : produit Lock10 (MonetizationService.Lock10) :
 --                      SkillTreeService.LockFor(player, secondes) verrouille sa boutique ; sans LockFor, sans parcelle ou
 --                      verrou coupé (Features.ShopLock) : reçu laissé à Roblox (NotProcessedYet). Features.LongLockFactor
---                      (verrou ×2 du gamepass FastOpen, SkillTreeService) : FastOpen n'a plus son effet Quick Lock (antivol
---                      × DelayFactor, SkipWait à l'achat) : remplacé, pas cumulé ; coupé : comme avant
+--                      (verrou ×2 du gamepass FastOpen, SkillTreeService) avec LockOffersL901 : FastOpen n'a plus son effet
+--                      Quick Lock (antivol × DelayFactor, SkipWait à l'achat) : remplacé, pas cumulé ; un seul des deux ou
+--                      coupés : comme avant
 -- M global des revenus (7.1) : (1 + Premium + les autres bonus en %) × ×2 Argent × boost ×2 argent.
 -- V0 : les bonus en % s'additionnent entre eux (DisplayService.GetIncomeBonus : Premium ici, l'index
 -- dans IndexService ; amis, groupe et VIP viendront de la même façon), les ×2 se multiplient
@@ -454,6 +455,10 @@ MonetizationService.Audit = {
 function MonetizationService.Audit.on(name: string): boolean
 	local live = MonetizationService.Audit.live
 	return live ~= nil and live.On(name) == true
+end
+-- 14/12 (L-901) : FastOpen est-il Long Lock maintenant (Features.LongLockFactor et LockOffersL901 allumés) ? Sinon Quick Lock.
+function MonetizationService.Audit.longLock(): boolean
+	return MonetizationService.Audit.on("LongLockFactor") and MonetizationService.Audit.on("LockOffersL901")
 end
 -- Features.GrantEffectLast : un pas fait après l'effet définitif d'un don (boost, télémétrie, publication, annonce) ; une
 -- erreur n'est qu'un avertissement : le don est fait et noté, il ne passe pas en PendingGrants (jamais redonné en entier).
@@ -2858,9 +2863,10 @@ local function onPassAcquired(player: Player, pass: Pass)
 			warn(`[MonetizationService] titre VIP de {player.Name} : {err}`)
 		end
 	end
-	-- 14/12 (L-901, Features.LongLockFactor, lu à l'achat) : FastOpen est Long Lock (verrou ×2, SkillTreeService) : plus
-	-- d'antivol raccourci, ni ici ni dans GetAntiTheftDelay (effet remplacé, pas cumulé). Coupé : Quick Lock, comme avant.
-	if pass.Key == "FastOpen" and not MonetizationService.Audit.on("LongLockFactor") then
+	-- 14/12 (L-901, Features.LongLockFactor et LockOffersL901, lus à l'achat) : FastOpen est Long Lock (verrou ×2,
+	-- SkillTreeService) : plus d'antivol raccourci, ni ici ni dans GetAntiTheftDelay (effet remplacé, pas cumulé). Un seul des
+	-- deux allumé : Quick Lock, comme avant (la carte dit alors « Quick Lock »).
+	if pass.Key == "FastOpen" and not MonetizationService.Audit.longLock() then
 		local factor = passValue("FastOpen", "DelayFactor", 1)
 		local now = serverNow()
 		local count = 0
@@ -3383,8 +3389,9 @@ local function installHooks()
 	local baseAntiTheft = UnboxService.GetAntiTheftDelay
 	if (baseAntiTheft :: any) ~= nil then -- absent d'un UnboxService de banc
 		UnboxService.GetAntiTheftDelay = function(player: Player, itemId: string): number
-			-- 14/12 (L-901, Features.LongLockFactor, lu à chaque appel) : Long Lock remplace Quick Lock : antivol normal.
-			local quickLock = hasPass(player, "FastOpen") and not MonetizationService.Audit.on("LongLockFactor")
+			-- 14/12 (L-901, Features.LongLockFactor et LockOffersL901, lus à chaque appel) : Long Lock remplace Quick Lock :
+			-- antivol normal. Un seul des deux : Quick Lock, comme avant.
+			local quickLock = hasPass(player, "FastOpen") and not MonetizationService.Audit.longLock()
 			local factor = if quickLock then passValue("FastOpen", "DelayFactor", 1) else 1
 			return baseAntiTheft(player, itemId) * factor
 		end

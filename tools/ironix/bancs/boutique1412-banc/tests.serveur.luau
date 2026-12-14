@@ -5,7 +5,10 @@
 -- 4 interrupteurs du lot et LongLockFactor allumés) ou « off » (tous coupés). Ids de banc : VIP 9100, FastOpen 9105,
 -- CashX2 9201, SpeedX2 9202, Lock10 9203. Attentes en littéraux. Chaque section dit quelle régression elle attrape.
 local PASS = B1412_PASS
-local ON = PASS == "on"
+-- on : tout allumé ; off : tout coupé ; mixa : tout allumé sauf LongLockFactor ; mixb : tout allumé sauf LockOffersL901.
+local ON = PASS ~= "off" -- VipAndX2Boosts, ServerLuckLowPrices (et RobuxTierCardsV86)
+local LOCK_OFFERS = PASS == "on" or PASS == "mixa"
+local LONG_LOCK = PASS == "on" -- les deux interrupteurs de Long Lock allumés
 B1412_LOCKS = {}
 SOURCES["fake/SkillTreeService"] = [[
 local SkillTreeService = {}
@@ -62,10 +65,13 @@ do
 	check(prices == (if ON then "19/49/99" else "149/399/999"), `Server Luck ×2/×4/×8 : {prices}`)
 	check(p.CashX2.Ready == ON and p.CashX2.Price == 19 and p.CashX2.Id == 9201 and p.CashX2.X2 == "Cash" and p.CashX2.Tab == "Boosts", "×2 Cash : 19 R$, onglet Boosts, Ready suit l'interrupteur")
 	check(p.SpeedX2.Ready == ON and p.SpeedX2.Price == 19 and p.SpeedX2.Id == 9202 and p.SpeedX2.X2 == "Speed" and p.SpeedX2.Tab == "Boosts", "×2 Speed : 19 R$, onglet Boosts, Ready suit l'interrupteur")
-	check(p.Lock10.Ready == ON and p.Lock10.Price == 30 and p.Lock10.LockMinutes == 10 and p.Lock10.Id == 9203, "Lock 10 min : 30 R$, 10 min, Ready suit l'interrupteur")
+	check(p.Lock10.Ready == LOCK_OFFERS and p.Lock10.Price == 30 and p.Lock10.LockMinutes == 10 and p.Lock10.Id == 9203, "Lock 10 min : 30 R$, 10 min, Ready suit l'interrupteur")
 	check(Mon.X2Boosts.Minutes == 30 and Mon.X2Boosts.Cash.Attribute == "CashX2Until" and Mon.X2Boosts.Speed.Attribute == "SpeedX2Until", "X2Boosts : 30 min, CashX2Until, SpeedX2Until")
 	local fast = Mon.PassByKey.FastOpen
-	check(fast.DisplayName == (if ON then "Long Lock" else "Quick Lock") and fast.Effect == (if ON then "Shop lock lasts 2× longer" else "Anti-theft 2× shorter"), `FastOpen : « {fast.DisplayName} », « {fast.Effect} »`)
+	check(fast.DisplayName == (if LONG_LOCK then "Long Lock" else "Quick Lock") and fast.Effect == (if LONG_LOCK then "Shop lock lasts 2× longer" else "Anti-theft 2× shorter"), `FastOpen : « {fast.DisplayName} », « {fast.Effect} » (Long Lock seulement avec ses deux interrupteurs)`)
+	-- Relecture du 14/12 : pastille VIP du HUD (Config/Hud).
+	local hud = sharedModule("Config/Hud")
+	check(hud.BottomRow.VipText == (if ON then "+15%" else "+10%"), `Config/Hud VipText « {hud.BottomRow.VipText} »`)
 	check(fast.Id == 9105 and fast.Price == 99 and fast.DelayFactor == 0.5, "FastOpen : clé, Id, prix et DelayFactor inchangés")
 end
 
@@ -139,8 +145,15 @@ end
 section("3 ×2 Speed")
 do
 	MARKET.owns[95] = { [9100] = true }
-	local sp = join("Spe", newProfile8(), 94)
-	local vs = join("Vsp", newProfile8(), 95)
+	-- Niveau du tapis posé à 0 (base des packs de Speed, plus bas).
+	local function level0()
+		local d = newProfile8()
+		d.Upgrades = d.Upgrades or {}
+		d.Upgrades.Treadmill = 0
+		return d
+	end
+	local sp = join("Spe", level0(), 94)
+	local vs = join("Vsp", level0(), 95)
 	advance(3)
 	local t0 = nowSec()
 	local d1 = settle(receipt(sp, 9202, "B1412-S1"))
@@ -151,6 +164,11 @@ do
 		check(near(TS.GetGainMultiplier(sp, "Treadmill"), 2), `tapis ×{TS.GetGainMultiplier(sp, "Treadmill")}`)
 		check(near(MS.GetIncomeMultiplier(sp), 1), "×2 Speed : revenus inchangés")
 		check(near(TS.GetGainMultiplier(vs, "Treadmill"), 2.3), `VIP + ×2 Speed : tapis ×{TS.GetGainMultiplier(vs, "Treadmill")} (1,15 × 2)`)
+		-- Relecture du 14/12 : la base des packs de Speed (gamepasses Speed seuls, ECO-001) ne prend ni le VIP ni ×2 Speed.
+		-- Niveau du tapis 0 des deux profils : 6 Speed par seconde (table 2, Config/Economy), pack de 10 min = 3 600.
+		local g1, g2 = MS.SpeedPacks.gain(vs), MS.SpeedPacks.gain(sp)
+		check(g1 == 6 and g2 == 6, `gain des packs : VIP + ×2 Speed {tostring(g1)}, ×2 Speed seul {tostring(g2)} (attendu 6)`)
+		check(Mon.SpeedPackAmount(g1, 10) == 3600, `pack de 10 min avec VIP + ×2 Speed : {Mon.SpeedPackAmount(g1, 10)} (attendu 3600)`)
 		advance(1801)
 		check(near(TS.GetGainMultiplier(sp, "Treadmill"), 1), "après la fin : tapis ×1")
 	else
@@ -168,6 +186,7 @@ end
 section("4 Lock 10 min")
 do
 	local lok = join("Lok", newProfile8(), 96)
+	local ON = LOCK_OFFERS -- cette section suit LockOffersL901
 	advance(2)
 	check(PS.GetPlot(lok) ~= nil, "le joueur a une boutique")
 	ST.LockFor = nil
@@ -207,7 +226,7 @@ do
 	local itemId = Items.List[1].Id
 	local a, b = US.GetAntiTheftDelay(fast, itemId), US.GetAntiTheftDelay(plain, itemId)
 	check(type(b) == "number" and b > 0, `antivol de {itemId} sans pass : {tostring(b)} s`)
-	check(near(a / b, if ON then 1 else 0.5), `avec FastOpen : × {a / b} (attendu {if ON then 1 else 0.5})`)
+	check(near(a / b, if LONG_LOCK then 1 else 0.5), `avec FastOpen : × {a / b} (attendu {if LONG_LOCK then 1 else 0.5} ; Quick Lock remplacé seulement avec les deux interrupteurs)`)
 end
 
 summary(`scénario boutique1412 serveur {PASS}`)
