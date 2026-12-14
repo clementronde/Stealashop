@@ -214,6 +214,7 @@ do
 		{ "R9 sorte Announce", { Nonce = "n-9", Kind = "Announce" } },
 		{ "R10 sans Nonce", { Nonce = false } },
 		{ "R11 zone 90000", { Nonce = "n-11", Value = 90000 } },
+		{ "R15 zone 0", { Nonce = "n-15", Value = 0 } },
 	}
 	for _, case in refused do
 		clear()

@@ -262,7 +262,7 @@ local Admin = {
 	-- Mêmes règles qu'ANNOUNCE (AdminAnnounceService) : admins de UserIds seulement, une commande au plus toutes les Cooldown s par
 	-- admin (sur son serveur), message { V = Version, Kind = "Event", Nonce, Event, Value, SentAt, By, ByName, Job } publié sur Topic
 	-- (MessagingService, transport d'AdminAbuseService), sans rattrapage (un serveur qui démarre après ne le rejoue pas). Chaque
-	-- serveur qui le reçoit le revalide : version, sorte, expéditeur de UserIds, événement permis en ligne ICI, Value entière de 0 à
+	-- serveur qui le reçoit le revalide : version, sorte, expéditeur de UserIds, événement permis en ligne ICI, Value entière de 1 à
 	-- MaxValue, heure pas dans le futur (ClockSkew s) ni plus vieille que MaxAge s, Nonce jamais vu ; puis le lance comme StartEvent
 	-- (ses propres refus : camion de nuit, événement live déjà en cours…). Valeurs V0.
 	EventsAll = {

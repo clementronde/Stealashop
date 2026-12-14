@@ -1274,9 +1274,9 @@ local function eventForAll(event: string?): boolean
 	return event ~= nil and (event == Admin.StopLiveEvent or LiveEvents.ById[event] ~= nil or onlineEvent(event))
 end
 
--- Value d'un événement envoyé à tous : absente, ou entière de 0 à MaxValue.
+-- Value d'un événement envoyé à tous : absente, ou entière de 1 à MaxValue (zone du camion).
 local function eventValueOk(value: any): boolean
-	return value == nil or (type(value) == "number" and value == math.floor(value) and value >= 0 and value <= EVENTS_ALL.MaxValue)
+	return value == nil or (type(value) == "number" and value == math.floor(value) and value >= 1 and value <= EVENTS_ALL.MaxValue)
 end
 
 handlers.StartEventAll = function(call: Call): (boolean, string)

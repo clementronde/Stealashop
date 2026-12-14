@@ -3581,7 +3581,8 @@ local Features = {
 	-- arrêt StopLive) lancé sur TOUS les serveurs, comme ALL SERVERS d'ANNOUNCE : commande StartEventAll d'AdminService (admins de
 	-- Admin.UserIds seulement, une par Admin.EventsAll.Cooldown s, toujours au journal), MessagingService (Admin.EventsAll.Topic),
 	-- chaque message revalidé par le serveur qui le reçoit ; portée THIS / ALL SERVERS dans EVENTS. Lu à chaque commande, message et
-	-- construction de l'écran. Éteint en PROD (C2) ; false = StartEventAll refusée, aucun abonnement, EVENTS comme avant.
+	-- construction de l'écran ; l'abonnement se prend au démarrage du serveur (rallumé par ConfigService : les serveurs suivants
+	-- reçoivent, pas encore Hot). Éteint en PROD (C2) ; false = StartEventAll refusée, aucun abonnement, EVENTS comme avant.
 	AdminEventsAllServers = false,
 	-- L-901 point 3 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AdminEventsAllServersDev = true,
