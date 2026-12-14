@@ -3458,6 +3458,13 @@ local Features = {
 	BubbleSevenPaid = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	BubbleSevenPaidDev = true,
+	-- Clément, Cantin (14/12 : « appui plus long, ×2 ») : voler un objet dans la boutique d'un autre joueur demande un appui
+	-- deux fois plus long (Config/PvP.StealGrabTime, 1 s → 2 s ; le serveur le contrôle déjà, PvPService, avec la même valeur).
+	-- Ni les colis des magasins PNJ ni le ramassage au sol ne changent. Lu au chargement de Config/PvP : pris au prochain
+	-- serveur. Éteint en PROD (C2) ; false = 1 s, comme avant.
+	StealHoldLonger = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	StealHoldLongerDev = true,
 }
 
 export type Features = typeof(Features)
