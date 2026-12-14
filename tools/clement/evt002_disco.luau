@@ -76,12 +76,19 @@ local THEME = {
 	-- Mesuré sur les captures : le ciel suit le CcTint (ciel × tint, à 5 près) ; un tint violet léger (vert coupé à 80 %) donne un ciel bleu-violet
 	-- (teinte 216-220° contre 200°) et une rue lilas ; le violet franc demanderait un écart double (trop fort). AtmOffset 0.35, saturation 0 comme CLOVERFALL.
 	-- Avant (V4) : AtmColor C9A2FF, AtmDecay 7A46E0, AtmOffset 0.5, CcTint E8D4FF, saturation +0.02, cycle F0D2FF / E2D0FF / D4D8FF.
-	Atm = { Color = hex("D2A8FF"), Decay = hex("8250DC"), Density = 0.36, Haze = 2, Glare = 0, Offset = 0.35 },
-	Cc = { Tint = hex("F0CCFF"), Saturation = 0, Contrast = 0, Brightness = 0 },
-	ColorShiftTop = hex("2E1A45"),
+	-- V6 (14/12 soir, retour de Clément sur le DEV v2455 : « je trouvais pas assez violet »). Mesuré sur la prise V5 : ciel #6C91E2, teinte 221°
+	-- (bleu, des nuages roses), écart au ciel normal 32 ; la V4 (#5F9CE4, 212°, écart 24) était encore plus bleue. Il manquait de la TEINTE, pas de
+	-- force : un ciel bleu × un tint ne devient violet que si le vert est coupé fort ET si la saturation du jeu (+0,22) est d'abord écrasée
+	-- (sinon le bleu reste vif). Ici : saturation -0,45, luminosité +0,06, tint rose-violet (vert à 70 %). Ciel attendu #9789C6 (teinte 253°,
+	-- violet lavande), écart au ciel normal d'environ 31 (modèle ; le réel est 2 à 3 plus haut, donc 33 à 35) et rue à 24 (CLOVERFALL : 21),
+	-- donc rue et façades lisibles, un peu lilas. Pas de ciel violet saturé : il demanderait un écart de 45 et une rue magenta.
+	-- Avant (V5) : AtmColor D2A8FF, AtmDecay 8250DC, CcTint F0CCFF, saturation 0, luminosité 0, ColorShiftTop 2E1A45, cycle FFC8F0 / F0C8FF / DCCEFF.
+	Atm = { Color = hex("D0A0FF"), Decay = hex("8444E8"), Density = 0.36, Haze = 2, Glare = 0, Offset = 0.35 },
+	Cc = { Tint = hex("FFB2E6"), Saturation = -0.45, Contrast = 0, Brightness = 0.06 },
+	ColorShiftTop = hex("3A1E5A"),
 	Music = { Name = "MUS_Event_Disco", Volume = 0.15 },
 	Tilt = 0,
-	Cycle = { Time = 15, Colors = { hex("FFC8F0"), hex("F0C8FF"), hex("DCCEFF") } }, -- V5 : rose-lilas, violet, bleu-violet (même force que le vert de CLOVERFALL) ; Time = un tour complet, en secondes
+	Cycle = { Time = 15, Colors = { hex("FFB0DC"), hex("FFB2F0"), hex("EABAFF") } }, -- V6 : violet rosé, violet, violet bleuté (teinte du ciel 257°, 252°, ~240°) ; Time = un tour complet, en secondes
 }
 
 local SQUARE = "rbxasset://textures/particles/SquareParticle.png"
@@ -251,7 +258,7 @@ local function buildTheme(): (Model, { [string]: any })
 	m:SetAttribute("ThemeId", THEME.Id)
 	m:SetAttribute("DisplayName", THEME.Display)
 	m:SetAttribute("Boost", THEME.Boost)
-	m:SetAttribute("Version", "V5 14/12 : ciel violet léger, même force que CLOVERFALL (AtmColor D2A8FF, AtmDecay 8250DC, AtmOffset 0.35, saturation 0, cycle rose-lilas FFC8F0 / violet F0C8FF / bleu-violet DCCEFF en 15 s) ; vraie boule disco DiscoBall_Main 2,2 et DiscoBall_Small 1,4 (Decal FX_DiscoBall_Single " .. (if DISCOBALL_DECAL_ID > 0 then tostring(DISCOBALL_DECAL_ID) else "pas encore publié : icône actuelle gardée") .. "), confettis francs, étoiles Rainbow 1,8, lueurs Glow_Disco rose-violet-cyan, Strength 1")
+	m:SetAttribute("Version", "V6 14/12 soir : ciel violet lavande nettement violet (AtmColor D0A0FF, AtmDecay 8444E8, AtmOffset 0.35, saturation -0,45, luminosité +0,06, cycle violet rosé FFB0DC / violet FFB2F0 / violet bleuté EABAFF en 15 s); vraie boule disco DiscoBall_Main 2,2 et DiscoBall_Small 1,4 (Decal FX_DiscoBall_Single " .. (if DISCOBALL_DECAL_ID > 0 then tostring(DISCOBALL_DECAL_ID) else "pas encore publié : icône actuelle gardée") .. "), confettis francs, étoiles Rainbow 1,8, lueurs Glow_Disco rose-violet-cyan, Strength 1")
 	m:SetAttribute("Strength", THEME.Strength)
 	m:SetAttribute("FadeTime", COMMON.FadeTime)
 	m:SetAttribute("NightFactor", COMMON.NightFactor)

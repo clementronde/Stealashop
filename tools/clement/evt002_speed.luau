@@ -1,9 +1,17 @@
+-- V5 (14/12 soir, retour de Clément sur le DEV v2455 : « le Speed, ça doit être des PNG de chaussures qui tombent ») : la pluie n'est plus des
+-- éclairs mais des CHAUSSURES, l'image de la boutique UI_Icon_SpeedBoost (rbxassetid://114903617420676 : une basket rouge seule avec trois traits
+-- de vitesse, sans badge ; source locale References/UI/_Notre_jeu/Images_UI/generees/UI_Icon_SpeedBoost.png). Elles tombent sur toute la map
+-- comme les trèfles de CLOVERFALL (mêmes tailles de départ, plus rapides que des trèfles : 14 à 18 studs/s), en tournant un peu. Plus d'éclair :
+-- les chaussures reprennent l'icône du boost Speed, et un éclair en plus brouillerait la lecture. Restent les traînées de vent (Wind_Streak, la
+-- vitesse) et les lueurs cyan. Ciel : bleu léger de la V4, inchangé. Plus rien à publier : l'image existe déjà dans le jeu (les éclairs n'étaient
+-- publiés que pour la V4 ; FX_Bolt_Single reste dans Assets/FX mais n'est plus utilisé par ce thème).
+--
 -- EVT-002 : SPEED STORM (Speed ×2, gains du tapis), 5e theme d'admin abuse, « la meteo de vitesse ». Chef VFX et son, V2 du 13/12
 -- (remplace evt002_speedstorm.luau du 12/12, jamais lance). Construit FX_Event_SpeedStorm sur le modele de FX_Event_Cloverfall V2
 -- (valide « bien dose »), de la meme forme que MoneyRain, MeteorShower et Disco : memes noms d'attributs, meme RainCell
 -- (60 × 1 × 60, a 62 studs du sol), meme densite (Rate × duree de vie de CLOVERFALL V2), memes tailles (2,2 ± 0,4 et 1,4 ± 0,3).
 --
--- Ce que Clement verra, d'un coup d'oeil :
+-- [ANCIEN TEXTE V2, remplacé par la V5 ci-dessus : plus d éclair, des chaussures] Ce que Clement verra, d un coup d oeil :
 --   * des ECLAIRS stylises jaune-blanc (icone FX_Bolt_Single, contour bleu nuit #040435, dessinee par script Pillow, aucune image d'un
 --     autre jeu) qui tombent sur toute la map, petits et peu nombreux, plus vite que des trefles (14 a 18 studs/s) ; ils APPARAISSENT
 --     D'UN COUP (pas de fondu d'entree), seule la sortie est douce ;
@@ -82,23 +90,14 @@ local SQUARE = "rbxasset://textures/particles/SquareParticle.png"
 local SPARKLES = "rbxasset://textures/particles/sparkles_main.dds"
 
 -- >>> THEME_ICONS
--- ID du Decal « FX_Bolt_Single » publie par publier_eclair_pluie.ps1 (la ligne OK donne le nombre). 0 = pas encore publie.
-local BOLT_DECAL_ID = 139535789844083
-local BOLT_FALLBACK_COLOR = hex("FFD21F") -- jaune eclair, pour le carre de secours quand l'ID vaut 0
+-- Image de la chaussure : UI_Icon_SpeedBoost (boutique et HUD). C'est un ID d'IMAGE (le HUD le met tel quel dans un ImageLabel) : pas de Decal à ouvrir.
+local SHOE_IMAGE_ID = 114903617420676
+local SHOE_FALLBACK_COLOR = hex("E03030") -- rouge basket, pour le carré de secours si l'ID vaut 0
 
--- Rend (texture, etiquette). L'ID d'un Decal ne sert pas toujours d'image de particule : on essaie d'abord de lire l'ID d'image
--- du Decal par InsertService:LoadAsset (Edit, une fois), sinon rbxassetid://<id> tel quel.
+-- Rend (texture, étiquette).
 local function iconTexture(): (string?, string?)
-	if BOLT_DECAL_ID <= 0 then return nil, nil end
-	local ok, tex = pcall(function()
-		local c = game:GetService("InsertService"):LoadAsset(BOLT_DECAL_ID)
-		local d = c:FindFirstChildWhichIsA("Decal", true)
-		local t = if d then d.Texture else ""
-		c:Destroy()
-		return t
-	end)
-	if ok and tex ~= "" then return tex, "FX_Bolt_Single (image " .. tex .. ")" end
-	return "rbxassetid://" .. tostring(BOLT_DECAL_ID), "FX_Bolt_Single (Decal " .. BOLT_DECAL_ID .. ")"
+	if SHOE_IMAGE_ID <= 0 then return nil, nil end
+	return "rbxassetid://" .. tostring(SHOE_IMAGE_ID), "UI_Icon_SpeedBoost (chaussure, image " .. SHOE_IMAGE_ID .. ")"
 end
 -- <<< THEME_ICONS
 
@@ -178,35 +177,27 @@ end
 
 -- >>> THEME_LAYERS
 local function makeLayers(): ({ Instance }, string)
-	local bolt, boltName = iconTexture()
-	local boltColor = if bolt then nil else ColorSequence.new(BOLT_FALLBACK_COLOR)
+	local shoe, shoeName = iconTexture()
+	local shoeColor = if shoe then nil else ColorSequence.new(SHOE_FALLBACK_COLOR)
 	local cyan = cseq({ { 0, hex("C8FBFF") }, { 1, hex("3CC8FF") } })
-	-- un éclair apparaît d'un coup : transparence 0 dès la naissance, seule la fin est en fondu
-	local ZAP_ALPHA = { { 0, 0 }, { 0.86, 0 }, { 1, 1 } }
 	-- traînée de vent : un trait qui apparaît d'un coup, léger (transparence 0,55 = 45 % opaque au plus), fondu à la fin
 	local WIND_ALPHA = { { 0, 0.55 }, { 0.7, 0.62 }, { 1, 1 } }
 	local windColor = cseq({ { 0, hex("FFFFFF") }, { 1, hex("BDEFFF") } })
 	return {
-		-- même densité que CLOVERFALL V2 (Rate × durée de vie), mais plus rapides : 14 à 18 studs/s, durée de vie plus courte
-		-- V3 (13/12 nuit) : éclairs un peu plus lisibles, même débit (Rate, durée, budget inchangés) : taille 2,5 et 1,6 (avant 2,2 et 1,4),
-		-- LightEmission 0,3 (avant 0,1) et Brightness 1,6 (avant 1) ; le contour #040435 reste lisible, à vérifier à 64 px sur le nouveau ciel.
-		-- V4 (14/12, « trop discret : éclairs petits ») : éclairs PLUS GROS, PLUS NOMBREUX et PLUS RAPIDES, pour qu'on reconnaisse le thème d'un coup d'oeil.
-		-- Avant (V3) : Bolt_Main 2,5 (Rate 0,38, 3,8 à 4,2 s, 14 à 18 studs/s), Bolt_Small 1,6 (Rate 0,28, 5 à 5,6 s, 10 à 12,5 studs/s), 3 éclairs vivants par case.
-		-- Maintenant : Bolt_Main 4,5 (Rate 0,8, 2,2 à 2,6 s, 26 à 32 studs/s : il tombe de 62 studs en 2 s), Bolt_Small 3 (Rate 0,6, 2,8 à 3,2 s,
-		-- 20 à 24 studs/s), et Bolt_Big, un grand éclair rare de 7,5 (Rate 0,15, 1,9 à 2,2 s, 32 à 38 studs/s, coupé sur téléphone). 4,0 éclairs
-		-- vivants par case au lieu de 3,0 ; contour #040435 et LightEmission 0,3 gardés. Ils apparaissent toujours d'un coup (transparence 0 à la naissance).
-		iconEmitter({ Name = "Bolt_Main", Texture = bolt or SQUARE, Color = boltColor, Rate = 0.8, Life = { 2.2, 2.6 }, Speed = { 26, 32 }, Size = { 4.5, 0.7 },
-			Rotation = 8, Spin = 10, Alpha = ZAP_ALPHA, LightEmission = 0.3, LightInfluence = 0, Brightness = 1.6, Mobile = true }),
-		iconEmitter({ Name = "Bolt_Small", Texture = bolt or SQUARE, Color = boltColor, Rate = 0.6, Life = { 2.8, 3.2 }, Speed = { 20, 24 }, Size = { 3, 0.5 },
-			Rotation = 8, Spin = 10, Alpha = ZAP_ALPHA, LightEmission = 0.3, LightInfluence = 0, Brightness = 1.6, Mobile = false }),
-		iconEmitter({ Name = "Bolt_Big", Texture = bolt or SQUARE, Color = boltColor, Rate = 0.15, Life = { 1.9, 2.2 }, Speed = { 32, 38 }, Size = { 7.5, 1.2 },
-			Rotation = 6, Spin = 6, Alpha = ZAP_ALPHA, LightEmission = 0.3, LightInfluence = 0, Brightness = 1.8, ZOffset = 0.5, Mobile = false }),
+		-- Chaussures : tailles de départ des trèfles de CLOVERFALL V2 (2,2 ± 0,4 et 1,4 ± 0,3), un peu plus grandes pour que la basket se lise
+		-- (3 ± 0,5 et 2 ± 0,35 : l'image a des traits de vitesse à gauche, la chaussure occupe environ les deux tiers de la case) ; plus
+		-- rapides qu'un trèfle (14 à 18 studs/s, 10 à 12,5), elles tournent un peu (Spin ±55, Rotation ±25). Opaques, LightEmission 0 :
+		-- elles gardent leurs vraies couleurs (rouge sur ciel bleu). Entrée et sortie en fondu comme les trèfles.
+		iconEmitter({ Name = "Shoe_Main", Texture = shoe or SQUARE, Color = shoeColor, Rate = 0.45, Life = { 3.8, 4.2 }, Speed = { 14, 18 }, Size = { 3, 0.5 },
+			Rotation = 25, Spin = 55, Mobile = true }),
+		iconEmitter({ Name = "Shoe_Small", Texture = shoe or SQUARE, Color = shoeColor, Rate = 0.3, Life = { 5, 5.6 }, Speed = { 10, 12.5 }, Size = { 2, 0.35 },
+			Rotation = 25, Spin = 55, Mobile = false }),
 		-- quelques traînées de vent horizontales (le long de la rue, vers +X), à peine tombantes ; coupées sur téléphone
 		iconEmitter({ Name = "Wind_Streak", Texture = SQUARE, Color = windColor, Direction = Enum.NormalId.Right, Orientation = Enum.ParticleOrientation.VelocityParallel,
-			Squash = seq({ { 0, -5 }, { 1, -5 } }), Rate = 0.2, Life = { 2, 2.4 }, Speed = { 32, 44 }, Size = { 0.7, 0.2 }, Spread = 3, Rotation = 0, Spin = 0,
+			Squash = seq({ { 0, -5 }, { 1, -5 } }), Rate = 0.3, Life = { 2, 2.4 }, Speed = { 32, 44 }, Size = { 0.7, 0.2 }, Spread = 3, Rotation = 0, Spin = 0,
 			Alpha = WIND_ALPHA, LightEmission = 0.6, LightInfluence = 0, Accel = Vector3.new(0, -10, 0), Mobile = false }),
-		glowEmitter("Glow_Cyan", 0.5, cyan), -- V4 : 0,5 au lieu de 0,8 (le budget passe aux éclairs)
-	}, boltName or "(introuvable)"
+		glowEmitter("Glow_Cyan", 0.6, cyan),
+	}, shoeName or "(introuvable)"
 end
 -- <<< THEME_LAYERS
 
@@ -216,7 +207,7 @@ local function buildTheme(): (Model, { [string]: any })
 	m:SetAttribute("ThemeId", THEME.Id)
 	m:SetAttribute("DisplayName", THEME.Display)
 	m:SetAttribute("Boost", THEME.Boost)
-	m:SetAttribute("Version", "V4 14/12 : éclairs jaune-blanc plus gros, plus nombreux et plus rapides (Bolt_Main 4,5, Bolt_Small 3, Bolt_Big 7,5 ; FX_Bolt_Single, dessiné par script), traînées de vent Wind_Streak, lueurs cyan Glow_Cyan 0,5, ciel bleu léger à la force de CLOVERFALL (CcTint BCCCFF, saturation +0,2, AtmColor 8CB4FF, AtmDecay 3C6EE8, AtmOffset 0.35, ColorShiftTop 0E1E4A), Strength 1")
+	m:SetAttribute("Version", "V5 14/12 soir : la pluie devient des chaussures (UI_Icon_SpeedBoost, image 114903617420676) Shoe_Main 3 et Shoe_Small 2 qui tournent un peu, traînées de vent Wind_Streak, lueurs cyan Glow_Cyan 0,6, plus d'éclair ; ciel bleu léger inchangé (CcTint BCCCFF, saturation +0,2, AtmColor 8CB4FF, AtmDecay 3C6EE8, AtmOffset 0.35, ColorShiftTop 0E1E4A), Strength 1")
 	m:SetAttribute("Strength", THEME.Strength)
 	m:SetAttribute("FadeTime", COMMON.FadeTime)
 	m:SetAttribute("NightFactor", COMMON.NightFactor)
@@ -265,10 +256,10 @@ local function buildTheme(): (Model, { [string]: any })
 		if e:GetAttribute("Mobile") then stats.Mobile += e:GetAttribute("Vivantes") * COMMON.RateScaleMobile end
 	end
 	-- V4 : icône du thème pour la pastille « en bas à droite » (ThemeIcon de UI_AdminAbuseBanner) : lue sur le modèle, pas dans une table du code.
-	local mainIcon = cell:FindFirstChild("Bolt_Main")
+	local mainIcon = cell:FindFirstChild("Shoe_Main")
 	if mainIcon and mainIcon:IsA("ParticleEmitter") and mainIcon.Texture ~= SQUARE then
-		m:SetAttribute("ThemeIcon", mainIcon.Texture) -- image de la couche principale (rbxassetid://…)
-		m:SetAttribute("ThemeIconDecalId", BOLT_DECAL_ID) -- Decal du groupe, 0 = pas encore publié
+		m:SetAttribute("ThemeIcon", mainIcon.Texture) -- image de la couche principale (rbxassetid://…) : la chaussure
+		m:SetAttribute("ThemeIconDecalId", 0) -- pas de Decal : l'image est déjà un ID d'image (le code lit ThemeIcon d'abord)
 	end
 	m:SetAttribute("BudgetAlivePerCell", math.floor(stats.Desktop * 10) / 10)
 	m:SetAttribute("BudgetAliveDesktopMax", math.ceil(stats.Desktop * COMMON.MaxCells))
@@ -303,8 +294,8 @@ local model, stats = buildTheme()
 say(string.format("%s : %d émetteurs dans 1 case (%dx%d studs), icône %s", model.Name, stats.Emitters, COMMON.CellSize, COMMON.CellSize, stats.Icon))
 say(string.format("budget : %.1f particules vivantes par case ; au plus %d sur ordinateur (%d cases), %d sur téléphone (%d cases, couches Mobile, Rate ×%.1f), 0 sur appareil faible",
 	stats.Desktop, math.ceil(stats.Desktop * COMMON.MaxCells), COMMON.MaxCells, math.ceil(stats.Mobile * COMMON.MaxCellsMobile), COMMON.MaxCellsMobile, COMMON.RateScaleMobile))
-if BOLT_DECAL_ID <= 0 then warn("[EVT002] BOLT_DECAL_ID vaut 0 : éclair pas encore publié (publier_eclair_pluie.ps1), carrés jaunes à la place. Écriture refusée dans le DEV.") end
-if not DRY_RUN and DEST == "DEV" then assert(BOLT_DECAL_ID > 0, "publier l'éclair d'abord (publier_eclair_pluie.ps1) et coller son ID dans BOLT_DECAL_ID") end
+if SHOE_IMAGE_ID <= 0 then warn("[EVT002] SHOE_IMAGE_ID vaut 0 : carrés rouges à la place. Écriture refusée dans le DEV.") end
+if not DRY_RUN and DEST == "DEV" then assert(SHOE_IMAGE_ID > 0, "SHOE_IMAGE_ID vaut 0 : chaussure introuvable") end
 
 local posed: Model? = nil
 if DRY_RUN then
