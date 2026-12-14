@@ -195,6 +195,93 @@ if ON then
 	leave(p)
 end
 
+if ON then
+	-- Relecture (a) : pass ×2 Speed (vitesse ×2), événement TrainingGain ×2 (le tapis ×2, la récompense non), trail ×1,5 (le
+	-- message montre la Speed du HUD, la Speed donnée ne change pas).
+	section("pass ×2 Speed, événement TrainingGain, trail")
+	local Mon = sharedModule("Config/Monetization")
+	local MS = serverModule("MonetizationService")
+	local Training = serverModule("TrainingService")
+	MARKET.owns[5010] = { [Mon.PassByKey.DoubleSpeed.Id] = true }
+	local p = join("Pass", profile(2), 5010)
+	advance(3)
+	check(MS.HasPass(p, "DoubleSpeed"), "pass ×2 Speed lu chez Roblox")
+	-- Événement live TrainingGain ×2 : la même accroche qu'EventService.Init (GetGainMultiplier × Factor("TrainingGain")).
+	local baseGain = Training.GetGainMultiplier
+	Training.GetGainMultiplier = function(player, kind)
+		return baseGain(player, kind) * 2
+	end
+	check(Training.GainPerSecond(p) == 96, `tapis pendant l'événement : 24 × pass 2 × événement 2 = 96 par seconde ({Training.GainPerSecond(p)})`)
+	local baseTrail = StatsService.GetTrailMultiplier
+	StatsService.GetTrailMultiplier = function(player)
+		return if player == p then 1.5 else baseTrail(player)
+	end
+	local speed, cash = speedOf(p), dataOf(p).Cash
+	claimDaily(p)
+	check(speedOf(p) == speed + 14400, `J1 : +14400 (5 min × 60 × 24 × pass 2, sans l'événement) ({speedOf(p) - speed})`)
+	check(dataOf(p).Cash == cash + 250, "J1 : +250 $")
+	check(#notifies(p, "+$250 cash, +21.6K speed!") == 1, "message : Speed du HUD (14400 × trail 1,5 = 21.6K)")
+	Training.GetGainMultiplier = baseGain
+	StatsService.GetTrailMultiplier = baseTrail
+	leave(p)
+
+	-- Relecture (b) : AddSpeed qui attend (task.wait) ; deux ClaimDaily sans flush entre eux : un seul don.
+	section("AddSpeed qui attend : deux réclamations, un seul don")
+	local q = join("Attente", profile(2), 5011)
+	advance(1.5)
+	local baseAdd = StatsService.AddSpeed
+	StatsService.AddSpeed = function(player, amount)
+		taskLib.wait(0.3) -- task du faux Roblox (taskLib)
+		return baseAdd(player, amount)
+	end
+	speed, cash = speedOf(q), dataOf(q).Cash
+	advance(0.6)
+	fireAs(q, "ClaimDaily")
+	fireAs(q, "ClaimDaily")
+	flush()
+	advance(1)
+	StatsService.AddSpeed = baseAdd
+	check(logHas("Day1 ignoré, une réclamation est déjà en cours"), "2e ClaimDaily arrivée pendant l'attente : ignorée")
+	check(dataOf(q).Cash == cash + 250, `une seule somme d'argent : +250 ({dataOf(q).Cash - cash})`)
+	check(speedOf(q) == speed + 7200, `une seule Vitesse : +7200 ({speedOf(q) - speed})`)
+	check(#telemetryOf(q, "DailyReward") == 1 and stateOf(q).DailyClaimed == true, "un seul gain noté, jour pris")
+	advance(0.6)
+	fireAs(q, "ClaimDaily")
+	flush()
+	advance(0.5)
+	check(dataOf(q).Cash == cash + 250 and #notifies(q, "Already claimed") == 1, "3e ClaimDaily après la fin : « already claimed »")
+	leave(q)
+
+	-- Relecture (c) : AddSpeed refusé (nil), puis en erreur : argent une seule fois, jour noté, message RewardPartial.
+	section("AddSpeed refusé ou en erreur : argent une fois, jour noté, RewardPartial")
+	local PARTIAL = "Something went wrong with your gift. If something is missing, ask for help in our Roblox group."
+	local r = join("Refus", profile(2), 5012)
+	advance(1.5)
+	StatsService.AddSpeed = function()
+		return nil
+	end
+	speed, cash = speedOf(r), dataOf(r).Cash
+	claimDaily(r)
+	check(dataOf(r).Cash == cash + 250 and speedOf(r) == speed, `refus (nil) : +250 $, aucune Vitesse ({dataOf(r).Cash - cash}, {speedOf(r) - speed})`)
+	check(stateOf(r).DailyClaimed == true and #notifies(r, PARTIAL) == 1, "refus (nil) : jour noté, message RewardPartial")
+	claimDaily(r)
+	check(dataOf(r).Cash == cash + 250, "refus (nil) : redemandé, rien de plus")
+	days(1)
+	claimDaily(r) -- J2 (colis) : AddSpeed jamais appelé
+	days(1)
+	StatsService.AddSpeed = function()
+		error("panne du banc")
+	end
+	cash = dataOf(r).Cash
+	claimDaily(r)
+	check(dataOf(r).Cash == cash + 750 and speedOf(r) == speed, `erreur : J3 +750 $, aucune Vitesse ({dataOf(r).Cash - cash})`)
+	check(stateOf(r).Day == 3 and stateOf(r).DailyClaimed == true and #notifies(r, PARTIAL) == 2, "erreur : jour noté, message RewardPartial")
+	claimDaily(r)
+	check(dataOf(r).Cash == cash + 750, "erreur : redemandé, rien de plus")
+	StatsService.AddSpeed = baseAdd
+	leave(r)
+end
+
 section("temps de jeu : Vitesse avec l'argent (2, 5 et 25 min), niveau du tapis")
 do
 	local p = join("Bob", profile(0), 5003)
