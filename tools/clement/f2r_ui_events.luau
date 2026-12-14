@@ -3,7 +3,7 @@
 -- Source Figma : fichier fXjkvf39sRhlsL94YicwDH, nœud 1165:4549 « UI_EventPills » (844 x 390). Noms des instances = noms des calques Figma.
 -- Construit UI_EventPills_F2R (ScreenGui de TEST, Enabled = false, dans StarterGui) ; ne touche à AUCUN autre écran (UI_Rewards compris).
 -- À lancer par l'exécutant Studio, en Edit, dans le LAB (ou le DEV), jamais le TEST. DRY_RUN = true : rien n'est écrit.
--- Rejouable : sauvegarde l'ancien UI_EventPills_F2R dans ServerStorage/MapBackups/2026-12-14_UI_F2R_Daily, le détruit, le recrée. Aucun script laissé dans l'UI.
+-- Rejouable : sauvegarde l'ancien UI_EventPills_F2R dans ServerStorage/MapBackups/2026-12-14_UI_F2R_EventPills, le détruit, le recrée. Aucun script laissé dans l'UI.
 --
 -- Les nœuds F2R_* sont fabriqués par l'outil (ombres portées, remplissages en plus, liserés d'ombre intérieure) : le code du jeu ne les lit pas.
 -- Chaque instance porte l'attribut F2R = id du calque Figma (pour comparer capture et maquette).
@@ -24,7 +24,7 @@ local DRY_RUN = true
 local SCREEN = "UI_EventPills_F2R"
 local DEV_PLACE_ID = 131580149465482
 local LAB_PLACE_ID = 97573431489081
-local BACKUP_FOLDER = "2026-12-14_UI_F2R_Daily"
+local BACKUP_FOLDER = "2026-12-14_UI_F2R_EventPills"
 
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
@@ -90,7 +90,7 @@ local SPEC = {
 			{n="Bubble",c="Frame",a={F2R="1165:4556"},p={Position=UDim2.new(-2.643836,0,-1.232877,0),Size=UDim2.new(3.60274,0,1.164384,0),ZIndex=4,BackgroundColor3=Color3.fromHex("#ffffff"),BackgroundTransparency=0},k={
 				{c="UICorner",p={CornerRadius=UDim.new(0.04706,0)}},
 				{c="UIGradient",p={Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromHex("#262938")),ColorSequenceKeypoint.new(1,Color3.fromHex("#16181f"))}),Rotation=90}},
-				{c="UIStroke",p={Color=Color3.fromHex("#0b0c12"),Thickness=0.01141,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Border,BorderStrokePosition=Enum.BorderStrokePosition.Inner,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}},
+				{c="UIStroke",p={Color=Color3.fromHex("#0b0c12"),Thickness=0.03529,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Border,BorderStrokePosition=Enum.BorderStrokePosition.Inner,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}},
 				{n="BubbleName",c="TextLabel",a={F2R="1165:4557"},p={Position=UDim2.new(0.04943,0,0.152941,0),Size=UDim2.new(0.509506,0,0.258768,0),ZIndex=1,Text="CLOVERFALL",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=22,TextScaled=true,TextColor3=Color3.fromHex("#5cff4a"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.219},k={
 					{c="UIStroke",p={Color=Color3.fromHex("#1b1b24"),Thickness=0.05,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 				}},

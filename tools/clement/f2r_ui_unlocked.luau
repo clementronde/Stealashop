@@ -72,11 +72,11 @@ local SPEC = {
 		{n="Body",c="Frame",a={F2R="1024:4635"},p={Position=UDim2.new(0,0,0.184211,0),Size=UDim2.new(1,0,0.815789,0),ZIndex=1,BackgroundColor3=Color3.fromHex("#ffffff"),BackgroundTransparency=0},k={
 			{c="UICorner",p={CornerRadius=UDim.new(0.10818,0)}},
 			{c="UIGradient",p={Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromHex("#142040")),ColorSequenceKeypoint.new(1,Color3.fromHex("#070c1a"))}),Rotation=90}},
-			{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.01233,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Border,BorderStrokePosition=Enum.BorderStrokePosition.Outer,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
+			{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.0541,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Border,BorderStrokePosition=Enum.BorderStrokePosition.Outer,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 		}},
 		{n="RibbonLip",c="Frame",a={F2R="1024:4636"},p={Position=UDim2.new(0,0,0.039474,0),Size=UDim2.new(1,0,0.315789,0),ZIndex=2,BackgroundColor3=Color3.fromHex("#366180"),BackgroundTransparency=0},k={
 			{c="UICorner",p={CornerRadius=UDim.new(0.18633,0)}},
-			{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.01233,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Border,BorderStrokePosition=Enum.BorderStrokePosition.Outer,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
+			{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.13975,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Border,BorderStrokePosition=Enum.BorderStrokePosition.Outer,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 		}},
 		{n="RibbonFace",c="Frame",a={F2R="1024:4637"},p={Position=UDim2.new(0,0,0,0),Size=UDim2.new(1,0,0.315789,0),ZIndex=3,BackgroundColor3=Color3.fromHex("#ffffff"),BackgroundTransparency=0},k={
 			{c="UICorner",p={CornerRadius=UDim.new(0.18633,0)}},
@@ -130,12 +130,12 @@ local SPEC = {
 			{c="UICorner",p={CornerRadius=UDim.new(0.11465,0)}},
 			{n="Rectangle 1",c="Frame",a={F2R="1024:4653"},p={Position=UDim2.new(0,0,0,0),Size=UDim2.new(1,0,1,0),ZIndex=1,BackgroundColor3=Color3.fromHex("#467b25"),BackgroundTransparency=0},k={
 				{c="UICorner",p={CornerRadius=UDim.new(0.11465,0)}},
-				{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.03726,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Border,BorderStrokePosition=Enum.BorderStrokePosition.Outer,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
+				{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.11465,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Border,BorderStrokePosition=Enum.BorderStrokePosition.Outer,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 			}},
 			{n="Rectangle 2",c="Frame",a={F2R="1024:4654"},p={Position=UDim2.new(0,0,0,0),Size=UDim2.new(1,0,0.902269,0),ZIndex=2,BackgroundColor3=Color3.fromHex("#ffffff"),BackgroundTransparency=0},k={
 				{c="UICorner",p={CornerRadius=UDim.new(0.12707,0)}},
 				{c="UIGradient",p={Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromHex("#48ff14")),ColorSequenceKeypoint.new(1,Color3.fromHex("#9aff09"))}),Rotation=-90}},
-				{c="UIStroke",p={Color=Color3.fromHex("#ffffff"),Thickness=0.03726,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Border,BorderStrokePosition=Enum.BorderStrokePosition.Inner,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize},k={{c="UIGradient",p={Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromHex("#9aff09")),ColorSequenceKeypoint.new(1,Color3.fromHex("#ffffff"))}),Rotation=90,Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0),NumberSequenceKeypoint.new(1,0.25)})}}}}
+				{c="UIStroke",p={Color=Color3.fromHex("#ffffff"),Thickness=0.12707,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Border,BorderStrokePosition=Enum.BorderStrokePosition.Inner,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize},k={{c="UIGradient",p={Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromHex("#9aff09")),ColorSequenceKeypoint.new(1,Color3.fromHex("#ffffff"))}),Rotation=90,Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0),NumberSequenceKeypoint.new(1,0.25)})}}}}
 			}},
 			{n="Rectangle 3",c="ImageLabel",a={F2R="1024:4655"},p={Position=UDim2.new(0,0,0,0),Size=UDim2.new(1,0,0.902269,0),ZIndex=3,Image=(IMG["214bdeef"] or ""),ImageColor3=Color3.fromHex("#71ff0e"),ImageTransparency=0.75,ScaleType=Enum.ScaleType.Tile,TileSize=UDim2.new(0.179375,0,0.611706,0)},k={
 				{c="UICorner",p={CornerRadius=UDim.new(0.12707,0)}}
@@ -154,7 +154,7 @@ local SPEC = {
 		}},
 		{n="TimerBar",c="Frame",a={F2R="1024:4661"},p={Position=UDim2.new(0.169118,0,0.831618,0),Size=UDim2.new(0.455882,0,0.039474,0),ClipsDescendants=true,ZIndex=12,BackgroundColor3=Color3.fromHex("#30394e"),BackgroundTransparency=0},k={
 			{c="UICorner",p={CornerRadius=UDim.new(0.5,0)}},
-			{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.00902,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Border,BorderStrokePosition=Enum.BorderStrokePosition.Outer,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}},
+			{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.37267,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Border,BorderStrokePosition=Enum.BorderStrokePosition.Outer,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}},
 			{n="Fill",c="Frame",a={F2R="1024:4662"},p={Position=UDim2.new(0,0,0,0),Size=UDim2.new(0.604839,0,1,0),ZIndex=1,BackgroundColor3=Color3.fromHex("#ffffff"),BackgroundTransparency=0},k={
 				{c="UICorner",p={CornerRadius=UDim.new(0.5,0)}},
 				{c="UIGradient",p={Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromHex("#ffc21a")),ColorSequenceKeypoint.new(1,Color3.fromHex("#ffa51f"))}),Rotation=90}}
@@ -171,7 +171,7 @@ local SPEC = {
 				{n="Quilt",c="ImageLabel",a={F2R="1024:4666"},p={Position=UDim2.new(0,0,0,0),Size=UDim2.new(1,0,1,0),ZIndex=1,Image=(IMG["48d6dcc4"] or ""),ImageTransparency=0.91,ScaleType=Enum.ScaleType.Tile,TileSize=UDim2.new(0.905882,0,1.035294,0)}},
 				{n="Rim",c="Frame",a={F2R="1024:4667"},p={Position=UDim2.new(0,0,0,0),Size=UDim2.new(1,0,1,0),ZIndex=2},k={
 					{c="UICorner",p={CornerRadius=UDim.new(0.17855,0)}},
-					{c="UIStroke",p={Color=Color3.fromHex("#ffffff"),Thickness=0.03518,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Border,BorderStrokePosition=Enum.BorderStrokePosition.Inner,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize},k={{c="UIGradient",p={Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromHex("#ffffff")),ColorSequenceKeypoint.new(0.55,Color3.fromHex("#ffffff")),ColorSequenceKeypoint.new(0.9,Color3.fromHex("#ffffff")),ColorSequenceKeypoint.new(1,Color3.fromHex("#ffffff"))}),Rotation=90,Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.45),NumberSequenceKeypoint.new(0.55,0.45),NumberSequenceKeypoint.new(0.9,1),NumberSequenceKeypoint.new(1,1)})}}}}
+					{c="UIStroke",p={Color=Color3.fromHex("#ffffff"),Thickness=0.0402,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Border,BorderStrokePosition=Enum.BorderStrokePosition.Inner,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize},k={{c="UIGradient",p={Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromHex("#ffffff")),ColorSequenceKeypoint.new(0.55,Color3.fromHex("#ffffff")),ColorSequenceKeypoint.new(0.9,Color3.fromHex("#ffffff")),ColorSequenceKeypoint.new(1,Color3.fromHex("#ffffff"))}),Rotation=90,Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.45),NumberSequenceKeypoint.new(0.55,0.45),NumberSequenceKeypoint.new(0.9,1),NumberSequenceKeypoint.new(1,1)})}}}}
 				}}
 			}},
 			{n="Shade",c="Frame",a={F2R="1024:4668"},p={Position=UDim2.new(0,0,0,0),Size=UDim2.new(1,0,1,0),ZIndex=3},k={
