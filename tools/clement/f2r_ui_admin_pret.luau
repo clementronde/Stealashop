@@ -199,11 +199,11 @@ local SPEC = {
 						{c="UIGradient",p={Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.14,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.86,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(1,Color3.fromHex("#0a0b10"))}),Rotation=0,Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.72),NumberSequenceKeypoint.new(0.14,1),NumberSequenceKeypoint.new(0.86,1),NumberSequenceKeypoint.new(1,0.72)})}}
 					}}
 				}},
-				{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.398551,0,0.313152,0),Size=UDim2.new(0.47971,0,0.319611,0),ZIndex=3,Text="PLAYERS",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+				{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.398551,0,0.313152,0),Size=UDim2.new(0.456522,0,0.319611,0),ZIndex=3,Text="PLAYERS",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 					{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 					{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 				}},
-				{n="Label",c="TextLabel",a={F2R="1076:4816"},p={Position=UDim2.new(0.398551,0,0.281261,0),Size=UDim2.new(0.47971,0,0.319611,0),ZIndex=4,Text="PLAYERS",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+				{n="Label",c="TextLabel",a={F2R="1076:4816"},p={Position=UDim2.new(0.398551,0,0.281261,0),Size=UDim2.new(0.456522,0,0.319611,0),ZIndex=4,Text="PLAYERS",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 					{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 					{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 				}},
@@ -255,11 +255,11 @@ local SPEC = {
 						{c="UIGradient",p={Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.14,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.86,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(1,Color3.fromHex("#0a0b10"))}),Rotation=0,Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.72),NumberSequenceKeypoint.new(0.14,1),NumberSequenceKeypoint.new(0.86,1),NumberSequenceKeypoint.new(1,0.72)})}}
 					}}
 				}},
-				{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.507246,0,0.424565,0),Size=UDim2.new(0.257246,0,0.319611,0),ZIndex=3,Text="GIVE",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+				{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.507246,0,0.424565,0),Size=UDim2.new(0.23913,0,0.319611,0),ZIndex=3,Text="GIVE",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 					{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 					{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 				}},
-				{n="Label",c="TextLabel",a={F2R="1076:4825"},p={Position=UDim2.new(0.507246,0,0.392674,0),Size=UDim2.new(0.257246,0,0.319611,0),ZIndex=4,Text="GIVE",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+				{n="Label",c="TextLabel",a={F2R="1076:4825"},p={Position=UDim2.new(0.507246,0,0.392674,0),Size=UDim2.new(0.23913,0,0.319611,0),ZIndex=4,Text="GIVE",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 					{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 					{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 				}},
@@ -311,11 +311,11 @@ local SPEC = {
 						{c="UIGradient",p={Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.14,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.86,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(1,Color3.fromHex("#0a0b10"))}),Rotation=0,Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.72),NumberSequenceKeypoint.new(0.14,1),NumberSequenceKeypoint.new(0.86,1),NumberSequenceKeypoint.new(1,0.72)})}}
 					}}
 				}},
-				{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.460145,0,0.313152,0),Size=UDim2.new(0.353623,0,0.319611,0),ZIndex=3,Text="TITLES",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+				{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.460145,0,0.313152,0),Size=UDim2.new(0.333333,0,0.319611,0),ZIndex=3,Text="TITLES",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 					{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 					{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 				}},
-				{n="Label",c="TextLabel",a={F2R="1076:4834"},p={Position=UDim2.new(0.460145,0,0.281261,0),Size=UDim2.new(0.353623,0,0.319611,0),ZIndex=4,Text="TITLES",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+				{n="Label",c="TextLabel",a={F2R="1076:4834"},p={Position=UDim2.new(0.460145,0,0.281261,0),Size=UDim2.new(0.333333,0,0.319611,0),ZIndex=4,Text="TITLES",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 					{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 					{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 				}},
@@ -367,11 +367,11 @@ local SPEC = {
 						{c="UIGradient",p={Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.14,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.86,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(1,Color3.fromHex("#0a0b10"))}),Rotation=0,Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.72),NumberSequenceKeypoint.new(0.14,1),NumberSequenceKeypoint.new(0.86,1),NumberSequenceKeypoint.new(1,0.72)})}}
 					}}
 				}},
-				{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.365942,0,0.313152,0),Size=UDim2.new(0.542029,0,0.319611,0),ZIndex=3,Text="TELEPORT",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+				{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.365942,0,0.313152,0),Size=UDim2.new(0.521739,0,0.319611,0),ZIndex=3,Text="TELEPORT",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 					{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 					{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 				}},
-				{n="Label",c="TextLabel",a={F2R="1076:4843"},p={Position=UDim2.new(0.365942,0,0.281261,0),Size=UDim2.new(0.542029,0,0.319611,0),ZIndex=4,Text="TELEPORT",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+				{n="Label",c="TextLabel",a={F2R="1076:4843"},p={Position=UDim2.new(0.365942,0,0.281261,0),Size=UDim2.new(0.521739,0,0.319611,0),ZIndex=4,Text="TELEPORT",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 					{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 					{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 				}},
@@ -423,11 +423,11 @@ local SPEC = {
 						{c="UIGradient",p={Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.14,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.86,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(1,Color3.fromHex("#0a0b10"))}),Rotation=0,Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.72),NumberSequenceKeypoint.new(0.14,1),NumberSequenceKeypoint.new(0.86,1),NumberSequenceKeypoint.new(1,0.72)})}}
 					}}
 				}},
-				{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.336957,0,0.313152,0),Size=UDim2.new(0.605797,0,0.319611,0),ZIndex=3,Text="ANNOUNCE",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+				{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.336957,0,0.313152,0),Size=UDim2.new(0.57971,0,0.319611,0),ZIndex=3,Text="ANNOUNCE",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 					{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 					{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 				}},
-				{n="Label",c="TextLabel",a={F2R="1076:4852"},p={Position=UDim2.new(0.336957,0,0.281261,0),Size=UDim2.new(0.605797,0,0.319611,0),ZIndex=4,Text="ANNOUNCE",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+				{n="Label",c="TextLabel",a={F2R="1076:4852"},p={Position=UDim2.new(0.336957,0,0.281261,0),Size=UDim2.new(0.57971,0,0.319611,0),ZIndex=4,Text="ANNOUNCE",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 					{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 					{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 				}},
@@ -479,11 +479,11 @@ local SPEC = {
 						{c="UIGradient",p={Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.14,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.86,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(1,Color3.fromHex("#0a0b10"))}),Rotation=0,Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.72),NumberSequenceKeypoint.new(0.14,1),NumberSequenceKeypoint.new(0.86,1),NumberSequenceKeypoint.new(1,0.72)})}}
 					}}
 				}},
-				{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.463768,0,0.313152,0),Size=UDim2.new(0.341304,0,0.319611,0),ZIndex=3,Text="POLLS",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+				{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.463768,0,0.313152,0),Size=UDim2.new(0.326087,0,0.319611,0),ZIndex=3,Text="POLLS",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 					{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 					{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 				}},
-				{n="Label",c="TextLabel",a={F2R="1078:5625"},p={Position=UDim2.new(0.463768,0,0.281261,0),Size=UDim2.new(0.341304,0,0.319611,0),ZIndex=4,Text="POLLS",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+				{n="Label",c="TextLabel",a={F2R="1078:5625"},p={Position=UDim2.new(0.463768,0,0.281261,0),Size=UDim2.new(0.326087,0,0.319611,0),ZIndex=4,Text="POLLS",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 					{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 					{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 				}},
@@ -535,11 +535,11 @@ local SPEC = {
 						{c="UIGradient",p={Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.14,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.86,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(1,Color3.fromHex("#0a0b10"))}),Rotation=0,Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.72),NumberSequenceKeypoint.new(0.14,1),NumberSequenceKeypoint.new(0.86,1),NumberSequenceKeypoint.new(1,0.72)})}}
 					}}
 				}},
-				{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.5,0,0.313152,0),Size=UDim2.new(0.271014,0,0.319611,0),ZIndex=3,Text="MAIL",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+				{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.5,0,0.313152,0),Size=UDim2.new(0.253623,0,0.319611,0),ZIndex=3,Text="MAIL",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 					{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 					{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 				}},
-				{n="Label",c="TextLabel",a={F2R="1077:9732"},p={Position=UDim2.new(0.5,0,0.281261,0),Size=UDim2.new(0.271014,0,0.319611,0),ZIndex=4,Text="MAIL",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+				{n="Label",c="TextLabel",a={F2R="1077:9732"},p={Position=UDim2.new(0.5,0,0.281261,0),Size=UDim2.new(0.253623,0,0.319611,0),ZIndex=4,Text="MAIL",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 					{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 					{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 				}},
@@ -647,11 +647,11 @@ local SPEC = {
 						{c="UIGradient",p={Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.14,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.86,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(1,Color3.fromHex("#0a0b10"))}),Rotation=0,Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.72),NumberSequenceKeypoint.new(0.14,1),NumberSequenceKeypoint.new(0.86,1),NumberSequenceKeypoint.new(1,0.72)})}}
 					}}
 				}},
-				{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.471014,0,0.313152,0),Size=UDim2.new(0.336957,0,0.319611,0),ZIndex=3,Text="STATS",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+				{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.471014,0,0.313152,0),Size=UDim2.new(0.311594,0,0.319611,0),ZIndex=3,Text="STATS",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 					{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 					{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 				}},
-				{n="Label",c="TextLabel",a={F2R="1080:4802"},p={Position=UDim2.new(0.471014,0,0.281261,0),Size=UDim2.new(0.336957,0,0.319611,0),ZIndex=4,Text="STATS",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+				{n="Label",c="TextLabel",a={F2R="1080:4802"},p={Position=UDim2.new(0.471014,0,0.281261,0),Size=UDim2.new(0.311594,0,0.319611,0),ZIndex=4,Text="STATS",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 					{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 					{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 				}},
@@ -703,11 +703,11 @@ local SPEC = {
 						{c="UIGradient",p={Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.14,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.86,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(1,Color3.fromHex("#0a0b10"))}),Rotation=0,Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.72),NumberSequenceKeypoint.new(0.14,1),NumberSequenceKeypoint.new(0.86,1),NumberSequenceKeypoint.new(1,0.72)})}}
 					}}
 				}},
-				{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.456522,0,0.3135,0),Size=UDim2.new(0.362319,0,0.319611,0),ZIndex=3,Text="ABUSE",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+				{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.456522,0,0.3135,0),Size=UDim2.new(0.34058,0,0.319611,0),ZIndex=3,Text="ABUSE",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 					{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 					{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 				}},
-				{n="Label",c="TextLabel",a={F2R="1080:4811"},p={Position=UDim2.new(0.456522,0,0.281609,0),Size=UDim2.new(0.362319,0,0.319611,0),ZIndex=4,Text="ABUSE",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+				{n="Label",c="TextLabel",a={F2R="1080:4811"},p={Position=UDim2.new(0.456522,0,0.281609,0),Size=UDim2.new(0.34058,0,0.319611,0),ZIndex=4,Text="ABUSE",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 					{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 					{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 				}},
@@ -763,11 +763,11 @@ local SPEC = {
 								{c="UIGradient",p={Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.14,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.86,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(1,Color3.fromHex("#0a0b10"))}),Rotation=0,Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.72),NumberSequenceKeypoint.new(0.14,1),NumberSequenceKeypoint.new(0.86,1),NumberSequenceKeypoint.new(1,0.72)})}}
 							}}
 						}},
-						{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.245318,0,0.418295,0),Size=UDim2.new(0.540824,0,0.334138,0),ZIndex=3,Text="ITEM",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+						{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.245318,0,0.418295,0),Size=UDim2.new(0.509363,0,0.334138,0),ZIndex=3,Text="ITEM",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 							{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 							{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 						}},
-						{n="Label",c="TextLabel",a={F2R="1076:4865"},p={Position=UDim2.new(0.245318,0,0.384955,0),Size=UDim2.new(0.540824,0,0.334138,0),ZIndex=4,Text="ITEM",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+						{n="Label",c="TextLabel",a={F2R="1076:4865"},p={Position=UDim2.new(0.245318,0,0.384955,0),Size=UDim2.new(0.509363,0,0.334138,0),ZIndex=4,Text="ITEM",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 							{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 							{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 						}},
@@ -822,11 +822,11 @@ local SPEC = {
 								{c="UIGradient",p={Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.14,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.86,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(1,Color3.fromHex("#0a0b10"))}),Rotation=0,Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.72),NumberSequenceKeypoint.new(0.14,1),NumberSequenceKeypoint.new(0.86,1),NumberSequenceKeypoint.new(1,0.72)})}}
 							}}
 						}},
-						{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.275281,0,0.3075,0),Size=UDim2.new(0.492884,0,0.334138,0),ZIndex=3,Text="BOX",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+						{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.275281,0,0.3075,0),Size=UDim2.new(0.449438,0,0.334138,0),ZIndex=3,Text="BOX",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 							{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 							{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 						}},
-						{n="Label",c="TextLabel",a={F2R="1076:4873"},p={Position=UDim2.new(0.275281,0,0.274159,0),Size=UDim2.new(0.492884,0,0.334138,0),ZIndex=4,Text="BOX",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+						{n="Label",c="TextLabel",a={F2R="1076:4873"},p={Position=UDim2.new(0.275281,0,0.274159,0),Size=UDim2.new(0.449438,0,0.334138,0),ZIndex=4,Text="BOX",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 							{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 							{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 						}},
@@ -884,11 +884,11 @@ local SPEC = {
 								{c="UIGradient",p={Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.14,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.86,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(1,Color3.fromHex("#0a0b10"))}),Rotation=0,Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.72),NumberSequenceKeypoint.new(0.14,1),NumberSequenceKeypoint.new(0.86,1),NumberSequenceKeypoint.new(1,0.72)})}}
 							}}
 						}},
-						{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.192884,0,0.3075,0),Size=UDim2.new(0.645693,0,0.334138,0),ZIndex=3,Text="TRAIL",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+						{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.192884,0,0.3075,0),Size=UDim2.new(0.614232,0,0.334138,0),ZIndex=3,Text="TRAIL",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 							{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 							{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 						}},
-						{n="Label",c="TextLabel",a={F2R="1076:4882"},p={Position=UDim2.new(0.192884,0,0.274159,0),Size=UDim2.new(0.645693,0,0.334138,0),ZIndex=4,Text="TRAIL",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+						{n="Label",c="TextLabel",a={F2R="1076:4882"},p={Position=UDim2.new(0.192884,0,0.274159,0),Size=UDim2.new(0.614232,0,0.334138,0),ZIndex=4,Text="TRAIL",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 							{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 							{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 						}},
@@ -946,11 +946,11 @@ local SPEC = {
 								{c="UIGradient",p={Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.14,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.86,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(1,Color3.fromHex("#0a0b10"))}),Rotation=0,Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.72),NumberSequenceKeypoint.new(0.14,1),NumberSequenceKeypoint.new(0.86,1),NumberSequenceKeypoint.new(1,0.72)})}}
 							}}
 						}},
-						{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.095506,0,0.3075,0),Size=UDim2.new(0.855431,0,0.334138,0),ZIndex=3,Text="POTION",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+						{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.095506,0,0.3075,0),Size=UDim2.new(0.808989,0,0.334138,0),ZIndex=3,Text="POTION",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 							{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 							{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 						}},
-						{n="Label",c="TextLabel",a={F2R="1076:4891"},p={Position=UDim2.new(0.095506,0,0.274159,0),Size=UDim2.new(0.855431,0,0.334138,0),ZIndex=4,Text="POTION",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+						{n="Label",c="TextLabel",a={F2R="1076:4891"},p={Position=UDim2.new(0.095506,0,0.274159,0),Size=UDim2.new(0.808989,0,0.334138,0),ZIndex=4,Text="POTION",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 							{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 							{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 						}},
@@ -1008,11 +1008,11 @@ local SPEC = {
 								{c="UIGradient",p={Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.14,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.86,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(1,Color3.fromHex("#0a0b10"))}),Rotation=0,Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.72),NumberSequenceKeypoint.new(0.14,1),NumberSequenceKeypoint.new(0.86,1),NumberSequenceKeypoint.new(1,0.72)})}}
 							}}
 						}},
-						{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.230337,0,0.3075,0),Size=UDim2.new(0.585768,0,0.334138,0),ZIndex=3,Text="PASS",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+						{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.230337,0,0.3075,0),Size=UDim2.new(0.539326,0,0.334138,0),ZIndex=3,Text="PASS",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 							{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 							{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 						}},
-						{n="Label",c="TextLabel",a={F2R="1076:4900"},p={Position=UDim2.new(0.230337,0,0.274159,0),Size=UDim2.new(0.585768,0,0.334138,0),ZIndex=4,Text="PASS",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+						{n="Label",c="TextLabel",a={F2R="1076:4900"},p={Position=UDim2.new(0.230337,0,0.274159,0),Size=UDim2.new(0.539326,0,0.334138,0),ZIndex=4,Text="PASS",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 							{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 							{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 						}},
@@ -1070,11 +1070,11 @@ local SPEC = {
 								{c="UIGradient",p={Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.14,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.86,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(1,Color3.fromHex("#0a0b10"))}),Rotation=0,Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.72),NumberSequenceKeypoint.new(0.14,1),NumberSequenceKeypoint.new(0.86,1),NumberSequenceKeypoint.new(1,0.72)})}}
 							}}
 						}},
-						{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.207865,0,0.3075,0),Size=UDim2.new(0.61573,0,0.334138,0),ZIndex=3,Text="CASH",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+						{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.207865,0,0.3075,0),Size=UDim2.new(0.58427,0,0.334138,0),ZIndex=3,Text="CASH",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 							{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 							{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 						}},
-						{n="Label",c="TextLabel",a={F2R="1076:4909"},p={Position=UDim2.new(0.207865,0,0.274159,0),Size=UDim2.new(0.61573,0,0.334138,0),ZIndex=4,Text="CASH",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+						{n="Label",c="TextLabel",a={F2R="1076:4909"},p={Position=UDim2.new(0.207865,0,0.274159,0),Size=UDim2.new(0.58427,0,0.334138,0),ZIndex=4,Text="CASH",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 							{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 							{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 						}},
@@ -1132,11 +1132,11 @@ local SPEC = {
 								{c="UIGradient",p={Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.14,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.86,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(1,Color3.fromHex("#0a0b10"))}),Rotation=0,Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.72),NumberSequenceKeypoint.new(0.14,1),NumberSequenceKeypoint.new(0.86,1),NumberSequenceKeypoint.new(1,0.72)})}}
 							}}
 						}},
-						{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.155431,0,0.3075,0),Size=UDim2.new(0.725094,0,0.334138,0),ZIndex=3,Text="SPEED",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+						{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.155431,0,0.3075,0),Size=UDim2.new(0.689139,0,0.334138,0),ZIndex=3,Text="SPEED",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 							{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 							{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 						}},
-						{n="Label",c="TextLabel",a={F2R="1076:4918"},p={Position=UDim2.new(0.155431,0,0.274159,0),Size=UDim2.new(0.725094,0,0.334138,0),ZIndex=4,Text="SPEED",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+						{n="Label",c="TextLabel",a={F2R="1076:4918"},p={Position=UDim2.new(0.155431,0,0.274159,0),Size=UDim2.new(0.689139,0,0.334138,0),ZIndex=4,Text="SPEED",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 							{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 							{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 						}},
@@ -1194,11 +1194,11 @@ local SPEC = {
 								{c="UIGradient",p={Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.14,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.86,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(1,Color3.fromHex("#0a0b10"))}),Rotation=0,Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.72),NumberSequenceKeypoint.new(0.14,1),NumberSequenceKeypoint.new(0.86,1),NumberSequenceKeypoint.new(1,0.72)})}}
 							}}
 						}},
-						{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.192884,0,0.3075,0),Size=UDim2.new(0.653184,0,0.334138,0),ZIndex=3,Text="MEGA",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+						{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.192884,0,0.3075,0),Size=UDim2.new(0.614232,0,0.334138,0),ZIndex=3,Text="MEGA",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 							{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 							{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 						}},
-						{n="Label",c="TextLabel",a={F2R="1076:4927"},p={Position=UDim2.new(0.192884,0,0.274159,0),Size=UDim2.new(0.653184,0,0.334138,0),ZIndex=4,Text="MEGA",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+						{n="Label",c="TextLabel",a={F2R="1076:4927"},p={Position=UDim2.new(0.192884,0,0.274159,0),Size=UDim2.new(0.614232,0,0.334138,0),ZIndex=4,Text="MEGA",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 							{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 							{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 						}},
@@ -1236,11 +1236,11 @@ local SPEC = {
 							{c="UICorner",p={CornerRadius=UDim.new(0.06249,0)}},
 							{n="Sunburst_spin",c="ImageLabel",a={F2R="1076:4937"},p={Position=UDim2.new(-0.070373,0,-1.035897,0),Size=UDim2.new(1.14074,0,3.224918,0),ZIndex=1,Image=(IMG["63a95130"] or ""),ImageTransparency=0.7,ScaleType=Enum.ScaleType.Crop}}
 						}},
-						{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.096667,0,0.3075,0),Size=UDim2.new(0.845333,0,0.334138,0),ZIndex=5,Text="MUTATION: NONE",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+						{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.096667,0,0.3075,0),Size=UDim2.new(0.806667,0,0.334138,0),ZIndex=5,Text="MUTATION: NONE",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 							{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 							{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 						}},
-						{n="Label",c="TextLabel",a={F2R="1076:4938"},p={Position=UDim2.new(0.096667,0,0.274159,0),Size=UDim2.new(0.845333,0,0.334138,0),ZIndex=6,Text="MUTATION: NONE",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+						{n="Label",c="TextLabel",a={F2R="1076:4938"},p={Position=UDim2.new(0.096667,0,0.274159,0),Size=UDim2.new(0.806667,0,0.334138,0),ZIndex=6,Text="MUTATION: NONE",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 							{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 							{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 						}}
@@ -1265,11 +1265,11 @@ local SPEC = {
 							{c="UICorner",p={CornerRadius=UDim.new(0.06249,0)}},
 							{n="Sunburst_spin",c="ImageLabel",a={F2R="1076:4945"},p={Position=UDim2.new(-0.277782,0,-1.035897,0),Size=UDim2.new(1.555555,0,3.224918,0),ZIndex=1,Image=(IMG["63a95130"] or ""),ImageTransparency=0.55,ScaleType=Enum.ScaleType.Crop}}
 						}},
-						{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.35,0,0.3075,0),Size=UDim2.new(0.322727,0,0.334138,0),ZIndex=5,Text="GIVE",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+						{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.35,0,0.3075,0),Size=UDim2.new(0.3,0,0.334138,0),ZIndex=5,Text="GIVE",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 							{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 							{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 						}},
-						{n="Label",c="TextLabel",a={F2R="1076:4946"},p={Position=UDim2.new(0.35,0,0.274159,0),Size=UDim2.new(0.322727,0,0.334138,0),ZIndex=6,Text="GIVE",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+						{n="Label",c="TextLabel",a={F2R="1076:4946"},p={Position=UDim2.new(0.35,0,0.274159,0),Size=UDim2.new(0.3,0,0.334138,0),ZIndex=6,Text="GIVE",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 							{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 							{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 						}}
@@ -1483,11 +1483,11 @@ local SPEC = {
 							{c="UICorner",p={CornerRadius=UDim.new(0.06249,0)}},
 							{n="Sunburst_spin",c="ImageLabel",a={F2R="1078:4824"},p={Position=UDim2.new(0.207501,0,-1.035897,0),Size=UDim2.new(0.584995,0,3.224918,0),ZIndex=1,Image=(IMG["63a95130"] or ""),ImageTransparency=0.55,ScaleType=Enum.ScaleType.Crop}}
 						}},
-						{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.373504,0,0.3075,0),Size=UDim2.new(0.265299,0,0.334138,0),ZIndex=5,Text="GIVE TITLE",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+						{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.373504,0,0.3075,0),Size=UDim2.new(0.252991,0,0.334138,0),ZIndex=5,Text="GIVE TITLE",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 							{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 							{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 						}},
-						{n="Label",c="TextLabel",a={F2R="1078:4825"},p={Position=UDim2.new(0.373504,0,0.274159,0),Size=UDim2.new(0.265299,0,0.334138,0),ZIndex=6,Text="GIVE TITLE",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+						{n="Label",c="TextLabel",a={F2R="1078:4825"},p={Position=UDim2.new(0.373504,0,0.274159,0),Size=UDim2.new(0.252991,0,0.334138,0),ZIndex=6,Text="GIVE TITLE",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 							{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 							{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 						}}
@@ -1510,17 +1510,17 @@ local SPEC = {
 							{c="UICorner",p={CornerRadius=UDim.new(0.06249,0)}},
 							{n="Sunburst_spin",c="ImageLabel",a={F2R="1078:4832"},p={Position=UDim2.new(0.207501,0,-1.037482,0),Size=UDim2.new(0.584995,0,3.224918,0),ZIndex=1,Image=(IMG["63a95130"] or ""),ImageTransparency=0.7,ScaleType=Enum.ScaleType.Crop}}
 						}},
-						{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.32735,0,0.3075,0),Size=UDim2.new(0.358632,0,0.334138,0),ZIndex=5,Text="REMOVE TITLE",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+						{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.32735,0,0.3075,0),Size=UDim2.new(0.345299,0,0.334138,0),ZIndex=5,Text="REMOVE TITLE",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 							{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 							{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Miter,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 						}},
-						{n="Label",c="TextLabel",a={F2R="1078:4833"},p={Position=UDim2.new(0.32735,0,0.274159,0),Size=UDim2.new(0.358632,0,0.334138,0),ZIndex=6,Text="REMOVE TITLE",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+						{n="Label",c="TextLabel",a={F2R="1078:4833"},p={Position=UDim2.new(0.32735,0,0.274159,0),Size=UDim2.new(0.345299,0,0.334138,0),ZIndex=6,Text="REMOVE TITLE",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 							{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 							{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Miter,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 						}}
 					}}
 				}},
-				{n="SectionTitle",c="TextLabel",a={F2R="1078:4834"},p={Position=UDim2.new(0,0,0.433042,0),Size=UDim2.new(0.448305,0,0.054765,0),ZIndex=4,Text="WEEKLY TITLES : reset every Monday",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffd91c"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.223},k={
+				{n="SectionTitle",c="TextLabel",a={F2R="1078:4834"},p={Position=UDim2.new(0,0,0.433042,0),Size=UDim2.new(0.444068,0,0.054765,0),ZIndex=4,Text="WEEKLY TITLES : reset every Monday",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffd91c"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.223},k={
 					{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 					{c="UIStroke",p={Color=Color3.fromHex("#1b1b24"),Thickness=0.08,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 				}},
@@ -1759,18 +1759,18 @@ local SPEC = {
 						{c="UICorner",p={CornerRadius=UDim.new(0.06249,0)}},
 						{n="Sunburst_spin",c="ImageLabel",a={F2R="1077:6380"},p={Position=UDim2.new(0.204979,0,-1.035897,0),Size=UDim2.new(0.590038,0,3.224918,0),ZIndex=1,Image=(IMG["63a95130"] or ""),ImageTransparency=0.55,ScaleType=Enum.ScaleType.Crop}}
 					}},
-					{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.331034,0,0.3075,0),Size=UDim2.new(0.351379,0,0.334138,0),ZIndex=5,Text="LAUNCH POLL",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+					{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.331034,0,0.3075,0),Size=UDim2.new(0.337931,0,0.334138,0),ZIndex=5,Text="LAUNCH POLL",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 						{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 						{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 					}},
-					{n="Label",c="TextLabel",a={F2R="1077:6381"},p={Position=UDim2.new(0.331034,0,0.274159,0),Size=UDim2.new(0.351379,0,0.334138,0),ZIndex=6,Text="LAUNCH POLL",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+					{n="Label",c="TextLabel",a={F2R="1077:6381"},p={Position=UDim2.new(0.331034,0,0.274159,0),Size=UDim2.new(0.337931,0,0.334138,0),ZIndex=6,Text="LAUNCH POLL",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 						{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 						{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 					}}
 				}}
 			}},
 			{n="StatsSection",c="Frame",a={F2R="A:1"},p={Position=UDim2.new(0,0,0,0),Size=UDim2.new(1,0,0.487627,0),Visible=false,ZIndex=5},k={
-				{n="SectionTitle",c="TextLabel",a={F2R="1078:5658"},p={Position=UDim2.new(0,0,0,0),Size=UDim2.new(0.541356,0,0.112309,0),ZIndex=1,Text="CASH AND SPEED : type an amount, tap GIVE",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffd91c"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.223},k={
+				{n="SectionTitle",c="TextLabel",a={F2R="1078:5658"},p={Position=UDim2.new(0,0,0,0),Size=UDim2.new(0.537288,0,0.112309,0),ZIndex=1,Text="CASH AND SPEED : type an amount, tap GIVE",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffd91c"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.223},k={
 					{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 					{c="UIStroke",p={Color=Color3.fromHex("#1b1b24"),Thickness=0.08,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 				}},
@@ -1778,7 +1778,7 @@ local SPEC = {
 					{c="UICorner",p={CornerRadius=UDim.new(0.05357,0)}},
 					{c="UIStroke",p={Color=Color3.fromHex("#3a4060"),Thickness=0.00339,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Border,BorderStrokePosition=Enum.BorderStrokePosition.Inner,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}},
 					{n="Icon_cash",c="ImageLabel",a={F2R="1078:5660"},p={Position=UDim2.new(0.013559,0,0.196429,0),Size=UDim2.new(0.057627,0,0.607143,0),ClipsDescendants=true,ZIndex=1,Image=(IMG["6798aa54"] or ""),ScaleType=Enum.ScaleType.Fit}},
-					{n="StatName",c="TextLabel",a={F2R="1078:5661"},p={Position=UDim2.new(0.081356,0,0.160714,0),Size=UDim2.new(0.069661,0,0.268739,0),ZIndex=2,Text="CASH",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.223},k={
+					{n="StatName",c="TextLabel",a={F2R="1078:5661"},p={Position=UDim2.new(0.081356,0,0.160714,0),Size=UDim2.new(0.066102,0,0.268739,0),ZIndex=2,Text="CASH",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.223},k={
 						{c="UITextSizeConstraint",p={MinTextSize=12.734}}
 					}},
 					{n="NowLabel",c="TextLabel",a={F2R="1078:5662"},p={Position=UDim2.new(0.081356,0,0.482143,0),Size=UDim2.new(0.122034,0,0.237731,0),ZIndex=3,Text="now $1.25M",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=13,TextScaled=true,TextColor3=Color3.fromHex("#9aa2bc"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.248},k={
@@ -1808,11 +1808,11 @@ local SPEC = {
 							{c="UICorner",p={CornerRadius=UDim.new(0.06249,0)}},
 							{n="Sunburst_spin",c="ImageLabel",a={F2R="1078:5671"},p={Position=UDim2.new(-0.450622,0,-1.035897,0),Size=UDim2.new(1.901233,0,3.224918,0),ZIndex=1,Image=(IMG["63a95130"] or ""),ImageTransparency=0.55,ScaleType=Enum.ScaleType.Crop}}
 						}},
-						{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.316667,0,0.3075,0),Size=UDim2.new(0.394444,0,0.334138,0),ZIndex=5,Text="GIVE",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+						{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.316667,0,0.3075,0),Size=UDim2.new(0.366667,0,0.334138,0),ZIndex=5,Text="GIVE",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 							{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 							{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 						}},
-						{n="Label",c="TextLabel",a={F2R="1078:5672"},p={Position=UDim2.new(0.316667,0,0.274159,0),Size=UDim2.new(0.394444,0,0.334138,0),ZIndex=6,Text="GIVE",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+						{n="Label",c="TextLabel",a={F2R="1078:5672"},p={Position=UDim2.new(0.316667,0,0.274159,0),Size=UDim2.new(0.366667,0,0.334138,0),ZIndex=6,Text="GIVE",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 							{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 							{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 						}}
@@ -1852,11 +1852,11 @@ local SPEC = {
 							{c="UICorner",p={CornerRadius=UDim.new(0.06249,0)}},
 							{n="Sunburst_spin",c="ImageLabel",a={F2R="1078:5685"},p={Position=UDim2.new(-0.450622,0,-1.035897,0),Size=UDim2.new(1.901233,0,3.224918,0),ZIndex=1,Image=(IMG["63a95130"] or ""),ImageTransparency=0.55,ScaleType=Enum.ScaleType.Crop}}
 						}},
-						{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.316667,0,0.3075,0),Size=UDim2.new(0.394444,0,0.334138,0),ZIndex=5,Text="GIVE",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+						{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.316667,0,0.3075,0),Size=UDim2.new(0.366667,0,0.334138,0),ZIndex=5,Text="GIVE",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 							{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 							{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 						}},
-						{n="Label",c="TextLabel",a={F2R="1078:5686"},p={Position=UDim2.new(0.316667,0,0.274159,0),Size=UDim2.new(0.394444,0,0.334138,0),ZIndex=6,Text="GIVE",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+						{n="Label",c="TextLabel",a={F2R="1078:5686"},p={Position=UDim2.new(0.316667,0,0.274159,0),Size=UDim2.new(0.366667,0,0.334138,0),ZIndex=6,Text="GIVE",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 							{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 							{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 						}}
@@ -1864,7 +1864,7 @@ local SPEC = {
 				}}
 			}},
 			{n="BaseSection",c="Frame",a={F2R="A:2"},p={Position=UDim2.new(0,0,0.502183,0),Size=UDim2.new(1,0,0.497817,0),Visible=false,ZIndex=6},k={
-				{n="SectionTitle",c="TextLabel",a={F2R="1078:5687"},p={Position=UDim2.new(0,0,0,0),Size=UDim2.new(0.404068,0,0.11001,0),ZIndex=1,Text="LEVELS : tap - or + to change now",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffd91c"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.223},k={
+				{n="SectionTitle",c="TextLabel",a={F2R="1078:5687"},p={Position=UDim2.new(0,0,0,0),Size=UDim2.new(0.4,0,0.11001,0),ZIndex=1,Text="LEVELS : tap - or + to change now",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffd91c"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.223},k={
 					{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 					{c="UIStroke",p={Color=Color3.fromHex("#1b1b24"),Thickness=0.08,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 				}},
@@ -1930,7 +1930,7 @@ local SPEC = {
 							{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.0646,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 						}}
 					}},
-					{n="RangeHint",c="TextLabel",a={F2R="1078:5708"},p={Position=UDim2.new(0.391382,0,0.766667,0),Size=UDim2.new(0.23069,0,0.154353,0),ZIndex=5,Text="0 to 19",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=14,TextScaled=true,TextColor3=Color3.fromHex("#9aa2bc"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.21},k={
+					{n="RangeHint",c="TextLabel",a={F2R="1078:5708"},p={Position=UDim2.new(0.391382,0,0.766667,0),Size=UDim2.new(0.217242,0,0.154353,0),ZIndex=5,Text="0 to 19",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=14,TextScaled=true,TextColor3=Color3.fromHex("#9aa2bc"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.21},k={
 						{c="UITextSizeConstraint",p={MinTextSize=12.734}}
 					}}
 				}},
@@ -2250,11 +2250,11 @@ local SPEC = {
 							{c="UIGradient",p={Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.14,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.86,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(1,Color3.fromHex("#0a0b10"))}),Rotation=0,Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.72),NumberSequenceKeypoint.new(0.14,1),NumberSequenceKeypoint.new(0.86,1),NumberSequenceKeypoint.new(1,0.72)})}}
 						}}
 					}},
-					{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.2,0,0.418591,0),Size=UDim2.new(0.622667,0,0.334138,0),ZIndex=3,Text="THIS SERVER",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+					{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.2,0,0.418591,0),Size=UDim2.new(0.6,0,0.334138,0),ZIndex=3,Text="THIS SERVER",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 						{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 						{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 					}},
-					{n="Label",c="TextLabel",a={F2R="1080:4873"},p={Position=UDim2.new(0.2,0,0.38525,0),Size=UDim2.new(0.622667,0,0.334138,0),ZIndex=4,Text="THIS SERVER",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+					{n="Label",c="TextLabel",a={F2R="1080:4873"},p={Position=UDim2.new(0.2,0,0.38525,0),Size=UDim2.new(0.6,0,0.334138,0),ZIndex=4,Text="THIS SERVER",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 						{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 						{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 					}}
@@ -2305,11 +2305,11 @@ local SPEC = {
 							{c="UIGradient",p={Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.14,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.86,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(1,Color3.fromHex("#0a0b10"))}),Rotation=0,Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.72),NumberSequenceKeypoint.new(0.14,1),NumberSequenceKeypoint.new(0.86,1),NumberSequenceKeypoint.new(1,0.72)})}}
 						}}
 					}},
-					{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.19,0,0.3075,0),Size=UDim2.new(0.642667,0,0.334138,0),ZIndex=3,Text="ALL SERVERS",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+					{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.19,0,0.3075,0),Size=UDim2.new(0.62,0,0.334138,0),ZIndex=3,Text="ALL SERVERS",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 						{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 						{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 					}},
-					{n="Label",c="TextLabel",a={F2R="1080:4881"},p={Position=UDim2.new(0.19,0,0.274159,0),Size=UDim2.new(0.642667,0,0.334138,0),ZIndex=4,Text="ALL SERVERS",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+					{n="Label",c="TextLabel",a={F2R="1080:4881"},p={Position=UDim2.new(0.19,0,0.274159,0),Size=UDim2.new(0.62,0,0.334138,0),ZIndex=4,Text="ALL SERVERS",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 						{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 						{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 					}},
@@ -2335,11 +2335,11 @@ local SPEC = {
 						{c="UICorner",p={CornerRadius=UDim.new(0.06249,0)}},
 						{n="Sunburst_spin",c="ImageLabel",a={F2R="1080:4889"},p={Position=UDim2.new(0.187752,0,-1.035897,0),Size=UDim2.new(0.624493,0,3.224918,0),ZIndex=1,Image=(IMG["63a95130"] or ""),ImageTransparency=0.55,ScaleType=Enum.ScaleType.Crop}}
 					}},
-					{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.304745,0,0.3075,0),Size=UDim2.new(0.408759,0,0.334138,0),ZIndex=5,Text="LAUNCH EVENT",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+					{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.304745,0,0.3075,0),Size=UDim2.new(0.390511,0,0.334138,0),ZIndex=5,Text="LAUNCH EVENT",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 						{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 						{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 					}},
-					{n="Label",c="TextLabel",a={F2R="1080:4890"},p={Position=UDim2.new(0.304745,0,0.274159,0),Size=UDim2.new(0.408759,0,0.334138,0),ZIndex=6,Text="LAUNCH EVENT",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+					{n="Label",c="TextLabel",a={F2R="1080:4890"},p={Position=UDim2.new(0.304745,0,0.274159,0),Size=UDim2.new(0.390511,0,0.334138,0),ZIndex=6,Text="LAUNCH EVENT",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 						{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 						{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 					}}
@@ -2396,11 +2396,11 @@ local SPEC = {
 							{c="UIGradient",p={Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.14,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.86,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(1,Color3.fromHex("#0a0b10"))}),Rotation=0,Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.72),NumberSequenceKeypoint.new(0.14,1),NumberSequenceKeypoint.new(0.86,1),NumberSequenceKeypoint.new(1,0.72)})}}
 						}}
 					}},
-					{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.37,0,0.418591,0),Size=UDim2.new(0.285,0,0.334138,0),ZIndex=3,Text="ALL",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+					{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.37,0,0.418591,0),Size=UDim2.new(0.26,0,0.334138,0),ZIndex=3,Text="ALL",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 						{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 						{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 					}},
-					{n="Label",c="TextLabel",a={F2R="1077:9755"},p={Position=UDim2.new(0.37,0,0.38525,0),Size=UDim2.new(0.285,0,0.334138,0),ZIndex=4,Text="ALL",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+					{n="Label",c="TextLabel",a={F2R="1077:9755"},p={Position=UDim2.new(0.37,0,0.38525,0),Size=UDim2.new(0.26,0,0.334138,0),ZIndex=4,Text="ALL",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 						{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 						{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 					}}
@@ -2451,11 +2451,11 @@ local SPEC = {
 							{c="UIGradient",p={Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.14,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.86,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(1,Color3.fromHex("#0a0b10"))}),Rotation=0,Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.72),NumberSequenceKeypoint.new(0.14,1),NumberSequenceKeypoint.new(0.86,1),NumberSequenceKeypoint.new(1,0.72)})}}
 						}}
 					}},
-					{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.395,0,0.3075,0),Size=UDim2.new(0.231,0,0.334138,0),ZIndex=3,Text="ME",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+					{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.395,0,0.3075,0),Size=UDim2.new(0.21,0,0.334138,0),ZIndex=3,Text="ME",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 						{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 						{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 					}},
-					{n="Label",c="TextLabel",a={F2R="1077:9763"},p={Position=UDim2.new(0.395,0,0.274159,0),Size=UDim2.new(0.231,0,0.334138,0),ZIndex=4,Text="ME",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+					{n="Label",c="TextLabel",a={F2R="1077:9763"},p={Position=UDim2.new(0.395,0,0.274159,0),Size=UDim2.new(0.21,0,0.334138,0),ZIndex=4,Text="ME",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 						{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 						{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 					}},
@@ -2509,11 +2509,11 @@ local SPEC = {
 							{c="UIGradient",p={Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.14,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.86,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(1,Color3.fromHex("#0a0b10"))}),Rotation=0,Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.72),NumberSequenceKeypoint.new(0.14,1),NumberSequenceKeypoint.new(0.86,1),NumberSequenceKeypoint.new(1,0.72)})}}
 						}}
 					}},
-					{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.305,0,0.3075,0),Size=UDim2.new(0.415,0,0.334138,0),ZIndex=3,Text="BANS",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+					{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.305,0,0.3075,0),Size=UDim2.new(0.39,0,0.334138,0),ZIndex=3,Text="BANS",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 						{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 						{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 					}},
-					{n="Label",c="TextLabel",a={F2R="1077:9772"},p={Position=UDim2.new(0.305,0,0.274159,0),Size=UDim2.new(0.415,0,0.334138,0),ZIndex=4,Text="BANS",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+					{n="Label",c="TextLabel",a={F2R="1077:9772"},p={Position=UDim2.new(0.305,0,0.274159,0),Size=UDim2.new(0.39,0,0.334138,0),ZIndex=4,Text="BANS",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 						{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 						{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 					}},
@@ -2567,11 +2567,11 @@ local SPEC = {
 							{c="UIGradient",p={Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.14,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(0.86,Color3.fromHex("#0a0b10")),ColorSequenceKeypoint.new(1,Color3.fromHex("#0a0b10"))}),Rotation=0,Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.72),NumberSequenceKeypoint.new(0.14,1),NumberSequenceKeypoint.new(0.86,1),NumberSequenceKeypoint.new(1,0.72)})}}
 						}}
 					}},
-					{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.23,0,0.3075,0),Size=UDim2.new(0.572,0,0.334138,0),ZIndex=3,Text="EVENTS",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+					{n="F2R_Shadow_Label",c="TextLabel",a={F2R=""},p={Position=UDim2.new(0.23,0,0.3075,0),Size=UDim2.new(0.54,0,0.334138,0),ZIndex=3,Text="EVENTS",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#000000"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 						{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 						{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 					}},
-					{n="Label",c="TextLabel",a={F2R="1077:9781"},p={Position=UDim2.new(0.23,0,0.274159,0),Size=UDim2.new(0.572,0,0.334138,0),ZIndex=4,Text="EVENTS",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
+					{n="Label",c="TextLabel",a={F2R="1077:9781"},p={Position=UDim2.new(0.23,0,0.274159,0),Size=UDim2.new(0.54,0,0.334138,0),ZIndex=4,Text="EVENTS",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.195},k={
 						{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 						{c="UIStroke",p={Color=Color3.fromHex("#000000"),Thickness=0.1206,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 					}},
@@ -2685,7 +2685,7 @@ local SPEC = {
 						}}
 					}}
 				}},
-				{n="CountLabel",c="TextLabel",a={F2R="1077:10620"},p={Position=UDim2.new(0.89661,0,0.116448,0),Size=UDim2.new(0.108305,0,0.054765,0),ZIndex=3,Text="5 TODAY",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffd91c"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.223},k={
+				{n="CountLabel",c="TextLabel",a={F2R="1077:10620"},p={Position=UDim2.new(0.89661,0,0.116448,0),Size=UDim2.new(0.10339,0,0.054765,0),ZIndex=3,Text="5 TODAY",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=15,TextScaled=true,TextColor3=Color3.fromHex("#ffd91c"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.223},k={
 					{c="UITextSizeConstraint",p={MinTextSize=12.734}}
 				}},
 				{n="MailList",c="ScrollingFrame",a={F2R="A:7"},p={Position=UDim2.new(0,0,0.247453,0),Size=UDim2.new(0.983051,0,0.451237,0),ClipsDescendants=true,ZIndex=4,ScrollBarThickness=5,ScrollBarImageColor3=Color3.fromHex("#8a90a8"),CanvasSize=UDim2.new(0,0,0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,ScrollingDirection=Enum.ScrollingDirection.Y},k={
