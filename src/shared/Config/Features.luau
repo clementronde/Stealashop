@@ -3676,6 +3676,36 @@ local Features = {
 	UnlockBannerAction = false,
 	-- L-905 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	UnlockBannerActionDev = true,
+	-- Boutique Robux du 14/12 (Clément, L-886, L-888, L-890, L-901 ; réponses de L-892 points 4 à 6). Lus au chargement de
+	-- Config/Monetization (pris au prochain serveur), sauf RobuxTierCardsV86 (à chaque rafraîchissement de la boutique).
+	-- L-886 : VIP à +15 % de revenus et +15 % de gains du tapis, plus de +10 s de verrou (CurtainBonus) ; deux produits
+	-- « ×2 Cash » et « ×2 Speed » (CashX2, SpeedX2 : 30 min, joueur seul, 19 R$ ; un rachat ajoute 30 min), attributs du
+	-- Player CashX2Until et SpeedX2Until (os.time() de fin). Un boost déjà payé garde son effet coupé. Éteint en PROD
+	-- (décision C2 : argent, achats) ; false = VIP à +10 % et +10 s, aucun produit ×2, exactement comme avant.
+	VipAndX2Boosts = false,
+	-- L-886 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	VipAndX2BoostsDev = true,
+	-- L-888 : prix de secours de Server Luck ×2 / ×4 / ×8 à 19 / 49 / 99 R$ (avant 149 / 399 / 999). Règle « ×4 seulement
+	-- si ×2 tourne » inchangée (ServerLuckStairs). Les prix du Creator Hub se changent à part. Éteint en PROD (C2 : achats) ;
+	-- false = 149 / 399 / 999, comme avant.
+	ServerLuckLowPrices = false,
+	-- L-888 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ServerLuckLowPricesDev = true,
+	-- L-890 (boutique v8.6, Clément 13/12) : avec RobuxTierCards, la carte unique de chaque échelle (Cash, Speed, Server
+	-- Luck) écrit aussi les éléments v8.6 qu'elle porte (TitleMult, Title, GainFrom, Gain ; au dernier palier « MAX » dans
+	-- Price, RobuxIcon, GainFrom et GainArrow cachés, voile DisabledVeil, achat sans effet) et fait un petit pop (1,06 → 1 en
+	-- 0,2 s) quand elle passe au palier suivant. Carte sans ces éléments : comme avant. Éteint en PROD (C2) ; false = comme
+	-- avant.
+	RobuxTierCardsV86 = false,
+	-- L-890 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	RobuxTierCardsV86Dev = true,
+	-- L-901 : produit « Lock 10 min » (Lock10, 30 R$, verrouille sa boutique 10 min ; vendu seulement où Features.ShopLock
+	-- n'est pas coupé ; livré par SkillTreeService.LockFor, à ajouter) et carte du gamepass FastOpen renommée « Long Lock »
+	-- (nom et texte seulement ; l'effet ×2 du verrou est à part). Éteint en PROD (C2 : achats) ; false = ni Lock 10 min, ni
+	-- Long Lock : Quick Lock, exactement comme avant.
+	LockOffersL901 = false,
+	-- L-901 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	LockOffersL901Dev = true,
 }
 
 export type Features = typeof(Features)

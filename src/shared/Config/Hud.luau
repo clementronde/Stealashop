@@ -7,6 +7,25 @@
 -- Unités : secondes ; échelles en part de la taille posée par Clément (1 = sa taille).
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
+local Features = require(script.Parent.Features)
+
+-- 14/12 (L-886, Features.VipAndX2Boosts partout, ou VipAndX2BoostsDev dans le jeu DEV : Config/ProductIds.IsDev, lu sans
+-- require statique) : VIP à +15 % de revenus, texte de la pastille VipBoost « +15% ». Coupé : « +10% », comme avant.
+local VIP_15 = (function(): boolean
+	local raw = Features :: any
+	if raw.VipAndX2Boosts == true then
+		return true
+	end
+	if raw.VipAndX2BoostsDev ~= true then
+		return false
+	end
+	local module = script.Parent:FindFirstChild("ProductIds")
+	if module == nil then
+		return false
+	end
+	local ok, ids = pcall(require, module :: any)
+	return ok and type(ids) == "table" and (ids :: any).IsDev == true
+end)()
 
 local Hud = {
 	-- L-182 point 4 : après un achat (toute baisse de l'attribut Cash), le compteur Cash décompte de l'ancienne
@@ -129,7 +148,7 @@ local Hud = {
 		-- false : cachée sans ami présent. V0 (choix de Clément dans Studio).
 		FriendAtZero = true,
 		FriendText = "+%d%%",
-		VipText = "+10%", -- doc 4.1 et L-189 : « +10% » de revenus (le bonus VIP n'est pas encore codé)
+		VipText = if VIP_15 then "+15%" else "+10%", -- doc 4.1 et L-189 : « +10% » de revenus ; L-886 (VipAndX2Boosts) : « +15% »
 		MultiplierText = "x%g", -- L-189 : « x2 »
 	},
 	-- Vague 70 (a230, L-189, demande de Clément) : le revenu de l'objet tenu en main, au-dessus de lui (HeldIncomeController).

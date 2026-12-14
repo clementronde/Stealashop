@@ -57,6 +57,11 @@
 -- ×2 Speed 19, ×4 49, ×8 99, ×16 199, ×32 399, ×64 799 ; ×2 Cash 19 ; échelle ×N Cash (Features.CashTiers, CashTiersDev
 -- en DEV : CashTier4, 8, 16 à 49, 99, 199, CashTiers et CashMultiplier plus bas, même logique que l'échelle Speed) ;
 -- packs de Speed (Features.SpeedPacks, SpeedPacksDev en DEV : Speed10 à Speed480, onglet « Speed », SpeedPackAmount).
+-- Boutique du 14/12 (Clément ; L-886, L-888, L-890, L-901, réponses de L-892 points 4 à 6), un interrupteur par demande :
+--   - Features.VipAndX2Boosts (L-886) : VIP à +15 % de revenus et +15 % de gains du tapis, sans +10 s de verrou ; produits
+--     ×2 Cash et ×2 Speed (CashX2, SpeedX2 : 30 min, joueur seul, 19 R$ ; X2Boosts plus bas) ;
+--   - Features.ServerLuckLowPrices (L-888) : Server Luck ×2 / ×4 / ×8 à 19 / 49 / 99 R$ ;
+--   - Features.LockOffersL901 (L-901) : produit Lock 10 min (Lock10, 30 R$) et carte FastOpen renommée « Long Lock ».
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 local Boosts = require(script.Parent.Boosts)
@@ -133,6 +138,9 @@ export type ProductKey =
 	| "Speed60"
 	| "Speed180"
 	| "Speed480"
+	| "CashX2" -- 14/12 (L-886) : ×2 Cash 30 min, joueur seul (X2Boosts)
+	| "SpeedX2" -- 14/12 (L-886) : ×2 Speed 30 min, joueur seul (X2Boosts)
+	| "Lock10" -- 14/12 (L-901) : verrou de sa boutique 10 min (LockMinutes)
 	| "Crate" -- a285 : la caisse exclusive (Crate plus bas, pas dans Products : un produit par lot, Crate.Packs)
 
 -- Un gamepass (achat unique, 4.1).
@@ -189,6 +197,8 @@ export type Product = {
 	Luck: number?, -- vague 72 (a247) : chance du serveur, facteur de la chance des colis pour tout le serveur
 	LuckMinutes: number?, -- vague 72 (a247) : sa durée (min)
 	SpeedMinutes: number?, -- L-807 : pack de Speed, minutes du tapis du joueur (SpeedPackAmount)
+	X2: ("Cash" | "Speed")?, -- 14/12 (L-886) : boost ×2 du joueur seul (X2Boosts plus bas)
+	LockMinutes: number?, -- 14/12 (L-901) : Lock 10 min, minutes de verrou de sa boutique (SkillTreeService.LockFor)
 }
 
 -- Vague 63 (L-196 point 3, L-204) : un boost du HUD (Config/Boosts) montré aussi dans l'onglet Boosts de la
@@ -256,8 +266,21 @@ local VIP_PASS = switchOn("VIPPass")
 -- donne l'effet (CashMultiplier, TrainingMultiplier, VIP.Live plus bas ; boutique coupée : MonetizationService). Lu au
 -- chargement, comme ces interrupteurs. Coupé : comme avant.
 local PAID_EFFECT_KEPT = switchOn("PaidEffectKept")
-local VIP_EFFECT = if (Features :: any).ShopLock ~= false
-	then "+10% income, VIP title, chat tag, +10s lock"
+-- 14/12 (L-886, Clément ; Features.VipAndX2Boosts, VipAndX2BoostsDev) : VIP à +15 % de revenus et +15 % de gains du tapis,
+-- sans « +10s lock » ; produits ×2 Cash et ×2 Speed (X2Boosts plus bas). Coupé : comme avant.
+local VIP_X2 = switchOn("VipAndX2Boosts")
+-- 14/12 (L-888, Clément ; Features.ServerLuckLowPrices) : Server Luck ×2 / ×4 / ×8 à 19 / 49 / 99 R$. Coupé : 149 / 399 / 999.
+local LUCK_LOW = switchOn("ServerLuckLowPrices")
+-- 14/12 (L-901, Clément ; Features.LockOffersL901) : Lock 10 min (30 R$, seulement là où le verrou existe : Features.ShopLock)
+-- et carte FastOpen « Long Lock » (nom et texte ; proposition docs/claude/gamepasses/LongLock.md). Coupé : comme avant.
+local LOCK_OFFERS = switchOn("LockOffersL901")
+-- Relecture du 14/12 : la carte FastOpen ne s'appelle « Long Lock » que si son effet existe aussi dans ce jeu
+-- (Features.LongLockFactor : verrou ×2, SkillTreeService) ; un seul des deux allumé : « Quick Lock », nom et effet d'avant.
+local LONG_LOCK_CARD = LOCK_OFFERS and switchOn("LongLockFactor")
+local SHOP_LOCK = (Features :: any).ShopLock ~= false
+local VIP_EFFECT = if VIP_X2
+	then "+15% income, +15% speed, VIP title, chat tag"
+	elseif SHOP_LOCK then "+10% income, VIP title, chat tag, +10s lock"
 	else "+10% income, VIP title, chat tag"
 
 -- Gamepasses (4.1), dans l'ordre de la maquette (×2 CASH, ×2 TRAINING, VIP, AUTO COLLECT, FAST OPEN,
@@ -279,10 +302,13 @@ local Passes: { Pass } = {
 	{ Key = "DoubleSpeed", Id = 2101984255, Order = 3, Price = 19, Ready = true, CardColor = Color3.fromHex("F2553A"), Multiplier = 2, DisplayName = "×2 Speed", Effect = "×2 speed on the treadmill", Icon = "UI_Icon_SpeedBoost", HudButton = "SpeedBoostButton" },
 	-- a485 (L-351 question 7) : verrou +10 s (avant +30 s). L-804 (12/12) : effet codé, vendu avec Features.VIPPass (Ready) ;
 	-- plus d'aura (retirées le 07/12, L-645) : titre VIP, tag de chat, +10 % de revenus (Monetization.VIP plus bas).
-	{ Key = "VIP", Id = 2120434036, Order = 4, Price = 249, Ready = VIP_PASS, CardColor = Color3.fromHex("8A5CF0"), CurtainBonus = 10, DisplayName = "VIP", Effect = VIP_EFFECT, Icon = "UI_Icon_GP_VIP" },
+	-- 14/12 (L-886, VipAndX2Boosts) : plus de CurtainBonus (le « +10s lock » sort de l'offre).
+	{ Key = "VIP", Id = 2120434036, Order = 4, Price = 249, Ready = VIP_PASS, CardColor = Color3.fromHex("8A5CF0"), CurtainBonus = if VIP_X2 then nil else 10, DisplayName = "VIP", Effect = VIP_EFFECT, Icon = "UI_Icon_GP_VIP" },
 	{ Key = "AutoCollect", Id = 2099027027, Order = 5, Price = 99, Ready = true, CardColor = Color3.fromHex("FFC928"), DisplayName = "Auto Collect", Effect = "Cash collects itself, anywhere", Icon = "UI_Icon_GP_AutoCollect" },
 	-- a485 (L-351 question 3) : « Quick Lock » (avant « Fast Open ») ; clé, attribut PassFastOpen et icône inchangés.
-	{ Key = "FastOpen", Id = 2099039016, Order = 6, Price = 99, Ready = true, CardColor = Color3.fromHex("2FA8F0"), DelayFactor = 0.5, DisplayName = "Quick Lock", Effect = "Anti-theft 2× shorter", Icon = "UI_Icon_GP_FastOpen" },
+	-- 14/12 (L-901, LockOffersL901 et LongLockFactor) : nom et texte « Long Lock » (docs/claude/gamepasses/LongLock.md) ; l'effet
+	-- (verrou ×2) est à part (SkillTreeService).
+	{ Key = "FastOpen", Id = 2099039016, Order = 6, Price = 99, Ready = true, CardColor = Color3.fromHex("2FA8F0"), DelayFactor = 0.5, DisplayName = if LONG_LOCK_CARD then "Long Lock" else "Quick Lock", Effect = if LONG_LOCK_CARD then "Shop lock lasts 2× longer" else "Anti-theft 2× shorter", Icon = "UI_Icon_GP_FastOpen" },
 	{ Key = "ExtraStands", Id = 2099033063, Order = 7, Price = 349, Ready = true, CardColor = Color3.fromHex("E05AD8"), Stands = 4, DisplayName = "+4 Displays", Effect = "4 extra displays · Unlocks with Floor 1", Icon = "UI_Icon_GP_Displays" }, -- 11/12 (Cantin, L-767) : « Unlocks with Floor 1 » PROVISOIRE, à retirer quand le modèle ExtraStandsSpot de Clément est posé et que l'achat se fait à l'étage
 	-- Texte V0 proposé, absent de la maquette. a485 (L-351 question 4) : 1,5 × le meilleur outil (avant 2,5 ×), jamais
 	-- plus que l'Angle Grinder ; effet pas encore codé (Ready = false).
@@ -421,9 +447,17 @@ local Products: { Product } = {
 	-- et textes. Vague 73 (a253, L-240 point 2) : icône UI_Icon_DP_Luck3, celle de la carte SERVER LUCK de Clément
 	-- (Luck3 n'est pas en vente, Ready = false : pas deux offres à la même icône tant qu'il le reste).
 	-- a476 (L-375, Clément 25/11 : « les chances durent 30 minutes ») : 30 min au lieu de 15 (LuckMinutes et Effect).
-	{ Key = "ServerLuck2", Id = 3743231933, Tab = "Boosts", Order = 8, Price = 149, Ready = SERVER_LUCK, CardColor = Color3.fromHex("3FC1FF"), Luck = 2, LuckMinutes = 30, DisplayName = "×2 Server Luck", Effect = "Whole server · 30 min", Icon = "UI_Icon_DP_Luck3" },
-	{ Key = "ServerLuck4", Id = 3743231953, Tab = "Boosts", Order = 9, Price = 399, Ready = SERVER_LUCK, CardColor = Color3.fromHex("B15CFF"), Luck = 4, LuckMinutes = 30, DisplayName = "×4 Server Luck", Effect = "Whole server · 30 min", Icon = "UI_Icon_DP_Luck3" },
-	{ Key = "ServerLuck8", Id = 3743231976, Tab = "Boosts", Order = 10, Price = 999, Ready = SERVER_LUCK, CardColor = Color3.fromHex("FFB21A"), Luck = 8, LuckMinutes = 30, DisplayName = "×8 Server Luck", Effect = "Whole server · 30 min", Icon = "UI_Icon_DP_Luck3" },
+	-- 14/12 (L-888, ServerLuckLowPrices) : 19 / 49 / 99 R$ (Clément, L-892 point 5).
+	{ Key = "ServerLuck2", Id = 3743231933, Tab = "Boosts", Order = 8, Price = if LUCK_LOW then 19 else 149, Ready = SERVER_LUCK, CardColor = Color3.fromHex("3FC1FF"), Luck = 2, LuckMinutes = 30, DisplayName = "×2 Server Luck", Effect = "Whole server · 30 min", Icon = "UI_Icon_DP_Luck3" },
+	{ Key = "ServerLuck4", Id = 3743231953, Tab = "Boosts", Order = 9, Price = if LUCK_LOW then 49 else 399, Ready = SERVER_LUCK, CardColor = Color3.fromHex("B15CFF"), Luck = 4, LuckMinutes = 30, DisplayName = "×4 Server Luck", Effect = "Whole server · 30 min", Icon = "UI_Icon_DP_Luck3" },
+	{ Key = "ServerLuck8", Id = 3743231976, Tab = "Boosts", Order = 10, Price = if LUCK_LOW then 99 else 999, Ready = SERVER_LUCK, CardColor = Color3.fromHex("FFB21A"), Luck = 8, LuckMinutes = 30, DisplayName = "×8 Server Luck", Effect = "Whole server · 30 min", Icon = "UI_Icon_DP_Luck3" },
+	-- 14/12 (L-886, Clément ; VipAndX2Boosts) : ×2 Cash et ×2 Speed, 30 min, joueur seul, 19 R$, à côté du Server Luck. Ids à 0
+	-- (pas encore créés : « Soon »). Icônes : celles des gamepasses ×2 Cash et ×2 Speed (V0, en attendant les cartes de Clément).
+	{ Key = "CashX2", Id = 0, Tab = "Boosts", Order = 11, Price = 19, Ready = VIP_X2, CardColor = Color3.fromHex("45D63A"), X2 = "Cash", DisplayName = "×2 Cash", Effect = "×2 income · 30 min", Icon = "UI_Icon_GP_x2Cash" },
+	{ Key = "SpeedX2", Id = 0, Tab = "Boosts", Order = 12, Price = 19, Ready = VIP_X2, CardColor = Color3.fromHex("F2553A"), X2 = "Speed", DisplayName = "×2 Speed", Effect = "×2 treadmill speed · 30 min", Icon = "UI_Icon_SpeedBoost" },
+	-- 14/12 (L-901, Clément : « Lock 10 min dans la base = 30 R$ » ; LockOffersL901) : verrou de sa boutique 10 min, vendu
+	-- seulement là où le verrou existe (Features.ShopLock). Id à 0 (pas encore créé : « Soon »). Icône V0 : celle du verrou.
+	{ Key = "Lock10", Id = 0, Tab = "Boosts", Order = 13, Price = 30, Ready = LOCK_OFFERS and SHOP_LOCK, CardColor = Color3.fromHex("2FA8F0"), LockMinutes = 10, DisplayName = "Lock 10 min", Effect = "Your shop locked for 10 min", Icon = "UI_Icon_GP_FastOpen" },
 }
 
 -- L-440 (Features.CosmeticRobuxBuy) : armes et trails en Robux, un produit par objet. Prix de secours : tableau validé
@@ -567,12 +601,32 @@ local Monetization = {
 	-- Le +10 s du verrou est le CurtainBonus de la ligne VIP (SkillTreeService.GetLockBonus).
 	-- Décision n° 13 (Features.PaidEffectKept) : Live = les effets du gamepass VIP possédé (revenu, titre, tag, verrou) sont
 	-- donnés, VIPPass coupé compris ; la vente suit toujours VIPPass seul (Ready de la ligne VIP). Coupé : VIPPass, comme avant.
+	-- 14/12 (L-886, VipAndX2Boosts) : IncomeBonus 0,15 (avant 0,1) ; SpeedBonus = bonus des gains du tapis (fraction, ×(1 + SpeedBonus),
+	-- TrainingService.GetGainMultiplier) ; nil coupé.
 	VIP = {
 		Live = VIP_PASS or PAID_EFFECT_KEPT,
-		IncomeBonus = 0.1,
+		IncomeBonus = if VIP_X2 then 0.15 else 0.1,
+		SpeedBonus = if VIP_X2 then 0.15 else nil :: number?,
 		TitleId = "VIP",
 		ChatTag = "[VIP]",
 		ChatTagColor = "#FFC21A",
+	},
+	-- 14/12 (L-886, Features.VipAndX2Boosts) : produits CashX2 et SpeedX2 (Product.X2), pour le joueur seul. Live = l'interrupteur de
+	-- ce jeu (vente : Ready). Minutes par achat (un rachat les ajoute au temps qui reste) ; Multiplier sur les revenus (Cash, comme
+	-- le boost ×2 argent, multiplié avec lui) ou sur les gains du tapis (Speed). Fin gardée dans le profil (Boosts[Attribute],
+	-- os.time(), comptée même hors ligne) et posée en attribut du Player (même nom ; absent ou passé = inactif), lu par les
+	-- pastilles (L-875). Un boost payé garde son effet interrupteur coupé.
+	X2Boosts = {
+		Live = VIP_X2,
+		Minutes = 30,
+		Multiplier = 2,
+		Cash = { Key = "CashX2", Attribute = "CashX2Until" },
+		Speed = { Key = "SpeedX2", Attribute = "SpeedX2Until" },
+		Text = "×2 %s for %d min!", -- V0 (anglais) : « Cash » ou « Speed », minutes restantes
+	},
+	-- 14/12 (L-901, Features.LockOffersL901) : produit Lock10 (Product.LockMinutes). Text : message du joueur (V0, anglais).
+	Lock10 = {
+		Text = "Your shop is locked for %d min!",
 	},
 	-- L-617 (Features.TrainingTierPicker, TrainingTierPickerDev en DEV ; seulement avec TrainingTiers) : carte de l'échelle
 	-- « ×A → ×B speed on the treadmill » (L-644) et bouton « View all tiers » (RobuxShopController, RobuxShop/TrainingTiers).

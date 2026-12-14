@@ -152,6 +152,10 @@ export type Boosts = {
 	-- a489 : fin de la dose de chance personnelle Luck3 (heure serveur, Workspace:GetServerTimeNow ; comptée même hors ligne) ;
 	-- absente : aucune dose (MonetizationService)
 	PersonalLuckEndsAt: number?,
+	-- 14/12 (L-886, Features.VipAndX2Boosts) : fins (os.time(), comptées même hors ligne) des produits ×2 Cash et ×2 Speed ;
+	-- absentes : aucun boost (MonetizationService.X2)
+	CashX2Until: number?,
+	SpeedX2Until: number?,
 }
 
 -- Gains hors ligne (v6, DEV-102 ; OfflineService, Config/Offline). Écrit par le serveur seulement :
