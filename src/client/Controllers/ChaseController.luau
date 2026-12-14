@@ -116,6 +116,8 @@ local viewSearched = false
 -- L-739 : UI du vol retirée dans la zone safe.
 local SAFE_HIDE_SWITCH = "HeistUiSafeHide"
 local CARRYING_ATTRIBUTE = "Carrying" -- CarryService (Id de rareté tant qu'il porte)
+local TUTORIAL_STEP_ATTRIBUTE = "TutorialStep" -- TutorialService (> 0 : tuto en cours)
+local TUTORIAL_V5_SWITCH = "TutorialV5"
 local safeZone: any = nil -- Shared/SafeZone
 local liveFeatures: any = nil -- Shared/LiveFeatures
 local safeSearched = false
@@ -224,6 +226,21 @@ local function safeHideOn(): boolean
 		return false
 	end
 	local ok, on = pcall(live.On, SAFE_HIDE_SWITCH)
+	return ok and on == true
+end
+
+-- L-905 (Cantin 14/12) : pendant le tuto v5, « GO IN THE SHOP » (HeistHint) ne se montre plus.
+local function tutorialHintOff(): boolean
+	local step = localPlayer:GetAttribute(TUTORIAL_STEP_ATTRIBUTE)
+	if type(step) ~= "number" or step <= 0 then
+		return false
+	end
+	loadSafeHide()
+	local live = liveFeatures
+	if live == nil then
+		return false
+	end
+	local ok, on = pcall(live.On, TUTORIAL_V5_SWITCH)
 	return ok and on == true
 end
 
@@ -464,7 +481,7 @@ local function applyScreen()
 	local hintObject = chaseScreen:FindFirstChild(hintName, true)
 	local hint: GuiObject? = if hintObject and hintObject:IsA("GuiObject") then hintObject :: GuiObject else nil
 	local chased = shown() -- L-739 : pas au calme dans la zone safe
-	local sneaking = not chased and not calm and hint ~= nil and heistRunning()
+	local sneaking = not chased and not calm and hint ~= nil and not tutorialHintOff() and heistRunning()
 	if sneaking and hint then
 		showHintOnly(chaseScreen, hint)
 	elseif chased then
