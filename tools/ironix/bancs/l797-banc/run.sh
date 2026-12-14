@@ -47,7 +47,7 @@ if [ "${VERBOSE:-}" = "1" ]; then printf '%s\n' "$out"; else printf '%s\n' "$out
 n=0
 k=0
 chk() { k=$((k+1)); if grep -q -- "$3" "$SRC/$2"; then [ "${VERBOSE:-}" = "1" ] && echo "ok    lu : $1"; else echo "ÉCHEC lu : $1"; n=$((n+1)); fi; }
-chk "Features : AdminTargetBoosts = false (PROD, C2)" shared/Config/Features.luau '^	AdminTargetBoosts = false,'
+chk "Features : AdminTargetBoosts = true (PROD, décision de Cantin du 14/12)" shared/Config/Features.luau '^	AdminTargetBoosts = true,'
 chk "Features : AdminTargetBoostsDev = true (DEV)" shared/Config/Features.luau '^	AdminTargetBoostsDev = true,'
 chk "Config/Admin : MegaLuck (cible)" shared/Config/Admin.luau 'Id = "MegaLuck", Section = "TargetBoost", Target = true'
 chk "Config/Admin : MegaLock (cible)" shared/Config/Admin.luau 'Id = "MegaLock", Section = "TargetBoost", Target = true'

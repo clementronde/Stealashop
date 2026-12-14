@@ -90,7 +90,7 @@ partie D "$D"
 k=0
 n=0
 chk() { k=$((k+1)); if grep -q -- "$3" "$SRC/$2"; then [ "${VERBOSE:-}" = "1" ] && echo "ok    lu : $1"; else echo "ÉCHEC lu : $1"; n=$((n+1)); fi; }
-chk "Features : AdminPanelV5 = false (PROD, décision C2)" shared/Config/Features.luau '^	AdminPanelV5 = false,'
+chk "Features : AdminPanelV5 = true (PROD, décision de Cantin du 14/12)" shared/Config/Features.luau '^	AdminPanelV5 = true,'
 chk "Features : AdminPanelV5Dev = true (DEV)" shared/Config/Features.luau '^	AdminPanelV5Dev = true,'
 chk "AdminController : module Admin/PanelV5 chargé" client/Controllers/AdminController.luau 'folder:FindFirstChild("PanelV5")'
 chk "AdminController : LAUNCH du panneau v5 (une commande par ligne)" client/Controllers/AdminController.luau 'PanelV5.Launch(v5, boosts'

@@ -44,7 +44,7 @@ if [ "${VERBOSE:-}" = "1" ]; then printf '%s\n' "$out"; else printf '%s\n' "$out
 n=0
 k=0
 chk() { k=$((k+1)); if grep -q -- "$3" "$SRC/$2"; then [ "${VERBOSE:-}" = "1" ] && echo "ok    lu : $1"; else echo "ÉCHEC lu : $1"; n=$((n+1)); fi; }
-chk "Features : AdminL880 = false (PROD, C2)" shared/Config/Features.luau '^	AdminL880 = false,'
+chk "Features : AdminL880 = true (PROD, décision de Cantin du 14/12)" shared/Config/Features.luau '^	AdminL880 = true,'
 chk "Features : AdminL880Dev = true (DEV)" shared/Config/Features.luau '^	AdminL880Dev = true,'
 chk "AdminController : Potion caché interrupteur allumé et potions éteintes" client/Controllers/AdminController.luau 'if potionButton and l880On() and potionsOff() then'
 chk "AdminController : potions éteintes = Features.Potions == false" client/Controllers/AdminController.luau 'return ok and value == false'

@@ -50,7 +50,7 @@ k=0
 chk() { k=$((k+1)); if grep -q -- "$3" "$SRC/$2"; then [ "${VERBOSE:-}" = "1" ] && echo "ok    lu : $1"; else echo "ÉCHEC lu : $1"; n=$((n+1)); fi; }
 nochk() { k=$((k+1)); if grep -q -E -- "$3" "$SRC/$2"; then echo "ÉCHEC lu : $1"; n=$((n+1)); else [ "${VERBOSE:-}" = "1" ] && echo "ok    lu : $1"; fi; }
 C=client/Controllers/EventThemeController.luau
-chk "Features : AdminAbuseThemes = false (PROD, C2)" shared/Config/Features.luau '^	AdminAbuseThemes = false,'
+chk "Features : AdminAbuseThemes = true (PROD, décision de Cantin du 14/12)" shared/Config/Features.luau '^	AdminAbuseThemes = true,'
 chk "Features : AdminAbuseThemesDev = true (DEV)" shared/Config/Features.luau '^	AdminAbuseThemesDev = true,'
 nochk "décor : jamais ClockTime" $C 'ClockTime *='
 nochk "décor : jamais Brightness, Ambient, OutdoorAmbient de Lighting" $C 'Lighting\.(Brightness|Ambient|OutdoorAmbient) *='
