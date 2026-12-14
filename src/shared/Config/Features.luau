@@ -3562,6 +3562,19 @@ local Features = {
 	PlaceIncomeFlyOff = false,
 	-- L-905 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	PlaceIncomeFlyOffDev = true,
+	-- L-875 (Cantin 14/12) : chaque boost acheté qui dure (Sleeping Guards, ×3 Luck, ×2 Luck du cadeau, ×2 Cash et ×2 Speed
+	-- de 30 min) a sa pastille en bas à droite (icône, ×N, bulle) tant qu'il dure, et un ruban de 10 s quand il part ou est
+	-- prolongé (EventPillsController, Config/LiveEvents.BoostPills). Indépendant d'EventPillsV4. Lu à chaque seconde.
+	-- Éteint en PROD (décision C2) ; false = comme avant (aucune pastille de boost).
+	BoostPillsAll = false,
+	-- L-875 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	BoostPillsAllDev = true,
+	-- L-851, fin (Clément 14/12, L-871) : icônes de Clément sur les pastilles qui n'avaient qu'un signe de repli (SPEED,
+	-- WEAK GLASS, TRUCKS, ITEM RAIN ; Config/LiveEvents.PillSources) et, sur PC, pastilles, ruban et bulle aux tailles du
+	-- téléphone (« ne pas agrandir »), pastilles de boost comprises. Éteint en PROD (décision C2) ; false = comme avant.
+	EventPillsV4Finish = false,
+	-- L-851 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	EventPillsV4FinishDev = true,
 }
 
 export type Features = typeof(Features)
