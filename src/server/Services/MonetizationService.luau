@@ -139,6 +139,17 @@
 --                      Guard/Invisible) ; carte de l'onglet Boosts seulement (Cantin 14/12) ; sans recharge, un rachat remet la
 --                      fin à Duration s d'ici (MonetizationService.Invisible). Crochet de test Studio : MonetizationTest
 --                      « <joueur> Invisible », même Id à 0 et boutique coupée
+--   Boutique du 14/12  L-886 (Features.VipAndX2Boosts / VipAndX2BoostsDev, Monetization.X2Boosts) : VIP à +15 % de revenus
+--                      (Monetization.VIP.IncomeBonus) et ×(1 + VIP.SpeedBonus) sur les gains du tapis, sans CurtainBonus ;
+--                      produits CashX2 et SpeedX2 (MonetizationService.X2) : 30 min pour le joueur seul, un rachat ajoute
+--                      30 min ; fin (os.time()) dans le profil (Boosts.CashX2Until, SpeedX2Until, comptée même hors ligne)
+--                      et en attribut du Player (même nom) ; ×2 sur les revenus (GetIncomeMultiplier, part temporaire comme
+--                      le boost ×2 argent, multiplié avec lui) ou sur les gains du tapis. Effet gardé interrupteur coupé
+--                      L-901 (Features.LockOffersL901 / LockOffersL901Dev) : produit Lock10 (MonetizationService.Lock10) :
+--                      SkillTreeService.LockFor(player, secondes) verrouille sa boutique ; sans LockFor, sans parcelle ou
+--                      verrou coupé (Features.ShopLock) : reçu laissé à Roblox (NotProcessedYet). Features.LongLockFactor
+--                      (verrou ×2 du gamepass FastOpen, SkillTreeService) : FastOpen n'a plus son effet Quick Lock (antivol
+--                      × DelayFactor, SkipWait à l'achat) : remplacé, pas cumulé ; coupé : comme avant
 -- M global des revenus (7.1) : (1 + Premium + les autres bonus en %) × ×2 Argent × boost ×2 argent.
 -- V0 : les bonus en % s'additionnent entre eux (DisplayService.GetIncomeBonus : Premium ici, l'index
 -- dans IndexService ; amis, groupe et VIP viendront de la même façon), les ×2 se multiplient
@@ -163,6 +174,8 @@
 --                      le bouton du HUD qui le vend (Pass.HudButton) reste caché tant qu'il manque
 --   StarterPackEndsAt  fin de l'offre du pack de départ ; absent : pas proposée (achetée, 1re heure passée)
 --   CashBoostEndsAt    fin du boost ×2 argent en cours ; absent : pas de boost
+--   CashX2Until        14/12 (L-886) : fin (os.time()) du produit ×2 Cash ; absent ou passé : inactif (pastilles, L-875)
+--   SpeedX2Until       14/12 (L-886) : fin (os.time()) du produit ×2 Speed ; absent ou passé : inactif
 --   OpenNowReadyAt     heure où le colis qui attend le plus sera prêt ; absent : aucun colis en attente
 -- Le serveur ne lit jamais ces attributs : il passe par HasPass et le profil.
 --
@@ -659,7 +672,7 @@ local function incomeMultiplier(player: Player): number
 	if boostActive(player) then
 		multiplier *= Monetization.CashBoost.Multiplier
 	end
-	return multiplier
+	return multiplier * MonetizationService.X2.factor(player, "Cash") -- 14/12 (L-886) : ×2 Cash 30 min ; 1 sans
 end
 
 -- Prolonge le boost ×2 argent de `seconds` : état, profil (Boosts.Cash) et attribut. Sans yield.
@@ -1757,6 +1770,115 @@ function MonetizationService.Invisible.grant(player: Player): string
 	return detail
 end
 
+-- 14/12 (L-886, Clément ; Features.VipAndX2Boosts / VipAndX2BoostsDev : vente, Ready) : produits ×2 Cash et ×2 Speed
+-- (Product.X2, Monetization.X2Boosts), pour le joueur seul. Le reçu, par le chemin idempotent commun (PurchaseId,
+-- PendingGrants), ajoute Minutes au temps qui reste (fin = la plus tardive de maintenant et de la fin du profil, + Minutes) :
+-- fin en os.time() dans le profil (Boosts[Attribute], comptée même hors ligne), écrite en dernier pas qui peut lever une
+-- erreur, puis l'attribut du Player du même nom. L'effet ne regarde que le profil (un boost payé reste actif interrupteur
+-- coupé) ; sans boost, facteur 1 : rien ne change. Sur la table du module (plafond de 200 registres).
+MonetizationService.X2 = {}
+
+-- Fin (os.time()) du boost `kind` (« Cash » ou « Speed ») gardée dans `data`, 0 sans.
+function MonetizationService.X2.endsAt(data: Data?, kind: string): number
+	local boosts = boostsOf(data)
+	local spec = (Monetization.X2Boosts :: any)[kind]
+	return if boosts and type(spec) == "table" then finite((boosts :: any)[spec.Attribute]) else 0
+end
+
+-- Facteur du boost `kind` du joueur maintenant : Multiplier pendant le boost, 1 sinon. Sans yield.
+function MonetizationService.X2.factor(player: Player, kind: string): number
+	if MonetizationService.X2.endsAt(DataService.Get(player), kind) > os.time() then
+		return Monetization.X2Boosts.Multiplier
+	end
+	return 1
+end
+
+-- Raison de ne pas livrer maintenant (reçu laissé à Roblox, NotProcessedYet), ou nil.
+function MonetizationService.X2.problem(data: Data, product: Product): string?
+	local spec = (Monetization.X2Boosts :: any)[product.X2 or ""]
+	if type(spec) ~= "table" or finite(Monetization.X2Boosts.Minutes) <= 0 then
+		return `boost {product.Key} mal réglé (Monetization.X2Boosts)`
+	end
+	if boostsOf(data) == nil then
+		return "profil sans Boosts"
+	end
+	return nil
+end
+
+-- Le don : fin du profil d'abord (dernier pas qui peut lever une erreur), puis l'attribut et le message. Sans yield.
+function MonetizationService.X2.grant(player: Player, data: Data, product: Product): string
+	local x2 = Monetization.X2Boosts
+	local kind: string = product.X2 or ""
+	local spec = (x2 :: any)[kind]
+	local now = os.time()
+	local before = MonetizationService.X2.endsAt(data, kind)
+	local endsAt = math.max(now, before) + x2.Minutes * 60
+	local text = string.format(x2.Text, kind, math.ceil((endsAt - now) / 60))
+	local boosts: any = boostsOf(data)
+	boosts[spec.Attribute] = endsAt
+	setAttribute(player, spec.Attribute, endsAt)
+	notify(player, text)
+	return `×{x2.Multiplier} {kind} jusqu'à {endsAt}{if before > now then ` (boost en cours : + {x2.Minutes} min)` else ""}`
+end
+
+-- Chargement du profil : boost encore en cours, attribut remis ; fini, fin effacée du profil (rien coupé : aucune fin).
+function MonetizationService.X2.publish(player: Player, data: Data)
+	local boosts: any = boostsOf(data)
+	for _, kind in { "Cash", "Speed" } do
+		local spec = (Monetization.X2Boosts :: any)[kind]
+		local endsAt = MonetizationService.X2.endsAt(data, kind)
+		if endsAt > os.time() then
+			setAttribute(player, spec.Attribute, endsAt)
+			log(`{player.Name} : ×2 {kind} encore {duration(endsAt - os.time())}`)
+		elseif boosts and boosts[spec.Attribute] ~= nil then
+			boosts[spec.Attribute] = nil
+		end
+	end
+end
+
+-- 14/12 (L-901, Clément : « Lock 10 min dans la base = 30 R$ » ; Features.LockOffersL901 / LockOffersL901Dev : vente, Ready) :
+-- produit Lock10 (Product.LockMinutes). Le reçu, par le chemin idempotent commun, demande à SkillTreeService.LockFor(player,
+-- secondes) -> (boolean, string?) de verrouiller la boutique du joueur (contrat à ajouter dans SkillTreeService, propriétaire
+-- du verrou). Sans LockFor, verrou coupé dans ce jeu (Features.ShopLock) ou sans parcelle : reçu laissé à Roblox
+-- (NotProcessedYet), rien noté ; LockFor qui refuse : erreur, don à refaire (PendingGrants). Sur la table du module.
+MonetizationService.Lock10 = {}
+
+function MonetizationService.Lock10.problem(player: Player, product: Product): string?
+	if finite(product.LockMinutes) <= 0 then
+		return `{product.Key} mal réglé (LockMinutes)`
+	end
+	if (Features :: any).ShopLock == false then
+		return "verrou de la boutique coupé dans ce jeu (Features.ShopLock)"
+	end
+	local skillTree = MonetizationService.VIP.service("SkillTreeService")
+	if skillTree == nil or type(skillTree.LockFor) ~= "function" then
+		return "SkillTreeService.LockFor absent (verrou payé pas encore branché)"
+	end
+	local plots = lazy("PlotService", script.Parent, "PlotService")
+	local hasPlot = false
+	if player.Parent == Players and plots ~= nil then
+		local ok, plot = pcall(function(): any
+			return plots.GetPlot(player)
+		end)
+		hasPlot = ok and plot ~= nil
+	end
+	if not hasPlot then
+		return "joueur sans boutique"
+	end
+	return nil
+end
+
+-- Le don : la boutique verrouillée LockMinutes min (erreur si refusé : don à refaire, PendingGrants). Sans yield.
+function MonetizationService.Lock10.grant(player: Player, product: Product): string
+	local minutes = product.LockMinutes :: number
+	local ok, detail = MonetizationService.VIP.service("SkillTreeService").LockFor(player, minutes * 60)
+	if ok ~= true then
+		error(`SkillTreeService.LockFor refusé ({tostring(detail)})`)
+	end
+	notify(player, string.format(Monetization.Lock10.Text, minutes))
+	return `boutique verrouillée {minutes} min ({tostring(detail)})`
+end
+
 -- Raison pour laquelle le profil ne peut pas recevoir ce produit maintenant (rien n'est alors noté),
 -- ou nil.
 local function cannotGrant(player: Player, data: Data, sale: Sale): string?
@@ -1817,6 +1939,10 @@ local function cannotGrant(player: Player, data: Data, sale: Sale): string?
 		return MonetizationService.SleepGuards.problem() -- 13/12 : Sleeping Guards (recharge du serveur)
 	elseif key == MonetizationService.Invisible.Key then
 		return MonetizationService.Invisible.problem(player) -- L-832 : Invisible
+	elseif sale.product.X2 ~= nil then
+		return MonetizationService.X2.problem(data, sale.product) -- 14/12 (L-886) : ×2 Cash, ×2 Speed
+	elseif sale.product.LockMinutes ~= nil then
+		return MonetizationService.Lock10.problem(player, sale.product) -- 14/12 (L-901) : Lock 10 min
 	elseif sale.product.Minutes == nil then
 		return `pas de don codé pour {key}`
 	end
@@ -2330,6 +2456,10 @@ local function grant(player: Player, data: Data, sale: Sale): string
 		return MonetizationService.SleepGuards.grant(player, sale.product) -- 13/12 : Sleeping Guards
 	elseif key == MonetizationService.Invisible.Key then
 		return MonetizationService.Invisible.grant(player) -- L-832 : Invisible
+	elseif sale.product.X2 ~= nil then
+		return MonetizationService.X2.grant(player, data, sale.product) -- 14/12 (L-886) : ×2 Cash, ×2 Speed
+	elseif sale.product.LockMinutes ~= nil then
+		return MonetizationService.Lock10.grant(player, sale.product) -- 14/12 (L-901) : Lock 10 min
 	end
 	return grantCashPack(player, sale.product)
 end
@@ -2728,7 +2858,9 @@ local function onPassAcquired(player: Player, pass: Pass)
 			warn(`[MonetizationService] titre VIP de {player.Name} : {err}`)
 		end
 	end
-	if pass.Key == "FastOpen" then
+	-- 14/12 (L-901, Features.LongLockFactor, lu à l'achat) : FastOpen est Long Lock (verrou ×2, SkillTreeService) : plus
+	-- d'antivol raccourci, ni ici ni dans GetAntiTheftDelay (effet remplacé, pas cumulé). Coupé : Quick Lock, comme avant.
+	if pass.Key == "FastOpen" and not MonetizationService.Audit.on("LongLockFactor") then
 		local factor = passValue("FastOpen", "DelayFactor", 1)
 		local now = serverNow()
 		local count = 0
@@ -2864,6 +2996,7 @@ local function onProfileLoaded(player: Player)
 		startBoostLoop()
 		log(`{player.Name} : chance personnelle ×{LUCK_V2.PersonalFactor} encore {duration(luckEndsAt - serverNow())}`)
 	end
+	MonetizationService.X2.publish(player, data) -- 14/12 (L-886) : ×2 Cash, ×2 Speed encore en cours : attributs remis
 	local left = if enabled then starterLeft(data, state) else 0
 	if left > 0 then
 		state.starterEndsAt = serverNow() + left
@@ -3036,10 +3169,12 @@ function MonetizationService.GetIncomeMultiplier(player: Player): number
 end
 
 function MonetizationService.GetTemporaryIncomeMultiplier(player: Player): number
+	-- 14/12 (L-886) : ×2 Cash 30 min, temporaire comme le boost ×2 argent (ni hors ligne, ni packs d'argent) ; 1 sans.
+	local x2 = MonetizationService.X2.factor(player, "Cash")
 	if boostActive(player) then
-		return Monetization.CashBoost.Multiplier
+		return Monetization.CashBoost.Multiplier * x2
 	end
-	return 1
+	return x2
 end
 
 -- Décision n° 4 de Cantin (13/12, Features.RewardIncomeNoTemp, lu à chaque appel ; audit économie E3) : la part temporaire à
@@ -3236,14 +3371,21 @@ local function installHooks()
 		local multiplier = Monetization.TrainingMultiplier(function(key: string): boolean
 			return hasPass(player, key)
 		end)
-		return baseGain(player, kind) * multiplier
+		-- 14/12 (L-886, Features.VipAndX2Boosts) : VIP ×(1 + SpeedBonus) (nil coupé) et ×2 Speed 30 min (1 sans).
+		local vipSpeed = Monetization.VIP.SpeedBonus
+		if vipSpeed and Monetization.VIP.Live and hasPass(player, "VIP") then
+			multiplier *= 1 + finite(vipSpeed)
+		end
+		return baseGain(player, kind) * multiplier * MonetizationService.X2.factor(player, "Speed")
 	end
 	-- Vague 31 (L-112, Cantin 2026-11-12) : Fast Open raccourcit l'antivol d'un objet posé au sol. Vague 52 (a170) :
 	-- son seul effet (l'accroche UnboxService.GetOpenDelay des colis posés, inerte depuis a158, est retirée).
 	local baseAntiTheft = UnboxService.GetAntiTheftDelay
 	if (baseAntiTheft :: any) ~= nil then -- absent d'un UnboxService de banc
 		UnboxService.GetAntiTheftDelay = function(player: Player, itemId: string): number
-			local factor = if hasPass(player, "FastOpen") then passValue("FastOpen", "DelayFactor", 1) else 1
+			-- 14/12 (L-901, Features.LongLockFactor, lu à chaque appel) : Long Lock remplace Quick Lock : antivol normal.
+			local quickLock = hasPass(player, "FastOpen") and not MonetizationService.Audit.on("LongLockFactor")
+			local factor = if quickLock then passValue("FastOpen", "DelayFactor", 1) else 1
 			return baseAntiTheft(player, itemId) * factor
 		end
 	end

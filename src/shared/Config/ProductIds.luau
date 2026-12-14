@@ -121,6 +121,11 @@ local Dev: { [string]: number } = {
 	ServerLuck2 = 3743231996, -- 11/12 : créé par Open Cloud (DEV)
 	ServerLuck4 = 3743232055, -- 11/12 : créé par Open Cloud (DEV)
 	ServerLuck8 = 3743232069, -- 11/12 : créé par Open Cloud (DEV)
+	-- 14/12 (L-886, Features.VipAndX2Boosts) : ×2 Cash et ×2 Speed 30 min, 19 R$ chacun ; pas encore créés (« Soon »)
+	CashX2 = 0,
+	SpeedX2 = 0,
+	-- 14/12 (L-901, Features.LockOffersL901) : Lock 10 min, 30 R$ ; pas encore créé (« Soon »)
+	Lock10 = 0,
 	-- L-807 : packs de Speed (Features.SpeedPacks), créés dans le DEV le 12/12 (PROD : à créer)
 	Speed10 = 3744146567,
 	Speed30 = 3744146642,

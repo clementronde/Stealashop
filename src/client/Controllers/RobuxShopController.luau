@@ -134,6 +134,12 @@
 -- L-890 (Features.RobuxTierCards / RobuxTierCardsDev) : une seule carte Server Luck, le prochain palier d'après le facteur
 -- en cours (luckCard), jamais de carte grisée « Needs ×N » ; dernier palier possédé de Cash et de Speed : « MAX » dans
 -- Owned. Mêmes produits et même chemin d'achat (la carte montrée est achetée comme avant). Coupé : comme avant.
+-- 14/12 (L-890, boutique v8.6 ; Features.RobuxTierCardsV86 / RobuxTierCardsV86Dev, lu à chaque rafraîchissement, avec
+-- RobuxTierCards) : la carte d'une échelle qui porte TitleMult (carte v8.6) reçoit aussi TitleMult (« DOUBLE », « ×4 »…),
+-- Title (« Cash! »), GainFrom (palier possédé, ou facteur qui tourne pour Server Luck, « 2x ») et Gain (palier de la carte) ;
+-- au dernier palier possédé : Price « MAX », RobuxIcon, GainFrom et GainArrow cachés, voile DisabledVeil montré, BuyButton
+-- visible et sans achat (TIER_V86). Au passage au palier suivant, la carte fait un pop (Motion.Pop 1,06 → 1 en 0,2 s ; rien
+-- avec les animations réduites). Carte sans TitleMult : comme avant.
 --
 -- Vague 73 (a253 ; L-242 point 3, L-243, L-247) :
 --   - lots de la caisse : Count = « Buy x1 », « Buy x3 », « Buy x10 » ; Effect de nouveau écrit dans les cartes clonées
@@ -1089,6 +1095,67 @@ local function refreshExtras(card: Card, price: number)
 	end
 end
 
+-- 14/12 (L-890, boutique v8.6 ; Features.RobuxTierCardsV86) : voir l'en-tête. Dans une table (une seule variable locale).
+local TIER_V86 = {
+	TITLE = { Cash = "Cash!", Speed = "Speed!", Luck = "Server Luck!" },
+	DOUBLE = "DOUBLE",
+	POP_FROM = 1.06,
+	POP_TIME = 0.2,
+	seen = {} :: { [string]: string }, -- [échelle] = état de sa carte au dernier rafraîchissement (pop au changement)
+}
+
+-- Échelle de la carte (« Cash », « Speed », « Luck »), palier montré à gauche (GainFrom), palier de la carte (Gain) et MAX ;
+-- nil hors échelle.
+function TIER_V86.ladder(offer: Offer): (string?, number, number, boolean)
+	local pass = offer.pass
+	if pass and Monetization.IsCashTier(offer.key) then
+		return "Cash", Monetization.CashMultiplier(passOwned), pass.Multiplier or 1, owns(offer)
+	elseif pass and Monetization.IsTrainingTier(offer.key) then
+		return "Speed", Monetization.TrainingMultiplier(passOwned), pass.Multiplier or 1, owns(offer)
+	end
+	local product = offer.product
+	if product and type(product.Luck) == "number" then
+		local value = Workspace:GetAttribute(Monetization.ServerLuck.Attribute)
+		return "Luck", if type(value) == "number" and value == value and value > 1 then value else 1, product.Luck, false
+	end
+	return nil, 1, 1, false
+end
+
+function TIER_V86.refresh(card: Card)
+	local frame = card.frame
+	if not card.cloned or Find.path(frame, "TitleMult") == nil or not tierCardsOn() or not LiveFeatures.On("RobuxTierCardsV86") then
+		return
+	end
+	local ladder, from, gain, max = TIER_V86.ladder(card.offer)
+	if ladder == nil then
+		return
+	end
+	local function times(value: number): string
+		return `{math.floor(value)}x`
+	end
+	setText(frame, "TitleMult", if gain == 2 and not max then TIER_V86.DOUBLE else `×{math.floor(gain)}`)
+	setText(frame, "Title", TIER_V86.TITLE[ladder])
+	setText(frame, "Gain", times(gain))
+	setText(frame, "GainFrom", times(from))
+	-- Dernier palier possédé : « MAX », bouton voilé et sans achat. Server Luck au plus haut en cours : pas de « 8x → 8x ».
+	local hideFrom = max or from >= gain
+	setVisible(guiObject(frame, "GainFrom"), not hideFrom)
+	setVisible(guiObject(frame, "GainArrow"), not hideFrom)
+	setVisible(guiObject(frame, "RobuxIcon"), not max)
+	setVisible(guiObject(frame, "DisabledVeil"), max)
+	if max then
+		setVisible(card.owned, false)
+		setVisible(card.buy, true)
+		setText(frame, "Price", MAX_TEXT)
+	end
+	local state = `{card.offer.key}{if max then ":max" else ""}`
+	local before = TIER_V86.seen[ladder]
+	TIER_V86.seen[ladder] = state
+	if before ~= nil and before ~= state and not Motion.IsReduced() then
+		Motion.Pop(frame, TIER_V86.POP_FROM, TweenInfo.new(TIER_V86.POP_TIME, Enum.EasingStyle.Quad, Enum.EasingDirection.Out))
+	end
+end
+
 local function refreshCard(card: Card)
 	local offer = card.offer
 	local id, isPass, configPrice = purchaseOf(offer)
@@ -1172,6 +1239,7 @@ local function refreshCard(card: Card)
 			end
 		end
 	end
+	TIER_V86.refresh(card) -- 14/12 (L-890, RobuxTierCardsV86) : carte v8.6 d'une échelle ; sans TitleMult ou coupé : rien
 	refreshExtras(card, price)
 end
 
