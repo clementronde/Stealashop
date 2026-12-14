@@ -119,7 +119,8 @@
 --     nouilles, Rare, TutorialOnly ; vague 76 : plus de type de colis), sans cran de rareté (contenu imposé), une seule fois par
 --     braquage (Session.guaranteed, remis à false au retour à l'étape 2 : rattrapé, le suivant est garanti) ;
 --   - chance : StoreHeistService.SetLuckOverride impose Tutorial.ShelfLuck (×1,5, V0) aux ouvertures du tuto
---     tant que l'objet garanti n'est pas sorti ;
+--     tant que l'objet garanti n'est pas sorti ; L-882 (Features.TutorialSecondBoxLuck) : au 2e colis ouvert (le premier
+--     après l'objet garanti, en zone du tuto), Tutorial.SecondBoxLuck, une fois par profil (Tutorial.Gifts.SecondBox) ;
 --   - vigile lent : GuardService.GetSpeedOverride rend GuardSpeed (12) pour ce joueur dans la zone
 --     du tuto, aux étapes 1 à 4 ;
 --   - antivol de 5 s : UnboxService.GetAntiTheftDelay rend Tutorial.AntiTheftDelay pour l'objet du tuto posé
@@ -2302,6 +2303,31 @@ local function inTutorialHeist(player: Player): boolean
 	return session ~= nil and session.step <= STEP_PLACE
 end
 
+-- L-882 (Clément 13/12 soir ; Features.TutorialSecondBoxLuck) : le 2e colis ouvert, le premier après l'objet garanti (tuto
+-- en cours à l'étape PlaceBox ou après, ou fini par le jeu dans cette session jusqu'au premier objet rapporté : afterTutorial),
+-- dans la zone du tuto : Tutorial.SecondBoxLuck, une seule fois par profil (Tutorial.Gifts.SecondBox, posé ici). Objet tiré,
+-- jamais garanti. Coupé, ou autre cas : nil, la chance normale.
+local GIFT_SECOND_BOX = "SecondBox"
+local function secondBoxLuck(player: Player, session: Session?, drawn: StoreHeistService.OverrideInfo): number?
+	if not auditOn("TutorialSecondBoxLuck") or drawn.Zone ~= Tutorial.TutorialZone then
+		return nil
+	end
+	local after = if session ~= nil then session.step >= STEP_PLACE else afterTutorial[player] ~= nil
+	local data = DataService.Get(player)
+	if not after or data == nil or gifted(data, GIFT_SECOND_BOX) then
+		return nil
+	end
+	local gifts = data.Tutorial.Gifts
+	if type(gifts) ~= "table" then
+		gifts = {}
+		data.Tutorial.Gifts = gifts
+	end
+	local marks = gifts :: { [string]: boolean }
+	marks[GIFT_SECOND_BOX] = true
+	log(`{player.Name} : 2e colis du tuto, chance ×{Tutorial.SecondBoxLuck} (L-882)`)
+	return Tutorial.SecondBoxLuck
+end
+
 -- V0 : s après le placement à l'apparition avant de mettre les poings en main (ToolService rend l'outil à l'apparition, defer).
 local SPAWN_FISTS_DELAY = 0.5
 
@@ -2338,7 +2364,7 @@ local function installHooks()
 	StoreHeistService.SetLuckOverride(function(player: Player, drawn: StoreHeistService.OverrideInfo): number?
 		local session = sessions[player]
 		if session == nil or session.step >= STEP_PLACE or session.guaranteed or drawn.Zone ~= Tutorial.TutorialZone then
-			return nil
+			return secondBoxLuck(player, session, drawn)
 		end
 		return Tutorial.ShelfLuck
 	end)
