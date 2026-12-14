@@ -48,6 +48,8 @@ local PLAYTIME_POLISH: boolean = Features.PlaytimePolish == true or (Features.Pl
 -- L-860 (Clément 13/12, Cantin 14/12) : le CLAIM du cadeau du groupe donne l'objet fixe GroupGiftItem au lieu du ×2 LUCK
 -- (Features.GroupGiftItem partout, GroupGiftItemDev dans le jeu DEV et TEST).
 local GROUP_GIFT_ITEM: boolean = Features.GroupGiftItem == true or (Features.GroupGiftItemDev == true and ProductIds.IsDev == true)
+-- L-904 (Clément 14/12) : J7 = Dragon Egg (Features.DailyDragonEgg partout, DailyDragonEggDev dans le jeu DEV et TEST).
+local DAILY_DRAGON_EGG: boolean = Features.DailyDragonEgg == true or (Features.DailyDragonEggDev == true and ProductIds.IsDev == true)
 
 -- Une récompense :
 --   Cash   Minutes minutes de revenus (revenu par seconde du joueur au moment où il réclame, bonus
@@ -157,6 +159,18 @@ local Rewards = {
 		[7] = { Kind = "ZoneBox", Rule = "LegendaryAnyZone" }, -- avant : colis de zone NextZone (v2) ou colis Épique (v1)
 	} :: { [number]: Reward },
 	J2J7 = DAILY_J2J7, -- L-738 : J2 et J7 de Clément en service dans ce jeu
+
+	-- L-904 (Clément 14/12, choix final ; Features.DailyDragonEgg / DailyDragonEggDev) : le jour Day donne l'objet ItemId (Kind
+	-- « Item », comme PlaytimeFixedItem), par-dessus le calendrier en service (v1, v2, J2J7). Remplace « Legendary Item
+	-- $1.2M/s » et le Golden Rocket (exclusif Robux, refusé). Dragon Egg : Légendaire, zone 5, tirable.
+	DailyDragonEgg = { Day = 7, ItemId = "Z5_OeufDeDragon" },
+	DragonEgg = DAILY_DRAGON_EGG, -- L-904 : Dragon Egg au jour Day dans ce jeu
+
+	-- L-904 point 1 (Features.RewardCashSpeed, lu par RewardService et RewardsController à chaque usage) : chaque récompense
+	-- d'argent (Kind « Cash ») du calendrier et du temps de jeu donne aussi Minutes minutes de tapis en Vitesse (même nombre de
+	-- minutes que l'argent : « 5 min cash » = « +5 min speed », règle de Clément) au gain par seconde du tapis du joueur au
+	-- moment de la réclamation, le calcul des packs de Speed (L-807 : MonetizationService.SpeedPacks.gain, niveau du tapis ×
+	-- gamepasses Speed, sans bulle, événement ni admin abuse ; Monetization.SpeedPackAmount). Aucune valeur de plus ici.
 
 	-- L-577, V0 proposé : arme déjà possédée (Kind « Tool ») : cette part de son prix (Config/Tools.Price, table active de
 	-- l'économie) en argent, pour que le jour ne soit jamais vide (1 = le prix entier).
@@ -404,6 +418,7 @@ local Rewards = {
 	-- Messages au joueur (Notify), en anglais (L-036). V0 proposés, absents du doc.
 	Messages = {
 		Cash = "+%s cash!", -- %s = la somme (Format.money)
+		CashSpeed = "+%s cash, +%s speed!", -- L-904 (Features.RewardCashSpeed), V0 : la somme (Format.money), puis la Vitesse (Format.short)
 		Item = "%s Item: %s", -- vague 43 : %s = la rareté (« Rare »), puis le nom de l'objet, mutation comprise
 		ItemsFull = "Your inventory is full: display or sell an item first.", -- vague 43 ; a412 : même phrase que InventoryService (moins de 65 signes)
 		Boost = "×2 Cash for %d min!",
@@ -453,6 +468,11 @@ local Rewards = {
 			LegendaryAnyZone = "Legendary Box",
 		} :: { [string]: string },
 		Item = "%s\n%s/s", -- L-788 : objet fixe (Kind « Item ») : nom, puis son revenu (Format.short) : « Flying Saucer\n156M/s »
+		-- L-904 (maquettes Daily v22 et Temps de jeu v23 de Clément), en anglais (L-036) :
+		CashCard = "%d min cash", -- Features.RewardCashSpeed : RewardName (Daily) ou RewardDesc (Playtime) d'une case d'argent
+		SpeedCard = "+%d min speed", -- Features.RewardCashSpeed : RewardSpeed d'une case d'argent (mêmes minutes que l'argent)
+		ItemValue = "%s/s", -- Features.DailyDragonEgg / RewardsCardsV23 : RewardValue d'un objet (Format.money du revenu) : « $4.3B/s »
+		ReadyCard = "READY!", -- Features.RewardsCardsV23 : RewardName de la case du temps de jeu prête
 		-- L-792 point 5 (Features.PlaytimePolish) : PlaytimePage.Progress.NextLabel.
 		NextGift = "NEXT GIFT IN %s", -- %s = « m:ss » (temps jusqu'à la prochaine case)
 		GiftReady = "GIFT READY!", -- une case est prête
@@ -514,6 +534,12 @@ if DAILY_J2J7 then
 	for day, reward in Rewards.DailyJ2J7 do
 		daily[day] = reward
 	end
+	Rewards.Daily = daily
+end
+-- L-904 : Dragon Egg au 7e jour, par-dessus tout le reste (copie : les autres tables restent telles quelles).
+if DAILY_DRAGON_EGG then
+	local daily = table.clone(Rewards.Daily)
+	daily[Rewards.DailyDragonEgg.Day] = ({ Kind = "Item", ItemId = Rewards.DailyDragonEgg.ItemId } :: any)
 	Rewards.Daily = daily
 end
 

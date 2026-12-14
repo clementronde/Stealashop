@@ -864,6 +864,18 @@ local UiMotion = {
 			FadeIn = 0.15, -- V0 a285, absent des fiches : part de la chute
 			FadeOut = 0.3, -- V0 a285, absent des fiches
 		},
+		-- L-904 point 3 (Features.UiTwinkle / UiTwinkleDev) : UIAnim = "Twinkle" (Particle_1 à _12 du Day7 de Clément) : le
+		-- mouvement des étoiles des cartes de boutique (Shared/ShopCardTier) : un battement de période UIAnimPeriod s (Period
+		-- sans l'attribut), taille de SizeMin à SizeMax fois celle posée (autour de son centre), transparence ajoutée de Fade au
+		-- plus bas à 0 au plus haut, rotation de Spin degrés par seconde ; chaque élément d'un écran décalé de Stagger période.
+		Twinkle = {
+			Period = 1.6, -- L-904 : UIAnimPeriod de Clément (1,6 s)
+			SizeMin = 0.6, -- L-904 / ShopCardTier : 0,6 à 1,1
+			SizeMax = 1.1,
+			Fade = 0.6, -- L-904 / ShopCardTier : transparence 0 à 0,6
+			Spin = 40, -- L-904 / ShopCardTier : 40°/s
+			Stagger = 0.21, -- ShopCardTier : décalage de phase d'une étoile à la suivante (part de période)
+		},
 		-- a298 (21/11, « Tous », validé par Cantin, 21/11) : effets des boutons faits par Clément avec le plugin Figma
 		-- Framewisp, rejoués par Controllers/UI/FramewispFx (Features.FramewispFx) depuis les attributs que le plugin pose
 		-- (FigmaSpin, FigmaWiggle, FigmaLean, FigmaBurst, FigmaGleam, FigmaStroke, FW_Owned). Valeurs par défaut lues dans les

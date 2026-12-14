@@ -24,6 +24,10 @@
 --   Cash   minutes × 60 × revenu par seconde au moment de la réclamation (DisplayService.GetIncome ×
 --          GetGlobalMultiplier : bonus compris, comme le HUD et les packs d'argent), au moins
 --          MinCashPerMinute $ par minute ; DataService.AddCash ;
+--          L-904 (Features.RewardCashSpeed / RewardCashSpeedDev) : en plus, autant de minutes de tapis en Vitesse (speedAmount :
+--          calcul des packs de Speed, MonetizationService.SpeedPacks.gain × 60 × minutes),
+--          StatsService.AddSpeed, dans la même exécution ; Notify Messages.CashSpeed. Coupé : l'argent seul, comme avant ;
+--   Item   L-788 / L-904 (Features.DailyDragonEgg : J7 Dragon Egg) : giveFixedItem, l'objet précis ItemId ;
 --   Box    UnboxService.GiveItem (vague 43, Cantin du 2026-11-14 : un objet au lieu d'un colis à ouvrir) :
 --          l'objet tiré comme le contenu de ce colis (même tirage que GiveBox) entre tout de suite dans
 --          l'inventaire ; zone = la plus haute parmi les objets du joueur (zone 1 sans objet), au moins
@@ -618,14 +622,42 @@ local function giveFixedItem(player: Player, data: Data, itemId: string): (boole
 	return true, string.format(MESSAGES.Item, if rarity then rarity.DisplayName else "", def.DisplayName), 0, nil
 end
 
+-- L-904 point 1 (Features.RewardCashSpeed, Config/Rewards) : Vitesse donnée avec « X min de revenus » = X minutes de tapis du
+-- joueur, le calcul même des packs de Speed (L-807) : MonetizationService.SpeedPacks.gain (gain d'une seconde de tapis : niveau
+-- du tapis × gamepasses Speed, sans bulle, événement ni admin abuse, comme l'argent sans ses temporaires) et
+-- Monetization.SpeedPackAmount (gain × 60 × minutes, entier). Gain illisible : 0 (l'argent seul). Sans yield.
+local function speedAmount(player: Player, minutes: number): number
+	local Monetization = lazy(Shared.Config, "Monetization")
+	local packs = (MonetizationService :: any).SpeedPacks
+	if Monetization == nil or packs == nil or type(packs.gain) ~= "function" then
+		return 0
+	end
+	local ok, gain = pcall(packs.gain, player)
+	if not ok or type(gain) ~= "number" then
+		return 0
+	end
+	return Monetization.SpeedPackAmount(gain, minutes)
+end
+
 -- Donne `reward`. Renvoie (true, message, somme d'argent ou 0, ouverture à lancer ou nil) si c'est donné, (false,
 -- raison) si rien n'est donné (la réclamation n'est alors pas notée). Sans yield.
 local function give(player: Player, data: Data, reward: Reward): (boolean, string, number, Reveal?)
 	local kind = reward.Kind
 	if kind == "Cash" then
 		local amount = cashAmount(player, reward.Minutes or 0)
+		-- L-904 point 1 : la Vitesse calculée avant le versement (même instant que l'argent).
+		local speed = if switchOn("RewardCashSpeed") then speedAmount(player, reward.Minutes or 0) else 0
 		if DataService.AddCash(player, amount) == nil then
 			return false, MESSAGES.Unavailable, 0, nil
+		end
+		if speed > 0 then
+			-- Dans la même exécution que l'argent et la note (claim) : jamais donnée deux fois. Refus de StatsService (profil
+			-- déchargé, nombre invalide) : l'argent reste versé, avertissement, la réclamation est notée.
+			local StatsService = lazy(script.Parent, "StatsService")
+			if StatsService and StatsService.AddSpeed(player, speed) ~= nil then
+				return true, string.format(MESSAGES.CashSpeed, Format.money(amount), Format.short(speed)), amount, nil
+			end
+			warn(`[RewardService] {player.Name} : Vitesse de la récompense refusée (+{speed}), argent versé`)
 		end
 		return true, string.format(MESSAGES.Cash, Format.money(amount)), amount, nil
 	elseif kind == "Box" then

@@ -57,6 +57,16 @@
 --     a267 : coffre allumé avant la livraison de Clément, pas de pastille qu'aucun bouton n'éteint).
 --   - Clément 14/12 (Features.FreeGiftAutoOpen / …Dev) : la page Free Gift s'ouvre seule après Rewards.GroupGift.
 --     AutoOpenSeconds s de jeu dans la séance, une fois (règle : Shared/FreeGiftAutoOpen ; voir autoOpenGift).
+--   - L-904 (Daily v22, Temps de jeu v23 de Clément), éléments facultatifs :
+--     Features.RewardCashSpeed : case d'argent (Kind « Cash ») : RewardName (Daily) ou RewardDesc (Playtime) « N min cash »,
+--     RewardSpeed « +N min speed » (mêmes minutes, Rewards.Texts) et SpeedIcon visibles ; autre case : RewardSpeed et SpeedIcon
+--     cachés. La Vitesse elle-même est décidée par RewardService ;
+--     Features.DailyDragonEgg : jour d'objet (Kind « Item », J7) : RewardName = nom de l'objet, RewardValue = « $X/s »
+--     (Formulas.ItemIncome), Icon = son image (OBJ3D_ ou ICON_ de l'objet) ;
+--     Features.RewardsCardsV23 : contour du jour courant Streak.Today_DayN (frère de DayN) s'il existe, sinon DayN.Today ; cases
+--     du temps de jeu : Today_Preview_<rang> (frère de la case) visible sur la case prête, RewardName « READY! » sur la case prête
+--     (RewardDesc présent), un toucher sur la case la réclame (comme ClaimButton), objet fixe : nom dans RewardDesc et « $X/s »
+--     dans RewardValue (si la case a RewardValue).
 -- État lu sur les attributs du Player posés par RewardService (Config/Rewards.Attributes) : jour du
 -- calendrier, réclamé aujourd'hui, heure serveur du temps de jeu à 0 (le client compte
 -- GetServerTimeNow() − RewardPlayStart), paliers réclamés. Le client ne décide rien : il demande.
@@ -155,6 +165,10 @@ type Row = {
 	desc: Instance?, -- RewardDesc (a303, facultatif)
 	reward: Rewards.Reward, -- a303 : ce que donne le palier
 	label: string, -- a303 : texte de RewardName quand RewardDesc existe (Preview ou « Gift at 5 min »)
+	speed: Instance?, -- L-904 : RewardSpeed (facultatif)
+	speedIcon: GuiObject?, -- L-904 : SpeedIcon (facultatif)
+	value: Instance?, -- L-904 : RewardValue (facultatif)
+	today: GuiObject?, -- L-904 : Today_Preview_<rang>, contour de la case prête (facultatif)
 }
 
 -- Un jour du calendrier.
@@ -163,6 +177,9 @@ type DayFrame = {
 	claimed: GuiObject?,
 	name: Instance?, -- L-549 : RewardName (facultatif)
 	nameText: string, -- L-549 : son texte posé par Clément, remis tel quel interrupteur coupé
+	speed: Instance?, -- L-904 : RewardSpeed (facultatif)
+	speedIcon: GuiObject?, -- L-904 : SpeedIcon (facultatif)
+	value: Instance?, -- L-904 : RewardValue (facultatif)
 }
 
 -- a508 (L-474) : dégradé gris d'un bouton réclamé, et l'Enabled d'origine des dégradés qu'il remplace.
@@ -334,6 +351,17 @@ local function realGainOn(): boolean
 	return features.RewardsRealGain == true or (features.RewardsRealGainDev == true and isDevGame)
 end
 
+-- L-904 (Features.RewardCashSpeed / RewardCashSpeedDev) : textes « N min cash » / « +N min speed » ; lu à chaque peinture.
+local function cashSpeedOn(): boolean
+	return features.RewardCashSpeed == true or (features.RewardCashSpeedDev == true and isDevGame)
+end
+
+-- L-904 (Features.RewardsCardsV23 / RewardsCardsV23Dev) : contours, « READY! », toucher de la case ; lu au branchement et à
+-- chaque peinture.
+local function cardsOn(): boolean
+	return features.RewardsCardsV23 == true or (features.RewardsCardsV23Dev == true and isDevGame)
+end
+
 -- Le dégradé gris d'un bouton et l'état d'origine de chaque dégradé qu'il remplace, ou nil.
 local function greyOf(button: Instance?): Grey?
 	local found = if button and claimedGreyOn then Find.path(button, CLAIMED_GRADIENT) else nil
@@ -456,6 +484,9 @@ local function describe(reward: Rewards.Reward): string
 	local kind = reward.Kind
 	if kind == "Cash" then
 		local minutes = reward.Minutes or 0
+		if cashSpeedOn() then
+			return string.format(TEXTS.CashCard, minutes) -- L-904 : « 2 min cash » (maquette v23)
+		end
 		local income = incomeNow()
 		if income == nil then
 			return string.format(TEXTS.CashMinutes, minutes)
@@ -506,6 +537,10 @@ local function toolDayText(index: number): string?
 	if reward and reward.Kind == "ZoneBox" then
 		return TEXTS.DayZoneBox[reward.Rule or ""]
 	end
+	if reward and reward.Kind == "Item" then
+		local def = Items.ById[reward.ItemId or ""] -- L-904 (Features.DailyDragonEgg) : le nom de l'objet
+		return if def then def.DisplayName else nil
+	end
 	local tool = if reward and reward.Kind == "Tool" then Tools.ById[reward.ToolId or ""] else nil
 	return if tool then string.format(TEXTS.DayTool, tool.DisplayName) else nil
 end
@@ -522,10 +557,31 @@ local function dayGain(index: number): string?
 		return if type(amount) == "number" and amount == amount and amount < math.huge then Format.money(amount) else nil
 	elseif reward.Kind == "Boost" then
 		return string.format(TEXTS.DayBoost, reward.Minutes or 0)
-	elseif reward.Kind == "Tool" or reward.Kind == "ZoneBox" then
-		return toolDayText(index) -- L-738 : colis de zone à texte court (DayZoneBox)
+	elseif reward.Kind == "Tool" or reward.Kind == "ZoneBox" or reward.Kind == "Item" then
+		return toolDayText(index) -- L-738 : colis de zone à texte court (DayZoneBox) ; L-904 : nom de l'objet
 	end
 	return nil
+end
+
+-- L-904 : « $4.3B/s » d'un objet du catalogue (Formulas.ItemIncome, table active de l'économie), ou nil.
+local function itemValueText(itemId: string?): string?
+	local def = Items.ById[itemId or ""]
+	return if def then string.format(TEXTS.ItemValue, Format.money(Formulas.ItemIncome(def.Id))) else nil
+end
+
+-- L-904 (Features.RewardCashSpeed) : RewardSpeed et SpeedIcon d'une case qui donne `reward` ; coupé : rien n'est touché.
+local function paintSpeed(reward: Rewards.Reward?, speed: Instance?, speedIcon: GuiObject?)
+	if not cashSpeedOn() then
+		return
+	end
+	local cash = reward ~= nil and reward.Kind == "Cash"
+	if cash and speed then
+		setText(speed, string.format(TEXTS.SpeedCard, (reward :: Rewards.Reward).Minutes or 0))
+	end
+	if speed and speed:IsA("GuiObject") then
+		setVisible(speed :: GuiObject, cash)
+	end
+	setVisible(speedIcon, cash)
 end
 
 ------------------------------------------------------------------------------
@@ -946,10 +1002,19 @@ local function paintDaily(current: Screen, status: Status)
 	-- L-549 : vrai gain de chaque jour et « Day 7 in N days! » (N = 7 − jours déjà pris), cachée le jour 7 ; coupé (ou
 	-- état pas encore connu) : textes et visibilité de Clément.
 	local realGain = realGainOn()
+	local cashSpeed = cashSpeedOn() -- L-904
 	for index, dayFrame in current.days do
+		local reward = Rewards.Daily[index]
 		if dayFrame.name then
-			setText(dayFrame.name, (if realGain then dayGain(index) else toolDayText(index)) or dayFrame.nameText) -- L-577 : jour d'arme
+			local text = if cashSpeed and reward and reward.Kind == "Cash" then string.format(TEXTS.CashCard, reward.Minutes or 0) -- L-904 : « 5 min cash »
+				elseif realGain then dayGain(index)
+				else toolDayText(index)
+			setText(dayFrame.name, text or dayFrame.nameText) -- L-577 : jour d'arme
 		end
+		if reward and reward.Kind == "Item" and dayFrame.value then
+			setText(dayFrame.value, itemValueText(reward.ItemId) or "") -- L-904 : « $4.3B/s » du Dragon Egg
+		end
+		paintSpeed(reward, dayFrame.speed, dayFrame.speedIcon) -- L-904
 	end
 	local line = current.streakLine
 	if line then
@@ -968,6 +1033,13 @@ end
 -- a303 : gain du palier dans RewardDesc, sinon dans RewardName (« 5 min: $1.2K cash ») ; setText n'écrit que s'il change.
 local function paintGain(row: Row)
 	local gain = describe(row.reward)
+	-- L-904 (Features.RewardsCardsV23) : case à RewardValue : objet fixe = nom dans RewardDesc, « $X/s » dans RewardValue.
+	if row.value and row.reward.Kind == "Item" and cardsOn() then
+		local def = Items.ById[row.reward.ItemId or ""]
+		gain = if def then def.DisplayName else gain
+		setText(row.value, itemValueText(row.reward.ItemId) or "")
+	end
+	paintSpeed(row.reward, row.speed, row.speedIcon) -- L-904
 	if row.desc then
 		setText(row.desc, gain)
 		setText(row.name, row.label)
@@ -1048,6 +1120,12 @@ local function paintRows(current: Screen, status: Status)
 		local ready = not claimed and left <= 0
 		setVisible(row.claimButton, ready)
 		setVisible(row.claimed, claimed)
+		if cardsOn() then -- L-904 : contour et « READY! » de la case prête
+			setVisible(row.today, ready)
+			if row.desc and ready then
+				setText(row.name, TEXTS.ReadyCard)
+			end
+		end
 		-- L-792 point 1 : une case prise n'écrit plus « CLAIMED » dans Timer (la coche de Claimed suffit).
 		setText(row.timer, if claimed then (if polish then "" else CLAIMED_TEXT) elseif ready then READY_TEXT else clock(left))
 	end
@@ -1347,6 +1425,7 @@ local function buildRows(current: Screen, template: GuiObject, allPreviews: { [n
 	-- L-881 point 1 (Features.RewardsUnboxTidy) : écran déjà branché une fois (ses Preview_* retirées, ses Tier_* là) :
 	-- chaque case reprend sa ligne Tier_<minutes> au lieu d'une nouvelle copie du Template posée en (0, 0) sur la case 1.
 	local reuse = parent ~= nil and tidyOn()
+	local cards = cardsOn() -- L-904
 	for rank, tier in Rewards.Playtime do
 		local own: Instance? = previews[rank]
 		local source: Instance = if placed and own ~= nil then own else template
@@ -1394,6 +1473,10 @@ local function buildRows(current: Screen, template: GuiObject, allPreviews: { [n
 			label = (if preview then textOf(Find.path(preview, "RewardName")) else nil)
 				or (if existing and Find.path(frame, "RewardDesc") ~= nil then textOf(Find.path(frame, "RewardName")) else nil)
 				or string.format(GIFT_TEXT, tier.Minutes),
+			speed = Find.path(frame, "RewardSpeed"), -- L-904
+			speedIcon = guiObject(frame, "SpeedIcon"),
+			value = Find.path(frame, "RewardValue"),
+			today = if cards and parent then guiObject(parent, `Today_Preview_{rank}`) else nil,
 		}
 		paintGain(row)
 		local minutes = tier.Minutes
@@ -1402,6 +1485,13 @@ local function buildRows(current: Screen, template: GuiObject, allPreviews: { [n
 		end)
 		if connection then
 			table.insert(current.connections, connection)
+		end
+		-- L-904 : la case elle-même se touche pour la réclamer (claimPlaytime ne demande rien si elle n'est pas prête).
+		local tap = if cards and row.claimButton ~= frame then onClick(frame, function()
+			claimPlaytime(minutes)
+		end) else nil
+		if tap then
+			table.insert(current.connections, tap)
 		end
 		frame.Visible = true
 		frame.Parent = parent
@@ -1474,12 +1564,26 @@ local function bind(gui: ScreenGui)
 		end
 		local name = if dayFrame then Find.path(dayFrame, "RewardName") else nil -- L-549
 		local holder = textHolder(name)
+		-- L-904 (Features.RewardsCardsV23) : contour du jour courant sorti de sa carte (Streak.Today_DayN), sinon DayN.Today.
+		local outline = if cardsOn() and dailyPage then guiObject(dailyPage, `Streak.Today_Day{index}`) else nil
 		current.days[index] = {
-			today = guiObject(dayFrame, "Today"),
+			today = outline or guiObject(dayFrame, "Today"),
 			claimed = guiObject(dayFrame, "Claimed"),
 			name = if holder then name else nil,
 			nameText = if holder then (holder :: any).Text else "",
+			speed = if dayFrame then Find.path(dayFrame, "RewardSpeed") else nil, -- L-904
+			speedIcon = guiObject(dayFrame, "SpeedIcon"),
+			value = if dayFrame then Find.path(dayFrame, "RewardValue") else nil,
 		}
+		-- L-904 (Features.DailyDragonEgg) : jour d'objet : son image (OBJ3D_ ou ICON_), sinon celle de Clément.
+		local reward = Rewards.Daily[index]
+		local icon = if dayFrame then Find.path(dayFrame, "Icon") else nil
+		if reward and reward.Kind == "Item" and reward.ItemId ~= nil and isImage(icon) then
+			local image = itemImage(reward.ItemId)
+			if image then
+				(icon :: any).Image = image
+			end
+		end
 	end
 	if claimButton == nil then
 		reportOnce("dailyClaim", `{SCREEN}.DailyPage.DailyClaimButton introuvable : le jour ne se réclame pas`)
