@@ -3515,6 +3515,15 @@ local Features = {
 	FreeGiftAutoOpen = false,
 	-- Clément (14/12) : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	FreeGiftAutoOpenDev = true,
+	-- Clément 14/12, précisé par Cantin (« on like le magasin de manière générale ») : like d'une boutique de joueur près de son
+	-- socle BEST ITEM (RarestDisplay). Invite « Like » côté client (ShopLikeController, sur LikePrompt du socle, sinon le socle),
+	-- remote LikeShop vérifié par ShopLikeService (un like par joueur et par boutique pour toujours, pas le sien, de près) ;
+	-- compte sauvegardé chez le propriétaire (ShopLikes), mémoire chez celui qui like (LikedShops), écrit dans LikeCount du
+	-- socle. Aucun gain. Lu au démarrage (pris au prochain serveur ; coupé en jeu : plus aucun like accepté). Éteint en PROD
+	-- (C2 : test humain à deux joueurs) ; false = comme avant (aucune invite, aucune donnée écrite).
+	ShopLikes = false,
+	-- Clément 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ShopLikesDev = true,
 }
 
 export type Features = typeof(Features)

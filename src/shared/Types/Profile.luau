@@ -390,6 +390,11 @@ export type Data = {
 	-- qui n'a pas encore pris d'objet ; -1 = profil qui avait déjà joué quand le suivi est arrivé (jamais envoyé). Posé au
 	-- 1er chargement avec l'interrupteur.
 	FirstUnboxAt: number?,
+	-- Clément 14/12 (Features.ShopLikes, ShopLikeService, Config/ShopLikes) : deux champs facultatifs, sans changement de version,
+	-- absents du gabarit (un profil d'avant se charge tel quel ; rien n'est écrit interrupteur coupé ni avant le premier like) :
+	ShopLikes: number?, -- likes reçus par la boutique de ce joueur (entier ≥ 0) ; absent = 0
+	LikedShops: { [string]: boolean }?, -- boutiques likées par ce joueur : [UserId du propriétaire en texte] = true, pour
+	-- toujours (jamais retiré), au plus Config/ShopLikes.MaxLiked entrées ; absent = aucune
 	PendingGrants: { [string]: PendingGrant }?, -- 29/11 (don raté) : [PurchaseId] = achat Robux payé dont le don a levé
 	-- une erreur (MonetizationService) ; noté dans Purchases quand même (jamais deux dons du reçu), redonné plus tard et
 	-- retiré dans la même exécution que le don réussi. Champ facultatif, sans changement de version : {} dans le gabarit

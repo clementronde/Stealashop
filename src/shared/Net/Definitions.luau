@@ -1293,6 +1293,24 @@ local List: { RemoteDef } = {
 		Args = {},
 		RatePerSecond = 1,
 	},
+	{
+		-- Clément 14/12 (Features.ShopLikes / ShopLikesDev) : invite « Like » du socle BEST ITEM d'une boutique (ShopLikeController).
+		-- plotIndex = attribut PlotIndex de la parcelle. ShopLikeService vérifie le propriétaire (un autre joueur présent), la
+		-- distance au point du like (Config/ShopLikes.MaxDistance), le like déjà donné et la mémoire pleine.
+		Name = "LikeShop",
+		Direction = "ClientToServer",
+		Reliable = true,
+		Args = { index("plotIndex") },
+		RatePerSecond = 2, -- V0 (14/12) : un like se donne une fois par boutique ; 2/s laisse passer un double appui
+	},
+	{
+		-- Clément 14/12 (Features.ShopLikes) : au seul joueur qui a liké la boutique de ownerUserId (au like, au chargement de son
+		-- profil, à l'arrivée de cette boutique) ; son client coupe l'invite de cette boutique. Rien de secret : son propre like.
+		Name = "ShopLiked",
+		Direction = "ServerToClient",
+		Reliable = true,
+		Args = { { Name = "ownerUserId", Kind = "int" } },
+	},
 }
 
 -- a486 (économie « B/T ») : avec la table 2 de l'économie, la borne de `value` du remote AdminCommand suit

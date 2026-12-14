@@ -160,6 +160,17 @@ local COLLECT_PAD_INSIDE: { Part } = {
 	},
 }
 
+-- Vague 50 (a161, L-165 point 5) : enfants du grand socle RarestDisplay (plus bas), tous facultatifs.
+local RAREST_DISPLAY_INSIDE: { Part } = {
+	{ Name = "ItemPoint", Class = "Attachment", Optional = true, Note = "facultatif : sans lui, pas d'objet sur le socle, L-165" },
+	{ Name = "LabelPoint", Class = "Attachment", Optional = true, Note = "facultatif : sans lui, le grand socle est ignoré, L-165" },
+	-- Clément 14/12 (Features.ShopLikes, Config/ShopLikes) : like de la boutique. LikePrompt = Attachment ou BasePart (pas de
+	-- classe imposée) où se pose l'invite « Like » ; LikeCount = TextLabel (BillboardGui ou SurfaceGui du socle) où le serveur
+	-- écrit le nombre de likes.
+	{ Name = "LikePrompt", Optional = true, Note = "facultatif (Attachment ou BasePart) : sans lui, l'invite « Like » se pose sur le socle" },
+	{ Name = "LikeCount", Class = "TextLabel", Optional = true, Note = "facultatif : sans lui, le nombre de likes n'est pas affiché" },
+}
+
 local Plot: ModelSpec = {
 	Key = "Plot",
 	Label = "parcelles",
@@ -224,10 +235,7 @@ local Plot: ModelSpec = {
 			Name = "RarestDisplay",
 			Optional = true,
 			Note = "facultatif : grand socle de l'objet le plus rare ; sans lui, RarestPedestal comme avant, L-165",
-			Inside = {
-				{ Name = "ItemPoint", Class = "Attachment", Optional = true, Note = "facultatif : sans lui, pas d'objet sur le socle, L-165" },
-				{ Name = "LabelPoint", Class = "Attachment", Optional = true, Note = "facultatif : sans lui, le grand socle est ignoré, L-165" },
-			},
+			Inside = RAREST_DISPLAY_INSIDE,
 		},
 		-- Clément (14/12, Features.ShopLockFloorButton) : bouton au sol du verrou. Le propriétaire qui le touche verrouille sa
 		-- boutique (SkillTreeService, comme l'invite « Lock »). Timer (BillboardGui ou SurfaceGui) et son TextLabel Label :
