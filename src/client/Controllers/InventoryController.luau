@@ -67,6 +67,13 @@
 --     l'inventaire), touche Q (V0), écran rouvert, outil pris (1, 2, écran), portage, mort ;
 --     a419 (Features.Gamepad) : à la manette, le point visé est le centre de l'écran (la caméra vise), Config/Gamepad.Place
 --     (R2) pose, ButtonB quitte le mode comme Q ;
+--     Clément, précisé par Cantin (14/12, Features.ClickToPlace / ClickToPlaceDev, lu à chaque clic) : le joueur dans SA
+--     boutique (HumanoidRootPart dans l'emprise de Bounds), un clic ou un appui n'importe où (hors bouton d'UI : processed)
+--     pose l'objet tenu : sous antivol (mode pose, ou en main sans lui), PlaceBox au point sous ses pieds, quel que soit le
+--     point visé ; libre en main (HeldItemService), PlaceItemAuto (présentoir libre le plus proche ; aucun : le Notify
+--     habituel). Hors de sa boutique, tuto en cours (attribut TutorialStep > 0) dont l'indice (TutorialController) n'est pas
+--     PlaceFloorItem pour le sol ou DisplayUnlocked pour le présentoir, manette (R2 : centre de l'écran), interrupteur
+--     coupé : comme avant ;
 --   - outil de casse mis en main tout seul près d'une vitrine (L-092 point 2c, réponse de Clément du
 --     2026-11-11 : sur téléphone, sans barre Roblox, on ne le sortait que par l'écran). Toutes les TICK s,
 --     si le HumanoidRootPart arrive à Balance.Hit.Range (portée d'un coup) ou moins de la boîte d'une
@@ -351,6 +358,11 @@ local WINDOW_ID_ATTRIBUTE = "WindowId" -- WindowService
 local MAX_HP_ATTRIBUTE = "MaxHP" -- WindowService
 local BROKEN_ATTRIBUTE = "Broken" -- WindowService
 local GHOST_NAME = "BoxGhost"
+-- ClickToPlace (Clément, 14/12) : étape du tuto (TutorialService ; 0 ou absent : pas de tuto) et indices qui attendent
+-- la pose au sol, puis l'objet en main sur un présentoir (TutorialController.GetState().Hint).
+local TUTORIAL_STEP_ATTRIBUTE = "TutorialStep"
+local CLICK_FLOOR_HINT = "PlaceFloorItem"
+local CLICK_DISPLAY_HINT = "DisplayUnlocked"
 
 -- Textes, en anglais (L-036). V0 proposés, absents du doc, sur les exemples de la maquette de Clément
 -- (« 9 / 30 items », « 4 / 6 displays », « Power 20 », « 0:42 ») ; la batte n'a pas de
@@ -1021,16 +1033,58 @@ stopPlacing = function()
 	changed()
 end
 
-local function placeAt(current: Placing, x: number?, y: number?)
-	if placing ~= current or net == nil then
-		return
+-- Clément, précisé par Cantin (14/12, Features.ClickToPlace / ClickToPlaceDev, lu à chaque clic) : dans SA boutique, un clic
+-- ou un toucher n'importe où pose l'objet tenu (sous antivol : au sol à ses pieds ; libre : présentoir libre le plus proche).
+-- Faux (interrupteur coupé, hors de sa boutique, étape du tuto qui attend autre chose) : comme avant.
+local function tutorialHint(): string?
+	local module = script.Parent:FindFirstChild("TutorialController")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
 	end
-	local point = aim(x, y)
-	if point == nil then
+	local ok, hint = pcall(function(): any
+		return (require(module :: any) :: any).GetState().Hint
+	end)
+	return if ok and type(hint) == "string" then hint else nil
+end
+
+local function clickPlaceOn(tutorialWants: string): boolean
+	if not LiveFeatures.On("ClickToPlace") then
+		return false
+	end
+	local bounds = boundsOf(plot)
+	local character = localPlayer.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if bounds == nil or root == nil or not root:IsA("BasePart") then
+		return false
+	end
+	local r = bounds.CFrame:PointToObjectSpace((root :: BasePart).Position)
+	local half = bounds.Size / 2
+	if math.abs(r.X) > half.X or math.abs(r.Z) > half.Z then
+		return false -- hors de sa boutique
+	end
+	-- Tuto en cours (attribut de TutorialService) : seulement à l'étape qui attend cette pose-là.
+	local step = localPlayer:GetAttribute(TUTORIAL_STEP_ATTRIBUTE)
+	if type(step) == "number" and step > 0 then
+		return tutorialHint() == tutorialWants
+	end
+	return true
+end
+
+-- Point du sol sous les pieds du personnage (le serveur cherche lui-même le sol à l'aplomb).
+local function feetPoint(): Vector3?
+	local humanoid = humanoidOf()
+	local root = if humanoid then humanoid.RootPart else nil
+	if humanoid == nil or root == nil then
+		return nil
+	end
+	return root.Position - Vector3.new(0, root.Size.Y / 2 + humanoid.HipHeight, 0)
+end
+
+local function sendFloorPlace(uid: string, point: Vector3)
+	if net == nil then
 		return
 	end
 	local now = os.clock()
-	local uid = current.uid
 	local last = placeSentAt[uid]
 	if last and last.at + PLACE_GUARD > now and (last.point - point).Magnitude < PLACE_MOVE then
 		return -- clic répété au même endroit : la première demande est en route
@@ -1038,6 +1092,24 @@ local function placeAt(current: Placing, x: number?, y: number?)
 	placeSentAt[uid] = { at = now, point = point }
 	net.Client.PlaceBox:Fire(uid, point)
 	playAnimation("Place")
+end
+
+local function placeAt(current: Placing, x: number?, y: number?)
+	if placing ~= current or net == nil then
+		return
+	end
+	if x ~= nil and clickPlaceOn(CLICK_FLOOR_HINT) then
+		local feet = feetPoint()
+		if feet ~= nil then
+			sendFloorPlace(current.uid, feet) -- ClickToPlace : à ses pieds, où que vise le clic
+		end
+		return
+	end
+	local point = aim(x, y)
+	if point == nil then
+		return
+	end
+	sendFloorPlace(current.uid, point)
 end
 
 local function startPlacing(uid: string)
@@ -1985,8 +2057,33 @@ local function bindHud(gui: Instance)
 	gui.DescendantAdded:Connect(bindHudButton)
 end
 
+-- ClickToPlace (Clément, 14/12) : clic ou toucher sur le monde, hors du mode pose (il a sa propre écoute), avec un objet
+-- de l'inventaire en main : sous antivol, au sol à ses pieds (PlaceBox) ; libre, sur le présentoir libre le plus proche
+-- (PlaceItemAuto). Le serveur revérifie tout ; sinon (clickPlaceOn faux), rien.
+local function clickHeld()
+	if placing ~= nil or isCarrying() then
+		return
+	end
+	local uid = heldItemUid()
+	if uid == nil then
+		return
+	end
+	if isAntiTheftItem(uid) then
+		local feet = if clickPlaceOn(CLICK_FLOOR_HINT) then feetPoint() else nil
+		if feet ~= nil then
+			sendFloorPlace(uid, feet)
+		end
+	elseif clickPlaceOn(CLICK_DISPLAY_HINT) then
+		placeItem(uid)
+	end
+end
+
 local function onInput(input: InputObject, processed: boolean)
 	if processed then
+		return
+	end
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		clickHeld()
 		return
 	end
 	local key = input.KeyCode
@@ -2377,6 +2474,11 @@ function InventoryController.Start()
 	localPlayer.CharacterAdded:Connect(watchCharacter)
 	watchCharacter(localPlayer.Character)
 	UserInputService.InputBegan:Connect(onInput)
+	UserInputService.TouchTap:Connect(function(_positions: { Vector2 }, processed: boolean)
+		if not processed then
+			clickHeld() -- ClickToPlace : l'appui d'un doigt, comme le clic
+		end
+	end)
 	startAutoEquip()
 
 	CollectionService:GetInstanceAddedSignal(PLOT_TAG):Connect(watchPlot)

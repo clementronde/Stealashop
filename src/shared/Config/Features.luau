@@ -3515,6 +3515,15 @@ local Features = {
 	FreeGiftAutoOpen = false,
 	-- Clément (14/12) : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	FreeGiftAutoOpenDev = true,
+	-- Clément, précisé par Cantin (14/12 : « poser au sol objet pour délock […] cliquer n'importe où ») : dans SA boutique, un
+	-- clic ou un toucher n'importe où (hors bouton d'UI) pose l'objet tenu : sous antivol (mode pose), au sol à ses pieds
+	-- (PlaceBox, UnboxService juge comme avant) ; libre en main, sur le présentoir libre le plus proche (PlaceItemAuto,
+	-- DisplayService.PlaceAuto ; aucun libre : le message habituel). Hors de sa boutique, ou pendant une étape du tuto qui
+	-- attend autre chose : comme avant (InventoryController, lu à chaque clic). Éteint en PROD (C2) ; false = la pose au point
+	-- visé et l'invite « Display », exactement comme avant.
+	ClickToPlace = false,
+	-- Clément (14/12) : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ClickToPlaceDev = true,
 }
 
 export type Features = typeof(Features)
