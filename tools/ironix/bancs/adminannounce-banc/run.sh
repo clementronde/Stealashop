@@ -56,7 +56,6 @@ chk "AdminService : remote AdminAnnounce passe par Run (admin vérifié)" server
 chk "Config/Admin : commande Announce" shared/Config/Admin.luau 'Id = "Announce", Section = "Announce", Target = false'
 chk "Features : AdminAnnounce = true (DEV = PROD)" shared/Config/Features.luau '^	AdminAnnounce = true,'
 chk "Features : AdminAnnounceDev = true" shared/Config/Features.luau '^	AdminAnnounceDev = true,'
-chk "LaunchProfile : AdminAnnounce dans On" shared/Config/LaunchProfile.luau '"AdminAnnounce", -- DEV'
 chk "Net : remote AdminAnnounce (client vers serveur)" shared/Net/Definitions.luau 'Name = "AdminAnnounce",'
 chk "Net : remote AdminAnnouncement (serveur vers clients)" shared/Net/Definitions.luau 'Name = "AdminAnnouncement",'
 chk "Net : AdminAnnouncement porte jusqu'à 120 s (12/12)" shared/Net/Definitions.luau '{ Name = "seconds", Kind = "number", Min = 0, Max = 130 }'

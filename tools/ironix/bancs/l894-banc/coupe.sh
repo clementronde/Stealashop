@@ -21,7 +21,7 @@ trap 'rm -rf "${T:?}"' EXIT
 mkdir -p "$T/repo"
 cp -r "$REPO/src" "$T/repo/src"
 if [ -f "$REPO/.git" ]; then cp "$REPO/.git" "$T/repo/.git"; elif [ -d "$REPO/.git" ]; then echo "gitdir: $(cd "$REPO/.git" && pwd)" > "$T/repo/.git"; fi
-for p in tools/ironix/commun tools/ironix/profil-lancement.pl tools/ironix/profil-lancement.exceptions.tsv tools/ironix/sortie-v1-candidate.changements.tsv; do
+for p in tools/ironix/commun tools/ironix/sortie-v1-candidate.changements.tsv; do
 	if [ -e "$REPO/$p" ]; then mkdir -p "$T/repo/$(dirname "$p")" && cp -r "$REPO/$p" "$T/repo/$p"; fi
 done
 perl -0pi -e 's/^(\s)CrateEachReveal = true,/$1CrateEachReveal = false,/m; s/^(\s)CrateEachRevealDev = true,/$1CrateEachRevealDev = false,/m; s/^(\s)UnboxChestV5 = true,/$1UnboxChestV5 = false,/m; s/^(\s)UnboxChestV5Dev = true,/$1UnboxChestV5Dev = false,/m' "$T/repo/src/shared/Config/Features.luau"

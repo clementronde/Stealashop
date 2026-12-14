@@ -156,8 +156,8 @@ local function edits(opts)
 				assert(n == 1, p .. " introuvable")
 				src = out
 			end
-			-- Séance V1 candidate du DEV publié : achats coupés (Id 0) ; le banc suppose les achats ouverts.
-			sub("\n\tV1CandidatePurchases = %a+,", "\n\tV1CandidatePurchases = true,")
+			-- DEV publié : achats coupés (Features.DevPublishedPurchases, Id 0) ; le banc suppose les achats ouverts.
+			sub("\n\tDevPublishedPurchases = %a+,", "\n\tDevPublishedPurchases = true,")
 			sub("\n\tOffersUnderDisplay = %a+,", "\n\tOffersUnderDisplay = " .. tostring(opts.on) .. ",")
 			sub("\n\tOffersUnderDisplayDev = %a+,", "\n\tOffersUnderDisplayDev = " .. tostring(opts.on) .. ",")
 			if opts.noTier then

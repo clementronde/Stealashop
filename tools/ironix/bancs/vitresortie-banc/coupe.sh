@@ -17,7 +17,7 @@ trap 'rm -rf "${T:?}"' EXIT
 mkdir -p "$T/repo"
 cp -r "$REPO/src" "$T/repo/src"
 if [ -f "$REPO/.git" ]; then cp "$REPO/.git" "$T/repo/.git"; elif [ -d "$REPO/.git" ]; then echo "gitdir: $(cd "$REPO/.git" && pwd)" > "$T/repo/.git"; fi
-for p in tools/ironix/commun tools/ironix/profil-lancement.pl tools/ironix/profil-lancement.exceptions.tsv; do
+for p in tools/ironix/commun; do
 	if [ -e "$REPO/$p" ]; then mkdir -p "$T/repo/$(dirname "$p")" && cp -r "$REPO/$p" "$T/repo/$p"; fi
 done
 perl -0pi -e 's/^(\s)ShopGlassExitThroughDev = true,/$1ShopGlassExitThroughDev = false,/m or die "introuvable\n"' "$T/repo/src/shared/Config/Features.luau" \

@@ -27,7 +27,7 @@
 local DeepFreeze = require(script.Parent.DeepFreeze)
 local Features = require(script.Parent.Features)
 -- Cantin (05/12) : déguisement retiré du jeu TEST (Config/Disguise.RemovedHere ; absent d'un faux arbre de banc : non) ;
--- Cantin (10/12) : retiré aussi là où la fonction est éteinte pour ce serveur (PROD, profil V1Candidate qui l'exclut).
+-- Cantin (10/12) : retiré aussi là où la fonction est éteinte pour ce serveur (PROD).
 local DISGUISE_REMOVED: boolean = (function(): boolean
 	local ok, removed = pcall(function(): boolean
 		if script.Parent:FindFirstChild("Disguise") == nil then
@@ -551,8 +551,8 @@ if POTIONS_REMOVED then
 	end
 end
 
--- Cantin (11/12, Features.ShopLock) : le verrou de la boutique, allumé sauf ShopLock = false (fichier, profil V1 candidate
--- ou surcharge sans republier). Relu à chaque appel. Éteint au chargement : tuile Curtain (« Lock ») cachée et jamais
+-- Cantin (11/12, Features.ShopLock) : le verrou de la boutique, allumé sauf ShopLock = false (fichier ou
+-- surcharge sans republier). Relu à chaque appel. Éteint au chargement : tuile Curtain (« Lock ») cachée et jamais
 -- achetable, comme Potion Time sans potions (niveau sauvegardé gardé, sans effet) ; aucune tuile ne s'ouvre après elle.
 local function lockOn(): boolean
 	return (Features :: any).ShopLock ~= false

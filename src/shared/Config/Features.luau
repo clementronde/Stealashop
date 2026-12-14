@@ -350,8 +350,8 @@ local Features = {
 	BotWalkDev = true,
 	-- Cantin (10/12 au soir) : « Le bot, dans le bot shop, tu vas le dégager en V1 candidate ainsi qu'en prod. Et du coup,
 	-- dans le tuto, tu vas adapter le tuto pour, entre guillemets, sauter la partie du bot. […] Mais juste tu le gardes de
-	-- ton côté, mais refais le tuto comme s'il n'existait plus. » Pas de variante Dev : BotShop = false partout, DEV compris, une ligne
-	-- « exclu » du profil le garde éteint dans la V1 candidate (donc en PROD). false = aucun bot sur aucun serveur (BotService ne
+	-- ton côté, mais refais le tuto comme s'il n'existait plus. » Pas de variante Dev : BotShop = false partout, DEV compris.
+	-- false = aucun bot sur aucun serveur (BotService ne
 	-- prend aucune parcelle : elle reste libre comme une parcelle sans joueur) et le tuto sans ses étapes 11 à 14 (vol sur
 	-- le bot) : il finit après l'aura (ou l'outil, auras retirées), et la liste des tâches perd « Rob another shop » et
 	-- « Bring the stolen item home » (numéros resserrés, Shared/TutorialTasks). Lu au démarrage d'un serveur (BotService.Init),
@@ -465,7 +465,7 @@ local Features = {
 	-- d'un coup de batte. V0 proposé (Cantin, 23/11) : true en DEV ; false = tuile « Soon », remotes Disguise et Denounce ignorés.
 	-- Cantin (10/12) : « enlever en V1 candidate et en prod [...] le fitting room qui est présent dans les magasins » :
 	-- éteinte en PROD, allumée dans le jeu DEV seulement (FittingRoomDev, Config/ProductIds.IsDev). Éteinte pour un
-	-- serveur (valeur en vigueur, profil V1Candidate compris) : retrait complet comme dans le jeu TEST (Disguise.RemovedHere :
+	-- serveur (valeur en vigueur) : retrait complet comme dans le jeu TEST (Disguise.RemovedHere :
 	-- cabines retirées des boutiques, tuile cachée, remotes ignorés). Niveau déjà acheté : gardé au profil, sans effet.
 	FittingRoom = false,
 	FittingRoomDev = false,
@@ -935,21 +935,19 @@ local Features = {
 	-- Ready = LUCK_V2) : un objet payant au hasard, règle de Roblox et questionnaire de maturité à revoir d'abord (plan
 	-- de sortie, 3.2). true = sa carte reste visible avec « Soon » et rien n'est vendu (Id lu 0 : ni fenêtre d'achat ni
 	-- reçu accepté, comme la caisse exclusive et la Server Luck sans produit). false partout = comme avant, rien ne
-	-- change (le DEV habituel compris). Allumé par le profil V1Candidate (Config/LaunchProfile, décision ouverte) ; un
-	-- seul interrupteur, sans variante Dev. Lu par Config/Monetization au chargement : pris au prochain serveur.
+	-- change (le DEV habituel compris). Un seul
+	-- interrupteur, sans variante Dev. Lu par Config/Monetization au chargement : pris au prochain serveur.
 	Luck3OnHold = false, -- Cantin 13/12 : « oui » au déblocage (même contrôle PolicyService que la Server Luck)
-	-- Chef code (07/12, sécurité avant toute séance « V1 candidate ») : achats Robux pendant une séance V1 candidate.
-	-- Ce n'est pas une fonction du jeu mais une soupape : true (ici, partout) = comme avant, rien ne change (PROD, DEV
-	-- habituel, TEST). false = achats COUPÉS sur ce serveur, exactement comme sur le jeu TEST (Config/ProductIds :
-	-- PurchasesDisabled vrai, Pick rend 0 pour toute offre) : la boutique s'ouvre avec ses cartes, chacune dit « Not
-	-- available in test », aucune fenêtre d'achat ne s'ouvre, aucun reçu n'est accordé. N'a d'effet que dans le jeu DEV
-	-- PUBLIÉ (jamais en PROD, même avec une clé posée par erreur ; jamais dans Studio, où un achat Robux est un achat de
-	-- test qui ne prend aucun Robux : Cantin, 07/12). Le profil V1Candidate le met à false (Config/LaunchProfile,
-	-- décision ouverte « V1CandidatePurchases », V0 coupé) : une séance candidate du DEV publié ne vend rien sans
-	-- décision explicite de Cantin (clé Feature_V1CandidatePurchases = true du jeu DEV, ou ligne retirée des exceptions
-	-- du profil) ; dans Studio elle garde les achats de test. Lu par Config/ProductIds au chargement : pris au prochain
-	-- serveur. Côté client, voir aussi Config/ProductIds.PurchasesBlocked (client sans l'état du serveur).
-	V1CandidatePurchases = false,
+	-- Chef code (07/12) ; Cantin (11/12 : « dans le dev publié, on s'en fout, tu peux couper ») : achats Robux dans le jeu
+	-- DEV PUBLIÉ. Ce n'est pas une fonction du jeu mais une soupape : true = achats permis ; false (ici) = achats COUPÉS sur
+	-- ce serveur, exactement comme sur le jeu TEST (Config/ProductIds : PurchasesDisabled vrai, Pick rend 0 pour toute
+	-- offre) : la boutique s'ouvre avec ses cartes, chacune dit « Not available in test », aucune fenêtre d'achat ne
+	-- s'ouvre, aucun reçu n'est accordé. N'a d'effet que dans le jeu DEV PUBLIÉ (jamais en PROD, même avec une clé posée
+	-- par erreur ; jamais dans Studio, où un achat Robux est un achat de test qui ne prend aucun Robux : Cantin, 07/12).
+	-- Lu par Config/ProductIds au chargement : pris au prochain serveur. Côté client, voir aussi
+	-- Config/ProductIds.PurchasesBlocked (client sans l'état du serveur). Cantin (14/12) : s'appelait V1CandidatePurchases
+	-- jusqu'à la suppression du profil « V1 candidate » (clé de ConfigService : Feature_DevPublishedPurchases).
+	DevPublishedPurchases = false,
 	-- a513 (Cantin, 27/11 ; liaison L-444 b) : poids → revenu proportionnel (10 kg ×1, 100 kg ×10, 10 000 kg ×1 000 :
 	-- Config/Weight.IncomeExponentV2), paliers de poids V2 (10 000 kg à 1 sur 500 : Weight.TiersV2) et prix de la table 2
 	-- remis à l'échelle (Config/Economy, TABLE_2_WEIGHT_V2). Lu par Config/Economy seul (Economy.WeightIncomeV2), au
@@ -1925,8 +1923,7 @@ local Features = {
 	-- remote LockShop refusé et aucun coup ignoré sur la porte (SkillTreeService), tuile « Lock » (Curtain) cachée et pas
 	-- achetable, ni promise par la renaissance 1 (un niveau acheté est gardé, sans effet), indice ProtectShop du tuto sans
 	-- « Lock » (Config/Tutorial). Invite, remote et coups : lus à chaque fois ; tuile et texte du tuto : au chargement.
-	-- Valeur du fichier : true (DEV et état d'aujourd'hui inchangés) ; exclu de la V1 candidate
-	-- (tools/ironix/profil-lancement.exceptions.tsv), donc éteint dans la candidate et dans la sortie qui en part.
+	-- Valeur du fichier : true.
 	ShopLock = true,
 	-- Cantin, 09/12 : un rideau de magasin PNJ sans aucune pièce visible (zones 2 et 3 : Part Transparency = 1) fait un mur
 	-- invisible chez le voleur ; sa copie locale reçoit alors un rideau métallique V0 (StoreLockController, client, copie
@@ -2193,7 +2190,7 @@ local Features = {
 	-- lancé par NightCycleService à chaque tombée de la nuit ; rondes, détection, poursuite et capture de nuit, NightRoutes
 	-- compris). Lu à chaque tombée de la nuit (rallumable sans republier). Coupé : aucun vigile de nuit n'apparaît, sans
 	-- erreur ; le reste de la nuit ne change pas (mur du couloir, passage, rayons remplis, gel étalé, renvoi d'un joueur
-	-- entré la nuit, aube). true dans le fichier : le DEV ne change pas ; le profil V1 candidate l'éteint.
+	-- entré la nuit, aube). Éteint dans le fichier depuis le 11/12 (DEV = PROD).
 	NightGuards = false,
 	-- ======================================================================================================================
 	-- Cantin 11/12 : solution provisoire, valable seulement en attendant de refaire les vigiles de nuit ; à retirer quand
@@ -2205,8 +2202,8 @@ local Features = {
 	-- reste sur le rayon), siège quitté ; ce qu'il porte est perdu comme pour tout renvoi de nuit (CarryService.Fail
 	-- « NightClosed » : l'objet PNJ retourne à son magasin, l'objet volé à son présentoir), sinon la téléportation le
 	-- rangerait chez lui sans course. Déplacement déclaré à l'anti-triche (PlotService). Lu à chaque tombée de la nuit
-	-- (rallumable sans republier). false dans le fichier, sans variante Dev (dans le DEV les vigiles de nuit restent) :
-	-- allumé par le profil V1 candidate et en PROD ; false = exactement comme avant.
+	-- (rallumable sans republier). sans variante Dev ;
+	-- false = exactement comme avant.
 	NightTeleportHome = true,
 	-- Cantin 09/12 (« au départ la roue est à l'endroit, mais une fois qu'on tourne, il y a des choses à l'endroit et
 	-- d'autres à l'envers ») : la Rotation de Wheel fait tourner aussi ses descendants, et les segments de Clément sont
@@ -2304,10 +2301,10 @@ local Features = {
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	HeistUiSafeHideDev = true,
 	-- L-729 / L-738 (Clément « Potion retiré du v1 », validé par Cantin le 10/12 au soir) : potions du couloir, inventaire des
-	-- potions et tuiles PotionLuck / PotionTime de l'arbre. Valeur en vigueur pour CE serveur (profil V1Candidate compris,
-	-- Shared/LiveFeatures), lue une fois au chargement de Config/Potions (Potions.On : pris au prochain serveur). true = le jeu
-	-- d'avant, exactement (le DEV garde les potions : pas de variante Dev ; l'exclusion de la V1 candidate, donc de la PROD,
-	-- est dans Config/LaunchProfile). false : aucune potion dans le couloir (PotionService), PickPotion et UsePotion ignorés,
+	-- potions et tuiles PotionLuck / PotionTime de l'arbre. Valeur en vigueur pour CE serveur
+	-- (Shared/LiveFeatures), lue une fois au chargement de Config/Potions (Potions.On : pris au prochain serveur). true = le jeu
+	-- d'avant, exactement (pas de variante Dev).
+	-- false : aucune potion dans le couloir (PotionService), PickPotion et UsePotion ignorés,
 	-- aucun effet, aucun stock montré (onglet Potions de UI_Inventory caché, PotionController coupé), tuiles PotionLuck et
 	-- PotionTime cachées et pas achetables (Config/SkillTree : Box Luck s'ouvre alors sans Potion Luck, ni la renaissance 2
 	-- ni rien d'autre ne les cite), récompense « Money potion » de la quête BreakWindow remplacée par le même effet en boost

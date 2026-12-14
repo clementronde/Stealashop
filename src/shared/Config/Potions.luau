@@ -48,7 +48,7 @@ for _, potion in List do
 end
 
 -- L-738 (Clément « Potion retiré du v1 », Cantin 10/12) : Features.Potions, valeur EN VIGUEUR pour ce serveur (dans un jeu
--- lancé, Config/Features est la table vivante de Shared/LiveFeatures, profil V1Candidate compris), lue une fois ici, au
+-- lancé, Config/Features est la table vivante de Shared/LiveFeatures), lue une fois ici, au
 -- chargement (pris au prochain serveur). Seul false éteint : interrupteur absent ou Features illisible (bancs à liste
 -- de modules fixe) = potions allumées, comme avant.
 local ON_HERE: boolean = (function(): boolean

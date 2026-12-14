@@ -810,7 +810,7 @@ function DisguiseService.Init()
 	if Disguise.RemovedHere then
 		-- Cantin (05/12) : jeu TEST sans déguisement : les cabines des boutiques sont retirées de ce serveur (la place
 		-- n'est pas modifiée), rien n'est branché. Cantin (10/12) : de même quand la fonction est éteinte pour ce
-		-- serveur (PROD, profil V1Candidate qui l'exclut : Disguise.On).
+		-- serveur (PROD : Disguise.On).
 		for _, plot in CollectionService:GetTagged("PlayerPlot") do
 			local cabin = plot:FindFirstChild(Disguise.Cabin.ModelName, true)
 			if cabin then
