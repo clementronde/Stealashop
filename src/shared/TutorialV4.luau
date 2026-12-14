@@ -31,6 +31,7 @@
 local Tutorial = require(script.Parent.Config.Tutorial)
 
 local V4 = Tutorial.V4
+local V5 = Tutorial.V5 -- L-905
 local TEXTS = V4.Texts
 local SUBS = V4.Subs
 
@@ -89,6 +90,10 @@ export type Context = {
 	-- Aide graduée (section 14 V2, AidStep) : 1 = démontrer le geste ; revalidate : la cible pulse (revalidée).
 	aid: number?,
 	revalidate: boolean?,
+	-- L-905 (Features.TutorialV5) : tuto v5 ; nom affiché de l'objet offert à la fin et minutes de son antivol.
+	v5: boolean?,
+	giftName: string?,
+	giftMinutes: number?,
 }
 
 export type Guide = {
@@ -359,12 +364,20 @@ local function heistGuide(ctx: Context): Guide
 	return g
 end
 
+-- Objet sur la tête : courir. L-905 (2, tuto v5) : « RUN TO YOUR SHOP! » (où courir ; la flèche vise sa boutique), même clé.
+local function runGuide(ctx: Context): Guide
+	local g = guide("RunToSafety")
+	g.Demo = "Steps"
+	if ctx.v5 then
+		g.Text = V5.Texts.RunToShop
+	end
+	return g
+end
+
 -- Étape 4 (section 08), et l'objet sous antivol encore dans l'inventaire à l'étape 5.
 local function bringGuide(ctx: Context): Guide
 	if ctx.carrying then
-		local g = guide("RunToSafety")
-		g.Demo = "Steps"
-		return g
+		return runGuide(ctx)
 	end
 	if ctx.secured then
 		local g = guide("ItemSecured")
@@ -596,9 +609,31 @@ local function resolve(ctx: Context): Guide
 	end
 	-- Un objet sur la tête après l'étape 4 (nouveau vol, StealAgain) : le rapporter d'abord.
 	if ctx.carrying and step >= 5 and step <= 7 then
-		local g = guide("RunToSafety")
-		g.Demo = "Steps"
-		return g
+		return runGuide(ctx)
+	end
+	-- L-905 (7 et 8, tuto v5) : le second vol guidé après l'achat (indices du serveur à l'étape de la fin), puis la fin.
+	if ctx.v5 and step > 7 then
+		if hint == "CarryHome" then
+			return runGuide(ctx)
+		elseif hint == "SecondBox" then
+			local box = table.clone(ctx)
+			box.hint = nil -- GO TO THE BOX, puis OPEN THE BOX à l'invite (comme à l'étape 3, sans GO INSIDE)
+			return heistGuide(box)
+		elseif hint == "WaitReveal" or hint == "GrabItem" then
+			return heistGuide(ctx)
+		elseif hint == "WaitWindow" then
+			local g = guide("WaitWindow")
+			g.Gestures = false
+			return g
+		elseif hint == "TutorialComplete" then
+			local g = guide("TutorialComplete")
+			g.Text = V5.Texts.Complete
+			if ctx.giftName ~= nil and ctx.giftName ~= "" then
+				g.Sub = TutorialV4.Fill(V5.Subs.Gift, { name = string.upper(ctx.giftName), minutes = ctx.giftMinutes or 0 })
+			end
+			g.Gestures = false
+			return g
+		end
 	end
 	if step == 1 or step == 2 then
 		return windowGuide(ctx)

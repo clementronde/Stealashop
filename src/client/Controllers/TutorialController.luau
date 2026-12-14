@@ -91,6 +91,10 @@
 --       liste (Shared/TutorialTasks.Row), vide sans tuto. L-603 : V2 (interrupteur allumé), World (une cible du monde
 --       encadrée), Done (« Done! » affiché).
 
+-- L-905 (tuto v5, Features.TutorialV5 ; Config/Tutorial.V5) : règle du rectangle par consigne (SetGuideKey, V5.World : toute la
+-- boutique avec voile plus sombre, présentoir gardé de près, colis) ; bouton placé d'après le décalage réel des deux écrans
+-- (offsetIn) ; flèche Pointer vers le bouton d'achat (pointBuy). Éteint : comme avant.
+
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -151,6 +155,10 @@ end
 -- cible éclairée dans un rectangle sobre, Clément et Cantin le 14/12) ; le v4 avec marques : non (coins dorés à la place).
 local function worldFocusOn(): boolean
 	return (v2On() and not v4On()) or v4Plain()
+end
+-- L-905 : tuto v5 (Features.TutorialV5, TutorialV5Dev dans le jeu DEV), par-dessus le tuto v4, relu à chaque appel.
+local function v5On(): boolean
+	return v4On() and (Features.TutorialV5 == true or (Features.TutorialV5Dev == true and isDev))
 end
 
 -- Écran de Clément et ses éléments (contrat 2.2). SkipButton : nom proposé, pas encore au contrat.
@@ -267,7 +275,8 @@ local worldKey: string? = nil -- cible du monde retrouvée pour ce (step, indice
 local worldObject: Instance? = nil -- objet encadré (Model, BasePart), nil : boîte autour du point
 local worldPoint: Vector3? = nil -- point visé (boîte PointSize sans objet)
 -- L-893 : Name (tuto v4 sans marques, Config/Tutorial.V4.World) : la pièce de ce nom exact près du point.
-type WorldSpec = { Tag: string?, Prefix: string?, Name: string?, Point: boolean?, KeepNear: boolean? }
+-- L-905 (tuto v5, Config/Tutorial.V5.World) : Whole, la boîte du Model entier (voir worldRect).
+type WorldSpec = { Tag: string?, Prefix: string?, Name: string?, Point: boolean?, KeepNear: boolean?, Whole: boolean? }
 local worldSpec: WorldSpec? = nil
 local worldSince = 0 -- début de la respiration
 local worldShown = false
@@ -279,6 +288,17 @@ local guiOverride: GuiObject? = nil -- tuto v4 : élément d'écran choisi par T
 local targetOverride: Vector3? = nil -- tuto v4, tranche 2 : point hors lumière sous la lampe (SetTargetOverride)
 local frameAllowed = true -- L-893 (v5.1) : faux (nuit, poursuite, lampe) : ni voile ni cadre sur la cible du monde (SetFrameAllowed)
 local shopOpenedRemote: any = nil -- tuto v4, tranche 2 : TutorialShopOpened (nil : remote absent)
+-- L-905 (tuto v5) : consigne en cours (SetGuideKey, TutorialV4Controller), bouton d'achat de la carte visée (flèche Pointer),
+-- voile de Focus assombri pendant GO TO YOUR SHOP et sa transparence d'avant.
+local v5State: { guideKey: string?, buyButton: GuiObject?, veil: UIStroke?, veilBase: number?, wholeNow: boolean? } = {}
+-- L-905 (3) : la transparence de Clément rendue au voile assombri.
+local function veilRestore()
+	local touched = v5State.veil
+	if touched ~= nil and touched.Parent ~= nil and v5State.veilBase ~= nil then
+		touched.Transparency = v5State.veilBase :: number
+	end
+	v5State.veil, v5State.veilBase = nil, nil
+end
 local shopWasOpen = false
 
 ------------------------------------------------------------------------------
@@ -761,6 +781,7 @@ end
 
 -- Le bouton à mettre en avant à cette étape : celui de la carte visée, dans la boutique ouverte, ou nil.
 local function focusTarget(): GuiObject?
+	v5State.buyButton = nil
 	if not FOCUS.Enabled or state.step <= 0 or state.skipping then
 		return nil
 	end
@@ -784,6 +805,7 @@ local function focusTarget(): GuiObject?
 		if card:IsA("GuiObject") and card.Name ~= TASK_TEMPLATE and string.sub(card.Name, -#suffix) == suffix then
 			local button = Find.path(card, spec.Button)
 			if button and button:IsA("GuiObject") and shownOnScreen(button :: GuiObject) then
+				v5State.buyButton = button :: GuiObject -- L-905 (6) : la flèche Pointer vise ce bouton
 				-- L-893 (v5.1, image 27) : tuto v4 sans marques, toute la carte de l'arme éclairée (Focus.Margin autour).
 				return if v4Plain() then card :: GuiObject else button :: GuiObject
 			end
@@ -822,7 +844,30 @@ local function insetOf(button: GuiObject): Vector2
 	return if ok and typeof(topLeft) == "Vector2" then topLeft else Vector2.zero
 end
 
+-- L-905 (4, tuto v5 ; TUT-002 v6, règle 2) : décalage du haut d'un écran dans la fenêtre : 0 s'il ignore la barre de Roblox
+-- (IgnoreGuiInset, ou ScreenInsets None ou DeviceSafeInsets), sinon le décalage de la barre (GuiService:GetGuiInset). La
+-- position d'un bouton dans l'écran de Focus = sa position + le décalage de SON écran − celui de l'écran de Focus.
+local function screenOffset(screen: Instance?): Vector2
+	if screen == nil or not screen:IsA("ScreenGui") or (screen :: ScreenGui).IgnoreGuiInset then
+		return Vector2.zero
+	end
+	local okInsets, insets = pcall(function(): any
+		return (screen :: any).ScreenInsets
+	end)
+	if okInsets and (insets == Enum.ScreenInsets.None or insets == Enum.ScreenInsets.DeviceSafeInsets) then
+		return Vector2.zero
+	end
+	local ok, topLeft = pcall(function(): any
+		return (game:GetService("GuiService") :: any):GetGuiInset()
+	end)
+	return if ok and typeof(topLeft) == "Vector2" then topLeft else Vector2.zero
+end
+local function offsetIn(object: GuiObject, focusScreen: ScreenGui): Vector2
+	return screenOffset(object:FindFirstAncestorWhichIsA("ScreenGui")) - screenOffset(focusScreen)
+end
+
 local function hideFocus()
+	veilRestore() -- L-905 (3)
 	if focusShown then
 		local screen, _, pointer = focusView()
 		if screen and screen.Enabled then
@@ -918,6 +963,14 @@ end
 -- La règle de V2.World pour l'étape et l'indice en cours (nil : pas de cadre).
 local function worldSpecNow(): WorldSpec?
 	local hint = state.hint
+	-- L-905 (3 et 5, tuto v5) : la règle de la consigne en cours d'abord (toute la boutique, présentoir gardé de près, colis).
+	local key = v5State.guideKey
+	if v5On() and key ~= nil then
+		local own: WorldSpec? = (Tutorial.V5.World :: any)[key]
+		if own ~= nil then
+			return own
+		end
+	end
 	-- L-893 : tuto v4 sans marques, les cibles du monde en plus (vitrine des étapes 1 et 2, comptoir de l'étape 7).
 	if v4Plain() then
 		local own: WorldSpec? = (if hint ~= nil then V4.World[hint] else V4.World[`Step{state.step}`]) :: any
@@ -940,6 +993,9 @@ local function updateWorldTarget()
 		return
 	end
 	local key = `{state.step}|{state.hint or ""}|{math.round(target.X)},{math.round(target.Y)},{math.round(target.Z)}`
+	if v5On() then
+		key ..= `|{v5State.guideKey or ""}` -- L-905 : la règle suit la consigne
+	end
 	local lost = worldObject ~= nil and not (worldObject :: Instance):IsDescendantOf(Workspace)
 	if key == worldKey and not lost then
 		return
@@ -971,6 +1027,14 @@ local function worldRect(ignoreInset: boolean): (Vector2?, Vector2?)
 		cf, size = CFrame.new(point + Vector3.new(0, box.Y / 2, 0)), box
 	end
 	local frame = cf :: CFrame
+	-- L-905 (3, tuto v5 ; TUT-002 v6, règle 1) : toute la boutique : la boîte du Model, hauteur plafonnée (bas gardé), jamais
+	-- cachée parce qu'elle remplit l'écran ; un coin derrière la caméra : l'écran entier moins une marge.
+	local whole = v5On() and worldSpec ~= nil and (worldSpec :: WorldSpec).Whole == true
+	if whole and (size :: Vector3).Y > Tutorial.V5.WholeHeight then
+		local full = size :: Vector3
+		frame = frame * CFrame.new(0, (Tutorial.V5.WholeHeight - full.Y) / 2, 0)
+		size = Vector3.new(full.X, Tutorial.V5.WholeHeight, full.Z)
+	end
 	local half = (size :: Vector3) / 2
 	local low, high = Vector2.new(math.huge, math.huge), Vector2.new(-math.huge, -math.huge)
 	for _, sign in CORNERS do
@@ -978,6 +1042,11 @@ local function worldRect(ignoreInset: boolean): (Vector2?, Vector2?)
 		local ok, screen = pcall(function(): Vector3
 			return if ignoreInset then camera:WorldToViewportPoint(corner) else camera:WorldToScreenPoint(corner)
 		end)
+		if whole and ok and typeof(screen) == "Vector3" and screen.Z <= 0 then
+			local view = camera.ViewportSize
+			local inset = view * Tutorial.V5.WholeMargin
+			return inset, view - inset * 2
+		end
 		if not ok or typeof(screen) ~= "Vector3" or screen.Z <= 0 then
 			return nil, nil -- derrière la caméra : pas de cadre
 		end
@@ -991,7 +1060,7 @@ local function worldRect(ignoreInset: boolean): (Vector2?, Vector2?)
 		return nil, nil -- hors de l'écran
 	end
 	local width, height = maxX - minX, maxY - minY
-	if width > viewport.X * V2.MaxScreenShare and height > viewport.Y * V2.MaxScreenShare then
+	if width > viewport.X * V2.MaxScreenShare and height > viewport.Y * V2.MaxScreenShare and not whole then
 		return nil, nil -- trop près : la cible remplit l'écran
 	end
 	local margin = V2.WorldMargin
@@ -1042,10 +1111,49 @@ local function showFocusAt(screen: ScreenGui, focus: GuiObject, topLeft: Vector2
 	if veil and veil:IsA("UIStroke") and (veil :: UIStroke).Enabled ~= wantedVeil then
 		(veil :: UIStroke).Enabled = wantedVeil
 	end
+	-- L-905 (3, tuto v5 ; TUT-002 v6) : pendant GO TO YOUR SHOP (règle Whole), le voile plus sombre (V5.ShopVeil) autour de la
+	-- boutique ; ensuite, la transparence de Clément revient.
+	local stroke: UIStroke? = if veil and veil:IsA("UIStroke") then veil :: UIStroke else nil
+	local darker = stroke ~= nil and v5State.wholeNow == true
+	if v5State.veil ~= nil and (v5State.veil ~= stroke or not darker) then
+		veilRestore()
+	end
+	if darker and stroke then
+		if v5State.veil == nil then
+			v5State.veil, v5State.veilBase = stroke, stroke.Transparency
+		end
+		stroke.Transparency = Tutorial.V5.ShopVeil
+	end
 	if not screen.Enabled then
 		screen.Enabled = true
 	end
 	focusShown = true
+end
+
+-- L-905 (6, tuto v5 ; TUT-002 v6, règle 5) : la flèche Pointer de Clément (enfant de Focus) pointe le bouton d'achat : au-dessus,
+-- pointe en bas ; sans place au-dessus, à gauche, pointe à droite ; rebond de PointerBob px (PointerPeriod s). Image : la flèche
+-- rouge validée (V4.ArrowRedImage, pointe vers le haut), si Pointer est une image.
+local function pointBuy(pointer: GuiObject, focus: GuiObject, buy: GuiObject, screen: ScreenGui)
+	local spec = Tutorial.V5
+	local center = buy.AbsolutePosition + offsetIn(buy, screen) + buy.AbsoluteSize / 2
+	local w, h = pointer.AbsoluteSize.X, pointer.AbsoluteSize.Y
+	local bob = spec.PointerBob * (0.5 + 0.5 * math.sin(2 * math.pi * os.clock() / spec.PointerPeriod))
+	local at: Vector2
+	local rotation: number
+	local top = center.Y - buy.AbsoluteSize.Y / 2 - spec.PointerGap - h / 2 - bob
+	if top - h / 2 >= 0 then
+		at, rotation = Vector2.new(center.X, top), 180
+	else
+		at, rotation = Vector2.new(center.X - buy.AbsoluteSize.X / 2 - spec.PointerGap - w / 2 - bob, center.Y), 90
+	end
+	-- Position dans Focus (son coin haut gauche), selon l'AnchorPoint de Pointer.
+	local corner = at - focus.AbsolutePosition - Vector2.new(w, h) / 2 + pointer.AnchorPoint * Vector2.new(w, h)
+	pointer.Position = UDim2.fromOffset(corner.X, corner.Y)
+	pointer.Rotation = rotation
+	local image = V4.ArrowRedImage
+	if image ~= "" and (pointer:IsA("ImageLabel") or pointer:IsA("ImageButton")) and (pointer :: any).Image ~= image then
+		(pointer :: any).Image = image
+	end
 end
 
 -- L-603 : Focus sur la cible du monde, à chaque image ; sinon tout est caché.
@@ -1064,6 +1172,7 @@ local function placeWorldFocus()
 		hideFocus()
 		return
 	end
+	v5State.wholeNow = v5On() and worldSpec ~= nil and (worldSpec :: WorldSpec).Whole == true -- L-905 (3)
 	showFocusAt(screen, focus, topLeft, size)
 	worldShown = true
 	if pointer and pointer.Visible then
@@ -1089,11 +1198,20 @@ local function placeFocus()
 	end
 	local margin = FOCUS.Margin
 	local size = button.AbsoluteSize + Vector2.new(margin * 2, margin * 2)
-	local topLeft = button.AbsolutePosition + insetOf(button) - Vector2.new(margin, margin)
+	-- L-905 (4, tuto v5) : le décalage réel des deux écrans (le sien et celui de Focus), au lieu du seul IgnoreGuiInset du sien.
+	local offset = if v5On() then offsetIn(button, screen) else insetOf(button)
+	local topLeft = button.AbsolutePosition + offset - Vector2.new(margin, margin)
+	v5State.wholeNow = false
 	showFocusAt(screen, focus, topLeft, size)
 	worldShown = false
 	if pointer then
 		local wanted = os.clock() - focusSince >= FOCUS.HesitateTime and not v4Plain() -- L-893 : pas de deuxième flèche
+		-- L-905 (6, tuto v5 ; TUT-002 v6, règle 5) : BUY, la flèche Pointer vers le bouton d'achat de la carte, tout de suite.
+		local buy = v5State.buyButton
+		if v5On() and buy ~= nil and buy.Parent ~= nil and shownOnScreen(buy) then
+			wanted = true
+			pointBuy(pointer, focus, buy, screen)
+		end
 		if pointer.Visible ~= wanted then
 			pointer.Visible = wanted
 		end
@@ -1494,6 +1612,11 @@ end
 -- RUN TO SAFETY! et sous la lampe d'un vigile.
 function TutorialController.SetFrameAllowed(allowed: boolean)
 	frameAllowed = allowed
+end
+
+-- L-905 (tuto v5) : la consigne en cours (clé de V4.Texts) de TutorialV4Controller ; nil : aucune.
+function TutorialController.SetGuideKey(key: string?)
+	v5State.guideKey = key
 end
 
 -- Tuto v4, tranche 2 : point hors lumière (indice GuardLight) choisi par TutorialV4Controller ; nil : aucun.
