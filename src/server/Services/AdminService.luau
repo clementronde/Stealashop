@@ -1388,7 +1388,7 @@ local function subscribeEventsAll()
 		return
 	end
 	local service = abuseService()
-	if service == nil then
+	if service == nil or type(service.Subscribe) ~= "function" then -- module partiel (banc) : pas d'abonnement, jamais d'erreur au démarrage
 		return
 	end
 	local ok, err = service.Subscribe(EVENTS_ALL.Topic, function(data: any)
