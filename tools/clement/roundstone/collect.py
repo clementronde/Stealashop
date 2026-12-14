@@ -333,7 +333,8 @@ def agents():
 
 
 def git(*args):
-    r = subprocess.run(["git", *args], cwd=REPO, capture_output=True)
+    r = subprocess.run(["git", *args], cwd=REPO, capture_output=True,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))  # pas de fenêtre sous pythonw
     return r.stdout.decode("utf-8", "replace")
 
 
