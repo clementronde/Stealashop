@@ -44,6 +44,17 @@ local AdminAnnounce = {
 	ChatSeconds = 7,
 	ChatFade = 0.4,
 	ChatMaxLines = 5,
+	-- L-895 (Clément, UI-019 grande annonce ; Features.AdminAnnounceBig / AdminAnnounceBigDev) : allumé, au plus ChatMaxLinesBig
+	-- lignes (3 : à 667 × 317, 4 annonces de 2 lignes dépassent l'écran) et Root.FitScale (UIScale de Clément) =
+	-- clamp(min(largeur / FitRefWidth, hauteur / FitRefHeight), FitMin, FitMax), avec le ViewportSize du joueur.
+	-- Coupé : ChatMaxLines et FitScale intact, comme avant. Envoi : MaxLengthBig (AdminAnnounceService.MaxLength).
+	ChatMaxLinesBig = 3,
+	-- Longueur permise à l'envoi allumé (Clément : au-delà de 2 lignes l'annonce finit par « ... ») ; coupé : MaxLength (150).
+	MaxLengthBig = 70,
+	FitRefWidth = 667,
+	FitRefHeight = 317,
+	FitMin = 0.8,
+	FitMax = 2.8,
 	-- Textes du jeu (anglais), réponses au panneau admin.
 	Messages = {
 		Off = "Announcements are off (Features.AdminAnnounce).",

@@ -90,6 +90,16 @@ function AdminAnnounceService.Clean(value: any): string?
 	return string.match(text, "^%s*(.-)%s*$") or ""
 end
 
+-- L-895 (Clément ; Features.AdminAnnounceBig / AdminAnnounceBigDev) : longueur permise à l'ENVOI = MaxLengthBig (70) allumé,
+-- MaxLength (150) coupé. Un message reçu d'un autre serveur garde la borne MaxLength (il a pu être envoyé coupé).
+function AdminAnnounceService.MaxLength(): number
+	local features = Features :: any
+	if features.AdminAnnounceBig == true or (features.AdminAnnounceBigDev == true and AdminAbuseService.IsDev()) then
+		return AdminAnnounce.MaxLengthBig
+	end
+	return AdminAnnounce.MaxLength
+end
+
 local function lengthOk(text: string): boolean
 	local length = utf8.len(text) or 0
 	return length >= AdminAnnounce.MinLength and length <= AdminAnnounce.MaxLength
@@ -207,8 +217,9 @@ function AdminAnnounceService.Command(admin: Player, text: string?, seconds: num
 		return false, MESSAGES.NotListed
 	end
 	local clean = AdminAnnounceService.Clean(text)
-	if clean == nil or not lengthOk(clean) then
-		return false, string.format(MESSAGES.BadLength, AdminAnnounce.MinLength, AdminAnnounce.MaxLength)
+	local maxLength = AdminAnnounceService.MaxLength()
+	if clean == nil or not lengthOk(clean) or (utf8.len(clean) or 0) > maxLength then
+		return false, string.format(MESSAGES.BadLength, AdminAnnounce.MinLength, maxLength)
 	end
 	local duration = if seconds == nil then AdminAnnounce.DefaultSeconds else AdminAbuseService.Finite(seconds)
 	if not secondsOk(duration) then

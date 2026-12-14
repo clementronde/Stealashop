@@ -100,6 +100,24 @@ local AdminAnnounce: any = (function(): any
 	return if ok and type(value) == "table" and type(value.Messages) == "table" then value else nil
 end)()
 
+-- L-895 : longueur permise d'une annonce = AdminAnnounce.MaxLengthBig allumé (Features.AdminAnnounceBig, ou …Dev dans le jeu DEV,
+-- TEST, LAB), MaxLength coupé (comme AdminAnnounceService.MaxLength, lu à chaque appel) ; sans les modules : MaxLength.
+local function announceMaxLength(): number
+	local base: number = AdminAnnounce.MaxLength
+	local ok, big = pcall(function(): boolean
+		local config = Shared:WaitForChild("Config")
+		local flags = require(config:WaitForChild("Features")) :: any
+		if flags.AdminAnnounceBig == true then
+			return true
+		end
+		return flags.AdminAnnounceBigDev == true and (require(config:WaitForChild("ProductIds")) :: any).IsDev == true
+	end)
+	if ok and big and type(AdminAnnounce.MaxLengthBig) == "number" then
+		return AdminAnnounce.MaxLengthBig
+	end
+	return base
+end
+
 -- L-797 (Clément 12/12) : section TargetBoostSection (boosts du joueur ciblé), module Admin/TargetBoosts, protégé (absent
 -- d'un faux arbre de banc : pas de section).
 local TargetBoosts: any = (function(): any
@@ -1370,8 +1388,8 @@ local function buildAnnounceSection(gui: ScreenGui): Instance?
 		place(made)
 	end
 	label("AnnounceTitle", "ANNOUNCE · ALL PLAYERS · ALL SERVERS")
-	box("AnnounceBox", `Message ({AdminAnnounce.MinLength} to {AdminAnnounce.MaxLength} characters)`, 2)
-	label("AnnounceCount", `0 / {AdminAnnounce.MaxLength}`)
+	box("AnnounceBox", `Message ({AdminAnnounce.MinLength} to {announceMaxLength()} characters)`, 2)
+	label("AnnounceCount", `0 / {announceMaxLength()}`)
 	box("SecondsBox", `Seconds ({AdminAnnounce.MinSeconds} to {AdminAnnounce.MaxSeconds}, {AdminAnnounce.DefaultSeconds} if empty)`, 1)
 	local sendButton = copyOr(gui, "GiveButton", "GuiButton", "TextButton", "SendAllButton")
 	sendButton.Size = UDim2.new(1, 0, 0, ABUSE_ROW_HEIGHT)
@@ -1406,7 +1424,7 @@ local function bindAnnounce(current: Screen, gui: ScreenGui)
 	if messageBox and count then
 		local box, counter = messageBox :: TextBox, count :: TextLabel
 		local function recount()
-			counter.Text = `{utf8.len(box.Text) or 0} / {AdminAnnounce.MaxLength}`
+			counter.Text = `{utf8.len(box.Text) or 0} / {announceMaxLength()}`
 		end
 		table.insert(current.connections, box:GetPropertyChangedSignal("Text"):Connect(recount))
 		recount()
@@ -1419,8 +1437,8 @@ local function bindAnnounce(current: Screen, gui: ScreenGui)
 	onActivated(current, `{ANNOUNCE_SECTION}.SendAllButton`, function()
 		local text = if messageBox then messageBox.Text else ""
 		local length = utf8.len(text)
-		if length == nil or length < AdminAnnounce.MinLength or length > AdminAnnounce.MaxLength then
-			setStatus(string.format(AdminAnnounce.Messages.BadLength, AdminAnnounce.MinLength, AdminAnnounce.MaxLength))
+		if length == nil or length < AdminAnnounce.MinLength or length > announceMaxLength() then
+			setStatus(string.format(AdminAnnounce.Messages.BadLength, AdminAnnounce.MinLength, announceMaxLength()))
 			return
 		end
 		local secondsText = if secondsBox then secondsBox.Text else ""

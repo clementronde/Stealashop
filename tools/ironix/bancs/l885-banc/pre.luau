@@ -30,7 +30,7 @@ local function turnOff(name)
 		replaceIn(FEATURES, "\n\t" .. name .. " = true,", "\n\t" .. name .. " = false,")
 	end
 end
-if VARIANTE == "on" or VARIANTE == "clement" then
+if VARIANTE == "on" or VARIANTE == "clement" or VARIANTE == "clementoff" then
 	turnOn("ChanceDropScreen")
 else
 	turnOff("ChanceDropScreen")
@@ -69,3 +69,11 @@ return {
 	end,
 }
 ]==]
+
+-- L-583 (poses2417) : ChanceHeadingTitles allumé pour on et clement, coupé (X ET XDev) pour off et clementoff.
+if VARIANTE == "on" or VARIANTE == "clement" then
+	turnOn("ChanceHeadingTitles")
+else
+	turnOff("ChanceHeadingTitles")
+	turnOff("ChanceHeadingTitlesDev")
+end

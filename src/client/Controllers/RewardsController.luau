@@ -388,6 +388,34 @@ local function onClick(element: Instance?, handler: () -> ()): RBXScriptConnecti
 	return nil
 end
 
+-- L-884 (Features.LikePopupButtons / …Dev, lu au branchement) : bouton d'une fenêtre d'étape (ConfirmButton, CancelButton) ET
+-- tout GuiButton descendant (Pill, CrossArt : un bouton actif posé dessus reçoit le clic à la place de son parent) ; une seule
+-- action par clic (deux boutons touchés en moins de 0,1 s : le second est ignoré). Coupé : le bouton seul, comme avant.
+local function onClickNested(element: Instance?, keep: (RBXScriptConnection?) -> (), handler: () -> ())
+	if element == nil then
+		return
+	end
+	if not (features.LikePopupButtons == true or (features.LikePopupButtonsDev == true and isDevGame)) then
+		keep(onClick(element, handler))
+		return
+	end
+	local last = -math.huge
+	local function once()
+		local now = os.clock()
+		if now - last < 0.1 then
+			return
+		end
+		last = now
+		handler()
+	end
+	keep(onClick(element, once))
+	for _, descendant in element:GetDescendants() do
+		if descendant:IsA("GuiButton") then
+			keep(onClick(descendant, once))
+		end
+	end
+end
+
 -- « 12:34 », « 1:02:03 » : temps restant avant un palier.
 local function clock(seconds: number): string
 	local whole = math.max(0, math.ceil(seconds))
@@ -1475,24 +1503,24 @@ local function bind(gui: ScreenGui)
 	end))
 	local likePopup, favoritePopup = current.gift.likePopup, current.gift.favoritePopup
 	if likePopup then
-		keep(onClick(likePopup.confirm, function()
+		onClickNested(likePopup.confirm, keep, function()
 			startCheck(likePopup, function()
 				giftLiked = true
 			end)
-		end))
-		keep(onClick(likePopup.cancel, function()
+		end)
+		onClickNested(likePopup.cancel, keep, function()
 			cancelPopup(likePopup)
-		end))
+		end)
 	end
 	if favoritePopup then
-		keep(onClick(favoritePopup.confirm, function()
+		onClickNested(favoritePopup.confirm, keep, function()
 			startCheck(favoritePopup, function()
 				giftFavorited = true
 			end)
-		end))
-		keep(onClick(favoritePopup.cancel, function()
+		end)
+		onClickNested(favoritePopup.cancel, keep, function()
 			cancelPopup(favoritePopup)
-		end))
+		end)
 	end
 	keep(onClick(current.gift.joinButton, function()
 		joinGroup(false)

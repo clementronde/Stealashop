@@ -659,4 +659,31 @@ do
 	BUS.subFail = false
 end
 
+------------------------------------------------------------------------------
+-- 11. L-895 : longueur permise à l'envoi (Features.AdminAnnounceBig / AdminAnnounceBigDev : 70 ; coupé : 150, comme avant)
+------------------------------------------------------------------------------
+do
+	A.features.AdminAnnounce = false
+	A.features.AdminAnnounceDev = true
+	local bigMsg = string.format(M.BadLength, cfg.MinLength, cfg.MaxLengthBig)
+	local oldMsg = string.format(M.BadLength, cfg.MinLength, cfg.MaxLength)
+	check("L1 Config : MaxLengthBig = 70, MaxLength = 150", cfg.MaxLengthBig == 70 and cfg.MaxLength == 150)
+	A.features.AdminAnnounceBig = false
+	A.features.AdminAnnounceBigDev = false
+	local _, msg = A.svc.Command(adminA, string.rep("a", 71), 8)
+	check("L2 coupé : 71 signes pas refusés pour la longueur", msg ~= oldMsg and msg ~= bigMsg, msg)
+	_, msg = A.svc.Command(adminA, string.rep("a", 151), 8)
+	check("L3 coupé : 151 signes refusés (150)", msg == oldMsg, msg)
+	check("L4 coupé : MaxLength() = 150", A.svc.MaxLength() == 150)
+	A.features.AdminAnnounceBigDev = true
+	_, msg = A.svc.Command(adminA, string.rep("a", 71), 8)
+	check("L5 allumé (DEV) : 71 signes refusés avec la borne 70", msg == bigMsg, msg)
+	_, msg = A.svc.Command(adminA, string.rep("a", 70), 8)
+	check("L6 allumé : 70 signes pas refusés pour la longueur", msg ~= bigMsg and msg ~= oldMsg, msg)
+	check("L7 allumé : MaxLength() = 70", A.svc.MaxLength() == 70)
+	A.features.AdminAnnounceBigDev = false
+	A.features.AdminAnnounceBig = nil
+	A.features.AdminAnnounce = false
+end
+
 print(`banc adminannounce : {checks} vérification(s), {fails} échec(s)`)

@@ -39,7 +39,7 @@ trap 'rm -rf "$TMP"' EXIT
 FILES="shared client/Controllers/UI client/Controllers/RobuxShop client/Controllers/HudController.luau client/Controllers/RobuxShopController.luau"
 total=0
 failed=0
-for v in ${VARIANTES:-on clement off}; do
+for v in ${VARIANTES:-on clement clementoff off}; do
 	OUT="$TMP/run.$v.luau"
 	{
 		if [ "${VERBOSE:-}" = "1" ]; then echo "VERBOSE = true"; fi

@@ -17,8 +17,8 @@ moduleScript(CONTROLLERS, "ZoneGateController", "chancesvue/ZoneGateController")
 v2El(V2, "BoostsSection.Grid.Template.Studs").ZIndex = 127
 v2El(V2, "Crate.Title").ZIndex = 90
 
-local CLEMENT = VARIANTE == "clement"
-local ON = VARIANTE == "on" or VARIANTE == "clement"
+local CLEMENT = VARIANTE == "clement" or VARIANTE == "clementoff"
+local ON = VARIANTE == "on" or VARIANTE == "clement" or VARIANTE == "clementoff"
 if CLEMENT then
 	local template = v2El(V2, "BoostsSection.Grid.Template")
 	local button = make("TextButton", { Name = "ChancesButton", Text = "", Visible = true }, template)
@@ -40,7 +40,10 @@ if CLEMENT then
 	local body = make("ScrollingFrame", { Name = "Body" }, root)
 	for _, pair in { { "Shelf", "BoxName" }, { "Rarities", "RarityName" }, { "Items", "ItemName" } } do
 		local section = make("Frame", { Name = pair[1] }, body)
-		make("TextLabel", { Name = "Heading", Text = "h" }, section)
+		local heading = make("TextLabel", { Name = "Heading", Text = "h" }, section)
+		for _, titleName in { "NowTitle", "AfterTitle", "WhenActiveTitle" } do
+			make("TextLabel", { Name = titleName, Text = "t", Visible = true }, heading)
+		end
 		local row = make("Frame", { Name = "Template", Visible = false, LayoutOrder = 1 }, section)
 		make("TextLabel", { Name = pair[2], Text = "n" }, row)
 		make("TextLabel", { Name = "Now", Text = "0" }, row)
@@ -350,6 +353,32 @@ if ON then
 			end
 		end
 		check(valid and sum == 100 * 10 ^ 10, `caisse, {prefix}Now : somme écrite = 100 % exactement ({sum / 10 ^ 10})`)
+	end
+end
+
+---------------------------------------------------------------- H titres de colonnes dans Heading (L-583, UI-025 v2)
+if CLEMENT then
+	section("H Heading fixes et NowTitle, AfterTitle, WhenActiveTitle")
+	openFor("ServerLuck2")
+	local v = view()
+	local titled = VARIANTE == "clement"
+	for _, name in { "Shelf", "Rarities", "Items" } do
+		local heading = v:FindFirstChild(name, true):FindFirstChild("Heading")
+		if titled then
+			check(heading.Text == "h", `{name}.Heading non réécrit (« {heading.Text} »)`)
+			check(heading.NowTitle.Text == "Now" and heading.NowTitle.Visible == true, `{name}.Heading.NowTitle = « Now » (« {heading.NowTitle.Text} »)`)
+			check(heading.AfterTitle.Visible == true and heading.AfterTitle.Text == "After buying", `{name}.Heading.AfterTitle = « After buying » (« {heading.AfterTitle.Text} »)`)
+			check(heading.WhenActiveTitle.Visible == false and heading.WhenActiveTitle.Text == "t", `{name}.Heading.WhenActiveTitle caché (aucun Server Luck en cours : pas de colonne « quand actif »), non écrit`)
+		else
+			check(heading.Text ~= "h", `coupé : {name}.Heading réécrit comme avant (« {heading.Text} »)`)
+			check(heading.NowTitle.Text == "t" and heading.AfterTitle.Text == "t", `coupé : {name} : NowTitle et AfterTitle non touchés`)
+		end
+	end
+	openFor("Crate")
+	local rarities = view():FindFirstChild("Rarities", true):FindFirstChild("Heading")
+	if titled then
+		check(rarities.Text == "h" and rarities.NowTitle.Text == "Chance", `caisse : Heading fixe, NowTitle = « Chance » (« {rarities.NowTitle.Text} »)`)
+		check(rarities.AfterTitle.Visible == false and rarities.WhenActiveTitle.Visible == false, "caisse : After et WhenActive cachés (colonne absente)")
 	end
 end
 

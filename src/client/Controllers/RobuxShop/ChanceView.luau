@@ -213,6 +213,12 @@ local function dropOn(): boolean
 	return LiveFeatures.On("ChanceDropScreen")
 end
 
+-- L-583 / UI-025 v2 (Features.ChanceHeadingTitles / …Dev) : Heading de Clément laissés fixes, titres de colonnes dans
+-- Heading.NowTitle, AfterTitle, WhenActiveTitle. Coupé : les Heading réécrits, Root.Columns, comme avant.
+local function titlesOn(): boolean
+	return LiveFeatures.On("ChanceHeadingTitles")
+end
+
 local function buildFallback(name: string, displayOrder: number): ScreenGui
 	local screen = Instance.new("ScreenGui")
 	screen.Name = name
@@ -672,9 +678,26 @@ function ChanceView.Refresh()
 	end
 	setVisible(current.tabs.frame, not crate)
 	setVisible(current.shelf.frame, offer.Shelf ~= nil)
-	setText(current.shelf.heading, string.format(TEXT.Shelf, zone))
-	setText(current.rarities.heading, if crate then TEXT.CrateRarities else string.format(TEXT.Rarities, name))
-	setText(current.items.heading, if crate then TEXT.CrateItems else string.format(TEXT.Items, name))
+	if titlesOn() and current.screen:GetAttribute(CODE_FALLBACK_ATTRIBUTE) ~= true then
+		-- L-583 (UI-025 v2) : les Heading de Clément sont fixes (« ITEM RARITY », « BOX ON SHELF »), jamais réécrits ; seuls
+		-- NowTitle, AfterTitle et WhenActiveTitle (enfants de chaque Heading) sont écrits ou cachés.
+		for _, section in { current.shelf, current.rarities, current.items } do
+			local heading = section.heading
+			if heading then
+				for _, column in { "Now", "After", "Active" } do
+					local cell = Find.path(heading, (if column == "Active" then "WhenActive" else column) .. "Title")
+					setVisible(cell, hasColumn(offer, column))
+					if hasColumn(offer, column) then
+						setText(cell, columnTitle(offer, column))
+					end
+				end
+			end
+		end
+	else
+		setText(current.shelf.heading, string.format(TEXT.Shelf, zone))
+		setText(current.rarities.heading, if crate then TEXT.CrateRarities else string.format(TEXT.Rarities, name))
+		setText(current.items.heading, if crate then TEXT.CrateItems else string.format(TEXT.Items, name))
+	end
 
 	local wanted = signature(offer, shown)
 	if wanted ~= built then

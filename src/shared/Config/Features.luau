@@ -3399,7 +3399,6 @@ local Features = {
 	FortuneVaultBreak = false,
 	-- L-796 v3 : la même chose dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	FortuneVaultBreakDev = true,
-<<<<<<< HEAD
 	-- L-894 (Clément, 13/12 : ouverture du colis v5 d'Astra, VFX-011, validée dans le DEV) : l'ouverture d'un colis avec plan
 	-- (rayon, caisse exclusive, colis offert ; jamais la scène de crochetage ni celle qui la suit) joue la partition de la
 	-- démo tools/clement/colis_ouverture_v11_demo.luau : capot qui saute à chaque coup (5, 8, 11, 14°) avec la luck « ×N »
@@ -3422,7 +3421,6 @@ local Features = {
 	CrateEachReveal = false,
 	-- Cantin (14/12) : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	CrateEachRevealDev = true,
-=======
 	-- L-898 (UI-021 v4, validée par Clément 13/12 soir ; DEV v2406) : l'alerte de vol et le bloc POLICE de la nouvelle UI. TheftAlertController
 	-- écrit « HIT THEM! » dans Banner.Hint.HintLabel, l'icône (Icons, ICON_<ItemId>) dans ItemIcon et le revenu par seconde de l'objet volé
 	-- dans ItemRate (Format.money/s, comme l'Index) ; ItemChip caché pour une intrusion sans objet ; aucun chrono sur le bandeau ; quand le
@@ -3432,6 +3430,26 @@ local Features = {
 	TheftAlertV4 = false,
 	-- L-898 : la même chose dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TheftAlertV4Dev = true,
+	-- L-895 (Clément, 13/12 ; UI_AnnounceChat en grand, posé en DEV v2417) : annonces de l'admin : Root.FitScale écrit selon
+	-- l'écran (Config/AdminAnnounce.FitMin à FitMax), au plus ChatMaxLinesBig (3) lignes, voile Band effacé avec sa ligne même
+	-- sans AdminL880 (AdminAnnouncementController). Lu à chaque annonce et à chaque changement d'écran. Éteint en PROD (C2) ;
+	-- false = comme avant.
+	AdminAnnounceBig = false,
+	-- L-895 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AdminAnnounceBigDev = true,
+	-- L-884 (LikePopup v18c de Clément, UI_Rewards) : un clic sur n'importe quel GuiButton descendant de ConfirmButton ou
+	-- CancelButton (Pill, CrossArt) fait la même action que le bouton, une seule fois par clic (RewardsController, lu au
+	-- branchement de la page). Éteint en PROD (C2) ; false = le bouton seul, comme avant.
+	LikePopupButtons = false,
+	-- L-884 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	LikePopupButtonsDev = true,
+	-- L-583 (UI-025 v2, UI_ChanceDetails de Clément) : les Heading de Shelf, Rarities et Items restent fixes (« ITEM RARITY »,
+	-- « BOX ON SHELF ») ; le code écrit ou cache Heading.NowTitle, AfterTitle et WhenActiveTitle selon l'offre
+	-- (RobuxShop/ChanceView, lu à chaque rafraîchissement ; la version grise du code garde ses Heading). Éteint en PROD (C2) ;
+	-- false = Heading réécrits, comme avant.
+	ChanceHeadingTitles = false,
+	-- L-583 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ChanceHeadingTitlesDev = true,
 }
 
 export type Features = typeof(Features)

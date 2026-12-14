@@ -72,7 +72,7 @@ local joinButton = make("TextButton", { Name = "JoinButton", Text = "JOIN" }, gr
 local joinedLabel = make("TextLabel", { Name = "JoinedLabel", Text = "JOINED!", Visible = false }, groupCard)
 local claimButton = make("TextButton", { Name = "ClaimButton", Text = "CLAIM" }, page)
 local shade = make("Frame", { Name = "DisabledShade", Visible = true }, claimButton)
-local popup, confirm, checking, spinner, checkingLabel, cancel
+local popup, confirm, checking, spinner, checkingLabel, cancel, PILL, CROSS
 local favPopup
 if POPUP then
 	-- Posée visible exprès : le code la cache au branchement.
@@ -83,6 +83,12 @@ if POPUP then
 	spinner = make("ImageLabel", { Name = "Spinner", Rotation = 0 }, checking)
 	checkingLabel = make("TextLabel", { Name = "CheckingLabel", Text = "" }, checking)
 	cancel = make("TextButton", { Name = "CancelButton", Text = "X" }, popup)
+	if SCENARIO == "nested" or SCENARIO == "nestoff" then
+		-- LikePopup comme posée par Clément (Studio ouvert) : un TextButton actif Pill dans ConfirmButton et CrossArt dans
+		-- CancelButton reçoivent le clic à la place de leur parent.
+		PILL = make("TextButton", { Name = "Pill", Text = "" }, confirm)
+		CROSS = make("TextButton", { Name = "CrossArt", Text = "" }, cancel)
+	end
 end
 if SCENARIO == "favold" or SCENARIO == "favnew" then
 	-- FavoritePopup (abandonnée, L-884 13/12 soir), posée visible exprès : le code la cache au branchement.
@@ -218,6 +224,37 @@ if SCENARIO == "on" then
 	flush()
 	advance(1)
 	check(#notifies(p, CLAIM.Messages.Already) == 1 and p:GetAttribute("GiftLuckEndsAt") == luck, "2e CLAIM : « already claimed », rien de redonné")
+elseif SCENARIO == "nested" or SCENARIO == "nestoff" then
+	-- L-884 : clics sur Pill (dans ConfirmButton) et CrossArt (dans CancelButton).
+	local allowed = SCENARIO == "nested"
+	section(`boutons imbriqués, LikePopupButtons {if allowed then "allumé" else "coupé"}`)
+	click(likeButton)
+	advance(0.1)
+	check(popup.Visible == true and confirm.Visible == true, "LIKE : LikePopup ouverte")
+	click(PILL)
+	advance(0.5)
+	check((checking.Visible == true and confirm.Visible == false) == allowed, `clic sur Pill : CHECKING {if allowed then "lancé" else "pas lancé (comme avant)"}`)
+	if allowed then
+		click(CROSS)
+		advance(3)
+		check(popup.Visible == false and likedLabel.Visible == false, "clic sur CrossArt pendant CHECKING : fermée, LIKE pas fait")
+		click(likeButton)
+		advance(0.1)
+		click(PILL)
+		click(PILL)
+		advance(3.5)
+		check(likedLabel.Visible == true and popup.Visible == false, "Pill cliqué : LIKE fait")
+	else
+		click(CROSS)
+		advance(0.3)
+		check(popup.Visible == true, "clic sur CrossArt : la fenêtre reste (comme avant)")
+		click(confirm)
+		advance(0.5)
+		check(checking.Visible == true, "ConfirmButton seul marche toujours")
+		click(cancel)
+		advance(0.3)
+		check(popup.Visible == false, "CancelButton seul marche toujours")
+	end
 elseif SCENARIO == "favold" or SCENARIO == "favnew" then
 	check(favPopup.Visible == false, "FavoritePopup cachée au branchement")
 	section("FAVORITE : fenêtre de Roblox impossible (erreur), puis réponse Failed")
