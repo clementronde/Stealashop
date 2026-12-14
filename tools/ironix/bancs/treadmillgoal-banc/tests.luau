@@ -148,6 +148,11 @@ local function world(gameId, opts)
 		local path = n.__path
 		if cache[path] ~= nil then return cache[path] end
 		local src = assert(SOURCES[path .. ".luau"], "source absente : " .. path)
+		-- L-905 (banc bandeaux) : ce banc teste le billboard au-dessus du panneau, donc NextZoneTreadmillOnly coupé (= comme
+		-- avant) ; opts.keepNextZone garde la valeur du dépôt.
+		if path == "shared/Config/Features" and not opts.keepNextZone then
+			src = (string.gsub(src, "NextZoneTreadmillOnlyDev = true", "NextZoneTreadmillOnlyDev = false"))
+		end
 		if path == "client/Controllers/UpgradeController" then
 			src = "return { GetTreadmillBoard = function() return STATE.board end }"
 		elseif opts.edit then
@@ -306,6 +311,18 @@ do
 	local C4, W4 = world(0)
 	C4.Refresh()
 	check(shownGui(W4) ~= nil, "jeu non DEV, TreadmillGoalBoard allumé : posé")
+end
+
+-- L-905 (banc bandeaux) : NextZoneTreadmillOnlyDev du dépôt (allumé), jeu DEV : plus de billboard au-dessus du panneau ;
+-- hors du tapis, rien à l'écran (UI_HUD absent ici : rien non plus sur le tapis, sans erreur).
+do
+	local C, W = world(DEV, { keepNextZone = true })
+	W.player.Attributes.ShownSpeed = 0
+	C.Refresh()
+	check(shownGui(W) == nil, "DEV, NextZoneTreadmillOnly : pas de billboard sur le panneau hors du tapis")
+	W.player.Attributes.TrainingMachine = "Treadmill"
+	C.Refresh()
+	check(shownGui(W) == nil, "DEV, NextZoneTreadmillOnly : pas de billboard sur le panneau sur le tapis non plus")
 end
 
 print(`banc treadmillgoal : {checks} vérification(s), {fails} échec(s)`)

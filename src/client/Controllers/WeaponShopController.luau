@@ -49,6 +49,11 @@
 --       Appelé par ShopPadController avec la plaque ShopPad du comptoir.
 --   WeaponShopController.Leave(anchor)
 --       Vague 66 : le joueur sort de la plaque `anchor` ; l'écran se ferme s'il a été ouvert depuis elle.
+--   WeaponShopController.OpenOn(toolId) -> boolean
+--       L-905 (BUY d'un bandeau Unlock, UnlockBannerController ; Features.UnlockBannerAction) : la prochaine ouverture de
+--       l'écran, dans les FOCUS_SECONDS s, fait défiler la liste jusqu'à la carte de l'outil (Controllers/UI/ScrollTo).
+--       Joueur à CLOSE_DISTANCE studs au plus d'un comptoir (ou écran déjà ouvert) : ouvert tout de suite, rend true ;
+--       sinon false (l'écran s'ouvrira sur la carte quand il arrivera au comptoir). Jamais appelé : rien ne change.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -288,6 +293,49 @@ local function close()
 	end
 end
 
+-- L-905 : outil sur lequel la prochaine ouverture se fait (BUY d'un bandeau Unlock), jusqu'à focusUntil (os.clock).
+local FOCUS_SECONDS = 120
+local FOCUS_SETTLE = 0.6 -- s : la carte est recentrée après l'animation d'ouverture (Motion.Open change l'échelle)
+local focusId: string? = nil
+local focusUntil = 0
+
+-- Controllers/UI/ScrollTo, cherché au premier besoin ; absent (bancs à liste de modules fixe) : la liste ne défile pas.
+local scrollToModule: any = nil
+local function showCard(frame: GuiObject)
+	if scrollToModule == nil then
+		local ok, result = pcall(function(): any
+			local folder = script.Parent:FindFirstChild("UI")
+			local module = if folder ~= nil then folder:FindFirstChild("ScrollTo") else nil
+			return if module ~= nil then (require :: any)(module) else nil
+		end)
+		scrollToModule = if ok and type(result) == "table" then result else false
+	end
+	if scrollToModule ~= false and frame.Parent ~= nil then
+		scrollToModule.Show(frame)
+	end
+end
+
+local function applyFocus()
+	local current = screen
+	local id = focusId
+	if current == nil or id == nil then
+		return
+	end
+	if os.clock() > focusUntil then
+		focusId = nil
+		return
+	end
+	for _, row in current.rows do
+		if row.tool.Id == id then
+			focusId = nil
+			local frame = row.frame
+			task.defer(showCard, frame)
+			task.delay(FOCUS_SETTLE, showCard, frame)
+			return
+		end
+	end
+end
+
 local function open(anchor: Instance)
 	local current = screen
 	if current == nil then
@@ -296,6 +344,7 @@ local function open(anchor: Instance)
 	openAnchor = anchor
 	refreshRows()
 	Motion.Open(current.gui)
+	applyFocus() -- L-905 : rien sans OpenOn
 end
 
 function WeaponShopController.Open(anchor: Instance)
@@ -307,6 +356,32 @@ function WeaponShopController.Leave(anchor: Instance)
 	if openAnchor ~= nil and openAnchor == anchor then
 		close()
 	end
+end
+
+-- L-905 : voir l'en-tête (API). Le comptoir le plus proche à CLOSE_DISTANCE studs au plus ouvre l'écran tout de suite.
+function WeaponShopController.OpenOn(toolId: string): boolean
+	focusId = toolId
+	focusUntil = os.clock() + FOCUS_SECONDS
+	if openAnchor ~= nil then
+		applyFocus()
+		return true
+	end
+	local character = localPlayer.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if root == nil or not root:IsA("BasePart") or screen == nil then
+		return false
+	end
+	local from = (root :: BasePart).Position
+	for _, shop in shops do
+		local prompt = shop.prompt
+		local anchor = if prompt then prompt.Parent else nil
+		local position = if anchor then positionOf(anchor) else nil
+		if anchor and position and (position - from).Magnitude <= CLOSE_DISTANCE then
+			open(anchor)
+			return true
+		end
+	end
+	return false
 end
 
 local function onBuy(tool: ToolDef)

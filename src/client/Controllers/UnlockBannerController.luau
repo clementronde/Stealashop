@@ -1,0 +1,583 @@
+--!strict
+-- UnlockBannerController (client ; L-905, Clément 14/12 ; UI-018 v7.4, L-838, L-891) : le bandeau « tu peux acheter »
+-- UI_NextPurchase de Clément. Interrupteur Features.UnlockBannerAction / …Dev (Shared/LiveFeatures, lu à chaque contrôle
+-- et à chaque clic) ; coupé : aucun bandeau, aucun achat, comme avant.
+--
+-- Quand (Shared/UnlockBannerRules, contrôle toutes les CHECK s) : l'argent du joueur (attribut Cash) paie la prochaine arme
+-- non possédée (Config/Tools, prix en jeu d'AuraMerge comme la boutique), la prochaine amélioration du tapis (Formulas,
+-- seulement dans sa boutique : le serveur n'y vend le tapis que là) ou le prochain trail (Config/Cosmetics) ; dans cet
+-- ordre. Un seul bandeau à la fois, GAP s au moins entre deux, une fois par article et par séance (un niveau de tapis =
+-- un article). Jamais sur le tapis (l'objectif Next Zone y est), en poursuite, en portage (attribut Carrying) ni pendant
+-- le tuto (attribut TutorialStep) ; un bandeau à l'écran remonte dès que l'un d'eux commence.
+--
+-- Écran (contrat UI, Contract/UI.luau) : UI_NextPurchase > Banner. Le code pose les attributs Kind et ItemId de Banner,
+-- montre Style<Kind> et cache les autres, écrit Title (« NEW WEAPON UNLOCKED! »…), ItemName, Price, l'image de Icon
+-- (ICON_TOOL_<Id>, ICON_Trail_<Nom> ; tapis : l'image de Clément), place PriceIcon juste après le texte du nom (+3 px)
+-- et Price à l'écart de Clément après PriceIcon (v7.4), cache GoButton. Subtitle n'est pas touché (caché par Clément).
+-- Mouvement : Banner descend du haut de l'écran (ENTER s, Quad Out) jusqu'à la place de Clément, TimerBar.Fill passe de
+-- 1 à 0 en SHOW_SECONDS s, puis il remonte (LEAVE s). Aucun clic pris pendant la descente.
+--
+-- BUY (Rules.BuyAction) :
+--   - tapis : achat tout de suite, BuyItem("Treadmill") ; le serveur (ShopService) vérifie argent, niveau, prix et place.
+--     Achat confirmé (TreadmillLevel monte en BUY_WAIT s au plus) : ItemName écrit le niveau obtenu (« Treadmill Lv 6 »),
+--     Icon fait un saut (Motion.Pop), Motion.Success sur BUY, puis le bandeau remonte après RESULT_HOLD s. Refusé : le
+--     serveur prévient (Notify), le bandeau remonte ;
+--   - arme ou trail : la boutique s'ouvre sur la carte de l'objet (WeaponShopController.OpenOn, AuraShopController.OpenOn),
+--     tout de suite si le joueur est au comptoir, sinon à son arrivée (le serveur ne vend qu'au comptoir) avec un message.
+-- La croix ferme. Aucune valeur ne part du client : seul l'Id de l'amélioration est envoyé.
+--
+-- API : aucune (Shared/UnlockBannerRules pour les bancs).
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = Shared:WaitForChild("Config")
+local Tools = require(Config:WaitForChild("Tools")) :: any
+local Cosmetics = require(Config:WaitForChild("Cosmetics")) :: any
+local Upgrades = require(Config:WaitForChild("Upgrades")) :: any
+local Formulas = require(Config:WaitForChild("Formulas")) :: any
+local LiveFeatures = require(Shared:WaitForChild("LiveFeatures")) :: any
+local Format = require(Shared:WaitForChild("Format")) :: any
+local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find")) :: any
+local Icons = require(Shared:WaitForChild("Contract"):WaitForChild("Icons")) :: any
+local Rules = require(Shared:WaitForChild("UnlockBannerRules"))
+local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
+
+local SWITCH = "UnlockBannerAction"
+local SCREEN = "UI_NextPurchase"
+local UPGRADE_ID = "Treadmill"
+local KINDS = { "Trail", "Weapon", "Upgrade", "Zone" }
+local TITLES: { [string]: string } = {
+	Trail = "NEW TRAIL UNLOCKED!",
+	Weapon = "NEW WEAPON UNLOCKED!",
+	Upgrade = "NEW UPGRADE UNLOCKED!",
+}
+local TEXT = {
+	Level = "%s Lv %d",
+	GoWeapon = "Go to the Weapon Shop: it will open on %s.",
+	GoTrail = "Go to the Trail Shop: it will open on %s.",
+}
+-- V0 proposés (UI-018 v7 et L-891 : 7 s, descente de l'ordre de 0,35 s ; v2 : 30 s entre deux bandeaux).
+local SHOW_SECONDS = 7
+local ENTER = 0.35
+local LEAVE = 0.25
+local GAP = 30
+local CHECK = 1
+local BUY_WAIT = 5
+local RESULT_HOLD = 1.2
+local POP_FROM = 1.3
+local PRICE_ICON_GAP = 3 -- px entre le nom et les billets (v7.4)
+
+-- Attributs posés par le serveur.
+local CASH = "Cash"
+local OWNED_TOOLS = "OwnedTools"
+local OWNED_COSMETICS = "OwnedCosmetics"
+local LEVEL = "TreadmillLevel"
+local MACHINE = "TrainingMachine"
+local CARRYING = "Carrying"
+local TUTORIAL_STEP = "TutorialStep"
+local PLOT_TAG = "PlayerPlot"
+local OWNER = "OwnerUserId"
+
+type Candidate = Rules.Candidate
+
+type View = {
+	gui: ScreenGui,
+	banner: GuiObject,
+	rest: UDim2,
+	iconImage: string, -- image de Clément dans Icon (tapis, ou icône manquante)
+	priceGap: UDim, -- Price.X − PriceIcon.X de Clément
+	connections: { RBXScriptConnection },
+}
+
+local UnlockBannerController = {}
+
+local localPlayer = Players.LocalPlayer
+local net: any = nil
+local view: View? = nil
+local current: Candidate? = nil
+local shownAt = 0
+local lastEnd = -math.huge
+local busy = false -- achat du tapis en attente de la réponse du serveur
+local token = 0
+local seen: { [string]: boolean } = {}
+local slide: Tween? = nil
+local timer: Tween? = nil
+
+local function sibling(name: string, field: string): any
+	local module = script.Parent:FindFirstChild(name)
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" and type((result :: any)[field]) == "function" then result else nil
+end
+
+local auraMergeModule: any = nil
+local function toolPrice(tool: any): number
+	if auraMergeModule == nil then
+		local module = Config:FindFirstChild("AuraMerge")
+		local ok, result = pcall(function(): any
+			return if module ~= nil then (require :: any)(module) else nil
+		end)
+		auraMergeModule = if ok and type(result) == "table" then result else false
+	end
+	return if auraMergeModule ~= false then auraMergeModule.ToolPrice(tool) else tool.Price
+end
+
+local function ownedSet(attribute: string, default: string?): { [string]: boolean }
+	local set: { [string]: boolean } = {}
+	local value = localPlayer:GetAttribute(attribute)
+	if type(value) == "string" then
+		for id in string.gmatch(value, "[^,]+") do
+			set[id] = true
+		end
+	elseif default ~= nil then
+		set[default] = true
+	end
+	return set
+end
+
+local function number(attribute: string): number
+	local value = localPlayer:GetAttribute(attribute)
+	return if type(value) == "number" and value == value then value else 0
+end
+
+local function nextWeapon(): Rules.Entry?
+	local list: { Rules.Entry } = {}
+	for _, tool in Tools.List do
+		table.insert(list, { Id = tool.Id, Order = tool.Order, Price = toolPrice(tool) })
+	end
+	return Rules.NextUnowned(list, ownedSet(OWNED_TOOLS, Tools.DefaultId))
+end
+
+local function nextTrail(): Rules.Entry?
+	local list: { Rules.Entry } = {}
+	for _, def in Cosmetics.Trails do
+		table.insert(list, { Id = def.Id, Order = def.Order, Price = def.Price, Retired = def.Retired })
+	end
+	return Rules.NextUnowned(list, ownedSet(OWNED_COSMETICS, nil))
+end
+
+-- Le joueur est-il dans sa boutique ? Même règle que ShopService (volume Bounds, sinon emprise de la parcelle) ; pour
+-- choisir le bandeau seulement : le serveur revérifie à l'achat.
+local function onOwnPlot(): boolean
+	local character = localPlayer.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if root == nil or not root:IsA("BasePart") then
+		return false
+	end
+	local position = (root :: BasePart).Position
+	for _, plot in CollectionService:GetTagged(PLOT_TAG) do
+		if plot:IsA("Model") and plot:GetAttribute(OWNER) == localPlayer.UserId then
+			local bounds = Find.path(plot, "Bounds")
+			if bounds and bounds:IsA("BasePart") then
+				local p = (bounds :: BasePart).CFrame:PointToObjectSpace(position)
+				local half = (bounds :: BasePart).Size / 2
+				return math.abs(p.X) <= half.X and math.abs(p.Y) <= half.Y and math.abs(p.Z) <= half.Z
+			end
+			local box, size = (plot :: Model):GetBoundingBox()
+			local p = box:PointToObjectSpace(position)
+			return math.abs(p.X) <= size.X / 2 and math.abs(p.Z) <= size.Z / 2
+		end
+	end
+	return false
+end
+
+local function candidate(): Candidate?
+	local level = number(LEVEL)
+	return Rules.Pick({
+		cash = number(CASH),
+		weapon = nextWeapon(),
+		trail = nextTrail(),
+		upgradeId = UPGRADE_ID,
+		upgradeCost = Formulas.UpgradeCost(UPGRADE_ID, level),
+		upgradeLevel = level,
+		upgradeAllowed = onOwnPlot(),
+		seen = seen,
+	})
+end
+
+-- Ce qui empêche un bandeau (et fait remonter celui qui est à l'écran).
+type Blocks = { onTreadmill: boolean, chased: boolean, carrying: boolean, tutorial: boolean }
+
+local function blocks(): Blocks
+	local tutorialStep = localPlayer:GetAttribute(TUTORIAL_STEP)
+	local chased = false
+	local chase = sibling("ChaseController", "IsChased")
+	if chase then
+		local ok, result = pcall(chase.IsChased)
+		chased = ok and result == true
+	end
+	return {
+		onTreadmill = localPlayer:GetAttribute(MACHINE) == "Treadmill",
+		chased = chased,
+		carrying = localPlayer:GetAttribute(CARRYING) ~= nil,
+		tutorial = tutorialStep ~= nil and tutorialStep ~= 0,
+	}
+end
+
+------------------------------------------------------------------------------
+-- Écran
+------------------------------------------------------------------------------
+
+-- Enfant direct de Banner d'abord (un bouton cloné peut contenir un « Title » ou un « Icon » à lui), puis le contrat.
+local function child(path: string): Instance?
+	local v = view
+	if v == nil then
+		return nil
+	end
+	return v.banner:FindFirstChild(path) or Find.path(v.banner, path)
+end
+
+local function setText(path: string, text: string)
+	local label = child(path)
+	if label and label:IsA("TextLabel") and (label :: TextLabel).Text ~= text then
+		(label :: TextLabel).Text = text
+	end
+end
+
+local function setVisible(path: string, visible: boolean)
+	local item = child(path)
+	if item and item:IsA("GuiObject") and (item :: GuiObject).Visible ~= visible then
+		(item :: GuiObject).Visible = visible
+	end
+end
+
+-- v7.4 : PriceIcon juste après le texte du nom, Price à l'écart de Clément après PriceIcon.
+local function placePrice()
+	local v = view
+	local name = child("ItemName")
+	local icon = child("PriceIcon")
+	local price = child("Price")
+	if v == nil or name == nil or not name:IsA("TextLabel") or icon == nil or not icon:IsA("GuiObject") then
+		return
+	end
+	local x = (name :: TextLabel).Position.X
+	local iconX = UDim.new(x.Scale, x.Offset + (name :: TextLabel).TextBounds.X + PRICE_ICON_GAP)
+	local iconObject = icon :: GuiObject
+	iconObject.Position = UDim2.new(iconX, iconObject.Position.Y)
+	if price and price:IsA("GuiObject") then
+		local priceObject = price :: GuiObject
+		priceObject.Position = UDim2.new(UDim.new(iconX.Scale + v.priceGap.Scale, iconX.Offset + v.priceGap.Offset), priceObject.Position.Y)
+	end
+end
+
+local function away(v: View): UDim2
+	return UDim2.new(v.rest.X.Scale, v.rest.X.Offset, -0.5, 0) -- au-dessus de l'écran (le bandeau fait 30 % au plus)
+end
+
+local function stopTimer()
+	local running = timer
+	timer = nil
+	if running then
+		running:Cancel()
+	end
+end
+
+local function leave()
+	local v = view
+	token += 1
+	stopTimer()
+	busy = false
+	if current ~= nil then
+		lastEnd = os.clock()
+	end
+	current = nil
+	if v == nil or not v.banner.Visible then
+		return
+	end
+	local mine = token
+	local previous = slide
+	if previous then
+		previous:Cancel()
+	end
+	local tween = TweenService:Create(v.banner, TweenInfo.new(LEAVE, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = away(v) })
+	slide = tween
+	tween.Completed:Connect(function(state: Enum.PlaybackState)
+		if state == Enum.PlaybackState.Completed and token == mine then
+			v.banner.Visible = false
+		end
+	end)
+	tween:Play()
+end
+
+local function iconOf(c: Candidate): string?
+	if c.kind == "Weapon" then
+		return Icons.get("TOOL_" .. c.id)
+	elseif c.kind == "Trail" then
+		local def = Cosmetics.ById[c.id]
+		local texture: string = if def then def.Texture else ""
+		return Icons.get(if string.sub(texture, 1, 3) == "FX_" then string.sub(texture, 4) else texture)
+	end
+	return nil
+end
+
+local function itemName(c: Candidate): string
+	if c.kind == "Weapon" then
+		local tool = Tools.ById[c.id]
+		return if tool then tool.DisplayName else c.id
+	elseif c.kind == "Trail" then
+		local def = Cosmetics.ById[c.id]
+		return if def then def.DisplayName else c.id
+	end
+	local upgrade = Upgrades.ById[c.id]
+	return string.format(TEXT.Level, if upgrade then upgrade.DisplayName else c.id, Formulas.TreadmillShownLevel(number(LEVEL) + 1))
+end
+
+local function show(c: Candidate)
+	local v = view
+	if v == nil then
+		return
+	end
+	token += 1
+	current = c
+	busy = false
+	shownAt = os.clock()
+	seen[c.key] = true
+	local banner = v.banner
+	banner:SetAttribute("Kind", c.kind)
+	banner:SetAttribute("ItemId", c.id)
+	for _, kind in KINDS do
+		setVisible("Style" .. kind, kind == c.kind)
+	end
+	setText("Title", TITLES[c.kind] or "")
+	setText("ItemName", itemName(c))
+	setText("Price", Format.money(c.price))
+	setVisible("PriceIcon", true)
+	setVisible("Price", true)
+	setVisible("BuyButton", true)
+	setVisible("GoButton", false)
+	local icon = child("IconTile.Icon") or child("Icon")
+	if icon and (icon:IsA("ImageLabel") or icon:IsA("ImageButton")) then
+		(icon :: any).Image = iconOf(c) or v.iconImage
+	end
+	placePrice()
+	task.defer(placePrice) -- TextBounds du nouveau texte
+	local fill = child("TimerBar.Fill")
+	stopTimer()
+	if fill and fill:IsA("GuiObject") then
+		local fillObject = fill :: GuiObject
+		local size = fillObject.Size
+		fillObject.Size = UDim2.new(1, 0, size.Y.Scale, size.Y.Offset)
+		local tween = TweenService:Create(fill, TweenInfo.new(SHOW_SECONDS, Enum.EasingStyle.Linear), { Size = UDim2.new(0, 0, size.Y.Scale, size.Y.Offset) })
+		timer = tween
+		tween:Play()
+	end
+	local previous = slide
+	if previous then
+		previous:Cancel()
+	end
+	banner.Position = away(v)
+	banner.Visible = true
+	local tween = TweenService:Create(banner, TweenInfo.new(ENTER, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = v.rest })
+	slide = tween
+	tween:Play()
+	local mine = token
+	task.delay(ENTER + SHOW_SECONDS, function()
+		if token == mine and not busy then
+			leave()
+		end
+	end)
+end
+
+-- Achat du tapis confirmé : le niveau obtenu, un saut de l'icône, puis le bandeau remonte.
+local function bought(newLevel: number)
+	local c = current
+	local v = view
+	if c == nil or v == nil then
+		return
+	end
+	local upgrade = Upgrades.ById[c.id]
+	setText("ItemName", string.format(TEXT.Level, if upgrade then upgrade.DisplayName else c.id, Formulas.TreadmillShownLevel(newLevel)))
+	setVisible("PriceIcon", false)
+	setVisible("Price", false)
+	local target = child("IconTile") or child("Icon")
+	if target and target:IsA("GuiObject") then
+		Motion.Pop(target :: GuiObject, POP_FROM, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out))
+	end
+	local buy = child("BuyButton")
+	if buy and buy:IsA("GuiButton") then
+		Motion.Success(buy :: GuiButton, nil)
+	end
+	local mine = token
+	task.delay(RESULT_HOLD, function()
+		if token == mine then
+			leave()
+		end
+	end)
+end
+
+local function onBuy()
+	local c = current
+	if c == nil or busy or os.clock() < shownAt + ENTER then
+		return -- pas de clic pendant la descente
+	end
+	if not LiveFeatures.On(SWITCH) then
+		leave()
+		return
+	end
+	if Rules.BuyAction(c.kind) == "Buy" then
+		busy = true
+		stopTimer()
+		local before = number(LEVEL)
+		local mine = token
+		local connection: RBXScriptConnection? = nil
+		connection = localPlayer:GetAttributeChangedSignal(LEVEL):Connect(function()
+			local now = number(LEVEL)
+			if now > before and token == mine then
+				if connection then
+					connection:Disconnect()
+				end
+				bought(now)
+			end
+		end)
+		task.delay(BUY_WAIT, function()
+			if connection then
+				connection:Disconnect()
+			end
+			if token == mine and busy then
+				leave() -- refusé (le serveur a prévenu) ou sans réponse
+			end
+		end)
+		net.Client.BuyItem:Fire(c.id)
+		return
+	end
+	local shopName = if c.kind == "Weapon" then "WeaponShopController" else "AuraShopController"
+	local shop = sibling(shopName, "OpenOn")
+	local opened = false
+	if shop then
+		local ok, result = pcall(shop.OpenOn, c.id)
+		opened = ok and result == true
+	end
+	if not opened then
+		local notify = sibling("NotifyController", "Show")
+		if notify then
+			pcall(notify.Show, string.format(if c.kind == "Weapon" then TEXT.GoWeapon else TEXT.GoTrail, itemName(c)), "Info")
+		end
+	end
+	leave()
+end
+
+local function unbind()
+	local v = view
+	view = nil
+	if v then
+		for _, connection in v.connections do
+			connection:Disconnect()
+		end
+	end
+	current = nil
+end
+
+local function bind(gui: ScreenGui)
+	local v0 = view
+	if v0 and v0.gui == gui then
+		return
+	end
+	unbind()
+	local found = Find.path(gui, "Banner")
+	if found == nil or not found:IsA("GuiObject") then
+		return
+	end
+	local banner = found :: GuiObject
+	banner.Visible = false
+	local icon = (Find.path(banner, "IconTile.Icon") or Find.path(banner, "Icon"))
+	local priceIcon = (banner:FindFirstChild("PriceIcon") or Find.path(banner, "PriceIcon"))
+	local price = (banner:FindFirstChild("Price") or Find.path(banner, "Price"))
+	local gap = UDim.new(0, 13)
+	if priceIcon and price and priceIcon:IsA("GuiObject") and price:IsA("GuiObject") then
+		local a = (priceIcon :: GuiObject).Position.X
+		local b = (price :: GuiObject).Position.X
+		gap = UDim.new(b.Scale - a.Scale, b.Offset - a.Offset)
+	end
+	local made: View = {
+		gui = gui,
+		banner = banner,
+		rest = banner.Position,
+		iconImage = if icon and (icon:IsA("ImageLabel") or icon:IsA("ImageButton")) then (icon :: any).Image else "",
+		priceGap = gap,
+		connections = {},
+	}
+	view = made
+	local buy = (banner:FindFirstChild("BuyButton") or Find.path(banner, "BuyButton"))
+	if buy and buy:IsA("GuiButton") then
+		table.insert(made.connections, Motion.Activated(buy :: GuiButton):Connect(onBuy))
+	end
+	local close = (banner:FindFirstChild("CloseButton") or Find.path(banner, "CloseButton"))
+	if close and close:IsA("GuiButton") then
+		table.insert(made.connections, Motion.Activated(close :: GuiButton):Connect(function()
+			if current ~= nil and not busy and os.clock() >= shownAt + ENTER then
+				leave()
+			end
+		end))
+	end
+	local name = (banner:FindFirstChild("ItemName") or Find.path(banner, "ItemName"))
+	if name and name:IsA("TextLabel") then
+		table.insert(made.connections, (name :: TextLabel):GetPropertyChangedSignal("TextBounds"):Connect(placePrice))
+	end
+	table.insert(made.connections, gui.AncestryChanged:Connect(function()
+		if not gui:IsDescendantOf(localPlayer) then
+			unbind()
+		end
+	end))
+end
+
+local function check()
+	local on = LiveFeatures.On(SWITCH)
+	if not on and view == nil then
+		return -- coupé : rien n'est branché ni montré
+	end
+	if view == nil then
+		local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
+		local gui = if playerGui then playerGui:FindFirstChild(SCREEN) else nil
+		if gui and gui:IsA("ScreenGui") then
+			bind(gui :: ScreenGui)
+		end
+		if view == nil then
+			return
+		end
+	end
+	local b = blocks()
+	if current ~= nil then
+		local isBlocked = b.onTreadmill or b.chased or b.carrying or b.tutorial
+		if (not on or isBlocked) and not busy then
+			leave()
+		end
+		return
+	end
+	if Rules.CanShow({
+		on = on,
+		shown = false,
+		onTreadmill = b.onTreadmill,
+		chased = b.chased,
+		carrying = b.carrying,
+		tutorial = b.tutorial,
+		sinceLast = os.clock() - lastEnd,
+		gap = GAP,
+	}) then
+		local c = candidate()
+		if c then
+			show(c)
+		end
+	end
+end
+
+function UnlockBannerController.Start()
+	net = require(Shared:WaitForChild("Net"):WaitForChild("Net") :: ModuleScript) :: any
+	task.spawn(function()
+		while true do
+			local ok, err = pcall(check :: any)
+			if not ok then
+				warn(`[UnlockBanner] {err}`)
+				task.wait(5)
+			end
+			task.wait(CHECK)
+		end
+	end)
+end
+
+return UnlockBannerController
