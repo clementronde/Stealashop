@@ -71,12 +71,17 @@ local THEME = {
 	-- V4 (13/12) : « thème un peu violet » mais le ciel restait bleu sur les captures (le Sky à texture domine l'Atmosphere). Le violet est
 	-- voisin du bleu : un CcTint lilas (multiplié) suffit à le pousser ; AtmOffset 0.5 laisse la brume Color/Decay colorer le ciel.
 	-- Avant (V3) : AtmColor DCC4F5, AtmDecay 8E5CD6, AtmOffset 0.35, CcTint F2E6FF, cycle F6DCFF / E6DCFF / DCE2FF.
-	Atm = { Color = hex("C9A2FF"), Decay = hex("7A46E0"), Density = 0.36, Haze = 2, Glare = 0, Offset = 0.5 },
-	Cc = { Tint = hex("E8D4FF"), Saturation = 0.02, Contrast = 0, Brightness = 0 },
+	-- V5 (14/12, retour de Clément : « les teintes sont un peu trop fortes, Cloverfall est bien ; Disco ça doit être violet, mais moins impactant ») :
+	-- même force que CLOVERFALL V2 (écart de couleur au ciel normal de l'ordre de 27, rue et façades qui gardent leurs couleurs), violet léger.
+	-- Mesuré sur les captures : le ciel suit le CcTint (ciel × tint, à 5 près) ; un tint violet léger (vert coupé à 80 %) donne un ciel bleu-violet
+	-- (teinte 216-220° contre 200°) et une rue lilas ; le violet franc demanderait un écart double (trop fort). AtmOffset 0.35, saturation 0 comme CLOVERFALL.
+	-- Avant (V4) : AtmColor C9A2FF, AtmDecay 7A46E0, AtmOffset 0.5, CcTint E8D4FF, saturation +0.02, cycle F0D2FF / E2D0FF / D4D8FF.
+	Atm = { Color = hex("D2A8FF"), Decay = hex("8250DC"), Density = 0.36, Haze = 2, Glare = 0, Offset = 0.35 },
+	Cc = { Tint = hex("F0CCFF"), Saturation = 0, Contrast = 0, Brightness = 0 },
 	ColorShiftTop = hex("2E1A45"),
 	Music = { Name = "MUS_Event_Disco", Volume = 0.15 },
 	Tilt = 0,
-	Cycle = { Time = 15, Colors = { hex("F0D2FF"), hex("E2D0FF"), hex("D4D8FF") } }, -- V4 : lilas rose, lavande, violet bleuté (un peu plus soutenus) ; Time = un tour complet, en secondes
+	Cycle = { Time = 15, Colors = { hex("FFC8F0"), hex("F0C8FF"), hex("DCCEFF") } }, -- V5 : rose-lilas, violet, bleu-violet (même force que le vert de CLOVERFALL) ; Time = un tour complet, en secondes
 }
 
 local SQUARE = "rbxasset://textures/particles/SquareParticle.png"
@@ -246,7 +251,7 @@ local function buildTheme(): (Model, { [string]: any })
 	m:SetAttribute("ThemeId", THEME.Id)
 	m:SetAttribute("DisplayName", THEME.Display)
 	m:SetAttribute("Boost", THEME.Boost)
-	m:SetAttribute("Version", "V4 13/12 : ciel violet qui se voit (AtmColor C9A2FF, AtmDecay 7A46E0, AtmOffset 0.5, CcTint E8D4FF, cycle lilas-lavande-violet bleuté en 15 s) ; vraie boule disco DiscoBall_Main 2,2 et DiscoBall_Small 1,4 (Decal FX_DiscoBall_Single " .. (if DISCOBALL_DECAL_ID > 0 then tostring(DISCOBALL_DECAL_ID) else "pas encore publié : icône actuelle gardée") .. "), confettis francs, étoiles Rainbow 1,8, lueurs Glow_Disco rose-violet-cyan, Strength 1")
+	m:SetAttribute("Version", "V5 14/12 : ciel violet léger, même force que CLOVERFALL (AtmColor D2A8FF, AtmDecay 8250DC, AtmOffset 0.35, saturation 0, cycle rose-lilas FFC8F0 / violet F0C8FF / bleu-violet DCCEFF en 15 s) ; vraie boule disco DiscoBall_Main 2,2 et DiscoBall_Small 1,4 (Decal FX_DiscoBall_Single " .. (if DISCOBALL_DECAL_ID > 0 then tostring(DISCOBALL_DECAL_ID) else "pas encore publié : icône actuelle gardée") .. "), confettis francs, étoiles Rainbow 1,8, lueurs Glow_Disco rose-violet-cyan, Strength 1")
 	m:SetAttribute("Strength", THEME.Strength)
 	m:SetAttribute("FadeTime", COMMON.FadeTime)
 	m:SetAttribute("NightFactor", COMMON.NightFactor)

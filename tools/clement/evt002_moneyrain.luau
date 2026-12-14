@@ -19,6 +19,8 @@
 -- Ajouts du script : garde Edit + DEV/LAB, relevé partagé de la lumière (_G.EVT002_LIGHT_ORIG), mode APERCU (pluie + ciel) retiré par
 -- _G.EVT002_MoneyRain_OFF(), _REGLER pour essayer des valeurs sans rien écrire dans le modèle.
 --
+-- V6 (14/12) : ciel vert à la force de CLOVERFALL (retour de Clément), billets plus gros et plus nombreux : voir THEME et makeLayers.
+--
 -- À COLLER dans la barre de commande par l'exécutant Studio (LAB d'abord ; le DEV seulement sur demande).
 --   DRY_RUN = true  : construit en mémoire, imprime le rapport et le budget, ne pose RIEN.
 --   DRY_RUN = false : DEST = "LAB" pose Workspace/_PROTO_EVT_Pluie/FX_Event_MoneyRain ;
@@ -69,9 +71,14 @@ local THEME = {
 	-- #B79B64 (teinte 40°, doré), à comparer au ciel normal #73BBE0 : voir EVT-002.md « V4 des thèmes ». Ne PAS baisser Strength
 	-- pour adoucir : à 0,6 le bleu revient et le ciel tourne au gris-vert.
 	-- Avant (V4) : AtmColor FFE27A, AtmDecay E8B02C, AtmOffset 0.6, CcTint FFF6D8, saturation 0, luminosité 0, ColorShiftTop 3A2E10.
-	Atm = { Color = hex("FFD890"), Decay = hex("F0B04A"), Density = 0.36, Haze = 2, Glare = 0, Offset = 0.35 },
-	Cc = { Tint = hex("FFCC80"), Saturation = -1.04, Contrast = 0, Brightness = 0.08 },
-	ColorShiftTop = hex("F2BE5A"),
+	-- V6 (14/12, retour de Clément : le ciel or sépia rendait toute la rue marron ; « les teintes sont un peu trop fortes, Cloverfall est bien,
+	-- Money Rain vert comme Cloverfall, c'est pas grave ») : MONEY RAIN prend un VERT billet, à la force de CLOVERFALL V2 (écart de couleur au
+	-- ciel normal de l'ordre de 27, rue et façades qui gardent leurs couleurs, saturation du jeu intacte). Un peu plus jaune que le trèfle
+	-- (tint F4FFC8 contre D7FFCD, brume vert-citron) pour rester « dollar » ; l'or vient des lueurs Glow_Gold et du billet réchauffé.
+	-- Avant (V5) : AtmColor FFD890, AtmDecay F0B04A, CcTint FFCC80, saturation -1,04, luminosité +0,08, ColorShiftTop F2BE5A (sépia doré).
+	Atm = { Color = hex("B4F58C"), Decay = hex("5CC850"), Density = 0.36, Haze = 2, Glare = 0, Offset = 0.35 },
+	Cc = { Tint = hex("F4FFC8"), Saturation = 0, Contrast = 0, Brightness = 0 },
+	ColorShiftTop = hex("1B3D15"),
 	Music = { Name = "MUS_Event_MoneyRain", Volume = 0.15 },
 	Tilt = 0,
 }
@@ -177,10 +184,13 @@ end
 local function makeLayers(): ({ Instance }, string)
 	local cash, cashName = iconTexture()
 	local gold = cseq({ { 0, hex("FFF0A0") }, { 1, hex("FFC83C") } })
+	-- V6 : billets plus gros et plus nombreux (avant : 2,2 et 1,4, Rate 0,27 et 0,21) ; teinte crème FFF2B8 multipliée sur l'image, pour que le
+	-- billet vert ressorte du ciel vert ; LightEmission 0,15 (il reste clair, même de nuit). Lueurs dorées moins nombreuses (0,5 au lieu de 0,8).
+	local billTint = if cash then ColorSequence.new(hex("FFF2B8")) else ColorSequence.new(CASH_FALLBACK_COLOR)
 	return {
-		iconEmitter({ Name = "Cash_Main", Texture = cash or SQUARE, Color = if cash then nil else ColorSequence.new(CASH_FALLBACK_COLOR), Rate = 0.27, Life = { 5.6, 6.2 }, Speed = { 8.5, 11.5 }, Size = { 2.2, 0.4 }, Mobile = true }),
-		iconEmitter({ Name = "Cash_Small", Texture = cash or SQUARE, Color = if cash then nil else ColorSequence.new(CASH_FALLBACK_COLOR), Rate = 0.21, Life = { 7.8, 8.4 }, Speed = { 6.5, 7.5 }, Size = { 1.4, 0.3 }, Mobile = false }),
-		glowEmitter("Glow_Gold", 0.8, gold),
+		iconEmitter({ Name = "Cash_Main", Texture = cash or SQUARE, Color = billTint, Rate = 0.45, Life = { 5.6, 6.2 }, Speed = { 8.5, 11.5 }, Size = { 3, 0.5 }, LightEmission = 0.15, Mobile = true }),
+		iconEmitter({ Name = "Cash_Small", Texture = cash or SQUARE, Color = billTint, Rate = 0.3, Life = { 7.8, 8.4 }, Speed = { 6.5, 7.5 }, Size = { 1.9, 0.35 }, LightEmission = 0.15, Mobile = false }),
+		glowEmitter("Glow_Gold", 0.5, gold),
 	}, cashName or "(introuvable)"
 end
 -- <<< THEME_LAYERS
@@ -191,7 +201,7 @@ local function buildTheme(): (Model, { [string]: any })
 	m:SetAttribute("ThemeId", THEME.Id)
 	m:SetAttribute("DisplayName", THEME.Display)
 	m:SetAttribute("Boost", THEME.Boost)
-	m:SetAttribute("Version", "V5 13/12 nuit : ciel doré par la lumière (CcTint FFCC80, saturation -1,04, luminosité +0,08, AtmColor FFD890, AtmDecay F0B04A, AtmOffset 0.35, ColorShiftTop F2BE5A) ; billet seul FX_Cash_Single (Decal 94296243873228), billets 2,2 et 1,4, lueurs dorées Glow_Gold, Strength 1")
+	m:SetAttribute("Version", "V6 14/12 : ciel vert billet à la force de CLOVERFALL (CcTint F4FFC8, saturation 0, AtmColor B4F58C, AtmDecay 5CC850, AtmOffset 0.35, ColorShiftTop 1B3D15) ; billet seul FX_Cash_Single (Decal 94296243873228) teinté FFF2B8, billets 3 et 1,9 (Rate 0,45 et 0,3), lueurs dorées Glow_Gold 0,5, Strength 1")
 	m:SetAttribute("Strength", THEME.Strength)
 	m:SetAttribute("FadeTime", COMMON.FadeTime)
 	m:SetAttribute("NightFactor", COMMON.NightFactor)

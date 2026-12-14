@@ -67,9 +67,13 @@ local THEME = {
 	-- saturation +0,12, contraste +0,09, luminosité -0,03. Ciel moyen attendu #3D79E6 (teinte 219°, bleu électrique profond), à comparer
 	-- au ciel normal #73BBE0 : voir EVT-002.md « V4 des thèmes ».
 	-- Avant (V2) : AtmColor 5E8DFF, AtmDecay 2538D8, AtmOffset 0.6, CcTint C8D8FF, saturation +0.05, contraste +0.04, luminosité -0.03, ColorShiftTop 0E1E4A.
-	Atm = { Color = hex("8CA0FF"), Decay = hex("3C50E8"), Density = 0.36, Haze = 2, Glare = 0, Offset = 0.35 },
-	Cc = { Tint = hex("9BA6FF"), Saturation = 0.12, Contrast = 0.09, Brightness = -0.03 },
-	ColorShiftTop = hex("2A48B0"),
+	-- V4 (14/12, retour de Clément : « les teintes sont un peu trop fortes, Cloverfall est bien ; Speed bleu, mais moins impactant ») : même force que
+	-- CLOVERFALL V2 (écart de couleur au ciel normal de l'ordre de 27, rue et façades qui gardent leurs couleurs), bleu léger : tint BCCCFF et
+	-- saturation +0,2 (ciel #5298E4, bleu plus profond que le ciel normal #73BBE0). C'est surtout les ÉCLAIRS qui font reconnaître le thème (voir makeLayers).
+	-- Avant (V3) : AtmColor 8CA0FF, AtmDecay 3C50E8, CcTint 9BA6FF, saturation +0,12, contraste +0,09, luminosité -0,03, ColorShiftTop 2A48B0.
+	Atm = { Color = hex("8CB4FF"), Decay = hex("3C6EE8"), Density = 0.36, Haze = 2, Glare = 0, Offset = 0.35 },
+	Cc = { Tint = hex("BCCCFF"), Saturation = 0.2, Contrast = 0, Brightness = 0 },
+	ColorShiftTop = hex("0E1E4A"),
 	Music = { Name = "MUS_Event_SpeedStorm", Volume = 0.15 }, -- pas encore livre : le code ne joue rien si le Sound est absent
 	Tilt = 0,
 }
@@ -186,15 +190,22 @@ local function makeLayers(): ({ Instance }, string)
 		-- même densité que CLOVERFALL V2 (Rate × durée de vie), mais plus rapides : 14 à 18 studs/s, durée de vie plus courte
 		-- V3 (13/12 nuit) : éclairs un peu plus lisibles, même débit (Rate, durée, budget inchangés) : taille 2,5 et 1,6 (avant 2,2 et 1,4),
 		-- LightEmission 0,3 (avant 0,1) et Brightness 1,6 (avant 1) ; le contour #040435 reste lisible, à vérifier à 64 px sur le nouveau ciel.
-		iconEmitter({ Name = "Bolt_Main", Texture = bolt or SQUARE, Color = boltColor, Rate = 0.38, Life = { 3.8, 4.2 }, Speed = { 14, 18 }, Size = { 2.5, 0.4 },
+		-- V4 (14/12, « trop discret : éclairs petits ») : éclairs PLUS GROS, PLUS NOMBREUX et PLUS RAPIDES, pour qu'on reconnaisse le thème d'un coup d'oeil.
+		-- Avant (V3) : Bolt_Main 2,5 (Rate 0,38, 3,8 à 4,2 s, 14 à 18 studs/s), Bolt_Small 1,6 (Rate 0,28, 5 à 5,6 s, 10 à 12,5 studs/s), 3 éclairs vivants par case.
+		-- Maintenant : Bolt_Main 4,5 (Rate 0,8, 2,2 à 2,6 s, 26 à 32 studs/s : il tombe de 62 studs en 2 s), Bolt_Small 3 (Rate 0,6, 2,8 à 3,2 s,
+		-- 20 à 24 studs/s), et Bolt_Big, un grand éclair rare de 7,5 (Rate 0,15, 1,9 à 2,2 s, 32 à 38 studs/s, coupé sur téléphone). 4,0 éclairs
+		-- vivants par case au lieu de 3,0 ; contour #040435 et LightEmission 0,3 gardés. Ils apparaissent toujours d'un coup (transparence 0 à la naissance).
+		iconEmitter({ Name = "Bolt_Main", Texture = bolt or SQUARE, Color = boltColor, Rate = 0.8, Life = { 2.2, 2.6 }, Speed = { 26, 32 }, Size = { 4.5, 0.7 },
 			Rotation = 8, Spin = 10, Alpha = ZAP_ALPHA, LightEmission = 0.3, LightInfluence = 0, Brightness = 1.6, Mobile = true }),
-		iconEmitter({ Name = "Bolt_Small", Texture = bolt or SQUARE, Color = boltColor, Rate = 0.28, Life = { 5, 5.6 }, Speed = { 10, 12.5 }, Size = { 1.6, 0.3 },
+		iconEmitter({ Name = "Bolt_Small", Texture = bolt or SQUARE, Color = boltColor, Rate = 0.6, Life = { 2.8, 3.2 }, Speed = { 20, 24 }, Size = { 3, 0.5 },
 			Rotation = 8, Spin = 10, Alpha = ZAP_ALPHA, LightEmission = 0.3, LightInfluence = 0, Brightness = 1.6, Mobile = false }),
+		iconEmitter({ Name = "Bolt_Big", Texture = bolt or SQUARE, Color = boltColor, Rate = 0.15, Life = { 1.9, 2.2 }, Speed = { 32, 38 }, Size = { 7.5, 1.2 },
+			Rotation = 6, Spin = 6, Alpha = ZAP_ALPHA, LightEmission = 0.3, LightInfluence = 0, Brightness = 1.8, ZOffset = 0.5, Mobile = false }),
 		-- quelques traînées de vent horizontales (le long de la rue, vers +X), à peine tombantes ; coupées sur téléphone
 		iconEmitter({ Name = "Wind_Streak", Texture = SQUARE, Color = windColor, Direction = Enum.NormalId.Right, Orientation = Enum.ParticleOrientation.VelocityParallel,
 			Squash = seq({ { 0, -5 }, { 1, -5 } }), Rate = 0.2, Life = { 2, 2.4 }, Speed = { 32, 44 }, Size = { 0.7, 0.2 }, Spread = 3, Rotation = 0, Spin = 0,
 			Alpha = WIND_ALPHA, LightEmission = 0.6, LightInfluence = 0, Accel = Vector3.new(0, -10, 0), Mobile = false }),
-		glowEmitter("Glow_Cyan", 0.8, cyan),
+		glowEmitter("Glow_Cyan", 0.5, cyan), -- V4 : 0,5 au lieu de 0,8 (le budget passe aux éclairs)
 	}, boltName or "(introuvable)"
 end
 -- <<< THEME_LAYERS
@@ -205,7 +216,7 @@ local function buildTheme(): (Model, { [string]: any })
 	m:SetAttribute("ThemeId", THEME.Id)
 	m:SetAttribute("DisplayName", THEME.Display)
 	m:SetAttribute("Boost", THEME.Boost)
-	m:SetAttribute("Version", "V3 13/12 nuit : éclairs jaune-blanc 2,5 et 1,6, LightEmission 0,3, Brightness 1,6 (FX_Bolt_Single, dessiné par script), traînées de vent Wind_Streak, lueurs cyan Glow_Cyan, ciel bleu électrique d'orage par la lumière (CcTint 9BA6FF, saturation +0,12, contraste +0,09, luminosité -0,03, AtmColor 8CA0FF, AtmDecay 3C50E8, AtmOffset 0.35, ColorShiftTop 2A48B0), Strength 1")
+	m:SetAttribute("Version", "V4 14/12 : éclairs jaune-blanc plus gros, plus nombreux et plus rapides (Bolt_Main 4,5, Bolt_Small 3, Bolt_Big 7,5 ; FX_Bolt_Single, dessiné par script), traînées de vent Wind_Streak, lueurs cyan Glow_Cyan 0,5, ciel bleu léger à la force de CLOVERFALL (CcTint BCCCFF, saturation +0,2, AtmColor 8CB4FF, AtmDecay 3C6EE8, AtmOffset 0.35, ColorShiftTop 0E1E4A), Strength 1")
 	m:SetAttribute("Strength", THEME.Strength)
 	m:SetAttribute("FadeTime", COMMON.FadeTime)
 	m:SetAttribute("NightFactor", COMMON.NightFactor)
