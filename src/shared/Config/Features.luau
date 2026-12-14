@@ -3562,6 +3562,24 @@ local Features = {
 	PlaceIncomeFlyOff = false,
 	-- L-905 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	PlaceIncomeFlyOffDev = true,
+	-- L-905, Next Zone (Clément 14/12, UI-018) : l'objectif de vitesse BB_TreadmillGoal n'est plus posé au-dessus du panneau
+	-- d'amélioration du tapis ; son contenu est accroché au HUD (UI_HUD), en haut au centre : il descend du haut de l'écran
+	-- quand le joueur monte sur le tapis (attribut TrainingMachine = "Treadmill"), reste tant qu'il y est, remonte quand il en
+	-- descend. TreadmillGoalController, lu à chaque passage (0,25 s) ; TreadmillGoalBoard doit être allumé aussi. Éteint en
+	-- PROD (décision C2) ; false = le billboard au-dessus du panneau, exactement comme avant.
+	NextZoneTreadmillOnly = false,
+	-- L-905 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	NextZoneTreadmillOnlyDev = true,
+	-- L-905, bandeaux Unlock (Clément 14/12, UI-018 v7.4) : quand l'argent paie la prochaine amélioration du tapis, la
+	-- prochaine arme ou le prochain trail, UI_NextPurchase descend du haut de l'écran 7 s (un seul à la fois, 30 s entre
+	-- deux, une fois par article et par séance, jamais sur le tapis, en poursuite, en portage ni pendant le tuto). BUY :
+	-- tapis = achat tout de suite par BuyItem (le serveur décide), animation du niveau obtenu ; arme ou trail = la boutique
+	-- s'ouvre sur la carte de l'objet (tout de suite près du comptoir, sinon à l'arrivée). UnlockBannerController,
+	-- WeaponShopController.OpenOn, AuraShopController.OpenOn ; lu à chaque contrôle (1 s) et à chaque clic. Éteint en PROD
+	-- (décision C2 : achats, argent) ; false = aucun bandeau, exactement comme avant.
+	UnlockBannerAction = false,
+	-- L-905 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	UnlockBannerActionDev = true,
 }
 
 export type Features = typeof(Features)

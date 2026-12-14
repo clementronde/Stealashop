@@ -54,6 +54,12 @@
 --       Ouvre l'écran comme l'invite du comptoir ; il se ferme quand le joueur s'éloigne de la pièce
 --       `anchor` de plus de CLOSE_DISTANCE studs. Écran absent : rien (une ligne en Studio). Appelé
 --       par ShopPadController avec la plaque ShopPad du comptoir.
+--   AuraShopController.OpenOn(id) -> boolean
+--       L-905 (BUY d'un bandeau Unlock, UnlockBannerController ; Features.UnlockBannerAction) : la prochaine ouverture de
+--       l'écran, dans les FOCUS_SECONDS s, se fait sur l'onglet de l'objet (trail ou aura) et fait défiler la liste jusqu'à
+--       sa carte (Controllers/UI/ScrollTo). Joueur à CLOSE_DISTANCE studs au plus d'un comptoir (ou écran déjà ouvert) :
+--       ouvert tout de suite, rend true ; sinon false (l'écran s'ouvrira sur la carte à l'arrivée). Jamais appelé : rien
+--       ne change.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -66,6 +72,7 @@ local Cosmetics = require(Shared:WaitForChild("Config"):WaitForChild("Cosmetics"
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local Format = require(Shared:WaitForChild("Format"))
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
+local ScrollTo = require(script.Parent:WaitForChild("UI"):WaitForChild("ScrollTo")) -- L-905
 local ShopCardTier = require(Shared:WaitForChild("ShopCardTier"))
 
 -- L-645 : Config/AuraMerge (retrait des auras), cherché au premier besoin ; absent (bancs à liste de modules fixe) :
@@ -554,6 +561,46 @@ local function currentShop(): Shop?
 	return nil
 end
 
+-- L-905 : objet sur lequel la prochaine ouverture se fait (BUY d'un bandeau Unlock), jusqu'à focusUntil (os.clock).
+local FOCUS_SECONDS = 120
+local FOCUS_SETTLE = 0.6 -- s : la carte est recentrée après l'animation d'ouverture (Motion.Open change l'échelle)
+local focusId: string? = nil
+local focusUntil = 0
+
+-- Onglet de l'objet attendu (nil : pas d'objet attendu, ou délai passé).
+local function focusTab(): Kind?
+	local id = focusId
+	if id == nil then
+		return nil
+	end
+	if os.clock() > focusUntil then
+		focusId = nil
+		return nil
+	end
+	local def = Cosmetics.ById[id]
+	return if def ~= nil then def.Kind else nil
+end
+
+local function applyFocus(current: Shop)
+	local id = focusId
+	if id == nil then
+		return
+	end
+	for _, row in current.rows do
+		if row.def.Id == id then
+			focusId = nil
+			local frame = row.frame
+			task.defer(ScrollTo.Show, frame)
+			task.delay(FOCUS_SETTLE, function()
+				if frame.Parent ~= nil then
+					ScrollTo.Show(frame)
+				end
+			end)
+			return
+		end
+	end
+end
+
 local function openShop(counter: BasePart)
 	local current = currentShop()
 	if current == nil then
@@ -561,6 +608,10 @@ local function openShop(counter: BasePart)
 		return
 	end
 	openAt = counter
+	local wanted = focusTab() -- L-905 : nil sans OpenOn (comme avant)
+	if wanted ~= nil and not (wanted == "Aura" and aurasRemoved()) then
+		tab = wanted :: Kind
+	end
 	applyAuraTab(current) -- L-645 : auras retirées, ouverture sur les trails
 	-- Vague 65 (a217) : lignes de l'onglet déjà en place = simple mise à jour ; sinon (première ouverture, autre
 	-- onglet, écran recréé) elles sont faites.
@@ -570,10 +621,41 @@ local function openShop(counter: BasePart)
 		buildRows()
 	end
 	Motion.Open(current.gui)
+	applyFocus(current) -- L-905 : rien sans OpenOn
 end
 
 function AuraShopController.Open(anchor: BasePart)
 	openShop(anchor)
+end
+
+-- L-905 : voir l'en-tête (API). Le comptoir le plus proche à CLOSE_DISTANCE studs au plus ouvre l'écran tout de suite.
+function AuraShopController.OpenOn(id: string): boolean
+	focusId = id
+	focusUntil = os.clock() + FOCUS_SECONDS
+	local current = shop
+	if openAt ~= nil and current ~= nil then
+		-- Écran déjà ouvert : le bon onglet (lignes refaites), puis la carte.
+		local wanted = focusTab()
+		if wanted ~= nil and wanted ~= tab and not (wanted == "Aura" and aurasRemoved()) then
+			setTab(wanted :: Kind)
+		end
+		applyFocus(current)
+		return true
+	end
+	local character = localPlayer.Character
+	local root = if character then character:FindFirstChild(ROOT_PART) else nil
+	if root == nil or not root:IsA("BasePart") then
+		return false
+	end
+	local from = (root :: BasePart).Position
+	for _, prompt in prompts do
+		local part = prompt.Parent
+		if part and part:IsA("BasePart") and ((part :: BasePart).Position - from).Magnitude <= CLOSE_DISTANCE then
+			openShop(part :: BasePart)
+			return true
+		end
+	end
+	return false
 end
 
 -- Vague 66 (a223, L-210 point 7) : le joueur sort de la plaque `anchor` : fermé s'il a été ouvert depuis elle.

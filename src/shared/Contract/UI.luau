@@ -2518,5 +2518,28 @@ do
 		Elements = chestElements,
 	})
 end
+-- L-905 (UI-018 v7.4, Clément 13/12 ; Features.UnlockBannerAction) : bandeau « tu peux acheter », branché par
+-- UnlockBannerController. Le code pose les attributs Kind et ItemId de Banner, montre Style<Kind>, écrit Title, ItemName,
+-- Price et l'image de Icon, place PriceIcon et Price après le nom, anime Banner.Position et TimerBar.Fill. Facultatif :
+-- absent, aucun bandeau.
+table.insert(UI.Screens, {
+	Name = "UI_NextPurchase",
+	Class = "ScreenGui",
+	Optional = true,
+	Elements = {
+		{ Path = "Banner", Class = "GuiObject" },
+		{ Path = "Banner.Title", Class = "TextLabel" },
+		{ Path = "Banner.ItemName", Class = "TextLabel" },
+		{ Path = "Banner.Price", Class = "TextLabel" },
+		{ Path = "Banner.PriceIcon", Class = "GuiObject", Optional = true, Note = "le prix reste à la place de Clément" },
+		{ Path = "Banner.Icon", Class = "ImageLabel", Optional = true, Note = "pas d'icône de l'article" },
+		{ Path = "Banner.BuyButton", Class = BUTTON },
+		{ Path = "Banner.CloseButton", Class = BUTTON },
+		{ Path = "Banner.TimerBar.Fill", Class = "GuiObject", Optional = true, Note = "pas de barre de temps" },
+		{ Path = "Banner.StyleTrail", Class = "GuiObject", Optional = true, Note = "pas de ruban du trail" },
+		{ Path = "Banner.StyleWeapon", Class = "GuiObject", Optional = true, Note = "pas de ruban de l'arme" },
+		{ Path = "Banner.StyleUpgrade", Class = "GuiObject", Optional = true, Note = "pas de ruban de l'amélioration" },
+	} :: { Element },
+})
 
 return UI

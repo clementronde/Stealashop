@@ -16,6 +16,14 @@
 --   BandNext / BandOpen (variante A, facultatifs) : un seul visible
 -- Zone suivante = première zone dont SpeedRequired dépasse l'attribut ShownSpeed du joueur (StatsService).
 --
+-- L-905 (Clément 14/12, Features.NextZoneTreadmillOnly / …Dev ; règle : Shared/UnlockBannerRules.NextZoneMode) : allumé,
+-- plus de billboard au-dessus du panneau du tapis. Le contenu de BB_TreadmillGoal (mêmes enfants, même taille en pixels,
+-- rien de changé) est copié dans un cadre NextZoneGoal accroché au HUD (UI_HUD du PlayerGui, en haut au centre, HUD_TOP px
+-- sous le haut de l'écran utile). Il descend du haut de l'écran (HUD_ENTER s) quand le joueur monte sur le tapis
+-- (attribut TrainingMachine = "Treadmill", TrainingService), reste tant qu'il y est, remonte (HUD_LEAVE s) quand il en
+-- descend. Mêmes textes que le billboard. HudController n'est pas touché ; sans UI_HUD : rien n'apparaît. Coupé : comme
+-- avant, exactement.
+--
 -- API :
 --   TreadmillGoalController.Goal(speeds, shown) -> { open: boolean, speed: number?, ratio: number }
 --       speeds = SpeedRequired de chaque zone dans l'ordre ; open = aucune zone au-dessus de `shown`.
@@ -23,6 +31,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -34,8 +43,17 @@ local NextZone = require(Config:WaitForChild("NextZone")) :: any
 local Format = require(Shared:WaitForChild("Format")) :: any
 local Countdown = require(Shared:WaitForChild("NextZoneCountdown")) :: any
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find")) :: any
+local Rules = require(Shared:WaitForChild("UnlockBannerRules")) -- L-905
 
 local ASSET_NAME = "BB_TreadmillGoal"
+-- L-905 (NextZoneTreadmillOnly) : cadre du HUD, V0 proposés (durées : celles du bandeau UI-018, L-891).
+local HUD_SCREEN = "UI_HUD"
+local HUD_NAME = "NextZoneGoal"
+local HUD_TOP = 4
+local HUD_ENTER = 0.35
+local HUD_LEAVE = 0.25
+local MACHINE_ATTRIBUTE = "TrainingMachine" -- TrainingService
+local TREADMILL = "Treadmill"
 local SHOWN_SPEED = "ShownSpeed"
 local GAP = 0.3 -- studs entre le haut du Board et le bas du billboard
 local MAX_DISTANCE = 80
@@ -52,6 +70,15 @@ local warnedMissing = false
 local function switchOn(): boolean
 	return Features.TreadmillGoalBoard == true or (Features.TreadmillGoalBoardDev == true and ProductIds.IsDev == true)
 end
+
+-- L-905 : objectif sur le HUD, seulement sur le tapis.
+local function treadmillOnly(): boolean
+	return Features.NextZoneTreadmillOnly == true or (Features.NextZoneTreadmillOnlyDev == true and ProductIds.IsDev == true)
+end
+
+local hud: Frame? = nil
+local hudShown = false
+local hudTween: Tween? = nil
 
 function TreadmillGoalController.Goal(speeds: { number }, shown: number): { open: boolean, speed: number?, ratio: number }
 	for _, required in speeds do
@@ -144,20 +171,93 @@ local function hide()
 	end
 end
 
-local function refresh()
-	if not switchOn() then
-		hide()
+-- L-905 : le cadre du HUD, copie du contenu de BB_TreadmillGoal (taille en pixels du modèle), caché au-dessus de l'écran.
+local HUD_REST = UDim2.new(0.5, 0, 0, HUD_TOP)
+
+local function hudAway(frame: Frame): UDim2
+	return UDim2.new(0.5, 0, 0, -(frame.Size.Y.Offset + HUD_TOP + 8))
+end
+
+local function ensureHud(): Frame?
+	local current = hud
+	if current and current.Parent then
+		return current
+	end
+	hud, hudShown = nil, false
+	local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
+	local screen = if playerGui then playerGui:FindFirstChild(HUD_SCREEN) else nil
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local asset = if assets then assets:FindFirstChild(ASSET_NAME, true) else nil
+	if screen == nil or not screen:IsA("ScreenGui") or asset == nil or not asset:IsA("BillboardGui") then
+		if playerGui and not warnedMissing then
+			warnedMissing = true
+			warn(`[TreadmillGoal] {HUD_SCREEN} ou {ASSET_NAME} absent : objectif du HUD pas affiché`)
+		end
+		return nil
+	end
+	local size = (asset :: BillboardGui).Size
+	local frame = Instance.new("Frame")
+	frame.Name = HUD_NAME
+	frame.AnchorPoint = Vector2.new(0.5, 0)
+	frame.Size = UDim2.fromOffset(size.X.Offset, size.Y.Offset) -- taille du modèle de Clément (pixels)
+	frame.BackgroundTransparency = 1
+	frame.BorderSizePixel = 0
+	frame.Visible = false
+	frame.Position = hudAway(frame)
+	for _, child in (asset :: BillboardGui):GetChildren() do
+		if not child:IsA("LuaSourceContainer") then
+			local copy = child:Clone()
+			for _, descendant in copy:GetDescendants() do
+				if descendant:IsA("LuaSourceContainer") then
+					descendant:Destroy() -- jamais de script dans l'UI
+				end
+			end
+			copy.Parent = frame
+		end
+	end
+	frame.Parent = screen
+	hud = frame
+	return frame
+end
+
+local function slideHud(frame: Frame, goal: UDim2, time: number, direction: Enum.EasingDirection, after: (() -> ())?)
+	local previous = hudTween
+	if previous then
+		previous:Cancel()
+	end
+	local tween = TweenService:Create(frame, TweenInfo.new(time, Enum.EasingStyle.Quad, direction), { Position = goal })
+	hudTween = tween
+	tween.Completed:Connect(function(state: Enum.PlaybackState)
+		if state == Enum.PlaybackState.Completed and hudTween == tween and after then
+			after()
+		end
+	end)
+	tween:Play()
+end
+
+local function showHud(frame: Frame)
+	if hudShown then
 		return
 	end
-	local adornee = board()
-	if adornee == nil then
-		hide()
+	hudShown = true
+	frame.Position = hudAway(frame)
+	frame.Visible = true
+	slideHud(frame, HUD_REST, HUD_ENTER, Enum.EasingDirection.Out, nil)
+end
+
+local function hideHud()
+	local frame = hud
+	if frame == nil or not hudShown then
 		return
 	end
-	local current = ensureGui()
-	if current == nil then
-		return
-	end
+	hudShown = false
+	slideHud(frame, hudAway(frame), HUD_LEAVE, Enum.EasingDirection.In, function()
+		frame.Visible = false
+	end)
+end
+
+-- Textes et barre de l'objectif, dans le billboard ou dans le cadre du HUD (mêmes noms).
+local function writeGoal(current: Instance)
 	local shown = localPlayer:GetAttribute(SHOWN_SPEED)
 	local goal = TreadmillGoalController.Goal(zoneSpeeds(), if type(shown) == "number" and shown == shown then shown else 0)
 	setText(current, "Title", if goal.open then TEXT.AllOpen else TEXT.Next)
@@ -180,7 +280,35 @@ local function refresh()
 			end
 		end
 	end
-	local halfY = (math.abs(adornee.CFrame.RightVector.Y) * adornee.Size.X + math.abs(adornee.CFrame.UpVector.Y) * adornee.Size.Y + math.abs(adornee.CFrame.LookVector.Y) * adornee.Size.Z) / 2
+end
+
+local function refresh()
+	local on = switchOn()
+	local hudMode = on and treadmillOnly() -- L-905
+	local adornee = if on and not hudMode then board() else nil
+	local mode = Rules.NextZoneMode(on, hudMode, localPlayer:GetAttribute(MACHINE_ATTRIBUTE), adornee ~= nil)
+	if mode ~= "Hud" then
+		hideHud()
+	end
+	if mode == "Hud" then
+		hide() -- plus de billboard au-dessus du panneau du tapis
+		local frame = ensureHud()
+		if frame then
+			writeGoal(frame)
+			showHud(frame)
+		end
+		return
+	end
+	if mode ~= "Billboard" or adornee == nil then
+		hide()
+		return
+	end
+	local current = ensureGui()
+	if current == nil then
+		return
+	end
+	writeGoal(current)
+	local halfY =(math.abs(adornee.CFrame.RightVector.Y) * adornee.Size.X + math.abs(adornee.CFrame.UpVector.Y) * adornee.Size.Y + math.abs(adornee.CFrame.LookVector.Y) * adornee.Size.Z) / 2
 	local offset = Vector3.new(0, halfY + GAP, 0)
 	if current.Adornee ~= adornee then
 		current.Adornee = adornee
