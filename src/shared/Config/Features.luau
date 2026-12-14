@@ -3562,6 +3562,13 @@ local Features = {
 	PlaceIncomeFlyOff = false,
 	-- L-905 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	PlaceIncomeFlyOffDev = true,
+	-- L-887 règle 2 (Clément 13/12, SON-009) : le $/s qui rentre tout seul (encaissement automatique de la boutique, hausse de
+	-- CashCollected avec CashCollectedAuto, sans plaque touchée) est silencieux : GainController ne joue plus Cash_Collect
+	-- pour lui (ni billets qui volent avec leur son). Le son des plaques, des gains hors ligne et des récompenses ne change
+	-- pas. Lu à chaque encaissement. Éteint en PROD (décision C2) ; false = Cash_Collect comme avant.
+	PassiveIncomeSilent = false,
+	-- L-887 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	PassiveIncomeSilentDev = true,
 }
 
 export type Features = typeof(Features)
