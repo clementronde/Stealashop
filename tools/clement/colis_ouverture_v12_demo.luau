@@ -606,7 +606,11 @@ local function jouer()
     local attente=os.clock()
     while not pret and os.clock()-attente<6 do task.wait() end
     assert(banc.Parent==workspace,"Lecture remplacée")
-    assert(cp:GetAssetFetchStatus(unique)==Enum.AssetFetchStatus.Success,"Texture du trèfle indisponible")
+    -- 14/12 (Chef de projet) : en Edit, la texture du trèfle peut rester en Loading ou Failure (lot n° 10) ; on filme quand
+    -- même et on le signale, au lieu de tout arrêter.
+    if cp:GetAssetFetchStatus(unique)~=Enum.AssetFetchStatus.Success then
+        warn("Texture du trèfle pas encore chargée ("..tostring(cp:GetAssetFetchStatus(unique))..") : lecture continuée")
+    end
     for _,p in rig:GetDescendants() do
         if p:IsA("BasePart") then p.CanCollide=false end
     end
@@ -703,7 +707,10 @@ local function jouer()
     local blanc=Color3.new(1,1,1)
     local hex=Color3.fromHex
     ecran.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
-    assert(game:GetService("ContentProvider"):GetAssetFetchStatus(unique)==Enum.AssetFetchStatus.Success,"Trèfle unique non chargé")
+    -- 14/12 (Chef de projet) : même règle qu'au préchargement : un trèfle pas encore chargé n'arrête pas la lecture.
+    if game:GetService("ContentProvider"):GetAssetFetchStatus(unique)~=Enum.AssetFetchStatus.Success then
+        warn("Trèfle unique pas encore chargé : lecture continuée")
+    end
     banc:SetAttribute("TrefleUnique",trefle.Image)
     -- Essai 4 du LAB, ouverture_lab_v4.luau. Largeurs des glyphes mises
     -- en cache avant le départ pour ne jamais attendre pendant le compteur.
