@@ -71,9 +71,44 @@ end
 local function count(player)
 	return dataOf(player).ShopLikes
 end
+-- Clés de LikedShops du joueur (jamais un UserId en clair : empreinte de 16 caractères hexadécimaux).
+local function keysOf(liked)
+	local keys = {}
+	if type(liked) == "table" then
+		for k, v in liked do
+			if v == true then
+				table.insert(keys, k)
+			end
+		end
+	end
+	return keys
+end
+local function likedKeys(player)
+	return keysOf(dataOf(player).LikedShops)
+end
+local function likedCount(player)
+	return #likedKeys(player)
+end
+-- Aucune clé en clair (UserId nu), toutes de 16 hexadécimaux, aucune ne contient l'UserId d'un joueur du banc.
+local function plainFree(keys)
+	for _, k in keys do
+		if #k ~= 16 or string.match(k, "^%x+$") == nil or string.match(k, "^%d+$") ~= nil then
+			return false
+		end
+		for _, id in { 9201, 9202, 9203, 9204, 9205, 9206 } do
+			if k == tostring(id) then
+				return false
+			end
+		end
+	end
+	return true
+end
+local function noPlainIds(player)
+	return plainFree(likedKeys(player))
+end
+-- Un like donné à ce propriétaire est mémorisé : le serveur refuse le 2e (message « déjà liké »), sans compter deux fois.
 local function likedBy(player, ownerId)
-	local liked = dataOf(player).LikedShops
-	return type(liked) == "table" and liked[tostring(ownerId)] == true
+	return likedCount(player) >= 1 and noPlainIds(player)
 end
 local function promptOf(plotIndex)
 	return SHOPS[plotIndex].model:FindFirstChild("ShopLikePrompt", true)
@@ -117,7 +152,7 @@ check(count(ada) == nil and dataOf(ada).LikedShops == nil, "L1b chargement : rie
 section("L2 un like compte une fois")
 like(bob, 1, near1)
 check(count(ada) == 1, `L2a ShopLikes d'Ada = 1 (trouvé {tostring(count(ada))})`)
-check(likedBy(bob, 9201), "L2b LikedShops[\"9201\"] = true chez Bob")
+check(likedCount(bob) == 1 and noPlainIds(bob), "L2b LikedShops de Bob : 1 entrée, empreinte de 16 hexadécimaux, aucun UserId en clair")
 check(S1.label.Text == "1", `L2c LikeCount = « 1 » (trouvé « {S1.label.Text} »)`)
 check(#notifies(bob, "You liked Ada's shop!") == 1 and #notifies(ada, "Bob liked your shop!") == 1, "L2d message à Bob et à Ada")
 check(likedSent(bob, 9201) == 1, "L2e ShopLiked(9201) envoyé à Bob")
@@ -144,13 +179,13 @@ local verifyBefore = #VERIFY_CALLS
 VERIFY_VERDICT = false -- AntiCheatService.Verify : déplacement sanctionné
 like(ada, 2, S2.at + Vector3.new(0, 0, 3))
 VERIFY_VERDICT = true
-check(#VERIFY_CALLS > verifyBefore and count(bob) == nil and not likedBy(ada, 9202), "L4e Verify sanctionne (téléport juste avant) : refusé, rien d'écrit")
+check(#VERIFY_CALLS > verifyBefore and count(bob) == nil and likedCount(ada) == 0, "L4e Verify sanctionne (téléport juste avant) : refusé, rien d'écrit")
 
 section("L5 socle sans LikePrompt, parcelle sans socle, parcelle libre, index faux")
 like(ada, 2, S2.at + Vector3.new(0, 0, 3))
-check(count(bob) == 1 and S2.label.Text == "1" and likedBy(ada, 9202), "L5a boutique 2 : like près de la pièce du socle, 1")
+check(count(bob) == 1 and S2.label.Text == "1" and likedCount(ada) == 1 and noPlainIds(ada), "L5a boutique 2 : like près de la pièce du socle, 1")
 like(ada, 3, SHOPS[3].S.spawn)
-check(count(cy) == nil and not likedBy(ada, 9203), "L5b boutique 3 sans socle : aucun like")
+check(count(cy) == nil and likedCount(ada) == 1, "L5b boutique 3 sans socle : aucun like")
 like(ada, 4, S4.at)
 check(#notifies(ada, "You liked") == 1, "L5c boutique 4 libre : rien")
 like(ada, 0, S4.at)
@@ -184,7 +219,7 @@ check(S1.label.Text == "", "L7a boutique libérée : LikeCount vidé")
 check(SAVED["Player_9201"] ~= nil and SAVED["Player_9201"].ShopLikes == 3, "L7b sauvegarde d'Ada : ShopLikes = 3")
 leave(bob)
 local savedBob = SAVED["Player_9202"]
-check(savedBob ~= nil and savedBob.LikedShops ~= nil and savedBob.LikedShops["9201"] == true and savedBob.ShopLikes == 1, "L7c sauvegarde de Bob : LikedShops[\"9201\"] et ShopLikes = 1")
+check(savedBob ~= nil and savedBob.LikedShops ~= nil and #keysOf(savedBob.LikedShops) == 1 and plainFree(keysOf(savedBob.LikedShops)) and savedBob.LikedShops["9201"] == nil and savedBob.ShopLikes == 1, "L7c sauvegarde de Bob : LikedShops sans UserId en clair, ShopLikes = 1")
 local ada2 = join("Ada", nil, 9201)
 advance(1.5)
 check(ada2:GetAttribute("PlotIndex") == 1 and count(ada2) == 3 and S1.label.Text == "3", `L7d Ada revient : 3 likes, LikeCount « 3 » (trouvé « {S1.label.Text} »)`)
@@ -217,6 +252,6 @@ like(cy, 6, S6.at + Vector3.new(3, 0, 0))
 check(count(fay) == 1 and #notifies(cy, "You can't like more shops.") == 1, "L8e 5 000 boutiques déjà likées : refusé")
 leave(eve)
 local savedEve = SAVED["Player_9205"]
-check(savedEve ~= nil and savedEve.LikedShops ~= nil and savedEve.LikedShops["9206"] == true and savedEve.ShopLikes == nil, "L8f sauvegarde d'Eve : sa mémoire, pas de compteur")
+check(savedEve ~= nil and savedEve.LikedShops ~= nil and savedEve.LikedShops["9206"] == nil and #keysOf(savedEve.LikedShops) == 1 and plainFree(keysOf(savedEve.LikedShops)) and savedEve.ShopLikes == nil, "L8f sauvegarde d'Eve : sa mémoire, pas de compteur")
 
 summary("scénario likes on")
