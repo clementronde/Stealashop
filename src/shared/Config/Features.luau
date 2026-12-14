@@ -3399,6 +3399,7 @@ local Features = {
 	FortuneVaultBreak = false,
 	-- L-796 v3 : la même chose dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	FortuneVaultBreakDev = true,
+<<<<<<< HEAD
 	-- L-894 (Clément, 13/12 : ouverture du colis v5 d'Astra, VFX-011, validée dans le DEV) : l'ouverture d'un colis avec plan
 	-- (rayon, caisse exclusive, colis offert ; jamais la scène de crochetage ni celle qui la suit) joue la partition de la
 	-- démo tools/clement/colis_ouverture_v11_demo.luau : capot qui saute à chaque coup (5, 8, 11, 14°) avec la luck « ×N »
@@ -3421,6 +3422,16 @@ local Features = {
 	CrateEachReveal = false,
 	-- Cantin (14/12) : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	CrateEachRevealDev = true,
+=======
+	-- L-898 (UI-021 v4, validée par Clément 13/12 soir ; DEV v2406) : l'alerte de vol et le bloc POLICE de la nouvelle UI. TheftAlertController
+	-- écrit « HIT THEM! » dans Banner.Hint.HintLabel, l'icône (Icons, ICON_<ItemId>) dans ItemIcon et le revenu par seconde de l'objet volé
+	-- dans ItemRate (Format.money/s, comme l'Index) ; ItemChip caché pour une intrusion sans objet ; aucun chrono sur le bandeau ; quand le
+	-- bloc POLICE est visible, le bandeau se pose à l'attribut Banner@PoliceStackY (Y, échelle). HudController écrit le chrono de police
+	-- « POLICE » puis « 9s » sur deux lignes (au lieu de « POLICE IN 9s »). Lu à chaque affichage (Shared/LiveFeatures). Éteint en PROD
+	-- (C2) ; false = comme avant (rien écrit dans les éléments ajoutés, « POLICE IN 9s »).
+	TheftAlertV4 = false,
+	-- L-898 : la même chose dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TheftAlertV4Dev = true,
 }
 
 export type Features = typeof(Features)
