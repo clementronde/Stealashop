@@ -799,6 +799,24 @@ local LOCK = {
 -- Lock : coupé, le module reste exactement celui d'avant (banc a486) ; lu par SkillTree.LockCooldown.
 local LOCK_GAP = 30
 
+-- Clément, précisé par Cantin (14/12) : « chaque amélioration du Lock donne plus 5 secondes ». Features.LockPlusFive partout,
+-- ou LockPlusFiveDev dans le jeu DEV ; lu au chargement. Allumé : Effects[n] = Lock.BaseDuration + 5 n (35, 40 s ; la liste
+-- en 4 niveaux de L-801 : 35 à 50 s) et Labels en suivent (« 35s »), donc aussi le bonus « +5s » de la tuile. Prix, recharge,
+-- VIP et bouton au sol ne changent pas. Coupé : le nœud reste exactement celui d'avant (45 et 60 s).
+if Features.LockPlusFive == true or (Features.LockPlusFiveDev == true and ProductIds.IsDev == true) then
+	local curtain = ById.Curtain
+	if curtain ~= nil then
+		local effects: { number } = {}
+		local labels: { [number]: string } = { [0] = `{LOCK.BaseDuration}s` }
+		for level = 1, curtain.MaxLevel do
+			effects[level] = LOCK.BaseDuration + 5 * level
+			labels[level] = `{effects[level]}s`
+		end
+		curtain.Effects = effects
+		curtain.Labels = labels
+	end
+end
+
 -- Base sans achat : réparation Balance (RegenPerSecond, 3 %).
 local SkillTree = {
 	List = List,

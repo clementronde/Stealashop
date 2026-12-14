@@ -43,7 +43,7 @@
 --   Curtain         verrou de la boutique (L-163, V0) : remote LockShop (sans argument, ShopLockController) ; le
 --                   serveur vérifie que le joueur a une boutique, que sa porte est intacte, qu'elle n'est pas déjà
 --                   verrouillée et que la recharge est finie (refus honnête : Notify « Warning »). Accepté : la
---                   porte ignore tout coup pendant Lock.BaseDuration (30) s, ou Effects[niveau] (45, 60) s
+--                   porte ignore tout coup pendant Lock.BaseDuration (30) s, ou Effects[niveau] (45, 60 s ; 35, 40 s avec Features.LockPlusFive) s
 --                   (WindowService.AddHitGate ; au voleur, un Notify au plus toutes les LOCK_NOTICE_INTERVAL s),
 --                   attribut LockedUntil de la parcelle = fin (heure serveur), puis Lock.Cooldown (120) s de
 --                   recharge après la fin (attribut LockReadyAt du Player). Verrou levé si la boutique est libérée.

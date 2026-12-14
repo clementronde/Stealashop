@@ -3472,6 +3472,12 @@ local Features = {
 	ShopLockFloorButton = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ShopLockFloorButtonDev = true,
+	-- Clément, précisé par Cantin (14/12) : « chaque amélioration Lock donne plus 5 » secondes (Config/SkillTree, nœud Curtain :
+	-- 30, 35, 40 s au lieu de 30, 45, 60 s ; prix, recharge, VIP et bouton au sol inchangés). Lu au chargement. Éteint en PROD
+	-- (C2) ; false = +15 s par niveau, comme avant.
+	LockPlusFive = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	LockPlusFiveDev = true,
 }
 
 export type Features = typeof(Features)
