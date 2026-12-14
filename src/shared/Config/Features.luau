@@ -3530,6 +3530,18 @@ local Features = {
 	ClickToPlace = false,
 	-- Clément (14/12) : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ClickToPlaceDev = true,
+	-- Cantin et Clément (14/12 : « on va faire le même système que dans les magasins PVP ») : la vitrine cassée d'un magasin
+	-- PNJ se refait seule, PV pleins, Config/Shatter.NpcRegen.Seconds (10) s après la casse, avec un décompte au-dessus d'elle
+	-- (copie de BB_WindowHP : texte et barre qui se remplit, NpcGlassController), puis se recasse comme avant. Plus de rideau
+	-- `Shutter` qui tombe (ni le vrai, ni celui du voleur, ClosedStores), plus d'attente de fermeture ni de réouverture :
+	-- le magasin reste ouvert tant qu'un intrus y est, et une nouvelle casse relance son chrono. Vitrine entière : un joueur
+	-- dans le magasin la traverse pour sortir (sur son seul client, Shared/NpcWindowRegen), un joueur dehors ne passe pas ;
+	-- les vigiles la traversent (Guard/ShutterPass, avec GuardThroughShutter) ; un joueur pris dans la vitre quand elle
+	-- revient est posé du côté où il allait. Lu à chaque casse, reconstruction et pas. Éteint en PROD (C2) ; false = la
+	-- vitrine, le rideau et la réouverture d'avant, exactement.
+	NpcWindowRegen = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	NpcWindowRegenDev = true,
 }
 
 export type Features = typeof(Features)

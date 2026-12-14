@@ -21,12 +21,17 @@
 -- PathfindingModifier MODIFIER (PassThrough = true) : le chemin passe par le rideau et la porte. Seuls les vigiles
 -- calculent des chemins côté serveur (GuardService) ; les joueurs butent toujours (collisions inchangées). Coupé : les
 -- modificateurs posés ici sont retirés.
+-- Cantin et Clément 14/12 (Features.NpcWindowRegen / …Dev, avec GuardThroughShutter) : la vitrine `Window` de chaque magasin
+-- PNJ (ses pièces encore dans « Default ») passe aussi dans GROUP, avec son PathfindingModifier (GuardReturnThroughShutter) :
+-- les vigiles traversent la vitrine refaite (entrée et sortie), les joueurs butent dessus comme avant (la sortie de ceux qui
+-- sont dedans se fait sur leur client, NpcGlassController). Coupé : ces pièces seules reviennent à « Default ».
 -- Groupes indisponibles : rien ne change (un avertissement).
 --
 -- API :
 --   ShutterPass.Start()                 au démarrage de GuardService : premier passage, puis toutes les CHECK s
 --   ShutterPass.Sync() -> boolean       un passage tout de suite ; renvoie l'état de l'interrupteur
---   ShutterPass.GetState() -> { On: boolean, Parts: number, Stores: number, Group: string, Paths: number }   pour les bancs
+--   ShutterPass.GetState() -> { On: boolean, Parts: number, Stores: number, Group: string, Paths: number, Windows: number }
+--       pour les bancs (Windows : pièces de vitrine passées, NpcWindowRegen)
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -44,6 +49,8 @@ local NAMES = { "Shutter", "Door" } -- contrat 10.4 (Contract/Models)
 local CHECK = 2 -- V0 proposé, absent du doc : interrupteur et nouveaux magasins revus à ce rythme (s)
 local PATH_SWITCH = "GuardReturnThroughShutter" -- Cantin 10/12 (bug 3)
 local MODIFIER = "GuardShutterPath" -- PathfindingModifier posé par ce module (nom)
+local WINDOW_SWITCH = "NpcWindowRegen" -- 14/12 : vitrines des magasins PNJ traversées aussi
+local WINDOW_NAME = "Window" -- contrat 10.4 (Contract/Models)
 
 local ShutterPass = {}
 
@@ -53,6 +60,8 @@ local modifiers: { [BasePart]: any } = {} -- Cantin 10/12 : PathfindingModifier 
 local doneStores: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 local started = false
 local lastOn = false
+local windowParts: { [BasePart]: boolean } = {} -- 14/12 : pièces de vitrine passées dans GROUP (sous-ensemble d'applied)
+local doneWindows: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 
 local function setup(): boolean
 	if ready == nil then
@@ -81,11 +90,47 @@ local function setup(): boolean
 	return ready == true
 end
 
-local function take(part: BasePart)
+local function take(part: BasePart): boolean
 	if applied[part] == nil and part.CollisionGroup == DEFAULT_GROUP then
 		part.CollisionGroup = GROUP
 		applied[part] = true
+		return true
 	end
+	return false
+end
+
+-- 14/12 (NpcWindowRegen) : la vitrine du magasin.
+local function applyWindow(store: Instance)
+	local found = Find.path(store, WINDOW_NAME)
+	if found ~= nil then
+		local parts: { BasePart } = {}
+		if found:IsA("BasePart") then
+			table.insert(parts, found :: BasePart)
+		end
+		for _, descendant in found:GetDescendants() do
+			if descendant:IsA("BasePart") then
+				table.insert(parts, descendant :: BasePart)
+			end
+		end
+		for _, part in parts do
+			if take(part) then
+				windowParts[part] = true
+			end
+		end
+	end
+	doneWindows[store] = true
+end
+
+-- 14/12 (NpcWindowRegen coupé) : les seules pièces de vitrine reviennent à « Default » (leur chemin part avec syncPaths).
+local function revertWindows()
+	for part in windowParts do
+		if part.Parent ~= nil and part.CollisionGroup == GROUP then
+			part.CollisionGroup = DEFAULT_GROUP
+		end
+		applied[part] = nil
+	end
+	table.clear(windowParts)
+	table.clear(doneWindows)
 end
 
 local function apply(store: Instance)
@@ -144,6 +189,8 @@ local function revert()
 	end
 	table.clear(applied)
 	table.clear(doneStores)
+	table.clear(windowParts)
+	table.clear(doneWindows)
 end
 
 function ShutterPass.Sync(): boolean
@@ -152,12 +199,22 @@ function ShutterPass.Sync(): boolean
 		for part in applied do
 			if part.Parent == nil then
 				applied[part] = nil
+				windowParts[part] = nil
 			end
 		end
 		for _, store in CollectionService:GetTagged(STORE_TAG) do
 			if store:IsA("Model") and not doneStores[store] and Find.inMap(store) then
 				apply(store)
 			end
+		end
+		if Switch.On(WINDOW_SWITCH) == true then
+			for _, store in CollectionService:GetTagged(STORE_TAG) do
+				if store:IsA("Model") and not doneWindows[store] and Find.inMap(store) then
+					applyWindow(store)
+				end
+			end
+		elseif next(windowParts) ~= nil or next(doneWindows) ~= nil then
+			revertWindows()
 		end
 		syncPaths(Switch.On(PATH_SWITCH) == true)
 	elseif not on and (lastOn or next(applied) ~= nil) then
@@ -183,7 +240,7 @@ function ShutterPass.Start()
 	end)
 end
 
-function ShutterPass.GetState(): { On: boolean, Parts: number, Stores: number, Group: string, Paths: number }
+function ShutterPass.GetState(): { On: boolean, Parts: number, Stores: number, Group: string, Paths: number, Windows: number }
 	local parts = 0
 	for _ in applied do
 		parts += 1
@@ -196,7 +253,11 @@ function ShutterPass.GetState(): { On: boolean, Parts: number, Stores: number, G
 	for _ in modifiers do
 		paths += 1
 	end
-	return { On = lastOn, Parts = parts, Stores = stores, Group = GROUP, Paths = paths }
+	local windows = 0
+	for _ in windowParts do
+		windows += 1
+	end
+	return { On = lastOn, Parts = parts, Stores = stores, Group = GROUP, Paths = paths, Windows = windows }
 end
 
 return ShutterPass
