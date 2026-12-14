@@ -266,26 +266,31 @@ local function refreshTimers()
 		if not plot:IsA("Model") then
 			continue
 		end
-		local entry = timers[plot]
+		local model = plot :: Model
+		local entry: Timer? = timers[model]
 		if entry == nil then
-			entry = { label = nil, original = "", scannedAt = -math.huge }
-			timers[plot] = entry
+			local created: Timer = { label = nil, original = "", scannedAt = -math.huge }
+			timers[model] = created
+			entry = created
 		end
-		local label = entry.label
+		local current = entry :: Timer
+		local label: TextLabel? = current.label
 		if label == nil or label.Parent == nil then
-			entry.label = nil
-			if not on or clock - entry.scannedAt < TIMER_RESCAN then
+			current.label = nil
+			if not on or clock - current.scannedAt < TIMER_RESCAN then
 				continue
 			end
-			entry.scannedAt = clock
-			label = timerLabelOf(plot)
-			if label == nil then
+			current.scannedAt = clock
+			local found = timerLabelOf(model)
+			if found == nil then
 				continue
 			end
-			entry.label = label
-			entry.original = label.Text
+			current.label = found
+			current.original = found.Text
+			label = found
 		end
-		local wanted = (if on then floorTimerText(plot) else nil) or entry.original
+		local text: string? = if on then floorTimerText(model) else nil
+		local wanted: string = text or current.original
 		if (label :: TextLabel).Text ~= wanted then
 			(label :: TextLabel).Text = wanted
 		end
@@ -301,7 +306,9 @@ function ShopLockController.Start()
 		if not ok then
 			warn(`[ShopLockController] {err}`)
 		end
-		local okTimers, errTimers = pcall(refreshTimers)
+		local okTimers, errTimers = pcall(function()
+			refreshTimers()
+		end)
 		if not okTimers then
 			warn(`[ShopLockController] bouton au sol : {errTimers}`)
 		end
