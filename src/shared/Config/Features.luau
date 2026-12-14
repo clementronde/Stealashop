@@ -3629,6 +3629,35 @@ local Features = {
 	AdminBoostDecors = false,
 	-- L-871 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AdminBoostDecorsDev = true,
+	-- L-904 point 1 (Clément 14/12 : « dès que tu donnes des billets, tu donnes aussi de la speed ») : chaque argent du calendrier
+	-- (Daily) et du temps de jeu (Playtime) donne en plus de la Vitesse : autant de minutes de tapis que de minutes d'argent, au
+	-- gain par seconde du tapis du joueur (calcul des packs de Speed, L-807 : sans bulle, événement ni admin abuse), décidé et
+	-- versé par RewardService dans la même réclamation (StatsService.AddSpeed). Cases d'argent : RewardName « N min cash »,
+	-- RewardSpeed « +N min speed » et SpeedIcon visibles ; ailleurs RewardSpeed et SpeedIcon cachés (RewardsController). Lu à
+	-- chaque réclamation et peinture. Éteint en PROD (décision C2 : argent) ; false = l'argent seul et les textes d'avant.
+	RewardCashSpeed = false,
+	-- L-904 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	RewardCashSpeedDev = true,
+	-- L-904 (Clément 14/12, choix final : Dragon Egg) : le 7e jour du calendrier donne l'objet Z5_OeufDeDragon (Config/Rewards.
+	-- DailyDragonEgg, comme l'objet fixe du temps de jeu : sans mutation ni poids tirés ; inventaire plein, refusé sans rien noter) ;
+	-- case Day7 : son icône (ICON_Z5_OeufDeDragon), son nom (RewardName) et son $/s (RewardValue, Formulas.ItemIncome). Lu au
+	-- chargement de Config/Rewards. Éteint en PROD (décision C2) ; false = le 7e jour d'avant.
+	DailyDragonEgg = false,
+	-- L-904 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	DailyDragonEggDev = true,
+	-- L-904 point 3 : les petites étoiles de Clément (attribut UIAnim = "Twinkle", période UIAnimPeriod) scintillent : taille,
+	-- transparence et rotation (Controllers/UI/UiAttrFx, sous Features.UiAttrFx ; valeurs Config/UiMotion.AttrFx.Twinkle), rien
+	-- écran fermé ni avec « animations réduites ». Lu au branchement de chaque élément. Éteint en PROD (C2) ; false = immobiles.
+	UiTwinkle = false,
+	-- L-904 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	UiTwinkleDev = true,
+	-- L-904 points 4 (Daily v22, Temps de jeu v23 de Clément) : contour du jour courant Streak.Today_DayN (frère de DayN) au lieu
+	-- de DayN.Today s'il existe ; cases du temps de jeu : contour Today_Preview_<i> sur la case prête, « READY! » dans RewardName,
+	-- la case se touche pour la prendre, objet fixe : nom dans RewardDesc et $/s dans RewardValue (RewardsController). Lu à chaque
+	-- branchement et peinture. Éteint en PROD (C2) ; false = comme avant.
+	RewardsCardsV23 = false,
+	-- L-904 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	RewardsCardsV23Dev = true,
 }
 
 export type Features = typeof(Features)

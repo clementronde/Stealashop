@@ -26,19 +26,22 @@
 --   Idle = "Wiggle"             l'élément se balance par moments autour de sa Rotation ; ceux d'un même écran décalés.
 --   Idle = "Fall"               des copies du FallItem de son FallLayer (l'élément lui-même ou un de ses descendants)
 --                               tombent du haut au bas du calque ; le FallItem posé est caché le temps de l'effet.
+--   UIAnim = "Twinkle"         L-904 (Features.UiTwinkle / UiTwinkleDev, lu au branchement) : l'étoile scintille (taille autour
+--                               de son centre, transparence, rotation ; Config/UiMotion.AttrFx.Twinkle, période UIAnimPeriod),
+--                               chaque étoile d'un écran décalée. Une autre valeur d'UIAnim : rien (pas lue ici).
 -- Ce qui tourne seul (reflets, Wiggle, Fall) s'arrête quand l'élément n'est pas affiché (écran éteint, élément ou
 -- parent caché) ou avec le réglage « animations réduites » : tout revient alors à l'état de Clément. Une valeur
 -- inconnue ou un enfant qui manque : rien, une ligne dans la sortie en Studio. Une seule connexion Heartbeat, branchée
 -- tant qu'un effet est suivi. L'écrasement au clic (Motion.Press) n'est pas touché.
 -- Ce qui est touché, et rien d'autre : Offset des UIGradient Gleam (remis à From), la copie GleamFx (créée ici),
 -- Position ou Rotation de l'Icon (IconHover), Rotation de l'élément (Wiggle), Visible du FallItem et ses copies
--- FallItemFx (Fall), tout remis ou détruit ensuite.
+-- FallItemFx (Fall), Size, Position, Rotation et ImageTransparency de l'étoile (Twinkle), tout remis ou détruit ensuite.
 --
 -- API (client) :
 --   UiAttrFx.Wire(object)          branche les effets de cet élément (une fois ; sans effet sans réglage)
 --   UiAttrFx.Spring(object) -> (x, y, poids)   a278 : pointeur suivi sur un élément IconHover = Spring, en degrés
 --                                  (x vers la droite, y vers le bas) ; poids 0 au repos (et sans effet), 1 au survol
---   UiAttrFx.GetState() -> { Gleams, Gradients, IconHovers, Wiggles, Falls, Springs, Running }   (bancs)
+--   UiAttrFx.GetState() -> { Gleams, Gradients, IconHovers, Wiggles, Falls, Springs, Twinkles, Running }   (bancs)
 --   UiAttrFx.Step(now?)            une image de la boucle (bancs)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -83,9 +86,23 @@ local HOVER = SPEC.IconHover
 local SPRING = HOVER.Spring -- a278
 local WIGGLE = SPEC.Wiggle
 local FALL = SPEC.Fall
+local TWINKLE = SPEC.Twinkle -- L-904
 local WHITE = Color3.new(1, 1, 1)
 local IS_STUDIO = RunService:IsStudio()
 local ENABLED = Features.UiAttrFx == true
+-- L-904 : jeu DEV (Config/ProductIds.IsDev) pour Features.UiTwinkleDev. Module absent ou en erreur : non.
+local IS_DEV_GAME = (function(): boolean
+	local module = Config:FindFirstChild("ProductIds")
+	if module == nil or not module:IsA("ModuleScript") then
+		return false
+	end
+	local ok, result = pcall(require, module :: any)
+	return ok and type(result) == "table" and (result :: any).IsDev == true
+end)()
+local function twinkleOn(): boolean
+	local features = Features :: any
+	return features.UiTwinkle == true or (features.UiTwinkleDev == true and IS_DEV_GAME)
+end
 
 type GleamSpec = { Pass: number, Width: number, Style: Enum.EasingStyle }
 
@@ -131,6 +148,18 @@ type Spring = {
 	last: number?,
 }
 
+-- L-904 : une étoile UIAnim = Twinkle et l'état posé par Clément (remis quand elle ne se voit plus).
+type Twinkle = {
+	object: GuiObject,
+	size: UDim2,
+	position: UDim2,
+	rotation: number,
+	transparency: number,
+	period: number,
+	phase: number, -- part de période
+	moving: boolean,
+}
+
 type Fall = {
 	layer: GuiObject,
 	template: GuiObject,
@@ -150,6 +179,8 @@ local wiggles: { Wiggle } = {}
 local wigglesPerScreen: { [Instance]: number } = setmetatable({}, { __mode = "k" }) :: any
 local falls: { Fall } = {}
 local springs: { Spring } = {} -- a278
+local twinkles: { Twinkle } = {} -- L-904
+local twinklesPerScreen: { [Instance]: number } = setmetatable({}, { __mode = "k" }) :: any
 local iconHovers = 0
 local reported: { [string]: boolean } = {}
 local heartbeat: RBXScriptConnection? = nil
@@ -448,6 +479,43 @@ local function stepSprings(now: number, still: boolean)
 	end
 end
 
+-- L-904 : étoiles Twinkle. Pas affichée ou animations réduites : l'état de Clément, remis une fois.
+local function restTwinkle(entry: Twinkle)
+	local object = entry.object :: any
+	object.Size = entry.size
+	object.Position = entry.position
+	object.Rotation = entry.rotation
+	if object:IsA("ImageLabel") or object:IsA("ImageButton") then
+		object.ImageTransparency = entry.transparency
+	end
+	entry.moving = false
+end
+
+local function stepTwinkles(now: number, still: boolean)
+	for _, entry in twinkles do
+		local object = entry.object :: any
+		if still or not shown(entry.object) then
+			if entry.moving then
+				restTwinkle(entry)
+			end
+			continue
+		end
+		entry.moving = true
+		local k = 0.5 + 0.5 * math.sin(2 * math.pi * (now / entry.period + entry.phase))
+		local factor = TWINKLE.SizeMin + (TWINKLE.SizeMax - TWINKLE.SizeMin) * k
+		local size, position, anchor = entry.size, entry.position, (entry.object.AnchorPoint :: Vector2)
+		local x, y = size.X, size.Y
+		-- Autour de son centre : la Position bouge de (taille posée − taille) × (0,5 − AnchorPoint).
+		local sx, sy = (1 - factor) * (0.5 - anchor.X), (1 - factor) * (0.5 - anchor.Y)
+		object.Size = UDim2.new(x.Scale * factor, x.Offset * factor, y.Scale * factor, y.Offset * factor)
+		object.Position = UDim2.new(position.X.Scale + x.Scale * sx, position.X.Offset + x.Offset * sx, position.Y.Scale + y.Scale * sy, position.Y.Offset + y.Offset * sy)
+		object.Rotation = entry.rotation + (now * TWINKLE.Spin + entry.phase * 360) % 360
+		if object:IsA("ImageLabel") or object:IsA("ImageButton") then
+			object.ImageTransparency = math.clamp(entry.transparency + TWINKLE.Fade * (1 - k), 0, 1)
+		end
+	end
+end
+
 local function step()
 	local now = os.clock()
 	local still = reduced()
@@ -456,11 +524,12 @@ local function step()
 	stepWiggles(now, still)
 	stepFalls(now, still)
 	stepSprings(now, still) -- a278
+	stepTwinkles(now, still) -- L-904
 	FramewispFx.Step(now, still)
 end
 
 local function sync()
-	local count = #gleams + #gradients + #wiggles + #falls + #springs + FramewispFx.Count()
+	local count = #gleams + #gradients + #wiggles + #falls + #springs + #twinkles + FramewispFx.Count()
 	if count > 0 and heartbeat == nil then
 		local signal = (RunService :: any).Heartbeat
 		if signal ~= nil then -- faux Roblox des bancs
@@ -944,6 +1013,35 @@ local function wireFall(object: GuiObject)
 	sync()
 end
 
+-- L-904 : UIAnim = Twinkle (Features.UiTwinkle).
+local function wireTwinkle(object: GuiObject)
+	local screen = screenOf(object)
+	local index = 0
+	if screen ~= nil then
+		index = twinklesPerScreen[screen] or 0
+		twinklesPerScreen[screen] = index + 1
+	end
+	local period = object:GetAttribute("UIAnimPeriod")
+	local isImage = object:IsA("ImageLabel") or object:IsA("ImageButton")
+	local entry: Twinkle = {
+		object = object,
+		size = object.Size,
+		position = object.Position,
+		rotation = object.Rotation,
+		transparency = if isImage then (object :: any).ImageTransparency else 0,
+		period = if type(period) == "number" and period > 0 and period < math.huge then period else TWINKLE.Period,
+		phase = (index * TWINKLE.Stagger) % 1,
+		moving = false,
+	}
+	table.insert(twinkles, entry)
+	object.Destroying:Connect(function()
+		forget(twinkles, function(other: Twinkle): boolean
+			return other == entry
+		end, nil)
+	end)
+	sync()
+end
+
 ------------------------------------------------------------------------------
 -- API
 ------------------------------------------------------------------------------
@@ -957,7 +1055,8 @@ function UiAttrFx.Wire(object: Instance)
 	local gleam = gui:GetAttribute("Gleam")
 	local iconHover = gui:GetAttribute("IconHover")
 	local idle = gui:GetAttribute("Idle")
-	if #found == 0 and gleam == nil and iconHover == nil and idle == nil then
+	local twinkle = gui:GetAttribute("UIAnim") == "Twinkle" and twinkleOn() -- L-904 ; coupé : comme sans l'attribut
+	if #found == 0 and gleam == nil and iconHover == nil and idle == nil and not twinkle then
 		FramewispFx.Wire(gui) -- a298 : attributs Figma* et reflet du bouton entier
 		return
 	end
@@ -978,6 +1077,9 @@ function UiAttrFx.Wire(object: Instance)
 	elseif idle ~= nil then
 		report(`Idle:{tostring(idle)}`, `Idle = « {tostring(idle)} » inconnu dans l'UI (Wiggle ou Fall attendu) : {gui:GetFullName()}`)
 	end
+	if twinkle then
+		wireTwinkle(gui)
+	end
 	FramewispFx.Wire(gui) -- après le Gleam d'attribut : une copie GleamFx déjà posée évite un deuxième reflet
 end
 
@@ -988,6 +1090,7 @@ function UiAttrFx.GetState(): {
 	Wiggles: number,
 	Falls: number,
 	Springs: number,
+	Twinkles: number,
 	Running: boolean,
 }
 	return {
@@ -997,6 +1100,7 @@ function UiAttrFx.GetState(): {
 		Wiggles = #wiggles,
 		Falls = #falls,
 		Springs = #springs, -- a278
+		Twinkles = #twinkles, -- L-904
 		Running = heartbeat ~= nil,
 	}
 end
@@ -1022,6 +1126,7 @@ function UiAttrFx.Step(now: number?)
 	stepWiggles(clock, still)
 	stepFalls(clock, still)
 	stepSprings(clock, still) -- a278
+	stepTwinkles(clock, still) -- L-904
 	FramewispFx.Step(clock, still)
 end
 

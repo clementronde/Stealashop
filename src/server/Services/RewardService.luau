@@ -24,6 +24,10 @@
 --   Cash   minutes × 60 × revenu par seconde au moment de la réclamation (DisplayService.GetIncome ×
 --          GetGlobalMultiplier : bonus compris, comme le HUD et les packs d'argent), au moins
 --          MinCashPerMinute $ par minute ; DataService.AddCash ;
+--          L-904 (Features.RewardCashSpeed / RewardCashSpeedDev) : en plus, autant de minutes de tapis en Vitesse (speedAmount :
+--          calcul des packs de Speed, MonetizationService.SpeedPacks.gain × 60 × minutes),
+--          StatsService.AddSpeed, dans la même exécution ; Notify Messages.CashSpeed. Coupé : l'argent seul, comme avant ;
+--   Item   L-788 / L-904 (Features.DailyDragonEgg : J7 Dragon Egg) : giveFixedItem, l'objet précis ItemId ;
 --   Box    UnboxService.GiveItem (vague 43, Cantin du 2026-11-14 : un objet au lieu d'un colis à ouvrir) :
 --          l'objet tiré comme le contenu de ce colis (même tirage que GiveBox) entre tout de suite dans
 --          l'inventaire ; zone = la plus haute parmi les objets du joueur (zone 1 sans objet), au moins
@@ -618,14 +622,49 @@ local function giveFixedItem(player: Player, data: Data, itemId: string): (boole
 	return true, string.format(MESSAGES.Item, if rarity then rarity.DisplayName else "", def.DisplayName), 0, nil
 end
 
+-- L-904 point 1 (Features.RewardCashSpeed, Config/Rewards) : Vitesse donnée avec « X min de revenus » = X minutes de tapis du
+-- joueur, le calcul même des packs de Speed (L-807) : MonetizationService.SpeedPacks.gain (gain d'une seconde de tapis : niveau
+-- du tapis × gamepasses Speed, sans bulle, événement ni admin abuse, comme l'argent sans ses temporaires) et
+-- Monetization.SpeedPackAmount (gain × 60 × minutes, entier). Gain illisible : 0 (l'argent seul). Sans yield.
+local function speedAmount(player: Player, minutes: number): number
+	local Monetization = lazy(Shared.Config, "Monetization")
+	local packs = (MonetizationService :: any).SpeedPacks
+	if Monetization == nil or packs == nil or type(packs.gain) ~= "function" then
+		return 0
+	end
+	local ok, gain = pcall(packs.gain, player)
+	if not ok or type(gain) ~= "number" then
+		return 0
+	end
+	return Monetization.SpeedPackAmount(gain, minutes)
+end
+
 -- Donne `reward`. Renvoie (true, message, somme d'argent ou 0, ouverture à lancer ou nil) si c'est donné, (false,
 -- raison) si rien n'est donné (la réclamation n'est alors pas notée). Sans yield.
 local function give(player: Player, data: Data, reward: Reward): (boolean, string, number, Reveal?)
 	local kind = reward.Kind
 	if kind == "Cash" then
 		local amount = cashAmount(player, reward.Minutes or 0)
+		-- L-904 point 1 : la Vitesse calculée avant le versement (même instant que l'argent).
+		local speed = if switchOn("RewardCashSpeed") then speedAmount(player, reward.Minutes or 0) else 0
 		if DataService.AddCash(player, amount) == nil then
 			return false, MESSAGES.Unavailable, 0, nil
+		end
+		if speed > 0 then
+			-- Dans la même exécution que l'argent et la note (claim) : jamais donnée deux fois. Le message montre la Speed
+			-- affichée (× trail, comme le HUD et les packs : SpeedPackMessageFix, même repli à 1), texte prêt avant le don.
+			-- Refus de StatsService (absent, profil déchargé, nombre invalide) : une erreur, comme les packs ; l'argent étant déjà
+			-- versé, claim note la réclamation (jamais deux fois) et prévient le joueur (PromiseFixes : RewardPartial).
+			local StatsService = lazy(script.Parent, "StatsService")
+			local okTrail, trail = pcall(function(): any
+				return StatsService.GetTrailMultiplier(player)
+			end)
+			local factor = if okTrail and type(trail) == "number" and trail == trail and trail > 0 and trail < math.huge then trail else 1
+			local text = string.format(MESSAGES.CashSpeed, Format.money(amount), Format.short(speed * factor))
+			if StatsService == nil or StatsService.AddSpeed(player, speed) == nil then
+				error(`Vitesse de la récompense refusée par StatsService (+{speed}), argent versé`)
+			end
+			return true, text, amount, nil
 		end
 		return true, string.format(MESSAGES.Cash, Format.money(amount)), amount, nil
 	elseif kind == "Box" then
@@ -719,7 +758,12 @@ end
 -- 11/12 (Features.PromiseFixes, Shared/PromiseFixes) : erreur pendant le don sans rien de changé dans le profil
 -- (empreinte Mark) : rien n'est noté, le joueur est prévenu et peut réclamer de nouveau (RewardClaimed Gift - Error) ; don
 -- passé en partie avant l'erreur : noté comme avant, jamais deux fois (Gift - ErrorPartial).
-local function claim(player: Player, data: Data, reward: Reward, source: Source, sku: string, mark: () -> ()): boolean
+-- L-904 (relecture) : réclamation en cours par joueur. Le don ne doit pas yield ; s'il le faisait quand même (un service
+-- appelé qui attend), une 2e réclamation arrivée pendant ce temps trouverait le jour pas encore noté : elle est ignorée tant
+-- que la 1re n'est pas finie (jamais deux fois le même don). Sans yield, rien ne change : la 1re est finie avant la 2e.
+local claiming: { [Player]: boolean } = {}
+
+local function claimNow(player: Player, data: Data, reward: Reward, source: Source, sku: string, mark: () -> ()): boolean
 	reward = zoneBoxOf(reward) -- a440
 	local promise = RewardService.Promise
 	local promiseOn = promise ~= nil and promise.On()
@@ -776,6 +820,20 @@ local function claim(player: Player, data: Data, reward: Reward, source: Source,
 	end
 	publish(player)
 	return true
+end
+
+local function claim(player: Player, data: Data, reward: Reward, source: Source, sku: string, mark: () -> ()): boolean
+	if claiming[player] then
+		log(`{player.Name} : {sku} ignoré, une réclamation est déjà en cours`)
+		return false
+	end
+	claiming[player] = true
+	local ok, result = pcall(claimNow, player, data, reward, source, sku, mark)
+	claiming[player] = nil
+	if not ok then
+		error(result :: any, 0)
+	end
+	return result == true
 end
 
 local function onClaimDaily(player: Player)
@@ -942,7 +1000,9 @@ local function describeGift(player: Player, reward: Reward): string
 	elseif kind == "Item" then
 		local def = Items.ById[gift.ItemId or ""] -- L-788 : même texte que la case (RewardsController.describe)
 		local income = if def then Formulas.ItemIncome(def.Id) else nil
-		return if def and income then string.format(texts.Item, def.DisplayName, Format.short(income)) else texts.BoxDefault
+		-- L-904 (Features.DailyDragonEgg) : sur une ligne dans le message (« Dragon Egg (4.2B/s) ») ; coupé : comme avant.
+		local format = if Rewards.DragonEgg then texts.ItemLine else texts.Item
+		return if def and income then string.format(format, def.DisplayName, Format.short(income)) else texts.BoxDefault
 	elseif kind == "Tool" then
 		local Tools = lazy(Shared.Config, "Tools")
 		local tool = if Tools then Tools.ById[gift.ToolId or ""] else nil
