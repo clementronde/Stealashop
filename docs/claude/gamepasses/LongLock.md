@@ -1,6 +1,6 @@
 # LONG LOCK (clé `FastOpen`, ex-Quick Lock) : fiche gamepass
 
-Statut : **proposition, à valider par Clément** (13/12 au soir, pour le 14/12). Décision de Clément du 13/12 : « le quick lock se transforme en long lock, il soit 2 fois plus long le lock plutôt que 2 fois plus court » (PLAN-001 E1, liaison L-901). Rien n'est créé ni changé sur Roblox, rien n'est touché dans `src/`.
+Statut : **icône A (sablier) choisie par Clément le 14/12** ; prix à confirmer. Avant : **proposition, à valider par Clément** (13/12 au soir, pour le 14/12). Décision de Clément du 13/12 : « le quick lock se transforme en long lock, il soit 2 fois plus long le lock plutôt que 2 fois plus court » (PLAN-001 E1, liaison L-901). Rien n'est créé ni changé sur Roblox, rien n'est touché dans `src/`.
 
 ## À lire avant de coder : `DelayFactor = 2` ne fait pas Long Lock
 
@@ -56,7 +56,7 @@ Clé API du groupe RoundStone Studio, demandée au lancement, jamais affichée n
 
 ## Questions
 
-1. Clément : variante A (sablier) ou B (cadran) ?
+1. ~~Clément : variante A (sablier) ou B (cadran) ?~~ **A**, choisie le 14/12.
 2. Clément et Cantin : on garde 99 R$ ?
 3. Cantin : avec le VIP, (durée + 10) × 2 (V0) ou durée × 2 + 10 ?
 4. Clément et Cantin : le verrou s'arrête-t-il quand son propriétaire frappe la porte d'un autre joueur ? Ce garde-fou est déjà proposé pour LOCK 30 MIN (ECO-001, section 5). V0 : non, comme aujourd'hui.
