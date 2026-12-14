@@ -52,8 +52,8 @@ def log(msg):
 
 # ---------- connexion (compte « collecteur » créé par Clément dans Firebase) ----------
 class Firebase:
-    def __init__(self):
-        with open(CRED, encoding="utf-8-sig") as f:
+    def __init__(self, cred=None):
+        with open(cred or CRED, encoding="utf-8-sig") as f:
             c = json.load(f)
         self.projet, self.email, self.mdp = c["projet"], c["email"], c["motdepasse"]
         self.key = c.get("apiKey") or self._api_key()
