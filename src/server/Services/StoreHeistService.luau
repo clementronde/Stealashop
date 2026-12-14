@@ -826,6 +826,32 @@ StoreHeistService.NoLateEntry = (function(): () -> boolean
 	end
 end)()
 
+-- Cantin et Clément 14/12 (Features.NpcWindowRegen / …Dev ; Shared/NpcWindowRegen, Config/Shatter.NpcRegen) : sur la table
+-- du module (plafond de 200 registres). Allumé (lu à chaque casse, reconstruction, fermeture et rideau local) :
+--   - à la casse (RegenSchedule) : attribut WindowRegenAt du magasin (heure serveur de la fin du décompte, lu par
+--     NpcGlassController), et la vitrine est refaite (WindowService.Rebuild, PV pleins) NpcRegen.Seconds s après, quel que
+--     soit le chrono, l'état du magasin ou ses vigiles ; ceux qui étaient fermés pour ce magasin (Locked) y rentrent ;
+--   - casse d'un magasin encore ouvert (intrus resté dedans après la vitrine refaite) : nouveau chrono (openStore) ;
+--   - le vrai rideau ne tombe plus (closeStore, lowerWhenClear) et le rideau local du voleur n'est plus publié
+--     (ClosedStores) : la règle du serveur (pas de retour pour celui qui est sorti tant que la vitrine est cassée) reste ;
+--   - à la reconstruction (RegenRebuilt) : ni fermeture, ni sortie forcée, ni rideau ; rouvert pour tous (Locked vidé) ; un
+--     joueur pris dans la vitre est posé du côté où il allait (NpcWindowRegen.Unstick). Le magasin se ferme ensuite comme
+--     avant : chrono fini, plus personne dedans, aucune ouverture en cours.
+-- Coupé, ou Shared/NpcWindowRegen absent (faux arbre d'un banc) : exactement comme avant (WindowRegenAt jamais posé).
+StoreHeistService.Regen = (function(): any
+	local ok, module = pcall(function(): any
+		return require(Shared:FindFirstChild("NpcWindowRegen") :: any) :: any
+	end)
+	local found: any = if ok and type(module) == "table" then module else nil
+	return {
+		Module = found,
+		Attribute = "WindowRegenAt",
+		On = function(): boolean
+			return found ~= nil and found.On() == true
+		end,
+	}
+end)()
+
 -- Audit 13/12 n° 10 (Features.UnboxFullInventoryGuard / …Dev) : sur la table du module (plafond de 200 registres).
 -- Allumé : un colis (rayon PNJ, ou rayon d'événement : camion, fourgon, Fortune Tower) ne s'ouvre pas quand l'inventaire
 -- d'objets du joueur est plein, au début comme à la fin du maintien d'OpenShelfBox : l'objet sorti n'y entrerait pas à
@@ -2194,7 +2220,7 @@ local function lowerWhenClear(store: Store): (boolean, string?)
 	if not store.ShutterPending then
 		return false, nil
 	end
-	if store.Open or not WindowService.IsBroken(store.Id) then
+	if store.Open or not WindowService.IsBroken(store.Id) or StoreHeistService.Regen.On() then -- 14/12 : NpcWindowRegen, jamais de rideau
 		store.ShutterPending = false
 		return false, nil
 	end
@@ -2222,7 +2248,8 @@ local function publishClosed(player: Player)
 		end
 	end
 	table.sort(ids)
-	local value: string? = if #ids > 0 then table.concat(ids, CLOSED_SEPARATOR) else nil
+	-- 14/12 (NpcWindowRegen) : plus de rideau local, la règle du serveur (Locked) reste.
+	local value: string? = if #ids > 0 and not StoreHeistService.Regen.On() then table.concat(ids, CLOSED_SEPARATOR) else nil
 	if player:GetAttribute(CLOSED_ATTRIBUTE) ~= value then
 		player:SetAttribute(CLOSED_ATTRIBUTE, value)
 	end
@@ -2446,7 +2473,7 @@ local function closeStore(store: Store)
 	for player in table.clone(store.Viewers) do
 		hideTimer(store, player)
 	end
-	store.ShutterPending = WindowService.IsBroken(store.Id)
+	store.ShutterPending = WindowService.IsBroken(store.Id) and not StoreHeistService.Regen.On() -- 14/12 : NpcWindowRegen, pas de rideau
 	local moved = ejectInside(store, false)
 	for _, player in moved do
 		Net.Server.Notify:Fire(player, MESSAGES.Closed, "Warning")
@@ -2602,7 +2629,8 @@ end
 -- 6 s ; remplace L-118 point 9, où il reprenait la fin du chrono lancé au premier coup, devenu le chrono de
 -- police de WindowService).
 local function openStore(store: Store, breaker: Player?)
-	if store.Open then
+	-- 14/12 (NpcWindowRegen) : vitrine refaite puis recassée, magasin resté ouvert pour un intrus : nouveau chrono.
+	if store.Open and not StoreHeistService.Regen.On() then
 		return
 	end
 	local now = Workspace:GetServerTimeNow()
@@ -4735,6 +4763,63 @@ local function step()
 	end
 end
 
+-- 14/12 (NpcWindowRegen, voir StoreHeistService.Regen) : à la casse, décompte publié et vitrine refaite à sa fin. Sur la
+-- table du module (plafond de 200 registres). Coupé : rien.
+StoreHeistService.RegenSchedule = function(store: Store)
+	local regen = StoreHeistService.Regen
+	if not regen.On() then
+		return
+	end
+	local model = store.Model
+	local windowId = WindowService.GetWindowId(model)
+	if windowId == nil then
+		return
+	end
+	local seconds = regen.Module.Seconds()
+	local at = Workspace:GetServerTimeNow() + seconds
+	model:SetAttribute(regen.Attribute, at)
+	unlockAll(store, "vitrine cassée (NpcWindowRegen)")
+	log(`{store.Id} : vitrine refaite dans {seconds} s (NpcWindowRegen)`)
+	task.delay(seconds, function()
+		-- Même casse (une reconstruction de l'aube puis une autre casse ont posé une autre heure), toujours cassée.
+		if stores[model] == store and model:GetAttribute(regen.Attribute) == at and WindowService.IsBroken(windowId) then
+			WindowService.Rebuild(windowId)
+		end
+	end)
+end
+
+-- 14/12 (NpcWindowRegen) : vitrine refaite (décompte fini, aube, admin). Renvoie true si la règle allumée s'en est chargée ;
+-- false : l'ancienne réouverture (onRebuilt). Le décompte est retiré dans les deux cas.
+StoreHeistService.RegenRebuilt = function(store: Store): boolean
+	local regen = StoreHeistService.Regen
+	store.Model:SetAttribute(regen.Attribute, nil)
+	if not regen.On() then
+		return false
+	end
+	unlockAll(store, "vitrine refaite (NpcWindowRegen)")
+	store.ShutterPending = false
+	raiseShutter(store, false) -- baissé avant que l'interrupteur soit allumé : remonte
+	-- Joueur pris dans la vitre qui revient : posé du côté où il allait (jamais coincé dedans).
+	local window, bounds = store.Window, store.Bounds
+	if window and bounds then
+		local cf, size = boxOf(window)
+		for _, player in Players:GetPlayers() do
+			local root = rootOf(player)
+			local character = player.Character
+			if root and character then
+				local to, out = regen.Module.Unstick(cf, size, bounds.Position, root.Position, root.AssemblyLinearVelocity)
+				if to then
+					AntiCheatService.Allow(player, 0, "StoreHeistService (vitrine refaite sur lui)") -- déplacement du code (DEV-060)
+					character:PivotTo(character:GetPivot() + (to - root.Position))
+					log(`{player.Name} pris dans la vitrine refaite de {store.Id} : posé {if out then "dehors" else "dedans"}`)
+				end
+			end
+		end
+	end
+	log(`{store.Id} : vitrine refaite (NpcWindowRegen), magasin {if store.Open then "encore ouvert pour ceux qui y sont" else "fermé"}, sans rideau`)
+	return true
+end
+
 local function onBroken(info: WindowService.BreakInfo)
 	if info.Kind ~= "NPC" then
 		return
@@ -4744,6 +4829,7 @@ local function onBroken(info: WindowService.BreakInfo)
 		return
 	end
 	openStore(store, info.Breaker)
+	StoreHeistService.RegenSchedule(store) -- 14/12 (NpcWindowRegen) ; coupé : rien
 end
 
 -- Audit 13/12 n° 9 (Features.HeistGreedyFix / …Dev) : sur la table du module (plafond de 200 registres). Allumé : le
@@ -4805,6 +4891,9 @@ local function onRebuilt(_windowId: string, model: Model)
 	local store = stores[model]
 	if store == nil then
 		return
+	end
+	if StoreHeistService.RegenRebuilt(store) then
+		return -- 14/12 (NpcWindowRegen) : ni fermeture, ni sortie forcée, ni rideau
 	end
 	closeStore(store) -- vitrine reconstruite avant la fin du chrono (WindowService.Rebuild)
 	unlockAll(store, "réouverture du magasin") -- au plus tard ici (sans vigile, ou vigile pas signalé)

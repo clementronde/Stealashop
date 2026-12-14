@@ -343,6 +343,27 @@ local Shatter = {
 		Sound = "Vault_Break", -- liaison : un seul son, au premier temps (Assets/Sounds) ; absent : rien
 		MaxLate = 2, -- V0 : ouverture apprise plus de 2 s après coup (streaming) : pas de casse jouée
 	},
+
+	-- Cantin et Clément (14/12 ; Features.NpcWindowRegen / …Dev, Shared/NpcWindowRegen) : la vitrine cassée d'un magasin PNJ
+	-- se refait seule, comme celle des boutiques des joueurs, sans rideau. Lu par StoreHeistService (reconstruction, joueur
+	-- pris dans la vitre) et NpcGlassController (décompte, sortie à travers la vitre).
+	NpcRegen = {
+		Seconds = 10, -- Cantin 14/12 : décompte de 10 s après la casse, puis vitrine entière (PV pleins)
+		-- Décompte au-dessus de la vitrine : copie de BB_WindowHP (Label, Fill qui se remplit) ; sans elle, un texte V0 gris.
+		Text = "%ds", -- V0 : « 7s » ; secondes restantes arrondies au-dessus
+		ShowDistance = 80, -- V0 : studs (MaxDistance de la copie)
+		-- Sortie à travers la vitrine entière (règle de Shared/ShopGlassExit.LatchOut, mêmes marges) : « dedans » = Bounds
+		-- agrandi de InsideMargin studs (le volume peut s'arrêter avant la vitre).
+		InsideMargin = 3, -- V0
+		-- Joueur pris dans la vitre quand elle revient : il est dans la tranche si son centre est à moins de BodyHalf studs
+		-- de la vitre (plus la demi-épaisseur), et posé à Clearance studs du plan, du côté où il allait (vitesse le long de
+		-- la normale au-delà de TurnSpeed studs/s), sinon du côté où se trouve son centre.
+		BodyHalf = 1.5, -- V0 (un R15 fait environ 2 studs d'épaisseur)
+		Clearance = 2.5, -- V0
+		TurnSpeed = 0.5, -- V0
+		-- Vitre trop loin du joueur dans sa hauteur (centre du HumanoidRootPart au-dessus ou au-dessous) : pas dans la tranche.
+		HeightMargin = 3, -- V0
+	},
 }
 
 export type Shatter = typeof(Shatter)
