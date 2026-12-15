@@ -156,7 +156,7 @@ local F = SOURCES["shared/Config/Features.luau"]
 for _, line in { "BubbleSevenPaid = false,", "BubbleSevenPaidDev = true,", "StealHoldLonger = false,", "StealHoldLongerDev = true," } do
 	check(string.find(F, "\n\t" .. line, 1, true) ~= nil, "Features : " .. line)
 end
-check(string.find(SOURCES["shared/Config/ProductIds.luau"], "\n\tBubble7 = 0,", 1, true) ~= nil, "ProductIds (DEV) : Bubble7 = 0")
+check(string.find(SOURCES["shared/Config/ProductIds.luau"], "\n\tBubble7 = 3746305060,", 1, true) ~= nil, "ProductIds (DEV) : Bubble7 = 3746305060 (créé le 15/12)")
 
 print("  2. quatre jeux")
 game("PROD, interrupteurs coupés (comme avant)", false, ALL_OFF, false)

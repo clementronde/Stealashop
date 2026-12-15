@@ -901,16 +901,14 @@ local function makeCorners(): BillboardGui
 	return billboard
 end
 
-local corners: BillboardGui? = nil
-local cornersFallback = false
-local cornersShown = false
-local cornersPerimeter = false -- L-883 (3) : coins sur le périmètre de la plaque
+-- Les familles d'état sont en tables : le module est à la limite des 200 variables locales de Luau (banc prodmode, 15/12).
+local Corners = { Gui = nil :: BillboardGui?, Fallback = false, Shown = false, Perimeter = false } -- Perimeter : L-883 (3), coins sur le périmètre de la plaque
 local function hideCorners()
-	if corners and corners.Enabled then
-		corners.Enabled = false
+	if Corners.Gui and Corners.Gui.Enabled then
+		Corners.Gui.Enabled = false
 	end
-	cornersShown = false
-	cornersPerimeter = false
+	Corners.Shown = false
+	Corners.Perimeter = false
 end
 
 -- L-883 (3) : la boîte d'un objet vue à l'écran (plaque à plat) : (point du monde au centre du rectangle, largeur et hauteur
@@ -970,16 +968,16 @@ local function showCorners(object: Instance?, point: Vector3, pulse: boolean, pe
 	end
 	local box = size :: Vector3
 	anchor.CFrame = CFrame.new(edgeAt or (cf :: CFrame).Position)
-	local existing = corners
+	local existing = Corners.Gui
 	local billboard: BillboardGui
 	if existing == nil or existing.Parent == nil then
 		local made = assetBillboard(TARGET_BB)
-		cornersFallback = made == nil
+		Corners.Fallback = made == nil
 		billboard = if made then made else makeCorners()
 		billboard.AlwaysOnTop = true
 		billboard.ResetOnSpawn = false
 		billboard.Parent = playerGui()
-		corners = billboard
+		Corners.Gui = billboard
 	else
 		billboard = existing
 	end
@@ -996,7 +994,7 @@ local function showCorners(object: Instance?, point: Vector3, pulse: boolean, pe
 	if not billboard.Enabled then
 		billboard.Enabled = true
 	end
-	cornersShown = true
+	Corners.Shown = true
 end
 
 -- Transparence d'une image (0 = celle posée par Clément, 1 = invisible) : sa valeur d'origine est gardée au premier appel.
@@ -1555,10 +1553,7 @@ end
 -- doré) : caché, et deux copies de son image dans la copie du joueur, chacune découpée par une moitié de l'anneau (droite :
 -- 0 à 50 %, gauche : 50 à 100 %) et masquée par un UIGradient en marche nette tourné par TutorialV4.RingRotations ; sinon la
 -- taille X d'un Frame (repli gris).
-local holdPrompt: ProximityPrompt? = nil
-local holdShown = -1
-local ringReleasedAt: number? = nil -- os.clock() du relâchement avant la fin (retour à zéro)
-local ringFrom = 0 -- remplissage montré au relâchement
+local Hold = { Prompt = nil :: ProximityPrompt?, Shown = -1, ReleasedAt = nil :: number?, From = 0 } -- ReleasedAt : os.clock() du relâchement avant la fin ; From : remplissage montré au relâchement
 type Sweep = { fill: GuiObject, right: UIGradient, left: UIGradient }
 local sweep: Sweep? = nil
 
@@ -1629,10 +1624,10 @@ local function setHoldFill(progress: number)
 		return
 	end
 	local p = math.clamp(progress, 0, 1)
-	if math.abs(p - holdShown) < 0.005 then
+	if math.abs(p - Hold.Shown) < 0.005 then
 		return
 	end
-	holdShown = p
+	Hold.Shown = p
 	if fill:IsA("Frame") then
 		setFillOf(fill, p)
 		return
@@ -1646,7 +1641,7 @@ local function setHoldFill(progress: number)
 end
 
 local function holdProgress(): number
-	local prompt, began = holdPrompt, holdBegan
+	local prompt, began = Hold.Prompt, holdBegan
 	if prompt == nil or began == nil or prompt.HoldDuration <= 0 then
 		return 0
 	end
@@ -1769,9 +1764,7 @@ end
 -- L-893 (v5.1, c) : la ligne de chevrons au sol, en UI au-dessus du voile (UI_TutorialFocus, DisplayOrder 60) : l'image de
 -- FX_Tutorial_Arrow (Beam de Clément, le chevron jaune B), sinon un repli doré ; tailles en Scale de l'écran.
 local PATH_SCREEN = "TutorialPathV4"
-local pathGui: ScreenGui? = nil
-local pathMarks: { ImageLabel } = {}
-local pathShown = 0
+local Path = { Gui = nil :: ScreenGui?, Marks = {} :: { ImageLabel }, Shown = 0 }
 local function updatePath(feet: Vector3?, finish: Vector3?)
 	local camera = Workspace.CurrentCamera
 	local marks: { TutorialV4.PathMark } = {}
@@ -1783,15 +1776,15 @@ local function updatePath(feet: Vector3?, finish: Vector3?)
 		end
 	end
 	local gui = playerGui()
-	if #marks > 0 and gui and (pathGui == nil or (pathGui :: ScreenGui).Parent ~= gui) then
+	if #marks > 0 and gui and (Path.Gui == nil or (Path.Gui :: ScreenGui).Parent ~= gui) then
 		local screen = Instance.new("ScreenGui")
 		screen.Name = PATH_SCREEN
 		screen.ResetOnSpawn = false
 		screen.IgnoreGuiInset = true -- coordonnées de la vue (WorldToViewportPoint)
 		screen.DisplayOrder = 61
 		screen.Parent = gui
-		pathGui = screen
-		pathMarks = {}
+		Path.Gui = screen
+		Path.Marks = {}
 		local assets = ReplicatedStorage:FindFirstChild("Assets")
 		local fx = if assets then assets:FindFirstChild("FX") else nil
 		local beam = if fx then fx:FindFirstChild(Tutorial.ArrowAsset, true) else nil
@@ -1808,11 +1801,11 @@ local function updatePath(feet: Vector3?, finish: Vector3?)
 			mark.Active = false
 			mark.Visible = false
 			mark.Parent = screen
-			table.insert(pathMarks, mark)
+			table.insert(Path.Marks, mark)
 		end
 	end
 	local view = if camera then camera.ViewportSize else Vector2.new(1, 1)
-	for index, mark in pathMarks do
+	for index, mark in Path.Marks do
 		local entry = marks[index]
 		setVisible(mark, entry ~= nil and view.X > 0 and view.Y > 0)
 		if entry and view.X > 0 and view.Y > 0 then
@@ -1821,7 +1814,7 @@ local function updatePath(feet: Vector3?, finish: Vector3?)
 			mark.Rotation = entry.angle + 90 -- l'image pointe vers le haut
 		end
 	end
-	pathShown = #marks
+	Path.Shown = #marks
 end
 
 ------------------------------------------------------------------------------
@@ -1862,13 +1855,7 @@ local chevrons: { Chevron } = {}
 local chevronSource: Instance? = nil -- le Chevron du modèle de Clément copié dans `chevrons`
 -- posés par refresh (consigne de déplacement, loin de la cible ; source : le modèle de Clément, cherché à 10 Hz) :
 type Wanted3d = { target: Vector3, object: Instance?, source: Instance }
-local groundWanted: Wanted3d? = nil
-local groundCount = 0
-local arrowClone: Instance? = nil
-local arrowAnchor: BasePart? = nil
-local arrowSource: Instance? = nil
-local arrowWanted: Wanted3d? = nil
-local arrowShown3d = false
+local Arrow3d = { GroundWanted = nil :: Wanted3d?, GroundCount = 0, Clone = nil :: Instance?, Anchor = nil :: BasePart?, Source = nil :: Instance?, Wanted = nil :: Wanted3d?, Shown = false }
 local groundRays = RaycastParams.new()
 groundRays.FilterType = Enum.RaycastFilterType.Exclude
 groundRays.RespectCanCollide = true -- le sol, pas les volumes invisibles (Bounds) ni le petit décor
@@ -1888,15 +1875,15 @@ local function hide3d()
 			chevron.model.Parent = nil
 		end
 	end
-	groundCount = 0
-	if arrowClone and arrowShown3d then
-		arrowClone.Parent = nil
+	Arrow3d.GroundCount = 0
+	if Arrow3d.Clone and Arrow3d.Shown then
+		Arrow3d.Clone.Parent = nil
 	end
-	arrowShown3d = false
+	Arrow3d.Shown = false
 end
 
 local function placeGround(clock: number, still: boolean)
-	local wanted = groundWanted
+	local wanted = Arrow3d.GroundWanted
 	local root = rootPart()
 	local source = if wanted then wanted.source else nil
 	local template = if source then (source:FindFirstChild("Chevron") or source) else nil
@@ -1956,28 +1943,28 @@ local function placeGround(clock: number, still: boolean)
 			chevron.model.Parent = nil
 		end
 	end
-	groundCount = count
+	Arrow3d.GroundCount = count
 end
 
 local function placeArrow3d(clock: number, still: boolean)
-	local wanted = arrowWanted
+	local wanted = Arrow3d.Wanted
 	local source = if wanted then wanted.source else nil
 	local parent = if source then worldFolder() else nil
-	if source ~= nil and source ~= arrowSource then
-		if arrowClone then
-			arrowClone:Destroy()
+	if source ~= nil and source ~= Arrow3d.Source then
+		if Arrow3d.Clone then
+			Arrow3d.Clone:Destroy()
 		end
 		local copy = (source :: Instance):Clone()
 		local anchor = if copy:IsA("BasePart") then copy else copy:FindFirstChild("Anchor", true)
-		arrowClone, arrowSource = copy, source
-		arrowAnchor = if anchor and anchor:IsA("BasePart") then anchor :: BasePart else nil
-		arrowShown3d = false
+		Arrow3d.Clone, Arrow3d.Source = copy, source
+		Arrow3d.Anchor = if anchor and anchor:IsA("BasePart") then anchor :: BasePart else nil
+		Arrow3d.Shown = false
 	end
-	if wanted == nil or parent == nil or arrowClone == nil or arrowAnchor == nil then
-		if arrowClone and arrowShown3d then
-			arrowClone.Parent = nil
+	if wanted == nil or parent == nil or Arrow3d.Clone == nil or Arrow3d.Anchor == nil then
+		if Arrow3d.Clone and Arrow3d.Shown then
+			Arrow3d.Clone.Parent = nil
 		end
-		arrowShown3d = false
+		Arrow3d.Shown = false
 		return
 	end
 	local top: Vector3 = wanted.target + Vector3.new(0, ARROW3D.PointHeight, 0)
@@ -1989,10 +1976,10 @@ local function placeArrow3d(clock: number, still: boolean)
 		end
 	end
 	local bounce = if still then 0 else ARROW3D.Bounce * (0.5 + 0.5 * math.sin(2 * math.pi * clock / ARROW3D.Period))
-	;(arrowAnchor :: BasePart).CFrame = CFrame.new(top + Vector3.new(0, ARROW3D.Hover + bounce, 0))
-	if not arrowShown3d then
-		arrowShown3d = true
-		;(arrowClone :: Instance).Parent = parent
+	;(Arrow3d.Anchor :: BasePart).CFrame = CFrame.new(top + Vector3.new(0, ARROW3D.Hover + bounce, 0))
+	if not Arrow3d.Shown then
+		Arrow3d.Shown = true
+		;(Arrow3d.Clone :: Instance).Parent = parent
 	end
 end
 
@@ -2140,11 +2127,8 @@ end
 
 -- L-883 (1) : démonstration en cours (refresh) et sa boucle (à chaque image) : l'élément montré, le point visé (parts de
 -- l'écran du geste ; le bout du doigt de Hand, Cursor et HandClick y est par leur AnchorPoint), l'entrée, le début de la boucle.
-local demoName: string? = nil
-local demoX, demoY = 0.5, 0.55
-local demoInput = "Keyboard"
-local demoSince = 0
-local demoKey = ""
+-- Une seule table : le module est à la limite des 200 variables locales de Luau (banc prodmode, 15/12).
+local Demo = { Name = nil :: string?, X = 0.5, Y = 0.55, Input = "Keyboard", Since = 0, Key = "" }
 
 -- La main qui accompagne l'anneau avant l'appui : celle de l'entrée (aucune à la manette).
 local function handFor(input: string): string?
@@ -2173,12 +2157,12 @@ local function animateDemo(clock: number, still: boolean)
 	if gesture == nil then
 		return
 	end
-	local demo = demoName
+	local demo = Demo.Name
 	local holding = demo == "HoldRing" and holdBegan ~= nil
-	local handName = if demo == "Hand" or demo == "Cursor" then demo elseif demo == "HoldRing" then handFor(demoInput) else nil
+	local handName = if demo == "Hand" or demo == "Cursor" then demo elseif demo == "HoldRing" then handFor(Demo.Input) else nil
 	local depth, scale, contact = 0, 1, false
 	if handName and not still and not holding then
-		depth, scale, contact = TutorialV4.Tap(clock - demoSince, demoInput :: any)
+		depth, scale, contact = TutorialV4.Tap(clock - Demo.Since, Demo.Input :: any)
 	end
 	-- Sur la caisse, la main s'efface dès l'appui (V4.HoldHandFade).
 	local fade = 0
@@ -2199,34 +2183,34 @@ local function animateDemo(clock: number, still: boolean)
 		end
 		setVisible(object, visible)
 	end
-	local position = UDim2.new(demoX, 0, demoY, depth)
+	local position = UDim2.new(Demo.X, 0, Demo.Y, depth)
 	if demo == "Steps" and not still then
-		position = UDim2.fromScale(demoX, demoY - 0.015 * math.abs(math.sin(clock * math.pi / 0.6)))
+		position = UDim2.fromScale(Demo.X, Demo.Y - 0.015 * math.abs(math.sin(clock * math.pi / 0.6)))
 	end
 	if demo then
 		local shown = gesture.demos[demo]
 		if shown and demo ~= "Hand" and demo ~= "Cursor" then
-			shown.Position = if demo == "Steps" then position else UDim2.fromScale(demoX, demoY)
+			shown.Position = if demo == "Steps" then position else UDim2.fromScale(Demo.X, Demo.Y)
 		end
 	end
 	for _, name in { handName or "", "HandClick" } do
 		local object = gesture.demos[name]
 		if object and handName then
-			object.Position = UDim2.new(demoX, 0, demoY, depth)
+			object.Position = UDim2.new(Demo.X, 0, Demo.Y, depth)
 			tapScale(object, scale)
 			setImageFade(object, fade)
 		end
 	end
 	-- Anneau : la progression du maintien ; relâché avant la fin, retour à zéro en V4.RingReset s ; vide avant l'appui.
 	local progress = if holding then holdProgress() else nil
-	local released = ringReleasedAt
+	local released = Hold.ReleasedAt
 	if released ~= nil and (still or os.clock() - released >= V4.RingReset) then
-		ringReleasedAt = nil
+		Hold.ReleasedAt = nil
 		released = nil
 	end
-	local shownFill = TutorialV4.RingShown(progress, if released then os.clock() - released else nil, ringFrom)
+	local shownFill = TutorialV4.RingShown(progress, if released then os.clock() - released else nil, Hold.From)
 	if holding then
-		ringFrom = shownFill
+		Hold.From = shownFill
 	end
 	setHoldFill(shownFill)
 end
@@ -2265,10 +2249,10 @@ local function hideAll()
 	hideCorners()
 	hideLock()
 	updatePath(nil, nil)
-	groundWanted, arrowWanted = nil, nil -- L-905 correctif (1)
+	Arrow3d.GroundWanted, Arrow3d.Wanted = nil, nil -- L-905 correctif (1)
 	hide3d()
 	setTutorialMask(false) -- L-905 correctif (4) : le HUD rendu
-	demoName = nil
+	Demo.Name = nil
 	wantedText, wantedSub, textChangedAt = "", nil, nil
 	updateShopSign(false)
 	updateGoalBoard(false, nil, 0, 0, nil, "")
@@ -2516,9 +2500,9 @@ local function refresh()
 			shownPrompt = nil
 		end
 		myPlotCache = nil
-		if corners then
-			corners:Destroy()
-			corners = nil
+		if Corners.Gui then
+			Corners.Gui:Destroy()
+			Corners.Gui = nil
 		end
 	end
 	if level > 0 or clock < revalidateUntil then
@@ -2535,7 +2519,7 @@ local function refresh()
 	lastGuide = result
 
 	-- Ligne d'objectif.
-	groundWanted, arrowWanted = nil, nil -- L-905 correctif (1) : reposés plus bas s'il le faut
+	Arrow3d.GroundWanted, Arrow3d.Wanted = nil, nil -- L-905 correctif (1) : reposés plus bas s'il le faut
 	local hidden = covered() or result.Text == ""
 	local objective = resolveObjective(not hidden)
 	if objective then
@@ -2590,8 +2574,8 @@ local function refresh()
 		-- L-905 correctif (1) : la flèche rouge du monde (FX_Tuto_Arrow3D) remplace celle d'écran sur la cible ; la flèche de bord
 		-- reste quand la cible est hors de l'écran (TUT-002 v6). Les chevrons au sol (FX_Tuto_GroundArrows) remplacent la ligne
 		-- d'écran, même cible hors de l'écran. Modèle absent : comme avant.
-		groundWanted = if want3d and groundAsset and target then { target = target, object = worldObject, source = groundAsset } else nil
-		arrowWanted = if want3d and arrowAsset and target then { target = target, object = worldObject, source = arrowAsset } else nil
+		Arrow3d.GroundWanted = if want3d and groundAsset and target then { target = target, object = worldObject, source = groundAsset } else nil
+		Arrow3d.Wanted = if want3d and arrowAsset and target then { target = target, object = worldObject, source = arrowAsset } else nil
 		if onTarget and arrowAsset ~= nil then
 			ex, ey, angle = nil, nil, nil
 		end
@@ -2643,11 +2627,11 @@ local function refresh()
 			gesture.gui.Enabled = demo ~= nil
 		end
 		local key = `{result.Key}|{demo or ""}`
-		if key ~= demoKey then
-			demoKey = key
-			demoSince = clock
+		if key ~= Demo.Key then
+			Demo.Key = key
+			Demo.Since = clock
 		end
-		demoName, demoInput = demo, input
+		Demo.Name, Demo.Input = demo, input
 		if demo then
 			local x, y = 0.5, 0.55
 			local px: Vector2? = nil
@@ -2665,16 +2649,16 @@ local function refresh()
 			if px and area.X > 0 and area.Y > 0 then
 				x, y = px.X / area.X, px.Y / area.Y
 			end
-			demoX, demoY = TutorialV4.SafePosition(x, y)
+			Demo.X, Demo.Y = TutorialV4.SafePosition(x, y)
 		end
 	else
-		demoName = nil
+		Demo.Name = nil
 	end
 
 	-- Coins dorés sur la cible du monde ; cadenas de l'antivol ; enseigne de sa boutique.
 	if result.Corners and target and not hidden then
 		showCorners(worldObject, target, result.Pulse, result.Perimeter)
-		cornersPerimeter = result.Perimeter
+		Corners.Perimeter = result.Perimeter
 	else
 		hideCorners()
 	end
@@ -2734,14 +2718,14 @@ function TutorialV4Controller.GetState(): { [string]: any }
 		Gesture = if guide then guide.Gesture else nil,
 		Demo = if guide then guide.Demo else nil,
 		Gui = if guide then guide.Gui else nil,
-		Corners = cornersShown,
-		CornersFallback = cornersShown and cornersFallback,
+		Corners = Corners.Shown,
+		CornersFallback = Corners.Shown and Corners.Fallback,
 		Input = lastInput,
 		Edge = edgeShown,
 		TargetArrow = targetArrowShown, -- L-893 : la flèche est au-dessus de la cible à l'écran (sinon au bord)
-		Path = pathShown, -- L-893 (v5.1) : marques de la ligne au sol montrées
-		Ground = groundCount, -- L-905 correctif (1) : chevrons 3D posés au sol
-		Arrow3D = arrowShown3d, -- L-905 correctif (1) : flèche rouge du monde posée
+		Path = Path.Shown, -- L-893 (v5.1) : marques de la ligne au sol montrées
+		Ground = Arrow3d.GroundCount, -- L-905 correctif (1) : chevrons 3D posés au sol
+		Arrow3D = Arrow3d.Shown, -- L-905 correctif (1) : flèche rouge du monde posée
 		Masked = maskPushed, -- L-905 correctif (4) : ADMIN et colonnes du HUD masqués
 		Goal = if guide then guide.Goal else false,
 		Fallback = fallbackShown,
@@ -2751,9 +2735,9 @@ function TutorialV4Controller.GetState(): { [string]: any }
 		NextSpot = spotMark ~= nil and spotMark.Enabled,
 		LockOpen = lockOpenAt ~= nil, -- L-883 : le cadenas s'ouvre (fondu vers LockOpen, puis le vert tient)
 		Quiet = if guide then guide.Quiet else false, -- L-883 (E « près ») : consigne effacée, l'enseigne reste
-		Perimeter = cornersShown and cornersPerimeter, -- L-883 (D1, D2) : coins sur le périmètre de la plaque
+		Perimeter = Corners.Shown and Corners.Perimeter, -- L-883 (D1, D2) : coins sur le périmètre de la plaque
 		LockFull = lock ~= nil and lock.Enabled and lockFull, -- L-883 (C) : cadenas complet (sinon ses secondes seules)
-		DemoShown = demoName, -- L-883 : démonstration montrée (après le repli Steps et la nuit)
+		DemoShown = Demo.Name, -- L-883 : démonstration montrée (après le repli Steps et la nuit)
 		ObjectiveText = wantedText, -- L-883 (5) : consigne demandée (la transition l'amène à l'écran)
 	}
 end
@@ -2779,25 +2763,25 @@ function TutorialV4Controller.Start()
 	ProximityPromptService.PromptButtonHoldBegan:Connect(function(prompt: ProximityPrompt)
 		if holdKind(prompt) then
 			holdBegan = os.clock()
-			holdPrompt = prompt
+			Hold.Prompt = prompt
 		end
 	end)
 	ProximityPromptService.PromptButtonHoldEnded:Connect(function(prompt: ProximityPrompt)
 		local began = holdBegan
 		holdBegan = nil
-		holdPrompt = nil
+		Hold.Prompt = nil
 		if began and holdKind(prompt) and os.clock() - began < prompt.HoldDuration - 0.05 then
 			if promptKind(prompt) == "OpenBox" then
 				releasedAt = os.clock()
 			end
-			ringReleasedAt = os.clock() -- L-883 (1) : l'anneau revient à zéro en V4.RingReset s
+			Hold.ReleasedAt = os.clock() -- L-883 (1) : l'anneau revient à zéro en V4.RingReset s
 			pendingMiss = "HoldReleased" -- aide graduée : maintien relâché trop tôt
 		end
 	end)
 	ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt)
 		if holdKind(prompt) then
 			holdBegan = nil
-			holdPrompt = nil
+			Hold.Prompt = nil
 		end
 	end)
 	-- Aide graduée : appui sur le monde qui ne peut pas réussir (sans les poings, trop loin de la vitre, pose refusée). Clic

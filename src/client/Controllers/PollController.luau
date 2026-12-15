@@ -112,13 +112,26 @@ function PollController.Apply(gui: Instance, data: any)
 	setText(gui, "TimerLabel", timerText(data))
 end
 
+-- a290 (L-270) : signal de clic de Controllers/UI/Motion.Activated, comme les autres écrans ; sans Motion (banc), l'Activated de Roblox.
+local function clicked(button: GuiButton): RBXScriptSignal
+	local ui = script.Parent:FindFirstChild("UI")
+	local module = if ui then ui:FindFirstChild("Motion") else nil
+	if module and module:IsA("ModuleScript") then
+		local ok, motion = pcall(require, module)
+		if ok and type(motion) == "table" and type((motion :: any).Activated) == "function" then
+			return (motion :: any).Activated(button)
+		end
+	end
+	return button.Activated
+end
+
 local function bind(gui: ScreenGui)
 	if bound[gui] then
 		return
 	end
 	bound[gui] = true
 	for index, button in PollController.Choices(gui) do
-		button.Activated:Connect(function()
+		clicked(button):Connect(function()
 			local state = current
 			if state == nil or state.Ended == true or type(state.Id) ~= "string" or (state.Mine or 0) ~= 0 then
 				return
@@ -132,7 +145,7 @@ local function bind(gui: ScreenGui)
 	end
 	local close = Find.path(gui, "CloseButton")
 	if close and close:IsA("GuiButton") then
-		close.Activated:Connect(function()
+		clicked(close):Connect(function()
 			closedId = if current then current.Id else nil
 			gui.Enabled = false
 		end)
