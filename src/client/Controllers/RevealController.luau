@@ -163,6 +163,18 @@ local UnboxCinema: any = (function(): any
 	local ok, result = pcall(require, module :: any)
 	return if ok and type(result) == "table" then result else nil
 end)()
+-- L-912 (Features.UnboxCinemaV22 / UnboxCinemaV22Dev ; ShelfOpen/CinemaV22Scene, ShelfOpen/CinemaV22) : la cinématique v22b de
+-- Clément, copie conforme de sa démo, chez l'ouvreur d'un colis de rayon. Module absent (arbre d'un banc) ou en erreur : nil,
+-- l'ouverture d'aujourd'hui.
+local CinemaV22Scene: any = (function(): any
+	local folder = script.Parent:FindFirstChild("ShelfOpen")
+	local module = if folder then folder:FindFirstChild("CinemaV22Scene") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 -- L-706 : « animations réduites » (Reveal/Card.Reduced : Settings.VfxReduced ou ReducedMotionEnabled de Roblox).
 local function reducedMotion(): boolean
 	if Card and type(Card.Reduced) == "function" then
@@ -319,6 +331,8 @@ type Scene = {
 	tidy: boolean,
 	oddsHidden: BillboardGui?,
 	chest: any, -- L-894 : état de Reveal/Chest (nil : l'ouverture d'aujourd'hui)
+	v22: any, -- L-912 : film de ShelfOpen/CinemaV22Scene (nil : l'ouverture d'aujourd'hui)
+	pickLucks: { [number]: number }?, -- L-912 : scène de crochetage, vraie luck après 0, 1, 2… réussites (RevealPick)
 }
 
 -- L-604 : passage de la scène de crochetage à la cinématique (handOverPick) : place du perso et luck montrée à ce moment
@@ -330,6 +344,7 @@ type Handed = {
 	cameraType: Enum.CameraType?,
 	cameraSubject: Instance?,
 	playerLook: Vector3?,
+	lucks: { [number]: number }?, -- L-912 : vraie luck après 0, 1, 2… réussites du crochetage (Scene.pickLucks)
 }
 
 local RevealController = {}
@@ -1245,8 +1260,8 @@ local function fitCrate(scene: Scene, camera: Camera, frame: CFrame): CFrame
 end
 
 local function updateCamera(scene: Scene, dt: number)
-	if not scene.cameraTaken then
-		return
+	if not scene.cameraTaken or scene.v22 then
+		return -- L-912 : le film v22b mène lui-même la caméra
 	end
 	local camera = Workspace.CurrentCamera
 	if camera == nil then
@@ -1942,6 +1957,9 @@ end
 
 local function stepStage(scene: Scene, dt: number)
 	scene.stageT += dt
+	if scene.v22 then
+		return -- L-912 : le film v22b avance dans son propre fil (sa fin : step)
+	end
 	if scene.chest and Chest then
 		if scene.stage == "Chest" then
 			local okStep, event = pcall(Chest.Step, scene.chest, dt)
@@ -2171,6 +2189,9 @@ local function finish(scene: Scene, reason: string)
 	if scene.chest and Chest then
 		pcall(Chest.Destroy, scene.chest) -- L-894
 	end
+	if scene.v22 and CinemaV22Scene then
+		pcall(CinemaV22Scene.Stop, scene.v22) -- L-912 : le film se retire à l'image suivante
+	end
 	if scene.grow then
 		pcall(RevealGrow.Destroy, scene.grow) -- L-706
 		scene.grow = nil
@@ -2205,6 +2226,16 @@ local function finish(scene: Scene, reason: string)
 	if IS_STUDIO then
 		print(`[Reveal] fin de {scene.id} ({reason})`)
 	end
+end
+
+-- L-912 : fin du film v22b (ou plafond du client) : RevealDone, caméra et HUD rendus, scène finie (rien ne reste posé).
+local function v22Land(scene: Scene)
+	if not scene.doneSent and net then
+		scene.doneSent = true
+		doneSent += 1
+		net.Client.RevealDone:Fire(scene.id)
+	end
+	finish(scene, "film v22b fini")
 end
 
 -- L-768 : avant Land, l'interrupteur est relu toutes les Cinema.HotCheck s (coupé à chaud : tout est retiré, la caméra
@@ -2252,6 +2283,10 @@ local function step(dt: number)
 			-- L-604 : scène de crochetage restée sans suite du serveur (ni RevealStarted, ni RevealEnded) : elle s'arrête là,
 			-- sans révélation (elle n'a aucun objet).
 			finish(scene, "crochetage sans suite")
+			continue
+		end
+		if scene.v22 and (scene.v22.fini or scene.t >= scene.maxT) then
+			v22Land(scene) -- L-912 : film v22b fini, ou plafond du client
 			continue
 		end
 		if scene.stage ~= "Hold" and scene.t >= scene.maxT then
@@ -2307,6 +2342,7 @@ local function handOverPick(id: string): Handed?
 		cameraType = scene.cameraType,
 		cameraSubject = scene.cameraSubject,
 		playerLook = scene.playerLook,
+		lucks = scene.pickLucks, -- L-912
 	}
 	if scene.unbox then
 		local ok, state = pcall(Unbox.GetState, scene.unbox)
@@ -2488,6 +2524,79 @@ local function beginChest(scene: Scene, slotFrame: CFrame, aisleDir: Vector3)
 	scene.maxT = finishAt + UnboxConfig.New.ClientMargin
 end
 
+-- L-912 (Features.UnboxCinemaV22, lu ici à chaque ouverture) : chez l'ouvreur d'un colis de rayon, la cinématique v22b de
+-- Clément (ShelfOpen/CinemaV22, copie conforme de sa démo) à la place de tout le reste, après la scène de crochetage s'il y en
+-- a eu une (ses réussites sont rejouées sous la LUCK). Le colis est posé au sol de l'allée (Unbox.Place, comme Reveal/Chest),
+-- le perso et le colis du rayon sont cachés en local, la caméra et le HUD pris jusqu'à la fin du film. Impossible (résultat
+-- hors des trois films, assets absents…) : nil, l'ouverture d'aujourd'hui.
+local function beginV22(scene: Scene, slotFrame: CFrame, aisleDir: Vector3)
+	local payload = scene.payload
+	local store = scene.store
+	if CinemaV22Scene == nil or Unbox == nil or UnboxPlan == nil or not scene.opener or scene.pick or payload.Plan == nil or store == nil then
+		return
+	end
+	local okOn, on = pcall(CinemaV22Scene.Enabled)
+	if not okOn or on ~= true then
+		return
+	end
+	local plan = UnboxPlan.parse(payload.Plan)
+	if plan == nil then
+		return
+	end
+	local shelfBox = taggedIn(SHELF_BOX_TAG, store, scene.slot, payload.SlotName)
+	local okPlace, point, aisle = pcall(Unbox.Place, {
+		SlotFrame = slotFrame,
+		AisleHint = aisleDir,
+		Store = store,
+		ShelfBox = shelfBox,
+		Folder = fxFolder(),
+	})
+	if not okPlace or typeof(point) ~= "Vector3" or typeof(aisle) ~= "Vector3" then
+		return
+	end
+	local handed = scene.handed
+	local okOptions, options, why = pcall(CinemaV22Scene.Options, {
+		ItemId = payload.ItemId,
+		Weight = payload.Weight,
+		Effect = payload.Mutation,
+		Plan = plan,
+		Lucks = if handed then handed.lucks else nil,
+		Scale = scaleOf(payload),
+		Base = CFrame.lookAt(point, point + aisle),
+	})
+	if not okOptions or options == nil then
+		sayOnce(`v22:{tostring(why or options)}`, `cinématique v22b impossible ({tostring(why or options)}) : l'ouverture d'aujourd'hui`)
+		return
+	end
+	scene.stage = "V22"
+	scene.maxT = CinemaV22Scene.MaxSeconds
+	takeCamera(scene)
+	if handed and handed.camera then
+		scene.cameraType = handed.cameraType
+		scene.cameraSubject = handed.cameraSubject
+		scene.playerLook = handed.playerLook
+	end
+	scene.masked = true
+	HudMask.Push(Reveal.MaskKey, { KeepScreens = table.clone(Reveal.KeepScreens) })
+	local character = localPlayer.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	if humanoid then
+		table.insert(scene.connections, humanoid.Died:Connect(function()
+			finish(scene, "mort")
+		end))
+	end
+	table.insert(scene.connections, localPlayer.CharacterRemoving:Connect(function()
+		finish(scene, "personnage retiré")
+	end))
+	if shelfBox then
+		hideLocal(scene, shelfBox)
+	end
+	if character then
+		hideLocal(scene, character) -- cinématique sans le joueur (Clément, 15/12)
+	end
+	scene.v22 = CinemaV22Scene.Start(options)
+end
+
 local function begin(payload: Payload)
 	-- L-604 (LockpickOnOpen) : la scène de crochetage de cette ouverture (même RevealId) laisse la place à sa cinématique.
 	local handed: Handed? = if payload.Pick then nil else handOverPick(payload.RevealId)
@@ -2596,6 +2705,8 @@ local function begin(payload: Payload)
 		tidy = false,
 		oddsHidden = nil,
 		chest = nil,
+		v22 = nil,
+		pickLucks = if payload.Pick then { [0] = payload.PickLuck or 1 } else nil,
 	}
 	-- L-568 : interrupteur lu une fois par scène ; Index lu avant que l'objet n'y entre (au retour en zone safe).
 	scene.v2 = cardV2()
@@ -2610,6 +2721,10 @@ local function begin(payload: Payload)
 	table.insert(order, scene.id)
 	started += 1
 	musicDuck(scene, true) -- Cantin 08/12 (passe son) : la musique baisse pendant l'ouverture
+	beginV22(scene, slotFrame or CFrame.new(at), aisleDir) -- L-912 : avant tout le reste ; nil : l'ouverture d'aujourd'hui
+	if scene.v22 then
+		return
+	end
 	beginChest(scene, slotFrame or CFrame.new(at), aisleDir) -- L-894 : avant tout le reste ; nil : l'ouverture d'aujourd'hui
 	-- L-706 : la révélation « façon œuf », avec la nouvelle ouverture seulement ; posée avant elle (BB_UnboxOdds apparaît
 	-- dans Unbox.Begin), retirée s'il n'y a pas de nouvelle ouverture.
@@ -2802,6 +2917,9 @@ function RevealController.Pick(opener: any, shopId: any, slotName: any, revealId
 	local payload, value, count = Logic.parsePick(opener, shopId, slotName, revealId, plan, luck, hits, scaleZone)
 	local scene = if type(revealId) == "string" then scenes[revealId] else nil
 	if scene then
+		if scene.pick and scene.pickLucks then
+			scene.pickLucks[count] = value -- L-912 : la cinématique v22b rejoue chaque réussite à sa vraie luck
+		end
 		if scene.pick and scene.unbox then
 			Unbox.SetPickLuck(scene.unbox, value, count)
 		end
