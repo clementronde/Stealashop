@@ -29,6 +29,66 @@ elseif SCENARIO == "renomme" then
 elseif SCENARIO == "apercus" then
 	gui = buildIndexF2RPreviewGui(playerGui, "UI_Index_F2R")
 end
+if SCENARIO == "contrat" then
+	-- Contrôle de Clément rejoué hors Studio (comme renommer_ecrans_f2r.luau et ContractChecker.checkScreen : chaque segment
+	-- cherché parmi les descendants, doublons, classe, Template caché, noms réservés) sur f2r_ui_index_code_pret.luau
+	-- sous le nom UI_Index.
+	local UI = sharedModule("Contract/UI")
+	local Find = sharedModule("Contract/Find")
+	local screen = buildIndexF2RGui(nil, "UI_Index")
+	local defs = {}
+	for _, def in UI.Screens do
+		if def.Name == "UI_Index" then
+			table.insert(defs, def)
+		end
+	end
+	section("contrat UI_Index sur l'écran v18c renommé")
+	check(#defs == 1, `une seule définition UI_Index ({#defs})`)
+	local reds, found, optionalAbsent = {}, 0, {}
+	local reserved = {}
+	for _, name in UI.ReservedNames do
+		reserved[name] = true
+	end
+	for _, element in (defs[1] or { Elements = {} }).Elements do
+		local current = screen
+		local ok = true
+		for segment in string.gmatch(element.Path, "[^%.]+") do
+			local matches = Find.all(current, segment)
+			if #matches == 0 then
+				if element.Optional then
+					table.insert(optionalAbsent, element.Path)
+				else
+					table.insert(reds, `{element.Path} absent`)
+				end
+				ok = false
+				break
+			end
+			if #matches > 1 then
+				table.insert(reds, `{element.Path} : {#matches} « {segment} »`)
+			end
+			current = matches[1]
+		end
+		if ok then
+			found += 1
+			if element.Class and not current:IsA(element.Class) then
+				table.insert(reds, `{element.Path} : {current.ClassName} au lieu de {element.Class}`)
+			end
+			if element.Template and current:IsA("GuiObject") and current.Visible then
+				table.insert(reds, `{element.Path} visible (Template)`)
+			end
+			check(Find.path(screen, element.Path) == current, `{element.Path} : Find.path du code trouve le même élément`)
+		end
+	end
+	for _, descendant in screen:GetDescendants() do
+		if reserved[descendant.Name] then
+			table.insert(reds, `{descendant.Name} : nom réservé`)
+		end
+	end
+	check(#reds == 0, `0 rouge ({table.concat(reds, " ; ")})`)
+	check(found == 40 and #optionalAbsent == 0, `{found} éléments trouvés, facultatifs absents : {table.concat(optionalAbsent, ", ")}`)
+	summary(`scénario {SCENARIO}`)
+	return
+end
 local renamed = nil
 if SCENARIO == "coupe" then
 	renamed = buildIndexF2RGui(playerGui, "UI_Index") -- l'écran renommé, interrupteur coupé : éteint comme l'ancien UI_Index

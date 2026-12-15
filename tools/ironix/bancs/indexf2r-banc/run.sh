@@ -10,6 +10,7 @@
 #            descend), MUTATIONS, CLAIM ALL (N), ClaimIndexReward envoyé, ScrollThumb, fermeture
 #   renomme  allumé, le même écran renommé UI_Index : lu de même
 #   apercus  allumé, l'écran avec les aperçus de la maquette : Preview_* retirés, rien d'aperçu cloné
+#   contrat  le contrôle de contrat de Clément (Contract/UI, Find) rejoué sur f2r_ui_index_code_pret.luau nommé UI_Index : 0 rouge
 #   coupe    IndexF2R et IndexF2RDev coupés : UI_Index_v3 comme avant, l'écran validé pas touché, UI_Index éteint
 #   ancien   allumé, seul UI_Index_v3 livré : comme avant
 # Arbre sans l'interrupteur (base) : il est ajouté à la copie, le banc rougit sur ce qui n'est pas branché.
@@ -37,7 +38,7 @@ APERCUS="$ROOT/tools/clement/f2r_ui_index_pret.luau"
 for f in "$PRET" "$APERCUS"; do
 	[ -f "$f" ] || { echo "$LABEL : $f introuvable : 0 vérification(s), 1 échec(s)"; exit 1; }
 done
-SCENARIOS="${*:-f2r renomme apercus coupe ancien}"
+SCENARIOS="${*:-f2r renomme apercus contrat coupe ancien}"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 SRC="$TMP/src"
