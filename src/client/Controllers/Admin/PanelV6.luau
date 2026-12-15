@@ -80,7 +80,7 @@ end
 -- Section `name` de Clément, sinon un repli gris dans Root.Body : titre, puis ce que `build(section, place)` ajoute.
 local function section(ctx: any, name: string, title: string, order: number, build: (Instance, (GuiObject) -> ()) -> ()): Instance?
 	local found = Find.path(ctx.gui, name)
-	if found then
+	if found or ctx.f2r == true then -- L-910 : écran F2R, rien n'y est construit
 		return found
 	end
 	local body = Find.path(ctx.gui, "Body")
@@ -203,7 +203,8 @@ local function onTab(ctx: any, page: string, handler: () -> ())
 		return
 	end
 	for _, child in tabs:GetChildren() do
-		if child:IsA("GuiButton") and child:GetAttribute("Page") == page then
+		-- L-910 : sur l'écran F2R, un onglet Frame aussi (ctx.activated l'écoute par InputBegan).
+		if (child:IsA("GuiButton") or (ctx.f2r == true and child:IsA("GuiObject"))) and child:GetAttribute("Page") == page then
 			ctx.connect(ctx.activated(child):Connect(handler))
 		end
 	end
@@ -664,6 +665,9 @@ function PanelV6.BindPresets(ctx: any, abuseSection: Instance, boosts: any)
 		return
 	end
 	local row = Find.path(abuseSection, "PresetRow")
+	if row == nil and ctx.f2r == true then
+		return -- L-910 : écran F2R, rien n'y est construit
+	end
 	if row == nil then
 		local frame = Instance.new("Frame")
 		frame.Name = "PresetRow"

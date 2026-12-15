@@ -145,7 +145,7 @@ function PanelV5.Scope(ctx: any, section: Instance, key: string): () -> boolean
 		end
 		thisButton = thisButton or make("ScopeThisButton", "THIS SERVER", 0)
 		allButton = allButton or make("ScopeAllButton", "ALL SERVERS", 0.51)
-	elseif thisButton == nil or allButton == nil then
+	elseif (thisButton == nil or allButton == nil) and ctx.f2r ~= true then -- L-910 : écran F2R, rien n'y est construit
 		local row = Instance.new("Frame")
 		row.Name = "ScopeRow"
 		row.BackgroundTransparency = 1
@@ -164,11 +164,13 @@ function PanelV5.Scope(ctx: any, section: Instance, key: string): () -> boolean
 		row.Parent = section
 	end
 	local function paint()
-		mark(thisButton :: Instance, scopes[key] == true)
-		mark(allButton :: Instance, scopes[key] ~= true)
+		if thisButton ~= nil and allButton ~= nil then
+			mark(thisButton :: Instance, scopes[key] == true)
+			mark(allButton :: Instance, scopes[key] ~= true)
+		end
 	end
-	local function hook(button: Instance, here: boolean)
-		if button:IsA("GuiButton") then
+	local function hook(button: Instance?, here: boolean)
+		if button ~= nil and button:IsA("GuiButton") then
 			ctx.connect(ctx.activated(button):Connect(function()
 				scopes[key] = here
 				paint()
@@ -176,8 +178,8 @@ function PanelV5.Scope(ctx: any, section: Instance, key: string): () -> boolean
 			end))
 		end
 	end
-	hook(thisButton :: Instance, true)
-	hook(allButton :: Instance, false)
+	hook(thisButton, true)
+	hook(allButton, false)
 	paint()
 	return function(): boolean
 		return scopes[key] == true
@@ -190,6 +192,9 @@ end
 
 -- Ajoute RowFactorBox et RowMinutesBox en gris au Template s'il ne les a pas (avant que la liste soit remplie).
 function PanelV5.PrepareRows(ctx: any, template: Instance)
+	if ctx.f2r == true then
+		return -- L-910 : écran F2R, rien n'y est construit
+	end
 	for _, info in { { name = "RowFactorBox", hint = "x?", x = 0.5 }, { name = "RowMinutesBox", hint = "min", x = 0.75 } } do
 		if template:FindFirstChild(info.name, true) == nil then
 			local box = ctx.copyOr(ctx.gui, "CashBox", "TextBox", "TextBox", info.name)
@@ -206,7 +211,7 @@ function PanelV5.PrepareRows(ctx: any, template: Instance)
 end
 
 -- Les anciens réglages communs (FactorList, FactorBox, MinutesBox) ne servent plus : cachés.
-function PanelV5.BindAbuse(_ctx: any, section: Instance)
+function PanelV5.BindAbuse(ctx: any, section: Instance)
 	for _, name in { "FactorTitle", "FactorBox", "MinutesBox", "ThemeTitle" } do
 		local found = Find.path(section, name)
 		if found and found:IsA("GuiObject") then
@@ -214,6 +219,9 @@ function PanelV5.BindAbuse(_ctx: any, section: Instance)
 		end
 	end
 	for _, path in { "FactorList.Template", "ThemeList.Template" } do
+		if ctx.f2r == true and path == "ThemeList.Template" then
+			continue -- L-910 : les thèmes de la maquette F2R sont dans la section ABUSE (BindThemes)
+		end
 		local found = Find.path(section, path)
 		local holder = if found then found.Parent else nil
 		if holder and holder:IsA("GuiObject") then
@@ -367,6 +375,15 @@ function PanelV5.BindThemes(ctx: any)
 	end
 	local gui: ScreenGui = ctx.gui
 	local section = Find.path(gui, THEMES_SECTION)
+	local key = THEMES_SECTION
+	if section == nil and ctx.f2r == true then
+		-- L-910 : maquette F2R, les thèmes sont dans la section ABUSE, avec sa portée ; rien n'est construit.
+		section = Find.path(gui, "AdminAbuseSection")
+		key = "AdminAbuseSection"
+		if section == nil or Find.path(section, "ThemeList.Template") == nil then
+			return
+		end
+	end
 	if section == nil then
 		local ok, built = pcall(buildThemes, ctx)
 		section = if ok then built else nil
@@ -379,12 +396,13 @@ function PanelV5.BindThemes(ctx: any)
 	end
 	local root = section :: Instance
 	pcall(ctx.buildTab, gui, THEMES_SECTION, "ThemesTab", "THEMES")
-	local here = PanelV5.Scope(ctx, root, THEMES_SECTION)
+	local here = PanelV5.Scope(ctx, root, key)
 	local template = Find.path(root, "ThemeList.Template")
 	if template == nil then
 		ctx.reportOnce("themes-list", `[Admin] {THEMES_SECTION}.ThemeList.Template introuvable : thèmes pas branchés`)
 	else
 		local entries: { { Id: string, Label: string } } = {}
+		local f2rTexts: { [string]: { name: string, parts: string } } = {} -- L-910 : EntryName et ThemeLabel de la maquette F2R
 		for _, def in AdminAbuse.Themes do
 			local parts: { string } = {}
 			for _, entry in def.Boosts do
@@ -394,10 +412,46 @@ function PanelV5.BindThemes(ctx: any)
 				end
 			end
 			table.insert(entries, { Id = def.Id, Label = `{def.DisplayName} ({table.concat(parts, " + ")}) · {AdminAbuse.MinutesText(def.DefaultMinutes)}` })
+			f2rTexts[def.Id] = { name = def.DisplayName, parts = table.concat(parts, " + ") }
 		end
-		fillRows(ctx, template, entries, "LaunchButton", function(id: string)
+		local rows: { GuiObject } = {}
+		rows = fillRows(ctx, template, entries, "LaunchButton", function(id: string)
+			-- L-910 : maquette F2R, durée tapée dans la ligne du thème (RowMinutesBox ; vide : celle du thème).
+			local typed = ""
+			if ctx.f2r == true then
+				for _, row in rows do
+					local box = Find.path(row, "RowMinutesBox")
+					if row:GetAttribute("EntryId") == id and box and box:IsA("TextBox") then
+						typed = trimmed(box)
+					end
+				end
+			end
+			if typed ~= "" then
+				local minutes = AdminAbuse.ParseMinutes(typed)
+				if minutes == nil or minutes < AdminAbuse.MinMinutes or minutes > AdminAbuse.MaxMinutes then
+					ctx.setStatus(string.format(AdminAbuse.Messages.BadMinutes, AdminAbuse.MinutesText(AdminAbuse.MinMinutes), AdminAbuse.MinutesText(AdminAbuse.MaxMinutes)))
+					return
+				end
+				ctx.send(if here() then "AdminAbuseHere" else "AdminAbuse", nil, AdminAbuse.ThemePrefix .. id, typed)
+				return
+			end
 			ctx.send(if here() then "AdminAbuseHere" else "AdminAbuse", nil, AdminAbuse.ThemePrefix .. id)
 		end)
+		if ctx.f2r == true then
+			-- L-910 : nom du thème dans EntryName, ses boosts dans ThemeLabel (maquette F2R).
+			for _, row in rows do
+				local id = row:GetAttribute("EntryId")
+				local texts = if type(id) == "string" then f2rTexts[id] else nil
+				local name = Find.path(row, "EntryName")
+				local label = Find.path(row, "ThemeLabel")
+				if texts and name and name:IsA("TextLabel") then
+					name.Text = texts.name
+				end
+				if texts and label and label:IsA("TextLabel") then
+					label.Text = texts.parts
+				end
+			end
+		end
 	end
 	local function show()
 		ctx.showPage(gui, THEMES_SECTION, localPlayer:GetAttribute(AdminAbuse.ThemesOnAttribute) == true)
@@ -450,7 +504,7 @@ function PanelV5.BindBase(ctx: any)
 		local holder = line :: Instance
 		local function button(name: string, text: string): Instance?
 			local found = Find.path(holder, name)
-			if found then
+			if found or ctx.f2r == true then -- L-910 : écran F2R, rien n'y est construit
 				return found
 			end
 			local made = ctx.copyOr(gui, `Set{row}Button`, "GuiButton", "TextButton", name)
@@ -561,6 +615,11 @@ function PanelV5.EventsScope(ctx: any): (() -> boolean)?
 		return nil
 	end
 	local section = Find.path(ctx.gui, "EventsSection")
+	if section == nil and ctx.f2r == true then
+		-- L-910 : maquette F2R, les événements sont dans la section ABUSE : sa portée vaut pour eux.
+		local abuse = Find.path(ctx.gui, "AdminAbuseSection")
+		return if abuse then PanelV5.Scope(ctx, abuse, "AdminAbuseSection") else nil
+	end
 	if section == nil then
 		return nil
 	end

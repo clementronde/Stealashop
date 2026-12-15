@@ -162,6 +162,24 @@ local PanelV7: any = (function(): any
 	return if ok and type(value) == "table" and type(value.Bind) == "function" then value else nil
 end)()
 
+-- L-910 point 8 : écran F2R validé de Clément (module Admin/PanelF2R), protégé (absent : l'ancien écran seul).
+local PanelF2R: any = (function(): any
+	local ok, value = pcall(function(): any
+		local folder = script.Parent:FindFirstChild("Admin")
+		local module = if folder then folder:FindFirstChild("PanelF2R") else nil
+		return if module then (require :: any)(module) else nil
+	end)
+	return if ok and type(value) == "table" and type(value.Is) == "function" then value else nil
+end)()
+
+local function f2rOn(): boolean
+	if PanelF2R == nil then
+		return false
+	end
+	local ok, on = pcall(PanelF2R.On)
+	return ok and on == true
+end
+
 -- L-901 point 1 : pages remplacées par l'onglet unique (AdminAbuseSection, EventsSection, ThemesSection) sur l'écran en cours ;
 -- vide sans lui : rien ne change.
 local mergedAway: { [string]: boolean } = {}
@@ -225,6 +243,9 @@ type Screen = {
 	ruleHidden: { [GuiObject]: boolean },
 	targetBoosts: any?, -- L-797 : contexte de la section TargetBoostSection (Admin/TargetBoosts)
 	v5: any?, -- L-856 : contexte du panneau v5 (Admin/PanelV5) ; nil coupé
+	f2r: boolean, -- L-910 point 8 : écran F2R de Clément (Admin/PanelF2R) : rien n'y est construit
+	showTab: ((string) -> ())?, -- L-910 : page d'un onglet (bindTabs)
+	mutationButton: GuiObject?, -- L-910 : MutationButton de la maquette (à la place de MutationList)
 }
 
 -- Bandeau de contexte (ContextBar de Clément, sinon le repli gris construit ici).
@@ -234,6 +255,7 @@ type Bar = {
 	scope: TextLabel?,
 	target: TextLabel?,
 	avatar: ImageLabel?,
+	short: boolean?, -- L-910 : EnvChip de la maquette F2R : l'environnement seul (« DEV »)
 }
 
 local SCREEN = "UI_Admin"
@@ -290,6 +312,36 @@ end
 
 local function isAdmin(): boolean
 	return localPlayer:GetAttribute(ADMIN_ATTRIBUTE) == true
+end
+
+-- L-910 point 8 : écran F2R branché, rien n'y est construit (repli gris, onglet copié).
+local function noFallback(): boolean
+	return screen ~= nil and (screen :: Screen).f2r
+end
+
+-- L-910 : un onglet de Root.Tabs (bouton ; Frame aussi sur l'écran F2R, où cinq onglets en sont).
+local function isTab(child: Instance): boolean
+	return child:IsA("GuiButton") or (noFallback() and child:IsA("GuiObject"))
+end
+
+-- L-910 : appui sur un bouton (Motion), ou sur un Frame de l'écran F2R (InputBegan, souris ou doigt).
+local frameClicks: { [Instance]: BindableEvent } = setmetatable({}, { __mode = "k" }) :: any
+local function pressed(object: GuiObject): RBXScriptSignal
+	if object:IsA("GuiButton") then
+		return Motion.Activated(object :: GuiButton)
+	end
+	local known: BindableEvent? = frameClicks[object]
+	if known then
+		return known.Event
+	end
+	local made = Instance.new("BindableEvent")
+	frameClicks[object] = made
+	object.InputBegan:Connect(function(input: InputObject)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			made:Fire()
+		end
+	end)
+	return made.Event
 end
 
 -- « 1.5M » → 1 500 000 ; nil si illisible.
@@ -389,9 +441,16 @@ local function contextBar(gui: ScreenGui): Bar
 	local existing = Find.path(gui, "ContextBar")
 	if existing and existing:IsA("GuiObject") then
 		local avatar = Find.path(existing, "TargetAvatar")
+		local env = labelIn(existing, "EnvLabel")
+		local short = false
+		if env == nil and noFallback() then
+			env = labelIn(existing, "EnvChip") -- L-910 : maquette F2R
+			short = env ~= nil
+		end
 		return {
 			frame = existing :: GuiObject,
-			env = labelIn(existing, "EnvLabel"),
+			short = short,
+			env = env,
 			scope = labelIn(existing, "ScopeLabel"),
 			target = labelIn(existing, "TargetNameLabel"),
 			avatar = if avatar and avatar:IsA("ImageLabel") then avatar :: ImageLabel else nil,
@@ -458,7 +517,7 @@ local function updateBar(current: Screen)
 	local shown = bar :: Bar
 	shown.frame.Visible = true
 	if shown.env then
-		shown.env.Text = `Game: {env}`
+		shown.env.Text = if shown.short then env else `Game: {env}`
 	end
 	local count = #Players:GetPlayers()
 	if shown.scope then
@@ -595,7 +654,7 @@ local function listOf(gui: Instance, path: string): List?
 	return { template = template, copies = {} }
 end
 
-local function setSelected(button: GuiButton, on: boolean)
+local function setSelected(button: GuiObject, on: boolean)
 	local selected = button:FindFirstChild("Selected", true)
 	if selected and selected:IsA("GuiObject") then
 		(selected :: GuiObject).Visible = on
@@ -616,6 +675,9 @@ local function fill(current: Screen, list: List?, entries: { Entry }, isChosen: 
 		copy.Name = `Entry_{index}`
 		copy.LayoutOrder = index
 		local label = copy:FindFirstChild("EntryName", true)
+		if label == nil and current.f2r then
+			label = copy:FindFirstChild("ItemName", true) -- L-910 : ChoiceList de la maquette F2R
+		end
 		if label and (label:IsA("TextLabel") or label:IsA("TextButton")) then
 			(label :: any).Text = entry.Label
 		end
@@ -693,6 +755,9 @@ refreshChoices = function(current: Screen)
 	if mutationFrame and mutationFrame:IsA("GuiObject") then
 		mutationFrame.Visible = isItem
 	end
+	if current.mutationButton then
+		(current.mutationButton :: GuiObject).Visible = isItem -- L-910 : comme MutationList
+	end
 	local query = string.lower(if current.search then current.search.Text else "")
 	local entries: { Entry } = {}
 	for _, entry in AdminLists.Entries(kind.list) do
@@ -744,7 +809,7 @@ end
 -- WeightBox, ForceButton, ClearButton (contrat : Contract/UI, éléments facultatifs). nil sans GiveSection où le poser.
 local function forceSection(gui: ScreenGui): Instance?
 	local existing = Find.path(gui, "ForceSection")
-	if existing then
+	if existing or noFallback() then
 		return existing
 	end
 	local give = Find.path(gui, "GiveSection")
@@ -823,7 +888,7 @@ local function rollSection(gui: ScreenGui): Instance?
 		return nil
 	end
 	local existing = Find.path(gui, "RollSection")
-	if existing then
+	if existing or noFallback() then
 		return existing
 	end
 	local after = Find.path(gui, "ForceSection") or Find.path(gui, "GiveSection")
@@ -1024,7 +1089,7 @@ end
 -- dernier.
 local function buildTab(gui: ScreenGui, page: string, name: string, text: string)
 	local tabs = Find.path(gui, "Tabs")
-	if tabs == nil then
+	if tabs == nil or noFallback() then
 		return
 	end
 	local first: GuiButton? = nil
@@ -1063,7 +1128,7 @@ local function showPage(gui: ScreenGui, page: string, on: boolean)
 	local tab: Instance? = nil
 	if tabs then
 		for _, child in tabs:GetChildren() do
-			if child:IsA("GuiButton") and child:GetAttribute("Page") == page then
+			if isTab(child) and child:GetAttribute("Page") == page then
 				tab = child
 			end
 		end
@@ -1104,7 +1169,7 @@ local function bindAbuse(current: Screen, gui: ScreenGui)
 		return
 	end
 	local section = Find.path(gui, ABUSE_SECTION)
-	if section == nil then
+	if section == nil and not noFallback() then
 		local ok, built = pcall(buildAbuseSection, gui)
 		section = if ok then built else nil
 		if not ok then
@@ -1170,7 +1235,9 @@ local function bindAbuse(current: Screen, gui: ScreenGui)
 			end
 		end
 	end
-	onActivated(current, `{ABUSE_SECTION}.LaunchAllButton`, function()
+	-- L-910 : LAUNCH EVENT de la maquette F2R (LaunchEventButton) quand LaunchAllButton n'y est pas.
+	local launchName = if current.f2r and Find.path(root, "LaunchAllButton") == nil then "LaunchEventButton" else "LaunchAllButton"
+	onActivated(current, `{ABUSE_SECTION}.{launchName}`, function()
 		if v5 ~= nil and v5On() then -- L-856 : une commande par ligne remplie, portée choisie
 			PanelV5.Launch(v5, boosts, abuseHere == nil or (abuseHere :: any)() == true)
 			return
@@ -1269,7 +1336,7 @@ local function bindAbuse(current: Screen, gui: ScreenGui)
 	end
 	showThemes()
 	-- 12/12 : boosts en cours, un STOP chacun (RunningList de Clément, sinon le repli).
-	if Find.path(root, "RunningList.Template") == nil then
+	if Find.path(root, "RunningList.Template") == nil and not current.f2r then
 		local ok, err = pcall(buildRunningList, gui, root)
 		if not ok then
 			reportOnce("abuse-running", `[Admin] repli de {ABUSE_SECTION}.RunningList raté : {err}`)
@@ -1426,7 +1493,7 @@ local function bindAnnounce(current: Screen, gui: ScreenGui)
 		return
 	end
 	local section = Find.path(gui, ANNOUNCE_SECTION)
-	if section == nil then
+	if section == nil and not noFallback() then
 		local ok, built = pcall(buildAnnounceSection, gui)
 		section = if ok then built else nil
 		if not ok then
@@ -1491,21 +1558,24 @@ local function bindTabs(current: Screen, gui: ScreenGui)
 		return
 	end
 	local v5 = current.v5 ~= nil -- L-856
-	local buttons: { GuiButton } = {}
+	local buttons: { GuiObject } = {}
 	for _, child in tabs:GetChildren() do
-		if child:IsA("GuiButton") and type(child:GetAttribute("Page")) == "string" then
+		if isTab(child) and type(child:GetAttribute("Page")) == "string" then
 			if v5 and child:GetAttribute("Page") == "BaseSection" then
-				child.Visible = false -- L-856 : BaseSection est dans la page de StatsSection
+				(child :: GuiObject).Visible = false -- L-856 : BaseSection est dans la page de StatsSection
 				continue
 			end
 			if mergedAway[child:GetAttribute("Page") :: string] then
-				child.Visible = false -- L-901 point 1 : remplacé par l'onglet unique
+				(child :: GuiObject).Visible = false -- L-901 point 1 : remplacé par l'onglet unique
 				continue
 			end
-			table.insert(buttons, child)
+			table.insert(buttons, child :: GuiObject)
 		end
 	end
-	table.sort(buttons, function(a: GuiButton, b: GuiButton): boolean
+	table.sort(buttons, function(a: GuiObject, b: GuiObject): boolean
+		if current.f2r and a.LayoutOrder == b.LayoutOrder then
+			return a.Position.Y.Scale < b.Position.Y.Scale -- L-910 : onglets F2R posés sans liste, de haut en bas
+		end
 		return a.LayoutOrder < b.LayoutOrder
 	end)
 	local function show(page: string)
@@ -1537,10 +1607,11 @@ local function bindTabs(current: Screen, gui: ScreenGui)
 		end
 	end
 	for _, button in buttons do
-		table.insert(current.connections, Motion.Activated(button):Connect(function()
+		table.insert(current.connections, pressed(button):Connect(function()
 			show(button:GetAttribute("Page") :: string)
 		end))
 	end
+	current.showTab = show
 	if #buttons > 0 then
 		show(buttons[1]:GetAttribute("Page") :: string)
 	end
@@ -1557,6 +1628,11 @@ local function bind(gui: ScreenGui)
 	resetArmedAt = nil
 	gui.Enabled = false -- fermé jusqu'au bouton du HUD
 	Motion.SetCloser(gui, close)
+	-- L-910 point 8 : écran F2R de Clément (interrupteur allumé) : pages des onglets posées, rien n'y sera construit.
+	local isF2r = PanelF2R ~= nil and f2rOn() and PanelF2R.Is(gui) == true
+	if isF2r then
+		PanelF2R.Prepare(gui)
+	end
 
 	local status = Find.path(gui, "StatusLabel")
 	local targetLabel = Find.path(gui, "TargetLabel")
@@ -1581,6 +1657,7 @@ local function bind(gui: ScreenGui)
 		bar = nil,
 		events = nil,
 		ruleHidden = {},
+		f2r = isF2r,
 	}
 	current.resetText = if current.resetLabel then current.resetLabel.Text else nil
 	screen = current
@@ -1599,7 +1676,8 @@ local function bind(gui: ScreenGui)
 			listOf = listOf,
 			textBox = textBox,
 			labelIn = labelIn,
-			activated = Motion.Activated,
+			activated = pressed, -- L-910 : Motion.Activated pour un bouton ; un onglet Frame de l'écran F2R aussi
+			f2r = isF2r, -- L-910 : écran F2R, rien n'y est construit
 			connect = function(connection: RBXScriptConnection)
 				table.insert(current.connections, connection)
 			end,
@@ -1660,7 +1738,8 @@ local function bind(gui: ScreenGui)
 	end
 
 	for index, info in KINDS do
-		local found = Find.path(gui, info.button)
+		-- L-910 : PassKindButton de la maquette F2R pour la sorte Gamepass.
+		local found: Instance? = if current.f2r then PanelF2R.Find(gui, info.button) :: Instance? else Find.path(gui, info.button)
 		if found and found:IsA("GuiButton") then
 			current.kindButtons[info.button] = found :: GuiButton
 			table.insert(current.connections, Motion.Activated(found :: GuiButton):Connect(function()
@@ -1705,6 +1784,38 @@ local function bind(gui: ScreenGui)
 		mutationId = id
 		repaintSelection(current.mutations, mutationChosen)
 	end)
+	-- L-910 : MutationButton de la maquette F2R (« MUTATION: NONE ») : chaque appui passe à la mutation suivante.
+	local mutationButton = if current.f2r and current.mutations == nil then Find.path(gui, "MutationButton") else nil
+	if mutationButton and mutationButton:IsA("GuiButton") then
+		local button = mutationButton :: GuiButton
+		current.mutationButton = button
+		local entries = AdminLists.Entries("Mutations")
+		local function paint()
+			local text = "NONE"
+			for _, entry in entries do
+				if entry.Id == mutationId then
+					text = string.upper(entry.Label)
+				end
+			end
+			for _, child in button:GetDescendants() do -- étiquettes du bouton (Label, son ombre), pas le texte du bouton
+				if child:IsA("TextLabel") then
+					child.Text = `MUTATION: {text}`
+				end
+			end
+		end
+		table.insert(current.connections, Motion.Activated(button):Connect(function()
+			local at = 0
+			for index, entry in entries do
+				if entry.Id == mutationId then
+					at = index
+				end
+			end
+			local nextEntry = entries[at % math.max(#entries, 1) + 1]
+			mutationId = if nextEntry then nextEntry.Id else ""
+			paint()
+		end))
+		paint()
+	end
 	onActivated(current, "GiveButton", giveChosen)
 
 	-- a527 : ForceSection (prochain colis de l'admin) : objet et mutation choisis dans GiveSection (sorte Item).
@@ -1747,6 +1858,7 @@ local function bind(gui: ScreenGui)
 	if TargetBoosts ~= nil then -- L-797 : onglet TARGET BOOSTS (Admin/TargetBoosts), avant bindTabs aussi
 		current.targetBoosts = {
 			gui = gui,
+			f2r = current.f2r, -- L-910 : écran F2R, titres dans TitlesSection, rien n'y est construit
 			reportOnce = reportOnce,
 			copyOr = copyOr,
 			setButtonText = setButtonText,
@@ -1795,6 +1907,15 @@ local function bind(gui: ScreenGui)
 		end
 	end
 	bindTabs(current, gui)
+	if current.f2r and v5 ~= nil then -- L-910 : sortes CASH, SPEED, MEGA de GIVE et argent / vitesse de la cible dans STATS
+		pcall(PanelF2R.BindKinds, v5, function(page: string)
+			local showTab = current.showTab
+			if showTab then
+				showTab(page)
+			end
+		end)
+		pcall(PanelF2R.BindNow, v5)
+	end
 
 	current.events = listOf(gui, "EventList.Template")
 	-- L-901 point 3 (Features.AdminEventsAllServers) : portée THIS SERVER / ALL SERVERS d'EventsSection ; coupé : nil, comme avant.
@@ -1867,6 +1988,38 @@ local function bind(gui: ScreenGui)
 	applyRules(current) -- 10/12 (AdminProdSafety) : boutons refusés en PROD cachés
 end
 
+-- L-910 point 8 : l'écran du panel : UI_Admin_F2R de Clément (interrupteur allumé, s'il est là), sinon UI_Admin.
+local function pickScreen(playerGui: Instance): ScreenGui?
+	if PanelF2R ~= nil and f2rOn() then
+		local f2r = playerGui:FindFirstChild(PanelF2R.Screen)
+		if f2r and f2r:IsA("ScreenGui") then
+			return f2r :: ScreenGui
+		end
+	end
+	local found = playerGui:FindFirstChild(SCREEN)
+	return if found and found:IsA("ScreenGui") then found :: ScreenGui else nil
+end
+
+-- Écran arrivé dans PlayerGui (ou déjà là au démarrage) : branché comme avant ; interrupteur allumé, l'écran F2R prend la
+-- place et l'ancien UI_Admin reste fermé (comme bind le fermait).
+local function bindChild(playerGui: Instance, child: ScreenGui)
+	local f2rName = if PanelF2R ~= nil and f2rOn() then PanelF2R.Screen else nil
+	if child.Name == f2rName then
+		local other = playerGui:FindFirstChild(SCREEN)
+		if other and other:IsA("ScreenGui") then
+			other.Enabled = false
+		end
+		bind(child)
+	elseif child.Name == SCREEN then
+		local f2r = if f2rName then playerGui:FindFirstChild(f2rName) else nil
+		if f2r and f2r:IsA("ScreenGui") then
+			child.Enabled = false
+			return
+		end
+		bind(child)
+	end
+end
+
 local function open()
 	if not isAdmin() then
 		return
@@ -1874,7 +2027,7 @@ local function open()
 	local current = screen
 	if current == nil or current.gui.Parent == nil then
 		local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
-		local found = if playerGui then playerGui:FindFirstChild(SCREEN) else nil
+		local found = if playerGui then pickScreen(playerGui) else nil
 		if found == nil or not found:IsA("ScreenGui") then
 			reportOnce("screen", `[Admin] écran {SCREEN} absent de PlayerGui : le panel ne s'ouvre pas`)
 			return
@@ -2002,15 +2155,15 @@ function AdminController.Start()
 		if not child:IsA("ScreenGui") then
 			return
 		end
-		if child.Name == SCREEN then
-			bind(child :: ScreenGui)
+		if child.Name == SCREEN or (PanelF2R ~= nil and child.Name == PanelF2R.Screen) then
+			bindChild(playerGui, child :: ScreenGui) -- L-910 : UI_Admin_F2R (interrupteur allumé) ou UI_Admin
 		elseif child.Name == HUD then
 			bindHud(child)
 		end
 	end)
-	local existing = playerGui:FindFirstChild(SCREEN)
-	if existing and existing:IsA("ScreenGui") then
-		bind(existing :: ScreenGui)
+	local existing = pickScreen(playerGui)
+	if existing then
+		bindChild(playerGui, existing)
 	end
 	local hud = playerGui:FindFirstChild(HUD)
 	if hud and hud:IsA("ScreenGui") then

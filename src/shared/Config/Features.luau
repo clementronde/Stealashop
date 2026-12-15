@@ -3775,6 +3775,14 @@ local Features = {
 	BubblePaidTints = false,
 	-- L-914 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	BubblePaidTintsDev = true,
+	-- L-910 point 8 (décision de Cantin du 15/12 : le code s'adapte aux écrans F2R validés de Clément) : le panneau admin lit
+	-- l'écran F2R de Clément (UI_Admin_F2R, ou UI_Admin dont le Root porte l'attribut F2R) dans sa nouvelle structure
+	-- (AdminController, Admin/PanelF2R) : onglets sans attribut Page, cinq onglets Frame, thèmes et événements dans ABUSE,
+	-- titres fixes, MutationButton, PassKindButton, LaunchEventButton, EnvChip. Rien n'est construit dans cet écran. Lu à chaque
+	-- branchement de l'écran. Éteint en PROD (C2) ; false = ancien écran UI_Admin exactement comme avant.
+	AdminF2R = false,
+	-- L-910 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AdminF2RDev = true,
 }
 
 export type Features = typeof(Features)
