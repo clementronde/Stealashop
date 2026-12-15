@@ -1252,7 +1252,10 @@ local function pickShown(state: State, value: number): number
 	local pick, scale = state.ctx.Pick, state.ctx.Scale
 	if pick ~= nil and scale ~= nil then
 		local module = Shared:FindFirstChild("Lockpick")
-		local okRule, rule = if module then pcall(require, module :: any) else false, nil
+		local okRule, rule = false, nil
+		if module then
+			okRule, rule = pcall(require, module :: any)
+		end
 		local shown = if okRule and type(rule) == "table" then (rule :: any).OpenShown(pick.Luck, value, scale.Zone) else nil
 		if type(shown) == "number" then
 			return shown
