@@ -76,3 +76,16 @@ Le détail de chaque étape, les commandes exactes et les pannes connues sont da
 - **Les coupes** : du large au serré pour la casse (rue, façade, masse sur la vitre) ; flow cut (même sens, même vitesse) entre la casse et la fuite ; match cut (même forme au même endroit) pour les révélations ; smash cut sur un changement de son pour les gags.
 - **TikTok** : 7 à 15 s, tout lisible avant 10 s. Séries (« PART n/6 », même gabarit refait à l'identique), cliffhanger (la menace approche, coupe juste avant, personnage debout), chiffre qui monte (chiffres de `Config` ou de la prise), boucle sans carte de fin. Le nom « Steal a Shop » dans le dernier plan ou la légende.
 - **La fin** prend le plus long temps : 4 à 6 s en 16:9, 2 s de carte en TikTok (ou une boucle sans carte).
+
+## Goûts de Clément (à jour du 15/12)
+
+Ajouts depuis `_Vault/Savoir/Gouts_de_Clement.md` (section Vidéo et lignes de vidéo) ; seulement ce que ce skill ne dit pas déjà. L'action de **tourner le gameplay** pour la page du jeu est décrite dans `marketing-roblox` (ajout du 15/12).
+
+- **Raconter la boucle, un texte par étape** (trailer v5 refusé le 26/11 : « on comprend pas ce qui se passe », « les zones sont catastrophiques ») : TRAIN TO RUN FASTER → BREAK THE WINDOW → STEAL THE ITEM → DON'T GET CAUGHT: RUN! → COLLECT YOUR CASH → STEAL FROM YOUR FRIENDS, dans les plus beaux endroits du jeu ; la v6 est « bien mais spoil trop » (27/11) ; il veut aussi des **trailers vitrine** (décor, objets, descentes depuis le ciel, travellings).
+- **Trailer suspendu le 10/12** : « Ne fais pas de trailer, on doit finir la map et les 6 zones » (planche v7 gardée, aucun nouveau tournage) ; ne pas relancer sans demande.
+- **Raccourcis dans le Roblox Player** : **Ctrl+Maj+P** (mode caméra) et **Ctrl+Maj+B** (cache l'UI du jeu) pour filmer (trouvés par Clément, 29/11) ; filmer en Play avec l'accord de Clément quand Discord ou une autre fenêtre couvre l'écran.
+- **Ne montrer que ce qui est en PROD au moment de l'envoi** pour la vidéo de la page du jeu (règle Roblox : vrai gameplay actuel, 12/12) ; pour les TikToks, « tout le jeu DEV » (26/11) tant que ce n'est pas la page du jeu.
+- **Voix off** : les TikToks du `roblox-tiktok` ont une voix off en français (Nolan, ×1,3, 10/12) ; **le héros de chaque plan est la mascotte** (pull rayé bleu marine et blanc, sac « $ », sans bandana) ; pas de voix ni de musique à paroles dans la vidéo de la page du jeu.
+- **Animations à garder comme références** : le VFX de l'épée et l'animation du début du jeu à 3 000 joueurs, `Videos/Benchmarks/2026-12-12_animations_vfx_a_garder/video_2310.mp4` (13/12) ; on refait le ressenti chez nous, jamais en extrayant leurs fichiers.
+- **Analyser une vidéo de référence = mesurer** : apparitions, scroll, fermeture, survol, effets, polices, image par image, puis montrer le résultat **en mouvement** (26/11, 13/12) ; **« Dès que quelque chose est prêt, tu me le montres, je ne dois pas te demander »** (14/12) ; un seul sujet à la fois.
+- **Un seul héros, un seul vigile, un seul objet** (25/11, rappel) ; **jamais un personnage couché, qui court dans le vide, qui traverse une vitre ou qui s'enfonce dans le sol** (déjà dit) ; **vigile jamais de dos** et **pas de « !! » sur un vigile qui dort** pour les images fixes (14/12).
