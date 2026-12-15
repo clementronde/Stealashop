@@ -77,6 +77,7 @@
 --   DisplayedController.IsOpen() -> boolean
 --   DisplayedController.DisplayBest()          comme DisplayBestButton
 --   DisplayedController.Remove(itemUid)        comme le RemoveButton d'une ligne
+--   DisplayedController.BuySlot()             L-467 partie 3 : comme le CashButton de MoreSlots (BuyItem("DisplaySlots"))
 --   DisplayedController.Display(itemUid)       comme le DisplayButton d'une ligne de la réserve (vague 63)
 --   DisplayedController.GetReserve() -> { string }   uids de la réserve, dans l'ordre du serveur (bancs)
 --   DisplayedController.IsAlertOn() -> boolean       pastille InventoryAlert de la barre du bas allumée (vague 73)
@@ -99,6 +100,7 @@ local Icons = require(Contract:WaitForChild("Icons"))
 local Format = require(Shared:WaitForChild("Format"))
 local InventoryState = require(Shared:WaitForChild("InventoryState"))
 local AlertBadge = require(Shared:WaitForChild("AlertBadge"))
+local ShopFloor = require(Shared:WaitForChild("ShopFloor"))
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion")) -- vague 75 : groupe « Menu »
 -- Cantin (11/12) : Features.DisplayedRemoveHidden (ou DisplayedRemoveHiddenDev dans le jeu DEV) cache RemoveButton.
 local FeaturesModule: any = require(Config:WaitForChild("Features"))
@@ -110,6 +112,11 @@ local removeHiddenDev: boolean = (function(): boolean
 	end
 	return false
 end)()
+-- L-467 partie 3 (Cantin, 15/12, en argent seulement) : Features.DisplaySlotOffer (ou DisplaySlotOfferDev dans le jeu DEV)
+-- montre « +1 DISPLAY » (MoreSlots, posé par Clément ; absent : rien) quand tous les présentoirs débloqués sont pris.
+local function slotOfferOn(): boolean
+	return FeaturesModule.DisplaySlotOffer == true or (FeaturesModule.DisplaySlotOfferDev == true and removeHiddenDev)
+end
 local function removeHidden(): boolean
 	return FeaturesModule.DisplayedRemoveHidden == true or (FeaturesModule.DisplayedRemoveHiddenDev == true and removeHiddenDev)
 end
@@ -126,6 +133,7 @@ type Screen = {
 	reserveCount: Instance?,
 	reserveTemplate: GuiObject?,
 	reserveRows: { GuiObject },
+	moreSlots: GuiObject?, -- L-467 partie 3 : Panel.MoreSlots (facultatif)
 	reserveEmpty: GuiObject?, -- vague 73 : Reserve.ReserveEmpty, montré seulement quand la réserve est vide
 	-- a286 : liste unique (script de Clément du 19/11) : pas de Panel.Reserve, List.Template porte DisplayButton ; la
 	-- réserve suit les objets exposés dans Panel.List, Panel.ListEmpty montré quand il n'y a aucun objet.
@@ -159,6 +167,16 @@ local HOTBAR_BUTTON = "InventoryButton"
 local HOTBAR_ALERT = "InventoryAlert"
 local RESERVE_EMPTY = "ReserveEmpty"
 local LIST_EMPTY = "ListEmpty" -- a286 : texte de la liste unique vide
+-- L-467 partie 3 : « +1 DISPLAY », prix en $ du présentoir suivant ; achat existant BuyItem("DisplaySlots") (ShopService).
+local MORE_SLOTS = "MoreSlots"
+local MORE_TITLE = "Title"
+local MORE_PRICE = "CashButton.Price.Amount"
+local MORE_BUTTON = "CashButton"
+local MORE_TEXT = "+1 DISPLAY"
+local SLOT_UPGRADE = "DisplaySlots"
+local SLOT_LEVEL_ATTRIBUTE = "DisplaySlotsLevel" -- ShopService
+local FLOOR_ATTRIBUTE = "FloorStands" -- DisplayService
+local SLOT_PENDING = 2 -- secondes sans deuxième demande au même niveau
 -- a314 (L-292) : noms de la maquette de Clément.
 local SELL_BUTTON = "SellButton"
 local CONFIRM = "Confirm"
@@ -186,6 +204,7 @@ local hotbarAlerts: { GuiObject } = {}
 local seen: { [string]: boolean }? = nil
 local seenUntil = 0
 local selling: SellState? = nil -- a314
+local slotAsk: { level: number, expires: number }? = nil -- L-467 partie 3 : demande partie, au niveau affiché
 
 local function reportOnce(key: string, message: string)
 	if IS_STUDIO and not reported[key] then
@@ -704,6 +723,22 @@ local function updateAlert(stock: { Entry }, open: boolean)
 	AlertBadge.SetAll(hotbarAlerts, fresh)
 end
 
+-- L-467 partie 3 : prix en $ du présentoir suivant quand tous les présentoirs débloqués sont pris, sinon nil (aussi
+-- au dernier niveau, sans attribut de niveau, ou interrupteur coupé). Le serveur revérifie tout à l'achat.
+local function nextSlotCost(exposedCount: number): (number?, number?)
+	if not slotOfferOn() then
+		return nil, nil
+	end
+	local slots = unlockedSlots()
+	local level = localPlayer:GetAttribute(SLOT_LEVEL_ATTRIBUTE)
+	if slots <= 0 or exposedCount < slots or type(level) ~= "number" then
+		return nil, nil
+	end
+	local stands = localPlayer:GetAttribute(FLOOR_ATTRIBUTE)
+	local cost = ShopFloor.StandCost(level, if type(stands) == "number" and stands == stands then stands else 0)
+	return cost, level
+end
+
 -- Compteurs (écran ouvert ou pas) et lignes (écran ouvert seulement).
 local function refresh()
 	local current = screen
@@ -715,6 +750,17 @@ local function refresh()
 	end
 	local list = exposed(items)
 	setText(current.countLabel, string.format(COUNT_TEXT, #list, unlockedSlots()))
+	local more = current.moreSlots
+	if more then
+		local cost = nextSlotCost(#list)
+		if cost then
+			setText(Find.path(more, MORE_TITLE), MORE_TEXT)
+			setText(Find.path(more, MORE_PRICE), Format.money(cost))
+		end
+		if more.Visible ~= (cost ~= nil) then
+			more.Visible = cost ~= nil
+		end
+	end
 	setText(current.reserveCount, tostring(#stock))
 	-- Vague 73 (L-213 point 4, L-241) : Panel.Reserve toujours montré ; seul son texte « vide » suit la réserve.
 	local empty = current.reserveEmpty
@@ -789,6 +835,7 @@ local function bind(gui: ScreenGui)
 		reserveTemplate = reserveTemplate,
 		reserveRows = {},
 		reserveEmpty = if reserve then guiObject(reserve, RESERVE_EMPTY) else nil,
+		moreSlots = guiObject(gui, MORE_SLOTS),
 		single = single,
 		listEmpty = if single then guiObject(gui, LIST_EMPTY) else nil,
 		rowsKey = nil,
@@ -826,6 +873,13 @@ local function bind(gui: ScreenGui)
 	keep(onClick(best, function()
 		displayBest()
 	end))
+	local more = current.moreSlots
+	if more then -- L-467 partie 3 : caché tant que refresh ne le montre pas
+		more.Visible = false
+		keep(onClick(Find.path(more, MORE_BUTTON), function()
+			DisplayedController.BuySlot()
+		end))
+	end
 	if confirm then -- a314
 		keep(onClick(Find.path(confirm, "YesButton"), function()
 			confirmSell()
@@ -900,6 +954,29 @@ function DisplayedController.DisplayBest()
 	end
 	lastBest = now
 	net.Client.EquipBest:Fire()
+end
+
+-- L-467 partie 3 : comme le bouton de MoreSlots. Le prix affiché doit être celui d'aujourd'hui ; une seule demande par
+-- niveau (SLOT_PENDING s). L'argent, le niveau et le maximum sont revérifiés par le serveur (BuyItem).
+function DisplayedController.BuySlot()
+	local current = screen
+	if current == nil or current.moreSlots == nil or current.moreSlots.Visible ~= true then
+		return
+	end
+	local cost, level = nextSlotCost(#exposed(inventory()))
+	if cost == nil or level == nil then
+		return
+	end
+	local ask = slotAsk
+	if ask and ask.level == level and os.clock() < ask.expires then
+		return
+	end
+	if net == nil then
+		reportOnce("net", "[Displayed] Net pas prêt : demande pas envoyée")
+		return
+	end
+	slotAsk = { level = level, expires = os.clock() + SLOT_PENDING }
+	net.Client.BuyItem:Fire(SLOT_UPGRADE)
 end
 
 function DisplayedController.Remove(itemUid: string)
@@ -1000,6 +1077,8 @@ function DisplayedController.Start()
 	localPlayer:GetAttributeChangedSignal(InventoryState.Attribute):Connect(refresh)
 	localPlayer:GetAttributeChangedSignal(SLOTS_ATTRIBUTE):Connect(refresh)
 	localPlayer:GetAttributeChangedSignal(RESERVE_ATTRIBUTE):Connect(refresh)
+	localPlayer:GetAttributeChangedSignal(SLOT_LEVEL_ATTRIBUTE):Connect(refresh) -- L-467 partie 3
+	localPlayer:GetAttributeChangedSignal(FLOOR_ATTRIBUTE):Connect(refresh)
 	-- Les remotes attendent le serveur : sans bloquer le reste.
 	task.spawn(function()
 		local ok, result = pcall(function(): any

@@ -3847,6 +3847,19 @@ local Features = {
 	RtbfKeysFix = false,
 	-- Audit du 15/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	RtbfKeysFixDev = true,
+	-- L-467 partie 4 (Cantin, 15/12) : sur son tapis, SpeedBoostButton (HUD, l'offre de vitesse) bat comme une pastille « ! » (UIScale
+	-- Pulse 1 → 1,15 → 1 en 0,8 s, Shared/AlertBadge) tant qu'il est montré ; jamais ailleurs. Visuel seulement (HudMenuController).
+	-- Lu à chaque rafraîchissement. Éteint en PROD (décision C2) ; false = bouton fixe, exactement comme avant.
+	TreadmillSpeedOffer = false,
+	-- L-467 partie 4 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TreadmillSpeedOfferDev = true,
+	-- L-467 partie 3 (Cantin, 15/12, en argent seulement) : quand tous les présentoirs débloqués sont pris, « +1 DISPLAY » dans
+	-- UI_Displayed.Dock.Panel.MoreSlots (Title, CashButton.Price.Amount : prix en $ du présentoir suivant, Shared/ShopFloor.StandCost) ;
+	-- le clic envoie BuyItem("DisplaySlots"), le serveur décide (ShopService). Sans MoreSlots dans l'écran : rien (DisplayedController).
+	-- Lu à chaque rafraîchissement. Éteint en PROD (décision C2, achat) ; false = pas de MoreSlots, exactement comme avant.
+	DisplaySlotOffer = false,
+	-- L-467 partie 3 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	DisplaySlotOfferDev = true,
 }
 
 export type Features = typeof(Features)
