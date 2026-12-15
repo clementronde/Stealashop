@@ -15,6 +15,8 @@
 -- Ensuite DRY_RUN = false, puis ContractChecker en Edit, save_place et une ligne dans docs/claude/journal-studio.md.
 
 local DRY_RUN = true
+-- SEULEMENT : liste des écrans F2R à traiter ce coup-ci (ex. { "UI_RobuxShop_v2_F2R" }) ; nil = toutes les paires.
+local SEULEMENT = nil
 
 local PAIRES = {
 	{ "UI_RobuxShop_v2_F2R", "UI_RobuxShop_v2" },
@@ -24,7 +26,7 @@ local PAIRES = {
 	{ "UI_Feedback_F2R", "UI_Feedback" },
 	{ "UI_ChanceDetails_F2R", "UI_ChanceDetails" },
 	{ "UI_Upgrades_F2R", "UI_Upgrades" },
-	{ "UI_Index_F2R", "UI_Index_v3" }, -- IndexController lit UI_Index_v3 (SCREEN), pas UI_Index
+	{ "UI_Index_F2R", "UI_Index" }, -- contrat du 15/12 (L-917) : UI_Index = écran F2R validé ; UI_Index_v3 devenu facultatif. Ne renommer qu'après la v18 validée et posée
 	{ "UI_TreadmillAd_F2R", "UI_TreadmillAd" }, -- nouvel écran : pas d'ancien, pas encore au contrat (L-911)
 }
 
@@ -90,6 +92,7 @@ end
 
 local lignes, faits = {}, 0
 for _, paire in PAIRES do
+	if SEULEMENT and not table.find(SEULEMENT, paire[1]) then continue end
 	local source, cible = paire[1], paire[2]
 	local f2r = SG:FindFirstChild(source)
 	local ancien = SG:FindFirstChild(cible)
