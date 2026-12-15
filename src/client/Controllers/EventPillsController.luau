@@ -412,7 +412,8 @@ local function ensureGui(): boolean
 		Name = "Pills",
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(1, 1),
-		Position = if touch then UDim2.fromScale(0.985, 0.62) else UDim2.fromScale(0.99, 0.97),
+		-- PC : au-dessus du compteur de nuit d'UI_HUD (à 0,97 elles le recouvraient ; Play du 15/12).
+		Position = if touch then UDim2.fromScale(0.985, 0.62) else UDim2.fromScale(0.99, 0.9),
 		-- PC avec EventPillsV4Finish : environ 66 px de haut sur un écran de 1080, comme sur un téléphone (17 % de 390).
 		Size = if touch then UDim2.fromScale(0.5, 0.17) elseif finishOn() then UDim2.fromScale(0.4, 0.062) else UDim2.fromScale(0.4, 0.11),
 	}, gui)
@@ -460,7 +461,8 @@ end
 local function buildPill(entry: Entry): PillUi
 	local text = if small() then 16 else 22
 	local frame = make("Frame", { Name = `Pill_{entry.Key}`, BackgroundTransparency = 1, Size = UDim2.fromScale(0, 1), ZIndex = 2 }, pillsFrame)
-	make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height }, frame)
+	-- Largeur 0 + FitWithinMaxSize (le défaut) donnait une pastille de 0 × 0, invisible (Play du 15/12).
+	make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height, AspectType = Enum.AspectType.ScaleWithParentSize }, frame)
 	local image = imageOf(entry)
 	if image then
 		make("ImageLabel", { Name = "Icon", BackgroundTransparency = 1, Image = image, ScaleType = Enum.ScaleType.Fit, Size = UDim2.fromScale(1, 1), ZIndex = 2 }, frame)
