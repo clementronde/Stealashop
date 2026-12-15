@@ -115,6 +115,7 @@ Le code retrouve tout par **tags** et par **noms convenus**, jamais par chemin. 
 
 - Luau `--!strict`, serveur autoritaire : le client demande, le serveur décide (argent, PV, raretés, prix).
 - Chaque remote est validé côté serveur (liste : `src/shared/Net/Definitions.luau` ; la section 9.4 du doc est ancienne) ; aucune valeur sensible ne vient du client.
+- **Prototype visuel validé par Clément = copie conforme** (Cantin, 15/12) : son fichier (`tools/clement/*_demo`, `*_proto`…) est recopié tel quel en module, jamais recodé ; seul un adaptateur mince, chaque ligne marquée `-- ADAPT <L-NNN> : <raison>`, branche les vraies données du serveur, remplace ce que Studio seul permet (`CoreGui`, Edit, positions en dur), tient le coût téléphone et le cas à plusieurs joueurs. Un banc compare son fichier et le nôtre hors des blocs ADAPT ; sa démo change : on recopie.
 - Toute fonction nouvelle passe derrière un interrupteur de `Config/Features`. En PROD, ce qui touche l'argent, les achats, les sauvegardes ou la première minute du joueur ne s'allume qu'après un test humain passé (liste « Tests à faire » de la liaison) ; le reste après un banc vert et l'accord de Cantin ; tout ce qui est éteint en PROD doit pouvoir se rallumer sans republier (décision C2 du 24/11, précisée le 13/12).
 
 ### Avant toute livraison
