@@ -25,6 +25,7 @@ Chaque retour de Clément sur ce domaine s'ajoute ici dans le même tour (Toujou
 10. Caméra assez haute avec vue sur l'objet ; caisse jamais plein écran ; stats lisibles et non superposées ; zoom et flashs de bord aux paliers forts.
 11. Pas de PNG plat, de Highlight, de forme Neon en faux halo, de sphère, de particule en excès.
 12. Je dis ce qui n'est **pas vérifié** (écoute, Play téléphone, tirage serveur) et je ne dis pas « validé ».
+- **Livraison fidèle (15/12, rapport L-919)** : l'ouverture validée part comme un seul module visuel figé (`Rendu.luau`) + lanceur + cas (Commun / Or / Grosse) + fiche (commit, empreinte, films) ; Ironix le branche sans le retoucher ; une correction visuelle repart chez Clément (`docs/claude/fidelite-prototypes/`).
 
 ## Références
 

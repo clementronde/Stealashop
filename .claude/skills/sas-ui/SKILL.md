@@ -25,6 +25,8 @@ Chaque retour de Clément sur ce domaine s'ajoute ici dans le même tour (Toujou
 10. Pas de promotion, pas de Robux affiché sur les bulles, « Buy xN » et % à cheval comme validé ; achat impossible = alerte rouge après clic.
 11. Mon avis (et celui de ChatGPT) est écrit, mais je ne dis pas « validé » : un sujet à la fois.
 12. Ce que je n'ai pas vérifié (Play, téléphone réel) est dit dans le message.
+- Avant d'envoyer un écran converti : **chaque bouton (prix, cadeau, CLAIM, onglets, croix comprise si Figma l'a) a son liseré blanc intérieur** (`rim_recipe`) ; oublié sur la boutique v26 le 15/12, Clément l'a vu tout de suite.
+- **Livraison fidèle (15/12, rapport L-919)** : on envoie à Cantin le script exact validé (commit, empreinte, version DEV vNNNN) et la capture du DEV comparée à la validée ; jamais « posé » sans cette preuve ; Ironix branche, il ne refait pas (`docs/claude/fidelite-prototypes/`).
 
 ## Références
 
