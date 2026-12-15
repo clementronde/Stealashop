@@ -183,6 +183,15 @@ Sauf l'Éclair (validé), ce sont des points de départ tirés des références,
 - **Flammes toon** (vidéo 1, image 09) : une planche animée dessinée en 3 tons (contour foncé, corps coloré, cœur clair), en grosses particules de 2 à 3 studs accrochées aux mains et aux hanches, qui change de forme d'une image à l'autre ; plus des traits noirs verticaux brefs. Le toon vient du dessin, pas d'un réglage.
 - **Analyser une vidéo** : `yt-dlp` et `ffmpeg` sont dans `%LOCALAPPDATA%\Microsoft\WinGet\Links\` (les appeler par le chemin complet). Extraire une image toutes les 2 s, composer des planches de survol avec `References/VFX/Auras/videos/make_survol.py`, supprimer la vidéo. Demander l'accord de Clément avant tout téléchargement. La transcription, quand elle existe, se lit par le navigateur intégré (panneau « Afficher la transcription ») ; la capture d'images par le navigateur ne marche pas (publicités).
 
+### Repères Roqer (guide VFX MIT de TabooHarmony, lu le 15/12) : note _Vault/VFX/Roqer_savoir_faire_VFX.md
+- L'intensité ne fait que baisser : flash à 0, le reste à +0,03 s et plus, par pas de 0,025 à 0,05 s ; la masse (fumée, débris) peut grossir 0,25 à 1,35 s après.
+- Gerbe puis suspension : Drag 6 à 16 ; enveloppe (Envelope) sur Size de chaque particule.
+- Valeur : un jumeau sombre derrière chaque couleur ; de jour LightEmission 0 ; Brightness × Color ; lire le Bloom avant de régler.
+- Anticipation 0,1 à 0,6 s vers l'intérieur ; coup 0,01 à 0,1 s en avance ; coup, tenue, coup ×1,6 à 1,8.
+- Caméra : FOV, tremblement en rotation seule (défaire puis refaire à priorité caméra ∓1), arrêt sur image 0,05 à 0,08 s.
+- Trail : cœur chaud (0,04 à 0,15 s) + voile (0,15 à 0,4 s), texture en bande, longueur = vitesse × durée.
+- NE PAS suivre : planches pour l'ouverture, onde Neon, anneau ou rond doux, fondu d'entrée sur un flash, frame plein écran sans accord.
+
 ## 7. Budget
 
 - Par aura : **6 à 10 émetteurs, 2 lumières au plus**, aucun script, objets natifs seulement.
@@ -237,3 +246,36 @@ Si une réponse est mauvaise : corriger et refaire un tour avant d'envoyer.
 - Dessiner une planche de flammes toon à la main (image 09) : pas encore fait.
 - Thèmes money, ninja, neige, vent : pas encore benchmarkés.
 - Bibliothèques B18 (898 images) et B20 (1 381 textures) : seule une sélection de 20 est testée.
+
+## Goûts de Clément (à jour du 15/12)
+
+Ajouts depuis `_Vault/Savoir/Gouts_de_Clement.md` ; seulement ce que ce skill ne dit pas déjà. L'ouverture des caisses a son propre skill (`sas-ouverture`) ; les écrans d'UI, `sas-ui`.
+
+### Ce qui a changé de périmètre
+- **Les auras sont retirées du jeu** (07/12, L-645) : « pas d'aura, ce sont seulement des trails derrière le personnage » en course (08-09/12) ; 21 trails, un par arme (VFX-002) ; VFX-003 abandonnée. Plus aucune aura ni dans le jeu ni dans l'UI (onglet Auras, option Aura de l'Admin, texte VIP, 13/12). Les règles de ce skill écrites pour les auras (« vrai effet au sol », 25/11 ; « 1,5 à 2 fois la silhouette ») ne s'appliquent plus qu'aux trails et aux autres effets, et à confirmer avec Clément avant de les imposer à un trail (remplace la formulation « aura » partout).
+- **Slash de batte C refusé** (05/12, « trop anime, trop complexe ») : gardé pour d'autres jeux (`VFX_Calques/VFX-001_slash_batte/`) ; la méthode des calques reste utile pour les trails.
+
+### Toujours
+- **Plusieurs calques pour chaque élément** (09/12) : 4 calques blancs par élément (lueur, bord sombre, corps, cœur) en planche animée 4 × 4, recette `_Vault/VFX/Recettes/Recette_Calques_blancs.md` ; chaque amélioration, bon point et chose à ne pas faire va dans le vault (`2026-12-09_Ouverture_v4_lecons`).
+- **De vrais effets** : pièces 3D, fragments, Neon, lumières, Beams et ParticleEmitters natifs en volume ; une vapeur chaude en VFX ; **un seul petit effet VFX par objet en briques** (29/11).
+- **Un effet validé devient un modèle `FX_<Nom>` dans les Assets, avec sa note dans `_Vault/VFX/`** (01/12) ; un effet se compare d'abord à la référence **image par image** ; une note de ChatGPT ne vaut jamais validation (09/12, tour 6 noté 8,9/10 et refusé).
+- **Reprendre les effets d'un jeu de référence = refaire le même ressenti chez nous** (mêmes sons de la bibliothèque Roblox, VFX refaits), jamais extraire leurs fichiers (12/12, vidéos de jeux d'œufs).
+- **Un trou noir, un nuage, une fumée sont des particules** : « le trou noir fait trop objet 3D, un trou noir c'est des particules » (14/12). Demander à ChatGPT quels objets gagneraient des particules ou des VFX (14/12).
+- **Anneaux au sol** : un seul anneau lumineux **net et doux**, à la couleur de la zone (armes rouge, roue violet), comme Lasso, jamais des bandes concentriques (« C'est horrible », 11/12) ; sous un tapis, **seulement le contour**, jamais un cercle plein (13/12). Ce sont des repères demandés : ils restent.
+- **Particules de pose d'un objet sur le présentoir** : « pixel perfect » (validé, 14/12) ; elles ne bougent plus.
+- **Casse d'une vitre** : vitre un peu plus opaque (≈ 0,35) avec de vrais reflets blancs en diagonale, bleu `#7CC0FF` (13/12, VFX-010). Fortune Vault : la casse fait tomber murs, plafond et portes vers l'extérieur, les morceaux disparaissent ensuite (13/12).
+- **Effets d'événements (admin abuse)** : une **pluie d'icônes sur toute la map** (pas autour du joueur ; pas seulement sur la rue), **ciel et lumière légèrement teintés**, lueurs discrètes ; tous à l'**intensité de CLOVERFALL V2** (trèfles 2,2 et 1,4, environ 40 % de moins, « bien dosé », 12/12 ; « les autres c'est trop abusé », 14/12). Thèmes validés le 14/12 (DEV v2469) : CLOVERFALL vert avec le trèfle seul `FX_Clover_Single` (jamais dans l'UI de l'événement), MONEY RAIN vert (billets), SPEED STORM bleu en **pluie de chaussures** (pas des éclairs), DISCO violet avec la boule à facettes `FX_DiscoBall_Single` et des confettis aux couleurs vives, METEOR SHOWER rouge avec `FX_Meteor_Single` (roche fendue de lave, traînée de flammes), plus de météores et plus lumineux ; un énorme volcan sur un côté si possible ; référence : l'admin abuse « Meteor » de Grow a Garden. Les thèmes se jugent aux **vraies teintes dans le DEV** (sépia de MONEY RAIN et éclairs timides de SPEED STORM refusés en V4, 14/12).
+- **Dépôts inutiles pour nous** : Sculta (moteur de modélisation en Rust, GPL) et Effekseer (éditeur de particules d'autres moteurs, illisible par Roblox) : au mieux de l'inspiration (13/12).
+
+### Jamais
+- **Jamais de forme qui fait semblant d'être de la lumière** : cercles, disques, anneaux, sphères, cylindres ou cartes plates en Neon transparent qui imitent un halo ; « beaucoup de cercles » (13/12, VFX-008). Particules, Beams, Trails, PointLight et SpotLight seulement.
+- **Jamais un arc d'une seule couleur qui tourne sans apparaître ni disparaître, ni un éclair posé dans une colonne de lumière** (09/12, « une catastrophe ») ; **jamais le feu en cubes Neon** (29/11, Ramen) ; **jamais de planche toon ni de PNG pour animer une ouverture** (29/11) ; **jamais de Highlight dans un prototype du Workspace** (238 Highlight avaient effacé les contours du jeu, L-557, 29/11).
+- **Jamais de particules « trop nombreuses ou cheap »** à l'ouverture (14-15/12) : revoir leur design avant d'en ajouter.
+- **Jamais une caisse dorée ni teintée** pendant l'ouverture : elle blanchit (15/12).
+- **Jamais des « sphères laides » ni des éclairs ratés** à l'ouverture en PROD (12/12).
+- **Jamais de trèfle ajouté dans l'UI d'un événement** (12/12).
+
+### À ajouter à la grille d'auto-critique (section 10)
+11. Y a-t-il un cercle, disque, anneau ou sphère Neon qui fait semblant d'être un halo ? (13/12)
+12. L'effet d'un événement a-t-il l'intensité de CLOVERFALL V2 (ciel et lumière légèrement teintés, pluie sur toute la map) ?
+13. Les particules sont-elles en nombre raisonnable et pas « cheap » ? A-t-on regardé la référence image par image ?

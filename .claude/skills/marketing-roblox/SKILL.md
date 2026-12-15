@@ -72,3 +72,29 @@ Détail et sources : [references/regles-tutos.md](references/regles-tutos.md).
 - Studio (Play, captures, caméra) : jeton du chef de projet ; les captures et vidéos du jeu se demandent au chef vidéo.
 - Aucune donnée personnelle de Clément vers un service extérieur. Ne jamais chercher le nom du jeu ou du studio sur le web avant que les comptes soient réservés.
 - Un téléchargement depuis chatgpt.com demande le « oui » de Clément dans la fenêtre de la session qui télécharge.
+
+## Goûts de Clément (à jour du 15/12)
+
+Ajouts depuis `_Vault/Savoir/Gouts_de_Clement.md` ; seulement ce que ce skill ne dit pas déjà, avec les points où il est **dépassé** (« remplace »). Les règles détaillées des miniatures et des icônes sont dans `sas-miniatures`.
+
+### Règles du skill remplacées
+- **Miniatures** : « ChatGPT 6.2 élevé » (01/12) est **remplacé** : les miniatures par ChatGPT « font trop IA, et l'IA ça a du mal à passer dans les jeux Roblox » (09/12, 11/12) ; chaîne voulue : scène Blender avec nos modèles et de vrais avatars R15 (AvatarPack), puis retouche (PhotoCraft, Artcraft ou Photoshop) ; ChatGPT (6.2 ou 6.3 « moyen ») sert au benchmark, au concept et à la critique. **Le texte « seulement +$X/s et une flèche »** (29/11) est précisé par `sas-miniatures` (flèche courte, chiffre = billboard du jeu en première personne, jamais de texte à plat).
+- **Héros** : « bacon hair en cagoule » (trailer) et « l'objet volé = Cosmic Crown » sont **remplacés** : voleur Roblox générique en blocs (29/11), puis **mascotte officielle** (10/12 : pull rayé bleu marine et blanc, masque noir, sac « $ », sans bandana) ; objets variés sur les miniatures (jamais toujours le même, 13/12).
+- **« Aucune voix dans les vidéos »** (26/11) est **remplacé pour les TikToks** (10/12, skill roblox-tiktok) : voix off **en français**, voix **Nolan** (ElevenLabs par Higgsfield) parlée à ×1,3 ; Evan, Benji, Dylan, Kevin, Pixie, Luc et Leo refusés ; carte de fin « Steal a Shop 11/12/2026 sur Roblox », sans code ; héros = la mascotte comme référence de chaque plan. Pas de voix off ni de musique à paroles dans la **vidéo de la page du jeu** (règle Roblox). TikTok 1 en pause (« Mets en pause la vidéo pour le moment », 10/12) ; points ouverts : la chance affichée « 1 sur 375 000 » ne correspond pas au jeu (≈ 1 sur 2 222), objets parasites plans 6 et 12, voix non écoutée.
+- **« Pas de date »** (26/11) : la sortie PROD a eu lieu le 11/12 à 16 h ; la mise à jour suivante est annoncée le **vendredi 18/12 à 16 h** (10/12, décision des zones, compte à rebours sur le mur de la zone 6).
+- **Trailer arrêté** (10/12) : « Ne fais pas de trailer, on doit finir la map et les 6 zones » ; ne pas en lancer de nouveau sans demande.
+
+### Pubs et page du jeu
+- **Budget** (12/12) : « je n'ai pas 400 dollars par mois à mettre » ; le plan par phases de ChatGPT (390 à 430 $) est écarté ; **petit test seulement** (plan à 4 images, 100 à 140 $ une fois). La campagne « Kids et Select » à 12 $/jour en continu coûte environ 360 $/mois à elle seule : **ne jamais la mettre en pause ni lui ajouter de date de fin sans demande** (« ne mets rien en pause », 12/12).
+- **Attendre toutes les miniatures pour les choisir** (lots v4, v5, v6) ; Clément choisit les images à tester (12/12). Test du texte des pubs : attendre les miniatures retouchées (« wait for retouched », 13/12) ; la campagne en cours continue jusqu'au 16/12. Résultats : miniatures 07 et 13 à 2,1 % contre 0,8 % pour l'ancienne campagne ; objectif de CTR 3 à 5 % ou plus. Clément autorise à créer les campagnes sur le Creator Hub (il se connecte lui-même).
+- **Chaque miniature en deux variantes** (sans texte ; avec l'UI du jeu), plusieurs angles, plusieurs rendus (12/12).
+- **Page du jeu : 7 miniatures dans l'ordre** : 13 poursuite, 7 vigile endormi, 59 couronne en fuite, 45 pigeon volé à un joueur, 31 couronne dans les mains, 69 boutique qui rapporte, 53 colis ; panneau de l'objet comme dans le jeu (13/12).
+- **Vidéo de la page du jeu** (12/12, ~30 s, 7 temps : vitrine cassée, colis et compteur de chance, fuite devant le vigile, objet exposé +$/s, couloir zone par zone « ZONE n/6 · NOM », braquage d'un joueur, logo) : référence « Dungeon Incremental » (`Marketing/Video_page_jeu/2026-12-12_reference/`) ; règles Roblox : **vrai gameplay actuel seulement (rien qui n'est pas en PROD au moment de l'envoi)**, pas de voix off ni de musique à paroles, texte rare et descriptif (pas de « FREE », pas de promo), 3 envois par mois (un refus compte), la vidéo passe en premier sur la page.
+- **Description de la page du jeu trop longue** (15/12) : même longueur que Steal An Egg (« Welcome to … », « How to play », 7 lignes à émoji, appareils) ; texte dans `Marketing/Textes_prets_a_coller.md`.
+- **Écran de chargement et boutique** : voir `sas-miniatures` et `sas-ui`.
+
+### Outils pour les vidéos et la communauté
+- **Admin panel** : donner à un joueur précis un « méga tirage », un « méga lock » et une « méga force » pour tourner des vidéos (« on donne de la chance au premier joueur de mon jeu », 12/12) ; **codes promo, un par vidéo, avec le suivi** (idée retenue, 13/12) ; boîtes aux lettres de feedback devant chaque boutique pour les retours des joueurs.
+- **Titres et rangs** (« Voleur pro », « Protecteur »…) pour plus tard ; **événements** (autre map, animaux de compagnie, battre les vigiles avant de prendre les caisses) rangés dans `Notes_a_la_main/Idees_events_plus_tard.md`, pas pour maintenant.
+- **Comptes** : `stealashopofficial` (TikTok, Reddit), groupe Roblox RoundStone Studio ; kits dans `Marketing/Profils_reseaux` ; Clément rejoint lui-même les Discord et publie.
+- **Veille et téléchargements** : seulement des vérifications publiques, accord de Clément par lot, dossier neuf + scan Defender (mémoire `telechargements-verifies`).
