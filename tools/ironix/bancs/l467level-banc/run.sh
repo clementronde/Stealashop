@@ -4,7 +4,10 @@
 # panneau UpgradeSign de Clément refait ici (noms de la place DEV : Board, SignGui, BuyButton.Price, RobuxButton.Price).
 #   on    interrupteur allumé, produits 9701 à 9705 (Ids de banc), tuto sans offre payante (TutorialNoPaidOffers) allumé ;
 #   noid  interrupteur allumé, Ids à 0 (produits pas créés) : bouton caché, aucune fenêtre, reçu inconnu ;
-#   off   interrupteur coupé, Ids 9701 à 9705 : bouton caché, remote inerte, aucune fenêtre (un reçu payé reste livré).
+#   off   interrupteur coupé, Ids 9701 à 9705 : bouton caché, remote inerte, aucune fenêtre (un reçu payé reste livré) ;
+#   prod  vrais interrupteurs du fichier (TreadmillLevelRobux coupé, …Dev allumé) dans un jeu non DEV, Ids 9701 à 9705 : comme off ;
+#   shopoff  interrupteur allumé, boutique Robux coupée (RobuxShop) : bouton caché, aucune fenêtre, reçu gardé pour plus tard ;
+#   test  interrupteur allumé, achats coupés (PurchasesDisabled, jeu TEST : Ids lus 0) : bouton caché, reçu NotProcessedYet.
 # Sur la base (sans Features.TreadmillLevelRobux) : ROUGE (interrupteurs pas posés).
 #   bash run.sh [racine du dépôt]      VERBOSE=1 : sortie complète
 set -u
@@ -50,18 +53,28 @@ sources() { # sources <racine src> <liste de chemins sous src>
 }
 
 FILES="shared server/Services/QuestService.luau server/Services/WheelService.luau server/Services/Prize server/Services/RewardService.luau server/Services/InventoryService.luau server/Services/IndexService.luau server/Services/MonetizationService.luau server/Services/DataService.luau server/Services/DisplayService.luau server/Services/PlotService.luau server/Services/TrainingService.luau server/Services/UnboxService.luau server/Services/StatsService.luau server/Services/ToolService.luau server/Services/ShopService.luau server/Services/CosmeticService.luau client/Controllers/RewardsController.luau client/Controllers/QuestController.luau client/Controllers/WheelController.luau client/Controllers/UI client/Controllers/UnboxController.luau client/Controllers/InventoryController.luau client/Controllers/Unbox client/Controllers/UpgradeController.luau"
-for PASS in on noid off; do
+for PASS in ${L467_PASSES:-on noid off prod shopoff test}; do
 	COPY="$TMP/src-$PASS"
 	rm -rf "$COPY"
 	cp -r "$SRC" "$COPY"
 	M="$COPY/shared/Config/Monetization.luau"
 	F="$COPY/shared/Config/Features.luau"
-	if [ "$PASS" = "off" ]; then V=false; else V=true; fi
-	perl -pi -e "s/^(\\t)TreadmillLevelRobux = (true|false),/\${1}TreadmillLevelRobux = $V,/; s/^(\\t)TreadmillLevelRobuxDev = (true|false),/\${1}TreadmillLevelRobuxDev = false,/; s/^(\\t)(TutorialNoPaidOffers|RobuxShop) = (true|false),/\${1}\${2} = true,/" "$F"
+	P="$COPY/shared/Config/ProductIds.luau"
+	if [ "$PASS" = "off" ]; then V=false; VD=false; elif [ "$PASS" = "prod" ]; then V=false; VD=true; else V=true; VD=false; fi
+	if [ "$PASS" = "shopoff" ]; then SHOP=false; else SHOP=true; fi
+	if [ "$PASS" != "prod" ]; then
+		perl -pi -e "s/^(\\t)TreadmillLevelRobux = (true|false),/\${1}TreadmillLevelRobux = $V,/; s/^(\\t)TreadmillLevelRobuxDev = (true|false),/\${1}TreadmillLevelRobuxDev = false,/" "$F"
+	fi
+	perl -pi -e "s/^(\\t)TutorialNoPaidOffers = (true|false),/\${1}TutorialNoPaidOffers = true,/; s/^(\\t)RobuxShop = (true|false),/\${1}RobuxShop = $SHOP,/" "$F"
+	if [ "$PASS" = "test" ]; then
+		perl -pi -e 's/^local PURCHASES_OFF = IS_TEST or PURCHASES_CUT\r?$/local PURCHASES_OFF = true -- banc l467level : jeu TEST/' "$P"
+		if ! grep -q "^local PURCHASES_OFF = true" "$P"; then echo "  $PASS : achats coupés pas posés"; failed=$((failed + 1)); continue; fi
+	fi
+	if ! grep -qE "^	RobuxShop = $SHOP," "$F"; then echo "  $PASS : RobuxShop pas posé"; failed=$((failed + 1)); continue; fi
 	if [ "$PASS" != "noid" ]; then
 		perl -pi -e 's/^(\t\t\t\{ Id = )0(, Price = )(19|39|79|149|299)(, UpTo = \d+ \},)/$1 . {19=>9701,39=>9702,79=>9703,149=>9704,299=>9705}->{$3} . $2 . $3 . $4/e' "$M"
 	fi
-	if ! grep -qE "^	TreadmillLevelRobux = $V," "$F" || ! grep -qE "^	TreadmillLevelRobuxDev = false," "$F"; then echo "  $PASS : interrupteurs pas posés (pas de Features.TreadmillLevelRobux)"; failed=$((failed + 1)); continue; fi
+	if ! grep -qE "^	TreadmillLevelRobux = $V," "$F" || ! grep -qE "^	TreadmillLevelRobuxDev = $VD," "$F"; then echo "  $PASS : interrupteurs pas posés (pas de Features.TreadmillLevelRobux)"; failed=$((failed + 1)); continue; fi
 	if [ "$PASS" != "noid" ] && [ "$(grep -cE "^			\{ Id = 970[1-5], Price = " "$M")" != "5" ]; then echo "  $PASS : Ids de banc pas posés (pas de Monetization.LevelSkip)"; failed=$((failed + 1)); continue; fi
 	OUT="$TMP/l467level.$PASS.luau"
 	{

@@ -159,7 +159,8 @@
 --                      (un produit chacun) choisis par le serveur selon le niveau du tapis (remote PromptLevelSkip, sans
 --                      argument) ; le reçu monte le tapis d'un niveau (ShopService.GrantTreadmillLevel, même suite que l'achat
 --                      en $) ; niveau max ou palier trop bas pas proposé par le serveur : NotProcessedYet (MonetizationService
---                      .LevelSkip). Crochet de test Studio : MonetizationTest « <joueur> LevelSkip2 », même Id à 0
+--                      .LevelSkip) ; une fenêtre à la fois par joueur (LevelSkip.OfferSeconds au plus). Crochet de test
+--                      Studio : MonetizationTest « <joueur> LevelSkip2 », même Id à 0
 -- M global des revenus (7.1) : (1 + Premium + les autres bonus en %) × ×2 Argent × boost ×2 argent.
 -- V0 : les bonus en % s'additionnent entre eux (DisplayService.GetIncomeBonus : Premium ici, l'index
 -- dans IndexService ; amis, groupe et VIP viendront de la même façon), les ×2 se multiplient
@@ -2012,17 +2013,44 @@ end
 -- « +1 LEVEL » du tapis en Robux, 5 paliers (un produit par palier). Le clic sur le bouton du panneau (UpgradeController)
 -- envoie PromptLevelSkip sans argument ; le serveur (prompt) choisit le palier selon le niveau du tapis du profil
 -- (Monetization.LevelSkipOffer : interrupteur, achats permis, produit créé), hors tuto (TutorialNoPaidOffers) et sous le niveau
--- max (ShopService.TreadmillLevel), ouvre la fenêtre d'achat et retient ce palier pour le joueur (offered, oublié à son
--- départ). Le reçu, par le chemin idempotent commun (PurchaseId, PendingGrants), monte le tapis d'un niveau par
--- ShopService.GrantTreadmillLevel (même suite que l'achat en $). Reçu pas livrable (NotProcessedYet, rien donné ni noté, comme
--- une arme déjà possédée) : niveau max (problem), ou reçu tout neuf d'un palier moins cher que celui du niveau du tapis sans
--- que le serveur l'ait proposé (refuse : fenêtre ouverte hors du jeu). Un palier payé plus cher que celui du niveau (tapis
--- redescendu par une renaissance) est livré. Reçus livrés même interrupteur coupé (rien n'est perdu après un paiement).
--- Sur la table du module (plafond de 200 registres).
+-- max (ShopService.TreadmillLevel), ouvre la fenêtre d'achat et retient ce palier pour le joueur (offered). Relecture du
+-- 15/12 (R1, R2) : UNE fenêtre « +1 LEVEL » ouverte à la fois par joueur ; elle est libérée par PromptProductPurchaseFinished
+-- sans achat, par la livraison du reçu de son palier, au départ du joueur, ou au bout de Monetization.LevelSkip.OfferSeconds
+-- (V0 120 s) ; pendant ce temps, un 2e clic n'ouvre rien. Le reçu, par le chemin idempotent commun (PurchaseId,
+-- PendingGrants), monte le tapis d'un niveau par ShopService.GrantTreadmillLevel (même suite que l'achat en $). Reçu pas
+-- livrable (NotProcessedYet, rien donné ni noté, comme une arme déjà possédée) : niveau max (problem ; le serveur n'y ouvre
+-- aucune fenêtre), ou reçu tout neuf d'un palier moins cher que celui du niveau du tapis hors de la fenêtre en cours du
+-- serveur (refuse : fenêtre ouverte hors du jeu, ou expirée). Le cas honnête « tapis monté en $ pendant la fenêtre » est livré
+-- tant que la fenêtre vit. Un palier payé plus cher que celui du niveau est livré. Reçus livrés même interrupteur coupé (rien
+-- n'est perdu après un paiement). Sur la table du module (plafond de 200 registres).
 MonetizationService.LevelSkip = {
 	products = {} :: { [number]: Product },
-	offered = {} :: { [Player]: number }, -- palier de la dernière fenêtre ouverte par le serveur
+	-- fenêtre en cours ouverte par le serveur : palier, Id du produit, os.clock() d'ouverture
+	offered = {} :: { [Player]: { tier: number, id: number, at: number } },
 }
+
+-- La fenêtre en cours du joueur, ou nil (aucune, ou expirée : alors oubliée).
+function MonetizationService.LevelSkip.window(player: Player): { tier: number, id: number, at: number }?
+	local self = MonetizationService.LevelSkip
+	local offer = self.offered[player]
+	if offer ~= nil and os.clock() - offer.at > Monetization.LevelSkip.OfferSeconds then
+		self.offered[player] = nil
+		return nil
+	end
+	return offer
+end
+
+-- PromptProductPurchaseFinished : fenêtre fermée sans achat, libérée (un achat la garde jusqu'à son reçu).
+function MonetizationService.LevelSkip.finished(userId: number, productId: number, purchased: boolean)
+	if purchased then
+		return
+	end
+	local player = Players:GetPlayerByUserId(userId)
+	local offer = if player then MonetizationService.LevelSkip.offered[player] else nil
+	if player and offer and offer.id == productId then
+		MonetizationService.LevelSkip.offered[player] = nil
+	end
+end
 
 -- Le produit d'un palier (Sale.product), fait une fois : Price et Id du palier, toujours Ready (don codé).
 function MonetizationService.LevelSkip.productOf(index: number): Product
@@ -2060,6 +2088,10 @@ function MonetizationService.LevelSkip.prompt(player: Player)
 	if index == nil or tier == nil then
 		return
 	end
+	if MonetizationService.LevelSkip.window(player) ~= nil then
+		log(`{player.Name} : +1 LEVEL : une fenêtre est déjà ouverte, rien de plus`)
+		return
+	end
 	local ok, err = pcall(function()
 		MarketplaceService:PromptProductPurchase(player, tier.Id)
 	end)
@@ -2067,7 +2099,7 @@ function MonetizationService.LevelSkip.prompt(player: Player)
 		warn(`[MonetizationService] fenêtre d'achat +1 LEVEL pour {player.Name} : {err}`)
 		return
 	end
-	MonetizationService.LevelSkip.offered[player] = index
+	MonetizationService.LevelSkip.offered[player] = { tier = index, id = tier.Id, at = os.clock() }
 	log(`{player.Name} : +1 LEVEL du tapis (niveau {level}) : palier {index}, {tier.Price} R$ proposé`)
 end
 
@@ -2083,16 +2115,17 @@ function MonetizationService.LevelSkip.problem(player: Player): string?
 end
 
 -- Reçu TOUT NEUF seulement (jamais un don à refaire déjà noté) : palier payé moins cher que celui du niveau du tapis, et pas
--- celui de la dernière fenêtre ouverte par le serveur (achat lancé hors du jeu, ou tapis monté pendant une vieille
--- fenêtre d'une autre séance) : raison du refus, ou nil.
+-- celui de la fenêtre en cours du serveur (achat lancé hors du jeu, fenêtre expirée ou d'une autre séance) : raison du
+-- refus, ou nil.
 function MonetizationService.LevelSkip.refuse(player: Player, sale: Sale): string?
 	local paid = sale.levelTier :: number
 	local level = ShopService.TreadmillLevel(player)
 	local current = if level ~= nil then Monetization.LevelSkipTierFor(level) else nil
-	if current == nil or paid >= current or MonetizationService.LevelSkip.offered[player] == paid then
+	local offer = MonetizationService.LevelSkip.window(player)
+	if current == nil or paid >= current or (offer ~= nil and offer.tier == paid) then
 		return nil
 	end
-	return `palier {paid} payé pour un tapis au palier {current}, fenêtre pas ouverte par le serveur`
+	return `palier {paid} payé pour un tapis au palier {current}, hors de la fenêtre en cours du serveur`
 end
 
 -- Le don : le tapis + 1 niveau (erreur si refusé : don à refaire, PendingGrants). Sans yield.
@@ -2101,8 +2134,9 @@ function MonetizationService.LevelSkip.grant(player: Player, sale: Sale): string
 	if newLevel == nil then
 		error(`ShopService.GrantTreadmillLevel refusé ({tostring(reason)})`)
 	end
-	if MonetizationService.LevelSkip.offered[player] == sale.levelTier then
-		MonetizationService.LevelSkip.offered[player] = nil
+	local offer = MonetizationService.LevelSkip.offered[player]
+	if offer ~= nil and offer.tier == sale.levelTier then
+		MonetizationService.LevelSkip.offered[player] = nil -- fenêtre servie, libérée
 	end
 	return `tapis niveau {newLevel} (palier {sale.levelTier})`
 end
@@ -3875,6 +3909,7 @@ function MonetizationService.Init()
 	if not levelOk then
 		warn(`[MonetizationService] Net.Server.PromptLevelSkip : {levelErr}`)
 	end
+	MarketplaceService.PromptProductPurchaseFinished:Connect(MonetizationService.LevelSkip.finished) -- R1 : fenêtre fermée
 	if IS_STUDIO then
 		Workspace:GetAttributeChangedSignal(TEST_ATTRIBUTE):Connect(onTestAttribute)
 	end

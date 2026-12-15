@@ -720,6 +720,10 @@ local Monetization = {
 			{ Id = 0, Price = 149, UpTo = 19 },
 			{ Id = 0, Price = 299, UpTo = 24 },
 		} :: { LevelSkipTier },
+		-- Relecture du 15/12 (R1, R2 ; V0 du chef code, à dire à Cantin) : durée de vie (s) d'une fenêtre « +1 LEVEL » ouverte
+		-- par le serveur : une seule à la fois par joueur pendant ce temps (sauf fermée sans achat ou servie), et un reçu de
+		-- son palier reste livrable si le tapis a monté en $ entre-temps ; au-delà, un palier trop bas est refusé.
+		OfferSeconds = 120,
 	},
 
 	-- Vague 63 (L-200, L-204) : caisse exclusive de UI_RobuxShop_v2 (section Crate). Montrée seulement avec
@@ -1071,12 +1075,12 @@ function Monetization.LevelSkipTierFor(level: number): (number?, LevelSkipTier?)
 	return #tiers, tiers[#tiers]
 end
 
--- L-467 partie 1 : le palier proposé pour ce niveau enregistré, ou nil (rien de proposé) : interrupteur allumé, achats
--- permis (PurchasesBlocked : jeu TEST, DEV publié coupé, client sans l'état du serveur) et produit du palier créé (Id ≠ 0).
--- Même règle côté client (bouton) et serveur (fenêtre d'achat, MonetizationService), qui seul décide. Niveau max et tuto :
--- vus par l'appelant.
+-- L-467 partie 1 : le palier proposé pour ce niveau enregistré, ou nil (rien de proposé) : boutique Robux allumée
+-- (Features.RobuxShop : sinon le remote n'est pas écouté), interrupteur allumé, achats permis (PurchasesBlocked : jeu TEST,
+-- DEV publié coupé, client sans l'état du serveur) et produit du palier créé (Id ≠ 0). Même règle côté client (bouton) et
+-- serveur (fenêtre d'achat, MonetizationService), qui seul décide. Niveau max et tuto : vus par l'appelant.
 function Monetization.LevelSkipOffer(level: number): (number?, LevelSkipTier?)
-	if not Monetization.LevelSkipOn() or (Monetization.PurchasesBlocked()) then
+	if (Features :: any).RobuxShop ~= true or not Monetization.LevelSkipOn() or (Monetization.PurchasesBlocked()) then
 		return nil, nil
 	end
 	local index, tier = Monetization.LevelSkipTierFor(level)

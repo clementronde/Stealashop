@@ -31,8 +31,8 @@
 --     achetés, comme MaxLevel), BuyButton.Price = prix (Shared/Format). Au niveau max : « Max level »,
 --     BuyButton caché. RobuxButton caché, sauf L-467 partie 1 (Features.TreadmillLevelRobux / TreadmillLevelRobuxDev) :
 --     sur le panneau du TAPIS, chez le propriétaire, « +1 LEVEL » montré hors tuto (Monetization.TutorialNoPaidOffers),
---     sous le niveau max et quand le palier du niveau a son produit (Monetization.LevelSkipOffer : interrupteur, achats
---     permis, Id ≠ 0) ; RobuxButton.Price (ou Price.Amount) = prix du palier, affichage seulement. Un clic (Activated, ou
+--     sous le niveau max et quand le palier du niveau a son produit (Monetization.LevelSkipOffer : boutique Robux,
+--     interrupteur, achats permis, Id ≠ 0) ; RobuxButton.Price (ou Price.Amount) = prix du palier, affichage seulement. Un clic (Activated, ou
 --     clic rattrapé comme BuyButton) envoie PromptLevelSkip sans argument : le serveur choisit le palier et ouvre la
 --     fenêtre d'achat (MonetizationService). Même garde anti double clic (PENDING_TIMEOUT) ;
 --   - chez le propriétaire, le SignGui de la copie est rangé dans son PlayerGui avec Adornee = Board
@@ -770,8 +770,8 @@ local function boardAt(screen: Vector3): (BasePart?, Vector3?)
 	return nil, nil
 end
 
--- Le bouton actif d'un panneau du joueur sous ce point de l'écran (BuyButton ; L-467 partie 1 : sinon RobuxButton, montré
--- seulement pour « +1 LEVEL ») et son nom, ou nil. Un seul rayon pour les deux.
+-- Le bouton actif d'un panneau du joueur sous ce point de l'écran (BuyButton ; L-467 partie 1 : RobuxButton, montré
+-- seulement pour « +1 LEVEL », regardé en premier : un clic sur lui n'achète jamais en $) et son nom, ou nil. Un seul rayon.
 local function buyAt(screen: Vector3): ({ offer: Offer, entry: Entry }?, string?)
 	local board, point = boardAt(screen)
 	local link = if board then boards[board] else nil
@@ -790,7 +790,7 @@ local function buyAt(screen: Vector3): ({ offer: Offer, entry: Entry }?, string?
 	local canvas = gui.AbsoluteSize
 	local x = (0.5 - localPoint.X / board.Size.X) * canvas.X
 	local y = (0.5 - localPoint.Y / board.Size.Y) * canvas.Y
-	for _, name in { BUY_NAME, ROBUX_NAME } do
+	for _, name in { ROBUX_NAME, BUY_NAME } do
 		local buy = Find.path(gui, name)
 		if buy and buy:IsA("GuiObject") and (buy :: GuiObject).Visible then -- caché : niveau max, ou pas de « +1 LEVEL »
 			local corner, size = (buy :: GuiObject).AbsolutePosition, (buy :: GuiObject).AbsoluteSize
@@ -1090,12 +1090,13 @@ function UpgradeController.Start()
 		end)
 	end
 
-	-- L-467 partie 1 : un interrupteur changé sans republier (Shared/LiveFeatures) remontre ou cache « +1 LEVEL ».
+	-- L-467 partie 1 : un interrupteur changé sans republier (Shared/LiveFeatures : TreadmillLevelRobux, RobuxShop) remontre ou
+	-- cache « +1 LEVEL ».
 	pcall(function()
 		local live = Shared:FindFirstChild("LiveFeatures")
 		if live and live:IsA("ModuleScript") then
 			(require :: any)(live).OnChanged(function(name: string)
-				if string.sub(name, 1, 19) == "TreadmillLevelRobux" then
+				if string.sub(name, 1, 19) == "TreadmillLevelRobux" or name == "RobuxShop" then
 					scheduleRefresh()
 				end
 			end)
