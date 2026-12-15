@@ -96,7 +96,7 @@ local function blocked(): boolean
 	if hudMask == nil then
 		hudMask = ui("HudMask") or false
 	end
-	if hudMask ~= false and type(hudMask.IsActive) == "function" and hudMask.IsActive() == true then
+	if hudMask ~= false and type(hudMask.IsActive) == "function" and (hudMask :: any).IsActive() == true then
 		return true
 	end
 	return FreeGiftAutoOpen ~= nil and FreeGiftAutoOpen.OtherWindow(playerGui(), nil) == true
@@ -145,9 +145,13 @@ local function click(button: Instance?, fn: () -> ())
 		motion = ui("Motion") or false
 	end
 	if motion ~= false and type(motion.Activated) == "function" then
-		motion.Activated(button):Connect(fn)
+		(motion :: any).Activated(button):Connect(function()
+			fn()
+		end)
 	else
-		(button :: GuiButton).Activated:Connect(fn)
+		(button :: GuiButton).Activated:Connect(function()
+			fn()
+		end)
 	end
 end
 
@@ -202,7 +206,7 @@ local function open(): boolean
 	if shop == nil or type(shop.Open) ~= "function" then
 		return false
 	end
-	shop.Open()
+	(shop :: any).Open()
 	local shopGui = if gui then gui:FindFirstChild(SHOP_SCREEN) else nil
 	return shopGui ~= nil and shopGui:IsA("ScreenGui") and shopGui.Enabled
 end

@@ -35,7 +35,11 @@ local function rank(key: string): number
 end
 
 function AutoOffer.Want(key: string, on: boolean)
-	wanted[key] = if on then true else nil
+	if on then
+		wanted[key] = true
+	else
+		wanted[key] = nil
+	end
 end
 
 function AutoOffer.CanOpen(key: string, now: number): boolean
