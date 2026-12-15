@@ -3884,6 +3884,15 @@ local Features = {
 	AutoOfferQueue = false,
 	-- L-467 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AutoOfferQueueDev = true,
+	-- L-467 partie 1 (Cantin 15/12 tard : « 5 produits +1 LEVEL, 19 à 299 R$ ») : bouton Robux « +1 LEVEL » sur le panneau du
+	-- tapis (RobuxButton, UpgradeController), chez le propriétaire, hors tuto, sous le niveau max et quand le produit du palier
+	-- existe ; le clic demande la fenêtre d'achat au serveur (remote PromptLevelSkip), qui choisit le palier selon le niveau
+	-- (Config/Monetization.LevelSkip) ; le reçu monte le tapis d'un niveau comme l'achat en $ (ShopService.GrantTreadmillLevel).
+	-- Lu à chaque appel. Éteint en PROD (C2 : achat, test humain) ; false = bouton caché, remote inerte, aucune fenêtre
+	-- d'achat, exactement comme avant (un reçu déjà payé reste livré).
+	TreadmillLevelRobux = false,
+	-- L-467 partie 1 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TreadmillLevelRobuxDev = true,
 }
 
 export type Features = typeof(Features)

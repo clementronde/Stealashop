@@ -29,7 +29,12 @@
 --     un panneau, Clément tourne son point. Aucune taille ni couleur changée ; pièces ancrées ;
 --   - textes : Title = nom de l'amélioration (Config/Upgrades), Level = « Level 5 > Level 6 » (niveaux
 --     achetés, comme MaxLevel), BuyButton.Price = prix (Shared/Format). Au niveau max : « Max level »,
---     BuyButton caché. RobuxButton toujours caché : aucun produit Robux pour ces améliorations ;
+--     BuyButton caché. RobuxButton caché, sauf L-467 partie 1 (Features.TreadmillLevelRobux / TreadmillLevelRobuxDev) :
+--     sur le panneau du TAPIS, chez le propriétaire, « +1 LEVEL » montré hors tuto (Monetization.TutorialNoPaidOffers),
+--     sous le niveau max et quand le palier du niveau a son produit (Monetization.LevelSkipOffer : boutique Robux,
+--     interrupteur, achats permis, Id ≠ 0) ; RobuxButton.Price (ou Price.Amount) = prix du palier, affichage seulement. Un clic (Activated, ou
+--     clic rattrapé comme BuyButton) envoie PromptLevelSkip sans argument : le serveur choisit le palier et ouvre la
+--     fenêtre d'achat (MonetizationService). Même garde anti double clic (PENDING_TIMEOUT) ;
 --   - chez le propriétaire, le SignGui de la copie est rangé dans son PlayerGui avec Adornee = Board
 --     (sinon Roblox n'y envoie ni clic ni appui) et ResetOnSpawn = false ; chez les autres, il reste
 --     sur Board (visible, pas cliquable). Un clic ou un appui sur BuyButton (Activated) envoie
@@ -114,6 +119,7 @@ type Entry = {
 	gui: SurfaceGui?,
 	shownLevel: number?, -- niveau dont le prix est affiché sur le panneau
 	click: RBXScriptConnection?,
+	robuxClick: RBXScriptConnection?, -- L-467 partie 1 : RobuxButton (« +1 LEVEL »)
 	pose: Vector3?, -- position du point à la pose du panneau (vague 55 : StageUpgradePoint_n avance avec le fond)
 }
 
@@ -431,6 +437,11 @@ local function clearSign(entry: Entry)
 		click:Disconnect()
 		entry.click = nil
 	end
+	local robuxClick = entry.robuxClick
+	if robuxClick then
+		robuxClick:Disconnect()
+		entry.robuxClick = nil
+	end
 	for board, link in boards do
 		if link.entry == entry then
 			boards[board] = nil
@@ -471,6 +482,45 @@ local function setText(root: Instance, name: string, text: string)
 end
 
 local scheduleRefresh: () -> ()
+
+-- L-467 partie 1 : Config/Monetization, cherché au premier besoin (false : absent, faux arbre de banc : bouton caché).
+local monetizationModule: any = nil
+local levelSkipPendingUntil = 0 -- os.clock() jusqu'où un 2e clic sur « +1 LEVEL » ne redemande rien
+
+-- L-467 partie 1 : le palier « +1 LEVEL » à montrer pour le tapis du joueur local au niveau enregistré `level`, ou nil (bouton
+-- caché) : amélioration du tapis, sous le niveau max, hors tuto, et Monetization.LevelSkipOffer. Affichage seulement : le
+-- serveur refait tout.
+local function levelSkipTier(offer: Offer, level: number): any
+	if monetizationModule == nil then
+		local ok, result = pcall(function(): any
+			local module = Config:FindFirstChild("Monetization")
+			return if module then (require :: any)(module) else nil
+		end)
+		monetizationModule = if ok and type(result) == "table" and type(result.LevelSkipOffer) == "function" then result else false
+	end
+	local m = monetizationModule
+	if m == false or offer.id ~= m.LevelSkip.Upgrade or Formulas.UpgradeCost(offer.id, level) == nil then
+		return nil
+	end
+	if m.TutorialNoPaidOffers(localPlayer) then
+		return nil
+	end
+	local _, tier = m.LevelSkipOffer(level)
+	return tier
+end
+
+-- L-467 partie 1 : clic ou appui sur RobuxButton (« +1 LEVEL »), chez le propriétaire : seule l'intention part au serveur.
+local function onLevelSkip(offer: Offer, entry: Entry)
+	if entry.owner ~= localPlayer or entry.sign == nil then
+		return
+	end
+	local level = levelOf(localPlayer, offer.id)
+	if level == nil or level ~= entry.shownLevel or os.clock() < levelSkipPendingUntil or levelSkipTier(offer, level) == nil then
+		return
+	end
+	levelSkipPendingUntil = os.clock() + PENDING_TIMEOUT
+	net.Client.PromptLevelSkip:Fire()
+end
 
 -- Clic ou appui sur BuyButton, chez le propriétaire.
 local function onBuy(offer: Offer, entry: Entry)
@@ -603,6 +653,12 @@ local function showSign(offer: Offer, entry: Entry, template: Model, plotModel: 
 		entry.click = buy.Activated:Connect(function()
 			onBuy(offer, entry)
 		end)
+		local robuxButton = Find.path(freshGui, ROBUX_NAME)
+		if robuxButton and robuxButton:IsA("GuiButton") then -- L-467 partie 1
+			entry.robuxClick = robuxButton.Activated:Connect(function()
+				onLevelSkip(offer, entry)
+			end)
+		end
 		boards[Find.path(fresh, BOARD_NAME) :: BasePart] = { offer = offer, entry = entry }
 		sign, gui = fresh, freshGui
 	end
@@ -664,7 +720,15 @@ local function showSign(offer: Offer, entry: Entry, template: Model, plotModel: 
 	end
 	local robux = Find.path(currentGui, ROBUX_NAME)
 	if robux and robux:IsA("GuiObject") then
-		robux.Visible = false -- aucun produit Robux pour ces améliorations (V0)
+		-- L-467 partie 1 : « +1 LEVEL » sur le tapis du joueur local (levelSkipTier) ; sinon caché, comme avant.
+		local tier = if owner == localPlayer and cost then levelSkipTier(offer, level) else nil
+		robux.Visible = tier ~= nil
+		if tier then
+			local amount = Find.path(robux, PRICE_NAME .. ".Amount") or Find.path(robux, PRICE_NAME)
+			if amount and (amount:IsA("TextLabel") or amount:IsA("TextButton")) then
+				(amount :: any).Text = tostring(tier.Price)
+			end
+		end
 	end
 	padPrompt(offer, entry, board, owner == localPlayer and Gamepad.IsActive() and not isPending(offer, level), cost) -- a419
 	entry.shownLevel = level
@@ -706,31 +770,36 @@ local function boardAt(screen: Vector3): (BasePart?, Vector3?)
 	return nil, nil
 end
 
--- Le BuyButton actif d'un panneau du joueur sous ce point de l'écran, ou nil.
-local function buyAt(screen: Vector3): { offer: Offer, entry: Entry }?
+-- Le bouton actif d'un panneau du joueur sous ce point de l'écran (BuyButton ; L-467 partie 1 : RobuxButton, montré
+-- seulement pour « +1 LEVEL », regardé en premier : un clic sur lui n'achète jamais en $) et son nom, ou nil. Un seul rayon.
+local function buyAt(screen: Vector3): ({ offer: Offer, entry: Entry }?, string?)
 	local board, point = boardAt(screen)
 	local link = if board then boards[board] else nil
 	if board == nil or point == nil or link == nil then
-		return nil
+		return nil, nil
 	end
 	local gui = link.entry.gui
-	local buy = if gui then Find.path(gui, BUY_NAME) else nil
-	if gui == nil or buy == nil or not buy:IsA("GuiObject") or not (buy :: GuiObject).Visible or gui.Adornee ~= board then
-		return nil -- panneau d'un autre joueur (pas dans le PlayerGui), ou niveau max
+	if gui == nil or gui.Adornee ~= board then
+		return nil, nil -- panneau d'un autre joueur (pas dans le PlayerGui)
 	end
 	-- Face avant (Front, LookVector) : à gauche de l'écran le +X de la pièce, en haut le +Y.
 	local localPoint = board.CFrame:PointToObjectSpace(point)
 	if localPoint.Z > -board.Size.Z / 2 + 0.05 then
-		return nil -- touché par le dos ou le côté
+		return nil, nil -- touché par le dos ou le côté
 	end
 	local canvas = gui.AbsoluteSize
 	local x = (0.5 - localPoint.X / board.Size.X) * canvas.X
 	local y = (0.5 - localPoint.Y / board.Size.Y) * canvas.Y
-	local corner, size = (buy :: GuiObject).AbsolutePosition, (buy :: GuiObject).AbsoluteSize
-	if x >= corner.X and x <= corner.X + size.X and y >= corner.Y and y <= corner.Y + size.Y then
-		return link
+	for _, name in { ROBUX_NAME, BUY_NAME } do
+		local buy = Find.path(gui, name)
+		if buy and buy:IsA("GuiObject") and (buy :: GuiObject).Visible then -- caché : niveau max, ou pas de « +1 LEVEL »
+			local corner, size = (buy :: GuiObject).AbsolutePosition, (buy :: GuiObject).AbsoluteSize
+			if x >= corner.X and x <= corner.X + size.X and y >= corner.Y and y <= corner.Y + size.Y then
+				return link, name
+			end
+		end
 	end
-	return nil
+	return nil, nil
 end
 
 local function onWorldClick(input: InputObject, processed: boolean)
@@ -741,8 +810,10 @@ local function onWorldClick(input: InputObject, processed: boolean)
 	if kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch then
 		return
 	end
-	local link = buyAt(input.Position)
-	if link then
+	local link, name = buyAt(input.Position)
+	if link and name == ROBUX_NAME then
+		onLevelSkip(link.offer, link.entry) -- L-467 partie 1 : « +1 LEVEL »
+	elseif link then
 		onBuy(link.offer, link.entry)
 	end
 end
@@ -963,6 +1034,8 @@ local function watchPlayer(player: Player)
 		-- faux Player de banc n'a pas toujours ces signaux.
 		pcall(function()
 			player:GetAttributeChangedSignal("TrailMultiplier"):Connect(scheduleRefresh)
+			-- L-467 partie 1 : le bouton « +1 LEVEL » se cache pendant le tuto et revient à sa fin.
+			player:GetAttributeChangedSignal("TutorialStep"):Connect(scheduleRefresh)
 			player.AttributeChanged:Connect(function(name: string)
 				if string.sub(name, 1, 4) == "Pass" then
 					scheduleRefresh()
@@ -1016,6 +1089,19 @@ function UpgradeController.Start()
 			scheduleRefresh() -- a419 : invite des panneaux allumée ou éteinte
 		end)
 	end
+
+	-- L-467 partie 1 : un interrupteur changé sans republier (Shared/LiveFeatures : TreadmillLevelRobux, RobuxShop) remontre ou
+	-- cache « +1 LEVEL ».
+	pcall(function()
+		local live = Shared:FindFirstChild("LiveFeatures")
+		if live and live:IsA("ModuleScript") then
+			(require :: any)(live).OnChanged(function(name: string)
+				if string.sub(name, 1, 19) == "TreadmillLevelRobux" or name == "RobuxShop" then
+					scheduleRefresh()
+				end
+			end)
+		end
+	end)
 
 	Players.PlayerAdded:Connect(watchPlayer)
 	Players.PlayerRemoving:Connect(function()
