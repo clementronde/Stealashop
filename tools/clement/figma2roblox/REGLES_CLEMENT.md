@@ -69,6 +69,8 @@ Tenu à jour à chaque retour de Clément. Toute session ou tout agent qui fait 
 - Alerte de vol : la valeur ($/s) en bas de la case, l'objet en 3D au-dessus (15/12).
 - Bandeau « New trail / weapon unlocked » : l'icône du trail ou de l'arme concerné (15/12).
 - Boutique : le pourcentage de chaque rareté au-dessus de sa case, hors de la case ; la case est pour l'objet (le plus grand possible) et le nom de rareté (15/12).
+- Toujours un bandeau de titre collé à la frame du dessous (aucun espace) et plus large qu'elle, débordant des deux côtés (15/12, Unlocked).
+- Toujours montrer la progression d'une récompense par la quantité de son icône, pour chaque récompense de la case : argent (billet, liasse, coffre) ET speed (1, 2, 3 chaussures) (15/12).
 
 ## Refusé (à ne plus refaire)
 - Index v5 (14/12) : copier une référence = mêmes proportions mesurées (largeur des colonnes, taille des cases, place du vide), pas seulement la même liste d'éléments. Nos fenêtres sont toujours trop grosses : mesurer la référence en % de l'écran et s'y tenir. Une case d'objet = nom au-dessus, objet, rareté en dessous, rien d'autre.
