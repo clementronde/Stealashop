@@ -127,6 +127,9 @@ export type Monetization = {
 	Passes: { [string]: boolean }, -- [clé du gamepass] = true : vu possédé à la dernière lecture (cache
 	-- de UserOwnsGamePassAsync, utilisé tant que Roblox n'a pas répondu à l'arrivée)
 	StarterPack: boolean, -- pack de départ acheté (offre unique)
+	-- L-467 (Features.StarterPackAuto) : le pack de départ s'est déjà ouvert seul (une fois par profil) ; absent = jamais,
+	-- sans changement de version (ancien profil : absent). Écrit par MonetizationService seulement.
+	StarterAutoShown: boolean?,
 	OpenNowCredit: number, -- secondes d'« Ouvrir maintenant » payées sans colis à ouvrir, retirées des prochains colis posés
 }
 

@@ -109,6 +109,16 @@ local FreeGiftAutoOpen: any = (function(): any
 	local ok, result = pcall(require, module :: any)
 	return if ok and type(result) == "table" then result else nil
 end)()
+-- L-467 (8) : file des offres ouvertes seules (voir autoOpenGift) ; absent ou en erreur : comme avant.
+local AutoOffer: any = (function(): any
+	local module = Shared:FindFirstChild("AutoOffer")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
+local AUTO_OFFER_KEY = "FreeGift" -- Shared/AutoOffer.Priority
 local CollectionService = game:GetService("CollectionService")
 
 type Tab = "Daily" | "Playtime" | "Gift" -- Gift : Free Gift (Cantin, 12/12, Features.GroupGiftClaim)
@@ -1804,10 +1814,19 @@ local function autoOpenGift()
 		OtherWindow = FreeGiftAutoOpen.OtherWindow(localPlayer:FindFirstChildOfClass("PlayerGui"), if current then current.gui else nil),
 		Masked = maskActive(),
 	})
+	-- L-467 (8 ; Features.AutoOfferQueue / AutoOfferQueueDev, lu à chaque vérification) : une offre ouverte seule à la fois
+	-- (Shared/AutoOffer : 3 min après la précédente, après le Starter Pack s'il attend). Coupé : comme avant.
+	local queue = due and AutoOffer ~= nil and (features.AutoOfferQueue == true or (features.AutoOfferQueueDev == true and isDevGame))
+	if queue and not AutoOffer.CanOpen(AUTO_OFFER_KEY, os.clock()) then
+		return
+	end
 	if due then
 		tab = "Gift"
 		open()
 		giftAutoDone = isOpen -- écran absent : on réessaie au tour suivant
+		if queue and isOpen then
+			AutoOffer.Opened(AUTO_OFFER_KEY, os.clock())
+		end
 	end
 end
 
