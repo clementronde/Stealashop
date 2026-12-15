@@ -20,6 +20,8 @@ Tenu à jour à chaque retour de Clément. Toute session ou tout agent qui fait 
 10. **Jamais un motif de bouton différent de Figma** (14/12, odds) : les carreaux du motif (croisillons fins) ont la même taille, la même transparence et la même place que dans Figma — dans la face du bouton, sous le contour, jamais sur l'ombre ; corrigé dans le convertisseur pour tous les boutons. Et le motif reste **discret** : « on ne voit que ça » (14/12) → carreaux plus petits ou moins opaques, jamais plus visibles que le texte. Choix du 14/12 : **variante C** = opacité divisée par 2 et carreaux 2 fois plus petits que la maquette d'origine.
 11. **Motif des boutons = variante C (Clément, 14/12)** : le croisillon (image `214bdeef`, fusion OVERLAY) a une opacité **divisée par 2** et des carreaux **2 fois plus petits** qu'au premier essai (« on ne voit que ça »). Appliqué dans Figma sur tous les rectangles concernés (donnée `f2r_tool/patC = 1`) et dans le convertisseur (`_tint_blended_image` : opacité Roblox = 0,5 x l'opacité de Figma, teinte de la couleur du fond ; `f2r_patch_c.py` met à niveau une ancienne extraction une seule fois). Le Quilt de 70 px (Daily CLAIM, « 19 », BUY) est un autre motif : inchangé.
 12. **Un masque Figma n'est jamais dessiné** : le groupe qui le porte coupe ses enfants (`ClipsDescendants`, coins du masque) ; les rayons restent dans leur case.
+- Jamais une croix plus haute ou plus large que le rectangle de son bandeau, sur téléphone comme sur PC (redit le 15/12 pour le feedback et l'admin en PC) : contrôle automatique obligatoire aux 3 tailles.
+- Jamais un bouton (ni son ombre) qui dépasse de la frame qui le contient (15/12, boutons de prix de la boutique) : contrôle automatique aux 4 tailles.
 
 ## Toujours
 - Toujours les alertes et bandeaux (vol, Unlocked, ruban d'event) en haut au centre, presque collés au bord haut, petits (14/12).
@@ -60,6 +62,13 @@ Tenu à jour à chaque retour de Clément. Toute session ou tout agent qui fait 
     - Figma : composant « Onglet · état (Relief / Enfoncé Moyen) » `1162:4572`, valeurs écrites dans le cadre `1156:4549`. Appliqué le 14/12 aux odds v6.2, améliorations v4, admin v7 (onglets et sous-onglets), feedback, index v2.
 
 12. **Écarts égaux entre étages empilés** (Clément, 14/12, carte VIP) : quand une carte empile trois étages (titre, rangée de pastilles ou de tuiles, boutons), les **deux écarts** entre étages sont égaux, mesurés de bord à bord sur ce qu'on voit : bas visible du titre (contour compris), haut et bas de la rangée, haut du bouton **contour noir compris**, bas du bouton **sans l'ombre** (le rebord foncé du dessous). Jamais des pastilles collées aux boutons avec du vide sous le titre. À vérifier sur toute carte à plusieurs étages (VIP, caisse exclusive, Starter Pack) : on mesure en pixels sur un zoom ×3, pas à l'œil.
+- Toujours, dans une case de récompense : icône centrée dans la case, texte petit et serré collé en bas, sous l'icône (redit le 15/12, jours 1, 3, 6, téléphone et PC).
+- Toujours mettre l'objet en avant : c'est l'élément le plus important d'une case (boutique, Index, alerte de vol) ; on réduit le texte ou les marges avant de réduire l'objet (15/12).
+- Toujours des largeurs de cases de rareté en crescendo dans la boutique : une rareté plus haute n'est jamais moins large qu'une plus basse (15/12, Légendaire plus large que Mythique refusé).
+- Index : 4 objets par ligne, nom en haut de la case, icône la plus grande possible (15/12).
+- Alerte de vol : la valeur ($/s) en bas de la case, l'objet en 3D au-dessus (15/12).
+- Bandeau « New trail / weapon unlocked » : l'icône du trail ou de l'arme concerné (15/12).
+- Boutique : le pourcentage de chaque rareté au-dessus de sa case, hors de la case ; la case est pour l'objet (le plus grand possible) et le nom de rareté (15/12).
 
 ## Refusé (à ne plus refaire)
 - Index v5 (14/12) : copier une référence = mêmes proportions mesurées (largeur des colonnes, taille des cases, place du vide), pas seulement la même liste d'éléments. Nos fenêtres sont toujours trop grosses : mesurer la référence en % de l'écran et s'y tenir. Une case d'objet = nom au-dessus, objet, rareté en dessous, rien d'autre.
@@ -95,6 +104,7 @@ Tenu à jour à chaque retour de Clément. Toute session ou tout agent qui fait 
 - Particules de pose d'un objet sur le présentoir (« pixel perfect »).
 - Admin panel v5 (« vraiment une bonne tête »), puis v7 choisie (14/12).
 - Alerte de vol v5 piste B (14/12) : petite fenêtre Rewards + cartes du Daily, faite uniquement de nos briques.
+- 15/12 : admin, drop chances, pastilles d'events, feedback et améliorations F2R validés au téléphone et en PC (DEV v2542).
 
 ## Contrôles automatiques (dans le convertisseur)
 - **Contrôle final dans Studio, obligatoire (14/12)** : après la pose, lancer `figma2roblox/f2r_check_studio.luau` (TextFits à 844 × 390, 844 × 421 et 1920 × 1022) ; « 0 coupés » avant de montrer l'écran. Le rendu hors Studio ne suffit pas : Roblox ne dessine pas un texte TextScaled sous ≈ 12 px, un cadre de 7 px coupe le mot (« EPIC » devenu « EPI » dans la boutique v9 posée). Tout cadre de texte fait au moins 13 px de haut à 844 × 390.
@@ -114,3 +124,4 @@ Tenu à jour à chaque retour de Clément. Toute session ou tout agent qui fait 
 - **Boutons de choix** (14/12, Clément) : plus de jaune pour l'état choisi ; `Relief` + `Pressed` comme les onglets, `Selected` caché, `Dim` visible au repos seulement. Commande : `f2r_prep.py admin_choice_states` (admin) ; `admin_rebuild.sh` reconstruit tout.
 
 - **Les non choisis ne sont pas grisés** (14/12, Clément) : quand un bouton ou un onglet est enfoncé, les autres restent dans leur couleur normale, en relief, sans voile. `Dim` reste caché (il n'existe plus que pour un bouton désactivé, comme SEND sans texte) ; `Shade` est un cadre vide, rien ne s'assombrit. Dans le convertisseur : `two_states_tab` cache `Dim`, `f2r_prep.py dim_off <json...>` le fait pour les écrans déjà préparés.
+- **Croix (15/12)** : le convertisseur mesure chaque `CloseButton` / `Close` dans son bandeau (`CROIX`) : marge d'au moins 3 px réels en haut et en bas à 844 x 390 et à 1920 x 1022 ; une croix trop grande est réduite autour de son centre.
