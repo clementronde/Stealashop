@@ -386,6 +386,14 @@ local function targetText(chosen: Player?): string
 	return `Target: {chosen.DisplayName} (@{chosen.Name})`
 end
 
+-- L-918 (v10) : un texte variable inséré dans un RichText ne porte jamais de balise (&, < et > échappés ; & d'abord).
+local function richEscape(text: string): string
+	local amp = string.gsub(text, "&", "&amp;")
+	local lt = string.gsub(amp, "<", "&lt;")
+	local gt = string.gsub(lt, ">", "&gt;")
+	return gt
+end
+
 local refreshPlayers: (Screen) -> ()
 
 local function targetOrNil(): Player?
@@ -722,7 +730,13 @@ refreshPlayers = function(current: Screen)
 	target = chosen
 	local text = targetText(chosen)
 	if current.targetLabel then
-		current.targetLabel.Text = text
+		if current.f2r then
+			-- L-918 (v10) : « TARGET : » en vert, le pseudo en blanc (RichText de l'écran)
+			local name = richEscape((chosen or localPlayer).Name)
+			current.targetLabel.Text = `TARGET :<font color="#FFFFFF"> {name}{if chosen == nil then " (you)" else ""}</font>`
+		else
+			current.targetLabel.Text = text
+		end
 	end
 	if current.chipLabel then
 		current.chipLabel.Text = text
@@ -1683,6 +1697,7 @@ local function bind(gui: ScreenGui)
 			gui = gui,
 			send = send,
 			setStatus = setStatus,
+			richEscape = richEscape,
 			reportOnce = reportOnce,
 			copyOr = copyOr,
 			setButtonText = setButtonText,
@@ -1874,6 +1889,7 @@ local function bind(gui: ScreenGui)
 		current.targetBoosts = {
 			gui = gui,
 			f2r = current.f2r, -- L-910 : écran F2R, titres dans TitlesSection, rien n'y est construit
+			richEscape = richEscape,
 			reportOnce = reportOnce,
 			copyOr = copyOr,
 			setButtonText = setButtonText,
