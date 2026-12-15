@@ -23,6 +23,8 @@ Tenu à jour à chaque retour de Clément. Toute session ou tout agent qui fait 
 - Jamais une croix plus haute ou plus large que le rectangle de son bandeau, sur téléphone comme sur PC (redit le 15/12 pour le feedback et l'admin en PC) : contrôle automatique obligatoire aux 3 tailles.
 - Jamais un bouton (ni son ombre) qui dépasse de la frame qui le contient (15/12, boutons de prix de la boutique) : contrôle automatique aux 4 tailles.
 - Jamais deux compteurs qui disent presque la même chose côte à côte (Index : « UNLOCKED 9/72 » + « 4/12 … AT 12/12 » refusé le 15/12) ; jamais un libellé d'état inutile (« CLAIMED », « COMMON 74 % » dans le détail de l'Index).
+- Jamais de prix barré ni de promotion dans la boutique (15/12).
+- Jamais interpréter une référence de Clément de mémoire : mesurer l'image (position d'un texte par rapport au bord, tailles relatives) avant de donner la consigne (15/12, « tu n'as pas vraiment regardé les images »).
 
 ## Toujours
 - Toujours les alertes et bandeaux (vol, Unlocked, ruban d'event) en haut au centre, presque collés au bord haut, petits (14/12).
@@ -72,6 +74,7 @@ Tenu à jour à chaque retour de Clément. Toute session ou tout agent qui fait 
 - Boutique : le pourcentage de chaque rareté au-dessus de sa case, hors de la case ; la case est pour l'objet (le plus grand possible) et le nom de rareté (15/12).
 - Toujours un bandeau de titre collé à la frame du dessous (aucun espace) et plus large qu'elle, débordant des deux côtés (15/12, Unlocked).
 - Toujours montrer la progression d'une récompense par la quantité de son icône, pour chaque récompense de la case : argent (billet, liasse, coffre) ET speed (1, 2, 3 chaussures) (15/12).
+- Boutons d'achat multiple : prix en gros dans le bouton (taille inchangée), « Buy x1 / x3 / x10 » petit, À CHEVAL sur le bord bas du bouton (moitié dedans, moitié dessous) ; les % d'objets petits, à cheval sur le bord haut de leur carte (15/12).
 
 ## Refusé (à ne plus refaire)
 - Index v5 (14/12) : copier une référence = mêmes proportions mesurées (largeur des colonnes, taille des cases, place du vide), pas seulement la même liste d'éléments. Nos fenêtres sont toujours trop grosses : mesurer la référence en % de l'écran et s'y tenir. Une case d'objet = nom au-dessus, objet, rareté en dessous, rien d'autre.
@@ -108,6 +111,7 @@ Tenu à jour à chaque retour de Clément. Toute session ou tout agent qui fait 
 - Admin panel v5 (« vraiment une bonne tête »), puis v7 choisie (14/12).
 - Alerte de vol v5 piste B (14/12) : petite fenêtre Rewards + cartes du Daily, faite uniquement de nos briques.
 - 15/12 : admin, drop chances, pastilles d'events, feedback et améliorations F2R validés au téléphone et en PC (DEV v2542).
+- 15/12 : carte pub du tapis v5 (copie mesurée d'une référence qui marche, seule l'icône change) ; Récompenses v16, Index v17, alerte de vol v14 validés.
 
 ## Contrôles automatiques (dans le convertisseur)
 - **Contrôle final dans Studio, obligatoire (14/12)** : après la pose, lancer `figma2roblox/f2r_check_studio.luau` (TextFits à 844 × 390, 844 × 421 et 1920 × 1022) ; « 0 coupés » avant de montrer l'écran. Le rendu hors Studio ne suffit pas : Roblox ne dessine pas un texte TextScaled sous ≈ 12 px, un cadre de 7 px coupe le mot (« EPIC » devenu « EPI » dans la boutique v9 posée). Tout cadre de texte fait au moins 13 px de haut à 844 × 390.
