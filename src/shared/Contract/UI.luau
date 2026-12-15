@@ -713,26 +713,36 @@ local adminElements = {
 	{ Path = "Root.Header.CloseButton", Class = BUTTON },
 	{ Path = "TargetSection.TargetLabel", Class = "TextLabel" },
 	{ Path = "GiveSection.SearchRow.SearchBox", Class = "TextBox" },
-	{ Path = "GiveSection.MutationTitle" },
+	-- L-918 (Clément 15/12, admin v10 validé) : MutationTitle, MutationList, EventsSection.EventList, les cases et Set…Button de
+	-- BaseSection et AuraKindButton passent facultatifs (absents de la maquette F2R v10 : MutationButton, EventList dans
+	-- AdminAbuseSection, − / + et LevelLabel, auras retirées le 07/12) ; l'ancien écran qui les a est contrôlé comme avant.
+	{ Path = "GiveSection.MutationTitle", Optional = true, Note = "absent de la maquette F2R v10 (L-918) : MutationButton" },
 	{ Path = "GiveSection.GiveRow.GiveButton", Class = BUTTON },
 	{ Path = "DangerSection.ResetRow.ResetProfileButton", Class = BUTTON },
 } :: { Element }
+local ADMIN_V10_GONE: { [string]: string } = {
+	["GiveSection.MutationList"] = "absent de la maquette F2R v10 (L-918) : MutationButton",
+	["EventsSection.EventList"] = "absent de la maquette F2R v10 (L-918) : EventList dans AdminAbuseSection",
+}
 for _, list in { "TargetSection.PlayerList", "GiveSection.ChoiceList", "GiveSection.MutationList", "EventsSection.EventList", "TeleportSection.ZoneList" } do
-	table.insert(adminElements, { Path = `{list}.Template`, Class = BUTTON, Template = true })
-	table.insert(adminElements, { Path = `{list}.Template.EntryName` })
-	table.insert(adminElements, { Path = `{list}.Template.Selected` })
+	local gone = ADMIN_V10_GONE[list]
+	table.insert(adminElements, { Path = `{list}.Template`, Class = BUTTON, Template = true, Optional = if gone then true else nil, Note = gone })
+	table.insert(adminElements, { Path = `{list}.Template.EntryName`, Optional = if gone then true else nil, Note = gone })
+	table.insert(adminElements, { Path = `{list}.Template.Selected`, Optional = if gone then true else nil, Note = gone })
 end
 for _, row in { "Cash", "Speed" } do -- StrengthRow n'est plus au contrat (plus de Force, v2)
 	table.insert(adminElements, { Path = `StatsSection.{row}Row.{row}Box`, Class = "TextBox" })
 	table.insert(adminElements, { Path = `StatsSection.{row}Row.Give{row}Button`, Class = BUTTON })
 end
 for _, row in { "Treadmill", "ShopLevel", "Rayons" } do -- BenchRow n'est plus au contrat (plus de banc, v2)
-	table.insert(adminElements, { Path = `BaseSection.{row}Row.{row}Box`, Class = "TextBox" })
-	table.insert(adminElements, { Path = `BaseSection.{row}Row.Set{row}Button`, Class = BUTTON })
+	local gone = "absent de la maquette F2R v10 (L-918) : − / + et LevelLabel"
+	table.insert(adminElements, { Path = `BaseSection.{row}Row.{row}Box`, Class = "TextBox", Optional = true, Note = gone })
+	table.insert(adminElements, { Path = `BaseSection.{row}Row.Set{row}Button`, Class = BUTTON, Optional = true, Note = gone })
 end
 for _, kind in { "Item", "Box", "Aura", "Trail", "Potion", "Gamepass" } do
-	table.insert(adminElements, { Path = `GiveSection.KindRow.{kind}KindButton`, Class = BUTTON })
-	table.insert(adminElements, { Path = `GiveSection.KindRow.{kind}KindButton.Selected` })
+	local gone = if kind == "Aura" then "absent de la maquette F2R v10 (L-918) : auras retirées le 07/12" else nil
+	table.insert(adminElements, { Path = `GiveSection.KindRow.{kind}KindButton`, Class = BUTTON, Optional = if gone then true else nil, Note = gone })
+	table.insert(adminElements, { Path = `GiveSection.KindRow.{kind}KindButton.Selected`, Optional = if gone then true else nil, Note = gone })
 end
 -- a527 (Cantin, 28/11) : ForceSection (prochain colis de l'admin, commande ForceNextUnbox) ; facultative : absente,
 -- AdminController la construit (version grise) sous GiveSection ; l'objet et la mutation sont ceux choisis dans GiveSection.
@@ -752,6 +762,41 @@ for _, entry in {
 	{ Path = "ContextBar.TargetAvatar", Class = "ImageLabel" },
 } do
 	table.insert(adminElements, { Path = entry.Path, Class = entry.Class, Optional = true, Note = "ContextBar construite par le code (10/12)" })
+end
+-- L-918 (Clément 15/12, admin v10 validé ; Features.AdminF2R / AdminF2RDev, Admin/PanelF2R) : noms de la maquette F2R lus par le
+-- code. Facultatifs : l'ancien écran (encore en service en DEV et en PROD) ne les a pas, et le code fait sans eux (comportement d'avant).
+-- Onglets : <X>Tab (bouton, page = section de Root.Body) et son Selected, allumé sur l'onglet choisi.
+local ADMIN_V10 = "maquette F2R v10 : lu par le code (L-918)"
+for _, entry in {
+	{ Path = "ContextBar.EnvChip", Class = "TextLabel" },
+	{ Path = "GiveSection.SearchRow.MutationButton", Class = BUTTON },
+	{ Path = "GiveSection.KindRow.CashKindButton", Class = BUTTON },
+	{ Path = "GiveSection.KindRow.SpeedKindButton", Class = BUTTON },
+	{ Path = "GiveSection.KindRow.MegaKindButton", Class = BUTTON },
+	{ Path = "GiveSection.KindRow.MegaKindButton.Selected" },
+	{ Path = "StatsSection.CashRow.NowLabel", Class = "TextLabel" },
+	{ Path = "StatsSection.SpeedRow.NowLabel", Class = "TextLabel" },
+	{ Path = "TitlesSection.TitleOwnerButton", Class = BUTTON },
+	{ Path = "TitlesSection.TitleOgButton", Class = BUTTON },
+	{ Path = "TitlesSection.TitleTesterButton", Class = BUTTON },
+	{ Path = "TitlesSection.TitleVipButton", Class = BUTTON },
+	{ Path = "TitlesSection.GiveTitleButton", Class = BUTTON },
+	{ Path = "TitlesSection.RemoveTitleButton", Class = BUTTON },
+	{ Path = "AdminAbuseSection.LaunchEventButton", Class = BUTTON },
+	{ Path = "AdminAbuseSection.EventList.Template", Class = BUTTON, Template = true },
+	{ Path = "AdminAbuseSection.EventList.Template.EntryName", Class = "TextLabel" },
+	{ Path = "AdminAbuseSection.EventList.Template.StateLabel", Class = "TextLabel" },
+	{ Path = "AdminAbuseSection.EventList.Template.ActionLabel", Class = "TextLabel" },
+	{ Path = "AdminAbuseSection.RunningList.Template.StateLabel", Class = "TextLabel" },
+	{ Path = "AdminAbuseSection.ThemeList.Template.RowMinutesBox", Class = "TextBox" },
+	{ Path = "AdminAbuseSection.ThemeList.Template.ThemeLabel", Class = "TextLabel" },
+	{ Path = "PollsSection.PollLive", Class = "GuiObject" },
+} :: { Element } do
+	table.insert(adminElements, { Path = entry.Path, Class = entry.Class, Template = entry.Template, Optional = true, Note = ADMIN_V10 })
+end
+for _, tab in { "Players", "Give", "Titles", "Teleport", "Announce", "Polls", "Mail", "Log", "Stats", "Abuse", "Reset" } do
+	table.insert(adminElements, { Path = `Tabs.{tab}Tab`, Class = BUTTON, Optional = true, Note = ADMIN_V10 })
+	table.insert(adminElements, { Path = `Tabs.{tab}Tab.Selected`, Optional = true, Note = ADMIN_V10 })
 end
 table.insert(UI.Screens, {
 	Name = "UI_Admin",

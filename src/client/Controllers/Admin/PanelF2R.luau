@@ -11,8 +11,11 @@
 --     PollsTab, MailTab, LogTab, StatsTab et AbuseTab sont des Frame : AdminController les écoute par InputBegan.
 --   - Noms de la maquette pris pour les anciens (ALIASES) : PassKindButton (sorte Gamepass), LaunchEventButton (LAUNCH de l'abuse),
 --     EnvChip (environnement, écrit seul : « DEV », « PROD »).
---   - GIVE : CashKindButton et SpeedKindButton ouvrent STATS (CashBox, SpeedBox) ; MegaKindButton dit que MEGA n'est pas dans
---     l'écran (MegaLuck…, absents) ; MutationButton fait défiler les mutations (« MUTATION: NONE ») ; ChoiceList.Template.ItemName.
+--   - GIVE : CashKindButton et SpeedKindButton ouvrent STATS (CashBox, SpeedBox) ; MegaKindButton montre
+--     GiveSection.TargetBoostSection (v10, L-918 ; une autre sorte la cache ; absente, v9 : message « not in this screen yet ») ;
+--     MutationButton fait défiler les mutations (« MUTATION: NONE ») ; ChoiceList.Template.EntryName (v10) ou ItemName (v9).
+--   - L-918 (v10) : PLAYERS, ANNOUNCE, RESET (onglet ResetTab, ResetConfirm), STOP, MEGA et sondage en cours (PollLive) lus par
+--     les modules d'avant ; les onglets sont des TextButton à enfant Selected (allumé sur l'onglet choisi par bindTabs).
 --   - STATS : NowLabel de CashRow et SpeedRow = argent et vitesse de la cible (attributs Cash et Speed du joueur).
 --
 -- API (AdminController) :
@@ -53,6 +56,7 @@ local PAGES: { [string]: string } = {
 	LogTab = "LogSection",
 	StatsTab = "StatsSection",
 	AbuseTab = "AdminAbuseSection",
+	ResetTab = "DangerSection", -- L-918 : onglet RESET de la v10
 }
 
 -- Nom d'avant → nom de la maquette.
@@ -105,12 +109,48 @@ function PanelF2R.Find(root: Instance, name: string): Instance?
 	return found
 end
 
+-- Selected d'un bouton de KindRow (son enfant Selected).
+local function mark(button: Instance, on: boolean)
+	local selected = button:FindFirstChild("Selected", true)
+	if selected and selected:IsA("GuiObject") then
+		selected.Visible = on
+	end
+end
+
 function PanelF2R.BindKinds(ctx: any, showPage: (string) -> ())
+	-- L-918 (v10) : MEGA montre GiveSection.TargetBoostSection (cartes MEGA LUCK, LOCK, FORCE, posées par-dessus la liste) ;
+	-- une autre sorte de GIVE la cache. Sans cette section (v9) : le message d'avant.
+	local mega = Find.path(ctx.gui, "KindRow.MegaKindButton")
+	local boosts = Find.path(ctx.gui, "GiveSection.TargetBoostSection")
+	if mega and mega:IsA("GuiButton") and boosts and boosts:IsA("GuiObject") then
+		local section = boosts :: GuiObject
+		local megaButton = mega :: GuiButton
+		local kindRow = megaButton.Parent :: Instance
+		ctx.connect(ctx.activated(megaButton):Connect(function()
+			for _, child in kindRow:GetChildren() do
+				if child:IsA("GuiButton") then
+					mark(child, child == megaButton)
+				end
+			end
+			section.Visible = true
+		end))
+		for _, child in kindRow:GetChildren() do
+			if child:IsA("GuiButton") and child ~= megaButton and child.Name ~= "CashKindButton" and child.Name ~= "SpeedKindButton" then
+				ctx.connect(ctx.activated(child):Connect(function()
+					section.Visible = false
+					mark(megaButton, false)
+					mark(child, true)
+				end))
+			end
+		end
+	end
 	local routes: { { button: string, page: string?, text: string } } = {
 		{ button = "CashKindButton", page = "StatsSection", text = "CASH: type an amount in STATS, then GIVE." },
 		{ button = "SpeedKindButton", page = "StatsSection", text = "SPEED: type an amount in STATS, then GIVE." },
-		{ button = "MegaKindButton", page = nil, text = "MEGA LUCK, LOCK and FORCE are not in this screen yet." },
 	}
+	if boosts == nil then
+		table.insert(routes, { button = "MegaKindButton", page = nil, text = "MEGA LUCK, LOCK and FORCE are not in this screen yet." })
+	end
 	for _, route in routes do
 		local button = Find.path(ctx.gui, `KindRow.{route.button}`)
 		if button and button:IsA("GuiButton") then

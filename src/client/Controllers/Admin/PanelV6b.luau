@@ -97,16 +97,23 @@ local function paintPoll()
 		end
 	end)
 	local status = "No poll running."
+	local live = false
 	if data and type(data.Id) == "string" and data.Id ~= "" then
 		local total = if type(data.Total) == "number" then data.Total else 0
 		if data.Ended == true then
 			status = `Poll ended · {total} vote{if total == 1 then "" else "s"}`
 		else
+			live = true
 			local left = math.max(0, math.ceil((tonumber(data.EndsAt) or 0) - Workspace:GetServerTimeNow()))
 			status = `Poll running · {left} s left · {total} vote{if total == 1 then "" else "s"}`
 		end
 	end
 	tools.setText(root, "PollStatus", status)
+	-- L-918 (maquette F2R v10) : PollLive (résultats, PollStatus, END POLL), posé par-dessus le formulaire, montré pendant un sondage.
+	local panel = Find.path(root, "PollLive")
+	if panel and panel:IsA("GuiObject") then
+		panel.Visible = live
+	end
 end
 
 function PanelV6b.ReceiveState(json: string)

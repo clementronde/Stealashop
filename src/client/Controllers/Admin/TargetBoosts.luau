@@ -203,6 +203,23 @@ function TargetBoosts.StatusText(who: Player): string
 end
 
 function TargetBoosts.Show(ctx: any)
+	if ctx.f2r == true then
+		-- L-918 (v10) : la section est dans GIVE, montrée par MegaKindButton (Admin/PanelF2R) ; permise ou non par le serveur,
+		-- c'est ce bouton qui est montré ou caché (la section aussi, coupée).
+		local section = Find.path(ctx.gui, TargetBoosts.Section)
+		if section == nil then
+			return
+		end
+		local on = TargetBoosts.IsOn()
+		local mega = Find.path(ctx.gui, "KindRow.MegaKindButton")
+		if mega and mega:IsA("GuiObject") then
+			mega.Visible = on
+		end
+		if not on and section:IsA("GuiObject") then
+			section.Visible = false
+		end
+		return
+	end
 	ctx.showPage(ctx.gui, TargetBoosts.Section, TargetBoosts.IsOn())
 end
 
@@ -216,8 +233,13 @@ function TargetBoosts.Bind(ctx: any)
 	end
 	local gui: ScreenGui = ctx.gui
 	local section = Find.path(gui, TargetBoosts.Section)
-	if section == nil and ctx.f2r == true then
-		section = Find.path(gui, "TitlesSection") -- L-910 : maquette F2R, titres seuls ; rien n'y est construit
+	local titleSection: Instance? = nil
+	if ctx.f2r == true then
+		-- L-910 : maquette F2R, titres dans TitlesSection ; L-918 (v10) : méga dans GiveSection.TargetBoostSection. Rien n'y est construit.
+		titleSection = Find.path(gui, "TitlesSection")
+		if section == nil then
+			section = titleSection
+		end
 		if section == nil then
 			return
 		end
@@ -266,8 +288,10 @@ function TargetBoosts.Bind(ctx: any)
 		end
 	end)
 	-- Titres de Config/Titles (VIP compris quand l'offre est allumée).
+	local titles: Instance = titleSection or root -- L-918 (v10) : TitlesSection, à part de la section méga
+	local T = titles.Name
 	local chosenTitle: string? = nil
-	local list = ctx.listOf(root, "TitleList.Template")
+	local list = ctx.listOf(titles, "TitleList.Template")
 	local entries = {}
 	for _, title in (if Titles then Titles.List else {}) :: { any } do
 		if title.Weekly ~= true then -- L-856 : un titre de la semaine se donne par AWARD (WeeklyList), jamais par GIVE TITLE
@@ -285,7 +309,7 @@ function TargetBoosts.Bind(ctx: any)
 		-- L-910 : maquette F2R, un bouton fixe par titre (TitleRow.Title<Id>Button, « TitleOgButton » pour OG) ; le choisi a Selected.
 		local buttons: { [string]: Instance } = {}
 		for _, entry in entries do
-			for _, child in root:GetDescendants() do
+			for _, child in titles:GetDescendants() do
 				if child:IsA("GuiButton") and string.lower(child.Name) == string.lower(`Title{entry.Id}Button`) then
 					buttons[entry.Id] = child
 				end
@@ -300,21 +324,21 @@ function TargetBoosts.Bind(ctx: any)
 			end
 		end
 		for id, button in buttons do
-			ctx.onActivated(`{S}.{button.Name}`, function()
+			ctx.onActivated(`{T}.{button.Name}`, function()
 				chosenTitle = id
 				paint()
 			end)
 		end
 		paint()
 	end
-	ctx.onActivated(`{S}.GiveTitleButton`, function()
+	ctx.onActivated(`{T}.GiveTitleButton`, function()
 		if chosenTitle == nil then
 			ctx.setStatus("Pick a title first.")
 			return
 		end
 		ctx.send("GiveTitle", nil, chosenTitle)
 	end)
-	ctx.onActivated(`{S}.RemoveTitleButton`, function()
+	ctx.onActivated(`{T}.RemoveTitleButton`, function()
 		ctx.send("GiveTitle", nil, AdminTarget.ClearText)
 	end)
 	TargetBoosts.Show(ctx)
