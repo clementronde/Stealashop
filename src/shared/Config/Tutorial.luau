@@ -769,8 +769,44 @@ local Tutorial = {
 			GoToBox = { Tag = "ShelfBox", KeepNear = true },
 			OpenBox = { Tag = "ShelfBox", KeepNear = true },
 		} :: { [string]: { Tag: string?, Name: string?, Point: boolean?, KeepNear: boolean?, Whole: boolean? } },
-		WholeHeight = 14, -- TUT-002 v6, règle 1 : studs
+		WholeHeight = 14, -- TUT-002 v6, règle 1 : studs (plus lu avec Features.TutorialV5Fix : la hauteur réelle du Model)
 		WholeMargin = 0.04, -- TUT-002 v6 : part de l'écran
+		-- Correctif du 14/12 soir (Features.TutorialV5Fix ; TUT-002, « Résultat v6 » et « Chevrons au sol : plus gros, plus
+		-- serrés ») : (1) chevrons jaunes au sol, copies de Chevron de ReplicatedStorage/Assets/FX/<Asset> dans un dossier de la
+		-- caméra, du pied du joueur vers la cible : pointe du chevron i (0, 1…) à Lead + Spacing × i studs du joueur, sans
+		-- dépasser (distance − EndGap) ; count = clamp(floor((distance − Lead − EndGap) / Spacing) + 1, 1, Max) ; la pointe du
+		-- dessin est à TipOffset studs devant le centre de Face ; posé au sol par un rayon de RayUp studs au-dessus vers le bas
+		-- sur RayDown studs (rien touché : caché), Lift studs au-dessus ; vague de clarté (WaveSpeed chevrons par seconde, du
+		-- joueur vers la cible, sur max(count, 6)).
+		Ground = {
+			Asset = "FX_Tuto_GroundArrows",
+			Max = 14,
+			Lead = 3,
+			Spacing = 4,
+			EndGap = 5,
+			TipOffset = 1.38,
+			WaveSpeed = 2,
+			Lift = 0.05,
+			RayUp = 6,
+			RayDown = 20,
+		},
+		-- (1) flèche rouge du monde (ReplicatedStorage/Assets/FX/<Asset>, son Anchor) : Hover studs au-dessus du haut de la cible
+		-- (sa boîte englobante, sinon PointHeight studs au-dessus du point visé), rebond de Bounce studs en Period s.
+		Arrow3D = {
+			Asset = "FX_Tuto_Arrow3D",
+			Hover = 3.5,
+			Bounce = 0.8,
+			Period = 0.9,
+			PointHeight = 2,
+		},
+		-- (4) pendant le tuto (étape > 0), masque Key de Controllers/UI/HudMask : dans l'écran Screen, ces éléments cachés (tous
+		-- ceux de ce nom), rien d'autre ; rendus à la fin du tuto. ADMIN et les colonnes de boutons (contrat UI_HUD, UI.Twins) :
+		-- aucun ne sert pendant le tuto.
+		Mask = {
+			Key = "Tutorial",
+			Screen = "UI_HUD",
+			Hide = { "AdminButton", "LeftRail", "LeftRailTouch", "RightRail", "RightRailTouch" },
+		},
 		-- (3) TUT-002 v6 : transparence du voile de Focus (UIStroke Veil de Clément) pendant GO TO YOUR SHOP, au lieu de la sienne
 		-- (0,22) : le reste de l'écran plus sombre, la boutique claire dans le rectangle. Sa valeur revient ensuite.
 		ShopVeil = 0.12,

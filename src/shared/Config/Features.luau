@@ -3706,6 +3706,17 @@ local Features = {
 	LockOffersL901 = false,
 	-- L-901 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	LockOffersL901Dev = true,
+	-- L-905, 14/12 soir (Clément a rejoué le tuto du DEV au format téléphone : « toujours pas bon ») : correctifs du tuto v5,
+	-- par-dessus TutorialV5 (allumé aussi). (1) chevrons jaunes au sol (FX_Tuto_GroundArrows) et flèche rouge du monde
+	-- (FX_Tuto_Arrow3D) de Clément, clonés dans la caméra, à la place de la ligne d'écran et de la flèche sur la cible
+	-- (modèles absents : comme avant) ; (2) rectangle et main posés sur un élément d'écran d'après l'AbsolutePosition des deux
+	-- écrans (plus de 58 px trop haut) ; (3) GO TO YOUR SHOP : le rectangle prend la hauteur réelle de la boutique (plus de
+	-- plafond Config/Tutorial.V5.WholeHeight) ; (4) pendant le tuto, ADMIN et les colonnes de boutons du HUD masqués
+	-- (Controllers/UI/HudMask, Tutorial.V5.Mask), rendus à la fin. TutorialController, TutorialV4Controller ; lu à chaque
+	-- image. Éteint en PROD (décision C2 : première minute du joueur) ; false = le tuto v5 d'avant ce correctif, exactement.
+	TutorialV5Fix = false,
+	-- L-905 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TutorialV5FixDev = true,
 }
 
 export type Features = typeof(Features)
