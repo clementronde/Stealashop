@@ -11,6 +11,21 @@ Source principale : `StealAShop-Art/_Vault/Savoir/Gouts_de_Clement.md` (lignes d
 
 Chaque retour de Clément sur ce domaine s'ajoute ici dans le même tour (Toujours / Jamais / Validé, daté), en plus de sa ligne dans Gouts_de_Clement.md. Une nouvelle règle qui en contredit une ancienne la remplace.
 
+## Check-list avant d'envoyer à Clément
+
+1. L'écran est capturé **dans le DEV à 844 × 390** (et PC) et comparé à la maquette ; textes coupés = 0 (script).
+2. Chaque bouton est un clone validé : liseré blanc interne, ombre avec contour, texte centré sur la face, aucun gris, aucun bouton nouveau.
+3. Onglets : écartés, ne touchent ni le cadre ni un autre cadre ; l'onglet choisi est enfoncé, sans contour jaune ni blanc ; les autres en relief non grisés.
+4. Bandeau de titre cloné, croix plus petite que son bandeau (marge haut/bas), aucune bordure manquante.
+5. Fenêtre dans le gabarit (≤ 75 % × 80 % téléphone, ≤ 1000 px PC), rien qui dépasse (zoom ×3 de chaque élément).
+6. Une seule taille de police par rôle, texte de rareté à sa couleur, 11 px minimum ; l'objet est le plus grand élément de sa case.
+7. Aucune flèche, aucun billet, aucune icône redessinés : PNG de Figma et vraies icônes ; aucune image de pack de temps.
+8. J'ai relu toutes les demandes précédentes de Clément sur cet écran (vault + fiche) et rien ne revient.
+9. Je n'ai changé que ce qui était demandé (avant/après montré) ; aucun design validé n'a bougé.
+10. Pas de promotion, pas de Robux affiché sur les bulles, « Buy xN » et % à cheval comme validé ; achat impossible = alerte rouge après clic.
+11. Mon avis (et celui de ChatGPT) est écrit, mais je ne dis pas « validé » : un sujet à la fois.
+12. Ce que je n'ai pas vérifié (Play, téléphone réel) est dit dans le message.
+
 ## Références
 
 - **Boutons validés** : `_Vault/UI/Boutons_valides.md` (recette, couleurs, ids Figma, images au nom du groupe). On y regarde : quel bouton cloner, les 5 couleurs validées (vert, bleu, rose-rouge, jaune or, violet Robux), le contour et le liseré.
@@ -61,21 +76,8 @@ Chaque retour de Clément sur ce domaine s'ajoute ici dans le même tour (Toujou
 - **Barre de PV de la vitre** : sur la vitre à hauteur de frappe, de plus en plus nette en s'approchant (45 % loin, 70 % moyen, 100 % au contact, cachée au-delà de 20 studs), au-dessus du nom des joueurs, premier coup en 4 temps ; version v4 partout, boutiques des joueurs comprises (13/12).
 
 ### Écrans validés à garder comme modèles
-- **Boutique Robux** v26 posée DEV v2582 (15/12) : une seule carte par ligne de boost (×2, ×4, ×8, MAX), le ×4 ne s'achète qu'après le ×2 (10/12) ; image qui grossit avec le palier, avec les images de la boutique (chaussures en nombre du multiplicateur, billet → liasse → coffre → pile de coffres) ; « Buy xN » à cheval sur le bas du bouton, % à cheval sur le haut des cases, boutons de prix qui ne dépassent jamais ; pas de promotion ni de prix barré (15/12) ; ne pas afficher le nombre de Robux sur les bulles de vitesse (13/12) ; sous-titre de la caisse exclusive « EXCLUSIVE ITEMS ONLY », ODDS ferré à droite (14/12) ; VIP = +15 % income, +15 % speed, titre, tag de chat (13/12).
-- **Récompenses** (Daily v22, Playtime v23, Free Gift, v16 jours 1/3/6) : même recette de carte (rayons, motif de points, gros titre, image centrée, nom sur 2 lignes) ; billets du jour 1 à 6 par valeur croissante et chaussures 1/2/3 ; tout argent donne aussi de la vitesse (basket + « +N min speed ») ; icônes aplaties jamais écrasées, centrées verticalement ; aucune valeur en $ sauf l'objet Légendaire dont le $/s est en vert sans fond ; case 1 HOUR multicolore avec la Soucoupe volante ; Day 7 = Dragon Egg ; case prise = voile + grosse coche, jamais de rond vert avec coche ; temps en chiffres jaunes sans fond ; plus de bouton CLAIM dans la case Playtime (14/12, 15/12).
-- **Free Gift** : 3 cartes égales LIKE, FAVORITE, JOIN (boutons verts sur une ligne, centrés, calés en bas), chacune avec la reproduction de l'élément Roblox à toucher ; Favorite et Join = fenêtres natives Roblox, Like = notre `LikePopup` avec « CHECKING » ; le groupe seul débloque (12/12) ; objet du groupe Golden Reindeer ; tampon DONE incliné et centré dans son rectangle (13-14/12).
-- **Index v6d / v17** (15/12) : 4 objets par ligne, nom en haut de la case, icône la plus grande, rareté en couleur, WORLD / LIMITED en onglets à gauche, « UNLOCKED n / 72 » pleine largeur qui devient « CLAIM ALL (n) », carte de zone sur toute la hauteur de la grille, bloc prix de zone en bas à droite ; ni INDEX BOOST, ni barre de zone, ni « CLAIMED », ni % de chance ; image de zone = silhouette forte sur ciel, simulée dans le vrai cadre (10/12).
-- **Améliorations** (liste en 3 onglets DEFENSE / ATTACK / MONEY, 12/12) : sans ADRENALINE, textes de progression à la taille de « 38 HP → 42 HP », aucun bouton grisé ; icônes de compétence de la famille de BatStun (rendu 3D brillant) ; Quick Grab se paie en Robux, icône G4 de Gemini (14/12). Refusées : Quick Unlock et Carry Speed (12/12).
-- **Alerte de vol** B (14-15/12) : petite fenêtre rose en relief, nom du voleur, objet 3D volé au-dessus et $/s en bas de la case, flèche = PNG de Figma, « HIT THEM! », pas de minuteur, pas de voile rouge.
-- **Bandeau « tu peux acheter »** (v7.4, 13/12) : titre centré dans le ruban cloné de Rewards, nom et prix à 13 px alignés sur le haut de l'icône (« SNOW · $180K »), l'icône du trail ou de l'arme, « YOU CAN NOW ENTER ZONE 2 » avec l'image de la zone, bouton GO (pas BUY) qui amène sur la ligne SAFE ZONE ; BUY achète tout de suite avec animation. Modèles : Snipe for Animals et Throw a Seed.
-- **Panneau du tapis** : seulement « ZONE 2 », « SPEED REQUIRED », la barre « 9.4K / 15K » (13/12) ; objectif de vitesse dans `BB_TreadmillGoal`.
-- **Carte pub du tapis** (v5, 15/12) : au-dessus du bouton Display, taille de la référence, studs à 12 %, bouton vert validé, notre chaussure.
-- **Événements v4** (13-14/12) : ruban sans fond « ×2 LUCK 6 MIN » 10 s en haut (texte de la couleur de l'événement, Montserrat Heavy contour noir), puis pastille sans fond avec la vraie icône, ×2 en bas à droite toujours visible, bulle au-dessus au survol ou au toucher ; pastilles en bas à droite au-dessus de « Night in… ».
-- **Admin v7** (14/12) : onglets GIVE (tous les objets avec leur vraie icône ICON_), TITLES, TELEPORT, POLLS, STATS, ABUSE fusionné (durée réglable par événement, liste à jour), LOG, MAIL ; rail de gauche en couleurs ; jamais de défilement horizontal ; annonces façon chat centrées en haut, grosses (≈ ×5), voile sombre comme NIGHT IN, 3 au plus, rien de coupé. Feedback (boîte aux lettres) : en-tête cloné, BUG rouge, IDEA bleu, SEND vert.
-- **Odds / drop chances v6.2** : onglets de colis sur une colonne, écartés de 6 px ; ODDS petit ; « REQUIRES ×2 » sur les cartes verrouillées ; fenêtre petite.
-- **Compte à rebours de réouverture** d'un magasin : « OPENS IN » + le temps seulement (13/12). Temps restant d'antivol affiché sur l'objet qui se déverrouille (12/12).
-- **Écran de chargement C** : MINI MART, vitrine éclatée, mascotte qui file, fond noir (12/12).
-- **Tuto v5.1** (13/12) : voile sombre 78 %, un seul rectangle sobre éclairé par étape, ligne de chevrons jaunes au sol du joueur vers la cible (gros, serrés, magnétiques, dans le bon sens), flèche rouge classique en PNG **dans le monde 3D**, main de clic classique sans pouce, fonds pris dans la zone 1 seulement ; plus de batte, plus de SKIP (13/12).
+
+Le détail écran par écran (boutique, récompenses, Index, admin, odds, améliorations, bandeaux, tuto…) est dans `valide.md` : le lire avant de toucher un de ces écrans.
 
 ## Jamais
 
@@ -97,28 +99,8 @@ Chaque retour de Clément sur ce domaine s'ajoute ici dans le même tour (Toujou
 - **Jamais valider sur capture de maquette seule** ; jamais dire « fait » sans capture dans le DEV à 844 × 390 (13/12).
 - **Jamais de refonte d'un écran aimé** : l'Index refait en 3 colonnes avec rubans de mutation fut refusé (« il était beaucoup mieux avant, même sur téléphone », 10/12) ; le prêteur sur gages habillé sans demande (27/11).
 - **Jamais de Highlight ni de forme Neon qui imite un halo** dans une UI ou une scène (13/12) ; les animations d'UI passent par des attributs lus par le code, aucun script dans l'UI.
+- **Jamais deux lignes de texte qui se touchent après le passage dans Studio** (15/12, Playtime) : Studio monte tout texte à 13 px réels au moins ; prévoir les lignes à 17 px et espacées comme le Daily v16, et contrôler la capture du DEV au zoom ×3, pas seulement le rendu de l'outil.
 
 ## Validé
 
-- 17/11 : recette de bouton Throw a Seed, croix, ombres en bas ; 18/11 : boutique Robux de la maquette, UI plus grande ; 08/11 : arbre en tuiles hexagonales (remplacé le 12/12 par la liste en 3 onglets pour les améliorations).
-- 28/11 : mutations en onglets à gauche, cartes par rareté croissante, Daily sans « TODAY », Rebirth en un écran, une taille de fenêtre commune.
-- 01/12 : bandeau de titre de couleur en relief, une seule croix, Luckiest Guy + Montserrat Black ; arbre d'améliorations « sur le jeu ».
-- 13/12 : barre de PV v4, panneau Admin v5 puis v7 (14/12), écran de la boîte aux lettres, events v4, écran des chances v6.2, bandeau v7.4, compte à rebours de réouverture, onglets admin, alerte de vol v4 puis B, annonces ×4, LikePopup v18c, barre de chargement.
-- 14/12 : Daily v22, Playtime v23, boutique v9 (fenêtre complète), Free Gift, 8 cartes de boost, Index v6d, améliorations converties, Unlocked converti, tailles téléphone v3.
-- 15/12 : Récompenses v16, Index v17 (DEV v2564), alerte de vol v14 (DEV v2549), carte pub v5, boutique v26 (DEV v2582), 14 icônes de bulles et packs (planche validée).
-- Planches F2R v11 du 15/12 : validés admin, odds, pastilles d'events, feedback, améliorations.
-
-## Check-list avant d'envoyer à Clément
-
-1. L'écran est capturé **dans le DEV à 844 × 390** (et PC) et comparé à la maquette ; textes coupés = 0 (script).
-2. Chaque bouton est un clone validé : liseré blanc interne, ombre avec contour, texte centré sur la face, aucun gris, aucun bouton nouveau.
-3. Onglets : écartés, ne touchent ni le cadre ni un autre cadre ; l'onglet choisi est enfoncé, sans contour jaune ni blanc ; les autres en relief non grisés.
-4. Bandeau de titre cloné, croix plus petite que son bandeau (marge haut/bas), aucune bordure manquante.
-5. Fenêtre dans le gabarit (≤ 75 % × 80 % téléphone, ≤ 1000 px PC), rien qui dépasse (zoom ×3 de chaque élément).
-6. Une seule taille de police par rôle, texte de rareté à sa couleur, 11 px minimum ; l'objet est le plus grand élément de sa case.
-7. Aucune flèche, aucun billet, aucune icône redessinés : PNG de Figma et vraies icônes ; aucune image de pack de temps.
-8. J'ai relu toutes les demandes précédentes de Clément sur cet écran (vault + fiche) et rien ne revient.
-9. Je n'ai changé que ce qui était demandé (avant/après montré) ; aucun design validé n'a bougé.
-10. Pas de promotion, pas de Robux affiché sur les bulles, « Buy xN » et % à cheval comme validé ; achat impossible = alerte rouge après clic.
-11. Mon avis (et celui de ChatGPT) est écrit, mais je ne dis pas « validé » : un sujet à la fois.
-12. Ce que je n'ai pas vérifié (Play, téléphone réel) est dit dans le message.
+L'historique des versions validées (date, version, chemin) est dans `valide.md`, à côté de ce fichier : le lire avant de reprendre un écran déjà validé.
