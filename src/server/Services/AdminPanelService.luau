@@ -145,6 +145,7 @@ local function text(value: any, max: number): string?
 end
 
 local function handleLog(_admin: Player): (any, string?)
+	local rtbf = switchOn("RtbfKeysFix")
 	local list: { any } = {}
 	local seen: { [string]: boolean } = {}
 	local function add(entry: any)
@@ -152,6 +153,10 @@ local function handleLog(_admin: Player): (any, string?)
 			return
 		end
 		local key = `{entry.t}|{tostring(entry.uid)}|{entry.cmd}|{tostring(entry.job)}|{tostring(entry.args)}`
+		if rtbf and entry.na == true then
+			-- Audit du 15/12 : la copie durable d'une tentative est anonyme (sans uid ni args, commande inconnue = « ? »).
+			key = `na|{entry.t}|{if Admin.ById[entry.cmd] ~= nil then entry.cmd else "?"}|{tostring(entry.job)}`
+		end
 		if seen[key] then
 			return
 		end
@@ -186,7 +191,7 @@ local function handleLog(_admin: Player): (any, string?)
 	end
 	-- Audit du 15/12 (Features.RtbfKeysFix / …Dev) : les lignes des admins sont aussi dans leur clé LogUserKey .. UserId ; seules
 	-- celles des LogDays mêmes jours sont gardées.
-	if switchOn("RtbfKeysFix") then
+	if rtbf then
 		for _, userId in Admin.UserIds do
 			for _, entry in readDay(Admin.ProdSafety.LogUserKey .. tostring(userId)) do
 				if type(entry) == "table" and type(entry.t) == "number" and days[os.date("!%Y-%m-%d", entry.t) :: string] then

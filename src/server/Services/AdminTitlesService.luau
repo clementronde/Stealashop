@@ -82,6 +82,17 @@ function AdminTitlesService.On(): boolean
 	return features.AdminTitlesTab == true or (features.AdminTitlesTabDev == true and isDev())
 end
 
+-- Audit du 15/12 (Features.RtbfKeysFix / …Dev, droit à l'effacement) : la ligne du journal d'un AWARD. Allumé, sans l'UserId du
+-- gagnant (un autre joueur que l'admin : la ligne va dans la clé de l'admin) ; coupé, « Id → UserId » et le message, comme avant.
+local function note(admin: Player, defId: string, holder: number, ok: boolean, message: string, anonymous: string?)
+	local features = Features :: any
+	if features.RtbfKeysFix == true or (features.RtbfKeysFixDev == true and isDev()) then
+		AdminService.Note(admin, "AwardTitle", defId, ok, anonymous or message)
+	else
+		AdminService.Note(admin, "AwardTitle", `{defId} → {holder}`, ok, message)
+	end
+end
+
 function AdminTitlesService.Week(): number
 	return Weekly.WeekOf(os.time())
 end
@@ -282,7 +293,7 @@ function AdminTitlesService.Award(admin: Player, id: any, expected: number?): (b
 		return false, MESSAGES.Changed
 	end
 	if not budgetOk(Enum.DataStoreRequestType.UpdateAsync) then
-		AdminService.Note(admin, "AwardTitle", `{def.Id} → {holder}`, false, MESSAGES.Budget)
+		note(admin, def.Id, holder, false, MESSAGES.Budget)
 		return false, MESSAGES.Budget
 	end
 	local week = AdminTitlesService.Week()
@@ -299,12 +310,12 @@ function AdminTitlesService.Award(admin: Player, id: any, expected: number?): (b
 		end, expires)
 	end)
 	if not okMemory then
-		AdminService.Note(admin, "AwardTitle", `{def.Id} → {holder}`, false, MESSAGES.Failed)
+		note(admin, def.Id, holder, false, MESSAGES.Failed)
 		return false, MESSAGES.Failed
 	end
 	if taken ~= holder then
 		awardedCache = nil
-		AdminService.Note(admin, "AwardTitle", `{def.Id} → {holder}`, false, MESSAGES.Already)
+		note(admin, def.Id, holder, false, MESSAGES.Already)
 		return false, MESSAGES.Already
 	end
 	local okStore, saved = pcall(function(): any
@@ -321,13 +332,13 @@ function AdminTitlesService.Award(admin: Player, id: any, expected: number?): (b
 		awardedCache = nil
 		if not wasFree then
 			-- Clé déjà à lui avant cet appel (AWARD d'avant) : elle reste, sinon le titre pourrait aller à un autre cette semaine.
-			AdminService.Note(admin, "AwardTitle", `{def.Id} → {holder}`, false, MESSAGES.Already)
+			note(admin, def.Id, holder, false, MESSAGES.Already)
 			return false, MESSAGES.Already
 		end
 		pcall(function()
 			memoryMap():RemoveAsync(key) -- prise par cet appel : rendue, l'AWARD pourra être refait
 		end)
-		AdminService.Note(admin, "AwardTitle", `{def.Id} → {holder}`, false, MESSAGES.Failed)
+		note(admin, def.Id, holder, false, MESSAGES.Failed)
 		return false, MESSAGES.Failed
 	end
 	awardedCache = nil
@@ -343,7 +354,7 @@ function AdminTitlesService.Award(admin: Player, id: any, expected: number?): (b
 	end)
 	local title = Titles.ById[def.Id]
 	local message = string.format(MESSAGES.Awarded, tostring(holder), if title then title.Label else def.Id)
-	AdminService.Note(admin, "AwardTitle", `{def.Id} → {holder}`, true, message)
+	note(admin, def.Id, holder, true, message, string.format(MESSAGES.Awarded, "a player", if title then title.Label else def.Id))
 	return true, message
 end
 

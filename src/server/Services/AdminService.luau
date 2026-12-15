@@ -512,12 +512,19 @@ end
 
 -- Audit du 15/12 (RtbfKeysFix, droit à l'effacement) : (clé, ligne écrite) d'une ligne du journal. Ligne d'un admin : sa clé
 -- LogUserKey .. UserId (nil = la clé du jour pour l'appelant), sans la cible quand ce n'est pas lui (target, tuid retirés, son nom
--- remplacé dans msg et args). Tentative de non-admin : clé du jour, anonyme (commande, réussite, message fixe, heure, serveur).
+-- remplacé dans msg et args). Tentative de non-admin : clé du jour, anonyme (commande, réussite, message fixe, heure, serveur) ;
+-- sa commande est un texte libre du client : « ? » si ce n'est pas l'Id d'une commande connue.
 local function rtbfLine(entry: LogEntry): (string?, any)
 	if entry.na == true then
-		return nil, { t = entry.t, cmd = entry.cmd, ok = entry.ok, msg = entry.msg, job = entry.job, env = entry.env, na = true }
+		local cmd = if Admin.ById[entry.cmd] ~= nil then entry.cmd else "?"
+		return nil, { t = entry.t, cmd = cmd, ok = entry.ok, msg = entry.msg, job = entry.job, env = entry.env, na = true }
 	end
 	local line = table.clone(entry)
+	if entry.cmd == "AwardTitle" then
+		-- Filet : l'ancienne forme « Id → UserId du gagnant » (un autre joueur) de AdminTitlesService, UserId retiré.
+		line.args = (string.gsub(line.args, "%s*→%s*%d+", ""))
+		line.msg = (string.gsub(line.msg, "^%d+:", "a player:"))
+	end
 	if entry.tuid ~= nil and entry.tuid ~= entry.uid then
 		local name = entry.target
 		line.target = nil
@@ -578,13 +585,24 @@ function AdminService.FlushLog()
 		table.insert(days[day], entry)
 		table.insert(lines[day], line)
 	end
+	-- Lignes perdues (file pleine) : comptées dans la première clé, comme avant ; allumé, dans la clé du jour de la première ligne
+	-- (jamais dans la clé d'un admin), créée sans ligne au besoin.
+	local lostKey = order[1]
+	if rtbf then
+		lostKey = os.date("!%Y-%m-%d", batch[1].t) :: string
+		if lost > 0 and days[lostKey] == nil then
+			days[lostKey] = {}
+			lines[lostKey] = {}
+			table.insert(order, lostKey)
+		end
+	end
 	local failed: { LogEntry } = {}
 	local denyFirst = switchOn("AdminDenyLogThrottle")
-	for index, day in order do
+	for _, day in order do
 		local entries = days[day]
 		local written = lines[day]
 		local owner = owners[day]
-		local lostHere = if index == 1 then lost else 0
+		local lostHere = if day == lostKey then lost else 0
 		local ok, err = pcall(function()
 			dataStore:UpdateAsync(day, function(old: any): ...any
 				local value = if type(old) == "table" then old else {}
@@ -611,7 +629,7 @@ function AdminService.FlushLog()
 			for _, entry in entries do
 				table.insert(failed, entry)
 			end
-			if index == 1 then
+			if day == lostKey then
 				logLost += lost
 			end
 		end

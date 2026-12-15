@@ -388,7 +388,8 @@ end
 
 local function describe(entry: Entry): string
 	local kind = if type(entry.kind) == "string" then ` [{entry.kind}]` else ""
-	return `{os.date("!%Y-%m-%d %H:%M", entry.t)} uid={entry.uid} zone={entry.zone} v={entry.v}{kind} : {entry.text}`
+	local uid = if type(entry.uid) == "number" then tostring(entry.uid) else "anonymous" -- audit du 15/12 : entrée écrite sans uid
+	return `{os.date("!%Y-%m-%d %H:%M", entry.t)} uid={uid} zone={entry.zone} v={entry.v}{kind} : {entry.text}`
 end
 
 function FeedbackService.Handle(player: Player, text: string): (boolean, string)

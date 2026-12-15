@@ -99,7 +99,7 @@ overrides["shared/LiveFeatures"] = { On = function(name)
 end }
 overrides["shared/Net/Net"] = fakeNet
 overrides["server/Services/DataService"] = { Get = function(p) return env.profiles[p] end }
-overrides["server/Services/AdminService"] = { IsAdmin = function() return false end }
+overrides["server/Services/AdminService"] = { IsAdmin = function() return true end }
 
 local function fresh(rtbf)
 	env = { rtbf = rtbf, store = {}, userIds = {}, updateCalls = 0, profiles = {} }
@@ -158,6 +158,12 @@ do
 	check(env.userIds["2026-12-11"] == nil, "allumé : aucun UserIds posé sur la clé partagée")
 	local latest = service.Latest(10)
 	check(#latest == 3 and latest[1].text == "Second player found a bug in zone four", "allumé : Latest relit la clé du jour (3 messages)")
+	local printed = {}
+	cache["server/Services/FeedbackService"] = nil
+	local quiet = load("server/Services/FeedbackService")
+	getfenv(quiet.Handle).print = function(m) table.insert(printed, m) end
+	quiet.Handle({ Name = "Admin", UserId = 1 }, "/feedback 1")
+	check(printed[2] ~= nil and string.find(printed[2], "uid=anonymous", 1, true) ~= nil, "allumé : « /feedback » écrit uid=anonymous pour une entrée sans uid (" .. tostring(printed[2]) .. ")")
 end
 
 -- 2. Coupé : comme avant -----------------------------------------------------------------------------------------------------

@@ -3,7 +3,8 @@
 -- clés de jour, seulement les lignes des mêmes jours ; coupé, les clés de jour seules. MAIL : entrées sans uid lues (uid 0).
 -- Attentes en littéraux.
 
-local adminStub = { Recent = function() return {} end, RealEnv = function() return "PROD" end, Note = function() end }
+local RECENT = {}
+local adminStub = { Recent = function() return table.clone(RECENT) end, RealEnv = function() return "PROD" end, Note = function() end }
 local FEATURES = {
 	AdminPanelV5 = true, AdminLogTab = true, AdminMailTab = true, RtbfKeysFix = true,
 }
@@ -64,6 +65,28 @@ do
 	check("L6 coupé : les clés de jour seules", cmds(payload) == "Announce,GiveCash", cmds(payload))
 	check("L7 coupé : 2 lectures (aujourd'hui, hier)", DATASTORE.calls - before == 2, DATASTORE.calls - before)
 	FEATURES.RtbfKeysFix = true
+end
+
+-- 2 bis. Une tentative de non-admin en mémoire (avec UserId) et sa copie durable anonyme : une seule ligne ------------------------
+do
+	RECENT = { { t = TIME - 5, by = "Troll", uid = 42, cmd = "VictimPlayer", args = "", ok = false, msg = "", job = "j9", env = "PROD", na = true } }
+	DATASTORE.days["AdminLog_v1/" .. today] = { Entries = {
+		{ t = TIME - 5, cmd = "?", ok = false, msg = "Not an admin.", job = "j9", env = "PROD", na = true },
+	} }
+	DATASTORE.days["AdminLog_v1/User_296770611"] = nil
+	DATASTORE.days["AdminLog_v1/User_5011925897"] = nil
+	advance(40)
+	Panel.Request(owner, "Log")
+	local payload = lastPayload()
+	check("L8 allumé : ligne na en mémoire + sa version anonyme durable : affichée une seule fois (celle de la mémoire)",
+		payload ~= nil and #payload.Entries == 1 and payload.Entries[1].uid == 42, payload and #payload.Entries)
+	FEATURES.RtbfKeysFix = false
+	advance(40)
+	Panel.Request(owner, "Log")
+	payload = lastPayload()
+	check("L9 coupé : les deux, comme avant", payload ~= nil and #payload.Entries == 2, payload and #payload.Entries)
+	FEATURES.RtbfKeysFix = true
+	RECENT = {}
 end
 
 -- 3. MAIL : entrées sans uid ---------------------------------------------------------------------------------------------------

@@ -4,6 +4,15 @@
 -- en porte un s'appelle « User_<UserId> » et porte ce seul UserId. Attentes en littéraux.
 local Services = game.Services
 
+-- Temps du banc (comme le banc adminjournal) : os.clock avance seulement quand le banc le dit.
+CLOCK = 1000
+local realOs = os
+os = setmetatable({
+	clock = function()
+		return CLOCK
+	end,
+}, { __index = realOs })
+
 for _, name in { "EventService", "AdminAbuseService", "AdminAnnounceService", "FeedbackService", "NightCycleService", "ArmoredVanService" } do
 	if Services:FindFirstChild(name) == nil then
 		local stub = node("ModuleScript", name, Services)
@@ -47,6 +56,7 @@ end
 DS = {}
 DS_IDS = {}
 DS_CALLS = {}
+FAIL_NEXT = 0 -- nombre d'UpdateAsync à faire échouer
 local function deepCopy(value)
 	if type(value) ~= "table" then
 		return value
@@ -65,6 +75,10 @@ local dataStoreService = {
 		return {
 			UpdateAsync = function(_, key, fn)
 				table.insert(DS_CALLS, { store = name, key = key })
+				if FAIL_NEXT > 0 then
+					FAIL_NEXT -= 1
+					error("écriture refusée (banc)")
+				end
 				local result, userIds = fn(deepCopy(data[key]))
 				if result ~= nil then
 					data[key] = deepCopy(result)
@@ -127,7 +141,7 @@ local function people(entries)
 				found[e[field]] = true
 			end
 		end
-		for _, field in { "by", "target", "args", "msg" } do
+		for _, field in { "by", "target", "args", "msg", "cmd" } do
 			if type(e[field]) == "string" then
 				for id, name in ids do
 					if string.find(e[field], name, 1, true) then
@@ -202,6 +216,72 @@ do
 	check("J12 clé d'admin bornée à 1000, une retirée comptée", #full.Entries == 1000 and full.Trimmed == 1 and full.Entries[1].t == 2 and full.Entries[1000].cmd == "MegaLuck", #full.Entries)
 end
 
+-- 1 bis. Relecture profonde du 15/12 -----------------------------------------------------------------------------------------
+local function keyHolds(entries, uid)
+	for _, e in entries do
+		for _, field in { "args", "msg", "target", "by", "cmd" } do
+			if type(e[field]) == "string" and string.find(e[field], tostring(uid), 1, true) then
+				return true
+			end
+		end
+		if e.tuid == uid then
+			return true
+		end
+	end
+	return false
+end
+do
+	-- J16 : AWARD d'un titre, ancienne forme « Id → UserId du gagnant » (3 = VictimPlayer).
+	local service = boot(true)
+	service.Note(owner, "AwardTitle", "W → 3", true, "3: weekly title Rich until Monday.")
+	service.FlushLog()
+	local mine = DS.AdminLog_v1 and DS.AdminLog_v1["User_1"]
+	check("J16 AwardTitle : la clé User_1 ne contient pas l'UserId 3 du gagnant (hors uid)", mine ~= nil and #mine.Entries == 1 and not keyHolds(mine.Entries, 3)
+		and mine.Entries[1].args == "W" and mine.Entries[1].msg == "a player: weekly title Rich until Monday.", mine and mine.Entries[1].msg)
+	-- J17 : un non-admin envoie un nom de joueur comme commande.
+	fire(troll, "VictimPlayer", victim, 1)
+	service.FlushLog()
+	local found = 0
+	for key, value in DS.AdminLog_v1 do
+		for _, e in value.Entries do
+			for _, field in { "cmd", "args", "msg", "by", "target" } do
+				if type(e[field]) == "string" and string.find(e[field], "VictimPlayer", 1, true) then
+					found += 1
+				end
+			end
+		end
+	end
+	local day = DS.AdminLog_v1[DAY]
+	check("J17 commande inventée par un non-admin : le nom n'apparaît dans aucune clé, commande « ? »", found == 0 and day ~= nil and #day.Entries == 1 and day.Entries[1].cmd == "?", found)
+end
+do
+	-- J18 : premier UpdateAsync en échec, puis vidage suivant : ligne dans User_1, anonymisée, sans perte.
+	local service = boot(true)
+	fire(owner, "GiveItem", victim, nil, ITEM)
+	FAIL_NEXT = 1
+	service.FlushLog()
+	local queue = service.PeekLog()
+	check("J18 échec : rien d'écrit, la ligne reste en file, complète", (DS.AdminLog_v1 == nil or DS.AdminLog_v1["User_1"] == nil) and #queue == 1 and queue[1].tuid == 3, #queue)
+	service.FlushLog()
+	local mine = DS.AdminLog_v1["User_1"]
+	check("J19 vidage suivant : une ligne dans User_1, sans cible ni nom, file vide", mine ~= nil and #mine.Entries == 1 and mine.Entries[1].tuid == nil
+		and mine.Entries[1].target == nil and not keyHolds(mine.Entries, 3) and string.find(mine.Entries[1].msg, "VictimPlayer", 1, true) == nil
+		and #service.PeekLog() == 0 and DS_IDS.AdminLog_v1["User_1"][1] == 1, mine and #mine.Entries)
+end
+do
+	-- J20 : file pleine, lignes perdues comptées dans la clé du jour, jamais dans celle d'un admin.
+	local service = boot(true)
+	for _ = 1, 205 do
+		fire(owner, "MegaLuck", owner, nil, "Clear")
+	end
+	local _, lostBefore = service.PeekLog()
+	service.FlushLog()
+	local mine = DS.AdminLog_v1["User_1"]
+	local day = DS.AdminLog_v1[DAY]
+	check("J20 5 lignes perdues : Lost = 5 dans la clé du jour (sans ligne), 0 chez l'admin, 200 lignes chez lui", lostBefore == 5 and day ~= nil and day.Lost == 5
+		and #day.Entries == 0 and mine ~= nil and mine.Lost == 0 and #mine.Entries == 200, `{lostBefore} {day and day.Lost} {mine and mine.Lost}`)
+end
+
 -- 2. Coupé : exactement comme avant (une clé par jour, champs intacts, aucun UserIds) -----------------------------------------
 do
 	local service = boot(false)
@@ -216,6 +296,13 @@ do
 	check("J14 coupé : quatre lignes d'avant, cible et nom gardés", #day == 4 and day[1].tuid == 3 and day[1].target == "VictimPlayer"
 		and string.find(day[1].msg, "VictimPlayer", 1, true) ~= nil and day[4].by == "TrollPlayer" and day[4].uid == 4 and day[4].na == true, #day)
 	check("J15 coupé : aucun UserIds posé", DS_IDS.AdminLog_v1[DAY] == nil)
+	service.Note(owner, "AwardTitle", "W → 3", true, "3: weekly title Rich until Monday.")
+	fire(troll, "VictimPlayer", victim, 1)
+	CLOCK += 100
+	fire(troll, "VictimPlayer", victim, 1)
+	service.FlushLog()
+	local last = store[DAY].Entries
+	check("J21 coupé : AwardTitle et commande inventée écrits tels quels, comme avant", #last == 6 and last[5].args == "W → 3" and last[6].cmd == "VictimPlayer", #last)
 end
 
 print(`banc rtbf J : {CHECKS} vérification(s), {FAILS} échec(s)`)
