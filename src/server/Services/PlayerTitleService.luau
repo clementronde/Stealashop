@@ -34,6 +34,11 @@
 --                                                           « Unknown ». Sans appel, rien ne change.
 --   PlayerTitleService.AdminClearGranted(player) -> (ok, raison?)  L-856 (RESET « Titles » du panneau admin v5) : titres donnés
 --                                                           par un admin retirés, titre choisi par le joueur gardé
+-- L-856 (Clément 14/12, Features.AdminTitlesTab / …Dev, lu par AdminTitlesService.On) : GIVE TITLE donne le titre POUR TOUJOURS :
+-- AdminGrant l'ajoute aussi au champ TitlesGranted du profil (Ids connus, sans titre de la semaine) et renvoie (true, « Saved ») ;
+-- REMOVE TITLE (AdminGrant(nil)) et AdminClearGranted vident ce champ. Titres possédés = en plus TitlesGranted et les titres de
+-- la semaine (AdminTitlesService.Owned). Un titre de la semaine (Config/Titles, Weekly) est refusé par AdminGrant (« Unknown »).
+-- Coupé : TitlesGranted jamais lu ni écrit, aucun titre de la semaine, exactement comme avant.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -55,6 +60,43 @@ local enabled = false
 local owned: { [Player]: { string } } = {}
 local infos: { [Player]: Titles.Info } = {} -- ce que le serveur a lu du groupe, par joueur
 local granted: { [Player]: { string } } = {} -- L-797 : titres donnés par un admin pour la session (AdminGrant)
+
+-- L-856 : AdminTitlesService cherché au premier besoin (pas de require croisé au chargement ; absent d'un banc : coupé).
+local adminTitlesModule: any = nil
+local function adminTitles(): any
+	if adminTitlesModule == nil then
+		local ok, result = pcall(function(): any
+			local module = script.Parent:FindFirstChild("AdminTitlesService")
+			return if module ~= nil then (require :: any)(module) else nil
+		end)
+		adminTitlesModule = if ok and type(result) == "table" then result else false
+	end
+	return if adminTitlesModule then adminTitlesModule else nil
+end
+
+local function savedOn(): boolean
+	local service = adminTitles()
+	if service == nil then
+		return false
+	end
+	local ok, on = pcall(service.On)
+	return ok and on == true
+end
+
+-- L-856 : titres donnés pour toujours, lisibles (Ids connus de Config/Titles, sans titre de la semaine, sans doublon).
+local function savedTitles(value: any): { string }
+	local list: { string } = {}
+	if type(value) ~= "table" then
+		return list
+	end
+	for _, id in value do
+		local title = if type(id) == "string" then Titles.ById[id] else nil
+		if title ~= nil and title.Weekly ~= true and table.find(list, id) == nil and #list < #Titles.List then
+			table.insert(list, id)
+		end
+	end
+	return list
+end
 
 local function log(message: string)
 	if IS_STUDIO then
@@ -161,6 +203,21 @@ local function compute(player: Player): { string }?
 			end
 		end
 	end
+	if savedOn() then -- L-856 : titres donnés pour toujours, puis titres de la semaine
+		local more = savedTitles(data and (data :: any).TitlesGranted)
+		local service = adminTitles()
+		local okWeekly, weekly = pcall(service.Owned, player)
+		if okWeekly and type(weekly) == "table" then
+			for _, id in weekly do
+				table.insert(more, id)
+			end
+		end
+		for _, id in more do
+			if Titles.ById[id] ~= nil and table.find(list, id) == nil then
+				table.insert(list, id)
+			end
+		end
+	end
 	owned[player] = list
 	publish(player)
 	return list
@@ -227,14 +284,18 @@ function PlayerTitleService.AdminGrant(player: Player, titleId: string?): (boole
 	if infos[player] == nil or data == nil then
 		return false, "NotReady"
 	end
+	local saved = savedOn()
 	if titleId == nil then
 		granted[player] = nil
+		if saved then
+			(data :: any).TitlesGranted = nil -- L-856 : REMOVE TITLE retire aussi les titres donnés pour toujours
+		end
 		data.Title = ""
 		compute(player)
 		log(`{player.Name} : titres donnés par un admin retirés, aucun titre montré`)
 		return true, nil
 	end
-	if Titles.ById[titleId] == nil then
+	if Titles.ById[titleId] == nil or Titles.ById[titleId].Weekly == true then
 		return false, "Unknown"
 	end
 	local list = granted[player] or {}
@@ -242,10 +303,17 @@ function PlayerTitleService.AdminGrant(player: Player, titleId: string?): (boole
 	if table.find(list, titleId) == nil then
 		table.insert(list, titleId)
 	end
+	if saved then -- L-856 : GIVE TITLE pour toujours (champ TitlesGranted du profil)
+		local keep = savedTitles((data :: any).TitlesGranted)
+		if table.find(keep, titleId) == nil then
+			table.insert(keep, titleId)
+		end
+		(data :: any).TitlesGranted = keep
+	end
 	data.Title = titleId
 	compute(player)
-	log(`{player.Name} : titre « {titleId} » donné par un admin (session)`)
-	return true, nil
+	log(`{player.Name} : titre « {titleId} » donné par un admin ({if saved then "pour toujours" else "session"})`)
+	return true, if saved then "Saved" else nil
 end
 
 -- L-856 (RESET « Titles » du panneau admin v5) : retire les seuls titres donnés par un admin (AdminGrant). Le titre sauvegardé
@@ -259,8 +327,14 @@ function PlayerTitleService.AdminClearGranted(player: Player): (boolean, string?
 	if infos[player] == nil or data == nil then
 		return false, "NotReady"
 	end
-	local given = granted[player] or {}
+	local given = table.clone(granted[player] or {})
 	granted[player] = nil
+	if savedOn() then -- L-856 : les titres donnés pour toujours aussi
+		for _, id in savedTitles((data :: any).TitlesGranted) do
+			table.insert(given, id)
+		end
+		(data :: any).TitlesGranted = nil
+	end
 	local list = compute(player) or {}
 	local title = data.Title
 	if type(title) == "string" and title ~= "" and table.find(given, title) ~= nil and table.find(list, title) == nil then

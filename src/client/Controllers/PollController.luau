@@ -1,0 +1,207 @@
+--!strict
+-- PollController (L-856, Clément ; L-892 point 8 « OK V0 » ; maquette UI-019 v7 « Sondage chez les joueurs » ; client) : l'écran
+-- UI_Poll de Clément, ouvert chez chaque joueur pendant un sondage d'admin (remote PollState, envoyé par AdminPollService ;
+-- interrupteur Features.AdminPollsTab côté serveur : coupé, rien n'arrive et rien ne s'ouvre).
+--
+-- Noms (Contract/UI, facultatifs) : Root, QuestionLabel, quatre choix ChoiceButton1 à ChoiceButton4 (ou quatre boutons nommés
+-- ChoiceButton, dans l'ordre de leur LayoutOrder) avec, dans chacun : LetterLabel, AnswerLabel, PercentLabel, BarFill (largeur =
+-- part des votes), YourVoteMark (montré sur le choix du joueur) ; TimerLabel, VotesLabel, CloseButton. Un choix sans réponse est
+-- caché. Un appui sur un choix envoie PollVote(Id, n) une fois (le serveur refuse un second vote) ; CloseButton ferme l'écran
+-- jusqu'au sondage suivant. PollState("") : écran fermé.
+-- Sans UI_Poll : rien n'est montré (aucun repli : l'écran est à Clément), une ligne dans la sortie.
+-- Touché dans l'écran : Enabled, Text des étiquettes, Visible des choix et de YourVoteMark, Size de BarFill (largeur seulement).
+--
+-- API (bancs) :
+--   PollController.Apply(gui, data)        remplit l'écran d'après un état (table décodée)
+--   PollController.Choices(gui) -> { GuiButton }
+
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
+
+local PollController = {}
+
+local SCREEN = "UI_Poll"
+local LETTERS = { "A", "B", "C", "D" }
+local localPlayer = Players.LocalPlayer
+
+local net: any = nil
+local current: any = nil -- dernier état reçu
+local closedId: string? = nil -- sondage fermé par CloseButton
+local voted: { [string]: boolean } = {}
+local bound: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+local said = false
+local ticking = false
+
+local function timerText(data: any): string
+	if data.Ended == true then
+		return "ENDED"
+	end
+	local left = math.max(0, math.ceil((tonumber(data.EndsAt) or 0) - Workspace:GetServerTimeNow()))
+	return string.format("%d:%02d", left // 60, left % 60)
+end
+
+local function setText(root: Instance, name: string, value: string)
+	local found = Find.path(root, name)
+	if found and (found:IsA("TextLabel") or found:IsA("TextButton")) then
+		(found :: any).Text = value
+	end
+end
+
+function PollController.Choices(gui: Instance): { GuiButton }
+	local list: { GuiButton } = {}
+	for index = 1, 4 do
+		local found = Find.path(gui, `ChoiceButton{index}`)
+		if found and found:IsA("GuiButton") then
+			table.insert(list, found)
+		end
+	end
+	if #list > 0 then
+		return list
+	end
+	for _, found in Find.all(gui, "ChoiceButton") do
+		if found:IsA("GuiButton") then
+			table.insert(list, found)
+		end
+	end
+	table.sort(list, function(a: GuiButton, b: GuiButton): boolean
+		if a.LayoutOrder ~= b.LayoutOrder then
+			return a.LayoutOrder < b.LayoutOrder
+		end
+		return a.AbsolutePosition.X + a.AbsolutePosition.Y * 10000 < b.AbsolutePosition.X + b.AbsolutePosition.Y * 10000
+	end)
+	return list
+end
+
+local function screen(): ScreenGui?
+	local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
+	local gui = if playerGui then playerGui:FindFirstChild(SCREEN) else nil
+	return if gui and gui:IsA("ScreenGui") then gui else nil
+end
+
+function PollController.Apply(gui: Instance, data: any)
+	local answers: { string } = if type(data.Answers) == "table" then data.Answers else {}
+	local counts: { number } = if type(data.Counts) == "table" then data.Counts else {}
+	local total = if type(data.Total) == "number" then data.Total else 0
+	local mine = if type(data.Mine) == "number" then data.Mine else 0
+	setText(gui, "QuestionLabel", tostring(data.Question or ""))
+	for index, button in PollController.Choices(gui) do
+		local answer = answers[index]
+		button.Visible = answer ~= nil
+		if answer ~= nil then
+			local share = if total > 0 then (counts[index] or 0) / total else 0
+			setText(button, "LetterLabel", LETTERS[index] or "")
+			setText(button, "AnswerLabel", tostring(answer))
+			setText(button, "PercentLabel", `{math.floor(share * 100 + 0.5)}%`)
+			local bar = Find.path(button, "BarFill")
+			if bar and bar:IsA("GuiObject") then
+				bar.Size = UDim2.new(share, 0, bar.Size.Y.Scale, bar.Size.Y.Offset)
+			end
+			local mark = Find.path(button, "YourVoteMark")
+			if mark and mark:IsA("GuiObject") then
+				mark.Visible = mine == index
+			end
+		end
+	end
+	setText(gui, "VotesLabel", `{total} VOTE{if total == 1 then "" else "S"}`)
+	setText(gui, "TimerLabel", timerText(data))
+end
+
+local function bind(gui: ScreenGui)
+	if bound[gui] then
+		return
+	end
+	bound[gui] = true
+	for index, button in PollController.Choices(gui) do
+		button.Activated:Connect(function()
+			local state = current
+			if state == nil or state.Ended == true or type(state.Id) ~= "string" or voted[state.Id] or (state.Mine or 0) ~= 0 then
+				return
+			end
+			if net == nil or net.Client.PollVote == nil then
+				return
+			end
+			voted[state.Id] = true
+			net.Client.PollVote:Fire(state.Id, index)
+		end)
+	end
+	local close = Find.path(gui, "CloseButton")
+	if close and close:IsA("GuiButton") then
+		close.Activated:Connect(function()
+			closedId = if current then current.Id else nil
+			gui.Enabled = false
+		end)
+	end
+end
+
+local function refresh()
+	local gui = screen()
+	if gui == nil then
+		if current ~= nil and not said then
+			said = true
+			if RunService:IsStudio() then
+				print("[PollController] UI_Poll absent : sondage pas montré (écran de Clément à poser)")
+			end
+		end
+		return
+	end
+	bind(gui)
+	if current == nil or current.Id == closedId then
+		gui.Enabled = false
+		return
+	end
+	PollController.Apply(gui, current)
+	gui.Enabled = true
+	if not ticking then
+		-- Minuteur : une fois par seconde, seulement tant qu'un sondage est montré (aucun sans sondage).
+		ticking = true
+		task.spawn(function()
+			while current ~= nil and gui.Enabled do
+				task.wait(1)
+				if current ~= nil then
+					setText(gui, "TimerLabel", timerText(current))
+				end
+			end
+			ticking = false
+		end)
+	end
+end
+
+function PollController.Start()
+	local ok, result = pcall(function(): any
+		local loaded = (require :: any)(Shared:WaitForChild("Net"):WaitForChild("Net"))
+		return if loaded.Client.PollState ~= nil then loaded else nil
+	end)
+	if not ok or type(result) ~= "table" then
+		return
+	end
+	net = result
+	net.Client.PollState:Connect(function(json: string)
+		if json == "" then
+			current = nil
+		else
+			local okJson, data = pcall(function(): any
+				return HttpService:JSONDecode(json)
+			end)
+			if not okJson or type(data) ~= "table" or type(data.Id) ~= "string" then
+				return
+			end
+			current = data
+		end
+		refresh()
+	end)
+	-- Écran remis à la réapparition (ResetOnSpawn) : l'état en cours y est remis.
+	local playerGui = localPlayer:WaitForChild("PlayerGui")
+	playerGui.ChildAdded:Connect(function(child: Instance)
+		if child.Name == SCREEN and current ~= nil then
+			refresh()
+		end
+	end)
+end
+
+return PollController

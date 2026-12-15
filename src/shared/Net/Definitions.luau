@@ -1311,6 +1311,43 @@ local List: { RemoteDef } = {
 		Reliable = true,
 		Args = { { Name = "ownerUserId", Kind = "int" } },
 	},
+	{
+		-- L-856 (Features.AdminPollsTab) : LAUNCH POLL de l'onglet POLLS du panneau admin. Durée (s), question, 2 à 4 réponses
+		-- (texte : 4 octets × Config/Admin.PanelV6.Polls.QuestionMax ou AnswerMax caractères). Forme seulement : AdminPollService
+		-- revérifie l'admin de Config/Admin.UserIds, l'interrupteur, la durée (liste Durations), les longueurs, et filtre le texte.
+		Name = "AdminPoll",
+		Direction = "ClientToServer",
+		Reliable = true,
+		Args = {
+			{ Name = "seconds", Kind = "int", Min = 1, Max = 600 },
+			{ Name = "question", Kind = "string", Max = 320 },
+			{ Name = "answer1", Kind = "string", Max = 120 },
+			{ Name = "answer2", Kind = "string", Max = 120 },
+			{ Name = "answer3", Kind = "string", Min = 0, Max = 120, Optional = true },
+			{ Name = "answer4", Kind = "string", Min = 0, Max = 120, Optional = true },
+		},
+		RatePerSecond = 1, -- V0 : AdminPollService ajoute Polls.Cooldown par admin
+	},
+	{
+		-- L-856 (Features.AdminPollsTab) : vote d'un joueur (ChoiceButton de UI_Poll) : Id du sondage en cours et choix (1 à 4).
+		-- Ouvert à tout joueur : AdminPollService refuse un sondage fini ou inconnu, un choix hors des réponses et un second vote.
+		Name = "PollVote",
+		Direction = "ClientToServer",
+		Reliable = true,
+		Args = {
+			{ Name = "pollId", Kind = "string", Max = MAX_ID_LENGTH },
+			{ Name = "choice", Kind = "int", Min = 1, Max = 4 },
+		},
+		RatePerSecond = 2,
+	},
+	{
+		-- L-856 : état du sondage à chaque joueur du serveur (JSON : Id, Question, Answers, Counts, Total, EndsAt, Ended, Mine ;
+		-- texte déjà filtré) ; "" = plus de sondage (écran fermé). PollController (UI_Poll), Admin/PanelV6b (PollResultList).
+		Name = "PollState",
+		Direction = "ServerToClient",
+		Reliable = true,
+		Args = { { Name = "json", Kind = "string", Min = 0, Max = 4000 } },
+	},
 }
 
 -- a486 (économie « B/T ») : avec la table 2 de l'économie, la borne de `value` du remote AdminCommand suit
