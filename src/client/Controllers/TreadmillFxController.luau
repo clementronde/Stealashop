@@ -47,6 +47,13 @@
 -- se fait toutes les CheckInterval s et à chaque changement (attribut, tag, joueur). Avec le streaming,
 -- une pièce qui arrive pendant la course fait repartir le tapis au contrôle suivant.
 --
+-- Audit copie conforme 15/12 (Features.ProtoFidelityWorld / …Dev, lu à chaque départ de course ; L-460 point 2 ;
+-- tools/clement/tapis_gold_proto.luau) : sur le Gold, les attributs de course posés par Clément sont lus sur tout le
+-- tapis : RunOnly = true (émetteur, lumière, Beam, Trail allumés en course), RunRate (Rate d'un émetteur en course),
+-- StepEmit (Emit(StepEmit) à chaque apparition du gain : à chaque hausse de l'attribut Speed du coureur, autant
+-- d'apparitions que les pops du tapis, TreadmillRhythm.Rate ou GainPops.PerSecond, réparties sur leur Period).
+-- Coupé : comme avant.
+--
 -- API (pour les bancs) : TreadmillFxController.IsAnimating(model) -> boolean,
 -- TreadmillFxController.ActiveCount() -> number.
 
@@ -54,12 +61,29 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local FX = require(Config:WaitForChild("TreadmillFX")) :: any
 local Settings = require(Config:WaitForChild("Settings")) :: any
+
+-- Audit copie conforme 15/12 : modules chargés s'ils sont là (bancs à liste de modules fixe) ; absents : coupé, comme avant.
+local function optionalModule(parent: Instance, name: string): any
+	local module = parent:FindFirstChild(name)
+	if module and module:IsA("ModuleScript") then
+		local ok, result = pcall(require, module :: any)
+		if ok and type(result) == "table" then
+			return result
+		end
+	end
+	return nil
+end
+local FeaturesCfg: any = optionalModule(Config, "Features") or {}
+local ProductIdsCfg: any = optionalModule(Config, "ProductIds") or {}
+local LiveFeatures: any = optionalModule(Shared, "LiveFeatures")
+local TreadmillRhythm: any = optionalModule(Shared, "TreadmillRhythm")
 
 -- Contrat (10.4) et attributs posés par le serveur.
 local TREADMILL_TAG = "Treadmill"
@@ -267,6 +291,88 @@ local function belt(anim: Anim, model: Instance, direction: number)
 	end)
 end
 
+-- Audit copie conforme 15/12 (Features.ProtoFidelityWorld, ou …Dev dans le jeu DEV).
+local function protoWorldOn(): boolean
+	return FeaturesCfg.ProtoFidelityWorld == true
+		or (FeaturesCfg.ProtoFidelityWorldDev == true and ProductIdsCfg.IsDev == true)
+end
+
+-- Apparitions du gain d'un crédit du tapis (une hausse de Speed) et la durée sur laquelle elles se répartissent, comme
+-- les pops : rythme du tapis allumé, TreadmillRhythm.Rate au multiplicateur de ce crédit (attribut TreadmillMultiplier,
+-- publié par le serveur juste avant la hausse) et au plafond du téléphone (même test que TreadmillRhythmController) ;
+-- sinon GainPops.PerSecond s'il est allumé ; sinon un seul gain.
+local function appearances(runner: Player): (number, number)
+	local rhythm = FX.Rhythm
+	if TreadmillRhythm ~= nil and LiveFeatures ~= nil and type(rhythm) == "table" then
+		local ok, on = pcall(LiveFeatures.On, "TreadmillRhythm")
+		if ok and on == true then
+			local multiplier = runner:GetAttribute("TreadmillMultiplier")
+			local phone = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+			local rate = TreadmillRhythm.Rate(rhythm, if type(multiplier) == "number" then multiplier else 1, phone)
+			return rate, rhythm.Period
+		end
+	end
+	local pops = FX.GainPops
+	if type(pops) == "table" and pops.Enabled == true then
+		return pops.PerSecond, pops.Period
+	end
+	return 1, 1
+end
+
+-- Audit copie conforme 15/12 (L-460 point 2) : RunOnly, RunRate et StepEmit de Clément, lus sur tout le tapis.
+local function runAttributes(anim: Anim, model: Instance)
+	local steps: { { emitter: ParticleEmitter, count: number } } = {}
+	for _, item in model:GetDescendants() do
+		if
+			item:GetAttribute("RunOnly") == true
+			and (item:IsA("ParticleEmitter") or item:IsA("Light") or item:IsA("Beam") or item:IsA("Trail"))
+		then
+			set(anim, item, "Enabled", true)
+		end
+		if item:IsA("ParticleEmitter") then
+			local emitter = item :: ParticleEmitter
+			local rate = emitter:GetAttribute("RunRate")
+			if type(rate) == "number" and rate >= 0 then
+				set(anim, emitter, "Rate", rate)
+			end
+			local count = emitter:GetAttribute("StepEmit")
+			if type(count) == "number" and count >= 1 then
+				table.insert(steps, { emitter = emitter, count = math.floor(count) })
+			end
+		end
+	end
+	if #steps == 0 then
+		return
+	end
+	local runner = anim.runner
+	local last = runner:GetAttribute("Speed")
+	local left, gap, untilNext = 0, 0, 0
+	table.insert(
+		anim.conns,
+		runner:GetAttributeChangedSignal("Speed"):Connect(function()
+			local speed = runner:GetAttribute("Speed")
+			if type(speed) == "number" and type(last) == "number" and speed > last then
+				local count, period = appearances(runner)
+				left, gap, untilNext = count, period / math.max(1, count), 0
+			end
+			last = speed
+		end)
+	)
+	addStep(anim, function(dt: number)
+		if left <= 0 then
+			return
+		end
+		untilNext -= dt
+		while left > 0 and untilNext <= 0 do
+			for _, step in steps do
+				step.emitter:Emit(step.count)
+			end
+			left -= 1
+			untilNext += gap
+		end
+	end)
+end
+
 local function gold(anim: Anim, model: Instance, fx: Instance)
 	local c = FX.Gold
 	emitterOn(anim, find(model, "Belt/RunBurstPoint/RunBurst"))
@@ -277,6 +383,9 @@ local function gold(anim: Anim, model: Instance, fx: Instance)
 	colorStep(anim, model:FindFirstChild("GoldGlow"), Color3.new(1, 1, 1), function(t: number): number
 		return c.GlowTint * pulse(c.GlowOmega, t)
 	end)
+	if protoWorldOn() then
+		runAttributes(anim, model)
+	end
 end
 
 local function cashRegister(anim: Anim, model: Instance, fx: Instance)

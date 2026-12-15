@@ -121,6 +121,12 @@ local function tagEnabled(): boolean
 	return Features.AntiTheftTag == true or (Features.AntiTheftTagDev == true and ProductIds.IsDev == true)
 end
 
+-- Audit copie conforme 15/12 : rayon de pose du badge qui touche les pièces de l'objet (lu à chaque pose).
+local function protoWorldOn(): boolean
+	return Features.ProtoFidelityWorld == true
+		or (Features.ProtoFidelityWorldDev == true and ProductIds.IsDev == true)
+end
+
 -- L-546 : le badge du kit, si l'interrupteur est allumé et qu'il est livré (Model), sinon nil (les chaînes).
 local function tagTemplate(kit: Instance): Model?
 	if not tagEnabled() then
@@ -283,6 +289,19 @@ local function wrapTag(item: Model, template: Model): Model?
 			table.insert(filter, part)
 		end
 		params.FilterDescendantsInstances = filter
+		-- Audit copie conforme 15/12 (Features.ProtoFidelityWorld / …Dev) : les pièces d'un objet posé sont en
+		-- CanQuery = false (UnboxService, serveur) et aucun rayon ne les touche, même en Include ; comme le prototype
+		-- (antivol_tag_proto.luau:188), elles passent en CanQuery = true, en local et le temps de ces rayons seulement
+		-- (aucune attente entre les deux : aucun autre système ne le voit), puis reprennent leur valeur.
+		local queried: { BasePart } = {}
+		if protoWorldOn() then
+			for _, part in visible do
+				if not part.CanQuery then
+					part.CanQuery = true
+					table.insert(queried, part)
+				end
+			end
+		end
 		local tries: { { number } } = { { x, y }, { 0, y }, { 0, 0 } }
 		for _, try in tries do
 			local from = cf:PointToWorldSpace(Vector3.new(try[1], try[2], -hz - 1))
@@ -295,6 +314,9 @@ local function wrapTag(item: Model, template: Model): Model?
 				z = cf:PointToObjectSpace(hit.Position).Z
 				break
 			end
+		end
+		for _, part in queried do
+			part.CanQuery = false
 		end
 	end
 	local tag = template:Clone()
