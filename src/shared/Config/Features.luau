@@ -3860,6 +3860,13 @@ local Features = {
 	DisplaySlotOffer = false,
 	-- L-467 partie 3 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	DisplaySlotOfferDev = true,
+	-- L-467 partie 2 (Cantin, 15/12) : le prix Open Now du palier (19 ou 39 R$, Monetization.LockedSkipTier, le palier que le
+	-- serveur proposerait) s'écrit dans BB_AntiTheft.OpenNowPrice (TextLabel facultatif de Clément) chez le propriétaire, pendant
+	-- l'antivol, quand Open Now est proposé (OpenNowOnLocked). Élément absent : rien n'est créé. Lu à chaque rafraîchissement
+	-- (UnboxController). Éteint en PROD (C2) ; false = l'étiquette exactement comme avant.
+	OpenNowPriceTag = false,
+	-- L-467 partie 2 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	OpenNowPriceTagDev = true,
 }
 
 export type Features = typeof(Features)
