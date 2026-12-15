@@ -178,6 +178,8 @@
 --   PassKnown<Clé>     a319 : true dès que Roblox a répondu pour ce gamepass (ou achat de la session), absent avant ;
 --                      le bouton du HUD qui le vend (Pass.HudButton) reste caché tant qu'il manque
 --   StarterPackEndsAt  fin de l'offre du pack de départ ; absent : pas proposée (achetée, 1re heure passée)
+--   StarterPackAutoOpen  L-467 (Features.StarterPackAuto) : true quand le pack de départ doit s'ouvrir seul (une fois par
+--                      profil : StarterAuto) ; absent sinon. Lu par StarterPackOfferController
 --   CashBoostEndsAt    fin du boost ×2 argent en cours ; absent : pas de boost
 --   CashX2Until        14/12 (L-886) : fin (os.time()) du produit ×2 Cash ; absent ou passé : inactif (pastilles, L-875)
 --   SpeedX2Until       14/12 (L-886) : fin (os.time()) du produit ×2 Speed ; absent ou passé : inactif
@@ -293,6 +295,8 @@ type State = {
 	boostUntil: number?, -- os.clock() de fin du boost ×2 argent
 	boostEndsAt: number?, -- heure serveur de fin du boost (attribut CashBoostEndsAt)
 	starterEndsAt: number?, -- heure serveur de fin de l'offre (attribut StarterPackEndsAt)
+	starterAutoAt: number?, -- L-467 : os.clock() où le pack de départ s'ouvrira seul (StarterAuto) ; nil : pas encore prévu
+	starterAutoDone: boolean?, -- L-467 : plus rien à prévoir dans cette séance (ouvert, déjà montré, offre finie)
 	pendingAt: number?, -- 29/11 : os.clock() du prochain essai des dons à refaire (PendingGrants) ; nil avant le profil
 	pendingLoad: boolean?, -- 29/11 : true jusqu'au 1er essai après le chargement du profil
 }
@@ -769,6 +773,55 @@ local function onPromptExtraStands(player: Player)
 	end
 end
 
+-- L-467 (6 ; Cantin 15/12 tard ; Features.StarterPackAuto / StarterPackAutoDev, lus à chaque tour) : le pack de départ
+-- s'ouvre seul une fois par profil. Le serveur décide : fin du tuto vue (Tutorial.Done et attribut TutorialStep à 0 ; absent
+-- pour qui l'a passé ou fini avant cette séance, donc dès l'arrivée), offre encore proposée (starterEndsAt : pas achetée,
+-- 1re heure pas écoulée, boutique ouverte) et jamais montrée (Monetization.StarterAutoShown) : l'ouverture est prévue
+-- AutoOffer.StarterDelay s plus tard ; à l'heure, si l'offre court encore, StarterAutoShown = true (profil) et l'attribut
+-- StarterPackAutoOpen est posé ; le client (StarterPackOfferController) ouvre l'écran à son tour. Parti avant l'heure :
+-- rien d'écrit, prévu de nouveau à la prochaine arrivée. TutorialService.OnStepChanged n'est pas touché (télémétrie).
+-- Coupé : rien prévu, rien écrit, aucun attribut.
+MonetizationService.StarterAuto = {
+	Attribute = "StarterPackAutoOpen",
+	delay = (function(): number?
+		local module = Shared:FindFirstChild("AutoOffer")
+		if module == nil or not module:IsA("ModuleScript") then
+			return nil
+		end
+		local ok, result = pcall(require, module :: any)
+		local value = if ok and type(result) == "table" then (result :: any).StarterDelay else nil
+		return if type(value) == "number" then value else nil
+	end)(),
+}
+function MonetizationService.StarterAuto.tick(player: Player, state: State, data: Data)
+	local delay = MonetizationService.StarterAuto.delay
+	if state.starterAutoDone or state.starterEndsAt == nil or delay == nil or not MonetizationService.Audit.on("StarterPackAuto") then
+		return
+	end
+	local monetization = monetizationOf(data)
+	if monetization == nil or monetization.StarterAutoShown == true then
+		state.starterAutoDone = true
+		return
+	end
+	local at = state.starterAutoAt
+	if at == nil then
+		local tutorial = (data :: any).Tutorial
+		local step = player:GetAttribute("TutorialStep")
+		if type(tutorial) == "table" and tutorial.Done == true and (step == nil or step == 0) then
+			state.starterAutoAt = os.clock() + delay
+			log(`{player.Name} : pack de départ ouvert seul dans {duration(delay)} (L-467)`)
+		end
+		return
+	end
+	if os.clock() < at then
+		return
+	end
+	state.starterAutoDone = true
+	monetization.StarterAutoShown = true
+	setAttribute(player, MonetizationService.StarterAuto.Attribute, true)
+	log(`{player.Name} : pack de départ ouvert seul (L-467), une fois pour ce profil`)
+end
+
 -- Une fois par seconde : boost (profil et attribut), fin de l'offre, colis qui attend le plus.
 local function tickPlayer(player: Player, state: State)
 	local data = DataService.Get(player)
@@ -806,6 +859,7 @@ local function tickPlayer(player: Player, state: State)
 	if endsAt and (serverNow() >= endsAt or starterLeft(data, state) <= 0) then
 		clearStarterOffer(player, state)
 	end
+	MonetizationService.StarterAuto.tick(player, state, data) -- L-467 : pack de départ ouvert seul
 	local _, latest = longestWait(player)
 	setAttribute(player, OPEN_NOW_ATTRIBUTE, latest)
 	if Monetization.ExtraStands.Gate then -- a485 : carte +4 Displays montrée seulement avec ses présentoirs utilisables

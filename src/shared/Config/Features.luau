@@ -3847,6 +3847,23 @@ local Features = {
 	RtbfKeysFix = false,
 	-- Audit du 15/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	RtbfKeysFixDev = true,
+	-- L-467 (6, 7 ; Cantin 15/12 tard) : le Starter Pack s'ouvre seul, une seule fois par profil (Monetization.StarterAutoShown,
+	-- sauvegardé), Shared/AutoOffer.StarterDelay (180) s après la fin du tuto (attribut TutorialStep à 0), ou après l'arrivée
+	-- d'un joueur qui l'a passé ou déjà fini ; seulement si son offre d'1 h court encore (StarterPackEndsAt) et qu'il ne l'a pas
+	-- acheté. Le serveur décide (MonetizationService pose l'attribut StarterPackAutoOpen) ; le client ouvre UI_StarterPack
+	-- (NoThanksButton ferme) ou, sans lui, la boutique Robux (StarterPackOfferController), jamais pendant le tuto, une
+	-- poursuite, une ouverture de colis ou une autre fenêtre. Lu à chaque tour. Éteint en PROD (C2 : achat et sauvegarde, test
+	-- humain) ; false = rien ne s'ouvre seul, rien n'est écrit dans le profil, exactement comme avant.
+	StarterPackAuto = false,
+	-- L-467 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	StarterPackAutoDev = true,
+	-- L-467 (8 ; Cantin 15/12 tard) : une offre ouverte seule à la fois (Shared/AutoOffer) : au moins AutoOffer.Gap (180) s entre
+	-- deux ouvertures automatiques, et le Starter Pack avant le Free Gift quand les deux attendent (FreeGiftAutoOpen,
+	-- RewardsController ; StarterPackOfferController). Client seulement, lu à chaque tour. Éteint en PROD (C2) ; false = chaque
+	-- offre suit sa seule garde, exactement comme avant.
+	AutoOfferQueue = false,
+	-- L-467 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AutoOfferQueueDev = true,
 }
 
 export type Features = typeof(Features)
