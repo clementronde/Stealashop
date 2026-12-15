@@ -55,8 +55,8 @@
 -- finale, vite puis lentement) ; la scène fait toujours défiler les vraies valeurs (state.odds), seul le texte change.
 -- L-604, suite (décision de Clément du 07/12 ; Features.LockpickOnOpen ; ctx.Pick, ctx.Resume) : crochetage pendant
 -- l'ouverture. La série de tests se joue AVANT le tirage de l'objet : pendant ce temps une scène de crochetage (ctx.Pick)
--- joue Intro puis les gestes de son plan (UnboxPlan.pickPlan : rien de l'objet), l'un après l'autre et en boucle, sans
--- jamais arriver au dernier (ni Charge, ni Burst, ni évènement) ; son compteur montre la vraie luck de l'ouverture : ×1,
+-- joue Intro (le colis saute au sol de l'allée) puis s'arrête là (L-912, Cantin 15/12 : le test d'habileté « stoppe
+-- l'animation derrière » : aucun geste, ni Charge, ni Burst, ni évènement) ; son compteur montre la vraie luck de l'ouverture : ×1,
 -- la luck de base, puis celle de chaque test réussi (Unbox.SetPickLuck : défilement, tics et bulle d'une montée de cote,
 -- réaction du colis) ; les coups ne le font pas monter. Quand l'objet est tiré, RevealController la détruit et lance la
 -- cinématique dans la même image avec ctx.Resume : pas d'Intro (le colis est déjà au sol), le perso reste à sa place,
@@ -3127,11 +3127,6 @@ local function endAction(state: State)
 	dropTool(state)
 	dropMark(state)
 	stopSounds(state, nil) -- vague 75 (L-261) : les sons de l'action s'arrêtent en fondu
-	if state.ctx.Pick ~= nil and state.index + 1 >= #state.moves then
-		-- L-604 : scène de crochetage : jamais la dernière action du plan (elle casse le colis) ; si la série dure plus
-		-- longtemps que ses gestes, ils reprennent au premier.
-		state.index = 0
-	end
 	startGap(state, state.index + 1)
 end
 
@@ -4152,7 +4147,9 @@ function Unbox.SetPickLuck(state: State, luck: number, hits: number?)
 	end
 	if hits ~= nil and hits > 0 and rose and LockpickSkin then
 		-- L-749 (Features.LockpickSkin, lu dans PickGain) : « +1.5 LUCK » au-dessus du compteur ; détruit avec la scène.
-		local ok, made = pcall(LockpickSkin.PickGain, state.board, state.anchor, state.ctx.Folder, hits)
+		-- L-912 : à l'échelle de la zone de la scène (« +1.5M LUCK » en zone 4), comme le gain réel du serveur.
+		local scale = state.ctx.Scale
+		local ok, made = pcall(LockpickSkin.PickGain, state.board, state.anchor, state.ctx.Folder, hits, if scale then scale.Zone else nil)
 		if ok and typeof(made) == "Instance" then
 			table.insert(state.created, made :: Instance)
 		end
@@ -4170,7 +4167,10 @@ function Unbox.Step(state: State, dt: number): string?
 	local phase = state.phase
 	stepGrow(state) -- a536 (L-502)
 	if phase == "Intro" then
-		if state.t >= New.Intro then
+		-- L-912 (Cantin 15/12 : « ce test d'habileté, ça stoppe l'animation derrière […] c'est un petit truc à part, et
+		-- ensuite l'animation elle se déclenche ») : scène de crochetage, le colis reste posé au sol après l'Intro, aucun
+		-- geste ; les gestes partent avec la cinématique qui suit la série (ctx.Resume).
+		if state.t >= New.Intro and state.ctx.Pick == nil then
 			local first = state.moves[1]
 			if first and first.Teleport then
 				startGap(state, 1) -- vague 74 : une seule action, sur le colis : il s'y téléporte d'abord

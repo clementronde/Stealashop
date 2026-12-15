@@ -26,6 +26,9 @@
 --   - version grise du code seulement : roue, bouton et textes posés en bas de l'écran (le colis et le compteur « ×N
 --     LUCK » de la scène restent visibles au milieu) et arc de la zone redessiné à la largeur du test (OnOpen.WindowDegrees
 --     peut être une liste). L'écran de Clément garde sa mise en page et son arc (largeur fixe).
+--   - L-912 (Cantin 15/12) : l'aiguille change de sens à chaque test réussi (Shared/Lockpick.Dir, OnOpen.Reverse), un
+--     tour sans appui fait échouer le test (OnOpen.MaxTurns = 1, jugé par le serveur), la zone rétrécit (OnOpen.
+--     WindowDegrees en liste) ; ResultLabel dit le gain à l'échelle de la zone (« +1.5M LUCK », texte du serveur).
 -- Le compteur « ×N LUCK » qui monte à chaque test réussi est celui de la scène (RevealController, remote RevealPick).
 
 local CollectionService = game:GetService("CollectionService")
@@ -118,6 +121,7 @@ local prompts: { [Model]: ProximityPrompt } = {}
 local view: View? = nil
 local round: Round? = nil
 local needleOrigin, needleTurn = 0, 0
+local needleDir = 1 -- L-912 : sens de l'aiguille du test en cours (Shared/Lockpick.Dir : 1 horaire, −1 inverse)
 local open = false
 local generation = 0
 local promptsWereEnabled: boolean? = nil
@@ -469,7 +473,7 @@ local function ensureRender()
 		renderConnection = RunService.RenderStepped:Connect(function()
 			local current = view
 			if current then
-				current.needle.Rotation = Rule.AngleAt(needleOrigin, needleTurn, Workspace:GetServerTimeNow())
+				current.needle.Rotation = Rule.AngleAt(needleOrigin, needleTurn, Workspace:GetServerTimeNow(), needleDir)
 			end
 		end)
 	end
@@ -537,6 +541,9 @@ local function onRound(kind: string, step: number, steps: number, origin: number
 		end
 		round = { step = step, steps = steps, origin = origin, turn = turn, pressed = false }
 		needleOrigin, needleTurn = origin, turn
+		-- L-912 (Config/Lockpick.OnOpen.Reverse) : le sens de ce test, le même que celui que le serveur juge (le test n ne
+		-- vient qu'après n − 1 réussites) ; crochetage de l'antivol : toujours horaire.
+		needleDir = Rule.Dir(if onOpen then Rule.OpenSettings() else Settings, step)
 		local current = view :: View
 		current.zone.Rotation = center
 		if current.screen:GetAttribute(CODE_FALLBACK_ATTRIBUTE) == true then

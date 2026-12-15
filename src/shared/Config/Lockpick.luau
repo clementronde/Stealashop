@@ -60,23 +60,43 @@ local Lockpick = {
 		-- ×13 / ×14,5 / ×16). "Multiply" (gardé en option, pas la règle de Cantin) = luck de l'ouverture × bonus dès la 1re
 		-- réussite (×1,5 / ×3 / ×4,5 / ×6 ; sans réussite : rien ne change).
 		CombineMode = "Add" :: CombineMode,
+		-- L-912 (Cantin 15/12 : « si en moyenne dans la zone on gagne des millions de chances, il faut que ça augmente de 1
+		-- million à 6 millions ») : avec l'échelle d'affichage de la zone (Features.ZoneLuckScale, Shared/ZoneLuckScale), en
+		-- mode "Add", LuckStep et LuckMax se comptent sur la luck MONTRÉE, en unités de la zone du colis : ZoneUnits[zone]
+		-- (le bas de sa plage Config/ShelfOpen.ZoneDisplay.LuckBounds ; à garder pareil). Zone 4 : +1,5M, +3M, +4,5M, +6M ;
+		-- zone 1 : +1,5 … +6. La vraie luck du tirage est la plus grande (au centième près, en dessous) dont la luck montrée ne
+		-- dépasse pas « luck montrée avant + gain » (Shared/Lockpick.OpenLuck) : le compteur ne montre jamais plus que la
+		-- vraie luck. Toutes les zones ont la même forme (×100 de bas en haut) : pour une même luck de base, le gain réel est
+		-- le même dans chaque zone (×1 → ×2,08 / ×3,03 / ×3,91 / ×4,75 ; ×10 → ×12,63). Sans échelle (interrupteur coupé, zone inconnue) ou
+		-- en mode "Multiply" : LuckStep sur la vraie luck, comme avant. V0 (agent L-912, 15/12).
+		ZoneUnits = { 1, 100, 10_000, 1_000_000, 100_000_000, 10_000_000_000 },
 		-- V0 proposé (07/12) : « plus les tests de précision passent, plus c'est dur ». Durée d'un tour de l'aiguille au
-		-- test 1, 2, 3, 4 (la dernière valeur au-delà) : la zone (WindowDegrees + GraceDegrees de chaque côté, 58°) est
-		-- traversée en 0,26 s, 0,21 s, 0,17 s puis 0,14 s.
+		-- test 1, 2, 3, 4 (la dernière valeur au-delà). Avec WindowDegrees plus bas, la zone comptée (zone + GraceDegrees de
+		-- chaque côté : 58°, 54°, 50°, 46°) est traversée en 0,26 s, 0,20 s, 0,15 s puis 0,11 s.
 		TurnSeconds = { 1.6, 1.3, 1.05, 0.85 },
 		-- Largeur de la zone dessinée (degrés) : un nombre (la même à chaque test) ou une liste par test (la dernière valeur
-		-- au-delà) pour une zone qui rétrécit. V0 : la même largeur que plus haut à chaque test (l'arc de Clément,
-		-- UI_Lockpick.Dial.Zone, est une image de largeur fixe ; avec une liste, seule la version grise du code, ou un écran
-		-- qui donne Dial.Zone.Template, suit la largeur du test).
-		WindowDegrees = 46,
+		-- au-delà). L-912 (Cantin 15/12 : « plus on passe de lock, plus les boutons verts ils se rétrécissent ») : V0 46°,
+		-- 42°, 38°, 34°. La version grise du code redessine son arc à la largeur de chaque test ; l'arc de Clément
+		-- (UI_Lockpick.Dial.Zone) est une image de 46° fixe : il ne rétrécit pas, mais la zone comptée (largeur + 2 × 6° de
+		-- grâce) n'y est jamais plus petite que l'arc dessiné (46° au 4e test).
+		WindowDegrees = { 46, 42, 38, 34 },
 		GraceDegrees = 6, -- V0 : marge comptée en plus de chaque côté de la zone (jamais dessinée)
 		LeadIn = 0.8, -- V0 : s avant que l'aiguille parte, au 1er test (le colis saute du rayon, la caméra arrive : 0,6 s)
 		MinAheadDegrees = 150, -- V0 : la zone tombe au moins à cet angle devant l'aiguille (0,35 s au test le plus rapide)…
 		MaxAheadDegrees = 300, -- … et au plus à celui-ci
-		MaxTurns = 2, -- V0 : tours sans appui avant l'échec du test (« Too slow! ») : 3,2 s au 1er test, 1,7 s au 4e
+		-- L-912 (Cantin 15/12 : « si la personne n'a pas appuyé alors que ça fait un tour complet, il a échoué, et ça s'arrête
+		-- ici ») : un tour sans appui = test raté (« Too slow! »), la série s'arrête, ce qui est gagné reste. 1,6 s au 1er test
+		-- (après LeadIn), 0,85 s au 4e. La zone tombe au plus à 300° + 23° devant l'aiguille : elle passe dans ce tour.
+		MaxTurns = 1,
+		-- L-912 (Cantin 15/12 : « l'aiguille qui bouge, ça doit faire dans le sens horaire. Et dès qu'on appuie au bon moment
+		-- dans le vert, ça doit faire sens anti-horaire ») : l'aiguille part dans le sens des aiguilles d'une montre au 1er
+		-- test et change de sens à chaque test réussi (test 2 : anti-horaire, test 3 : horaire…), sans saut d'angle ; la
+		-- zone suivante est posée devant elle dans son nouveau sens (Shared/Lockpick.Dir). false : toujours horaire.
+		Reverse = true,
 		MaxLag = 0.3, -- V0 : s ; l'heure d'appui que le client annonce est bornée à [réception − MaxLag, réception]
 		ResultHold = 1.2, -- V0 : s pendant lesquelles le dernier résultat reste à l'écran avant que la roue se ferme
-		-- Textes montrés au joueur sur la roue (anglais, L-036), V0. %s = le bonus gagné (« 1.5 », « 3 », « 4.5 », « 6 »).
+		-- Textes montrés au joueur sur la roue (anglais, L-036), V0. %s = le bonus gagné (« 1.5 », « 3 », « 4.5 », « 6 » ;
+		-- L-912 : à l'échelle de la zone, « 150 », « 15K », « 1.5M »…).
 		Texts = {
 			HitAdd = "+%s LUCK", -- après un test réussi, mode "Add"
 			HitMultiply = "×%s LUCK", -- après un test réussi, mode "Multiply"

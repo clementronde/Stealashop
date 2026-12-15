@@ -390,13 +390,15 @@ function LockpickSkin.PopIn(label: TextLabel?)
 	end)
 end
 
--- Amount : entrée et compte de `from` à `to` (format `fmt`, %s = la valeur), puis le ressort.
-local function popCount(label: TextLabel, from: number, to: number, fmt: string)
+-- Amount : entrée et compte de `from` à `to` (format `fmt`, %s = la valeur), puis le ressort. `short` (L-912, gain à
+-- l'échelle d'une zone) : écrit la valeur (« 1.5M ») ; nil : comme avant.
+local function popCount(label: TextLabel, from: number, to: number, fmt: string, short: ((number) -> string)?)
 	local s = SKIN
-	local finalText = string.format(fmt, Curves.plain(to))
+	local finalText = string.format(fmt, if short then short(to) else Curves.plain(to))
 	play(label, function(t: number): boolean
 		setScale(label, Curves.count(t, s))
-		local text = if t >= s.CountTime then finalText else string.format(fmt, string.format("%.1f", Curves.countValue(t, from, to, s)))
+		local value = Curves.countValue(t, from, to, s)
+		local text = if t >= s.CountTime then finalText elseif short then string.format(fmt, short(value)) else string.format(fmt, string.format("%.1f", value))
 		for _, l in pair(label) do
 			l.Text = text
 		end
@@ -541,12 +543,14 @@ end
 -- Test réussi de la scène de crochetage (Reveal/Unbox.SetPickLuck) : `hits` tests réussis ; le pop se pose au-dessus
 -- du compteur `odds` (BB_UnboxOdds, suivi tant qu'il est là), sur `adornee`, dans `folder`. Rend le billboard quand il
 -- vient d'être créé (l'appelant le range dans ce qu'il détruit à la fin de la scène), sinon nil. Sans le billboard de
--- Clément, l'interrupteur coupé ou la règle illisible : rien.
-function LockpickSkin.PickGain(odds: BillboardGui?, adornee: Instance, folder: Instance, hits: number): BillboardGui?
+-- Clément, l'interrupteur coupé ou la règle illisible : rien. L-912 : `zone` (échelle d'affichage de la scène) : le gain
+-- se montre à l'échelle de la zone, comme le serveur le compte (« +1.5M LUCK » en zone 4 ; Shared/Lockpick.OpenUnit).
+function LockpickSkin.PickGain(odds: BillboardGui?, adornee: Instance, folder: Instance, hits: number, zone: number?): BillboardGui?
 	if not LockpickSkin.On() or Rule == nil or Find == nil or hits <= 0 then
 		return nil
 	end
 	local open: any = LockpickConfig.OnOpen
+	local unit: number? = Rule.OpenUnit(zone, open) -- L-912 : nil sans échelle de zone
 	local s = SKIN
 	local entry = gains[adornee]
 	local made: BillboardGui? = nil
@@ -577,10 +581,16 @@ function LockpickSkin.PickGain(odds: BillboardGui?, adornee: Instance, folder: I
 
 	local amount = textOf(Find.path(board, "Amount"))
 	if amount then
-		local from, to, fmt = Curves.gainRange(hits, open, Rule.OpenBonus)
-		LockpickSkin.SetText(amount, string.format(fmt, Curves.plain(from)))
+		local bonus = if unit
+			then function(n: number, c: any): number
+				return Rule.OpenBonus(n, c) * (unit :: number)
+			end
+			else Rule.OpenBonus
+		local short: ((number) -> string)? = if unit then Rule.Short else nil
+		local from, to, fmt = Curves.gainRange(hits, open, bonus)
+		LockpickSkin.SetText(amount, string.format(fmt, if short then short(from) else Curves.plain(from)))
 		LockpickSkin.SetVisible(amount, true)
-		popCount(amount, from, to, fmt)
+		popCount(amount, from, to, fmt, short)
 	end
 	local streak = textOf(Find.path(board, "Streak"))
 	if streak then
@@ -603,7 +613,7 @@ function LockpickSkin.PickGain(odds: BillboardGui?, adornee: Instance, folder: I
 			end
 			local total = textOf(Find.path(super, "Total"))
 			if total then
-				LockpickSkin.SetText(total, Curves.stripMax(Rule.OpenText(hits, open), open.Texts.Max))
+				LockpickSkin.SetText(total, Curves.stripMax(Rule.OpenText(hits, open, zone), open.Texts.Max))
 				LockpickSkin.PopIn(total)
 			end
 		end
