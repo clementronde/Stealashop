@@ -90,7 +90,7 @@ check(unknownLabel.Text == "clement", "E3 clé inconnue : texte de Clément gard
 local late, lateLabel = billboard(Workspace, nil)
 Workspace.DescendantAdded:Fire(late)
 late:SetAttribute("LabelKey", "PawnShop")
-check(lateLabel.Text == "PAWN SHOP", `E4 étiquette arrivée plus tard, clé posée ensuite ({lateLabel.Text})`)
+check(lateLabel.Text == "SELL", `E4 (L-515 : « SELL ») étiquette arrivée plus tard, clé posée ensuite ({lateLabel.Text})`)
 
 -- Réapparition dans la zone du cadeau : rien ne s'ouvre.
 local root = character(0)

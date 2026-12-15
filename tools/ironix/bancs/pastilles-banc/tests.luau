@@ -464,7 +464,7 @@ do
 	w.me:SetAttribute("CashX2Until", CLOCK.t - 5)
 	check("×2 Cash dont l'heure est passée : rien", gui(w) == nil)
 
-	-- ×2 Speed (sans Decal UI_Icon_Event_Speed : la basket de Clément)
+	-- ×2 Speed (sans Decal UI_Icon_SpeedBoost : la basket de Clément)
 	w.me:SetAttribute("SpeedX2Until", CLOCK.t + 1800)
 	p = pill(w, "Boost_SpeedX2")
 	check("×2 Speed : pastille, basket UI_Icon_SpeedBoost, ×2, « ×2 SPEED »", p ~= nil and iconOf(p) == BASKET and p:FindFirstChild("FactorLabel").Text == "×2" and bubbleText(p, "BubbleName") == "×2 SPEED", iconOf(p))
@@ -490,13 +490,13 @@ do
 	check("sans icône livrée : signe « zZz »", p and p:FindFirstChild("Icon") == nil and p:FindFirstChild("Glyph").Text == "zZz")
 end
 
--- Decal UI_Icon_Event_Speed livré : il passe devant la basket.
+-- Decal UI_Icon_SpeedBoost (L-871, Clément 14/12 : la basket rouge, plus UI_Icon_Event_Speed) livré : il passe devant l'image de secours.
 do
 	CLOCK.t = 1000000
-	local w = newWorld({ boostsdev = true, isDev = true, decals = { UI_Icon_Event_Speed = SPEED_DECAL } })
+	local w = newWorld({ boostsdev = true, isDev = true, decals = { UI_Icon_SpeedBoost = SPEED_DECAL } })
 	w.Pills.Start()
 	w.me:SetAttribute("SpeedX2Until", CLOCK.t + 1800)
-	check("×2 Speed : Decal UI_Icon_Event_Speed de Clément", iconOf(pill(w, "Boost_SpeedX2")) == SPEED_DECAL, iconOf(pill(w, "Boost_SpeedX2")))
+	check("×2 Speed : Decal UI_Icon_SpeedBoost de Clément", iconOf(pill(w, "Boost_SpeedX2")) == SPEED_DECAL, iconOf(pill(w, "Boost_SpeedX2")))
 end
 
 ---------------------------------------------------------------- coupé : aucune pastille de boost
@@ -538,12 +538,12 @@ end
 ---------------------------------------------------------------- fin de L-851 (EventPillsV4Finish)
 do
 	CLOCK.t = 1000000
-	local w = newWorld({ v4dev = true, finishdev = true, isDev = true, decals = { UI_Icon_Event_Speed = SPEED_DECAL }, f2r = { Pill_Abuse_Glass = "rbxassetid://9200000001", Pill_Live_ItemRain = "" } })
+	local w = newWorld({ v4dev = true, finishdev = true, isDev = true, decals = { UI_Icon_SpeedBoost = SPEED_DECAL }, f2r = { Pill_Abuse_Glass = "rbxassetid://9200000001", Pill_Live_ItemRain = "" } })
 	w.Pills.Start()
 	abuse(w, "Speed", 2, 5)
 	abuse(w, "Glass", 2, 5)
 	abuse(w, "Trucks", 2, 5)
-	check("fin L-851 : SPEED = Decal UI_Icon_Event_Speed", iconOf(pill(w, "Abuse_Speed")) == SPEED_DECAL, iconOf(pill(w, "Abuse_Speed")))
+	check("fin L-851 : SPEED = Decal UI_Icon_SpeedBoost", iconOf(pill(w, "Abuse_Speed")) == SPEED_DECAL, iconOf(pill(w, "Abuse_Speed")))
 	check("fin L-851 : WEAK GLASS = Icon de Pill_Abuse_Glass (écran converti)", iconOf(pill(w, "Abuse_Glass")) == "rbxassetid://9200000001", iconOf(pill(w, "Abuse_Glass")))
 	check("fin L-851 : TRUCKS sans icône livrée = signe d'avant 🚚", pill(w, "Abuse_Trucks"):FindFirstChild("Icon") == nil and pill(w, "Abuse_Trucks"):FindFirstChild("Glyph").Text == "🚚")
 	check("fin L-851 : PC aux tailles du téléphone (pastilles 6,2 % de haut, ruban 22)", gui(w):FindFirstChild("Pills").Size.sy == 0.062 and gui(w):FindFirstChild("Ribbon"):FindFirstChild("Ribbon_Abuse_Speed").TextSize == 22)
@@ -562,8 +562,8 @@ do
 	check("fin L-851 sans Decal : SPEED = la basket UI_Icon_SpeedBoost (L-871)", iconOf(pill(w, "Abuse_Speed")) == BASKET, iconOf(pill(w, "Abuse_Speed")))
 end
 for _, case in {
-	{ label = "EventPillsV4Finish coupé", opts = { v4dev = true, isDev = true, decals = { UI_Icon_Event_Speed = SPEED_DECAL } } },
-	{ label = "PROD (FinishDev allumé, IsDev faux, V4 allumé)", opts = { v4 = true, finishdev = true, isDev = false, decals = { UI_Icon_Event_Speed = SPEED_DECAL } } },
+	{ label = "EventPillsV4Finish coupé", opts = { v4dev = true, isDev = true, decals = { UI_Icon_SpeedBoost = SPEED_DECAL } } },
+	{ label = "PROD (FinishDev allumé, IsDev faux, V4 allumé)", opts = { v4 = true, finishdev = true, isDev = false, decals = { UI_Icon_SpeedBoost = SPEED_DECAL } } },
 } do
 	CLOCK.t = 1000000
 	local w = newWorld(case.opts)

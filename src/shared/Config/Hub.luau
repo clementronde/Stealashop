@@ -88,7 +88,7 @@ local Hub = {
 		WeaponShop = "WEAPONS",
 		AuraShop = "AURAS",
 		RobuxShop = "ROBUX SHOP",
-		PawnShop = "PAWN SHOP",
+		PawnShop = "SELL", -- L-515 (Clément 28/11, redemandé le 14/12) : le stand s'appelle « SELL », comme dans la map
 		FreeGift = "FREE!",
 		-- L-169 (Q2, Clément) : « +15 % MONEY PER FRIEND » est dans sa sous-ligne SubLabel, gardée telle quelle.
 		InviteFriend = "INVITE A FRIEND",

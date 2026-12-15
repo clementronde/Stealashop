@@ -292,8 +292,8 @@ end
 -- L-871 : la basket rouge UI_Icon_SpeedBoost pour Speed). Rien trouvé : l'icône ou le signe d'avant.
 local SPEED_IMAGE = "rbxassetid://114903617420676" -- L-871 : UI_Icon_SpeedBoost, image du HUD (Clément)
 local PillSources: { [string]: { Sources: { string }, Icon: string? } } = {
-	Abuse_Speed = { Sources = { "UI_Icon_Event_Speed", "Pill_Abuse_Speed" }, Icon = SPEED_IMAGE },
-	Live_TrainingWeekend = { Sources = { "UI_Icon_Event_Speed", "Pill_Abuse_Speed" }, Icon = SPEED_IMAGE },
+	Abuse_Speed = { Sources = { "UI_Icon_SpeedBoost" }, Icon = SPEED_IMAGE }, -- L-871 : la basket rouge de Clément, pas UI_Icon_Event_Speed (jaune)
+	Live_TrainingWeekend = { Sources = { "UI_Icon_SpeedBoost" }, Icon = SPEED_IMAGE },
 	Abuse_Glass = { Sources = { "UI_Icon_Event_WeakGlass", "Pill_Abuse_Glass" } },
 	Live_SaleNight = { Sources = { "UI_Icon_Event_WeakGlass", "Pill_Abuse_Glass" } },
 	Abuse_Trucks = { Sources = { "UI_Icon_Event_Trucks", "Pill_Abuse_Trucks" } },
@@ -327,7 +327,7 @@ local BoostPills: { BoostPill } = {
 	{ Key = "Boost_Luck3", Holder = "Player", EndsAt = "PersonalLuckEndsAt", FactorAttribute = "PersonalLuck", Name = "%s LUCK", Line = "Rarer boxes for you", Short = "LUCK", Color = "#5CFF4A", Icon = CLOVER },
 	{ Key = "Boost_GiftLuck", Holder = "Player", EndsAt = "GiftLuckEndsAt", FactorAttribute = "GiftLuck", Name = "%s LUCK (GIFT)", Line = "Rarer boxes for you", Short = "LUCK", Color = "#5CFF4A", Icon = CLOVER },
 	{ Key = "Boost_CashX2", Holder = "Player", EndsAt = "CashX2Until", Factor = "×2", Name = "%s CASH", Line = "Double cash for you", Short = "CASH", Color = "#5CFF4A", Icon = "rbxassetid://70607106051026" },
-	{ Key = "Boost_SpeedX2", Holder = "Player", EndsAt = "SpeedX2Until", Factor = "×2", Name = "%s SPEED", Line = "Double speed for you", Short = "SPEED", Color = "#FFD23F", Sources = { "UI_Icon_Event_Speed" }, Icon = SPEED_IMAGE, Glyph = "⚡" },
+	{ Key = "Boost_SpeedX2", Holder = "Player", EndsAt = "SpeedX2Until", Factor = "×2", Name = "%s SPEED", Line = "Double speed for you", Short = "SPEED", Color = "#FFD23F", Sources = { "UI_Icon_SpeedBoost" }, Icon = SPEED_IMAGE, Glyph = "⚡" },
 }
 
 local LiveEvents = {
