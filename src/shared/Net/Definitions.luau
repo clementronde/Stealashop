@@ -1348,6 +1348,25 @@ local List: { RemoteDef } = {
 		Reliable = true,
 		Args = { { Name = "json", Kind = "string", Min = 0, Max = 4000 } },
 	},
+	{
+		-- L-911 (Features.TreadmillAd) : AdButton de UI_TreadmillAd_F2R (TreadmillAdController). AdRewardService refuse : interrupteur
+		-- coupé ou produit à 0, joueur pas en séance sur son tapis, boost de la pub en cours, pub déjà en cours ou demandée il y a
+		-- moins de Monetization.TreadmillAd.Cooldown s ; sinon AdService montre la pub. Aucun argument : rien ne vient du client.
+		Name = "TreadmillAdRequest",
+		Direction = "ClientToServer",
+		Reliable = true,
+		Args = {},
+		RatePerSecond = 1,
+	},
+	{
+		-- L-911 : réponse à TreadmillAdRequest, au seul joueur : nom de l'Enum.ShowAdResult (« ShowCompleted »…) ou raison du refus
+		-- (« NotOnTreadmill », « Active », « Busy », « Cooldown », « Off », « Error »). La récompense arrive à part (reçu, attribut
+		-- AdSpeedX2EndsAt du Player).
+		Name = "TreadmillAdResult",
+		Direction = "ServerToClient",
+		Reliable = true,
+		Args = { { Name = "result", Kind = "string", Max = 64 } },
+	},
 }
 
 -- a486 (économie « B/T ») : avec la table 2 de l'économie, la borne de `value` du remote AdminCommand suit

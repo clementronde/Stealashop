@@ -1,0 +1,240 @@
+--!strict
+-- TreadmillAdController (L-911, Clément le 15/12 ; client) : la carte de la pub récompensée du tapis, UI_TreadmillAd_F2R de
+-- Clément (posée dans le DEV v2578, Enabled = false : le code l'allume ; UI_TreadmillAd si elle est renommée). Interrupteur :
+-- Features.TreadmillAd (TreadmillAdDev dans le jeu DEV), lu au démarrage (Monetization.TreadmillAd.Live) ; serveur :
+-- AdRewardService.
+--
+-- La carte n'est montrée que :
+--   - interrupteur allumé et produit créé dans ce jeu (Monetization.TreadmillAd.Id ≠ 0), achats pas coupés ;
+--   - le joueur en séance sur son tapis (attribut TrainingMachine = « Treadmill » du Player, posé par TrainingService) ;
+--   - et une pub disponible : AdService:GetAdAvailabilityNowAsync(Enum.AdFormat.RewardedVideo) relu à chaque montée sur le
+--     tapis, après chaque pub et à la fin du boost (une réponse ne vaut que pour une pub) ; pendant le boost (attribut
+--     AdSpeedX2EndsAt du Player, heure serveur), la carte reste montrée sur le tapis avec Timer (« 0:24 ») et AdButton caché.
+-- AdButton : envoie TreadmillAdRequest (le serveur vérifie tout et montre la pub) ; caché jusqu'à la réponse. CloseButton :
+-- carte fermée jusqu'à la prochaine montée sur le tapis. Hors tactile (UserInputService.PreferredInput), AdCard passe dans
+-- F2R_RailPC avec ses attributs PcPosition et PcSize (demande de Clément) ; sinon il reste dans F2R_RailAnchor, tel quel.
+-- Sans l'écran, ou coupé : rien (aucun repli, l'écran est à Clément).
+-- Touché dans l'écran : Enabled, Visible de AdButton et Timer, Text de Timer ; hors tactile : Parent, Position et Size de AdCard.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
+local Monetization = require(Shared:WaitForChild("Config"):WaitForChild("Monetization"))
+
+local TreadmillAdController = {}
+
+local SCREENS = { "UI_TreadmillAd", "UI_TreadmillAd_F2R" }
+local MACHINE_ATTRIBUTE = "TrainingMachine"
+local AD = Monetization.TreadmillAd
+local localPlayer = Players.LocalPlayer
+
+local net: any = nil
+local available = false -- dernière réponse d'AdService : une pub peut être montrée
+local checking = false
+local waiting = false -- demande envoyée, réponse pas encore reçue
+local closed = false -- CloseButton depuis la dernière montée sur le tapis
+local ticking = false
+local bound: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+
+local function live(): boolean
+	return AD.Live == true and type(AD.Id) == "number" and AD.Id > 0 and not Monetization.PurchasesDisabled
+end
+
+local function onTreadmill(): boolean
+	return localPlayer:GetAttribute(MACHINE_ATTRIBUTE) == "Treadmill"
+end
+
+local function boostLeft(): number
+	local endsAt = localPlayer:GetAttribute(AD.Attribute)
+	return if type(endsAt) == "number" then endsAt - Workspace:GetServerTimeNow() else 0
+end
+
+local function screen(): ScreenGui?
+	local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
+	if playerGui == nil then
+		return nil
+	end
+	for _, name in SCREENS do
+		local gui = playerGui:FindFirstChild(name)
+		if gui and gui:IsA("ScreenGui") then
+			return gui
+		end
+	end
+	return nil
+end
+
+local function isTouch(): boolean
+	local ok, touch = pcall(function(): boolean
+		local preferred = (UserInputService :: any).PreferredInput
+		if preferred ~= nil then
+			return preferred == (Enum :: any).PreferredInput.Touch
+		end
+		return UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	end)
+	return ok and touch == true
+end
+
+-- a290 (L-270) : signal de clic de Controllers/UI/Motion.Activated, comme les autres écrans ; sans Motion, l'Activated de Roblox.
+local function clicked(button: GuiButton): RBXScriptSignal
+	local ui = script.Parent:FindFirstChild("UI")
+	local module = if ui then ui:FindFirstChild("Motion") else nil
+	if module and module:IsA("ModuleScript") then
+		local ok, motion = pcall(require, module)
+		if ok and type(motion) == "table" and type((motion :: any).Activated) == "function" then
+			return (motion :: any).Activated(button)
+		end
+	end
+	return button.Activated
+end
+
+-- Hors tactile : AdCard dans F2R_RailPC, à PcPosition et PcSize (attributs posés par Clément). Une fois par écran.
+local function placeForPc(gui: ScreenGui)
+	if isTouch() then
+		return
+	end
+	local card = Find.path(gui, "AdCard")
+	local rail = Find.path(gui, "F2R_RailPC")
+	if card == nil or rail == nil or not card:IsA("GuiObject") or card.Parent == rail then
+		return
+	end
+	local position = card:GetAttribute("PcPosition")
+	local size = card:GetAttribute("PcSize")
+	card.Parent = rail
+	if typeof(position) == "UDim2" then
+		card.Position = position
+	end
+	if typeof(size) == "UDim2" then
+		card.Size = size
+	end
+end
+
+local refresh: () -> () -- plus bas
+
+-- Pub disponible maintenant ? (une réponse ne vaut que pour une pub ; yield, dans sa propre tâche)
+local function checkAvailability()
+	if checking or not live() or not onTreadmill() then
+		return
+	end
+	checking = true
+	task.spawn(function()
+		local ok, result = pcall(function(): any
+			return (game:GetService("AdService") :: any):GetAdAvailabilityNowAsync((Enum :: any).AdFormat.RewardedVideo)
+		end)
+		checking = false
+		available = ok and result ~= nil and (result :: any).AdAvailabilityResult == (Enum :: any).AdAvailabilityResult.IsAvailable
+		refresh()
+	end)
+end
+
+local function bind(gui: ScreenGui)
+	if bound[gui] then
+		return
+	end
+	bound[gui] = true
+	placeForPc(gui)
+	local button = Find.path(gui, "AdButton")
+	if button and button:IsA("GuiButton") then
+		clicked(button):Connect(function()
+			if waiting or not available or net == nil or not onTreadmill() or boostLeft() > 0 then
+				return
+			end
+			waiting = true
+			available = false -- une réponse d'AdService ne vaut que pour une pub
+			net.Client.TreadmillAdRequest:Fire()
+			refresh()
+		end)
+	end
+	local close = Find.path(gui, "CloseButton")
+	if close and close:IsA("GuiButton") then
+		clicked(close):Connect(function()
+			closed = true
+			refresh()
+		end)
+	end
+end
+
+refresh = function()
+	local gui = screen()
+	if gui == nil then
+		return
+	end
+	bind(gui)
+	local left = boostLeft()
+	local boosting = left > 0
+	local show = live() and onTreadmill() and not closed and (boosting or (available and not waiting))
+	gui.Enabled = show
+	local button = Find.path(gui, "AdButton")
+	if button and button:IsA("GuiObject") then
+		button.Visible = not boosting
+	end
+	local timer = Find.path(gui, "Timer")
+	if timer and timer:IsA("GuiObject") then
+		timer.Visible = boosting
+		if boosting and timer:IsA("TextLabel") then
+			local whole = math.max(0, math.ceil(left))
+			timer.Text = string.format("%d:%02d", whole // 60, whole % 60)
+		end
+	end
+	if show and boosting and not ticking then
+		-- Minuteur : une fois par seconde, seulement pendant un boost montré.
+		ticking = true
+		task.spawn(function()
+			while boostLeft() > 0 and gui.Enabled do
+				task.wait(1)
+				refresh()
+			end
+			ticking = false
+		end)
+	end
+end
+
+function TreadmillAdController.Start()
+	if not live() then
+		return
+	end
+	local ok, result = pcall(function(): any
+		local loaded = (require :: any)(Shared:WaitForChild("Net"):WaitForChild("Net"))
+		return if loaded.Client.TreadmillAdRequest ~= nil then loaded else nil
+	end)
+	if not ok or type(result) ~= "table" then
+		return
+	end
+	net = result
+	net.Client.TreadmillAdResult:Connect(function(_result: string)
+		waiting = false
+		checkAvailability() -- pub vue ou non : nouvelle réponse d'AdService pour la suivante
+		refresh()
+	end)
+	localPlayer:GetAttributeChangedSignal(MACHINE_ATTRIBUTE):Connect(function()
+		if onTreadmill() then
+			closed = false
+			checkAvailability()
+		else
+			available = false
+		end
+		refresh()
+	end)
+	localPlayer:GetAttributeChangedSignal(AD.Attribute):Connect(function()
+		if boostLeft() <= 0 then
+			checkAvailability() -- boost fini : une autre pub peut être proposée
+		end
+		refresh()
+	end)
+	-- Écran remis à la réapparition (ResetOnSpawn) : l'état en cours y est remis.
+	local playerGui = localPlayer:WaitForChild("PlayerGui")
+	playerGui.ChildAdded:Connect(function(child: Instance)
+		if table.find(SCREENS, child.Name) then
+			refresh()
+		end
+	end)
+	if onTreadmill() then
+		checkAvailability()
+	end
+	refresh()
+end
+
+return TreadmillAdController

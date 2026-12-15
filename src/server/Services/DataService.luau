@@ -6,6 +6,8 @@
 -- modèle, puis le libère à son départ. ProfileStore pose un verrou de session : un profil
 -- n'est actif que sur un seul serveur à la fois, ce qui empêche toute duplication.
 -- Aucune donnée ne vient du client : ce service n'a aucun remote.
+-- L-911 (Features.PreRollWait / PreRollWaitDev, Shared/PreRoll) : allumé, un joueur encore devant la pub de chargement
+-- (Player.Presence pas Connected) n'a son profil ouvert qu'à Connected (au plus PreRoll.MaxWait s, puis quand même).
 --
 -- API (côté serveur uniquement) :
 --   DataService.Get(player) -> Data?
@@ -1049,6 +1051,31 @@ local function loadProfile(player: Player)
 	end
 	local activeStore = store :: Store
 	loading[player] = true
+	-- L-911 (Features.PreRollWait / PreRollWaitDev, Shared/PreRoll) : joueur encore devant la pub de chargement (Player.Presence
+	-- pas Connected) : la session n'est ouverte qu'à Connected, au plus PreRoll.MaxWait s (puis quand même) ; parti avant : rien.
+	-- Rien ne part donc contre lui ni pour lui pendant la pub (parcelle, revenus, tapis, tuto, minuteurs : tous suivent le
+	-- profil chargé). Coupé : rien n'est lu, aucune attente, comme avant. Relecture du 15/12 : attente dans un pcall ; une erreur
+	-- (module absent ou cassé) charge le profil quand même, jamais un chargement bloqué pour toujours.
+	do
+		local waitedOk, presence, waited = pcall(function(): (string, number)
+			local PreRoll = require(ReplicatedStorage.Shared.PreRoll) :: any
+			return PreRoll.WaitConnected(player)
+		end)
+		if not waitedOk then
+			warn(`[DataService] {player.Name} : attente de la pub de chargement en erreur ({presence}), profil chargé quand même`)
+			if player.Parent ~= Players then
+				loading[player] = nil
+				return
+			end
+		elseif presence == "Gone" then
+			loading[player] = nil
+			return
+		elseif presence == "Timeout" then
+			warn(`[DataService] {player.Name} : toujours pas Connected après {math.floor(waited)} s (pub de chargement ?), profil chargé quand même`)
+		elseif presence == "Connected" and waited > 0 then
+			print(`[DataService] {player.Name} : pub de chargement finie après {string.format("%.1f", waited)} s, profil chargé`)
+		end
+	end
 	local key = `Player_{player.UserId}`
 
 	local ok, result = pcall(function(): StoreProfile?

@@ -177,6 +177,9 @@ local Dev: { [string]: number } = {
 	TrailGalaxyTrail = 3743218419, -- 11/12 : créé par Open Cloud (DEV)
 	TrailPhoenix = 3743218448, -- 11/12 : créé par Open Cloud (DEV)
 	TrailBlackHole = 3743218481, -- 11/12 : créé par Open Cloud (DEV)
+	-- L-911 (Features.TreadmillAd) : récompense de la pub du tapis (×2 gains du tapis 30 s, reçu AdReward) ; pas encore créé :
+	-- 0 = carte jamais montrée, rien demandé à AdService. PROD dans Config/Monetization.TreadmillAd.
+	AdSpeedX2 = 0,
 }
 
 local function currentGameId(): number?

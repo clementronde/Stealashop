@@ -151,6 +151,10 @@
 --                      (verrou ×2 du gamepass FastOpen, SkillTreeService) avec LockOffersL901 : FastOpen n'a plus son effet
 --                      Quick Lock (antivol × DelayFactor, SkipWait à l'achat) : remplacé, pas cumulé ; un seul des deux ou
 --                      coupés : comme avant
+--   Pub du tapis       15/12 (L-911, Features.TreadmillAd / TreadmillAdDev, Monetization.TreadmillAd) : produit AdSpeedX2, reçu
+--                      d'une pub récompensée (ProductPurchaseChannel.AdReward) ; enregistré seulement si AdRewardService.Live()
+--                      (boutique coupée comprise) ; le don (MonetizationService.AdReward) appelle AdRewardService.Grant : ×2 sur
+--                      les gains du tapis 30 s, en mémoire ; même chemin idempotent (une récompense par PurchaseId)
 -- M global des revenus (7.1) : (1 + Premium + les autres bonus en %) × ×2 Argent × boost ×2 argent.
 -- V0 : les bonus en % s'additionnent entre eux (DisplayService.GetIncomeBonus : Premium ici, l'index
 -- dans IndexService ; amis, groupe et VIP viendront de la même façon), les ×2 se multiplient
@@ -277,7 +281,8 @@ type CratePack = Monetization.CratePack
 -- caisse exclusive (product = CRATE_PRODUCT).
 -- L-440 : item = l'arme ou le trail vendu en Robux (product : produit propre à l'offre, ITEM_ROBUX.product).
 -- 12/12 (BubblesPaid) : bubble = la bulle payante du tapis achetée (product : produit propre, MonetizationService.PaidBubbles).
-type Sale = { product: Product, tier: Tier?, pack: CratePack?, item: Monetization.ItemRobuxOffer?, bubble: Monetization.BubbleOffer? }
+-- 15/12 (L-911) : ad = la récompense de la pub du tapis (product : MonetizationService.AdReward.productOf).
+type Sale = { product: Product, tier: Tier?, pack: CratePack?, item: Monetization.ItemRobuxOffer?, bubble: Monetization.BubbleOffer?, ad: boolean? }
 
 -- Ce que ce service sait d'un joueur présent.
 type State = {
@@ -1884,10 +1889,72 @@ function MonetizationService.Lock10.grant(player: Player, product: Product): str
 	return `boutique verrouillée {minutes} min ({tostring(detail)})`
 end
 
+-- 15/12 (L-911, Clément ; Features.TreadmillAd / TreadmillAdDev, Monetization.TreadmillAd) : récompense de la pub du tapis.
+-- Produit AdSpeedX2 enregistré (buildSales, boutique coupée comprise) seulement quand AdRewardService.Live() : interrupteur
+-- allumé dans ce jeu, Id ≠ 0, achats pas coupés ; sinon son reçu répond NotProcessedYet (produit absent), comme avant. Le
+-- reçu (ProductPurchaseChannel.AdReward, ou un achat en Robux du même produit) passe par le chemin idempotent commun
+-- (PurchaseId, PendingGrants) : une récompense par reçu, donnée par AdRewardService.Grant (boost en mémoire, sans yield ;
+-- refus : erreur, don à refaire). Sur la table du module (plafond de 200 registres).
+MonetizationService.AdReward = { product = nil :: Product? }
+
+-- Le produit de la récompense (Sale.product), fait une fois.
+function MonetizationService.AdReward.productOf(): Product
+	local self = MonetizationService.AdReward
+	if self.product == nil then
+		local ad = Monetization.TreadmillAd
+		local made: any = {
+			Key = ad.Key,
+			Tab = "Boosts",
+			Order = 0,
+			DisplayName = "×2 Treadmill (ad)",
+			Effect = "",
+			Icon = "",
+			Price = 0,
+			Id = ad.Id,
+			Ready = true,
+		}
+		self.product = made
+	end
+	return self.product :: Product
+end
+
+-- Proposée sur ce serveur (AdRewardService.Live) ; false sans AdRewardService (banc).
+function MonetizationService.AdReward.live(): boolean
+	local service = MonetizationService.VIP.service("AdRewardService")
+	local ok, result = pcall(function(): any
+		return service.Live()
+	end)
+	return ok and result == true
+end
+
+-- Raison de ne pas livrer maintenant (reçu laissé à Roblox, NotProcessedYet), ou nil.
+function MonetizationService.AdReward.problem(player: Player): string?
+	local service = MonetizationService.VIP.service("AdRewardService")
+	if service == nil or type(service.Grant) ~= "function" then
+		return "AdRewardService absent"
+	end
+	if player.Parent ~= Players then
+		return "joueur absent"
+	end
+	return nil
+end
+
+-- Le don : le boost de la pub (erreur si refusé : don à refaire, PendingGrants). Sans yield.
+function MonetizationService.AdReward.grant(player: Player): string
+	local ok, detail = MonetizationService.VIP.service("AdRewardService").Grant(player)
+	if ok ~= true then
+		error(`AdRewardService.Grant refusé ({tostring(detail)})`)
+	end
+	return detail
+end
+
 -- Raison pour laquelle le profil ne peut pas recevoir ce produit maintenant (rien n'est alors noté),
 -- ou nil.
 local function cannotGrant(player: Player, data: Data, sale: Sale): string?
 	local key = sale.product.Key
+	if sale.ad then
+		return MonetizationService.AdReward.problem(player) -- 15/12 (L-911) : récompense de la pub du tapis
+	end
 	if sale.item ~= nil then
 		return ITEM_ROBUX.problem(player, sale.item)
 	end
@@ -2441,7 +2508,9 @@ end
 -- Le don lui-même (sans yield). Renvoie le détail pour la sortie.
 local function grant(player: Player, data: Data, sale: Sale): string
 	local key = sale.product.Key
-	if sale.item ~= nil then
+	if sale.ad then
+		return MonetizationService.AdReward.grant(player) -- 15/12 (L-911) : récompense de la pub du tapis
+	elseif sale.item ~= nil then
 		return ITEM_ROBUX.grant(player, sale.item) -- L-440 : arme ou trail acheté en Robux
 	elseif sale.bubble ~= nil then
 		return MonetizationService.PaidBubbles.grant(player, data, sale.bubble) -- 12/12 : bulle payante du tapis
@@ -2697,8 +2766,9 @@ local function processSale(player: Player, data: Data, sale: Sale, productId: nu
 		prune(purchases, purchaseId)
 		if ok then
 			log(`{player.Name} : {key} donné, reçu {purchaseId} : {detail}`)
-			if promiseOn then
+			if promiseOn and not sale.ad then
 				-- 11/12 (Features.PromiseFixes) : livraison réussie, une fois par reçu (un reçu rappelé est « déjà donné »).
+				-- 15/12 (L-911) : pas pour la récompense d'une pub (aucune vente : pas de RobuxDelivered à 0 R$).
 				local price = if type(spent) == "number" then spent else promise.Price(sale)
 				promise.Event(TelemetryService, player, "RobuxDelivered", { `Product - {key}`, `Price - {price}` }, price)
 			end
@@ -2818,8 +2888,9 @@ local function retryPending(player: Player, onLoad: boolean)
 			print(`[MonetizationService] {player.Name} : don à refaire de {key} (reçu {purchaseId}) donné au {tries + 1}e essai : {detail}`)
 			logPending(player, key, "Delivered", tries)
 			local promise = MonetizationService.Promise
-			if promise ~= nil and promise.On() then
+			if promise ~= nil and promise.On() and not sale.ad then
 				-- 11/12 (Features.PromiseFixes) : livraison réussie (entrée retirée ci-dessus : une seule fois).
+				-- 15/12 (L-911) : pas pour la récompense d'une pub (aucune vente).
 				local price = promise.Price(sale)
 				promise.Event(TelemetryService, player, "RobuxDelivered", { `Product - {key}`, `Price - {price}` }, price)
 			end
@@ -3335,6 +3406,12 @@ local function buildSales(crateOnly: boolean?): (number, number)
 	local invisibleProduct = if crateOnly then nil else MonetizationService.Invisible.productOf()
 	if invisibleProduct and invisibleProduct.Ready then
 		add(invisibleProduct.Id, { product = invisibleProduct, tier = nil })
+	end
+	-- 15/12 (L-911, Features.TreadmillAd) : récompense de la pub du tapis, boutique coupée comprise, seulement si AdRewardService
+	-- la propose sur ce serveur (Live) ; sinon pas enregistrée : son reçu répond NotProcessedYet (produit absent), comme avant.
+	if MonetizationService.AdReward.live() then
+		local adProduct = MonetizationService.AdReward.productOf()
+		add(adProduct.Id, { product = adProduct, tier = nil, ad = true })
 	end
 	return passes, products
 end
