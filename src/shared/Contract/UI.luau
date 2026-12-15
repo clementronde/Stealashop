@@ -2744,4 +2744,21 @@ table.insert(UI.Screens, {
 	} :: { Element },
 })
 
+-- L-467 (Robux au bon moment, 15/12, Cantin) : éléments facultatifs de Clément, lus par le code quand ils sont posés.
+-- UI_Displayed.Dock.Panel.MoreSlots : « +1 DISPLAY » en argent quand tous les présentoirs sont pris (DisplayedController,
+-- DisplaySlotOffer) ; BB_AntiTheft.OpenNowPrice : prix Open Now du palier (UnboxController, OpenNowPriceTag).
+for _, screenDef in UI.Screens do
+	if screenDef.Name == "UI_Displayed" then
+		table.insert(screenDef.Elements, { Path = "Dock.Panel.MoreSlots", Class = "GuiObject", Optional = true, Note = "pas d'offre « +1 DISPLAY » (L-467)" })
+		table.insert(screenDef.Elements, { Path = "Dock.Panel.MoreSlots.Title", Class = "TextLabel", Optional = true, Note = "titre de l'offre « +1 DISPLAY »" })
+		table.insert(screenDef.Elements, { Path = "Dock.Panel.MoreSlots.CashButton", Class = BUTTON, Optional = true, Note = "achat du présentoir suivant en argent" })
+		table.insert(screenDef.Elements, { Path = "Dock.Panel.MoreSlots.CashButton.Price.Amount", Class = "TextLabel", Optional = true, Note = "prix en argent du présentoir suivant" })
+	end
+end
+for _, billboardDef in UI.Billboards do
+	if billboardDef.Name == "BB_AntiTheft" then
+		table.insert(billboardDef.Elements, { Path = "OpenNowPrice", Class = "TextLabel", Optional = true, Note = "prix Open Now du palier, écrit par UnboxController (OpenNowPriceTag)" })
+	end
+end
+
 return UI
