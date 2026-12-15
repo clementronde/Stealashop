@@ -89,14 +89,16 @@ local function giftVisible(key)
 	local g = c and c:FindFirstChild("GiftButton", true)
 	return if g then tostring(g.Visible) else "absent"
 end
-for _, key in { "ServerLuck2", "ServerLuck4", "ServerLuck8" } do
-	if card(key) then
-		check(giftVisible(key) == "false", `{key} : GiftButton caché ({giftVisible(key)})`)
+if V26 then
+	for _, key in { "ServerLuck2", "ServerLuck4", "ServerLuck8" } do
+		if card(key) then
+			check(giftVisible(key) == "false", `{key} : GiftButton caché ({giftVisible(key)})`)
+		end
 	end
-end
-check(card("ServerLuck2") ~= nil, "ServerLuck2 : carte présente")
-for _, key in { "Luck3", "Lock10", "CashX2", "VIP", "DoubleCash" } do
-	check(giftVisible(key) == "true", `{key} : GiftButton gardé ({giftVisible(key)})`)
+	check(card("ServerLuck2") ~= nil, "ServerLuck2 : carte présente")
+	for _, key in { "Luck3", "Lock10", "CashX2", "VIP", "DoubleCash" } do
+		check(giftVisible(key) == "true", `{key} : GiftButton gardé ({giftVisible(key)})`)
+	end
 end
 
 section(`V1 cartes de l'onglet Boosts ({B1412_PASS})`)
