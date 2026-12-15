@@ -549,6 +549,7 @@ end
 table.insert(UI.Screens, {
 	Name = "UI_Index_v3",
 	Class = "ScreenGui",
+	Optional = true, -- L-910 : remplacé par UI_Index (Index validé) ; Clément pourra le ranger
 	Elements = indexV3Elements,
 })
 
@@ -1879,7 +1880,45 @@ for index = #UI.Screens, 1, -1 do
 		table.remove(UI.Screens, index)
 	end
 end
-UI.Retired.Screens["UI_Index"] = "ancien index, plus lu : UI_Index_v3 seul (a508, L-475)"
+-- L-910 point 8 (Features.IndexF2R, 15/12) : UI_Index redevient lu : c'est l'Index validé de Clément (UI_Index_F2R renommé).
+-- Facultatif tant que le renommage n'est pas fait ; présent, ses éléments sont vérifiés.
+table.insert(UI.Screens, {
+	Name = "UI_Index",
+	Class = "ScreenGui",
+	Optional = true,
+	Elements = {
+		{ Path = "CloseButton", Class = BUTTON },
+		{ Path = "Tabs.WorldTab", Class = BUTTON },
+		{ Path = "Cards", Class = "ScrollingFrame" },
+		{ Path = "Cards.Template", Class = BUTTON },
+		{ Path = "Cards.Template.Icon" },
+		{ Path = "Cards.Template.ItemName" },
+		{ Path = "Cards.Template.Rarity" },
+		{ Path = "ItemPanel" },
+		{ Path = "ItemPanel.BigIcon.Icon" },
+		{ Path = "ItemPanel.ItemName" },
+		{ Path = "ItemPanel.EarnsValue" },
+		{ Path = "ZonePanel.ClaimButton", Class = BUTTON },
+		{ Path = "ZonePanel.ClaimButton.Label" },
+		{ Path = "ZonePanel.ZonePrizeName" },
+		{ Path = "UnlockedBar.Counter" },
+		{ Path = "Cards.Template.Silhouette", Optional = true },
+		{ Path = "Tabs.LimitedTab", Optional = true },
+		{ Path = "Tabs.WorldTab.Alert", Optional = true },
+		{ Path = "Tabs.MutationsTab", Optional = true },
+		{ Path = "Zone2Tab", Optional = true },
+		{ Path = "ZonePanel.PrizeIcon.Icon", Optional = true },
+		{ Path = "ZonePanel.ZonePrizeLabel", Optional = true },
+		{ Path = "ZonePanel.ClaimButton.Dim", Optional = true },
+		{ Path = "ZonePanel.ClaimButton.PrizeLock", Optional = true },
+		{ Path = "ItemPanel.NotFoundLabel", Optional = true },
+		{ Path = "ItemPanel.DetailMutations", Optional = true },
+		{ Path = "UnlockedBar.Fill", Optional = true },
+		{ Path = "ClaimAllButton", Optional = true },
+		{ Path = "ClaimAllButton.Label", Optional = true },
+		{ Path = "ScrollTrack.ScrollThumb", Optional = true },
+	},
+})
 UI.Retired.Screens["UI_Index_v2"] = "ancien index v2, plus lu : UI_Index_v3 seul (a508, L-475)"
 -- a521 (L-405, 28/11) : carte ITEM SECURED. Card.Weight (poids de l'objet, toujours) ; le reste est lu par
 -- Controllers/Escape/SecuredCard (Features.SecuredCardV2). Livrés par le chef UI (25 et 26/11), tous facultatifs.
