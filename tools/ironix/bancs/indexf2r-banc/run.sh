@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# Banc indexf2r (L-910 point 8, Cantin 15/12 : le code s'adapte à l'Index validé de Clément, Features.IndexF2R / IndexF2RDev).
+# Vrais IndexService (serveur) et IndexController (client) sur le faux Roblox du banc a207 (a117-banc/autres-bancs/a40-v3) ;
+# l'écran validé est construit depuis tools/clement/f2r_ui_index_pret.luau (f2r_gui.py : mêmes noms, classes, arbre).
+# Scénarios :
+#   f2r      allumé, UI_Index_F2R et UI_Index_v3 livrés : l'écran validé s'ouvre, l'ancien reste éteint ; liste d'une zone,
+#            fiche ItemPanel, onglet de zone, prix de zone (LOCKED, CLAIM, CLAIMED), CLAIM ALL (N), ClaimIndexReward envoyé
+#   renomme  allumé, le même écran renommé UI_Index : lu de même
+#   coupe    IndexF2R et IndexF2RDev coupés : UI_Index_v3 comme avant, l'écran validé pas touché, UI_Index éteint
+#   ancien   allumé, seul UI_Index_v3 livré : comme avant
+# Arbre sans l'interrupteur (base) : il est ajouté à la copie, le banc rougit sur ce qui n'est pas branché.
+# Attentes en littéraux (textes, images de banc, tailles).
+#   bash run.sh [racine du dépôt] [scénarios…]   VERBOSE=1 : aussi les lignes ok
+set -u
+ME="$(cd "$(dirname "$0")" && pwd)"
+if [ -z "${NOTES:-}" ]; then
+	BASE="${LOCALAPPDATA:-$HOME/AppData/Local}"
+	command -v cygpath >/dev/null 2>&1 && BASE="$(cygpath -u "$BASE")"
+	NOTES="$BASE/Claude-Data/claude_pzs8sxrjxfjjc/side-session-notes/local_8069c51a-7fa2-4234-b865-b99cadfc62e3"
+	for d in "$BASE"/Claude-Data/*/side-session-notes/local_8069c51a-7fa2-4234-b865-b99cadfc62e3; do
+		[ -d "$d" ] && { NOTES="$d"; break; }
+	done
+fi
+ROOT="${1:-/c/StealAShop}"
+ROOT="${ROOT%/src}"
+shift || true
+LUAU="$HOME/.rokit/bin/luau.exe"
+LABEL="banc indexf2r (Index validé UI_Index_F2R, L-910)"
+B="$NOTES/a117-banc/autres-bancs/a40-v3"
+A53="$NOTES/a53-banc"
+PRET="$ROOT/tools/clement/f2r_ui_index_pret.luau"
+[ -f "$PRET" ] || { echo "$LABEL : $PRET introuvable : 0 vérification(s), 1 échec(s)"; exit 1; }
+SCENARIOS="${*:-f2r renomme coupe ancien}"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+SRC="$TMP/src"
+cp -r "$ROOT/src" "$SRC"
+F="$SRC/shared/Config/Features.luau"
+if ! grep -q "^	IndexF2R = " "$F"; then # base : interrupteur ajouté à la copie (coupé), le banc le pose
+	perl -0pi -e 's/\r?\n\}\r?\n\r?\nexport type Features/\n\tIndexF2R = false,\n\tIndexF2RDev = false,\n}\n\nexport type Features/' "$F"
+	grep -q "^	IndexF2R = " "$F" || { echo "$LABEL : interrupteur pas ajouté : 0 vérification(s), 1 échec(s)"; exit 1; }
+fi
+python -X utf8 "$ME/f2r_gui.py" "$(cygpath -w "$PRET")" "$(cygpath -w "$TMP/gui.luau")" >/dev/null || { echo "$LABEL : f2r_gui.py en échec : 0 vérification(s), 1 échec(s)"; exit 1; }
+INDEX_FILES="shared server/Services/IndexService.luau server/Services/MonetizationService.luau server/Services/DataService.luau server/Services/DisplayService.luau server/Services/PlotService.luau server/Services/TrainingService.luau server/Services/UnboxService.luau server/Services/StatsService.luau server/Services/ToolService.luau server/Services/ShopService.luau server/Services/PvPService.luau server/Services/ContractChecker.luau server/Services/CosmeticService.luau server/Services/InventoryService.luau client/Controllers/IndexController.luau client/Controllers/UI/Motion.luau"
+sources() {
+	(cd "$SRC" && find $1 -name '*.luau' 2>/dev/null | sort) | awk -v root="$SRC" '{ f = $0; p = root "/" f; rs = RS; RS = "^$"; c = ""; getline c < p; close(p); RS = rs; gsub(/\r/, "", c); printf "SOURCES[\"%s\"] = [==========[\n%s\n]==========]\n", f, c }'
+}
+total=0
+failed=0
+for name in $SCENARIOS; do
+	OUT="$TMP/run.$name.luau"
+	{
+		printf -- '--!nocheck\nINDEXF2R_SCENARIO = "%s"\n' "$name"
+		if [ "${VERBOSE:-}" = "1" ]; then echo "VERBOSE = true"; fi
+		cat "$B/stubs.luau" "$B/ext29.luau" "$B/ext38.luau" "$B/stub-anticheat.luau" "$A53/ext51.luau" "$B/ext67.luau"
+		sources "$INDEX_FILES"
+		cat "$B/features.luau"
+		printf 'setFeature("Index", true)\n' # pre.on d'a40-v3 sans le pack Cash10 (Ids du Creator Hub, a444)
+		if [ "$name" = "coupe" ]; then
+			printf 'setFeature("IndexF2R", false)\nsetFeature("IndexF2RDev", false)\n'
+		else
+			printf 'setFeature("IndexF2R", true)\n'
+		fi
+		cat "$B/setup.luau" "$A53/autres-bancs/compat51.luau" "$B/lib67.luau" "$TMP/gui.luau"
+		tr -d '\r' < "$ME/tests.luau"
+	} > "$OUT"
+	out=$("$LUAU" "$(cygpath -w "$OUT")" 2>&1)
+	line=$(printf '%s\n' "$out" | grep -oE "[0-9]+ vérification\(s\), [0-9]+ échec\(s\)$" | tail -1)
+	if [ -z "$line" ]; then
+		printf '%s\n' "$out" | tail -25 | sed "s/^/[$name] /"
+		echo "  $name : arrêté avant la fin (erreur ci-dessus)"
+		failed=$((failed + 1))
+		continue
+	fi
+	if [ "${VERBOSE:-}" = "1" ]; then printf '%s\n' "$out"; else printf '%s\n' "$out" | grep -E "ÉCHEC|ERREUR|attempt to" | sed "s/^/[$name] /" | head -40 || true; fi
+	c=$(printf '%s' "$line" | sed -E 's/^([0-9]+) vérif.*/\1/')
+	f=$(printf '%s' "$line" | sed -E 's/.*, ([0-9]+) échec.*/\1/')
+	echo "  $name : $c vérification(s), $f échec(s)"
+	total=$((total + c))
+	failed=$((failed + f))
+done
+echo "$LABEL : $total vérification(s), $failed échec(s)"
+exit $((failed > 0))

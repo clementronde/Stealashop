@@ -3775,6 +3775,13 @@ local Features = {
 	BubblePaidTints = false,
 	-- L-914 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	BubblePaidTintsDev = true,
+	-- L-910 point 8 (Cantin 15/12 : le code s'adapte aux écrans F2R validés de Clément) : IndexController lit l'Index validé
+	-- UI_Index_F2R (ou ce même écran renommé UI_Index) dans sa structure (onglets WORLD, onglet de zone, Cards.Template,
+	-- ItemPanel, ZonePanel, UnlockedBar, ClaimAllButton) ; lu à chaque ouverture et à chaque écran ajouté. Visuel et lecture
+	-- seulement (même remote ClaimIndexReward). Éteint en PROD (C2) ; false, ou écran absent = UI_Index_v3 exactement comme avant.
+	IndexF2R = false,
+	-- L-910 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	IndexF2RDev = true,
 }
 
 export type Features = typeof(Features)
