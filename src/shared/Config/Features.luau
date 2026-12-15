@@ -3749,6 +3749,22 @@ local Features = {
 	AdminTitlesTab = false,
 	-- L-856 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AdminTitlesTabDev = true,
+	-- L-911 (Clément, 15/12) : pub récompensée du tapis. Sur son tapis, la carte AdCard de UI_TreadmillAd_F2R propose une pub
+	-- (AdService, seulement si une pub est disponible et le produit AdSpeedX2 créé) ; après la pub vue en entier, le reçu
+	-- (ProductPurchaseChannel.AdReward, idempotent par PurchaseId comme un achat) donne ×2 sur les gains du tapis pendant 30 s
+	-- (Config/Monetization.TreadmillAd ; AdRewardService, TreadmillAdController, MonetizationService). Lu au démarrage du
+	-- serveur et du client. Achat et première minute : éteint en PROD (C2) ; false = ni carte, ni remote, ni produit vendu,
+	-- exactement comme avant.
+	TreadmillAd = false,
+	-- L-911 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TreadmillAdDev = true,
+	-- L-911 (pre-roll, 15/12) : un joueur encore devant la pub de chargement (Player.Presence pas Connected) n'a pas de profil
+	-- chargé : DataService attend Connected (au plus Shared/PreRoll.MaxWait s) avant d'ouvrir sa session, donc ni parcelle (rien
+	-- à lui voler), ni revenus, ni tapis, ni tuto, ni minuteurs de récompenses, de potions ou du pack de départ. Lu à chaque
+	-- arrivée. Première minute du joueur : éteint en PROD (C2) ; false = profil chargé à l'arrivée, exactement comme avant.
+	PreRollWait = false,
+	-- L-911 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	PreRollWaitDev = true,
 }
 
 export type Features = typeof(Features)

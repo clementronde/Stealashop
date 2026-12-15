@@ -628,6 +628,23 @@ local Monetization = {
 	Lock10 = {
 		Text = "Your shop is locked for %d min!",
 	},
+	-- 15/12 (L-911, Clément : « 30 secondes de vitesse ×2 sur le tapis » ; Features.TreadmillAd / TreadmillAdDev) : pub
+	-- récompensée du tapis (AdRewardService, TreadmillAdController). Live = l'interrupteur de ce jeu, lu au chargement. Id =
+	-- produit développeur de la récompense (PROD ici, DEV : clé AdSpeedX2 de Config/ProductIds ; 0 = carte jamais montrée,
+	-- reçu jamais accepté). Seconds de ×Multiplier sur les gains du tapis (TrainingService.GetGainMultiplier), en mémoire du
+	-- serveur seulement (rien dans le profil : la récompense ne survit pas au départ) ; un reçu pendant un boost ajoute
+	-- Seconds à sa fin. Attribute = heure serveur de fin (Workspace:GetServerTimeNow), posée sur le Player, retirée à la fin.
+	-- Cooldown (V0) : secondes entre deux demandes de pub d'un joueur (le serveur refuse avant). Text : message (V0, anglais).
+	TreadmillAd = {
+		Live = switchOn("TreadmillAd"),
+		Key = "AdSpeedX2",
+		Id = ProductIds.Pick("AdSpeedX2", 0),
+		Seconds = 30,
+		Multiplier = 2,
+		Attribute = "AdSpeedX2EndsAt",
+		Cooldown = 5,
+		Text = "×2 treadmill speed for %d s!",
+	},
 	-- L-617 (Features.TrainingTierPicker, TrainingTierPickerDev en DEV ; seulement avec TrainingTiers) : carte de l'échelle
 	-- « ×A → ×B speed on the treadmill » (L-644) et bouton « View all tiers » (RobuxShopController, RobuxShop/TrainingTiers).
 	TrainingPicker = switchOn("TrainingTierPicker") and TRAINING_TIERS,

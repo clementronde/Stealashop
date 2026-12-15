@@ -2624,4 +2624,26 @@ table.insert(UI.Screens, {
 	} :: { Element },
 })
 
+-- L-911 (Clément, 15/12 ; Features.TreadmillAd) : carte de la pub récompensée du tapis (TreadmillAdController), posée dans le DEV
+-- v2578 sous le nom UI_TreadmillAd_F2R (Enabled = false, le code l'allume). Facultatif : absente, aucune pub n'est proposée
+-- (aucun repli). AdButton ouvre la pub ; pendant le boost, Timer est montré et AdButton caché. Hors tactile, AdCard va dans
+-- F2R_RailPC avec ses attributs PcPosition et PcSize (demande de Clément) ; F2R_RailAnchor est le rail du téléphone.
+table.insert(UI.Screens, {
+	Name = "UI_TreadmillAd_F2R",
+	Class = "ScreenGui",
+	Optional = true,
+	Elements = {
+		{ Path = "AdCard", Class = "GuiObject" },
+		{ Path = "AdCard.AdButton", Class = BUTTON },
+		{ Path = "AdCard.AdButton.Label", Class = "TextLabel", Optional = true },
+		{ Path = "AdCard.Timer", Class = "TextLabel" },
+		{ Path = "AdCard.CloseButton", Class = BUTTON, Optional = true },
+		{ Path = "AdCard.Title", Class = "TextLabel", Optional = true },
+		{ Path = "AdCard.Icon", Class = "ImageLabel", Optional = true },
+		{ Path = "AdCard.IconX2", Class = "TextLabel", Optional = true },
+		{ Path = "AdCard.Duration", Class = "TextLabel", Optional = true },
+		{ Path = "F2R_RailPC", Class = "GuiObject", Optional = true, Note = "rail du PC : AdCard y va hors tactile" },
+	} :: { Element },
+})
+
 return UI
