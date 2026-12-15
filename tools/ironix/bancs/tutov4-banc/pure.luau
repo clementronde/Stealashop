@@ -472,7 +472,7 @@ check(has("shared/Contract/UI.luau", '{ Path = "LockOpenIcon", Optional = true')
 -- Régressions attrapées : geste choisi par TouchEnabled (téléphone hybride) ; un remote envoyé par le client ; un script ou un
 -- Highlight créé ; repli posé sur le joystick ; voile sur la barre ; une ligne PROD lue par le client.
 check(has(VC, "PreferredInput") and not has(VC, "TouchEnabled") and not has(VC, "KeyboardEnabled"), "geste : UserInputService.PreferredInput, jamais TouchEnabled")
-check(has(VC, "demoX, demoY = TutorialV4.SafePosition(x, y)"), "démonstration : hors des zones du joystick et du saut (SafePosition)")
+check(has(VC, "Demo.X, Demo.Y = TutorialV4.SafePosition(x, y)"), "démonstration : hors des zones du joystick et du saut (SafePosition)")
 check(has(VC, 'root.Position = UDim2.fromScale(0.5, 0.78)') and has(VC, 'goal.Position = UDim2.fromScale(0.98, 0.42)'), "repli : ligne au-dessus de la barre (0,5 ; 0,78), jauge à droite au milieu (0,98 ; 0,42)")
 local gx, gy = V4.SafePosition(0.98, 0.42)
 check(near(gx, 0.98) and near(gy, 0.42), "jauge du repli hors de la zone du saut")
@@ -491,7 +491,7 @@ check(has("shared/Contract/UI.luau", 'Name = "UI_TutorialObjective",') and has("
 -- L-893 (attente changée exprès, Clément 13/12 au soir : les chevrons au sol « ne réapparaissent plus jamais ») : avec le v4, ni
 -- flèche au sol ni chevrons ni repère en l'air.
 check(not has(TC, "FX_Tutorial_Chevrons\")") and has(TC, "or root == nil or covered() or v4On() then"), "v4 : ni chevrons ni flèche au sol ni repère (TutorialController)")
-check(has(VC, "object.Position = UDim2.new(demoX, 0, demoY, depth)") and has(VC, "root.Active = false"), "geste : la main posée sur le point visé (bout du doigt), enfoncée de quelques px (Root plein écran qui laisse passer les clics)")
+check(has(VC, "object.Position = UDim2.new(Demo.X, 0, Demo.Y, depth)") and has(VC, "root.Active = false"), "geste : la main posée sur le point visé (bout du doigt), enfoncée de quelques px (Root plein écran qui laisse passer les clics)")
 
 ---------------------------------------------------------------- L-883 : mouvements du guidage v4 de Clément, attentes en littéraux
 -- Régressions attrapées : une durée de la tape changée ; la main qui ne s'enfonce pas (ou de 8 px au tactile) ; l'anneau qui part

@@ -341,7 +341,7 @@ check(has(VC, "if onTarget and arrowAsset ~= nil then") and has(VC, "targetArrow
 check(has(VC, "local parent = if template then worldFolder() else nil") and has(VC, "chevron.model.Parent = parent"), "(1) copies dans le dossier de la caméra (rien de répliqué)")
 check(has(VC, "hit.Position + hit.Normal * GROUND.Lift - dir * GROUND.TipOffset") and has(VC, "CFrame.lookAt(at, at + dir, hit.Normal)"), "(1) chevron posé au sol (rayon), pointe vers la cible")
 check(has(VC, "placeGround(clock, still)") and has(VC, "placeArrow3d(clock, still)"), "(1) posés à chaque image (animate)")
-check(has(VC, "groundWanted, arrowWanted = nil, nil -- L-905 correctif (1)") and has(VC, "hide3d()"), "(1) tout retiré quand le tuto se cache")
+check(has(VC, "Arrow3d.GroundWanted, Arrow3d.Wanted = nil, nil -- L-905 correctif (1)") and has(VC, "hide3d()"), "(1) tout retiré quand le tuto se cache")
 
 -- (2) rectangle et main : AbsolutePosition des deux écrans (focusTopLeft de TutorialController, exécuté).
 local Vec2MT = {}
