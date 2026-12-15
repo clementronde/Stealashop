@@ -3706,6 +3706,24 @@ local Features = {
 	LockOffersL901 = false,
 	-- L-901 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	LockOffersL901Dev = true,
+	-- L-853 (Clément 13/12, UI-022) : les barres que le CODE crée lui-même (repli du tuto : ProgressBar, Goal.GoalBar,
+	-- remplissage du maintien HoldRing.Fill) prennent le style « barre de PV » validé (Config/BarStyle, Controllers/UI/
+	-- BarStyle : coins droits, piste bleu nuit, bord fin, remplissage lime et reflet). Les barres de Clément sont stylées par
+	-- son script. Lu à la création de la barre. Visuel seulement ; false = barres grises et or, exactement comme avant.
+	BarsHpStyle = false,
+	-- L-853 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	BarsHpStyleDev = true,
+	-- L-900 (audit du DEV en Play, 13/12 ; docs/claude/taches/AUD-002.md) : ce que le code écrivait à tort par-dessus les
+	-- écrans validés de Clément. (1) boutique Robux : les cartes d'exemple Preview_* de GridLarge et GridWide sont retirées
+	-- comme celles de Grid, une offre va dans la grille dont une carte d'exemple porte son icône (IconAsset), sinon Grid ;
+	-- (2) UI_Offline ne se rouvre pas tant qu'une autre fenêtre (PanelFocus) est allumée ; (3) FramewispFx : aucun reflet
+	-- FW_GleamShine sur un bouton grisé (DisabledShade ou DisabledVeil visible) ni sur LabelShadow ; (4) temps de jeu :
+	-- Timer visible sur la case prête (« READY! ») ; (5) images de la page Free Gift préchargées à la liaison de UI_Rewards ;
+	-- (6) améliorations : Header.BalanceBox.BalanceLabel = solde ; (7) UI_Upgrades est une fenêtre (une fenêtre ouverte cache
+	-- le reste de l'UI, L-430). Lu à chaque appel, sauf (1) et (7) à la liaison de l'écran. false = exactement comme avant.
+	UiMatchMockups = false,
+	-- L-900 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	UiMatchMockupsDev = true,
 }
 
 export type Features = typeof(Features)

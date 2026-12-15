@@ -170,6 +170,16 @@ local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local Format = require(Shared:WaitForChild("Format"))
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
 local LiveFeatures = require(Shared:WaitForChild("LiveFeatures"))
+-- L-900 (Features.UiMatchMockups) : Controllers/UI/UiMatch s'il est là ; absent (bancs à liste de modules fixe) : coupé.
+local uiMatch: any = (function(): any
+	local ui = script.Parent:FindFirstChild("UI")
+	local module = if ui then ui:FindFirstChild("UiMatch") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 -- L-731 (Features.ServerLuckStairs, lu à chaque appel) : Shared/ServerLuckStairs s'il est là ; absent : aucune règle.
 local luckStairs: any = (function(): any
 	local module = Shared:FindFirstChild("ServerLuckStairs")
@@ -310,12 +320,16 @@ type GridFit = {
 }
 
 -- Une section à cartes de la v2.
+-- L-900 point 1 (Features.UiMatchMockups) : grille de cartes en plus de Grid (boutique v8 : GridLarge, GridWide).
+type ExtraGrid = { grid: GuiObject, template: GuiObject?, icons: { [string]: boolean } }
+
 type Section = {
 	tab: Tab,
 	frame: GuiObject,
 	grid: GuiObject?,
 	template: GuiObject?,
 	fit: GridFit?,
+	extras: { ExtraGrid }?, -- L-900 point 1 : nil coupé ou sans grille en plus (comme avant)
 }
 
 -- List.Content de la v2 : hauteur gardée en rapport largeur / hauteur (fitContent).
@@ -1810,13 +1824,29 @@ local function buildV2(current: Shop)
 	for _, section in current.sections do
 		local list = offersOf(section.tab)
 		local template = section.template
+		local extras = section.extras
 		if template then
+			local gridIcons: { { [string]: boolean } } = {}
+			if extras then
+				for _, extra in extras do
+					table.insert(gridIcons, extra.icons)
+				end
+			end
 			for _, offer in list do
-				cloneCard(current, template, offer)
+				-- L-900 point 1 : la grille dont une carte d'exemple porte l'icône de l'offre, sinon Grid (comme avant).
+				local target = template
+				if extras then
+					local index = uiMatch.GridIndex(offer.icon, gridIcons)
+					local other = if index > 0 then extras[index].template else nil
+					if other then
+						target = other
+					end
+				end
+				cloneCard(current, target, offer)
 			end
 		end
 		setVisible(section.frame, #list > 0 and template ~= nil)
-		if section.fit then
+		if section.fit and extras == nil then -- L-900 point 1 : avec GridLarge ou GridWide, les hauteurs de Clément restent
 			fitGrid(section.fit, #list)
 		end
 	end
@@ -2209,8 +2239,23 @@ local function bindV2(current: Shop, keep: (RBXScriptConnection?) -> ())
 			if grid then
 				removePreviews(grid)
 			end
+			-- L-900 point 1 (UiMatchMockups, lu à la liaison) : GridLarge et GridWide de la boutique v8 traitées comme Grid
+			-- (cartes d'exemple retirées) ; leurs icônes d'exemple disent quelles offres y vont (buildV2).
+			local extras: { ExtraGrid }? = nil
+			if uiMatch ~= nil and grid ~= nil and uiMatch.On() then
+				for _, name in uiMatch.ExtraGrids do
+					local other = guiObject(frame, name)
+					if other then
+						local icons = uiMatch.GridIcons(other)
+						removePreviews(other)
+						local list: { ExtraGrid } = extras or {}
+						table.insert(list, { grid = other, template = guiObject(other, "Template"), icons = icons })
+						extras = list
+					end
+				end
+			end
 			local fit = readGridFit(frame, grid)
-			table.insert(current.sections, { tab = entry.Tab, frame = frame, grid = grid, template = template, fit = fit })
+			table.insert(current.sections, { tab = entry.Tab, frame = frame, grid = grid, template = template, fit = fit, extras = extras })
 		end
 	end
 	local featured = guiObject(gui, "Featured")
