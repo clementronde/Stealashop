@@ -155,8 +155,11 @@ function CinemaV22Scene.Start(options: any): State
 	local previous = current
 	current = state
 	task.spawn(function()
-		while previous ~= nil and not previous.fini do
-			task.wait()
+		local before = previous
+		if before then
+			while not before.fini do
+				task.wait()
+			end
 		end
 		if not state.arrete then
 			state.joue = true
@@ -205,7 +208,7 @@ function CinemaV22Scene.Reference(cas: string): State
 	end
 	local HudMask: any = nil
 	pcall(function()
-		HudMask = require((script.Parent.Parent :: any).UI.HudMask)
+		HudMask = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("HudMask")) :: any
 		HudMask.Push("CinemaV22Reference", { KeepScreens = {} })
 	end)
 	local state = CinemaV22Scene.Start({
