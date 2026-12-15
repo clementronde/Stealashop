@@ -105,6 +105,10 @@ local shelfOpen = folder(controllers, "ShelfOpen")
 for _, name in { "CinemaV22", "CinemaV22Scene", "LuckTierStyle", "Logic" } do
 	moduleScript(shelfOpen, name, `client/Controllers/ShelfOpen/{name}.luau`)
 end
+-- Faux UI/HudMask (le masque du HUD du jeu) : note les masques posés et retirés.
+HUD_MASKS = {}
+SOURCES["banc/HudMask"] = "return { Push = function(key) HUD_MASKS[key] = true end, Pop = function(key) HUD_MASKS[key] = nil end }"
+moduleScript(folder(controllers, "UI"), "HudMask", "banc/HudMask")
 SOURCES["banc/probe"] = "return game"
 local probe = moduleScript(folder(ReplicatedStorage, "Banc"), "Probe", "banc/probe")
 local clientGame = requireModule(probe, "client")
@@ -415,8 +419,10 @@ do
 		camera.CFrame = CFrame.new(0, 10, 20)
 		camera.FieldOfView = 70
 		local ref = Scene.Reference(cas)
+		check(HUD_MASKS.CinemaV22Reference == true, `référence {cas} : HUD masqué pendant le film`)
 		waitFini(ref, 40)
 		advance(0.25, 1 / 30)
+		check(HUD_MASKS.CinemaV22Reference == nil, `référence {cas} : HUD rendu après le film`)
 		check(ref.fini and ref.erreur == nil, `référence {cas} : jouée jusqu'au bout ({tostring(ref.erreur)})`)
 		check(table.concat(seen.lucks, " | ") == refs[cas], `référence {cas} : LUCK de la démo ({table.concat(seen.lucks, " | ")})`)
 		check(Film.Seance.mesures[cas].tirage.chance == 2.6, `référence {cas} : tirage de tournage à ×2.60 (lu {Film.Seance.mesures[cas].tirage.chance})`)
