@@ -1029,6 +1029,27 @@ local function trainingEffect(pass: Pass): string
 	return string.format(TRAINING_EFFECT_TEXT.Gain, current, math.floor(pass.Multiplier or 1))
 end
 
+-- Montant d'un pack d'argent (revenu du joueur) ou de Speed (gain du tapis du serveur × trail) tel qu'affiché ; nil hors pack,
+-- ou pack de Speed sans gain encore reçu.
+local function packAmount(product: Product): string?
+	if product.Minutes then
+		-- Décision n° 4 (Features.RewardIncomeNoTemp) : le revenu sans les multiplicateurs temporaires posé par le serveur, celui
+		-- du versement (Monetization.RewardIncomeAttribute) ; absent (coupé) : Income, comme avant.
+		local income = numberAttribute(Monetization.RewardIncomeAttribute) or numberAttribute(INCOME_ATTRIBUTE)
+		return Format.money(Monetization.CashPackAmount(income or 0, product.Minutes))
+	elseif product.SpeedMinutes then
+		-- L-807 : montant du serveur (gain du tapis, attribut SpeedPackGain) en Speed affichée (× trail, comme le HUD) ; sans
+		-- gain encore reçu : nil.
+		local gain = numberAttribute(Monetization.SpeedPacks.GainAttribute)
+		if gain == nil or gain <= 0 then
+			return nil
+		end
+		local trail = numberAttribute(TRAIL_ATTRIBUTE)
+		return Format.short(Monetization.SpeedPackAmount(gain, product.SpeedMinutes) * (if trail and trail > 0 then trail else 1))
+	end
+	return nil
+end
+
 local function effectOf(offer: Offer): string
 	local pass = offer.pass
 	if TRAINING_PICKER and pass and Monetization.IsTrainingTier(offer.key) then
@@ -1038,23 +1059,12 @@ local function effectOf(offer: Offer): string
 	if product == nil then
 		return offer.effect
 	end
-	if product.Minutes then
-		-- Décision n° 4 (Features.RewardIncomeNoTemp) : le revenu sans les multiplicateurs temporaires posé par le serveur, celui
-		-- du versement (Monetization.RewardIncomeAttribute) ; absent (coupé) : Income, comme avant.
-		local income = numberAttribute(Monetization.RewardIncomeAttribute) or numberAttribute(INCOME_ATTRIBUTE)
-		local amount = Monetization.CashPackAmount(income or 0, product.Minutes)
-		return string.format(CASH_PACK_TEXT, Format.money(amount), offer.effect)
-	end
-	if product.SpeedMinutes then
-		-- L-807 : montant du serveur (gain du tapis, attribut SpeedPackGain) en Speed affichée (× trail, comme le HUD) ; sans
-		-- gain encore reçu : l'effet seul.
-		local gain = numberAttribute(Monetization.SpeedPacks.GainAttribute)
-		if gain == nil or gain <= 0 then
+	if product.Minutes or product.SpeedMinutes then
+		local amount = packAmount(product)
+		if amount == nil then
 			return offer.effect
 		end
-		local trail = numberAttribute(TRAIL_ATTRIBUTE)
-		local amount = Monetization.SpeedPackAmount(gain, product.SpeedMinutes) * (if trail and trail > 0 then trail else 1)
-		return string.format(SPEED_PACK_TEXT, Format.short(amount), offer.effect)
+		return string.format(if product.Minutes then CASH_PACK_TEXT else SPEED_PACK_TEXT, amount, offer.effect)
 	end
 	if product.Tiers then
 		local remaining = openNowRemaining()
@@ -1135,13 +1145,55 @@ function TIER_V86.ladder(offer: Offer): (string?, number, number, boolean)
 	return nil, 1, 1, false
 end
 
+-- 15/12 : cartes hors échelle, qui gardaient le texte d'exemple de la maquette. Pack d'argent ou de Speed : Gain = le montant
+-- (« +$331K », « +230K Speed »), Effect = la durée seule ; sans montant connu (Speed sans gain reçu) : Gain caché.
+-- ×2 Cash et ×2 Speed : « DOUBLE Cash! 1x → 2x » ; ×3 Luck : « ×3 Luck! 1x → 3x » ; toute autre carte (Sleeping Guards,
+-- Lock 10 min…) : Title = son nom, TitleMult, GainFrom, flèche et Gain cachés.
+function TIER_V86.plain(card: Card)
+	local frame = card.frame
+	local offer = card.offer
+	local product = offer.product
+	if product and (product.Minutes or product.SpeedMinutes) then
+		local amount = packAmount(product)
+		setText(frame, "Gain", if amount == nil then "" elseif product.Minutes then `+{amount}` else `+{amount} Speed`)
+		setVisible(guiObject(frame, "Gain"), amount ~= nil)
+		setText(frame, "Effect", offer.effect)
+		return
+	end
+	if Find.path(frame, "TitleMult") == nil then
+		return
+	end
+	local mult: string? = nil
+	local word = ""
+	local gain = 1
+	if product and product.X2 then
+		mult, word, gain = TIER_V86.DOUBLE, `{product.X2}!`, 2
+	elseif offer.key == "Luck3" then
+		local factor = tonumber(string.match(offer.displayName, "%d+")) or 1
+		mult, word, gain = `×{factor}`, "Luck!", factor
+	end
+	local ranked = mult ~= nil
+	setText(frame, "TitleMult", mult or "")
+	setText(frame, "Title", if ranked then word else offer.displayName)
+	setText(frame, "GainFrom", "1x")
+	setText(frame, "Gain", `{gain}x`)
+	setVisible(guiObject(frame, "TitleMult"), ranked)
+	setVisible(guiObject(frame, "GainFrom"), ranked)
+	setVisible(guiObject(frame, "GainArrow"), ranked)
+	setVisible(guiObject(frame, "Gain"), ranked)
+end
+
 function TIER_V86.refresh(card: Card)
 	local frame = card.frame
-	if not card.cloned or Find.path(frame, "TitleMult") == nil or not tierCardsOn() or not LiveFeatures.On("RobuxTierCardsV86") then
+	if not card.cloned or not tierCardsOn() or not LiveFeatures.On("RobuxTierCardsV86") then
 		return
 	end
 	local ladder, from, gain, max = TIER_V86.ladder(card.offer)
 	if ladder == nil then
+		TIER_V86.plain(card)
+		return
+	end
+	if Find.path(frame, "TitleMult") == nil then
 		return
 	end
 	local function times(value: number): string

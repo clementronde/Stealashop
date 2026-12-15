@@ -15,6 +15,8 @@ for _, section in { "GamepassesSection", "BoostsSection" } do
 	make("TextLabel", { Name = "Gain", Text = "sample" }, template)
 	make("Frame", { Name = "DisabledVeil", Visible = false }, template)
 end
+-- 15/12 : les cartes de packs (Cash, Speed) portent le gros texte d'exemple « Gain » de la maquette (« +$1.2K »).
+make("TextLabel", { Name = "Gain", Text = "+$1.2K" }, v2El(V2, "CashSection.Grid.Template"))
 P1:SetAttribute("Income", 100)
 P1:SetAttribute("PaidRandomItems", "allowed")
 startClient()
@@ -62,7 +64,22 @@ check(#POPS == 0, `aucun pop à l'ouverture ({#POPS})`)
 check((card("CashX2") ~= nil) == ON and (card("SpeedX2") ~= nil) == ON and (card("Lock10") ~= nil) == ON, `cartes ×2 Cash 30 min, ×2 Speed 30 min, Lock 10 min : {if ON then "montrées" else "absentes"}`)
 if ON then
 	check(text("CashX2", "ItemName") == "×2 Cash" and text("SpeedX2", "ItemName") == "×2 Speed" and text("Lock10", "ItemName") == "Lock 10 min", `noms : {text("CashX2", "ItemName")}, {text("SpeedX2", "ItemName")}, {text("Lock10", "ItemName")}`)
-	check(texts("CashX2") == SAMPLE, "carte ×2 Cash 30 min (produit, hors échelle) : textes v8.6 pas touchés")
+	-- 15/12 : plus de texte d'exemple (« DOUBLE Luck! 1x → 2x ») sur les cartes hors échelle.
+	check(texts("CashX2") == "DOUBLE|Cash!|1x|2x" and texts("SpeedX2") == "DOUBLE|Speed!|1x|2x", `×2 Cash et ×2 Speed 30 min : {texts("CashX2")}, {texts("SpeedX2")}`)
+	check(vis("CashX2", "GainFrom") and vis("CashX2", "GainArrow") and vis("CashX2", "Gain") and vis("CashX2", "TitleMult"), "×2 Cash 30 min : GainFrom, flèche, Gain, TitleMult visibles")
+	check(text("Lock10", "Title") == "Lock 10 min" and not vis("Lock10", "TitleMult") and not vis("Lock10", "GainFrom") and not vis("Lock10", "GainArrow") and not vis("Lock10", "Gain"), `Lock 10 min : nom seul ({text("Lock10", "Title")})`)
+	check(texts("Luck3") == "×3|Luck!|1x|3x" and vis("Luck3", "Gain"), `×3 Luck : {texts("Luck3")}`)
+	check(text("SleepGuards", "Title") == "Sleeping Guards 60s" and not vis("SleepGuards", "TitleMult") and not vis("SleepGuards", "Gain") and not vis("SleepGuards", "GainArrow"), `Sleeping Guards : {text("SleepGuards", "Title")}`)
+	-- Packs : Gain = le montant (revenu 100 $/s : 10 min = $60K), Effect = la durée seule.
+	check(text("Cash10", "Gain") == "+$60K" and string.lower(text("Cash10", "Effect")) == "10 min of income", `Cash 10 min : {text("Cash10", "Gain")} / {text("Cash10", "Effect")}`)
+	check(text("Cash60", "Gain") == "+$360K" and string.lower(text("Cash60", "Effect")) == "1 hour of income", `Cash 1 h : {text("Cash60", "Gain")} / {text("Cash60", "Effect")}`)
+	-- Pack de Speed : Gain caché tant que le serveur n'a pas posé SpeedPackGain, puis « +600K Speed » (1000 par seconde, 10 min).
+	check(card("Speed10") ~= nil and not vis("Speed10", "Gain"), "Speed 10 min sans gain reçu : Gain caché")
+	P1:SetAttribute("SpeedPackGain", 1000)
+	settle()
+	check(text("Speed10", "Gain") == "+600K Speed" and vis("Speed10", "Gain") and string.lower(text("Speed10", "Effect")) == "10 min of treadmill", `Speed 10 min : {text("Speed10", "Gain")} / {text("Speed10", "Effect")}`)
+	P1:SetAttribute("SpeedPackGain", nil)
+	settle()
 end
 check(text("FastOpen", "ItemName") == (if ON then "Long Lock" else "Quick Lock"), `FastOpen : {text("FastOpen", "ItemName")}`)
 local vipEffect = if ON then "+15% INCOME, +15% SPEED, VIP TITLE, CHAT TAG" else "+10% INCOME, VIP TITLE, CHAT TAG, +10S LOCK"
