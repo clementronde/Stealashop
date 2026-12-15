@@ -3836,6 +3836,17 @@ local Features = {
 	LockShopServerRange = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	LockShopServerRangeDev = true,
+	-- Audit du 15/12 (droit à l'effacement, RTBF ; agents/fix-1512/rtbf-rapport.md) : plus aucune clé de DataStore partagée ne
+	-- garde l'UserId ou le nom d'un joueur. (1) Feedback_v1 (FeedbackService) : les messages écrits dans la clé du jour n'ont plus
+	-- de champ uid (texte filtré, zone, version, job, kind seulement ; la file en mémoire et « /feedback » de ce serveur le gardent).
+	-- (2) AdminLog_v1 (AdminService) : la ligne d'un admin va dans SA clé « User_<UserId> » (Config/Admin.ProdSafety.LogUserKey,
+	-- UserIds posés sur la clé), sans la cible (target, tuid retirés, son nom remplacé dans msg et args) ; une tentative de
+	-- non-admin va dans la clé du jour, anonyme (ni by, ni uid, ni args). L'onglet LOG (AdminPanelService) lit aussi les clés
+	-- « User_<UserId> » des admins de Config/Admin.UserIds. Lu à chaque vidage et à chaque lecture. Éteint en PROD (C2) ; false =
+	-- clés de jour et champs exactement comme avant. Anciennes clés de jour : gardées et lues telles quelles (voir le rapport).
+	RtbfKeysFix = false,
+	-- Audit du 15/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	RtbfKeysFixDev = true,
 }
 
 export type Features = typeof(Features)

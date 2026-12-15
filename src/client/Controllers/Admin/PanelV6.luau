@@ -395,6 +395,11 @@ local function paintMail(data: any)
 			(message :: any).RichText = false -- texte d'un joueur : aucune balise interprétée chez l'admin
 		end
 		setText(copy, "MessageText", kind .. tostring(entry.text))
+		if userId <= 0 then
+			-- Audit du 15/12 (Features.RtbfKeysFix) : message sans auteur (anonyme) : expéditeur neutre, aucun appel à Roblox.
+			setText(copy, "SenderName", "Anonymous")
+			return
+		end
 		nameOf(userId, function(name: string)
 			setText(copy, "SenderName", name)
 		end)
