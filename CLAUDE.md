@@ -40,6 +40,7 @@ En cas de doute, le doc partagé gagne (section 0, puis journal). Ne jamais inve
 - **Côté code, depuis le 28/11** : un seul chef code. Ses règles (demandes groupées, V1 choisie par Cantin, bancs fiables, plus d'essais automatiques dans le LAB depuis le 01/12 ; tests et Play : ci-dessous) et son point de reprise : section 0 de [docs/claude/passation-chef-code-2026-11-28.md](docs/claude/passation-chef-code-2026-11-28.md).
 - **Tests en jeu, pour les deux** : une seule liste, « Tests à faire » de la liaison (lignes `- T-0NN`), affichée à la fin du sommaire.
   - Passé : retirer la ligne, pousser dans le même tour. Raté : garder la ligne, noter ce qui coince. Nouveau : dans cette liste, prochain numéro ; jamais de fichier de tests à part.
+  - Une fonction allumée en PROD depuis 7 jours sans bug signalé (Cantin, testeurs, journaux) compte comme test passée : sa ligne se retire avec la date d'allumage (`docs/claude/publications.md`) en preuve (Cantin, 15/12).
   - **Claude vérifie d'abord sans Play** : bancs hors Studio, lecture de la place par MCP, logs. Play seulement sur demande : Cantin joue les tests du code (28/11) ; Clément donne son accord pour tout Play de son côté.
   - La liste ne garde que ce qui demande un humain (rendu et ressenti, deux vrais joueurs, vrai téléphone, compte neuf) ; chaque ligne dit ce qui est déjà vérifié et comment. Tests visuels et d'animation à Clément, les autres à Cantin.
 
