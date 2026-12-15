@@ -55,6 +55,12 @@ local Music = {
 	-- vitrine jusqu'à la sortie du magasin (MusicController, HeistController.InHeist).
 	HeistTrack = "MUS_Heist",
 	HeistBreath = "Heist_Breath",
+	-- Audit copie conforme 15/12 (Features.ProtoFidelityChase / …Dev, lu à chaque revue par MusicController) : fondus de
+	-- MUS_Heist du prototype de Clément (la respiration suit la part de MUS_Heist, comme avant). Coupé : FadeTime pour les deux.
+	ProtoChase = {
+		HeistFadeIn = 0.6, -- tools/clement/feel2_proto.luau:149 (startTension : tween(tension, 0.6, …))
+		HeistFadeOut = 0.5, -- tools/clement/feel2_proto.luau:122 (stopLoop : tween(s, 0.5, { Volume = 0 }))
+	},
 	TruckTrack = "MUS_Truck", -- près du camion de l'événement, ou de ses colis au sol après l'explosion
 	TruckRadius = 100, -- V0 : MUS_Truck commence à moins de 100 studs du camion ou d'un de ses colis au sol…
 	TruckExitMargin = 10, -- V0 : … et s'arrête au-delà de 110 studs (pas d'aller-retour au bord du cercle)

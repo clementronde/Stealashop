@@ -51,6 +51,9 @@ local ChaseFeel = {
 	-- V0 : phrases du vigile (en anglais) ; reprend la liste du prototype. Jamais deux fois la même
 	-- d'affilée.
 	Lines = { "STOP RIGHT THERE!", "THIEF!", "COME BACK HERE!", "FREEZE!", "GIVE IT BACK!", "STOP NOW!" },
+	-- Audit copie conforme 15/12 (Features.ProtoFidelityChase / …Dev, lu à chaque phrase) : la liste du prototype, au
+	-- caractère près (tools/clement/feel2_proto.luau:47), tirée au hasard à chaque phrase, répétitions comprises (:843).
+	ProtoLines = { "STOP RIGHT THERE!", "COME HERE!", "STOP NOW!", "FREEZE!", "THIEF!", "GIVE IT BACK!" },
 
 	-- Barres cachées pendant la poursuite (Note : « cacher la barre de gauche et la barre du bas »).
 	HudScreen = "UI_HUD",

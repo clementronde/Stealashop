@@ -3790,6 +3790,14 @@ local Features = {
 	AdminF2R = false,
 	-- L-910 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AdminF2RDev = true,
+	-- Audit copie conforme 15/12 (décision de Cantin : corriger les écarts prouvés entre feel2_proto de Clément et le jeu ;
+	-- docs/claude/notes/2026-12-15_audit-copie-conforme.md, partie A1 § 2) : ressenti de la poursuite repris du prototype.
+	-- MusicController (lu à chaque revue) : MUS_Heist monte en Music.ProtoChase.HeistFadeIn s et descend en HeistFadeOut s ;
+	-- ChaseFeelController (lu à chaque phrase) : phrases du vigile ChaseFeel.ProtoLines (« COME HERE! »), répétitions
+	-- possibles. Éteint en PROD (C2) ; false = musique et phrases exactement comme avant.
+	ProtoFidelityChase = false,
+	-- Audit copie conforme 15/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ProtoFidelityChaseDev = true,
 }
 
 export type Features = typeof(Features)

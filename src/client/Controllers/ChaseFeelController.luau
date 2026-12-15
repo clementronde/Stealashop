@@ -14,7 +14,8 @@
 --      chacun par son UIScale) grossissent de 0 à 1 (Back ; Bang 0 → 1,35 → 1 et tremble), restent
 --      ShoutHold s, rapetissent, puis sont cachés (Visible = false) jusqu'à la phrase suivante ;
 --      Guard_Radio une phrase sur RadioEvery. Vigile pas encore là (streaming) : la bulle arrive avec
---      lui ; vigile disparu : la bulle s'en va et revient avec lui ;
+--      lui ; vigile disparu : la bulle s'en va et revient avec lui. Audit copie conforme 15/12 (Features.ProtoFidelityChase,
+--      lu à chaque phrase) : phrases ProtoLines du prototype, tirées au hasard, répétitions comprises ; coupé : comme avant ;
 --   3. vague 59 (a192, L-182 point 9) : tout le HUD masqué pendant la poursuite sauf UI_Chase (« RUN! », les bords),
 --      UI_HUD.HeistTimer (Config/HeistFeel.ChaseMask, par Controllers/UI/HudMask : écrans
 --      Enabled, éléments Visible, revus toutes les HeistFeel.MaskRefresh s), puis rendu tel qu'il était. Avant :
@@ -41,6 +42,7 @@ local ChaseFeel = require(Shared:WaitForChild("Config"):WaitForChild("ChaseFeel"
 local MarkerSounds = require(Shared:WaitForChild("Anim"):WaitForChild("MarkerSounds"))
 local HeistFeel = require(Shared:WaitForChild("Config"):WaitForChild("HeistFeel"))
 local HudMask = require(script.Parent:WaitForChild("UI"):WaitForChild("HudMask"))
+local LiveFeatures = require(Shared:WaitForChild("LiveFeatures"))
 
 -- a465 (L-340) : tension du braquage (Shared/HeistTension, Config/HeistTension), si elle est là (bancs sans elle : coupée).
 local tensionSwitch: any = nil
@@ -171,6 +173,11 @@ local function headOf(guard: Model): BasePart?
 end
 
 local function nextLine(): string
+	-- Audit copie conforme 15/12 (Features.ProtoFidelityChase) : liste et tirage du prototype, répétitions comprises.
+	if LiveFeatures.On("ProtoFidelityChase") then
+		local proto = ChaseFeel.ProtoLines
+		return proto[rng:NextInteger(1, #proto)]
+	end
 	local lines = ChaseFeel.Lines
 	local index = rng:NextInteger(1, #lines)
 	if index == lastLine and #lines > 1 then

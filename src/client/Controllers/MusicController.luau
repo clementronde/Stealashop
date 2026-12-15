@@ -68,6 +68,9 @@
 -- L-739 (Features.HeistUiSafeHide / …Dev, décidé par ChaseController.StealCalm) : objet ramené du couloir dans la zone
 -- safe, pas encore posé : MUS_Steal sort comme à l'arrivée (SafeOutTime, fond après SafeReturnDelay) ; MUS_Chase suit
 -- IsChased, déjà faux au calme. Elle revient si le joueur, ressorti avec l'objet, est poursuivi. Coupé : comme avant.
+-- Audit copie conforme 15/12 (Features.ProtoFidelityChase / …Dev, revu à chaque revue ; Config/Music.ProtoChase) : MUS_Heist
+-- monte en HeistFadeIn s et descend en HeistFadeOut s (prototype feel2 de Clément) ; les autres pistes gardent leurs fondus.
+-- Coupé : FadeTime, comme avant.
 --
 -- Rien n'est envoyé au serveur. API (client) :
 --   MusicController.GetState() -> { Track, Levels, Event }
@@ -211,6 +214,9 @@ local silenceLeft = 0 -- s de coupure restantes (Silence)
 local silenceGain = 1 -- part de la musique après une coupure, de 0 (coupée) à 1
 local soundPassApi: any = nil
 local soundPassLooked = false
+-- Audit copie conforme 15/12 (Features.ProtoFidelityChase, revu à chaque revue) : fondus de MUS_Heist du prototype.
+local PROTO_CHASE: any = (Music :: any).ProtoChase
+local protoHeist = false
 
 local function sayOnce(key: string, message: string, isProblem: boolean?)
 	if not IS_STUDIO or said[key] then
@@ -493,6 +499,21 @@ local function spottedRule(): boolean
 	return ok and value == true
 end
 
+-- Audit copie conforme 15/12 (Features.ProtoFidelityChase) : module, interrupteur ou réglages absents : éteint.
+local function protoChaseOn(): boolean
+	if PROTO_CHASE == nil then
+		return false
+	end
+	local module = Shared:FindFirstChild("LiveFeatures")
+	if module == nil or not module:IsA("ModuleScript") then
+		return false
+	end
+	local ok, value = pcall(function(): any
+		return (require(module) :: any).On("ProtoFidelityChase")
+	end)
+	return ok and value == true
+end
+
 -- Musique d'événement à jouer, dans l'ordre de priorité, et son événement ; nil : le fond.
 local function eventTrack(position: Vector3?): (string?, EventKind?)
 	if STEAL_ON then
@@ -539,6 +560,7 @@ local function check()
 		end
 	end
 	calmWas = calmNow
+	protoHeist = protoChaseOn()
 	local name, kind = eventTrack(localPosition())
 	if kind == nil then
 		-- a477 (L-385 point 5) : arrivée en zone safe, le fond attend SafeReturnDelay s.
@@ -656,11 +678,19 @@ local function fade(dt: number)
 		local level = track.Level
 		if level < goal then
 			-- a477 (L-385) : les pistes de tension montent en TensionFadeIn s.
-			local up = if FAST_IN[name] then rateOf(dt, STEAL.TensionFadeIn) else rate
+			-- Audit copie conforme 15/12 (ProtoFidelityChase) : MUS_Heist monte en ProtoChase.HeistFadeIn s.
+			local up = if FAST_IN[name]
+				then rateOf(dt, STEAL.TensionFadeIn)
+				elseif protoHeist and name == Music.HeistTrack then rateOf(dt, PROTO_CHASE.HeistFadeIn)
+				else rate
 			level = math.min(level + up, goal)
 		elseif level > goal then
 			-- a477 (L-385 point 5) : MUS_Steal à l'arrivée en zone safe descend en SafeOutTime s.
-			local down = if stealOutFast and name == STEAL_TRACK then rateOf(dt, STEAL.SafeOutTime) else rate
+			-- Audit copie conforme 15/12 (ProtoFidelityChase) : MUS_Heist descend en ProtoChase.HeistFadeOut s.
+			local down = if stealOutFast and name == STEAL_TRACK
+				then rateOf(dt, STEAL.SafeOutTime)
+				elseif protoHeist and name == Music.HeistTrack then rateOf(dt, PROTO_CHASE.HeistFadeOut)
+				else rate
 			level = math.max(level - down, goal)
 			if level <= 0 and name == STEAL_TRACK then
 				stealOutFast = false
