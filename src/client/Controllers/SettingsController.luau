@@ -67,6 +67,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local Features = require(Config:WaitForChild("Features"))
 local Settings = require(Config:WaitForChild("Settings"))
+local PROTO = require(Config:WaitForChild("UiMotion")).ProtoFidelity -- audit copie conforme 15/12 (Motion.ProtoFidelity)
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local MarkerSounds = require(Shared:WaitForChild("Anim"):WaitForChild("MarkerSounds"))
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
@@ -83,6 +84,7 @@ type Slider = {
 	knob: GuiObject?,
 	knobPosition: UDim2, -- place du Knob posée par Clément : seul Position.X.Scale change
 	knobScale: UIScale?,
+	halo: GuiObject?, -- audit copie conforme 15/12 : Knob.Halo de Clément (caché), montré pendant le glisser
 	label: Instance?,
 }
 
@@ -145,6 +147,8 @@ local sfxGroup: SoundGroup? = nil
 local dragging: string? = nil -- rangée du curseur qu'on glisse
 local dragTouch: InputObject? = nil -- doigt qui glisse (toucher), nil à la souris
 local frozenScroll: ScrollingFrame? = nil -- SettingsFix : liste figée pendant le glisser (ScrollingEnabled remis au relâché)
+local shownHalo: GuiObject? = nil -- audit copie conforme 15/12 : Knob.Halo montré pendant le glisser (recaché au relâché)
+local protoDrag = false -- audit copie conforme 15/12 : glisser commencé interrupteur allumé (clic au lâcher)
 local saveToken = 0
 local net: any = nil
 local reported: { [string]: boolean } = {}
@@ -285,6 +289,13 @@ local function isChoiceButton(button: Instance): boolean
 	return (button.Name == "PrevButton" or button.Name == "NextButton") and parent ~= nil and parent.Name == "ClickRow"
 end
 
+-- Knob ou Track d'un curseur (MusicRow.Slider, SoundRow.Slider de UI_Settings).
+local function isSliderPart(button: Instance): boolean
+	local parent = button.Parent
+	return (button.Name == "Knob" or button.Name == "Track") and parent ~= nil and parent.Name == "Slider"
+		and button:FindFirstAncestor(SCREEN) ~= nil
+end
+
 local function wireClick(inst: Instance)
 	if clickWired[inst] or inst.Parent == nil or not inst:IsA("GuiButton") or inTemplate(inst) or isChoiceButton(inst) then
 		return
@@ -292,6 +303,9 @@ local function wireClick(inst: Instance)
 	clickWired[inst] = true
 	local button = inst :: GuiButton
 	Motion.Activated(button):Connect(function()
+		if isSliderPart(button) and Motion.ProtoFidelity() then
+			return -- audit copie conforme 15/12 : le curseur clique au lâcher (stopDrag), une fois
+		end
 		-- Vague 59 (L-182) : un seul son par action, le clic se tait si l'action a déjà le sien (Motion.Click).
 		local click: ((GuiButton, () -> ()) -> ())? = (Motion :: any).Click
 		if click == nil then
@@ -576,7 +590,16 @@ local function startDrag(rowName: string, input: InputObject)
 		scroll.ScrollingEnabled = false
 		frozenScroll = scroll
 	end
-	knobTo(slider, KNOB.To, GRAB_INFO)
+	-- Audit copie conforme 15/12 (Motion.ProtoFidelity) : rond tenu × 1,35 et Knob.Halo de Clément montré (maquette du
+	-- 22/11, L-432 point 3) ; coupé : × KnobGrab.To, halo jamais touché, comme avant.
+	local proto = Motion.ProtoFidelity()
+	knobTo(slider, if proto then PROTO.KnobGrab else KNOB.To, GRAB_INFO)
+	local halo = slider.halo
+	if proto and halo then
+		halo.Visible = true
+		shownHalo = halo
+	end
+	protoDrag = proto
 	dragTo(input.Position.X)
 end
 
@@ -596,6 +619,17 @@ local function stopDrag()
 	local slider = if current then current.sliders[rowName] else nil
 	if slider then
 		knobTo(slider, 1, LET_GO_INFO)
+	end
+	-- Audit copie conforme 15/12 : halo recaché, et le clic au lâcher (ui_feel_proto.luau l. 357 ; settings_proto.luau
+	-- l. 122) ; Knob et Track ne font alors pas leur clic de bouton (wireClick) : un seul clic par glisser.
+	local halo = shownHalo
+	if halo then
+		shownHalo = nil
+		halo.Visible = false
+	end
+	if protoDrag then
+		protoDrag = false
+		playClick(nil)
 	end
 end
 
@@ -702,6 +736,7 @@ local function bind(gui: ScreenGui)
 			knob = knob,
 			knobPosition = if knob then knob.Position else UDim2.new(),
 			knobScale = knobScale,
+			halo = if knob then guiObject(knob, PROTO.Halo) else nil,
 			label = Find.path(row, "ValueLabel"),
 		}
 		sliders[rowName] = slider
@@ -846,6 +881,12 @@ local function bind(gui: ScreenGui)
 		change(Settings.ClickAttribute, id)
 		if screen == current then
 			paintChoice(current, id)
+			-- Audit copie conforme 15/12 : ChoiceLabel saute de 1,25 à 1 en 0,25 s Back (ui_feel_proto.luau l. 412-413).
+			local label = current.choice
+			if label and label:IsA("GuiObject") and Motion.ProtoFidelity() then
+				local pop = PROTO.ChoicePop
+				Motion.Pop(label :: GuiObject, pop.From, TweenInfo.new(pop.Time, pop.Style, pop.Direction))
+			end
 		end
 		playClick(id)
 	end

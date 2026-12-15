@@ -444,7 +444,15 @@ local function bind(gui: ScreenGui, fallback: boolean): Screen?
 				table.insert(
 					current.connections,
 					Motion.Activated(button :: GuiButton):Connect(function()
-						selectTab(name)
+						-- Audit copie conforme 15/12 (Motion.ProtoFidelity) : les lignes sortent, l'onglet change, les
+						-- nouvelles entrent (Motion.Swap, ui_feel_proto) ; coupé, ou onglet déjà montré : comme avant.
+						if tab ~= name and Motion.ProtoFidelity() then
+							Motion.Swap(current.gui, function()
+								selectTab(name)
+							end)
+						else
+							selectTab(name)
+						end
 					end)
 				)
 			end

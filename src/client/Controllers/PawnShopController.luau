@@ -297,6 +297,23 @@ end
 -- Choix montrés, prix et grisés, selon le mode et l'offre.
 local padHidden: { [GuiObject]: boolean } = setmetatable({}, { __mode = "k" }) :: any -- a419 : KeyLabel cachés ici
 
+-- Audit copie conforme 15/12 (Motion.ProtoFidelity) : à chaque affichage des choix (ouverture, 3 choix ↔ Deal / No way),
+-- les choix montrés entrent un par un (pawnshop_preview.luau l. 111-117) ; coupé : ils apparaissent d'un coup, comme avant.
+local poppedConfirm: boolean? = nil -- choix dont l'entrée a été jouée (nil : aucun depuis l'ouverture)
+
+local function popChoices(current: Screen)
+	local spec = UiMotion.ProtoFidelity.Choices
+	local rank = 0
+	for _, name in (if confirmShown then spec.Confirm else spec.Main) :: { string } do
+		local choice = current.choices[name]
+		if choice and choice.button.Visible then
+			local delay = spec.Start + rank * spec.Gap
+			rank += 1
+			Motion.Pop(choice.button, 0, TweenInfo.new(spec.Time, spec.Style, spec.Direction, 0, false, delay))
+		end
+	end
+end
+
 local function render()
 	local current = screen
 	if current == nil then
@@ -316,6 +333,12 @@ local function render()
 				label.Visible = true -- remis comme Clément l'avait posé
 				padHidden[label] = nil
 			end
+		end
+	end
+	if poppedConfirm ~= confirmShown then
+		poppedConfirm = confirmShown
+		if Motion.ProtoFidelity() then
+			popChoices(current)
 		end
 	end
 	local data = offer
@@ -669,6 +692,7 @@ function PawnShopController.Open(anchor: BasePart)
 	mode = "Choices"
 	pending = nil
 	confirmShown = false
+	poppedConfirm = nil -- audit copie conforme 15/12 : les choix entrent un par un à l'ouverture aussi
 	render()
 	Motion.Open(current.gui)
 	hideAdminButton(true) -- vague 38 (L-135 point 3) : Dialog passait sur AdminButton

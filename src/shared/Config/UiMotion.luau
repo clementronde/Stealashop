@@ -50,6 +50,28 @@ local CENTRAL: { string } = {
 	"UI_Settings", "UI_Rewards", "UI_SkillTree", "UI_Wheel", "UI_Offline", "UI_Quests",
 }
 
+-- Audit copie conforme 15/12 (ProtoFidelity, plus bas) : calculs des prototypes de Clément, `on` = Features.ProtoFidelityUi
+-- (Motion.ProtoFidelity) ; coupé : le calcul d'avant, exactement.
+-- ui_feel_proto.luau l. 300 : la page change min(n, max) × gap + sortie après le début de la sortie (avant : la dernière
+-- carte finie, un écart de moins).
+local function swapWait(on: boolean, count: number, max: number, gap: number, outTime: number): number
+	local rank = math.min(count, max)
+	return (if on then rank else rank - 1) * gap + outTime
+end
+-- gain_proto.luau l. 87 : « +$X » effacé PlusHold s après son apparition (avant : après son pop, popTime + hold).
+local function counterPopDelay(on: boolean, popTime: number, hold: number): number
+	return if on then hold else popTime + hold
+end
+-- f2r_apercu_animations.luau l. 100 : Shakes allers-retours amortis, angle × (1 − k) × sin(k × 2π × Shakes), k = phase / time
+-- (avant : un aller-retour non amorti, angle × sin(2π × phase / time)).
+local function wiggleAngle(on: boolean, phase: number, angle: number, time: number, shakes: number): number
+	if on then
+		local k = phase / time
+		return angle * (1 - k) * math.sin(k * math.pi * 2 * shakes)
+	end
+	return angle * math.sin(2 * math.pi * phase / time)
+end
+
 local UiMotion = {
 	VideoRhythm = VIDEO_RHYTHM,
 	WindowTas = WINDOW_TAS,
@@ -1011,6 +1033,55 @@ local UiMotion = {
 			OutTime = 0.2,
 			OutRise = 0.4,
 		},
+	},
+	-- Audit copie conforme 15/12 (Features.ProtoFidelityUi / ProtoFidelityUiDev, lu par Controllers/UI/Motion.ProtoFidelity ;
+	-- docs/claude/notes/2026-12-15_audit-copie-conforme.md, parties A1, A2, D) : valeurs des prototypes validés de Clément,
+	-- recopiées au caractère près (fichier et ligne du prototype en commentaire). Coupé : rien de ceci n'est lu.
+	ProtoFidelity = {
+		SwapWait = swapWait, -- onglets (Motion.Swap) : ui_feel_proto.luau l. 300
+		-- Réglages : rond tenu × 1,35 et Knob.Halo montré pendant le glisser (ui_reglages_interrupteur_curseurs_preview.luau
+		-- l. 183-184, 189 ; L-432 point 3), clic au lâcher (ui_feel_proto.luau l. 357 ; settings_proto.luau l. 122).
+		KnobGrab = 1.35,
+		Halo = "Halo",
+		-- Réglages : ChoiceLabel 1,25 → 1 en 0,25 s Back quand le clic change (ui_feel_proto.luau l. 412-413).
+		ChoicePop = { From = 1.25, Time = 0.25, Style = Enum.EasingStyle.Back, Direction = Enum.EasingDirection.Out },
+		CounterPopDelay = counterPopDelay, -- gain_proto.luau l. 87 (PlusHold = 1,6, l. 24)
+		-- Receleur : à chaque affichage, les choix visibles 0 → 1 en 0,14 s Back, le i-ième 0,08 + (i − 1) × 0,035 s après,
+		-- dans l'ordre de Main ou de Confirm (pawnshop_preview.luau l. 111-117, 121, 133).
+		Choices = {
+			Start = 0.08,
+			Gap = 0.035,
+			Time = 0.14,
+			Style = Enum.EasingStyle.Back,
+			Direction = Enum.EasingDirection.Out,
+			Main = { "SellHeld", "SellAll", "Leave" },
+			Confirm = { "Deal", "NoDeal" },
+		},
+		-- Idle = "Wiggle" : 3 allers-retours amortis (f2r_apercu_animations.luau l. 29, 100).
+		WiggleShakes = 3,
+		WiggleAngle = wiggleAngle,
+		-- UI_Offline (feel2_proto.luau l. 692-702) : Items 0 → 1 en 0,16 s Back, le i-ième (i = 1 à 5) 0,08 + i × 0,045 s
+		-- après l'ouverture ; CashIcon à −4 + sin(os.clock() × 2,2) × 3 degrés à chaque image tant que l'écran est ouvert.
+		Offline = {
+			Items = { "EarnedLabel", "CashIcon", "Amount", "ClaimButton", "DoubleButton" },
+			Start = 0.08,
+			Gap = 0.045,
+			Time = 0.16,
+			Style = Enum.EasingStyle.Back,
+			Direction = Enum.EasingDirection.Out,
+			Sway = "CashIcon",
+			SwayCenter = -4,
+			SwayAngle = 3,
+			SwaySpeed = 2.2,
+		},
+		-- Survol d'une carte de UI_Inventory : Icon × 1,1, −5°, décalée de (0,02 ; −0,015) (inventory_proto.luau l. 31) ;
+		-- durées et courbes de HoverCard (0,1 s Back, retour 0,12 s), identiques au prototype.
+		InventoryIcon = { Screen = "UI_Inventory", IconScale = 1.1, Tilt = -5, ShiftX = 0.02, ShiftY = -0.015 },
+		-- « RUN! » (RunBanner) : retour de Peak à 1 en 0,12 s Quad Out (feel2_proto.luau l. 871, courbe par défaut l. 62) ;
+		-- inclinaison ± RunBanner.Tilt à sin(t × 14), t depuis le début de la poursuite, sans lien avec les bords
+		-- (feel2_proto.luau l. 916). Le battement de l'échelle reste au rythme des bords (L-184 point 2).
+		RunSettle = { Time = 0.12, Style = Enum.EasingStyle.Quad, Direction = Enum.EasingDirection.Out },
+		RunTiltSpeed = 14,
 	},
 }
 

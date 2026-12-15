@@ -112,6 +112,8 @@ local FOV_OUT_INFO = TweenInfo.new(FOV.OutTime, FOV.Style, FOV.Direction)
 local BANNER = UiMotion.RunBanner
 local BANNER_IN_INFO = TweenInfo.new(BANNER.InTime, BANNER.Style, BANNER.Direction)
 local BANNER_SETTLE_INFO = TweenInfo.new(BANNER.SettleTime, BANNER.Style, BANNER.Direction)
+local PROTO_SETTLE = UiMotion.ProtoFidelity.RunSettle -- audit copie conforme 15/12
+local PROTO_SETTLE_INFO = TweenInfo.new(PROTO_SETTLE.Time, PROTO_SETTLE.Style, PROTO_SETTLE.Direction)
 
 local UiFeelController = {}
 
@@ -126,7 +128,9 @@ local fovBase: number? = nil -- champ de vision d'avant la poursuite, remis à l
 local fovTween: Tween? = nil
 -- RunBanner pendant la poursuite (L-092 3a) : son UIScale passager, sa Rotation d'origine, et
 -- `beating` une fois l'entrée finie.
-type Banner = { object: GuiObject, scale: UIScale?, rotation: number, tween: Tween?, beating: boolean }
+-- proto : audit copie conforme 15/12 (Motion.ProtoFidelity, lu au début de la poursuite) : retour et inclinaison du
+-- prototype (UiMotion.ProtoFidelity.RunSettle, RunTiltSpeed).
+type Banner = { object: GuiObject, scale: UIScale?, rotation: number, tween: Tween?, beating: boolean, proto: boolean }
 local banner: Banner? = nil
 
 -- Arrivée en zone safe (SafeFlash, L-095 point 4) : l'écran UI_Escape en cours, ses tweens, ses UIScale
@@ -346,7 +350,8 @@ local function startBanner()
 	end
 	local object = found :: GuiObject
 	Motion.KeepScale(object)
-	local state: Banner = { object = object, scale = nil, rotation = object.Rotation, tween = nil, beating = false }
+	local proto = Motion.ProtoFidelity()
+	local state: Banner = { object = object, scale = nil, rotation = object.Rotation, tween = nil, beating = false, proto = proto }
 	banner = state
 	if object:FindFirstChildOfClass("UIScale") ~= nil then
 		state.beating = true
@@ -363,7 +368,8 @@ local function startBanner()
 		if playback ~= Enum.PlaybackState.Completed or banner ~= state then
 			return
 		end
-		local settle = TweenService:Create(scale, BANNER_SETTLE_INFO, { Scale = 1 })
+		-- Audit copie conforme 15/12 : retour en Quad Out (feel2_proto.luau l. 871) ; coupé : Back Out, comme avant.
+		local settle = TweenService:Create(scale, if proto then PROTO_SETTLE_INFO else BANNER_SETTLE_INFO, { Scale = 1 })
 		state.tween = settle
 		settle.Completed:Connect(function(settled: Enum.PlaybackState)
 			if settled == Enum.PlaybackState.Completed and banner == state then
@@ -407,7 +413,9 @@ local function beatBanner(elapsed: number)
 	if scale then
 		scale.Scale = 1 + BANNER.Beat * (0.5 - 0.5 * math.sin(phase))
 	end
-	state.object.Rotation = state.rotation + BANNER.Tilt * math.sin(phase)
+	-- Audit copie conforme 15/12 : inclinaison à sin(t × 14), sans lien avec les bords (feel2_proto.luau l. 916).
+	local tilt = if state.proto then math.sin(elapsed * UiMotion.ProtoFidelity.RunTiltSpeed) else math.sin(phase)
+	state.object.Rotation = state.rotation + BANNER.Tilt * tilt
 end
 
 local function startChase()

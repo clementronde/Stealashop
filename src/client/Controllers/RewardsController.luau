@@ -1416,6 +1416,18 @@ local function selectTab(current: Screen, wanted: Tab)
 	end
 end
 
+-- Audit copie conforme 15/12 (Motion.ProtoFidelity) : un onglet cliqué fait sortir les cartes, change de page, puis
+-- les fait entrer (Motion.Swap, ui_feel_proto) ; coupé, ou onglet déjà montré : selectTab tout de suite, comme avant.
+local function clickTab(current: Screen, wanted: Tab)
+	if tab == wanted or not Motion.ProtoFidelity() then
+		selectTab(current, wanted)
+		return
+	end
+	Motion.Swap(current.gui, function()
+		selectTab(current, wanted)
+	end)
+end
+
 -- a303 : images des icônes de récompense (Rewards.Texts.Icons) : [nom du Decal] = Texture, le premier Decal de ce nom à
 -- Texture non vide sous ReplicatedStorage/Assets (comme les icônes de la boutique Robux). Une passe par branchement.
 local function rewardIcons(): { [string]: string }
@@ -1632,15 +1644,15 @@ local function bind(gui: ScreenGui)
 	keep(onClick(weeklyButton, claimWeekly))
 	keep(onClick(Find.path(gui, "CloseButton"), close))
 	keep(onClick(dailyTab, function()
-		selectTab(current, "Daily")
+		clickTab(current, "Daily")
 	end))
 	keep(onClick(playtimeTab, function()
-		selectTab(current, "Playtime")
+		clickTab(current, "Playtime")
 	end))
 	-- 12/12 : Free Gift (GiftTab, LikeButton, JoinButton, ClaimButton ; repli GiftFallback)
 	keep(onClick(current.gift.tab, function()
 		if current.gift.page ~= nil and giftOn() then
-			selectTab(current, "Gift")
+			clickTab(current, "Gift")
 		end
 	end))
 	keep(onClick(current.gift.likeButton, function()

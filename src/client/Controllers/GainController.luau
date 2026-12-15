@@ -1223,7 +1223,9 @@ local function showCounterPop(refs: HudRefs, amount: number, above: boolean?): b
 	counterPop = pop
 	active.Pops += 1
 	TweenService:Create(scale, COUNTER_POP_INFO, { Scale = 1 }):Play()
-	task.delay(POP.Time + POP.Hold, function()
+	-- Audit copie conforme 15/12 (Motion.ProtoFidelity) : effacé Hold s après son apparition (gain_proto.luau l. 87) ; coupé :
+	-- après son pop, comme avant.
+	task.delay(UiMotion.ProtoFidelity.CounterPopDelay(Motion.ProtoFidelity(), POP.Time, POP.Hold), function()
 		if counterPop ~= pop then
 			return -- remplacée entre-temps
 		end
