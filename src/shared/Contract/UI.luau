@@ -2761,4 +2761,19 @@ for _, billboardDef in UI.Billboards do
 	end
 end
 
+-- L-467 (6, 7 ; 15/12) : offre du Starter Pack ouverte seule (StarterPackOfferController, StarterPackAuto) ; absent : la
+-- boutique Robux sert d'écran. Clément le pose avec Enabled = false et l'attribut ScreenGroup de ses autres fenêtres.
+table.insert(UI.Screens, {
+	Name = "UI_StarterPack",
+	Class = "ScreenGui",
+	Optional = true,
+	Elements = {
+		{ Path = "Card" },
+		{ Path = "Card.BuyButton", Class = BUTTON },
+		{ Path = "Card.BuyButton.Price.Amount", Class = "TextLabel" },
+		{ Path = "Card.Timer", Class = "TextLabel" },
+		{ Path = "NoThanksButton", Class = BUTTON },
+	} :: { Element },
+})
+
 return UI
