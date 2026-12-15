@@ -2253,8 +2253,9 @@ local function buildF2RCards(current: F2R)
 		local color = rarityColor(item)
 		frame.BackgroundColor3 = color
 		local gradient = frame:FindFirstChildOfClass("UIGradient")
-		if gradient and RAINBOW and isRainbow(item) then
-			gradient.Color = RAINBOW
+		local rainbow = RAINBOW
+		if gradient and rainbow and isRainbow(item) then
+			gradient.Color = rainbow
 		end
 		local rarity = Rarities.ById[item.Rarity]
 		local rarityLabel = Find.path(frame, "Rarity")
