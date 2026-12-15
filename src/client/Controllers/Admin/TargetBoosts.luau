@@ -216,6 +216,12 @@ function TargetBoosts.Bind(ctx: any)
 	end
 	local gui: ScreenGui = ctx.gui
 	local section = Find.path(gui, TargetBoosts.Section)
+	if section == nil and ctx.f2r == true then
+		section = Find.path(gui, "TitlesSection") -- L-910 : maquette F2R, titres seuls ; rien n'y est construit
+		if section == nil then
+			return
+		end
+	end
 	if section == nil then
 		local ok, built = pcall(build, ctx)
 		section = if ok then built else nil
@@ -228,7 +234,7 @@ function TargetBoosts.Bind(ctx: any)
 	end
 	pcall(ctx.buildTab, gui, TargetBoosts.Section, TargetBoosts.Tab, "TARGET BOOSTS")
 	local root = section :: Instance
-	local S = TargetBoosts.Section
+	local S = root.Name -- TargetBoostSection (L-910 : TitlesSection de la maquette F2R)
 	local luckBox: TextBox? = ctx.textBox(root, "MegaLuckBox")
 	local lockBox: TextBox? = ctx.textBox(root, "MegaLockBox")
 	local forceBox: TextBox? = ctx.textBox(root, "MegaForceBox")
@@ -275,6 +281,32 @@ function TargetBoosts.Bind(ctx: any)
 		chosenTitle = id
 		ctx.repaintSelection(list, isChosen)
 	end)
+	if list == nil and ctx.f2r == true then
+		-- L-910 : maquette F2R, un bouton fixe par titre (TitleRow.Title<Id>Button, « TitleOgButton » pour OG) ; le choisi a Selected.
+		local buttons: { [string]: Instance } = {}
+		for _, entry in entries do
+			for _, child in root:GetDescendants() do
+				if child:IsA("GuiButton") and string.lower(child.Name) == string.lower(`Title{entry.Id}Button`) then
+					buttons[entry.Id] = child
+				end
+			end
+		end
+		local function paint()
+			for id, button in buttons do
+				local selected = button:FindFirstChild("Selected", true)
+				if selected and selected:IsA("GuiObject") then
+					selected.Visible = id == chosenTitle
+				end
+			end
+		end
+		for id, button in buttons do
+			ctx.onActivated(`{S}.{button.Name}`, function()
+				chosenTitle = id
+				paint()
+			end)
+		end
+		paint()
+	end
 	ctx.onActivated(`{S}.GiveTitleButton`, function()
 		if chosenTitle == nil then
 			ctx.setStatus("Pick a title first.")
