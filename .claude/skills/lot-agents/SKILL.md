@@ -16,7 +16,8 @@ description: À utiliser quand le chef code découpe un travail en plusieurs age
 - Rebase raté, sortie masquée par un pipe, puis push : fusion partielle sur main (11/12). `git merge origin/main`, `&&`, `git status` avant de pousser.
 - Un agent qui lance le typecheck sans la recette (skill `bancs`) peut lire un faux « 0 erreur » : la nommer dans le brief.
 - Depuis le téléphone (Remote Control), `start_session` est refusé : passer par l'outil Agent.
-- Un worktree d'agent peut partir d'`origin/main` et non de la branche de fusion : sans le champ Base vérifié, il manque les fusions locales non poussées.
+- Depuis le 15/12 (`worktree.baseRef: "head"`, Cantin) : un worktree d'agent part du HEAD du chef au lancement. Ce qui n'est pas commité ne suit pas : commiter avant de lancer tout ce que l'agent doit voir. Le champ Base reste vérifié par l'agent (`git rev-parse HEAD`) ; une base différente l'arrête.
+- Un agent en worktree reste dans son worktree (449 commandes refusées du 01 au 15/12) : chemins relatifs, jamais `cd C:/StealAShop`, `git -C C:/StealAShop` ni `--repo C:/StealAShop` ; bancs : `bancs.sh lancer --repo "$(git rev-parse --show-toplevel)"`. Mesure : `py -I tools/ironix/mesure-refus-worktree.py <depuis>`.
 
 ## L'essentiel
 
@@ -48,7 +49,7 @@ Bloqué par : lot ou « aucun » (et l'accord sur le comportement commun s'il y 
 Fini quand : 1 à 3 critères vérifiables (banc, grep, sortie), écrits avant de coder.
 Vérifie toi-même : la commande qui le prouve (banc, typecheck, grep) ; rends la commande
   et sa sortie, pas un « tout passe ».
-Base : <commit>. Vérifie `git rev-parse HEAD` avant tout ; s'il diffère, arrête-toi et dis-le.
+Base : <commit>. Vérifie `git rev-parse HEAD` avant tout ; s'il diffère, arrête-toi et dis-le. Dossier : reste dans ton worktree (chemins relatifs ; bancs : `--repo "$(git rev-parse --show-toplevel)"` ; jamais `C:/StealAShop`).
 Modèle : <modèle>.
 ```
 

@@ -10,7 +10,7 @@ Tu codes pour le jeu Roblox « Steal a Shop » (Luau `--!strict`, serveur autori
 
 ## Base
 
-Ton worktree part de `main` à `<commit>`. Lance d'abord `git rev-parse HEAD` : s'il ne donne pas `<commit>`, arrête-toi et rends BLOQUÉ (« base différente »).
+Ton worktree part de `main` à `<commit>`. Lance d'abord `git rev-parse HEAD` : s'il ne donne pas `<commit>`, arrête-toi et rends BLOQUÉ (« base différente »). Ce qui n'est pas commité chez le chef ne suit pas dans ton worktree. Reste dans ton worktree : chemins relatifs, jamais `cd C:/StealAShop`, `git -C C:/StealAShop` ni `--repo C:/StealAShop` (refusés) ; bancs : `bancs.sh lancer --repo "$(git rev-parse --show-toplevel)"`.
 
 ## Avant de coder
 
