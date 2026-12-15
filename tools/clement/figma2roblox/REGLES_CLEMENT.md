@@ -22,6 +22,7 @@ Tenu à jour à chaque retour de Clément. Toute session ou tout agent qui fait 
 12. **Un masque Figma n'est jamais dessiné** : le groupe qui le porte coupe ses enfants (`ClipsDescendants`, coins du masque) ; les rayons restent dans leur case.
 - Jamais une croix plus haute ou plus large que le rectangle de son bandeau, sur téléphone comme sur PC (redit le 15/12 pour le feedback et l'admin en PC) : contrôle automatique obligatoire aux 3 tailles.
 - Jamais un bouton (ni son ombre) qui dépasse de la frame qui le contient (15/12, boutons de prix de la boutique) : contrôle automatique aux 4 tailles.
+- Jamais deux compteurs qui disent presque la même chose côte à côte (Index : « UNLOCKED 9/72 » + « 4/12 … AT 12/12 » refusé le 15/12) ; jamais un libellé d'état inutile (« CLAIMED », « COMMON 74 % » dans le détail de l'Index).
 
 ## Toujours
 - Toujours les alertes et bandeaux (vol, Unlocked, ruban d'event) en haut au centre, presque collés au bord haut, petits (14/12).
