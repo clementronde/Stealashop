@@ -307,7 +307,14 @@ function PlayerTitleService.AdminGrant(player: Player, titleId: string?): (boole
 	end
 	saved = saved and titleId ~= "Owner" -- L-856 : Owner reste pour la session (savedTitles)
 	if saved then -- L-856 : GIVE TITLE pour toujours (champ TitlesGranted du profil)
-		local keep = savedTitles((data :: any).TitlesGranted)
+		-- Entrées gardées telles quelles, même inconnues aujourd'hui (VIP offre coupée…) : jamais effacées par un autre don.
+		local keep: { string } = {}
+		local old = (data :: any).TitlesGranted
+		for _, id in (if type(old) == "table" then old else {}) :: { any } do
+			if type(id) == "string" and table.find(keep, id) == nil and #keep < 32 then
+				table.insert(keep, id)
+			end
+		end
 		if table.find(keep, titleId) == nil then
 			table.insert(keep, titleId)
 		end

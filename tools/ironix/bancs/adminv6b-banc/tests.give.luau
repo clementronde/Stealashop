@@ -44,10 +44,13 @@ do
 	check("G6 titre de la semaine par GIVE TITLE : refusé", ok == false and why == "Unknown" and #profiles[p].TitlesGranted == 1)
 	rejoin(srv, Titles, p)
 	check("G7 après une reconnexion : toujours possédé et montré", table.find(Titles.Owned(p), "Tester") ~= nil and p:GetAttribute("PlayerTitle") == "Tester")
-	profiles[p].TitlesGranted = { "Tester", "Nope", 12, "Richest", "OG" }
+	profiles[p].TitlesGranted = { "Tester", "Nope", 12, "Richest", "Owner", "OG" }
 	Titles.Republish(p)
 	local owned = Titles.Owned(p)
-	check("G8 champ abîmé : seuls les Id connus et pas de la semaine comptent", #owned == 2 and owned[1] == "Tester" and owned[2] == "OG", table.concat(owned, ","))
+	check("G8 champ abîmé : seuls les Id connus, pas de la semaine ni Owner, comptent", #owned == 2 and owned[1] == "Tester" and owned[2] == "OG", table.concat(owned, ","))
+	Titles.AdminGrant(p, "OG")
+	local raw = profiles[p].TitlesGranted
+	check("G8b un GIVE TITLE garde les entrées inconnues aujourd'hui telles quelles", #raw == 5 and raw[1] == "Tester" and raw[2] == "Nope" and raw[3] == "Richest" and raw[4] == "Owner" and raw[5] == "OG", table.concat(raw, ","))
 	DATASTORE.keys["AdminWeeklyTitles_v1_DEV/5555"] = { Week = 2919, Ids = { "BestThief" } }
 	Weekly.Load(p)
 	check("G9 titre de la semaine lu : possédé", table.find(Titles.Owned(p), "BestThief") ~= nil)

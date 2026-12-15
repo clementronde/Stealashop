@@ -33,7 +33,7 @@ local localPlayer = Players.LocalPlayer
 local net: any = nil
 local current: any = nil -- dernier état reçu
 local closedId: string? = nil -- sondage fermé par CloseButton
-local voted: { [string]: boolean } = {}
+local lastVoteAt = -math.huge -- un appui par seconde au plus (débit du remote) ; le vote compte quand l'état revient avec Mine
 local bound: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 local said = false
 local ticking = false
@@ -120,13 +120,13 @@ local function bind(gui: ScreenGui)
 	for index, button in PollController.Choices(gui) do
 		button.Activated:Connect(function()
 			local state = current
-			if state == nil or state.Ended == true or type(state.Id) ~= "string" or voted[state.Id] or (state.Mine or 0) ~= 0 then
+			if state == nil or state.Ended == true or type(state.Id) ~= "string" or (state.Mine or 0) ~= 0 then
 				return
 			end
-			if net == nil or net.Client.PollVote == nil then
+			if net == nil or net.Client.PollVote == nil or os.clock() - lastVoteAt < 1 then
 				return
 			end
-			voted[state.Id] = true
+			lastVoteAt = os.clock() -- un vote perdu (débit) se retente : le serveur refuse de toute façon un second vote
 			net.Client.PollVote:Fire(state.Id, index)
 		end)
 	end

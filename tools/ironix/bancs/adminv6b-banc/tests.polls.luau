@@ -133,6 +133,9 @@ do
 	local ok, msg = Polls.Vote(guest, id, 1)
 	check("P36 interrupteur coupé : vote ignoré", ok == false and msg == "Off" and Polls.State().Total == 0)
 	FEATURES.AdminPollsTabDev = true
+	TIME = Polls.State().EndsAt -- heure de fin atteinte, fin programmée pas encore passée
+	ok, msg = Polls.Vote(guest, id, 1)
+	check("P37 vote à l'heure de fin, avant la fin programmée : refusé", ok == false and msg == "NoPoll" and Polls.State().Ended == false and Polls.State().Total == 0, msg)
 end
 
 results("P")

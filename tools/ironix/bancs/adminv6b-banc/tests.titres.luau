@@ -84,6 +84,14 @@ do
 	check("T13 second AWARD au même gagnant : écriture refaite, sans doublon", ok == true and #DATASTORE.keys[KEY_1002].Ids == 1 and DATASTORE.keys[KEY_1002].Week == 2919, msg)
 	ok, msg = TA.Award(ownerA, "Richest", 1001)
 	check("T13b le n° 1 vu par l'admin n'est plus le n° 1 : refusé", ok == false and msg == "The leader changed: check the list again.", msg)
+	DATASTORE.fail = true
+	ok, msg = TA.Award(ownerA, "Richest")
+	check("T13c second AWARD au même gagnant, DataStore en panne : « Already », clé MemoryStore gardée", ok == false and msg == "Already awarded this week." and MEMORY.AdminWeeklyTitles_v1["W2919_Richest"] ~= nil and MEMORY.AdminWeeklyTitles_v1["W2919_Richest"].value == 1002, msg)
+	DATASTORE.fail = false
+	BOARDS.WeeklyIncome = { { UserId = 1001, Value = 3000, Rank = 1 } }
+	ok, msg = TA.Award(ownerA, "Richest")
+	check("T13d puis AWARD à un autre joueur : refusé, rien d'écrit pour 1001", ok == false and msg == "Already awarded this week." and DATASTORE.keys[KEY_1001] == nil, msg)
+	BOARDS.WeeklyIncome = { { UserId = 1002, Value = 2500, Rank = 1 }, { UserId = 1001, Value = 10, Rank = 2 } }
 	local rows = TA.Rows()
 	check("T14 liste : 3 titres, n° 1, valeur, à qui c'est donné", #rows == 3 and rows[2].Id == "Richest" and rows[2].UserId == 1002 and rows[2].AwardedTo == 1002 and rows[1].UserId == 1001 and rows[1].AwardedTo == 0 and rows[3].UserId == 0)
 	check("T15 valeurs écrites", rows[1].Value == "12.4K speed" and rows[3].Value == "", rows[1].Value)

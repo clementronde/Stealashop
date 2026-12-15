@@ -12,7 +12,8 @@
 --     un UserId venu du client ; expected = UserId que l'admin voyait dans la liste : refusé s'il n'est plus le n° 1). Une fois
 --     par semaine et par titre, même sur deux serveurs : MemoryStore MemoryMap, clé « W<semaine>_<Id> », UpdateAsync qui refuse
 --     une clé prise par un AUTRE joueur (expire à la fin de la semaine + MemoryMargin ; prise par le même : l'écriture qui suit
---     est refaite, sans doublon, pour qu'une panne entre les deux ne bloque pas le titre jusqu'au lundi). Puis la
+--     est refaite, sans doublon, pour qu'une panne entre les deux ne bloque pas le titre jusqu'au lundi ; écriture ratée : la clé
+--     n'est rendue que si CET appel l'a prise, sinon « Already »). Puis la
 --     DataStore Store (nom + « _DEV » hors PROD + suffixe TEST de DataService), clé = UserId du gagnant (RTBF),
 --     { Week, Ids }, UpdateAsync ; budget sous MinBudget ou écriture ratée : refusé, la clé MemoryStore est retirée. Journal
 --     (AdminService.Note « AwardTitle »). Le serveur du gagnant relit sa clé (MessagingService Topic : le message ne porte que
@@ -287,8 +288,10 @@ function AdminTitlesService.Award(admin: Player, id: any, expected: number?): (b
 	local week = AdminTitlesService.Week()
 	local key = memoryKey(week, def.Id)
 	local expires = math.max(60, Weekly.WeekStart(week + 1) - os.time() + SETTINGS.MemoryMargin)
+	local wasFree = false
 	local okMemory, taken = pcall(function(): any
 		return memoryMap():UpdateAsync(key, function(old: any): any
+			wasFree = old == nil -- remis à chaque appel : la transformation peut être rejouée
 			if old ~= nil and old ~= holder then
 				return nil -- déjà donné à un autre cette semaine : rien ne change
 			end
@@ -315,10 +318,15 @@ function AdminTitlesService.Award(admin: Player, id: any, expected: number?): (b
 		end)
 	end)
 	if not okStore or readable(saved) == nil then
-		pcall(function()
-			memoryMap():RemoveAsync(key)
-		end)
 		awardedCache = nil
+		if not wasFree then
+			-- Clé déjà à lui avant cet appel (AWARD d'avant) : elle reste, sinon le titre pourrait aller à un autre cette semaine.
+			AdminService.Note(admin, "AwardTitle", `{def.Id} → {holder}`, false, MESSAGES.Already)
+			return false, MESSAGES.Already
+		end
+		pcall(function()
+			memoryMap():RemoveAsync(key) -- prise par cet appel : rendue, l'AWARD pourra être refait
+		end)
 		AdminService.Note(admin, "AwardTitle", `{def.Id} → {holder}`, false, MESSAGES.Failed)
 		return false, MESSAGES.Failed
 	end
