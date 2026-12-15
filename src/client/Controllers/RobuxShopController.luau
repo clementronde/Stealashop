@@ -330,6 +330,7 @@ type Section = {
 	template: GuiObject?,
 	fit: GridFit?,
 	extras: { ExtraGrid }?, -- L-900 point 1 : nil coupé ou sans grille en plus (comme avant)
+	routes: { [string]: GuiObject }?, -- L-890 (écran v26) : modèle de carte propre à une offre (clé), nil hors écran v26
 }
 
 -- List.Content de la v2 : hauteur gardée en rapport largeur / hauteur (fitContent).
@@ -424,6 +425,12 @@ local RAYS_NAME = "Rays"
 local FADE_NAME = "Fade"
 local BACKDROP_NAME = "Backdrop" -- Crate.Backdrop.Rays : tournés par CrateLoop, pas ici
 local TEMPLATE_NAME = "Template"
+-- L-890 (boutique v26 de Clément, UI_RobuxShop_v2_F2R puis UI_RobuxShop_v2 ; lue seulement avec UiMatchMockups). V0 :
+-- Clément n'a rien écrit sur qui va où. Modèles de BoostsSection.Grid par offre (les autres boosts : Template) ; grille de
+-- CashSection et SpeedSection par offre (10 min, 30 min, 1 h : Grid ; les autres : celle-ci, sans elle : Grid). Un modèle
+-- ou une grille absents (écran v8.6) : Template et Grid, comme avant.
+local V26_BOOST_TEMPLATES: { [string]: string } = { CashX2 = "Template_Cash", SpeedX2 = "Template_Speed", OpenNow = "Template_OpenNow" }
+local V26_PACK_GRIDS: { [string]: string } = { Cash180 = "GridLarge", Cash300 = "GridLarge", Cash720 = "GridWide", Speed180 = "GridLarge", Speed480 = "GridLarge" }
 local PREVIEW_NAME = "Preview"
 local REDUCED_CHECK = 0.5 -- s entre deux lectures du réglage « animations réduites »
 local PERK_TEXT = { Boost = "×%d Cash %s", Hours = "%dh", Minutes = "%d min" }
@@ -1887,7 +1894,10 @@ local function buildV2(current: Shop)
 			for _, offer in list do
 				-- L-900 point 1 : la grille dont une carte d'exemple porte l'icône de l'offre, sinon Grid (comme avant).
 				local target = template
-				if extras then
+				local routed = if section.routes then section.routes[offer.key] else nil
+				if routed then
+					target = routed -- L-890 : écran v26, le modèle de l'offre
+				elseif extras then
 					local index = uiMatch.GridIndex(offer.icon, gridIcons)
 					local other = if index > 0 then extras[index].template else nil
 					if other then
@@ -2269,6 +2279,7 @@ local function bindV2(current: Shop, keep: (RBXScriptConnection?) -> ())
 	if current.list == nil then
 		reportOnce("v2list", `[RobuxShop] {SCREEN}.List introuvable ou pas un ScrollingFrame : pas de défilement`)
 	end
+	local v26 = uiMatch ~= nil and uiMatch.On() and gui:FindFirstChild("Template_Cash", true) ~= nil
 	for _, entry in SECTIONS do
 		local frame = guiObject(gui, entry.Name)
 		if frame == nil and entry.Name == SPEED_SECTION then
@@ -2306,8 +2317,30 @@ local function bindV2(current: Shop, keep: (RBXScriptConnection?) -> ())
 					end
 				end
 			end
+			-- L-890 : écran v26 (un modèle Template_Cash, Template_Speed ou Template_OpenNow quelque part) : modèles et grilles
+			-- par offre (V26_*). Les grilles en plus ci-dessus n'ont alors aucune carte d'exemple : les icônes ne disent rien.
+			local routes: { [string]: GuiObject }? = nil
+			if v26 and grid ~= nil then
+				local found: { [string]: GuiObject } = {}
+				for key, name in V26_BOOST_TEMPLATES do
+					local model = guiObject(grid, name)
+					if model then
+						found[key] = model
+					end
+				end
+				for key, gridName in V26_PACK_GRIDS do
+					if extras then
+						for _, extra in extras do
+							if extra.grid.Name == gridName and extra.template then
+								found[key] = extra.template
+							end
+						end
+					end
+				end
+				routes = found
+			end
 			local fit = readGridFit(frame, grid)
-			table.insert(current.sections, { tab = entry.Tab, frame = frame, grid = grid, template = template, fit = fit, extras = extras })
+			table.insert(current.sections, { tab = entry.Tab, frame = frame, grid = grid, template = template, fit = fit, extras = extras, routes = routes })
 		end
 	end
 	local featured = guiObject(gui, "Featured")

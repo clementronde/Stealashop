@@ -88,6 +88,7 @@ CFILES="shared client/Controllers/UI client/Controllers/HudController.luau clien
 for PART in ${PARTS:-serveur boutique}; do
 	PASSES="on off"
 	[ "$PART" = "serveur" ] && PASSES="on off mixa mixb"
+	[ "$PART" = "boutique" ] && PASSES="on off v26 v86" # 15/12 (L-890 v26) : écran v26 de Clément, écran v8.6 inchangé
 	for PASS in $PASSES; do
 		COPY="$TMP/src-$PART-$PASS"
 		if [ "$PASS" = "off" ]; then V=false; else V=true; fi
@@ -95,6 +96,10 @@ for PART in ${PARTS:-serveur boutique}; do
 		[ "$PASS" = "mixa" ] && MIX=LongLockFactor
 		[ "$PASS" = "mixb" ] && MIX=LockOffersL901
 		if ! prepare "$COPY" "$V" "$MIX"; then failed=$((failed + 1)); continue; fi
+		if [ "$PASS" = "v26" ] || [ "$PASS" = "v86" ]; then # grilles en plus : Features.UiMatchMockups (L-900) allumé
+			perl -pi -e 's/^(\t)(UiMatchMockups|UiMatchMockupsDev) = (true|false),/${1}${2} = true,/' "$COPY/shared/Config/Features.luau"
+			[ "$(grep -cE "^	(UiMatchMockups|UiMatchMockupsDev) = true," "$COPY/shared/Config/Features.luau")" = "2" ] || { echo "  UiMatchMockups pas posé"; failed=$((failed + 1)); continue; }
+		fi
 		OUT="$TMP/b1412.$PART.$PASS.luau"
 		if [ "$PART" = "serveur" ]; then
 			{
@@ -115,7 +120,7 @@ for PART in ${PARTS:-serveur boutique}; do
 				cat "$NOTES/a208-banc/common.luau"
 				tr -d '\r' < "$ME/pre.boutique.luau"
 				cat "$A39/setup.luau"
-				tr -d '\r' < "$ME/tests.boutique.luau"
+				if [ "$PASS" = "v26" ] || [ "$PASS" = "v86" ]; then tr -d '\r' < "$ME/tests.v26.boutique.luau"; else tr -d '\r' < "$ME/tests.boutique.luau"; fi
 			} > "$OUT"
 			perl "$NOTES/pc3-lot98-bancs/uis/uis.pl" "$OUT" || { echo "  $PART $PASS : uis.pl en échec"; failed=$((failed + 1)); continue; }
 		fi
