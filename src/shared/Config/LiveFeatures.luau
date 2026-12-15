@@ -221,6 +221,8 @@ local LiveFeatures = {
 		TutorialNightRescueDev = true,
 		StowSaveNow = true, -- audit 13/12 (L6c) : UnboxService.stowItem, à chaque rangement d'un objet de braquage (serveur seulement)
 		StowSaveNowDev = true,
+		LockShopServerRange = true, -- audit 15/12 : SkillTree.LockServerRange, à chaque demande de verrou (SkillTreeService, serveur seulement)
+		LockShopServerRangeDev = true,
 	} ::{ [string]: boolean },
 	-- Qui peut se servir de la commande d'admin : la même règle que le panneau admin (AdminService.IsAdmin, réglée
 	-- dans Config/Admin : tout le monde en Studio, Admin.UserIds, rang Admin.MinGroupRank du groupe du studio) ; pas

@@ -619,9 +619,25 @@ local function nearLockSpot(player: Player, plot: Model, range: number): boolean
 		return false
 	end
 	local position = (root :: BasePart).Position
+	-- Distance au point le plus proche de la boîte de `spot` (pièce, ou boîte englobante d'un Model) : la pièce qui porte
+	-- l'invite (première pièce de Window, ordre des enfants pas garanti entre client et serveur) y est toujours, et un
+	-- contact sur le bord d'un grand LockButton compte.
 	local function near(spot: Instance?): boolean
 		local part = if spot == nil or spot:IsA("BasePart") then spot else spot:FindFirstChildWhichIsA("BasePart", true)
-		return part ~= nil and ((part :: BasePart).Position - position).Magnitude <= range
+		if part == nil then
+			return false
+		end
+		local frame: CFrame, size: Vector3 = (part :: BasePart).CFrame, (part :: BasePart).Size
+		if spot ~= nil and spot:IsA("Model") then
+			frame, size = spot:GetBoundingBox()
+		end
+		local localPoint = frame:PointToObjectSpace(position)
+		local outside = Vector3.new(
+			math.max(math.abs(localPoint.X) - size.X / 2, 0),
+			math.max(math.abs(localPoint.Y) - size.Y / 2, 0),
+			math.max(math.abs(localPoint.Z) - size.Z / 2, 0)
+		)
+		return outside.Magnitude <= range
 	end
 	local door = plot:FindFirstChild("PlotDoor")
 	if door ~= nil and (near(door:FindFirstChild("Window")) or near(door:FindFirstChild("ShutterButton", true))) then
