@@ -150,6 +150,42 @@ local Bubbles = {
 		-- ShineDegreesPerSecond (fiche : « environ 80° par seconde ») ; rien ne tourne en « animations réduites ».
 		ShineFrom = 10,
 		ShineDegreesPerSecond = 80,
+		-- L-914 (Features.BubblePaidTints / BubblePaidTintsDev, Clément 15/12) : couleur de chaque bulle payante, celle de son
+		-- icône validée (planches docs/claude/produits-robux/icones_15-12/). Color (hexa) : fond uni (dégradé clair en haut, sombre
+		-- en bas, TintLighten / TintDarken), immobile. Rainbow : dégradé arc-en-ciel (points Time, Hex) qui
+		-- part de TintStartRotation degrés et fait un tour en TintSpinSeconds s (V0 : 4 s). Sur la copie : le Fill du bouton (ou son premier UIGradient) est
+		-- recoloré, Shine caché. ×N absent de la table (×7) : comme avant.
+		PaidTints = {
+			[10] = { Color = "A855F7" }, -- violet Épique
+			[20] = { Color = "FF3B5C" }, -- rouge Mythique
+			[50] = {
+				Rainbow = {
+					{ Time = 0, Hex = "FF3B3B" },
+					{ Time = 0.25, Hex = "FFC21A" },
+					{ Time = 0.5, Hex = "3BE15A" },
+					{ Time = 0.75, Hex = "2F9BFF" },
+					{ Time = 1, Hex = "A855F7" },
+				},
+			},
+			[100] = {
+				Rainbow = {
+					{ Time = 0, Hex = "FF3B3B" },
+					{ Time = 0.11, Hex = "FFC21A" },
+					{ Time = 0.22, Hex = "3BE15A" },
+					{ Time = 0.33, Hex = "2F9BFF" },
+					{ Time = 0.44, Hex = "A855F7" },
+					{ Time = 0.56, Hex = "FF3B3B" },
+					{ Time = 0.67, Hex = "FFC21A" },
+					{ Time = 0.78, Hex = "3BE15A" },
+					{ Time = 0.89, Hex = "2F9BFF" },
+					{ Time = 1, Hex = "A855F7" },
+				},
+			},
+		} :: { [number]: { Color: string?, Rainbow: { { Time: number, Hex: string } }? } },
+		TintLighten = 0.2,
+		TintDarken = 0.3,
+		TintStartRotation = 45,
+		TintSpinSeconds = 4,
 		-- Repli construit par le code (V0, nos couleurs, pas le violet de la vidéo) : disque à dégradé vertical clair en
 		-- haut, saturé en bas (bleu de la Vitesse), anneau sombre d'environ 3 % du diamètre (au moins 2 px), « ×N »
 		-- blanc à contour noir en bas à droite, penché de LabelRotation degrés.

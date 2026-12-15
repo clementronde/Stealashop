@@ -25,6 +25,9 @@
 --     serveur ouvre la fenêtre d'achat ; la bulle reste (petit rebond) et ne part qu'au reçu (BubbleGone « Claimed ») ou
 --     à son expiration. Le client ne décide de rien (prix affiché seulement) ;
 --   - grosses valeurs (N ≥ ShineFrom) : le premier UIGradient du bouton tourne (ShineDegreesPerSecond) ;
+--   - L-914 (Features.BubblePaidTints, lu à chaque bulle) : une bulle payante dont le ×N est dans Bubbles.Client.PaidTints
+--     prend la couleur de son icône : sur la copie, le dégradé Fill du bouton (ou son premier UIGradient) est recoloré et
+--     Shine caché ; couleur unie immobile (×10, ×20) ou arc-en-ciel qui fait un tour en TintSpinSeconds s (×50, ×100) ;
 --   - « animations réduites » (Settings.VfxReduced ou ReducedMotionEnabled de Roblox) : aucun tween ni rotation, la
 --     bulle apparaît et part d'un coup ;
 --   - poursuite : rien de caché. Les bulles n'existent qu'en séance sur le tapis de sa propre boutique (zone safe),
@@ -58,6 +61,7 @@ local BUTTON_NAME = "Button"
 local LABEL_NAME = "MultiplierLabel"
 local SHINE_NAME = "Shine"
 local PRICE_NAME = "PriceLabel" -- 12/12 (BubblesPaid) : prix d'une bulle payante (« R$ N »)
+local FILL_NAME = "Fill" -- L-914 : dégradé du fond de BB_TrainBubblePaid
 local MULTIPLIER_TEXT = "×%d"
 -- Essais de place pour une nouvelle bulle (la première assez loin des autres est gardée).
 local PLACE_TRIES = 12
@@ -77,6 +81,7 @@ type View = {
 	token: number, -- change à chaque clic (délai de ClaimTimeout)
 	tween: Tween?,
 	price: number?, -- 12/12 (BubblesPaid) : bulle payante (prix en Robux) ; nil : gratuite
+	spin: number?, -- L-914 : degrés par seconde du dégradé arc-en-ciel ; nil : ShineDegreesPerSecond
 }
 
 local BubbleController = {}
@@ -304,10 +309,51 @@ local function startSpinner()
 		for _, view in views do
 			local gradient = view.gradient
 			if view.shine and gradient then
-				gradient.Rotation = (gradient.Rotation + SPEC.ShineDegreesPerSecond * dt) % 360
+				gradient.Rotation = (gradient.Rotation + (view.spin or SPEC.ShineDegreesPerSecond) * dt) % 360
 			end
 		end
 	end)
+end
+
+-- L-914 (BubblePaidTints) : recolore la copie d'une bulle payante selon Bubbles.Client.PaidTints. Rend le dégradé
+-- recoloré et true s'il doit tourner (arc-en-ciel) ; nil si la copie n'a aucun UIGradient (rien n'est changé).
+local function applyTint(button: Instance, tint: { Color: string?, Rainbow: { { Time: number, Hex: string } }? }): (UIGradient?, boolean)
+	local found = button:FindFirstChild(FILL_NAME)
+	local fill: UIGradient? = if found and found:IsA("UIGradient") then found else nil
+	if fill == nil then
+		for _, child in button:GetChildren() do
+			if child:IsA("UIGradient") then
+				fill = child
+				break
+			end
+		end
+	end
+	if fill == nil then
+		return nil, false
+	end
+	local rainbow = tint.Rainbow
+	local hex = tint.Color
+	if rainbow then
+		local points = {}
+		for _, point in rainbow do
+			table.insert(points, ColorSequenceKeypoint.new(point.Time, Color3.fromHex(point.Hex)))
+		end
+		fill.Color = ColorSequence.new(points)
+		fill.Rotation = SPEC.TintStartRotation
+	elseif hex then
+		local color = Color3.fromHex(hex)
+		fill.Color = ColorSequence.new(
+			color:Lerp(Color3.new(1, 1, 1), SPEC.TintLighten),
+			color:Lerp(Color3.new(0, 0, 0), SPEC.TintDarken)
+		)
+	else
+		return nil, false
+	end
+	local shineObject = button:FindFirstChild(SHINE_NAME, true)
+	if shineObject and shineObject:IsA("GuiObject") then
+		shineObject.Visible = false
+	end
+	return fill, rainbow ~= nil
 end
 
 local function destroyView(view: View)
@@ -491,6 +537,19 @@ local function onSpawn(id: string, multiplier: number, lifetime: number, price: 
 		scale.Parent = button
 	end
 
+	-- L-914 (BubblePaidTints) : couleur de l'icône du ×N (sur la copie seulement). Coupé ou ×N absent : comme avant.
+	local gradient: UIGradient? = if shine then firstGradient(button) else nil
+	local spin: number? = nil
+	local tint = if paidPrice ~= nil and LiveFeatures.On("BubblePaidTints") then SPEC.PaidTints[multiplier] else nil
+	if tint then
+		local fill, spins = applyTint(button, tint)
+		if fill then
+			shine = spins
+			gradient = if spins then fill else nil
+			spin = if spins then 360 / SPEC.TintSpinSeconds else nil
+		end
+	end
+
 	local angle = pickAngle()
 	gui.Adornee = root
 	gui.StudsOffsetWorldSpace = offsetFor(angle)
@@ -505,13 +564,14 @@ local function onSpawn(id: string, multiplier: number, lifetime: number, price: 
 		gui = gui,
 		button = button,
 		scale = scale,
-		gradient = if shine then firstGradient(button) else nil,
+		gradient = gradient,
 		shine = shine,
 		angle = angle,
 		phase = "Idle",
 		token = 0,
 		tween = nil,
 		price = paidPrice,
+		spin = spin,
 	}
 	views[id] = view
 	button.Activated:Connect(function()

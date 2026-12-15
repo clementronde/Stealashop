@@ -3768,6 +3768,13 @@ local Features = {
 	PreRollWait = false,
 	-- L-911 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	PreRollWaitDev = true,
+	-- L-914 (Clément 15/12, Cantin : « teinte unique ») : chaque bulle payante du tapis prend la couleur de son icône validée
+	-- (Config/Bubbles.Client.PaidTints : ×10 violet, ×20 rouge, ×50 et ×100 arc-en-ciel qui tourne en TintSpinSeconds s) sur
+	-- le seul modèle BB_TrainBubblePaid (BubbleController, lu à chaque bulle). Visuel seulement. Éteint en PROD (C2) ;
+	-- false = bulle payante exactement comme avant.
+	BubblePaidTints = false,
+	-- L-914 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	BubblePaidTintsDev = true,
 }
 
 export type Features = typeof(Features)
