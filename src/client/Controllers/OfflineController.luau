@@ -84,6 +84,20 @@ local hudMask: any = (function(): any
 	return if ok and type(result) == "table" then result else nil
 end)()
 
+-- L-900 point 2 (Features.UiMatchMockups, lu à chaque vérification) : Controllers/UI/UiMatch et UI/PanelFocus s'ils sont
+-- là ; absents (bancs à liste de modules fixe) : coupé.
+local function uiModule(name: string): any
+	local ui = script.Parent:FindFirstChild("UI")
+	local module = if ui then ui:FindFirstChild(name) else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module)
+	return if ok and type(result) == "table" then result else nil
+end
+local uiMatch: any = uiModule("UiMatch")
+local panelFocus: any = uiModule("PanelFocus")
+
 local function inScene(gui: ScreenGui): boolean
 	local mask: any = hudMask
 	if mask ~= nil then
@@ -165,8 +179,22 @@ local function pending(): number
 	return math.floor(value)
 end
 
+-- L-900 point 2 : une autre fenêtre de PanelFocus (boutique Robux, améliorations…) est allumée, avec ou sans ScreenGroup.
+-- Avant : seul le groupe comptait, et UI_Offline se rouvrait par-dessus une fenêtre sans ScreenGroup (il la refermait).
+local function panelBusy(gui: ScreenGui): boolean
+	local match, focus = uiMatch, panelFocus
+	if match == nil or focus == nil or not match.On() then
+		return false
+	end
+	local ok, busy = pcall(match.OtherPanelOpen, gui, focus.IsPanel)
+	return ok and busy == true
+end
+
 -- Un autre écran allumé du même groupe ScreenGroup que `gui` (rangé à côté de lui).
 local function groupBusy(gui: ScreenGui): boolean
+	if panelBusy(gui) then
+		return true
+	end
 	local group = gui:GetAttribute(GROUP_ATTRIBUTE)
 	local parent = gui.Parent
 	if type(group) ~= "string" or group == "" or parent == nil then

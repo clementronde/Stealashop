@@ -99,6 +99,14 @@ local function bestOn(): boolean
 	return features.UpgradesBestTag == true or (features.UpgradesBestTagDev == true and isDevGame)
 end
 
+-- L-900 point 6 (Features.UiMatchMockups / UiMatchMockupsDev, lu à chaque rafraîchissement) : Header.BalanceBox.BalanceLabel
+-- (et son ombre de texte F2R_Shadow_BalanceLabel s'il y en a une) = solde du joueur, « 5.2M » comme la maquette ; seul le
+-- texte est écrit, la visibilité reste celle de Clément. Coupé : rien n'est écrit, comme avant.
+local BALANCE_LABELS = { "BalanceLabel", "F2R_Shadow_BalanceLabel" }
+local function matchOn(): boolean
+	return features.UiMatchMockups == true or (features.UiMatchMockupsDev == true and isDevGame)
+end
+
 local UpgradesListController = {}
 
 local screen: Screen? = nil
@@ -343,6 +351,16 @@ local function refreshTabs(current: Screen)
 	end
 end
 
+local function paintBalance(current: Screen)
+	local box = if matchOn() then Find.path(current.gui, "BalanceBox") else nil
+	if box then
+		local text = Format.short(math.max(0, cashOf()))
+		for _, name in BALANCE_LABELS do
+			setText(box:FindFirstChild(name, true), text) -- L-900 point 6
+		end
+	end
+end
+
 local function refresh()
 	local current = screen
 	if current == nil or current.gui.Parent == nil then
@@ -353,6 +371,7 @@ local function refresh()
 	end
 	applyBest(current)
 	refreshTabs(current)
+	paintBalance(current)
 end
 
 ------------------------------------------------------------------------------
@@ -600,6 +619,7 @@ local function open()
 	isOpen = true
 	buildRows(current)
 	refreshTabs(current)
+	paintBalance(current) -- L-900 point 6 ; coupé : rien
 	Motion.Open(current.gui)
 end
 

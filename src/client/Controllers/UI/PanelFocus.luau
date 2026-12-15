@@ -53,6 +53,17 @@ for _, name in SETTINGS.Extra do
 	PANELS[name] = true
 end
 
+-- L-900 point 7 (Features.UiMatchMockups, lu à chaque appel ; Controllers/UI/UiMatch.Panels) : UI_Upgrades (et son repli
+-- gris) est aussi une fenêtre : ouverte, elle cache le reste de l'UI (règle de Clément du 26/11). Module absent : coupé.
+local uiMatch: any = (function(): any
+	local module = script.Parent:FindFirstChild("UiMatch")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
+
 local PanelFocus = {}
 
 function PanelFocus.Compute(features: any, dev: boolean): boolean
@@ -75,6 +86,7 @@ function PanelFocus.IsPanel(gui: Instance): boolean
 	end
 	return PANELS[gui.Name] == true or gui:GetAttribute(SETTINGS.Attribute) == true
 		or gui:GetAttribute(HIDE.Attribute) == true
+		or (uiMatch ~= nil and uiMatch.IsPanel(gui.Name) == true)
 end
 
 local function add(list: { string }, name: string)

@@ -123,6 +123,25 @@ local AuraMerge: any = (function(): any
 	return if ok and type(result) == "table" then result else nil
 end)()
 
+-- L-853 (Features.BarsHpStyle / BarsHpStyleDev) : barres de repli du code au style « barre de PV » de Clément
+-- (Controllers/UI/BarStyle). Module absent (bancs à liste de modules fixe) : coupé, barres grises comme avant.
+local BarStyle: any = (function(): any
+	local ui = script.Parent:FindFirstChild("UI")
+	local module = if ui then ui:FindFirstChild("BarStyle") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
+
+local function styleBar(track: GuiObject?, fill: GuiObject?)
+	local api = BarStyle
+	if api ~= nil then
+		pcall(api.Apply, track, fill)
+	end
+end
+
 local LoadingGate: any = (function(): any
 	local module = Shared:FindFirstChild("LoadingGate")
 	if module == nil then
@@ -543,6 +562,7 @@ local function bar(name: string, parent: Instance, position: UDim2, size: UDim2)
 	fill.BackgroundColor3 = GOLD
 	fill.BorderSizePixel = 0
 	fill.Parent = frame
+	styleBar(frame, fill) -- L-853 : coupé, rien (gris et or comme avant)
 	return frame, fill
 end
 
@@ -743,6 +763,7 @@ local function makeGesture(gui: Instance): Gesture
 			fill.BackgroundColor3 = GOLD
 			fill.BorderSizePixel = 0
 			fill.Parent = label
+			styleBar(nil, fill) -- L-853 : remplissage lime du maintien ; coupé, or comme avant
 		end
 		demos[name] = label
 	end
