@@ -1,0 +1,190 @@
+Contrat UI_Admin (origin/main) contre f2r_ui_admin_pret.luau : 188 éléments (44 obligatoires)
+OK      OBLIGATOIRE  Root.StatusLabel                                           TextLabel      Root/StatusLabel
+OK      OBLIGATOIRE  Root.Header.CloseButton                                    TextButton     Root/Header/CloseButton
+OK      OBLIGATOIRE  TargetSection.TargetLabel                                  TextLabel      Root/Body/TargetSection/TargetBar/TargetLabel
+OK      OBLIGATOIRE  GiveSection.SearchRow.SearchBox                            TextBox        Root/Body/GiveSection/SearchRow/SearchBox
+MANQUE  OBLIGATOIRE  GiveSection.MutationTitle                                  -              
+OK      OBLIGATOIRE  GiveSection.GiveRow.GiveButton                             TextButton     Root/Body/GiveSection/GiveRow/GiveButton
+OK      OBLIGATOIRE  DangerSection.ResetRow.ResetProfileButton                  TextButton     Root/Body/DangerSection/ResetRow/ResetProfileButton
+OK      OBLIGATOIRE  TargetSection.PlayerList.Template                          TextButton     Root/Body/TargetSection/PlayerList/Template
+OK      OBLIGATOIRE  TargetSection.PlayerList.Template.EntryName                TextLabel      Root/Body/TargetSection/PlayerList/Template/EntryName
+OK      OBLIGATOIRE  TargetSection.PlayerList.Template.Selected                 Frame          Root/Body/TargetSection/PlayerList/Template/Selected
+OK      OBLIGATOIRE  GiveSection.ChoiceList.Template                            TextButton     Root/Body/GiveSection/ChoiceList/Template
+OK      OBLIGATOIRE  GiveSection.ChoiceList.Template.EntryName                  TextLabel      Root/Body/GiveSection/ChoiceList/Template/EntryName
+OK      OBLIGATOIRE  GiveSection.ChoiceList.Template.Selected                   Frame          Root/Body/GiveSection/ChoiceList/Template/Selected
+MANQUE  OBLIGATOIRE  GiveSection.MutationList.Template                          -              
+MANQUE  OBLIGATOIRE  GiveSection.MutationList.Template.EntryName                -              
+MANQUE  OBLIGATOIRE  GiveSection.MutationList.Template.Selected                 -              
+MANQUE  OBLIGATOIRE  EventsSection.EventList.Template                           -              
+MANQUE  OBLIGATOIRE  EventsSection.EventList.Template.EntryName                 -              
+MANQUE  OBLIGATOIRE  EventsSection.EventList.Template.Selected                  -              
+OK      OBLIGATOIRE  TeleportSection.ZoneList.Template                          TextButton     Root/Body/TeleportSection/ZoneList/Template
+OK      OBLIGATOIRE  TeleportSection.ZoneList.Template.EntryName                TextLabel      Root/Body/TeleportSection/ZoneList/Template/EntryName
+OK      OBLIGATOIRE  TeleportSection.ZoneList.Template.Selected                 Frame          Root/Body/TeleportSection/ZoneList/Template/Selected
+OK      OBLIGATOIRE  StatsSection.CashRow.CashBox                               TextBox        Root/Body/StatsSection/CashRow/CashBox
+OK      OBLIGATOIRE  StatsSection.CashRow.GiveCashButton                        TextButton     Root/Body/StatsSection/CashRow/GiveCashButton
+OK      OBLIGATOIRE  StatsSection.SpeedRow.SpeedBox                             TextBox        Root/Body/StatsSection/SpeedRow/SpeedBox
+OK      OBLIGATOIRE  StatsSection.SpeedRow.GiveSpeedButton                      TextButton     Root/Body/StatsSection/SpeedRow/GiveSpeedButton
+MANQUE  OBLIGATOIRE  BaseSection.TreadmillRow.TreadmillBox                      -              
+MANQUE  OBLIGATOIRE  BaseSection.TreadmillRow.SetTreadmillButton                -              
+MANQUE  OBLIGATOIRE  BaseSection.ShopLevelRow.ShopLevelBox                      -              
+MANQUE  OBLIGATOIRE  BaseSection.ShopLevelRow.SetShopLevelButton                -              
+MANQUE  OBLIGATOIRE  BaseSection.RayonsRow.RayonsBox                            -              
+MANQUE  OBLIGATOIRE  BaseSection.RayonsRow.SetRayonsButton                      -              
+OK      OBLIGATOIRE  GiveSection.KindRow.ItemKindButton                         TextButton     Root/Body/GiveSection/KindRow/ItemKindButton
+OK      OBLIGATOIRE  GiveSection.KindRow.ItemKindButton.Selected                Frame          Root/Body/GiveSection/KindRow/ItemKindButton/Selected
+OK      OBLIGATOIRE  GiveSection.KindRow.BoxKindButton                          TextButton     Root/Body/GiveSection/KindRow/BoxKindButton
+OK      OBLIGATOIRE  GiveSection.KindRow.BoxKindButton.Selected                 Frame          Root/Body/GiveSection/KindRow/BoxKindButton/Selected
+MANQUE  OBLIGATOIRE  GiveSection.KindRow.AuraKindButton                         -              
+MANQUE  OBLIGATOIRE  GiveSection.KindRow.AuraKindButton.Selected                -              
+OK      OBLIGATOIRE  GiveSection.KindRow.TrailKindButton                        TextButton     Root/Body/GiveSection/KindRow/TrailKindButton
+OK      OBLIGATOIRE  GiveSection.KindRow.TrailKindButton.Selected               Frame          Root/Body/GiveSection/KindRow/TrailKindButton/Selected
+OK      OBLIGATOIRE  GiveSection.KindRow.PotionKindButton                       TextButton     Root/Body/GiveSection/KindRow/PotionKindButton
+OK      OBLIGATOIRE  GiveSection.KindRow.PotionKindButton.Selected              Frame          Root/Body/GiveSection/KindRow/PotionKindButton/Selected
+OK      OBLIGATOIRE  GiveSection.KindRow.GamepassKindButton                     TextButton     Root/Body/GiveSection/KindRow/GamepassKindButton
+OK      OBLIGATOIRE  GiveSection.KindRow.GamepassKindButton.Selected            Frame          Root/Body/GiveSection/KindRow/GamepassKindButton/Selected
+MANQUE  facultatif   ForceSection.WeightBox                                     -              
+MANQUE  facultatif   ForceSection.ForceButton                                   -              
+MANQUE  facultatif   ForceSection.ClearButton                                   -              
+MANQUE  facultatif   ContextBar.EnvLabel                                        -              
+MANQUE  facultatif   ContextBar.ScopeLabel                                      -              
+OK      facultatif   ContextBar.TargetNameLabel                                 TextLabel      Root/Header/ContextBar/TargetChip/TargetNameLabel
+OK      facultatif   ContextBar.TargetAvatar                                    ImageLabel     Root/Header/ContextBar/TargetChip/TargetAvatar
+OK      facultatif   AdminAbuseSection.BoostList.Template                       TextButton     Root/Body/AdminAbuseSection/AbuseList/BoostList/Template
+OK      facultatif   AdminAbuseSection.BoostList.Template.EntryName             TextLabel      Root/Body/AdminAbuseSection/AbuseList/BoostList/Template/EntryName
+OK      facultatif   AdminAbuseSection.BoostList.Template.Selected              Frame          Root/Body/AdminAbuseSection/AbuseList/BoostList/Template/Selected
+MANQUE  facultatif   AdminAbuseSection.FactorList.Template                      -              
+MANQUE  facultatif   AdminAbuseSection.FactorList.Template.EntryName            -              
+MANQUE  facultatif   AdminAbuseSection.FactorList.Template.Selected             -              
+MANQUE  facultatif   AdminAbuseSection.FactorBox                                -              
+MANQUE  facultatif   AdminAbuseSection.MinutesBox                               -              
+MANQUE  facultatif   AdminAbuseSection.LaunchAllButton                          -              
+OK      facultatif   AdminAbuseSection.StopAllButton                            TextButton     Root/Body/AdminAbuseSection/AbuseList/StopAllButton
+OK      facultatif   AdminAbuseSection.AbuseStatus                              TextLabel      Root/Body/AdminAbuseSection/AbuseList/AbuseStatus
+OK      facultatif   AdminAbuseSection.RunningList.Template                     Frame          Root/Body/AdminAbuseSection/AbuseList/RunningList/Template
+OK      facultatif   AdminAbuseSection.RunningList.Template.EntryName           TextLabel      Root/Body/AdminAbuseSection/AbuseList/RunningList/Template/EntryName
+OK      facultatif   AdminAbuseSection.RunningList.Template.StopButton          TextButton     Root/Body/AdminAbuseSection/AbuseList/RunningList/Template/StopButton
+OK      facultatif   AdminAbuseSection.ThemeList.Template                       TextButton     Root/Body/AdminAbuseSection/AbuseList/ThemeList/Template
+OK      facultatif   AdminAbuseSection.ThemeList.Template.EntryName             TextLabel      Root/Body/AdminAbuseSection/AbuseList/ThemeList/Template/EntryName
+OK      facultatif   TargetBoostSection.BoostStatus                             TextLabel      Root/Body/GiveSection/TargetBoostSection/BoostStatusBar/BoostStatus
+OK      facultatif   TargetBoostSection.MegaLuckBox                             TextBox        Root/Body/GiveSection/TargetBoostSection/MegaLuckCard/MegaLuckBox
+OK      facultatif   TargetBoostSection.MegaLuckButton                          TextButton     Root/Body/GiveSection/TargetBoostSection/MegaLuckCard/MegaLuckButton
+OK      facultatif   TargetBoostSection.MegaLockBox                             TextBox        Root/Body/GiveSection/TargetBoostSection/MegaLockCard/MegaLockBox
+OK      facultatif   TargetBoostSection.MegaLockButton                          TextButton     Root/Body/GiveSection/TargetBoostSection/MegaLockCard/MegaLockButton
+OK      facultatif   TargetBoostSection.MegaForceBox                            TextBox        Root/Body/GiveSection/TargetBoostSection/MegaForceCard/MegaForceBox
+OK      facultatif   TargetBoostSection.MegaForceButton                         TextButton     Root/Body/GiveSection/TargetBoostSection/MegaForceCard/MegaForceButton
+OK      facultatif   TargetBoostSection.ClearBoostsButton                       TextButton     Root/Body/GiveSection/TargetBoostSection/ClearBoostsButton
+MANQUE  facultatif   TargetBoostSection.TitleList.Template                      -              
+MANQUE  facultatif   TargetBoostSection.TitleList.Template.EntryName            -              
+MANQUE  facultatif   TargetBoostSection.TitleList.Template.Selected             -              
+MANQUE  facultatif   TargetBoostSection.GiveTitleButton                         -              
+MANQUE  facultatif   TargetBoostSection.RemoveTitleButton                       -              
+OK      facultatif   AnnounceSection.AnnounceBox                                TextBox        Root/Body/AnnounceSection/AnnounceField/AnnounceBox
+OK      facultatif   AnnounceSection.SecondsBox                                 TextBox        Root/Body/AnnounceSection/SecondsBox
+OK      facultatif   AnnounceSection.SendAllButton                              TextButton     Root/Body/AnnounceSection/SendAllButton
+OK      facultatif   AnnounceSection.AnnounceCount                              TextLabel      Root/Body/AnnounceSection/AnnounceCount
+OK      facultatif   AdminAbuseSection.BoostList.Template.RowFactorBox          TextBox        Root/Body/AdminAbuseSection/AbuseList/BoostList/Template/RowFactorBox
+OK      facultatif   AdminAbuseSection.BoostList.Template.RowMinutesBox         TextBox        Root/Body/AdminAbuseSection/AbuseList/BoostList/Template/RowMinutesBox
+OK      facultatif   AdminAbuseSection.ScopeThisButton                          TextButton     Root/Body/AdminAbuseSection/ScopeThisButton
+OK      facultatif   AdminAbuseSection.ScopeAllButton                           TextButton     Root/Body/AdminAbuseSection/ScopeAllButton
+MANQUE  facultatif   ThemesSection.ThemeList.Template                           -              
+MANQUE  facultatif   ThemesSection.ThemeList.Template.EntryName                 -              
+MANQUE  facultatif   ThemesSection.ScopeThisButton                              -              
+MANQUE  facultatif   ThemesSection.ScopeAllButton                               -              
+OK      facultatif   AnnounceSection.ScopeThisButton                            TextButton     Root/Body/AnnounceSection/ScopeThisButton
+OK      facultatif   AnnounceSection.ScopeAllButton                             TextButton     Root/Body/AnnounceSection/ScopeAllButton
+MANQUE  facultatif   EventsSection.EventList.Template.StateLabel                -              
+MANQUE  facultatif   EventsSection.EventList.Template.ActionLabel               -              
+OK      facultatif   DangerSection.ResetList.Template                           Frame          Root/Body/DangerSection/ResetList/Template
+OK      facultatif   DangerSection.ResetList.Template.EntryName                 TextLabel      Root/Body/DangerSection/ResetList/Template/EntryName
+OK      facultatif   DangerSection.ResetList.Template.ResetItemButton           TextButton     Root/Body/DangerSection/ResetList/Template/ResetItemButton
+OK      facultatif   ResetConfirm                                               Frame          Root/ResetConfirm
+OK      facultatif   ResetConfirm.ConfirmText                                   TextLabel      Root/ResetConfirm/ConfirmPanel/ConfirmText
+OK      facultatif   ResetConfirm.ConfirmBox                                    TextBox        Root/ResetConfirm/ConfirmPanel/ConfirmBox
+OK      facultatif   ResetConfirm.ConfirmButton                                 TextButton     Root/ResetConfirm/ConfirmPanel/ConfirmButton
+OK      facultatif   ResetConfirm.CancelButton                                  TextButton     Root/ResetConfirm/ConfirmPanel/CancelButton
+OK      facultatif   BaseSection.TreadmillRow.TreadmillMinusButton              TextButton     Root/Body/BaseSection/TreadmillRow/TreadmillMinusButton
+OK      facultatif   BaseSection.TreadmillRow.TreadmillPlusButton               TextButton     Root/Body/BaseSection/TreadmillRow/TreadmillPlusButton
+OK      facultatif   BaseSection.TreadmillRow.TreadmillLevelLabel               TextLabel      Root/Body/BaseSection/TreadmillRow/TreadmillLevelLabel
+OK      facultatif   BaseSection.ShopLevelRow.ShopLevelMinusButton              TextButton     Root/Body/BaseSection/ShopLevelRow/ShopLevelMinusButton
+OK      facultatif   BaseSection.ShopLevelRow.ShopLevelPlusButton               TextButton     Root/Body/BaseSection/ShopLevelRow/ShopLevelPlusButton
+OK      facultatif   BaseSection.ShopLevelRow.ShopLevelLevelLabel               TextLabel      Root/Body/BaseSection/ShopLevelRow/ShopLevelLevelLabel
+OK      facultatif   BaseSection.RayonsRow.RayonsMinusButton                    TextButton     Root/Body/BaseSection/RayonsRow/RayonsMinusButton
+OK      facultatif   BaseSection.RayonsRow.RayonsPlusButton                     TextButton     Root/Body/BaseSection/RayonsRow/RayonsPlusButton
+OK      facultatif   BaseSection.RayonsRow.RayonsLevelLabel                     TextLabel      Root/Body/BaseSection/RayonsRow/RayonsLevelLabel
+MANQUE  facultatif   AdminAbuseSection.ScopeRow                                 -              
+MANQUE  facultatif   ThemesSection.ScopeRow                                     -              
+OK      facultatif   LogSection                                                 Frame          Root/Body/LogSection
+OK      facultatif   LogSection.FilterAll                                       TextButton     Root/Body/LogSection/FilterAll
+OK      facultatif   LogSection.FilterMe                                        TextButton     Root/Body/LogSection/FilterMe
+OK      facultatif   LogSection.FilterBans                                      TextButton     Root/Body/LogSection/FilterBans
+OK      facultatif   LogSection.FilterEvents                                    TextButton     Root/Body/LogSection/FilterEvents
+OK      facultatif   LogSection.LogList.Template                                Frame          Root/Body/LogSection/LogList/Template
+OK      facultatif   LogSection.LogList.Template.Time                           TextLabel      Root/Body/LogSection/LogList/Template/Time
+OK      facultatif   LogSection.LogList.Template.Who                            TextLabel      Root/Body/LogSection/LogList/Template/Who
+OK      facultatif   LogSection.LogList.Template.Action                         TextLabel      Root/Body/LogSection/LogList/Template/Action
+OK      facultatif   LogSection.LogList.Template.Server                         TextLabel      Root/Body/LogSection/LogList/Template/Server
+OK      facultatif   MailSection                                                Frame          Root/Body/MailSection
+OK      facultatif   MailSection.DayList.Template                               Frame          Root/Body/MailSection/DayList/Template
+OK      facultatif   MailSection.DayList.Template.DayButton                     TextButton     Root/Body/MailSection/DayList/Template/DayButton
+OK      facultatif   MailSection.CountLabel                                     TextLabel      Root/Body/MailSection/CountLabel
+OK      facultatif   MailSection.MailList.Template                              Frame          Root/Body/MailSection/MailList/Template
+OK      facultatif   MailSection.MailList.Template.SenderName                   TextLabel      Root/Body/MailSection/MailList/Template/SenderName
+OK      facultatif   MailSection.MailList.Template.When                         TextLabel      Root/Body/MailSection/MailList/Template/When
+OK      facultatif   MailSection.MailList.Template.MessageText                  TextLabel      Root/Body/MailSection/MailList/Template/MessageText
+OK      facultatif   MailSection.MailList.Template.Avatar                       ImageLabel     Root/Body/MailSection/MailList/Template/Avatar
+MANQUE  facultatif   AdminAbuseSection.PresetRow                                -              
+MANQUE  facultatif   AdminAbuseSection.PresetRow.Template                       -              
+MANQUE  facultatif   AdminAbuseSection.PresetRow.Template.PresetButton          -              
+MANQUE  facultatif   AdminAbuseSection.SavePresetButton                         -              
+MANQUE  facultatif   SwitchesSection                                            -              
+MANQUE  facultatif   SwitchesSection.ScopeThisButton                            -              
+MANQUE  facultatif   SwitchesSection.ScopeAllButton                             -              
+MANQUE  facultatif   SwitchesSection.SwitchSearchBox                            -              
+MANQUE  facultatif   SwitchesSection.SwitchList.Template                        -              
+MANQUE  facultatif   SwitchesSection.SwitchList.Template.EntryName              -              
+MANQUE  facultatif   SwitchesSection.SwitchList.Template.State                  -              
+MANQUE  facultatif   SwitchesSection.SwitchList.Template.ToggleButton           -              
+MANQUE  facultatif   ConfirmScrim                                               -              
+MANQUE  facultatif   ConfirmDialog                                              -              
+MANQUE  facultatif   ConfirmDialog.DialogTitle                                  -              
+MANQUE  facultatif   ConfirmDialog.DialogText                                   -              
+MANQUE  facultatif   ConfirmDialog.DialogYesButton                              -              
+MANQUE  facultatif   ConfirmDialog.DialogNoButton                               -              
+MANQUE  facultatif   BoostEventsSection                                         -              
+MANQUE  facultatif   BoostEventsSection.ScopeRow                                -              
+MANQUE  facultatif   BoostEventsSection.BoostRows.Template                      -              
+MANQUE  facultatif   BoostEventsSection.BoostRows.Template.EntryName            -              
+MANQUE  facultatif   BoostEventsSection.BoostRows.Template.RowFactorBox         -              
+MANQUE  facultatif   BoostEventsSection.BoostRows.Template.RowMinutesBox        -              
+MANQUE  facultatif   BoostEventsSection.BoostRows.Template.StateLabel           -              
+MANQUE  facultatif   BoostEventsSection.BoostRows.Template.LaunchButton         -              
+MANQUE  facultatif   BoostEventsSection.BoostRows.Template.StopButton           -              
+MANQUE  facultatif   BoostEventsSection.EventRows.Template                      -              
+MANQUE  facultatif   BoostEventsSection.EventRows.Template.EntryName            -              
+MANQUE  facultatif   BoostEventsSection.EventRows.Template.StateLabel           -              
+MANQUE  facultatif   BoostEventsSection.EventRows.Template.LaunchButton         -              
+MANQUE  facultatif   BoostEventsSection.EventRows.Template.StopButton           -              
+MANQUE  facultatif   BoostEventsSection.StopAllBoostsButton                     -              
+MANQUE  facultatif   BoostEventsSection.BoostStatus                             -              
+OK      facultatif   PollsSection                                               Frame          Root/Body/PollsSection
+OK      facultatif   PollsSection.PollQuestionBox                               TextBox        Root/Body/PollsSection/PollQuestionBox
+OK      facultatif   PollsSection.AnswerBox1                                    TextBox        Root/Body/PollsSection/AnswerBox1Row/AnswerBox1
+OK      facultatif   PollsSection.AnswerBox2                                    TextBox        Root/Body/PollsSection/AnswerBox2Row/AnswerBox2
+OK      facultatif   PollsSection.AnswerBox3                                    TextBox        Root/Body/PollsSection/AnswerBox3Row/AnswerBox3
+OK      facultatif   PollsSection.AnswerBox4                                    TextBox        Root/Body/PollsSection/AnswerBox4Row/AnswerBox4
+OK      facultatif   PollsSection.PollDurationList.Template                     TextButton     Root/Body/PollsSection/PollDurationList/Template
+OK      facultatif   PollsSection.LaunchPollButton                              TextButton     Root/Body/PollsSection/LaunchPollButton
+OK      facultatif   PollsSection.EndPollButton                                 TextButton     Root/Body/PollsSection/PollLive/EndPollButton
+OK      facultatif   PollsSection.PollStatus                                    TextLabel      Root/Body/PollsSection/PollLive/PollStatusBar/PollStatus
+OK      facultatif   PollsSection.PollResultList.Template                       Frame          Root/Body/PollsSection/PollLive/PollResultList/Template
+OK      facultatif   PollsSection.PollResultList.Template.EntryName             TextLabel      Root/Body/PollsSection/PollLive/PollResultList/Template/EntryName
+OK      facultatif   PollsSection.PollResultList.Template.BarFill               Frame          Root/Body/PollsSection/PollLive/PollResultList/Template/BarFill
+OK      facultatif   PollsSection.PollResultList.Template.PercentLabel          TextLabel      Root/Body/PollsSection/PollLive/PollResultList/Template/PercentLabel
+OK      facultatif   WeeklyList.Template                                        Frame          Root/Body/TitlesSection/WeeklyList/Template
+OK      facultatif   WeeklyList.Template.EntryName                              TextLabel      Root/Body/TitlesSection/WeeklyList/Template/EntryName
+OK      facultatif   WeeklyList.Template.HolderLabel                            TextLabel      Root/Body/TitlesSection/WeeklyList/Template/HolderLabel
+OK      facultatif   WeeklyList.Template.ValueLabel                             TextLabel      Root/Body/TitlesSection/WeeklyList/Template/ValueLabel
+OK      facultatif   WeeklyList.Template.Avatar                                 ImageLabel     Root/Body/TitlesSection/WeeklyList/Template/Avatar
+OK      facultatif   WeeklyList.Template.AwardButton                            TextButton     Root/Body/TitlesSection/WeeklyList/Template/AwardButton
+obligatoires manquants ou de mauvaise classe : 15
