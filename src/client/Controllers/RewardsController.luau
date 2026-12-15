@@ -121,7 +121,7 @@ end)()
 local AUTO_OFFER_KEY = "FreeGift" -- Shared/AutoOffer.Priority
 local CollectionService = game:GetService("CollectionService")
 
-type Tab ="Daily" | "Playtime" | "Gift" -- Gift : Free Gift (Cantin, 12/12, Features.GroupGiftClaim)
+type Tab = "Daily" | "Playtime" | "Gift" -- Gift : Free Gift (Cantin, 12/12, Features.GroupGiftClaim)
 
 -- 12/12 : page Free Gift de Clément (GiftPage) et son onglet ; tout est facultatif. fallback : bouton gris du code quand
 -- GiftPage est absente.

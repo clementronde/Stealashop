@@ -12,10 +12,17 @@
 #   montre    profil déjà montré (StarterAutoShown) : jamais ;
 #   expire    heure écoulée (PlaySeconds 3700) : jamais, rien d'écrit ;
 #   achete    pack acheté : jamais ;
+#   retour    parti à 2 min (rien d'écrit), revenu : ouverture prévue 3 min après le retour ;
+#   expireattente, achatattente   offre finie ou pack acheté pendant les 3 min : jamais, rien d'écrit ;
+#   giftdabord  Free Gift ouvert à 10 min, Starter Pack dû ensuite : il attend 3 min après le Free Gift ;
+#   spseul    StarterPackAuto sans AutoOfferQueue : même scénario, le pack s'ouvre dès qu'il est dû (sans écart) ;
+#   fileseule AutoOfferQueue sans StarterPackAuto : Free Gift comme avant, aucun Starter Pack ;
+#   nonpret   boutique pas prête (aucun écran ne s'allume) : le pack ne retient pas le Free Gift ;
 #   off       les deux interrupteurs coupés (X et Dev) : rien prévu, rien écrit, Free Gift à 10 min comme avant.
+#   Toute ouverture seule : aucune fenêtre d'achat sans clic.
 # Attentes en littéraux (180 s, 600 s, 99 R$, ids du produit StarterPack).
 # Entrée du lanceur :  "l467offres:$REPO/tools/ironix/bancs/l467offres-banc/run.sh:$REPO"
-#   bash run.sh [racine du dépôt]   L467_SCENARIOS="tuto ancien montre expire achete off" ; VERBOSE=1 : sortie complète
+#   bash run.sh [racine du dépôt]   L467_SCENARIOS="tuto ancien retour montre expire expireattente achete achatattente giftdabord spseul fileseule nonpret off" ; VERBOSE=1 : sortie complète
 set -u
 H="$(cd "$(dirname "$0")" && pwd)"
 if [ -z "${NOTES:-}" ]; then
@@ -63,7 +70,7 @@ H166="$N/a166-banc"
 B53="$N/a150-banc/autres-bancs/a53-banc"
 FILES="shared server/Services/RewardService.luau server/Services/GroupGiftService.luau server/Services/InventoryService.luau server/Services/IndexService.luau server/Services/MonetizationService.luau server/Services/DataService.luau server/Services/DisplayService.luau server/Services/PlotService.luau server/Services/TrainingService.luau server/Services/UnboxService.luau server/Services/StatsService.luau server/Services/ToolService.luau server/Services/ShopService.luau client/Controllers/RewardsController.luau client/Controllers/StarterPackOfferController.luau client/Controllers/UI client/Controllers/UnboxController.luau client/Controllers/InventoryController.luau client/Controllers/Unbox"
 scenario() { # scenario <nom>
-	local SCEN="$1" S="$SRC" OUT="$TMP/l467.$1.luau" V
+	local SCEN="$1" S="$SRC" OUT="$TMP/l467.$1.luau" VSP VQ
 	if grep -q "ShelfOpen = true" "$SRC/shared/Config/Features.luau"; then
 		rm -rf "$TMP/src-l467"; cp -r "$SRC" "$TMP/src-l467"
 		sed -i 's/ShelfOpen = true,/ShelfOpen = false,/' "$TMP/src-l467/shared/Config/Features.luau"; S="$TMP/src-l467"
@@ -79,14 +86,15 @@ scenario() { # scenario <nom>
 	sed -i -E 's/^(\t)(Traps|Bodyguards|DoorGuard|CameraRadar|Cameras) = false,/\1\2 = true,/' "$OUT"
 	sed -i -E "s/^(\t)(DailyJ2J7|RewardsV2|HeistZoneReference|GroupJoinGift|GroupGiftClaim|FreeGiftAutoOpen) = false,/\1\2 = true,/" "$OUT"
 	# Nos interrupteurs : X selon le scénario, XDev coupé (le harnais n'est pas le jeu DEV), comme FreeGiftAutoOpenDev.
-	if [ "$SCEN" = "off" ]; then V=false; else V=true; fi
-	sed -i -E "s/^(\t)(StarterPackAuto|AutoOfferQueue) = (true|false),/\1\2 = $V,/; s/^(\t)(StarterPackAutoDev|AutoOfferQueueDev|FreeGiftAutoOpenDev) = (true|false),/\1\2 = false,/" "$OUT"
+	VSP=true; VQ=true
+	case "$SCEN" in off) VSP=false; VQ=false ;; spseul) VQ=false ;; fileseule) VSP=false ;; esac
+	sed -i -E "s/^(\t)StarterPackAuto = (true|false),/\1StarterPackAuto = $VSP,/; s/^(\t)AutoOfferQueue = (true|false),/\1AutoOfferQueue = $VQ,/; s/^(\t)(StarterPackAutoDev|AutoOfferQueueDev|FreeGiftAutoOpenDev) = (true|false),/\1\2 = false,/" "$OUT"
 	sed -i -E -e "s/^(\t\tContentProvider = ContentProvider,)\r?$/\1 GroupService = GroupServiceStub, AvatarEditorService = AvatarEditorStub,/" \
 		-e "s/^(\t)GroupId = 0,/\1GroupId = 777,/" "$OUT"
 	run "$SCEN" "$OUT"
 }
 
-for SCEN in ${L467_SCENARIOS:-tuto ancien montre expire achete off}; do
+for SCEN in ${L467_SCENARIOS:-tuto ancien retour montre expire expireattente achete achatattente giftdabord spseul fileseule nonpret off}; do
 	scenario "$SCEN"
 done
 echo "$LABEL : $total vérification(s), $failed échec(s)"

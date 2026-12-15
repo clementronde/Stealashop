@@ -16,6 +16,11 @@
 -- de l'offre → fermé. En attendant cet écran : la boutique Robux (RobuxShopController.Open, liste en haut : la carte
 -- Featured du pack, ou la caisse si elle est en vente), dont la croix tient lieu de NO THANKS.
 -- Coupé : rien ne s'ouvre (le serveur ne pose d'ailleurs pas l'attribut).
+-- Un seul des deux interrupteurs : StarterPackAuto sans AutoOfferQueue, le pack s'ouvre dès que le joueur est libre, sans
+-- écart ni priorité (le Free Gift garde sa seule garde : il peut s'ouvrir juste avant ou juste après) ; AutoOfferQueue
+-- sans StarterPackAuto, le Free Gift seul, comme avant (aucune autre offre ouverte seule à attendre).
+-- Aucun écran ne s'ouvre alors que rien ne bloque (UI absente, boutique pas prête) : nouvel essai à chaque tour, mais le
+-- pack cesse de passer avant le Free Gift.
 --
 -- API : StarterPackOfferController.Start() (Loader).
 
@@ -60,6 +65,7 @@ local StarterPackOfferController = {}
 
 local done = false
 local running = false
+local yielded = false -- un essai d'ouverture a échoué sans blocage : plus de priorité sur le Free Gift (AutoOffer.Want)
 local uiFolder: Instance? = nil
 local hudMask: any = nil
 local motion: any = nil
@@ -220,7 +226,7 @@ local function step()
 		done = endsAt() == nil -- offre finie : plus rien ; coupé en route : on attend sans bloquer les autres
 		return
 	end
-	if queue then
+	if queue and not yielded then
 		AutoOffer.Want(KEY, true) -- passe avant le Free Gift même s'il doit attendre (masque, fenêtre)
 	end
 	if blocked() or (queue and not AutoOffer.CanOpen(KEY, os.clock())) then
@@ -233,6 +239,11 @@ local function step()
 		elseif AutoOffer then
 			AutoOffer.Want(KEY, false)
 		end
+	elseif AutoOffer then
+		-- Rien ne bloque mais aucun écran ne s'ouvre (UI absente, boutique pas prête) : on réessaie sans priorité, pour ne pas
+		-- retenir le Free Gift jusqu'à la fin de l'offre.
+		yielded = true
+		AutoOffer.Want(KEY, false)
 	end
 end
 
