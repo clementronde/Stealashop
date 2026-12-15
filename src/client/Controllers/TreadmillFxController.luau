@@ -61,7 +61,6 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -307,7 +306,8 @@ local function appearances(runner: Player): (number, number)
 		local ok, on = pcall(LiveFeatures.On, "TreadmillRhythm")
 		if ok and on == true then
 			local multiplier = runner:GetAttribute("TreadmillMultiplier")
-			local phone = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+			local input = game:GetService("UserInputService") -- ici seulement : jamais lu coupé (bancs à faux Roblox réduit)
+			local phone = input.TouchEnabled and not input.KeyboardEnabled
 			local rate = TreadmillRhythm.Rate(rhythm, if type(multiplier) == "number" then multiplier else 1, phone)
 			return rate, rhythm.Period
 		end
