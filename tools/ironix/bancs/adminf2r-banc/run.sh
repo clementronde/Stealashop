@@ -2,9 +2,10 @@
 # Banc adminf2r (L-910 point 8, décision de Cantin du 15/12 : le code s'adapte aux écrans F2R validés de Clément ;
 # Features.AdminF2R / AdminF2RDev) : le VRAI AdminController et ses modules Admin/* (PanelV5, PanelV6, PanelV6b, PanelV7,
 # TargetBoosts, PanelF2R) sur un faux PlayerGui (faux.luau).
-#   F. Écran F2R (construit depuis le SPEC de tools/clement/f2r_ui_admin_pret.luau, la maquette validée) à côté de l'ancien UI_Admin,
-#      jeu DEV, interrupteur allumé : chaque commande de la maquette branchée (clic → bon remote, cibles et listes remplies), rien
-#      de construit dans l'écran. Rouge sur la base be3bf5c3 (l'écran F2R n'y est jamais lu).
+#   F. Écran F2R (construit depuis le SPEC de tools/clement/f2r_ui_admin_pret.luau, la maquette validée : v10 depuis le 15/12, L-918)
+#      à côté de l'ancien UI_Admin, jeu DEV, interrupteur allumé : chaque commande de la maquette branchée (clic → bon remote,
+#      cibles et listes remplies ; v10 : PLAYERS, ANNOUNCE, RESET confirmé, STOP, MEGA, sondage en cours, onglet choisi), rien de
+#      construit dans l'écran. Rouge sur la base be3bf5c3 (écran F2R jamais lu) et sur 1ded7205 (v10 pas lue : ResetTab…).
 #   A. Ancien écran seul, interrupteur allumé : le panneau d'avant (cible, GIVE, mutation, reset, replis).
 #   C. Coupé (copie de src, AdminF2R et AdminF2RDev à false) : ancien écran comme avant, écran F2R à côté pas touché.
 # Usage : bash run.sh [racine du dépôt]      VERBOSE=1 : lignes ok

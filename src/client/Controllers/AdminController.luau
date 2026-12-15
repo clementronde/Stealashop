@@ -69,6 +69,9 @@
 --   - L-901 (Clément 13/12) : point 1 (Features.AdminEventsTab, module Admin/PanelV7) : onglet unique BoostEventsSection de
 --     Clément à la place d'ABUSE, EVENTS et THEMES (leurs onglets cachés) ; sans cette section, rien ne change. Point 3
 --     (Features.AdminEventsAllServers) : portée THIS SERVER / ALL SERVERS dans EventsSection, ALL = commande StartEventAll.
+--   - L-910 point 8 / L-918 (Features.AdminF2R / AdminF2RDev ; module Admin/PanelF2R) : écran F2R de Clément (v10 : PLAYERS,
+--     ANNOUNCE, RESET avec ResetConfirm, STOP, MEGA dans GIVE, sondage en cours) ; rien n'y est construit. ResetProfileButton y
+--     ouvre ResetConfirm (Admin/PanelV5) ; un rang de RunningList à StateLabel reçoit le nom et « RUNNING 5:12 » à part.
 -- Ce qui est touché dans l'écran de Clément : Enabled, Visible de AdminButton, des Selected, de MutationTitle /
 -- MutationList et des copies de Template, les textes de StatusLabel, TargetLabel et EntryName. Écran recréé
 -- (ResetOnSpawn) : rebranché, fermé.
@@ -1358,13 +1361,20 @@ local function bindAbuse(current: Screen, gui: ScreenGui)
 		local running = if hasThemes then AdminAbuse.ReadTheme(Workspace, Workspace:GetServerTimeNow()) else nil
 		local ids: { string } = {}
 		local texts: { string } = {}
+		-- L-918 (maquette F2R v10) : rang à StateLabel : le nom dans EntryName, « RUNNING 5:12 » dans StateLabel.
+		local names: { string } = {}
+		local states: { string } = {}
 		if running then
 			table.insert(ids, AdminAbuse.ThemeStopId)
 			table.insert(texts, `{running.Theme.DisplayName} (theme) · {LiveEvents.FormatTimer(running.Remaining)} left`)
+			table.insert(names, `{running.Theme.DisplayName} (theme)`)
+			table.insert(states, `RUNNING {LiveEvents.FormatTimer(running.Remaining)}`)
 		end
 		for _, entry in list do
 			table.insert(ids, entry.Boost.Id)
 			table.insert(texts, abuseRowText(entry))
+			table.insert(names, string.format(entry.Boost.Short, AdminAbuse.FactorText(entry.Factor)))
+			table.insert(states, `RUNNING {LiveEvents.FormatTimer(entry.Remaining)}`)
 		end
 		local key = table.concat(ids, ",")
 		if key ~= rowKey then
@@ -1391,6 +1401,11 @@ local function bindAbuse(current: Screen, gui: ScreenGui)
 		end
 		for index, text in texts do
 			local label = labelIn(rowCopies[index], "EntryName")
+			local state = if current.f2r then labelIn(rowCopies[index], "StateLabel") else nil
+			if state then
+				state.Text = states[index]
+				text = names[index]
+			end
 			if label then
 				label.Text = text
 			end
@@ -1947,31 +1962,35 @@ local function bind(gui: ScreenGui)
 		send("Teleport", tonumber(id))
 	end)
 
-	onActivated(current, "ResetProfileButton", function()
-		local now = os.clock()
-		local armed = resetArmedAt
-		if armed ~= nil and now - armed <= RESET_WINDOW then
-			resetArmedAt = nil
-			if current.resetLabel and current.resetText then
-				current.resetLabel.Text = current.resetText
-			end
-			send("ResetProfile", nil, Admin.ResetConfirm)
-			return
-		end
-		resetArmedAt = now
-		setStatus(Admin.Messages.ConfirmReset)
-		if current.resetLabel then
-			current.resetLabel.Text = Admin.Messages.ConfirmReset
-		end
-		task.delay(RESET_WINDOW, function()
-			if resetArmedAt == now then
+	-- L-918 (maquette F2R v10) : ResetProfileButton ouvre ResetConfirm (Admin/PanelV5.BindReset) ; plus de double clic.
+	local resetTaken = v5 ~= nil and (v5 :: any).resetProfileTaken == true
+	if not resetTaken then
+		onActivated(current, "ResetProfileButton", function()
+			local now = os.clock()
+			local armed = resetArmedAt
+			if armed ~= nil and now - armed <= RESET_WINDOW then
 				resetArmedAt = nil
 				if current.resetLabel and current.resetText then
 					current.resetLabel.Text = current.resetText
 				end
+				send("ResetProfile", nil, Admin.ResetConfirm)
+				return
 			end
+			resetArmedAt = now
+			setStatus(Admin.Messages.ConfirmReset)
+			if current.resetLabel then
+				current.resetLabel.Text = Admin.Messages.ConfirmReset
+			end
+			task.delay(RESET_WINDOW, function()
+				if resetArmedAt == now then
+					resetArmedAt = nil
+					if current.resetLabel and current.resetText then
+						current.resetLabel.Text = current.resetText
+					end
+				end
+			end)
 		end)
-	end)
+	end
 
 	table.insert(current.connections, Players.PlayerAdded:Connect(function()
 		refreshPlayers(current)

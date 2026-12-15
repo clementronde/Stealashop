@@ -780,13 +780,18 @@ function PanelV5.BindReset(ctx: any)
 	local box = Find.path(dialog, "ConfirmBox")
 	local pending: string? = nil
 	local pendingWho: Player? = nil -- relecture du 14/12 : la cible retenue à l'ouverture de la fenêtre
+	-- L-918 (maquette F2R v10) : RESET WHOLE PROFILE (ResetProfileButton de DangerSection) ouvre la même confirmation ; sa ligne
+	-- n'est plus dans ResetList (ctx.resetProfileTaken : AdminController ne branche plus le double clic d'avant).
+	local profileButton = if ctx.f2r == true then Find.path(danger, "ResetProfileButton") else nil
 	local labels: { [string]: string } = {}
 	local entries: { { Id: string, Label: string } } = {}
 	for _, entry in Admin.PanelV5.ResetStats do
 		labels[entry.Id] = entry.Label
-		table.insert(entries, { Id = entry.Id, Label = entry.Label })
+		if not (profileButton ~= nil and entry.Id == "Profile") then
+			table.insert(entries, { Id = entry.Id, Label = entry.Label })
+		end
 	end
-	fillRows(ctx, template :: Instance, entries, "ResetItemButton", function(id: string)
+	local function ask(id: string)
 		pending = id
 		local who = ctx.chosen()
 		pendingWho = who
@@ -797,7 +802,14 @@ function PanelV5.BindReset(ctx: any)
 			box.Text = ""
 		end
 		dialog.Visible = true
-	end)
+	end
+	fillRows(ctx, template :: Instance, entries, "ResetItemButton", ask)
+	if profileButton and profileButton:IsA("GuiButton") then
+		ctx.resetProfileTaken = true
+		ctx.connect(ctx.activated(profileButton):Connect(function()
+			ask("Profile")
+		end))
+	end
 	local function close()
 		pending = nil
 		pendingWho = nil

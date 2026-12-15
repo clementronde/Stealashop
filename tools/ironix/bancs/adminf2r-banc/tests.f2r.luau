@@ -1,5 +1,7 @@
--- Passe F : écran F2R de Clément (UI_Admin_F2R, SPEC du script validé) à côté de l'ancien UI_Admin, interrupteur AdminF2RDev allumé
--- (jeu DEV). Chaque commande de la maquette : clic → bon remote, cibles et listes remplies ; rien de construit dans l'écran.
+-- Passe F : écran F2R de Clément (UI_Admin_F2R, SPEC du script validé : v10 depuis le 15/12, L-918) à côté de l'ancien UI_Admin,
+-- interrupteur AdminF2RDev allumé (jeu DEV). Chaque commande de la maquette : clic → bon remote, cibles et listes remplies ; rien
+-- de construit dans l'écran. v10 (L-918) : PLAYERS (cible choisie utilisée par les commandes), ANNOUNCE, RESET avec confirmation,
+-- STOP, MEGA dans GIVE, sondage en cours, onglet choisi visible (Selected). Copie d'avant : tests.f2r.luau.avant-l918 (v9).
 adminAttributes()
 addPlayer(BOB)
 local old = OLD_SCREEN()
@@ -21,20 +23,30 @@ check("F : ancien UI_Admin fermé", old.Enabled == false, old.Enabled)
 -- Onglets -------------------------------------------------------------------------------------------------------------------
 local tabs = find(gui, "Tabs")
 local pages = {
+	PlayersTab = "TargetSection",
 	GiveTab = "GiveSection",
 	TitlesTab = "TitlesSection",
 	TeleportTab = "TeleportSection",
+	AnnounceTab = "AnnounceSection",
 	PollsTab = "PollsSection",
 	MailTab = "MailSection",
 	LogTab = "LogSection",
 	StatsTab = "StatsSection",
 	AbuseTab = "AdminAbuseSection",
+	ResetTab = "DangerSection",
 }
+local count = 0
 for tab, page in pages do
+	count += 1
 	check(`F : {tab} → {page}`, tabs[tab]:GetAttribute("Page") == page, tabs[tab]:GetAttribute("Page"))
 end
-check("F : PlayersTab sans page (pas de TargetSection dans l'écran)", tabs.PlayersTab:GetAttribute("Page") == nil)
-check("F : AnnounceTab sans page (pas d'AnnounceSection dans l'écran)", tabs.AnnounceTab:GetAttribute("Page") == nil)
+local tabButtons = 0
+for _, child in tabs:GetChildren() do
+	if child:IsA("TextButton") and string.match(child.Name, "Tab$") then
+		tabButtons += 1
+	end
+end
+check("F : 11 onglets, tous en TextButton", count == 11 and tabButtons == 11, tabButtons)
 check("F : aucun onglet ajouté", #tabs:GetChildren() == tabsBefore, #tabs:GetChildren())
 local body = find(gui, "Body")
 local function shown()
@@ -47,27 +59,49 @@ local function shown()
 	table.sort(list)
 	return table.concat(list, ",")
 end
-check("F : page par défaut GIVE (premier onglet de haut en bas qui a sa section)", shown() == "GiveSection", shown())
+-- Onglet choisi : son Selected seul visible.
+local function lit()
+	local list = {}
+	for _, tab in tabs:GetChildren() do
+		local selected = tab:FindFirstChild("Selected")
+		if selected and selected.Visible then
+			table.insert(list, tab.Name)
+		end
+	end
+	table.sort(list)
+	return table.concat(list, ",")
+end
+check("F : page par défaut PLAYERS (premier onglet de haut en bas)", shown() == "TargetSection", shown())
+check("F : PLAYERS marqué (Selected)", lit() == "PlayersTab", lit())
 click(tabs.TitlesTab)
-check("F : TITLES (bouton)", shown() == "TitlesSection", shown())
+check("F : TITLES", shown() == "TitlesSection", shown())
+check("F : TITLES marqué, PLAYERS plus", lit() == "TitlesTab", lit())
 check("F : TITLES demande les titres de la semaine", PANEL[#PANEL] and PANEL[#PANEL].tab == "Titles")
-tap(tabs.LogTab)
-check("F : LOG (onglet Frame, InputBegan)", shown() == "LogSection", shown())
+click(tabs.LogTab)
+check("F : LOG", shown() == "LogSection", shown())
+check("F : LOG marqué", lit() == "LogTab", lit())
 check("F : LOG demandé au serveur", PANEL[#PANEL] and PANEL[#PANEL].tab == "Log", PANEL[#PANEL] and PANEL[#PANEL].tab)
-tap(tabs.MailTab)
-check("F : MAIL (Frame)", shown() == "MailSection", shown())
+click(tabs.MailTab)
+check("F : MAIL", shown() == "MailSection", shown())
 check("F : MAIL demandé au serveur", PANEL[#PANEL] and PANEL[#PANEL].tab == "Mail")
-tap(tabs.PollsTab)
-check("F : POLLS (Frame)", shown() == "PollsSection", shown())
+click(tabs.PollsTab)
+check("F : POLLS", shown() == "PollsSection", shown())
 check("F : POLL demandé au serveur", PANEL[#PANEL] and PANEL[#PANEL].tab == "Poll")
-tap(tabs.StatsTab)
-check("F : STATS (Frame) montre STATS et les niveaux", shown() == "BaseSection,StatsSection", shown())
-tap(tabs.AbuseTab)
-check("F : ABUSE (Frame)", shown() == "AdminAbuseSection", shown())
+click(tabs.StatsTab)
+check("F : STATS montre STATS et les niveaux", shown() == "BaseSection,StatsSection", shown())
+check("F : STATS marqué", lit() == "StatsTab", lit())
+click(tabs.AbuseTab)
+check("F : ABUSE", shown() == "AdminAbuseSection", shown())
+click(tabs.AnnounceTab)
+check("F : ANNOUNCE", shown() == "AnnounceSection", shown())
+click(tabs.ResetTab)
+check("F : RESET", shown() == "DangerSection", shown())
+check("F : RESET marqué", lit() == "ResetTab", lit())
 click(tabs.TeleportTab)
 check("F : TELEPORT", shown() == "TeleportSection", shown())
 click(tabs.GiveTab)
 check("F : GIVE", shown() == "GiveSection", shown())
+check("F : GIVE marqué", lit() == "GiveTab", lit())
 
 -- Bandeau --------------------------------------------------------------------------------------------------------------------
 check("F : EnvChip = environnement dit par le serveur", find(gui, "EnvChip").Text == "DEV", find(gui, "EnvChip").Text)
@@ -78,7 +112,7 @@ check("F : StatusLabel prêt", find(gui, "StatusLabel").Text == "Ready.", find(g
 local choiceList = find(gui, "ChoiceList")
 local cards = copies(choiceList)
 check("F : ITEM, une carte par objet", #cards == 2, #cards)
-check("F : nom dans ItemName", cards[1] and find(cards[1], "ItemName").Text == "Hot Dog", cards[1] and find(cards[1], "ItemName").Text)
+check("F : nom dans EntryName", cards[1] and find(cards[1], "EntryName").Text == "Hot Dog", cards[1] and find(cards[1], "EntryName").Text)
 check("F : ITEM sélectionné", find(gui, "ItemKindButton.Selected").Visible == true)
 local mutation = find(gui, "MutationButton")
 check("F : MutationButton visible pour ITEM", mutation.Visible == true)
@@ -94,27 +128,49 @@ click(mutation)
 check("F : MutationButton revient à NONE", find(mutation, "Label").Text == "MUTATION: NONE", find(mutation, "Label").Text)
 find(gui, "SearchBox").Text = "burg"
 cards = copies(choiceList)
-check("F : SearchBox filtre", #cards == 1 and find(cards[1], "ItemName").Text == "Burger", #cards)
+check("F : SearchBox filtre", #cards == 1 and find(cards[1], "EntryName").Text == "Burger", #cards)
 find(gui, "SearchBox").Text = ""
 click(find(gui, "BoxKindButton"))
 cards = copies(choiceList)
-check("F : BOX, raretés", #cards == 1 and find(cards[1], "ItemName").Text == "Rare", #cards)
+check("F : BOX, raretés", #cards == 1 and find(cards[1], "EntryName").Text == "Rare", #cards)
 check("F : MutationButton caché hors ITEM", mutation.Visible == false)
 click(cards[1])
 check("F : GiveBox", last(SENT) == "GiveBox|nil|nil|Rare|nil", last(SENT))
 click(find(gui, "TrailKindButton"))
 click(copies(choiceList)[1])
 check("F : GiveTrail", last(SENT) == "GiveTrail|nil|nil|Spark|nil", last(SENT))
-click(find(gui, "PassKindButton"))
-check("F : PASS sélectionné (sorte Gamepass)", find(gui, "PassKindButton.Selected").Visible == true)
+click(find(gui, "GamepassKindButton"))
+check("F : PASS sélectionné (GamepassKindButton)", find(gui, "GamepassKindButton.Selected").Visible == true)
 click(copies(choiceList)[1])
 check("F : GiveGamepass", last(SENT) == "GiveGamepass|nil|nil|VIP|nil", last(SENT))
 click(find(gui, "CashKindButton"))
 check("F : CASH ouvre STATS", shown() == "BaseSection,StatsSection", shown())
 click(tabs.GiveTab)
+
+-- MEGA (GiveSection.TargetBoostSection) ------------------------------------------------------------------------------------------
+local megaSection = find(gui, "TargetBoostSection")
+check("F : section MEGA cachée au départ", megaSection.Visible == false)
+check("F : MegaKindButton montré (AdminTargetOn)", find(gui, "MegaKindButton").Visible == true)
 click(find(gui, "MegaKindButton"))
-check("F : MEGA dit qu'il n'est pas dans l'écran", string.find(find(gui, "StatusLabel").Text, "MEGA", 1, true) ~= nil, find(gui, "StatusLabel").Text)
+check("F : MEGA montre la section", megaSection.Visible == true)
+check("F : MEGA sélectionné, PASS plus", find(gui, "MegaKindButton.Selected").Visible == true and find(gui, "GamepassKindButton.Selected").Visible == false)
+check("F : plus de message « not in this screen »", string.find(find(gui, "StatusLabel").Text, "not in this screen", 1, true) == nil, find(gui, "StatusLabel").Text)
+find(gui, "MegaLuckBox").Text = "250"
+click(find(gui, "MegaLuckButton"))
+check("F : MEGA LUCK", last(SENT) == "MegaLuck|nil|250|nil|nil", last(SENT))
+find(gui, "MegaLockBox").Text = "10"
+click(find(gui, "MegaLockButton"))
+check("F : MEGA LOCK", last(SENT) == "MegaLock|nil|nil|10|nil", last(SENT))
+click(find(gui, "MegaForceButton"))
+check("F : MEGA FORCE (durée par défaut)", last(SENT) == "MegaForce|nil|nil|nil|nil", last(SENT))
+local before3 = #SENT
+click(find(gui, "ClearBoostsButton"))
+check("F : CLEAR BOOSTS (trois commandes)", #SENT == before3 + 3 and last(SENT) == "MegaForce|nil|nil|Clear|nil" and SENT[#SENT - 2].id == "MegaLuck", last(SENT))
+pump()
+check("F : BoostStatus de la cible", find(gui, "BoostStatus").Text == "@Admin · no boost", find(gui, "BoostStatus").Text)
 click(find(gui, "ItemKindButton"))
+check("F : ITEM cache la section MEGA", megaSection.Visible == false)
+check("F : ITEM sélectionné, MEGA plus", find(gui, "ItemKindButton.Selected").Visible == true and find(gui, "MegaKindButton.Selected").Visible == false)
 
 -- STATS ------------------------------------------------------------------------------------------------------------------------
 find(gui, "CashBox").Text = "1.5M"
@@ -165,6 +221,34 @@ find(gui, "AnswerBox2").Text = "Space"
 click(find(gui, "LaunchPollButton"))
 local poll = POLLS[#POLLS]
 check("F : LAUNCH POLL", poll and poll[1] == 60 and poll[2] == "Best zone?" and poll[3] == "Pirates" and poll[4] == "Space", poll and poll[1])
+local live = find(gui, "PollLive")
+check("F : PollLive caché sans sondage", live.Visible == false)
+DECODE.pollOn = { Id = "p1", Question = "Best zone?", Answers = { "Pirates", "Space" }, Counts = { 3, 1 }, Total = 4, EndsAt = 1000042 }
+NET.Client.PollState:Fire("pollOn")
+check("F : sondage en cours, PollLive montré", live.Visible == true)
+local results = copies(find(gui, "PollResultList"))
+check("F : une ligne par réponse", #results == 2 and find(results[1], "EntryName").Text == "Pirates", #results)
+check("F : part des votes", results[1] and find(results[1], "PercentLabel").Text == "75% · 3", results[1] and find(results[1], "PercentLabel").Text)
+check("F : PollStatus", find(gui, "PollStatus").Text == "Poll running · 42 s left · 4 votes", find(gui, "PollStatus").Text)
+click(find(gui, "EndPollButton"))
+check("F : END POLL", PANEL[#PANEL].tab == "Poll" and PANEL[#PANEL].a == "end", PANEL[#PANEL].a)
+DECODE.pollEnd = { Id = "p1", Question = "Best zone?", Answers = { "Pirates", "Space" }, Counts = { 3, 1 }, Total = 4, EndsAt = 1000042, Ended = true }
+NET.Client.PollState:Fire("pollEnd")
+check("F : sondage fini, PollLive caché (formulaire)", live.Visible == false)
+
+-- ANNOUNCE ---------------------------------------------------------------------------------------------------------------------
+local announce = find(gui, "AnnounceSection")
+find(announce, "AnnounceBox").Text = "Hello all"
+check("F : AnnounceCount", string.match(find(announce, "AnnounceCount").Text, "^9 / %d+$") ~= nil, find(announce, "AnnounceCount").Text)
+find(announce, "SecondsBox").Text = "8"
+click(find(announce, "SendAllButton"))
+local sent = ANNOUNCES[#ANNOUNCES]
+check("F : annonce THIS SERVER par défaut", sent and sent[1] == "Hello all" and sent[2] == 8 and sent[3] == true, sent and sent[3])
+click(find(announce, "ScopeAllButton"))
+check("F : ALL SERVERS marqué", find(announce, "ScopeAllButton.Selected").Visible == true and find(announce, "ScopeThisButton.Selected").Visible == false)
+click(find(announce, "SendAllButton"))
+sent = ANNOUNCES[#ANNOUNCES]
+check("F : annonce ALL SERVERS", #ANNOUNCES == 2 and sent[1] == "Hello all" and sent[2] == 8 and sent[3] == nil, #ANNOUNCES)
 
 -- ABUSE ------------------------------------------------------------------------------------------------------------------------
 local abuse = find(gui, "AdminAbuseSection")
@@ -209,6 +293,21 @@ click(find(abuse, "ScopeAllButton"))
 click(van)
 check("F : événement ALL SERVERS (même portée que la section)", last(SENT) == "StartEventAll|nil|nil|Van|nil", last(SENT))
 
+-- STOP (en tête d'ABUSE) : boosts en cours lus dans le Workspace, un STOP chacun, STOP ALL ---------------------------------------
+Workspace:SetAttribute("AdminAbuseList", "Luck")
+Workspace:SetAttribute("AdminAbuseFactor_Luck", 3)
+Workspace:SetAttribute("AdminAbuseEndsAt_Luck", 1000312)
+pump()
+local running = copies(find(abuse, "RunningList"))
+check("F : un rang par boost en cours", #running == 1, #running)
+check("F : nom du boost en cours", running[1] and find(running[1], "EntryName").Text == "×3 LUCK", running[1] and find(running[1], "EntryName").Text)
+check("F : temps du boost en cours (StateLabel)", running[1] and find(running[1], "StateLabel").Text == "RUNNING 5:12", running[1] and find(running[1], "StateLabel").Text)
+check("F : AbuseStatus", string.find(find(abuse, "AbuseStatus").Text, "Running", 1, true) ~= nil, find(abuse, "AbuseStatus").Text)
+click(find(running[1], "StopButton"))
+check("F : STOP d'un boost", last(SENT) == "AdminAbuse|nil|nil|Stop|Luck", last(SENT))
+click(find(abuse, "StopAllButton"))
+check("F : STOP ALL", last(SENT) == "AdminAbuse|nil|nil|StopAll|nil", last(SENT))
+
 -- LOG et MAIL -----------------------------------------------------------------------------------------------------------------
 DECODE.log = { Entries = { { t = 1000, who = 1, name = "Admin", cmd = "GiveCash", text = "x", server = "here" } } }
 NET.Client.AdminPanelData:Fire("Log", "log")
@@ -222,17 +321,66 @@ check("F : MailList remplie", #copies(find(gui, "MailList")) == 1)
 click(find(days[1], "DayButton"))
 check("F : jour demandé", PANEL[#PANEL].tab == "Mail" and PANEL[#PANEL].a == "2026-12-14", PANEL[#PANEL].a)
 
--- Cible : un autre joueur n'est pas choisissable (pas de PlayerList dans l'écran) : les commandes vont à soi --------------------
+-- RESET : une ligne par poste, confirmation en tapant RESET ; RESET WHOLE PROFILE ouvre la même confirmation ---------------------
+local confirm = find(gui, "ResetConfirm")
+check("F : ResetConfirm caché", confirm.Visible == false)
+local resets = copies(find(gui, "ResetList"))
+check("F : une ligne par poste (sans le profil entier, qui a son bouton)", #resets == 5 and find(resets[1], "EntryName").Text == "CASH", #resets)
+click(find(resets[1], "ResetItemButton"))
+check("F : RESET d'un poste ouvre la confirmation", confirm.Visible == true)
+check("F : texte de la confirmation", find(confirm, "ConfirmText").Text == "Type RESET to reset CASH of @Admin", find(confirm, "ConfirmText").Text)
+local sentBefore = #SENT
+click(find(confirm, "ConfirmButton"))
+check("F : rien ne part sans RESET tapé", #SENT == sentBefore and confirm.Visible == true, #SENT)
+find(confirm, "ConfirmBox").Text = "RESET"
+click(find(confirm, "ConfirmButton"))
+check("F : ResetStat confirmé", last(SENT) == "ResetStat|nil|nil|Cash|RESET" and confirm.Visible == false, last(SENT))
+click(find(gui, "ResetProfileButton"))
+check("F : RESET WHOLE PROFILE ouvre la confirmation", confirm.Visible == true and find(confirm, "ConfirmText").Text == "Type RESET to reset WHOLE PROFILE of @Admin", find(confirm, "ConfirmText").Text)
+click(find(confirm, "CancelButton"))
+check("F : CANCEL ferme, rien ne part", confirm.Visible == false and last(SENT) == "ResetStat|nil|nil|Cash|RESET", last(SENT))
+click(find(gui, "ResetProfileButton"))
+find(confirm, "ConfirmBox").Text = "RESET"
+click(find(confirm, "ConfirmButton"))
+check("F : ResetProfile confirmé", last(SENT) == "ResetProfile|nil|nil|RESET|nil", last(SENT))
+
+-- Cible : soi jusqu'ici ---------------------------------------------------------------------------------------------------------
 check("F : cible = soi", last(SENT) ~= nil and SENT[#SENT].who == nil)
 
--- Rien de construit dans l'écran (seules les copies de Template, nommées Entry_N, sont neuves) --------------------------------
+-- PLAYERS : le joueur choisi est la cible des commandes ---------------------------------------------------------------------------
+click(tabs.PlayersTab)
+local players = copies(find(gui, "PlayerList"))
+check("F : PlayerList remplie (soi et Bob)", #players == 2 and find(players[1], "EntryName").Text == "Admin (you)" and find(players[2], "EntryName").Text == "Bob", #players)
+check("F : soi choisi au départ", find(players[1], "Selected").Visible == true and find(players[2], "Selected").Visible == false)
+click(players[2])
+players = copies(find(gui, "PlayerList"))
+check("F : Bob choisi (Selected)", find(players[2], "Selected").Visible == true and find(players[1], "Selected").Visible == false)
+check("F : TargetLabel = Bob", find(gui, "TargetLabel").Text == "Target: Bobby (@Bob)", find(gui, "TargetLabel").Text)
+check("F : en-tête = Bob", find(gui, "TargetNameLabel").Text == "Target: Bobby (@Bob)", find(gui, "TargetNameLabel").Text)
+find(gui, "CashBox").Text = "100"
+click(find(gui, "GiveCashButton"))
+check("F : GiveCash à Bob", last(SENT) == "GiveCash|Bob|100|nil|nil", last(SENT))
+click(find(gui, "MegaLuckButton"))
+check("F : MEGA LUCK à Bob", last(SENT) == "MegaLuck|Bob|250|nil|nil", last(SENT))
+click(find(gui, "TitleOgButton"))
+click(find(gui, "GiveTitleButton"))
+check("F : titre à Bob", last(SENT) == "GiveTitle|Bob|nil|OG|nil", last(SENT))
+click(copies(find(gui, "ZoneList"))[2])
+check("F : téléport de Bob", last(SENT) == "Teleport|Bob|1|nil|nil", last(SENT))
+click(find(resets[1], "ResetItemButton"))
+check("F : confirmation au nom de Bob", find(confirm, "ConfirmText").Text == "Type RESET to reset CASH of @Bob", find(confirm, "ConfirmText").Text)
+find(confirm, "ConfirmBox").Text = "RESET"
+click(find(confirm, "ConfirmButton"))
+check("F : ResetStat de Bob", last(SENT) == "ResetStat|Bob|nil|Cash|RESET", last(SENT))
+
+-- Rien de construit dans l'écran (seules les copies de Template, nommées Entry_N ou Running_N, sont neuves) ----------------------
 local built = {}
 for _, d in gui:GetDescendants() do
 	if not before[d] then
 		local n = d
 		local copy = false
 		while n ~= nil and n ~= gui do
-			if not before[n] and string.match(n.Name, "^Entry_%d+$") then
+			if not before[n] and (string.match(n.Name, "^Entry_%d+$") or string.match(n.Name, "^Running_%d+$")) then
 				copy = true
 				break
 			end
@@ -244,7 +392,7 @@ for _, d in gui:GetDescendants() do
 	end
 end
 check("F : rien de construit dans l'écran F2R", #built == 0, table.concat(built, ", "))
-for _, name in { "ForceSection", "RollSection", "AnnounceSection", "TargetBoostSection", "ThemesSection", "SwitchesSection", "RunningList", "ScopeRow" } do
+for _, name in { "ForceSection", "RollSection", "ThemesSection", "SwitchesSection", "ScopeRow", "TitleList", "WeeklyTitlesSection" } do
 	check(`F : pas de repli {name}`, find(gui, name) == nil)
 end
 
