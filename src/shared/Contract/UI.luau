@@ -1402,10 +1402,10 @@ end
 do
 	local elements: { Element } = {
 		{ Path = "CloseButton", Class = BUTTON },
-		{ Path = "Tabs.OffersTab" },
-		{ Path = "Tabs.GamepassesTab" },
-		{ Path = "Tabs.CashTab" },
-		{ Path = "Tabs.BoostsTab" },
+		{ Path = "Tabs.OffersTab", Optional = true, Note = "onglet absent de la boutique v26 de Clément, une seule page (L-890, L-910 point 8)" },
+		{ Path = "Tabs.GamepassesTab", Optional = true, Note = "onglet absent de la boutique v26 de Clément, une seule page (L-890, L-910 point 8)" },
+		{ Path = "Tabs.CashTab", Optional = true, Note = "onglet absent de la boutique v26 de Clément, une seule page (L-890, L-910 point 8)" },
+		{ Path = "Tabs.BoostsTab", Optional = true, Note = "onglet absent de la boutique v26 de Clément, une seule page (L-890, L-910 point 8)" },
 		{ Path = "List", Class = "ScrollingFrame" },
 	}
 	for _, section in { "GamepassesSection", "BoostsSection", "CashSection" } do
