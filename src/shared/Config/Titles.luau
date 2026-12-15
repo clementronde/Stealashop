@@ -33,6 +33,7 @@ export type Title = {
 	Id: string, -- nom du style dans TitleStyles et valeur sauvegardée
 	Label: string, -- repli du texte au-dessus de la tête (attribut Label du style d'abord)
 	Desc: string, -- TitleDesc de la carte de l'inventaire
+	Weekly: boolean?, -- L-856 : titre de la semaine (AWARD de l'admin, AdminTitlesService), absent = titre ordinaire
 }
 
 -- Ce que le serveur sait d'un joueur pour décider (PlayerTitleService) : rang et nom de rôle dans le groupe du
@@ -67,6 +68,25 @@ do
 	end
 	if live then
 		table.insert(List, { Id = "VIP", Label = "VIP", Desc = "VIP pass" })
+	end
+end
+
+-- L-856 (Clément ; Features.AdminTitlesTab, ou AdminTitlesTabDev dans le jeu DEV, TEST, LAB : Config/ProductIds.IsDev ; cherchés
+-- sans erreur, absents d'un banc = coupé) : titres de la semaine, en fin de liste, Weekly = true : donnés par AWARD au n° 1 du
+-- classement lié (AdminTitlesService, Config/Admin.PanelV6.Titles), jusqu'au lundi 00:00 UTC ; jamais par GIVE TITLE. Labels et
+-- Desc V0. Coupé : la liste d'avant, exactement.
+do
+	local on = false
+	pcall(function()
+		local features: any = (require :: any)(script.Parent:FindFirstChild("Features"))
+		local products = script.Parent:FindFirstChild("ProductIds")
+		local dev = products ~= nil and (require :: any)(products).IsDev == true
+		on = features.AdminTitlesTab == true or (features.AdminTitlesTabDev == true and dev)
+	end)
+	if on then
+		table.insert(List, { Id = "Fastest", Label = "FASTEST", Desc = "Fastest of the week", Weekly = true })
+		table.insert(List, { Id = "Richest", Label = "RICHEST", Desc = "Richest of the week", Weekly = true })
+		table.insert(List, { Id = "BestThief", Label = "BEST THIEF", Desc = "Best thief of the week", Weekly = true })
 	end
 end
 

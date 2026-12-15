@@ -361,6 +361,10 @@ export type Data = {
 	-- Cantin (11/12) : titre OG gagné (profil créé dans la fenêtre OG, Config/Titles.EarnsOG ; PlayerTitleService) ; false
 	-- dans le gabarit, true pour toujours une fois gagné. Sans changement de version.
 	TitleOG: boolean?,
+	-- L-856 (Clément 14/12, Features.AdminTitlesTab) : titres donnés pour toujours par GIVE TITLE du panneau admin (Ids de
+	-- Config/Titles, sans titre de la semaine ; PlayerTitleService). Champ facultatif, absent du gabarit, sans changement de
+	-- version ; absent = aucun ; vidé par REMOVE TITLE. Jamais lu ni écrit interrupteur coupé.
+	TitlesGranted: { string }?,
 	-- Clément (11/12, Features.GroupJoinGift) : cadeau du groupe du studio donné (GroupGiftService) ; false dans le gabarit,
 	-- true pour toujours une fois donné (jamais redonné, même après avoir quitté et rejoint le groupe). Sans changement de version.
 	GroupGift: boolean?,

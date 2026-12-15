@@ -65,6 +65,7 @@ local AdminTarget = {
 		ForceSet = "MEGA FORCE for %s: one hit breaks a store window (%s)",
 		ForceCleared = "Mega force removed for %s",
 		TitleSet = "Title %s given to %s (this session)",
+		TitleSaved = "Title %s given to %s for good", -- L-856 (Features.AdminTitlesTab) : sauvegardé dans le profil
 		TitleCleared = "Title removed for %s",
 		TitleUnknown = "Unknown title.",
 		TitlesOff = "Titles are off (Features.PlayerTitles).",

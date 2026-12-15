@@ -18,6 +18,8 @@
 --     AdminAbuseSection.PresetRow.Template (PresetButton) copié par préréglage ; un appui remplit RowFactorBox et RowMinutesBox des
 --     lignes (les autres vidées), puis LAUNCH EVENT lance comme à la main. SavePresetButton caché (rien n'est sauvegardé).
 -- Sections absentes : un repli gris aux mêmes noms dans Root.Body, et un onglet copié du premier de Root.Tabs (ctx.buildTab).
+--   - L-856 : POLLS (« Poll », Features.AdminPollsTab) et titres de la semaine (« Titles », Features.AdminTitlesTab) : module
+--     Admin/PanelV6b (noms : son en-tête), avec les outils de ce module ; absent : rien.
 --
 -- API (AdminController) :
 --   PanelV6.Allowed(id) -> boolean       l'onglet est dans l'attribut posé par le serveur
@@ -706,11 +708,44 @@ end
 -- Branchement
 ------------------------------------------------------------------------------
 
-local TABS: { { id: string, page: string, bind: (any) -> () } } = {
+-- L-856 : Admin/PanelV6b (POLLS, titres de la semaine), protégé (absent d'un faux arbre de banc : rien).
+local PanelV6b: any = (function(): any
+	local ok, result = pcall(function(): any
+		local module = script.Parent:FindFirstChild("PanelV6b")
+		return if module ~= nil then (require :: any)(module) else nil
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)()
+
+local TOOLS = {
+	section = section,
+	grayLabel = grayLabel,
+	grayButtons = grayButtons,
+	grayList = grayList,
+	render = render,
+	onTab = onTab,
+	setText = setText,
+	mark = mark,
+	nameOf = nameOf,
+	headOf = headOf,
+}
+
+local POLL_SECTION = "PollsSection"
+local titlesPage: string? = nil -- section grise des titres de la semaine (nil : WeeklyList est dans une section de Clément)
+
+local TABS: { { id: string, page: string?, bind: (any) -> () } } = {
 	{ id = "Log", page = LOG_SECTION, bind = bindLog },
 	{ id = "Mail", page = MAIL_SECTION, bind = bindMail },
 	{ id = "Switches", page = SWITCHES_SECTION, bind = bindSwitches },
 }
+if PanelV6b ~= nil then
+	table.insert(TABS, { id = "Poll", page = POLL_SECTION, bind = function(ctx: any)
+		PanelV6b.BindPoll(ctx, TOOLS)
+	end })
+	table.insert(TABS, { id = "Titles", page = nil, bind = function(ctx: any)
+		titlesPage = PanelV6b.BindTitles(ctx, TOOLS)
+	end })
+end
 
 local bound: { [Instance]: { [string]: boolean } } = setmetatable({}, { __mode = "k" }) :: any
 
@@ -730,7 +765,12 @@ function PanelV6.Bind(ctx: any)
 			end
 		end
 		if (done :: any)[tab.id] then
-			ctx.showPage(ctx.gui, tab.page, allowed)
+			local page = if tab.id == "Titles" then titlesPage else tab.page
+			if page ~= nil then
+				ctx.showPage(ctx.gui, page, allowed)
+			elseif tab.id == "Titles" and PanelV6b ~= nil then
+				PanelV6b.ShowTitles(allowed) -- L-856 : WeeklyList dans une section de Clément : la liste seule
+			end
 		end
 	end
 end
@@ -750,6 +790,8 @@ function PanelV6.Receive(tab: string, json: string)
 	elseif tab == "Switches" and type(data.Entries) == "table" then
 		switchState.entries = data.Entries
 		paintSwitches()
+	elseif (tab == "Poll" or tab == "Titles") and PanelV6b ~= nil then
+		PanelV6b.Receive(tab, data) -- L-856
 	end
 end
 

@@ -264,7 +264,9 @@ function TargetBoosts.Bind(ctx: any)
 	local list = ctx.listOf(root, "TitleList.Template")
 	local entries = {}
 	for _, title in (if Titles then Titles.List else {}) :: { any } do
-		table.insert(entries, { Id = title.Id, Label = title.Label })
+		if title.Weekly ~= true then -- L-856 : un titre de la semaine se donne par AWARD (WeeklyList), jamais par GIVE TITLE
+			table.insert(entries, { Id = title.Id, Label = title.Label })
+		end
 	end
 	local function isChosen(id: string): boolean
 		return id == chosenTitle

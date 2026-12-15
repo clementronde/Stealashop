@@ -447,6 +447,9 @@ local function commandTitle(target: Player, text: string?): (boolean, string)
 	if id == nil then
 		return true, string.format(MESSAGES.TitleCleared, target.Name)
 	end
+	if why == "Saved" and type((MESSAGES :: any).TitleSaved) == "string" then -- L-856 : GIVE TITLE pour toujours (AdminTitlesTab)
+		return true, string.format((MESSAGES :: any).TitleSaved, id, target.Name)
+	end
 	return true, string.format(MESSAGES.TitleSet, id, target.Name)
 end
 

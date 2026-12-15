@@ -352,6 +352,58 @@ local Admin = {
 				Refused = "Switch not changed.",
 			},
 		},
+		-- L-856 (Clément, L-892 point 8 « OK V0 » ; maquette UI-019 v7 POLLS et écran joueur UI_Poll ; Features.AdminPollsTab) :
+		-- sondage de l'admin sur CE serveur (V0 : pas de bouton THIS / ALL dans la maquette), un à la fois (AdminPollService).
+		-- Question et réponses filtrées par Roblox (TextService) avant d'être montrées ; Durations = choix de la maquette (30 S,
+		-- 1 MIN, 2 MIN) ; un vote par joueur et par sondage (définitif) ; résultat montré ResultSeconds s à la fin ; état envoyé
+		-- aux joueurs au plus toutes les StateGap s pendant les votes. Valeurs V0.
+		Polls = {
+			Durations = { 30, 60, 120 } :: { number },
+			QuestionMax = 80,
+			AnswerMax = 30,
+			MinAnswers = 2,
+			MaxAnswers = 4,
+			ResultSeconds = 10,
+			StateGap = 1,
+			Messages = {
+				Bad = "Type a question and 2 to 4 answers.",
+				BadDuration = "Pick 30 s, 1 min or 2 min.",
+				Running = "A poll is running: END NOW first.",
+				NoPoll = "No poll running.",
+				Filter = "Text filter unavailable: poll not sent.",
+				Launched = "Poll launched on THIS server (%d s).",
+				Ended = "Poll ended.",
+			},
+		},
+		-- L-856 (Clément ; maquette UI-019 v7 TITLES ; Features.AdminTitlesTab) : titres de la semaine (Config/Titles, Weekly), remis
+		-- à zéro le lundi 00:00 UTC (semaine de Config/WeeklyLeaderboard), donnés par AWARD au n° 1 du classement lié ; et GIVE TITLE
+		-- pour toujours (champ TitlesGranted du profil). AdminTitlesService. Un titre de la semaine ne se donne qu'une fois par
+		-- semaine, même sur deux serveurs (MemoryStore, clé « W<semaine>_<Id> », UpdateAsync) ; puis la DataStore Store (clé =
+		-- UserId du gagnant, RTBF ; { Week, Ids }) ; budget DataStore d'au moins MinBudget, sinon refusé. Topic : le serveur où est le
+		-- gagnant relit sa clé. Board : classement lu (Speed = LeaderboardService ; WeeklyIncome, WeeklySteals =
+		-- WeeklyLeaderboardService). Valeurs V0 ; FASTEST = n° 1 de la Vitesse de tous les temps (aucun compteur de la semaine).
+		Titles = {
+			Weekly = {
+				{ Id = "Fastest", Board = "Speed" },
+				{ Id = "Richest", Board = "WeeklyIncome" },
+				{ Id = "BestThief", Board = "WeeklySteals" },
+			} :: { { Id: string, Board: string } },
+			Store = "AdminWeeklyTitles_v1",
+			MemoryMap = "AdminWeeklyTitles_v1",
+			Topic = "AdminWeeklyTitles_v1",
+			MemoryMargin = 3600, -- s gardés après la fin de la semaine
+			MinBudget = 5,
+			CacheSeconds = 30, -- copie des AWARD lus (MemoryStore) pour la liste
+			Messages = {
+				NoHolder = "Nobody holds this board yet.",
+				Already = "Already awarded this week.",
+				Changed = "The leader changed: check the list again.",
+				Budget = "Saves are busy: try again in a minute.",
+				Failed = "Award not saved: try again.",
+				Awarded = "%s: weekly title %s until Monday.",
+				Unknown = "Unknown weekly title.",
+			},
+		},
 		Messages = {
 			Off = "This admin tab is off.",
 			Wait = "Too fast, wait a second.",

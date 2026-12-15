@@ -2571,4 +2571,57 @@ table.insert(UI.Screens, {
 	} :: { Element },
 })
 
+-- L-856 (Clément, L-892 point 8 ; maquette UI-019 v7) : POLLS et titres de la semaine du panneau admin (Admin/PanelV6b ;
+-- Features.AdminPollsTab, AdminTitlesTab). Tout est facultatif : absent, repli gris du code aux mêmes noms. WeeklyList est
+-- cherchée à toute profondeur (TitlesSection de la v7, TargetBoostSection de la v5).
+for _, screenDef in UI.Screens do
+	if screenDef.Name == "UI_Admin" then
+		local v6b: { Element } = {
+			{ Path = "PollsSection", Class = "GuiObject" },
+			{ Path = "PollsSection.PollQuestionBox", Class = "TextBox" },
+			{ Path = "PollsSection.AnswerBox1", Class = "TextBox" },
+			{ Path = "PollsSection.AnswerBox2", Class = "TextBox" },
+			{ Path = "PollsSection.AnswerBox3", Class = "TextBox" },
+			{ Path = "PollsSection.AnswerBox4", Class = "TextBox" },
+			{ Path = "PollsSection.PollDurationList.Template", Class = "GuiObject", Template = true },
+			{ Path = "PollsSection.LaunchPollButton", Class = BUTTON },
+			{ Path = "PollsSection.EndPollButton", Class = BUTTON },
+			{ Path = "PollsSection.PollStatus", Class = "TextLabel" },
+			{ Path = "PollsSection.PollResultList.Template", Class = "GuiObject", Template = true },
+			{ Path = "PollsSection.PollResultList.Template.EntryName", Class = "TextLabel" },
+			{ Path = "PollsSection.PollResultList.Template.BarFill", Class = "GuiObject" },
+			{ Path = "PollsSection.PollResultList.Template.PercentLabel", Class = "TextLabel" },
+			{ Path = "WeeklyList.Template", Class = "GuiObject", Template = true },
+			{ Path = "WeeklyList.Template.EntryName", Class = "TextLabel" },
+			{ Path = "WeeklyList.Template.HolderLabel", Class = "TextLabel" },
+			{ Path = "WeeklyList.Template.ValueLabel", Class = "TextLabel" },
+			{ Path = "WeeklyList.Template.Avatar", Class = "ImageLabel" },
+			{ Path = "WeeklyList.Template.AwardButton", Class = BUTTON },
+		}
+		for _, element in v6b do
+			table.insert(screenDef.Elements, { Path = element.Path, Class = element.Class, Template = element.Template, Optional = true, Note = "POLLS et titres de la semaine : repli du code (L-856)" })
+		end
+	end
+end
+
+-- L-856 : sondage chez les joueurs (PollController ; maquette UI-019 v7, « Sondage chez les joueurs »). Facultatif : absent, le
+-- sondage n'est pas montré aux joueurs (aucun repli). Choix : ChoiceButton1 à ChoiceButton4 (ou quatre ChoiceButton).
+table.insert(UI.Screens, {
+	Name = "UI_Poll",
+	Class = "ScreenGui",
+	Optional = true,
+	Elements = {
+		{ Path = "Root", Class = "GuiObject" },
+		{ Path = "Root.QuestionLabel", Class = "TextLabel" },
+		{ Path = "Root.ChoiceButton1", Class = BUTTON, Optional = true, Note = "choix lus aussi sous le nom ChoiceButton" },
+		{ Path = "Root.ChoiceButton1.AnswerLabel", Class = "TextLabel", Optional = true },
+		{ Path = "Root.ChoiceButton1.PercentLabel", Class = "TextLabel", Optional = true },
+		{ Path = "Root.ChoiceButton1.BarFill", Class = "GuiObject", Optional = true },
+		{ Path = "Root.ChoiceButton1.YourVoteMark", Class = "GuiObject", Optional = true },
+		{ Path = "Root.TimerLabel", Class = "TextLabel", Optional = true },
+		{ Path = "Root.VotesLabel", Class = "TextLabel", Optional = true },
+		{ Path = "Root.CloseButton", Class = BUTTON, Optional = true },
+	} :: { Element },
+})
+
 return UI

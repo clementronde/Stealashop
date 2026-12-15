@@ -3735,6 +3735,20 @@ local Features = {
 	TutorialV5Fix = false,
 	-- L-905 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialV5FixDev = true,
+	-- L-856 (Clément, L-892 point 8 « OK V0 » ; panneau Admin v7, onglet POLLS et écran joueur UI_Poll) : un admin de
+	-- Config/Admin.UserIds lance un sondage sur ce serveur (question, 2 à 4 réponses, 30 s à 2 min ; texte filtré par Roblox),
+	-- chaque joueur vote une fois, résultat à la fin (AdminPollService, Config/Admin.PanelV6.Polls ; remotes AdminPoll, PollVote,
+	-- PollState). Lu à chaque appel. Éteint en PROD (C2) ; false = aucun sondage, remotes ignorés, exactement comme avant.
+	AdminPollsTab = false,
+	-- L-856 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AdminPollsTabDev = true,
+	-- L-856 (Clément, onglet TITLES de l'admin v7 ; ajout du 14/12) : titres de la semaine FASTEST, RICHEST, BEST THIEF (AWARD au
+	-- n° 1, jusqu'au lundi 00:00 UTC ; DataStore AdminWeeklyTitles_v1 à l'UserId) et GIVE TITLE pour toujours (champ TitlesGranted
+	-- du profil) ; AdminTitlesService, PlayerTitleService, Config/Titles. Sauvegardes : éteint en PROD jusqu'au test humain (C2) ;
+	-- false = aucun titre de la semaine, GIVE TITLE pour la session seulement, TitlesGranted jamais lu ni écrit, comme avant.
+	AdminTitlesTab = false,
+	-- L-856 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AdminTitlesTabDev = true,
 }
 
 export type Features = typeof(Features)
