@@ -8,7 +8,8 @@
 --
 -- Lecture des messages : commande de chat « /feedback [n] » (admin seulement, AdminService.IsAdmin) ou Open Cloud
 -- DataStore : DataStore « Feedback_v1 » (portée global), clé « AAAA-MM-JJ » (jour UTC), valeur
--- { Entries = { { t, uid, v, zone, job, text } … }, Lost = n, Trimmed = n }.
+-- { Entries = { { t, uid, v, zone, job, text } … }, Lost = n, Trimmed = n }. Audit du 15/12 (Features.RtbfKeysFix / …Dev,
+-- droit à l'effacement) : entrées écrites sans uid (clé partagée par tous les joueurs).
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 

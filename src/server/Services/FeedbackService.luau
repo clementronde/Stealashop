@@ -17,7 +17,8 @@
 -- file est en mémoire (au plus MaxQueue ; au-delà, les plus anciens sont perdus et comptés), vidée toutes les FlushSeconds s
 -- et à la fermeture du serveur : une UpdateAsync par jour présent dans la file, clé bornée à MaxPerKey (comme le journal
 -- d'admin AdminLog_v1 d'AdminService). Écriture ratée : les messages restent dans la file pour le prochain tour. En Studio :
--- aucune écriture (une ligne dans la sortie), pour ne jamais toucher les vraies DataStores.
+-- aucune écriture (une ligne dans la sortie), pour ne jamais toucher les vraies DataStores. Audit du 15/12
+-- (Features.RtbfKeysFix / …Dev, droit à l'effacement) : l'entrée écrite dans la clé du jour n'a plus de uid (la file le garde).
 --
 -- Lire les messages : commande de chat « /feedback [n] » (TextChatCommand, admin seulement, AdminService.IsAdmin) : les n
 -- derniers (10 par défaut, 30 au plus) sont écrits dans la sortie du serveur (F9 > Server Log) avec la date, le UserId, la
@@ -171,6 +172,8 @@ function FeedbackService.FlushLog()
 		flushing = false
 		return
 	end
+	-- Audit du 15/12 (Features.RtbfKeysFix, droit à l'effacement) : la clé du jour est partagée, l'entrée y est écrite sans uid.
+	local anonymous = LiveFeatures.On("RtbfKeysFix")
 	local days: { [string]: { Entry } } = {}
 	local order: { string } = {}
 	for _, entry in batch do
@@ -190,7 +193,13 @@ function FeedbackService.FlushLog()
 				local value = if type(old) == "table" then old else {}
 				local list = if type(value.Entries) == "table" then value.Entries else {}
 				for _, entry in entries do
-					table.insert(list, entry)
+					if anonymous then
+						local line: any = table.clone(entry)
+						line.uid = nil
+						table.insert(list, line)
+					else
+						table.insert(list, entry)
+					end
 				end
 				local trimmed = 0
 				while #list > Feedback.MaxPerKey do

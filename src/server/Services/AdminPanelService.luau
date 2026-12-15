@@ -14,7 +14,9 @@
 --   Log (Features.AdminLogTab / …Dev)  historique des actions admin : lignes récentes de ce serveur (AdminService.Recent) et, en
 --                                      PROD réelle seulement, les PanelV6.LogDays dernières clés de jour du journal durable
 --                                      AdminLog_v1 (GetAsync, lecture seule, copie gardée LogCacheSeconds s) ; sans doublon, de
---                                      la plus récente à la plus ancienne, PanelV6.LogMax au plus. Arguments ignorés.
+--                                      la plus récente à la plus ancienne, PanelV6.LogMax au plus. Arguments ignorés. Audit du
+--                                      15/12 (Features.RtbfKeysFix / …Dev) : plus les clés « User_<UserId> » des admins de
+--                                      Config/Admin.UserIds (lignes de ces mêmes jours).
 --   Mail (Features.AdminMailTab / …Dev) a = jour UTC « AAAA-MM-JJ » (vide : aujourd'hui) parmi les PanelV6.MailDays derniers,
 --                                      sinon refusé : messages de ce jour de la DataStore Config/Feedback.Store (Feedback_v1,
 --                                      GetAsync, lecture seule, copie MailCacheSeconds s ; jamais en Studio), texte déjà filtré
@@ -174,9 +176,23 @@ local function handleLog(_admin: Player): (any, string?)
 		add(entry)
 	end
 	local now = os.time()
+	local days: { [string]: boolean } = {}
 	for back = 0, SETTINGS.LogDays - 1 do
-		for _, entry in readDay(os.date("!%Y-%m-%d", now - back * 86400) :: string) do
+		local day = os.date("!%Y-%m-%d", now - back * 86400) :: string
+		days[day] = true
+		for _, entry in readDay(day) do
 			add(entry)
+		end
+	end
+	-- Audit du 15/12 (Features.RtbfKeysFix / …Dev) : les lignes des admins sont aussi dans leur clé LogUserKey .. UserId ; seules
+	-- celles des LogDays mêmes jours sont gardées.
+	if switchOn("RtbfKeysFix") then
+		for _, userId in Admin.UserIds do
+			for _, entry in readDay(Admin.ProdSafety.LogUserKey .. tostring(userId)) do
+				if type(entry) == "table" and type(entry.t) == "number" and days[os.date("!%Y-%m-%d", entry.t) :: string] then
+					add(entry)
+				end
+			end
 		end
 	end
 	table.sort(list, function(a: any, b: any): boolean

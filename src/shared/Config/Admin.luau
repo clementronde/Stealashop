@@ -201,6 +201,9 @@ local Admin = {
 		-- { Entries = { … }, Lost = n, Trimmed = n }. File en mémoire vidée toutes les LogFlushSeconds s et à la fermeture
 		-- du serveur (BindToClose) : une UpdateAsync par jour présent dans la file.
 		LogStore = "AdminLog_v1",
+		-- Audit du 15/12 (Features.RtbfKeysFix / …Dev) : clé d'un admin dans LogStore, LogUserKey .. UserId (« User_296770611 »),
+		-- ses seules lignes, au plus LogMaxPerKey ; modèle d'effacement RTBF à déclarer : clé standard « User_{UserId} », portée global.
+		LogUserKey = "User_",
 		LogFlushSeconds = 30,
 		-- Lignes gardées en mémoire au plus entre deux écritures (au-delà : les plus anciennes perdues, comptées dans Lost).
 		LogMaxQueue = 200,

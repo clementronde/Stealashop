@@ -220,7 +220,8 @@ end
 --   - chaque commande (acceptée, refusée, tentée par un non-admin) va dans le journal : file en mémoire bornée
 --     (LogMaxQueue), vidée toutes les LogFlushSeconds s et à la fermeture du serveur ; en PROD réelle, une UpdateAsync
 --     par jour dans la DataStore LogStore (clé = jour UTC), bornée à LogMaxPerKey lignes ; tout échec = une ligne dans
---     la sortie, les lignes reviennent dans la file (bornée), le jeu continue.
+--     la sortie, les lignes reviennent dans la file (bornée), le jeu continue. Audit du 15/12 (Features.RtbfKeysFix / …Dev) :
+--     la ligne d'un admin va dans sa clé LogUserKey .. UserId (UserIds posés), sans la cible ; un non-admin, anonyme, au jour.
 -- Interrupteur coupé : rien de tout cela (aucun attribut, aucun refus de plus, aucune file, aucune écriture).
 local SAFETY = Admin.ProdSafety
 local PROD_ALLOWED: { [string]: boolean } = {}
@@ -492,6 +493,43 @@ local function store(): any
 	return nil
 end
 
+-- Texte où chaque `name` exact est remplacé par « a player ».
+local function withoutName(text: string, name: string): string
+	local parts: { string } = {}
+	local from = 1
+	while true do
+		local first, last = string.find(text, name, from, true)
+		if first == nil or last == nil then
+			break
+		end
+		table.insert(parts, string.sub(text, from, first - 1))
+		table.insert(parts, "a player")
+		from = last + 1
+	end
+	table.insert(parts, string.sub(text, from))
+	return table.concat(parts)
+end
+
+-- Audit du 15/12 (RtbfKeysFix, droit à l'effacement) : (clé, ligne écrite) d'une ligne du journal. Ligne d'un admin : sa clé
+-- LogUserKey .. UserId (nil = la clé du jour pour l'appelant), sans la cible quand ce n'est pas lui (target, tuid retirés, son nom
+-- remplacé dans msg et args). Tentative de non-admin : clé du jour, anonyme (commande, réussite, message fixe, heure, serveur).
+local function rtbfLine(entry: LogEntry): (string?, any)
+	if entry.na == true then
+		return nil, { t = entry.t, cmd = entry.cmd, ok = entry.ok, msg = entry.msg, job = entry.job, env = entry.env, na = true }
+	end
+	local line = table.clone(entry)
+	if entry.tuid ~= nil and entry.tuid ~= entry.uid then
+		local name = entry.target
+		line.target = nil
+		line.tuid = nil
+		if type(name) == "string" and #name >= 3 then
+			line.msg = withoutName(line.msg, name)
+			line.args = withoutName(line.args, name)
+		end
+	end
+	return SAFETY.LogUserKey .. tostring(entry.uid), line
+end
+
 -- Vide la file : en PROD réelle, une UpdateAsync par jour ; sinon (simulation) une ligne dans la sortie. Jamais d'erreur.
 function AdminService.FlushLog()
 	if logFlushing or #logQueue == 0 then
@@ -515,27 +553,44 @@ function AdminService.FlushLog()
 		logFlushing = false
 		return
 	end
+	-- Audit du 15/12 (RtbfKeysFix) : la ligne d'un admin va dans sa clé (rtbfLine), avec son seul UserId posé sur la clé.
+	local rtbf = switchOn("RtbfKeysFix")
 	local days: { [string]: { LogEntry } } = {}
+	local lines: { [string]: { any } } = {}
+	local owners: { [string]: number } = {}
 	local order: { string } = {}
 	for _, entry in batch do
 		local day = os.date("!%Y-%m-%d", entry.t) :: string
+		local line: any = entry
+		if rtbf then
+			local userKey, clean = rtbfLine(entry)
+			line = clean
+			if userKey ~= nil then
+				day = userKey
+				owners[day] = entry.uid
+			end
+		end
 		if days[day] == nil then
 			days[day] = {}
+			lines[day] = {}
 			table.insert(order, day)
 		end
 		table.insert(days[day], entry)
+		table.insert(lines[day], line)
 	end
 	local failed: { LogEntry } = {}
 	local denyFirst = switchOn("AdminDenyLogThrottle")
 	for index, day in order do
 		local entries = days[day]
+		local written = lines[day]
+		local owner = owners[day]
 		local lostHere = if index == 1 then lost else 0
 		local ok, err = pcall(function()
-			dataStore:UpdateAsync(day, function(old: any): any
+			dataStore:UpdateAsync(day, function(old: any): ...any
 				local value = if type(old) == "table" then old else {}
 				local list = if type(value.Entries) == "table" then value.Entries else {}
-				for _, entry in entries do
-					table.insert(list, entry)
+				for _, line in written do
+					table.insert(list, line)
 				end
 				local trimmed = 0
 				while #list > SAFETY.LogMaxPerKey do
@@ -545,6 +600,9 @@ function AdminService.FlushLog()
 				value.Entries = list
 				value.Lost = (if type(value.Lost) == "number" then value.Lost else 0) + lostHere
 				value.Trimmed = (if type(value.Trimmed) == "number" then value.Trimmed else 0) + trimmed
+				if owner ~= nil then
+					return value, { owner }
+				end
 				return value
 			end)
 		end)
