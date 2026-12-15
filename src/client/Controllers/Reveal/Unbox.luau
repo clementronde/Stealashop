@@ -1244,12 +1244,30 @@ local function showRarity(state: State, rarity: string)
 	end
 end
 
+-- L-912 (Cantin 15/12 : gain « artificiellement, juste visuel ») : luck montrée pour la vraie luck `value` par la scène
+-- de crochetage à l'échelle d'une zone : la luck de la base dans la zone + le gain en unités de la zone, en montants ronds
+-- (Shared/Lockpick.OpenShown : zone 4, ×1M → 2.5M → 4M…), jamais au-dessus de la luck montrée de la vraie luck. La
+-- cinématique qui suit (ctx.Resume) et une scène sans échelle : UnboxPlan.pickLuckShown (la vraie luck), comme avant.
+local function pickShown(state: State, value: number): number
+	local pick, scale = state.ctx.Pick, state.ctx.Scale
+	if pick ~= nil and scale ~= nil then
+		local module = Shared:FindFirstChild("Lockpick")
+		local okRule, rule = if module then pcall(require, module :: any) else false, nil
+		local shown = if okRule and type(rule) == "table" then (rule :: any).OpenShown(pick.Luck, value, scale.Zone) else nil
+		if type(shown) == "number" then
+			return shown
+		end
+	end
+	return UnboxPlan.pickLuckShown(value, scale)
+end
+
 -- L-567 : la chance montrée pour la chance réelle `value` de la montée (le calcul de showOdds, sans rien écrire).
 local function luckShownOf(state: State, value: number): number
 	-- L-604 (Features.LockpickOnOpen) : scène de crochetage (ctx.Pick) ou cinématique qui la suit (ctx.Resume) : le
-	-- compteur montre la vraie luck de l'ouverture (UnboxPlan.pickLuckShown : telle quelle, ou à l'échelle de la zone).
+	-- compteur montre la vraie luck de l'ouverture (UnboxPlan.pickLuckShown : telle quelle, ou à l'échelle de la zone ;
+	-- L-912 : pendant la série, pickShown).
 	if state.ctx.Pick ~= nil or state.ctx.Resume ~= nil then
-		return UnboxPlan.pickLuckShown(value, state.ctx.Scale)
+		return pickShown(state, value)
 	end
 	local plan = state.ctx.Plan
 	local luck = plan.Luck or 1
@@ -1281,7 +1299,7 @@ local function showOdds(state: State, value: number, display: number?)
 				shown = UnboxPlan.scaledLuck(plan, value, state.ctx.Scale)
 			end
 			if display == nil and (state.ctx.Pick ~= nil or state.ctx.Resume ~= nil) then
-				shown = UnboxPlan.pickLuckShown(value, state.ctx.Scale) -- L-604 : la vraie luck, base + crochetage
+				shown = pickShown(state, value) -- L-604 : la vraie luck, base + crochetage (L-912 : gain rond pendant la série)
 			end
 			text.Text = UnboxPlan.luckText(shown)
 			if state.tierStyle then
@@ -1351,7 +1369,7 @@ end
 -- n'a rien à faire ici : ses bornes sont posées sur l'arrivée (rien à monter, ni pendant la charge v5).
 local function pickRoll(state: State, value: number)
 	local target = math.max(value, state.odds)
-	local shown = UnboxPlan.pickLuckShown(target, state.ctx.Scale)
+	local shown = pickShown(state, target) -- L-912
 	state.climbOn = false
 	state.climbP = 0
 	state.climbFrom, state.climbTo, state.climbShown, state.climbEnd = shown, shown, shown, target
@@ -1387,7 +1405,7 @@ local function pickRise(state: State, dt: number)
 		return
 	end
 	pick.Rise = elapsed
-	local final = math.max(UnboxPlan.pickLuckShown(state.odds, state.ctx.Scale), 1)
+	local final = math.max(pickShown(state, state.odds), 1) -- L-912
 	showOdds(state, state.odds, final ^ (1 - (1 - f) * (1 - f)))
 end
 

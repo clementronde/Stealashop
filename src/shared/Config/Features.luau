@@ -2026,8 +2026,9 @@ local Features = {
 	-- lancement : Lockpick non) ; false = l'ouverture d'aujourd'hui, exactement, et aucun remote RevealPick envoyé.
 	LockpickOnOpen = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev). L-912 (Cantin 15/12) :
-	-- rallumé dans le DEV pour ses essais (sens qui s'inverse, zone qui rétrécit, un tour sans appui = échec, gain à
-	-- l'échelle de la zone, ouverture qui attend la fin de la série) ; la PROD reste éteinte (LockpickOnOpen = false).
+	-- rallumé dans le DEV pour ses essais (sens qui s'inverse, zone qui rétrécit, un tour sans appui = échec, gain AFFICHÉ
+	-- à l'échelle de la zone, la vraie luck restant +1,5 par réussite ; ouverture qui attend la fin de la série) ; la PROD
+	-- reste éteinte (LockpickOnOpen = false).
 	LockpickOnOpenDev = true,
 	-- L-745 / L-749 (Clément, 10/12 : crochetage habillé, « l'écran doit trembler quand il rate ») : habillage de la roue
 	-- (UI_Lockpick) et du pop de la chance (BB_UnboxLuckGain) de Clément (Controllers/UI/LockpickSkin, Config/Lockpick.Skin) :

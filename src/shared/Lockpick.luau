@@ -29,22 +29,24 @@
 --   Lockpick.OpenSettings(config?) -> settings       réglages de la série, à passer à New, Press et Expired
 --   Lockpick.OpenSteps(config?) -> number            tests de la série : les réussites qui atteignent LuckMax (1 à 10)
 --   Lockpick.OpenBonus(hits, config?) -> number      LuckStep × réussites, au plus LuckMax ; 0 sans réussite
---   Lockpick.OpenLuck(luck, hits, config?, zone?) -> number  luck de l'ouverture avec le crochetage : "Add" luck +
---                                                    bonus ; "Multiply" luck × bonus dès la 1re réussite (jamais sous
---                                                    luck). L-912 : avec `zone` (échelle d'affichage de la zone allumée,
---                                                    OpenUnit), "Add" se compte sur la luck MONTRÉE (voir OpenUnit)
---   Lockpick.OpenUnit(zone, config?) -> number?      L-912 : unité du bonus sur la luck montrée de la zone `zone`
---                                                    (config.ZoneUnits[zone]) ; nil : pas d'échelle (bonus sur la vraie luck)
+--   Lockpick.OpenLuck(luck, hits, config?) -> number luck de l'ouverture avec le crochetage : "Add" luck + bonus ;
+--                                                    "Multiply" luck × bonus dès la 1re réussite (jamais sous luck)
+--   Lockpick.OpenUnit(zone, config?) -> number?      L-912 : unité du gain MONTRÉ dans la zone `zone` (config.ZoneUnits
+--                                                    [zone], échelle d'affichage allumée, mode "Add") ; nil : pas d'échelle
+--   Lockpick.OpenShown(base, luck, zone, config?) -> number?  L-912 : luck montrée pendant la série pour la vraie luck
+--                                                    `luck` (base + bonus) : luck montrée de la base + bonus × unité ;
+--                                                    nil sans échelle (le compteur montre alors la vraie luck)
 --   Lockpick.OpenText(hits, config?, zone?) -> string  texte du bonus gagné (« +1.5 LUCK », « +6 LUCK MAX! » ; zone 4 :
 --                                                    « +1.5M LUCK » ; « » sans réussite)
 --   Lockpick.Short(value) -> string                  L-912 : « 1.5 », « 150 », « 15K », « 1.5M », « 60B »
 --   Lockpick.OpenMaxSeconds(config?) -> number       durée la plus longue d'une série (chaque test mené à sa limite)
 -- `config` : une table de la forme de Config/Lockpick.OnOpen (bancs) ; absente : Config/Lockpick.OnOpen.
 --
--- L-912 (Cantin 15/12) : luck gagnée à l'échelle de la luck MONTRÉE de la zone (Shared/ZoneLuckScale.luck : le « ×N LUCK »
--- du colis). Gain montré = bonus × ZoneUnits[zone] (zone 4 : +1,5M … +6M). Vraie luck après n réussites = la plus grande
--- luck L (au centième près, jamais sous la luck de base) telle que luck montrée(L) ≤ luck montrée(base) + gain : le compteur
--- (UnboxPlan.pickLuckShown, la même ZoneLuckScale.luck) ne montre jamais plus que la vraie luck du tirage.
+-- L-912 (Cantin 15/12 : « artificiellement, juste visuel ») : la VRAIE luck gagnée reste LuckStep par réussite, au plus
+-- LuckMax (×1 → ×7), quelle que soit la zone ; l'échelle de la zone ne change jamais le tirage. Seul l'AFFICHAGE du gain est
+-- à l'échelle de la zone : bonus × ZoneUnits[zone] (zone 4 : +1,5M … +6M ; OpenText, OpenShown). Le compteur de la série
+-- montre donc luck montrée de la base + gain rond, toujours sous ou égal à la luck montrée de la vraie luck (la luck montrée
+-- monte au moins d'une unité par point de vraie luck) : jamais plus belle que le tirage.
 
 local Config = require(script.Parent.Config.Lockpick)
 
@@ -243,12 +245,7 @@ function Lockpick.OpenUnit(zone: number?, config: any?): number?
 	return if unit > 0 then unit else nil
 end
 
--- L-912 : luck montrée de la zone pour la vraie luck `value` (celle du compteur, UnboxPlan.pickLuckShown).
-local function shownOf(zone: number, value: number): number
-	return ZoneScale.luck(zone, math.max(value, 1), 1)
-end
-
-function Lockpick.OpenLuck(luck: number, hits: number, config: any?, zone: number?): number
+function Lockpick.OpenLuck(luck: number, hits: number, config: any?): number
 	local c: any = config or Config.OnOpen
 	local bonus = Lockpick.OpenBonus(hits, c)
 	if bonus <= 0 then
@@ -257,29 +254,18 @@ function Lockpick.OpenLuck(luck: number, hits: number, config: any?, zone: numbe
 	if c.CombineMode == "Multiply" then
 		return luck * math.max(bonus, 1)
 	end
-	local unit = Lockpick.OpenUnit(zone, c)
-	if unit == nil or zone == nil or luck ~= luck or luck >= math.huge then
-		return luck + bonus
+	return luck + bonus
+end
+
+-- L-912 : la vraie luck `luck` vaut base + bonus ("Add") ; la série montre la luck de la base dans la zone, plus le bonus
+-- en unités de la zone (une valeur entre deux, pendant que le compteur défile, se montre entre les deux).
+function Lockpick.OpenShown(base: number, luck: number, zone: number?, config: any?): number?
+	local unit = Lockpick.OpenUnit(zone, config)
+	if unit == nil or zone == nil then
+		return nil
 	end
-	-- L-912 : la plus grande vraie luck dont la luck montrée ne dépasse pas la luck montrée de la base + le gain (croissante :
-	-- doublement puis dichotomie), arrondie au centième EN DESSOUS (le plan l'écrit au centième), jamais sous la base.
-	local target = shownOf(zone, luck) + bonus * unit
-	local low, high = luck, math.max(luck, 1) * 2
-	for _ = 1, 200 do
-		if shownOf(zone, high) > target then
-			break
-		end
-		low, high = high, high * 2
-	end
-	for _ = 1, 100 do
-		local middle = (low + high) / 2
-		if shownOf(zone, middle) <= target then
-			low = middle
-		else
-			high = middle
-		end
-	end
-	return math.max(math.floor(low * 100 + 1e-7) / 100, luck)
+	local from = math.max(finite(base, 1), 1)
+	return ZoneScale.luck(zone, from, 1) + math.max(finite(luck, from) - from, 0) * unit
 end
 
 -- « 1.5 », « 3 », « 4.5 », « 6 » : deux décimales au plus, sans zéro inutile.

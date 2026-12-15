@@ -4060,22 +4060,19 @@ StoreHeistService.Pick.Wait = function(session: Reveal): any
 			warnOnce("pick.plan", `plan de la scène de crochetage impossible ({text}) : la roue seule`)
 		end
 	end
-	-- Échelle d'affichage de la zone, comme RevealStarted (L-441, L-538) : celle du colis, sinon celle du rayon. L-912 :
-	-- aussi celle du gain du crochetage (Shared/Lockpick.OpenLuck et OpenText : bonus compté sur la luck montrée de la zone),
-	-- avec ou sans plan, pour que la vraie luck et la luck montrée restent les mêmes.
+	-- Échelle d'affichage de la zone, comme RevealStarted (L-441, L-538) : celle du colis, sinon celle du rayon.
 	local pickZone: number? = nil
 	local scaleModule: any = Shared:FindFirstChild("ZoneLuckScale")
-	if scaleModule then
+	if plan ~= "" and scaleModule then
 		local ok, zone = pcall(function(): any
 			local ZoneLuckScale = require(scaleModule) :: any
 			return if ZoneLuckScale.on() then ZoneLuckScale.zone(box.Zone or store.Zone) else nil
 		end)
 		pickZone = if ok and type(zone) == "number" then zone else nil
 	end
-	pick.Zone = pickZone -- L-912 : relue par Resolve (luck finale)
 	local rule: any = StoreHeistService.Pick.Rule
 	local function announce(hits: number)
-		local ok, luck = pcall(rule.OpenLuck, pick.Base, hits, nil, pickZone)
+		local ok, luck = pcall(rule.OpenLuck, pick.Base, hits)
 		fireReveal("RevealPick", player, store.Id, slot.Name, session.Id, plan, if ok and type(luck) == "number" then luck else pick.Base, hits, pickZone)
 	end
 	announce(0)
@@ -4102,7 +4099,9 @@ StoreHeistService.Pick.Wait = function(session: Reveal): any
 				resume(`série finie, {reason}`)
 			end
 		end,
-		Zone = pickZone, -- L-912 : textes de la roue à l'échelle de la zone
+		-- L-912 : textes de la roue à l'échelle de la zone (« +1.5M LUCK »), juste visuels ; la vraie luck reste base + 1,5
+		-- par réussite (OpenLuck, plus haut et dans Resolve).
+		Zone = pickZone,
 	})
 	log(`{player.Name} ouvre la caisse {box.Rarity} {slot.Name} de {store.Id} : attente {session.Id}, série de crochetage, chance de base ×{pick.Base}{if plan ~= "" then `, plan {plan}` else ""}`)
 	if not ok or started ~= true then
@@ -4138,7 +4137,7 @@ StoreHeistService.Pick.Resolve = function(session: Reveal, why: string): Reveal
 		local ok, stopped = pcall(StoreHeistService.Pick.Module.Stop, player)
 		hits = if ok and type(stopped) == "number" then stopped else 0
 	end
-	local okLuck, luck = pcall(StoreHeistService.Pick.Rule.OpenLuck, pick.Base, hits, nil, pick.Zone) -- L-912 : zone du gain
+	local okLuck, luck = pcall(StoreHeistService.Pick.Rule.OpenLuck, pick.Base, hits)
 	pick.Hits = hits
 	pick.Luck = if okLuck and type(luck) == "number" and luck >= pick.Base and luck < math.huge then luck else pick.Base
 	log(`attente {session.Id} de {player.Name} finie ({why}) : {hits} test(s) réussi(s), chance ×{pick.Base} → ×{pick.Luck}`)
