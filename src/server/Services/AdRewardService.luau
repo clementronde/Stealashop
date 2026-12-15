@@ -21,8 +21,11 @@
 --   4. Grant : ×Multiplier sur les gains du tapis pendant Seconds s exactes (os.clock), en mémoire seulement ; un reçu pendant
 --      un boost ajoute Seconds à sa fin. Attribut Attribute du Player = heure serveur de fin (Timer de la carte), retiré à la
 --      fin. Le ×2 passe par l'accroche TrainingService.GetGainMultiplier (comme le produit ×2 Speed, L-886) : il ne vaut que
---      sur le tapis (hors tapis, rien ne se gagne : la récompense est refusée hors tapis en fait comme en demande), bulles
---      du tapis comprises (TrainingService.GainPerSecond).
+--      sur le tapis, bulles du tapis comprises (TrainingService.GainPerSecond).
+--      Cantin (15/12) : « il y a un compteur de 30 secondes, ça lui fait x2 sur le tapis. S'il rentre ou il sort, il y a
+--      encore 30 secondes, le compteur il continue » : le reçu donne toujours le boost, même si le joueur a quitté le tapis
+--      pendant la pub ; le compteur part de la remise et continue sur le tapis comme en dehors ; seule la DEMANDE de pub
+--      (et la carte, côté client) exige d'être sur son tapis.
 -- Coupé (ou Id à 0) : ni accroche, ni remote écouté, ni produit vendu (MonetizationService ne l'enregistre pas) : comme avant.
 -- La pub n'est jamais obligatoire : rien dans le jeu ne l'attend.
 --

@@ -223,6 +223,36 @@ if LIVE then
 	advance(5)
 end
 
+---------------------------------------------------------------- 3b. tapis quitté pendant la pub (Cantin, 15/12)
+-- « il y a un compteur de 30 secondes, ça lui fait x2 sur le tapis. S'il rentre ou il sort, il y a encore 30 secondes, le
+-- compteur il continue ». Régressions attrapées : récompense refusée parce que le joueur a quitté le tapis pendant la pub ;
+-- compteur mis en pause hors du tapis, ou reparti de zéro au retour sur le tapis.
+section("3b tapis quitté pendant la pub")
+if LIVE then
+	local shows0 = #ADS.shows
+	fireAs(ann, "TreadmillAdRequest")
+	advance(0.5)
+	check(#ADS.shows == shows0 + 1, "pub montrée (sur le tapis)")
+	TRAINING[ann] = false -- descendu pendant la pub
+	advance(2)
+	check(lastResult(ann) == "ShowCompleted", `pub vue jusqu'au bout ({tostring(lastResult(ann))})`)
+	local at = now()
+	local d = decision(adReceipt(ann, AD_ID, "AD-OFF"))
+	check(d == "PurchaseGranted" and ARS.Factor(ann) == 2, `hors du tapis à la remise : récompense donnée quand même ({d})`)
+	local endsAt = ann:GetAttribute("AdSpeedX2EndsAt")
+	advance(10 - (now() - at))
+	check(ARS.Factor(ann) == 2, "10 s hors du tapis : le compteur continue")
+	TRAINING[ann] = true -- remonte sur le tapis
+	advance(0.5)
+	check(ARS.Factor(ann) == 2 and ann:GetAttribute("AdSpeedX2EndsAt") == endsAt, "remonté sur le tapis : même fin, compteur pas reparti de zéro")
+	check(near(gainRatio(ann), baseRatio * 2, 1e-9), "sur le tapis : gains ×2")
+	advance(30 - (now() - at) - 0.3)
+	check(ARS.Factor(ann) == 2, "29,7 s après la remise : encore ×2")
+	advance(0.6)
+	check(ARS.Factor(ann) == 1 and ann:GetAttribute("AdSpeedX2EndsAt") == nil, "30,3 s après la remise : fini (30 s en tout, dedans et dehors)")
+	advance(5)
+end
+
 ---------------------------------------------------------------- 4. pub de chargement (Presence)
 -- Régressions attrapées : profil (donc parcelle, revenus, tapis, tuto, minuteurs) ouvert pendant la pub de chargement ;
 -- attente sans fin ; session ouverte pour un joueur parti ; temps de jeu compté pendant la pub ; coupé, une attente.
