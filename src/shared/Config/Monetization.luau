@@ -244,6 +244,14 @@ export type BubbleOffer = {
 	Price: number, -- Robux, montré sur la bulle (prix du code = prix de Roblox, Cantin 11/12)
 }
 
+-- L-467 partie 1 (Cantin 15/12 tard : « 5 produits +1 LEVEL, 19 à 299 R$ » ; Features.TreadmillLevelRobux) : un palier du
+-- « +1 LEVEL » du tapis, un produit développeur par palier (un produit a un prix fixe, comme Open Now).
+export type LevelSkipTier = {
+	Id: number, -- produit développeur (PROD ici, DEV : clé LevelSkip<n> de Config/ProductIds) ; 0 = pas créé : bouton caché
+	Price: number, -- Robux (prix du code = prix de Roblox)
+	UpTo: number, -- dernier achat du tapis couvert (n-ième achat = passage du niveau enregistré n − 1 à n, Upgrades.Costs[n])
+}
+
 -- a485 (L-351) : interrupteurs de ce jeu, posés avant le gel comme Crate.Live (X partout, ou XDev dans le jeu DEV).
 local function switchOn(name: string): boolean
 	local raw = Features :: any
@@ -692,6 +700,27 @@ local Monetization = {
 		Offers = BubbleOffers,
 		ByKey = BubbleOfferByKey,
 	},
+	-- L-467 partie 1 (Cantin 15/12 tard ; Features.TreadmillLevelRobux / TreadmillLevelRobuxDev, lus à chaque appel :
+	-- LevelSkipOn plus bas) : bouton « +1 LEVEL » (RobuxButton du panneau du tapis, UpgradeController) ; le serveur choisit le
+	-- palier selon le niveau du tapis (LevelSkipTierFor), ouvre la fenêtre d'achat (remote PromptLevelSkip) et le reçu monte le
+	-- tapis d'un niveau par ShopService.GrantTreadmillLevel, comme l'achat en $ (MonetizationService.LevelSkip). Prix : Cantin ;
+	-- Ids à 0 tant que les produits ne sont pas créés (au nom du groupe) : bouton caché, rien vendu.
+	-- Découpe des achats (V0 du chef code, 15/12, à trancher par Cantin) : sur les prix en $ de la table active
+	-- (Config/Economy, table 2 « poids » : 150 $ au 1er achat, 2,5 Q$ au 24e), un palier commence à chaque grand saut de prix
+	-- (achats 12 et 16 : ×1 000 et ×100) et les deux bouts sont coupés à l'ordre de grandeur : 1 à 6 (150 $ à 480 K),
+	-- 7 à 11 (970 K à 9,4 M), 12 à 15 (9,4 B à 85 B), 16 à 19 (8,5 T à 300 T), 20 à 24 (460 T à 2,5 Q). Au-delà de UpTo du
+	-- dernier : le dernier palier.
+	LevelSkip = {
+		Key = "LevelSkip",
+		Upgrade = "Treadmill", -- Id de Config/Upgrades : le tapis seulement
+		Tiers = {
+			{ Id = 0, Price = 19, UpTo = 6 },
+			{ Id = 0, Price = 39, UpTo = 11 },
+			{ Id = 0, Price = 79, UpTo = 15 },
+			{ Id = 0, Price = 149, UpTo = 19 },
+			{ Id = 0, Price = 299, UpTo = 24 },
+		} :: { LevelSkipTier },
+	},
 
 	-- Vague 63 (L-200, L-204) : caisse exclusive de UI_RobuxShop_v2 (section Crate). Montrée seulement avec
 	-- Features.RobuxCrate, des chances pour chaque case (Odds) et là où Roblox permet les objets payants au
@@ -927,6 +956,9 @@ end
 for _, offer in BubbleOffers do -- 12/12 : clé Bubble<N> de Config/ProductIds
 	offer.Id = ProductIds.Pick(offer.Key, offer.Id)
 end
+for index, tier in Monetization.LevelSkip.Tiers do -- L-467 : clé LevelSkip<n> de Config/ProductIds
+	tier.Id = ProductIds.Pick(`{Monetization.LevelSkip.Key}{index}`, tier.Id)
+end
 -- Cantin (07/12 : « laisse le ×3 Luck en attente de décision explicite » ; Features.Luck3OnHold) :
 -- la dose ×3 Luck reste montrée (Ready = LUCK_V2) mais pas vendue : son Id est lu 0 dans ce jeu, comme
 -- une offre pas encore créée (« Soon » en permanence, aucune fenêtre d'achat, aucun reçu accepté : MonetizationService
@@ -1014,6 +1046,44 @@ function Monetization.LockedSkipTier(remaining: number): OpenNowTier?
 	end
 	local tier = Monetization.OpenNowTier(remaining)
 	return if tier and tier.Id ~= 0 then tier else nil
+end
+
+-- L-467 partie 1 : « +1 LEVEL » du tapis allumé ? Features.TreadmillLevelRobux (partout) ou TreadmillLevelRobuxDev (jeu DEV,
+-- TEST, LAB), lus à chaque appel (surcharges sans republier, Shared/LiveFeatures).
+function Monetization.LevelSkipOn(): boolean
+	local features = Features :: any
+	return features.TreadmillLevelRobux == true or (features.TreadmillLevelRobuxDev == true and ProductIds.IsDev == true)
+end
+
+-- L-467 partie 1 : numéro et palier du « +1 LEVEL » pour un tapis au niveau ENREGISTRÉ `level` (0 au départ ; l'achat est le
+-- (level + 1)-ième) ; nil si `level` est illisible. Ne regarde ni le niveau max, ni l'Id, ni l'interrupteur.
+function Monetization.LevelSkipTierFor(level: number): (number?, LevelSkipTier?)
+	if type(level) ~= "number" or level ~= level or level < 0 or level == math.huge then
+		return nil, nil
+	end
+	local tiers = Monetization.LevelSkip.Tiers
+	local step = math.floor(level) + 1
+	for index, tier in tiers do
+		if step <= tier.UpTo then
+			return index, tier
+		end
+	end
+	return #tiers, tiers[#tiers]
+end
+
+-- L-467 partie 1 : le palier proposé pour ce niveau enregistré, ou nil (rien de proposé) : interrupteur allumé, achats
+-- permis (PurchasesBlocked : jeu TEST, DEV publié coupé, client sans l'état du serveur) et produit du palier créé (Id ≠ 0).
+-- Même règle côté client (bouton) et serveur (fenêtre d'achat, MonetizationService), qui seul décide. Niveau max et tuto :
+-- vus par l'appelant.
+function Monetization.LevelSkipOffer(level: number): (number?, LevelSkipTier?)
+	if not Monetization.LevelSkipOn() or (Monetization.PurchasesBlocked()) then
+		return nil, nil
+	end
+	local index, tier = Monetization.LevelSkipTierFor(level)
+	if tier == nil or tier.Id == 0 then
+		return nil, nil
+	end
+	return index, tier
 end
 
 -- a485 (L-351 question 2) : multiplicateur des gains du tapis venu des gamepasses ×2 Training (×4 Training) et ×2 Speed,

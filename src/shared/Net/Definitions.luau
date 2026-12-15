@@ -757,6 +757,17 @@ local List: { RemoteDef } = {
 		RatePerSecond = 1, -- V0 proposé, absent du doc (comme PromptExtraStands)
 	},
 	{
+		-- L-467 partie 1 (15/12, Features.TreadmillLevelRobux), absent du tableau 9.4 : clic sur le bouton « +1 LEVEL » du
+		-- panneau du tapis (UpgradeController). Aucun argument : le client ne dit que l'intention. MonetizationService choisit
+		-- le palier selon le niveau du tapis du profil (Config/Monetization.LevelSkip) et ouvre la fenêtre d'achat, seulement
+		-- interrupteur allumé, hors tuto, sous le niveau max, achats permis et produit créé ; sinon rien.
+		Name = "PromptLevelSkip",
+		Direction = "ClientToServer",
+		Reliable = true,
+		Args = {},
+		RatePerSecond = 1, -- V0 (comme PromptExtraStands)
+	},
+	{
 		-- Vague 46 (Cantin, 2026-11-14, agent a154), absent du tableau 9.4 : l'objet sorti d'un colis que portait le
 		-- joueur vient d'être mis à l'abri en zone safe (UnboxService, rangé sous antivol). UiFeelController joue
 		-- l'arrivée en zone safe (UI_Escape) avec l'icône et le nom de l'objet. Rien de sensible : l'objet est déjà

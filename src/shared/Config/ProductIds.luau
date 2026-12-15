@@ -180,6 +180,13 @@ local Dev: { [string]: number } = {
 	-- L-911 (Features.TreadmillAd) : récompense de la pub du tapis (×2 gains du tapis 30 s, reçu AdReward) ; pas encore créé :
 	-- 0 = carte jamais montrée, rien demandé à AdService. PROD dans Config/Monetization.TreadmillAd.
 	AdSpeedX2 = 3746331830, -- 15/12 : créé par Open Cloud (DEV), 19 R$, en vente (doc AdService : produit vendu normalement)
+	-- L-467 partie 1 (Features.TreadmillLevelRobux) : « +1 LEVEL » du tapis, 5 paliers (Config/Monetization.LevelSkip) : 19, 39,
+	-- 79, 149, 299 R$. Pas encore créés (au nom du groupe) : 0 = bouton caché, rien vendu ; PROD dans Config/Monetization.
+	LevelSkip1 = 0,
+	LevelSkip2 = 0,
+	LevelSkip3 = 0,
+	LevelSkip4 = 0,
+	LevelSkip5 = 0,
 }
 
 local function currentGameId(): number?

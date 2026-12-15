@@ -56,6 +56,11 @@
 --       Republie les attributs ci-dessus. À appeler par un service qui donne ou équipe un outil,
 --       ou qui change un niveau, sans passer par la boutique (tutoriel, renaissance en Partie 2) :
 --       ToolService n'a pas de signal de changement.
+--   ShopService.GrantTreadmillLevel(player) -> (niveau atteint?, raison?)
+--       L-467 partie 1 : le tapis + 1 niveau payé en Robux (MonetizationService), même suite que l'achat en $, sans
+--       débit ; refusé au niveau max ou sans profil. Sans yield.
+--   ShopService.TreadmillLevel(player) -> (niveau?, peut monter)
+--       L-467 partie 1 : niveau enregistré du tapis et si un niveau de plus existe (nil sans profil). Sans yield.
 --   ShopService.OnPurchase(listener) -> déconnexion
 --       listener(player, kind, id, price, level?) après chaque achat payé et donné : kind = "Tool",
 --       "Upgrade", "Aura" ou "Trail", id = Id du catalogue, price = argent retiré, level = niveau
@@ -392,6 +397,30 @@ local function floorStandsOf(player: Player): number
 	return if type(value) == "number" and value == value then value else 0
 end
 
+-- Le niveau + 1 d'une amélioration et ses suites (présentoirs, attributs, message), après le paiement : achat en $
+-- (buyUpgrade) ou en Robux (L-467, ShopService.GrantTreadmillLevel). Sans yield. Renvoie le niveau atteint.
+local function raiseLevel(player: Player, data: Data, upgrade: UpgradeDef, level: number, stands: number): number
+	local newLevel = level + 1
+	;(data.Upgrades :: any)[upgrade.Id] = newLevel
+	if upgrade.Id == "DisplaySlots" then
+		-- L-089 : le présentoir acheté peut tout de suite recevoir un objet de l'inventaire (attribut UnboxState).
+		guarded("UnboxService.Refresh", UnboxService.Refresh, player)
+	end
+	publish(player)
+
+	-- Présentoirs débloqués = départ + niveau, au plus le maximum (7.5 : 4 à 20 ; a280 : plus les places de l'étage).
+	local message: string
+	if upgrade.Id == "DisplaySlots" then
+		local unlocked, max = ShopFloor.Total(newLevel, stands)
+		message = if ShopFloor.IsFloorStep(level, stands) then MESSAGES.FloorBuilt else string.format(MESSAGES.StandUnlocked, unlocked, max)
+	else
+		-- Tapis (v2) : niveau affiché = niveau enregistré + 1 (le joueur commence au niveau 1).
+		message = string.format(MESSAGES.MachineUpgraded, upgrade.DisplayName, Formulas.TreadmillShownLevel(newLevel))
+	end
+	notify(player, message, "Info")
+	return newLevel
+end
+
 local function buyUpgrade(player: Player, data: Data, upgrade: UpgradeDef)
 	local level = levelOf(data, upgrade.Id)
 	local stands = if upgrade.Id == "DisplaySlots" then floorStandsOf(player) else 0
@@ -416,24 +445,7 @@ local function buyUpgrade(player: Player, data: Data, upgrade: UpgradeDef)
 		notEnoughCash(player, cost)
 		return
 	end
-	local newLevel = level + 1
-	;(data.Upgrades :: any)[upgrade.Id] = newLevel
-	if upgrade.Id == "DisplaySlots" then
-		-- L-089 : le présentoir acheté peut tout de suite recevoir un objet de l'inventaire (attribut UnboxState).
-		guarded("UnboxService.Refresh", UnboxService.Refresh, player)
-	end
-	publish(player)
-
-	-- Présentoirs débloqués = départ + niveau, au plus le maximum (7.5 : 4 à 20 ; a280 : plus les places de l'étage).
-	local message: string
-	if upgrade.Id == "DisplaySlots" then
-		local unlocked, max = ShopFloor.Total(newLevel, stands)
-		message = if ShopFloor.IsFloorStep(level, stands) then MESSAGES.FloorBuilt else string.format(MESSAGES.StandUnlocked, unlocked, max)
-	else
-		-- Tapis (v2) : niveau affiché = niveau enregistré + 1 (le joueur commence au niveau 1).
-		message = string.format(MESSAGES.MachineUpgraded, upgrade.DisplayName, Formulas.TreadmillShownLevel(newLevel))
-	end
-	notify(player, message, "Info")
+	local newLevel = raiseLevel(player, data, upgrade, level, stands)
 	log(`{player.Name} : {upgrade.Id} niveau {level} → {newLevel} pour {Format.money(cost)}`)
 	emitPurchase(player, "Upgrade", upgrade.Id, cost, newLevel)
 end
@@ -570,6 +582,35 @@ end
 
 function ShopService.RefreshPlayer(player: Player)
 	publish(player)
+end
+
+-- L-467 partie 1 : niveau enregistré du tapis du profil (nil sans profil) et s'il peut encore monter (même règle que
+-- BuyItem : Formulas.UpgradeCost nil au niveau max). Sans yield.
+function ShopService.TreadmillLevel(player: Player): (number?, boolean)
+	local data = DataService.Get(player)
+	if data == nil then
+		return nil, false
+	end
+	local level = levelOf(data, "Treadmill")
+	return level, Formulas.UpgradeCost("Treadmill", level) ~= nil
+end
+
+-- L-467 partie 1 (Features.TreadmillLevelRobux) : le tapis monte d'un niveau, payé en Robux (reçu de MonetizationService),
+-- par la même suite que l'achat en $ (raiseLevel), sans débit ni règle de lieu (le reçu peut arriver loin du panneau).
+-- Refusé (nil et la raison, rien changé) : profil pas chargé, ou niveau max (même règle que BuyItem : Formulas.UpgradeCost
+-- nil). Pas d'OnPurchase : aucun argent du jeu dépensé (la vente Robux a sa télémétrie). Sans yield.
+function ShopService.GrantTreadmillLevel(player: Player): (number?, string?)
+	local data = DataService.Get(player)
+	local level, raisable = ShopService.TreadmillLevel(player)
+	if data == nil or level == nil then
+		return nil, "profil pas chargé"
+	elseif not raisable then
+		return nil, `niveau max ({level})`
+	end
+	local upgrade = Upgrades.ById.Treadmill
+	local newLevel = raiseLevel(player, data, upgrade, level, 0)
+	log(`{player.Name} : {upgrade.Id} niveau {level} → {newLevel} payé en Robux (L-467)`)
+	return newLevel, nil
 end
 
 function ShopService.OnPurchase(listener: PurchaseListener): () -> ()
