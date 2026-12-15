@@ -5,6 +5,9 @@
 #      Config/Tutorial.V5, interrupteurs, et branchements lus dans les sources (TutorialController : rectangle de toute la
 #      boutique, décalage des écrans, flèche Pointer ; TutorialV4Controller : case de l'arme achetée ; GainController : le
 #      « +$X/s » de la pose coupé) ;
+#      L-905 correctif du 14/12 soir (TutorialV5Fix) : chevrons et flèche 3D (calcul de pose extrait de TutorialV4Controller),
+#      rectangle et main posés d'après les AbsolutePosition (focusTopLeft extrait), hauteur réelle de la boutique, HUD allégé
+#      (Controllers/UI/HudMask, HideParts), allumé et coupé ;
 #   2. sim.luau : vrai TutorialService sur la mise en place du banc tutov4 (a28 jusqu'à « == A. », faux BotService d'a121,
 #      bot-extra d'a124, pre.luau copié du banc tutov4), deux passes, le jeu d'aujourd'hui au DEV (tuto v4 et ses variantes,
 #      catalogue v3, 2e colis boosté) :
@@ -69,7 +72,7 @@ run_one() { # $1 = étiquette, $2 = fichier assemblé, $3 = motif de la ligne de
 {
 	if [ "${VERBOSE:-}" = "1" ]; then echo "VERBOSE = true"; else echo "VERBOSE = false"; fi
 	echo "SOURCES = {}"
-	for f in $(cd "$SRC" && find shared -name '*.luau' | sort) server/Services/TutorialService.luau client/Controllers/TutorialController.luau client/Controllers/TutorialGuideController.luau client/Controllers/TutorialV4Controller.luau client/Controllers/GainController.luau; do
+	for f in $(cd "$SRC" && find shared -name '*.luau' | sort) server/Services/TutorialService.luau client/Controllers/TutorialController.luau client/Controllers/TutorialGuideController.luau client/Controllers/TutorialV4Controller.luau client/Controllers/GainController.luau client/Controllers/UI/HudMask.luau; do
 		printf 'SOURCES["%s"] = [==========[\n' "$f"
 		tr -d '\r' < "$SRC/$f"
 		printf '\n]==========]\n'
@@ -77,6 +80,21 @@ run_one() { # $1 = étiquette, $2 = fichier assemblé, $3 = motif de la ligne de
 	tr -d '\r' < "$H/pure.luau"
 } > "$T/pure.luau"
 run_one pur "$T/pure.luau" "^banc tutov5 \(pur\) : [0-9]+ vérification\(s\), [0-9]+ échec\(s\)$"
+# 1 bis. Coupé (L-905, correctif du 14/12 soir) : les vérifications d'avant le correctif (pure.luau.avant-tutov5fix) passent
+# toujours sur l'arbre d'aujourd'hui : le tuto v5 sans TutorialV5Fix ne change pas.
+if [ -f "$H/pure.luau.avant-tutov5fix" ]; then
+	{
+		if [ "${VERBOSE:-}" = "1" ]; then echo "VERBOSE = true"; else echo "VERBOSE = false"; fi
+		echo "SOURCES = {}"
+		for f in $(cd "$SRC" && find shared -name '*.luau' | sort) server/Services/TutorialService.luau client/Controllers/TutorialController.luau client/Controllers/TutorialGuideController.luau client/Controllers/TutorialV4Controller.luau client/Controllers/GainController.luau; do
+			printf 'SOURCES["%s"] = [==========[\n' "$f"
+			tr -d '\r' < "$SRC/$f"
+			printf '\n]==========]\n'
+		done
+		tr -d '\r' < "$H/pure.luau.avant-tutov5fix"
+	} > "$T/pure-avant.luau"
+	run_one "pur-coupé" "$T/pure-avant.luau" "^banc tutov5 \(pur\) : [0-9]+ vérification\(s\), [0-9]+ échec\(s\)$"
+fi
 
 # 2. Simulation du serveur, passes off et on.
 FILES="shared server/Services/TutorialService.luau client/Controllers/TutorialController.luau"

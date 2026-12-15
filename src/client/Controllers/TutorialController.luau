@@ -94,6 +94,9 @@
 -- L-905 (tuto v5, Features.TutorialV5 ; Config/Tutorial.V5) : règle du rectangle par consigne (SetGuideKey, V5.World : toute la
 -- boutique avec voile plus sombre, présentoir gardé de près, colis) ; bouton placé d'après le décalage réel des deux écrans
 -- (offsetIn) ; flèche Pointer vers le bouton d'achat (pointBuy). Éteint : comme avant.
+-- L-905, correctif du 14/12 soir (Features.TutorialV5Fix) : bouton et flèche Pointer posés d'après les AbsolutePosition
+-- (focusTopLeft : plus 58 px trop haut) ; GO TO YOUR SHOP : la hauteur réelle de la boutique (plus de WholeHeight). Éteint : le
+-- tuto v5 d'avant.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -159,6 +162,18 @@ end
 -- L-905 : tuto v5 (Features.TutorialV5, TutorialV5Dev dans le jeu DEV), par-dessus le tuto v4, relu à chaque appel.
 local function v5On(): boolean
 	return v4On() and (Features.TutorialV5 == true or (Features.TutorialV5Dev == true and isDev))
+end
+-- L-905, correctif du 14/12 soir (Features.TutorialV5Fix, TutorialV5FixDev dans le jeu DEV), par-dessus le tuto v5, relu à chaque
+-- appel : (2) élément d'écran posé d'après les AbsolutePosition, (3) hauteur réelle de la boutique.
+local function fixOn(): boolean
+	return v5On() and (Features.TutorialV5Fix == true or (Features.TutorialV5FixDev == true and isDev))
+end
+-- L-905 correctif (2) : AbsolutePosition est le même repère pour tous les écrans (celui d'un écran qui garde la barre de
+-- Roblox) ; l'origine d'un écran qui l'ignore y est à -58 px (barre de 58 px : Root de UI_TutorialGesture mesuré à y -58). Le
+-- coin haut gauche du rectangle, dans l'écran de Focus : la position absolue du bouton, moins la marge, moins l'origine absolue
+-- de cet écran ; aucun GetGuiInset (l'ancien calcul ajoutait 0 au lieu de 58 entre deux écrans qui ignorent la barre).
+local function focusTopLeft(absolute: Vector2, margin: number, origin: Vector2): Vector2
+	return absolute - Vector2.new(margin, margin) - origin
 end
 
 -- Écran de Clément et ses éléments (contrat 2.2). SkipButton : nom proposé, pas encore au contrat.
@@ -1030,7 +1045,8 @@ local function worldRect(ignoreInset: boolean): (Vector2?, Vector2?)
 	-- L-905 (3, tuto v5 ; TUT-002 v6, règle 1) : toute la boutique : la boîte du Model, hauteur plafonnée (bas gardé), jamais
 	-- cachée parce qu'elle remplit l'écran ; un coin derrière la caméra : l'écran entier moins une marge.
 	local whole = v5On() and worldSpec ~= nil and (worldSpec :: WorldSpec).Whole == true
-	if whole and (size :: Vector3).Y > Tutorial.V5.WholeHeight then
+	-- L-905 correctif (3) : avec Features.TutorialV5Fix, plus de plafond : la boîte englobante du Model entier (toute sa hauteur).
+	if whole and not fixOn() and (size :: Vector3).Y > Tutorial.V5.WholeHeight then
 		local full = size :: Vector3
 		frame = frame * CFrame.new(0, (Tutorial.V5.WholeHeight - full.Y) / 2, 0)
 		size = Vector3.new(full.X, Tutorial.V5.WholeHeight, full.Z)
@@ -1091,7 +1107,8 @@ end
 local function showFocusAt(screen: ScreenGui, focus: GuiObject, topLeft: Vector2, size: Vector2)
 	local parent = focus.Parent
 	if parent and parent:IsA("GuiObject") then
-		topLeft -= (parent :: GuiObject).AbsolutePosition
+		-- L-905 correctif (2) : topLeft est dans l'écran (son origine) ; le parent de Focus aussi, par rapport à cette origine.
+		topLeft -= if fixOn() then (parent :: GuiObject).AbsolutePosition - screen.AbsolutePosition else (parent :: GuiObject).AbsolutePosition
 	end
 	local anchored = topLeft + focus.AnchorPoint * size
 	focus.Position = UDim2.fromOffset(anchored.X, anchored.Y)
@@ -1135,13 +1152,15 @@ end
 -- rouge validée (V4.ArrowRedImage, pointe vers le haut), si Pointer est une image.
 local function pointBuy(pointer: GuiObject, focus: GuiObject, buy: GuiObject, screen: ScreenGui)
 	local spec = Tutorial.V5
-	local center = buy.AbsolutePosition + offsetIn(buy, screen) + buy.AbsoluteSize / 2
+	-- L-905 correctif (2) : tout dans le repère des AbsolutePosition (le bouton, Focus, le haut de l'écran de Focus).
+	local fix = fixOn()
+	local center = buy.AbsolutePosition + (if fix then Vector2.zero else offsetIn(buy, screen)) + buy.AbsoluteSize / 2
 	local w, h = pointer.AbsoluteSize.X, pointer.AbsoluteSize.Y
 	local bob = spec.PointerBob * (0.5 + 0.5 * math.sin(2 * math.pi * os.clock() / spec.PointerPeriod))
 	local at: Vector2
 	local rotation: number
 	local top = center.Y - buy.AbsoluteSize.Y / 2 - spec.PointerGap - h / 2 - bob
-	if top - h / 2 >= 0 then
+	if top - h / 2 >= (if fix then screen.AbsolutePosition.Y else 0) then
 		at, rotation = Vector2.new(center.X, top), 180
 	else
 		at, rotation = Vector2.new(center.X - buy.AbsoluteSize.X / 2 - spec.PointerGap - w / 2 - bob, center.Y), 90
@@ -1201,6 +1220,9 @@ local function placeFocus()
 	-- L-905 (4, tuto v5) : le décalage réel des deux écrans (le sien et celui de Focus), au lieu du seul IgnoreGuiInset du sien.
 	local offset = if v5On() then offsetIn(button, screen) else insetOf(button)
 	local topLeft = button.AbsolutePosition + offset - Vector2.new(margin, margin)
+	if fixOn() then
+		topLeft = focusTopLeft(button.AbsolutePosition, margin, screen.AbsolutePosition) -- L-905 correctif (2)
+	end
 	v5State.wholeNow = false
 	showFocusAt(screen, focus, topLeft, size)
 	worldShown = false
