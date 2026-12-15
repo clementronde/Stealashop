@@ -3790,6 +3790,16 @@ local Features = {
 	AdminF2R = false,
 	-- L-910 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AdminF2RDev = true,
+	-- L-912 (décision de Cantin du 15/12 : « copie conforme » de la démo v22b validée par Clément le 15/12,
+	-- tools/clement/colis_ouverture_v22_demo.luau) : chez l'ouvreur d'un colis de rayon de magasin PNJ, la cinématique v22b
+	-- jouée telle quelle (ShelfOpen/CinemaV22, branchée par ShelfOpen/CinemaV22Scene et RevealController.beginV22) : caisse
+	-- qui tombe au sol de l'allée, sans le joueur, réussites du crochetage rejouées avec PERFECT sous la LUCK, caisse qui
+	-- blanchit et s'ouvre, index en silhouettes, « 1 IN » qui roule, poids, mutation. Décoratif et local : objet, rareté,
+	-- poids, mutation, luck et cote viennent du serveur. Lu au début de chaque ouverture. Éteint en PROD (décision C2) ;
+	-- false = l'ouverture d'aujourd'hui, exactement.
+	UnboxCinemaV22 = false,
+	-- L-912 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	UnboxCinemaV22Dev = true,
 }
 
 export type Features = typeof(Features)

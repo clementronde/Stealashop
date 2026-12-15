@@ -1,0 +1,269 @@
+# Banc cinemav22 : blocs ADAPT L-912 déclarés (décision de Cantin du 15/12). Chaque bloc du module
+# src/client/Controllers/ShelfOpen/CinemaV22.luau doit être ici, dans le même ordre, ligne pour ligne (en-tête, lignes « --| »
+# de Clément, lignes de remplacement, FIN). Un bloc changé ou ajouté sans être déclaré ici rougit le banc.
+# Format : « === <id> catégorie (<n>) », puis le bloc tel quel.
+=== A01 catégorie (6)
+-- ADAPT L-912 (6) : module du jeu. Copie conforme de tools/clement/colis_ouverture_v22_demo.luau, validée par Clément le
+-- 15/12 : commit 974707dd0d9b938c34b38f788e8af71a2d5b521e, blob git 380283610f0c50cd9f9769e972566b3392bd159c, SHA-256 (fins de
+-- ligne LF) 6a07037b4dc98f8bff24ef482d8d3146de6e9a823cb343537aa52d2c2981d2b4. Toute ligne hors d'un bloc « ADAPT L-912 » est
+-- la sienne (banc cinemav22, qui déclare aussi chaque bloc) ; dans un bloc, les lignes « --| » sont les siennes, les autres
+-- les remplacent. options.reference (CinemaV22Scene.Reference) rejoue ses trois films avec ses données (supérette, tirages de
+-- tournage) pour comparer démo et jeu. Branché par ShelfOpen/CinemaV22Scene (RevealController).
+--!nocheck
+-- FIN ADAPT
+=== A02 catégorie (5)
+-- ADAPT L-912 (5) : Studio seulement (essai à blanc)
+--| local DRY_RUN = true
+-- FIN ADAPT
+=== A03 catégorie (5)
+-- ADAPT L-912 (5) : dossier local du client à la place du dossier _PROTO_ de Workspace
+--| local NOM = "_PROTO_VFX011_ASTRA"
+local NOM = "CinemaV22"
+-- FIN ADAPT
+=== A04 catégorie (5)
+-- ADAPT L-912 (5) : Studio seulement (DEV en Edit)
+--| local function verifierDev()
+--|     assert(game.PlaceId==131580149465482 and game:GetService("RunService"):IsEdit(),"DEV en Edit uniquement")
+--| end
+--| verifierDev()
+-- FIN ADAPT
+=== A05 catégorie (5)
+-- ADAPT L-912 (5) : Studio seulement (séance de la barre de commande, _G)
+--| local precedent=_G.VFX015_SESSION
+--| assert(not precedent or not precedent.occupe,"Attendre la fin du film")
+-- FIN ADAPT
+=== A06 catégorie (5)
+-- ADAPT L-912 (5) : Studio seulement (DEV en Edit)
+--|     verifierDev()
+-- FIN ADAPT
+=== A07 catégorie (3)
+-- ADAPT L-912 (3) : colis du rayon ouvert (1re rareté du plan du serveur) au lieu du colis Commun de la démo
+--|     q.boite="Common"
+    q.boite=if options.reference then "Common" else options.boite
+-- FIN ADAPT
+=== A08 catégorie (4)
+-- ADAPT L-912 (4) : la LUCK part de la vraie luck de l'ouverture avant le crochetage (serveur), montrée à l'échelle de la zone
+--|     local baseChance=rayon.LuckTable[1].Luck
+    local baseChance=if options.reference then rayon.LuckTable[1].Luck else options.depart
+-- FIN ADAPT
+=== A09 catégorie (2)
+-- ADAPT L-912 (2) : index de la zone de l'objet tiré (magasin du joueur) au lieu de la zone 1 ; « 1 IN » montré à l'échelle de la zone
+--|         if f.Zone==1 and f.DrawWeight>0 and not f.Exclusive and not f.OutOfDraw and not f.TutorialOnly then
+--|             local val=odds.OneIn(f.Id,{})
+--|             if val and A.Items:FindFirstChild(f.Asset,true) then
+--|                 table.insert(pool,{id=f.Id,rare=f.Rarity,cote=val,fab=f})
+        if f.Zone==(if options.reference then 1 else options.zone) and f.DrawWeight>0 and not f.Exclusive and not f.OutOfDraw and not f.TutorialOnly then
+            local val=odds.OneIn(f.Id,{})
+            if val and A.Items:FindFirstChild(f.Asset,true) then
+                table.insert(pool,{id=f.Id,rare=f.Rarity,cote=if options.reference then val else options.vue1in(val),fab=f})
+-- FIN ADAPT
+=== A10 catégorie (3)
+-- ADAPT L-912 (3) : le résultat du serveur (objet, poids, mutation d'effet) au lieu du tirage de tournage
+--|     local function tirer(luck)
+--|         local rng=Random.new(q.graines[1])
+--|         local w=assert(boitesJeu.ContentWeights(q.boite,luck,1))
+--|         local liste,total={},0
+--|         for r,v in w do if v>0 then table.insert(liste,r) total+=v end end
+--|         table.sort(liste)
+--|         local reste=rng:NextNumber()*total
+--|         local choix=liste[#liste]
+--|         for _,r in liste do reste-=w[r] if reste<=0 then choix=r break end end
+--|         local item=assert(items.Pick(1,choix,rng))
+--|         local kg=ItemWeight.Roll(Random.new(q.graines[2]),luck)
+--|         local effet=mutations.Roll(Random.new(q.graines[3]),luck)
+--|         return item,kg,effet and effet.Effect
+--|     end
+    local function tirer(luck)
+        if not options.reference then
+            return assert(items.ById[options.objet],options.objet),options.poids,options.effet
+        end
+        local rng=Random.new(q.graines[1])
+        local w=assert(boitesJeu.ContentWeights(q.boite,luck,1))
+        local liste,total={},0
+        for r,v in w do if v>0 then table.insert(liste,r) total+=v end end
+        table.sort(liste)
+        local reste=rng:NextNumber()*total
+        local choix=liste[#liste]
+        for _,r in liste do reste-=w[r] if reste<=0 then choix=r break end end
+        local item=assert(items.Pick(1,choix,rng))
+        local kg=ItemWeight.Roll(Random.new(q.graines[2]),luck)
+        local effet=mutations.Roll(Random.new(q.graines[3]),luck)
+        return item,kg,effet and effet.Effect
+    end
+-- FIN ADAPT
+=== A11 catégorie (2)
+-- ADAPT L-912 (2) : scène posée au sol de l'allée du magasin où le joueur ouvre le colis (au lieu de la supérette écrite en dur) ;
+-- la pièce modèle des panneaux, fragments et repères est une Part neuve aux réglages de FridgeShelf_1 (bloc SmoothPlastic)
+--|     local interieur=workspace.Map.Zone_1.STORE_Z1_Superette.Interior
+--|     local rayonReel=interieur.RayonsMuraux.RayonMural_2
+--|     local sol=interieur.FloorShop
+--|     local ancrage=rayonReel:GetPivot().Position
+--|     local base=CFrame.new(ancrage.X+7.5,sol.Position.Y+sol.Size.Y*.5,ancrage.Z+6.6)*CFrame.Angles(0,-math.pi/2,0)
+    local interieur=if options.reference then workspace.Map.Zone_1.STORE_Z1_Superette.Interior else {FridgeShelf_1=Instance.new("Part")}
+    local base=options.base
+    if options.reference then
+        local rayonReel=interieur.RayonsMuraux.RayonMural_2
+        local sol=interieur.FloorShop
+        local ancrage=rayonReel:GetPivot().Position
+        base=CFrame.new(ancrage.X+7.5,sol.Position.Y+sol.Size.Y*.5,ancrage.Z+6.6)*CFrame.Angles(0,-math.pi/2,0)
+    else
+        interieur.FridgeShelf_1.Material=Enum.Material.SmoothPlastic
+    end
+-- FIN ADAPT
+=== A12 catégorie (1)
+-- ADAPT L-912 (1) : écran sous le PlayerGui du joueur au lieu de CoreGui
+--| local core=game:GetService("CoreGui")
+local core=game:GetService("Players").LocalPlayer:FindFirstChildOfClass("PlayerGui")
+-- FIN ADAPT
+=== A13 catégorie (5)
+-- ADAPT L-912 (5) : caméra d'Edit (Fixed) ; en jeu, RevealController rend la caméra du joueur après le film
+--|     cam.CFrame,cam.FieldOfView,cam.CameraType=avant,fov,Enum.CameraType.Fixed
+--|     task.delay(1,function()
+--|         if workspace.CurrentCamera==cam and seance.banc==banc and not actif then
+--|             cam.CameraType=Enum.CameraType.Fixed
+--|         end
+--|     end)
+    cam.CFrame,cam.FieldOfView=avant,fov
+-- FIN ADAPT
+=== A14 catégorie (3)
+-- ADAPT L-912 (3) : « 1 IN » final = la cote du plan du serveur, montrée à l'échelle de la zone
+--|         coteJeu=assert(odds.OneIn(fiche.Id,mutation))
+        coteJeu=if options.reference then assert(odds.OneIn(fiche.Id,mutation)) else options.vue1in(options.cote or assert(odds.OneIn(fiche.Id,mutation)))
+-- FIN ADAPT
+=== A15 catégorie (3)
+-- ADAPT L-912 (3) : « 1 IN » de chaque palier de poids montré à l'échelle de la zone
+--|             table.insert(marches,{kg=kg,f=f,g=display.GrowthFor(fiche.Rarity,kg),mot=sz,cote=cote})
+            table.insert(marches,{kg=kg,f=f,g=display.GrowthFor(fiche.Rarity,kg),mot=sz,cote=if options.reference then cote else options.vue1in(cote)})
+-- FIN ADAPT
+=== A16 catégorie (6)
+-- ADAPT L-912 (6) : require par le chemin du client (module voisin)
+--|     local Style=require(game.StarterPlayer.StarterPlayerScripts.Client.Controllers.ShelfOpen.LuckTierStyle)
+    local Style=require(script.Parent.LuckTierStyle)
+-- FIN ADAPT
+=== A17 catégorie (4)
+-- ADAPT L-912 (4) : chaque réussite du crochetage monte la LUCK à la vraie luck qu'elle a donnée (serveur), au lieu du bonus de la démo
+--|                 monter(f,BONUS[etat]*hit.Step)
+                monter(f,if options.reference then BONUS[etat]*hit.Step else (options.apresTap[i]-chance)/baseChance)
+-- FIN ADAPT
+=== A18 catégorie (4)
+-- ADAPT L-912 (4) : jauge verticale de la démo jamais montrée (Clément, 15/12 : les taps sont le crochetage)
+--|         for i,fort in q.forts do
+--|             if f>=fort-QTE.preavis and f<=fort+6 and not pris[i] then
+--|                 signal.Visible=true actualiser((f-fort+QTE.preavis)/QTE.preavis)
+--|             end
+--|         end
+-- FIN ADAPT
+=== A19 catégorie (4)
+-- ADAPT L-912 (4) : réussite du crochetage rejouée au coup fort (taps = options.taps, une par réussite), sans _G
+--|                 _G.VFX015_TAP()
+                seance.tap()
+-- FIN ADAPT
+=== A20 catégorie (4)
+-- ADAPT L-912 (4) : la caisse qui craque ne donne aucune vraie luck en jeu (seul le crochetage en donne) : même choc du compteur, valeur inchangée
+--|                 monter(f,(math.round(100*i*hit.Step*#q.forts/n)-math.round(100*(i-1)*hit.Step*#q.forts/n))/100)
+                monter(f,if options.reference then (math.round(100*i*hit.Step*#q.forts/n)-math.round(100*(i-1)*hit.Step*#q.forts/n))/100 else 0)
+-- FIN ADAPT
+=== A21 catégorie (5)
+-- ADAPT L-912 (5) : Studio seulement (séance, commandes _G, contrôle par captures, essai à blanc) ; à la place, le module du jeu
+--| local function disponible()
+--|     verifierDev()
+--|     assert(not seance.occupe,"Écoute en cours. Attendre la fin ou demander _G.VFX015_ARRET()")
+--| end
+--| local function lot(liste)
+--|     disponible()
+--|     seance.occupe=true
+--|     seance.annule=false
+--|     seance.etat="Préparation"
+--|     task.defer(function()
+--|         local ok,err=xpcall(function()
+--|             for i,opt in liste do
+--|                 if seance.annule then break end
+--|                 seance.etat=opt.voix and ("Voix "..opt.voix.." • "..opt.lettre) or opt.rarete
+--|                 print(seance.etat)
+--|                 film(opt)
+--|                 if i<#liste and not seance.annule then task.wait(.55) end
+--|             end
+--|         end,debug.traceback)
+--|         seance.occupe=false
+--|         seance.etat=if not ok then tostring(err) elseif seance.annule then "Arrêt" else "Terminé"
+--|         if ok then print(seance.etat) else warn(seance.etat) end
+--|     end)
+--|     return "Séance lancée"
+--| end
+--| _G.VFX015_SESSION=seance
+--| function _G.VFX015_ARRET() seance.annule=true end
+--| function _G.VFX015_ETAT() return seance.etat.." • "..(seance.rapport or "") end
+--|
+--| function _G.VFX015_TAP()
+--|     if seance.tap then return seance.tap() end
+--|     return nil
+--| end
+--| function _G.VFX015_DEMO(n,taps)
+--|     assert(plans[n],"Cas inconnu")
+--|     return lot({{rarete=n,taps=taps or {"PERFECT","GOOD","PERFECT"}}})
+--| end
+--| -- Contrôle distinct des films sonores. La capture peut bloquer le rendu quelques images.
+--| -- Les images sont lues en mémoire, sans sauvegarde. Une capture blanche est rejetée.
+--| function _G.VFX015_CONTROLE(n,forme)
+--|     assert(plans[n],"Cas inconnu")
+--|     forme=forme or "A"
+--|     assert(forme=="A" or forme=="B" or forme=="C","Repère A, B ou C")
+--|     local function mesurer(f,p,tr,bus,signal,titre,gain,box,cam,vue)
+--|         local cle,pos
+--|         if p<38 and f>=38 then
+--|             local c=tr.cible
+--|             pos=(cam.ViewportSize-vue)*.5+Vector2.new(c.x+(forme=="B" and vue.Y*.21 or 0),c.y)
+--|             cle="fond"
+--|         elseif gain and tr.temps.pause and f>=tr.temps.pause[1]*30+18 and not tr.objet then
+--|             local v=cam:WorldToViewportPoint(gain.m:GetBoundingBox().Position)
+--|             pos=Vector2.new(v.X,v.Y)
+--|             cle="objet"
+--|         else return end
+--|         tr[cle]="en attente"
+--|         game:GetService("CaptureService"):CaptureScreenshot(function(id)
+--|             local im
+--|             local ok,res=pcall(function()
+--|                 verifierDev()
+--|                 im=game.AssetService:CreateEditableImageAsync(Content.fromUri(id))
+--|                 local d=cle=="fond" and 12 or 18
+--|                 local b=im:ReadPixelsBuffer(Vector2.new(math.floor(pos.X-d/2),math.floor(pos.Y-d/2)),Vector2.new(d,d))
+--|                 local function canal(i)
+--|                     local x=buffer.readu8(b,i)/255
+--|                     return if x<=.04045 then x/12.92 else ((x+.055)/1.055)^2.4
+--|                 end
+--|                 local y=0
+--|                 for i=0,d*d*4-1,4 do y+=.2126*canal(i)+.7152*canal(i+1)+.0722*canal(i+2) end
+--|                 y/=d*d
+--|                 if y>.999 then return "capture blanche, mesure écartée" end
+--|                 return string.format("Y %.4f",y)
+--|             end)
+--|             if im then im:Destroy() end
+--|             tr[cle]=if ok then res else tostring(res)
+--|             print(n,cle,tr[cle])
+--|         end)
+--|     end
+--|     return lot({{rarete=n,taps={"PERFECT","GOOD","PERFECT"},forme=forme,muet=true,
+--|         cadre=Vector2.new(844,390),sonde=mesurer}})
+--| end
+--| if DRY_RUN then
+--|     local resultats={}
+--|     for _,cas in {"Commun","Or","Grosse"} do table.insert(resultats,film({sec=true,rarete=cas})) end
+--|     return table.concat(resultats,"\n")
+--| end
+--| return _G.VFX015_DEMO(CAS)
+--|
+local CinemaV22={}
+-- Joue un film (options posées par ShelfOpen/CinemaV22Scene) ; rend la main quand il est fini, ou arrêté par CinemaV22.Arreter().
+function CinemaV22.Jouer(options)
+    seance.occupe=true
+    seance.annule=false
+    local ok,err=pcall(film,options)
+    seance.occupe=false
+    if not ok then error(err,0) end
+end
+function CinemaV22.Arreter() seance.annule=true end
+CinemaV22.Plans=plans
+CinemaV22.Largeurs=LARGEURS
+CinemaV22.Seance=seance
+return CinemaV22
+-- FIN ADAPT
