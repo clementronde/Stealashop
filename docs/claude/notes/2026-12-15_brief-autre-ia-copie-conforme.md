@@ -117,3 +117,18 @@ Premier cas en cours : la cinématique d'ouverture des colis v22b. En parallèle
 - **Gabarit proposé pour les prototypes de Clément** (structure du fichier, ce qu'il doit contenir et ne pas contenir), avec un court exemple en Luau.
 - **Méthode de vérification** de la fidélité, réaliste pour une petite équipe.
 - Pour chaque affirmation sur Roblox : lien vers la doc officielle, ou « supposé ».
+
+---
+
+## 10. Résultat de l'audit (rendu le 15/12 au soir, après l'écriture des § 1 à 9)
+
+Rapport complet dans le dépôt : `docs/claude/notes/2026-12-15_audit-copie-conforme.md` (35 prototypes, écarts prouvés avec fichier:ligne des deux côtés).
+
+- **La plupart des écarts sont voulus et datés** : après chaque prototype, Clément ou Cantin ont redécidé des valeurs dans la liaison. Recopier aujourd'hui un ancien prototype **défairait ces décisions**. Aucun ancien prototype ne justifie une copie conforme ; seule la nouvelle ouverture v22b en fait l'objet.
+- La « grosse différence » vue en jeu vient surtout de trois choses :
+  1. **des effets jamais branchés** : l'animation de changement d'onglet (`Motion.Swap`, écrite mais jamais appelée depuis le 11/11), l'éclat et la pièce du tapis doré, le halo du curseur des réglages, les retours d'action de l'inventaire ;
+  2. **des valeurs mal reprises** : l'inclinaison de « RUN! » (environ 0,83 aller-retour par seconde au lieu de 2,2), la montée de la musique de tension (2 s au lieu de 0,6), les paillettes de la vitrine (10 valeurs), un balancement d'écran ;
+  3. **un bug** : le badge antivol flotte devant la boîte au lieu de coller à l'objet.
+- Décompte : 10 « à corriger », 2 « à demander à Clément » (plus des questions secondaires sur 9 autres), 14 « à garder », 9 sans objet (aperçus, modèles posés par lui, anciennes ouvertures).
+
+Question supplémentaire pour toi : la règle du § 6 doit-elle préciser qu'elle s'applique **au dernier prototype validé**, et qu'une décision écrite plus récente (dans notre liaison) l'emporte sur le prototype ? Comment tenir à jour, pour chaque prototype, la liste des décisions qui l'ont modifié, pour que personne ne recopie une version périmée ?
