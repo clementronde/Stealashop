@@ -1,8 +1,8 @@
-# f2r_gui.py (banc indexf2r, L-910) : lit la table SPEC de l'écran validé de Clément (tools/clement/f2r_ui_index_pret.luau)
-# et écrit une fonction Luau buildIndexF2RGui(parent, screenName) pour le faux Roblox du banc : mêmes noms, mêmes classes,
+# f2r_gui.py (banc indexf2r, L-910, L-917) : lit la table SPEC de l'écran validé de Clément (tools/clement/f2r_ui_index_code_pret.luau,
+# ou f2r_ui_index_pret.luau avec les aperçus) et écrit une fonction Luau <nom>(parent, screenName) (buildIndexF2RGui par défaut) pour le faux Roblox du banc : mêmes noms, mêmes classes,
 # même arbre, mêmes Visible, Text, Size, Position, ImageColor3, BackgroundColor3 ; images posées (placeholder), UIGridLayout
 # et UIGradient gardés (dégradé neutre), autres objets sans nom (UIStroke, UICorner…) laissés de côté.
-#   python f2r_gui.py <pret.luau> <sortie.luau>
+#   python f2r_gui.py <pret.luau> <sortie.luau> [nom de la fonction]
 import re
 import sys
 
@@ -117,19 +117,20 @@ def emit(body, parent, lines):
 
 def main():
     src, dst = sys.argv[1], sys.argv[2]
+    fn = sys.argv[3] if len(sys.argv) > 3 else "buildIndexF2RGui"
     text = open(src, encoding="utf-8").read()
     start = text.index("local SPEC = {")
     brace = text.index("{", start)
     spec = text[brace + 1 : matching(text, brace)]
     lines = [
         "--!nocheck",
-        "-- GÉNÉRÉ par f2r_gui.py (banc indexf2r) depuis tools/clement/f2r_ui_index_pret.luau : ne pas modifier.",
-        "function buildIndexF2RGui(parent, screenName)",
+        "-- GÉNÉRÉ par f2r_gui.py (banc indexf2r) depuis l'écran validé de Clément : ne pas modifier.",
+        "function %s(parent, screenName)" % fn,
         '\tlocal gui = make("ScreenGui", { Name = screenName or "UI_Index_F2R", Enabled = false, ResetOnSpawn = false })',
     ]
     for entry in entries(spec):
         emit(entry, "gui", lines)
-    lines += ["\tif parent then", "\t\tgui.Parent = parent", "\tend", "\treturn gui", "end", "F2R_GUI_INSTANCES = %d" % counter[0], ""]
+    lines += ["\tif parent then", "\t\tgui.Parent = parent", "\tend", "\treturn gui", "end", "%s_INSTANCES = %d" % (fn, counter[0]), ""]
     open(dst, "w", encoding="utf-8", newline="\n").write("\n".join(lines))
     print("f2r_gui.py : %d instances" % counter[0])
 
