@@ -202,6 +202,23 @@ function TargetBoosts.StatusText(who: Player): string
 	return table.concat(parts, " · ")
 end
 
+-- L-918 (v10, RichText) : « ACTIVE ON » en vert, le reste en blanc ; `escape` protège le texte inséré.
+function TargetBoosts.RichStatusText(who: Player, escape: (string) -> string): string
+	local luck = who:GetAttribute(AdminTarget.LuckAttribute)
+	local lockLeft = left(who:GetAttribute(AdminTarget.LockEndsAtAttribute))
+	local forceLeft = left(who:GetAttribute(AdminTarget.ForceEndsAtAttribute))
+	local name = escape(who.Name)
+	local title = who:GetAttribute(AdminTarget.TitleAttribute)
+	local titleText = if type(title) == "string" then ` · TITLE {escape(title)}` else ""
+	if type(luck) ~= "number" and lockLeft <= 0 and forceLeft <= 0 and titleText == "" then
+		return `NO BOOST ON<font color="#FFFFFF"> {name}</font>`
+	end
+	local luckText = if type(luck) == "number" then AdminAbuse.FactorText(luck) else "off"
+	local lockText = if lockLeft > 0 then clock(lockLeft) else "off"
+	local forceText = if forceLeft > 0 then clock(forceLeft) else "off"
+	return `ACTIVE ON<font color="#FFFFFF"> {name}\nLUCK {luckText} · LOCK {lockText} · FORCE {forceText}{titleText}</font>`
+end
+
 function TargetBoosts.Show(ctx: any)
 	if ctx.f2r == true then
 		-- L-918 (v10) : la section est dans GIVE, montrée par MegaKindButton (Admin/PanelF2R) ; permise ou non par le serveur,
@@ -350,7 +367,9 @@ function TargetBoosts.Bind(ctx: any)
 	task.spawn(function()
 		while ctx.alive() do
 			if ctx.isOpen() and shown.Parent ~= nil then
-				shown.Text = TargetBoosts.StatusText(ctx.chosen())
+				shown.Text = if ctx.f2r == true and ctx.richEscape ~= nil
+					then TargetBoosts.RichStatusText(ctx.chosen(), ctx.richEscape)
+					else TargetBoosts.StatusText(ctx.chosen())
 			end
 			task.wait(1)
 		end

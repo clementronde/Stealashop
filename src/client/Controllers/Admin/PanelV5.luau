@@ -796,7 +796,12 @@ function PanelV5.BindReset(ctx: any)
 		local who = ctx.chosen()
 		pendingWho = who
 		if text and text:IsA("TextLabel") then
-			text.Text = `Type {Admin.ResetConfirm} to reset {labels[id]} of @{who.Name}`
+			if ctx.f2r == true and ctx.richEscape ~= nil then
+				-- L-918 (v10, RichText) : RESET en rose
+				text.Text = `Reset {ctx.richEscape(labels[id])} of {ctx.richEscape(who.Name)}?\nType <font color="#FF6B86">{Admin.ResetConfirm}</font> to confirm.`
+			else
+				text.Text = `Type {Admin.ResetConfirm} to reset {labels[id]} of @{who.Name}`
+			end
 		end
 		if box and box:IsA("TextBox") then
 			box.Text = ""

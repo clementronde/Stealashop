@@ -1667,6 +1667,13 @@ local function cloneCard(current: Shop, template: GuiObject, offer: Offer): Card
 	if icon and watermark and (icon:IsA("ImageLabel") or icon:IsA("ImageButton")) and (watermark:IsA("ImageLabel") or watermark:IsA("ImageButton")) then
 		(watermark :: any).Image = (icon :: any).Image
 	end
+	-- L-915 (boutique v26) : Server Luck n'a pas de cadeau ; carte sans GiftButton (coupé, ancien écran) : comme avant.
+	if string.find(offer.key, "^ServerLuck") then
+		local gift = Find.path(frame, "GiftButton")
+		if gift and gift:IsA("GuiObject") then
+			gift.Visible = false
+		end
+	end
 	local card: Card = { offer = offer, frame = frame, buy = guiObject(frame, "BuyButton"), owned = guiObject(frame, "Owned"), soonUntil = nil, cloned = true }
 	onClick(card.buy, function()
 		buy(card)

@@ -106,6 +106,10 @@ local function paintPoll()
 			live = true
 			local left = math.max(0, math.ceil((tonumber(data.EndsAt) or 0) - Workspace:GetServerTimeNow()))
 			status = `Poll running · {left} s left · {total} vote{if total == 1 then "" else "s"}`
+			if ctx.f2r == true then
+				-- L-918 (v10, RichText) : « RUNNING » en vert, le reste en blanc
+				status = `RUNNING<font color="#FFFFFF"> · {total} votes · {left // 60}:{string.format("%02d", left % 60)} left</font>`
+			end
 		end
 	end
 	tools.setText(root, "PollStatus", status)
