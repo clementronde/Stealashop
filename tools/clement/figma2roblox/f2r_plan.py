@@ -20,10 +20,14 @@ import os
 
 # --- constantes de calibrage Figma -> Roblox (à mesurer une fois dans Studio, voir README) -------------
 CALIB = {
-    "text_k": 1.0,          # TextSize Roblox = taille Figma x text_k (arrondie à l'entier : TextSize est un entier)
-    "line_natural": 1.2,    # hauteur de ligne naturelle de la police, en fraction du corps (LineHeight = lh Figma / line_natural)
-    "text_stroke_k": 1.0,   # UIStroke de texte (ScaledSize) : Thickness = épaisseur Figma / corps Figma x text_stroke_k
-    "frame_stroke_k": 1.0,  # UIStroke de cadre (FixedSize) : Thickness = épaisseur Figma en px x frame_stroke_k
+    "text_k": 1.0,          # réglage fin en plus du calcul par police (voir roblox_em) ; 1,0 = aucun
+    "roblox_em": 1.053,     # MESURÉ (14/12, 2 polices, 5 textes) : le corps réellement dessiné par Roblox = TextSize x roblox_em / (ascendante + descendante de la police, en em)
+    "line_natural": 1.0,    # MESURÉ : Roblox écarte les lignes de LineHeight x corps dessiné (pas x TextSize) ; 1,0 = LineHeight = hauteur de ligne Figma / corps dessiné
+    "text_stroke_k": 1.0,   # UIStroke de texte (ScaledSize) : Thickness = épaisseur Figma x échelle / TextSize x text_stroke_k
+    "frame_stroke_k": 1.0,  # UIStroke de cadre : épaisseur Figma x frame_stroke_k
+    "scaled": 1.0,          # 1 = tout suit la taille de l'écran (texte en TextScaled, contours en ScaledSize) ; 0 = tailles en pixels, exactes seulement à 844 de large
+    "scaled_k": 1.0,        # TextScaled : réglage fin en plus du facteur de police (roblox_em / ligne de la police, déjà compté). 1,0 = aucun ; lot 21 : sans ce facteur, Montserrat 0,83 à 0,90, Luckiest Guy 1,02 à 1,06
+    "scaled_margin": 1.0,   # marge de la boîte d'un texte TextScaled (1,02 = 2 % de plus, évite qu'un arrondi fasse perdre un pixel)
     "corner_k": 1.0,        # UICorner : échelle = rayon Figma / plus petit côté x corner_k
 }
 
@@ -37,7 +41,73 @@ WEIGHTS = {
     "Medium": "Medium", "Semi Bold": "SemiBold", "SemiBold": "SemiBold", "Bold": "Bold", "Extra Bold": "ExtraBold",
     "ExtraBold": "ExtraBold", "Black": "Heavy",
 }
-SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"  # étoile (STAR) : texture de particule livrée avec le client
+# ascendante + descendante (hhea) de chaque police, en fraction du corps : lues dans les .ttf livrés avec Roblox
+# (content/fonts : Montserrat-Black 0,968 + 0,251 ; LuckiestGuy 1440 + 608 sur 2048 ; FredokaOne 0,974 + 0,236).
+def roblox_fonts():
+    """Chemins des vraies polices livrées avec le client Roblox (Montserrat Black, Luckiest Guy, Fredoka One) ; {} si absentes."""
+    import glob
+    names = {"Montserrat": "Montserrat-Black.ttf", "Luckiest Guy": "LuckiestGuy-Regular.ttf", "Fredoka One": "FredokaOne-Regular.ttf"}
+    base = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Roblox", "Versions", "*", "content", "fonts")
+    for d in sorted(glob.glob(base), key=os.path.getmtime, reverse=True):
+        found = {k: os.path.join(d, v) for k, v in names.items() if os.path.exists(os.path.join(d, v))}
+        if len(found) == len(names):
+            return found
+    return {}
+
+
+_FONTS = {}
+
+
+def text_length(text, family, em):
+    """Largeur (px) d'une ligne de texte au corps `em` ; 0 si la police est introuvable."""
+    try:
+        from PIL import ImageFont
+        if not _FONTS:
+            _FONTS.update(roblox_fonts())
+        path = _FONTS.get(family)
+        if not path:
+            return 0.0
+        return ImageFont.truetype(path, 200).getlength(text) * em / 200.0
+    except Exception:
+        return 0.0
+
+
+def wrapped_lines(text, family, em, width, wrap):
+    """Nombre de lignes d'un texte au corps `em` dans `width` px (retours à la ligne de Figma gardés, mots à la suite)."""
+    paras = text.split("\n")
+    if not wrap:
+        return len(paras)
+    try:
+        from PIL import ImageFont
+        if not _FONTS:
+            _FONTS.update(roblox_fonts())
+        path = _FONTS.get(family)
+        if not path:
+            return len(paras)
+        f = ImageFont.truetype(path, 200)
+    except Exception:
+        return len(paras)
+    k = em / 200.0
+    n = 0
+    for para in paras:
+        cur, lines = "", 1
+        for wd in para.split(" "):
+            trial = (cur + " " + wd).strip()
+            if cur and f.getlength(trial) * k > width:
+                lines += 1
+                cur = wd
+            else:
+                cur = trial
+        n += lines
+    return n
+
+
+SMALL_SCALE = 0.79   # échelle de Root à 667 x 317 (min(667/844, 317/390))
+MIN_EM_PX = 11.0     # corps dessiné minimal d'un texte sur petit téléphone
+MIN_BOX_H = 13.0    # hauteur minimale (px de maquette) de la boîte d'un texte TextScaled à plancher MinTextSize
+FIT_MARGIN = 0.9     # le texte agrandi doit tenir dans 90 % de la largeur de sa boîte (marge de contour et d arrondi)
+FONT_LINE = {"Montserrat": 1.219, "Luckiest Guy": 1.0, "Fredoka One": 1.21}
+STAR_KEY = "etoile4"  # image de l'étoile à 4 branches (STAR de Figma) : data/images/etoile4.png, publiée par publier_f2r_images.ps1
 
 
 def hex_rgb(h):
@@ -60,6 +130,7 @@ class Ctx:
         self.warnings = {}
         self.images = {}  # clé (8 car. du hash) -> {"w", "h", "names": set, "visible": bool}
         self.merged = []  # (frame, texte) fusionnés en un TextLabel
+        self.hoisted = []  # (nouveau nom, cadre) : calques de recouvrement sortis d'un cadre qui coupe
         self._sizes = {}
 
     def warn(self, msg):
@@ -72,8 +143,20 @@ class Ctx:
         return 1.0
 
     def image_size(self, key):
+        # Taille d'ORIGINE de l'image dans Figma (getImageByHash().getSizeAsync()) : le PNG exporté est parfois réduit
+        # (ex. croisillon 700 px exporté en 128 px) et une tuile se mesure sur l'original : tuile = original x sf.
         if key not in self._sizes:
             size = None
+            try:
+                import json as _j
+                _p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "image_orig_sizes.json")
+                if os.path.exists(_p):
+                    _o = _j.load(open(_p, encoding="utf-8")).get(key)
+                    if _o:
+                        self._sizes[key] = tuple(_o)
+                        return self._sizes[key]
+            except Exception:
+                pass
             if self.image_dir:
                 p = os.path.join(self.image_dir, key + ".png")
                 if os.path.exists(p):
@@ -169,6 +252,8 @@ def apply_fill(pn, fill, w, h, eff, ctx, base=True):
         key = fill["hash"][:8]
         sz = ctx.image_size(key)
         im = {"key": key, "scale_type": "Crop", "transp": round(1 - clamp01(a), 3), "tile": None, "color": "#ffffff"}
+        if fill.get("tint"):
+            im["color"] = fill["tint"]   # silhouette : image teintée (ImageColor3), posée par la préparation de l'écran (Index)
         sc = fill.get("scale")
         if sc == "FIT":
             im["scale_type"] = "Fit"
@@ -194,7 +279,7 @@ def apply_fill(pn, fill, w, h, eff, ctx, base=True):
     return False
 
 
-def make_stroke(st, eff, w, h, ctx, kind, font_size=None):
+def make_stroke(st, eff, w, h, ctx, kind, font_size=None, rounded=False):
     p = st["paints"][0]
     if len(st["paints"]) > 1:
         ctx.warn("plusieurs contours superposés : seul le premier est posé")
@@ -210,45 +295,81 @@ def make_stroke(st, eff, w, h, ctx, kind, font_size=None):
     if st.get("dash"):
         ctx.warn("contour en pointillés non géré : trait plein")
     if kind == "text":
-        d["thick"] = round(st["w"] / max(font_size, 1e-6) * ctx.calib["text_stroke_k"], 4)
+        d["thick"] = round(st["w"] * ctx.px() / max(font_size, 1e-6) * ctx.calib["text_stroke_k"], 4)
         d["pos"] = None
         d["join"] = "Round" if st.get("join") == "ROUND" else "Miter"
         if st["align"] != "OUTSIDE":
             ctx.warn("contour de texte %s : traité comme extérieur" % st["align"])
     else:
-        d["thick"] = round(st["w"] * ctx.calib["frame_stroke_k"] * ctx.px(), 3)
+        if ctx.calib["scaled"]:
+            # ScaledSize : l'épaisseur suit la taille de l'élément (mesuré sur la fenêtre Trail Shop : Root 0,006 pour 4 px sur 717 px de large ; voir plus bas : c'est le plus petit côté,
+            # croix 0,055 pour 3 px sur 53 px de large) : Thickness = épaisseur Figma / largeur de l'élément
+            # 14/12 : mesuré dans le DEV (Feedback), Roblox calcule l'épaisseur sur le PLUS PETIT côté de l'élément, pas sur sa largeur :
+            # un cadre large et bas (bandeau, onglet, champ de texte) avait un contour 3 à 10 fois trop fin ou invisible.
+            d["thick"] = round(st["w"] * ctx.calib["frame_stroke_k"] / max(min(w, h), 1e-6), 5)
+            d["scaled"] = True
+        else:
+            d["thick"] = round(st["w"] * ctx.calib["frame_stroke_k"] * ctx.px(), 3)
         d["pos"] = {"INSIDE": "Inner", "OUTSIDE": "Outer", "CENTER": "Center"}[st["align"]]
-        d["join"] = "Round" if st.get("join") == "ROUND" else "Miter"
+        # un cadre à coins arrondis garde un contour arrondi : en Miter, Roblox dessine un carré noir autour d'un rond (pastille « ! »)
+        d["join"] = "Round" if (st.get("join") == "ROUND" or rounded) else "Miter"
     return d
 
 
 def make_text(tn, eff, ctx):
     t = tn["text"]
     segs = t["segs"]
-    if len(segs) > 1:
-        ctx.warn("texte à plusieurs styles : seul le premier est posé")
     s0 = segs[0]
     chars = t["chars"]
+    rich = False
+    if len(segs) > 1:
+        # plusieurs couleurs unies, même police et même corps : RichText (<font color="#rrggbb">) ; sinon seul le premier style est posé
+        same = all(g["font"] == s0["font"] and g["style"] == s0["style"] and g.get("fills") and g["fills"][0]["t"] == "solid" and g["fills"][0]["a"] == s0["fills"][0]["a"] for g in segs) if s0.get("fills") and s0["fills"][0]["t"] == "solid" else False
+        if same:
+            esc = lambda x: x.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            parts = []
+            for g in segs:
+                c = g["fills"][0]["c"]
+                parts.append(esc(g["s"]) if c == s0["fills"][0]["c"] else '<font color="%s">%s</font>' % (c, esc(g["s"])))
+            chars = "".join(parts)
+            rich = True
+        else:
+            ctx.warn("texte à plusieurs styles : seul le premier est posé")
     case = s0.get("case")
     if case == "UPPER":
         chars = chars.upper()
     elif case == "LOWER":
         chars = chars.lower()
-    if s0.get("ls"):
+    ls_k = 1.0
+    if s0.get("ls") and "\n" not in chars and ctx.calib.get("ls_fit"):
+        # Roblox n'a pas d'espacement des lettres : le corps est agrandi pour que le texte garde sa largeur de Figma (titre des odds : 15 % trop
+        # étroit dans le DEV, 14/12). Plafonné à +12 % pour ne pas déformer les glyphes.
+        ls = s0["ls"]
+        ls_px = ls["v"] / 100.0 * s0["size"] if ls.get("u") == "%" else float(ls["v"])
+        nat = text_length(chars, s0["font"], s0["size"])
+        if nat and ls_px > 0:
+            ls_k = min(1.12, (nat + len(chars) * ls_px) / nat)
+    if s0.get("ls") and ls_k == 1.0:
         ctx.warn("espacement des lettres ignoré (Roblox n'en a pas)")
     if s0.get("deco"):
         ctx.warn("soulignement / barré ignoré")
-    size_fig = s0["size"]
-    size = max(1, int(round(size_fig * ctx.calib["text_k"] * ctx.px())))
+    size_fig = s0["size"] * ls_k
     fam = FONT_FILES.get(s0["font"])
     if fam is None:
         ctx.warn("police %s inconnue : Montserrat utilisée" % s0["font"])
         fam = FONT_FILES["Montserrat"]
+    # Roblox ne dessine pas le corps demandé : son corps réel = TextSize x roblox_em / (ascendante + descendante de la police).
+    # Pour avoir le corps de Figma, TextSize = corps Figma x (ascendante + descendante) / roblox_em (entier).
+    line_em = FONT_LINE.get(s0["font"], FONT_LINE["Montserrat"])
+    kfont = line_em / ctx.calib["roblox_em"]
+    size = max(1, int(round(size_fig * ctx.calib["text_k"] * kfont * ctx.px())))
+    em = size / kfont  # corps réellement dessiné par Roblox, en px de maquette (l'arrondi de TextSize compris)
     weight = WEIGHTS.get(s0["style"], "Regular")
-    lh = 1.0
+    # hauteur de ligne de Figma, en fraction du corps (AUTO = celle de la police : ascendante + descendante)
+    lh_fig = line_em
     if s0.get("lh"):
-        lh_fig = s0["lh"]["v"] / 100.0 if s0["lh"]["u"] == "%" else s0["lh"]["v"] / size_fig
-        lh = round(lh_fig / ctx.calib["line_natural"], 3)
+        lh_fig = s0["lh"]["v"] / 100.0 if s0["lh"]["u"] == "%" else s0["lh"]["v"] / s0["size"]
+    lh = round(lh_fig * size_fig * ctx.px() / em / ctx.calib["line_natural"], 3)
     color, transp, grad = "#ffffff", 0.0, None
     fills = s0.get("fills") or []
     if fills:
@@ -261,15 +382,17 @@ def make_text(tn, eff, ctx):
         else:
             ctx.warn("remplissage de texte %s non géré" % f["t"])
     return {
-        "text": chars, "family": fam, "weight": weight, "size": size, "size_fig": size_fig, "color": color, "transp": transp,
+        "text": chars, "family": fam, "weight": weight, "size": size, "em": em, "size_fig": size_fig, "lh_fig": lh_fig, "scaled": False, "color": color, "transp": transp,
         "grad": grad, "ha": {"LEFT": "Left", "CENTER": "Center", "RIGHT": "Right", "JUSTIFIED": "Left"}[t["ha"]],
         "va": {"TOP": "Top", "CENTER": "Center", "BOTTOM": "Bottom"}[t["va"]],
-        "wrap": t["auto"] in ("NONE", "HEIGHT"), "line_h": lh, "family_name": s0["font"],
+        "wrap": t["auto"] in ("NONE", "HEIGHT"), "line_h": lh, "family_name": s0["font"], "rich": rich,
     }
 
 
 def is_text_wrapper(n):
     kids = n.get("children") or []
+    if n.get("keep"):   # cadre dont le nom et celui de son texte sont au contrat (ex. Hint > HintLabel) : jamais fusionnés
+        return False
     if n["type"] != "FRAME" or len(kids) != 1 or kids[0]["type"] != "TEXT" or kids[0].get("hidden"):
         return False
     if n.get("rot") or kids[0].get("rot") or any(f["t"] == "image" for f in n.get("fills", [])):
@@ -289,6 +412,8 @@ def shadow_node(pn, fx, eff, ctx, text_like=False):
     sh = new_node("F2R_Shadow_" + pn["name"], "TextLabel" if text_like else "Frame",
                   (x + fx["ox"] - sp, y + fx["oy"] - sp, w + 2 * sp, h + 2 * sp), pn["parent"])
     sh["rot"], sh["anchor"], sh["visible"] = pn["rot"], pn["anchor"], pn["visible"]
+    sh["sh_base"], sh["sh_d"] = pn, (fx["ox"] - sp, fx["oy"] - sp, 2 * sp)   # l'ombre suit son texte quand le convertisseur le déplace ou l'agrandit
+    if pn.get("cons"): sh["cons"] = pn["cons"]
     sh["corner"] = pn["corner"]
     transp = round(1 - clamp01(fx["a"] * eff), 3)
     if fx["blur"]:
@@ -325,6 +450,81 @@ def inner_shadow_nodes(pn, fx, eff, ctx):
     return out
 
 
+def scaled_text_rect(pn, tn, ty, th, tw, parent_h, ctx, quiet=False):
+    """Texte qui suit la taille de l'écran : TextScaled, dont le corps dessiné est (hauteur de la boîte) / (lignes x interligne).
+    La boîte du texte est donc ramenée à lignes x interligne de Figma, en gardant son ancrage (haut, centre ou bas).
+    Renvoie le (y, hauteur) de la boîte du texte dans son parent. Sans effet si calib scaled = 0."""
+    t = pn["text"]
+    if not ctx.calib["scaled"]:
+        return ty, th
+    fam_name = t["family_name"]
+    lines = wrapped_lines(t["text"], fam_name, t["size_fig"], tw, t["wrap"])
+    # Mesuré en Studio (lot 21) : TextScaled choisit le TextSize d'après (hauteur de la boîte / lignes) et ignore LineHeight, puis Roblox
+    # dessine un corps de TextSize x (roblox_em / hauteur de ligne de la police) : 0,863 en Montserrat, 1,055 en Luckiest Guy. Le corps
+    # voulu (celui de Figma) demande donc une boîte de lignes x corps x kfont, quelle que soit l'interligne de Figma (c'est lui qui
+    # faisait sortir les textes en interligne 100 % 12 % trop étroits et ceux en interligne automatique à la bonne taille).
+    kfont = FONT_LINE.get(t["family_name"], FONT_LINE["Montserrat"]) / ctx.calib["roblox_em"]
+    nh = lines * t["size_fig"] * kfont * ctx.calib["scaled_margin"] / ctx.calib["scaled_k"]
+    va = tn["text"]["va"]
+    if va == "TOP":
+        ny = ty
+    elif va == "BOTTOM":
+        ny = ty + th - nh
+    else:
+        ny = ty + (th - nh) / 2
+    t["scaled"] = True
+    t["lines"] = lines
+    # Petit téléphone : le texte ne descend pas sous MIN_EM_PX (corps dessiné) quand la fenêtre est réduite à SMALL_SCALE (667 x 317).
+    # Le plancher n'est posé que si le texte, agrandi à 11, tient encore dans sa boîte rétrécie (même nombre de lignes) ;
+    # sinon il reste proportionnel et on le signale.
+    small = ctx.calib.get("small_scale", SMALL_SCALE)
+    floor_em = ctx.calib.get("min_em_px", MIN_EM_PX)
+    if floor_em and t["size_fig"] * small < floor_em - 0.05:
+        if wrapped_lines(t["text"], fam_name, floor_em, tw * small * FIT_MARGIN, t["wrap"]) <= lines:
+            t["min_ts"] = round(floor_em * kfont, 3)
+        else:
+            key = "texte sous %g px à 667 x 317 : %s « %s » (ne tient pas à %g px dans sa boîte)" % (floor_em, tn["name"], t["text"].replace("\n", " "), floor_em)
+            if key not in getattr(ctx, "_below", set()):
+                ctx._below = getattr(ctx, "_below", set()) | {key}
+                ctx.warn(key)
+    # Mesuré dans le DEV (boutique v9) : un texte à plancher MinTextSize est dessiné à 12 px de haut au moins ; si sa boîte est plus basse
+    # (étiquettes de rareté de 7 px), il est rogné (TextFits = false). Sa boîte prend donc MIN_BOX_H px de haut par ligne, ancrage gardé.
+    if t.get("min_ts") and nh < MIN_BOX_H * lines:
+        nh2 = MIN_BOX_H * lines
+        ny = ny if va == "TOP" else (ny + nh - nh2 if va == "BOTTOM" else ny + (nh - nh2) / 2)
+        nh = nh2
+    if not quiet and (ny < -0.3 or ny + nh > parent_h + 0.3):
+        ctx.warn("texte TextScaled plus haut que son cadre (%s) : boîte débordante, à vérifier" % tn["name"])
+    return ny, nh
+
+
+
+def _tint_blended_image(got, prev_kids, bm, ctx):
+    """Roblox n'a pas de mode de fusion. Un motif en OVERLAY / MULTIPLY (croisillons des onglets, des CLAIM, de BUY) posé sur un
+    fond de couleur : on teinte l'image (ImageColor3) avec la couleur de ce fond assombrie, comme le fait Overlay (lignes de la
+    même teinte, plus foncées), au lieu de lignes grises. Règle générale, pour tous les écrans."""
+    base = None
+    for k in reversed(prev_kids):
+        if k.get("grad") and k["grad"].get("stops"):
+            st = k["grad"]["stops"]
+            cs = [hex_rgb(s[1] if isinstance(s, (tuple, list)) else s["c"]) for s in st]
+            base = tuple(sum(c[i] for c in cs) / len(cs) for i in range(3))
+            break
+        if k.get("bg") and k["bg"][0]:
+            base = hex_rgb(k["bg"][0]); break
+    for pn in got:
+        im = pn.get("image")
+        if not im or not base:
+            continue
+        # Le motif est sombre (rainures) : multiplié tel quel il fait des lignes grises. Teinté de la couleur du fond et
+        # rendu transparent à 50 %, il donne des lignes de la teinte du bouton, plus foncées, comme Overlay.
+        mx = max(base) or 1.0
+        im["color"] = "#%02x%02x%02x" % tuple(int(max(0, min(255, c / mx * 255))) for c in base)
+        # Motif C (Clément, 14/12) : dans Figma l'opacité et l'échelle de tuile du croisillon sont déjà divisées par 2 ;
+        # Roblox : opacité = 0,5 x l'opacité de Figma (transparence 0,5 pour 1 ; 0,75 pour 0,5), sans autre facteur.
+        im["transp"] = round(1 - 0.5 * (1 - im["transp"]), 3)
+        ctx.warn("fusion %s approchée : image teintée de la couleur du fond, transparence 0,5" % bm)
+
 def convert(n, pbox, eff, ctx, top=False):
     """Nœud Figma -> liste de nœuds du plan (ombres d'abord, le nœud en dernier)."""
     pw, ph = pbox
@@ -358,7 +558,7 @@ def convert(n, pbox, eff, ctx, top=False):
         cls = "ImageLabel"
     if n["type"] == "STAR":
         cls = "ImageLabel"
-    forced = ctx.button_names.get(n["name"])
+    forced = n.get("cls") or ctx.button_names.get(n["name"])
     if forced:
         cls = forced
     elif n["name"].endswith("Button") and cls in ("Frame", "TextLabel", "ImageLabel"):
@@ -367,15 +567,29 @@ def convert(n, pbox, eff, ctx, top=False):
     pn = new_node(n["name"], cls, (x, y, w, h), (pw, ph), n["id"])
     pn["rot"] = round(-rot, 3)
     pn["anchor"] = anchor
+    if top and not rot and (n.get("ch") in ("MAX", "CENTER") or n.get("cv") in ("MAX", "CENTER")):
+        pn["cons"] = (n.get("ch", "MIN"), n.get("cv", "MIN"))  # contraintes Figma : ancrage droite / bas / centre, lu par f2r_convert.spec
+    for ax_ in ((n.get("ch"), n.get("cv")) if top else ()):
+        if ax_ in ("SCALE", "LEFT_RIGHT", "TOP_BOTTOM"):
+            ctx.warn("contrainte %s traitée comme MIN (le cadre reste en Scale)" % ax_)
     pn["visible"] = not n.get("hidden", False)
+    if n.get("placeholder_c"): pn["placeholder_c"] = n["placeholder_c"]   # TextBox : couleur grise de l'invite (PlaceholderColor3), lue dans la maquette
     pn["clip"] = bool(n.get("clip"))
+    if n.get("pad"): pn["padding"] = tuple(n["pad"])  # UIPadding (l, r, t, b) en fractions, posé à la main (ex. liste dont les en-têtes restent fixes)
+    pn["max_ts"] = n.get("max_ts")       # plafond du corps (UITextSizeConstraint.MaxTextSize) : en PC le texte ne grossit pas au point de toucher les bords
+    pn["ts_range"] = n.get("ts_range")   # [min, max, hauteur réelle de la boîte] : TextScaled borné (noms d'objets et raretés de l'Index)
+    pn["fixed_px"] = n.get("fixed_px")   # texte dont le corps réel est le même partout (noms d'objets de l'Index) : UITextSizeConstraint Min = Max
+    pn["grid"] = n.get("grid")  # {cw, ch, px, py, cols} : grille que le code remplit en clonant Template
+    pn["scrollY"] = bool(n.get("scrollY"))  # liste qui défile à la verticale (ChoiceList, ZoneList...)
     pn["corner"] = corner_scale(n.get("radius"), w, h, ctx, n["name"])
 
     # remplissages
     is_img = False
     if n["type"] == "STAR":
-        col = fills[0]["c"] if fills else "#ffffff"
-        pn["image"] = {"key": None, "raw": SPARKLE, "scale_type": "Fit", "transp": round(1 - clamp01((fills[0]["a"] if fills else 1) * eff), 3), "tile": None, "color": col}
+        col = (fills[0].get("c") or "#ffffff") if fills else "#ffffff"
+        # l'étoile de Figma (STAR, contour intérieur jaune) devient une image d'étoile à 4 branches (data/images/etoile4.png), sans UIStroke :
+        # le contour de cadre dessinait un carré jaune autour d'un point (lot 21) ; la texture de particule de Roblox n'est qu'un point
+        pn["image"] = {"key": STAR_KEY, "scale_type": "Fit", "transp": round(1 - clamp01((fills[0]["a"] if fills else 1) * eff), 3), "tile": None, "color": "#ffffff"}
     elif fills:
         is_img = apply_fill(pn, fills[0], w, h, eff, ctx)
         for i, f in enumerate(fills[1:], start=2):
@@ -396,8 +610,8 @@ def convert(n, pbox, eff, ctx, top=False):
             info["names"].add(n["name"])
             info["visible"] = info["visible"] or pn["visible"]
     # contour du cadre
-    if n.get("stroke") and n["type"] != "TEXT":
-        pn["strokes"].append(make_stroke(n["stroke"], eff, w, h, ctx, "border"))
+    if n.get("stroke") and n["type"] not in ("TEXT", "STAR"):
+        pn["strokes"].append(make_stroke(n["stroke"], eff, w, h, ctx, "border", rounded=bool(pn["corner"])))
 
     # texte (fusionné ou propre)
     if tn is not None:
@@ -406,12 +620,39 @@ def convert(n, pbox, eff, ctx, top=False):
         if wrapper:
             ctx.merged.append((n["name"], tn["name"]))
             tx, ty, tw, th_ = tn["x"], tn["y"], tn["w"], tn["h"]
-            pad = (tx / w, max(w - tx - tw, 0) / w, ty / h, max(h - ty - th_, 0) / h)
+            ty, th_ = scaled_text_rect(pn, tn, ty, th_, tw, h, ctx, quiet=True)
+            if pn["text"]["scaled"] and pn["text"].get("rich"):   # texte riche : mêmes marges que plus bas (+3 px, >= 13 px et texte + 2 px)
+                ha = pn["text"]["ha"]; tx -= (1.5 if ha == "Center" else 3.0 if ha == "Right" else 0.0); tw += 3.0
+                nh2 = max(13.0, th_ * 1.06 + 2.0); ty -= (nh2 - th_) / 2 if pn["text"]["va"] == "Center" else (nh2 - th_ if pn["text"]["va"] == "Bottom" else 0.0); th_ = nh2
+            if pn["text"]["scaled"] and (ty < -0.3 or ty + th_ > h + 0.3) and not (pn["bg"] or pn["grad"] or pn["image"] or pn["strokes"]):
+                # cadre sans aucun dessin : il s'agrandit pour contenir le texte (la boîte du texte doit avoir sa hauteur)
+                bx, by, bw, bh = pn["box"]
+                pn["box"] = (bx, by + ty, bw, th_)
+                h = th_
+                ty = 0
+            elif pn["text"]["scaled"] and (ty < -0.3 or ty + th_ > h + 0.3):
+                ctx.warn("texte TextScaled plus haut que son cadre (%s) : boîte débordante, à vérifier" % tn["name"])
+            pad = (tx / w, max(w - tx - tw, 0) / w, max(ty, 0) / h, max(h - ty - th_, 0) / h)
             if max(abs(tx), abs(ty), abs(w - tx - tw), abs(h - ty - th_)) > 0.3:
                 pn["padding"] = tuple(round(v, 5) for v in pad)
             pn["text_box"] = (tx, ty, tw, th_)
+        else:
+            # texte nu : la boîte du calque est la boîte du texte
+            ny, nh = scaled_text_rect(pn, tn, 0, h, w, h, ctx)
+            if pn["text"]["scaled"]:
+                bx, by, bw, bh = pn["box"]
+                if pn["text"].get("rich"):
+                    # texte riche (plusieurs couleurs, taille fixe) : même marge que les autres textes, +3 px en largeur (ancrage gardé),
+                    # hauteur >= 13 px et >= texte + 2 px (Studio le trouvait coupé d'1 px : cadre 84 x 18, texte 83 x 19)
+                    ha = pn["text"]["ha"]
+                    bx = bx - (1.5 if ha == "Center" else 3.0 if ha == "Right" else 0.0)
+                    bw += 3.0
+                    nh2 = max(13.0, nh * 1.06 + 2.0)
+                    ny -= (nh2 - nh) / 2 if pn["text"]["va"] == "Center" else (nh2 - nh if pn["text"]["va"] == "Bottom" else 0.0)
+                    nh = nh2
+                pn["box"] = (bx, by + ny, bw, nh)
         if tn.get("stroke"):
-            pn["strokes"].append(make_stroke(tn["stroke"], eff_t, tn["w"], tn["h"], ctx, "text", pn["text"]["size_fig"]))
+            pn["strokes"].append(make_stroke(tn["stroke"], eff_t, tn["w"], tn["h"], ctx, "text", pn["text"]["size"]))
         if len(pn["strokes"]) == 2:
             ctx.warn("deux UIStroke (cadre + texte) sur un TextLabel : à vérifier en Studio")
 
@@ -434,12 +675,44 @@ def convert(n, pbox, eff, ctx, top=False):
         pn["kids"].extend(inner_shadow_nodes(pn, f, eff, ctx))
 
     # enfants
+    ch_ = h
+    if pn["scrollY"]:
+        # liste qui défile : si son contenu visible dépasse sa hauteur, les enfants se placent en Scale d'un canvas aussi haut que ce contenu
+        ext = max([c["y"] + c["h"] for c in n.get("children", []) or [] if not c.get("hidden")] or [0])
+        if ext > h + 1.0:
+            ch_ = round(ext + 2.0, 3)
+            pn["canvas_h"] = ch_
     if not wrapper:
         for c in n.get("children", []) or []:
-            pn["kids"].extend(convert(c, (w, h), eff, ctx))
+            if c.get("mask") and n["type"] == "GROUP":
+                # Masque Figma : sa forme coupe ses frères et ne se dessine pas. Roblox : le groupe devient un cadre qui coupe
+                # (ClipsDescendants) avec les coins du masque ; la forme du masque n'est pas dessinée (sinon un aplat vert
+                # recouvre le bouton : BUG de Feedback). Règle générale, pour tous les écrans.
+                pn["clip"] = True
+                pn["corner"] = corner_scale(c.get("radius"), c["w"], c["h"], ctx, n["name"])
+                continue
+            got = convert(c, (w, ch_), eff, ctx)
+            if c.get("bm") in ("OVERLAY", "SOFT_LIGHT", "MULTIPLY", "COLOR_BURN"):
+                _tint_blended_image(got, pn["kids"], c["bm"], ctx)
+            pn["kids"].extend(got)
     if n.get("pruned"):
         ctx.warn("contenu de %s volontairement non lu (PRUNE)" % n["name"])
-    return out_shadows + [pn]
+    # Un cadre qui coupe (ClipsDescendants) coupe aussi le contour extérieur d'un calque de recouvrement (Today : contour jaune du jour
+    # courant, lot 21) : ce calque sort du cadre et se pose juste après lui, nommé <calque>_<cadre> (Today_Day3), même boîte, même ordre.
+    hoisted = []
+    if pn["clip"] and not top:
+        for k in list(pn["kids"]):
+            outer = [s for s in k["strokes"] if s["kind"] == "border" and s.get("pos") == "Outer"]
+            kx, ky, kw, kh = k["box"]
+            if outer and not (k["bg"] or k["grad"] or k["image"]) and max(abs(kx), abs(ky), abs(kw - w), abs(kh - h)) < 0.3:
+                pn["kids"].remove(k)
+                k["name"] = "%s_%s" % (k["name"], pn["name"])
+                k["box"], k["parent"], k["anchor"] = pn["box"], pn["parent"], pn["anchor"]
+                k["rot"] = pn["rot"]
+                if pn.get("cons"): k["cons"] = pn["cons"]
+                hoisted.append(k)
+                ctx.hoisted.append((k["name"], pn["name"]))
+    return out_shadows + [pn] + hoisted
 
 
 def build_plan(data, image_dir=None, calib=None, ref_width=None, button_names=None, aspect_names=("Root",)):
@@ -451,6 +724,7 @@ def build_plan(data, image_dir=None, calib=None, ref_width=None, button_names=No
         kids.extend(convert(c, (tree["w"], tree["h"]), 1.0, ctx, top=True))
     for k in kids:
         if k["name"] in aspect_names and not k["name"].startswith("F2R_"):
+            k.pop("cons", None)   # le Root garde son centrage par AspectRatio
             x, y, w, h = k["box"]
             k["aspect"] = round(w / h, 5)
             k["anchor"] = 0.5

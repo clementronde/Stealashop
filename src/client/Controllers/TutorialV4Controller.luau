@@ -71,6 +71,11 @@
 -- L-905 (tuto v5, Features.TutorialV5 ; Config/Tutorial.V5) : ctx.v5 (RUN TO YOUR SHOP!, second vol guidé, TUTORIAL COMPLETE! et
 -- le nom de l'objet offert) ; la case de l'arme achetée pour BREAK WINDOWS FASTER (pas les poings) ; parmi plusieurs cases du
 -- même nom, celle qui est montrée ; la consigne passée à TutorialController.SetGuideKey (règle du rectangle, V5.World).
+-- L-905, correctif du 14/12 soir (Features.TutorialV5Fix) : chevrons au sol FX_Tuto_GroundArrows et flèche rouge du monde
+-- FX_Tuto_Arrow3D (Config/Tutorial.V5.Ground, Arrow3D) à la place de la ligne d'écran et de la flèche sur la cible (modèles
+-- absents : comme avant ; la flèche de bord reste, cible hors de l'écran) ; main posée sur l'élément d'écran d'après les
+-- AbsolutePosition ; pendant le tuto, masque HudMask Tutorial.V5.Mask (ADMIN, colonnes du HUD), retiré à la fin. GetState :
+-- Ground, Arrow3D, Masked.
 --
 -- API (client) :
 --   TutorialV4Controller.GetState() -> { On, Key, Text, Sub, Gesture, Demo, Gui, Corners, Input, Edge, Goal, Fallback, Aid,
@@ -122,6 +127,25 @@ local AuraMerge: any = (function(): any
 	local ok, result = pcall(require, module :: any)
 	return if ok and type(result) == "table" then result else nil
 end)()
+
+-- L-853 (Features.BarsHpStyle / BarsHpStyleDev) : barres de repli du code au style « barre de PV » de Clément
+-- (Controllers/UI/BarStyle). Module absent (bancs à liste de modules fixe) : coupé, barres grises comme avant.
+local BarStyle: any = (function(): any
+	local ui = script.Parent:FindFirstChild("UI")
+	local module = if ui then ui:FindFirstChild("BarStyle") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
+
+local function styleBar(track: GuiObject?, fill: GuiObject?)
+	local api = BarStyle
+	if api ~= nil then
+		pcall(api.Apply, track, fill)
+	end
+end
 
 local LoadingGate: any = (function(): any
 	local module = Shared:FindFirstChild("LoadingGate")
@@ -543,6 +567,7 @@ local function bar(name: string, parent: Instance, position: UDim2, size: UDim2)
 	fill.BackgroundColor3 = GOLD
 	fill.BorderSizePixel = 0
 	fill.Parent = frame
+	styleBar(frame, fill) -- L-853 : coupé, rien (gris et or comme avant)
 	return frame, fill
 end
 
@@ -743,6 +768,7 @@ local function makeGesture(gui: Instance): Gesture
 			fill.BackgroundColor3 = GOLD
 			fill.BorderSizePixel = 0
 			fill.Parent = label
+			styleBar(nil, fill) -- L-853 : remplissage lime du maintien ; coupé, or comme avant
 		end
 		demos[name] = label
 	end
@@ -1798,6 +1824,206 @@ local function updatePath(feet: Vector3?, finish: Vector3?)
 	pathShown = #marks
 end
 
+------------------------------------------------------------------------------
+-- L-905, correctif du 14/12 soir (Features.TutorialV5Fix ; Config/Tutorial.V5.Ground, Arrow3D ; TUT-002 v6) : chevrons jaunes
+-- au sol et flèche rouge du monde, copies des modèles validés de Clément dans le dossier de la caméra (rien n'est répliqué),
+-- posées à chaque image (animate). Modèle absent : rien ici, la ligne d'écran et la flèche sur la cible d'avant restent.
+------------------------------------------------------------------------------
+
+local GROUND = Tutorial.V5.Ground
+local ARROW3D = Tutorial.V5.Arrow3D
+
+local function fxAsset(name: string): Instance?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local fx = if assets then assets:FindFirstChild("FX") else nil
+	return if fx then fx:FindFirstChild(name, true) else nil
+end
+
+-- Distances au joueur (studs) des pointes des chevrons, pour une cible à `distance` studs (TUT-002 : « plus gros, plus serrés »).
+local function groundLayout(distance: number, spec: any): { number }
+	local count = math.clamp(math.floor((distance - spec.Lead - spec.EndGap) / spec.Spacing) + 1, 1, spec.Max)
+	local limit = math.max(distance - spec.EndGap, 0)
+	local out: { number } = {}
+	for i = 0, count - 1 do
+		table.insert(out, math.min(spec.Lead + spec.Spacing * i, limit))
+	end
+	return out
+end
+
+-- Transparence de l'image du chevron `index` (0 : le plus proche du joueur) : la crête part du joueur vers la cible.
+local function groundFade(index: number, clock: number, count: number, speed: number): number
+	local phase = (clock * speed - index) % math.max(count, 6)
+	local clarity = math.clamp(1 - phase / 2, 0, 1)
+	return 0.5 - 0.5 * clarity
+end
+
+type Chevron = { model: Instance, image: GuiObject?, shown: boolean }
+local chevrons: { Chevron } = {}
+local chevronSource: Instance? = nil -- le Chevron du modèle de Clément copié dans `chevrons`
+-- posés par refresh (consigne de déplacement, loin de la cible ; source : le modèle de Clément, cherché à 10 Hz) :
+type Wanted3d = { target: Vector3, object: Instance?, source: Instance }
+local groundWanted: Wanted3d? = nil
+local groundCount = 0
+local arrowClone: Instance? = nil
+local arrowAnchor: BasePart? = nil
+local arrowSource: Instance? = nil
+local arrowWanted: Wanted3d? = nil
+local arrowShown3d = false
+local groundRays = RaycastParams.new()
+groundRays.FilterType = Enum.RaycastFilterType.Exclude
+groundRays.RespectCanCollide = true -- le sol, pas les volumes invisibles (Bounds) ni le petit décor
+
+local function moveTo(object: Instance, cf: CFrame)
+	if object:IsA("Model") then
+		(object :: Model):PivotTo(cf)
+	elseif object:IsA("BasePart") then
+		(object :: BasePart).CFrame = cf
+	end
+end
+
+local function hide3d()
+	for _, chevron in chevrons do
+		if chevron.shown then
+			chevron.shown = false
+			chevron.model.Parent = nil
+		end
+	end
+	groundCount = 0
+	if arrowClone and arrowShown3d then
+		arrowClone.Parent = nil
+	end
+	arrowShown3d = false
+end
+
+local function placeGround(clock: number, still: boolean)
+	local wanted = groundWanted
+	local root = rootPart()
+	local source = if wanted then wanted.source else nil
+	local template = if source then (source:FindFirstChild("Chevron") or source) else nil
+	local parent = if template then worldFolder() else nil
+	local tips: { number } = {}
+	local feet, dir = Vector3.zero, Vector3.zero
+	if wanted and root and template and parent then
+		local a, b = pathEnd(root, wanted.object, wanted.target)
+		local flat = Vector3.new(b.X - a.X, 0, b.Z - a.Z)
+		if flat.Magnitude > 0.1 then
+			feet, dir = a, flat.Unit
+			tips = groundLayout(flat.Magnitude, GROUND)
+		end
+	end
+	if template ~= nil and template ~= chevronSource then
+		for _, chevron in chevrons do
+			chevron.model:Destroy() -- modèle de Clément remplacé : nouvelles copies
+		end
+		chevrons, chevronSource = {}, template
+	end
+	while template and #chevrons < #tips do
+		local copy = (template :: Instance):Clone()
+		local image = copy:FindFirstChild("Arrow", true)
+		table.insert(chevrons, { model = copy, image = if image and image:IsA("GuiObject") then image :: GuiObject else nil, shown = false })
+	end
+	if #tips > 0 and parent then
+		local filter: { Instance } = { parent :: Instance }
+		for _, player in Players:GetPlayers() do
+			if player.Character then
+				table.insert(filter, player.Character :: Model)
+			end
+		end
+		groundRays.FilterDescendantsInstances = filter
+	end
+	local count = 0
+	for index, chevron in chevrons do
+		local tip = tips[index]
+		local hit: RaycastResult? = nil
+		if tip ~= nil then
+			local point = feet + dir * tip
+			hit = Workspace:Raycast(point + Vector3.new(0, GROUND.RayUp, 0), Vector3.new(0, -GROUND.RayDown, 0), groundRays)
+		end
+		if hit then
+			local at = hit.Position + hit.Normal * GROUND.Lift - dir * GROUND.TipOffset -- la pointe du dessin sur le point voulu
+			moveTo(chevron.model, CFrame.lookAt(at, at + dir, hit.Normal))
+			local image = chevron.image
+			if image and (image:IsA("ImageLabel") or image:IsA("ImageButton")) then
+				(image :: any).ImageTransparency = if still then 0 else groundFade(index - 1, clock, #tips, GROUND.WaveSpeed)
+			end
+			if not chevron.shown then
+				chevron.shown = true
+				chevron.model.Parent = parent
+			end
+			count += 1
+		elseif chevron.shown then
+			chevron.shown = false
+			chevron.model.Parent = nil
+		end
+	end
+	groundCount = count
+end
+
+local function placeArrow3d(clock: number, still: boolean)
+	local wanted = arrowWanted
+	local source = if wanted then wanted.source else nil
+	local parent = if source then worldFolder() else nil
+	if source ~= nil and source ~= arrowSource then
+		if arrowClone then
+			arrowClone:Destroy()
+		end
+		local copy = (source :: Instance):Clone()
+		local anchor = if copy:IsA("BasePart") then copy else copy:FindFirstChild("Anchor", true)
+		arrowClone, arrowSource = copy, source
+		arrowAnchor = if anchor and anchor:IsA("BasePart") then anchor :: BasePart else nil
+		arrowShown3d = false
+	end
+	if wanted == nil or parent == nil or arrowClone == nil or arrowAnchor == nil then
+		if arrowClone and arrowShown3d then
+			arrowClone.Parent = nil
+		end
+		arrowShown3d = false
+		return
+	end
+	local top: Vector3 = wanted.target + Vector3.new(0, ARROW3D.PointHeight, 0)
+	local object = wanted.object
+	if object then
+		local cf, size = boxOf(object)
+		if cf and size then
+			top = cf.Position + Vector3.new(0, size.Y / 2, 0)
+		end
+	end
+	local bounce = if still then 0 else ARROW3D.Bounce * (0.5 + 0.5 * math.sin(2 * math.pi * clock / ARROW3D.Period))
+	;(arrowAnchor :: BasePart).CFrame = CFrame.new(top + Vector3.new(0, ARROW3D.Hover + bounce, 0))
+	if not arrowShown3d then
+		arrowShown3d = true
+		;(arrowClone :: Instance).Parent = parent
+	end
+end
+
+-- L-905 correctif (4) : pendant le tuto, ADMIN et les colonnes du HUD masqués (Controllers/UI/HudMask, Tutorial.V5.Mask).
+local hudMask: any = nil -- false : module absent (banc)
+local maskPushed = false
+local function setTutorialMask(want: boolean)
+	if want == maskPushed then
+		return
+	end
+	if hudMask == nil then
+		local ui = script.Parent:FindFirstChild("UI")
+		local module = if ui then ui:FindFirstChild("HudMask") else nil
+		local ok, result = false, nil
+		if module and module:IsA("ModuleScript") then
+			ok, result = pcall(require, module :: any)
+		end
+		hudMask = if ok and type(result) == "table" then result else false
+	end
+	maskPushed = want
+	if hudMask == false then
+		return
+	end
+	local spec = Tutorial.V5.Mask
+	if want then
+		pcall(hudMask.Push, spec.Key, { HideScreens = {}, HideParts = { [spec.Screen] = spec.Hide } })
+	else
+		pcall(hudMask.Pop, spec.Key)
+	end
+end
+
 local lastGuide: TutorialV4.Guide? = nil
 local lastInput: string = "Keyboard"
 local edgeShown = false
@@ -2039,6 +2265,9 @@ local function hideAll()
 	hideCorners()
 	hideLock()
 	updatePath(nil, nil)
+	groundWanted, arrowWanted = nil, nil -- L-905 correctif (1)
+	hide3d()
+	setTutorialMask(false) -- L-905 correctif (4) : le HUD rendu
 	demoName = nil
 	wantedText, wantedSub, textChangedAt = "", nil, nil
 	updateShopSign(false)
@@ -2199,6 +2428,12 @@ local function refresh()
 	-- L-905 (tuto v5) : interrupteur, et l'objet offert à la fin (nom, minutes de son antivol) pour TUTORIAL COMPLETE!.
 	local v5 = TutorialV4.On(Features, isDev, "TutorialV5")
 	ctx.v5 = v5
+	-- L-905, correctif du 14/12 soir (Features.TutorialV5Fix, par-dessus le v5) : modèles 3D du chemin (absents : nil, comme
+	-- avant), main sur l'élément d'écran d'après les AbsolutePosition, HUD allégé pendant le tuto.
+	local fix = v5 and TutorialV4.On(Features, isDev, "TutorialV5Fix")
+	local groundAsset = if fix then fxAsset(GROUND.Asset) else nil
+	local arrowAsset = if fix then fxAsset(ARROW3D.Asset) else nil
+	setTutorialMask(fix and step > 0)
 	if v5 and hint == "TutorialComplete" then
 		local giftDef = Items.ById[Tutorial.V5.Gift.ItemId]
 		ctx.giftName = if giftDef then giftDef.DisplayName else nil
@@ -2300,6 +2535,7 @@ local function refresh()
 	lastGuide = result
 
 	-- Ligne d'objectif.
+	groundWanted, arrowWanted = nil, nil -- L-905 correctif (1) : reposés plus bas s'il le faut
 	local hidden = covered() or result.Text == ""
 	local objective = resolveObjective(not hidden)
 	if objective then
@@ -2335,12 +2571,14 @@ local function refresh()
 		local ex, ey, angle = nil, nil, nil
 		local onTarget = false
 		local moving = not marks and TutorialV4.Moves(result.Key)
+		local want3d = false -- L-905 correctif (1)
 		if target and camera and (result.Gestures or moving) and result.Gui == nil and not hidden then
 			local projected = camera:WorldToViewportPoint(target)
 			ex, ey, angle = TutorialV4.EdgePoint(projected.X, projected.Y, projected.Z, camera.ViewportSize.X, camera.ViewportSize.Y)
 			-- L-893 (v5.1, a) : cible à l'écran, consigne de déplacement, sans marques : la même flèche au centre du bord haut de la
 			-- cible, pointe vers le bas ; à V4.ArrowArrive studs, plus rien (arrivé).
 			local far = root == nil or (root.Position - target).Magnitude > V4.ArrowArrive
+			want3d = moving and far and root ~= nil
 			if ex == nil and moving and far then
 				local box = screenBox(worldObject, target, camera)
 				if box then
@@ -2349,10 +2587,18 @@ local function refresh()
 				end
 			end
 		end
+		-- L-905 correctif (1) : la flèche rouge du monde (FX_Tuto_Arrow3D) remplace celle d'écran sur la cible ; la flèche de bord
+		-- reste quand la cible est hors de l'écran (TUT-002 v6). Les chevrons au sol (FX_Tuto_GroundArrows) remplacent la ligne
+		-- d'écran, même cible hors de l'écran. Modèle absent : comme avant.
+		groundWanted = if want3d and groundAsset and target then { target = target, object = worldObject, source = groundAsset } else nil
+		arrowWanted = if want3d and arrowAsset and target then { target = target, object = worldObject, source = arrowAsset } else nil
+		if onTarget and arrowAsset ~= nil then
+			ex, ey, angle = nil, nil, nil
+		end
 		edgeShown = ex ~= nil
-		targetArrowShown = onTarget
+		targetArrowShown = onTarget and arrowAsset == nil
 		-- L-893 (v5.1, c) : la ligne au sol avec la flèche sur la cible, jamais avec la flèche de bord.
-		if onTarget and root and target then
+		if onTarget and root and target and groundAsset == nil then
 			updatePath(pathEnd(root, worldObject, target))
 		else
 			updatePath(nil, nil)
@@ -2405,7 +2651,12 @@ local function refresh()
 		if demo then
 			local x, y = 0.5, 0.55
 			local px: Vector2? = nil
-			if guiTarget then
+			if guiTarget and fix then
+				-- L-905 correctif (2) : centre de l'élément moins l'origine de Root, les deux en AbsolutePosition (même repère pour
+				-- tous les écrans) : plus 58 px trop haut entre deux écrans qui ignorent la barre de Roblox.
+				local origin: Vector2 = if gesture.root then gesture.root.AbsolutePosition else gesture.gui.AbsolutePosition
+				px = guiTarget.AbsolutePosition + guiTarget.AbsoluteSize / 2 - origin
+			elseif guiTarget then
 				px = screenPoint(guiTarget, gesture.gui)
 			elseif demo ~= "Steps" then
 				px = worldOnScreen(worldObject, target, gesture.gui)
@@ -2469,6 +2720,8 @@ local function animate()
 	animateText(clock, still)
 	animateDemo(clock, still)
 	animateLock(clock, still)
+	placeGround(clock, still) -- L-905 correctif (1) : à chaque image (rien sans consigne de déplacement)
+	placeArrow3d(clock, still)
 end
 
 function TutorialV4Controller.GetState(): { [string]: any }
@@ -2487,6 +2740,9 @@ function TutorialV4Controller.GetState(): { [string]: any }
 		Edge = edgeShown,
 		TargetArrow = targetArrowShown, -- L-893 : la flèche est au-dessus de la cible à l'écran (sinon au bord)
 		Path = pathShown, -- L-893 (v5.1) : marques de la ligne au sol montrées
+		Ground = groundCount, -- L-905 correctif (1) : chevrons 3D posés au sol
+		Arrow3D = arrowShown3d, -- L-905 correctif (1) : flèche rouge du monde posée
+		Masked = maskPushed, -- L-905 correctif (4) : ADMIN et colonnes du HUD masqués
 		Goal = if guide then guide.Goal else false,
 		Fallback = fallbackShown,
 		Aid = aidLevel, -- tranche 2 : aide graduée (0, 1 : geste démontré)

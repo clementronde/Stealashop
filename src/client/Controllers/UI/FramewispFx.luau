@@ -44,6 +44,19 @@ local Config = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")
 local UiMotion = require(Config:WaitForChild("UiMotion"))
 local Features = require(Config:WaitForChild("Features"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
+-- L-900 point 3 (Features.UiMatchMockups ; Controllers/UI/UiMatch) : pas de reflet sur un bouton grisé (lu à chaque image)
+-- ni sur l'ombre du texte LabelShadow (lu quand les copies sont faites). Module absent (bancs) : coupé, comme avant.
+local uiMatch: any = (function(): any
+	local module = script.Parent:FindFirstChild("UiMatch")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
+local function matchOn(): boolean
+	return uiMatch ~= nil and uiMatch.On() == true
+end
 
 local FW = UiMotion.AttrFx.Framewisp
 local SHEEN = UiMotion.AttrFx.ButtonSheen
@@ -869,7 +882,8 @@ local function collectParts(entry: Gleam): { Part }
 	end
 	for _, node in root:GetDescendants() do
 		local text = isText(node)
-		if (text or isImage(node)) and isPart(root, node) and (node.Name ~= "Background" or silhouette(node :: GuiObject) ~= nil) then
+		if (text or isImage(node)) and isPart(root, node) and (node.Name ~= "Background" or silhouette(node :: GuiObject) ~= nil)
+			and not (matchOn() and uiMatch.NoGleamPart(node)) then
 			local piece = node :: GuiObject
 			local dw = piece.AbsoluteSize.X
 			local pad = piece:FindFirstChild("FW_TextPad")
@@ -903,7 +917,7 @@ local function stepGleams(now: number, still: boolean)
 	local G = FW.Gleam
 	for _, entry in gleams do
 		local root = entry.object
-		if still or not shown(root) then
+		if still or not shown(root) or (matchOn() and uiMatch.GleamOff(root)) then -- L-900 point 3 : bouton grisé, aucun reflet
 			hideGleam(entry)
 			continue
 		end
@@ -972,6 +986,9 @@ local function wireGleam(object: GuiObject)
 	-- Le plugin prend le chemin simple sur tout texte ou image ; sur une racine sans texte ni image visibles (les 4
 	-- boutons : TextButton au texte vide), ce chemin ne montre rien en jeu : on prend le groupe, qui fait briller
 	-- ses pièces avec les silhouettes *_Sheen que le plugin a exportées pour ça.
+	if matchOn() and uiMatch.NoGleamPart(object) then
+		return -- L-900 point 3 : l'ombre du texte (LabelShadow) n'a jamais de reflet
+	end
 	local simple = (isText(object) and (object :: TextLabel).Text ~= "") or (isImage(object) and (object :: ImageLabel).Image ~= "")
 	local entry: Gleam = { object = object, group = not simple, parts = nil, dirty = false, since = nil, live = false }
 	if simple then
@@ -1346,7 +1363,8 @@ local function stepSheens(now: number, still: boolean)
 	local cycle = SHEEN.Pass + SHEEN.Pause
 	local span = 0.5 + SHEEN.Width
 	for _, entry in sheens do
-		if still or entry.host.BackgroundTransparency >= 1 or not shown(entry.button) then
+		if still or entry.host.BackgroundTransparency >= 1 or not shown(entry.button)
+			or (matchOn() and uiMatch.GleamOff(entry.button)) then -- L-900 point 3 : bouton grisé, aucun reflet
 			entry.since = nil
 			if entry.copy.Visible then
 				entry.copy.Visible = false

@@ -3,7 +3,7 @@
 // Le résultat (objet) est enregistré tel quel par l'outil ; le convertisseur Python le lit (f2r_convert.py).
 // Rien n'est écrit dans Figma. Les nombres sont arrondis à 3 décimales. Les valeurs par défaut sont omises.
 
-const ROOT_ID = "1014:6212"; // Daily 844
+const ROOT_ID = "1085:4549"; // Daily 844 v20
 // Noms de calques dont on garde le nœud (nom, boîte) mais pas le contenu : pages cachées qui ne font pas partie de l'écran visé.
 const PRUNE = ["PlaytimePage", "GiftPage"];
 const D = 3;
@@ -128,6 +128,8 @@ function ser(n, pAbs, pruneChildren) {
   if (Math.abs(rot) > 0.01) { o.rot = r(rot); stats.rotated++; }
   if (rel[0][0] * rel[1][1] - rel[0][1] * rel[1][0] < 0) { o.flip = true; stats.flips++; }
   if (n.visible === false) o.hidden = true;
+  // contraintes (14/12) : seulement si elles ne sont pas MIN/MIN ; lues par f2r_plan pour les enfants directs de l'écran (ancrage droite, bas, centre)
+  if (n.constraints) { if (n.constraints.horizontal !== "MIN") o.ch = n.constraints.horizontal; if (n.constraints.vertical !== "MIN") o.cv = n.constraints.vertical; }
   if (n.opacity !== undefined && n.opacity !== 1) o.op = r(n.opacity);
   if (n.blendMode && n.blendMode !== "NORMAL" && n.blendMode !== "PASS_THROUGH") { o.bm = n.blendMode; stats.blend[n.blendMode] = (stats.blend[n.blendMode] || 0) + 1; }
   if (n.isMask) { o.mask = true; stats.masks++; }
@@ -171,6 +173,8 @@ const holders = {};
   for (const c of o.children || []) walk(c);
 })(tree);
 for (const h of Object.keys(images)) Object.assign(images[h], holders[h] || {});
+// taille d'origine de l'image (le PNG exporté peut être réduit) : à copier dans data/image_orig_sizes.json (clé = 8 premiers caractères du hash)
+for (const h of Object.keys(images)) { try { const s = await figma.getImageByHash(h).getSizeAsync(); images[h].iw = s.width; images[h].ih = s.height; } catch (e) {} }
 const result = { meta: { file: figma.fileKey || null, rootId: ROOT_ID, name: root.name, w: r(root.width), h: r(root.height), prune: PRUNE }, stats, images, tree };
 // use_figma refuse un retour de plus de 64000 octets : couper l'écran avec PRUNE (un onglet à la fois)
 const size = JSON.stringify(result).length;

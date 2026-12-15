@@ -258,4 +258,132 @@ do
 	check(n >= 8, `TutorialService : branches gardées par v5() ({n})`)
 end
 
+---------------------------------------------------------------- L-905, correctif du 14/12 soir (Features.TutorialV5Fix)
+-- Clément au format téléphone (844 × 390) : chevrons sur le joueur, rectangle et main 58 px trop haut, rectangle de la boutique
+-- trop bas, trop d'éléments à l'écran. Attentes en littéraux ; les calculs testés sont extraits des sources (pas recopiés).
+local HM = "client/Controllers/UI/HudMask.luau"
+local function extract(name: string, fname: string, prelude: string?, arg: any?): any
+	local text = SOURCES[name] or ""
+	local s = string.find(text, "local function " .. fname .. "(", 1, true)
+	if s == nil then
+		return nil
+	end
+	local e = string.find(text, "\nend\n", s, true)
+	if e == nil then
+		return nil
+	end
+	local chunk = (prelude or "") .. string.sub(text, s, e + 4) .. "\nreturn " .. fname
+	local fn = loadstring(chunk, fname)
+	if fn == nil then
+		return nil
+	end
+	local ok, result = pcall(fn, arg)
+	return if ok then result else nil
+end
+-- Interrupteur.
+check(has(F, "\tTutorialV5Fix = false,") and has(F, "\tTutorialV5FixDev = true,"), "Features : TutorialV5Fix = false, TutorialV5FixDev = true")
+check(Features.TutorialV5Fix == false and Features.TutorialV5FixDev == true, "Config/Features chargé : TutorialV5Fix éteint en PROD, allumé au DEV")
+check(V4.On(Features, false, "TutorialV5Fix") == false and V4.On(Features, true, "TutorialV5Fix") == true, "TutorialV5Fix : PROD éteint, DEV allumé")
+check(has(TC, "return v5On() and (Features.TutorialV5Fix == true or (Features.TutorialV5FixDev == true and isDev))"), "TutorialController : correctif = v5 et TutorialV5Fix (relu à chaque appel)")
+check(has(VC, 'local fix = v5 and TutorialV4.On(Features, isDev, "TutorialV5Fix")'), "TutorialV4Controller : correctif = v5 et TutorialV5Fix (à chaque passe)")
+-- Config/Tutorial.V5 (valeurs de TUT-002 v6, « plus gros, plus serrés »).
+local G5, A5, M5 = C5.Ground, C5.Arrow3D, C5.Mask
+check(G5 ~= nil and G5.Asset == "FX_Tuto_GroundArrows" and G5.Max == 14 and G5.Lead == 3 and G5.Spacing == 4 and G5.EndGap == 5, "(1) chevrons : FX_Tuto_GroundArrows, 14 au plus, 3 / 4 / 5 studs")
+check(G5 ~= nil and near(G5.TipOffset, 1.38) and G5.WaveSpeed == 2 and near(G5.Lift, 0.05) and G5.RayUp == 6 and G5.RayDown == 20, "(1) chevrons : pointe à 1,38, vague 2/s, 0,05 au-dessus du sol, rayon 6 → 20")
+check(A5 ~= nil and A5.Asset == "FX_Tuto_Arrow3D" and near(A5.Hover, 3.5) and near(A5.Bounce, 0.8) and near(A5.Period, 0.9) and A5.PointHeight == 2, "(1) flèche rouge : FX_Tuto_Arrow3D, 3,5 au-dessus, rebond 0,8 en 0,9 s")
+check(M5 ~= nil and M5.Key == "Tutorial" and M5.Screen == "UI_HUD", "(4) masque Tutorial sur UI_HUD")
+do
+	local wantedNames = { "AdminButton", "LeftRail", "LeftRailTouch", "RightRail", "RightRailTouch" }
+	local okList = M5 ~= nil and #M5.Hide == #wantedNames
+	for i, name in wantedNames do
+		okList = okList and M5.Hide[i] == name
+	end
+	check(okList, "(4) cachés : AdminButton, LeftRail, LeftRailTouch, RightRail, RightRailTouch")
+end
+check(C5.WholeHeight == 14, "(3) coupé : le plafond de 14 studs reste lu")
+
+-- (1) pose des chevrons (groundLayout, groundFade de TutorialV4Controller, exécutés).
+local groundLayout = extract(VC, "groundLayout")
+check(type(groundLayout) == "function", "(1) groundLayout extrait de TutorialV4Controller")
+if type(groundLayout) == "function" then
+	local function same(list: { number }, expected: { number }): boolean
+		if #list ~= #expected then
+			return false
+		end
+		for i, v in expected do
+			if not near(list[i], v) then
+				return false
+			end
+		end
+		return true
+	end
+	local a = groundLayout(30, G5)
+	check(same(a, { 3, 7, 11, 15, 19, 23 }), `(1) cible à 30 studs : 6 chevrons, pointes à 3, 7, … 23 ({table.concat(a, ",")})`)
+	local b = groundLayout(100, G5)
+	check(#b == 14 and near(b[1], 3) and near(b[14], 55), `(1) cible à 100 studs : 14 au plus (3 à 55) ({#b})`)
+	local c = groundLayout(7, G5)
+	check(same(c, { 2 }), `(1) cible à 7 studs : 1 chevron, pointe à 2 (pas au-delà de 7 − 5) ({table.concat(c, ",")})`)
+	local d = groundLayout(12, G5)
+	check(same(d, { 3, 7 }), `(1) cible à 12 studs : pointes à 3 et 7 ({table.concat(d, ",")})`)
+end
+local groundFade = extract(VC, "groundFade")
+check(type(groundFade) == "function", "(1) groundFade extrait de TutorialV4Controller")
+if type(groundFade) == "function" then
+	check(near(groundFade(0, 0, 6, 2), 0), "(1) vague : chevron 0 à t = 0, pleinement net (0)")
+	check(near(groundFade(1, 0, 6, 2), 0.5), "(1) vague : chevron 1 à t = 0, estompé (0,5)")
+	check(near(groundFade(1, 0.5, 6, 2), 0), "(1) vague : la crête atteint le chevron 1 à t = 0,5 s (vers la cible)")
+	check(near(groundFade(0, 0.25, 6, 2), 0.125), "(1) vague : chevron 0 à t = 0,25 s (phase 0,5, clarté 0,75) : 0,125")
+end
+-- (1) branchements : modèles de Clément clonés dans la caméra, ligne d'écran et flèche sur la cible seulement sans eux.
+check(has(VC, "local groundAsset = if fix then fxAsset(GROUND.Asset) else nil") and has(VC, "local arrowAsset = if fix then fxAsset(ARROW3D.Asset) else nil"), "(1) modèles lus seulement avec le correctif")
+check(has(VC, "if onTarget and root and target and groundAsset == nil then"), "(1) ligne d'écran (TutorialPathV4) seulement sans FX_Tuto_GroundArrows (coupé : comme avant)")
+check(has(VC, "if onTarget and arrowAsset ~= nil then") and has(VC, "targetArrowShown = onTarget and arrowAsset == nil"), "(1) flèche d'écran sur la cible remplacée par la flèche du monde ; flèche de bord gardée")
+check(has(VC, "local parent = if template then worldFolder() else nil") and has(VC, "chevron.model.Parent = parent"), "(1) copies dans le dossier de la caméra (rien de répliqué)")
+check(has(VC, "hit.Position + hit.Normal * GROUND.Lift - dir * GROUND.TipOffset") and has(VC, "CFrame.lookAt(at, at + dir, hit.Normal)"), "(1) chevron posé au sol (rayon), pointe vers la cible")
+check(has(VC, "placeGround(clock, still)") and has(VC, "placeArrow3d(clock, still)"), "(1) posés à chaque image (animate)")
+check(has(VC, "groundWanted, arrowWanted = nil, nil -- L-905 correctif (1)") and has(VC, "hide3d()"), "(1) tout retiré quand le tuto se cache")
+
+-- (2) rectangle et main : AbsolutePosition des deux écrans (focusTopLeft de TutorialController, exécuté).
+local Vec2MT = {}
+local function v2(x: number, y: number)
+	return setmetatable({ X = x, Y = y }, Vec2MT)
+end
+Vec2MT.__add = function(p, q)
+	return v2(p.X + q.X, p.Y + q.Y)
+end
+Vec2MT.__sub = function(p, q)
+	return v2(p.X - q.X, p.Y - q.Y)
+end
+local focusTopLeft = extract(TC, "focusTopLeft", "local Vector2 = ...\n", { new = v2 })
+check(type(focusTopLeft) == "function", "(2) focusTopLeft extrait de TutorialController")
+if type(focusTopLeft) == "function" then
+	-- 844 × 390, SELECT YOUR FISTS : case des poings à y 236 de la fenêtre, donc AbsolutePosition y 178 (repère sous la barre de
+	-- 58 px) ; UI_TutorialFocus ignore la barre : son origine absolue est à y -58. Marge de Focus : 6 px.
+	local p = focusTopLeft(v2(310, 178), 6, v2(0, -58))
+	check(near(p.X, 304) and near(p.Y, 230), `(2) téléphone : rectangle à y 230 = case 236 − 6 (avant : 172) ({p.X}, {p.Y})`)
+	-- PC 1366 × 710 et 1920 × 1022 : même barre de 58 px, même calcul ; un écran qui garde la barre (origine 0) ne bouge pas.
+	local q = focusTopLeft(v2(640, 600), 6, v2(0, -58))
+	check(near(q.Y, 652), `(2) PC : case à y 658 de la fenêtre (absolu 600) → rectangle à 652 ({q.Y})`)
+	local r = focusTopLeft(v2(640, 600), 6, v2(0, 0))
+	check(near(r.X, 634) and near(r.Y, 594), `(2) écran de Focus qui garde la barre : position absolue − marge ({r.X}, {r.Y})`)
+	local s = focusTopLeft(v2(100, 50), 6, v2(44, -58))
+	check(near(s.X, 50) and near(s.Y, 102), `(2) encoche (origine décalée à gauche de 44 px) prise en compte ({s.X}, {s.Y})`)
+end
+check(has(TC, "if fixOn() then\n\t\ttopLeft = focusTopLeft(button.AbsolutePosition, margin, screen.AbsolutePosition)"), "(2) placeFocus : focusTopLeft avec le correctif")
+check(has(TC, "local offset = if v5On() then offsetIn(button, screen) else insetOf(button)"), "(2) coupé : l'ancien calcul reste")
+check(has(TC, "if fixOn() then (parent :: GuiObject).AbsolutePosition - screen.AbsolutePosition else (parent :: GuiObject).AbsolutePosition"), "(2) parent de Focus compté depuis l'origine de l'écran (correctif)")
+check(has(TC, "local center = buy.AbsolutePosition + (if fix then Vector2.zero else offsetIn(buy, screen)) + buy.AbsoluteSize / 2"), "(2) flèche Pointer : même repère que Focus (correctif)")
+check(has(VC, "local origin: Vector2 = if gesture.root then gesture.root.AbsolutePosition else gesture.gui.AbsolutePosition") and has(VC, "px = guiTarget.AbsolutePosition + guiTarget.AbsoluteSize / 2 - origin"), "(2) main : centre de l'élément moins l'origine de Root (correctif)")
+check(has(VC, "elseif guiTarget then\n\t\t\t\tpx = screenPoint(guiTarget, gesture.gui)"), "(2) coupé : la main comme avant (screenPoint)")
+
+-- (3) toute la hauteur de la boutique.
+check(has(TC, "if whole and not fixOn() and (size :: Vector3).Y > Tutorial.V5.WholeHeight then"), "(3) correctif : plus de plafond, la boîte englobante entière ; coupé : 14 studs")
+
+-- (4) HUD allégé pendant le tuto.
+check(has(VC, "setTutorialMask(fix and step > 0)"), "(4) masque posé pendant le tuto (étape > 0) avec le correctif seulement")
+check(has(VC, "setTutorialMask(false) -- L-905 correctif (4) : le HUD rendu"), "(4) masque retiré quand tout se cache (fin du tuto, interrupteur coupé)")
+check(has(VC, "pcall(hudMask.Push, spec.Key, { HideScreens = {}, HideParts = { [spec.Screen] = spec.Hide } })") and has(VC, "pcall(hudMask.Pop, spec.Key)"), "(4) masque inverse : rien d'autre n'est caché")
+check(has(HM, "HideParts: { [string]: { string } }?") and has(HM, "hideParts(screen, hideSet) -- L-905"), "(4) HudMask : HideParts (éléments cachés en plus, Visible gardé et rendu)")
+check(not has(VC, "AdminService") and not has(VC, "AdminController"), "(4) ADMIN caché par le masque, sans toucher au code de l'admin")
+
 print(`banc tutov5 (pur) : {checks} vérification(s), {fails} échec(s)`)

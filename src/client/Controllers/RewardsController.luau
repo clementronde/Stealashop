@@ -358,6 +358,12 @@ end
 
 -- L-904 (Features.RewardsCardsV23 / RewardsCardsV23Dev) : contours, « READY! », toucher de la case ; lu au branchement et à
 -- chaque peinture.
+-- L-900 points 4 et 5 (Features.UiMatchMockups / UiMatchMockupsDev) : Timer visible sur la case prête seulement (lu à chaque
+-- peinture) ; images de la page Free Gift préchargées à la liaison de l'écran. Coupé : comme avant.
+local function matchOn(): boolean
+	return features.UiMatchMockups == true or (features.UiMatchMockupsDev == true and isDevGame)
+end
+
 local function cardsOn(): boolean
 	return features.RewardsCardsV23 == true or (features.RewardsCardsV23Dev == true and isDevGame)
 end
@@ -896,6 +902,35 @@ local function bindGift(gui: ScreenGui, tabs: Instance?): Gift
 	return gift
 end
 
+-- L-900 point 5 (UiMatchMockups) : les images de la page Free Gift (GiftIcon, HowToShot des fenêtres…) et l'image de
+-- l'objet offert, préchargées dès la liaison de l'écran : plus de cases vides pendant ~1 s à la première ouverture.
+local function preloadGift(gui: ScreenGui, gift: Gift)
+	if not matchOn() or not giftOn() or gift.page == nil then
+		return
+	end
+	local list: { any } = { gift.page }
+	for _, name in { "LikePopup", "FavoritePopup", "HowToShot" } do
+		local found = Find.path(gui, name)
+		if found and not found:IsDescendantOf(gift.page :: Instance) then
+			table.insert(list, found)
+		end
+	end
+	if iconsOn() and Rewards.GroupGiftItemOn == true then
+		local image = itemImage(Rewards.GroupGiftItem.ItemId)
+		if image then
+			table.insert(list, image)
+		end
+	end
+	task.spawn(function()
+		local ok, message = pcall(function()
+			game:GetService("ContentProvider"):PreloadAsync(list)
+		end)
+		if not ok then
+			reportOnce("giftPreload", `préchargement de la page Free Gift : {message}`)
+		end
+	end)
+end
+
 local function paintGift(current: Screen)
 	local gift = current.gift
 	local on = giftOn()
@@ -1128,6 +1163,10 @@ local function paintRows(current: Screen, status: Status)
 		end
 		-- L-792 point 1 : une case prise n'écrit plus « CLAIMED » dans Timer (la coche de Claimed suffit).
 		setText(row.timer, if claimed then (if polish then "" else CLAIMED_TEXT) elseif ready then READY_TEXT else clock(left))
+		local timer = row.timer
+		if matchOn() and timer ~= nil and timer:IsA("GuiObject") then
+			setVisible(timer :: GuiObject, ready) -- L-900 point 4 : « READY! » (Timer caché dans l'écran de Clément)
+		end
 	end
 	if polish then
 		paintProgress(current, status)
@@ -1552,6 +1591,7 @@ local function bind(gui: ScreenGui)
 		current.weeklyDays[index] = if weekly then guiObject(weekly, `WeekDays.Day{index}.Done`) else nil
 	end
 	screen = current
+	preloadGift(gui, current.gift) -- L-900 point 5 ; coupé : rien
 	local function keep(connection: RBXScriptConnection?)
 		if connection then
 			table.insert(current.connections, connection)

@@ -3706,6 +3706,35 @@ local Features = {
 	LockOffersL901 = false,
 	-- L-901 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	LockOffersL901Dev = true,
+	-- L-853 (Clément 13/12, UI-022) : les barres que le CODE crée lui-même (repli du tuto : ProgressBar, Goal.GoalBar,
+	-- remplissage du maintien HoldRing.Fill) prennent le style « barre de PV » validé (Config/BarStyle, Controllers/UI/
+	-- BarStyle : coins droits, piste bleu nuit, bord fin, remplissage lime et reflet). Les barres de Clément sont stylées par
+	-- son script. Lu à la création de la barre. Visuel seulement ; false = barres grises et or, exactement comme avant.
+	BarsHpStyle = false,
+	-- L-853 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	BarsHpStyleDev = true,
+	-- L-900 (audit du DEV en Play, 13/12 ; docs/claude/taches/AUD-002.md) : ce que le code écrivait à tort par-dessus les
+	-- écrans validés de Clément. (1) boutique Robux : les cartes d'exemple Preview_* de GridLarge et GridWide sont retirées
+	-- comme celles de Grid, une offre va dans la grille dont une carte d'exemple porte son icône (IconAsset), sinon Grid ;
+	-- (2) UI_Offline ne se rouvre pas tant qu'une autre fenêtre (PanelFocus) est allumée ; (3) FramewispFx : aucun reflet
+	-- FW_GleamShine sur un bouton grisé (DisabledShade ou DisabledVeil visible) ni sur LabelShadow ; (4) temps de jeu :
+	-- Timer visible sur la case prête (« READY! ») ; (5) images de la page Free Gift préchargées à la liaison de UI_Rewards ;
+	-- (6) améliorations : Header.BalanceBox.BalanceLabel = solde ; (7) UI_Upgrades est une fenêtre (une fenêtre ouverte cache
+	-- le reste de l'UI, L-430). Lu à chaque appel, sauf (1) et (7) à la liaison de l'écran. false = exactement comme avant.
+	UiMatchMockups = false,
+	-- L-900 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	UiMatchMockupsDev = true,
+	-- L-905, 14/12 soir (Clément a rejoué le tuto du DEV au format téléphone : « toujours pas bon ») : correctifs du tuto v5,
+	-- par-dessus TutorialV5 (allumé aussi). (1) chevrons jaunes au sol (FX_Tuto_GroundArrows) et flèche rouge du monde
+	-- (FX_Tuto_Arrow3D) de Clément, clonés dans la caméra, à la place de la ligne d'écran et de la flèche sur la cible
+	-- (modèles absents : comme avant) ; (2) rectangle et main posés sur un élément d'écran d'après l'AbsolutePosition des deux
+	-- écrans (plus de 58 px trop haut) ; (3) GO TO YOUR SHOP : le rectangle prend la hauteur réelle de la boutique (plus de
+	-- plafond Config/Tutorial.V5.WholeHeight) ; (4) pendant le tuto, ADMIN et les colonnes de boutons du HUD masqués
+	-- (Controllers/UI/HudMask, Tutorial.V5.Mask), rendus à la fin. TutorialController, TutorialV4Controller ; lu à chaque
+	-- image. Éteint en PROD (décision C2 : première minute du joueur) ; false = le tuto v5 d'avant ce correctif, exactement.
+	TutorialV5Fix = false,
+	-- L-905 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TutorialV5FixDev = true,
 	-- L-856 (Clément, L-892 point 8 « OK V0 » ; panneau Admin v7, onglet POLLS et écran joueur UI_Poll) : un admin de
 	-- Config/Admin.UserIds lance un sondage sur ce serveur (question, 2 à 4 réponses, 30 s à 2 min ; texte filtré par Roblox),
 	-- chaque joueur vote une fois, résultat à la fin (AdminPollService, Config/Admin.PanelV6.Polls ; remotes AdminPoll, PollVote,

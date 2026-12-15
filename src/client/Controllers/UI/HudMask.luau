@@ -48,6 +48,9 @@
 --   HudMask.SetShown(screen, on)   (a508, L-461) son code veut l'écran allumé ou éteint : masqué, la valeur est
 --                              seulement gardée (rendue à la fin du masque, aucune image allumée entre-temps) ;
 --                              sinon Enabled est écrit (UI_Disguise de DisguiseController).
+--   L-905 (correctif du tuto v5, Features.TutorialV5Fix) : spec.HideParts = { [écran] = { noms } } avec un masque inverse
+--                              (HideScreens) : en plus, dans ces écrans (s'ils sont à l'écran), tous les éléments de ces
+--                              noms sont cachés ; le reste est gardé (TutorialV4Controller : ADMIN et colonnes du HUD).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -65,6 +68,7 @@ export type Spec = {
 	HideScreens: { string }?,
 	YieldTo: { string }?, -- a492 (L-430) : ce masque ne compte pas tant qu'un de ces masques est là (PanelFocus : "Chase")
 	Also: { string }?, -- a508 (L-461) : écrans de NeverMask gérés par ce masque seul (PanelFocus : "UI_Tutorial")
+	HideParts: { [string]: { string } }?, -- L-905 (tuto, voir l'en-tête) : avec HideScreens, ces éléments cachés en plus
 }
 
 type Saved = { value: boolean, connection: RBXScriptConnection? }
@@ -334,6 +338,29 @@ local function toHide(screen: ScreenGui, keepNames: { string }): { [GuiObject]: 
 	return out
 end
 
+-- L-905 (spec.HideParts) : les éléments de ces noms dans cet écran, pour chaque masque posé (qui ne cède pas), ajoutés à `out`.
+local function hideParts(screen: ScreenGui, out: { [GuiObject]: boolean })
+	local names: { [string]: boolean }? = nil
+	for _, key in order do
+		local spec = masks[key]
+		local list = if spec.HideParts then spec.HideParts[screen.Name] else nil
+		if list and not yields(spec) then
+			names = names or {}
+			for _, name in list do
+				(names :: { [string]: boolean })[name] = true
+			end
+		end
+	end
+	if names == nil then
+		return
+	end
+	for _, object in screen:GetDescendants() do
+		if object:IsA("GuiObject") and (names :: { [string]: boolean })[object.Name] then
+			out[object :: GuiObject] = true
+		end
+	end
+end
+
 local function apply()
 	if not anyMask() then
 		restoreAll()
@@ -361,6 +388,7 @@ local function apply()
 						hideSet[object] = true
 					end
 				end
+				hideParts(screen, hideSet) -- L-905
 			end
 		end
 	end

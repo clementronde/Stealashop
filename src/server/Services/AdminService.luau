@@ -1388,13 +1388,13 @@ local function subscribeEventsAll()
 		return
 	end
 	local service = abuseService()
-	if service == nil or type(service.Subscribe) ~= "function" then -- module partiel (banc) : pas d'abonnement, jamais d'erreur au démarrage
+	if service == nil or service.Subscribe == nil then -- module partiel (banc) : pas d'abonnement, jamais d'erreur au démarrage
 		return
 	end
-	local ok, err = service.Subscribe(EVENTS_ALL.Topic, function(data: any)
+	local ok, err = (service :: any).Subscribe(EVENTS_ALL.Topic, function(data: any)
 		AdminService.ReceiveEventAll(data)
 	end)
-	eventsAllSubscribed = ok
+	eventsAllSubscribed = ok == true
 	if not ok then
 		log(`abonnement à {EVENTS_ALL.Topic} raté : {err} (événements des autres serveurs pas reçus)`)
 	end

@@ -1,0 +1,61 @@
+{
+ "_comment": "Animations posées en ATTRIBUTS (jamais de script dans l'UI) sur les calques par leur nom Figma. Lus par UiAttrFx / FramewispFx (déjà dans le code de Cantin) : FigmaSpin + SpinSpeed (rotation continue, degrés par seconde), Gleam = Loop (reflet qui passe en boucle), Idle = Wiggle (balancement par moments). UIAnim = Twinkle est la seule demande nouvelle (liaison PLAN-001). Valeurs V0 à régler à l'oeil. Une règle : name (regex sur le nom du calque), parent (regex sur un ancêtre, facultatif), attrs. Fond à ronds (Pattern, image en tuiles) : UIAnim = Scroll, UIAnimDirX/DirY = 1/1 (vers le bas à droite), UIAnimSpeed en TUILES par seconde (0,05 = une tuile en 20 s, boucle sans couture) : demande de code pour Cantin (PLAN-001, 14/12).",
+ "rules": [
+  {
+   "name": "^Pattern$",
+   "attrs": {
+    "UIAnim": "Scroll",
+    "UIAnimDirX": 1,
+    "UIAnimDirY": 1,
+    "UIAnimSpeed": 0.05
+   }
+  },
+  {
+   "name": "^Rays$",
+   "attrs": {
+    "FigmaSpin": true,
+    "SpinSpeed": 18
+   }
+  },
+  {
+   "name": "^Rays$",
+   "parent": "^Day7$",
+   "attrs": {
+    "SpinSpeed": 12
+   }
+  },
+  {
+   "name": "^Day[1-7]$",
+   "attrs": {
+    "Gleam": "Loop"
+   }
+  },
+  {
+   "name": "^Face$",
+   "parent": "^DailyClaimButton$",
+   "attrs": {
+    "Gleam": "Loop"
+   }
+  },
+  {
+   "name": "^Icon$",
+   "parent": "^Day7$",
+   "attrs": {
+    "Idle": "Wiggle"
+   }
+  },
+  {
+   "name": "^TabAlert$",
+   "attrs": {
+    "Idle": "Wiggle"
+   }
+  },
+  {
+   "name": "^Particle_\\d+$",
+   "attrs": {
+    "UIAnim": "Twinkle",
+    "UIAnimPeriod": 1.6
+   }
+  }
+ ]
+}

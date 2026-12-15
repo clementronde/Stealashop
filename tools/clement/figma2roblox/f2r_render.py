@@ -26,7 +26,27 @@ FONT_FALLBACK = {
     "Luckiest Guy": r"C:\Windows\Fonts\impact.ttf",
     "Fredoka One": r"C:\Windows\Fonts\comicbd.ttf",
 }
+# Les vraies polices, celles que Roblox charge (Montserrat Black, Luckiest Guy, Fredoka One) : livrées avec le client, dans
+# %LOCALAPPDATA%\Roblox\Versions\<version>\content\fonts. Trouvées ici ; sinon les polices de remplacement ci-dessus.
+ROBLOX_FONT_FILES = {
+    "Montserrat": "Montserrat-Black.ttf", "Luckiest Guy": "LuckiestGuy-Regular.ttf", "Fredoka One": "FredokaOne-Regular.ttf",
+}
+
+
+def _find_roblox_fonts():
+    import glob
+    base = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Roblox", "Versions", "*", "content", "fonts")
+    for d in sorted(glob.glob(base), key=os.path.getmtime, reverse=True):
+        found = {k: os.path.join(d, v) for k, v in ROBLOX_FONT_FILES.items() if os.path.exists(os.path.join(d, v))}
+        if len(found) == len(ROBLOX_FONT_FILES):
+            return found
+    return {}
+
+
+FONT_FALLBACK.update(P.roblox_fonts() or _find_roblox_fonts())
 SS = 4  # suréchantillonnage
+UI_SCALE = 1.0  # échelle de l'écran simulé (--screen) : sert au plafond de 100 du TextSize d'un texte TextScaled
+ROBLOX_EM = 1.053  # corps dessiné = TextSize x ROBLOX_EM / (ascendante + descendante), voir calib.json
 _font_cache = {}
 _img_cache = {}
 
@@ -116,6 +136,26 @@ class Renderer:
         ax = px + x / ppw * pw - aw * pn["anchor"]
         ay = py + y / pph * ph - ah * pn["anchor"]
         rect = (ax, ay, ax + aw, ay + ah)
+        rot = pn.get("rot") or 0.0
+        if abs(rot) > 0.01:
+            # cadre incliné (tampon DONE, Rotation de Roblox, sens horaire) : le cadre et ses enfants sont dessinés sur un calque transparent,
+            # tourné autour du centre du cadre, puis posé sur l'écran
+            main = self.canvas
+            self.canvas = Image.new("RGBA", main.size, (0, 0, 0, 0))
+            try:
+                self.draw_self(pn, rect, clip)
+                nclip = clip
+                if pn["clip"]:
+                    nclip = (max(clip[0], rect[0]), max(clip[1], rect[1]), min(clip[2], rect[2]), min(clip[3], rect[3]))
+                for k in pn["kids"]:
+                    self.draw(k, ax, ay, aw, ah, nclip)
+                layer = self.canvas
+            finally:
+                self.canvas = main
+            c = ((rect[0] + rect[2]) / 2 * SS, (rect[1] + rect[3]) / 2 * SS)
+            layer = layer.rotate(-rot, resample=Image.BICUBIC, center=c)
+            main.alpha_composite(layer)
+            return
         self.draw_self(pn, rect, clip)
         nclip = clip
         if pn["clip"]:
@@ -130,7 +170,7 @@ class Renderer:
         if w <= 0 or h <= 0:
             return
         strokes = [s for s in pn["strokes"] if s["kind"] == "border"]
-        margin = int(max([s["thick"] * S for s in strokes] + [0]) + 3 * S)
+        margin = int(max([(s["thick"] * min(w, h) if s.get("scaled") else s["thick"] * S) for s in strokes] + [0]) + 3 * S)  # scaled : fraction de la largeur de l'élément
         tx0, ty0 = int(math.floor(x0)) - margin, int(math.floor(y0)) - margin
         tw, th = int(math.ceil(w)) + 2 * margin, int(math.ceil(h)) + 2 * margin
         # zone visible (clip)
@@ -161,7 +201,7 @@ class Renderer:
             self.draw_image(tile, im, local, mask, r)
         # contours du cadre
         for s in strokes:
-            t = s["thick"] * S
+            t = s["thick"] * min(w, h) if s.get("scaled") else s["thick"] * S  # ScaledSize : fraction du plus petit côté
             if s["pos"] == "Inner":
                 outer = rr_mask(size, local, r)
                 inner = rr_mask(size, (local[0] + t, local[1] + t, local[2] - t, local[3] - t), max(r - t, 0))
@@ -179,7 +219,9 @@ class Renderer:
                 layer = Image.new("RGBA", size, rgb(s["color"]) + (int(round(255 * (1 - s["transp"]))),))
             paste_masked(tile, layer, ring)
         # texte
-        if pn["text"] and pn["cls"] in ("TextLabel", "TextButton") and pn["text"]["text"]:
+        if pn["text"] and pn["cls"] in ("TextLabel", "TextButton", "TextBox") and pn["text"]["text"]:
+            if pn.get("placeholder_c"):   # TextBox vide : l'invite se dessine dans sa couleur grise (PlaceholderColor3)
+                pn = dict(pn, text=dict(pn["text"], color=pn["placeholder_c"]))
             self.draw_text(tile, pn, local, size)
         crop = tile.crop((cx0 - tx0, cy0 - ty0, cx1 - tx0, cy1 - ty0))
         self.canvas.alpha_composite(crop, (cx0, cy0))
@@ -226,13 +268,33 @@ class Renderer:
 
     def draw_text(self, tile, pn, local, size):
         S = SS
-        t = pn["text"]
+        t = dict(pn["text"])
+        cols = None  # couleur de chaque caractère (RichText : balises <font color="#rrggbb"> dessinées avec leur vraie couleur)
+        if t.get("rich"):
+            import re as _re
+            raw_txt, cols, cur, i, plain = t["text"], [], None, 0, []
+            while i < len(raw_txt):
+                m = _re.match(r'<font color="(#[0-9a-fA-F]{6})">', raw_txt[i:])
+                if m:
+                    cur = m.group(1); i += m.end(); continue
+                if raw_txt.startswith("</font>", i):
+                    cur = None; i += 7; continue
+                plain.append(raw_txt[i]); cols.append(cur); i += 1
+            t["text"] = "".join(plain)
         x0, y0, x1, y1 = local
         pad = pn["padding"] or (0, 0, 0, 0)
         bx0, bx1 = x0 + pad[0] * (x1 - x0), x1 - pad[1] * (x1 - x0)
         by0, by1 = y0 + pad[2] * (y1 - y0), y1 - pad[3] * (y1 - y0)
-        fsize = t["size"] * S
-        words = t["text"].split(" ")
+        em = t["em"]
+        if t.get("scaled"):
+            # TextScaled : Roblox plafonne le TextSize à 100 ; l'écran simulé multiplie tous les corps par UI_SCALE
+            kfont = P.FONT_LINE.get(t["family_name"], P.FONT_LINE["Montserrat"]) / ROBLOX_EM
+            em = min(em * UI_SCALE, 100 / kfont)
+            if t.get("min_ts"):
+                em = max(em, t["min_ts"] / kfont)  # UITextSizeConstraint.MinTextSize
+            em = em / UI_SCALE
+        fsize = em * S  # corps réellement dessiné par Roblox (TextSize x roblox_em / police), pas TextSize
+        words = t["text"].replace("\n", " ").split(" ")
         f = font_for(t["family_name"], fsize)
         # police de remplacement plus large que Montserrat : on réduit le corps jusqu'à ce que le plus long mot tienne
         # (uniquement pour ce rendu ; Roblox ne le fait pas)
@@ -240,17 +302,19 @@ class Renderer:
         while f.getlength(longest) > (bx1 - bx0) and fsize > 4 * S:
             fsize *= 0.96
             f = font_for(t["family_name"], fsize)
-        pitch = t["size"] * S * 1.2 * t["line_h"]  # line_natural du plan : 1,2
-        lines, cur = [], ""
+        pitch = em * S * t["line_h"]  # mesuré : Roblox écarte les lignes de LineHeight x corps dessiné
+        lines = []
         maxw = bx1 - bx0
-        for wd in words:
-            trial = (cur + " " + wd).strip()
-            if t["wrap"] and cur and f.getlength(trial) > maxw:
-                lines.append(cur)
-                cur = wd
-            else:
-                cur = trial
-        lines.append(cur)
+        for para in t["text"].split("\n"):  # un retour à la ligne de Figma reste un retour à la ligne
+            cur = ""
+            for wd in para.split(" "):
+                trial = (cur + " " + wd).strip()
+                if t["wrap"] and cur and f.getlength(trial) > maxw:
+                    lines.append(cur)
+                    cur = wd
+                else:
+                    cur = trial
+            lines.append(cur)
         total = pitch * len(lines)
         if t["va"] == "Top":
             ty = by0
@@ -265,6 +329,8 @@ class Renderer:
         mask_fill = Image.new("L", size, 0)
         mask_all = Image.new("L", size, 0)
         df, da = ImageDraw.Draw(mask_fill), ImageDraw.Draw(mask_all)
+        run_masks = {}  # couleur -> masque, pour le texte RichText multicolore
+        pos = 0
         for i, ln in enumerate(lines):
             wl = f.getlength(ln)
             if t["ha"] == "Left":
@@ -274,7 +340,21 @@ class Renderer:
             else:
                 lx = (bx0 + bx1) / 2 - wl / 2
             ly = ty + pitch * (i + 0.5)
-            df.text((lx, ly), ln, font=f, fill=255, anchor="lm")
+            st = t["text"].find(ln, pos) if ln else pos
+            if st < 0: st = pos
+            pos = st + len(ln)
+            if cols and any(cols[st:st + len(ln)]):
+                j = 0
+                while j < len(ln):
+                    k = j
+                    while k < len(ln) and cols[st + k] == cols[st + j]: k += 1
+                    c = cols[st + j]
+                    if c not in run_masks:
+                        run_masks[c] = Image.new("L", size, 0)
+                    ImageDraw.Draw(run_masks[c]).text((lx + f.getlength(ln[:j]), ly), ln[j:k], font=f, fill=255, anchor="lm")
+                    j = k
+            else:
+                df.text((lx, ly), ln, font=f, fill=255, anchor="lm")
             da.text((lx, ly), ln, font=f, fill=255, anchor="lm", stroke_width=sw)
         if text_strokes and sw > 0:
             s = text_strokes[0]
@@ -285,6 +365,8 @@ class Renderer:
             paste_masked(tile, to_img(g), mask_fill)
         else:
             paste_masked(tile, Image.new("RGBA", size, rgb(t["color"]) + (int(round(255 * (1 - t["transp"]))),)), mask_fill)
+            for c, mk in run_masks.items():
+                paste_masked(tile, Image.new("RGBA", size, rgb(c or t["color"]) + (255,)), mk)
         self.text_boxes.append((pn["figma_id"], local, lines))
 
     def result(self):
@@ -301,6 +383,21 @@ def render(root, data, image_dir):
     for k in root["kids"]:
         R.draw(k, 0, 0, W, H, clip)
     return R
+
+
+def render_screen(R, root, data, W, H, bg):
+    """L'écran de Roblox à W x H : la fenêtre (Root, rapport fixe) garde ses proportions et prend l'échelle s = min(W / 844, H / 390) ;
+    tout ce qu'elle contient (texte compris, car TextScaled et contours en ScaledSize) suit. Renvoie (image W x H, s)."""
+    tree = data["tree"]
+    Wd, Hd = tree["w"], tree["h"]
+    s = min(W / Wd, H / Hd)
+    img = R.canvas.resize((max(1, int(round(Wd * s))), max(1, int(round(Hd * s)))), Image.LANCZOS)
+    r0 = next((k for k in root["kids"] if k["name"] == "Root"), root["kids"][0])  # écran sans Root : le premier cadre (bandeau)
+    x, y, w, h = r0["box"]  # Root : position = centre (AnchorPoint 0,5)
+    cx_frac, cy_frac = x / Wd, y / Hd
+    out = Image.new("RGBA", (W, H), bg + (255,))
+    out.paste(img, (int(round(cx_frac * W - x * s)), int(round(cy_frac * H - y * s))))
+    return out, s
 
 
 def figma_abs_boxes(tree):
@@ -383,6 +480,9 @@ def main():
     ap.add_argument("--diff")
     ap.add_argument("--calib")
     ap.add_argument("--classes")
+    ap.add_argument("--screen", nargs=2, type=int, metavar=("W", "H"), help="simule l'écran W x H (Root à l'échelle, texte TextScaled)")
+    ap.add_argument("--crop", nargs=4, type=int, metavar=("X0", "Y0", "X1", "Y1"), help="rogne la sortie (px de sortie) avant --zoom")
+    ap.add_argument("--zoom", type=int, default=1, help="agrandissement entier du rognage (règle du vault : x3)")
     a = ap.parse_args()
     import json
     data = P.load(a.json)
@@ -390,7 +490,20 @@ def main():
     calib = json.load(open(a.calib, encoding="utf-8")) if a.calib else None
     classes = json.load(open(a.classes, encoding="utf-8")) if a.classes else None
     root, ctx = P.build_plan(data, a.image_dir, calib, None, classes)
+    global UI_SCALE
+    if a.screen:
+        UI_SCALE = min(a.screen[0] / data["tree"]["w"], a.screen[1] / data["tree"]["h"])
     R = render(root, data, a.image_dir)
+    if a.screen:
+        bgc = R.canvas.getpixel((0, 0))[:3]  # le même fond que la maquette
+        img, s = render_screen(R, root, data, a.screen[0], a.screen[1], bgc)
+        print("écran %dx%d : échelle de la fenêtre %.3f" % (a.screen[0], a.screen[1], s))
+        if a.crop:
+            img = img.crop(tuple(a.crop))
+        if a.zoom > 1:
+            img = img.resize((img.width * a.zoom, img.height * a.zoom), Image.LANCZOS)
+        img.convert("RGB").save(a.out)
+        return
     img = R.result()
     img.save(a.out)
     n, bad, skipped = box_report(data, root)
