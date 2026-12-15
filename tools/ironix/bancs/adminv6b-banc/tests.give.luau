@@ -54,6 +54,8 @@ do
 	ok = Titles.AdminGrant(p, nil)
 	check("G10 REMOVE TITLE : champ vidé, plus montré", ok == true and profiles[p].TitlesGranted == nil and p:GetAttribute("PlayerTitle") == nil)
 	check("G11 REMOVE TITLE : le titre de la semaine reste", #Titles.Owned(p) == 1 and Titles.Owned(p)[1] == "BestThief")
+	ok, why = Titles.AdminGrant(p, "Owner")
+	check("G11b Owner : donné pour la session seulement, jamais sauvegardé", ok == true and why == nil and profiles[p].TitlesGranted == nil)
 	Titles.AdminGrant(p, "OG")
 	Titles.AdminClearGranted(p)
 	check("G12 RESET Titles : champ vidé aussi", profiles[p].TitlesGranted == nil and table.find(Titles.Owned(p), "OG") == nil)

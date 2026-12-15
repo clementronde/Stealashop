@@ -136,9 +136,9 @@ function PanelV6b.BindPoll(ctx: any, tools: any)
 			box.TextScaled = true
 			place(box)
 		end
-		place(tools.grayList("PollDurationList", ({ { "EntryName", 1, "TextButton" } } :: any)))
+		place(tools.grayList("PollDurationList", { { "EntryName" :: any, 1, "TextButton" } }))
 		place(tools.grayButtons(ctx, "PollButtons", { { "LaunchPollButton", "LAUNCH POLL" }, { "EndPollButton", "END NOW" } }))
-		place(tools.grayList("PollResultList", ({ { "EntryName", 0.5 }, { "PercentLabel", 0.5 } } :: any)))
+		place(tools.grayList("PollResultList", { { "EntryName" :: any, 0.5 }, { "PercentLabel" :: any, 0.5 } }))
 		local status = tools.grayLabel("PollStatus", "", 1, 0)
 		status.Size = UDim2.new(1, 0, 0, 28)
 		place(status)
@@ -267,7 +267,7 @@ local function paintTitles(entries: { any })
 		if award and award:IsA("GuiButton") then
 			award.Visible = userId > 0 and awardedTo == 0
 			ctx.connect(ctx.activated(award):Connect(function()
-				ctx.query("Titles", tostring(entry.Id))
+				ctx.query("Titles", tostring(entry.Id), tostring(userId))
 			end))
 		end
 	end)
@@ -290,7 +290,7 @@ function PanelV6b.BindTitles(ctx: any, tools: any): string?
 	local page: string? = nil
 	if list == nil then
 		local root = tools.section(ctx, WEEKLY_SECTION, "WEEKLY TITLES · reset every Monday", 1014, function(_frame: Instance, place: (GuiObject) -> ())
-			place(tools.grayList("WeeklyList", ({ { "EntryName", 0.25 }, { "HolderLabel", 0.3 }, { "ValueLabel", 0.25 }, { "AwardButton", 0.2, "TextButton" } } :: any)))
+			place(tools.grayList("WeeklyList", { { "EntryName" :: any, 0.25 }, { "HolderLabel" :: any, 0.3 }, { "ValueLabel" :: any, 0.25 }, { "AwardButton" :: any, 0.2, "TextButton" } }))
 		end)
 		if root == nil then
 			return nil

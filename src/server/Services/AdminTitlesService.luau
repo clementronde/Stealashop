@@ -9,8 +9,10 @@
 --     semaine (MemoryStore, copie de CacheSeconds s) ;
 --   - Award(admin, id) (AWARD ; remote AdminPanel, onglet « Titles », a = Id ; AdminPanelService) : admin de Config/Admin.UserIds
 --     seulement (en Studio : tout le monde), interrupteur, Id connu. Le gagnant est choisi par le serveur (n° 1 du moment, jamais
---     un UserId venu du client). Une fois par semaine et par titre, même sur deux serveurs : MemoryStore MemoryMap, clé
---     « W<semaine>_<Id> », UpdateAsync qui refuse une clé déjà prise (expire à la fin de la semaine + MemoryMargin). Puis la
+--     un UserId venu du client ; expected = UserId que l'admin voyait dans la liste : refusé s'il n'est plus le n° 1). Une fois
+--     par semaine et par titre, même sur deux serveurs : MemoryStore MemoryMap, clé « W<semaine>_<Id> », UpdateAsync qui refuse
+--     une clé prise par un AUTRE joueur (expire à la fin de la semaine + MemoryMargin ; prise par le même : l'écriture qui suit
+--     est refaite, sans doublon, pour qu'une panne entre les deux ne bloque pas le titre jusqu'au lundi). Puis la
 --     DataStore Store (nom + « _DEV » hors PROD + suffixe TEST de DataService), clé = UserId du gagnant (RTBF),
 --     { Week, Ids }, UpdateAsync ; budget sous MinBudget ou écriture ratée : refusé, la clé MemoryStore est retirée. Journal
 --     (AdminService.Note « AwardTitle »). Le serveur du gagnant relit sa clé (MessagingService Topic : le message ne porte que
@@ -23,7 +25,7 @@
 -- API (serveur, bancs) :
 --   AdminTitlesService.On() -> boolean
 --   AdminTitlesService.Rows() -> { { Id, Label, UserId, Value, AwardedTo } }
---   AdminTitlesService.Award(admin, id) -> (ok, message)
+--   AdminTitlesService.Award(admin, id, expected?) -> (ok, message)
 --   AdminTitlesService.Owned(player) -> { string }        titres de la semaine possédés (vide : aucun, ou coupé)
 --   AdminTitlesService.Load(player)                       relit la clé du joueur (yield)
 --   AdminTitlesService.Week() -> number
@@ -254,7 +256,7 @@ function AdminTitlesService.Rows(): { any }
 	return rows
 end
 
-function AdminTitlesService.Award(admin: Player, id: any): (boolean, string)
+function AdminTitlesService.Award(admin: Player, id: any, expected: number?): (boolean, string)
 	if not listed(admin) then
 		local at = os.clock()
 		local last = deniedAt[admin.UserId]
@@ -275,6 +277,9 @@ function AdminTitlesService.Award(admin: Player, id: any): (boolean, string)
 	if holder <= 0 then
 		return false, MESSAGES.NoHolder
 	end
+	if expected ~= nil and expected ~= holder then
+		return false, MESSAGES.Changed
+	end
 	if not budgetOk(Enum.DataStoreRequestType.UpdateAsync) then
 		AdminService.Note(admin, "AwardTitle", `{def.Id} → {holder}`, false, MESSAGES.Budget)
 		return false, MESSAGES.Budget
@@ -284,10 +289,10 @@ function AdminTitlesService.Award(admin: Player, id: any): (boolean, string)
 	local expires = math.max(60, Weekly.WeekStart(week + 1) - os.time() + SETTINGS.MemoryMargin)
 	local okMemory, taken = pcall(function(): any
 		return memoryMap():UpdateAsync(key, function(old: any): any
-			if old ~= nil then
-				return nil -- déjà donné cette semaine : rien ne change
+			if old ~= nil and old ~= holder then
+				return nil -- déjà donné à un autre cette semaine : rien ne change
 			end
-			return holder
+			return holder -- libre, ou déjà à lui (écriture refaite)
 		end, expires)
 	end)
 	if not okMemory then

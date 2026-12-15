@@ -38,6 +38,10 @@ do
 	ok = Panel.Request(owner, "Titles", "Fastest")
 	local p = lastPayload()
 	check("A7 Titles « Fastest » : donné, liste à jour", ok == true and #p.Entries == 3 and p.Entries[1].AwardedTo == 1001 and p.Week == 2919)
+	advance(2)
+	ok, msg = Panel.Request(owner, "Titles", "Fastest", "999")
+	local r = net.AdminResult.fired[#net.AdminResult.fired]
+	check("A7c b (UserId vu) différent du n° 1 (1001) : refusé", ok == false and r[2] == "PanelTitles" and r[3] == false and r[4] == "The leader changed: check the list again.", r[4])
 	FEATURES.AdminPollsTabDev = false
 	FEATURES.AdminTitlesTabDev = false
 	advance(2)

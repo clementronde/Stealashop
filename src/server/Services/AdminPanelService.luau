@@ -27,7 +27,8 @@
 --                                      sondage) ; a = « end » : END NOW (AdminPollService.End, journal compris), puis l'état. Le
 --                                      lancement passe par son propre remote, AdminPoll (texte trop long pour AdminPanel).
 --   Titles (Features.AdminTitlesTab /  L-856 : sans a, les titres de la semaine (AdminTitlesService.Rows : n° 1 de chaque
---   …Dev)                              classement lié, valeur, à qui le titre est donné) ; a = Id d'un titre de la semaine : AWARD
+--   …Dev)                              classement lié, valeur, à qui le titre est donné) ; a = Id d'un titre de la semaine, b = UserId
+--                                      du n° 1 vu par l'admin (refusé s'il a changé) : AWARD
 --                                      (AdminTitlesService.Award, journal compris ; le gagnant est choisi par le serveur), puis la
 --                                      liste. Services cherchés à l'appel (absents d'un banc : onglet coupé).
 -- Attribut posé sur chaque admin de UserIds à son arrivée : PanelV6.TabsAttribute = onglets permis (« Log ») ; aucun : absent.
@@ -291,7 +292,7 @@ local function handlePoll(admin: Player, a: string?): (any, string?, boolean?)
 	return polls.State(admin.UserId) or { Id = "" }, message, good
 end
 
-local function handleTitles(admin: Player, a: string?): (any, string?, boolean?)
+local function handleTitles(admin: Player, a: string?, b: string?): (any, string?, boolean?)
 	local titles = sibling("AdminTitlesService")
 	if titles == nil then
 		return nil, SETTINGS.Messages.Off, false
@@ -299,7 +300,7 @@ local function handleTitles(admin: Player, a: string?): (any, string?, boolean?)
 	local message: string? = nil
 	local good: boolean? = nil
 	if a ~= nil and a ~= "" then
-		local ok, text = titles.Award(admin, a)
+		local ok, text = titles.Award(admin, a, tonumber(b)) -- b = UserId du n° 1 que l'admin voyait (vérifié, jamais cru)
 		message, good = text, ok
 	end
 	return { Entries = titles.Rows(), Week = titles.Week() }, message, good

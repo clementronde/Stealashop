@@ -6,14 +6,16 @@
 -- Lancer (remote AdminPoll(seconds, question, answer1, answer2, answer3?, answer4?), Net a contrôlé forme et débit) :
 --   1. appelant pas admin de Config/Admin.UserIds (en Studio : tout le monde, Admin.StudioEveryone ; jamais par le rang du
 --      groupe) : ignoré, une ligne dans la sortie au plus par minute et par joueur ;
---   2. interrupteur coupé : refusé ; durée hors de Polls.Durations : refusée ;
---   3. question et réponses nettoyées (Clean : contrôles en espaces, balises < > retirées, espaces du bord ôtés), de 1 à
+--   2. interrupteur coupé (ou panneau v5 coupé, Features.AdminPanelV5) : refusé ; durée hors de Polls.Durations : refusée ;
+--   3. question et réponses nettoyées (Clean : contrôles en espaces, balises < > et caractères invisibles ou d'inversion de sens
+--      retirés, espaces du bord ôtés), de 1 à
 --      QuestionMax / AnswerMax caractères ; réponses vides ignorées ; MinAnswers à MaxAnswers réponses, sinon refusé ;
 --   4. un sondage en cours (votes ou résultat affiché) : refusé (END NOW d'abord) ;
 --   5. chaque texte passe OBLIGATOIREMENT par le filtre de Roblox (TextService:FilterStringAsync(texte, admin, PublicChat) puis
 --      GetNonChatStringForBroadcastAsync) ; filtre en erreur = refus, rien n'est montré ;
 --   6. sondage créé : état envoyé à tous les joueurs (remote PollState, JSON), journal (AdminService.Note, onglet LOG), réponse
---      AdminResult(« Poll », ok, message) à l'admin. Fin automatique au bout de la durée.
+--      AdminResult(« Poll », ok, message) à l'admin. Fin automatique au bout de la durée. Chaque refus d'un admin (points 2 à 5)
+--      va aussi au journal.
 -- Voter (remote PollVote(pollId, choice), ouvert à tout joueur) : sondage en cours de cet Id, avant sa fin, choix parmi ses
 -- réponses, un seul vote par joueur et par sondage (définitif) ; sinon ignoré. L'état part au votant tout de suite (Mine) et aux
 -- autres au plus toutes les StateGap s.
@@ -81,9 +83,11 @@ local function isDev(): boolean
 	return productIds ~= nil and productIds.IsDev == true
 end
 
+-- Interrupteur de l'onglet, et panneau v5 allumé (comme l'onglet « Poll » d'AdminPanelService).
 function AdminPollService.IsOn(): boolean
 	local features = Features :: any
-	return features.AdminPollsTab == true or (features.AdminPollsTabDev == true and isDev())
+	local panel = features.AdminPanelV5 == true or (features.AdminPanelV5Dev == true and isDev())
+	return panel and (features.AdminPollsTab == true or (features.AdminPollsTabDev == true and isDev()))
 end
 
 local function listed(player: Player): boolean
@@ -120,6 +124,9 @@ function AdminPollService.Clean(value: any, max: number): string?
 	end
 	local text = string.gsub(value, "%c", " ")
 	text = string.gsub(text, "[<>]", "")
+	-- caractères invisibles et d'inversion de sens (U+200B à U+200F, U+202A à U+202E, U+2066 à U+2069) retirés
+	text = string.gsub(text, "\226\128[\139-\143\170-\174]", "")
+	text = string.gsub(text, "\226\129[\166-\169]", "")
 	text = string.match(text, "^%s*(.-)%s*$") or ""
 	local length = utf8.len(text)
 	if length == nil or length < 1 or length > max then
@@ -222,13 +229,17 @@ function AdminPollService.Launch(admin: Player, seconds: any, question: any, ans
 		denied(admin, "AdminPoll")
 		return false, "Not an admin."
 	end
+	-- Refus d'un admin : réponse et journal (onglet LOG).
+	local function refuse(message: string): (boolean, string)
+		AdminService.Note(admin, "Poll", if type(seconds) == "number" then `{seconds} s` else "", false, message)
+		reply(admin, false, message)
+		return false, message
+	end
 	if not AdminPollService.IsOn() then
-		reply(admin, false, Admin.PanelV6.Messages.Off)
-		return false, Admin.PanelV6.Messages.Off
+		return refuse(Admin.PanelV6.Messages.Off)
 	end
 	if type(seconds) ~= "number" or table.find(POLLS.Durations, seconds) == nil then
-		reply(admin, false, MESSAGES.BadDuration)
-		return false, MESSAGES.BadDuration
+		return refuse(MESSAGES.BadDuration)
 	end
 	local cleanQuestion = AdminPollService.Clean(question, POLLS.QuestionMax)
 	local cleanAnswers: { string } = {}
@@ -250,17 +261,14 @@ function AdminPollService.Launch(admin: Player, seconds: any, question: any, ans
 		end
 	end
 	if bad then
-		reply(admin, false, MESSAGES.Bad)
-		return false, MESSAGES.Bad
+		return refuse(MESSAGES.Bad)
 	end
 	if poll ~= nil then
-		reply(admin, false, MESSAGES.Running)
-		return false, MESSAGES.Running
+		return refuse(MESSAGES.Running)
 	end
 	local userId = admin.UserId
 	if filtering[userId] then
-		reply(admin, false, Admin.PanelV6.Messages.Wait)
-		return false, Admin.PanelV6.Messages.Wait
+		return refuse(Admin.PanelV6.Messages.Wait)
 	end
 	filtering[userId] = true
 	local texts: { string } = { cleanQuestion :: string }
@@ -272,21 +280,17 @@ function AdminPollService.Launch(admin: Player, seconds: any, question: any, ans
 		local filtered = filter(text, userId)
 		if filtered == nil then
 			filtering[userId] = nil
-			AdminService.Note(admin, "Poll", `{seconds} s`, false, MESSAGES.Filter)
-			reply(admin, false, MESSAGES.Filter)
-			return false, MESSAGES.Filter
+			return refuse(MESSAGES.Filter)
 		end
 		table.insert(shown, filtered)
 	end
 	filtering[userId] = nil
 	-- Après le filtre (yield) : tout revérifié.
 	if not AdminPollService.IsOn() then
-		reply(admin, false, Admin.PanelV6.Messages.Off)
-		return false, Admin.PanelV6.Messages.Off
+		return refuse(Admin.PanelV6.Messages.Off)
 	end
 	if poll ~= nil then
-		reply(admin, false, MESSAGES.Running)
-		return false, MESSAGES.Running
+		return refuse(MESSAGES.Running)
 	end
 	serial += 1
 	local counts: { number } = {}

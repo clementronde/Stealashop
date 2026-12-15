@@ -76,10 +76,14 @@ do
 	check("T10 gagnant présent : titre possédé tout de suite, titres remis", #TA.Owned(richA) == 1 and TA.Owned(richA)[1] == "Richest" and table.find(republished, 1002) ~= nil)
 	check("T11 journal AwardTitle réussi", notes[#notes].cmd == "AwardTitle" and notes[#notes].ok == true and notes[#notes].args == "Richest → 1002")
 	local writes = DATASTORE.writes
+	BOARDS.WeeklyIncome = { { UserId = 1001, Value = 3000, Rank = 1 } } -- le n° 1 change entre-temps
 	ok, msg = TB.Award(clementB, "Richest")
-	check("T12 second AWARD du même titre sur l'autre serveur : refusé, rien d'écrit", ok == false and msg == "Already awarded this week." and DATASTORE.writes == writes, msg)
+	check("T12 RICHEST déjà donné à 1002, AWARD à 1001 sur l'autre serveur : refusé, rien d'écrit", ok == false and msg == "Already awarded this week." and DATASTORE.writes == writes and DATASTORE.keys[KEY_1001] == nil, msg)
+	BOARDS.WeeklyIncome = { { UserId = 1002, Value = 2500, Rank = 1 }, { UserId = 1001, Value = 10, Rank = 2 } }
 	ok, msg = TA.Award(ownerA, "Richest")
-	check("T13 second AWARD sur le même serveur : refusé", ok == false and msg == "Already awarded this week.")
+	check("T13 second AWARD au même gagnant : écriture refaite, sans doublon", ok == true and #DATASTORE.keys[KEY_1002].Ids == 1 and DATASTORE.keys[KEY_1002].Week == 2919, msg)
+	ok, msg = TA.Award(ownerA, "Richest", 1001)
+	check("T13b le n° 1 vu par l'admin n'est plus le n° 1 : refusé", ok == false and msg == "The leader changed: check the list again.", msg)
 	local rows = TA.Rows()
 	check("T14 liste : 3 titres, n° 1, valeur, à qui c'est donné", #rows == 3 and rows[2].Id == "Richest" and rows[2].UserId == 1002 and rows[2].AwardedTo == 1002 and rows[1].UserId == 1001 and rows[1].AwardedTo == 0 and rows[3].UserId == 0)
 	check("T15 valeurs écrites", rows[1].Value == "12.4K speed" and rows[3].Value == "", rows[1].Value)
@@ -92,8 +96,10 @@ do
 	check("T16 DataStore en panne : refusé", ok == false and msg == "Award not saved: try again.", msg)
 	check("T17 panne : clé MemoryStore retirée (on peut redonner)", MEMORY.AdminWeeklyTitles_v1["W2919_Fastest"] == nil)
 	DATASTORE.fail = false
+	-- Clé MemoryStore restée prise par le même gagnant (retrait raté, serveur arrêté) : le titre n'est pas bloqué jusqu'au lundi.
+	MEMORY.AdminWeeklyTitles_v1["W2919_Fastest"] = { value = 1001, ends = TIME + 1000 }
 	ok = TA.Award(ownerA, "Fastest")
-	check("T18 retenté : donné à 1001 (sur le serveur B)", ok == true and DATASTORE.keys[KEY_1001].Ids[1] == "Fastest")
+	check("T18 clé MemoryStore déjà au même gagnant : écriture refaite, donné à 1001 (sur le serveur B)", ok == true and DATASTORE.keys[KEY_1001].Ids[1] == "Fastest")
 	check("T19 le serveur B a relu la clé (message) : titre possédé là-bas", #TB.Owned(fastB) == 1 and TB.Owned(fastB)[1] == "Fastest")
 	check("T20 rien sur le serveur A pour 1001", #TA.Owned(fastB) == 0)
 end

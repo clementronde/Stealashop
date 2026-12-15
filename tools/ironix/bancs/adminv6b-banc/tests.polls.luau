@@ -43,6 +43,11 @@ do
 	ok, msg = Polls.Launch(owner, 30, "Which zone?", { "Zone 3", "Zone 4", "", "" })
 	check("P4 interrupteur coupé : refusé, rien de montré", ok == false and msg == "This admin tab is off." and #net.PollState.fired == 0 and FILTER_CALLS == 0, msg)
 	FEATURES.AdminPollsTabDev = true
+	FEATURES.AdminPanelV5Dev = false
+	ok, msg = Polls.Launch(owner, 30, "Which zone?", { "Zone 3", "Zone 4", "", "" })
+	check("P4b panneau v5 coupé : refusé aussi", ok == false and msg == "This admin tab is off." and #net.PollState.fired == 0, msg)
+	FEATURES.AdminPanelV5Dev = true
+	check("P4c caractères invisibles et d'inversion de sens retirés", Polls.Clean("a\u{200B}b\u{202E}c\u{2066}d", 80) == "abcd", Polls.Clean("a\u{200B}b\u{202E}c\u{2066}d", 80))
 	ok, msg = Polls.Launch(owner, 45, "Which zone?", { "Zone 3", "Zone 4", "", "" })
 	check("P5 durée hors de 30 / 60 / 120 : refusée", ok == false and msg == "Pick 30 s, 1 min or 2 min.", msg)
 	ok, msg = Polls.Launch(owner, 30, "Which zone?", { "Zone 3", "", "", "" })
@@ -54,7 +59,7 @@ do
 	FILTER = "error"
 	ok, msg = Polls.Launch(owner, 30, "Which zone?", { "Zone 3", "Zone 4", "", "" })
 	check("P9 filtre en erreur : refusé, rien de montré", ok == false and msg == "Text filter unavailable: poll not sent." and #net.PollState.fired == 0, msg)
-	check("P10 filtre en erreur : journal (échec)", #notes == 1 and notes[1].cmd == "Poll" and notes[1].ok == false)
+	check("P10 refus d'un admin au journal (coupé ×2, durée, réponses, question ×2, filtre)", #notes == 7 and notes[7].cmd == "Poll" and notes[7].ok == false and notes[7].msg == "Text filter unavailable: poll not sent." and notes[1].msg == "This admin tab is off." and notes[2].msg == "This admin tab is off.", (function() local t = {} for _, n in notes do table.insert(t, n.msg) end return table.concat(t, " | ") end)())
 	FILTER = "ok"
 end
 
@@ -68,7 +73,7 @@ do
 	check("P13 texte nettoyé (balises) puis filtré", s.Question == "Which bzone/b #######?", s.Question)
 	check("P14 3 réponses, 0 vote, Id du serveur", #s.Answers == 3 and s.Answers[3] == "Other" and s.Total == 0 and s.Counts[1] == 0 and s.Id == "jobpoll--1" and s.Ended == false, s.Id)
 	check("P15 fin dans 30 s (heure du serveur)", s.EndsAt == TIME + 30)
-	check("P16 journal : commande Poll réussie", #notes == 2 and notes[2].cmd == "Poll" and notes[2].ok == true and notes[2].uid == 296770611)
+	check("P16 journal : commande Poll réussie", #notes == 8 and notes[8].cmd == "Poll" and notes[8].ok == true and notes[8].uid == 296770611, #notes)
 	pollId = s.Id
 	ok, msg = Polls.Launch(clement, 60, "Another?", { "a", "b", "", "" })
 	check("P17 un sondage en cours : second refusé", ok == false and msg == "A poll is running: END NOW first.", msg)

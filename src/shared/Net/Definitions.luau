@@ -1326,7 +1326,7 @@ local List: { RemoteDef } = {
 			{ Name = "answer3", Kind = "string", Min = 0, Max = 120, Optional = true },
 			{ Name = "answer4", Kind = "string", Min = 0, Max = 120, Optional = true },
 		},
-		RatePerSecond = 1, -- V0 : AdminPollService ajoute Polls.Cooldown par admin
+		RatePerSecond = 1, -- V0 : un seul sondage à la fois par serveur (AdminPollService)
 	},
 	{
 		-- L-856 (Features.AdminPollsTab) : vote d'un joueur (ChoiceButton de UI_Poll) : Id du sondage en cours et choix (1 à 4).

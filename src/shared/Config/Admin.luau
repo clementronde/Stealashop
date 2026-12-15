@@ -397,6 +397,7 @@ local Admin = {
 			Messages = {
 				NoHolder = "Nobody holds this board yet.",
 				Already = "Already awarded this week.",
+				Changed = "The leader changed: check the list again.",
 				Budget = "Saves are busy: try again in a minute.",
 				Failed = "Award not saved: try again.",
 				Awarded = "%s: weekly title %s until Monday.",

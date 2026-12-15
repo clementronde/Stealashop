@@ -35,7 +35,8 @@
 --   PlayerTitleService.AdminClearGranted(player) -> (ok, raison?)  L-856 (RESET « Titles » du panneau admin v5) : titres donnés
 --                                                           par un admin retirés, titre choisi par le joueur gardé
 -- L-856 (Clément 14/12, Features.AdminTitlesTab / …Dev, lu par AdminTitlesService.On) : GIVE TITLE donne le titre POUR TOUJOURS :
--- AdminGrant l'ajoute aussi au champ TitlesGranted du profil (Ids connus, sans titre de la semaine) et renvoie (true, « Saved ») ;
+-- AdminGrant l'ajoute aussi au champ TitlesGranted du profil (Ids connus, sans titre de la semaine ; Owner jamais : session seulement)
+-- et renvoie (true, « Saved ») ;
 -- REMOVE TITLE (AdminGrant(nil)) et AdminClearGranted vident ce champ. Titres possédés = en plus TitlesGranted et les titres de
 -- la semaine (AdminTitlesService.Owned). Un titre de la semaine (Config/Titles, Weekly) est refusé par AdminGrant (« Unknown »).
 -- Coupé : TitlesGranted jamais lu ni écrit, aucun titre de la semaine, exactement comme avant.
@@ -83,7 +84,8 @@ local function savedOn(): boolean
 	return ok and on == true
 end
 
--- L-856 : titres donnés pour toujours, lisibles (Ids connus de Config/Titles, sans titre de la semaine, sans doublon).
+-- L-856 : titres donnés pour toujours, lisibles (Ids connus de Config/Titles, sans titre de la semaine ni Owner, sans doublon).
+-- Owner (Cantin 11/12 : exactement deux comptes) n'est jamais sauvegardé : donné par GIVE TITLE, il reste pour la session.
 local function savedTitles(value: any): { string }
 	local list: { string } = {}
 	if type(value) ~= "table" then
@@ -91,7 +93,7 @@ local function savedTitles(value: any): { string }
 	end
 	for _, id in value do
 		local title = if type(id) == "string" then Titles.ById[id] else nil
-		if title ~= nil and title.Weekly ~= true and table.find(list, id) == nil and #list < #Titles.List then
+		if title ~= nil and title.Weekly ~= true and id ~= "Owner" and table.find(list, id) == nil and #list < #Titles.List then
 			table.insert(list, id)
 		end
 	end
@@ -303,6 +305,7 @@ function PlayerTitleService.AdminGrant(player: Player, titleId: string?): (boole
 	if table.find(list, titleId) == nil then
 		table.insert(list, titleId)
 	end
+	saved = saved and titleId ~= "Owner" -- L-856 : Owner reste pour la session (savedTitles)
 	if saved then -- L-856 : GIVE TITLE pour toujours (champ TitlesGranted du profil)
 		local keep = savedTitles((data :: any).TitlesGranted)
 		if table.find(keep, titleId) == nil then
