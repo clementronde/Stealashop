@@ -1,43 +1,38 @@
 #!/usr/bin/env bash
-# Garde-fou Steal a Shop (liaison, section 3.5) : avant un « git push » lancé par
-# Claude, refuse le push si les commits envoyés modifient src/ et que l'auteur
-# n'est pas Ironix. Seul Ironix écrit le code synchronisé avec Studio.
-#
-# Hook PreToolUse de Claude Code : reçoit l'appel d'outil en JSON sur stdin.
+# Garde-fou Steal a Shop (liaison, section 3.5), hook PreToolUse de Claude Code (outils Bash et PowerShell).
+# Le vrai contrôle est le hook Git .githooks/pre-push : Git lui donne les refs réellement envoyées, quel que soit
+# le dossier (git -C, cd, worktree) et la forme du push (HEAD:main, --all, premier push…).
+# Ici, seulement quand « git config user.name » n'est pas Ironix et que la commande parle de git et de push :
+#   1. refuse ce qui sauterait le hook Git (--no-verify, core.hooksPath changé dans la commande) ;
+#   2. refuse tant que le hook Git n'est pas installé sur cette machine (commande d'installation dans le message).
 # Code de sortie 2 = appel bloqué, le message sur stderr est renvoyé à Claude.
+# Essai à la main :
+#   printf '%s' '{"tool_name":"Bash","tool_input":{"command":"git push --no-verify"}}' | bash .claude/hooks/guard-src-push.sh
 
 input=$(cat)
-
-# Seuls les appels qui contiennent « git push » nous intéressent.
-case "$input" in
-  *"git push"*|*"git.exe push"*) ;;
-  *) exit 0 ;;
-esac
+case "$input" in *git*push*) ;; *) exit 0 ;; esac
 
 cd "${CLAUDE_PROJECT_DIR:-.}" 2>/dev/null || exit 0
 git rev-parse --git-dir >/dev/null 2>&1 || exit 0
+[ "$(git config user.name)" = "Ironix" ] && exit 0
 
-user=$(git config user.name)
-if [ "$user" = "Ironix" ]; then
-  exit 0
-fi
+case "$input" in
+	*--no-verify*|*[Hh][Oo][Oo][Kk][Ss][Pp][Aa][Tt][Hh]*)
+		{
+			echo "PUSH REFUSÉ : cette commande saute ou change le hook Git pre-push (--no-verify ou core.hooksPath)."
+			echo "Règle : docs/Liaison-Code-Visuel.md, section 3.5. Le garde-fou de src/ ne se contourne pas."
+			echo "À faire : relancer le push sans --no-verify ni réglage de core.hooksPath."
+		} >&2
+		exit 2 ;;
+esac
 
-# Base de comparaison : la branche suivie, sinon origin/main.
-base=$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null) || base="origin/main"
-git rev-parse --verify --quiet "$base" >/dev/null || exit 0
-
-touched=$(git diff --name-only "$base...HEAD" -- src/ 2>/dev/null)
-if [ -z "$touched" ]; then
-  exit 0
-fi
-
+hook=$(git rev-parse --path-format=absolute --git-path hooks/pre-push 2>/dev/null)
+grep -q 'garde-fou-src-v1' "$hook" 2>/dev/null && exit 0
+principal=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null); principal=${principal%/.git}
 {
-  echo "PUSH REFUSÉ : ces commits modifient src/, le code d'Ironix synchronisé avec Studio."
-  echo "Fichiers concernés :"
-  echo "$touched" | sed 's/^/  - /'
-  echo ""
-  echo "Règle : docs/Liaison-Code-Visuel.md, section 3.5. Le Claude de Clément ne modifie jamais src/."
-  echo "À faire : annuler ces changements dans src/ (git restore ou nouveau commit qui les retire),"
-  echo "puis noter le besoin dans la liaison, section 1, avec « Pour : Ironix »."
+	echo "PUSH REFUSÉ : le hook Git pre-push du garde-fou de src/ n'est pas installé sur cette machine."
+	echo "À faire (une seule fois), puis relancer le push dans un appel séparé :"
+	echo "  git -C \"$principal\" config core.hooksPath \"$principal/.githooks\""
+	echo "Règle : docs/Liaison-Code-Visuel.md, section 3.5."
 } >&2
 exit 2

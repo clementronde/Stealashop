@@ -2,3 +2,5 @@
 *.sh text eol=lf
 # Outillage des bancs (lanceur, 28/11) : scripts perl lus sous Git Bash
 tools/ironix/bancs/lanceur/*.pl text eol=lf
+# Hooks Git du projet (garde-fou des push, 15/12) : LF obligatoire
+.githooks/* text eol=lf

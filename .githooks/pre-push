@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Garde-fou Steal a Shop (liaison, section 3.5) : hook Git « pre-push », versionné dans .githooks/.
+# Refuse un push qui change src/ (code d'Ironix, relié à Studio par Script Sync) quand « git config user.name »
+# n'est pas Ironix. Git lance ce hook pour tout push (Claude, terminal, VS Code), depuis le dépôt ou le worktree
+# réellement visé, et lui donne sur l'entrée une ligne par ref envoyée :
+#   <ref locale> <sha local> <ref distante> <sha distant>      ($1 = nom du distant, $2 = son URL)
+# git -C, cd, refspecs (HEAD:main, src:dst, --all, plusieurs branches, tags) : déjà résolus par Git.
+#
+# Ce qui compte : les fichiers de src/ dont le contenu envoyé diffère de ce que le distant a déjà. Base = les
+# commits déjà présents sur un distant (branches distantes connues et sha distant) que l'envoi prolonge (bornes de
+# « git rev-list --boundary ») ; un fichier est refusé s'il diffère de TOUTES les bornes. Donc : un merge
+# d'origin/main qui apporte le code d'Ironix passe ; un changement de src/ annulé par un commit suivant passe.
+#
+# Installation, une fois par machine (Clément et Ironix), depuis le checkout principal :
+#   git config core.hooksPath "$(git rev-parse --show-toplevel)/.githooks"
+# Retour arrière : git config --unset core.hooksPath
+# Marqueur lu par .claude/hooks/guard-src-push.sh (ne pas l'enlever) : garde-fou-src-v1
+
+[ "$(git config user.name)" = "Ironix" ] && exit 0
+
+refuse() {
+	{
+		echo "PUSH REFUSÉ (hook Git pre-push) : $1"
+		[ -n "$2" ] && printf '%s' "$2"
+		echo ""
+		echo "Règle : docs/Liaison-Code-Visuel.md, section 3.5. Seul Ironix pousse des changements de src/."
+		echo "À faire : remettre src/ comme sur le distant dans un nouveau commit, par exemple"
+		echo "  git restore --source=${3:-origin/main} --staged --worktree -- src/"
+		echo "  git commit -m \"Docs : retire les changements de src/\""
+		echo "puis noter le besoin dans la liaison, section 1, avec « Pour : Ironix »."
+	} >&2
+	exit 1
+}
+
+trouve=""; base=""
+while read -r lref lsha rref rsha; do
+	case "$lsha" in *[!0]*) ;; *) continue ;; esac                    # suppression d'une ref distante : rien n'est envoyé
+	git rev-parse -q --verify "$lsha^{commit}" >/dev/null || continue  # tag d'un arbre ou d'un fichier : pas de commit
+	exclure=(--remotes)
+	case "$rsha" in *[!0]*) git cat-file -e "$rsha^{commit}" 2>/dev/null && exclure+=("$rsha") ;; esac
+	liste=$(git rev-list --boundary "$lsha" --not "${exclure[@]}") || refuse "impossible de lister les commits envoyés ($lref)."
+	[ -n "$liste" ] || continue                                        # rien de nouveau pour le distant
+	bornes=$(printf '%s\n' "$liste" | sed -n 's/^-//p')
+	if [ -z "$bornes" ]; then                                          # aucun commit déjà en ligne : tout src/ est nouveau
+		f=$(git -c core.quotepath=off ls-tree -r --name-only "$lsha" -- src/) || refuse "impossible de lire src/ ($lref)."
+	else
+		f=""; premier=1
+		for b in $bornes; do
+			d=$(git -c core.quotepath=off diff --no-renames --name-only "$b" "$lsha" -- src/) || refuse "impossible de comparer src/ ($lref)."
+			if [ "$premier" = 1 ]; then f=$d; premier=0; else f=$(printf '%s\n' "$f" | grep -Fx -f <(printf '%s\n' "$d")); fi
+			[ -n "$f" ] || break
+		done
+		[ -n "$base" ] || base=$(printf '%s\n' "$bornes" | head -n 1)
+	fi
+	[ -n "$f" ] && trouve+="  $lref -> $rref :"$'\n'"$(printf '%s\n' "$f" | sed 's/^/    - /')"$'\n'
+done
+
+[ -z "$trouve" ] && exit 0
+refuse "ces envois changent src/." "$trouve" "$base"
