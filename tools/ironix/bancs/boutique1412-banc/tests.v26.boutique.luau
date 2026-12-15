@@ -32,6 +32,7 @@ local function grid26(section, gridName, templates)
 	return grid
 end
 if V26 then
+	v2El(V2, "Tabs"):Destroy() -- la v26 est une seule page, sans onglets (liaison L-910, 15/12)
 	local content = v2El(V2, "Content")
 	for _, name in { "GamepassesSection", "BoostsSection", "CashSection" } do
 		v2El(V2, name):Destroy()
@@ -70,6 +71,7 @@ advance(0.5)
 flush()
 advance(1.2)
 check(V2.Enabled == true, "écran v2 ouvert")
+check((v2El(V2, "Tabs") == nil) == V26, `onglets : {if V26 then "absents (v26), la boutique s'ouvre" else "présents (v8.6)"}`)
 
 local function card(key)
 	return v2Card(V2, key)
