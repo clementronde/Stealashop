@@ -85,6 +85,7 @@ local GRADIENT = SPEC.GleamGradient
 local HOVER = SPEC.IconHover
 local SPRING = HOVER.Spring -- a278
 local WIGGLE = SPEC.Wiggle
+local PROTO = UiMotion.ProtoFidelity -- audit copie conforme 15/12 (Motion.ProtoFidelity)
 local FALL = SPEC.Fall
 local TWINKLE = SPEC.Twinkle -- L-904
 local WHITE = Color3.new(1, 1, 1)
@@ -313,6 +314,7 @@ local function stepGradients(now: number, still: boolean)
 end
 
 local function stepWiggles(now: number, still: boolean)
+	local protoOn: boolean? = nil
 	for _, entry in wiggles do
 		local object = entry.object
 		local visible = not still and shown(object)
@@ -338,7 +340,14 @@ local function stepWiggles(now: number, still: boolean)
 				entry.moving = true
 				entry.rest = object.Rotation
 			end
-			object.Rotation = entry.rest + WIGGLE.Angle * math.sin(2 * math.pi * phase / WIGGLE.Time)
+			-- Audit copie conforme 15/12 (Motion.ProtoFidelity) : 3 allers-retours amortis (f2r_apercu_animations.luau l. 100) ;
+			-- coupé : un aller-retour, comme avant.
+			-- Interrupteur lu une fois par image, seulement pendant un balancement (0,8 s toutes les 4 s).
+			if protoOn == nil then
+				protoOn = Motion.ProtoFidelity()
+			end
+			object.Rotation = entry.rest
+				+ PROTO.WiggleAngle(protoOn == true, phase, WIGGLE.Angle, WIGGLE.Time, PROTO.WiggleShakes)
 		elseif entry.moving then
 			entry.moving = false
 			object.Rotation = entry.rest

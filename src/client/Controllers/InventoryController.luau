@@ -1970,7 +1970,16 @@ local function bind(gui: ScreenGui)
 		hover(button)
 		keep(onClick(button, function()
 			if screen == current and tab ~= tabName then
-				selectTab(current, tabName)
+				if Motion.ProtoFidelity() then
+					-- Audit copie conforme 15/12 : les cartes sortent, la section change, les nouvelles entrent (ui_feel_proto).
+					Motion.Swap(current.gui, function()
+						if screen == current then
+							selectTab(current, tabName)
+						end
+					end)
+				else
+					selectTab(current, tabName)
+				end
 			end
 		end))
 	end

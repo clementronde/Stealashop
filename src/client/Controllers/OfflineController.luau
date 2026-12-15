@@ -40,6 +40,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Offline = require(Shared:WaitForChild("Config"):WaitForChild("Offline"))
+local UiMotion = require(Shared:WaitForChild("Config"):WaitForChild("UiMotion")) -- audit copie conforme 15/12
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local Format = require(Shared:WaitForChild("Format"))
 -- a532 : Shared/LoadingGate (absent, anciens arbres : rien n'attend).
@@ -218,11 +219,56 @@ local function writeAmount(current: Screen)
 	end
 end
 
+-- Audit copie conforme 15/12 (Motion.ProtoFidelity ; UiMotion.ProtoFidelity.Offline, feel2_proto.luau l. 692-702) : à
+-- l'ouverture, les 5 éléments entrent un par un ; CashIcon se balance à chaque image tant que l'écran est ouvert (une
+-- connexion RenderStepped, coupée à la fin de la fermeture). Coupé : rien de tout cela, comme avant.
+local OFFLINE_FX = UiMotion.ProtoFidelity.Offline
+local sway: RBXScriptConnection? = nil
+local swayIcon: GuiObject? = nil
+local swayRest = 0 -- rotation de Clément, remise à la fin
+
+local function stopSway()
+	local connection = sway
+	if connection then
+		sway = nil
+		connection:Disconnect()
+	end
+	local icon = swayIcon
+	if icon then
+		swayIcon = nil
+		icon.Rotation = swayRest
+	end
+end
+
+local function protoOpen(current: Screen)
+	stopSway()
+	for index, name in OFFLINE_FX.Items do
+		local item = Find.path(current.gui, name)
+		if item and item:IsA("GuiObject") then
+			local info = TweenInfo.new(OFFLINE_FX.Time, OFFLINE_FX.Style, OFFLINE_FX.Direction, 0, false, OFFLINE_FX.Start + index * OFFLINE_FX.Gap)
+			Motion.Pop(item :: GuiObject, 0, info)
+		end
+	end
+	local found = Find.path(current.gui, OFFLINE_FX.Sway)
+	if found and found:IsA("GuiObject") then
+		local icon = found :: GuiObject
+		swayIcon = icon
+		swayRest = icon.Rotation
+		sway = RunService.RenderStepped:Connect(function()
+			icon.Rotation = OFFLINE_FX.SwayCenter + math.sin(os.clock() * OFFLINE_FX.SwaySpeed) * OFFLINE_FX.SwayAngle
+		end)
+	end
+end
+
 local function close()
 	isOpen = false
 	local current = screen
 	if current then
-		Motion.Close(current.gui)
+		if sway then
+			Motion.Close(current.gui, stopSway) -- le balancement suit la fenêtre jusqu'au bout de sa fermeture
+		else
+			Motion.Close(current.gui)
+		end
 	end
 end
 
@@ -230,6 +276,9 @@ local function open(current: Screen)
 	isOpen = true
 	writeAmount(current)
 	Motion.Open(current.gui)
+	if Motion.ProtoFidelity() then
+		protoOpen(current)
+	end
 end
 
 -- Envoie le Claim (une fois : la suite attend le versement ou CLAIM_TIMEOUT).
@@ -283,6 +332,7 @@ local function bind(gui: ScreenGui)
 		end
 	end
 	isOpen = false
+	stopSway() -- audit copie conforme 15/12 : écran recréé, l'ancien balancement s'arrête
 	gui.Enabled = false -- fermé tant que rien n'attend
 	Motion.SetCloser(gui, close) -- un autre écran du groupe s'ouvre : on se ferme, la somme reste en attente
 
@@ -358,6 +408,7 @@ local function check()
 	end
 	if isOpen and not current.gui.Enabled then
 		isOpen = false -- éteint par ailleurs
+		stopSway() -- audit copie conforme 15/12 : plus de balancement écran éteint
 	end
 	shutStray(current) -- vague 75 : jamais allumé sans que ce contrôleur l'ait ouvert (« $0 » sans gain)
 	if wanted and not isOpen and not groupBusy(current.gui) then

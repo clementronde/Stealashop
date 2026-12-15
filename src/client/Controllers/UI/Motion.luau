@@ -699,6 +699,20 @@ local function staggerIn(gui: Instance, items: { GuiObject })
 	end)
 end
 
+-- Audit copie conforme 15/12 (Features.ProtoFidelityUi / ProtoFidelityUiDev ; Config/UiMotion.ProtoFidelity) : interrupteur
+-- en vigueur (Shared/LiveFeatures), lu à chaque appel ; module absent (ancien arbre, banc) : éteint, comme avant.
+function Motion.ProtoFidelity(): boolean
+	local ok, value = pcall(function(): any
+		local shared = ReplicatedStorage:FindFirstChild("Shared")
+		local module = if shared then shared:FindFirstChild("LiveFeatures") else nil
+		if module == nil or not module:IsA("ModuleScript") then
+			return false
+		end
+		return (require(module :: any) :: any).On("ProtoFidelityUi")
+	end)
+	return ok and value == true
+end
+
 -- Écran allumé dont le contenu peut changer de page en douceur : ni éteint, ni en train de se fermer.
 local function swappable(gui: ScreenGui): boolean
 	local entry = entries[gui]
@@ -746,7 +760,8 @@ function Motion.Swap(gui: ScreenGui, change: () -> ())
 			tween:Play()
 		end)
 	end
-	local total = (math.min(#outs, STAGGER.Max) - 1) * gap + UiMotion.Swap.OutTime
+	-- Audit copie conforme 15/12 : allumé, la page change un écart plus tard, comme le prototype (ui_feel_proto.luau l. 300).
+	local total = UiMotion.ProtoFidelity.SwapWait(Motion.ProtoFidelity(), #outs, STAGGER.Max, gap, UiMotion.Swap.OutTime)
 	task.delay(total, function()
 		if state.token ~= token then
 			return -- déjà fait par stopStagger (autre Swap, fermeture)
@@ -2479,6 +2494,12 @@ function Motion.HoverCard(card: GuiObject)
 		local found = card:FindFirstChild(spec.Icon)
 		local icon: GuiObject? = if found and found:IsA("GuiObject") then found :: GuiObject else nil
 		local list: { Tween } = {}
+		-- Audit copie conforme 15/12 : une carte de UI_Inventory prend l'Icon du prototype (inventory_proto.luau l. 31).
+		local iconSpec: { IconScale: number, Tilt: number, ShiftX: number, ShiftY: number } = spec
+		local inventory = UiMotion.ProtoFidelity.InventoryIcon
+		if card:FindFirstAncestor(inventory.Screen) ~= nil and Motion.ProtoFidelity() then
+			iconSpec = inventory
+		end
 		-- a278 : Grow : l'Icon n'est pas touché ici (il grossit avec la carte ; IconHover peut le faire sauter).
 		if icon and not grow then
 			if state.basePosition == nil or state.icon ~= icon then
@@ -2501,7 +2522,7 @@ function Motion.HoverCard(card: GuiObject)
 			end
 			if scale then
 				centerOn(icon, scale.Scale) -- a299 : l'Icon grossit autour de son centre (rien sous un UIScale de Clément)
-				table.insert(list, TweenService:Create(scale, info, { Scale = if pop then UiMotion.HoverPop.IconScale else spec.IconScale }))
+				table.insert(list, TweenService:Create(scale, info, { Scale = if pop then UiMotion.HoverPop.IconScale else iconSpec.IconScale }))
 			end
 			if pop then
 				-- Vague 59 : l'Icon reste à sa place (sa rotation et sa position de Clément).
@@ -2511,8 +2532,8 @@ function Motion.HoverCard(card: GuiObject)
 				-- a285 : l'Icon saute (IconHover, UiAttrFx) : ni penché ni décalé ici.
 			else
 				table.insert(list, TweenService:Create(icon, CARD_INFO, {
-					Rotation = state.baseRotation + spec.Tilt,
-					Position = Motion.Placed(icon, basePosition + UDim2.fromScale(spec.ShiftX, spec.ShiftY)),
+					Rotation = state.baseRotation + iconSpec.Tilt,
+					Position = Motion.Placed(icon, basePosition + UDim2.fromScale(iconSpec.ShiftX, iconSpec.ShiftY)),
 				}))
 			end
 		end

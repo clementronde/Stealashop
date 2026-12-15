@@ -3790,6 +3790,17 @@ local Features = {
 	AdminF2R = false,
 	-- L-910 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AdminF2RDev = true,
+	-- Audit copie conforme 15/12 (docs/claude/notes/2026-12-15_audit-copie-conforme.md, parties A1, A2, D ; décision de Cantin :
+	-- corriger les écarts prouvés entre les prototypes validés de Clément et le jeu) : valeurs de Config/UiMotion.ProtoFidelity,
+	-- lues par Controllers/UI/Motion.ProtoFidelity à chaque usage. Onglets qui sortent puis rentrent (Motion.Swap : inventaire,
+	-- récompenses, améliorations) ; réglages (rond tenu ×1,35, Knob.Halo, clic au lâcher du curseur, pop de ChoiceLabel) ;
+	-- CounterPop effacé 1,6 s après son apparition ; choix du receleur un par un ; Idle = Wiggle amorti (3 allers-retours) ;
+	-- UI_Offline (5 éléments en cascade, CashIcon qui se balance) ; survol de l'Icon des cartes de UI_Inventory (×1,1, −5°) ;
+	-- « RUN! » : retour 1,18 → 1 en Quad Out et inclinaison à sin(t × 14) (feel2_proto).
+	-- Visuel seulement, aucun remote. Éteint en PROD (C2) ; false = exactement comme avant.
+	ProtoFidelityUi = false,
+	-- Audit copie conforme 15/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ProtoFidelityUiDev = true,
 }
 
 export type Features = typeof(Features)
