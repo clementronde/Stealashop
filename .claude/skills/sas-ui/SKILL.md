@@ -25,7 +25,7 @@ Chaque retour de Clément sur ce domaine s'ajoute ici dans le même tour (Toujou
 10. Pas de promotion, pas de Robux affiché sur les bulles, « Buy xN » et % à cheval comme validé ; achat impossible = alerte rouge après clic.
 11. Mon avis (et celui de ChatGPT) est écrit, mais je ne dis pas « validé » : un sujet à la fois.
 12. Ce que je n'ai pas vérifié (Play, téléphone réel) est dit dans le message.
-- Avant d'envoyer un écran converti : **chaque bouton (prix, cadeau, CLAIM, onglets, croix comprise si Figma l'a) a son liseré blanc intérieur** (`rim_recipe`) ; oublié sur la boutique v26 le 15/12, Clément l'a vu tout de suite.
+- Avant d'envoyer un écran converti : **chaque bouton (prix, cadeau, CLAIM, onglets, croix comprise si Figma l'a) a son liseré blanc intérieur** (`rim_recipe`) ; oublié sur la boutique v26 le 15/12, Clément l'a vu tout de suite. Le liseré est un relief **à l'intérieur** de la face : il ne remplace jamais le contour noir extérieur ni le rebord sombre du bas (15/12). Il est fort **en bas** de la face et s'efface vers le haut (« contour blanc vers le bas », 15/12). Opacité modérée : côté fort à 60 % environ (transparence 0,40), jamais un blanc plein (« moins d'opacité », 15/12). Pas de bouton cadeau sur une offre qui ne s'offre pas (Server Luck).
 - **Livraison fidèle (15/12, rapport L-919)** : on envoie à Cantin le script exact validé (commit, empreinte, version DEV vNNNN) et la capture du DEV comparée à la validée ; jamais « posé » sans cette preuve ; Ironix branche, il ne refait pas (`docs/claude/fidelite-prototypes/`).
 
 ## Références
@@ -51,6 +51,7 @@ Chaque retour de Clément sur ce domaine s'ajoute ici dans le même tour (Toujou
 - **Un sujet à la fois** : un écran montré, validé, posé dans le DEV, puis envoyé à Cantin dans la liaison (13/12). « Dès que quelque chose est prêt, tu me le montres, je ne dois pas te demander » (14/12). Tout remontrer d'une repasse : « on n'a validé aucun UI » (14/12).
 - **Toujours la vraie icône et le vrai asset** dans une maquette (trèfle `FX_Clover_Single`, vrai objet 3D, vraie caisse BOX_Z3, icônes ICON_), jamais un dessin provisoire ni « {PRICE} » (13/12).
 - **Contrôle automatique avant envoi** : textes coupés = 0 (TextFits à 844 × 390, 844 × 421, 1920 × 1022), zoom ×3 de chaque élément (écarts, centrage, contours coupés), croix et boutons dans leur cadre aux 3-4 tailles (13-15/12).
+- **Une récompense se montre vraiment** (15/12, Index) : image de ce que le joueur gagne et sa valeur exacte lue dans Config, jamais un simple mot ni une valeur inventée.
 
 ### Boutons et onglets
 - **Une seule recette de bouton** façon Throw a Seed (17/11) : on clone un bouton validé (Shop vert, Index bleu, Upgrades rose-rouge, Display jaune or, violet Robux depuis le 28/11, verts de prix de la boutique), coins ≈ 6 %, contour noir, ombre avec son contour (11/12, 12/12 : le rebord garde son contour noir). Hold, Sell, Equip Best : boutons validés (28/11).
@@ -102,6 +103,7 @@ Le détail écran par écran (boutique, récompenses, Index, admin, odds, améli
 - **Jamais de refonte d'un écran aimé** : l'Index refait en 3 colonnes avec rubans de mutation fut refusé (« il était beaucoup mieux avant, même sur téléphone », 10/12) ; le prêteur sur gages habillé sans demande (27/11).
 - **Jamais de Highlight ni de forme Neon qui imite un halo** dans une UI ou une scène (13/12) ; les animations d'UI passent par des attributs lus par le code, aucun script dans l'UI.
 - **Jamais deux lignes de texte qui se touchent après le passage dans Studio** (15/12, Playtime) : Studio monte tout texte à 13 px réels au moins ; prévoir les lignes à 17 px et espacées comme le Daily v16, et contrôler la capture du DEV au zoom ×3, pas seulement le rendu de l'outil.
+- **Jamais d'onglets de zones dans l'Index** (15/12) : on fait défiler la liste pour passer d'une zone à l'autre.
 
 ## Validé
 

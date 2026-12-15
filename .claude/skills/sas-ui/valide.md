@@ -27,3 +27,6 @@
 - **Écran de chargement C** : MINI MART, vitrine éclatée, mascotte qui file, fond noir (12/12).
 - **Tuto v5.1** (13/12) : voile sombre 78 %, un seul rectangle sobre éclairé par étape, ligne de chevrons jaunes au sol du joueur vers la cible (gros, serrés, magnétiques, dans le bon sens), flèche rouge classique en PNG **dans le monde 3D**, main de clic classique sans pouce, fonds pris dans la zone 1 seulement ; plus de batte, plus de SKIP (13/12).
 - 15/12 soir : admin v10 (L-918) validé : sections PLAYERS, ANNOUNCE, RESET (+ confirmation), STOP en tête d'ABUSE, MEGA sous GIVE, sondage en cours ; Figma section 1305:4549.
+- 15/12 soir : Index v18c validé (Figma section 1323:4549) : défilement zone par zone sans onglets, en-tête de zone avec la vraie récompense, Secret arc-en-ciel, MUTATIONS.
+- 15/12 soir : fenêtre des chances : **on garde la v6.2** ; la v7 inspirée d'une référence (noms à la couleur de la rareté, panneau caisse, 8 lignes) est refusée.
+- 15/12 soir : admin v10 posé dans le DEV (v2631) validé en jeu ; libellés deux couleurs en RichText, textes longs testés.
