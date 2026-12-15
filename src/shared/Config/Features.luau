@@ -3829,6 +3829,13 @@ local Features = {
 	ProtoFidelityWorld = false,
 	-- Audit copie conforme 15/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ProtoFidelityWorldDev = true,
+	-- Audit du 15/12 (anomalie du verrou relancé à distance) : le serveur n'arme le verrou de la boutique (remote LockShop et
+	-- bouton au sol) que pour le propriétaire vivant à au plus SkillTree.LockServerRange (20) studs de sa porte ou de son
+	-- LockButton ; sinon demande ignorée, sans message (SkillTreeService). Le produit « Lock 10 min » (LockFor) n'est pas
+	-- concerné. Lu à chaque demande. Éteint en PROD (C2) ; false = aucun contrôle de position, exactement comme avant.
+	LockShopServerRange = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	LockShopServerRangeDev = true,
 }
 
 export type Features = typeof(Features)

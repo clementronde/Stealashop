@@ -808,6 +808,12 @@ end
 -- L-901 point 1 (Clément 14/12, Long Lock ; Features.LongLockFactor partout, ou LongLockFactorDev dans le jeu DEV ; relu à
 -- chaque appel) : facteur de la durée du verrou pour le propriétaire du gamepass FastOpen (SkillTree.LongLockFactor).
 local LOCK_FACTOR = 2
+-- Audit du 15/12 (Features.LockShopServerRange partout, ou LockShopServerRangeDev dans le jeu DEV ; relu à chaque demande) :
+-- le serveur n'arme le verrou que pour un personnage vivant dont le HumanoidRootPart est à au plus LOCK_SERVER_RANGE studs
+-- de la porte de SA boutique (Window ou ShutterButton, comme l'invite) ou d'un de ses LockButton (SkillTree.LockServerRange).
+-- V0 : 20 = 12 (portée la plus large de l'invite, ShutterButton ; Window : 10) + 8 de marge pour la latence (0,2 s à 40
+-- studs/s, Balance.SafeZoneSpeed dans le hub).
+local LOCK_SERVER_RANGE = 20
 
 -- Clément, précisé par Cantin (14/12) : « chaque amélioration du Lock donne plus 5 secondes ». Features.LockPlusFive partout,
 -- ou LockPlusFiveDev dans le jeu DEV ; lu au chargement. Allumé : Effects[n] = Lock.BaseDuration + 5 n (35, 40 s ; la liste
@@ -890,6 +896,13 @@ local SkillTree = {
 		local features: any = Features
 		local on = features.LongLockFactor == true or (features.LongLockFactorDev == true and ProductIds.IsDev == true)
 		return if on then LOCK_FACTOR else 1
+	end,
+	-- Audit 15/12 (Features.LockShopServerRange) : portée serveur du verrou (studs), nil coupé (aucun contrôle de position).
+	-- Relu à chaque appel. Lu par SkillTreeService (onLockShop : invite et bouton au sol ; pas LockFor, l'achat).
+	LockServerRange = function(): number?
+		local features: any = Features
+		local on = features.LockShopServerRange == true or (features.LockShopServerRangeDev == true and ProductIds.IsDev == true)
+		return if on then LOCK_SERVER_RANGE else nil
 	end,
 	-- L-800 d (Clément 12/12 ; Features.LockBrokenDoor partout, ou LockBrokenDoorDev dans le jeu DEV) : verrou accepté porte
 	-- cassée, la porte se referme (SkillTreeService). Relu à chaque appel.
