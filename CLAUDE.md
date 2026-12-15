@@ -158,6 +158,7 @@ Une ressource principale par situation ; plusieurs seulement si la tâche est co
 | Bug complexe, cause inconnue | skill `debugging` |
 | Plusieurs systèmes à explorer | agent `Explore`, puis méthode code-explorer (`docs/references/Benchmark-Claude-Code-Steal-a-Shop-50.md`, ligne 39) |
 | Fonctionnalité importante | skill `lot-agents` |
+| Audit transversal important, recherche de régressions, vérification sensible avant publication | Dynamic Workflow hybride (« Coordination des agents ») |
 | API Roblox incertaine | `get_best_practices`, puis skills `rbx-*` du MCP Studio (`rbx-docs-search`) |
 | Performances Roblox / du code | `rbx-perf-profiling`, `rbx-scene-analysis` (Studio) / `agent-skills:performance-optimization` |
 | Économie, équilibrage | simulateur `tools/ironix/equilibrage/sim-v1/`, valeurs de `Config` ; décision à Cantin |
@@ -179,6 +180,7 @@ Outils : MCP Roblox Studio et MCP Blender (si connectés) ; Meshy (brouillon 3D,
 - **Brief d'un sous-agent** : il reçoit ce fichier, le brief n'en recopie rien ; il donne le but, les fichiers permis et interdits, les critères de réussite, une ligne « Outils et compétences » et le format du rapport. Côté code : skill `lot-agents` ; côté Clément : section suivante.
 - **Statuts des comptes rendus** : `Codé` · `Vérifié auto` · `Validé T-0NN` · `En PROD` ; « sans objet » si une étape ne s'applique pas. Code en PROD ≠ actif en PROD. Plus de simple « Fait », qui laisse croire à une validation complète.
 - **Outils natifs (Cantin, 15/12)** : attendre une session par `notify_when_idle` et les événements de fin, jamais par des relances ; passer par les messages entre sessions quand ça accélère ; avant de refaire un choix déjà tranché, chercher dans les anciennes conversations (`search_session_transcripts`) ; efforts des agents inchangés tant qu'une comparaison n'a pas montré mieux. Le reste ne change pas : tâches indépendantes lancées tout de suite, un responsable par fichier, le chef garde fusions et bancs lourds.
+- **Dynamic Workflows (Cantin, 15/12)** : pour les audits transversaux importants, la recherche de régressions et les vérifications sensibles avant publication, jamais pour une petite modification ; lancés dans le respect des règles natives de déclenchement (demande explicite de Cantin, ou situation de cette ligne qu'il a validée). Méthode hybride : plusieurs chercheurs spécialisés par domaine et un généraliste indépendant (fonctionnement global, interactions entre systèmes), qui concluent chacun sans voir les autres ; puis des vérificateurs indépendants qui cherchent à réfuter chaque anomalie ; enfin la consolidation par le chef. Lecture seule ; aucune correction automatique à la suite. Mesure du 15/12 : `docs/claude/notes/2026-12-15_essais-natifs.md`.
 - **Relecture selon le risque** : léger (texte, petit visuel : diff, périmètre, cohérence) ; moyen (gameplay, animations, UI fonctionnelle : en plus bancs pertinents, dépendances et appelants) ; profond (argent, sauvegardes, achats Robux, sécurité, publication PROD : en plus un relecteur indépendant). Détail : skill `lot-agents`.
 
 ## Organisation des sessions de Clément (depuis le 05/12/2026)
