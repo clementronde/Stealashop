@@ -1,18 +1,21 @@
 {
  "6ec1179d": {
-  "id": "137831162447641",
-  "name": "billets (Day1, 3, 6)",
-  "source": "DEV UI_Rewards...Day1.Icon"
+  "id": "",
+  "decal": "",
+  "name": "billets (Day1, 3, 6), image de la maquette",
+  "source": "PNG exporté de Figma, à publier (publier_f2r_images.ps1). Ancien ID du DEV, ne pas utiliser : 137831162447641 = DEV Day1.Icon (autre image, plus grosse)"
  },
  "0a8c80d1": {
-  "id": "132916962886674",
-  "name": "coffre Premium (Day4)",
-  "source": "DEV Day4.Icon"
+  "id": "",
+  "decal": "",
+  "name": "coffre sombre Premium (Day4), image de la maquette",
+  "source": "PNG exporté de Figma, à publier (publier_f2r_images.ps1). Ancien ID du DEV, ne pas utiliser : 132916962886674 = DEV Day4.Icon (carton : pas la maquette)"
  },
  "e74d949c": {
-  "id": "90748953656553",
-  "name": "marteau (Day5)",
-  "source": "DEV Day5.Icon"
+  "id": "",
+  "decal": "",
+  "name": "marteau violet (Day5), image de la maquette",
+  "source": "PNG exporté de Figma, à publier (publier_f2r_images.ps1). Ancien ID du DEV, ne pas utiliser : 90748953656553 = DEV Day5.Icon (liasses : pas la maquette)"
  },
  "9beff004": {
   "id": "99920440823806",
@@ -20,9 +23,9 @@
   "source": "DEV Day7.Icon ; à vérifier : même image que la couronne de la maquette"
  },
  "3051a4c9": {
-  "id": "130444952867875",
+  "id": "76905082886646",
   "name": "UI_Icon_Daily_Z3Box (caisse zone 3, Day2)",
-  "source": "StealAShop-Art/Icons/Manquantes_2026-12-13/z3box_ids.csv ; l'image de ce calque est corrompue dans Figma, le PNG de data/images vient du fichier d'art"
+  "source": "Decal 130444952867875 -> Texture (lot 19) ; PNG de data/images venu du fichier d'art (calque Figma corrompu)"
  },
  "1cdc016f": {
   "id": "109112540374717",
@@ -48,5 +51,485 @@
   "id": "130850617844067",
   "name": "lueur ronde (Glow)",
   "source": "DEV Day1.Glow (teintée par ImageColor3) ; à vérifier : même image que la maquette"
+ },
+ "2ad3da3d": {
+  "id": "106796926466727",
+  "name": "Pattern (motif de points, tuile)",
+  "source": "Decal 120051321046632 -> Texture (lot 19, PreloadAsync Success)"
+ },
+ "48d6dcc4": {
+  "id": "113386846132929",
+  "name": "Quilt (motif de CLAIM et de la croix)",
+  "source": "Decal 75195276960665 -> Texture (lot 19)"
+ },
+ "799494ab": {
+  "id": "86335180426773",
+  "name": "Rays (rayons)",
+  "source": "Decal 138431340184143 -> Texture (lot 19)"
+ },
+ "ef60b00a": {
+  "id": "132077615745345",
+  "name": "Selected (onglet choisi)",
+  "source": "Decal 105718417420872 -> Texture (lot 19)"
+ },
+ "etoile4": {
+  "id": "",
+  "decal": "",
+  "name": "étoile à 4 branches (scintillements du Day7)",
+  "source": "data/images/etoile4.png (étoile blanche, liseré jaune ffc21a, rayon intérieur 0,28 comme la STAR de Figma), à publier"
+ },
+ "a4a554c0": {
+  "id": "",
+  "decal": "",
+  "name": "liasse, image de la maquette (boutique v8.6), SANS badge (Day1, Playtime 5 min)",
+  "source": "PNG exporté de Figma (data/images/a4a554c0.png), à publier (publier_f2r_images.ps1) ; les IDs 126870071895711, 137100581185838 et 133718146413524 du DEV portent les badges 10 MIN / 1H / 3H : refusés (14/12)",
+  "csv_names": [
+   "UI_F2R_Liasse"
+  ]
+ },
+ "765a8148": {
+  "id": "",
+  "decal": "",
+  "name": "pile de billets, image de la maquette, SANS badge (Day3, Playtime 10 min)",
+  "source": "PNG exporté de Figma (data/images/765a8148.png), à publier (publier_f2r_images.ps1) ; les IDs 126870071895711, 137100581185838 et 133718146413524 du DEV portent les badges 10 MIN / 1H / 3H : refusés (14/12)",
+  "csv_names": [
+   "UI_F2R_Pile"
+  ]
+ },
+ "f53d7292": {
+  "id": "",
+  "decal": "",
+  "name": "coffre de billets, image de la maquette, SANS badge (Day6, Playtime 30 min)",
+  "source": "PNG exporté de Figma (data/images/f53d7292.png), à publier (publier_f2r_images.ps1) ; les IDs 126870071895711, 137100581185838 et 133718146413524 du DEV portent les badges 10 MIN / 1H / 3H : refusés (14/12)",
+  "csv_names": [
+   "UI_F2R_CoffreBillets"
+  ]
+ },
+ "3416a49c": {
+  "id": "114903617420676",
+  "name": "basket rouge UI_Icon_SpeedBoost (SpeedIcon)",
+  "source": "boutique Robux (v8.6, page Actuel), ID lu sur UI_RobuxShop_v2.Root.Window.List.Content.BoostsSection.Grid.Preview_1.ImageStack (DEV, lecture seule) ; déjà dans le jeu : Speed_2 ; même ID que UI_Icon_SpeedBoost"
+ },
+ "3b8357ad": {
+  "id": "123386984775846",
+  "name": "caisse 15 min (Zone box)",
+  "source": "DEV, StarterGui.UI_Rewards.Root.Window.PlaytimePage.List.Preview_3.Icon.Image (lecture seule, déjà dans le jeu)"
+ },
+ "f491d4b9": {
+  "id": "90748953656553",
+  "name": "x2 Cash 20 min",
+  "source": "DEV, StarterGui.UI_Rewards.Root.Window.PlaytimePage.List.Preview_4.Icon.Image (lecture seule, déjà dans le jeu)"
+ },
+ "c2f5a826": {
+  "id": "97801885378809",
+  "name": "Rare box 45 min",
+  "source": "DEV, StarterGui.UI_Rewards.Root.Window.PlaytimePage.List.Preview_6.Icon.Image (lecture seule, déjà dans le jeu)"
+ },
+ "f1f85cf4": {
+  "id": "91356518012367",
+  "name": "Flying Saucer 1 h",
+  "source": "DEV, StarterGui.UI_Rewards.Root.Window.PlaytimePage.List.Preview_7.Icon.Image (lecture seule, déjà dans le jeu)"
+ },
+ "63a95130": {
+  "id": "70682642272028",
+  "decal": "",
+  "name": "Sunburst (soleil des boutons)",
+  "source": "Boutons_valides.md : rbxassetid://70682642272028 (caché sur BUY)"
+ },
+ "214bdeef": {
+  "id": "113386846132929",
+  "decal": "",
+  "name": "Weld Surface (losanges en tuile des boutons)",
+  "source": "PNG exporté de Figma (data/images/214bdeef.png) ; à publier ou à remplacer par Quilt si Clément confirme que c'est la même texture",
+  "note": "alias de Quilt : mêmes losanges (CLAIM du Free Gift)"
+ },
+ "0fa512ff": {
+  "id": "",
+  "decal": "",
+  "name": "icône du trail SNOW (UI_NextPurchase.Banner.Icon.IconImage)",
+  "source": "PNG exporté de Figma (data/images/0fa512ff.png)"
+ },
+ "b5a4458d": {
+  "id": "",
+  "decal": "",
+  "name": "icône de la MACHETE (UI_NextPurchase.Banner.Icon.IconImage, variante arme)",
+  "source": "PNG exporté de Figma (data/images/b5a4458d.png)"
+ },
+ "6798aa54": {
+  "id": "105184095154255",
+  "decal": "",
+  "name": "icône d'argent du solde (BalanceBox.CashIcon, UI_Upgrades)",
+  "source": "Texture du Decal UI_Icon_Reward_Cash (Decal 122984746669099, lu par LoadAsset le 14/12) : 105184095154255 charge dans un ImageLabel ; l'ID du Decal ne charge pas"
+ },
+ "cc407469": {
+  "id": "",
+  "decal": "",
+  "name": "icône Lock Time (Defense, rang 1)",
+  "source": "PNG exporté de Figma (data/images/cc407469.png), à publier"
+ },
+ "15b89164": {
+  "id": "",
+  "decal": "",
+  "name": "icône Door HP (Defense, rang 2)",
+  "source": "PNG exporté de Figma (data/images/15b89164.png), à publier (UI_F2R_SkillDoorHP dans publier_f2r_images.ps1). L'ancien ID repris de Config/SkillTree était l'icône VERRE (GlassThickness / GlassRegen), pas la porte de la maquette (14/12)."
+ },
+ "677fb272": {
+  "id": "",
+  "decal": "",
+  "name": "icône Door Repair (Defense, rang 3)",
+  "source": "PNG exporté de Figma (data/images/677fb272.png), à publier (UI_F2R_SkillDoorRepair dans publier_f2r_images.ps1). L'ancien ID repris de Config/SkillTree était l'icône VERRE (GlassThickness / GlassRegen), pas la porte de la maquette (14/12)."
+ },
+ "98ffb45d": {
+  "id": "110920187387609",
+  "decal": "",
+  "name": "icône Adrenaline (Defense, rang 4)",
+  "source": "PNG exporté de Figma (data/images/98ffb45d.png), à publier | ID d'Image repris de Config/SkillTree ou des scripts UI (correspondance par le nom), à confirmer en lecture du DEV"
+ },
+ "91dd6f22": {
+  "id": "",
+  "decal": "",
+  "name": "icône Door Breaker (Attack, rang 1)",
+  "source": "PNG exporté de Figma (data/images/91dd6f22.png), à publier"
+ },
+ "c55f2a8b": {
+  "id": "",
+  "decal": "",
+  "name": "icône Bat Stun ou Quick Grab (Attack)",
+  "source": "PNG exporté de Figma (data/images/c55f2a8b.png), à publier",
+  "csv_names": [
+   "ICON_SKILL_BatStun"
+  ]
+ },
+ "026e03ab": {
+  "id": "",
+  "decal": "",
+  "name": "icône Bat Stun ou Quick Grab (Attack)",
+  "source": "PNG exporté de Figma (data/images/026e03ab.png), à publier"
+ },
+ "3e1c6292": {
+  "id": "136054647571033",
+  "decal": "",
+  "name": "icône Box Luck (Money, rang 1)",
+  "source": "PNG exporté de Figma (data/images/3e1c6292.png), à publier | ID d'Image repris de Config/SkillTree ou des scripts UI (correspondance par le nom), à confirmer en lecture du DEV"
+ },
+ "137df22a": {
+  "id": "87205372288170",
+  "decal": "",
+  "name": "icône Offline Time (Money, rang 2)",
+  "source": "PNG exporté de Figma (data/images/137df22a.png), à publier | ID d'Image repris de Config/SkillTree ou des scripts UI (correspondance par le nom), à confirmer en lecture du DEV"
+ },
+ "42d764a9": {
+  "id": "",
+  "decal": "",
+  "name": "étoile de l'onglet Attack (StarIcon, cachée)",
+  "source": "PNG exporté de Figma (data/images/42d764a9.png), à publier"
+ },
+ "db9e951b": {
+  "id": "",
+  "decal": "",
+  "name": "contour noir de l'icône Robux (BuyButton.Content.RobuxIcon.Outline)",
+  "source": "PNG exporté de Figma (data/images/db9e951b.png), à publier"
+ },
+ "0d0cd0c7": {
+  "id": "139320447847280",
+  "decal": "",
+  "name": "icône Robux du bouton d'achat (RobuxIcon.Icon)",
+  "source": "PNG exporté de Figma (data/images/0d0cd0c7.png), à publier | ID d'Image repris de Config/SkillTree ou des scripts UI (correspondance par le nom), à confirmer en lecture du DEV"
+ },
+ "393d2642": {
+  "id": "",
+  "decal": "",
+  "name": "pile de chaussures (carte Speed MAX x16, ImageStack)",
+  "source": "PNG exporté de Figma (data/images/393d2642.png), à publier",
+  "csv_names": [
+   "UI_F2R_CoffreMax"
+  ]
+ },
+ "ea7eeb93": {
+  "id": "116843921147225",
+  "decal": "112305202691214",
+  "name": "Dragon Egg (Day7), ICON_Z5_OeufDeDragon",
+  "source": "PNG StealAShop-Art/Items/Icons_V3/ICON_Z5_OeufDeDragon.png ; Image 116843921147225 (AssetTypeId 1, RoundStone Studio), Decal 112305202691214"
+ },
+ "howtolik": {
+  "id": "",
+  "decal": "",
+  "name": "dessin du bouton Roblox « like » (HowToShot du LikeCard)",
+  "source": "PNG exporté de Figma (data/images/howto_like.png, 192 x 192), à publier"
+ },
+ "howtofav": {
+  "id": "",
+  "decal": "",
+  "name": "dessin du bouton Roblox « favori » (HowToShot du FavoriteCard)",
+  "source": "PNG exporté de Figma (data/images/howto_fav.png, 192 x 192), à publier"
+ },
+ "3cc833d5": {
+  "id": "",
+  "decal": "",
+  "name": "icône du cadeau (GiftIcon, Free Gift)",
+  "source": "PNG exporté de Figma (data/images/3cc833d5.png, 186 x 250), à publier"
+ },
+ "3a0d557c": {
+  "id": "",
+  "decal": "",
+  "name": "icône du groupe RoundStone (carte JOIN, Free Gift)",
+  "source": "PNG exporté de Figma (data/images/3a0d557c.png, 112 x 112), à publier"
+ },
+ "chevprev": {
+  "id": "",
+  "decal": "",
+  "name": "chevron « précédent » de la barre de zone (odds)",
+  "source": "PNG exporté de Figma (data/images/chevprev.png, 88 x 88), à publier"
+ },
+ "chevnext": {
+  "id": "",
+  "decal": "",
+  "name": "chevron « suivant » de la barre de zone (odds)",
+  "source": "PNG exporté de Figma (data/images/chevnext.png, 88 x 88), à publier"
+ },
+ "thfarrow": {
+  "id": "",
+  "decal": "",
+  "name": "flèche de l'alerte de vol (Arrow, UI-021)",
+  "source": "PNG exporté de Figma (data/images/thfarrow.png, 99 x 111), à publier"
+ },
+ "c8fd38a1": {
+  "id": "",
+  "decal": "",
+  "name": "boutique v9 : OddIcon2 (image de la maquette)",
+  "source": "PNG exporté de Figma (data/images/c8fd38a1.png), à publier (publier_f2r_images.ps1) : UI_F2R_OddIcon2"
+ },
+ "97ce5297": {
+  "id": "",
+  "decal": "",
+  "name": "Admin : icône d'onglet PLAYERS (TabIcon)",
+  "source": "PNG exporté de Figma (data/images/97ce5297.png), à publier"
+ },
+ "41897504": {
+  "id": "",
+  "decal": "",
+  "name": "Admin : icône d'onglet ANNOUNCE",
+  "source": "PNG exporté de Figma (data/images/41897504.png), à publier"
+ },
+ "cfa8b83e": {
+  "id": "",
+  "decal": "",
+  "name": "Admin : icône d'onglet TITLES (couronne)",
+  "source": "PNG exporté de Figma (data/images/cfa8b83e.png), à publier"
+ },
+ "d9e63e42": {
+  "id": "",
+  "decal": "",
+  "name": "Admin : icône d'onglet TELEPORT (boussole)",
+  "source": "PNG exporté de Figma (data/images/d9e63e42.png), à publier"
+ },
+ "gainarro": {
+  "id": "",
+  "decal": "",
+  "name": "flèche jaune ×1 -> ×2 de la boutique (GainArrow), PNG exporté de Figma",
+  "source": "PNG exporté de Figma (data/images/gainarro.png, 197 x 177), à publier"
+ },
+ "06f5578c": {
+  "id": "",
+  "decal": "",
+  "name": "boutique v9 : OddIcon1 (image de la maquette)",
+  "source": "PNG exporté de Figma (data/images/06f5578c.png), à publier (publier_f2r_images.ps1) : UI_F2R_OddIcon1"
+ },
+ "29a8e70a": {
+  "id": "",
+  "decal": "",
+  "name": "boutique v9 : OddIcon3 (image de la maquette)",
+  "source": "PNG exporté de Figma (data/images/29a8e70a.png), à publier (publier_f2r_images.ps1) : UI_F2R_OddIcon3"
+ },
+ "82864bba": {
+  "id": "",
+  "decal": "",
+  "name": "boutique v9 : OddIcon4 (image de la maquette)",
+  "source": "PNG exporté de Figma (data/images/82864bba.png), à publier (publier_f2r_images.ps1) : UI_F2R_OddIcon4"
+ },
+ "84eccef6": {
+  "id": "",
+  "decal": "",
+  "name": "boutique v9 : OddIcon5 (image de la maquette)",
+  "source": "PNG exporté de Figma (data/images/84eccef6.png), à publier (publier_f2r_images.ps1) : UI_F2R_OddIcon5"
+ },
+ "d52b0264": {
+  "id": "",
+  "decal": "",
+  "name": "boutique v9 : OddIcon6 (image de la maquette)",
+  "source": "PNG exporté de Figma (data/images/d52b0264.png), à publier (publier_f2r_images.ps1) : UI_F2R_OddIcon6"
+ },
+ "1b4dc353": {
+  "id": "",
+  "decal": "",
+  "name": "boutique v9 : IconOpenInstantly (image de la maquette)",
+  "source": "PNG exporté de Figma (data/images/1b4dc353.png), à publier (publier_f2r_images.ps1) : UI_F2R_IconOpenInstantly"
+ },
+ "b0ad0c67": {
+  "id": "",
+  "decal": "",
+  "name": "boutique v9 : IconServerLuck (image de la maquette)",
+  "source": "PNG exporté de Figma (data/images/b0ad0c67.png), à publier (publier_f2r_images.ps1) : UI_F2R_IconServerLuck"
+ },
+ "23dedc7c": {
+  "id": "",
+  "decal": "",
+  "name": "boutique v9 : IconAutoCollect (image de la maquette)",
+  "source": "PNG exporté de Figma (data/images/23dedc7c.png), à publier (publier_f2r_images.ps1) : UI_F2R_IconAutoCollect"
+ },
+ "3df6bae1": {
+  "id": "",
+  "decal": "",
+  "name": "boutique v9 : IconFourDisplays (image de la maquette)",
+  "source": "PNG exporté de Figma (data/images/3df6bae1.png), à publier (publier_f2r_images.ps1) : UI_F2R_IconFourDisplays"
+ },
+ "5ae5b0b9": {
+  "id": "",
+  "decal": "",
+  "name": "boutique v9 : IconCash300 (image de la maquette)",
+  "source": "PNG exporté de Figma (data/images/5ae5b0b9.png), à publier (publier_f2r_images.ps1) : UI_F2R_IconCash300"
+ },
+ "4d0612d0": {
+  "id": "",
+  "decal": "",
+  "name": "boutique v9 : IconQuickLock (image de la maquette)",
+  "source": "PNG exporté de Figma (data/images/4d0612d0.png), à publier (publier_f2r_images.ps1) : UI_F2R_IconQuickLock"
+ },
+ "c5d2367c": {
+  "id": "",
+  "decal": "",
+  "name": "boutique v9 : IconCash10 (image de la maquette)",
+  "source": "PNG exporté de Figma (data/images/c5d2367c.png), à publier (publier_f2r_images.ps1) : UI_F2R_IconCash10"
+ },
+ "c89e9f7c": {
+  "id": "",
+  "decal": "",
+  "name": "boutique v9 : IconCash30 (image de la maquette)",
+  "source": "PNG exporté de Figma (data/images/c89e9f7c.png), à publier (publier_f2r_images.ps1) : UI_F2R_IconCash30"
+ },
+ "8bc5a9c1": {
+  "id": "",
+  "decal": "",
+  "name": "boutique v9 : IconStarterPack (image de la maquette)",
+  "source": "PNG exporté de Figma (data/images/8bc5a9c1.png), à publier (publier_f2r_images.ps1) : UI_F2R_IconStarterPack"
+ },
+ "7a1521f2": {
+  "id": "",
+  "decal": "",
+  "name": "boutique v9 : RaysShop (image de la maquette)",
+  "source": "PNG exporté de Figma (data/images/7a1521f2.png), à publier (publier_f2r_images.ps1) : UI_F2R_RaysShop"
+ },
+ "2ccfefa4": {
+  "id": "",
+  "decal": "",
+  "name": "boutique v9 : SectionIcon (image de la maquette)",
+  "source": "PNG exporté de Figma (data/images/2ccfefa4.png), à publier (publier_f2r_images.ps1) : UI_F2R_SectionIcon"
+ },
+ "f9318308": {
+  "id": "",
+  "decal": "",
+  "name": "boutique v9 : ShopTile (image de la maquette)",
+  "source": "PNG exporté de Figma (data/images/f9318308.png), à publier (publier_f2r_images.ps1) : UI_F2R_ShopTile"
+ },
+ "f55de05d": {
+  "id": "",
+  "decal": "",
+  "name": "boutique v9 : ShopHeaderIcon (image de la maquette)",
+  "source": "PNG exporté de Figma (data/images/f55de05d.png), à publier (publier_f2r_images.ps1) : UI_F2R_ShopHeaderIcon"
+ },
+ "646697a2": {
+  "id": "",
+  "decal": "",
+  "name": "boutique v9 : PerkSpeed (image de la maquette)",
+  "source": "PNG exporté de Figma (data/images/646697a2.png), à publier (publier_f2r_images.ps1) : UI_F2R_PerkSpeed"
+ },
+ "caf49ce0": {
+  "id": "",
+  "decal": "",
+  "name": "boutique v9 : LeanWiggle (image de la maquette)",
+  "source": "PNG exporté de Figma (data/images/caf49ce0.png), à publier (publier_f2r_images.ps1) : UI_F2R_LeanWiggle"
+ },
+ "5c177679": {
+  "id": "",
+  "decal": "",
+  "name": "boutique v9 : VipCrown (image de la maquette)",
+  "source": "PNG exporté de Figma (data/images/5c177679.png), à publier (publier_f2r_images.ps1) : UI_F2R_VipCrown"
+ },
+ "e7a685e1": {
+  "id": "",
+  "decal": "",
+  "name": "boutique v9 : CrateChest (image de la maquette)",
+  "source": "PNG exporté de Figma (data/images/e7a685e1.png), à publier (publier_f2r_images.ps1) : UI_F2R_CrateChest"
+ },
+ "3f94caf2": {
+  "id": "3014551673",
+  "name": "Studs (motif de la plaque du bandeau)",
+  "source": "image déjà dans le DEV (BB_Rarest.Plaque.Studs), non republiée"
+ },
+ "c3e3b602": {
+  "id": "90733951567919",
+  "decal": "",
+  "name": "Index : livre bleu (BookIcon de la barre UNLOCKED / CLAIM ALL)",
+  "source": "Image déjà dans le DEV : BookIcon de UI_Index_v3 (tools/clement/index_v3.luau, rbxassetid 90733951567919), même livre que la maquette ; à vérifier au premier Play"
+ },
+ "icz2chte": {
+  "id": "131025286987194",
+  "name": "ICON_Z2_ChapeauDePirate",
+  "source": "Texture du Decal ReplicatedStorage/Assets/Icons/ICON_Z2_ChapeauDePirate (DEV, lu le 15/12)"
+ },
+ "icz2bole": {
+  "id": "123921045350587",
+  "name": "ICON_Z2_Boussole",
+  "source": "Texture du Decal ReplicatedStorage/Assets/Icons/ICON_Z2_Boussole (DEV, lu le 15/12)"
+ },
+ "icz2caor": {
+  "id": "87813166969130",
+  "name": "ICON_Z2_CarteAuTresor",
+  "source": "Texture du Decal ReplicatedStorage/Assets/Icons/ICON_Z2_CarteAuTresor (DEV, lu le 15/12)"
+ },
+ "icz2toum": {
+  "id": "98681061457555",
+  "name": "ICON_Z2_TonneauDeRhum",
+  "source": "Texture du Decal ReplicatedStorage/Assets/Icons/ICON_Z2_TonneauDeRhum (DEV, lu le 15/12)"
+ },
+ "icz2loue": {
+  "id": "129587475854154",
+  "name": "ICON_Z2_LongueVue",
+  "source": "Texture du Decal ReplicatedStorage/Assets/Icons/ICON_Z2_LongueVue (DEV, lu le 15/12)"
+ },
+ "icz2sare": {
+  "id": "130192420926425",
+  "name": "ICON_Z2_SabreDeCorsaire",
+  "source": "Texture du Decal ReplicatedStorage/Assets/Icons/ICON_Z2_SabreDeCorsaire (DEV, lu le 15/12)"
+ },
+ "icz2bale": {
+  "id": "85099185807942",
+  "name": "ICON_Z2_BateauEnBouteille",
+  "source": "Texture du Decal ReplicatedStorage/Assets/Icons/ICON_Z2_BateauEnBouteille (DEV, lu le 15/12)"
+ },
+ "icz2pete": {
+  "id": "82928871236913",
+  "name": "ICON_Z2_PerroquetPirate",
+  "source": "Texture du Decal ReplicatedStorage/Assets/Icons/ICON_Z2_PerroquetPirate (DEV, lu le 15/12)"
+ },
+ "icz2coit": {
+  "id": "124536870558881",
+  "name": "ICON_Z2_CoeurMaudit",
+  "source": "Texture du Decal ReplicatedStorage/Assets/Icons/ICON_Z2_CoeurMaudit (DEV, lu le 15/12)"
+ },
+ "icz2kren": {
+  "id": "109439224981393",
+  "name": "ICON_Z2_Kraken",
+  "source": "Texture du Decal ReplicatedStorage/Assets/Icons/ICON_Z2_Kraken (DEV, lu le 15/12)"
+ },
+ "icz2bate": {
+  "id": "126825560930900",
+  "name": "ICON_Z2_BateauPirate",
+  "source": "Texture du Decal ReplicatedStorage/Assets/Icons/ICON_Z2_BateauPirate (DEV, lu le 15/12)"
+ },
+ "65a29eb3": {
+  "id": "126825560930900",
+  "name": "ICON_Z2_BateauPirate",
+  "source": "Texture du Decal ReplicatedStorage/Assets/Icons/ICON_Z2_BateauPirate (DEV, lu le 15/12)"
  }
 }

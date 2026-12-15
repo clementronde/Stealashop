@@ -5,7 +5,7 @@
 -- Méthode : clone chaque écran dans un cadre de 844 x 390, puis 844 x 421, puis 1920 x 1022, et lit
 -- TextFits sur chaque texte visible. Rien n'est enregistré : la copie _CLAUDE_TEXTFITS est détruite.
 -- Résultat attendu avant de montrer un écran à Clément : « 0 coupés » partout.
-local SCREENS = {"UI_RobuxShop_v2_F2R","UI_Rewards_F2R","UI_TheftAlert_F2R","UI_EventPills_F2R","UI_Admin_F2R"}
+local SCREENS = {"UI_RobuxShop_v2_F2R","UI_Rewards_F2R","UI_TheftAlert_F2R","UI_EventPills_F2R","UI_Admin_F2R","UI_Feedback_F2R","UI_ChanceDetails_F2R","UI_Upgrades_F2R","UI_NextPurchase_F2R"}
 local SIZES = {{844,390},{844,421},{1920,1022}}
 local SG = game:GetService("StarterGui")
 local out = {}
