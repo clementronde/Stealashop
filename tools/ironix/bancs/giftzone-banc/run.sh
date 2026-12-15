@@ -12,6 +12,10 @@
 #            (meilleure zone des objets, cadeaux compris) ;
 #   sansref  GiftZoneFromHeist = true, HeistZoneReference coupé : comme RewardService, la meilleure zone des objets.
 # Attentes en littéraux (tests.luau). Sur un arbre sans l'interrupteur, « on » rougit sur le défaut (aucun saut exprès).
+# 15/12 (audit du 15/12, Features.GiftZoneVanWeekly de Cantin le 14/12) : tests.vanweekly.luau, même passes (on : aussi
+# GiftZoneVanWeekly ; off : GiftZoneVanWeekly et sa variante Dev coupés ; sansref : GiftZoneVanWeekly allumé) : la vraie
+# fonction bestZone d'ArmoredVanService et de WeeklyLeaderboardService, extraite de leur source, avec les vrais Config/Items,
+# Config/Zones, LiveFeatures, ZoneBoxOdds et règles des colis ; appels des chemins de don comptés. Rouge sur 0d0d292f^.
 #   bash run.sh [racine du dépôt]      VERBOSE=1 : sortie complète      NOTES=<dossier des notes partagées> : forcer
 set -u
 H="$(cd "$(dirname "$0")" && pwd)"
@@ -29,7 +33,7 @@ if [ -z "${SORTIE_LOT1_COUPE:-}" ] && [ -f "$NOTES/sortie-lot1-banc/coupe.sh" ];
 fi
 ROOT="${1:-/c/StealAShop}"
 ROOT="${ROOT%/src}"
-LABEL="banc giftzone (zone des cadeaux de la roue, des quêtes et des codes = plus haute zone braquée)"
+LABEL="banc giftzone (zone des cadeaux de la roue, des quêtes, des codes, du fourgon et du classement = plus haute zone braquée)"
 B="$NOTES/a150-banc/autres-bancs/a53-banc"
 S266="$NOTES/a266-banc/setup266.luau"
 LUAU="$HOME/.rokit/bin/luau.exe"
@@ -39,7 +43,7 @@ done
 if ! grep -q "GiftZoneFromHeist" "$ROOT/src/shared/Config/Features.luau" 2>/dev/null; then
 	echo "  (arbre sans Features.GiftZoneFromHeist : le scénario on montre le défaut d'avant le correctif)"
 fi
-FILES="shared server/Services/QuestService.luau server/Services/WheelService.luau server/Services/Prize server/Services/CodeService.luau server/Services/Code server/Services/RewardService.luau server/Services/InventoryService.luau server/Services/IndexService.luau server/Services/MonetizationService.luau server/Services/DataService.luau server/Services/DisplayService.luau server/Services/PlotService.luau server/Services/TrainingService.luau server/Services/UnboxService.luau server/Services/StatsService.luau server/Services/ToolService.luau server/Services/ShopService.luau client/Controllers/RewardsController.luau client/Controllers/QuestController.luau client/Controllers/WheelController.luau client/Controllers/UI client/Controllers/UnboxController.luau client/Controllers/InventoryController.luau client/Controllers/Unbox"
+FILES="shared server/Services/QuestService.luau server/Services/WheelService.luau server/Services/Prize server/Services/CodeService.luau server/Services/Code server/Services/RewardService.luau server/Services/ArmoredVanService.luau server/Services/WeeklyLeaderboardService.luau server/Services/InventoryService.luau server/Services/IndexService.luau server/Services/MonetizationService.luau server/Services/DataService.luau server/Services/DisplayService.luau server/Services/PlotService.luau server/Services/TrainingService.luau server/Services/UnboxService.luau server/Services/StatsService.luau server/Services/ToolService.luau server/Services/ShopService.luau client/Controllers/RewardsController.luau client/Controllers/QuestController.luau client/Controllers/WheelController.luau client/Controllers/UI client/Controllers/UnboxController.luau client/Controllers/InventoryController.luau client/Controllers/Unbox"
 
 pass() {
 	local scen="$1" tmp src out res line c f
@@ -53,13 +57,13 @@ pass() {
 		echo "SCENARIO = \"$scen\""; if [ "${VERBOSE:-}" = "1" ]; then echo "VERBOSE = true"; fi
 		cat "$B/stubs.luau" "$B/ext29.luau" "$B/ext38.luau" "$B/ext46.luau" "$B/stub-anticheat.luau" "$B/ext51.luau" "$B/ext53.luau"
 		(cd "$src" && find $FILES -name '*.luau' | sort) | awk -v root="$src" '{ f = $0; p = root "/" f; rs = RS; RS = "^$"; c = ""; getline c < p; close(p); RS = rs; gsub(/\r/, "", c); printf "SOURCES[\"%s\"] = [==========[\n%s\n]==========]\n", f, c }'
-		cat "$B/features.luau" "$H/pre.luau" "$B/setup51.luau" "$B/setup53.luau" "$S266" "$H/setup.luau" "$H/tests.luau"
+		cat "$B/features.luau" "$H/pre.luau" "$B/setup51.luau" "$B/setup53.luau" "$S266" "$H/setup.luau" "$H/tests.vanweekly.luau" "$H/tests.luau"
 	} > "$out"
 	sed -i -E 's/^(\t)(DailyJ2J7|RewardsV2|ZoneBoxEverywhere|Quests|Wheel) = false,/\1\2 = true,/' "$out"
 	case "$scen" in
-		on) sed -i -E 's/^(\t)(GiftZoneFromHeist|HeistZoneReference) = false,/\1\2 = true,/' "$out" ;;
-		off) sed -i -E -e 's/^(\t)HeistZoneReference = false,/\1HeistZoneReference = true,/' -e 's/^(\t)(GiftZoneFromHeist|GiftZoneFromHeistDev) = true,/\1\2 = false,/' "$out" ;;
-		sansref) sed -i -E -e 's/^(\t)GiftZoneFromHeist = false,/\1GiftZoneFromHeist = true,/' -e 's/^(\t)(HeistZoneReference|HeistZoneReferenceDev) = true,/\1\2 = false,/' "$out" ;;
+		on) sed -i -E 's/^(\t)(GiftZoneFromHeist|GiftZoneVanWeekly|HeistZoneReference) = false,/\1\2 = true,/' "$out" ;;
+		off) sed -i -E -e 's/^(\t)HeistZoneReference = false,/\1HeistZoneReference = true,/' -e 's/^(\t)(GiftZoneFromHeist|GiftZoneFromHeistDev|GiftZoneVanWeekly|GiftZoneVanWeeklyDev) = true,/\1\2 = false,/' "$out" ;;
+		sansref) sed -i -E -e 's/^(\t)(GiftZoneFromHeist|GiftZoneVanWeekly) = false,/\1\2 = true,/' -e 's/^(\t)(HeistZoneReference|HeistZoneReferenceDev) = true,/\1\2 = false,/' "$out" ;;
 	esac
 	res=$("$LUAU" "$(cygpath -w "$out")" 2>&1)
 	rm -rf "$tmp"
