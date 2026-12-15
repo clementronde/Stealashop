@@ -84,8 +84,23 @@ local function lockTimeLeftOn(): boolean
 	local okOn, on = pcall((live :: any).On, "LockTimeLeft")
 	return okOn and on == true
 end
+-- L-467 partie 2 : même lecture protégée pour OpenNowPriceTag (le nom sans « Dev » ; LiveFeatures.On ajoute la variante).
+local function openNowPriceTagOn(): boolean
+	local module = Shared:FindFirstChild("LiveFeatures")
+	if module == nil or not module:IsA("ModuleScript") then
+		return false
+	end
+	local ok, live = pcall(require, module :: any)
+	if not ok or type(live) ~= "table" or type((live :: any).On) ~= "function" then
+		return false
+	end
+	local okOn, on = pcall((live :: any).On, "OpenNowPriceTag")
+	return okOn and on == true
+end
 local UnboxFolder = script.Parent:WaitForChild("Unbox")
 -- Vague 34 : module d'aide des chaînes ; absent (faux arbres des bancs d'avant la vague 34), pas de chaînes.
+-- L-467 partie 2 : module du prix ; absent (faux arbres des bancs d'avant), pas de prix.
+local OpenNowPrice = if UnboxFolder:FindFirstChild("OpenNowPrice") then require(UnboxFolder:WaitForChild("OpenNowPrice")) else nil
 local AntiTheftChains = if UnboxFolder:FindFirstChild("AntiTheftChains")
 	then require(UnboxFolder:WaitForChild("AntiTheftChains")) -- déjà là : pas d'attente
 	else nil
@@ -103,6 +118,7 @@ type FloorView = {
 	point: Attachment,
 	timeLabel: TextLabel?,
 	lockIcon: GuiObject?, -- vague 63 (L-202 point 3) : cadenas doré de BB_AntiTheft, caché à « UNLOCKED! »
+	openNowPrice: TextLabel?, -- L-467 partie 2 : prix Open Now du palier (facultatif, Features.OpenNowPriceTag)
 	ownerPrompt: ProximityPrompt?,
 	itemName: string, -- L-796 : nom de l'objet, base du ObjectText de l'invite (« Unlocks in m:ss » s'y ajoute)
 	stealPrompt: ProximityPrompt?,
@@ -133,6 +149,7 @@ local CARRYING_ATTRIBUTE = "Carrying"
 local ANTI_THEFT_BILLBOARD = "BB_AntiTheft" -- L-112 : ItemName, TimeLabel (MaxDistance 10, de Clément)
 local ANTI_THEFT_POINT = "AntiTheftPoint"
 local LOCK_ICON = "LockIcon" -- vague 63 (L-202 point 3) : cadenas de BB_AntiTheft, facultatif
+local OPEN_NOW_PRICE = "OpenNowPrice" -- L-467 partie 2 : prix Open Now de BB_AntiTheft, facultatif (absent : rien)
 local STEAL_PROMPT_NAME = "StealFloorPrompt"
 -- L-112 : « UNLOCKED! » en vert (5cff4a, la couleur de BB_ShelfOpen) ; son V0 en attendant celui de Clément.
 local UNLOCKED_TEXT = "UNLOCKED!"
@@ -327,7 +344,8 @@ local function refreshFloorView(view: FloorView, now: number, origin: Vector3?)
 	if ownerPrompt then
 		-- a520 (L-410) : pendant l'antivol, l'invite propose Open Now quand le serveur l'ouvrirait aussi (même règle,
 		-- Monetization.LockedSkipTier) ; OpenBox part pareil, le serveur décide (fenêtre d'achat ou refus).
-		local skip = not unlocked and LockedSkip ~= nil and LockedSkip.LockedSkipTier(remaining) ~= nil
+		local skipTier = if not unlocked and LockedSkip ~= nil then LockedSkip.LockedSkipTier(remaining) else nil
+		local skip = skipTier ~= nil
 		ownerPrompt.Enabled = unlocked or skip
 		local text = if unlocked then TAKE_TEXT else OPEN_NOW_TEXT
 		if ownerPrompt.ActionText ~= text then
@@ -341,6 +359,12 @@ local function refreshFloorView(view: FloorView, now: number, origin: Vector3?)
 		if ownerPrompt.ObjectText ~= objectText then
 			ownerPrompt.ObjectText = objectText
 		end
+	end
+	-- L-467 partie 2 : le prix du même palier sur l'étiquette, chez le propriétaire, pendant l'antivol (OpenNowPrice posé
+	-- par Clément ; absent ou interrupteur coupé : rien).
+	if OpenNowPrice and view.openNowPrice and openNowPriceTagOn() then
+		local tier = if view.mine and not unlocked and LockedSkip ~= nil then LockedSkip.LockedSkipTier(remaining) else nil
+		OpenNowPrice.Apply(view.openNowPrice, tier ~= nil, tier)
 	end
 	local stealPrompt = view.stealPrompt
 	if stealPrompt then
@@ -403,6 +427,7 @@ local function addFloorView(inst: Instance)
 		point = point,
 		timeLabel = floorLabel(gui, "TimeLabel"),
 		lockIcon = lockIconOf(gui),
+		openNowPrice = floorLabel(gui, OPEN_NOW_PRICE),
 		ownerPrompt = nil,
 		itemName = name,
 		stealPrompt = nil,
@@ -650,7 +675,7 @@ end
 
 function UnboxController.GetFloorView(
 	model: Instance
-): { TimeText: string?, ItemText: string?, OwnerPrompt: boolean?, StealPrompt: boolean?, Chains: boolean, LockIcon: boolean? }?
+): { TimeText: string?, ItemText: string?, OwnerPrompt: boolean?, StealPrompt: boolean?, Chains: boolean, LockIcon: boolean?, OpenNowPrice: string? }?
 	local view = floorViews[model]
 	if view == nil then
 		return nil
@@ -664,6 +689,7 @@ function UnboxController.GetFloorView(
 		StealPrompt = if stealPrompt then stealPrompt.Enabled else nil,
 		Chains = chainsShown(view), -- vague 34 : chaînes posées, pas encore en train de partir
 		LockIcon = if view.lockIcon then view.lockIcon.Visible else nil, -- vague 63 : cadenas doré montré
+		OpenNowPrice = if view.openNowPrice and view.openNowPrice.Visible then view.openNowPrice.Text else nil, -- L-467 partie 2
 	}
 end
 
