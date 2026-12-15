@@ -30,7 +30,7 @@ description: À utiliser pour un bug de Steal a Shop dont la cause n'est pas év
 1. **Le symptôme exact.** Les mots de la personne, le moment, et **qui le voit** : le serveur, le client du joueur, les autres joueurs. Le jeu (DEV, TEST, PROD) et sa version publiée, le profil (admin, Speed géante), les interrupteurs allumés.
 2. **Reproduire.** Lecture du code et de la place par MCP, logs existants, banc. Un Play seulement à la demande : c'est Cantin qui joue.
 3. **Un banc qui échoue sur ce symptôme**, quand c'est de la logique : les vrais modules dans le faux Roblox, du côté où le symptôme se voit. Le lancer une fois et garder la sortie rouge.
-4. **Les causes possibles.** `git log` du système (correctifs récents), notes d'enquête de `docs/claude/notes/`, couches et interrupteurs qui touchent le même moment.
+4. **Les causes possibles.** D'abord `git log -i --grep=<mot du symptôme>` : un bug déjà vu y a sa cause, ses fausses pistes et son banc (section « Le commit »). Puis `git log` du système (correctifs récents), notes d'enquête de `docs/claude/notes/`, couches et interrupteurs qui touchent le même moment.
 5. **Jusqu'à 3 hypothèses classées**, chacune avec sa prédiction : « si X est la cause, couper Y fait disparaître le symptôme ».
 6. **Les preuves.** Réduire la repro : retirer les conditions anormales, couper les interrupteurs un à un (passe coupée du banc ; `/feature X off` pour un interrupteur de `LiveFeatures.Hot`). Des logs balisés `[TAG]` seulement s'ils départagent deux hypothèses : côté du symptôme, limités à la décision en cause, retirés ou coupés à la fin.
 7. **Corriger la cause profonde.** Une modification à la fois, derrière un interrupteur (coupé = comme avant). Avant d'ajouter un interrupteur ou un paramètre, se demander si en **retirer** un règle le bug.
@@ -68,6 +68,6 @@ La revue ne bloque rien et ne lance aucune refonte sans l'accord de Cantin : ell
 
 ## Le commit
 
-Il nomme l'hypothèse confirmée, les hypothèses écartées, l'interrupteur, et le sort des logs (retirés ou gardés derrière un attribut).
+Il nomme le symptôme avec les mots de la personne (pour le retrouver par `--grep`), l'hypothèse confirmée, les hypothèses écartées, le banc qui empêche le retour, l'interrupteur, et le sort des logs (retirés ou gardés derrière un attribut).
 
 Exemple rejoué pas à pas : [references/exemple-vigile-teleportation.md](references/exemple-vigile-teleportation.md).
