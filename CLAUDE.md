@@ -178,6 +178,7 @@ Outils : MCP Roblox Studio et MCP Blender (si connectés) ; Meshy (brouillon 3D,
 
 - **Brief d'un sous-agent** : il reçoit ce fichier, le brief n'en recopie rien ; il donne le but, les fichiers permis et interdits, les critères de réussite, une ligne « Outils et compétences » et le format du rapport. Côté code : skill `lot-agents` ; côté Clément : section suivante.
 - **Statuts des comptes rendus** : `Codé` · `Vérifié auto` · `Validé T-0NN` · `En PROD` ; « sans objet » si une étape ne s'applique pas. Code en PROD ≠ actif en PROD. Plus de simple « Fait », qui laisse croire à une validation complète.
+- **Outils natifs (Cantin, 15/12)** : attendre une session par `notify_when_idle` et les événements de fin, jamais par des relances ; passer par les messages entre sessions quand ça accélère ; avant de refaire un choix déjà tranché, chercher dans les anciennes conversations (`search_session_transcripts`) ; efforts des agents inchangés tant qu'une comparaison n'a pas montré mieux. Le reste ne change pas : tâches indépendantes lancées tout de suite, un responsable par fichier, le chef garde fusions et bancs lourds.
 - **Relecture selon le risque** : léger (texte, petit visuel : diff, périmètre, cohérence) ; moyen (gameplay, animations, UI fonctionnelle : en plus bancs pertinents, dépendances et appelants) ; profond (argent, sauvegardes, achats Robux, sécurité, publication PROD : en plus un relecteur indépendant). Détail : skill `lot-agents`.
 
 ## Organisation des sessions de Clément (depuis le 05/12/2026)
