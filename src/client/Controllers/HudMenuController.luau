@@ -69,6 +69,7 @@ local ProductIds = require(Config:WaitForChild("ProductIds"))
 local SkillTree = require(Config:WaitForChild("SkillTree"))
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local Format = require(Shared:WaitForChild("Format"))
+local AlertBadge = require(Shared:WaitForChild("AlertBadge"))
 
 type Boost = Boosts.Boost
 type Pass = Monetization.Pass
@@ -82,6 +83,8 @@ local REBIRTHS_ATTRIBUTE: string = SkillTree.RebirthsAttribute -- RebirthService
 local MACHINE_ATTRIBUTE = "TrainingMachine" -- TrainingService
 local TREADMILL = "Treadmill"
 local PRICE_PATH = "Price.Amount"
+local SPEED_BUTTON = "SpeedBoostButton" -- L-467 partie 4 : l'offre de vitesse, seule à battre
+local PULSE = "Pulse" -- UIScale passager, nom lu par Shared/AlertBadge
 local COOLDOWN = "Cooldown"
 local IS_STUDIO = RunService:IsStudio()
 
@@ -110,6 +113,7 @@ local boostButtons: { [string]: { GuiButton } } = {}
 local passButtons: { [string]: { GuiButton } } = {} -- a319 : boutons qui vendent un gamepass (Pass.HudButton)
 local cooldownLabels: { [string]: { TextLabel } } = {}
 local shown: { [string]: boolean } = {}
+local pulsing: { [string]: boolean } = {} -- L-467 partie 4 : bouton en train de battre
 local cooldownTexts: { [string]: string } = {}
 local rows: { GuiObject } = {}
 local rebirthButtons: { GuiObject } = {}
@@ -309,6 +313,11 @@ local function underDisplay(): boolean
 	return Features.OffersUnderDisplay == true or (Features.OffersUnderDisplayDev == true and ProductIds.IsDev == true)
 end
 
+-- L-467 partie 4 : Features.TreadmillSpeedOffer (PROD) ou ...Dev (DEV, TEST, LAB seulement).
+local function speedPulse(): boolean
+	return Features.TreadmillSpeedOffer == true or (Features.TreadmillSpeedOfferDev == true and ProductIds.IsDev == true)
+end
+
 -- L-835 : offre du palier suivant montrée sous Display (clé du gamepass), écrite dans le bouton.
 local hudOfferKey: string? = nil
 local hudTexts: { [string]: string } = {}
@@ -445,6 +454,29 @@ local function refresh()
 		if not on then
 			hudOfferKey = nil
 		end
+		-- L-467 partie 4 : SpeedBoostButton bat (1 → 1,15 → 1 en 0,8 s, comme une pastille « ! ») tant qu'il est montré sur
+		-- le tapis ; AlertBadge pose Visible, remis à `on` quand le battement s'arrête alors que le bouton reste montré.
+		local wantPulse = on
+			and speedPulse()
+			and Monetization.PassByKey[key] ~= nil
+			and Monetization.PassByKey[key].HudButton == SPEED_BUTTON
+			and localPlayer:GetAttribute(MACHINE_ATTRIBUTE) == TREADMILL
+		if (pulsing[key] == true) ~= wantPulse then
+			pulsing[key] = wantPulse
+			for _, button in buttons do
+				if wantPulse then
+					if button:FindFirstChild(PULSE) == nil then
+						local scale = Instance.new("UIScale")
+						scale.Name = PULSE
+						scale.Parent = button
+					end
+					AlertBadge.Set(button, true)
+				else
+					AlertBadge.Set(button, false)
+					button.Visible = on
+				end
+			end
+		end
 		if shown[key] ~= on then
 			shown[key] = on
 			for _, button in buttons do
@@ -561,6 +593,7 @@ local function bind(gui: ScreenGui)
 	end
 	-- a319 : boutons qui vendent un gamepass (SpeedBoostButton → DoubleSpeed), cachés jusqu'à refresh.
 	passButtons = {}
+	pulsing = {}
 	for _, pass in Monetization.Passes do
 		local name = pass.HudButton
 		if name then
