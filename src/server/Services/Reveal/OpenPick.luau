@@ -44,6 +44,9 @@ type Session = Lockpick.Session
 export type Callbacks = {
 	Hit: ((hits: number) -> ())?, -- à chaque test réussi, le dernier compris (avant Done)
 	Done: (hits: number, reason: string) -> (), -- "Picked" (tous réussis), "Miss" (raté) ou "Late" (trop lent)
+	-- L-912 : zone d'affichage du colis (Shared/ZoneLuckScale) : les textes de la roue disent le gain à l'échelle de la
+	-- zone (« +1.5M LUCK », Shared/Lockpick.OpenText) ; nil : le gain sur la vraie luck (« +1.5 LUCK »).
+	Zone: number?,
 }
 
 type Run = {
@@ -94,8 +97,8 @@ local function send(player: Player, kind: string, session: Session, message: str
 end
 
 -- Texte d'un test raté ou trop lent, avec ce qui est gardé (« Missed! +3 LUCK kept. »).
-local function failText(base: string, hits: number): string
-	local kept = Lockpick.OpenText(hits)
+local function failText(base: string, hits: number, zone: number?): string
+	local kept = Lockpick.OpenText(hits, nil, zone)
 	if kept == "" then
 		return base
 	end
@@ -127,15 +130,16 @@ local function onPress(player: Player, step: number, pressTime: number)
 		if runs[player] ~= run then
 			return -- arrêtée pendant le rappel
 		end
+		local zone = run.callbacks.Zone
 		if verdict == "Picked" then
-			finish(player, run, "Picked", Lockpick.OpenText(run.hits), "Picked")
+			finish(player, run, "Picked", Lockpick.OpenText(run.hits, nil, zone), "Picked")
 		else
-			send(player, "Step", run.session, Lockpick.OpenText(run.hits))
+			send(player, "Step", run.session, Lockpick.OpenText(run.hits, nil, zone))
 		end
 	elseif verdict == "Miss" then
-		finish(player, run, "Fail", failText(Config.OnOpen.Texts.Miss, run.hits), "Miss")
+		finish(player, run, "Fail", failText(Config.OnOpen.Texts.Miss, run.hits, run.callbacks.Zone), "Miss")
 	elseif verdict == "Late" then
-		finish(player, run, "Fail", failText(Config.OnOpen.Texts.Late, run.hits), "Late")
+		finish(player, run, "Fail", failText(Config.OnOpen.Texts.Late, run.hits, run.callbacks.Zone), "Late")
 	end
 	-- "Stale" et "Closed" : appui en trop, ignoré.
 end
@@ -178,7 +182,7 @@ function OpenPick.Step()
 	local settings = Lockpick.OpenSettings()
 	for player, run in table.clone(runs) do
 		if runs[player] == run and Lockpick.Expired(run.session, t, settings) then
-			finish(player, run, "Fail", failText(Config.OnOpen.Texts.Late, run.hits), "Late")
+			finish(player, run, "Fail", failText(Config.OnOpen.Texts.Late, run.hits, run.callbacks.Zone), "Late")
 		end
 	end
 end

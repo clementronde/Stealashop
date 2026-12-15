@@ -4099,6 +4099,9 @@ StoreHeistService.Pick.Wait = function(session: Reveal): any
 				resume(`série finie, {reason}`)
 			end
 		end,
+		-- L-912 : textes de la roue à l'échelle de la zone (« +1.5M LUCK »), juste visuels ; la vraie luck reste base + 1,5
+		-- par réussite (OpenLuck, plus haut et dans Resolve).
+		Zone = pickZone,
 	})
 	log(`{player.Name} ouvre la caisse {box.Rarity} {slot.Name} de {store.Id} : attente {session.Id}, série de crochetage, chance de base ×{pick.Base}{if plan ~= "" then `, plan {plan}` else ""}`)
 	if not ok or started ~= true then

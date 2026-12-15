@@ -26,6 +26,13 @@
 --   - version grise du code seulement : roue, bouton et textes posés en bas de l'écran (le colis et le compteur « ×N
 --     LUCK » de la scène restent visibles au milieu) et arc de la zone redessiné à la largeur du test (OnOpen.WindowDegrees
 --     peut être une liste). L'écran de Clément garde sa mise en page et son arc (largeur fixe).
+--   - L-912 (Cantin 15/12) : l'aiguille change de sens à chaque test réussi (Shared/Lockpick.Dir, OnOpen.Reverse), un
+--     tour sans appui fait échouer le test (OnOpen.MaxTurns = 1, jugé par le serveur), la zone rétrécit (OnOpen.
+--     WindowDegrees en liste ; sur l'écran de Clément, un test plus étroit que son image de 46° est tracé par le code,
+--     drawArc) ; ResultLabel dit le gain à l'échelle de la zone (« +1.5M LUCK », texte du serveur, juste visuel).
+--     Cas limite : LockpickOnOpenDev coupé en direct PENDANT une série : la roue lit les réglages de l'antivol (toujours
+--     horaire) alors que le serveur finit la série avec Reverse ; les tests pairs restants se dessinent à l'envers.
+--     Rien n'est donné à tort (le serveur juge) ; on ne coupe pas l'interrupteur au milieu d'une série.
 -- Le compteur « ×N LUCK » qui monte à chaque test réussi est celui de la scène (RevealController, remote RevealPick).
 
 local CollectionService = game:GetService("CollectionService")
@@ -91,6 +98,12 @@ local BAD_COLOR = Color3.fromHex("ff4a4a")
 local PRESS_TEXT_KEYS = "PRESS E"
 local PRESS_TEXT_TOUCH = "TAP!"
 local MIN_BUTTON_SIZE = Vector2.new(140, 56) -- au moins 44 px de haut sur téléphone
+-- L-912 (Cantin 15/12) : arc de la zone tracé par le code sur l'écran de Clément quand le test est plus étroit que son
+-- image (drawArc) : morceaux posés sur le milieu de son anneau (0,70 à 1,00 du rayon de Dial : 0,425 de sa taille).
+local ARC_NAME = "CodeArc"
+local ARC_SEGMENTS = 14
+local ARC_RADIUS = 0.425
+local ARC_THICKNESS = 0.12
 
 type Round = {
 	step: number,
@@ -118,6 +131,8 @@ local prompts: { [Model]: ProximityPrompt } = {}
 local view: View? = nil
 local round: Round? = nil
 local needleOrigin, needleTurn = 0, 0
+local needleDir = 1 -- L-912 : sens de l'aiguille du test en cours (Shared/Lockpick.Dir : 1 horaire, −1 inverse)
+local hiddenArt: { [GuiObject]: boolean } = {} -- L-912 : images de Dial.Zone cachées par drawArc, et leur Visible d'avant
 local open = false
 local generation = 0
 local promptsWereEnabled: boolean? = nil
@@ -277,6 +292,78 @@ local function drawZone(zone: Instance, half: number)
 		if dot and dot:IsA("GuiObject") then
 			local theta = math.rad(-half + i * 2 * half / (ZONE_DOTS - 1))
 			dot.Position = UDim2.fromScale(0.5 + 0.42 * math.sin(theta), 0.5 - 0.42 * math.cos(theta))
+		end
+	end
+end
+
+-- L-912 (Cantin 15/12 : « plus on passe de lock, plus les boutons verts ils se rétrécissent ») : sur l'écran de Clément,
+-- dont l'arc est une image de Settings.WindowDegrees (46°), un test d'une autre largeur est tracé par le code :
+-- ARC_SEGMENTS morceaux posés en arc sur ±`half` degrés dans Dial.Zone (ils tournent avec elle), aux couleurs de
+-- Dial.Zone.Fill (son UIGradient recopié, teinte de LockpickSkin comprise) ; ses images (Glow, Border, Fill) sont cachées
+-- le temps de ce test. La zone jugée est celle tracée, plus la grâce (jamais tracée). Test de 46° : ses images, comme avant.
+local function restoreArt(zone: Instance?)
+	for art, visible in hiddenArt do
+		art.Visible = visible
+	end
+	table.clear(hiddenArt)
+	local arc = if zone then zone:FindFirstChild(ARC_NAME) else nil
+	if arc then
+		arc:Destroy()
+	end
+end
+
+local function drawArc(zone: GuiObject, half: number)
+	restoreArt(zone)
+	if math.abs(half * 2 - Settings.WindowDegrees) < 0.5 then
+		return
+	end
+	for _, child in zone:GetChildren() do
+		if child:IsA("GuiObject") then
+			hiddenArt[child] = child.Visible
+			child.Visible = false
+		end
+	end
+	local fill = zone:FindFirstChild("Fill")
+	local gradient = if fill then fill:FindFirstChildOfClass("UIGradient") else nil
+	local color = if fill and fill:IsA("ImageLabel") then fill.ImageColor3 else GOOD_COLOR
+	local arc = Instance.new("Frame")
+	arc.Name = ARC_NAME
+	arc.Size = UDim2.fromScale(1, 1)
+	arc.BackgroundTransparency = 1
+	arc.ZIndex = zone.ZIndex
+	local step = 2 * half / ARC_SEGMENTS
+	local length = 2 * math.pi * ARC_RADIUS * step / 360 * 1.1 -- 10 % de recouvrement : pas de jour entre deux morceaux
+	for i = 1, ARC_SEGMENTS do
+		local theta = -half + (i - 0.5) * step
+		local piece = Instance.new("Frame")
+		piece.Name = string.format("Seg_%02d", i)
+		piece.AnchorPoint = Vector2.new(0.5, 0.5)
+		piece.Position = UDim2.fromScale(0.5 + ARC_RADIUS * math.sin(math.rad(theta)), 0.5 - ARC_RADIUS * math.cos(math.rad(theta)))
+		piece.Size = UDim2.fromScale(length, ARC_THICKNESS)
+		piece.Rotation = theta
+		piece.BorderSizePixel = 0
+		piece.BackgroundColor3 = if gradient then Color3.new(1, 1, 1) else color
+		piece.ZIndex = if fill and fill:IsA("GuiObject") then fill.ZIndex else zone.ZIndex
+		if gradient then
+			gradient:Clone().Parent = piece
+		end
+		piece.Parent = arc
+	end
+	arc.Parent = zone
+end
+
+-- L-912 : l'arc tracé par le code reprend la couleur de Dial.Zone.Fill après une teinte de LockpickSkin (raté, série).
+local function tintArc(zone: Instance)
+	local arc = zone:FindFirstChild(ARC_NAME)
+	local fill = zone:FindFirstChild("Fill")
+	local gradient = if fill then fill:FindFirstChildOfClass("UIGradient") else nil
+	if arc == nil or gradient == nil then
+		return
+	end
+	for _, piece in arc:GetChildren() do
+		local own = piece:FindFirstChildOfClass("UIGradient")
+		if own then
+			own.Color = gradient.Color
 		end
 	end
 end
@@ -452,6 +539,7 @@ local function close()
 			pcall(Skin.Tint, Find.path(current.screen, "Dial"), nil) -- L-749 : les couleurs de Clément remises
 			pcall(Skin.Restore, { current.resultLabel, current.stepLabel }) -- et l'opacité d'avant le fondu
 		end
+		restoreArt(current.zone) -- L-912 : les images de l'arc de Clément remises, l'arc du code retiré
 		current.screen.Enabled = false
 	end
 	spare(nil) -- L-604, suite : plus rien à garder sous les masques du HUD
@@ -469,7 +557,7 @@ local function ensureRender()
 		renderConnection = RunService.RenderStepped:Connect(function()
 			local current = view
 			if current then
-				current.needle.Rotation = Rule.AngleAt(needleOrigin, needleTurn, Workspace:GetServerTimeNow())
+				current.needle.Rotation = Rule.AngleAt(needleOrigin, needleTurn, Workspace:GetServerTimeNow(), needleDir)
 			end
 		end)
 	end
@@ -537,6 +625,9 @@ local function onRound(kind: string, step: number, steps: number, origin: number
 		end
 		round = { step = step, steps = steps, origin = origin, turn = turn, pressed = false }
 		needleOrigin, needleTurn = origin, turn
+		-- L-912 (Config/Lockpick.OnOpen.Reverse) : le sens de ce test, le même que celui que le serveur juge (le test n ne
+		-- vient qu'après n − 1 réussites) ; crochetage de l'antivol : toujours horaire.
+		needleDir = Rule.Dir(if onOpen then Rule.OpenSettings() else Settings, step)
 		local current = view :: View
 		current.zone.Rotation = center
 		if current.screen:GetAttribute(CODE_FALLBACK_ATTRIBUTE) == true then
@@ -551,6 +642,9 @@ local function onRound(kind: string, step: number, steps: number, origin: number
 		if skin then
 			-- L-749 : cercle doré en série (Config/Lockpick.Skin.StreakFrom réussites), couleurs de Clément sinon.
 			pcall(Skin.Tint, Find.path(current.screen, "Dial"), Skin.Curves.tone("Step", step - 1, Settings.Skin))
+		end
+		if current.screen:GetAttribute(CODE_FALLBACK_ATTRIBUTE) ~= true then
+			drawArc(current.zone, half) -- L-912 : écran de Clément, test plus étroit que son arc : l'arc du code (après la teinte)
 		end
 		-- L-604, suite : le serveur envoie le bonus gagné avec le test suivant (« +1.5 LUCK ») ; sans lui : « NICE! ».
 		showResult(if message ~= "" then message elseif step > 1 then HIT_TEXT else "", GOOD_COLOR)
@@ -579,6 +673,9 @@ local function onRound(kind: string, step: number, steps: number, origin: number
 		-- L-749 : cercle rouge au raté, doré à la série finie ; L-745 : l'écran tremble au raté (« Missed! »).
 		local current = view
 		pcall(Skin.Tint, if current then Find.path(current.screen, "Dial") else nil, Skin.Curves.tone(kind, math.huge, Settings.Skin))
+		if current then
+			tintArc(current.zone) -- L-912 : l'arc du code prend la teinte du raté ou de la série
+		end
 		if kind ~= "Picked" then
 			pcall(Skin.Shake)
 		end

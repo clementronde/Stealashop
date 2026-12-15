@@ -301,6 +301,17 @@ module("Settings", ConfigFolder, nil, {
 		return false
 	end,
 })
+-- L-912 : échelle d'affichage de la zone (vraie Shared/ZoneLuckScale ; Config/ShelfOpen et ProductIds réduits à ce qu'elle
+-- lit), pour exécuter le pop d'un gain à l'échelle d'une zone (« +1.5M LUCK » en zone 4).
+module("ShelfOpen", ConfigFolder, nil, { ZoneDisplay = {
+	LuckBounds = { { 1, 100 }, { 100, 10_000 }, { 10_000, 1_000_000 }, { 1_000_000, 100_000_000 }, { 100_000_000, 10_000_000_000 }, { 10_000_000_000, 1_000_000_000_000 } },
+	OddsBounds = { { 2, 50 } },
+	LuckRef = 40,
+	OddsRef = 1e9,
+	Ease = 2,
+} })
+module("ProductIds", ConfigFolder, nil, { IsDev = true })
+module("ZoneLuckScale", Shared, "shared/ZoneLuckScale.luau")
 local RuleModule = module("Lockpick", Shared, "shared/Lockpick.luau")
 module("LiveFeatures", Shared, nil, { On = function(name: string): boolean
 	return liveOn[name] == true
@@ -517,6 +528,26 @@ check(made.Enabled == true and made.Amount.TextTransparency == 0 and made.SuperL
 made:Destroy()
 local again = Skin.PickGain(odds, adornee, folder, 1)
 check(again ~= nil and again ~= made, "P14 pop détruit avec la scène : un nouveau à la scène suivante")
+-- L-912 (Cantin 15/12 : gain « artificiellement, juste visuel », à l'échelle de la zone) : le pop d'une scène de la zone 4.
+again:Destroy()
+local zoned = Skin.PickGain(odds, adornee, folder, 1, 4)
+advance(0.2)
+local zcount = zoned and zoned.Amount.Text or ""
+advance(0.3)
+check(zoned ~= nil and zoned.Amount.Text == "+1.5M LUCK" and zoned.AmountShadow.Text == "+1.5M LUCK" and zcount ~= "+1.5M LUCK" and string.find(zcount, "^%+[%d%.]+[KM]? LUCK$") ~= nil,
+	`P15 zone 4 : Amount compte ({zcount}) puis « +1.5M LUCK », ombre comprise`)
+Skin.PickGain(odds, adornee, folder, 3, 4)
+advance(0.5)
+check(zoned ~= nil and zoned.Amount.Text == "+1.5M LUCK", `P16 zone 4, 3e réussite : le gain de CE test, « +1.5M LUCK » (lu « {zoned and zoned.Amount.Text} »)`)
+Skin.PickGain(odds, adornee, folder, full, 4)
+advance(0.5)
+check(zoned ~= nil and zoned.SuperLuck.Total.Text == "+6M LUCK", `P17 zone 4, série finie : total « +6M LUCK » (lu « {zoned and zoned.SuperLuck.Total.Text} »)`)
+Skin.PickGain(odds, adornee, folder, 1, 2)
+advance(0.5)
+check(zoned ~= nil and zoned.Amount.Text == "+150 LUCK", `P18 zone 2 : « +150 LUCK » (lu « {zoned and zoned.Amount.Text} »)`)
+Skin.PickGain(odds, adornee, folder, 1, nil)
+advance(0.5)
+check(zoned ~= nil and zoned.Amount.Text == "+1.5 LUCK", "P19 sans zone (échelle coupée) : « +1.5 LUCK », comme avant")
 
 ------------------------------------------------------------------------------
 -- 6. Branchements (textes des sources)
@@ -532,8 +563,9 @@ check(has(LC, "Skin.SetText(current.stepLabel, `{step}/{steps}`)") and has(LC, "
 	"B4 ombre de l'étape, texte du bouton, fondu avant la fermeture")
 check(has(LC, "showResult(if message ~= \"\" then message elseif step > 1 then HIT_TEXT else \"\", GOOD_COLOR)")
 	and has(LC, "task.delay(if onOpen then OPEN.ResultHold else Settings.ResultHold, function()"), "B5 lignes lues par le banc crochetage gardées")
-check(has("client/Controllers/Reveal/Unbox.luau", "pcall(LockpickSkin.PickGain, state.board, state.anchor, state.ctx.Folder, hits)"),
-	"B6 Reveal/Unbox.SetPickLuck : pop à chaque test réussi (interrupteur lu dans PickGain)")
+-- L-912 : l'appel passe aussi la zone de la scène (gain affiché à l'échelle de la zone).
+check(has("client/Controllers/Reveal/Unbox.luau", "pcall(LockpickSkin.PickGain, state.board, state.anchor, state.ctx.Folder, hits, if scale then scale.Zone else nil)"),
+	"B6 Reveal/Unbox.SetPickLuck : pop à chaque test réussi (interrupteur lu dans PickGain), avec la zone de la scène")
 check(has("shared/Contract/UI.luau", "Path = \"ResultLabel.GradientBad\"") and has("shared/Contract/UI.luau", "Path = \"SuperLuck.TotalShadow\"")
 	and has("shared/Contract/UI.luau", "Path = \"Dial.Zone.Fill\""), "B7 Contract/UI : ombres, dégradés et cercle au contrat (facultatifs)")
 check(not has("client/Controllers/UI/LockpickSkin.luau", "Instance.new(\"Script\")") and not has("client/Controllers/UI/LockpickSkin.luau", "Instance.new(\"LocalScript\")"),

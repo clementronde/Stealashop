@@ -12,7 +12,7 @@ ROOT="${1:-/c/StealAShop}"
 ROOT="${ROOT%/src}"
 LUAU="$HOME/.rokit/bin/luau.exe"
 OUT="$(mktemp -d)/l749.luau"
-FILES="shared/Config/DeepFreeze.luau shared/Config/Lockpick.luau shared/Config/Features.luau shared/Config/LiveFeatures.luau shared/Lockpick.luau shared/Contract/Find.luau shared/Contract/UI.luau client/Controllers/UI/LockpickSkin.luau client/Controllers/LockpickController.luau client/Controllers/Reveal/Unbox.luau"
+FILES="shared/Config/DeepFreeze.luau shared/Config/Lockpick.luau shared/Config/Features.luau shared/Config/LiveFeatures.luau shared/Lockpick.luau shared/ZoneLuckScale.luau shared/Contract/Find.luau shared/Contract/UI.luau client/Controllers/UI/LockpickSkin.luau client/Controllers/LockpickController.luau client/Controllers/Reveal/Unbox.luau"
 for f in $FILES; do
 	if [ ! -f "$ROOT/src/$f" ]; then
 		echo "banc l749 : $f absent : 0 vérification(s), 1 échec(s)"
