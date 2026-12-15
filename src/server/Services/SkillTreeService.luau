@@ -59,6 +59,8 @@
 --                   MonetizationService.HasPass) : durée (bonus VIP compris) × SkillTree.LongLockFactor (2).
 --                   L-901 (Features.LockNoGap / …Dev, avec LockNoCooldown) : trou de 0 s, verrou relancé dès sa fin, mais
 --                   toujours à la main : au bouton au sol, seul un personnage qui bouge (≥ FLOOR_MIN_SPEED) compte.
+--                   Audit 15/12 (Features.LockShopServerRange / …Dev) : invite et bouton au sol refusés en silence sans
+--                   personnage vivant à SkillTree.LockServerRange (20) studs de la porte ou d'un LockButton (LockFor : non).
 --   Cameras         (a467, L-373 : seulement avec SkillTree.DefenseOn("Cameras"), sinon aucun effet)
 --                   sur chaque coup compté sur la vitrine de sa boutique (WindowService.OnHit, coups refusés
 --                   par les protections exclus) : niveau 1, le propriétaire est alerté dès le 1er coup, une
@@ -607,6 +609,33 @@ local function armLock(plot: Model, endAt: number, delay: number)
 	end)
 end
 
+-- Audit 15/12 (Features.LockShopServerRange) : personnage de `player` vivant, HumanoidRootPart à au plus `range` studs de la
+-- porte de `plot` (PlotDoor/Window ou ShutterButton, les pièces de l'invite de ShopLockController) ou d'une pièce LockButton.
+local function nearLockSpot(player: Player, plot: Model, range: number): boolean
+	local character = player.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if humanoid == nil or humanoid.Health <= 0 or root == nil or not root:IsA("BasePart") then
+		return false
+	end
+	local position = (root :: BasePart).Position
+	local function near(spot: Instance?): boolean
+		local part = if spot == nil or spot:IsA("BasePart") then spot else spot:FindFirstChildWhichIsA("BasePart", true)
+		return part ~= nil and ((part :: BasePart).Position - position).Magnitude <= range
+	end
+	local door = plot:FindFirstChild("PlotDoor")
+	if door ~= nil and (near(door:FindFirstChild("Window")) or near(door:FindFirstChild("ShutterButton", true))) then
+		return true
+	end
+	-- Bouton au sol : seulement quand la porte est loin (parcours de la parcelle, au plus 2 demandes par seconde).
+	for _, descendant in plot:GetDescendants() do
+		if descendant.Name == "LockButton" and descendant:IsA("BasePart") and near(descendant) then
+			return true
+		end
+	end
+	return false
+end
+
 local function onLockShop(player: Player)
 	-- Cantin (11/12, Features.ShopLock) : verrou éteint (V1 candidate, sortie qui en part) : demande ignorée, sans réponse.
 	if not SkillTree.LockOn() then
@@ -616,6 +645,12 @@ local function onLockShop(player: Player)
 	local windowId = if plot then WindowService.GetWindowId(plot) else nil
 	if plot == nil or windowId == nil then
 		notify(player, MESSAGES.LockNoShop, "Warning")
+		return
+	end
+	-- Audit 15/12 (Features.LockShopServerRange / …Dev, relu à chaque demande) : loin de sa porte et de son bouton au sol, ou
+	-- mort : demande ignorée, sans message (l'invite n'existe qu'à 10-12 studs ; un script la relancerait du couloir).
+	local range = SkillTree.LockServerRange()
+	if range ~= nil and not nearLockSpot(player, plot :: Model, range) then
 		return
 	end
 	if lockedFor(plot) > 0 then
