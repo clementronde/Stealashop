@@ -3334,7 +3334,8 @@ local function onTestAttribute()
 	local sale: Sale? = nil
 	local tierIndex = tonumber(string.match(key, "^OpenNow(%d)$"))
 	-- L-467 partie 1 : un palier « +1 LEVEL » (LevelSkip1 à 5), même Id à 0.
-	local levelIndex = tonumber(string.match(key, `^{Monetization.LevelSkip.Key}(%d)$`))
+	local levelDigits: string? = string.match(key, `^{Monetization.LevelSkip.Key}(%d)$`)
+	local levelIndex = if levelDigits then tonumber(levelDigits) else nil
 	if levelIndex and Monetization.LevelSkip.Tiers[levelIndex] then
 		sale = { product = MonetizationService.LevelSkip.productOf(levelIndex), tier = nil, levelTier = levelIndex }
 	elseif itemOffer then
