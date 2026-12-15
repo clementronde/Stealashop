@@ -1,0 +1,11 @@
+# Versions validées par Clément (sas-ouverture)
+
+- **17/11** : « on ne doit pas voir ce qu'on a ; on doit voir le colis qui grossit en fonction de la chance… l'objet est en noir… seulement à la fin, sur le bon objet, il se découvre en couleur ; avec de belles particules ».
+- **09/12** : le texte (petite ligne blanche, gros mot doré à contour brun, ligne verte, cote en gros italique) et l'agrandissement de la v4.
+- **10/12** : **ouverture v5, essai 4 (VFX-005)** : ressort sur la ligne du poids, paliers 99 → 100 / 999 → 1 000 avec vibration, « bam », halo or continu, LEGENDARY! → COLOSSAL! ; `Unbox_Open` ; crochetage (maquette `L713_textes_ouverture.mp4`) ; textures `FX_UnboxTex_*` publiées au nom du groupe.
+- **11/12** : « Yes, this one » = `v5_essai4.mp4` est l'ouverture voulue dans le jeu.
+- **13/12** : l'ouverture d'Astra v1 « va dans le bon sens » (couvercle charnière, chance par paliers, son qui suit) ; la **v3** : index qui défile avec baits et « 1 IN » qui monte, caisse qui s'en va pour toutes les raretés ; luck au style de l'essai 4 avec trèfle à gauche.
+- **14/12** : la **v7 d'Astra « plutôt nice »** (deux mains, couvercle qui résiste, bonds, fragments) ; v10 : « la police, c'est nice, le concept est plus nice ».
+- **15/12** : **v15 « pas si mal »** (caisse qui bouge → lumière qui sort → ouverture → index lancé « comme dans l'espace »).
+- **15/12 : ouverture v22b VALIDÉE** (Astra v15c + corrections : caméra plus haute, caisse qui blanchit, taps qui montent la LUCK avec PERFECT dessous, index croissant en silhouettes, affichage du LAB nom / rareté / poids, « 1 IN » qui roule sous l'objet, titres de poids, mutation Gold, flash sous les bandes noires). Démo `tools/clement/colis_ouverture_v22_demo.luau`, film `Captures/2026-12-13_VFX011/v22b_film_Or.mp4`, envoyée à Cantin (L-912). **C'est le socle validé à garder** dans tout brief suivant (avant elle : « toujours pas la bonne », 13/12 ; PROD « pire qu'avant », 12/12 ; v20 « 2 sur 10 », 15/12).
+- **15/12** : les taps sont les **réussites du crochetage** (roue et aiguille du 10/12, au plus 4, +1,5 de vraie chance chacune, jusqu'à ×7), choix de Cantin validé par Clément ; la jauge verticale de la démo v22b n'est pas reprise.

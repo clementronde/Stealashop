@@ -11,6 +11,21 @@ C'est le sujet où il a refusé le plus de versions (essai 3b « AI slop », tou
 
 Chaque retour de Clément sur ce domaine s'ajoute ici dans le même tour (Toujours / Jamais / Validé, daté), en plus de sa ligne dans Gouts_de_Clement.md. Une nouvelle règle qui en contredit une ancienne la remplace.
 
+## Check-list avant d'envoyer à Clément
+
+1. J'ai **regardé moi-même la vidéo de référence** (œuf dans l'espace, jeu à 60k) et je cite ce que j'ai copié avant d'interpréter.
+2. Le socle validé (essai 4 du 10/12 : texte, ressort, paliers 99 → 100, halo or ; et la **v22b du 15/12**) est **présent** ; rien de validé n'a régressé.
+3. Le film est fait dans la vraie map (pas une planche) ; je dis qu'il est muet et que le son s'écoute dans Studio.
+4. La durée est plausible (≥ ordre de grandeur de la v9 : 6 à 11 s selon la rareté), Épique ≥ Rare, **rien de « pressé »**.
+5. La caisse devient **blanche** (jamais dorée), grossit **au plus ≈ +25 %**, s'ouvre en vrai coffre, est **creuse**, puis **s'en va** ; l'objet est à l'échelle de la caisse et fait sa propre animation.
+6. L'index défile **en noir, sur place, par étapes**, croissant, avec faux arrêts ; **« 1 IN » dans le bon sens** (chance de l'objet, puis poids, puis mutation), qui roule, sans plaque derrière.
+7. Le poids monte par paliers avec bump et vibration avant un chiffre rond ; le poids affiché ≤ le vrai poids ; le mot de taille suit.
+8. Les textes reprennent **le style du LAB** ; trèfle unique à gauche de LUCK ; PERFECT / GOOD dessous ; aucun maximum affiché.
+9. Le son : tension qui monte (tonalité, volume, vitesse), silence au faux arrêt, coup final par rareté, **fondus partout** ; 2 à 3 sons seulement pendant le compteur.
+10. Caméra assez haute avec vue sur l'objet ; caisse jamais plein écran ; stats lisibles et non superposées ; zoom et flashs de bord aux paliers forts.
+11. Pas de PNG plat, de Highlight, de forme Neon en faux halo, de sphère, de particule en excès.
+12. Je dis ce qui n'est **pas vérifié** (écoute, Play téléphone, tirage serveur) et je ne dis pas « validé ».
+
 ## Références
 
 - **Ouverture v22b validée le 15/12** (démo `tools/clement/colis_ouverture_v22_demo.luau`, film `Captures/2026-12-13_VFX011/v22b_film_Or.mp4`) **et ouverture validée par Clément (10/12), confirmée en PROD voulue le 11/12 : « Yes, this one »** : `References/VFX/Apercus/2026-12-10_ouverture_v5/essai4/v5_essai4.mp4` (et `cote_a_cote_essai4.mp4` avec la référence). Fiches : `_Vault/VFX/FX_Unbox_VFX005.md`, `_Vault/VFX/2026-12-10_Ouverture_v5_lecons.md`, `_Vault/UI/Textes_animes_ouverture.md` (style et animations de texte, valeurs sourcées), textures `FX/Ouverture_VFX005/Textures/fx_ids.csv`. On y regarde : le ressort sur la ligne du poids, les paliers 99 → 100 et 999 → 1 000, le halo or, COLOSSAL!, le trèfle à gauche de LUCK.
@@ -71,34 +86,11 @@ Chaque retour de Clément sur ce domaine s'ajoute ici dans le même tour (Toujou
 - **Jamais un « 1 IN » dans le mauvais sens** (v10 : le « 1 IN » ne suit pas le poids pendant le défilé) ; jamais un poids qui dépasse le vrai poids ; jamais une luck qui ne compte pas ; jamais montrer le maximum de chance.
 - **Jamais lui faire attendre de devoir demander** : dès qu'une version est prête, elle lui est montrée (14/12).
 
-## Validé
-
-- **17/11** : « on ne doit pas voir ce qu'on a ; on doit voir le colis qui grossit en fonction de la chance… l'objet est en noir… seulement à la fin, sur le bon objet, il se découvre en couleur ; avec de belles particules ».
-- **09/12** : le texte (petite ligne blanche, gros mot doré à contour brun, ligne verte, cote en gros italique) et l'agrandissement de la v4.
-- **10/12** : **ouverture v5, essai 4 (VFX-005)** : ressort sur la ligne du poids, paliers 99 → 100 / 999 → 1 000 avec vibration, « bam », halo or continu, LEGENDARY! → COLOSSAL! ; `Unbox_Open` ; crochetage (maquette `L713_textes_ouverture.mp4`) ; textures `FX_UnboxTex_*` publiées au nom du groupe.
-- **11/12** : « Yes, this one » = `v5_essai4.mp4` est l'ouverture voulue dans le jeu.
-- **13/12** : l'ouverture d'Astra v1 « va dans le bon sens » (couvercle charnière, chance par paliers, son qui suit) ; la **v3** : index qui défile avec baits et « 1 IN » qui monte, caisse qui s'en va pour toutes les raretés ; luck au style de l'essai 4 avec trèfle à gauche.
-- **14/12** : la **v7 d'Astra « plutôt nice »** (deux mains, couvercle qui résiste, bonds, fragments) ; v10 : « la police, c'est nice, le concept est plus nice ».
-- **15/12** : **v15 « pas si mal »** (caisse qui bouge → lumière qui sort → ouverture → index lancé « comme dans l'espace »).
-- **15/12 : ouverture v22b VALIDÉE** (Astra v15c + corrections : caméra plus haute, caisse qui blanchit, taps qui montent la LUCK avec PERFECT dessous, index croissant en silhouettes, affichage du LAB nom / rareté / poids, « 1 IN » qui roule sous l'objet, titres de poids, mutation Gold, flash sous les bandes noires). Démo `tools/clement/colis_ouverture_v22_demo.luau`, film `Captures/2026-12-13_VFX011/v22b_film_Or.mp4`, envoyée à Cantin (L-912). **C'est le socle validé à garder** dans tout brief suivant (avant elle : « toujours pas la bonne », 13/12 ; PROD « pire qu'avant », 12/12 ; v20 « 2 sur 10 », 15/12).
-- **15/12** : les taps sont les **réussites du crochetage** (roue et aiguille du 10/12, au plus 4, +1,5 de vraie chance chacune, jusqu'à ×7), choix de Cantin validé par Clément ; la jauge verticale de la démo v22b n'est pas reprise.
-
-## Check-list avant d'envoyer à Clément
-
-1. J'ai **regardé moi-même la vidéo de référence** (œuf dans l'espace, jeu à 60k) et je cite ce que j'ai copié avant d'interpréter.
-2. Le socle validé (essai 4 du 10/12 : texte, ressort, paliers 99 → 100, halo or ; et la **v22b du 15/12**) est **présent** ; rien de validé n'a régressé.
-3. Le film est fait dans la vraie map (pas une planche) ; je dis qu'il est muet et que le son s'écoute dans Studio.
-4. La durée est plausible (≥ ordre de grandeur de la v9 : 6 à 11 s selon la rareté), Épique ≥ Rare, **rien de « pressé »**.
-5. La caisse devient **blanche** (jamais dorée), grossit **au plus ≈ +25 %**, s'ouvre en vrai coffre, est **creuse**, puis **s'en va** ; l'objet est à l'échelle de la caisse et fait sa propre animation.
-6. L'index défile **en noir, sur place, par étapes**, croissant, avec faux arrêts ; **« 1 IN » dans le bon sens** (chance de l'objet, puis poids, puis mutation), qui roule, sans plaque derrière.
-7. Le poids monte par paliers avec bump et vibration avant un chiffre rond ; le poids affiché ≤ le vrai poids ; le mot de taille suit.
-8. Les textes reprennent **le style du LAB** ; trèfle unique à gauche de LUCK ; PERFECT / GOOD dessous ; aucun maximum affiché.
-9. Le son : tension qui monte (tonalité, volume, vitesse), silence au faux arrêt, coup final par rareté, **fondus partout** ; 2 à 3 sons seulement pendant le compteur.
-10. Caméra assez haute avec vue sur l'objet ; caisse jamais plein écran ; stats lisibles et non superposées ; zoom et flashs de bord aux paliers forts.
-11. Pas de PNG plat, de Highlight, de forme Neon en faux halo, de sphère, de particule en excès.
-12. Je dis ce qui n'est **pas vérifié** (écoute, Play téléphone, tirage serveur) et je ne dis pas « validé ».
-
 ## Arbitrages par la date (15/12)
 
 - **Joueur invisible** : la cinématique sans le joueur (15/12, v22b validée) remplace « le perso ouvre la caisse » (13-14/12).
 - **Qui grandit** : les caisses grandissent en crescendo selon leur rareté (BOX-001) ; pendant l'ouverture la caisse bouge, blanchit et s'ouvre ; après la pose, c'est l'objet qui grandit avec son poids (v22b validée).
+
+## Validé
+
+L'historique des versions validées (date, version, chemin) est dans `valide.md`, à côté de ce fichier : le lire avant de reprendre un écran déjà validé.

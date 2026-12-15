@@ -83,6 +83,7 @@ Chaque retour de Clément sur ce domaine s'ajoute ici dans le même tour (Toujou
 - **13/12** : 7 miniatures de la page du jeu ; **L05** « particulièrement » aimée ; expression du vigile « top » ; 18 icônes manquantes avec liasse v2.
 - **14/12** : références Steal a Egg et objet géant ; Quick Grab G4 ; Long Lock A ; recette miniature 1 (diamant brillant +$897.43B/s).
 - **15/12** : planche des 14 icônes (bulles, Cash, packs de vitesse, Sleeping Guards, tapis).
+- **15/12** : page du jeu = A (07 vigile endormi), B (13 vigile qui attrape), K (T5 grand vigile + diamant), F (T1 vigile qui dort + diamant + texte), H (T2 poursuite rubis), dans cet ordre, d'après les pubs (vigile en grand et émotion lisible = environ 2,1 %) ; `Marketing/Miniatures/Page_du_jeu_15-12/`.
 
 ## Check-list avant d'envoyer à Clément
 
