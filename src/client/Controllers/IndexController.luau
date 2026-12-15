@@ -29,8 +29,9 @@
 -- l'objet (« WRENCH ») ; (5) Counter « 23 / 83 discovered » ; (6) Categories.LimitedButton caché (catégorie à venir).
 -- Seulement si Features.Index : à false, rien n'est branché et l'écran reste fermé.
 -- L-910 point 8 (Features.IndexF2R / IndexF2RDev, Cantin 15/12) : l'Index validé de Clément, UI_Index_F2R (ou ce même
--- écran renommé UI_Index, reconnu à ItemPanel et Cards.Template), passe avant tous les autres (bloc « UI_Index_F2R » plus
--- bas). Coupé, ou écran absent : UI_Index_v3 exactement comme avant (et UI_Index reste éteint).
+-- écran renommé UI_Index, reconnu à ItemPanel, List.ZoneSection et Cards.Template : la v18c, L-917), passe avant tous les
+-- autres (bloc « UI_Index_F2R » plus bas). Coupé, ou écran absent : UI_Index_v3 exactement comme avant (et UI_Index reste
+-- éteint).
 --
 -- Rôle commun :
 --   - UI_HUD.IndexButton (tous les exemplaires : LeftRail et LeftRailTouch) ouvre l'écran (un 2e appui
@@ -2041,54 +2042,82 @@ local function openV4(gui: ScreenGui)
 end
 
 ------------------------------------------------------------------------------
--- UI_Index_F2R (L-910 point 8, Features.IndexF2R) : l'Index validé de Clément (tools/clement/f2r_ui_index_pret.luau),
--- une zone à la fois. Lus (le code remplit, ne dessine rien) :
---   - Root.Tabs : WorldTab = les zones (enfoncé : Pressed montré, Relief caché), Alert = une zone à réclamer ; LimitedTab
---     caché (catégorie à venir, comme LimitedButton, L-201) ; MutationsTab (facultatif, pas encore livré) = MUTATIONS ;
---   - Body.Panel.Zone<N>Tab (un seul onglet de zone) : la zone affichée (ZoneName = Config/Zones.Theme en capitales,
---     ZoneIcon = l'objet le plus rare de la zone, en silhouette tant qu'il n'est pas trouvé, ZonePercent « 33% ») ; V0 : un
---     appui passe à la zone suivante (1 à Index.ZoneCount, en boucle) ;
---   - Cards (ScrollingFrame, UIGridLayout) : une carte par objet de la zone, clonée de Template (Preview_* retirés), fond à
---     la couleur de la rareté (arc-en-ciel pour un Secret), Rarity (nom de la rareté, couleur éclaircie), trouvé : Icon,
---     ItemName ; pas trouvé : Silhouette (teinte de Clément), « ??? » ; un appui montre l'objet dans ItemPanel ;
---     ScrollTrack.ScrollThumb suit le défilement ;
---   - ItemPanel : BigIcon (fond à la couleur de la rareté, Icon en noir tant qu'il n'est pas trouvé), ItemName, EarnsValue
---     « $X/s » ou « ??? », NotFoundLabel ; ItemClaimButton reste caché (aucune récompense par objet côté serveur) ;
---   - ZonePanel : PrizeIcon.Icon, ZonePrizeLabel « ZONE 2 PRIZE », ZonePrizeName, ClaimButton (Label : LOCKED de Clément,
---     CLAIM, CLAIMED ; Dim et PrizeLock) : ClaimIndexReward(zone) ;
+-- UI_Index_F2R (L-910 point 8 ; L-917 : Index v18c, Features.IndexF2R) : l'Index validé de Clément
+-- (tools/clement/f2r_ui_index_code_pret.luau ; sa note docs/claude/notes/2026-12-15_index_v18c_pour_ironix.md), toutes
+-- les zones à la suite dans une liste. Lus (le code remplit et colore comme Clément l'écrit, ne dessine rien) :
+--   - Root.Tabs : WorldTab = les zones, MutationsTab = MUTATIONS ; l'onglet choisi montre Pressed et cache Relief (les
+--     autres l'inverse) et son Label (et son ombre) descend de 0,1127 ; WorldTab.Alert = une zone à réclamer ; LimitedTab
+--     caché (catégorie à venir, comme LimitedButton, L-201) ;
+--   - Body.Panel.List (ScrollingFrame, UIListLayout de Clément) : une copie de List.ZoneSection par zone, dans l'ordre de
+--     Config (Zone_<n>, LayoutOrder n, taille de Clément) ; le modèle reste caché à sa place, les Preview_* sont retirés ;
+--   - ZoneSection.ZoneHeader : Rectangle 1 (fond) et le UIGradient de Rectangle 2 aux couleurs de la zone (maquette) ;
+--     ZoneName (Config/Zones.Theme en capitales) ; ZoneIcon (l'objet le plus rare : Icon trouvé, Silhouette sinon) ;
+--     ZoneBar (Fill, ZoneCount « 5/12 », ZonePercent « 42% ») ; ZonePrizeLabel « ZONE n PRIZE », ZonePrizeName,
+--     PrizeIcon.Icon ; ClaimButton : LOCKED (Label posé tel quel, Dim, PrizeLock), CLAIM (Label sur toute la largeur),
+--     CLAIMED (Label sur toute la largeur, Dim) : ClaimIndexReward(zone) ; prix cachés en MUTATIONS (comme le ZonePanel
+--     de la v17) ;
+--   - ZoneSection.Cards (UIGridLayout) : une carte par objet de la zone, clonée de Cards.Template (celle du modèle),
+--     UIGradient aux couleurs de la rareté, Rarity (nom de la rareté, sa couleur), trouvé : Icon, ItemName ; pas trouvé :
+--     Silhouette, « ??? » ; carte choisie : Selected ; un appui montre l'objet dans ItemPanel ; ScrollTrack.ScrollThumb
+--     suit List ;
+--   - ItemPanel : BigIcon (comme la v17), ItemName, Rarity, EarnsValue « $X/s », NotFoundLabel (EarnsLabel et EarnsValue
+--     cachés quand il est montré), DetailMutations, ClaimedLabel (V0 : objet trouvé) ; ItemClaimButton reste caché ;
 --   - UnlockedBar (Counter « UNLOCKED 9 / 72 », Track.Fill) ou, à la même place, ClaimAllButton « CLAIM ALL (N) » quand
 --     N zones sont à réclamer : ClaimIndexReward() ;
---   - ombres F2R_Shadow_<Nom> d'un texte écrit : le même texte.
+--   - ombres F2R_Shadow_<Nom> d'un texte : même texte, même place, même visibilité.
 ------------------------------------------------------------------------------
 
 type F2RCard = { item: Item, frame: GuiObject }
 
+-- Texte du ClaimButton d'une section et son ombre, avec la place posée par Clément (état LOCKED).
+type F2RPlaced = { element: GuiObject, position: UDim2, size: UDim2 }
+
+type F2RSection = {
+	def: TabDef,
+	zone: number,
+	frame: GuiObject,
+	items: { Item },
+	zoneName: Instance?,
+	zoneIcon: GuiObject?,
+	zoneSilhouette: GuiObject?,
+	zoneFill: GuiObject?,
+	zoneFillSize: UDim2,
+	zoneCount: Instance?,
+	zonePercent: Instance?,
+	prizeLabel: Instance?,
+	prizeName: Instance?,
+	prizeIcon: GuiObject?,
+	claimButton: GuiObject?,
+	claimLabel: Instance?,
+	claimTexts: { F2RPlaced },
+	claimDim: GuiObject?,
+	claimLock: GuiObject?,
+}
+
+-- Onglet de catégorie : le bouton et son Label (et son ombre), à leur place en relief.
+type F2RTab = { button: GuiObject, labels: { F2RPlaced } }
+
 type F2R = {
 	gui: ScreenGui,
-	template: GuiObject?,
-	cardParent: Instance?, -- Cards
-	cards: { F2RCard },
-	zoneTab: GuiObject?,
-	categories: { [string]: GuiObject }, -- [NORMAL] = WorldTab, [MUTATIONS] = MutationsTab (facultatif)
+	list: ScrollingFrame?,
+	sectionModel: GuiObject?, -- List.ZoneSection
+	template: GuiObject?, -- Cards.Template du modèle
+	sections: { F2RSection },
+	cards: { F2RCard }, -- cartes de toutes les sections
+	categories: { [string]: F2RTab }, -- [NORMAL] = WorldTab, [MUTATIONS] = MutationsTab (facultatif)
 	worldAlert: GuiObject?,
 	bigIcon: GuiObject?,
 	bigGradient: UIGradient?,
 	bigGradientBase: ColorSequence?,
 	bigImage: GuiObject?,
 	itemName: Instance?,
-	earnsValue: Instance?,
+	itemRarity: Instance?,
+	earnsLabel: GuiObject?,
+	earnsValue: GuiObject?,
 	notFound: GuiObject?,
 	detailMutations: Instance?,
-	zonePanel: GuiObject?,
-	zonePanelShown: boolean, -- visibilité de ZonePanel posée par Clément
-	prizeIcon: GuiObject?,
-	prizeLabel: Instance?,
-	prizeName: Instance?,
-	claimButton: GuiObject?,
-	claimLabel: Instance?,
-	lockedText: string, -- texte de Clément sur ClaimButton (« LOCKED »)
-	claimDim: GuiObject?,
-	claimLock: GuiObject?,
+	claimedLabel: GuiObject?,
+	lockedText: string, -- texte de Clément sur ClaimButton.Label (« LOCKED »)
 	unlockedBar: GuiObject?,
 	counter: Instance?,
 	fill: GuiObject?,
@@ -2104,15 +2133,46 @@ type F2R = {
 
 local F2R_SCREEN = "UI_Index_F2R"
 local SHADOW_PREFIX = "F2R_Shadow_" -- ombre d'un texte, faite par le convertisseur de Clément
+local F2R_SECTION_FORMAT = "Zone_%d" -- copie de ZoneSection (jamais « ZoneSection » ni « Preview_… »)
 local F2R_COUNTER_TEXT = "UNLOCKED %d / %d" -- maquette : « UNLOCKED 9 / 72 »
 local F2R_PRIZE_TEXT = "ZONE %d PRIZE" -- maquette : « ZONE 2 PRIZE »
-local F2R_CLAIM_TEXT = "CLAIM" -- V0 : zone complète à réclamer (texte du CLAIM vert de la maquette)
+local F2R_CLAIM_TEXT = "CLAIM" -- zone complète à réclamer (état CLAIM de la maquette, Figma 1331:10280)
 local F2R_CLAIM_ALL_TEXT = "CLAIM ALL (%d)" -- maquette : « CLAIM ALL (3) », N = zones à réclamer
 local F2R_LOCKED_TEXT = "LOCKED" -- si ClaimButton.Label est vide
 local F2R_MUTATIONS_TAB = "MutationsTab"
+local F2R_TAB_DROP = 0.1127 -- note de Clément : Label d'un onglet enfoncé, plus bas de 0,1127 (Position Y Scale)
+local F2R_MAX_CARDS = 15 -- Cards : 3 rangées de 5 ; au-delà, la section devra grandir (Clément)
+-- Couleurs de la maquette v18c (note de Clément, section 2), en hexadécimal.
+-- En-tête d'une zone : Rectangle 1 (fond), puis le dégradé de Rectangle 2 (haut -> bas). Zone 6 = zone 1.
+local F2R_ZONE_COLORS: { [number]: { string } } = {
+	[1] = { "#467b25", "#3bd110", "#7ed107" },
+	[2] = { "#c11748", "#cb2d4b", "#cd6a7d" },
+	[3] = { "#d09f16", "#d1b217", "#d1c68b" },
+	[4] = { "#683087", "#933ebc", "#a467c2" },
+	[5] = { "#366180", "#5091be", "#8bb4d1" },
+	[6] = { "#467b25", "#3bd110", "#7ed107" },
+}
+-- Fond d'une carte (UIGradient du Template) et couleur du texte Rarity, par rareté.
+local F2R_CARD_COLORS: { [string]: { string } } = {
+	Common = { "#c8cdd5", "#898f98" },
+	Uncommon = { "#6de9b1", "#25af70" },
+	Rare = { "#6db9ff", "#2579c7" },
+	Epic = { "#c288f9", "#8342c1" },
+	Legendary = { "#ffd45f", "#c79714" },
+	Mythic = { "#ff768d", "#c72e48" },
+	Secret = { "#ff4f4f", "#ffc831", "#4fe46b", "#44a5ff", "#b166f8" },
+}
+local F2R_RARITY_TEXT: { [string]: string } = {
+	Common = "#d8dbe1",
+	Uncommon = "#97f0c7",
+	Rare = "#97cdff",
+	Epic = "#d4aafb",
+	Legendary = "#ffe18d",
+	Mythic = "#ff9dae",
+	Secret = "#ffffff",
+}
 local f2r: F2R? = nil
 local f2rOpen = false
-local f2rZone = 1
 local f2rCategory = NORMAL
 local f2rSelected: Item? = nil
 
@@ -2120,13 +2180,13 @@ local function f2rOn(): boolean
 	return Features.IndexF2R == true or (Features.IndexF2RDev == true and isDevGame)
 end
 
--- L'Index validé : UI_Index_F2R, ou le même écran renommé UI_Index (reconnu à ItemPanel et Cards.Template ; l'ancien
--- UI_Index à onglets n'a ni l'un ni l'autre et reste éteint). Interrupteur coupé : jamais.
+-- L'Index validé v18c : UI_Index_F2R, ou le même écran renommé UI_Index (reconnu à ItemPanel, List.ZoneSection et
+-- Cards.Template ; l'ancien UI_Index à onglets et l'Index v17 n'ont pas tout et restent comme avant). Coupé : jamais.
 local function isF2R(inst: Instance): boolean
 	if not inst:IsA("ScreenGui") or (inst.Name ~= F2R_SCREEN and inst.Name ~= LEGACY_SCREEN) or not f2rOn() then
 		return false
 	end
-	return Find.path(inst, "ItemPanel") ~= nil and Find.path(inst, "Cards.Template") ~= nil
+	return Find.path(inst, "ItemPanel") ~= nil and Find.path(inst, "List.ZoneSection") ~= nil and Find.path(inst, "Cards.Template") ~= nil
 end
 
 local function findF2R(playerGui: Instance): ScreenGui?
@@ -2138,23 +2198,76 @@ local function findF2R(playerGui: Instance): ScreenGui?
 	return nil
 end
 
--- Texte d'un élément et de son ombre F2R_Shadow_<Nom> (même parent), s'il y en a une.
+-- Ombre F2R_Shadow_<Nom> d'un élément (même parent), s'il y en a une.
+local function shadowOf(element: Instance?): GuiObject?
+	local parent = if element then element.Parent else nil
+	if element == nil or parent == nil then
+		return nil
+	end
+	local shadow = parent:FindFirstChild(SHADOW_PREFIX .. element.Name)
+	return if shadow and shadow:IsA("GuiObject") then shadow :: GuiObject else nil
+end
+
+-- Texte d'un élément et de son ombre.
 local function setShadowed(element: Instance?, text: string)
 	setText(element, text)
-	local parent = if element then element.Parent else nil
-	if element and parent then
-		local shadow = parent:FindFirstChild(SHADOW_PREFIX .. element.Name)
+	local shadow = shadowOf(element)
+	if shadow then
+		setText(shadow, text)
+	end
+end
+
+-- Visibilité d'un élément et de son ombre.
+local function showShadowed(element: GuiObject?, visible: boolean)
+	setVisible(element, visible)
+	setVisible(shadowOf(element), visible)
+end
+
+-- Un élément et son ombre, à la place posée par Clément.
+local function placedWithShadow(element: GuiObject?): { F2RPlaced }
+	local out: { F2RPlaced } = {}
+	if element then
+		table.insert(out, { element = element, position = element.Position, size = element.Size })
+		local shadow = shadowOf(element)
 		if shadow then
-			setText(shadow, text)
+			table.insert(out, { element = shadow, position = shadow.Position, size = shadow.Size })
+		end
+	end
+	return out
+end
+
+local function hexSequence(colors: { string }): ColorSequence
+	local keypoints: { ColorSequenceKeypoint } = {}
+	for index, hex in colors do
+		table.insert(keypoints, ColorSequenceKeypoint.new((index - 1) / math.max(#colors - 1, 1), Color3.fromHex(hex)))
+	end
+	if #keypoints == 1 then
+		table.insert(keypoints, ColorSequenceKeypoint.new(1, keypoints[1].Value))
+	end
+	return ColorSequence.new(keypoints)
+end
+
+-- Image seule (la teinte reste celle de Clément).
+local function setImageOnly(element: GuiObject?, texture: string)
+	if element and isImage(element) then
+		local image = element :: any
+		if image.Image ~= texture then
+			image.Image = texture
 		end
 	end
 end
 
--- Onglet enfoncé (Pressed montré, Relief caché) ou en relief.
-local function pressTab(button: GuiObject?, on: boolean)
-	if button then
-		setVisible(guiObject(button, "Pressed"), on)
-		setVisible(guiObject(button, "Relief"), not on)
+-- Onglet enfoncé (Pressed montré, Relief caché, Label plus bas) ou en relief.
+local function pressTab(tab: F2RTab, on: boolean)
+	setVisible(guiObject(tab.button, "Pressed"), on)
+	setVisible(guiObject(tab.button, "Relief"), not on)
+	local drop = if on then F2R_TAB_DROP else 0
+	for _, placed in tab.labels do
+		local base = placed.position
+		local wanted = UDim2.new(base.X.Scale, base.X.Offset, base.Y.Scale + drop, base.Y.Offset)
+		if placed.element.Position ~= wanted then
+			placed.element.Position = wanted
+		end
 	end
 end
 
@@ -2166,14 +2279,11 @@ local function f2rFound(item: Item): boolean
 	return discovered[item.Id] == true
 end
 
-local function f2rItems(): { Item }
-	return itemsOf(TABS[f2rZone])
-end
-
-local function clearF2RCards(current: F2R)
-	for _, card in current.cards do
-		card.frame:Destroy()
+local function clearF2RSections(current: F2R)
+	for _, section in current.sections do
+		section.frame:Destroy()
 	end
+	table.clear(current.sections)
 	table.clear(current.cards)
 end
 
@@ -2184,10 +2294,7 @@ local function paintF2RCard(card: F2RCard)
 	local icon = Find.path(card.frame, "Icon")
 	local silhouette = guiObject(card.frame, "Silhouette")
 	if silhouette and isImage(silhouette) then
-		local image = silhouette :: any
-		if image.Image ~= texture then
-			image.Image = texture
-		end
+		setImageOnly(silhouette, texture)
 		setVisible(silhouette, not found)
 		if found then
 			setImage(icon, texture, FOUND_COLOR)
@@ -2197,6 +2304,7 @@ local function paintF2RCard(card: F2RCard)
 		setImage(icon, texture, if found then FOUND_COLOR else silhouetteOf(item))
 	end
 	setText(Find.path(card.frame, "ItemName"), if found then item.DisplayName else UNKNOWN_NAME)
+	setVisible(guiObject(card.frame, SELECTED), item == f2rSelected)
 end
 
 -- Fiche ItemPanel : l'objet `item`.
@@ -2213,8 +2321,17 @@ local function showF2RItem(current: F2R, item: Item)
 	end
 	setImage(current.bigImage, textureOf(item.Id) or "", if found then FOUND_COLOR else BLACK)
 	setShadowed(current.itemName, if found then item.DisplayName else UNKNOWN_NAME)
+	local rarity = Rarities.ById[item.Rarity]
+	setShadowed(current.itemRarity, if rarity then rarity.DisplayNameUpper else string.upper(item.Rarity))
 	setShadowed(current.earnsValue, if found then incomeText(item) else UNKNOWN_INCOME)
-	setVisible(current.notFound, not found)
+	-- NOT FOUND YET sur la ligne EARNS : l'un ou l'autre.
+	local notFound = current.notFound
+	if notFound then
+		showShadowed(notFound, not found)
+		showShadowed(current.earnsLabel, found)
+		showShadowed(current.earnsValue, found)
+	end
+	showShadowed(current.claimedLabel, found) -- V0 (sens à confirmer par Clément) : CLAIMED = objet trouvé
 	if current.detailMutations and mutationsOn() and IndexMutations.Counts(item) then
 		local names = mutationNames(item)
 		setText(current.detailMutations, if #names > 0 then table.concat(names, MUTATION_SEPARATOR) else NO_MUTATION_TEXT)
@@ -2226,6 +2343,9 @@ local function selectF2R(current: F2R, item: Item)
 		return
 	end
 	f2rSelected = item
+	for _, card in current.cards do
+		setVisible(guiObject(card.frame, SELECTED), card.item == item)
+	end
 	showF2RItem(current, item)
 	local image = current.bigImage
 	if image then
@@ -2233,48 +2353,133 @@ local function selectF2R(current: F2R, item: Item)
 	end
 end
 
-local function buildF2RCards(current: F2R)
-	clearF2RCards(current)
-	local template = current.template
-	local parent = current.cardParent
-	if template == nil or parent == nil then
+-- Une carte de `item` dans `cards` (Cards de sa section), clonée du Template du modèle.
+local function addF2RCard(current: F2R, template: GuiObject, cards: Instance, rank: number, item: Item): string?
+	local clone: Instance? = template:Clone()
+	if clone == nil then
+		return nil -- Archivable = false : rien à cloner
+	end
+	local frame = clone :: GuiObject
+	frame.Name = string.format(CARD_FORMAT, rank, item.Id)
+	frame.LayoutOrder = rank
+	frame:SetAttribute("Rarity", item.Rarity) -- lu par le module d'animations d'UI (L-182 point 2), comme la v4
+	local colors = F2R_CARD_COLORS[item.Rarity]
+	local gradient = frame:FindFirstChildOfClass("UIGradient")
+	if gradient then
+		gradient.Color = if colors then hexSequence(colors) else ColorSequence.new(rarityColor(item))
+	end
+	local rarity = Rarities.ById[item.Rarity]
+	local rarityLabel = Find.path(frame, "Rarity")
+	setText(rarityLabel, if rarity then rarity.DisplayNameUpper else string.upper(item.Rarity))
+	if rarityLabel and rarityLabel:IsA("TextLabel") then
+		local hex = F2R_RARITY_TEXT[item.Rarity];
+		(rarityLabel :: TextLabel).TextColor3 = if hex then Color3.fromHex(hex) else rarityColor(item):Lerp(WHITE, VIEW.RarityLighten)
+	end
+	local card: F2RCard = { item = item, frame = frame }
+	paintF2RCard(card)
+	frame.Visible = true
+	frame.Parent = cards
+	table.insert(current.cards, card)
+	local _ = onClick(frame, function()
+		selectF2R(current, item)
+	end) -- détruite avec la carte
+	return textureOf(item.Id)
+end
+
+-- Une section par zone (ordre de Config), copiée de List.ZoneSection, ses cartes dedans.
+local function buildF2RSections(current: F2R)
+	clearF2RSections(current)
+	local model, template, list = current.sectionModel, current.template, current.list
+	if model == nil or template == nil or list == nil then
 		return
 	end
 	local wanted: { string } = {}
-	for rank, item in f2rItems() do
-		local clone: Instance? = template:Clone()
+	for _, def in TABS do
+		local zone = def.zone
+		if zone == nil then
+			continue -- Secrets : pas de section dans la v18c
+		end
+		local clone: Instance? = model:Clone()
 		if clone == nil then
 			return -- Archivable = false : rien à cloner
 		end
 		local frame = clone :: GuiObject
-		frame.Name = string.format(CARD_FORMAT, rank, item.Id)
-		frame.LayoutOrder = rank
-		frame:SetAttribute("Rarity", item.Rarity) -- lu par le module d'animations d'UI (L-182 point 2), comme la v4
-		local color = rarityColor(item)
-		frame.BackgroundColor3 = color
-		local gradient = frame:FindFirstChildOfClass("UIGradient")
-		local rainbow = RAINBOW
-		if gradient and rainbow and isRainbow(item) then
-			gradient.Color = rainbow
+		frame.Name = string.format(F2R_SECTION_FORMAT, zone)
+		frame.LayoutOrder = zone
+		local header = Find.path(frame, "ZoneHeader")
+		local cards = Find.path(frame, "Cards")
+		local copy = if cards then cards:FindFirstChild(template.Name) else nil
+		if copy then
+			copy:Destroy() -- les cartes viennent du Template du modèle
 		end
-		local rarity = Rarities.ById[item.Rarity]
-		local rarityLabel = Find.path(frame, "Rarity")
-		setText(rarityLabel, if rarity then rarity.DisplayNameUpper else string.upper(item.Rarity))
-		if rarityLabel and rarityLabel:IsA("TextLabel") then
-			(rarityLabel :: TextLabel).TextColor3 = color:Lerp(WHITE, VIEW.RarityLighten)
+		local claimButton = if header then guiObject(header, "ClaimButton") else nil
+		local claimLabel = if claimButton then guiObject(claimButton, "Label") else nil
+		local zoneFill = if header then guiObject(header, "ZoneBar.Fill") else nil
+		local items = itemsOf(def)
+		local section: F2RSection = {
+			def = def,
+			zone = zone,
+			frame = frame,
+			items = items,
+			zoneName = if header then Find.path(header, "ZoneName") else nil,
+			zoneIcon = if header then guiObject(header, "ZoneIcon.Icon") else nil,
+			zoneSilhouette = if header then guiObject(header, "ZoneIcon.Silhouette") else nil,
+			zoneFill = zoneFill,
+			zoneFillSize = if zoneFill then zoneFill.Size else UDim2.new(1, 0, 1, 0),
+			zoneCount = if header then Find.path(header, "ZoneBar.ZoneCount") else nil,
+			zonePercent = if header then Find.path(header, "ZoneBar.ZonePercent") else nil,
+			prizeLabel = if header then Find.path(header, "ZonePrizeLabel") else nil,
+			prizeName = if header then Find.path(header, "ZonePrizeName") else nil,
+			prizeIcon = if header then guiObject(header, "PrizeIcon.Icon") else nil,
+			claimButton = claimButton,
+			claimLabel = claimLabel,
+			claimTexts = placedWithShadow(claimLabel),
+			claimDim = if claimButton then guiObject(claimButton, "Dim") else nil,
+			claimLock = if claimButton then guiObject(claimButton, "PrizeLock") else nil,
+		}
+		-- Couleurs d'en-tête de la zone (maquette) : fond, puis dégradé.
+		local colors = F2R_ZONE_COLORS[zone]
+		local back = if header then header:FindFirstChild("Rectangle 1") else nil
+		local front = if header then header:FindFirstChild("Rectangle 2") else nil
+		local gradient = if front then front:FindFirstChildOfClass("UIGradient") else nil
+		if colors and back and back:IsA("GuiObject") then
+			(back :: GuiObject).BackgroundColor3 = Color3.fromHex(colors[1])
 		end
-		local card: F2RCard = { item = item, frame = frame }
-		paintF2RCard(card)
+		if colors and gradient then
+			gradient.Color = hexSequence({ colors[2], colors[3] })
+		end
+		-- Prix de la zone : catégorie des zones seulement (comme le ZonePanel de la v17).
+		if f2rCategory ~= NORMAL then
+			setVisible(claimButton, false)
+			setVisible(guiObject(frame, "ZonePrizeLabel"), false)
+			setVisible(guiObject(frame, "ZonePrizeName"), false)
+			setVisible(guiObject(frame, "PrizeIcon"), false)
+		end
+		if #items > F2R_MAX_CARDS then
+			reportOnce(`f2rcards:{zone}`, `[Index] zone {zone} : {#items} objets pour {F2R_MAX_CARDS} places de Cards (la section de Clément devra grandir)`)
+		end
+		if cards then
+			for rank, item in items do
+				local texture = addF2RCard(current, template, cards, rank, item)
+				if texture then
+					table.insert(wanted, texture)
+				end
+			end
+		end
+		local _ = onClick(claimButton, function()
+			local button = claimButton
+			if f2r ~= current or not f2rOpen or button == nil then
+				return
+			end
+			if isClaimable(zone) then
+				sendClaim(button, zone)
+			else
+				deny(current.shaking, button) -- zone pas complète ou déjà réclamée
+			end
+		end) -- détruite avec la section
 		frame.Visible = true
-		frame.Parent = parent
-		table.insert(current.cards, card)
-		local _ = onClick(frame, function()
-			selectF2R(current, item)
-		end) -- détruite avec la carte
-		local texture = textureOf(item.Id)
-		if texture then
-			table.insert(wanted, texture)
-		end
+		frame.Parent = list
+		table.insert(current.sections, section)
 	end
 	if #wanted > 0 then
 		task.spawn(Icons.preload, wanted)
@@ -2284,11 +2489,10 @@ end
 -- ScrollThumb suit la liste : hauteur = part visible, place = avancée du défilement (dans ScrollTrack).
 local function updateF2RThumb(current: F2R)
 	local thumb = current.thumb
-	local list = current.cardParent
-	if thumb == nil or list == nil or not list:IsA("ScrollingFrame") then
+	local frame = current.list
+	if thumb == nil or frame == nil then
 		return
 	end
-	local frame = list :: ScrollingFrame
 	local window = frame.AbsoluteWindowSize.Y
 	local range = frame.AbsoluteCanvasSize.Y - window
 	local share, progress = 1, 0
@@ -2311,25 +2515,65 @@ local function refreshF2RAlerts(current: F2R)
 	AlertBadge.Set(current.worldAlert, anyClaimable())
 end
 
--- Onglet de zone, compteur, récompense de la zone et CLAIM ALL.
-local function refreshF2R(current: F2R)
-	local def = TABS[f2rZone]
-	local zone = def.zone
-	local items = itemsOf(def)
+-- En-tête d'une section : nom, icône, barre, prix et ClaimButton.
+local function refreshF2RSection(current: F2R, section: F2RSection)
+	local items = section.items
 	local found = 0
 	for _, item in items do
 		if f2rFound(item) then
 			found += 1
 		end
 	end
-	local tab = current.zoneTab
-	if tab then
-		setShadowed(Find.path(tab, "ZoneName"), string.upper(fallbackName(def)))
-		setShadowed(Find.path(tab, "ZonePercent"), `{if #items > 0 then math.floor(found * 100 / #items) else 0}%`)
-		local rarest = rarestOf(items)
-		if rarest then
-			setImage(Find.path(tab, "ZoneIcon"), textureOf(rarest.Id) or "", if f2rFound(rarest) then FOUND_COLOR else silhouetteOf(rarest))
+	local share = if #items > 0 then found / #items else 0
+	setShadowed(section.zoneName, string.upper(fallbackName(section.def)))
+	setShadowed(section.zoneCount, string.format(V3_ZONE_COUNT_TEXT, found, #items))
+	setShadowed(section.zonePercent, `{math.floor(share * 100 + 0.5)}%`)
+	local fill = section.zoneFill
+	if fill then
+		local size = section.zoneFillSize
+		local wanted = UDim2.new(share, size.X.Offset, size.Y.Scale, size.Y.Offset)
+		if fill.Size ~= wanted then
+			fill.Size = wanted
 		end
+	end
+	local rarest = rarestOf(items)
+	if rarest then
+		local texture = textureOf(rarest.Id) or ""
+		local shown = f2rFound(rarest)
+		setImageOnly(section.zoneIcon, texture)
+		setImageOnly(section.zoneSilhouette, texture)
+		setVisible(section.zoneIcon, shown or section.zoneSilhouette == nil)
+		setVisible(section.zoneSilhouette, not shown)
+	end
+	local zone = section.zone
+	paintRewardIcon(section.prizeIcon, zone)
+	setShadowed(section.prizeLabel, string.format(F2R_PRIZE_TEXT, zone))
+	setShadowed(section.prizeName, string.upper(Index.ZoneRewardName(zone)))
+	-- ClaimButton (Figma 1331:10280) : LOCKED (Label posé, Dim, PrizeLock), CLAIM (Label sur toute la largeur), CLAIMED
+	-- (Label sur toute la largeur, Dim).
+	local ready = isClaimable(zone)
+	local done = claimed[zone] == true
+	setShadowed(section.claimLabel, if done then V3_CLAIMED_TEXT elseif ready then F2R_CLAIM_TEXT else current.lockedText)
+	local wide = ready or done
+	for _, placed in section.claimTexts do
+		local position, size = placed.position, placed.size
+		local wantedPosition = if wide then UDim2.new(0, 0, position.Y.Scale, position.Y.Offset) else position
+		local wantedSize = if wide then UDim2.new(1, 0, size.Y.Scale, size.Y.Offset) else size
+		if placed.element.Position ~= wantedPosition then
+			placed.element.Position = wantedPosition
+		end
+		if placed.element.Size ~= wantedSize then
+			placed.element.Size = wantedSize
+		end
+	end
+	setVisible(section.claimDim, not ready)
+	setVisible(section.claimLock, not ready and not done)
+end
+
+-- En-têtes des sections, compteur et CLAIM ALL.
+local function refreshF2R(current: F2R)
+	for _, section in current.sections do
+		refreshF2RSection(current, section)
 	end
 	local all = 0
 	for _, item in Index.Listed do -- a497 : sans les objets hors tirage (Index.Total)
@@ -2345,18 +2589,6 @@ local function refreshF2R(current: F2R)
 		if fill.Size ~= wanted then
 			fill.Size = wanted
 		end
-	end
-	-- Récompense de la zone (catégorie des zones seulement, comme Rewards de la v3).
-	setVisible(current.zonePanel, current.zonePanelShown and zone ~= nil and f2rCategory == NORMAL)
-	if zone then
-		paintRewardIcon(current.prizeIcon, zone)
-		setShadowed(current.prizeLabel, string.format(F2R_PRIZE_TEXT, zone))
-		setShadowed(current.prizeName, string.upper(Index.ZoneRewardName(zone)))
-		local ready = isClaimable(zone)
-		local done = claimed[zone] == true
-		setShadowed(current.claimLabel, if done then V3_CLAIMED_TEXT elseif ready then F2R_CLAIM_TEXT else current.lockedText)
-		setVisible(current.claimDim, not ready)
-		setVisible(current.claimLock, not ready and not done)
 	end
 	-- CLAIM ALL (N) à la place de la barre UNLOCKED tant qu'une zone est à réclamer.
 	local claimable = #Index.ClaimableZones(discovered, claimed)
@@ -2375,34 +2607,42 @@ local function closeF2R()
 	if current then
 		Motion.Close(current.gui, function()
 			if not f2rOpen then
-				clearF2RCards(current)
+				clearF2RSections(current)
 			end
 		end)
 	end
 end
 
--- Zone, catégorie ou découvertes changées : cartes refaites, l'objet montré gardé s'il est dans la liste.
+-- Catégorie ou découvertes changées : sections refaites, l'objet montré gardé s'il est encore dans la liste.
 local function showF2R(current: F2R)
 	if f2r ~= current or not f2rOpen then
 		return
 	end
-	for key, button in current.categories do
-		pressTab(button, key == f2rCategory)
+	for key, tab in current.categories do
+		pressTab(tab, key == f2rCategory)
 	end
-	buildF2RCards(current)
+	local first: Item? = nil
+	local kept = false
+	for _, def in TABS do
+		if def.zone ~= nil then
+			for _, item in itemsOf(def) do
+				first = first or item
+				kept = kept or item == f2rSelected
+			end
+		end
+	end
+	if not kept then
+		f2rSelected = first
+	end
+	buildF2RSections(current)
 	refreshF2R(current)
-	local items = f2rItems()
 	local item = f2rSelected
-	if item == nil or not table.find(items, item) then
-		item = items[1]
-	end
 	if item then
-		f2rSelected = item
 		showF2RItem(current, item)
 	end
-	local list = current.cardParent
-	if list and list:IsA("ScrollingFrame") then
-		(list :: ScrollingFrame).CanvasPosition = Vector2.new(0, 0)
+	local list = current.list
+	if list then
+		list.CanvasPosition = Vector2.new(0, 0)
 	end
 	updateF2RThumb(current)
 end
@@ -2413,7 +2653,7 @@ local function bindF2R(gui: ScreenGui)
 		for _, connection in old.connections do
 			connection:Disconnect()
 		end
-		clearF2RCards(old)
+		clearF2RSections(old)
 	end
 	f2rOpen = false
 	gui.Enabled = false -- fermé jusqu'au bouton du HUD
@@ -2428,42 +2668,39 @@ local function bindF2R(gui: ScreenGui)
 			end
 		end
 	end
-	local template = guiObject(gui, "Cards.Template")
-	local cardParent = if template then template.Parent else nil
-	if template then
-		template.Visible = false
-	end
-	if cardParent then
-		for _, sibling in cardParent:GetChildren() do
-			if string.sub(sibling.Name, 1, #PREVIEW_PREFIX) == PREVIEW_PREFIX then
-				sibling:Destroy() -- cartes d'exemple de la maquette
+	local listFound = Find.path(gui, "List")
+	local list = if listFound and listFound:IsA("ScrollingFrame") then listFound :: ScrollingFrame else nil
+	local sectionModel = guiObject(gui, "List.ZoneSection")
+	if list then
+		for _, child in list:GetChildren() do
+			if string.sub(child.Name, 1, #PREVIEW_PREFIX) == PREVIEW_PREFIX then
+				child:Destroy() -- zones d'exemple de la maquette
 			end
 		end
 	end
-	local zoneTab: GuiObject? = nil
-	for _, descendant in gui:GetDescendants() do
-		if string.match(descendant.Name, "^Zone%d+Tab$") and descendant:IsA("GuiObject") then
-			zoneTab = descendant :: GuiObject
-			break
-		end
+	if sectionModel then
+		sectionModel.Visible = false -- le modèle, cloné par le code
 	end
+	local template = if sectionModel then guiObject(sectionModel, "Cards.Template") else nil
+	if template then
+		template.Visible = false
+	end
+	local modelClaimLabel = if sectionModel then Find.path(sectionModel, "ZoneHeader.ClaimButton.Label") else nil
 	local itemPanel = Find.path(gui, "ItemPanel")
 	local bigIcon = if itemPanel then guiObject(itemPanel, "BigIcon") else nil
 	local bigGradient = if bigIcon then bigIcon:FindFirstChildOfClass("UIGradient") else nil
 	local bigImage = if bigIcon then guiObject(bigIcon, "Icon") else nil
-	local zonePanel = guiObject(gui, "ZonePanel")
-	local claimButton = if zonePanel then guiObject(zonePanel, "ClaimButton") else nil
-	local claimLabel = if claimButton then Find.path(claimButton, "Label") else nil
 	local unlockedBar = guiObject(gui, "UnlockedBar")
 	local fill = if unlockedBar then guiObject(unlockedBar, "Fill") else nil
 	local claimAllButton = guiObject(gui, "ClaimAllButton")
 	local thumb = guiObject(gui, "ScrollTrack.ScrollThumb")
 	local current: F2R = {
 		gui = gui,
+		list = list,
+		sectionModel = sectionModel,
 		template = template,
-		cardParent = cardParent,
+		sections = {},
 		cards = {},
-		zoneTab = zoneTab,
 		categories = {},
 		worldAlert = guiObject(gui, "Tabs.WorldTab.Alert"),
 		bigIcon = bigIcon,
@@ -2471,19 +2708,13 @@ local function bindF2R(gui: ScreenGui)
 		bigGradientBase = if bigGradient then bigGradient.Color else nil,
 		bigImage = if bigImage and isImage(bigImage) then bigImage else nil,
 		itemName = if itemPanel then Find.path(itemPanel, "ItemName") else nil,
-		earnsValue = if itemPanel then Find.path(itemPanel, "EarnsValue") else nil,
+		itemRarity = if itemPanel then Find.path(itemPanel, "Rarity") else nil,
+		earnsLabel = if itemPanel then guiObject(itemPanel, "EarnsLabel") else nil,
+		earnsValue = if itemPanel then guiObject(itemPanel, "EarnsValue") else nil,
 		notFound = if itemPanel then guiObject(itemPanel, "NotFoundLabel") else nil,
 		detailMutations = if itemPanel then Find.path(itemPanel, "DetailMutations") else nil,
-		zonePanel = zonePanel,
-		zonePanelShown = if zonePanel then zonePanel.Visible else false,
-		prizeIcon = if zonePanel then guiObject(zonePanel, "PrizeIcon.Icon") else nil,
-		prizeLabel = if zonePanel then Find.path(zonePanel, "ZonePrizeLabel") else nil,
-		prizeName = if zonePanel then Find.path(zonePanel, "ZonePrizeName") else nil,
-		claimButton = claimButton,
-		claimLabel = claimLabel,
-		lockedText = textOf(claimLabel) or F2R_LOCKED_TEXT,
-		claimDim = if claimButton then guiObject(claimButton, "Dim") else nil,
-		claimLock = if claimButton then guiObject(claimButton, "PrizeLock") else nil,
+		claimedLabel = if itemPanel then guiObject(itemPanel, "ClaimedLabel") else nil,
+		lockedText = textOf(modelClaimLabel) or F2R_LOCKED_TEXT,
 		unlockedBar = unlockedBar,
 		counter = if unlockedBar then Find.path(unlockedBar, "Counter") else nil,
 		fill = fill,
@@ -2503,24 +2734,22 @@ local function bindF2R(gui: ScreenGui)
 		end
 	end
 	keep(onClick(Find.path(gui, "CloseButton"), closeF2R))
-	if template == nil then
-		reportOnce("f2rtemplate", `[Index] {gui.Name}.Cards.Template introuvable : l'index restera vide`)
+	if list == nil or template == nil then
+		reportOnce("f2rlist", `[Index] {gui.Name} : List (ScrollingFrame), List.ZoneSection ou Cards.Template introuvable : l'index restera vide`)
 	end
-	if zoneTab == nil then
-		reportOnce("f2rzonetab", `[Index] {gui.Name} : aucun onglet Zone<N>Tab, seule la zone 1 se voit`)
-	end
-	keep(onClick(zoneTab, function()
-		if f2r == current and f2rOpen then
-			f2rZone = f2rZone % Index.ZoneCount + 1 -- V0 : un seul onglet de zone, chaque appui passe à la suivante
-			f2rSelected = nil
-			showF2R(current)
-		end
-	end))
 	local tabs = Find.path(gui, "Tabs")
 	for key, name in { [NORMAL] = "WorldTab", [MUTATIONS] = F2R_MUTATIONS_TAB } do
 		local button = if tabs then guiObject(tabs, name) else nil
 		if button then
-			current.categories[key] = button
+			-- Label à sa place en relief : posé enfoncé (WorldTab), il remonte de F2R_TAB_DROP.
+			local pressed = guiObject(button, "Pressed")
+			local lift = if pressed and pressed.Visible then F2R_TAB_DROP else 0
+			local labels = placedWithShadow(guiObject(button, "Label"))
+			for _, placed in labels do
+				local base = placed.position
+				placed.position = UDim2.new(base.X.Scale, base.X.Offset, base.Y.Scale - lift, base.Y.Offset)
+			end
+			current.categories[key] = { button = button, labels = labels }
 			keep(onClick(button, function()
 				if f2r == current and f2rOpen and f2rCategory ~= key then
 					f2rCategory = key
@@ -2530,17 +2759,6 @@ local function bindF2R(gui: ScreenGui)
 		end
 	end
 	setVisible(if tabs then guiObject(tabs, "LimitedTab") else nil, false) -- catégorie LIMITED pas encore créée (L-201)
-	keep(onClick(claimButton, function()
-		local button = claimButton
-		if f2r ~= current or not f2rOpen or button == nil then
-			return
-		end
-		if isClaimable(f2rZone) then
-			sendClaim(button, f2rZone)
-		else
-			deny(current.shaking, button) -- zone pas complète ou déjà réclamée
-		end
-	end))
 	keep(onClick(claimAllButton, function()
 		local button = claimAllButton
 		if f2r ~= current or not f2rOpen or button == nil then
@@ -2552,9 +2770,9 @@ local function bindF2R(gui: ScreenGui)
 			deny(current.shaking, button)
 		end
 	end))
-	if cardParent and cardParent:IsA("ScrollingFrame") and thumb then
+	if list and thumb then
 		for _, property in { "CanvasPosition", "AbsoluteCanvasSize", "AbsoluteWindowSize" } do
-			keep((cardParent :: ScrollingFrame):GetPropertyChangedSignal(property):Connect(function()
+			keep(list:GetPropertyChangedSignal(property):Connect(function()
 				if f2r == current then
 					updateF2RThumb(current)
 				end

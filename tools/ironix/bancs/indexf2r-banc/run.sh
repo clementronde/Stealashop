@@ -1,15 +1,20 @@
 #!/usr/bin/env bash
-# Banc indexf2r (L-910 point 8, Cantin 15/12 : le code s'adapte à l'Index validé de Clément, Features.IndexF2R / IndexF2RDev).
+# Banc indexf2r (L-910 point 8, Cantin 15/12 ; L-917 : Index v18c, toutes les zones dans une liste, Features.IndexF2R / IndexF2RDev).
 # Vrais IndexService (serveur) et IndexController (client) sur le faux Roblox du banc a207 (a117-banc/autres-bancs/a40-v3) ;
-# l'écran validé est construit depuis tools/clement/f2r_ui_index_pret.luau (f2r_gui.py : mêmes noms, classes, arbre).
+# l'écran validé est construit depuis tools/clement/f2r_ui_index_code_pret.luau (celui qui sera posé, sans aperçus) et, pour le
+# scénario apercus, depuis tools/clement/f2r_ui_index_pret.luau (Preview_Zone1..6) ; f2r_gui.py : mêmes noms, classes, arbre.
 # Scénarios :
-#   f2r      allumé, UI_Index_F2R et UI_Index_v3 livrés : l'écran validé s'ouvre, l'ancien reste éteint ; liste d'une zone,
-#            fiche ItemPanel, onglet de zone, prix de zone (LOCKED, CLAIM, CLAIMED), CLAIM ALL (N), ClaimIndexReward envoyé
+#   f2r      allumé, UI_Index_F2R et UI_Index_v3 livrés : l'écran validé s'ouvre, l'ancien reste éteint ; une ZoneSection
+#            clonée par zone (ordre de Config), couleurs d'en-tête, ZoneName, ZoneIcon, ZoneBar, prix de zone (LOCKED, CLAIM,
+#            CLAIMED), cartes (trouvées, pas trouvées, dégradé et texte de rareté, Selected), ItemPanel, onglets (Label qui
+#            descend), MUTATIONS, CLAIM ALL (N), ClaimIndexReward envoyé, ScrollThumb, fermeture
 #   renomme  allumé, le même écran renommé UI_Index : lu de même
+#   apercus  allumé, l'écran avec les aperçus de la maquette : Preview_* retirés, rien d'aperçu cloné
+#   contrat  le contrôle de contrat de Clément (Contract/UI, Find) rejoué sur f2r_ui_index_code_pret.luau nommé UI_Index : 0 rouge
 #   coupe    IndexF2R et IndexF2RDev coupés : UI_Index_v3 comme avant, l'écran validé pas touché, UI_Index éteint
 #   ancien   allumé, seul UI_Index_v3 livré : comme avant
 # Arbre sans l'interrupteur (base) : il est ajouté à la copie, le banc rougit sur ce qui n'est pas branché.
-# Attentes en littéraux (textes, images de banc, tailles).
+# Attentes en littéraux (textes, couleurs de la note de Clément, images de banc, tailles).
 #   bash run.sh [racine du dépôt] [scénarios…]   VERBOSE=1 : aussi les lignes ok
 set -u
 ME="$(cd "$(dirname "$0")" && pwd)"
@@ -25,12 +30,15 @@ ROOT="${1:-/c/StealAShop}"
 ROOT="${ROOT%/src}"
 shift || true
 LUAU="$HOME/.rokit/bin/luau.exe"
-LABEL="banc indexf2r (Index validé UI_Index_F2R, L-910)"
+LABEL="banc indexf2r (Index validé v18c UI_Index_F2R, L-910, L-917)"
 B="$NOTES/a117-banc/autres-bancs/a40-v3"
 A53="$NOTES/a53-banc"
-PRET="$ROOT/tools/clement/f2r_ui_index_pret.luau"
-[ -f "$PRET" ] || { echo "$LABEL : $PRET introuvable : 0 vérification(s), 1 échec(s)"; exit 1; }
-SCENARIOS="${*:-f2r renomme coupe ancien}"
+PRET="$ROOT/tools/clement/f2r_ui_index_code_pret.luau"
+APERCUS="$ROOT/tools/clement/f2r_ui_index_pret.luau"
+for f in "$PRET" "$APERCUS"; do
+	[ -f "$f" ] || { echo "$LABEL : $f introuvable : 0 vérification(s), 1 échec(s)"; exit 1; }
+done
+SCENARIOS="${*:-f2r renomme apercus contrat coupe ancien}"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 SRC="$TMP/src"
@@ -41,6 +49,7 @@ if ! grep -q "^	IndexF2R = " "$F"; then # base : interrupteur ajouté à la copi
 	grep -q "^	IndexF2R = " "$F" || { echo "$LABEL : interrupteur pas ajouté : 0 vérification(s), 1 échec(s)"; exit 1; }
 fi
 python -X utf8 "$ME/f2r_gui.py" "$(cygpath -w "$PRET")" "$(cygpath -w "$TMP/gui.luau")" >/dev/null || { echo "$LABEL : f2r_gui.py en échec : 0 vérification(s), 1 échec(s)"; exit 1; }
+python -X utf8 "$ME/f2r_gui.py" "$(cygpath -w "$APERCUS")" "$(cygpath -w "$TMP/gui-apercus.luau")" buildIndexF2RPreviewGui >/dev/null || { echo "$LABEL : f2r_gui.py (aperçus) en échec : 0 vérification(s), 1 échec(s)"; exit 1; }
 INDEX_FILES="shared server/Services/IndexService.luau server/Services/MonetizationService.luau server/Services/DataService.luau server/Services/DisplayService.luau server/Services/PlotService.luau server/Services/TrainingService.luau server/Services/UnboxService.luau server/Services/StatsService.luau server/Services/ToolService.luau server/Services/ShopService.luau server/Services/PvPService.luau server/Services/ContractChecker.luau server/Services/CosmeticService.luau server/Services/InventoryService.luau client/Controllers/IndexController.luau client/Controllers/UI/Motion.luau"
 sources() {
 	(cd "$SRC" && find $1 -name '*.luau' 2>/dev/null | sort) | awk -v root="$SRC" '{ f = $0; p = root "/" f; rs = RS; RS = "^$"; c = ""; getline c < p; close(p); RS = rs; gsub(/\r/, "", c); printf "SOURCES[\"%s\"] = [==========[\n%s\n]==========]\n", f, c }'
@@ -61,7 +70,7 @@ for name in $SCENARIOS; do
 		else
 			printf 'setFeature("IndexF2R", true)\n'
 		fi
-		cat "$B/setup.luau" "$A53/autres-bancs/compat51.luau" "$B/lib67.luau" "$TMP/gui.luau"
+		cat "$B/setup.luau" "$A53/autres-bancs/compat51.luau" "$B/lib67.luau" "$TMP/gui.luau" "$TMP/gui-apercus.luau"
 		tr -d '\r' < "$ME/tests.luau"
 	} > "$OUT"
 	out=$("$LUAU" "$(cygpath -w "$OUT")" 2>&1)
