@@ -1,4 +1,9 @@
 {
  "DailyClaimButton": "TextButton",
- "CloseButton": "TextButton"
+ "CloseButton": "TextButton",
+ "List": "ScrollingFrame",
+ "BuyButton": "TextButton",
+ "DefenseTab": "TextButton",
+ "AttackTab": "TextButton",
+ "MoneyTab": "TextButton"
 }

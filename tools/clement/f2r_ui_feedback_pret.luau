@@ -70,8 +70,10 @@ for key, decalId in DECALS do
 end
 
 local SPEC = {
-	{n="Window",c="Frame",a={F2R="760:4650"},p={Position=UDim2.new(0.132701,0,0.220513,0),Size=UDim2.new(0.734597,0,0.717949,0),ZIndex=1,BackgroundColor3=Color3.fromHex("#ffffff"),BackgroundTransparency=0},k={
+	{n="Window",c="Frame",a={F2R="760:4650"},p={Position=UDim2.new(0.5,0,0.5,0),Size=UDim2.new(0.65,0,0.8,0),AnchorPoint=Vector2.new(0.5,0.5),ZIndex=1,BackgroundColor3=Color3.fromHex("#ffffff"),BackgroundTransparency=0},k={
 		{c="UICorner",p={CornerRadius=UDim.new(0.00714,0)}},
+		{c="UIAspectRatioConstraint",p={AspectRatio=2.21429,DominantAxis=Enum.DominantAxis.Width,AspectType=Enum.AspectType.FitWithinMaxSize}},
+		{c="UISizeConstraint",p={MaxSize=Vector2.new(1000,451.61)}},
 		{c="UIGradient",p={Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromHex("#262938")),ColorSequenceKeypoint.new(1,Color3.fromHex("#16181f"))}),Rotation=90}},
 		{c="UIStroke",p={Color=Color3.fromHex("#0b0c12"),Thickness=0.01429,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Border,BorderStrokePosition=Enum.BorderStrokePosition.Outer,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}},
 		{n="InnerLine",c="Frame",a={F2R="760:4651"},p={Position=UDim2.new(0,0,0,0),Size=UDim2.new(1,0,1,0),ZIndex=1},k={
@@ -105,13 +107,13 @@ local SPEC = {
 					{c="UIPadding",p={PaddingLeft=UDim.new(0,0),PaddingRight=UDim.new(0,0),PaddingTop=UDim.new(0.00933,0),PaddingBottom=UDim.new(0.00933,0)}},
 					{c="UIStroke",p={Color=Color3.fromHex("#0d0d14"),Thickness=0.138,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 				}},
-				{n="XLabel",c="TextLabel",a={F2R="1220:4559"},p={Position=UDim2.new(0.18751,0,0.062473,0),Size=UDim2.new(0.625003,0,0.781254,0),ZIndex=5,Text="X",FontFace=Font.new("rbxasset://fonts/families/FredokaOne.json",Enum.FontWeight.Regular,Enum.FontStyle.Normal),TextSize=34,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Center,TextYAlignment=Enum.TextYAlignment.Center,TextWrapped=true,LineHeight=1.195},k={
+				{n="XLabel",c="TextLabel",a={F2R="1220:4559"},p={Position=UDim2.new(0.18751,0,0.06951,0),Size=UDim2.new(0.625003,0,0.781254,0),ZIndex=5,Text="X",FontFace=Font.new("rbxasset://fonts/families/FredokaOne.json",Enum.FontWeight.Regular,Enum.FontStyle.Normal),TextSize=34,TextScaled=true,TextColor3=Color3.fromHex("#ffffff"),TextXAlignment=Enum.TextXAlignment.Center,TextYAlignment=Enum.TextYAlignment.Center,TextWrapped=true,LineHeight=1.195},k={
 					{c="UIPadding",p={PaddingLeft=UDim.new(0,0),PaddingRight=UDim.new(0,0),PaddingTop=UDim.new(0.00933,0),PaddingBottom=UDim.new(0.00933,0)}},
 					{c="UIStroke",p={Color=Color3.fromHex("#0d0d14"),Thickness=0.138,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 				}}
 			}}
 		}},
-		{n="Hint",c="TextLabel",a={F2R="760:4664"},p={Position=UDim2.new(0.029032,0,0.149275,0),Size=UDim2.new(0.435484,0,0.049613,0),ZIndex=3,Text="TELL US WHAT TO FIX OR WHAT TO ADD",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=14,TextScaled=true,TextColor3=Color3.fromHex("#ffd91c"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.21},k={
+		{n="Hint",c="TextLabel",a={F2R="760:4664"},p={Position=UDim2.new(0.029032,0,0.149275,0),Size=UDim2.new(0.45948,0,0.051912,0),ZIndex=3,Text="TELL US WHAT TO FIX OR WHAT TO ADD",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=14,TextScaled=true,TextColor3=Color3.fromHex("#ffd91c"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.21},k={
 			{c="UITextSizeConstraint",p={MinTextSize=12.734}}
 		}},
 		{n="BugButton",c="TextButton",a={F2R="760:4665"},p={Position=UDim2.new(0.029032,0,0.224275,0),Size=UDim2.new(0.225806,0,0.157143,0),ZIndex=4},k={
@@ -230,10 +232,10 @@ local SPEC = {
 			{c="UITextSizeConstraint",p={MinTextSize=12.734}},
 			{c="UIStroke",p={Color=Color3.fromHex("#3a4060"),Thickness=0.02941,LineJoinMode=Enum.LineJoinMode.Round,ApplyStrokeMode=Enum.ApplyStrokeMode.Border,BorderStrokePosition=Enum.BorderStrokePosition.Inner,StrokeSizingMode=Enum.StrokeSizingMode.ScaledSize}}
 		}},
-		{n="CharCount",c="TextLabel",a={F2R="760:4686"},p={Position=UDim2.new(0.911129,0,0.663561,0),Size=UDim2.new(0.059839,0,0.046429,0),ZIndex=7,Text="0/300",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=13,TextScaled=true,TextColor3=Color3.fromHex("#9aa0b5"),TextXAlignment=Enum.TextXAlignment.Right,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.194},k={
+		{n="CharCount",c="TextLabel",a={F2R="760:4686"},p={Position=UDim2.new(0.813112,0,0.663561,0),Size=UDim2.new(0.066258,0,0.051912,0),ZIndex=7,Text="0/300",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=13,TextScaled=true,TextColor3=Color3.fromHex("#9aa0b5"),TextXAlignment=Enum.TextXAlignment.Right,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.194},k={
 			{c="UITextSizeConstraint",p={MinTextSize=12.734}}
 		}},
-		{n="Status",c="TextLabel",a={F2R="760:4687"},p={Position=UDim2.new(0.029032,0,0.663561,0),Size=UDim2.new(0.533871,0,0.049613,0),ZIndex=8,Text="READY.",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=14,TextScaled=true,TextColor3=Color3.fromHex("#9aa0b5"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.21},k={
+		{n="Status",c="TextLabel",a={F2R="760:4687"},p={Position=UDim2.new(0.029032,0,0.663561,0),Size=UDim2.new(0.533871,0,0.051912,0),ZIndex=8,Text="READY.",FontFace=Font.new("rbxasset://fonts/families/Montserrat.json",Enum.FontWeight.Heavy,Enum.FontStyle.Normal),TextSize=14,TextScaled=true,TextColor3=Color3.fromHex("#9aa0b5"),TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,TextWrapped=false,LineHeight=1.21},k={
 			{c="UITextSizeConstraint",p={MinTextSize=12.734}}
 		}},
 		{n="SendButton",c="TextButton",a={F2R="760:4688"},p={Position=UDim2.new(0.696774,0,0.807143,0),Size=UDim2.new(0.274194,0,0.164286,0),ZIndex=9},k={
@@ -345,7 +347,7 @@ else
 	gui.Name = SCREEN
 	gui.Enabled = false
 	gui.ResetOnSpawn = false
-	gui.ScreenInsets = Enum.ScreenInsets.None -- la zone fait tout l'écran (844 x 390), pas 844 x 370 sous la barre Roblox
+	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- sous la barre Roblox : la zone sûre fait 844 x 332 à 844 x 390 (le décor ne passe plus dessous)
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	for _, s in SPEC do
 		build(s, gui)

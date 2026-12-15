@@ -1,7 +1,8 @@
 {
- "_comment": "constantes de calibrage Figma -> Roblox ; voir README. Valeurs par d\u00e9faut non mesur\u00e9es.",
+ "_comment": "constantes de calibrage Figma -> Roblox ; voir README. Mesurees le 14/12 sur la capture du Daily 844.",
  "text_k": 1.0,
- "line_natural": 1.2,
+ "roblox_em": 1.053,
+ "line_natural": 1.0,
  "text_stroke_k": 1.0,
  "frame_stroke_k": 1.0,
  "corner_k": 1.0
