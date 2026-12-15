@@ -26,7 +26,12 @@ PreRoll.Step = 0.25 -- V0 : le profil s'ouvre au plus 0,25 s après la fin de la
 
 function PreRoll.On(): boolean
 	local ok, result = pcall(function(): any
-		local LiveFeatures = require(script.Parent:WaitForChild("LiveFeatures")) :: any
+		-- Relecture du 15/12 : jamais d'attente sans fin ici (Shared est déjà répliqué quand le serveur charge un profil).
+		local module = script.Parent:FindFirstChild("LiveFeatures")
+		if module == nil then
+			return false
+		end
+		local LiveFeatures = require(module :: any) :: any
 		return LiveFeatures.On("PreRollWait")
 	end)
 	return ok and result == true

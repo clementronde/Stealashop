@@ -175,6 +175,14 @@ if LIVE then
 	local endsAt = ann:GetAttribute("AdSpeedX2EndsAt")
 	check(type(endsAt) == "number" and near(endsAt - serverTime(), 30 - (now() - grantedAt), 0.05), `attribut AdSpeedX2EndsAt à +30 s ({tostring(endsAt)})`)
 	check(savedWith("AD-1") ~= nil, "PurchaseId AD-1 sauvegardé")
+	-- Relecture du 15/12 : une pub n'est pas une vente (pas de RobuxDelivered à 0 R$ dans la surveillance des achats).
+	check(#eventsOf(ann, "RobuxDelivered") == 0, `récompense de pub : aucun RobuxDelivered ({#eventsOf(ann, "RobuxDelivered")})`)
+	if PASS == "on" then
+		-- Témoin : un vrai achat (pack d'argent Cash10) envoie bien RobuxDelivered, une fois.
+		local cashId = Mon.ProductByKey.Cash10.Id
+		local dc = decision(receipt(ann, cashId, "L911-CASH"))
+		check(dc == "PurchaseGranted" and #eventsOf(ann, "RobuxDelivered") == 1, `témoin Cash10 : un RobuxDelivered ({dc}, {#eventsOf(ann, "RobuxDelivered")})`)
+	end
 	local d1b = decision(adReceipt(ann, AD_ID, "AD-1"))
 	check(d1b == "PurchaseGranted" and ann:GetAttribute("AdSpeedX2EndsAt") == endsAt, `même reçu rappelé : rien de plus ({d1b})`)
 	-- 30 s exactes depuis le don (le rappel du reçu n'a rien prolongé).
@@ -310,6 +318,19 @@ if SWITCH then
 	check(SESSIONS["Player_94"] == nil, "parti pendant la pub : aucune session ouverte")
 end
 check(DS.Get(ann) ~= nil, "Ann (Presence illisible : nil) chargée tout de suite")
+-- Relecture du 15/12 : une erreur dans l'attente (module cassé) ne bloque jamais le chargement.
+do
+	local realWait = PreRoll.WaitConnected
+	PreRoll.WaitConnected = function()
+		error("PreRoll cassé (banc)")
+	end
+	local eve = joinWaiting("Eve", 95)
+	advance(1)
+	check(DS.Get(eve) ~= nil, "attente en erreur : profil chargé quand même")
+	check(logHas("attente de la pub de chargement en erreur", "WARN", "server"), "attente en erreur : avertissement")
+	PreRoll.WaitConnected = realWait
+	leave(eve)
+end
 
 ---------------------------------------------------------------- 5. carte du client
 -- Régressions attrapées : carte montrée hors tapis, sans pub disponible ou sans produit ; AdButton qui n'envoie rien ;

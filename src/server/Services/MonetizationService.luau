@@ -2766,8 +2766,9 @@ local function processSale(player: Player, data: Data, sale: Sale, productId: nu
 		prune(purchases, purchaseId)
 		if ok then
 			log(`{player.Name} : {key} donné, reçu {purchaseId} : {detail}`)
-			if promiseOn then
+			if promiseOn and not sale.ad then
 				-- 11/12 (Features.PromiseFixes) : livraison réussie, une fois par reçu (un reçu rappelé est « déjà donné »).
+				-- 15/12 (L-911) : pas pour la récompense d'une pub (aucune vente : pas de RobuxDelivered à 0 R$).
 				local price = if type(spent) == "number" then spent else promise.Price(sale)
 				promise.Event(TelemetryService, player, "RobuxDelivered", { `Product - {key}`, `Price - {price}` }, price)
 			end
@@ -2887,8 +2888,9 @@ local function retryPending(player: Player, onLoad: boolean)
 			print(`[MonetizationService] {player.Name} : don à refaire de {key} (reçu {purchaseId}) donné au {tries + 1}e essai : {detail}`)
 			logPending(player, key, "Delivered", tries)
 			local promise = MonetizationService.Promise
-			if promise ~= nil and promise.On() then
+			if promise ~= nil and promise.On() and not sale.ad then
 				-- 11/12 (Features.PromiseFixes) : livraison réussie (entrée retirée ci-dessus : une seule fois).
+				-- 15/12 (L-911) : pas pour la récompense d'une pub (aucune vente).
 				local price = promise.Price(sale)
 				promise.Event(TelemetryService, player, "RobuxDelivered", { `Product - {key}`, `Price - {price}` }, price)
 			end
