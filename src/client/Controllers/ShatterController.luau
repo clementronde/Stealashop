@@ -234,7 +234,7 @@ type Pending = {
 
 type Shake = { Start: number, Duration: number, Amplitude: number, Angle: number, Seed: number }
 
-type ParticleKind = "Sparkle" | "Dust" | "Puff"
+type ParticleKind = "Sparkle" | "Dust" | "Puff" | "HitSparkle"
 
 local FX_FOLDER_NAME = "_ShatterFX" -- dossier local du Workspace (le serveur ne le voit pas)
 local FRACTURED_NAME = "WindowFractured" -- enfant obligatoire (10.4)
@@ -1152,7 +1152,7 @@ local function emitParticles(kind: ParticleKind, position: Vector3, direction: V
 	if count <= 0 or Settings.VfxReduced(player) then -- VISUAL EFFECTS sur OFF : ni paillettes ni poussière
 		return
 	end
-	local texture = if kind == "Sparkle"
+	local texture = if kind == "Sparkle" or kind == "HitSparkle"
 		then fxTexture(Assets.SparkleDecal)
 		else (fxTexture(Assets.DustDecal) or Config.DustTexture) -- poussière de la casse, nuage des coups
 	if texture == nil or texture == "" then
@@ -1183,6 +1183,19 @@ local function emitParticles(kind: ParticleKind, position: Vector3, direction: V
 			NumberSequenceKeypoint.new(0.6, 0),
 			NumberSequenceKeypoint.new(1, 1),
 		})
+		lifetime = p.LifetimeMax
+	elseif kind == "HitSparkle" then
+		-- Audit copie conforme 15/12 : paillettes d'un coup aux valeurs du prototype (Config.Particles.HitSparkle).
+		local p = Particles.HitSparkle
+		emitter.Size = NumberSequence.new(p.Size, 0)
+		emitter.Lifetime = NumberRange.new(p.LifetimeMin, p.LifetimeMax)
+		emitter.Speed = NumberRange.new(p.SpeedMin, p.SpeedMax)
+		emitter.SpreadAngle = Vector2.new(p.Spread, p.Spread)
+		emitter.Acceleration = p.Acceleration
+		emitter.Drag = p.Drag
+		emitter.RotSpeed = NumberRange.new(p.RotSpeedMin, p.RotSpeedMax)
+		emitter.Color = ColorSequence.new(p.ColorFrom, p.ColorTo)
+		emitter.LightEmission = p.LightEmission
 		lifetime = p.LifetimeMax
 	elseif kind == "Puff" then
 		local p = Particles.Puff
@@ -1511,6 +1524,12 @@ local function showWindow(state: CarveState)
 		glint.Decal.LocalTransparencyModifier = glint.Modifier -- L-869
 	end
 	table.clear(state.Glints)
+end
+
+-- Audit copie conforme 15/12 (Features.ProtoFidelityWorld, ou …Dev dans le jeu DEV) : paillettes du coup du prototype.
+local function protoWorldOn(): boolean
+	return FeaturesCfg.ProtoFidelityWorld == true
+		or (FeaturesCfg.ProtoFidelityWorldDev == true and ProductIdsCfg.IsDev == true)
 end
 
 -- L-869 : reflets cachés avec la vitre creusée (Features.WindowGlintsHide, ou …Dev dans le jeu DEV).
@@ -2032,7 +2051,12 @@ local function playHitFx(windowId: string, point: Vector3)
 		)
 	end
 	addGroup(group)
-	emitParticles("Sparkle", origin, outward, if low then Hit.SparklesLowEnd else Hit.Sparkles)
+	emitParticles(
+		if protoWorldOn() and Particles.HitSparkle ~= nil then "HitSparkle" else "Sparkle",
+		origin,
+		outward,
+		if low then Hit.SparklesLowEnd else Hit.Sparkles
+	)
 	emitParticles("Puff", origin, outward, if low then Hit.PuffLowEnd else Hit.Puff)
 	hitFlash(origin)
 	playSound(Sounds.Hit, point, hitPitch(windowId))

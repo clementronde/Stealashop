@@ -3819,6 +3819,16 @@ local Features = {
 	UnboxCinemaV22 = false,
 	-- L-912 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	UnboxCinemaV22Dev = true,
+	-- Audit copie conforme 15/12 (Cantin : corriger les écarts prouvés entre les prototypes validés de Clément et le jeu,
+	-- docs/claude/notes/2026-12-15_audit-copie-conforme.md parties B et C) : effets du monde. (1) badge de l'antivol collé à
+	-- l'objet posé (rayon de pose qui touche ses pièces, tools/clement/antivol_tag_proto.luau ; AntiTheftChains) ; (2) paillettes
+	-- de chaque coup sur une vitrine aux valeurs de tools/clement/vitre_creuse_prototype.luau (Config/Shatter.Particles.HitSparkle,
+	-- ShatterController) ; (3) tapis Gold : RunOnly, RunRate et StepEmit de Clément lus (éclat et pièce d'or à chaque apparition
+	-- du gain, tools/clement/tapis_gold_proto.luau, L-460 point 2 ; TreadmillFxController). Visuel seulement, lu à chaque usage.
+	-- Éteint en PROD (C2) ; false = badge, paillettes et tapis exactement comme avant.
+	ProtoFidelityWorld = false,
+	-- Audit copie conforme 15/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ProtoFidelityWorldDev = true,
 }
 
 export type Features = typeof(Features)

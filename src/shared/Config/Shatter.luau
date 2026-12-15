@@ -230,6 +230,25 @@ local Shatter = {
 			Color = Color3.fromRGB(235, 248, 255), -- V0
 			LightEmission = 1, -- V0
 		},
+		-- Audit copie conforme 15/12 (Features.ProtoFidelityWorld / …Dev) : paillettes de chaque coup sur une vitrine, aux
+		-- valeurs du prototype validé par Clément (tools/clement/vitre_creuse_prototype.luau, burst, lignes 118 à 127) ;
+		-- Sparkle reste celle de la casse. Nombre : Hit.Sparkles (24, proto:26) ; texture : FX_GlassSparkle, comme avant.
+		HitSparkle = {
+			Size = 0.38, -- proto:121 : 0,38 → 0
+			LifetimeMin = 0.35, -- proto:120
+			LifetimeMax = 0.75, -- proto:120
+			SpeedMin = 8, -- proto:119
+			SpeedMax = 18, -- proto:119
+			Spread = 75, -- proto:118
+			ColorFrom = Color3.fromRGB(255, 255, 255), -- proto:122 : dégradé…
+			ColorTo = Color3.fromRGB(170, 225, 255), -- … vers ce bleu
+			LightEmission = 0.7, -- proto:123
+			Acceleration = Vector3.new(0, -45, 0), -- proto:124
+			Drag = 2, -- proto:125
+			RotSpeedMin = -360, -- proto:127
+			RotSpeedMax = 360, -- proto:127
+			-- transparence : opaque toute la vie (défaut du ParticleEmitter, proto sans Transparency)
+		},
 		Dust = {
 			SizeMin = 1, -- V0 : studs au départ…
 			SizeMax = 3, -- V0 : … et à la fin
