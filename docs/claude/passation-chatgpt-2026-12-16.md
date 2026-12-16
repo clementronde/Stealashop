@@ -40,11 +40,11 @@ Le jeu, ses places et ses assets appartiennent au **groupe Roblox RoundStone Stu
    - `docs/claude/taches/` : une fiche par mission (UI-0NN, MAP-0NN, TUT-002, IDX-001…), avec brief, résultat et historique.
    - `docs/claude/notes/2026-12-16_plan_tests_dev_prod.md` : le plan des tests DEV → PROD.
 2. **Doc de suivi partagé (état du jeu, journal des décisions) :** https://claude.ai/artifact/QKsqfJ3YEjFn41GERuTGUx — sa section 0 « Le jeu aujourd'hui » fait foi sur ce qu'est le jeu.
-3. **Le vault Obsidian de Clément** : dossier local `Documents/StealAShop-Art/_Vault/` sur son PC (pas sur GitHub). Clément peut te transmettre les fichiers dont tu as besoin. Les plus importants :
+3. **Le vault Obsidian de Clément** : dossier local `Documents/StealAShop-Art/_Vault/` sur son PC (pas sur GitHub). Clément te donne le zip `StealAShop_vault_et_skills_2026-12-16.zip` (toutes les notes du vault, 852 fichiers, plus 3 savoir-faire Roblox ; lire son `LISEZMOI.txt`). Les images et vidéos (1,1 Go) ne sont pas dedans : demande-les au besoin. Les plus importants :
    - `_Vault/Savoir/Gouts_de_Clement.md` : **tout ce que Clément a validé ou refusé**, daté. À relire avant chaque proposition visuelle.
    - `_Vault/A_FAIRE_Checklist.md` : la liste des choses à faire (P0, P1, P2), 136 lignes ouvertes au 16/12.
    - `_Vault/LISEZMOI_agents.md` et `Index_notes.md` : le plan du vault.
-4. **Les règles par domaine** (dans le dépôt, dossier `.claude/skills/`) : `sas-ui` (UI), `sas-miniatures` (miniatures, icônes), `sas-ouverture` (ouverture des colis), `sas-animation`, `sas-modeles-map`, `sound-design`, `aura-vfx`. Chacune a une partie « Toujours / Jamais / Validé ». **Lis celle du domaine avant de travailler dessus.**
+4. **Les règles par domaine** (dans le dépôt, dossier `.claude/skills/`) : `sas-ui` (UI), `sas-miniatures` (miniatures, icônes), `sas-ouverture` (ouverture des colis), `sas-animation`, `sas-modeles-map`, `sound-design`, `aura-vfx`, `marketing-roblox`, `trailer-tiktok`, et les savoir-faire de méthode (`passation`, `retours-testeurs`, `interrupteurs-publication`, `bancs`, `debugging`). Les rôles d'agents sont dans `.claude/agents/`. Chacune a une partie « Toujours / Jamais / Validé ». **Lis celle du domaine avant de travailler dessus.**
 5. **Maquettes UI :** fichier Figma « Steal a Shop — UI » (clé `fXjkvf39sRhlsL94YicwDH`), page « 00 Briques » = boutons et cadres validés.
 6. **Plateforme de suivi :** https://roundstone-studio.web.app (privée) : onglet des tests à jouer (Clément 4, Cantin 102 au 16/12), mise à jour toute seule depuis la liaison.
 
