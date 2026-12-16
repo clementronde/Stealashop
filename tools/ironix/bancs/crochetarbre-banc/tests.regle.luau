@@ -64,14 +64,15 @@ check(list(tile.Prices) == "6000,13000,230000,4000000,35000000", `T2 mêmes prix
 check(tile.Icon == "rbxassetid://136054647571033", "T3 icône : celle de Box Luck (ICON_SKILL_Lockpick pas encore posée)")
 check(tile.Category == "Money", "T4 liste UI_Upgrades : onglet Money, comme Box Luck")
 if ON then
-	check(tile.DisplayName == "Lock Pick" and tile.Stat == "Lock pick", `T5 nom « Lock Pick » (lu « {tile.DisplayName} »)`)
+	check(tile.DisplayName == "Luck Pick" and tile.Stat == "Luck pick", `T5 nom « Luck Pick » (Cantin 17/12) (lu « {tile.DisplayName} »)`)
 	check(tile.Description == "Unlocks lock picking when you open a box: hit the green zones for more luck. Wider zones each level.",
 		`T6 description (lu « {tile.Description} »)`)
 	check(list(tile.Effects) == "1.1,1.2,1.3,1.4,1.5", `T7 Effects de Box Luck gardés (×1,1 à ×1,5, pour LockpickOnOpen coupé ; lu {list(tile.Effects)})`)
-	check(tile.Labels[0] == "off" and tile.Labels[1] == "zone 25°" and tile.Labels[2] == "zone 30°" and tile.Labels[3] == "zone 35°"
-		and tile.Labels[4] == "zone 40°" and tile.Labels[5] == "zone 46°", `T8 textes : off, zone 25°, 30°, 35°, 40°, 46° (lu {tile.Labels[1]} … {tile.Labels[5]})`)
-	check(tile.BonusKind == "Label" and tile.Bonus ~= nil and tile.Bonus[0] == "off" and tile.Bonus[1] == "zone 25°" and tile.Bonus[5] == "zone 46°",
-		"T9 bonus de la tuile : « off », « zone 25° » … « zone 46° »")
+	-- Cantin 17/12 : textes sans chiffres (avant : off, zone 25° … zone 46°).
+	check(tile.Labels[0] == "Locked" and tile.Labels[1] == "Unlocked" and tile.Labels[2] == "Bigger zone" and tile.Labels[3] == "Even bigger zone"
+		and tile.Labels[4] == "Huge zone" and tile.Labels[5] == "Max zone", `T8 textes : Locked, Unlocked, Bigger zone … Max zone (lu {tile.Labels[1]} … {tile.Labels[5]})`)
+	check(tile.BonusKind == "Label" and tile.Bonus ~= nil and tile.Bonus[0] == "off" and tile.Bonus[1] == "Unlocked" and tile.Bonus[5] == "Max zone",
+		"T9 bonus de la tuile : « off » (niveau 0, texte commun), « Unlocked » … « Max zone »")
 else
 	check(tile.DisplayName == "Box Luck" and tile.Stat == "Box luck", `T5 coupé : nom « Box Luck » (lu « {tile.DisplayName} »)`)
 	check(tile.Description == "Boxes you open give rarer items more often.", "T6 coupé : description de Box Luck")
@@ -83,9 +84,9 @@ end
 -- R. Textes lisibles (ancien arbre, SkillTreeReadable) -----------------------------------------------------------------
 if ON then
 	local panel = Readable.Panel(tile, 1)
-	check(Readable.Kind(tile) == "Label" and Readable.Tile(tile, 0) == "Off" and Readable.Tile(tile, 1) == "Zone 25°" and Readable.Tile(tile, 5) == "Zone 46°",
-		`R1 tuile lisible : Off, Zone 25°, Zone 46° (lu {Readable.Tile(tile, 1)})`)
-	check(panel.Total == "Zone 25°" and panel.Next == "Zone 30°", `R2 panneau : Zone 25° → Zone 30° (lu {panel.Total} → {tostring(panel.Next)})`)
+	check(Readable.Kind(tile) == "Label" and Readable.Tile(tile, 0) == "Off" and Readable.Tile(tile, 1) == "Unlocked" and Readable.Tile(tile, 5) == "Max zone",
+		`R1 tuile lisible : Off, Unlocked, Max zone (lu {Readable.Tile(tile, 1)})`)
+	check(panel.Total == "Unlocked" and panel.Next == "Bigger zone", `R2 panneau : Unlocked → Bigger zone (lu {panel.Total} → {tostring(panel.Next)})`)
 else
 	check(Readable.Kind(tile) == "Factor" and Readable.Tile(tile, 2) == "×1.2", `R1 coupé : « ×1.2 » (lu {Readable.Tile(tile, 2)})`)
 end

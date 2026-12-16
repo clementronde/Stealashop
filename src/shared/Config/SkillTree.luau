@@ -846,8 +846,9 @@ local lockpickTile: Skill? = ById.BoxLuck
 if LOCKPICK_SKILL and lockpickTile ~= nil then
 	local pick: Skill = lockpickTile
 	pick.BonusKind = "Label"
-	pick.DisplayName = "Lock Pick"
-	pick.Stat = "Lock pick"
+	-- Cantin (17/12, séance de tests) : « le nom est faux, faut que ça soit marqué Luck Pick dans l'upgrade ».
+	pick.DisplayName = "Luck Pick"
+	pick.Stat = "Luck pick"
 	pick.Description = "Unlocks lock picking when you open a box: hit the green zones for more luck. Wider zones each level."
 	-- Zone verte la plus étroite de la série (dernier test) à chaque niveau, lue dans Config/Lockpick (« zone 25° ») ;
 	-- minuscule : jamais prise pour le nom de la tuile. Config/Lockpick absent (faux arbre d'un banc) : « level n ».
@@ -862,11 +863,15 @@ if LOCKPICK_SKILL and lockpickTile ~= nil then
 		local list = if ok and type(result) == "table" and type(result.OnOpen) == "table" then result.OnOpen.SkillWindows else nil
 		return if type(list) == "table" then list else nil
 	end)()
-	local labels: { [number]: string } = { [0] = "off" }
+	-- Cantin (17/12, séance de tests : « tu mets des stats réelles, les gens comprennent pas ; au 1er achat, un truc du
+	-- style déverrouille, puis zone agrandie, zone encore plus agrandie… ») : textes sans chiffres, V0 en anglais (la ligne
+	-- montre « avant → après » : « Locked → Unlocked », « Unlocked → Bigger zone »…). Les largeurs réelles restent dans
+	-- Config/Lockpick.OnOpen.SkillWindows (lues par le serveur) ; `windows` ne sert plus qu'à vérifier qu'elles existent.
+	local _ = windows
+	local words: { string } = { "Unlocked", "Bigger zone", "Even bigger zone", "Huge zone", "Max zone" }
+	local labels: { [number]: string } = { [0] = "Locked" }
 	for level = 1, pick.MaxLevel do
-		local list = if windows then windows[math.min(level, #windows)] else nil
-		local narrowest = if type(list) == "table" and #list > 0 then list[#list] else nil
-		labels[level] = if type(narrowest) == "number" then `zone {narrowest}°` else `level {level}`
+		labels[level] = words[math.min(level, #words)]
 	end
 	pick.Labels = labels
 end
