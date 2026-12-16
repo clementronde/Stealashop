@@ -65,6 +65,11 @@ local Rarities = require(Config:WaitForChild("Rarities"))
 local Find = require(Contract:WaitForChild("Find"))
 local Icons = require(Contract:WaitForChild("Icons"))
 local UI = require(Contract:WaitForChild("UI"))
+-- F-048 : repli signalé en DEV (Shared/FallbackSignal) ; module absent (faux arbres des bancs) : rien.
+local FallbackSignal: any = (function(): any
+	local module = Shared:FindFirstChild("FallbackSignal")
+	return if module then (require :: any)(module) else { On = function() return false end, Report = function() end, Withdraw = function() end }
+end)()
 local Format = require(Shared:WaitForChild("Format"))
 -- a468 : invite du vol seulement « dans la boutique » (Shared/ShopInside, la règle du serveur : dans Bounds et, sous
 -- Features.ShopInsideBackWall / …Dev, devant le mur du fond posé). require protégé : sans le module (anciens bancs), Bounds seul.
@@ -521,6 +526,13 @@ local function showPanel(watch: PlotWatch, door: Instance): BillboardGui?
 		return nil
 	end
 	local model = template()
+	if model == nil then
+		FallbackSignal.Report(
+			"ShopInfo",
+			"billboard absent (ou pas un BillboardGui)",
+			`ReplicatedStorage.{table.concat(UI.BillboardFolder, ".")}.{TEMPLATE_NAME}`
+		)
+	end
 	local gui = if model then model:Clone() else placeholderPanel()
 	gui.Name = PANEL_PREFIX .. watch.Plot.Name
 	gui.ResetOnSpawn = false

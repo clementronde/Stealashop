@@ -47,6 +47,11 @@ local Contract = Shared:WaitForChild("Contract")
 local Zones = require(Config:WaitForChild("Zones"))
 local Attributes = require(Contract:WaitForChild("Attributes"))
 local Find = require(Contract:WaitForChild("Find"))
+-- F-048 : repli signalé en DEV (Shared/FallbackSignal) ; module absent (faux arbres des bancs) : rien.
+local FallbackSignal: any = (function(): any
+	local module = Shared:FindFirstChild("FallbackSignal")
+	return if module then (require :: any)(module) else { On = function() return false end, Report = function() end, Withdraw = function() end }
+end)()
 local UI = require(Contract:WaitForChild("UI"))
 local AdvicePanel = require(Shared:WaitForChild("AdvicePanel"))
 local SignPose = require(Shared:WaitForChild("SignPose"))
@@ -172,6 +177,11 @@ local function template(): Model?
 	sayOnce(
 		"template",
 		`[StoreReqSignController] {SIGN_NAME} absent de ReplicatedStorage.{table.concat(UI.BillboardFolder, ".")} : panneau gris de repli (L-108)`
+	)
+	FallbackSignal.Report(
+		"StoreReqSign",
+		"modèle absent (ou pas un Model)",
+		`ReplicatedStorage.{table.concat(UI.BillboardFolder, ".")}.{SIGN_NAME}`
 	)
 	return fallbackTemplate()
 end

@@ -53,6 +53,11 @@ local Rarities = require(Config:WaitForChild("Rarities"))
 local Formulas = require(Config:WaitForChild("Formulas"))
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local Format = require(Shared:WaitForChild("Format"))
+-- F-048 : repli signalé en DEV (Shared/FallbackSignal) ; module absent (faux arbres des bancs) : rien.
+local FallbackSignal: any = (function(): any
+	local module = Shared:FindFirstChild("FallbackSignal")
+	return if module then (require :: any)(module) else { On = function() return false end, Report = function() end, Withdraw = function() end }
+end)()
 local MarkerSounds = require(Shared:WaitForChild("Anim"):WaitForChild("MarkerSounds"))
 local HudMask = require(script.Parent:WaitForChild("UI"):WaitForChild("HudMask"))
 local RarityFx = require(script.Parent:WaitForChild("UI"):WaitForChild("RarityFx"))
@@ -594,6 +599,11 @@ function CatchSceneController.Play(night: boolean, outcome: string, homeIn: numb
 		current.screen = found :: ScreenGui
 	elseif playerGui then
 		sayOnce("screen", `{CATCH.Screen} pas encore livré : écran V0 du code (L-184)`)
+		FallbackSignal.Report(
+			"Caught",
+			if found then `classe inattendue ({found.ClassName} au lieu de ScreenGui)` else "écran absent",
+			`PlayerGui.{CATCH.Screen}`
+		)
 		current.screen = buildV0(playerGui)
 		current.v0 = true
 	end

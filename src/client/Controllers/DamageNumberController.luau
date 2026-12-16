@@ -39,6 +39,11 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local HitFeedback = require(Shared:WaitForChild("Config"):WaitForChild("HitFeedback"))
 local Settings = require(Shared:WaitForChild("Config"):WaitForChild("Settings"))
 local UI = require(Shared:WaitForChild("Contract"):WaitForChild("UI"))
+-- F-048 : repli signalé en DEV (Shared/FallbackSignal) ; module absent (faux arbres des bancs) : rien.
+local FallbackSignal: any = (function(): any
+	local module = Shared:FindFirstChild("FallbackSignal")
+	return if module then (require :: any)(module) else { On = function() return false end, Report = function() end, Withdraw = function() end }
+end)()
 local Format = require(Shared:WaitForChild("Format"))
 
 local Damage = HitFeedback.Damage
@@ -123,6 +128,11 @@ local function template(): BillboardGui
 			`[DamageNumber] {Damage.Template} absent de ReplicatedStorage.{table.concat(UI.BillboardFolder, ".")} : chiffres de dégâts V0 du code`
 		)
 	end
+	FallbackSignal.Report(
+		"DamageNumber",
+		`billboard absent, ou sans TextLabel {Damage.Label}`,
+		`ReplicatedStorage.{table.concat(UI.BillboardFolder, ".")}.{Damage.Template}`
+	)
 	return makeV0()
 end
 

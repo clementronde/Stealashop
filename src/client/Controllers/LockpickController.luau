@@ -56,6 +56,11 @@ local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion")) 
 local HudMask = require(script.Parent:WaitForChild("UI"):WaitForChild("HudMask")) -- L-604, suite : la roue reste sous les masques
 local LiveFeatures = require(Shared:WaitForChild("LiveFeatures"))
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
+-- F-048 : repli signalé en DEV, rattachement tardif (Shared/FallbackSignal) ; module absent (faux arbres des bancs) : rien.
+local FallbackSignal: any = (function(): any
+	local module = Shared:FindFirstChild("FallbackSignal")
+	return if module then (require :: any)(module) else { On = function() return false end, Report = function() end, Withdraw = function() end }
+end)()
 
 -- Notification locale (NotifyController.Show), chargée si elle est là.
 local NotifyApi: any = (function(): any
@@ -464,8 +469,48 @@ local function resolveView(): View?
 		}
 	end
 	local found = playerGui:FindFirstChild(SCREEN_NAME)
+	-- F-048 (Features.FallbackSignal) : l'écran de Clément arrivé après une version grise nommée UI_Lockpick est trouvé
+	-- (jamais la version grise à sa place) ; complet, les versions grises sont retirées (leurs connexions sont déjà coupées
+	-- par close()) et le repli se dit retiré. Coupé : la recherche d'avant.
+	local signalOn = FallbackSignal.On()
+	if signalOn then
+		found = nil
+		for _, child in playerGui:GetChildren() do
+			if child.Name == SCREEN_NAME and child:GetAttribute(CODE_FALLBACK_ATTRIBUTE) ~= true then
+				found = child
+				break
+			end
+		end
+	end
 	local resolved = if found then viewOf(found) else nil
+	if resolved and signalOn then
+		for _, child in playerGui:GetChildren() do
+			if (child.Name == SCREEN_NAME or child.Name == FALLBACK_NAME) and child:GetAttribute(CODE_FALLBACK_ATTRIBUTE) == true then
+				child:Destroy()
+				FallbackSignal.Withdraw("Lockpick", `PlayerGui.{SCREEN_NAME}`)
+			end
+		end
+	end
 	if resolved == nil then
+		if signalOn then
+			local cause = "écran absent"
+			if found and not found:IsA("ScreenGui") then
+				cause = `classe inattendue ({found.ClassName} au lieu de ScreenGui)`
+			elseif found then
+				local missing: { string } = {}
+				for _, path in { "Dial.Needle", "Dial.Zone", "PressButton" } do
+					local element = Find.path(found, path)
+					local class = if path == "PressButton" then "GuiButton" else "GuiObject"
+					if element == nil then
+						table.insert(missing, `{path} manquant`)
+					elseif not element:IsA(class) then
+						table.insert(missing, `{path} est un {element.ClassName}, attendu {class}`)
+					end
+				end
+				cause = `écran incomplet : {table.concat(missing, ", ")}`
+			end
+			FallbackSignal.Report("Lockpick", cause, `PlayerGui.{SCREEN_NAME}`)
+		end
 		if found and not incompleteWarned then
 			incompleteWarned = true
 			warn("[LockpickController] UI_Lockpick incomplet (Dial.Needle, Dial.Zone, PressButton) : version grise du code")

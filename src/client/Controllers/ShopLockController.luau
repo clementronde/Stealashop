@@ -34,6 +34,11 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
+-- F-048 : repli signalé en DEV (Shared/FallbackSignal) ; module absent (faux arbres des bancs) : rien.
+local FallbackSignal: any = (function(): any
+	local module = Shared:FindFirstChild("FallbackSignal")
+	return if module then (require :: any)(module) else { On = function() return false end, Report = function() end, Withdraw = function() end }
+end)()
 local Features = require(Config:WaitForChild("Features"))
 local ProductIds = require(Config:WaitForChild("ProductIds"))
 local SkillTree = require(Config:WaitForChild("SkillTree"))
@@ -150,6 +155,7 @@ local function ensureLabel(button: BasePart)
 			text.Text = LABEL_TEXT
 		end
 	else
+		FallbackSignal.Report("ShopLockLabel", "billboard absent (ou pas un BillboardGui)", `ReplicatedStorage.Assets.{LABEL_ASSET}`)
 		created = Instance.new("BillboardGui")
 		created.Size = UDim2.fromScale(3, 0.9) -- en Scale : studs dans le monde, lisible de près comme de loin
 		created.StudsOffsetWorldSpace = Vector3.new(0, 0.9, 0)

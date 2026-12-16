@@ -23,6 +23,11 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Settings = require(Shared:WaitForChild("Config"):WaitForChild("Announce"))
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local Icons = require(Shared:WaitForChild("Contract"):WaitForChild("Icons"))
+-- F-048 : repli signalé en DEV (Shared/FallbackSignal) ; module absent (faux arbres des bancs) : rien.
+local FallbackSignal: any = (function(): any
+	local module = Shared:FindFirstChild("FallbackSignal")
+	return if module then (require :: any)(module) else { On = function() return false end, Report = function() end, Withdraw = function() end }
+end)()
 
 -- a543 (L-495) : objet d'une annonce venue d'un autre serveur (remote BigAnnounce), montré dans BigAnnounce.
 type Big = { ItemId: string, Who: string, Name: string, Income: number, Weight: number }
@@ -285,6 +290,11 @@ local function pump()
 				banner.Visible = bannerShown
 			end
 		elseif gui == nil or not fill(gui, entry) then
+			FallbackSignal.Report(
+				"Announce",
+				if gui == nil then "écran absent" else "écran incomplet : Banner et Banner.Message (TextLabel) attendus",
+				`PlayerGui.{Settings.Screen}`
+			)
 			fallback(entry)
 		else
 			shown = entry.Plain

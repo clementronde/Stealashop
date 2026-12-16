@@ -1374,6 +1374,65 @@ local function checkScreen(category: string, gui: Instance, screen: Screen)
 	end
 end
 
+-- F-048 (chantier de fidélité du 16/12, lot L ; Features.FallbackSignal / …Dev, Shared/FallbackSignal) : les replis connus du
+-- code (FallbackSignal.Known), annoncés au début du Play : asset absent = avertissement (le repli gris s'affichera), asset
+-- présent mais d'une autre classe ou sans ses éléments indispensables (Need) = problème (le code le remplace en entier par
+-- son repli). Les replis d'éléments (Where = "Element") et ceux pas encore branchés (Later) se disent seulement en jeu, une
+-- fois, par FallbackSignal.Report. Interrupteur coupé ou module absent (bancs) : rien, comme avant.
+local function checkFallbacks()
+	local module = Shared:FindFirstChild("FallbackSignal")
+	local ok, signal = pcall(function(): any
+		return if module then (require :: any)(module) else nil
+	end)
+	if not ok or type(signal) ~= "table" or type(signal.Known) ~= "table" or not signal.On() then
+		return
+	end
+	local billboardPath = `ReplicatedStorage.{table.concat(UI.BillboardFolder, ".")}`
+	local billboards = walk(ReplicatedStorage, UI.BillboardFolder)
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	for _, entry in signal.Known do
+		if entry.Later ~= nil then
+			continue
+		end
+		local root: Instance? = nil
+		local rootPath = ""
+		local category = "UI"
+		if entry.Where == "StarterGui" then
+			root, rootPath = StarterGui, "StarterGui"
+		elseif entry.Where == "Billboards" then
+			root, rootPath, category = billboards, billboardPath, "Billboards"
+		elseif entry.Where == "Assets" then
+			root, rootPath = assets, "ReplicatedStorage.Assets"
+			category = if entry.Class == "BillboardGui" then "Billboards" else "Objets"
+		else
+			continue
+		end
+		local file = string.match(entry.File, "([^/]+)%.luau$") or entry.File
+		local found = if root then root:FindFirstChild(entry.Asset, entry.Where ~= "StarterGui") else nil
+		if found == nil then
+			warning(category, `Replis · {entry.Asset} absent de {rootPath} : {file} affichera son repli gris (F-048)`)
+		elseif entry.Class ~= nil and not found:IsA(entry.Class) then
+			problem(
+				category,
+				`Replis · {found:GetFullName()} est un {found.ClassName}, attendu {entry.Class} : {file} le remplace par son repli gris (F-048)`
+			)
+		elseif entry.Need ~= nil then
+			local missing: { string } = {}
+			for _, path in entry.Need do
+				if Find.path(found, path) == nil then
+					table.insert(missing, path)
+				end
+			end
+			if #missing > 0 then
+				problem(
+					category,
+					`Replis · {found:GetFullName()} présent mais incomplet ({listNames(missing)} manquant) : {file} le remplace en entier par son repli gris (F-048)`
+				)
+			end
+		end
+	end
+end
+
 -- Un écran rangé ailleurs que là où le code le cherche.
 local function findElsewhere(name: string): Instance?
 	for _, root in { StarterGui, ReplicatedStorage, ServerStorage, Workspace } :: { Instance } do
@@ -1922,6 +1981,7 @@ local function run()
 		checkRetiredUi("UI", retired.Screens, StarterGui, "StarterGui")
 		checkRetiredUi("Billboards", retired.Billboards, walk(ReplicatedStorage, UI.BillboardFolder), billboardPath)
 	end
+	checkFallbacks() -- F-048
 	local jobs: { Job } = {}
 	breathe()
 	checkPlayerAnimations(jobs)

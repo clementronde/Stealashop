@@ -43,6 +43,11 @@ local Offline = require(Shared:WaitForChild("Config"):WaitForChild("Offline"))
 local UiMotion = require(Shared:WaitForChild("Config"):WaitForChild("UiMotion")) -- audit copie conforme 15/12
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local Format = require(Shared:WaitForChild("Format"))
+-- F-048 : repli signalé en DEV (Shared/FallbackSignal) ; module absent (faux arbres des bancs) : rien.
+local FallbackSignal: any = (function(): any
+	local module = Shared:FindFirstChild("FallbackSignal")
+	return if module then (require :: any)(module) else { On = function() return false end, Report = function() end, Withdraw = function() end }
+end)()
 -- a532 : Shared/LoadingGate (absent, anciens arbres : rien n'attend).
 local loadingGateModule = Shared:FindFirstChild("LoadingGate")
 local LoadingGate: any = nil
@@ -379,6 +384,7 @@ local function fallback()
 	end
 	local amount = pending()
 	reportOnce("screen", `[Offline] écran {SCREEN} absent de PlayerGui : gains hors ligne réclamés sans écran`)
+	FallbackSignal.Report("Offline", "écran absent (ou incomplet) : gains hors ligne réclamés sans écran, par une notification", `PlayerGui.{SCREEN}`)
 	if sendClaim() then
 		notify(string.format(Offline.Message, Format.money(amount)), "Info")
 	end

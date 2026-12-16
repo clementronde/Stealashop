@@ -40,6 +40,11 @@ local RarityHalo = require(Shared:WaitForChild("RarityHalo"))
 local Contract = Shared:WaitForChild("Contract")
 local Find = require(Contract:WaitForChild("Find"))
 local UI = require(Contract:WaitForChild("UI"))
+-- F-048 : repli signalé en DEV (Shared/FallbackSignal) ; module absent (faux arbres des bancs) : rien.
+local FallbackSignal: any = (function(): any
+	local module = Shared:FindFirstChild("FallbackSignal")
+	return if module then (require :: any)(module) else { On = function() return false end, Report = function() end, Withdraw = function() end }
+end)()
 
 type InventoryApi = {
 	GetInventory: () -> { Items: { { Uid: string, Income: number } } },
@@ -79,6 +84,11 @@ local function billboard(): BillboardGui
 	if template and template:IsA("BillboardGui") then
 		return template:Clone() :: BillboardGui
 	end
+	FallbackSignal.Report(
+		"HeldIncome",
+		"billboard absent (ou pas un BillboardGui)",
+		`ReplicatedStorage.{table.concat(UI.BillboardFolder, ".")}.{CONF.Billboard}`
+	)
 	if IS_STUDIO and not fallbackSaid then
 		fallbackSaid = true
 		print(`[HeldIncomeController] {CONF.Billboard} absent : billboard de repli au-dessus de l'objet en main`)

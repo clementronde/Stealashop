@@ -136,6 +136,13 @@ local function clementTexture(name: string): string?
 		end
 	end
 	reportOnce(name, `texture {name} pas encore livrée dans ReplicatedStorage/Assets (MOD-045) : effet V0`)
+	-- F-048 (Features.FallbackSignal) : une ligne par texture absente, en DEV ; module absent (bancs) : rien.
+	local signal = script.Parent:FindFirstChild("FallbackSignal")
+	if signal then
+		pcall(function()
+			(require(signal :: any) :: any).Report(`CosmeticTexture:{name}`, "texture absente (Decal) : effet V0 du code", `ReplicatedStorage.{ASSETS_FOLDER}.{name}`)
+		end)
+	end
 	return nil
 end
 

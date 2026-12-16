@@ -4278,6 +4278,14 @@ local Features = {
 	UpgradesListSlots = false,
 	-- Cantin 16/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	UpgradesListSlotsDev = true,
+	-- F-048 (chantier de fidélité du 16/12, lot L ; Shared/FallbackSignal) : un repli du code qui remplace un écran, un billboard,
+	-- un modèle ou un élément de Clément absent ou incomplet se dit UNE fois dans la sortie (« [Contrat] Replis · », cause et
+	-- chemin), rien à l'écran ; le ContractChecker annonce au début du Play les écrans et billboards de la liste absents ou
+	-- incomplets ; un écran de Clément arrivé après son repli le remplace (repli détruit, un seul branchement : Lockpick,
+	-- UI_Announcement, cabine d'essayage, améliorations). Jamais en PROD. false = exactement comme avant.
+	FallbackSignal = false,
+	-- F-048 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	FallbackSignalDev = true,
 }
 
 export type Features = typeof(Features)

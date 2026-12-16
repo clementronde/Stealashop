@@ -56,6 +56,11 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
+-- F-048 : repli signalé en DEV (Shared/FallbackSignal) ; module absent (faux arbres des bancs) : rien.
+local FallbackSignal: any = (function(): any
+	local module = Shared:FindFirstChild("FallbackSignal")
+	return if module then (require :: any)(module) else { On = function() return false end, Report = function() end, Withdraw = function() end }
+end)()
 local UiMotion = require(Shared:WaitForChild("Config"):WaitForChild("UiMotion"))
 -- L-842 : genre des refus « inventaire plein » (Shared/InventoryFullAlert, envoyé par le serveur interrupteur allumé).
 local INVENTORY_FULL_KIND: string = require(Shared:WaitForChild("InventoryFullAlert")).Kind
@@ -601,6 +606,9 @@ local function display(message: string, kind: string?, count: number?, queued: b
 	local label: TextLabel?
 	local isFallback = screen == nil
 	if screen and template then
+		if fallback then
+			FallbackSignal.Withdraw("Notify", `PlayerGui.{SCREEN_NAME}.{TEMPLATE}`)
+		end
 		destroyFallback()
 		local copy = template:Clone()
 		copy.Name = `{TEMPLATE}_{order}`
@@ -618,6 +626,11 @@ local function display(message: string, kind: string?, count: number?, queued: b
 		end
 		once("screen", `messages dans l'écran {SCREEN_NAME} de Clément`)
 	else
+		FallbackSignal.Report(
+			"Notify",
+			`ni {TOAST_SCREEN}.{TOAST_TEMPLATE} (TextLabel) ni {SCREEN_NAME}.{TEMPLATE} : messages dans le bandeau gris du code`,
+			`PlayerGui.{TOAST_SCREEN}`
+		)
 		local toast, toastLabel = makeToast(fallbackStack(playerGui), kind)
 		toast.LayoutOrder = order
 		object, label = toast, toastLabel

@@ -112,6 +112,11 @@ local Rarities = require(ConfigFolder:WaitForChild("Rarities")) :: any
 local Tools = require(ConfigFolder:WaitForChild("Tools")) :: any
 local Guards = require(ConfigFolder:WaitForChild("Guards")) :: any
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
+-- F-048 : repli signalé en DEV (Shared/FallbackSignal) ; module absent (faux arbres des bancs) : rien.
+local FallbackSignal: any = (function(): any
+	local module = Shared:FindFirstChild("FallbackSignal")
+	return if module then (require :: any)(module) else { On = function() return false end, Report = function() end, Withdraw = function() end }
+end)()
 local Icons = require(Shared:WaitForChild("Contract"):WaitForChild("Icons"))
 local TutorialV4 = require(Shared:WaitForChild("TutorialV4"))
 local GuardLightCone = require(Shared:WaitForChild("GuardLightCone")) :: any
@@ -721,6 +726,7 @@ local function resolveObjective(needed: boolean): Objective?
 		if fallbackObjective then
 			fallbackObjective.gui:Destroy()
 			fallbackObjective = nil
+			FallbackSignal.Withdraw("TutorialObjective", `PlayerGui.{OBJECTIVE_SCREEN}`)
 		end
 		return cached
 	end
@@ -729,6 +735,11 @@ local function resolveObjective(needed: boolean): Objective?
 		fallbackObjective = nil
 	end
 	if fallbackObjective == nil and needed then
+		FallbackSignal.Report(
+			"TutorialObjective",
+			if gui:FindFirstChild(OBJECTIVE_SCREEN) then "écran incomplet : ObjectiveLabel manquant (ou pas un ScreenGui)" else "écran absent",
+			`PlayerGui.{OBJECTIVE_SCREEN}`
+		)
 		fallbackObjective = makeObjective(gui)
 	end
 	return fallbackObjective
@@ -816,6 +827,7 @@ local function resolveGesture(needed: boolean): Gesture?
 		if fallbackGesture then
 			fallbackGesture.gui:Destroy()
 			fallbackGesture = nil
+			FallbackSignal.Withdraw("TutorialGesture", `PlayerGui.{GESTURE_SCREEN}`)
 		end
 		return cached
 	end
@@ -824,6 +836,11 @@ local function resolveGesture(needed: boolean): Gesture?
 		fallbackGesture = nil
 	end
 	if fallbackGesture == nil and needed then
+		FallbackSignal.Report(
+			"TutorialGesture",
+			if screen then `classe inattendue ({screen.ClassName} au lieu de ScreenGui)` else "écran absent",
+			`PlayerGui.{GESTURE_SCREEN}`
+		)
 		fallbackGesture = makeGesture(gui)
 	end
 	return fallbackGesture
@@ -984,6 +1001,9 @@ local function showCorners(object: Instance?, point: Vector3, pulse: boolean, pe
 	if existing == nil or existing.Parent == nil then
 		local made = assetBillboard(TARGET_BB)
 		Corners.Fallback = made == nil
+		if made == nil then
+			FallbackSignal.Report("TutorialTarget", "billboard absent (ou pas un BillboardGui)", `ReplicatedStorage.Assets.UI.{TARGET_BB}`)
+		end
 		billboard = if made then made else makeCorners()
 		billboard.AlwaysOnTop = true
 		billboard.ResetOnSpawn = false
@@ -1211,6 +1231,7 @@ local function updateShopSign(wanted: boolean)
 		if made then
 			sign = made
 		else
+			FallbackSignal.Report("YourShop", "billboard absent (ou pas un BillboardGui)", `ReplicatedStorage.Assets.UI.{SHOP_BB}`)
 			sign = Instance.new("BillboardGui")
 			sign.Name = "YourShopV0"
 			sign.Size = UDim2.fromScale(10, 2.5)

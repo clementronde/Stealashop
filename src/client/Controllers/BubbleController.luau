@@ -51,6 +51,11 @@ local Settings = require(Config:WaitForChild("Settings"))
 local MarkerSounds = require(Shared:WaitForChild("Anim"):WaitForChild("MarkerSounds"))
 local BubbleSounds = require(Shared:WaitForChild("BubbleSounds"))
 local LiveFeatures = require(Shared:WaitForChild("LiveFeatures"))
+-- F-048 : repli signalé en DEV (Shared/FallbackSignal) ; module absent (faux arbres des bancs) : rien.
+local FallbackSignal: any = (function(): any
+	local module = Shared:FindFirstChild("FallbackSignal")
+	return if module then (require :: any)(module) else { On = function() return false end, Report = function() end, Withdraw = function() end }
+end)()
 local HudFixes = require(Config:WaitForChild("HudFixes1612")) -- lot G du 16/12
 
 local SPEC = Bubbles.Client
@@ -524,6 +529,12 @@ local function onSpawn(id: string, multiplier: number, lifetime: number, price: 
 			end
 		end
 	else
+		local wanted = if paidPrice ~= nil then SPEC.PaidTemplate else SPEC.Template
+		FallbackSignal.Report(
+			if paidPrice ~= nil then "TrainBubblePaid" else "TrainBubble",
+			"billboard absent (ou pas un BillboardGui)",
+			`ReplicatedStorage.Assets.UI.{wanted}`
+		)
 		gui = buildFallback(multiplier, size, shine, paidPrice, showPrice)
 	end
 	-- Lot G (L-935 point 11, Features.HudFixes1612) : plus de liseré jaune sur une bulle payante : les UIStroke jaunes de la copie

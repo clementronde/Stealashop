@@ -52,6 +52,11 @@ local Unbox = require(Config:WaitForChild("Unbox"))
 local HeldItem = require(Config:WaitForChild("HeldItem"))
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local UI = require(Shared:WaitForChild("Contract"):WaitForChild("UI"))
+-- F-048 : repli signalé en DEV (Shared/FallbackSignal) ; module absent (faux arbres des bancs) : rien.
+local FallbackSignal: any = (function(): any
+	local module = Shared:FindFirstChild("FallbackSignal")
+	return if module then (require :: any)(module) else { On = function() return false end, Report = function() end, Withdraw = function() end }
+end)()
 -- Cantin 29/11 (bug 4) : Shared/HugeItems, protégé (absent : comme avant).
 local HugeItems: any = (function(): any
 	local found = Shared:FindFirstChild("HugeItems")
@@ -231,6 +236,11 @@ local function antiTheftBillboard(): BillboardGui
 	if template and template:IsA("BillboardGui") then
 		return template:Clone() :: BillboardGui
 	end
+	FallbackSignal.Report(
+		"AntiTheft",
+		"billboard absent (ou pas un BillboardGui)",
+		`ReplicatedStorage.{table.concat(UI.BillboardFolder, ".")}.{ANTI_THEFT_BILLBOARD}`
+	)
 	if not antiTheftMissingWarned then
 		antiTheftMissingWarned = true
 		print(`[UnboxController] {ANTI_THEFT_BILLBOARD} pas encore livré : billboard V0 au-dessus des objets sous antivol`)
