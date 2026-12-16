@@ -4015,6 +4015,23 @@ local Features = {
 	UnboxV22Fixes = false,
 	-- A0 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	UnboxV22FixesDev = true,
+	-- Lot A, passe A1 (F-002 ; Clément 16/12, L-922 réponse 6 et L-929 point 7) : film v22b dans n'importe quel magasin. Au
+	-- lieu de l'assert « Obstacle dans l'allée » de la démo (film arrêté, simple clignement), les meubles qui coupent la vue
+	-- entre la caméra du film et la scène sont cachés en local par Reveal/HideShelves (sa règle : sol, murs et plafond
+	-- jamais), puis rendus après le film (bloc ADAPT déclaré, ShelfOpen/CinemaV22Scene). Lu à chaque ouverture. Éteint en
+	-- PROD (C2) ; false = l'assert de la démo, exactement comme avant.
+	CinemaV22AisleFix = false,
+	-- A1 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	CinemaV22AisleFixDev = true,
+	-- Lot A, passe A1 (F-013 et F-011) : (F-013) les pièces cachées en local par une scène d'ouverture (perso pendant le film
+	-- v22b, colis du rayon…) passent par UI/LocalHide, un seul arbitre à compteur : cachées tant qu'une scène les tient,
+	-- recachées si un autre code les change, valeur d'avant remise par la dernière ; (F-011) fin du film v22b : le film ne
+	-- rend que le champ de vision, RevealController rend la place, le type et le sujet de la caméra dans la même image (coupe
+	-- sèche d'aujourd'hui). RevealController, ShelfOpen/CinemaV22Scene ; lu au début de chaque scène. Éteint en PROD (C2) ;
+	-- false = exactement comme avant.
+	RevealHostFix1612 = false,
+	-- A1 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	RevealHostFix1612Dev = true,
 }
 
 export type Features = typeof(Features)

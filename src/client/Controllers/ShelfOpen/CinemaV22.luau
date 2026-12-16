@@ -367,14 +367,14 @@ local function restaurer()
     banc:Destroy()
     if not actif then return end
     actif=false
--- ADAPT L-912 (5) : caméra d'Edit (Fixed) ; en jeu, RevealController rend la caméra du joueur après le film
+-- ADAPT L-912 (5) : caméra d'Edit (Fixed) ; en jeu, RevealController rend la caméra du joueur après le film (options.hote : le film ne rend que le champ de vision, RevealController rend type, sujet et place dans la même image)
 --|     cam.CFrame,cam.FieldOfView,cam.CameraType=avant,fov,Enum.CameraType.Fixed
 --|     task.delay(1,function()
 --|         if workspace.CurrentCamera==cam and seance.banc==banc and not actif then
 --|             cam.CameraType=Enum.CameraType.Fixed
 --|         end
 --|     end)
-    cam.CFrame,cam.FieldOfView=avant,fov
+    if options.hote then cam.FieldOfView=fov else cam.CFrame,cam.FieldOfView=avant,fov end
 -- FIN ADAPT
 end
     local function jouer()
@@ -1004,10 +1004,24 @@ end
     local param=RaycastParams.new()
     param.FilterType=Enum.RaycastFilterType.Include
     param.FilterDescendantsInstances={workspace.Map}
+-- ADAPT L-912 (2) : scène dans le magasin du joueur : les meubles qui coupent la vue sont cachés en local (options.degager, Reveal/HideShelves : sol et murs gardés ; Clément 16/12, L-922 réponse 6) au lieu d'arrêter le film
+--|     for _,v in {Vector3.new(),Vector3.new(0,haut,0),Vector3.new(-1,.7,0),Vector3.new(1,.7,0)} do
+--|         local hit=workspace:Raycast(cf.Position,base:PointToWorldSpace(v+Vector3.yAxis*.08)-cf.Position,param)
+--|         assert(not hit or hit.Instance.Transparency>.94,"Obstacle dans l'allée")
+--|     end
+    local vises={}
     for _,v in {Vector3.new(),Vector3.new(0,haut,0),Vector3.new(-1,.7,0),Vector3.new(1,.7,0)} do
-        local hit=workspace:Raycast(cf.Position,base:PointToWorldSpace(v+Vector3.yAxis*.08)-cf.Position,param)
-        assert(not hit or hit.Instance.Transparency>.94,"Obstacle dans l'allée")
+        table.insert(vises,base:PointToWorldSpace(v+Vector3.yAxis*.08))
     end
+    if options.degager then
+        options.degager(cf.Position,vises)
+    else
+        for _,p in vises do
+            local hit=workspace:Raycast(cf.Position,p-cf.Position,param)
+            assert(not hit or hit.Instance.Transparency>.94,"Obstacle dans l'allée")
+        end
+    end
+-- FIN ADAPT
     local barres,bords={},{}
     for i=1,2 do
         barres[i]=frame(ecran,"Bande"..i,35,{AnchorPoint=Vector2.new(0,i-1),Position=UDim2.fromScale(0,i-1),

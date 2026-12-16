@@ -175,6 +175,37 @@ local CinemaV22Scene: any = (function(): any
 	local ok, result = pcall(require, module :: any)
 	return if ok and type(result) == "table" then result else nil
 end)()
+-- Lot A du chantier de fidélité (16/12), F-013 et F-011 (Features.RevealHostFix1612 / RevealHostFix1612Dev, lu au début de
+-- chaque scène, scene.hostFix) : (F-013) les pièces cachées en local par une scène passent par UI/LocalHide (un seul
+-- arbitre : la pièce reste cachée tant qu'une scène la tient, recachée si un autre code la change, valeur d'avant remise
+-- par la dernière) ; (F-011) fin du film v22b : le film ne rend que le champ de vision, RevealController rend place, type et
+-- sujet de la caméra dans la même image (v22Land). Coupé, ou module absent : exactement comme avant.
+local LocalHide: any = (function(): any
+	local folder = script.Parent:FindFirstChild("UI")
+	local module = if folder then folder:FindFirstChild("LocalHide") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
+local function hostFixOn(): boolean
+	if LocalHide == nil then
+		return false
+	end
+	local ok, on = pcall(function(): boolean
+		local features = require(Config:WaitForChild("Features")) :: any
+		if features.RevealHostFix1612 == true then
+			return true
+		end
+		if features.RevealHostFix1612Dev ~= true then
+			return false
+		end
+		local ids = Config:FindFirstChild("ProductIds")
+		return ids ~= nil and ids:IsA("ModuleScript") and (require(ids :: any) :: any).IsDev == true
+	end)
+	return ok and on == true
+end
 -- L-706 : « animations réduites » (Reveal/Card.Reduced : Settings.VfxReduced ou ReducedMotionEnabled de Roblox).
 local function reducedMotion(): boolean
 	if Card and type(Card.Reduced) == "function" then
@@ -333,6 +364,7 @@ type Scene = {
 	chest: any, -- L-894 : état de Reveal/Chest (nil : l'ouverture d'aujourd'hui)
 	v22: any, -- L-912 : film de ShelfOpen/CinemaV22Scene (nil : l'ouverture d'aujourd'hui)
 	pickLucks: { [number]: number }?, -- L-912 : scène de crochetage, vraie luck après 0, 1, 2… réussites (RevealPick)
+	hostFix: boolean, -- lot A, F-013 / F-011 : Features.RevealHostFix1612, lu au début de la scène
 }
 
 -- L-604 : passage de la scène de crochetage à la cinématique (handOverPick) : place du perso et luck montrée à ce moment
@@ -464,11 +496,41 @@ local function partsOf(root: Instance): { BasePart }
 	return out
 end
 
+-- Lot A, F-013 : clé de la scène dans UI/LocalHide.
+local function hideKey(scene: Scene): string
+	return "Reveal:" .. tostring(scene.id)
+end
+
 local function hideLocal(scene: Scene, root: Instance)
+	if scene.hostFix and LocalHide then
+		-- F-013 : UI/LocalHide tient la pièce ; scene.hidden garde la liste (pièces à ignorer par les rayons de la caméra).
+		for _, part in partsOf(root) do
+			if scene.hidden[part] == nil then
+				scene.hidden[part] = part.LocalTransparencyModifier
+			end
+			LocalHide.Hide(hideKey(scene), part)
+		end
+		return
+	end
 	for _, part in partsOf(root) do
 		if scene.hidden[part] == nil then
 			scene.hidden[part] = part.LocalTransparencyModifier
 			part.LocalTransparencyModifier = 1
+		end
+	end
+end
+
+-- Pièces cachées par `scene` (hideLocal) rendues : par UI/LocalHide (F-013), sinon leur valeur d'avant, comme avant.
+local function showHidden(scene: Scene, hidden: { [BasePart]: number })
+	if scene.hostFix and LocalHide then
+		for part in hidden do
+			LocalHide.Show(hideKey(scene), part)
+		end
+		return
+	end
+	for part, value in hidden do
+		if part.Parent ~= nil then
+			part.LocalTransparencyModifier = value
 		end
 	end
 end
@@ -790,11 +852,7 @@ local function endReturn()
 	if current.fade and Unbox then
 		Unbox.ScreenFade(current.fade, 1)
 	end
-	for part, value in current.hidden do
-		if part.Parent ~= nil then
-			part.LocalTransparencyModifier = value
-		end
-	end
+	showHidden(current.scene, current.hidden)
 end
 
 -- Distance libre de `origin` vers `target` : ce qui les sépare, moins Margin (jamais derrière un mur, L-234). Les
@@ -2217,11 +2275,7 @@ local function finish(scene: Scene, reason: string)
 		inst:Destroy()
 	end
 	table.clear(scene.created)
-	for part, value in scene.hidden do
-		if part.Parent ~= nil then
-			part.LocalTransparencyModifier = value
-		end
-	end
+	showHidden(scene, scene.hidden)
 	table.clear(scene.hidden)
 	if IS_STUDIO then
 		print(`[Reveal] fin de {scene.id} ({reason})`)
@@ -2234,6 +2288,15 @@ local function v22Land(scene: Scene)
 		scene.doneSent = true
 		doneSent += 1
 		net.Client.RevealDone:Fire(scene.id)
+	end
+	local camera = Workspace.CurrentCamera
+	local from = scene.blendFrom
+	if scene.hostFix and scene.cameraTaken and camera and from then
+		-- Lot A, F-011 : seul écrivain de la place de la caméra en fin de film (le film ne rend que le champ de vision) ;
+		-- type et sujet dans la même image (finish → giveCamera). Coupe sèche d'aujourd'hui (retour doux : choix de Clément).
+		pcall(function()
+			camera.CFrame = from
+		end)
 	end
 	finish(scene, "film v22b fini")
 end
@@ -2563,6 +2626,8 @@ local function beginV22(scene: Scene, slotFrame: CFrame, aisleDir: Vector3)
 		Lucks = if handed then handed.lucks else nil,
 		Scale = scaleOf(payload),
 		Base = CFrame.lookAt(point, point + aisle),
+		Store = store, -- lot A, F-002 : meubles qui coupent la vue du film cachés dans ce magasin (CinemaV22AisleFix)
+		Exclude = { shelfBox, localPlayer.Character } :: { any },
 	})
 	if not okOptions or options == nil then
 		sayOnce(`v22:{tostring(why or options)}`, `cinématique v22b impossible ({tostring(why or options)}) : l'ouverture d'aujourd'hui`)
@@ -2707,6 +2772,7 @@ local function begin(payload: Payload)
 		chest = nil,
 		v22 = nil,
 		pickLucks = if payload.Pick then { [0] = payload.PickLuck or 1 } else nil,
+		hostFix = hostFixOn(), -- lot A, F-013 / F-011
 	}
 	-- L-568 : interrupteur lu une fois par scène ; Index lu avant que l'objet n'y entre (au retour en zone safe).
 	scene.v2 = cardV2()

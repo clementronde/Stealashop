@@ -220,6 +220,7 @@ ON_FRAME = function()
 		return
 	end
 	seen.gui = true
+	LAST_FILM_CF = camera.CFrame -- lot A, F-011 : place de la caméra à la dernière image où l'écran du film est là
 	local luck, luckHolder = textOf(gui, "Luck")
 	if luck and luckHolder.Visible and luck ~= "" and luck ~= seen.lucks[#seen.lucks] then
 		table.insert(seen.lucks, luck)
@@ -244,6 +245,17 @@ ON_FRAME = function()
 	if camera.CameraType == "Enum.CameraType.Scriptable" then
 		seen.scripted = true
 	end
+end
+
+-- Lot A, F-011 (RevealHostFix1612, allumé dans le DEV) : en fin de film, le film ne rend que le champ de vision ; la place
+-- de la caméra reste celle de sa dernière image (RevealController.v22Land la rend, avec type et sujet, dans la même image :
+-- banc v22hote). Coupé : le film remet place et champ de vision d'avant (attente d'avant, tests.luau.avant-f011).
+local HOTE = Scene.FeatureOn ~= nil and Scene.FeatureOn("RevealHostFix1612")
+local function cameraBack()
+	if HOTE then
+		return camera.FieldOfView == 70 and LAST_FILM_CF ~= nil and cfClose(camera.CFrame, LAST_FILM_CF, 1e-6)
+	end
+	return cfClose(camera.CFrame, CFrame.new(0, 10, 20), 1e-6) and camera.FieldOfView == 70
 end
 
 local function play(label, input, expect)
@@ -292,7 +304,8 @@ local function play(label, input, expect)
 		end
 	end
 	check(left == 0, `{label} : ni écran, ni son, ni rayon laissé ({left})`)
-	check(cfClose(camera.CFrame, CFrame.new(0, 10, 20), 1e-6) and camera.FieldOfView == 70, `{label} : caméra remise (place et champ de vision d'avant)`)
+	check(cameraBack(), `{label} : caméra remise ({if HOTE then "champ de vision d'avant, place laissée à RevealController" else "place et champ de vision d'avant"})`)
+	camera.CFrame = CFrame.new(0, 10, 20) -- ce que fait RevealController.v22Land (F-011)
 	check(#playerGui:GetChildren() == 0, `{label} : PlayerGui intact`)
 end
 
@@ -382,7 +395,7 @@ local function nothingLeft()
 			left += 1
 		end
 	end
-	return left == 0 and cfClose(camera.CFrame, CFrame.new(0, 10, 20), 1e-6) and camera.FieldOfView == 70
+	return left == 0 and cameraBack()
 end
 do
 	seen = { lucks = {}, perfects = 0, inPerfect = false, perfectBelow = true, last = {}, gui = false, scripted = false }
