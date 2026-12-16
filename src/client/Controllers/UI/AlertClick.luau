@@ -35,7 +35,7 @@ local SLOP = UiMotion.ClickZone.TouchSlop -- px de glissé au-delà desquels ce 
 local MAX_PRESSES = 8 -- appuis sans relâché gardés au plus
 
 type Press = {
-	owner: Instance,
+	owner: GuiObject,
 	badge: GuiObject,
 	input: InputObject,
 	kind: Enum.UserInputType,
