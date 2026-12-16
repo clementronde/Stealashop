@@ -59,7 +59,7 @@ h3{font:800 14px/1.2 var(--f);margin:0 0 10px;color:var(--mute);letter-spacing:.
 .r-4{grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr))}
 .r-studio{grid-template-columns:minmax(0,1fr) 340px}
 @media(max-width:1000px){.r-hero,.r-3,.r-4,.r-studio{grid-template-columns:minmax(0,1fr)}}
-.status{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:14px 0 16px}
+.status{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px;margin:14px 0 16px}
 .st{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 16px;border-radius:var(--r);background:var(--panel);border:1px solid var(--line);border-left:6px solid var(--c);color:var(--ink)}
 .st b{font:900 26px/1 var(--f);color:var(--c)}
 .st span{font:700 14px/1.25 var(--f)}
@@ -186,6 +186,12 @@ ul.list li{display:flex;gap:10px;align-items:baseline;padding:7px 0;border-top:1
 .tc{background:var(--panel);border:1px solid var(--line);border-left:6px solid var(--c,#FF7A1C);border-radius:var(--r);padding:14px 16px}
 .tc header{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--mute);font-weight:700}
 .tc header .id{font-size:13px;padding:2px 8px}
+.tg{margin-top:12px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:10px 14px}
+.tg summary{cursor:pointer;font-weight:800;color:var(--mute)}
+.tg summary b{color:#fff;margin-right:6px}
+.tg[open] summary{margin-bottom:10px}
+.tg .tc{margin-top:10px}
+.tc header .wt{margin-left:auto;padding:2px 8px;border-radius:6px;background:#2a2a38;color:#c9c9d6;font-weight:700}
 .tc .tx{margin:8px 0 0;font-weight:600;font-size:15px;line-height:1.45;overflow-wrap:anywhere}
 .tc .tx.clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .act{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:12px}
@@ -301,7 +307,7 @@ footer{color:var(--mute);font-size:13px;padding:20px 0 40px;border-top:1px solid
   <div class="row r-4">
     <div class="panel"><h3>CLÉMENT ATTEND DE TOI</h3><ul class="list" id="forCantin"></ul></div>
     <div class="panel"><h3>À ALLUMER EN PROD</h3><div class="big" style="color:var(--dev)" id="kDev">–</div><p class="note" id="kDevN"></p></div>
-    <a class="panel" href="#tests"><h3>TES TESTS</h3><div class="big" id="kTestCa">–</div><p class="note">dans la liste « Tests à faire » de la liaison ; clique pour les valider</p></a>
+    <a class="panel" href="#tests"><h3>TES TESTS</h3><div class="big" id="kTestCa">–</div><p class="note">à jouer maintenant (liaison et dernier plan de tests) ; les autres attendent, avec leur raison ; clique pour les valider</p></a>
     <div class="panel"><h3>TES AGENTS</h3><ul class="list" id="agCa"></ul><p class="note" id="agCaN"></p></div>
   </div>
   <div class="panel" style="margin-top:16px"><h3>TES DERNIERS COMMITS</h3><ul class="feed" id="feedCa2"></ul></div>
@@ -533,7 +539,7 @@ function renderNumbers(){
   const T=S.taches, I=S.interrupteurs;
   if(T){
     const relire=T.cols.attente.filter(x=>x[5]==='tâche'&&x[2]==='cl').length;
-    $('kpiC').innerHTML=`<a class="kpi click" href="#tests"><div class="big">${T.tests.cl}</div><small>tests en jeu pour toi</small></a><div class="kpi"><div class="big">${T.plan.done}/${T.plan.total}</div><small>cases de PLAN-001</small></div><div class="kpi"><div class="big">${relire}</div><small>livraisons d'agents à relire</small></div>`;
+    $('kpiC').innerHTML=`<a class="kpi click" href="#tests"><div class="big">${T.tests.cl}</div><small>tests à jouer pour toi</small></a><div class="kpi"><div class="big">${T.plan.done}/${T.plan.total}</div><small>cases de PLAN-001</small></div><div class="kpi"><div class="big">${relire}</div><small>livraisons d'agents à relire</small></div>`;
     $('kTestCa').textContent=T.tests.ca;
     const maj=new Set(T.maj.ids||[]);
     const mine=T.cols.afaire.filter(x=>x[2]==='ca'&&x[5]==='liaison').sort((a,b)=>(maj.has(b[0])-maj.has(a[0]))||(+b[0].slice(2)-+a[0].slice(2))).slice(0,6);
@@ -785,24 +791,33 @@ let tfil='moi',tshown=30;
 function tcard(t){
   const [id,qui,tx,ts,own]=t,gone=t[5]===true,r=ret(id),st=retState(id,!gone);
   const c=own==='cl'?'var(--gold)':own==='ca'?'var(--blue)':'#FF7A1C';
-  return `<article class="tc" data-t="${esc(id)}" style="--c:${c}"><header><span class="id">${esc(id)}</span><span>${esc(own==='both'?'Clément et Cantin':lab[own]||'')}</span>${qui?`<span>· ${esc(qui)}</span>`:''}${ts?`<span>· depuis ${esc(days(ts))}</span>`:''}</header>
+  return `<article class="tc" data-t="${esc(id)}" style="--c:${c}"><header><span class="id">${esc(id)}</span><span>${esc(own==='both'?'Clément et Cantin':lab[own]||'')}</span>${qui?`<span>· ${esc(qui)}</span>`:''}${ts?`<span>· depuis ${esc(days(ts))}</span>`:''}${t[6]?`<span class="wt">${esc(t[6])}</span>`:''}</header>
    <p class="tx clamp">${esc(tx).replace(/`([^`]+)`/g,'<code>$1</code>')}</p>${String(tx).length>230?'<button class="link" data-x="more">Lire tout</button>':''}
    <div class="act">${st?`<span class="sent" style="--c:${st.c}">${esc(st.t)}</span>${!gone&&!r.traite?'<button class="link" data-x="undo">Annuler</button>':''}${r.note?`<span class="note">« ${esc(r.note)} »</span>`:''}`:`<button class="btn sm" data-x="ok"><span class="out">VALIDÉ</span></button><button class="btn sm pink" data-x="ko"><span class="out">RATÉ</span></button>`}</div>
    <div class="kobox" hidden><textarea placeholder="Ce qui coince : ce que tu as vu, où, sur quel appareil" aria-label="Ce qui coince"></textarea><div class="act"><button class="btn sm pink" data-x="kosend"><span class="out">ENVOYER À L'IA</span></button><button class="ghost" data-x="kocancel">Annuler</button></div></div></article>`;
 }
+const TGRP=[['bloque','Bloqués : attendent un correctif, le code ou un élément'],['seul','Sortent seuls : règle des 7 jours, rien à faire sauf si tu vois un défaut'],['claude','Claude vérifie d\'abord, sans Play'],['question','Questions à trancher'],['retrait','Obsolètes ou proposés au retrait']];
+const tOpen=new Set();
+const tgrp=t=>t[7]!==undefined?t[7]:(t[6]?'bloque':'');
 function renderTests(){
   const el=$('tlist');if(!el)return;if(el.contains(document.activeElement)&&document.activeElement.tagName==='TEXTAREA')return;
   const T=S.tests||[],who=me()==='cantin'?'ca':'cl',q=$('tq').value.trim().toLowerCase(),ids=new Set(T.map(t=>t[0]));
   const sent=Object.values(S.retours).filter(r=>r.type==='test');
-  const mine=T.filter(t=>t[4]===who||t[4]==='both');
+  const inTab=(t,f)=>f==='all'||(f==='moi'?(t[4]===who||t[4]==='both'):(t[4]===f||t[4]==='both'));
+  const jouer=f=>T.filter(t=>inTab(t,f)&&!tgrp(t)&&!ret(t[0])).length;
+  $('tchips').querySelectorAll('.chip').forEach(c=>{if(!c.dataset.l)c.dataset.l=c.textContent;c.textContent=c.dataset.f==='sent'?c.dataset.l:`${c.dataset.l} · ${jouer(c.dataset.f)}`;});
   const waiting=sent.filter(r=>ids.has(r.id)&&!r.traite).length,done=sent.filter(r=>r.traite||(T.length&&!ids.has(r.id))).length;
-  $('tStatus').innerHTML=`<div class="st" style="--c:#FF7A1C"><b>${mine.filter(t=>!ret(t[0])).length}</b><span>à tester pour toi</span></div><div class="st${waiting?'':' zero'}" style="--c:var(--wait)"><b>${waiting}</b><span>envoyés, pas encore traités par l'IA</span></div><div class="st" style="--c:var(--done)"><b>${done}</b><span>traités par l'IA</span></div>`;
+  const f0=tfil==='sent'?'moi':tfil,nAtt=T.filter(t=>inTab(t,f0)&&tgrp(t)).length;
+  $('tStatus').innerHTML=`<div class="st" style="--c:#FF7A1C"><b>${jouer(f0)}</b><span>${f0==='moi'?'à jouer pour toi':f0==='all'?'à jouer en tout':'à jouer pour '+(f0==='cl'?'Clément':'Cantin')}</span></div><div class="st${nAtt?'':' zero'}" style="--c:#8a8aa0"><b>${nAtt}</b><span>en attente (groupes repliés)</span></div><div class="st${waiting?'':' zero'}" style="--c:var(--wait)"><b>${waiting}</b><span>envoyés, pas encore traités par l'IA</span></div><div class="st" style="--c:var(--done)"><b>${done}</b><span>traités par l'IA</span></div>`;
   if(!T.length){el.innerHTML='<p class="empty">En attente des données…</p>';return;}
-  let L;
-  if(tfil==='sent')L=sent.sort((a,b)=>b.at-a.at).map(r=>T.find(t=>t[0]===r.id)||[r.id,'',r.titre||'',0,'',true]);
-  else L=T.filter(t=>tfil==='all'||(tfil==='moi'?(t[4]===who||t[4]==='both'):(t[4]===tfil||t[4]==='both'))).sort((a,b)=>(!!ret(a[0])-!!ret(b[0]))||(b[3]-a[3]));
-  if(q)L=L.filter(t=>(t[0]+' '+t[1]+' '+t[2]).toLowerCase().includes(q));
-  el.innerHTML=(L.slice(0,tshown).map(tcard).join('')||'<p class="empty">Aucun test avec ce filtre.</p>')+(L.length>tshown?`<button class="ghost" data-x="plus">Voir ${Math.min(30,L.length-tshown)} de plus (${L.length-tshown} restent)</button>`:'');
+  const hit=t=>!q||(t[0]+' '+t[1]+' '+t[2]+' '+(t[6]||'')).toLowerCase().includes(q);
+  if(tfil==='sent'){const L=sent.sort((a,b)=>b.at-a.at).map(r=>T.find(t=>t[0]===r.id)||[r.id,'',r.titre||'',0,'',true]).filter(hit);
+    el.innerHTML=L.map(tcard).join('')||'<p class="empty">Rien d\'envoyé pour l\'instant.</p>';return;}
+  const all=T.filter(t=>inTab(t,tfil)&&hit(t)),L=all.filter(t=>!tgrp(t)).sort((a,b)=>(!!ret(a[0])-!!ret(b[0]))||(b[3]-a[3]));
+  let h=(L.slice(0,tshown).map(tcard).join('')||'<p class="empty">Aucun test à jouer maintenant avec ce filtre.</p>')+(L.length>tshown?`<button class="ghost" data-x="plus">Voir ${Math.min(30,L.length-tshown)} de plus (${L.length-tshown} restent)</button>`:'');
+  for(const [g,lab] of TGRP){const G=all.filter(t=>tgrp(t)===g).sort((a,b)=>String(a[6]).localeCompare(String(b[6]))||(b[3]-a[3]));if(!G.length)continue;
+    h+=`<details class="tg" data-g="${g}"${tOpen.has(g)?' open':''}><summary><b>${G.length}</b> ${esc(lab)}</summary>${tOpen.has(g)?G.map(tcard).join(''):''}</details>`;}
+  el.innerHTML=h;
 }
 $('tlist').addEventListener('click',async e=>{
   const b=e.target.closest('[data-x]');if(!b)return;const x=b.dataset.x;
@@ -821,6 +836,7 @@ $('tlist').addEventListener('click',async e=>{
 });
 $('tchips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;tfil=b.dataset.f;tshown=30;$('tchips').querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===b));renderTests();});
 $('tq').addEventListener('input',()=>{tshown=30;renderTests();});
+$('tlist').addEventListener('toggle',e=>{const d=e.target;if(!d.matches||!d.matches('details.tg'))return;const g=d.dataset.g;if(d.open===tOpen.has(g))return;d.open?tOpen.add(g):tOpen.delete(g);renderTests();},true);
 
 function renderAll(){renderAgents();renderMaj();renderNumbers();drawBoard();renderVault();renderJeu();renderStats();renderTests();renderLive();if(openTaskId&&drawer.classList.contains('open')&&document.activeElement?.id!=='tNote')fillTask();}
 setInterval(()=>{drawCantin();renderLive();renderMaj();},15000);

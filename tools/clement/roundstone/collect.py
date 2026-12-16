@@ -88,6 +88,77 @@ def who_of(qui, txt=""):
     return "cl" if "Clément" in txt[:200] else "ca"
 
 
+def owner_of(qui, txt=""):
+    """Propriétaire d'un test d'après le début de « Qui » (« Cantin, … par Clément » reste à Cantin)."""
+    parts = [x.strip() for x in re.sub(r"\([^)]*\)?", "", qui).split(",")]
+    if not parts or not parts[0]:
+        return who_of(qui, txt)
+    head = [parts[0]] + [x for x in parts[1:] if re.match(r"(puis|ou|et) ", x)]
+    h = " ".join(head)
+    a, b = ("Clément" in h or "Clement" in h), ("Cantin" in h or "Ironix" in h)
+    return "both" if a and b else "cl" if a else "ca" if b else who_of(qui, txt)
+
+
+def latest_note(key):
+    files = sorted(f for f in git("ls-tree", "--name-only", "origin/main", "docs/claude/notes/").split()
+                   if key in f and f.endswith(".md"))
+    return files[-1] if files else ""
+
+
+def tests_plan():
+    """Classe de chaque test : plan de tests le plus récent (*plan_tests*), sinon tri complet (*tri-tests-complet*)."""
+    plan, tri = {}, {}
+    f_plan, f_tri = latest_note("plan_tests"), latest_note("tri-tests-complet")
+    for f, dest in ((f_plan, plan), (f_tri, tri)):
+        if not f:
+            continue
+        for l in git("show", "origin/main:" + f).splitlines():
+            if l.startswith("| T-"):
+                p = [x.strip() for x in l.strip().strip("|").split("|")]
+                if len(p) >= 3:
+                    dest.setdefault(p[0], p)
+    return plan, tri, [f for f in (f_plan, f_tri) if f]
+
+
+GRP = {"bloque": "bloqué", "seul": "sort seul", "claude": "Claude d'abord", "retrait": "à retirer", "question": "question"}
+
+
+def test_state(tid, line, qui, plan, tri):
+    """(groupe, raison) ; groupe vide = à jouer maintenant."""
+    if re.search(r"\braté\b|test gardé|pas encore corrigé", line, re.I):
+        return "bloque", "attend un correctif"
+    if tid in plan:
+        c, sea = plan[tid][2].lower(), (plan[tid][5] if len(plan[tid]) > 5 else "")
+        d = re.search(r"\d+/\d+", c)
+        if c.startswith("bloqu"):
+            return "bloque", "bloqué, attend le code"
+        if c.startswith("sortira seul"):
+            return "seul", "sort seul" + (" le " + d.group(0) if d else "")
+        if c.startswith("obsol"):
+            return "retrait", "obsolète, à retirer"
+        if c.startswith("claude"):
+            return "claude", "Claude vérifie d'abord"
+        return "", ""
+    if tid in tri:
+        c, quoi = re.sub(r"[*\\]", "", tri[tid][1]).upper(), " ".join(tri[tid][2:])
+        if c.startswith("A_RETIRER"):
+            return "retrait", "proposé au retrait (tri du 15/12)"
+        if (c.startswith("DEJA_FAIT") or c.startswith("HUMAIN") and "*" in tri[tid][1]
+                or c.startswith("HUMAIN") and re.search(r"[Rr]etirable[^;|]{0,24}(18|20)/12", quoi)):
+            d = re.search(r"(18|20)/12", c + " " + quoi)
+            d = d.group(0) if d else ("18/12" if "11/12" in quoi else "20/12" if "13/12" in quoi else "")
+            return "seul", "sort seul" + (" le " + d if d else " (règle des 7 jours)")
+        if c.startswith("CLAUDE"):
+            return "claude", "Claude vérifie d'abord"
+        if c.startswith("QUESTION"):
+            return "question", "question à trancher (tri du 15/12)"
+        if re.search(r"\b[Dd]épend de", quoi):
+            return "bloque", "attend un élément (voir la ligne)"
+    if re.search(r"\b(une fois|après la pose|après pose|après création|après le rangement)\b", qui):
+        return "bloque", "attend un élément (voir Qui)"
+    return "", ""
+
+
 def first_sentence(s, n=90):
     s = clean(s, 400)
     m = re.match(r"(.+?[.!?])(\s|$)", s)
@@ -380,6 +451,7 @@ def full():
             lines.append((t, l[1:].rstrip("\r")))
     cols = {k: [] for k in ("encours", "afaire", "attente")}
     titles, tests, details, testsFull = {}, [], {}, []
+    plan_t, tri_t, plan_f = tests_plan()
     for t, l in lines:
         if l.startswith("| L-"):
             p = l.split(" | ")
@@ -407,8 +479,14 @@ def full():
             qui = p[1] if len(p) > 1 else ""
             txt = " | ".join(p[2:]) if len(p) > 2 else l[len("- " + tid0):].lstrip(" :|—-")
             txt = re.sub(r"\s*\|\s*$", "", txt)
-            tests.append([tid0, qui, clean(txt, 100), t])
-            testsFull.append([tid0, clean(qui, 80), longtext(txt, 2200), t, who_of(qui, txt)])
+            own = owner_of(qui, txt)
+            if tid0 in plan_t and not qui.strip():
+                own = "cl"
+            if len(plan_t.get(tid0, [])) > 5 and plan_t[tid0][5] == "Cantin":
+                own = "ca"
+            grp, st = test_state(tid0, l, qui, plan_t, tri_t)
+            tests.append([tid0, qui, clean(txt, 100), t, own, grp])
+            testsFull.append([tid0, clean(qui, 80), longtext(txt, 2200), t, own, False, st, grp])
     # fiches de tâches des agents de Clément (copie locale, la plus fraîche)
     TST = {"IN_PROGRESS": "encours", "EN": "encours", "TODO": "afaire", "READY_FOR_REVIEW": "attente", "BLOCKED": "attente"}
     plan = {"done": 0, "total": 0, "next": []}
@@ -465,8 +543,11 @@ def full():
     maj = CFG.get("maj", {})
     data["taches"] = {"cols": cols, "titles": {i: titles.get(i, "") for i in maj.get("ids", [])},
                       "maj": {"quand": maj.get("quand"), "ids": maj.get("ids", [])},
-                      "tests": {"total": len(tests), "cl": sum(1 for x in tests if "Clément" in x[1]),
-                                "ca": sum(1 for x in tests if "Cantin" in x[1])},
+                      "tests": {"total": len(tests), "jouer": sum(1 for x in tests if not x[5]),
+                                "cl": sum(1 for x in tests if x[4] in ("cl", "both") and not x[5]),
+                                "ca": sum(1 for x in tests if x[4] in ("ca", "both") and not x[5]),
+                                "clTotal": sum(1 for x in tests if x[4] in ("cl", "both")),
+                                "caTotal": sum(1 for x in tests if x[4] in ("ca", "both")), "sources": plan_f},
                       "plan": plan}
     data["interrupteurs"] = {"dev": dev, "prod": prod, "sansTest": sum(1 for d in dev if d[2] == 0)}
     data["vault"] = vault()
