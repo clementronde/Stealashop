@@ -4004,6 +4004,10 @@ local Features = {
 	BannerRemoteBuy = false,
 	-- Lot H : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	BannerRemoteBuyDev = true,
+	-- Lot E (F-050) : si l'Index v18c et la v19 (ZonePanel) sont là ensemble, la v19 gagne, quel que soit l'ordre d'arrivée
+	-- et le nom (UI_Index_F2R ou UI_Index). Interface seule ; false = le premier écran trouvé, exactement comme avant.
+	IndexPreferV19 = false,
+	IndexPreferV19Dev = true,
 }
 
 export type Features = typeof(Features)

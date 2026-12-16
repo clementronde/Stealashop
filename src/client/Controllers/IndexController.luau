@@ -2193,13 +2193,32 @@ local function isF2R(inst: Instance): boolean
 	return Find.path(inst, "ItemPanel") ~= nil and Find.path(inst, "List.ZoneSection") ~= nil and Find.path(inst, "Cards.Template") ~= nil
 end
 
+-- F-050 (chantier de fidélité, Features.IndexPreferV19) : la v19 se reconnaît à son ZonePanel (la v18c n'en a pas).
+local function preferV19(): boolean
+	return Features.IndexPreferV19 == true or (Features.IndexPreferV19Dev == true and isDevGame)
+end
+
+local function isV19(gui: Instance): boolean
+	return Find.path(gui, "ZonePanel") ~= nil
+end
+
+-- Éteint : le premier écran trouvé, comme avant. Allumé : la v19 gagne sur la v18c, quel que soit l'ordre ou le nom.
 local function findF2R(playerGui: Instance): ScreenGui?
+	local first: ScreenGui? = nil
 	for _, child in playerGui:GetChildren() do
 		if isF2R(child) then
-			return child :: ScreenGui
+			if not preferV19() then
+				return child :: ScreenGui
+			end
+			if isV19(child) then
+				return child :: ScreenGui
+			end
+			if first == nil then
+				first = child :: ScreenGui
+			end
 		end
 	end
-	return nil
+	return first
 end
 
 -- Ombre F2R_Shadow_<Nom> d'un élément (même parent), s'il y en a une.
@@ -2989,6 +3008,11 @@ function IndexController.Start()
 			return
 		end
 		if isF2R(child) then
+			local bound = f2r
+			if preferV19() and bound ~= nil and bound.gui.Parent ~= nil and bound.gui ~= child and isV19(bound.gui) and not isV19(child) then
+				(child :: ScreenGui).Enabled = false -- F-050 : la v19 est déjà branchée, la v18c arrivée après reste éteinte
+				return
+			end
 			bindF2R(child :: ScreenGui) -- L-910 : l'Index validé passe avant les autres (bindF2R les éteint)
 			return
 		end

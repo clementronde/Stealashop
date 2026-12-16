@@ -14,6 +14,9 @@
 #   contrat  le contrôle de contrat de Clément (Contract/UI, Find) rejoué sur f2r_ui_index_code_pret.luau nommé UI_Index : 0 rouge
 #   coupe    IndexF2R et IndexF2RDev coupés : UI_Index_v3 comme avant, l'écran validé pas touché, UI_Index éteint
 #   ancien   allumé, seul UI_Index_v3 livré : comme avant
+#   v19ap v19av v19nom  F-050 (Lot E) : v18c et v19 ensemble (v19 arrivée après, avant, ou les deux là au départ sous des noms
+#            croisés) : la v19 (ZonePanel) s'ouvre, la v18c reste éteinte et vide
+#   v19coupe IndexPreferV19 coupé, v18c puis v19 là au départ : le premier trouvé (la v18c) s'ouvre, comme avant
 # Arbre sans l'interrupteur (base) : il est ajouté à la copie, le banc rougit sur ce qui n'est pas branché.
 # Attentes en littéraux (textes, couleurs de la note de Clément, images de banc, tailles).
 #   bash run.sh [racine du dépôt] [scénarios…]   VERBOSE=1 : aussi les lignes ok
@@ -39,7 +42,7 @@ APERCUS="$ROOT/tools/clement/f2r_ui_index_pret.luau"
 for f in "$PRET" "$APERCUS"; do
 	[ -f "$f" ] || { echo "$LABEL : $f introuvable : 0 vérification(s), 1 échec(s)"; exit 1; }
 done
-SCENARIOS="${*:-f2r renomme apercus sansicone contrat coupe ancien}"
+SCENARIOS="${*:-f2r renomme apercus sansicone contrat coupe ancien v19ap v19av v19nom v19coupe}"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 SRC="$TMP/src"
@@ -48,6 +51,9 @@ F="$SRC/shared/Config/Features.luau"
 if ! grep -q "^	IndexF2R = " "$F"; then # base : interrupteur ajouté à la copie (coupé), le banc le pose
 	perl -0pi -e 's/\r?\n\}\r?\n\r?\nexport type Features/\n\tIndexF2R = false,\n\tIndexF2RDev = false,\n}\n\nexport type Features/' "$F"
 	grep -q "^	IndexF2R = " "$F" || { echo "$LABEL : interrupteur pas ajouté : 0 vérification(s), 1 échec(s)"; exit 1; }
+fi
+if ! grep -q "^	IndexPreferV19 = " "$F"; then # base : interrupteur du Lot E ajouté à la copie (coupé)
+	perl -0pi -e 's/\r?\n\}\r?\n\r?\nexport type Features/\n\tIndexPreferV19 = false,\n\tIndexPreferV19Dev = false,\n}\n\nexport type Features/' "$F"
 fi
 python -X utf8 "$ME/f2r_gui.py" "$(cygpath -w "$PRET")" "$(cygpath -w "$TMP/gui.luau")" >/dev/null || { echo "$LABEL : f2r_gui.py en échec : 0 vérification(s), 1 échec(s)"; exit 1; }
 python -X utf8 "$ME/f2r_gui.py" "$(cygpath -w "$APERCUS")" "$(cygpath -w "$TMP/gui-apercus.luau")" buildIndexF2RPreviewGui >/dev/null || { echo "$LABEL : f2r_gui.py (aperçus) en échec : 0 vérification(s), 1 échec(s)"; exit 1; }
@@ -71,6 +77,7 @@ for name in $SCENARIOS; do
 		else
 			printf 'setFeature("IndexF2R", true)\n'
 		fi
+		if [ "$name" = "v19coupe" ]; then printf 'setFeature("IndexPreferV19", false)\nsetFeature("IndexPreferV19Dev", false)\n'; else printf 'setFeature("IndexPreferV19", true)\n'; fi
 		cat "$B/setup.luau" "$A53/autres-bancs/compat51.luau" "$B/lib67.luau" "$TMP/gui.luau" "$TMP/gui-apercus.luau"
 		tr -d '\r' < "$ME/tests.luau"
 	} > "$OUT"

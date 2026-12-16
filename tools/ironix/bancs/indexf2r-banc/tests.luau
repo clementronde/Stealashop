@@ -94,6 +94,79 @@ if SCENARIO == "contrat" then
 	summary(`scénario {SCENARIO}`)
 	return
 end
+-- F-050 (Lot E, Features.IndexPreferV19) : deux Index F2R ensemble, la v18c (sans ZonePanel) et la v19 (avec). Allumé : la v19
+-- gagne dans les deux ordres d'arrivée et quel que soit le nom ; v19coupe (interrupteur coupé) : comme avant (le premier trouvé).
+if string.sub(SCENARIO, 1, 3) == "v19" then
+	local function build(name, withZonePanel)
+		local screen = buildIndexF2RGui(nil, name)
+		if not withZonePanel then
+			screen.Root.Window.Body.ZonePanel:Destroy()
+		end
+		local list = screen.Root.Window.Body.Panel.List
+		list.AbsoluteWindowSize = Vector2.new(300, 300)
+		list.AbsoluteCanvasSize = Vector2.new(300, 300)
+		list.AbsolutePosition = Vector2.new(0, 0)
+		list.ZoneSection.Cards.AbsolutePosition = Vector2.new(0, 0)
+		list.ZoneSection.Cards.AbsoluteSize = Vector2.new(0, 0)
+		screen.Parent = playerGui
+		return screen
+	end
+	local hudGui = make("ScreenGui", { Name = "UI_HUD", ResetOnSpawn = false })
+	local rail = make("Frame", { Name = "LeftRail" }, hudGui)
+	make("TextButton", { Name = "IndexButton", Text = "" }, rail)
+	hudGui.Parent = playerGui
+	local old, new
+	if SCENARIO == "v19ap" then
+		old = build("UI_Index", false) -- v18c d'abord, v19 après
+	elseif SCENARIO == "v19av" then
+		old = build("UI_Index_F2R", true) -- v19 d'abord, v18c après
+	else
+		old = build("UI_Index_F2R", false) -- v19nom et v19coupe : les deux là au départ, la v18c a le nom et la place du premier
+		new = build("UI_Index", true)
+	end
+	advance(1.5)
+	startClient(ada)
+	advance(0.5)
+	if SCENARIO == "v19ap" then
+		new = build("UI_Index_F2R", true)
+	elseif SCENARIO == "v19av" then
+		new = build("UI_Index", false)
+	end
+	advance(0.5)
+	local v19, v18 = old, new
+	if SCENARIO == "v19ap" then
+		v19, v18 = new, old
+	elseif SCENARIO == "v19nom" then
+		v19, v18 = new, old
+	end
+	if SCENARIO == "v19coupe" then
+		v19, v18 = new, old
+	end
+	click(hudGui.LeftRail.IndexButton)
+	advance(0.5)
+	local function filled(screen)
+		local count = 0
+		for _, child in screen.Root.Window.Body.Panel.List:GetChildren() do
+			if string.sub(child.Name, 1, 5) == "Zone_" then
+				count += 1
+			end
+		end
+		return count
+	end
+	section(`deux Index F2R ({SCENARIO})`)
+	if SCENARIO == "v19coupe" then
+		check(v18.Enabled == true and filled(v18) > 0, "coupé : le premier trouvé (la v18c) s'ouvre, comme avant")
+		check(v19.Enabled == false and filled(v19) == 0, "coupé : la v19 n'est pas ouverte, comme avant")
+	else
+		check(v19.Enabled == true and filled(v19) > 0, `la v19 s'ouvre et se remplit ({filled(v19)} zone(s))`)
+		check(v18.Enabled == false and filled(v18) == 0, "la v18c reste éteinte et vide")
+		click(v19.Root.Window.CloseButton)
+		advance(1)
+		check(v19.Enabled == false, "la v19 se referme")
+	end
+	summary(`scénario {SCENARIO}`)
+	return
+end
 local renamed = nil
 if SCENARIO == "coupe" then
 	renamed = buildIndexF2RGui(playerGui, "UI_Index") -- l'écran renommé, interrupteur coupé : éteint comme l'ancien UI_Index
