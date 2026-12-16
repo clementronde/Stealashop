@@ -31,3 +31,4 @@
 - 15/12 soir : fenêtre des chances : **on garde la v6.2** ; la v7 inspirée d'une référence (noms à la couleur de la rareté, panneau caisse, 8 lignes) est refusée.
 - 15/12 soir : admin v10 posé dans le DEV (v2631) validé en jeu ; libellés deux couleurs en RichText, textes longs testés.
 - 16/12 : **Index v19 A v2 validé** (en-tête de zone à gauche avec icône, nom, compte ; 4 cartes par rangée ; panneau de droite sans CLAIMED ni rareté ; prix de zone en bas à droite qui suit la zone affichée). Règle : une nouvelle version repart de TOUTES les décisions des versions validées avant (la v18 avait perdu celles de la v17).
+- 16/12 : **tuto v7 validé** : une action par étape, 2 à 5 mots, titres 34 px, HUD et tout le reste cachés pendant le tuto (annonces, offres, pubs), coche blanche + tic à chaque étape, « WAIT {n} SECONDS », « +$X » sur la plaque, cinématique de fin 8 s passable d'un toucher.
