@@ -12,10 +12,12 @@ local function check(ok, what)
 end
 -- Passes (run.sh) : on = fichier tel quel (jeu DEV) ; off = SignsFix1612Dev et BannerRemoteBuyDev coupés ; nobuy =
 -- BannerRemoteBuyDev coupé seul ; noaction = UnlockBannerActionDev coupé seul ; prod = fichier tel quel, jeu non DEV.
-local VISUAL = PASS == "on" or PASS == "nobuy" or PASS == "noaction" -- SignsFix1612
-local REMOTE = PASS == "on" -- BannerRemoteBuy + UnlockBannerAction : achat serveur loin du comptoir
-local BANNER = PASS == "on" or PASS == "off" or PASS == "nobuy" -- UnlockBannerAction : le bandeau descend
-local DIRECT = PASS == "on" -- BannerRemoteBuy côté client
+-- noalways = UnlockBannerAlwaysDev coupé seul (Cantin 17/12, L-935 points 30-31) : le reste comme « on ».
+local VISUAL = PASS == "on" or PASS == "nobuy" or PASS == "noaction" or PASS == "noalways" -- SignsFix1612
+local REMOTE = PASS == "on" or PASS == "noalways" -- BannerRemoteBuy + UnlockBannerAction : achat serveur loin du comptoir
+local BANNER = PASS == "on" or PASS == "off" or PASS == "nobuy" or PASS == "noalways" -- UnlockBannerAction : le bandeau descend
+local DIRECT = PASS == "on" or PASS == "noalways" -- BannerRemoteBuy côté client
+local ALWAYS = BANNER and PASS ~= "noalways" -- UnlockBannerAlways : un article payable revient tant qu'il l'est
 local ON = VISUAL -- partie visuelle (Next Zone)
 
 ------------------------------------------------------------------------------
@@ -585,6 +587,62 @@ do
 	b.click(b.cross)
 	check(b.banner.Visible == not VISUAL, if VISUAL then "la croix intérieure ferme" else "coupé : la croix intérieure sans effet")
 	check(#b.fired == 0, "croix : aucun achat")
+end
+
+do
+	-- 2e. Cantin 17/12, L-935 points 30-31 : fermé par la croix ou expiré, le meilleur article payable revient 30 s plus tard
+	-- (UnlockBannerAlways) ; coupé : une fois par article et par séance, le trail passe ensuite, puis plus rien (le bug).
+	local b = bannerWorld(NEW_BANNER)
+	local Cos = b.w.req("shared/Config/Cosmetics")
+	local trail = if Cos.Trails21 then "Sweat" else "Dust"
+	local function shownId() return if b.banner.Visible then b.banner.Attributes.ItemId else nil end
+	tick()
+	check(shownId() == "Plunger", `2e : Plunger montré d'abord (reçu {tostring(shownId())})`)
+	advance(1)
+	b.click(b.close)
+	check(shownId() == nil, "2e : la croix ferme")
+	advance(29)
+	tick()
+	check(shownId() == nil, "2e : 29 s après la croix, rien (30 s entre deux bandeaux)")
+	advance(2)
+	tick()
+	if ALWAYS then
+		check(shownId() == "Plunger", `2e : 31 s après la croix, Plunger revient (le meilleur seulement ; reçu {tostring(shownId())})`)
+	else
+		check(shownId() == trail, `2e {PASS} : 31 s après la croix, le trail {trail} (comme avant ; reçu {tostring(shownId())})`)
+	end
+	advance(8)
+	check(shownId() == nil, "2e : expiré après 7 s, le bandeau remonte")
+	advance(31)
+	tick()
+	if ALWAYS then
+		check(shownId() == "Plunger", `2e : expiré puis 31 s, Plunger revient (reçu {tostring(shownId())})`)
+	else
+		check(shownId() == nil, `2e {PASS} : tout est « vu », plus aucun bandeau malgré l'argent (comme avant ; reçu {tostring(shownId())})`)
+	end
+	advance(8)
+	advance(40)
+	tick()
+	check(shownId() == (if ALWAYS then "Plunger" else nil), `2e : encore 48 s plus tard, {if ALWAYS then "Plunger" else "rien"} (reçu {tostring(shownId())})`)
+	-- En portage : rien ; le portage fini, il revient (allumé).
+	advance(8)
+	b.player:SetAttribute("Carrying", "Rare")
+	advance(40)
+	tick()
+	check(shownId() == nil, "2e : en portage, aucun bandeau")
+	b.player:SetAttribute("Carrying", nil)
+	tick()
+	check(shownId() == (if ALWAYS then "Plunger" else nil), `2e : portage fini, {if ALWAYS then "Plunger revient" else "rien"} (reçu {tostring(shownId())})`)
+	-- Plus assez d'argent : plus rien, même allumé.
+	advance(8)
+	b.player:SetAttribute("Cash", 1)
+	advance(40)
+	tick()
+	check(shownId() == nil, "2e : 1 $, aucun bandeau")
+	-- L'argent revient : allumé, Plunger revient.
+	b.player:SetAttribute("Cash", RICH)
+	tick()
+	check(shownId() == (if ALWAYS then "Plunger" else nil), `2e : l'argent revient, {if ALWAYS then "Plunger" else "rien"} (reçu {tostring(shownId())})`)
 end
 end
 

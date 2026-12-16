@@ -39,6 +39,10 @@
 --   Coupé : comme avant (BUY ouvre la boutique sur l'objet).
 -- Chantier de fidélité du 16/12, lot D (F-063, Features.SpendFxL338 / …Dev, Controllers/UI/SpendFx) : achat confirmé (bought) :
 -- gerbe SpendBit depuis BuyButton. Coupé : comme avant.
+-- Cantin 17/12, L-935 points 30-31 (Features.UnlockBannerAlways / …Dev, lu à chaque contrôle) : cause de « plus aucun
+-- Unlocked alors que j'ai l'argent » : `seen` marquait un article montré (fermé ou expiré) pour toute la séance. Allumé :
+-- `seen` n'est plus passé à Rules.Pick ; le meilleur article payable redescend GAP s après la fin du précédent, avec les
+-- mêmes blocages. Coupé : une fois par article et par séance, comme avant.
 --
 -- API : aucune (Shared/UnlockBannerRules pour les bancs).
 
@@ -76,6 +80,7 @@ end)()
 local SWITCH = "UnlockBannerAction"
 local FIX = "SignsFix1612" -- lot H du 16/12 : clic des boutons posés dans BUY et la croix
 local REMOTE_BUY = "BannerRemoteBuy" -- lot H : achat d'une arme ou d'un trail depuis le bandeau
+local ALWAYS = "UnlockBannerAlways" -- Cantin 17/12, L-935 points 30-31 : un article payable revient tant qu'il l'est
 local SCREEN = "UI_NextPurchase"
 local UPGRADE_ID = "Treadmill"
 local KINDS = { "Trail", "Weapon", "Upgrade", "Zone" }
@@ -226,7 +231,9 @@ local function candidate(): Candidate?
 		upgradeCost = Formulas.UpgradeCost(UPGRADE_ID, level),
 		upgradeLevel = level,
 		upgradeAllowed = onOwnPlot(),
-		seen = seen,
+		-- Cantin 17/12, L-935 points 30-31 (ALWAYS) : plus de « vu » pour la séance ; le meilleur article payable revient
+		-- GAP s après la fin du précédent. Coupé : une fois par article et par séance, comme avant.
+		seen = if LiveFeatures.On(ALWAYS) then {} else seen,
 	})
 end
 

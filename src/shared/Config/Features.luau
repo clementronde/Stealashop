@@ -4297,6 +4297,15 @@ local Features = {
 	HugeGrabNearFoot = false,
 	-- Cantin 16/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	HugeGrabNearFootDev = true,
+	-- Cantin 17/12, L-935 points 30-31 (Clément) : bandeau Unlock (UI_NextPurchase, UnlockBannerController). Cause de « plus
+	-- aucun Unlocked alors que j'ai l'argent » : un article montré une fois (croix, 7 s écoulées) était marqué « vu » pour
+	-- toute la séance et ne revenait jamais tant qu'il n'était pas acheté. Allumé : plus de « vu » ; tant que l'argent paie
+	-- un article, le meilleur (arme, puis tapis dans sa boutique, puis trail : point 24) redescend GAP s (30) après la fin
+	-- du précédent, avec les mêmes blocages (tapis, poursuite, portage, tuto). Lu à chaque contrôle (1 s). Éteint en PROD
+	-- (C2 : achats) ; false = une fois par article et par séance, exactement comme avant.
+	UnlockBannerAlways = false,
+	-- Cantin 17/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	UnlockBannerAlwaysDev = true,
 }
 
 export type Features = typeof(Features)

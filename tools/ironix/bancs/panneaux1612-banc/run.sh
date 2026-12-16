@@ -14,14 +14,16 @@
 #   off       SignsFix1612Dev et BannerRemoteBuyDev coupés : tout comme avant ;
 #   nobuy     BannerRemoteBuyDev coupé seul : visuel allumé, achat à distance refusé, BUY ouvre la boutique (comme avant) ;
 #   noaction  UnlockBannerActionDev coupé seul : aucun bandeau ; le serveur refuse l'achat à distance ;
-#   prod      jeu non DEV, fichier tel quel (interrupteurs PROD coupés) : comme avant.
+#   prod      jeu non DEV, fichier tel quel (interrupteurs PROD coupés) : comme avant ;
+#   noalways  UnlockBannerAlwaysDev coupé seul (Cantin 17/12, L-935 points 30-31) : un article montré une fois (croix ou
+#             7 s) ne revient plus de la séance, comme avant ; allumé (autres passes) : le meilleur revient 30 s plus tard.
 # Sur la base (sans Features.SignsFix1612 ni BannerRemoteBuy) : ROUGE.
 #   bash run.sh [racine du dépôt] [passes…]      VERBOSE=1 : sortie complète
 set -u
 H="$(cd "$(dirname "$0")" && pwd)"
 ROOT="${1:-/c/StealAShop}"; ROOT="${ROOT%/src}"; SRC="$ROOT/src"
 shift || true
-PASSES="${*:-on off nobuy noaction prod}"
+PASSES="${*:-on off nobuy noaction prod noalways}"
 LUAU="${LUAU:-$HOME/.rokit/bin/luau.exe}"
 LABEL="banc panneaux1612 (BUY des bandeaux Unlock, Next Zone du tapis)"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
@@ -39,6 +41,7 @@ for PASS in $PASSES; do
 		off) CUT="SignsFix1612Dev BannerRemoteBuyDev" ;;
 		nobuy) CUT="BannerRemoteBuyDev" ;;
 		noaction) CUT="UnlockBannerActionDev" ;;
+		noalways) CUT="UnlockBannerAlwaysDev" ;;
 		*) CUT="" ;;
 	esac
 	for k in $CUT; do
