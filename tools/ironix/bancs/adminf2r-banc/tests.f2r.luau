@@ -234,7 +234,14 @@ click(find(gui, "EndPollButton"))
 check("F : END POLL", PANEL[#PANEL].tab == "Poll" and PANEL[#PANEL].a == "end", PANEL[#PANEL].a)
 DECODE.pollEnd = { Id = "p1", Question = "Best zone?", Answers = { "Pirates", "Space" }, Counts = { 3, 1 }, Total = 4, EndsAt = 1000042, Ended = true }
 NET.Client.PollState:Fire("pollEnd")
-check("F : sondage fini, PollLive caché (formulaire)", live.Visible == false)
+-- Lot D du 16/12 (L-935 point 19, AdminFixes1612Dev allumé dans le jeu DEV) : le sondage fini reste montré (résultat, « new poll in
+-- X s ») et END NOW est caché ; coupé (admin1612-banc/coupe.sh) : PollLive caché, comme avant (copie : tests.f2r.luau.avant-admin1612).
+local FIXES1612 = string.find(SOURCES["src/shared/Config/Features.luau"], "\tAdminFixes1612Dev = true,", 1, true) ~= nil -- passe coupée : false
+if FIXES1612 then
+	check("F : sondage fini, PollLive montré avec le résultat, END NOW caché (lot D)", live.Visible == true and find(gui, "EndPollButton").Visible == false)
+else
+	check("F : sondage fini, PollLive caché (formulaire)", live.Visible == false)
+end
 
 -- ANNOUNCE ---------------------------------------------------------------------------------------------------------------------
 local announce = find(gui, "AnnounceSection")
@@ -261,6 +268,12 @@ find(luck, "RowMinutesBox").Text = "10"
 click(find(abuse, "LaunchEventButton"))
 check("F : LAUNCH EVENT, THIS SERVER par défaut", last(SENT) == "AdminAbuseHere|nil|3|Luck|10", last(SENT))
 check("F : THIS SERVER marqué", find(abuse, "ScopeThisButton"):GetAttribute("Selected") == true)
+-- Lot D (L-929 point 1) : la ligne lancée revient vide ; on la remplit de nouveau pour ALL SERVERS.
+if FIXES1612 then
+	check("F : ligne vidée après LAUNCH (lot D)", find(luck, "RowFactorBox").Text == "" and find(luck, "RowMinutesBox").Text == "")
+end
+find(luck, "RowFactorBox").Text = "3"
+find(luck, "RowMinutesBox").Text = "10"
 click(find(abuse, "ScopeAllButton"))
 click(find(abuse, "LaunchEventButton"))
 check("F : LAUNCH EVENT, ALL SERVERS", last(SENT) == "AdminAbuse|nil|3|Luck|10", last(SENT))
