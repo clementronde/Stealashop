@@ -528,16 +528,19 @@ local function refresh()
 		if (pulsing[key] == true) ~= wantPulse then
 			pulsing[key] = wantPulse
 			for _, button in buttons do
-				if pulseOwner() then
-					pulseThroughMotion(button, wantPulse)
-				elseif wantPulse then
-					if button:FindFirstChild(PULSE) == nil then
+				if wantPulse then
+					if pulseOwner() then
+						pulseThroughMotion(button, true) -- F-067 : le battement passe par Motion, le bouton n'a pas de Pulse à lui
+					elseif button:FindFirstChild(PULSE) == nil then
 						local scale = Instance.new("UIScale")
 						scale.Name = PULSE
 						scale.Parent = button
 					end
 					AlertBadge.Set(button, true)
 				else
+					if pulseOwner() then
+						pulseThroughMotion(button, false)
+					end
 					AlertBadge.Set(button, false)
 					button.Visible = on
 				end
