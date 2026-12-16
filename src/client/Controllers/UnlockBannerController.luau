@@ -436,7 +436,11 @@ local function onBuy()
 	end
 	-- Lot H (SignsFix1612) : arme ou trail achetés tout de suite aussi ; confirmés par OwnedTools / OwnedCosmetics.
 	local direct = c.kind ~= "Upgrade" and LiveFeatures.On(FIX)
-	if Rules.BuyAction(c.kind) == "Buy" or direct then
+	local immediate = direct
+	if Rules.BuyAction(c.kind) == "Buy" then
+		immediate = true -- le tapis (comme avant)
+	end
+	if immediate then
 		busy = true
 		stopTimer()
 		local before = number(LEVEL)
