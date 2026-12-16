@@ -348,7 +348,10 @@ local closeButton = make("TextButton", { Name = "CloseButton" }, card)
 local railPc = make("Frame", { Name = "F2R_RailPC" }, gui)
 CLIENT_PLAYER = ann
 Players.LocalPlayer = ann
-local ctl = requireModule(moduleScript(folder(StarterPlayer, "L911Client"), "TreadmillAdController", "client/Controllers/TreadmillAdController.luau"), "client")
+-- 17/12 : le vrai HudMask à côté du contrôleur (Controllers/UI/HudMask), pour la section 5b.
+local clientFolder = folder(StarterPlayer, "L911Client")
+local HudMask = requireModule(moduleScript(folder(clientFolder, "UI"), "HudMask", "client/Controllers/UI/HudMask.luau"), "client")
+local ctl = requireModule(moduleScript(clientFolder, "TreadmillAdController", "client/Controllers/TreadmillAdController.luau"), "client")
 ctl.Start()
 flush()
 TRAINING[ann] = false
@@ -399,6 +402,57 @@ if LIVE then
 else
 	check(ADS.checks == checks0, "coupé ou produit à 0 : AdService jamais interrogé")
 	check(gui.Enabled == false and card.Parent == railAnchor, "coupé ou produit à 0 : carte cachée, rien déplacé")
+end
+
+---------------------------------------------------------------- 5b. carte sous le masque du HUD (Cantin, 17/12)
+-- « le ×2 de speed pour 30 secondes apparaît parfois alors qu'on n'est pas sur le tapis, juste après le tuto ». Le masque du
+-- tuto (HideScreens, Tutorial.V5.Mask) cache UI_TreadmillAd_F2R et rend à son retrait la valeur gardée. Régressions
+-- attrapées : carte rendue allumée hors du tapis au retrait du masque (joueur descendu pendant le masque) ; carte pas
+-- rendue alors que le joueur est monté pendant le masque ; Timer figé pendant le masque, faux à son retrait.
+section("5b carte sous le masque du HUD")
+if LIVE then
+	local MASK = "L911Tuto"
+	local spec = { HideScreens = { "UI_TreadmillAd", "UI_TreadmillAd_F2R" } }
+	check(gui.Enabled == true, "départ : sur le tapis, carte montrée")
+	HudMask.Push(MASK, spec)
+	advance(0.3)
+	check(gui.Enabled == false, "masque posé : carte cachée")
+	TRAINING[ann] = false
+	ann:SetAttribute("TrainingMachine", nil)
+	advance(0.5)
+	HudMask.Pop(MASK)
+	advance(0.3)
+	check(gui.Enabled == false, "descendu du tapis pendant le masque : carte PAS rendue au retrait du masque")
+	HudMask.Push(MASK, spec)
+	advance(0.3)
+	TRAINING[ann] = true
+	ann:SetAttribute("TrainingMachine", "Treadmill")
+	advance(0.5)
+	check(gui.Enabled == false, "monté sur le tapis pendant le masque : carte toujours cachée")
+	HudMask.Pop(MASK)
+	advance(0.3)
+	check(gui.Enabled == true and adButton.Visible == true, "masque retiré, sur le tapis : carte rendue")
+	-- Boost en cours sous le masque : le Timer reste à jour.
+	decision(adReceipt(ann, AD_ID, "AD-5"))
+	advance(0.3)
+	check(gui.Enabled == true and timer.Visible == true, "boost : Timer montré")
+	HudMask.Push(MASK, spec)
+	advance(10)
+	check(gui.Enabled == false, "boost, masque posé : carte cachée")
+	HudMask.Pop(MASK)
+	advance(0.3)
+	check(gui.Enabled == true and timer.Visible == true and adButton.Visible == false, "masque retiré pendant le boost : Timer montré, AdButton caché")
+	check(timer.Text == "0:20" or timer.Text == "0:19", `masque retiré 10 s plus tard : Timer à jour « {timer.Text} »`)
+	-- Boost fini sous le masque, joueur descendu : rien rendu.
+	HudMask.Push(MASK, spec)
+	advance(25)
+	TRAINING[ann] = false
+	ann:SetAttribute("TrainingMachine", nil)
+	advance(0.5)
+	HudMask.Pop(MASK)
+	advance(0.3)
+	check(gui.Enabled == false, "boost fini et descendu pendant le masque : carte cachée au retrait")
+	check(not HudMask.IsActive(), "aucun masque restant")
 end
 
 summary(`banc l911 (passe {PASS})`)
