@@ -83,6 +83,10 @@
 -- consigne du crochetage pendant l'ouverture (LockpickController) ; « +$X » du premier encaissement sur la plaque
 -- (ObjectiveBonus de Clément, facultatif) ; flèche de bord jamais en bas de l'écran ; aucun chevron sous les pieds. GetState :
 -- Mask, CheckHold, Bonus.
+-- L-941 (a, Features.TutorialGiftMessage, avec le v5) : TUTORIAL COMPLETE! sans sous-ligne, puis l'indice TutorialGift du serveur
+-- (V5.GiftTime s) : « YOU GOT A GALAXY PROJECTOR! » d'un coup avec un pop (Motion.Pop sur Root, V5.GiftPop), dessous le revenu
+-- de base de l'objet (Formulas) en vert (couleur d'ObjectiveBonus, SubLabel en RichText le temps du message), puis
+-- « UNLOCKS IN 15 MIN ».
 --
 -- API (client) :
 --   TutorialV4Controller.GetState() -> { On, Key, Text, Sub, Gesture, Demo, Gui, Corners, Input, Edge, Goal, Fallback, Aid,
@@ -2012,6 +2016,15 @@ local V7S = {
 	BonusText = "",
 	Format = nil :: any, -- Shared/Format, chargé au premier « +$X » (false : absent)
 	Key = nil :: string?, -- consigne de la passe d'avant
+	-- L-941 (a) : message du cadeau (indice TutorialGift) : pop déjà joué ; revenu de base de l'objet offert (nil : pas encore
+	-- calculé, false : inconnu) ; RichText de SubLabel avant le message (nil : pas touché) ; Controllers/UI/Motion (chargé
+	-- une fois, false : absent).
+	GiftShown = false,
+	GiftIncome = nil :: (number | boolean)?,
+	SubRich = nil :: boolean?,
+	Motion = (function(): any
+		return false
+	end) :: () -> any,
 }
 
 -- L-905 correctif (4) : pendant le tuto, ADMIN et les colonnes du HUD masqués (Controllers/UI/HudMask, Tutorial.V5.Mask).
@@ -2268,7 +2281,8 @@ end
 
 -- Son d'Assets/Sounds par Controllers/UI/Motion (absent : rien, les sons du jeu restent).
 local motionApi: any = nil
-local function playSound(name: string): boolean
+-- L-941 (a) : le même module pour le pop du message du cadeau (dans V7S : refresh est à la limite de ses upvalues).
+V7S.Motion = function(): any
 	if motionApi == nil then
 		motionApi = false
 		local folderUi = script.Parent:FindFirstChild("UI")
@@ -2278,7 +2292,10 @@ local function playSound(name: string): boolean
 			motionApi = if ok and type(result) == "table" then result else false
 		end
 	end
-	local api = motionApi
+	return motionApi
+end
+local function playSound(name: string): boolean
+	local api = V7S.Motion()
 	if api and type(api.TryPlaySound) == "function" then
 		local ok, played = pcall(api.TryPlaySound, name)
 		return ok and played == true -- L-934 (5) : le tic essaie le son suivant si celui-ci manque
@@ -2480,10 +2497,27 @@ local function refresh()
 	if not v7 then
 		setTutorialMask(fix and step > 0)
 	end -- L-934 : le masque v7 est posé plus bas (il dépend de la consigne)
-	if v5 and hint == "TutorialComplete" then
+	-- L-941 (a, Features.TutorialGiftMessage) : TUTORIAL COMPLETE! sans sous-ligne, puis TutorialGift : le revenu de base de l'objet
+	-- (Formulas, M global 1, arrondi du jeu ; calculé une fois) et la couleur d'ObjectiveBonus de Clément (absent : sans couleur).
+	ctx.giftMessage = v5 and TutorialV4.On(Features, isDev, "TutorialGiftMessage")
+	if v5 and (hint == "TutorialComplete" or hint == "TutorialGift") then
 		local giftDef = Items.ById[Tutorial.V5.Gift.ItemId]
 		ctx.giftName = if giftDef then giftDef.DisplayName else nil
 		ctx.giftMinutes = math.floor(Tutorial.V5.Gift.LockSeconds / 60 + 0.5)
+		if hint == "TutorialGift" then
+			if V7S.GiftIncome == nil then
+				local okIncome, income = pcall(function(): number
+					local formulas = require((Shared:FindFirstChild("Config") :: any).Formulas) :: any
+					return formulas.RoundIncome(formulas.ItemIncome(Tutorial.V5.Gift.ItemId))
+				end)
+				V7S.GiftIncome = if okIncome and type(income) == "number" then income else false
+			end
+			local income = V7S.GiftIncome
+			ctx.giftIncome = if type(income) == "number" then income else nil
+			local shown = resolveObjective(false)
+			local bonus = if shown then shown.gui:FindFirstChild("ObjectiveBonus", true) else nil
+			ctx.giftColor = if bonus and bonus:IsA("TextLabel") then bonus.TextColor3:ToHex() else nil
+		end
 	end
 	local inventory = stateOf("InventoryController")
 	if inventory then
@@ -2645,6 +2679,10 @@ local function refresh()
 			shownText, shownSub, instant = V7S.HoldText, V7S.HoldSub, false
 		end
 	end
+	-- L-941 (a) : le message du cadeau remplace TUTORIAL COMPLETE! d'un coup (le pop fait l'entrée, plus bas).
+	if result.Key == "TutorialGift" and shownText == result.Text then
+		instant = true
+	end
 
 	-- Ligne d'objectif.
 	Arrow3d.GroundWanted, Arrow3d.Wanted = nil, nil -- L-905 correctif (1) : reposés plus bas s'il le faut
@@ -2660,6 +2698,29 @@ local function refresh()
 		else
 			wantText(shownText, shownSub, clock, instant)
 		end
+		-- L-941 (a) : message du cadeau : SubLabel en RichText (le revenu en vert), sa valeur rendue ensuite ; un pop
+		-- (Motion.Pop, V5.GiftPop) sur Root à son arrivée (rien si Root porte déjà un UIScale).
+		local giftShown = result.Key == "TutorialGift" and shownText == result.Text
+		if objective.sub then
+			if giftShown then
+				if V7S.SubRich == nil then
+					V7S.SubRich = objective.sub.RichText
+				end
+				objective.sub.RichText = true
+			elseif V7S.SubRich ~= nil then
+				objective.sub.RichText = V7S.SubRich :: boolean
+				V7S.SubRich = nil
+			end
+		end
+		if giftShown and not V7S.GiftShown and not reducedMotion() then
+			local root = if objective.label then objective.label.Parent else nil
+			local api = V7S.Motion()
+			if root and root:IsA("GuiObject") and api and type(api.Pop) == "function" then
+				local pop = Tutorial.V5.GiftPop
+				pcall(api.Pop, root, pop.From, TweenInfo.new(pop.Time, Enum.EasingStyle.Back, Enum.EasingDirection.Out))
+			end
+		end
+		V7S.GiftShown = giftShown
 		-- L-883 (6) : CheckIcon facultatif ; sans image (coche retirée de la maquette), jamais montré.
 		setVisible(objective.check, clock < checkUntil and checkShowable(objective))
 		-- L-934 (6, tuto v7) : « +$X » (ObjectiveBonus de Clément, facultatif) posé sur la plaque du premier encaissement, en

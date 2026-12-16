@@ -4005,6 +4005,14 @@ local Features = {
 	BannerRemoteBuy = false,
 	-- Lot H : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	BannerRemoteBuyDev = true,
+	-- Lot T (L-941 a, décision de Cantin du 16/12 ; avec le tuto v5) : après « TUTORIAL COMPLETE! » (V5.CompleteTime s, alors sans
+	-- sous-ligne), TutorialService envoie l'indice TutorialGift V5.GiftTime s de plus quand l'objet offert est dans le profil
+	-- (Gifts.EndGift), puis la fin ; TutorialV4Controller l'écrit avec un pop : « YOU GOT A GALAXY PROJECTOR! », dessous
+	-- « +$91,506/s » en vert (couleur d'ObjectiveBonus), puis « UNLOCKS IN 15 MIN ». Relu à chaque contrôle et à chaque image.
+	-- Éteint en PROD (C2 : première minute du joueur) ; false = la fin d'avant, exactement (sous-ligne GIFT: … UNLOCKS IN … MIN).
+	TutorialGiftMessage = false,
+	-- Lot T : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TutorialGiftMessageDev = true,
 }
 
 export type Features = typeof(Features)
