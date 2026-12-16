@@ -26,6 +26,9 @@
 -- caché derrière un rayon était dans le faisceau). Allumé : coins à Range studs, arrêté au premier meuble sur son axe,
 -- resserré entre les rayons (Shared/GuardLightCone.Beam, d'après la tache). (b) La tache est coupée avec le rayon du
 -- genou aussi (le serveur voit par le torse, le genou ou la tête). _Contains et _Shown : relevé [GuardNoticeClient].
+-- L-941 (Cantin 16/12, Features.GuardZoneLight) : portée de chaque vigile lue sur lui (Shared/GuardLightCone.RangeOf,
+-- posée par le serveur selon la zone de son magasin ; sans attribut : Alert.Range, comme avant) ; portée nulle (zone 1) :
+-- rien n'est dessiné pour lui.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -68,6 +71,7 @@ type Record = {
 	lastLook: Vector3?,
 	lastThreeD: boolean?,
 	lastMatch: boolean?,
+	lastRange: number?, -- L-941 : portée du dernier éventail
 	fan: { any }?, -- dernier éventail calculé (Cantin 06/12 : faisceau gardé dans la zone éclairée, relevé [GuardNoticeClient])
 	fanFrame: CFrame?, -- repère du HumanoidRootPart à ce calcul
 	fanOrigin: Vector3?, -- aplomb de la lentille à ce calcul, à hauteur de la tache
@@ -218,6 +222,7 @@ local function create(model: Model, root: BasePart): Record
 		lastLook = nil,
 		lastThreeD = nil,
 		lastMatch = nil,
+		lastRange = nil,
 		fan = nil,
 		fanFrame = nil,
 		fanOrigin = nil,
@@ -410,9 +415,8 @@ local function paint(rec: Record, color: Color3)
 	end
 end
 
-local function update(rec: Record, lamp: Light?, now: number)
+local function update(rec: Record, lamp: Light?, now: number, range: number)
 	local c = cfg()
-	local alert = GuardLightCone.Alert()
 	local root = rec.root
 	local eye = GuardLightCone.Origin(root)
 	local look = root.CFrame.LookVector
@@ -427,12 +431,13 @@ local function update(rec: Record, lamp: Light?, now: number)
 		or look:Dot(lastLook) < 0.9995
 		or rec.lastThreeD ~= threeD
 		or rec.lastMatch ~= match
+		or rec.lastRange ~= range
 		or now - rec.fanAt >= REFAN_AFTER
 	if moved then
-		rec.lastEye, rec.lastLook, rec.lastThreeD, rec.lastMatch, rec.fanAt = eye, look, threeD, match, now
+		rec.lastEye, rec.lastLook, rec.lastThreeD, rec.lastMatch, rec.lastRange, rec.fanAt = eye, look, threeD, match, range, now
 		local floorY = floorOf(rec.model, root)
 		-- Cantin 07/12 (Features.GuardStateReadable) : bord des meubles cherché entre deux rayons (Exact ; nil coupé : la tache d'avant).
-		local fan = GuardLightCone.Fan(eye, look, floorY, viewerHeights(), threeD, c.Rays, cast, GuardLightCone.Exact())
+		local fan = GuardLightCone.Fan(eye, look, floorY, viewerHeights(), threeD, c.Rays, cast, GuardLightCone.Exact(), range)
 		drawFan(rec, fan, eye, floorY)
 		rec.fan = fan
 		rec.fanFrame = root.CFrame
@@ -441,10 +446,10 @@ local function update(rec: Record, lamp: Light?, now: number)
 	-- (a) Faisceau : de la lentille à Range studs devant (repère du HumanoidRootPart : avant = −Z), large au bout comme
 	-- le cône. GuardConeMatch : ses coins restent à Range studs de la lentille (avant : Range ÷ cos ConeAngle), il
 	-- s'arrête au premier meuble sur son axe et se resserre entre les rayons (Shared/GuardLightCone.Beam, d'après la tache).
-	local length, width = GuardLightCone.Beam(if match then rec.fan else nil, match)
+	local length, width = GuardLightCone.Beam(if match then rec.fan else nil, match, range)
 	local lens = root.CFrame:PointToObjectSpace(eye)
 	local startAt = CFrame.new(lens)
-	local finishAt = CFrame.new(lens + Vector3.new(0, 0, -(if match then length else alert.Range)))
+	local finishAt = CFrame.new(lens + Vector3.new(0, 0, -(if match then length else range)))
 	if rec.start.CFrame ~= startAt then
 		rec.start.CFrame = startAt
 	end
@@ -505,14 +510,15 @@ local function step(dt: number)
 		end
 		local lamp = lampOf(model, root)
 		local near = camera ~= nil and (camera.CFrame.Position - root.Position).Magnitude <= c.MaxCameraDistance
-		local wanted = lamp ~= nil and (lamp :: any).Enabled == true and model:GetAttribute(PATROL_ATTRIBUTE) == true and near
+		local range = GuardLightCone.RangeOf(model) -- L-941 : portée de sa zone (sans attribut : Alert.Range)
+		local wanted = lamp ~= nil and (lamp :: any).Enabled == true and model:GetAttribute(PATROL_ATTRIBUTE) == true and near and range > 0
 		if not wanted then
 			if rec then
 				hide(rec)
 			end
 			continue
 		end
-		update(rec or create(model, root), lamp, now)
+		update(rec or create(model, root), lamp, now, range)
 	end
 	for model, rec in records do
 		if not seen[model] then

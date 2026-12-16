@@ -312,6 +312,18 @@ local Guards = {
 		Range = 25,
 	},
 
+	-- L-941 (Cantin 16/12 ; Features.GuardZoneLight / GuardZoneLightDev, lu à chaque pas par Guard/DayAlert.ZoneRange) :
+	-- la lampe des vigiles de jour selon la zone de leur magasin. Portée en zone n = Alert.Range × (n − 1) / (LastZone − 1) :
+	-- zone 1 sans lampe (ni faisceau, ni tache au sol, ni repérage ; lampe en main rangée, V0), puis 5, 10, 15, 20, 25 studs
+	-- avec Alert.Range = 25 (GuardSightRadiusV2), 7, 14, 21, 28, 35 sinon. Zone inconnue : Alert.Range, comme avant. Le
+	-- serveur pose la portée sur le vigile (attribut RangeAttribute) ; le cône dessiné la lit (GuardLightConeController) :
+	-- visuel et détection, la même portée. Angle, jauge, zone de suivi (Notice.Trot2xRange) et vigiles de nuit inchangés ;
+	-- l'objet pris sur le rayon fait toujours partir le vigile (ChaseOnTake), zone 1 comprise.
+	ZoneLight = {
+		LastZone = 6,
+		RangeAttribute = "GuardLightRange",
+	},
+
 	-- V0 Cantin 06/12 (« parfois, je traverse le faisceau de sa lampe sans réaction visible. Vérifie si le cône que je vois à
 	-- l'écran correspond à celui que le serveur utilise, notamment quand je frôle le bord, quand je traverse en sprint ou
 	-- quand le vigile tourne » ; Features.GuardConeMatch / GuardConeMatchDev, avec GuardAlert et StoreStealth ;

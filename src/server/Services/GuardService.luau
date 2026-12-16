@@ -6870,7 +6870,21 @@ GuardService._AlertTick = function(guard: Guard, now: number): boolean
 	end
 	local state = guard.state
 	if type(alert.Sync) == "function" then
-		alert.Sync(gauge, state == "Patrol") -- lampe en main (Features.GuardFlashlight) : allumée pendant toute la ronde
+		-- Lampe en main (Features.GuardFlashlight) : allumée pendant toute la ronde. L-941 (Features.GuardZoneLight) : portée de
+		-- la lampe selon la zone du magasin ; zone 1 : sans lampe.
+		alert.Sync(gauge, state == "Patrol", guard.zone)
+	end
+	-- L-941 (Cantin 16/12) : sans lampe (zone 1), il patrouille seulement : personne n'est repéré, ni jauge, ni inspection,
+	-- ni trot ; la poursuite (prise sur le rayon, ChaseOnTake) garde son « ! » plus bas. Coupé : nil, comme avant.
+	local dark = type(alert.Dark) == "function" and alert.Dark(gauge)
+	if dark and state == "Patrol" then
+		GuardService._InspectReset(guard)
+		GuardService._NoticeReset(guard)
+		GuardService._SignsV2Clear(guard)
+		if gauge.state ~= "Stroll" or next(gauge.players) ~= nil then
+			alert.Set(gauge, "Stroll", alert.ServerNow())
+		end
+		return false
 	end
 	-- Cantin 06/12 : relevé temporaire [GuardNotice] (attribut GuardNoticeLog du Workspace) ; nil : rien de plus n'est calculé.
 	local noticeLog: any = GuardService._NoticeLogOn()
@@ -6975,17 +6989,17 @@ GuardService._AlertTick = function(guard: Guard, now: number): boolean
 				local body: BasePart, legs: Humanoid = root, humanoid
 				local okTest, res = GuardService._Guarded("Guard/ConeMatch", match.Test, guard.model, player, at, now, eye, look, true, function(from: Vector3, to: Vector3): boolean
 					return GuardService._StealthSeesAt(from, to, body, legs)
-				end, legs.WalkSpeed)
+				end, legs.WalkSpeed, gauge.range) -- L-941 : portée de sa zone (nil : Alert.Range)
 				if okTest then
 					visible, distance, at = res.seen, res.distance, res.at
 					if tested then
 						tested[player] = res
 					end
 				else
-					visible = alert.InCone(look, offset) and GuardService._StealthSees(guard, root, humanoid) -- erreur : le test d'avant
+					visible = alert.InCone(look, offset, gauge.range) and GuardService._StealthSees(guard, root, humanoid) -- erreur : le test d'avant
 				end
 			else
-				visible = alert.InCone(look, offset)
+				visible = alert.InCone(look, offset, gauge.range)
 					and (if stealthOn then GuardService._StealthSees(guard, root, humanoid) else canSee(guard, root, humanoid))
 				if tested then
 					tested[player] = { seen = visible }
@@ -8055,15 +8069,21 @@ end
 -- écran montre (pose affichée, marge du corps) ; sinon la pose du serveur, comme avant.
 GuardService._InLight = function(guard: Guard, player: Player, root: BasePart, humanoid: Humanoid): boolean
 	local alert = GuardService._DayAlert
+	-- L-941 (Features.GuardZoneLight) : la portée de la lampe de sa zone ; sans lampe (zone 1) : personne dans sa lumière.
+	local gauge = GuardService._AlertGauges[guard]
+	local range: number? = if gauge ~= nil then gauge.range else nil
+	if range ~= nil and range <= 0 then
+		return false
+	end
 	local eye = GuardService._EyeOf(guard)
 	local look = guard.root.CFrame.LookVector
 	local stealthOn = alert.Stealth()
 	local match: any = if stealthOn then GuardService._ConeMatchOn() else nil
 	if match then
-		local inside, shownEye = match.Point(guard.model, player, root.Position, os.clock(), eye, look, true)
+		local inside, shownEye = match.Point(guard.model, player, root.Position, os.clock(), eye, look, true, range)
 		return inside and GuardService._StealthSeesAt(shownEye, root.Position, root, humanoid)
 	end
-	return alert.InCone(look, root.Position - eye)
+	return alert.InCone(look, root.Position - eye, range)
 		and (if stealthOn then GuardService._StealthSees(guard, root, humanoid) else canSee(guard, root, humanoid))
 end
 

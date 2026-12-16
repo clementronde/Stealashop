@@ -47,6 +47,10 @@
 --                                                           l'éventail, gardé dans la zone éclairée (arrêté au premier
 --                                                           meuble sur l'axe, resserré entre les rayons)
 --   GuardLightCone.InFan(fan, origin, point) -> boolean     `point` dans la tache dessinée (mêmes triangles que le dessin)
+-- L-941 (Cantin 16/12, Features.GuardZoneLight ; Config/Guards.ZoneLight) : la portée de la lampe dépend de la zone du
+-- magasin. Le serveur la pose sur le vigile (attribut ZoneLight.RangeAttribute, Guard/DayAlert.Sync) ; InCone, Span, Fan,
+-- Touch et Beam prennent un dernier argument facultatif `range` (nil : Alert.Range, comme avant).
+--   GuardLightCone.RangeOf(model) -> number                 portée posée sur ce vigile par le serveur, sinon Alert.Range
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -98,6 +102,18 @@ local function flat(v: Vector3): Vector3
 	return Vector3.new(v.X, 0, v.Z)
 end
 
+-- L-941 : la portée donnée, sinon Alert.Range (comme avant).
+local function rangeOr(range: number?): number
+	return if range ~= nil then range else Guards.Alert.Range
+end
+
+-- L-941 : la portée de la lampe de ce vigile, posée par le serveur (Guard/DayAlert.Sync) ; sans attribut : Alert.Range.
+function GuardLightCone.RangeOf(model: Instance): number
+	local z = (Guards :: any).ZoneLight
+	local value = if z ~= nil and type(z.RangeAttribute) == "string" then model:GetAttribute(z.RangeAttribute) else nil
+	return if type(value) == "number" then value else Guards.Alert.Range
+end
+
 -- DayAlert.Eye : l'Attachment du faisceau quand la SpotLight du code y est, sinon le HumanoidRootPart.
 function GuardLightCone.Origin(root: BasePart): Vector3
 	local beam = root:FindFirstChild(GuardLightCone.BeamName)
@@ -108,9 +124,9 @@ function GuardLightCone.Origin(root: BasePart): Vector3
 end
 
 -- DayAlert.InCone, mêmes valeurs (Config/Guards.Alert).
-function GuardLightCone.InCone(look: Vector3, offset: Vector3, threeD: boolean): boolean
+function GuardLightCone.InCone(look: Vector3, offset: Vector3, threeD: boolean, range: number?): boolean
 	local c = Guards.Alert
-	if offset.Magnitude > c.Range then
+	if offset.Magnitude > rangeOr(range) then
 		return false
 	end
 	local cosine = math.cos(math.rad(math.clamp(c.ConeAngle, 0, 180)))
@@ -131,9 +147,9 @@ end
 -- Zone le long de la direction horizontale unitaire `u` pour une cible à `h` studs au-dessus de la lentille :
 -- offset(d) = d·u + h·Y. Portée : d² + h² <= Range². En 3D (avant horizontal L, p = L·u, c = cos ConeAngle) :
 -- d·p >= c·√(d² + h²), soit d >= |h|·c / √(p² − c²) quand p > c. À l'horizontale : toute la portée si L·u >= c.
-function GuardLightCone.Span(look: Vector3, u: Vector3, h: number, threeD: boolean): (number?, number?)
+function GuardLightCone.Span(look: Vector3, u: Vector3, h: number, threeD: boolean, reach: number?): (number?, number?)
 	local c = Guards.Alert
-	local range = c.Range
+	local range = rangeOr(reach)
 	if h * h > range * range then
 		return nil, nil
 	end
@@ -169,9 +185,9 @@ end
 
 -- Demi-angle horizontal de l'éventail pour une cible à `h` studs au-dessus de la lentille : ConeAngle à l'horizontale
 -- (ou à la même hauteur) ; en 3D, l'angle où Near rejoint Max (p* = c·√(1 + h² / Max²)). nil : rien à cette hauteur.
-local function halfAngle(h: number, threeD: boolean): number?
+local function halfAngle(h: number, threeD: boolean, reach: number?): number?
 	local c = Guards.Alert
-	local range = c.Range
+	local range = rangeOr(reach)
 	if h * h >= range * range then
 		return nil
 	end
@@ -200,7 +216,8 @@ function GuardLightCone.Fan(
 	threeD: boolean,
 	rays: number,
 	cast: (from: Vector3, to: Vector3) -> number?,
-	exact: Exact?
+	exact: Exact?,
+	reach: number?
 ): { Ray }
 	local out: { Ray } = {}
 	local ahead = flat(look)
@@ -209,7 +226,7 @@ function GuardLightCone.Fan(
 	end
 	ahead = ahead.Unit
 	local h = floorY + heights[1] - eye.Y
-	local found = halfAngle(h, threeD)
+	local found = halfAngle(h, threeD, reach)
 	if found == nil then
 		return out
 	end
@@ -218,10 +235,10 @@ function GuardLightCone.Fan(
 	local count = math.max(math.floor(rays), 2)
 	local function rayAt(angle: number): Ray
 		local u = rotate(ahead, angle)
-		local near, max = GuardLightCone.Span(ahead, u, h, threeD)
+		local near, max = GuardLightCone.Span(ahead, u, h, threeD, reach)
 		if near == nil or max == nil then
 			-- Bords de l'éventail en 3D : Near rejoint Max (arrondis) ; l'éventail se referme en pointe au bout.
-			local range = Guards.Alert.Range
+			local range = rangeOr(reach)
 			local edge = math.sqrt(math.max(range * range - h * h, 0))
 			return { dir = u, near = edge, far = edge, max = edge }
 		end
@@ -355,16 +372,17 @@ function GuardLightCone.Edge(look: Vector3, offset: Vector3, threeD: boolean): (
 	return math.deg(math.acos(math.clamp(ahead.Unit:Dot(direction.Unit), -1, 1))) - half, distance
 end
 
-function GuardLightCone.Touch(look: Vector3, offset: Vector3, threeD: boolean, margin: number, reach: number?): (boolean, number, number)
+function GuardLightCone.Touch(look: Vector3, offset: Vector3, threeD: boolean, margin: number, reach: number?, range: number?): (boolean, number, number)
 	local edge, distance = GuardLightCone.Edge(look, offset, threeD)
 	local beyond = if reach ~= nil and reach > 0 then reach else 0 -- marge de portée (Cantin 07/12) : au bout seulement
+	local length = rangeOr(range) -- L-941 : portée de ce vigile
 	if margin <= 0 then
-		if beyond > 0 and distance > Guards.Alert.Range then
-			return distance <= Guards.Alert.Range + beyond and edge <= 0, edge, distance
+		if beyond > 0 and distance > length then
+			return distance <= length + beyond and edge <= 0, edge, distance
 		end
-		return GuardLightCone.InCone(look, offset, threeD), edge, distance
+		return GuardLightCone.InCone(look, offset, threeD, range), edge, distance
 	end
-	if distance > Guards.Alert.Range + margin + beyond then
+	if distance > length + margin + beyond then
 		return false, edge, distance
 	end
 	-- Le corps (un disque de `margin` studs) touche le bord : angle sous lequel on voit cette marge depuis la lentille.
@@ -391,14 +409,15 @@ local function regular(fan: { Ray }?): { Ray }?
 	return base or fan
 end
 
-function GuardLightCone.Beam(given: { Ray }?, match: boolean): (number, number)
+function GuardLightCone.Beam(given: { Ray }?, match: boolean, range: number?): (number, number)
 	local c = Guards.Alert
 	local angle = math.rad(math.clamp(c.ConeAngle, 0, 85))
+	local reach = rangeOr(range) -- L-941 : portée de ce vigile
 	if not match then
-		return c.Range, 2 * c.Range * math.tan(angle)
+		return reach, 2 * reach * math.tan(angle)
 	end
 	-- Coins du faisceau à Range studs de la lentille (avant : Range ÷ cos ConeAngle, 45,7 studs pour 35 et 40°).
-	local length = c.Range * math.cos(angle)
+	local length = reach * math.cos(angle)
 	local fan: { Ray }? = regular(given)
 	local count = if fan then #fan else 0
 	if fan == nil or count < 3 then

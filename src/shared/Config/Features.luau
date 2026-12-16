@@ -4005,6 +4005,14 @@ local Features = {
 	BannerRemoteBuy = false,
 	-- Lot H : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	BannerRemoteBuyDev = true,
+	-- Lot G (L-941, décision de Cantin du 16/12) : la lampe des vigiles de jour selon la zone (Config/Guards.ZoneLight ;
+	-- Guard/DayAlert, Guard/ConeMatch, GuardService, Shared/GuardLightCone, GuardLightConeController). Zone 1 : pas de lampe
+	-- (ni faisceau, ni tache au sol, ni repérage, pas d'ouverture refusée sous la lampe ; lampe en main rangée) ; la portée
+	-- grandit ensuite jusqu'à la zone 6, où elle vaut Guards.Alert.Range. Prise sur le rayon : poursuite, zone 1 comprise
+	-- (ChaseOnTake). Lu à chaque pas du serveur. Éteint en PROD (C2) ; false = une seule portée partout, exactement comme avant.
+	GuardZoneLight = false,
+	-- Lot G : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GuardZoneLightDev = true,
 }
 
 export type Features = typeof(Features)
