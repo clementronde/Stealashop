@@ -19,11 +19,11 @@ Demande de Cantin : `agents/tests-1612/mission.md` (copie de « RoundStone-Missi
 ## Avancement
 | Partie | Lots | Fiches | Traitées | Restantes | Blocages |
 | --- | --- | --- | --- | --- | --- |
-| Tri des 290 tests | 39 | 290 | 0 | 290 | — |
-| Audit des 659 tâches | 22 | 659 | 0 | 659 | — |
-| Séance 1 (fourgon) | 1 | — | en préparation | — | — |
-| Mode de préparation des tests en DEV | 1 | — | étude | — | — |
-| Vue DEV seulement (146 / 96) | 1 | — | étude | — | — |
+| Tri des 290 tests | 39 | 290 | 26 lots sur 39 écrits | 13 lots | — |
+| Audit des 659 tâches | 22 | 659 | 0 lots sur 22 | 22 lots | — |
+| Séance 1 (fourgon) | 1 | 4 (T-834, T-824, T-835, T-781) | prête : `agents/tests-1612/seance-01.md` | — | à jouer par Cantin |
+| Mode de préparation des tests en DEV | 1 | — | étude faite : `agents/tests-1612/mode-preparation-dev.md` | — | — |
+| Vue DEV seulement (146 / 96) | 1 | — | étude faite : `agents/tests-1612/dev-seulement.md` | — | — |
 | Contrôle final indépendant | 1 | — | après les lots | — | — |
 
 ## Point de reprise
