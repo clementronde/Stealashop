@@ -4165,6 +4165,34 @@ local Features = {
 	BotWalkFromGuard = false,
 	-- Lot I : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	BotWalkFromGuardDev = true,
+	-- Chantier de fidélité, lot D (16/12, F-040) : un seul propriétaire des rayons de la boutique Robux. Un Rays qui porte
+	-- FigmaSpin (posé par l'outil F2R de Clément) est tourné par UI/FramewispFx seul (sa vitesse SpinSpeed), plus par
+	-- RobuxShopController (collectSpins le saute, Features.FramewispFx et UiAttrFx allumés). Lu à chaque ouverture de la
+	-- boutique. Éteint en PROD (C2) ; false = les deux boucles écrivent les mêmes rayons, exactement comme avant.
+	RobuxShopRaysOwner = false,
+	-- Lot D : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	RobuxShopRaysOwnerDev = true,
+	-- Lot D (F-047) : FeedbackController attend l'écran UI_Feedback de Clément : le repli gris construit au démarrage est
+	-- détruit et l'écran de Clément branché dès qu'il arrive dans le PlayerGui (ChildAdded ; aussi un écran recopié à la
+	-- réapparition). Lu au démarrage. Éteint en PROD (C2) ; false = le repli reste branché pour la session, comme avant.
+	FeedbackWaitScreen = false,
+	-- Lot D : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	FeedbackWaitScreenDev = true,
+	-- Lot D (F-063, L-338 de Clément, V0 du 24/11) : gerbe d'achat (Controllers/UI/SpendFx) : quand un achat est confirmé
+	-- (arme, amélioration de la boutique, compétence, BUY du bandeau Unlock : argent du jeu ; boutique Robux : fenêtre de
+	-- Roblox fermée sur un achat fait), des copies de UI_HUD.CashFly.SpendBit (RobuxBit pour les Robux) jaillissent du
+	-- bouton cliqué. Jamais au clic, jamais sur un refus, aucune fenêtre d'achat ouverte. Lu à chaque achat. Éteint en PROD
+	-- (C2 : achats) ; false = rien ne part, exactement comme avant.
+	SpendFxL338 = false,
+	-- Lot D : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	SpendFxL338Dev = true,
+	-- Lot D (F-042, convention L-900 de Clément) : états Relief / Pressed des écrans F2R (Controllers/UI/PressedState) :
+	-- l'onglet ou le choix montre Pressed et cache Relief, les autres l'inverse (UI_Upgrades, onglets de UI_ChanceDetails,
+	-- BUG / IDEA de UI_Feedback, KindRow de l'admin F2R) ; l'anneau SelectRing du code n'est plus créé sur un bouton qui a
+	-- Relief ou Pressed. Lu à chaque changement. Éteint en PROD (C2) ; false = Relief et Pressed figés, comme avant.
+	F2RPressedStates = false,
+	-- Lot D : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	F2RPressedStatesDev = true,
 }
 
 export type Features = typeof(Features)

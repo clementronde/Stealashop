@@ -23,6 +23,9 @@
 -- haute zone de ses objets, InventoryState, ou celle où il se trouve) ; pourcentages de ChanceDetails.Texts (jamais « < »,
 -- somme 100 % par colonne) et mention « Probabilities are rounded… » (Root.RoundNote s'il existe, sinon à la suite de Note).
 -- Coupé : comme avant.
+-- Chantier de fidélité du 16/12, lot D (F-042, Features.F2RPressedStates / …Dev, Controllers/UI/PressedState) : onglets de
+-- caisse à Relief et Pressed (Template F2R) : l'onglet de la caisse montrée enfoncé, les autres en relief. Coupé, ou
+-- onglets sans Relief / Pressed (version grise) : comme avant.
 --
 -- API :
 --   ChanceView.ScreenName      "UI_ChanceDetails"
@@ -49,6 +52,18 @@ local ChanceDetails = require(Shared:WaitForChild("ChanceDetails")) :: any
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find")) :: any
 local LiveFeatures = require(Shared:WaitForChild("LiveFeatures")) :: any
 local InventoryState = require(Shared:WaitForChild("InventoryState")) :: any
+-- Lot D (F-042) : Controllers/UI/PressedState s'il est là ; absent (bancs à liste de modules fixe) : comme avant.
+local PressedState: any = (function(): any
+	local ok, result = pcall(function(): any
+		local ui = script.Parent.Parent:FindFirstChild("UI")
+		local module = if ui then ui:FindFirstChild("PressedState") else nil
+		if module == nil or not module:IsA("ModuleScript") then
+			return nil
+		end
+		return (require :: any)(module)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)()
 
 export type Api = {
 	zone: () -> number?,
@@ -124,6 +139,7 @@ local currentKey: string? = nil
 local zone = 1
 local box: string? = nil
 local built = "" -- lignes clonées pour cette signature (offre, zone, caisse, colonnes, Id des lignes)
+local tabGroup: any = nil -- lot D (F-042) : groupe PressedState des onglets clonés
 
 -- Version grise -----------------------------------------------------------------------------------------------------
 
@@ -702,9 +718,11 @@ function ChanceView.Refresh()
 	local wanted = signature(offer, shown)
 	if wanted ~= built then
 		dropClones(current)
+		tabGroup = nil
 		if not crate then
 			local tabs = current.tabs
 			local template = tabs.template
+			local cloned: { GuiObject } = {}
 			for index, entry in offer.Boxes do
 				if template then
 					local tab = template:Clone()
@@ -713,6 +731,7 @@ function ChanceView.Refresh()
 					tab.Visible = true
 					tab.Parent = template.Parent
 					table.insert(current.clones, tab)
+					table.insert(cloned, tab)
 					connectClick(tab, function()
 						if box ~= entry.Box then
 							box = entry.Box
@@ -720,6 +739,9 @@ function ChanceView.Refresh()
 						end
 					end)
 				end
+			end
+			if PressedState ~= nil then
+				tabGroup = PressedState.Group(cloned, "BoxName")
 			end
 		end
 		cloneRows(current, current.shelf, offer.Shelf or {}, "Shelf_")
@@ -731,9 +753,13 @@ function ChanceView.Refresh()
 	end
 
 	local grey = current.screen:GetAttribute(CODE_FALLBACK_ATTRIBUTE) == true
+	local chosenTab: GuiObject? = nil
 	for _, entry in (if crate then {} else offer.Boxes) do
 		local tab = rowFrame(current.tabs, "Box_", entry.Box)
 		if tab then
+			if entry.Box == box then
+				chosenTab = tab
+			end
 			setText(Find.path(tab, "BoxName") or tab, boxName(entry.Box))
 			local selected = entry.Box == box
 			if tab:GetAttribute(SELECTED_ATTRIBUTE) ~= selected then
@@ -743,6 +769,9 @@ function ChanceView.Refresh()
 				tab.BackgroundColor3 = if selected then SELECTED else GREY -- version grise du code seulement
 			end
 		end
+	end
+	if tabGroup ~= nil then
+		PressedState.Set(tabGroup, chosenTab) -- lot D (F-042) : rien sans l'interrupteur
 	end
 	local shelfLines: { Line } = offer.Shelf or {}
 	local shelfTexts = if drop then textsOf(shelfLines) else nil

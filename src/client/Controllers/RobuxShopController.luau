@@ -149,6 +149,13 @@
 --   - textes écrits par le code (setText) : l'ombre F2R_Shadow_<Nom> de la v26, sœur du texte, reçoit le même texte (L-927
 --     point 1 : elle gardait le texte d'exemple).
 --   Coupé : VipFeatured inerte, VIP dans la grille, « + » sans effet, ombres non écrites, comme avant.
+-- Chantier de fidélité du 16/12, lot D :
+--   - F-040 (Features.RobuxShopRaysOwner / …Dev, lu à chaque ouverture) : un Rays qui porte FigmaSpin est tourné par
+--     UI/FramewispFx seul (SpinSpeed de Clément) : collectSpins le saute. Coupé : les deux boucles, comme avant ;
+--   - F-063 (Features.SpendFxL338 / …Dev, Controllers/UI/SpendFx) : une carte, un lot de la caisse ou le pack cliqués
+--     retiennent leur BuyButton juste avant la fenêtre d'achat ; quand Roblox la ferme sur un achat fait du même Id
+--     (PromptProductPurchaseFinished, PromptGamePassPurchaseFinished), gerbe RobuxBit depuis ce bouton ; fermée sans
+--     achat : rien. Aucune fenêtre ouverte ici sans clic. Coupé : comme avant.
 --
 -- Vague 73 (a253 ; L-242 point 3, L-243, L-247) :
 --   - lots de la caisse : Count = « Buy x1 », « Buy x3 », « Buy x10 » ; Effect de nouveau écrit dans les cartes clonées
@@ -179,6 +186,19 @@ local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local Format = require(Shared:WaitForChild("Format"))
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
 local LiveFeatures = require(Shared:WaitForChild("LiveFeatures"))
+-- Chantier de fidélité, lot D (F-063, Features.SpendFxL338) : Controllers/UI/SpendFx s'il est là ; absent (bancs à liste de
+-- modules fixe) : aucune gerbe, comme avant.
+local SpendFx: any = (function(): any
+	local ok, result = pcall(function(): any
+		local ui = script.Parent:FindFirstChild("UI")
+		local module = if ui then ui:FindFirstChild("SpendFx") else nil
+		if module == nil or not module:IsA("ModuleScript") then
+			return nil
+		end
+		return (require :: any)(module)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)()
 -- L-900 (Features.UiMatchMockups) : Controllers/UI/UiMatch s'il est là ; absent (bancs à liste de modules fixe) : coupé.
 local uiMatch: any = (function(): any
 	local ui = script.Parent:FindFirstChild("UI")
@@ -1460,6 +1480,9 @@ local function buy(card: Card)
 	if not viaServer or localPlayer:GetAttribute(Monetization.ExtraStands.Attribute) == true then
 		showPurchaseGlow()
 	end
+	if SpendFx ~= nil then
+		SpendFx.Ask(`Robux:{id}`, card.buy) -- lot D (F-063) : bouton retenu pour la gerbe, rien sans l'interrupteur
+	end
 	local ok, err = pcall(function()
 		if viaServer then
 			local Net = require(Shared:WaitForChild("Net"):WaitForChild("Net")) :: any
@@ -2075,6 +2098,16 @@ local function inTemplate(inst: Instance, gui: Instance): boolean
 	return false
 end
 
+-- Chantier de fidélité, lot D (F-040, Features.RobuxShopRaysOwner / …Dev, lu à chaque ouverture) : un Rays qui porte
+-- FigmaSpin (même règle que UI/FramewispFx : ni absent, ni false, ni 0) est tourné par FramewispFx seul, à la vitesse
+-- SpinSpeed de Clément ; sans FramewispFx (Features.FramewispFx ou UiAttrFx coupé), le code le tourne comme avant.
+local function figmaSpun(object: Instance): boolean
+	local value = object:GetAttribute("FigmaSpin")
+	return value ~= nil and value ~= false and value ~= 0
+		and Features.FramewispFx == true and Features.UiAttrFx == true
+		and LiveFeatures.On("RobuxShopRaysOwner")
+end
+
 -- Rayons à faire tourner : tout Rays de l'écran, hors Template et hors Crate.Backdrop (CrateLoop).
 local function collectSpins(current: Shop)
 	restoreMotion()
@@ -2083,7 +2116,8 @@ local function collectSpins(current: Shop)
 	local backdrop = if crate then crate:FindFirstChild(BACKDROP_NAME) else nil
 	for _, found in current.gui:GetDescendants() do
 		local rotation = if found.Name == RAYS_NAME and found:IsA("GuiObject") then (found :: any).Rotation else nil
-		if type(rotation) == "number" and not (backdrop and found:IsDescendantOf(backdrop)) and not inTemplate(found, current.gui) then
+		if type(rotation) == "number" and not (backdrop and found:IsDescendantOf(backdrop)) and not inTemplate(found, current.gui)
+			and not figmaSpun(found) then
 			local fade = found:FindFirstChild(FADE_NAME)
 			local gradient = if fade and fade:IsA("UIGradient") and type((fade :: any).Rotation) == "number" then fade :: UIGradient else nil
 			table.insert(spins, {
@@ -2769,14 +2803,29 @@ function RobuxShopController.Start()
 	if LIVE or CRATE_FEATURE then -- a294 : aussi pour un lot de la caisse allumée, boutique coupée
 		-- Vague 72 (a247) : Shop_Buy à la fin d'un achat fait (pcall : signaux absents d'un faux Roblox de banc).
 		pcall(function()
-			MarketplaceService.PromptProductPurchaseFinished:Connect(function(userId: number, _productId: number, isPurchased: boolean)
+			MarketplaceService.PromptProductPurchaseFinished:Connect(function(userId: number, productId: number, isPurchased: boolean)
 				if isPurchased and userId == localPlayer.UserId then
 					Motion.PlaySound(BUY_SOUND)
 				end
+				if SpendFx ~= nil and userId == localPlayer.UserId then
+					-- Lot D (F-063) : gerbe RobuxBit seulement sur un achat fait ; sinon le bouton est oublié.
+					if isPurchased then
+						SpendFx.Confirm(`Robux:{productId}`, true)
+					else
+						SpendFx.Forget(`Robux:{productId}`)
+					end
+				end
 			end)
-			MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player: Player, _passId: number, wasPurchased: boolean)
+			MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player: Player, passId: number, wasPurchased: boolean)
 				if wasPurchased and player == localPlayer then
 					Motion.PlaySound(BUY_SOUND)
+				end
+				if SpendFx ~= nil and player == localPlayer then
+					if wasPurchased then
+						SpendFx.Confirm(`Robux:{passId}`, true)
+					else
+						SpendFx.Forget(`Robux:{passId}`)
+					end
 				end
 			end)
 		end)

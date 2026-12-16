@@ -69,6 +69,10 @@
 -- a406 (L-297) : le panneau des présentoirs est caché pendant la construction « en mode Lego » de la partie neuve
 -- (ShopBuildController, attribut local ShopBuild.BusyAttribute de la parcelle) et revient avec un pop.
 --
+-- Chantier de fidélité du 16/12, lot D (F-063, Features.SpendFxL338 / …Dev, Controllers/UI/SpendFx) : un achat demandé par
+-- BuyButton et confirmé (le niveau du joueur dépasse celui du clic, au plus 5 s après) : gerbe SpendBit depuis BuyButton du
+-- panneau. Invite de repli ou de la manette (pas de bouton) : rien. Coupé : comme avant.
+--
 -- API (client) :
 --   UpgradeController.GetBuyableStand() -> Instance?
 --       a446 (L-305, contours « façon BD », OutlineController) : la pièce qui porte le prochain présentoir verrouillé
@@ -98,6 +102,20 @@ local ShopFloor = require(Shared:WaitForChild("ShopFloor")) -- a280 : 2e étage
 local ShopBuild = require(Config:WaitForChild("ShopBuild")) -- a406 : panneau caché pendant la construction
 local Gamepad = require(Shared:WaitForChild("Gamepad")) -- a419 : invite du panneau à la manette
 local Features = require(Config:WaitForChild("Features")) -- L-550 : OwnSignsOnly / OwnSignsOnlyDev
+-- Chantier de fidélité, lot D (F-063, Features.SpendFxL338) : Controllers/UI/SpendFx s'il est là ; absent (bancs à liste de
+-- modules fixe) : aucune gerbe, comme avant.
+local SpendFx: any = (function(): any
+	local ok, result = pcall(function(): any
+		local ui = script.Parent:FindFirstChild("UI")
+		local module = if ui then ui:FindFirstChild("SpendFx") else nil
+		if module == nil or not module:IsA("ModuleScript") then
+			return nil
+		end
+		return (require :: any)(module)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)()
+local spendLevel: { [string]: number } = {} -- lot D (F-063) : niveau au clic d'un achat par BuyButton
 local ProductIds = require(Config:WaitForChild("ProductIds"))
 
 type Kind = "Machine" | "Stand"
@@ -536,6 +554,13 @@ local function onBuy(offer: Offer, entry: Entry)
 	end
 	offer.pendingLevel = level
 	offer.pendingUntil = os.clock() + PENDING_TIMEOUT
+	if SpendFx ~= nil and SpendFx.On() and entry.gui ~= nil then
+		local button = Find.path(entry.gui :: SurfaceGui, BUY_NAME)
+		if button ~= nil and button:IsA("GuiObject") then
+			spendLevel[offer.id] = level
+			SpendFx.Ask(`Upgrade:{offer.id}`, button)
+		end
+	end
 	net.Client.BuyItem:Fire(offer.id)
 	task.delay(PENDING_TIMEOUT, scheduleRefresh)
 end
@@ -1027,6 +1052,17 @@ local function watchPlayer(player: Player)
 		end
 		if player == localPlayer and offer.id == UNLOCK_OFFER then
 			player:GetAttributeChangedSignal(string.format(LEVEL_FORMAT, offer.id)):Connect(onUnlockLevel)
+		end
+		if player == localPlayer and SpendFx ~= nil then
+			-- Lot D (F-063) : achat confirmé (niveau au-dessus de celui du clic) : gerbe d'achat.
+			player:GetAttributeChangedSignal(string.format(LEVEL_FORMAT, offer.id)):Connect(function()
+				local before = spendLevel[offer.id]
+				local level = levelOf(localPlayer, offer.id)
+				if before ~= nil and level ~= nil and level > before then
+					spendLevel[offer.id] = nil
+					SpendFx.Confirm(`Upgrade:{offer.id}`)
+				end
+			end)
 		end
 	end
 	if player == localPlayer then

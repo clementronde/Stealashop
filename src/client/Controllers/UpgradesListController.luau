@@ -25,6 +25,12 @@
 --   payer maintenant (état Buy ; aucune si rien n'est payable ; à prix égal, la première de la liste) ; BestOutline (le
 --   contour doré, GuiObject ou UIStroke, facultatif : sans lui, rien) suit BestTag. ComingSoon (> ComingSoonLabel) dans List,
 --   montré quand l'onglet a moins de COMING_SOON_BELOW lignes (son LayoutOrder passe après les lignes s'il est plus bas).
+-- Chantier de fidélité du 16/12, lot D :
+--   - F-042 (Features.F2RPressedStates / …Dev, Controllers/UI/PressedState) : onglets F2R à Relief et Pressed : l'onglet
+--     choisi enfoncé (Pressed), les autres en relief, texte Label entre ses deux places de la maquette ; Selected comme avant ;
+--   - F-063 (Features.SpendFxL338 / …Dev, Controllers/UI/SpendFx) : achat confirmé (Skill_<Id> monte au plus 5 s après le
+--     clic) : gerbe SpendBit depuis le BuyButton de la ligne.
+--   Coupés : comme avant.
 --
 -- API (client ; barre de commande en Studio, bancs) :
 --   UpgradesListController.Open() / .Close() / .Toggle()
@@ -42,6 +48,31 @@ local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local Format = require(Shared:WaitForChild("Format"))
 local features = require(Config:WaitForChild("Features")) :: any
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
+-- Chantier de fidélité, lot D (F-063, Features.SpendFxL338) : Controllers/UI/SpendFx s'il est là ; absent (bancs à liste de
+-- modules fixe) : aucune gerbe, comme avant.
+local SpendFx: any = (function(): any
+	local ok, result = pcall(function(): any
+		local ui = script.Parent:FindFirstChild("UI")
+		local module = if ui then ui:FindFirstChild("SpendFx") else nil
+		if module == nil or not module:IsA("ModuleScript") then
+			return nil
+		end
+		return (require :: any)(module)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)()
+-- Lot D (F-042) : Controllers/UI/PressedState s'il est là ; absent (bancs à liste de modules fixe) : comme avant.
+local PressedState: any = (function(): any
+	local ok, result = pcall(function(): any
+		local ui = script.Parent:FindFirstChild("UI")
+		local module = if ui then ui:FindFirstChild("PressedState") else nil
+		if module == nil or not module:IsA("ModuleScript") then
+			return nil
+		end
+		return (require :: any)(module)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)()
 
 type Skill = SkillTree.Skill
 type RowState = "Buy" | "Need" | "Max" | "Locked" | "Soon"
@@ -58,6 +89,7 @@ type Screen = {
 	rows: { Row },
 	connections: { RBXScriptConnection },
 	fallback: boolean,
+	pressed: any, -- lot D (F-042) : groupe PressedState des onglets (nil sans le module)
 }
 
 local SCREEN = "UI_Upgrades"
@@ -263,6 +295,12 @@ local function onBuy(row: Row)
 		return -- réponse du serveur pas encore arrivée
 	end
 	pending[skill.Id] = os.clock()
+	if SpendFx ~= nil then
+		local button = Find.path(row.frame, "BuyButton")
+		if button ~= nil and button:IsA("GuiObject") then
+			SpendFx.Ask(`Skill:{skill.Id}`, button) -- lot D (F-063) : rien sans l'interrupteur
+		end
+	end
 	sendBuy(skill.Id)
 end
 
@@ -349,6 +387,9 @@ local function refreshTabs(current: Screen)
 		setVisible(Find.path(button, "Selected"), name == tab)
 		setVisible(Find.path(button, "TabAlert"), tabHasBuy(name))
 	end
+	if current.pressed ~= nil then
+		PressedState.Set(current.pressed, current.tabs[tab]) -- lot D (F-042) : rien sans l'interrupteur
+	end
 end
 
 local function paintBalance(current: Screen)
@@ -429,6 +470,7 @@ local function bind(gui: ScreenGui, fallback: boolean): Screen?
 		rows = {},
 		connections = {},
 		fallback = fallback,
+		pressed = nil,
 	}
 	(template :: GuiObject).Visible = false
 	for _, child in list:GetChildren() do
@@ -457,6 +499,16 @@ local function bind(gui: ScreenGui, fallback: boolean): Screen?
 				)
 			end
 		end
+	end
+	if PressedState ~= nil then
+		local list: { GuiObject } = {}
+		for _, name in TABS do
+			local button: GuiObject? = current.tabs[name]
+			if button then
+				table.insert(list, button)
+			end
+		end
+		current.pressed = PressedState.Group(list, "Label") -- lot D (F-042) : états de pose lus ici
 	end
 	local closeButton = Find.path(gui, "CloseButton")
 	if closeButton and closeButton:IsA("GuiButton") then
@@ -691,6 +743,9 @@ function UpgradesListController.Start()
 	for _, skill in SkillTree.List do
 		if skill.Category ~= nil then
 			localPlayer:GetAttributeChangedSignal(SkillTree.AttributePrefix .. skill.Id):Connect(function()
+				if pending[skill.Id] ~= nil and SpendFx ~= nil then
+					SpendFx.Confirm(`Skill:{skill.Id}`) -- lot D (F-063) : niveau acheté, gerbe d'achat
+				end
 				pending[skill.Id] = nil
 				refresh()
 			end)
