@@ -27,6 +27,9 @@ do
 	local button = make("TextButton", { Name = "Button", Text = "" }, MODEL)
 	make("UIGradient", { Name = "Fill", Rotation = 90 }, button)
 	make("UIStroke", { Name = "Ring", Color = YELLOW, Thickness = 4 }, button)
+	-- Contour extérieur du vrai modèle (relevé dans le DEV v2641, 17/12) : RimOuter > RimOuterStroke #8A4B00.
+	local rim = make("Frame", { Name = "RimOuter" }, button)
+	make("UIStroke", { Name = "RimOuterStroke", Color = Color3.fromHex("8A4B00"), Thickness = 2 }, rim)
 	local label = make("TextLabel", { Name = "MultiplierLabel", Text = "x10" }, button)
 	make("UIStroke", { Name = "LabelStroke", Color = Color3.fromHex("000000"), Thickness = 2 }, label)
 	local pill = make("Frame", { Name = "PricePill" }, button)
@@ -79,6 +82,7 @@ if ON then
 	check(s.Ring.Enabled == false, "allumé : le liseré jaune (Ring) est éteint")
 	check(s.PillStroke.Enabled == false, "allumé : le liseré jaune-orangé de la pastille de prix est éteint aussi (teinte 0,12)")
 	check(s.LabelStroke.Enabled ~= false, "allumé : le contour noir du ×N reste")
+	check(s.RimOuterStroke.Enabled == false, "allumé : le contour extérieur #8A4B00 (« rouge », L-935 point 29) est éteint")
 else
 	check(s.Ring.Enabled ~= false and s.PillStroke.Enabled ~= false and s.LabelStroke.Enabled ~= false, "coupé : tous les contours restent, comme avant")
 end
@@ -86,7 +90,7 @@ end
 section("T2 bulle gratuite et modèle intacts")
 local free = spawn("F2", 2, nil)
 check(free ~= nil and free.Name == "BB_TrainBubble" and strokes(free).Ring.Enabled ~= false, "bulle gratuite : son contour reste, dans tous les cas")
-check(strokes(MODEL).Ring.Enabled ~= false and strokes(MODEL).PillStroke.Enabled ~= false, "le modèle de Clément n'est jamais touché")
+check(strokes(MODEL).Ring.Enabled ~= false and strokes(MODEL).PillStroke.Enabled ~= false and strokes(MODEL).RimOuterStroke.Enabled ~= false, "le modèle de Clément n'est jamais touché")
 
 section("T3 repli (modèle absent)")
 MODEL.Parent = nil

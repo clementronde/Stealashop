@@ -18,7 +18,10 @@ local HudFixes1612 = {
 	},
 	-- Point 10 : liseré des bulles payantes. Une UIStroke de la copie dont la couleur est jaune (teinte HueMin à HueMax sur 1,
 	-- saturation au moins MinSaturation) est éteinte ; les contours noirs des textes restent.
-	PaidBubble = { HueMin = 0.1, HueMax = 0.17, MinSaturation = 0.5 },
+	-- L-935 point 29 (Clément 16/12, redit par Cantin le 17/12 : « retirer contour rouge bulle payante ×10 speed ») : le
+	-- contour extérieur RimOuter.RimOuterStroke du modèle (#8A4B00, teinte 0,09, qui paraît rouge sur la bulle violette)
+	-- s'éteint aussi : HueMin 0,1 → 0,05. Contours noirs (saturation basse) toujours gardés.
+	PaidBubble = { HueMin = 0.05, HueMax = 0.17, MinSaturation = 0.5 },
 	-- Point 15 : « +$X » qui monte de la plaque (copie de BB_Gain, style Cash validé, UiMotion.CollectText), plus petit que
 	-- celui du joueur : Scale = part de la taille de BB_Gain (V0). MaxAge : s au plus entre le contact (OnCollect) et la hausse
 	-- de Cash pour que le gain vienne de cette plaque.
