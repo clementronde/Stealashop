@@ -44,6 +44,14 @@
 --                                                 SpotLight du code), sinon le HumanoidRootPart, comme avant
 --   DayAlert.AtSill(store, box, position) -> boolean   Cantin 07/12 (Features.GuardConeEdgeFix) : sur le seuil du magasin
 --                                                 (hors de Bounds, devant sa face côté rue, magasin ouvert au braquage)
+-- L-941 (Cantin 16/12, Features.GuardZoneLight / GuardZoneLightDev, lu à chaque pas ; Config/Guards.ZoneLight) : la lampe
+-- selon la zone du magasin. Sync(gauge, patrolling, zone) retient la portée de la zone sur la jauge et la pose sur le
+-- vigile (attribut ZoneLight.RangeAttribute, lu par le cône dessiné) ; portée 0 (zone 1) : sans lampe (ni lampe en main,
+-- ni lumière, même en alerte ou en poursuite) et GuardService ne repère personne. Coupé : nil, Alert.Range, comme avant.
+--   DayAlert.ZoneRange(zone) -> number?            portée de la lampe en zone `zone` ; nil : coupé ou zone inconnue
+--   DayAlert.Range(gauge) -> number                portée de ce vigile (Alert.Range sans portée de zone)
+--   DayAlert.Dark(gauge) -> boolean                portée de zone nulle : pas de lampe
+--   DayAlert.InCone(look, offset, range?)          range : portée de ce vigile (DayAlert.Range) ; nil : Alert.Range
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -78,6 +86,7 @@ local STEALTH_SWITCH = "StoreStealth" -- L-616 : lampe qui dit vrai (cône en 3D
 local CODE_LIGHT_SUFFIX = "_Code" -- la SpotLight de remplacement : <LampName>_Code
 local CONE_SWITCH = "GuardLightCone" -- Cantin 05/12 : cône de lumière dessiné chez les clients (GuardLightConeController)
 local EDGE_SWITCH = "GuardConeEdgeFix" -- Cantin 07/12 : seuil du magasin (AtSill)
+local ZONE_SWITCH = "GuardZoneLight" -- L-941 (Cantin 16/12) : portée de la lampe selon la zone
 local OPEN_ATTRIBUTE = "HeistOpen" -- posé par StoreHeistService sur le magasin ouvert au braquage
 local WINDOW = "Window" -- la vitrine (Contract/Models)
 
@@ -97,6 +106,7 @@ export type Gauge = {
 	patrolling: boolean, -- en ronde (Sync) : lampe en main allumée même sans alerte
 	torch: boolean, -- lampe en main posée par Sync (Features.GuardFlashlight)
 	players: { [Player]: Slope }, -- L-616 : jauge propre à chaque joueur (StepPlayers)
+	range: number?, -- L-941 : portée de la lampe de sa zone (Sync) ; nil : Alert.Range (interrupteur coupé, zone inconnue)
 }
 
 -- L-616 : jauge d'un joueur pour ce vigile : remplissage `fill` à l'instant `at` (heure du serveur), pente `rate`.
@@ -195,9 +205,33 @@ function DayAlert.AtSill(store: Model, box: BasePart, position: Vector3): boolea
 	return ahead > 0 and ahead <= depth and math.abs(aside) <= width and math.abs(p.Y) <= half.Y
 end
 
-function DayAlert.InCone(look: Vector3, offset: Vector3): boolean
+-- L-941 : portée de la lampe d'un vigile de jour de la zone `zone` (Config/Guards.ZoneLight) ; nil : interrupteur coupé
+-- ou zone inconnue (la portée commune, Alert.Range).
+function DayAlert.ZoneRange(zone: any): number?
+	local z = (Guards :: any).ZoneLight
+	if z == nil or type(zone) ~= "number" or not Switch.On(ZONE_SWITCH) then
+		return nil
+	end
+	local last = z.LastZone
+	if type(last) ~= "number" or last <= 1 or zone ~= math.floor(zone) or zone < 1 or zone > last then
+		return nil
+	end
+	return cfg().Range * (zone - 1) / (last - 1)
+end
+
+function DayAlert.Range(gauge: Gauge): number
+	local range = gauge.range
+	return if range ~= nil then range else cfg().Range
+end
+
+function DayAlert.Dark(gauge: Gauge): boolean
+	local range = gauge.range
+	return range ~= nil and range <= 0
+end
+
+function DayAlert.InCone(look: Vector3, offset: Vector3, range: number?): boolean
 	local c = cfg()
-	if offset.Magnitude > c.Range then
+	if offset.Magnitude > (if range ~= nil then range else c.Range) then
 		return false
 	end
 	-- L-616 (StoreStealth) : le cône de la SpotLight, en 3D autour de son avant (la lampe dit vrai).
@@ -246,7 +280,7 @@ local function findLamps(gauge: Gauge): { Instance }
 			local light = Instance.new("SpotLight")
 			light.Name = c.LampName .. CODE_LIGHT_SUFFIX
 			light.Face = Enum.NormalId.Front
-			light.Range = math.clamp(c.Range, 0, 60)
+			light.Range = math.clamp(DayAlert.Range(gauge), 0, 60) -- L-941 : portée de sa zone (coupé : Alert.Range)
 			light.Angle = math.clamp(c.ConeAngle * 2, 0, 180)
 			light.Brightness = c.FallbackBrightness
 			light.Color = c.FallbackColor
@@ -268,9 +302,10 @@ local function tuneLamps(gauge: Gauge, list: { Instance })
 	local c = cfg()
 	local stealth = Switch.On(STEALTH_SWITCH)
 	local s = (Guards :: any).Stealth
+	local range = DayAlert.Range(gauge) -- L-941 : portée de sa zone (coupé : Alert.Range, comme avant)
 	for _, inst in list do
 		if inst.Parent ~= nil and inst:IsA("SpotLight") and stealth then
-			inst.Range = math.clamp(c.Range, 0, 60)
+			inst.Range = math.clamp(range, 0, 60)
 			inst.Angle = math.clamp(c.ConeAngle * 2, 0, 180)
 		end
 	end
@@ -279,6 +314,7 @@ local function tuneLamps(gauge: Gauge, list: { Instance })
 		return
 	end
 	local spot = light :: SpotLight
+	spot.Range = math.clamp(range, 0, 60)
 	local root = gauge.model:FindFirstChild("HumanoidRootPart")
 	local head = gauge.model:FindFirstChild("Head") or root
 	-- Lampe en main (Features.GuardFlashlight) : dans l'Attachment du faisceau, à la lentille, vers l'avant du vigile.
@@ -312,14 +348,28 @@ local function setLamp(gauge: Gauge, on: boolean)
 	end
 end
 
--- Lampe allumée : en alerte et en poursuite (Watch, Call) ; lampe en main : aussi pendant toute la ronde.
+-- Lampe allumée : en alerte et en poursuite (Watch, Call) ; lampe en main : aussi pendant toute la ronde. L-941 : jamais
+-- sans lampe (zone 1).
 local function lampWanted(gauge: Gauge): boolean
-	return gauge.state ~= "Stroll" or (gauge.patrolling and gauge.torch)
+	return not DayAlert.Dark(gauge) and (gauge.state ~= "Stroll" or (gauge.patrolling and gauge.torch))
 end
 
-function DayAlert.Sync(gauge: Gauge, patrolling: boolean)
-	local torch = Flashlight ~= nil and Flashlight.On() == true
+-- L-941 : `zone` (zone du magasin du vigile ; nil : la portée commune) donne la portée de sa lampe (ZoneRange), retenue sur
+-- la jauge et posée sur le vigile ; sans lampe (portée 0), la lampe en main n'est pas posée (V0 : rangée, pas éteinte en main).
+function DayAlert.Sync(gauge: Gauge, patrolling: boolean, zone: any?)
+	local range = DayAlert.ZoneRange(zone)
+	local retune = false
+	if range ~= gauge.range then
+		gauge.range = range
+		local z = (Guards :: any).ZoneLight
+		if z ~= nil and type(z.RangeAttribute) == "string" then
+			gauge.model:SetAttribute(z.RangeAttribute, range)
+		end
+		retune = gauge.lamps ~= nil
+	end
+	local torch = Flashlight ~= nil and Flashlight.On() == true and not DayAlert.Dark(gauge)
 	if torch ~= gauge.torch then
+		retune = false
 		gauge.torch = torch
 		if torch then
 			Flashlight.Equip(gauge.model)
@@ -329,6 +379,9 @@ function DayAlert.Sync(gauge: Gauge, patrolling: boolean)
 		if not torch and Flashlight ~= nil then
 			Flashlight.Unequip(gauge.model)
 		end
+	end
+	if retune then
+		tuneLamps(gauge, findLamps(gauge)) -- L-941 : portée de zone changée (interrupteur allumé ou coupé en route)
 	end
 	gauge.patrolling = patrolling
 	setLamp(gauge, lampWanted(gauge))
@@ -370,6 +423,7 @@ function DayAlert.New(model: Model): Gauge
 		patrolling = false,
 		torch = false,
 		players = {},
+		range = nil,
 	}
 	pcall(function()
 		CollectionService:AddTag(model, WitnessGauge.GuardTag)
@@ -517,6 +571,13 @@ function DayAlert.Clear(gauge: Gauge)
 	end
 	gauge.patrolling = false
 	gauge.lamps = nil
+	if gauge.range ~= nil then
+		gauge.range = nil -- L-941 : portée de zone retirée avec l'alerte
+		local z = (Guards :: any).ZoneLight
+		if z ~= nil and type(z.RangeAttribute) == "string" then
+			gauge.model:SetAttribute(z.RangeAttribute, nil)
+		end
+	end
 	clearPlayers(gauge)
 	if Readable ~= nil then
 		Readable.Clear(gauge.model) -- Cantin 07/12 (Guard/Readable) : états par joueur retirés avec l'alerte

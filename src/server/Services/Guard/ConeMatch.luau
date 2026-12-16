@@ -36,6 +36,8 @@
 --       dans le cône de la pose affichée, marge du corps comprise (sans balayage ni mémoire) ; puis la lentille et
 --       l'avant de cette pose (pour le rayon de vue)
 --   ConeMatch.Forget(key)
+-- L-941 (Cantin 16/12, Features.GuardZoneLight) : Point et Test prennent un dernier argument facultatif `range`, la portée
+-- de la lampe de ce vigile (Guard/DayAlert.Range) ; nil : Alert.Range, comme avant.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -156,9 +158,9 @@ local function poseOr(key: any, t: number, eye: Vector3, look: Vector3): (Vector
 	return eye, look
 end
 
-function ConeMatch.Point(key: any, player: Player, position: Vector3, now: number, eye: Vector3, look: Vector3, threeD: boolean): (boolean, Vector3, Vector3)
+function ConeMatch.Point(key: any, player: Player, position: Vector3, now: number, eye: Vector3, look: Vector3, threeD: boolean, range: number?): (boolean, Vector3, Vector3)
 	local shownEye, shownLook = poseOr(key, now - ConeMatch.Lag(player), eye, look)
-	local inside = GuardLightCone.Touch(shownLook, position - shownEye, threeD, cfg().BodyMargin, reachOf(cfg()))
+	local inside = GuardLightCone.Touch(shownLook, position - shownEye, threeD, cfg().BodyMargin, reachOf(cfg()), range)
 	return inside, shownEye, shownLook
 end
 
@@ -171,15 +173,16 @@ function ConeMatch.Test(
 	look: Vector3,
 	threeD: boolean,
 	sees: (from: Vector3, at: Vector3) -> boolean,
-	walkSpeed: number?
+	walkSpeed: number?,
+	range: number?
 ): Result
 	local c = cfg()
 	local lag = ConeMatch.Lag(player)
 	local margin = c.BodyMargin
 	local reach = reachOf(c)
-	local limit = Guards.Alert.Range + math.max(margin, 0) -- au-delà : dans le cône grâce à la marge de portée seulement
+	local limit = (if range ~= nil then range else Guards.Alert.Range) + math.max(margin, 0) -- au-delà : dans le cône grâce à la marge de portée seulement
 	local shownEye, shownLook = poseOr(key, now - lag, eye, look)
-	local inCone, edge, distance = GuardLightCone.Touch(shownLook, position - shownEye, threeD, margin, reach)
+	local inCone, edge, distance = GuardLightCone.Touch(shownLook, position - shownEye, threeD, margin, reach, range)
 	local result: Result = {
 		seen = false,
 		inCone = inCone,
@@ -233,7 +236,7 @@ function ConeMatch.Test(
 		local t = before.at + (now - before.at) * alpha
 		local subEye, subLook = poseOr(key, t - lag, eye, look)
 		result.samples += 1
-		local touched, _, far = GuardLightCone.Touch(subLook, point - subEye, threeD, margin, reach)
+		local touched, _, far = GuardLightCone.Touch(subLook, point - subEye, threeD, margin, reach, range)
 		if touched then
 			if not inCone then
 				result.sweptIn = true
