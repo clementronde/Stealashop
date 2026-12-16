@@ -2787,4 +2787,128 @@ end
 -- L-931 / L-933 (16/12 ; Features.GuardNoTurnOnGlass) : « ? » au-dessus du vigile qui a entendu la vitrine, facultatif (Clément).
 table.insert(UI.Billboards, { Name = "BB_GuardSuspicious", Class = "BillboardGui", Optional = true, Elements = {} :: { Element } })
 
+-- Protocole « Du visuel au jeu » (Cantin 16/12, docs/claude/protocole-livraison/PROTOCOLE.md, sections 2 et 3) : fiches
+-- techniques des écrans pilotes, lues seulement par Contract/Controle (contrôle commun en lecture seule, en Edit ;
+-- tools/ironix/contrat/). Ni le jeu ni le ContractChecker ne les lisent : une fiche n'éteint ni n'allume rien.
+-- Profils d'une règle : « service » (le jeu en service en dépend : un écart bloque la livraison de ce composant),
+-- « candidat » (exigé de la prochaine pose ; bloquant seulement quand le contrôle tourne en profil candidat), « propose »
+-- (piste, jamais bloquante). Une règle porte sur un chemin du contrat (Path, règle Find : chaque segment parmi les
+-- descendants du précédent) ou sur une famille (Under + Pattern : descendants de Under dont le nom suit le motif Lua ;
+-- Child : un descendant nommé ainsi dans chacun). Un écart ne se corrige jamais en rendant un champ facultatif.
+export type FicheRule = {
+	Path: string?,
+	Under: string?,
+	Pattern: string?,
+	Child: string?,
+	Min: number?, -- famille : nombre minimal de cibles (0 : la famille peut manquer)
+	Class: string?,
+	Action: boolean?, -- vrai bouton : GuiButton, Active et Interactable vrais
+	ForbiddenWords: { string }?, -- mots d'état interdits au repos dans le texte (READY…), comparés mot à mot en majuscules
+	Hidden: boolean?, -- doit démarrer caché (Visible = false)
+	Layout: boolean?, -- contient un UIGridLayout ou UIListLayout (UIGridStyleLayout) : cartes clonées pas superposées
+	Distinct: { string }?, -- enfants (règle Find) à positions distinctes, sauf si Path contient un UIGridStyleLayout
+	Profile: string, -- "service" | "candidat" | "propose"
+	Owner: string, -- responsable probable d'un écart : "Clément" ou "code"
+	Why: string,
+}
+export type FicheDynamic = { Path: string, Property: string, Writer: string, When: string, Initial: string, Source: string, Reset: string }
+export type FicheAction = { Path: string, Does: string, Disabled: string }
+export type FicheState = { Info: string, Shows: string, Action: string }
+export type Fiche = {
+	Id: string, -- ligne L- de référence (liaison)
+	Screen: string, -- écran du contrat (UI.Screens), racine StarterGui/<Screen>, unique et seul actif
+	Title: string,
+	Reference: string, -- référence visuelle (production validée de Clément) et décision en vigueur
+	Tests: string, -- parcours T- qui joue ce que l'Edit ne mesure pas
+	Rules: { FicheRule },
+	Dynamic: { FicheDynamic },
+	Actions: { FicheAction },
+	States: { FicheState },
+	NotMeasured: { string },
+}
+
+local READY_WORDS = { "READY", "CLAIMED", "CLAIM" }
+UI.Fiches = {
+	{
+		Id = "L-945",
+		Screen = "UI_Rewards",
+		Title = "Récompense de temps de jeu (onglet Playtime)",
+		Reference = "UI_Rewards v16 de Clément (DEV) ; décisions L-904 (cases v23), L-945 et T-889 (READY! seulement quand le serveur accepte, RewardsReadyLabel)",
+		Tests = "T-889 (parcours récompenses)",
+		Rules = {
+			{ Path = "PlaytimePage.List", Class = "ScrollingFrame", Profile = "service", Owner = "Clément", Why = "liste des cases du temps de jeu" },
+			{ Path = "PlaytimePage.List.Template", Profile = "service", Owner = "Clément", Why = "modèle caché cloné par le code (une case Tier_<minutes> par palier)" },
+			{ Path = "PlaytimePage.List.Template.RewardName", Profile = "service", Owner = "Clément", Why = "titre de la case, écrit par le code" },
+			{ Path = "PlaytimePage.List.Template.Timer", Profile = "service", Owner = "Clément", Why = "temps restant, puis « READY! » écrit par le code" },
+			{ Path = "PlaytimePage.List.Template.Claimed", Profile = "service", Owner = "Clément", Why = "coche de la case prise, montrée par le code" },
+			-- L-945 : le code relit le RewardName des cases d'exemple Preview_<rang> comme titre de la case : un mot d'état y
+			-- trompe le joueur (« READY! » permanent sur 15 min, 16/12). Texte de repos attendu : « 15 MIN ».
+			{ Under = "PlaytimePage.List", Pattern = "^Preview_%d+$", Child = "RewardName", Min = 0, ForbiddenWords = READY_WORDS, Profile = "service", Owner = "Clément", Why = "titre relu par le code : texte de l'état de repos, jamais un état (L-945)" },
+			{ Path = "PlaytimePage.List.Template.RewardName", ForbiddenWords = READY_WORDS, Profile = "candidat", Owner = "Clément", Why = "texte du modèle cloné : état de repos" },
+			-- Action : le code accepte aujourd'hui un cadre (clic par InputBegan) ; un vrai bouton est demandé à la prochaine pose.
+			{ Path = "PlaytimePage.List.Template.ClaimButton", Action = true, Profile = "candidat", Owner = "Clément", Why = "zone de prise d'une case prête : un vrai bouton (protocole, section 4.1)" },
+			{ Under = "PlaytimePage", Pattern = "^Today_Preview_%d+$", Min = 0, Hidden = true, Profile = "candidat", Owner = "Clément", Why = "contour de la case prête : caché au repos, montré par le code" },
+			{ Under = "DailyPage.Streak", Pattern = "^Day%d+$", Child = "Claimed", Min = 0, Hidden = true, Profile = "propose", Owner = "Clément", Why = "coche du jour pris : cachée au repos, montrée par le code" },
+		},
+		Dynamic = {
+			{ Path = "PlaytimePage.List.Tier_<minutes>", Property = "(clone de Template)", Writer = "code (RewardsController)", When = "au branchement de l'écran", Initial = "aucune case : les Preview_<rang> sont retirées par le code", Source = "Config/Rewards.Playtime", Reset = "nouveau branchement : cases Tier_ reprises" },
+			{ Path = "Tier_<minutes>.RewardName", Property = "Text", Writer = "code (setRowName)", When = "branchement et chaque peinture", Initial = "titre de Preview_<rang>.RewardName s'il n'est pas un état, sinon « 15 MIN » (Rewards.Texts.CardLabel)", Source = "état du serveur (attributs de RewardService)", Reset = "case prise : titre d'origine" },
+			{ Path = "Tier_<minutes>.Timer", Property = "Text, Visible", Writer = "code", When = "chaque peinture", Initial = "m:ss restant ; visible seulement sur la case prête (UiMatchMockups)", Source = "temps de jeu du serveur", Reset = "case prise : vide" },
+			{ Path = "Tier_<minutes>.ClaimButton / Claimed", Property = "Visible", Writer = "code", When = "chaque peinture", Initial = "cachés", Source = "état du serveur (prête, prise)", Reset = "minuit UTC : nouveau cycle" },
+			{ Path = "Today_Preview_<rang>", Property = "Visible", Writer = "code (RewardsCardsV23)", When = "chaque peinture", Initial = "caché", Source = "case prête", Reset = "case prise" },
+			{ Path = "F2R_Shadow_RewardName", Property = "Text", Writer = "code", When = "avec RewardName", Initial = "= RewardName", Source = "RewardName", Reset = "avec RewardName" },
+		},
+		Actions = {
+			{ Path = "Tier_<minutes>.ClaimButton", Does = "demande au serveur la case de ce palier (RewardService décide et verse une seule fois)", Disabled = "caché hors état prêt ; refus du serveur : état relu" },
+		},
+		States = {
+			{ Info = "profil en chargement, erreur ou donnée périmée", Shows = "état neutre, sans READY", Action = "indisponible" },
+			{ Info = "délai en cours", Shows = "temps restant réel (Timer)", Action = "indisponible" },
+			{ Info = "temps local à zéro, réponse attendue", Shows = "attente discrète", Action = "actualiser sans promettre" },
+			{ Info = "éligibilité confirmée par le serveur", Shows = "« READY! » (Timer, contour Today_Preview)", Action = "une demande possible" },
+			{ Info = "demande en cours", Shows = "état d'attente", Action = "double appui bloqué" },
+			{ Info = "réclamation confirmée", Shows = "case prise (Claimed), titre d'origine", Action = "aucune seconde attribution" },
+			{ Info = "refus ou réponse tardive", Shows = "état courant relu", Action = "réactivé seulement si éligible" },
+		},
+		NotMeasured = { "clic réel sur ClaimButton", "rendu et ombres", "téléphone (taille des cases)", "transitions du tableau des états (Play T-889)" },
+	},
+	{
+		Id = "L-943",
+		Screen = "UI_RobuxShop_v2",
+		Title = "Exclusive Crate de la boutique v26 (et disposition des cartes clonées)",
+		Reference = "boutique v26 de Clément (DEV, L-890, L-915) ; L-943 (boutons d'achat de la caisse) ; prix 99, 249, 799 R$ (Config/Monetization.Crate)",
+		Tests = "parcours boutique (L-943 : survol puis clic sur Buy x1, x3, x10, sans finaliser)",
+		Rules = {
+			{ Path = "Crate", Class = "GuiObject", Profile = "service", Owner = "Clément", Why = "carte de la caisse exclusive (montrée par le code)" },
+			{ Path = "Crate.BuyRow.BuyButton1", Action = true, Profile = "service", Owner = "Clément", Why = "Buy x1 : produit Crate1 (1 caisse, 99 R$)" },
+			{ Path = "Crate.BuyRow.BuyButton2", Action = true, Profile = "service", Owner = "Clément", Why = "Buy x3 : produit Crate3 (3 caisses, 249 R$)" },
+			{ Path = "Crate.BuyRow.BuyButton3", Action = true, Profile = "service", Owner = "Clément", Why = "Buy x10 : produit Crate10 (10 caisses, 799 R$)" },
+			{ Path = "Crate.BuyRow", Distinct = { "BuyButton1", "BuyButton2", "BuyButton3" }, Profile = "service", Owner = "Clément", Why = "trois cibles distinctes, jamais superposées" },
+			{ Path = "GamepassesSection.Grid", Layout = true, Profile = "service", Owner = "Clément", Why = "cartes clonées rangées (L-915 : sans layout, toutes au même endroit)" },
+			{ Path = "BoostsSection.Grid", Layout = true, Profile = "service", Owner = "Clément", Why = "cartes clonées rangées (L-915)" },
+			{ Path = "CashSection.Grid", Layout = true, Profile = "service", Owner = "Clément", Why = "cartes clonées rangées (L-915)" },
+			{ Under = "List", Pattern = "^GridLarge$", Min = 0, Layout = true, Profile = "service", Owner = "Clément", Why = "grille v26 des grandes cartes (L-915)" },
+			{ Under = "List", Pattern = "^GridWide$", Min = 0, Layout = true, Profile = "service", Owner = "Clément", Why = "grille v26 de la carte large (L-915)" },
+		},
+		Dynamic = {
+			{ Path = "Crate", Property = "Visible", Writer = "code (RobuxShopController)", When = "branchement (caché), puis chaque ouverture", Initial = "caché jusqu'à l'ouverture", Source = "interrupteur RobuxCrate / RobuxCrateDev, chances décidées, PolicyService du serveur (PaidRandomItems)", Reset = "fermeture" },
+			{ Path = "Crate.BuyRow.BuyButton<n>.Price", Property = "Text", Writer = "code", When = "ouverture et toutes les secondes écran ouvert", Initial = "texte de la maquette", Source = "prix lu chez Roblox (sinon Config/Monetization)", Reset = "aucun" },
+			{ Path = "Crate.BuyRow.BuyButton<n>.Count / OldPrice", Property = "Text, Visible (OldPrice)", Writer = "code (refreshExtras)", When = "avec Price", Initial = "texte de la maquette", Source = "Monetization.Crate (Count, UnitPrice × Count)", Reset = "aucun" },
+			{ Path = "Crate.Odd_<n>.Chance", Property = "Text", Writer = "code", When = "ouverture", Initial = "texte de la maquette", Source = "Monetization.Crate.Odds", Reset = "aucun" },
+			{ Path = "<Section>.Grid / GridLarge / GridWide", Property = "(clones de Template)", Writer = "code", When = "ouverture", Initial = "Template caché, Preview_* d'exemple", Source = "Config/Monetization", Reset = "liste refaite si les offres changent" },
+		},
+		Actions = {
+			{ Path = "Crate.BuyRow.BuyButton1", Does = "fenêtre d'achat Roblox du produit Crate1 (99 R$)", Disabled = "jeu TEST ou achats fermés : « Not available in test », aucune fenêtre" },
+			{ Path = "Crate.BuyRow.BuyButton2", Does = "fenêtre d'achat Roblox du produit Crate3 (249 R$)", Disabled = "idem" },
+			{ Path = "Crate.BuyRow.BuyButton3", Does = "fenêtre d'achat Roblox du produit Crate10 (799 R$)", Disabled = "idem" },
+		},
+		States = {
+			{ Info = "caisse non permise (pays, interrupteur, chances absentes)", Shows = "carte cachée", Action = "aucune" },
+			{ Info = "boutique ouverte, caisse permise", Shows = "trois offres distinctes avec leur prix", Action = "un appui = une fenêtre du bon produit" },
+			{ Info = "boutique fermée puis rouverte", Shows = "mêmes offres", Action = "toujours une seule fenêtre par appui (aucun double branchement)" },
+		},
+		NotMeasured = { "clic réel et fenêtre d'achat (Play, sans finaliser)", "survol", "rendu", "téléphone (cibles de 44 px, 844 × 390)" },
+	},
+} :: { Fiche }
+
 return UI
