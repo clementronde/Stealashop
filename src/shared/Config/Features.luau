@@ -3919,6 +3919,13 @@ local Features = {
 	ChasePingRoundTrip = false,
 	-- T-116 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ChasePingRoundTripDev = true,
+	-- (5) StoreReentryFree (Cantin 16/12 : « on casse, on entre, on ressort, et en rentrant on est téléporté dehors ») : avec
+	-- NpcWindowRegen, sortir d'un magasin PNJ ne le ferme plus pour ce joueur (plus de Locked à la sortie, plus de sortie
+	-- forcée) ; tant que la vitrine est cassée, il entre et ressort librement (StoreHeistService.ReentryFree, lu à chaque
+	-- sortie). Éteint en PROD (C2) ; false, ou NpcWindowRegen coupé = fermé pour lui à la sortie, comme avant.
+	StoreReentryFree = false,
+	-- Lot C : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	StoreReentryFreeDev = true,
 }
 
 export type Features = typeof(Features)

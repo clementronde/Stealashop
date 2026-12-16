@@ -8,6 +8,9 @@ if [ -z "${SORTIE_LOT1_COUPE:-}" ]; then L1="$(cd "$(dirname "$0")" && pwd)"; wh
 #                               (ChasePingRoundTrip) : Guard/ClientView, Shared/ChaseIntercept, Guard/ConeMatch
 #   vitre / vitresans / vitrecoupe  (1) casse de la vitrine (GuardNoTurnOnGlass) : il ne se tourne pas ; « ? »
 #                               BB_GuardSuspicious 1,5 s s'il est posé, rien sinon ; coupé : il se tourne (le code d'avant)
+#   reentree / reentreecoupe     (5) StoreReentryFree, avec NpcWindowRegen (harnais de vitrepnj, assemble-reentree.sh) : casse,
+#                               entre, sort, rentre sans être sorti de force ; recassée après le décompte : entrée libre ;
+#                               coupé : sorti de force à la ré-entrée (le code d avant)
 # « …coupe » : valeurs du fichier (PROD : false ; le jeu du banc n'est pas DEV) ; les autres : allumés dans la copie des
 # sources (prevol.luau). Pas de « SAUTÉ » : sur un arbre d'avant le lot, le banc rougit (U0, U0b, V1…).
 # (3) SingleGuideArrow : lu par TensionController (hors du lot C), pas encore vérifié ici.
@@ -20,14 +23,17 @@ shift || true
 SRC="$ROOT/src"
 LUAU="$HOME/.rokit/bin/luau.exe"
 NOTES="${NOTES_BANCS:-/c/Users/ironi/AppData/Local/Claude-Data/claude_pzs8sxrjxfjjc/side-session-notes/local_8069c51a-7fa2-4234-b865-b99cadfc62e3}"
-SCENARIOS="${*:-config configcoupe vitre vitresans vitrecoupe}"
+SCENARIOS="${*:-config configcoupe vitre vitresans vitrecoupe reentree reentreecoupe}"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 total_checks=0
 total_fails=0
 for name in $SCENARIOS; do
 	OUT="$TMP/run.$name.luau"
-	NOTES="$NOTES" bash "$H/assemble.sh" "$SRC" "$H/tests.vol.luau" "$name" > "$OUT"
+	case "$name" in
+	reentree*) bash "$H/assemble-reentree.sh" "$SRC" "$H/tests.reentree.luau" "$name" "$NOTES" > "$OUT" ;;
+	*) NOTES="$NOTES" bash "$H/assemble.sh" "$SRC" "$H/tests.vol.luau" "$name" > "$OUT" ;;
+	esac
 	if grep -q "ShelfOpen = true" "$SRC/shared/Config/Features.luau" 2>/dev/null; then
 		out=$(timeout 300 "$LUAU" "$(cygpath -w "$OUT")" 2>&1)
 	else
