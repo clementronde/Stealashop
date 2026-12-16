@@ -229,6 +229,16 @@ check(has(VC, "return formulas.RoundIncome(formulas.ItemIncome(Tutorial.V5.Gift.
 check(has(VC, 'shown.gui:FindFirstChild("ObjectiveBonus", true)') and has(VC, "bonus.TextColor3:ToHex()"), "client : vert d'ObjectiveBonus de Clément")
 check(has(VC, 'if result.Key == "TutorialGift" and shownText == result.Text then\n\t\tinstant = true'), "client : le message remplace TUTORIAL COMPLETE! d'un coup")
 check(has(VC, "objective.sub.RichText = true") and has(VC, "objective.sub.RichText = V7S.SubRich :: boolean"), "client : SubLabel en RichText le temps du message, puis rendu")
+-- Cantin 17/12 : l'écran du tuto v7 n'a pas de SubLabel : le revenu (1re ligne de la sous-ligne) passe sous le nom.
+check(has(VC, "local giftInLabel = giftKeyShown and objective.sub == nil and type(shownSub) == \"string\"")
+	and has(VC, "shownText = shownText .. \"\\n\" .. (string.match(shownSub :: string, \"^[^\\n]+\")")
+	and has(VC, "objective.label.RichText = true") and has(VC, "objective.label.RichText = V7S.LabelRich :: boolean"),
+	"client : sans SubLabel, le revenu en vert sous le nom dans ObjectiveLabel (RichText le temps du message, puis rendu)")
+check(has(VC, "local giftShown = giftKeyShown"), "client : le pop suit toujours le message (nom changé par le revenu)")
+do
+	local _, sub = V4.GiftMessage("Galaxy Projector", 91506, 15, "9AFF09")
+	check(string.match(sub, "^[^\n]+") == '<font color="#9AFF09">+$91,506/s</font>', `1re ligne de la sous-ligne = le revenu en vert (lu {string.match(sub, "^[^\n]+")})`)
+end
 check(has(VC, "pcall(api.Pop, root, pop.From, TweenInfo.new(pop.Time, Enum.EasingStyle.Back, Enum.EasingDirection.Out))"), "client : pop (Motion.Pop) sur Root")
 check(has(VC, "if giftShown and not V7S.GiftShown and not reducedMotion() then"), "client : un pop par message, aucun avec mouvements réduits")
 check(has(VC, "local api = V7S.Motion()\n\tif api and type(api.TryPlaySound)"), "client : sons du tuto par le même chargeur de Motion")

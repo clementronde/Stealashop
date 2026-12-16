@@ -2043,6 +2043,8 @@ local V7S = {
 	GiftShown = false,
 	GiftIncome = nil :: (number | boolean)?,
 	SubRich = nil :: boolean?,
+	-- Cantin (17/12) : RichText d'ObjectiveLabel avant le message du cadeau quand l'écran n'a pas de SubLabel (nil : pas touché).
+	LabelRich = nil :: boolean?,
 	Motion = (function(): any
 		return false
 	end) :: () -> any,
@@ -2713,6 +2715,25 @@ local function refresh()
 		if objective.gui.Enabled ~= not hidden then
 			objective.gui.Enabled = not hidden
 		end
+		-- Cantin (17/12, séance de tests : « il n'y a pas son montant qui est indiqué, juste son nom ») : l'écran du tuto v7 de
+		-- Clément n'a pas de SubLabel, où le revenu était écrit ; sans lui, la 1re ligne de la sous-ligne (« +$91,506/s » en
+		-- vert) passe sous le nom, dans ObjectiveLabel (RichText le temps du message). Avec un SubLabel : comme avant.
+		local giftKeyShown = result.Key == "TutorialGift" and shownText == result.Text
+		local giftInLabel = giftKeyShown and objective.sub == nil and type(shownSub) == "string"
+		if giftInLabel then
+			shownText = shownText .. "\n" .. (string.match(shownSub :: string, "^[^\n]+") or (shownSub :: string))
+		end
+		if objective.label then
+			if giftInLabel then
+				if V7S.LabelRich == nil then
+					V7S.LabelRich = objective.label.RichText
+				end
+				objective.label.RichText = true
+			elseif V7S.LabelRich ~= nil then
+				objective.label.RichText = V7S.LabelRich :: boolean
+				V7S.LabelRich = nil
+			end
+		end
 		-- L-883 (5) : la consigne change par une transition (animateText) ; (4) « près » de sa porte, elle s'efface.
 		if result.Quiet then
 			wantText("", nil, clock)
@@ -2721,7 +2742,7 @@ local function refresh()
 		end
 		-- L-941 (a) : message du cadeau : SubLabel en RichText (le revenu en vert), sa valeur rendue ensuite ; un pop
 		-- (Motion.Pop, V5.GiftPop) sur Root à son arrivée (rien si Root porte déjà un UIScale).
-		local giftShown = result.Key == "TutorialGift" and shownText == result.Text
+		local giftShown = giftKeyShown
 		if objective.sub then
 			if giftShown then
 				if V7S.SubRich == nil then
