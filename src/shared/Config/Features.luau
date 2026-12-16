@@ -4117,6 +4117,19 @@ local Features = {
 	-- et le nom (UI_Index_F2R ou UI_Index). Interface seule ; false = le premier écran trouvé, exactement comme avant.
 	IndexPreferV19 = false,
 	IndexPreferV19Dev = true,
+	-- Lot F, F-067 (chantier de fidélité 16/12) : SpeedBoostButton bat par Controllers/UI/Motion (Motion.Pulse, valeurs de
+	-- Shared/AlertBadge inchangées) au lieu d'un second UIScale dans le bouton : survol et appui rendus pendant le battement.
+	-- Visuel seulement. Lu à chaque rafraîchissement du HUD. Éteint en PROD (C2) ; false = battement par un UIScale Pulse dans le
+	-- bouton, exactement comme avant.
+	SpeedBoostPulseOwner = false,
+	-- Lot F : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	SpeedBoostPulseOwnerDev = true,
+	-- Lot F, F-052 : Motion.fitLimit mesure un bouton de carte sans la marge du UIPadding TouchPad (zones de toucher de 44 px de
+	-- Clément), donc le survol grossit jusqu'au bord de la carte à partir du bouton dessiné. Lu à chaque mesure. Éteint en PROD (C2) ;
+	-- false = mesure du bouton avec sa marge, exactement comme avant.
+	FitLimitTouchPad = false,
+	-- Lot F : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	FitLimitTouchPadDev = true,
 }
 
 export type Features = typeof(Features)

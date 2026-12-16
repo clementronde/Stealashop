@@ -91,16 +91,25 @@ local IS_STUDIO = RunService:IsStudio()
 
 local HudMenuController = {}
 
--- a290 (L-270) : signal de clic de Controllers/UI/Motion.Activated (relâché dans le bord du bouton écrasé par
--- Press = Squash compris, un seul clic par appui) ; sans Motion (banc), l'Activated de Roblox.
-local function clicked(button: GuiButton): RBXScriptSignal
+-- Controllers/UI/Motion, ou nil (banc, module absent).
+local function motionApi(): any
 	local ui = script.Parent:FindFirstChild("UI")
 	local module = if ui then ui:FindFirstChild("Motion") else nil
 	if module and module:IsA("ModuleScript") then
 		local ok, motion = pcall(require, module)
-		if ok and type(motion) == "table" and type((motion :: any).Activated) == "function" then
-			return (motion :: any).Activated(button)
+		if ok and type(motion) == "table" then
+			return motion
 		end
+	end
+	return nil
+end
+
+-- a290 (L-270) : signal de clic de Controllers/UI/Motion.Activated (relâché dans le bord du bouton écrasé par
+-- Press = Squash compris, un seul clic par appui) ; sans Motion (banc), l'Activated de Roblox.
+local function clicked(button: GuiButton): RBXScriptSignal
+	local motion = motionApi()
+	if motion ~= nil and type(motion.Activated) == "function" then
+		return (motion :: any).Activated(button)
 	end
 	return button.Activated
 end
@@ -115,6 +124,9 @@ local passButtons: { [string]: { GuiButton } } = {} -- a319 : boutons qui venden
 local cooldownLabels: { [string]: { TextLabel } } = {}
 local shown: { [string]: boolean } = {}
 local pulsing: { [string]: boolean } = {} -- L-467 partie 4 : bouton en train de battre
+-- F-067 (Features.SpeedBoostPulseOwner) : horloge de battement posée dans le bouton (pastille AlertBadge invisible, son UIScale
+-- Pulse porte les valeurs de Clément) et écoute de sa valeur ; Motion écrit l'échelle du bouton, seul propriétaire.
+local pulseClocks: { [GuiObject]: { clock: GuiObject, listener: RBXScriptConnection } } = {}
 local cooldownTexts: { [string]: string } = {}
 local rows: { GuiObject } = {}
 local rebirthButtons: { GuiObject } = {}
@@ -319,6 +331,46 @@ local function speedPulse(): boolean
 	return Features.TreadmillSpeedOffer == true or (Features.TreadmillSpeedOfferDev == true and ProductIds.IsDev == true)
 end
 
+-- F-067 : Features.SpeedBoostPulseOwner (PROD) ou ...Dev (DEV, TEST, LAB seulement).
+local function pulseOwner(): boolean
+	return Features.SpeedBoostPulseOwner == true or (Features.SpeedBoostPulseOwnerDev == true and ProductIds.IsDev == true)
+end
+
+-- F-067 : le bouton bat par Motion (Motion.Pulse), et non par un second UIScale posé dans le bouton.
+local function pulseThroughMotion(button: GuiObject, on: boolean)
+	local motion = motionApi()
+	local existing = pulseClocks[button]
+	if on then
+		if existing ~= nil or motion == nil or type(motion.Pulse) ~= "function" then
+			return
+		end
+		local clock = Instance.new("Frame")
+		clock.Name = "PulseClock"
+		clock.BackgroundTransparency = 1
+		clock.Size = UDim2.fromOffset(0, 0)
+		clock.Active = false
+		local scale = Instance.new("UIScale")
+		scale.Name = PULSE
+		scale.Parent = clock
+		clock.Parent = button
+		pulseClocks[button] = {
+			clock = clock,
+			listener = scale:GetPropertyChangedSignal("Scale"):Connect(function()
+				(motion :: any).Pulse(button, scale.Scale)
+			end),
+		}
+		AlertBadge.Set(clock, true)
+	elseif existing ~= nil then
+		pulseClocks[button] = nil
+		existing.listener:Disconnect()
+		AlertBadge.Set(existing.clock, false)
+		existing.clock:Destroy()
+		if motion ~= nil and type(motion.PulseEnd) == "function" then
+			(motion :: any).PulseEnd(button)
+		end
+	end
+end
+
 -- L-835 : offre du palier suivant montrée sous Display (clé du gamepass), écrite dans le bouton.
 local hudOfferKey: string? = nil
 local hudTexts: { [string]: string } = {}
@@ -477,13 +529,18 @@ local function refresh()
 			pulsing[key] = wantPulse
 			for _, button in buttons do
 				if wantPulse then
-					if button:FindFirstChild(PULSE) == nil then
+					if pulseOwner() then
+						pulseThroughMotion(button, true) -- F-067 : le battement passe par Motion, le bouton n'a pas de Pulse à lui
+					elseif button:FindFirstChild(PULSE) == nil then
 						local scale = Instance.new("UIScale")
 						scale.Name = PULSE
 						scale.Parent = button
 					end
 					AlertBadge.Set(button, true)
 				else
+					if pulseOwner() then
+						pulseThroughMotion(button, false)
+					end
 					AlertBadge.Set(button, false)
 					button.Visible = on
 				end
@@ -606,6 +663,9 @@ local function bind(gui: ScreenGui)
 	-- a319 : boutons qui vendent un gamepass (SpeedBoostButton → DoubleSpeed), cachés jusqu'à refresh.
 	passButtons = {}
 	pulsing = {}
+	for button in pulseClocks do
+		pulseThroughMotion(button, false)
+	end
 	for _, pass in Monetization.Passes do
 		local name = pass.HudButton
 		if name then
