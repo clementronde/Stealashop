@@ -22,6 +22,8 @@ sources() {
 	(cd "$SRC" && find $FILES -name '*.luau' | sort) | awk -v root="$SRC" '{ f = $0; p = root "/" f; rs = RS; RS = "^$"; c = ""; getline c < p; close(p); RS = rs; gsub(/\r/, "", c); printf "SOURCES[\"%s\"] = [==========[\n%s\n]==========]\n", f, c }'
 }
 total=0; failed=0
+# 16/12 (Cantin, L-941) : le battement est éteint dans le DEV (TreadmillSpeedOfferDev = false) ; le banc le rallume dans sa
+# copie pour garder le contrôle du propriétaire unique de l'échelle (F-067) le jour où il revient. La PROD reste testée telle quelle.
 for mode in prod dev devoff; do
 	OUT="$TMP/$mode.luau"; [ -n "${KEEP:-}" ] && OUT="$KEEP.$mode.luau"
 	{
@@ -30,7 +32,7 @@ for mode in prod dev devoff; do
 		cat "$B/stubs.luau" "$B/ext-motion.luau" "$B/ext-a50.luau" "$N/a186-banc/ext-a186.luau" "$N/a189-banc/ext-a189.luau" "$N/a222-banc/ext-a222.luau" "$N/a290-banc/ext-a290.luau" \
 			| if [ "$mode" = "prod" ]; then cat; else perl -0pe 's/(games\[side\] = \{\r?\n)/$1\t\tGameId = 10774974820,\n/g'; fi
 		# DEV publié : achats coupés (Features.DevPublishedPurchases) ; le banc suppose les achats ouverts (comme hudoffres).
-		sources | sed -e 's/^\tDevPublishedPurchases = [a-z]*,/\tDevPublishedPurchases = true,/' | if [ "$mode" = "devoff" ]; then sed -e 's/^\tSpeedBoostPulseOwnerDev = true,/\tSpeedBoostPulseOwnerDev = false,/' -e 's/^\tFitLimitTouchPadDev = true,/\tFitLimitTouchPadDev = false,/'; else cat; fi
+		sources | sed -e 's/^\tDevPublishedPurchases = [a-z]*,/\tDevPublishedPurchases = true,/' -e 's/^\tTreadmillSpeedOfferDev = false,/\tTreadmillSpeedOfferDev = true,/' | if [ "$mode" = "devoff" ]; then sed -e 's/^\tSpeedBoostPulseOwnerDev = true,/\tSpeedBoostPulseOwnerDev = false,/' -e 's/^\tFitLimitTouchPadDev = true,/\tFitLimitTouchPadDev = false,/'; else cat; fi
 		cat "$B/setup.luau" "$H/tests.luau"
 	} > "$OUT"
 	out=$("$HOME/.rokit/bin/luau.exe" "$(cygpath -w "$OUT")" 2>&1)
