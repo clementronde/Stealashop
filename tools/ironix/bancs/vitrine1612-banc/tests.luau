@@ -121,7 +121,9 @@ aliceRoot.CFrame = CFrame.new(0, 3, -30)
 HEARTBEAT:Fire(0.2)
 check(normal() and solid(), "Alice dedans, moi dehors : rien chez moi (seul MON personnage compte)")
 local src = SOURCES["client/Controllers/NpcGlassController.luau"]
-check(string.find(src, "FireServer", 1, true) == nil and string.find(src, ":SetAttribute(", 1, true) == nil, "le controleur n'envoie rien et n'ecrit aucun attribut")
+-- Cantin 16/12 : un seul attribut écrit, HiddenInsideLocal, posé sur ce client seulement (barre de PV cachée par WindowController).
+local others = select(2, string.gsub(src, ":SetAttribute%(", "")) - select(2, string.gsub(src, ":SetAttribute%(HIDDEN_LOCAL_ATTRIBUTE,", ""))
+check(string.find(src, "FireServer", 1, true) == nil and others == 0 and string.find(src, 'HIDDEN_LOCAL_ATTRIBUTE = "HiddenInsideLocal"', 1, true) ~= nil, "le controleur n'envoie rien et n'ecrit que l'attribut local HiddenInsideLocal")
 check(window:GetAttribute("Broken") == false and window:GetAttribute("WindowRegenAt") == nil, "attributs de la vitrine inchanges")
 
 print(string.format("%d vérification(s), %d échec(s)", CHECKS, FAILS))
