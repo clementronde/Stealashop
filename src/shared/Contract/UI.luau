@@ -2777,4 +2777,11 @@ table.insert(UI.Screens, {
 	} :: { Element },
 })
 
+-- L-934 (tuto v7, 16/12 ; Features.TutorialV7) : « +$X » posé sur la plaque au premier encaissement, facultatif (Clément).
+for _, screenDef in UI.Screens do
+	if screenDef.Name == "UI_TutorialObjective" then
+		table.insert(screenDef.Elements, { Path = "ObjectiveBonus", Class = "TextLabel", Optional = true, Note = "pas de « +$X » sur la plaque au premier encaissement (tuto v7)" })
+	end
+end
+
 return UI
