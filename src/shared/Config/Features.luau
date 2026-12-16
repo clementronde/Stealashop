@@ -4130,6 +4130,13 @@ local Features = {
 	FitLimitTouchPad = false,
 	-- Lot F : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	FitLimitTouchPadDev = true,
+	-- Lot G du chantier de fidélité (F-043, 16/12) : les pastilles, le ruban et la bulle d'événements sont des clones de l'écran
+	-- de Clément UI_EventPills_F2R (EventPillsController) ; le code n'écrit que textes, image, visibilité et ordre. Écran absent
+	-- ou incomplet : l'écran construit par le code (repli). Lu à chaque création de l'écran. Éteint en PROD (C2 : test T-861,
+	-- avec EventPillsV4, EventPillsV4Finish et BoostPillsAll) ; false = exactement comme avant.
+	EventPillsF2R = false,
+	-- Lot G : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	EventPillsF2RDev = true,
 }
 
 export type Features = typeof(Features)
