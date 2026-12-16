@@ -523,6 +523,19 @@ local function cashJet(model: Model, blast: Blast)
 	end
 end
 
+-- Lot H (F-084, Features.TruckExplosionFx / …Dev) : FX_TruckExplosion de Clément (VfxController.Explosion) ; true = l'effet
+-- est parti, l'Explosion native n'est plus créée. Interrupteur coupé, effet absent ou erreur : false, native comme avant.
+local function explosionFxPlayed(origin: Vector3): boolean
+	local module = script.Parent:FindFirstChild("VfxController")
+	if module == nil or not module:IsA("ModuleScript") then
+		return false
+	end
+	local ok, played = pcall(function(): boolean
+		return (require(module :: ModuleScript) :: any).Explosion(origin) == true
+	end)
+	return ok and played == true
+end
+
 local function startBlast(watch: Watch, age: number)
 	stopBlink(watch)
 	local model = watch.Model
@@ -560,6 +573,9 @@ local function startBlast(watch: Watch, age: number)
 		task.delay(SOUND_MAX_LIFETIME, function()
 			holder:Destroy()
 		end)
+	end
+	if explosionFxPlayed(origin) then
+		return
 	end
 	local fx = Instance.new("Explosion")
 	fx.Position = origin

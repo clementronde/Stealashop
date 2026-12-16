@@ -4004,6 +4004,22 @@ local Features = {
 	BannerRemoteBuy = false,
 	-- Lot H : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	BannerRemoteBuyDev = true,
+	-- Lot H (chantier de fidélité, 16/12, F-084) : l'explosion du camion et du fourgon blindé est le FX_TruckExplosion de Clément posé
+	-- à BlastPoint, sans son (SFX_TruckExplosion reste seul), au lieu de l'Explosion native de Roblox, qui ne reste que si
+	-- l'effet manque (TruckController, ArmoredVanController, VfxController.Explosion ; lu à chaque explosion). Éteint en PROD
+	-- (C2 : première minute des rayons d'événement non testée) ; false = exactement comme avant.
+	TruckExplosionFx = false,
+	TruckExplosionFxDev = true,
+	-- Lot H (F-088) : le remote Fireworks porte la rareté de l'objet ramené (CelebrationService, lue dans Config/Items) ;
+	-- VfxController teinte les émetteurs RarityTint et saute ceux sous leur MinRarity (réglages de Clément, L-371). false =
+	-- remote sans argument, feux dorés partout, comme avant.
+	FireworksRarity = false,
+	FireworksRarityDev = true,
+	-- Lot H (F-020) : colis des rayons d'événement (camion, fourgon, Fortune Tower ; ShelfOpenController) : Unbox_OddsTick
+	-- sans montée de hauteur à la place d'UI_Click qui monte, et Unbox_TierNote au passage d'un palier de chance (L-386).
+	-- Lu à chaque tic. false = comme avant.
+	EventShelfSounds = false,
+	EventShelfSoundsDev = true,
 }
 
 export type Features = typeof(Features)

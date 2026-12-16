@@ -1134,10 +1134,13 @@ local List: { RemoteDef } = {
 	{
 		-- a475 (L-371), absent du tableau 9.4 : un objet vient d'être ramené en zone safe (CelebrationService, à tous les
 		-- joueurs) ; VfxController tire les feux d'artifice aux points FireworksPoint de la map. Visuel seulement.
+		-- Lot H (F-088, Features.FireworksRarity / …Dev) : `rarity` = Id de rareté de l'objet ramené, lu par le serveur dans
+		-- Config/Items (jamais venu d'un client : ce remote va du serveur aux clients) ; VfxController teinte les émetteurs
+		-- RarityTint et saute ceux sous leur MinRarity. Absent (interrupteur coupé) : feux comme avant.
 		Name = "Fireworks",
 		Direction = "ServerToClient",
 		Reliable = true,
-		Args = {},
+		Args = { { Name = "rarity", Kind = "string", Max = 32, Optional = true } },
 	},
 	{
 		-- a522 (L-455), absent du tableau 9.4 : un autre joueur vient de ramener un objet en zone safe
