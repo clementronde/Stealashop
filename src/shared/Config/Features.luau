@@ -4226,6 +4226,14 @@ local Features = {
 	LockpickSkill = false,
 	-- L-941 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	LockpickSkillDev = true,
+	-- Cantin 16/12 (« dans les récompenses du jour et de playtime, parfois c'est marqué ready alors qu'on ne peut pas récupérer ») :
+	-- RewardsController ne reprend jamais un texte « READY! » / « Ready! » de l'écran comme titre d'une case du temps de jeu (la case
+	-- de 15 min de l'écran v16 de Clément s'appelait « READY! » : elle le restait avant d'être prête et après avoir été prise) ; titre
+	-- d'origine gardé par case au 2e branchement du même écran ; l'ombre F2R_Shadow_RewardName suit RewardName. Client seulement, le
+	-- serveur décide toujours. Éteint en PROD (C2) ; false = exactement comme avant.
+	RewardsReadyLabel = false,
+	-- Cantin 16/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	RewardsReadyLabelDev = true,
 }
 
 export type Features = typeof(Features)
