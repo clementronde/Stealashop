@@ -10,6 +10,6 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 cp -r "$N/." "$TMP/"
 # après la ligne qui écrit les sources, avant celle qui recopie le harnais : une ligne Lua qui coupe CrowdVarietyDev
-printf '%s\n' "		echo 'SOURCES[\"shared/Config/Features.luau\"] = (string.gsub(SOURCES[\"shared/Config/Features.luau\"], \"CrowdVarietyDev = true\", \"CrowdVarietyDev = false\"))'" > "$TMP/inject.txt"
+printf '%s\n' "		if [ \"\$part\" != off ]; then echo 'SOURCES[\"shared/Config/Features.luau\"] = (string.gsub(SOURCES[\"shared/Config/Features.luau\"], \"CrowdVarietyDev = true\", \"CrowdVarietyDev = false\"))'; fi" > "$TMP/inject.txt"
 sed '/FILES | awk/r '"$TMP/inject.txt" "$N/run.sh" > "$TMP/run.sh"
-SORTIE_LOT1_COUPE="${SORTIE_LOT1_COUPE:-1}" exec bash "$TMP/run.sh" "$@"
+exec bash "$TMP/run.sh" "$@"
