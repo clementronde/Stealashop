@@ -175,6 +175,17 @@ local CinemaV22Scene: any = (function(): any
 	local ok, result = pcall(require, module :: any)
 	return if ok and type(result) == "table" then result else nil
 end)()
+-- Cantin 16/12, ouverture v22b partout (Features.UnboxCinemaEverywhere / UnboxCinemaEverywhereDev, lu au début de chaque
+-- ouverture ; Reveal/Everywhere) : le même film pour les ouvertures sans magasin (caisse exclusive et ses lots, colis offerts
+-- des récompenses et de la roue), posé devant l'ouvreur. Module absent (arbre d'un banc) : nil, comme avant.
+local Everywhere: any = (function(): any
+	local module = RevealFolder:FindFirstChild("Everywhere")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 -- Lot A du chantier de fidélité (16/12), F-013 et F-011 (Features.RevealHostFix1612 / RevealHostFix1612Dev, lu au début de
 -- chaque scène, scene.hostFix) : (F-013) les pièces cachées en local par une scène passent par UI/LocalHide (un seul
 -- arbitre : la pièce reste cachée tant qu'une scène la tient, recachée si un autre code la change, valeur d'avant remise
@@ -2644,10 +2655,14 @@ end
 -- a eu une (ses réussites sont rejouées sous la LUCK). Le colis est posé au sol de l'allée (Unbox.Place, comme Reveal/Chest),
 -- le perso et le colis du rayon sont cachés en local, la caméra et le HUD pris jusqu'à la fin du film. Impossible (résultat
 -- hors des trois films, assets absents…) : nil, l'ouverture d'aujourd'hui.
+-- Cantin 16/12 (Features.UnboxCinemaEverywhere, Reveal/Everywhere) : une ouverture sans magasin (caisse exclusive, colis
+-- offert) prend aussi le film, posé au point d'Unbox.Place devant l'ouvreur, du côté où la caméra du film voit la caisse
+-- (Everywhere.Spot) ; aucun côté dégagé, ou film impossible (objet exclusif de la caisse…) : l'ouverture d'aujourd'hui.
 local function beginV22(scene: Scene, slotFrame: CFrame, aisleDir: Vector3)
 	local payload = scene.payload
 	local store = scene.store
-	if CinemaV22Scene == nil or Unbox == nil or UnboxPlan == nil or not scene.opener or scene.pick or payload.Plan == nil or store == nil or scene.direct then
+	local loose = store == nil and Everywhere ~= nil and Everywhere.Loose(payload.ShopId) and Everywhere.Enabled()
+	if CinemaV22Scene == nil or Unbox == nil or UnboxPlan == nil or not scene.opener or scene.pick or payload.Plan == nil or (store == nil and not loose) or scene.direct then
 		return
 	end
 	local okOn, on = pcall(CinemaV22Scene.Enabled)
@@ -2658,7 +2673,7 @@ local function beginV22(scene: Scene, slotFrame: CFrame, aisleDir: Vector3)
 	if plan == nil then
 		return
 	end
-	local shelfBox = taggedIn(SHELF_BOX_TAG, store, scene.slot, payload.SlotName)
+	local shelfBox = if store then taggedIn(SHELF_BOX_TAG, store, scene.slot, payload.SlotName) else nil
 	local okPlace, point, aisle = pcall(Unbox.Place, {
 		SlotFrame = slotFrame,
 		AisleHint = aisleDir,
@@ -2669,6 +2684,16 @@ local function beginV22(scene: Scene, slotFrame: CFrame, aisleDir: Vector3)
 	if not okPlace or typeof(point) ~= "Vector3" or typeof(aisle) ~= "Vector3" then
 		return
 	end
+	local base = CFrame.lookAt(point, point + aisle)
+	if loose then
+		local first = plan.Steps[1]
+		local okSpot, spot = pcall(Everywhere.Spot, point, aisle, Everywhere.Height(if first then first.Rarity else ""))
+		if not okSpot or typeof(spot) ~= "CFrame" then
+			sayOnce("v22:spot", "cinématique v22b sans magasin : aucun côté dégagé pour la caméra du film, l'ouverture d'aujourd'hui")
+			return
+		end
+		base = spot
+	end
 	local handed = scene.handed
 	local okOptions, options, why = pcall(CinemaV22Scene.Options, {
 		ItemId = payload.ItemId,
@@ -2677,7 +2702,7 @@ local function beginV22(scene: Scene, slotFrame: CFrame, aisleDir: Vector3)
 		Plan = plan,
 		Lucks = if handed then handed.lucks else nil,
 		Scale = scaleOf(payload),
-		Base = CFrame.lookAt(point, point + aisle),
+		Base = base,
 		Store = store, -- lot A, F-002 : meubles qui coupent la vue du film cachés dans ce magasin (CinemaV22AisleFix)
 		Exclude = { shelfBox, localPlayer.Character } :: { any },
 		ShelfBox = shelfBox, -- lot A, F-007 : modèle de la zone de ce colis dans le film (UnboxV22Answers1612)
