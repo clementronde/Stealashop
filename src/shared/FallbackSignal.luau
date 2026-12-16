@@ -90,7 +90,7 @@ FallbackSignal.Known = {
 	{ Id = "Shatter", File = C .. "ShatterController.luau", Asset = "UI_Shatter", Where = "StarterGui", Class = "ScreenGui" },
 	{ Id = "InventoryPotions", File = C .. "InventoryController.luau", Asset = "UI_Inventory.PotionsSection.Cards.Template", Where = "Element" },
 	{ Id = "TreadmillTierButton", File = C .. "TreadmillTierButtonController.luau", Asset = "UI_HUD.SpeedBoostButton (et son Label)", Where = "Element" },
-	{ Id = "EventPills", File = C .. "EventPillsController.luau", Asset = "UI_EventPills_F2R", Where = "StarterGui", Class = "ScreenGui", Need = { "Ribbon", "Pills" } },
+	{ Id = "EventPills", File = C .. "EventPillsController.luau", Asset = "UI_EventPills_F2R", Where = "StarterGui", Class = "ScreenGui", Need = { "Pills" } },
 	-- Panneau d'administration (ancien écran seulement : rien n'est construit sur l'écran F2R)
 	{ Id = "AdminAbuseSection", File = C .. "AdminController.luau", Asset = "UI_Admin.AdminAbuseSection", Where = "Element" },
 	{ Id = "AdminAnnounceSection", File = C .. "AdminController.luau", Asset = "UI_Admin.AnnounceSection", Where = "Element" },

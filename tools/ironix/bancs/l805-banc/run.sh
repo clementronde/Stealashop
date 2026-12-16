@@ -14,7 +14,7 @@ OUT="$(mktemp -d)/l805.luau"
 {
 	if [ "${VERBOSE:-}" = "1" ]; then echo "VERBOSE = true"; else echo "VERBOSE = false"; fi
 	echo "SOURCES = {}"
-	for f in shared/Config/Feedback.luau shared/Config/DeepFreeze.luau client/Controllers/FeedbackController.luau shared/Config/Features.luau; do
+	for f in shared/Config/Feedback.luau shared/Config/DeepFreeze.luau client/Controllers/FeedbackController.luau shared/Config/Features.luau shared/FallbackSignal.luau; do
 		printf 'SOURCES["%s"] = [==========[\n' "$f"; tr -d '\r' < "$SRC/$f"; printf '\n]==========]\n'
 	done
 	tr -d '\r' < "$H/tests.luau"
