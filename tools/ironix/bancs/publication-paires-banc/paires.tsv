@@ -1,0 +1,22 @@
+# Paires « écran ou contenu présent dans la place ⇒ interrupteurs allumés » (F-041, chantier de fidélité du 16/12 ; contrôle
+# UI-11 de docs/claude/chantier-fidelite/PROCEDURE-PROD.md). Lu par paires.pl. Une ligne par contenu, 4 colonnes séparées par
+# une TABULATION :
+#   id        nom court, unique
+#   motifs    alternatives séparées par « | » ; dans une alternative, motifs tous exigés, séparés par « & ».
+#             Motif = chemin du relevé (releve-place.luau) : segments séparés par « / », « ** » = zéro ou plusieurs segments,
+#             « * » dans un segment = n'importe quels caractères ; suffixe « @Attr » = l'objet porte cet attribut (toute valeur),
+#             « @Attr=v » = cette valeur. « FAIT/<Nom> » = un fait calculé par le relevé (ex. FAIT/CouloirCourt).
+#   cles      interrupteurs de Config/Features (nom X, sans « Dev ») qui doivent être allumés là où la place est publiée,
+#             séparés par des virgules
+#   pourquoi  ce qui casse si la clé reste éteinte, et la source
+# Chaque nom final d'un motif doit figurer dans MARQUEURS (ou MARQUEURS_ATTRIBUTS) de releve-place.luau : le banc le vérifie.
+# Ajouter une ligne quand Clément renomme un écran lu par un adaptateur du code coupé en PROD (skill interrupteurs-publication).
+boutique-v26	StarterGui/UI_RobuxShop_v2/**/Template_Cash | StarterGui/UI_RobuxShop_v2_F2R	UiMatchMockups	boutique v26 (L-890) lue seulement avec UiMatchMockups (RobuxShopController.bindV2) : sinon cartes d'exemple Preview_* visibles, grilles fausses ; UIP-11, IV-08, publications.md 13/12 (boutique remise en v7 à la main)
+boutique-v26-vip	StarterGui/UI_RobuxShop_v2/**/VipFeatured | StarterGui/UI_RobuxShop_v2_F2R/**/VipFeatured	RobuxShopFixes1612	carte VipFeatured de la v26 : coupé = VIP inerte, VIP aussi dans la grille, boutons « + » du HUD sans effet, ombres F2R_Shadow_* non écrites (L-929, L-935) ; IV-08
+index-f2r	StarterGui/UI_Index_F2R | StarterGui/UI_Index/**/ItemPanel & StarterGui/UI_Index/**/ZoneSection & StarterGui/UI_Index/**/Cards/Template	IndexF2R	Index validé v18c / v19 (L-910, L-917) : coupé = UI_Index_v3 seul lu, UI_Index éteint (IndexController) ; UIC-02, UIP-11, IV-08
+admin-f2r	StarterGui/UI_Admin_F2R | StarterGui/UI_Admin/Root@F2R	AdminF2R	panneau admin v10 F2R (L-910) : coupé = l'ancien UI_Admin attendu par AdminController ; UIC-02, UIP-11, IV-08
+recompenses-v23	StarterGui/UI_Rewards/**/Today_Preview_* | StarterGui/UI_Rewards/**/Streak/Today_Day*	RewardsCardsV23	Daily v22 et Temps de jeu v23 (L-904 point 4) : coupé = contours du jour et READY! non écrits (RewardsController) ; IV-08
+recompenses-badges	StarterGui/UI_Rewards/**/ClaimedBadge	RewardsIcons	repères pris du temps de jeu (L-862) : coupé = ClaimedBadge jamais montré, images de Clément gardées ; IV-08
+alerte-vol-v4	StarterGui/UI_TheftAlert/**/ItemRate | StarterGui/UI_TheftAlert/**/Banner@PoliceStackY	TheftAlertV4	alerte de vol v4 (L-898) : coupé = ItemRate, ItemIcon, HIT THEM! non écrits, contenu d'exemple de la maquette visible (F-056) ; IV-08
+couloir-court	FAIT/CouloirCourt	ShortCorridor	map courte (L-873, MAP-036) : coupé = distances du couloir long (poursuite, camion, témoins) sur la map courte ; IV-08
+reflets-vitres	Workspace/**/Window/FX_WindowGlints	WindowGlintsHide	reflets FX_WindowGlints des vitres PNJ (VFX-010, L-869) : coupé = reflets qui flottent après la casse ; VFX-10

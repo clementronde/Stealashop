@@ -1,0 +1,2 @@
+# Clés Configs connues du jeu PROD au 16/12 (passation du chef code, ligne 110 : posée le 14/12, accord de Cantin).
+| `Feature_UnboxCamera` | false | 14/12 | Cantin |
