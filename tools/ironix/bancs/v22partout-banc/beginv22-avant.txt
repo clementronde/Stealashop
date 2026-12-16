@@ -1,0 +1,70 @@
+local function beginV22(scene: Scene, slotFrame: CFrame, aisleDir: Vector3)
+	local payload = scene.payload
+	local store = scene.store
+	if CinemaV22Scene == nil or Unbox == nil or UnboxPlan == nil or not scene.opener or scene.pick or payload.Plan == nil or store == nil or scene.direct then
+		return
+	end
+	local okOn, on = pcall(CinemaV22Scene.Enabled)
+	if not okOn or on ~= true then
+		return
+	end
+	local plan = UnboxPlan.parse(payload.Plan)
+	if plan == nil then
+		return
+	end
+	local shelfBox = taggedIn(SHELF_BOX_TAG, store, scene.slot, payload.SlotName)
+	local okPlace, point, aisle = pcall(Unbox.Place, {
+		SlotFrame = slotFrame,
+		AisleHint = aisleDir,
+		Store = store,
+		ShelfBox = shelfBox,
+		Folder = fxFolder(),
+	})
+	if not okPlace or typeof(point) ~= "Vector3" or typeof(aisle) ~= "Vector3" then
+		return
+	end
+	local handed = scene.handed
+	local okOptions, options, why = pcall(CinemaV22Scene.Options, {
+		ItemId = payload.ItemId,
+		Weight = payload.Weight,
+		Effect = payload.Mutation,
+		Plan = plan,
+		Lucks = if handed then handed.lucks else nil,
+		Scale = scaleOf(payload),
+		Base = CFrame.lookAt(point, point + aisle),
+		Store = store, -- lot A, F-002 : meubles qui coupent la vue du film cachés dans ce magasin (CinemaV22AisleFix)
+		Exclude = { shelfBox, localPlayer.Character } :: { any },
+		ShelfBox = shelfBox, -- lot A, F-007 : modèle de la zone de ce colis dans le film (UnboxV22Answers1612)
+	})
+	if not okOptions or options == nil then
+		sayOnce(`v22:{tostring(why or options)}`, `cinématique v22b impossible ({tostring(why or options)}) : l'ouverture d'aujourd'hui`)
+		return
+	end
+	scene.stage = "V22"
+	scene.maxT = CinemaV22Scene.MaxSeconds
+	takeCamera(scene)
+	if handed and handed.camera then
+		scene.cameraType = handed.cameraType
+		scene.cameraSubject = handed.cameraSubject
+		scene.playerLook = handed.playerLook
+	end
+	scene.masked = true
+	HudMask.Push(Reveal.MaskKey, { KeepScreens = table.clone(Reveal.KeepScreens) })
+	local character = localPlayer.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	if humanoid then
+		table.insert(scene.connections, humanoid.Died:Connect(function()
+			finish(scene, "mort")
+		end))
+	end
+	table.insert(scene.connections, localPlayer.CharacterRemoving:Connect(function()
+		finish(scene, "personnage retiré")
+	end))
+	if shelfBox then
+		hideLocal(scene, shelfBox)
+	end
+	if character then
+		hideLocal(scene, character) -- cinématique sans le joueur (Clément, 15/12)
+	end
+	scene.v22 = CinemaV22Scene.Start(options)
+end

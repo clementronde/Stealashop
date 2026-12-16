@@ -4234,6 +4234,18 @@ local Features = {
 	RewardsReadyLabel = false,
 	-- Cantin 16/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	RewardsReadyLabelDev = true,
+	-- Cantin 16/12 (« l'animation de Clément, il faut qu'elle soit la même dans toutes les ouvertures de boîte […] sauf les
+	-- camions qui drop, les vans blindés et le Fortune Vault ») : le film v22b de Clément (UnboxCinemaV22, ShelfOpen/CinemaV22
+	-- jamais modifié) joue aussi pour les ouvertures sans magasin : caisse exclusive et ses lots, colis offerts des récompenses
+	-- (jour, semaine, temps de jeu) et de la roue. RevealController.beginV22 et Reveal/Everywhere : scène posée devant
+	-- l'ouvreur, du côté où la caméra du film voit la caisse ; aucun côté dégagé, ou résultat que le film ne sait pas jouer
+	-- (objet exclusif de la caisse, plus de 5 000 kg…) : l'ouverture d'aujourd'hui. Camions, fourgon, Fortune Vault (aucun
+	-- RevealStarted) et tuto (TutorialDirectRoll) inchangés. Il faut aussi UnboxCinemaV22 et UnboxV22Fixes (plafond du serveur
+	-- qui laisse finir le film). Décoratif et local. Lu au début de chaque ouverture. Éteint en PROD (C2) ; false = exactement
+	-- comme avant (le film seulement chez l'ouvreur d'un colis de rayon).
+	UnboxCinemaEverywhere = false,
+	-- Cantin 16/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	UnboxCinemaEverywhereDev = true,
 }
 
 export type Features = typeof(Features)
