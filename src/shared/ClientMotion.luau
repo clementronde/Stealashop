@@ -21,6 +21,7 @@
 --   ClientMotion.PathLength(points) -> number
 --   ClientMotion.FrameOnPath(points, distance) -> CFrame
 --   ClientMotion.Enabled(features, name, isDev) -> boolean            Features[name], ou Features[name .. "Dev"] en DEV
+--   ClientMotion.MarkOffsets(model)                                   (serveur) place de chaque pièce (MotionOffset)
 
 local CollectionService = game:GetService("CollectionService")
 local TweenService = game:GetService("TweenService")
@@ -49,6 +50,7 @@ ClientMotion.PathTimeAttribute = "PathTime"
 ClientMotion.PathCountAttribute = "PathCount"
 ClientMotion.PathPointPrefix = "PathPoint_"
 ClientMotion.PathStopAttribute = "PathStop"
+ClientMotion.OffsetAttribute = "MotionOffset" -- Cantin 16/12 (NightWallClientSync) : sur chaque pièce, voir MarkOffsets
 
 function ClientMotion.Enabled(features: any, name: string, isDev: boolean): boolean
 	return features[name] == true or (features[name .. "Dev"] == true and isDev)
@@ -94,6 +96,19 @@ function ClientMotion.Start(target: PVInstance, from: CFrame, to: CFrame, durati
 	end
 	target:PivotTo(to)
 	return segment
+end
+
+-- Serveur, une fois, objet encore à sa place (Cantin 16/12, NightWallClientSync) : pose sur chaque pièce de `target`
+-- (attribut MotionOffset) sa place dans le modèle, relevée sur le pivot du serveur. Elle ne change plus (le modèle bouge
+-- d'un bloc) et arrive chez le client avec la pièce : le client ne la déduit plus du pivot et des positions qu'il a reçus,
+-- qui peuvent dater de deux poses différentes (ordre de réplication, streaming).
+function ClientMotion.MarkOffsets(target: Model)
+	local pivot = target:GetPivot()
+	for _, descendant in target:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			descendant:SetAttribute(ClientMotion.OffsetAttribute, pivot:ToObjectSpace(descendant.CFrame))
+		end
+	end
 end
 
 function ClientMotion.PathLength(points: { Vector3 }): number

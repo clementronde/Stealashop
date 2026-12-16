@@ -30,6 +30,7 @@ for PASS in on off; do
 		src CTRL_SOURCE client/Controllers/ClientMotionController.luau
 		src FEATURES_SOURCE shared/Config/Features.luau
 		src TAGS_SOURCE shared/Contract/Tags.luau
+		src NCS_SOURCE server/Services/NightCycleService.luau
 		tr -d '\r' < "$ME/tests.luau" | sed '1{/^--!nocheck$/d}'
 	} > "$OUT"
 	out="$("$LUAU" "$(cygpath -w "$OUT")" 2>&1)"

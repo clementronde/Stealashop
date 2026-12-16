@@ -107,8 +107,14 @@ Part.__index = Part
 function Part:IsA(class)
 	return class == "BasePart" or class == "PVInstance" or class == "Instance" or class == "Part"
 end
+function Part:GetAttribute(k)
+	return self.Attrs[k]
+end
+function Part:SetAttribute(k, v)
+	self.Attrs[k] = v
+end
 local function newPart(name, y)
-	return setmetatable({ Name = name, ClassName = "Part", CFrame = cf(5, y, 3), Rest = y }, Part)
+	return setmetatable({ Name = name, ClassName = "Part", CFrame = cf(5, y, 3), Rest = y, Attrs = {} }, Part)
 end
 
 local Model = {}
@@ -261,6 +267,31 @@ local function newWorld(features, isDev)
 	setfenv(fn, env)
 	w.ctrl = fn()
 	w.ctrl.Start()
+	w.Motion = env.require(motionModule)
+
+	-- Serveur (NightCycleService.registerWall, au démarrage, mur à sa place livrée : pivot Y = -24) : le vrai
+	-- ClientMotion.MarkOffsets sur une copie serveur du mur, si NightWallClientSync est allumé pour ce jeu (même condition
+	-- que le serveur) ; l'attribut posé arrive chez le client avec la pièce. Base sans MarkOffsets : rien.
+	function w.serverMark(m)
+		local Motion = w.Motion
+		if type(Motion.MarkOffsets) ~= "function" or not Motion.Enabled(features, "NightWallClientSync", isDev) then
+			return
+		end
+		local server = setmetatable({ WorldPivot = cf(27, -24, 0), Present = {}, PivotCalls = 0 }, Model)
+		local twins = {}
+		for name, p in m.Parts do
+			local s = newPart(name, p.Rest)
+			s.CFrame = cf(5, -24 + p.Rest, 3)
+			table.insert(server.Present, s)
+			twins[s] = p
+		end
+		Motion.MarkOffsets(server)
+		for s, p in twins do
+			for k, v in s.Attrs do
+				p.Attrs[k] = v
+			end
+		end
+	end
 
 	-- Le mur côté client : Model tagué NightWall (posé dans la map), pivot baissé Y = -24, pièces A (+1), B (+12), C (+23).
 	function w.newWall(tag, partsSpec)
@@ -283,6 +314,9 @@ local function newWorld(features, isDev)
 		end
 		if tag then
 			w.addTag(m, tag)
+		end
+		if tag == "NightWall" then
+			w.serverMark(m)
 		end
 		return m
 	end
@@ -318,6 +352,32 @@ local function newWorld(features, isDev)
 	function w.replicateParts(m)
 		for _, p in m.Present do
 			p.CFrame = cf(5, m.ServerY + p.Rest, 3)
+		end
+	end
+	-- Même ClientMotion.Start, mais les changements du serveur appliqués chez le client dans un autre ordre (Roblox ne
+	-- garantit pas l'ordre entre les propriétés du modèle et celles de ses 162 pièces) :
+	--   "parts"   positions des pièces d'abord, puis attributs et tag ClientMotion (le contrôleur relève le mur), puis pivot ;
+	--   "pivot"   pivot d'abord, puis attributs et tag, puis pièces ;
+	--   "nopivot" attributs, tag, pièces ; le pivot du client n'est jamais mis à jour (WorldPivot non répliqué).
+	function w.serverStartOrdered(m, fromY, toY, duration, ease, order)
+		m.ServerY = toY
+		if order == "parts" then
+			w.replicateParts(m)
+		elseif order == "pivot" then
+			m.WorldPivot = cf(27, toY, 0)
+		end
+		m:SetAttribute("MotionFrom", cf(27, fromY, 0))
+		m:SetAttribute("MotionTo", cf(27, toY, 0))
+		m:SetAttribute("MotionTime", duration)
+		m:SetAttribute("MotionEase", ease)
+		m:SetAttribute("MotionAt", w.now)
+		if not m.Tags.ClientMotion then
+			w.addTag(m, "ClientMotion")
+		end
+		if order == "parts" then
+			m.WorldPivot = cf(27, toY, 0)
+		else
+			w.replicateParts(m)
 		end
 	end
 	function w.step(count)
@@ -362,6 +422,7 @@ do
 	end
 	-- Aube : descente de 2 s ; D (+6) est chargée à 0,5 s de la descente (pose Y = -24 × 0,0625 = -1,5).
 	m.Parts.D = newPart("D", 6)
+	w.serverMark(m) -- D existe sur le serveur depuis le début (marquée au démarrage), seulement chargée plus tard
 	w.serverStart(m, 0, -24, 2, "QuadIn")
 	w.step(5)
 	w.streamIn(m, "D")
@@ -480,6 +541,57 @@ do
 	local features = flat(FEATURES_SOURCE)
 	check(string.find(features, "NightWallClientSync = false,", 1, true) ~= nil and string.find(features, "NightWallClientSyncDev = true,", 1, true) ~= nil, "7a Config/Features : NightWallClientSync = false (C2), NightWallClientSyncDev = true")
 	check(string.find(TAGS_SOURCE, 'Tag = "NightWall"', 1, true) ~= nil, "7b Contract/Tags : NightWall au contrat (nom lu par le contrôleur)")
+	-- Le serveur marque le mur au démarrage (registerWall), sous la même condition que w.serverMark de ce banc.
+	local ncs = flat(NCS_SOURCE)
+	check(
+		string.find(ncs, 'Enabled(Features :: any, "NightWallClientSync", isDev)', 1, true) ~= nil
+			and string.find(ncs, "WallMotion.MarkOffsets(object)", 1, true) ~= nil,
+		"7c NightCycleService.registerWall : ClientMotion.MarkOffsets si NightWallClientSync est allumé pour ce jeu"
+	)
+end
+
+---------------------------------------------------------------- 8. ordre de réplication et pivot du client (Cantin 16/12)
+-- Symptôme (Cantin, Play DEV 16/12 vers 23 h 55) : « la nuit est apparue. Le mur était relevé, c'est-à-dire qu'il était en
+-- l'air. Et là, c'est le jour, et le mur, il est posé comme si c'était la nuit ». Mesure : chez le client, pivot du mur
+-- à sa place de jour (Y -24) et toutes les pièces 24 studs trop haut. Séquence reproduite (8a) : partie neuve, première
+-- tombée de la nuit : ClientMotion.Start pose le tag ClientMotion (le contrôleur relève alors la place de chaque pièce
+-- sur le pivot du modèle) et le serveur met le mur à l'arrivée ; chez le client, les positions des pièces (levées)
+-- arrivent avant le pivot (encore baissé) : chaque place relevée est fausse de +24, pour toujours (en l'air la nuit,
+-- posé le jour). 8b : l'ordre inverse (pivot avant les pièces) donne -24 (mur resté sous terre la nuit, ouvert).
+-- 8c : pivot du client jamais mis à jour, pièces rechargées la nuit (NightTeleportHome) : +24 à l'aube.
+-- Attendu dans les deux passes (coupé : Model:PivotTo relatif au pivot local, qui suit). 8c : passe allumée seulement
+-- (coupé, le pivot local non répliqué décale aussi : hors de ce correctif).
+local function night(order, label)
+	local w = newWorld(FEATURES, true)
+	local m = w.newWall("NightWall", PARTS)
+	m.ServerY = -24
+	for _, name in { "A", "B", "C" } do
+		w.streamIn(m, name) -- chargées de jour, à leur place livrée
+	end
+	w.serverStartOrdered(m, -24, 0, 3, "QuadOut", order)
+	w.step(31)
+	check(near(y(m, "A"), 1) and near(y(m, "B"), 12) and near(y(m, "C"), 23), `{label} nuit : mur levé à sa place (A 1, B 12, C 23) : {placeOf(m)}`)
+	if order == "nopivot" then
+		-- Joueur renvoyé à sa boutique : le mur se décharge, puis se recharge en pleine nuit (pièces levées, pivot baissé).
+		for _, name in { "A", "B", "C" } do
+			w.streamOut(m, name)
+		end
+		for _, name in { "A", "B", "C" } do
+			w.streamIn(m, name)
+		end
+	end
+	w.serverStartOrdered(m, 0, -24, 2, "QuadIn", order)
+	w.step(21)
+	check(near(y(m, "A"), -23) and near(y(m, "B"), -12) and near(y(m, "C"), -1), `{label} jour : mur baissé, entrée libre (A -23, B -12, C -1) : {placeOf(m)}`)
+	-- Nuit suivante, ordre normal : toujours à sa place.
+	w.serverStart(m, -24, 0, 3, "QuadOut")
+	w.step(31)
+	check(near(y(m, "A"), 1) and near(y(m, "C"), 23), `{label} nuit suivante : à sa place (A 1, C 23) : {placeOf(m)}`)
+end
+night("parts", "8a pièces avant le pivot (première nuit de la partie)")
+night("pivot", "8b pivot avant les pièces")
+if ON then
+	night("nopivot", "8c pivot du client jamais mis à jour, mur rechargé la nuit")
 end
 
 print(`{checks} vérification(s), {fails} échec(s)`)

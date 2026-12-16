@@ -133,6 +133,20 @@ local WallMotion: any = (function(): any
 	return if ok and type(module) == "table" then module else nil
 end)()
 
+-- Cantin 16/12 (Features.NightWallClientSync / …Dev, comme ClientMotionController) : chaque pièce du mur reçoit une fois,
+-- au démarrage, sa place dans le modèle (ClientMotion.MarkOffsets) ; le client la lit au lieu de la déduire du pivot.
+-- Coupé (PROD) : rien.
+local WallSync: boolean = (function(): boolean
+	if WallMotion == nil or type(WallMotion.MarkOffsets) ~= "function" then
+		return false
+	end
+	local isDev = false
+	pcall(function()
+		isDev = (require(Shared.Config.ProductIds) :: any).IsDev == true
+	end)
+	return WallMotion.Enabled(Features :: any, "NightWallClientSync", isDev)
+end)()
+
 local AntiCheatService = require(script.Parent.AntiCheatService)
 local DataService = require(script.Parent.DataService)
 local GuardService = require(script.Parent.GuardService)
@@ -477,6 +491,9 @@ local function registerWall(instance: Instance)
 	local rise = object:GetAttribute(RISE_HEIGHT_ATTRIBUTE)
 	local height = if type(rise) == "number" and rise > 0 and rise < math.huge then rise else size.Y
 	local lowered = object:GetPivot()
+	if WallSync and object:IsA("Model") then
+		WallMotion.MarkOffsets(object) -- à sa place livrée, avant tout mouvement
+	end
 	local wall: Wall = {
 		Instance = object,
 		Lowered = lowered,
