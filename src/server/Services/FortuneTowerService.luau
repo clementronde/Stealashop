@@ -789,6 +789,19 @@ function FortuneTowerService.Force(action: string): (boolean, string)
 	return false, "Unknown Fortune Tower action."
 end
 
+-- Lot D du 16/12 (L-935 point 13, STOP du panneau admin ; AdminService, Features.AdminFixes1612) : retire tout de suite la vitrine
+-- en jeu, fermée ou ouverte, sans rien lâcher ni message (joueurs à l'intérieur posés devant, comme à la fermeture). Renvoie vrai
+-- si une vitrine était en jeu.
+function FortuneTowerService.Stop(): boolean
+	local vault = current
+	if vault == nil then
+		return false
+	end
+	removeVault(vault, nil)
+	log(`vitrine {vault.Number} retirée par un admin`)
+	return true
+end
+
 -- Crochet de test (Studio seulement) ------------------------------------------------------------------
 
 local function onTest()

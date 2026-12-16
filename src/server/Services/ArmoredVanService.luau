@@ -1506,6 +1506,18 @@ function ArmoredVanService.IsActive(): boolean
 	return van ~= nil
 end
 
+-- Lot D du 16/12 (L-935 point 13, STOP du panneau admin ; AdminService, Features.AdminFixes1612) : retire tout de suite le fourgon
+-- en route, sans rien donner ni annonce. Renvoie vrai si un fourgon était en route.
+function ArmoredVanService.Stop(): boolean
+	local current = van
+	if current == nil then
+		return false
+	end
+	removeVan(current, 0)
+	log("fourgon arrêté par un admin : rien n'est donné")
+	return true
+end
+
 function ArmoredVanService.HoldsTruck(): boolean
 	if not ENABLED then
 		return false

@@ -20,8 +20,13 @@
 --     le fourgon partent pendant un événement live ; deux événements live ensemble restent refusés par EventService.
 --   - RESET : DangerSection.ResetList (une ligne par poste de Admin.PanelV5.ResetStats, ResetItemButton) et ResetConfirm
 --     (ConfirmText, ConfirmBox, ConfirmButton, CancelButton) : la commande part seulement si RESET est tapé. Absents : repli gris.
+--   - Lot D du 16/12 (Features.AdminFixes1612 / …Dev ; coupé : comme avant) : les lignes lancées par LAUNCH reviennent vides ;
+--     camion, fourgon et Fortune Vault en jeu ont « RUNNING » et STOP sur leur carte (StartEvent StopTruck, StopVan, StopFortune
+--     de Config/Admin.StopEvents, sur ce serveur).
 --
 -- API (AdminController) :
+--   PanelV5.WorldRunning() -> { [Id]: boolean }             Lot D : Truck, Van, Fortune en jeu (tags et attributs du Workspace)
+--   PanelV5.StopIdFor(id) -> string?                        Lot D : Id d'arrêt de cet événement en jeu (allumé), sinon nil
 --   PanelV5.On() -> boolean
 --   PanelV5.Scope(ctx, section, key) -> () -> boolean      vrai = THIS SERVER
 --   PanelV5.BindAbuse(ctx, section, boosts)                 boosts : List d'AdminController (template, copies)
@@ -264,6 +269,24 @@ function PanelV5.Launch(ctx: any, boosts: any, here: boolean)
 		return
 	end
 	local command = if here then "AdminAbuseHere" else "AdminAbuse"
+	if PanelV5.FlagOn("AdminFixes1612") then
+		-- Lot D (L-929 point 1, Clément) : les lignes lancées reviennent vides (éteintes), sinon le LAUNCH suivant les relance.
+		local launched: { [string]: boolean } = {}
+		for _, order in orders do
+			launched[order.id] = true
+		end
+		for _, copy in boosts.copies do
+			local id = copy:GetAttribute("EntryId")
+			if type(id) == "string" and launched[id] then
+				for _, name in { "RowFactorBox", "RowMinutesBox" } do
+					local box = Find.path(copy, name)
+					if box and box:IsA("TextBox") then
+						box.Text = ""
+					end
+				end
+			end
+		end
+	end
 	task.spawn(function()
 		for index, order in orders do
 			if index > 1 then
@@ -578,8 +601,50 @@ local function runningLive(): (string?, number)
 	return id, if type(endsAt) == "number" then math.max(0, endsAt - Workspace:GetServerTimeNow()) else 0
 end
 
+-- Lot D du 16/12 (L-935 point 13, Features.AdminFixes1612) : événements du monde en jeu sur ce serveur, lus côté client (tags et
+-- attributs posés par leurs services) : camion (tag EventTruck), fourgon en route (attribut ArmoredVanState = « Road »), vitrine de
+-- la Fortune Tower (tag FortuneVault). Clé = Id de l'événement (Config/Admin.Events) ; seuls ceux de Admin.StopEvents.
+local VAN_ROAD = "Road"
+function PanelV5.WorldRunning(): { [string]: boolean }
+	local running: { [string]: boolean } = {}
+	pcall(function()
+		local tags = game:GetService("CollectionService")
+		local function inPlay(tag: string): boolean
+			for _, found in tags:GetTagged(tag) do
+				if found:IsDescendantOf(Workspace) then
+					return true
+				end
+			end
+			return false
+		end
+		local van = optionalConfig("ArmoredVan")
+		local vanAttribute = if van and type(van.StateAttribute) == "string" then van.StateAttribute else "ArmoredVanState"
+		running.Truck = inPlay("EventTruck")
+		running.Van = Workspace:GetAttribute(vanAttribute) == VAN_ROAD
+		running.Fortune = inPlay("FortuneVault")
+	end)
+	return running
+end
+
+-- Lot D : Id de StartEvent qui arrête l'événement du monde `id` s'il est en jeu (allumé seulement), sinon nil.
+function PanelV5.StopIdFor(id: string): string?
+	if not PanelV5.FlagOn("AdminFixes1612") or Admin == nil or type(Admin.StopEvents) ~= "table" then
+		return nil
+	end
+	local stopId = Admin.StopEvents[id]
+	if stopId == nil or PanelV5.WorldRunning()[id] ~= true then
+		return nil
+	end
+	return stopId
+end
+
 -- L-901 point 3 : all = ALL SERVERS (commande StartEventAll, Features.AdminEventsAllServers) ; sinon ce serveur, comme avant.
 function PanelV5.EventClick(ctx: any, id: string, all: boolean?)
+	local stopId = PanelV5.StopIdFor(id)
+	if stopId ~= nil then
+		ctx.send("StartEvent", nil, stopId) -- Lot D : STOP sur ce serveur (V0), même avec ALL SERVERS choisi
+		return
+	end
 	local running = runningLive()
 	if all == true then
 		ctx.send("StartEventAll", nil, if running ~= nil and running == id then Admin.StopLiveEvent else id)
@@ -632,6 +697,9 @@ function PanelV5.BindEvents(ctx: any, events: any, labels: { [string]: string })
 	end
 	local function paint()
 		local running, left = runningLive()
+		-- Lot D (L-935 point 13) : camion, fourgon et Fortune Vault en jeu ont leur STOP sur leur carte.
+		local fixes = Admin ~= nil and type(Admin.StopEvents) == "table" and PanelV5.FlagOn("AdminFixes1612")
+		local world: { [string]: boolean } = if fixes then PanelV5.WorldRunning() else {}
 		for _, copy in events.copies do
 			local id = copy:GetAttribute("EntryId")
 			if type(id) ~= "string" then
@@ -648,6 +716,8 @@ function PanelV5.BindEvents(ctx: any, events: any, labels: { [string]: string })
 				else
 					state, action = "OFF", "ON"
 				end
+			elseif world[id] == true and Admin.StopEvents[id] ~= nil then
+				state, action = "RUNNING", "STOP"
 			else
 				state, action = "ONE SHOT", "GO"
 			end
@@ -660,7 +730,7 @@ function PanelV5.BindEvents(ctx: any, events: any, labels: { [string]: string })
 			elseif name and (name:IsA("TextLabel") or name:IsA("TextButton")) then
 				(name :: any).Text = `{labels[id] or id} · {state} · {action}`
 			end
-			copy:SetAttribute("Running", running == id)
+			copy:SetAttribute("Running", running == id or world[id] == true)
 		end
 	end
 	paint()

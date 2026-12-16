@@ -1792,6 +1792,27 @@ function TruckEventService.Start()
 	end
 end
 
+-- Lot D du 16/12 (L-935 point 13, STOP du panneau admin ; AdminService, Features.AdminFixes1612) : retire tout de suite le camion
+-- en jeu, sans rien lâcher ni message, et efface son chrono (aucune poursuite des conducteurs). Les colis déjà tombés restent.
+-- Renvoie vrai si un camion était en jeu.
+function TruckEventService.Stop(): boolean
+	local truck = current
+	chrono = nil
+	if truck == nil then
+		return false
+	end
+	if truck.State == "Active" then
+		removeTruck(truck, nil)
+	else
+		current = nil -- cassé : sa copie part tout de suite au lieu d'attendre RemoveDelay
+		if truck.Model.Parent ~= nil then
+			truck.Model:Destroy()
+		end
+	end
+	log(`camion n° {truck.Number} arrêté par un admin`)
+	return true
+end
+
 -- a516 (fourgon blindé V2) : le placement des colis du camion, repris par ArmoredVanService (12 colis au sol à la casse)
 -- plutôt que recopié. Point d'arrivée au sol (landingPoint) d'un colis de largeur `width` sorti en `from` d'un véhicule
 -- centré en `center`, loin des colis de `taken` ; largeur au sol d'un colis BOX_<Rareté> (boxWidth).

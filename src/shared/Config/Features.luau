@@ -3893,6 +3893,16 @@ local Features = {
 	TreadmillLevelRobux = false,
 	-- L-467 partie 1 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TreadmillLevelRobuxDev = true,
+	-- Lot D du 16/12 (retours de Clément sur l'admin : L-929 point 1, L-935 points 3, 13 et 19, L-930 point 5 ; AdminService,
+	-- Admin/PanelV5, PanelV6b, AdminController, PollController, EventThemeController, Config/Admin) : GIVE MONEY sans borne de
+	-- faute de frappe hors PROD (« 2Qa » lu), GIVE WEAPON (commande GiveWeapon), icônes des cartes de GIVE, STOP du camion, du
+	-- fourgon et de la Fortune Vault (StartEvent StopTruck, StopVan, StopFortune) et un rang STOP par événement en cours, camion
+	-- et fourgon lancés par l'admin l'un pendant l'autre, champs de boost vidés après LAUNCH, STOP d'un thème qui arrête aussi
+	-- ses boosts (pastille comprise), sondage en cours toujours visible dans POLLS, écran UI_Poll_F2R lu, ciels de plusieurs
+	-- boosts ensemble. Lu à chaque appel (Config/Admin : au chargement). false = exactement comme avant.
+	AdminFixes1612 = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AdminFixes1612Dev = true,
 }
 
 export type Features = typeof(Features)
