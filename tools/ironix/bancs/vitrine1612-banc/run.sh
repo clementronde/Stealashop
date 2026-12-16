@@ -31,7 +31,7 @@ run() { # nom fichier -> imprime la ligne bilan
 	local out; out=$("$LUAU" "$(cygpath -w "$2")" 2>&1)
 	line=$(printf '%s\n' "$out" | grep -E "^[0-9]+ vérification\(s\), [0-9]+ échec\(s\)$" | tail -1)
 	[ -z "$line" ] && { printf '%s\n' "$out" | tail -25; echo "scénario $1 : arrêté avant la fin"; c=0; f=99; return; }
-	[ "${VERBOSE:-}" = "1" ] && printf '%s\n' "$out" || printf '%s\n' "$out" | grep -E "ÉCHEC|ERREUR" || true
+	[ "${QUIET:-}" = "1" ] || { [ "${VERBOSE:-}" = "1" ] && printf '%s\n' "$out" || printf '%s\n' "$out" | grep -E "ÉCHEC|ERREUR" || true; }
 	c=$(printf '%s' "$line" | grep -oE "^[0-9]+"); f=$(printf '%s' "$line" | grep -oE "[0-9]+ échec" | grep -oE "[0-9]+")
 }
 # allume
@@ -42,7 +42,7 @@ grep -q 'WindowRegenHiddenInsideDev = false' "$TMP/Features.off.luau" || { echo 
 run coupe "$(build coupe "" "$TMP/Features.off.luau")"; echo "  coupe : $c contrôles, $f raté(s)"; total_checks=$((total_checks + c)); total_fails=$((total_fails + f))
 # base : contrôleur d'avant, interrupteur allumé : le banc doit être rouge
 git -C "$ROOT" show "$BASE_REV:src/client/Controllers/NpcGlassController.luau" > "$TMP/Base.luau" 2>/dev/null || { echo "base $BASE_REV introuvable"; total_fails=$((total_fails + 1)); }
-run base "$(build allume "$TMP/Base.luau")"
+QUIET=1 run base "$(build allume "$TMP/Base.luau")"
 if [ "$f" -gt 0 ]; then echo "  base : rouge comme attendu ($f raté(s) sur $c)"; total_checks=$((total_checks + 1)); else echo "  base : VERT (le banc ne prouve rien)"; total_fails=$((total_fails + 1)); fi
 echo "banc vitrine1612 (vitrine refaite invisible et traversable dedans) : $total_checks vérification(s), $total_fails échec(s)"
 exit $((total_fails > 0))
