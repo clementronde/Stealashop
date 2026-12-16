@@ -256,13 +256,35 @@ if SELLS then
 	check(gui.Enabled == false, "écran fermé après le versement")
 	advance(5)
 	check(gui.Enabled == false, "pas rouvert (rien en attente)")
+	-- Relecture profonde : reçu AVANT la fin de la fenêtre (ordre inverse) : versé, puis la fin de la fenêtre ne bloque pas
+	-- le Claim suivant.
+	setPending(cy, 250)
+	advance(5)
+	check(gui.Enabled == true, "rouvert avec 250 $ en attente")
+	double.Activated:Fire()
+	flush()
+	check(#productPrompts(cy) == prompts0 + 2, "2e achat : nouvelle fenêtre")
+	local c1 = cash(cy)
+	local dInv = decision(receipt(cy, ID, "OX-C2"))
+	advance(1)
+	check(dInv == "PurchaseGranted" and cash(cy) - c1 == 500 and gui.Enabled == false, `reçu avant la fin de la fenêtre : 2 × 250 = 500 $, écran fermé ({dInv}, {cash(cy) - c1})`)
+	MarketplaceStub.PromptProductPurchaseFinished:Fire(cy.UserId, ID, true)
+	flush()
+	setPending(cy, 120)
+	advance(5)
+	check(gui.Enabled == true, "rouvert avec 120 $ en attente")
+	claimButton.Activated:Fire()
+	flush()
+	check(#serverCalls("ClaimOffline") == claims0 + 1, "fin de fenêtre après le reçu : Claim envoyé tout de suite")
+	claims0 += 1
+	advance(6)
 	-- Fenêtre fermée sans achat : Claim de nouveau possible.
 	setPending(cy, 400)
 	advance(5)
 	check(gui.Enabled == true, "rouvert avec 400 $ en attente")
 	double.Activated:Fire()
 	flush()
-	check(#productPrompts(cy) == prompts0 + 2, "2e achat : nouvelle fenêtre")
+	check(#productPrompts(cy) == prompts0 + 3, "3e achat : nouvelle fenêtre")
 	MarketplaceStub.PromptProductPurchaseFinished:Fire(cy.UserId, ID, false)
 	flush()
 	claimButton.Activated:Fire()
@@ -272,13 +294,35 @@ if SELLS then
 	advance(2)
 	double.Activated:Fire()
 	flush()
-	check(#productPrompts(cy) == prompts0 + 2, "rien en attente : aucune fenêtre")
+	check(#productPrompts(cy) == prompts0 + 3, "rien en attente : aucune fenêtre")
 else
 	check(#productPrompts(cy) == prompts0, "coupé : aucune fenêtre d'achat")
 	check(#CLIENT_NOTIFIES >= 1 and CLIENT_NOTIFIES[#CLIENT_NOTIFIES].message == "Soon", `coupé : « Soon » ({tostring(CLIENT_NOTIFIES[#CLIENT_NOTIFIES] and CLIENT_NOTIFIES[#CLIENT_NOTIFIES].message)})`)
 	claimButton.Activated:Fire()
 	flush()
 	check(#serverCalls("ClaimOffline") == claims0 + 1, "coupé : Claim envoyé comme avant")
+end
+
+---------------------------------------------------------------- 5. reçu pendant le chargement d'un retour
+-- Relecture profonde : reçu en attente chez Roblox, joueur qui revient avec des gains (profil pas encore chargé au reçu) :
+-- jamais versé sans les gains, jamais perdu ; avec le chargement fini, 2 × les gains du profil.
+section("5 reçu au chargement")
+if DELIVERS then
+	local data = profileWithPending(1234)
+	-- Profil noté dans la table de l'économie de ce serveur : pas de conversion des montants (1 234 $ restent 1 234 $).
+	local key = sharedModule("Config/Economy").ProfileKey
+	data.Economy = if key == 1 then nil elseif key == 2 then 2 else 2
+	data.EconomyWeightV2 = if key == 2 then false elseif key == 1 then nil else true
+	check(sharedModule("EconomyProfile").ProfileVersion(data) == key, `profil dans la table {key} du serveur`)
+	LOAD_DELAY = 1
+	local dee = join("Dee", data, 5103)
+	local entry = receipt(dee, ID, "OX-LOAD")
+	local d = decision(entry)
+	LOAD_DELAY = 0
+	advance(1)
+	check(OS.GetPending(dee) == 0 or d ~= "PurchaseGranted", "jamais PurchaseGranted avec l'attente gardée")
+	check(d == "PurchaseGranted" and cash(dee) == 2468, `reçu au chargement : 2 × 1 234 = 2 468 $ ({d}, {cash(dee)})`)
+	check(OS.GetPending(dee) == 0, `attente vidée ({OS.GetPending(dee)})`)
 end
 
 summary(`banc offlinex2 (passe {PASS})`)
