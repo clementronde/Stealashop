@@ -1,0 +1,21 @@
+# Relevé SYNTHÉTIQUE de la place DEV au 16/12 (banc publication-paires), reconstruit d'après l'audit du 16/12 (UIP-11, IV-08,
+# VFX-10) et les marqueurs lus par le code ; pas une lecture de Studio. Avant une vraie publication : releve-place.luau.
+StarterGui/UI_HUD
+StarterGui/UI_RobuxShop_v2
+StarterGui/UI_RobuxShop_v2/Root/List/CashSection/Template_Cash
+StarterGui/UI_RobuxShop_v2/Root/List/GamepassesSection/VipFeatured
+StarterGui/UI_Index
+StarterGui/UI_Index/Root/ItemPanel
+StarterGui/UI_Index/Root/List/ZoneSection
+StarterGui/UI_Index/Root/Cards/Template
+StarterGui/UI_Admin
+StarterGui/UI_Admin/Root@F2R=true
+StarterGui/UI_Rewards
+StarterGui/UI_Rewards/Root/PlaytimePage/Cards/Today_Preview_1
+StarterGui/UI_Rewards/Root/PlaytimePage/Progress/Marker_1/ClaimedBadge
+StarterGui/UI_TheftAlert
+StarterGui/UI_TheftAlert/Root/Banner/ItemChip/ItemRate
+StarterGui/UI_TheftAlert/Root/Banner@PoliceStackY=0.3
+ReplicatedStorage/Assets/UI/BB_Carry
+Workspace/Map/Corridor/STORE_Z1_Toys/Window/FX_WindowGlints
+FAIT/CouloirCourt

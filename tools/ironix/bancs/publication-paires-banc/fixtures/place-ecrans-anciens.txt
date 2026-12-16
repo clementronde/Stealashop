@@ -1,0 +1,13 @@
+# Relevé SYNTHÉTIQUE d'une place aux écrans d'avant (banc publication-paires) : boutique v7 (Grid/Template, sans
+# Template_Cash ni VipFeatured), UI_Index_v3, ancien UI_Admin (Root sans F2R), récompenses et alerte de vol d'avant,
+# couloir long, vitres sans reflets. Pas une lecture de la PROD.
+StarterGui/UI_HUD
+StarterGui/UI_RobuxShop_v2
+StarterGui/UI_RobuxShop_v2/Root/List/Grid/Template
+StarterGui/UI_Index_v3
+StarterGui/UI_Index_v3/Root/List/Template
+StarterGui/UI_Admin
+StarterGui/UI_Rewards
+StarterGui/UI_TheftAlert
+ReplicatedStorage/Assets/UI/BB_Carry
+FAIT/CouloirLong
