@@ -14,7 +14,8 @@
 -- carte fermée jusqu'à la prochaine montée sur le tapis. Hors tactile (UserInputService.PreferredInput), AdCard passe dans
 -- F2R_RailPC avec ses attributs PcPosition et PcSize (demande de Clément) ; sinon il reste dans F2R_RailAnchor, tel quel.
 -- Sans l'écran, ou coupé : rien (aucun repli, l'écran est à Clément).
--- Touché dans l'écran : Enabled, Visible de AdButton et Timer, Text de Timer ; hors tactile : Parent, Position et Size de AdCard.
+-- Touché dans l'écran : Enabled (par HudMask.SetShown, 17/12), Visible de AdButton et Timer, Text de Timer ; hors tactile :
+-- Parent, Position et Size de AdCard.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -78,10 +79,10 @@ local function isTouch(): boolean
 	return ok and touch == true
 end
 
--- Controllers/UI/Motion, nil sans lui (faux arbres des bancs).
-local function motion(): any
+-- Controllers/UI/<name> (Motion, HudMask), nil sans lui (faux arbres des bancs).
+local function uiModule(name: string): any
 	local ui = script.Parent:FindFirstChild("UI")
-	local module = if ui then ui:FindFirstChild("Motion") else nil
+	local module = if ui then ui:FindFirstChild(name) else nil
 	if module and module:IsA("ModuleScript") then
 		local ok, result = pcall(require, module)
 		if ok and type(result) == "table" then
@@ -89,6 +90,31 @@ local function motion(): any
 		end
 	end
 	return nil
+end
+
+local function motion(): any
+	return uiModule("Motion")
+end
+
+-- Cantin (17/12, carte vue hors du tapis juste après le tuto) : l'écran est caché par le masque du HUD (tuto, fenêtre,
+-- poursuite), qui garde son Enabled d'avant et le remet au retrait. Éteindre un écran déjà éteint par le masque ne se voit
+-- pas : il rendait « allumé » hors du tapis. L'écran s'écrit donc par HudMask.SetShown (masqué : seule l'intention est
+-- gardée, rendue à la fin) et se lit par HudMask.IsShown ; sans HudMask, Enabled directement, comme avant.
+local function setShown(gui: ScreenGui, on: boolean)
+	local mask = uiModule("HudMask")
+	if mask and type(mask.SetShown) == "function" then
+		(mask.SetShown :: any)(gui, on)
+	elseif gui.Enabled ~= on then
+		gui.Enabled = on
+	end
+end
+
+local function isShown(gui: ScreenGui): boolean
+	local mask = uiModule("HudMask")
+	if mask and type(mask.IsShown) == "function" then
+		return (mask.IsShown :: any)(gui) == true
+	end
+	return gui.Enabled
 end
 
 -- a290 (L-270) : signal de clic de Controllers/UI/Motion.Activated, comme les autres écrans ; sans Motion, l'Activated de Roblox.
@@ -176,8 +202,8 @@ refresh = function()
 	local boosting = left > 0
 	local show = live() and onTreadmill() and not closed and (boosting or (available and not waiting))
 	local card = Find.path(gui, "AdCard")
-	local m = if show and not gui.Enabled then motion() else nil
-	gui.Enabled = show
+	local m = if show and not isShown(gui) then motion() else nil
+	setShown(gui, show)
 	if m and type(m.Pop) == "function" and card and card:IsA("GuiObject") then
 		-- Cantin (16/12) : petit « pop » quand la carte apparaît (le saut d'icône du bandeau Unlock, depuis plus petit).
 		(m.Pop :: any)(card, 0.6, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out))
@@ -198,7 +224,7 @@ refresh = function()
 		-- Minuteur : une fois par seconde, seulement pendant un boost montré.
 		ticking = true
 		task.spawn(function()
-			while boostLeft() > 0 and gui.Enabled do
+			while boostLeft() > 0 and isShown(gui) do -- masqué : Timer tenu à jour pour le retrait du masque
 				task.wait(1)
 				refresh()
 			end
