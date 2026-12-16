@@ -1,0 +1,31 @@
+# Chantier prioritaire : stock de tests et de tâches (Cantin, 16/12/2026)
+
+**À lire en premier par tout chef code qui reprend.** Ce chantier continue jusqu'à son terme : aucune fiche oubliée.
+Demande de Cantin : `agents/tests-1612/mission.md` (copie de « RoundStone-Mission-Claude.md », préparé par l'autre IA) et son message du 16/12 (ci-dessous).
+
+## Règles du chantier
+- Lecture seule sur le jeu : aucune suppression de fiche, aucune validation fictive, aucune modification de PROD, aucune publication sans l'accord de Cantin. Une vérification automatique ne remplace jamais une validation humaine nécessaire. Ne jamais transformer « partiel » en « validé ».
+- Lots de 10 fiches au plus ; un point de reprise écrit après chaque lot (fichier `agents/tests-1612/lots/<lot>.md` + ce tableau).
+- Un lot bloqué n'arrête pas les autres. Avancement chiffré régulier à Cantin (fiches traitées, ID restants, blocages).
+- Fin : un relecteur indépendant vérifie que l'union des lots = l'inventaire initial, sans oubli ni doublon.
+- Règles durables liées : tests par paquets de 10 (CLAUDE.md, 16/12) ; chaque nouvelle fonctionnalité rejoint un parcours de test existant quand c'est possible (16/12).
+
+## Inventaire figé (16/12, ~18 h)
+- Tests de Cantin : **290** = 102 à jouer (16 groupes de la mission) + 188 en attente (23 bloqués, 133 sortie automatique, 10 contrôle Claude, 4 arbitrages, 18 retraits proposés). Liste : `agents/tests-1612/inventaire-initial.json`.
+- Le site (collecteur `tools/clement/roundstone/collect.py full`) n'en montre plus que 258 au nom de Cantin à 18 h : 32 ID de l'inventaire ne sont plus « Cantin » (passés à Clément ou retirés le 16/12) ; ils restent dans l'inventaire et seront tracés.
+- Tâches : 330 à faire + 329 en attente (+ 16 en cours), `agents/tests-1612/taches-initial.json`.
+- Interrupteurs : 146 DEV seulement, 327 PROD, 52 sans test : `agents/tests-1612/interrupteurs-16h.json`.
+
+## Avancement
+| Partie | Lots | Fiches | Traitées | Restantes | Blocages |
+| --- | --- | --- | --- | --- | --- |
+| Tri des 290 tests | 39 | 290 | 0 | 290 | — |
+| Audit des 659 tâches | 22 | 659 | 0 | 659 | — |
+| Séance 1 (fourgon) | 1 | — | en préparation | — | — |
+| Mode de préparation des tests en DEV | 1 | — | étude | — | — |
+| Vue DEV seulement (146 / 96) | 1 | — | étude | — | — |
+| Contrôle final indépendant | 1 | — | après les lots | — | — |
+
+## Point de reprise
+- 16/12 ~18 h : inventaire figé ; workflow de tri lancé (lots dans `agents/tests-1612/lots/`). Si la conversation change : relire ce fichier, compter les fichiers de lots présents, relancer seulement les lots manquants (le workflow se reprend par son runId : voir la ligne suivante).
+- Workflow du tri : run `wf_dc5da60b-246` (script `chantier-tests-1612`, arguments dans `agents/tests-1612/args-workflow.json`). Reprise : Workflow({scriptPath: le script, resumeFromRunId: "wf_dc5da60b-246"}) avec les mêmes arguments ; les lots finis sont gardés.
