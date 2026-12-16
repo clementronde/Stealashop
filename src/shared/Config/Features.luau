@@ -4234,6 +4234,16 @@ local Features = {
 	RewardsReadyLabel = false,
 	-- Cantin 16/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	RewardsReadyLabelDev = true,
+	-- Cantin et Clément 16/12 (« le shop n'est pas pareil que ce que Clément a sorti ») : boutique Robux v26 (RobuxShopController,
+	-- lu à chaque rafraîchissement). (1) Un texte que le code cache (GainFrom, Gain, TitleMult de Lock 10 min et Sleeping Guards…)
+	-- cache aussi son ombre F2R_Shadow_<Nom> de l'outil de Clément : avant, l'ombre noire « 1x » / « 2x » / « DOUBLE » restait
+	-- seule. (2) Dernier palier possédé d'une échelle (×16 Cash, ×64 Speed) sur une carte sans TitleMult (Template des
+	-- gamepasses de la v26, sans Owned) : la règle MAX de Clément (L-890 : Price « MAX », RobuxIcon caché, BuyButton montré et
+	-- sans achat) ; avant, le bouton disparaissait. Client seulement, le serveur décide toujours. Éteint en PROD (C2) ;
+	-- false = exactement comme avant.
+	RobuxShopV26Fixes1612 = false,
+	-- Cantin 16/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	RobuxShopV26Fixes1612Dev = true,
 }
 
 export type Features = typeof(Features)
