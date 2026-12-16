@@ -4004,6 +4004,30 @@ local Features = {
 	BannerRemoteBuy = false,
 	-- Lot H : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	BannerRemoteBuyDev = true,
+	-- Chantier de fidélité, lot B1 (16/12, F-026) : un seul calque de secousse de caméra (Controllers/UI/CameraShake) pour la
+	-- casse, le verre lancé, la construction et le crochetage : ajouté à Last, retiré avant la caméra de Roblox (plus de
+	-- dérive), muet quand une cinématique a la caméra (sauf le crochetage), réglage CAMERA SHAKE lu par le module (portée
+	-- d'aujourd'hui : casse et crochetage) ; CameraWall à Camera + 2, après le retour de l'ouverture. Lu à chaque secousse
+	-- (CameraWall : au démarrage). Éteint en PROD (C2) ; false = les quatre copies d'avant, exactement comme avant.
+	CameraShakeOwner = false,
+	-- Lot B1 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	CameraShakeOwnerDev = true,
+	-- Lot B1 (F-027) : l'arrêt sur image de la casse passe par AnimationController.FreezePlayer (arrêt partagé StrikeFeel) ;
+	-- une vitesse décidée pendant l'arrêt (rythme du tapis, course portée) est celle rendue à la fin. Lu à chaque arrêt.
+	-- Éteint en PROD (C2) ; false = vitesse notée au départ rendue, exactement comme avant.
+	AnimFreezeFactor = false,
+	-- Lot B1 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AnimFreezeFactorDev = true,
+	-- Lot B1 (F-028) : éclats et petits cubes de la casse en sous-pas de 1/30 s au plus (4 au plus) sous 30 images/s, au lieu
+	-- d'un pas tronqué (ralenti). Lu à chaque image. Éteint en PROD (C2) ; false = exactement comme avant.
+	ShatterSubstep = false,
+	-- Lot B1 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ShatterSubstepDev = true,
+	-- Lot B1 (F-087, L-384) : clic Shop_BuildClick de Clément à chaque pièce de la construction « Lego » (ShopBuild.BuildClickSound ;
+	-- absent : UI_Click). Lu à chaque pièce. Éteint en PROD (C2) ; false = UI_Click, exactement comme avant.
+	ShopBuildClickSound = false,
+	-- Lot B1 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ShopBuildClickSoundDev = true,
 }
 
 export type Features = typeof(Features)

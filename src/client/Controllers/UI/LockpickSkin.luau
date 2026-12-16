@@ -39,6 +39,9 @@ local LockpickConfig: any = optional(Config, "Lockpick")
 local Rule: any = optional(Shared, "Lockpick")
 local LiveFeatures: any = optional(Shared, "LiveFeatures")
 local Settings: any = optional(Config, "Settings")
+-- Chantier de fidélité (16/12, F-026 ; Features.CameraShakeOwner / …Dev) : un seul calque de secousse (UI/CameraShake).
+-- Absent, en erreur ou coupé : la secousse d'avant, telle quelle.
+local CameraShake: any = optional(script.Parent, "CameraShake")
 local contract = Shared:FindFirstChild("Contract")
 local Find: any = optional(contract, "Find")
 local UI: any = optional(contract, "UI")
@@ -505,6 +508,21 @@ end
 function LockpickSkin.Shake()
 	if SKIN == nil or not shakeAllowed() then
 		return
+	end
+	local spec = SKIN.Shake
+	if
+		CameraShake
+		and CameraShake.Add("Lockpick", {
+			Duration = spec.Duration,
+			Amplitude = spec.Amplitude,
+			Angle = math.rad(spec.Angle),
+			Frequency = spec.Frequency,
+			Roll = false,
+			Depth = false,
+			Cinematic = true, -- voulue par l'ouverture : joue aussi quand la cinématique a la caméra, comme avant
+		})
+	then
+		return -- F-026 : calque unique
 	end
 	table.insert(shakes, { start = os.clock(), seed = math.random() * 1000 })
 	if not shakeBound then

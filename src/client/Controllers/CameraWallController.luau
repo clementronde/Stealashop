@@ -33,6 +33,14 @@ local function featureOn(): boolean
 	return ok and on == true
 end
 
+local function shakeOwnerOn(): boolean
+	local ok, on = pcall(function(): boolean
+		local module = Shared:FindFirstChild("LiveFeatures")
+		return module ~= nil and module:IsA("ModuleScript") and (require(module :: any) :: any).On("CameraShakeOwner") == true
+	end)
+	return ok and on == true
+end
+
 function CameraWallController.Start()
 	if not featureOn() then
 		return
@@ -98,8 +106,11 @@ function CameraWallController.Start()
 		end
 	end
 
-	-- Juste après la caméra de Roblox (RenderPriority.Camera), avant le rendu.
-	RunService:BindToRenderStep(BIND_NAME, Enum.RenderPriority.Camera.Value + 1, function()
+	-- Juste après la caméra de Roblox (RenderPriority.Camera), avant le rendu. Chantier de fidélité (16/12, F-026 / CAM-08 ;
+	-- Features.CameraShakeOwner / …Dev, lu au démarrage) : priorité à part, Camera + 2, après le retour de l'ouverture
+	-- (RevealController, Camera + 1) ; la secousse (UI/CameraShake) passe après, à Last. Coupé : Camera + 1, comme avant.
+	local priority = if shakeOwnerOn() then Enum.RenderPriority.Camera.Value + 2 else Enum.RenderPriority.Camera.Value + 1
+	RunService:BindToRenderStep(BIND_NAME, priority, function()
 		local ok, err = pcall(step :: any)
 		if not ok then
 			RunService:UnbindFromRenderStep(BIND_NAME) -- une erreur : la caméra de Roblox reprend seule

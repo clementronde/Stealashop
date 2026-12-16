@@ -65,6 +65,29 @@ local SkillTree = require(Config:WaitForChild("SkillTree"))
 local ShopBuildPlan = require(Shared:WaitForChild("ShopBuildPlan"))
 local ShopFloor = require(Shared:WaitForChild("ShopFloor")) -- a427 (L-321) : présentoirs de l'étage
 local MarkerSounds = require(Shared:WaitForChild("Anim"):WaitForChild("MarkerSounds"))
+-- Chantier de fidélité (16/12, lot B1). F-026 (Features.CameraShakeOwner / …Dev) : un seul calque de secousse
+-- (UI/CameraShake). F-087 (Features.ShopBuildClickSound / …Dev, lu à chaque pièce) : clic Shop_BuildClick de Clément (L-384,
+-- ShopBuild.BuildClickSound), repli sur ShopBuild.PopSound s'il manque. Absents, en erreur ou coupés : comme avant.
+local function optionalModule(module: Instance?): any
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end
+local uiFolder = script.Parent:FindFirstChild("UI")
+local cameraShake: any = optionalModule(if uiFolder then uiFolder:FindFirstChild("CameraShake") else nil)
+local liveFeatures: any = optionalModule(Shared:FindFirstChild("LiveFeatures"))
+local function buildClickOn(): boolean
+	local live = liveFeatures
+	if live == nil then
+		return false
+	end
+	local ok, on = pcall(function(): any
+		return live.On("ShopBuildClickSound")
+	end)
+	return ok and on == true
+end
 
 type Kind = "Stand" | "Look" | "Floor"
 
@@ -332,7 +355,8 @@ local function playPop(build: Build, part: BasePart)
 	if now - build.lastPop < 1 / ShopBuild.MaxPopsPerSecond then
 		return
 	end
-	local template = MarkerSounds.find(ShopBuild.PopSound)
+	local template = if buildClickOn() then MarkerSounds.find(ShopBuild.BuildClickSound) else nil
+	template = template or MarkerSounds.find(ShopBuild.PopSound)
 	if template == nil then
 		return
 	end
@@ -379,6 +403,21 @@ local function shakeNear(at: Vector3)
 	local shake = ShopBuild.Shake
 	if camera == nil or shake.Duration <= 0 or (camera.CFrame.Position - at).Magnitude > shake.Range then
 		return
+	end
+	local owner = cameraShake
+	if
+		owner
+		and owner.Add("ShopBuild", {
+			Duration = shake.Duration,
+			Amplitude = shake.Amplitude,
+			Angle = shake.Angle, -- déjà en radians
+			Frequency = shake.Frequency,
+			Roll = false,
+			Depth = true,
+			Replace = true, -- un seul tremblement à la fois, comme ci-dessous
+		})
+	then
+		return -- F-026 : calque unique
 	end
 	shakeStart = os.clock()
 	shakeUntil = shakeStart + shake.Duration
