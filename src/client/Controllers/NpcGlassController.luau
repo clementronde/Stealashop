@@ -15,6 +15,10 @@
 --     n'entre sans la casser. Tant que j'ai le droit près de la vitrine, le magasin est revu à chaque image. Vitrine cassée :
 --     rien n'est touché (WindowService l'a déjà rendue traversable). Rien n'est envoyé au serveur ; chez les autres, la
 --     vitrine reste solide. Les vigiles la traversent côté serveur (Guard/ShutterPass).
+--   - Vitrine refaite invisible dedans (Cantin, 16/12 ; Features.WindowRegenHiddenInside / …Dev) : tant que j'ai le droit de
+--     la traverser (donc dans le magasin, ou en train d'en sortir), ses pièces (parts, decals, textures) sont rendues
+--     transparentes sur mon seul client, pour que je ne croie pas être enfermé ; dès que le droit tombe (je suis sorti),
+--     leur transparence d'origine revient. Coupé : rien n'est touché.
 -- Interrupteur relu à chaque tour : coupé, tout ce qui a été posé ici est retiré ou rendu solide, exactement comme avant.
 
 local CollectionService = game:GetService("CollectionService")
@@ -27,7 +31,9 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Contract = Shared:WaitForChild("Contract")
 local Find = require(Contract:WaitForChild("Find"))
 local UI = require(Contract:WaitForChild("UI"))
-local Shatter = require(Shared:WaitForChild("Config"):WaitForChild("Shatter"))
+local ConfigFolder = Shared:WaitForChild("Config")
+local Shatter = require(ConfigFolder:WaitForChild("Shatter"))
+local Features = require(ConfigFolder:WaitForChild("Features")) :: any
 local NpcWindowRegen = require(Shared:WaitForChild("NpcWindowRegen"))
 
 local STORE_TAG = "NPCStore" -- contrat 2.1
@@ -40,10 +46,24 @@ local BILLBOARD_NAME = "BB_WindowHP" -- contrat 2.2
 local REFRESH = 0.1 -- V0 : 10 fois par seconde, comme ShopGlassExitController
 
 local Settings = Shatter.NpcRegen
+
+-- Config/ProductIds chargé s'il est là (comme Shared/NpcWindowRegen) ; sans lui : PROD.
+local isDev = (function(): boolean
+	local module = ConfigFolder:FindFirstChild("ProductIds")
+	if module == nil then
+		return false
+	end
+	local ok, result = pcall(require, module :: any)
+	return ok and type(result) == "table" and (result :: any).IsDev == true
+end)()
+
+local function hiddenInsideOn(): boolean
+	return Features.WindowRegenHiddenInside == true or (Features.WindowRegenHiddenInsideDev == true and isDev)
+end
 local player = Players.LocalPlayer
 
 type Countdown = { Gui: BillboardGui, Label: TextLabel?, Fill: GuiObject?, FillSize: UDim2? }
-type State = { latched: boolean, peak: number, close: boolean, cut: { [BasePart]: boolean } }
+type State = { latched: boolean, peak: number, close: boolean, cut: { [BasePart]: boolean }, hidden: { [Instance]: number } }
 -- Pièces du contrat d'un magasin, cherchées une fois (et de nouveau si l'une quitte le magasin : streaming).
 type Refs = { Window: Instance?, Bounds: BasePart?, Point: Instance? }
 
@@ -189,7 +209,36 @@ end
 
 -- Sortie à travers la vitrine ------------------------------------------------------------------------
 
+local function unhide(state: State, window: Instance?)
+	local broken = window ~= nil and window:GetAttribute(BROKEN_ATTRIBUTE) == true
+	for item, original in state.hidden do
+		if item.Parent ~= nil and not broken then
+			local target = item :: any
+			target.Transparency = original
+		end
+	end
+	table.clear(state.hidden)
+end
+
+local function hide(state: State, window: Instance)
+	local function take(item: Instance)
+		if (item:IsA("BasePart") or item:IsA("Decal") or item:IsA("Texture")) and state.hidden[item] == nil then
+			local target = item :: any
+			local original = target.Transparency :: number
+			if original < 1 then
+				state.hidden[item] = original
+				target.Transparency = 1
+			end
+		end
+	end
+	take(window)
+	for _, descendant in window:GetDescendants() do
+		take(descendant)
+	end
+end
+
 local function restore(state: State, window: Instance?)
+	unhide(state, window)
 	local broken = window ~= nil and window:GetAttribute(BROKEN_ATTRIBUTE) == true
 	for part in state.cut do
 		if part.Parent ~= nil and not broken then
@@ -215,7 +264,7 @@ end
 local function stepExit(store: Instance, window: Instance?, root: BasePart?, enabled: boolean)
 	local state = states[store]
 	if state == nil then
-		state = { latched = false, peak = 0, close = false, cut = {} }
+		state = { latched = false, peak = 0, close = false, cut = {}, hidden = {} }
 		states[store] = state
 	end
 	state.close = false
@@ -242,7 +291,12 @@ local function stepExit(store: Instance, window: Instance?, root: BasePart?, ena
 	end
 	if passable and window ~= nil then
 		cut(state, window)
-	elseif next(state.cut) ~= nil then
+		if hiddenInsideOn() then
+			hide(state, window)
+		elseif next(state.hidden) ~= nil then
+			unhide(state, window)
+		end
+	elseif next(state.cut) ~= nil or next(state.hidden) ~= nil then
 		restore(state, window)
 	end
 end

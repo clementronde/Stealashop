@@ -3935,6 +3935,14 @@ local Features = {
 	RobuxShopFixes1612 = false,
 	-- L-929 / L-935 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	RobuxShopFixes1612Dev = true,
+	-- Lot K du 16/12 (Cantin) : avec NpcWindowRegen, un joueur resté DANS le magasin voit la vitrine se refaire et croit ne
+	-- plus pouvoir sortir. Pour lui seul (sur son client, NpcGlassController), la vitrine refaite est invisible tant qu'il a
+	-- le droit de la traverser (dans le magasin ou en train d'en sortir) ; sorti, elle redevient normale. Les autres joueurs
+	-- la voient comme avant. Sans effet si NpcWindowRegen est coupé. Lu à chaque tour. Éteint en PROD (C2 : visuel et confort,
+	-- banc vert puis accord de Cantin) ; false = exactement comme avant.
+	WindowRegenHiddenInside = false,
+	-- Lot K : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	WindowRegenHiddenInsideDev = true,
 }
 
 export type Features = typeof(Features)
