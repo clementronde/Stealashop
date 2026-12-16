@@ -4,8 +4,9 @@
 #   regle-on, regle-prod, regle-off  (tests.regle.luau, faux arbre du banc crochetage + SkillTree, OpenLuck,
 #        SkillTreeReadable, vrai Reveal/OpenPick) : tuile (nom, prix, icône, textes), SkillFactor sans effet, largeurs par
 #        niveau, demi-zones envoyées, niveau lu côté serveur, rien d'écrit ; on = jeu DEV (allumé), prod = jeu hors DEV
-#        (éteint), off = copie de src où LockpickSkillDev = false (éteint : Box Luck et crochetage comme avant).
-#   rayon : niveau0, niveau1, niveau5, tuto, coupe (tests.rayon.luau, vrais StoreHeistService et Reveal/OpenPick sur le
+#        (éteint), off = copie de src où LockpickSkillDev = false (éteint : Box Luck et crochetage comme avant), sanspick =
+#        copie où LockpickOnOpenDev = false (tuile Lock Pick, crochetage coupé : Box Luck ×1,1 à ×1,5 comme avant).
+#   rayon : niveau0, niveau1, niveau5, tuto, coupe, sanspick (tests.rayon.luau, vrais StoreHeistService et Reveal/OpenPick sur le
 #        harnais gelé du banc a453, comme crochetage-banc) : niveau 0 sans roue, niveaux 1 et 5 avec leurs zones, tuto sans
 #        série, coupé (copie) = série pour tous aux zones d'avant ; profil et attribut Skill_BoxLuck jamais écrits.
 # Rouge sur la base f40d9b7e (ni LockpickSkill, ni SkillWindows, ni OpenPick.Allowed).
@@ -14,7 +15,7 @@ set -u
 H="$(cd "$(dirname "$0")" && pwd)"
 ROOT="${1:-/c/StealAShop}"; ROOT="${ROOT%/src}"
 shift || true
-PASSES="${*:-regle-on regle-prod regle-off niveau0 niveau1 niveau5 tuto coupe}"
+PASSES="${*:-regle-on regle-prod regle-off regle-sanspick niveau0 niveau1 niveau5 tuto coupe sanspick}"
 LUAU="${LUAU:-$HOME/.rokit/bin/luau.exe}"
 if [ -z "${NOTES:-}" ]; then
 	BASE="${LOCALAPPDATA:-$HOME/AppData/Local}"
@@ -41,6 +42,12 @@ COUPE="$TMP/src-off"
 cp -r "$ROOT/src" "$COUPE"
 perl -pi -e 's/^(\t)LockpickSkillDev = true,/${1}LockpickSkillDev = false,/' "$COUPE/shared/Config/Features.luau"
 grep -qE "^	LockpickSkillDev = false," "$COUPE/shared/Config/Features.luau" || { echo "ÉCHEC : copie coupée, LockpickSkillDev introuvable"; failed=$((failed + 1)); }
+# Relecture du chef : copie de src où LockpickOnOpenDev = false (passes regle-sanspick et sanspick) : LockpickSkill allumé,
+# crochetage de l'ouverture coupé : Box Luck doit s'appliquer comme avant, aucune série.
+SANSPICK="$TMP/src-sanspick"
+cp -r "$ROOT/src" "$SANSPICK"
+perl -pi -e 's/^(\t)LockpickOnOpenDev = true,/${1}LockpickOnOpenDev = false,/' "$SANSPICK/shared/Config/Features.luau"
+grep -qE "^	LockpickOnOpenDev = false," "$SANSPICK/shared/Config/Features.luau" || { echo "ÉCHEC : copie sanspick, LockpickOnOpenDev introuvable"; failed=$((failed + 1)); }
 
 wrap() { # $1 clé du module, $2 fichier
 	echo "MODULES[\"$1\"] = function(script: any, require: any): any"
@@ -77,6 +84,7 @@ for pass in $PASSES; do
 		mode="${pass#regle-}"
 		SRC="$ROOT/src"
 		[ "$mode" = off ] && SRC="$COUPE"
+		[ "$mode" = sanspick ] && SRC="$SANSPICK"
 		{
 			if [ "${VERBOSE:-}" = "1" ]; then echo "local VERBOSE = true"; else echo "local VERBOSE = false"; fi
 			cat "$CROCHET/prelude.luau"
@@ -101,6 +109,7 @@ for pass in $PASSES; do
 	*)
 		SRC="$ROOT/src"
 		[ "$pass" = coupe ] && SRC="$COUPE"
+		[ "$pass" = sanspick ] && SRC="$SANSPICK"
 		{
 			if [ "${VERBOSE:-}" = "1" ]; then echo "VERBOSE = true"; fi
 			cat "$A453/harnais/avant.luau"

@@ -3,7 +3,9 @@
 -- crochetage (prelude.luau) + Config/SkillTree, PvP, Balance, Offline, Shared/OpenLuck, SkillTreeReadable ; vrai
 -- server/Services/Reveal/OpenPick avec un faux Net, une horloge du banc et de faux joueurs (attribut Skill_BoxLuck).
 -- ARBRE_MODE (posé par run.sh) : « on » (jeu DEV, fichier tel quel : allumé), « prod » (jeu hors DEV : éteint), « off »
--- (copie de src où LockpickSkillDev = false, jeu DEV : éteint). Éteint = Box Luck et crochetage exactement comme avant.
+-- (copie de src où LockpickSkillDev = false, jeu DEV : éteint), « sanspick » (relecture du chef : copie où
+-- LockpickOnOpenDev = false, jeu DEV : tuile « Lock Pick » mais crochetage de l'ouverture coupé, donc Box Luck s'applique
+-- comme avant, ×1,1 à ×1,5, et aucune série). Éteint = Box Luck et crochetage exactement comme avant.
 -- Attentes en littéraux (zones de Cantin du 16/12 ; prix de la table 1 avec l'adoucissement de L-801, calculés à la main :
 -- 50 000 / 4 = 12 500 → 13 000 ; 450 000 / 2 = 225 000 → 230 000 ; facteurs de Box Luck ×1,1 à ×1,5).
 --   F interrupteurs ; T tuile (nom, description, prix, icône, textes) ; R textes lisibles ; L bonus de chance (SkillFactor) ;
@@ -11,7 +13,8 @@
 --   demi-zones envoyées, profil jamais écrit).
 
 local MODE = ARBRE_MODE
-local ON = MODE == "on"
+local ON = MODE == "on" or MODE == "sanspick" -- tuile Lock Pick (LockpickSkill en vigueur)
+local PICK = MODE ~= "sanspick" -- crochetage de l'ouverture en vigueur (LockpickOnOpen / …Dev)
 LOADED["Config/ProductIds"].IsDev = MODE ~= "prod"
 for _, name in { "SkillTree", "PvP", "Balance", "Offline" } do
 	node(name, ConfigFolder, "Config/" .. name)
@@ -46,8 +49,8 @@ if MODE == "off" then
 else
 	check(Features.LockpickSkillDev == true, "F2 LockpickSkillDev : allumé dans le jeu DEV")
 end
-check(Features.LockpickOnOpen == false and Features.LockpickOnOpenDev == true and Features.SkillBoxLuck == true and Features.SkillBoxLuckDev == true,
-	"F3 LockpickOnOpen (false / Dev true) et SkillBoxLuck (true / Dev true) inchangés")
+check(Features.LockpickOnOpen == false and Features.LockpickOnOpenDev == PICK and Features.SkillBoxLuck == true and Features.SkillBoxLuckDev == true,
+	`F3 LockpickOnOpen (false / Dev {PICK}) et SkillBoxLuck (true / Dev true)`)
 check((SkillTree.LockpickSkill == true) == ON, `F4 SkillTree.LockpickSkill = {tostring(SkillTree.LockpickSkill)} ({MODE})`)
 if not ON then
 	check(SkillTree.LockpickSkill == nil, "F5 coupé : SkillTree.LockpickSkill absent (module d'avant)")
@@ -64,7 +67,7 @@ if ON then
 	check(tile.DisplayName == "Lock Pick" and tile.Stat == "Lock pick", `T5 nom « Lock Pick » (lu « {tile.DisplayName} »)`)
 	check(tile.Description == "Unlocks lock picking when you open a box: hit the green zones for more luck. Wider zones each level.",
 		`T6 description (lu « {tile.Description} »)`)
-	check(list(tile.Effects) == "1,1,1,1,1", `T7 Effects à ×1 (aucun bonus de chance ; lu {list(tile.Effects)})`)
+	check(list(tile.Effects) == "1.1,1.2,1.3,1.4,1.5", `T7 Effects de Box Luck gardés (×1,1 à ×1,5, pour LockpickOnOpen coupé ; lu {list(tile.Effects)})`)
 	check(tile.Labels[0] == "off" and tile.Labels[1] == "zone 25°" and tile.Labels[2] == "zone 30°" and tile.Labels[3] == "zone 35°"
 		and tile.Labels[4] == "zone 40°" and tile.Labels[5] == "zone 46°", `T8 textes : off, zone 25°, 30°, 35°, 40°, 46° (lu {tile.Labels[1]} … {tile.Labels[5]})`)
 	check(tile.BonusKind == "Label" and tile.Bonus ~= nil and tile.Bonus[0] == "off" and tile.Bonus[1] == "zone 25°" and tile.Bonus[5] == "zone 46°",
@@ -105,7 +108,7 @@ local function fakePlayer(level: any): any
 		end,
 	}
 end
-if ON then
+if ON and PICK then
 	check(OpenLuck.SkillFactor(0) == 1 and OpenLuck.SkillFactor(1) == 1 and OpenLuck.SkillFactor(3) == 1 and OpenLuck.SkillFactor(5) == 1,
 		"L1 SkillFactor vaut ×1 à tous les niveaux (plus de bonus de chance)")
 	check(OpenLuck.SkillFactorOf(fakePlayer(5)) == 1, "L2 joueur niveau 5 : ×1")
@@ -113,8 +116,8 @@ if ON then
 		"L3 Combine (×4 tiré, ×2 serveur, niveau 5) = ×8 : serveur inchangé, aucun bonus de l'arbre")
 else
 	check(OpenLuck.SkillFactor(0) == 1 and OpenLuck.SkillFactor(1) == 1.1 and OpenLuck.SkillFactor(3) == 1.3 and OpenLuck.SkillFactor(5) == 1.5,
-		"L1 coupé : ×1, ×1,1, ×1,3, ×1,5 comme avant")
-	check(OpenLuck.SkillFactorOf(fakePlayer(5)) == 1.5, "L2 coupé : joueur niveau 5 : ×1,5")
+		`L1 {MODE} : ×1, ×1,1, ×1,3, ×1,5 comme avant (Box Luck s'applique)`)
+	check(OpenLuck.SkillFactorOf(fakePlayer(5)) == 1.5, `L2 {MODE} : joueur niveau 5 : ×1,5`)
 end
 
 -- W. Largeurs par niveau (Config/Lockpick.OnOpen.SkillWindows, Shared/Lockpick.SkillWindows) ----------------------------
@@ -176,8 +179,9 @@ do
 			end },
 		},
 	}
+	-- LiveFeatures.On : le fichier (X, ou XDev dans le jeu DEV), comme Shared/LiveFeatures hors surcharge.
 	LOADED["LiveFeaturesStub"] = { On = function(name: string): boolean
-		return name == "LockpickOnOpen"
+		return (Features :: any)[name] == true or ((Features :: any)[name .. "Dev"] == true and LOADED["Config/ProductIds"].IsDev == true)
 	end }
 	node("Net", NetFolder, "Net/Net")
 	node("LiveFeatures", Shared, "LiveFeaturesStub")
@@ -224,7 +228,11 @@ do
 		check(p.Writes() == 0, `S0 niveau {tostring(level)} : aucun attribut écrit sur le joueur`)
 		return allowed, half
 	end
-	if ON then
+	if MODE == "sanspick" then
+		check(OpenPick.On() == false, "S1 LockpickOnOpenDev coupé : crochetage de l'ouverture éteint (OpenPick.On faux), aucune série")
+		check(OpenLuck.SkillFactorOf(fakePlayer(5)) == 1.5, "S2 OpenLuck relu après le branchement de LiveFeatures : ×1,5 au niveau 5")
+	elseif ON then
+		check(OpenPick.On() == true and OpenLuck.SkillFactorOf(fakePlayer(5)) == 1, "S0b crochetage en vigueur (LiveFeatures) : OpenPick.On vrai, ×1 au niveau 5")
 		for _, level in { 0, -1, "2", 0 / 0 } do
 			check(OpenPick.Allowed(fakePlayer(level)) == false, `S1 niveau {tostring(level)} : pas de crochetage (Allowed faux)`)
 		end

@@ -6,7 +6,9 @@
 --   niveau1   jeu DEV, Skill_BoxLuck 1 : série, demi-zones 23, 19,5, 16, 12,5 ; gains et vitesses inchangés (×1 → ×7)
 --   niveau5   jeu DEV, Skill_BoxLuck 5 : série, 23° à chaque test
 --   coupe     copie de src où LockpickSkillDev = false, jeu DEV, Skill_BoxLuck 0 : série pour tous, 23, 21, 19, 17 (avant)
---   tuto      jeu DEV, Skill_BoxLuck 3 : contenu imposé par le tuto : pas de série (comme avant)
+--   tuto      jeu DEV, Skill_BoxLuck 3 : chance imposée par le tuto : pas de série (comme avant)
+--   sanspick  copie de src où LockpickOnOpenDev = false (crochetage de l'ouverture coupé), jeu DEV, LockpickSkillDev allumé,
+--             Skill_BoxLuck 5 : aucune série, et Box Luck s'applique comme avant (tirage à ×1,5 pour une chance tirée de ×1)
 local MODE = ARBRE_SCENARIO
 local function patch(key, from, to)
 	local a, b = string.find(SOURCES[key], from, 1, true)
@@ -28,7 +30,7 @@ local data = serverModule("DataService").Get(A)
 if data and data.Stats then
 	data.Stats.Strength = 1e9
 end
-local LEVEL = ({ niveau0 = 0, niveau1 = 1, niveau5 = 5, coupe = 0, tuto = 3 })[MODE]
+local LEVEL = ({ niveau0 = 0, niveau1 = 1, niveau5 = 5, coupe = 0, tuto = 3, sanspick = 5 })[MODE]
 assert(LEVEL ~= nil, "scénario inconnu : " .. tostring(MODE))
 -- Niveau de la tuile Box Luck, comme le pose SkillTreeService (attribut Skill_BoxLuck du Player, profil SkillTree).
 A:SetAttribute("Skill_BoxLuck", LEVEL)
@@ -93,7 +95,9 @@ local function openAt(p, n, luck)
 end
 
 local SKILL_ON = MODE ~= "coupe"
-check(Heist.Pick ~= nil and Heist.Pick.Module ~= nil and Heist.Pick.On() == true, "0 jeu DEV : crochetage de l'ouverture allumé (LockpickOnOpenDev)")
+local PICK = MODE ~= "sanspick"
+check(Heist.Pick ~= nil and Heist.Pick.Module ~= nil and Heist.Pick.On() == PICK,
+	`0 jeu DEV : crochetage de l'ouverture {if PICK then "allumé" else "coupé (copie LockpickOnOpenDev = false)"} (lu {Heist.Pick.On()})`)
 check((SkillTreeCfg.LockpickSkill == true) == SKILL_ON and FeaturesCfg.LockpickSkill == false,
 	`0b LockpickSkill (PROD) éteint ; LockpickSkillDev {if SKILL_ON then "allumé" else "coupé (copie)"}`)
 check(A:GetAttribute("Skill_BoxLuck") == LEVEL, `0c ouvreur : Skill_BoxLuck {LEVEL}`)
@@ -104,7 +108,7 @@ local function checkProfile(tag)
 		`{tag} profil non écrit : niveau {LEVEL} gardé dans l'attribut et dans SkillTree du profil ({snapshot(data and data.SkillTree)})`)
 end
 
-if MODE == "niveau0" or MODE == "tuto" then
+if MODE == "niveau0" or MODE == "tuto" or MODE == "sanspick" then
 	if MODE == "tuto" then
 		-- Accroche du tuto : chance imposée (comme le 2e colis du tuto, TutorialSecondBoxLuck).
 		Heist.SetLuckOverride(function()
@@ -121,6 +125,13 @@ if MODE == "niveau0" or MODE == "tuto" then
 		local ev = started[1]
 		local plan = ev and ev.args[11] and Plan.parse(ev.args[11])
 		check(plan ~= nil and plan.Luck == 1, `N4 tirage à la chance de base ×1 (lu ×{plan and plan.Luck})`)
+	elseif MODE == "sanspick" then
+		-- Relecture du chef : LockpickSkill allumé mais crochetage coupé : le bonus de Box Luck (niveau 5 : ×1,5) reste.
+		local ev = started[1]
+		local plan = ev and ev.args[11] and Plan.parse(ev.args[11])
+		-- ×2,25 : valeur relevée sur la base f40d9b7e (sans le lot L), même scénario, même copie (LockpickOnOpenDev = false),
+		-- Box Luck 5 : la chance achetée ×1,5 décale la table du ×N tirée (R2) puis la multiplie (OpenLuck.V2) ; sans Box Luck : ×1.
+		check(plan ~= nil and plan.Luck == 2.25, `N4 Box Luck niveau 5 appliqué comme avant : tirage à ×2,25, la valeur de la base (lu ×{plan and plan.Luck})`)
 	end
 	checkProfile("N5")
 	summary(`scénario {MODE}`)

@@ -836,9 +836,11 @@ end
 -- L-941 (Cantin 16/12, lot L ; Features.LockpickSkill partout, ou LockpickSkillDev dans le jeu DEV ; lu au chargement) : la
 -- tuile Box Luck devient le crochetage de l'ouverture. Même Id (BoxLuck), même tuile (Tile_BoxLuck), mêmes prix, même
 -- icône (ICON_SKILL_Lockpick pas encore posée par Clément), même niveau sauvegardé : niveau 0 = pas de crochetage, niveaux 1 à
--- 5 = zones vertes de Config/Lockpick.OnOpen.SkillWindows (Reveal/OpenPick lit le niveau, côté serveur). Effects à ×1 et
--- Shared/OpenLuck.SkillFactor à 1 : plus aucun bonus de chance. Nom, description et textes : V0 en anglais (agent L, 16/12).
--- Coupé : Box Luck exactement comme avant, SkillTree.LockpickSkill nil.
+-- 5 = zones vertes de Config/Lockpick.OnOpen.SkillWindows (Reveal/OpenPick lit le niveau, côté serveur). Shared/OpenLuck.
+-- SkillFactor vaut 1 (plus aucun bonus de chance) tant que LockpickOnOpen est en vigueur ; LockpickOnOpen coupé (PROD, ou
+-- coupé à chaud), Box Luck s'applique comme avant : Effects (×1,1 à ×1,5) gardés, seuls nom et textes changent jusqu'au
+-- prochain serveur. Nom, description et textes : V0 en anglais (agent L, 16/12). Coupé : Box Luck exactement comme avant,
+-- SkillTree.LockpickSkill nil.
 local LOCKPICK_SKILL: boolean = Features.LockpickSkill == true or (Features.LockpickSkillDev == true and ProductIds.IsDev == true)
 local lockpickTile: Skill? = ById.BoxLuck
 if LOCKPICK_SKILL and lockpickTile ~= nil then
@@ -860,15 +862,12 @@ if LOCKPICK_SKILL and lockpickTile ~= nil then
 		local list = if ok and type(result) == "table" and type(result.OnOpen) == "table" then result.OnOpen.SkillWindows else nil
 		return if type(list) == "table" then list else nil
 	end)()
-	local effects: { number } = {}
 	local labels: { [number]: string } = { [0] = "off" }
 	for level = 1, pick.MaxLevel do
-		effects[level] = 1
 		local list = if windows then windows[math.min(level, #windows)] else nil
 		local narrowest = if type(list) == "table" and #list > 0 then list[#list] else nil
 		labels[level] = if type(narrowest) == "number" then `zone {narrowest}°` else `level {level}`
 	end
-	pick.Effects = effects
 	pick.Labels = labels
 end
 
