@@ -13,10 +13,14 @@
 --   - ClaimButton : envoie le remote ClaimOffline (sans argument : le serveur verse ce qui attend dans le
 --     profil), joue Offline.ClaimSound (Offline_Claim, L-097 point 8), puis ferme l'écran. L'argent vole ensuite vers le total (GainController : la case part du
 --     centre de l'écran, L-091 point 3), grâce à GetState().Open, vrai jusqu'au versement ;
---   - DoubleButton (×2 contre des Robux) : la boutique Robux est coupée (Features.RobuxShop = false), et même
---     ouverte, aucun produit Robux « gains hors ligne ×2 » n'existe encore (MonetizationService) : un clic
---     montre seulement le Notify SOON_TEXT (« Soon »), comme la vitrine de la boutique Robux (L-071) ;
---     PriceLabel garde le texte de Clément ;
+--   - DoubleButton (×2 contre des Robux) : sans offre (Config/Monetization.OfflineDoubleOffer : Features.OfflineX2 /
+--     OfflineX2Dev, boutique Robux, achats permis, produit créé), un clic montre seulement le Notify SOON_TEXT (« Soon »),
+--     comme la vitrine de la boutique Robux (L-071), et PriceLabel et TwoXTag gardent le texte de Clément. Avec l'offre
+--     (Cantin 17/12, 49 R$) : à l'ouverture, PriceLabel = prix du produit et TwoXTag = « ×2 » (Offline.PaidMultiplier),
+--     textes seulement ; un clic, tant que des gains attendent, ouvre la fenêtre d'achat de Roblox (le serveur ne décide
+--     qu'au reçu : MonetizationService, OfflineService.ClaimPaid). Pendant l'achat (fenêtre ouverte, puis reçu attendu après
+--     un achat : BUY_OPEN_TIMEOUT, BUY_RECEIPT_WAIT s au plus), ni Claim ni 2e fenêtre : le reçu doit trouver les gains en
+--     attente. Versé (attribut à 0) : Offline.ClaimSound et l'écran se ferme, comme après Claim ;
 --   - pas de CloseButton (choix de Clément) : l'écran ne se ferme que par Claim, ou quand un autre écran
 --     du groupe s'ouvre (Motion.SetCloser). Rien n'est perdu : la somme reste en attente (dans le profil,
 --     côté serveur) et l'écran se rouvre dès que le groupe est libre ;
@@ -34,6 +38,7 @@
 --       Open : l'écran est ouvert, ou un Claim vient de partir et l'argent n'est pas encore arrivé (lu par
 --       GainController) ; Pending : dollars en attente (attribut du serveur).
 
+local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -121,6 +126,25 @@ local function inScene(gui: ScreenGui): boolean
 	return ok and scripted == true
 end
 
+-- Cantin 17/12 (Features.OfflineX2) : Config/Monetization cherché au premier besoin (absent, faux arbre de banc : « Soon »).
+local monetizationModule: any = nil
+local function doubleOffer(): any
+	if monetizationModule == nil then
+		local ok, result = pcall(function(): any
+			local config = Shared:FindFirstChild("Config")
+			local module = if config then config:FindFirstChild("Monetization") else nil
+			return if module then (require :: any)(module) else nil
+		end)
+		monetizationModule = if ok and type(result) == "table" and type(result.OfflineDoubleOffer) == "function" then result else false
+	end
+	local m = monetizationModule
+	if m == false then
+		return nil
+	end
+	local ok, offer = pcall(m.OfflineDoubleOffer)
+	return if ok and type(offer) == "table" then offer else nil
+end
+
 -- Ce que ce contrôleur utilise de NotifyController.
 type NotifyApi = { Show: (message: string, kind: string?) -> () }
 
@@ -128,6 +152,10 @@ type NotifyApi = { Show: (message: string, kind: string?) -> () }
 type Screen = {
 	gui: ScreenGui,
 	amount: TextLabel?,
+	price: TextLabel?, -- Cantin 17/12 : DoubleButton.Content.PriceLabel
+	tag: TextLabel?, -- Cantin 17/12 : DoubleButton.TwoXTag
+	priceText: string, -- textes de Clément, remis sans l'offre
+	tagText: string,
 	connections: { RBXScriptConnection },
 }
 
@@ -138,6 +166,10 @@ local GROUP_ATTRIBUTE = "ScreenGroup" -- même nom que Controllers/UI/Motion
 local SOON_TEXT = "Soon" -- même mot que la vitrine de la boutique Robux (RobuxShopController)
 local CHECK_INTERVAL = 0.5 -- s entre deux vérifications « faut-il ouvrir l'écran ? »
 local CLAIM_TIMEOUT = 5 -- s sans versement après un Claim : l'écran peut se rouvrir
+-- Cantin 17/12 (×2, V0) : s au plus avec la fenêtre d'achat ouverte (sans signal de fin), puis s d'attente du reçu après un
+-- achat ; pendant ce temps, ni Claim ni 2e fenêtre.
+local BUY_OPEN_TIMEOUT = 60
+local BUY_RECEIPT_WAIT = 15
 
 local IS_STUDIO = RunService:IsStudio()
 
@@ -151,6 +183,8 @@ local isOpen = false
 local claiming = false
 local claimSentAt = 0
 local readyAt: number? = nil -- os.clock() à partir duquel l'écran peut s'ouvrir (personnage là + OpenDelay)
+local buyingUntil = 0 -- Cantin 17/12 : os.clock() jusqu'où un achat ×2 est en cours (fenêtre ouverte, ou reçu attendu)
+local buyingId = 0 -- produit de cet achat
 local reported: { [string]: boolean } = {}
 
 local function reportOnce(key: string, message: string)
@@ -277,9 +311,24 @@ local function close()
 	end
 end
 
+-- Cantin 17/12 : prix et « ×2 » de l'offre sur DoubleButton, ou les textes de Clément sans elle (textes seulement).
+local function writeOffer(current: Screen)
+	local offer = doubleOffer()
+	local price, tag = current.price, current.tag
+	local priceText = if offer then tostring(offer.Price) else current.priceText
+	local tagText = if offer then `×{string.format("%g", Offline.PaidMultiplier)}` else current.tagText
+	if price and price.Text ~= priceText then
+		price.Text = priceText
+	end
+	if tag and tag.Text ~= tagText then
+		tag.Text = tagText
+	end
+end
+
 local function open(current: Screen)
 	isOpen = true
 	writeAmount(current)
+	writeOffer(current)
 	Motion.Open(current.gui)
 	if Motion.ProtoFidelity() then
 		protoOpen(current)
@@ -297,7 +346,14 @@ local function sendClaim(): boolean
 	return true
 end
 
+local function buying(): boolean
+	return os.clock() < buyingUntil
+end
+
 local function onClaim()
+	if buying() then
+		return -- Cantin 17/12 : achat ×2 en cours, le reçu doit trouver les gains en attente
+	end
 	if sendClaim() then
 		Motion.PlaySound(Offline.ClaimSound) -- L-097 point 8 ; Cash_Collect suit à l'arrivée (GainController)
 		close()
@@ -305,8 +361,33 @@ local function onClaim()
 end
 
 local function onDouble()
-	-- Boutique Robux coupée, et aucun produit « ×2 » encore : rien d'autre que « Soon » (voir l'en-tête).
-	notify(SOON_TEXT, "Info")
+	local offer = doubleOffer()
+	if offer == nil then
+		-- Sans offre (interrupteur coupé, boutique ou achats coupés, produit pas créé) : rien d'autre que « Soon ».
+		notify(SOON_TEXT, "Info")
+		return
+	end
+	-- Cantin 17/12 : seule la fenêtre d'achat de Roblox ; le serveur ne décide qu'au reçu (voir l'en-tête).
+	if claiming or buying() or pending() < 1 then
+		return
+	end
+	buyingUntil = os.clock() + BUY_OPEN_TIMEOUT
+	buyingId = offer.Id
+	local ok, err = pcall(function()
+		MarketplaceService:PromptProductPurchase(localPlayer, offer.Id)
+	end)
+	if not ok then
+		buyingUntil = 0
+		warn(`[Offline] fenêtre d'achat du ×{Offline.PaidMultiplier} : {err}`)
+	end
+end
+
+-- Cantin 17/12 : fin de la fenêtre d'achat du ×2. Sans achat : Claim et ×2 libres ; acheté : le reçu a BUY_RECEIPT_WAIT s.
+local function onPurchaseFinished(userId: number, productId: number, purchased: boolean)
+	if userId ~= localPlayer.UserId or productId ~= buyingId or not buying() then
+		return
+	end
+	buyingUntil = if purchased then os.clock() + BUY_RECEIPT_WAIT else 0
 end
 
 local function button(root: Instance, name: string): GuiButton?
@@ -342,9 +423,17 @@ local function bind(gui: ScreenGui)
 	Motion.SetCloser(gui, close) -- un autre écran du groupe s'ouvre : on se ferme, la somme reste en attente
 
 	local found = Find.path(gui, "Amount")
+	local price = Find.path(gui, "DoubleButton.PriceLabel")
+	local tag = Find.path(gui, "DoubleButton.TwoXTag")
+	local priceLabel = if price and price:IsA("TextLabel") then price :: TextLabel else nil
+	local tagLabel = if tag and tag:IsA("TextLabel") then tag :: TextLabel else nil
 	local current: Screen = {
 		gui = gui,
 		amount = if found and found:IsA("TextLabel") then found :: TextLabel else nil,
+		price = priceLabel,
+		tag = tagLabel,
+		priceText = if priceLabel then priceLabel.Text else "",
+		tagText = if tagLabel then tagLabel.Text else "",
 		connections = {},
 	}
 	screen = current
@@ -429,6 +518,15 @@ local function onPendingChanged()
 	if isOpen and current then
 		writeAmount(current)
 	end
+	if buying() and pending() < 1 then
+		-- Cantin 17/12 : reçu du ×2 versé : comme après Claim (son, écran fermé ; GainController voit l'écran « ouvert »
+		-- jusqu'au tour suivant, comme un Claim qui part).
+		buyingUntil = 0
+		claiming = true
+		claimSentAt = os.clock()
+		Motion.PlaySound(Offline.ClaimSound)
+		close()
+	end
 	if claiming and pending() < 1 then
 		-- Versé. Au tour suivant : GainController classe d'abord la hausse de Cash (écran « ouvert »).
 		task.defer(function()
@@ -449,6 +547,7 @@ function OfflineController.Start()
 	notifier = sibling("NotifyController")
 
 	localPlayer:GetAttributeChangedSignal(Offline.PendingAttribute):Connect(onPendingChanged)
+	MarketplaceService.PromptProductPurchaseFinished:Connect(onPurchaseFinished) -- Cantin 17/12 : ×2
 	local playerGui = localPlayer:WaitForChild("PlayerGui")
 	playerGui.ChildAdded:Connect(function(child: Instance)
 		if child.Name == SCREEN and child:IsA("ScreenGui") then
