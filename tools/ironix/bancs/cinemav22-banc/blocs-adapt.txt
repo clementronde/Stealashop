@@ -125,6 +125,11 @@ local core=game:GetService("Players").LocalPlayer:FindFirstChildOfClass("PlayerG
 --|     end)
     if options.hote then cam.FieldOfView=fov else cam.CFrame,cam.FieldOfView=avant,fov end
 -- FIN ADAPT
+=== A23 catégorie (3)
+-- ADAPT L-912 (3) : modèle du colis ouvert (zone du colis du rayon, options.modele) au lieu de BOX_<Rareté> ; largeur visée de sa rareté inchangée
+--|         local box=copie(A.Boxes["BOX_"..q.boite],boites)
+        local box=copie(if options.reference or not options.modele then A.Boxes["BOX_"..q.boite] else options.modele,boites)
+-- FIN ADAPT
 === A14 catégorie (3)
 -- ADAPT L-912 (3) : « 1 IN » final = la cote du plan du serveur, montrée à l'échelle de la zone
 --|         coteJeu=assert(odds.OneIn(fiche.Id,mutation))
@@ -134,6 +139,13 @@ local core=game:GetService("Players").LocalPlayer:FindFirstChildOfClass("PlayerG
 -- ADAPT L-912 (3) : « 1 IN » de chaque palier de poids montré à l'échelle de la zone
 --|             table.insert(marches,{kg=kg,f=f,g=display.GrowthFor(fiche.Rarity,kg),mot=sz,cote=cote})
             table.insert(marches,{kg=kg,f=f,g=display.GrowthFor(fiche.Rarity,kg),mot=sz,cote=if options.reference then cote else options.vue1in(cote)})
+-- FIN ADAPT
+=== A24 catégorie (3)
+-- ADAPT L-912 (3) : son de la mutation seulement si le serveur a tiré une mutation d'effet (Clément 16/12, L-922 réponse 3)
+--|         if q.mutation then
+--|             note(q.mutation,"Mutation",.61,1.14,.36)
+        if q.mutation then
+            if options.reference or not options.adapte or options.effet then note(q.mutation,"Mutation",.61,1.14,.36) end
 -- FIN ADAPT
 === A22 catégorie (2)
 -- ADAPT L-912 (2) : scène dans le magasin du joueur : les meubles qui coupent la vue sont cachés en local (options.degager, Reveal/HideShelves : sol et murs gardés ; Clément 16/12, L-922 réponse 6) au lieu d'arrêter le film
@@ -171,6 +183,11 @@ local core=game:GetService("Players").LocalPlayer:FindFirstChildOfClass("PlayerG
 --|                 signal.Visible=true actualiser((f-fort+QTE.preavis)/QTE.preavis)
 --|             end
 --|         end
+-- FIN ADAPT
+=== A25 catégorie (3)
+-- ADAPT L-912 (3) : flash blanc de la mutation seulement si le serveur a tiré une mutation d'effet (Clément 16/12, L-922 réponse 3)
+--|         if q.blanc and f>=q.blanc then
+        if q.blanc and f>=q.blanc and (options.reference or not options.adapte or options.effet) then
 -- FIN ADAPT
 === A19 catégorie (4)
 -- ADAPT L-912 (4) : réussite du crochetage rejouée au coup fort (taps = options.taps, une par réussite), sans _G
