@@ -70,6 +70,7 @@ local SkillTree = require(Config:WaitForChild("SkillTree"))
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local Format = require(Shared:WaitForChild("Format"))
 local AlertBadge = require(Shared:WaitForChild("AlertBadge"))
+local LiveFeatures = require(Shared:WaitForChild("LiveFeatures"))
 
 type Boost = Boosts.Boost
 type Pass = Monetization.Pass
@@ -342,9 +343,20 @@ local function onPass(pass: Pass)
 	end
 end
 
+-- Lot G du 16/12 (L-929 point 2, Features.HudFixes1612) : les bonus sont montrés par EventPillsController (HudMenuController.
+-- BonusList) ; les pastilles de Clément dans UI_HUD restent cachées. Coupé : comme avant.
+local function pillsMoved(): boolean
+	local ok, on = pcall(LiveFeatures.On, "HudFixes1612")
+	return ok and on == true
+end
+
 local function refreshBonuses(now: number)
+	local moved = pillsMoved()
 	for key, list in pills do
 		local shownNow, amount, timer = bonusState(key, now)
+		if moved then
+			shownNow = false
+		end
 		local written = pillWritten[key]
 		if written == nil then
 			written = { shown = not shownNow, amount = "", timer = "" }
@@ -634,6 +646,38 @@ local function bind(gui: ScreenGui)
 		end
 	end
 	refresh()
+end
+
+-- Lot G (L-929 point 2) : les bonus de BottomRow à montrer (Friend, Vip, Cash, Training), dans cet ordre.
+-- Amount : « ×2 », « +0% » ; Seconds : temps restant du boost ×2 argent (nil sans durée) ; Image : l'icône de la
+-- pastille de Clément dans UI_HUD si elle en a une. Vide tant que HudFixes1612 est coupé.
+function HudMenuController.BonusList(now: number): { { Key: string, Amount: string, Seconds: number?, Image: string? } }
+	local list = {}
+	if not pillsMoved() then
+		return list
+	end
+	local names: { [string]: string } = { Friend = BONUS.Friend, Vip = BONUS.Vip, Cash = BONUS.Cash, Training = BONUS.Training }
+	for _, id in { "Friend", "Vip", "Cash", "Training" } do
+		local shownNow, amount, timer = bonusState(names[id], now)
+		if shownNow then
+			local image: string? = nil
+			local own = pills[names[id]]
+			if own and own[1] then
+				for _, descendant in own[1].frame:GetDescendants() do
+					if image == nil and descendant:IsA("ImageLabel") and descendant.Image ~= "" then
+						image = descendant.Image
+					end
+				end
+			end
+			local seconds: number? = nil
+			if timer ~= "" and id == "Cash" then
+				local endsAt = localPlayer:GetAttribute(CASH_BOOST_ATTRIBUTE)
+				seconds = if type(endsAt) == "number" then endsAt - now else nil
+			end
+			table.insert(list, { Key = id, Amount = amount, Seconds = seconds, Image = image })
+		end
+	end
+	return list
 end
 
 function HudMenuController.GetShown(): { [string]: boolean }

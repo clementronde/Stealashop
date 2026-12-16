@@ -3904,6 +3904,16 @@ local Features = {
 	-- Variety). Lu à chaque pas du passant (table vivante de LiveFeatures). PROD : false ; false = la balade d'avant, au pas près.
 	CrowdVariety = false,
 	CrowdVarietyDev = true,
+	-- Lot G du 16/12 (Clément, L-929 point 2, L-935 points 10, 11, 15, 17 et 18 ; Config/HudFixes1612) : (a) les bonus de
+	-- BottomRow (+0 %, ×2 Cash, ×2 Speed, VIP) passent en pastilles d'événement en bas à droite, bulle au survol (EventPills
+	-- et HudMenu) ; (b) plus de gros « +$X » qui vole à l'encaissement des gains hors ligne (GainController) ; (c) plus de
+	-- liseré jaune sur les bulles payantes (BubbleController) ; (d) un petit « +$X » monte de la plaque ramassée (GainController) ;
+	-- (e) un tic pendant le glissement des curseurs MUSIC et SOUND EFFECTS (SettingsController) ; (f) le tic du tapis à
+	-- chaque gain affiché, aussi sans bulle (TreadmillRhythmController). Lu à chaque usage. Éteint en PROD (C2 : visuel et
+	-- confort, banc vert puis accord de Cantin) ; false = exactement comme avant.
+	HudFixes1612 = false,
+	-- Lot G : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	HudFixes1612Dev = true,
 }
 
 export type Features = typeof(Features)

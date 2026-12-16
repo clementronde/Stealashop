@@ -101,6 +101,13 @@ function EventPillsController.BoostsOn(): boolean
 	return switchOn("BoostPillsAll")
 end
 
+-- Lot G du 16/12 (L-929 point 2 ; Features.HudFixes1612) : les bonus de BottomRow (HudMenuController.BonusList) sont aussi des
+-- pastilles, sans ruban : « Bonus_Friend », « Bonus_Vip », « Bonus_Cash », « Bonus_Training » (textes et images :
+-- Config/HudFixes1612.Bonus). Coupé : aucune pastille de bonus.
+function EventPillsController.BonusOn(): boolean
+	return switchOn("HudFixes1612")
+end
+
 local function finishOn(): boolean
 	return switchOn("EventPillsV4Finish")
 end
@@ -158,6 +165,38 @@ local function collectBoosts(list: { Entry }, workspace: Instance, player: Insta
 			})
 		end
 	end
+end
+
+-- Lot G : pastilles des bonus permanents (ou du boost ×2 argent, avec son temps restant) à la suite de `list`.
+local function collectBonuses(list: { Entry }, now: number)
+	pcall(function()
+		local hudMenu = script.Parent:FindFirstChild("HudMenuController")
+		local api: any = if hudMenu and hudMenu:IsA("ModuleScript") then require(hudMenu) else nil
+		local look: any = ((require :: any)(Shared:WaitForChild("Config"):WaitForChild("HudFixes1612")) :: any).Bonus
+		if api == nil or type(api.BonusList) ~= "function" then
+			return
+		end
+		local bonusList: { any } = (api.BonusList :: any)(now)
+		for _, bonus: any in bonusList do
+			local cfg: any = look[bonus.Key]
+			local factor: string = (string.gsub(bonus.Amount, "^x", "×"))
+			local seconds: number? = if type(bonus.Seconds) == "number" and bonus.Seconds > 0 then bonus.Seconds else nil
+			table.insert(list, {
+				Key = `Bonus_{bonus.Key}`,
+				Name = string.format(cfg.Name, factor),
+				Line = string.upper(cfg.Line),
+				Short = cfg.Name,
+				Factor = factor,
+				Color = cfg.Color,
+				Icon = (cfg.Icon or bonus.Image) :: string?,
+				Glyph = cfg.Glyph,
+				Sources = cfg.Sources :: { string }?,
+				EndsAt = if seconds then now + seconds else math.huge,
+				Remaining = seconds or math.huge,
+				Sig = factor,
+			})
+		end
+	end)
 end
 
 -- L-851 fin : sources d'icônes de Clément d'une pastille d'événement (LiveEvents.PillSources), avec son image de secours.
@@ -622,7 +661,8 @@ end
 local function refresh(): boolean
 	local events = EventPillsController.On()
 	local boosts = EventPillsController.BoostsOn() -- L-875
-	if not events and not boosts then
+	local bonuses = EventPillsController.BonusOn() -- lot G
+	if not events and not boosts and not bonuses then
 		clearAll()
 		return false
 	end
@@ -632,6 +672,9 @@ local function refresh(): boolean
 		Finish = finishOn(),
 	}
 	local list = EventPillsController.Collect(Workspace, Workspace:GetServerTimeNow(), luckAllowed(), options)
+	if bonuses then
+		collectBonuses(list, Workspace:GetServerTimeNow())
+	end
 	if #list == 0 then
 		clearAll()
 		return false
@@ -644,7 +687,9 @@ local function refresh(): boolean
 		present[entry.Key] = true
 		if known[entry.Key] ~= entry.Sig then -- nouveau boost, ou relancé : un ruban de 10 s
 			known[entry.Key] = entry.Sig
-			addRibbon(entry)
+			if string.sub(entry.Key, 1, 6) ~= "Bonus_" then -- lot G : un bonus permanent n'a pas de ruban
+				addRibbon(entry)
+			end
 			local old = pills[entry.Key]
 			if old then -- relancé : pastille refaite (icône, ×N)
 				if openKey == entry.Key then
@@ -663,7 +708,9 @@ local function refresh(): boolean
 		ui.Frame.LayoutOrder = index
 		ui.Name.Text = entry.Name
 		ui.Line.Text = entry.Line
-		ui.Timer.Text = `{LiveEvents.FormatTimer(entry.Remaining)} LEFT`
+		local permanent = entry.Remaining == math.huge -- lot G : un bonus sans durée n'a pas de chrono
+		ui.Timer.Text = if permanent then "" else `{LiveEvents.FormatTimer(entry.Remaining)} LEFT`
+		ui.Timer.Visible = not permanent
 	end
 	for key, ui in table.clone(pills) do
 		if not present[key] then
@@ -721,7 +768,7 @@ function EventPillsController.Start()
 	end
 	pcall(function()
 		Players.LocalPlayer.AttributeChanged:Connect(function(name: string)
-			if mine[name] then
+			if mine[name] or (EventPillsController.BonusOn() and (string.sub(name, 1, 4) == "Pass" or name == "FriendBonus" or name == "CashBoostEndsAt")) then
 				onChanged()
 			end
 		end)

@@ -51,6 +51,7 @@ local Settings = require(Config:WaitForChild("Settings"))
 local MarkerSounds = require(Shared:WaitForChild("Anim"):WaitForChild("MarkerSounds"))
 local BubbleSounds = require(Shared:WaitForChild("BubbleSounds"))
 local LiveFeatures = require(Shared:WaitForChild("LiveFeatures"))
+local HudFixes = require(Config:WaitForChild("HudFixes1612")) -- lot G du 16/12
 
 local SPEC = Bubbles.Client
 local FALLBACK = SPEC.Fallback
@@ -524,6 +525,19 @@ local function onSpawn(id: string, multiplier: number, lifetime: number, price: 
 		end
 	else
 		gui = buildFallback(multiplier, size, shine, paidPrice, showPrice)
+	end
+	-- Lot G (L-935 point 11, Features.HudFixes1612) : plus de liseré jaune sur une bulle payante : les UIStroke jaunes de la copie
+	-- (modèle de Clément ou repli doré) sont éteintes, les contours noirs des textes restent. Coupé : comme avant.
+	if paidPrice ~= nil and LiveFeatures.On("HudFixes1612") then
+		local spec = HudFixes.PaidBubble
+		for _, descendant in gui:GetDescendants() do
+			if descendant:IsA("UIStroke") then
+				local hue, saturation = (descendant :: UIStroke).Color:ToHSV()
+				if hue >= spec.HueMin and hue <= spec.HueMax and saturation >= spec.MinSaturation then
+					(descendant :: UIStroke).Enabled = false
+				end
+			end
+		end
 	end
 	local button = gui:FindFirstChild(BUTTON_NAME, true) :: GuiButton
 	button.Active = true

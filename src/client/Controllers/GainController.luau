@@ -286,6 +286,20 @@ function GainController._gainSoundOff(): boolean
 	return ok and on == true
 end
 
+-- Lot G du 16/12 (Clément, L-929 point 2, L-935 points 10 et 15 ; Features.HudFixes1612 / HudFixes1612Dev, lu à chaque gain) :
+-- (b) à l'encaissement des gains hors ligne, ni gros « +$X » ni case qui vole vers le compteur (le compteur défile, sursaute, et
+-- le petit « +$X » à côté de lui reste) ; (d) à l'encaissement d'une plaque, un petit « +$X » monte de la plaque elle-même (copie de
+-- BB_Gain, Config/HudFixes1612.PadPop) à la place de celui du joueur. Coupé : comme avant. Champs du module (fichier à la limite
+-- des 200 locales) : `spec` = Config/HudFixes1612, `pad` = dernière plaque ramassée (position du remote CashCollect).
+GainController._hud = { spec = optionalModule(Shared:FindFirstChild("Config"), "HudFixes1612"), pad = { pos = nil :: Vector3?, at = -math.huge } }
+function GainController._hudFixes(): boolean
+	if LiveFeatures == nil or GainController._hud.spec == nil then
+		return false
+	end
+	local ok, on = pcall(LiveFeatures.On, "HudFixes1612")
+	return ok and on == true
+end
+
 -- L-816 (Clément, 12/12 ; Features.CollectCashFlyOff / CollectCashFlyOffDev, lu à chaque encaissement) : à l'encaissement
 -- d'une plaque de sa boutique, le gros « +$X » (BB_Gain, cashGain) qui s'accumule au milieu de l'écran n'est plus créé.
 -- Compteur, sursaut, billets et son de la plaque, et le « +$X » au-dessus du compteur de l'encaissement automatique
@@ -672,8 +686,8 @@ local function dressGain(copy: Instance, source: Instance, kind: Kind, amount: n
 end
 
 -- `info` et `text` (vague 59, morceaux du tapis) : une autre montée et un autre texte que FloatGain et kind.Text.
-local function floatGain(kind: Kind, amount: number, info: TweenInfo?, text: string?, plain: boolean?)
-	local root = rootPart()
+local function floatGain(kind: Kind, amount: number, info: TweenInfo?, text: string?, plain: boolean?, adornee: Instance?, scaleBy: number?)
+	local root: any = adornee or rootPart()
 	local gui = playerGui()
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
 	local folder = if assets then assets:FindFirstChild("UI") else nil
@@ -696,6 +710,11 @@ local function floatGain(kind: Kind, amount: number, info: TweenInfo?, text: str
 	local spread = (random:NextNumber() * 2 - 1) * FLOAT.SpreadX
 	billboard.Adornee = root
 	billboard.StudsOffset = base + Vector3.new(spread, 0, 0)
+	if scaleBy ~= nil and scaleBy ~= 1 then
+		-- Lot G (L-935 point 15) : le « +$X » de la plaque, plus petit que celui du joueur.
+		local s = billboard.Size
+		billboard.Size = UDim2.new(s.X.Scale * scaleBy, s.X.Offset * scaleBy, s.Y.Scale * scaleBy, s.Y.Offset * scaleBy)
+	end
 	if kind == SPEED and TRAIN_SCALE ~= 1 then
 		-- Vague 67 (a224) : le « +X » du tapis sur place, plus gros (TrainGainFly.Scale) ; texte à l'échelle du cadre.
 		local s = billboard.Size
@@ -1259,6 +1278,29 @@ local function cashGain(total: number, auto: boolean?, fromPad: boolean?)
 			return
 		end
 	end
+	if fromPad and GainController._hudFixes() then
+		-- Lot G (L-935 point 15) : le petit « +$X » monte de la plaque ramassée (position du remote, au plus MaxAge s plus tôt) ;
+		-- plaque inconnue : la règle d'avant (L-816 ou le « +$X » du joueur).
+		local pad = GainController._hud.pad
+		local spec = GainController._hud.spec.PadPop
+		if pad.pos ~= nil and os.clock() - pad.at <= spec.MaxAge then
+			local anchor = Instance.new("Part")
+			anchor.Name = "PadPopAnchor"
+			anchor.Anchored = true
+			anchor.CanCollide = false
+			anchor.CanQuery = false
+			anchor.CanTouch = false
+			anchor.Transparency = 1
+			anchor.Size = Vector3.new(0.2, 0.2, 0.2)
+			anchor.CFrame = CFrame.new(pad.pos :: Vector3)
+			anchor.Parent = Workspace
+			task.delay(spec.Lifetime, function()
+				anchor:Destroy()
+			end)
+			floatGain(CASH, total, nil, nil, nil, anchor, spec.Scale)
+			return
+		end
+	end
 	if fromPad and GainController._collectCashFlyOff() then
 		return -- L-816 : plus de gros « +$X » à l'encaissement d'une plaque
 	end
@@ -1413,10 +1455,10 @@ local function iconPop()
 	end
 end
 
-local function billFly(amount: number, releases: { () -> () })
+local function billFly(amount: number, releases: { () -> () }, noText: boolean?)
 	local refs = hudRefs()
 	local billTemplate = if refs then (typed(refs.fly, "Bill", "GuiObject") or typed(refs.fly, "Template", "GuiObject")) :: GuiObject? else nil
-	local popTemplate = if refs then (typed(refs.fly, "GainPop", "TextLabel") or typed(refs.fly, "CounterPop", "TextLabel")) :: TextLabel? else nil
+	local popTemplate = if refs and noText ~= true then (typed(refs.fly, "GainPop", "TextLabel") or typed(refs.fly, "CounterPop", "TextLabel")) :: TextLabel? else nil
 	if refs == nil or (billTemplate == nil and popTemplate == nil) then
 		warnOnce("bill", `[Gains] UI_HUD.{CASH_FLY} (Bill, GainPop) absent : l'argent défile sans billets qui volent`)
 		releaseAll(releases)
@@ -2273,8 +2315,12 @@ function GainController.GetPredictState(): { On: boolean, Predicted: number, Con
 end
 
 -- DisplayController.OnCollect : une de ses plaques vidée par le joueur local (remote CashCollect).
-local function onPadCollect(_amount: number?, slot: number?)
+local function onPadCollect(_amount: number?, slot: number?, position: Vector3?)
 	local now = os.clock()
+	if typeof(position) == "Vector3" then
+		GainController._hud.pad.pos = position -- lot G (L-935 point 15) : d'où monte le petit « +$X »
+		GainController._hud.pad.at = now
+	end
 	local sounded: boolean
 	local at = if type(slot) == "number" then predicted[slot] else nil
 	if at and slot and now - at <= PREDICT.ConfirmWindow then
@@ -2361,8 +2407,9 @@ function classic(total: number, releases: { () -> () }, fromPad: boolean, auto: 
 	end
 	-- a524 (L-447) : allumé, les gains hors ligne réclamés ont aussi leurs billets (CashFly.Bill) ; leur versement fait
 	-- monter CashCollected (fromPad peut être vrai) : l'écran UI_Offline ouvert suffit.
+	local quietClaim = screenOpen(offline) and GainController._hudFixes() -- lot G (L-935 point 10) : réclamation hors ligne sans gros « +$X »
 	if BILL_SPREAD and screenOpen(offline) then
-		billFly(total, releases)
+		billFly(total, releases, quietClaim)
 		return
 	end
 	if not FLY.Enabled then
@@ -2384,12 +2431,14 @@ function classic(total: number, releases: { () -> () }, fromPad: boolean, auto: 
 		if fromPad and not takeSounded() and not GainController._passiveSilent(auto) then -- a422 : pas un 2e son pour une plaque déjà sonnée au contact ; L-887 : l'encaissement automatique est muet
 			Motion.PlaySound(FLY.Sound) -- L-117 point 4 : Cash_Collect à chaque ramassage, même sans case
 		end
-		if fromPad or screenOpen(offline) or screenOpen(rewards) then
+		if (fromPad or screenOpen(offline) or screenOpen(rewards)) and not quietClaim then
 			cashGain(total, auto, fromPad)
 		end
 		return
 	end
-	if screenOpen(offline) then
+	if quietClaim then
+		arrive(total, releases) -- lot G : le compteur défile et sursaute, rien ne vole
+	elseif screenOpen(offline) then
 		fly(total, releases, false) -- gains hors ligne réclamés : du centre de l'écran
 	elseif fromPad then
 		cashGain(total, auto, true)

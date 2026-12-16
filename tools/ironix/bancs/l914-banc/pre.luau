@@ -53,3 +53,24 @@ local Client = setmetatable({}, { __index = function(t, name)
 end })
 return { Client = Client }
 ]==]
+
+-- Le faux Color3 d'a39 n'a pas ToHSV : ajouté (teinte, saturation, valeur entre 0 et 1, comme Roblox).
+do
+	local mt = getmetatable(Color3.new(0, 0, 0))
+	mt.__index.ToHSV = function(c)
+		local mx, mn = math.max(c.R, c.G, c.B), math.min(c.R, c.G, c.B)
+		local d = mx - mn
+		local h = 0
+		if d > 0 then
+			if mx == c.R then
+				h = ((c.G - c.B) / d) % 6
+			elseif mx == c.G then
+				h = (c.B - c.R) / d + 2
+			else
+				h = (c.R - c.G) / d + 4
+			end
+			h /= 6
+		end
+		return h, (if mx == 0 then 0 else d / mx), mx
+	end
+end
