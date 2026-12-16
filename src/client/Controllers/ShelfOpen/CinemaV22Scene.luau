@@ -24,7 +24,11 @@
 --   F-007 et F-004 (Features.UnboxV22Answers1612 / UnboxV22Answers1612Dev, réponses de Clément du 16/12, L-922 réponse 3) :
 --     options.adapte ; le colis du film est le modèle de la zone du colis du rayon (Shared/BoxModel.Pick, attribut
 --     BoxModelZone ; repli BOX_<Rareté>), à la largeur visée de sa rareté ; le flash blanc et le son de la mutation ne se
---     jouent que si le serveur a tiré une mutation d'effet. Coupé : BOX_<Rareté>, flash et son de la mutation du film.
+--     jouent que si le serveur a tiré une mutation d'effet. Coupé : BOX_<Rareté>, flash et son de la mutation du film ;
+--   F-010 (Features.CinemaV22PlayerSettings / CinemaV22PlayerSettingsDev) : options.volume, le réglage SOUND EFFECTS du
+--     joueur (attribut SfxVolume du Player, Config/Settings.SfxAttribute, de 0 à 1) sur le bus final du film (le film joue
+--     par l'Audio API, hors du groupe SFX). Coupé : volume 1, comme avant. Version réduite (« Réduire les mouvements ») :
+--     à définir par Clément.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -93,6 +97,19 @@ local function featureOn(name: string): boolean
 	return ok and on == true
 end
 CinemaV22Scene.FeatureOn = featureOn
+
+-- F-010 : réglage SOUND EFFECTS du joueur (attribut du Player, de 0 à 1) ; absent ou illisible : 1.
+local function sfxVolume(): number
+	local ok, value = pcall(function(): any
+		local settings = require(Config:WaitForChild("Settings")) :: any
+		local player = game:GetService("Players").LocalPlayer
+		return player:GetAttribute(settings.SfxAttribute)
+	end)
+	if ok and type(value) == "number" and value == value then
+		return math.clamp(value, 0, 1)
+	end
+	return 1
+end
 
 -- Lignes du poids de la démo pour `kg` (ses paliers franchis, puis le poids final).
 function CinemaV22Scene.LinesFor(kg: number): number
@@ -225,6 +242,7 @@ function CinemaV22Scene.Options(input: Input): (any?, string?)
 		hote = featureOn("RevealHostFix1612"), -- F-011
 		adapte = adapte, -- F-004 : flash et son de la mutation seulement avec une mutation d'effet
 		modele = modele, -- F-007 (nil : BOX_<Rareté>)
+		volume = if featureOn("CinemaV22PlayerSettings") then sfxVolume() else nil, -- F-010 (nil : 1)
 	}, nil
 end
 

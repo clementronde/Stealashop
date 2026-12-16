@@ -25,8 +25,8 @@ fi
 B53="$NOTES/a150-banc/autres-bancs/a53-banc"
 total=0
 failed=0
-# Interrupteurs du lot A (A1, A2) coupés dans la passe off.
-SWITCHES="CinemaV22AisleFix RevealHostFix1612 UnboxBoxScaleFloor RevealDeviceLevel UnboxV22Answers1612"
+# Interrupteurs du lot A (A1, A2, A3) coupés dans la passe off.
+SWITCHES="CinemaV22AisleFix RevealHostFix1612 UnboxBoxScaleFloor RevealDeviceLevel UnboxV22Answers1612 CinemaV22PlayerSettings UnboxSoundScale"
 TMP="${KEEP_TMP:-$(mktemp -d)}"; mkdir -p "$TMP"; [ -z "${KEEP_TMP:-}" ] && trap 'rm -rf "$TMP"' EXIT
 for pass in on off; do
 	COPY="$TMP/src-$pass"
@@ -63,5 +63,5 @@ for pass in on off; do
 	f=$(printf '%s' "$line" | grep -oE "[0-9]+ échec" | grep -oE "[0-9]+")
 	total=$((total + c)); failed=$((failed + f))
 done
-echo "banc v22hote (lot A, A1 et A2 : film dans tout magasin, caméra rendue par un seul système, masquage local à compteur, caisse de zone, flash de mutation, plancher BoxScale, appareil figé) : $total vérification(s), $failed échec(s)"
+echo "banc v22hote (lot A, A1 et A2 : film dans tout magasin, caméra rendue par un seul système, masquage local à compteur, caisse de zone, flash de mutation, plancher BoxScale, appareil figé, volume SFX du film, hauteur des sons) : $total vérification(s), $failed échec(s)"
 exit $((failed > 0))

@@ -426,4 +426,35 @@ end
 check(beginAt ~= nil and v22At ~= nil and unboxAt ~= nil and beginAt < v22At and v22At < unboxAt and crateCalls == 1
 	and string.find(rc, "\nlocal function beginUnbox(", 1, true) ~= nil,
 	"F-014 la v22b sort de begin avant beginUnbox, seul appelant de crateBegin (Highlight de la caisse jamais posé dans le film)")
+
+-- A3. F-010 : réglage SOUND EFFECTS du joueur (SfxVolume = 0,4) sur le bus final du film.
+section("A3 F-010 volume SFX du film")
+localPlayer:SetAttribute("SfxVolume", 0.4)
+local o10 = Scene.Options({ ItemId = common.Id, Weight = 3.2, Plan = UnboxPlan.parse("Hammer:Common|12|1.0"), Base = base() })
+check(o10 ~= nil and (if ON then o10.volume == 0.4 else o10.volume == nil), `F-010 options.volume {if ON then "0,4 (réglage du joueur)" else "absent (volume 1, comme avant)"} (lu {o10 and o10.volume})`)
+local busVol = nil
+ON_FRAME = function()
+	local root = Workspace:FindFirstChild("CinemaV22")
+	local v15 = if root then root:FindFirstChild("V15") else nil
+	local bus = if v15 then v15:FindFirstChild("SortieGenerale", true) else nil
+	if bus and busVol == nil then
+		busVol = bus.Volume
+	end
+end
+local st10 = Scene.Start(o10)
+local t10 = 0
+while not st10.fini and t10 < 40 do
+	advance(0.5, 1 / 30)
+	t10 += 0.5
+end
+camera.CFrame = CFrame.new(0, 10, 20)
+check(st10.erreur == nil and busVol == (if ON then 0.4 else 1), `F-010 bus final du film à {tostring(busVol)} (attendu {if ON then 0.4 else 1})`)
+localPlayer:SetAttribute("SfxVolume", nil)
+
+-- A3. F-019 : Reveal/Unbox lu (la fonction sound est locale) : hauteur multipliée allumé, réécrite coupé.
+section("A3 F-019 hauteur des sons")
+check(string.find(ub, "\t\tlocal scaled = featureOn(\"UnboxSoundScale\")\n\t\tpcall(function()\n\t\t\tif scaled then\n", 1, true) ~= nil
+	and string.find(ub, "(played :: any).PlaybackSpeed = (played :: any).PlaybackSpeed * pitch", 1, true) ~= nil
+	and string.find(ub, "\t\t\telse\n\t\t\t\t(played :: any).PlaybackSpeed = pitch\n", 1, true) ~= nil,
+	"F-019 hauteur d'un son de la scène multipliée par celle du son (allumé), réécrite (coupé)")
 summary(`banc v22hote {HOTE_PASS}`)

@@ -425,7 +425,10 @@ end
     aigus.HighGain=EQ_AIGUS
     relier(bus,aigus)
     busFinal=nouveau("AudioFader","SortieGenerale",sons)
-    busFinal.Volume=options.muet and 0 or 1
+-- ADAPT L-912 (1) : réglage du joueur au lieu de la séance de Studio : volume SOUND EFFECTS (SfxVolume) sur le bus final du film (options.volume), la démo jouant hors de ses groupes de sons
+--|     busFinal.Volume=options.muet and 0 or 1
+    busFinal.Volume=options.muet and 0 or (options.volume or 1)
+-- FIN ADAPT
     relier(aigus,busFinal)
     relier(busFinal,sortieAudio)
     relier(aigus,analyseur)

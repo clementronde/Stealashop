@@ -651,8 +651,17 @@ local function sound(state: State, name: string?, pitch: number?): Sound?
 		return nil
 	end
 	if pitch then
+		-- Lot A, F-019 (Features.UnboxSoundScale / UnboxSoundScaleDev, lu à chaque son) : hauteur d'un son de la scène
+		-- (silhouettes, objets jetés, tremblement) multipliée par celle posée sur le son par Clément (L-386) au lieu de la
+		-- remplacer. Coupé : réécrite, comme avant. La montée de +6 % par silhouette reste une V0 (question à Clément).
+		local scaled = featureOn("UnboxSoundScale")
 		pcall(function()
-			(played :: any).PlaybackSpeed = pitch
+			if scaled then
+				-- Lot A, F-019 (L-386 : la hauteur posée par Clément sur le son compte) : multipliée, pas réécrite.
+				(played :: any).PlaybackSpeed = (played :: any).PlaybackSpeed * pitch
+			else
+				(played :: any).PlaybackSpeed = pitch
+			end
 		end)
 	end
 	return played :: Sound

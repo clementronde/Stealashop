@@ -4058,6 +4058,19 @@ local Features = {
 	UnboxV22Answers1612 = false,
 	-- A2 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	UnboxV22Answers1612Dev = true,
+	-- Lot A, passe A3 (F-010, première partie) : le film v22b (Audio API, hors du groupe SFX) suit le réglage SOUND EFFECTS
+	-- du joueur (attribut SfxVolume, de 0 à 1) sur son bus final (bloc ADAPT déclaré ; ShelfOpen/CinemaV22Scene, lu à chaque
+	-- ouverture). La version réduite (« Réduire les mouvements ») attend Clément (question 7). Éteint en PROD (C2) ; false =
+	-- volume 1, exactement comme avant.
+	CinemaV22PlayerSettings = false,
+	-- A3 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	CinemaV22PlayerSettingsDev = true,
+	-- Lot A, passe A3 (F-019 ; L-386) : à l'ouverture d'aujourd'hui (Reveal/Unbox), la hauteur d'un son de la scène
+	-- (silhouettes, objets jetés, tremblement) est multipliée par celle posée par Clément sur le son, au lieu de la
+	-- remplacer. Lu à chaque son. Éteint en PROD (C2) ; false = hauteur réécrite, exactement comme avant.
+	UnboxSoundScale = false,
+	-- A3 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	UnboxSoundScaleDev = true,
 }
 
 export type Features = typeof(Features)
