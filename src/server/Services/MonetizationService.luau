@@ -2185,7 +2185,7 @@ function MonetizationService.OfflineDouble.problem(player: Player): string?
 	if player.Parent ~= Players then
 		return "joueur absent"
 	end
-	return service.PaidProblem(player)
+	return (service :: any).PaidProblem(player) -- :: any : le nouveau solveur garde le type affiné par type()
 end
 
 -- Le don : les gains en attente × Offline.PaidMultiplier (erreur si refusé : don à refaire, PendingGrants). Sans yield.

@@ -38,7 +38,6 @@
 --       Open : l'écran est ouvert, ou un Claim vient de partir et l'argent n'est pas encore arrivé (lu par
 --       GainController) ; Pending : dollars en attente (attribut du serveur).
 
-local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -374,7 +373,7 @@ local function onDouble()
 	buyingUntil = os.clock() + BUY_OPEN_TIMEOUT
 	buyingId = offer.Id
 	local ok, err = pcall(function()
-		MarketplaceService:PromptProductPurchase(localPlayer, offer.Id)
+		game:GetService("MarketplaceService"):PromptProductPurchase(localPlayer, offer.Id)
 	end)
 	if not ok then
 		buyingUntil = 0
@@ -547,7 +546,10 @@ function OfflineController.Start()
 	notifier = sibling("NotifyController")
 
 	localPlayer:GetAttributeChangedSignal(Offline.PendingAttribute):Connect(onPendingChanged)
-	MarketplaceService.PromptProductPurchaseFinished:Connect(onPurchaseFinished) -- Cantin 17/12 : ×2
+	-- Cantin 17/12 : ×2. Service cherché ici (pas au require) : un faux Roblox sans MarketplaceService garde l'écran.
+	pcall(function()
+		game:GetService("MarketplaceService").PromptProductPurchaseFinished:Connect(onPurchaseFinished)
+	end)
 	local playerGui = localPlayer:WaitForChild("PlayerGui")
 	playerGui.ChildAdded:Connect(function(child: Instance)
 		if child.Name == SCREEN and child:IsA("ScreenGui") then
