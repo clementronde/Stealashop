@@ -8,7 +8,7 @@
 
 local ON = V7_PASS == "on"
 local SUPERETTE = "STORE_Z1_Superette"
-local GIFT_ID = "Z2_CapybaraOrange"
+local GIFT_ID = "Z3_ProjecteurGalaxie"
 
 local function hintsSent(player)
 	local seen = {}

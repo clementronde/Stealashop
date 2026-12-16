@@ -2,7 +2,7 @@
 -- Funnels (a414, vague GC7, 23/11 ; demande de Cantin : « des funnels dans le jeu ») : les entonnoirs envoyés à
 -- AnalyticsService par FunnelService. Le tutoriel garde l'entonnoir d'onboarding de Roblox (TutorialService, étapes
 -- Config/Tutorial.FunnelSteps, inchangé : c'est le parcours de chaque nouveau joueur, et ses bancs restent justes).
--- Lus dans le Creator Hub : tableau de bord de l'expérience > Analytics > Funnels (un onglet par entonnoir : 7 avec
+-- Lus dans le Creator Hub : tableau de bord de l'expérience > Analytics > Funnels (un onglet par entonnoir : 8 avec
 -- l'onboarding, sur 10 permis). Le joueur ne les voit jamais.
 --
 -- Interrupteurs : Features.Analytics et Config/Telemetry.Enabled ; l'un des deux à false = rien n'est envoyé.
@@ -109,6 +109,17 @@ local Funnels: { [string]: Funnel } = {
 			{ Key = "Grab", Name = "Objet pris" }, -- PvPService.OnTheftStarted
 			{ Key = "Exit", Name = "Sorti avec l objet" }, -- porteur hors du volume Bounds de la boutique volée
 			{ Key = "Deposit", Name = "Objet déposé chez soi" }, -- PvPService.OnTheftEnded, Stolen
+		},
+	},
+	-- 7. Cantin (16/12, L-940) : l'objet offert à la fin du tuto (Tutorial.V5.Gift), une fois par profil ; étapes envoyées
+	-- par TutorialService (FunnelService.StepOnce). Le joueur reste-t-il jusqu'au déverrouillage ?
+	TutoGift = {
+		Name = "TutoGift",
+		Mode = "Once",
+		Steps = {
+			{ Key = "Given", Name = "Cadeau de fin reçu" }, -- giveEndGift
+			{ Key = "Placed", Name = "Cadeau de fin posé" }, -- UnboxService.OnItemPlaced, l'objet offert
+			{ Key = "Unlocked", Name = "Cadeau de fin déverrouillé" }, -- en jeu à l'heure du déverrouillage, ou revenu après
 		},
 	},
 }

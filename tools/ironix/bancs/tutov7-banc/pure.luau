@@ -348,14 +348,14 @@ check(type(V4.PickHoldItem) == "function", "PickHoldItem existe")
 if type(V4.PickHoldItem) == "function" then
 	local guaranteed = Tutorial.GuaranteedItemId
 	local items = {
-		{ Uid = "a", ItemId = "Z2_CapybaraOrange", AntiTheft = true },
+		{ Uid = "a", ItemId = "Z3_ProjecteurGalaxie", AntiTheft = true },
 		{ Uid = "b", ItemId = "Z1_CanetteDeSoda", AntiTheft = true },
 		{ Uid = "c", ItemId = guaranteed, AntiTheft = true },
 		{ Uid = "d", ItemId = "Z1_Free", AntiTheft = nil },
 	}
 	check(guaranteed ~= "Z1_CanetteDeSoda" and V4.PickHoldItem(items, true) == "c", `sous antivol : l'objet du tuto ({guaranteed}) d'abord`)
 	check(V4.PickHoldItem({ items[1], items[2] }, true) == "b", "sans l'objet du tuto : le premier, jamais le cadeau de fin")
-	check(V4.PickHoldItem({ items[1] }, true) == nil, "le cadeau de fin seul : rien (20 min d'antivol)")
+	check(V4.PickHoldItem({ items[1] }, true) == nil, "le cadeau de fin seul : rien (long antivol)")
 	check(V4.PickHoldItem(items, false) == "d", "objet libre (PlaceItem) : le libre")
 	check(V4.PickHoldItem(nil, true) == nil, "inventaire pas lu : rien")
 end

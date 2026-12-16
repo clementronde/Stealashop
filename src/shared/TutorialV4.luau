@@ -891,7 +891,7 @@ end
 
 -- L-934 (3) : l'objet à mettre en main parmi les objets de l'inventaire (InventoryState : Uid, ItemId, AntiTheft) : sous
 -- antivol (antiTheft vrai) ou libre ; l'objet du tuto (Tutorial.GuaranteedItemId) d'abord, sinon le premier ; jamais l'objet
--- offert à la fin (V5.Gift), qui a ses 20 min d'antivol.
+-- offert à la fin (V5.Gift), qui a son long antivol.
 function TutorialV4.PickHoldItem(items: { any }?, antiTheft: boolean): string?
 	if type(items) ~= "table" then
 		return nil

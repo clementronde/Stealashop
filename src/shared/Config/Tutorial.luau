@@ -823,12 +823,12 @@ local Tutorial = {
 		-- (8) message de fin : CompleteTime s, puis tout est caché.
 		CompleteTime = 6,
 		-- (8) objet offert à la fin (une fois par profil, Tutorial.Gifts.EndGift), dans l'inventaire sous antivol, déverrouillé
-		-- LockSeconds s après le don (l'antivol de la pose au sol ne le raccourcit pas). V0 (calcul : rapport de L-905) : la
-		-- Capybara orange, Peu commun de la zone 2 hors tirage (catalogue v3, 250 $/s sans poids), seule de son ItemId à
-		-- exister ; absente du catalogue actif : pas de don.
+		-- LockSeconds s après le don (l'antivol de la pose au sol ne le raccourcit pas). Cantin (16/12, L-940) : le Galaxy
+		-- Projector, Rare de la zone 3 hors tirage (91 506 $/s sans poids ; avant : la Capybara orange, 250 $/s), 15 min ;
+		-- absent du catalogue actif : pas de don. Entonnoir TutoGift (Config/Funnels) : reçu, posé, déverrouillé.
 		Gift = {
-			ItemId = "Z2_CapybaraOrange",
-			LockSeconds = 1200,
+			ItemId = "Z3_ProjecteurGalaxie",
+			LockSeconds = 900,
 		},
 	},
 

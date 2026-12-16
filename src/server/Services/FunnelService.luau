@@ -32,6 +32,7 @@
 --     Exit     relevé : le porteur de l'objet volé est hors du volume Bounds de la boutique volée
 --     Deposit  PvPService.OnTheftEnded, résultat Stolen ; la session se ferme à toute fin de vol, ou quand l'intrus
 --              repart sans rien avoir pris
+--   TutoGift (Once, envoyé par TutorialService avec StepOnce) : Given, Placed, Unlocked (l'objet offert à la fin du tuto)
 --
 -- Une étape n'est envoyée qu'une fois par session (et une fois par profil pour FirstSteps et Progression) : Roblox ne
 -- compte que la 1re, mais chaque envoi compte dans sa limite (120 + 20 × joueurs requêtes par minute). Les étapes

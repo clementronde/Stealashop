@@ -1754,6 +1754,30 @@ end
 -- l'inventaire sous antivol (AntiTheft, UnlockAt = maintenant + V5.Gift.LockSeconds : l'heure promise, gardée à la pose au
 -- sol par UnboxService ; GetAntiTheftDelay plus bas l'empêche de la raccourcir). Pas de place ou objet absent du catalogue :
 -- rien (le don attendu reste noté, retenté à la reprise). Config/Items chargé au premier don (bancs à modules fixes).
+-- Cantin (16/12, L-940) : entonnoir TutoGift (Config/Funnels). FunnelService lu à l'appel (faux arbres des bancs sans lui).
+local function giftFunnel(player: Player, stepKey: string)
+	local ok, funnels = pcall(require, script.Parent:FindFirstChild("FunnelService") :: any)
+	if ok and type(funnels) == "table" then
+		pcall(funnels.StepOnce, player, "TutoGift", stepKey)
+	end
+end
+
+-- Étape Unlocked : le joueur est en jeu à l'heure du déverrouillage de l'objet offert (UnlockAt), ou revient après.
+-- shortcut: un « Open now » acheté avance UnlockAt sans avancer cette attente ; relire l'objet si la mesure doit le suivre.
+local function watchGiftUnlock(player: Player, data: Data)
+	for _, entry in data.Items do
+		local item = entry :: any
+		if item.Id == Tutorial.V5.Gift.ItemId and type(item.UnlockAt) == "number" then
+			task.delay(math.max(0, item.UnlockAt - serverNow()), function()
+				if player.Parent ~= nil then
+					giftFunnel(player, "Unlocked")
+				end
+			end)
+			return
+		end
+	end
+end
+
 local function giveEndGift(player: Player, data: Data): boolean
 	if gifted(data, GIFT_END) then
 		return false
@@ -1799,6 +1823,8 @@ local function giveEndGift(player: Player, data: Data): boolean
 	}
 	pcall(UnboxService.Refresh, player)
 	log(`{player.Name} : objet offert de fin {def.Id} ({uid}), déverrouillé dans {spec.LockSeconds} s`)
+	giftFunnel(player, "Given")
+	watchGiftUnlock(player, data)
 	return true
 end
 
@@ -1905,7 +1931,7 @@ end
 
 -- L-934, L-932 (tuto qui repartait à l'étape 4 après une remise à zéro) : tuto v7, un objet sous antivol de l'inventaire ne fait
 -- passer (ou rester) à l'étape 4 que s'il est l'objet du tuto (Tutorial.GuaranteedItemId) ou rangé depuis le début de cette
--- session ; jamais l'objet offert à la fin (V5.Gift, 20 min d'antivol) ni un objet d'une partie d'avant.
+-- session ; jamais l'objet offert à la fin (V5.Gift, sous antivol) ni un objet d'une partie d'avant.
 local function v7Stored(session: Session, data: Data): boolean
 	for _, entry in data.Items do
 		if isAntiTheft(entry) and (entry :: any).Spot == nil and entry.Id ~= Tutorial.V5.Gift.ItemId then
@@ -2487,6 +2513,8 @@ local function start(player: Player)
 		-- L-905 (8, tuto v5) : parti pendant le second vol guidé (ou inventaire plein à la fin) : le cadeau de fin à la reprise.
 		if v5() and gifted(data, GIFT_END_PENDING) then
 			giveEndGift(player, data)
+		elseif gifted(data, GIFT_END) then
+			watchGiftUnlock(player, data) -- L-940 : revenu avant ou après le déverrouillage
 		end
 		return
 	end
@@ -2857,11 +2885,14 @@ local function onItemStowed(player: Player, _itemUid: string, _itemId: string)
 	end
 end
 
-local function onItemPlaced(player: Player, _itemUid: string, _itemId: string)
+local function onItemPlaced(player: Player, _itemUid: string, itemId: string)
 	logFunnel(player, FUNNEL_SAFE)
 	logFunnel(player, FUNNEL_PLACED)
 	local session = sessions[player]
 	local data = DataService.Get(player)
+	if data and itemId == Tutorial.V5.Gift.ItemId and gifted(data, GIFT_END) then
+		giftFunnel(player, "Placed") -- L-940
+	end
 	if session then
 		tAction(player, "Placed")
 		milestone(session, "Placed")

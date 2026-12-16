@@ -10,7 +10,7 @@ local SUPERETTE = "STORE_Z1_Superette"
 local BREACH = Vector3.new(65, 0.9, 35.75) -- au pied de la vitre, 5 studs vers le magasin
 local EXIT = Vector3.new(65, 0.9, 25.75) -- au pied de la vitre, 5 studs vers la rue
 local SPOT = Vector3.new(17, 0, 24.5) -- ligne SAFE du tuto v4 (arche de la zone 1, côté safe)
-local GIFT_ID = "Z2_CapybaraOrange"
+local GIFT_ID = "Z3_ProjecteurGalaxie"
 
 local function telemetryOf(player, action)
 	local out = {}
@@ -214,14 +214,14 @@ do
 		check(stateOk(NOVA, 10, "TutorialComplete", nil), "(8) rapporté : TutorialComplete " .. describe(NOVA))
 		check(#telemetryOf(NOVA, "SecondSteal") == before + 1, "(7) mesure SecondSteal, une fois")
 		local gifts = giftsOf(data)
-		check(#gifts == 1, `(8) un objet offert, la Capybara orange ({#gifts})`)
+		check(#gifts == 1, `(8) un objet offert, le Galaxy Projector ({#gifts})`)
 		local gift = gifts[1] and gifts[1].entry
 		local now = Workspace:GetServerTimeNow()
-		check(gift ~= nil and gift.AntiTheft == true and gift.Spot == nil and gift.Source == "NPC" and gift.Zone == 2, "(8) dans l'inventaire, sous antivol, zone 2")
-		check(gift ~= nil and type(gift.UnlockAt) == "number" and gift.UnlockAt - now > 1199 and gift.UnlockAt - now <= 1200.01, `(8) déverrouillé dans 20 min ({gift and gift.UnlockAt and string.format("%.1f", gift.UnlockAt - now)} s)`)
+		check(gift ~= nil and gift.AntiTheft == true and gift.Spot == nil and gift.Source == "NPC" and gift.Zone == 3, "(8) dans l'inventaire, sous antivol, zone 3")
+		check(gift ~= nil and type(gift.UnlockAt) == "number" and gift.UnlockAt - now > 899 and gift.UnlockAt - now <= 900.01, `(8) déverrouillé dans 15 min ({gift and gift.UnlockAt and string.format("%.1f", gift.UnlockAt - now)} s)`)
 		check(data.Tutorial.Gifts.EndGift == true and data.Tutorial.Gifts.EndGiftPending == nil, "(8) don noté, plus attendu")
 		local delay = FakeUnbox.GetAntiTheftDelay(NOVA, GIFT_ID)
-		check(delay >= 1199, `(8) posé au sol tout de suite : l'antivol couvre les 20 min ({string.format("%.1f", delay)} s)`)
+		check(delay >= 899, `(8) posé au sol tout de suite : l'antivol couvre les 15 min ({string.format("%.1f", delay)} s)`)
 		check(FakeUnbox.GetAntiTheftDelay(NOVA, "Z2_BusEnGelatine") < 60, "(8) un autre objet : l'antivol d'avant")
 		step(Tutorial.V5.CompleteTime + 0.6)
 		check(NOVA:GetAttribute("TutorialStep") == 0, "(8) puis tout est caché (étape 0)")
