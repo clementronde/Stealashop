@@ -78,6 +78,17 @@ local RESERVE_KEY = "ShelfOpen" -- places de Highlight gardées chez ShelfBoxCon
 -- Sons provisoires (V0, relevé de la vague 31 ; Clément donnera les siens).
 local SOUND_FLAPS = "Unbox_Open"
 local SOUND_TICK = "UI_Click"
+-- Lot H (F-020, Features.EventShelfSounds / …Dev) : les sons de Clément de l'ouverture (L-386, Config/Unbox.New.OddsTickSound et
+-- UpgradeSound) : tic du compteur à la hauteur du son, sans montée ; note au passage d'un palier de chance.
+local SOUND_ODDS_TICK = "Unbox_OddsTick"
+local SOUND_TIER_NOTE = "Unbox_TierNote"
+local function eventSoundsOn(): boolean
+	local live = Shared:FindFirstChild("LiveFeatures")
+	local ok, on = pcall(function(): boolean
+		return live ~= nil and ((require(live :: ModuleScript) :: any).On("EventShelfSounds") == true)
+	end)
+	return ok and on == true
+end
 local SOUND_POP = "Unbox_UpgradePop"
 local SOUND_CONFETTI = "Unbox_Confetti"
 
@@ -1011,7 +1022,11 @@ local function updateOpening(session: Session, serverNow: number, clock: number)
 	if tick > session.LastTick then
 		local total = ShelfOpenState.ticksTo(session.Luck)
 		if tick - session.LastTick <= 2 then
-			playSound(SOUND_TICK, session.Core, Logic.tickPitch(tick, total))
+			if eventSoundsOn() then
+				playSound(SOUND_ODDS_TICK, session.Core) -- Lot H (F-020) : à la hauteur du son de Clément, sans montée
+			else
+				playSound(SOUND_TICK, session.Core, Logic.tickPitch(tick, total))
+			end
 		end
 		session.LastTick = tick
 		session.RowPopAt = clock
@@ -1029,7 +1044,11 @@ local function updateOpening(session: Session, serverNow: number, clock: number)
 		local tier = session.Tier
 		if tier then
 			-- a523 (L-442) : palier de la chance affichée, son mouvement.
+			local tierBefore: number = tier.index
 			LuckTierStyle.Set(tier, display)
+			if tierBefore > 0 and tier.index > tierBefore and eventSoundsOn() then
+				playSound(SOUND_TIER_NOTE, session.Core) -- Lot H (F-020) : la note du palier franchi (L-386)
+			end
 			LuckTierStyle.Step(tier, math.max(clock - session.TierClock, 0))
 			session.TierClock = clock
 		end

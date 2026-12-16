@@ -5,7 +5,8 @@
 --   1. Objet ramené en zone safe (CarryService.OnCarryEnded, résultat « Consumed » : rangé par UnboxService, ou volé
 --      et déposé par PvPService) : remote Fireworks à tous les joueurs (Features.SecuredFireworks, ou
 --      SecuredFireworksDev dans le jeu DEV) ; VfxController tire les feux aux points FireworksPoint (Config/Vfx.Fireworks,
---      un seul tir à la fois par point, côté client).
+--      un seul tir à la fois par point, côté client). Lot H (F-088, Features.FireworksRarity / …Dev) : le remote porte la
+--      rareté de l'objet (Config/Items), pour la teinte RarityTint et le MinRarity de FX_Fireworks.
 --   2. Annonces de valeur (Features.ValueAnnounce ou ValueAnnounceDev : Shared/Announce.valueOn) dans UI_Announce, à
 --      partir de Config/Announce.ValueMinIncome $/s (valeur de l'objet, mutation et poids compris, comme BB_Carry) :
 --      a. ramené en zone safe : SecuredText, aux autres joueurs (SecuredToSelf : à lui aussi). Un objet volé à un vrai
@@ -32,6 +33,7 @@ local Settings = require(Config:WaitForChild("Announce")) :: any
 local Formulas = require(Config:WaitForChild("Formulas"))
 local Mutations = require(Config:WaitForChild("Mutations"))
 local Announce = require(Shared:WaitForChild("Announce"))
+local Items = require(Config:WaitForChild("Items"))
 
 local CarryService = require(script.Parent:WaitForChild("CarryService")) :: any
 
@@ -56,6 +58,17 @@ end
 
 local function fireworksOn(): boolean
 	return Features.SecuredFireworks == true or (Features.SecuredFireworksDev == true and isDev())
+end
+
+-- Lot H (F-088) : la rareté part avec le remote Fireworks (Features.FireworksRarity, ou FireworksRarityDev dans le jeu DEV).
+local function fireworksRarityOn(): boolean
+	return Features.FireworksRarity == true or (Features.FireworksRarityDev == true and isDev())
+end
+
+-- Rareté de l'objet du payload, lue dans Config/Items par le serveur ; nil si l'objet est inconnu.
+local function rarityOf(payload: any): string?
+	local item = if type(payload.ItemId) == "string" then (Items :: any).ById[payload.ItemId] else nil
+	return if item ~= nil and type(item.Rarity) == "string" then item.Rarity else nil
 end
 
 -- a522 (L-455) : son de victoire du serveur allumé (Features.ServerWinSound, ou ServerWinSoundDev dans le jeu DEV).
@@ -150,7 +163,12 @@ local function onEnded(player: Player, payload: any, result: string, _reason: st
 	end
 	if fireworksOn() then
 		local ok, err = pcall(function()
-			net().Server.Fireworks:FireAll()
+			local rarity = if fireworksRarityOn() then rarityOf(payload) else nil
+			if rarity ~= nil then
+				net().Server.Fireworks:FireAll(rarity)
+			else
+				net().Server.Fireworks:FireAll()
+			end
 		end)
 		if ok then
 			counts.Fireworks += 1

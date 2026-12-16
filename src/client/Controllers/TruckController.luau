@@ -513,6 +513,19 @@ local function verticalHalf(frame: CFrame, size: Vector3): number
 	return (math.abs(frame.XVector.Y) * size.X + math.abs(frame.YVector.Y) * size.Y + math.abs(frame.ZVector.Y) * size.Z) / 2
 end
 
+-- Lot H (F-084, Features.TruckExplosionFx / …Dev) : FX_TruckExplosion de Clément (VfxController.Explosion) ; true = l'effet
+-- est parti, l'Explosion native n'est plus créée. Interrupteur coupé, effet absent ou erreur : false, native comme avant.
+local function explosionFxPlayed(origin: Vector3): boolean
+	local module = script.Parent:FindFirstChild("VfxController")
+	if module == nil or not module:IsA("ModuleScript") then
+		return false
+	end
+	local ok, played = pcall(function(): boolean
+		return (require(module :: ModuleScript) :: any).Explosion(origin) == true
+	end)
+	return ok and played == true
+end
+
 local function startBlast(watch: TruckWatch, age: number)
 	local model = watch.Model
 	local pivot = model:GetPivot()
@@ -563,7 +576,7 @@ local function startBlast(watch: TruckWatch, age: number)
 			playAt(boom, origin, EXPLOSION_HOLDER)
 		end
 	end
-	if TruckEvent.ExplosionFx and age <= FX_MAX_AGE then
+	if TruckEvent.ExplosionFx and age <= FX_MAX_AGE and not explosionFxPlayed(origin) then
 		local fx = Instance.new("Explosion")
 		fx.Position = origin
 		fx.BlastRadius = TruckEvent.ExplosionRadius

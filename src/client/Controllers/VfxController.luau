@@ -56,7 +56,8 @@
 --       a401 (vague GC4, vidéo de Cantin) : départ des `total` billets d'un ramassage (`wave` : numéro de la vague),
 --       puis chaque billet arrivé au compteur (ou fini de monter sans compteur) : rang 1 à `total`, dans l'ordre
 --       d'arrivée. Billets en fontaine (Vfx.Collect.Fountain) : un par Stagger s, dérive, vol presque fixe.
---   VfxController.Fireworks() -> number             a475 (L-371, remote Fireworks) : feux d'artifice aux points
+--   VfxController.Explosion(origin) -> boolean      Lot H (F-084) : FX_TruckExplosion à `origin`, sans son ; false = native gardée
+--   VfxController.Fireworks(rarityId?) -> number    a475 (L-371, remote Fireworks) : feux d'artifice aux points
 --       FireworksPoint de la map (Config/Vfx.Fireworks : FX_Fireworks, sinon FX_Escape ; un seul tir à la fois par point)
 --   VfxController.GetState() -> { Flyers, Bursts, ChaseGuard, Rarest, Fireworks }   (banc, barre de commande)
 
@@ -338,28 +339,74 @@ end
 -- Copie de `name` posée à `frame` : Emit(EmitCount × facteur) de chaque émetteur, lumières allumées
 -- puis éteintes en FadeTime, détruite après Duration. Renvoie la copie, ou nil.
 -- a521 (L-396 a) : `skip` = noms d'émetteurs qui ne partent pas (FX_Escape avec les feux d'artifice du monde).
-local function burst(name: string, frame: CFrame, skip: { string }?): Model?
+-- Lot H (chantier de fidélité, F-088 et F-084) : `options.Rarity` (ligne de Config/Rarities) teint les émetteurs et lumières
+-- qui portent l'attribut RarityTint (couleur de la rareté ; Secret : sa suite RainbowColors) et saute les émetteurs dont
+-- l'attribut MinRarity est au-dessus d'elle (L-371, réglages de Clément) ; `options.Silent` retire les Sound de la copie
+-- (un seul son : celui du jeu). Sans options : comme avant.
+type BurstOptions = { Rarity: any?, Silent: boolean? }
+local TINT_ATTRIBUTE = "RarityTint"
+local MIN_RARITY_ATTRIBUTE = "MinRarity"
+local EXPLOSION_FX = "FX_TruckExplosion" -- Assets/FX, livré par Clément (L-052)
+
+local function tinted(instance: Instance): boolean
+	local value = instance:GetAttribute(TINT_ATTRIBUTE)
+	return value ~= nil and value ~= false
+end
+
+local function rarityColors(rarity: any): ColorSequence
+	local rainbow = rarity.RainbowColors
+	if type(rainbow) == "table" and #rainbow > 1 then
+		local keys: { ColorSequenceKeypoint } = {}
+		for index, color in rainbow do
+			table.insert(keys, ColorSequenceKeypoint.new((index - 1) / (#rainbow - 1), color))
+		end
+		return ColorSequence.new(keys)
+	end
+	return ColorSequence.new(rarity.Color :: Color3)
+end
+
+local function belowMinimum(emitter: Instance, rarity: any): boolean
+	local minimum = emitter:GetAttribute(MIN_RARITY_ATTRIBUTE)
+	local floor = if type(minimum) == "string" then Rarities.ById[minimum] else nil
+	return floor ~= nil and rarity.Order < (floor :: any).Order
+end
+
+local function burst(name: string, frame: CFrame, skip: { string }?, options: BurstOptions?): Model?
 	local source = template(Vfx.FxFolder, name, "Model")
 	if source == nil then
 		return nil
 	end
+	local rarity: any = if options then options.Rarity else nil
+	local mute = options ~= nil and options.Silent == true
 	local factor = if reduced() then Vfx.OffEmitFactor else 1
 	local copy = (source :: Model):Clone()
 	prepare(copy)
 	local emitters: { ParticleEmitter } = {}
 	local lights: { Light } = {}
+	local sounds: { Instance } = {}
 	for _, descendant in copy:GetDescendants() do
 		if descendant:IsA("ParticleEmitter") then
 			local emitter = descendant :: ParticleEmitter
 			emitter.Enabled = false
-			if skip == nil or table.find(skip, emitter.Name) == nil then
+			if rarity ~= nil and tinted(emitter) then
+				emitter.Color = rarityColors(rarity)
+			end
+			if (skip == nil or table.find(skip, emitter.Name) == nil) and not (rarity ~= nil and belowMinimum(emitter, rarity)) then
 				table.insert(emitters, emitter)
 			end
 		elseif descendant:IsA("Light") then
 			local light = descendant :: Light
 			light.Enabled = false
+			if rarity ~= nil and tinted(light) then
+				light.Color = rarity.Color :: Color3
+			end
 			table.insert(lights, light)
+		elseif mute and descendant:IsA("Sound") then
+			table.insert(sounds, descendant)
 		end
+	end
+	for _, sound in sounds do
+		sound:Destroy()
 	end
 	copy:PivotTo(frame)
 	copy.Parent = Workspace
@@ -439,8 +486,12 @@ local fireworks: { [Instance]: Model } = {} -- [point] = copie encore là (un se
 
 -- a475 (L-371, remote Fireworks) : feux d'artifice sur chaque point FireworksPoint libre (Vfx.Fireworks.MaxPoints au
 -- plus) ; FX_Fireworks de Clément, sinon FX_Escape. Renvoie le nombre de tirs lancés.
-function VfxController.Fireworks(): number
+function VfxController.Fireworks(rarityId: string?): number
 	local spec = Vfx.Fireworks
+	-- Lot H (F-088) : rareté de l'objet ramené, envoyée par le serveur (CelebrationService, FireworksRarity) ; absente ou
+	-- inconnue : ni teinte ni MinRarity, comme avant.
+	local rarity: any = if type(rarityId) == "string" then Rarities.ById[rarityId] else nil
+	local options: BurstOptions? = if rarity ~= nil then { Rarity = rarity } else nil
 	local folder = folderOf(Vfx.FxFolder)
 	local found = if folder then folder:FindFirstChild(spec.Model, true) else nil
 	local name = spec.Model
@@ -459,7 +510,7 @@ function VfxController.Fireworks(): number
 		end
 		local current: Model? = fireworks[point]
 		if not (current and current.Parent ~= nil) then
-			local copy = burst(name, frameOf(point))
+			local copy = burst(name, frameOf(point), nil, options)
 			if copy then
 				fireworks[point] = copy
 				fired += 1
@@ -469,6 +520,20 @@ function VfxController.Fireworks(): number
 		end
 	end
 	return fired
+end
+
+-- Lot H (F-084, Features.TruckExplosionFx / …Dev) : explosion du camion et du fourgon blindé = FX_TruckExplosion de Clément
+-- posé à `origin` (BlastPoint), sans son (SFX_TruckExplosion, joué par l'appelant, reste le seul). Renvoie true si l'effet
+-- est parti ; false (interrupteur coupé ou modèle absent) : l'appelant garde son Explosion native, comme avant.
+function VfxController.Explosion(origin: Vector3): boolean
+	local live = Shared:FindFirstChild("LiveFeatures")
+	local ok, on = pcall(function(): boolean
+		return live ~= nil and ((require(live :: ModuleScript) :: any).On("TruckExplosionFx") == true)
+	end)
+	if not (ok and on == true) then
+		return false
+	end
+	return burst(EXPLOSION_FX, CFrame.new(origin), nil, { Silent = true }) ~= nil
 end
 
 function VfxController.TruckDust(model: Model): Model?
@@ -1242,8 +1307,8 @@ function VfxController.Start()
 	task.spawn(function()
 		local ok, err = pcall(function()
 			local Net = require(Shared:WaitForChild("Net"):WaitForChild("Net")) :: any
-			Net.Client.Fireworks:Connect(function()
-				VfxController.Fireworks()
+			Net.Client.Fireworks:Connect(function(rarityId: string?)
+				VfxController.Fireworks(rarityId)
 			end)
 		end)
 		if not ok then
