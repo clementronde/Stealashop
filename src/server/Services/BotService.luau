@@ -95,6 +95,7 @@
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
@@ -213,6 +214,8 @@ local SWING = "SwingBat" -- celle du joueur (Animations.Player)
 -- (PROD) ou BotWalkDev (jeu DEV). Coupé : Run au retour, comme avant.
 local WALK = "Walk"
 local WALK_ID = "rbxassetid://131553467994764"
+local GUARD_FOLDER = "Guards" -- comme GuardService (Assets/Guards)
+local GUARD_MODEL = "Guard_Z1" -- F-037 : source de la Walk du robot
 local IMPACT = "Impact"
 local SWING_SOUND = "SwingBat_Impact" -- MarkerSounds.Player
 -- Animations par défaut de Roblox gardées du script Animate quand le modèle n'a pas les siennes.
@@ -423,6 +426,16 @@ local function clementAvatar(): Model?
 	return copy
 end
 
+-- Jeu DEV (et TEST, LAB) : Config/ProductIds.IsDev, pour les interrupteurs X / XDev.
+local function isDevGame(): boolean
+	local module = Shared.Config:FindFirstChild("ProductIds")
+	if module == nil or not module:IsA("ModuleScript") then
+		return false
+	end
+	local ok, ids = pcall(require, module :: ModuleScript)
+	return ok and type(ids) == "table" and (ids :: any).IsDev == true
+end
+
 -- a539 (L-506) : Features.BotWalk, ou BotWalkDev dans le jeu DEV (Config/ProductIds.IsDev).
 local function walkOn(): boolean
 	if Features.BotWalk == true then
@@ -431,12 +444,31 @@ local function walkOn(): boolean
 	if Features.BotWalkDev ~= true then
 		return false
 	end
-	local module = Shared.Config:FindFirstChild("ProductIds")
-	if module == nil or not module:IsA("ModuleScript") then
-		return false
+	return isDevGame()
+end
+
+-- Chantier de fidélité, lot I (F-037) : Features.BotWalkFromGuard, ou BotWalkFromGuardDev dans le jeu DEV.
+local function walkFromGuardOn(): boolean
+	if Features.BotWalkFromGuard == true then
+		return true
 	end
-	local ok, ids = pcall(require, module :: ModuleScript)
-	return ok and type(ids) == "table" and (ids :: any).IsDev == true
+	return Features.BotWalkFromGuardDev == true and isDevGame()
+end
+
+-- F-037 : l'objet Walk du vigile Guard_Z1 (<Assets>/Guards/Guard_Z1/Animations/Walk, ReplicatedStorage puis
+-- ServerStorage), pour qu'une republication de Clément suive ; nil s'il n'est pas livré (la Walk à ID en dur reste).
+local function guardWalk(): Animation?
+	local roots: { Instance? } = { ReplicatedStorage:FindFirstChild(ASSETS), ServerStorage:FindFirstChild(ASSETS) }
+	for _, root in roots do
+		local guards = if root then root:FindFirstChild(GUARD_FOLDER) else nil
+		local guard = if guards then guards:FindFirstChild(GUARD_MODEL) else nil
+		local folder = if guard then guard:FindFirstChild(ANIMATIONS) else nil
+		local walk = if folder then folder:FindFirstChild(WALK) else nil
+		if walk ~= nil and walk:IsA("Animation") and (walk :: Animation).AnimationId ~= "" then
+			return walk :: Animation
+		end
+	end
+	return nil
 end
 
 -- Avatar R15 par défaut de Roblox (attend) ; nil s'il ne se crée pas.
@@ -497,9 +529,15 @@ local function prepare(model: Model): Model?
 			folder = created
 			animations = created
 		end
-		local walk = Instance.new("Animation")
+		local source = if walkFromGuardOn() then guardWalk() else nil
+		local walk: Animation
+		if source ~= nil then
+			walk = source:Clone() -- F-037 : la Walk des vigiles, republiée avec eux
+		else
+			walk = Instance.new("Animation")
+			walk.AnimationId = WALK_ID
+		end
 		walk.Name = WALK
-		walk.AnimationId = WALK_ID
 		walk.Parent = folder
 	end
 	local grouped = doorGroups()

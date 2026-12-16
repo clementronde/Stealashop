@@ -4004,6 +4004,18 @@ local Features = {
 	BannerRemoteBuy = false,
 	-- Lot H : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	BannerRemoteBuyDev = true,
+	-- Chantier de fidélité, lot I (F-030, 16/12) : la boucle Animations/Boucle des objets exposés et portés démarre à une
+	-- phase tirée de la position de l'objet (ItemLoopController) au lieu de 0 : deux copies du même objet ne bougent plus
+	-- ensemble. Lu à chaque reprise de la boucle. Éteint en PROD (C2) ; false = départ à 0, exactement comme avant.
+	ItemLoopPhase = false,
+	-- Lot I : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ItemLoopPhaseDev = true,
+	-- Lot I (F-037) : le robot de la boutique (BotService) copie l'objet Walk de Assets/Guards/Guard_Z1/Animations au lieu
+	-- de l'ID en dur (une republication de Clément suit) ; repli sur l'ID si le vigile ou sa Walk manque. Seulement quand la
+	-- Walk du robot est allumée (BotWalk). Éteint en PROD (C2) ; false = l'ID en dur, exactement comme avant.
+	BotWalkFromGuard = false,
+	-- Lot I : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	BotWalkFromGuardDev = true,
 }
 
 export type Features = typeof(Features)
