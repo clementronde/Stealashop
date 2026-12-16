@@ -20,7 +20,11 @@
 --     murs et plafond jamais), ce qui coupe la vue entre la caméra du film et la scène, dans le magasin de l'ouverture ;
 --     rendu après le film (fondu de sortie de HideShelves). Coupé : l'assert de la démo, comme avant ;
 --   F-011 (Features.RevealHostFix1612 / RevealHostFix1612Dev) : options.hote, le film ne rend que le champ de vision en
---     fin de film ; RevealController rend la place, le type et le sujet de la caméra dans la même image.
+--     fin de film ; RevealController rend la place, le type et le sujet de la caméra dans la même image ;
+--   F-007 et F-004 (Features.UnboxV22Answers1612 / UnboxV22Answers1612Dev, réponses de Clément du 16/12, L-922 réponse 3) :
+--     options.adapte ; le colis du film est le modèle de la zone du colis du rayon (Shared/BoxModel.Pick, attribut
+--     BoxModelZone ; repli BOX_<Rareté>), à la largeur visée de sa rareté ; le flash blanc et le son de la mutation ne se
+--     jouent que si le serveur a tiré une mutation d'effet. Coupé : BOX_<Rareté>, flash et son de la mutation du film.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -30,6 +34,7 @@ local Items = require(Config:WaitForChild("Items")) :: any
 local Weight = require(Config:WaitForChild("Weight")) :: any
 local UnboxPlan = require(Shared:WaitForChild("UnboxPlan")) :: any
 local ItemOdds = require(Shared:WaitForChild("ItemOdds")) :: any
+local BoxModel = require(Shared:WaitForChild("BoxModel")) :: any
 local Film = require(script.Parent:WaitForChild("CinemaV22")) :: any
 -- F-002 : Reveal/HideShelves (module voisin) ; absent (arbre d'un banc) : nil, l'assert de la démo.
 local HideShelves: any = (function(): any
@@ -110,6 +115,7 @@ export type Input = {
 	Base: CFrame, -- pied du colis au sol de l'allée, LookVector vers l'allée (côté caméra)
 	Store: Instance?, -- F-002 : le NPCStore de l'ouverture (meubles cachés seulement dedans) ; nil : l'assert de la démo
 	Exclude: { Instance }?, -- F-002 : jamais cachés par le film (colis du rayon, perso)
+	ShelfBox: Instance?, -- F-007 : le colis du rayon (attribut BoxModelZone : modèle de sa zone)
 }
 
 -- Options du film pour ce résultat, ou nil et la raison (l'ouverture d'aujourd'hui).
@@ -136,6 +142,23 @@ function CinemaV22Scene.Options(input: Input): (any?, string?)
 	local box = if boxes then boxes:FindFirstChild("BOX_" .. boite) else nil
 	if Film.Largeurs[boite] == nil or box == nil or box:FindFirstChild("Body") == nil or box:FindFirstChild("Lid") == nil then
 		return nil, "colis sans modèle"
+	end
+	-- F-007 : modèle de la zone du colis du rayon (même contrat : Body et Lid), sinon BOX_<Rareté>.
+	local adapte = featureOn("UnboxV22Answers1612")
+	local modele: Instance? = nil
+	if adapte and boxes ~= nil and input.ShelfBox ~= nil then
+		local shelf = input.ShelfBox :: Instance
+		local okPick, picked = pcall(function(): Instance?
+			local found: any = BoxModel.Pick(boxes, shelf:GetAttribute(BoxModel.ZoneAttribute), boite)
+			if typeof(found) ~= "Instance" then
+				return nil
+			end
+			local model = found :: Instance
+			return if model:FindFirstChild("Body") ~= nil and model:FindFirstChild("Lid") ~= nil then model else nil
+		end)
+		if okPick then
+			modele = picked
+		end
 	end
 	local effet = if type(input.Effect) == "string" and input.Effect ~= "" then input.Effect else nil
 	local lines = CinemaV22Scene.LinesFor(input.Weight)
@@ -200,6 +223,8 @@ function CinemaV22Scene.Options(input: Input): (any?, string?)
 		degager = degager, -- F-002 (nil : l'assert de la démo)
 		liberer = liberer,
 		hote = featureOn("RevealHostFix1612"), -- F-011
+		adapte = adapte, -- F-004 : flash et son de la mutation seulement avec une mutation d'effet
+		modele = modele, -- F-007 (nil : BOX_<Rareté>)
 	}, nil
 end
 

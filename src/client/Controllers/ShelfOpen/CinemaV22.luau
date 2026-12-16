@@ -382,7 +382,10 @@ end
     local objets=nouveau("Folder","Objets",banc)
     local fx=nouveau("Folder","Effets",banc)
     local sons=nouveau("Folder","Son",banc)
-        local box=copie(A.Boxes["BOX_"..q.boite],boites)
+-- ADAPT L-912 (3) : modèle du colis ouvert (zone du colis du rayon, options.modele) au lieu de BOX_<Rareté> ; largeur visée de sa rareté inchangée
+--|         local box=copie(A.Boxes["BOX_"..q.boite],boites)
+        local box=copie(if options.reference or not options.modele then A.Boxes["BOX_"..q.boite] else options.modele,boites)
+-- FIN ADAPT
         local haut,cible=LARGEURS[q.boite]*box:GetExtentsSize().Y/(1.08*box:GetExtentsSize().X),1.08
     local ancre=copie(interieur.FridgeShelf_1,fx)
     ancre.Name="Origine"
@@ -801,8 +804,12 @@ end
         note(q.nom,"RevGrave",.65,.91,.27,.11)
         note(q.nom+4,"RevMatiere",.38,1.04,.18)
         if grand then note(q.gel+6,"Grondement",.55,.8,.68,.085) end
+-- ADAPT L-912 (3) : son de la mutation seulement si le serveur a tiré une mutation d'effet (Clément 16/12, L-922 réponse 3)
+--|         if q.mutation then
+--|             note(q.mutation,"Mutation",.61,1.14,.36)
         if q.mutation then
-            note(q.mutation,"Mutation",.61,1.14,.36)
+            if options.reference or not options.adapte or options.effet then note(q.mutation,"Mutation",.61,1.14,.36) end
+-- FIN ADAPT
             if grand then note(q.taille,"RevMatiere",.44,1.22,.25) end
         end
         note(q.hud-7.5,"Tick",.23,.97,.070,.032)
@@ -1194,7 +1201,10 @@ end
     local function flash(f)
         local a=math.max(0,.68*(1-(f-q.eclat)/11))
         if f<q.eclat then a=0 end
-        if q.blanc and f>=q.blanc then
+-- ADAPT L-912 (3) : flash blanc de la mutation seulement si le serveur a tiré une mutation d'effet (Clément 16/12, L-922 réponse 3)
+--|         if q.blanc and f>=q.blanc then
+        if q.blanc and f>=q.blanc and (options.reference or not options.adapte or options.effet) then
+-- FIN ADAPT
             a=if f<q.mutation then sat((f-q.blanc)/(q.mutation-q.blanc)) else 1-sat((f-q.mutation)/14)
         end
         return a

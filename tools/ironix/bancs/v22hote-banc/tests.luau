@@ -160,6 +160,7 @@ make("ImageLabel", { Name = "Rays", ZIndex = 4 }, icon)
 
 local reveal = folder(controllers, "Reveal")
 moduleScript(reveal, "HideShelves", "client/Controllers/Reveal/HideShelves.luau")
+moduleScript(reveal, "Unbox", "client/Controllers/Reveal/Unbox.luau")
 local uiFolder = controllers:FindFirstChild("UI")
 moduleScript(uiFolder, "LocalHide", "client/Controllers/UI/LocalHide.luau")
 -- OverlapParams et GetPartBoundsInBox (séparation des axes, boîtes orientées ; pièces CanQuery seulement).
@@ -304,4 +305,125 @@ check(rc ~= nil and string.find(rc, "\tif scene.hostFix and LocalHide then\n\t\t
 	and string.find(rc, "\t\t\tLocalHide.Hide(hideKey(scene), part)\n", 1, true) ~= nil
 	and string.find(rc, "\t\t\tLocalHide.Show(hideKey(scene), part)\n", 1, true) ~= nil,
 	"F-013 RevealController : hideLocal et la remise passent par UI/LocalHide (allumé)")
+
+------------------------------------------------------------------------------------------------------------------------
+-- A2. F-007 : caisse de la zone du colis du rayon dans le film (UnboxV22Answers1612). Modèle BOX_Z2_Common (Body, Lid),
+-- colis du rayon marqué zone 2 (BoxModelZone, posé par le serveur) ; BoxPerZone allumé dans le jeu DEV.
+section("A2 F-007 caisse de zone")
+gondole.Parent = nil -- le meuble de F-002 retiré : allée dégagée pour la suite
+local BoxModel = sharedModule("BoxModel", "client")
+local zoneBox = make("Model", { Name = BoxModel.NameFor(2, "Common") }, boxes)
+local zbody = make("Part", { Name = "Body", Size = Vector3.new(3.2, 2.2, 1.8), CFrame = CFrame.new(0, 1.1, 0), Material = "Enum.Material.Wood" }, zoneBox)
+local zlid = make("Model", { Name = "Lid" }, zoneBox)
+make("Part", { Name = "LidTop", Size = Vector3.new(3.2, 0.2, 1.8), CFrame = CFrame.new(0, 2.3, 0) }, zlid)
+zoneBox.PrimaryPart = zbody
+local rayonBox = make("Model", { Name = "ShelfBox" }, Workspace)
+rayonBox:SetAttribute(BoxModel.ZoneAttribute, 2)
+local zoneOn = BoxModel.Enabled()
+check(zoneOn == true, "jeu DEV : modèles de zone allumés (BoxPerZoneDev)")
+local o7 = Scene.Options({ ItemId = common.Id, Weight = 3.2, Plan = UnboxPlan.parse("Hammer:Common|12|1.0"), Base = base(), ShelfBox = rayonBox })
+check(o7 ~= nil and (o7.modele == zoneBox) == ON and (o7.adapte == true) == ON,
+	`F-007 modèle du film : {if ON then "BOX_Z2_Common (zone du colis du rayon)" else "aucun (BOX_<Rareté>, comme avant)"} (lu {o7 and o7.modele and o7.modele.Name})`)
+local o7b = Scene.Options({ ItemId = common.Id, Weight = 3.2, Plan = UnboxPlan.parse("Hammer:Common|12|1.0"), Base = base(), ShelfBox = nil })
+check(o7b ~= nil and o7b.modele == nil, "F-007 sans colis du rayon : BOX_<Rareté>")
+local seenBox = nil
+ON_FRAME = function()
+	local root = Workspace:FindFirstChild("CinemaV22")
+	local v15 = if root then root:FindFirstChild("V15") else nil
+	local colis = if v15 then v15:FindFirstChild("Colis") else nil
+	local first = if colis then colis:GetChildren()[1] else nil
+	if first and seenBox == nil then
+		seenBox = first.Name
+	end
+end
+camera.CFrame = CFrame.new(0, 10, 20)
+local st7 = Scene.Start(o7)
+local t7 = 0
+while not st7.fini and t7 < 40 do
+	advance(0.5, 1 / 30)
+	t7 += 0.5
+end
+check(st7.fini and st7.erreur == nil and seenBox == (if ON then "BOX_Z2_Common" else "BOX_Common"),
+	`F-007 caisse montrée dans le film : {tostring(seenBox)} (erreur : {tostring(st7.erreur)})`)
+camera.CFrame = CFrame.new(0, 10, 20)
+
+-- A2. F-004 (première partie) : film Or (30 kg, 5 lignes) SANS mutation d'effet : le flash blanc de la mutation (voile
+-- entièrement blanc, alpha 1) ne se joue pas ; avec la mutation Gold : il se joue. Le flash de l'éclat (0,68 au plus) reste.
+section("A2 F-004 flash de la mutation")
+local function maxVoile(effet)
+	local top = 0
+	ON_FRAME = function()
+		local root = Workspace:FindFirstChild("CinemaV22")
+		local v15 = if root then root:FindFirstChild("V15") else nil
+		local voile = if v15 then v15:FindFirstChild("Voile", true) else nil
+		if voile then
+			top = math.max(top, 1 - voile.BackgroundTransparency)
+		end
+	end
+	local o = Scene.Options({ ItemId = common.Id, Weight = 30, Effect = effet, Plan = UnboxPlan.parse("Hammer:Common|1234|1.0"), Base = base() })
+	local st = Scene.Start(o)
+	local tt = 0
+	while not st.fini and tt < 40 do
+		advance(0.25, 1 / 30)
+		tt += 0.25
+	end
+	camera.CFrame = CFrame.new(0, 10, 20)
+	return top, o, st
+end
+local sansMut, oSans, stSans = maxVoile(nil)
+local avecMut, oAvec = maxVoile("Gold")
+check(oSans.rarete == "Or" and oAvec.rarete == "Or" and stSans.erreur == nil, "F-004 deux films Or joués (sans et avec mutation)")
+if ON then
+	check(sansMut < 0.69 and sansMut > 0.6, `F-004 sans mutation : pas de flash blanc de mutation (voile au plus {sansMut}, flash de l'éclat 0,68)`)
+else
+	check(sansMut > 0.95, `coupé : flash blanc de mutation joué même sans mutation, comme avant (voile {sansMut})`)
+end
+check(avecMut > 0.95, `F-004 avec mutation Gold : flash blanc joué (voile {avecMut})`)
+local muts = 0
+for _, p in PLAYED do
+	if p.name == "Mutation" then
+		muts += 1
+	end
+end
+check(muts > 0, `sons « Mutation » du film joués ({muts})`)
+
+-- A2. F-023 : Reveal/Unbox, colis mis à l'échelle par Clément (BoxScale) : pas de plancher OPEN_BOX_HEIGHT.
+section("A2 F-023 plancher et BoxScale")
+local Unbox = requireModule(reveal:FindFirstChild("Unbox"), "client")
+local scaled = make("Model", { Name = "BOX_Rare" }, Workspace)
+scaled:SetAttribute("BoxScale", 1.38)
+local plain = make("Model", { Name = "BOX_Rare" }, Workspace)
+local planRare = UnboxPlan.parse("Hammer:Rare|12|1.0")
+check(Unbox.ScaledByModel({ ShelfBox = scaled, Plan = planRare }) == ON, `F-023 colis du rayon avec BoxScale : sans plancher {if ON then "(allumé)" else "→ coupé : plancher comme avant"}`)
+check(Unbox.ScaledByModel({ ShelfBox = plain, Plan = planRare }) == false, "F-023 colis sans BoxScale (modèle BOX_Rare sans échelle) : plancher gardé")
+boxes:FindFirstChild("BOX_Rare"):SetAttribute("BoxScale", 1.38)
+check(Unbox.ScaledByModel({ ShelfBox = plain, Plan = planRare }) == ON, "F-023 modèle BOX_Rare mis à l'échelle : sans plancher (allumé)")
+local ub = SOURCES["client/Controllers/Reveal/Unbox.luau"]
+check(ub ~= nil and string.find(ub, "\tif not state.noFloor and scaledByModel(ctx) then\n\t\tstate.noFloor = true", 1, true) ~= nil
+	and string.find(ub, "\t\tnoFloor = noFloor(), -- L-896", 1, true) ~= nil, "F-023 Unbox.Begin : state.noFloor posé avant buildBox (UnboxChestV5 gardé)")
+
+-- A2. F-018 (texte de RevealController) et F-014 (vérification).
+section("A2 F-018 et F-014 (RevealController lu)")
+check(string.find(rc, "\t\tdevice = if deviceOn() then lowEndNow() else nil, -- lot A, F-018\n", 1, true) ~= nil
+	and string.find(rc, "\tlocal frozen = if scene then scene.device else nil\n", 1, true) ~= nil,
+	"F-018 appareil faible lu une fois au début de la scène, rendu tel quel ensuite")
+local direct = 0
+for _ in string.gmatch(rc, "lowEnd%(%)") do
+	direct += 1
+end
+local perScene = 0
+for _ in string.gmatch(rc, "lowEnd%(scene%)") do
+	perScene += 1
+end
+check(direct == 1 and perScene == 7, `F-018 usages : 7 avec la scène, 1 en direct (crateBegin, banc l789) ; lus {perScene} et {direct}`)
+local v22At = string.find(rc, "\tbeginV22(scene, slotFrame or CFrame.new(at), aisleDir) -- L-912 : avant tout le reste ; nil : l'ouverture d'aujourd'hui\n\tif scene.v22 then\n\t\treturn\n\tend", 1, true)
+local beginAt = string.find(rc, "\nlocal function begin(payload: Payload)\n", 1, true)
+local unboxAt = string.find(rc, "\t\tbeginUnbox(scene, slotFrame or CFrame.new(at), aisleDir)\n", 1, true)
+local crateCalls = 0
+for _ in string.gmatch(rc, "crateBegin%(scene, window%)") do
+	crateCalls += 1
+end
+check(beginAt ~= nil and v22At ~= nil and unboxAt ~= nil and beginAt < v22At and v22At < unboxAt and crateCalls == 1
+	and string.find(rc, "\nlocal function beginUnbox(", 1, true) ~= nil,
+	"F-014 la v22b sort de begin avant beginUnbox, seul appelant de crateBegin (Highlight de la caisse jamais posé dans le film)")
 summary(`banc v22hote {HOTE_PASS}`)

@@ -1024,6 +1024,28 @@ local function boxZoneOf(ctx: any): any
 	return if shelf then shelf:GetAttribute(BoxModel.ZoneAttribute) else nil
 end
 
+-- Lot A, F-023 (Features.UnboxBoxScaleFloor / UnboxBoxScaleFloorDev, lu au début de chaque ouverture ; L-896 : « la taille
+-- vient des modèles, pas du code ») : un colis mis à l'échelle de sa rareté par Clément (attribut BoxScale posé par
+-- tools/clement/box001_tailles_rarete.luau, sur le colis du rayon ou son modèle) garde sa taille : pas de plancher
+-- OPEN_BOX_HEIGHT, même sans UnboxChestV5. Coupé, ou colis sans BoxScale : comme avant.
+local function scaledByModel(ctx: any): boolean
+	if OPEN_BOX_HEIGHT == nil or not featureOn("UnboxBoxScaleFloor") then
+		return false
+	end
+	local ok, found = pcall(function(): boolean
+		local shelf = ctx.ShelfBox
+		if shelf and shelf:GetAttribute("BoxScale") ~= nil then
+			return true
+		end
+		local plan = ctx.Plan
+		local first = if plan and plan.Steps then plan.Steps[1] else nil
+		local template = if first then boxTemplate(first.Rarity, boxZoneOf(ctx)) else nil
+		return template ~= nil and template:GetAttribute("BoxScale") ~= nil
+	end)
+	return ok and found == true
+end
+Unbox.ScaledByModel = scaledByModel -- bancs
+
 local function copyOf(source: Instance?): Model?
 	if source and (source:IsA("Model") or source:IsA("BasePart")) then
 		local ok, copy = pcall(function()
@@ -3694,6 +3716,9 @@ function Unbox.Begin(ctx: Context): State
 	-- a523 (L-462) : Impacts attendus avant le coup final (ceux de la Config : les mêmes chez tous les joueurs).
 	for index = 1, #state.moves - 1 do
 		state.hitImpacts += #state.moves[index].Action.Impacts
+	end
+	if not state.noFloor and scaledByModel(ctx) then
+		state.noFloor = true -- lot A, F-023 : colis à l'échelle de sa rareté (BoxScale), sans plancher
 	end
 	buildBox(state)
 	local crateCtx = ctx.Crate

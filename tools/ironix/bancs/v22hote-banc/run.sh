@@ -25,22 +25,25 @@ fi
 B53="$NOTES/a150-banc/autres-bancs/a53-banc"
 total=0
 failed=0
+# Interrupteurs du lot A (A1, A2) coupés dans la passe off.
+SWITCHES="CinemaV22AisleFix RevealHostFix1612 UnboxBoxScaleFloor RevealDeviceLevel UnboxV22Answers1612"
 TMP="${KEEP_TMP:-$(mktemp -d)}"; mkdir -p "$TMP"; [ -z "${KEEP_TMP:-}" ] && trap 'rm -rf "$TMP"' EXIT
 for pass in on off; do
 	COPY="$TMP/src-$pass"
 	rm -rf "$COPY"; cp -r "$ROOT/src" "$COPY"
 	F="$COPY/shared/Config/Features.luau"
 	if [ "$pass" = "off" ]; then
-		perl -pi -e 's/^(\t)(CinemaV22AisleFixDev|RevealHostFix1612Dev) = true,/${1}${2} = false,/' "$F"
-		n=$(grep -cE "^	(CinemaV22AisleFixDev|RevealHostFix1612Dev) = false," "$F")
-		[ "$n" = 2 ] || echo "  (off : interrupteurs introuvables dans la copie : $n sur 2)"
+		for sw in $SWITCHES; do
+			perl -pi -e "s/^(\\t)${sw}Dev = true,/\${1}${sw}Dev = false,/" "$F"
+			grep -q "^	${sw}Dev = false," "$F" || echo "  (off : ${sw}Dev introuvable dans la copie)"
+		done
 	fi
 	OUT="$TMP/v22hote-$pass.luau"
 	{
 		printf -- '--!nocheck\nHOTE_PASS = "%s"\n' "$pass"
 		if [ "${VERBOSE:-}" = "1" ]; then echo "VERBOSE = true"; else echo "VERBOSE = false"; fi
 		tr -d '\r' < "$B53/stubs.luau"
-		(cd "$COPY" && find shared client/Controllers/ShelfOpen client/Controllers/Reveal/HideShelves.luau client/Controllers/UI/LocalHide.luau client/Controllers/RevealController.luau -name '*.luau' 2>/dev/null | sort) | while read -r f; do
+		(cd "$COPY" && find shared client/Controllers/ShelfOpen client/Controllers/Reveal/HideShelves.luau client/Controllers/Reveal/Unbox.luau client/Controllers/UI/LocalHide.luau client/Controllers/RevealController.luau -name '*.luau' 2>/dev/null | sort) | while read -r f; do
 			printf 'SOURCES["%s"] = [==========[\n' "$f"
 			tr -d '\r' < "$COPY/$f"
 			printf '\n]==========]\n'
@@ -60,5 +63,5 @@ for pass in on off; do
 	f=$(printf '%s' "$line" | grep -oE "[0-9]+ échec" | grep -oE "[0-9]+")
 	total=$((total + c)); failed=$((failed + f))
 done
-echo "banc v22hote (lot A, A1 : film dans n'importe quel magasin, caméra rendue par un seul système, masquage local à compteur) : $total vérification(s), $failed échec(s)"
+echo "banc v22hote (lot A, A1 et A2 : film dans tout magasin, caméra rendue par un seul système, masquage local à compteur, caisse de zone, flash de mutation, plancher BoxScale, appareil figé) : $total vérification(s), $failed échec(s)"
 exit $((failed > 0))

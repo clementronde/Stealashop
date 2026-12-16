@@ -4032,6 +4032,32 @@ local Features = {
 	RevealHostFix1612 = false,
 	-- A1 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	RevealHostFix1612Dev = true,
+	-- Lot A, passe A2 (F-023 ; L-896, BOX-001 v2 validé par Clément le 13/12 : « la taille vient des modèles, pas du
+	-- code ») : à l'ouverture d'aujourd'hui (Reveal/Unbox), un colis mis à l'échelle de sa rareté (attribut BoxScale sur le
+	-- colis du rayon ou son modèle BOX_) garde sa taille : plus de plancher OPEN_BOX_HEIGHT de 3 studs, même sans
+	-- UnboxChestV5. Lu au début de chaque ouverture. Éteint en PROD (C2) ; false (ou colis sans BoxScale) = exactement
+	-- comme avant.
+	UnboxBoxScaleFloor = false,
+	-- A2 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	UnboxBoxScaleFloorDev = true,
+	-- Lot A, passe A2 (F-018, première partie) : le niveau « appareil faible » (ShatterController.IsLowEnd : réglage du
+	-- joueur, images/s en direct, qualité) est lu UNE fois au début de chaque ouverture et passé tel quel à tous ses modules
+	-- (Reveal/Unbox, RevealGrow, Chest, Ceiling, Shelf, UnboxCinema) au lieu d'être relu en pleine scène ; trace DEV
+	-- « [Reveal] ouverture … : appareil faible = … (images/s ≈ …) ». La présence des effets validés sur appareil faible et
+	-- leur variante allégée attendent Clément (question 9). RevealController ; éteint en PROD (C2) ; false = relu en direct,
+	-- exactement comme avant.
+	RevealDeviceLevel = false,
+	-- A2 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	RevealDeviceLevelDev = true,
+	-- Lot A, passe A2 (réponses de Clément du 16/12 sur la v22b, L-922 réponse 3) : (F-007) le colis montré dans le film est
+	-- le modèle de la zone du colis du rayon (Shared/BoxModel, attribut BoxModelZone ; repli BOX_<Rareté>), à la largeur
+	-- visée de sa rareté ; (F-004, première partie) le flash blanc et le son de la mutation du film ne se jouent que si le
+	-- serveur a tiré une mutation d'effet. Blocs ADAPT déclarés (ShelfOpen/CinemaV22), options posées par
+	-- ShelfOpen/CinemaV22Scene, lu à chaque ouverture. Éteint en PROD (C2) ; false = BOX_<Rareté>, flash et son de la
+	-- mutation du film comme avant.
+	UnboxV22Answers1612 = false,
+	-- A2 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	UnboxV22Answers1612Dev = true,
 }
 
 export type Features = typeof(Features)
