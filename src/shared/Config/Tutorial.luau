@@ -625,6 +625,8 @@ local Tutorial = {
 			FindOpenStore = { Name = "Window", KeepNear = true },
 			StealAnother = { Name = "Window", KeepNear = true },
 			PlaceFloorItem = { Name = "Window", KeepNear = true },
+			-- L-934 (8, tuto v7) : la nuit pendant un vol du tuto, le tapis (indice NightTrain de TutorialService).
+			NightTrain = { Tag = "Treadmill" },
 		} :: { [string]: { Tag: string?, Name: string?, KeepNear: boolean? } },
 		-- Décision 5 (section 10 V2, ITEM SECURED) : la vignette de l'objet vole jusqu'à sa case (barre ou sac) en FlyTime s.
 		FlyTime = 0.6, -- V0 proposé
@@ -827,6 +829,64 @@ local Tutorial = {
 		Gift = {
 			ItemId = "Z2_CapybaraOrange",
 			LockSeconds = 1200,
+		},
+	},
+
+	-- Tuto v7 (L-934, validé par Clément le 16/12 ; TUT-002 section v7 ; Features.TutorialV7, TutorialV7Dev dans le jeu DEV,
+	-- par-dessus le tuto v5 et son correctif). Une action par consigne, 2 à 5 mots, aucune sous-ligne (sauf « $X / $110 » et le
+	-- cadeau), tout le reste de l'écran caché, coche et tic à chaque consigne réussie. Textes de la planche v7 de Clément ;
+	-- les autres valeurs sont des V0 (dites dans le rapport du lot).
+	V7 = {
+		Texts = {
+			BreakWindow = "BREAK THE WINDOW", -- étape 2 : SMASH, KEEP HITTING et SELECT YOUR FISTS fusionnés, « WINDOW » partout
+			OpenBox = "OPEN THE BOX", -- étape 3 : GO TO THE BOX et KEEP HOLDING fusionnés
+			TakeShelf = "TAKE THE ITEM", -- étape 4 : l'objet sorti du colis
+			RunToShop = "RUN TO YOUR SHOP!", -- étape 5 : RUN TO SAFETY, ITEM SECURED et GO TO YOUR SHOP fusionnés
+			PlaceFloor = "PLACE IT ON THE FLOOR", -- étape 6 : TRY THE GOLD RING fusionné
+			WaitSeconds = "WAIT {n} SECONDS", -- étape 7 : décompte dans la consigne
+			WaitOne = "WAIT 1 SECOND",
+			Treadmill = "RUN ON THE TREADMILL", -- étape 11 : STEP ON, STAY ON et BACK ON fusionnés
+			GetCash = "GET ${price}", -- étape 12 : COLLECT MORE CASH
+		} :: { [string]: string },
+		-- L-934 (8) : consigne pendant un test de crochetage de l'ouverture (UI_Lockpick ouvert, LockpickController) ; V0 de
+		-- 4 mots, absente de la planche. {key} : le bouton de la manette lu sur la manette branchée (ButtonX).
+		Lockpick = {
+			Keyboard = "PRESS E IN THE ZONE",
+			Touch = "TAP IN THE ZONE",
+			Gamepad = "PRESS {key} IN THE ZONE",
+		} :: { [string]: string },
+		-- L-934 (5) : ordre des consignes (clés de Resolve) : une consigne plus loin dans cet ordre (à la même étape, ou à une
+		-- étape suivante) est une étape réussie : coche (V4.CheckTime s) et tic, la nouvelle consigne seulement après. Clés
+		-- absentes et indices de nuit : jamais de coche.
+		Order = {
+			GoToStore = 1, StealAnother = 1, FindOpenStore = 1, WaitWindow = 1, Smash = 2, GoToBox = 3, OpenBox = 3,
+			OutOfLight = 3, Lockpick = 4, Opening = 4, TakeItem = 5, RunToSafety = 6, GoToShop = 6, PlaceFloor = 7,
+			Unlocking = 8, TakeUnlocked = 9, DisplayItem = 10, StepOnPad = 11, StepOnTreadmill = 12, StayOnTreadmill = 12,
+			CollectMore = 13, GoToToolShop = 14, OpenShop = 14, BuyTool = 15, TutorialComplete = 99,
+		} :: { [string]: number },
+		-- Tic de la coche : le premier son d'Assets/Sounds qui existe (UI_Tuto_Check s'il est livré, sinon UI_Click, le tic
+		-- court du jeu). V0 : la fiche laisse le choix à Cantin.
+		CheckSounds = { "UI_Tuto_Check", "UI_Click" } :: { string },
+		-- L-934 (3) : dans sa boutique, l'objet du tuto (sous antivol) est mis en main et le mode pose démarre
+		-- (InventoryController.HoldItem) ; un objet libre sans présentoir (PlaceItem) est mis en main. Relancé au plus toutes
+		-- les AutoHoldRetry s (mode pose quitté, réponse du serveur pas encore là). V0.
+		AutoHoldRetry = 2,
+		-- L-934 (6, validé) : « +$X » (le gain réel du premier encaissement, attribut CashGainAttribute posé par
+		-- TutorialService) dans ObjectiveBonus de Clément (UI_TutorialObjective, facultatif : absent, rien), posé sur la plaque,
+		-- BonusTime s, sans trajet vers le compteur.
+		BonusTime = 1,
+		CashGainAttribute = "TutorialCashGain",
+		-- L-934 (1) et L-932 (a, d) : pendant le tuto, masque de Controllers/UI/HudMask (clé V5.Mask.Key) : ces écrans entiers
+		-- cachés (HUD, annonces, bandeaux, offres, pubs), rendus à la fin ; la barre d'objets (Hotbar) aussi, sauf quand la
+		-- consigne l'éclaire (case de l'outil ou de l'objet). Les écrans de HeistFeel.NeverMask ne sont jamais touchés.
+		Mask = {
+			Hotbar = "UI_Hotbar",
+			Screens = {
+				"UI_HUD", "UI_EventPills", "UI_EventPills_F2R", "UI_EventBanner", "UI_ZoneBanner", "UI_Announce",
+				"UI_Announcement", "UI_AnnounceChat", "UI_AdminAbuseBanner", "UI_TreadmillAd", "UI_TreadmillAd_F2R",
+				"UI_StarterPack", "UI_Rewards", "UI_Offline", "UI_NextPurchase", "UI_Quests", "UI_Poll", "UI_HelpInvite",
+				"UI_Wheel", "UI_RobuxShop", "UI_RobuxShop_v2", "UI_TrainingTiers", "UI_TrainingTiersFallback",
+			} :: { string },
 		},
 	},
 

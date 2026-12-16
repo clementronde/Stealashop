@@ -3893,6 +3893,18 @@ local Features = {
 	TreadmillLevelRobux = false,
 	-- L-467 partie 1 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TreadmillLevelRobuxDev = true,
+	-- L-934 (Clément 16/12, tuto v7 validé ; TUT-002 section v7) et constats du Play de L-932 : par-dessus TutorialV5 et
+	-- TutorialV5Fix (Config/Tutorial.V7). Une action par consigne, aucune sous-ligne (sauf « $X / $110 » et le cadeau), rien
+	-- pendant l'ouverture sauf le crochetage ; tout le HUD, les annonces, bandeaux, offres et pubs cachés (HudMask, clé
+	-- Tutorial), barre d'objets seulement quand une case est éclairée ; coche et tic à chaque consigne réussie ; objet du tuto
+	-- mis en main et mode pose lancé dans sa boutique ; antivol « WAIT {n} SECONDS » ; « +$X » sur la plaque ; plus de
+	-- BreakFaster ; la nuit d'un vol : le tapis ; rectangle gardé dans l'écran, flèche de bord jamais en bas, pas de chevron
+	-- sous les pieds ; plus de reprise à l'étape 4 pour un ancien objet sous antivol. TutorialService, TutorialController,
+	-- TutorialV4Controller, Shared/TutorialV4 ; lu à chaque contrôle et à chaque passe. Éteint en PROD (décision C2 : première
+	-- minute du joueur) ; false = le tuto v5 d'aujourd'hui, exactement.
+	TutorialV7 = false,
+	-- L-934 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TutorialV7Dev = true,
 }
 
 export type Features = typeof(Features)

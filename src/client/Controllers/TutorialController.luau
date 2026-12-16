@@ -168,6 +168,11 @@ end
 local function fixOn(): boolean
 	return v5On() and (Features.TutorialV5Fix == true or (Features.TutorialV5FixDev == true and isDev))
 end
+-- L-934 (tuto v7, Features.TutorialV7, TutorialV7Dev dans le jeu DEV), par-dessus le tuto v5, relu à chaque appel : L-932 (b),
+-- le rectangle de la cible du monde ramené dans l'écran (jamais hors de l'écran, voile entier autour).
+local function v7On(): boolean
+	return v5On() and (Features.TutorialV7 == true or (Features.TutorialV7Dev == true and isDev))
+end
 -- L-905 correctif (2) : AbsolutePosition est le même repère pour tous les écrans (celui d'un écran qui garde la barre de
 -- Roblox) ; l'origine d'un écran qui l'ignore y est à -58 px (barre de 58 px : Root de UI_TutorialGesture mesuré à y -58). Le
 -- coin haut gauche du rectangle, dans l'écran de Focus : la position absolue du bouton, moins la marge, moins l'origine absolue
@@ -900,6 +905,9 @@ end
 -- Cibles du monde (L-603, Features.TutorialV2, Config/Tutorial.V2)
 ------------------------------------------------------------------------------
 
+-- L-934 (tuto v7) : px au moins de la partie visible d'une cible du monde pour l'encadrer (V0).
+local V7_MIN_RECT = 8
+
 -- Les 8 coins d'une boîte (signes, × demi-taille).
 local CORNERS: { Vector3 } = {}
 for _, x in { -1, 1 } do
@@ -1074,6 +1082,15 @@ local function worldRect(ignoreInset: boolean): (Vector2?, Vector2?)
 	local viewport = camera.ViewportSize
 	if maxX < 0 or maxY < 0 or minX > viewport.X or minY > viewport.Y then
 		return nil, nil -- hors de l'écran
+	end
+	-- L-934, L-932 (b) (tuto v7) : la partie visible seulement : un coin projeté très loin (cible tout près de la caméra) ne pousse
+	-- plus le rectangle hors de l'écran ni le voile sur une moitié ; moins de V7Min px de large ou de haut : rien.
+	if v7On() then
+		minX, minY = math.max(minX, 0), math.max(minY, 0)
+		maxX, maxY = math.min(maxX, viewport.X), math.min(maxY, viewport.Y)
+		if maxX - minX < V7_MIN_RECT or maxY - minY < V7_MIN_RECT then
+			return nil, nil
+		end
 	end
 	local width, height = maxX - minX, maxY - minY
 	if width > viewport.X * V2.MaxScreenShare and height > viewport.Y * V2.MaxScreenShare and not whole then

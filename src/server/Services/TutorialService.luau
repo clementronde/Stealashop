@@ -232,6 +232,13 @@
 --     fini quand l'objet est rangé à la ligne SAFE (SecondSteal), ou au bout de V5.SecondStealTimeout s ; puis
 --     TutorialComplete V5.CompleteTime s et l'objet offert (giveEndGift : V5.Gift, une fois par profil, sous antivol jusqu'à
 --     LockSeconds s après le don) ; parti avant : le cadeau à la reprise (start). Le step envoyé reste celui de la fin (10).
+-- Tuto v7 (L-934, Clément 16/12 ; Features.TutorialV7, TutorialV7Dev dans le jeu DEV, par-dessus le v5, relu à chaque contrôle ;
+-- consignes : Shared/TutorialV4, client). Éteint : le v5 ci-dessus, exactement. Allumé :
+--   - fin : plus de BreakFaster, le second vol guidé dès le contrôle suivant ;
+--   - nuit (v7Night) : à la place de NightClosed, ou d'une cible dans le couloir fermé, l'indice NightTrain vers son tapis ;
+--   - un objet sous antivol de l'inventaire ne fait passer à l'étape 4 que s'il est l'objet du tuto ou rangé pendant cette
+--     session (v7Stored : plus de reprise à l'étape 4 après une remise à zéro, L-932) ;
+--   - premier encaissement (étape 5) : son montant dans l'attribut Tutorial.V7.CashGainAttribute du Player (« +$X » du client).
 -- Mesures (agent B, server/Services/TutorialTelemetry, chargé s'il est là : sinon rien) : Action ControlTaken, HitTried,
 -- HitAccepted (variante = la vitre), OwnBreak, AssistedEntry, SafeReached, Placed, Displayed, TreadmillEnter, TreadmillLeave,
 -- Collected, Bought, SecondSteal, ShopOpened (tranche 2 : remote TutorialShopOpened du client, tuto v4 seulement, étape 7,
@@ -403,6 +410,8 @@ type Session = {
 	secondUntil: number,
 	secondDone: boolean,
 	completeUntil: number,
+	-- L-934 (tuto v7) : os.time() du début de cette session (objets rangés depuis : ceux du tuto).
+	startedTime: number,
 }
 
 local IS_STUDIO = RunService:IsStudio()
@@ -437,6 +446,10 @@ end
 -- L-905 (tuto v5, voir l'en-tête) : par-dessus le tuto v4, relu à chaque appel.
 local function v5(): boolean
 	return v4() and auditOn("TutorialV5")
+end
+-- L-934 (tuto v7, voir l'en-tête) : par-dessus le tuto v5, relu à chaque appel.
+local function v7(): boolean
+	return v5() and auditOn("TutorialV7")
 end
 local function trainDuration(): number
 	return if auditOn("TutorialTrain5") then Tutorial.V4.TrainDuration else Tutorial.TrainDuration
@@ -1723,7 +1736,11 @@ local function endByGame(session: Session, data: Data, why: string)
 		local marks = gifts :: { [string]: boolean }
 		marks[GIFT_END_PENDING] = true
 		log(`{session.player.Name} : fin du tuto à l'étape {session.step} ({why}), second vol guidé (tuto v5)`)
-		send(session, session.step, "BreakFaster", nil)
+		-- L-934 (7) : tuto v7, plus de BREAK WINDOWS FASTER (3 s sans action) : le second vol dès le contrôle suivant
+		-- (Tutorial.Tick s au plus, evaluateSecond).
+		if not v7() then
+			send(session, session.step, "BreakFaster", nil)
+		end
 		pcall(TutorialService.OnStepChanged, session.player, 0, if TutorialService._Skipping then "Skip" else "End") -- L-811
 		return
 	end
@@ -1785,12 +1802,30 @@ local function giveEndGift(player: Player, data: Data): boolean
 	return true
 end
 
+-- L-934 (8, tuto v7) : la nuit ne casse plus un vol du tuto. Au lieu de « STREET OPENS IN » (rien à faire) ou d'une cible
+-- dans le couloir fermé (rectangle posé sur le mur de nuit, L-932 b) : NightTrain, le tapis de sa boutique (RUN ON THE
+-- TREADMILL), jusqu'à l'aube. Un joueur dans le couloir (Night : rentrer) ou qui porte un objet ne change pas.
+local function v7Night(session: Session, hint: string?, target: Vector3?): (string?, Vector3?)
+	if hint == "Night" or npcPayload(session.player) ~= nil then
+		return hint, target
+	end
+	local closed = hint == "NightClosed"
+	if not closed and target ~= nil and NightCycleService.GetPhase() == "Night" then
+		local ok, inside = pcall(NightCycleService.IsInCorridor, target)
+		closed = ok and inside == true
+	end
+	if closed then
+		return "NightTrain", machinePoint(session.player, TREADMILL_TAG)
+	end
+	return hint, target
+end
+
 -- L-905 (7, tuto v5) : indice et cible du second vol guidé (après BREAK WINDOWS FASTER) : nuit d'abord ; objet sur la tête : sa
 -- boutique ; magasin ouvert où il peut entrer (ou celui où il est) : son colis qui s'ouvre, l'objet sorti, sinon le colis
 -- (SecondBox, jamais « GO INSIDE ») ; vitrine intacte : STEAL ANOTHER ITEM ; rien d'attaquable : WaitWindow.
 local function secondGuidance(session: Session, position: Vector3?): (string?, Vector3?)
 	local player = session.player
-	if os.clock() - session.outroStart < Tutorial.V4.OutroFirst then
+	if os.clock() - session.outroStart < Tutorial.V4.OutroFirst and not v7() then -- L-934 (7) : v7, plus de BreakFaster
 		return "BreakFaster", nil
 	end
 	local phase = NightCycleService.GetPhase()
@@ -1844,6 +1879,9 @@ local function evaluateSecond(session: Session, data: Data, position: Vector3?)
 		return
 	end
 	local hint, target = secondGuidance(session, position)
+	if v7() then
+		hint, target = v7Night(session, hint, target) -- L-934 (8)
+	end
 	send(session, session.step, hint, target)
 end
 
@@ -1865,6 +1903,21 @@ local function readShield(session: Session)
 	session.shielded = shielded
 end
 
+-- L-934, L-932 (tuto qui repartait à l'étape 4 après une remise à zéro) : tuto v7, un objet sous antivol de l'inventaire ne fait
+-- passer (ou rester) à l'étape 4 que s'il est l'objet du tuto (Tutorial.GuaranteedItemId) ou rangé depuis le début de cette
+-- session ; jamais l'objet offert à la fin (V5.Gift, 20 min d'antivol) ni un objet d'une partie d'avant.
+local function v7Stored(session: Session, data: Data): boolean
+	for _, entry in data.Items do
+		if isAntiTheft(entry) and (entry :: any).Spot == nil and entry.Id ~= Tutorial.V5.Gift.ItemId then
+			local at = (entry :: any).At
+			if entry.Id == Tutorial.GuaranteedItemId or (type(at) == "number" and at >= session.startedTime) then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 -- Étape suivante si la condition de l'étape en cours est remplie, ou étape d'avant pour un retour en
 -- arrière (voir l'en-tête) ; nil si rien ne change.
 local function transition(session: Session, data: Data, position: Vector3?, carrying: boolean): (number?, string?)
@@ -1873,6 +1926,9 @@ local function transition(session: Session, data: Data, position: Vector3?, carr
 		return STEP_DISPLAY, "objet du tuto posé au sol"
 	end
 	local stored = findAntiTheftItem(data, false) ~= nil
+	if v7() then
+		stored = v7Stored(session, data) -- L-934 : plus de saut à l'étape 4 pour un ancien objet sous antivol
+	end
 	if step < STEP_PLACE and (carrying or stored) then
 		return STEP_PLACE, if carrying then "objet sur la tête" else "objet sous antivol dans l'inventaire"
 	end
@@ -2352,6 +2408,9 @@ local function evaluate(session: Session)
 		hint, target = guidance(session, data, position)
 		have, need = progressOf(session, data)
 	end
+	if v7() then
+		hint, target = v7Night(session, hint, target) -- L-934 (8)
+	end
 	-- Cantin 14/12 (mesures) : déverrouillage vu, puis exposition (délai depuis le déverrouillage).
 	if session.step == STEP_DISPLAY then
 		if hint == "TakeUnlocked" and session.unlockedAt == nil then
@@ -2384,6 +2443,7 @@ local function newSession(player: Player, step: number): Session
 		sent = nil,
 		guaranteed = false,
 		startedAt = os.clock(),
+		startedTime = os.time(),
 		botHeld = false,
 		botStolen = false,
 		outroUntil = 0,
@@ -2829,6 +2889,10 @@ local function onCashOut(player: Player, amount: number, source: string)
 		milestone(session, "Collected")
 		if session.step == STEP_DISPLAY then
 			session.cashedOut = true
+			-- L-934 (6, tuto v7) : le gain réel du premier encaissement, que le client pose sur la plaque (« +$X »).
+			if v7() then
+				player:SetAttribute(Tutorial.V7.CashGainAttribute, amount)
+			end
 		end
 		evaluate(session)
 	end

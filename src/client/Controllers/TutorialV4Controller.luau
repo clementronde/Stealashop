@@ -76,6 +76,13 @@
 -- absents : comme avant ; la flèche de bord reste, cible hors de l'écran) ; main posée sur l'élément d'écran d'après les
 -- AbsolutePosition ; pendant le tuto, masque HudMask Tutorial.V5.Mask (ADMIN, colonnes du HUD), retiré à la fin. GetState :
 -- Ground, Arrow3D, Masked.
+-- L-934 (tuto v7, Features.TutorialV7 par-dessus le v5 ; Config/Tutorial.V7 ; TUT-002 section v7) : ctx.v7 (consignes de la
+-- planche v7, Shared/TutorialV4) ; masque HudMask v7 (tout le HUD, annonces, bandeaux, offres, pubs, barre d'objets sauf quand
+-- la consigne éclaire une case) ; coche et tic à chaque consigne réussie (V7Rank), l'ancienne gardée V4.CheckTime s ; décompte
+-- de l'antivol sans transition ; objet du tuto mis en main et mode pose lancé dans sa boutique (InventoryController.HoldItem) ;
+-- consigne du crochetage pendant l'ouverture (LockpickController) ; « +$X » du premier encaissement sur la plaque
+-- (ObjectiveBonus de Clément, facultatif) ; flèche de bord jamais en bas de l'écran ; aucun chevron sous les pieds. GetState :
+-- Mask, CheckHold, Bonus.
 --
 -- API (client) :
 --   TutorialV4Controller.GetState() -> { On, Key, Text, Sub, Gesture, Demo, Gui, Corners, Input, Edge, Goal, Fallback, Aid,
@@ -1833,9 +1840,14 @@ local function fxAsset(name: string): Instance?
 end
 
 -- Distances au joueur (studs) des pointes des chevrons, pour une cible à `distance` studs (TUT-002 : « plus gros, plus serrés »).
-local function groundLayout(distance: number, spec: any): { number }
+-- L-934, L-932 (c) (near : tuto v7) : plus de chevron sous les pieds : quand le dernier ne tiendrait pas à Lead studs du
+-- joueur (cible à moins de Lead + EndGap studs), aucun.
+local function groundLayout(distance: number, spec: any, near: boolean?): { number }
 	local count = math.clamp(math.floor((distance - spec.Lead - spec.EndGap) / spec.Spacing) + 1, 1, spec.Max)
 	local limit = math.max(distance - spec.EndGap, 0)
+	if near and limit < spec.Lead then
+		return {}
+	end
 	local out: { number } = {}
 	for i = 0, count - 1 do
 		table.insert(out, math.min(spec.Lead + spec.Spacing * i, limit))
@@ -1854,7 +1866,7 @@ type Chevron = { model: Instance, image: GuiObject?, shown: boolean }
 local chevrons: { Chevron } = {}
 local chevronSource: Instance? = nil -- le Chevron du modèle de Clément copié dans `chevrons`
 -- posés par refresh (consigne de déplacement, loin de la cible ; source : le modèle de Clément, cherché à 10 Hz) :
-type Wanted3d = { target: Vector3, object: Instance?, source: Instance }
+type Wanted3d = { target: Vector3, object: Instance?, source: Instance, v7: boolean? } -- v7 : L-934 (rien sous les pieds)
 local Arrow3d = { GroundWanted = nil :: Wanted3d?, GroundCount = 0, Clone = nil :: Instance?, Anchor = nil :: BasePart?, Source = nil :: Instance?, Wanted = nil :: Wanted3d?, Shown = false }
 local groundRays = RaycastParams.new()
 groundRays.FilterType = Enum.RaycastFilterType.Exclude
@@ -1895,7 +1907,7 @@ local function placeGround(clock: number, still: boolean)
 		local flat = Vector3.new(b.X - a.X, 0, b.Z - a.Z)
 		if flat.Magnitude > 0.1 then
 			feet, dir = a, flat.Unit
-			tips = groundLayout(flat.Magnitude, GROUND)
+			tips = groundLayout(flat.Magnitude, GROUND, wanted.v7)
 		end
 	end
 	if template ~= nil and template ~= chevronSource then
@@ -1983,11 +1995,33 @@ local function placeArrow3d(clock: number, still: boolean)
 	end
 end
 
+-- L-934 (tuto v7, Features.TutorialV7 ; Config/Tutorial.V7) : état du v7 en une seule table (le module est à la limite des 200
+-- variables locales) : forme du masque posé, rang de la dernière consigne et coche en cours (texte gardé jusqu'à HoldUntil),
+-- mise en main automatique, plaque du premier encaissement et « +$X » posé dessus.
+local V7S = {
+	MaskShape = "", -- "" : aucun masque ; "v5" : celui du correctif v5 ; "v7" / "v7bar" : le masque v7 (sans / avec la barre)
+	Rank = nil :: number?,
+	Step = 0,
+	HoldUntil = 0,
+	HoldText = "",
+	HoldSub = nil :: string?,
+	AutoAt = 0,
+	PadAt = nil :: Vector3?,
+	LastGain = nil :: any,
+	BonusUntil = 0,
+	BonusText = "",
+	Format = nil :: any, -- Shared/Format, chargé au premier « +$X » (false : absent)
+	Key = nil :: string?, -- consigne de la passe d'avant
+}
+
 -- L-905 correctif (4) : pendant le tuto, ADMIN et les colonnes du HUD masqués (Controllers/UI/HudMask, Tutorial.V5.Mask).
+-- L-934 (1, tuto v7) : shape "v7" : tout le HUD, les annonces, bandeaux, offres et pubs (Tutorial.V7.Mask.Screens) et la barre
+-- d'objets ; "v7bar" : la même chose, barre d'objets montrée (la consigne éclaire une de ses cases).
 local hudMask: any = nil -- false : module absent (banc)
 local maskPushed = false
-local function setTutorialMask(want: boolean)
-	if want == maskPushed then
+local function setTutorialMask(want: boolean, shape: string?)
+	local wanted = if want then shape or "v5" else ""
+	if wanted == V7S.MaskShape then
 		return
 	end
 	if hudMask == nil then
@@ -2000,11 +2034,18 @@ local function setTutorialMask(want: boolean)
 		hudMask = if ok and type(result) == "table" then result else false
 	end
 	maskPushed = want
+	V7S.MaskShape = wanted
 	if hudMask == false then
 		return
 	end
 	local spec = Tutorial.V5.Mask
-	if want then
+	if wanted == "v7" or wanted == "v7bar" then
+		local screens = table.clone(Tutorial.V7.Mask.Screens)
+		if wanted == "v7" then
+			table.insert(screens, Tutorial.V7.Mask.Hotbar)
+		end
+		pcall(hudMask.Push, spec.Key, { HideScreens = screens })
+	elseif want then
 		pcall(hudMask.Push, spec.Key, { HideScreens = {}, HideParts = { [spec.Screen] = spec.Hide } })
 	else
 		pcall(hudMask.Pop, spec.Key)
@@ -2116,7 +2157,13 @@ local function animateText(clock: number, still: boolean)
 end
 
 -- Consigne voulue à cette passe : un texte nouveau lance la transition ; la ligne secondaire seule change tout de suite.
-local function wantText(text: string, sub: string?, clock: number)
+-- L-934 (4, tuto v7) : instant : le nouveau texte remplace l'ancien sans transition (décompte WAIT {n} SECONDS).
+local function wantText(text: string, sub: string?, clock: number, instant: boolean?)
+	if instant and text ~= wantedText then
+		wantedText, wantedSub, textChangedAt = text, sub, nil
+		textSettled = false
+		return
+	end
 	if text ~= wantedText then
 		wantedText, wantedSub = text, sub
 		textChangedAt = clock
@@ -2221,7 +2268,7 @@ end
 
 -- Son d'Assets/Sounds par Controllers/UI/Motion (absent : rien, les sons du jeu restent).
 local motionApi: any = nil
-local function playSound(name: string)
+local function playSound(name: string): boolean
 	if motionApi == nil then
 		motionApi = false
 		local folderUi = script.Parent:FindFirstChild("UI")
@@ -2233,8 +2280,10 @@ local function playSound(name: string)
 	end
 	local api = motionApi
 	if api and type(api.TryPlaySound) == "function" then
-		pcall(api.TryPlaySound, name)
+		local ok, played = pcall(api.TryPlaySound, name)
+		return ok and played == true -- L-934 (5) : le tic essaie le son suivant si celui-ci manque
 	end
+	return false
 end
 
 local function hideAll()
@@ -2252,6 +2301,7 @@ local function hideAll()
 	Arrow3d.GroundWanted, Arrow3d.Wanted = nil, nil -- L-905 correctif (1)
 	hide3d()
 	setTutorialMask(false) -- L-905 correctif (4) : le HUD rendu
+	V7S.Rank, V7S.HoldUntil, V7S.BonusUntil = nil, 0, 0 -- L-934
 	Demo.Name = nil
 	wantedText, wantedSub, textChangedAt = "", nil, nil
 	updateShopSign(false)
@@ -2354,7 +2404,9 @@ local function refresh()
 	ctx.hitKey = hitKey
 	ctx.placeKey = placeKey
 	local worldObject: Instance? = if typeof(tutorial.WorldObject) == "Instance" then tutorial.WorldObject else nil
-	if step == 1 or step == 2 then
+	-- L-934 (tuto v7, Features.TutorialV7 par-dessus le v5) : relu à chaque passe ; le second vol a les consignes des étapes 1 et 2.
+	local v7 = TutorialV4.On(Features, isDev, "TutorialV5") and TutorialV4.On(Features, isDev, "TutorialV7")
+	if step == 1 or step == 2 or (v7 and (hint == "StealAnother" or hint == "BreakFaster")) then
 		local window, store = nil, nil
 		if target then
 			window, store = windowAt(target)
@@ -2412,12 +2464,22 @@ local function refresh()
 	-- L-905 (tuto v5) : interrupteur, et l'objet offert à la fin (nom, minutes de son antivol) pour TUTORIAL COMPLETE!.
 	local v5 = TutorialV4.On(Features, isDev, "TutorialV5")
 	ctx.v5 = v5
+	ctx.v7 = v7
+	-- L-934 (8) : un test de crochetage de l'ouverture à l'écran (LockpickController) : sa consigne ; la touche de la manette.
+	if v7 and hint == "WaitReveal" then
+		local pick = stateOf("LockpickController")
+		ctx.lockpick = pick ~= nil and pick.Open == true
+		local okKey, key = pcall(GamepadShared.KeyText, Enum.KeyCode.ButtonX)
+		ctx.lockpickKey = if okKey and type(key) == "string" then key else nil
+	end
 	-- L-905, correctif du 14/12 soir (Features.TutorialV5Fix, par-dessus le v5) : modèles 3D du chemin (absents : nil, comme
 	-- avant), main sur l'élément d'écran d'après les AbsolutePosition, HUD allégé pendant le tuto.
 	local fix = v5 and TutorialV4.On(Features, isDev, "TutorialV5Fix")
 	local groundAsset = if fix then fxAsset(GROUND.Asset) else nil
 	local arrowAsset = if fix then fxAsset(ARROW3D.Asset) else nil
-	setTutorialMask(fix and step > 0)
+	if not v7 then
+		setTutorialMask(fix and step > 0)
+	end -- L-934 : le masque v7 est posé plus bas (il dépend de la consigne)
 	if v5 and hint == "TutorialComplete" then
 		local giftDef = Items.ById[Tutorial.V5.Gift.ItemId]
 		ctx.giftName = if giftDef then giftDef.DisplayName else nil
@@ -2428,6 +2490,24 @@ local function refresh()
 		ctx.inventoryOpen = inventory.Open == true
 		ctx.placing = inventory.Placing ~= nil
 		ctx.aimValid = if inventory.Placing ~= nil and type(inventory.AimValid) == "boolean" then inventory.AimValid else nil
+	end
+	-- L-934 (3, tuto v7) : plus d'OPEN YOUR INVENTORY ni de SELECT YOUR ITEM. Dans sa boutique, l'objet du tuto (sous antivol)
+	-- est mis en main et le mode pose démarre ; un objet libre sans présentoir (PlaceItem) est mis en main. Comme un appui du
+	-- joueur sur sa case (InventoryController.HoldItem) ; relancé au plus toutes les V7.AutoHoldRetry s.
+	if v7 and not carrying and clock >= V7S.AutoAt then
+		local antiTheft = (step == 4 or hint == "PlaceFloorItem") and ctx.insideShop == true and ctx.placing ~= true
+		if antiTheft or hint == "PlaceItem" then
+			local api = sibling("InventoryController")
+			if api and type(api.GetInventory) == "function" and type(api.HoldItem) == "function" and type(api.GetHeldItem) == "function" then
+				local okInv, inv = pcall(api.GetInventory)
+				local uid = TutorialV4.PickHoldItem(if okInv and type(inv) == "table" then inv.Items else nil, antiTheft)
+				local okHeld, held = pcall(api.GetHeldItem)
+				if uid ~= nil and not (okHeld and held == uid) then
+					V7S.AutoAt = clock + Tutorial.V7.AutoHoldRetry
+					pcall(api.HoldItem, uid)
+				end
+			end
+		end
 	end
 	local itemRank, itemSlot, toolRank, toolSlot, bag, slotItemId, boughtSlot = hotbarTargets(hint == "PlaceFloorItem", v5)
 	-- Manette : la case suivante de la barre (R1, Features.Gamepad) ; sinon le chiffre de la case.
@@ -2443,6 +2523,26 @@ local function refresh()
 	ctx.heldIncome = if type(income) == "number" then income else nil
 	if hint == "CollectCash" then
 		ctx.padReady = padReady(target)
+		if step == 5 then
+			V7S.PadAt = target -- L-934 (6) : la plaque du premier encaissement
+		end
+	end
+	-- L-934 (6, tuto v7) : le gain réel du premier encaissement (attribut posé par TutorialService) : « +$X » sur la plaque.
+	local gain = localPlayer:GetAttribute(Tutorial.V7.CashGainAttribute)
+	if gain ~= V7S.LastGain then
+		V7S.LastGain = gain
+		if v7 and type(gain) == "number" and gain > 0 then
+			if V7S.Format == nil then
+				local module = Shared:FindFirstChild("Format")
+				local okFormat, format = pcall(function(): any
+					return if module and module:IsA("ModuleScript") then require(module :: any) else nil
+				end)
+				V7S.Format = if okFormat and type(format) == "table" then format else false
+			end
+			local format = V7S.Format
+			V7S.BonusText = if format then "+" .. format.money(gain) else `+${math.floor(gain)}`
+			V7S.BonusUntil = clock + Tutorial.V7.BonusTime
+		end
 	end
 	ctx.onTreadmill = localPlayer:GetAttribute("TrainingMachine") == "Treadmill"
 	local speed = localPlayer:GetAttribute("ShownSpeed")
@@ -2518,9 +2618,36 @@ local function refresh()
 	end
 	lastGuide = result
 
+	-- L-934 (tuto v7) : (1) le masque v7, la barre d'objets montrée seulement quand la consigne en éclaire une case ; (5) une
+	-- consigne réussie (plus loin dans V7.Order) : coche V4.CheckTime s et tic, l'ancienne consigne gardée jusque-là (le passage
+	-- d'étape a déjà son son, TutorialController) ; (4) le décompte de l'antivol change sans transition.
+	local shownText, shownSub = result.Text, result.Sub
+	local instant = false
+	if v7 then
+		setTutorialMask(step > 0, if result.Gui == "Tool" or result.Gui == "Item" then "v7bar" else "v7")
+		local rank = TutorialV4.V7Rank(step, hint, result.Key)
+		if result.Text ~= wantedText and wantedText ~= "" and rank ~= nil and V7S.Rank ~= nil and rank > (V7S.Rank :: number) and clock >= V7S.HoldUntil then
+			V7S.HoldUntil = clock + V4.CheckTime
+			V7S.HoldText, V7S.HoldSub = wantedText, wantedSub
+			checkUntil = math.max(checkUntil, V7S.HoldUntil)
+			if step == V7S.Step then
+				for _, name in Tutorial.V7.CheckSounds do
+					if playSound(name) then
+						break
+					end
+				end
+			end
+		end
+		instant = result.Key == "Unlocking" and V7S.Key == "Unlocking"
+		V7S.Rank, V7S.Step, V7S.Key = rank, step, result.Key
+		if clock < V7S.HoldUntil then
+			shownText, shownSub, instant = V7S.HoldText, V7S.HoldSub, false
+		end
+	end
+
 	-- Ligne d'objectif.
 	Arrow3d.GroundWanted, Arrow3d.Wanted = nil, nil -- L-905 correctif (1) : reposés plus bas s'il le faut
-	local hidden = covered() or result.Text == ""
+	local hidden = covered() or shownText == ""
 	local objective = resolveObjective(not hidden)
 	if objective then
 		if objective.gui.Enabled ~= not hidden then
@@ -2530,10 +2657,27 @@ local function refresh()
 		if result.Quiet then
 			wantText("", nil, clock)
 		else
-			wantText(result.Text, result.Sub, clock)
+			wantText(shownText, shownSub, clock, instant)
 		end
 		-- L-883 (6) : CheckIcon facultatif ; sans image (coche retirée de la maquette), jamais montré.
 		setVisible(objective.check, clock < checkUntil and checkShowable(objective))
+		-- L-934 (6, tuto v7) : « +$X » (ObjectiveBonus de Clément, facultatif) posé sur la plaque du premier encaissement, en
+		-- Scale de son parent, V7.BonusTime s ; jamais de trajet vers le compteur.
+		if v7 then
+			local bonus = objective.gui:FindFirstChild("ObjectiveBonus", true)
+			if bonus and bonus:IsA("GuiObject") then
+				local at = if clock < V7S.BonusUntil and V7S.PadAt then worldOnScreen(nil, V7S.PadAt, objective.gui) else nil
+				local parent = bonus.Parent
+				if at and parent and parent:IsA("GuiObject") and parent.AbsoluteSize.X > 0 and parent.AbsoluteSize.Y > 0 then
+					local origin = parent.AbsolutePosition - objective.gui.AbsolutePosition
+					bonus.Position = UDim2.fromScale((at.X - origin.X) / parent.AbsoluteSize.X, (at.Y - origin.Y) / parent.AbsoluteSize.Y)
+					if bonus:IsA("TextLabel") then
+						setText(bonus, V7S.BonusText)
+					end
+				end
+				setVisible(bonus, at ~= nil)
+			end
+		end
 		setVisible(objective.progress, result.Progress ~= nil)
 		setFill(objective.fill, result.Progress)
 		-- Jauge vers l'arme : BB_TutorialGoal de Clément au-dessus de la cible (sinon du joueur), sinon celle du repli. L-883 (3),
@@ -2558,7 +2702,8 @@ local function refresh()
 		local want3d = false -- L-905 correctif (1)
 		if target and camera and (result.Gestures or moving) and result.Gui == nil and not hidden then
 			local projected = camera:WorldToViewportPoint(target)
-			ex, ey, angle = TutorialV4.EdgePoint(projected.X, projected.Y, projected.Z, camera.ViewportSize.X, camera.ViewportSize.Y)
+			-- L-934, L-932 (c) : tuto v7, la flèche de bord jamais en bas de l'écran (derrière : sur le côté).
+			ex, ey, angle = TutorialV4.EdgePoint(projected.X, projected.Y, projected.Z, camera.ViewportSize.X, camera.ViewportSize.Y, v7)
 			-- L-893 (v5.1, a) : cible à l'écran, consigne de déplacement, sans marques : la même flèche au centre du bord haut de la
 			-- cible, pointe vers le bas ; à V4.ArrowArrive studs, plus rien (arrivé).
 			local far = root == nil or (root.Position - target).Magnitude > V4.ArrowArrive
@@ -2574,7 +2719,7 @@ local function refresh()
 		-- L-905 correctif (1) : la flèche rouge du monde (FX_Tuto_Arrow3D) remplace celle d'écran sur la cible ; la flèche de bord
 		-- reste quand la cible est hors de l'écran (TUT-002 v6). Les chevrons au sol (FX_Tuto_GroundArrows) remplacent la ligne
 		-- d'écran, même cible hors de l'écran. Modèle absent : comme avant.
-		Arrow3d.GroundWanted = if want3d and groundAsset and target then { target = target, object = worldObject, source = groundAsset } else nil
+		Arrow3d.GroundWanted = if want3d and groundAsset and target then { target = target, object = worldObject, source = groundAsset, v7 = v7 } else nil
 		Arrow3d.Wanted = if want3d and arrowAsset and target then { target = target, object = worldObject, source = arrowAsset } else nil
 		if onTarget and arrowAsset ~= nil then
 			ex, ey, angle = nil, nil, nil
@@ -2739,6 +2884,9 @@ function TutorialV4Controller.GetState(): { [string]: any }
 		LockFull = lock ~= nil and lock.Enabled and lockFull, -- L-883 (C) : cadenas complet (sinon ses secondes seules)
 		DemoShown = Demo.Name, -- L-883 : démonstration montrée (après le repli Steps et la nuit)
 		ObjectiveText = wantedText, -- L-883 (5) : consigne demandée (la transition l'amène à l'écran)
+		Mask = V7S.MaskShape, -- L-934 : masque posé ("", "v5", "v7", "v7bar")
+		CheckHold = os.clock() < V7S.HoldUntil, -- L-934 (5) : coche en cours, l'ancienne consigne gardée
+		Bonus = if os.clock() < V7S.BonusUntil then V7S.BonusText else nil, -- L-934 (6) : « +$X » sur la plaque
 	}
 end
 

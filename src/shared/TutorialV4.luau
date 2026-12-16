@@ -27,6 +27,12 @@
 --   TutorialV4.Moves(key) -> boolean                                     consigne de déplacement (ligne et flèche rouge)
 --   TutorialV4.TextPhase(since) -> ("old" | "new", transparency)   changement de consigne, jamais les deux ensemble
 --   TutorialV4.LockOpen(since) -> (closedT, openT, shown)   cadenas qui s'ouvre : fondu vers LockOpen, puis le vert tient
+-- L-934 (tuto v7, ctx.v7 ; textes Config/Tutorial.V7) : Resolve donne les 16 consignes de la planche v7 (une action, aucune
+-- sous-ligne sauf « $X / $110 » et le cadeau, rien pendant l'ouverture sauf le crochetage, BreakFaster devenu STEAL ANOTHER ITEM,
+-- la nuit d'un vol : le tapis) ; et :
+--   TutorialV4.V7Rank(step, hint, key) -> number?     rang de la consigne (V7.Order) : plus haut = consigne réussie (coche)
+--   TutorialV4.PickHoldItem(items, antiTheft) -> string?   l'objet à mettre en main (objet du tuto d'abord, jamais le cadeau)
+--   TutorialV4.EdgePoint(…, side)                     side : cible derrière la caméra sur le côté, jamais sous les contrôles
 
 local Tutorial = require(script.Parent.Config.Tutorial)
 
@@ -94,6 +100,11 @@ export type Context = {
 	v5: boolean?,
 	giftName: string?,
 	giftMinutes: number?,
+	-- L-934 (Features.TutorialV7, par-dessus le v5) : tuto v7 ; un test de crochetage de l'ouverture à l'écran (UI_Lockpick) et le
+	-- bouton de la manette qui y répond (ButtonX, lu sur la manette).
+	v7: boolean?,
+	lockpick: boolean?,
+	lockpickKey: string?,
 }
 
 export type Guide = {
@@ -189,7 +200,7 @@ end
 -- Indicateur de bord (section 12) : point de l'écran (parts) et angle (degrés, 0 = vers la droite, sens horaire) qui montrent
 -- une cible hors du champ. (vx, vy) : sa projection en pixels, z : sa profondeur (≤ 0 : derrière la caméra), (w, h) : la
 -- taille de l'écran. nil : la cible est à l'écran.
-function TutorialV4.EdgePoint(vx: number, vy: number, z: number, w: number, h: number): (number?, number?, number?)
+function TutorialV4.EdgePoint(vx: number, vy: number, z: number, w: number, h: number, side: boolean?): (number?, number?, number?)
 	if w <= 0 or h <= 0 then
 		return nil, nil, nil
 	end
@@ -205,6 +216,25 @@ function TutorialV4.EdgePoint(vx: number, vy: number, z: number, w: number, h: n
 		end
 	end
 	local margin = V4.EdgeMargin
+	-- L-934, L-932 (c) (tuto v7) : plus de flèche en bas de l'écran. Cible derrière la caméra : sur le côté où tourner, à mi-hauteur,
+	-- pointe horizontale ; devant mais sous le bas de l'écran : remontée au-dessus des contrôles (V4.ReservedBottom).
+	if side then
+		if behind then
+			local right = dx >= 0
+			return if right then 1 - margin else margin, 0.5, if right then 0 else 180
+		end
+		local halfW, halfH = w / 2 * (1 - 2 * margin), h / 2 * (1 - 2 * margin)
+		local scale = math.huge
+		if math.abs(dx) > 1e-6 then
+			scale = math.min(scale, halfW / math.abs(dx))
+		end
+		if math.abs(dy) > 1e-6 then
+			scale = math.min(scale, halfH / math.abs(dy))
+		end
+		local x = (w / 2 + dx * scale) / w
+		local y = math.min((h / 2 + dy * scale) / h, V4.ReservedBottom)
+		return x, y, math.deg(math.atan2(dy, dx))
+	end
 	local halfW, halfH = w / 2 * (1 - 2 * margin), h / 2 * (1 - 2 * margin)
 	local scale = math.huge
 	if math.abs(dx) > 1e-6 then
@@ -583,8 +613,309 @@ local function buyGuide(ctx: Context): Guide
 	return g
 end
 
+------------------------------------------------------------------------------
+-- L-934 : tuto v7 (planche validée par Clément le 16/12, TUT-002 section v7)
+------------------------------------------------------------------------------
+
+local V7 = Tutorial.V7
+local T7 = V7.Texts
+
+-- Consigne de clé `key` (règles du rectangle, flèches, rang) au texte v7 `text`, sans sous-ligne ni geste écrit.
+local function v7Guide(key: string, text: string): Guide
+	local g = guide(key)
+	g.Text = text
+	return g
+end
+
+-- Étapes 1 et 2, et le second vol (STEAL ANOTHER ITEM) : loin, marcher (farKey, farText) ; à portée, BREAK THE WINDOW (la main
+-- sur la vitre ; sans l'outil en main, la case des poings éclairée, la barre d'objets montrée pour l'occasion).
+local function v7Window(ctx: Context, farKey: string, farText: string): Guide
+	if ctx.hint == "WindowRebuilding" or ctx.hint == "WaitWindow" then
+		local g = guide("WaitWindow")
+		g.Gestures = false
+		return g
+	end
+	local distance = ctx.targetDistance
+	if distance ~= nil and distance > (ctx.reach or 8) then
+		local g = v7Guide(farKey, farText)
+		g.Corners = true
+		g.Demo = "Steps"
+		return g
+	end
+	local g = v7Guide("Smash", T7.BreakWindow)
+	g.Corners = true
+	if not ctx.holdingTool then
+		g.Gui = "Tool"
+	end
+	g.Demo = demoFor(ctx.input, false)
+	return g
+end
+
+-- Étape 3 : OPEN THE BOX (marcher, puis maintenir), rien pendant l'ouverture sauf le crochetage, TAKE THE ITEM.
+local function v7Heist(ctx: Context): Guide
+	local hint = ctx.hint
+	if hint == "FindOpenStore" then
+		local g = guide("FindOpenStore")
+		g.Demo = "Steps"
+		return g
+	elseif hint == "WaitWindow" then
+		local g = guide("WaitWindow")
+		g.Gestures = false
+		return g
+	elseif hint == "GuardLight" then
+		local g = guide("OutOfLight")
+		if ctx.shelter then
+			g.Demo = "Steps"
+		else
+			g.Gestures = false
+		end
+		return g
+	elseif hint == "WaitReveal" then
+		-- L-934 (2) : aucun texte pendant l'ouverture (l'animation parle) ; (8) sauf pendant un test de crochetage.
+		if ctx.lockpick then
+			local template = V7.Lockpick[ctx.input] or V7.Lockpick.Touch
+			local g = v7Guide("Lockpick", TutorialV4.Fill(template, { key = ctx.lockpickKey or "X" }))
+			g.Gestures = false
+			return g
+		end
+		local g = v7Guide("Opening", "")
+		g.Gestures = false
+		return g
+	elseif hint == "GrabItem" then
+		local g = v7Guide("TakeItem", T7.TakeShelf)
+		g.Corners = true
+		if ctx.promptShown == "TakeShelf" then
+			g.Demo = "HoldRing"
+		end
+		return g
+	end
+	if ctx.promptShown == "OpenBox" then
+		local g = v7Guide("OpenBox", T7.OpenBox)
+		g.Corners = true
+		g.Demo = "HoldRing"
+		return g
+	end
+	local g = v7Guide("GoToBox", T7.OpenBox)
+	g.Corners = true
+	g.Demo = if idleAid(ctx) then "Steps" else nil
+	return g
+end
+
+-- Étape 4 : RUN TO YOUR SHOP! (objet sur la tête : sans voile ; dehors : la boutique éclairée), puis PLACE IT ON THE FLOOR
+-- (l'objet mis en main par le client, plus d'inventaire ni de case à choisir).
+local function v7Bring(ctx: Context): Guide
+	if ctx.carrying then
+		local g = v7Guide("RunToSafety", T7.RunToShop)
+		g.Demo = "Steps"
+		return g
+	end
+	if not ctx.insideShop then
+		local g = v7Guide("GoToShop", T7.RunToShop)
+		g.Demo = "Steps"
+		return g
+	end
+	local g = v7Guide("PlaceFloor", T7.PlaceFloor)
+	if ctx.placing then
+		g.Demo = if idleAid(ctx) or not ctx.marks then demoFor(ctx.input, false) else nil
+	end
+	return g
+end
+
+-- Étape 5 : l'antivol (WAIT {n} SECONDS), TAKE YOUR ITEM, DISPLAY YOUR ITEM ; nil : pas un indice de cette famille.
+local function v7Display(ctx: Context): Guide?
+	local hint = ctx.hint
+	if hint == "PlaceFloorItem" then
+		return v7Bring(ctx)
+	elseif hint == "WaitUnlock" then
+		-- L-934 (4) : le décompte dans la consigne, plus de barre, de « 3s » ni de cadenas.
+		local left = ctx.have
+		local text = V4.Texts.Unlocking
+		if left ~= nil then
+			local n = math.max(1, math.ceil(left))
+			text = if n == 1 then T7.WaitOne else TutorialV4.Fill(T7.WaitSeconds, { n = n })
+		end
+		local g = v7Guide("Unlocking", text)
+		g.Gestures = false
+		return g
+	elseif hint == "TakeUnlocked" then
+		local g = v7Guide("TakeUnlocked", V4.Texts.TakeItem)
+		g.Corners = true
+		if ctx.promptShown == "TakeFloor" then
+			g.Demo = demoFor(ctx.input, false)
+		end
+		return g
+	elseif hint == "PlaceItem" or hint == "DisplayUnlocked" then
+		-- PlaceItem (objet libre dans l'inventaire) : le client le met en main, la consigne est déjà celle d'après.
+		local g = guide("DisplayItem")
+		g.Corners = true
+		if hint == "DisplayUnlocked" and ctx.promptShown == "Display" then
+			g.Demo = demoFor(ctx.input, false)
+		end
+		return g
+	elseif hint == "StealAgain" then
+		local g = guide("StealAnother")
+		g.Demo = "Steps"
+		return g
+	end
+	return nil
+end
+
+-- Étape 6, et la nuit pendant un vol (NightTrain) : RUN ON THE TREADMILL ; la barre des secondes seulement à l'étape 6.
+local function v7Train(ctx: Context, bar: boolean): Guide
+	local g: Guide
+	if ctx.onTreadmill then
+		g = v7Guide("StayOnTreadmill", T7.Treadmill)
+		g.Gestures = false
+	else
+		g = v7Guide("StepOnTreadmill", T7.Treadmill)
+		g.Corners = true
+		g.Demo = "Steps"
+	end
+	local have, need = ctx.have or 0, ctx.need or 0
+	if bar and need > 0 and (have > 0 or ctx.onTreadmill) then
+		g.Progress = math.clamp(have / need, 0, 1)
+	end
+	return g
+end
+
+-- Étape 7 : GET $110 (« $X / $110 » et sa barre ; de l'argent prêt sur la plaque : la flèche y mène), GO TO THE TOOL SHOP
+-- (marcher, puis l'invite « Shop »), BUY THE PLUNGER.
+local function v7Buy(ctx: Context): Guide
+	local fallback = v7Display(ctx)
+	if fallback then
+		return fallback
+	end
+	local price = ctx.toolPrice or ctx.need or 0
+	local cash = ctx.cash or ctx.have or 0
+	if ctx.hint == "CollectCash" then
+		local ready = ctx.padReady or 0
+		local g = v7Guide(if ready >= 1 then "StepOnPad" else "CollectMore", TutorialV4.Fill(T7.GetCash, { price = money(price) }))
+		g.Corners = true
+		g.Perimeter = true
+		g.Demo = if ready >= 1 then "Steps" else nil
+		g.Gestures = ready >= 1
+		g.Pulse = ready >= 1
+		g.Sub = TutorialV4.Fill(SUBS.Money, { have = money(cash), need = money(price) })
+		if price > 0 then
+			g.Progress = math.clamp(cash / price, 0, 1)
+		end
+		return g
+	end
+	if ctx.shopOpen then
+		local g = guide("BuyTool", { tool = ctx.toolName or "TOOL" })
+		g.Gui = "Buy"
+		return g
+	end
+	local text = TutorialV4.Fill(TEXTS.GoToToolShop, { shop = V4.ShopName })
+	if ctx.promptShown == "Shop" then
+		local g = v7Guide("OpenShop", text)
+		g.Demo = demoFor(ctx.input, false)
+		return g
+	end
+	local g = v7Guide("GoToToolShop", text)
+	g.Demo = "Steps"
+	return g
+end
+
+-- La consigne v7 ; nil : le chemin d'avant (étape 0, étapes sautées).
+local function resolveV7(ctx: Context): Guide?
+	local step, hint = ctx.step, ctx.hint
+	if hint == "Night" then
+		local g = v7Guide("RunToSafety", T7.RunToShop)
+		g.Demo = "Steps"
+		return g
+	elseif hint == "NightTrain" then
+		return v7Train(ctx, false)
+	elseif hint == "BreakFaster" or hint == "StealAnother" then
+		-- L-934 (7) : plus de BREAK WINDOWS FASTER ; le second vol reprend les consignes 1 à 5.
+		return v7Window(ctx, "StealAnother", TEXTS.StealAnother)
+	end
+	if ctx.carrying and step >= 5 and step <= 7 then
+		return v7Bring(ctx)
+	end
+	if step > 7 then
+		if hint == "CarryHome" then
+			return v7Bring(ctx)
+		elseif hint == "SecondBox" then
+			local box = table.clone(ctx)
+			box.hint = nil
+			return v7Heist(box)
+		elseif hint == "WaitReveal" or hint == "GrabItem" or hint == "WaitWindow" then
+			return v7Heist(ctx)
+		end
+		return nil -- TutorialComplete et le reste : comme le v5
+	end
+	if step == 1 or step == 2 then
+		return v7Window(ctx, "GoToStore", TutorialV4.Fill(TEXTS.GoToStore, { store = ctx.storeName or "STORE" }))
+	elseif step == 3 then
+		return v7Heist(ctx)
+	elseif step == 4 then
+		return v7Bring(ctx)
+	elseif step == 5 then
+		local g = v7Display(ctx)
+		if g then
+			return g
+		end
+		if hint == "CollectCash" then
+			local pad = guide("StepOnPad")
+			pad.Corners = true
+			pad.Perimeter = true
+			pad.Demo = "Steps"
+			return pad
+		end
+		local idle = guide("DisplayItem")
+		idle.Corners = true
+		return idle
+	elseif step == 6 then
+		return v7Train(ctx, true)
+	elseif step == 7 then
+		return v7Buy(ctx)
+	end
+	return nil
+end
+
+-- L-934 (5) : rang de la consigne dans l'ordre du tuto v7 ; nil : pas de coche (indices de nuit, clé inconnue).
+function TutorialV4.V7Rank(step: number, hint: string?, key: string): number?
+	if hint == "Night" or hint == "NightClosed" or hint == "NightTrain" then
+		return nil
+	end
+	local rank = V7.Order[key]
+	if rank == nil then
+		return nil
+	end
+	if step > 7 or key == "TutorialComplete" then
+		return 800 + rank -- second vol et fin : après l'étape 7
+	end
+	return step * 100 + rank
+end
+
+-- L-934 (3) : l'objet à mettre en main parmi les objets de l'inventaire (InventoryState : Uid, ItemId, AntiTheft) : sous
+-- antivol (antiTheft vrai) ou libre ; l'objet du tuto (Tutorial.GuaranteedItemId) d'abord, sinon le premier ; jamais l'objet
+-- offert à la fin (V5.Gift), qui a ses 20 min d'antivol.
+function TutorialV4.PickHoldItem(items: { any }?, antiTheft: boolean): string?
+	if type(items) ~= "table" then
+		return nil
+	end
+	local first: string? = nil
+	for _, entry in items do
+		if type(entry) == "table" and type(entry.Uid) == "string" and (entry.AntiTheft == true) == antiTheft and entry.ItemId ~= V5.Gift.ItemId then
+			if entry.ItemId == Tutorial.GuaranteedItemId then
+				return entry.Uid
+			end
+			first = first or entry.Uid
+		end
+	end
+	return first
+end
+
 -- La consigne unique (sections 06 à 12), avant l'aide graduée.
 local function resolve(ctx: Context): Guide
+	if ctx.v7 then
+		local g = resolveV7(ctx) -- L-934
+		if g then
+			return g
+		end
+	end
 	local step, hint = ctx.step, ctx.hint
 	-- Sécurité d'abord : nuit (consignes ; la règle est à NightCycleService).
 	if hint == "Night" then
