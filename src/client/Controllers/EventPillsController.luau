@@ -6,6 +6,12 @@
 -- Police Montserrat Heavy à contour noir. Rien n'est envoyé au serveur, rien n'est décidé ici : l'état vient des attributs
 -- du Workspace (AdminAbuseService, EventService, MonetizationService), comme EventBannerController.
 --
+-- Lot G du 16/12 (F-043 ; Features.EventPillsF2R / …Dev) : si l'écran de Clément UI_EventPills_F2R (Figma vers Roblox, dans
+-- PlayerGui) est là et complet, l'écran de jeu en est un CLONE : Pill_*, Ribbon et Bubble sont clonés tels quels (tailles,
+-- dégradés, contours, polices) ; le code n'écrit que les textes (nom, ligne, ×N, temps), l'image de l'icône, la visibilité et
+-- l'ordre. Aucune écriture de Size, Position, couleur ni UIStroke sur un clone ; le Catalogue de la maquette est retiré du clone.
+-- L'écran construit ci-dessous reste le REPLI : interrupteur coupé, écran absent ou incomplet. Coupé : exactement comme avant.
+--
 -- Écran construit par le code (Clément l'autorise ; sa version Studio reprendrait les mêmes noms) : UI_EventPills
 --   Ribbon (Frame, liste) > Ribbon_<Clé> (TextLabel, un par boost)
 --   Pills (Frame, liste) > Pill_<Clé> (Frame) > Icon (ImageLabel) ou Glyph (TextLabel de repli), FactorLabel (TextLabel,
@@ -106,6 +112,11 @@ end
 -- Config/HudFixes1612.Bonus). Coupé : aucune pastille de bonus.
 function EventPillsController.BonusOn(): boolean
 	return switchOn("HudFixes1612")
+end
+
+-- Lot G du 16/12 (F-043) : pastilles clonées depuis UI_EventPills_F2R (repli : l'écran construit par le code).
+function EventPillsController.F2ROn(): boolean
+	return switchOn("EventPillsF2R")
 end
 
 local function finishOn(): boolean
@@ -422,6 +433,41 @@ local known: { [string]: string } = {}
 local openKey: string? = nil
 local openToken = 0
 local loop: thread? = nil
+local f2rMode = false -- lot G : l'écran en cours est un clone d'UI_EventPills_F2R
+local pillTemplate: any = nil
+local ribbonTemplate: any = nil
+
+-- Lot G (F-043) : l'écran de Clément UI_EventPills_F2R, complet : Ribbon (TextLabel), Pills > Pill_* (Icon, FactorLabel, Hit,
+-- Bubble > BubbleName, BubbleLine, BubbleTimer). Rend l'écran, la pastille et le ruban modèles ; nil : le repli.
+local function findF2R(): (any?, any?, any?)
+	local found: { any } = {}
+	pcall(function()
+		local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+		local screen: any = if playerGui then playerGui:FindFirstChild("UI_EventPills_F2R") else nil
+		local ribbon: any = if screen then screen:FindFirstChild("Ribbon") else nil
+		local list: any = if screen then screen:FindFirstChild("Pills") else nil
+		if ribbon == nil or list == nil or not ribbon:IsA("TextLabel") then
+			return
+		end
+		for _, child: any in list:GetChildren() do
+			if string.sub(child.Name, 1, 5) == "Pill_" and child:IsA("GuiObject") then
+				local icon, factor, hit, bubble = child:FindFirstChild("Icon"), child:FindFirstChild("FactorLabel"), child:FindFirstChild("Hit"), child:FindFirstChild("Bubble")
+				if icon and factor and hit and bubble and icon:IsA("ImageLabel") and factor:IsA("TextLabel") and hit:IsA("GuiButton") then
+					local ok = true
+					for _, name in { "BubbleName", "BubbleLine", "BubbleTimer" } do
+						local label: any = bubble:FindFirstChild(name)
+						ok = ok and label ~= nil and label:IsA("TextLabel")
+					end
+					if ok then
+						found = { screen, ribbon, child }
+						return
+					end
+				end
+			end
+		end
+	end)
+	return found[1], found[2], found[3]
+end
 
 local function ensureGui(): boolean
 	if gui ~= nil and gui.Parent ~= nil then
@@ -430,6 +476,45 @@ local function ensureGui(): boolean
 	local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
 	if playerGui == nil then
 		return false
+	end
+	f2rMode = false
+	if EventPillsController.F2ROn() then
+		local screen, ribbon, pill = findF2R()
+		if screen then
+			-- Clone de l'écran de Clément : le catalogue de la maquette et la pastille d'exemple sont retirés, la pastille et le
+			-- ruban d'exemple gardés comme modèles ; la liste de pastilles reçoit un rangement (UIListLayout), rien d'autre.
+			f2rMode = true
+			pillTemplate = pill:Clone()
+			ribbonTemplate = ribbon:Clone()
+			gui = screen:Clone()
+			gui.Name = "UI_EventPills"
+			gui.Enabled = true
+			for _, name in { "Catalogue", "Ribbon" } do
+				local extra = gui:FindFirstChild(name)
+				if extra then
+					extra:Destroy()
+				end
+			end
+			pillsFrame = gui:FindFirstChild("Pills")
+			for _, child: any in pillsFrame:GetChildren() do
+				if string.sub(child.Name, 1, 5) == "Pill_" then
+					child:Destroy()
+				end
+			end
+			-- La maquette pose la pastille en bas à droite (AnchorPoint 1,1) : la liste garde ce coin, sans écrire Position.
+			local anchor = pill.Position
+			make("UIPadding", { PaddingRight = UDim.new(1 - anchor.X.Scale, 0), PaddingBottom = UDim.new(1 - anchor.Y.Scale, 0) }, pillsFrame)
+			make("UIListLayout", {
+				FillDirection = Enum.FillDirection.Horizontal,
+				HorizontalAlignment = Enum.HorizontalAlignment.Right,
+				VerticalAlignment = Enum.VerticalAlignment.Bottom,
+				SortOrder = Enum.SortOrder.LayoutOrder,
+				Padding = UDim.new(0, 6),
+			}, pillsFrame)
+			ribbonFrame = nil
+			gui.Parent = playerGui
+			return true
+		end
 	end
 	local touch = isTouch()
 	gui = make("ScreenGui", { Name = "UI_EventPills", ResetOnSpawn = false, IgnoreGuiInset = false, DisplayOrder = 8 }, playerGui)
@@ -497,7 +582,64 @@ local function openBubble(key: string)
 	end
 end
 
+-- Lot G : la pastille est un clone de la pastille de Clément ; le code écrit image, textes et visibilité.
+local function buildPillF2R(entry: Entry): PillUi
+	local frame: any = pillTemplate:Clone()
+	frame.Name = `Pill_{entry.Key}`
+	local icon: any = frame:FindFirstChild("Icon")
+	local image = imageOf(entry)
+	if image then
+		icon.Image = image
+	else
+		icon.Visible = false -- pas d'icône : pas celle de l'exemple de la maquette
+	end
+	local factor: any = frame:FindFirstChild("FactorLabel")
+	if entry.Factor then
+		factor.Text = entry.Factor
+	else
+		factor.Visible = false
+	end
+	local bubble: any = frame:FindFirstChild("Bubble")
+	bubble.Visible = false
+	frame.Parent = pillsFrame
+	local ui: PillUi = {
+		Frame = frame,
+		Bubble = bubble,
+		Name = bubble:FindFirstChild("BubbleName"),
+		Line = bubble:FindFirstChild("BubbleLine"),
+		Timer = bubble:FindFirstChild("BubbleTimer"),
+		Factor = if entry.Factor then factor else nil,
+		Entry = entry,
+	}
+	return ui
+end
+
 local function buildPill(entry: Entry): PillUi
+	if f2rMode then
+		local ui = buildPillF2R(entry)
+		local hit: any = ui.Frame:FindFirstChild("Hit")
+		local key = entry.Key
+		hit.MouseEnter:Connect(function()
+			if not isTouch() then
+				openBubble(key)
+			end
+		end)
+		hit.MouseLeave:Connect(function()
+			if openKey == key and not isTouch() then
+				closeBubble()
+			end
+		end)
+		hit.Activated:Connect(function()
+			if isTouch() then
+				if openKey == key then
+					closeBubble()
+				else
+					openBubble(key)
+				end
+			end
+		end)
+		return ui
+	end
 	local text = if small() then 16 else 22
 	local frame = make("Frame", { Name = `Pill_{entry.Key}`, BackgroundTransparency = 1, Size = UDim2.fromScale(0, 1), ZIndex = 2 }, pillsFrame)
 	-- Largeur 0 + FitWithinMaxSize (le défaut) donnait une pastille de 0 × 0, invisible (Play du 15/12).
@@ -597,7 +739,7 @@ local function removeRibbon(key: string, fade: boolean)
 	if label == nil then
 		return
 	end
-	if fade then
+	if fade and not f2rMode then -- lot G : le ruban de Clément n'est pas fondu par le code (aucune écriture de contour)
 		local ok = pcall(function()
 			local tween = game:GetService("TweenService"):Create(label, TweenInfo.new(0.4), { TextTransparency = 1 })
 			tween:Play()
@@ -618,15 +760,23 @@ local function addRibbon(entry: Entry)
 	if ribbons[key] then
 		removeRibbon(key, false)
 	end
-	local label = make("TextLabel", {
-		Name = `Ribbon_{key}`,
-		Text = EventPillsController.RibbonText(entry),
-		Size = UDim2.fromScale(1, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		TextWrapped = true,
-		LayoutOrder = #ribbonKeys + 1,
-	}, ribbonFrame)
-	styleText(label, if small() then 22 else 40, entry.Color, 3)
+	local label: any
+	if f2rMode then
+		label = ribbonTemplate:Clone()
+		label.Name = `Ribbon_{key}`
+		label.Text = EventPillsController.RibbonText(entry)
+		label.Parent = gui
+	else
+		label = make("TextLabel", {
+			Name = `Ribbon_{key}`,
+			Text = EventPillsController.RibbonText(entry),
+			Size = UDim2.fromScale(1, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			TextWrapped = true,
+			LayoutOrder = #ribbonKeys + 1,
+		}, ribbonFrame)
+		styleText(label, if small() then 22 else 40, entry.Color, 3)
+	end
 	ribbons[key] = label
 	table.insert(ribbonKeys, key)
 	task.delay(RIBBON_SECONDS, function()
@@ -651,6 +801,7 @@ local function clearAll()
 		gui:Destroy()
 		gui = nil
 	end
+	f2rMode = false
 end
 
 local function luckAllowed(): boolean
