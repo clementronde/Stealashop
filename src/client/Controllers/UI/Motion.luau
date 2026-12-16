@@ -1462,6 +1462,21 @@ local function cardOf(button: GuiButton): GuiObject?
 	return nil -- pas dans une liste : comme avant
 end
 
+-- F-052 (Features.FitLimitTouchPad) : les zones de toucher de 44 px de Clément sont un UIPadding TouchPad dans le bouton ; la
+-- marge est vide, seul le bouton dessiné compte pour le bord de la carte. Interrupteur lu à chaque mesure
+-- (Shared/LiveFeatures) ; module absent (ancien arbre, banc) : éteint, comme avant.
+local function fitTouchPad(): boolean
+	local ok, value = pcall(function(): any
+		local shared = ReplicatedStorage:FindFirstChild("Shared")
+		local module = if shared then shared:FindFirstChild("LiveFeatures") else nil
+		if module == nil or not module:IsA("ModuleScript") then
+			return false
+		end
+		return (require(module :: any) :: any).On("FitLimitTouchPad")
+	end)
+	return ok and value == true
+end
+
 -- Échelle la plus grande qui garde le bouton dans sa carte (le UIScale grossit le bouton autour de son AnchorPoint),
 -- ou nil (pas dans une liste, réglage coupé, tailles inconnues).
 local function fitLimit(button: GuiButton, state: ButtonState): number?
@@ -1486,17 +1501,29 @@ local function fitLimit(button: GuiButton, state: ButtonState): number?
 		end
 		local origin, room = card.AbsolutePosition, card.AbsoluteSize
 		local best = math.huge
-		local function axis(pivot: number, a: number, length: number, low: number, high: number)
-			if a > 0 then
-				best = math.min(best, (pivot - low) / (a * length))
+		-- `reachLow` et `reachHigh` : distance du pivot aux bords du bouton à l'échelle 1 (moins la marge TouchPad).
+		local function axis(pivot: number, reachLow: number, reachHigh: number, low: number, high: number)
+			if reachLow > 0 then
+				best = math.min(best, (pivot - low) / reachLow)
 			end
-			if a < 1 then
-				best = math.min(best, (high - pivot) / ((1 - a) * length))
+			if reachHigh > 0 then
+				best = math.min(best, (high - pivot) / reachHigh)
 			end
 		end
 		local width, height = size.X / current, size.Y / current
-		axis(position.X + size.X * anchor.X, anchor.X, width, origin.X + inset, origin.X + room.X - inset)
-		axis(position.Y + size.Y * anchor.Y, anchor.Y, height, origin.Y + inset, origin.Y + room.Y - inset)
+		local padLeft, padRight, padTop, padBottom = 0, 0, 0, 0
+		if fitTouchPad() then
+			local pad = button:FindFirstChild("TouchPad")
+			if pad ~= nil and pad:IsA("UIPadding") then
+				local p = pad :: UIPadding
+				padLeft = p.PaddingLeft.Scale * width + p.PaddingLeft.Offset
+				padRight = p.PaddingRight.Scale * width + p.PaddingRight.Offset
+				padTop = p.PaddingTop.Scale * height + p.PaddingTop.Offset
+				padBottom = p.PaddingBottom.Scale * height + p.PaddingBottom.Offset
+			end
+		end
+		axis(position.X + size.X * anchor.X, anchor.X * width - padLeft, (1 - anchor.X) * width - padRight, origin.X + inset, origin.X + room.X - inset)
+		axis(position.Y + size.Y * anchor.Y, anchor.Y * height - padTop, (1 - anchor.Y) * height - padBottom, origin.Y + inset, origin.Y + room.Y - inset)
 		return if best < math.huge then best else nil
 	end)
 	return if ok then limit else nil
@@ -2277,6 +2304,38 @@ function Motion.Button(button: GuiButton)
 			touchEnded()
 		end
 	end)
+end
+
+-- F-067 (chantier de fidélité, Features.SpeedBoostPulseOwner) : un seul propriétaire de l'échelle d'un bouton. Un bouton
+-- qui bat (SpeedBoostButton, HudMenuController) donne sa valeur de battement à Motion, qui l'écrit dans son propre UIScale
+-- tant que le bouton est au repos (ni survol, ni appui, ni rebond, ni tween en cours) ; au survol et à l'appui, le battement
+-- s'efface devant l'effet du bouton (rendu par Motion, comme tous les boutons) et reprend au retour au repos. Rend false si
+-- le bouton est occupé ou porte un UIScale d'ailleurs (celui de Clément) : rien n'est écrit.
+function Motion.Pulse(button: GuiButton, value: number): boolean
+	local state = buttonState(button)
+	if state.over or state.down or state.bouncing or state.tween ~= nil then
+		return false
+	end
+	local scale = buttonScale(button, state)
+	if scale == nil then
+		return false
+	end
+	scale.Scale = value
+	return true
+end
+
+-- Fin du battement : le bouton retrouve sa taille de Studio s'il est au repos (sinon l'effet en cours s'en charge).
+function Motion.PulseEnd(button: GuiButton)
+	local state = buttons[button]
+	if state == nil or state.over or state.down or state.bouncing or state.tween ~= nil then
+		return
+	end
+	local scale = state.scale
+	if scale ~= nil and scale.Parent == button then
+		state.scale = nil
+		scale:Destroy()
+		centerOff(button)
+	end
 end
 
 -- Ancien nom (vague 19, boutons du HUD) : le bouton complet, survol compris.
