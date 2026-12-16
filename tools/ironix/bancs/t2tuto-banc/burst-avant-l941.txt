@@ -1,0 +1,47 @@
+	local climbs = UnboxPlan.climbs()
+	local text = state.oddsLabel
+	if text and not climbs then
+		text.Visible = false
+	end
+	local rarityText = state.rarityLabel
+	if rarityText then
+		rarityText.Visible = false
+	end
+	local upgrade = state.upgradeLabel
+	if upgrade then
+		upgrade.Visible = false
+	end
+	if state.luckShown then
+		-- a462 (L-376) : la chance laisse la place à la cote, qui part de Start et monte sur les silhouettes.
+		state.luckShown = false
+		local styled = state.tierStyle ~= nil
+		if state.tierStyle then
+			LuckTierStyle.Clear(state.tierStyle) -- a523 (L-442) : la cote reprend le style d'avant
+			state.tierStyle = nil
+		end
+		if styled or state.ctx.Plan.Hits ~= nil or state.counter then
+			-- a523, L-537 : le pop en cours s'arrête là, la cote repart de 1 (L-567 : la croissance avec la caisse aussi).
+			state.tickPop = -1
+			state.oddsPop = 1
+			if state.oddsScale then
+				state.oddsScale.Scale = 1
+			end
+		end
+		state.oddsT = -1
+		if text then
+			text.Visible = climbs
+		end
+		showOdds(state, UnboxPlan.startOdds(state.ctx.Plan))
+		if state.counter then
+			-- L-567 : au pop, le compteur disparaît d'un coup (trèfle compris, stepCounter) ; la cote finale vient avec
+			-- la révélation (OnReveal), comme avant.
+			state.counterHidden = true
+			if text then
+				text.Visible = false
+			end
+		end
+	elseif climbs then
+		rollOdds(state, UnboxPlan.climbHit(state.ctx.Plan, state.index, 1, 1)) -- a287 : le coup qui casse compte aussi
+	else
+		state.oddsT = -1
+	end

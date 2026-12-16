@@ -4209,6 +4209,13 @@ local Features = {
 	GuardZoneLight = false,
 	-- Lot G : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	GuardZoneLightDev = true,
+	-- L-941 (Cantin 16/12, lot T2) : pendant le tuto (attribut TutorialStep > 0 de l'ouvreur, posé par TutorialService),
+	-- l'ouverture d'un colis passe tout de suite au défilement des objets : ni film v22b (UnboxCinemaV22), ni ouverture v5
+	-- (UnboxChestV5), ni colis montré, ni coups, ni croissance, ni éclatement (Reveal/Unbox, ctx.Direct). RevealController,
+	-- lu au début de chaque ouverture. Éteint en PROD (C2) ; false (ou hors tuto) = exactement comme avant.
+	TutorialDirectRoll = false,
+	-- L-941 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TutorialDirectRollDev = true,
 }
 
 export type Features = typeof(Features)

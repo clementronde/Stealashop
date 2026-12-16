@@ -212,7 +212,8 @@ reset()
 local beginChest = body(RC, "local function beginChest(")
 check(string.find(beginChest, "local okOn, on = pcall(Chest.Enabled)\n\tif not okOn or on ~= true then\n\t\treturn\n\tend", 1, true) ~= nil,
 	"beginChest : interrupteur lu à chaque ouverture ; coupé, rien (scene.chest reste nil)")
-check(string.find(beginChest, "scene.pick or scene.handed ~= nil then", 1, true) ~= nil, "beginChest : jamais la scène de crochetage ni celle qui la suit")
+-- L-941 (lot T2) : ni pendant le tuto (scene.direct, banc t2tuto) ; copie d'avant : tests-plan.luau.avant-l941.
+check(string.find(beginChest, "scene.pick or scene.handed ~= nil or scene.direct then", 1, true) ~= nil, "beginChest : jamais la scène de crochetage ni celle qui la suit (ni le tuto, L-941)")
 check(string.find(beginChest, "Weight = payload.Weight,", 1, true) and string.find(beginChest, "ItemId = payload.ItemId,", 1, true)
 	and string.find(beginChest, "Rarity = payload.Rarity,", 1, true) and string.find(beginChest, "Plan = plan,", 1, true)
 	and string.find(beginChest, "IncomeText = incomeText(payload),", 1, true) ~= nil, "beginChest : objet, rareté, poids, plan et revenu du serveur (RevealStarted)")

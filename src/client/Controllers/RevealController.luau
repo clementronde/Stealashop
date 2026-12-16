@@ -366,6 +366,7 @@ type Scene = {
 	pickLucks: { [number]: number }?, -- L-912 : scène de crochetage, vraie luck après 0, 1, 2… réussites (RevealPick)
 	hostFix: boolean, -- lot A, F-013 / F-011 : Features.RevealHostFix1612, lu au début de la scène
 	device: boolean?, -- lot A, F-018 : appareil faible, lu une fois au début de la scène (nil : coupé, lu en direct)
+	direct: boolean, -- L-941 : ouverture du tuto (Features.TutorialDirectRoll, lu au début de la scène) : tout de suite au défilement
 }
 
 -- L-604 : passage de la scène de crochetage à la cinématique (handOverPick) : place du perso et luck montrée à ce moment
@@ -480,6 +481,27 @@ local function deviceOn(): boolean
 	local ok, on = pcall(function(): boolean
 		local features = require(Config:WaitForChild("Features")) :: any
 		return features.RevealDeviceLevel == true or (features.RevealDeviceLevelDev == true and isDevGame())
+	end)
+	return ok and on == true
+end
+-- L-941 (Cantin 16/12 ; Features.TutorialDirectRoll / TutorialDirectRollDev, lu au début de chaque scène) : ouverture d'un
+-- colis pendant le tuto de son ouvreur (attribut TutorialStep > 0, posé par TutorialService ; spectateurs compris) : ni
+-- film v22b, ni ouverture v5 (beginV22 et beginChest ne la prennent pas), ni montée sur le colis (crateOn) ; Reveal/Unbox
+-- part tout de suite au défilement d'objets (ctx.Direct). Jamais une scène de crochetage ni celle qui la suit. Hors tuto
+-- ou coupé : faux, comme avant.
+local TUTORIAL_STEP_ATTRIBUTE = "TutorialStep" -- TutorialService (> 0 : tuto en cours)
+local function directOn(payload: Payload, handed: Handed?): boolean
+	local opener = payload.Opener
+	if opener == nil or payload.Pick or handed ~= nil then
+		return false
+	end
+	local ok, on = pcall(function(): boolean
+		local step = opener:GetAttribute(TUTORIAL_STEP_ATTRIBUTE)
+		if type(step) ~= "number" or step <= 0 then
+			return false
+		end
+		local features = require(Config:WaitForChild("Features")) :: any
+		return features.TutorialDirectRoll == true or (features.TutorialDirectRollDev == true and isDevGame())
 	end)
 	return ok and on == true
 end
@@ -2486,6 +2508,7 @@ local function beginUnbox(scene: Scene, slotFrame: CFrame, aisleDir: Vector3)
 		-- jusqu'à la luck finale du plan et n'en bouge plus).
 		Pick = if payload.Pick then { Luck = payload.PickLuck or 1 } else nil,
 		Resume = if scene.handed then { Place = scene.handed.place, Luck = scene.handed.luck } else nil,
+		Direct = scene.direct, -- L-941 : ouverture du tuto, tout de suite au défilement d'objets
 		LowEnd = lowEnd(scene),
 		Folder = fxFolder(),
 		Hide = function(part: BasePart)
@@ -2557,7 +2580,7 @@ end
 -- l'ouverture d'aujourd'hui.
 local function beginChest(scene: Scene, slotFrame: CFrame, aisleDir: Vector3)
 	local payload = scene.payload
-	if Chest == nil or Unbox == nil or UnboxPlan == nil or payload.Plan == nil or scene.pick or scene.handed ~= nil then
+	if Chest == nil or Unbox == nil or UnboxPlan == nil or payload.Plan == nil or scene.pick or scene.handed ~= nil or scene.direct then
 		return
 	end
 	local okOn, on = pcall(Chest.Enabled)
@@ -2624,7 +2647,7 @@ end
 local function beginV22(scene: Scene, slotFrame: CFrame, aisleDir: Vector3)
 	local payload = scene.payload
 	local store = scene.store
-	if CinemaV22Scene == nil or Unbox == nil or UnboxPlan == nil or not scene.opener or scene.pick or payload.Plan == nil or store == nil then
+	if CinemaV22Scene == nil or Unbox == nil or UnboxPlan == nil or not scene.opener or scene.pick or payload.Plan == nil or store == nil or scene.direct then
 		return
 	end
 	local okOn, on = pcall(CinemaV22Scene.Enabled)
@@ -2804,6 +2827,7 @@ local function begin(payload: Payload)
 		pickLucks = if payload.Pick then { [0] = payload.PickLuck or 1 } else nil,
 		hostFix = hostFixOn(), -- lot A, F-013 / F-011
 		device = if deviceOn() then lowEndNow() else nil, -- lot A, F-018
+		direct = directOn(payload, handed), -- L-941
 	}
 	if scene.device ~= nil and (IS_STUDIO or isDevGame()) then
 		local fps = if lastDt > 0 then math.floor(1 / lastDt + 0.5) else 0
@@ -2882,6 +2906,9 @@ local function begin(payload: Payload)
 	-- lu ici, gardé jusqu'à la fin de la scène.
 	scene.crateOn = scene.grow ~= nil and UnboxPlan ~= nil and type(UnboxPlan.revealOnCrate) == "function"
 		and (UnboxPlan.revealOnCrate :: any)() == true
+	if scene.direct then
+		scene.crateOn = false -- L-941 : ouverture du tuto, aucun colis montré : le poids monte sur l'objet (RevealGrow)
+	end
 	if scene.chest == nil then
 		beginUnbox(scene, slotFrame or CFrame.new(at), aisleDir)
 	end
