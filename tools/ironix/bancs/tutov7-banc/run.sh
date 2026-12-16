@@ -8,6 +8,7 @@
 #      bot-extra d'a124, pre.luau du banc tutov5), le tuto du DEV d'aujourd'hui (v4, v5 et leurs variantes), deux passes :
 #        « off » : TutorialV7 éteint : le tuto v5 d'aujourd'hui, exactement (BreakFaster, NightClosed, étape 4 après remise à zéro) ;
 #        « on »  : TutorialV7 allumé : points 6, 7, 8 de L-934 et la reprise de L-932.
+# Passe coupée (bancs tutov5 et tutov4 sur une copie de src, TutorialV7 et TutorialV7Dev à false) : coupe.sh.
 #   bash run.sh [racine du dépôt]      VERBOSE=1 : sortie complète ; KEEP=1 : fichiers assemblés gardés
 set -u
 H="$(cd "$(dirname "$0")" && pwd)"
