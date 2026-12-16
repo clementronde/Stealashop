@@ -480,7 +480,7 @@ local function ensureGui(): boolean
 	f2rMode = false
 	if EventPillsController.F2ROn() then
 		local screen, ribbon, pill = findF2R()
-		if screen then
+		if screen and ribbon and pill then
 			-- Clone de l'écran de Clément : le catalogue de la maquette et la pastille d'exemple sont retirés, la pastille et le
 			-- ruban d'exemple gardés comme modèles ; la liste de pastilles reçoit un rangement (UIListLayout), rien d'autre.
 			f2rMode = true
