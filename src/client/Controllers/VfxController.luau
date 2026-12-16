@@ -362,7 +362,7 @@ local function rarityColors(rarity: any): ColorSequence
 		end
 		return ColorSequence.new(keys)
 	end
-	return ColorSequence.new(rarity.Color)
+	return ColorSequence.new(rarity.Color :: Color3)
 end
 
 local function belowMinimum(emitter: Instance, rarity: any): boolean
@@ -398,7 +398,7 @@ local function burst(name: string, frame: CFrame, skip: { string }?, options: Bu
 			local light = descendant :: Light
 			light.Enabled = false
 			if rarity ~= nil and tinted(light) then
-				light.Color = rarity.Color
+				light.Color = rarity.Color :: Color3
 			end
 			table.insert(lights, light)
 		elseif mute and descendant:IsA("Sound") then
@@ -490,11 +490,8 @@ function VfxController.Fireworks(rarityId: string?): number
 	local spec = Vfx.Fireworks
 	-- Lot H (F-088) : rareté de l'objet ramené, envoyée par le serveur (CelebrationService, FireworksRarity) ; absente ou
 	-- inconnue : ni teinte ni MinRarity, comme avant.
-	local options: BurstOptions? = nil
-	local rarity = if type(rarityId) == "string" then Rarities.ById[rarityId] else nil
-	if rarity ~= nil then
-		options = { Rarity = rarity }
-	end
+	local rarity: any = if type(rarityId) == "string" then Rarities.ById[rarityId] else nil
+	local options: BurstOptions? = if rarity ~= nil then { Rarity = rarity } else nil
 	local folder = folderOf(Vfx.FxFolder)
 	local found = if folder then folder:FindFirstChild(spec.Model, true) else nil
 	local name = spec.Model
