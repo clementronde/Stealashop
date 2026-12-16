@@ -319,6 +319,22 @@ play("Grosse", {
 	Lucks = nil, Scale = nil, Base = base(),
 }, { film = "Grosse", min = 24, lucks = { "×2.00 LUCK" }, perfects = 0, name = common.DisplayName, weight = "3,000 kg", oneIn = "1 IN 98,765" })
 
+-- 3 bis. Lot A, A0 (F-006, point h de L-935) : plafond du serveur MESURÉ sur le film le plus long. Durée du film « Grosse »
+-- joué ci-dessus (trace.fin de la démo, en s), plus l'attente de ses sons au départ (6 s au plus : `os.clock()-attente<6`
+-- de la démo) ; le plafond le plus court (colis Common, petit objet, une action) doit les couvrir. Rouge sur la base
+-- (29,74 s au plus pour Common : le film Grosse y était coupé par le serveur).
+do
+	local grosse = Film.Seance.mesures.Grosse
+	local fixes = sharedModule("Config/Lockpick", "client").OnOpen.V22Fixes
+	local cap = UnboxPlan.serverMaxSeconds("Common", "Small", 1)
+	local film = if grosse then grosse.fin else nil
+	print(`  plafond : film Grosse mesuré {tostring(film)} s ; plafond du serveur Common {cap} s`)
+	check(film ~= nil and film > 24 and film < 25, `plafond : film « Grosse » mesuré entre 24 et 25 s (lu {tostring(film)})`)
+	check(film ~= nil and cap >= film + 6, `plafond : serveur Common ({cap} s) ≥ film Grosse ({tostring(film)} s) + attente des sons (6 s)`)
+	check(type(fixes) == "table" and film ~= nil and fixes.FilmSeconds >= film and fixes.SoundSeconds == 6,
+		`plafond : Config/Lockpick.OnOpen.V22Fixes.FilmSeconds couvre le film mesuré`)
+end
+
 -- 4. Échelle de la zone (zone 4) : LUCK montrée comme le reste du jeu (×7 réel → ×11.xM).
 do
 	local scale = UnboxPlan.scaleOf(4, 1)

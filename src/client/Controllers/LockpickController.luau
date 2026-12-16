@@ -34,6 +34,10 @@
 --     horaire) alors que le serveur finit la série avec Reverse ; les tests pairs restants se dessinent à l'envers.
 --     Rien n'est donné à tort (le serveur juge) ; on ne coupe pas l'interrupteur au milieu d'une série.
 -- Le compteur « ×N LUCK » qui monte à chaque test réussi est celui de la scène (RevealController, remote RevealPick).
+-- Lot A, passe A0 (L-935 point 1, Clément 16/12 ; Features.UnboxV22Fixes, Shared/Lockpick.FixesOn) : LockpickRound("Retry",
+-- …) = test raté ou trop lent, la série continue (Reveal/OpenPick) : « Missed! » ou « Too slow! » en rouge, son et
+-- secousse du raté d'aujourd'hui, puis le test suivant comme un "Step" (la roue reste ouverte) ; teinte de la série selon
+-- les réussites d'affilée. Coupé : "Retry" n'est jamais envoyé, tout exactement comme avant.
 
 local CollectionService = game:GetService("CollectionService")
 local ContextActionService = game:GetService("ContextActionService")
@@ -137,6 +141,7 @@ local open = false
 local generation = 0
 local promptsWereEnabled: boolean? = nil
 local renderConnection: RBXScriptConnection? = nil
+local streak = 0 -- A0 (L-935, KeepGoing) : réussites d'affilée de la série (un test perdu la remet à 0 ; teinte dorée de la série)
 
 -- L-604, suite : le crochetage de l'ouverture du colis est allumé (lu à chaque fois : LiveFeatures.Hot).
 local function openFeatureOn(): boolean
@@ -619,7 +624,11 @@ local function onRound(kind: string, step: number, steps: number, origin: number
 		-- L-745 (règle de Clément) : jamais de maximum affiché (« MAX! » retiré du texte du serveur).
 		message = Skin.Curves.stripMax(message, OPEN.Texts.Max)
 	end
-	if kind == "Step" then
+	-- A0 (L-935, Features.UnboxV22Fixes) : "Retry" = test perdu (raté ou trop lent), la série continue au test suivant
+	-- (serveur, Shared/Lockpick KeepGoing) ; coupé, le serveur ne l'envoie jamais.
+	local retry = kind == "Retry"
+	local fixes = onOpen and Rule.FixesOn()
+	if kind == "Step" or retry then
 		if not openView() then
 			return
 		end
@@ -639,12 +648,24 @@ local function onRound(kind: string, step: number, steps: number, origin: number
 				Skin.SetText(current.stepLabel, `{step}/{steps}`) -- L-749 : StepLabelShadow
 			end
 		end
+		-- A0 (L-935) : avec des tests perdus, le rang du test n'est plus le nombre de réussites d'affilée.
+		streak = if retry or step <= 1 then 0 else streak + 1
 		if skin then
 			-- L-749 : cercle doré en série (Config/Lockpick.Skin.StreakFrom réussites), couleurs de Clément sinon.
-			pcall(Skin.Tint, Find.path(current.screen, "Dial"), Skin.Curves.tone("Step", step - 1, Settings.Skin))
+			pcall(Skin.Tint, Find.path(current.screen, "Dial"), Skin.Curves.tone("Step", if fixes then streak else step - 1, Settings.Skin))
 		end
 		if current.screen:GetAttribute(CODE_FALLBACK_ATTRIBUTE) ~= true then
 			drawArc(current.zone, half) -- L-912 : écran de Clément, test plus étroit que son arc : l'arc du code (après la teinte)
+		end
+		if retry then
+			-- A0 (L-935) : « Missed! » ou « Too slow! » du serveur en rouge, son et secousse de l'échec (ceux du raté
+			-- d'aujourd'hui) ; la roue reste ouverte sur le test suivant.
+			showResult(message, BAD_COLOR)
+			Motion.PlaySound(OPEN.FailSound)
+			if skin then
+				pcall(Skin.Shake)
+			end
+			return
 		end
 		-- L-604, suite : le serveur envoie le bonus gagné avec le test suivant (« +1.5 LUCK ») ; sans lui : « NICE! ».
 		showResult(if message ~= "" then message elseif step > 1 then HIT_TEXT else "", GOOD_COLOR)

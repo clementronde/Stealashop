@@ -4004,6 +4004,17 @@ local Features = {
 	BannerRemoteBuy = false,
 	-- Lot H : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	BannerRemoteBuyDev = true,
+	-- Lot A du chantier de fidélité (16/12), passe A0 (F-006 ; L-932 et L-935 point 1, Clément ; valeurs :
+	-- Config/Lockpick.OnOpen.V22Fixes) : corrections fonctionnelles de l'ouverture des colis de rayon avec crochetage, reprises
+	-- seules de la branche UnboxV22Fixes (décision de Cantin : ni taps retirés du film, ni film Grosse tronqué). (a) zone du
+	-- crochetage posée entière entre 30 et 60 % du tour de l'aiguille ; (d) aiguille partie 0,35 s après l'ouverture au lieu
+	-- de 0,8 s ; (e) un test raté ou trop lent ne coupe plus la série : test suivant (« Retry »), puis l'ouverture avec les
+	-- réussites gagnées ; (h) plafond du serveur porté à la durée du film v22b le plus long + attente des sons + marge quand
+	-- la v22b est allumée (UnboxPlan.serverMaxSeconds). Serveur (Shared/Lockpick, Reveal/OpenPick, UnboxPlan) et client
+	-- (LockpickController), lu à chaque série et à chaque ouverture. Éteint en PROD (C2) ; false = exactement comme avant.
+	UnboxV22Fixes = false,
+	-- A0 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	UnboxV22FixesDev = true,
 }
 
 export type Features = typeof(Features)

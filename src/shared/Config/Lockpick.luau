@@ -110,6 +110,28 @@ local Lockpick = {
 		FailSound = "UI_Deny", -- test raté ou trop lent
 		-- Colis de la scène à chaque test réussi : une réaction existante de Config/Unbox.New.React (« Jump » : petit saut). V0.
 		HitReact = "Jump",
+		-- L-932 / L-935 point 1 (Clément, 16/12 ; Features.UnboxV22Fixes / UnboxV22FixesDev ; chantier de fidélité, lot A,
+		-- passe A0, F-006) : corrections fonctionnelles de l'ouverture. Coupé : rien de ce bloc n'est lu (réglages au-dessus,
+		-- exactement comme avant).
+		V22Fixes = {
+			-- (a) Clément : « la zone à toucher ne doit jamais tomber au tout début de la course ; vers 30 à 60 % ». La zone
+			-- tracée (sans la grâce) tient entière entre ces parts du tour de l'aiguille, devant elle dans son sens ; remplace
+			-- MinAheadDegrees et MaxAheadDegrees (150° à 300°, soit 42 à 83 % : une zone à 300° tombait juste DERRIÈRE
+			-- l'aiguille). Tour = MaxTurns (1) : un test dure au plus un tour.
+			AheadShare = { 0.3, 0.6 },
+			-- (d) Clément (L-935 : « grosse latence entre E et le QTE ») ; V0 (16/12) : s avant que l'aiguille parte au 1er test
+			-- (0,8 coupé). La roue s'ouvre à la réception du 1er test ; 0,35 s couvre le réseau et l'arrivée de l'écran.
+			LeadIn = 0.35,
+			-- (e) Clément : un test raté ou trop lent ne coupe plus rien : test suivant (sans gain), et la série finit après
+			-- le dernier test (OpenSteps), puis l'ouverture se joue avec les réussites gagnées.
+			KeepGoing = true,
+			-- (h) plafond du serveur d'une ouverture quand la cinématique v22b est allumée (UnboxPlan.serverMaxSeconds) : son
+			-- film le plus long (« Grosse », mesuré par le banc cinemav22 : 24,65 s), l'attente de
+			-- ses sons au départ (6 s au plus, dans le film) et une marge (V0 : 8 s).
+			FilmSeconds = 24.7,
+			SoundSeconds = 6,
+			CapMargin = 8,
+		},
 	},
 
 	-- L-745 / L-749 (Features.LockpickSkin / LockpickSkinDev ; Controllers/UI/LockpickSkin) : habillage du crochetage de
