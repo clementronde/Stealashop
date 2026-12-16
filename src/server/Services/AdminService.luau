@@ -95,6 +95,11 @@
 --                                      Boosts, Profile), text2 = Admin.ResetConfirm ; seul ce poste de la cible change.
 --                                      Refusée coupé et en PROD ; toujours au journal. Announce : text2 = PanelV5.ScopeHere
 --                                      (remote AdminAnnounce, here = true) = THIS SERVER ; refusée panneau coupé
+-- Lot D du 16/12 (Features.AdminFixes1612 / …Dev ; coupé : rien de ceci) : GiveCash sans borne de faute de frappe hors PROD
+-- (jusqu'à Admin.MaxAmount) ; GiveWeapon (text = Id de Config/Tools : ToolService.Grant puis Equip) ; StartEvent StopTruck,
+-- StopVan, StopFortune (Admin.StopEvents : la fonction Stop du service, sur ce serveur ; une vitrine ouverte garde son butin) ;
+-- hors PROD seulement, camion et fourgon de l'admin l'un pendant l'autre (la PROD garde EV2 ; AdminEventGuards garde la règle du
+-- jour) ; GiveWeapon réservée aux admins de Admin.UserIds (relecture du lot D).
 -- L-857 (panneau v6, Features.AdminLogTab / …Dev, panneau v5 allumé) : chaque commande (acceptée, refusée, tentée par un
 -- non-admin) et chaque /feature gardées aussi en mémoire (Admin.PanelV6.RecentMax lignes de CE serveur, jamais écrites) pour
 -- l'onglet LOG (AdminPanelService) ; Note(admin, id, args, ok, message) : une action du panneau v6 au journal comme AdminAbuse.
@@ -301,6 +306,24 @@ local function onlineEvent(text: string?): boolean
 	return text ~= nil and ONLINE_EVENTS[text] == true and worldEventsOnline()
 end
 
+-- Lot D du 16/12 (Features.AdminFixes1612 / AdminFixes1612Dev), lu à chaque appel.
+local function fixesOn(): boolean
+	return switchOn("AdminFixes1612")
+end
+
+-- Lot D (L-935 point 13) : l'événement que `text` arrête (Admin.StopEvents : StopTruck → Truck…), nil sinon ou coupé.
+local function stopTarget(text: string?): string?
+	if text == nil or not fixesOn() then
+		return nil
+	end
+	for base, id in Admin.StopEvents do
+		if id == text then
+			return base
+		end
+	end
+	return nil
+end
+
 -- 13/12 (audit EV2, Features.AdminEventGuards / AdminEventGuardsDev) : le camion et le fourgon lancés par l'admin en ligne
 -- suivent les règles des départs automatiques (jamais ensemble, jamais de nuit ni pendant l'alerte) ; lu à chaque appel.
 local function eventGuardsOn(): boolean
@@ -334,21 +357,6 @@ local function truckActive(): boolean
 	end
 	return false
 end
--- Message de refus d'un véhicule lancé par l'admin (event = "Truck" ou "Van"), nil si permis.
-local function vehicleRefusal(event: string): string?
-	if not eventGuardsOn() then
-		return nil
-	end
-	if NightCycleService.GetPhase() ~= "Day" then
-		return "Night or night alert: no vehicle now (wait for the day)."
-	end
-	if event == "Truck" and vanActive() then
-		return "The armored van is on the road: no truck now."
-	elseif event == "Van" and truckActive() then
-		return "A truck is in play: no armored van now."
-	end
-	return nil
-end
 
 -- Simulation de la PROD demandée sur ce serveur ? (attribut de ServerScriptService, lu à chaque appel)
 local function simulatedProd(): boolean
@@ -370,6 +378,27 @@ local function realEnv(): string
 		return "TEST"
 	end
 	return "PROD"
+end
+
+-- Message de refus d'un véhicule lancé par l'admin (event = "Truck" ou "Van"), nil si permis.
+local function vehicleRefusal(event: string): string?
+	if not eventGuardsOn() then
+		return nil
+	end
+	if NightCycleService.GetPhase() ~= "Day" then
+		return "Night or night alert: no vehicle now (wait for the day)."
+	end
+	if fixesOn() and realEnv() ~= "PROD" and not simulatedProd() then
+		-- Lot D (L-935 point 13) : hors PROD, l'admin lance le camion et le fourgon l'un pendant l'autre (chacun a son STOP) ;
+		-- la PROD garde la règle EV2 (décision de Cantin du 13/12, allumée en PROD).
+		return nil
+	end
+	if event == "Truck" and vanActive() then
+		return "The armored van is on the road: no truck now."
+	elseif event == "Van" and truckActive() then
+		return "A truck is in play: no armored van now."
+	end
+	return nil
 end
 
 -- Ce que montre le bandeau, et si les règles de la PROD s'appliquent (interrupteur allumé et serveur PROD).
@@ -409,7 +438,8 @@ local function prodAllows(commandId: string, text: string?, admin: Player?): boo
 		return false
 	end
 	if commandId == "StartEvent" then
-		return text ~= nil and (text == Admin.StopLiveEvent or LiveEvents.ById[text] ~= nil or onlineEvent(text))
+		local stopped = stopTarget(text) -- Lot D : l'arrêt d'un événement permis en ligne l'est aussi
+		return text ~= nil and (text == Admin.StopLiveEvent or LiveEvents.ById[text] ~= nil or onlineEvent(text) or (stopped ~= nil and onlineEvent(stopped)))
 	end
 	return true
 end
@@ -1058,6 +1088,9 @@ handlers.GiveCash = function(call: Call): (boolean, string)
 		return false, `Amount must be 1 to {Format.short(Admin.MaxAmount)}.`
 	end
 	local cap = typoCap(call, "Cash")
+	if cap ~= nil and fixesOn() and realEnv() ~= "PROD" and not simulatedProd() then
+		cap = nil -- Lot D (L-935 point 3, Clément) : hors PROD, n'importe quel montant jusqu'à Admin.MaxAmount
+	end
 	if cap ~= nil and amount > cap then
 		return false, string.format(Admin.PanelV5.Messages.TooMuch, Format.short(cap), call.target.Name)
 	end
@@ -1249,6 +1282,39 @@ handlers.GiveGamepass = function(call: Call): (boolean, string)
 	return true, `Gave {pass.DisplayName} to {call.target.Name} (this session)`
 end
 
+-- Lot D du 16/12 (L-935 point 3 ; commande de Config/Admin seulement allumée) : une arme de Config/Tools (text = Id), donnée à
+-- la cible et équipée par ToolService (Grant, puis Equip), cherchés à l'appel (absents d'un faux arbre de banc : refusée).
+handlers.GiveWeapon = function(call: Call): (boolean, string)
+	local messages = Admin.StopMessages
+	if not fixesOn() then
+		return false, "Unknown command."
+	end
+	if not (IS_STUDIO and Admin.StudioEveryone) and table.find(Admin.UserIds, call.admin.UserId) == nil then
+		return false, "Listed admins only." -- relecture du lot D : admins de Config/Admin.UserIds, jamais par le seul grade du groupe
+	end
+	local okTools, tools = pcall(function(): any
+		local module = Shared.Config:FindFirstChild("Tools")
+		return if module ~= nil then (require :: any)(module) else nil
+	end)
+	local id = nonEmpty(call.text)
+	local tool = if okTools and type(tools) == "table" and id ~= nil then tools.ById[id] else nil
+	if tool == nil then
+		return false, messages.UnknownWeapon
+	end
+	local module = script.Parent:FindFirstChild("ToolService")
+	local ok, service = pcall(function(): any
+		return if module ~= nil then (require :: any)(module) else nil
+	end)
+	if not ok or type(service) ~= "table" or type(service.Grant) ~= "function" or type(service.Equip) ~= "function" then
+		return false, "Weapons unavailable."
+	end
+	local api = service :: any
+	if not api.Grant(call.target, tool.Id) or not api.Equip(call.target, tool.Id) then
+		return false, "Profile not loaded."
+	end
+	return true, string.format(messages.Weapon, tostring(tool.DisplayName), call.target.Name)
+end
+
 handlers.SetSkill = function(call: Call): (boolean, string)
 	local id = nonEmpty(call.text)
 	local skill = if id then SkillTree.ById[id] else nil
@@ -1268,7 +1334,43 @@ end
 
 -- L-901 point 3 : le corps de StartEvent, aussi lancé par un message StartEventAll reçu d'un autre serveur (`who` = qui, pour
 -- le journal d'EventService ; `value` = zone du camion ou durée).
+-- Lot D du 16/12 (L-935 point 13) : arrête tout de suite le camion, le fourgon ou la vitrine de la Fortune Tower de CE serveur,
+-- par la fonction Stop de son service (cherché à l'appel : absent ou sans Stop, refusé sans erreur). Rien n'est lâché.
+local STOP_SERVICES: { [string]: string } = { Truck = "TruckEventService", Van = "ArmoredVanService", Fortune = "FortuneTowerService" }
+local STOP_LABELS: { [string]: string } = { Truck = "Truck", Van = "Armored van", Fortune = "Fortune vault" }
+local function stopWorldEvent(base: string): (boolean, string)
+	local messages = Admin.StopMessages
+	local label = STOP_LABELS[base] or base
+	local module = script.Parent:FindFirstChild(STOP_SERVICES[base] or "")
+	local ok, api = pcall(function(): any
+		return if module ~= nil then (require :: any)(module) else nil
+	end)
+	if not ok or type(api) ~= "table" or type(api.Stop) ~= "function" then
+		return false, string.format(messages.Unavailable, label)
+	end
+	local okStop, stopped, why = pcall(api.Stop)
+	if not okStop then
+		log(`arrêt de {base} en erreur : {stopped}`)
+		return false, string.format(messages.Unavailable, label)
+	end
+	if stopped ~= true then
+		if why == "Opened" then
+			return false, messages.Opened -- relecture du lot D : une vitrine ouverte garde son butin
+		end
+		return false, string.format(messages.NoneRunning, string.lower(label))
+	end
+	return true, string.format(messages.Stopped, label)
+end
+
 local function runEvent(event: string?, value: number?, who: string): (boolean, string)
+	-- Lot D (L-935 point 13) : STOP du camion, du fourgon, de la Fortune Vault ; permis là où l'événement lui-même l'est.
+	local stopped = stopTarget(event)
+	if stopped ~= nil then
+		if not IS_STUDIO and not onlineEvent(stopped) then
+			return false, Admin.Messages.StudioOnly
+		end
+		return stopWorldEvent(stopped)
+	end
 	-- Vague 51 (a167) : événements live (EventService), permis en ligne ; les autres restent Studio seulement.
 	if event == Admin.StopLiveEvent then
 		return EventService.Stop(who)

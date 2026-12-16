@@ -72,6 +72,10 @@
 --   - L-910 point 8 / L-918 (Features.AdminF2R / AdminF2RDev ; module Admin/PanelF2R) : écran F2R de Clément (v10 : PLAYERS,
 --     ANNOUNCE, RESET avec ResetConfirm, STOP, MEGA dans GIVE, sondage en cours) ; rien n'y est construit. ResetProfileButton y
 --     ouvre ResetConfirm (Admin/PanelV5) ; un rang de RunningList à StateLabel reçoit le nom et « RUNNING 5:12 » à part.
+--   - Lot D du 16/12 (Features.AdminFixes1612 / …Dev ; coupé : comme avant) : ParseNumber lit toutes les lettres de
+--     Shared/Format (« 2Qa ») et « 2e15 » ; sorte WEAPON de GIVE (WeaponKindButton, commande GiveWeapon) ; image ItemIcon de
+--     chaque carte de GIVE (objets, raretés, armes, trails, gamepasses) ; RunningList : un rang STOP par événement en cours
+--     (live, camion, fourgon, Fortune Vault) et STOP d'un thème qui arrête aussi ses boosts.
 -- Ce qui est touché dans l'écran de Clément : Enabled, Visible de AdminButton, des Selected, de MutationTitle /
 -- MutationList et des copies de Template, les textes de StatusLabel, TargetLabel et EntryName. Écran recréé
 -- (ResetOnSpawn) : rebranché, fermé.
@@ -209,6 +213,20 @@ local function l880On(): boolean
 	return ok and on == true
 end
 
+-- Lot D du 16/12 : Features.AdminFixes1612 (partout) ou AdminFixes1612Dev (jeu DEV, TEST, LAB), lus à chaque appel ; sans les
+-- modules : coupé.
+local function fixesOn(): boolean
+	local ok, on = pcall(function(): boolean
+		local config = Shared:WaitForChild("Config")
+		local flags = require(config:WaitForChild("Features")) :: any
+		if flags.AdminFixes1612 == true then
+			return true
+		end
+		return flags.AdminFixes1612Dev == true and (require(config:WaitForChild("ProductIds")) :: any).IsDev == true
+	end)
+	return ok and on == true
+end
+
 -- L-880 : vrai si Features.Potions est éteint (seul false éteint, comme Config/Potions.On).
 local function potionsOff(): boolean
 	local ok, value = pcall(function(): any
@@ -277,6 +295,78 @@ local KINDS: { { button: string, list: string, command: string } } = {
 	{ button = "PotionKindButton", list = "Potions", command = "GivePotion" },
 	{ button = "GamepassKindButton", list = "Gamepasses", command = "GiveGamepass" },
 }
+
+-- Lot D du 16/12 (L-935 point 3, Features.AdminFixes1612) : sorte WEAPON de GIVE (commande GiveWeapon), ajoutée à KINDS au
+-- branchement de l'écran quand l'interrupteur est allumé ; bouton de Clément GiveSection.KindRow.WeaponKindButton (absent :
+-- une ligne dans la sortie, comme les autres sortes). Entrées : les armes de Config/Tools sauf les poings (Fists).
+local WEAPON_KIND = { button = "WeaponKindButton", list = "Weapons", command = "GiveWeapon" }
+
+local function optionalShared(path: { string }): any
+	local ok, value = pcall(function(): any
+		local current: Instance? = Shared
+		for _, name in path do
+			current = if current then current:FindFirstChild(name) else nil
+		end
+		return if current and current:IsA("ModuleScript") then (require :: any)(current) else nil
+	end)
+	return if ok and type(value) == "table" then value else nil
+end
+
+local function entriesFor(list: string): { { Id: string, Label: string } }
+	if list ~= WEAPON_KIND.list then
+		return AdminLists.Entries(list)
+	end
+	local tools = optionalShared({ "Config", "Tools" })
+	local entries: { { Id: string, Label: string } } = {}
+	for _, tool in (if tools and type(tools.List) == "table" then tools.List else {}) :: { any } do
+		if tool.Id ~= "Fists" then
+			table.insert(entries, { Id = tool.Id, Label = tool.DisplayName })
+		end
+	end
+	return entries
+end
+
+-- Lot D (L-929 point 1, Clément : « GIVE sans icône d'objet ») : image de la carte de GIVE (ChoiceList.Template.ItemIcon), par
+-- les mêmes noms que le reste du jeu : objet ICON_<ItemId>, rareté ICON_BOX_<Rareté>, arme ICON_TOOL_<Id> (Contract/Icons) ;
+-- trail = Decal Texture de Config/Cosmetics, gamepass = Decal Icon de Config/Monetization (cherchés dans Assets). nil : rien.
+local decalByName: { [string]: string }? = nil
+local function decalTexture(name: string): string?
+	local known = decalByName
+	if known == nil then
+		local read: { [string]: string } = {}
+		local assets = ReplicatedStorage:FindFirstChild("Assets")
+		if assets then
+			for _, found in assets:GetDescendants() do
+				if found:IsA("Decal") and read[found.Name] == nil and found.Texture ~= "" then
+					read[found.Name] = found.Texture
+				end
+			end
+		end
+		decalByName = read
+		known = read
+	end
+	return (known :: { [string]: string })[name]
+end
+
+local function iconFor(list: string, id: string): string?
+	local icons = optionalShared({ "Contract", "Icons" })
+	if list == "Items" then
+		return if icons then icons.get(id) else nil
+	elseif list == "Boxes" then
+		return if icons then icons.get("BOX_" .. id) else nil
+	elseif list == WEAPON_KIND.list then
+		return if icons then icons.get("TOOL_" .. id) else nil
+	elseif list == "Trails" or list == "Auras" then
+		local cosmetics = optionalShared({ "Config", "Cosmetics" })
+		local cosmetic = if cosmetics and type(cosmetics.ById) == "table" then cosmetics.ById[id] else nil
+		return if cosmetic and type(cosmetic.Texture) == "string" then decalTexture(cosmetic.Texture) else nil
+	elseif list == "Gamepasses" then
+		local monetization = optionalShared({ "Config", "Monetization" })
+		local pass = if monetization and type(monetization.PassByKey) == "table" then monetization.PassByKey[id] else nil
+		return if pass and type(pass.Icon) == "string" then decalTexture(pass.Icon) else nil
+	end
+	return nil
+end
 
 -- Boutons des lignes : boîte lue, commande envoyée.
 local ROWS: { { button: string, box: string, command: string } } = {
@@ -347,9 +437,33 @@ local function pressed(object: GuiObject): RBXScriptSignal
 	return made.Event
 end
 
+-- Lot D du 16/12 (L-935 point 3, Clément : « tap a number first » pour 2 Qa) : allumé, toutes les lettres de Shared/Format (K, M,
+-- B, T, Qa, Qi, Sx, Sp, Oc, No, Dc, majuscules ou non) et l'écriture scientifique (« 2e15 ») ; le serveur revalide le montant.
+local BIG_SUFFIXES: { [string]: number } = {
+	k = 1e3, m = 1e6, b = 1e9, t = 1e12, qa = 1e15, qi = 1e18, sx = 1e21, sp = 1e24, oc = 1e27, no = 1e30, dc = 1e33,
+}
+local function parseBig(clean: string): number?
+	local value: number? = nil
+	if string.match(clean, "^%d+%.?%d*e%+?%d+$") or string.match(clean, "^%.%d+e%+?%d+$") then
+		value = tonumber(clean)
+	else
+		local digits, suffix = string.match(clean, "^([%d%.]+)(%a*)$")
+		local base = if digits then tonumber(digits) else nil
+		local factor = if suffix == "" then 1 elseif suffix ~= nil then BIG_SUFFIXES[suffix] else nil
+		value = if base ~= nil and factor ~= nil then base * factor else nil
+	end
+	if value == nil or value ~= value or value >= math.huge then
+		return nil
+	end
+	return value
+end
+
 -- « 1.5M » → 1 500 000 ; nil si illisible.
 function AdminController.ParseNumber(text: string): number?
 	local clean = string.lower((string.gsub(text, "[%s,_%$]", "")))
+	if fixesOn() then
+		return parseBig(clean)
+	end
 	local digits, suffix = string.match(clean, "^([%d%.]+)(%a?)$")
 	local value = if digits then tonumber(digits) else nil
 	if value == nil then
@@ -777,7 +891,7 @@ refreshChoices = function(current: Screen)
 	end
 	local query = string.lower(if current.search then current.search.Text else "")
 	local entries: { Entry } = {}
-	for _, entry in AdminLists.Entries(kind.list) do
+	for _, entry in entriesFor(kind.list) do -- Lot D : armes (WEAPON) en plus d'AdminLists
 		if query == "" or string.find(string.lower(entry.Label), query, 1, true) or string.find(string.lower(entry.Id), query, 1, true) then
 			table.insert(entries, entry)
 		end
@@ -792,6 +906,18 @@ refreshChoices = function(current: Screen)
 			giveChosen() -- L-856 : un appui sur une carte donne tout de suite
 		end
 	end)
+	-- Lot D (L-929 point 1) : l'icône de chaque carte (ItemIcon), quand elle existe ; sinon l'image de la maquette reste.
+	local choices = current.choices
+	if choices and fixesOn() then
+		for _, copy in choices.copies do
+			local id = copy:GetAttribute("EntryId")
+			local icon = Find.path(copy, "ItemIcon")
+			local image = if type(id) == "string" then iconFor(kind.list, id) else nil
+			if image ~= nil and icon and (icon:IsA("ImageLabel") or icon:IsA("ImageButton")) then
+				(icon :: any).Image = image
+			end
+		end
+	end
 end
 
 ------------------------------------------------------------------------------
@@ -1390,6 +1516,30 @@ local function bindAbuse(current: Screen, gui: ScreenGui)
 			table.insert(names, string.format(entry.Boost.Short, AdminAbuse.FactorText(entry.Factor)))
 			table.insert(states, `RUNNING {LiveEvents.FormatTimer(entry.Remaining)}`)
 		end
+		-- Lot D (L-935 point 13) : un rang STOP aussi par événement en cours sur ce serveur (événement live, camion, fourgon,
+		-- Fortune Vault) ; Id « Event:<Id> ».
+		if fixesOn() then
+			local liveId = Workspace:GetAttribute(LiveEvents.IdAttribute)
+			local liveEnds = Workspace:GetAttribute(LiveEvents.EndsAtAttribute)
+			local format = if type(liveId) == "string" then LiveEvents.ById[liveId] else nil
+			if format ~= nil then
+				local left = if type(liveEnds) == "number" then math.max(0, liveEnds - Workspace:GetServerTimeNow()) else 0
+				table.insert(ids, `Event:{Admin.StopLiveEvent}`)
+				table.insert(texts, `{format.DisplayName} · {LiveEvents.FormatTimer(left)} left`)
+				table.insert(names, format.DisplayName)
+				table.insert(states, `RUNNING {LiveEvents.FormatTimer(left)}`)
+			end
+			local world: { [string]: boolean } = if PanelV5 ~= nil then PanelV5.WorldRunning() else {}
+			for _, base in { "Truck", "Van", "Fortune" } do
+				if world[base] == true then
+					local label = if base == "Van" then "ARMORED VAN" elseif base == "Fortune" then "FORTUNE VAULT" else "TRUCK"
+					table.insert(ids, `Event:{base}`)
+					table.insert(texts, `{label} · running`)
+					table.insert(names, label)
+					table.insert(states, "RUNNING")
+				end
+			end
+		end
 		local key = table.concat(ids, ",")
 		if key ~= rowKey then
 			rowKey = key
@@ -1407,7 +1557,29 @@ local function bindAbuse(current: Screen, gui: ScreenGui)
 				local stop = Find.path(copy, "StopButton")
 				if stop and stop:IsA("GuiButton") then
 					table.insert(current.connections, Motion.Activated(stop :: GuiButton):Connect(function()
+						local event = string.match(id, "^Event:(.+)$")
+						if event ~= nil then
+							-- Lot D : STOP d'un événement (StopLive, ou StopTruck / StopVan / StopFortune de Config/Admin)
+							send("StartEvent", nil, if event == Admin.StopLiveEvent then event else Admin.StopEvents[event])
+							return
+						end
 						send("AdminAbuse", nil, AdminAbuse.StopOneId, id)
+						if id == AdminAbuse.ThemeStopId and fixesOn() then
+							-- Lot D (L-929 point 1) : STOP d'un thème arrête aussi ses boosts encore en cours (leur pastille part)
+							local theme = if running then running.Theme else nil
+							local live: { [string]: boolean } = {}
+							for _, entry in abuseRunning() do
+								live[entry.Boost.Id] = true
+							end
+							task.spawn(function()
+								for _, entry in (if theme then theme.Boosts else {}) :: { any } do
+									if live[entry.Boost] then
+										task.wait(Admin.PanelV5.LaunchGap)
+										send("AdminAbuse", nil, AdminAbuse.StopOneId, entry.Boost)
+									end
+								end
+							end)
+						end
 					end))
 				end
 				table.insert(rowCopies, copy)
@@ -1767,6 +1939,9 @@ local function bind(gui: ScreenGui)
 		end)
 	end
 
+	if fixesOn() and Admin.ById[WEAPON_KIND.command] ~= nil and table.find(KINDS, WEAPON_KIND) == nil then
+		table.insert(KINDS, WEAPON_KIND) -- Lot D (L-935 point 3) : sorte WEAPON de GIVE
+	end
 	for index, info in KINDS do
 		-- L-910 : PassKindButton de la maquette F2R pour la sorte Gamepass.
 		local found: Instance? = if current.f2r then PanelF2R.Find(gui, info.button) :: Instance? else Find.path(gui, info.button)

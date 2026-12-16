@@ -9,6 +9,9 @@
 --     EntryName ou Label ; la choisie a Selected ; 30 s par défaut), LaunchPollButton (remote AdminPoll), EndPollButton
 --     (facultatif : END NOW, remote AdminPanel « Poll », « end »), PollStatus (facultatif) et PollResultList.Template (facultatif :
 --     EntryName, BarFill (largeur = part des votes), PercentLabel), remplis par l'état PollState du serveur.
+--     Lot D du 16/12 (L-935 point 19, Features.AdminFixes1612 / …Dev) : PollLive reste montré pendant les ResultSeconds s du
+--     résultat (statut « ENDED · N votes · new poll in X s », END NOW caché), statut relu chaque seconde, état redemandé 2 s
+--     après LAUNCH. Coupé : comme avant.
 --   - Titres de la semaine (WeeklyList, dans TitlesSection de la v7 ou TargetBoostSection de la v5 ; Features.AdminTitlesTab) :
 --     WeeklyList.Template par titre : EntryName (FASTEST…), HolderLabel (pseudo du n° 1), ValueLabel, Avatar (facultatif, tête),
 --     AwardButton (AWARD : remote AdminPanel « Titles », Id ; caché quand le titre est déjà donné cette semaine). Demandé à
@@ -44,6 +47,20 @@ local function remotes(): any
 	return if net then net.Client else nil
 end
 
+-- Lot D du 16/12 (L-935 point 19, Features.AdminFixes1612 / …Dev), lu à chaque appel ; sans les modules : coupé.
+local function fixesOn(): boolean
+	local ok, on = pcall(function(): boolean
+		local config = Shared:WaitForChild("Config")
+		local flags = (require :: any)(config:WaitForChild("Features"))
+		if flags.AdminFixes1612 == true then
+			return true
+		end
+		local ids = config:FindFirstChild("ProductIds")
+		return flags.AdminFixes1612Dev == true and ids ~= nil and (require :: any)(ids).IsDev == true
+	end)
+	return ok and on == true
+end
+
 function PanelV6b.Share(counts: { number }, index: number): number
 	local total = 0
 	for _, count in counts do
@@ -59,7 +76,7 @@ end
 -- POLLS
 ------------------------------------------------------------------------------
 
-local pollState = { ctx = nil :: any, tools = nil :: any, seconds = POLLS.Durations[1], data = nil :: any, connected = false }
+local pollState = { ctx = nil :: any, tools = nil :: any, seconds = POLLS.Durations[1], data = nil :: any, connected = false, ticking = false }
 
 local function boxText(root: Instance, name: string): string
 	local box = Find.path(root, name)
@@ -98,9 +115,20 @@ local function paintPoll()
 	end)
 	local status = "No poll running."
 	local live = false
+	local fixes = fixesOn()
+	local ended = false
 	if data and type(data.Id) == "string" and data.Id ~= "" then
 		local total = if type(data.Total) == "number" then data.Total else 0
-		if data.Ended == true then
+		if data.Ended == true and fixes then
+			-- Lot D (L-935 point 19) : le résultat reste montré aux joueurs ResultSeconds s ; le panneau le dit (avant : rien,
+			-- et LAUNCH répondait « A poll is running » sans rien montrer).
+			ended = true
+			local left = math.max(0, math.ceil((tonumber(data.EndsAt) or 0) + POLLS.ResultSeconds - Workspace:GetServerTimeNow()))
+			status = `ENDED<font color="#FFFFFF"> · {total} vote{if total == 1 then "" else "s"} · new poll in {left} s</font>`
+			if ctx.f2r ~= true then
+				status = `Poll ended · {total} vote{if total == 1 then "" else "s"} · new poll in {left} s`
+			end
+		elseif data.Ended == true then
 			status = `Poll ended · {total} vote{if total == 1 then "" else "s"}`
 		else
 			live = true
@@ -116,7 +144,28 @@ local function paintPoll()
 	-- L-918 (maquette F2R v10) : PollLive (résultats, PollStatus, END POLL), posé par-dessus le formulaire, montré pendant un sondage.
 	local panel = Find.path(root, "PollLive")
 	if panel and panel:IsA("GuiObject") then
-		panel.Visible = live
+		panel.Visible = live or ended
+	end
+	if fixes then
+		local stop = Find.path(root, "EndPollButton")
+		if stop and stop:IsA("GuiObject") then
+			stop.Visible = not ended -- END NOW : seulement pendant les votes (le serveur refuse après)
+		end
+		if (live or ended) and not pollState.ticking then
+			-- Minuteur du statut : une fois par seconde, seulement tant qu'un sondage est montré.
+			pollState.ticking = true
+			task.spawn(function()
+				while true do
+					task.wait(1)
+					local current = pollState.data
+					if current == nil or type(current.Id) ~= "string" or current.Id == "" then
+						break
+					end
+					paintPoll()
+				end
+				pollState.ticking = false
+			end)
+		end
 	end
 end
 
@@ -224,6 +273,12 @@ function PanelV6b.BindPoll(ctx: any, tools: any)
 				return
 			end
 			remote:Fire(pollState.seconds, question, answers[1], answers[2], answers[3], answers[4])
+			if fixesOn() then
+				-- Lot D (L-935 point 19) : état relu après le filtre du serveur (lancé, ou sondage déjà en cours : PollLive et END NOW)
+				task.delay(2, function()
+					ctx.query("Poll")
+				end)
+			end
 		end))
 	end
 	local stop = Find.path(root :: Instance, "EndPollButton")

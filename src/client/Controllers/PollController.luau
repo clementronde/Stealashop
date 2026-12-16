@@ -8,7 +8,8 @@
 -- part des votes), YourVoteMark (montré sur le choix du joueur) ; TimerLabel, VotesLabel, CloseButton. Un choix sans réponse est
 -- caché. Un appui sur un choix envoie PollVote(Id, n) une fois (le serveur refuse un second vote) ; CloseButton ferme l'écran
 -- jusqu'au sondage suivant. PollState("") : écran fermé.
--- Sans UI_Poll : rien n'est montré (aucun repli : l'écran est à Clément), une ligne dans la sortie.
+-- Sans UI_Poll : rien n'est montré (aucun repli : l'écran est à Clément), une ligne dans la sortie. Lot D du 16/12
+-- (Features.AdminFixes1612 / …Dev) : sans UI_Poll, l'écran posé sous le nom UI_Poll_F2R est pris (mêmes noms).
 -- Touché dans l'écran : Enabled, Text des étiquettes, Visible des choix et de YourVoteMark, Size de BarFill (largeur seulement).
 --
 -- API (bancs) :
@@ -27,6 +28,7 @@ local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local PollController = {}
 
 local SCREEN = "UI_Poll"
+local SCREEN_F2R = "UI_Poll_F2R" -- Lot D (Features.AdminFixes1612) : nom de pose des écrans F2R de Clément (Enabled = false)
 local LETTERS = { "A", "B", "C", "D" }
 local localPlayer = Players.LocalPlayer
 
@@ -78,9 +80,26 @@ function PollController.Choices(gui: Instance): { GuiButton }
 	return list
 end
 
+-- Lot D du 16/12 (L-935 point 19, Features.AdminFixes1612 / …Dev), lu à chaque appel ; sans les modules : coupé.
+local function fixesOn(): boolean
+	local ok, on = pcall(function(): boolean
+		local config = Shared:WaitForChild("Config")
+		local flags = (require :: any)(config:WaitForChild("Features"))
+		if flags.AdminFixes1612 == true then
+			return true
+		end
+		local ids = config:FindFirstChild("ProductIds")
+		return flags.AdminFixes1612Dev == true and ids ~= nil and (require :: any)(ids).IsDev == true
+	end)
+	return ok and on == true
+end
+
 local function screen(): ScreenGui?
 	local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
 	local gui = if playerGui then playerGui:FindFirstChild(SCREEN) else nil
+	if gui == nil and playerGui ~= nil and fixesOn() then
+		gui = playerGui:FindFirstChild(SCREEN_F2R) -- Lot D : l'écran converti de Clément, avant son renommage
+	end
 	return if gui and gui:IsA("ScreenGui") then gui else nil
 end
 
@@ -211,7 +230,7 @@ function PollController.Start()
 	-- Écran remis à la réapparition (ResetOnSpawn) : l'état en cours y est remis.
 	local playerGui = localPlayer:WaitForChild("PlayerGui")
 	playerGui.ChildAdded:Connect(function(child: Instance)
-		if child.Name == SCREEN and current ~= nil then
+		if (child.Name == SCREEN or (child.Name == SCREEN_F2R and fixesOn())) and current ~= nil then
 			refresh()
 		end
 	end)

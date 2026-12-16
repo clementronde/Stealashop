@@ -64,6 +64,31 @@ local EVENT_CLEANUP: boolean = (function(): boolean
 	return ids ~= nil and ids.IsDev == true
 end)()
 
+-- Lot D du 16/12 (Features.AdminFixes1612, ou AdminFixes1612Dev dans le jeu DEV) : allumé, la commande GiveWeapon existe (plus
+-- bas). Lu au chargement, comme EVENT_CLEANUP (sans Config/Features ni Config/ProductIds, bancs : coupé, 25 commandes comme avant).
+local FIXES_1612: boolean = (function(): boolean
+	local function sibling(name: string): any
+		local found, module = pcall(function(): any
+			return script.Parent:FindFirstChild(name)
+		end)
+		if not found or module == nil then
+			return nil
+		end
+		local ok, result = pcall(require, module :: any)
+		return if ok and type(result) == "table" then result else nil
+	end
+	local features = sibling("Features")
+	if features == nil then
+		return false
+	elseif features.AdminFixes1612 == true then
+		return true
+	elseif features.AdminFixes1612Dev ~= true then
+		return false
+	end
+	local ids = sibling("ProductIds")
+	return ids ~= nil and ids.IsDev == true
+end)()
+
 export type Command = {
 	Id: string,
 	Section: string,
@@ -135,6 +160,13 @@ local Commands: { Command } = {
 	{ Id = "StartEventAll", Section = "Events", Target = false, Args = "text = event Id (OnlineEvents, Config/LiveEvents or StopLive), value = zone (Truck, optional)" },
 }
 
+-- Lot D du 16/12 (L-935 point 3, Clément : « sans arme, impossible de tester la Fortune Vault ») : GIVE WEAPON, une arme de
+-- Config/Tools donnée à la cible et équipée (ToolService.Grant, Equip). Seulement allumé (FIXES_1612) ; admins de UserIds
+-- seulement (AdminService) ; absente de la liste blanche de la PROD (ProdSafety.Allowed).
+if FIXES_1612 then
+	table.insert(Commands, { Id = "GiveWeapon", Section = "Give", Target = true, Args = "text = tool Id of Config/Tools" })
+end
+
 local ById: { [string]: Command } = {}
 for _, command in Commands do
 	assert(ById[command.Id] == nil, `Config.Admin : commande en double {command.Id}`)
@@ -181,6 +213,20 @@ local Admin = {
 	-- Vague 51 (a167) : Id de StartEvent qui arrête l'événement live en cours (les Id des événements live viennent
 	-- de Config/LiveEvents, ajoutés à la liste « Events » par Shared/AdminLists).
 	StopLiveEvent = "StopLive",
+	-- Lot D du 16/12 (L-935 point 13, Features.AdminFixes1612 / …Dev, lu par AdminService à chaque appel) : Id de StartEvent qui
+	-- arrêtent tout de suite le camion, le fourgon ou la vitrine de la Fortune Tower en jeu, sur CE serveur (V0), sans rien
+	-- lâcher (TruckEventService.Stop, ArmoredVanService.Stop, FortuneTowerService.Stop ; une vitrine déjà ouverte n'est jamais
+	-- retirée : son butin reste, message Opened). Permis là où l'événement lui-même l'est
+	-- (OnlineEvents en ligne ; Fortune en Studio seulement). Clé = Id de l'événement de Events.
+	StopEvents = { Truck = "StopTruck", Van = "StopVan", Fortune = "StopFortune" } :: { [string]: string },
+	StopMessages = {
+		Stopped = "%s stopped on THIS server.",
+		NoneRunning = "No %s in play.",
+		Opened = "The Fortune vault is already open: its loot stays.",
+		Unavailable = "%s can't be stopped here.",
+		Weapon = "Gave %s to %s (equipped).",
+		UnknownWeapon = "Unknown weapon.",
+	},
 	-- Cantin (10/12, avant la sortie V1) : panneau admin sûr en PROD, derrière Features.AdminProdSafety / AdminProdSafetyDev
 	-- (AdminService décide, AdminController affiche). Valeurs V0 proposées, à confirmer par Cantin.
 	ProdSafety = {

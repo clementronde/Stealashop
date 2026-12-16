@@ -23,11 +23,17 @@
 --     appareil faible : lumière seule, aucune pluie ;
 --   - musique : MusicName (Sound de Assets/Music, facultatif : absent, rien), en boucle à MusicVolume, avec le fondu.
 -- Un seul thème à la fois : un nouveau fait d'abord sortir l'ancien (fondu), puis entre.
+-- Lot D du 16/12 (L-929 point 1, Clément : « Luck et Speed ensemble : les deux ciels doivent se voir » ; Features.AdminFixes1612
+-- / …Dev) : tous les thèmes voulus jouent ensemble (WantedAll : admin abuse, chaque boost qui a son décor, événement live) ;
+-- chacun entre et sort par son fondu et garde sa pluie ; lumière mélangée (Mix), remise exactement à la sortie du dernier ; une
+-- seule musique (celle du premier thème entré qui en a une). Coupé : un seul thème, exactement comme avant.
 --
 -- API (client, bancs) :
 --   EventThemeController.Blend(orig, attrs, k, tint?) -> valeurs   pure : valeurs de lumière à la force k (0 = orig exact)
 --   EventThemeController.Wanted(adminTheme?, liveEventId?, liveEndsAt?, now, map) -> Id?   pure : thème voulu
---   EventThemeController.GetState() -> { Theme: string?, Weight: number, Cells: number, RainOn: boolean }
+--   EventThemeController.WantedAll(adminTheme?, running, boostMap, liveEventId?, liveEndsAt?, now, map) -> { Id }   pure (Lot D)
+--   EventThemeController.Mix(orig, { { values, weight } }) -> valeurs   pure (Lot D) : lumière de plusieurs thèmes
+--   EventThemeController.GetState() -> { Theme: string?, Weight: number, Cells: number, RainOn: boolean, Themes: { string } }
 
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -197,8 +203,27 @@ type Active = {
 
 local active: Active? = nil
 local wanted: string? = nil
+-- Lot D du 16/12 (L-929 point 1, Features.AdminFixes1612) : plusieurs thèmes à la fois (Luck et Speed ensemble), dans l'ordre
+-- d'entrée ; vides coupé.
+local actives: { Active } = {}
+local wantedSet: { [string]: boolean } = {}
+local wantedOrder: { string } = {}
+local failed: { [string]: boolean } = {} -- décor introuvable : pas réessayé à chaque image tant qu'il est voulu
+local base: { orig: Values, atm: Atmosphere?, cc: ColorCorrectionEffect? }? = nil -- lumière relue à l'entrée du premier
 local loop: RBXScriptConnection? = nil
 local missing: { [string]: boolean } = {} -- décors introuvables déjà signalés (une ligne chacun)
+
+-- Lot D : Features.AdminFixes1612 (partout) ou AdminFixes1612Dev (jeu DEV, TEST, LAB), lus à chaque appel.
+local function fixesOn(): boolean
+	if Features == nil then
+		return false
+	end
+	return Features.AdminFixes1612 == true or (Features.AdminFixes1612Dev == true and ProductIds ~= nil and ProductIds.IsDev == true)
+end
+
+local function isWanted(id: string): boolean
+	return wanted == id or wantedSet[id] == true
+end
 
 local function on(): boolean
 	if AdminAbuse == nil or type(AdminAbuse.ThemeById) ~= "table" or Features == nil then
@@ -423,7 +448,7 @@ local function stepRain(state: Active)
 		end
 	end
 	-- Émetteurs : seulement thème bien entré, caméra à ciel ouvert, pas d'ouverture de colis du joueur.
-	local want = state.weight > 0.5 and wanted == state.id and not revealing() and not underRoof(state, p, topY - p.Y)
+	local want = state.weight > 0.5 and isWanted(state.id) and not revealing() and not underRoof(state, p, topY - p.Y)
 	if want ~= state.rainOn then
 		state.rainOn = want
 		for _, cell in state.cells do
@@ -504,8 +529,8 @@ local function enter(id: string): Active?
 	return state
 end
 
-local function leave(state: Active)
-	write(state, state.orig) -- retour exact aux valeurs relues au démarrage
+-- Pluie et musique d'un thème retirées (la lumière n'est pas touchée).
+local function release(state: Active)
 	local folder = state.folder
 	if folder then
 		for _, cell in state.cells do
@@ -522,12 +547,155 @@ local function leave(state: Active)
 	end
 end
 
+local function leave(state: Active)
+	write(state, state.orig) -- retour exact aux valeurs relues au démarrage
+	release(state)
+end
+
+-- Lot D : lumière de plusieurs thèmes ensemble. `parts` = valeurs de chaque thème à sa pleine force (Blend) et son poids de
+-- fondu ; résultat = orig + Σ poids × (valeurs − orig) / max(1, Σ poids) : un thème seul donne exactement Blend à sa force
+-- (Blend est linéaire), deux thèmes entrés se partagent la teinte (moyenne), sans jamais dépasser l'écart d'un thème. Pure.
+function EventThemeController.Mix(orig: Values, parts: { { values: Values, weight: number } }): Values
+	local total = 0
+	for _, part in parts do
+		total += part.weight
+	end
+	local scale = 1 / math.max(1, total)
+	local function mixNumber(field: string): number?
+		local from = (orig :: any)[field]
+		if type(from) ~= "number" then
+			return nil
+		end
+		local value = from
+		for _, part in parts do
+			local to = (part.values :: any)[field]
+			if type(to) == "number" then
+				value += (to - from) * part.weight * scale
+			end
+		end
+		return value
+	end
+	local function mixColor(field: string): Color3?
+		local from = (orig :: any)[field]
+		if typeof(from) ~= "Color3" then
+			return nil
+		end
+		local r, g, b = from.R, from.G, from.B
+		for _, part in parts do
+			local to = (part.values :: any)[field]
+			if typeof(to) == "Color3" then
+				r += (to.R - from.R) * part.weight * scale
+				g += (to.G - from.G) * part.weight * scale
+				b += (to.B - from.B) * part.weight * scale
+			end
+		end
+		return Color3.new(math.clamp(r, 0, 1), math.clamp(g, 0, 1), math.clamp(b, 0, 1))
+	end
+	return {
+		AtmColor = mixColor("AtmColor"),
+		AtmDecay = mixColor("AtmDecay"),
+		AtmDensity = mixNumber("AtmDensity"),
+		AtmHaze = mixNumber("AtmHaze"),
+		AtmGlare = mixNumber("AtmGlare"),
+		AtmOffset = mixNumber("AtmOffset"),
+		CcTint = mixColor("CcTint"),
+		CcSaturation = mixNumber("CcSaturation"),
+		CcContrast = mixNumber("CcContrast"),
+		CcBrightness = mixNumber("CcBrightness"),
+		ShiftTop = (mixColor("ShiftTop") or orig.ShiftTop) :: Color3,
+	}
+end
+
+-- Lot D : un tour de plusieurs thèmes (voulus : wantedSet, dans l'ordre wantedOrder). Chaque thème entre et sort par son propre
+-- fondu, garde sa pluie ; la lumière est leur mélange (Mix) sur les valeurs relues à l'entrée du premier, remises exactement
+-- quand le dernier est sorti ; la musique est celle du premier thème entré qui en a une (une seule à la fois).
+local function stepMulti(dt: number)
+	for _, id in wantedOrder do
+		local present = false
+		for _, state in actives do
+			if state.id == id then
+				present = true
+			end
+		end
+		if not present and not failed[id] then
+			local state = enter(id)
+			if state == nil then
+				failed[id] = true
+			else
+				local shared = base
+				if shared == nil then
+					base = { orig = state.orig, atm = state.atm, cc = state.cc }
+				else
+					state.orig, state.atm, state.cc = shared.orig, shared.atm, shared.cc
+				end
+				table.insert(actives, state)
+			end
+		end
+	end
+	if #actives == 0 then
+		return
+	end
+	local night = Workspace:GetAttribute("NightPhase") == NIGHT_PHASE
+	local parts: { { values: Values, weight: number } } = {}
+	local musicTaken = false
+	for index = #actives, 1, -1 do
+		local current = actives[index]
+		local fade = math.max(num(current.attrs.FadeTime, 2), 0.1)
+		local entering = wantedSet[current.id] == true
+		current.weight = math.clamp(current.weight + (if entering then dt else -dt) / fade, 0, 1)
+		if not entering and current.weight <= 0 then
+			release(current)
+			table.remove(actives, index)
+		end
+	end
+	local shared = base
+	if #actives == 0 then
+		if shared ~= nil then
+			write({ atm = shared.atm, cc = shared.cc } :: any, shared.orig) -- retour exact aux valeurs relues au début
+		end
+		base = nil
+		return
+	end
+	for _, current in actives do
+		local fade = math.max(num(current.attrs.FadeTime, 2), 0.1)
+		local targetK = math.clamp(num(current.attrs.Strength, 1), 0, 1) * (if night then num(current.attrs.NightFactor, 0.5) else 1)
+		current.k += (targetK - current.k) * math.clamp(dt / fade, 0, 1)
+		if current.k == 0 then
+			current.k = targetK
+		end
+		local w = current.weight
+		local smooth = w * w * (3 - 2 * w)
+		local tint = cycleTint(current.attrs, os.clock())
+		table.insert(parts, { values = EventThemeController.Blend(current.orig, current.attrs, current.k, tint), weight = smooth })
+		local sound = current.sound
+		if sound then
+			sound.Volume = if musicTaken then 0 else current.musicVolume * smooth * musicVolumeScale()
+			musicTaken = true
+		end
+		current.lastRain += dt
+		if current.lastRain >= RAIN_STEP then
+			current.lastRain = 0
+			local ok, err = pcall(stepRain :: any, current) -- :: any : ancien solveur (pcall à une valeur)
+			if not ok then
+				warn(`[EventThemeController] pluie : {err}`)
+			end
+		end
+	end
+	if shared ~= nil then
+		write(actives[1], EventThemeController.Mix(shared.orig, parts))
+	end
+end
+
 local function step(dt: number)
 	local state = active
 	if state == nil then
 		local id = wanted
 		if id == nil then
-			if loop then
+			local multiIdle = #actives == 0 -- Lot D : aussi plus aucun thème du mode à plusieurs à faire entrer
+			for themeId in wantedSet do
+				multiIdle = multiIdle and failed[themeId] == true
+			end
+			if loop and multiIdle then
 				loop:Disconnect()
 				loop = nil
 			end
@@ -573,8 +741,70 @@ local function step(dt: number)
 	end
 end
 
+-- Lot D : tous les thèmes voulus, dans l'ordre : celui de l'admin abuse, puis celui de chaque boost en cours qui atteint son
+-- MinFactor (`running` = AdminAbuse.ReadActive, `boostMap` = BoostThemes ; nil : aucun), puis celui de l'événement live pas fini.
+-- Sans doublon. Pure (bancs).
+function EventThemeController.WantedAll(adminTheme: string?, running: any, boostMap: any, liveEventId: any, liveEndsAt: any, now: number, liveMap: { [string]: string }): { string }
+	local list: { string } = {}
+	local function add(id: string?)
+		if id ~= nil and table.find(list, id) == nil then
+			table.insert(list, id)
+		end
+	end
+	add(adminTheme)
+	if type(running) == "table" and type(boostMap) == "table" then
+		for _, boost in running do
+			local rule = boostMap[boost.Boost.Id]
+			if type(rule) == "table" and boost.Factor >= rule.MinFactor then
+				add(rule.Theme)
+			end
+		end
+	end
+	add(EventThemeController.Wanted(nil, liveEventId, liveEndsAt, now, liveMap))
+	return list
+end
+
 local function refresh()
 	local id: string? = nil
+	if on() and fixesOn() then
+		-- Lot D : plusieurs thèmes à la fois (le mode d'un seul thème sort en fondu s'il jouait).
+		local now = Workspace:GetServerTimeNow()
+		local ok, running = pcall(AdminAbuse.ReadTheme, Workspace, now)
+		local adminId = if ok and type(running) == "table" then running.Theme.Id else nil
+		local boosts = if l880On() then AdminAbuse.ReadActive(Workspace, now) else nil
+		local liveId = if LiveEvents then Workspace:GetAttribute(LiveEvents.IdAttribute) else nil
+		local liveEnds = if LiveEvents then Workspace:GetAttribute(LiveEvents.EndsAtAttribute) else nil
+		local list = EventThemeController.WantedAll(adminId, boosts, AdminAbuse.BoostThemes, liveId, liveEnds, now, AdminAbuse.LiveEventThemes or {})
+		table.clear(wantedOrder)
+		table.clear(wantedSet)
+		for _, themeId in list do
+			if AdminAbuse.ThemeById[themeId] ~= nil then
+				table.insert(wantedOrder, themeId)
+				wantedSet[themeId] = true
+			end
+		end
+		for themeId in failed do
+			if not wantedSet[themeId] then
+				failed[themeId] = nil
+			end
+		end
+		wanted = nil
+		if (#wantedOrder > 0 or #actives > 0 or active ~= nil) and loop == nil then
+			loop = RunService.Heartbeat:Connect(function(dt: number)
+				local okStep, err = pcall(step :: any, dt) -- :: any : ancien solveur (pcall à une valeur)
+				if not okStep then
+					warn(`[EventThemeController] {err}`)
+				end
+				local okMulti, errMulti = pcall(stepMulti :: any, dt)
+				if not okMulti then
+					warn(`[EventThemeController] {errMulti}`)
+				end
+			end)
+		end
+		return
+	end
+	table.clear(wantedOrder) -- coupé : un mode à plusieurs qui jouait sort en fondu (vide sans lui : rien ne change)
+	table.clear(wantedSet)
 	if on() then
 		local now = Workspace:GetServerTimeNow()
 		local ok, running = pcall(AdminAbuse.ReadTheme, Workspace, now)
@@ -596,19 +826,26 @@ local function refresh()
 			if not ok then
 				warn(`[EventThemeController] {err}`)
 			end
+			if #actives > 0 then -- Lot D : un mode à plusieurs coupé à chaud finit son fondu (jamais sans lui)
+				pcall(stepMulti :: any, dt)
+			end
 		end)
 	end
 end
 
-function EventThemeController.GetState(): { Theme: string?, Weight: number, Cells: number, RainOn: boolean }
-	local state = active
+function EventThemeController.GetState(): { Theme: string?, Weight: number, Cells: number, RainOn: boolean, Themes: { string } }
+	local state = active or actives[1] -- Lot D : le premier thème du mode à plusieurs
 	local cells = 0
 	if state then
 		for _ in state.cells do
 			cells += 1
 		end
 	end
-	return { Theme = if state then state.id else nil, Weight = if state then state.weight else 0, Cells = cells, RainOn = state ~= nil and state.rainOn }
+	local themes: { string } = {}
+	for _, entry in actives do
+		table.insert(themes, entry.id)
+	end
+	return { Theme = if state then state.id else nil, Weight = if state then state.weight else 0, Cells = cells, RainOn = state ~= nil and state.rainOn, Themes = themes }
 end
 
 function EventThemeController.Start()
