@@ -1,0 +1,16 @@
+# Mission du Claude de Clément · Création et livraison Studio
+
+Lis le protocole joint ci-dessous. Commence par la liaison actuelle, le journal Studio, les instructions de ton équipe et les références validées. Travaille en parallèle d’Ironix sur la préparation visuelle. Ironix est seul responsable du contrôle partagé, de src/ et des instructions communes. Ne crée pas une deuxième version de ces fichiers.
+
+1. Relis sas-ui, ui-studio, ETAT_ACTUEL.md et passation-PM.md. Vérifie les informations périmées avant de les actualiser. Remplace les renvois aux tableaux archivés par les contrats actuels et la décision applicable. Ajoute le rappel ci-dessous aux instructions de ton métier, avec un renvoi vers la référence commune dès qu’elle est disponible.
+2. Sur les deux pilotes Récompenses et Exclusive Crate, donne à Ironix la racine observée, la version de référence de Clément, les cibles d’action, les calques variables et les décisions qui remplacent les précédentes. Signale aussi tout oubli de la fiche côté code. Si elle n’est pas encore accessible, prépare l’aperçu séparément et indique « contrat attendu ».
+3. Pour READY, vérifie visuellement si le mot est un texte ou fait partie de l’image. Pour une image aplatie, propose un fond neutre et un calque séparé ou les variantes validées. Vérifie le repos sans données, l’attente, l’état disponible et l’état récupéré. Laisse la logique à Ironix. Ne change pas le rendu validé sans décision de Clément.
+4. Pour la boutique, vérifie les trois actions de L-943, le modèle cloné et la disposition des cartes. Relis les exceptions de classes du convertisseur Figma. Corrige à la source dans les limites de tes droits. Vérifie que le générateur ne change pas les autres écrans. Ne transforme pas tous les cadres décoratifs en boutons.
+5. Utilise uniquement l’exécutant Studio habituel pour les poses autorisées. Ne touche pas au Play de Cantin. Avant substitution, vérifie les consommateurs, le retour arrière et l’absence de conflit sur les noms. Lance le contrôle commun sur la racine réellement livrée, en Edit. En attendant l’outil, fais un relevé manuel explicitement provisoire. Ne déclare jamais le contrôle automatisé vert sans l’avoir exécuté.
+6. Note la version sauvegardée vérifiée dans l’historique, les écarts et les mesures manquantes. Prépare la ligne de livraison pour Ironix. Ne lui annonce pas qu’un écran est prêt à tester tant que son branchement n’a pas été confirmé. Regroupe tes demandes de décision, en donnant la priorité à ce qui bloque réellement le joueur.
+
+**Rappel permanent proposé pour sas-ui et ui-studio**
+
+> Avant conversion ou pose, vérifier le contrat en vigueur, les classes interactives, les états dynamiques, les décisions antérieures et les noms réellement consommés. Après la pose, relire la racine en Edit, contrôler la livraison et vérifier la version enregistrée. Signaler toute incompatibilité dans la liaison avec l’attendu et l’observé. Une maquette validée, une pose sauvegardée et une intégration jouable sont trois étapes distinctes.
+
+Reste dans le périmètre de Clément. Aucun accès en écriture à src/, aucune suppression ou migration de masse, aucune publication. Si une action exige l’accord de Clément, prépare-la et continue les vérifications indépendantes. Rends un bilan court avec ce que tu as vu, ce qui a été corrigé et les questions restantes.

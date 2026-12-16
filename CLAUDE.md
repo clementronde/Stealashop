@@ -76,6 +76,10 @@ En cas de doute, le doc partagé gagne (section 0, puis journal). Ne jamais inve
 - **Quand Claude travaille pour Clément** : il peut exécuter du Luau dans Studio pour construire ou vérifier (comme la barre de commande), mais il ne laisse jamais de `Script`, `LocalScript` ou `ModuleScript` dans un modèle ou dans l'UI. Seule exception, acceptée par Clément le 2026-11-06 (liaison, section 3.3) : un petit script d'effet visuel nommé `FX_<Nom>`, en `Script` avec `RunContext = Client`, visuel uniquement (jamais d'argent, de stats, de vitesse, de dégâts, de collisions, de Humanoid ni de RemoteEvent), seulement dans le décor unique (enseigne, fontaine, lumière d'ambiance). Jamais sur un objet répété (objets exposés, présentoirs, colis, outils), jamais dans l'UI ni dans un modèle animé, et jamais quand un objet natif suffit (ParticleEmitter, Beam, Trail, néon).
 - **Quand Claude travaille pour Ironix** : il ne modifie aucun visuel (couleurs, tailles, images, positions de la map ou de l'UI).
 
+### Du visuel au jeu (Cantin, 16/12 : protocole de référence `docs/claude/protocole-livraison/PROTOCOLE.md`)
+
+Toute modification consommée par l'autre métier commence par la lecture du contrat actif, de la dernière décision applicable et du protocole de livraison. Ironix tient la fiche et le contrôle commun. Clément vérifie la pose réelle en Edit et son enregistrement. Ironix vérifie le branchement, les données et les transitions. Les exemples visuels ne pilotent jamais le jeu. Une preuve absente reste à vérifier. Les deux Claude consignent leur résultat sur la même référence L-. Cantin joue et Clément valide le rendu.
+
 ### Le contrat de noms
 
 Le code retrouve tout par **tags** et par **noms convenus**, jamais par chemin. La liste qui fait foi est dans `src/shared/Contract/` (`Tags.luau`, `Attributes.luau`, `Models.luau`, `UI.luau`, `Animations.luau`) ; le ContractChecker la vérifie à chaque Play. L'essentiel :

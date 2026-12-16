@@ -25,7 +25,7 @@ description: À utiliser quand le chef code découpe un travail en plusieurs age
 2. **Un seul écrivain par fichier**, même en worktrees séparés. Exception, les registres `Config/Features` et `Config/LiveFeatures` : chaque agent n'y ajoute que son bloc en fin de table, et le chef les règle à la fusion.
 3. Un fichier nécessaire qui n'est dans aucun « Possède » : la demande ne part pas tant que le chef ne l'a pas attribué.
 4. Deux tâches qui changent la même règle de jeu vont au même agent, ou leur comportement commun est écrit dans les deux briefs avant de coder. Seul un lot « Bloqué par » attend.
-5. Le brief ne recopie pas CLAUDE.md : il y renvoie et donne seulement la tâche.
+5. Le brief ne recopie pas CLAUDE.md : il y renvoie et donne seulement la tâche. Un lot qui touche ce que l'autre métier consomme (écran, modèle, animation, contrat) transmet le lien `docs/claude/protocole-livraison/PROTOCOLE.md` et sa révision (`git log -1 --format=%h -- docs/claude/protocole-livraison/PROTOCOLE.md`), sans le recopier.
 6. **Modèle explicite** à chaque lancement : Fable ou Opus pour le complexe (poursuite, argent, sauvegardes), Sonnet ou Haiku pour le simple et le mécanique.
 7. **Agent du projet** (`.claude/agents/`) quand sa description correspond à la mission ; sinon `general-purpose`. Un agent qui écrit du code travaille en worktree.
 
