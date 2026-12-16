@@ -134,9 +134,12 @@ local Lockpick = {
 			-- (d) Clément (L-935 : « grosse latence entre E et le QTE ») ; V0 (16/12) : s avant que l'aiguille parte au 1er test
 			-- (0,8 coupé). La roue s'ouvre à la réception du 1er test ; 0,35 s couvre le réseau et l'arrivée de l'écran.
 			LeadIn = 0.35,
-			-- (e) Clément : un test raté ou trop lent ne coupe plus rien : test suivant (sans gain), et la série finit après
-			-- le dernier test (OpenSteps), puis l'ouverture se joue avec les réussites gagnées.
-			KeepGoing = true,
+			-- (e) Clément (16/12) : un test raté ou trop lent ne coupe plus rien : test suivant (sans gain), et la série finit
+			-- après le dernier test (OpenSteps), puis l'ouverture se joue avec les réussites gagnées.
+			-- Cantin (17/12, séance de tests : « quand quelqu'un rate le test dans le crochetage, il faut que tout s'arrête […] ça
+			-- lui donne la chance qu'il a eue, mais ça arrête, il peut plus continuer ») : false, un raté ou un tour sans appui
+			-- finit la série (ce qui est gagné reste), comme avant (e). Le reste de V22Fixes ne change pas.
+			KeepGoing = false,
 			-- (h) plafond du serveur d'une ouverture quand la cinématique v22b est allumée (UnboxPlan.serverMaxSeconds) : son
 			-- film le plus long (« Grosse », mesuré par le banc cinemav22 : 24,65 s), l'attente de
 			-- ses sons au départ (6 s au plus, dans le film) et une marge (V0 : 8 s).

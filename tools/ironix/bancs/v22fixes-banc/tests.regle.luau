@@ -57,15 +57,15 @@ else
 end
 check(Rule.FixesOn() == ON, `F3 Lockpick.FixesOn() = {ON} (mode {MODE})`)
 local V = OPEN.V22Fixes
-check(type(V) == "table" and V.AheadShare[1] == 0.3 and V.AheadShare[2] == 0.6 and V.LeadIn == 0.35 and V.KeepGoing == true,
-	"F4 Config/Lockpick.OnOpen.V22Fixes : 30 à 60 %, départ 0,35 s, série continuée")
+check(type(V) == "table" and V.AheadShare[1] == 0.3 and V.AheadShare[2] == 0.6 and V.LeadIn == 0.35 and V.KeepGoing == false,
+	"F4 Config/Lockpick.OnOpen.V22Fixes : 30 à 60 %, départ 0,35 s, série arrêtée au premier raté (Cantin 17/12)")
 check(V.Grades == nil and V.GradeTexts == nil and Rule.Grade == nil, "F5 A0 : aucune classe PERFECT / GOOD (F-005, après Clément)")
 check(V.FilmSeconds == 24.7 and V.SoundSeconds == 6 and V.CapMargin == 8, "F6 plafond : film 24,7 s + sons 6 s + marge 8 s")
 -- Réglages d'avant inchangés (coupé = comme avant).
 check(OPEN.LeadIn == 0.8 and OPEN.MinAheadDegrees == 150 and OPEN.MaxAheadDegrees == 300 and OPEN.MaxTurns == 1 and OPEN.GraceDegrees == 3
 	and OPEN.HitReact == "Jump", "F7 réglages d'avant inchangés (0,8 s, 150° à 300°, 1 tour, grâce 6°, Jump)")
 local S = Rule.OpenSettings()
-check((S.KeepGoing == true) == ON and (S.AheadShare ~= nil) == ON, "F8 OpenSettings() suit l'interrupteur")
+check(S.KeepGoing ~= true and (S.AheadShare ~= nil) == ON, "F8 OpenSettings() suit l'interrupteur (KeepGoing coupé, Cantin 17/12)")
 check(Rule.OpenSettings(nil, false).KeepGoing == nil and Rule.OpenSettings(nil, false).AheadShare == nil and Rule.OpenSettings(nil, false).LeadIn == 0.8,
 	"F9 OpenSettings(nil, false) : réglages d'avant, sans rien de V22Fixes")
 
@@ -129,48 +129,58 @@ check(near(Rule.OpenMaxSeconds(), if ON then 11.08 else 11.53, 1e-9), `D2 série
 
 ------------------------------------------------------------------------------------------------------------------------
 -- E. (e) Test raté ou trop lent
+-- Cantin 17/12 : KeepGoing coupé dans Config (un raté finit la série). Le mécanisme reste testé allumé (SE, copie avec
+-- KeepGoing = true) ; E10 vérifie la règle de Config.
+local SE = table.clone(S)
+if ON then SE.KeepGoing = true end
 do
-	local s = Rule.New(T0, seq({ 0.5, 0.5, 0.5, 0.5 }), S)
+	local s = Rule.New(T0, seq({ 0.5, 0.5, 0.5, 0.5 }), SE)
 	-- Appui à 90° du centre (hors de la zone et de la grâce).
 	local t = timeAt(s, s.Center + 90)
-	local v = Rule.Press(s, 1, t, t, seq({ 0.5 }), S)
+	local v = Rule.Press(s, 1, t, t, seq({ 0.5 }), SE)
 	if ON then
 		check(v == "Missed" and s.Step == 2 and s.Done == false and s.Hits == 0, `E1 raté au test 1 : « Missed », test 2, série continuée (lu {v}, test {s.Step})`)
 		check(s.Dir == -1 and near(s.StepStart, t, 1e-9), "E2 test 2 posé à la réception, aiguille dans l'autre sens")
 		local t2 = timeAt(s, s.Center)
-		check(Rule.Press(s, 2, t2, t2, seq({ 0.5 }), S) == "Hit" and s.Hits == 1 and s.Step == 3, "E3 réussite au test 2 : une réussite, test 3")
+		check(Rule.Press(s, 2, t2, t2, seq({ 0.5 }), SE) == "Hit" and s.Hits == 1 and s.Step == 3, "E3 réussite au test 2 : une réussite, test 3")
 		-- Trop tard au test 3 (après la limite).
 		local late = s.Deadline + 0.05
-		check(Rule.Press(s, 3, late, late, seq({ 0.5 }), S) == "Slow" and s.Step == 4 and not s.Done, "E4 trop tard au test 3 : « Slow », test 4")
+		check(Rule.Press(s, 3, late, late, seq({ 0.5 }), SE) == "Slow" and s.Step == 4 and not s.Done, "E4 trop tard au test 3 : « Slow », test 4")
 		local t4 = timeAt(s, s.Center)
-		check(Rule.Press(s, 4, t4, t4, seq({ 0.5 }), S) == "Picked" and s.Done and s.Hits == 2, "E5 réussite au dernier test : série finie (« Picked »), 2 réussites gardées")
-		check(Rule.Press(s, 4, t4, t4, seq({ 0.5 }), S) == "Closed", "E6 appui après la fin : ignoré")
+		check(Rule.Press(s, 4, t4, t4, seq({ 0.5 }), SE) == "Picked" and s.Done and s.Hits == 2, "E5 réussite au dernier test : série finie (« Picked »), 2 réussites gardées")
+		check(Rule.Press(s, 4, t4, t4, seq({ 0.5 }), SE) == "Closed", "E6 appui après la fin : ignoré")
 		-- Raté au dernier test : la série finit.
-		local z = Rule.New(T0, seq({}), S)
+		local z = Rule.New(T0, seq({}), SE)
 		for step = 1, 3 do
 			local tt = timeAt(z, z.Center + 90)
-			Rule.Press(z, step, tt, tt, seq({}), S)
+			Rule.Press(z, step, tt, tt, seq({}), SE)
 		end
 		local tz = timeAt(z, z.Center + 90)
-		check(z.Step == 4 and Rule.Press(z, 4, tz, tz, seq({}), S) == "Miss" and z.Done and z.Hits == 0, "E7 4 ratés : le 4e finit la série (« Miss »), aucune réussite")
+		check(z.Step == 4 and Rule.Press(z, 4, tz, tz, seq({}), SE) == "Miss" and z.Done and z.Hits == 0, "E7 4 ratés : le 4e finit la série (« Miss »), aucune réussite")
 		-- Aucun appui : Skip pose le test suivant, sauf au dernier.
-		local k = Rule.New(T0, seq({}), S)
+		local k = Rule.New(T0, seq({}), SE)
 		local after = k.Deadline + 0.4
-		check(Rule.Expired(k, after, S) and Rule.Skip(k, after, seq({}), S) == true and k.Step == 2 and not k.Done and near(k.StepStart, after, 1e-9),
+		check(Rule.Expired(k, after, SE) and Rule.Skip(k, after, seq({}), SE) == true and k.Step == 2 and not k.Done and near(k.StepStart, after, 1e-9),
 			"E8 aucun appui au test 1 : test 2 posé (Skip)")
 		for step = 2, 3 do
 			local late2 = k.Deadline + 0.4
-			Rule.Skip(k, late2, seq({}), S)
+			Rule.Skip(k, late2, seq({}), SE)
 		end
-		check(k.Step == 4 and Rule.Skip(k, k.Deadline + 0.4, seq({}), S) == false and k.Done, "E9 aucun appui au dernier test : série finie")
+		check(k.Step == 4 and Rule.Skip(k, k.Deadline + 0.4, seq({}), SE) == false and k.Done, "E9 aucun appui au dernier test : série finie")
 	else
 		check(v == "Miss" and s.Done == true and s.Step == 1, `E1 raté au test 1 (éteint) : « Miss », série arrêtée, comme avant (lu {v})`)
-		local k = Rule.New(T0, seq({}), S)
+		local k = Rule.New(T0, seq({}), SE)
 		local late = k.Deadline + 0.05
-		check(Rule.Press(k, 1, late, late, seq({}), S) == "Late" and k.Done, "E2 trop tard (éteint) : « Late », série arrêtée")
-		local j = Rule.New(T0, seq({}), S)
-		check(Rule.Skip(j, j.Deadline + 0.4, seq({}), S) == false and j.Done, "E3 Skip sans KeepGoing : la série finit (comme Expired d'avant)")
+		check(Rule.Press(k, 1, late, late, seq({}), SE) == "Late" and k.Done, "E2 trop tard (éteint) : « Late », série arrêtée")
+		local j = Rule.New(T0, seq({}), SE)
+		check(Rule.Skip(j, j.Deadline + 0.4, seq({}), SE) == false and j.Done, "E3 Skip sans KeepGoing : la série finit (comme Expired d'avant)")
 	end
+end
+do
+	local s = Rule.New(T0, seq({ 0.5, 0.5, 0.5, 0.5 }), S)
+	local t = timeAt(s, s.Center + 90)
+	local v = Rule.Press(s, 1, t, t, seq({ 0.5 }), S)
+	check(v == "Miss" and s.Done == true and s.Step == 1, `E10 réglage de Config (Cantin 17/12) : raté au test 1, « Miss », série arrêtée (lu {v})`)
 end
 
 ------------------------------------------------------------------------------------------------------------------------
@@ -234,7 +244,7 @@ do
 	NOW = timeAt(s, s.Center + 90)
 	pressHandler(player, 1, NOW)
 	local last = sent[#sent]
-	if ON then
+	if ON and OPEN.V22Fixes.KeepGoing == true then
 		check(last[2] == "Retry" and last[3] == 2 and last[10] == "Missed!" and #done == 0, `S2 raté au test 1 : « Retry », test 2, « Missed! », série continuée (lu {last[2]}, {last[10]})`)
 		-- Aucun appui au test 2 : OpenPick.Step pose le test 3 (« Too slow! »).
 		NOW = OpenPick.GetSession(player).Deadline + 0.5
@@ -253,7 +263,7 @@ do
 		check(last[2] == "Fail" and #done == 1 and done[1][1] == 1 and done[1][2] == "Miss", `S5 raté au dernier test : « Fail », série finie avec 1 réussite (lu {done[1] and done[1][2]})`)
 		check(string.find(last[10], "Missed!", 1, true) == 1 and string.find(last[10], "kept", 1, true) ~= nil, `S6 texte de fin : « {last[10]} » (le gain gardé)`)
 	else
-		check(last[2] == "Fail" and #done == 1 and done[1][1] == 0 and done[1][2] == "Miss", `S2 raté au test 1 (éteint) : « Fail », série finie, comme avant (lu {last[2]})`)
+		check(last[2] == "Fail" and #done == 1 and done[1][1] == 0 and done[1][2] == "Miss", `S2 raté au test 1 (éteint, ou KeepGoing coupé : Cantin 17/12) : « Fail », série finie (lu {last[2]})`)
 		check(OpenPick.GetSession(player) == nil, "S3 plus de série pour lui")
 	end
 end
