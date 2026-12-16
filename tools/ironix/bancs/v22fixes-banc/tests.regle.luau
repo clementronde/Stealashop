@@ -62,7 +62,7 @@ check(type(V) == "table" and V.AheadShare[1] == 0.3 and V.AheadShare[2] == 0.6 a
 check(V.Grades == nil and V.GradeTexts == nil and Rule.Grade == nil, "F5 A0 : aucune classe PERFECT / GOOD (F-005, après Clément)")
 check(V.FilmSeconds == 24.7 and V.SoundSeconds == 6 and V.CapMargin == 8, "F6 plafond : film 24,7 s + sons 6 s + marge 8 s")
 -- Réglages d'avant inchangés (coupé = comme avant).
-check(OPEN.LeadIn == 0.8 and OPEN.MinAheadDegrees == 150 and OPEN.MaxAheadDegrees == 300 and OPEN.MaxTurns == 1 and OPEN.GraceDegrees == 6
+check(OPEN.LeadIn == 0.8 and OPEN.MinAheadDegrees == 150 and OPEN.MaxAheadDegrees == 300 and OPEN.MaxTurns == 1 and OPEN.GraceDegrees == 3
 	and OPEN.HitReact == "Jump", "F7 réglages d'avant inchangés (0,8 s, 150° à 300°, 1 tour, grâce 6°, Jump)")
 local S = Rule.OpenSettings()
 check((S.KeepGoing == true) == ON and (S.AheadShare ~= nil) == ON, "F8 OpenSettings() suit l'interrupteur")

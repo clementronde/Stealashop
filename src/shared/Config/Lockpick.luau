@@ -90,7 +90,7 @@ local Lockpick = {
 			{ 46, 44, 42, 40 },
 			{ 46, 46, 46, 46 },
 		},
-		GraceDegrees = 6, -- V0 : marge comptée en plus de chaque côté de la zone (jamais dessinée)
+		GraceDegrees = 3, -- marge comptée en plus de chaque côté de la zone (jamais dessinée) ; Cantin 16/12 : 6 → 3, plus dur
 		LeadIn = 0.8, -- V0 : s avant que l'aiguille parte, au 1er test (le colis saute du rayon, la caméra arrive : 0,6 s)
 		MinAheadDegrees = 150, -- V0 : la zone tombe au moins à cet angle devant l'aiguille (0,35 s au test le plus rapide)…
 		MaxAheadDegrees = 300, -- … et au plus à celui-ci
