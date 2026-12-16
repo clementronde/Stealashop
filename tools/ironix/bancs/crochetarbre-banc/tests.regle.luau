@@ -130,7 +130,7 @@ check(Rule.SkillWindows(0) == nil and Rule.SkillWindows(-2) == nil and Rule.Skil
 	and Rule.SkillWindows(nil) == nil, "W6 niveau 0, négatif, NaN, texte ou absent : pas de crochetage")
 check(list(Rule.SkillWindows(9)) == "46,46,46,46" and list(Rule.SkillWindows(2.7)) == "46,41,35,30", "W7 niveau 9 borné au 5 ; 2,7 → 2")
 check(Rule.OpenSteps() == 4 and OPEN.LuckStep == 1.5 and OPEN.LuckMax == 6, "W8 4 tests, +1,5 par réussite, +6 au plus (inchangés)")
-check(list(OPEN.TurnSeconds) == "2.43,2.4,2.37,2.33" and OPEN.GraceDegrees == 3, "W9 vitesses 2,43 à 2,33 s et grâce 3° (Cantin 16/12)")
+check(list(OPEN.TurnSeconds) == "2.43,1.98,1.6,1.3" and OPEN.GraceDegrees == 3, "W9 vitesses 2,43 / 1,98 / 1,6 / 1,3 s (accélération, Cantin 17/12) et grâce 3°")
 
 -- Z. Demi-zones jouées par la règle avec les largeurs d'un niveau (tous les tests réussis, au centre) -------------------
 local T0 = 1000

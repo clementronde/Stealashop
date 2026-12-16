@@ -125,7 +125,7 @@ end
 -- D. (d) Départ de l'aiguille et durée la plus longue d'une série
 check(near(lo.Origin - T0, if ON then 0.35 else 0.8, 1e-9), `D1 aiguille partie {lo.Origin - T0} s après le 1er test (attendu {if ON then 0.35 else 0.8})`)
 -- LeadIn + 1 tour de chaque test + MaxLag : (1,6 + 1,3 + 1,05 + 0,85) + 4 × 0,3 = 6 s.
-check(near(Rule.OpenMaxSeconds(), if ON then 11.08 else 11.53, 1e-9), `D2 série la plus longue : {Rule.OpenMaxSeconds()} s (attendu {if ON then 11.08 else 11.53} ; tours 2,43 + 2,4 + 2,37 + 2,33 s, Cantin 16/12)`)
+check(near(Rule.OpenMaxSeconds(), if ON then 8.86 else 9.31, 1e-9), `D2 série la plus longue : {Rule.OpenMaxSeconds()} s (attendu {if ON then 8.86 else 9.31} ; tours 2,43 + 1,98 + 1,6 + 1,3 s, Cantin 17/12)`)
 
 ------------------------------------------------------------------------------------------------------------------------
 -- E. (e) Test raté ou trop lent
