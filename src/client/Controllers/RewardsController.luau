@@ -179,6 +179,7 @@ type Row = {
 	speedIcon: GuiObject?, -- L-904 : SpeedIcon (facultatif)
 	value: Instance?, -- L-904 : RewardValue (facultatif)
 	today: GuiObject?, -- L-904 : Today_Preview_<rang>, contour de la case prête (facultatif)
+	nameShadow: Instance?, -- Cantin 16/12 (RewardsReadyLabel) : ombre F2R_Shadow_RewardName de la case (facultative)
 }
 
 -- Un jour du calendrier.
@@ -231,6 +232,7 @@ local HUD_ALERT = "RewardsAlert"
 local TAB_ALERT = "TabAlert" -- pastille « ! » de chaque onglet (L-127)
 local ROW_FORMAT = "Tier_%d" -- nom des lignes clonées (jamais « Template »)
 local PREVIEW_PREFIX = "Preview_"
+local SHADOW_PREFIX = "F2R_Shadow_" -- Cantin 16/12 (RewardsReadyLabel) : ombre d'un texte, faite par le convertisseur de Clément
 local ATTRIBUTES = Rewards.Attributes
 
 -- Textes, en anglais (L-036). V0 proposés, absents du doc, sauf « Ready! », « CLAIMED » et le format
@@ -376,6 +378,31 @@ end
 
 local function cardsOn(): boolean
 	return features.RewardsCardsV23 == true or (features.RewardsCardsV23Dev == true and isDevGame)
+end
+
+-- Cantin 16/12 (Features.RewardsReadyLabel / RewardsReadyLabelDev ; « parfois c'est marqué READY alors qu'on ne peut pas
+-- récupérer ») : le titre d'une case (row.label, écrit dans RewardName à chaque peinture) n'est jamais un texte « prête »
+-- (Texts.ReadyCard, « Ready! ») relevé sur l'écran : ni celui de l'exemple de Clément (Preview_3 de l'écran v16 :
+-- « READY! »), ni celui que ce contrôleur a lui-même écrit avant un 2e branchement du même écran (titre d'origine gardé par
+-- case, rowLabels). Sans titre d'origine : Texts.CardLabel (« 15 MIN »). L'ombre F2R_Shadow_RewardName de la case reçoit
+-- le même texte que RewardName. Lu au branchement et à chaque peinture. Coupé : comme avant.
+local function readyLabelOn(): boolean
+	return features.RewardsReadyLabel == true or (features.RewardsReadyLabelDev == true and isDevGame)
+end
+
+-- Titre d'origine de chaque case déjà branchée (clé faible : la case détruite s'en va).
+local rowLabels: { [Instance]: string } = setmetatable({}, { __mode = "k" }) :: any
+
+-- Texte relevé sur l'écran, ou nil s'il dit seulement que la case est prête (READY!, Ready!).
+local function titleOrNil(text: string?): string?
+	if text == nil then
+		return nil
+	end
+	local plain = string.upper((string.gsub(text, "%s", "")))
+	if plain == string.upper(TEXTS.ReadyCard) or plain == string.upper(READY_TEXT) then
+		return nil
+	end
+	return text
 end
 
 -- Le dégradé gris d'un bouton et l'état d'origine de chaque dégradé qu'il remplace, ou nil.
@@ -1075,6 +1102,14 @@ local function paintDaily(current: Screen, status: Status)
 	end
 end
 
+-- RewardName d'une case ; Cantin 16/12 (RewardsReadyLabel) : et son ombre F2R_Shadow_RewardName, même texte.
+local function setRowName(row: Row, text: string)
+	setText(row.name, text)
+	if row.nameShadow and readyLabelOn() then
+		setText(row.nameShadow, text)
+	end
+end
+
 -- a303 : gain du palier dans RewardDesc, sinon dans RewardName (« 5 min: $1.2K cash ») ; setText n'écrit que s'il change.
 local function paintGain(row: Row)
 	local gain = describe(row.reward)
@@ -1087,9 +1122,9 @@ local function paintGain(row: Row)
 	paintSpeed(row.reward, row.speed, row.speedIcon) -- L-904
 	if row.desc then
 		setText(row.desc, gain)
-		setText(row.name, row.label)
+		setRowName(row, row.label)
 	else
-		setText(row.name, string.format(TEXTS.Row, row.minutes, gain))
+		setRowName(row, string.format(TEXTS.Row, row.minutes, gain))
 	end
 end
 
@@ -1168,7 +1203,7 @@ local function paintRows(current: Screen, status: Status)
 		if cardsOn() then -- L-904 : contour et « READY! » de la case prête
 			setVisible(row.today, ready)
 			if row.desc and ready then
-				setText(row.name, TEXTS.ReadyCard)
+				setRowName(row, TEXTS.ReadyCard)
 			end
 		end
 		-- L-792 point 1 : une case prise n'écrit plus « CLAIMED » dans Timer (la coche de Claimed suffit).
@@ -1487,6 +1522,7 @@ local function buildRows(current: Screen, template: GuiObject, allPreviews: { [n
 	-- chaque case reprend sa ligne Tier_<minutes> au lieu d'une nouvelle copie du Template posée en (0, 0) sur la case 1.
 	local reuse = parent ~= nil and tidyOn()
 	local cards = cardsOn() -- L-904
+	local readyTitles = readyLabelOn() -- Cantin 16/12
 	for rank, tier in Rewards.Playtime do
 		local own: Instance? = previews[rank]
 		local source: Instance = if placed and own ~= nil then own else template
@@ -1539,6 +1575,15 @@ local function buildRows(current: Screen, template: GuiObject, allPreviews: { [n
 			value = Find.path(frame, "RewardValue"),
 			today = if cards and parent then guiObject(parent, `Today_Preview_{rank}`) else nil,
 		}
+		if readyTitles then
+			-- Cantin 16/12 : titre d'origine de la case (2e branchement), sinon le texte relevé s'il n'est pas « prêt », sinon
+			-- « 15 MIN » (Texts.CardLabel).
+			row.label = rowLabels[frame] or titleOrNil(row.label) or string.format(TEXTS.CardLabel, tier.Minutes)
+			rowLabels[frame] = row.label
+			local holder = textHolder(row.name)
+			local holderParent = if holder then holder.Parent else nil
+			row.nameShadow = if holder and holderParent then holderParent:FindFirstChild(SHADOW_PREFIX .. holder.Name) else nil
+		end
 		paintGain(row)
 		local minutes = tier.Minutes
 		local connection = onClick(row.claimButton, function()

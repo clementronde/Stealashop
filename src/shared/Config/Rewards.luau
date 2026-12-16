@@ -474,6 +474,9 @@ local Rewards = {
 		ItemLine = "%s (%s/s)", -- Features.DailyDragonEgg : objet dans l'aperçu du cadeau (Notify, une ligne) : « Dragon Egg (4.2B/s) »
 		ItemValue = "%s/s", -- Features.DailyDragonEgg / RewardsCardsV23 : RewardValue d'un objet (Format.money du revenu) : « $4.3B/s »
 		ReadyCard = "READY!", -- Features.RewardsCardsV23 : RewardName de la case du temps de jeu prête
+		-- Cantin 16/12 (Features.RewardsReadyLabel), V0 de format : titre d'une case du temps de jeu dont l'écran ne donne qu'un texte
+		-- « prête » (Preview_3 de l'écran v16 : « READY! ») ; %d = minutes du palier : « 15 MIN », comme les autres cases de Clément.
+		CardLabel = "%d MIN",
 		-- L-792 point 5 (Features.PlaytimePolish) : PlaytimePage.Progress.NextLabel.
 		NextGift = "NEXT GIFT IN %s", -- %s = « m:ss » (temps jusqu'à la prochaine case)
 		GiftReady = "GIFT READY!", -- une case est prête
