@@ -19,9 +19,17 @@ end
 for _, name in { "RobuxShop", "VIPPass", "RobuxCrate" } do
 	switch(name, true)
 end
-local ON = B1612_PASS == "on"
+local ON = B1612_PASS ~= "off"
 FIX_PRESENT = switch("RobuxShopFixes1612", ON, true)
 switch("RobuxShopFixes1612Dev", ON, true)
+-- Passe test : jeu TEST (Config/ProductIds.PurchasesDisabled vrai, tous les Ids à 0). Passe blocked : achats fermés sur ce
+-- client seulement (ProductIds.PurchasesBlocked : état du serveur pas reçu), PurchasesDisabled faux.
+local P = "shared/Config/ProductIds.luau"
+if B1612_PASS == "test" then
+	replace(P, "local PURCHASES_OFF = IS_TEST or PURCHASES_CUT", "local PURCHASES_OFF = true")
+elseif B1612_PASS == "blocked" then
+	replace(P, "function ProductIds.PurchasesBlocked(): (boolean, string?)\n", "function ProductIds.PurchasesBlocked(): (boolean, string?)\n\tdo return true, \"Pending\" end\n")
+end
 
 NET_FIRES = {}
 SOURCES["shared/Net/Net.luau"] = [==[

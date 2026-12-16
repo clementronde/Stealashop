@@ -6,10 +6,15 @@
 # StatsPanel.SpeedRow.SpeedPlusButton). Passes :
 #   on    interrupteur allumé : VipFeatured achète le VIP (fenêtre du gamepass, prix lu chez Roblox), VIP retiré de la grille,
 #         BuyButton du haut caché quand le VIP est possédé ; « + » : boutique ouverte sur CashSection / SpeedSection ;
-#   off   coupé : VipFeatured inerte, VIP dans la grille, « + » sans effet (comme avant).
+#   off   coupé : VipFeatured inerte, VIP dans la grille, « + » sans effet, ombres non écrites (comme avant) ;
+#   test  allumé, jeu TEST (ProductIds.PurchasesDisabled) : « Not available in test », aucune fenêtre (VIP du haut, caisse) ;
+#   blocked  allumé, achats fermés sur ce client (ProductIds.PurchasesBlocked, « Pending ») : de même ;
+#   alt   allumé, HUD sans CashPlusButton / SpeedPlusButton : PlusIcon de CashRow et SpeedRow pris, leurre IncomeRow.PlusIcon ignoré.
+# Partout : ombres F2R_Shadow_Price (VIP du haut) et F2R_Shadow_ItemName (carte ×2 Cash) écrites allumé ; VIP du haut acheté
+# exactement une fois par clic après fermeture et réouverture (mutation « fenêtre ouverte sans buy() » : rouge en test et blocked).
 # Dans les deux : lots de la caisse achetés par un bouton (TextButton) ou un cadre (Frame), aucune fenêtre d'achat sans clic.
 # Attentes en littéraux (Ids PROD de Config/Monetization, prix, positions du faux écran).
-#   bash run.sh [racine du dépôt]      PASSES="on off" ; VERBOSE=1 : sortie complète
+#   bash run.sh [racine du dépôt]      PASSES="on off test blocked alt" ; VERBOSE=1 : sortie complète
 #   Base (rouge attendu sur les contrôles « on ») : PASSES=on bash run.sh <copie de la base, avec src/>
 set -u
 ME="$(cd "$(dirname "$0")" && pwd)"
@@ -52,7 +57,7 @@ sources() { # sources <racine src> <liste de chemins sous src>
 }
 
 CFILES="shared client/Controllers/UI client/Controllers/HudController.luau client/Controllers/RobuxShopController.luau"
-for PASS in ${PASSES:-on off}; do
+for PASS in ${PASSES:-on off test blocked alt}; do
 	OUT="$TMP/b1612.$PASS.luau"
 	{
 		printf -- '--!nocheck\nB1612_PASS = "%s"\n' "$PASS"

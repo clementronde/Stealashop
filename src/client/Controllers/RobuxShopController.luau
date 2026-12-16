@@ -146,7 +146,9 @@
 --     n'est alors plus clonée dans la grille. Son ItemName, ses Perks et le reste gardent les textes de Clément ;
 --   - UI_HUD : CashPlusButton et SpeedPlusButton (« + » en bas à gauche ; sinon un bouton de CashRow ou SpeedRow dont le nom
 --     contient « Plus ») ouvrent la boutique et la font défiler sur CashSection ou SpeedSection (openOn).
---   Coupé : VipFeatured inerte, VIP dans la grille, « + » sans effet, comme avant.
+--   - textes écrits par le code (setText) : l'ombre F2R_Shadow_<Nom> de la v26, sœur du texte, reçoit le même texte (L-927
+--     point 1 : elle gardait le texte d'exemple).
+--   Coupé : VipFeatured inerte, VIP dans la grille, « + » sans effet, ombres non écrites, comme avant.
 --
 -- Vague 73 (a253 ; L-242 point 3, L-243, L-247) :
 --   - lots de la caisse : Count = « Buy x1 », « Buy x3 », « Buy x10 » ; Effect de nouveau écrit dans les cartes clonées
@@ -485,6 +487,7 @@ local PLUS_BUTTONS: { { Name: string, Row: string, Tab: Tab } } = {
 	{ Name = "CashPlusButton", Row = "CashRow", Tab = "Cash" },
 	{ Name = "SpeedPlusButton", Row = "SpeedRow", Tab = "Speed" },
 }
+local SHADOW_PREFIX = "F2R_Shadow_" -- L-927 point 1 : ombre d'un texte de la v26 (frère du texte, même nom préfixé)
 local OPEN_WAIT = 1 -- s au plus : fin de l'ouverture de la fenêtre (Motion) avant le défilement vers la section (V0)
 local TIERS_BUTTON = "TiersButton" -- nom proposé à Clément (Contract/UI, carte de GamepassesSection)
 local TIERS_BUTTON_TEXT = "View all tiers"
@@ -907,6 +910,13 @@ local function setText(root: Instance, name: string, text: string)
 		local written = matchCase(label.Text, text)
 		if label.Text ~= written then
 			label.Text = written
+		end
+		-- L-927 point 1 (RobuxShopFixes1612) : écran v26, l'ombre du texte (frère F2R_Shadow_<Nom>, faite par l'outil de Clément)
+		-- reçoit le même texte ; avant, elle gardait le texte d'exemple de la maquette, visible derrière.
+		local parent = holder.Parent
+		local shadow = if parent and fixesOn() then parent:FindFirstChild(SHADOW_PREFIX .. holder.Name) else nil
+		if shadow and (shadow:IsA("TextLabel") or shadow:IsA("TextButton")) and (shadow :: any).Text ~= written then
+			(shadow :: any).Text = written
 		end
 	end
 end
@@ -2635,8 +2645,14 @@ local function bindHud(gui: Instance)
 			bound += 1
 		end
 	end
+	if bound == 0 then
+		reportOnce("hud", `[RobuxShop] {HUD}.{HUD_BUTTON} introuvable ou pas un bouton : la boutique ne s'ouvre que par le comptoir`)
+		return
+	end
+	hudBound[gui] = true
 	-- L-935 point 14 (RobuxShopFixes1612, lu au clic) : chaque « + » (CashPlusButton, SpeedPlusButton, partout dans UI_HUD ;
 	-- sinon un bouton de CashRow ou SpeedRow dont le nom contient « Plus ») ouvre la boutique sur sa section. Coupé : rien.
+	-- Branchés une seule fois par écran, comme RobuxShopButton (après hudBound).
 	for _, entry in PLUS_BUTTONS do
 		local buttons: { GuiButton } = {}
 		for _, found in Find.all(gui, entry.Name) do
@@ -2665,11 +2681,6 @@ local function bindHud(gui: Instance)
 			reportOnce(`plus:{entry.Name}`, `[RobuxShop] {HUD}.{entry.Name} introuvable : le « + » n'ouvre pas la boutique sur {chosen}`)
 		end
 	end
-	if bound == 0 then
-		reportOnce("hud", `[RobuxShop] {HUD}.{HUD_BUTTON} introuvable ou pas un bouton : la boutique ne s'ouvre que par le comptoir`)
-		return
-	end
-	hudBound[gui] = true
 end
 
 -- Comptoir -------------------------------------------------------------------------------------
