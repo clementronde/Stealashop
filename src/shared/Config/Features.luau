@@ -4286,6 +4286,17 @@ local Features = {
 	FallbackSignal = false,
 	-- F-048 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	FallbackSignalDev = true,
+	-- Cantin 16/12 (« le trou noir, quand il est vraiment très gros, j'ai pu le prendre de hyper loin, limite à côté de la
+	-- zone safe alors qu'il est situé zone 3 ou zone 4 ») : un gros objet se prend à la distance de sa boîte (bug 4 du 29/11,
+	-- BigItemPrompt), mais cette boîte de prise fait au plus Weight.GrabBoxMaxSide (48, V0) studs de côté autour de son pied
+	-- (Shared/BigItemPrompt.GrabPoint) : serveur (BatService, PvPService, UnboxService par HugeItems.GrabDistance ;
+	-- StoreHeistService par BigItemPrompt.ReachModel) et invite du client (BigItemPrompt.Attach, HugeItems.FollowPoint)
+	-- mesurent la même chose. Un objet de 48 studs ou moins : inchangé. Lu à chaque prise (serveur) et à chaque invite
+	-- (client, relu toutes les BigItemPrompt.BoxRefresh s). Éteint en PROD (décision C2) ; false = exactement comme avant
+	-- (la boîte entière, de 880 studs pour un trou noir de 10 000 kg).
+	HugeGrabNearFoot = false,
+	-- Cantin 16/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	HugeGrabNearFootDev = true,
 }
 
 export type Features = typeof(Features)

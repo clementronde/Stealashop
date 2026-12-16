@@ -300,6 +300,12 @@ local Weight = {
 	-- bug 4 : un objet dont la boîte a un côté d'au moins GrabBoxFrom studs se prend à la distance de sa boîte (son point le
 	-- plus proche), pas de son pied ni de son invite, côté serveur comme côté client ; plus petit : comme avant.
 	GrabBoxFrom = 8, -- V0 : la portée de prise (Bat.DroppedGrabMaxDistance, PvP.StealMaxDistance : 8 studs)
+	-- Cantin 16/12 (Features.HugeGrabNearFoot / …Dev, « le trou noir… j'ai pu le prendre de hyper loin ») : cette boîte de
+	-- prise fait au plus GrabBoxMaxSide studs de côté (largeur, profondeur et hauteur depuis le bas), autour du pied de
+	-- l'objet (Shared/BigItemPrompt.GrabPoint) : un trou noir de 10 000 kg (×160, 880 studs de large) se prend à 8 studs
+	-- de cette boîte réduite, plus à 8 studs de son bord à 440 studs de là. Plus petit (tout objet de 48 studs au plus) :
+	-- comme avant.
+	GrabBoxMaxSide = 48, -- V0 à valider par Cantin : au plus 24 + 8 = 32 studs du centre de l'objet, à hauteur du perso
 	-- a220 (V0) : chez le porteur seulement (CarryController), un objet porté à partir de cette échelle devient
 	-- translucide (LocalTransparencyModifier CarryFade) pour qu'il voie encore son perso et la rue ; les autres le voient
 	-- plein. CarryFade = 0 : jamais.
