@@ -26,12 +26,14 @@
 --     tout de suite si le joueur est au comptoir, sinon à son arrivée (le serveur ne vend qu'au comptoir) avec un message.
 -- La croix ferme. Aucune valeur ne part du client : seul l'Id de l'amélioration est envoyé.
 --
--- Lot H du 16/12 (Features.SignsFix1612 / …Dev, relu à chaque clic ; Clément, L-935 point 12, L-932 rappel a) :
---   - cause de « BUY ne marche pas » : dans l'écran v7.4, BuyButton est une zone de toucher transparente qui CONTIENT le
---     bouton vert validé (Pill, un bouton lui aussi) ; le clic sur le vert va à Pill, jamais à BuyButton. Allumé : un clic
---     sur un bouton posé dans BuyButton ou CloseButton compte comme un clic sur lui (aucun visuel touché) ;
---   - BUY d'une arme ou d'un trail : achat tout de suite par BuyItem(Id), où que soit le joueur (ShopService l'accepte loin
---     du comptoir pour la prochaine arme ou le prochain trail non possédés : ceux du bandeau). Achat confirmé (OwnedTools
+-- Lot H du 16/12 (Clément, L-935 point 12, L-932 rappel a ; interrupteurs relus à chaque clic) :
+--   - Features.SignsFix1612 / …Dev : cause de « BUY ne marche pas » : dans l'écran v7.4, BuyButton est une zone de toucher
+--     transparente qui CONTIENT le bouton vert validé (Pill, un bouton lui aussi) ; le clic sur le vert va à Pill, jamais à
+--     BuyButton. Allumé : un clic sur un bouton posé dans BuyButton ou CloseButton compte comme un clic sur lui (aucun
+--     visuel touché) ;
+--   - Features.BannerRemoteBuy / …Dev (décision de Cantin, 16/12) : BUY d'une arme ou d'un trail achète tout de suite par
+--     BuyItem(Id), partout où le bandeau s'affiche (ShopService l'accepte loin du comptoir pour la prochaine arme ou le
+--     prochain trail non possédés, hors poursuite, portage, tuto et sans personnage vivant). Achat confirmé (OwnedTools
 --     ou OwnedCosmetics contient l'Id en BUY_WAIT s au plus) : saut de l'icône, Motion.Success sur BUY, prix caché, puis le
 --     bandeau remonte après RESULT_HOLD s (le suivant vient GAP s plus tard). Refusé : le serveur prévient, le bandeau remonte.
 --   Coupé : comme avant (BUY ouvre la boutique sur l'objet).
@@ -57,7 +59,8 @@ local Rules = require(Shared:WaitForChild("UnlockBannerRules"))
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
 
 local SWITCH = "UnlockBannerAction"
-local FIX = "SignsFix1612" -- lot H du 16/12
+local FIX = "SignsFix1612" -- lot H du 16/12 : clic des boutons posés dans BUY et la croix
+local REMOTE_BUY = "BannerRemoteBuy" -- lot H : achat d'une arme ou d'un trail depuis le bandeau
 local SCREEN = "UI_NextPurchase"
 local UPGRADE_ID = "Treadmill"
 local KINDS = { "Trail", "Weapon", "Upgrade", "Zone" }
@@ -434,8 +437,8 @@ local function onBuy()
 		leave()
 		return
 	end
-	-- Lot H (SignsFix1612) : arme ou trail achetés tout de suite aussi ; confirmés par OwnedTools / OwnedCosmetics.
-	local direct = c.kind ~= "Upgrade" and LiveFeatures.On(FIX)
+	-- Lot H (BannerRemoteBuy) : arme ou trail achetés tout de suite aussi ; confirmés par OwnedTools / OwnedCosmetics.
+	local direct = c.kind ~= "Upgrade" and LiveFeatures.On(REMOTE_BUY)
 	local immediate = direct
 	if Rules.BuyAction(c.kind) == "Buy" then
 		immediate = true -- le tapis (comme avant)

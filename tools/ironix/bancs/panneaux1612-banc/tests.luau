@@ -10,7 +10,13 @@ local function check(ok, what)
 		print("ok : " .. what)
 	end
 end
-local ON = PASS == "on"
+-- Passes (run.sh) : on = fichier tel quel (jeu DEV) ; off = SignsFix1612Dev et BannerRemoteBuyDev coupés ; nobuy =
+-- BannerRemoteBuyDev coupé seul ; noaction = UnlockBannerActionDev coupé seul ; prod = fichier tel quel, jeu non DEV.
+local VISUAL = PASS == "on" or PASS == "nobuy" or PASS == "noaction" -- SignsFix1612
+local REMOTE = PASS == "on" -- BannerRemoteBuy + UnlockBannerAction : achat serveur loin du comptoir
+local BANNER = PASS == "on" or PASS == "off" or PASS == "nobuy" -- UnlockBannerAction : le bandeau descend
+local DIRECT = PASS == "on" -- BannerRemoteBuy côté client
+local ON = VISUAL -- partie visuelle (Next Zone)
 
 ------------------------------------------------------------------------------
 -- Faux Roblox
@@ -182,15 +188,6 @@ Enum.PlaybackState = { Completed = PLAYBACK_DONE }
 ------------------------------------------------------------------------------
 -- Monde : vrais modules de src, faux services ; `opts.stubs[chemin]` remplace un module.
 ------------------------------------------------------------------------------
-local function featureEdit(src)
-	if PASS == "off" then
-		local out, n = string.gsub(src, "\n\tSignsFix1612Dev = true,", "\n\tSignsFix1612Dev = false,")
-		assert(n == 1, "SignsFix1612Dev introuvable")
-		return out
-	end
-	return src
-end
-
 local DEV_GAME
 local function world(opts)
 	local fakeGame = { GameId = opts.gameId or 0, PlaceId = 0, PrivateServerOwnerId = 0, JobId = "" }
@@ -246,7 +243,7 @@ local function world(opts)
 		if cache[path] ~= nil then return cache[path] end
 		if opts.stubs and opts.stubs[path] then cache[path] = opts.stubs[path] return cache[path] end
 		local src = assert(SOURCES[path .. ".luau"], "source absente : " .. path)
-		if path == "shared/Config/Features" then src = featureEdit(src) end
+		if opts.edit then src = opts.edit(path, src) end
 		local fn = assert(loadstring(src, "=" .. path))
 		local env = setmetatable({ script = n, game = fakeGame, warn = function(m) table.insert(warns, tostring(m)) end, task = fakeTask, os = fakeOs, print = function() end }, { __index = getfenv(0) })
 		env.require = req
@@ -304,56 +301,56 @@ local function shopWorld(state)
 			Owns = function(_, id) return cosmetics[id] == true end,
 			Grant = function(_, id) cosmetics[id] = true table.insert(granted, id) return true end,
 		},
+		["server/Services/GuardService"] = { IsChased = function(p) return p == player and state.chased == true end },
+		["server/Services/CarryService"] = { IsCarrying = function(p) return p == player and state.carrying == true end },
 	}
-	local tagged = {}
-	if state.near then
-		-- Le joueur au comptoir d'armes et à celui des trails.
-		local ws = nil
+	-- Personnage vivant à l'origine (sauf noCharacter) ; comptoirs d'armes et de trails à 200 studs (3 avec near).
+	if not state.noCharacter then
 		local character = new("Model", "Voleur")
-		character:Add(new("Humanoid", "Humanoid", { Health = 100 }))
+		character:Add(new("Humanoid", "Humanoid", { Health = if state.dead then 0 else 100 }))
 		character:Add(new("Part", "HumanoidRootPart", { Position = Vector3.new(0, 0, 0) }))
 		player.Character = character
-		state.counters = true
 	end
-	local w = world({ gameId = GAME, stubs = stubs, tagged = tagged, player = player })
-	if state.counters then
-		for _, tag in { "WeaponShop", "AuraShop" } do
-			local counter = w.workspace:Add(new("Part", tag, { Position = Vector3.new(3, 0, 0) }))
-			tagged[tag] = { counter }
-		end
+	if state.tutorialStep then player.Attributes.TutorialStep = state.tutorialStep end
+	local tagged = {}
+	local w = world({ gameId = GAME, stubs = stubs, tagged = tagged, player = player, edit = state.edit })
+	for _, tag in { "WeaponShop", "AuraShop" } do
+		local counter = w.workspace:Add(new("Part", tag, { Position = Vector3.new(if state.near then 3 else 200, 0, 0) }))
+		tagged[tag] = { counter }
 	end
 	local shop = w.req("server/Services/ShopService")
 	shop.Init()
 	return {
 		buy = function(id) buy:Fire(player, id) end,
 		data = data, notes = notes, granted = granted, spent = spent, cosmetics = cosmetics, player = player, warns = w.warns,
+		req = w.req,
 	}
 end
 
 local RICH = 1e12
+local FAR = "Go to the Weapon Shop to buy tools."
 local function lastNote(s) local n = s.notes[#s.notes] return if n then n.message else "" end
 
 do
-	-- 1a. Prochaine arme (Plunger, Order 2 : Fists est gratuite et possédée), loin du comptoir.
+	-- 1a. Prochaine arme (Plunger, Order 2 : Fists est gratuite et possédée), personnage vivant à 200 studs du comptoir.
 	local s = shopWorld({ cash = RICH, tools = { "Fists" } })
 	s.buy("Plunger")
-	if ON then
-		check(s.granted[1] == "Plunger", `allumé : Plunger donné loin du comptoir (reçu {tostring(s.granted[1])})`)
-		check(#s.spent == 1 and s.spent[1] > 0 and s.data.Cash == RICH - s.spent[1], "allumé : son prix retiré une fois")
-		check(table.find(s.data.Tools.Owned, "Plunger") ~= nil, "allumé : Plunger possédé")
+	if REMOTE then
+		check(s.granted[1] == "Plunger", `achat à distance : Plunger donné à 200 studs du comptoir (reçu {tostring(s.granted[1])})`)
+		check(#s.spent == 1 and s.spent[1] > 0 and s.data.Cash == RICH - s.spent[1], "achat à distance : son prix retiré une fois")
+		check(table.find(s.data.Tools.Owned, "Plunger") ~= nil, "achat à distance : Plunger possédé")
 	else
-		check(#s.granted == 0 and #s.spent == 0 and s.data.Cash == RICH, "coupé : rien donné, rien débité loin du comptoir")
-		check(lastNote(s) == "Go to the Weapon Shop to buy tools.", `coupé : « Go to the Weapon Shop » (reçu « {lastNote(s)} »)`)
+		check(#s.granted == 0 and #s.spent == 0 and s.data.Cash == RICH, `{PASS} : rien donné, rien débité loin du comptoir`)
+		check(lastNote(s) == FAR, `{PASS} : « Go to the Weapon Shop » (reçu « {lastNote(s)} »)`)
 	end
 	-- 1b. Arme suivante d'après (Frying Pan) alors que Plunger n'est pas possédée : jamais loin du comptoir.
 	local s2 = shopWorld({ cash = RICH, tools = { "Fists" } })
 	s2.buy("FryingPan")
-	check(#s2.granted == 0 and #s2.spent == 0, "FryingPan (pas la prochaine) : refusée loin du comptoir")
-	check(lastNote(s2) == "Go to the Weapon Shop to buy tools.", "FryingPan : « Go to the Weapon Shop »")
+	check(#s2.granted == 0 and #s2.spent == 0 and lastNote(s2) == FAR, "FryingPan (pas la prochaine) : refusée loin du comptoir")
 	-- 1c. Plunger possédée : la prochaine devient FryingPan.
 	local s3 = shopWorld({ cash = RICH, tools = { "Fists", "Plunger" } })
 	s3.buy("FryingPan")
-	check((ON and s3.granted[1] == "FryingPan") or (not ON and #s3.granted == 0), "FryingPan après Plunger : achetée seulement allumé")
+	check((REMOTE and s3.granted[1] == "FryingPan") or (not REMOTE and #s3.granted == 0), "FryingPan après Plunger : achetée à distance seulement allumé")
 	-- 1d. Arme déjà possédée : « already own », rien débité.
 	local s4 = shopWorld({ cash = RICH, tools = { "Fists", "Plunger" } })
 	s4.buy("Plunger")
@@ -362,39 +359,80 @@ do
 	local s5 = shopWorld({ cash = 1, tools = { "Fists" } })
 	s5.buy("Plunger")
 	check(#s5.granted == 0 and s5.data.Cash == 1, "1 $ : Plunger pas donnée")
-	if ON then
-		check(string.find(lastNote(s5), "Not enough cash", 1, true) ~= nil, `allumé, 1 $ : « Not enough cash » (reçu « {lastNote(s5)} »)`)
+	if REMOTE then
+		check(string.find(lastNote(s5), "Not enough cash", 1, true) ~= nil, `achat à distance, 1 $ : « Not enough cash » (reçu « {lastNote(s5)} »)`)
 	end
-	-- 1f. Au comptoir : comme avant, toute arme non possédée (allumé ou coupé).
+	-- 1f. Au comptoir : comme avant, toute arme non possédée (toutes les passes).
 	local s6 = shopWorld({ cash = RICH, tools = { "Fists" }, near = true })
 	s6.buy("FryingPan")
 	check(s6.granted[1] == "FryingPan", "au comptoir : FryingPan achetée (règle d'avant)")
+	local s6b = shopWorld({ cash = RICH, tools = { "Fists" }, near = true, chased = true, tutorialStep = 5 })
+	s6b.buy("FryingPan")
+	check(s6b.granted[1] == "FryingPan", "au comptoir, poursuivi et dans le tuto : la règle du comptoir ne change pas")
+	-- 1g. Cas refusés à distance, toutes passes (décision de Cantin, 16/12) : poursuite, portage, tuto, sans personnage.
+	for _, case in {
+		{ label = "en poursuite", state = { chased = true } },
+		{ label = "en portage", state = { carrying = true } },
+		{ label = "TutorialStep = 5", state = { tutorialStep = 5 } },
+		{ label = "sans personnage", state = { noCharacter = true } },
+		{ label = "personnage mort", state = { dead = true } },
+	} do
+		local st = case.state
+		st.cash, st.tools = RICH, { "Fists" }
+		local sc = shopWorld(st)
+		sc.buy("Plunger")
+		check(#sc.granted == 0 and #sc.spent == 0 and sc.data.Cash == RICH, `{case.label} : Plunger refusée loin du comptoir, rien débité`)
+		check(lastNote(sc) == FAR, `{case.label} : « Go to the Weapon Shop » (reçu « {lastNote(sc)} »)`)
+	end
+	-- 1h. TutorialStep = 0 (tuto fini) : accepté à distance.
+	local s7 = shopWorld({ cash = RICH, tools = { "Fists" }, tutorialStep = 0 })
+	s7.buy("Plunger")
+	check((REMOTE and s7.granted[1] == "Plunger") or (not REMOTE and #s7.granted == 0), "TutorialStep = 0 : comme sans tuto")
 end
 
 do
-	-- 1g. Prochain trail non possédé (Sweat, Order 1 des 21 trails du jeu DEV ; Dust, Order 1 des 5 d'avant), loin du comptoir.
+	-- 1i. Prochain trail non possédé (Sweat, Order 1 des 21 trails du jeu DEV ; Dust, Order 1 des 5 d'avant), à 200 studs.
 	local s = shopWorld({ cash = RICH, tools = { "Fists" } })
-	local Cos = nil
-	do
-		local w = world({ gameId = GAME, player = new("Player", "x") })
-		Cos = w.req("shared/Config/Cosmetics")
-	end
+	local Cos = s.req("shared/Config/Cosmetics")
 	local first = if Cos.Trails21 then "Sweat" else "Dust"
 	local second = if Cos.Trails21 then "Confetti" else "Wind"
 	check(Cos.ById[first] ~= nil and Cos.ById[first].Kind == "Trail", `{first} : un trail de Config/Cosmetics`)
 	s.buy(first)
-	if ON then
-		check(s.cosmetics[first] == true and #s.spent == 1 and s.data.Cash == RICH - s.spent[1], `allumé : {first} donné et payé loin du comptoir`)
+	if REMOTE then
+		check(s.cosmetics[first] == true and #s.spent == 1 and s.data.Cash == RICH - s.spent[1], `achat à distance : {first} donné et payé`)
 	else
-		check(s.cosmetics[first] == nil and #s.spent == 0, `coupé : {first} refusé loin du comptoir`)
+		check(s.cosmetics[first] == nil and #s.spent == 0, `{PASS} : {first} refusé loin du comptoir`)
 	end
 	local s2 = shopWorld({ cash = RICH, tools = { "Fists" } })
 	s2.buy(second)
 	check(s2.cosmetics[second] == nil and #s2.spent == 0, `{second} (pas le prochain) : refusé loin du comptoir`)
-	-- Une aura : jamais loin du comptoir (et refusée partout si les auras sont retirées).
+	local s2b = shopWorld({ cash = RICH, tools = { "Fists" }, carrying = true })
+	s2b.buy(first)
+	check(s2b.cosmetics[first] == nil and #s2b.spent == 0, `en portage : {first} refusé loin du comptoir`)
+	-- Une aura : jamais loin du comptoir.
 	local s3 = shopWorld({ cash = RICH, tools = { "Fists" } })
 	s3.buy("Spark")
 	check(s3.cosmetics.Spark == nil and #s3.spent == 0, "aura Spark : jamais achetée loin du comptoir")
+	-- 1j. Trail retiré ou gratuit en tête de liste : jamais « le prochain », refusé à distance.
+	if Cos.Trails21 then
+		local retired = shopWorld({ cash = RICH, tools = { "Fists" }, edit = function(path, src)
+			if path ~= "shared/Config/Cosmetics" then return src end
+			local out, n = string.gsub(src, '{ Id = "Sweat", Kind = "Trail", Order = 1,', '{ Id = "Sweat", Kind = "Trail", Retired = true, Order = 1,')
+			assert(n == 1, "ligne Sweat introuvable")
+			return out
+		end })
+		retired.buy("Sweat")
+		check(retired.cosmetics.Sweat == nil and #retired.spent == 0, "Sweat retiré en tête : refusé loin du comptoir")
+		local free = shopWorld({ cash = RICH, tools = { "Fists" }, edit = function(path, src)
+			if path ~= "shared/Config/Cosmetics" then return src end
+			local out, n = string.gsub(src, "\n(\t+)cosmetic%.Price = price\n", "\n%1cosmetic.Price = if cosmetic.Id == \"Sweat\" then 0 else price\n")
+			assert(n == 1, "ligne cosmetic.Price = price introuvable (" .. n .. ")")
+			return out
+		end })
+		check(free.req("shared/Config/Cosmetics").ById.Sweat.Price == 0, "banc : Sweat mis à 0 $")
+		free.buy("Sweat")
+		check(free.cosmetics.Sweat == nil and #free.spent == 0, "Sweat gratuit en tête : refusé loin du comptoir")
+	end
 end
 
 ------------------------------------------------------------------------------
@@ -457,32 +495,38 @@ end
 
 local function toolsCsv(list) return table.concat(list, ",") end
 
-if PASS == "prod" then
-	-- PROD : UnlockBannerAction coupé, aucun bandeau (rien ne change ici).
-	local b = bannerWorld({ attributes = { Cash = RICH, OwnedTools = "Fists", OwnedCosmetics = "", TreadmillLevel = 0 } })
+local NEW_BANNER = { attributes = { Cash = RICH, OwnedTools = "Fists", OwnedCosmetics = "", TreadmillLevel = 0 } }
+if not BANNER then
+	-- PROD ou noaction : UnlockBannerAction coupé, aucun bandeau (rien ne change ici).
+	local b = bannerWorld(NEW_BANNER)
 	tick()
 	b.click(b.pill)
 	b.click(b.buyButton)
-	check(b.banner.Visible == false and #b.fired == 0 and #b.opened == 0, "PROD : aucun bandeau, aucun achat")
+	check(b.banner.Visible == false and #b.fired == 0 and #b.opened == 0, `{PASS} : aucun bandeau, aucun achat`)
 else
 do
 	-- 2a. Arme : le bandeau descend ; clic sur Pill (le vert dans BuyButton).
-	local b = bannerWorld({ attributes = { Cash = RICH, OwnedTools = "Fists", OwnedCosmetics = "", TreadmillLevel = 0 } })
+	local b = bannerWorld(NEW_BANNER)
 	tick()
 	check(b.banner.Visible == true and b.banner.Attributes.Kind == "Weapon" and b.banner.Attributes.ItemId == "Plunger", "bandeau Unlock : Plunger montré (Kind Weapon)")
 	advance(1)
 	b.click(b.pill)
-	if ON then
-		check(#b.fired == 1 and b.fired[1].id == "Plunger" and b.fired[1].extra == nil, "allumé : clic sur Pill → BuyItem(« Plunger ») seul, aucun prix")
-		check(#b.opened == 0, "allumé : la boutique n'est pas ouverte (achat direct)")
-		check(b.banner.Visible == true, "allumé : le bandeau attend la réponse du serveur")
+	if DIRECT then
+		check(#b.fired == 1 and b.fired[1].id == "Plunger" and b.fired[1].extra == nil, "achat à distance : clic sur Pill → BuyItem(« Plunger ») seul, aucun prix")
+		check(#b.opened == 0, "achat à distance : la boutique n'est pas ouverte")
+		check(b.banner.Visible == true, "achat à distance : le bandeau attend la réponse du serveur")
+		b.click(b.buyButton) -- double clic : Pill puis BuyButton
+		check(#b.fired == 1, "double clic Pill + BuyButton : un seul achat envoyé")
 		b.player:SetAttribute("OwnedTools", "Fists,Plunger") -- le serveur a donné l'arme (ShopService.publish)
-		check(b.pops() == 1 and b.successes() == 1, "allumé : achat confirmé → saut de l'icône et succès sur BUY")
-		check(b.banner:FindFirstChild("Price").Visible == false, "allumé : prix caché après l'achat")
+		check(b.pops() == 1 and b.successes() == 1, "achat confirmé → saut de l'icône et succès sur BUY")
+		check(b.banner:FindFirstChild("Price").Visible == false, "achat confirmé : prix caché")
 		advance(2)
-		check(b.banner.Visible == false, "allumé : le bandeau remonte après l'achat")
+		check(b.banner.Visible == false, "achat confirmé : le bandeau remonte")
 		b.click(b.pill)
-		check(#b.fired == 1, "allumé : un 2e clic après l'achat ne renvoie rien")
+		check(#b.fired == 1, "un clic après l'achat ne renvoie rien")
+	elseif VISUAL then
+		-- nobuy : Pill branché, BUY comme avant (boutique ouverte sur l'objet).
+		check(#b.fired == 0 and b.opened[1] == "Weapon:Plunger", "nobuy : clic sur Pill → boutique d'armes ouverte sur Plunger, aucun achat")
 	else
 		check(#b.fired == 0 and #b.opened == 0, "coupé : clic sur Pill sans effet (comme avant)")
 		b.click(b.buyButton)
@@ -491,15 +535,19 @@ do
 end
 
 do
-	-- 2b. Arme : BUY refusé par le serveur (rien ne change) : le bandeau remonte après BUY_WAIT.
-	local b = bannerWorld({ attributes = { Cash = RICH, OwnedTools = "Fists", OwnedCosmetics = "", TreadmillLevel = 0 } })
+	-- 2b. Arme : BUY sans réponse du serveur : le bandeau remonte après BUY_WAIT, sans succès.
+	local b = bannerWorld(NEW_BANNER)
 	tick()
 	advance(1)
 	b.click(b.buyButton)
-	if ON then
-		check(#b.fired == 1 and b.fired[1].id == "Plunger", "allumé : clic sur BuyButton → BuyItem(« Plunger »)")
+	if DIRECT then
+		check(#b.fired == 1 and b.fired[1].id == "Plunger", "achat à distance : clic sur BuyButton → BuyItem(« Plunger »)")
+		b.click(b.pill)
+		check(#b.fired == 1, "double clic BuyButton + Pill : un seul achat envoyé")
 		advance(6)
-		check(b.banner.Visible == false and b.successes() == 0, "allumé : sans réponse, le bandeau remonte sans succès")
+		check(b.banner.Visible == false and b.successes() == 0, "sans réponse, le bandeau remonte sans succès")
+	else
+		check(#b.fired == 0 and b.opened[1] == "Weapon:Plunger", `{PASS} : BuyButton ouvre la boutique (comme avant)`)
 	end
 end
 
@@ -515,24 +563,23 @@ do
 	tick()
 	check(b.banner.Attributes.Kind == "Trail" and b.banner.Attributes.ItemId == first, `bandeau : trail {first} montré (reçu {tostring(b.banner.Attributes.ItemId)})`)
 	advance(1)
-	b.click(b.pill)
-	if ON then
-		check(#b.fired == 1 and b.fired[1].id == first and #b.opened == 0, `allumé : trail → BuyItem(« {first} »), boutique pas ouverte`)
+	b.click(b.buyButton)
+	if DIRECT then
+		check(#b.fired == 1 and b.fired[1].id == first and #b.opened == 0, `achat à distance : trail → BuyItem(« {first} »), boutique pas ouverte`)
 		b.player:SetAttribute("OwnedCosmetics", first)
-		check(b.successes() == 1, "allumé : trail confirmé par OwnedCosmetics")
+		check(b.successes() == 1, "trail confirmé par OwnedCosmetics")
 	else
-		b.click(b.buyButton)
-		check(#b.fired == 0 and b.opened[1] == "Trail:" .. first, "coupé : BUY ouvre la boutique de trails (comme avant)")
+		check(#b.fired == 0 and b.opened[1] == "Trail:" .. first, `{PASS} : BUY ouvre la boutique de trails (comme avant)`)
 	end
 end
 
 do
-	-- 2d. La croix posée dans CloseButton ferme (allumé seulement).
-	local b = bannerWorld({ attributes = { Cash = RICH, OwnedTools = "Fists", OwnedCosmetics = "", TreadmillLevel = 0 } })
+	-- 2d. La croix posée dans CloseButton ferme (SignsFix1612 seulement).
+	local b = bannerWorld(NEW_BANNER)
 	tick()
 	advance(1)
 	b.click(b.cross)
-	check(b.banner.Visible == not ON, if ON then "allumé : la croix intérieure ferme" else "coupé : la croix intérieure sans effet")
+	check(b.banner.Visible == not VISUAL, if VISUAL then "la croix intérieure ferme" else "coupé : la croix intérieure sans effet")
 	check(#b.fired == 0, "croix : aucun achat")
 end
 end

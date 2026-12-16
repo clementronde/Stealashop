@@ -1,44 +1,57 @@
 #!/usr/bin/env bash
-# Banc panneaux1612 (lot H du 16/12, Clément : L-935 point 12, L-929 point 6, L-932 point 3 et rappel a ; Features.SignsFix1612
-# / SignsFix1612Dev). Vrais ShopService (serveur), UnlockBannerController et TreadmillGoalController (client) dans un faux
-# Roblox minimal (tests.luau) ; DataService, ToolService, CosmeticService, PlotService, UnboxService, Net, Motion et les
-# boutiques remplacés par des faux qui notent les appels.
-#   on    jeu DEV, interrupteurs du fichier (SignsFix1612Dev allumé) :
-#         serveur : loin du comptoir, la prochaine arme et le prochain trail non possédés s'achètent (argent retiré, objet
-#         donné) ; une autre arme, une aura, une arme déjà possédée ou trop chère : refusées, rien débité ;
-#         bandeau : un clic sur le bouton posé DANS BuyButton (Pill) achète ; BUY d'une arme ou d'un trail envoie BuyItem(Id)
-#         (rien d'autre), le bandeau confirme quand OwnedTools / OwnedCosmetics contient l'Id puis remonte ; la croix
-#         intérieure ferme ;
-#         Next Zone : panneau v7.4 (Panel.Progress.Label) : « ZONE n », « vitesse / requise » (2 700 → « 2.7K / 15K »),
-#         « SPEED REQUIRED » visible, mis à jour quand la vitesse change ; sur le HUD, le cadre prend la largeur du bandeau ;
-#   off   jeu DEV, SignsFix1612Dev coupé : tout comme avant (comptoir exigé, Pill sans effet, BUY d'arme = OpenOn, panneau
-#         « NEXT ZONE » sans Progress.Label écrit, cadre du HUD à la taille du modèle) ;
-#   prod  jeu non DEV, interrupteurs du fichier (SignsFix1612 coupé) : comme off.
-# Sur la base (sans Features.SignsFix1612) : ROUGE.
+# Banc panneaux1612 (lot H du 16/12, Clément : L-935 point 12, L-929 point 6, L-932 point 3 et rappel a ; décision de Cantin
+# du 16/12 ; Features.SignsFix1612 / …Dev (visuel), BannerRemoteBuy / …Dev (achat à distance), UnlockBannerAction / …Dev).
+# Vrais ShopService (serveur), UnlockBannerController et TreadmillGoalController (client) dans un faux Roblox minimal
+# (tests.luau) ; DataService, ToolService, CosmeticService, PlotService, UnboxService, GuardService, CarryService, Net,
+# Motion et les boutiques remplacés par des faux qui notent les appels. Chaque passe tourne sur une copie de src dont
+# Config/Features est réglé ici (modèle vitreferme-banc/coupe.sh) :
+#   on        jeu DEV, fichier tel quel : serveur, la prochaine arme et le prochain trail non possédés s'achètent à 200 studs
+#             du comptoir (argent retiré, objet donné), jamais en poursuite, en portage, pendant le tuto (TutorialStep 5),
+#             sans personnage ou mort ; une autre arme, une aura, un trail retiré ou gratuit en tête, une arme possédée ou
+#             trop chère : refusés ; bandeau, clic sur le bouton posé DANS BuyButton (Pill) : BuyItem(Id) seul, un seul
+#             achat pour un double clic, confirmé par OwnedTools / OwnedCosmetics ; la croix intérieure ferme ; Next Zone v7.4
+#             (« ZONE n », « vitesse / requise », « SPEED REQUIRED »), cadre du HUD à la largeur du bandeau ;
+#   off       SignsFix1612Dev et BannerRemoteBuyDev coupés : tout comme avant ;
+#   nobuy     BannerRemoteBuyDev coupé seul : visuel allumé, achat à distance refusé, BUY ouvre la boutique (comme avant) ;
+#   noaction  UnlockBannerActionDev coupé seul : aucun bandeau ; le serveur refuse l'achat à distance ;
+#   prod      jeu non DEV, fichier tel quel (interrupteurs PROD coupés) : comme avant.
+# Sur la base (sans Features.SignsFix1612 ni BannerRemoteBuy) : ROUGE.
 #   bash run.sh [racine du dépôt] [passes…]      VERBOSE=1 : sortie complète
 set -u
 H="$(cd "$(dirname "$0")" && pwd)"
 ROOT="${1:-/c/StealAShop}"; ROOT="${ROOT%/src}"; SRC="$ROOT/src"
 shift || true
-PASSES="${*:-on off prod}"
+PASSES="${*:-on off nobuy noaction prod}"
 LUAU="${LUAU:-$HOME/.rokit/bin/luau.exe}"
 LABEL="banc panneaux1612 (BUY des bandeaux Unlock, Next Zone du tapis)"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 F="$SRC/shared/Config/Features.luau"
-if ! grep -qE "^	SignsFix1612 = false," "$F" || ! grep -qE "^	SignsFix1612Dev = true," "$F"; then
-	echo "ÉCHEC : interrupteurs SignsFix1612 = false / SignsFix1612Dev = true absents de Config/Features"
+if ! grep -qE "^	SignsFix1612 = false," "$F" || ! grep -qE "^	SignsFix1612Dev = true," "$F" || ! grep -qE "^	BannerRemoteBuy = false," "$F" || ! grep -qE "^	BannerRemoteBuyDev = true," "$F"; then
+	echo "ÉCHEC : interrupteurs SignsFix1612 / BannerRemoteBuy (false / Dev true) absents de Config/Features"
 	echo "$LABEL : 1 vérification(s), 1 échec(s)"
 	exit 1
 fi
 total=0; failed=0
 for PASS in $PASSES; do
+	COPY="$TMP/src-$PASS"; rm -rf "$COPY"; cp -r "$SRC" "$COPY"
+	CF="$COPY/shared/Config/Features.luau"
+	case "$PASS" in
+		off) CUT="SignsFix1612Dev BannerRemoteBuyDev" ;;
+		nobuy) CUT="BannerRemoteBuyDev" ;;
+		noaction) CUT="UnlockBannerActionDev" ;;
+		*) CUT="" ;;
+	esac
+	for k in $CUT; do
+		perl -pi -e "s/^(\t)$k = true,/\${1}$k = false,/" "$CF"
+		if ! grep -qE "^	$k = false," "$CF"; then echo "  $PASS : $k pas coupé"; failed=$((failed + 1)); continue 2; fi
+	done
 	OUT="$TMP/panneaux1612.$PASS.luau"
 	{
 		printf -- '--!nocheck\nPASS = "%s"\n' "$PASS"
 		if [ "${VERBOSE:-}" = "1" ]; then echo "VERBOSE = true"; else echo "VERBOSE = false"; fi
 		echo "SOURCES = {}"
-		(cd "$SRC" && { find shared -name '*.luau'; echo server/Services/ShopService.luau; echo client/Controllers/UnlockBannerController.luau; echo client/Controllers/TreadmillGoalController.luau; } | sort) | while read -r f; do
-			printf 'SOURCES["%s"] = [==========[\n' "$f"; tr -d '\r' < "$SRC/$f"; printf '\n]==========]\n'
+		(cd "$COPY" && { find shared -name '*.luau'; echo server/Services/ShopService.luau; echo client/Controllers/UnlockBannerController.luau; echo client/Controllers/TreadmillGoalController.luau; } | sort) | while read -r f; do
+			printf 'SOURCES["%s"] = [==========[\n' "$f"; tr -d '\r' < "$COPY/$f"; printf '\n]==========]\n'
 		done
 		tr -d '\r' < "$H/tests.luau"
 	} > "$OUT"
