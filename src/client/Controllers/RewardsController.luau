@@ -500,6 +500,10 @@ local function onClick(element: Instance?, handler: () -> ()): RBXScriptConnecti
 		end)
 	end
 	if element:IsA("GuiObject") then
+		-- L-935 point 28 (Features.AlertBadgeOpens) : sa pastille « ! » (TabAlert d'un onglet cadre) clique comme lui ; coupé : rien.
+		Motion.AlertClicks(element :: GuiObject, function()
+			handler()
+		end)
 		return (element :: GuiObject).InputBegan:Connect(function(input: InputObject)
 			local inputType = input.UserInputType
 			if inputType == Enum.UserInputType.MouseButton1 or inputType == Enum.UserInputType.Touch then
@@ -1855,10 +1859,31 @@ local function open()
 	Motion.Open(current.gui)
 end
 
+-- L-935 point 28 (Features.AlertBadgeOpens, Motion.AlertTab) : par le bouton du HUD, l'onglet dont la pastille est allumée
+-- (l'actuel s'il en a une, sinon Daily, Playtime puis Gift) ; coupé : le dernier onglet, comme avant. Pas par la zone du hub
+-- ni par l'ouverture seule du Free Gift.
+local function alertTab(): Tab
+	local current = currentScreen()
+	if current == nil then
+		return tab
+	end
+	local status = readStatus()
+	local picked = Motion.AlertTab(tab, { "Daily", "Playtime", "Gift" }, function(name: string): boolean
+		if name == "Daily" then
+			return dailyPending(status)
+		elseif name == "Playtime" then
+			return playtimePending(status)
+		end
+		return name == "Gift" and current.gift.page ~= nil and giftWaiting() -- même règle que la pastille de GiftTab
+	end)
+	return picked :: Tab
+end
+
 local function toggle()
 	if isOpen then
 		close()
 	else
+		tab = alertTab()
 		open()
 	end
 end

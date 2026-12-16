@@ -81,6 +81,11 @@
 --   Motion.GetState(inst)       "Opening", "Open", "Closing", "Closed", ou nil (jamais animé) :
 --                               pour un test (banc, barre de commande en Studio).
 --   Motion.CloseGroup(gui)      (vague 75) ferme les autres écrans allumés du groupe de gui, comme Open.
+--   Motion.AlertClicks(owner, fire)   L-935 point 28 (Features.AlertBadgeOpens, Controllers/UI/AlertClick) : un clic sur
+--                               une pastille « ! » d'owner (même hors de son rectangle) appelle fire, comme un clic
+--                               d'owner ; Motion.Activated le fait pour chaque bouton. Module absent : rien.
+--   Motion.AlertTab(current, order, pending) -> string   L-935 point 28 : allumé, l'onglet à pastille à montrer à
+--                               l'ouverture (AlertClick.Pick) ; coupé ou module absent : current, comme avant.
 --   Motion.SetCloser(gui, close?)
 --                               la fonction de fermeture du contrôleur de cet écran (son propre
 --                               chemin : état « ouvert », lignes à retirer…), appelée quand un
@@ -2121,6 +2126,36 @@ local function track(button: GuiButton, state: ButtonState)
 	end)
 end
 
+-- L-935 point 28 (Features.AlertBadgeOpens) : Controllers/UI/AlertClick s'il est là (false s'il manque : bancs sans lui).
+local alertClick: any = nil
+
+local function alertModule(): any
+	if alertClick == nil then
+		local module = script.Parent:FindFirstChild("AlertClick")
+		local ok: boolean, result: any = false, nil
+		if module and module:IsA("ModuleScript") then
+			ok, result = pcall(require, module)
+		end
+		alertClick = if ok and type(result) == "table" then result else false
+	end
+	return if alertClick ~= false then alertClick else nil
+end
+
+function Motion.AlertClicks(owner: GuiObject, fire: (any) -> ())
+	local module = alertModule()
+	if module then
+		pcall(module.Wire, owner, fire) -- faux Roblox d'un banc sans InputBegan : rien, pas d'erreur
+	end
+end
+
+function Motion.AlertTab(current: string, order: { string }, pending: (string) -> boolean): string
+	local module = alertModule()
+	if module == nil or not module.On() then
+		return current
+	end
+	return module.Pick(current, order, pending)
+end
+
 -- Signal de clic du bouton, à brancher à la place de button.Activated (a290, L-270) : l'Activated de Roblox, plus
 -- le relâché dans le bord du bouton écrasé (zone appuyée, voir ClickZone), une seule fois par appui. Mêmes
 -- arguments qu'Activated (InputObject, nombre de clics). Connect et Once rendent une connexion (Disconnect,
@@ -2143,6 +2178,10 @@ function Motion.Activated(button: GuiButton): RBXScriptSignal
 			fireClicks(created, ...)
 		end)
 		track(button, state)
+		-- L-935 point 28 : une pastille « ! » du bouton clique comme lui (coupé : rien).
+		Motion.AlertClicks(button, function(input: any)
+			fireClicks(created, input, 1)
+		end)
 	end
 	return (clicks :: Clicks).signal :: any
 end

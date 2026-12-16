@@ -1017,6 +1017,13 @@ local function newView(current: Screen, slot: Slot): View?
 			end
 		end)
 	)
+	-- L-935 point 28 (Features.AlertBadgeOpens) : la pastille SlotAlert (à cheval sur le coin de la case) clique comme la
+	-- case ; coupé : rien.
+	Motion.AlertClicks(frame, function()
+		if not suppressed() then
+			use(view.slot)
+		end
+	end)
 	-- Appui (T.31) et relâché (T.32) en un sursaut : × Press.To, puis retour à 1 (Back Out).
 	local function pressed()
 		Motion.Pop(frame, UiMotion.Press.To, PRESS_INFO)
