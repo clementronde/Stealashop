@@ -40,6 +40,7 @@ local Tension = require(Config:WaitForChild("HeistTension"))
 local Vfx = require(Config:WaitForChild("Vfx"))
 local Switch = require(Shared:WaitForChild("HeistTension"))
 local TutorialArrows = require(Shared:WaitForChild("TutorialArrows")) -- 11/12 : plus de chevrons une fois le tuto fini
+local LiveFeatures = require(Shared:WaitForChild("LiveFeatures")) -- L-933 (Features.SingleGuideArrow)
 local Path = require(script.Parent:WaitForChild("Tension"):WaitForChild("Path"))
 local HudMask = require(script.Parent:WaitForChild("UI"):WaitForChild("HudMask"))
 
@@ -413,6 +414,11 @@ local function step(dt: number)
 	local carrying = root ~= nil and localPlayer:GetAttribute(CARRYING_ATTRIBUTE) ~= nil
 	if carrying and TutorialArrows.Enabled() and not TutorialArrows.Active(localPlayer:GetAttribute("TutorialStep")) then
 		carrying = false -- Features.TutorialArrowsCleanup : tuto fini (ou jamais joué), les chevrons ne sont que pour le tuto
+	end
+	-- L-933 (Clément 16/12 : « une seule flèche à la fois » ; Features.SingleGuideArrow / …Dev, lu à chaque image) : pendant le
+	-- tuto, sa flèche (TutorialV4Controller : FX_Tuto_GroundArrows, FX_Tuto_Arrow3D) guide seule ; pas de chevrons du braquage.
+	if carrying and LiveFeatures.On("SingleGuideArrow") and TutorialArrows.Active(localPlayer:GetAttribute("TutorialStep")) then
+		carrying = false
 	end
 	if not carrying or root == nil then
 		if active or #pool > 0 or folder ~= nil then

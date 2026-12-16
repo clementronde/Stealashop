@@ -2784,4 +2784,7 @@ for _, screenDef in UI.Screens do
 	end
 end
 
+-- L-931 / L-933 (16/12 ; Features.GuardNoTurnOnGlass) : « ? » au-dessus du vigile qui a entendu la vitrine, facultatif (Clément).
+table.insert(UI.Billboards, { Name = "BB_GuardSuspicious", Class = "BillboardGui", Optional = true, Elements = {} :: { Element } })
+
 return UI
