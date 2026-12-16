@@ -30,6 +30,10 @@
 --     (module absent ou sans Owns et Grant), ces achats sont refusés (« This item isn't available
 --     yet. »), avec un seul avertissement en Studio, au démarrage. Si Grant échoue, l'argent est
 --     rendu.
+--   Lot H du 16/12 (Features.SignsFix1612 / …Dev, relu à chaque achat ; L-932 rappel a) : BUY du bandeau Unlock achète tout
+--     de suite. Loin du comptoir, un outil ou un trail est accepté seulement s'il est la prochaine arme ou le prochain trail
+--     non possédés (Shared/UnlockBannerRules.NextUnowned, même règle et même ordre que le bandeau) ; prix, argent et
+--     possession comme au comptoir. Coupé : le comptoir est exigé, comme avant.
 --   L-645 (Features.AurasRemoved / AurasRemovedDev, Config/AuraMerge, relu à chaque achat) : achat d'une aura refusé
 --     (Notify, rien débité) ; un outil coûte AuraMerge.ToolPrice (l'arme du kit d'une zone : son prix + celui de l'aura
 --     du kit) et se compare aux autres par AuraMerge.ToolPower (puissance compensée). Coupé : comme avant.
@@ -103,6 +107,17 @@ local AuraMerge: any = (function(): any
 	end)
 	return if ok and type(result) == "table" then result else nil
 end)()
+
+-- Lot H (SignsFix1612) : modules partagés chargés s'ils sont là (bancs à liste de modules fixe : comme avant).
+local function optionalShared(name: string): any
+	local ok, result = pcall(function(): any
+		local module = Shared:FindFirstChild(name)
+		return if module ~= nil then (require :: any)(module) else nil
+	end)
+	return if ok and type(result) == "table" then result else nil
+end
+local LiveFeatures: any = optionalShared("LiveFeatures")
+local BannerRules: any = optionalShared("UnlockBannerRules")
 
 local function aurasRemoved(): boolean
 	return AuraMerge ~= nil and AuraMerge.On() == true
@@ -358,12 +373,56 @@ local function emitPurchase(player: Player, kind: PurchaseKind, id: string, pric
 	end
 end
 
+-- Lot H (SignsFix1612) : BUY du bandeau Unlock, loin du comptoir. Vrai seulement interrupteur allumé et pour le premier
+-- article (ordre Order) ni possédé, ni retiré, ni gratuit de `list` : celui que le bandeau montre. Sans yield.
+local function bannerOn(): boolean
+	return LiveFeatures ~= nil and BannerRules ~= nil and LiveFeatures.On("SignsFix1612") == true
+end
+
+local function isBannerItem(id: string, list: { any }, owns: (string) -> boolean): boolean
+	local owned: { [string]: boolean } = {}
+	for _, entry in list do
+		if owns(entry.Id) then
+			owned[entry.Id] = true
+		end
+	end
+	local nextEntry = BannerRules.NextUnowned(list, owned)
+	return nextEntry ~= nil and nextEntry.Id == id
+end
+
+local function isBannerTool(player: Player, tool: ToolDef): boolean
+	if not bannerOn() then
+		return false
+	end
+	local list = {}
+	for _, def in Tools.List do
+		table.insert(list, { Id = def.Id, Order = def.Order, Price = toolPrice(def) })
+	end
+	return isBannerItem(tool.Id, list, function(id: string): boolean
+		return ToolService.Owns(player, id)
+	end)
+end
+
+local function isBannerTrail(player: Player, cosmetic: CosmeticDef, api: CosmeticApi): boolean
+	if cosmetic.Kind ~= "Trail" or not bannerOn() then
+		return false
+	end
+	local list = {}
+	for _, def in Cosmetics.Trails do
+		table.insert(list, { Id = def.Id, Order = def.Order, Price = def.Price, Retired = def.Retired })
+	end
+	return isBannerItem(cosmetic.Id, list, function(id: string): boolean
+		local ok, owns = pcall(api.Owns, player, id)
+		return ok and owns == true
+	end)
+end
+
 local function buyTool(player: Player, tool: ToolDef)
 	if ToolService.Owns(player, tool.Id) then
 		notify(player, string.format(MESSAGES.ToolOwned, tool.DisplayName), "Warning")
 		return
 	end
-	if not isNearShop(player, WEAPON_SHOP_TAG) then
+	if not isNearShop(player, WEAPON_SHOP_TAG) and not isBannerTool(player, tool) then
 		notify(player, MESSAGES.FarFromWeaponShop, "Warning")
 		return
 	end
@@ -471,7 +530,7 @@ local function buyCosmetic(player: Player, cosmetic: CosmeticDef)
 		notify(player, string.format(MESSAGES.CosmeticOwned, cosmetic.DisplayName), "Warning")
 		return
 	end
-	if not isNearShop(player, AURA_SHOP_TAG) then
+	if not isNearShop(player, AURA_SHOP_TAG) and not isBannerTrail(player, cosmetic, api) then
 		notify(player, if removed then MESSAGES.FarFromTrailShop else MESSAGES.FarFromAuraShop, "Warning")
 		return
 	end

@@ -26,6 +26,16 @@
 --     tout de suite si le joueur est au comptoir, sinon à son arrivée (le serveur ne vend qu'au comptoir) avec un message.
 -- La croix ferme. Aucune valeur ne part du client : seul l'Id de l'amélioration est envoyé.
 --
+-- Lot H du 16/12 (Features.SignsFix1612 / …Dev, relu à chaque clic ; Clément, L-935 point 12, L-932 rappel a) :
+--   - cause de « BUY ne marche pas » : dans l'écran v7.4, BuyButton est une zone de toucher transparente qui CONTIENT le
+--     bouton vert validé (Pill, un bouton lui aussi) ; le clic sur le vert va à Pill, jamais à BuyButton. Allumé : un clic
+--     sur un bouton posé dans BuyButton ou CloseButton compte comme un clic sur lui (aucun visuel touché) ;
+--   - BUY d'une arme ou d'un trail : achat tout de suite par BuyItem(Id), où que soit le joueur (ShopService l'accepte loin
+--     du comptoir pour la prochaine arme ou le prochain trail non possédés : ceux du bandeau). Achat confirmé (OwnedTools
+--     ou OwnedCosmetics contient l'Id en BUY_WAIT s au plus) : saut de l'icône, Motion.Success sur BUY, prix caché, puis le
+--     bandeau remonte après RESULT_HOLD s (le suivant vient GAP s plus tard). Refusé : le serveur prévient, le bandeau remonte.
+--   Coupé : comme avant (BUY ouvre la boutique sur l'objet).
+--
 -- API : aucune (Shared/UnlockBannerRules pour les bancs).
 
 local CollectionService = game:GetService("CollectionService")
@@ -47,6 +57,7 @@ local Rules = require(Shared:WaitForChild("UnlockBannerRules"))
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
 
 local SWITCH = "UnlockBannerAction"
+local FIX = "SignsFix1612" -- lot H du 16/12
 local SCREEN = "UI_NextPurchase"
 local UPGRADE_ID = "Treadmill"
 local KINDS = { "Trail", "Weapon", "Upgrade", "Zone" }
@@ -384,15 +395,18 @@ local function show(c: Candidate)
 	end)
 end
 
--- Achat du tapis confirmé : le niveau obtenu, un saut de l'icône, puis le bandeau remonte.
-local function bought(newLevel: number)
+-- Achat confirmé : tapis, le niveau obtenu ; arme ou trail (lot H, newLevel nil), le nom reste ; un saut de l'icône,
+-- puis le bandeau remonte.
+local function bought(newLevel: number?)
 	local c = current
 	local v = view
 	if c == nil or v == nil then
 		return
 	end
-	local upgrade = Upgrades.ById[c.id]
-	setText("ItemName", string.format(TEXT.Level, if upgrade then upgrade.DisplayName else c.id, Formulas.TreadmillShownLevel(newLevel)))
+	if newLevel ~= nil then
+		local upgrade = Upgrades.ById[c.id]
+		setText("ItemName", string.format(TEXT.Level, if upgrade then upgrade.DisplayName else c.id, Formulas.TreadmillShownLevel(newLevel)))
+	end
 	setVisible("PriceIcon", false)
 	setVisible("Price", false)
 	local target = child("IconTile") or child("Icon")
@@ -420,13 +434,25 @@ local function onBuy()
 		leave()
 		return
 	end
-	if Rules.BuyAction(c.kind) == "Buy" then
+	-- Lot H (SignsFix1612) : arme ou trail achetés tout de suite aussi ; confirmés par OwnedTools / OwnedCosmetics.
+	local direct = c.kind ~= "Upgrade" and LiveFeatures.On(FIX)
+	if Rules.BuyAction(c.kind) == "Buy" or direct then
 		busy = true
 		stopTimer()
 		local before = number(LEVEL)
 		local mine = token
+		local watched = if c.kind == "Weapon" then OWNED_TOOLS elseif c.kind == "Trail" then OWNED_COSMETICS else LEVEL
 		local connection: RBXScriptConnection? = nil
-		connection = localPlayer:GetAttributeChangedSignal(LEVEL):Connect(function()
+		connection = localPlayer:GetAttributeChangedSignal(watched):Connect(function()
+			if direct then
+				if token == mine and ownedSet(watched, nil)[c.id] then
+					if connection then
+						connection:Disconnect()
+					end
+					bought(nil)
+				end
+				return
+			end
 			local now = number(LEVEL)
 			if now > before and token == mine then
 				if connection then
@@ -507,14 +533,32 @@ local function bind(gui: ScreenGui)
 	if buy and buy:IsA("GuiButton") then
 		table.insert(made.connections, Motion.Activated(buy :: GuiButton):Connect(onBuy))
 	end
+	local function onClose()
+		if current ~= nil and not busy and os.clock() >= shownAt + ENTER then
+			leave()
+		end
+	end
 	local close = (banner:FindFirstChild("CloseButton") or Find.path(banner, "CloseButton"))
 	if close and close:IsA("GuiButton") then
-		table.insert(made.connections, Motion.Activated(close :: GuiButton):Connect(function()
-			if current ~= nil and not busy and os.clock() >= shownAt + ENTER then
-				leave()
-			end
-		end))
+		table.insert(made.connections, Motion.Activated(close :: GuiButton):Connect(onClose))
 	end
+	-- Lot H (SignsFix1612, relu au clic) : un bouton posé DANS BuyButton ou CloseButton (Pill, le vert validé) prend le clic.
+	local function bindInner(root: Instance?, handler: () -> ())
+		if root == nil then
+			return
+		end
+		for _, inner in root:GetDescendants() do
+			if inner:IsA("GuiButton") then
+				table.insert(made.connections, Motion.Activated(inner :: GuiButton):Connect(function()
+					if LiveFeatures.On(FIX) then
+						handler()
+					end
+				end))
+			end
+		end
+	end
+	bindInner(buy, onBuy)
+	bindInner(close, onClose)
 	local name = (banner:FindFirstChild("ItemName") or Find.path(banner, "ItemName"))
 	if name and name:IsA("TextLabel") then
 		table.insert(made.connections, (name :: TextLabel):GetPropertyChangedSignal("TextBounds"):Connect(placePrice))

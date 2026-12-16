@@ -3893,6 +3893,17 @@ local Features = {
 	TreadmillLevelRobux = false,
 	-- L-467 partie 1 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TreadmillLevelRobuxDev = true,
+	-- Lot H du 16/12 (Clément, L-935 point 12, L-929 point 6, L-932 point 3 et rappel a) : panneaux d'achat et Next Zone.
+	-- Bandeau Unlock (UI_NextPurchase, UnlockBannerController) : un clic sur le bouton vert posé DANS BuyButton / CloseButton
+	-- (Pill) compte comme un clic sur le bouton ; BUY d'une arme ou d'un trail l'achète tout de suite par BuyItem, où que soit
+	-- le joueur (ShopService l'accepte loin du comptoir seulement pour la prochaine arme ou le prochain trail non possédés,
+	-- même règle que le bandeau ; prix, argent et droits relus par le serveur). Next Zone (TreadmillGoalController) : avec le
+	-- panneau validé v7.4 (Panel.Progress.Label présent), Title « ZONE n », Panel.Hint « SPEED REQUIRED » de Clément visible,
+	-- Panel.Progress.Label « vitesse / requise » ; sur le HUD, le cadre a la largeur du bandeau UI_NextPurchase. Lu à chaque
+	-- contrôle, clic, achat et passage. Éteint en PROD (C2 : achats, argent) ; false = exactement comme avant.
+	SignsFix1612 = false,
+	-- Lot H : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	SignsFix1612Dev = true,
 }
 
 export type Features = typeof(Features)

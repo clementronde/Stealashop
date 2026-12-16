@@ -24,9 +24,20 @@
 -- descend. Mêmes textes que le billboard. HudController n'est pas touché ; sans UI_HUD : rien n'apparaît. Coupé : comme
 -- avant, exactement.
 --
+-- Lot H du 16/12 (Features.SignsFix1612 / …Dev, lu à chaque passage ; Clément, L-935 point 12, L-929 point 6, L-932
+-- point 3) : le panneau validé v7.4 (L-891 : Title « ZONE 2 », Panel.Hint « SPEED REQUIRED », Panel.Progress.Label
+-- « 9.4K / 15K ») n'était écrit qu'à moitié : Panel.Progress.Label gardait les chiffres d'exemple (« 9.4K / 15K » à
+-- 2 700 de vitesse), Title disait « NEXT ZONE », Panel.Hint était caché. Allumé, avec un modèle qui a Panel.Progress.Label
+-- (sinon : comme avant) : Title « ZONE n » (n = zone suivante), Panel.Hint visible avec le texte de Clément (tout ouvert :
+-- le compte à rebours, comme avant), Panel.Progress.Label « vitesse / requise » (Format.short de ShownSpeed et de
+-- SpeedRequired). Sur le HUD (NextZoneTreadmillOnly), le cadre est mis à la largeur du bandeau UI_NextPurchase.Banner
+-- (« aussi gros que BUY WEAPON et BUY TRAIL ») par un UIScale NextZoneScale (V0 : même largeur, hauteur à l'échelle) ;
+-- sans bandeau mesurable : la taille du modèle, comme avant. Coupé : exactement comme avant.
+--
 -- API :
---   TreadmillGoalController.Goal(speeds, shown) -> { open: boolean, speed: number?, ratio: number }
---       speeds = SpeedRequired de chaque zone dans l'ordre ; open = aucune zone au-dessus de `shown`.
+--   TreadmillGoalController.Goal(speeds, shown) -> { open: boolean, speed: number?, ratio: number, index: number? }
+--       speeds = SpeedRequired de chaque zone dans l'ordre ; open = aucune zone au-dessus de `shown` ; index = rang de la
+--       zone suivante dans `speeds` (lot H).
 --   TreadmillGoalController.Refresh()   un passage de mise à jour (bancs)
 
 local Players = game:GetService("Players")
@@ -59,6 +70,12 @@ local GAP = 0.3 -- studs entre le haut du Board et le bas du billboard
 local MAX_DISTANCE = 80
 local REFRESH = 0.25
 local TEXT = { Next = "NEXT ZONE", AllOpen = "ALL ZONES OPEN", NewZone = "NEW ZONE", Speed = "%s SPEED", Soon = "SOON" }
+-- Lot H (SignsFix1612) : panneau v7.4 (L-891).
+local TEXT_V74 = { Zone = "ZONE %d", Ratio = "%s / %s" }
+local PROGRESS_LABEL = "Panel.Progress.Label"
+local HUD_SCALE = "NextZoneScale"
+local BANNER_SCREEN = "UI_NextPurchase"
+local BANNER = "Banner"
 
 local TreadmillGoalController = {}
 
@@ -71,6 +88,11 @@ local function switchOn(): boolean
 	return Features.TreadmillGoalBoard == true or (Features.TreadmillGoalBoardDev == true and ProductIds.IsDev == true)
 end
 
+-- Lot H : panneaux du 16/12.
+local function fixOn(): boolean
+	return Features.SignsFix1612 == true or (Features.SignsFix1612Dev == true and ProductIds.IsDev == true)
+end
+
 -- L-905 : objectif sur le HUD, seulement sur le tapis.
 local function treadmillOnly(): boolean
 	return Features.NextZoneTreadmillOnly == true or (Features.NextZoneTreadmillOnlyDev == true and ProductIds.IsDev == true)
@@ -80,13 +102,13 @@ local hud: Frame? = nil
 local hudShown = false
 local hudTween: Tween? = nil
 
-function TreadmillGoalController.Goal(speeds: { number }, shown: number): { open: boolean, speed: number?, ratio: number }
-	for _, required in speeds do
+function TreadmillGoalController.Goal(speeds: { number }, shown: number): { open: boolean, speed: number?, ratio: number, index: number? }
+	for index, required in speeds do
 		if required > shown then
-			return { open = false, speed = required, ratio = math.clamp(shown / required, 0, 1) }
+			return { open = false, speed = required, ratio = math.clamp(shown / required, 0, 1), index = index }
 		end
 	end
-	return { open = true, speed = nil, ratio = 1 }
+	return { open = true, speed = nil, ratio = 1, index = nil }
 end
 
 local function zoneSpeeds(): { number }
@@ -174,8 +196,46 @@ end
 -- L-905 : le cadre du HUD, copie du contenu de BB_TreadmillGoal (taille en pixels du modèle), caché au-dessus de l'écran.
 local HUD_REST = UDim2.new(0.5, 0, 0, HUD_TOP)
 
+-- Lot H : échelle du cadre (UIScale NextZoneScale), 1 sans elle.
+local function hudScale(frame: Frame): number
+	local scale = frame:FindFirstChild(HUD_SCALE)
+	return if scale and scale:IsA("UIScale") then (scale :: UIScale).Scale else 1
+end
+
 local function hudAway(frame: Frame): UDim2
-	return UDim2.new(0.5, 0, 0, -(frame.Size.Y.Offset + HUD_TOP + 8))
+	return UDim2.new(0.5, 0, 0, -(frame.Size.Y.Offset * hudScale(frame) + HUD_TOP + 8))
+end
+
+-- Lot H (SignsFix1612) : le cadre prend la largeur du bandeau UI_NextPurchase.Banner de Clément (mesurée, même caché) ;
+-- coupé, sans bandeau ou sans taille : l'échelle est retirée (taille du modèle, comme avant).
+local function fitHud(frame: Frame)
+	local current = frame:FindFirstChild(HUD_SCALE)
+	local k: number? = nil
+	if fixOn() and frame.Size.X.Offset > 0 then
+		local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
+		local screen = if playerGui then playerGui:FindFirstChild(BANNER_SCREEN) else nil
+		local banner = if screen then Find.path(screen, BANNER) else nil
+		if banner and banner:IsA("GuiObject") and (banner :: GuiObject).AbsoluteSize.X > 0 then
+			k = (banner :: GuiObject).AbsoluteSize.X / frame.Size.X.Offset
+		end
+	end
+	if k == nil then
+		if current then
+			current:Destroy()
+		end
+		return
+	end
+	local scale: UIScale
+	if current and current:IsA("UIScale") then
+		scale = current :: UIScale
+	else
+		scale = Instance.new("UIScale")
+		scale.Name = HUD_SCALE
+		scale.Parent = frame
+	end
+	if math.abs(scale.Scale - k) > 0.001 then
+		scale.Scale = k
+	end
 end
 
 local function ensureHud(): Frame?
@@ -257,14 +317,29 @@ local function hideHud()
 end
 
 -- Textes et barre de l'objectif, dans le billboard ou dans le cadre du HUD (mêmes noms).
+-- Lot H : texte de Clément dans Panel.Hint (« SPEED REQUIRED »), relevé avant la première écriture du code.
+local hintTexts: { [Instance]: string } = setmetatable({}, { __mode = "k" }) :: any
+
 local function writeGoal(current: Instance)
 	local shown = localPlayer:GetAttribute(SHOWN_SPEED)
-	local goal = TreadmillGoalController.Goal(zoneSpeeds(), if type(shown) == "number" and shown == shown then shown else 0)
-	setText(current, "Title", if goal.open then TEXT.AllOpen else TEXT.Next)
+	local speed = if type(shown) == "number" and shown == shown then shown else 0
+	local goal = TreadmillGoalController.Goal(zoneSpeeds(), speed)
+	local hint = Find.path(current, "Panel.Hint")
+	if hint and hint:IsA("TextLabel") and hintTexts[hint] == nil then
+		hintTexts[hint] = (hint :: TextLabel).Text
+	end
+	-- Lot H (SignsFix1612) : panneau validé v7.4 (il a Panel.Progress.Label).
+	local v74 = fixOn() and Find.path(current, PROGRESS_LABEL) ~= nil
+	local zone = if goal.index then Zones[goal.index] else nil
+	setText(current, "Title", if goal.open then TEXT.AllOpen elseif v74 then string.format(TEXT_V74.Zone, if zone then zone.Index else goal.index or 0) else TEXT.Next)
 	setVisible(current, "BandNext", not goal.open)
 	setVisible(current, "BandOpen", goal.open)
 	setVisible(current, "Panel.Progress", not goal.open)
-	setVisible(current, "Panel.Hint", goal.open)
+	setVisible(current, "Panel.Hint", goal.open or v74)
+	if v74 and not goal.open then
+		setText(current, "Panel.Hint", if hint and hintTexts[hint] then hintTexts[hint] else "")
+		setText(current, PROGRESS_LABEL, string.format(TEXT_V74.Ratio, Format.short(speed), Format.short(goal.speed :: number)))
+	end
 	if goal.open then
 		setText(current, "Panel.Goal", TEXT.NewZone)
 		local unix = Workspace:GetAttribute(NextZone.UnixAttribute)
@@ -295,6 +370,7 @@ local function refresh()
 		local frame = ensureHud()
 		if frame then
 			writeGoal(frame)
+			fitHud(frame) -- lot H
 			showHud(frame)
 		end
 		return
