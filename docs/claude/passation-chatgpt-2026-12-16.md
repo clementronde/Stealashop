@@ -135,7 +135,9 @@ Clément ne doit **jamais avoir à redire** un retour. Avant de dire « c'est no
 6. **Affichage du gain d'une plaque** (le montant qui monte de la plaque) ; **police de la barre de vie des vitrines** ; **annonce de l'admin plus petite**.
 7. **Map :** murs invisibles au ras des façades (on passe derrière le Mini Mart et le bateau pirate) ; retirer la petite soucoupe devant la vitre de droite de l'UFO Mart (capture dans `Captures/2026-12-16_Tests_DEV/`).
 8. **Miniatures :** retoucher la planche « chômeur » si Clément le demande (valeur non ronde, vitrine cassée sur WANTED, fauteuil épuré).
-9. **Analyser la référence « Voleur sournois »** (2 vidéos) : miniatures, boucle, animations, VFX, UI, sons.
+9. **Icônes des tapis dans les améliorations** : les panneaux d'amélioration et d'achat des tapis n'ont pas d'icône (Clément, 16/12) ; faire une icône par niveau de tapis, dans la famille des icônes validées, puis la publier (par Clément) et l'écrire dans la liaison.
+10. **Contour jaune du Day 3 dans les récompenses quotidiennes** : Clément demande pourquoi il est là (sans doute le repère du jour à réclamer) ; vérifier dans le DEV et proposer un autre repère s'il ne lui plaît pas.
+11. **Analyser la référence « Voleur sournois »** (2 vidéos) : miniatures, boucle, animations, VFX, UI, sons.
 
 **Ce qu'on attend de Cantin** (déjà écrit dans la liaison, à suivre) : ouverture des colis (L-922, L-932), vigiles qui ne se retournent pas (L-931, L-933), admin (montant libre, GIVE WEAPON, STOP par événement, sondage), achats de la boutique (Exclusive Crate et VIP), boutons BUY WEAPON / TRAIL et NEXT ZONE, textes en double de la boutique (L-927), Index v19 à brancher et à renommer (L-930).
 
