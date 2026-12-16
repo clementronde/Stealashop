@@ -4234,6 +4234,17 @@ local Features = {
 	RewardsReadyLabel = false,
 	-- Cantin 16/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	RewardsReadyLabelDev = true,
+	-- Cantin 16/12 (~23 h 45, « le sledgehammer en rewards, le texte il est en noir ») : chaque texte que RewardsController écrit
+	-- (setText) est aussi écrit dans son ombre F2R_Shadow_<Nom> (sœur du texte, faite par le convertisseur de Clément, écran v16),
+	-- et suit sa visibilité (setVisible) : plus d'ombre sombre qui garde l'ancien texte (« Sledge / hammer » sous « Sledgehammer »,
+	-- « Day 7 in 5 days! » sous « … 6 days! »). Un jour dont le texte du code a les mêmes mots que celui de Clément (casse et
+	-- retours à la ligne mis à part) garde celui de Clément (« Sledge\nhammer », « Zone 3\nbox »). Free Gift : CLAIM et
+	-- ClaimedPill cachés tant que le serveur n'a pas dit si le cadeau est pris (attribut GroupGiftClaimed absent : profil en
+	-- chargement, protocole « Du visuel au jeu », section 3). Lu au chargement du contrôleur (client seulement, le serveur
+	-- décide toujours). Éteint en PROD (C2) ; false = exactement comme avant.
+	RewardsTextShadow = false,
+	-- Cantin 16/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	RewardsTextShadowDev = true,
 }
 
 export type Features = typeof(Features)
