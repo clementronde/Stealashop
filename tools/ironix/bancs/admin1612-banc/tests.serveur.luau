@@ -10,10 +10,11 @@ STOPS = {}
 TOOL_CALLS = {}
 STOP_RESULT = { Truck = true, Van = true, Fortune = true }
 VAN_ACTIVE = false
+STOP_WHY = {}
 local function stopper(name)
 	return function()
 		table.insert(STOPS, name)
-		return STOP_RESULT[name]
+		return STOP_RESULT[name], STOP_WHY[name]
 	end
 end
 for _, name in { "EventService", "FeedbackService", "AdminAbuseService", "AdminAnnounceService", "PlayerTitleService", "AdminTargetService" } do
@@ -86,7 +87,7 @@ end
 local ORIGINAL_FEATURES = SOURCES["shared/Config/Features.luau"]
 local ORIGINAL_ADMIN = SOURCES["shared/Config/Admin.luau"]
 assert(string.find(ORIGINAL_ADMIN, "MaxAmount = 1e15,", 1, true), "Config/Admin : ligne MaxAmount introuvable")
-local function boot(fixes: boolean, dev: boolean, studio: boolean?)
+local function boot(fixes: boolean, dev: boolean, studio: boolean?, safety: boolean?, everywhere: boolean?)
 	SOURCES["shared/Config/Admin.luau"] = (string.gsub(ORIGINAL_ADMIN, "MaxAmount = 1e15,", "MaxAmount = 1e30,"))
 	local text = ORIGINAL_FEATURES
 	local function set(name, value)
@@ -94,11 +95,11 @@ local function boot(fixes: boolean, dev: boolean, studio: boolean?)
 		assert(count == 1, "Features : " .. name .. " introuvable")
 		text = replaced
 	end
-	set("AdminFixes1612", false)
+	set("AdminFixes1612", everywhere == true)
 	set("AdminFixes1612Dev", fixes)
 	set("AdminPanelV5", true)
 	set("AdminPanelV5Dev", false)
-	set("AdminProdSafety", false)
+	set("AdminProdSafety", safety == true)
 	set("AdminProdSafetyDev", false)
 	SOURCES["shared/Config/Features.luau"] = text
 	PRODUCT.IsDev = dev
@@ -121,6 +122,9 @@ owner.UserId = 296770611 -- admin de Config/Admin.UserIds (IRONIX01) : dons d'ar
 owner.GetRankInGroupAsync = function() return 255 end
 local victim = newPlayer("Victim")
 victim.GetRankInGroupAsync = function() return 0 end
+local ranked = newPlayer("Ranked") -- admin par le seul grade du groupe (255), pas dans Config/Admin.UserIds
+ranked.GetRankInGroupAsync = function() return 255 end
+RANKS.Ranked = 255
 local function reply()
 	local r = lastReply()
 	return if r then r[2] else nil, if r then r[3] else nil
@@ -268,6 +272,50 @@ do
 	Services.NightCycleService._value.GetPhase = function() return "Day" end
 	VAN_ACTIVE = false
 	truck.Parent = nil
+end
+
+-- 6. Relecture du lot D : vitrine ouverte, GiveWeapon aux admins de la liste, PROD (AdminProdSafety et AdminFixes1612 allumés) --------
+do
+	boot(true, true, true)
+	STOP_RESULT.Fortune, STOP_WHY.Fortune = false, "Opened"
+	fire(owner, "StartEvent", nil, nil, "StopFortune")
+	local ok, msg = reply()
+	check("R1 vitrine déjà ouverte : STOP refusé, son butin reste (message clair)", ok == false and msg == "The Fortune vault is already open: its loot stays.", msg)
+	STOP_RESULT.Fortune, STOP_WHY.Fortune = true, nil
+
+	boot(true, true)
+	table.clear(TOOL_CALLS)
+	fire(ranked, "GiveWeapon", victim, nil, "Crowbar")
+	ok, msg = reply()
+	check("R2 GiveWeapon : un admin par le seul grade du groupe est refusé (UserIds seulement)", ok == false and msg == "Listed admins only." and #TOOL_CALLS == 0, msg)
+
+	-- PROD réelle (pas DEV), sûreté de la PROD et lot D allumés partout.
+	local truck = node("Model", "EventTruck", Workspace)
+	tag(truck, "EventTruck")
+	boot(false, false, false, true, true)
+	table.clear(TOOL_CALLS)
+	fire(owner, "GiveWeapon", victim, nil, "Crowbar")
+	ok, msg = reply()
+	check("R3 PROD : GiveWeapon refusé (hors liste blanche), rien donné", ok == false and #TOOL_CALLS == 0, msg)
+	fire(owner, "StartEvent", nil, nil, "StopFortune")
+	ok, msg = reply()
+	check("R4 PROD : StopFortune refusé, Stop pas appelé", ok == false and table.find(STOPS, "Fortune") == nil, msg)
+	fire(owner, "StartEvent", nil, nil, "StopTruck")
+	ok, msg = reply()
+	check("R5 PROD : StopTruck accepté (admin de la liste)", ok == true and STOPS[#STOPS] == "Truck", msg)
+	table.clear(STOPS)
+	fire(ranked, "StartEvent", nil, nil, "StopTruck")
+	ok, msg = reply()
+	check("R6 PROD : StopTruck accepté aussi pour un admin par le grade seul (comme Truck)", ok == true and STOPS[1] == "Truck", msg)
+	fire(owner, "StartEvent", nil, nil, "Van")
+	ok, msg = reply()
+	check("R7 PROD : EV2 toujours active (pas de fourgon pendant un camion)", ok == false and msg == "A truck is in play: no armored van now." and Workspace:GetAttribute("ArmoredVanNow") == nil, msg)
+	truck.Parent = nil
+	VAN_ACTIVE = true
+	fire(owner, "StartEvent", nil, 2, "Truck")
+	ok, msg = reply()
+	check("R8 PROD : EV2 toujours active (pas de camion pendant le fourgon)", ok == false and msg == "The armored van is on the road: no truck now.", msg)
+	VAN_ACTIVE = false
 end
 
 print(`banc admin1612 A : {CHECKS} vérification(s), {FAILS} échec(s)`)

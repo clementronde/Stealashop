@@ -161,8 +161,8 @@ local Commands: { Command } = {
 }
 
 -- Lot D du 16/12 (L-935 point 3, Clément : « sans arme, impossible de tester la Fortune Vault ») : GIVE WEAPON, une arme de
--- Config/Tools donnée à la cible et équipée (ToolService.Grant, Equip). Seulement allumé (FIXES_1612) ; absente de la liste
--- blanche de la PROD (ProdSafety.Allowed).
+-- Config/Tools donnée à la cible et équipée (ToolService.Grant, Equip). Seulement allumé (FIXES_1612) ; admins de UserIds
+-- seulement (AdminService) ; absente de la liste blanche de la PROD (ProdSafety.Allowed).
 if FIXES_1612 then
 	table.insert(Commands, { Id = "GiveWeapon", Section = "Give", Target = true, Args = "text = tool Id of Config/Tools" })
 end
@@ -215,12 +215,14 @@ local Admin = {
 	StopLiveEvent = "StopLive",
 	-- Lot D du 16/12 (L-935 point 13, Features.AdminFixes1612 / …Dev, lu par AdminService à chaque appel) : Id de StartEvent qui
 	-- arrêtent tout de suite le camion, le fourgon ou la vitrine de la Fortune Tower en jeu, sur CE serveur (V0), sans rien
-	-- lâcher (TruckEventService.Stop, ArmoredVanService.Stop, FortuneTowerService.Stop). Permis là où l'événement lui-même l'est
+	-- lâcher (TruckEventService.Stop, ArmoredVanService.Stop, FortuneTowerService.Stop ; une vitrine déjà ouverte n'est jamais
+	-- retirée : son butin reste, message Opened). Permis là où l'événement lui-même l'est
 	-- (OnlineEvents en ligne ; Fortune en Studio seulement). Clé = Id de l'événement de Events.
 	StopEvents = { Truck = "StopTruck", Van = "StopVan", Fortune = "StopFortune" } :: { [string]: string },
 	StopMessages = {
 		Stopped = "%s stopped on THIS server.",
 		NoneRunning = "No %s in play.",
+		Opened = "The Fortune vault is already open: its loot stays.",
 		Unavailable = "%s can't be stopped here.",
 		Weapon = "Gave %s to %s (equipped).",
 		UnknownWeapon = "Unknown weapon.",

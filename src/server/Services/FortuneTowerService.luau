@@ -790,16 +790,20 @@ function FortuneTowerService.Force(action: string): (boolean, string)
 end
 
 -- Lot D du 16/12 (L-935 point 13, STOP du panneau admin ; AdminService, Features.AdminFixes1612) : retire tout de suite la vitrine
--- en jeu, fermée ou ouverte, sans rien lâcher ni message (joueurs à l'intérieur posés devant, comme à la fermeture). Renvoie vrai
--- si une vitrine était en jeu.
-function FortuneTowerService.Stop(): boolean
+-- FERMÉE en jeu, sans rien lâcher ni message (joueurs à l'intérieur posés devant, comme à la fermeture). Une vitrine déjà ouverte
+-- garde son butin : jamais retirée ici (relecture du lot D). Renvoie (vrai, nil) si une vitrine fermée a été retirée, sinon
+-- (faux, raison) : « NoneRunning » (aucune vitrine) ou « Opened » (vitrine ouverte).
+function FortuneTowerService.Stop(): (boolean, string?)
 	local vault = current
 	if vault == nil then
-		return false
+		return false, "NoneRunning"
+	end
+	if vault.State == "Open" then
+		return false, "Opened"
 	end
 	removeVault(vault, nil)
 	log(`vitrine {vault.Number} retirée par un admin`)
-	return true
+	return true, nil
 end
 
 -- Crochet de test (Studio seulement) ------------------------------------------------------------------

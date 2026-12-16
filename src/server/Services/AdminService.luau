@@ -97,8 +97,9 @@
 --                                      (remote AdminAnnounce, here = true) = THIS SERVER ; refusée panneau coupé
 -- Lot D du 16/12 (Features.AdminFixes1612 / …Dev ; coupé : rien de ceci) : GiveCash sans borne de faute de frappe hors PROD
 -- (jusqu'à Admin.MaxAmount) ; GiveWeapon (text = Id de Config/Tools : ToolService.Grant puis Equip) ; StartEvent StopTruck,
--- StopVan, StopFortune (Admin.StopEvents : la fonction Stop du service, sur ce serveur) ; camion et fourgon de l'admin l'un
--- pendant l'autre (AdminEventGuards garde la règle du jour).
+-- StopVan, StopFortune (Admin.StopEvents : la fonction Stop du service, sur ce serveur ; une vitrine ouverte garde son butin) ;
+-- hors PROD seulement, camion et fourgon de l'admin l'un pendant l'autre (la PROD garde EV2 ; AdminEventGuards garde la règle du
+-- jour) ; GiveWeapon réservée aux admins de Admin.UserIds (relecture du lot D).
 -- L-857 (panneau v6, Features.AdminLogTab / …Dev, panneau v5 allumé) : chaque commande (acceptée, refusée, tentée par un
 -- non-admin) et chaque /feature gardées aussi en mémoire (Admin.PanelV6.RecentMax lignes de CE serveur, jamais écrites) pour
 -- l'onglet LOG (AdminPanelService) ; Note(admin, id, args, ok, message) : une action du panneau v6 au journal comme AdminAbuse.
@@ -356,24 +357,6 @@ local function truckActive(): boolean
 	end
 	return false
 end
--- Message de refus d'un véhicule lancé par l'admin (event = "Truck" ou "Van"), nil si permis.
-local function vehicleRefusal(event: string): string?
-	if not eventGuardsOn() then
-		return nil
-	end
-	if NightCycleService.GetPhase() ~= "Day" then
-		return "Night or night alert: no vehicle now (wait for the day)."
-	end
-	if fixesOn() then
-		return nil -- Lot D (L-935 point 13) : l'admin lance le camion et le fourgon l'un pendant l'autre (chacun a son STOP)
-	end
-	if event == "Truck" and vanActive() then
-		return "The armored van is on the road: no truck now."
-	elseif event == "Van" and truckActive() then
-		return "A truck is in play: no armored van now."
-	end
-	return nil
-end
 
 -- Simulation de la PROD demandée sur ce serveur ? (attribut de ServerScriptService, lu à chaque appel)
 local function simulatedProd(): boolean
@@ -395,6 +378,27 @@ local function realEnv(): string
 		return "TEST"
 	end
 	return "PROD"
+end
+
+-- Message de refus d'un véhicule lancé par l'admin (event = "Truck" ou "Van"), nil si permis.
+local function vehicleRefusal(event: string): string?
+	if not eventGuardsOn() then
+		return nil
+	end
+	if NightCycleService.GetPhase() ~= "Day" then
+		return "Night or night alert: no vehicle now (wait for the day)."
+	end
+	if fixesOn() and realEnv() ~= "PROD" and not simulatedProd() then
+		-- Lot D (L-935 point 13) : hors PROD, l'admin lance le camion et le fourgon l'un pendant l'autre (chacun a son STOP) ;
+		-- la PROD garde la règle EV2 (décision de Cantin du 13/12, allumée en PROD).
+		return nil
+	end
+	if event == "Truck" and vanActive() then
+		return "The armored van is on the road: no truck now."
+	elseif event == "Van" and truckActive() then
+		return "A truck is in play: no armored van now."
+	end
+	return nil
 end
 
 -- Ce que montre le bandeau, et si les règles de la PROD s'appliquent (interrupteur allumé et serveur PROD).
@@ -1285,6 +1289,9 @@ handlers.GiveWeapon = function(call: Call): (boolean, string)
 	if not fixesOn() then
 		return false, "Unknown command."
 	end
+	if not (IS_STUDIO and Admin.StudioEveryone) and table.find(Admin.UserIds, call.admin.UserId) == nil then
+		return false, "Listed admins only." -- relecture du lot D : admins de Config/Admin.UserIds, jamais par le seul grade du groupe
+	end
 	local okTools, tools = pcall(function(): any
 		local module = Shared.Config:FindFirstChild("Tools")
 		return if module ~= nil then (require :: any)(module) else nil
@@ -1341,12 +1348,15 @@ local function stopWorldEvent(base: string): (boolean, string)
 	if not ok or type(api) ~= "table" or type(api.Stop) ~= "function" then
 		return false, string.format(messages.Unavailable, label)
 	end
-	local okStop, stopped = pcall(api.Stop)
+	local okStop, stopped, why = pcall(api.Stop)
 	if not okStop then
 		log(`arrêt de {base} en erreur : {stopped}`)
 		return false, string.format(messages.Unavailable, label)
 	end
 	if stopped ~= true then
+		if why == "Opened" then
+			return false, messages.Opened -- relecture du lot D : une vitrine ouverte garde son butin
+		end
 		return false, string.format(messages.NoneRunning, string.lower(label))
 	end
 	return true, string.format(messages.Stopped, label)

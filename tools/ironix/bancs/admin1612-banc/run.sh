@@ -7,6 +7,9 @@
 #   B. Vrais modules client Admin/PanelV5, Admin/PanelV6b, PollController, EventThemeController sur le faux arbre d'UI du banc
 #      adminv5 (tests.client.luau, lu sur place jusqu'à « -- 0. Interrupteur ») : lignes vidées après LAUNCH, STOP sur les cartes
 #      d'événement, sondage terminé visible, UI_Poll_F2R, thèmes voulus ensemble et mélange de la lumière.
+#   E. Vrais TruckEventService, ArmoredVanService, FortuneTowerService (faux WindowService et StoreHeistService) : chaque Stop
+#      vide l'état, retire la cible, efface la bannière ; colis du camion cassé et butin d'une vitrine ouverte gardés ; un Stop
+#      mutant (vrai sans rien retirer) rend E rouge.
 #   D. Vraie fonction parseBig d'AdminController (extraite du fichier) : « 2Qa », « 2e15 », « 1.5M ».
 #   C. Lecture (grep) du branchement : AdminController, services d'événements, Features.
 # Usage : bash run.sh [racine du dépôt]      VERBOSE=1 : lignes ok
@@ -85,6 +88,33 @@ D="$T/d.luau"
 } > "$D"
 partie D "$D"
 
+# E : vrais services d'événements, Stop (relecture du lot D) ; puis la même partie avec un Stop mutant (vrai sans rien retirer),
+# qui doit rougir (une vérification de plus : le banc sait voir un Stop qui ne retire rien).
+eservices() { # $1 = true ou false (MUTANT)
+	verbose
+	echo "MUTANT = $1"
+	for pair in TRUCK_SOURCE:server/Services/TruckEventService.luau VAN_SOURCE:server/Services/ArmoredVanService.luau FORTUNE_SOURCE:server/Services/FortuneTowerService.luau AVCFG_SOURCE:shared/Config/ArmoredVan.luau FREEZE_SOURCE:shared/Config/DeepFreeze.luau; do
+		printf '%s = [==========[\n' "${pair%%:*}"
+		tr -d '\r' < "$SRC/${pair#*:}"
+		printf '\n]==========]\n'
+	done
+	tr -d '\r' < "$H/tests.services.luau"
+}
+E="$T/e.luau"
+eservices false > "$E"
+partie E "$E"
+EM="$T/em.luau"
+eservices true > "$EM"
+mutant=$("$LUAU" "$(w "$EM")" 2>&1 | grep -E "^$NAME E : [0-9]+ vérification\(s\), [0-9]+ échec\(s\)$" | tail -1)
+mfails=$(printf '%s' "$mutant" | sed -E 's/.*, ([0-9]+) échec.*/\1/')
+total=$((total + 1))
+if [ -n "$mutant" ] && [ "${mfails:-0}" -gt 0 ]; then
+	[ "${VERBOSE:-}" = "1" ] && echo "ok    mutant (Stop vrai sans rien retirer) : rouge ($mfails échec(s))"
+else
+	echo "ÉCHEC mutant (Stop vrai sans rien retirer) : le banc ne rougit pas ($mutant)"
+	fails=$((fails + 1))
+fi
+
 # C : branchement (lu) ; chaque contrôle compte pour une vérification ---------------------------------------------------------------
 k=0
 n=0
@@ -105,7 +135,7 @@ chk "AdminController : STOP d'un thème arrête ses boosts" client/Controllers/A
 chk "TruckEventService : Stop()" server/Services/TruckEventService.luau '^function TruckEventService.Stop(): boolean'
 chk "TruckEventService : Stop sans poursuite (chrono effacé)" server/Services/TruckEventService.luau '^	chrono = nil$'
 chk "ArmoredVanService : Stop()" server/Services/ArmoredVanService.luau '^function ArmoredVanService.Stop(): boolean'
-chk "FortuneTowerService : Stop()" server/Services/FortuneTowerService.luau '^function FortuneTowerService.Stop(): boolean'
+chk "FortuneTowerService : Stop() (vitrine ouverte refusée)" server/Services/FortuneTowerService.luau '^function FortuneTowerService.Stop(): (boolean, string?)'
 chk "AdminService : StopX permis en PROD seulement si l'événement l'est" server/Services/AdminService.luau 'or (stopped ~= nil and onlineEvent(stopped))'
 total=$((total + k)); fails=$((fails + n))
 echo "$NAME : $total vérification(s), $fails échec(s)"

@@ -1797,10 +1797,10 @@ end
 -- Renvoie vrai si un camion était en jeu.
 function TruckEventService.Stop(): boolean
 	local truck = current
-	chrono = nil
 	if truck == nil then
-		return false
+		return false -- aucun camion : le chrono d'un camion déjà parti (poursuite à venir) n'est pas touché
 	end
+	chrono = nil
 	if truck.State == "Active" then
 		removeTruck(truck, nil)
 	else
