@@ -4234,6 +4234,16 @@ local Features = {
 	RewardsReadyLabel = false,
 	-- Cantin 16/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	RewardsReadyLabelDev = true,
+	-- Cantin 16/12 (Play DEV : « dans upgrade, je vois juste Lock, Doorbreaker et Offline Time », « je clique dans le vide, ça
+	-- achète des trucs ») : l'écran UI_Upgrades F2R de Clément (DEV depuis le 15/12) n'a pas de UIListLayout dans List, ses
+	-- lignes d'exemple sont posées à la main. Allumé : UpgradesListController pose chaque ligne clonée à la place de la ligne
+	-- de même rang de la maquette (pas lu dans les Preview_*), avec son ombre F2R_Shadow_ ; ombres des exemples cachées ;
+	-- ComingSoon juste après les lignes ; ombre du prix et ValueLabel au texte riche de la maquette ; un achat ne part que du
+	-- BuyButton visible d'une ligne de l'écran ouvert. Avec un layout dans List : places laissées au layout. Client seulement,
+	-- le serveur décide toujours (BuySkill). Éteint en PROD (C2, achats) ; false = exactement comme avant.
+	UpgradesListSlots = false,
+	-- Cantin 16/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	UpgradesListSlotsDev = true,
 }
 
 export type Features = typeof(Features)

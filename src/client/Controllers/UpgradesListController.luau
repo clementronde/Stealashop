@@ -31,6 +31,17 @@
 --   - F-063 (Features.SpendFxL338 / …Dev, Controllers/UI/SpendFx) : achat confirmé (Skill_<Id> monte au plus 5 s après le
 --     clic) : gerbe SpendBit depuis le BuyButton de la ligne.
 --   Coupés : comme avant.
+-- Cantin 16/12 (Play DEV : « je vois juste Lock, Doorbreaker et Offline Time », « je clique dans le vide, ça achète des
+-- trucs » ; Features.UpgradesListSlots / …Dev, lu à chaque construction des lignes et à chaque appui) : l'écran F2R de
+-- Clément n'a ni UIListLayout ni UIGridLayout dans List, ses lignes d'exemple Preview_* sont posées à la main ; les lignes
+-- clonées tombaient toutes à la place du Template (une seule visible par onglet, la dernière), et un appui sur la place
+-- vide d'une ligne fermée allait au BuyButton d'une ligne cachée dessous. Allumé, sans layout dans List : la ligne n prend
+-- la place de la n-ième ligne de la maquette (place du Template + (n − 1) × l'écart entre les deux premières Preview_*,
+-- sinon la hauteur du Template), avec une copie de l'ombre F2R_Shadow_<Template> au même décalage ; ComingSoon à la place
+-- qui suit la dernière ligne. Avec un layout, places laissées au layout (comme avant). Dans tous les cas : ombres
+-- F2R_Shadow_Preview_* cachées avec leurs lignes ; ombre du prix (F2R_Shadow_PriceLabel) = prix ; ValueLabel au texte riche
+-- du Template de la maquette (« a<…>→<…><font …>b</font> »), texte brut sinon ; un achat ne part que du BuyButton visible
+-- d'une ligne de l'écran ouvert. Coupé : comme avant.
 --
 -- API (client ; barre de commande en Studio, bancs) :
 --   UpgradesListController.Open() / .Close() / .Toggle()
@@ -90,6 +101,13 @@ type Screen = {
 	connections: { RBXScriptConnection },
 	fallback: boolean,
 	pressed: any, -- lot D (F-042) : groupe PressedState des onglets (nil sans le module)
+	-- UpgradesListSlots : places de la maquette (laidOut : List a un layout, les places sont les siennes), ombre du Template,
+	-- copies d'ombre des lignes, texte riche de ValueLabel coupé en deux autour de la valeur suivante (nil : texte brut).
+	laidOut: boolean,
+	slotStep: UDim,
+	shadow: GuiObject?,
+	shadows: { GuiObject },
+	valueRich: { string }?,
 }
 
 local SCREEN = "UI_Upgrades"
@@ -102,6 +120,8 @@ local PENDING_TIMEOUT = 1 -- s, comme SkillTreeController
 local MAX_PIPS = 5
 local COMING_SOON_BELOW = 4 -- L-801 v4 : « MORE UPGRADES COMING SOON » sous ce nombre de lignes (V0 ; Money en a 2)
 local PREVIEW_PREFIX = "Preview_"
+local SHADOW_PREFIX = "F2R_Shadow_" -- ombre d'un élément de l'écran F2R (sœur de l'élément, même nom préfixé)
+local LAYOUTS = { "UIListLayout", "UIGridLayout", "UITableLayout", "UIPageLayout" }
 -- Textes du jeu en anglais (L-036), V0 à valider par Clément.
 local TEXT = {
 	Title = "UPGRADES",
@@ -137,6 +157,11 @@ end
 local BALANCE_LABELS = { "BalanceLabel", "F2R_Shadow_BalanceLabel" }
 local function matchOn(): boolean
 	return features.UiMatchMockups == true or (features.UiMatchMockupsDev == true and isDevGame)
+end
+
+-- Cantin 16/12 (Features.UpgradesListSlots / …Dev) : lignes aux places de la maquette, clic seulement sur un vrai bouton.
+local function slotsOn(): boolean
+	return features.UpgradesListSlots == true or (features.UpgradesListSlotsDev == true and isDevGame)
 end
 
 local UpgradesListController = {}
@@ -224,6 +249,11 @@ local function stateOf(skill: Skill): (RowState, number?, string?)
 	return "Need", price, nil
 end
 
+-- Une valeur posée dans un texte riche (« < », « > » et « & » échappés).
+local function escapeRich(text: string): string
+	return (string.gsub(text, "[<>&]", { ["<"] = "&lt;", [">"] = "&gt;", ["&"] = "&amp;" }))
+end
+
 local function labelAt(skill: Skill, level: number): string
 	return skill.Labels[level] or (if level == 0 then TEXT.None else `level {level}`)
 end
@@ -235,10 +265,18 @@ local function fillRow(row: Row)
 	row.state = state :: any -- :: any : l'ancien solveur lit les états en string
 	setText(Find.path(frame, "SkillName"), skill.DisplayName)
 	setText(Find.path(frame, "LevelLabel"), string.format(TEXT.Level, level, skill.MaxLevel))
-	setText(
-		Find.path(frame, "ValueLabel"),
-		if level >= skill.MaxLevel then labelAt(skill, level) else string.format(TEXT.Value, labelAt(skill, level), labelAt(skill, level + 1))
-	)
+	-- UpgradesListSlots : le texte riche du Template de la maquette autour des deux valeurs (nil : texte brut, comme avant).
+	local current = screen
+	local rich = if current ~= nil and slotsOn() then current.valueRich else nil
+	local valueText
+	if rich then
+		valueText = if level >= skill.MaxLevel
+			then escapeRich(labelAt(skill, level))
+			else escapeRich(labelAt(skill, level)) .. rich[1] .. escapeRich(labelAt(skill, level + 1)) .. rich[2]
+	else
+		valueText = if level >= skill.MaxLevel then labelAt(skill, level) else string.format(TEXT.Value, labelAt(skill, level), labelAt(skill, level + 1))
+	end
+	setText(Find.path(frame, "ValueLabel"), valueText)
 	local icon = Find.path(frame, "IconTile.Icon")
 	if icon and skill.Icon and (icon:IsA("ImageLabel") or icon:IsA("ImageButton")) and (icon :: any).Image ~= skill.Icon then
 		(icon :: any).Image = skill.Icon
@@ -257,6 +295,9 @@ local function fillRow(row: Row)
 	setVisible(buy, state == "Buy" or state == "Need")
 	if buy and price then
 		setText(Find.path(buy, "PriceLabel"), Format.money(price))
+		if slotsOn() then
+			setText(Find.path(buy, SHADOW_PREFIX .. "PriceLabel"), Format.money(price)) -- ombre du prix de l'écran F2R
+		end
 		setVisible(Find.path(buy, "Shade"), state == "Need")
 	end
 	local maxBadge = Find.path(frame, "MaxBadge")
@@ -287,6 +328,15 @@ end
 
 local function onBuy(row: Row)
 	local skill = row.skill
+	if slotsOn() then
+		-- Un achat ne part que du BuyButton visible d'une ligne de l'écran ouvert (ni ligne détruite, ni bouton caché).
+		local current = screen
+		local button = Find.path(row.frame, "BuyButton")
+		if not isOpen or current == nil or table.find(current.rows, row) == nil or not row.frame.Visible
+			or button == nil or not button:IsA("GuiObject") or not (button :: GuiObject).Visible then
+			return
+		end
+	end
 	if stateOf(skill) ~= "Buy" then
 		return -- argent manquant, ligne fermée ou au maximum : le serveur refuserait
 	end
@@ -314,6 +364,17 @@ local function setOutline(object: Instance?, shown: boolean)
 	end
 end
 
+-- UpgradesListSlots : le code pose lui-même les lignes (List sans layout) ?
+local function placed(current: Screen): boolean
+	return slotsOn() and not current.laidOut
+end
+
+-- Hauteur (Y) de la place `n` de la maquette : celle du Template, plus n − 1 écarts entre lignes.
+local function slotY(current: Screen, n: number): UDim
+	local base = current.template.Position.Y
+	return UDim.new(base.Scale + (n - 1) * current.slotStep.Scale, base.Offset + (n - 1) * current.slotStep.Offset)
+end
+
 -- L-801 v4 : BestTag sur la seule ligne la moins chère parmi celles que le joueur peut payer (aucune si rien n'est payable),
 -- son contour doré avec elle ; ComingSoon quand l'onglet a peu de lignes. Coupé : tout reste caché.
 local function applyBest(current: Screen)
@@ -339,6 +400,14 @@ local function applyBest(current: Screen)
 		if show and (soon :: GuiObject).LayoutOrder <= #current.rows then
 			(soon :: GuiObject).LayoutOrder = #current.rows + 1
 		end
+		if show and placed(current) then
+			-- UpgradesListSlots, List sans layout : la place qui suit la dernière ligne (sa colonne gardée).
+			local x = (soon :: GuiObject).Position.X
+			local position = UDim2.new(x.Scale, x.Offset, slotY(current, #current.rows + 1).Scale, slotY(current, #current.rows + 1).Offset)
+			if (soon :: GuiObject).Position ~= position then
+				(soon :: GuiObject).Position = position
+			end
+		end
 		setVisible(soon, show)
 	end
 end
@@ -348,16 +417,49 @@ local function clearRows(current: Screen)
 		row.frame:Destroy()
 	end
 	table.clear(current.rows)
+	for _, shadow in current.shadows do
+		shadow:Destroy()
+	end
+	table.clear(current.shadows)
+end
+
+-- UpgradesListSlots : ombres des lignes d'exemple cachées avec elles (F2R_Shadow_Preview_*).
+local function hidePreviewShadows(current: Screen)
+	for _, child in current.list:GetChildren() do
+		if string.sub(child.Name, 1, #SHADOW_PREFIX + #PREVIEW_PREFIX) == SHADOW_PREFIX .. PREVIEW_PREFIX then
+			setVisible(child, false)
+		end
+	end
 end
 
 -- Lignes de l'onglet choisi, clonées du Template.
 local function buildRows(current: Screen)
 	clearRows(current)
+	local slots = placed(current)
+	if slotsOn() then
+		hidePreviewShadows(current)
+	end
 	for order, skill in skillsOf(tab) do
 		local frame = current.template:Clone()
 		frame.Name = `Row_{skill.Id}`
 		frame.LayoutOrder = order
 		frame.Visible = true
+		if slots then
+			-- Place de la ligne `order` de la maquette (colonne du Template) ; son ombre au même décalage que celle du Template.
+			local base = current.template.Position
+			local y = slotY(current, order)
+			frame.Position = UDim2.new(base.X.Scale, base.X.Offset, y.Scale, y.Offset)
+			local model = current.shadow
+			if model then
+				local shadow = model:Clone()
+				shadow.Name = `{SHADOW_PREFIX}Row_{skill.Id}`
+				local sp = model.Position
+				shadow.Position = UDim2.new(sp.X.Scale, sp.X.Offset, sp.Y.Scale - base.Y.Scale + y.Scale, sp.Y.Offset - base.Y.Offset + y.Offset)
+				shadow.Visible = true
+				shadow.Parent = current.list
+				table.insert(current.shadows, shadow)
+			end
+		end
 		local row: Row = { skill = skill, frame = frame, state = "Soon" }
 		local buy = Find.path(frame, "BuyButton")
 		if buy and buy:IsA("GuiButton") then
@@ -451,6 +553,45 @@ local function selectTab(name: string): boolean
 	return true
 end
 
+-- UpgradesListSlots : ce que la maquette dit des lignes, lu une fois au branchement, sans rien écrire : un layout dans
+-- List ? l'écart entre les deux premières lignes d'exemple (Preview_*, triées de haut en bas ; sinon la hauteur du
+-- Template) ; l'ombre F2R du Template ; le texte riche de son ValueLabel coupé autour de la valeur suivante.
+local function readMockup(current: Screen)
+	local list, template = current.list, current.template
+	for _, child in list:GetChildren() do
+		for _, class in LAYOUTS do
+			if child:IsA(class) then
+				current.laidOut = true
+			end
+		end
+	end
+	local previews: { GuiObject } = {}
+	for _, child in list:GetChildren() do
+		if string.sub(child.Name, 1, #PREVIEW_PREFIX) == PREVIEW_PREFIX and child:IsA("GuiObject") then
+			table.insert(previews, child :: GuiObject)
+		end
+	end
+	table.sort(previews, function(a: GuiObject, b: GuiObject): boolean
+		local ay, by = a.Position.Y, b.Position.Y
+		return if ay.Scale ~= by.Scale then ay.Scale < by.Scale else ay.Offset < by.Offset
+	end)
+	if #previews >= 2 then
+		local first, second = previews[1].Position.Y, previews[2].Position.Y
+		current.slotStep = UDim.new(second.Scale - first.Scale, second.Offset - first.Offset)
+	end
+	local parent = template.Parent
+	local shadow = if parent then parent:FindFirstChild(SHADOW_PREFIX .. template.Name) else nil
+	current.shadow = if shadow and shadow:IsA("GuiObject") then shadow :: GuiObject else nil
+	local value = Find.path(template, "ValueLabel")
+	if value and value:IsA("TextLabel") and (value :: TextLabel).RichText then
+		-- « 60s<font …> </font>→<font …> </font><font color="#9aff09">90s</font> » : avant, milieu, valeur suivante, fin.
+		local now, middle, nextValue, tail = string.match((value :: TextLabel).Text, "^([^<]*)(<.*>)([^<>]*)(</font>)$")
+		if now ~= nil and now ~= "" and nextValue ~= nil and nextValue ~= "" and middle ~= nil and tail ~= nil then
+			current.valueRich = { middle, tail }
+		end
+	end
+end
+
 local function bind(gui: ScreenGui, fallback: boolean): Screen?
 	local list = Find.path(gui, "List")
 	local template = if list then Find.path(list, "Template") else nil
@@ -471,8 +612,14 @@ local function bind(gui: ScreenGui, fallback: boolean): Screen?
 		connections = {},
 		fallback = fallback,
 		pressed = nil,
+		laidOut = false,
+		slotStep = (template :: GuiObject).Size.Y,
+		shadow = nil,
+		shadows = {},
+		valueRich = nil,
 	}
 	(template :: GuiObject).Visible = false
+	readMockup(current) -- UpgradesListSlots : lecture seule de la maquette (rien n'est écrit ici)
 	for _, child in list:GetChildren() do
 		if string.sub(child.Name, 1, #PREVIEW_PREFIX) == PREVIEW_PREFIX then
 			setVisible(child, false) -- lignes d'exemple de la maquette
