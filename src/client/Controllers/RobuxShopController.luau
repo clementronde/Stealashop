@@ -140,6 +140,15 @@
 -- au dernier palier possédé : Price « MAX », RobuxIcon, GainFrom et GainArrow cachés, voile DisabledVeil montré, BuyButton
 -- visible et sans achat (TIER_V86). Au passage au palier suivant, la carte fait un pop (Motion.Pop 1,06 → 1 en 0,2 s ; rien
 -- avec les animations réduites). Carte sans TitleMult : comme avant.
+-- 16/12 (L-929 point 3, L-935 points 14 et 20 ; Features.RobuxShopFixes1612 / RobuxShopFixes1612Dev, lu à chaque appel) :
+--   - écran v26 : GamepassesSection.VipFeatured (carte VIP du haut) est une carte non clonée de l'offre VIP : Price, BuyButton
+--     caché quand le VIP est possédé (Owned de la carte s'il existe), clic = achat par buy() comme toute carte ; la carte VIP
+--     n'est alors plus clonée dans la grille. Son ItemName, ses Perks et le reste gardent les textes de Clément ;
+--   - UI_HUD : CashPlusButton et SpeedPlusButton (« + » en bas à gauche ; sinon un bouton de CashRow ou SpeedRow dont le nom
+--     contient « Plus ») ouvrent la boutique et la font défiler sur CashSection ou SpeedSection (openOn).
+--   - textes écrits par le code (setText) : l'ombre F2R_Shadow_<Nom> de la v26, sœur du texte, reçoit le même texte (L-927
+--     point 1 : elle gardait le texte d'exemple).
+--   Coupé : VipFeatured inerte, VIP dans la grille, « + » sans effet, ombres non écrites, comme avant.
 --
 -- Vague 73 (a253 ; L-242 point 3, L-243, L-247) :
 --   - lots de la caisse : Count = « Buy x1 », « Buy x3 », « Buy x10 » ; Effect de nouveau écrit dans les cartes clonées
@@ -355,6 +364,9 @@ type Shop = {
 	featuredCard: Card?,
 	crate: GuiObject?,
 	crateCards: { Card },
+	-- L-929 / L-935 (Features.RobuxShopFixes1612) : carte VIP du haut de GamepassesSection (écran v26), nil sans elle ou sans VIP
+	-- en vente.
+	vipCard: Card?,
 	state: string?, -- pack de départ et caisse montrés à la dernière construction
 }
 
@@ -467,6 +479,16 @@ local BUY_TEXT = "Buy" -- à la place d'un prix pas encore lu chez Roblox
 -- L-644 (Clément, 07/12 : « il n'y a plus de training, c'est seulement speed ») : même tournure que l'effet de chaque
 -- palier (« ×N speed on the treadmill », Config/Monetization) ; avant : « Treadmill gains: ×A → ×B ».
 local TRAINING_EFFECT_TEXT = { Gain = "×%d → ×%d speed on the treadmill", Max = "×%d speed on the treadmill" }
+-- L-929 / L-935 (Features.RobuxShopFixes1612) : carte VIP du haut de la v26 (GamepassesSection.VipFeatured) et boutons « + »
+-- du HUD (noms proposés à Clément, facultatifs) : section ouverte par chacun.
+local VIP_KEY = "VIP"
+local VIP_FEATURED = "VipFeatured"
+local PLUS_BUTTONS: { { Name: string, Row: string, Tab: Tab } } = {
+	{ Name = "CashPlusButton", Row = "CashRow", Tab = "Cash" },
+	{ Name = "SpeedPlusButton", Row = "SpeedRow", Tab = "Speed" },
+}
+local SHADOW_PREFIX = "F2R_Shadow_" -- L-927 point 1 : ombre d'un texte de la v26 (frère du texte, même nom préfixé)
+local OPEN_WAIT = 1 -- s au plus : fin de l'ouverture de la fenêtre (Motion) avant le défilement vers la section (V0)
 local TIERS_BUTTON = "TiersButton" -- nom proposé à Clément (Contract/UI, carte de GamepassesSection)
 local TIERS_BUTTON_TEXT = "View all tiers"
 local TIERS_SCREEN = "UI_TrainingTiers" -- écran de la vue (RobuxShop/TrainingTiers.ScreenName), éteint à son arrivée
@@ -793,6 +815,16 @@ end
 local function tierCardsOn(): boolean
 	return LiveFeatures.On("RobuxTierCards")
 end
+-- L-929 point 3 et L-935 points 14 et 20 (Features.RobuxShopFixes1612, lu à chaque appel) : VipFeatured achetable et VIP hors de
+-- la grille, boutons « + » du HUD. Coupé : comme avant.
+local function fixesOn(): boolean
+	return LiveFeatures.On("RobuxShopFixes1612")
+end
+-- La carte VIP du haut est branchée et l'interrupteur allumé : la carte VIP n'est pas clonée dans GamepassesSection.
+local function vipOnTop(): boolean
+	local current = shop
+	return current ~= nil and current.vipCard ~= nil and fixesOn()
+end
 local function luckCard(): string?
 	if not tierCardsOn() then
 		return nil
@@ -832,7 +864,7 @@ end
 local function offersOf(current: Tab): { Offer }
 	local list: { Offer } = {}
 	for _, offer in offers do
-		if offer.tab == current and (offer.key ~= "StarterPack" or starterOffered()) and extraStandsShown(offer) and trainingShown(offer) and cashShown(offer) and luckShown(offer) and not stairsHidden(offer) and not (offer.key == "OpenNow" and Monetization.OpenNowShopHidden()) then
+		if offer.tab == current and (offer.key ~= "StarterPack" or starterOffered()) and extraStandsShown(offer) and trainingShown(offer) and cashShown(offer) and luckShown(offer) and not stairsHidden(offer) and not (offer.key == "OpenNow" and Monetization.OpenNowShopHidden()) and not (offer.key == VIP_KEY and vipOnTop()) then
 			table.insert(list, offer)
 		end
 	end
@@ -878,6 +910,13 @@ local function setText(root: Instance, name: string, text: string)
 		local written = matchCase(label.Text, text)
 		if label.Text ~= written then
 			label.Text = written
+		end
+		-- L-927 point 1 (RobuxShopFixes1612) : écran v26, l'ombre du texte (frère F2R_Shadow_<Nom>, faite par l'outil de Clément)
+		-- reçoit le même texte ; avant, elle gardait le texte d'exemple de la maquette, visible derrière.
+		local parent = holder.Parent
+		local shadow = if parent and fixesOn() then parent:FindFirstChild(SHADOW_PREFIX .. holder.Name) else nil
+		if shadow and (shadow:IsA("TextLabel") or shadow:IsA("TextButton")) and (shadow :: any).Text ~= written then
+			(shadow :: any).Text = written
 		end
 	end
 end
@@ -1661,6 +1700,9 @@ local function cloneCard(current: Shop, template: GuiObject, offer: Offer): Card
 	local icon = Find.path(frame, "Icon")
 	if image and icon and (icon:IsA("ImageLabel") or icon:IsA("ImageButton")) then
 		(icon :: any).Image = image
+	elseif image == nil then
+		-- L-929 (×4 Speed à la mauvaise icône) : l'image du modèle reste ; dit une fois en Studio.
+		reportOnce(`icon:{offer.icon}`, `[RobuxShop] {offer.key} : aucun Decal {offer.icon} dans ReplicatedStorage/Assets : la carte garde l'icône du modèle`)
 	end
 	-- Vague 71 (a238, L-213 point 1c) : le filigrane reprend l'image de l'Icon de l'offre (pas celle du Template).
 	local watermark = Find.path(frame, "Clip.Watermark")
@@ -1881,7 +1923,8 @@ local function v2State(): string
 	end
 	-- L-807 : la carte Cash montrée (palier suivant) aussi : cartes refaites à l'achat d'un palier.
 	-- L-890 : la carte Server Luck montrée (palier suivant) aussi : cartes refaites quand le facteur en cours change.
-	return (if starterOffered() then "S" else "-") .. (if crateShown() then "C" else "-") .. extra .. (trainingCard() or "") .. (cashCard() or "") .. hidden .. (luckCard() or "")
+	-- L-929 / L-935 (RobuxShopFixes1612) : VIP en haut ou dans la grille : cartes refaites quand l'interrupteur change.
+	return (if starterOffered() then "S" else "-") .. (if crateShown() then "C" else "-") .. extra .. (trainingCard() or "") .. (cashCard() or "") .. hidden .. (luckCard() or "") .. (if vipOnTop() then "V" else "-")
 end
 
 -- v2 : toutes les sections à la fois, le pack de départ et la caisse.
@@ -1925,6 +1968,12 @@ local function buildV2(current: Shop)
 	if featuredCard and showFeatured then
 		table.insert(current.cards, featuredCard)
 		refreshCard(featuredCard)
+	end
+	-- L-929 / L-935 (RobuxShopFixes1612) : la carte VIP du haut reçoit prix et état (Owned : BuyButton caché) comme une carte.
+	local vipCard = current.vipCard
+	if vipCard and vipOnTop() then
+		table.insert(current.cards, vipCard)
+		refreshCard(vipCard)
 	end
 	local showCrate = crateShown() and #current.crateCards > 0
 	setVisible(current.crate, showCrate)
@@ -2361,6 +2410,26 @@ local function bindV2(current: Shop, keep: (RBXScriptConnection?) -> ())
 			buy(card)
 		end))
 	end
+	-- L-929 / L-935 (RobuxShopFixes1612, lu au clic) : carte VIP du haut de la v26, achetée par son BuyButton comme la carte de
+	-- la grille (offre copiée sans nom : ItemName de Clément gardé). Coupé : le clic ne fait rien, comme avant.
+	local vipFeatured = guiObject(gui, VIP_FEATURED)
+	local vipOffer: Offer? = nil
+	for _, offer in offers do
+		if offer.key == VIP_KEY and offer.pass ~= nil then
+			vipOffer = offer
+		end
+	end
+	if vipFeatured and vipOffer then
+		local topOffer = table.clone(vipOffer)
+		topOffer.displayName = ""
+		local card: Card = { offer = topOffer, frame = vipFeatured, buy = guiObject(vipFeatured, "BuyButton"), owned = guiObject(vipFeatured, "Owned"), soonUntil = nil, cloned = false }
+		current.vipCard = card
+		keep(onClick(card.buy, function()
+			if fixesOn() then
+				buy(card)
+			end
+		end))
+	end
 	local crate = guiObject(gui, "Crate")
 	current.crate = crate
 	if crate then
@@ -2423,6 +2492,7 @@ local function bind(gui: ScreenGui)
 		featuredCard = nil,
 		crate = nil,
 		crateCards = {},
+		vipCard = nil,
 		state = nil,
 	}
 	shop = current
@@ -2499,6 +2569,30 @@ function RobuxShopController.Open(_anchor: Instance?)
 	end
 end
 
+-- L-935 point 14 (RobuxShopFixes1612) : bouton « + » du HUD : la boutique s'ouvre (ou reste ouverte) et défile jusqu'à la
+-- section de l'onglet, une fois la fenêtre ouverte (Motion), au plus OPEN_WAIT s plus tard.
+local function openOn(chosen: Tab)
+	if not started then
+		return
+	end
+	if not isOpen then
+		openShop()
+	end
+	local current = shop
+	if current == nil or not isOpen then
+		return
+	end
+	task.spawn(function()
+		local waited = 0
+		while waited < OPEN_WAIT and Motion.GetState(current.gui) == "Opening" do
+			waited += task.wait()
+		end
+		if shop == current and isOpen then
+			setTab(chosen)
+		end
+	end)
+end
+
 -- Vague 66 (a223, L-210 point 7) : le joueur sort de la plaque ShopPad du comptoir : l'écran se ferme s'il est ouvert.
 function RobuxShopController.Leave(_anchor: Instance?)
 	if isOpen then
@@ -2556,6 +2650,37 @@ local function bindHud(gui: Instance)
 		return
 	end
 	hudBound[gui] = true
+	-- L-935 point 14 (RobuxShopFixes1612, lu au clic) : chaque « + » (CashPlusButton, SpeedPlusButton, partout dans UI_HUD ;
+	-- sinon un bouton de CashRow ou SpeedRow dont le nom contient « Plus ») ouvre la boutique sur sa section. Coupé : rien.
+	-- Branchés une seule fois par écran, comme RobuxShopButton (après hudBound).
+	for _, entry in PLUS_BUTTONS do
+		local buttons: { GuiButton } = {}
+		for _, found in Find.all(gui, entry.Name) do
+			if found:IsA("GuiButton") then
+				table.insert(buttons, found :: GuiButton)
+			end
+		end
+		if #buttons == 0 then
+			for _, row in Find.all(gui, entry.Row) do
+				for _, found in row:GetDescendants() do
+					if found:IsA("GuiButton") and string.find(found.Name, "Plus", 1, true) ~= nil then
+						table.insert(buttons, found :: GuiButton)
+					end
+				end
+			end
+		end
+		local chosen = entry.Tab
+		for _, button in buttons do
+			Motion.Activated(button):Connect(function()
+				if fixesOn() then
+					openOn(chosen)
+				end
+			end)
+		end
+		if #buttons == 0 and fixesOn() then
+			reportOnce(`plus:{entry.Name}`, `[RobuxShop] {HUD}.{entry.Name} introuvable : le « + » n'ouvre pas la boutique sur {chosen}`)
+		end
+	end
 end
 
 -- Comptoir -------------------------------------------------------------------------------------

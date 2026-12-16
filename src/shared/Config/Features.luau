@@ -3926,6 +3926,15 @@ local Features = {
 	TutorialV7 = false,
 	-- L-934 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialV7Dev = true,
+	-- L-929 point 3 et L-935 points 14 et 20 (Clément, 16/12 ; RobuxShopController, lu à chaque appel) : boutique Robux v26.
+	-- La carte VIP du haut (GamepassesSection.VipFeatured) s'achète par son BuyButton (même chemin que les autres cartes : prix
+	-- lu chez Roblox, fenêtre d'achat au clic seulement) et la carte VIP n'est plus clonée dans la grille ; les boutons « + » du
+	-- HUD (CashPlusButton, SpeedPlusButton) ouvrent la boutique sur CashSection ou SpeedSection ; l'ombre F2R_Shadow_<Nom> d'un
+	-- texte écrit par la boutique reçoit le même texte (L-927 point 1). Éteint en PROD (C2 : achat, test humain) ; false =
+	-- VipFeatured inerte, VIP dans la grille, « + » sans effet, ombres non écrites, exactement comme avant.
+	RobuxShopFixes1612 = false,
+	-- L-929 / L-935 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	RobuxShopFixes1612Dev = true,
 }
 
 export type Features = typeof(Features)
