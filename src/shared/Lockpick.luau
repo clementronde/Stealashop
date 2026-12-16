@@ -56,6 +56,12 @@
 --     Press rend alors "Missed" ou "Slow" (test perdu, série continuée) au lieu de "Miss" ou "Late", sauf au dernier test.
 --   Lockpick.Skip(session, now, rng, settings?) -> boolean   test resté sans appui au-delà de sa limite : KeepGoing et un
 --                                                    test reste, le suivant est posé (true) ; sinon la série finit (false)
+--
+-- L-941 (Cantin 16/12, lot L ; Features.LockpickSkill / LockpickSkillDev ; Config/Lockpick.OnOpen.SkillWindows) : crochetage
+-- débloqué et amélioré dans l'arbre (tuile Box Luck). Le serveur (Reveal/OpenPick) lit le niveau et passe ses largeurs :
+--   Lockpick.SkillWindows(level, config?) -> { number }?   largeurs des zones au niveau `level` (borné au dernier niveau) ;
+--                                                    nil au niveau 0 (ou illisible) : pas de crochetage
+--   OpenSettings(config?, fixes?, windows?) : `windows` (liste) remplace WindowDegrees pour cette série (jamais en cache).
 
 local Config = require(script.Parent.Config.Lockpick)
 
@@ -384,7 +390,13 @@ local openSettings: any = nil
 local openSettingsFixed: any = nil -- L-932 / L-935 : réglages de la série avec Features.UnboxV22Fixes
 
 -- `fixes` (L-932 / L-935) : true ou false impose l'interrupteur (bancs) ; nil : Lockpick.FixesOn(), lu maintenant.
-function Lockpick.OpenSettings(config: any?, fixes: boolean?): any
+-- `windows` (L-941) : largeurs des zones de cette série (Lockpick.SkillWindows) à la place de WindowDegrees ; jamais en cache.
+function Lockpick.OpenSettings(config: any?, fixes: boolean?, windows: { number }?): any
+	if windows ~= nil then
+		local settings = table.clone(Lockpick.OpenSettings(config, fixes))
+		settings.WindowDegrees = windows
+		return settings
+	end
 	local fixed = if fixes == nil then fixesOn() else fixes
 	if config == nil then
 		local cached = if fixed then openSettingsFixed else openSettings
@@ -420,6 +432,20 @@ function Lockpick.OpenSettings(config: any?, fixes: boolean?): any
 		end
 	end
 	return settings
+end
+
+-- L-941 : largeurs des zones au niveau `level` de la tuile (Config/Lockpick.OnOpen.SkillWindows), nil au niveau 0.
+function Lockpick.SkillWindows(level: any, config: any?): { number }?
+	local c: any = config or Config.OnOpen
+	local list: any = c.SkillWindows
+	if type(list) ~= "table" or #list == 0 or type(level) ~= "number" or level ~= level then
+		return nil
+	end
+	local capped = math.min(math.floor(level), #list)
+	if capped < 1 then
+		return nil
+	end
+	return list[capped]
 end
 
 -- Durée la plus longue d'une série (s) : LeadIn, puis chaque test mené jusqu'à sa limite (MaxTurns tours

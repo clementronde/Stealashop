@@ -1024,6 +1024,16 @@ StoreHeistService.Pick = (function(): any
 			local ok, on = pcall(pick.Module.On)
 			return ok and on == true
 		end,
+		-- L-941 (Features.LockpickSkill) : ce joueur a le crochetage (niveau de la tuile Box Luck ≥ 1, lu par le serveur
+		-- dans Reveal/OpenPick) ; coupé, ou module sans Allowed : toujours vrai, comme avant.
+		Allowed = function(player: Player): boolean
+			local pick = StoreHeistService.Pick
+			if pick.Module == nil or type(pick.Module.Allowed) ~= "function" then
+				return true
+			end
+			local ok, allowed = pcall(pick.Module.Allowed, player)
+			return ok and allowed == true
+		end,
 	}
 end)()
 
@@ -3781,7 +3791,9 @@ local function startReveal(player: Player, slot: Slot, box: ShelfBox)
 	-- aucune 2e ouverture), ouvreur protégé et immobile, son chrono en pause, ni prise ni autre ouverture pour lui.
 	-- L'attente porte déjà le RevealId de la cinématique qui suivra. `picked` : ce que la série a rendu (nil : pas de série).
 	local picked: any = nil
-	if not imposed and not luckForced and StoreHeistService.Pick.On() then
+	-- L-941 (Features.LockpickSkill) : seulement si l'ouvreur a le crochetage (tuile Box Luck ≥ 1, Pick.Allowed) ; sinon
+	-- l'ouverture se fait comme sans crochetage.
+	if not imposed and not luckForced and StoreHeistService.Pick.On() and StoreHeistService.Pick.Allowed(player) then
 		local startedAt = Workspace:GetServerTimeNow()
 		local waitingFor: Opening = { ByUserId = player.UserId, Luck = luck, OpenAt = startedAt, Cinematic = true }
 		box.Opening = waitingFor

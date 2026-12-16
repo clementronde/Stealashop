@@ -24,6 +24,9 @@
 --   OpenLuck.Combine(parts) -> number       parts = { Table: any, Event: any, Server: any, Skill: any } (valeurs brutes)
 --   OpenLuck.SkillFactor(level: any) -> number   Effects[niveau] de BoxLuck (niveau borné à Coded) ; 1 sinon
 --   OpenLuck.SkillFactorOf(player: Player) -> number   SkillFactor de l'attribut Skill_BoxLuck du joueur
+--   L-941 (Features.LockpickSkill, Config/SkillTree.LockpickSkill) : la tuile Box Luck devient le crochetage ; SkillFactor
+--   vaut alors 1 tant que LockpickOnOpen est en vigueur (lu à l'appel, Shared/LiveFeatures ; le niveau garde son sens :
+--   Reveal/OpenPick y lit les zones du crochetage) ; LockpickOnOpen coupé : Effects[niveau], comme avant.
 
 --
 -- a486 (Cantin, 25/11 ; note d'a479, section 5) : modèle « R2, sans plafond », allumé par OpenLuck.V2
@@ -222,8 +225,31 @@ function OpenLuck.LuckTable(entries: { LuckEntry }, bought: any): { LuckEntry }
 	return out
 end
 
+-- L-941 (relecture du chef) : le crochetage de l'ouverture est-il en vigueur MAINTENANT (Features.LockpickOnOpen, ou …Dev dans
+-- le jeu DEV) ? Même lecture que StoreHeistService.Pick.On() (Reveal/OpenPick.On) : Shared/LiveFeatures.On, à l'appel
+-- (interrupteur chaud) ; module absent (faux arbre d'un banc) : le fichier Config/Features et Config/ProductIds.IsDev.
+local function pickOn(): boolean
+	local found, module = pcall(function(): any
+		return script.Parent:FindFirstChild("LiveFeatures")
+	end)
+	if found and module ~= nil then
+		local okLive, live = pcall(require, module :: any)
+		if okLive and type(live) == "table" and type((live :: any).On) == "function" then
+			local ok, on = pcall((live :: any).On, "LockpickOnOpen")
+			return ok and on == true
+		end
+	end
+	return Features.LockpickOnOpen == true or (Features.LockpickOnOpenDev == true and ProductIds.IsDev == true)
+end
+
 function OpenLuck.SkillFactor(level: any): number
 	local skill = SkillTree.ById[OpenLuck.SkillId]
+	-- L-941 (Features.LockpickSkill) : la tuile Box Luck est le crochetage, plus aucun bonus de chance (×1 partout), mais
+	-- seulement tant que le crochetage de l'ouverture est en vigueur (pickOn) ; LockpickOnOpen coupé (PROD, ou coupé à
+	-- chaud) : Box Luck s'applique comme avant (Effects de la tuile, gardés).
+	if SkillTree.LockpickSkill == true and pickOn() then
+		return 1
+	end
 	if skill == nil or type(level) ~= "number" or level ~= level then
 		return 1
 	end

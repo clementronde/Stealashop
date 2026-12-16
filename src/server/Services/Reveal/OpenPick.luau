@@ -32,6 +32,14 @@
 --   OpenPick.Hits(player) -> number?                  réussites de sa série en cours
 --   OpenPick.Step()                                   tests restés sans appui au-delà de leur limite : "Fail", Done
 --   OpenPick.GetSession(player) -> Session?           bancs : le test en cours
+--
+-- L-941 (Cantin 16/12, lot L ; Features.LockpickSkill / LockpickSkillDev, lu au chargement par Config/SkillTree) : le
+-- crochetage se débloque et s'améliore dans l'arbre (tuile Box Luck). Le niveau est lu ICI, côté serveur, dans l'attribut
+-- Skill_BoxLuck du Player (écrit par SkillTreeService seul ; jamais envoyé par le client), borné à Coded et MaxLevel :
+--   OpenPick.Windows(player) -> ({ number }?, boolean)   largeurs des zones de sa série (Shared/Lockpick.SkillWindows) et
+--                                                     s'il a droit au crochetage ; coupé : (nil, true), les réglages d'avant
+--   OpenPick.Allowed(player) -> boolean               false au niveau 0 (interrupteur allumé) : aucune série
+-- Start prend les largeurs du niveau au lancement de la série (gardées pour toute la série). Coupé : comme avant.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -41,6 +49,18 @@ local Config = require(Shared.Config.Lockpick)
 local Lockpick = require(Shared.Lockpick)
 local LiveFeatures = require(Shared.LiveFeatures)
 local Net = require(Shared.Net.Net)
+
+-- L-941 : Config/SkillTree (LockpickSkill, BoxLuck, AttributePrefix) ; absent (faux arbre d'un banc) : interrupteur coupé.
+local SkillTree: any = (function(): any
+	local found, module = pcall(function(): any
+		return Shared.Config:FindFirstChild("SkillTree")
+	end)
+	if not found or module == nil then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 
 type Session = Lockpick.Session
 
@@ -56,6 +76,7 @@ type Run = {
 	session: Session,
 	hits: number,
 	callbacks: Callbacks,
+	settings: any?, -- L-941 : réglages de la série aux largeurs du niveau (nil : Lockpick.OpenSettings(), comme avant)
 }
 
 local FEATURE = "LockpickOnOpen"
@@ -123,7 +144,7 @@ local function onPress(player: Player, step: number, pressTime: number)
 	if run == nil then
 		return
 	end
-	local verdict = Lockpick.Press(run.session, step, pressTime, now(), rng, Lockpick.OpenSettings())
+	local verdict = Lockpick.Press(run.session, step, pressTime, now(), rng, run.settings or Lockpick.OpenSettings())
 	if verdict == "Hit" or verdict == "Picked" then
 		run.hits += 1
 		local hit = run.callbacks.Hit
@@ -150,12 +171,38 @@ local function onPress(player: Player, step: number, pressTime: number)
 	-- "Stale" et "Closed" : appui en trop, ignoré.
 end
 
+-- L-941 : niveau de la tuile Box Luck lu côté serveur (attribut Skill_BoxLuck, posé par SkillTreeService), borné.
+function OpenPick.Windows(player: Player): ({ number }?, boolean)
+	if SkillTree == nil or SkillTree.LockpickSkill ~= true then
+		return nil, true
+	end
+	local skill = SkillTree.ById.BoxLuck
+	if skill == nil then
+		return nil, false
+	end
+	local ok, level = pcall(function(): any
+		return player:GetAttribute(SkillTree.AttributePrefix .. skill.Id)
+	end)
+	if not ok or type(level) ~= "number" or level ~= level then
+		return nil, false
+	end
+	local windows = Lockpick.SkillWindows(math.min(level, skill.Coded, skill.MaxLevel))
+	return windows, windows ~= nil
+end
+
+function OpenPick.Allowed(player: Player): boolean
+	local _, allowed = OpenPick.Windows(player)
+	return allowed
+end
+
 function OpenPick.Start(player: Player, callbacks: Callbacks): boolean
 	if runs[player] ~= nil then
 		return false
 	end
-	local session = Lockpick.New(now(), rng, Lockpick.OpenSettings())
-	runs[player] = { session = session, hits = 0, callbacks = callbacks }
+	local windows = OpenPick.Windows(player)
+	local settings = if windows then Lockpick.OpenSettings(nil, nil, windows) else nil
+	local session = Lockpick.New(now(), rng, settings or Lockpick.OpenSettings())
+	runs[player] = { session = session, hits = 0, callbacks = callbacks, settings = settings }
 	send(player, "Step", session, "")
 	return true
 end
@@ -185,8 +232,9 @@ function OpenPick.Step()
 		return
 	end
 	local t = now()
-	local settings = Lockpick.OpenSettings()
+	local common = Lockpick.OpenSettings()
 	for player, run in table.clone(runs) do
+		local settings = run.settings or common -- L-941 : la série aux largeurs du niveau
 		if runs[player] == run and Lockpick.Expired(run.session, t, settings) then
 			if settings.KeepGoing == true and Lockpick.Skip(run.session, t, rng, settings) then
 				send(player, "Retry", run.session, Config.OnOpen.Texts.Late) -- L-935 : trop lent, test suivant
