@@ -3,7 +3,7 @@
 # RewardsController sur le harnais d'a53 et a166 (notes partagées), comme rewardsready. Interrupteur RewardsTextShadow /
 # RewardsTextShadowDev : passes on (allumés) et off (coupés : comme avant, le symptôme est vérifié présent). Base des deux passes :
 # calendrier du DEV (RewardsV2, DailyJ2J7, RewardsRealGain, RewardCashSpeed, DailyDragonEgg) et Free Gift (GroupJoinGift,
-# GroupGiftClaim) allumés. Attentes en littéraux (tests.luau). Sur une base sans l'interrupteur, la passe on rougit (le symptôme).
+# GroupGiftClaim) et temps de jeu v23 (Playtime7, PlaytimeFixedItem, PlaytimePolish, RewardsCardsV23) allumés. Attentes en littéraux (tests.luau). Sur une base sans l'interrupteur, la passe on rougit (le symptôme).
 #   bash run.sh [racine du dépôt]      VERBOSE=1 : sortie complète ; SCENS="on" : une passe
 set -u
 ME="$(cd "$(dirname "$0")" && pwd)"
@@ -41,7 +41,7 @@ for SCEN in ${SCENS:-on off}; do
 		tr -d '\r' < "$ME/tests.luau"
 	} > "$OUT"
 	sed -i -E 's/^(\t)(Traps|Bodyguards|DoorGuard|CameraRadar|Cameras) = false,/\1\2 = true,/' "$OUT"
-	sed -i -E "s/^(\t)(DailyJ2J7|DailyJ2J7Dev|RewardsV2|RewardsV2Dev|RewardsRealGain|RewardsRealGainDev|RewardCashSpeed|RewardCashSpeedDev|DailyDragonEgg|DailyDragonEggDev|GroupJoinGift|GroupJoinGiftDev|GroupGiftClaim|GroupGiftClaimDev|HeistZoneReference) = (true|false),/\1\2 = true,/" "$OUT"
+	sed -i -E "s/^(\t)(DailyJ2J7|DailyJ2J7Dev|RewardsV2|RewardsV2Dev|RewardsRealGain|RewardsRealGainDev|RewardCashSpeed|RewardCashSpeedDev|DailyDragonEgg|DailyDragonEggDev|GroupJoinGift|GroupJoinGiftDev|GroupGiftClaim|GroupGiftClaimDev|HeistZoneReference|Playtime7|PlaytimeFixedItem|PlaytimePolish|RewardsCardsV23|RewardsCardsV23Dev) = (true|false),/\1\2 = true,/" "$OUT"
 	if [ "$SCEN" = "on" ]; then V=true; else V=false; fi
 	sed -i -E "s/^(\t)($SWITCHES) = (true|false),/\1\2 = $V,/" "$OUT"
 	if [ "$(grep -cE "^	($SWITCHES) = $V," "$OUT")" != "2" ]; then echo "  rewards1612-$SCEN : interrupteurs pas posés (base sans RewardsTextShadow ?)"; total_fails=$((total_fails + 1)); fi

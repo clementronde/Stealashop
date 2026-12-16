@@ -54,6 +54,40 @@ local claimButton = make("TextButton", { Name = "ClaimButton", Text = "CLAIM", V
 make("Frame", { Name = "DisabledShade", Visible = true }, claimButton)
 local pill = make("Frame", { Name = "ClaimedPill", Visible = false }, page)
 
+-- Page du temps de jeu comme l'écran v16 du DEV (Preview_1 à _7 posées à leur place, aucune liste) : RewardDesc, RewardSpeed et
+-- leurs ombres, textes relevés dans la place le 16/12.
+for _, child in UI.list:GetChildren() do
+	if child.Name ~= "Template" then
+		child:Destroy()
+	end
+end
+make("TextLabel", { Name = "RewardDesc", Text = "" }, UI.template)
+local PT = {
+	{ "5 MIN", "2 min cash", "+2 min speed" },
+	{ "10 MIN", "5 min cash", "+5 min speed" },
+	{ "READY!", "Zone\nbox" },
+	{ "20 MIN", "×2 Cash\n10 min" },
+	{ "30 MIN", "25 min cash", "+25 min speed" },
+	{ "45 MIN", "Rare box\nZone 2" },
+	{ "1 HOUR", "Flying Saucer" },
+}
+for n = 1, 7 do
+	local f = make("Frame", { Name = `Preview_{n}`, Visible = true }, UI.list)
+	make("ImageLabel", { Name = "Icon", Image = `rbxassetid://{700 + n}` }, f)
+	make("TextLabel", { Name = "F2R_Shadow_RewardName", Text = PT[n][1] }, f)
+	make("TextLabel", { Name = "RewardName", Text = PT[n][1] }, f)
+	make("TextLabel", { Name = "F2R_Shadow_RewardDesc", Text = PT[n][2] }, f)
+	make("TextLabel", { Name = "RewardDesc", Text = PT[n][2] }, f)
+	if PT[n][3] then
+		make("TextLabel", { Name = "F2R_Shadow_RewardSpeed", Text = PT[n][3] }, f)
+		make("TextLabel", { Name = "RewardSpeed", Text = PT[n][3] }, f)
+		make("ImageLabel", { Name = "SpeedIcon" }, f)
+	end
+	make("TextLabel", { Name = "Timer", Text = "4:12", Visible = false }, f)
+	make("Frame", { Name = "Claimed", Visible = false }, f)
+	make("Frame", { Name = `Today_Preview_{n}`, Visible = false }, UI.list)
+end
+
 startClient(u)
 advance(1)
 local Controller = clientModule("RewardsController")
@@ -91,6 +125,26 @@ if ON then
 	check(streakShadow.Text == "Day 7 in 7 days!", `ombre de StreakLine : même texte ({streakShadow.Text})`)
 else
 	check(streakShadow.Text == "Day 7 in 5 days!", `coupé, le symptôme : ombre de StreakLine figée sur la maquette ({streakShadow.Text})`)
+end
+
+section("4. temps de jeu : textes des cases et leur ombre ; « 2 min cash » et « +2 min speed » de Clément")
+do
+	local function part(minutes, what)
+		local f = UI.list:FindFirstChild(`Tier_{minutes}`)
+		local p = f and f:FindFirstChild(what)
+		return if p then p.Text else "?"
+	end
+	check(part(5, "RewardDesc") == "2 min cash" and part(5, "RewardSpeed") == "+2 min speed", `5 min : « {part(5, "RewardDesc")} » et « {part(5, "RewardSpeed")} », les deux formes de l'écran de Clément`)
+	check(part(10, "RewardDesc") == "5 min cash" and part(10, "RewardSpeed") == "+5 min speed", `10 min : « {part(10, "RewardDesc")} » / « {part(10, "RewardSpeed")} »`)
+	check(part(5, "F2R_Shadow_RewardSpeed") == "+2 min speed" and part(5, "F2R_Shadow_RewardDesc") == "2 min cash", "5 min : ombres identiques")
+	if ON then
+		check(part(15, "RewardDesc") == "Zone\nbox" and part(15, "F2R_Shadow_RewardDesc") == "Zone\nbox", `15 min : « Zone\\nbox » de Clément gardé ({show(part(15, "RewardDesc"))})`)
+		check(part(20, "RewardDesc") == "×2 Cash for 10 min" and part(20, "F2R_Shadow_RewardDesc") == "×2 Cash for 10 min", `20 min : texte du code, ombre identique ({show(part(20, "F2R_Shadow_RewardDesc"))})`)
+		check(part(45, "RewardDesc") == part(45, "F2R_Shadow_RewardDesc"), `45 min : ombre = texte ({show(part(45, "RewardDesc"))})`)
+	else
+		check(part(15, "RewardDesc") == "Zone box" and part(15, "F2R_Shadow_RewardDesc") == "Zone\nbox", "coupé, le symptôme : « Zone box » sur l'ombre « Zone\\nbox »")
+		check(part(20, "RewardDesc") == "×2 Cash for 10 min" and part(20, "F2R_Shadow_RewardDesc") == "×2 Cash\n10 min", "coupé, le symptôme : ombre « ×2 Cash\\n10 min » sous « ×2 Cash for 10 min »")
+	end
 end
 
 section("jours suivants : l'ombre suit, jusqu'au jour 7")

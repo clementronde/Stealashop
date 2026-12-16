@@ -4237,8 +4237,9 @@ local Features = {
 	-- Cantin 16/12 (~23 h 45, « le sledgehammer en rewards, le texte il est en noir ») : chaque texte que RewardsController écrit
 	-- (setText) est aussi écrit dans son ombre F2R_Shadow_<Nom> (sœur du texte, faite par le convertisseur de Clément, écran v16),
 	-- et suit sa visibilité (setVisible) : plus d'ombre sombre qui garde l'ancien texte (« Sledge / hammer » sous « Sledgehammer »,
-	-- « Day 7 in 5 days! » sous « … 6 days! »). Un jour dont le texte du code a les mêmes mots que celui de Clément (casse et
-	-- retours à la ligne mis à part) garde celui de Clément (« Sledge\nhammer », « Zone 3\nbox »). Free Gift : CLAIM et
+	-- « Day 7 in 5 days! » sous « … 6 days! », « ×2 Cash\n10 min » sous « ×2 Cash for 10 min »). Un jour (RewardName) ou une case
+	-- du temps de jeu (RewardDesc) dont le texte a déjà les mêmes mots que celui du code (casse et retours à la ligne mis à part)
+	-- garde la mise en page de Clément (« Sledge\nhammer », « Zone 3\nbox », « Zone\nbox »). Free Gift : CLAIM et
 	-- ClaimedPill cachés tant que le serveur n'a pas dit si le cadeau est pris (attribut GroupGiftClaimed absent : profil en
 	-- chargement, protocole « Du visuel au jeu », section 3). Lu au chargement du contrôleur (client seulement, le serveur
 	-- décide toujours). Éteint en PROD (C2) ; false = exactement comme avant.
