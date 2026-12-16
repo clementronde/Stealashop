@@ -51,6 +51,13 @@
 --   L-905 (correctif du tuto v5, Features.TutorialV5Fix) : spec.HideParts = { [écran] = { noms } } avec un masque inverse
 --                              (HideScreens) : en plus, dans ces écrans (s'ils sont à l'écran), tous les éléments de ces
 --                              noms sont cachés ; le reste est gardé (TutorialV4Controller : ADMIN et colonnes du HUD).
+--   F-074 (chantier de fidélité 16/12, Features.HudMaskIntent / …Dev) : un écran masqué a déjà Enabled = false ; quand son
+--                              code l'éteint pendant le masque, rien ne change et aucun signal ne part : le masque rendait
+--                              à la fin la valeur d'avant (allumée). Le code propriétaire écrit donc son écran par :
+--   HudMask.Write(screen, on)  allumé : comme SetShown (masqué : seule l'intention est gardée, rendue telle quelle à la
+--                              fin) ; coupé : Enabled écrit, exactement comme avant.
+--   HudMask.IntentOn() -> boolean   l'interrupteur, relu à chaque appel (les contrôleurs y coupent leurs anciens
+--                              correctifs locaux : ZoneBannerController a237, EventBannerController EventBannerResync).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -503,6 +510,37 @@ function HudMask.IsShown(screen: ScreenGui): boolean
 		return saved.value
 	end
 	return screen.Enabled
+end
+
+-- F-074 : voir l'en-tête. Config/Features et Config/ProductIds lus au premier appel, protégés (faux arbre d'un banc sans
+-- eux : coupé, comme avant) ; la valeur est relue à chaque appel (LiveFeatures : sans republier).
+local intentConfig: { features: any, ids: any }? = nil
+
+function HudMask.IntentOn(): boolean
+	if intentConfig == nil then
+		local loaded = { features = nil :: any, ids = nil :: any }
+		local config = Shared:FindFirstChild("Config")
+		local features = if config then config:FindFirstChild("Features") else nil
+		local ids = if config then config:FindFirstChild("ProductIds") else nil
+		if features and features:IsA("ModuleScript") and ids and ids:IsA("ModuleScript") then
+			local okF, f = pcall(require, features :: any)
+			local okI, i = pcall(require, ids :: any)
+			loaded.features = if okF and type(f) == "table" then f else nil
+			loaded.ids = if okI and type(i) == "table" then i else nil
+		end
+		intentConfig = loaded
+	end
+	local config = intentConfig :: { features: any, ids: any }
+	local features, ids = config.features, config.ids
+	return features ~= nil and (features.HudMaskIntent == true or (features.HudMaskIntentDev == true and ids ~= nil and ids.IsDev == true))
+end
+
+function HudMask.Write(screen: ScreenGui, on: boolean)
+	if HudMask.IntentOn() then
+		HudMask.SetShown(screen, on)
+	else
+		screen.Enabled = on
+	end
 end
 
 ------------------------------------------------------------------------------

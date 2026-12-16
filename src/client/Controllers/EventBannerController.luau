@@ -138,6 +138,42 @@ end
 
 local EventBannerController = {}
 
+-- F-074 (Features.HudMaskIntent / …Dev) : Controllers/UI/HudMask, lu au premier besoin s'il est là (banc sans lui :
+-- Enabled écrit comme avant).
+type HudMaskApi = { Write: (ScreenGui, boolean) -> (), IntentOn: () -> boolean }
+local hudMaskApi: HudMaskApi | false | nil = nil
+
+local function hudMask(): HudMaskApi?
+	if hudMaskApi == nil then
+		hudMaskApi = false
+		local ui = script.Parent:FindFirstChild("UI")
+		local module = if ui then ui:FindFirstChild("HudMask") else nil
+		if module and module:IsA("ModuleScript") then
+			local ok, result = pcall(require, module :: any)
+			if ok and type(result) == "table" and type((result :: any).Write) == "function" and type((result :: any).IntentOn) == "function" then
+				hudMaskApi = result :: any
+			end
+		end
+	end
+	return if hudMaskApi then hudMaskApi else nil
+end
+
+-- F-074 : allume ou éteint un écran de la bannière par HudMask.Write (interrupteur allumé : pendant un masque, seule
+-- l'intention est gardée et rendue à la fin ; coupé : Enabled écrit, comme avant).
+local function setEnabled(gui: ScreenGui, on: boolean)
+	local mask = hudMask()
+	if mask then
+		mask.Write(gui, on)
+	else
+		gui.Enabled = on
+	end
+end
+
+local function intentOn(): boolean
+	local mask = hudMask()
+	return mask ~= nil and mask.IntentOn()
+end
+
 local shownId: string? = nil
 local timerText: string? = nil
 local shown = false
@@ -417,14 +453,14 @@ local function refreshAbuse(): boolean
 	end
 	if pillsOn() then -- L-851
 		clearRows()
-		gui.Enabled = false
+		setEnabled(gui, false) -- F-074
 		return false
 	end
 	local list = abuseList()
 	local abuse = ABUSE :: any
 	if #list == 0 then
 		clearRows()
-		gui.Enabled = false
+		setEnabled(gui, false) -- F-074
 		return false
 	end
 	setText(gui, "Title", themedTitle(tostring(abuse.BannerTitle))) -- L-791 : nom du thème en cours
@@ -440,7 +476,7 @@ local function refreshAbuse(): boolean
 		setText(gui, "Timer", "")
 		showRows(gui, list)
 	end
-	gui.Enabled = true
+	setEnabled(gui, true) -- F-074
 	return true
 end
 
@@ -452,7 +488,7 @@ local function refresh(): boolean
 	if content == nil then
 		shownId, timerText, shown = nil, nil, false
 		if gui then
-			gui.Enabled = false
+			setEnabled(gui, false) -- F-074
 		end
 		return abuseShown
 	end
@@ -463,7 +499,7 @@ local function refresh(): boolean
 		setText(gui, "Title", content.Title)
 		setText(gui, "Effect", content.Effect)
 		setText(gui, "Timer", timerText :: string)
-		gui.Enabled = true
+		setEnabled(gui, true) -- F-074
 	end
 	return true
 end
@@ -487,6 +523,7 @@ end
 -- Retour testeur n°3 (05/12, Features.EventBannerResync / …Dev) : HudMask remet à la fin d'une poursuite la valeur
 -- d'avant (allumée) d'un écran que ce contrôleur a éteint pendant le masque, avec l'ancien texte et un chrono figé.
 -- Écran rallumé par un autre code : on revoit tout de suite ce qu'il y a à montrer (rien : il se recoupe).
+-- F-074 : retiré avec Features.HudMaskIntent allumé (le masque rend alors l'extinction faite par refresh pendant le masque).
 local function resyncOn(): boolean
 	local ok, on = pcall(function(): boolean
 		local config = Shared:FindFirstChild("Config")
@@ -505,7 +542,7 @@ local function watchScreen(gui: Instance)
 	end
 	local screenGui = gui :: ScreenGui
 	screenGui:GetPropertyChangedSignal("Enabled"):Connect(function()
-		if screenGui.Enabled and resyncOn() then
+		if screenGui.Enabled and resyncOn() and not intentOn() then
 			onChanged()
 		end
 	end)
