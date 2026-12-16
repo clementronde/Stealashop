@@ -18,8 +18,14 @@
 --   BigItemPrompt.On() -> boolean                           interrupteur (LiveFeatures.On, lu à chaque appel)
 --   BigItemPrompt.Large(size) -> boolean                    un côté d'au moins Weight.GrabBoxFrom studs (sans l'interrupteur)
 --   BigItemPrompt.ClosestPoint(point, cf, size) -> Vector3  point de la boîte orientée (cf, size) le plus proche de point
---   BigItemPrompt.Spot(from, cf, size, rest) -> Vector3     place de l'invite : gros, ClosestPoint ; sinon `rest`
---   BigItemPrompt.Reach(from, anchor, cf?, size?) -> number distance de prise : allumé et gros, min(à anchor, à la boîte) ;
+--   BigItemPrompt.NearFootOn() -> boolean                   interrupteur HugeGrabNearFoot (Cantin 16/12, lu à chaque appel)
+--   BigItemPrompt.GrabPoint(point, cf, size, nearFoot?) -> Vector3
+--       point de la boîte de prise le plus proche de point : la boîte (ClosestPoint) ; avec nearFoot, la boîte réduite à
+--       Weight.GrabBoxMaxSide studs de côté au plus autour de son pied (même bas, même centre en largeur et profondeur) :
+--       un objet énorme (trou noir de 880 studs) ne se prend plus de son bord, à des centaines de studs de son pied
+--   BigItemPrompt.Spot(from, cf, size, rest, nearFoot?) -> Vector3
+--       place de l'invite : gros, GrabPoint (nearFoot absent : NearFootOn()) ; sinon `rest`
+--   BigItemPrompt.Reach(from, anchor, cf?, size?) -> number distance de prise : allumé et gros, min(à anchor, à GrabPoint) ;
 --                                                           sinon à anchor (comme avant)
 --   BigItemPrompt.ReachModel(from, anchor, model?) -> number  Reach avec la boîte de `model` (lue seulement si allumé)
 --   BigItemPrompt.Attach(prompt, model, part, rest?) -> Attachment?
@@ -37,6 +43,8 @@ BigItemPrompt.Switch = "BigItemPrompt"
 BigItemPrompt.PointName = "BigPromptPoint"
 BigItemPrompt.BoxRefresh = 0.25 -- V0 proposé (Cantin, 11/12) : s entre deux lectures de la boîte d'un objet suivi
 BigItemPrompt.DefaultFrom = 8 -- repli si Config/Weight manque (faux arbre d'un banc) : Weight.GrabBoxFrom
+BigItemPrompt.NearFootSwitch = "HugeGrabNearFoot" -- Cantin 16/12
+BigItemPrompt.DefaultMaxSide = 48 -- repli si Config/Weight manque : Weight.GrabBoxMaxSide
 
 local function finite(x: any): boolean
 	return type(x) == "number" and x == x and x > -math.huge and x < math.huge
@@ -56,15 +64,38 @@ local function from(): number
 	return v
 end
 
-function BigItemPrompt.On(): boolean
+local maxSideCache: number? = nil
+local function maxSide(): number
+	local cached = maxSideCache
+	if cached then
+		return cached
+	end
+	local ok, value = pcall(function(): any
+		return (require(script.Parent.Config.Weight) :: any).GrabBoxMaxSide
+	end)
+	local v: number = if ok and finite(value) and value > 0 then value else BigItemPrompt.DefaultMaxSide
+	maxSideCache = v
+	return v
+end
+
+-- Interrupteur de Config/Features en vigueur (LiveFeatures.On : X, ou XDev dans le jeu DEV) ; sans LiveFeatures : coupé.
+local function liveOn(name: string): boolean
 	local module = script.Parent:FindFirstChild("LiveFeatures")
 	if module == nil or not module:IsA("ModuleScript") then
 		return false
 	end
 	local ok, value = pcall(function(): any
-		return (require(module) :: any).On(BigItemPrompt.Switch)
+		return (require(module) :: any).On(name)
 	end)
 	return ok and value == true
+end
+
+function BigItemPrompt.On(): boolean
+	return liveOn(BigItemPrompt.Switch)
+end
+
+function BigItemPrompt.NearFootOn(): boolean
+	return liveOn(BigItemPrompt.NearFootSwitch)
 end
 
 function BigItemPrompt.Large(size: Vector3?): boolean
@@ -82,11 +113,24 @@ function BigItemPrompt.ClosestPoint(point: Vector3, cf: CFrame, size: Vector3): 
 	return (cf:PointToWorldSpace(Vector3.new(math.clamp(p.X, -h.X, h.X), math.clamp(p.Y, -h.Y, h.Y), math.clamp(p.Z, -h.Z, h.Z))))
 end
 
-function BigItemPrompt.Spot(fromPoint: Vector3, cf: CFrame, size: Vector3, rest: Vector3): Vector3
+function BigItemPrompt.GrabPoint(point: Vector3, cf: CFrame, size: Vector3, nearFoot: boolean?): Vector3
+	if nearFoot ~= true then
+		return BigItemPrompt.ClosestPoint(point, cf, size)
+	end
+	local p = cf:PointToObjectSpace(point)
+	local h = size / 2
+	local m = maxSide() / 2
+	local hx, hz = math.min(h.X, m), math.min(h.Z, m)
+	local top = math.min(h.Y, -h.Y + 2 * m) -- le bas de la boîte ne bouge pas : son pied, là où il est posé
+	return (cf:PointToWorldSpace(Vector3.new(math.clamp(p.X, -hx, hx), math.clamp(p.Y, -h.Y, top), math.clamp(p.Z, -hz, hz))))
+end
+
+function BigItemPrompt.Spot(fromPoint: Vector3, cf: CFrame, size: Vector3, rest: Vector3, nearFoot: boolean?): Vector3
 	if not BigItemPrompt.Large(size) then
 		return rest
 	end
-	return BigItemPrompt.ClosestPoint(fromPoint, cf, size)
+	local near = if nearFoot == nil then BigItemPrompt.NearFootOn() else nearFoot
+	return BigItemPrompt.GrabPoint(fromPoint, cf, size, near)
 end
 
 function BigItemPrompt.Reach(fromPoint: Vector3, anchor: Vector3, cf: CFrame?, size: Vector3?): number
@@ -94,7 +138,7 @@ function BigItemPrompt.Reach(fromPoint: Vector3, anchor: Vector3, cf: CFrame?, s
 	if cf == nil or not BigItemPrompt.Large(size) or not BigItemPrompt.On() then
 		return direct
 	end
-	local box = (BigItemPrompt.ClosestPoint(fromPoint, cf :: CFrame, size :: Vector3) - fromPoint).Magnitude
+	local box = (BigItemPrompt.GrabPoint(fromPoint, cf :: CFrame, size :: Vector3, BigItemPrompt.NearFootOn()) - fromPoint).Magnitude
 	return if finite(box) then math.min(direct, box) else direct
 end
 
@@ -122,6 +166,7 @@ type Entry = {
 local entries: { [Attachment]: Entry } = {}
 local stepper: RBXScriptConnection? = nil
 local onCache = false
+local nearCache = false -- HugeGrabNearFoot, relu avec onCache
 local onReadAt = -math.huge
 
 local function readBox(entry: Entry, now: number)
@@ -146,6 +191,7 @@ local function step()
 	if now - onReadAt >= BigItemPrompt.BoxRefresh then
 		onReadAt = now
 		onCache = BigItemPrompt.On() -- coupé à chaud : les invites reviennent à leur place d'avant
+		nearCache = BigItemPrompt.NearFootOn()
 	end
 	local root = localRoot()
 	for point, entry in entries do
@@ -158,7 +204,7 @@ local function step()
 		end
 		local rest = entry.part.CFrame:PointToWorldSpace(entry.offset)
 		local cf, size = entry.cf, entry.size
-		local spot = if onCache and root and cf and size then BigItemPrompt.Spot(root, cf, size, rest) else rest
+		local spot = if onCache and root and cf and size then BigItemPrompt.Spot(root, cf, size, rest, nearCache) else rest
 		point.WorldPosition = spot
 	end
 	local connection = stepper
@@ -189,6 +235,7 @@ function BigItemPrompt.Attach(prompt: ProximityPrompt, model: Model, part: BaseP
 			end)
 		end)
 		onCache, onReadAt = true, os.clock()
+		nearCache = BigItemPrompt.NearFootOn()
 		if stepper == nil then
 			stepper = game:GetService("RunService").Heartbeat:Connect(step)
 		end

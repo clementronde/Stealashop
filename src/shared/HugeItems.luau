@@ -12,6 +12,8 @@
 --   HugeItems.GrabDistance(point, anchor, cf?, size?) -> number
 --       bug 4 : distance de prise. Gros objet (IsLarge) : à sa boîte, d'où qu'on vienne ; sinon (petit objet, boîte
 --       inconnue ou coupé) : à `anchor` (le pied ou le présentoir), comme avant. Jamais plus que la distance à `anchor`.
+--       Cantin 16/12 (Features.HugeGrabNearFoot, Shared/BigItemPrompt.GrabPoint) : la boîte réduite à
+--       Weight.GrabBoxMaxSide studs de côté autour du pied de l'objet ; coupé (ou sans BigItemPrompt) : la boîte entière.
 --   HugeItems.IsItemPart(part) -> boolean                 un ancêtre Model de la pièce a l'attribut ItemUid (un objet)
 --   HugeItems.CeilingFactor(height, room) -> number
 --       bug 3 : réduction (≤ 1) pour qu'un objet dont le haut est à `height` studs au-dessus de son pied tienne sous
@@ -82,7 +84,12 @@ function HugeItems.GrabDistance(point: Vector3, anchor: Vector3, cf: CFrame?, si
 	if cf == nil or not HugeItems.IsLarge(size) then
 		return direct
 	end
-	local ok, box = pcall(HugeItems.BoxDistance, point, cf :: CFrame, size :: Vector3)
+	local ok, box = pcall(function(): number
+		if BigItemPrompt ~= nil and BigItemPrompt.NearFootOn() == true then
+			return (BigItemPrompt.GrabPoint(point, cf :: CFrame, size :: Vector3, true) - point).Magnitude
+		end
+		return HugeItems.BoxDistance(point, cf :: CFrame, size :: Vector3)
+	end)
 	if ok and finite(box) then
 		return math.min(direct, box)
 	end
@@ -161,7 +168,9 @@ end
 
 -- Client (bug 4) : pour un gros objet (IsLarge), l'Attachment `point` (parent de l'invite) suit chaque image le point
 -- de la boîte de `model` le plus proche du personnage local : l'invite se montre et s'active dès qu'on touche la boîte,
--- à portée de main au lieu d'en haut ou au centre. La boîte est lue une fois (objet ancré au sol). Petit objet, coupé
+-- à portée de main au lieu d'en haut ou au centre. Cantin 16/12 (HugeGrabNearFoot, lu à la création) : le point de la
+-- boîte de prise réduite autour de son pied (BigItemPrompt.GrabPoint), comme le serveur. La boîte est lue une fois
+-- (objet ancré au sol). Petit objet, coupé
 -- ou boîte illisible : nil, rien ne bouge. Renvoie la connexion (à couper avec l'invite).
 function HugeItems.FollowPoint(point: Attachment, model: Model, root: () -> BasePart?): RBXScriptConnection?
 	local ok, cf, size = pcall(model.GetBoundingBox, model)
@@ -169,11 +178,13 @@ function HugeItems.FollowPoint(point: Attachment, model: Model, root: () -> Base
 		return nil
 	end
 	local box, extent = cf :: CFrame, size :: Vector3
+	local big = BigItemPrompt
+	local nearFoot = big ~= nil and big.NearFootOn() == true
 	local RunService = game:GetService("RunService")
 	return RunService.Heartbeat:Connect(function()
 		local part = root()
 		if part ~= nil and point.Parent ~= nil then
-			point.WorldPosition = HugeItems.ClosestPoint(part.Position, box, extent)
+			point.WorldPosition = if nearFoot then big.GrabPoint(part.Position, box, extent, true) else HugeItems.ClosestPoint(part.Position, box, extent)
 		end
 	end)
 end

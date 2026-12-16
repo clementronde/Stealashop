@@ -133,6 +133,12 @@ local function world(gameId, edit)
 		if cache[path] ~= nil then return cache[path] end
 		local src = assert(SOURCES[path .. ".luau"], "source absente : " .. path)
 		if edit then src = edit(path, src) end
+		-- grosobjets (Cantin 16/12) : ce banc garde la boîte entière de BigItemPrompt (Features.HugeGrabNearFoot coupé dans
+		-- chaque monde ; absent d'un arbre d'avant : rien) ; la boîte de prise réduite autour du pied, allumée en DEV, est
+		-- vérifiée par grosobjets-banc (trou noir, face et coin, invite, normaux inchangés). Copie d'avant : tests.luau.avant-grosobjets.
+		if path == "shared/Config/Features" then
+			src = string.gsub(string.gsub(src, "HugeGrabNearFootDev = true,", "HugeGrabNearFootDev = false,"), "HugeGrabNearFoot = true,", "HugeGrabNearFoot = false,")
+		end
 		local fn = assert(loadstring(src, "=" .. path))
 		local env = setmetatable({
 			script = n, game = fakeGame, Vector3 = { new = v, zero = v(0, 0, 0) }, typeof = fakeTypeof, Instance = Instance, task = fakeTask,
