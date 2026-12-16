@@ -6,6 +6,11 @@
 -- libre ou celle du bot (OwnerUserId = 0), et sur une boutique déjà likée (ShopLiked du serveur, par UserId du propriétaire).
 -- Rien n'est écrit dans le modèle de Clément en dehors de l'invite (enfant « ShopLikePrompt »). Interrupteur coupé (lu au
 -- démarrage) : aucune invite.
+--
+-- Boutique du bot (Cantin 17/12, L-929 point 10 ; Features.ShopLikesBot / ShopLikesBotDev, lu au démarrage) : seul en jeu, un
+-- joueur n'avait aucune invite ouverte (sa boutique, des parcelles libres et celle du bot). Allumé, l'invite s'ouvre aussi sur
+-- la parcelle du bot (OwnerUserId = 0 avec l'attribut BotName de PlotService), jusqu'au ShopLiked(0) du serveur ; bot parti ou
+-- remplacé (BotName change) : de nouveau ouverte. Coupé : coupée sur la boutique du bot, comme avant.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -18,12 +23,15 @@ local Models = require(Shared:WaitForChild("Contract"):WaitForChild("Models"))
 
 local OWNER_ATTRIBUTE = "OwnerUserId" -- PlotService
 local INDEX_ATTRIBUTE = "PlotIndex" -- PlotService
+local BOT_ATTRIBUTE = "BotName" -- PlotService : nom du bot sur sa parcelle (L-929 point 10)
+local BOT_OWNER = 0 -- ShopLiked(0) : la boutique du bot
 
 local localPlayer = Players.LocalPlayer
 
 local ShopLikeController = {}
 
 local net: any = nil
+local botOn = false -- Features.ShopLikesBot (lu au démarrage)
 local liked: { [number]: boolean } = {} -- UserId des propriétaires déjà likés (ShopLiked), pour la session
 local prompts: { [Instance]: ProximityPrompt } = setmetatable({}, { __mode = "k" }) :: any
 local watched: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
@@ -56,7 +64,9 @@ local function refresh(plot: Instance)
 		prompt = created
 	end
 	local owner = plot:GetAttribute(OWNER_ATTRIBUTE)
-	local open = type(owner) == "number" and owner ~= 0 and owner ~= localPlayer.UserId and not liked[owner];
+	local isBot = botOn and owner == 0 and type(plot:GetAttribute(BOT_ATTRIBUTE)) == "string"
+	local open = (type(owner) == "number" and owner ~= 0 and owner ~= localPlayer.UserId and not liked[owner])
+		or (isBot and not liked[BOT_OWNER]);
 	(prompt :: ProximityPrompt).Enabled = open
 end
 
@@ -69,6 +79,12 @@ local function watch(plot: Instance)
 	plot:GetAttributeChangedSignal(OWNER_ATTRIBUTE):Connect(function()
 		refresh(plot)
 	end)
+	if botOn then
+		plot:GetAttributeChangedSignal(BOT_ATTRIBUTE):Connect(function()
+			liked[BOT_OWNER] = nil -- un autre bot (ou plus de bot) : son like repart de zéro, comme au serveur
+			refresh(plot)
+		end)
+	end
 	-- Socle arrivé plus tard (streaming) : l'invite se pose quand une pièce du socle arrive.
 	plot.DescendantAdded:Connect(function(descendant: Instance)
 		local prompt: ProximityPrompt? = prompts[plot]
@@ -86,6 +102,7 @@ function ShopLikeController.Start()
 	if not LiveFeatures.On("ShopLikes") then
 		return
 	end
+	botOn = LiveFeatures.On("ShopLikesBot")
 	net = require(Shared:WaitForChild("Net"):WaitForChild("Net") :: ModuleScript) :: any
 	net.Client.ShopLiked:Connect(function(ownerId: number)
 		if type(ownerId) ~= "number" then
