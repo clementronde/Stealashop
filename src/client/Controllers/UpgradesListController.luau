@@ -46,6 +46,11 @@ local Config = Shared:WaitForChild("Config")
 local SkillTree = require(Config:WaitForChild("SkillTree"))
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local Format = require(Shared:WaitForChild("Format"))
+-- F-048 : repli signalé en DEV, rattachement tardif (Shared/FallbackSignal) ; module absent (faux arbres des bancs) : rien.
+local FallbackSignal: any = (function(): any
+	local module = Shared:FindFirstChild("FallbackSignal")
+	return if module then (require :: any)(module) else { On = function() return false end, Report = function() end, Withdraw = function() end }
+end)()
 local features = require(Config:WaitForChild("Features")) :: any
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
 -- Chantier de fidélité, lot D (F-063, Features.SpendFxL338) : Controllers/UI/SpendFx s'il est là ; absent (bancs à liste de
@@ -652,6 +657,13 @@ local function currentScreen(): Screen?
 		end
 		local bound = bind(clement :: ScreenGui, false)
 		if bound then
+			-- F-048 (Features.FallbackSignal) : l'écran de Clément arrivé après le repli le remplace ; le repli fermé est
+			-- détruit (ses connexions avec lui). Ouvert, il reste jusqu'à sa fermeture. Coupé : le repli reste, comme avant.
+			local old = if FallbackSignal.On() then playerGui:FindFirstChild(FALLBACK) else nil
+			if old and old:IsA("ScreenGui") and not old.Enabled then
+				old:Destroy()
+				FallbackSignal.Withdraw("UpgradesList", `PlayerGui.{SCREEN}`)
+			end
 			return bound
 		end
 		-- Écran de Clément sans List.Template : le repli, plus bas.
@@ -663,6 +675,11 @@ local function currentScreen(): Screen?
 	local fallback = playerGui:FindFirstChild(FALLBACK)
 	if fallback == nil or not fallback:IsA("ScreenGui") then
 		reportOnce("fallback", `[UpgradesList] {SCREEN} absent de PlayerGui : repli gris du code`)
+		FallbackSignal.Report(
+			"UpgradesList",
+			if clement then "écran incomplet : List.Template manquant (ou pas un ScreenGui)" else "écran absent",
+			`PlayerGui.{SCREEN}`
+		)
 		fallback = buildFallback(playerGui)
 	end
 	return bind(fallback :: ScreenGui, true)

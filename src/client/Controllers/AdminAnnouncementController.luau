@@ -37,6 +37,11 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
+-- F-048 : repli signalé en DEV, rattachement tardif (Shared/FallbackSignal) ; module absent (faux arbres des bancs) : rien.
+local FallbackSignal: any = (function(): any
+	local module = Shared:FindFirstChild("FallbackSignal")
+	return if module then (require :: any)(module) else { On = function() return false end, Report = function() end, Withdraw = function() end }
+end)()
 
 -- Config/AdminAnnounce, protégée (absente d'un faux arbre de banc : aucune annonce montrée).
 local Settings: any = (function(): any
@@ -59,6 +64,8 @@ local AdminAnnouncementController = {}
 
 local localPlayer = Players.LocalPlayer
 local view: View? = nil
+-- F-048 : replis construits ici (UI_Announcement ou UI_Announcement_Code), clés faibles.
+local codeScreens: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 local token = 0
 local tweens: { Tween } = {}
 local shownText: string? = nil
@@ -162,13 +169,43 @@ local function current(): View?
 	end
 	-- L'écran de Clément ; incomplet : le repli à côté, sous un autre nom (son écran n'est pas touché).
 	local clement = playerGui:FindFirstChild(Settings.Screen)
+	-- F-048 (Features.FallbackSignal) : l'écran de Clément arrivé après un repli nommé comme lui est trouvé (jamais le
+	-- repli à sa place) ; complet, les replis sont retirés. Coupé : la recherche d'avant.
+	local signalOn = FallbackSignal.On()
+	if signalOn then
+		clement = nil
+		for _, child in playerGui:GetChildren() do
+			if child.Name == Settings.Screen and not codeScreens[child] then
+				clement = child
+				break
+			end
+		end
+	end
 	local made = complete(clement, false)
+	if made and signalOn then
+		for old in codeScreens do
+			if old.Parent ~= nil and (old.Name == Settings.Screen or old.Name == `{Settings.Screen}_Code`) then
+				old:Destroy()
+				FallbackSignal.Withdraw("AdminAnnouncement", `PlayerGui.{Settings.Screen}`)
+			end
+		end
+	end
 	if made == nil then
 		if clement ~= nil then
 			warn(`[AdminAnnouncementController] {Settings.Screen} sans Banner.Message (TextLabel) : repli du code`)
 		end
+		FallbackSignal.Report(
+			"AdminAnnouncement",
+			if clement ~= nil then "écran incomplet : Banner.Message (TextLabel) manquant" else "écran absent",
+			`PlayerGui.{Settings.Screen}`
+		)
 		local name = if clement ~= nil then `{Settings.Screen}_Code` else Settings.Screen
-		made = complete(playerGui:FindFirstChild(name), true) or complete(build(playerGui, name), true)
+		made = complete(playerGui:FindFirstChild(name), true)
+		if made == nil then
+			local built = build(playerGui, name)
+			codeScreens[built] = true
+			made = complete(built, true)
+		end
 	end
 	if made then
 		made.gui.Enabled = false
@@ -367,6 +404,11 @@ local function chatView(): Chat?
 	local clement = playerGui:FindFirstChild(Settings.ChatScreen)
 	local made = complete(clement)
 	if made == nil then
+		FallbackSignal.Report(
+			"AnnounceChat",
+			if clement ~= nil then "écran incomplet : Root et Root.Line (GuiObject) attendus" else "écran absent",
+			`PlayerGui.{Settings.ChatScreen}`
+		)
 		local name = if clement ~= nil then `{Settings.ChatScreen}_Code` else Settings.ChatScreen
 		made = complete(playerGui:FindFirstChild(name)) or complete(buildChat(playerGui, name))
 	end

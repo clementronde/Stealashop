@@ -55,6 +55,11 @@ local ConfigFolder = Shared:WaitForChild("Config")
 local Tutorial = require(ConfigFolder:WaitForChild("Tutorial"))
 local Features = require(ConfigFolder:WaitForChild("Features")) :: any
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
+-- F-048 : repli signalé en DEV (Shared/FallbackSignal) ; module absent (faux arbres des bancs) : rien.
+local FallbackSignal: any = (function(): any
+	local module = Shared:FindFirstChild("FallbackSignal")
+	return if module then (require :: any)(module) else { On = function() return false end, Report = function() end, Withdraw = function() end }
+end)()
 
 -- Config/ProductIds absent : IsDev faux (PROD).
 local isDev = (function(): boolean
@@ -292,6 +297,7 @@ local function makeSmash(): BillboardGui?
 		billboard = template:Clone() :: BillboardGui
 		smashFallback = false
 	else
+		FallbackSignal.Report("TutorialSmash", "billboard absent (ou pas un BillboardGui)", `ReplicatedStorage.{ASSETS}.{UI_FOLDER}.{SMASH.Asset}`)
 		-- Repli V0, gris et sans style : un texte toujours devant, visible de loin.
 		billboard = Instance.new("BillboardGui")
 		billboard.Name = SMASH_FALLBACK
@@ -658,6 +664,7 @@ local function resolveInvite(needed: boolean): Invite?
 		if fallbackInvite then
 			fallbackInvite.gui:Destroy()
 			fallbackInvite = nil
+			FallbackSignal.Withdraw("TutorialInvite", `PlayerGui.{PLACE.Screen}`)
 		end
 		return cached
 	end
@@ -666,6 +673,11 @@ local function resolveInvite(needed: boolean): Invite?
 		fallbackInvite = nil
 	end
 	if fallbackInvite == nil and needed then
+		FallbackSignal.Report(
+			"TutorialInvite",
+			if screen then `classe inattendue ({screen.ClassName} au lieu de ScreenGui)` else "écran absent",
+			`PlayerGui.{PLACE.Screen}`
+		)
 		fallbackInvite = makeFallbackInvite(gui)
 	end
 	return fallbackInvite

@@ -107,6 +107,11 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Tutorial = require(Shared:WaitForChild("Config"):WaitForChild("Tutorial"))
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
+-- F-048 : repli signalé en DEV (Shared/FallbackSignal) ; module absent (faux arbres des bancs) : rien.
+local FallbackSignal: any = (function(): any
+	local module = Shared:FindFirstChild("FallbackSignal")
+	return if module then (require :: any)(module) else { On = function() return false end, Report = function() end, Withdraw = function() end }
+end)()
 local TutorialTasks = require(Shared:WaitForChild("TutorialTasks"))
 -- a532 : bulle cachée tant que l'écran de chargement n'est pas fermé (Features.LoadingReal / LoadingRealDev).
 -- Shared/LoadingGate absent (anciens arbres) : rien n'attend.
@@ -603,6 +608,7 @@ local function resolveView(needed: boolean): View?
 		if fallback then
 			fallback.gui:Destroy()
 			fallback = nil
+			FallbackSignal.Withdraw("Tutorial", `PlayerGui.{SCREEN_NAME}`)
 		end
 		return view
 	end
@@ -610,6 +616,11 @@ local function resolveView(needed: boolean): View?
 		fallback = nil
 	end
 	if fallback == nil and needed then
+		FallbackSignal.Report(
+			"Tutorial",
+			if gui:FindFirstChild(SCREEN_NAME) then "écran présent mais refusé (éléments du contrat UI_Tutorial)" else "écran absent",
+			`PlayerGui.{SCREEN_NAME}`
+		)
 		fallback = makeFallback(gui)
 	end
 	return fallback

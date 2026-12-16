@@ -90,6 +90,11 @@ local Admin = require(Shared:WaitForChild("Config"):WaitForChild("Admin"))
 local AdminLists = require(Shared:WaitForChild("AdminLists"))
 local LiveEvents = require(Shared:WaitForChild("Config"):WaitForChild("LiveEvents")) -- 10/12 : événements permis en PROD
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
+-- F-048 : repli signalé en DEV (Shared/FallbackSignal) ; module absent (faux arbres des bancs) : rien.
+local FallbackSignal: any = (function(): any
+	local module = Shared:FindFirstChild("FallbackSignal")
+	return if module then (require :: any)(module) else { On = function() return false end, Report = function() end, Withdraw = function() end }
+end)()
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
 
 -- 11/12 : Config/AdminAbuse, protégée (absente d'un faux arbre de banc : pas d'onglet ADMIN ABUSE).
@@ -961,6 +966,7 @@ local function forceSection(gui: ScreenGui): Instance?
 		reportOnce("force", `[Admin] {SCREEN}.GiveSection introuvable : ForceSection pas construite`)
 		return nil
 	end
+	FallbackSignal.Report("AdminForceSection", "section absente : section grise du code", `PlayerGui.{SCREEN}.ForceSection`)
 	local section = Instance.new("Frame")
 	section.Name = "ForceSection"
 	section.BackgroundTransparency = 1
@@ -1040,6 +1046,7 @@ local function rollSection(gui: ScreenGui): Instance?
 		reportOnce("roll", `[Admin] {SCREEN}.ForceSection introuvable : RollSection pas construite`)
 		return nil
 	end
+	FallbackSignal.Report("AdminRollSection", "section absente : section grise du code", `PlayerGui.{SCREEN}.RollSection`)
 	local section = Instance.new("Frame")
 	section.Name = "RollSection"
 	section.BackgroundTransparency = 1
@@ -1313,6 +1320,7 @@ local function bindAbuse(current: Screen, gui: ScreenGui)
 	end
 	local section = Find.path(gui, ABUSE_SECTION)
 	if section == nil and not noFallback() then
+		FallbackSignal.Report("AdminAbuseSection", "section absente : section grise du code", `PlayerGui.{SCREEN}.{ABUSE_SECTION}`)
 		local ok, built = pcall(buildAbuseSection, gui)
 		section = if ok then built else nil
 		if not ok then
@@ -1695,6 +1703,7 @@ local function bindAnnounce(current: Screen, gui: ScreenGui)
 	end
 	local section = Find.path(gui, ANNOUNCE_SECTION)
 	if section == nil and not noFallback() then
+		FallbackSignal.Report("AdminAnnounceSection", "section absente : section grise du code", `PlayerGui.{SCREEN}.{ANNOUNCE_SECTION}`)
 		local ok, built = pcall(buildAnnounceSection, gui)
 		section = if ok then built else nil
 		if not ok then

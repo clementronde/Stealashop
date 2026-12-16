@@ -46,6 +46,11 @@ local Features = require(Config:WaitForChild("Features")) :: any
 local ProductIds = require(Config:WaitForChild("ProductIds")) :: any
 local Monetization = require(Config:WaitForChild("Monetization")) :: any
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find")) :: any
+-- F-048 : repli signalé en DEV (Shared/FallbackSignal) ; module absent (faux arbres des bancs) : rien.
+local FallbackSignal: any = (function(): any
+	local module = Shared:FindFirstChild("FallbackSignal")
+	return if module then (require :: any)(module) else { On = function() return false end, Report = function() end, Withdraw = function() end }
+end)()
 
 type TiersApi = {
 	price: (id: number) -> number?,
@@ -310,7 +315,15 @@ local function ensureGui(): (BillboardGui?, GuiButton?)
 	made.Size = UDim2.fromOffset(SIZE.X, SIZE.Y)
 	made.SizeOffset = Vector2.new(0, -0.5) -- le haut du bouton au point : sous le panneau
 	made.Enabled = false
-	local pick = copyOfHudButton() or buildFallback()
+	local copied = copyOfHudButton()
+	if copied == nil then
+		FallbackSignal.Report(
+			"TreadmillTierButton",
+			`élément {HUD_BUTTON} (bouton avec Label) manquant : bouton gris du code`,
+			`PlayerGui.{HUD_NAME}.{HUD_BUTTON}`
+		)
+	end
+	local pick = copied or buildFallback()
 	pick.Name = "TierButton"
 	pick.AnchorPoint = Vector2.zero
 	pick.Position = UDim2.fromScale(0, 0)

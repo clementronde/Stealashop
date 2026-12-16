@@ -126,6 +126,11 @@ local function vaultBreakOn(): boolean
 end
 local Settings = require(Shared:WaitForChild("Config"):WaitForChild("Settings"))
 local MarkerSounds = require(Shared:WaitForChild("Anim"):WaitForChild("MarkerSounds"))
+-- F-048 : repli signalé en DEV (Shared/FallbackSignal) ; module absent (faux arbres des bancs) : rien.
+local FallbackSignal: any = (function(): any
+	local module = Shared:FindFirstChild("FallbackSignal")
+	return if module then (require :: any)(module) else { On = function() return false end, Report = function() end, Withdraw = function() end }
+end)()
 -- a519 (L-448) : arrêt sur image partagé avec l'arrêt au marqueur Impact (Shared/Anim/StrikeFeel.hold), pour que deux
 -- arrêts en même temps ne laissent pas une piste figée. Absent : l'arrêt d'avant, tel quel.
 local strikeHold: ((track: AnimationTrack, duration: number) -> ())? = (function()
@@ -1483,6 +1488,11 @@ local function brokenLabel(): (GuiObject?, ScreenGui?)
 	if existing and existing.Parent and existing.Parent.Parent then
 		return existing, nil
 	end
+	FallbackSignal.Report(
+		"Shatter",
+		if screen then `écran incomplet : {Assets.BrokenLabel} (GuiObject) manquant (ou pas un ScreenGui)` else "écran absent",
+		`PlayerGui.{Assets.BrokenScreen}`
+	)
 	local holder = Instance.new("ScreenGui")
 	holder.Name = "ShatterText_V0"
 	holder.ResetOnSpawn = false

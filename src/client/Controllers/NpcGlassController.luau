@@ -31,6 +31,11 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Contract = Shared:WaitForChild("Contract")
 local Find = require(Contract:WaitForChild("Find"))
 local UI = require(Contract:WaitForChild("UI"))
+-- F-048 : repli signalé en DEV (Shared/FallbackSignal) ; module absent (faux arbres des bancs) : rien.
+local FallbackSignal: any = (function(): any
+	local module = Shared:FindFirstChild("FallbackSignal")
+	return if module then (require :: any)(module) else { On = function() return false end, Report = function() end, Withdraw = function() end }
+end)()
 local ConfigFolder = Shared:WaitForChild("Config")
 local Shatter = require(ConfigFolder:WaitForChild("Shatter"))
 local Features = require(ConfigFolder:WaitForChild("Features")) :: any
@@ -150,6 +155,11 @@ local function makeCountdown(store: Instance, window: Instance): Countdown?
 		gui = base:Clone()
 	else
 		-- V0 gris, tant que BB_WindowHP n'est pas livrée.
+		FallbackSignal.Report(
+			"WindowHP",
+			"billboard absent (ou pas un BillboardGui)",
+			`ReplicatedStorage.{table.concat(UI.BillboardFolder, ".")}.{BILLBOARD_NAME}`
+		)
 		gui = Instance.new("BillboardGui")
 		gui.Size = UDim2.fromScale(6, 2) -- studs
 		gui.StudsOffset = Vector3.new(0, 7, 0)

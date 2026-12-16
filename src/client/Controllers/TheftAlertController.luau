@@ -76,6 +76,11 @@ local MarkerSounds = require(Shared:WaitForChild("Anim"):WaitForChild("MarkerSou
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
 local Formulas = require(Config:WaitForChild("Formulas"))
 local Format = require(Shared:WaitForChild("Format"))
+-- F-048 : repli signalé en DEV (Shared/FallbackSignal) ; module absent (faux arbres des bancs) : rien.
+local FallbackSignal: any = (function(): any
+	local module = Shared:FindFirstChild("FallbackSignal")
+	return if module then (require :: any)(module) else { On = function() return false end, Report = function() end, Withdraw = function() end }
+end)()
 local Icons = require(Shared:WaitForChild("Contract"):WaitForChild("Icons"))
 
 -- Un vol en cours chez le joueur local, tel qu'annoncé par le serveur.
@@ -374,6 +379,7 @@ local function resolveView(needed: boolean): View?
 		if fallback then
 			fallback.gui:Destroy()
 			fallback = nil
+			FallbackSignal.Withdraw("TheftAlert", `PlayerGui.{SCREEN_NAME}`)
 		end
 		local current = view
 		if current and current.gui == screen then
@@ -385,6 +391,7 @@ local function resolveView(needed: boolean): View?
 		fallback = nil
 	end
 	if fallback == nil and needed then
+		FallbackSignal.Report("TheftAlert", "écran absent", `PlayerGui.{SCREEN_NAME}`)
 		fallback = makeFallback(gui)
 	end
 	return fallback

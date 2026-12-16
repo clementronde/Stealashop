@@ -37,6 +37,11 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Config = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")
+-- F-048 : repli signalé en DEV (Shared/FallbackSignal) ; module absent (faux arbres des bancs) : rien.
+local FallbackSignal: any = (function(): any
+	local module = ReplicatedStorage:WaitForChild("Shared"):FindFirstChild("FallbackSignal")
+	return if module then (require :: any)(module) else { On = function() return false end, Report = function() end, Withdraw = function() end }
+end)()
 local Boosts = require(Config:WaitForChild("Boosts")) :: any
 local HeldItem = require(Config:WaitForChild("HeldItem")) :: any
 
@@ -395,6 +400,11 @@ local function writeText(text: string?)
 	end
 	if fallbackLabel == nil or fallbackLabel.Parent == nil or (fallbackLabel.Parent :: Instance).Parent ~= playerGui then
 		-- Repli V0 (Clément livrera UI_Invisible) : texte au centre, un peu au-dessus du personnage, rien en haut de l'écran.
+		FallbackSignal.Report(
+			"Invisible",
+			if screen then `écran incomplet : {LABEL_NAME} (TextLabel) manquant (ou pas un ScreenGui)` else "écran absent",
+			`PlayerGui.{SCREEN_NAME}`
+		)
 		local gui = Instance.new("ScreenGui")
 		gui.Name = FALLBACK_SCREEN
 		gui.ResetOnSpawn = false

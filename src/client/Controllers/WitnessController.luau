@@ -85,6 +85,14 @@ local LiveFeatures = (function(): any
 	local ok, result = pcall(require, module :: any)
 	return if ok and type(result) == "table" then result else nil
 end)()
+-- F-048 (Features.FallbackSignal) : repli signalé en DEV ; absent (faux arbres des bancs) : rien.
+local FallbackSignal: any = (function(): any
+	local module = Shared:FindFirstChild("FallbackSignal")
+	local ok, result = pcall(function(): any
+		return if module then (require :: any)(module) else nil
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)()
 
 export type State = {
 	Witness: Model,
@@ -697,6 +705,9 @@ local function searchIcon(bubble: Bubble): GuiObject?
 		label.Parent = bubble.gui
 	end
 	sayOnce("searchIcon", `{name} absent de la bulle du vigile : loupe de secours du code (« {label.Text} »)`)
+	if FallbackSignal then
+		FallbackSignal.Report("WitnessSearchIcon", `élément {name} manquant : loupe de secours du code`, `bulle du vigile.{name}`)
+	end
 	bubble.search = label
 	return label
 end

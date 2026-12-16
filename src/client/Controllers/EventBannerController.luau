@@ -46,6 +46,11 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local LiveEvents = require(Shared:WaitForChild("Config"):WaitForChild("LiveEvents"))
 local Monetization = require(Shared:WaitForChild("Config"):WaitForChild("Monetization"))
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
+-- F-048 : repli signalé en DEV (Shared/FallbackSignal) ; module absent (faux arbres des bancs) : rien.
+local FallbackSignal: any = (function(): any
+	local module = Shared:FindFirstChild("FallbackSignal")
+	return if module then (require :: any)(module) else { On = function() return false end, Report = function() end, Withdraw = function() end }
+end)()
 
 export type BannerState = {
 	Id: string?,
@@ -420,6 +425,7 @@ local function showRows(gui: ScreenGui, list: { any })
 			row = template:Clone()
 			row.Parent = template.Parent
 		else
+			FallbackSignal.Report("EventBannerRow", "élément List.Template manquant : lignes grises du code", `PlayerGui.{SCREEN_NAME}.List.Template`)
 			row = fallbackRow(fallbackRows(gui))
 		end
 		row.Name = `Row_{#rows + 1}`

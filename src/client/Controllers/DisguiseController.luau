@@ -30,6 +30,11 @@ local SkillTree = require(Config:WaitForChild("SkillTree"))
 local Zones = require(Config:WaitForChild("Zones"))
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local Format = require(Shared:WaitForChild("Format"))
+-- F-048 : repli signalé en DEV, rattachement tardif (Shared/FallbackSignal) ; module absent (faux arbres des bancs) : rien.
+local FallbackSignal: any = (function(): any
+	local module = Shared:FindFirstChild("FallbackSignal")
+	return if module then (require :: any)(module) else { On = function() return false end, Report = function() end, Withdraw = function() end }
+end)()
 
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
 
@@ -218,6 +223,20 @@ local function currentPicker(): Picker?
 	local current = picker
 	if current and current.gui.Parent == playerGui and current.fallback == fallback then
 		return current
+	end
+	if fallback then
+		FallbackSignal.Report(
+			"DisguisePicker",
+			if found then `classe inattendue ({found.ClassName} au lieu de ScreenGui)` else "écran absent",
+			`PlayerGui.{CLIENT.Screen}`
+		)
+	elseif FallbackSignal.On() then
+		-- F-048 : l'écran de Clément arrivé après le repli le remplace ; le repli (et ses connexions) est détruit.
+		local old = playerGui:FindFirstChild(FALLBACK_SCREEN)
+		if old then
+			old:Destroy()
+			FallbackSignal.Withdraw("DisguisePicker", `PlayerGui.{CLIENT.Screen}`)
+		end
 	end
 	local gui: ScreenGui = if fallback then (playerGui:FindFirstChild(FALLBACK_SCREEN) :: ScreenGui?) or buildFallback(playerGui) else found :: ScreenGui
 	local list = Find.path(gui, "ZoneList")
@@ -480,6 +499,7 @@ local function refreshTimer(disguised: boolean)
 		if found and found:IsA("ScreenGui") then
 			gui = found
 		elseif disguised then
+			FallbackSignal.Report("DisguiseTimer", "écran absent", `PlayerGui.{CLIENT.TimerScreen}`)
 			local created = Instance.new("ScreenGui")
 			created.Name = FALLBACK_TIMER
 			created.ResetOnSpawn = false

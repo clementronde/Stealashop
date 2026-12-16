@@ -38,6 +38,11 @@ local Features = require(Config:WaitForChild("Features"))
 local ProductIds = require(Config:WaitForChild("ProductIds"))
 local SkillTree = require(Config:WaitForChild("SkillTree"))
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
+-- F-048 : repli signalé en DEV (Shared/FallbackSignal) ; module absent (faux arbres des bancs) : rien.
+local FallbackSignal: any = (function(): any
+	local module = Shared:FindFirstChild("FallbackSignal")
+	return if module then (require :: any)(module) else { On = function() return false end, Report = function() end, Withdraw = function() end }
+end)()
 
 local PLOT_TAG = "PlayerPlot" -- contrat 2.1
 local DOOR_NAME = "PlotDoor"
@@ -304,6 +309,7 @@ local function makeGate(plot: Model): Gate?
 	local source = GATE_ASSET
 	local model = copyAsset(pivot, width)
 	if model == nil then
+		FallbackSignal.Report("LockGate", "modèle absent : grille grise du code", `ReplicatedStorage.Assets.{GATE_ASSET}`)
 		source = "V0"
 		model = buildFallback(pivot, width, height)
 	end

@@ -220,6 +220,11 @@ local Unbox = require(Config:WaitForChild("Unbox"))
 local ShelfOpen = require(Config:WaitForChild("ShelfOpen"))
 local AlertBadge = require(Shared:WaitForChild("AlertBadge"))
 local Format = require(Shared:WaitForChild("Format"))
+-- F-048 : repli signalé en DEV (Shared/FallbackSignal) ; module absent (faux arbres des bancs) : rien.
+local FallbackSignal: any = (function(): any
+	local module = Shared:FindFirstChild("FallbackSignal")
+	return if module then (require :: any)(module) else { On = function() return false end, Report = function() end, Withdraw = function() end }
+end)()
 local InventoryState = require(Shared:WaitForChild("InventoryState"))
 local Gamepad = require(Shared:WaitForChild("Gamepad")) -- a419 : pose au sol à la manette
 local Contract = Shared:WaitForChild("Contract")
@@ -1883,6 +1888,11 @@ local function bind(gui: ScreenGui)
 			template = if tools then tools.template else nil
 			borrowed = template ~= nil
 			reportOnce("template:Potions", `[Inventory] {name}.PotionsSection.Cards.Template absent : cartes de potion sur le Template de ToolsSection (V0)`)
+			FallbackSignal.Report(
+				"InventoryPotions",
+				"élément PotionsSection.Cards.Template manquant : cartes de potion sur le Template des outils",
+				`PlayerGui.{name}.PotionsSection.Cards.Template`
+			)
 		elseif missing then
 			reportOnce(`template:{tabName}`, `[Inventory] {name}.{tabName}Section.Cards.Template introuvable : section vide`)
 		end

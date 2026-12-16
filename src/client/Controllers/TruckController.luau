@@ -97,6 +97,11 @@ local Shatter = require(Config:WaitForChild("Shatter"))
 local TruckEvent = require(Config:WaitForChild("TruckEvent"))
 local Contract = Shared:WaitForChild("Contract")
 local Find = require(Contract:WaitForChild("Find"))
+-- F-048 : repli signalé en DEV (Shared/FallbackSignal) ; module absent (faux arbres des bancs) : rien.
+local FallbackSignal: any = (function(): any
+	local module = Shared:FindFirstChild("FallbackSignal")
+	return if module then (require :: any)(module) else { On = function() return false end, Report = function() end, Withdraw = function() end }
+end)()
 local UI = require(Contract:WaitForChild("UI"))
 local Format = require(Shared:WaitForChild("Format"))
 
@@ -346,6 +351,11 @@ local function billboardTemplate(): (BillboardGui?, boolean)
 	end
 	local folder = table.concat(UI.BillboardFolder, ".")
 	local fallback = billboard(FALLBACK_BILLBOARD)
+	FallbackSignal.Report(
+		"TruckHP",
+		if fallback then `billboard absent : copie agrandie de {FALLBACK_BILLBOARD}` else `billboard absent, {FALLBACK_BILLBOARD} aussi : pas de barre`,
+		`ReplicatedStorage.{folder}.{BILLBOARD_NAME}`
+	)
 	if fallback then
 		once(
 			"billboard.fallback",
@@ -1306,6 +1316,7 @@ local function trailTemplate(): Instance?
 	local found = if assets then assets:FindFirstChild(TRAIL_ASSET, true) else nil
 	if found == nil then
 		once("trail", `{TRAIL_ASSET} absent de ReplicatedStorage/{ASSETS_NAME} : traînée V0 blanche sur les colis du camion`)
+		FallbackSignal.Report("BoxTrail", "traînée absente : traînée blanche du code", `ReplicatedStorage.{ASSETS_NAME}.{TRAIL_ASSET}`)
 	end
 	return found
 end

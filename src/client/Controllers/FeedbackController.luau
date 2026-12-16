@@ -28,6 +28,11 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Feedback = require(Shared:WaitForChild("Config"):WaitForChild("Feedback"))
 local LiveFeatures = require(Shared:WaitForChild("LiveFeatures"))
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
+-- F-048 : repli signalé en DEV (FallbackSignal) (Shared/FallbackSignal) ; module absent (faux arbres des bancs) : rien.
+local FallbackSignal: any = (function(): any
+	local module = Shared:FindFirstChild("FallbackSignal")
+	return if module then (require :: any)(module) else { On = function() return false end, Report = function() end, Withdraw = function() end }
+end)()
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion")) -- a290 : clic des boutons par Motion.Activated
 -- Lot D (F-042) : Controllers/UI/PressedState s'il est là ; absent (bancs à liste de modules fixe) : l'anneau, comme avant.
 local PressedState: any = (function(): any
@@ -376,6 +381,11 @@ function FeedbackController.Start()
 	if existing and existing:IsA("ScreenGui") then
 		bindScreen(existing)
 	else
+		FallbackSignal.Report(
+			"Feedback",
+			if existing then `classe inattendue ({existing.ClassName} au lieu de ScreenGui)` else "écran absent au démarrage",
+			`PlayerGui.{Feedback.ScreenName}`
+		)
 		local built = buildFallback(playerGui)
 		fallback = built
 		bindScreen(built)
@@ -400,6 +410,7 @@ function FeedbackController.Start()
 			end
 			if old then
 				old:Destroy()
+				FallbackSignal.Withdraw("Feedback", `PlayerGui.{Feedback.ScreenName}`)
 			end
 		end)
 	end

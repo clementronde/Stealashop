@@ -45,6 +45,11 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local LiveEvents = require(Shared:WaitForChild("Config"):WaitForChild("LiveEvents"))
 local Monetization = require(Shared:WaitForChild("Config"):WaitForChild("Monetization"))
+-- F-048 : repli signalé en DEV (Shared/FallbackSignal) ; module absent (faux arbres des bancs) : rien.
+local FallbackSignal: any = (function(): any
+	local module = Shared:FindFirstChild("FallbackSignal")
+	return if module then (require :: any)(module) else { On = function() return false end, Report = function() end, Withdraw = function() end }
+end)()
 
 export type Entry = {
 	Key: string,
@@ -480,6 +485,15 @@ local function ensureGui(): boolean
 	f2rMode = false
 	if EventPillsController.F2ROn() then
 		local screen, ribbon, pill = findF2R()
+		if not (screen and ribbon and pill) then
+			FallbackSignal.Report(
+				"EventPills",
+				if playerGui:FindFirstChild("UI_EventPills_F2R")
+					then "écran incomplet : Ribbon (TextLabel) et Pills > Pill_* (Icon, FactorLabel, Hit, Bubble…) attendus"
+					else "écran absent",
+				"PlayerGui.UI_EventPills_F2R"
+			)
+		end
 		if screen and ribbon and pill then
 			-- Clone de l'écran de Clément : le catalogue de la maquette et la pastille d'exemple sont retirés, la pastille et le
 			-- ruban d'exemple gardés comme modèles ; la liste de pastilles reçoit un rangement (UIListLayout), rien d'autre.

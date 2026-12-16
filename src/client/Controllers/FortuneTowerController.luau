@@ -39,6 +39,11 @@ local FortuneTower = require(Config:WaitForChild("FortuneTower"))
 local Shatter = require(Config:WaitForChild("Shatter"))
 local Contract = Shared:WaitForChild("Contract")
 local Find = require(Contract:WaitForChild("Find"))
+-- F-048 : repli signalé en DEV (Shared/FallbackSignal) ; module absent (faux arbres des bancs) : rien.
+local FallbackSignal: any = (function(): any
+	local module = Shared:FindFirstChild("FallbackSignal")
+	return if module then (require :: any)(module) else { On = function() return false end, Report = function() end, Withdraw = function() end }
+end)()
 local UI = require(Contract:WaitForChild("UI"))
 local Format = require(Shared:WaitForChild("Format"))
 
@@ -134,6 +139,11 @@ local function billboardTemplate(): (BillboardGui?, boolean)
 		end
 	end
 	local fallback = billboard(FALLBACK_BILLBOARD)
+	FallbackSignal.Report(
+		"FortuneHP",
+		if fallback then `billboard absent (et BB_TruckHP) : copie agrandie de {FALLBACK_BILLBOARD}` else "billboard absent, sans repli : pas de barre",
+		"ReplicatedStorage.Assets.UI.BB_FortuneHP"
+	)
 	if fallback then
 		once("fallback", `BB_FortuneHP et BB_TruckHP absents : barre de la vitrine = copie de {FALLBACK_BILLBOARD} agrandie`)
 		return fallback, true
