@@ -45,7 +45,7 @@ check(Alert ~= nil and type(Alert.ZoneRange) == "function" and type(Cone.RangeOf
 
 ---------------------------------------------------------------- calculs
 if BASE == "calcul" and Alert then
-	local want = { 0, 5, 10, 15, 20, 25 }
+	local want = { 0, 5, 40 / 3, 15, 20, 25 } -- Cantin 16/12 : zone 3 un tiers plus loin
 	for z = 1, 6 do
 		local r = Alert.ZoneRange(z)
 		if ON then
@@ -240,7 +240,7 @@ if BASE ~= "calcul" then
 		if BASE == "zone3" then
 			local other = patrollerOf(STORE_B)
 			local otherAttr = if other then other:GetAttribute(ATTR) else nil
-			check(attr == 0 and otherAttr == 10, "C0 vigile de zone 1 : 0 ; vigile du magasin de zone 3 : 10 (" .. tostring(otherAttr) .. ")")
+			check(attr == 0 and type(otherAttr) == "number" and math.abs(otherAttr - 40 / 3) < 1e-6, "C0 vigile de zone 1 : 0 ; vigile du magasin de zone 3 : 13,33 (" .. tostring(otherAttr) .. ")")
 			for guard in Guard._AlertGauges do
 				if guard.model == model then
 					guard.zone = 3 -- le vigile du 1er magasin (ouvert) passe en zone 3
@@ -248,7 +248,7 @@ if BASE ~= "calcul" then
 			end
 			advance(0.2)
 			attr = model:GetAttribute(ATTR)
-			check(attr == 10 and gauge ~= nil and Alert.Range(gauge) == 10, "C1 passé en zone 3 : attribut GuardLightRange 10 (" .. tostring(attr) .. ")")
+			check(type(attr) == "number" and math.abs(attr - 40 / 3) < 1e-6 and gauge ~= nil and math.abs(Alert.Range(gauge) - 40 / 3) < 1e-6, "C1 passé en zone 3 : attribut GuardLightRange 13,33 (" .. tostring(attr) .. ")")
 			local far, litFar = watch(at13, 1.5)
 			check(far == 0 and not litFar, "C2 à 13 studs (portée 10, marges 1 + 1) : pas vu, IsInGuardLight faux")
 			local ok, rec = drawn()
