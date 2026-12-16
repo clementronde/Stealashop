@@ -1931,6 +1931,10 @@ end
 -- toutes les zones dans List (une copie de List.ZoneSection par zone, faite par le code ; Find.path trouve le modèle en
 -- premier, premier enfant de List) ; ZonePanel.* devient ZoneSection.ZoneHeader.* ; Cards est un Frame par zone ; plus
 -- de Zone2Tab.
+-- L-930 (Index v19, 16/12) : ZonePanel (frère d'ItemPanel dans Body) reçoit le prix de zone (ZonePrizeLabel, PrizeIcon.Icon,
+-- ZonePrizeName, ClaimButton), un seul bloc pour tout l'écran ; ZoneHeader = ZoneIcon, ZoneName, ZoneCount (racine) : plus
+-- de ZoneBar.* ni de ClaimButton dans l'en-tête ; ItemPanel sans Rarity ni ClaimedLabel. L-931 point 2 : ZoneIcon.Icon =
+-- UI_Icon_Zone<n> (Decals d'Assets/Icons, posés par Clément).
 table.insert(UI.Screens, {
 	Name = "UI_Index",
 	Class = "ScreenGui",
@@ -1949,9 +1953,9 @@ table.insert(UI.Screens, {
 		{ Path = "ItemPanel.BigIcon.Icon" },
 		{ Path = "ItemPanel.ItemName" },
 		{ Path = "ItemPanel.EarnsValue" },
-		{ Path = "ZoneHeader.ClaimButton", Class = BUTTON },
-		{ Path = "ZoneHeader.ClaimButton.Label" },
-		{ Path = "ZoneHeader.ZonePrizeName" },
+		{ Path = "ZonePanel.ClaimButton", Class = BUTTON },
+		{ Path = "ZonePanel.ClaimButton.Label" },
+		{ Path = "ZonePanel.ZonePrizeName" },
 		{ Path = "UnlockedBar.Counter" },
 		{ Path = "Cards.Template.Silhouette", Optional = true },
 		{ Path = "Cards.Template.Selected", Optional = true },
@@ -1961,15 +1965,12 @@ table.insert(UI.Screens, {
 		{ Path = "ZoneHeader.ZoneName", Optional = true },
 		{ Path = "ZoneHeader.ZoneIcon.Icon", Optional = true },
 		{ Path = "ZoneHeader.ZoneIcon.Silhouette", Optional = true },
-		{ Path = "ZoneHeader.ZoneBar.Fill", Optional = true },
-		{ Path = "ZoneHeader.ZoneBar.ZoneCount", Optional = true },
-		{ Path = "ZoneHeader.ZoneBar.ZonePercent", Optional = true },
-		{ Path = "ZoneHeader.PrizeIcon.Icon", Optional = true },
-		{ Path = "ZoneHeader.ZonePrizeLabel", Optional = true },
-		{ Path = "ZoneHeader.ClaimButton.Dim", Optional = true },
-		{ Path = "ZoneHeader.ClaimButton.PrizeLock", Optional = true },
-		{ Path = "ItemPanel.Rarity", Optional = true },
-		{ Path = "ItemPanel.ClaimedLabel", Optional = true },
+		{ Path = "ZoneHeader.ZoneCount", Optional = true },
+		{ Path = "ZonePanel.PrizeIcon.Icon", Optional = true },
+		{ Path = "ZonePanel.ZonePrizeLabel", Optional = true },
+		{ Path = "ZonePanel.ClaimButton.Dim", Optional = true },
+		{ Path = "ZonePanel.ClaimButton.PrizeLock", Optional = true },
+		{ Path = "ItemPanel.EarnsLabel", Optional = true },
 		{ Path = "ItemPanel.NotFoundLabel", Optional = true },
 		{ Path = "ItemPanel.DetailMutations", Optional = true },
 		{ Path = "UnlockedBar.Fill", Optional = true },

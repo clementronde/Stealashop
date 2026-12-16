@@ -10,6 +10,7 @@
 #            descend), MUTATIONS, CLAIM ALL (N), ClaimIndexReward envoyé, ScrollThumb, fermeture
 #   renomme  allumé, le même écran renommé UI_Index : lu de même
 #   apercus  allumé, l'écran avec les aperçus de la maquette : Preview_* retirés, rien d'aperçu cloné
+#   sansicone allumé, aucun Decal UI_Icon_Zone<n> : l'image de l'écran reste, avertissement par zone, le reste marche (L-931)
 #   contrat  le contrôle de contrat de Clément (Contract/UI, Find) rejoué sur f2r_ui_index_code_pret.luau nommé UI_Index : 0 rouge
 #   coupe    IndexF2R et IndexF2RDev coupés : UI_Index_v3 comme avant, l'écran validé pas touché, UI_Index éteint
 #   ancien   allumé, seul UI_Index_v3 livré : comme avant
@@ -30,7 +31,7 @@ ROOT="${1:-/c/StealAShop}"
 ROOT="${ROOT%/src}"
 shift || true
 LUAU="$HOME/.rokit/bin/luau.exe"
-LABEL="banc indexf2r (Index validé v18c UI_Index_F2R, L-910, L-917)"
+LABEL="banc indexf2r (Index validé v19 UI_Index_F2R, L-910, L-917, L-930, L-931)"
 B="$NOTES/a117-banc/autres-bancs/a40-v3"
 A53="$NOTES/a53-banc"
 PRET="$ROOT/tools/clement/f2r_ui_index_code_pret.luau"
@@ -38,7 +39,7 @@ APERCUS="$ROOT/tools/clement/f2r_ui_index_pret.luau"
 for f in "$PRET" "$APERCUS"; do
 	[ -f "$f" ] || { echo "$LABEL : $f introuvable : 0 vérification(s), 1 échec(s)"; exit 1; }
 done
-SCENARIOS="${*:-f2r renomme apercus contrat coupe ancien}"
+SCENARIOS="${*:-f2r renomme apercus sansicone contrat coupe ancien}"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 SRC="$TMP/src"
