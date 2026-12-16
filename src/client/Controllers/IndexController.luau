@@ -2870,6 +2870,29 @@ local function openF2R(gui: ScreenGui)
 	Motion.Open(current.gui)
 end
 
+-- L-935 point 28 (Features.AlertBadgeOpens) : la liste de l'Index validé défile jusqu'à la section de `zone`, mesurée une
+-- fois l'ouverture finie (V0 : le UIScale de l'ouverture fausserait les positions ; 1 s au plus) ; le ZonePanel suit la
+-- liste comme au défilement à la main. Écran fermé ou changé entre-temps : rien.
+local function scrollF2RTo(current: F2R, zone: number)
+	task.spawn(function()
+		local started = os.clock()
+		repeat
+			task.wait()
+		until Motion.GetState(current.gui) ~= "Opening" or os.clock() - started > 1
+		local list = current.list
+		if f2r ~= current or not f2rOpen or list == nil then
+			return
+		end
+		for _, section in current.sections do
+			if section.zone == zone then
+				local y = section.frame.AbsolutePosition.Y - list.AbsolutePosition.Y + list.CanvasPosition.Y
+				list.CanvasPosition = Vector2.new(list.CanvasPosition.X, math.max(0, y))
+				return
+			end
+		end
+	end)
+end
+
 local function toggle()
 	local index = f2r
 	if f2rOpen and index and index.gui.Parent == nil then
@@ -2891,16 +2914,43 @@ local function toggle()
 		close()
 		return
 	end
+	-- L-935 point 28 (Features.AlertBadgeOpens, Motion.AlertTab) : une zone à réclamer (pastille IndexAlert) ouvre WORLD sur
+	-- la première zone à réclamer (Index validé : la liste défile jusqu'à elle ; v4 : son onglet ; v3 : catégorie NORMAL) ;
+	-- coupé, ou rien à réclamer : comme avant.
+	local ranks: { string } = {}
+	for rank = 1, #TABS do
+		table.insert(ranks, tostring(rank))
+	end
+	local target = tonumber(Motion.AlertTab("", ranks, function(name: string): boolean
+		local rank = tonumber(name)
+		local def = if rank then TABS[rank] else nil
+		return def ~= nil and isClaimable(def.zone)
+	end))
+	local targetZone = if target then TABS[target].zone else nil
 	local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
 	local validated = if playerGui then findF2R(playerGui) else nil -- L-910 : l'Index validé passe avant les autres
 	if validated then
+		if targetZone then
+			f2rCategory = NORMAL
+		end
 		openF2R(validated)
+		local current = f2r
+		if targetZone and current then
+			scrollF2RTo(current, targetZone)
+		end
 		return
 	end
 	local gui = if playerGui then findV4(playerGui) else nil
 	if gui then
+		if target then
+			v4Tab = target
+			v4Page = 1
+		end
 		openV4(gui)
 	else
+		if targetZone then
+			category = NORMAL
+		end
 		open()
 	end
 end

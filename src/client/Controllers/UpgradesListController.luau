@@ -851,6 +851,9 @@ local function toggle()
 	if isOpen then
 		close()
 	else
+		-- L-935 point 28 (Features.AlertBadgeOpens, Motion.AlertTab) : par le bouton du HUD, l'onglet qui a un achat possible
+		-- (pastille TabAlert : l'actuel s'il en a un, sinon Defense, Attack puis Money) ; coupé : le dernier onglet, comme avant.
+		tab = Motion.AlertTab(tab, TABS, tabHasBuy)
 		open()
 	end
 end

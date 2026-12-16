@@ -4331,6 +4331,15 @@ local Features = {
 	AutoEquipFastestTrail = false,
 	-- Cantin 17/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AutoEquipFastestTrailDev = true,
+	-- Cantin 17/12, L-935 point 28 (Clément 16/12 : « cliquer sur un ! ouvre directement l'écran concerné » ; au clic sur le
+	-- « ! », jamais d'ouverture seule) : un appui sur une pastille « ! » (UI/AlertBadge, à cheval sur le coin de son bouton) est
+	-- un clic de ce bouton, même hors de son rectangle (Controllers/UI/AlertClick, par Motion.Activated et la barre d'objets) ;
+	-- le bouton à pastille ouvre son écran à l'endroit concerné : Rewards sur l'onglet à réclamer, Upgrades sur l'onglet qui a
+	-- un achat possible, Index sur WORLD et la première zone à réclamer. Lu à chaque appui et à chaque ouverture. Éteint en
+	-- PROD (C2) ; false = exactement comme avant (un appui hors du bouton n'ouvre rien, écrans ouverts sur leur dernier onglet).
+	AlertBadgeOpens = false,
+	-- L-935 point 28 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AlertBadgeOpensDev = true,
 }
 
 export type Features = typeof(Features)
