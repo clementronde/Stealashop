@@ -322,6 +322,8 @@ local Guards = {
 	ZoneLight = {
 		LastZone = 6,
 		RangeAttribute = "GuardLightRange",
+		-- Cantin (16/12) : la zone 3 un tiers plus loin (10 → 13,3 studs avec Alert.Range = 25).
+		Boost = { [3] = 4 / 3 } :: { [number]: number },
 	},
 
 	-- V0 Cantin 06/12 (« parfois, je traverse le faisceau de sa lampe sans réaction visible. Vérifie si le cône que je vois à

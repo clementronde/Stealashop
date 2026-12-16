@@ -216,7 +216,8 @@ function DayAlert.ZoneRange(zone: any): number?
 	if type(last) ~= "number" or last <= 1 or zone ~= math.floor(zone) or zone < 1 or zone > last then
 		return nil
 	end
-	return cfg().Range * (zone - 1) / (last - 1)
+	local boost = if type(z.Boost) == "table" and type(z.Boost[zone]) == "number" then z.Boost[zone] else 1
+	return cfg().Range * (zone - 1) / (last - 1) * boost
 end
 
 function DayAlert.Range(gauge: Gauge): number
