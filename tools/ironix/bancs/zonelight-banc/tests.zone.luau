@@ -183,7 +183,7 @@ if BASE ~= "calcul" then
 		check(STORE_A:GetAttribute("HeistOpen") == true, "A2 magasin ouvert au braquage")
 		local y = rootOf(P).Position.Y
 		local at7 = Vector3.new(center.X, y, center.Z + 1) -- 7 studs droit devant la lentille
-		local at13 = Vector3.new(center.X, y, center.Z - 5) -- 13 studs
+		local at13 = Vector3.new(center.X, y, center.Z - 8) -- 16 studs (Cantin 16/12 : zone 3 à 13,33, marges 1 + 1)
 		local gauge = gaugeOf(model)
 		local attr = model:GetAttribute(ATTR)
 
@@ -250,7 +250,7 @@ if BASE ~= "calcul" then
 			attr = model:GetAttribute(ATTR)
 			check(type(attr) == "number" and math.abs(attr - 40 / 3) < 1e-6 and gauge ~= nil and math.abs(Alert.Range(gauge) - 40 / 3) < 1e-6, "C1 passé en zone 3 : attribut GuardLightRange 13,33 (" .. tostring(attr) .. ")")
 			local far, litFar = watch(at13, 1.5)
-			check(far == 0 and not litFar, "C2 à 13 studs (portée 10, marges 1 + 1) : pas vu, IsInGuardLight faux")
+			check(far == 0 and not litFar, "C2 à 16 studs (portée 13,33, marges 1 + 1) : pas vu, IsInGuardLight faux")
 			local ok, rec = drawn()
 			if ok and rec then
 				local reach = (rec.finish.WorldPosition - rec.start.WorldPosition).Magnitude
@@ -262,7 +262,7 @@ if BASE ~= "calcul" then
 					end
 				end
 				print(string.format("  mesure %s : faisceau %.2f studs, tache jusqu'à %.2f studs", ST, reach, farthest))
-				check(reach > 1 and reach <= 10 + 1e-3 and farthest > 1 and farthest <= 10.5, "C3 client : faisceau et tache dans les 10 studs")
+				check(reach > 1 and reach <= 40 / 3 + 1e-3 and farthest > 1 and farthest <= 40 / 3 + 0.5, "C3 client : faisceau et tache dans les 13,33 studs")
 			else
 				check(false, "C3 client : cône dessiné pour le vigile de zone 3")
 			end
