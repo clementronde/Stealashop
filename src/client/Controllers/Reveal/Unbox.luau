@@ -297,6 +297,11 @@ export type Context = {
 		Restore: () -> (),
 		Pose: (box: Model, scale: number, progress: number) -> (),
 	}?,
+	-- L-941 (Cantin 16/12 ; Features.TutorialDirectRoll, posé par RevealController pendant le tuto de l'ouvreur seulement) :
+	-- ouverture qui passe tout de suite au défilement d'objets. Ni colis montré, ni Intro, ni gestes, ni croissance, ni
+	-- éclatement : la scène part de la fin de l'éclatement (phase Burst à New.BurstHold s, évènement « Burst »), puis Roll
+	-- (ou les silhouettes). Jamais avec Pick ni Resume. nil ou false : comme avant.
+	Direct: boolean?,
 }
 
 -- L-789 : montée sur le colis de cette scène (Context.Crate pris avec la séquence) : taille visée, durée, tenue de fin.
@@ -2305,19 +2310,9 @@ local function stopRunFx(state: State)
 	state.runFx = nil
 end
 
-local function burst(state: State)
-	local ctx = state.ctx
-	local giant = ctx.SizeClass == "Large" or ctx.SizeClass == "Colossal"
-	local foot = CFrame.new(state.floor.Position)
-	local color = colorOf(state.tier)
-	if spawnFx(state, if giant then New.Fx.GiantBurst else New.Fx.Burst, foot, boxTop(state), color, true) == nil and giant then
-		spawnFx(state, New.Fx.Burst, foot, boxTop(state), color, true)
-	end
-	if ctx.Opener and RarityVeil then
-		-- L-567 point 1 (Features.RarityVeil) : voile à la couleur de la rareté du colis qui éclate (celle de l'éclat).
-		pcall(RarityVeil.Play, state.tier)
-	end
-	dropBox(state)
+-- BB_UnboxOdds à l'éclatement : étiquettes du colis cachées, la chance laisse la place à la cote. `direct` (L-941,
+-- ctx.Direct) : aucun coup n'a été porté, le coup qui casse ne fait pas monter la cote.
+local function burstBoard(state: State, direct: boolean)
 	local climbs = UnboxPlan.climbs()
 	local text = state.oddsLabel
 	if text and not climbs then
@@ -2360,11 +2355,27 @@ local function burst(state: State)
 				text.Visible = false
 			end
 		end
-	elseif climbs then
+	elseif climbs and not direct then
 		rollOdds(state, UnboxPlan.climbHit(state.ctx.Plan, state.index, 1, 1)) -- a287 : le coup qui casse compte aussi
 	else
 		state.oddsT = -1
 	end
+end
+
+local function burst(state: State)
+	local ctx = state.ctx
+	local giant = ctx.SizeClass == "Large" or ctx.SizeClass == "Colossal"
+	local foot = CFrame.new(state.floor.Position)
+	local color = colorOf(state.tier)
+	if spawnFx(state, if giant then New.Fx.GiantBurst else New.Fx.Burst, foot, boxTop(state), color, true) == nil and giant then
+		spawnFx(state, New.Fx.Burst, foot, boxTop(state), color, true)
+	end
+	if ctx.Opener and RarityVeil then
+		-- L-567 point 1 (Features.RarityVeil) : voile à la couleur de la rareté du colis qui éclate (celle de l'éclat).
+		pcall(RarityVeil.Play, state.tier)
+	end
+	dropBox(state)
+	burstBoard(state, false)
 	if state.v5 then
 		-- a593 (L-573) : ni recul ni nuage ici ; Unbox_Burst se joue, puis le recul de V5.BackStep (stepBurstV5).
 		state.burstT = 0
@@ -3882,6 +3893,16 @@ function Unbox.Begin(ctx: Context): State
 			glow.ImageTransparency = 1
 			screen.Enabled = true
 		end
+	end
+	if ctx.Direct == true and pick == nil and resume == nil then
+		-- L-941 : ouverture du tuto. La copie du colis est retirée dans l'image de sa création (jamais montrée), BB_UnboxOdds
+		-- passe à la cote comme à l'éclatement (sans le coup qui casse), et la scène part de la fin de l'éclatement : à la
+		-- prochaine image, le défilement. Le perso est déjà à sa place (placeCharacter).
+		dropBox(state)
+		burstBoard(state, true)
+		state.phase = "Burst"
+		state.t = New.BurstHold
+		table.insert(state.events, "Burst")
 	end
 	poseBox(state, 0)
 	return state

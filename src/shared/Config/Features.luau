@@ -4073,9 +4073,9 @@ local Features = {
 	-- A3 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	UnboxSoundScaleDev = true,
 	-- L-941 (Cantin 16/12, lot T2) : pendant le tuto (attribut TutorialStep > 0 de l'ouvreur, posé par TutorialService),
-	-- l'ouverture d'un colis ne joue ni le film v22b (UnboxCinemaV22), ni l'ouverture v5 (UnboxChestV5) : RevealController
-	-- passe à Reveal/Unbox. Les coups sur la caisse (Reveal/Unbox) attendent encore l'accord de toucher ce module (rapport
-	-- du lot T2). Lu au début de chaque ouverture. Éteint en PROD (C2) ; false (ou hors tuto) = exactement comme avant.
+	-- l'ouverture d'un colis passe tout de suite au défilement des objets : ni film v22b (UnboxCinemaV22), ni ouverture v5
+	-- (UnboxChestV5), ni colis montré, ni coups, ni croissance, ni éclatement (Reveal/Unbox, ctx.Direct). RevealController,
+	-- lu au début de chaque ouverture. Éteint en PROD (C2) ; false (ou hors tuto) = exactement comme avant.
 	TutorialDirectRoll = false,
 	-- L-941 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialDirectRollDev = true,

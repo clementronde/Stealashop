@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
 # Banc t2tuto (L-941, lot T2 du 16/12, décision de Cantin ; Features.TutorialDirectRoll / TutorialDirectRollDev) : pendant
-# le tuto de son ouvreur (attribut TutorialStep > 0), une ouverture de colis ne prend ni le film v22b ni l'ouverture v5.
+# le tuto de son ouvreur (attribut TutorialStep > 0), une ouverture de colis passe tout de suite au défilement des objets :
+# ni film v22b, ni ouverture v5, ni colis montré, ni coups, ni croissance, ni éclatement.
 # Les vraies fonctions directOn, beginChest et beginV22 de RevealController sont extraites et jouées avec des faux qui
-# notent si le film v22b (CinemaV22Scene.Enabled) ou la v5 (Chest.Enabled) sont consultés ; Config/Features est lu dans
-# la copie de la passe. Passes :
-#   on    jeu DEV, fichier tel quel : tuto (TutorialStep 3) → ni v22b ni v5 consultés ; hors tuto (0, absent), scène de
-#         crochetage ou cinématique qui la suit → consultés comme avant ;
-#   off   TutorialDirectRollDev coupé : tuto compris, consultés comme avant ;
+# notent si le film v22b (CinemaV22Scene.Enabled) ou la v5 (Chest.Enabled) sont consultés ; de Reveal/Unbox, la vraie
+# burstBoard et le vrai bloc ctx.Direct de Unbox.Begin sont joués sur un faux état ; Config/Features est lu dans la copie
+# de la passe. burst-avant-l941.txt : le bloc de burst() de la base f40d9b7e (hors tuto, l'éclatement doit rester le même).
+# Passes :
+#   on    jeu DEV, fichier tel quel : tuto (TutorialStep 3) → ni v22b ni v5 consultés, Unbox.Begin avec Direct part de la
+#         fin de l'éclatement (phase Burst, colis retiré) ; hors tuto (0, absent), scène de crochetage ou cinématique qui la
+#         suit → consultés comme avant, Direct faux, Begin inchangé ;
+#   off   TutorialDirectRollDev coupé : tuto compris, comme avant ;
 #   prod  jeu non DEV, fichier tel quel (TutorialDirectRoll = false) : comme avant.
 # Rouge sur la base f40d9b7e (ni interrupteur, ni directOn).
 #   bash run.sh [racine du dépôt] [passes…]      VERBOSE=1 : sortie complète
@@ -29,6 +33,7 @@ for PASS in $PASSES; do
 	COPY="$TMP/src-$PASS"; rm -rf "$COPY"; mkdir -p "$COPY"
 	cp -r "$SRC/shared" "$COPY/shared"; mkdir -p "$COPY/client/Controllers"
 	cp "$SRC/client/Controllers/RevealController.luau" "$COPY/client/Controllers/"
+	mkdir -p "$COPY/client/Controllers/Reveal"; cp "$SRC/client/Controllers/Reveal/Unbox.luau" "$COPY/client/Controllers/Reveal/"
 	CF="$COPY/shared/Config/Features.luau"
 	if [ "$PASS" = "off" ]; then
 		perl -pi -e 's/^(\t)TutorialDirectRollDev = true,/${1}TutorialDirectRollDev = false,/' "$CF"
@@ -39,9 +44,10 @@ for PASS in $PASSES; do
 		printf -- '--!nocheck\nPASS = "%s"\n' "$PASS"
 		if [ "${VERBOSE:-}" = "1" ]; then echo "VERBOSE = true"; else echo "VERBOSE = false"; fi
 		echo "SOURCES = {}"
-		for f in shared/Config/Features.luau client/Controllers/RevealController.luau; do
+		for f in shared/Config/Features.luau client/Controllers/RevealController.luau client/Controllers/Reveal/Unbox.luau; do
 			printf 'SOURCES["%s"] = [==========[\n' "$f"; tr -d '\r' < "$COPY/$f"; printf '\n]==========]\n'
 		done
+		printf 'BURST_AVANT = [==========[\n'; tr -d '\r' < "$H/burst-avant-l941.txt"; printf ']==========]\n'
 		tr -d '\r' < "$H/tests.luau"
 	} > "$OUT"
 	w="$OUT"; command -v cygpath >/dev/null 2>&1 && w="$(cygpath -w "$OUT")"
