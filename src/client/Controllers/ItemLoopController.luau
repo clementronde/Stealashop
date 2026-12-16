@@ -11,8 +11,14 @@
 -- nom (jamais un ID), jouée en boucle tant que l'objet est à moins de Config/ItemIdle.LoopMaxDistance de la caméra,
 -- arrêtée au-delà (contrôle toutes les LoopCheckInterval s) ; LoopEnabled = false : aucune boucle.
 --
+-- Chantier de fidélité, lot I (F-030, Features.ItemLoopPhase / ItemLoopPhaseDev) : la boucle ne part plus à 0 chez toutes
+-- les copies d'un même objet (elles bougeaient ensemble) ; à chaque reprise elle démarre à une phase (0 à 1 de sa durée)
+-- tirée de la position de l'objet, donc stable pour un objet qui ne bouge pas et différente d'une copie à l'autre. Aucune
+-- durée ni courbe neuve : seul le point de départ dans la boucle de Clément change. Coupé : départ à 0, comme avant.
+--
 -- API (client) :
 --   ItemLoopController.GetStats() -> { Tracked: number, Playing: number }   pour les tests
+--   ItemLoopController.PhaseOf(position: Vector3) -> number                  phase 0 <= p < 1 (pour les tests)
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,6 +27,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ItemIdle = require(Shared:WaitForChild("Config"):WaitForChild("ItemIdle"))
 local Animations = require(Shared:WaitForChild("Contract"):WaitForChild("Animations"))
+local Features = require(Shared:WaitForChild("Config"):WaitForChild("Features")) :: any
 
 local TAGS = { "DisplayItem", "CarriedItem" } -- posés par DisplayService, CarryService et HeldItemService (mêmes noms)
 local FOLDER: string = Animations.FolderName
@@ -36,7 +43,31 @@ type Entry = {
 
 local entries: { [Model]: Entry } = {}
 
+-- Config/ProductIds chargé s'il est là ; sans lui, IsDev faux (PROD), comme BoxModel.
+local isDev = (function(): boolean
+	local module = Shared:WaitForChild("Config"):FindFirstChild("ProductIds")
+	if module ~= nil then
+		local ok, result = pcall(require, module :: any)
+		if ok and type(result) == "table" then
+			return (result :: any).IsDev == true
+		end
+	end
+	return false
+end)()
+
 local ItemLoopController = {}
+
+-- F-030 : lu à chaque reprise (Shared/LiveFeatures peut le changer sans republier).
+local function phaseOn(): boolean
+	return Features.ItemLoopPhase == true or (Features.ItemLoopPhaseDev == true and isDev)
+end
+
+-- Phase de départ d'après la position, par demi-stud : un tirage fixe (sinus fractionnaire), sans hasard ni état.
+function ItemLoopController.PhaseOf(position: Vector3): number
+	local cell = math.floor(position.X * 2) * 12.9898 + math.floor(position.Y * 2) * 37.719 + math.floor(position.Z * 2) * 78.233
+	local value = math.sin(cell) * 43758.5453
+	return value - math.floor(value)
+end
 
 -- L'Animator de l'AnimationController du modèle et son objet Animation « Boucle », ou nil.
 local function find(model: Model): (Animator?, Animation?)
@@ -78,6 +109,26 @@ local function play(entry: Entry)
 	loaded.Looped = true
 	loaded:Play(FADE)
 	entry.track = loaded
+	if phaseOn() then
+		local phase = ItemLoopController.PhaseOf(entry.model:GetPivot().Position)
+		local function apply()
+			if loaded.Length > 0 and entry.track == loaded then
+				loaded.TimePosition = phase * loaded.Length
+			end
+		end
+		if loaded.Length > 0 then
+			apply()
+		else
+			-- Durée connue seulement une fois l'animation chargée : un seul départ décalé, puis le signal se déconnecte.
+			local connection: RBXScriptConnection? = nil
+			connection = loaded:GetPropertyChangedSignal("Length"):Connect(function()
+				apply()
+				if connection ~= nil then
+					connection:Disconnect()
+				end
+			end)
+		end
+	end
 end
 
 local function untrack(model: Instance)
