@@ -156,6 +156,12 @@
 --     retiennent leur BuyButton juste avant la fenêtre d'achat ; quand Roblox la ferme sur un achat fait du même Id
 --     (PromptProductPurchaseFinished, PromptGamePassPurchaseFinished), gerbe RobuxBit depuis ce bouton ; fermée sans
 --     achat : rien. Aucune fenêtre ouverte ici sans clic. Coupé : comme avant.
+-- 16/12 tard (Cantin et Clément : « le shop n'est pas pareil que ce que Clément a sorti » ; Features.RobuxShopV26Fixes1612 / …Dev,
+-- lu à chaque appel ; rapport agents/protocole/boutique-rapport.md) :
+--   - un texte caché par setVisible cache aussi son ombre F2R_Shadow_<Nom> (sœur) : plus de « 1x » / « 2x » / « DOUBLE » noirs
+--     seuls sur les boosts hors échelle (Lock 10 min, Sleeping Guards) ni sur GainFrom au MAX ;
+--   - dernier palier possédé d'une échelle sur une carte sans TitleMult ni Owned (Template des gamepasses de la v26) : Price
+--     « MAX », RobuxIcon caché, BuyButton montré sans achat (règle MAX de L-890). Coupé : comme avant.
 --
 -- Vague 73 (a253 ; L-242 point 3, L-243, L-247) :
 --   - lots de la caisse : Count = « Buy x1 », « Buy x3 », « Buy x10 » ; Effect de nouveau écrit dans les cartes clonées
@@ -950,6 +956,16 @@ local function setVisible(element: GuiObject?, visible: boolean)
 	if element and element.Visible ~= visible then
 		element.Visible = visible
 	end
+	-- 16/12 (Features.RobuxShopV26Fixes1612, lu à chaque appel) : écran v26, l'ombre d'un texte (sœur F2R_Shadow_<Nom>, faite par
+	-- l'outil de Clément, même visibilité que son texte dans la maquette) suit le texte ; avant, un texte caché laissait son
+	-- ombre noire seule (« 1x » sur Lock 10 min et Sleeping Guards). Coupé : comme avant.
+	if element and (element:IsA("TextLabel") or element:IsA("TextButton")) and LiveFeatures.On("RobuxShopV26Fixes1612") then
+		local parent = element.Parent
+		local shadow = if parent then parent:FindFirstChild(SHADOW_PREFIX .. element.Name) else nil
+		if shadow and shadow:IsA("GuiObject") and shadow.Visible ~= visible then
+			shadow.Visible = visible
+		end
+	end
 end
 
 -- Clic sur un élément : Activated pour un bouton, sinon toucher ou clic gauche sur le cadre.
@@ -1260,6 +1276,15 @@ function TIER_V86.refresh(card: Card)
 		return
 	end
 	if Find.path(frame, "TitleMult") == nil then
+		-- 16/12 (Features.RobuxShopV26Fixes1612) : carte d'échelle sans TitleMult (Template des gamepasses de la v26, sans Owned),
+		-- dernier palier possédé : la règle MAX de Clément (L-890) sur ce qu'a la carte : Price « MAX », RobuxIcon caché,
+		-- BuyButton montré (clic ignoré : buy() ne vend pas un gamepass possédé). Coupé : bouton caché, comme avant.
+		-- Carte avec Owned (écrans d'avant) : son Owned « MAX » (refreshCard), inchangé.
+		if max and card.owned == nil and LiveFeatures.On("RobuxShopV26Fixes1612") then
+			setVisible(guiObject(frame, "RobuxIcon"), false)
+			setVisible(card.buy, true)
+			setText(frame, "Price", MAX_TEXT)
+		end
 		return
 	end
 	local function times(value: number): string
