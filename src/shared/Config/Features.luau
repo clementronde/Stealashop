@@ -4314,6 +4314,14 @@ local Features = {
 	ShopLikesBot = false,
 	-- Cantin 17/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ShopLikesBotDev = true,
+	-- Cantin 17/12, L-935 point 33 (Clément, 16/12 ; ExclusiveShowcaseController, lu à chaque usage) : marcher sur la
+	-- caisse exclusive du hub (PromptPart) ou cliquer le BuyButton de son billboard ouvre la boutique Robux sur la section
+	-- de la caisse (RobuxShopController.OpenOn, chemin des « + » du HUD), au lieu de la fenêtre d'achat de Roblox ; boutique
+	-- pas branchée : la fenêtre d'achat, comme avant. Éteint en PROD (C2 : achats, test humain) ; false = la fenêtre
+	-- d'achat directe du lot de 3, exactement comme avant.
+	ShowcaseOpensShop = false,
+	-- L-935 point 33 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ShowcaseOpensShopDev = true,
 }
 
 export type Features = typeof(Features)

@@ -114,6 +114,9 @@
 --       s'éloigne. Appelé par ShopPadController (plaque ShopPad du comptoir, L-071).
 --   RobuxShopController.Leave(anchor?)
 --       Vague 66 (L-210 point 7) : le joueur descend de la plaque du comptoir : l'écran se ferme s'il est ouvert.
+--   RobuxShopController.OpenOn(tab) -> boolean
+--       Cantin 17/12 (L-935 point 33) : ouvre l'écran et le fait défiler sur la section de l'onglet (« Offers » : la caisse),
+--       comme les « + » du HUD ; vrai si l'écran est ouvert. Appelé par ExclusiveShowcaseController.
 --
 -- Vague 71 (a238, L-213 point 1) :
 --   (a) v2 : List.CanvasSize posé par le code (AutomaticCanvasSize = None) à la hauteur de List.Content plus le
@@ -2650,6 +2653,13 @@ local function openOn(chosen: Tab)
 			setTab(chosen)
 		end
 	end)
+end
+
+-- Cantin 17/12, L-935 point 33 (ExclusiveShowcaseController, Features.ShowcaseOpensShop) : le même chemin que les « + »,
+-- pour un autre contrôleur ; vrai si la boutique est ouverte après l'appel. « Offers » : la caisse, si elle est montrée.
+function RobuxShopController.OpenOn(chosen: Tab): boolean
+	openOn(chosen)
+	return started and isOpen
 end
 
 -- Vague 66 (a223, L-210 point 7) : le joueur sort de la plaque ShopPad du comptoir : l'écran se ferme s'il est ouvert.

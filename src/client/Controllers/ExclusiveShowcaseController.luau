@@ -15,7 +15,8 @@
 --     personnage qui apparaît dedans n'ouvre rien) ou cliquer Root.BuyButton ouvre la fenêtre d'achat de Roblox du
 --     produit de ce lot (MarketplaceService:PromptProductPurchase), le chemin même des cartes de la caisse dans la
 --     boutique : le reçu est celui de MonetizationService (Crate<Count>), aucun nouveau remote, rien d'autre n'est
---     envoyé. Lot pas en vente : pas de fenêtre, une ligne dans la sortie (une fois par raison) ;
+--     envoyé. Lot pas en vente : pas de fenêtre, une ligne dans la sortie (une fois par raison). Cantin 17/12, L-935 point 33
+--     (Features.ShowcaseOpensShop) : à la place, la boutique Robux s'ouvre sur la section de la caisse (voir `use`) ;
 --   - mouvement : à moins de Showcase.AnimDistance studs de la caméra, CrateDisplay.ExclusiveCrate tourne autour de la
 --     verticale du pivot de CrateDisplay (un tour en SpinPeriod s) et flotte de ± FloatHeight (sinus de FloatPeriod s),
 --     en gardant sa pente : PivotTo depuis la pose de Clément lue une fois (rien ne s'accumule). FxAnchor ne bouge pas.
@@ -24,7 +25,8 @@
 -- repartent : relus à chaque pas.
 --
 -- API (client) :
---   ExclusiveShowcaseController.GetState() -> { Showcases: number, Billboards: number, Prompts: number }   pour un test
+--   ExclusiveShowcaseController.GetState() -> { Showcases: number, Billboards: number, Prompts: number, ShopOpens: number }
+--       pour un test
 
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
@@ -64,6 +66,7 @@ local policy: "unknown" | "allowed" | "restricted" = "unknown"
 local stateRoot: BasePart? = nil
 local clock = 0
 local prompts = 0 -- fenêtres d'achat ouvertes (GetState)
+local shopOpens = 0 -- L-935 point 33 : boutique ouverte sur la caisse (GetState)
 local said: { [string]: boolean } = {}
 
 local ExclusiveShowcaseController = {}
@@ -158,6 +161,35 @@ local function buy()
 	end
 end
 
+-- Cantin 17/12, L-935 point 33 (Features.ShowcaseOpensShop, ShowcaseOpensShopDev dans le jeu DEV ; lu à chaque usage) :
+-- marcher sur PromptPart ou cliquer BuyButton ouvre la boutique Robux sur la section de la caisse (RobuxShopController.OpenOn,
+-- chemin des « + » du HUD), sans fenêtre d'achat. Caisse cachée ici (donc aussi dans la boutique) : rien, comme buy() ;
+-- boutique pas branchée : buy(). Coupé : buy(), comme avant.
+local function opensShop(): boolean
+	return Features.ShowcaseOpensShop == true or (Features.ShowcaseOpensShopDev == true and ProductIds.IsDev == true)
+end
+
+local function use()
+	if not opensShop() then
+		buy()
+		return
+	end
+	if not shown() then
+		sayOnce("shop:hidden", "boutique pas ouverte : caisse cachée (Monetization.Crate.Live, chances, PolicyService ou PaidRandomItems)")
+		return
+	end
+	local module = script.Parent:FindFirstChild("RobuxShopController")
+	if module and module:IsA("ModuleScript") then
+		local ok, shop = pcall(require, module)
+		if ok and type(shop) == "table" and type((shop :: any).OpenOn) == "function" and (shop :: any).OpenOn("Offers") == true then
+			shopOpens += 1
+			return
+		end
+	end
+	sayOnce("shop:missing", "boutique Robux pas branchée : fenêtre d'achat directe du lot")
+	buy()
+end
+
 ------------------------------------------------------------------------------
 -- Billboard
 ------------------------------------------------------------------------------
@@ -222,12 +254,12 @@ local function makeBillboard(showcase: Showcase, adornee: Instance)
 	paintBillboard(billboard)
 	local button = Find.path(billboard, SHOWCASE.BuyButton)
 	if button and button:IsA("GuiButton") then
-		clicked(button :: GuiButton):Connect(buy)
+		clicked(button :: GuiButton):Connect(use)
 	elseif button and button:IsA("GuiObject") then
 		(button :: GuiObject).InputBegan:Connect(function(input: InputObject)
 			local kind = input.UserInputType
 			if kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch then
-				buy()
+				use()
 			end
 		end)
 	end
@@ -333,7 +365,7 @@ local function step()
 			showcase.inside = isIn
 			-- L-821 : pas de fenêtre d'achat qui surgit pendant le tuto (Features.TutorialNoPaidOffers) ; le clic reste libre.
 			if entered and not prime and not Monetization.TutorialNoPaidOffers(localPlayer) then
-				buy()
+				use()
 			end
 		end
 	end
@@ -380,7 +412,7 @@ local function readPolicy()
 	end)
 end
 
-function ExclusiveShowcaseController.GetState(): { Showcases: number, Billboards: number, Prompts: number }
+function ExclusiveShowcaseController.GetState(): { Showcases: number, Billboards: number, Prompts: number, ShopOpens: number }
 	local count, billboards = 0, 0
 	for _, showcase in showcases do
 		count += 1
@@ -388,7 +420,7 @@ function ExclusiveShowcaseController.GetState(): { Showcases: number, Billboards
 			billboards += 1
 		end
 	end
-	return { Showcases = count, Billboards = billboards, Prompts = prompts }
+	return { Showcases = count, Billboards = billboards, Prompts = prompts, ShopOpens = shopOpens }
 end
 
 function ExclusiveShowcaseController.Start()
