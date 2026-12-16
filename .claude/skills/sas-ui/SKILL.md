@@ -7,6 +7,16 @@ description: Règles durables de Clément pour toute l'UI de Steal a Shop (écra
 
 Source principale : `StealAShop-Art/_Vault/Savoir/Gouts_de_Clement.md` (lignes datées) et `Stealashop/tools/clement/figma2roblox/REGLES_CLEMENT.md` (règles mesurables de l'outil Figma → Roblox). Les règles de l'ouverture des colis (textes animés, luck, index qui défile) sont dans le skill `sas-ouverture`. Les noms que le code lit sont dans `src/shared/Contract/UI.luau` : on ne les renomme jamais.
 
+## Livraison visuelle du 16 décembre 2026
+
+Avant conversion ou pose, vérifier le contrat en vigueur, les classes interactives, les états dynamiques, les décisions antérieures et les noms réellement consommés. Après la pose, relire la racine en Edit, contrôler la livraison et vérifier la version enregistrée. Signaler toute incompatibilité dans la liaison avec l’attendu et l’observé. Une maquette validée, une pose sauvegardée et une intégration jouable sont trois étapes distinctes.
+
+Lire la dernière liaison L- et le journal Studio, la référence visuelle identifiée dans .claude/skills/sas-ui/valide.md et src/shared/Contract/UI.luau à la révision partagée. Les décisions L-943 et L-945 prévalent pour les deux pilotes. Vérifier les consommateurs et le repli, les doublons, les calques variables au repos, en attente, disponibles et récupérés. Préparer sur copie hors chemin actif avec retour arrière. Une seule personne effectue les poses, l’exécutant Studio habituel. Respecter les jetons, ne jamais arrêter le Play de Cantin.
+
+Avant chaque livraison, retrouver dans la liaison à jour la référence du contrôle partagé d’Ironix. Lancer sa commande en Edit sur la racine réellement livrée et consigner sa révision, le PlaceId, les nombres contrôlés, écarts et non mesurés, la preuve de sauvegarde dans l’historique et le retour arrière. Si le contrôle manque, est interrompu ou sans règle, faire le relevé manuel provisoire et écrire INCOMPLET, contrat attendu. Aucune copie du contrôle commun, aucune écriture dans src/. Bloquer le composant touché en cas de champ requis absent, doublon actif, action inutilisable ou faux état avéré. Actualiser la ligne L- existante, sinon noter « non transmis ». Attendre la confirmation du branchement avant d’annoncer un test. Les parcours T-889 et boutique se font en Play autorisé uniquement, sans achat.
+
+Document reçu de Clément, conservé dans le dossier du chef de projet (copie de correspondance, pas une référence commune) · C:\Users\Charment\OneDrive\Documents\ChatGPT\Steal a shop\Direction-Steal-a-Shop\Protocole-recu-16-12-2026.txt
+
 ## Mise à jour
 
 Chaque retour de Clément sur ce domaine s'ajoute ici dans le même tour (Toujours / Jamais / Validé, daté), en plus de sa ligne dans Gouts_de_Clement.md. Une nouvelle règle qui en contredit une ancienne la remplace.

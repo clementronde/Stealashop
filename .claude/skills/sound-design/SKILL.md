@@ -9,10 +9,12 @@ Sources : la synthèse des 14 tutos son du 26/11 (`StealAShop-Art/_Vault/VFX/Son
 
 ## 1. Les goûts de Clément (non négociables)
 
-1. **Pas d'aigu, pas de couches** : un seul son par geste, jamais plusieurs empilés. **Pas de note qui monte** pour dire « positif ».
+1. **Pas d'aigu, pas de couches** : un seul son par geste, jamais plusieurs empilés. **Pas de note qui monte** pour dire « positif ». **Exception (Clément, 14/12)** : pendant le compteur de l'ouverture des colis, 2 ou 3 sons à la fois, chacun dans sa bande (grave, médium, aigu), « comme la référence » (jeu de l'œuf dans l'espace, `References/Jeux/Video_Clement_2026-12-14_oeuf_espace/analyse.md` § 9).
 2. **Un son familier de Roblox** (façon « kaching ») plutôt qu'un son original.
 3. **Il choisit toujours à l'écoute**, parmi 3 candidats numérotés. On ne livre jamais un son qu'il n'a pas entendu, sauf une V0 marquée comme telle quand il ne peut pas écouter.
 4. **Seulement des sons sous licence** : compte `Roblox`, `ProSoundEffects` (partenaire), APM via `APMOfficial`. **Jamais un son mis en ligne par un joueur**, même « vérifié ». IA de bruitage (ElevenLabs…) seulement avec son accord : c'est payant, et la licence est à lire.
+5. **Petits sons d'UI et de feedback : « ASMR clavier »** (28/11, choix du tic du tapis : Roblox_UI_Small_Click). Ce sont des clics courts et secs, une seule frappe d'environ 0,02 s, façon clavier mécanique, sans aigu. Pistes vérifiées : « Keyboard Typing N » et « Computer Keyboard N » de ProSoundEffects (recherche en `AudioSubType.SoundEffect`), `switch.wav` de Roblox. L'argent garde son kaching.
+6. **Pour une vidéo hors de Roblox** : APM n'est permis que synchronisé avec le jeu filmé, jamais en fichier à part ni dans une publicité. Pour ProSoundEffects et les sons de Roblox, aucune règle n'est confirmée. Seuls les sons CC0 sont sûrs (voir side-session-notes/banque-trailer-v6-origines.md).
 
 ## 2. Méthode
 

@@ -25,6 +25,12 @@ Le chef marketing donne la stratégie, les idées et les textes. **Le chef vidé
 ## Règles de Clément (validées, ne pas discuter)
 
 - **Miniature** : seulement l'argent par seconde (« +$1T/s ») et **une flèche qui part du texte et va vers l'objet**. Jamais un mot comme HOT ou RUN, jamais d'œuf, jamais d'onomatopée. L'objet est plus grand que le perso. Fond plat.
+- **Générer dans ChatGPT 6.2 « élevé »** (règle du 01/12 : « À partir de maintenant les thumbnails sont faits avec ChatGPT 6.2 élevé. ») :
+  - toute miniature du jeu (page Roblox, icône, vignettes) se génère dans ChatGPT, dans Chrome, avec le modèle 6.2 et la réflexion sur « élevé » ;
+  - vérifier le sélecteur de modèle avant chaque envoi ;
+  - rester en mode Chat (le mode Work prend le quota partagé avec Codex) ;
+  - ne laisser aucun brouillon dans la zone de saisie, car toutes les sessions partagent le même ChatGPT ;
+  - le prompt est celui du dépôt, `docs/claude/miniatures/prompt_miniatures.md`.
 - **Reprendre les codes du genre** (le $/s, la flèche vers l'objet, un objet = un post), pas des idées « originales » qui s'en écartent (25/11).
 - **Trailer** : aucune musique, bruitages du jeu seuls ; aucune coupe sous 1 s ; un seul héros (bacon hair en cagoule), un seul vigile, un seul objet (la Couronne) ; caméra à l'épaule ; personne ne court dans le vide, ne traverse une vitre ni ne s'enfonce dans le sol ; aucun personnage couché.
 - **9:16** : rien d'important dans les 15 % du haut ni les 20 % du bas. Accroche dans la première seconde.
