@@ -105,11 +105,14 @@ local Features = require(Config:WaitForChild("Features")) -- L-550 : OwnSignsOnl
 -- Chantier de fidélité, lot D (F-063, Features.SpendFxL338) : Controllers/UI/SpendFx s'il est là ; absent (bancs à liste de
 -- modules fixe) : aucune gerbe, comme avant.
 local SpendFx: any = (function(): any
-	local module = script.Parent:WaitForChild("UI"):FindFirstChild("SpendFx")
-	if module == nil or not module:IsA("ModuleScript") then
-		return nil
-	end
-	local ok, result = pcall(require, module :: any)
+	local ok, result = pcall(function(): any
+		local ui = script.Parent:FindFirstChild("UI")
+		local module = if ui then ui:FindFirstChild("SpendFx") else nil
+		if module == nil or not module:IsA("ModuleScript") then
+			return nil
+		end
+		return (require :: any)(module)
+	end)
 	return if ok and type(result) == "table" then result else nil
 end)()
 local spendLevel: { [string]: number } = {} -- lot D (F-063) : niveau au clic d'un achat par BuyButton

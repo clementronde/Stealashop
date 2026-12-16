@@ -54,12 +54,14 @@ local LiveFeatures = require(Shared:WaitForChild("LiveFeatures")) :: any
 local InventoryState = require(Shared:WaitForChild("InventoryState")) :: any
 -- Lot D (F-042) : Controllers/UI/PressedState s'il est là ; absent (bancs à liste de modules fixe) : comme avant.
 local PressedState: any = (function(): any
-	local ui = script.Parent.Parent:FindFirstChild("UI")
-	local module = if ui then ui:FindFirstChild("PressedState") else nil
-	if module == nil or not module:IsA("ModuleScript") then
-		return nil
-	end
-	local ok, result = pcall(require, module :: any)
+	local ok, result = pcall(function(): any
+		local ui = script.Parent.Parent:FindFirstChild("UI")
+		local module = if ui then ui:FindFirstChild("PressedState") else nil
+		if module == nil or not module:IsA("ModuleScript") then
+			return nil
+		end
+		return (require :: any)(module)
+	end)
 	return if ok and type(result) == "table" then result else nil
 end)()
 
