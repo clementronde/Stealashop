@@ -232,6 +232,8 @@
 --     fini quand l'objet est rangé à la ligne SAFE (SecondSteal), ou au bout de V5.SecondStealTimeout s ; puis
 --     TutorialComplete V5.CompleteTime s et l'objet offert (giveEndGift : V5.Gift, une fois par profil, sous antivol jusqu'à
 --     LockSeconds s après le don) ; parti avant : le cadeau à la reprise (start). Le step envoyé reste celui de la fin (10).
+--     L-941 (a, Features.TutorialGiftMessage) : puis l'indice TutorialGift V5.GiftTime s (message du cadeau, client) quand
+--     Gifts.EndGift est dans le profil, puis la fin ; éteint ou cadeau pas donné : la fin juste après TutorialComplete.
 -- Tuto v7 (L-934, Clément 16/12 ; Features.TutorialV7, TutorialV7Dev dans le jeu DEV, par-dessus le v5, relu à chaque contrôle ;
 -- consignes : Shared/TutorialV4, client). Éteint : le v5 ci-dessus, exactement. Allumé :
 --   - fin : plus de BreakFaster, le second vol guidé dès le contrôle suivant ;
@@ -410,6 +412,7 @@ type Session = {
 	secondUntil: number,
 	secondDone: boolean,
 	completeUntil: number,
+	giftShown: boolean, -- L-941 (a) : message du cadeau (TutorialGift) déjà envoyé, completeUntil repoussé de V5.GiftTime s
 	-- L-934 (tuto v7) : os.time() du début de cette session (objets rangés depuis : ceux du tuto).
 	startedTime: number,
 }
@@ -1893,6 +1896,14 @@ local function evaluateSecond(session: Session, data: Data, position: Vector3?)
 	local player = session.player
 	if session.completeUntil > 0 then
 		if os.clock() >= session.completeUntil then
+			-- L-941 (a, Features.TutorialGiftMessage) : puis le message du cadeau V5.GiftTime s, seulement si l'objet offert est
+			-- dans le profil (donné maintenant ou avant) ; sinon (inventaire plein : retenté à la reprise) la fin tout de suite.
+			if not session.giftShown and auditOn("TutorialGiftMessage") and gifted(data, GIFT_END) then
+				session.giftShown = true
+				session.completeUntil = os.clock() + Tutorial.V5.GiftTime
+				send(session, session.step, "TutorialGift", nil)
+				return
+			end
 			finish(session, nil, session.outroWhy)
 		end
 		return
@@ -2491,6 +2502,7 @@ local function newSession(player: Player, step: number): Session
 		secondUntil = 0,
 		secondDone = false,
 		completeUntil = 0,
+		giftShown = false,
 	}
 end
 

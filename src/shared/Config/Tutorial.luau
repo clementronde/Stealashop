@@ -758,10 +758,23 @@ local Tutorial = {
 		Texts = {
 			RunToShop = "RUN TO YOUR SHOP!", -- (2) objet sur la tête : où courir (la flèche vise la sortie, puis sa boutique)
 			Complete = "TUTORIAL COMPLETE!", -- (8) Clément : « Tutorial complete! »
+			-- L-941 (a, Cantin 16/12 ; Features.TutorialGiftMessage) : message du cadeau après TUTORIAL COMPLETE! ; {article} : « AN »
+			-- devant une voyelle, sinon « A » ; {name} : nom affiché de V5.Gift.ItemId en majuscules.
+			Gift = "YOU GOT {article} {name}!",
 		} :: { [string]: string },
 		Subs = {
 			Gift = "GIFT: {name} · UNLOCKS IN {minutes} MIN", -- (8) l'objet offert, sous la consigne de fin
+			-- L-941 (a) : sous YOU GOT … ! : {income} (GiftIncome, en vert comme ObjectiveBonus), puis les minutes de l'antivol.
+			-- Retour à la ligne : V0 (une ligne par information).
+			GiftEnd = "{income}\nUNLOCKS IN {minutes} MIN",
+			GiftUnlock = "UNLOCKS IN {minutes} MIN", -- L-941 (a) : revenu inconnu (objet absent du catalogue)
 		} :: { [string]: string },
+		-- L-941 (a) : revenu de base de l'objet offert (Formulas.ItemIncome, M global 1, arrondi RoundIncome), chiffres groupés
+		-- par trois avec une virgule (« +$91,506/s ») ; message GiftTime s (V0 : comme CompleteTime), entré par un pop
+		-- (Controllers/UI/Motion.Pop, UIScale de GiftPop.From à 1, Back Out, GiftPop.Time s ; V0 : celui de la carte du tapis).
+		GiftIncome = "+${n}/s",
+		GiftTime = 4,
+		GiftPop = { From = 0.6, Time = 0.35 },
 		-- (3) et (5) : règles du rectangle sur la cible du monde, par consigne (clé de V4.Texts), avant V4.World et V2.World.
 		-- Whole : la boîte du Model entier (hauteur plafonnée à WholeHeight studs), jamais cachée parce qu'elle remplit l'écran ;
 		-- un coin derrière la caméra : l'écran entier moins WholeMargin de chaque bord.

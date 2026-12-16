@@ -33,6 +33,9 @@
 --   TutorialV4.V7Rank(step, hint, key) -> number?     rang de la consigne (V7.Order) : plus haut = consigne réussie (coche)
 --   TutorialV4.PickHoldItem(items, antiTheft) -> string?   l'objet à mettre en main (objet du tuto d'abord, jamais le cadeau)
 --   TutorialV4.EdgePoint(…, side)                     side : cible derrière la caméra sur le côté, jamais sous les contrôles
+-- L-941 (a, Features.TutorialGiftMessage ; ctx.giftMessage) : indice TutorialGift après TUTORIAL COMPLETE! (alors sans sous-ligne) :
+--   TutorialV4.GiftMessage(name, income?, minutes, color?) -> (text, sub)   « YOU GOT A GALAXY PROJECTOR! », « +$91,506/s »…
+--   TutorialV4.Grouped(value) -> string                                     « 91,506 »
 
 local Tutorial = require(script.Parent.Config.Tutorial)
 
@@ -100,6 +103,11 @@ export type Context = {
 	v5: boolean?,
 	giftName: string?,
 	giftMinutes: number?,
+	-- L-941 (a, Features.TutorialGiftMessage) : message du cadeau après TUTORIAL COMPLETE! (indice TutorialGift ; TUTORIAL
+	-- COMPLETE! sans sous-ligne) ; revenu de base de l'objet offert ($/s) ; couleur du « +$X » (ObjectiveBonus, « RRGGBB »).
+	giftMessage: boolean?,
+	giftIncome: number?,
+	giftColor: string?,
 	-- L-934 (Features.TutorialV7, par-dessus le v5) : tuto v7 ; un test de crochetage de l'ouverture à l'écran (UI_Lockpick) et le
 	-- bouton de la manette qui y répond (ButtonX, lu sur la manette).
 	v7: boolean?,
@@ -908,6 +916,29 @@ function TutorialV4.PickHoldItem(items: { any }?, antiTheft: boolean): string?
 	return first
 end
 
+-- L-941 (a) : entier positif, chiffres groupés par trois avec une virgule (91506 → « 91,506 »).
+function TutorialV4.Grouped(value: number): string
+	local text = string.format("%.0f", math.max(0, math.floor(value)))
+	local grouped = string.reverse((string.gsub(string.reverse(text), "(%d%d%d)", "%1,")))
+	return (string.gsub(grouped, "^,", ""))
+end
+
+-- L-941 (a) : message du cadeau de fin (texte, sous-ligne) : « YOU GOT A GALAXY PROJECTOR! » ; dessous le revenu
+-- (V5.GiftIncome, dans <font color="#color"> si color, la sous-ligne est alors en RichText), puis l'antivol en minutes.
+function TutorialV4.GiftMessage(name: string, income: number?, minutes: number, color: string?): (string, string)
+	local upper = string.upper(name)
+	local article = if string.find(upper, "^[AEIOU]") then "AN" else "A"
+	local text = TutorialV4.Fill(V5.Texts.Gift, { article = article, name = upper })
+	if income == nil or income ~= income or income <= 0 then
+		return text, TutorialV4.Fill(V5.Subs.GiftUnlock, { minutes = minutes })
+	end
+	local amount = TutorialV4.Fill(V5.GiftIncome, { n = TutorialV4.Grouped(income) })
+	if color ~= nil and string.find(color, "^%x%x%x%x%x%x$") then
+		amount = `<font color="#{color}">{amount}</font>`
+	end
+	return text, TutorialV4.Fill(V5.Subs.GiftEnd, { income = amount, minutes = minutes })
+end
+
 -- La consigne unique (sections 06 à 12), avant l'aide graduée.
 local function resolve(ctx: Context): Guide
 	if ctx.v7 then
@@ -956,10 +987,15 @@ local function resolve(ctx: Context): Guide
 			local g = guide("WaitWindow")
 			g.Gestures = false
 			return g
+		elseif hint == "TutorialGift" then
+			local g = guide("TutorialGift") -- L-941 (a)
+			g.Text, g.Sub = TutorialV4.GiftMessage(ctx.giftName or "", ctx.giftIncome, ctx.giftMinutes or 0, ctx.giftColor)
+			g.Gestures = false
+			return g
 		elseif hint == "TutorialComplete" then
 			local g = guide("TutorialComplete")
 			g.Text = V5.Texts.Complete
-			if ctx.giftName ~= nil and ctx.giftName ~= "" then
+			if ctx.giftMessage ~= true and ctx.giftName ~= nil and ctx.giftName ~= "" then -- L-941 (a) : le cadeau vient après
 				g.Sub = TutorialV4.Fill(V5.Subs.Gift, { name = string.upper(ctx.giftName), minutes = ctx.giftMinutes or 0 })
 			end
 			g.Gestures = false
