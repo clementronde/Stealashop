@@ -162,7 +162,9 @@ local reveal = folder(controllers, "Reveal")
 moduleScript(reveal, "HideShelves", "client/Controllers/Reveal/HideShelves.luau")
 moduleScript(reveal, "Unbox", "client/Controllers/Reveal/Unbox.luau")
 local uiFolder = controllers:FindFirstChild("UI")
-moduleScript(uiFolder, "LocalHide", "client/Controllers/UI/LocalHide.luau")
+if SOURCES["client/Controllers/UI/LocalHide.luau"] then
+	moduleScript(uiFolder, "LocalHide", "client/Controllers/UI/LocalHide.luau")
+end
 -- OverlapParams et GetPartBoundsInBox (séparation des axes, boîtes orientées ; pièces CanQuery seulement).
 OverlapParams = { new = function() return { FilterType = "Enum.RaycastFilterType.Exclude", FilterDescendantsInstances = {} } end }
 local function excludedBy(part, list)
@@ -283,7 +285,10 @@ check(rc ~= nil and string.find(rc, "\tif scene.hostFix and scene.cameraTaken an
 ------------------------------------------------------------------------------------------------------------------------
 -- F-013 : UI/LocalHide (module neuf ; l'interrupteur est lu par RevealController).
 section("F-013 masquage local à compteur")
-local LocalHide = requireModule(uiFolder:FindFirstChild("LocalHide"), "client")
+local hideModule = uiFolder:FindFirstChild("LocalHide")
+check(hideModule ~= nil, "F-013 module UI/LocalHide présent")
+if hideModule then
+local LocalHide = requireModule(hideModule, "client")
 local perso = make("Part", { Name = "Torse", Size = Vector3.new(2, 2, 1), CFrame = CFrame.new(0, 3, 0), LocalTransparencyModifier = 0.2 }, Workspace)
 LocalHide.Hide("Reveal:1", perso)
 LocalHide.Hide("Film", perso)
@@ -301,6 +306,7 @@ check(perso.LocalTransparencyModifier == 0.5, "F-013 plus tenue : plus surveill�
 LocalHide.Hide("A", perso)
 perso.Parent = nil
 check(LocalHide.Holders(perso) == 0, "F-013 pièce retirée : oubliée")
+end
 check(rc ~= nil and string.find(rc, "\tif scene.hostFix and LocalHide then\n\t\t-- F-013", 1, true) ~= nil
 	and string.find(rc, "\t\t\tLocalHide.Hide(hideKey(scene), part)\n", 1, true) ~= nil
 	and string.find(rc, "\t\t\tLocalHide.Show(hideKey(scene), part)\n", 1, true) ~= nil,
@@ -394,10 +400,13 @@ local scaled = make("Model", { Name = "BOX_Rare" }, Workspace)
 scaled:SetAttribute("BoxScale", 1.38)
 local plain = make("Model", { Name = "BOX_Rare" }, Workspace)
 local planRare = UnboxPlan.parse("Hammer:Rare|12|1.0")
+check(type(Unbox.ScaledByModel) == "function", "F-023 règle Unbox.ScaledByModel présente")
+if type(Unbox.ScaledByModel) == "function" then
 check(Unbox.ScaledByModel({ ShelfBox = scaled, Plan = planRare }) == ON, `F-023 colis du rayon avec BoxScale : sans plancher {if ON then "(allumé)" else "→ coupé : plancher comme avant"}`)
 check(Unbox.ScaledByModel({ ShelfBox = plain, Plan = planRare }) == false, "F-023 colis sans BoxScale (modèle BOX_Rare sans échelle) : plancher gardé")
 boxes:FindFirstChild("BOX_Rare"):SetAttribute("BoxScale", 1.38)
 check(Unbox.ScaledByModel({ ShelfBox = plain, Plan = planRare }) == ON, "F-023 modèle BOX_Rare mis à l'échelle : sans plancher (allumé)")
+end
 local ub = SOURCES["client/Controllers/Reveal/Unbox.luau"]
 check(ub ~= nil and string.find(ub, "\tif not state.noFloor and scaledByModel(ctx) then\n\t\tstate.noFloor = true", 1, true) ~= nil
 	and string.find(ub, "\t\tnoFloor = noFloor(), -- L-896", 1, true) ~= nil, "F-023 Unbox.Begin : state.noFloor posé avant buildBox (UnboxChestV5 gardé)")
