@@ -123,6 +123,42 @@ local function sibling(name: string): any
 	return if ok and type(value) == "table" then value else nil
 end
 
+-- F-074 (Features.HudMaskIntent / …Dev) : Controllers/UI/HudMask, lu au premier besoin s'il est là (banc sans lui :
+-- Enabled écrit comme avant).
+type HudMaskApi = { Write: (ScreenGui, boolean) -> (), IntentOn: () -> boolean }
+local hudMaskApi: HudMaskApi | false | nil = nil
+
+local function hudMask(): HudMaskApi?
+	if hudMaskApi == nil then
+		hudMaskApi = false
+		local ui = script.Parent:FindFirstChild("UI")
+		local module = if ui then ui:FindFirstChild("HudMask") else nil
+		if module and module:IsA("ModuleScript") then
+			local ok, result = pcall(require, module :: any)
+			if ok and type(result) == "table" and type((result :: any).Write) == "function" and type((result :: any).IntentOn) == "function" then
+				hudMaskApi = result :: any
+			end
+		end
+	end
+	return if hudMaskApi then hudMaskApi else nil
+end
+
+-- F-074 : allume ou éteint l'écran par HudMask.Write (interrupteur allumé : pendant un masque, seule l'intention est
+-- gardée et rendue à la fin ; coupé : Enabled écrit, comme avant).
+local function setEnabled(gui: ScreenGui, on: boolean)
+	local mask = hudMask()
+	if mask then
+		mask.Write(gui, on)
+	else
+		gui.Enabled = on
+	end
+end
+
+local function intentOn(): boolean
+	local mask = hudMask()
+	return mask ~= nil and mask.IntentOn()
+end
+
 -- Vrai si `api.method()` existe et répond vrai.
 local function asks(api: any, method: string): boolean
 	if api == nil then
@@ -223,10 +259,11 @@ local function currentScreen(): Screen?
 	}
 	-- Vague 71 (a237, L-219 point 5) : un autre code qui rallume l'écran au repos (HudMask remet à la fin d'un masque
 	-- la valeur qu'il avait gardée, « allumé » si le bandeau était à l'écran quand le masque est arrivé) ne le laisse
-	-- pas figé à l'écran : sans zone montrée, il est rééteint.
+	-- pas figé à l'écran : sans zone montrée, il est rééteint. F-074 : retiré avec Features.HudMaskIntent allumé (le masque
+	-- rend alors l'extinction faite par hide pendant le masque).
 	local screenGui = built.Gui
 	screenGui:GetPropertyChangedSignal("Enabled"):Connect(function()
-		if screenGui.Enabled and shownZone == nil then
+		if screenGui.Enabled and shownZone == nil and not intentOn() then
 			screenGui.Enabled = false
 		end
 	end)
@@ -261,7 +298,7 @@ local function hide()
 	local target = screen
 	if target then
 		if target.Gui.Parent ~= nil then
-			target.Gui.Enabled = false
+			setEnabled(target.Gui, false) -- F-074
 		end
 		applyAlpha(target, 1) -- au repos : comme Clément l'a fait
 	end
@@ -350,7 +387,7 @@ function display(zoneIndex: number)
 	-- Repart pour une durée complète, depuis l'opacité en cours (0 si le bandeau était éteint).
 	fadeFrom, elapsed = alpha, 0
 	applyAlpha(target, alpha)
-	target.Gui.Enabled = true
+	setEnabled(target.Gui, true) -- F-074
 	ensureLoop()
 end
 

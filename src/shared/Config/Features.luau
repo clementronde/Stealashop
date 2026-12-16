@@ -4105,6 +4105,14 @@ local Features = {
 	ShopBuildClickSound = false,
 	-- Lot B1 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ShopBuildClickSoundDev = true,
+	-- Chantier de fidélité, lot C (F-074, Cantin 16/12) : un écran que son code éteint pendant un masque du HUD (poursuite,
+	-- fenêtre ouverte, ouverture d'un colis) revenait allumé à la fin du masque. Allumé : UI_ZoneBanner, UI_EventBanner et
+	-- UI_AdminAbuseBanner s'écrivent par HudMask.Write (l'intention de leur code est gardée pendant le masque et rendue telle
+	-- quelle), et les anciens correctifs locaux (ZoneBannerController a237, EventBannerController EventBannerResync) ne jouent
+	-- plus. Aucun visuel neuf. Lu à chaque écriture. Éteint en PROD (C2) ; false = exactement comme avant.
+	HudMaskIntent = false,
+	-- Lot C : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	HudMaskIntentDev = true,
 }
 
 export type Features = typeof(Features)
