@@ -67,6 +67,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local Features = require(Config:WaitForChild("Features"))
 local Settings = require(Config:WaitForChild("Settings"))
+local TICK = require(Config:WaitForChild("HudFixes1612")).SliderTick -- lot G du 16/12 (L-935 point 17)
 local PROTO = require(Config:WaitForChild("UiMotion")).ProtoFidelity -- audit copie conforme 15/12 (Motion.ProtoFidelity)
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local MarkerSounds = require(Shared:WaitForChild("Anim"):WaitForChild("MarkerSounds"))
@@ -180,6 +181,43 @@ local function fixOn(): boolean
 		return (require(module) :: any).On("SettingsFix")
 	end)
 	return ok and value == true
+end
+
+-- Lot G (L-935 point 17, T-426 raté ; Features.HudFixes1612, lu à chaque tic) : un tic à chaque cran franchi pendant le glissement
+-- d'un curseur (MUSIC, SOUND EFFECTS) : Assets/Sounds/UI/UI_SliderTick, Volume de Clément gardé, PlaybackSpeed de MinSpeed (valeur
+-- au plus bas) à MaxSpeed (au plus haut), un seul son par cran. Coupé : aucun tic, comme avant.
+local lastNotch: number? = nil
+local function tickOn(): boolean
+	local module = Shared:FindFirstChild("LiveFeatures")
+	if module == nil or not module:IsA("ModuleScript") then
+		return false
+	end
+	local ok, value = pcall(function(): any
+		return (require(module) :: any).On("HudFixes1612")
+	end)
+	return ok and value == true
+end
+
+local function notchOf(value: number): number
+	return math.floor(math.clamp(value, 0, 1) * TICK.Notches + 0.5)
+end
+
+local function sliderTick(value: number)
+	local notch = notchOf(value)
+	if notch == lastNotch then
+		return
+	end
+	lastNotch = notch
+	if not tickOn() then
+		return
+	end
+	local template = MarkerSounds.find(TICK.Sound)
+	if template == nil then
+		reportOnce(`tick:{TICK.Sound}`, `[Settings] son de curseur {TICK.Sound} absent de ReplicatedStorage.Assets.Sounds : curseur sans tic`)
+		return
+	end
+	local played = MarkerSounds.playSound(template, nil)
+	played.PlaybackSpeed = template.PlaybackSpeed * (TICK.MinSpeed + (TICK.MaxSpeed - TICK.MinSpeed) * math.clamp(value, 0, 1))
 end
 
 local function hudSize(): Settings.HudSize
@@ -571,6 +609,7 @@ local function dragTo(x: number)
 	local value = fractionAt(slider, x)
 	paintSlider(slider, value)
 	change(slider.attribute, value) -- le groupe SFX et MusicController suivent l'attribut
+	sliderTick(value)
 end
 
 local function startDrag(rowName: string, input: InputObject)
@@ -583,6 +622,8 @@ local function startDrag(rowName: string, input: InputObject)
 		return
 	end
 	dragging = rowName
+	local values = readValues()
+	lastNotch = notchOf(if slider.attribute == Settings.MusicAttribute then values.Music else values.Sfx)
 	dragTouch = if input.UserInputType == Enum.UserInputType.Touch then input else nil
 	-- SettingsFix : au doigt, la liste des rangées ne défile pas pendant qu'on glisse le curseur.
 	local scroll = current.scroll

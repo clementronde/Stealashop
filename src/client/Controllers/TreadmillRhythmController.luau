@@ -129,6 +129,16 @@ local function tickOn(): boolean
 	return ok and on == true
 end
 
+-- Lot G (L-935 point 18) : Features.HudFixes1612 (ou ...Dev en DEV), lu à chaque gain.
+local function hudFixesOn(): boolean
+	local live = LiveFeatures
+	if live == nil then
+		return false
+	end
+	local ok, on = pcall(live.On, "HudFixes1612")
+	return ok and on == true
+end
+
 local function playTick(now: number)
 	if not tickOn() then
 		return
@@ -369,7 +379,8 @@ local function step()
 		local api = gain
 		if api ~= nil and api.RhythmPop ~= nil then
 			(api.RhythmPop :: any)(`+{Format.short(emit.value)}`, emit.lane)
-			if multiplier > 1 then
+			-- Lot G (L-935 point 18, Features.HudFixes1612) : le tic à chaque gain affiché, aussi sans bulle. Coupé : seulement avec une bulle.
+			if multiplier > 1 or hudFixesOn() then
 				playTick(now)
 			end
 		end
