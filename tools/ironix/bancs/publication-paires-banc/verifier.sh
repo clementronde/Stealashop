@@ -33,4 +33,6 @@ T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
 # Le préfixe du relevé (« [ReleveUI11] ») et les lignes de fin sont retirés.
 sed -e 's/\r$//' -e '/^\[ReleveUI11-fin\]/d' -e 's/^\[ReleveUI11\] //' "$PLACE" > "$T/releve.txt"
-perl "$H/paires.pl" --features "$REPO/src/shared/Config/Features.luau" --place "$T/releve.txt" --env "$ENVJ" "${CLES[@]}"
+# Features copié en .txt : sous le lanceur des bancs, un perl lancé sur un .luau passe pour un correctif.
+tr -d '\r' < "$REPO/src/shared/Config/Features.luau" > "$T/features.txt" || exit 2
+perl "$H/paires.pl" --features "$T/features.txt" --place "$T/releve.txt" --env "$ENVJ" "${CLES[@]}"

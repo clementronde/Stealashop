@@ -81,7 +81,9 @@ FF="$FX/features-prod-1612.luau"
 CP="$FX/cles-prod-1612.txt"
 DEVP="$FX/place-dev-1612.txt"
 OLDP="$FX/place-ecrans-anciens.txt"
-pp() { perl "$H/paires.pl" --features "$FF" "$@" > "$T/out" 2>&1; echo $? > "$T/code"; tr -d '\r' < "$T/out" > "$T/o"; }
+# Copie en .txt : les cales du lanceur prennent tout perl lancé sur un .luau pour un correctif (code ≠ 0 = ERREUR_BANC).
+tr -d '\r' < "$FX/features-prod-1612.luau" > "$T/features-fige.txt"
+pp() { perl "$H/paires.pl" --features "$T/features-fige.txt" "$@" > "$T/out" 2>&1; echo $? > "$T/code"; tr -d '\r' < "$T/out" > "$T/o"; }
 code() { cat "$T/code"; }
 inco() { grep -c '^INCOHÉRENT' "$T/o"; }
 a_ligne() { grep -qF -- "$1" "$T/o"; }
