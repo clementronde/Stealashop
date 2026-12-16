@@ -66,6 +66,10 @@ local ShopBuild = {
 
 	-- Son (L-297 Q2 : un clic par pièce, monté d'un demi-ton par pièce ; facultatif, aucun ID).
 	PopSound = "UI_Click", -- V0 de L-297, dans Assets/Sounds ; absent : muet
+	-- L-384 (Clément 23/11, choisi en Play parmi trois sons) : Assets/Sounds/Shop/Shop_BuildClick (UI_Click à part, volume
+	-- 0,5). Joué à la place de PopSound avec Features.ShopBuildClickSound / …Dev (chantier de fidélité, F-087) ; absent :
+	-- PopSound, comme avant.
+	BuildClickSound = "Shop_BuildClick",
 	PitchStep = 2 ^ (1 / 12), -- L-297 : un demi-ton par pièce
 	PitchMax = 2, -- V0 proposé (Cantin, 23/11) : pas plus d'une octave (60 pièces feraient 5 octaves)
 	MaxPopsPerSecond = 25, -- V0 (fiche vidéo de Cantin, 23/11) : au-delà, la pièce ne sonne pas

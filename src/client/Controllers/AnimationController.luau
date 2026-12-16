@@ -33,6 +33,8 @@
 --     (le branchement suit le joueur d'une vie à l'autre)
 --   AnimationController.SetCarrying(carrying)
 --   AnimationController.NeedsTwoHands(character) -> boolean   objet tenu Big, Huge ou Colossal (HoldItem, vague 56)
+--   AnimationController.AdjustPlayer(name, speed) -> boolean  vitesse de lecture d'une piste en cours (voir plus bas)
+--   AnimationController.FreezePlayer(duration) -> boolean     arrêt sur image du perso local (F-027, voir plus bas)
 --   AnimationController.AfterGrab(callback) -> boolean
 --     callback(fromGrab) quand le Grab en cours a posé le colis (voir plus haut) : fromGrab = true.
 --     Sans Grab en cours, tout de suite, avant le retour : callback(false), et AfterGrab renvoie
@@ -57,6 +59,7 @@ type StrikeFeel = {
 	fade: (name: string, fallback: number?) -> number?,
 	isStrike: (name: string) -> boolean,
 	impact: (name: string, track: AnimationTrack) -> (),
+	hold: (track: AnimationTrack, duration: number) -> (),
 	setSpeed: (track: AnimationTrack, speed: number) -> (),
 	runRate: (name: string, groundSpeed: number) -> number?,
 }
@@ -97,6 +100,27 @@ local refusedHit: RefusedHitApi? = (function(): RefusedHitApi?
 	local ok, result = pcall(require, module :: any)
 	return if ok and type(result) == "table" and type((result :: any).isMuted) == "function" then result :: any else nil
 end)()
+
+-- Chantier de fidélité (16/12, F-027) : Features.AnimFreezeFactor / …Dev par Shared/LiveFeatures (se rallume sans
+-- republier). Absent ou en erreur : coupé, comme avant.
+local liveFeatures: any = (function(): any
+	local module = Shared:FindFirstChild("LiveFeatures")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
+local function freezeFactorOn(): boolean
+	local live = liveFeatures
+	if live == nil then
+		return false
+	end
+	local ok, on = pcall(function(): any
+		return live.On("AnimFreezeFactor")
+	end)
+	return ok and on == true
+end
 
 -- Branchement d'un autre contrôleur sur un marqueur, rebranché à chaque vie du personnage.
 type Sub = { anim: string, marker: string, callback: () -> (), off: (() -> ())? }
@@ -244,7 +268,34 @@ function AnimationController.AdjustPlayer(name: string, speed: number): boolean
 		return false
 	end
 	if math.abs(track.Speed - speed) > 1e-3 then
-		track:AdjustSpeed(speed)
+		local feel = strikeFeel
+		if feel and freezeFactorOn() then
+			feel.setSpeed(track, speed) -- F-027 : pendant un arrêt sur image, la vitesse attend la fin de l'arrêt
+		else
+			track:AdjustSpeed(speed)
+		end
+	end
+	return true
+end
+
+-- Chantier de fidélité (16/12, F-027 ; Features.AnimFreezeFactor / …Dev, lu à chaque appel) : arrêt sur image de toutes les
+-- animations en cours du personnage local pendant `duration` s (casse de vitrine, ShatterController). AnimationController
+-- tient l'arrêt : chaque piste passe par l'arrêt partagé (StrikeFeel.hold, cumulé avec l'arrêt au marqueur Impact) et ses
+-- vitesses décidées pendant l'arrêt (AdjustPlayer : rythme du tapis ; course portée) sont rendues à la fin, au lieu de la
+-- vitesse notée au départ. Renvoie false (rien n'est fait, l'appelant fait comme avant) si coupé ou sans StrikeFeel.
+function AnimationController.FreezePlayer(duration: number): boolean
+	local feel = strikeFeel
+	if feel == nil or not freezeFactorOn() then
+		return false
+	end
+	local character = player.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	local animator = if humanoid then humanoid:FindFirstChildOfClass("Animator") else nil
+	if animator == nil then
+		return true
+	end
+	for _, track in (animator :: Animator):GetPlayingAnimationTracks() do
+		feel.hold(track, duration)
 	end
 	return true
 end

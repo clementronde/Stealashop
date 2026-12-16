@@ -31,6 +31,17 @@ local Config = Shared:WaitForChild("Config")
 local GlassThrow = require(Config:WaitForChild("GlassThrow"))
 local Settings = require(Config:WaitForChild("Settings"))
 local Hole = require(script.Parent:WaitForChild("GlassThrow"):WaitForChild("Hole"))
+-- Chantier de fidélité (16/12, F-026 ; Features.CameraShakeOwner / …Dev) : un seul calque de secousse (UI/CameraShake).
+-- Absent, en erreur ou coupé : la secousse d'avant, telle quelle.
+local cameraShake: any = (function(): any
+	local folder = script.Parent:FindFirstChild("UI")
+	local module = if folder then folder:FindFirstChild("CameraShake") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" and type((result :: any).Add) == "function" then result else nil
+end)()
 
 local FX_FOLDER = "_GlassThrowFX"
 local ASSETS = "Assets"
@@ -272,6 +283,20 @@ end
 local function addShake(duration: number, amplitude: number, angle: number)
 	if duration <= 0 or reducedMotion() or reduced() then
 		return
+	end
+	local owner = cameraShake
+	if
+		owner
+		and owner.Add("GlassThrow", {
+			Duration = duration,
+			Amplitude = amplitude,
+			Angle = math.rad(angle),
+			Frequency = GlassThrow.ShakeFrequency,
+			Roll = true,
+			Depth = true,
+		})
+	then
+		return -- F-026 : calque unique
 	end
 	table.insert(shakes, {
 		Start = os.clock(),

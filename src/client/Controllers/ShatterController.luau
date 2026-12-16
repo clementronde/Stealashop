@@ -136,6 +136,37 @@ local strikeHold: ((track: AnimationTrack, duration: number) -> ())? = (function
 	local ok, result = pcall(require, module :: any)
 	return if ok and type(result) == "table" and type((result :: any).hold) == "function" then (result :: any).hold else nil
 end)()
+-- Chantier de fidélité (16/12, lot B1) : F-026, un seul calque de secousse de caméra (Controllers/UI/CameraShake ;
+-- Features.CameraShakeOwner / …Dev, lu à chaque secousse) ; F-028, éclats en sous-pas de MAX_STEP au plus
+-- (Features.ShatterSubstep / …Dev, lu à chaque image) ; F-027, arrêt sur image tenu par AnimationController.FreezePlayer
+-- (Features.AnimFreezeFactor / …Dev, lu par AnimationController). Absents, en erreur ou coupés : comme avant.
+local cameraShake: any = (function(): any
+	local folder = script.Parent:FindFirstChild("UI")
+	local module = if folder then folder:FindFirstChild("CameraShake") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" and type((result :: any).Add) == "function" then result else nil
+end)()
+local liveFeatures: any = (function(): any
+	local module = Shared:FindFirstChild("LiveFeatures")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
+local function substepOn(): boolean
+	local live = liveFeatures
+	if live == nil then
+		return false
+	end
+	local ok, on = pcall(function(): any
+		return live.On("ShatterSubstep")
+	end)
+	return ok and on == true
+end
 
 local Assets = Config.Assets
 local Sounds = Config.Sounds
@@ -256,6 +287,9 @@ local SPIN_KEEP = 0.5 -- part de la rotation gardée à chaque rebond
 local CUBE_REST_SPEED = 2 -- sous cette vitesse de rebond, un petit cube s'arrête
 local GROUND_PROBE = 40 -- longueur du rayon qui cherche le sol des petits cubes
 local MAX_STEP = 1 / 30 -- pas de simulation maximal quand les images sont lentes
+-- F-028 (ShatterSubstep) : une image lente est découpée en sous-pas de MAX_STEP au plus, au plus MAX_SUBSTEPS (V0 technique :
+-- temps réel jusqu'à 7,5 images/s ; au-delà, le reste est tronqué comme avant).
+local MAX_SUBSTEPS = 4
 local SOUND_MAX_LIFETIME = 10 -- un son joué est supprimé au plus tard après ce délai
 local PREPARED_MAX_LIFETIME = 10 -- éclats posés dont l'explosion ne viendrait jamais : retirés
 -- L-796 v3 (Clément 13/12 soir) : attributs posés par Clément sur WindowFractured et ses éclats, et par le serveur sur le coffre.
@@ -855,11 +889,20 @@ local function stepPiece(group: Group, piece: Piece, dt: number, parts: { BasePa
 	table.insert(cframes, CFrame.new(target) * piece.Rotation)
 end
 
-local function updateGroup(group: Group, now: number, dt: number, parts: { BasePart }, cframes: { CFrame })
+-- F-028 : positions des sous-pas intermédiaires, jetées (seul le dernier sous-pas est déplacé).
+local scratchParts: { BasePart } = {}
+local scratchCFrames: { CFrame } = {}
+
+local function updateGroup(group: Group, now: number, dt: number, parts: { BasePart }, cframes: { CFrame }, substeps: number)
 	if now >= group.StartAt then
 		for _, piece in group.Pieces do
+			for _ = 2, substeps do
+				stepPiece(group, piece, dt, scratchParts, scratchCFrames)
+			end
 			stepPiece(group, piece, dt, parts, cframes)
 		end
+		table.clear(scratchParts)
+		table.clear(scratchCFrames)
 	end
 	if now >= group.FadeAt then
 		local alpha = if group.FadeTime > 0 then math.clamp((now - group.FadeAt) / group.FadeTime, 0, 1) else 1
@@ -870,13 +913,19 @@ local function updateGroup(group: Group, now: number, dt: number, parts: { BaseP
 end
 
 local function step(dt: number)
-	dt = math.min(dt, MAX_STEP)
+	local substeps = 1
+	if dt > MAX_STEP and substepOn() then
+		substeps = math.min(math.ceil(dt / MAX_STEP - 1e-9), MAX_SUBSTEPS)
+		dt = math.min(dt, MAX_STEP * substeps) / substeps
+	else
+		dt = math.min(dt, MAX_STEP)
+	end
 	local now = os.clock()
 	local parts: { BasePart } = {}
 	local cframes: { CFrame } = {}
 	for index = #groups, 1, -1 do
 		local group = groups[index]
-		local ok, err = pcall(updateGroup, group, now, dt, parts, cframes)
+		local ok, err = pcall(updateGroup, group, now, dt, parts, cframes, substeps)
 		if not ok then
 			warnOnce(tostring(err))
 		end
@@ -1228,6 +1277,20 @@ local function addShake(duration: number, amplitude: number, angle: number, scal
 	if scale <= 0.02 or duration <= 0 or reducedMotion() or Settings.VfxReduced(player) then -- OFF : caméra fixe
 		return
 	end
+	local owner = cameraShake
+	if
+		owner
+		and owner.Add("Shatter", {
+			Duration = duration,
+			Amplitude = amplitude * scale,
+			Angle = math.rad(angle) * scale,
+			Frequency = Config.ShakeFrequency,
+			Roll = true,
+			Depth = true,
+		})
+	then
+		return -- F-026 : calque unique (CAMERA SHAKE lu par CameraShake)
+	end
 	if not Settings.Flag(player, "Shake") then -- SettingsFix (Cantin 06/12) : CAMERA SHAKE sur OFF (vrai par défaut)
 		return
 	end
@@ -1353,8 +1416,28 @@ local function hitFlash(point: Vector3)
 	Debris:AddItem(holder, Hit.FlashTime + 0.2)
 end
 
+-- F-027 : AnimationController (même dossier), chargé au premier arrêt sur image ; false s'il manque.
+local animationApi: any = nil
+local function freezePlayer(duration: number): boolean
+	if animationApi == nil then
+		animationApi = false
+		local module = script.Parent:FindFirstChild("AnimationController")
+		if module and module:IsA("ModuleScript") then
+			local ok, result = pcall(require, module :: any)
+			if ok and type(result) == "table" and type((result :: any).FreezePlayer) == "function" then
+				animationApi = result
+			end
+		end
+	end
+	local api = animationApi
+	return api ~= false and api.FreezePlayer(duration) == true
+end
+
 -- Arrêt sur image du personnage local : ses animations en cours s'arrêtent `duration` secondes.
 local function hitstop(duration: number)
+	if freezePlayer(duration) then
+		return -- F-027 (AnimFreezeFactor) : tenu par AnimationController, la vitesse rendue est celle de son propriétaire
+	end
 	local character = player.Character
 	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
 	local animator = if humanoid then humanoid:FindFirstChildOfClass("Animator") else nil
