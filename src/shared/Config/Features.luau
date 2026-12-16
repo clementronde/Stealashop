@@ -4072,6 +4072,15 @@ local Features = {
 	UnboxSoundScale = false,
 	-- A3 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	UnboxSoundScaleDev = true,
+
+	-- Chantier de fidélité, lot B2 (F-029, L-439 et L-526) : les animations du joueur oubliées, Collect et Sleep (Contract/Animations).
+	-- Collect : jouée une fois quand le joueur encaisse sur sa plaque CollectPad (DisplayController, après CashCollect de sa
+	-- boutique), sans rien changer au son, au voile ni au compteur d'aujourd'hui. Sleep : AfkController la joue en boucle après 2 min
+	-- sans bouger ni toucher aux commandes, hors tapis, et l'arrête au premier mouvement ou à la première touche. Lu à chaque
+	-- encaissement et à chaque tic. Éteint en PROD (C2 : visuel et première minute) ; false = ni Collect ni Sleep, exactement comme avant.
+	PlayerAnimsL526 = false,
+	-- Lot B2 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	PlayerAnimsL526Dev = true,
 }
 
 export type Features = typeof(Features)

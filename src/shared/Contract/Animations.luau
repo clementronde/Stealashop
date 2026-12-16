@@ -22,7 +22,7 @@ local Animations = {}
 Animations.FolderName = "Animations"
 Animations.PlayerFolder = { "Assets", "Animations", "Player" }
 
--- 74 animations du joueur (10/12 : + Unbox_Open de L-725, et les 3 ToolIdle_* de L-698 ; 02/12 : + les 4 ToolIdle_* de L-562 ; + Unbox_ChargeBrace, Unbox_ChargeHold et Unbox_Burst de L-573, a593 ; + les 10 coups lourds de L-573 ; 01/12 : + les 12 coups de L-584 ; les 14 Hit_* de L-505, a538 ; 15 avant le retrait d'Unbox et de Celebrate, vague 52 ; BenchLift et BenchIdle
+-- 76 animations du joueur (lot B2 : + Sleep et Collect de L-526 ; 10/12 : + Unbox_Open de L-725, et les 3 ToolIdle_* de L-698 ; 02/12 : + les 4 ToolIdle_* de L-562 ; + Unbox_ChargeBrace, Unbox_ChargeHold et Unbox_Burst de L-573, a593 ; + les 10 coups lourds de L-573 ; 01/12 : + les 12 coups de L-584 ; les 14 Hit_* de L-505, a538 ; 15 avant le retrait d'Unbox et de Celebrate, vague 52 ; BenchLift et BenchIdle
 -- retirés en v2 ; HoldItem ajoutée en vague 56 ; TrapStuck et TrapNetted en vague 72 ; les 7 Unbox_* de L-237 ;
 -- Unbox_Stomp et Unbox_Slam en vague 74 ; TrapSlip, a286).
 Animations.Player = {
@@ -99,6 +99,13 @@ Animations.Player = {
 	-- Facultative : pas encore livrée, orange au ContractChecker, Stunned se joue à sa place. Sans boucle (V0 du 21/11 :
 	-- une glissade, une fois, sur les 1,5 s de l'effet).
 	{ Name = "TrapSlip", Loop = false, Priority = "Action" },
+	-- Chantier de fidélité, lot B2 (F-029, L-439 et L-526, Clément 28/11 ; livrées et posées dans le DEV v1544, IDs au registre de la
+	-- liaison, section 2) : Sleep, joueur AFK depuis 2 min hors tapis (AfkController, Features.PlayerAnimsL526), boucle 4 s, Idle,
+	-- marqueur Snore à 0,133 s et 2,467 s (pour les ZZZ de FX_AfkZzz, en attente de Clément) ; Collect, encaissement sur la plaque
+	-- CollectPad (DisplayController), 0,6 s, Action, haut du corps, marqueur Collect à 0,333 s. Facultatives : absentes, orange
+	-- au ContractChecker et rien ne se joue. Alert (vigile) : pas encore au contrat, en attente de la réponse de Clément (L-931).
+	{ Name = "Sleep", Loop = true, Priority = "Idle", Marker = "Snore" },
+	{ Name = "Collect", Loop = false, Priority = "Action", Marker = "Collect", UpperBodyOnly = true },
 	-- L-237 (Clément, livrées pour la nouvelle ouverture du colis, L-236) : corps entier, sans boucle, marqueur Impact à
 	-- chaque moment fort (Unbox_Hammer : Top, masse en l'air, puis Impact). Jouées par la nouvelle ouverture du
 	-- colis (Controllers/Reveal/Unbox, plan de Shared/UnboxPlan et Config/Unbox).

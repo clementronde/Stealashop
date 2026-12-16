@@ -98,6 +98,8 @@ local RAINBOW_GRADIENT = "RarityRainbow"
 -- Posés par PlotService.
 local PLOT_INDEX_ATTRIBUTE = "PlotIndex"
 local OWNER_ATTRIBUTE = "OwnerUserId"
+-- Lot B2 (F-029, L-526 ; Features.PlayerAnimsL526) : animation Collect du joueur, une fois, à son encaissement sur sa plaque.
+local COLLECT_ANIMATION = "Collect"
 -- Plaque de ramassage (contrat 10.4, L-091 point 5) et ses effets, posés par Clément.
 local PAD_FORMAT = "CollectPad_%02d"
 local PAD_PATTERN = "^CollectPad_(%d+)$" -- a317
@@ -530,6 +532,34 @@ local function hopItems(plot: Instance, padSlot: number)
 	end
 end
 
+-- Lot B2 (F-029, L-526) : joue Collect (0,6 s, Action, haut du corps, marqueur Collect) sur le personnage local. Interrupteur
+-- PlayerAnimsL526 lu à chaque encaissement ; interrupteur coupé, AnimationController ou animation absents : rien, comme avant
+-- (le son, le voile et le compteur ne changent pas : ils restent à GainController et CollectFeelController). Renvoie true si jouée.
+function DisplayController.PlayCollectAnimation(): boolean
+	local live = ReplicatedStorage:WaitForChild("Shared"):FindFirstChild("LiveFeatures")
+	if live == nil or not live:IsA("ModuleScript") then
+		return false
+	end
+	local okOn, on = pcall(function(): any
+		return (require(live) :: any).On("PlayerAnimsL526")
+	end)
+	if not okOn or on ~= true then
+		return false
+	end
+	local module = script.Parent:FindFirstChild("AnimationController")
+	if module == nil or not module:IsA("ModuleScript") then
+		return false
+	end
+	local okRequire, api = pcall(function(): any
+		return require(module)
+	end)
+	if not okRequire or type(api) ~= "table" or type(api.PlayPlayer) ~= "function" then
+		return false
+	end
+	local okPlay, track = pcall(api.PlayPlayer, COLLECT_ANIMATION)
+	return okPlay and track ~= nil
+end
+
 local function onCashCollect(plotIndex: number, slotIndex: number, amount: number)
 	local plot = plotByIndex(plotIndex)
 	local pad = if plot then plot:FindFirstChild(string.format(PAD_FORMAT, slotIndex), true) else nil
@@ -549,6 +579,7 @@ local function onCashCollect(plotIndex: number, slotIndex: number, amount: numbe
 		end
 	end
 	if plot and plot:GetAttribute(OWNER_ATTRIBUTE) == localPlayer.UserId then
+		DisplayController.PlayCollectAnimation()
 		for _, listener in table.clone(collectListeners) do
 			task.spawn(listener, amount, slotIndex, position)
 		end
