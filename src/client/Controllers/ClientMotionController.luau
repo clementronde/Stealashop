@@ -24,6 +24,14 @@
 -- (tag NightWall, Model) : chaque pièce garde sa place dans le modèle, relevée sur le pivot du modèle (que ce client ne
 -- touche plus : c'est celui du serveur), et chaque image la pose en absolu à pose × place (BulkMoveTo) : une pièce arrivée
 -- en route est juste. Rideaux et fourgon : inchangés. Coupé : comme avant.
+--
+-- Cantin 16/12 (Play DEV : mur en l'air la nuit, posé comme la nuit au jour suivant ; chez le client, pivot à sa place
+-- de jour et toutes les pièces 24 studs trop haut) : la place relevée ici sur le pivot du modèle était fausse pour toujours
+-- dès qu'elle était prise quand pivot et pièces ne dataient pas de la même pose du serveur (première tombée de la nuit :
+-- pièces levées reçues avant le pivot, au moment où le tag ClientMotion arrive ; pivot jamais à jour et pièces rechargées).
+-- Désormais la place de chaque pièce est celle que le serveur y a posée une fois (attribut MotionOffset,
+-- ClientMotion.MarkOffsets, NightCycleService.registerWall) : elle arrive avec la pièce, quel que soit l'ordre. Une pièce
+-- sans cet attribut n'est pas bougée ici (elle reste à sa place serveur).
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -57,9 +65,9 @@ local Motion: any = nil
 local segments: { [PVInstance]: Segment } = {}
 local paths: { [PVInstance]: PathWatch } = {}
 local watched: { [PVInstance]: { RBXScriptConnection } } = {}
--- NightWallClientSync : place de chaque pièce dans son mur (pivot du serveur), par mur suivi.
+-- NightWallClientSync : pièces présentes de chaque mur suivi (leur place : attribut MotionOffset posé par le serveur).
 local syncOn = false
-local places: { [PVInstance]: { [BasePart]: CFrame } } = {}
+local places: { [PVInstance]: { [BasePart]: true } } = {}
 
 -- Pose `target` à `pose` : en absolu pièce par pièce pour un mur suivi (NightWallClientSync), sinon PivotTo (comme avant).
 local function place(target: PVInstance, pose: CFrame)
@@ -70,9 +78,12 @@ local function place(target: PVInstance, pose: CFrame)
 	end
 	local parts: { BasePart } = {}
 	local frames: { CFrame } = {}
-	for part, offset in list do
-		table.insert(parts, part)
-		table.insert(frames, pose * offset)
+	for part in list do
+		local offset = part:GetAttribute(Motion.OffsetAttribute)
+		if typeof(offset) == "CFrame" then
+			table.insert(parts, part)
+			table.insert(frames, pose * offset)
+		end
 	end
 	Workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 end
@@ -174,20 +185,19 @@ local function track(instance: Instance)
 		end),
 	}
 	if syncOn and target:IsA("Model") and CollectionService:HasTag(target, NIGHT_WALL_TAG) then
-		-- Ce client ne bouge plus le pivot du modèle : il reste celui du serveur, comme la place d'une pièce qui arrive.
-		local list: { [BasePart]: CFrame } = {}
+		-- Pièces présentes, tenues à jour (streaming) ; leur place se lit sur elles (MotionOffset), jamais sur le pivot.
+		local list: { [BasePart]: true } = {}
 		places[target] = list
-		local pivot = target:GetPivot()
 		for _, descendant in target:GetDescendants() do
 			if descendant:IsA("BasePart") then
-				list[descendant] = pivot:ToObjectSpace(descendant.CFrame)
+				list[descendant] = true
 			end
 		end
 		table.insert(
 			watched[target],
 			target.DescendantAdded:Connect(function(descendant: Instance)
 				if descendant:IsA("BasePart") then
-					list[descendant] = target:GetPivot():ToObjectSpace(descendant.CFrame)
+					list[descendant] = true
 				end
 			end)
 		)
