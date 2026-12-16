@@ -9,6 +9,15 @@
 -- Interrupteur coupé (lu au démarrage) : aucun prompt, aucun écran. Rien n'est jamais écrit dans l'objet de Clément en
 -- dehors du prompt (enfant « FeedbackPrompt »).
 --
+-- Chantier de fidélité du 16/12, lot D :
+--   - F-047 (Features.FeedbackWaitScreen / …Dev, lu au démarrage) : l'écran de Clément n'est souvent pas encore copié de
+--     StarterGui quand Start tourne (course au démarrage) ; le repli gris est alors construit comme avant, puis détruit
+--     dès qu'un UI_Feedback arrive dans le PlayerGui (ChildAdded), qui est branché à sa place (ouvert s'il l'était, texte
+--     saisi gardé) ; un écran recopié à la réapparition est rebranché de même. Coupé : le repli reste, comme avant ;
+--   - F-042 (Features.F2RPressedStates / …Dev, Controllers/UI/PressedState) : BugButton et IdeaButton à Relief et Pressed
+--     (écran F2R) : le choix montre Pressed, l'autre Relief, et l'anneau SelectRing n'y est plus créé (celui déjà créé est
+--     éteint). Coupé, ou boutons sans Relief / Pressed (repli gris) : l'anneau, comme avant.
+--
 -- API (client) : FeedbackController.Open(), FeedbackController.Close(), FeedbackController.IsOpen() -> boolean
 
 local CollectionService = game:GetService("CollectionService")
@@ -20,6 +29,15 @@ local Feedback = require(Shared:WaitForChild("Config"):WaitForChild("Feedback"))
 local LiveFeatures = require(Shared:WaitForChild("LiveFeatures"))
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion")) -- a290 : clic des boutons par Motion.Activated
+-- Lot D (F-042) : Controllers/UI/PressedState s'il est là ; absent (bancs à liste de modules fixe) : l'anneau, comme avant.
+local PressedState: any = (function(): any
+	local module = script.Parent:WaitForChild("UI"):FindFirstChild("PressedState")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 
 local PROMPT_NAME = "FeedbackPrompt"
 local CLOSE_DELAY = 1.5 -- s entre « merci » et la fermeture
@@ -39,6 +57,8 @@ local waiting = false -- un envoi est parti, la réponse n'est pas revenue
 local kindOn = false
 local kind: string? = nil
 local kindButtons: { [string]: GuiButton } = {}
+local kindGroup: any = nil -- lot D (F-042) : groupe PressedState de BugButton et IdeaButton
+local fallback: ScreenGui? = nil -- lot D (F-047) : le repli gris construit ici, tant qu'il est branché
 
 local function first(root: Instance, name: string, class: string): Instance?
 	for _, found in Find.all(root, name) do
@@ -155,10 +175,21 @@ local function refreshCount()
 	end
 end
 
--- Anneau doré sur le bouton choisi (UIStroke du bouton, créé s'il manque).
+-- Anneau doré sur le bouton choisi (UIStroke du bouton, créé s'il manque). Lot D (F-042, PressedState allumé) : bouton à
+-- Relief et Pressed : Pressed sur le choix, Relief sur l'autre, aucun anneau.
 local function refreshKind()
+	local pressedOn = PressedState ~= nil and kindGroup ~= nil and PressedState.On()
+	if pressedOn then
+		PressedState.Set(kindGroup, if kind then kindButtons[kind] else nil)
+	end
 	for key, item in kindButtons do
 		local ring = item:FindFirstChild("SelectRing")
+		if pressedOn and PressedState.Has(item) then
+			if ring ~= nil and ring:IsA("UIStroke") then
+				ring.Enabled = false
+			end
+			continue
+		end
 		if ring == nil then
 			local stroke = Instance.new("UIStroke")
 			stroke.Name = "SelectRing"
@@ -248,6 +279,13 @@ local function bindScreen(screen: ScreenGui)
 		if next(kindButtons) == nil then
 			kind = "idea"
 		end
+		if PressedState ~= nil then
+			local list: { GuiObject } = {}
+			for _, item in kindButtons do
+				table.insert(list, item)
+			end
+			kindGroup = PressedState.Group(list, "Label")
+		end
 	end
 	if box then
 		(box :: TextBox):GetPropertyChangedSignal("Text"):Connect(refreshCount)
@@ -335,7 +373,32 @@ function FeedbackController.Start()
 	if existing and existing:IsA("ScreenGui") then
 		bindScreen(existing)
 	else
-		bindScreen(buildFallback(playerGui))
+		local built = buildFallback(playerGui)
+		fallback = built
+		bindScreen(built)
+	end
+	-- Lot D (F-047, FeedbackWaitScreen) : l'écran de Clément arrivé après (ou recopié à la réapparition) remplace le repli.
+	if LiveFeatures.On("FeedbackWaitScreen") then
+		playerGui.ChildAdded:Connect(function(child: Instance)
+			if child.Name ~= Feedback.ScreenName or not child:IsA("ScreenGui") or child == gui or child == fallback then
+				return
+			end
+			local wasOpen = gui ~= nil and gui.Enabled
+			local typed = if box then box.Text else ""
+			local old = fallback
+			fallback = nil
+			bindScreen(child :: ScreenGui)
+			if typed ~= "" and box then
+				box.Text = typed
+			end
+			if wasOpen then
+				(child :: ScreenGui).Enabled = true
+				refreshKind()
+			end
+			if old then
+				old:Destroy()
+			end
+		end)
 	end
 	net.Client.FeedbackResult:Connect(function(status: string, message: string)
 		waiting = false

@@ -37,6 +37,8 @@
 --     ou OwnedCosmetics contient l'Id en BUY_WAIT s au plus) : saut de l'icône, Motion.Success sur BUY, prix caché, puis le
 --     bandeau remonte après RESULT_HOLD s (le suivant vient GAP s plus tard). Refusé : le serveur prévient, le bandeau remonte.
 --   Coupé : comme avant (BUY ouvre la boutique sur l'objet).
+-- Chantier de fidélité du 16/12, lot D (F-063, Features.SpendFxL338 / …Dev, Controllers/UI/SpendFx) : achat confirmé (bought) :
+-- gerbe SpendBit depuis BuyButton. Coupé : comme avant.
 --
 -- API : aucune (Shared/UnlockBannerRules pour les bancs).
 
@@ -57,6 +59,16 @@ local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find")) :: an
 local Icons = require(Shared:WaitForChild("Contract"):WaitForChild("Icons")) :: any
 local Rules = require(Shared:WaitForChild("UnlockBannerRules"))
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
+-- Chantier de fidélité, lot D (F-063, Features.SpendFxL338) : Controllers/UI/SpendFx s'il est là ; absent (bancs à liste de
+-- modules fixe) : aucune gerbe, comme avant.
+local SpendFx: any = (function(): any
+	local module = script.Parent:WaitForChild("UI"):FindFirstChild("SpendFx")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 
 local SWITCH = "UnlockBannerAction"
 local FIX = "SignsFix1612" -- lot H du 16/12 : clic des boutons posés dans BUY et la croix
@@ -419,6 +431,9 @@ local function bought(newLevel: number?)
 	local buy = child("BuyButton")
 	if buy and buy:IsA("GuiButton") then
 		Motion.Success(buy :: GuiButton, nil)
+		if SpendFx ~= nil then
+			SpendFx.Burst(buy :: GuiButton) -- lot D (F-063) : gerbe d'achat ; rien sans l'interrupteur
+		end
 	end
 	local mine = token
 	task.delay(RESULT_HOLD, function()

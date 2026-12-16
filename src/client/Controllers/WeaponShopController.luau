@@ -41,6 +41,9 @@
 -- L-440 (Features.CosmeticRobuxBuy, Shared/ItemRobuxButton) : le bouton violet RobuxBuyButton de chaque carte (prix dans
 -- RobuxPrice : celui de Roblox, « Soon » tant que le produit n'est pas créé) ouvre l'achat en Robux de l'arme ; caché
 -- avec BuyButton quand l'arme est possédée, et toujours caché interrupteur coupé. Price (argent du jeu) ne change pas.
+-- Chantier de fidélité du 16/12, lot D (F-063, Features.SpendFxL338 / …Dev, Controllers/UI/SpendFx) : achat confirmé (l'arme
+-- arrive dans OwnedTools en BUY_SOUND_WAIT s au plus, comme Shop_Buy) : gerbe SpendBit depuis le BuyButton cliqué. Coupé :
+-- comme avant.
 --
 -- API (client) :
 --   WeaponShopController.Open(anchor)
@@ -68,6 +71,16 @@ local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local Icons = require(Shared:WaitForChild("Contract"):WaitForChild("Icons"))
 local Format = require(Shared:WaitForChild("Format"))
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
+-- Chantier de fidélité, lot D (F-063, Features.SpendFxL338) : Controllers/UI/SpendFx s'il est là ; absent (bancs à liste de
+-- modules fixe) : aucune gerbe, comme avant.
+local SpendFx: any = (function(): any
+	local module = script.Parent:WaitForChild("UI"):FindFirstChild("SpendFx")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 local ShopCardTier = require(Shared:WaitForChild("ShopCardTier"))
 
 type ToolDef = Tools.Tool
@@ -194,9 +207,17 @@ local function onOwnedForSound()
 			asked[id] = nil
 			if now - at <= BUY_SOUND_WAIT then
 				Motion.PlaySound(BUY_SOUND)
+				if SpendFx ~= nil then
+					SpendFx.Confirm(`Tool:{id}`) -- lot D (F-063) : gerbe d'achat
+				end
+			elseif SpendFx ~= nil then
+				SpendFx.Forget(`Tool:{id}`)
 			end
 		elseif now - at > BUY_SOUND_WAIT then
 			asked[id] = nil
+			if SpendFx ~= nil then
+				SpendFx.Forget(`Tool:{id}`)
+			end
 		end
 	end
 end
@@ -384,13 +405,16 @@ function WeaponShopController.OpenOn(toolId: string): boolean
 	return false
 end
 
-local function onBuy(tool: ToolDef)
+local function onBuy(tool: ToolDef, button: GuiObject?)
 	local now = os.clock()
 	if (pendingUntil[tool.Id] or 0) > now or ownedSet()[tool.Id] then
 		return
 	end
 	pendingUntil[tool.Id] = now + BUY_COOLDOWN
 	asked[tool.Id] = now
+	if SpendFx ~= nil then
+		SpendFx.Ask(`Tool:{tool.Id}`, button) -- lot D (F-063) : rien sans l'interrupteur
+	end
 	net.Client.BuyItem:Fire(tool.Id)
 end
 
@@ -446,7 +470,7 @@ local function buildRow(template: GuiObject, tool: ToolDef, connections: { RBXSc
 	end
 	if buy then
 		table.insert(connections, Motion.Activated(buy):Connect(function()
-			onBuy(tool)
+			onBuy(tool, buy)
 		end))
 	end
 	if equip then
