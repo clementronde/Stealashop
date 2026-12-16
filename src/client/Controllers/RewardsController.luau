@@ -67,6 +67,10 @@
 --     du temps de jeu : Today_Preview_<rang> (frère de la case) visible sur la case prête, RewardName « READY! » sur la case prête
 --     (RewardDesc présent), un toucher sur la case la réclame (comme ClaimButton), objet fixe : nom dans RewardDesc et « $X/s »
 --     dans RewardValue (si la case a RewardValue).
+--   - Cantin 16/12 (Features.RewardsTextShadow / …Dev) : un texte écrit par le code l'est aussi dans son ombre F2R_Shadow_<Nom>
+--     (écran v16), qui suit aussi sa visibilité ; un jour (RewardName) ou une case du temps de jeu (RewardDesc) aux mêmes mots que
+--     Clément garde son texte (setTextKeep) ; Free Gift neutre (ni
+--     CLAIM ni ClaimedPill) tant que GroupGiftClaimed n'est pas posé par le serveur.
 -- État lu sur les attributs du Player posés par RewardService (Config/Rewards.Attributes) : jour du
 -- calendrier, réclamé aujourd'hui, heure serveur du temps de jeu à 0 (le client compte
 -- GetServerTimeNow() − RewardPlayStart), paliers réclamés. Le client ne décide rien : il demande.
@@ -294,6 +298,17 @@ local function textHolder(element: Instance?): Instance?
 	return element:FindFirstChildWhichIsA("TextLabel", true)
 end
 
+-- Cantin 16/12 (Features.RewardsTextShadow / RewardsTextShadowDev, posé plus bas au chargement) : l'ombre d'un texte suit son
+-- texte et sa visibilité.
+local textShadowOn = false
+
+-- Ombre F2R_Shadow_<Nom> d'un texte (sœur, faite par le convertisseur de Clément), ou nil.
+local function shadowOf(holder: Instance): Instance?
+	local parent = holder.Parent
+	local shadow = if parent then parent:FindFirstChild(SHADOW_PREFIX .. holder.Name) else nil
+	return if shadow and shadow ~= holder and (shadow:IsA("TextLabel") or shadow:IsA("TextButton")) then shadow else nil
+end
+
 local function setText(element: Instance?, text: string)
 	local holder = textHolder(element)
 	if holder then
@@ -301,7 +316,25 @@ local function setText(element: Instance?, text: string)
 		if label.Text ~= text then
 			label.Text = text
 		end
+		local shadow: any = if textShadowOn then shadowOf(holder) else nil
+		if shadow and shadow.Text ~= text then
+			shadow.Text = text
+		end
 	end
+end
+
+-- RewardsTextShadow : mêmes mots, casse et retours à la ligne mis à part (« Sledgehammer » et « Sledge\nhammer »).
+local function sameWords(a: string, b: string): boolean
+	return (string.gsub(string.lower(a), "%s+", "")) == (string.gsub(string.lower(b), "%s+", ""))
+end
+
+-- RewardsTextShadow : un texte qui dit déjà les mêmes mots (mise en page de Clément) n'est pas réécrit ; sinon setText.
+local function setTextKeep(element: Instance?, text: string)
+	local holder = textHolder(element)
+	if textShadowOn and holder and sameWords((holder :: any).Text, text) then
+		return
+	end
+	setText(element, text)
 end
 
 local function textOf(element: Instance?): string?
@@ -328,6 +361,7 @@ local isDevGame = (function(): boolean
 end)()
 
 local claimedGreyOn = features.RewardsClaimedGrey == true or (features.RewardsClaimedGreyDev == true and isDevGame)
+textShadowOn = features.RewardsTextShadow == true or (features.RewardsTextShadowDev == true and isDevGame) -- Cantin 16/12
 
 -- L-792 (Features.PlaytimePolish / PlaytimePolishDev) : page du temps de jeu polie (Timer sans « CLAIMED », barre Progress) ;
 -- lu à chaque peinture.
@@ -443,6 +477,11 @@ end
 local function setVisible(element: GuiObject?, visible: boolean)
 	if element and element.Visible ~= visible then
 		element.Visible = visible
+	end
+	-- Cantin 16/12 (RewardsTextShadow) : l'ombre d'un texte suit sa visibilité (StreakLine cachée le jour 7).
+	local shadow: any = if textShadowOn and element and (element:IsA("TextLabel") or element:IsA("TextButton")) then shadowOf(element) else nil
+	if shadow and shadow.Visible ~= visible then
+		shadow.Visible = visible
 	end
 end
 
@@ -1006,9 +1045,11 @@ local function paintGift(current: Screen)
 		setVisible(gift.favoritedLabel, giftFavorited)
 		setVisible(gift.favoriteCheck, giftFavorited)
 	end
-	setVisible(gift.claimButton, not claimed)
+	-- Cantin 16/12 (RewardsTextShadow) : état pas encore connu (profil en chargement) : ni CLAIM ni ClaimedPill.
+	local known = not textShadowOn or localPlayer:GetAttribute(GIFT_CLAIM.ClaimedAttribute) ~= nil
+	setVisible(gift.claimButton, known and not claimed)
 	setVisible(gift.disabledShade, not member)
-	setVisible(gift.claimedPill, claimed)
+	setVisible(gift.claimedPill, known and claimed)
 	local left = giftLuckLeft()
 	local hints = GIFT_CLAIM.Hints
 	setText(gift.claimHint, if left > 0 then string.format(hints.Active, clock(left)) elseif claimed then hints.Done elseif member then hints.Ready else hints.Join)
@@ -1081,7 +1122,8 @@ local function paintDaily(current: Screen, status: Status)
 			local text = if cashSpeed and reward and reward.Kind == "Cash" then string.format(TEXTS.CashCard, reward.Minutes or 0) -- L-904 : « 5 min cash »
 				elseif realGain then dayGain(index)
 				else toolDayText(index)
-			setText(dayFrame.name, text or dayFrame.nameText) -- L-577 : jour d'arme
+			-- L-577 : jour d'arme ; Cantin 16/12 : mêmes mots que Clément, sa mise en page (« Sledge\nhammer »).
+			setTextKeep(dayFrame.name, text or dayFrame.nameText)
 		end
 		if reward and reward.Kind == "Item" and dayFrame.value then
 			setText(dayFrame.value, itemValueText(reward.ItemId) or "") -- L-904 : « $4.3B/s » du Dragon Egg
@@ -1121,7 +1163,7 @@ local function paintGain(row: Row)
 	end
 	paintSpeed(row.reward, row.speed, row.speedIcon) -- L-904
 	if row.desc then
-		setText(row.desc, gain)
+		setTextKeep(row.desc, gain) -- Cantin 16/12 : « Zone\nbox » de Clément gardé
 		setRowName(row, row.label)
 	else
 		setRowName(row, string.format(TEXTS.Row, row.minutes, gain))
