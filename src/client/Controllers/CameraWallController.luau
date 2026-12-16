@@ -100,7 +100,7 @@ function CameraWallController.Start()
 
 	-- Juste après la caméra de Roblox (RenderPriority.Camera), avant le rendu.
 	RunService:BindToRenderStep(BIND_NAME, Enum.RenderPriority.Camera.Value + 1, function()
-		local ok, err = pcall(step)
+		local ok, err = pcall(step :: any)
 		if not ok then
 			RunService:UnbindFromRenderStep(BIND_NAME) -- une erreur : la caméra de Roblox reprend seule
 			warn(`[CameraWallController] coupé : {err}`)
