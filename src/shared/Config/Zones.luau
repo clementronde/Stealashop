@@ -85,7 +85,10 @@ end)()
 local SHORT: boolean = Balance.ShortCorridor == true
 
 local ZONE2_EASY_TOOL = "Plunger"
-local ZONE2_EASY_SPEED = 30
+-- Cantin (17/12, séance de tests : « la différence entre la zone 2 et la zone 3 en termes de speed est beaucoup trop grande ;
+-- augmenter la speed de la zone 2, mais on garde la force telle quelle ») : 15K, comme la table 2 (écart ×107 avec la zone 3,
+-- comme entre les autres zones) ; ventouse (2) et vitrine de 54 PV gardées. Avant : 30 (sortie du tuto).
+local ZONE2_EASY_SPEED = 15_000
 local ZONE2_EASY: boolean = (function(): boolean
 	local function optional(name: string): any
 		local found, module = pcall(function(): any

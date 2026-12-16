@@ -104,7 +104,9 @@ local BEFORE = {
 }
 -- Zone 2 allumée (chef code 14/12 : Speed 30, Train de 5 s) : Speed 30, ventouse (2), 27,197 × 2 = 54 PV ; marche 16,2487 × 2,8 ;
 -- vigile (0,9 × 16,2487 + 1 = 15,6) × 2,8 ; porteur 16,2487 × 0,9 × 2,8.
-local Z2_ON = { 30, 2, 54, 45.497, 43.68, 40.947 }
+-- Cantin 17/12 : Speed 15K (ventouse et 54 PV gardés) ; marche, vigile et porteur = ceux de la zone 2 d'avant (BEFORE[2],
+-- relevés à 15K, jamais recalculés ici).
+local Z2_ON = { 15000, 2, 54, 61.601, 58.24, 55.441 }
 -- Clément 14/12 (Features.Zone1WindowHP5Dev = true du fichier, banc clement1412) : dans les jeux DEV et TEST, la vitrine de la
 -- zone 1 a 5 PV ; le reste de la zone 1 ne change pas. PROD (jeu 0) : 15, comme avant.
 local Z1_HP5 = { 0, 1, 5, 44.8, 37.52, 40.32 }
@@ -184,22 +186,20 @@ for _, case in { { "DEV (fichier)", DEV_GAME, nil }, { "TEST (fichier)", TEST_GA
 	common(W, tag)
 	increasing(W, tag)
 	local AP = W.AdvicePanel
-	check(AP.speedText(W.Zones[1]) == "Speed 0" and AP.speedText(W.Zones[2]) == "Speed 30" and AP.speedText(W.Zones[3]) == "Speed 1.6M",
-		`{tag} : panneaux « Speed 0 », « Speed 30 », « Speed 1.6M » (vu {AP.speedText(W.Zones[2])}, {AP.speedText(W.Zones[3])})`)
+	check(AP.speedText(W.Zones[1]) == "Speed 0" and AP.speedText(W.Zones[2]) == "Speed 15K" and AP.speedText(W.Zones[3]) == "Speed 1.6M",
+		`{tag} : panneaux « Speed 0 », « Speed 15K », « Speed 1.6M » (vu {AP.speedText(W.Zones[2])}, {AP.speedText(W.Zones[3])})`)
 	check(AP.strengthText(W.Zones[1]) == "Strength 1" and AP.strengthText(W.Zones[2]) == "Strength 2" and AP.strengthText(W.Zones[3]) == "Strength 300",
 		`{tag} : panneaux « Strength 1 », « Strength 2 », « Strength 300 »`)
 	local z1Text = if case[2] == 0 then "15" else "5" -- Clément 14/12 : Zone1WindowHP5Dev
 	check(W.Format.hp(W.Zones[1].WindowHP) == z1Text and W.Format.hp(W.Zones[2].WindowHP) == "54" and W.Format.hp(W.Zones[3].WindowHP) == "8159",
 		`{tag} : vitrines « {z1Text} », « 54 », « 8159 » PV`)
-	-- Le joueur qui sort du tuto (ventouse ; 30 de Speed avec un Train de 5 s, 60 avec 10 s) est au vert sur les deux chiffres.
-	check(AP.levelOf(2, W.Zones[2].AdvisedDamage) == "Green" and AP.levelOf(30, W.Zones[2].SpeedRequired) == "Green" and AP.levelOf(60, W.Zones[2].SpeedRequired) == "Green", tag .. " : ventouse, 30 et 60 de Speed au vert en zone 2")
-	check(AP.levelOf(24, W.Zones[2].SpeedRequired) == "Orange", tag .. " : 24 de Speed (4 crédits sur 5) orange en zone 2")
-	-- Poursuite V3 (option A) : base du vigile = PanelCarrySpeed ; un porteur (Formulas.WalkSpeed × Carry.NPCBoxSpeedMultiplier)
-	-- à 30 de Speed marche exactement à cette base (40,947 : écart tenu), à 60 plus vite (41,472), à 24 à 0,12 studs/s en dessous.
+	-- Cantin 17/12 : la force reste celle du tuto (ventouse au vert), la Speed ne l'est plus : 30 et 60 de Speed (sortie du
+	-- tuto) pas au vert en zone 2, 15K au vert.
+	check(AP.levelOf(2, W.Zones[2].AdvisedDamage) == "Green" and AP.levelOf(15000, W.Zones[2].SpeedRequired) == "Green", tag .. " : ventouse et 15K de Speed au vert en zone 2")
+	check(AP.levelOf(30, W.Zones[2].SpeedRequired) ~= "Green" and AP.levelOf(60, W.Zones[2].SpeedRequired) ~= "Green", tag .. " : 30 et 60 de Speed pas au vert en zone 2")
+	-- Poursuite V3 (option A) : à 15K de Speed, le porteur marche au moins à la base du vigile de la zone 2 (55,441).
 	local carry = function(speed) return W.Formulas.WalkSpeed(speed, 1) * W.Balance.Carry.NPCBoxSpeedMultiplier end
-	check(near(carry(30), 40.947) and near(carry(60), 41.472) and near(carry(24), 40.831), `{tag} : porteur à 30 / 60 / 24 de Speed : 40,947 / 41,472 / 40,831 (vu {carry(30)}, {carry(60)}, {carry(24)})`)
-	check(carry(30) >= W.Zones[2].PanelCarrySpeed - 1e-9 and carry(60) > W.Zones[2].PanelCarrySpeed, tag .. " : à 30 et à 60 de Speed, le vigile de la zone 2 ne se rapproche pas (base V3 ≤ marche du porteur)")
-	check(W.Zones[2].PanelCarrySpeed - carry(24) < 0.2, tag .. " : à 24 de Speed, rapprochement de base sous 0,2 studs/s")
+	check(carry(15000) >= W.Zones[2].PanelCarrySpeed - 1e-9, `{tag} : à 15K de Speed, le vigile de la zone 2 ne se rapproche pas (vu {carry(15000)} contre {W.Zones[2].PanelCarrySpeed})`)
 	check(AP.levelOf(1, W.Zones[2].AdvisedDamage) ~= "Green", tag .. " : poings (1) pas au vert en zone 2")
 	-- Vigile de jour de la zone 2 entre celui de la zone 1 et celui de la zone 3.
 	check(W.Zones[1].GuardSpeed < W.Zones[2].GuardSpeed and W.Zones[2].GuardSpeed < W.Zones[3].GuardSpeed, tag .. " : vigile z1 < z2 < z3")

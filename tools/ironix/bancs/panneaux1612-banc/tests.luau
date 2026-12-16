@@ -641,22 +641,22 @@ local function labelOf(root) local p = root:FindFirstChild("Progress", true) loc
 
 do
 	-- 3a. Billboard (comme en PROD aujourd'hui) avec le panneau v7.4.
-	-- Vitesses des zones (Config/Zones) : jeu DEV, zone 2 facile (Zone2EasyDev : 30) ; PROD, table 2 (15K) ; zone 3 1,6M.
+	-- Vitesses des zones (Config/Zones) : zone 2 à 15K partout (table 2 ; DEV aussi depuis Cantin 17/12, avant 30) ; zone 3 1,6M.
 	local DEV = PASS ~= "prod"
 	local at = goalWorld({ hud = false })
 	local g = at(2700)
 	check(g ~= nil and g.Enabled == true, "Next Zone : billboard posé")
 	local fill = g:FindFirstChild("Fill", true).Size.X.Scale
-	local wantFill = if DEV then 0.0016875 else 0.18
+	local wantFill = 0.18 -- Cantin 17/12 : zone 2 à 15K aussi dans le DEV (avant 0,0016875)
 	check(math.abs(fill - wantFill) < 1e-9, `2 700 : barre à {wantFill} (reçu {fill})`)
 	if ON then
-		check(labelOf(g) == "2.7K / 1.6M", `allumé, 2 700 (DEV, zone 2 à 30) : « 2.7K / 1.6M » (reçu « {tostring(labelOf(g))} »)`)
-		check(textOf(g, "Title") == "ZONE 3", `allumé, 2 700 : « ZONE 3 » (reçu « {tostring(textOf(g, "Title"))} »)`)
+		check(labelOf(g) == "2.7K / 15K", `allumé, 2 700 (zone 2 à 15K) : « 2.7K / 15K » (reçu « {tostring(labelOf(g))} »)`)
+		check(textOf(g, "Title") == "ZONE 2", `allumé, 2 700 : « ZONE 2 » (reçu « {tostring(textOf(g, "Title"))} »)`)
 		check(textOf(g, "Hint") == "SPEED REQUIRED" and g:FindFirstChild("Hint", true).Visible == true, "allumé : « SPEED REQUIRED » de Clément visible")
 		g = at(9400)
-		check(labelOf(g) == "9.4K / 1.6M", `allumé, 9 400 : « 9.4K / 1.6M » (suit la vitesse ; reçu « {tostring(labelOf(g))} »)`)
+		check(labelOf(g) == "9.4K / 15K", `allumé, 9 400 : « 9.4K / 15K » (suit la vitesse ; reçu « {tostring(labelOf(g))} »)`)
 		g = at(20)
-		check(labelOf(g) == "20 / 30" and textOf(g, "Title") == "ZONE 2", `allumé, 20 : « ZONE 2 », « 20 / 30 » (reçu « {tostring(textOf(g, "Title"))} », « {tostring(labelOf(g))} »)`)
+		check(labelOf(g) == "20 / 15K" and textOf(g, "Title") == "ZONE 2", `allumé, 20 : « ZONE 2 », « 20 / 15K » (reçu « {tostring(textOf(g, "Title"))} », « {tostring(labelOf(g))} »)`)
 		g = at(1600000)
 		check(labelOf(g) == "1.6M / 170M" and textOf(g, "Title") == "ZONE 4", `allumé, 1,6M : « ZONE 4 », « 1.6M / 170M » (reçu « {tostring(textOf(g, "Title"))} », « {tostring(labelOf(g))} »)`)
 		g = at(1e30)
@@ -686,7 +686,7 @@ do
 		local scale = frame and frame:FindFirstChild("NextZoneScale")
 		if ON then
 			check(scale ~= nil and math.abs(scale.Scale - 272 / 176) < 1e-6, `allumé : UIScale = 272 / 176 (reçu {tostring(scale and scale.Scale)})`)
-			check(labelOf(frame) == "2.7K / 1.6M", "allumé : HUD « 2.7K / 1.6M »")
+			check(labelOf(frame) == "2.7K / 15K", "allumé : HUD « 2.7K / 15K »")
 		else
 			check(scale == nil, "coupé : pas d'échelle (taille du modèle, comme avant)")
 			check(labelOf(frame) == "9.4K / 15K", "coupé : HUD Progress.Label pas écrit (comme avant)")

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Banc zone2easy (14/12, Cantin : « tu réduis la difficulté de la zone 2, juste la zone 2 ») : Features.Zone2Easy /
 # Zone2EasyDev (Config/Zones, ZONE2_EASY). Vrais modules de src/shared dans un faux arbre ; interrupteurs du fichier, puis
-# texte du fichier changé dans le banc. Coupé : les zones 1 à 6 d'avant, au nombre près ; allumé : zone 2 à 60 / 2 / 54 et
+# texte du fichier changé dans le banc. Coupé : les zones 1 à 6 d'avant, au nombre près ; allumé : zone 2 à 15K / 2 / 54 (Cantin 17/12 ; avant 30) et
 # chaque chiffre des panneaux strictement croissant z1 < z2 < z3. Attendus écrits ici en dur (jamais recalculés avec la
 # formule du jeu).
 # Usage : bash run.sh <racine du dépôt>   VERBOSE=1 : sortie complète
