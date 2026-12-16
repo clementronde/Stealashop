@@ -33,6 +33,11 @@
 --   4b. Passant pirate (ZoneSpec.Shout, Features.PasserbyShoutOnBreak) : à la casse il ne fuit pas, il s'arrête, se tourne
 --      vers la vitrine et crie (Shout, avec son son au marqueur) ShoutTime s, puis reprend sa balade ; Shout absente :
 --      il s'enfuit comme avant.
+--   2b. Balade variée (Clément, 16/12, L-935 point 21 ; Features.CrowdVariety, CrowdVarietyDev dans le jeu DEV et TEST ;
+--      Config/Passerby.Variety) : chaque passant a son allure (facteur tiré à sa création) et chaque tronçon la sienne
+--      (Walk jouée plus ou moins vite), à chaque point atteint un demi-tour parfois, des arrêts plus fréquents et plus
+--      longs (aux points et, de temps en temps, au milieu d'un tronçon), et un léger zigzag de côté entre deux points.
+--      Coupé : la balade d'avant, au pas près.
 --   5. Nuit (comme les témoins, L-117 point 2) : retiré du jeu (Parent = nil) à la tombée de la nuit, remis où il était
 --      à l'aube (NightCycleService.OnPhaseChanged / IsNight ; absent : présent la nuit).
 --   6. Collisions (comme les témoins) : ses pièces et celles de son caddie passent dans le groupe Witness.Avoid.Group
@@ -120,6 +125,10 @@ type Npc = {
 	progressAt: number,
 	pauseUntil: number,
 	lookUntil: number,
+	speedFactor: number, -- balade variée : son allure propre (Variety.PersonalityJitter), tirée à sa création
+	walkSpeed: number, -- la vitesse de sa balade (Passerby.WalkSpeed ; variée par tronçon avec Features.CrowdVariety)
+	wander: number, -- balade variée : écart de côté courant, en studs (zigzag)
+	varied: boolean, -- la balade variée a tourné à son dernier pas (pour la rendre d'un coup quand on la coupe)
 	shout: boolean, -- sa zone crie à la casse (ZoneSpec.Shout, L-705) : le pirate
 	shoutUntil: number,
 	fleeFrom: Vector3, -- la vitrine cassée
@@ -185,6 +194,13 @@ local function gait(speed: number, animSpeed: number): number
 		return 1
 	end
 	return math.clamp(speed / animSpeed, Passerby.WalkAnimMin, Passerby.WalkAnimMax)
+end
+
+-- Clément (16/12, L-935 point 21) : balade variée. Features.CrowdVariety, ou CrowdVarietyDev dans le jeu DEV et TEST.
+-- Lu à chaque pas : coupé, la balade d'avant.
+function PasserbyService.IsVarietyOn(): boolean
+	local features: any = Features
+	return features.CrowdVariety == true or (features.CrowdVarietyDev == true and ProductIds.IsDev == true)
 end
 
 function PasserbyService.IsEnabled(): boolean
@@ -332,11 +348,14 @@ end
 -- Il marche (anim "Walk") ou court (anim "Flee", sinon Walk accélérée) vers `goal`.
 local function moveTo(n: Npc, goal: Vector3, now: number, anim: string)
 	local fleeing = anim == "Flee"
-	local speed = if fleeing then Passerby.FleeSpeed else Passerby.WalkSpeed
+	local speed = if fleeing then Passerby.FleeSpeed else n.walkSpeed
 	n.nextMoveAt = now + Passerby.MoveRefresh
 	n.humanoid.WalkSpeed = speed
 	n.humanoid:MoveTo(goal)
 	if n.moving == anim then
+		if n.varied and not fleeing and n.movingAnim == "Walk" then
+			n.anims:Play("Walk", nil, nil, gait(speed, Passerby.WalkAnimSpeed)) -- déjà jouée (boucle) : seule la vitesse change
+		end
 		return
 	end
 	local previous = n.movingAnim
@@ -361,12 +380,44 @@ local function resetProgress(n: Npc, now: number)
 	n.nextMoveAt = now
 end
 
+-- Balade variée, à un point atteint (`reached` : son indice) : parfois demi-tour (il repart par le tronçon qu'il vient de
+-- faire), puis l'allure du tronçon.
+local function varyLeg(n: Npc, reached: number)
+	local variety = Passerby.Variety
+	if rng:NextNumber() < variety.TurnBackChance then
+		n.pathStep = -n.pathStep
+		n.pathIndex = wrap(reached + n.pathStep, #n.path)
+	end
+	local leg = 1 + rng:NextNumber(-variety.LegJitter, variety.LegJitter)
+	n.walkSpeed = Passerby.WalkSpeed * n.speedFactor * leg
+end
+
+-- Balade variée : le but, décalé sur la droite du tronçon (zigzag) ; pas de décalage tout près du point (arrivée droite).
+local function wanderGoal(n: Npc, goal: Vector3): Vector3
+	local variety = Passerby.Variety
+	n.wander = math.clamp(n.wander + rng:NextNumber(-variety.WanderStep, variety.WanderStep), -variety.WanderMax, variety.WanderMax)
+	if flat(goal - n.root.Position).Magnitude < 3 * Passerby.PointReached then
+		return goal
+	end
+	local along = flat(goal - n.path[wrap(n.pathIndex - n.pathStep, #n.path)])
+	if along.Magnitude < 1e-3 then
+		return goal
+	end
+	return goal + Vector3.new(-along.Z, 0, along.X) / along.Magnitude * n.wander -- sa droite, comme laneOf
+end
+
 -- Un pas de balade (Walk, Pause) ou de fuite (Flee) sur le circuit.
 local function walkStep(n: Npc, now: number)
 	local count = #n.path
 	if count < 2 then
 		return
 	end
+	local varied = PasserbyService.IsVarietyOn()
+	if not varied and n.varied then
+		n.walkSpeed = Passerby.WalkSpeed -- coupé en route : la balade d'avant
+		n.wander = 0
+	end
+	n.varied = varied
 	local fleeing = n.mode == "Flee"
 	if fleeing then
 		local away = flat(n.root.Position - n.fleeFrom).Magnitude
@@ -386,12 +437,18 @@ local function walkStep(n: Npc, now: number)
 	local position = n.root.Position
 	local goal = points[n.pathIndex]
 	if flat(goal - position).Magnitude <= Passerby.PointReached then
+		local reached = n.pathIndex
 		n.pathIndex = nextIndex(n)
+		if varied and not fleeing then
+			varyLeg(n, reached)
+			points = pointsOf(n)
+		end
 		goal = points[n.pathIndex]
 		n.nextMoveAt = now
-		if not fleeing and rng:NextNumber() < Passerby.PauseChance then
+		local pause = if varied then Passerby.Variety else Passerby
+		if not fleeing and rng:NextNumber() < pause.PauseChance then
 			n.mode = "Pause"
-			n.pauseUntil = now + rng:NextNumber(Passerby.PauseMin, Passerby.PauseMax)
+			n.pauseUntil = now + rng:NextNumber(pause.PauseMin, pause.PauseMax)
 			stopMoving(n) -- Idle (toujours en dessous)
 			n.progressAt = n.pauseUntil
 			return
@@ -408,6 +465,16 @@ local function walkStep(n: Npc, now: number)
 		n.nextMoveAt = now
 	end
 	if now >= n.nextMoveAt or n.moving == nil then
+		if varied and not fleeing then
+			if n.moving ~= nil and rng:NextNumber() < Passerby.Variety.MidStopChance then
+				n.mode = "Pause" -- arrêt au milieu du tronçon
+				n.pauseUntil = now + rng:NextNumber(Passerby.Variety.PauseMin, Passerby.Variety.PauseMax)
+				stopMoving(n)
+				n.progressAt = n.pauseUntil
+				return
+			end
+			goal = wanderGoal(n, goal)
+		end
 		moveTo(n, goal, now, if fleeing then "Flee" else "Walk")
 	end
 end
@@ -825,6 +892,10 @@ local function spawnZone(spec: Passerby.ZoneSpec, models: Instance, props: Insta
 				progressAt = now,
 				pauseUntil = 0,
 				lookUntil = 0,
+				speedFactor = 1 + rng:NextNumber(-Passerby.Variety.PersonalityJitter, Passerby.Variety.PersonalityJitter),
+				walkSpeed = Passerby.WalkSpeed,
+				wander = 0,
+				varied = false,
 				shout = spec.Shout == true,
 				shoutUntil = 0,
 				fleeFrom = root.Position,

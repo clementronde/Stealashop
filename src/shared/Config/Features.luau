@@ -3893,6 +3893,17 @@ local Features = {
 	TreadmillLevelRobux = false,
 	-- L-467 partie 1 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TreadmillLevelRobuxDev = true,
+	-- Clément (16/12, L-933) : on voit à travers les murs de certains magasins quand on est collé au mur et qu'on tourne la
+	-- caméra. Controllers/CameraWallController ramène la caméra devant le mur (lancer de sphère, Config/Camera.Wall*,
+	-- Shared/CameraWall). Lu au démarrage du client. Interrupteur PROD : false ; false = exactement comme avant (rien ne
+	-- touche la caméra). Allumé en DEV (et TEST, LAB) par la variante Dev.
+	CameraWallFix = false,
+	CameraWallFixDev = true,
+	-- Clément (16/12, L-935 point 21) : « les passants sont trop linéaires » : PasserbyService varie leur balade (allure par
+	-- passant et par tronçon, demi-tours, arrêts plus fréquents et plus longs, léger zigzag ; Config/Passerby.
+	-- Variety). Lu à chaque pas du passant (table vivante de LiveFeatures). PROD : false ; false = la balade d'avant, au pas près.
+	CrowdVariety = false,
+	CrowdVarietyDev = true,
 }
 
 export type Features = typeof(Features)

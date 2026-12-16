@@ -46,6 +46,29 @@ local Passerby = {
 	MoveRefresh = 2, -- V0 proposé (02/12) : MoveTo redonné à ce rythme (Humanoid.MoveTo lâche au bout de 8 s)
 	StepInterval = 0.1, -- V0 proposé (02/12) : cadence de la boucle serveur
 
+	-- Balade variée (Clément, 16/12, L-935 point 21 : « les passants sont trop linéaires ») : derrière Features.CrowdVariety
+	-- (PROD) / CrowdVarietyDev (DEV et TEST). Coupé : la balade d'avant, au pas près. Toutes les valeurs sont « V0 proposé
+	-- (16/12) » : à régler en jeu. Les animations restent Idle, Walk, Look, Flee, Shout (Walk jouée plus ou moins vite).
+	Variety = {
+		-- Allure : chaque passant tire à sa création un facteur dans [1 − PersonalityJitter, 1 + PersonalityJitter] (un flâneur,
+		-- un pressé) et chaque tronçon un second dans [1 − LegJitter, 1 + LegJitter] ; vitesse = WalkSpeed × les deux.
+		PersonalityJitter = 0.25,
+		LegJitter = 0.15,
+		-- À chaque point atteint (hors fuite) : demi-tour avec TurnBackChance (il repart par le tronçon qu'il vient de faire).
+		-- Jamais de raccourci d'un point à l'autre : le circuit est le trottoir, un raccourci couperait la rue.
+		TurnBackChance = 0.15,
+		-- Arrêts (Idle) : plus fréquents et de durée variable (remplacent PauseChance, PauseMin, PauseMax).
+		PauseChance = 0.4,
+		PauseMin = 1,
+		PauseMax = 8,
+		-- Arrêt au milieu d'un tronçon : chance à chaque MoveRefresh (2 s) en marche ; V0 0,03, soit environ un arrêt par minute.
+		MidStopChance = 0.03,
+		-- Zigzag : l'écart sur le côté du trajet (studs) dérive à chaque MoveRefresh d'au plus WanderStep et reste dans
+		-- ±WanderMax. Aucun test d'obstacle (voir LaneOffset) : la même prudence, ne pas dépasser 1.
+		WanderMax = 0.8,
+		WanderStep = 0.4,
+	},
+
 	-- Le bruit du braquage ---------------------------------------------------------------------------------------------
 	-- Un coup validé sur la vitrine d'un magasin PNJ (WindowService.OnHit) à HearDistance studs ou moins : il s'arrête,
 	-- se tourne vers la vitrine (avec son caddie, en TurnTime s) et joue Look pendant LookTime s (chaque coup relance).
