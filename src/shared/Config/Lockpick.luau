@@ -73,7 +73,9 @@ local Lockpick = {
 		-- chaque côté : 58°, 54°, 50°, 46°) est traversée en 0,26 s, 0,20 s, 0,15 s puis 0,11 s. L-912 (Cantin 15/12 : « une
 		-- légère accélération au fur et à mesure qu'on appuie bien sur le vert ») : c'est déjà le cas, l'aiguille va environ
 		-- 23 % plus vite à chaque réussite (×1,23, ×1,24, ×1,24) ; gardé, Cantin jugera en jouant.
-		TurnSeconds = { 1.6, 1.3, 1.05, 0.85 },
+		-- Cantin (16/12) : réglée sur les zones du niveau 1 de l'arbre (25° au 4e test, + 3° de grâce de chaque côté) pour que
+		-- la zone jugée dure 0,35 s, 0,30 s, 0,25 s puis 0,20 s au niveau 1 ; plus large aux niveaux suivants, donc plus longue.
+		TurnSeconds = { 2.43, 2.4, 2.37, 2.33 },
 		-- Largeur de la zone dessinée (degrés) : un nombre (la même à chaque test) ou une liste par test (la dernière valeur
 		-- au-delà). L-912 (Cantin 15/12 : « plus on passe de lock, plus les boutons verts ils se rétrécissent ») : V0 46°,
 		-- 42°, 38°, 34°. La version grise du code redessine son arc à la largeur de chaque test ; sur l'écran de Clément, dont

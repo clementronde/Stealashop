@@ -144,7 +144,7 @@ local HALVES = ({
 	niveau5 = { 23, 23, 23, 23 },
 	coupe = { 23, 21, 19, 17 },
 })[MODE]
-local TURNS = { 1.6, 1.3, 1.05, 0.85 }
+local TURNS = { 2.43, 2.4, 2.37, 2.33 } -- Cantin 16/12 : 0,35 / 0,30 / 0,25 / 0,20 s dans la zone au niveau 1
 local base = 1
 openAt(A, 1, base)
 check(#picks(A) == 1 and #rounds(A) == 1 and #revealsOf(A) == 0, `S1 {MODE} : série lancée (un RevealPick, un test, pas encore de tirage)`)
