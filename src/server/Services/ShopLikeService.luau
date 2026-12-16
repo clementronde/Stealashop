@@ -25,6 +25,14 @@
 -- chargement de son profil et à l'arrivée de la boutique de ce propriétaire.
 -- Interrupteur coupé au démarrage : rien de branché (pris au prochain serveur) ; coupé en jeu : plus aucun like accepté.
 --
+-- Boutique du bot (Cantin 17/12, L-929 point 10 ; Features.ShopLikesBot / ShopLikesBotDev, lu à l'Init) : seul en jeu, un
+-- joueur n'a autour de lui que des parcelles libres et celle du bot (OwnerUserId = 0) : aucune invite ouverte, rien à liker.
+-- Allumé, la boutique du bot (PlotService.IsBotPlot) se like aussi, mêmes contrôles (anti-triche, distance) : un like par
+-- joueur tant que ce bot reste, compte gardé en mémoire du serveur seulement (le bot n'a pas de profil ; aucun profil écrit,
+-- ni chez le bot ni chez celui qui like), écrit dans son LikeCount (« 0 » à son arrivée, vidé à son départ) ; message
+-- « You liked <BotName>'s shop! » ; ShopLiked(0) = la boutique du bot. Bot parti ou remplacé : compte et mémoire remis à zéro.
+-- Coupé : la boutique du bot refusée, comme avant.
+--
 -- Tester dans Studio (barre de commande serveur) :
 --   workspace:SetAttribute("ShopLikesTest", "reset <joueur>")   retire les likes donnés par ce joueur (pas les compteurs)
 
@@ -44,8 +52,16 @@ local DataService = require(script.Parent.DataService)
 local PlotService = require(script.Parent.PlotService)
 
 local SWITCH = "ShopLikes"
+local BOT_SWITCH = "ShopLikesBot" -- Cantin 17/12, L-929 point 10
+local BOT_ATTRIBUTE = "BotName" -- PlotService : nom du bot sur sa parcelle, nil sans bot
+local BOT_OWNER = 0 -- ShopLiked(0) : la boutique du bot
 local TEST_ATTRIBUTE = "ShopLikesTest"
 local MESSAGES = ShopLikes.Messages
+
+-- Boutique du bot (BOT_SWITCH, lu à l'Init) : compte et joueurs qui l'ont likée, par parcelle, pour le bot présent.
+local botOn = false
+local botLikes: { [Model]: number } = {}
+local botLikers: { [Model]: { [number]: boolean } } = {}
 
 local ShopLikeService = {}
 ShopLikeService.Priority = 120 -- après DataService (1), PlotService (10) et AntiCheatService (20)
@@ -147,6 +163,42 @@ local function closeEnough(player: Player, plot: Model): boolean
 	return (root.Position - point).Magnitude <= ShopLikes.MaxDistance
 end
 
+-- Like de la boutique du bot (BOT_SWITCH) : en mémoire du serveur seulement, un par joueur tant que ce bot reste.
+local function likeBot(player: Player, plot: Model)
+	if not AntiCheatService.Verify(player) or not closeEnough(player, plot) then
+		return
+	end
+	local likers = botLikers[plot]
+	if likers == nil then
+		likers = {}
+		botLikers[plot] = likers
+	end
+	local set = likers :: { [number]: boolean }
+	if set[player.UserId] then
+		notify(player, MESSAGES.Already, "Info")
+		sendLiked(player, BOT_OWNER)
+		return
+	end
+	set[player.UserId] = true
+	local total = (botLikes[plot] or 0) + 1
+	botLikes[plot] = total
+	writeCount(plot, total)
+	local name = plot:GetAttribute(BOT_ATTRIBUTE)
+	notify(player, string.format(MESSAGES.Liked, if type(name) == "string" then name else "Bot"), "Success")
+	sendLiked(player, BOT_OWNER)
+end
+
+-- Bot arrivé, parti ou remplacé sur `plot` : compte et mémoire remis à zéro ; « 0 » écrit à son arrivée, vidé à son départ
+-- (sauf si un joueur a déjà reçu la parcelle : son compte, écrit par onPlotAssigned, reste).
+local function onBotChanged(plot: Model)
+	botLikes[plot] = nil
+	botLikers[plot] = nil
+	if PlotService.GetOwner(plot) ~= nil then
+		return
+	end
+	writeCount(plot, if PlotService.IsBotPlot(plot) then 0 else nil)
+end
+
 local function onLikeShop(player: Player, plotIndex: number)
 	if not LiveFeatures.On(SWITCH) then
 		return
@@ -161,7 +213,10 @@ local function onLikeShop(player: Player, plotIndex: number)
 	end
 	local owner = PlotService.GetOwner(plot)
 	if owner == nil then
-		return -- parcelle libre ou bot
+		if botOn and PlotService.IsBotPlot(plot) then
+			likeBot(player, plot) -- Cantin 17/12, L-929 point 10
+		end
+		return -- parcelle libre, ou bot (interrupteur coupé)
 	end
 	local ownerData = DataService.Get(owner)
 	if ownerData == nil then
@@ -224,6 +279,13 @@ end
 
 -- Profil de `player` chargé : ShopLiked pour chaque propriétaire présent qu'il a déjà liké.
 local function onProfileLoaded(player: Player)
+	if botOn then
+		for plot, likers in botLikers do
+			if likers[player.UserId] and PlotService.IsBotPlot(plot) then
+				sendLiked(player, BOT_OWNER) -- revenu pendant le séjour du même bot
+			end
+		end
+	end
 	local data = DataService.Get(player)
 	if data == nil or likedOf(data) == nil then
 		return
@@ -250,6 +312,9 @@ local function onTestAttribute()
 		return
 	end
 	data.LikedShops = nil
+	for _, likers in botLikers do
+		likers[(player :: any).UserId] = nil -- boutique du bot (ShopLikesBot)
+	end
 	print(`[ShopLikeService] test : likes donnés par {who} retirés (compteurs des boutiques inchangés)`)
 end
 
@@ -263,6 +328,17 @@ function ShopLikeService.Init()
 		writeCount(plot, nil)
 	end)
 	DataService.OnProfileLoaded(onProfileLoaded)
+	botOn = LiveFeatures.On(BOT_SWITCH)
+	if botOn then
+		for _, plot in PlotService.GetPlots() do
+			plot:GetAttributeChangedSignal(BOT_ATTRIBUTE):Connect(function()
+				onBotChanged(plot)
+			end)
+			if PlotService.IsBotPlot(plot) then
+				onBotChanged(plot)
+			end
+		end
+	end
 	if RunService:IsStudio() then
 		Workspace:GetAttributeChangedSignal(TEST_ATTRIBUTE):Connect(onTestAttribute)
 	end
