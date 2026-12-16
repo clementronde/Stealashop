@@ -187,6 +187,10 @@ local Dev: { [string]: number } = {
 	LevelSkip3 = 3746464674, -- 79 R$
 	LevelSkip4 = 3746464678, -- 149 R$
 	LevelSkip5 = 3746464680, -- 299 R$
+	-- Cantin 17/12 (Features.OfflineX2) : ×2 des gains hors ligne (DoubleButton d'UI_Offline, Config/Monetization.OfflineDouble).
+	-- Créé le 17/12 au nom du groupe (DEV, tarification gérée coupée), renommé « Offline Cash x2 » à 49 R$ ; PROD dans
+	-- Config/Monetization (pas encore créé).
+	OfflineX2 = 3746924766, -- 49 R$
 }
 
 local function currentGameId(): number?

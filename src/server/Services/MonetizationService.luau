@@ -161,6 +161,10 @@
 --                      en $) ; niveau max ou palier trop bas pas proposé par le serveur : NotProcessedYet (MonetizationService
 --                      .LevelSkip) ; une fenêtre à la fois par joueur (LevelSkip.OfferSeconds au plus). Crochet de test
 --                      Studio : MonetizationTest « <joueur> LevelSkip2 », même Id à 0
+--   ×2 hors ligne      Cantin 17/12 (Features.OfflineX2 / OfflineX2Dev, Monetization.OfflineDouble, 49 R$) : fenêtre d'achat
+--                      ouverte par OfflineController (DoubleButton d'UI_Offline) ; le reçu verse Offline.PaidMultiplier × les
+--                      gains hors ligne en attente (OfflineService.ClaimPaid) ; rien en attente : NotProcessedYet, rien donné
+--                      ni noté (MonetizationService.OfflineDouble.problem) ; reçus livrés même interrupteur coupé
 -- M global des revenus (7.1) : (1 + Premium + les autres bonus en %) × ×2 Argent × boost ×2 argent.
 -- V0 : les bonus en % s'additionnent entre eux (DisplayService.GetIncomeBonus : Premium ici, l'index
 -- dans IndexService ; amis, groupe et VIP viendront de la même façon), les ×2 se multiplient
@@ -291,7 +295,8 @@ type CratePack = Monetization.CratePack
 -- 12/12 (BubblesPaid) : bubble = la bulle payante du tapis achetée (product : produit propre, MonetizationService.PaidBubbles).
 -- 15/12 (L-911) : ad = la récompense de la pub du tapis (product : MonetizationService.AdReward.productOf).
 -- L-467 partie 1 : levelTier = numéro du palier « +1 LEVEL » du tapis acheté (product : MonetizationService.LevelSkip.productOf).
-type Sale = { product: Product, tier: Tier?, pack: CratePack?, item: Monetization.ItemRobuxOffer?, bubble: Monetization.BubbleOffer?, ad: boolean?, levelTier: number? }
+-- Cantin 17/12 : offline = le ×2 des gains hors ligne (product : MonetizationService.OfflineDouble.productOf).
+type Sale = { product: Product, tier: Tier?, pack: CratePack?, item: Monetization.ItemRobuxOffer?, bubble: Monetization.BubbleOffer?, ad: boolean?, levelTier: number?, offline: boolean? }
 
 -- Ce que ce service sait d'un joueur présent.
 type State = {
@@ -2141,10 +2146,61 @@ function MonetizationService.LevelSkip.grant(player: Player, sale: Sale): string
 	return `tapis niveau {newLevel} (palier {sale.levelTier})`
 end
 
+-- Cantin 17/12 (« Fais le x2 à 49 Robux » ; Features.OfflineX2 / OfflineX2Dev, Config/Monetization.OfflineDouble) : ×2 des
+-- gains hors ligne. La fenêtre d'achat est ouverte par le client (OfflineController, DoubleButton) ; ici, seulement le reçu,
+-- par le chemin idempotent commun (PurchaseId, PendingGrants) : OfflineService.ClaimPaid verse Offline.PaidMultiplier × les
+-- gains en attente et les remet à 0. Reçu sans rien en attente (Claim parti avant, autre séance) : NotProcessedYet, rien
+-- donné ni noté (problem) : Roblox le rappelle plus tard et il sert sur les gains en attente suivants ; jamais deux fois, jamais
+-- un paiement accepté sans rien. Reçus livrés même interrupteur coupé (rien n'est perdu après un paiement). OfflineService
+-- est cherché au premier besoin (il requiert ce module). Sur la table du module (plafond de 200 registres).
+MonetizationService.OfflineDouble = { product = nil :: Product? }
+
+-- Le produit (Sale.product), fait une fois : Price et Id de Config/Monetization.OfflineDouble, toujours Ready (don codé).
+function MonetizationService.OfflineDouble.productOf(): Product
+	local self = MonetizationService.OfflineDouble
+	if self.product == nil then
+		local offer = Monetization.OfflineDouble
+		local made: any = {
+			Key = offer.Key,
+			Tab = "Offers",
+			Order = 0,
+			DisplayName = "Offline Cash x2",
+			Effect = "",
+			Icon = "",
+			Price = offer.Price,
+			Id = offer.Id,
+			Ready = true,
+		}
+		self.product = made
+	end
+	return self.product :: Product
+end
+
+-- Raison de ne pas livrer maintenant (reçu laissé à Roblox, NotProcessedYet ; aussi pour un don à refaire), ou nil.
+function MonetizationService.OfflineDouble.problem(player: Player): string?
+	local service = MonetizationService.VIP.service("OfflineService")
+	if service == nil or type(service.PaidProblem) ~= "function" or type(service.ClaimPaid) ~= "function" then
+		return "OfflineService absent"
+	end
+	if player.Parent ~= Players then
+		return "joueur absent"
+	end
+	return (service :: any).PaidProblem(player) -- :: any : le nouveau solveur garde le type affiné par type()
+end
+
+-- Le don : les gains en attente × Offline.PaidMultiplier (erreur si refusé : don à refaire, PendingGrants). Sans yield.
+function MonetizationService.OfflineDouble.grant(player: Player): string
+	local paid = MonetizationService.VIP.service("OfflineService").ClaimPaid(player)
+	return `{Format.money(paid)} de gains hors ligne versés`
+end
+
 -- Raison pour laquelle le profil ne peut pas recevoir ce produit maintenant (rien n'est alors noté),
 -- ou nil.
 local function cannotGrant(player: Player, data: Data, sale: Sale): string?
 	local key = sale.product.Key
+	if sale.offline then
+		return MonetizationService.OfflineDouble.problem(player) -- Cantin 17/12 : ×2 des gains hors ligne
+	end
 	if sale.levelTier ~= nil then
 		return MonetizationService.LevelSkip.problem(player) -- L-467 partie 1 : +1 LEVEL du tapis
 	end
@@ -2704,7 +2760,9 @@ end
 -- Le don lui-même (sans yield). Renvoie le détail pour la sortie.
 local function grant(player: Player, data: Data, sale: Sale): string
 	local key = sale.product.Key
-	if sale.levelTier ~= nil then
+	if sale.offline then
+		return MonetizationService.OfflineDouble.grant(player) -- Cantin 17/12 : ×2 des gains hors ligne
+	elseif sale.levelTier ~= nil then
 		return MonetizationService.LevelSkip.grant(player, sale) -- L-467 partie 1 : +1 LEVEL du tapis
 	elseif sale.ad then
 		return MonetizationService.AdReward.grant(player) -- 15/12 (L-911) : récompense de la pub du tapis
@@ -3618,6 +3676,10 @@ local function buildSales(crateOnly: boolean?): (number, number)
 		for index, tier in Monetization.LevelSkip.Tiers do
 			add(tier.Id, { product = MonetizationService.LevelSkip.productOf(index), tier = nil, levelTier = index })
 		end
+		-- Cantin 17/12 : ×2 des gains hors ligne, produit créé (Id ≠ 0), boutique allumée, interrupteur coupé compris (un reçu
+		-- payé est toujours livré ; l'interrupteur ne décide que du bouton et de la fenêtre d'achat, côté client).
+		local offlineProduct = MonetizationService.OfflineDouble.productOf()
+		add(offlineProduct.Id, { product = offlineProduct, tier = nil, offline = true })
 	end
 	-- 15/12 (L-911, Features.TreadmillAd) : récompense de la pub du tapis, boutique coupée comprise, seulement si AdRewardService
 	-- la propose sur ce serveur (Live) ; sinon pas enregistrée : son reçu répond NotProcessedYet (produit absent), comme avant.

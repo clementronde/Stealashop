@@ -107,6 +107,10 @@ local Offline = {
 	-- Message de secours (Notify « Info », en anglais, L-036 ; %s = la somme, Format.money : « $1.2M ») :
 	-- montré par le client seulement si l'écran UI_Offline manque (l'argent est alors réclamé tout seul).
 	Message = "Your shop earned %s while you were away!",
+	-- Cantin 17/12 (« Fais le x2 à 49 Robux » ; Features.OfflineX2) : le reçu du produit de DoubleButton
+	-- (Config/Monetization.OfflineDouble) verse PaidMultiplier × les gains en attente (au lieu de 1 × par Claim), puis les
+	-- remet à 0 (OfflineService.ClaimPaid). Aussi écrit « ×2 » dans DoubleButton.TwoXTag (OfflineController).
+	PaidMultiplier = 2,
 	-- Son du Claim (L-097 point 8 ; note ui-feel2 : « Après Claim : Offline_Claim puis Cash_Collect ») :
 	-- Assets/Sounds/Cash/Offline_Claim, joué au clic sur ClaimButton, avant le Cash_Collect de l'arrivée.
 	ClaimSound = "Offline_Claim",

@@ -252,6 +252,13 @@ export type LevelSkipTier = {
 	UpTo: number, -- dernier achat du tapis couvert (n-ième achat = passage du niveau enregistré n − 1 à n, Upgrades.Costs[n])
 }
 
+-- Cantin 17/12 (Features.OfflineX2) : le produit ×2 des gains hors ligne (Monetization.OfflineDouble).
+export type OfflineDoubleOffer = {
+	Key: string, -- clé de Config/ProductIds (DEV)
+	Id: number, -- produit développeur (PROD ici) ; 0 = pas créé : « Soon »
+	Price: number, -- Robux (prix du code = prix de Roblox)
+}
+
 -- a485 (L-351) : interrupteurs de ce jeu, posés avant le gel comme Crate.Live (X partout, ou XDev dans le jeu DEV).
 local function switchOn(name: string): boolean
 	local raw = Features :: any
@@ -725,6 +732,17 @@ local Monetization = {
 		-- son palier reste livrable si le tapis a monté en $ entre-temps ; au-delà, un palier trop bas est refusé.
 		OfferSeconds = 120,
 	},
+	-- Cantin 17/12 (« Fais le x2 à 49 Robux » ; d'abord « ×10 à 99 R$ ») ; Features.OfflineX2 / OfflineX2Dev, lus à chaque appel
+	-- (OfflineDoubleOffer plus bas) : DoubleButton de l'écran UI_Offline (OfflineController) ouvre la fenêtre d'achat de ce
+	-- produit ; son reçu verse Config/Offline.PaidMultiplier × les gains hors ligne en attente (OfflineService.ClaimPaid, par
+	-- le chemin idempotent commun de MonetizationService). Id PROD à 0 tant que le produit n'est pas créé (au nom du groupe) :
+	-- « Soon », rien vendu ; DEV : clé OfflineX2 de Config/ProductIds. Price = prix de Roblox (Cantin 11/12), écrit par le code
+	-- dans DoubleButton.Content.PriceLabel.
+	OfflineDouble = {
+		Key = "OfflineX2",
+		Id = 0,
+		Price = 49,
+	} :: OfflineDoubleOffer,
 
 	-- Vague 63 (L-200, L-204) : caisse exclusive de UI_RobuxShop_v2 (section Crate). Montrée seulement avec
 	-- Features.RobuxCrate, des chances pour chaque case (Odds) et là où Roblox permet les objets payants au
@@ -963,6 +981,7 @@ end
 for index, tier in Monetization.LevelSkip.Tiers do -- L-467 : clé LevelSkip<n> de Config/ProductIds
 	tier.Id = ProductIds.Pick(`{Monetization.LevelSkip.Key}{index}`, tier.Id)
 end
+Monetization.OfflineDouble.Id = ProductIds.Pick(Monetization.OfflineDouble.Key, Monetization.OfflineDouble.Id) -- Cantin 17/12
 -- Cantin (07/12 : « laisse le ×3 Luck en attente de décision explicite » ; Features.Luck3OnHold) :
 -- la dose ×3 Luck reste montrée (Ready = LUCK_V2) mais pas vendue : son Id est lu 0 dans ce jeu, comme
 -- une offre pas encore créée (« Soon » en permanence, aucune fenêtre d'achat, aucun reçu accepté : MonetizationService
@@ -1050,6 +1069,24 @@ function Monetization.LockedSkipTier(remaining: number): OpenNowTier?
 	end
 	local tier = Monetization.OpenNowTier(remaining)
 	return if tier and tier.Id ~= 0 then tier else nil
+end
+
+-- Cantin 17/12 : ×2 des gains hors ligne allumé ? Features.OfflineX2 (partout) ou OfflineX2Dev (jeu DEV, TEST, LAB), lus à
+-- chaque appel (surcharges sans republier, Shared/LiveFeatures).
+function Monetization.OfflineDoubleOn(): boolean
+	local features = Features :: any
+	return features.OfflineX2 == true or (features.OfflineX2Dev == true and ProductIds.IsDev == true)
+end
+
+-- Cantin 17/12 : le produit ×2 proposé par DoubleButton, ou nil (« Soon », comme avant) : boutique Robux allumée
+-- (Features.RobuxShop), interrupteur allumé, achats permis (PurchasesBlocked : jeu TEST, DEV publié coupé, client sans l'état
+-- du serveur) et produit créé (Id ≠ 0). Affichage et fenêtre d'achat côté client ; le serveur ne livre qu'au reçu.
+function Monetization.OfflineDoubleOffer(): OfflineDoubleOffer?
+	if (Features :: any).RobuxShop ~= true or not Monetization.OfflineDoubleOn() or (Monetization.PurchasesBlocked()) then
+		return nil
+	end
+	local offer = Monetization.OfflineDouble
+	return if offer.Id ~= 0 then offer else nil
 end
 
 -- L-467 partie 1 : « +1 LEVEL » du tapis allumé ? Features.TreadmillLevelRobux (partout) ou TreadmillLevelRobuxDev (jeu DEV,

@@ -4340,6 +4340,15 @@ local Features = {
 	AlertBadgeOpens = false,
 	-- L-935 point 28 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AlertBadgeOpensDev = true,
+	-- Cantin 17/12 : ×2 à 49 R$ (d'abord « ×10 à 99 R$ », remplacé le même jour) : DoubleButton de l'écran des gains hors ligne
+	-- (UI_Offline, OfflineController) ouvre la fenêtre d'achat du produit OfflineX2 (Config/Monetization.OfflineDouble), prix
+	-- affiché par le code ; le reçu verse Config/Offline.PaidMultiplier × les gains en attente, une fois par reçu
+	-- (OfflineService.ClaimPaid, chemin idempotent de MonetizationService). Lu à chaque clic et à chaque ouverture. Éteint en
+	-- PROD (C2 : achat, test humain) ; false = exactement comme avant (« Soon », PriceLabel et TwoXTag de Clément ; un reçu
+	-- déjà payé reste livré).
+	OfflineX2 = false,
+	-- Cantin 17/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	OfflineX2Dev = true,
 }
 
 export type Features = typeof(Features)

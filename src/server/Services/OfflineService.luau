@@ -23,8 +23,12 @@
 --     clic, remote rejoué) trouve 0 et ne verse rien. ProfileStore n'ouvre un profil que sur un serveur à la
 --     fois (verrou de session) : un autre serveur ne lit Pending qu'après la fin de session de celui-ci ;
 --   - versement refusé (profil absent) : Pending n'est pas touché.
--- Aucun message au retour (l'écran le remplace). Le bouton DoubleButton (×2 contre des Robux) ne passe pas
--- par le serveur tant que la boutique Robux est coupée (OfflineController : « Soon »).
+-- Aucun message au retour (l'écran le remplace). Le bouton DoubleButton (×2 contre des Robux) : « Soon » sans
+-- Features.OfflineX2 (OfflineController) ; allumé (Cantin 17/12, 49 R$), le client ouvre la fenêtre d'achat du produit
+-- Config/Monetization.OfflineDouble et le reçu, par le chemin idempotent commun de MonetizationService (une fois par
+-- PurchaseId), appelle ClaimPaid : Offline.PaidMultiplier × tout Offline.Pending versé, puis remis à 0, comme un Claim.
+-- Rien en attente au reçu (Claim parti avant, autre séance) : PaidProblem le dit, et MonetizationService laisse le reçu à
+-- Roblox (NotProcessedYet, rien donné ni noté) : il est rappelé plus tard et sert sur les gains en attente suivants.
 --
 -- Profil (v6, Types/Profile.Offline), écrit par ce service seulement, sur le serveur :
 --   - LastSeenAt = os.time() et Income = revenu ci-dessus, toutes les Offline.SnapshotInterval s de jeu
@@ -69,6 +73,11 @@
 --   OfflineService.Claim(player) -> number
 --       Ce que fait le remote ClaimOffline : verse tout Offline.Pending dans l'argent et le remet à 0 ;
 --       renvoie le montant versé (0 : rien en attente, ou profil absent). Sans yield.
+--   OfflineService.PaidProblem(player) -> string?
+--       Cantin 17/12 (Features.OfflineX2) : raison de ne pas livrer le ×2 maintenant (profil absent, rien en attente), ou nil.
+--   OfflineService.ClaimPaid(player) -> number
+--       Le don du reçu ×2 (MonetizationService) : verse Offline.PaidMultiplier × tout Offline.Pending et le remet à 0 ;
+--       renvoie le montant versé ; erreur si rien n'est versé (don à refaire, PendingGrants). Sans yield.
 --
 -- Choix V0 (Config/Offline) : Rate = 1 et MaxHours = 4, à valider avec Clément (le doc dit 10 % pendant
 -- 4 h, Clément « tout l'argent » ; plafond repris du doc). SnapshotInterval = 5 s, OpenDelay = 3 s.
@@ -302,6 +311,43 @@ function OfflineService.Claim(player: Player): number
 	publish(player, 0)
 	print(`[OfflineService] {player.Name} réclame ses gains hors ligne : {Format.money(amount)} versés dans son argent`)
 	return amount
+end
+
+-- Cantin 17/12 (Features.OfflineX2 ; voir l'en-tête) : raison de ne pas livrer le reçu ×2 maintenant, ou nil.
+function OfflineService.PaidProblem(player: Player): string?
+	local data = DataService.Get(player)
+	if data == nil or states[player] == nil then
+		return "profil pas chargé"
+	end
+	if pendingOf(player, offlineOf(data)) < 1 then
+		return "aucun gain hors ligne en attente"
+	end
+	return nil
+end
+
+-- Cantin 17/12 : le don du reçu ×2 (MonetizationService, une fois par PurchaseId). Même suite que Claim, montant
+-- × Offline.PaidMultiplier ; une erreur laisse Pending intact (don à refaire). Sans yield.
+function OfflineService.ClaimPaid(player: Player): number
+	local data = DataService.Get(player)
+	local state = states[player]
+	if data == nil or state == nil then
+		error("profil pas chargé")
+	end
+	local offline = offlineOf(data)
+	local amount = pendingOf(player, offline)
+	if amount < 1 then
+		error("aucun gain hors ligne en attente")
+	end
+	local paid = math.floor(amount * math.max(1, Offline.PaidMultiplier))
+	state.pending += paid
+	if not DisplayService.AddOfflineEarnings(player, paid) then
+		state.pending -= paid
+		error(`DisplayService.AddOfflineEarnings({paid}) refusé`)
+	end
+	offline.Pending = 0
+	publish(player, 0)
+	print(`[OfflineService] {player.Name} : ×{string.format("%g", Offline.PaidMultiplier)} acheté : {Format.money(amount)} en attente, {Format.money(paid)} versés dans son argent`)
+	return paid
 end
 
 local function onClaimOffline(player: Player)
