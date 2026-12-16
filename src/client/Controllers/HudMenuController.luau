@@ -109,7 +109,7 @@ end
 local function clicked(button: GuiButton): RBXScriptSignal
 	local motion = motionApi()
 	if motion ~= nil and type(motion.Activated) == "function" then
-		return motion.Activated(button)
+		return (motion :: any).Activated(button)
 	end
 	return button.Activated
 end
@@ -356,7 +356,7 @@ local function pulseThroughMotion(button: GuiObject, on: boolean)
 		pulseClocks[button] = {
 			clock = clock,
 			listener = scale:GetPropertyChangedSignal("Scale"):Connect(function()
-				motion.Pulse(button, scale.Scale)
+				(motion :: any).Pulse(button, scale.Scale)
 			end),
 		}
 		AlertBadge.Set(clock, true)
@@ -366,7 +366,7 @@ local function pulseThroughMotion(button: GuiObject, on: boolean)
 		AlertBadge.Set(existing.clock, false)
 		existing.clock:Destroy()
 		if motion ~= nil and type(motion.PulseEnd) == "function" then
-			motion.PulseEnd(button)
+			(motion :: any).PulseEnd(button)
 		end
 	end
 end
