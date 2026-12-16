@@ -6,6 +6,33 @@
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 
+-- L-933 (Features.GuardSightRadiusV2) et T-116 (Features.ChasePingRoundTrip) : `X` partout, `XDev` dans le jeu DEV et TEST
+-- (Config/ProductIds.IsDev). Lu une fois, au chargement (serveur et client : la même réponse ; un changement par
+-- ConfigService est pris au prochain serveur), comme Config/Chase. Modules absents (bancs à liste fixe) : éteint.
+local switchOn: (name: string) -> boolean = (function(): (name: string) -> boolean
+	local function optional(name: string): any
+		local found, module = pcall(function(): any
+			return script.Parent:FindFirstChild(name)
+		end)
+		if not found or module == nil then
+			found, module = pcall(function(): any
+				return (script.Parent :: any)[name]
+			end)
+		end
+		if found and module ~= nil then
+			local ok, result = pcall(require, module :: any)
+			if ok and type(result) == "table" then
+				return result
+			end
+		end
+		return {}
+	end
+	local features, ids = optional("Features"), optional("ProductIds")
+	return function(name: string): boolean
+		return features[name] == true or (features[name .. "Dev"] == true and ids.IsDev == true)
+	end
+end)()
+
 local Guards = {
 	-- L-437 (Features.GuardScale / GuardScaleDev) : taille des vigiles en jeu.
 	Scale = {
@@ -270,6 +297,19 @@ local Guards = {
 		SweepAngle = 50, -- aperçu : balayage de la lampe de part et d'autre de l'allée (degrés)
 		Rest = 8, -- aperçu : pas de nouvelle inspection pendant ce temps après la fin d'une inspection (s)
 		NoiseLookTime = 1.5, -- aperçu : casse de la vitrine : il se tourne vers elle sur place ce temps (s) ; 0 = jamais
+		-- L-933 / L-931 (Features.GuardNoTurnOnGlass ; Guard/GlassMark) : à la casse, il ne se tourne plus ; le « ? »
+		-- BB_GuardSuspicious reste ce temps au-dessus de sa tête (s). V0 = NoiseLookTime : le temps où il regardait la vitrine.
+		NoiseMarkTime = 1.5,
+	},
+
+	-- L-933 (Clément 16/12, déjà L-929 point 8 : « on est vu trop vite » ; Features.GuardSightRadiusV2 / …Dev) : portée de
+	-- repérage du vigile de jour. Allumé, au chargement (fin du fichier) : Alert.Range = Range (cône dessiné, lampe et
+	-- détection du serveur, qui lisent tous Alert.Range) et Notice.Trot2xRange = 2 × Range (règle de Cantin du 07/12 : la zone
+	-- de suivi vaut 2 × la portée). Angle du cône, jauge et vigiles de nuit (Night.DetectionRange) inchangés.
+	SightRadiusV2 = {
+		-- V0 : 35 → 25 studs (− 29 %). Le cône couvre au sol une surface qui suit le carré de la portée : (25 / 35)² ≈ 0,51,
+		-- la moitié de la zone où l'on est repéré, sans rendre la lampe inutile (25 studs ≈ 5 personnages de long).
+		Range = 25,
 	},
 
 	-- V0 Cantin 06/12 (« parfois, je traverse le faisceau de sa lampe sans réaction visible. Vérifie si le cône que je vois à
@@ -459,6 +499,19 @@ local Guards = {
 		-- joueur) : il le rejoint même quand le vigile lent du tuto (Tutorial.GuardSpeed) est moins rapide que lui.
 	},
 }
+
+-- L-933 (Features.GuardSightRadiusV2, ou …Dev dans le jeu DEV) : portée de repérage réduite (SightRadiusV2 plus haut).
+-- Remplacé ici, après coup : les lignes plus haut restent les valeurs de l'interrupteur éteint.
+if switchOn("GuardSightRadiusV2") then
+	Guards.Alert.Range = Guards.SightRadiusV2.Range
+	Guards.Notice.Trot2xRange = 2 * Guards.SightRadiusV2.Range
+end
+
+-- T-116 (Features.ChasePingRoundTrip, ou …Dev dans le jeu DEV) : GetNetworkPing = aller-retour : × 1 au lieu de × 2,
+-- comme Chase.LagPingFactorRoundTrip.
+if switchOn("ChasePingRoundTrip") then
+	Guards.ConeMatch.LagPingFactor = 1
+end
 
 export type Guards = typeof(Guards)
 
