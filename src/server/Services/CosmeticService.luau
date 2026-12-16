@@ -57,6 +57,12 @@
 --     aucune : pas d'attribut EquippedAura, pas d'effet, multiplicateur 1 ; Grant et Equip d'une aura rendent false et
 --     le remote EquipCosmetic d'une aura est refusé (Notify). Au changement de l'interrupteur sur ce serveur, chaque
 --     joueur est remis d'accord (Refresh). Trails : inchangés.
+--   - trail le plus rapide équipé tout seul (Cantin 17/12, L-935 point 27, Features.AutoEquipFastestTrail /
+--     AutoEquipFastestTrailDev, relu à chaque don et chargement) : au chargement du profil, et quand Grant donne un trail
+--     plus rapide (Multiplier) que celui porté, le trail possédé le plus rapide est équipé ; égalité : celui porté reste.
+--     Un trail moins rapide équipé à la main reste porté jusqu'au prochain trail plus rapide obtenu ou la prochaine
+--     connexion (aucun champ ajouté au profil). Le bandeau (L-941) redemande l'équipement du trail qu'il vient de vendre :
+--     dans les AUTO_EQUIP_GRACE s qui suivent, ce EquipCosmetic ne le retire pas. Coupé : comme avant.
 -- Le serveur décide tout. Un refus qu'un joueur honnête peut rencontrer (objet pas possédé,
 -- sauvegarde pas encore chargée) reçoit un Notify en anglais (L-036) ; un Id inconnu, impossible
 -- depuis l'UI, n'est écrit que dans la sortie, en Studio.
@@ -116,6 +122,28 @@ local function aurasRemoved(): boolean
 	return AuraMerge ~= nil and AuraMerge.On() == true
 end
 
+-- Cantin 17/12, L-935 point 27 : Shared/LiveFeatures chargé s'il est là (bancs à liste de modules fixe : coupé).
+local AUTO_TRAIL_SWITCH = "AutoEquipFastestTrail"
+local LiveFeatures: any = (function(): any
+	local ok, result = pcall(function(): any
+		local module = Shared:FindFirstChild("LiveFeatures")
+		return if module ~= nil then (require :: any)(module) else nil
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)()
+
+local function autoTrailOn(): boolean
+	if LiveFeatures == nil then
+		return false
+	end
+	local ok, on = pcall(LiveFeatures.On, AUTO_TRAIL_SWITCH)
+	return ok and on == true
+end
+
+-- V0 (17/12) : fenêtre pendant laquelle le EquipCosmetic du bandeau (L-941, son attente BUY_WAIT = 5 s) ne retire pas
+-- le trail qui vient de s'équiper tout seul.
+local AUTO_EQUIP_GRACE = 5
+
 type Data = ProfileTypes.Data
 type Cosmetic = Cosmetics.Cosmetic
 type Kind = Cosmetics.CosmeticKind
@@ -148,6 +176,8 @@ local CosmeticService = {}
 
 local watched: { [Player]: boolean } = {}
 local reported: { [string]: boolean } = {}
+-- L-935 point 27 : dernier trail équipé tout seul par Grant (Id, os.clock()), pour le EquipCosmetic du bandeau.
+local autoEquipped: { [Player]: { id: string, at: number } } = {}
 
 -- Une ligne de sortie par sujet, en Studio seulement.
 local function reportOnce(key: string, message: string)
@@ -197,6 +227,30 @@ local function equippedDef(data: Data, kind: Kind): Cosmetic?
 		return def
 	end
 	return nil
+end
+
+-- L-935 point 27 : trail possédé au plus grand multiplicateur ; égalité : le premier possédé.
+local function fastestOwnedTrail(data: Data): Cosmetic?
+	local best: Cosmetic? = nil
+	for _, id in data.Cosmetics.Trails do
+		local def: Cosmetic? = Cosmetics.ById[id]
+		if def ~= nil and def.Kind == "Trail" and (best == nil or def.Multiplier > best.Multiplier) then
+			best = def
+		end
+	end
+	return best
+end
+
+-- L-935 point 27 : équipe dans le profil le trail possédé le plus rapide s'il va plus vite que celui porté (égalité :
+-- celui porté reste). Renvoie le trail équipé, nil si rien n'a changé. Ne touche ni aux possédés ni aux attributs.
+local function equipFastestTrail(data: Data): Cosmetic?
+	local best = fastestOwnedTrail(data)
+	local worn = equippedDef(data, "Trail")
+	if best == nil or (worn ~= nil and worn.Multiplier >= best.Multiplier) then
+		return nil
+	end
+	setEquippedId(data, "Trail", best.Id)
+	return best
 end
 
 -- Objet qui compte en jeu (attribut, effet, multiplicateur) : l'objet équipé, sauf une aura quand les auras sont
@@ -368,6 +422,22 @@ function CosmeticService.Grant(player: Player, cosmeticId: string): boolean
 	if not ownsDef(data, def) then
 		table.insert(ownedList(data, def.Kind), def.Id)
 		writeAttributes(player, data)
+		if def.Kind == "Trail" and autoTrailOn() then
+			-- L-935 point 27 : le trail obtenu va plus vite que celui porté : le plus rapide possédé s'équipe. Protégé :
+			-- le don est fait, Grant rend true quoi qu'il arrive (ShopService rendrait sinon l'argent d'un trail gardé).
+			local profile: Data, granted: Cosmetic = data, def
+			local ok, err = pcall(function()
+				local worn = equippedDef(profile, "Trail")
+				local equipped = if worn == nil or granted.Multiplier > worn.Multiplier then equipFastestTrail(profile) else nil
+				if equipped ~= nil then
+					autoEquipped[player] = { id = equipped.Id, at = os.clock() }
+					onChanged(player, profile, "Trail")
+				end
+			end)
+			if not ok then
+				warn(`[CosmeticService] {player.Name} : trail le plus rapide pas équipé après {def.Id} : {err}`)
+			end
+		end
 	end
 	return true
 end
@@ -455,7 +525,14 @@ local function onEquipCosmetic(player: Player, cosmeticId: string)
 		notify(player, notOwnedMessage(def))
 		return
 	end
+	local auto = if def.Kind == "Trail" then autoEquipped[player] else nil
+	if def.Kind == "Trail" then
+		autoEquipped[player] = nil -- une seule demande couverte
+	end
 	if equippedDef(data, def.Kind) == def then
+		if auto ~= nil and auto.id == def.Id and os.clock() - auto.at <= AUTO_EQUIP_GRACE then
+			return -- L-935 point 27 : le bandeau (L-941) redemande le trail qui vient de s'équiper tout seul : il reste
+		end
 		CosmeticService.Unequip(player, def.Kind)
 	else
 		CosmeticService.Equip(player, def.Id)
@@ -489,6 +566,7 @@ function CosmeticService.Init()
 	Players.PlayerAdded:Connect(watchPlayer)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		watched[player] = nil
+		autoEquipped[player] = nil
 	end)
 	for _, player in Players:GetPlayers() do
 		watchPlayer(player)
@@ -502,6 +580,15 @@ function CosmeticService.Init()
 		local migrated = migrateLegacyAuras(data)
 		if IS_STUDIO and migrated > 0 then
 			print(`[CosmeticService] {player.Name} : {migrated} ancienne(s) aura(s) remplacée(s) (Cosmetics.Migration)`)
+		end
+		if autoTrailOn() then
+			-- L-935 point 27 : le trail possédé le plus rapide équipé à chaque connexion (s'il va plus vite que celui porté).
+			local ok, fastest: any = pcall(equipFastestTrail, data)
+			if not ok then
+				warn(`[CosmeticService] {player.Name} : trail le plus rapide pas équipé au chargement : {fastest}`)
+			elseif IS_STUDIO and fastest ~= nil then
+				print(`[CosmeticService] {player.Name} : trail le plus rapide équipé au chargement ({fastest.Id})`)
+			end
 		end
 		writeAttributes(player, data)
 		applyEffects(player)

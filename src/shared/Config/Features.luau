@@ -4297,6 +4297,15 @@ local Features = {
 	HugeGrabNearFoot = false,
 	-- Cantin 16/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	HugeGrabNearFootDev = true,
+	-- Cantin 17/12, L-935 point 27 (demande de Clément), le plus rapide : le trail possédé au plus grand multiplicateur de
+	-- vitesse (Config/Cosmetics) s'équipe tout seul (CosmeticService) au chargement du profil et dès qu'un trail plus rapide
+	-- que celui porté est obtenu (achat, bandeau, Robux, cadeau, admin, récompense : CosmeticService.Grant). Un trail moins
+	-- rapide choisi à la main reste porté jusqu'au prochain trail plus rapide obtenu (ou la prochaine connexion) ; égalité
+	-- de vitesse : celui porté reste. Lu à chaque don et à chaque chargement. Éteint en PROD (décision C2) ; false =
+	-- exactement comme avant (rien ne s'équipe tout seul, sauf le trail du bandeau, L-941).
+	AutoEquipFastestTrail = false,
+	-- Cantin 17/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AutoEquipFastestTrailDev = true,
 }
 
 export type Features = typeof(Features)
