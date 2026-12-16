@@ -175,6 +175,37 @@ local CinemaV22Scene: any = (function(): any
 	local ok, result = pcall(require, module :: any)
 	return if ok and type(result) == "table" then result else nil
 end)()
+-- Lot A du chantier de fidélité (16/12), F-013 et F-011 (Features.RevealHostFix1612 / RevealHostFix1612Dev, lu au début de
+-- chaque scène, scene.hostFix) : (F-013) les pièces cachées en local par une scène passent par UI/LocalHide (un seul
+-- arbitre : la pièce reste cachée tant qu'une scène la tient, recachée si un autre code la change, valeur d'avant remise
+-- par la dernière) ; (F-011) fin du film v22b : le film ne rend que le champ de vision, RevealController rend place, type et
+-- sujet de la caméra dans la même image (v22Land). Coupé, ou module absent : exactement comme avant.
+local LocalHide: any = (function(): any
+	local folder = script.Parent:FindFirstChild("UI")
+	local module = if folder then folder:FindFirstChild("LocalHide") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
+local function hostFixOn(): boolean
+	if LocalHide == nil then
+		return false
+	end
+	local ok, on = pcall(function(): boolean
+		local features = require(Config:WaitForChild("Features")) :: any
+		if features.RevealHostFix1612 == true then
+			return true
+		end
+		if features.RevealHostFix1612Dev ~= true then
+			return false
+		end
+		local ids = Config:FindFirstChild("ProductIds")
+		return ids ~= nil and ids:IsA("ModuleScript") and (require(ids :: any) :: any).IsDev == true
+	end)
+	return ok and on == true
+end
 -- L-706 : « animations réduites » (Reveal/Card.Reduced : Settings.VfxReduced ou ReducedMotionEnabled de Roblox).
 local function reducedMotion(): boolean
 	if Card and type(Card.Reduced) == "function" then
@@ -333,6 +364,8 @@ type Scene = {
 	chest: any, -- L-894 : état de Reveal/Chest (nil : l'ouverture d'aujourd'hui)
 	v22: any, -- L-912 : film de ShelfOpen/CinemaV22Scene (nil : l'ouverture d'aujourd'hui)
 	pickLucks: { [number]: number }?, -- L-912 : scène de crochetage, vraie luck après 0, 1, 2… réussites (RevealPick)
+	hostFix: boolean, -- lot A, F-013 / F-011 : Features.RevealHostFix1612, lu au début de la scène
+	device: boolean?, -- lot A, F-018 : appareil faible, lu une fois au début de la scène (nil : coupé, lu en direct)
 }
 
 -- L-604 : passage de la scène de crochetage à la cinématique (handOverPick) : place du perso et luck montrée à ce moment
@@ -423,13 +456,40 @@ local function impactSilence(): number?
 	return impactHold
 end
 
-local function lowEnd(): boolean
+local function lowEndNow(): boolean
 	local shatter = sibling("ShatterController")
 	if shatter and type(shatter.IsLowEnd) == "function" then
 		local ok, result = pcall(shatter.IsLowEnd)
 		return ok and result == true
 	end
 	return false
+end
+
+-- Lot A, F-018 (Features.RevealDeviceLevel / RevealDeviceLevelDev) : niveau « appareil faible » lu UNE fois par ouverture
+-- (scene.device, au début de la scène) et passé tel quel à tous les modules de la scène ; une trace DEV le note avec les
+-- images/s du moment. Coupé (scene.device nil) : relu en direct à chaque usage, comme avant.
+local lastDt = 0
+local function isDevGame(): boolean
+	local ok, on = pcall(function(): boolean
+		local ids = Config:FindFirstChild("ProductIds")
+		return ids ~= nil and ids:IsA("ModuleScript") and (require(ids :: any) :: any).IsDev == true
+	end)
+	return ok and on == true
+end
+local function deviceOn(): boolean
+	local ok, on = pcall(function(): boolean
+		local features = require(Config:WaitForChild("Features")) :: any
+		return features.RevealDeviceLevel == true or (features.RevealDeviceLevelDev == true and isDevGame())
+	end)
+	return ok and on == true
+end
+-- (`scene` absent : lu en direct ; crateBegin garde cet appel, vérifié tel quel par le banc l789.)
+local function lowEnd(scene: Scene?): boolean
+	local frozen = if scene then scene.device else nil
+	if frozen ~= nil then
+		return frozen
+	end
+	return lowEndNow()
 end
 
 local function fxFolder(): Instance
@@ -464,11 +524,41 @@ local function partsOf(root: Instance): { BasePart }
 	return out
 end
 
+-- Lot A, F-013 : clé de la scène dans UI/LocalHide.
+local function hideKey(scene: Scene): string
+	return "Reveal:" .. tostring(scene.id)
+end
+
 local function hideLocal(scene: Scene, root: Instance)
+	if scene.hostFix and LocalHide then
+		-- F-013 : UI/LocalHide tient la pièce ; scene.hidden garde la liste (pièces à ignorer par les rayons de la caméra).
+		for _, part in partsOf(root) do
+			if scene.hidden[part] == nil then
+				scene.hidden[part] = part.LocalTransparencyModifier
+			end
+			LocalHide.Hide(hideKey(scene), part)
+		end
+		return
+	end
 	for _, part in partsOf(root) do
 		if scene.hidden[part] == nil then
 			scene.hidden[part] = part.LocalTransparencyModifier
 			part.LocalTransparencyModifier = 1
+		end
+	end
+end
+
+-- Pièces cachées par `scene` (hideLocal) rendues : par UI/LocalHide (F-013), sinon leur valeur d'avant, comme avant.
+local function showHidden(scene: Scene, hidden: { [BasePart]: number })
+	if scene.hostFix and LocalHide then
+		for part in hidden do
+			LocalHide.Show(hideKey(scene), part)
+		end
+		return
+	end
+	for part, value in hidden do
+		if part.Parent ~= nil then
+			part.LocalTransparencyModifier = value
 		end
 	end
 end
@@ -790,11 +880,7 @@ local function endReturn()
 	if current.fade and Unbox then
 		Unbox.ScreenFade(current.fade, 1)
 	end
-	for part, value in current.hidden do
-		if part.Parent ~= nil then
-			part.LocalTransparencyModifier = value
-		end
-	end
+	showHidden(current.scene, current.hidden)
 end
 
 -- Distance libre de `origin` vers `target` : ce qui les sépare, moins Margin (jamais derrière un mur, L-234). Les
@@ -1460,7 +1546,7 @@ local function showBoard(scene: Scene)
 end
 
 local function burst(scene: Scene, center: Vector3)
-	if lowEnd() then
+	if lowEnd(scene) then
 		return
 	end
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
@@ -1750,7 +1836,7 @@ local function onExplode(scene: Scene)
 	end
 	if store then
 		local radius = Reveal.Ceiling.Radius * math.max(scene.payload.Scale, 1)
-		if Ceiling.Explode(store, anchorFrame(scene).Position, radius, lowEnd()) then
+		if Ceiling.Explode(store, anchorFrame(scene).Position, radius, lowEnd(scene)) then
 			playSound(Reveal.Sounds.Explode, soundAt(scene))
 			local at = soundAt(scene) -- vague 72 (a246) : Ceiling_Crash, puis Ceiling_Debris
 			task.delay(Reveal.Sounds.DebrisDelay, playSound, Reveal.Sounds.Debris, at)
@@ -2217,11 +2303,7 @@ local function finish(scene: Scene, reason: string)
 		inst:Destroy()
 	end
 	table.clear(scene.created)
-	for part, value in scene.hidden do
-		if part.Parent ~= nil then
-			part.LocalTransparencyModifier = value
-		end
-	end
+	showHidden(scene, scene.hidden)
 	table.clear(scene.hidden)
 	if IS_STUDIO then
 		print(`[Reveal] fin de {scene.id} ({reason})`)
@@ -2234,6 +2316,15 @@ local function v22Land(scene: Scene)
 		scene.doneSent = true
 		doneSent += 1
 		net.Client.RevealDone:Fire(scene.id)
+	end
+	local camera = Workspace.CurrentCamera
+	local from = scene.blendFrom
+	if scene.hostFix and scene.cameraTaken and camera and from then
+		-- Lot A, F-011 : seul écrivain de la place de la caméra en fin de film (le film ne rend que le champ de vision) ;
+		-- type et sujet dans la même image (finish → giveCamera). Coupe sèche d'aujourd'hui (retour doux : choix de Clément).
+		pcall(function()
+			camera.CFrame = from
+		end)
 	end
 	finish(scene, "film v22b fini")
 end
@@ -2273,6 +2364,7 @@ local function cinemaStep(scene: Scene, dt: number)
 end
 
 local function step(dt: number)
+	lastDt = dt -- lot A, F-018 : images/s de la trace DEV
 	for _, id in table.clone(order) do
 		local scene = scenes[id]
 		if scene == nil then
@@ -2394,7 +2486,7 @@ local function beginUnbox(scene: Scene, slotFrame: CFrame, aisleDir: Vector3)
 		-- jusqu'à la luck finale du plan et n'en bouge plus).
 		Pick = if payload.Pick then { Luck = payload.PickLuck or 1 } else nil,
 		Resume = if scene.handed then { Place = scene.handed.place, Luck = scene.handed.luck } else nil,
-		LowEnd = lowEnd(),
+		LowEnd = lowEnd(scene),
 		Folder = fxFolder(),
 		Hide = function(part: BasePart)
 			hideLocal(scene, part)
@@ -2506,7 +2598,7 @@ local function beginChest(scene: Scene, slotFrame: CFrame, aisleDir: Vector3)
 		Word = word,
 		IncomeText = incomeText(payload),
 		FormatWeight = Logic.formatWeight,
-		LowEnd = lowEnd(),
+		LowEnd = lowEnd(scene),
 		Reduced = reducedMotion(),
 		Folder = folder,
 		Hide = function(part: BasePart)
@@ -2563,6 +2655,9 @@ local function beginV22(scene: Scene, slotFrame: CFrame, aisleDir: Vector3)
 		Lucks = if handed then handed.lucks else nil,
 		Scale = scaleOf(payload),
 		Base = CFrame.lookAt(point, point + aisle),
+		Store = store, -- lot A, F-002 : meubles qui coupent la vue du film cachés dans ce magasin (CinemaV22AisleFix)
+		Exclude = { shelfBox, localPlayer.Character } :: { any },
+		ShelfBox = shelfBox, -- lot A, F-007 : modèle de la zone de ce colis dans le film (UnboxV22Answers1612)
 	})
 	if not okOptions or options == nil then
 		sayOnce(`v22:{tostring(why or options)}`, `cinématique v22b impossible ({tostring(why or options)}) : l'ouverture d'aujourd'hui`)
@@ -2707,7 +2802,13 @@ local function begin(payload: Payload)
 		chest = nil,
 		v22 = nil,
 		pickLucks = if payload.Pick then { [0] = payload.PickLuck or 1 } else nil,
+		hostFix = hostFixOn(), -- lot A, F-013 / F-011
+		device = if deviceOn() then lowEndNow() else nil, -- lot A, F-018
 	}
+	if scene.device ~= nil and (IS_STUDIO or isDevGame()) then
+		local fps = if lastDt > 0 then math.floor(1 / lastDt + 0.5) else 0
+		print(`[Reveal] ouverture {scene.id} : appareil faible = {scene.device} (images/s ≈ {fps}), figé pour toute l'ouverture`)
+	end
 	-- L-568 : interrupteur lu une fois par scène ; Index lu avant que l'objet n'y entre (au retour en zone safe).
 	scene.v2 = cardV2()
 	if CrateFit then
@@ -2734,7 +2835,7 @@ local function begin(payload: Payload)
 			Config = (UnboxConfig :: any).RevealVfx,
 			Templates = if assets then assets:FindFirstChild("FX") else nil,
 			Folder = fxFolder(),
-			LowEnd = lowEnd(),
+			LowEnd = lowEnd(scene),
 			Reduced = reducedMotion(),
 			Weight = payload.Weight,
 			Format = Logic.formatWeight,
@@ -2764,7 +2865,7 @@ local function begin(payload: Payload)
 			Config = (UnboxConfig :: any).Cinema,
 			Reduced = reducedMotion(),
 			Phone = UnboxCinema.IsPhone(),
-			LowEnd = lowEnd(),
+			LowEnd = lowEnd(scene),
 			Gui = localPlayer:FindFirstChildOfClass("PlayerGui"),
 			Camera = Workspace.CurrentCamera,
 			RarityColor = function(id: string): Color3?
@@ -2841,7 +2942,7 @@ local function begin(payload: Payload)
 		return item:GetExtentsSize()
 	end)
 	if okSize and typeof(size1) == "Vector3" then
-		Shelf.Plan(scene.id, store, scene.base, size1, payload.Scale, lowEnd())
+		Shelf.Plan(scene.id, store, scene.base, size1, payload.Scale, lowEnd(scene))
 		scene.itemWidth = math.max(size1.X, size1.Z, 0.1) -- L-706 : halo et colonnes derrière l'objet
 	end
 	buildRig(scene)

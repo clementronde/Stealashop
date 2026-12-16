@@ -367,14 +367,14 @@ local function restaurer()
     banc:Destroy()
     if not actif then return end
     actif=false
--- ADAPT L-912 (5) : caméra d'Edit (Fixed) ; en jeu, RevealController rend la caméra du joueur après le film
+-- ADAPT L-912 (5) : caméra d'Edit (Fixed) ; en jeu, RevealController rend la caméra du joueur après le film (options.hote : le film ne rend que le champ de vision, RevealController rend type, sujet et place dans la même image)
 --|     cam.CFrame,cam.FieldOfView,cam.CameraType=avant,fov,Enum.CameraType.Fixed
 --|     task.delay(1,function()
 --|         if workspace.CurrentCamera==cam and seance.banc==banc and not actif then
 --|             cam.CameraType=Enum.CameraType.Fixed
 --|         end
 --|     end)
-    cam.CFrame,cam.FieldOfView=avant,fov
+    if options.hote then cam.FieldOfView=fov else cam.CFrame,cam.FieldOfView=avant,fov end
 -- FIN ADAPT
 end
     local function jouer()
@@ -382,7 +382,10 @@ end
     local objets=nouveau("Folder","Objets",banc)
     local fx=nouveau("Folder","Effets",banc)
     local sons=nouveau("Folder","Son",banc)
-        local box=copie(A.Boxes["BOX_"..q.boite],boites)
+-- ADAPT L-912 (3) : modèle du colis ouvert (zone du colis du rayon, options.modele) au lieu de BOX_<Rareté> ; largeur visée de sa rareté inchangée
+--|         local box=copie(A.Boxes["BOX_"..q.boite],boites)
+        local box=copie(if options.reference or not options.modele then A.Boxes["BOX_"..q.boite] else options.modele,boites)
+-- FIN ADAPT
         local haut,cible=LARGEURS[q.boite]*box:GetExtentsSize().Y/(1.08*box:GetExtentsSize().X),1.08
     local ancre=copie(interieur.FridgeShelf_1,fx)
     ancre.Name="Origine"
@@ -422,7 +425,10 @@ end
     aigus.HighGain=EQ_AIGUS
     relier(bus,aigus)
     busFinal=nouveau("AudioFader","SortieGenerale",sons)
-    busFinal.Volume=options.muet and 0 or 1
+-- ADAPT L-912 (1) : réglage du joueur au lieu de la séance de Studio : volume SOUND EFFECTS (SfxVolume) sur le bus final du film (options.volume), la démo jouant hors de ses groupes de sons
+--|     busFinal.Volume=options.muet and 0 or 1
+    busFinal.Volume=options.muet and 0 or (options.volume or 1)
+-- FIN ADAPT
     relier(aigus,busFinal)
     relier(busFinal,sortieAudio)
     relier(aigus,analyseur)
@@ -801,8 +807,12 @@ end
         note(q.nom,"RevGrave",.65,.91,.27,.11)
         note(q.nom+4,"RevMatiere",.38,1.04,.18)
         if grand then note(q.gel+6,"Grondement",.55,.8,.68,.085) end
+-- ADAPT L-912 (3) : son de la mutation seulement si le serveur a tiré une mutation d'effet (Clément 16/12, L-922 réponse 3)
+--|         if q.mutation then
+--|             note(q.mutation,"Mutation",.61,1.14,.36)
         if q.mutation then
-            note(q.mutation,"Mutation",.61,1.14,.36)
+            if options.reference or not options.adapte or options.effet then note(q.mutation,"Mutation",.61,1.14,.36) end
+-- FIN ADAPT
             if grand then note(q.taille,"RevMatiere",.44,1.22,.25) end
         end
         note(q.hud-7.5,"Tick",.23,.97,.070,.032)
@@ -1004,10 +1014,24 @@ end
     local param=RaycastParams.new()
     param.FilterType=Enum.RaycastFilterType.Include
     param.FilterDescendantsInstances={workspace.Map}
+-- ADAPT L-912 (2) : scène dans le magasin du joueur : les meubles qui coupent la vue sont cachés en local (options.degager, Reveal/HideShelves : sol et murs gardés ; Clément 16/12, L-922 réponse 6) au lieu d'arrêter le film
+--|     for _,v in {Vector3.new(),Vector3.new(0,haut,0),Vector3.new(-1,.7,0),Vector3.new(1,.7,0)} do
+--|         local hit=workspace:Raycast(cf.Position,base:PointToWorldSpace(v+Vector3.yAxis*.08)-cf.Position,param)
+--|         assert(not hit or hit.Instance.Transparency>.94,"Obstacle dans l'allée")
+--|     end
+    local vises={}
     for _,v in {Vector3.new(),Vector3.new(0,haut,0),Vector3.new(-1,.7,0),Vector3.new(1,.7,0)} do
-        local hit=workspace:Raycast(cf.Position,base:PointToWorldSpace(v+Vector3.yAxis*.08)-cf.Position,param)
-        assert(not hit or hit.Instance.Transparency>.94,"Obstacle dans l'allée")
+        table.insert(vises,base:PointToWorldSpace(v+Vector3.yAxis*.08))
     end
+    if options.degager then
+        options.degager(cf.Position,vises)
+    else
+        for _,p in vises do
+            local hit=workspace:Raycast(cf.Position,p-cf.Position,param)
+            assert(not hit or hit.Instance.Transparency>.94,"Obstacle dans l'allée")
+        end
+    end
+-- FIN ADAPT
     local barres,bords={},{}
     for i=1,2 do
         barres[i]=frame(ecran,"Bande"..i,35,{AnchorPoint=Vector2.new(0,i-1),Position=UDim2.fromScale(0,i-1),
@@ -1180,7 +1204,10 @@ end
     local function flash(f)
         local a=math.max(0,.68*(1-(f-q.eclat)/11))
         if f<q.eclat then a=0 end
-        if q.blanc and f>=q.blanc then
+-- ADAPT L-912 (3) : flash blanc de la mutation seulement si le serveur a tiré une mutation d'effet (Clément 16/12, L-922 réponse 3)
+--|         if q.blanc and f>=q.blanc then
+        if q.blanc and f>=q.blanc and (options.reference or not options.adapte or options.effet) then
+-- FIN ADAPT
             a=if f<q.mutation then sat((f-q.blanc)/(q.mutation-q.blanc)) else 1-sat((f-q.mutation)/14)
         end
         return a

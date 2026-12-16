@@ -18,6 +18,9 @@
 --     tick) : la série s'arrête ("Fail"), les réussites restent.
 --   - Fin de la série : callbacks.Done(réussites, raison), une seule fois. Stop(player) l'arrête sans rappel (joueur
 --     parti ou mort, colis retiré) et rend ses réussites.
+-- L-935 point 1 (Clément 16/12 ; Features.UnboxV22Fixes, Config/Lockpick.OnOpen.V22Fixes.KeepGoing) : un test raté ou
+-- trop lent avant le dernier ne finit plus la série : LockpickRound("Retry", test suivant…, « Missed! » ou « Too slow! »),
+-- sans gain ; la série finit après le dernier test (Done avec les réussites gagnées). Coupé : comme avant.
 -- Rien de sensible ne vient du client : il n'envoie que le rang du test et l'heure de son appui ; le bonus de luck est
 -- compté ici et ajouté par StoreHeistService.
 --
@@ -140,6 +143,9 @@ local function onPress(player: Player, step: number, pressTime: number)
 		finish(player, run, "Fail", failText(Config.OnOpen.Texts.Miss, run.hits, run.callbacks.Zone), "Miss")
 	elseif verdict == "Late" then
 		finish(player, run, "Fail", failText(Config.OnOpen.Texts.Late, run.hits, run.callbacks.Zone), "Late")
+	elseif verdict == "Missed" or verdict == "Slow" then
+		-- L-935 : test perdu, la série continue (le test suivant est déjà posé par Shared/Lockpick.Press).
+		send(player, "Retry", run.session, if verdict == "Missed" then Config.OnOpen.Texts.Miss else Config.OnOpen.Texts.Late)
 	end
 	-- "Stale" et "Closed" : appui en trop, ignoré.
 end
@@ -182,7 +188,11 @@ function OpenPick.Step()
 	local settings = Lockpick.OpenSettings()
 	for player, run in table.clone(runs) do
 		if runs[player] == run and Lockpick.Expired(run.session, t, settings) then
-			finish(player, run, "Fail", failText(Config.OnOpen.Texts.Late, run.hits, run.callbacks.Zone), "Late")
+			if settings.KeepGoing == true and Lockpick.Skip(run.session, t, rng, settings) then
+				send(player, "Retry", run.session, Config.OnOpen.Texts.Late) -- L-935 : trop lent, test suivant
+			else
+				finish(player, run, "Fail", failText(Config.OnOpen.Texts.Late, run.hits, run.callbacks.Zone), "Late")
+			end
 		end
 	end
 end

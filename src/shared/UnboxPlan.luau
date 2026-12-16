@@ -1722,8 +1722,26 @@ end
 
 -- Plafond du serveur (fin de la phase sans RevealDone) et plafond du client (la scène saute à sa fin), pour une
 -- scène de `count` actions (le plan tiré ; par défaut la plus longue possible pour `rarity`).
+-- L-935 (chef code 16/12, point h ; Features.UnboxV22Fixes et UnboxCinemaV22, Config/Lockpick.OnOpen.V22Fixes) : quand la
+-- cinématique v22b est allumée, le plafond ne coupe jamais son film le plus long : au moins FilmSeconds + SoundSeconds +
+-- CapMargin (24,7 + 6 + 8 s). Coupé, ou réglages absents : le plafond d'avant.
 function UnboxPlan.serverMaxSeconds(rarity: string, sizeClass: string, count: number?): number
-	return UnboxPlan.longest(rarity, sizeClass, count) + New.ServerMargin
+	local cap = UnboxPlan.longest(rarity, sizeClass, count) + New.ServerMargin
+	if featureOn("UnboxV22Fixes") and featureOn("UnboxCinemaV22") then
+		local ok, film = pcall(function(): number?
+			local module = Config:FindFirstChild("Lockpick")
+			local fixes = if module then (require(module :: any) :: any).OnOpen.V22Fixes else nil
+			if type(fixes) ~= "table" then
+				return nil
+			end
+			local total = fixes.FilmSeconds + fixes.SoundSeconds + fixes.CapMargin
+			return if type(total) == "number" and total == total and total > 0 and total < 600 then total else nil
+		end)
+		if ok and type(film) == "number" and film > cap then
+			cap = film
+		end
+	end
+	return cap
 end
 
 function UnboxPlan.clientMaxSeconds(rarity: string, sizeClass: string, count: number?): number

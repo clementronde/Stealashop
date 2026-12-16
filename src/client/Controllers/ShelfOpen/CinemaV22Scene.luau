@@ -14,6 +14,21 @@
 -- (hors tirage, exclusif, sans modèle ou sans cote), colis sans modèle BOX_<Rareté> ou sans largeur mesurée par la démo.
 -- Taps : une réussite du crochetage par coup fort de la démo (trois) ; avec quatre réussites, le troisième coup porte les
 -- deux dernières (la LUCK arrive sur la luck du tirage).
+-- Lot A du chantier de fidélité (16/12) :
+--   F-002 (Features.CinemaV22AisleFix / CinemaV22AisleFixDev, lu à chaque ouverture) : options.degager (bloc ADAPT de la
+--     démo à la place de son « Obstacle dans l'allée ») cache en local, par Reveal/HideShelves (sa règle « meuble » : sol,
+--     murs et plafond jamais), ce qui coupe la vue entre la caméra du film et la scène, dans le magasin de l'ouverture ;
+--     rendu après le film (fondu de sortie de HideShelves). Coupé : l'assert de la démo, comme avant ;
+--   F-011 (Features.RevealHostFix1612 / RevealHostFix1612Dev) : options.hote, le film ne rend que le champ de vision en
+--     fin de film ; RevealController rend la place, le type et le sujet de la caméra dans la même image ;
+--   F-007 et F-004 (Features.UnboxV22Answers1612 / UnboxV22Answers1612Dev, réponses de Clément du 16/12, L-922 réponse 3) :
+--     options.adapte ; le colis du film est le modèle de la zone du colis du rayon (Shared/BoxModel.Pick, attribut
+--     BoxModelZone ; repli BOX_<Rareté>), à la largeur visée de sa rareté ; le flash blanc et le son de la mutation ne se
+--     jouent que si le serveur a tiré une mutation d'effet. Coupé : BOX_<Rareté>, flash et son de la mutation du film ;
+--   F-010 (Features.CinemaV22PlayerSettings / CinemaV22PlayerSettingsDev) : options.volume, le réglage SOUND EFFECTS du
+--     joueur (attribut SfxVolume du Player, Config/Settings.SfxAttribute, de 0 à 1) sur le bus final du film (le film joue
+--     par l'Audio API, hors du groupe SFX). Coupé : volume 1, comme avant. Version réduite (« Réduire les mouvements ») :
+--     à définir par Clément.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -23,7 +38,18 @@ local Items = require(Config:WaitForChild("Items")) :: any
 local Weight = require(Config:WaitForChild("Weight")) :: any
 local UnboxPlan = require(Shared:WaitForChild("UnboxPlan")) :: any
 local ItemOdds = require(Shared:WaitForChild("ItemOdds")) :: any
+local BoxModel = require(Shared:WaitForChild("BoxModel")) :: any
 local Film = require(script.Parent:WaitForChild("CinemaV22")) :: any
+-- F-002 : Reveal/HideShelves (module voisin) ; absent (arbre d'un banc) : nil, l'assert de la démo.
+local HideShelves: any = (function(): any
+	local folder = script.Parent.Parent:FindFirstChild("Reveal")
+	local module = if folder then folder:FindFirstChild("HideShelves") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 
 local CinemaV22Scene = {}
 
@@ -55,6 +81,36 @@ function CinemaV22Scene.Enabled(): boolean
 	return (switch :: () -> boolean)()
 end
 
+-- Lot A : interrupteur `name` (ou `name`Dev dans le jeu DEV, Config/ProductIds.IsDev), lu maintenant.
+local function featureOn(name: string): boolean
+	local ok, on = pcall(function(): boolean
+		local features = require(Config:WaitForChild("Features")) :: any
+		if features[name] == true then
+			return true
+		end
+		if features[name .. "Dev"] ~= true then
+			return false
+		end
+		local ids = Config:FindFirstChild("ProductIds")
+		return ids ~= nil and ids:IsA("ModuleScript") and (require(ids :: any) :: any).IsDev == true
+	end)
+	return ok and on == true
+end
+CinemaV22Scene.FeatureOn = featureOn
+
+-- F-010 : réglage SOUND EFFECTS du joueur (attribut du Player, de 0 à 1) ; absent ou illisible : 1.
+local function sfxVolume(): number
+	local ok, value = pcall(function(): any
+		local settings = require(Config:WaitForChild("Settings")) :: any
+		local player = game:GetService("Players").LocalPlayer
+		return player:GetAttribute(settings.SfxAttribute)
+	end)
+	if ok and type(value) == "number" and value == value then
+		return math.clamp(value, 0, 1)
+	end
+	return 1
+end
+
 -- Lignes du poids de la démo pour `kg` (ses paliers franchis, puis le poids final).
 function CinemaV22Scene.LinesFor(kg: number): number
 	local n = 1
@@ -74,6 +130,9 @@ export type Input = {
 	Lucks: { [number]: number }?, -- RevealPick : vraie luck après 0, 1, 2… réussites (nil : pas de crochetage)
 	Scale: any, -- UnboxPlan.scaleOf (échelle d'affichage de la zone), nil : vraies valeurs
 	Base: CFrame, -- pied du colis au sol de l'allée, LookVector vers l'allée (côté caméra)
+	Store: Instance?, -- F-002 : le NPCStore de l'ouverture (meubles cachés seulement dedans) ; nil : l'assert de la démo
+	Exclude: { Instance }?, -- F-002 : jamais cachés par le film (colis du rayon, perso)
+	ShelfBox: Instance?, -- F-007 : le colis du rayon (attribut BoxModelZone : modèle de sa zone)
 }
 
 -- Options du film pour ce résultat, ou nil et la raison (l'ouverture d'aujourd'hui).
@@ -101,6 +160,23 @@ function CinemaV22Scene.Options(input: Input): (any?, string?)
 	if Film.Largeurs[boite] == nil or box == nil or box:FindFirstChild("Body") == nil or box:FindFirstChild("Lid") == nil then
 		return nil, "colis sans modèle"
 	end
+	-- F-007 : modèle de la zone du colis du rayon (même contrat : Body et Lid), sinon BOX_<Rareté>.
+	local adapte = featureOn("UnboxV22Answers1612")
+	local modele: Instance? = nil
+	if adapte and boxes ~= nil and input.ShelfBox ~= nil then
+		local shelf = input.ShelfBox :: Instance
+		local okPick, picked = pcall(function(): Instance?
+			local found: any = BoxModel.Pick(boxes, shelf:GetAttribute(BoxModel.ZoneAttribute), boite)
+			if typeof(found) ~= "Instance" then
+				return nil
+			end
+			local model = found :: Instance
+			return if model:FindFirstChild("Body") ~= nil and model:FindFirstChild("Lid") ~= nil then model else nil
+		end)
+		if okPick then
+			modele = picked
+		end
+	end
 	local effet = if type(input.Effect) == "string" and input.Effect ~= "" then input.Effect else nil
 	local lines = CinemaV22Scene.LinesFor(input.Weight)
 	local rarete = if lines > CinemaV22Scene.Lines.Or then "Grosse" elseif effet ~= nil or lines > CinemaV22Scene.Lines.Commun then "Or" else "Commun"
@@ -125,6 +201,27 @@ function CinemaV22Scene.Options(input: Input): (any?, string?)
 		after[i] = shown(if i == played then final else lucks[i])
 	end
 	local zone = if scale then scale.Zone else item.Zone
+	-- F-002 : meubles qui coupent la vue, cachés pour cette lecture seulement (session de Reveal/HideShelves), rendus par
+	-- options.liberer (CinemaV22Scene.Start, après le film).
+	local degager, liberer = nil, nil
+	local store = input.Store
+	if store ~= nil and HideShelves ~= nil and featureOn("CinemaV22AisleFix") then
+		local session: any = nil
+		degager = function(from: Vector3, targets: { Vector3 })
+			if session == nil then
+				local foot = input.Base.Position
+				session = HideShelves.New({ store = store, floorY = foot.Y, keep = { foot }, exclude = input.Exclude or {} })
+			end
+			if session ~= nil then
+				HideShelves.Claim(session, from, targets)
+			end
+		end
+		liberer = function()
+			if session ~= nil then
+				pcall(HideShelves.Release, session)
+			end
+		end
+	end
 	return {
 		rarete = rarete,
 		boite = boite,
@@ -140,6 +237,12 @@ function CinemaV22Scene.Options(input: Input): (any?, string?)
 			return UnboxPlan.itemOddsShown(zone, value, scale)
 		end,
 		base = input.Base,
+		degager = degager, -- F-002 (nil : l'assert de la démo)
+		liberer = liberer,
+		hote = featureOn("RevealHostFix1612"), -- F-011
+		adapte = adapte, -- F-004 : flash et son de la mutation seulement avec une mutation d'effet
+		modele = modele, -- F-007 (nil : BOX_<Rareté>)
+		volume = if featureOn("CinemaV22PlayerSettings") then sfxVolume() else nil, -- F-010 (nil : 1)
 	}, nil
 end
 
@@ -168,6 +271,9 @@ function CinemaV22Scene.Start(options: any): State
 				state.erreur = tostring(err)
 				warn(`[CinemaV22] film arrêté : {state.erreur}`)
 			end
+		end
+		if type(options.liberer) == "function" then
+			pcall(options.liberer) -- F-002 : meubles rendus
 		end
 		state.fini = true
 	end)

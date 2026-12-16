@@ -48,7 +48,38 @@
 -- montre donc luck montrée de la base + gain rond, toujours sous ou égal à la luck montrée de la vraie luck (la luck montrée
 -- monte au moins d'une unité par point de vraie luck) : jamais plus belle que le tirage.
 
+--
+-- L-932 / L-935 point 1 (Clément 16/12 ; Features.UnboxV22Fixes / UnboxV22FixesDev ; Config/Lockpick.OnOpen.V22Fixes) :
+--   Lockpick.FixesOn() -> boolean                    l'interrupteur, lu maintenant (Config/Features, ProductIds.IsDev)
+--   OpenSettings(config?, fixes?) : allumé (fixes, sinon FixesOn), la série prend AheadShare (zone tracée entière entre
+--     30 et 60 % du tour devant l'aiguille), LeadIn (0,35 s) et KeepGoing (un test raté ou trop lent passe au suivant) ;
+--     Press rend alors "Missed" ou "Slow" (test perdu, série continuée) au lieu de "Miss" ou "Late", sauf au dernier test.
+--   Lockpick.Skip(session, now, rng, settings?) -> boolean   test resté sans appui au-delà de sa limite : KeepGoing et un
+--                                                    test reste, le suivant est posé (true) ; sinon la série finit (false)
+
 local Config = require(script.Parent.Config.Lockpick)
+
+-- L-932 / L-935 : Features.UnboxV22Fixes, ou UnboxV22FixesDev dans le jeu DEV (Config/ProductIds.IsDev) ; modules absents
+-- (faux arbre d'un banc) : coupé.
+local function fixesOn(): boolean
+	local ok, on = pcall(function(): boolean
+		local folder = script.Parent.Config
+		local module = folder:FindFirstChild("Features")
+		if module == nil then
+			return false
+		end
+		local features = require(module :: any) :: any
+		if features.UnboxV22Fixes == true then
+			return true
+		end
+		if features.UnboxV22FixesDev ~= true then
+			return false
+		end
+		local ids = folder:FindFirstChild("ProductIds")
+		return ids ~= nil and (require(ids :: any) :: any).IsDev == true
+	end)
+	return ok and on == true
+end
 
 -- L-912 : Shared/ZoneLuckScale (échelle d'affichage de la zone) ; absent (faux arbre d'un banc) : pas d'échelle.
 local ZoneScale: any = (function(): any
@@ -74,9 +105,12 @@ export type Session = {
 	Done: boolean,
 }
 
-export type Verdict = "Stale" | "Closed" | "Hit" | "Picked" | "Miss" | "Late"
+-- L-935 (KeepGoing) : "Missed" et "Slow" = test perdu (hors de la zone, trop tard), la série continue au test suivant.
+export type Verdict = "Stale" | "Closed" | "Hit" | "Picked" | "Miss" | "Late" | "Missed" | "Slow"
 
 local Lockpick = {}
+
+Lockpick.FixesOn = fixesOn
 
 local function turnFor(settings: any, step: number): number
 	local list = settings.TurnSeconds
@@ -130,11 +164,22 @@ local function placeStep(session: Session, settings: any, startAt: number, needl
 	session.Dir = dir
 	local travelled = if dir == -1 then (360 - needle) % 360 else needle
 	session.Origin = startAt - travelled / 360 * turn
+	local half = windowFor(settings, session.Step) / 2
 	local minAhead = settings.MinAheadDegrees
 	local maxAhead = math.max(settings.MaxAheadDegrees, minAhead)
+	local share = settings.AheadShare
+	if type(share) == "table" then
+		-- L-932 (Clément 16/12) : la zone tracée tient entière entre share[1] et share[2] du tour devant l'aiguille.
+		minAhead = share[1] * 360 + half
+		maxAhead = share[2] * 360 - half
+		if maxAhead < minAhead then
+			minAhead = (minAhead + maxAhead) / 2
+			maxAhead = minAhead
+		end
+	end
 	local roll = math.clamp(rng(), 0, 1)
 	session.Center = (needle + dir * (minAhead + roll * (maxAhead - minAhead))) % 360
-	session.Half = windowFor(settings, session.Step) / 2
+	session.Half = half
 	session.StepStart = startAt
 	-- La limite compte depuis le départ de l'aiguille (après LeadIn à la 1re étape).
 	session.Deadline = math.max(startAt, session.Origin) + settings.MaxTurns * turn
@@ -176,21 +221,30 @@ function Lockpick.Press(session: Session, step: number, claimed: number, receive
 	end
 	t = math.clamp(t, received - maxLag, received)
 	t = math.max(t, session.StepStart)
+	-- L-935 (KeepGoing, Config/Lockpick.OnOpen.V22Fixes) : un test perdu avant le dernier passe au suivant, sans gain.
+	local keepGoing = s.KeepGoing == true and session.Step < session.Steps
+	local function lost(verdict: Verdict, next: Verdict): Verdict
+		if not keepGoing then
+			session.Done = true
+			return verdict
+		end
+		local needle = Lockpick.AngleAt(session.Origin, session.Turn, received, session.Dir)
+		session.Step += 1
+		placeStep(session, s, received, needle, rng)
+		return next
+	end
 	if t > session.Deadline then
-		session.Done = true
-		return "Late"
+		return lost("Late", "Slow")
 	end
 	if t <= session.Origin then
-		session.Done = true -- l'aiguille n'était pas encore partie
-		return "Miss"
+		return lost("Miss", "Missed") -- l'aiguille n'était pas encore partie
 	end
 	local angle = Lockpick.AngleAt(session.Origin, session.Turn, t, session.Dir)
 	if gap(angle, session.Center) > session.Half + math.max(s.GraceDegrees, 0) then
-		session.Done = true
-		return "Miss"
+		return lost("Miss", "Missed")
 	end
 	session.Hits += 1
-	if session.Hits >= session.Steps then
+	if session.Hits >= session.Steps or (s.KeepGoing == true and session.Step >= session.Steps) then
 		session.Done = true
 		return "Picked"
 	end
@@ -205,6 +259,23 @@ end
 function Lockpick.Expired(session: Session, now: number, settings: any?): boolean
 	local s: any = settings or Config
 	return not session.Done and now > session.Deadline + math.max(s.MaxLag, 0)
+end
+
+-- L-935 (KeepGoing) : test resté sans appui au-delà de sa limite (Expired). Un test reste : le suivant est posé à `now`,
+-- l'aiguille garde son angle (true) ; sinon (dernier test, ou KeepGoing absent) la série finit (false).
+function Lockpick.Skip(session: Session, now: number, rng: () -> number, settings: any?): boolean
+	local s: any = settings or Config
+	if session.Done then
+		return false
+	end
+	if s.KeepGoing ~= true or session.Step >= session.Steps then
+		session.Done = true
+		return false
+	end
+	local needle = Lockpick.AngleAt(session.Origin, session.Turn, now, session.Dir)
+	session.Step += 1
+	placeStep(session, s, now, needle, rng)
+	return true
 end
 
 -- L-604 : crochetage pendant l'ouverture d'un colis (Config/Lockpick.OnOpen) ------------------------------------------
@@ -310,10 +381,16 @@ end
 
 -- Réglages de la série, de la forme attendue par New, Press et Expired : une étape par test, autant que OpenSteps.
 local openSettings: any = nil
+local openSettingsFixed: any = nil -- L-932 / L-935 : réglages de la série avec Features.UnboxV22Fixes
 
-function Lockpick.OpenSettings(config: any?): any
-	if config == nil and openSettings ~= nil then
-		return openSettings
+-- `fixes` (L-932 / L-935) : true ou false impose l'interrupteur (bancs) ; nil : Lockpick.FixesOn(), lu maintenant.
+function Lockpick.OpenSettings(config: any?, fixes: boolean?): any
+	local fixed = if fixes == nil then fixesOn() else fixes
+	if config == nil then
+		local cached = if fixed then openSettingsFixed else openSettings
+		if cached ~= nil then
+			return cached
+		end
 	end
 	local c: any = config or Config.OnOpen
 	local settings = {
@@ -328,8 +405,19 @@ function Lockpick.OpenSettings(config: any?): any
 		MaxLag = c.MaxLag,
 		Reverse = c.Reverse, -- L-912 : sens qui change à chaque test réussi
 	}
+	local v22: any = c.V22Fixes
+	if fixed and type(v22) == "table" then
+		-- L-932 / L-935 (Config/Lockpick.OnOpen.V22Fixes) : zone entre 30 et 60 % du tour, départ plus tôt, série continuée.
+		settings.AheadShare = v22.AheadShare
+		settings.LeadIn = v22.LeadIn
+		settings.KeepGoing = v22.KeepGoing == true
+	end
 	if config == nil then
-		openSettings = settings
+		if fixed then
+			openSettingsFixed = settings
+		else
+			openSettings = settings
+		end
 	end
 	return settings
 end

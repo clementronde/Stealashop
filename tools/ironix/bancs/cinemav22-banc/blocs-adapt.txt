@@ -116,14 +116,24 @@ local NOM = "CinemaV22"
 local core=game:GetService("Players").LocalPlayer:FindFirstChildOfClass("PlayerGui")
 -- FIN ADAPT
 === A13 catégorie (5)
--- ADAPT L-912 (5) : caméra d'Edit (Fixed) ; en jeu, RevealController rend la caméra du joueur après le film
+-- ADAPT L-912 (5) : caméra d'Edit (Fixed) ; en jeu, RevealController rend la caméra du joueur après le film (options.hote : le film ne rend que le champ de vision, RevealController rend type, sujet et place dans la même image)
 --|     cam.CFrame,cam.FieldOfView,cam.CameraType=avant,fov,Enum.CameraType.Fixed
 --|     task.delay(1,function()
 --|         if workspace.CurrentCamera==cam and seance.banc==banc and not actif then
 --|             cam.CameraType=Enum.CameraType.Fixed
 --|         end
 --|     end)
-    cam.CFrame,cam.FieldOfView=avant,fov
+    if options.hote then cam.FieldOfView=fov else cam.CFrame,cam.FieldOfView=avant,fov end
+-- FIN ADAPT
+=== A23 catégorie (3)
+-- ADAPT L-912 (3) : modèle du colis ouvert (zone du colis du rayon, options.modele) au lieu de BOX_<Rareté> ; largeur visée de sa rareté inchangée
+--|         local box=copie(A.Boxes["BOX_"..q.boite],boites)
+        local box=copie(if options.reference or not options.modele then A.Boxes["BOX_"..q.boite] else options.modele,boites)
+-- FIN ADAPT
+=== A26 catégorie (1)
+-- ADAPT L-912 (1) : réglage du joueur au lieu de la séance de Studio : volume SOUND EFFECTS (SfxVolume) sur le bus final du film (options.volume), la démo jouant hors de ses groupes de sons
+--|     busFinal.Volume=options.muet and 0 or 1
+    busFinal.Volume=options.muet and 0 or (options.volume or 1)
 -- FIN ADAPT
 === A14 catégorie (3)
 -- ADAPT L-912 (3) : « 1 IN » final = la cote du plan du serveur, montrée à l'échelle de la zone
@@ -134,6 +144,32 @@ local core=game:GetService("Players").LocalPlayer:FindFirstChildOfClass("PlayerG
 -- ADAPT L-912 (3) : « 1 IN » de chaque palier de poids montré à l'échelle de la zone
 --|             table.insert(marches,{kg=kg,f=f,g=display.GrowthFor(fiche.Rarity,kg),mot=sz,cote=cote})
             table.insert(marches,{kg=kg,f=f,g=display.GrowthFor(fiche.Rarity,kg),mot=sz,cote=if options.reference then cote else options.vue1in(cote)})
+-- FIN ADAPT
+=== A24 catégorie (3)
+-- ADAPT L-912 (3) : son de la mutation seulement si le serveur a tiré une mutation d'effet (Clément 16/12, L-922 réponse 3)
+--|         if q.mutation then
+--|             note(q.mutation,"Mutation",.61,1.14,.36)
+        if q.mutation then
+            if options.reference or not options.adapte or options.effet then note(q.mutation,"Mutation",.61,1.14,.36) end
+-- FIN ADAPT
+=== A22 catégorie (2)
+-- ADAPT L-912 (2) : scène dans le magasin du joueur : les meubles qui coupent la vue sont cachés en local (options.degager, Reveal/HideShelves : sol et murs gardés ; Clément 16/12, L-922 réponse 6) au lieu d'arrêter le film
+--|     for _,v in {Vector3.new(),Vector3.new(0,haut,0),Vector3.new(-1,.7,0),Vector3.new(1,.7,0)} do
+--|         local hit=workspace:Raycast(cf.Position,base:PointToWorldSpace(v+Vector3.yAxis*.08)-cf.Position,param)
+--|         assert(not hit or hit.Instance.Transparency>.94,"Obstacle dans l'allée")
+--|     end
+    local vises={}
+    for _,v in {Vector3.new(),Vector3.new(0,haut,0),Vector3.new(-1,.7,0),Vector3.new(1,.7,0)} do
+        table.insert(vises,base:PointToWorldSpace(v+Vector3.yAxis*.08))
+    end
+    if options.degager then
+        options.degager(cf.Position,vises)
+    else
+        for _,p in vises do
+            local hit=workspace:Raycast(cf.Position,p-cf.Position,param)
+            assert(not hit or hit.Instance.Transparency>.94,"Obstacle dans l'allée")
+        end
+    end
 -- FIN ADAPT
 === A16 catégorie (6)
 -- ADAPT L-912 (6) : require par le chemin du client (module voisin)
@@ -152,6 +188,11 @@ local core=game:GetService("Players").LocalPlayer:FindFirstChildOfClass("PlayerG
 --|                 signal.Visible=true actualiser((f-fort+QTE.preavis)/QTE.preavis)
 --|             end
 --|         end
+-- FIN ADAPT
+=== A25 catégorie (3)
+-- ADAPT L-912 (3) : flash blanc de la mutation seulement si le serveur a tiré une mutation d'effet (Clément 16/12, L-922 réponse 3)
+--|         if q.blanc and f>=q.blanc then
+        if q.blanc and f>=q.blanc and (options.reference or not options.adapte or options.effet) then
 -- FIN ADAPT
 === A19 catégorie (4)
 -- ADAPT L-912 (4) : réussite du crochetage rejouée au coup fort (taps = options.taps, une par réussite), sans _G

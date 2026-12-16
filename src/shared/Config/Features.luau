@@ -4005,6 +4005,73 @@ local Features = {
 	BannerRemoteBuy = false,
 	-- Lot H : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	BannerRemoteBuyDev = true,
+	-- Lot A du chantier de fidélité (16/12), passe A0 (F-006 ; L-932 et L-935 point 1, Clément ; valeurs :
+	-- Config/Lockpick.OnOpen.V22Fixes) : corrections fonctionnelles de l'ouverture des colis de rayon avec crochetage, reprises
+	-- seules de la branche UnboxV22Fixes (décision de Cantin : ni taps retirés du film, ni film Grosse tronqué). (a) zone du
+	-- crochetage posée entière entre 30 et 60 % du tour de l'aiguille ; (d) aiguille partie 0,35 s après l'ouverture au lieu
+	-- de 0,8 s ; (e) un test raté ou trop lent ne coupe plus la série : test suivant (« Retry »), puis l'ouverture avec les
+	-- réussites gagnées ; (h) plafond du serveur porté à la durée du film v22b le plus long + attente des sons + marge quand
+	-- la v22b est allumée (UnboxPlan.serverMaxSeconds). Serveur (Shared/Lockpick, Reveal/OpenPick, UnboxPlan) et client
+	-- (LockpickController), lu à chaque série et à chaque ouverture. Éteint en PROD (C2) ; false = exactement comme avant.
+	UnboxV22Fixes = false,
+	-- A0 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	UnboxV22FixesDev = true,
+	-- Lot A, passe A1 (F-002 ; Clément 16/12, L-922 réponse 6 et L-929 point 7) : film v22b dans n'importe quel magasin. Au
+	-- lieu de l'assert « Obstacle dans l'allée » de la démo (film arrêté, simple clignement), les meubles qui coupent la vue
+	-- entre la caméra du film et la scène sont cachés en local par Reveal/HideShelves (sa règle : sol, murs et plafond
+	-- jamais), puis rendus après le film (bloc ADAPT déclaré, ShelfOpen/CinemaV22Scene). Lu à chaque ouverture. Éteint en
+	-- PROD (C2) ; false = l'assert de la démo, exactement comme avant.
+	CinemaV22AisleFix = false,
+	-- A1 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	CinemaV22AisleFixDev = true,
+	-- Lot A, passe A1 (F-013 et F-011) : (F-013) les pièces cachées en local par une scène d'ouverture (perso pendant le film
+	-- v22b, colis du rayon…) passent par UI/LocalHide, un seul arbitre à compteur : cachées tant qu'une scène les tient,
+	-- recachées si un autre code les change, valeur d'avant remise par la dernière ; (F-011) fin du film v22b : le film ne
+	-- rend que le champ de vision, RevealController rend la place, le type et le sujet de la caméra dans la même image (coupe
+	-- sèche d'aujourd'hui). RevealController, ShelfOpen/CinemaV22Scene ; lu au début de chaque scène. Éteint en PROD (C2) ;
+	-- false = exactement comme avant.
+	RevealHostFix1612 = false,
+	-- A1 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	RevealHostFix1612Dev = true,
+	-- Lot A, passe A2 (F-023 ; L-896, BOX-001 v2 validé par Clément le 13/12 : « la taille vient des modèles, pas du
+	-- code ») : à l'ouverture d'aujourd'hui (Reveal/Unbox), un colis mis à l'échelle de sa rareté (attribut BoxScale sur le
+	-- colis du rayon ou son modèle BOX_) garde sa taille : plus de plancher OPEN_BOX_HEIGHT de 3 studs, même sans
+	-- UnboxChestV5. Lu au début de chaque ouverture. Éteint en PROD (C2) ; false (ou colis sans BoxScale) = exactement
+	-- comme avant.
+	UnboxBoxScaleFloor = false,
+	-- A2 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	UnboxBoxScaleFloorDev = true,
+	-- Lot A, passe A2 (F-018, première partie) : le niveau « appareil faible » (ShatterController.IsLowEnd : réglage du
+	-- joueur, images/s en direct, qualité) est lu UNE fois au début de chaque ouverture et passé tel quel à tous ses modules
+	-- (Reveal/Unbox, RevealGrow, Chest, Ceiling, Shelf, UnboxCinema) au lieu d'être relu en pleine scène ; trace DEV
+	-- « [Reveal] ouverture … : appareil faible = … (images/s ≈ …) ». La présence des effets validés sur appareil faible et
+	-- leur variante allégée attendent Clément (question 9). RevealController ; éteint en PROD (C2) ; false = relu en direct,
+	-- exactement comme avant.
+	RevealDeviceLevel = false,
+	-- A2 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	RevealDeviceLevelDev = true,
+	-- Lot A, passe A2 (réponses de Clément du 16/12 sur la v22b, L-922 réponse 3) : (F-007) le colis montré dans le film est
+	-- le modèle de la zone du colis du rayon (Shared/BoxModel, attribut BoxModelZone ; repli BOX_<Rareté>), à la largeur
+	-- visée de sa rareté ; (F-004, première partie) le flash blanc et le son de la mutation du film ne se jouent que si le
+	-- serveur a tiré une mutation d'effet. Blocs ADAPT déclarés (ShelfOpen/CinemaV22), options posées par
+	-- ShelfOpen/CinemaV22Scene, lu à chaque ouverture. Éteint en PROD (C2) ; false = BOX_<Rareté>, flash et son de la
+	-- mutation du film comme avant.
+	UnboxV22Answers1612 = false,
+	-- A2 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	UnboxV22Answers1612Dev = true,
+	-- Lot A, passe A3 (F-010, première partie) : le film v22b (Audio API, hors du groupe SFX) suit le réglage SOUND EFFECTS
+	-- du joueur (attribut SfxVolume, de 0 à 1) sur son bus final (bloc ADAPT déclaré ; ShelfOpen/CinemaV22Scene, lu à chaque
+	-- ouverture). La version réduite (« Réduire les mouvements ») attend Clément (question 7). Éteint en PROD (C2) ; false =
+	-- volume 1, exactement comme avant.
+	CinemaV22PlayerSettings = false,
+	-- A3 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	CinemaV22PlayerSettingsDev = true,
+	-- Lot A, passe A3 (F-019 ; L-386) : à l'ouverture d'aujourd'hui (Reveal/Unbox), la hauteur d'un son de la scène
+	-- (silhouettes, objets jetés, tremblement) est multipliée par celle posée par Clément sur le son, au lieu de la
+	-- remplacer. Lu à chaque son. Éteint en PROD (C2) ; false = hauteur réécrite, exactement comme avant.
+	UnboxSoundScale = false,
+	-- A3 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	UnboxSoundScaleDev = true,
 }
 
 export type Features = typeof(Features)

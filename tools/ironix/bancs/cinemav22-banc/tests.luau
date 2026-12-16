@@ -220,6 +220,7 @@ ON_FRAME = function()
 		return
 	end
 	seen.gui = true
+	LAST_FILM_CF = camera.CFrame -- lot A, F-011 : place de la caméra à la dernière image où l'écran du film est là
 	local luck, luckHolder = textOf(gui, "Luck")
 	if luck and luckHolder.Visible and luck ~= "" and luck ~= seen.lucks[#seen.lucks] then
 		table.insert(seen.lucks, luck)
@@ -244,6 +245,17 @@ ON_FRAME = function()
 	if camera.CameraType == "Enum.CameraType.Scriptable" then
 		seen.scripted = true
 	end
+end
+
+-- Lot A, F-011 (RevealHostFix1612, allumé dans le DEV) : en fin de film, le film ne rend que le champ de vision ; la place
+-- de la caméra reste celle de sa dernière image (RevealController.v22Land la rend, avec type et sujet, dans la même image :
+-- banc v22hote). Coupé : le film remet place et champ de vision d'avant (attente d'avant, tests.luau.avant-f011).
+local HOTE = Scene.FeatureOn ~= nil and Scene.FeatureOn("RevealHostFix1612")
+local function cameraBack()
+	if HOTE then
+		return camera.FieldOfView == 70 and LAST_FILM_CF ~= nil and cfClose(camera.CFrame, LAST_FILM_CF, 1e-6)
+	end
+	return cfClose(camera.CFrame, CFrame.new(0, 10, 20), 1e-6) and camera.FieldOfView == 70
 end
 
 local function play(label, input, expect)
@@ -292,7 +304,8 @@ local function play(label, input, expect)
 		end
 	end
 	check(left == 0, `{label} : ni écran, ni son, ni rayon laissé ({left})`)
-	check(cfClose(camera.CFrame, CFrame.new(0, 10, 20), 1e-6) and camera.FieldOfView == 70, `{label} : caméra remise (place et champ de vision d'avant)`)
+	check(cameraBack(), `{label} : caméra remise ({if HOTE then "champ de vision d'avant, place laissée à RevealController" else "place et champ de vision d'avant"})`)
+	camera.CFrame = CFrame.new(0, 10, 20) -- ce que fait RevealController.v22Land (F-011)
 	check(#playerGui:GetChildren() == 0, `{label} : PlayerGui intact`)
 end
 
@@ -318,6 +331,22 @@ play("Grosse", {
 	Plan = UnboxPlan.parse("Hammer:Common|98765|2.0"),
 	Lucks = nil, Scale = nil, Base = base(),
 }, { film = "Grosse", min = 24, lucks = { "×2.00 LUCK" }, perfects = 0, name = common.DisplayName, weight = "3,000 kg", oneIn = "1 IN 98,765" })
+
+-- 3 bis. Lot A, A0 (F-006, point h de L-935) : plafond du serveur MESURÉ sur le film le plus long. Durée du film « Grosse »
+-- joué ci-dessus (trace.fin de la démo, en s), plus l'attente de ses sons au départ (6 s au plus : `os.clock()-attente<6`
+-- de la démo) ; le plafond le plus court (colis Common, petit objet, une action) doit les couvrir. Rouge sur la base
+-- (29,74 s au plus pour Common : le film Grosse y était coupé par le serveur).
+do
+	local grosse = Film.Seance.mesures.Grosse
+	local fixes = sharedModule("Config/Lockpick", "client").OnOpen.V22Fixes
+	local cap = UnboxPlan.serverMaxSeconds("Common", "Small", 1)
+	local film = if grosse then grosse.fin else nil
+	print(`  plafond : film Grosse mesuré {tostring(film)} s ; plafond du serveur Common {cap} s`)
+	check(film ~= nil and film > 24 and film < 25, `plafond : film « Grosse » mesuré entre 24 et 25 s (lu {tostring(film)})`)
+	check(film ~= nil and cap >= film + 6, `plafond : serveur Common ({cap} s) ≥ film Grosse ({tostring(film)} s) + attente des sons (6 s)`)
+	check(type(fixes) == "table" and film ~= nil and fixes.FilmSeconds >= film and fixes.SoundSeconds == 6,
+		`plafond : Config/Lockpick.OnOpen.V22Fixes.FilmSeconds couvre le film mesuré`)
+end
 
 -- 4. Échelle de la zone (zone 4) : LUCK montrée comme le reste du jeu (×7 réel → ×11.xM).
 do
@@ -366,7 +395,7 @@ local function nothingLeft()
 			left += 1
 		end
 	end
-	return left == 0 and cfClose(camera.CFrame, CFrame.new(0, 10, 20), 1e-6) and camera.FieldOfView == 70
+	return left == 0 and cameraBack()
 end
 do
 	seen = { lucks = {}, perfects = 0, inPerfect = false, perfectBelow = true, last = {}, gui = false, scripted = false }
