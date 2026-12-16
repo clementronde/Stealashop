@@ -895,6 +895,14 @@ GuardService._Inspect = (function(): any
 	end)
 	return if ok and type(result) == "table" then result else nil
 end)() :: any
+-- L-933 (Clément 16/12, Features.GuardNoTurnOnGlass ; Guard/GlassMark) : à la casse, plus de regard vers la vitrine, au plus
+-- un « ? » (BB_GuardSuspicious). Absent (faux arbres des bancs plus anciens) : comme avant.
+GuardService._GlassMark = (function(): any
+	local ok, result = pcall(function(): any
+		return require((script.Parent :: any).Guard.GlassMark)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)() :: any
 -- Cantin (06/12, Features.GuardPatrolSmooth ; Guard/PatrolSmooth) : ronde de jour sans arrêt à chaque point, pivot doux à
 -- la pause, un chemin par tronçon. Absent (faux arbres des bancs plus anciens) : la ronde d'avant.
 GuardService._PatrolSmooth = (function(): any
@@ -7161,7 +7169,11 @@ GuardService._InspectObserve = function(guard: Guard, gauge: any, present: { [Pl
 			local broken = glass:GetAttribute("Broken") == true
 			local before = GuardService._InspectBroken[store]
 			GuardService._InspectBroken[store] = broken
-			if broken and before == false and not busy and inspect.Noise(rec, guard.root.Position, glass.Position, now) then
+			-- L-933 (Features.GuardNoTurnOnGlass ; Guard/GlassMark) : il ne se tourne plus vers la vitrine, au plus un « ? ».
+			local mark: any = GuardService._GlassMark
+			if broken and before == false and not busy and mark ~= nil and mark.On() then
+				log(`{guard.label} : bruit de la vitrine cassée, il ne se retourne pas (GuardNoTurnOnGlass ; « ? » {if mark.Show(guard.model) then "posé" else "absent : BB_GuardSuspicious pas livré"})`)
+			elseif broken and before == false and not busy and inspect.Noise(rec, guard.root.Position, glass.Position, now) then
 				stop(guard)
 				guard.anims:Stop("Walk")
 				log(`{guard.label} : bruit de la vitrine cassée, il se tourne vers elle (GuardInspect)`)

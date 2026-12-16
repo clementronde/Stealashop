@@ -67,7 +67,8 @@ local K = Balance.Stats.RealSpeedScale
 -- test humain ne l'a pas validé. Lu une fois, au chargement de ce module (serveur et client : la même réponse ; un
 -- changement par ConfigService est pris au prochain serveur). Éteint : les valeurs d'avant, rien d'autre ne change.
 -- Modules chargés s'ils sont là (bancs à liste de modules fixe, comme Config/Rebirths) ; sans eux, éteint.
-local CONTACT: boolean = (function(): boolean
+-- T-116 (Features.ChasePingRoundTrip / …Dev) : même lecture, au chargement (LagPingFactorRoundTrip plus bas).
+local switchOn: (name: string) -> boolean = (function(): (name: string) -> boolean
 	local function optional(name: string): any
 		local found, module = pcall(function(): any
 			return script.Parent:FindFirstChild(name)
@@ -86,8 +87,12 @@ local CONTACT: boolean = (function(): boolean
 		return {}
 	end
 	local features, ids = optional("Features"), optional("ProductIds")
-	return features.ChaseContactReach == true or (features.ChaseContactReachDev == true and ids.IsDev == true)
+	return function(name: string): boolean
+		return features[name] == true or (features[name .. "Dev"] == true and ids.IsDev == true)
+	end
 end)()
+local CONTACT: boolean = switchOn("ChaseContactReach")
+local ROUND_TRIP: boolean = switchOn("ChasePingRoundTrip")
 
 export type AboveRequired = "Hold" | "Gain"
 
@@ -152,6 +157,9 @@ local Chase = {
 	-- GetNetworkPing ≈ l'aller simple (comme AntiCheat.AllowPingFactor) : × 2 = l'aller-retour, ce que le
 	-- joueur voit. Si un Play montre que GetNetworkPing donne déjà l'aller-retour (Shift+F3), mettre 1.
 	LagPingFactor = 2, -- V0
+	-- T-116 (Features.ChasePingRoundTrip / …Dev) : la doc Roblox dit que Player:GetNetworkPing() donne l'aller-retour (pas
+	-- l'aller simple) : allumé, LagPingFactor prend cette valeur (fin du fichier), ici et dans Guards.ConeMatch.
+	LagPingFactorRoundTrip = 1,
 	LagMaxSeconds = 0.3, -- V0 : plafond du retard compensé (s) ; au-delà, un client qui se met en retard exprès ne gagne rien de plus
 	-- V0 : plafond de l'avance (studs). Sur le serveur, le vigile bute sur la copie du voleur (collisions) :
 	-- à 14 studs de l'estimation, il reste ainsi au moins HoldDistance − LagMaxStuds (6) studs derrière elle.
@@ -861,6 +869,12 @@ if CONTACT then
 	view.Contact.AnnounceMax = 4 -- studs à l'écran du joueur quand la capture lui arrive, au plus
 	view.Display.MinGap = 2 -- studs (= StandOff ; la capture se voit entre 2 et 3 studs, ContactReach)
 	Chase.V3.ContactHold.Reach = 2.25 -- studs (l'image s'arrête à Display.MinGap = 2 du joueur)
+end
+
+-- T-116 (Features.ChasePingRoundTrip, ou …Dev dans le jeu DEV ; ROUND_TRIP plus haut) : GetNetworkPing = aller-retour,
+-- retard compensé = ping × 1 (GuardService, Guard/ClientView, Shared/ChaseIntercept et ChaseClose). Éteint : × 2.
+if ROUND_TRIP then
+	Chase.LagPingFactor = Chase.LagPingFactorRoundTrip
 end
 
 -- L-873 (Features.ShortCorridor / ShortCorridorDev, Balance.ShortCorridor) : map courte ; voir V3.HoldDistance plus haut.

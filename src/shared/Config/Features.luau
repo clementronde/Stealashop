@@ -3943,6 +3943,39 @@ local Features = {
 	WindowRegenHiddenInside = false,
 	-- Lot K : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	WindowRegenHiddenInsideDev = true,
+	-- L-933 / L-931 (Clément 16/12 : « simplifier en gros le vol ») : lot des vigiles, quatre interrupteurs.
+	-- (1) GuardNoTurnOnGlass : à la casse de la vitrine, le vigile de ronde ne se tourne plus vers elle (plus d'arrêt ni de
+	-- regard GuardInspect sur le bruit) ; au plus un « ? » au-dessus de sa tête, copie du billboard facultatif BB_GuardSuspicious
+	-- de Clément (ReplicatedStorage/Assets/UI ; absent : rien), Guards.Inspect.NoiseMarkTime s (Guard/GlassMark). Lu à chaque
+	-- casse. Éteint en PROD (C2) ; false = il se tourne vers la vitrine comme avant.
+	GuardNoTurnOnGlass = false,
+	-- L-933 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GuardNoTurnOnGlassDev = true,
+	-- (2) GuardSightRadiusV2 : portée de repérage du vigile de jour réduite (Guards.Alert.Range 35 → Guards.SightRadiusV2.Range,
+	-- zone de suivi Notice.Trot2xRange 70 → 2 × cette portée) ; cône dessiné, lampe et détection du serveur la suivent (lue au
+	-- chargement de Config/Guards : pris au prochain serveur). Éteint en PROD (C2) ; false = 35 et 70 comme avant.
+	GuardSightRadiusV2 = false,
+	-- L-933 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GuardSightRadiusV2Dev = true,
+	-- (3) SingleGuideArrow : une seule flèche en courant avec l'objet : pendant le tuto, les chevrons du braquage
+	-- (TensionController, FX_ChaseChevron) se taisent et laissent la flèche du tuto. Lu par TensionController (hors du lot C :
+	-- branchement à faire, voir le rapport du lot). Éteint en PROD (C2) ; false = comme avant.
+	SingleGuideArrow = false,
+	-- L-933 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	SingleGuideArrowDev = true,
+	-- (4) ChasePingRoundTrip (T-116) : GetNetworkPing donne l'aller-retour (doc Roblox) : retard compensé du vigile calculé avec
+	-- ping × Chase.LagPingFactorRoundTrip (1) au lieu de × Chase.LagPingFactor (2), et Guards.ConeMatch de même (lus au
+	-- chargement de Config/Chase et Config/Guards : pris au prochain serveur). Éteint en PROD (C2) ; false = × 2 comme avant.
+	ChasePingRoundTrip = false,
+	-- T-116 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ChasePingRoundTripDev = true,
+	-- (5) StoreReentryFree (Cantin 16/12 : « on casse, on entre, on ressort, et en rentrant on est téléporté dehors ») : avec
+	-- NpcWindowRegen, sortir d'un magasin PNJ ne le ferme plus pour ce joueur (plus de Locked à la sortie, plus de sortie
+	-- forcée) ; tant que la vitrine est cassée, il entre et ressort librement (StoreHeistService.ReentryFree, lu à chaque
+	-- sortie). Éteint en PROD (C2) ; false, ou NpcWindowRegen coupé = fermé pour lui à la sortie, comme avant.
+	StoreReentryFree = false,
+	-- Lot C : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	StoreReentryFreeDev = true,
 }
 
 export type Features = typeof(Features)

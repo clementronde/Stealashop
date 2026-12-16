@@ -852,6 +852,29 @@ StoreHeistService.Regen = (function(): any
 	}
 end)()
 
+-- Cantin 16/12 (lot C, point 5 ; Features.StoreReentryFree / …Dev, avec NpcWindowRegen) : « on casse, on entre, on ressort,
+-- et en rentrant on est téléporté dehors ». Allumé : sortir du magasin ne le ferme plus pour ce joueur (plus de Locked
+-- "Closed" à la sortie, donc plus de sortie forcée par stepLocks) ; tant que la vitrine est cassée, il entre et ressort
+-- librement, avec ou sans objet. Sorti, il n'est plus en braquage ici (comme fermé pour lui avant : otherHeist, chrono
+-- caché) jusqu'à ce qu'il rentre : ReentryOut. Chrono, poursuite à la sortie sans objet (ChaseOnEmptyExit), entrée
+-- refusée après le chrono (StoreNoLateEntry) et fermeture à la capture : inchangés. Une casse vide ReentryOut et Locked
+-- (RegenSchedule). Sur la table du module (plafond de 200 registres). Lu à chaque appel. Coupé ou NpcWindowRegen coupé :
+-- exactement comme avant.
+StoreHeistService.ReentryFree = (function(): () -> boolean
+	local ok, live = pcall(function(): any
+		return require(Shared.LiveFeatures)
+	end)
+	return function(): boolean
+		return ok and type(live) == "table" and live.On("StoreReentryFree") == true and StoreHeistService.Regen.On()
+	end
+end)()
+-- [store] = { [Player] = true } : sortis librement (StoreReentryFree), plus en braquage ici tant qu'ils ne rentrent pas.
+StoreHeistService.ReentryOut = setmetatable({}, { __mode = "k" }) :: any
+StoreHeistService.IsOut = function(store: any, player: Player): boolean
+	local out = StoreHeistService.ReentryOut[store]
+	return out ~= nil and out[player] == true
+end
+
 -- Audit 13/12 n° 10 (Features.UnboxFullInventoryGuard / …Dev) : sur la table du module (plafond de 200 registres).
 -- Allumé : un colis (rayon PNJ, ou rayon d'événement : camion, fourgon, Fortune Tower) ne s'ouvre pas quand l'inventaire
 -- d'objets du joueur est plein, au début comme à la fin du maintien d'OpenShelfBox : l'objet sorti n'y entrerait pas à
@@ -2406,7 +2429,7 @@ local function updateViewers(store: Store)
 			hideTimer(store, player)
 		elseif store.Entered[player] then
 			showTimer(store, player) -- L-118 : le vigile viendra pour lui à la fin, dedans ou dehors, objet ou non
-		elseif isCarrying(player) or store.Locked[player] ~= nil then
+		elseif isCarrying(player) or store.Locked[player] ~= nil or StoreHeistService.IsOut(store, player) then -- 16/12 : sorti librement, comme fermé pour lui avant
 			hideTimer(store, player)
 		elseif not store.Viewers[player] then
 			local root = rootOf(player)
@@ -2558,6 +2581,10 @@ local function stepEntries(store: Store)
 		local root, humanoid = rootOf(player)
 		if root and inside(bounds, root.Position) then
 			if store.Entered[player] then
+				local back = StoreHeistService.ReentryOut[store] -- 16/12 (StoreReentryFree) : sorti avec son objet, revenu
+				if back ~= nil then
+					back[player] = nil
+				end
 				continue
 			end
 			-- L-616 (Cantin, 05/12) : après le chrono, on entre encore tant que la vitrine est cassée et qu'un intrus est dedans ;
@@ -2568,6 +2595,10 @@ local function stepEntries(store: Store)
 			if not store.ChronoOver or (stealth and not noLate and StoreHeistService.StealthOccupied(store)) then
 				store.Entered[player] = true
 				store.Helpers[player] = true
+				local out = StoreHeistService.ReentryOut[store] -- Cantin 16/12 (StoreReentryFree) : il rentre, de nouveau en braquage
+				if out ~= nil then
+					out[player] = nil
+				end
 				log(`{player.Name} entre dans {store.Id}`)
 			elseif humanoid then
 				moveOut(store, player, root, humanoid)
@@ -2581,8 +2612,20 @@ local function stepEntries(store: Store)
 				end
 			end
 		elseif store.Entered[player] then
-			store.Locked[player] = "Closed"
-			publishClosed(player)
+			-- Cantin 16/12 (StoreReentryFree, avec NpcWindowRegen) : pas fermé pour lui, il pourra rentrer (ReentryOut).
+			local free = StoreHeistService.ReentryFree()
+			if free then
+				local out = StoreHeistService.ReentryOut[store]
+				if out == nil then
+					out = {}
+					StoreHeistService.ReentryOut[store] = out
+				end
+				out[player] = true
+				log(`{player.Name} sorti de {store.Id} : entrée libre tant que la vitrine est cassée (StoreReentryFree)`)
+			else
+				store.Locked[player] = "Closed"
+				publishClosed(player)
+			end
 			if not store.ChronoOver and not isCarrying(player) then
 				-- Cantin (2026-11-13) : entré puis sorti sans rien, il n'a rien volé, c'est fini pour lui : plus
 				-- intrus (aucun vigile pour lui à la fin du chrono) et plus de chrono.
@@ -4782,6 +4825,7 @@ StoreHeistService.RegenSchedule = function(store: Store)
 	local at = Workspace:GetServerTimeNow() + seconds
 	model:SetAttribute(regen.Attribute, at)
 	unlockAll(store, "vitrine cassée (NpcWindowRegen)")
+	StoreHeistService.ReentryOut[store] = nil -- 16/12 (StoreReentryFree) : rien d'hérité d'une casse précédente
 	log(`{store.Id} : vitrine refaite dans {seconds} s (NpcWindowRegen)`)
 	task.delay(seconds, function()
 		-- Même casse (une reconstruction de l'aube puis une autre casse ont posé une autre heure), toujours cassée.
@@ -4855,7 +4899,10 @@ local function otherHeist(player: Player, target: Store): string?
 	for _, store in stores do
 		-- L-118 : sorti du magasin (fermé pour lui), son braquage là-bas est fini, sauf l'objet qu'il porte.
 		-- Audit 13/12 n° 9 (HeistGreedyFix) : chrono fini aussi, même magasin resté ouvert pour un autre joueur.
-		if store ~= target and store.Open and store.Breaker == player and not store.Locked[player] and not (chronoRule and store.ChronoOver) then
+		-- 16/12 (StoreReentryFree) : sorti librement = fini pour lui ici, comme fermé pour lui (Locked) avant.
+		if store ~= target and store.Open and store.Breaker == player and not store.Locked[player] and not StoreHeistService.IsOut(store, player)
+			and not (chronoRule and store.ChronoOver)
+		then
 			return store.Id
 		end
 	end

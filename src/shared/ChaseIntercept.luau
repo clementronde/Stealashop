@@ -87,7 +87,8 @@ function ChaseIntercept.StopOn(): boolean
 	return type(Chase.StopCatch) == "table" and LiveFeatures.On(STOP_SWITCH) == true
 end
 
--- Retard compensé (s) pour un ping `ping` (aller simple, s) : le calcul de Guard/ClientView.Lag.
+-- Retard compensé (s) pour un ping `ping` (GetNetworkPing, s ; × Chase.LagPingFactor : 2, ou 1 avec Features.ChasePingRoundTrip,
+-- T-116) : le calcul de Guard/ClientView.Lag.
 function ChaseIntercept.Lag(ping: number): number
 	local cfg = Chase.ClientView
 	local base = if positive(cfg.BaseSeconds) then cfg.BaseSeconds else 0
