@@ -833,8 +833,50 @@ if Features.LockPlusFive == true or (Features.LockPlusFiveDev == true and Produc
 	end
 end
 
+-- L-941 (Cantin 16/12, lot L ; Features.LockpickSkill partout, ou LockpickSkillDev dans le jeu DEV ; lu au chargement) : la
+-- tuile Box Luck devient le crochetage de l'ouverture. Même Id (BoxLuck), même tuile (Tile_BoxLuck), mêmes prix, même
+-- icône (ICON_SKILL_Lockpick pas encore posée par Clément), même niveau sauvegardé : niveau 0 = pas de crochetage, niveaux 1 à
+-- 5 = zones vertes de Config/Lockpick.OnOpen.SkillWindows (Reveal/OpenPick lit le niveau, côté serveur). Effects à ×1 et
+-- Shared/OpenLuck.SkillFactor à 1 : plus aucun bonus de chance. Nom, description et textes : V0 en anglais (agent L, 16/12).
+-- Coupé : Box Luck exactement comme avant, SkillTree.LockpickSkill nil.
+local LOCKPICK_SKILL: boolean = Features.LockpickSkill == true or (Features.LockpickSkillDev == true and ProductIds.IsDev == true)
+local lockpickTile: Skill? = ById.BoxLuck
+if LOCKPICK_SKILL and lockpickTile ~= nil then
+	local pick: Skill = lockpickTile
+	pick.BonusKind = "Label"
+	pick.DisplayName = "Lock Pick"
+	pick.Stat = "Lock pick"
+	pick.Description = "Unlocks lock picking when you open a box: hit the green zones for more luck. Wider zones each level."
+	-- Zone verte la plus étroite de la série (dernier test) à chaque niveau, lue dans Config/Lockpick (« zone 25° ») ;
+	-- minuscule : jamais prise pour le nom de la tuile. Config/Lockpick absent (faux arbre d'un banc) : « level n ».
+	local windows: any = (function(): any
+		local found, module = pcall(function(): any
+			return script.Parent:FindFirstChild("Lockpick")
+		end)
+		if not found or module == nil then
+			return nil
+		end
+		local ok, result = pcall(require, module :: any)
+		local list = if ok and type(result) == "table" and type(result.OnOpen) == "table" then result.OnOpen.SkillWindows else nil
+		return if type(list) == "table" then list else nil
+	end)()
+	local effects: { number } = {}
+	local labels: { [number]: string } = { [0] = "off" }
+	for level = 1, pick.MaxLevel do
+		effects[level] = 1
+		local list = if windows then windows[math.min(level, #windows)] else nil
+		local narrowest = if type(list) == "table" and #list > 0 then list[#list] else nil
+		labels[level] = if type(narrowest) == "number" then `zone {narrowest}°` else `level {level}`
+	end
+	pick.Effects = effects
+	pick.Labels = labels
+end
+
 -- Base sans achat : réparation Balance (RegenPerSecond, 3 %).
 local SkillTree = {
+	-- L-941 (Features.LockpickSkill, lu au chargement) : true = la tuile Box Luck est le crochetage ; nil coupé (module
+	-- exactement celui d'avant). Lu par Shared/OpenLuck (SkillFactor à 1), SkillTreeReadable et Reveal/OpenPick.
+	LockpickSkill = (if LOCKPICK_SKILL then true else nil) :: boolean?,
 	List = List,
 	ById = ById,
 	Renamed = Renamed,

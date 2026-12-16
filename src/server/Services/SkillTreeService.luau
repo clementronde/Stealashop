@@ -75,6 +75,9 @@
 --                   × Effects[niveau], durée d'un effet × Effects[niveau]) ; rien à brancher ici.
 --   BoxLuck         (a476, L-374 ; Features.SkillBoxLuck / SkillBoxLuckDev) : chance de chaque colis que le joueur ouvre
 --                   × Effects[niveau], lue par StoreHeistService dans l'attribut Skill_BoxLuck (Shared/OpenLuck) ; rien ici.
+--                   L-941 (Features.LockpickSkill / …Dev) : la même tuile devient le crochetage de l'ouverture ; le même
+--                   attribut Skill_BoxLuck est lu par Reveal/OpenPick (zones vertes du niveau, 0 = pas de crochetage) ;
+--                   rien ici non plus (aucune écriture nouvelle, même profil).
 -- Les compétences « Soon » (Coded = 0) n'ont aucun effet.
 --
 -- API (serveur) :

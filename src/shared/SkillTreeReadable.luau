@@ -12,7 +12,8 @@
 --   Hours    Offline Time (OfflineTime, OfflineTime1, OfflineTime2) : Offline.CapHours(niveaux) (OfflineService)
 --   Damage   Door Breaker : Effects[n], 1 sans achat (SkillTreeService → WindowService.GetDoorDamage), « 1.2 dmg » (Cantin 09/12)
 --   Unlock   Fitting Room : débloquée au niveau 1 (« Off » / « On » sur la tuile)
---   Label    Cameras, Guards, Door Guard (arbre d'avant) : Labels[n] de Config/SkillTree, « Off » au niveau 0
+--   Label    Cameras, Guards, Door Guard (arbre d'avant) : Labels[n] de Config/SkillTree, « Off » au niveau 0 ; L-941
+--            (Features.LockpickSkill) : Box Luck devenue le crochetage (« Zone 25° »)
 -- Textes vus par le joueur en anglais. Pur, sans état : le client l'appelle à chaque rafraîchissement.
 --
 -- API :
@@ -76,6 +77,10 @@ local function hitsUnit(): string
 end
 
 local function kindOf(skill: Skill): Kind
+	-- L-941 (Features.LockpickSkill) : Box Luck est le crochetage, Labels[n] (« zone 25° ») au lieu d'un facteur de chance.
+	if skill.Id == "BoxLuck" and SkillTree.LockpickSkill == true then
+		return "Label"
+	end
 	return KIND[skill.Id] or "Label"
 end
 

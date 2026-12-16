@@ -80,6 +80,16 @@ local Lockpick = {
 		-- l'arc (UI_Lockpick.Dial.Zone) est une image de 46° (Lockpick.WindowDegrees, plus haut), un test d'une autre largeur
 		-- est tracé par le code à ses couleurs (LockpickController, drawArc). Zone jugée = zone tracée + la grâce.
 		WindowDegrees = { 46, 42, 38, 34 },
+		-- L-941 (Cantin 16/12, lot L ; Features.LockpickSkill / LockpickSkillDev) : crochetage débloqué et amélioré dans
+		-- l'arbre (tuile Box Luck, niveau sauvegardé Skill_BoxLuck). Allumé, SkillWindows[niveau] remplace WindowDegrees pour
+		-- la série de ce joueur (largeurs dessinées aux 4 tests) ; niveau 0 : aucune série. Coupé : jamais lu.
+		SkillWindows = {
+			{ 46, 39, 32, 25 },
+			{ 46, 41, 35, 30 },
+			{ 46, 42, 39, 35 },
+			{ 46, 44, 42, 40 },
+			{ 46, 46, 46, 46 },
+		},
 		GraceDegrees = 6, -- V0 : marge comptée en plus de chaque côté de la zone (jamais dessinée)
 		LeadIn = 0.8, -- V0 : s avant que l'aiguille parte, au 1er test (le colis saute du rayon, la caméra arrive : 0,6 s)
 		MinAheadDegrees = 150, -- V0 : la zone tombe au moins à cet angle devant l'aiguille (0,35 s au test le plus rapide)…

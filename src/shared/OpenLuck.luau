@@ -24,6 +24,8 @@
 --   OpenLuck.Combine(parts) -> number       parts = { Table: any, Event: any, Server: any, Skill: any } (valeurs brutes)
 --   OpenLuck.SkillFactor(level: any) -> number   Effects[niveau] de BoxLuck (niveau borné à Coded) ; 1 sinon
 --   OpenLuck.SkillFactorOf(player: Player) -> number   SkillFactor de l'attribut Skill_BoxLuck du joueur
+--   L-941 (Features.LockpickSkill, Config/SkillTree.LockpickSkill) : la tuile Box Luck devient le crochetage ; SkillFactor
+--   vaut alors toujours 1 (le niveau garde son sens : Reveal/OpenPick y lit les zones du crochetage).
 
 --
 -- a486 (Cantin, 25/11 ; note d'a479, section 5) : modèle « R2, sans plafond », allumé par OpenLuck.V2
@@ -224,6 +226,10 @@ end
 
 function OpenLuck.SkillFactor(level: any): number
 	local skill = SkillTree.ById[OpenLuck.SkillId]
+	-- L-941 (Features.LockpickSkill) : la tuile Box Luck est le crochetage, plus aucun bonus de chance (×1 partout).
+	if SkillTree.LockpickSkill == true then
+		return 1
+	end
 	if skill == nil or type(level) ~= "number" or level ~= level then
 		return 1
 	end

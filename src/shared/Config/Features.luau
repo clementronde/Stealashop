@@ -4072,6 +4072,16 @@ local Features = {
 	UnboxSoundScale = false,
 	-- A3 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	UnboxSoundScaleDev = true,
+	-- L-941 (Cantin 16/12, lot L : « il faut vraiment que réussir à toucher toutes les zones vertes jusqu'à la fin, ce soit
+	-- vraiment quelque chose de dur … que les gens veulent améliorer pour que ce soit plus facile ») : le crochetage de
+	-- l'ouverture (LockpickOnOpen) se débloque et s'améliore dans l'arbre, à la place de la tuile Box Luck (même tuile, même
+	-- Id BoxLuck, mêmes prix, même niveau sauvegardé, aucune écriture de profil). Niveau 0 : aucune série, l'ouverture comme
+	-- sans crochetage ; niveaux 1 à 5 : zones vertes de Config/Lockpick.OnOpen.SkillWindows (niveau 1 : 46°, 39°, 32°, 25°).
+	-- Le bonus de chance de Box Luck (OpenLuck.SkillFactor) ne s'applique plus. Lu au chargement (Config/SkillTree), pris au
+	-- prochain serveur. Éteint en PROD (C2) ; false = Box Luck et crochetage exactement comme avant.
+	LockpickSkill = false,
+	-- L-941 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	LockpickSkillDev = true,
 }
 
 export type Features = typeof(Features)
