@@ -457,6 +457,9 @@ local function onBuy()
 						connection:Disconnect()
 					end
 					bought(nil)
+					if c.kind == "Trail" then
+						net.Client.EquipCosmetic:Fire(c.id) -- Cantin (16/12) : le trail acheté par le bandeau s'équipe tout de suite
+					end
 				end
 				return
 			end

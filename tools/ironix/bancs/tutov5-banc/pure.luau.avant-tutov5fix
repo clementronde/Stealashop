@@ -170,7 +170,7 @@ check(C5.World.DisplayItem.Point == true and C5.World.DisplayItem.KeepNear == tr
 check(C5.World.GoToBox.Tag == "ShelfBox" and C5.World.GoToBox.KeepNear == true and C5.World.OpenBox.Tag == "ShelfBox", "(1) GO TO THE BOX et OPEN THE BOX : le colis")
 check(C5.WholeHeight == 14 and math.abs(C5.WholeMargin - 0.04) < 1e-9 and math.abs(C5.ShopVeil - 0.12) < 1e-9, "(3) TUT-002 v6 : 14 studs, marge 4 %, voile 0,12")
 check(C5.PointerGap == 6 and C5.PointerBob == 6 and C5.PointerPeriod == 0.5, "(6) flèche Pointer : 6 px, rebond 6 px en 0,5 s")
-check(C5.SecondStealTimeout == 300 and C5.CompleteTime == 6, "(7) second vol : 300 s au plus ; (8) message 6 s")
+check(C5.SecondStealTimeout == 300 and C5.CompleteTime == 4, "(7) second vol : 300 s au plus ; (8) message 4 s (L-938)")
 check(C5.Gift.ItemId == "Z3_ProjecteurGalaxie" and C5.Gift.LockSeconds == 900, "(8) objet offert : le Galaxy Projector, 900 s (15 min, L-940)")
 check(#"SecondBox" <= 32 and #"CarryHome" <= 32 and #"TutorialComplete" <= 32, "indices du v5 : 32 caractères au plus (remote TutorialStep)")
 

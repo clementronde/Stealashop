@@ -78,15 +78,24 @@ local function isTouch(): boolean
 	return ok and touch == true
 end
 
--- a290 (L-270) : signal de clic de Controllers/UI/Motion.Activated, comme les autres écrans ; sans Motion, l'Activated de Roblox.
-local function clicked(button: GuiButton): RBXScriptSignal
+-- Controllers/UI/Motion, nil sans lui (faux arbres des bancs).
+local function motion(): any
 	local ui = script.Parent:FindFirstChild("UI")
 	local module = if ui then ui:FindFirstChild("Motion") else nil
 	if module and module:IsA("ModuleScript") then
-		local ok, motion = pcall(require, module)
-		if ok and type(motion) == "table" and type((motion :: any).Activated) == "function" then
-			return (motion :: any).Activated(button)
+		local ok, result = pcall(require, module)
+		if ok and type(result) == "table" then
+			return result
 		end
+	end
+	return nil
+end
+
+-- a290 (L-270) : signal de clic de Controllers/UI/Motion.Activated, comme les autres écrans ; sans Motion, l'Activated de Roblox.
+local function clicked(button: GuiButton): RBXScriptSignal
+	local m = motion()
+	if m and type(m.Activated) == "function" then
+		return m.Activated(button)
 	end
 	return button.Activated
 end
@@ -166,7 +175,13 @@ refresh = function()
 	local left = boostLeft()
 	local boosting = left > 0
 	local show = live() and onTreadmill() and not closed and (boosting or (available and not waiting))
+	local card = Find.path(gui, "AdCard")
+	local m = if show and not gui.Enabled then motion() else nil
 	gui.Enabled = show
+	if m and type(m.Pop) == "function" and card and card:IsA("GuiObject") then
+		-- Cantin (16/12) : petit « pop » quand la carte apparaît (le saut d'icône du bandeau Unlock, depuis plus petit).
+		m.Pop(card, 0.6, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out))
+	end
 	local button = Find.path(gui, "AdButton")
 	if button and button:IsA("GuiObject") then
 		button.Visible = not boosting

@@ -51,6 +51,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")
 local ShelfBoxes = require(Config:WaitForChild("ShelfBoxes"))
+local ShelfOpenState = require(ReplicatedStorage.Shared:WaitForChild("ShelfOpenState"))
 
 -- a446 (L-305, L-344) : contours « façon BD » allumés (Config/Outlines.Enabled) : les colis sont à OutlineController.
 -- Module absent (banc d'avant) : coupé, comme avant.
@@ -332,6 +333,14 @@ local function refreshNear(cameraPosition: Vector3, now: number)
 	for box, entry in labels do
 		if box.Parent == nil then
 			labels[box] = nil
+			continue
+		end
+		-- Cantin (16/12) : pendant l'ouverture (RevealId posé de RevealStarted à RevealEnded), plus de rareté au-dessus.
+		if box:GetAttribute(ShelfOpenState.RevealIdAttribute) ~= nil then
+			local opening = labelOf(entry)
+			if opening and opening.Enabled then
+				opening.Enabled = false
+			end
 			continue
 		end
 		if entry.FarMargin > 0 then

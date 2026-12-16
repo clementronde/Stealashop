@@ -821,7 +821,7 @@ local Tutorial = {
 		-- 15, V4.AutonomyWindow), puis la fin quand même (la protection du tuto ne dure pas pour un joueur qui fait autre chose).
 		SecondStealTimeout = 300,
 		-- (8) message de fin : CompleteTime s, puis tout est caché.
-		CompleteTime = 6,
+		CompleteTime = 4, -- Clément (16/12, L-938) : 4 s
 		-- (8) objet offert à la fin (une fois par profil, Tutorial.Gifts.EndGift), dans l'inventaire sous antivol, déverrouillé
 		-- LockSeconds s après le don (l'antivol de la pose au sol ne le raccourcit pas). Cantin (16/12, L-940) : le Galaxy
 		-- Projector, Rare de la zone 3 hors tirage (91 506 $/s sans poids ; avant : la Capybara orange, 250 $/s), 15 min ;
