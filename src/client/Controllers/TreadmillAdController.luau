@@ -95,7 +95,7 @@ end
 local function clicked(button: GuiButton): RBXScriptSignal
 	local m = motion()
 	if m and type(m.Activated) == "function" then
-		return m.Activated(button)
+		return (m.Activated :: any)(button)
 	end
 	return button.Activated
 end
@@ -180,7 +180,7 @@ refresh = function()
 	gui.Enabled = show
 	if m and type(m.Pop) == "function" and card and card:IsA("GuiObject") then
 		-- Cantin (16/12) : petit « pop » quand la carte apparaît (le saut d'icône du bandeau Unlock, depuis plus petit).
-		m.Pop(card, 0.6, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out))
+		(m.Pop :: any)(card, 0.6, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out))
 	end
 	local button = Find.path(gui, "AdButton")
 	if button and button:IsA("GuiObject") then

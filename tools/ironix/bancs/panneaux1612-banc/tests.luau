@@ -472,7 +472,10 @@ local function bannerWorld(state)
 	end
 	local stubs = {
 		["client/Controllers/UI/Motion"] = motion,
-		["shared/Net/Net"] = { Client = { BuyItem = { Fire = function(_, id, extra) table.insert(fired, { id = id, extra = extra }) end } } },
+		["shared/Net/Net"] = { Client = {
+			BuyItem = { Fire = function(_, id, extra) table.insert(fired, { id = id, extra = extra }) end },
+			EquipCosmetic = { Fire = function(_, id) table.insert(fired, { id = id, equip = true }) end }, -- Cantin 16/12
+		} },
 		["client/Controllers/WeaponShopController"] = shopStub("Weapon"),
 		["client/Controllers/AuraShopController"] = shopStub("Trail"),
 		["client/Controllers/NotifyController"] = { Show = function(m) table.insert(notified, m) end },
@@ -568,6 +571,7 @@ do
 		check(#b.fired == 1 and b.fired[1].id == first and #b.opened == 0, `achat à distance : trail → BuyItem(« {first} »), boutique pas ouverte`)
 		b.player:SetAttribute("OwnedCosmetics", first)
 		check(b.successes() == 1, "trail confirmé par OwnedCosmetics")
+		check(#b.fired == 2 and b.fired[2].equip == true and b.fired[2].id == first, `trail acheté par le bandeau : EquipCosmetic(« {first} ») tout de suite (Cantin 16/12)`)
 	else
 		check(#b.fired == 0 and b.opened[1] == "Trail:" .. first, `{PASS} : BUY ouvre la boutique de trails (comme avant)`)
 	end
