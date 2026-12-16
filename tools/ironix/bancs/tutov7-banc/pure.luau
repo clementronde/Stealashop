@@ -426,7 +426,7 @@ check(has(S, 'return "NightTrain", machinePoint(session.player, TREADMILL_TAG)')
 check(Tutorial.V4.World.NightTrain ~= nil and Tutorial.V4.World.NightTrain.Tag == "Treadmill", "(8) rectangle sur le tapis pendant NightTrain")
 check(has(VC, 'local pick = stateOf("LockpickController")') and has(VC, "ctx.lockpick = pick ~= nil and pick.Open == true"), "(8) crochetage lu sur LockpickController")
 -- L-932 (b), (c) et reprise.
-check(has(TC, "if maxX - minX < V7_MIN_RECT or maxY - minY < V7_MIN_RECT then"), "(b) rectangle ramené dans l'écran (v7)")
+check(has(TC, "if high.X - low.X < V7_MIN_RECT or high.Y - low.Y < V7_MIN_RECT then") and has(TC, "low = Vector2.new(math.max(minX, 0), math.max(minY, 0))"), "(b) rectangle ramené dans l'écran (v7)")
 check(has(VC, "camera.ViewportSize.X, camera.ViewportSize.Y, v7)") and has(VC, "groundLayout(flat.Magnitude, GROUND, wanted.v7)"), "(c) flèche de bord et chevrons : règle v7")
 check(has(S, "stored = v7Stored(session, data)"), "reprise : un ancien objet sous antivol ne fait plus sauter à l'étape 4 (v7Stored)")
 -- Rien de neuf sans l'interrupteur : chaque branche v7 du serveur passe par v7().

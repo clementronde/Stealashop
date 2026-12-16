@@ -1086,11 +1086,12 @@ local function worldRect(ignoreInset: boolean): (Vector2?, Vector2?)
 	-- L-934, L-932 (b) (tuto v7) : la partie visible seulement : un coin projeté très loin (cible tout près de la caméra) ne pousse
 	-- plus le rectangle hors de l'écran ni le voile sur une moitié ; moins de V7Min px de large ou de haut : rien.
 	if v7On() then
-		minX, minY = math.max(minX, 0), math.max(minY, 0)
-		maxX, maxY = math.min(maxX, viewport.X), math.min(maxY, viewport.Y)
-		if maxX - minX < V7_MIN_RECT or maxY - minY < V7_MIN_RECT then
+		low = Vector2.new(math.max(minX, 0), math.max(minY, 0))
+		high = Vector2.new(math.min(maxX, viewport.X), math.min(maxY, viewport.Y))
+		if high.X - low.X < V7_MIN_RECT or high.Y - low.Y < V7_MIN_RECT then
 			return nil, nil
 		end
+		minX, minY, maxX, maxY = low.X, low.Y, high.X, high.Y
 	end
 	local width, height = maxX - minX, maxY - minY
 	if width > viewport.X * V2.MaxScreenShare and height > viewport.Y * V2.MaxScreenShare and not whole then

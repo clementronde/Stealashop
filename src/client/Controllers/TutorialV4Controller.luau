@@ -2534,9 +2534,10 @@ local function refresh()
 		if v7 and type(gain) == "number" and gain > 0 then
 			if V7S.Format == nil then
 				local module = Shared:FindFirstChild("Format")
-				local okFormat, format = pcall(function(): any
-					return if module and module:IsA("ModuleScript") then require(module :: any) else nil
-				end)
+				local okFormat, format = false, nil
+				if module and module:IsA("ModuleScript") then
+					okFormat, format = pcall(require, module :: any)
+				end
 				V7S.Format = if okFormat and type(format) == "table" then format else false
 			end
 			local format = V7S.Format
