@@ -209,7 +209,14 @@ end
 
 -- Sortie à travers la vitrine ------------------------------------------------------------------------
 
+-- Cantin (16/12) : attribut posé sur ce client seulement (non répliqué) tant que la vitrine est cachée pour moi ;
+-- WindowController y cache aussi la barre de PV, comme s'il n'y avait jamais eu de vitrine.
+local HIDDEN_LOCAL_ATTRIBUTE = "HiddenInsideLocal"
+
 local function unhide(state: State, window: Instance?)
+	if window ~= nil then
+		window:SetAttribute(HIDDEN_LOCAL_ATTRIBUTE, nil)
+	end
 	local broken = window ~= nil and window:GetAttribute(BROKEN_ATTRIBUTE) == true
 	for item, original in state.hidden do
 		if item.Parent ~= nil and not broken then
@@ -235,6 +242,7 @@ local function hide(state: State, window: Instance)
 	for _, descendant in window:GetDescendants() do
 		take(descendant)
 	end
+	window:SetAttribute(HIDDEN_LOCAL_ATTRIBUTE, true)
 end
 
 local function restore(state: State, window: Instance?)

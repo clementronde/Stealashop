@@ -644,6 +644,12 @@ local function applyAlpha(look: Look, alpha: number)
 end
 
 -- Une image de la barre suivie : fondu, point, taille, opacité, texte.
+-- Cantin (16/12) : vitrine cachée pour moi seul, de l'intérieur du magasin (NpcGlassController, WindowRegenHiddenInside) :
+-- pas de barre de PV non plus.
+local function hiddenForMe(entry: Entry): boolean
+	return entry.Window:GetAttribute("HiddenInsideLocal") == true
+end
+
 local function stepFocus(dt: number)
 	local entry = focus
 	if entry == nil then
@@ -654,7 +660,7 @@ local function stepFocus(dt: number)
 		releaseFocus()
 		return
 	end
-	if entry.Window:GetAttribute(BROKEN_ATTRIBUTE) == true or maxHpOf(entry) <= 0 then
+	if entry.Window:GetAttribute(BROKEN_ATTRIBUTE) == true or maxHpOf(entry) <= 0 or hiddenForMe(entry) then
 		releaseFocus()
 		return
 	end
@@ -921,7 +927,7 @@ function refresh(entry: Entry, position: Vector3?)
 			gui.Adornee = wanted
 		end
 	end
-	if broken then
+	if broken or hiddenForMe(entry) then
 		gui.Enabled = false
 		return
 	end
