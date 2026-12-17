@@ -78,7 +78,7 @@ mkdir -p "$T/repo"
 cp -r "$SRC" "$T/repo/src"
 if [ -f "$ROOT/.git" ]; then cp "$ROOT/.git" "$T/repo/.git"; elif [ -d "$ROOT/.git" ]; then echo "gitdir: $(cygpath -m "$(cd "$ROOT/.git" && pwd)")" > "$T/repo/.git"; fi
 for p in tools/ironix/commun tools/ironix/equilibrage tools/ironix/profil-lancement.pl tools/ironix/profil-lancement.exceptions.tsv \
-	tools/ironix/sortie-v1-candidate.changements.tsv tools/ironix/bancs tools/prod-check.luau docs/claude/notes/objets-catalogue-v2.json; do
+	tools/ironix/sortie-v1-candidate.changements.tsv tools/ironix/bancs tools/clement/ouverture-v29-f27 tools/clement/colis_ouverture_v22_demo.luau tools/prod-check.luau docs/claude/notes/objets-catalogue-v2.json; do
 	if [ -e "$ROOT/$p" ]; then mkdir -p "$T/repo/$(dirname "$p")" && cp -r "$ROOT/$p" "$T/repo/$p"; fi
 done
 if [ -d "$ROOT/docs/claude" ]; then mkdir -p "$T/repo/docs/claude" && cp "$ROOT"/docs/claude/*.md "$T/repo/docs/claude/" 2>/dev/null; fi
