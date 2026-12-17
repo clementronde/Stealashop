@@ -813,6 +813,16 @@ local function showRibbon(entry: Entry): any
 	return label
 end
 
+-- Cantin 17/12 tard (Features.PurchaseRibbonOff / …Dev) : plus de ruban pour un boost acheté (chance du serveur, Sleeping Guards,
+-- ×2 Cash, ×2 Speed, ×3 Luck, Invisible… : l'annonce d'achat suffit, la pastille reste). V0 : les événements d'admin (Live_, Abuse_)
+-- gardent leur ruban. Coupé : comme avant.
+local function noRibbon(key: string): boolean
+	if string.sub(key, 1, 5) == "Live_" or string.sub(key, 1, 6) == "Abuse_" then
+		return false
+	end
+	return switchOn("PurchaseRibbonOff")
+end
+
 local function addRibbon(entry: Entry)
 	local key = entry.Key
 	local slot = topSlot()
@@ -894,7 +904,7 @@ local function refresh(): boolean
 		present[entry.Key] = true
 		if known[entry.Key] ~= entry.Sig then -- nouveau boost, ou relancé : un ruban de 10 s
 			known[entry.Key] = entry.Sig
-			if string.sub(entry.Key, 1, 6) ~= "Bonus_" then -- lot G : un bonus permanent n'a pas de ruban
+			if string.sub(entry.Key, 1, 6) ~= "Bonus_" and not noRibbon(entry.Key) then -- lot G : un bonus permanent n'a pas de ruban ; Cantin 17/12 : un boost acheté non plus
 				addRibbon(entry)
 			end
 			local old = pills[entry.Key]

@@ -33,8 +33,12 @@ for MODE in on prod coupe; do
 		echo "SOURCES = {}"
 		for f in $FILES; do
 			printf 'SOURCES["src/%s"] = [==========[\n' "$f"
-			if [ "$MODE" = "coupe" ] && [ "$f" = "shared/Config/Features.luau" ]; then
-				tr -d '\r' < "$SRC/$f" | sed -E 's/^(\s)TopAnnounceQueueDev = true,/\1TopAnnounceQueueDev = false,/'
+			if [ "$f" = "shared/Config/Features.luau" ]; then
+				# 17/12 (rubanachats) : le ruban d'achat de ce scénario n'existe plus avec PurchaseRibbonOff ; ce banc éprouve la
+				# file, pas ce ruban : l'interrupteur est remis à false dans toutes les passes (le banc rubanachats le couvre).
+				tr -d '\r' < "$SRC/$f" | sed -E 's/^(\s)PurchaseRibbonOffDev = true,/\1PurchaseRibbonOffDev = false,/' | {
+					if [ "$MODE" = "coupe" ]; then sed -E 's/^(\s)TopAnnounceQueueDev = true,/\1TopAnnounceQueueDev = false,/'; else cat; fi
+				}
 			else
 				tr -d '\r' < "$SRC/$f"
 			fi
