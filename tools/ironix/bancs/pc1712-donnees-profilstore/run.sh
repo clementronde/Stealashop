@@ -72,7 +72,7 @@ mutant() { # $1 = nom, $2 = programme perl appliqué à ProfileStore.luau
 	mcf=$(result "$mo")
 	if [ -n "$mcf" ] && [ "${mcf#* }" -gt 0 ]; then
 		echo "  mutant $1 : rouge comme attendu (${mcf#* } échec(s)) :"
-		printf '%s\n' "$mo" | grep -E "^ÉCHEC" | head -4 | sed 's/^/      /'
+		printf '%s\n' "$mo" | grep -E "^ÉCHEC" | head -4 | sed -E 's/^ÉCHEC /      rouge attendu : /'
 		mut_ok=$((mut_ok + 1))
 	else
 		echo "  mutant $1 : PAS ROUGE ($mcf) : le banc ne voit pas ce défaut"
