@@ -4358,6 +4358,12 @@ local Features = {
 	TutorialSpawnCamera = false,
 	-- Clément 17/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialSpawnCameraDev = true,
+	-- Lot BULLE-1 (Cantin 17/12, mission « tests prioritaires », circonstances rares) : commande de chat « /bubble <N> » (admin,
+	-- BubbleTriggerService) : la prochaine bulle du tapis de l'admin est ×N, le reste est le vrai code ; « /bubble » seul efface.
+	-- Studio ou jeu DEV seulement (GameEnv.IsDev : ni TEST, ni LAB, ni PROD). BubbleTrigger est IGNORÉ (aucun chemin PROD) ;
+	-- coupé : aucune commande, comme avant.
+	BubbleTrigger = false,
+	BubbleTriggerDev = true,
 }
 
 export type Features = typeof(Features)
