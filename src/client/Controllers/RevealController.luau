@@ -2297,6 +2297,14 @@ end
 
 -- Fin ---------------------------------------------------------------------------------------------------------------
 
+-- L-953 : film V29 de la scène (scene.v22.v29) arrêté : il rend tout de suite caméra, champ de vision, écran et scène.
+-- Sa lecture est alors finie (state.fini) : l'arrêt de la v22b qui suit dans finish n'a plus rien à faire.
+local function stopV29(scene: Scene)
+	if scene.v22 and scene.v22.v29 == true and CinemaV29Scene then
+		pcall(CinemaV29Scene.Stop, scene.v22)
+	end
+end
+
 local function finish(scene: Scene, reason: string)
 	if scenes[scene.id] ~= scene then
 		return
@@ -2320,9 +2328,8 @@ local function finish(scene: Scene, reason: string)
 	if scene.chest and Chest then
 		pcall(Chest.Destroy, scene.chest) -- L-894
 	end
-	if scene.v22 and scene.v22.v29 == true and CinemaV29Scene then
-		pcall(CinemaV29Scene.Stop, scene.v22) -- L-953 : le film V29 rend tout de suite caméra, écran et scène
-	elseif scene.v22 and CinemaV22Scene then
+	stopV29(scene) -- L-953
+	if scene.v22 and CinemaV22Scene then
 		pcall(CinemaV22Scene.Stop, scene.v22) -- L-912 : le film se retire à l'image suivante
 	end
 	if scene.grow then

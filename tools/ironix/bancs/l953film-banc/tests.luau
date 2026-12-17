@@ -192,6 +192,9 @@ local fakeV22 = {
 		return { fini = false, v22b = true }
 	end,
 	Stop = function(state)
+		if state.fini or state.arrete then
+			return -- comme le vrai CinemaV22Scene.Stop : une lecture déjà finie n'est pas touchée
+		end
 		rec.v22Stopped += 1
 		state.fini = true
 	end,
@@ -208,7 +211,7 @@ local header = table.concat({
 	"local finished, picksFinished = 0, 0",
 	"",
 }, "\n")
-local body = extract(RC, "takeCamera") .. extract(RC, "giveCamera") .. extract(RC, "releaseOpener") .. extract(RC, "finish") .. extract(RC, "beginV22")
+local body = extract(RC, "takeCamera") .. extract(RC, "giveCamera") .. extract(RC, "releaseOpener") .. extract(RC, "stopV29") .. extract(RC, "finish") .. extract(RC, "beginV22")
 local chunk = assert(loadstring(header .. body .. "return beginV22, finish\n", "=RevealController (extrait)"))
 local nothing = function() end
 local beginV22, finish = chunk(Workspace, Enum, localPlayer, fakeV22, Scene, fakeUnbox, fakePlan, nil,
@@ -473,7 +476,7 @@ given("fin du film")
 check(scenes[scene.id] == nil and rec.v22Stopped == 0 and rec.shown == 1, "scène retirée, pièces cachées rendues, film v22b jamais touché")
 check(string.find(RC, "\t\tif scene.v22 and (scene.v22.fini or scene.t >= scene.maxT) then\n\t\t\tv22Land(scene) -- L-912 : film v22b fini, ou plafond du client\n\t\t\tcontinue\n\t\tend\n", 1, true) ~= nil,
 	"RevealController.step : film fini (state.fini) ou plafond → v22Land (RevealDone, finish)")
-check(string.find(RC, "\tif scene.v22 and scene.v22.v29 == true and CinemaV29Scene then\n\t\tpcall(CinemaV29Scene.Stop, scene.v22)", 1, true) ~= nil, "RevealController.finish : arrêt du film V29")
+check(string.find(RC, "\tstopV29(scene) -- L-953\n\tif scene.v22 and CinemaV22Scene then\n\t\tpcall(CinemaV22Scene.Stop, scene.v22)", 1, true) ~= nil, "RevealController.finish : arrêt du film V29 (stopV29), puis de la v22b")
 
 section("C. lecture complète (10 000 kg, Gold, réglage SOUND EFFECTS à 0,5)")
 localPlayer:SetAttribute("SfxVolume", 0.5)
