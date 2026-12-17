@@ -9,8 +9,9 @@ SHA-256 de Rendu.luau (UTF-8, LF) `629d347011e92dc06233d595a0b3a6dd2df8bd725bc7a
 À réception du résultat, l’adaptateur prépare les ressources et le masque du propriétaire, puis fournit une vue privée. Conserver un seul propriétaire par caméra. Les observateurs reçoivent le chantier par le circuit F27 d’Ironix. Aucun changement de fonctionnalité sur le DEV de référence. Laisser UnboxV29, UnboxV29Dev, StoreSmash et StoreSmashDev éteints. Le retour reste la v22b.
 
 ```luau
--- Rendu et Arcade sont les valeurs des deux modules chargés par l’hôte.
+-- L’hôte charge Rendu, PartitionArcade (Arcade) et Sons.
 view.arcade = Arcade
+view.sounds = Sons
 local session = Rendu.play(view, result, false)
 -- À chaque image, elapsed est en secondes depuis le départ du film.
 local fini = session.step(elapsed)
@@ -33,6 +34,10 @@ L’hôte protège la préparation, le démarrage, les pas et la sortie. Si une 
 - arcade reçoit les trois feuilles de repères. sounds associe chaque nom à un ID ou URI Roblox. Pour utiliser le mixeur du jeu, fournir plutôt onCue(nom, gain, secondePrévue, secondeCourante). Ce callback remplace la lecture locale, tient compte du volume joueur et libère ses voix en sortie. Un son sans ID ni callback reste silencieux. [Inventaire des 25 WAV](Manifest-Arcade.csv).
 - Masquer les personnages, enseignes gênantes, musique et HUD depuis le contrôleur. Fournir cuts sous forme de paires {part, distance} seulement pour des pièces exclusivement gérées par le film. Pour les morceaux partagés avec F27, laisser cuts vide et composer les masques chez le propriétaire avec onDistance(distance). onPose(sample) et clear() sont facultatifs. Ne pas fournir observe au jeu, ce callback remplace le dessin dans le test CLI.
 - Le troisième argument true réduit secousses, flash et impulsions. Les trois prises de référence emploient false.
+
+### Identifiants du kit arcade
+
+[Sons.luau](Sons.luau) contient les 25 URI du groupe RoundStone Studio (207192094), dans l’ordre du manifeste. L’import du 17 décembre ne change ni les gains ni les horodatages. Si le mixeur implémente `view.onCue`, lui faire résoudre `Sons[nom]` puisque ce chemin remplace la lecture locale. Pour la démo, passer la même table en deuxième argument. L’attribution des ID ne prouve ni le chargement dans le jeu ni la fidélité du mix.
 
 ## Référence et limites
 

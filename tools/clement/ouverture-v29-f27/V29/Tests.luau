@@ -1,6 +1,22 @@
 -- L-953 • Vérification isolée avec la CLI Luau. Aucun accès à Studio ni au jeu.
 local R=require("./Rendu")
 local A=require("./PartitionArcade")
+local sons=require("./Sons")
+local used,ids,count,total={},{},0,0
+for _,sheet in A do
+ for _,cue in sheet do
+  assert(sons[cue[2]],cue[2])
+  used[cue[2]]=true
+  total+=1
+ end
+end
+for name,uri in sons do
+ assert(used[name] and uri:match("^rbxassetid://[1-9]%d*$") and not ids[uri],name)
+ ids[uri]=true
+ count+=1
+end
+assert(count==25 and total==49)
+print("Arcade V29",count,"URI distinctes",total,"repères")
 local D=require("./Donnees")
 local demo=require("./Demo")
 assert(type(demo.play)=="function")
