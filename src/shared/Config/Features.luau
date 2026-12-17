@@ -4414,6 +4414,13 @@ local Features = {
 	HeldItemInfo = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	HeldItemInfoDev = true,
+	-- Cantin 17/12 (Play DEV : « je suis à 15 minutes alors que j'ai tout récupéré ») : la barre du temps de jeu de l'écran
+	-- F2R de Clément (UI_Rewards : Progress.Fill et FillGloss, hors de Track) n'était jamais remplie par le code et gardait la
+	-- longueur de la maquette. Allumé : remplie jusqu'au repère du dernier palier atteint (RewardsController). Visuel ;
+	-- PROD après banc vert et accord de Cantin ; false = comme avant.
+	RewardsFillF2R = false,
+	-- Cantin 17/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	RewardsFillF2RDev = true,
 	-- Cantin 17/12 (« il faut que ça soit à la suite, il ne faut pas que ça se superpose […] on préfère ça ») : une seule file
 	-- pour le haut de l'écran (Controllers/UI/TopSlot, client) : annonces à tout le serveur (UI_Announce : Banner et
 	-- BigAnnounce, AnnounceController), ruban d'un boost (EventPillsController) et annonces des admins

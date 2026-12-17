@@ -379,6 +379,14 @@ local function iconsOn(): boolean
 	return features.RewardsIcons == true or (features.RewardsIconsDev == true and isDevGame)
 end
 
+-- Cantin 17/12 (Features.RewardsFillF2R / RewardsFillF2RDev) : écran F2R de Clément (UI_Rewards renommé), barre du temps de
+-- jeu sous Progress.Fill et Progress.FillGloss (plus Progress.Track.Fill) : la barre restait à la longueur de la maquette
+-- (repère 3) quel que soit le temps joué. Allumé : Fill et FillGloss vont jusqu'au centre du repère Marker_i du dernier palier
+-- atteint (interpolés entre deux repères, jusqu'au bout de Track quand tout est atteint) ; hauteurs de Clément gardées.
+local function fillF2ROn(): boolean
+	return features.RewardsFillF2R == true or (features.RewardsFillF2RDev == true and isDevGame)
+end
+
 -- L-862 : image d'un objet du catalogue : le Decal OBJ3D_<ItemId> d'Assets/Icons s'il existe (Texture non vide), sinon
 -- ICON_<ItemId> (Shared/Contract/Icons) ; nil si aucun des deux (l'image de Clément reste).
 local function itemImage(itemId: string): string?
@@ -1229,6 +1237,39 @@ local function paintProgress(current: Screen, status: Status)
 	if fill then
 		local ratio = math.clamp(progressRatio(status.playSeconds / 60), 0, 1)
 		fill.Size = UDim2.fromScale(ratio, 1)
+	elseif fillF2ROn() then
+		-- Cantin 17/12 : Progress.Fill de l'écran F2R, calé sur les repères de Clément (centre de Marker_i = palier i).
+		local flat = guiObject(progress, "Fill")
+		local track = guiObject(progress, "Track")
+		if flat and track then
+			local played = status.playSeconds / 60
+			local width = track.Size.X.Scale
+			local x: number? = nil
+			local previousX, previousMinutes = 0, 0
+			for rank, tier in tiers do
+				local marker = guiObject(progress, `Marker_{rank}`)
+				if marker == nil then
+					x = nil
+					break
+				end
+				local center = marker.Position.X.Scale + marker.Size.X.Scale / 2
+				if played < tier.Minutes then
+					local span = tier.Minutes - previousMinutes
+					x = previousX + (center - previousX) * (if span > 0 then (played - previousMinutes) / span else 1)
+					break
+				end
+				previousX, previousMinutes = center, tier.Minutes
+				x = width -- tous les paliers atteints : jusqu'au bout de Track
+			end
+			if x ~= nil then
+				local value = math.clamp(x :: number, 0, width)
+				flat.Size = UDim2.new(value, 0, flat.Size.Y.Scale, flat.Size.Y.Offset)
+				local gloss = guiObject(progress, "FillGloss")
+				if gloss then
+					gloss.Size = UDim2.new(value, 0, gloss.Size.Y.Scale, gloss.Size.Y.Offset)
+				end
+			end
+		end
 	end
 	if iconsOn() then -- L-862 : coche du repère i visible seulement quand la case i est prise
 		for rank, tier in tiers do
