@@ -5,6 +5,7 @@
 #   - src/shared/StoreSmash/Volume.luau et Contacts.luau redonnent ses fichiers, ligne pour ligne, quand on défait leurs
 #     blocs « -- ADAPT L-953 (n) : raison » … « -- FIN ADAPT » (lignes « --| » = les siennes, remises ; autres lignes du
 #     bloc = le remplacement, retirées) ; chaque bloc est déclaré dans blocs-adapt.txt (même ordre, ligne pour ligne) ;
+#     L-953 suite (Cantin 17/12 tard) : catégorie (5), Volume, chronologie du film V29 quand il est allumé (2 blocs) ;
 #   - auto-contrôle : une valeur changée hors bloc, dans une ligne « --| », dans un bloc déclaré, un bloc ajouté ou un
 #     module de rendu retouché doivent rougir.
 #   perl compare.pl <racine du dépôt>      VERBOSE=1 : détail
@@ -77,7 +78,7 @@ sub rebuild {
 		my $n = $i + 1;
 		if ($line =~ /^-- ADAPT L-953 \((\d)\) : (.+)$/) {
 			push @errors, "ligne $n : bloc ADAPT ouvert dans un autre" if $in;
-			push @errors, "ligne $n : catégorie ($1) hors de (1) à (4)" if $1 < 1 || $1 > 4;
+			push @errors, "ligne $n : catégorie ($1) hors de (1) à (5)" if $1 < 1 || $1 > 5;
 			$in = { line => $n, code => $1, reason => $2, lines => [$line] };
 			next;
 		}
@@ -121,7 +122,7 @@ sub differs { # blocs du module contre blocs déclarés
 	}
 	return 0;
 }
-my %EXPECT = (Volume => { lines => 126, blocks => 7 }, Contacts => { lines => 88, blocks => 2 });
+my %EXPECT = (Volume => { lines => 126, blocks => 9 }, Contacts => { lines => 88, blocks => 2 });
 for my $name (qw(Volume Contacts)) {
 	my @his = lines("$F27/$name.luau");
 	my @mod = lines("$root/src/shared/StoreSmash/$name.luau");
@@ -137,7 +138,7 @@ for my $name (qw(Volume Contacts)) {
 		if (!$b) { check(0, "$name : bloc déclaré $d->{id} absent du module"); next; }
 		check(join("\n", @{ $b->{lines} }) eq join("\n", @{ $d->{lines} }) && $b->{code} == $d->{code}, "$d->{id} : bloc identique à sa déclaration, catégorie ($d->{code})");
 		check(length($b->{reason}) >= 10, "$d->{id} : raison écrite");
-		check($name eq "Volume" ? $b->{code} <= 3 : ($b->{code} == 1 || $b->{code} == 4), "$d->{id} : catégorie permise pour $name");
+		check($name eq "Volume" ? ($b->{code} <= 3 || $b->{code} == 5) : ($b->{code} == 1 || $b->{code} == 4), "$d->{id} : catégorie permise pour $name");
 	}
 	my $same = 0;
 	for my $i (0 .. $#his) {
@@ -159,6 +160,7 @@ for my $name (qw(Volume Contacts)) {
 			["hors bloc : avance « lock » 1.76 → 1.77", qr/^ local lead=if variant=="snap"/, sub { $_[0] =~ s/1\.76/1.77/ }, "lignes"],
 			["ligne « --| » : table de Clément", qr/^--\| local times=/, sub { $_[0] =~ s/3\.15/3.16/ }, "lignes"],
 			["bloc déclaré : recherche du repère changée", qr/^   for _=1,40 do/, sub { $_[0] =~ s/1,40/1,4/ }, "blocs"],
+			["bloc déclaré (5) : instant du film décalé", qr/^   kg,k=film\.at\(t-2\.38\+lead\)/, sub { $_[0] =~ s/2\.38/2.39/ }, "blocs"],
 			["bloc ajouté non déclaré", qr/^return shape$/, sub { $_[0] = "-- ADAPT L-953 (2) : bloc ajouté sans déclaration\n-- FIN ADAPT\n" . $_[0] }, "blocs"],
 		],
 		Contacts => [

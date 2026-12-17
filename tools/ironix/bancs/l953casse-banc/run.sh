@@ -10,6 +10,9 @@
 #                tabulés, mutations), Contacts, session par ouverture, impacts ordonnés à tous et à un arrivant, sortie une
 #                fois et seulement avec des dégâts, restauration après 5 s, mort / départ / nouvelle ouverture, téléportation,
 #                hors magasin ; le vrai contrôleur client et les vrais modules de Clément jouent chaque session ;
+#   film         (L-953 suite, Cantin 17/12 tard) copie de src avec StoreSmash = true et UnboxV29 = true : la casse suit la
+#                chronologie du film V29 (vrai ShelfOpen/V29/Rendu de Clément lu par Shared/StoreSmash/Film), sur le serveur
+#                et le client ; objet hors du film : courbe F27 ; la passe « on » (UnboxV29 coupé) reste la courbe F27 ;
 #   off          src tel quel (StoreSmash et StoreSmashDev à false) : aucune accroche, aucune session, aucun remote, aucune boucle.
 # Rouge sur la base a8ca7a39 (modules absents).
 # Entrée du lanceur :  "l953casse:$REPO/tools/ironix/bancs/l953casse-banc/run.sh:$REPO"
@@ -55,12 +58,17 @@ line=$(printf '%s\n' "$out" | grep -E "vérification\(s\), [0-9]+ échec\(s\)$" 
 echo "  ${line:-banc l953casse accroche : arrêté avant la fin : 0 vérification(s), 1 échec(s)}"
 add "${line:-x}"
 
-# 3. Fonctionnement : on (copie de src, StoreSmash = true), off (src tel quel).
-for pass in on off; do
+# 3. Fonctionnement : on (copie de src, StoreSmash = true), film (en plus UnboxV29 = true), off (src tel quel).
+for pass in on film off; do
 	COPY="$TMP/src-$pass"
 	rm -rf "$COPY"; cp -r "$ROOT/src" "$COPY"
 	F="$COPY/shared/Config/Features.luau"
-	if [ "$pass" = "on" ]; then
+	V29OFF=false; [ "$(grep -cE "^	UnboxV29(Dev)? = false," "$F")" = "2" ] && V29OFF=true
+	if [ "$pass" = "film" ]; then
+		perl -pi -e 's/^(\t)UnboxV29 = false,/${1}UnboxV29 = true,/' "$F"
+		if ! grep -q "^	UnboxV29 = true," "$F"; then echo "  film : Features.UnboxV29 introuvable : 0 vérification(s), 1 échec(s)"; failed=$((failed + 1)); continue; fi
+	fi
+	if [ "$pass" = "on" ] || [ "$pass" = "film" ]; then
 		perl -pi -e 's/^(\t)StoreSmash = false,/${1}StoreSmash = true,/' "$F"
 		if ! grep -q "^	StoreSmash = true," "$F"; then echo "  on : Features.StoreSmash introuvable : 0 vérification(s), 1 échec(s)"; failed=$((failed + 1)); continue; fi
 	else
@@ -68,10 +76,10 @@ for pass in on off; do
 	fi
 	OUT="$TMP/l953casse-$pass.luau"
 	{
-		printf -- '--!nocheck\nSMASH_PASS = "%s"\n' "$pass"
+		printf -- '--!nocheck\nSMASH_PASS = "%s"\nFEATURES_FILE_V29_OFF = %s\n' "$pass" "$V29OFF"
 		if [ "${VERBOSE:-}" = "1" ]; then echo "VERBOSE = true"; else echo "VERBOSE = false"; fi
 		tr -d '\r' < "$B53/stubs.luau"
-		(cd "$COPY" && find shared client/Controllers/StoreSmash client/Controllers/StoreSmashController.luau server/Services/StoreSmashService.luau -name '*.luau' | sort) | while read -r f; do
+		(cd "$COPY" && find shared client/Controllers/StoreSmash client/Controllers/ShelfOpen/V29 client/Controllers/StoreSmashController.luau server/Services/StoreSmashService.luau -name '*.luau' | sort) | while read -r f; do
 			printf 'SOURCES["%s"] = [==========[\n' "$f"
 			tr -d '\r' < "$COPY/$f"
 			printf '\n]==========]\n'

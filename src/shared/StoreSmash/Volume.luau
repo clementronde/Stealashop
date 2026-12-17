@@ -2,7 +2,8 @@
 -- Copie de tools/clement/ouverture-v29-f27/F27/Volume.luau (Clément, commit 7d24343a7f41dd031d871fee55f2c0888eba16c5, SHA-256
 -- fins de ligne LF 0a5e171b787db667b6821d46f33cc77dbf5d033ecf75bad38cf83b6fb0905989). Toute ligne hors d'un bloc « ADAPT L-953 »
 -- est la sienne (banc l953casse, qui déclare chaque bloc) ; dans un bloc, les lignes « --| » sont les siennes, les autres
--- les remplacent. 5e argument `real` (facultatif) : { Anchor = CFrame du pied de l'objet, Mutation = mutation du serveur }.
+-- les remplacent. 5e argument `real` (facultatif) : { Anchor = CFrame du pied de l'objet, Mutation = mutation du serveur,
+-- Film = chronologie du film V29 quand il est allumé (Shared/StoreSmash/Film.For, bloc (5)) }.
 --!nocheck
 -- FIN ADAPT
 -- Shared motion function for the preview and the volume checked on the server.
@@ -137,10 +138,23 @@ local function shape(id,mass,frame,effect,real)
 --|  local scale=itemScale(def,mass,nil)
  local scale=itemScale(def,mass,real and real.Mutation or nil)
 -- FIN ADAPT
+-- ADAPT L-953 (5) : film V29 allumé (real.Film, Shared/StoreSmash/Film ; Cantin 17/12 tard : la casse se cale sur le film) : avance, repère et durée de la chronologie du film ; sans film, les siens
+ local film=real and real.Film and real.Film(function(kg) return itemScale(def,kg,real.Mutation) end)
+ if film then lead,mark,length=film.reveal,2.38+film.mark-film.reveal,film.duration end
+-- FIN ADAPT
  local function position(t,head,headSize)
   t=score(t)
-  local kg=if t>=mark then mass else math.min(mass,(sample(t)))
-  local k=if t>=mark then scale else itemScale(def,kg,nil)
+-- ADAPT L-953 (5) : film V29 allumé : poids et échelle de l'instant du film (t−2,38+avance) ; sans film, sa courbe
+--|   local kg=if t>=mark then mass else math.min(mass,(sample(t)))
+--|   local k=if t>=mark then scale else itemScale(def,kg,nil)
+  local kg,k
+  if film then
+   kg,k=film.at(t-2.38+lead)
+  else
+   kg=if t>=mark then mass else math.min(mass,(sample(t)))
+   k=if t>=mark then scale else itemScale(def,kg,nil)
+  end
+-- FIN ADAPT
   local cf
   if head then
    cf=head*CFrame.new(0,headSize*.5+gap,0)*(CFrame.new(grip.Position*k)*grip.Rotation):Inverse()
