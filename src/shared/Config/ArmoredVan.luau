@@ -7,6 +7,24 @@
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 
+-- Cantin 17/12 tard (Features.EventBoxesTop4 / EventBoxesTop4Dev) : au plus 4 colis par casse, les 4 meilleurs gardés
+-- (« tu prends les 4 meilleurs dans toute la liste »). Lu une fois, au chargement. Modules absents (bancs) : coupé.
+local function optionalSibling(name: string): any
+	local found, module = pcall(function(): any
+		return script.Parent:FindFirstChild(name)
+	end)
+	if found and module ~= nil then
+		local ok, result = pcall(require, module :: any)
+		if ok and type(result) == "table" then
+			return result
+		end
+	end
+	return {}
+end
+local TOP4_FEATURES: any = optionalSibling("Features")
+local TOP4: boolean = TOP4_FEATURES.EventBoxesTop4 == true
+	or (TOP4_FEATURES.EventBoxesTop4Dev == true and optionalSibling("ProductIds").IsDev == true)
+
 export type Rule = { ZoneStep: number, Exclude: { string }?, TopCount: number?, TopWeights: { number }?, TopBoost: number? }
 
 -- Récompense d'un casseur : la première ligne qui convient (rang au plus MaxRank, ou part des dégâts au moins MinShare).
@@ -192,12 +210,21 @@ local ArmoredVan = {
 		-- Cantin (27/11) : 12 colis, règles de Config/Rewards.ZoneBox comme les colis de zone du camion (TierZoneBox), zone de
 		-- référence = celle du palier : NextZone (zone au-dessus, ses 3 meilleures raretés 60/30/10, jamais Secret ; zone 6 :
 		-- les 3 meilleures de la zone 6), Zone (les chances des rayons), BestZone (meilleure rareté de la zone × 1,5).
-		Boxes = {
-			{ Rule = "NextZone", Count = 3 },
-			{ Rule = "Zone", Count = 5 },
-			{ Rule = "BestZone", Count = 4 },
-		},
+		-- Cantin 17/12 tard (EventBoxesTop4) : les 4 meilleurs des 12 : les 3 NextZone et 1 BestZone.
+		Boxes = if TOP4
+			then {
+				{ Rule = "NextZone", Count = 3 },
+				{ Rule = "BestZone", Count = 1 },
+			}
+			else {
+				{ Rule = "NextZone", Count = 3 },
+				{ Rule = "Zone", Count = 5 },
+				{ Rule = "BestZone", Count = 4 },
+			},
 		MinLuck = 3, -- Cantin (27/11) : au moins ×3 de chance à l'ouverture de chaque colis
+		-- Cantin 17/12 tard (Features.EventLootSofter) : colis des camions et du fourgon un peu moins généreux : chance × 0,75
+		-- (jamais sous ×1) et chance minimale du fourgon ×2 au lieu de ×3 (StoreHeistService, rayons d'événement).
+		Softer = { LuckFactor = 0.75, MinLuck = 2 },
 		-- L'objet sort de la zone du palier (les 10 % de zone suivante sont retirés : Cantin, 27/11), sauf les 3 colis NextZone : a530 (Cantin, 28/11), objet tiré dans la zone de leur étiquette « ZONE N+1 » (Shared/BoxZoneTag allumé).
 		-- Jauge au-dessus du fourgon : BB_VanGauge de Clément (Assets/UI, facultatif) ou repli construit par le code :
 		-- Title (TextLabel, « ZONE 6 »), Bar/Fill (GuiObject, progression : part du seuil atteinte), ProgressText (TextLabel,

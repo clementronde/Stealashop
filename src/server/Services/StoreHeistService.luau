@@ -872,6 +872,22 @@ StoreHeistService.ReentryFree = (function(): () -> boolean
 		return ok and type(live) == "table" and live.On("StoreReentryFree") == true and StoreHeistService.Regen.On()
 	end
 end)()
+-- Cantin 17/12 tard (Features.EventLootSofter) : réglage Config/ArmoredVan.V2.Softer s'il est allumé, sinon nil. Sur la table
+-- du module (plafond de 200 registres). Lu à chaque ouverture d'un colis de rayon d'événement.
+StoreHeistService.EventSofter = (function(): () -> any
+	local ok, live = pcall(function(): any
+		return require(Shared.LiveFeatures)
+	end)
+	local okCfg, cfg = pcall(function(): any
+		return require(Shared.Config.ArmoredVan)
+	end)
+	return function(): any
+		if not (ok and type(live) == "table" and live.On("EventLootSofter") == true) then
+			return nil
+		end
+		return if okCfg and type(cfg) == "table" and type(cfg.V2) == "table" then cfg.V2.Softer else nil
+	end
+end)()
 -- [store] = { [Player] = true } : sortis librement (StoreReentryFree), plus en braquage ici tant qu'ils ne rentrent pas.
 StoreHeistService.ReentryOut = setmetatable({}, { __mode = "k" }) :: any
 StoreHeistService.IsOut = function(store: any, player: Player): boolean
@@ -3365,8 +3381,18 @@ local function startOpening(player: Player, slot: Slot, box: ShelfBox)
 			warn(`[StoreHeistService] accroche SetLuckOverride : {value}`)
 		end
 	end
+	-- Cantin 17/12 tard (Features.EventLootSofter / …Dev, Config/ArmoredVan.V2.Softer ; « réduis légèrement ce qui drop
+	-- dans les camions et fourgons, on a des items énormes à chaque fois ») : rayon d'événement (camion, fourgon) : chance
+	-- × LuckFactor (jamais sous 1) et chance minimale du fourgon ramenée à MinLuck. Lu à chaque ouverture. Coupé : comme avant.
+	local softer: any = if store.Event then StoreHeistService.EventSofter() else nil
+	if softer ~= nil and type(softer.LuckFactor) == "number" then
+		luck = math.max(1, luck * softer.LuckFactor)
+	end
 	-- a516 : rayon d'événement à chance minimale (fourgon blindé V2, EventShelfOptions.MinLuck).
 	local minLuck = store.MinLuck
+	if minLuck and softer ~= nil and type(softer.MinLuck) == "number" then
+		minLuck = math.min(minLuck, softer.MinLuck)
+	end
 	if minLuck and minLuck > luck and minLuck < math.huge then
 		luck = minLuck
 	end

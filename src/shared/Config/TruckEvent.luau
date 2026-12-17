@@ -12,6 +12,24 @@
 local DeepFreeze = require(script.Parent.DeepFreeze)
 local Balance = require(script.Parent.Balance)
 
+-- Cantin 17/12 tard (Features.EventBoxesTop4 / EventBoxesTop4Dev) : au plus 4 colis par casse, les 4 meilleurs gardés
+-- (« tu prends les 4 meilleurs dans toute la liste »). Lu une fois, au chargement. Modules absents (bancs) : coupé.
+local function optionalSibling(name: string): any
+	local found, module = pcall(function(): any
+		return script.Parent:FindFirstChild(name)
+	end)
+	if found and module ~= nil then
+		local ok, result = pcall(require, module :: any)
+		if ok and type(result) == "table" then
+			return result
+		end
+	end
+	return {}
+end
+local TOP4_FEATURES: any = optionalSibling("Features")
+local TOP4: boolean = TOP4_FEATURES.EventBoxesTop4 == true
+	or (TOP4_FEATURES.EventBoxesTop4Dev == true and optionalSibling("ProductIds").IsDev == true)
+
 -- Colis du camion, par type (clé de Balance.Heist.BoxTiers). Le temps de prise de chaque type est
 -- celui des rayons (Balance.Heist.BoxTiers[Tier].GrabTime).
 export type BoxCount = { Tier: string, Count: number }
@@ -40,11 +58,17 @@ local TruckEvent = {
 	-- 12 colis, un par BoxSpawn_01 à _12, répartis au hasard sur les points.
 	-- a440 (Features.ZoneBoxEverywhere) : chaque type devient un colis de zone (règle Config/Rewards.TierZoneBox : Standard
 	-- → Zone, Premium → BestZone, Luxe → NextZone), zone de référence = celle du camion ; mêmes nombres.
-	Boxes = {
-		{ Tier = "Standard", Count = 6 }, -- V0 provisoire, décision d'Ironix du 2026-11-07
-		{ Tier = "Premium", Count = 4 }, -- V0 provisoire, décision d'Ironix du 2026-11-07
-		{ Tier = "Luxe", Count = 2 }, -- V0 provisoire, décision d'Ironix du 2026-11-07
-	} :: { BoxCount },
+	-- Cantin 17/12 tard (EventBoxesTop4) : les 4 meilleurs des 12 : les 2 Luxe (NextZone) et 2 Premium (BestZone).
+	Boxes = (if TOP4
+		then {
+			{ Tier = "Premium", Count = 2 },
+			{ Tier = "Luxe", Count = 2 },
+		}
+		else {
+			{ Tier = "Standard", Count = 6 }, -- V0 provisoire, décision d'Ironix du 2026-11-07
+			{ Tier = "Premium", Count = 4 }, -- V0 provisoire, décision d'Ironix du 2026-11-07
+			{ Tier = "Luxe", Count = 2 }, -- V0 provisoire, décision d'Ironix du 2026-11-07
+		}) :: { BoxCount },
 	BoxLifetime = 60, -- V0 provisoire, décision d'Ironix du 2026-11-07 : jamais ramassé, il disparaît (compté depuis l'atterrissage)
 	-- L-166 (Q5, Clément : « c'est un événement, donc rare ») : à chaque ouverture d'un colis du camion, un objet de
 	-- la zone suivante avec cette probabilité, sinon un objet de la zone du camion (L-033 : zone 1, Communs seulement).

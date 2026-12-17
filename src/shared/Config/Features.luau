@@ -4342,6 +4342,19 @@ local Features = {
 	WheelMinOnePercent = false,
 	-- Cantin 17/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	WheelMinOnePercentDev = true,
+	-- Cantin 17/12 tard : camions et fourgon blindé lâchent au plus 4 colis, les 4 meilleurs de leur liste (camion : 2 Luxe
+	-- NextZone + 2 Premium BestZone ; fourgon : 3 NextZone + 1 BestZone par palier). Config/TruckEvent et Config/ArmoredVan,
+	-- lus au chargement. Économie ; PROD avec l'accord de Cantin ; false = 12 colis, comme avant.
+	EventBoxesTop4 = false,
+	-- Cantin 17/12 tard : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	EventBoxesTop4Dev = true,
+	-- Cantin 17/12 tard (« réduis légèrement ce qui drop dans les camions et fourgons ») : à l'ouverture d'un colis de rayon
+	-- d'événement (camion, fourgon), chance × 0,75 (jamais sous ×1) et chance minimale du fourgon ×2 au lieu de ×3
+	-- (Config/ArmoredVan.V2.Softer, StoreHeistService). Lu à chaque ouverture. Économie ; PROD avec l'accord de Cantin ;
+	-- false = comme avant.
+	EventLootSofter = false,
+	-- Cantin 17/12 tard : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	EventLootSofterDev = true,
 	-- Cantin 17/12, L-929 point 10 (Clément : « liker les meilleurs objets toujours impossible ») : seul en jeu, un joueur n'a
 	-- autour de lui que des parcelles libres et la boutique du bot, où l'invite « Like » restait coupée. Allumé (avec ShopLikes
 	-- ou ShopLikesDev), la boutique du bot se like aussi : ShopLikeController ouvre l'invite, ShopLikeService compte un like
