@@ -8,7 +8,7 @@
 local V=Vector3.new
 local function roots(shop)
  local result={shop}
--- ADAPT L-953 (4) : décor hors du modèle trouvé par un tag et l'attribut StoreId (Config/StoreSmash), plus par les noms en dur de huit magasins
+-- ADAPT L-953 (4) : décor hors du modèle trouvé par un tag et l'attribut StoreId (Config/StoreSmash), puis par Decor (F27-R2 de Clément : 103 racines de huit magasins, après les tags)
 --|  local zone=shop:FindFirstAncestor("Zone_"..shop.Name:sub(8,8))
 --|  local id=shop.Name:sub(10)
 --|  local function add(o) if o then table.insert(result,o) end end
@@ -36,6 +36,7 @@ local function roots(shop)
  for _,o in game:GetService("CollectionService"):GetTagged(cfg.DecorTag) do
   if o:GetAttribute(cfg.DecorStoreAttribute)==id and not o:IsDescendantOf(shop) and o:IsDescendantOf(workspace) then table.insert(result,o) end
  end
+ require(script.Parent.Decor)(shop,result,cfg)
 -- FIN ADAPT
  return result
 end
@@ -59,6 +60,38 @@ local function intersects(cf,h,e,rec)
  end
  return true
 end
+-- ADAPT L-953 (6) : raccord Z4 de Clément (F27-Z4/RaccordZ4.md) : dossier SurfacesZ4 de PanneauxZ4 fait du module généré Shared/StoreSmash/SurfacesZ4 (hors dépôt) ; interrupteur coupé, magasin hors Zone_4, données absentes ou incomplètes : nil (la casse R2)
+local surfacesBag=nil
+local function surfacesFor(shop)
+ if not shop:FindFirstAncestor("Zone_4") then return nil end
+ if require(game:GetService("ReplicatedStorage").Shared.LiveFeatures).On("StoreSmashZ4")~=true then return nil end
+ local module=script.Parent:FindFirstChild("SurfacesZ4")
+ if not (module and module:IsA("ModuleScript")) then return nil end
+ if surfacesBag==nil then
+  local ok,data=pcall(require,module)
+  if not ok or type(data)~="table" then return nil end
+  local bag=Instance.new("Folder")
+  bag.Name="SurfacesZ4"
+  for key,value in data do
+   if type(key)=="string" and type(value)=="string" then
+    local entry=Instance.new("StringValue")
+    entry.Name=key entry.Value=value entry.Parent=bag
+   end
+  end
+  surfacesBag=bag
+ end
+ local model=shop:FindFirstChild("Maillages")
+ if model then
+  for _,p in model:GetDescendants() do
+   if p:IsA("MeshPart") and p.Position.Y>=1.1 and p.Transparency<.995 then
+    local key=p.MeshId:match("%d+$")
+    if not key or not surfacesBag:FindFirstChild(key) then return nil end
+   end
+  end
+ end
+ return surfacesBag
+end
+-- FIN ADAPT
 return function(shop)
  local parts,seen={},{}
  local all=roots(shop)
@@ -79,13 +112,19 @@ return function(shop)
  for _,root in all do index(root) for _,p in root:GetDescendants() do index(p) end end
  local total=#parts
  local collapsed=false
- local function scan(cf,size)
+-- ADAPT L-953 (6) : raccord F27-R2 de Clément (Raccord.md) : troisième argument forceFull
+--|  local function scan(cf,size)
+ local function scan(cf,size,forceFull)
+-- FIN ADAPT
   if collapsed then return end
   local h=size*.5
   local e=extent(cf,h)
   local p=shop.Bounds.CFrame:PointToObjectSpace(cf.Position)
   local span=extent(shop.Bounds.CFrame:ToObjectSpace(cf),h)
   local full=span.X>=shop.Bounds.Size.X*.5+math.abs(p.X) and span.Y>=shop.Bounds.Size.Y*1.25 and math.abs(p.Z)<shop.Bounds.Size.Z*.5+span.Z and math.abs(p.Y)<shop.Bounds.Size.Y*.5+span.Y
+-- ADAPT L-953 (6) : raccord F27-R2 : le drapeau donné l'emporte (impact partiel du serveur rejoué avec false)
+  if forceFull~=nil then full=forceFull end
+-- FIN ADAPT
   local hits={}
   for i=#parts,1,-1 do
    local r=parts[i]
@@ -97,5 +136,15 @@ return function(shop)
   if full then collapsed=true end
   if #hits>0 or full then return {hits=hits,full=full,cf=cf,size=size} end
  end
+-- ADAPT L-953 (6) : raccord Z4 de Clément (RaccordZ4.md, point 2) : PanneauxZ4 enveloppe le scan R2 (six retours) quand SurfacesZ4 est prête ; sinon, ou s'il échoue, les quatre retours R2
+--|  return scan,total,all,seen
+ local bag=surfacesFor(shop)
+ if bag then
+  local bind=require(script.Parent.PanneauxZ4)
+  local ok,a,b,c,d,e,f=pcall(bind,shop,bag,scan,total,all,seen)
+  if ok then return a,b,c,d,e,f end
+  warn("[StoreSmash] SurfacesZ4 de "..shop.Name.." : "..tostring(a).." : casse R2")
+ end
  return scan,total,all,seen
+-- FIN ADAPT
 end

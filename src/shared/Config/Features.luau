@@ -4523,6 +4523,13 @@ local Features = {
 	-- d'inventaire).
 	HotbarPhoneFix = true,
 	HotbarPhoneFixDev = true,
+	-- L-953, raccord Z4 de Clément (tools/clement/ouverture-v29-f27/F27-Z4/RaccordZ4.md) : la casse F27 (StoreSmash) ouvre aussi
+	-- des brèches locales dans les façades de Mammoth Mart et RexCo (zone 4 : crâne, peaux, coques), par les cellules de
+	-- contact des vrais maillages (Shared/StoreSmash/PanneauxZ4, données générées Shared/StoreSmash/SurfacesZ4, hors dépôt :
+	-- tools/ironix/casse-z4). Données absentes ou incomplètes, ou false : la casse R2 (ces coques restent entières jusqu'à
+	-- l'effondrement). Ne joue que si StoreSmash est allumé.
+	StoreSmashZ4 = false,
+	StoreSmashZ4Dev = true,
 }
 
 export type Features = typeof(Features)
