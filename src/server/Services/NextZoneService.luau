@@ -33,6 +33,11 @@ end
 function NextZoneService.ReadUnix(now: number?): number
 	local at = if now ~= nil then now else os.time()
 	local value: number = Codes.NextUpdateAt(at)
+	-- Cantin 17/12 tard : jamais avant Config/NextZone.NotBefore (samedi 26/12 16 h de Paris), tant que cette date n'est pas passée.
+	local notBefore = (Settings :: any).NotBefore
+	if type(notBefore) == "number" and notBefore > at and value < notBefore then
+		value = notBefore
+	end
 	local ok, snapshot = pcall(function(): any
 		return game:GetService("ConfigService"):GetConfigAsync()
 	end)

@@ -1242,7 +1242,7 @@ local function breakV2(current: Van)
 		else model:GetBoundingBox().Position
 	local rarities: { string } = {}
 	local boxZones: { [number]: number } = {} -- a517 : zone de chaque colis (même index que rarities)
-	for _, entry in V2CFG.Boxes do
+	for _, entry in (V2CFG.Boxes :: { any }) do -- 17/12 : liste choisie par EventBoxesTop4 (Config/ArmoredVan)
 		local rule = v2Rule(entry.Rule)
 		if rule == nil then
 			warnOnce(`v2rule:{entry.Rule}`, `V2 : règle Config/Rewards.ZoneBox.{entry.Rule} absente : ces colis sont sautés`)

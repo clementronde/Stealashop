@@ -215,12 +215,12 @@ local ArmoredVan = {
 			then {
 				{ Rule = "NextZone", Count = 3 },
 				{ Rule = "BestZone", Count = 1 },
-			}
+			} :: { { Rule: string, Count: number } }
 			else {
 				{ Rule = "NextZone", Count = 3 },
 				{ Rule = "Zone", Count = 5 },
 				{ Rule = "BestZone", Count = 4 },
-			},
+			} :: { { Rule: string, Count: number } },
 		MinLuck = 3, -- Cantin (27/11) : au moins ×3 de chance à l'ouverture de chaque colis
 		-- Cantin 17/12 tard (Features.EventLootSofter) : colis des camions et du fourgon un peu moins généreux : chance × 0,75
 		-- (jamais sous ×1) et chance minimale du fourgon ×2 au lieu de ×3 (StoreHeistService, rayons d'événement).

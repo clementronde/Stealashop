@@ -10,6 +10,10 @@ end
 local function readFile(path)
 	return assert(SOURCES[path], path)
 end
+-- Cantin 17/12 tard (Config/NextZone.NotBefore = samedi 26/12/2026 16 h de Paris) : les scénarios d'avant tournent sans
+-- plancher (NotBefore = 0 dans leur copie) ; le plancher est vérifié à part, à la fin. Copie d'avant : tests.luau.avant-notbefore.
+local NEXTZONE_ORIGINAL = SOURCES["src/shared/Config/NextZone.luau"]
+SOURCES["src/shared/Config/NextZone.luau"] = (string.gsub(NEXTZONE_ORIGINAL, "\n\tNotBefore = %d+,", "\n\tNotBefore = 0,", 1))
 
 -- Faux Roblox minimal
 local Node = {}
@@ -237,6 +241,17 @@ do
 	check(string.find(src, 'Name = "SG_NextZone"', 1, true) ~= nil and string.find(src, 'Name = "Countdown"', 1, true) ~= nil, "contrat : SG_NextZone, Countdown")
 	local feat = readFile("src/shared/Config/Features.luau")
 	check(string.find(feat, "NextZoneCountdown = false", 1, true) ~= nil and string.find(feat, "NextZoneCountdownDev = true", 1, true) ~= nil, "interrupteurs PROD faux / DEV vrai")
+end
+
+do -- Cantin 17/12 tard : plancher NotBefore (samedi 26/12 16 h de Paris = 1798297200)
+	check(string.find(NEXTZONE_ORIGINAL, "NotBefore = 1798297200,", 1, true) ~= nil, "Config/NextZone.NotBefore = samedi 26/12 15:00 UTC")
+	SOURCES["src/shared/Config/NextZone.luau"] = NEXTZONE_ORIGINAL
+	local _, svcN = modules(build(), ON, true, nil)
+	check(svcN.ReadUnix(1796983200) == 1798297200, "vendredi 11/12 : plus ce samedi 19/12, mais samedi 26/12 16 h Paris")
+	check(svcN.ReadUnix(1797800000) == 1798297200, "après le samedi 19/12 : toujours le 26/12")
+	check(svcN.ReadUnix(1798297200 + 1) == 1798902000, "le 26/12 passé : samedi 02/01 16 h Paris (rythme normal)")
+	local _, svcK = modules(build(), ON, true, 1900000000)
+	check(svcK.ReadUnix(1796983200) == 1900000000, "clé Configs > 0 : toujours prioritaire sur le plancher")
 end
 
 print(string.format("banc a721 : %d vérification(s), %d échec(s)", checks, fails))
