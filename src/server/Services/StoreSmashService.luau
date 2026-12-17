@@ -14,7 +14,10 @@
 --     la courbe de Clément ; film V29 allumé, Features.UnboxV29 : la chronologie du film, Shared/StoreSmash/Film, pour que
 --     la façade casse quand le film montre l'objet), graine de la cadence des ouvriers ; StoreSmashStarted à tous ;
 --   - croissance : toutes les Config/StoreSmash.SweepInterval s, le volume orienté de l'objet (Volume.pose) est comparé au
---     magasin (Shared/StoreSmash/Contacts) ; chaque contact donne un impact (StoreSmashImpact à tous, dans l'ordre) ;
+--     magasin (Shared/StoreSmash/Contacts) ; chaque contact donne un impact (StoreSmashImpact à tous, dans l'ordre) ; rien
+--     n'est balayé avant la révélation (Lead : celle du film V29, Rendu.timeline(result).reveal, sinon celle de la courbe
+--     F27 ; F27-R2 de Clément : « en Grow V29, attendre que le temps du film ait atteint session.Lead avant le premier
+--     sweep », la taille minimale n'est jamais nulle ; V29-QTE : « ne pas avancer la casse au moment de la chute du colis ») ;
 --   - portage (CarryService.OnCarryStarted, après la fin de la cinématique) : le volume est la boîte du modèle porté
 --     (CarryVisual, sa vraie taille) ; entre deux poses, des poses intermédiaires (jamais une téléportation : au-delà de
 --     TeleportDistance, rien entre les deux) ;
@@ -238,8 +241,10 @@ local function step(session: Session, now: number)
 	if now >= session.NextSweep then
 		session.NextSweep = now + Config.SweepInterval
 		if session.Phase == "Grow" then
-			local cf, size = session.Shape.pose(now - session.Start)
-			sweep(session, cf, size, false)
+			if now - session.Start >= session.Lead then
+				local cf, size = session.Shape.pose(now - session.Start)
+				sweep(session, cf, size, false)
+			end
 		else
 			local character = player.Character
 			local visual = if character then character:FindFirstChild(CARRY_VISUAL) else nil

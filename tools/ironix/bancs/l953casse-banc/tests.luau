@@ -59,6 +59,35 @@ Methods.Play = function(self) self.IsPlaying = true end
 Methods.RemoveTag = function() end
 Methods.GetScale = function(self) return rawget(self, "_scale") or 1 end
 Methods.ScaleTo = function(self, s) rawset(self, "_scale", s) end
+-- Raccords F27-R2 et F27-Z4 (Contacts, Decor, PanneauxZ4).
+CFrame.fromMatrix = CFrame.fromMatrix or function(pos, x, y, z)
+	z = z or x:Cross(y)
+	return setmetatable({ p = pos, r = { x.X, y.X, z.X, x.Y, y.Y, z.Y, x.Z, y.Z, z.Z } }, getmetatable(CFrame.identity))
+end
+Methods.FindFirstAncestor = function(self, name)
+	local p = self.Parent
+	while p ~= nil do
+		if p.Name == name then return p end
+		p = p.Parent
+	end
+	return nil
+end
+
+---------------------------------------------------------------- raccord Z4 : données SurfacesZ4 du banc
+-- run.sh retire les vraies données (générées, hors dépôt) de chaque copie ; le banc pose les siennes, au format de PreparerZ4
+-- (« <I4I4 » clé et nombre de faces, puis 3 sommets « <I2I2I2 » par face, en fraction de la pièce), sans zstd ni base64 :
+-- le faux EncodingService les rend telles quelles. Maillage 9001 : panneau de 20 × 10 × 1, face avant (z = +0,5 local),
+-- deux cellules de deux triangles : gauche (x de −10 à 0), droite (x de 0 à 10). Le maillage 9002 n'a pas de données.
+Z4_DATA = nil
+do
+	local function q(v, size) return math.clamp(math.round((v / size + 0.5) * 65535), 0, 65535) end
+	local function vtx(x, y, z) return string.pack("<I2I2I2", q(x, 20), q(y, 10), q(z, 1)) end
+	local function cell(key, x0, x1)
+		return string.pack("<I4I4", key, 2) .. vtx(x0, -5, 0.5) .. vtx(x1, -5, 0.5) .. vtx(x1, 5, 0.5) .. vtx(x0, -5, 0.5) .. vtx(x1, 5, 0.5) .. vtx(x0, 5, 0.5)
+	end
+	Z4_DATA = cell(1, -10, 0) .. cell(2, 0, 10)
+	SOURCES["shared/StoreSmash/SurfacesZ4.luau"] = "return { [\"9001\"] = " .. string.format("%q", Z4_DATA) .. " }"
+end
 
 ---------------------------------------------------------------- arbre du jeu
 local sharedRoot = folder(ReplicatedStorage, "Shared")
@@ -98,7 +127,7 @@ local smashModule = moduleScript(services, "StoreSmashService", "server/Services
 local controllers = folder(folder(folder(StarterPlayer, "StarterPlayerScripts"), "Client"), "Controllers")
 local controllerModule = moduleScript(controllers, "StoreSmashController", "client/Controllers/StoreSmashController.luau")
 local renderFolder = folder(controllers, "StoreSmash")
-for _, name in { "Navire", "Fragments", "Nuage", "Ouvriers", "Son", "Cadence", "Volume", "Contacts" } do
+for _, name in { "Navire", "Fragments", "Decoupe", "Nuage", "Ouvriers", "Son", "Cadence", "FacadeZ4", "SurfaceZ4", "Volume", "Contacts" } do
 	moduleScript(renderFolder, name, `client/Controllers/StoreSmash/{name}.luau`)
 end
 -- Le film V29 de Clément, là où Script Sync le pose (lu par Shared/StoreSmash/Film sur le serveur et le client).
@@ -109,6 +138,14 @@ local opener = make("Player", { Name = "Ouvreur", UserId = 1 }, Players)
 for _, side in { "server", "client" } do
 	local g = requireModule(probe, side)
 	g.ReplicatedStorage = ReplicatedStorage
+	do -- raccord Z4 : EncodingService de PanneauxZ4 (données du banc non compressées)
+		local encoding = { Base64Decode = function(_, b) return b end, DecompressBuffer = function(_, b) return b end }
+		local before = g.GetService
+		g.GetService = function(self, name)
+			if name == "EncodingService" then return encoding end
+			return before(self, name)
+		end
+	end
 	if side == "client" then
 		local playersService = setmetatable({ LocalPlayer = opener }, { __index = Players })
 		local old = g.GetService
@@ -272,10 +309,71 @@ do
 		if p:IsDescendantOf(other) or p == otherDecor then foreign += 1 end
 	end
 	check(all.full == true and foreign == 0, `magasin entier : effondrement, aucune pièce d'un autre magasin (lu {foreign})`)
+	do -- F27-R2 : forceFull (troisième argument) l'emporte sur le calcul
+		local scanF = Contacts(shop)
+		check(scanF(CFrame.new(0, 10, 0), Vector3.new(600, 600, 600), false).full == false, "forceFull = false : volume géant rejoué en impact partiel (pas d'effondrement local par arrondi)")
+		local scanT = Contacts(shop)
+		local forced = scanT(CFrame.new(-12, 2, -12), Vector3.new(3, 3, 3), true)
+		check(forced ~= nil and forced.full == true and scanT(CFrame.new(0, 300, 0), Vector3.new(1, 1, 1)) == nil, "forceFull = true : effondrement, puis plus rien")
+	end
 	otherDecor:SetAttribute("StoreId", "STORE_Z1_Banc")
 	local _, _, roots2 = Contacts(shop)
 	check(#roots2 == 3, "décor tagué avec l'attribut StoreId de ce magasin : pris, où qu'il soit")
 	otherDecor:SetAttribute("StoreId", "STORE_Z1_Autre")
+end
+
+---------------------------------------------------------------- raccord Z4 (Mammoth Mart, RexCo) : PanneauxZ4 ou repli R2
+-- Deux magasins sous un dossier Zone_4 : STORE_Z4_Banc (maillage 9001, données du banc) et STORE_Z4_Trou (maillage 9002,
+-- sans données : préparation incomplète). Passe « on » : StoreSmashZ4 = true ; passe « z4off » : StoreSmashZ4 et
+-- StoreSmashZ4Dev = false.
+local zone4 = folder(Workspace, "Zone_4")
+local function z4Shop(name, at, meshId)
+	local s = buildShop(name, at, false)
+	s.Parent.Parent = zone4
+	local maillages = make("Model", { Name = "Maillages" }, s)
+	local mesh = make("MeshPart", { Name = "ENV_Z4_Banc_Coque", MeshId = "rbxassetid://" .. meshId, Size = Vector3.new(20, 10, 1), CFrame = CFrame.new(at + Vector3.new(0, 8, -10)), Anchored = true, Archivable = true, Transparency = 0, Material = "Enum.Material.Plastic" }, maillages)
+	ORIGINAL[mesh] = 0
+	return s, mesh
+end
+local z4, z4Mesh = z4Shop("STORE_Z4_Banc", Vector3.new(600, 0, 0), 9001)
+local z4Hole, z4HoleMesh = z4Shop("STORE_Z4_Trou", Vector3.new(900, 0, 0), 9002)
+local Z4_ON = SMASH_PASS ~= "z4off"
+section(if Z4_ON then "raccord Z4 : données présentes, contacts des vrais maillages (PanneauxZ4)" else "raccord Z4 coupé : la casse R2")
+do
+	local Contacts = shared("StoreSmash/Contacts", "server")
+	local function count(...) return select("#", ...) end
+	local leftAt = z4Mesh.Position + Vector3.new(-5, 0, 0.5) -- face avant, cellule gauche
+	local rightAt = z4Mesh.Position + Vector3.new(5, 0, 0.5) -- face avant, cellule droite
+	local box = Vector3.new(2, 2, 2)
+	if Z4_ON then
+		local scan, total, roots, indexed, panels, refresh = Contacts(z4)
+		check(count(Contacts(z4)) == 6 and type(refresh) == "function" and panels[z4Mesh] ~= nil and #panels[z4Mesh].cells == 2, "Zone_4 avec données : six retours (PanneauxZ4), le maillage 9001 et ses 2 cellules")
+		check(type(total) == "number" and roots[1] == z4 and indexed[z4Mesh] == true, "les quatre premiers retours restent ceux de R2 (le maillage est indexé)")
+		local hit = scan(CFrame.new(leftAt), box, false)
+		check(hit ~= nil and not hit.full and #hit.panels == 1 and hit.panels[1].panel.part == z4Mesh and hit.panels[1].cell.id == "1", "contact sur la face avant, à gauche : la cellule 1 du maillage, elle seule")
+		local onlyMesh = hit ~= nil and #hit.hits == 1 and hit.hits[1] == z4Mesh
+		check(onlyMesh, `contact : la pièce touchée est le maillage, une fois (lu {hit and #hit.hits})`)
+		check(scan(CFrame.new(leftAt), box, false) == nil, "même endroit une 2e fois : plus rien (cellule retirée)")
+		local again = scan(CFrame.new(rightAt), box, false)
+		check(again ~= nil and #again.panels == 1 and again.panels[1].panel.part == z4Mesh and again.panels[1].cell.id == "2", "même pièce touchée ailleurs (cellule droite) : un nouvel impact")
+		check(scan(CFrame.new(rightAt + Vector3.new(0, 0, 3)), box, false) == nil, "volume devant la face sans la toucher (3 studs) : aucun contact")
+		local _, _, _, _, panels2 = Contacts(z4)
+		check(panels2[z4Mesh] ~= nil and next(panels2[z4Mesh].removed) == nil, "nouvelle session : toutes les cellules de retour")
+		-- Préparation incomplète : maillage sans données dans ce magasin.
+		local scanH, _, _, _, panelsH, refreshH = Contacts(z4Hole)
+		check(count(Contacts(z4Hole)) == 4 and panelsH == nil and refreshH == nil, "Zone_4, maillage sans données : quatre retours (R2), aucune erreur")
+		local hitH = scanH(CFrame.new(z4HoleMesh.Position + Vector3.new(-5, 0, 0.5)), box)
+		check(hitH ~= nil and #hitH.hits == 1 and hitH.hits[1] == z4HoleMesh and hitH.panels == nil, "repli R2 : le maillage touché comme une pièce entière")
+		check(count(Contacts(shop)) == 4, "magasin hors Zone_4 : quatre retours (R2)")
+	else
+		local scan, _, _, _, panels, refresh = Contacts(z4)
+		check(count(Contacts(z4)) == 4 and panels == nil and refresh == nil, "StoreSmashZ4 coupé, données présentes : quatre retours (R2)")
+		local hit = scan(CFrame.new(leftAt), box)
+		check(hit ~= nil and #hit.hits == 1 and hit.hits[1] == z4Mesh and hit.panels == nil, "coupé : le maillage touché comme une pièce entière (R2)")
+		check(scan(CFrame.new(rightAt), box) == nil, "coupé : une pièce touchée ne l'est qu'une fois (R2)")
+		summary("banc l953casse z4off")
+		return
+	end
 end
 
 ---------------------------------------------------------------- serveur
@@ -344,10 +442,16 @@ if SMASH_PASS == "film" then
 	check((line.at(9.98)) < 5000 and (line.at(12.0)) < 10000, "10 000 kg : pas encore 5 000 kg à 9,98 s (fin de la courbe F27), pas encore 10 000 kg à 12 s")
 	local l500 = Film.For(LAST.Id, 500)(function() return 1 end)
 	check(near(l500.reveal, 2.64, 1e-9) and near(l500.mark, 7.12, 1e-6) and near(l500.duration, 8.60, 1e-9), `500 kg : poids final à 7,12 s, fin 8,60 s (lu {l500.mark})`)
+	-- Repères qui changent avec V29-QTE (Raccord.md de Clément : moins de 10 kg 4,00 s ; plus de raccourci au premier rang,
+	-- révélation toujours à 2,64 s ; poids final du petit objet à révélation + 0,30 s).
+	check(RENDU_V29 == "v29" or RENDU_V29 == "qte", `film V29 de la copie : révision connue (lu {RENDU_V29})`)
+	local QTE = RENDU_V29 == "qte"
+	local W1 = if QTE then { 2.64, 2.94, 4.00 } else { 1.49, 1.79, 2.85 }
+	local WF = if QTE then { 2.64, 12.65, 14.40 } else { 0.38, 10.39, 12.14 }
 	local l1 = Film.For(LAST.Id, 1.6)(function() return 1 end)
-	check(near(l1.reveal, 1.49, 1e-9) and near(l1.mark, 1.79, 1e-6) and near(l1.duration, 2.85, 1e-9), `1,6 kg : révélation 1,49 s, poids final à 1,79 s, fin 2,85 s (lu {l1.mark})`)
+	check(near(l1.reveal, W1[1], 1e-9) and near(l1.mark, W1[2], 1e-6) and near(l1.duration, W1[3], 1e-9), `1,6 kg ({RENDU_V29}) : révélation {W1[1]} s, poids final à {W1[2]} s, fin {W1[3]} s (lu {l1.reveal}, {l1.mark}, {l1.duration})`)
 	local first = Film.For(FIRST.Id, 10000)(function() return 1 end)
-	check(near(first.reveal, 0.38, 1e-9) and near(first.mark, 10.39, 1e-6) and near(first.duration, 12.14, 1e-9), `premier objet de sa zone, 10 000 kg : révélation 0,38 s, poids final à 10,39 s, fin 12,14 s (lu {first.mark})`)
+	check(near(first.reveal, WF[1], 1e-9) and near(first.mark, WF[2], 1e-6) and near(first.duration, WF[3], 1e-9), `premier objet de sa zone, 10 000 kg ({RENDU_V29}) : révélation {WF[1]} s, poids final à {WF[2]} s, fin {WF[3]} s (lu {first.mark})`)
 	local clientLine = shared("StoreSmash/Film", "client").For(LAST.Id, 10000)(function() return 1 end)
 	check(clientLine ~= nil and near(clientLine.reveal, 2.64, 1e-9) and near(clientLine.mark, 12.65, 1e-6), "client : la même chronologie que le serveur")
 	check(Film.For(OUTSIDE.Id, 10000) == nil, "objet sans modèle dans l'Index de sa zone (la v22b chez l'ouvreur) : pas de chronologie, courbe F27")
@@ -381,7 +485,7 @@ if SMASH_PASS == "film" then
 	end
 	do
 		local a = filmShape(FIRST.Id, 10000)
-		check(near(a.lead, 0.38, 1e-9) and near(a.length, 12.14, 1e-9) and near((sizeAt(a, 0.1)), (sizeAt(a, 0.3)), 1e-9), "premier objet de sa zone : avance 0,38 s, durée 12,14 s, aucun instant négatif donné au film")
+		check(near(a.lead, WF[1], 1e-9) and near(a.length, WF[3], 1e-9) and near((sizeAt(a, 0.1)), (sizeAt(a, 0.3)), 1e-9), `premier objet de sa zone : avance {WF[1]} s, durée {WF[3]} s, aucun instant négatif donné au film`)
 		local out = Volume(ITEM.Id, 10000, frame, nil, { Anchor = anchor, Film = Film.For(OUTSIDE.Id, 10000) })
 		check(near(out.lead, 2.38, 1e-9) and near(out.length, 11.54, 1e-6), "Film nil : la forme F27")
 	end
@@ -393,7 +497,16 @@ if SMASH_PASS == "film" then
 	check(heist.Smash.Begin(opener, shop, { Id = "F1", ItemId = LAST.Id, Weight = 10000, Slot = Vector3.new(5, 3, 0) }) == true, "Begin (10 000 kg, objet du film) : session créée")
 	local session = Smash.Sessions().F1
 	check(session ~= nil and near(session.Lead, 2.64, 1e-9) and near(session.Length, 14.40, 1e-9) and session.Variant == "rupture", "session : avance 2,64 s et durée 14,40 s du film")
-	advance(7.3)
+	advance(2.6)
+	check(session.LastCFrame == nil and #sent("StoreSmashImpact", nil) == 0, "film : 2,6 s, avant la révélation à 2,64 s : aucun balayage, aucun impact (pas de casse à la chute du colis)")
+	advance(4.7)
+	do
+		local early = 0
+		for _, e in sent("StoreSmashImpact", nil) do
+			if e.args[1] == "F1" and e.args[2] < 2.64 then early += 1 end
+		end
+		check(early == 0, `film : aucun impact daté d'avant la révélation (lu {early})`)
+	end
 	check(session.LastSize ~= nil and near(session.LastSize.X, 48, 1e-6), `7,3 s : le serveur balaie un cube de 48 studs (500 kg du film ; F27 : 80), lu {session.LastSize and session.LastSize.X}`)
 	advance(2.8)
 	check(session.LastSize.X > 80 and session.LastSize.X < 320, `10,1 s : pas encore le volume final (F27 : 640 studs depuis 9,98 s), lu {session.LastSize.X}`)
@@ -411,7 +524,7 @@ if SMASH_PASS == "film" then
 	-- Un autre objet du film : sa propre chronologie (révélation courte s'il est le premier de sa zone).
 	check(heist.Smash.Begin(opener, shop, { Id = "F2", ItemId = ITEM.Id, Weight = 10000, Slot = Vector3.new(5, 3, 0) }) == true, "Begin d'un 2e objet du film")
 	local s2 = Smash.Sessions().F2
-	local wantLead = if ITEM.Id == FIRST.Id then 0.38 else 2.64
+	local wantLead = if ITEM.Id == FIRST.Id then WF[1] else 2.64
 	check(s2 ~= nil and near(s2.Lead, wantLead, 1e-9), `2e session : avance du film ({wantLead} s)`)
 	heist.Smash.Ended(opener, "F2")
 	flush()
@@ -437,7 +550,15 @@ do
 	check(HEARTBEAT:ConnectionCount() == idle + 2, "une boucle serveur et une boucle client pendant la session")
 end
 check(#sent("StoreSmashImpact", nil) == 0, "aucun impact avant la croissance")
-advance(7)
+do -- F27-R2 / V29-QTE : rien n'est balayé avant la révélation (Lead = 1,76 s pour « lock ») ; premier balayage aussitôt après
+	local s = Smash.Sessions().R1
+	check(s.NextSweep == 0, "session neuve : NextSweep = 0 (premier balayage à la première image utile)")
+	advance(1.7)
+	check(s.LastCFrame == nil and #sent("StoreSmashImpact", nil) == 0, "1,7 s (avant la révélation à 1,76 s) : aucun balayage, aucun impact")
+	advance(0.2)
+	check(s.LastCFrame ~= nil, "1,9 s : le serveur balaie (au plus une image et un intervalle après la révélation)")
+end
+advance(5.1)
 local impacts = sent("StoreSmashImpact", nil)
 do
 	local ordered, grow = true, true
@@ -669,5 +790,74 @@ do
 		if p.Transparency ~= base then diff += 1 end
 	end
 	check(diff == 0 and next(Smash.Sessions()) == nil, `effondrement puis départ : tout restauré ({diff} différence)`)
+end
+section("raccord Z4 : session sur un magasin de la Zone_4 (serveur, client, repli graphique)")
+do
+	-- Ouvreur dans STORE_Z4_Banc, objet de 237 kg (×7,9953 : cube d'environ 32 studs) au pied (600, 0, −10) : il atteint la
+	-- face avant du maillage (z = −9,5) ; le client joue NavireZ4, FacadeZ4 et SurfaceZ4 (sans AssetService dans le faux
+	-- Roblox : leur repli en plaques), puis restaure tout.
+	moveTo(Vector3.new(600, 3, -5))
+	local before = #sent("StoreSmashImpact", nil)
+	check(heist.Smash.Begin(opener, z4, { Id = "Z4A", ItemId = ITEM.Id, Weight = 237, Slot = Vector3.new(600, 3, -10) }) == true, "Begin dans STORE_Z4_Banc : session créée")
+	advance(6)
+	local onMesh = 0
+	local all = sent("StoreSmashImpact", nil)
+	for i = before + 1, #all do
+		if all[i].args[1] == "Z4A" then onMesh += 1 end
+	end
+	check(onMesh >= 1, `Zone_4 : {onMesh} impact(s) envoyés`)
+	local sceneZ4 = Workspace:FindFirstChild("StoreSmash_Z4A")
+	check(sceneZ4 ~= nil, "client : la session de la Zone_4 se joue (aucune erreur des modules Z4 de Clément)")
+	local surface, faces = nil, 0
+	if sceneZ4 then
+		for _, d in sceneZ4:GetDescendants() do
+			if d.Name == "Surface_ENV_Z4_Banc_Coque" then surface = d end
+			if string.find(d.Name, "Face_ENV_Z4_Banc_Coque", 1, true) then faces += 1 end
+		end
+	end
+	check(surface ~= nil, "client : FacadeZ4 remplace le maillage touché par sa surface locale (SurfaceZ4, repli en plaques sans AssetService)")
+	check(z4Mesh.Transparency == 1, "client : le maillage d'origine masqué pendant la brèche (la surface le remplace)")
+	if VERBOSE then
+		local names = {}
+		for _, d in (sceneZ4 and sceneZ4:GetChildren() or {}) do table.insert(names, d.Name) end
+		print("    enfants : " .. table.concat(names, ", ") .. ` ; facettes détachées : {faces}`)
+	end
+	heist.Smash.Ended(opener, "Z4A")
+	flush()
+	advance(0.5)
+	local diff = 0
+	for p, base in ORIGINAL do
+		if p.Transparency ~= base then diff += 1 end
+	end
+	check(Smash.Sessions().Z4A == nil and Workspace:FindFirstChild("StoreSmash_Z4A") == nil and diff == 0, `fin : session finie, dossier retiré, tout restauré ({diff} différence)`)
+end
+do -- RaccordZ4 point 3 : magasin incomplet chez un témoin au départ : session, impacts et sortie gardés, rendu au retour
+	local window = z4.Window
+	window.Parent = nil
+	local t0 = Workspace:GetServerTimeNow()
+	Net.Server.StoreSmashStarted:FireAll(opener, "STORE_Z4_Banc", "Z4B", ITEM.Id, 237, "", t0, Vector3.new(600, 0, -10), 7)
+	Net.Server.StoreSmashImpact:FireAll("Z4B", 2.0, z4Mesh.Position + Vector3.new(-5, 0, 0.5), Vector3.zero, Vector3.new(2, 2, 2), 1, 0)
+	advance(1)
+	check(Workspace:FindFirstChild("StoreSmash_Z4B") == nil, "magasin sans Window chez ce client : pas de rendu, la session attend")
+	window.Parent = z4
+	advance(1)
+	local scene = Workspace:FindFirstChild("StoreSmash_Z4B")
+	check(scene ~= nil, "Window revenue : le rendu démarre (impact gardé rejoué à l'heure du serveur)")
+	Net.Server.StoreSmashEnded:FireAll("Z4B")
+	advance(0.5)
+	local diff = 0
+	for p, base in ORIGINAL do
+		if p.Transparency ~= base then diff += 1 end
+	end
+	check(Workspace:FindFirstChild("StoreSmash_Z4B") == nil and diff == 0, `fin : dossier retiré, tout restauré ({diff} différence)`)
+	Net.Server.StoreSmashStarted:FireAll(opener, "STORE_Z4_Banc", "Z4C", ITEM.Id, 237, "", Workspace:GetServerTimeNow(), Vector3.new(600, 0, -10), 7)
+	window.Parent = nil
+	Net.Server.StoreSmashStarted:FireAll(opener, "STORE_Z4_Banc", "Z4D", ITEM.Id, 237, "", Workspace:GetServerTimeNow(), Vector3.new(600, 0, -10), 7)
+	Net.Server.StoreSmashEnded:FireAll("Z4D")
+	window.Parent = z4
+	advance(1)
+	check(Workspace:FindFirstChild("StoreSmash_Z4D") == nil, "session en attente finie avant le retour du magasin : jamais rendue")
+	Net.Server.StoreSmashEnded:FireAll("Z4C")
+	advance(0.5)
 end
 summary("banc l953casse on")
