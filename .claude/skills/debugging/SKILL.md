@@ -23,7 +23,7 @@ description: À utiliser pour un bug de Steal a Shop dont la cause n'est pas év
 
 - Pas de correctif sans cause trouvée. Une hypothèse réfutée ne part pas sur `main`.
 - **Trois tentatives ratées sur le même problème, même comprises : stop.** On réévalue, on propose à Cantin.
-- Ce que le faux Roblox des bancs ne voit pas (physique, réseau, rendu) devient une ligne T- ; le Play de Cantin juge le ressenti, Clément le visuel et les animations.
+- Ce que le faux Roblox des bancs ne voit pas (physique, réseau, rendu) : une ligne T- seulement si le risque relève d'une catégorie obligatoire (`docs/claude/organisation/2026-12-17_tests-humains-reduits.md`), sinon une question directe à Cantin (ressenti) ou à Clément (rendu) dans la conversation ; le Play de Cantin juge le ressenti, Clément le visuel et les animations.
 
 ## La méthode en 8 étapes
 
@@ -34,12 +34,12 @@ description: À utiliser pour un bug de Steal a Shop dont la cause n'est pas év
 5. **Jusqu'à 3 hypothèses classées**, chacune avec sa prédiction : « si X est la cause, couper Y fait disparaître le symptôme ».
 6. **Les preuves.** Réduire la repro : retirer les conditions anormales, couper les interrupteurs un à un (passe coupée du banc ; `/feature X off` pour un interrupteur de `LiveFeatures.Hot`). Des logs balisés `[TAG]` seulement s'ils départagent deux hypothèses : côté du symptôme, limités à la décision en cause, retirés ou coupés à la fin.
 7. **Corriger la cause profonde.** Une modification à la fois, derrière un interrupteur (coupé = comme avant). Avant d'ajouter un interrupteur ou un paramètre, se demander si en **retirer** un règle le bug.
-8. **Vérifier.** Le banc de l'étape 3 passe du rouge au vert ; les bancs des systèmes voisins restent verts ; le reste va dans la ligne T- avec ce qui est déjà vérifié et comment.
+8. **Vérifier.** Le banc de l'étape 3 passe du rouge au vert ; les bancs des systèmes voisins restent verts ; le reste (ce qui est déjà vérifié et comment) va dans le compte rendu : une ligne T- seulement si le risque relève d'une catégorie obligatoire (`docs/claude/organisation/2026-12-17_tests-humains-reduits.md`), sinon une question directe à Cantin (ressenti) ou à Clément (rendu) dans la conversation.
 
 ## Visuel, animations, poursuites, bugs qui se reproduisent mal
 
 - Un Play de Cantin, sa vidéo ou une observation dans Studio valent mieux qu'un banc artificiel.
-- Un banc qui scripte le moteur (ragdoll, projection, réseau) prouve le mécanisme, pas le symptôme vu : le dire dans le commit et dans la ligne T-.
+- Un banc qui scripte le moteur (ragdoll, projection, réseau) prouve le mécanisme, pas le symptôme vu : le dire dans le commit et dans le compte rendu.
 - Test complexe : préparer un parcours court et des logs temporaires limités à la décision en cause ; Cantin joue ; lire la sortie au mot « fini » et répondre écart par écart. Un test de ressenti se joue sans logs.
 - Image ou animation : les tests vont à Clément.
 
